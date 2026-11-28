@@ -1891,7 +1891,7 @@ uv run --no-sync python scripts/sync_object_storage.py --bucket $b keep --head
   **`지킴 seq` 칸이 없는 `통과` 는 지킨 것이 아니다** — `--dry-run` 을 붙여 친 줄은 `keep 통과; 종료 0; 건너뜀 dry-run` 으로 끝나고 표지를 두지 않는다(`objectstore_setup.md` 7장).
   **이 꼴의 끝 줄(`지킴 seq` 칸이 선 `통과`)을 받기 전에는 그 판의 CI/CD 를 누르지 않는다** — 멈춤이면 아래 「보는 법」.
 - **CI/CD 뒤 대조** — CI/CD 바로 뒤(새 판에서 저장하기 전) Admin 「DB 동기화」 의 세대 줄이 **지킨 seq + 1 `(시작 펜스)`** 면 새 pod 가 지킨 세대의 멤버를
-  받은 것이다(압축본 `지킴펜스 ok`). 다르면 지킨 뒤 · CI/CD 앞에 저장이 끼었다 — 그 줄의 seq(펜스)를 한 번 더 지킨다(`지킴펜스 ng` — 묻는 자리에 그 seq).
+  받은 것이다(압축본 `지킴펜스 ok`). 다르면 지킨 뒤 · CI/CD 앞에 세대가 끼었다(저장이 끼었거나, 저장 없이 pod 가 다시 뜨기만 해도 시작 펜스로 지킨 seq + 2 이상이 된다 — 지킨 세대는 그대로라 해는 없다) — 그 줄의 seq(펜스)를 한 번 더 지킨다(`지킴펜스 ng` — 묻는 자리에 그 seq).
 
 ```powershell
 $g = Read-Host "지킬 세대 번호(seq)"
