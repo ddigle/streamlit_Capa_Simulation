@@ -142,11 +142,11 @@ Chrome 연동은 WSL 을 지원하지 않아(공식 문서) WSL Claude 는 메�
       P=<직전 stamp>; M=$TMPDIR/mock-<STAMP>
       git clone -q --no-hardlinks . $M && git -C $M checkout -q -B mock deploy/$P && mkdir -p $M/.deploy
       printf '{"stamp": "%s", "commit": "%s"}\n' $P $(git rev-parse deploy/$P) > $M/.deploy/applied.json
-      git -C $M add .deploy/applied.json && git -C $M commit -qm "적용 기록 $P"
+      git -C $M add .deploy/applied.json && git -C $M commit -qm "deploy: $P ($(git rev-parse --short=7 deploy/$P))"
       ```
 
       적용 기록(`.deploy/applied.json` — 사내 전용 자리라 어느 태그에도 없어 폴더부터 만든다)을 커밋해 두면 적용기의 「건너뛴 배포」
-      검사가 사내처럼 돈다. 런북의 `{APPLY_FACTS}` 를 잠깐 다른 표식으로 바꿔 저장소 루트에서
+      검사가 사내처럼 돈다. 제목을 사내 적용기 꼴(`deploy: …`)로 두면 런북 1-6 의 `--grep='^deploy: '` 도 이 커밋을 찾아, 사내 `temp:` 커밋을 흉내 낼 때 1-6 출력까지 사내처럼 선다. 런북의 `{APPLY_FACTS}` 를 잠깐 다른 표식으로 바꿔 저장소 루트에서
       `.venv/bin/python scripts/build_deploy_package.py --out $TMPDIR/trial --stamp <STAMP> --no-tag` →
       `.venv/bin/python $M/scripts/apply_deploy_package.py $TMPDIR/trial/<STAMP>.zip`(흉내 저장소에는 `.venv` 가 없고 `uv run` 은
       샌드박스에서 막힌다). 시험 빌드는 커밋·푸시 전이라 빌더가 「시험 빌드(--no-tag)라 멈추지 않습니다」 와 수정·앞선 커밋을 찍는다 —
