@@ -26,9 +26,9 @@ ZIP 하나다 — 낱장 한 벌은 `bundle_pack_files` 가 `pack_to_zip` 과 �
 
 **쓰기.** `pack_to_zip` 은 판을 같은 꼴의 ZIP 으로 다시 쓰고(글자 칸에 Excel 텍스트 가드),
 `template_zip` 은 머리 칸만 든 빈 양식이다. 셋 다 같은 묶개(`_zip_members`)를 지난다 — 같은 장은 늘
-같은 바이트다(표준 라이브러리 deflate 출력이 같은 동안). 칸 글은 줄 쓰개(`pack_rows` ·
-`*_cells` · `number_cell` · `text_cell`)가, 장 바이트는 `pack_files` 가 짓는다 — 앱이 지은 검사 전
-글 줄(편집기)도 같은 쓰개로 묶여 관문을 지난다. Streamlit 을 import 하지 않는다.
+같은 바이트다(표준 라이브러리 deflate 출력이 같은 동안, 앱이 도는 OS 와 상관없이). 칸 글은 줄
+쓰개(`pack_rows` · `*_cells` · `number_cell` · `text_cell`)가, 장 바이트는 `pack_files` 가 짓는다 —
+앱이 지은 검사 전 글 줄(편집기)도 같은 쓰개로 묶여 관문을 지난다. Streamlit 을 import 하지 않는다.
 """
 
 from __future__ import annotations
@@ -71,6 +71,8 @@ EQUIPMENT_FILE: Final = "04_equipment_days.csv"
 RATE_FILE: Final = "05_rate_vital.csv"
 # 묶은 ZIP 안의 장 시각 — 고정이라 같은 장은 늘 같은 바이트(sha)로 묶인다.
 _MEMBER_TIME: Final = (2026, 1, 1, 0, 0, 0)
+# 묶은 ZIP 안의 장을 만든 OS 칸 — 3(Unix)으로 고정해 Windows 에서 묶어도 같은 바이트다.
+_MEMBER_SYSTEM: Final = 3
 # UTF-8 로 읽히지 않은 장의 거절 까닭 — 사람이 고칠 길(메모장 「UTF-8」 저장)을 함께 말한다.
 NOT_UTF8_HINT: Final = "메모장에서 UTF-8 로 다시 저장해 놓으세요"
 PACK_HEADERS: Final[Mapping[str, tuple[str, ...]]] = {
@@ -563,8 +565,9 @@ def bundle_pack_files(files: Mapping[str, bytes]) -> bytes:
 
 
 def _zip_members(members: Mapping[str, bytes]) -> bytes:
-    """장들을 양식 차례(`PACK_HEADERS`) · 고정 시각 · deflate 로 묶는다 — 같은 장은 늘 같은
-    바이트."""
+    """장들을 양식 차례(`PACK_HEADERS`) · 고정 시각 · 고정 만든 OS · deflate 로 묶는다 — 같은 장은
+    늘 같은 바이트. 만든 OS 칸(`create_system`)은 기본값이 Windows 0 · 그 밖 3 이라 그대로 두면 같은
+    장도 OS 마다 해시가 갈린다 — 운영 이미지(Linux)와 같은 3 으로 둔다."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for name in PACK_HEADERS:
@@ -573,6 +576,7 @@ def _zip_members(members: Mapping[str, bytes]) -> bytes:
                 continue
             entry = zipfile.ZipInfo(name, date_time=_MEMBER_TIME)
             entry.compress_type = zipfile.ZIP_DEFLATED
+            entry.create_system = _MEMBER_SYSTEM
             archive.writestr(entry, body)
     return buffer.getvalue()
 

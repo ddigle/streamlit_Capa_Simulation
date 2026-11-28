@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import csv
 import io
+import sys
 import zipfile
 from collections.abc import Callable
 from dataclasses import replace
@@ -380,8 +381,15 @@ def test_pack_to_zip_round_trips_the_same_rows_and_bytes() -> None:
     assert pack_sha256(pack_to_zip(again.pack)) == pack_sha256(written)
 
 
-def test_the_writer_bytes_of_the_template_and_the_empty_form_stay_pinned() -> None:
-    """쓰개를 공개 도우미(`pack_rows` · `pack_files`)로 나눠도 바이트가 그대로다(나누기 전 값)."""
+@pytest.mark.parametrize("platform", ["linux", "win32"])
+def test_the_writer_bytes_of_the_template_and_the_empty_form_stay_pinned(
+    monkeypatch: pytest.MonkeyPatch, platform: str
+) -> None:
+    """쓰개를 공개 도우미(`pack_rows` · `pack_files`)로 나눠도 바이트가 그대로다(나누기 전 값).
+    Windows 에서 묶어도 같다 — `zipfile.ZipInfo` 는 만든 OS 칸 기본값을 `sys.platform` 으로
+    고른다(Windows 0 · 그 밖 3). 묶개가 그 칸을 고정하지 않으면 CI `windows-pytest` 에서만 해시가
+    갈렸다."""
+    monkeypatch.setattr(sys, "platform", platform)
     reading = read_pack_files(template_files())
     assert reading.pack is not None
 
