@@ -14,8 +14,9 @@ CD 서버는 시작 명령을 바꿀 수 없고 셸에 들어갈 수도 없다. 
 스크립트가 앱 의존성을 불러오기 전에 쓰기 때문이다.
 
 **동기화 칸**(`sync`)은 S3 키 · `managed` 가 있는 서버에만 있다 — aws 판 · ECS 연결 · 버킷 목록 ·
-DB 받기와 재서 남긴 수(디스크 · pod · cgroup · 다운 시간). 값은 갈래와 수뿐이고 주소 · 버킷 · 키가
-없어 리뷰 압축본에 옮길 수 있다. 꼴은 더하기만 했다 — 옛 파일은 그 칸이 없어 `None` 이다.
+DB 받기 · 시각대(UTC 오프셋 판정 · DuckDB 시각대 이름)와 재서 남긴 수(디스크 · pod · cgroup · 다운
+시간). 값은 갈래와 수뿐이고 주소 · 버킷 · 키가 없어 리뷰 압축본에 옮길 수 있다. 꼴은 더하기만
+했다 — 옛 파일은 그 칸이 없어 `None` 이다(시각대 줄도 없으면 서지 않는다).
 
 **자동 로그인 칸**(`bdq_login`)은 BigDataQuery 자동 로그인 단계의 결과다 — 갈래 낱말 · 까닭 코드 ·
 키 꼴 검사 · 남은 분 · 하위 프로세스 진단(`ChildDiag` — 종료 코드 · 시그널 · 걸린 초 · 닿은 단계 ·
@@ -121,12 +122,15 @@ SYNC_STEP_CLI: Final = "aws_cli"
 SYNC_STEP_ECS: Final = "ecs"
 SYNC_STEP_BUCKET: Final = "bucket"
 SYNC_STEP_PULL: Final = "boot_pull"
+# 시작 스크립트의 UTC 오프셋 판정(UTC+9 이 아니면 실패)과 DuckDB 시각대 이름 — 점검 단계가 잰다.
+SYNC_STEP_TIMEZONE: Final = "timezone"
 SYNC_STEPS: Final = (
     SYNC_STEP_PROFILE,
     SYNC_STEP_CLI,
     SYNC_STEP_ECS,
     SYNC_STEP_BUCKET,
     SYNC_STEP_PULL,
+    SYNC_STEP_TIMEZONE,
 )
 SYNC_STEP_LABELS: Final[Mapping[str, str]] = {
     SYNC_STEP_PROFILE: "AWS 프로필",
@@ -134,6 +138,7 @@ SYNC_STEP_LABELS: Final[Mapping[str, str]] = {
     SYNC_STEP_ECS: "ECS 연결",
     SYNC_STEP_BUCKET: "버킷 목록",
     SYNC_STEP_PULL: "DB 받기",
+    SYNC_STEP_TIMEZONE: "시각대",
 }
 
 STATUS_OK: Final = "ok"

@@ -9,8 +9,8 @@ C-DEP 의 CD 는 시작 명령을 바꿀 수 없고(CI/CD 단추 → 통과하�
 경로 · 문지기를 붙인 운영 진입점, `docs/sso_setup.md`).
 
 **차례** — ① 임시 응답(`container_stage.py` — 맨 앞, 앱 포트에서 상태 검사에 답한다) ② AWS 프로필
-③ 점검(aws 판 · ECS 연결 · 버킷 목록 · 디스크 · pod · cgroup) ④ 설치 · 자동 로그인 · 토큰 · 요청자
-계정 ⑤ 두 DB 받기 ⑥ 소켓을 닫고 앱이 된다. S3 키도 `managed` 도 없으면 ② ③ ⑤ 를 건너뛰고,
+③ 점검(aws 판 · ECS 연결 · 버킷 목록 · 디스크 · pod · cgroup · 시각대) ④ 설치 · 자동 로그인 · 토큰 ·
+요청자 계정 ⑤ 두 DB 받기 ⑥ 소켓을 닫고 앱이 된다. S3 키도 `managed` 도 없으면 ② ③ ⑤ 를 건너뛰고,
 키만 있으면 ② ③ 까지 돌고 앱은 빈 디스크로 뜬다(첫 CI/CD 로 aws 판 · 연결을 보는 판).
 
 0. 설치 — `bigdataquery` 가 없고 `CAPA_ARTIFACTORY_USER`·`CAPA_ARTIFACTORY_TOKEN`·
@@ -129,6 +129,7 @@ from capa_simulation.io.container_start_report import (
     SYNC_STEP_LABELS,
     SYNC_STEP_PROFILE,
     SYNC_STEP_PULL,
+    SYNC_STEP_TIMEZONE,
     mask_account,
     utc_timestamp,
 )
@@ -263,14 +264,27 @@ else:
     print("{PROBE_MARKER} ok " + version, flush=True)
 """
 _DUCKDB_PROBE_MARKER = "capa-duckdb-probe"
-# 이 프로세스에 DuckDB 를 불러오지 않는다 — 넘기기 전에 메모리를 쥐지 않게 한다.
+# DuckDB 시각대 줄의 표지 — 한도 · 스레드 줄과 따로 둔다. 시각대를 못 읽어도 앞 줄은 선다.
+_DUCKDB_ZONE_MARKER = "capa-duckdb-zone"
+# 이 프로세스에 DuckDB 를 불러오지 않는다 — 넘기기 전에 메모리를 쥐지 않게 한다. 메모리 DB 만 연다.
 _DUCKDB_PROBE_CODE = f"""
 import duckdb
 connection = duckdb.connect(":memory:")
 limit = connection.execute("select current_setting('memory_limit')").fetchone()[0]
 threads = connection.execute("select current_setting('threads')").fetchone()[0]
 print("{_DUCKDB_PROBE_MARKER}", limit, "|", threads, flush=True)
+try:
+    zone = connection.execute("select current_setting('TimeZone')").fetchone()[0]
+except Exception:
+    zone = ""
+print("{_DUCKDB_ZONE_MARKER}", zone, flush=True)
 """
+# 앱이 따르는 시각대 — 이 스크립트의 UTC 오프셋이 이 값이 아니면 「시각대」 줄이 실패다(이미지에
+# `ENV TZ` 를 넣지 않고 시작 점검이 본다). DuckDB 시각대 이름은 보이기만 한다 — 같은 시각대도 이름이
+# 여럿이다.
+KST_OFFSET_SECONDS = 9 * 3600
+# 결과 파일 · 표에 싣는 DuckDB 시각대 이름 꼴. 어긋나면 모름이다.
+_ZONE_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_+/-]{0,63}")
 _AWS_VERSION = re.compile(r"aws-cli/([0-9A-Za-z.+-]+)")
 # 프로필 이름은 파일의 절 머리에 그대로 들어간다.
 _PROFILE_NAME = re.compile(r"[A-Za-z0-9._@-]+")
@@ -1189,18 +1203,59 @@ def machine_facts(
 
 
 def duckdb_defaults(runner: Runner, env: Mapping[str, str]) -> dict[str, object]:
-    """이 컨테이너에서 DuckDB 가 고른 기본 메모리 한도 · 스레드. 모르는 코어 수의 답이다."""
+    """이 컨테이너에서 DuckDB 가 고른 기본 메모리 한도 · 스레드와 시각대 이름. 모르는 코어 수의
+    답이다. 시각대는 따로 줄이라 못 읽어도 앞 둘은 선다(꼴이 어긋나면 그 칸이 없다)."""
     try:
         completed = runner(
             [sys.executable, "-c", _DUCKDB_PROBE_CODE], timeout=PROBE_TIMEOUT_SECONDS, env=env
         )
     except (subprocess.TimeoutExpired, OSError):
         return {}
+    facts: dict[str, object] = {}
     for line in reversed(completed.stdout.splitlines()):
-        if line.startswith(_DUCKDB_PROBE_MARKER + " "):
+        if not facts and line.startswith(_DUCKDB_PROBE_MARKER + " "):
             limit, _, threads = line[len(_DUCKDB_PROBE_MARKER) + 1 :].partition(" | ")
-            return {"duckdb_memory_limit": limit.strip(), "duckdb_threads": threads.strip()}
-    return {}
+            facts = {"duckdb_memory_limit": limit.strip(), "duckdb_threads": threads.strip()}
+    zone = duckdb_zone(completed.stdout)
+    return facts if zone is None else {**facts, "duckdb_timezone": zone}
+
+
+def duckdb_zone(stdout: str) -> str | None:
+    """탐침 출력의 DuckDB 시각대 이름(마지막 표지 줄). 없거나 꼴이 어긋나면 `None`."""
+    for line in reversed(stdout.splitlines()):
+        if line.startswith(_DUCKDB_ZONE_MARKER):
+            zone = line[len(_DUCKDB_ZONE_MARKER) :].strip()
+            return zone if _ZONE_NAME.fullmatch(zone) else None
+    return None
+
+
+def local_utc_offset() -> int | None:
+    """이 프로세스의 지금 UTC 오프셋(초) — `time.localtime().tm_gmtoff`. 앱은 이 프로세스를 갈아
+    끼워 같은 환경으로 뜬다. 못 읽으면 `None`."""
+    try:
+        offset = time.localtime().tm_gmtoff
+    except (AttributeError, OverflowError, OSError, ValueError):
+        return None
+    return offset if isinstance(offset, int) else None
+
+
+def offset_text(seconds: int) -> str:
+    """UTC 오프셋(초) → `UTC+9` · `UTC-3:30` · `UTC+0`."""
+    sign = "-" if seconds < 0 else "+"
+    hours, rest = divmod(abs(seconds), 3600)
+    minutes = rest // 60
+    return f"UTC{sign}{hours}" + (f":{minutes:02d}" if minutes else "")
+
+
+def timezone_step(offset: int | None, zone: str | None) -> StepResult:
+    """「시각대」 줄 — 오프셋이 UTC+9 이면 정상, 아니면 실패, 못 읽었으면 건너뜀. 판정은 수로만
+    하고 DuckDB 시각대 이름은 보이기만 한다(모르면 「모름」)."""
+    duckdb = f"DuckDB {zone or '모름'}"
+    if offset is None:
+        return StepResult(STATUS_SKIPPED, f"UTC 오프셋 모름 · {duckdb}")
+    if offset != KST_OFFSET_SECONDS:
+        return StepResult(STATUS_FAILED, f"{offset_text(offset)} — UTC+9 아님 · {duckdb}")
+    return StepResult(STATUS_OK, f"{offset_text(offset)} · {duckdb}")
 
 
 def prepare_sync(
@@ -1281,6 +1336,12 @@ def prepare_sync(
             f"{MODE_ENV} 가 {MODE_MANAGED} 아님(비었거나 {MODE_LOCAL}) — 버킷의 정본을 받지 않음"
         )
     steps[SYNC_STEP_PULL] = StepResult(STATUS_SKIPPED, reason)
+    defaults = duckdb_defaults(runner, child_environment(environ))
+    zone = defaults.get("duckdb_timezone")
+    steps[SYNC_STEP_TIMEZONE] = _guarded(
+        lambda: timezone_step(local_utc_offset(), zone if isinstance(zone, str) else None),
+        redactor,
+    )
     for name, result in steps.items():
         echo(f"{SYNC_STEP_LABELS[name]} — {STATUS_LABELS[result.status]}: {result.reason}")
     return {
@@ -1290,7 +1351,7 @@ def prepare_sync(
         "head_ignored": head_ignored,
         "head_unchecked": head_unchecked,
         **machine_facts(environ),
-        **duckdb_defaults(runner, child_environment(environ)),
+        **defaults,
     }
 
 

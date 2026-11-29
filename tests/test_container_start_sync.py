@@ -19,6 +19,7 @@ import stat
 import subprocess
 import sys
 from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from types import FrameType, SimpleNamespace
 
@@ -1013,13 +1014,123 @@ def test_the_children_find_aws_on_the_path_they_were_given(box: SimpleNamespace)
 
 
 def test_the_duckdb_probe_really_runs() -> None:
-    """이 컨테이너가 고른 한도 · 스레드. 코드 글자가 틀리면 빈 값이 되어 조용히 사라진다."""
+    """이 컨테이너가 고른 한도 · 스레드 · 시각대 이름. 코드 글자가 틀리면 빈 값이 되어 조용히
+    사라진다."""
     environ = {**os.environ}
 
     facts = container_start.duckdb_defaults(container_start.run_command, environ)
 
     assert facts["duckdb_memory_limit"]
     assert str(facts["duckdb_threads"]).isdecimal()
+    assert container_start._ZONE_NAME.fullmatch(str(facts["duckdb_timezone"]))
+
+
+# --------------------------------------------------------------------------- 시각대
+@pytest.mark.parametrize(
+    ("offset", "zone", "status", "reason"),
+    [
+        (9 * 3600, "Asia/Seoul", "ok", "UTC+9 · DuckDB Asia/Seoul"),
+        (0, "UTC", "failed", "UTC+0 — UTC+9 아님 · DuckDB UTC"),
+        (-(3 * 3600 + 1800), None, "failed", "UTC-3:30 — UTC+9 아님 · DuckDB 모름"),
+        (None, "Asia/Seoul", "skipped", "UTC 오프셋 모름 · DuckDB Asia/Seoul"),
+    ],
+)
+def test_the_timezone_step_judges_the_offset_only(
+    offset: int | None, zone: str | None, status: str, reason: str
+) -> None:
+    """수(UTC 오프셋)로만 판정하고 DuckDB 시각대 이름은 보이기만 한다 — 못 읽었으면 건너뜀."""
+    assert container_start.timezone_step(offset, zone) == container_start.StepResult(status, reason)
+
+
+@pytest.mark.parametrize(
+    ("stdout", "zone"),
+    [
+        ("capa-duckdb-zone Asia/Seoul\n", "Asia/Seoul"),
+        ("capa-duckdb-zone Etc/GMT-9\n", "Etc/GMT-9"),
+        ("capa-duckdb-zone \n", None),
+        ("capa-duckdb-zone Asia/Seoul; DEMO\n", None),
+        ("capa-duckdb-zone " + "A" * 65 + "\n", None),
+        ("nothing here\n", None),
+    ],
+)
+def test_an_odd_duckdb_zone_reads_as_unknown(stdout: str, zone: str | None) -> None:
+    assert container_start.duckdb_zone(stdout) == zone
+
+
+def test_a_probe_without_the_zone_still_gives_the_limit_and_threads() -> None:
+    """시각대 줄이 없거나 꼴이 틀려도 한도 · 스레드 줄은 선다 — 서로 다른 표지 줄이다."""
+    marker = container_start._DUCKDB_PROBE_MARKER
+
+    def runner(
+        args: Sequence[str], *, timeout: float, env: Mapping[str, str]
+    ) -> subprocess.CompletedProcess[str]:
+        return _line(f"{marker} 800.0 MiB | 2\ncapa-duckdb-zone Asia/Seoul; DEMO\n")
+
+    assert container_start.duckdb_defaults(runner, {}) == {
+        "duckdb_memory_limit": "800.0 MiB",
+        "duckdb_threads": "2",
+    }
+
+
+@pytest.mark.parametrize(
+    ("offset", "verdict", "row"),
+    [
+        (9 * 3600, "모두 정상", ("시각대", "정상", "UTC+9 · DuckDB Asia/Seoul")),
+        (0, "실패 있음", ("시각대", "실패", "UTC+0 — UTC+9 아님 · DuckDB Asia/Seoul")),
+    ],
+)
+def test_the_timezone_row_rides_the_report_the_title_and_ad01(
+    box: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+    offset: int,
+    verdict: str,
+    row: tuple[str, str, str],
+) -> None:
+    """시작 스크립트가 점검 단계에서 재 결과 파일의 동기화 칸에 남기고, 앱은 그 줄을 표에 싣는다 —
+    UTC+9 이 아니면 제목 판정이 「실패 있음」 이고 시작 점검 알림(`AD-01`)의 실패 단계에 든다."""
+    monkeypatch.setattr(container_start, "local_utc_offset", lambda: offset)
+
+    class ZoneRunner(Runner):
+        def __call__(
+            self, args: Sequence[str], *, timeout: float, env: Mapping[str, str]
+        ) -> subprocess.CompletedProcess[str]:
+            answer = super().__call__(args, timeout=timeout, env=env)
+            if args[0] != "aws" and not _is_boot_pull(args):
+                if container_start._DUCKDB_PROBE_MARKER in answer.stdout:
+                    answer.stdout += "capa-duckdb-zone Asia/Seoul\n"
+            return answer
+
+    monkeypatch.setattr(
+        container_start, "ecs_step", lambda _url: container_start.StepResult("ok", "닿음")
+    )
+    _start(box, _managed(box), ZoneRunner(box.log, [_boot(DOWNLOADED)]))
+
+    parsed = report_contract.read_container_start_report()
+    assert parsed is not None and parsed.sync is not None
+    label, status, reason = row
+    assert _step(report_contract.SYNC_STEP_TIMEZONE) == {
+        "status": {"정상": "ok", "실패": "failed"}[status],
+        "reason": reason,
+    }
+    assert _sync()["duckdb_timezone"] == "Asia/Seoul"
+    assert start_check.sync_rows(parsed)[-1] == row
+    failed = start_check.failed_start_steps(parsed)
+    assert ((label, reason) in failed) is (status == "실패")
+    # 다른 단계를 모두 정상으로 둔 같은 결과 — 시각대 줄 하나가 제목 판정을 가른다.
+    alone = replace(
+        parsed,
+        steps={name: report_contract.StartStep("ok", "정상") for name in parsed.steps},
+        sync=replace(
+            parsed.sync,
+            steps={
+                report_contract.SYNC_STEP_TIMEZONE: parsed.sync.steps[
+                    report_contract.SYNC_STEP_TIMEZONE
+                ]
+            },
+        ),
+        bdq_login=None,
+    )
+    assert report_contract.report_verdict(alone) == verdict
 
 
 @pytest.mark.parametrize(
