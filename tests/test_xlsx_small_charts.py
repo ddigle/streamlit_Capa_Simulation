@@ -780,6 +780,35 @@ def test_a_chart_excel_cannot_draw_is_refused(build: object) -> None:
         build()  # type: ignore[operator]
 
 
+def test_a_dashed_bar_beside_a_line_series_is_refused() -> None:
+    """막대+선 차트의 점선은 선(`line=True`) 계열에만 쓴다 — 선 계열이 있어 앞 검사를 지난 점선
+    막대도 거절한다."""
+    with pytest.raises(ValueError, match="점선은 선 계열에만"):
+        _chart(
+            kind="column_line",
+            series=(
+                ChartSeries(CellRange((1, 1), (1, 3)), dashed=True),
+                ChartSeries(CellRange((2, 1), (2, 3)), line=True),
+            ),
+        )
+
+
+def test_a_dashed_line_series_beside_a_bar_is_drawn_dashed() -> None:
+    """막대+선 차트의 선 계열은 점선으로 그릴 수 있다 — 막대는 점선이 아니다."""
+    chart = _chart(
+        kind="column_line",
+        series=(
+            ChartSeries(CellRange((1, 1), (1, 3))),
+            ChartSeries(CellRange((2, 1), (2, 3)), line=True, dashed=True),
+        ),
+    )
+    rows = [_row("달", 1, 2, 3), _row("값", 1, 2, 3), _row("목표", 2, 2, 2)]
+    data = workbook_bytes([Sheet(name="표", rows=rows, charts=(chart,))])
+    bar, goal = read_charts(data)["표"][0].series
+    assert (bar.shape, goal.shape) == ("bar", "line")
+    assert not bar.dashed and goal.dashed
+
+
 def test_series_without_a_colour_take_the_chart_palette_in_turn() -> None:
     """작성기에는 기본 팔레트가 없다 — 색 없는 계열은 차트 팔레트를 계열 차례로 돌아 쓰고(모자라면
     처음부터), 색을 정한 계열은 그 색이다. 팔레트가 비어도 모든 계열에 색이 있으면 받는다."""

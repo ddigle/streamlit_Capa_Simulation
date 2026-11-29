@@ -290,11 +290,7 @@ class Chart:
             )
         if self.kind != "column_line" and any(lines):
             raise ValueError("`line=True` 는 막대+선 차트에서만 씁니다.")
-        if self.kind == "percent_column" and any(item.dashed for item in self.series):
-            raise ValueError("점선은 선 계열에만 씁니다.")
-        if self.kind == "column_line" and any(
-            item.dashed and not item.line for item in self.series
-        ):
+        if any(item.dashed and self.kind != "line" and not item.line for item in self.series):
             raise ValueError("점선은 선 계열에만 씁니다.")
         (top, left), (bottom, right) = self.top_left, self.bottom_right
         if min(top, left) < 0 or bottom < top or right < left:
