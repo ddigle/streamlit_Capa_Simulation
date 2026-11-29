@@ -99,6 +99,8 @@ from capa_simulation.services.object_storage_manifest import (
 _LOGGER = logging.getLogger(__name__)
 
 THREAD_NAME: Final = "capa-object-sync"
+# 스레드에 이 일꾼을 다는 속성 이름(`start` 가 달고 `running_worker` 가 찾는다).
+_HANDLE_ATTRIBUTE: Final = "sync_worker"
 QUIET_SECONDS: Final = 20.0
 GATHER_SECONDS: Final = 60.0
 FAILURE_BACKOFF_SECONDS: Final = (30.0, 60.0, 120.0, 300.0)
@@ -308,7 +310,7 @@ class ObjectSyncWorker:
         sync_state.set_listener(self.wake)
         thread = threading.Thread(target=self._loop, name=THREAD_NAME, daemon=True)
         # 화면이 스레드 목록에서 이 객체를 찾는다(`running_worker`).
-        thread.sync_worker = self  # type: ignore[attr-defined]
+        setattr(thread, _HANDLE_ATTRIBUTE, self)
         self._thread = thread
         thread.start()
 
@@ -645,7 +647,7 @@ def running_worker() -> WorkerHandle | None:
     for thread in threading.enumerate():
         if thread.name != THREAD_NAME or not thread.is_alive():
             continue
-        worker = getattr(thread, "sync_worker", None)
+        worker = getattr(thread, _HANDLE_ATTRIBUTE, None)
         if worker is not None and callable(getattr(worker, "status", None)):
             return cast(WorkerHandle, worker)
     return None

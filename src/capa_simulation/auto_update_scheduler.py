@@ -81,6 +81,8 @@ _TRUE_VALUES: Final = frozenset({"1", "true", "yes", "on"})
 # 벽시계를 보는 간격. 「잠들었다」고 보는 간격(`SLOT_TICK_TOLERANCE`, 10분)보다 충분히 짧아야 한다.
 TICK_SECONDS: Final = 30.0
 THREAD_NAME: Final = "capa-auto-official-update"
+# 스레드에 이 예약을 다는 속성 이름(`start` 가 달고 `running_scheduler` 가 찾는다).
+_HANDLE_ATTRIBUTE: Final = "scheduler"
 
 TickKind = Literal[
     "settings_error", "disabled", "waiting", "running", "ran", "not_run", "run_error"
@@ -233,7 +235,7 @@ class AutoUpdateScheduler:
             return
         thread = threading.Thread(target=self._loop, name=THREAD_NAME, daemon=True)
         # 화면이 스레드 목록에서 이 객체를 찾는다(`running_scheduler`).
-        thread.scheduler = self  # type: ignore[attr-defined]
+        setattr(thread, _HANDLE_ATTRIBUTE, self)
         self._thread = thread
         thread.start()
 
@@ -295,7 +297,7 @@ def running_scheduler() -> SchedulerHandle | None:
     for thread in threading.enumerate():
         if thread.name != THREAD_NAME or not thread.is_alive():
             continue
-        scheduler = getattr(thread, "scheduler", None)
+        scheduler = getattr(thread, _HANDLE_ATTRIBUTE, None)
         if scheduler is not None and callable(getattr(scheduler, "status", None)):
             return cast(SchedulerHandle, scheduler)
     return None
