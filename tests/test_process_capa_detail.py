@@ -25,7 +25,6 @@ import pytest
 from before_custom_copy import seed_route_declaration
 from custom_key_tables import PART_A, PART_B, TWO_PART_PRODUCT, two_part_tables, with_blank_custom
 
-from capa_simulation.services import builtin_seed
 from capa_simulation.services import simulation_cache as sc
 from capa_simulation.services.builtin_seed import build_builtin_seed_dataset, builtin_seed_processes
 from capa_simulation.services.constraint_simulation import (
@@ -84,13 +83,9 @@ TOLERANCE = 1e-9
 
 
 @pytest.fixture(scope="module")
-def tables(tmp_path_factory: pytest.TempPathFactory) -> dict[str, pd.DataFrame]:
-    """Git 에 있는 내장 시드. 로컬 표시순서 CSV 가 있으면 PC 마다 규칙이 달라지므로 없는 자리를
-    가리켜 Git 의 시드 JSON 을 쓰게 한다."""
-    with pytest.MonkeyPatch.context() as patch:
-        missing = tmp_path_factory.mktemp("no_local_display_order") / "RQ_DISPLAY_ORDER.csv"
-        patch.setattr(builtin_seed, "LOCAL_DISPLAY_ORDER_CSV_PATH", missing)
-        return dict(build_builtin_seed_dataset().reference_tables)
+def tables() -> dict[str, pd.DataFrame]:
+    """Git 에 있는 내장 시드(로컬 표시순서 CSV 는 `tests/conftest.py` 가 늘 없는 자리로 돌린다)."""
+    return dict(build_builtin_seed_dataset().reference_tables)
 
 
 def _months(required: pd.DataFrame) -> list[int]:

@@ -190,12 +190,8 @@ def _seeded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, str,
     """내장 합성 시드의 공식 r1 이 선 새 DB — (경로, 시나리오 id, r1). 파일 이름은 시험마다 새로
     짓는다(저장소 캐시의 열쇠가 경로다)."""
     from capa_simulation.application_bootstrap import ensure_initial_scenario
-    from capa_simulation.services import builtin_seed
     from capa_simulation.services.builtin_seed import load_builtin_display_order
 
-    monkeypatch.setattr(
-        builtin_seed, "LOCAL_DISPLAY_ORDER_CSV_PATH", tmp_path / "none" / "RQ_DISPLAY_ORDER.csv"
-    )
     database_path = tmp_path / f"scenario-{uuid4().hex}.duckdb"
     repository = DuckDBScenarioRepository(database_path)
     repository.initialize()

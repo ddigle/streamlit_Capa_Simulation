@@ -27,13 +27,10 @@ from capa_simulation.services.simulation_cache import frame_digest
 def seeded(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, str]:
     """내장 합성 시드의 공식 리비전 하나."""
     from capa_simulation.application_bootstrap import ensure_initial_scenario
-    from capa_simulation.services import builtin_seed
     from capa_simulation.services.builtin_seed import load_builtin_display_order
 
     database_path = tmp_path_factory.mktemp("share-text") / "scenario.duckdb"
     with pytest.MonkeyPatch.context() as patch:
-        missing = tmp_path_factory.mktemp("no_local_display_order") / "RQ_DISPLAY_ORDER.csv"
-        patch.setattr(builtin_seed, "LOCAL_DISPLAY_ORDER_CSV_PATH", missing)
         patch.delenv(settings.SHARE_STRINGS_ENV, raising=False)
         repository = DuckDBScenarioRepository(database_path)
         repository.initialize()

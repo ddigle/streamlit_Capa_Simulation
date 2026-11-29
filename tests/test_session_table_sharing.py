@@ -82,26 +82,22 @@ def seeded(tmp_path_factory: pytest.TempPathFactory) -> _Seeded:
     """내장 합성 시드의 공식 리비전과, 계획만 절반으로 바꾼 같은 시나리오의 새 리비전."""
     from capa_simulation.application_bootstrap import ensure_initial_scenario
     from capa_simulation.persistence.repository import REVISION_TABLES
-    from capa_simulation.services import builtin_seed
     from capa_simulation.services.builtin_seed import load_builtin_display_order
 
     database_path = tmp_path_factory.mktemp("session-share") / "scenario.duckdb"
-    with pytest.MonkeyPatch.context() as patch:
-        missing = tmp_path_factory.mktemp("no_local_display_order") / "RQ_DISPLAY_ORDER.csv"
-        patch.setattr(builtin_seed, "LOCAL_DISPLAY_ORDER_CSV_PATH", missing)
-        repository = DuckDBScenarioRepository(database_path)
-        repository.initialize()
-        repository.initialize_global_display_order(load_builtin_display_order())
-        release = ensure_initial_scenario(repository).release
-        assert release is not None
-        base = repository.load_revision(release.revision_id)
-        tables = {name: base.tables[name] for name in REVISION_TABLES if name in base.tables}
-        plan = tables["RQ_PKG_PLAN"].copy()
-        plan["생산수량"] = pd.to_numeric(plan["생산수량"], errors="coerce") * 0.5
-        tables["RQ_PKG_PLAN"] = plan
-        halved = repository.save_revision(
-            release.scenario_id, tables, base.preset, revision_name="계획 절반"
-        )
+    repository = DuckDBScenarioRepository(database_path)
+    repository.initialize()
+    repository.initialize_global_display_order(load_builtin_display_order())
+    release = ensure_initial_scenario(repository).release
+    assert release is not None
+    base = repository.load_revision(release.revision_id)
+    tables = {name: base.tables[name] for name in REVISION_TABLES if name in base.tables}
+    plan = tables["RQ_PKG_PLAN"].copy()
+    plan["생산수량"] = pd.to_numeric(plan["생산수량"], errors="coerce") * 0.5
+    tables["RQ_PKG_PLAN"] = plan
+    halved = repository.save_revision(
+        release.scenario_id, tables, base.preset, revision_name="계획 절반"
+    )
     return _Seeded(database_path, release.revision_id, halved.revision.revision_id)
 
 
