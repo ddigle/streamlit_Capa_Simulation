@@ -974,7 +974,7 @@ def test_a_missing_cutoff_stops_with_the_mark_and_the_alarm_opens_the_equipment_
     assert _card_marks(app) == [NO_PROCESS_MARK]
     _assert_basis_beside_the_mark(app)
     # 멈춘 회차에는 상태 표지가 없고 그 알림은 해소다(갈래마다 같은 자리 수로 낸다).
-    for code in ("RS-03", "RS-04", "RS-05"):
+    for code in ("RS-03", "RS-04", "RS-05", "RS-08"):
         assert active_state(app, code) is None and states(app, code), code
     clear_equipment_repository()
 
