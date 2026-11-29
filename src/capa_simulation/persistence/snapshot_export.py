@@ -77,16 +77,13 @@ LOCK_TIMEOUT_SECONDS: Final = 30.0
 _COPY_CHUNK_BYTES: Final = 8 * 1024 * 1024
 _BACKUP_STAMP: Final = re.compile(r"^\d{8}T\d{6}Z(?:-\d+)?$")
 # 받은 스냅샷의 사용자 정의 뷰 · 매크로. 앱은 영속 뷰 · 매크로를 만들지 않는다(마이그레이션의 뷰는
-# TEMP 다). 두 표 함수는 빈 DB 에서도 DuckDB 내부 항목을 돌려주므로 내부 · TEMP · 다른 카탈로그를
-# 거른다 — `duckdb_functions()` 에는 temporary 칸이 없고 TEMP 매크로는 `temp` 카탈로그에 선다.
-_USER_VIEWS_SQL: Final = (
-    "SELECT COUNT(*) FROM duckdb_views() "
-    "WHERE NOT internal AND NOT temporary AND database_name = current_database()"
-)
-_USER_MACROS_SQL: Final = (
-    "SELECT COUNT(*) FROM duckdb_functions() "
-    "WHERE NOT internal AND database_name = current_database()"
-)
+# TEMP 다). 두 표 함수는 빈 DB 에서도 DuckDB 내부 항목(`system` 카탈로그)을 돌려주고 TEMP 항목은
+# `temp` 카탈로그에 선다 — 그 파일 카탈로그의 항목만, 깃발(내부 · TEMP)과 상관없이 모두 센다.
+# 셈은 받은 파일이 정의한 이름에 기대지 않는다: 함수는 `system` 으로 한정해 부르고 거르기 ·
+# 세기는 파이썬이 한다.
+_CATALOG_NAME_SQL: Final = "SELECT system.main.current_database()"
+_VIEW_CATALOGS_SQL: Final = "SELECT database_name FROM system.main.duckdb_views()"
+_FUNCTION_CATALOGS_SQL: Final = "SELECT database_name FROM system.main.duckdb_functions()"
 # 같은 프로세스의 내보내기를 한 줄로 세운다. 스냅샷 하나가 코어를 다 쓰므로 겹쳐 돌 이득도 없다.
 _EXPORT_LOCK = threading.Lock()
 # 라이브 파일을 읽는 번호. 프로세스가 끝날 때까지 닫지 않는다(모듈 설명).
@@ -347,10 +344,15 @@ def _verified_copy_version(path: Path, dataset: DatasetName) -> int:
 
 
 def user_catalog_counts(connection: duckdb.DuckDBPyConnection) -> tuple[int, int]:
-    """열린 DB 의 사용자 정의 (뷰 수, 매크로 수). TEMP · 내부 항목 · 붙인 다른 DB 는 세지 않는다."""
-    views = connection.execute(_USER_VIEWS_SQL).fetchone()
-    macros = connection.execute(_USER_MACROS_SQL).fetchone()
-    return (0 if views is None else int(views[0]), 0 if macros is None else int(macros[0]))
+    """열린 DB 파일 카탈로그의 (뷰 수, 매크로 수). DuckDB 내부 · TEMP · 붙인 다른 DB 는 세지
+    않는다."""
+    catalog = connection.execute(_CATALOG_NAME_SQL).fetchall()[0][0]
+    views = connection.execute(_VIEW_CATALOGS_SQL).fetchall()
+    macros = connection.execute(_FUNCTION_CATALOGS_SQL).fetchall()
+    return (
+        sum(1 for (name,) in views if name == catalog),
+        sum(1 for (name,) in macros if name == catalog),
+    )
 
 
 def _reject_user_catalog(path: Path) -> None:
@@ -434,6 +436,8 @@ def verify_snapshot(
         if actual_sha256 != expected_sha256:
             raise SnapshotRejected("스냅샷 sha256 이 포인터와 다릅니다.", kind=FAILURE_CORRUPT)
         try:
+            # 이 파일에 대한 첫 질의다 — 뒤의 질의(표 · 판)는 파일이 정의한 항목이 없음을
+            # 전제로 한다.
             _reject_user_catalog(path)
             file_version = _verified_copy_version(path, dataset)
         except duckdb.Error as exc:

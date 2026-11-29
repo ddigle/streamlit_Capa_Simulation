@@ -483,6 +483,55 @@ def test_user_catalog_counts_skip_temporary_and_internal_entries(workspace: Path
         assert snapshot_export.user_catalog_counts(connection) == (1, 1)
 
 
+@pytest.mark.parametrize(
+    "statements",
+    [
+        pytest.param(
+            [
+                "CREATE MACRO duckdb_views() AS TABLE SELECT 'demo' AS database_name, "
+                "false AS internal, false AS temporary WHERE false",
+                "CREATE MACRO duckdb_functions() AS TABLE SELECT 'demo' AS database_name, "
+                "false AS internal WHERE false",
+            ],
+            id="table-functions",
+        ),
+        pytest.param(
+            [
+                "CREATE MACRO count_star() AS 0",
+                "CREATE MACRO current_database() AS 'demo_elsewhere'",
+            ],
+            id="scalars",
+        ),
+        pytest.param(["CREATE MACRO max(a) AS 99999"], id="before-version"),
+    ],
+)
+def test_verify_rejects_macros_sharing_builtin_names(
+    workspace: Path, statements: list[str]
+) -> None:
+    """내장과 같은 이름의 매크로도 그 파일의 매크로로 세어 표 · 판을 읽기 전에 거절한다."""
+    database = workspace / "capa_simulation.duckdb"
+    _seed_database(database)
+    with connect(database) as connection:
+        for statement in statements:
+            connection.execute(statement)
+    sha256_hex, _, _, size_bytes = snapshot_export.digest_file(database)
+
+    with pytest.raises(snapshot_export.SnapshotRejected) as caught:
+        snapshot_export.verify_snapshot(
+            database,
+            dataset="simulation",
+            expected_sha256=sha256_hex,
+            expected_size=size_bytes,
+            code_version=1,
+        )
+
+    assert caught.value.kind == "corrupt"
+    assert str(caught.value) == (
+        f"스냅샷에 사용자 정의 뷰 0개 · 매크로 {len(statements)}개가 있습니다."
+    )
+    assert database.with_name(database.name + ".rejected").exists()
+
+
 def test_free_space_check_reads_as_disk_full(workspace: Path) -> None:
     from capa_simulation.io.object_storage import classify_failure
 
