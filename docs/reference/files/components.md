@@ -2449,7 +2449,7 @@
   적용하지 않은 동안 「적용」 만 켜짐 — UI-INP-04. 적용하지 않은 고름은 판(브라우저) 안이라 팝오버를 닫거나
   화면을 떠나면 사라진다 — 거르는 조건이라 잃는 입력이 없고 칸 글은 늘 적용한 값, 공용 공정 팝업이 열 때 고르다 만 판을 비우는 것과
   같은 꼴. 팝오버 몸통은 닫히면 판을 내리고(초점 · 초안 없음) 창 높이를 넘으면 안에서 굴린다), 상태 알림
-  `RS-03` ~ `RS-05`(자리 표지 없음), KPI·`계획 · LOB 요약`·공정 카드·「내려받기 ▾」(CSV 셋 · 「진척 보고」 — `_report_file`)). 수요·달(Cut-off 빔 포함)·공용 조건 물러서기·계획 꺼내기는
+  `RS-03` ~ `RS-05` · `RS-08`(자리 표지 없음), KPI·`계획 · LOB 요약`·공정 카드·「내려받기 ▾」(CSV 셋 · 「진척 보고」 — `_report_file`)). 수요·달(Cut-off 빔 포함)·공용 조건 물러서기·계획 꺼내기는
   `components/shortening_source.py` 로 옮겼다(Space 필요 단축 보기와 한 길 — 세 세션 칸도 거기서 다시 내보낸다). 표시명·맞대지 못함·
   UPEH 가정 칸(머리 아래 알림 · 기준선 저장 거절)은 패널에 남는다. 표는 줄 이름 칸을 붙박고 달 칸을 74px 로 줄여 기준 창에
   14달을 담는다(g4-17). 호기 줄(호기별 단축 · 진척 비교)의 이름 칸은 넘치면 앞을 줄이고 끝(호기 번호)을 남긴다(`shortening_timeline.unit_name`
@@ -2900,10 +2900,10 @@
   `PlanDetailTables` 등)을 구획마다 시트로 편다 — 칸 값은 그림과 같은 글 · 꼴(`lob_table_texts` ·
   `plan_detail_month_cells` · 풍선 글 · 꼴 상수)로 반올림한 숫자, GAP 이면 `시나리오 비교`(`plan_comparison_rows`). 틀 고정은
   구분 열만, `LOB 요약` 표 아래 차트 자료(달만) 칸과 차트 둘. Streamlit 없음.
-- `src/capa_simulation/components/shortening_report_workbook.py` — 필요 단축 일정 「진척 보고」 엑셀(사내 양식이 없어 앱이 지은 꼴):
-  「누적 진척」(첫 기록 주 ~ 받은 날의 주, 모든 주 — 남긴 값 · 빈 주 빈 칸, 표 자리 `CumulativeTable` 이 나중 꺾은선 범위) · 「지난 주
+- `src/capa_simulation/components/shortening_report_workbook.py` — 필요 단축 일정 「진척 보고」 엑셀:
+  「누적 진척」(첫 기록 주 ~ 받은 날의 주 모두 — 남긴 값 · 빈 주 빈 칸, `CumulativeTable` 이 나중 꺾은선 범위) · 「지난 주
   대비」(스냅숏이 있는 가장 가까운 두 주) · 기준선을 골랐을 때만 「진척 비교」 · 「이행 지연」(받은 날의 계획과 견줌). 시트 머리
-  「바탕」 이 남긴 값 / 받은 날을 가른다. Streamlit · 세션 · DB 를 모르는 순수 함수다.
+  「바탕」 이 남긴 값 / 받은 날을 가르고, 이름 바꿈 의심 · 기준선과 견줌은 화면 글(`RENAMED_NOTE` · `scope_note`)이다. 순수 함수다.
 - `src/capa_simulation/components/process_capa_view.py` — `공정 Capa 상세` 의 「본문 프래그먼트」
   (`render_process_detail_view`)와 KPI·정리 줄. `ProcessDetailView` 하나를 받아 지금 보는 달에 닿는 것만 그린다. 표 도구 줄
   오른쪽 끝에 호기 CSV(`ProcessDetailView.units_csv`, 설비 일정이 설 때만)와 「시트 엑셀」(늘)이 서고, 정리 줄은 값 표지와 필요 단축 일정
