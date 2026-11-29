@@ -42,7 +42,7 @@ from __future__ import annotations
 import math
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import Any, Final, cast
 
@@ -445,17 +445,7 @@ def _value_style(
 
 
 def _with_format(style: Style, number_format: str) -> Style:
-    return Style(
-        bold=style.bold,
-        color=style.color,
-        size=style.size,
-        fill=style.fill,
-        number_format=number_format,
-        horizontal=style.horizontal,
-        left=style.left,
-        top=style.top,
-        bottom=style.bottom,
-    )
+    return replace(style, number_format=number_format)
 
 
 def _rate_cell(
@@ -930,19 +920,7 @@ def _plan_detail_sheet(request: HomeSummaryRequest) -> Sheet:
 
 
 def _with_top(style: Style, top: Edge | None) -> Style:
-    if top is None:
-        return style
-    return Style(
-        bold=style.bold,
-        color=style.color,
-        size=style.size,
-        fill=style.fill,
-        number_format=style.number_format,
-        horizontal=style.horizontal,
-        left=style.left,
-        top=top,
-        bottom=style.bottom,
-    )
+    return style if top is None else replace(style, top=top)
 
 
 # ================================================================== 주요공정
