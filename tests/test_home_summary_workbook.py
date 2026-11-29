@@ -690,6 +690,33 @@ def test_the_comparison_sheet_is_the_dumbbell_rows_with_a_recheck_mark() -> None
     )[COMPARISON_SHEET]
     assert same.cells[(header + 1, 0)].value == "두 시나리오의 계획 물량이 같습니다."
 
+    # 한쪽에만 있는 분류의 없는 쪽은 합계가 실제 0 이라 빈칸이고(차이 검산은 0 으로 뺀다), 반올림해
+    # 0 이 된 합계는 「0K」 그대로다.
+    sided = pd.DataFrame(
+        {
+            "분류": ["DEMO_N", "DEMO_G"],
+            "현재": [12.0, 0.3],
+            "비교": [0.0, 5.0],
+            "차이": [12.0, -4.7],
+        }
+    )
+    one_side = _sheets(
+        _request(
+            comparison=True,
+            plan_detail=PlanDetailTables(
+                detail=_plan_detail(comparison=False).detail,
+                dimensions=("제품정보", "Stack"),
+                comparison_detail=_plan_detail(comparison=False).detail,
+                comparison_rows=sided,
+            ),
+        )
+    )[COMPARISON_SHEET]
+    assert [one_side.cells[(header + 1, column)].value for column in (1, 2, 3)] == [12, None, 12]
+    assert "≈" not in one_side.cells[(header + 1, 3)].number_format
+    rounded = one_side.cells[(header + 2, 1)]
+    assert (rounded.value, rounded.number_format) == (0, '#,##0"K"')
+    assert one_side.cells[(header + 2, 2)].value == 5
+
 
 _RANGE = re.compile(
     r"^'(?P<sheet>[^']+)'!\$(?P<left>[A-Z]+)\$(?P<top>\d+):\$(?P<right>[A-Z]+)\$(?P<bottom>\d+)$"

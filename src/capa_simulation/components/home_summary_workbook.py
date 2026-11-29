@@ -110,7 +110,7 @@ __all__ = [
 ]
 
 # 시트 꼴 판 — 꼴을 바꾸면 올린다(세션에 기억한 통 키에 든다).
-SHEET_SCHEMA_VERSION: Final = 4
+SHEET_SCHEMA_VERSION: Final = 5
 LOB_SHEET: Final = "LOB 요약"
 PLAN_DETAIL_SHEET: Final = "계획 세부수량"
 KEY_PROCESS_SHEET: Final = "주요공정"
@@ -1071,7 +1071,8 @@ def _bottleneck_sheet(request: HomeSummaryRequest) -> Sheet:
 
 def _comparison_sheet(request: HomeSummaryRequest) -> Sheet:
     """`시나리오 비교` — 덤벨 줄(차이 큰 순)의 분류 · 현재 · 비교 · 차이(기간 합계, 「K」). 반올림한
-    현재 − 비교가 반올림한 차이와 다르면 차이 칸 앞에 「≈」(검산 — 설계 규칙 UI-DAT-07)."""
+    현재 − 비교가 반올림한 차이와 다르면 차이 칸 앞에 「≈」(검산 — 설계 규칙 UI-DAT-07). 한쪽에만
+    있는 분류의 없는 쪽(합계가 실제 0)은 빈칸이다 — 반올림해 0 이 된 합계는 「0K」."""
     rows, heights = _top_rows(request, COMPARISON_TITLE, first=False)
     rows.append(
         [
@@ -1096,11 +1097,12 @@ def _comparison_sheet(request: HomeSummaryRequest) -> Sheet:
             difference = _total_value(difference_total, DIFFERENCE_TEXT_FORMAT)
             # 반올림한 두 합계의 차가 반올림한 차이와 다르면 「≈」(적힌 수로 다시 빼서 맞아야 한다).
             mark = '"≈"' if current - comparison != difference else ""
+            total = _with_format(number, TOTAL_FORMAT)
             rows.append(
                 [
                     XlsxCell(str(label), body),
-                    XlsxCell(current, _with_format(number, TOTAL_FORMAT)),
-                    XlsxCell(comparison, _with_format(number, TOTAL_FORMAT)),
+                    XlsxCell(None if _zero_or_missing(current_total) else current, total),
+                    XlsxCell(None if _zero_or_missing(comparison_total) else comparison, total),
                     XlsxCell(
                         difference,
                         _with_format(number, f'{mark}+#,##0"K";{mark}-#,##0"K";{mark}0"K"'),
