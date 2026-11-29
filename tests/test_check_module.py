@@ -1440,6 +1440,111 @@ def test_m21_is_blocking_and_names_the_helpers(
     assert "`CAPA_BDQ_USER_NAME`" in detail and "`api.query_bigdataquery`" in detail
 
 
+def _m21_warnings(tmp_path: Path, body: str, *, rel: str = "page.py") -> list[int]:
+    """`rel` 에 `body` 를 둔 tmp 모듈에서 찾은 M21 경고의 줄 번호(헤더가 1줄)."""
+    files = {"page.py": HEADER + "import streamlit as st\n", rel: HEADER + body}
+    folder = _module(tmp_path / "modules", "demo_x", files)
+    result = rules.check_module_folder(
+        folder, module_id="demo_x", pages=["page.py"], environment=ENVIRONMENT, git=None
+    )
+    found = [item for item in result.findings if item.path == rel and item.rule == "M21"]
+    assert all(item.level == "warning" for item in found), found
+    return [item.line for item in found]
+
+
+# 자격이 실린 요청 정보 · 서버 내부 · 밖과 직접 통신(M21 경고) — 쓰임 하나에 경고 하나.
+@pytest.mark.parametrize(
+    ("body", "lines"),
+    [
+        ("import streamlit as st\nJAR = st.context.cookies\n", [3]),
+        ('import streamlit as st\nAGENT = st.context.headers.get("User-Agent")\n', [3]),
+        ("from streamlit import context\nJAR = context.cookies.to_dict()\n", [3]),
+        ("import streamlit.runtime\n", [2]),
+        ("from streamlit import runtime\nUP = runtime.exists()\n", [2]),
+        ("from streamlit.runtime.scriptrunner import get_script_run_ctx\n", [2]),
+        ("import streamlit.runtime as rt\nUP = rt.exists()\n", [2]),
+        ("import streamlit.runtime\nUP = streamlit.runtime.exists()\n", [2]),
+        ("import streamlit as st\nUP = st.runtime.exists()\n", [3]),
+        ("import socket\n", [2]),
+        ("from socket import create_connection\n", [2]),
+        ("import ssl\n", [2]),
+        ("import http.client\n", [2]),
+        ("from http import client\n", [2]),
+        ("from http.client import HTTPSConnection\n", [2]),
+        ("import urllib.request\nDATA = urllib.request.urlopen\n", [2]),
+        ("from urllib import request\n", [2]),
+        ("import urllib\nOPEN = urllib.request.urlopen\n", [3]),
+        ("import ftplib\n", [2]),
+        ("import smtplib\n", [2]),
+        ("import xmlrpc.client\n", [2]),
+        ("from xmlrpc import client\n", [2]),
+        ("import requests\n", [2]),
+        ("from requests import get\n", [2]),
+        ("import urllib3\n", [2]),
+        ("import httpx\n", [2]),
+        ("import aiohttp\n", [2]),
+        ("import socket, ssl\n", [2, 2]),
+    ],
+)
+def test_m21_warns_on_request_context_server_internals_and_network(
+    tmp_path: Path, body: str, lines: list[int]
+) -> None:
+    assert _m21_warnings(tmp_path, body) == lines
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "import streamlit as st\nZONE = st.context.timezone\n",
+        "import streamlit as st\nTHEME = st.context.theme\n",
+        "from urllib import parse\n",
+        "import urllib.parse\nQ = urllib.parse.quote\n",
+        "from http import HTTPStatus\n",
+        "import http\n",
+        "import json\n",
+        "import socketserver\n",
+        'COLUMN = "requests"\n',
+    ],
+)
+def test_m21_leaves_near_names_alone(tmp_path: Path, body: str) -> None:
+    assert _m21_warnings(tmp_path, body) == []
+
+
+def test_m21_warnings_look_at_module_tests_too(tmp_path: Path) -> None:
+    body = "import socket\n\n\ndef test_x() -> None:\n    assert socket\n"
+    assert _m21_warnings(tmp_path, body, rel="tests/test_demo_x_more.py") == [2]
+
+
+def test_m21_warnings_alone_keep_the_module_passing_and_its_tests_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """경고는 상태를 바꾸지 않는다 — 자기 시험을 막지 않고 모듈은 「통과」 다."""
+    ran: list[Path] = []
+
+    def record(
+        folder: Path, *, root: Path, tree: Path, protect: Sequence[Path], timeout: int
+    ) -> check_module.TestResult:
+        ran.append(folder)
+        return check_module.TestResult(state="passed", passed=1, total=1)
+
+    monkeypatch.setattr(check_module, "run_tests", record)
+    root = tmp_path / "modules"
+    body = (
+        "import socket\n\nimport streamlit as st\n\n"
+        "JAR = st.context.cookies\nHOST = socket.gethostname()\n"
+    )
+    _module(root, "demo_x", {"page.py": HEADER + body})
+
+    code, out = _run(["demo_x", "--root", str(root), "--no-ruff"], capsys)
+
+    assert code == 0
+    assert len(ran) == 1
+    assert "- m1 demo_x 통과 " in out and "오류 0 · 경고 2" in out
+    details = [line for line in out.splitlines() if " M21 " in line]
+    assert [line.split(" M21 ")[1].split(" ")[0] for line in details] == ["page.py:2", "page.py:6"]
+    assert all(line.startswith("  m1 demo_x 경고 M21 ") for line in details)
+
+
 HELPER_TESTS = """# Purpose: 모듈 시험 안에서 코어 도우미가 밖에 닿지 않는지 본다.
 
 import pytest

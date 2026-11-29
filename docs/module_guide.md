@@ -818,6 +818,7 @@ if asked:
 | `use_container_width=` | `width="stretch"` · `width="content"` | Streamlit 이 곧 지울 인자다. 올림 한 번에 그 화면이 오류 카드가 된다 | M19 |
 | 화면이 처음 그려질 때(첫 회차) 팝업을 스스로 열기(점검이 잡지 않는다 — 이 지침으로만 지킨다) · `st.dialog(dismissible=False)`(M20 경고) | 팝업은 단추를 눌렀을 때만 연다. `dismissible` 은 적지 않는다 — 닫기(✕ · Esc · 바깥 누름)가 남는다 | 누가 그 화면 주소로 처음 오면 입장 화면이 먼저 덮인다. 닫을 수 없는 팝업은 그 밑에 숨어 앱 화면을 묶는다 — 아무것도 누를 수 없고 새로고침해도 같아 앱에 들어갈 수 없다 | M20 |
 | 자격 읽기 — `CAPA_BDQ_` · `CAPA_S3_` · `AWS_` · `JWT_SECRET` · `ADFS_` 로 시작하는 환경변수 이름, 토큰 파일 자리 `.credential` · `bigdataquery.token`, 자동 로그인 계정의 버킷 자리 `secrets/` · `bdq_login`(시험 파일도) | `api.query_bigdataquery` · `api.s3_upload` · `api.s3_download`(3-10) | 계정 · 토큰 · 키는 코어가 쥔다. S3 키는 운영 DB 를 지울 수 있는 권한이고, 한 프로세스라 읽은 값은 어디로든 샐 수 있다 | M21 |
+| 요청 정보 · 서버 내부 · 밖과 직접 통신 — `st.context.cookies` · `st.context.headers`, `streamlit.runtime`, `socket` · `ssl` · `http.client` · `urllib.request` · `ftplib` · `smtplib` · `xmlrpc` · `requests` · `httpx` · `urllib3` · `aiohttp`(경고 — 전체는 부록 B) | 신원 · 권한은 코어가 본다. 조회 · 올리기 · 받기는 도우미(3-10) — 쓸 까닭이 있으면 PR 에 적는다 | 요청 정보에는 로그인 세션이 실리고, 서버 내부는 모든 사람의 회차를 쥐며, 한 프로세스라 통신 모듈로 무엇이든 밖에 보낼 수 있다 | M21 |
 
 그 밖에 알아 둘 것:
 
@@ -1321,6 +1322,7 @@ Admin Area 안쪽 탭 줄 오른쪽 끝의 팝오버다. 앱 관리자(개발자
 | M19 | 폐기 예정 Streamlit 인자 — `use_container_width=`(`width="stretch"` · `width="content"` 로) | 오류 |
 | M20 | 닫을 수 없는 팝업 — `st.dialog(…)` 의 `dismissible=` 에 `True` 가 아닌 값(`False` · 변수). 처음 들어온 사람의 입장 화면 밑에 숨어 앱 화면을 묶는다(4장) | 경고 |
 | M21 | 자격 · 비밀 — 글자 전체가 `CAPA_BDQ_` · `CAPA_S3_` · `AWS_` · `JWT_SECRET` · `ADFS_` 로 시작하는 환경변수 이름(대소문자 무시라 같은 꼴의 데이터 열 이름 `aws_region` 도 걸린다, 앞뒤 `$` · `%` · `{}` 표지와 f-문자열의 앞 상수 포함), 경로 마디로 쓴 토큰 파일 자리 — `.credential` 마디 · `bigdataquery.token` 으로 시작하는 마디, 경로 마디로 쓴 BigDataQuery 자동 로그인 계정의 버킷 자리 — 뒤에 `/` 가 붙은 `secrets/` 마디 · `bdq_login` 으로 시작하는 마디(역슬래시 꼴 포함 — 열 이름 · 설명 글 안의 낱말 `db.credential_log` · `my_secrets/` · `bdq_login_count` 는 아니다). 시험 파일도 같다. 글자로 찾는 그물이라 이름을 이어 만든 꼴은 못 잡는다 — 계정 · 토큰 · 키는 코어가 쥐고 모듈은 도우미(3-10)를 쓴다 | 오류 |
+| M21 | 요청 정보 · 서버 내부 · 밖과 직접 통신 — 속성으로 쓴 `st.context.cookies` · `st.context.headers`(`st.context` 의 다른 칸은 아니다), `streamlit.runtime` — `import streamlit.runtime` · `from streamlit import runtime` · `from streamlit.runtime… import …` 와 속성 `st.runtime`, 통신 모듈 `socket` · `ssl` · `http.client` · `urllib.request` · `ftplib` · `smtplib` · `xmlrpc` · `requests` · `httpx` · `urllib3` · `aiohttp` 의 import(그 아래 이름 포함 — `urllib.parse` · 맨 `http` 는 아니다)와 `urllib.request` · `http.client` 속성(import 줄에 경고가 선 이름은 속성 쓰임에 거듭 달지 않는다). 시험 파일도 같다. 상태를 바꾸지 않고 시험도 막지 않는다 — 신원 · 권한은 코어가 보고 조회 · 올리기 · 받기는 도우미(3-10)를 쓴다. 쓸 까닭이 있으면 PR 에 적는다(앱 관리자(개발자)의 PR 점검이 읽는다) | 경고 |
 
 점검 출력의 꼴(합성 예):
 

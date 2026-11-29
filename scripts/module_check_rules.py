@@ -224,6 +224,29 @@ _CREDENTIAL_FILE_PATTERNS: Final = (
     ("bdq_login", re.compile(r"(?:^|/)bdq_login(?:[./]|$)")),
 )
 CREDENTIAL_FILE_MARKERS: Final = tuple(marker for marker, _ in _CREDENTIAL_FILE_PATTERNS)
+# 자격 · 비밀(M21 경고) — 로그인 세션이 실린 요청 정보(`st.context` 의 쿠키 · 머리), 모든
+# 사람의 회차를 쥔 서버 내부(`streamlit.runtime` — import 꼴 셋과 `st.runtime` 속성), 밖과 직접
+# 통신하는 표준 · 제3자 모듈. 모듈은 코어와 한 프로세스라 이 이름들로 자격이 실린 값에 닿거나
+# 밖으로 보낼 수 있다 — 쓸 까닭이 있으면 PR 점검(런북 4-6)이 읽는다. 상태는 바꾸지 않는다(경고).
+# 이름은 정확히 맞댄다 — `urllib.parse` · 맨 `http` · `st.context` 의 다른 칸은 아니다. 지침서
+# 부록 B 의 M21 경고 줄이 이 이름을 다 적는다(`tests/test_module_guide_sync.py`).
+REQUEST_CONTEXT_NAMES: Final = frozenset({"streamlit.context.cookies", "streamlit.context.headers"})
+SESSION_INTERNALS_MODULE: Final = "streamlit.runtime"
+NETWORK_MODULES: Final = frozenset(
+    {
+        "socket",
+        "ssl",
+        "http.client",
+        "urllib.request",
+        "ftplib",
+        "smtplib",
+        "xmlrpc",
+        "requests",
+        "httpx",
+        "urllib3",
+        "aiohttp",
+    }
+)
 
 _BACKGROUND_IMPORTS: Final = frozenset(
     {"threading", "_thread", "multiprocessing", "subprocess", "signal"}
@@ -740,6 +763,9 @@ class _FileContext:
     third_party: set[str] = field(default_factory=set)
     strings: list[tuple[int, str]] = field(default_factory=list)
     taint: _WriteTaint = field(default_factory=_WriteTaint)
+    # import 줄에서 이미 M21 경고를 단 이름(`streamlit.runtime` · 통신 모듈) — 같은 이름의 속성
+    # 쓰임에 거듭 달지 않는다.
+    reach_warned: set[str] = field(default_factory=set)
 
     @property
     def prefix(self) -> str:
@@ -847,6 +873,76 @@ def credential_marker(text: str) -> str | None:
     )
 
 
+def _network_module(name: str) -> str | None:
+    """`name` 이 통신 모듈(`NETWORK_MODULES`)이거나 그 아래면 그 모듈 이름."""
+    return next(
+        (
+            module
+            for module in sorted(NETWORK_MODULES)
+            if name == module or name.startswith(module + ".")
+        ),
+        None,
+    )
+
+
+def _is_session_internals(name: str) -> bool:
+    return name == SESSION_INTERNALS_MODULE or name.startswith(SESSION_INTERNALS_MODULE + ".")
+
+
+def _warn_session_internals(node: ast.AST, context: _FileContext) -> None:
+    context.add(
+        "M21",
+        "warning",
+        node,
+        "`streamlit.runtime` 은 모든 사람의 회차를 쥔 서버 내부입니다 — 모듈은 쓰지 않습니다"
+        "(쓸 까닭이 있으면 PR 에 적습니다)",
+    )
+
+
+def _warn_network(node: ast.AST, module: str, context: _FileContext) -> None:
+    context.add(
+        "M21",
+        "warning",
+        node,
+        f"`{module}` 은 밖과 직접 통신합니다 — 조회 · 올리기 · 받기는 `api.query_bigdataquery` · "
+        "`api.s3_upload` · `api.s3_download` 를 씁니다(쓸 까닭이 있으면 PR 에 적습니다)",
+    )
+
+
+def _check_reach_import(
+    node: ast.AST, module: str, member: str | None, context: _FileContext
+) -> None:
+    """서버 내부 · 밖과 통신하는 모듈의 import(M21 경고) — 시험 파일도 같다."""
+    full = module if member is None else f"{module}.{member}"
+    if _is_session_internals(module) or _is_session_internals(full):
+        context.reach_warned.add(SESSION_INTERNALS_MODULE)
+        _warn_session_internals(node, context)
+        return
+    network = _network_module(module) or (None if member is None else _network_module(full))
+    if network is not None:
+        context.reach_warned.add(network)
+        _warn_network(node, network, context)
+
+
+def _check_reach_reference(node: ast.Attribute, resolved: str, context: _FileContext) -> None:
+    """요청 정보 칸 · 서버 내부 · 통신 모듈의 속성 쓰임(M21 경고).
+
+    import 줄에서 이미 경고를 단 이름은 넘긴다.
+    """
+    if resolved in REQUEST_CONTEXT_NAMES:
+        context.add(
+            "M21",
+            "warning",
+            node,
+            f"`{resolved.replace('streamlit.', 'st.')}` 에는 로그인 세션이 실립니다 — 모듈은 읽지 "
+            "않습니다(신원 · 권한은 코어가 봅니다)",
+        )
+    elif resolved == SESSION_INTERNALS_MODULE and resolved not in context.reach_warned:
+        _warn_session_internals(node, context)
+    elif resolved in NETWORK_MODULES and resolved not in context.reach_warned:
+        _warn_network(node, resolved, context)
+
+
 def _check_imports(tree: ast.Module, context: _FileContext) -> None:
     own = f"modules.{context.module_id}"
     for node in ast.walk(tree):
@@ -878,6 +974,7 @@ def _check_one_import(
     full = module if member is None else f"{module}.{member}"
     if top == "__future__":
         return
+    _check_reach_import(node, module, member, context)
     if top == "capa_simulation":
         if module == _MODULE_API and member not in (None, "*") and member not in module_api_names():
             context.add(
@@ -1144,6 +1241,8 @@ def _check_references(tree: ast.Module, names: _Names, context: _FileContext) ->
         if resolved is None:
             continue
         _reference_rules(node, resolved, context)
+        if isinstance(node, ast.Attribute):
+            _check_reach_reference(node, resolved, context)
         outside = _outside_surface(resolved)
         root = _root_name(node)
         # import 문이 이미 M06 으로 걸린 이름(`from capa_simulation import settings`)은 다시 세지

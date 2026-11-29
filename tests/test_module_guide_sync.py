@@ -617,6 +617,27 @@ def test_every_credential_place_m21_blocks_is_named_in_the_guide() -> None:
     assert "버킷 자리는 이름이 무엇이든 `modules/<id>/` 아래다" in _section("3-10.")
 
 
+def test_every_name_the_m21_warning_looks_for_is_named_in_the_guide() -> None:
+    """M21 경고(요청 정보 · 서버 내부 · 통신 모듈)가 보는 이름은 부록 B 의 경고 줄과 4장 표가 모두
+    적는다 — 담당자 에이전트가 점검에서 처음 만나지 않게. 경고라 시험을 막지 않는다고도 적는다."""
+    warning_row = next(
+        line
+        for line in _section("부록 B").splitlines()
+        if line.startswith("| M21 |") and line.rstrip().endswith("| 경고 |")
+    )
+    conflict_row = next(
+        line
+        for line in _section("4. 부딪치지 않게").splitlines()
+        if line.startswith("| 요청 정보 · 서버 내부 · 밖과 직접 통신")
+    )
+    shown = [name.replace("streamlit.", "st.") for name in sorted(rules.REQUEST_CONTEXT_NAMES)]
+    names = [*shown, rules.SESSION_INTERNALS_MODULE, *sorted(rules.NETWORK_MODULES)]
+    for name in names:
+        for where, line in (("부록 B", warning_row), ("4장", conflict_row)):
+            assert f"`{name}`" in line, (where, name)
+    assert "시험도 막지 않는다" in warning_row
+
+
 def test_the_pr_check_looks_for_credential_reads_the_static_rules_do_not_see() -> None:
     """런북 4-6 — 통합 검수 D6 (가)는 키를 앱 환경변수로 넘기는 구조를 두는 대신 PR 점검으로 본다.
     `check_module.py` 는 자격 이름 · 토큰 파일 자리(M21) 밖의 환경변수 **읽기**를 보지 않으므로 두
