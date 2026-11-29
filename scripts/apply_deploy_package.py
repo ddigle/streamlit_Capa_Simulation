@@ -19,8 +19,9 @@
 인덱스는 마지막 커밋 단계에서만 건드린다. 지우고 풀고 해시를 대조하다 실패하면
 `git checkout -- .` 한 번으로 지운 파일이 전부 돌아온다. 커밋 단계(스테이징·커밋)가 실패하면
 인덱스와 적용 기록을 적용 전으로 스스로 되돌리므로 그때도 같은 한 줄이다. 실패할 때 그 문장을
-출력한다. 그 한 줄이 지우지 못하는 것은 이번 적용이 새로 만든 파일(풀기 전 트리에 없던 송장 경로
-— 새 마이그레이션 `.sql` 등)이다. 추적 밖이라 남으므로 멈출 때 그 목록을 함께 찍는다(`new_paths`).
+출력한다. 그 한 줄이 지우지 못하는 것은 이번 적용이 새로 만든 파일(송장 경로 가운데 git 이 추적하지
+않는 것 — 새 마이그레이션 `.sql` 등, 앞서 멈춘 적용이 남긴 것도 든다)이다. 추적 밖이라 남으므로 멈출
+때 그 목록을 함께 찍는다(`new_paths`).
 
 사용:
 
@@ -477,19 +478,27 @@ def describe_plan(
     return "\n".join(lines)
 
 
-def new_paths(root: Path, members: Iterable[str]) -> list[str]:
-    """ZIP 이 새로 만들 경로 — 풀기 전 트리에 없던 송장 경로. 그 밖의 추적 밖 파일은 보지 않는다."""
-    return sorted(name for name in members if not os.path.lexists(root / name))
+def new_paths(tracked: Iterable[str], members: Iterable[str]) -> list[str]:
+    """ZIP 이 새로 만들 경로 — 송장 경로 가운데 git 이 추적하지 않는 것.
+
+    디스크에 이미 있어도(앞서 멈춘 적용이 남긴 것) 든다. 그 밖의 추적 밖 파일은 보지 않는다.
+    철자 대조는 `plan_removals` 와 같다.
+    """
+    return sorted(set(members) - set(tracked))
 
 
-def leftover_notice(root: Path, created: Sequence[str]) -> str:
-    """멈춘 적용이 새로 만들어 남긴 파일 목록 — `git checkout -- .` 는 추적 밖 파일을 못 지운다."""
+def leftover_notice(root: Path, created: Sequence[str], *, refetched: bool = False) -> str:
+    """멈춘 적용이 새로 만들어 남긴 파일 목록 — `git checkout -- .` 는 추적 밖 파일을 못 지운다.
+
+    `refetched` 는 해시가 어긋난 멈춤이다 — 그 ZIP 이 깨졌으므로 끝낼 ZIP 은 다시 받은 것이다.
+    """
     left = [path for path in created if os.path.lexists(root / path)]
     if not left:
         return ""
+    again = "다시 받은 ZIP 을" if refetched else "같은 ZIP 을"
     return (
         f"\n이번 적용이 새로 만든 파일 {len(left)}개는 `git checkout -- .` 로 지워지지 않습니다 — "
-        "목록의 파일을 지우거나 같은 ZIP 을 다시 적용해 끝낼 때까지 앱을 띄우지 않는다"
+        f"목록의 파일을 지우거나 {again} 다시 적용해 끝낼 때까지 앱을 띄우지 않는다"
         "(남은 새 마이그레이션도 앱이 시작하며 건다):\n  + " + "\n  + ".join(left)
     )
 
@@ -692,7 +701,7 @@ def _run(args: argparse.Namespace) -> int:
         if dirty:
             raise ApplyError(dirty_stop_message(dirty, dirty_outside_modules(root)))
 
-        created = new_paths(root, members)
+        created = new_paths(tracked, members)
         try:
             apply_archive(root, archive, members, removals)
         except Exception as exc:  # 어떤 실패든 되돌리는 법을 알려야 한다
@@ -708,7 +717,7 @@ def _run(args: argparse.Namespace) -> int:
             f"해시 대조에서 {len(mismatched)}건이 어긋났습니다. `git checkout -- .` 로 "
             "되돌리고 ZIP 을 다시 받으세요:\n  - "
             + "\n  - ".join(mismatched[:10])
-            + leftover_notice(root, created)
+            + leftover_notice(root, created, refetched=True)
         )
     print(f"대조    {len(files):,}/{len(files):,} 해시 일치")
     # 적용 뒤에 한 번 더 본다. 사외에서 지워진 것이 정말 없어졌는지, 정체불명 파일이 그대로

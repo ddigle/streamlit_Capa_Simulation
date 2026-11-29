@@ -682,6 +682,9 @@ def test_a_digest_mismatch_after_unpacking_stops_before_the_commit(
 _NEW_SQL = "src/capa_simulation/persistence/migrations/0999_demo.sql"
 _LEFT_HEAD = "이번 적용이 새로 만든 파일"
 _DO_NOT_START = "목록의 파일을 지우거나 같은 ZIP 을 다시 적용해 끝낼 때까지 앱을 띄우지 않는다"
+_DO_NOT_START_REFETCHED = (
+    "목록의 파일을 지우거나 다시 받은 ZIP 을 다시 적용해 끝낼 때까지 앱을 띄우지 않는다"
+)
 
 
 def _plant_untracked(root: Path) -> None:
@@ -700,7 +703,7 @@ def test_an_unpack_failure_lists_only_the_new_files_it_left(
 ) -> None:
     """풀다 멈추면 `git checkout -- .` 가 되돌리지 못하는 새 파일(새 `.sql` 등)을 목록으로 댄다.
 
-    목록은 송장 경로 가운데 풀기 전에 없던 것이고 지금 남은 것뿐이다 — 사내 전용 자리 · 그 밖의 추적
+    목록은 송장 경로 가운데 추적되지 않은 것이고 지금 남은 것뿐이다 — 사내 전용 자리 · 그 밖의 추적
     밖 파일은 보지도 건드리지도 않는다. 되돌린 뒤 같은 ZIP 을 다시 적용하면 끝난다.
     """
     root = _internal_repo(tmp_path, "202610010000")
@@ -738,7 +741,7 @@ def test_an_unpack_failure_lists_only_the_new_files_it_left(
 def test_a_digest_mismatch_lists_the_new_files_too(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """해시가 어긋나 멈춰도 새로 만든 파일은 남는다 — 같은 목록과 같은 말을 단다."""
+    """해시가 어긋나 멈춰도 새로 만든 파일은 남는다 — 같은 목록을 달고 끝낼 ZIP 은 다시 받은 것."""
     root = _internal_repo(tmp_path, "202610010000")
     _plant_untracked(root)
     archive = _deploy_zip(
@@ -751,7 +754,49 @@ def test_a_digest_mismatch_lists_the_new_files_too(
     assert apply_deploy_package.main([str(archive)]) == 1
     stderr = capsys.readouterr().err
     assert "해시 대조에서 1건" in stderr
-    assert _LEFT_HEAD in stderr and _DO_NOT_START in stderr
+    assert _LEFT_HEAD in stderr and _DO_NOT_START_REFETCHED in stderr
+    assert _DO_NOT_START not in stderr
+    assert _left_lines(stderr) == [_NEW_SQL, "src/new.py"]
+    assert "demo_review" not in stderr and "demo_stray" not in stderr
+
+
+def test_a_second_stop_still_lists_the_files_the_first_stop_left(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """멈춘 적용을 되돌리고 다시 적용하다 또 멈춰도 첫 멈춤이 남긴 새 `.sql` 이 목록에 선다.
+
+    목록은 「이번 실행 전에 디스크에 없던 것」 이 아니라 송장 경로 가운데 추적되지 않은 것이다.
+    """
+    root = _internal_repo(tmp_path, "202610010000")
+    _plant_untracked(root)
+    first = tmp_path / "first"
+    first.mkdir()
+    archive = _deploy_zip(first, extra={_NEW_SQL: b"SELECT 1;\n"})
+    monkeypatch.setattr(apply_deploy_package, "PROJECT_ROOT", root)
+    real_write = Path.write_bytes
+
+    def fail_on_the_last(self: Path, data: bytes) -> int:
+        if self.name == "new.py":
+            raise OSError(28, "No space left on device")
+        return real_write(self, data)
+
+    monkeypatch.setattr(Path, "write_bytes", fail_on_the_last)
+    assert apply_deploy_package.main([str(archive)]) == 1
+    assert _left_lines(capsys.readouterr().err) == [_NEW_SQL]
+    monkeypatch.setattr(Path, "write_bytes", real_write)
+    _repo_git(root, "checkout", "--", ".")
+    assert (root / _NEW_SQL).exists()
+
+    second = tmp_path / "second"
+    second.mkdir()
+    broken = _deploy_zip(
+        second,
+        digests={"app.py": "sha256:" + "0" * 64},
+        extra={_NEW_SQL: b"SELECT 1;\n"},
+    )
+    assert apply_deploy_package.main([str(broken)]) == 1
+    stderr = capsys.readouterr().err
+    assert "해시 대조에서 1건" in stderr
     assert _left_lines(stderr) == [_NEW_SQL, "src/new.py"]
     assert "demo_review" not in stderr and "demo_stray" not in stderr
 
