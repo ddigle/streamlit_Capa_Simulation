@@ -904,8 +904,9 @@ def _warn_network(node: ast.AST, module: str, context: _FileContext) -> None:
         "M21",
         "warning",
         node,
-        f"`{module}` 은 밖과 직접 통신합니다 — 조회 · 올리기 · 받기는 `api.query_bigdataquery` · "
-        "`api.s3_upload` · `api.s3_download` 를 씁니다(쓸 까닭이 있으면 PR 에 적습니다)",
+        f"`{module}` — 밖과 직접 통신하는 모듈입니다. 조회 · 올리기 · 받기는 "
+        "`api.query_bigdataquery` · `api.s3_upload` · `api.s3_download` 를 씁니다(쓸 까닭이 있으면 "
+        "PR 에 적습니다)",
     )
 
 
@@ -934,8 +935,8 @@ def _check_reach_reference(node: ast.Attribute, resolved: str, context: _FileCon
             "M21",
             "warning",
             node,
-            f"`{resolved.replace('streamlit.', 'st.')}` 에는 로그인 세션이 실립니다 — 모듈은 읽지 "
-            "않습니다(신원 · 권한은 코어가 봅니다)",
+            f"`{resolved.replace('streamlit.', 'st.')}` — 로그인 세션이 실린 요청 정보입니다. "
+            "모듈은 읽지 않습니다(신원 · 권한은 코어가 봅니다)",
         )
     elif resolved == SESSION_INTERNALS_MODULE and resolved not in context.reach_warned:
         _warn_session_internals(node, context)
