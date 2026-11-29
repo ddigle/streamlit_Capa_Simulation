@@ -92,6 +92,7 @@ from streamlit.delta_generator_singletons import get_last_dg_added_to_context_st
 
 Level = Literal["info", "check", "action", "error"]
 Kind = Literal["event", "state"]
+_NoteText = Literal["cause", "detail", "origin", "tab", "scope_label"]
 
 LEVELS: Final[tuple[Level, ...]] = get_args(Level)
 # 단계 이름 글자 — 알림창 맨 앞 · Alarm 패널 줄 · 거르기 단추가 같은 글을 쓴다.
@@ -717,9 +718,15 @@ def event_note(
     `AlertNote` 설명이다."""
     note = _base(code, level, text, full)
     note["id"] = alert_id or new_id()
-    for name, value in (("cause", cause), ("detail", detail), ("origin", origin), ("tab", tab)):
+    fields: tuple[tuple[_NoteText, str], ...] = (
+        ("cause", cause),
+        ("detail", detail),
+        ("origin", origin),
+        ("tab", tab),
+    )
+    for name, value in fields:
         if value:
-            note[name] = value  # type: ignore[literal-required]
+            note[name] = value
     if keep:
         note["keep"] = True
     return note
@@ -922,14 +929,15 @@ def state_note(
     note["scope"] = _digest([code, scope])
     note["fp"] = fingerprint(code, scope, content) if active else ""
     note["active"] = active
-    for name, value in (
+    fields: tuple[tuple[_NoteText, str], ...] = (
         ("scope_label", scope_label),
         ("cause", cause),
         ("detail", detail),
         ("tab", tab),
-    ):
+    )
+    for name, value in fields:
         if value:
-            note[name] = value  # type: ignore[literal-required]
+            note[name] = value
     carried = [table for table in tables if table is not None]
     if active and carried:
         note["tables"] = carried
