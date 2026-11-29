@@ -4310,7 +4310,7 @@
 - (2026-11-20) **부대공정 S3 Drive 가져오기 — 낱장 CSV 여섯을 한 판으로(보드 결정-2 (가)) · S3 Drive 웹 권한은 공용 열쇠 전환 때(결정-1 (다))**
   (갈래 `night/n1120-extra`, 바탕 `ce9758bf`). 사용자 답: 결정-2 (가) 「낱장 CSV 여섯을 놓는 자리에 그대로 올림 — ZIP 한 개 대신 여섯 파일을 올리면 앱이
   여섯을 한 판으로 읽습니다. 저장은 메모장 UTF-8 로 하라는 안내를 런북 · Guide 에 붙입니다」(까닭: S3 Drive 웹이 `.zip` 을 막고, 낱장 CSV 는 DRM 없이
-  들어가고, Excel 로 저장한 CSV 는 사용자 PC 에서 DRM 머리가 붙음 — 메모장 저장본은 괜찮음, 사내 확인 부대 5), 결정-1 (다) 「S3 Drive 웹 권한 39명 문제는
+  들어가고, Excel 로 저장한 CSV 는 사용자 PC 에서 DRM 머리가 붙음 — 메모장 저장본은 괜찮음, 사내 확인 부대 5), 결정-1 (다) 「S3 Drive 웹 권한(수십 명) 문제는
   공용 열쇠 전환 때 함께 좁힘(그때까지 그대로)」 — 코드 없음(2장 「S3 분리」 닫은 줄 · 「공용 계정 버킷 권한 좁히기」). 들어간 것: 원천
   `extra_process_drive.DriveSource`(버킷 `extra_process/` 의 정해진 이름 여섯 GET · 받은 뒤 HEAD 다시 보기 · 묶은 ETag) 를 `capa_server.py` 가 꽂음(C-DEP 만 —
   `app.py` 에는 입력 길 없음), 판 한 벌 묶개 `extra_process_pack.bundle_pack_files`, `s3_small` 의 `Last-Modified` · `Date` 읽기(`S3Object` · `head_meta`),
