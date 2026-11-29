@@ -2670,7 +2670,7 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
     blank = BlankProcessVolume(
         rows=4_321, producing=123, flags=(("N", 100), ("빈칸", 20), ("다른표기", 3))
     )
-    sums = checks.ModuleSums(groups=57, low=4, high=2, blank=1)
+    sums = checks.ModuleSums(groups=57, off=6, low=4, high=2, blank=1)
     notes = [
         checks.zero_legacy_note(split),
         *checks.chip_mix_notes(mix),
@@ -2729,7 +2729,9 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
                 flags=(("N", 99_999), ("빈칸", 99_999), ("다른표기", 99_999)),
             )
         ),
-        checks.module_sum_note(checks.ModuleSums(groups=9_999, low=4_999, high=4_999, blank=9_999)),
+        checks.module_sum_note(
+            checks.ModuleSums(groups=9_999, off=9_998, low=4_999, high=4_999, blank=9_999)
+        ),
     ]
     coded = [line for line in checks.summary_lines(wide) if line.startswith("- 8-")]
     assert len(coded) == 5 and max(len(line) for line in coded) <= 90, coded
@@ -2805,11 +2807,53 @@ def test_the_module_sum_line_splits_the_off_groups(
     assert code == 0
     _assert_no_leak(output)
     assert _summary_line(output, "8-4m") == "- 8-4m 묶음 3 · 어긋남 2 = 작음 1 + 큼 1 · 빈칸 1"
-    assert "| └ 합이 1 보다 작은 묶음(< 0.99) | 1 |" in output
-    assert "| └ 합이 1 보다 큰 묶음(> 1.01) | 1 |" in output
+    assert "| └ 합이 1 보다 작은 묶음 | 1 |" in output
+    assert "| └ 합이 1 보다 큰 묶음 | 1 |" in output
     assert "| └ 그 가운데 환산비 빈 모듈 행이 든 묶음(빈 값은 1.0 으로 셈) | 1 |" in output
     keys = [line.split(" ", 2)[1] for line in _summary(output)]
     assert keys[keys.index("8-4") + 1] == "8-4m"
+
+
+def test_a_boundary_module_sum_is_split_like_the_body(
+    simulation_db: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """DOUBLE 합이 경계에 선 묶음(0.33 × 3 · 0.5 + 0.51 · 빈 값 + 0.01)도 본문 「합이 1 이 아닌
+    묶음」 과 같은 술어로 작음 · 큼에 가른다 — 본문의 어긋남 수와 8-4m `어긋남` 이 같고, 빈칸은
+    어긋남을 넘지 않는다."""
+    path = tmp_path / "module-edges" / "equipment_availability.duckdb"
+    path.parent.mkdir()
+    thirds = [_equipment_row(f"{SENTINEL}EQ-T{i}", f"{SENTINEL}MAIN-T", 0.33) for i in range(3)]
+    over = [
+        _equipment_row(f"{SENTINEL}EQ-O0", f"{SENTINEL}MAIN-O", 0.5),
+        _equipment_row(f"{SENTINEL}EQ-O1", f"{SENTINEL}MAIN-O", 0.51),
+    ]
+    blank = [
+        _equipment_row(f"{SENTINEL}EQ-B0", f"{SENTINEL}MAIN-B", cast(float, None)),
+        _equipment_row(f"{SENTINEL}EQ-B1", f"{SENTINEL}MAIN-B", 0.01),
+    ]
+    even = [_equipment_row(f"{SENTINEL}EQ-E{i}", f"{SENTINEL}MAIN-E", 0.5) for i in range(2)]
+    _legacy_equipment_database(path, [(1, None, [*thirds, *over, *blank, *even])])
+
+    code, output = _run(
+        capsys,
+        "--only",
+        "equipment",
+        "--database",
+        str(simulation_db),
+        "--equipment-database",
+        str(path),
+    )
+
+    assert code == 0
+    _assert_no_leak(output)
+    body = re.search(r"\| Main 설비 묶음 / [^|]*\(±0\.01\) \| ([\d,]+) / ([\d,]+) \|", output)
+    assert body is not None, output
+    groups, off = (int(value.replace(",", "")) for value in body.groups())
+    line = _summary_line(output, "8-4m")
+    assert line == "- 8-4m 묶음 4 · 어긋남 3 = 작음 1 + 큼 2 · 빈칸 1"
+    assert line.startswith(f"- 8-4m 묶음 {groups} · 어긋남 {off} = ")
+    assert "| └ 합이 1 보다 작은 묶음 | 1 |" in output
+    assert "| └ 합이 1 보다 큰 묶음 | 2 |" in output
 
 
 def test_a_failing_chip_shape_stays_inside_its_section(

@@ -3863,18 +3863,19 @@ def check_equipment(session: Session) -> list[str]:
                 ),
             ]
         )
+    # 본문 줄과 요약 8-4m 은 한 번 센 같은 수다 — 어긋남 술어가 갈리지 않는다.
+    sums = _module_sum_split(connection, revision_id)
     rows.append(
         [
             "Main 설비 묶음 / 그 가운데 모듈 환산비 합이 1 이 아닌 묶음(±0.01)",
-            _module_groups(connection, revision_id),
+            f"{sums.groups:,} / {sums.off:,}" if isinstance(sums, ModuleSums) else sums,
         ]
     )
-    sums = _module_sum_split(connection, revision_id)
     if isinstance(sums, ModuleSums):
         rows.extend(
             [
-                ["└ 합이 1 보다 작은 묶음(< 0.99)", f"{sums.low:,}"],
-                ["└ 합이 1 보다 큰 묶음(> 1.01)", f"{sums.high:,}"],
+                ["└ 합이 1 보다 작은 묶음", f"{sums.low:,}"],
+                ["└ 합이 1 보다 큰 묶음", f"{sums.high:,}"],
                 ["└ 그 가운데 환산비 빈 모듈 행이 든 묶음(빈 값은 1.0 으로 셈)", f"{sums.blank:,}"],
             ]
         )
@@ -4097,18 +4098,16 @@ def _pre_column_overhaul_revision(
 
 @dataclass(frozen=True)
 class ModuleSums:
-    """최신 리비전 Main 설비 묶음의 모듈 환산비 합(요약 `8-4m`) — 묶음 수, 합이 ±0.01 밖인 묶음을
-    작음(< 0.99) · 큼(> 1.01)으로 가른 수, 어긋난 묶음 가운데 환산비가 빈 모듈 행이 든 묶음(합은
-    빈 값을 1.0 으로 센다 — `_module_groups` 와 같은 셈)."""
+    """최신 리비전 Main 설비 묶음의 모듈 환산비 합(본문 「합이 1 이 아닌 묶음」 · 요약 `8-4m`) —
+    묶음 수, 합이 ±0.01 밖인 묶음(`off`), 그 가운데 합이 1 보다 작은 것 · 큰 것, 어긋난 묶음
+    가운데 환산비가 빈 모듈 행이 든 묶음(합은 빈 값을 1.0 으로 센다). 넷은 한 술어
+    (`_module_sum_split`)로 한 번에 센다 — 작음 + 큼 = 어긋남 이 서야 한다."""
 
     groups: int
+    off: int
     low: int
     high: int
     blank: int
-
-    @property
-    def off(self) -> int:
-        return self.low + self.high
 
 
 def module_sum_note(sums: ModuleSums | str) -> str:
@@ -4124,49 +4123,33 @@ def module_sum_note(sums: ModuleSums | str) -> str:
 
 
 def _module_sum_split(connection: duckdb.DuckDBPyConnection, revision_id: str) -> ModuleSums | str:
-    """`ModuleSums` — 못 세면 실패 종류 글."""
+    """`ModuleSums` — 못 세면 실패 종류 글. 작음 · 큼 · 빈칸은 어긋남 술어(`abs(합 − 1) > 0.01`)
+    안에서만 가른다 — DOUBLE 합이 경계(0.99 · 1.01)에 서도 본문 수와 갈리지 않는다."""
     try:
         found = connection.execute(
             """
             SELECT count(*),
-                   count(*) FILTER (WHERE total < 1.0 - 0.01),
-                   count(*) FILTER (WHERE total > 1.0 + 0.01),
-                   count(*) FILTER (WHERE abs(total - 1.0) > 0.01 AND blanks > 0)
+                   count(*) FILTER (WHERE outside),
+                   count(*) FILTER (WHERE outside AND total < 1.0),
+                   count(*) FILTER (WHERE outside AND total > 1.0),
+                   count(*) FILTER (WHERE outside AND blanks > 0)
             FROM (
-                SELECT trim(parent_equipment_id) AS parent,
-                       sum(coalesce(conversion_ratio, 1.0)) AS total,
-                       count(*) FILTER (WHERE conversion_ratio IS NULL) AS blanks
-                FROM equipment_ops.equipment_master_snapshot
-                WHERE revision_id = ? AND nullif(trim(parent_equipment_id), '') IS NOT NULL
-                GROUP BY 1
+                SELECT total, blanks, abs(total - 1.0) > 0.01 AS outside
+                FROM (
+                    SELECT sum(coalesce(conversion_ratio, 1.0)) AS total,
+                           count(*) FILTER (WHERE conversion_ratio IS NULL) AS blanks
+                    FROM equipment_ops.equipment_master_snapshot
+                    WHERE revision_id = ? AND nullif(trim(parent_equipment_id), '') IS NOT NULL
+                    GROUP BY trim(parent_equipment_id)
+                )
             )
             """,
             [revision_id],
-        ).fetchone() or (0, 0, 0, 0)
+        ).fetchone() or (0, 0, 0, 0, 0)
     except duckdb.Error as exc:
         return _failure(exc)
-    groups, low, high, blank = (int(value or 0) for value in found)
-    return ModuleSums(groups=groups, low=low, high=high, blank=blank)
-
-
-def _module_groups(connection: duckdb.DuckDBPyConnection, revision_id: str) -> str:
-    try:
-        groups, off = connection.execute(
-            """
-            SELECT count(*), count(*) FILTER (WHERE abs(total - 1.0) > 0.01)
-            FROM (
-                SELECT trim(parent_equipment_id) AS parent,
-                       sum(coalesce(conversion_ratio, 1.0)) AS total
-                FROM equipment_ops.equipment_master_snapshot
-                WHERE revision_id = ? AND nullif(trim(parent_equipment_id), '') IS NOT NULL
-                GROUP BY 1
-            )
-            """,
-            [revision_id],
-        ).fetchone() or (0, 0)
-    except duckdb.Error as exc:
-        return _failure(exc)
-    return f"{int(groups or 0):,} / {int(off or 0):,}"
+    groups, off, low, high, blank = (int(value or 0) for value in found)
+    return ModuleSums(groups=groups, off=off, low=low, high=high, blank=blank)
 
 
 def _undated_lines(
