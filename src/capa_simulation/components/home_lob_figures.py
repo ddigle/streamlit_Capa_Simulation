@@ -95,6 +95,13 @@ from capa_simulation.services.top5_band import (
 # 생산계획 LOB 막대 안 확보율 글자.
 LOB_BAR_LABEL_FONT_SIZE_PX = 22
 
+# 표 세 줄의 칸 글 꼴 — Density(억Gb) · Wafer 계획 · Wafer Capa(천 매). B/N Capa 풍선 값(억Gb)도
+# 이 꼴이다. HOME 요약 엑셀이 같은 글을 되읽는다(`lob_table_texts`).
+DENSITY_TEXT_FORMAT = "{:,.2f}"
+WAFER_TEXT_FORMAT = "{:,.0f}K"
+WAFER_TEXT_SCALE = 1_000
+CAPA_HOVER_FORMAT = "{:,.2f}"
+
 
 # `제품별 비중` 구분 칸. 제목 한 줄 아래에 두 칸짜리 범례가 선다. 조각은 `기타` 를 넣어 여섯
 # 까지지만, 계산 구간 제품이 여섯이고 과거 구간에만 있는 제품이 `기타` 로 접히면 일곱이 되고, 과거
@@ -730,11 +737,37 @@ def _axis_values(
     return rendered
 
 
+def bottleneck_rate_deltas(
+    bottleneck_capacity: pd.DataFrame,
+    baseline: pd.DataFrame | None,
+) -> list[str]:
+    """B/N 막대 확보율 위에 얹는 선행 B/O 증감 글(「+3%」) — 막대마다, 없으면 빈 글. 선행 전 기준이
+    없으면 모두 빈 글이다(HOME 요약 엑셀도 이 글을 읽는다)."""
+    rates = pd.to_numeric(bottleneck_capacity["확보율"], errors="coerce")
+    if baseline is None or "확보율" not in baseline.columns:
+        return [""] * len(rates)
+    base_rates = pd.to_numeric(
+        bottleneck_capacity[["생산계획년월"]].merge(
+            baseline[["생산계획년월", "확보율"]], on="생산계획년월", how="left"
+        )["확보율"],
+        errors="coerce",
+    )
+    deltas: list[str] = []
+    for rate, base_rate in zip(rates, base_rates, strict=True):
+        difference = rate - base_rate if pd.notna(rate) and pd.notna(base_rate) else float("nan")
+        if pd.isna(difference) or abs(difference) < GAP_EPSILON:
+            deltas.append("")
+            continue
+        deltas.append(f"{difference * 100:+.0f}%")
+    return deltas
+
+
 def _bottleneck_rate_labels(
     bottleneck_capacity: pd.DataFrame,
     baseline: pd.DataFrame | None,
 ) -> list[str]:
-    """막대 안 확보율 글자. 선행 전 기준이 있으면 그 위에 증감을 작게 얹는다.
+    """막대 안 확보율 글자. 선행 전 기준이 있으면 그 위에 증감을 작게
+    얹는다(`bottleneck_rate_deltas`).
 
     `texttemplate` 대신 칸마다 문자열을 만든다 — 한 trace 안에서 어떤 칸만 두 줄이 되고
     글자 크기도 달라야 하는데 서식 문자열 하나로는 그렇게 나눌 수 없다.
@@ -743,25 +776,15 @@ def _bottleneck_rate_labels(
     12px 기준 4.5:1 에 못 미쳐 묻힌다 — 방향은 부호가 말한다.
     """
     rates = pd.to_numeric(bottleneck_capacity["확보율"], errors="coerce")
-    if baseline is None or "확보율" not in baseline.columns:
-        return [_bar_rate_text(rate) for rate in rates]
-    base_rates = pd.to_numeric(
-        bottleneck_capacity[["생산계획년월"]].merge(
-            baseline[["생산계획년월", "확보율"]], on="생산계획년월", how="left"
-        )["확보율"],
-        errors="coerce",
-    )
     labels: list[str] = []
-    for rate, base_rate in zip(rates, base_rates, strict=True):
+    for rate, delta in zip(
+        rates, bottleneck_rate_deltas(bottleneck_capacity, baseline), strict=True
+    ):
         if pd.isna(rate):
             labels.append("")
             continue
         body = _bar_rate_text(rate)
-        difference = rate - base_rate if pd.notna(base_rate) else float("nan")
-        if pd.isna(difference) or abs(difference) < GAP_EPSILON:
-            labels.append(body)
-            continue
-        labels.append(f"{difference * 100:+.0f}%<br>{body}")
+        labels.append(f"{delta}<br>{body}" if delta else body)
     return labels
 
 
@@ -811,6 +834,88 @@ def _link_columns(frame: pd.DataFrame, past_month_labels: Collection[str] | None
     return pd.DataFrame(rows, columns=list(HOME_CELL_LINK_FIELDS), index=frame.index)
 
 
+class LobTableTexts(NamedTuple):
+    """표 세 줄의 칸 글(월 축 차례)과 값 위(선행 B/O 증감) · 아래(비교 GAP) 증감 글 — 증감이 하나도
+    없는 줄은 None. 그림과 HOME 요약 엑셀이 같은 글을 쓴다."""
+
+    density: list[str]
+    wafer_plan: list[str]
+    wafer_capa: list[str]
+    density_advance: list[str] | None
+    wafer_plan_advance: list[str] | None
+    density_comparison: list[str] | None
+    wafer_plan_comparison: list[str] | None
+
+
+def lob_table_texts(
+    lob_summary: pd.DataFrame,
+    month_labels: list[str],
+    *,
+    year_totals: Mapping[str, Mapping[str, float]] | None = None,
+    baseline_lob_summary: pd.DataFrame | None = None,
+    comparison_density: pd.DataFrame | None = None,
+    comparison_wafer: pd.DataFrame | None = None,
+) -> LobTableTexts:
+    """`Capa LOB 현황` 표 세 줄(Density · Wafer 계획 · Wafer Capa)의 칸 글과 증감 글.
+
+    월 축의 근거는 `month_labels` 하나뿐이라 라벨로 맞춘다 — 연간 Total 칸은 미리 더해 둔 값
+    (`year_totals`)에서 꺼내고, 증감은 결측이라 자연히 빈다(합계 칸에 전월 대비를 적을 자리는
+    없다). Wafer Capa 는 연간 Total 을 적지 않는다 — 월별 Capa 의 단순 합은 연간 Capa 가 아니다.
+    """
+    if "년월" not in lob_summary.columns:
+        raise ValueError("LOB 요약에 월 축을 맞출 `년월` 컬럼이 없습니다.")
+    totals = dict(year_totals or {})
+    aligned_summary = _aligned_by_label(lob_summary, month_labels)
+    aligned_baseline = _aligned_by_label(baseline_lob_summary, month_labels)
+    assert aligned_summary is not None
+    # GAP 은 **원 데이터끼리의** 차이다. 선행을 켜면 `aligned_summary` 는 이미 선행이 반영된
+    # 값이라 그대로 빼면 비교 시나리오와의 차이에 내가 넣은 선행 B/O 가 섞인다. 비교
+    # 시나리오 쪽에는 선행이 반영되지 않으므로(선행은 이 화면에만 얹는 공용 설정이다)
+    # 기준을 선행 전 값으로 맞춘다. 선행이 꺼져 있으면 둘이 같은 프레임이다.
+    raw_summary = aligned_baseline if aligned_baseline is not None else aligned_summary
+    aligned_comparison_density = _aligned_by_label(comparison_density, month_labels)
+    aligned_comparison_wafer = _aligned_by_label(comparison_wafer, month_labels)
+    return LobTableTexts(
+        density=_axis_values(aligned_summary, month_labels, totals, "부하량", DENSITY_TEXT_FORMAT),
+        wafer_plan=_axis_values(
+            aligned_summary,
+            month_labels,
+            totals,
+            "Wafer 부하량",
+            WAFER_TEXT_FORMAT,
+            scale=WAFER_TEXT_SCALE,
+        ),
+        wafer_capa=_axis_values(
+            aligned_summary,
+            month_labels,
+            {},
+            "Wafer Capa",
+            WAFER_TEXT_FORMAT,
+            scale=WAFER_TEXT_SCALE,
+        ),
+        density_advance=plan_gap_texts(
+            aligned_summary, aligned_baseline, "부하량", DENSITY_GAP_FORMAT
+        ),
+        wafer_plan_advance=plan_gap_texts(
+            aligned_summary,
+            aligned_baseline,
+            "Wafer 부하량",
+            WAFER_GAP_FORMAT,
+            scale=WAFER_GAP_SCALE,
+        ),
+        density_comparison=plan_gap_texts(
+            raw_summary, aligned_comparison_density, "부하량", DENSITY_GAP_FORMAT
+        ),
+        wafer_plan_comparison=plan_gap_texts(
+            raw_summary,
+            aligned_comparison_wafer,
+            "Wafer 부하량",
+            WAFER_GAP_FORMAT,
+            scale=WAFER_GAP_SCALE,
+        ),
+    )
+
+
 def build_lob_summary_figures(
     *,
     monthly_density: pd.DataFrame,
@@ -858,36 +963,17 @@ def build_lob_summary_figures(
     # 월 축의 근거는 `month_labels` 하나뿐이다. 연간 Total 칸이 끼면 프레임의 행 수와 칸
     # 수가 더는 같지 않으므로 라벨로 맞춘다. 맞추고 나면 Total 칸은 결측이라 증감도
     # 자연히 비고, 그것이 맞다 — 합계 칸에 전월 대비를 적을 자리는 없다.
-    if "년월" not in lob_summary.columns:
-        raise ValueError("LOB 요약에 월 축을 맞출 `년월` 컬럼이 없습니다.")
     aligned_summary = _aligned_by_label(lob_summary, month_labels)
     aligned_baseline = _aligned_by_label(baseline_lob_summary, month_labels)
-    aligned_comparison_density = _aligned_by_label(comparison_density, month_labels)
-    aligned_comparison_wafer = _aligned_by_label(comparison_wafer, month_labels)
+    texts = lob_table_texts(
+        lob_summary,
+        month_labels,
+        year_totals=totals,
+        baseline_lob_summary=baseline_lob_summary,
+        comparison_density=comparison_density,
+        comparison_wafer=comparison_wafer,
+    )
     assert aligned_summary is not None
-    density_gaps = plan_gap_texts(aligned_summary, aligned_baseline, "부하량", DENSITY_GAP_FORMAT)
-    wafer_plan_gaps = plan_gap_texts(
-        aligned_summary,
-        aligned_baseline,
-        "Wafer 부하량",
-        WAFER_GAP_FORMAT,
-        scale=WAFER_GAP_SCALE,
-    )
-    # GAP 은 **원 데이터끼리의** 차이다. 선행을 켜면 `aligned_summary` 는 이미 선행이 반영된
-    # 값이라 그대로 빼면 비교 시나리오와의 차이에 내가 넣은 선행 B/O 가 섞인다. 비교
-    # 시나리오 쪽에는 선행이 반영되지 않으므로(선행은 이 화면에만 얹는 공용 설정이다)
-    # 기준을 선행 전 값으로 맞춘다. 선행이 꺼져 있으면 둘이 같은 프레임이다.
-    raw_summary = aligned_baseline if aligned_baseline is not None else aligned_summary
-    density_comparison_gaps = plan_gap_texts(
-        raw_summary, aligned_comparison_density, "부하량", DENSITY_GAP_FORMAT
-    )
-    wafer_plan_comparison_gaps = plan_gap_texts(
-        raw_summary,
-        aligned_comparison_wafer,
-        "Wafer 부하량",
-        WAFER_GAP_FORMAT,
-        scale=WAFER_GAP_SCALE,
-    )
     month_positions = list(range(len(month_labels)))
     month_position_by_value = {
         int(month): index
@@ -929,29 +1015,25 @@ def build_lob_summary_figures(
             None,
         ),
         (
-            _axis_values(aligned_summary, month_labels, totals, "부하량", "{:,.2f}"),
+            texts.density,
             value_fills,
             LOB_VALUE_FONT_SIZE_PX,
             False,
-            density_gaps,
-            density_comparison_gaps,
+            texts.density_advance,
+            texts.density_comparison,
             advance_shipment_notes,
         ),
         (
-            _axis_values(
-                aligned_summary, month_labels, totals, "Wafer 부하량", "{:,.0f}K", scale=1_000
-            ),
+            texts.wafer_plan,
             value_fills,
             LOB_VALUE_FONT_SIZE_PX,
             False,
-            wafer_plan_gaps,
-            wafer_plan_comparison_gaps,
+            texts.wafer_plan_advance,
+            texts.wafer_plan_comparison,
             None,
         ),
         (
-            # Wafer Capa 는 연간 Total 을 적지 않는다. 월별 Capa 의 단순 합은 연간 Capa 가
-            # 아니다 — 더해 놓으면 그 해 투입 가능량으로 읽힌다.
-            _axis_values(aligned_summary, month_labels, {}, "Wafer Capa", "{:,.0f}K", scale=1_000),
+            texts.wafer_capa,
             value_fills,
             20,
             False,
@@ -1316,7 +1398,7 @@ def build_lob_summary_figures(
                     "y": wafer_capa_label_y,
                     "xref": "x2",
                     "yref": "y2",
-                    "text": f"{wafer_capa / 1_000:,.0f}K",
+                    "text": WAFER_TEXT_FORMAT.format(wafer_capa / WAFER_TEXT_SCALE),
                     "textangle": 270,
                     # **확보율 레이블과 가로 보정이 다르다.** 두 라벨은 x 위치를 공유하지만
                     # 확보율은 `<b>` 굵은 글자라 글꼴 상자가 달라, 같은 기준으로 두면 이쪽만

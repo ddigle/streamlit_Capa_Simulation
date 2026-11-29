@@ -28,6 +28,7 @@ from capa_simulation.components.home_figure_common import (
     _capacity_color,
     _execution_hover_note,
     _format_equipment_count,
+    _format_rate_hover,
     _format_wafer_capa,
     _grid_hover_target_bar,
     _grid_label_header_annotation,
@@ -216,7 +217,6 @@ def build_bottleneck_detail_figures(
         )
         base = month_index + BOTTLENECK_BAR_SIDE_INSET_RATIO
         rate = row["확보율"]
-        missing_rate = bool(pd.isna(cast(Any, rate)))
         track_bases.append(base)
         track_centers.append(center_y)
         track_lengths.append(track_length)
@@ -224,7 +224,7 @@ def build_bottleneck_detail_figures(
             [
                 html.escape(str(row["년월"])),
                 html.escape(labels.label(row["공정"])),
-                "-" if missing_rate else f"{float(rate):.1%}",
+                _format_rate_hover(rate),
                 _format_equipment_count(row["가용대수"]),
                 _format_equipment_count(row["소요대수"]),
                 _format_wafer_capa(row["Wafer Capa"]),

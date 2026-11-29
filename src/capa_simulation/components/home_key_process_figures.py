@@ -32,6 +32,7 @@ from capa_simulation.components.home_figure_common import (
     _capacity_color,
     _execution_hover_note,
     _format_equipment_count,
+    _format_rate_hover,
     _grid_hover_target_bar,
     _grid_label_header_annotation,
     _grid_label_table_figure,
@@ -87,6 +88,24 @@ def _key_process_name_markup(value: object) -> str:
     return html.escape(_truncate_to_units(process, unit_budget))
 
 
+def key_process_rows(
+    securement_rate: pd.DataFrame, key_processes: Sequence[str], month_labels: Sequence[str]
+) -> pd.DataFrame:
+    """히트맵이 칠하는 칸 — 고른 공정 · 월 축 달의 확보율 행에 `년월` 칸을 더한 것(HOME 요약 엑셀도
+    이 표를 옮긴다).
+
+    월 축의 근거는 `month_labels` 하나뿐이다. 자기 프레임의 월 목록으로 열을 만들면 데이터가 없는
+    달에서 열 수와 Figure 폭이 갈라져 머리글이 뒤로 갈수록 밀린다. 연간 Total 라벨은
+    `securement_rate` 에 없는 `년월` 이라 이 필터에서 자연히 빠진다.
+    """
+    processes = list(key_processes)
+    if processes and not securement_rate.empty:
+        frame = securement_rate.loc[securement_rate["공정"].astype("string").isin(processes)].copy()
+        frame["년월"] = [month_label(int(value)) for value in frame["생산계획년월"]]
+        return frame.loc[frame["년월"].isin(month_labels)]
+    return securement_rate.iloc[0:0].assign(년월="")
+
+
 def build_key_process_heatmap_figures(
     *,
     securement_rate: pd.DataFrame,
@@ -131,15 +150,7 @@ def build_key_process_heatmap_figures(
     cell_inset = KEY_PROCESS_CELL_GAP_PX / tokens.MONTH_COLUMN_WIDTH_PX
     cell_length = 1.0 - 2 * cell_inset
 
-    # 월 축의 근거는 `month_labels` 하나뿐이다. 자기 프레임의 월 목록으로 열을 만들면
-    # 데이터가 없는 달에서 열 수와 Figure 폭이 갈라져 머리글이 뒤로 갈수록 밀린다.
-    # 연간 Total 라벨은 `securement_rate` 에 없는 `년월` 이라 이 필터에서 자연히 빠진다.
-    if processes and not securement_rate.empty:
-        frame = securement_rate.loc[securement_rate["공정"].astype("string").isin(processes)].copy()
-        frame["년월"] = [month_label(int(value)) for value in frame["생산계획년월"]]
-        displayed = frame.loc[frame["년월"].isin(month_labels)]
-    else:
-        displayed = securement_rate.iloc[0:0].assign(년월="")
+    displayed = key_process_rows(securement_rate, processes, month_labels)
 
     row_by_process = {process: index for index, process in enumerate(processes)}
     cell_bases: list[float] = []
@@ -171,7 +182,7 @@ def build_key_process_heatmap_figures(
                 html.escape(str(row["년월"])),
                 # 라벨 칸이 말줄임했을 때 전체 이름을 볼 유일한 자리다.
                 html.escape(labels.label(row["공정"])),
-                "-" if missing_rate else f"{float(rate):.1%}",
+                _format_rate_hover(rate),
                 _format_equipment_count(row.get("가용대수")),
                 _format_equipment_count(row.get("소요대수")),
                 _execution_hover_note(row.get("확보율 증감"), row.get("실행 비고")),

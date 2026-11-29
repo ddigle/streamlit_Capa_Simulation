@@ -35,6 +35,13 @@ COMPARISON_NAME = "비교"
 ROW_HEIGHT_PX = 26
 CHART_CHROME_PX = 90
 DEFAULT_TOP_N = 12
+# `plan_comparison_rows` 표의 줄 이름 · 차이 칸(현재 · 비교 칸은 `CURRENT_NAME` ·
+# `COMPARISON_NAME`).
+ROW_LABEL_COLUMN = "분류"
+DIFFERENCE_COLUMN = "차이"
+# 줄 끝 차이 글 · 풍선의 합계 글(`,.0f`) — HOME 요약 엑셀이 같은 꼴로 반올림한다.
+DIFFERENCE_TEXT_FORMAT = "{:+,.0f}"
+TOTAL_HOVER_FORMAT = "{:,.0f}"
 
 
 def _period_totals(
@@ -60,15 +67,17 @@ def _period_totals(
     return frame.groupby(keys, as_index=False, dropna=False, sort=False).sum(min_count=1)
 
 
-def build_plan_comparison_dumbbell(
+def plan_comparison_rows(
     current_detail: pd.DataFrame,
     comparison_detail: pd.DataFrame,
     *,
     dimensions: Sequence[str],
     top_n: int = DEFAULT_TOP_N,
     months: Collection[str] | None = None,
-) -> go.Figure | None:
-    """차이가 큰 순으로 상위 `top_n` 분류. 차이가 하나도 없으면 `None` 이다.
+) -> pd.DataFrame | None:
+    """덤벨이 그리는 줄 — 차이가 큰 순(위에서부터)으로 상위 `top_n` 분류의 `분류` · `현재` ·
+    `비교` · `차이`(기간 합계). 차이가 하나도 없으면 `None` 이다. 그림(`plan_comparison_figure`)과
+    HOME 요약 엑셀 「시나리오 비교」 시트가 같은 줄을 쓴다.
 
     `months` 는 견줄 달(HOME 의 `gap_month_labels` — DB 계산 구간)이다. 과거 구간 달은 현재 쪽에만
     공용 프로필 값이 병합되고 비교 쪽에는 없어, 함께 더하면 과거 입력 전액이 거짓 차이로 잡힌다 —
@@ -104,13 +113,42 @@ def build_plan_comparison_dumbbell(
         return None
     changed["크기"] = changed["차이"].abs()
     changed = changed.sort_values("크기", ascending=False).head(max(1, top_n))
-    # 위에서부터 큰 차이 순으로 읽히게 뒤집는다. Plotly 의 y 축은 아래에서 위로 쌓인다.
-    changed = changed.iloc[::-1].reset_index(drop=True)
+    return pd.DataFrame(
+        {
+            ROW_LABEL_COLUMN: [
+                " · ".join(str(row[column]) for column in keys) for _, row in changed.iterrows()
+            ],
+            CURRENT_NAME: changed["합계_현재"].astype(float).to_numpy(),
+            COMPARISON_NAME: changed["합계_비교"].astype(float).to_numpy(),
+            DIFFERENCE_COLUMN: changed["차이"].astype(float).to_numpy(),
+        }
+    )
 
-    row_labels = [" · ".join(str(row[column]) for column in keys) for _, row in changed.iterrows()]
+
+def build_plan_comparison_dumbbell(
+    current_detail: pd.DataFrame,
+    comparison_detail: pd.DataFrame,
+    *,
+    dimensions: Sequence[str],
+    top_n: int = DEFAULT_TOP_N,
+    months: Collection[str] | None = None,
+) -> go.Figure | None:
+    """차이가 큰 순으로 상위 `top_n` 분류의 덤벨(`plan_comparison_rows` → `plan_comparison_figure`).
+    차이가 하나도 없으면 `None` 이다."""
+    rows = plan_comparison_rows(
+        current_detail, comparison_detail, dimensions=dimensions, top_n=top_n, months=months
+    )
+    return None if rows is None else plan_comparison_figure(rows)
+
+
+def plan_comparison_figure(rows: pd.DataFrame) -> go.Figure:
+    """`plan_comparison_rows` 의 줄 → 덤벨 그림."""
+    # 위에서부터 큰 차이 순으로 읽히게 뒤집는다. Plotly 의 y 축은 아래에서 위로 쌓인다.
+    changed = rows.iloc[::-1].reset_index(drop=True)
+    row_labels = changed[ROW_LABEL_COLUMN].astype(str).tolist()
     figure = go.Figure()
     for label, current, comparison in zip(
-        row_labels, changed["합계_현재"], changed["합계_비교"], strict=True
+        row_labels, changed[CURRENT_NAME], changed[COMPARISON_NAME], strict=True
     ):
         figure.add_shape(
             type="line",
@@ -128,7 +166,7 @@ def build_plan_comparison_dumbbell(
         )
     figure.add_trace(
         go.Scatter(
-            x=changed["합계_비교"],
+            x=changed[COMPARISON_NAME],
             y=row_labels,
             mode="markers",
             name=COMPARISON_NAME,
@@ -142,7 +180,7 @@ def build_plan_comparison_dumbbell(
     )
     figure.add_trace(
         go.Scatter(
-            x=changed["합계_현재"],
+            x=changed[CURRENT_NAME],
             y=row_labels,
             mode="markers+text",
             name=CURRENT_NAME,
@@ -153,7 +191,7 @@ def build_plan_comparison_dumbbell(
             },
             # 차이는 줄마다 적는다. 이 화면에서 읽을 값이 그것 하나뿐이라 「선택적 직접
             # 라벨」의 대상이 된다.
-            text=[f"{value:+,.0f}" for value in changed["차이"]],
+            text=[DIFFERENCE_TEXT_FORMAT.format(value) for value in changed[DIFFERENCE_COLUMN]],
             textposition="middle right",
             textfont={"size": 11, "color": tokens.TEXT_MUTED},
             cliponaxis=False,

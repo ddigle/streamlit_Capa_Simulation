@@ -86,6 +86,14 @@ def _execution_delta_note(delta: object, note: object) -> str:
     return text
 
 
+def _format_rate_hover(value: object) -> str:
+    """hover 의 확보율 한 칸(소수 첫째 자리). 값이 없으면 `-` 다 — HOME 요약 엑셀도 이 글을
+    읽는다."""
+    if bool(pd.isna(cast(Any, value))):
+        return "-"
+    return f"{float(cast(Any, value)):.1%}"
+
+
 def _format_equipment_count(value: object) -> str:
     """hover 의 대수 한 칸. 값이 없으면 `-` 다."""
     if bool(pd.isna(cast(Any, value))):

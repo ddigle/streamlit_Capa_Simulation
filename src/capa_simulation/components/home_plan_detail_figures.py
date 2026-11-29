@@ -164,6 +164,34 @@ def _detail_gap_amounts(
     return difference(month)
 
 
+def plan_detail_month_cells(
+    detail: pd.DataFrame,
+    month_labels: Sequence[str],
+    *,
+    comparison_detail: pd.DataFrame | None = None,
+    year_total_labels: Sequence[str] = (),
+    gap_month_labels: Collection[str] | None = None,
+) -> list[tuple[list[str], list[str]]]:
+    """월 축 칸마다 (행별 값 글, 행별 증감 글) — 그림과 HOME 요약 엑셀이 같은 글을 쓴다. `detail` 은
+    분류 칸을 맞춘 세부수량(비교와 행을 맞춘 것)이고, 비교가 없으면 증감 글은 모두 빈 글이다."""
+    return [
+        _detail_month_cell_values(
+            detail,
+            month,
+            None
+            if comparison_detail is None
+            else _detail_gap_amounts(
+                detail,
+                comparison_detail,
+                month,
+                gap_month_labels=gap_month_labels,
+                year_total_labels=year_total_labels,
+            ),
+        )
+        for month in month_labels
+    ]
+
+
 def _gap_months_of_year(
     total_label: str,
     columns: Iterable[object],
@@ -497,22 +525,13 @@ def build_plan_detail_figures(
             }
         )
         detail_label_figure.add_trace(label_hover_bar)
-    detail_month_cells = [
-        _detail_month_cell_values(
-            displayed_detail,
-            month,
-            None
-            if comparison_detail is None
-            else _detail_gap_amounts(
-                displayed_detail,
-                comparison_detail,
-                month,
-                gap_month_labels=gap_month_labels,
-                year_total_labels=year_total_labels,
-            ),
-        )
-        for month in detail_month_columns
-    ]
+    detail_month_cells = plan_detail_month_cells(
+        displayed_detail,
+        detail_month_columns,
+        comparison_detail=comparison_detail,
+        year_total_labels=year_total_labels,
+        gap_month_labels=gap_month_labels,
+    )
     # GAP 이 꺼져 있으면 월 칸에도 증감이 오지 않으므로 값을 분류 칸처럼 한가운데에 세운다.
     # 켜면 값이 위로 붙고 그 아래가 증감 주석 자리다. 행 높이는 어느 쪽이든 같아서 토글에
     # 표 높이가 출렁이지는 않는다 — 움직이는 것은 칸 안의 글자뿐이다.
