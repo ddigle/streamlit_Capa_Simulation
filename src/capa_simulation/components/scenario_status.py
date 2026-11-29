@@ -71,6 +71,7 @@ from capa_simulation.components.widget_generation import (
     write_once_value,
 )
 from capa_simulation.components.write_guard import (
+    SEEN_MISSING_MESSAGE,
     SeenToken,
     note_notice,
     notice_marks,
@@ -790,6 +791,12 @@ def _render_revision_save(
     if not dropping_confirmed:
         st.warning(PENDING_SAVE_REFUSAL, icon=":material/block:")
         return
+    # 불러올 때 본 최신을 모르면 올라온 리비전 · 지금 최신으로 대체하지 않고 쓰지 않는다(5장 25) —
+    # 편집 · 리비전명 · 메모 · 세대는 그대로 두고 아래 충돌 거절과 같은 자리에 낸다.
+    seen = seen_latest_revision_id(active_scenario_id)
+    if seen is None:
+        queue_flash(SIDEBAR_FLASH_KEY, SEEN_MISSING_MESSAGE, kind="error", popup_only=True)
+        st.rerun()
 
     written: Written[ScenarioSnapshot] | None = None
     try:
@@ -819,8 +826,6 @@ def _render_revision_save(
                 {**reference_tables, "RQ_REQB": revision_tables["RQ_REQB"]}
             )
             note_text = note.strip() or None
-            # 불러올 때 본 최신 — 비었으면 올라와 있는 리비전이다(대조를 끄지 않는다).
-            seen = seen_latest_revision_id(active_scenario_id) or active_revision_id
             save_marks = own_save_marks()
 
             def write() -> ScenarioSnapshot:

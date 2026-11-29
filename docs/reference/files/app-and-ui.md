@@ -1277,9 +1277,9 @@
     `_refuse_hidden_save` 가 실제 등급으로 다시 본다(`grades.require` — 감사 「등급 때문에 막힘」 한 줄 · 팝업 `in_fragment` 가 알림창 ·
     Alarm 한 번, 규칙집 6-34 decided-2). 적어 둔 리비전명은 구획과 함께 사라진다.
   - 저장은 부모 리비전의 가상 제품 이력에 세션 등록을 더해(`inherit_virtual_product_records`, 활성화 전에 읽음) 본 최신
-    (`revision_save_base`)과 `skip_unchanged=True` 를 넘긴다(5장 8). `ScenarioRevisionConflict` 는 알림창 · Alarm 만
-    (`popup_only`) 내고 앱을 다시 돌려 편집 · 칸 · 세대를 둔다. `RevisionUnchanged` 는 팝업 안 info
-    (`revision_unchanged_notice`)를 적고 칸을 둔다(개선 I5).
+    (`revision_save_base`)과 `skip_unchanged=True` 를 넘긴다(5장 8). `ScenarioRevisionConflict` · 본 값 없음은
+    알림창 · Alarm 만(`popup_only`) 내고 다시 돌려 편집 · 칸 · 세대를 둔다. `RevisionUnchanged` 는 팝업 안
+    info(`revision_unchanged_notice`)로 알리고 칸을 둔다(I5).
   - 올라온 시나리오가 목록(보관본 빼고)에 없으면(다른 세션이 보관·영구 삭제) 저장 구획은 보관본까지
     읽어(`list_scenarios(include_archived=True)`) 까닭과 길(보관함에서 목록으로 되돌리기·「복제」·다른 시나리오
     불러오기)을 적고 시나리오 관리 링크를 세운다(`missing_scenario_notice`).

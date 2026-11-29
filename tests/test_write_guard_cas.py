@@ -316,12 +316,26 @@ def _session_state(node: ast.expr) -> bool:
     return isinstance(node, ast.Attribute) and node.attr == "session_state"
 
 
+def _seen_reader(func: ast.expr) -> bool:
+    """본 값을 돌려주는 부름 — `seen`·`write_guard.seen` 과 이름 토막에 SEEN 이 든 도우미
+    (`seen_latest_revision_id`). 적거나 지우는 부름(`remember_seen`·`forget_seen`)은 값이 없다."""
+    if isinstance(func, ast.Name):
+        name = func.id
+    elif isinstance(func, ast.Attribute):
+        name = func.attr
+    else:
+        return False
+    parts = set(re.split(r"[^a-z0-9]+", name.lower()))
+    return "seen" in parts and not parts & {"remember", "forget"}
+
+
 def _seen_read(node: ast.expr, seen_names: set[str]) -> bool:
-    """본 값 읽기 — `seen(…)` 부름, 그것을 받은 이름, BASE·SEEN 세션 칸 읽기(`.get(…)`·`[…]`)."""
+    """본 값 읽기 — 본 값을 돌려주는 부름(`_seen_reader`), 그것을 받은 이름, BASE·SEEN 세션 칸
+    읽기(`.get(…)`·`[…]`)."""
     if isinstance(node, ast.Name):
         return node.id in seen_names
     if isinstance(node, ast.Call):
-        if isinstance(node.func, ast.Name) and node.func.id == "seen":
+        if _seen_reader(node.func):
             return True
         if (
             isinstance(node.func, ast.Attribute)
@@ -529,8 +543,9 @@ def form(repository, settings):
 def test_the_source_checks_catch_the_disguised_shapes() -> None:
     """2026-10-26 리뷰가 그물 함수에 넣어 본 꼴 — 지금 값이 `.version`·`current` 가 아니거나 다른
     이름을 거친 대체, 넓게 잡고 `isinstance` 로 가르는 충돌 처리(고치기 전 자동 갱신 설정·판정
-    기준의 꼴), 이름 토막 `bases`·`setdefault`·속성 대입으로 적는 본 값 칸. 상수 대체(「없음을 본
-    것」)는 허용한다."""
+    기준의 꼴), 이름 토막 `bases`·`setdefault`·속성 대입으로 적는 본 값 칸, 본 값을 돌려주는
+    도우미(`seen_latest_revision_id`·`write_guard.seen`)에 다는 대체. 상수 대체(「없음을 본 것」)는
+    허용한다."""
     disguised = """
 def form(repository, settings, scenario, latest):
     expected_no = seen(K) if isinstance(seen(K), int) else latest.release_no
@@ -551,9 +566,12 @@ def form(repository, settings, scenario, latest):
     st.session_state[PENDING_BASES_KEY] = {}
     st.session_state.setdefault(SETTINGS_BASE_VERSION_KEY, 0)
     st.session_state.threshold_base_version = 1
+    latest = seen_latest_revision_id(scenario.scenario_id) or active_revision_id
+    held_latest = write_guard.seen(LATEST_KEY) or latest.release_no
+    unknown = seen_latest_revision_id(scenario.scenario_id) or None
 """
     assert current_fallbacks(disguised) == []
-    assert seen_fallbacks(disguised) == [3, 5, 7, 10]
+    assert seen_fallbacks(disguised) == [3, 5, 7, 10, 21, 22]
     assert unjudged_conflicts(disguised) == [14]
     assert seen_slot_writes(disguised, "x.py") == [
         (18, "PENDING_BASES_KEY"),

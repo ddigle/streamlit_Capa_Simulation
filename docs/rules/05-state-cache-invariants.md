@@ -245,8 +245,8 @@
     `ProfileVersionConflict`, 판정 기준은
     `SecurementThresholdConflict`, 자동 갱신 설정은 자체 대조, 설비 Cut-off 는 초안 지문(`process_cutoff_fingerprint`),
     넣기만 하는 판 이력(부대공정 판 `0037` · 부하 예외 선언 판 `0040`)은 화면이 본 마지막 판 차례(`expected_seq` —
-    `ExtraProcessMoved` · `RouteLoadExceptionMoved`), 시나리오 리비전 저장은 불러올 때 본 최신 리비전 id
-    (`SEEN_LATEST_REVISION` — 활성화만 적고 여는 길은 머리를 새로 읽는다, 충돌이면 편집을 둔다, 8)이다. HOME 주요공정 프리셋은 묶음을 회차마다 다시 읽어 고칠 프리셋만 갈아 끼우므로 직전 회차가 그린 **고칠
+    `ExtraProcessMoved` · `RouteLoadExceptionMoved`), 시나리오 리비전 저장은 불러올 때 본 최신 id
+    (`SEEN_LATEST_REVISION_KEY` — 활성화만 적고 여는 길은 머리를 새로 읽는다, 충돌이면 편집을 둔다, 8)이다. HOME 주요공정 프리셋은 묶음을 회차마다 다시 읽어 고칠 프리셋만 갈아 끼우므로 직전 회차가 그린 **고칠
     프리셋**(version·이름·공정 — 「기본으로」 는 화면이 본 기본 프리셋(맨 앞 이름)까지, 답 U2)을 대조해 그것이 바뀌었을 때만 저장·「기본으로」·「삭제」 를 거부하고, 쓰기는 그 회차가
     읽은 version 을 넘긴다(`home_preference._stale_key_process_target`). Space 층 사용 설정(설비 `0029`)은 `require_profile_version(schema="equipment_ops")` 다. 새 편집 프로필은
     `require_profile_version` 을 쓴다. 충돌이면 최신 저장본으로 초안을 다시 세운다. 「현재 전체 교체」를

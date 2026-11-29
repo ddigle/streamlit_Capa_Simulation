@@ -512,8 +512,8 @@
   - 올라온 시나리오의 최신 리비전 번호(`ACTIVE_SCENARIO_LATEST_KEY`)는 `app.py` 가 `check_active_scenario_latest` 로
     `LATEST_RECHECK_SECONDS`(30초)에 한 번(다른 시나리오를 불러온 회차는 곧바로) 보관본까지 목록을 읽어 적고, 줄 배지·머리 띠는
     `newer_active_revision_no` 로 세션만 읽는다(5장 23, `tests/test_scenario_activation.py`·`test_app_navigation.py`).
-  - 저장 대조 값 `SEEN_LATEST_REVISION`(불러올 때 본 최신)은 위 확인 값과 따로 활성화만 적는다(여는 길은 새로 읽은
-    머리, 제 저장 뒤는 쓴 리비전 — 5장 25).
+  - 저장 대조 값 `SEEN_LATEST_REVISION_KEY`(불러올 때 본 최신)는 위 확인 값과 따로 활성화만 표 · 활성 키 뒤에
+    `write_guard` 로 적는다(여는 길은 새로 읽은 머리, 제 저장 뒤는 쓴 리비전 — 5장 25).
   - 프리셋을 걸 때 HOME 의 아는 공정 기억(`PROCESS_SEEN_KEY`)을 지운다(`tests/test_process_filter_activation.py`).
 - `src/capa_simulation/equipment_scenario_activation.py` — 세션의 설비 시나리오(시뮬레이션 `scenario_activation.py` 의 짝).
   세션은 (설비 시나리오, 일정 리비전) 하나를 고정해 들고(`equipment_scenario_selection_v1` — 기본형만), 보는 한 벌은

@@ -3,14 +3,17 @@
 """같은 시나리오 동시 저장(`save_revision(expected_active_revision_id=…)`).
 
 화면은 불러올 때 본 그 시나리오의 최신 리비전 id 를 세션에 두고(`scenario_activation.
-SEEN_LATEST_REVISION`) 「신규 리비전 저장」 이 저장소에 넘긴다. 저장소는 쓰기 잠금 안에서 지금
-최신과 다르면 아무것도 쓰지 않고 `ScenarioRevisionConflict` 를 올린다.
+SEEN_LATEST_REVISION_KEY` — `write_guard` 본 값 길) 「신규 리비전 저장」 이 저장소에 넘긴다.
+저장소는 쓰기 잠금 안에서 지금 최신과 다르면 아무것도 쓰지 않고 `ScenarioRevisionConflict` 를
+올린다.
 
 - 대조는 부모와 최신을 견주지 않는다 — 옛 리비전을 일부러 불러와도 그때 본 최신이 지금과 같으면
   지난다(바꾼 것 없는 저장 I5 는 그대로). 내용 견주기(`skip_unchanged`)보다 먼저다.
 - None 이면 대조하지 않는다(공식버전 자동 갱신 · 시험의 길).
 - 여는 길의 스냅샷은 머리(최신 리비전)를 캐시 칸에서 꺼내지 않고 새로 읽는다 — 캐시 칸이 옛
-  머리를 들고 있어도 본 최신은 지금 최신이다.
+  머리를 들고 있어도 본 최신은 지금 최신이다. 부트스트랩처럼 일부러 고르지 않은 열기도 여는 순간의
+  머리를 본 최신으로 적는다.
+- 활성화는 본 최신을 표 · 활성 키를 다 올린 뒤에 적는다 — 그 앞에서 끊기면 본 최신은 앞 값이다.
 - 화면은 거절을 알림창 · Alarm 에 내고 편집 · 리비전명 · 메모를 세션에 남긴다. 제 저장이 활성화
   전에 끊긴 세션의 다음 누름은 제 저장 위에서 견준다(남의 저장으로 거절하지 않는다).
 
@@ -31,6 +34,7 @@ from streamlit.testing.v1 import AppTest
 from test_revision_save_unchanged import _created, _loaded, _preset
 
 import capa_simulation.components.scenario_status as scenario_status
+import capa_simulation.scenario_activation as scenario_activation
 from capa_simulation import settings
 from capa_simulation.components.capacity_gate import GateVerdict
 from capa_simulation.persistence import cache as scenario_cache
@@ -336,11 +340,11 @@ def test_a_second_session_from_the_same_latest_is_refused_and_keeps_its_edits(
     assert session_b.text_area(key=scenario_status.SAVE_REVISION_NOTE_KEY).value == "B 의 메모"
 
 
-def test_a_session_opened_after_another_save_saves_on_top_of_it(
+def test_a_session_opened_on_the_old_official_after_another_save_saves_past_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, allowed_gate: None
 ) -> None:
-    """A 가 r2 를 저장한 뒤 새로 연 세션 C 는 옛 공식 r1 을 (캐시 칸에서) 열어도 본 최신이 r2 다 —
-    C 의 저장은 지난다."""
+    """A 가 r2 를 저장한 뒤 새로 연 세션 C 는 옛 공식 r1 을 (캐시 칸에서) 부트스트랩해도 본 최신이
+    여는 순간의 머리 r2 다 — C 의 저장은 지나 부모 r1 인 r3 이 선다(r2 의 변경은 r3 에 없다)."""
     database_path, scenario_id, first = _seeded(tmp_path, monkeypatch)
     session_a = _save(_session(database_path, factor=1.5), "A 의 편집")
     repository = DuckDBScenarioRepository(database_path)
@@ -353,7 +357,9 @@ def test_a_session_opened_after_another_save_saves_on_top_of_it(
     session_c = _save(session_c, "C 의 편집")
 
     assert not flashed(session_c, "error")
-    assert [item.revision_no for item in repository.list_revisions(scenario_id)] == [3, 2, 1]
+    revisions = repository.list_revisions(scenario_id)
+    assert [item.revision_no for item in revisions] == [3, 2, 1]
+    assert revisions[0].parent_revision_id == first
     assert session_a.session_state[SEEN_LATEST_REVISION_KEY] == (scenario_id, second.revision_id)
 
 
@@ -428,6 +434,52 @@ def test_opening_takes_the_head_and_an_own_save_takes_the_written_revision(
     app = _ok(app.run())
 
     assert app.session_state[SEEN_LATEST_REVISION_KEY] == (scenario_id, seen or first)
+
+
+# 같은 리비전을 두 번 연다 — 둘째는 머리가 더 새 저장을 가리키는 스냅샷이고 표를 올리다 끊긴다.
+INTERRUPTED_SCRIPT = """
+from dataclasses import replace
+from pathlib import Path
+
+import streamlit as st
+
+from capa_simulation.persistence.repository import DuckDBScenarioRepository
+from capa_simulation.scenario_activation import activate_persisted_snapshot
+
+repository = DuckDBScenarioRepository(Path(st.session_state["test_database_path"]))
+snapshot = repository.load_revision(st.session_state["test_revision_id"])
+if st.session_state.get("test_moved"):
+    snapshot = replace(
+        snapshot, scenario=replace(snapshot.scenario, active_revision_id="DEMO-LATER-SAVE")
+    )
+try:
+    activate_persisted_snapshot(snapshot)
+except RuntimeError as exc:
+    st.session_state["test_cut"] = str(exc)
+"""
+
+
+def test_an_activation_cut_while_raising_the_tables_keeps_the_earlier_seen_latest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """활성화가 표를 올리다 끊기면 본 최신은 앞 활성화의 값 그대로다 — 본 최신을 표 · 활성 키보다
+    먼저 적으면 옛 편집을 든 세션이 새 머리를 본 최신으로 들어 남의 저장을 덮는다."""
+    database_path, scenario_id, first = _seeded(tmp_path, monkeypatch)
+    app = AppTest.from_string(INTERRUPTED_SCRIPT, default_timeout=120)
+    app.session_state["test_database_path"] = str(database_path)
+    app.session_state["test_revision_id"] = first
+    app = _ok(app.run())
+    assert app.session_state[SEEN_LATEST_REVISION_KEY] == (scenario_id, first)
+
+    def cut(*_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError("활성화 끊김 대역")
+
+    monkeypatch.setattr(scenario_activation, "activate_persisted_reference_tables", cut)
+    app.session_state["test_moved"] = True
+    app = _ok(app.run())
+
+    assert app.session_state["test_cut"] == "활성화 끊김 대역"
+    assert app.session_state[SEEN_LATEST_REVISION_KEY] == (scenario_id, first)
 
 
 def test_the_save_base_follows_only_an_own_save_from_the_same_seen_latest() -> None:

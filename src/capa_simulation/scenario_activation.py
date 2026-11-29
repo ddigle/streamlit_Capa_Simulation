@@ -7,13 +7,14 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Final, cast
+from typing import cast
 
 import pandas as pd
 import streamlit as st
 
 from capa_simulation.application_bootstrap import ensure_initial_scenario
 from capa_simulation.auth import runtime as sso_runtime
+from capa_simulation.components import write_guard
 from capa_simulation.home_state import HOME_SORT_MEMO_KEY, HOME_TOGGLE_DEFAULTS
 from capa_simulation.io.reference_cache import (
     HOME_FIGURE_CACHE_KEY,
@@ -37,7 +38,6 @@ from capa_simulation.scenario_state import (
     reset_active_scenario,
 )
 from capa_simulation.services.month_filter import available_month_range
-from capa_simulation.session_slot import SessionSlot
 from capa_simulation.shared_widget_state import shared_widget_owner_key
 from capa_simulation.upeh_assumption_state import (
     UPEH_ASSUMPTION_DEFAULT_PERCENT,
@@ -62,12 +62,10 @@ ACTIVE_SCENARIO_LATEST_KEY = "active_scenario_latest_check_v1"
 LATEST_RECHECK_SECONDS = 30.0
 # 불러올 때 본 그 시나리오의 최신 리비전 — (시나리오 id, 리비전 id). 신규 리비전 저장이 저장소에
 # 넘겨 쓰기 잠금 안에서 지금 최신과 견준다(`save_revision(expected_active_revision_id=…)`).
+# 본 값 칸이라 `write_guard` 길(`remember_seen` · `seen` · `forget_seen`)로만 적고 읽는다.
 # 활성화만 적고(제 저장 뒤에는 방금 쓴 리비전) 활성화 해제가 지운다 — 위 30초 확인 값으로 고쳐
 # 적지 않는다(고쳐 적으면 남의 저장 뒤 한 주기만 지나도 대조가 지나 그 저장을 모른 채 덮는다).
 SEEN_LATEST_REVISION_KEY = "active_persisted_seen_latest_revision_v1"
-SEEN_LATEST_REVISION: Final[SessionSlot[tuple[object, ...]]] = SessionSlot(
-    SEEN_LATEST_REVISION_KEY, tuple
-)
 
 # HOME 토글 키와 기본값은 UI 의존성이 없는 `home_state` 에서 함께 가져온다. 화면 모듈을
 # 거꾸로 import 하지 않아 순환이 없고, 키를 바꾸거나 토글을 추가해도 초기화가 함께 바뀐다.
@@ -299,7 +297,8 @@ def activate_persisted_snapshot(snapshot: ScenarioSnapshot) -> ActiveScenario:
 
     표를 올리고 프리셋을 다음 위젯 그리기 앞에 걸어 둔다. 같은 시나리오의 다른 리비전을 불러올
     때도 푼다 — 리비전마다 내용이 다르다. 스냅샷 머리의 최신 리비전(여는 길은 열 때 새로 읽는다 —
-    `load_scenario_snapshot_for_activation`)을 불러올 때 본 최신으로 적는다(`SEEN_LATEST_REVISION`).
+    `load_scenario_snapshot_for_activation`)을 불러올 때 본 최신으로 적는다
+    (`SEEN_LATEST_REVISION_KEY`).
     """
     return _activate(
         snapshot, release_toggles=True, seen_latest=snapshot.scenario.active_revision_id
@@ -336,7 +335,11 @@ def _activate(
     st.session_state[ACTIVE_PERSISTED_SCENARIO_ID_KEY] = snapshot.scenario.scenario_id
     st.session_state[ACTIVE_PERSISTED_REVISION_ID_KEY] = snapshot.revision.revision_id
     st.session_state[ACTIVE_PERSISTED_SESSION_REVISION_KEY] = active["revision"]
-    SEEN_LATEST_REVISION.set((snapshot.scenario.scenario_id, seen_latest))
+    # 본 최신은 표 · 활성 키를 다 올린 뒤에 적는다 — 앞서 적으면 끊긴 활성화가 옛 편집을 든 채 새
+    # 머리를 본 최신으로 들어 남의 저장을 덮는다.
+    write_guard.remember_seen(
+        SEEN_LATEST_REVISION_KEY, (snapshot.scenario.scenario_id, seen_latest)
+    )
     _remember_label(snapshot)
     _release_stale_ui_state(release_toggles=release_toggles)
     queue_scenario_preset(snapshot.preset)
@@ -384,7 +387,7 @@ def clear_persisted_scenario_activation() -> None:
         ACTIVE_SCENARIO_LABEL_KEY,
     ):
         st.session_state.pop(key, None)
-    SEEN_LATEST_REVISION.clear()
+    write_guard.forget_seen(SEEN_LATEST_REVISION_KEY)
     _release_stale_ui_state(release_toggles=True)
 
 
@@ -399,12 +402,13 @@ def active_persisted_revision_id() -> str | None:
 
 
 def seen_latest_revision_id(scenario_id: str) -> str | None:
-    """`scenario_id` 를 불러올 때 본 그 시나리오의 최신 리비전 id(`SEEN_LATEST_REVISION`). 다른
-    시나리오의 값이거나 비었으면 None — 부르는 쪽은 None 을 「대조 안 함」 으로 넘기지 않는다."""
-    held = SEEN_LATEST_REVISION.peek()
-    if held is None or len(held) != 2 or held[0] != scenario_id or not isinstance(held[1], str):
+    """`scenario_id` 를 불러올 때 본 그 시나리오의 최신 리비전 id(`SEEN_LATEST_REVISION_KEY`). 다른
+    시나리오의 값이거나 비었으면 None — 부르는 쪽은 대체하지도 「대조 안 함」 으로 넘기지도 않고
+    저장하지 않는다(`write_guard.SEEN_MISSING_MESSAGE`)."""
+    held = write_guard.seen(SEEN_LATEST_REVISION_KEY)
+    if not isinstance(held, tuple) or len(held) != 2 or held[0] != scenario_id:
         return None
-    return held[1]
+    return held[1] if isinstance(held[1], str) else None
 
 
 def discard_unsaved_scenario_changes(

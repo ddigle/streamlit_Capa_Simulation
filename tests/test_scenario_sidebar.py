@@ -206,6 +206,11 @@ def sidebar_replacements() -> dict[str, Any]:
         "pending_edit_labels": lambda _page: list(st.session_state.get("test_pending_edits", [])),
         "active_persisted_scenario_id": lambda: "scenario-1",
         "active_persisted_revision_id": lambda: "revision-1",
+        # 불러올 때 본 최신 — 활성화가 적는 길은 따로 검증한다(`test_revision_save_conflict.py`).
+        # 시험이 None 을 두면 「모름」 이다.
+        "seen_latest_revision_id": lambda _scenario_id: st.session_state.get(
+            "test_seen_latest", "revision-1"
+        ),
         "active_scenario_label": lambda: st.session_state.get("test_label", LABEL),
         "latest_official_revision": lambda: st.session_state.get("test_official"),
         # `app.py` 가 30초에 한 번 확인해 둔 「더 새 리비전」(세션 값). 확인 자체는 따로 검증한다
@@ -485,12 +490,34 @@ def test_the_dialog_saves_current_state_as_a_new_revision(sidebar_app: AppTest) 
 
     assert not app.exception
     assert app.session_state["test_saved_revision_name"] == "사이드바 저장안"
-    # 본 최신이 비었으면 올라와 있는 리비전으로 대조한다 — 대조를 끄는 None 을 넘기지 않는다.
+    # 대조 값은 불러올 때 본 최신이다 — 대조를 끄는 None 을 넘기지 않는다.
     assert app.session_state["test_expected_latest"] == "revision-1"
     assert app.session_state["test_activated_revision"] == "revision-3"
     # 방금 보던 내용을 적은 리비전이라 HOME 토글을 풀지 않는 경로로 올린다.
     assert app.session_state["test_activation_path"] == "저장"
     assert SCENARIO_DIALOG_KEY not in app.session_state
+
+
+def test_a_save_without_the_seen_latest_writes_nothing_and_keeps_the_fields(
+    sidebar_app: AppTest,
+) -> None:
+    """불러올 때 본 최신을 모르면 올라온 리비전 · 지금 최신으로 대체하지 않고 쓰지 않는다(5장 25) —
+    알림창 · Alarm 에 「다시 불러와」 를 내고 리비전명 · 팝업은 그대로다."""
+    app = sidebar_app
+    app.session_state["test_seen_latest"] = None
+    app = _open_save(app.run())
+    revision_name = next(widget for widget in app.text_input if widget.label == "새 리비전명")
+    app = revision_name.set_value("본 최신 모름").run()
+    save_button = next(button for button in app.button if button.label == "신규 리비전 저장")
+    app = save_button.click().run()
+
+    assert not app.exception
+    assert "test_saved_revision_name" not in app.session_state
+    assert "test_expected_latest" not in app.session_state
+    assert [str(note.value) for note in flashed(app, "error")] == [write_guard.SEEN_MISSING_MESSAGE]
+    assert app.session_state[SCENARIO_DIALOG_KEY] is True
+    kept = next(widget for widget in app.text_input if widget.label == "새 리비전명")
+    assert kept.value == "본 최신 모름"
 
 
 def test_a_save_with_nothing_changed_makes_no_revision_and_says_so(sidebar_app: AppTest) -> None:
