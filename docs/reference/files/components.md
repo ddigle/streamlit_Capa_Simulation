@@ -2901,9 +2901,9 @@
   `plan_detail_month_cells` · 풍선 글 · 꼴 상수)로 반올림한 숫자, GAP 이면 `시나리오 비교`(`plan_comparison_rows`). 틀 고정은
   구분 열만, `LOB 요약` 표 아래 차트 자료(달만) 칸과 차트 둘. Streamlit 없음.
 - `src/capa_simulation/components/shortening_report_workbook.py` — 필요 단축 일정 「진척 보고」 엑셀:
-  「누적 진척」(첫 기록 주 ~ 받은 날의 주 모두 — 남긴 값 · 빈 주 빈 칸, `CumulativeTable` 이 나중 꺾은선 범위) · 「지난 주
-  대비」(스냅숏이 있는 가장 가까운 두 주) · 기준선을 골랐을 때만 「진척 비교」 · 「이행 지연」(받은 날의 계획과 견줌). 시트 머리
-  「바탕」 이 남긴 값 / 받은 날을 가르고, 이름 바꿈 의심 · 기준선과 견줌은 화면 글(`RENAMED_NOTE` · `scope_note`)이다. 순수 함수다.
+  「누적 진척」(첫 기록 주 ~ 받은 날의 주 — 남긴 값 · 빈 주 빈 칸, 기록 둘부터 꺾은선 + 목표 점선 — `CumulativeTable`) · 「지난 주
+  대비」(스냅숏이 있는 가장 가까운 두 주) · 기준선을 골랐을 때만 「진척 비교」 · 「이행 지연」(받은 날의 계획과 견줌). 머리
+  「바탕」 이 남긴 값 / 받은 날을 가르고, 이름 바꿈 의심 · 기준선과 견줌은 화면 글, 스냅숏 못 읽음은 조건 표지다. 순수 함수다.
 - `src/capa_simulation/components/process_capa_view.py` — `공정 Capa 상세` 의 「본문 프래그먼트」
   (`render_process_detail_view`)와 KPI·정리 줄. `ProcessDetailView` 하나를 받아 지금 보는 달에 닿는 것만 그린다. 표 도구 줄
   오른쪽 끝에 호기 CSV(`ProcessDetailView.units_csv`, 설비 일정이 설 때만)와 「시트 엑셀」(늘)이 서고, 정리 줄은 값 표지와 필요 단축 일정
