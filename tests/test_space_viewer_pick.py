@@ -29,6 +29,8 @@ from typing import Any
 
 import pandas as pd
 import pytest
+from space_editor_js import JS
+from space_editor_js import between as _between
 from streamlit.testing.v1 import AppTest
 from test_equipment_availability import _baseline, _downtime
 from test_equipment_pages import PROJECT_ROOT, _page_script
@@ -47,17 +49,12 @@ from capa_simulation.services.equipment_contract import EQUIPMENT_COLUMNS
 from capa_simulation.services.space_unit_sheet import PLACE_COLUMN, unit_sheet
 
 ASSETS = space_layout_editor._ASSETS
-JS = (ASSETS / "editor.js").read_text(encoding="utf-8")
 CSS = (ASSETS / "editor.css").read_text(encoding="utf-8")
 PAGE = PROJECT_ROOT / "app_pages" / "space_status.py"
 PICK_KEY = "test_fake_unit_pick"
 PICKED_KEY = "space_status_picked_unit"
 
 _COVER = re.compile(r"// <view-cover>\n(?P<body>.*?)\n\s*// </view-cover>", re.S)
-
-
-def _between(start: str, end: str) -> str:
-    return JS[JS.index(start) : JS.index(end, JS.index(start))]
 
 
 def _cover_block() -> str:

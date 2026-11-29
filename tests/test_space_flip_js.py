@@ -23,12 +23,14 @@ import itertools
 import re
 from typing import Any
 
+from space_editor_js import JS
+from space_editor_js import between as _between
+from space_editor_js import block as _block
 from test_space_module_group import _node
 
 from capa_simulation.components import space_layout_editor
 
 ASSETS = space_layout_editor._ASSETS
-JS = (ASSETS / "editor.js").read_text(encoding="utf-8")
 CSS = (ASSETS / "editor.css").read_text(encoding="utf-8")
 HTML = (ASSETS / "editor.html").read_text(encoding="utf-8")
 _FLIP = re.compile(r"// <flip-key>\n(?P<body>.*?)\n\s*// </flip-key>", re.S)
@@ -42,17 +44,6 @@ process.stdout.write(JSON.stringify({
   formats: input.events.map((event) => formatKeyOf(event)),
 }))
 """
-
-
-def _block(pattern: re.Pattern[str]) -> str:
-    match = pattern.search(JS)
-    assert match, pattern.pattern
-    return match.group("body")
-
-
-def _between(start: str, end: str) -> str:
-    begin = JS.index(start)
-    return JS[begin : JS.index(end, begin)]
 
 
 def _key(

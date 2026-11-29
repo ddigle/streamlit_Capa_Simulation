@@ -20,19 +20,15 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from space_editor_js import JS
+from space_editor_js import between as _between
 from test_space_module_group import _js_decl, _node
 
 from capa_simulation.components import space_layout_editor
 
 ASSETS = space_layout_editor._ASSETS
-JS = (ASSETS / "editor.js").read_text(encoding="utf-8")
 CSS = (ASSETS / "editor.css").read_text(encoding="utf-8")
 HTML = (ASSETS / "editor.html").read_text(encoding="utf-8")
-
-
-def _between(start: str, end: str) -> str:
-    begin = JS.index(start)
-    return JS[begin : JS.index(end, begin)]
 
 
 def _rule(selector: str) -> str:

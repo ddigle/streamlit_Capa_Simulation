@@ -23,6 +23,7 @@ from alert_marks import (
     states,
     successes,
 )
+from space_editor_js import install_fake_editor
 from streamlit.proto.Block_pb2 import Block as BlockProto
 from streamlit.testing.v1 import AppTest
 from test_equipment_availability import _baseline, _downtime, _equipment
@@ -50,16 +51,7 @@ FAKE_APPLY_KEY = "test_fake_editor_apply"
 
 @pytest.fixture
 def editor_calls(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
-    calls: list[dict[str, Any]] = []
-
-    def _stub(**kwargs: Any) -> SimpleNamespace:
-        import streamlit as st
-
-        calls.append(kwargs["data"])
-        return SimpleNamespace(apply=st.session_state.pop(FAKE_APPLY_KEY, None))
-
-    monkeypatch.setattr(space_layout_editor, "_EDITOR", _stub)
-    return calls
+    return install_fake_editor(monkeypatch, FAKE_APPLY_KEY)
 
 
 def _open_editor(tmp_path: Path, equipment: pd.DataFrame | None = None) -> tuple[AppTest, Path]:

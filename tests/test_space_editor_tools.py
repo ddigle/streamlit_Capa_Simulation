@@ -26,6 +26,9 @@ from typing import Any
 
 import pandas as pd
 import pytest
+from space_editor_js import JS
+from space_editor_js import between as _between
+from space_editor_js import block as _block
 from test_space_layout_edit import _master
 from test_space_module_group import _js_decl, _node
 
@@ -38,7 +41,6 @@ from capa_simulation.services.space_layout_edit import (
 )
 
 ASSETS = space_layout_editor._ASSETS
-JS = (ASSETS / "editor.js").read_text(encoding="utf-8")
 CSS = (ASSETS / "editor.css").read_text(encoding="utf-8")
 HTML = (ASSETS / "editor.html").read_text(encoding="utf-8")
 
@@ -46,16 +48,6 @@ _TOOLS = re.compile(r"// <edit-tools>\n(?P<body>.*?)\n\s*// </edit-tools>", re.S
 _TILING = re.compile(r"// <module-tiling>\n(?P<body>.*?)\n\s*// </module-tiling>", re.S)
 # 요소 모양 값(look) 정규화 — 복사·붙여넣기가 읽기(`readMark`)·복사(`clipOf`)에서 쓴다.
 _MARK_LOOK = re.compile(r"// <mark-look>\n(?P<body>.*?)\n\s*// </mark-look>", re.S)
-
-
-def _block(pattern: re.Pattern[str]) -> str:
-    match = pattern.search(JS)
-    assert match, pattern.pattern
-    return match.group("body")
-
-
-def _between(start: str, end: str) -> str:
-    return JS[JS.index(start) : JS.index(end, JS.index(start))]
 
 
 _RUNNER = """

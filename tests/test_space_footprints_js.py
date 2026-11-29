@@ -15,6 +15,9 @@ import re
 from typing import Any
 
 import pytest
+from space_editor_js import JS
+from space_editor_js import between as _between
+from space_editor_js import block as _block
 from test_space_format_paint_js import _APPLY_DECLS
 from test_space_module_group import _js_decl, _node
 
@@ -29,7 +32,6 @@ from capa_simulation.services.floor_layout_mark import (
 )
 
 ASSETS = space_layout_editor._ASSETS
-JS = (ASSETS / "editor.js").read_text(encoding="utf-8")
 CSS = (ASSETS / "editor.css").read_text(encoding="utf-8")
 HTML = (ASSETS / "editor.html").read_text(encoding="utf-8")
 _FOOT = re.compile(r"// <foot-geometry>\n(?P<body>.*?)\n\s*// </foot-geometry>", re.S)
@@ -58,19 +60,8 @@ process.stdout.write(JSON.stringify(out))
 """
 
 
-def _block(pattern: re.Pattern[str]) -> str:
-    match = pattern.search(JS)
-    assert match, pattern.pattern
-    return match.group("body")
-
-
 def _run(payload: dict[str, Any]) -> dict[str, Any]:
     return _node(_RUNNER % (_block(_LOOK), _block(_FOOT)), payload)
-
-
-def _between(start: str, end: str) -> str:
-    begin = JS.index(start)
-    return JS[begin : JS.index(end, begin)]
 
 
 _TOKEN = re.compile(r"[MLCAZ]|-?\d+(?:\.\d+)?(?:e-?\d+)?")

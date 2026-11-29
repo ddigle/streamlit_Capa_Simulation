@@ -23,6 +23,8 @@ from typing import Any
 import pandas as pd
 import pytest
 from js_runner import run_js_json
+from space_editor_js import JS
+from space_editor_js import between as _between
 from test_equipment_availability import _downtime
 from test_space_layout_edit import CANVAS, FLOOR, _master, _parse, _status
 
@@ -43,7 +45,6 @@ from capa_simulation.services.space_layout_edit import (
 )
 
 ASSETS = space_layout_editor._ASSETS
-JS = (ASSETS / "editor.js").read_text(encoding="utf-8")
 CSS = (ASSETS / "editor.css").read_text(encoding="utf-8")
 HTML = (ASSETS / "editor.html").read_text(encoding="utf-8")
 TICKS = 10
@@ -957,10 +958,6 @@ def test_a_group_dropped_from_the_tray_spans_the_old_tray_grid_and_is_split_even
 
 
 # ---------------------------------------------------------------- 편집 길(자산 글자)
-
-
-def _between(start: str, end: str) -> str:
-    return JS[JS.index(start) : JS.index(end, JS.index(start))]
 
 
 def test_no_path_moves_or_resizes_a_single_module() -> None:

@@ -16,19 +16,12 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from space_editor_js import JS
+from space_editor_js import block as _block
 from test_space_module_group import _node
 
-from capa_simulation.components import space_layout_editor
-
-JS = (space_layout_editor._ASSETS / "editor.js").read_text(encoding="utf-8")
 _BADGE = re.compile(r"// <short-badge>\n(?P<body>.*?)\n\s*// </short-badge>", re.S)
 _COVER = re.compile(r"// <view-cover>\n(?P<body>.*?)\n\s*// </view-cover>", re.S)
-
-
-def _block(pattern: re.Pattern[str]) -> str:
-    match = pattern.search(JS)
-    assert match, pattern.pattern
-    return match.group("body")
 
 
 def _constant(name: str) -> str:

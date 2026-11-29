@@ -19,6 +19,9 @@ import re
 from typing import Any
 
 import pytest
+from space_editor_js import JS
+from space_editor_js import between as _between
+from space_editor_js import block as _block
 from test_space_editor_tools import _run_clipboard
 from test_space_module_group import _js_decl, _node
 
@@ -36,7 +39,6 @@ from capa_simulation.services.floor_layout_mark import (
 )
 
 ASSETS = space_layout_editor._ASSETS
-JS = (ASSETS / "editor.js").read_text(encoding="utf-8")
 CSS = (ASSETS / "editor.css").read_text(encoding="utf-8")
 HTML = (ASSETS / "editor.html").read_text(encoding="utf-8")
 _LOOK = re.compile(r"// <mark-look>\n(?P<body>.*?)\n\s*// </mark-look>", re.S)
@@ -88,12 +90,6 @@ process.stdout.write(JSON.stringify(out))
 """
 
 
-def _block(pattern: re.Pattern[str]) -> str:
-    match = pattern.search(JS)
-    assert match, pattern.pattern
-    return match.group("body")
-
-
 def _run(payload: dict[str, Any]) -> dict[str, Any]:
     drags = "\n".join(
         _js_decl(name)
@@ -112,10 +108,6 @@ def _ends(key: str) -> list[list[float]]:
     specs = SHAPE_ADJUST[key]
     ends = [list(combo) for combo in itertools.product(*[(low, high) for low, high, _ in specs])]
     return [*ends, _defaults(key)]
-
-
-def _between(start: str, end: str) -> str:
-    return JS[JS.index(start) : JS.index(end, JS.index(start))]
 
 
 # ------------------------------------------------------------------------------- 계약

@@ -16,17 +16,16 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from space_editor_js import install_fake_editor
 from streamlit.testing.v1 import AppTest
 from test_equipment_scenario_repository import OPERATIONS, _request, _session, _set
 from test_process_field import share
 from test_space_layout_overlay_page import FAKE_APPLY_KEY, _ok, _overlay, _space, _viewer
 from test_space_module_group import _node
 
-from capa_simulation.components import space_layout_editor
 from capa_simulation.components.space_layout import FloorPlacement, floor_block_stats
 from capa_simulation.components.space_layout_editor import _clean_compare
 from capa_simulation.equipment_scenario_activation import SELECTION_KEY
@@ -54,17 +53,7 @@ def _fresh_caches() -> Any:
 
 @pytest.fixture
 def editor_calls(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
-    """편집기 JS 는 AppTest 가 돌리지 못해 `_EDITOR` 를 대역으로 바꿔 받은 data 를 적어 둔다."""
-    calls: list[dict[str, Any]] = []
-
-    def _stub(**kwargs: Any) -> SimpleNamespace:
-        import streamlit as st
-
-        calls.append(kwargs["data"])
-        return SimpleNamespace(apply=st.session_state.pop(FAKE_APPLY_KEY, None))
-
-    monkeypatch.setattr(space_layout_editor, "_EDITOR", _stub)
-    return calls
+    return install_fake_editor(monkeypatch, FAKE_APPLY_KEY)
 
 
 _BLOCK = re.compile(r"// <view-compare>\n(?P<body>.*?)\n\s*// </view-compare>", re.S)

@@ -20,6 +20,9 @@ import re
 from typing import Any
 
 import pytest
+from space_editor_js import JS
+from space_editor_js import between as _between
+from space_editor_js import block as _block
 from test_space_module_group import _js_decl, _node
 
 from capa_simulation.components import space_layout_editor
@@ -37,7 +40,6 @@ from capa_simulation.services.floor_layout_mark import (
 )
 
 ASSETS = space_layout_editor._ASSETS
-JS = (ASSETS / "editor.js").read_text(encoding="utf-8")
 CSS = (ASSETS / "editor.css").read_text(encoding="utf-8")
 HTML = (ASSETS / "editor.html").read_text(encoding="utf-8")
 _LOOK = re.compile(r"// <mark-look>\n(?P<body>.*?)\n\s*// </mark-look>", re.S)
@@ -51,16 +53,6 @@ _PARTS: dict[str, dict[str, bool]] = {
     "text": {"size": False, "paint": False, "text": True},
     "none": {"size": False, "paint": False, "text": False},
 }
-
-
-def _block(pattern: re.Pattern[str]) -> str:
-    match = pattern.search(JS)
-    assert match, pattern.pattern
-    return match.group("body")
-
-
-def _between(start: str, end: str) -> str:
-    return JS[JS.index(start) : JS.index(end, JS.index(start))]
 
 
 _PURE_RUNNER = """

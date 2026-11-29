@@ -17,15 +17,14 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from space_editor_js import install_fake_editor
 from streamlit.proto.Block_pb2 import Block as BlockProto
 from streamlit.testing.v1 import AppTest
 from test_space_layout_editor_page import FAKE_APPLY_KEY, _open_editor
 
-from capa_simulation.components import space_layout_editor
 from capa_simulation.persistence.equipment_cache import clear_equipment_repository
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -79,17 +78,7 @@ def test_every_expander_with_a_computed_label_has_a_key() -> None:
 
 @pytest.fixture
 def editor_calls(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
-    """브라우저 배치 편집기 대역(`tests/test_space_layout_editor_page.py` 와 같은 꼴)."""
-    calls: list[dict[str, Any]] = []
-
-    def _stub(**kwargs: Any) -> SimpleNamespace:
-        import streamlit as st
-
-        calls.append(kwargs["data"])
-        return SimpleNamespace(apply=st.session_state.pop(FAKE_APPLY_KEY, None))
-
-    monkeypatch.setattr(space_layout_editor, "_EDITOR", _stub)
-    return calls
+    return install_fake_editor(monkeypatch, FAKE_APPLY_KEY)
 
 
 def _popovers(app: AppTest) -> dict[str, tuple[str, tuple[int, ...]]]:

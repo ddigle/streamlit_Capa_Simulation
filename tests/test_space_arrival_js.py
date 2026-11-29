@@ -25,6 +25,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from space_editor_js import JS
+from space_editor_js import between as _between
 from streamlit.testing.v1 import AppTest
 from test_space_layout_edit import _master
 from test_space_module_group import _node
@@ -35,7 +37,6 @@ from capa_simulation.components import space_layout_editor
 __all__ = ["calls"]
 
 ASSETS = space_layout_editor._ASSETS
-JS = (ASSETS / "editor.js").read_text(encoding="utf-8")
 CSS = (ASSETS / "editor.css").read_text(encoding="utf-8")
 
 _ARRIVAL = re.compile(r"// <view-arrival>\n(?P<body>.*?)\n\s*// </view-arrival>", re.S)
@@ -48,10 +49,6 @@ def _block() -> str:
     match = _ARRIVAL.search(JS)
     assert match, "editor.js 에 // <view-arrival> 구획이 없습니다"
     return match.group("body")
-
-
-def _between(start: str, end: str) -> str:
-    return JS[JS.index(start) : JS.index(end, JS.index(start))]
 
 
 # ---------------------------------------------------------------- 글 판정(node)

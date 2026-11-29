@@ -15,6 +15,9 @@ import re
 from typing import Any
 
 import pytest
+from space_editor_js import JS
+from space_editor_js import between as _between
+from space_editor_js import block as _block
 from test_space_module_group import _node
 
 from capa_simulation.components import space_layout_editor
@@ -31,7 +34,6 @@ from capa_simulation.services.floor_layout_mark import (
 )
 
 ASSETS = space_layout_editor._ASSETS
-JS = (ASSETS / "editor.js").read_text(encoding="utf-8")
 CSS = (ASSETS / "editor.css").read_text(encoding="utf-8")
 HTML = (ASSETS / "editor.html").read_text(encoding="utf-8")
 _TEXT = re.compile(r"// <text-scale>\n(?P<body>.*?)\n\s*// </text-scale>", re.S)
@@ -61,12 +63,6 @@ out.numbers = list('numbers').map((text) => bayNumber(text))
 out.dashes = list('dashes').map(([style, w]) => lineDash(style, w))
 process.stdout.write(JSON.stringify(out))
 """
-
-
-def _block(pattern: re.Pattern[str]) -> str:
-    match = pattern.search(JS)
-    assert match, pattern.pattern
-    return match.group("body")
 
 
 def _run(payload: dict[str, Any]) -> dict[str, Any]:
@@ -312,10 +308,6 @@ def test_the_editor_drops_unknown_or_bad_values_the_server_would_refuse() -> Non
 
 
 # ------------------------------------------------------------------------------- 배선(자산 글자)
-
-
-def _between(start: str, end: str) -> str:
-    return JS[JS.index(start) : JS.index(end, JS.index(start))]
 
 
 def test_the_look_travels_every_path_of_a_mark() -> None:

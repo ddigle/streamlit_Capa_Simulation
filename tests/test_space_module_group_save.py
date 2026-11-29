@@ -16,7 +16,6 @@ from __future__ import annotations
 
 from datetime import date
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import duckdb
@@ -24,6 +23,7 @@ import pandas as pd
 import pytest
 from alert_marks import place_errors
 from grid_fake import Calls, install_fake_grid, last
+from space_editor_js import install_fake_editor
 from streamlit.testing.v1 import AppTest
 from test_equipment_availability import _baseline, _downtime
 from test_equipment_data_workspace import _app as _workspace_app
@@ -33,7 +33,6 @@ from test_space_layout_editor_page import FAKE_APPLY_KEY, _open_editor
 from test_space_module_group import GROUP_ROWS, _ghost_payload, _hidden_inputs, _relaid, _shape
 
 from capa_simulation.components import equipment_master_grid as emg
-from capa_simulation.components import space_layout_editor
 from capa_simulation.components.equipment_data_workspace import (
     BUFFER_GENERATION_KEY,
     BUFFER_KEY,
@@ -528,18 +527,7 @@ def test_a_stored_group_split_in_a_save_only_column_still_reads_but_its_next_sav
 
 @pytest.fixture
 def editor_calls(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
-    """배치 편집기 대역 — `test_space_layout_editor_page` 와 같다(받은 data 를 적고 세션의 적용값을
-    돌려준다)."""
-    calls: list[dict[str, Any]] = []
-
-    def _stub(**kwargs: Any) -> SimpleNamespace:
-        import streamlit as st
-
-        calls.append(kwargs["data"])
-        return SimpleNamespace(apply=st.session_state.pop(FAKE_APPLY_KEY, None))
-
-    monkeypatch.setattr(space_layout_editor, "_EDITOR", _stub)
-    return calls
+    return install_fake_editor(monkeypatch, FAKE_APPLY_KEY)
 
 
 def test_the_space_save_takes_an_editor_result_even_where_the_rawdata_rule_would_not(
