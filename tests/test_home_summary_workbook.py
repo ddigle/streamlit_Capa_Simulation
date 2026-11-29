@@ -858,17 +858,20 @@ def _keys_of(block: object, kind: str) -> list[str]:
 
 def _spied_home_script(database: Path, *, unsaved: bool = False) -> str:
     """HOME 시험 스크립트(`test_home_page._home_script`)에 내려받기 단추 인자 엿보기와 통 짓기 셈을
-    두른다 — `unsaved` 면 저장 안 한 기준 정보 · 생산 계획 고침이 있는 회차(파일 이름 꼬리)."""
+    두른다 — `unsaved` 면 저장 안 한 기준 정보 · 생산 계획 고침이 있는 회차(파일 이름 꼬리). 세션
+    칸 `spy_heading_tag` 에 글을 넣으면 조건 줄에만 한 줄이 붙는다(그림 조건은 그대로)."""
     body = textwrap.indent(_home_script(database), "    ")
     return f"""
 import streamlit as st
 
 import capa_simulation.components.edit_file_tail as edit_file_tail
 import capa_simulation.components.home_summary_workbook as home_summary_workbook
+import capa_simulation.components.sheet_download as sheet_download
 
 _original_download = st.download_button
 _original_unsaved = edit_file_tail.has_unsaved_scenario_changes
 _original_workbook = home_summary_workbook.home_summary_workbook
+_original_period_rows = sheet_download.scenario_period_rows
 
 
 def _spy_download(label, *args, **kwargs):
@@ -883,8 +886,15 @@ def _spy_workbook(request):
     return _original_workbook(request)
 
 
+def _spy_period_rows(**kwargs):
+    rows = _original_period_rows(**kwargs)
+    tag = st.session_state.get("spy_heading_tag")
+    return rows if tag is None else (*rows, ("시험", tag))
+
+
 st.download_button = _spy_download
 home_summary_workbook.home_summary_workbook = _spy_workbook
+sheet_download.scenario_period_rows = _spy_period_rows
 if {unsaved!r}:
     edit_file_tail.has_unsaved_scenario_changes = lambda: True
 try:
@@ -892,6 +902,7 @@ try:
 finally:
     st.download_button = _original_download
     home_summary_workbook.home_summary_workbook = _original_workbook
+    sheet_download.scenario_period_rows = _original_period_rows
     edit_file_tail.has_unsaved_scenario_changes = _original_unsaved
 """
 
@@ -911,7 +922,7 @@ def test_the_make_button_builds_on_press_and_the_download_takes_its_place(
     """평소 HOME 회차는 통을 짓지 않는다 — 제목 줄 끝 칸에 첫 걸음 「요약 엑셀 만들기」 만
     선다. 누른 회차에 바로 지어 같은 칸에 「요약 엑셀」(파일 이름은 조회기간 첫 달 · 끝 달, 저장
     안 한 고침이면 `_unsaved`)이 서고, 같은 조건의 다음 회차는 다시 짓지 않는다. 조건이 바뀌면
-    다시 첫 걸음이다."""
+    (그림 조건이 그대로인 조건 줄만이어도) 다시 첫 걸음이고, 돌아오면 기억한 통이 다시 선다."""
     app = AppTest.from_string(_spied_home_script(seeded_database), default_timeout=300).run()
     assert not list(app.exception), [element.message for element in app.exception]
     slot = _title_slot(app)
@@ -963,6 +974,17 @@ def test_the_make_button_builds_on_press_and_the_download_takes_its_place(
     assert not list(app.exception)
     assert app.session_state["workbook_builds"] == 1
     assert app.session_state[HOME_SUMMARY_SHEET_MEMO_KEY][0][1] is memo[0][1]
+    assert _keys_of(_title_slot(app), "download_button") == [HOME_SUMMARY_XLSX_KEY]
+
+    # 키는 그림 조건만이 아니라 전부(Capa 요약 글 · 조건 줄 · 주의 줄)를 견준다.
+    app.session_state["spy_heading_tag"] = "B"
+    app.run()
+    assert not list(app.exception), [element.message for element in app.exception]
+    assert app.session_state["workbook_builds"] == 1
+    assert _keys_of(_title_slot(app), "button") == [HOME_SUMMARY_MAKE_KEY]
+    app.session_state["spy_heading_tag"] = None
+    app.run()
+    assert app.session_state["workbook_builds"] == 1
     assert _keys_of(_title_slot(app), "download_button") == [HOME_SUMMARY_XLSX_KEY]
 
     app.session_state[EDP_TOGGLE_KEY] = not conditions.include_edp
