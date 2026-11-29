@@ -47,7 +47,7 @@ _TEXT_COLUMNS: Final[tuple[str, ...]] = (
     "plan_name",
     "plan_code",
 )
-_DEFAULT_REVISION_NAME: Final = "초기 리비전"
+DEFAULT_REVISION_NAME: Final = "초기 리비전"
 
 
 @dataclass(frozen=True)
@@ -72,7 +72,7 @@ class CatalogRow:
 
 @dataclass(frozen=True)
 class RegistrationPrefill:
-    """고른 행에서 만든 등록 폼 기본값 여섯 칸."""
+    """등록 폼 처음 값 여섯 칸 — DB 목록에서 고른 행과 원천 CSV 에서 고른 코드가 함께 쓴다."""
 
     simulation_code: str
     source_name: str
@@ -292,7 +292,7 @@ def registration_prefill(
         simulation_code=row.simulation_code,
         source_name=source_name,
         scenario_name=f"{source_name} ({row.simulation_code})",
-        revision_name=_DEFAULT_REVISION_NAME,
+        revision_name=DEFAULT_REVISION_NAME,
         registered_at=row.registered_at,
         # PLAN 을 담을 필드가 저장 계약에 없어 리비전 메모가 유일한 자유 서식 자리다.
         note=(f"원천 PLAN {row.plan_name}({row.plan_code}) · 목록 조회기간 {catalog_window_label}"),

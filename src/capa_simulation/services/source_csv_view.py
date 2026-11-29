@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import unicodedata
 from collections.abc import Collection
-from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
 
@@ -24,10 +23,12 @@ import pandas as pd
 from capa_simulation.io.company_bigdataquery_adapter import is_valid_simulation_code
 from capa_simulation.io.source_csv import SourceCsvSummary
 from capa_simulation.services.bigdataquery_catalog_view import (
+    DEFAULT_REVISION_NAME,
     REGISTERED_LABEL,
     SAVABLE_LABEL,
     UNREGISTERED_LABEL,
     UNSAVABLE_LABEL,
+    RegistrationPrefill,
 )
 from capa_simulation.services.source_bridge import BRIDGE_NAME_TAIL
 
@@ -45,19 +46,6 @@ REGISTERED_AT_FIELD_ERROR: Final = "등록시점은 YYYY-MM-DD HH:MM:SS 형식�
 REGISTERED_AT_ERROR: Final = "원천 등록시점은 YYYY-MM-DD HH:MM:SS 형식이어야 합니다."
 # 리비전 메모에 싣는 파일 이름의 글자 수 상한.
 SAFE_FILE_NAME_LIMIT: Final = 60
-DEFAULT_REVISION_NAME: Final = "초기 리비전"
-
-
-@dataclass(frozen=True)
-class SourceCsvPrefill:
-    """고른 코드로 채우는 등록 칸 여섯 — DB 폼 처음 값(`RegistrationPrefill`)과 같은 칸."""
-
-    simulation_code: str
-    source_name: str
-    scenario_name: str
-    revision_name: str
-    registered_at: str
-    note: str
 
 
 def build_source_csv_display_frame(
@@ -104,7 +92,7 @@ def code_rows(summary: SourceCsvSummary, code: str) -> int:
     return sum(entry.rows for entry in summary.codes if entry.code == code)
 
 
-def source_csv_prefill(summary: SourceCsvSummary, code: str) -> SourceCsvPrefill:
+def source_csv_prefill(summary: SourceCsvSummary, code: str) -> RegistrationPrefill:
     """고른 코드로 등록 칸 여섯을 채운다 — DB 폼이 이름 빈 행을 채우는 꼴과 같다.
 
     원천 시뮬레이션명은 코드, 시나리오명은 「<원천명> (<코드>) · CSV」 다 — 원천 웹 파일 이름에는
@@ -114,7 +102,7 @@ def source_csv_prefill(summary: SourceCsvSummary, code: str) -> SourceCsvPrefill
     """
     plans = [entry.plan for entry in summary.codes if entry.code == code and entry.plan]
     plan_text = " · ".join(dict.fromkeys(plans))
-    return SourceCsvPrefill(
+    return RegistrationPrefill(
         simulation_code=code,
         source_name=code,
         scenario_name=f"{code} ({code}){BRIDGE_NAME_TAIL}",

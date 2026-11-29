@@ -51,13 +51,16 @@ from capa_simulation.scenario_registration import (
     load_active_extra_pack,
     save_bigdataquery_scenario,
 )
-from capa_simulation.services.bigdataquery_catalog_view import UNSAVABLE_REASON, view_token
+from capa_simulation.services.bigdataquery_catalog_view import (
+    DEFAULT_REVISION_NAME,
+    UNSAVABLE_REASON,
+    view_token,
+)
 from capa_simulation.services.core_data_pipeline import (
     RegistrationDataset,
     fetch_registration_dataset,
 )
 from capa_simulation.services.source_csv_view import (
-    DEFAULT_REVISION_NAME,
     REGISTERED_AT_FIELD_ERROR,
     REGISTERED_AT_PATTERN,
     build_source_csv_display_frame,
