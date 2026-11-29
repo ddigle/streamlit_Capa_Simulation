@@ -551,10 +551,6 @@ def sync_paths() -> engine.SyncPaths:
 
 
 # --------------------------------------------------------------------------- 조회 도우미
-def local_state(dataset: DatasetName) -> sync_state.SyncState | None:
-    return sync_state.read_state(DATASET_PATHS[dataset])
-
-
 def _head_pointer(client: ObjectStorageClient) -> manifest.Pointer | None:
     remote = engine.read_remote_head(client)
     return None if remote.head_key is None else engine.read_pointer(client, remote.head_key)

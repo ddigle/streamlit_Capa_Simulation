@@ -5032,15 +5032,6 @@ def summarize_equipment_moves(
     return " · ".join(parts)
 
 
-def _main_button(widget_key: str) -> str:
-    """본문 위젯 key 의 **보이는** 단추 선택자(Streamlit 은 key 를 `st-key-<key>` 클래스로 단다).
-
-    `help=` 를 준 단추는 숨은 사본이 같은 key 칸에 함께 있어(1.63 — 좁은 창에서는 숨은 쪽이 먼저
-    잡힌다) Playwright 의 `:visible` 로 보이는 것만 고른다.
-    """
-    return f'[data-testid="stMain"] .st-key-{widget_key} button:visible'
-
-
 def check_equipment_moves(screen: Screen) -> str:
     """가용설비 현황 두 탭 개편의 새 자리 — 바깥 탭 둘·Summary 안쪽 둘·옛 탭 이름 0곳, 필요 단축
     일정 사이드바 상자 「Qual 마감 계산기」 팝업의 지표 넷, 시나리오 관리 탭 넷과 「설비 시나리오」
@@ -6372,7 +6363,7 @@ def check_load_conversion_basis(screen: Screen) -> str:
 
 
 # 「DB 등록」 탭의 보이는 저장 단추가 잠겼나와 목록 조회 단추가 잠겼나(단추가 없으면 null). 도움말을
-# 준 단추는 숨은 사본이 함께 있어 보이는 것만 본다(`_main_button`).
+# 준 단추는 숨은 사본이 함께 있어 보이는 것만 본다.
 _REGISTRATION_BUTTONS_JS = """(arg) => {
   const main = document.querySelector('[data-testid="stMain"]');
   if (!main) return null;
