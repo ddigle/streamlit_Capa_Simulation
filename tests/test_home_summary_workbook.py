@@ -787,7 +787,7 @@ def test_lob_charts_point_at_the_month_only_data_block() -> None:
     ]
     with theme.pinned_mode("light"):
         assert [item.color for item in bars.series] == [
-            tokens.STATUS_SECURE.lstrip("#").upper(),
+            tokens.SERIES_EFFECTIVE.lstrip("#").upper(),
             tokens.LINE.lstrip("#").upper(),
         ]
         assert [item.color for item in shares.series] == [
@@ -821,10 +821,13 @@ def test_lob_charts_point_at_the_month_only_data_block() -> None:
     ]
     assert shares.series[0].values[1] == 90.3
 
-    (bars_top, _), (bars_bottom, _) = bars.anchor
-    (shares_top, _), _ = shares.anchor
+    (bars_top, bars_left), (bars_bottom, _) = bars.anchor
+    (shares_top, shares_left), _ = shares.anchor
     last_row = max(row for row, _ in sheet.cells)
     assert last_row < bars_top < bars_bottom <= shares_top
+    # 틀 고정 열(구분 · 이름 — 첫 달 열 앞) 밖에 선다 — 오른쪽으로 넘겨도 고정 선에서
+    # 차트가 갈리지 않게.
+    assert bars_left == shares_left == 2
 
 
 def test_the_charts_need_months_and_products() -> None:

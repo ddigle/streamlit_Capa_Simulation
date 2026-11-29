@@ -192,9 +192,9 @@ class CsvFile:
 
 @dataclass(frozen=True, eq=False)
 class SheetFile:
-    """엑셀 단추 하나의 재료(「시트 엑셀」 · HOME 「요약 엑셀」 · 필요 단축 일정 「진척 보고」). 바이트는
-    부르는 쪽이 조건 키로 기억해 둔 것이다(`sheet_download.remembered_bytes` — HOME 요약은 첫 걸음
-    단추(`SheetMake`)를 누른 회차에 지어 기억한 것)."""
+    """엑셀 단추 하나의 재료(「시트 엑셀」 · HOME 「요약 엑셀」 · 필요 단축 일정 「진척 보고」).
+    바이트는 부르는 쪽이 조건 키로 기억해 둔 것이다(`sheet_download.remembered_bytes` — HOME 요약은
+    첫 걸음 단추(`SheetMake`)를 누른 회차에 지어 기억한 것)."""
 
     data: bytes
     file_name: str

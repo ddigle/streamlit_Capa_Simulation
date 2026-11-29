@@ -1333,14 +1333,12 @@
 - `src/capa_simulation/components/table_toolbar.py` — 표 제목·부가 설명·CSV 내보내기 한 줄(엑셀 단추 `render_xlsx_download` · ZIP 단추 `render_zip_download`(Admin 「부대공정」 양식 — 풍선 `tooltip`) —
   같은 꼴. 이웃이 글자 단추뿐인 줄은 `render_csv_download(text_link=True)` — 아이콘 없는 tertiary, 시나리오 관리 「점검」 묶음 줄), 표 곁 내려받기는 「내려받기 ▾」 메뉴 하나(`st.popover`, key 는 부르는 쪽 ·
   `table_heading_row` 는 `download_menu_key(CSV key)`) 안에 CSV 단추들 → 내용 폭 엑셀 칸, CSV 가 없으면 메뉴 없이 엑셀 칸만 —
-  2026-11-10 답 Q2-7. CSV 하나 · 「시트 엑셀」 한 쌍은 `render_download_pair`, CSV 여럿 + 엑셀은 `render_download_menu`. 엑셀을
-  나중에 짓는 화면은 돌려받은 칸에 `render_sheet_download`, 누를 때 짓는 화면은 그 칸에 첫 걸음 `render_sheet_make`(`SheetMake`).
-  쌍은 공정 Capa 상세 표 도구 줄 · 산출 결과 제목 줄(`table_heading_row(sheet=)`) · Static 대비 일정 전환 줄 끝 · 호기 목록 아래 ·
-  HOME 「Capa LOB 현황」 제목 줄 끝(CSV 없이, 두 걸음), 메뉴는 필요 단축 일정 CSV 줄(CSV 셋(넷) + 「진척 보고」)이고
-  `tests/test_table_toolbar.py` 가 엑셀 단추를 다른 자리에서 부르지 않는지 · 메뉴 꼴을 본다. 쌍 메뉴(CSV 가 없으면 엑셀 칸)는
-  28px 하나다(2026-11-11 보드 C9 — `compact`): key 는 접두어 `DOWNLOAD_MENU_KEY_PREFIX`(「download_menu_」 — `download_menu_key` 가
-  붙이고 아니면 거절)로 시작하고 높이 서식 `DOWNLOAD_MENU_STYLE` 은 `app.py` 앱 전체 서식 `st.html` 에 한 번 싣는다. 이웃이 기본 높이
-  팝오버인 필요 단축 일정 CSV 줄은 `compact=False`(접두어 없는 key — UI-CON-01). 표 제목 줄(`table_heading_row`)은 곁에 맨 CSV 단추(35px) · 「내려받기 ▾」 메뉴(28px) ·
+  2026-11-10 답 Q2-7. 쌍(CSV 하나 · 「시트 엑셀」)은 `render_download_pair`, CSV 여럿 + 엑셀은 `render_download_menu`. 나중에
+  짓는 칸 `render_sheet_download`, 누를 때 짓는 칸 `render_sheet_make`(`SheetMake`). 쌍 자리는 공정 Capa 상세 · 산출 결과
+  (`table_heading_row(sheet=)`) · Static 대비 일정 · 호기 목록 · HOME 「Capa LOB 현황」 제목 줄 끝(CSV 없이 두 걸음), 메뉴는 필요 단축 일정 CSV 줄(CSV 셋(넷) + 「진척 보고」)(그물
+  `tests/test_table_toolbar.py`). 쌍 메뉴(CSV 가 없으면 엑셀 칸)는 28px(2026-11-11 보드 C9 — `compact`): key 접두어 `DOWNLOAD_MENU_KEY_PREFIX`(「download_menu_」
+  — 아니면 거절), `DOWNLOAD_MENU_STYLE` 은 `app.py` 앱 전체 서식에 한 번. 이웃이 기본 높이
+  팝오버인 필요 단축 일정 줄은 `compact=False`(접두어 없는 key — UI-CON-01). 표 제목 줄(`table_heading_row`)은 곁에 맨 CSV 단추(35px) · 「내려받기 ▾」 메뉴(28px) ·
   「표시 범위」 칸 무엇이 서든 35px 높이다 — 줄 key 는 `table_heading_row_key(CSV key)`(접두어 `TABLE_HEADING_ROW_KEY_PREFIX`
   「table_heading_row_」 — 메뉴 접두어를 품지 않는다)이고 `min-height` 서식 `TABLE_HEADING_ROW_STYLE` 을 같은 앱 전체 서식에
   한 번 싣는다(2026-11-11 다음 배포 물음 보드 C9 뒤 (나) — 산출 결과 탭을 오가거나 소요대수 「상세」 를 켜고 끌 때 표 윗선이

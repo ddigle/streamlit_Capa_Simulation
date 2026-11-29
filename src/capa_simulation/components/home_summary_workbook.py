@@ -28,8 +28,9 @@
   머리 · Density · B/N Capa · 제품별 수량 줄 — 칸은 표 칸 그대로)과 그 아래 겹치지 않는 차트 둘:
   막대+꺾은선(달마다 B/N Capa 막대 + Density 선, 같은 억Gb 세로축 하나)과 100% 누적 막대(제품별
   수량 — 계열 이름 = 제품, 「기타」 포함 · 합계 뺌). 연간 Total 이 낀 달 열은 이어지지 않아 차트는
-  표가 아니라 자료 칸을 가리킨다. 색은 토큰 — 막대 `STATUS_SECURE` · 선 `LINE`(계열마다 한 색이라
-  달마다 판정 색은 표의 확보율 줄 몫), 비중은 도넛 칸 색(`PRODUCT_SHARE_COLORS` · 「기타」
+  표가 아니라 자료 칸을 가리키고, 틀 고정 열 밖(첫 달 열)에 선다. 색은 토큰 — 막대
+  `SERIES_EFFECTIVE` · 선 `LINE`(계열마다 한 색이라 판정 색은 표의 확보율 줄 몫 — 판정 색을
+  다른 뜻에 쓰지 않음), 비중은 도넛 칸 색(`PRODUCT_SHARE_COLORS` · 「기타」
   `PRODUCT_SHARE_OTHER`).
 
 순수 함수다 — Streamlit 을 import 하지 않고 세션 · 캐시를 읽지 않는다. 화면은 「요약 엑셀 만들기」
@@ -767,10 +768,10 @@ def _lob_charts(
             kind="column_line",
             categories=span(header),
             series=[
-                ChartSeries(span(capa), name=(capa, 0), color=_hex(tokens.STATUS_SECURE)),
+                ChartSeries(span(capa), name=(capa, 0), color=_hex(tokens.SERIES_EFFECTIVE)),
                 ChartSeries(span(density), name=(density, 0), color=_hex(tokens.LINE), line=True),
             ],
-            top_left=(top, 0),
+            top_left=(top, FIRST_MONTH_COLUMN),
             bottom_right=(top + CHART_ROWS - 1, right),
             title=CAPA_CHART_TITLE,
             y_title=CAPA_UNIT,
@@ -786,7 +787,7 @@ def _lob_charts(
                     ChartSeries(span(row), name=(row, 1), color=_hex(_product_color(slot)))
                     for row, slot in amounts
                 ],
-                top_left=(below, 0),
+                top_left=(below, FIRST_MONTH_COLUMN),
                 bottom_right=(below + CHART_ROWS - 1, right),
                 title=f"제품별 비중 ({basis})",
             )

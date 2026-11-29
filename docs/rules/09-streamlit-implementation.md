@@ -1424,10 +1424,10 @@
   표시명은 줄이기 **전**에 입힌다(category 값이 곧 보이는 글자다).
 - **`st.download_button` 은 `components/table_toolbar.py` 에서만 부른다**(라벨에 아이콘을 섞지 않는다). CSV 바이트는
   내용 지문 키 캐시(`simulation_cache.get_export_csv` 등)로 받고 콜러블 지연 생성은 쓰지 않는다 — 빗나간 회차에 바로 만들어
-  오류가 그 자리에 드러난다. 엑셀(「시트 엑셀」 — 공정 Capa 상세 · 산출 결과 대당 Capa · 소요대수 · Static 대비 일정 시트 ·
-  호기 목록, 필요 단축 일정 「진척 보고」)도 조건 키로 화면마다 세션에 기억한 바이트다(`sheet_download.remembered_bytes`). HOME
-  요약만 누른 회차에 짓는다(「요약 엑셀 만들기」 → 그 칸 「요약 엑셀」 — 다시 세기 + 짓기가 300ms 언저리라 평소 회차를 가볍게
-  둔다). 「내려받기 ▾」 메뉴는 `render_download_menu`(CSV 여럿 + 엑셀), 쌍은 `render_download_pair` 가 그린다.
+  오류가 그 자리에 드러난다. 엑셀(「시트 엑셀」 자리 — `components.md` table_toolbar 항목 ·
+  필요 단축 일정 「진척 보고」)도 조건 키로 세션에 기억한 바이트다(`sheet_download.remembered_bytes`). HOME 요약만
+  누른 회차에 짓는다(「요약 엑셀 만들기」 → 「요약 엑셀」 — 짓기가 300ms 언저리라 평소 회차를 가볍게). 메뉴는
+  `render_download_menu`(CSV 여럿 + 엑셀), 쌍은 `render_download_pair` 가 그린다.
 - 사람이 적은 자유 글(게시판 본문·답글·메모)은 `st.markdown` 으로 그리지 않는다 — `#`·`-`·`*` 가 제목·목록으로 바뀌고
   빈 줄에서 HTML 블록이 끊겨 적은 사람이 보던 글과 달라진다. 글만이면 `st.text`, HTML 로 감싸야 하면 `html.escape` 한
   뒤 `st.html` 로 넘긴다. 제목·이름처럼 마크다운으로 그려지는 자리(`st.expander` 라벨·`st.caption`·`st.markdown`·
