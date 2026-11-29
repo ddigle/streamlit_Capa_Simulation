@@ -612,7 +612,8 @@ def test_home_renders_summary_dashboard_from_the_builtin_seed(seeded_database: P
         "Case2",
     ]
     assert list(app.number_input) == []
-    assert [button.label for button in app.download_button] == []
+    # 내려받기는 「Capa LOB 현황」 제목 줄 오른쪽 끝 HOME 요약 엑셀 하나다(CSV 짝 없음).
+    assert [button.label for button in app.download_button] == ["시트 엑셀"]
     # 프리셋이 없는 칸은 잠기고 만드는 자리는 풍선이 말한다 — 이름 줄에 길 안내를 적지 않는다.
     assert app.button(key=KEY_PROCESS_FIELD_KEY).disabled
     assert app.button(key=KEY_PROCESS_FIELD_KEY).help == KEY_PROCESS_LOCKED_HELP

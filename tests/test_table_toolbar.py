@@ -534,6 +534,7 @@ def test_the_toolbar_room_covers_the_widest_toolbar() -> None:
 # `render_download_pair` 로 선다. 새 자리는 여기 한 줄을 더한다.
 SHEET_SITES = {
     "app_pages/calculation_result.py": 2,
+    "app_pages/home.py": 1,
     "src/capa_simulation/components/availability_gap_panel.py": 2,
     "src/capa_simulation/components/process_capa_view.py": 1,
 }
@@ -659,10 +660,15 @@ def test_the_pair_menu_height_is_one_value_from_the_pair_helper() -> None:
     entry = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
     assert entry.count("+ DOWNLOAD_MENU_STYLE") == 1
     # 메뉴 key 를 넘기는 자리는 모두 접두어로 시작하는 이름 · 도우미를 쓴다.
-    from capa_simulation.components import availability_sheet_keys, process_capa_view
+    from capa_simulation.components import (
+        availability_sheet_keys,
+        home_preference,
+        process_capa_view,
+    )
 
     for key in (
         process_capa_view.DOWNLOAD_MENU_KEY,
+        home_preference.HOME_SUMMARY_MENU_KEY,
         availability_sheet_keys.GAP_SHEET_MENU_KEY,
         availability_sheet_keys.GAP_UNIT_LIST_MENU_KEY,
     ):

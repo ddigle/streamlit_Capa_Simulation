@@ -259,6 +259,21 @@ def _slot_chips_now(
     )
 
 
+def main_case_mark(database_path: str) -> str | None:
+    """지금 보는 리비전의 주요 Case 표지 — 칠한 칩 글(「Case1」 · 「공식 v3」), 어느 칩과도 같지
+    않으면 「슬롯 밖」, 저장하지 않은 편집이 있거나 Case 재료를 읽지 못하면 None. 칩 줄과 같은
+    재료(`_slot_chips_now`)로 푼다 — HOME 요약 엑셀 주의 줄이 쓴다."""
+    active = painting_reference()
+    try:
+        chips = _slot_chips_now(database_path, active=active)
+    except BOOTSTRAP_ERRORS:
+        return None
+    painted = [chip.text for chip in chips if chip.painted]
+    if painted:
+        return painted[0]
+    return OUTSIDE_SLOTS_TEXT if outside_slots(chips, active) else None
+
+
 def stopped_chips(chips: tuple[SlotChip, ...]) -> tuple[SlotChip, ...]:
     """계산이 멈춘 회차의 칩 셋 — 미지정 칩(누르면 팝업을 여는 칩)만 잠그고 풍선에 까닭을 붙인다.
 

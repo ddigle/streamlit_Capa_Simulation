@@ -1,21 +1,25 @@
 # Purpose: HOME 대시보드와 사이드바 조건·주요 Case 칩·「HOME 설정」 팝업을 그린다.
 
 
+import time
 from collections.abc import Callable, Hashable, Mapping
 from dataclasses import replace
 from functools import partial
-from typing import TypeVar
+from typing import TypeVar, cast
 
 import pandas as pd
 import streamlit as st
 
 from capa_simulation.components.auto_official_update_tab import load_auto_off_marks
 from capa_simulation.components.capacity_assumption_notice import (
+    assumption_message,
+    assumption_short,
     render_capacity_assumption_notice,
 )
 from capa_simulation.components.condition_field import condition_field
 from capa_simulation.components.data_error_mark import render_data_error
 from capa_simulation.components.dialog_host import DialogBody
+from capa_simulation.components.edit_file_tail import edited_file_name
 from capa_simulation.components.home_figures import (
     BOTTLENECK_DETAIL_RANK_LIMIT,
     KEY_PROCESS_ABSENT_NOTICE,
@@ -25,7 +29,7 @@ from capa_simulation.components.home_figures import (
     build_lob_summary_figures,
     build_plan_detail_figures,
 )
-from capa_simulation.components.home_main_case_chips import render_main_case_chips
+from capa_simulation.components.home_main_case_chips import main_case_mark, render_main_case_chips
 from capa_simulation.components.home_main_cases import MAIN_CASE_NOTICE_KEY
 from capa_simulation.components.home_preference import (
     COMPARISON_REVISION_KEY,
@@ -39,6 +43,7 @@ from capa_simulation.components.home_preference import (
     render_lob_title_row,
     render_stopped_key_process_field,
     seed_comparison_selection,
+    unapplied_advance_text,
 )
 from capa_simulation.components.home_rendering import (
     BOTTLENECK_FIGURES,
@@ -73,6 +78,16 @@ from capa_simulation.components.home_settings import (
     render_home_dialog_host,
     render_home_settings_box,
 )
+from capa_simulation.components.home_summary_workbook import (
+    SHEET_SCHEMA_VERSION as HOME_SUMMARY_SCHEMA_VERSION,
+)
+from capa_simulation.components.home_summary_workbook import (
+    HomeSummaryRequest,
+    LobTables,
+    PlanDetailTables,
+    home_summary_file_name,
+    home_summary_workbook,
+)
 from capa_simulation.components.loading_progress import LoadingProgress
 from capa_simulation.components.outside_calculation_mark import (
     outside_calculation_mark,
@@ -85,13 +100,17 @@ from capa_simulation.components.past_data_management import (
     render_past_data_management,
 )
 from capa_simulation.components.plan_comparison_dumbbell import (
-    build_plan_comparison_dumbbell,
+    plan_comparison_figure,
+    plan_comparison_rows,
     render_plan_comparison_dumbbell,
 )
 from capa_simulation.components.process_labels import get_process_labels
 from capa_simulation.components.process_picker import render_process_picker
+from capa_simulation.components.revision_label import revision_label
+from capa_simulation.components.sheet_download import remembered_bytes, scenario_period_rows
 from capa_simulation.components.state_alerts import simulation_scope
 from capa_simulation.components.tab_state import OpenTab
+from capa_simulation.components.table_toolbar import SheetFile
 from capa_simulation.home_state import (
     ADVANCE_SHIPMENT_TOGGLE_KEY,
     ADVANCE_TOGGLE_KEY,
@@ -101,6 +120,8 @@ from capa_simulation.home_state import (
     HOME_KEY_PROCESS_DIALOG,
     HOME_PROCESS_FILTER_DIALOG,
     HOME_SORT_MEMO_KEY,
+    HOME_SUMMARY_SHEET_MEMO_KEY,
+    HOME_TOGGLE_LABELS,
     PAST_DATA_TOGGLE_KEY,
     PLAN_DETAIL_CUSTOMER_KEY,
     PRODUCT_SHARE_BASIS_DEFAULT,
@@ -111,6 +132,7 @@ from capa_simulation.io.reference_cache import (
     get_effective_reference_tables,
     get_effective_reference_version,
 )
+from capa_simulation.korea_time import kst_clock
 from capa_simulation.page_bootstrap import (
     BOOTSTRAP_ERRORS,
     bootstrap_error_message,
@@ -121,6 +143,7 @@ from capa_simulation.page_bootstrap import (
 )
 from capa_simulation.performance import PerformanceTrace
 from capa_simulation.persistence.cache import (
+    get_scenario_repository,
     load_global_advance_load,
     load_global_advance_shipment,
     load_global_execution_capacity,
@@ -240,6 +263,8 @@ PROCESS_FIELD_KEY = "dashboard_bottleneck_process_dialog_open"
 PROCESS_FIELD_ICON = ":material/filter_alt:"
 # 공정 필터 팝업의 그룹 단추 — 대응은 있는데 이번 선택지에 그 그룹 공정이 없어 잠근 단추의 까닭.
 PROCESS_GROUP_ABSENT_HELP = "이 그룹에 넣은 공정이 이번 시나리오 · 조회기간에 없습니다."
+# HOME 요약 엑셀 단추 key(「Capa LOB 현황」 제목 줄 오른쪽 끝).
+HOME_SUMMARY_XLSX_KEY = "home_summary_xlsx"
 
 
 def process_field_value(included: int, total: int) -> str:
@@ -650,27 +675,26 @@ try:
         _reqb=active_scenario["tables"]["RQ_REQB"],
     )
     outside_names = tuple(item.process for item in outside_processes)
+    outside_order: tuple[str, ...] = (
+        _remembered(
+            "outside_order",
+            (outside_names, home_simulation_cache_key[-1]),
+            lambda: tuple(
+                apply_display_order(
+                    pd.DataFrame({"공정": list(outside_names)}),
+                    _prepared_order(),
+                    PAGE_CALCULATION,
+                    TAB_SECUREMENT,
+                )["공정"]
+                .astype(str)
+                .tolist()
+            ),
+        )
+        if outside_names
+        else ()
+    )
     bottleneck_mark = outside_calculation_mark(
-        outside_processes,
-        label=process_labels.label,
-        order=(
-            _remembered(
-                "outside_order",
-                (outside_names, home_simulation_cache_key[-1]),
-                lambda: tuple(
-                    apply_display_order(
-                        pd.DataFrame({"공정": list(outside_names)}),
-                        _prepared_order(),
-                        PAGE_CALCULATION,
-                        TAB_SECUREMENT,
-                    )["공정"]
-                    .astype(str)
-                    .tolist()
-                ),
-            )
-            if outside_names
-            else ()
-        ),
+        outside_processes, label=process_labels.label, order=outside_order
     )
     home_trace.mark("HOME 계산 파이프라인")
     loading.advance()
@@ -1049,6 +1073,149 @@ figure_conditions = HomeFigureCacheKey(
     past_month_labels=tuple(sorted(past_month_labels)),
     gap_month_labels=tuple(sorted(gap_month_labels)),
 )
+# 화면이 그리는 프레임 — 그림 묶음(빗나간 묶음만)과 HOME 요약 엑셀(통을 지을 때만)이 **같은
+# 함수**로 같은 프레임을 받는다. 이 회차에 한 번 지은 것은 다시 짓지 않는다(그림이 빗나가 지은
+# 프레임을 엑셀이 그대로 쓴다). 그림이 모두 맞고 엑셀 통도 기억에 있으면 아무것도 짓지 않는다.
+home_frames: dict[str, object] = {}
+
+
+def _home_frame(name: str, build: Callable[[], _Remembered]) -> _Remembered:
+    if name not in home_frames:
+        home_frames[name] = build()
+    return cast(_Remembered, home_frames[name])
+
+
+def bottleneck_ranking() -> pd.DataFrame:
+    """B/N 단일 순위 — LOB(Top 1 · Top 5)와 상세 B/N 이 함께 읽는다."""
+    return _home_frame(
+        "ranking",
+        lambda: build_monthly_bottleneck_ranking(
+            securement_rate, included_processes=included_processes
+        ),
+    )
+
+
+def lob_tables() -> LobTables:
+    """`Capa LOB 현황` 프레임(B/N · Top 5 · LOB 요약 · 선행 전 요약 · 도넛 칸 · 선행 입고 글)."""
+
+    def build() -> LobTables:
+        ranking = bottleneck_ranking()
+        monthly_bottlenecks = build_monthly_bottlenecks_from_ranking(ranking)
+        baseline_lob_summary: pd.DataFrame | None = None
+        if advance_ratio is not None:
+            baseline_lob_summary = build_production_lob_summary(
+                baseline_density,
+                baseline_wafer,
+                revert_advance_from_securement(monthly_bottlenecks, advance_ratio),
+            )
+        return LobTables(
+            lob_summary=build_production_lob_summary(
+                monthly_density, monthly_wafer, monthly_bottlenecks
+            ),
+            bottleneck_capacity=build_bottleneck_capacity(monthly_density, monthly_bottlenecks),
+            monthly_top5=build_monthly_bottleneck_top5_from_ranking(
+                ranking, monthly_density, monthly_wafer=monthly_wafer
+            ),
+            year_totals=build_year_totals(monthly_density, monthly_wafer, year_total_labels),
+            # 색 칸은 화면에 보이는 기간의 EDP 포함 계산 구간 제품이 먼저, 과거 구간에만 있는 제품이
+            # 그 뒤에서 받는다. 모든 도넛·단위·EDP·Past Data 토글이 같은 배정을 쓴다 — 같은 제품은
+            # 어디서나 같은 색이다.
+            # 색 칸 배정은 (HOME 계산 키 · 과거 구간 판)이 정한다 — 세션 메모에서 꺼낸다(EDP ·
+            # 단위 · 선행 토글을 오가도 같은 배정이고, 엑셀 통만 다시 짓는 회차가 다시 세지 않는다).
+            product_share_cells=build_product_share_cells(
+                product_volume,
+                product_share_basis,
+                _remembered(
+                    "product_slots",
+                    (home_simulation_cache_key, past_profile.version),
+                    partial(
+                        assign_product_slots,
+                        product_volume_with_edp,
+                        reference_tables["RQ_DISPLAY_ORDER"],
+                        past_volume=past_products,
+                    ),
+                ),
+                month_labels=month_labels,
+                year_total_labels=year_total_labels,
+            ),
+            product_share_basis=product_share_basis,
+            baseline_lob_summary=baseline_lob_summary,
+            comparison_density=comparison_density,
+            comparison_wafer=comparison_wafer,
+            # 월 축 칸마다의 선행 입고 실적. 연간 Total 칸은 비고, Past Data 달은 축에 있으면
+            # 적는다.
+            advance_shipment_notes=(
+                advance_shipment_notes(advance_shipment_profile.rows, month_labels)
+                if show_advance_shipment
+                else None
+            ),
+        )
+
+    return _home_frame("lob", build)
+
+
+def plan_detail_tables() -> PlanDetailTables:
+    """`계획 세부수량` 프레임 — 비교와 행을 맞춘 세부수량(연간 Total 열 포함) · 비교 · 덤벨 줄."""
+
+    def build() -> PlanDetailTables:
+        displayed_detail = production_detail
+        aligned_comparison_detail: pd.DataFrame | None = None
+        comparison_rows: pd.DataFrame | None = None
+        if comparison_detail is not None:
+            # 비교 시나리오에만 있는 분류 조합도 행으로 남긴다. 빠진 제품을 화면에서 보이게
+            # 하는 것이 비교의 목적이다.
+            displayed_detail, aligned_comparison_detail = align_detail_with_comparison(
+                production_detail,
+                comparison_detail,
+                plan_detail_dimensions,
+                reference_tables["RQ_DISPLAY_ORDER"],
+            )
+            # 표의 칸마다 붙는 증감은 「이 달 이 분류가 얼마나 달랐나」를 답하지만 「무엇이 가장
+            # 크게 달라졌나」는 답하지 못한다. 순서를 만드는 것이 덤벨의 몫이다. 표의 GAP 과 같은
+            # 달만 견준다 — 과거 구간은 현재 쪽에만 병합돼 있다.
+            comparison_rows = plan_comparison_rows(
+                production_detail,
+                comparison_detail,
+                dimensions=plan_detail_dimensions,
+                months=gap_month_labels,
+            )
+        return PlanDetailTables(
+            detail=add_detail_year_totals(
+                displayed_detail, plan_detail_dimensions, year_total_labels
+            ),
+            dimensions=tuple(plan_detail_dimensions),
+            comparison_detail=aligned_comparison_detail,
+            comparison_rows=comparison_rows,
+        )
+
+    # 비교와 맞춘 표 · 덤벨 줄은 (HOME 계산 키 · EDP · 거래선 칸 · 과거 구간 판 · 붙은 비교
+    # 리비전)이 정한다 — 세션 메모에서 꺼낸다(꺼낸 표는 고치지 않는다).
+    return _home_frame(
+        "plan_detail",
+        lambda: _remembered(
+            "plan_detail_tables",
+            (
+                home_simulation_cache_key,
+                include_edp,
+                plan_detail_customer,
+                past_profile.version,
+                applied_comparison_revision_id,
+            ),
+            build,
+        ),
+    )
+
+
+def bottleneck_details() -> pd.DataFrame:
+    """`상세 B/N 공정` 프레임 — 순위 상한까지의 B/N 상세(그 달 Wafer Capa 포함)."""
+    return _home_frame(
+        "bottleneck_details",
+        lambda: build_monthly_bottleneck_details_from_ranking(
+            bottleneck_ranking(), monthly_wafer, rank_limit=BOTTLENECK_DETAIL_RANK_LIMIT
+        ),
+    )
+
+
 # **「HOME 설정」 팝업이 열린 회차에는 팝업을 열기 전에 그린 그림을 그대로 쓴다.** 팝업 안 저장은 앱
 # 범위 `st.rerun()` 이라(팝업은 열어 둔다 — `home_settings`) 그 회차에 공용 프로필 version 이 바뀌어
 # 묶음 키가 빗나가는데, 그 회차의 Main 은 모달 뒤라 새로 만든 그림이 보이지 않는다(전에는 HOME 의
@@ -1087,100 +1254,42 @@ else:
     bottleneck_figures = take_home_figures(BOTTLENECK_FIGURES, figure_conditions)
     home_trace.mark("Figure 캐시 조회")
     # B/N 단일 순위는 LOB(Top 1·Top 5)와 상세 B/N 이 함께 읽는다. 둘 다 맞았으면 집계하지 않는다.
-    bottleneck_ranking: pd.DataFrame | None = None
     if lob_figures is None or bottleneck_figures is None:
-        bottleneck_ranking = build_monthly_bottleneck_ranking(
-            securement_rate,
-            included_processes=included_processes,
-        )
+        bottleneck_ranking()
         home_trace.mark("B/N 단일 순위")
     # 진행 막대는 어느 묶음이 맞든 같은 횟수만 넘긴다 — 경로마다 단계 수가 같아야 끝이 100% 로
     # 맞는다.
     loading.advance()
     if lob_figures is None:
-        assert bottleneck_ranking is not None
-        monthly_bottlenecks = build_monthly_bottlenecks_from_ranking(bottleneck_ranking)
-        bottleneck_capacity = build_bottleneck_capacity(monthly_density, monthly_bottlenecks)
-        monthly_top5 = build_monthly_bottleneck_top5_from_ranking(
-            bottleneck_ranking,
-            monthly_density,
-            monthly_wafer=monthly_wafer,
-        )
-        lob_summary = build_production_lob_summary(
-            monthly_density,
-            monthly_wafer,
-            monthly_bottlenecks,
-        )
-        baseline_lob_summary: pd.DataFrame | None = None
-        if advance_ratio is not None:
-            baseline_bottlenecks = revert_advance_from_securement(
-                monthly_bottlenecks, advance_ratio
-            )
-            baseline_lob_summary = build_production_lob_summary(
-                baseline_density,
-                baseline_wafer,
-                baseline_bottlenecks,
-            )
-        # 색 칸은 화면에 보이는 기간의 EDP 포함 계산 구간 제품이 먼저, 과거 구간에만 있는 제품이
-        # 그 뒤에서 받는다. 모든 도넛·단위·EDP·Past Data 토글이 같은 배정을 쓴다 — 같은 제품은
-        # 어디서나 같은 색이다.
-        product_share_cells = build_product_share_cells(
-            product_volume,
-            product_share_basis,
-            assign_product_slots(
-                product_volume_with_edp,
-                reference_tables["RQ_DISPLAY_ORDER"],
-                past_volume=past_products,
-            ),
-            month_labels=month_labels,
-            year_total_labels=year_total_labels,
-        )
+        lob = lob_tables()
         label_figure, month_figure = build_lob_summary_figures(
             monthly_density=monthly_density,
-            monthly_top5=monthly_top5,
-            bottleneck_capacity=bottleneck_capacity,
-            lob_summary=lob_summary,
+            monthly_top5=lob.monthly_top5,
+            bottleneck_capacity=lob.bottleneck_capacity,
+            lob_summary=lob.lob_summary,
             month_labels=month_labels,
             thresholds=thresholds,
             process_labels=process_labels,
-            baseline_lob_summary=baseline_lob_summary,
-            comparison_density=comparison_density,
-            comparison_wafer=comparison_wafer,
-            year_totals=build_year_totals(monthly_density, monthly_wafer, year_total_labels),
+            baseline_lob_summary=lob.baseline_lob_summary,
+            comparison_density=lob.comparison_density,
+            comparison_wafer=lob.comparison_wafer,
+            year_totals=lob.year_totals,
             top5_rate_band=top5_band_profile.band,
             past_month_labels=past_month_labels,
-            product_share_cells=product_share_cells,
-            product_share_basis=product_share_basis,
-            # 월 축 칸마다의 선행 입고 실적. 연간 Total 칸은 비고, Past Data 달은 축에 있으면
-            # 적는다.
-            advance_shipment_notes=(
-                advance_shipment_notes(advance_shipment_profile.rows, month_labels)
-                if show_advance_shipment
-                else None
-            ),
+            product_share_cells=lob.product_share_cells,
+            product_share_basis=lob.product_share_basis,
+            advance_shipment_notes=lob.advance_shipment_notes,
         )
         lob_figures = LobFigures(labels=label_figure, months=month_figure)
         store_home_figures(LOB_FIGURES, figure_conditions, lob_figures)
         rebuilt_figures.append(LOB_FIGURES.title)
     if plan_detail_figures is None:
-        displayed_detail = production_detail
-        aligned_comparison_detail: pd.DataFrame | None = None
-        if comparison_detail is not None:
-            # 비교 시나리오에만 있는 분류 조합도 행으로 남긴다. 빠진 제품을 화면에서 보이게
-            # 하는 것이 비교의 목적이다.
-            displayed_detail, aligned_comparison_detail = align_detail_with_comparison(
-                production_detail,
-                comparison_detail,
-                plan_detail_dimensions,
-                reference_tables["RQ_DISPLAY_ORDER"],
-            )
+        detail_tables = plan_detail_tables()
         detail_label_figure, detail_month_figure = build_plan_detail_figures(
-            production_detail=add_detail_year_totals(
-                displayed_detail, plan_detail_dimensions, year_total_labels
-            ),
+            production_detail=detail_tables.detail,
             month_labels=month_labels,
             detail_dimensions=plan_detail_dimensions,
-            comparison_detail=aligned_comparison_detail,
+            comparison_detail=detail_tables.comparison_detail,
             year_total_labels=year_total_labels,
             gap_month_labels=gap_month_labels,
             past_month_labels=past_month_labels,
@@ -1188,19 +1297,11 @@ else:
         plan_detail_figures = PlanDetailFigures(
             labels=detail_label_figure,
             months=detail_month_figure,
-            # 표의 칸마다 붙는 증감은 「이 달 이 분류가 얼마나 달랐나」를 답하지만 「무엇이 가장
-            # 크게 달라졌나」는 답하지 못한다. 순서를 만드는 것이 덤벨의 몫이다. 접힌 상자
-            # 안이라도 회차마다 만들지 않도록 이 묶음과 함께 캐시한다. Main 이 숨은 회차에는 이
-            # 묶음과 함께 건너뛰고, Main 을 여는 회차에 세부수량 그림과 함께 만든다.
+            # 접힌 상자 안이라도 회차마다 만들지 않도록 덤벨을 이 묶음과 함께 캐시한다. Main 이 숨은
+            # 회차에는 이 묶음과 함께 건너뛰고, Main 을 여는 회차에 세부수량 그림과 함께 만든다.
             comparison_dumbbell=(
-                build_plan_comparison_dumbbell(
-                    production_detail,
-                    comparison_detail,
-                    dimensions=plan_detail_dimensions,
-                    # 표의 GAP 과 같은 달만 견준다 — 과거 구간은 현재 쪽에만 병합돼 있다.
-                    months=gap_month_labels,
-                )
-                if comparison_detail is not None
+                plan_comparison_figure(detail_tables.comparison_rows)
+                if detail_tables.comparison_rows is not None
                 else None
             ),
         )
@@ -1223,13 +1324,8 @@ else:
         store_home_figures(KEY_PROCESS_FIGURES, figure_conditions, key_process_figures)
         rebuilt_figures.append(KEY_PROCESS_FIGURES.title)
     if bottleneck_figures is None:
-        assert bottleneck_ranking is not None
         bottleneck_label_figure, bottleneck_month_figure = build_bottleneck_detail_figures(
-            monthly_bottleneck_details=build_monthly_bottleneck_details_from_ranking(
-                bottleneck_ranking,
-                monthly_wafer,
-                rank_limit=BOTTLENECK_DETAIL_RANK_LIMIT,
-            ),
+            monthly_bottleneck_details=bottleneck_details(),
             month_labels=month_labels,
             thresholds=thresholds,
             process_labels=process_labels,
@@ -1295,6 +1391,153 @@ render_summary_notice(summary_profile.note)
 render_capacity_assumption_notice(
     assumed_capacity_defaults, scope=simulation_scope(active_scenario)
 )
+# 프리셋이 있으면 접두를 「주요공정」으로 줄인다 — 구분 칸(260px)은 한 줄 말줄임이라 긴 접두가
+# 프리셋 이름 자리를 먹었다(2026-10-02 사용자 결정). HOME 요약 엑셀 주요공정 시트 제목도 같다.
+key_process_title = f"주요공정 - {key_process_preset}" if key_process_preset else "주요공정 확보율"
+
+
+def _summary_heading() -> tuple[tuple[str, str], ...]:
+    """HOME 요약 엑셀 시트 맨 위 조건 줄 — 머리 띠 시나리오 · 조회기간, 공정 필터 칸 값, 주요공정
+    프리셋, 켠 표시 조건(카드 토글 글 — GAP 은 실제로 붙었을 때만), 제품별 비중 단위, 판정 기준."""
+    toggles = {
+        ADVANCE_TOGGLE_KEY: show_advance,
+        ADVANCE_SHIPMENT_TOGGLE_KEY: show_advance_shipment,
+        EXECUTION_TOGGLE_KEY: show_execution,
+        COMPARISON_TOGGLE_KEY: bool(applied_comparison_revision_id),
+        PLAN_DETAIL_CUSTOMER_KEY: plan_detail_customer,
+        EDP_TOGGLE_KEY: include_edp,
+        PAST_DATA_TOGGLE_KEY: include_past,
+    }
+    shown = [label for key, label in HOME_TOGGLE_LABELS.items() if toggles[key]]
+    return (
+        *scenario_period_rows(
+            selected=(selected_start, selected_end), applied=(effective_start, effective_end)
+        ),
+        (
+            PROCESS_FIELD_LABEL,
+            process_field_value(
+                len(set(included_processes) & set(process_options)), len(process_options)
+            ),
+        ),
+        ("주요공정 프리셋", key_process_preset or "없음"),
+        ("표시 조건", " · ".join(shown) if shown else "없음"),
+        ("제품별 비중 단위", product_share_basis),
+        (
+            "판정 기준",
+            securement_threshold_caption(
+                thresholds, start_month=effective_start, end_month=effective_end
+            ),
+        ),
+    )
+
+
+def _summary_cautions() -> tuple[tuple[str, str], ...]:
+    """HOME 요약 엑셀 조건 줄 아래 주의 줄 — 화면 밖(알림창 · Alarm · 사이드바)에서만 말하는 것
+    가운데 해당하는 것만: 측정률 1.0 가정(`HM-02`), 선행 B/O 를 못 붙인 달(`HM-04`), 계산 밖
+    공정(「상세 B/N 공정」 줄 표지), 주요 Case 표지."""
+    cautions: list[tuple[str, str]] = []
+    if assumption_message(assumed_capacity_defaults.counts, assumed_capacity_defaults.months):
+        cautions.append(("측정률 가정", assumption_short(assumed_capacity_defaults.counts)))
+    if unapplied_advance_months:
+        cautions.append(("선행 B/O", unapplied_advance_text(unapplied_advance_months)))
+    if bottleneck_mark is not None:
+        names = " · ".join(process_labels.label(name) for name in outside_order)
+        cautions.append(("계산 밖", f"{bottleneck_mark.caption} — {names}"))
+    case = main_case_mark(str(DUCKDB_PATH.resolve()))
+    if case is not None:
+        cautions.append(("주요 Case", case))
+    return tuple(cautions)
+
+
+def _comparison_revision_text(scenario_id: str, revision_id: str) -> str:
+    """조건 줄 「비교 리비전」 값 — 「시나리오 이름 · r3 · 리비전명」. 못 읽으면 리비전 id
+    그대로."""
+    try:
+        repository = get_scenario_repository(str(DUCKDB_PATH.resolve()))
+        scenario = next(
+            (item for item in repository.list_scenarios() if item.scenario_id == scenario_id),
+            None,
+        )
+        revision = next(
+            (
+                item
+                for item in repository.list_revisions(scenario_id)
+                if item.revision_id == revision_id
+            ),
+            None,
+        )
+    except BOOTSTRAP_ERRORS:
+        return revision_id
+    if scenario is None or revision is None:
+        return revision_id
+    return f"{scenario.scenario_name} · {revision_label(revision)}"
+
+
+def _home_summary_bytes(
+    heading: tuple[tuple[str, str], ...], cautions: tuple[tuple[str, str], ...]
+) -> bytes:
+    """HOME 요약 엑셀 통 — 그림 묶음과 같은 프레임 함수로 표를 받는다(이 회차에 이미 지은 것은
+    그대로).
+    「비교 리비전」 이름과 「만든 시각」 은 지을 때 읽는다 — 통은 조건이 바뀐 뒤 처음 그리는 회차에
+    지어 기억하므로 시각은 내려받은 때가 아니라 그 통을 지은 때다."""
+    rows = list(heading)
+    if applied_comparison_revision_id:
+        # 이름은 비교 짝마다 세션 메모에 한 번 읽는다(DB 목록 둘 — 통을 지을 때마다 읽지 않는다).
+        pair = (str(comparison_scenario_id), applied_comparison_revision_id)
+        rows.append(
+            (
+                "비교 리비전",
+                _remembered("comparison_label", pair, partial(_comparison_revision_text, *pair)),
+            )
+        )
+    rows.append(("만든 시각", f"{kst_clock(time.time(), '%Y-%m-%d %H:%M')} KST"))
+    return home_summary_workbook(
+        HomeSummaryRequest(
+            heading=tuple(rows),
+            cautions=cautions,
+            summary_note=summary_profile.note,
+            month_labels=tuple(month_labels),
+            year_total_labels=tuple(year_total_labels),
+            past_month_labels=frozenset(past_month_labels),
+            gap_month_labels=frozenset(gap_month_labels),
+            thresholds=thresholds,
+            process_labels=process_labels,
+            lob=lob_tables(),
+            plan_detail=plan_detail_tables(),
+            securement_rate=securement_rate,
+            key_processes=tuple(applied_key_processes),
+            key_process_title=key_process_title,
+            key_process_empty_notice=key_process_empty_notice,
+            bottleneck_details=bottleneck_details(),
+            comparison=bool(applied_comparison_revision_id),
+        )
+    )
+
+
+# HOME 요약 엑셀 — 「Capa LOB 현황」 제목 줄 오른쪽 끝 단추 하나(CSV 짝 없음). 통은 조건(그림 조건 ·
+# Capa 요약 글 · 조건 · 주의 줄 · 시트 꼴 판)이 바뀐 뒤 처음 그리는 회차에 바로 지어 세션에 몇 벌
+# 기억한다(규칙 09 — 누를 때 짓는 콜러블 없음, 큰 표는 키에 넣지 않는다). 「HOME 설정」 팝업이 열린
+# 회차에는 짓지 않는다 — 본문이 모달 뒤라 단추를 누를 수 없고, 그 회차는 그림만 꺼낸다.
+home_summary_sheet: SheetFile | None = None
+if not home_settings_open():
+    summary_heading = _summary_heading()
+    summary_cautions = _summary_cautions()
+    home_summary_sheet = SheetFile(
+        data=remembered_bytes(
+            HOME_SUMMARY_SHEET_MEMO_KEY,
+            (
+                HOME_SUMMARY_SCHEMA_VERSION,
+                figure_conditions,
+                summary_profile.note,
+                summary_heading,
+                summary_cautions,
+            ),
+            partial(_home_summary_bytes, summary_heading, summary_cautions),
+        ),
+        file_name=edited_file_name(home_summary_file_name(effective_start, effective_end)),
+        key=HOME_SUMMARY_XLSX_KEY,
+    )
+    home_trace.mark("요약 엑셀")
 # 소요대수에 들지 않은 수요와 결론 두 줄(최저 확보율 공정·기준 미달 수)은 HOME 에 두지 않는다 —
 # 경고가 HOME 에 줄줄이 달려 읽히지 않았다(2026-10-19 사용자 요청). 계산에서 빠진 행은 시나리오
 # 관리 › 목록 관리 「점검」 칸이 리비전 전체 기간으로 센다(2026-11-11 입력 점검 보드 q7).
@@ -1306,16 +1549,13 @@ with home_dashboard_panel():
     render_lob_title_row(
         unapplied_months=unapplied_advance_months,
         scope=simulation_scope(active_scenario, (effective_start, effective_end)),
+        sheet=home_summary_sheet,
     )
     render_home_figures(
         cached_figures,
         view_month_labels,
         leading_past_month_count=leading_past_months,
-        # 프리셋이 있으면 접두를 「주요공정」으로 줄인다 — 구분 칸(260px)은 한 줄 말줄임이라 긴
-        # 접두가 프리셋 이름 자리를 먹었다(2026-10-02 사용자 결정).
-        key_process_title=(
-            f"주요공정 - {key_process_preset}" if key_process_preset else "주요공정 확보율"
-        ),
+        key_process_title=key_process_title,
         bottleneck_mark=bottleneck_mark,
     )
 if view_conditions.comparison_revision_id:

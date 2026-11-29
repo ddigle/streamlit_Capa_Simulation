@@ -1,4 +1,4 @@
-# Purpose: HOME 토글 키·기본값과 팝업 열림 칸·정렬 메모 칸을 UI·계산·시나리오 초기화에 공유한다.
+# Purpose: HOME 토글 키·기본값·글과 팝업 열림 칸·메모 칸을 UI·계산·시나리오 초기화에 공유한다.
 
 """UI 모듈을 import 하지 않아도 읽을 수 있는 HOME 표시 상태 계약."""
 
@@ -34,6 +34,21 @@ HOME_TOGGLE_DEFAULTS: Mapping[str, bool] = MappingProxyType(
         EXECUTION_TOGGLE_KEY: False,
         PLAN_DETAIL_CUSTOMER_KEY: False,
         COMPARISON_TOGGLE_KEY: False,
+    }
+)
+
+
+# 「LOB 표시 조건」 카드 토글 글(카드 차례) — 카드(`home_preference.render_home_view_card`)와
+# HOME 요약 엑셀 조건 줄 「표시 조건」 이 같은 글을 쓴다.
+HOME_TOGGLE_LABELS: Mapping[str, str] = MappingProxyType(
+    {
+        ADVANCE_TOGGLE_KEY: "선행 B/O",
+        ADVANCE_SHIPMENT_TOGGLE_KEY: "선행 입고",
+        EXECUTION_TOGGLE_KEY: "확보율 보정",
+        COMPARISON_TOGGLE_KEY: "GAP",
+        PLAN_DETAIL_CUSTOMER_KEY: "상세 계획",
+        EDP_TOGGLE_KEY: "EDP 포함",
+        PAST_DATA_TOGGLE_KEY: "Past Data 포함",
     }
 )
 
@@ -88,3 +103,6 @@ HOME_SETTINGS_TAB_LABELS = (*HOME_PREFERENCE_TABS, HOME_PAST_TAB)
 # (`scenario_activation._STALE_VALUE_KEYS`)가 앞 시나리오의 메모를 지운다(키에 내용 토큰이 들어
 # 낡은 값은 쓰이지 않지만 이름마다 두 벌이 메모리에 남는다).
 HOME_SORT_MEMO_KEY = "home_sort_memo"
+# HOME 요약 엑셀 통을 조건 키로 몇 벌 기억하는 세션 칸(`sheet_download.remembered_bytes` — 키에 내용
+# 토큰이 들어 낡은 통은 쓰이지 않는다).
+HOME_SUMMARY_SHEET_MEMO_KEY = "home_summary_sheet_memo"

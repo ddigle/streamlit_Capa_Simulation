@@ -135,6 +135,7 @@
 - `src/capa_simulation/components/home_preference.py`
 - `src/capa_simulation/components/home_rendering.py`
 - `src/capa_simulation/components/home_settings.py`
+- `src/capa_simulation/components/home_summary_workbook.py`
 - `src/capa_simulation/components/horizontal_scrollbar.py`
 - `src/capa_simulation/components/intro_overlay.py`
 - `src/capa_simulation/components/intro_summary.py`

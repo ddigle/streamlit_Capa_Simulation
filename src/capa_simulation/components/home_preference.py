@@ -58,7 +58,13 @@ from capa_simulation.components.saved_note import (
 )
 from capa_simulation.components.state_alerts import AlertScope
 from capa_simulation.components.tab_state import OpenTab
-from capa_simulation.components.table_toolbar import toolbar_clearance, toolbar_room_css
+from capa_simulation.components.table_toolbar import (
+    SheetFile,
+    download_menu_key,
+    render_download_pair,
+    toolbar_clearance,
+    toolbar_room_css,
+)
 from capa_simulation.components.write_guard import (
     SEEN_MISSING_MESSAGE,
     SeenToken,
@@ -102,6 +108,7 @@ from capa_simulation.home_state import (
     HOME_MONTHLY_TAB,
     HOME_THRESHOLD_TAB,
     HOME_TOGGLE_DEFAULTS,
+    HOME_TOGGLE_LABELS,
     PRODUCT_SHARE_BASIS_DEFAULT,
 )
 from capa_simulation.home_state import (
@@ -515,12 +522,12 @@ def render_home_view_card(
         # 「선행 B/O」 는 계획 밖 B/O 재공을 부하에 더하고(확보율이 그만큼 낮아진다), 「선행 입고」
         # 는 계획 안의 선행 입고 실적을 Density 칸에 적기만 한다(2026-10-06 사용자 결정).
         st.toggle(
-            "선행 B/O",
+            HOME_TOGGLE_LABELS[ADVANCE_TOGGLE_KEY],
             key=ADVANCE_TOGGLE_KEY,
             persist_state="session",
         )
         st.toggle(
-            "선행 입고",
+            HOME_TOGGLE_LABELS[ADVANCE_SHIPMENT_TOGGLE_KEY],
             key=ADVANCE_SHIPMENT_TOGGLE_KEY,
             persist_state="session",
         )
@@ -528,31 +535,31 @@ def render_home_view_card(
         # 「확보율 보정」이고 세션 키·공용 프로필(`global_execution_capacity`)은 `execution`
         # 그대로다.
         st.toggle(
-            "확보율 보정",
+            HOME_TOGGLE_LABELS[EXECUTION_TOGGLE_KEY],
             key=EXECUTION_TOGGLE_KEY,
             persist_state="session",
         )
         st.toggle(
-            "GAP",
+            HOME_TOGGLE_LABELS[COMPARISON_TOGGLE_KEY],
             key=COMPARISON_TOGGLE_KEY,
             persist_state="session",
             disabled=not comparison_ready,
             help=None if comparison_ready else GAP_LOCKED_HELP,
         )
         st.toggle(
-            "상세 계획",
+            HOME_TOGGLE_LABELS[PLAN_DETAIL_CUSTOMER_KEY],
             key=PLAN_DETAIL_CUSTOMER_KEY,
             persist_state="session",
         )
         # 기본은 **끔**이다. LOB 로 읽는 수치는 EDP 를 뺀 값이 기준이다.
         st.toggle(
-            "EDP 포함",
+            HOME_TOGGLE_LABELS[EDP_TOGGLE_KEY],
             key=EDP_TOGGLE_KEY,
             persist_state="session",
         )
         # 기본은 **켬**이다. 과거 이력까지 이어 보는 것이 이 화면의 기본 쓰임이다.
         st.toggle(
-            "Past Data 포함",
+            HOME_TOGGLE_LABELS[PAST_DATA_TOGGLE_KEY],
             key=PAST_DATA_TOGGLE_KEY,
             persist_state="session",
         )
@@ -570,13 +577,25 @@ def render_home_view_card(
         )
 
 
+# HOME 요약 엑셀 단추 칸 key — 「내려받기 ▾」 메뉴 높이 서식이 접두어로 걸린다(CSV 짝이 없어 메뉴
+# 없이 엑셀 칸만 선다 — `table_toolbar.render_download_pair`).
+HOME_SUMMARY_MENU_KEY = download_menu_key("home_summary")
+
+
+def unapplied_advance_text(months: Sequence[int]) -> str:
+    """선행 B/O 를 적용하지 못한 달의 짧은 글 — 상태 알림 `HM-04` 와 HOME 요약 엑셀 주의 줄이
+    쓴다."""
+    return f"선행 B/O 반영 계획이 0 이하인 달 {_month_labels(months)} — 그 달은 기존 계획으로 그림"
+
+
 def render_lob_title_row(
     *,
     unapplied_months: Sequence[int],
     scope: AlertScope,
+    sheet: SheetFile | None = None,
 ) -> None:
-    """`Capa LOB 현황` 제목과 오른쪽 끝의 판정 색 범례, 선행 B/O 를 적용하지 못한 달의 상태
-    알림(`HM-04`).
+    """`Capa LOB 현황` 제목과 오른쪽 끝의 판정 색 범례 · HOME 요약 엑셀 단추(`sheet` — 없으면 단추
+    없음), 선행 B/O 를 적용하지 못한 달의 상태 알림(`HM-04`).
 
     **범례가 이 줄 안에 있는 이유.** 제목 줄과 Figure 사이 간격은 스크롤바 높이를 뺀
     나머지(`DASHBOARD_PANEL_TITLE_GAP_PX`)뿐이라 0 이다. 범례를 두 줄 사이에 독립
@@ -598,13 +617,16 @@ def render_lob_title_row(
         # 아래 CSS 의 `margin-left:auto` 가 이 칸만 오른쪽 끝으로 민다.
         with st.container(key=STATUS_LEGEND_ROW_KEY):
             st.markdown(status_legend_markup(), unsafe_allow_html=True)
+        # 엑셀 단추는 범례 뒤 줄 오른쪽 끝 하나다(CSV 짝 없음 — 설계 규칙 UI-LAY-13 · UI-LAY-03).
+        if sheet is not None:
+            render_download_pair(csv=None, sheet=sheet, menu_key=HOME_SUMMARY_MENU_KEY)
     labels = _month_labels(unapplied_months) if unapplied_months else ""
     alerts.state(
         "HM-04",
         scope=scope.scope,
         content=sorted(int(month) for month in unapplied_months),
         active=bool(unapplied_months),
-        text=f"선행 B/O 반영 계획이 0 이하인 달 {labels} — 그 달은 기존 계획으로 그림",
+        text=unapplied_advance_text(unapplied_months),
         full=(
             f"선행 B/O 반영 계획이 0 이하가 되어 적용하지 못한 달이 있습니다: {labels}. 해당 달은 "
             "기존 계획 그대로 그립니다. 선행 B/O 는 「HOME 설정」 → 선행 · 보정 탭에서 고칩니다."
