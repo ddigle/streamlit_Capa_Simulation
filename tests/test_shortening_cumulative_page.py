@@ -56,6 +56,7 @@ from capa_simulation.components.shortening_cumulative import (
     strip_markup,
 )
 from capa_simulation.components.shortening_progress_panel import SHORTENING_COMPARE_KEY
+from capa_simulation.components.shortening_report_workbook import SNAPSHOT_UNREAD_MARK
 from capa_simulation.components.shortening_source import SHORTENING_BASIS_KEY
 from capa_simulation.persistence.equipment_cache import clear_equipment_repository
 from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
@@ -616,6 +617,7 @@ def test_the_report_without_readable_snapshots_falls_back_to_the_records_and_ale
     assert sheets == ["누적 진척", "지난 주 대비"]
     assert _week_row(app, THIS_WEEK)["G"] == "손으로 적음"
     assert "넣기로 남긴 주가 둘이 안 돼 견주지 않습니다" in strings
+    assert "조건 표지" in strings and SNAPSHOT_UNREAD_MARK in strings
     note = active_state(app, REPORT_SNAPSHOT_ALERT)
     assert note is not None and note["level"] == "check"
     assert "DEMO 스냅숏 읽기 실패" in note["full"]
@@ -627,6 +629,34 @@ def test_the_report_without_readable_snapshots_falls_back_to_the_records_and_ale
     assert REPORT_XLSX_KEY not in app.session_state["captured_downloads"]
     assert "equipment_shortening_units_csv" in app.session_state["captured_downloads"]
     assert active_state(app, REPORT_SNAPSHOT_ALERT) is None
+    clear_equipment_repository()
+
+
+def test_the_unread_snapshot_mark_is_part_of_the_remembered_report_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """스냅숏이 아직 없는 통과 스냅숏을 못 읽어 비우고 지은 통은 스냅숏 몫이 같다 — 같은 세션에서
+    읽기가 깨지면 기억한 통을 그대로 내지 않고 조건 표지를 단 통을 다시 짓는다(기억 키에 「못
+    읽음」), 다시 읽히면 표지가 걷힌다."""
+    database_path, _ = _saved_database(tmp_path)
+    app = _run(database_path)
+    _, _, strings = _report(app)
+    assert SNAPSHOT_UNREAD_MARK not in strings
+
+    def broken(_path: str) -> object:
+        raise duckdb.Error("DEMO 스냅숏 읽기 실패")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(required_shortening_panel, "load_shortening_progress_snapshots", broken)
+        app = app.run()
+        assert not app.exception, [element.message for element in app.exception]
+        _, _, strings = _report(app)
+        assert SNAPSHOT_UNREAD_MARK in strings
+
+    app = app.run()
+    assert not app.exception, [element.message for element in app.exception]
+    _, _, strings = _report(app)
+    assert SNAPSHOT_UNREAD_MARK not in strings
     clear_equipment_repository()
 
 

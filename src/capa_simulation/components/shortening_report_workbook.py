@@ -9,7 +9,8 @@
   방식 · 넣기 화면 합계 · 목표 확보율 · 현재 일정 기준 · 공정 범위 · 조회 달 · 저장자). 이번 주
   줄은 굵다. 숫자는 그 주에 남긴 기록 값(「이번 주 값 넣기」 · 손으로 적은 수)이고 기록이 없는
   주는 칸을 비운다(0 이 아니다 — 설계 규칙 UI-DAT-06, 차트 선도 끊긴다). 최종 목표는 모든 줄에
-  같은 값이다(목표선). 표 자리(`CumulativeTable`)는 나중에 꺾은선을 얹을 범위와 빈 자리다.
+  같은 값이다(목표선). 기록이 둘 이상이면 꺾은선 차트(단축 필요일수 + 최종 목표 점선 — 「주차별」
+  그림과 같은 토큰 색)를 표 아래(표가 길면 표 오른쪽 위)에 얹는다(`CumulativeTable` 이 범위와 자리).
 - **지난 주 대비** — 스냅숏(설비 0037)이 있는 가장 가까운 두 기록 주를 견준다(손으로 적은 주를
   건너뜀 — `shortening_progress_reasons.snapshot_weeks`). 까닭 항목은 「주차별」 꼬리표와 같은
   가름(`explain_pair`)이고 항목 합 = 두 기록의 차이가 맞을 때만 싣는다(UI-DAT-07). 호기 줄은
@@ -22,8 +23,9 @@
   화면 표 차례 끝에 빈 칸 조치 상태 · 메모를 더한다(받은 사람이 적는다).
 
 시트 맨 위는 제목 한 줄과 (이름, 값) 머리 줄이고 첫 줄이 「바탕」 — 그 시트의 숫자가 무엇인지(남긴
-값 / 받은 날 기준)다. 진척 비교 · 이행 지연의 화면 조건 줄(목표 · 기준 · 공정 범위 · 기준선 ·
-기준선과 견줌 주의 · 조건 표지)은 부르는 쪽이 화면과 같은 함수로 지어
+값 / 받은 날 기준)다. 넣기 스냅숏을 못 읽어 기록만으로 지은 통은 누적 진척 · 지난 주 대비 머리에
+「조건 표지」(`SNAPSHOT_UNREAD_MARK`)가 선다. 진척 비교 · 이행 지연의 화면 조건 줄(목표 · 기준 ·
+공정 범위 · 기준선 · 기준선과 견줌 주의 · 조건 표지)은 부르는 쪽이 화면과 같은 함수로 지어
 넘긴다(`ProgressPart.heading`). 공정은 화면처럼 표시명이다(`label`). 색은 밝은 테마 토큰이다(엑셀은
 흰 바탕 — `theme.pinned_mode`).
 
@@ -46,7 +48,16 @@ import numpy as np
 import pandas as pd
 
 from capa_simulation.design import theme, tokens
-from capa_simulation.io.xlsx_small import CellRange, Edge, Sheet, Style, XlsxCell, workbook_bytes
+from capa_simulation.io.xlsx_small import (
+    CellRange,
+    Chart,
+    ChartSeries,
+    Edge,
+    Sheet,
+    Style,
+    XlsxCell,
+    workbook_bytes,
+)
 from capa_simulation.services.month_columns import month_label
 from capa_simulation.services.shortening_baseline import ShorteningBaselineSummary
 from capa_simulation.services.shortening_progress import (
@@ -86,6 +97,7 @@ __all__ = [
     "PROGRESS_SHEET",
     "REPORT_SCHEMA_VERSION",
     "REPORT_TITLE",
+    "SNAPSHOT_UNREAD_MARK",
     "WEEK_SHEET",
     "CumulativeTable",
     "ProgressPart",
@@ -101,13 +113,17 @@ CUMULATIVE_SHEET: Final = "누적 진척"
 WEEK_SHEET: Final = "지난 주 대비"
 PROGRESS_SHEET: Final = "진척 비교"
 DELAYED_SHEET: Final = "이행 지연"
-# 시트 꼴 판 — 꼴(칸 · 차례 · 머리 줄)을 바꾸면 올린다. 화면의 기억 키에 든다.
-REPORT_SCHEMA_VERSION: Final = 2
+# 시트 꼴 판 — 꼴(칸 · 차례 · 머리 줄 · 차트)을 바꾸면 올린다. 화면의 기억 키에 든다.
+REPORT_SCHEMA_VERSION: Final = 3
 FILE_STEM: Final = "required_shortening_report"
 # 기록 방식 칸 값 — 넣기 스냅숏이 그 기록 줄과 함께 남은 주 / 손으로만 적은 주.
 FILLED: Final = "넣기"
 HAND_WRITTEN: Final = "손으로 적음"
 NO_COMPARISON_HAND: Final = "비교 없음(손으로 적음)"
+# 넣기 스냅숏을 못 읽어 기록만으로 지은 통의 누적 진척 · 지난 주 대비 머리 줄(진척 비교 · 이행
+# 지연 머리의 「조건 표지」 와 같은 꼴).
+MARK_NAME: Final = "조건 표지"
+SNAPSHOT_UNREAD_MARK: Final = "넣기 스냅숏을 읽지 못해 기록만으로 지음"
 # 시트 머리 「바탕」 — 그 시트의 숫자가 무엇인가(총괄 지시 — 남긴 값 / 받은 날 기준).
 BASIS_STORED: Final = (
     "그 주 「이번 주 값 넣기」 · 손으로 남긴 기록 값 — 받는 날과 상관없이 같습니다"
@@ -139,10 +155,16 @@ CUMULATIVE_COLUMNS: Final = (
 WEEK_COLUMN: Final = 0
 DAYS_COLUMN: Final = 2
 GOAL_COLUMN: Final = 4
-# 차트 자리 — 표 오른쪽 한 칸 띄운 곳부터 이만큼(줄 · 열).
+# 차트 자리(줄 · 열 수). 표가 한 분기(13주)까지면 표 아래 한 줄 띄워 B 열부터(굳힌 A 열을 걸치지
+# 않는다 — 주 시작 ~ 기록 여섯 열), 더 길면 표 아래 차트가 첫 화면 밖이라 표 오른쪽 한 열 띄운
+# 곳의 맨 위(굳힌 머리 줄 아래 첫 줄 — 기본 너비 여덟 열)다.
+CHART_BELOW_MAX_WEEKS: Final = 13
 CHART_GAP_COLUMNS: Final = 1
 CHART_HEIGHT_ROWS: Final = 18
+CHART_BELOW_COLUMNS: Final = 6
 CHART_WIDTH_COLUMNS: Final = 8
+# 차트는 기록이 이만큼 있어야 선다(선 계열은 표지가 없어 점 하나는 그려지지 않는다).
+CHART_MIN_RECORDS: Final = 2
 # 진척 비교 표 칸 — 「진척 비교 CSV」 와 같은 차례(목표 칸은 머리 줄로) · 끝에 담당자.
 PROGRESS_TABLE_COLUMNS: Final = (
     "공정",
@@ -205,13 +227,15 @@ class ProgressPart:
 class ReportRequest:
     """통 한 벌의 재료 — 화면 회차가 값으로 잡아 넘긴다. `today` 는 받은 날(계획의 오늘 — 이번 주를
     정한다), `log` · `snapshots` 는 누적 진척 기록과 넣기 스냅숏(설비 0036 · 0037), `label` 은 공정
-    표시명 함수, `progress` 는 기준선을 골랐을 때만이다."""
+    표시명 함수, `progress` 는 기준선을 골랐을 때만이다. `snapshots_unread` 는 스냅숏을 못 읽어
+    `snapshots` 를 비우고 지은 통 — 누적 진척 · 지난 주 대비 머리에 조건 표지를 단다."""
 
     today: date
     log: ProgressLog
     snapshots: Mapping[ProgressWeek, ProgressSnapshot] = field(default_factory=dict)
     label: Callable[[str], str] = str
     progress: ProgressPart | None = None
+    snapshots_unread: bool = False
 
     @property
     def week(self) -> ProgressWeek:
@@ -221,12 +245,17 @@ class ReportRequest:
 
 @dataclass(frozen=True)
 class CumulativeTable:
-    """「누적 진척」 표의 자리(줄 · 열 0부터) — 꺾은선을 얹을 때 항목 · 계열 범위와 빈 자리."""
+    """「누적 진척」 표의 자리(줄 · 열 0부터) — 꺾은선의 항목 · 계열 범위와 차트 자리."""
 
     header_row: int
     first_row: int
     last_row: int
     last_column: int
+
+    @property
+    def weeks(self) -> int:
+        """표의 주 수(줄 수)."""
+        return self.last_row - self.first_row + 1
 
     @property
     def categories(self) -> CellRange:
@@ -245,12 +274,14 @@ class CumulativeTable:
 
     @property
     def chart_anchor(self) -> tuple[tuple[int, int], tuple[int, int]]:
-        """표 오른쪽 빈 자리 — (왼쪽 위 칸, 오른쪽 아래 칸)."""
-        left = self.last_column + 1 + CHART_GAP_COLUMNS
-        return (
-            (self.header_row, left),
-            (self.header_row + CHART_HEIGHT_ROWS - 1, left + CHART_WIDTH_COLUMNS - 1),
-        )
+        """차트 자리 (왼쪽 위 칸, 오른쪽 아래 칸) — 표가 `CHART_BELOW_MAX_WEEKS` 주까지면 표 아래
+        빈 자리, 더 길면 표 오른쪽 위."""
+        if self.weeks <= CHART_BELOW_MAX_WEEKS:
+            top, left, width = self.last_row + 2, 1, CHART_BELOW_COLUMNS
+        else:
+            top = self.first_row
+            left, width = self.last_column + 1 + CHART_GAP_COLUMNS, CHART_WIDTH_COLUMNS
+        return (top, left), (top + CHART_HEIGHT_ROWS - 1, left + width - 1)
 
 
 def report_file_name(week: ProgressWeek) -> str:
@@ -281,7 +312,8 @@ def report_sheets(request: ReportRequest) -> list[Sheet]:
 def cumulative_sheet(request: ReportRequest) -> tuple[Sheet, CumulativeTable]:
     """「누적 진척」 시트와 그 표 자리. 줄은 첫 기록 주부터 이번 주(기록이 더 뒤면 그 주)까지 모든
     주이고 오래된 주가 위다. 표 머리 줄까지 굳힌다 — 이 시트만(다른 시트는 머리 · 요약 줄이 길어
-    굳히면 화면을 덮는다). 지금 테마 토큰으로 칠한다 — `report_sheets` 가 밝게로 못박고 부른다."""
+    굳히면 화면을 덮는다). 기록이 `CHART_MIN_RECORDS` 개 이상이면 꺾은선 차트를 얹는다. 지금 테마
+    토큰으로 칠한다 — `report_sheets` 가 밝게로 못박고 부른다."""
     log, week = request.log, request.week
     fresh = set(snapshot_weeks(log, request.snapshots))
     headline = summarize_log(log, request.today)
@@ -305,6 +337,8 @@ def cumulative_sheet(request: ReportRequest) -> tuple[Sheet, CumulativeTable]:
             if headline.overdue:
                 left += " · 목표 주차 지남"
         heading.append(("최종 목표", f"{_days(goal.days)} ({goal.week.label}){left}"))
+    if request.snapshots_unread:
+        heading.append((MARK_NAME, SNAPSHOT_UNREAD_MARK))
     rows = _head_lines(CUMULATIVE_SHEET, heading)
     header_row = len(rows)
     rows.append(_header_line(CUMULATIVE_COLUMNS))
@@ -330,13 +364,35 @@ def cumulative_sheet(request: ReportRequest) -> tuple[Sheet, CumulativeTable]:
         last_row=header_row + len(weeks),
         last_column=len(CUMULATIVE_COLUMNS) - 1,
     )
+    charted = len(log.entries) >= CHART_MIN_RECORDS
     sheet = Sheet(
         name=CUMULATIVE_SHEET,
         rows=rows,
         widths=_widths(rows, header_row),
         freeze=(header_row + 1, 1),
+        charts=(_cumulative_chart(table, goal=goal is not None),) if charted else (),
     )
     return sheet, table
+
+
+def _cumulative_chart(table: CumulativeTable, *, goal: bool) -> Chart:
+    """「누적 진척」 꺾은선 — 주차별 단축 필요일수(기록 없는 주는 빈 칸이라 선이 끊긴다)와 최종
+    목표 점선(목표가 있을 때만). 계열 이름은 표 머리 칸, 색은 「주차별」 그림과 같은 토큰(기록 선
+    `ACCENT` · 목표선 `TEXT`)."""
+    series = [ChartSeries(table.days, name=(table.header_row, DAYS_COLUMN))]
+    if goal:
+        series.append(ChartSeries(table.goal, name=(table.header_row, GOAL_COLUMN), dashed=True))
+    top_left, bottom_right = table.chart_anchor
+    return Chart(
+        kind="line",
+        categories=table.categories,
+        series=tuple(series),
+        top_left=top_left,
+        bottom_right=bottom_right,
+        y_title="일",
+        number_format=DAYS_FORMAT,
+        colors=(_hex(tokens.ACCENT), _hex(tokens.TEXT)),
+    )
 
 
 def _axis(log: ProgressLog, week: ProgressWeek) -> list[ProgressWeek]:
@@ -380,7 +436,8 @@ def _cumulative_line(
 
 
 def _week_sheet(request: ReportRequest) -> Sheet:
-    """「지난 주 대비」 — 스냅숏이 있는 가장 가까운 두 기록 주의 까닭 항목과 바뀐 호기."""
+    """「지난 주 대비」 — 스냅숏이 있는 가장 가까운 두 기록 주의 까닭 항목과 바뀐 호기. 조건 표지는
+    견준 주 줄들 뒤 · 손으로 적은 주 줄들 앞이다."""
     log, label = request.log, request.label
     filled = snapshot_weeks(log, request.snapshots)
     entries = {entry.week: entry for entry in log.entries}
@@ -424,6 +481,8 @@ def _week_sheet(request: ReportRequest) -> Sheet:
         ]
         if inputs:
             heading.append(("입력 바뀜", " · ".join(inputs)))
+    if request.snapshots_unread:
+        heading.append((MARK_NAME, SNAPSHOT_UNREAD_MARK))
     for entry in log.entries:
         if entry.week in set(filled) or (anchor is not None and entry.week <= anchor):
             continue

@@ -1,4 +1,4 @@
-# Purpose: 「진척 보고」 엑셀의 시트 · 남긴 값 · 손으로 적은 주 · 빈 주 · 머리 · 차트 범위를 본다.
+# Purpose: 「진척 보고」 엑셀의 시트 · 남긴 값 · 손으로 적은 주 · 빈 주 · 머리 · 꺾은선 차트를 본다.
 
 """필요 단축 일정 「진척 보고」 엑셀(`components/shortening_report_workbook.py`).
 
@@ -16,8 +16,10 @@ from datetime import date, datetime
 
 import numpy as np
 import pandas as pd
+from xlsx_read import read_charts
 
 from capa_simulation.components.shortening_report_workbook import (
+    CHART_BELOW_MAX_WEEKS,
     CUMULATIVE_COLUMNS,
     CUMULATIVE_SHEET,
     DAYS_COLUMN,
@@ -30,6 +32,7 @@ from capa_simulation.components.shortening_report_workbook import (
     PROGRESS_SHEET,
     PROGRESS_TABLE_COLUMNS,
     REPORT_TITLE,
+    SNAPSHOT_UNREAD_MARK,
     WEEK_COLUMN,
     WEEK_SHEET,
     ProgressPart,
@@ -39,7 +42,8 @@ from capa_simulation.components.shortening_report_workbook import (
     report_sheets,
     shortening_report_workbook,
 )
-from capa_simulation.io.xlsx_small import Sheet
+from capa_simulation.design import tokens
+from capa_simulation.io.xlsx_small import Sheet, column_letter
 from capa_simulation.services.required_shortening import KIND_NEW, KIND_SHORTENED
 from capa_simulation.services.shortening_baseline import ShorteningBaselineSummary
 from capa_simulation.services.shortening_progress import compare_progress, summarize_progress
@@ -282,8 +286,9 @@ def test_weeks_at_or_below_the_goal_have_nothing_left() -> None:
     assert _heading(sheet)["최종 목표"] == "35일 (26-W52) · 목표 도달"
 
 
-def test_the_chart_hooks_point_at_the_week_days_and_goal_columns() -> None:
-    """차트를 얹을 범위 — 주차 · 단축 필요일수 · 최종 목표 세 열과 표 오른쪽 빈 자리."""
+def test_the_chart_ranges_point_at_the_week_days_and_goal_columns() -> None:
+    """차트 범위 — 주차 · 단축 필요일수 · 최종 목표 세 열. 표가 한 분기까지면 차트는 표 아래 한
+    줄 띄운 B 열부터(굳힌 A 열 · 머리 줄을 걸치지 않는다)."""
     sheet, table = cumulative_sheet(_request())
     values = _values(sheet)
     weeks = [values[row][column] for row, column in table.categories.cells()]
@@ -292,9 +297,105 @@ def test_the_chart_hooks_point_at_the_week_days_and_goal_columns() -> None:
     assert [values[row][column] for row, column in table.goal.cells()] == [20] * 4
     assert (WEEK_COLUMN, DAYS_COLUMN, GOAL_COLUMN) == (0, 2, 4)
     (top, left), (bottom, right) = table.chart_anchor
-    assert top == table.header_row and left == len(CUMULATIVE_COLUMNS) + 1
+    assert (top, left) == (table.last_row + 2, 1)
+    assert len(sheet.rows) == table.last_row + 1  # 표 아래는 빈 자리다.
     assert bottom > top and right > left
     assert sheet.freeze == (table.header_row + 1, 1)
+
+
+def _long_log(weeks: int) -> ProgressLog:
+    """W01 부터 `weeks` 주 — 둘째 주마다 기록(가운데 주는 빈 칸)."""
+    first = ProgressWeek(2026, 1)
+    return ProgressLog(
+        entries=tuple(
+            ProgressEntry(first.shifted(offset), 100 - offset) for offset in range(0, weeks, 2)
+        ),
+        goal=ProgressGoalState(goal=GOAL, version=1),
+    )
+
+
+def test_a_long_table_puts_the_chart_at_its_top_right() -> None:
+    """표가 한 분기(13주)보다 길면 표 아래 차트가 첫 화면 밖이라 표 오른쪽 한 열 띄운 곳의 맨
+    위(굳힌 머리 줄 아래 첫 줄)다. 13주는 아직 표 아래다."""
+    today = ProgressWeek(2026, CHART_BELOW_MAX_WEEKS).monday
+    _, fits = cumulative_sheet(_request(log=_long_log(CHART_BELOW_MAX_WEEKS), today=today))
+    assert fits.weeks == CHART_BELOW_MAX_WEEKS
+    assert fits.chart_anchor[0] == (fits.last_row + 2, 1)
+    later = ProgressWeek(2026, CHART_BELOW_MAX_WEEKS + 1).monday
+    _, table = cumulative_sheet(_request(log=_long_log(CHART_BELOW_MAX_WEEKS + 1), today=later))
+    assert table.weeks == CHART_BELOW_MAX_WEEKS + 1
+    (top, left), (bottom, right) = table.chart_anchor
+    assert (top, left) == (table.first_row, len(CUMULATIVE_COLUMNS) + 1)
+    assert bottom > top and right > left
+
+
+def test_the_cumulative_sheet_carries_a_line_chart_with_a_dashed_goal() -> None:
+    """「누적 진척」 꺾은선 — 계열은 표 머리 칸 이름의 단축 필요일수(빈 주는 캐시 점이 빠져 선이
+    끊긴다 — 글자 · 0 을 넣지 않는다)와 최종 목표 점선, 항목은 주차 열. 색은 「주차별」 그림과 같은
+    밝은 테마 토큰(기록 선 ACCENT · 목표선 TEXT). 차트는 이 시트에만 있다."""
+    data = shortening_report_workbook(_request(progress=_progress_part()))
+    charts = read_charts(data)
+    assert [name for name, found in charts.items() if found] == [CUMULATIVE_SHEET]
+    (chart,) = charts[CUMULATIVE_SHEET]
+    assert [(shape, grouping) for shape, grouping, _ in chart.groups] == [("line", "standard")]
+    _, table = cumulative_sheet(_request())
+    header, first, last = table.header_row + 1, table.first_row + 1, table.last_row + 1
+
+    def ref(column: int) -> str:
+        letter = column_letter(column)
+        return f"'{CUMULATIVE_SHEET}'!${letter}${first}:${letter}${last}"
+
+    days, goal = chart.series
+    assert (days.name, days.name_ref) == ("단축 필요일수", f"'{CUMULATIVE_SHEET}'!$C${header}")
+    assert (goal.name, goal.name_ref) == ("최종 목표", f"'{CUMULATIVE_SHEET}'!$E${header}")
+    for series in (days, goal):
+        assert series.categories_ref == ref(WEEK_COLUMN)
+        assert series.categories == ["26-W44", "26-W45", "26-W46", "26-W47"]
+        assert not series.categories_numeric
+    assert days.values_ref == ref(DAYS_COLUMN) and goal.values_ref == ref(GOAL_COLUMN)
+    # 빈 주(W46)는 점이 빠진다 — 점 수는 늘 범위 칸 수다.
+    assert days.values == [40, 35, None, 33] and days.value_count == 4
+    assert goal.values == [20, 20, 20, 20]
+    assert [days.dashed, goal.dashed] == [False, True]
+    assert [days.color, goal.color] == [
+        str(tokens.palette_value("light", name)).lstrip("#").upper() for name in ("ACCENT", "TEXT")
+    ]
+    assert chart.value_format == (DAYS_FORMAT, "0") and chart.y_title == "일"
+    assert chart.legend == "b" and chart.title is None
+    (top, left), (bottom, right) = table.chart_anchor
+    assert chart.anchor == ((top, left), (bottom + 1, right + 1))
+
+
+def test_the_chart_needs_two_records_and_draws_the_goal_only_when_set() -> None:
+    """기록이 하나뿐이면(선 계열은 표지가 없어 점 하나는 그려지지 않는다) 차트가 없다. 최종 목표가
+    없으면 목표선 계열 없이 기록 선 하나다."""
+    one = ProgressLog(entries=(ProgressEntry(W47, 33),))
+    assert cumulative_sheet(_request(log=one, snapshots={}))[0].charts == ()
+    assert cumulative_sheet(_request(log=ProgressLog(), snapshots={}))[0].charts == ()
+    sheet, _ = cumulative_sheet(_request(log=_log(goal=None)))
+    (chart,) = sheet.charts
+    assert [item.values for item in chart.series] == [cumulative_sheet(_request())[1].days]
+
+
+def test_unread_snapshots_mark_the_two_stored_sheets() -> None:
+    """넣기 스냅숏을 못 읽어 기록만으로 지은 통은 누적 진척 · 지난 주 대비 머리에 「조건 표지」 —
+    지난 주 대비는 견준 주 줄 뒤 · 손으로 적은 주 줄 앞이다. 진척 비교 · 이행 지연 머리는 화면 조건
+    그대로다. 읽은 통에는 표지가 없다."""
+    request = _request(snapshots={}, snapshots_unread=True, progress=_progress_part())
+    cumulative, week, progress, delayed = report_sheets(request)
+    assert _heading(cumulative)["조건 표지"] == SNAPSHOT_UNREAD_MARK
+    head = list(_heading(week).items())
+    assert head[2:] == [
+        ("견준 주", "넣기로 남긴 주가 둘이 안 돼 견주지 않습니다"),
+        ("조건 표지", SNAPSHOT_UNREAD_MARK),
+        ("26-W44", NO_COMPARISON_HAND),
+        ("26-W45", NO_COMPARISON_HAND),
+        ("26-W47", NO_COMPARISON_HAND),
+    ]
+    for sheet in (progress, delayed):
+        assert _heading(sheet)["조건 표지"] == "설비 합성 샘플"
+    for sheet in report_sheets(_request())[:2]:
+        assert "조건 표지" not in _heading(sheet)
 
 
 def test_without_records_the_cumulative_sheet_is_this_week_only() -> None:
@@ -503,15 +604,24 @@ def test_the_file_name_is_the_received_week() -> None:
 
 
 def test_the_workbook_opens_with_its_sheets_and_numeric_cells() -> None:
-    """통은 xlsx 꼴 그대로 — 시트 이름 넷, 숫자 칸은 숫자 셀(기록 일수), 같은 입력은 같은 바이트."""
+    """통은 xlsx 꼴 그대로 — 시트 이름 넷, 숫자 칸은 숫자 셀(기록 일수), 같은 입력은 같은 바이트,
+    차트 파트는 첫 시트(누적 진척)의 드로잉 하나 · 차트 하나다."""
     request = _request(progress=_progress_part())
     data = shortening_report_workbook(request)
     assert data == shortening_report_workbook(request)
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         workbook = archive.read("xl/workbook.xml").decode("utf-8")
         first = archive.read("xl/worksheets/sheet1.xml").decode("utf-8")
-        assert len([name for name in archive.namelist() if name.startswith("xl/worksheets/")]) == 4
-        assert not [name for name in archive.namelist() if "chart" in name]
+        names = archive.namelist()
+        assert len([name for name in names if name.startswith("xl/worksheets/sheet")]) == 4
+        assert sorted(name for name in names if "chart" in name or "drawing" in name) == [
+            "xl/charts/chart1.xml",
+            "xl/drawings/_rels/drawing1.xml.rels",
+            "xl/drawings/drawing1.xml",
+        ]
+        assert [name for name in names if name.startswith("xl/worksheets/_rels/")] == [
+            "xl/worksheets/_rels/sheet1.xml.rels"
+        ]
     assert re.findall(r'<sheet name="([^"]+)"', workbook) == [
         CUMULATIVE_SHEET,
         WEEK_SHEET,

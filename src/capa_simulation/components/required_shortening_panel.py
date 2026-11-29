@@ -1828,12 +1828,12 @@ def _report_file(
     통은 조건 키로 세션에 몇 벌 기억하고 빗나간 회차에 이 자리에서 짓는다(AGENTS 9장 —
     `sheet_download.remembered_bytes`, 누를 때 짓는 콜러블을 쓰지 않는다). 키는 바이트를 바꾸는 것
     전부다 — 기록 · 목표(저장 시각 · version), 스냅숏(구성 글 · 기록 시각 — 같은 일수의 넣기는 기록
-    줄을 쓰지 않고 스냅숏만 갈아 쓴다), 받은 날, 공정 표시명 판, 시트 꼴 판, 진척 비교 쪽(계획 키 ·
-    기준선 · 목표 · 카드 차례 · 머리 줄). 받은 시각(분)은 싣지 않는다 — 회차마다 다시 짓게 된다.
-    설비 DB 가 없는 자리(컴포넌트만 띄운 곳)거나 기록을 못 읽으면 None — CSV 는 그대로 선다(띠가
-    읽기 오류를 알린다 — `RS-01`). 넣기 스냅숏만 못 읽으면 스냅숏 없이 짓는다(넣기 주가 「손으로
-    적음」 으로 서고 「지난 주 대비」 는 견주지 않음 — 앱 전체 회차가 상태 알림 `RS-08` 로 알린다,
-    `_report_snapshot_alert`).
+    줄을 쓰지 않고 스냅숏만 갈아 쓴다) · 스냅숏 못 읽음, 받은 날, 공정 표시명 판, 시트 꼴 판, 진척
+    비교 쪽(계획 키 · 기준선 · 목표 · 카드 차례 · 머리 줄). 받은 시각(분)은 싣지 않는다 — 회차마다
+    다시 짓게 된다. 설비 DB 가 없는 자리(컴포넌트만 띄운 곳)거나 기록을 못 읽으면 None — CSV 는
+    그대로 선다(띠가 읽기 오류를 알린다 — `RS-01`). 넣기 스냅숏만 못 읽으면 스냅숏 없이 짓는다(넣기
+    주가 「손으로 적음」 으로 서고 「지난 주 대비」 는 견주지 않음 — 두 시트 머리 조건 표지
+    `SNAPSHOT_UNREAD_MARK`, 앱 전체 회차는 상태 알림 `RS-08`, `_report_snapshot_alert`).
     """
     if database_path is None:
         return None
@@ -1841,20 +1841,27 @@ def _report_file(
         log = load_shortening_progress_log(database_path)
     except BOOTSTRAP_ERRORS:
         return None
+    unread = False
     try:
         snapshots = load_shortening_progress_snapshots(database_path)
     except BOOTSTRAP_ERRORS:
-        snapshots = {}
+        snapshots, unread = {}, True
     key = (
         REPORT_SCHEMA_VERSION,
         today,
         _log_marks(log),
         _snapshot_marks(snapshots),
+        unread,
         labels.version,
         None if progress is None else (progress_key, progress.heading),
     )
     request = ReportRequest(
-        today=today, log=log, snapshots=snapshots, label=labels.label, progress=progress
+        today=today,
+        log=log,
+        snapshots=snapshots,
+        label=labels.label,
+        progress=progress,
+        snapshots_unread=unread,
     )
     return SheetFile(
         data=remembered_bytes(_REPORT_MEMO_KEY, key, partial(shortening_report_workbook, request)),
