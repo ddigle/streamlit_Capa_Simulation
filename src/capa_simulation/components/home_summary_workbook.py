@@ -19,8 +19,8 @@
   `_format_equipment_count` · `_format_wafer_capa`, 풍선 꼴 상수 `CAPA_HOVER_SPEC` ·
   `TOP5_WAFER_HOVER_SPEC`). 풍선에만 있는 값(B/N 공정명 · 확보율 소수 첫째 · 가용 · 필요대수 · B/N
   Capa · Top 5 Wafer Capa(매) · 도넛 수량 · 「기타」 목록 · 상세 B/N Wafer Capa(천 매))은 풍선
-  자릿수다. 0 · 빈 값은 빈칸이다 — 풍선 값은 원 값이 정확히 0 일 때만 비우고 반올림해 0 이 된 값은
-  풍선 꼴(「0.0대」)로 적는다. 확보율 0% 는 판정 값이라 그대로 적는다.
+  자릿수다. 실제 0 · 결측은 빈칸이고, 0 이 아닌데 반올림해 0 이 된 값은 화면 · 풍선 글 그대로
+  (「0.00」 · 「0K」 · 「0.0대」) 적는다. 확보율 0% 는 판정 값이라 그대로 적는다.
 - **서식** — 밝은 테마 토큰(`theme.pinned_mode`): 판정 칸은 그 달 실효 기준의 상태색
   (`_capacity_color`), 연간 Total 열 · 과거 구간 열은 화면 면색(`_month_surface`), 과거 구간 열
   머리 위 띠 「과거 구간」, 계획 세부수량 제품 묶음 줄무늬.
@@ -97,7 +97,7 @@ __all__ = [
 ]
 
 # 시트 꼴 판 — 꼴을 바꾸면 올린다(세션에 기억한 통 키에 든다).
-SHEET_SCHEMA_VERSION: Final = 2
+SHEET_SCHEMA_VERSION: Final = 3
 LOB_SHEET: Final = "LOB 요약"
 PLAN_DETAIL_SHEET: Final = "계획 세부수량"
 KEY_PROCESS_SHEET: Final = "주요공정"
@@ -377,17 +377,18 @@ def _plain_value(text: str, *, fill: str | None) -> XlsxCell:
     return XlsxCell(text or None, _value_style(_hex(tokens.TEXT), _hex(tokens.BORDER), fill, None))
 
 
-# `_text_value` 의 `raw` 를 넘기지 않은 칸 — 0 판단을 글로 한다.
-_TEXT_ONLY: Final = object()
+# `_text_value` 의 `raw` 를 넘기지 않은 칸 — 화면이 0 · 결측을 빈 글로 적는 줄(증감 · 세부수량 ·
+# 선행 입고)이라 적힌 글은 0 이 아닌 값이다.
+_NONZERO_TEXT: Final = object()
 
 
 def _text_value(
-    text: str, *, fill: str | None, keep_zero: bool = False, raw: object = _TEXT_ONLY
+    text: str, *, fill: str | None, keep_zero: bool = False, raw: object = _NONZERO_TEXT
 ) -> XlsxCell:
-    """화면 글 하나 → 칸. 숫자 꼴이면 숫자 셀(값은 글이 적는 값), 아니면 글자 셀. 빈 글 · 「-」 ·
-    0 은 빈칸이다(`keep_zero` — 확보율처럼 0 이 판정 값인 칸은 그대로). 풍선 값은 원 값(`raw`)을
-    함께 넘긴다 — 원 값이 정확히 0 일 때만 비우고, 반올림해 0 이 된 값은 글 그대로(「0.0대」)
-    적는다."""
+    """화면 글 하나 → 칸. 숫자 꼴이면 숫자 셀(값은 글이 적는 값), 아니면 글자 셀. 빈 글 · 「-」 는
+    빈칸이다. 0 은 실제 0 · 결측이면 빈칸이고 0 이 아닌데 반올림해 0 이 된 값은 글 그대로(「0.00」 ·
+    「0K」 · 「0.0대」) 적는다 — 0 도 「0.00」 으로 적는 줄(값 표 · 합계)과 풍선 값은 원 값(`raw`)을
+    넘겨 그 값이 정확히 0 · 결측일 때만 비운다. `keep_zero`(확보율 — 0% 가 판정 값)는 늘 적는다."""
     text_color, border = _hex(tokens.TEXT), _hex(tokens.BORDER)
     stripped = text.strip()
     if not stripped or stripped == "-":
@@ -396,7 +397,7 @@ def _text_value(
     if number is None:
         return XlsxCell(stripped, _value_style(text_color, border, fill, None))
     value, number_format = number
-    if value == 0 and not keep_zero and (raw is _TEXT_ONLY or _zero_or_missing(raw)):
+    if value == 0 and not keep_zero and raw is not _NONZERO_TEXT and _zero_or_missing(raw):
         return XlsxCell(None, _value_style(text_color, border, fill, None))
     return XlsxCell(value, _value_style(text_color, border, fill, number_format))
 
@@ -497,13 +498,25 @@ def lob_summary_sheet(request: HomeSummaryRequest) -> tuple[Sheet, LobChartRows]
         *,
         strong_top: bool = False,
         plain: bool = False,
+        raws: Sequence[object] | None = None,
     ) -> int:
+        """화면 글 한 줄 — `raws` 는 0 도 글로 적는 줄의 원 값(그 값이 0 · 결측인 칸만 빈칸)."""
         cells = _label_cells(label, detail, strong_top=strong_top)
-        write = _plain_value if plain else _text_value
-        cells += [
-            write(text, fill=axis.surface(month))
-            for text, month in zip(values, labels, strict=True)
-        ]
+        if plain:
+            cells += [
+                _plain_value(text, fill=axis.surface(month))
+                for text, month in zip(values, labels, strict=True)
+            ]
+        elif raws is None:
+            cells += [
+                _text_value(text, fill=axis.surface(month))
+                for text, month in zip(values, labels, strict=True)
+            ]
+        else:
+            cells += [
+                _text_value(text, fill=axis.surface(month), raw=raw)
+                for text, month, raw in zip(values, labels, raws, strict=True)
+            ]
         rows.append(cells)
         return len(rows) - 1
 
@@ -516,7 +529,9 @@ def lob_summary_sheet(request: HomeSummaryRequest) -> tuple[Sheet, LobChartRows]
         rows.append(cells)
         return len(rows) - 1
 
-    density_row = text_row("Density (억Gb)", "", texts.density)
+    density_row = text_row(
+        "Density (억Gb)", "", texts.density, raws=_lob_raws(lob, labels, "부하량")
+    )
     for detail, values in (
         ("선행 B/O 증감", texts.density_advance),
         ("비교 GAP", texts.density_comparison),
@@ -524,14 +539,19 @@ def lob_summary_sheet(request: HomeSummaryRequest) -> tuple[Sheet, LobChartRows]
     ):
         if values is not None:
             text_row("", detail, values)
-    text_row("Wafer 계획", "", texts.wafer_plan)
+    text_row("Wafer 계획", "", texts.wafer_plan, raws=_lob_raws(lob, labels, "Wafer 부하량"))
     for detail, values in (
         ("선행 B/O 증감", texts.wafer_plan_advance),
         ("비교 GAP", texts.wafer_plan_comparison),
     ):
         if values is not None:
             text_row("", detail, values)
-    text_row("Wafer Capa", "", texts.wafer_capa)
+    text_row(
+        "Wafer Capa",
+        "",
+        texts.wafer_capa,
+        raws=_lob_raws(lob, labels, "Wafer Capa", totals=False),
+    )
 
     # 생산계획 LOB — 달마다 B/N 공정 막대(풍선: 공정 · 확보율 · Capa)와 막대 위 선행 B/O 증감.
     capacity = lob.bottleneck_capacity
@@ -649,13 +669,12 @@ def lob_summary_sheet(request: HomeSummaryRequest) -> tuple[Sheet, LobChartRows]
             )
         )
     if legend:
+        found_cells = [cells_by_label.get(label) for label in labels]
         text_row(
             "",
             "합계",
-            [
-                _share_amount(cell.total, basis) if (cell := cells_by_label.get(label)) else ""
-                for label in labels
-            ],
+            ["" if cell is None else _share_amount(cell.total, basis) for cell in found_cells],
+            raws=[None if cell is None else cell.total for cell in found_cells],
         )
         members = [_other_members(cells_by_label.get(label)) for label in labels]
         if any(members):
@@ -691,6 +710,22 @@ def lob_summary_sheet(request: HomeSummaryRequest) -> tuple[Sheet, LobChartRows]
         freeze=(0, FIRST_MONTH_COLUMN),
     )
     return sheet, hooks
+
+
+def _lob_raws(
+    lob: LobTables, labels: Sequence[str], column: str, *, totals: bool = True
+) -> list[object]:
+    """값 표 한 줄의 원 값 — `lob_table_texts` 가 글을 짓는 칸 그대로(달은 라벨로 맞춘 LOB 요약,
+    연간 Total 칸은 미리 더한 값 — `totals` 가 거짓이면(Wafer Capa) 합계를 적지 않는다)."""
+    frame = lob.lob_summary
+    if column not in frame.columns:
+        return [None] * len(labels)
+    values = frame.set_index(frame["년월"].astype("string"))[column].reindex(list(labels))
+    raws: list[object] = []
+    for label, value in zip(labels, values.tolist(), strict=True):
+        total = lob.year_totals.get(label, {}).get(column) if totals else None
+        raws.append(total if total is not None else value)
+    return raws
 
 
 def _process_text(process: object, labels: ProcessLabels) -> str:

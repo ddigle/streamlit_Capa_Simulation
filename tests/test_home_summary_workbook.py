@@ -217,12 +217,18 @@ def _month_values(sheet: ReadSheet, row: int, first: int = 2) -> list[object]:
     ]
 
 
-def _screen_values(texts: list[str]) -> list[object]:
-    """화면 글 → 칸 값(빈 글 · 0 은 빈칸)."""
+def _screen_values(texts: list[str], raws: list[object] | None = None) -> list[object]:
+    """화면 글 → 칸 값. 빈 글은 빈칸이고, 0 으로 읽히는 글은 원 값(`raws`)이 0 · 결측일 때만
+    빈칸이다 — 원 값을 주지 않은 줄은 화면이 0 · 결측을 빈 글로 적는 줄이다."""
     values: list[object] = []
-    for text in texts:
+    for index, text in enumerate(texts):
         number = screen_number(text) if text else None
-        values.append(None if number is None or number[0] == 0 else number[0])
+        if number is None:
+            values.append(None)
+        elif number[0] == 0 and raws is not None and not raws[index]:
+            values.append(None)
+        else:
+            values.append(number[0])
     return values
 
 
@@ -269,18 +275,22 @@ def test_every_sheet_carries_the_title_heading_and_only_present_cautions() -> No
 
 
 def test_lob_values_are_the_screen_texts_read_back() -> None:
-    """값 표 세 줄은 그림이 적는 글(`lob_table_texts`)을 되읽은 값 — 화면 자릿수로 반올림, 0 은
-    빈칸."""
+    """값 표 세 줄은 그림이 적는 글(`lob_table_texts`)을 되읽은 값 — 화면 자릿수로 반올림, 실제
+    0 은 빈칸."""
     request = _request()
     sheet = _sheets(request)[LOB_SHEET]
-    texts = lob_table_texts(request.lob.lob_summary, list(LABELS))
-    for label, expected in (
-        ("Density (억Gb)", texts.density),
-        ("Wafer 계획", texts.wafer_plan),
-        ("Wafer Capa", texts.wafer_capa),
+    summary = request.lob.lob_summary
+    texts = lob_table_texts(summary, list(LABELS))
+    for label, expected, column in (
+        ("Density (억Gb)", texts.density, "부하량"),
+        ("Wafer 계획", texts.wafer_plan, "Wafer 부하량"),
+        ("Wafer Capa", texts.wafer_capa, "Wafer Capa"),
     ):
         row = _row_of(sheet, 0, label)
-        assert _month_values(sheet, row) == _screen_values(expected), label
+        raws = summary[column].tolist()
+        assert _month_values(sheet, row) == _screen_values(expected, raws), label
+    # 26.02 는 Density · Wafer 가 실제 0 이다 — 화면은 「0.00」 · 「0K」 이고 칸은 빈칸이다.
+    assert texts.density[2] == "0.00"
     density = _row_of(sheet, 0, "Density (억Gb)")
     assert sheet.cells[(density, 3)].value == 12.35
     assert sheet.cells[(density, 3)].number_format == "#,##0.00"
@@ -445,6 +455,55 @@ def test_hover_cells_match_the_drawn_hover_texts() -> None:
                 assert cell is not None and (cell.value, cell.number_format) == (capa, "#,##0.00")
             seen += 1
     assert seen == len(LABELS)
+
+
+def test_values_rounded_to_zero_keep_the_screen_form() -> None:
+    """칸은 실제 0 · 결측일 때만 빈칸이다 — 반올림해 0 이 된 0 아닌 값은 화면 · 풍선 글 그대로
+    (Density 0.004 → 「0.00」, Wafer 계획 300 매 → 「0K」, 세부수량 0.3 → 「0K」, 합계 40 매 →
+    「0.0K」, 필요대수 0.038 → 「0.0대」, 비중 0.04% → 「0.0%」) 0 과 그 꼴로 적어 「자료 없음」 과
+    갈린다."""
+    lob = _lob()
+    summary = lob.lob_summary.copy()
+    summary.loc[1, ["부하량", "Wafer 부하량"]] = [0.004, 300.0]
+    small = {"26.03": ProductShareCell("26.03", 40.0, (ProductShareSlice("DEMO_A", 40.0, 1.0, 0),))}
+    detail = _plan_detail(comparison=False).detail.assign(**{"26.03": [900.0, 70.0, 0.3]})
+    sheets = _sheets(
+        _request(
+            lob=LobTables(
+                lob_summary=summary,
+                bottleneck_capacity=lob.bottleneck_capacity,
+                monthly_top5=lob.monthly_top5,
+                year_totals={},
+                product_share_cells=small,
+                product_share_basis="Wafer",
+            ),
+            plan_detail=PlanDetailTables(detail=detail, dimensions=("제품정보", "Stack")),
+        )
+    )
+    sheet = sheets[LOB_SHEET]
+    density = _row_of(sheet, 0, "Density (억Gb)")
+    assert (sheet.cells[(density, 3)].value, sheet.cells[(density, 3)].number_format) == (
+        0,
+        "#,##0.00",
+    )
+    # 26.02 는 실제 0 이라 빈칸 그대로다.
+    assert sheet.cells[(density, 4)].value is None
+    wafer = _row_of(sheet, 0, "Wafer 계획")
+    assert (sheet.cells[(wafer, 3)].value, sheet.cells[(wafer, 3)].number_format) == (
+        0,
+        '#,##0"K"',
+    )
+    total = _row_of(sheet, 1, "합계")
+    assert (sheet.cells[(total, 5)].value, sheet.cells[(total, 5)].number_format) == (
+        0,
+        '#,##0.0"K"',
+    )
+    plan = sheets[PLAN_DETAIL_SHEET]
+    header = _row_of(plan, 0, "제품")
+    rounded = plan.cells[(header + 3, 5)]
+    assert (rounded.value, rounded.number_format) == (0, '#,##0"K"')
+    # 실제 0(25.12 · 26.02 DEMO_B)은 화면도 빈 글이라 빈칸이다.
+    assert plan.cells[(header + 3, 4)].value is None
 
 
 def test_hover_values_rounded_to_zero_keep_the_hover_form() -> None:
