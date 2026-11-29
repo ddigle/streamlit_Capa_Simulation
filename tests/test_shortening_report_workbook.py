@@ -303,30 +303,44 @@ def test_the_chart_ranges_point_at_the_week_days_and_goal_columns() -> None:
     assert sheet.freeze == (table.header_row + 1, 1)
 
 
-def _long_log(weeks: int) -> ProgressLog:
-    """W01 부터 `weeks` 주 — 둘째 주마다 기록(가운데 주는 빈 칸)."""
+def _long_log(weeks: int, *, step: int = 1) -> ProgressLog:
+    """W01 부터 `weeks` 주 — `step` 주마다 기록(2 면 가운데 주는 빈 칸)."""
     first = ProgressWeek(2026, 1)
     return ProgressLog(
         entries=tuple(
-            ProgressEntry(first.shifted(offset), 100 - offset) for offset in range(0, weeks, 2)
+            ProgressEntry(first.shifted(offset), 100 - offset) for offset in range(0, weeks, step)
         ),
         goal=ProgressGoalState(goal=GOAL, version=1),
     )
 
 
+def _long_request(weeks: int, *, step: int = 1) -> ReportRequest:
+    """`_long_log` 를 마지막 주에 받은 통."""
+    today = ProgressWeek(2026, weeks).monday
+    return _request(log=_long_log(weeks, step=step), today=today, snapshots={})
+
+
 def test_a_long_table_puts_the_chart_at_its_top_right() -> None:
     """표가 한 분기(13주)보다 길면 표 아래 차트가 첫 화면 밖이라 표 오른쪽 한 열 띄운 곳의 맨
-    위(굳힌 머리 줄 아래 첫 줄)다. 13주는 아직 표 아래다."""
-    today = ProgressWeek(2026, CHART_BELOW_MAX_WEEKS).monday
-    _, fits = cumulative_sheet(_request(log=_long_log(CHART_BELOW_MAX_WEEKS), today=today))
+    위(굳힌 머리 줄 아래 첫 줄)다. 13주는 아직 표 아래다. 쓴 통의 닻 · 참조도 그 자리 · 그 표다."""
+    fits_sheet, fits = cumulative_sheet(_long_request(CHART_BELOW_MAX_WEEKS))
     assert fits.weeks == CHART_BELOW_MAX_WEEKS
     assert fits.chart_anchor[0] == (fits.last_row + 2, 1)
-    later = ProgressWeek(2026, CHART_BELOW_MAX_WEEKS + 1).monday
-    _, table = cumulative_sheet(_request(log=_long_log(CHART_BELOW_MAX_WEEKS + 1), today=later))
+    (fits_chart,) = fits_sheet.charts
+    assert fits_chart.top_left == (fits.last_row + 2, 1)
+    request = _long_request(CHART_BELOW_MAX_WEEKS + 1)
+    _, table = cumulative_sheet(request)
     assert table.weeks == CHART_BELOW_MAX_WEEKS + 1
     (top, left), (bottom, right) = table.chart_anchor
     assert (top, left) == (table.first_row, len(CUMULATIVE_COLUMNS) + 1)
     assert bottom > top and right > left
+    (chart,) = read_charts(shortening_report_workbook(request))[CUMULATIVE_SHEET]
+    assert chart.anchor == ((top, left), (bottom + 1, right + 1))
+    first, last = table.first_row + 1, table.last_row + 1
+    days, goal = chart.series
+    assert days.values_ref == f"'{CUMULATIVE_SHEET}'!$C${first}:$C${last}"
+    assert goal.values_ref == f"'{CUMULATIVE_SHEET}'!$E${first}:$E${last}"
+    assert days.values == [100 - offset for offset in range(CHART_BELOW_MAX_WEEKS + 1)]
 
 
 def test_the_cumulative_sheet_carries_a_line_chart_with_a_dashed_goal() -> None:
@@ -366,12 +380,23 @@ def test_the_cumulative_sheet_carries_a_line_chart_with_a_dashed_goal() -> None:
     assert chart.anchor == ((top, left), (bottom + 1, right + 1))
 
 
-def test_the_chart_needs_two_records_and_draws_the_goal_only_when_set() -> None:
-    """기록이 하나뿐이면(선 계열은 표지가 없어 점 하나는 그려지지 않는다) 차트가 없다. 최종 목표가
-    없으면 목표선 계열 없이 기록 선 하나다."""
+def test_the_chart_needs_records_in_two_neighbouring_weeks() -> None:
+    """선 계열은 점 표지가 없고 빈 주에서 끊겨 앞뒤 주가 빈 기록은 그려지지 않는다 — 이웃한 두
+    주에 기록이 있어야 차트가 선다. 기록이 하나 · 없음 · 떨어진 기록뿐(격주)이면 차트가 없다(빈
+    차트를 싣지 않는다)."""
     one = ProgressLog(entries=(ProgressEntry(W47, 33),))
     assert cumulative_sheet(_request(log=one, snapshots={}))[0].charts == ()
     assert cumulative_sheet(_request(log=ProgressLog(), snapshots={}))[0].charts == ()
+    apart = ProgressLog(entries=(ProgressEntry(W45, 35), ProgressEntry(W47, 33)))
+    assert cumulative_sheet(_request(log=apart, snapshots={}))[0].charts == ()
+    assert cumulative_sheet(_long_request(8, step=2))[0].charts == ()
+    near = ProgressLog(entries=(ProgressEntry(W44, 40), ProgressEntry(W45, 35)))
+    (chart,) = cumulative_sheet(_request(log=near, snapshots={}))[0].charts
+    assert len(chart.series) == 1
+
+
+def test_without_a_goal_the_chart_is_the_record_line_only() -> None:
+    """최종 목표가 없으면 목표선 계열 없이 기록 선 하나다."""
     sheet, _ = cumulative_sheet(_request(log=_log(goal=None)))
     (chart,) = sheet.charts
     assert [item.values for item in chart.series] == [cumulative_sheet(_request())[1].days]

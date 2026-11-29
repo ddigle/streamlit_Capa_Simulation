@@ -9,8 +9,9 @@
   방식 · 넣기 화면 합계 · 목표 확보율 · 현재 일정 기준 · 공정 범위 · 조회 달 · 저장자). 이번 주
   줄은 굵다. 숫자는 그 주에 남긴 기록 값(「이번 주 값 넣기」 · 손으로 적은 수)이고 기록이 없는
   주는 칸을 비운다(0 이 아니다 — 설계 규칙 UI-DAT-06, 차트 선도 끊긴다). 최종 목표는 모든 줄에
-  같은 값이다(목표선). 기록이 둘 이상이면 꺾은선 차트(단축 필요일수 + 최종 목표 점선 — 「주차별」
-  그림과 같은 토큰 색)를 표 아래(표가 길면 표 오른쪽 위)에 얹는다(`CumulativeTable` 이 범위와 자리).
+  같은 값이다(목표선). 이웃한 두 주에 기록이 있으면 꺾은선 차트(단축 필요일수 + 최종 목표 점선 —
+  「주차별」 그림과 같은 토큰 색)를 표 아래(표가 길면 표 오른쪽 위)에 얹는다(`CumulativeTable` 이
+  범위와 자리). 선에 점 표지가 없어 앞뒤 주가 빈 기록은 선에 나타나지 않는다(표에는 있다).
 - **지난 주 대비** — 스냅숏(설비 0037)이 있는 가장 가까운 두 기록 주를 견준다(손으로 적은 주를
   건너뜀 — `shortening_progress_reasons.snapshot_weeks`). 까닭 항목은 「주차별」 꼬리표와 같은
   가름(`explain_pair`)이고 항목 합 = 두 기록의 차이가 맞을 때만 싣는다(UI-DAT-07). 호기 줄은
@@ -42,6 +43,7 @@ import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from itertools import pairwise
 from typing import Final
 
 import numpy as np
@@ -163,8 +165,6 @@ CHART_GAP_COLUMNS: Final = 1
 CHART_HEIGHT_ROWS: Final = 18
 CHART_BELOW_COLUMNS: Final = 6
 CHART_WIDTH_COLUMNS: Final = 8
-# 차트는 기록이 이만큼 있어야 선다(선 계열은 표지가 없어 점 하나는 그려지지 않는다).
-CHART_MIN_RECORDS: Final = 2
 # 진척 비교 표 칸 — 「진척 비교 CSV」 와 같은 차례(목표 칸은 머리 줄로) · 끝에 담당자.
 PROGRESS_TABLE_COLUMNS: Final = (
     "공정",
@@ -312,8 +312,8 @@ def report_sheets(request: ReportRequest) -> list[Sheet]:
 def cumulative_sheet(request: ReportRequest) -> tuple[Sheet, CumulativeTable]:
     """「누적 진척」 시트와 그 표 자리. 줄은 첫 기록 주부터 이번 주(기록이 더 뒤면 그 주)까지 모든
     주이고 오래된 주가 위다. 표 머리 줄까지 굳힌다 — 이 시트만(다른 시트는 머리 · 요약 줄이 길어
-    굳히면 화면을 덮는다). 기록이 `CHART_MIN_RECORDS` 개 이상이면 꺾은선 차트를 얹는다. 지금 테마
-    토큰으로 칠한다 — `report_sheets` 가 밝게로 못박고 부른다."""
+    굳히면 화면을 덮는다). 이웃한 두 주에 기록이 있으면(`_drawable`) 꺾은선 차트를 얹는다. 지금
+    테마 토큰으로 칠한다 — `report_sheets` 가 밝게로 못박고 부른다."""
     log, week = request.log, request.week
     fresh = set(snapshot_weeks(log, request.snapshots))
     headline = summarize_log(log, request.today)
@@ -364,7 +364,7 @@ def cumulative_sheet(request: ReportRequest) -> tuple[Sheet, CumulativeTable]:
         last_row=header_row + len(weeks),
         last_column=len(CUMULATIVE_COLUMNS) - 1,
     )
-    charted = len(log.entries) >= CHART_MIN_RECORDS
+    charted = _drawable(log)
     sheet = Sheet(
         name=CUMULATIVE_SHEET,
         rows=rows,
@@ -373,6 +373,12 @@ def cumulative_sheet(request: ReportRequest) -> tuple[Sheet, CumulativeTable]:
         charts=(_cumulative_chart(table, goal=goal is not None),) if charted else (),
     )
     return sheet, table
+
+
+def _drawable(log: ProgressLog) -> bool:
+    """꺾은선에 그릴 토막이 있는가 — 이웃한 두 주에 기록이 있어야 한다. 선 계열은 점 표지가 없고
+    빈 주에서 끊겨 앞뒤 주가 빈 기록은 그려지지 않는다(기록이 둘이어도 떨어져 있으면 빈 차트다)."""
+    return any(before.week.weeks_until(after.week) == 1 for before, after in pairwise(log.entries))
 
 
 def _cumulative_chart(table: CumulativeTable, *, goal: bool) -> Chart:
