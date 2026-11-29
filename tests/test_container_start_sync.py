@@ -1022,7 +1022,9 @@ def test_the_duckdb_probe_really_runs() -> None:
 
     assert facts["duckdb_memory_limit"]
     assert str(facts["duckdb_threads"]).isdecimal()
-    assert container_start._ZONE_NAME.fullmatch(str(facts["duckdb_timezone"]))
+    # 이름 꼴(`_ZONE_NAME`) 밖의 시각대 이름이면 칸이 없다 — 있으면 그 꼴이다.
+    zone = facts.get("duckdb_timezone")
+    assert zone is None or container_start._ZONE_NAME.fullmatch(str(zone))
 
 
 # --------------------------------------------------------------------------- 시각대

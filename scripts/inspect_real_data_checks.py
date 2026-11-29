@@ -2975,8 +2975,9 @@ def _chip_shape_section(
 # ---------------------------------------------------------------------------------- 8-2C3 · 8-2C4
 #
 # Chip 꼬리 키(위 8-2C 의 밖 키)의 덧칸(`legacy_comparison.chip_tail_mix`) — `WF 구분` 무리, 기존 ÷
-# 신규 가 (1 − EDS) ÷ EDS 인 키(Dummy 식이 걸린 모양), 같은 계획 줄에 `CUSTOM` 이 갈린 키를 뺀
-# 수다. 한 줄이면 확인 코드까지 90 자를 넘어 두 줄(`8-2C3` 무리 식 · `8-2C4` 나머지). 판정 없음.
+# 신규 가 (1 − EDS) ÷ EDS 인 키(Dummy 식이 걸린 모양), 같은 제품(월 × 제품 × Stack × `WF 구분`)에
+# `CUSTOM` 이 갈린 키를 뺀 수다. 한 줄이면 확인 코드까지 90 자를 넘어 두 줄(`8-2C3` 무리 식 ·
+# `8-2C4` 나머지). 판정 없음.
 
 
 def chip_mix_notes(mix: ChipTailMix) -> list[str]:
@@ -3009,14 +3010,12 @@ def _chip_mix_section(
         return []
     lines = [
         "**Chip 꼬리 키 덧칸** — 위 밖 키를 `WF 구분` 으로 가르고, 기존 ÷ 신규 가 (1 − EDS) ÷ EDS "
-        f"의 ±{TIGHT_TOLERANCE:.1%} 안인 키(EDS 는 `RQ_YLD`)와 같은 계획 줄 × `WF 구분` 에 "
-        "`CUSTOM` 이 둘 이상 맞대진 키를 센다(정보 — 판정 없음).",
+        f"의 ±{TIGHT_TOLERANCE:.1%} 안인 키(EDS 는 `RQ_YLD`)와 같은 월 × 제품 × Stack × `WF 구분` "
+        "에 `CUSTOM` 이 둘 이상 맞대진 키(한 제품이 부품으로 갈림)를 센다(정보 — 판정 없음).",
         "",
     ]
     try:
-        mix = chip_tail_mix(
-            chip.comparison, tables, (*DECLARED_DIVISIONS, TOP_DUMMY_DIVISION), contract
-        )
+        mix = chip_tail_mix(chip.comparison, tables, (*DECLARED_DIVISIONS, TOP_DUMMY_DIVISION))
     except Exception as exc:  # 이 칸이 멈춰도 Wafer 경로 · 소요대수 절은 잰다
         notes.append(_note("8-2C3", _failure(exc)))
         return [*lines, f"- Chip 꼬리 키 덧칸 — {_failure(exc)}", ""]

@@ -1748,8 +1748,9 @@ class ChipTailMix:
       (키 수)와 `other_kinds`(종류 수 — 이름은 담지 않는다).
     - `eds_ratio` — 기존 ÷ 신규 가 (1 − EDS) ÷ EDS 의 ±`tolerance` 안인 꼬리 키(Dummy 식이 걸린
       모양). `RQ_YLD` 가 없으면 None. EDS 가 0 초과 1 미만이고 신규가 양수인 키만 견준다.
-    - `custom_split` — 같은 계획 줄 × `WF 구분`(대조 키에서 `CUSTOM` 만 뺀 것)에 맞대진 `CUSTOM` 이
-      둘 이상인 꼬리 키. `without_custom_split` 이 그 키를 뺀 수다.
+    - `custom_split` — 같은 월 × 제품 × Stack × `WF 구분`(`COMPARISON_KEYS` 에서 `CUSTOM` 만 뺀
+      것)에 맞대진 `CUSTOM` 이 둘 이상인 꼬리 키(한 제품이 부품으로 갈린 꼴). `without_custom_split`
+      이 그 키를 뺀 수다.
     """
 
     tail: int
@@ -1768,14 +1769,12 @@ def chip_tail_mix(
     chip_comparison: pd.DataFrame,
     tables: Mapping[str, pd.DataFrame],
     divisions: Sequence[str],
-    contract: CoreDataContract | None = None,
     *,
     threshold: float = CHIP_TAIL_RATE,
     tolerance: float = TIGHT_TOLERANCE,
 ) -> ChipTailMix:
     """`chip_comparison` 은 Chip 대조(계획 줄 키 — `COMPARISONS` 의 Chip), `tables` 는 리비전 표
     (`RQ_YLD` 의 `EDS_수율` 을 `YIELD_KEYS` 로 읽는다), `divisions` 는 `WF 구분` 계약 어휘다."""
-    keys = plan_line_keys(contract or load_core_data_contract())
     matched = _matched_rows(chip_comparison)
     rate = pd.to_numeric(matched["차이율"], errors="coerce").astype("float64")
     tail = matched.loc[rate.gt(threshold).fillna(False)]
@@ -1797,7 +1796,9 @@ def chip_tail_mix(
         near = ((ratio / target) - 1.0).abs().le(tolerance)
         eds_ratio = int((near & usable).fillna(False).sum())
 
-    line_keys = [key for key in keys if key != CUSTOM_COLUMN]
+    # `Capa Code` 하나는 `CUSTOM` 하나라(등록이 막는다) 계획 줄 키로 묶으면 갈림이 늘 0 이다 — 대조
+    # 키(월 × 제품 × Stack × `WF 구분`)로 묶어 한 제품이 부품으로 갈린 꼴을 본다.
+    line_keys = [key for key in COMPARISON_KEYS if key != CUSTOM_COLUMN]
     line = _key_tags(
         pd.DataFrame({key: _match_column(matched, key) for key in line_keys}), line_keys
     )

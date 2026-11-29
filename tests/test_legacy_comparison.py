@@ -1601,12 +1601,19 @@ def _yield_table(rows: Sequence[tuple[dict[str, object], float]]) -> pd.DataFram
 def test_the_chip_tail_mix_counts_divisions_eds_ratio_and_custom_split() -> None:
     """꼬리는 차이율 > 1% 인 맞대진 키다(`chip_outlier_shape` 와 같은 키). `WF 구분` 은 계약
     어휘만 이름으로, 기존 ÷ 신규 ≈ (1 − EDS) ÷ EDS(±0.1%) 는 EDS 0~1 · 신규 양수인 키만, `CUSTOM`
-    갈림은 같은 계획 줄 × `WF 구분` 에 맞대진 `CUSTOM` 이 둘 이상인 꼬리 키다."""
+    갈림은 같은 월 × 제품 × Stack × `WF 구분` 에 맞대진 `CUSTOM` 이 둘 이상인 꼬리 키다 — 등록이
+    `Capa Code` 하나에 `CUSTOM` 하나만 받으므로 갈린 부품은 `Capa Code` 도 다르다."""
     core = _chip_key(제품정보="DEMO_P1")
     dummy = _chip_key(제품정보="DEMO_P2", **{"WF 구분": "DUMMY"})
     edge = _chip_key(제품정보="DEMO_P3", **{"WF 구분": "Dummy"})
-    split_a = _chip_key(제품정보="DEMO_P4", CUSTOM="DEMO_A", **{"WF 구분": "Top_Dummy"})
-    split_b = _chip_key(제품정보="DEMO_P4", CUSTOM="DEMO_B", **{"WF 구분": "Top_Dummy"})
+    split_a = _chip_key(
+        제품정보="DEMO_P4", CUSTOM="DEMO_A", **{"Capa Code": "DEMO_K1", "WF 구분": "Top_Dummy"}
+    )
+    split_b = _chip_key(
+        제품정보="DEMO_P4", CUSTOM="DEMO_B", **{"Capa Code": "DEMO_K2", "WF 구분": "Top_Dummy"}
+    )
+    # 같은 제품의 다른 계획 줄(Customer 만 다름)은 CUSTOM 이 같아 갈림이 아니다.
+    same = _chip_key(제품정보="DEMO_P1", Customer="DEMO_C2")
     odd = _chip_key(제품정보="DEMO_P5", **{"WF 구분": "DEMO_ODD"})
     near = _chip_key(제품정보="DEMO_P6")
     clash = _chip_key(제품정보="DEMO_P7")
@@ -1616,7 +1623,8 @@ def test_the_chip_tail_mix_counts_divisions_eds_ratio_and_custom_split() -> None
             (dummy, 2.5, 10.0, False),  # 꼬리 · EDS 0.8 → 목표 0.25, 비 0.25
             (edge, 2.6, 10.0, False),  # 꼬리 · 목표 0.25 의 ±0.1% 밖(0.26)
             (split_a, 5.0, 10.0, False),  # 꼬리 · CUSTOM 갈림
-            (split_b, 10.0, 10.0, False),  # 꼬리 아님 · 같은 줄의 다른 CUSTOM
+            (split_b, 10.0, 10.0, False),  # 꼬리 아님 · 같은 제품의 다른 부품(CUSTOM · Capa Code)
+            (same, 10.0, 10.0, False),  # 꼬리 아님 · core 와 같은 제품 · 같은 CUSTOM
             (odd, 1.0, 10.0, False),  # 꼬리 · 어휘 밖
             (near, 100.0, 100.5, False),  # 차이율 0.5% — 꼬리 아님
             (clash, 1.0, 10.0, True),  # 값 불일치 — 꼬리 아님
