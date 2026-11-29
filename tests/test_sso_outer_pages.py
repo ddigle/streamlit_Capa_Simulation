@@ -675,6 +675,27 @@ def test_the_setup_page_counts_each_variable_to_fix_once() -> None:
     assert html.escape(web.CONFIG_ISSUER_NOTE) in facts
 
 
+def test_a_cdep_server_without_client_id_stops_on_the_setup_page_naming_the_off_flag() -> None:
+    """C-DEP 표지가 선 서버에서 client id 가 비고 `CAPA_SSO=off` 가 없으면 꺼짐으로 열지 않고 설정
+    화면에 선다 — 「고칠 것」 이 client id 와 `CAPA_SSO` 의 까닭을 댄다. 표지는 사람이 넣는 칸이
+    아니라 환경변수 표에 줄이 없다."""
+    use_config({names.ENV_CDEP_CONTAINER: names.CDEP_CONTAINER_VALUE}, drop=[names.ENV_CLIENT_ID])
+
+    page = http(routes_app(), "GET", names.LOGIN_PATH)
+
+    assert page.status == 503
+    outer = admin_part(page).split("<details>", 1)[0]
+    assert outer.startswith("<p>통합인증 설정을 마치지 못했습니다 — 고칠 것 2개</p><ul>")
+    items = re.findall(r"<li>(.*?)</li>", outer)
+    assert [item.split(" — ", 1)[0] for item in items] == [names.ENV_CLIENT_ID, names.ENV_SSO]
+    assert "off" in items[1]
+    fold = admin_part(page).split("<details>", 1)[1]
+    flag = names.ENV_SSO.replace("_", "_<wbr>")
+    [row] = re.findall(rf"<tr><td><code>{re.escape(flag)}</code></td>(.*?)</tr>", fold)
+    assert row.startswith("<td>없음</td><td>") and "C-DEP" in row
+    assert "CDEP" not in fold
+
+
 def test_the_setup_page_puts_a_notice_beside_its_variable() -> None:
     """막지 않는 알림(서명 인증서 만료가 30일 안)은 Admin 「통합인증 점검」 표처럼 그 환경변수 줄의
     까닭 칸에 붙는다 — 이름은 그 줄에서 글자 그대로다."""
