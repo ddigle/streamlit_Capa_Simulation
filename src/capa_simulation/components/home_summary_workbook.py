@@ -346,6 +346,13 @@ class _Axis:
         cells += [XlsxCell(label, _header_style(left=True)) for label in self.labels]
         return cells
 
+    def head_rows(self, lead: Sequence[str]) -> list[Cells]:
+        """표 머리 — 과거 열이 있으면 띠(앞 칸은 머리 글 수만큼 비움)를 먼저, 그다음 머리 줄."""
+        band = self.band_row([None] * len(lead))
+        rows: list[Cells] = [] if band is None else [band]
+        rows.append(self.header_row(lead))
+        return rows
+
 
 def _header_style(*, left: bool) -> Style:
     return Style(
@@ -471,10 +478,7 @@ def _lob_summary_sheet(request: HomeSummaryRequest) -> Sheet:
     rows, heights = _top_rows(request, LOB_TITLE, first=True)
     axis = _Axis(request, FIRST_MONTH_COLUMN)
     labels = list(request.month_labels)
-    band = axis.band_row([None, None])
-    if band is not None:
-        rows.append(band)
-    rows.append(axis.header_row(["구분", ""]))
+    rows += axis.head_rows(["구분", ""])
     texts = lob_table_texts(
         lob.lob_summary,
         labels,
@@ -702,7 +706,7 @@ def _lob_summary_sheet(request: HomeSummaryRequest) -> Sheet:
     return Sheet(
         name=LOB_SHEET,
         rows=rows,
-        widths=_month_widths(LABEL_WIDTH, DETAIL_WIDTH, len(labels)),
+        widths=_month_widths(len(labels)),
         heights=heights,
         freeze=(0, FIRST_MONTH_COLUMN),
         charts=charts,
@@ -827,8 +831,8 @@ def _other_members(cell: ProductShareCell | None) -> str:
     return ", ".join(names)
 
 
-def _month_widths(label_width: float, detail_width: float, count: int) -> dict[int, float]:
-    widths = {LABEL_COLUMN: label_width, DETAIL_COLUMN: detail_width}
+def _month_widths(count: int) -> dict[int, float]:
+    widths = {LABEL_COLUMN: LABEL_WIDTH, DETAIL_COLUMN: DETAIL_WIDTH}
     widths.update({FIRST_MONTH_COLUMN + index: MONTH_WIDTH for index in range(count)})
     return widths
 
@@ -852,12 +856,7 @@ def _plan_detail_sheet(request: HomeSummaryRequest) -> Sheet:
     )
     rows, heights = _top_rows(request, PLAN_DETAIL_SHEET, first=False)
     axis = _Axis(request, len(dimensions))
-    band = axis.band_row([None] * len(dimensions))
-    if band is not None:
-        rows.append(band)
-    rows.append(
-        axis.header_row([DETAIL_DIMENSION_HEADERS.get(column, column) for column in dimensions])
-    )
+    rows += axis.head_rows([DETAIL_DIMENSION_HEADERS.get(column, column) for column in dimensions])
     raw = [
         ["" if pd.isna(value) else str(value) for value in detail[column]] for column in dimensions
     ]
@@ -932,10 +931,7 @@ def _key_process_sheet(request: HomeSummaryRequest) -> Sheet:
     labels = list(request.month_labels)
     rows, heights = _top_rows(request, request.key_process_title, first=False)
     axis = _Axis(request, FIRST_MONTH_COLUMN)
-    band = axis.band_row([None, None])
-    if band is not None:
-        rows.append(band)
-    rows.append(axis.header_row(["주요공정", ""]))
+    rows += axis.head_rows(["주요공정", ""])
     shown = key_process_rows(request.securement_rate, request.key_processes, labels)
     if not request.key_processes:
         rows.append(
@@ -972,7 +968,7 @@ def _key_process_sheet(request: HomeSummaryRequest) -> Sheet:
     return Sheet(
         name=KEY_PROCESS_SHEET,
         rows=rows,
-        widths=_month_widths(LABEL_WIDTH, DETAIL_WIDTH, len(labels)),
+        widths=_month_widths(len(labels)),
         heights=heights,
         freeze=(0, FIRST_MONTH_COLUMN),
     )
@@ -987,10 +983,7 @@ def _bottleneck_sheet(request: HomeSummaryRequest) -> Sheet:
     labels = list(request.month_labels)
     rows, heights = _top_rows(request, BOTTLENECK_TITLE, first=False)
     axis = _Axis(request, FIRST_MONTH_COLUMN)
-    band = axis.band_row([None, None])
-    if band is not None:
-        rows.append(band)
-    rows.append(axis.header_row(["B/N", ""]))
+    rows += axis.head_rows(["B/N", ""])
     details = request.bottleneck_details
     shown = details.loc[details["년월"].astype("string").isin(labels)]
     by_rank: dict[int, dict[str, pd.Series]] = {}
@@ -1039,7 +1032,7 @@ def _bottleneck_sheet(request: HomeSummaryRequest) -> Sheet:
     return Sheet(
         name=BOTTLENECK_SHEET,
         rows=rows,
-        widths=_month_widths(LABEL_WIDTH, DETAIL_WIDTH, len(labels)),
+        widths=_month_widths(len(labels)),
         heights=heights,
         freeze=(0, FIRST_MONTH_COLUMN),
     )
