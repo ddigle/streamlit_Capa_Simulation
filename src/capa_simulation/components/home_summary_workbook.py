@@ -24,11 +24,16 @@
 - **서식** — 밝은 테마 토큰(`theme.pinned_mode`): 판정 칸은 그 달 실효 기준의 상태색
   (`_capacity_color`), 연간 Total 열 · 과거 구간 열은 화면 면색(`_month_surface`), 과거 구간 열
   머리 위 띠 「과거 구간」, 계획 세부수량 제품 묶음 줄무늬.
-- **차트 자리** — 차트는 아직 얹지 않는다. `LOB 요약` 의 줄 자리 · 달 열(연간 Total 을 뺀)과 표
-  아래 빈 자리를 `LobChartRows` 로 돌려준다(`lob_summary_sheet`).
+- **차트** — `LOB 요약` 표 아래 「차트 자료(달만)」 칸 묶음(연간 Total 을 뺀 달만 이어 붙인
+  머리 · Density · B/N Capa · 제품별 수량 줄 — 칸은 표 칸 그대로)과 그 아래 겹치지 않는 차트 둘:
+  막대+꺾은선(달마다 B/N Capa 막대 + Density 선, 같은 억Gb 세로축 하나)과 100% 누적 막대(제품별
+  수량 — 계열 이름 = 제품, 「기타」 포함 · 합계 뺌). 연간 Total 이 낀 달 열은 이어지지 않아 차트는
+  표가 아니라 자료 칸을 가리킨다. 색은 토큰 — 막대 `STATUS_SECURE` · 선 `LINE`(계열마다 한 색이라
+  달마다 판정 색은 표의 확보율 줄 몫), 비중은 도넛 칸 색(`PRODUCT_SHARE_COLORS` · 「기타」
+  `PRODUCT_SHARE_OTHER`).
 
-순수 함수다 — Streamlit 을 import 하지 않고 세션 · 캐시를 읽지 않는다. 화면은 그 바이트를 조건
-키로 세션에 기억한다(`sheet_download.remembered_bytes`).
+순수 함수다 — Streamlit 을 import 하지 않고 세션 · 캐시를 읽지 않는다. 화면은 「요약 엑셀 만들기」
+를 누른 회차에 지은 바이트를 조건 키로 세션에 기억한다(`sheet_download.remembered_bytes`).
 """
 
 from __future__ import annotations
@@ -38,7 +43,7 @@ import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any, Final, NamedTuple, cast
+from typing import Any, Final, cast
 
 import pandas as pd
 
@@ -55,6 +60,7 @@ from capa_simulation.components.home_lob_figures import (
     CAPA_HOVER_SPEC,
     TOP5_WAFER_HOVER_SPEC,
     TOP5_WAFER_HOVER_UNIT,
+    _product_color,
     _share_amount,
     bottleneck_rate_deltas,
     lob_table_texts,
@@ -73,7 +79,16 @@ from capa_simulation.components.plan_comparison_dumbbell import (
 from capa_simulation.components.process_capa_workbook import screen_number
 from capa_simulation.components.process_labels import ProcessLabels
 from capa_simulation.design import theme, tokens
-from capa_simulation.io.xlsx_small import Edge, Sheet, Style, XlsxCell, workbook_bytes
+from capa_simulation.io.xlsx_small import (
+    CellRange,
+    Chart,
+    ChartSeries,
+    Edge,
+    Sheet,
+    Style,
+    XlsxCell,
+    workbook_bytes,
+)
 from capa_simulation.services.dashboard import DETAIL_DIMENSION_HEADERS
 from capa_simulation.services.product_parts import part_merged_columns
 from capa_simulation.services.product_share import ProductShareCell
@@ -87,17 +102,15 @@ __all__ = [
     "PLAN_DETAIL_SHEET",
     "SHEET_SCHEMA_VERSION",
     "HomeSummaryRequest",
-    "LobChartRows",
     "LobTables",
     "PlanDetailTables",
     "home_summary_file_name",
     "home_summary_sheets",
     "home_summary_workbook",
-    "lob_summary_sheet",
 ]
 
 # 시트 꼴 판 — 꼴을 바꾸면 올린다(세션에 기억한 통 키에 든다).
-SHEET_SCHEMA_VERSION: Final = 3
+SHEET_SCHEMA_VERSION: Final = 4
 LOB_SHEET: Final = "LOB 요약"
 PLAN_DETAIL_SHEET: Final = "계획 세부수량"
 KEY_PROCESS_SHEET: Final = "주요공정"
@@ -110,6 +123,16 @@ COMPARISON_TITLE: Final = "시나리오 비교 · 차이 큰 분류"
 FILE_PREFIX: Final = "Home_Summary"
 # 과거 구간 열 머리 위 띠 글.
 PAST_BAND_TEXT: Final = "과거 구간"
+# `LOB 요약` 줄 이름(값 표 · 생산계획 LOB 줄과 차트 자료 칸이 같다).
+DENSITY_LABEL: Final = "Density (억Gb)"
+CAPA_LABEL: Final = "B/N Capa (억Gb)"
+# 차트 — 표 아래 자료 칸 묶음 제목, 막대+꺾은선 제목 · 세로축 단위(B/N Capa · Density 둘 다 억Gb),
+# 차트 높이(줄 수)와 너비 하한(달 열 수 — 조회기간이 짧아도 이만큼은 넓다).
+CHART_DATA_TITLE: Final = "차트 자료(달만)"
+CAPA_CHART_TITLE: Final = "B/N Capa · Density"
+CAPA_UNIT: Final = "억Gb"
+CHART_ROWS: Final = 18
+CHART_MIN_MONTHS: Final = 6
 # 시나리오 비교 — 합계 칸 꼴(계획 세부수량 칸과 같은 「K」), 줄 아래 틀 글(덤벨 캡션과 같은 말)과
 # 차이가 없을 때의 한 줄.
 TOTAL_FORMAT: Final = '#,##0"K"'
@@ -198,23 +221,6 @@ class HomeSummaryRequest:
     comparison: bool
 
 
-class LobChartRows(NamedTuple):
-    """`LOB 요약` 시트의 차트 자리 — 줄 번호 · 열 번호는 0부터(`xlsx_small.CellRange` 꼴).
-
-    `month_columns` 는 연간 Total 열을 뺀 달 열이다(연간 Total 이 끼면 이어지지 않는다 — 차트
-    범위는 한 줄의 이어진 칸이라 그때는 해마다 나누거나 달만 모은 자료 칸을 따로 둔다).
-    `amount_rows` 는 제품별 수량 줄(합계 줄 · 「기타」 목록 줄 밖), `anchor_row` 는 표 아래 첫 빈
-    줄이다.
-    """
-
-    header_row: int
-    density_row: int
-    capa_row: int
-    amount_rows: tuple[int, ...]
-    month_columns: tuple[int, ...]
-    anchor_row: int
-
-
 def home_summary_file_name(start_month: int, end_month: int) -> str:
     """내려받는 파일 이름 — `Home_Summary_{첫 달 YYYYMM}_{끝 달 YYYYMM}.xlsx`(고침 꼬리는 부르는
     쪽)."""
@@ -230,7 +236,7 @@ def home_summary_sheets(request: HomeSummaryRequest) -> list[Sheet]:
     """구획마다 시트 한 장 — 색은 밝은 테마 토큰으로 못박는다."""
     with theme.pinned_mode("light"):
         sheets = [
-            lob_summary_sheet(request)[0],
+            _lob_summary_sheet(request),
             _plan_detail_sheet(request),
             _key_process_sheet(request),
             _bottleneck_sheet(request),
@@ -467,9 +473,9 @@ def _rate_cell(
 # ================================================================== LOB 요약
 
 
-def lob_summary_sheet(request: HomeSummaryRequest) -> tuple[Sheet, LobChartRows]:
-    """`LOB 요약` 시트와 그 차트 자리. 색은 지금 테마의 토큰이다 — `home_summary_sheets` 가 밝게로
-    못박고 부른다."""
+def _lob_summary_sheet(request: HomeSummaryRequest) -> Sheet:
+    """`LOB 요약` 시트 — 표 아래 「차트 자료(달만)」 와 차트 둘. 색은 지금 테마의 토큰이다 —
+    `home_summary_sheets` 가 밝게로 못박고 부른다."""
     lob = request.lob
     rows, heights = _top_rows(request, LOB_TITLE, first=True)
     axis = _Axis(request, FIRST_MONTH_COLUMN)
@@ -477,7 +483,6 @@ def lob_summary_sheet(request: HomeSummaryRequest) -> tuple[Sheet, LobChartRows]
     band = axis.band_row([None, None])
     if band is not None:
         rows.append(band)
-    header_row = len(rows)
     rows.append(axis.header_row(["구분", ""]))
     texts = lob_table_texts(
         lob.lob_summary,
@@ -529,9 +534,7 @@ def lob_summary_sheet(request: HomeSummaryRequest) -> tuple[Sheet, LobChartRows]
         rows.append(cells)
         return len(rows) - 1
 
-    density_row = text_row(
-        "Density (억Gb)", "", texts.density, raws=_lob_raws(lob, labels, "부하량")
-    )
+    density_row = text_row(DENSITY_LABEL, "", texts.density, raws=_lob_raws(lob, labels, "부하량"))
     for detail, values in (
         ("선행 B/O 증감", texts.density_advance),
         ("비교 GAP", texts.density_comparison),
@@ -581,7 +584,7 @@ def lob_summary_sheet(request: HomeSummaryRequest) -> tuple[Sheet, LobChartRows]
     if any(deltas.values()):
         text_row("", "선행 B/O 증감", [deltas.get(label, "") for label in labels])
     capa_row = hover_row(
-        "B/N Capa (억Gb)",
+        CAPA_LABEL,
         [by_label[label]["B/N Capa"] if label in by_label else None for label in labels],
         CAPA_HOVER_SPEC,
     )
@@ -623,7 +626,7 @@ def lob_summary_sheet(request: HomeSummaryRequest) -> tuple[Sheet, LobChartRows]
             TOP5_WAFER_HOVER_UNIT,
         )
         hover_row(
-            "B/N Capa (억Gb)",
+            CAPA_LABEL,
             [months[label]["B/N Capa"] if label in months else None for label in labels],
             CAPA_HOVER_SPEC,
         )
@@ -631,7 +634,8 @@ def lob_summary_sheet(request: HomeSummaryRequest) -> tuple[Sheet, LobChartRows]
     # 제품별 비중 · 수량 — 도넛 조각(범례 차례)의 비중(풍선 소수 첫째) · 수량(풍선 「K」 소수 첫째).
     cells_by_label = lob.product_share_cells
     basis = lob.product_share_basis
-    legend = [name for name, _ in product_share_legend(cells_by_label)]
+    legend_slots = product_share_legend(cells_by_label)
+    legend = [name for name, _ in legend_slots]
 
     def piece_row(
         label: str, name: str, index: int, write: Callable[[float], str], *, strong_top: bool
@@ -694,22 +698,100 @@ def lob_summary_sheet(request: HomeSummaryRequest) -> tuple[Sheet, LobChartRows]
                 for text, label in zip(members, labels, strict=True)
             ]
             rows.append(member_cells)
-    hooks = LobChartRows(
-        header_row=header_row,
+    charts = _lob_charts(
+        rows,
+        axis,
         density_row=density_row,
         capa_row=capa_row,
-        amount_rows=tuple(amount_rows),
-        month_columns=axis.month_columns(),
-        anchor_row=len(rows) + 1,
+        amount_rows=[
+            (row, name, slot) for row, (name, slot) in zip(amount_rows, legend_slots, strict=True)
+        ],
+        basis=basis,
     )
-    sheet = Sheet(
+    return Sheet(
         name=LOB_SHEET,
         rows=rows,
         widths=_month_widths(LABEL_WIDTH, DETAIL_WIDTH, len(labels)),
         heights=heights,
         freeze=(0, FIRST_MONTH_COLUMN),
+        charts=charts,
     )
-    return sheet, hooks
+
+
+def _lob_charts(
+    rows: list[Cells],
+    axis: _Axis,
+    *,
+    density_row: int,
+    capa_row: int,
+    amount_rows: Sequence[tuple[int, str, int | None]],
+    basis: str,
+) -> list[Chart]:
+    """표 아래에 「차트 자료(달만)」 칸 묶음을 더하고(`rows` 를 늘린다) 그 칸을 가리키는 차트 둘을
+    돌려준다. 자료 칸은 표 칸(값 · 숫자 꼴 · 면) 그대로를 연간 Total 열만 빼고 이어 붙인 것이다 —
+    차트 캐시가 곧 화면 값이다. 달이 없으면 차트가 없고, 제품 줄이 없으면 비중 차트가 없다."""
+    columns = axis.month_columns()
+    if not columns:
+        return []
+    months = [label for label in axis.labels if label not in axis.totals]
+    last = FIRST_MONTH_COLUMN + len(columns) - 1
+
+    def data_row(label: str, detail: str, source: int) -> int:
+        cells = _label_cells(label, detail)
+        table = rows[source]
+        cells += [table[column] if column < len(table) else None for column in columns]
+        rows.append(cells)
+        return len(rows) - 1
+
+    def span(row: int) -> CellRange:
+        return CellRange((row, FIRST_MONTH_COLUMN), (row, last))
+
+    rows.append([])
+    rows.append(
+        [XlsxCell(CHART_DATA_TITLE, Style(bold=True, size=SMALL_SIZE, color=_hex(tokens.TEXT)))]
+    )
+    header = len(rows)
+    head: Cells = [XlsxCell(text, _header_style(left=False)) for text in ("구분", "")]
+    head += [XlsxCell(label, _header_style(left=True)) for label in months]
+    rows.append(head)
+    density = data_row(DENSITY_LABEL, "", density_row)
+    capa = data_row(CAPA_LABEL, "", capa_row)
+    amounts = [
+        (data_row(f"제품별 수량 ({basis})" if index == 0 else "", name, row), slot)
+        for index, (row, name, slot) in enumerate(amount_rows)
+    ]
+    top = len(rows) + 1
+    right = max(last, FIRST_MONTH_COLUMN + CHART_MIN_MONTHS - 1)
+    charts = [
+        Chart(
+            kind="column_line",
+            categories=span(header),
+            series=[
+                ChartSeries(span(capa), name=(capa, 0), color=_hex(tokens.STATUS_SECURE)),
+                ChartSeries(span(density), name=(density, 0), color=_hex(tokens.LINE), line=True),
+            ],
+            top_left=(top, 0),
+            bottom_right=(top + CHART_ROWS - 1, right),
+            title=CAPA_CHART_TITLE,
+            y_title=CAPA_UNIT,
+        )
+    ]
+    if amounts:
+        below = top + CHART_ROWS + 1
+        charts.append(
+            Chart(
+                kind="percent_column",
+                categories=span(header),
+                series=[
+                    ChartSeries(span(row), name=(row, 1), color=_hex(_product_color(slot)))
+                    for row, slot in amounts
+                ],
+                top_left=(below, 0),
+                bottom_right=(below + CHART_ROWS - 1, right),
+                title=f"제품별 비중 ({basis})",
+            )
+        )
+    return charts
 
 
 def _lob_raws(

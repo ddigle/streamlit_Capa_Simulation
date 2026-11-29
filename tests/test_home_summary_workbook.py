@@ -23,7 +23,7 @@ from test_home_page import (
     _home_script,
     _open_settings,
 )
-from xlsx_read import ReadSheet, read_workbook
+from xlsx_read import ReadSheet, column_index, read_charts, read_workbook
 
 from capa_simulation.components.home_figure_common import _capacity_color
 from capa_simulation.components.home_lob_figures import (
@@ -53,7 +53,6 @@ from capa_simulation.components.home_summary_workbook import (
     home_summary_file_name,
     home_summary_sheets,
     home_summary_workbook,
-    lob_summary_sheet,
 )
 from capa_simulation.components.plan_comparison_dumbbell import plan_comparison_rows
 from capa_simulation.components.process_capa_workbook import screen_number
@@ -692,16 +691,130 @@ def test_the_comparison_sheet_is_the_dumbbell_rows_with_a_recheck_mark() -> None
     assert same.cells[(header + 1, 0)].value == "두 시나리오의 계획 물량이 같습니다."
 
 
-def test_chart_hooks_point_at_the_density_and_capa_rows() -> None:
-    """차트 자리 — Density · B/N Capa 줄, 제품별 수량 줄, 연간 Total 을 뺀 달 열, 표 아래 빈 줄."""
-    request = _request(month_labels=(*LABELS, "26년"), year_total_labels=("26년",))
+_RANGE = re.compile(
+    r"^'(?P<sheet>[^']+)'!\$(?P<left>[A-Z]+)\$(?P<top>\d+):\$(?P<right>[A-Z]+)\$(?P<bottom>\d+)$"
+)
+
+
+def _span(reference: str) -> tuple[str, int, int, int]:
+    """차트 범위 수식 → (시트, 줄, 첫 열, 끝 열) — 0부터, 한 줄 범위만."""
+    found = _RANGE.match(reference)
+    assert found is not None, reference
+    assert found["top"] == found["bottom"], reference
+    return (
+        found["sheet"],
+        int(found["top"]) - 1,
+        column_index(found["left"]),
+        column_index(found["right"]),
+    )
+
+
+def _cell_values(sheet: ReadSheet, row: int, first: int, last: int) -> list[object]:
+    return [
+        None if (cell := sheet.cells.get((row, column))) is None else cell.value
+        for column in range(first, last + 1)
+    ]
+
+
+def test_lob_charts_point_at_the_month_only_data_block() -> None:
+    """「LOB 요약」 차트 둘 — 막대+꺾은선(B/N Capa 막대 · Density 선, 세로축 하나)과 100% 누적
+    막대(제품별 수량, 계열 이름 = 제품). 연간 Total 이 달 사이에 끼어도 계열 · 항목은 표 아래
+    「차트 자료(달만)」 의 이어진 한 줄 범위를 가리키고, 캐시 값은 표(화면 값) 칸 그대로다. 두
+    차트는 자료 칸 아래에서 겹치지 않는다. 색은 토큰이다."""
+    labels = ("25.12", "25년", "26.01", "26.02", "26.03")
+    lob = _lob()
+    request = _request(
+        month_labels=labels,
+        year_total_labels=("25년",),
+        lob=LobTables(
+            lob_summary=lob.lob_summary,
+            bottleneck_capacity=lob.bottleneck_capacity,
+            monthly_top5=lob.monthly_top5,
+            year_totals={"25년": {"부하량": 11.5, "Wafer 부하량": 118_000.0}},
+            product_share_cells=lob.product_share_cells,
+            product_share_basis="Wafer",
+        ),
+    )
+    data = home_summary_workbook(request)
+    sheet = read_workbook(data)[LOB_SHEET]
+    charts = read_charts(data)
+    assert [len(found) for found in charts.values()] == [2, 0, 0, 0]
+    bars, shares = charts[LOB_SHEET]
+    # 표의 달 열(연간 Total 열 「25년」 = 3열은 뺀다)과 그 표 줄.
+    header = _row_of(sheet, 0, "구분")
+    assert sheet.cells[(header, 3)].value == "25년"
+    months = [2, 4, 5, 6]
+    density = _row_of(sheet, 0, "Density (억Gb)")
+    assert sheet.cells[(density, 3)].value == 11.5
+    capa = _row_of(sheet, 1, "B/N Capa (억Gb)")
+    title = _row_of(sheet, 0, "차트 자료(달만)")
+    assert title > _row_of(sheet, 1, "기타 구성")
+
+    assert [(shape, grouping) for shape, grouping, _ in bars.groups] == [
+        ("bar", "clustered"),
+        ("line", "standard"),
+    ]
+    assert [(item.shape, item.name) for item in bars.series] == [
+        ("bar", "B/N Capa (억Gb)"),
+        ("line", "Density (억Gb)"),
+    ]
     with theme.pinned_mode("light"):
-        sheet, hooks = lob_summary_sheet(request)
-    assert sheet.rows[hooks.density_row][0].value == "Density (억Gb)"  # type: ignore[union-attr]
-    assert sheet.rows[hooks.capa_row][1].value == "B/N Capa (억Gb)"  # type: ignore[union-attr]
-    assert [sheet.rows[row][1].value for row in hooks.amount_rows] == ["DEMO_A", "기타"]  # type: ignore[union-attr]
-    assert hooks.month_columns == (2, 3, 4, 5)
-    assert hooks.anchor_row == len(sheet.rows) + 1
+        assert [item.color for item in bars.series] == [
+            tokens.STATUS_SECURE.lstrip("#").upper(),
+            tokens.LINE.lstrip("#").upper(),
+        ]
+        assert [item.color for item in shares.series] == [
+            tokens.PRODUCT_SHARE_COLORS[0].lstrip("#").upper(),
+            tokens.PRODUCT_SHARE_OTHER.lstrip("#").upper(),
+        ]
+    assert bars.title == "B/N Capa · Density"
+    assert bars.y_title == "억Gb"
+    assert [shape for shape, _, _ in shares.groups] == ["bar"]
+    assert shares.groups[0][1] == "percentStacked"
+    assert [item.name for item in shares.series] == ["DEMO_A", "기타"]
+
+    for chart, sources in ((bars, [capa, density]), (shares, None)):
+        for index, item in enumerate(chart.series):
+            name, row, first, last = _span(item.values_ref)
+            assert name == LOB_SHEET
+            # 이어진 달만 — 첫 달 열부터 달 수만큼(연간 Total 열이 끼지 않는다).
+            assert (first, last) == (2, 2 + len(months) - 1)
+            assert row > title
+            assert _span(item.categories_ref) == (LOB_SHEET, title + 1, 2, 5)
+            assert item.categories == ["25.12", "26.01", "26.02", "26.03"]
+            # 캐시 = 자료 칸 = 표 칸(화면 값).
+            assert item.values == _cell_values(sheet, row, first, last)
+            if sources is not None:
+                table = [sheet.cells.get((sources[index], column)) for column in months]
+                assert item.values == [None if cell is None else cell.value for cell in table]
+    amount = _row_of(sheet, 1, "DEMO_A", start=_row_of(sheet, 1, "DEMO_A") + 1)
+    assert shares.series[0].values == [
+        None if (cell := sheet.cells.get((amount, column))) is None else cell.value
+        for column in months
+    ]
+    assert shares.series[0].values[1] == 90.3
+
+    (bars_top, _), (bars_bottom, _) = bars.anchor
+    (shares_top, _), _ = shares.anchor
+    last_row = max(row for row, _ in sheet.cells)
+    assert last_row < bars_top < bars_bottom <= shares_top
+
+
+def test_the_charts_need_months_and_products() -> None:
+    """제품 줄이 없으면 비중 차트가 없다 — 막대+꺾은선 하나만."""
+    lob = _lob()
+    request = _request(
+        lob=LobTables(
+            lob_summary=lob.lob_summary,
+            bottleneck_capacity=lob.bottleneck_capacity,
+            monthly_top5=lob.monthly_top5,
+            year_totals={},
+            product_share_cells={},
+            product_share_basis="Wafer",
+        )
+    )
+    charts = read_charts(home_summary_workbook(request))[LOB_SHEET]
+    assert [chart.groups[0][1] for chart in charts] == ["clustered"]
 
 
 def test_the_file_name_spans_the_first_and_last_month() -> None:
