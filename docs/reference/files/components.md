@@ -2889,9 +2889,9 @@
   화면 글(`,.nf` · `.n%`)이 적는 값의 숫자 셀 + 같은 글로 보이는 숫자 꼴(0 · 빈 값은 빈 칸), 서식은 밝은 테마 토큰(머리 띠 ·
   최상위 묶음 줄무늬 · 굵은 경계선, 판정 칠 없음), 열 너비는 화면 px, 머리 줄 · 분류 열 고정. 칸 서식은 시트마다 한 번 지어 돌려쓴다(2,660행 × 21칸 합성 표 약 0.3초 — 샘플
   관측). Streamlit 을 import 하지 않는다(`tests/test_monthly_table_workbook.py` 가 화면 표의 Figure 인자와 견준다).
-- `src/capa_simulation/components/sheet_download.py` — 「시트 엑셀」 의 화면 쪽 공용 몫: 통을 조건 키로 세션 칸에 몇 벌
-  기억하고(`remembered_bytes` — 시트 엑셀 쓰는 화면 · 산출 결과 CSV 가 같이 쓴다, 칸 이름이 따로), 시트 맨
-  위 시나리오(머리 띠 위 줄 `header_lines`) · 조회기간 · 공정 거름 글을 짓는다(세션만 읽는다).
+- `src/capa_simulation/components/sheet_download.py` — 「시트 엑셀」 의 화면 쪽 공용 몫: 통을 조건 키로 세션에 몇 벌
+  기억하고(`remembered_bytes` — 화면 · 산출 결과 CSV 마다 칸이 따로, 꺼내기만 `latest_remembered_bytes`), 시트 맨 위
+  시나리오(머리 띠 위 줄 `header_lines`) · 조회기간 · 공정 거름 글을 짓는다(세션만 읽는다).
 - `src/capa_simulation/components/process_capa_workbook.py` — `공정 Capa 상세` 「시트 엑셀」. 결합 캔버스의 행 모델을 칸
   하나하나 엑셀 칸으로 옮긴다(행 모델 → 시트 한 장 `month_rows_sheet` 는 같은 월 시트 엔진을 쓰는 Static 대비 일정 시트 엑셀도 쓴다 —
   머리 칸이 비면 엔진처럼 달 이름)(판정 · 칠 · 띠를 다시 셈하지 않는다). 색은 밝은 테마 토큰(`theme.pinned_mode`), 부족 달 띠는
@@ -2899,10 +2899,10 @@
   보이는 글이 화면과 같다), 두 줄 칸(엔진 `Cell.sub` — 공정 Capa 상세 다섯 구획에는 없다)은 딸린 줄 「└ 둘째 줄」, ④ ·
   ⑤ 는 글(`track_texts` — ⑤ 「└ 모듈명」 줄은 한 칸 들임), 둘째 시트는 호기 CSV 표다(④ 보기로 거르지 않는다).
   Streamlit 을 import 하지 않는다(`tests/test_process_capa_workbook.py` 가 그림 칸 글 · 색과 견준다).
-- `src/capa_simulation/components/home_summary_workbook.py` — HOME 요약 엑셀. 페이지가 그림 묶음과 같은 프레임
-  함수로 지은 표(`LobTables` · `PlanDetailTables` 등)를 구획마다 시트로 편다 — 칸 값은 그림과 같은 글 함수(`lob_table_texts` ·
-  `plan_detail_month_cells` · 풍선 글)를 `screen_number` 로 되읽은 숫자, GAP 이면 `시나리오 비교`(`plan_comparison_rows`). 차트
-  자리는 `LobChartRows`. Streamlit 을 import 하지 않는다.
+- `src/capa_simulation/components/home_summary_workbook.py` — HOME 요약 엑셀. 그림 묶음과 같은 프레임 함수로 지은
+  표(`LobTables` · `PlanDetailTables` 등)를 구획마다 시트로 편다 — 칸 값은 그림과 같은 글 · 꼴(`lob_table_texts` ·
+  `plan_detail_month_cells` · 풍선 글 · 꼴 상수)로 반올림한 숫자, GAP 이면 `시나리오 비교`(`plan_comparison_rows`). 틀 고정은
+  구분 열만, 차트 자리는 `LobChartRows`. Streamlit 없음.
 - `src/capa_simulation/components/process_capa_view.py` — `공정 Capa 상세` 의 「본문 프래그먼트」
   (`render_process_detail_view`)와 KPI·정리 줄. `ProcessDetailView` 하나를 받아 지금 보는 달에 닿는 것만 그린다. 표 도구 줄
   오른쪽 끝에 호기 CSV(`ProcessDetailView.units_csv`, 설비 일정이 설 때만)와 「시트 엑셀」(늘)이 서고, 정리 줄은 값 표지와 필요 단축 일정
