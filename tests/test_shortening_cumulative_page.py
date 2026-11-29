@@ -17,7 +17,6 @@ from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
-from xml.etree import ElementTree
 
 import duckdb
 import pandas as pd
@@ -29,6 +28,7 @@ from test_required_shortening_tab import _csv, _database, _html, _run, _run_stat
 from test_shortening_progress_tab import _name_input as _baseline_name
 from test_shortening_progress_tab import _progress_cards, _saved_database
 from test_shortening_progress_tab import _save_button as _baseline_save
+from xlsx_read import read_workbook
 
 import capa_simulation.components.edit_file_tail as edit_file_tail
 import capa_simulation.components.required_shortening_panel as required_shortening_panel
@@ -58,6 +58,7 @@ from capa_simulation.components.shortening_cumulative import (
 from capa_simulation.components.shortening_progress_panel import SHORTENING_COMPARE_KEY
 from capa_simulation.components.shortening_report_workbook import SNAPSHOT_UNREAD_MARK
 from capa_simulation.components.shortening_source import SHORTENING_BASIS_KEY
+from capa_simulation.io.xlsx_small import column_letter
 from capa_simulation.persistence.equipment_cache import clear_equipment_repository
 from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
 from capa_simulation.services.required_shortening import KIND_SHORTENED
@@ -538,33 +539,19 @@ def _report(app: AppTest) -> tuple[str, list[str], str]:
     return str(captured["file_name"]), re.findall(r'<sheet name="([^"]+)"', workbook), strings
 
 
-_SHEET_NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-
-
 def _week_row(app: AppTest, week: ProgressWeek) -> dict[str, object]:
     """잡아 둔 「진척 보고」 「누적 진척」 시트에서 주차 칸(A)이 `week` 인 줄 — 칸 단위로 푼 (열
     글자 → 값). 빈 칸은 없다(숫자는 정수)."""
     data = app.session_state["captured_downloads"][REPORT_XLSX_KEY]["data"]
-    with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        shared = [
-            "".join(item.itertext())
-            for item in ElementTree.fromstring(archive.read("xl/sharedStrings.xml")).findall(
-                "m:si", _SHEET_NS
+    sheet = read_workbook(data)["누적 진척"]
+    lines: dict[int, dict[str, object]] = {}
+    for (row, column), cell in sorted(sheet.cells.items()):
+        cells = lines.setdefault(row, {})
+        if cell.value is not None:
+            cells[column_letter(column)] = (
+                cell.value if isinstance(cell.value, str) else int(cell.value)
             )
-        ]
-        sheet = ElementTree.fromstring(archive.read("xl/worksheets/sheet1.xml"))
-    lines = []
-    for row in sheet.findall("m:sheetData/m:row", _SHEET_NS):
-        cells: dict[str, object] = {}
-        for cell in row.findall("m:c", _SHEET_NS):
-            value = cell.find("m:v", _SHEET_NS)
-            if value is None or value.text is None:
-                continue
-            column = re.sub(r"\d", "", str(cell.get("r")))
-            text = value.text
-            cells[column] = shared[int(text)] if cell.get("t") == "s" else int(float(text))
-        lines.append(cells)
-    (line,) = [cells for cells in lines if cells.get("A") == week.label]
+    (line,) = [cells for cells in lines.values() if cells.get("A") == week.label]
     return line
 
 
