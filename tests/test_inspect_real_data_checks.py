@@ -2650,7 +2650,8 @@ def test_the_info_lines_follow_their_blocks_and_move_with_the_planted_shapes(
 def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
     """칸마다 제 수를 싣는다(모든 수가 서로 달라 칸끼리 바뀌면 잡는다). 줄 안 식은 스스로 서고 한
     항을 바꾸면 잡힌다. 확인 코드까지 90 자 안 — 8-2Z · 8-4m 은 네 자리, 8-2P2 는 다섯 자리,
-    8-2C3 은 세 자리 키 · 이름 다섯 + 그밖까지 잰다(그보다 크면 넘칠 수 있다)."""
+    8-2C3 은 무리 여덟이 다 있을 때 네 자리 키 · 가장 긴 이름 셋 + 외 + 그밖까지 잰다(이름은
+    셋까지만 서고 나머지는 `외` 로 모이므로 무리 수는 줄 길이를 바꾸지 않는다)."""
     split = ZeroLegacySplit(
         keys=1_234,
         share=0.1234,
@@ -2682,7 +2683,7 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
     assert checks.check_transcript(lines) == []
     assert _uncoded(lines) == [
         "- 8-2Z 키 1,234 · 몫 12.34% · L 11/22/33 · W 66/77/88",
-        "- 8-2C3 밖 395 = Buffer 12 + Core 340 + Dummy 8 + Top_Dummy 30 + 그밖 5",
+        "- 8-2C3 밖 395 = Core 340 + Top_Dummy 30 + Buffer 12 + 외 8 + 그밖 5",
         "- 8-2C4 EDS비 31/395 · CUSTOM뺌 378/395",
         "- 8-2P2 공정빈 4,321 · 생산 123 2.85% · N 100 · 빈칸 20 · 다른표기 3",
         "- 8-4m 묶음 57 · 어긋남 6 = 작음 4 + 큼 2 · 빈칸 1",
@@ -2700,6 +2701,38 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
             if line.startswith("- 8-")
         ]
     ) == ["- 8-2C3 밖 0 = 그밖 0", "- 8-2C4 EDS비 -/0 · CUSTOM뺌 0/0"]
+    # 이름이 셋 이하면 `외` 가 없고, 같은 수는 어휘 차례로 선다.
+    three = replace(mix, tail=18, divisions=(("Buffer", 6), ("Core", 6), ("Top_Dummy", 6)), other=0)
+    assert _uncoded(
+        [
+            line
+            for line in checks.summary_lines(checks.chip_mix_notes(three))
+            if line.startswith("- 8-2C3 ")
+        ]
+    ) == ["- 8-2C3 밖 18 = Buffer 6 + Core 6 + Top_Dummy 6"]
+
+    # 8-2C3 최악 꼴 — 계약 어휘 · Top_Dummy 여덟이 다 있고 가장 긴 이름 셋이 위에 서며, 밖 · 셋 ·
+    # 외 · 그밖이 모두 네 자리다(식도 선다).
+    every = (*checks.DECLARED_DIVISIONS, TOP_DUMMY_DIVISION)
+    longest = {TOP_DUMMY_DIVISION: 1_999, "Buffer": 1_998, "Master": 1_997}
+    assert {len(name) for name in longest} == {len(name) for name in sorted(every, key=len)[-3:]}
+    widest_mix = replace(
+        mix,
+        tail=9_999,
+        divisions=tuple((name, longest.get(name, 400)) for name in every),
+        other=2_005,
+        eds_ratio=999,
+    )
+    widest = [
+        line
+        for line in checks.summary_lines(checks.chip_mix_notes(widest_mix))
+        if line.startswith("- 8-2C3 ")
+    ]
+    assert _uncoded(widest) == [
+        "- 8-2C3 밖 9,999 = Top_Dummy 1,999 + Buffer 1,998 + Master 1,997 + 외 2,000 + 그밖 2,005"
+    ]
+    assert checks.check_transcript(widest) == []
+    assert checks.check_transcript([widest[0].replace("외 2,000", "외 2,001", 1)]) != []
 
     wide = [
         checks.zero_legacy_note(
@@ -2711,17 +2744,7 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
                 wf=tuple((state, 9_999) for state, _ in split.wf),
             )
         ),
-        *checks.chip_mix_notes(
-            replace(
-                mix,
-                tail=999,
-                divisions=tuple(
-                    (name, 999) for name in ("Buffer", "Core", "Top", "Dummy", "Top_Dummy")
-                ),
-                other=999,
-                eds_ratio=999,
-            )
-        ),
+        *checks.chip_mix_notes(widest_mix),
         checks.blank_process_note(
             BlankProcessVolume(
                 rows=99_999,
@@ -2735,9 +2758,17 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
     ]
     coded = [line for line in checks.summary_lines(wide) if line.startswith("- 8-")]
     assert len(coded) == 5 and max(len(line) for line in coded) <= 90, coded
-    # 무리 이름은 계약 어휘 전부 · Top_Dummy 를 실어도 런북 5장 자가 점검 그물에 걸리지 않는다.
-    every = (*checks.DECLARED_DIVISIONS, TOP_DUMMY_DIVISION)
-    named = checks.chip_mix_notes(replace(mix, divisions=tuple((name, 1) for name in every)))
+    # 무리 이름은 계약 어휘 전부 · Top_Dummy 를 실어도 런북 5장 자가 점검 그물에 걸리지 않는다 — 한
+    # 줄에 셋까지 서므로 셋씩 나눠 모든 이름이 한 번은 찍히게 한다.
+    size = checks.CHIP_MIX_SUMMARY_NAMES
+    named = [
+        line
+        for start in range(0, len(every), size)
+        for line in checks.chip_mix_notes(
+            replace(mix, divisions=tuple((name, 1) for name in every[start : start + size]))
+        )
+    ]
+    assert all(any(name in line.split() for line in named) for name in every), named
     pattern = _self_check_pattern()
     assert not any(pattern.search(line) for line in [*coded, *named]), named
 

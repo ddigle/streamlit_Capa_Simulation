@@ -2979,12 +2979,21 @@ def _chip_shape_section(
 # `CUSTOM` 이 갈린 키를 뺀 수다. 한 줄이면 확인 코드까지 90 자를 넘어 두 줄(`8-2C3` 무리 식 ·
 # `8-2C4` 나머지). 판정 없음.
 
+# 요약 `8-2C3` 에 이름째 싣는 `WF 구분` 무리 수 — 넷째부터는 `외` 한 항에 키 수만 모은다(이름은
+# 본문). 무리가 몇 개든 줄 길이가 정해진다.
+CHIP_MIX_SUMMARY_NAMES: Final = 3
+
 
 def chip_mix_notes(mix: ChipTailMix) -> list[str]:
-    """요약 `8-2C3` · `8-2C4` 두 줄 — `밖 n = <WF 구분> a + … + 그밖 o` · `EDS비 e/n ·
-    CUSTOM뺌 m/n`. 확인 코드까지 90 자 안인 것은 시험이 잰 범위(키 세 자리 · 이름 다섯 +
-    그밖)까지다."""
-    terms = [f"{name} {count:,}" for name, count in mix.divisions]
+    """요약 `8-2C3` · `8-2C4` 두 줄 — `밖 n = <WF 구분> a + <WF 구분> b + <WF 구분> c + 외 r +
+    그밖 o` · `EDS비 e/n · CUSTOM뺌 m/n`. 이름은 키 많은 차례로 셋까지(같으면 어휘 차례), 넷째부터는
+    `외` 에 키 수만 모아 식이 그대로 선다. 확인 코드까지 90 자 안인 것은 시험이 잰 범위(키 네 자리 ·
+    가장 긴 이름 셋 + 외 + 그밖)까지다."""
+    ranked = sorted(mix.divisions, key=lambda item: -item[1])
+    terms = [f"{name} {count:,}" for name, count in ranked[:CHIP_MIX_SUMMARY_NAMES]]
+    folded = ranked[CHIP_MIX_SUMMARY_NAMES:]
+    if folded:
+        terms.append(f"외 {sum(count for _name, count in folded):,}")
     if mix.other or not terms:
         terms.append(f"그밖 {mix.other:,}")
     eds = "-" if mix.eds_ratio is None else f"{mix.eds_ratio:,}"
