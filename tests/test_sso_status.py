@@ -89,7 +89,9 @@ def test_off_in_production_warns_and_lists_what_would_block() -> None:
     assert active_state(AppTest.from_string(SCRIPT).run(), "AD-02") is None, "펼침은 내지 않는다"
     note = active_state(app, "AD-02")
     assert note is not None
-    assert note["full"] == alerts.plain_text(sso_status.OFF_IN_PRODUCTION_WARNING)
+    assert note["full"] == alerts.plain_text(
+        f"{sso_status.OFF_IN_PRODUCTION_CONCLUSION} {sso_status.OFF_IN_PRODUCTION_HELP}"
+    )
     # 펼침의 결론은 값 한 줄이고 하는 법은 풍선 · 알림 전문이 말한다(설계 규칙 UI-TXT-01).
     (conclusion,) = [c for c in app.caption if sso_status.OFF_IN_PRODUCTION_CONCLUSION in c.value]
     assert conclusion.proto.help == sso_status.OFF_IN_PRODUCTION_HELP

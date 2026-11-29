@@ -152,7 +152,6 @@ OFF_IN_PRODUCTION_CONCLUSION = (
 OFF_IN_PRODUCTION_HELP = (
     f"포털 승인 메일의 Client ID 를 환경변수(`{names.ENV_CLIENT_ID}`)에 넣으면 켜집니다."
 )
-OFF_IN_PRODUCTION_WARNING = f"{OFF_IN_PRODUCTION_CONCLUSION} {OFF_IN_PRODUCTION_HELP}"
 # `CAPA_SSO=off` 로 꺼진 서버의 까닭 낱말과 켜는 법(`off_in_production_help`) — C-DEP 에서 꺼지는
 # 길은 그 칸뿐이라 client id 가 이미 있으면 그것을 넣으라고 하지 않는다.
 SWITCHED_OFF_FLAG = f"{names.ENV_SSO}=off"
