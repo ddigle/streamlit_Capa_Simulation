@@ -23,6 +23,7 @@ from sso_support import (
     expiring_signing,
     id_token_claims,
     make_id_token,
+    sso_environ,
     sso_secret,
     use_config,
 )
@@ -30,7 +31,7 @@ from starlette.applications import Starlette
 
 from capa_simulation.audit import read as audit_read
 from capa_simulation.auth import names, page_frame, runtime, web
-from capa_simulation.auth.config import SsoConfig
+from capa_simulation.auth.config import SsoConfig, load_config
 from capa_simulation.auth.gate import SsoGate
 from capa_simulation.auth.server import sso_routes
 from capa_simulation.auth.tokens import STATE_TTL, issue_state
@@ -677,8 +678,8 @@ def test_the_setup_page_counts_each_variable_to_fix_once() -> None:
 
 def test_a_cdep_server_without_client_id_stops_on_the_setup_page_naming_the_off_flag() -> None:
     """C-DEP 표지가 선 서버에서 client id 가 비고 `CAPA_SSO=off` 가 없으면 꺼짐으로 열지 않고 설정
-    화면에 선다 — 「고칠 것」 이 client id 와 `CAPA_SSO` 의 까닭을 댄다. 표지는 사람이 넣는 칸이
-    아니라 환경변수 표에 줄이 없다."""
+    화면에 선다 — 「고칠 것」 맨 앞이 `CAPA_SSO` 의 까닭(왜 막혔나)이고 그 아래가 client id 다.
+    표지는 사람이 넣는 칸이 아니라 환경변수 표에 줄이 없다."""
     use_config({names.ENV_CDEP_CONTAINER: names.CDEP_CONTAINER_VALUE}, drop=[names.ENV_CLIENT_ID])
 
     page = http(routes_app(), "GET", names.LOGIN_PATH)
@@ -687,13 +688,65 @@ def test_a_cdep_server_without_client_id_stops_on_the_setup_page_naming_the_off_
     outer = admin_part(page).split("<details>", 1)[0]
     assert outer.startswith("<p>통합인증 설정을 마치지 못했습니다 — 고칠 것 2개</p><ul>")
     items = re.findall(r"<li>(.*?)</li>", outer)
-    assert [item.split(" — ", 1)[0] for item in items] == [names.ENV_CLIENT_ID, names.ENV_SSO]
-    assert "off" in items[1]
+    assert [item.split(" — ", 1)[0] for item in items] == [names.ENV_SSO, names.ENV_CLIENT_ID]
+    assert "off" in items[0]
     fold = admin_part(page).split("<details>", 1)[1]
     flag = names.ENV_SSO.replace("_", "_<wbr>")
     [row] = re.findall(rf"<tr><td><code>{re.escape(flag)}</code></td>(.*?)</tr>", fold)
     assert row.startswith("<td>없음</td><td>") and "C-DEP" in row
     assert "CDEP" not in fold
+
+
+def _fix_heads(lines: list[str]) -> list[str]:
+    """「고칠 것」 줄의 머리 — 환경변수 이름(개발자 목록 카드 글은 그 변수 이름으로 센다)."""
+    return [
+        names.ENV_ACCESS_ADMINS if line == web.CONFIG_ADMINS_TEXT else line.split(" — ", 1)[0]
+        for line in lines
+    ]
+
+
+def test_the_cdep_off_reason_leads_the_fixes_and_the_rest_keep_the_table_order() -> None:
+    """빈 C-DEP 표(client id · 이슈어 · 서명 인증서 · 개발자 목록이 빔)에서도 까닭 줄이 맨 앞이고,
+    개발자 목록 카드 글이 그다음, 나머지는 환경변수 표 차례 그대로다 — 까닭 줄 하나만 옮긴다."""
+    cfg = load_config(
+        sso_environ(
+            {names.ENV_CDEP_CONTAINER: names.CDEP_CONTAINER_VALUE},
+            drop=[
+                names.ENV_CLIENT_ID,
+                names.ENV_ISSUER,
+                names.ENV_SIGNING_CERT,
+                names.ENV_ACCESS_ADMINS,
+                names.ENV_ACCESS_USERS,
+            ],
+        )
+    )
+
+    lines = web.config_fixes(cfg)
+
+    assert lines[0] == f"{names.ENV_SSO} — C-DEP 서버인데 client id 도 off 도 없음"
+    assert lines[1] == web.CONFIG_ADMINS_TEXT
+    rest = _fix_heads(lines[2:])
+    assert rest[:3] == [names.ENV_CLIENT_ID, names.ENV_ISSUER, names.ENV_SIGNING_CERT]
+    order = {name: index for index, name in enumerate(names.SSO_ENVIRONMENT)}
+    places = [order.get(head, len(order)) for head in rest]
+    assert places == sorted(places)
+    assert names.ENV_SSO not in rest and names.ENV_ACCESS_ADMINS not in rest
+
+
+def test_an_unknown_flag_on_a_cdep_server_keeps_its_table_place() -> None:
+    """`CAPA_SSO` 줄이 모르는 값의 까닭이면 C-DEP 까닭 줄이 아니라 앞으로 옮기지 않는다 — 환경변수
+    표 차례 그대로 client id 뒤다."""
+    cfg = load_config(
+        sso_environ(
+            {names.ENV_CDEP_CONTAINER: names.CDEP_CONTAINER_VALUE, names.ENV_SSO: "yes"},
+            drop=[names.ENV_CLIENT_ID],
+        )
+    )
+
+    lines = web.config_fixes(cfg)
+
+    assert _fix_heads(lines) == [names.ENV_CLIENT_ID, names.ENV_SSO]
+    assert "C-DEP" not in lines[1]
 
 
 def test_the_setup_page_puts_a_notice_beside_its_variable() -> None:

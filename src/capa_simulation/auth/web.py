@@ -71,7 +71,13 @@ from starlette.responses import HTMLResponse, PlainTextResponse, RedirectRespons
 
 from capa_simulation import settings
 from capa_simulation.auth import access_store, grade_store, names, page_frame, runtime
-from capa_simulation.auth.config import SsoConfig, SsoMode, SsoProblem, url_origin
+from capa_simulation.auth.config import (
+    CDEP_OFF_UNSTATED,
+    SsoConfig,
+    SsoMode,
+    SsoProblem,
+    url_origin,
+)
 from capa_simulation.auth.identity import Identity, identity_from_cookies
 from capa_simulation.auth.page_frame import Form, Frame, Link
 from capa_simulation.auth.tokens import (
@@ -783,19 +789,26 @@ def _env_table(cfg: SsoConfig) -> page_frame.Table:
 
 
 def config_fixes(cfg: SsoConfig) -> list[str]:
-    """「고칠 것」 줄 — 문제가 있는 환경변수마다 한 줄(이름 — 까닭). 개발자 목록이 비었거나 읽을
-    계정이 없으면 그 줄을 카드 글로 맨 앞에 둔다(첫 배포에서 가장 흔한 실수 — 보드 카드
-    p2-config)."""
+    """「고칠 것」 줄 — 문제가 있는 환경변수마다 한 줄(이름 — 까닭), 차례는 환경변수 표 차례다.
+    C-DEP 서버인데 client id 도 off 도 없어 막힌 까닭 줄(`CAPA_SSO`)은 맨 앞에 둔다 — 왜 막혔는지를
+    먼저 읽고 빠진 값은 그 아래에서 본다. 개발자 목록이 비었거나 읽을 계정이 없으면 그 줄을 카드
+    글로 그다음(까닭 줄이 없으면 맨 앞)에 둔다(첫 배포에서 가장 흔한 실수 — 보드 카드 p2-config)."""
     grouped: dict[str, list[SsoProblem]] = {}
     for problem in cfg.problems:
         grouped.setdefault(problem.env, []).append(problem)
+    cause: list[str] = []
+    admins: list[str] = []
     lines: list[str] = []
     for env, found in grouped.items():
         if env == names.ENV_ACCESS_ADMINS:
-            lines.insert(0, CONFIG_ADMINS_TEXT)
+            admins.append(CONFIG_ADMINS_TEXT)
             continue
-        lines.append(f"{env} — {' · '.join(problem.reason for problem in found)}")
-    return lines
+        line = f"{env} — {' · '.join(problem.reason for problem in found)}"
+        if any(problem.code == CDEP_OFF_UNSTATED for problem in found):
+            cause.append(line)
+        else:
+            lines.append(line)
+    return [*cause, *admins, *lines]
 
 
 def _issuer_candidate(cfg: SsoConfig) -> str:

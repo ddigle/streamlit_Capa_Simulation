@@ -104,6 +104,10 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _PEM_BEGIN = "-----BEGIN CERTIFICATE-----"
 _PEM_END = "-----END CERTIFICATE-----"
 
+# C-DEP 표지가 선 서버에서 client id 도 `CAPA_SSO=off` 도 없을 때의 까닭 코드 — 설정 화면
+# 「고칠 것」 이 이 줄을 맨 앞에 둔다(`auth/web.config_fixes`).
+CDEP_OFF_UNSTATED = "cdep_off_unstated"
+
 # 문제 까닭(사람 말). 코드는 로그 · 시험이 본다.
 REASONS: Mapping[str, str] = types.MappingProxyType(
     {
@@ -134,7 +138,7 @@ REASONS: Mapping[str, str] = types.MappingProxyType(
             f"세션 시간({names.ENV_SESSION_HOURS}) 이상 {SESSION_MAX_HOURS_LIMIT} 이하가 아님"
         ),
         "unknown_value": "auto · required · off 가 아님",
-        "cdep_off_unstated": "C-DEP 서버인데 client id 도 off 도 없음",
+        CDEP_OFF_UNSTATED: "C-DEP 서버인데 client id 도 off 도 없음",
         "unknown_app_env": "모르는 값이라 운영(prod)으로 봄",
         "no_openid": "openid 가 없음",
         "bad_claim_name": "클레임 이름 꼴이 아님(빈칸 없는 ASCII 200자)",
@@ -860,7 +864,7 @@ def load_config(environ: Mapping[str, str], *, now: datetime | None = None) -> S
         if flag_problem is not None:
             problems.append(flag_problem)
         elif on_cdep and not locked and not client_id:
-            problems.append(SsoProblem(names.ENV_SSO, "cdep_off_unstated"))
+            problems.append(SsoProblem(names.ENV_SSO, CDEP_OFF_UNSTATED))
         if client_problem is not None:
             problems.append(client_problem)
         if not client_id:
