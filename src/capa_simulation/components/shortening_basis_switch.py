@@ -34,7 +34,6 @@ from capa_simulation.services.static_qual_schedule import (
 __all__ = [
     "BASIS_SWITCH_HELP",
     "BASIS_SWITCH_LABEL",
-    "other_basis",
     "other_mark_label",
     "render_basis_switch",
     "supply_label",
@@ -59,11 +58,6 @@ _OTHER_MARK_LABELS: Final = {
 def supply_label(basis: str) -> str:
     """기준 값 글의 앞머리 — 단축 전 가용이 무엇인가(Q02 (가))."""
     return _SUPPLY_LABELS.get(basis, _SUPPLY_LABELS[BASIS_MASTER])
-
-
-def other_basis(basis: str) -> str:
-    """고르지 않은 기준 — 호기 줄의 흐린 표지가 그 일정이다."""
-    return BASIS_MASTER if basis == BASIS_STATIC else BASIS_STATIC
 
 
 def other_mark_label(basis: str) -> str:

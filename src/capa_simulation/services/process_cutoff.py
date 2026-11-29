@@ -35,7 +35,6 @@ from collections.abc import Iterable
 
 import pandas as pd
 
-from capa_simulation.services.clipboard_table import parse_clipboard_table
 from capa_simulation.services.frame_checks import assert_unique_keys, strip_text_columns
 from capa_simulation.services.frame_contracts import require_columns
 
@@ -47,7 +46,6 @@ __all__ = [
     "cutoff_lookup",
     "empty_process_cutoff",
     "missing_cutoff_processes",
-    "parse_process_cutoff_clipboard",
     "prepare_process_cutoff",
     "process_cutoff_fingerprint",
 ]
@@ -111,18 +109,6 @@ def add_missing_cutoff_rows(draft: pd.DataFrame, processes: Iterable[str]) -> pd
         return draft
     added = template.loc[:, [column for column in draft.columns if column in template.columns]]
     return pd.concat([draft, added], ignore_index=True)
-
-
-def parse_process_cutoff_clipboard(
-    content: str,
-    *,
-    known_processes: Iterable[str] | None = None,
-) -> pd.DataFrame:
-    """머리글을 포함해 Excel 에서 붙여 넣은 Cut-off 표를 읽는다."""
-    return prepare_process_cutoff(
-        parse_clipboard_table(content, "공정별 Cut-off"),
-        known_processes=known_processes,
-    )
 
 
 def prepare_process_cutoff(

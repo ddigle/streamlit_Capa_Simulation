@@ -112,7 +112,6 @@ __all__ = [
     "remember_settings_inputs",
     "render_home_dialog_host",
     "render_home_settings_box",
-    "settings_box_key",
 ]
 
 SETTINGS_TITLE = "HOME 설정"
@@ -161,11 +160,6 @@ def home_settings_inputs() -> HomeSettingsInputs | None:
     """마지막 앱 전체 회차가 남긴 팝업 재료. 없으면(계산이 멈춘 회차 뒤 등) None."""
     saved = st.session_state.get(SETTINGS_INPUTS_KEY)
     return saved if isinstance(saved, HomeSettingsInputs) else None
-
-
-def settings_box_key(*, pending: bool) -> str:
-    """상자 key — 대기가 있으면 끝에 `PENDING_SUFFIX`."""
-    return _settings_box_key(SETTINGS_BOX_NAME, pending=pending)
 
 
 def home_settings_open() -> bool:
