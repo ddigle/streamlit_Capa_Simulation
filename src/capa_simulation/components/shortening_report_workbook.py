@@ -489,8 +489,9 @@ def _week_sheet(request: ReportRequest) -> Sheet:
             heading.append(("입력 바뀜", " · ".join(inputs)))
     if request.snapshots_unread:
         heading.append((MARK_NAME, SNAPSHOT_UNREAD_MARK))
+    filled_set = set(filled)
     for entry in log.entries:
-        if entry.week in set(filled) or (anchor is not None and entry.week <= anchor):
+        if entry.week in filled_set or (anchor is not None and entry.week <= anchor):
             continue
         heading.append((entry.week.label, NO_COMPARISON_HAND))
     rows = _head_lines(WEEK_SHEET, heading)
@@ -676,7 +677,7 @@ def _progress_sheet(request: ReportRequest, part: ProgressPart) -> Sheet:
                 line.append(_body_cell(status, None, color=_status_color(status)))
             elif column in _DATE_COLUMNS:
                 line.append(_body_cell(_iso(record[column]), None))
-            elif column in ("공정", "호기", "구분"):
+            elif column in ("호기", "구분"):
                 line.append(_body_cell(str(record[column]), None))
             else:
                 number_format = SIGNED_FORMAT if column in _SIGNED_COLUMNS else DAYS_FORMAT
