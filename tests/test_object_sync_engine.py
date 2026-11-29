@@ -956,6 +956,32 @@ def test_a_generation_carrying_a_persistent_view_is_not_installed(rig: SimpleNam
     assert not rig.paths.generation.exists()
 
 
+def test_a_generation_carrying_a_builtin_named_macro_is_rejected_as_corrupt(
+    rig: SimpleNamespace,
+) -> None:
+    """내장과 같은 이름의 매크로가 든 세대도 포인터에는 진짜 판이 적히고, 새 pod 는 그 세대를
+    「DB 판이 코드보다 새로움」 이 아니라 깨진 것으로 거절한다."""
+    with connect(rig.simulation) as connection:
+        connection.execute("CREATE MACRO max(a) AS 99999")
+    sync_state.mark_dirty(rig.simulation)
+    assert _publish(rig).published
+    pointer = engine.read_pointer(rig.client, rig.store.pointer_keys()[0])
+    assert pointer.seq == 2
+    assert pointer.members["simulation"].migration_version == 1
+    _wipe_disk(rig)
+    seed_database(rig.simulation, "simulation", rows=3)
+    seed_database(rig.equipment, "equipment", rows=3)
+
+    outcome = engine.boot_pull(rig.client, rig.paths)
+
+    assert outcome.kind == manifest.FAILURE_CORRUPT
+    assert row_count(rig.simulation) == 3
+    assert row_count(rig.equipment) == 3
+    scratch = rig.folder / "temp" / snapshot_export.SCRATCH_DIRNAME
+    assert (scratch / "simulation-download.duckdb.rejected").exists()
+    assert not rig.paths.generation.exists()
+
+
 def test_a_failed_second_install_restores_the_first(
     rig: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:

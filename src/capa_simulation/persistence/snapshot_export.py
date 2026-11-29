@@ -79,11 +79,16 @@ _BACKUP_STAMP: Final = re.compile(r"^\d{8}T\d{6}Z(?:-\d+)?$")
 # 받은 스냅샷의 사용자 정의 뷰 · 매크로. 앱은 영속 뷰 · 매크로를 만들지 않는다(마이그레이션의 뷰는
 # TEMP 다). 두 표 함수는 빈 DB 에서도 DuckDB 내부 항목(`system` 카탈로그)을 돌려주고 TEMP 항목은
 # `temp` 카탈로그에 선다 — 그 파일 카탈로그의 항목만, 깃발(내부 · TEMP)과 상관없이 모두 센다.
-# 셈은 받은 파일이 정의한 이름에 기대지 않는다: 함수는 `system` 으로 한정해 부르고 거르기 ·
-# 세기는 파이썬이 한다.
+# 검증을 마치기 전에 파일에 대고 도는 질의(뷰 · 매크로 셈, 표 있음, 판 읽기 — 쓰는 쪽이 포인터에
+# 적을 판도 든다)는 그 파일이 정의한 이름에 기대지 않는다: 파일 카탈로그의 매크로는 같은 이름의
+# 내장 함수 · 표 함수를 가린다(DuckDB 1.5.5). 함수는 `system` 으로 한정해 부르고 거르기 · 세기는
+# 파이썬이 한다. 판 읽기의 `COALESCE` 는 함수가 아니라 구문이라 매크로가 가리지 못하고, 판 칸이
+# 문자 · 날짜처럼 0 과 섞이지 않는 꼴이면 바인드 오류(검증에서는 `corrupt`)로 멈춘다.
 _CATALOG_NAME_SQL: Final = "SELECT system.main.current_database()"
 _VIEW_CATALOGS_SQL: Final = "SELECT database_name FROM system.main.duckdb_views()"
 _FUNCTION_CATALOGS_SQL: Final = "SELECT database_name FROM system.main.duckdb_functions()"
+_TABLE_NAMES_SQL: Final = "SELECT schema_name, table_name FROM system.main.duckdb_tables()"
+_MAX_VERSION_SQL: Final = "SELECT COALESCE(system.main.max(version), 0) FROM {table}"
 # 같은 프로세스의 내보내기를 한 줄로 세운다. 스냅샷 하나가 코어를 다 쓰므로 겹쳐 돌 이득도 없다.
 _EXPORT_LOCK = threading.Lock()
 # 라이브 파일을 읽는 번호. 프로세스가 끝날 때까지 닫지 않는다(모듈 설명).
@@ -337,10 +342,18 @@ def _copy_live_bytes(database_path: Path, destination: Path, size: int) -> None:
 def _verified_copy_version(path: Path, dataset: DatasetName) -> int:
     """사본을 열어 표가 있는지 보고 마이그레이션 판을 읽는다. 못 열면 그 예외가 그대로 오른다."""
     with connect(path) as connection:
-        tables = connection.execute("SELECT COUNT(*) FROM duckdb_tables()").fetchone()
-    if tables is None or int(tables[0]) == 0:
+        tables = _table_names(connection)
+    if not tables:
         raise SnapshotRejected("사본에 표가 하나도 없습니다.", kind=FAILURE_CORRUPT)
     return read_migration_version(path, dataset)
+
+
+def _table_names(connection: duckdb.DuckDBPyConnection) -> list[tuple[str, str]]:
+    """열린 연결이 보는 모든 표의 (스키마, 이름)."""
+    return [
+        (str(schema_name), str(table_name))
+        for schema_name, table_name in connection.execute(_TABLE_NAMES_SQL).fetchall()
+    ]
 
 
 def user_catalog_counts(connection: duckdb.DuckDBPyConnection) -> tuple[int, int]:
@@ -390,14 +403,11 @@ def digest_file(path: Path, *, chunk_bytes: int = 4 * 1024 * 1024) -> tuple[str,
 def read_migration_version(database_path: Path, dataset: DatasetName) -> int:
     """DB 파일에 적용된 마이그레이션 최고 버전. 표가 없으면 0."""
     table = MIGRATION_SCHEMA[dataset]
+    schema_name, table_name = table.split(".")
     with connect(database_path) as connection:
-        exists = connection.execute(
-            "SELECT COUNT(*) FROM duckdb_tables() WHERE schema_name = ? AND table_name = ?",
-            list(table.split(".")),
-        ).fetchone()
-        if exists is None or int(exists[0]) == 0:
+        if (schema_name, table_name) not in _table_names(connection):
             return 0
-        row = connection.execute(f"SELECT COALESCE(MAX(version), 0) FROM {table}").fetchone()
+        row = connection.execute(_MAX_VERSION_SQL.format(table=table)).fetchone()
         return 0 if row is None else int(row[0])
 
 
@@ -436,8 +446,8 @@ def verify_snapshot(
         if actual_sha256 != expected_sha256:
             raise SnapshotRejected("스냅샷 sha256 이 포인터와 다릅니다.", kind=FAILURE_CORRUPT)
         try:
-            # 이 파일에 대한 첫 질의다 — 뒤의 질의(표 · 판)는 파일이 정의한 항목이 없음을
-            # 전제로 한다.
+            # 뷰 · 매크로가 든 파일은 표 · 판을 읽기 전에 거절한다. 뒤의 질의도 파일이 정의한
+            # 이름에 기대지 않는다(위 상수 설명).
             _reject_user_catalog(path)
             file_version = _verified_copy_version(path, dataset)
         except duckdb.Error as exc:

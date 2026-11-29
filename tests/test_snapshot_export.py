@@ -533,6 +533,199 @@ def test_verify_rejects_macros_sharing_builtin_names(
     assert database.with_name(database.name + ".rejected").exists()
 
 
+# 내장 함수 · 표 함수와 같은 이름의 매크로. 검증 전에 도는 질의(표 있음 · 판 읽기)는 이 이름들이
+# 있어도 파일의 진짜 판을 읽어야 한다 — 쓰는 쪽은 그 판을 포인터에 적는다.
+_SHADOW_MAX = "CREATE MACRO max(a) AS 99999"
+_SHADOW_COUNT_STAR = "CREATE MACRO count_star() AS 0"
+_SHADOW_CURRENT_SETTING = "CREATE MACRO current_setting(a) AS 'demo'"
+_SHADOW_COALESCE = "CREATE MACRO coalesce(a, b) AS 99999"
+_SHADOW_TABLES = (
+    "CREATE MACRO duckdb_tables() AS TABLE SELECT 'demo' AS database_name, "
+    "'app_meta' AS schema_name, 'schema_migration' AS table_name WHERE false"
+)
+_SHADOWS_THROUGH_EXPORT = [
+    pytest.param([_SHADOW_MAX], id="max"),
+    pytest.param([_SHADOW_COUNT_STAR], id="count-star"),
+    pytest.param([_SHADOW_CURRENT_SETTING], id="current-setting"),
+    pytest.param([_SHADOW_COALESCE], id="coalesce"),
+    pytest.param(
+        [_SHADOW_MAX, _SHADOW_COUNT_STAR, _SHADOW_CURRENT_SETTING, _SHADOW_COALESCE],
+        id="together",
+    ),
+]
+_SHADOWS_IN_THE_FILE = [
+    *_SHADOWS_THROUGH_EXPORT,
+    pytest.param([_SHADOW_TABLES], id="table-macro"),
+    pytest.param(
+        [
+            _SHADOW_MAX,
+            _SHADOW_COUNT_STAR,
+            _SHADOW_CURRENT_SETTING,
+            _SHADOW_COALESCE,
+            _SHADOW_TABLES,
+        ],
+        id="all",
+    ),
+]
+
+
+def _seed_with_shadows(database: Path, statements: list[str]) -> None:
+    _seed_database(database)
+    with connect(database) as connection:
+        for statement in statements:
+            connection.execute(statement)
+
+
+def _assert_rejected_as_corrupt(
+    path: Path, *, sha256_hex: str, size_bytes: int, macros: int
+) -> None:
+    with pytest.raises(snapshot_export.SnapshotRejected) as caught:
+        snapshot_export.verify_snapshot(
+            path,
+            dataset="simulation",
+            expected_sha256=sha256_hex,
+            expected_size=size_bytes,
+            code_version=1,
+        )
+
+    assert caught.value.kind == "corrupt"
+    assert str(caught.value) == f"스냅샷에 사용자 정의 뷰 0개 · 매크로 {macros}개가 있습니다."
+
+
+@pytest.mark.parametrize("statements", _SHADOWS_IN_THE_FILE)
+def test_version_read_ignores_macros_sharing_builtin_names(
+    workspace: Path, statements: list[str]
+) -> None:
+    """판 읽기는 파일의 진짜 판을 읽고, 같은 파일을 검증은 깨진 것으로 거절한다."""
+    database = workspace / "capa_simulation.duckdb"
+    _seed_with_shadows(database, statements)
+    sha256_hex, _, _, size_bytes = snapshot_export.digest_file(database)
+
+    assert snapshot_export.read_migration_version(database, "simulation") == 1
+    _assert_rejected_as_corrupt(
+        database, sha256_hex=sha256_hex, size_bytes=size_bytes, macros=len(statements)
+    )
+
+
+@pytest.mark.parametrize("statements", _SHADOWS_THROUGH_EXPORT)
+def test_export_reports_the_real_version_beside_builtin_named_macros(
+    workspace: Path, statements: list[str]
+) -> None:
+    """내보내기가 포인터에 적을 판은 진짜 판이고, 받는 쪽은 그 사본을 깨진 것으로 거절한다."""
+    database = workspace / "capa_simulation.duckdb"
+    _seed_with_shadows(database, statements)
+
+    export = snapshot_export.export_snapshot(database, workspace / "copy.duckdb")
+
+    assert export.migration_version == 1
+    _assert_rejected_as_corrupt(
+        export.path,
+        sha256_hex=export.sha256_hex,
+        size_bytes=export.size_bytes,
+        macros=len(statements),
+    )
+
+
+@pytest.mark.parametrize(
+    ("column_type", "values"),
+    [
+        pytest.param("VARCHAR", ["7"], id="text-number"),
+        pytest.param("VARCHAR", [], id="text-empty"),
+        pytest.param("DATE", ["2026-01-02"], id="date"),
+    ],
+)
+def test_a_text_or_date_version_column_is_rejected_as_corrupt(
+    workspace: Path, column_type: str, values: list[str]
+) -> None:
+    """판 칸이 문자 · 날짜처럼 0 과 섞이지 않는 꼴이면 판 읽기는 DuckDB 오류로 멈추고 검증은 깨진
+    것으로 거절한다 — 칸 값을 파이썬이 판으로 바꿔 통과시키지 않는다."""
+    database = workspace / "capa_simulation.duckdb"
+    with connect(database) as connection:
+        connection.execute("CREATE SCHEMA app_meta")
+        connection.execute(f"CREATE TABLE app_meta.schema_migration (version {column_type})")
+        for value in values:
+            connection.execute("INSERT INTO app_meta.schema_migration VALUES (?)", [value])
+    sha256_hex, _, _, size_bytes = snapshot_export.digest_file(database)
+
+    with pytest.raises(duckdb.Error):
+        snapshot_export.read_migration_version(database, "simulation")
+    with pytest.raises(snapshot_export.SnapshotRejected) as caught:
+        snapshot_export.verify_snapshot(
+            database,
+            dataset="simulation",
+            expected_sha256=sha256_hex,
+            expected_size=size_bytes,
+            code_version=1,
+        )
+
+    assert caught.value.kind == "corrupt"
+    assert str(caught.value).startswith("스냅샷을 열지 못했습니다:")
+    assert database.with_name(database.name + ".rejected").exists()
+
+
+@pytest.mark.parametrize(
+    "statements",
+    [
+        pytest.param(
+            [
+                "CREATE SCHEMA app_meta",
+                "CREATE TABLE app_meta.schema_migration (version INTEGER PRIMARY KEY)",
+            ],
+            id="empty",
+        ),
+        pytest.param(
+            [
+                "CREATE SCHEMA demo_meta",
+                "CREATE TABLE demo_meta.schema_migration AS SELECT 7 AS version",
+                "CREATE TABLE main.schema_migration AS SELECT 8 AS version",
+            ],
+            id="other-schema",
+        ),
+    ],
+)
+def test_version_reads_zero_without_rows_in_the_dataset_migration_table(
+    workspace: Path, statements: list[str]
+) -> None:
+    """판은 그 데이터셋의 판 표(스키마 · 이름 둘 다)만 읽는다. 비었거나 다른 스키마에만 있으면
+    0 이다."""
+    database = workspace / "capa_simulation.duckdb"
+    with connect(database) as connection:
+        for statement in statements:
+            connection.execute(statement)
+    sha256_hex, _, _, size_bytes = snapshot_export.digest_file(database)
+
+    assert snapshot_export.read_migration_version(database, "simulation") == 0
+    version = snapshot_export.verify_snapshot(
+        database,
+        dataset="simulation",
+        expected_sha256=sha256_hex,
+        expected_size=size_bytes,
+        code_version=1,
+    )
+    assert version == 0
+
+
+def test_verify_rejects_a_file_without_tables(workspace: Path) -> None:
+    """표가 하나도 없는 DuckDB 파일은 판을 읽기 전에 깨진 것으로 거절한다."""
+    database = workspace / "capa_simulation.duckdb"
+    with connect(database):
+        pass
+    sha256_hex, _, _, size_bytes = snapshot_export.digest_file(database)
+
+    with pytest.raises(snapshot_export.SnapshotRejected) as caught:
+        snapshot_export.verify_snapshot(
+            database,
+            dataset="simulation",
+            expected_sha256=sha256_hex,
+            expected_size=size_bytes,
+            code_version=1,
+        )
+
+    assert caught.value.kind == "corrupt"
+    assert str(caught.value) == "사본에 표가 하나도 없습니다."
+    assert database.with_name(database.name + ".rejected").exists()
+
+
 def test_free_space_check_reads_as_disk_full(workspace: Path) -> None:
     from capa_simulation.io.object_storage import classify_failure
 
@@ -590,6 +783,26 @@ def test_checkpoint_copy_keeps_the_block_size_and_can_be_installed(workspace: Pa
     with connect(target) as reader:
         row = reader.execute("SELECT block_size FROM pragma_database_size()").fetchone()
     assert row is not None and int(row[0]) == DUCKDB_BLOCK_SIZE
+
+
+@LINUX_ONLY
+@pytest.mark.parametrize("statements", _SHADOWS_IN_THE_FILE)
+def test_checkpoint_copy_reports_the_real_version_beside_builtin_named_macros(
+    workspace: Path, statements: list[str]
+) -> None:
+    """앱 안 바이트 사본도 포인터에 적을 판은 진짜 판이고, 받는 쪽은 그 사본을 거절한다."""
+    database = workspace / "capa_simulation.duckdb"
+    _seed_with_shadows(database, statements)
+
+    copied = _checkpoint_copy(database, workspace / "copy.duckdb")
+
+    assert copied.export.migration_version == 1
+    _assert_rejected_as_corrupt(
+        copied.export.path,
+        sha256_hex=copied.export.sha256_hex,
+        size_bytes=copied.export.size_bytes,
+        macros=len(statements),
+    )
 
 
 @LINUX_ONLY
