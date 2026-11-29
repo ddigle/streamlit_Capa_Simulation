@@ -413,3 +413,16 @@ def test_the_operations_doc_names_the_monthly_record_like_the_alerts() -> None:
     assert "점검 결과" not in doc
     assert len(rows) == 2
     assert all("월 점검 기록(앱 밖)에 적" in row for row in rows), rows
+
+
+def test_the_audit_list_lines_name_the_bucket() -> None:
+    """`audit-list` 를 치는 줄은 모두 운영 버킷을 그 창의 변수로 넘긴다(`--bucket $b` — 기본값이
+    없다)."""
+    root = Path(__file__).resolve().parents[1]
+    lines = [
+        line
+        for name in ("audit_log_operations.md", "objectstore_setup.md")
+        for line in (root / "docs" / name).read_text(encoding="utf-8").splitlines()
+        if "sync_object_storage.py" in line and "audit-list" in line
+    ]
+    assert lines and all("--bucket $b audit-list" in line for line in lines), lines

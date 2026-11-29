@@ -808,3 +808,56 @@ def test_module_data_on_the_deploy_server_is_outside_the_db_sync_in_every_guide(
     assert "DB 동기화를 켜기(이관) 전에는 「쓸 수 없음」" in _section("3-10.").replace("\n  ", "")
     assert "DB 동기화가 켜진 뒤에도 모듈 데이터는 그 밖입니다" in colleague
     assert "앱 관리자(개발자)가 DB 동기화를 켠 뒤에만 되고" in colleague
+
+
+def test_the_pr_check_points_at_what_the_m21_warning_looks_for() -> None:
+    """런북 4-6 — M21 경고(요청 정보 · 서버 내부 · 통신 모듈)는 점검을 「통과」 로 두므로 두 셸의
+    일곱째 줄이 그 꼴을 사람 눈에 닿게 찍어야 한다. import 줄 안 어디든(`import os, socket`) ·
+    `from streamlit import runtime` · `from streamlit import context` 뒤 쿠키 읽기도 찍고, 지운 줄 ·
+    `st.context` 의 다른 칸은 찍지 않는다. 4 는 「통과」 여도 `경고 M21` 이면 까닭을 본다."""
+    runbook = (PROJECT_ROOT / "docs" / "internal_update_runbook.md").read_text(encoding="utf-8")
+    body = re.split(r"\n#{2,3} ", runbook.partition("### 4-6.")[2], maxsplit=1)[0]
+    patterns = [pattern for pattern in _runbook_pr_patterns(body) if "cookies" in pattern]
+    assert len(patterns) == 2 and patterns[0] == patterns[1], patterns
+
+    network = [f"+import {name}" for name in sorted(rules.NETWORK_MODULES)]
+    for pattern in patterns:
+        for reach in (
+            *network,
+            "+value = st.context.cookies.get('demo')",
+            "+agent = st.context.headers['User-Agent']",
+            "+from streamlit import context",
+            "+    token = context.cookies['demo']",
+            "+from streamlit import runtime",
+            "+import streamlit.runtime",
+            "+from streamlit.runtime.scriptrunner import get_script_run_ctx",
+            "+rt = st.runtime",
+            "+import os, socket",
+            "+from socket import create_connection",
+            "+from http import client",
+            "+from urllib import request",
+            "+from xmlrpc.client import ServerProxy",
+        ):
+            assert re.search(pattern, reach), reach
+        for quiet in (
+            "-import socket",
+            "+zone = st.context.timezone",
+            "+import streamlit as st",
+            "+    value = fetch_http_data()",
+        ):
+            assert not re.search(pattern, quiet), quiet
+    assert "`경고 M21`" in body.partition("\n4. ")[2]
+
+
+def test_every_cicd_gate_outside_section_seven_also_waits_for_unsent_audit() -> None:
+    """CI/CD 앞 조건(`올릴 것 없음`)을 적은 1-5 · 4-7 차례 6 · 6-4 「이관 차례」 끝은
+    「감사 미전송」 0 도 함께 본다(7-6 · `docs/audit_log_operations.md` 5장과 같은 조건 — 끌 때
+    올릴 기회가 없다)."""
+    runbook = (PROJECT_ROOT / "docs" / "internal_update_runbook.md").read_text(encoding="utf-8")
+    temp = re.split(r"\n#{2,3} ", runbook.partition("### 1-5.")[2], maxsplit=1)[0]
+    between = re.split(r"\n#{2,3} ", runbook.partition("### 4-7.")[2], maxsplit=1)[0]
+    step_six = between.partition("\n6. ")[2].partition("\n7. ")[0]
+    moved = runbook.partition("### 이관 차례")[2].partition("### 사본 받기")[0]
+    gate = next(line for line in moved.splitlines() if "CI/CD 를 누르기 전에는" in line)
+    for where, text in (("1-5", temp), ("4-7 6", step_six), ("6-4", gate)):
+        assert "올릴 것 없음" in text and "감사 미전송" in text, where
