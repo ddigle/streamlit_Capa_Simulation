@@ -54,13 +54,15 @@ C-DEP 의 CD 는 시작 명령을 바꿀 수 없고(CI/CD 단추 → 통과하�
 앱이 정본을 덮는 길을 막는다. `CAPA_S3_SYNC_MODE` 가 틀린 값이면(`managed` 가 아니면) 받지 않고 앱은
 뜬다 — 올리지도 않으니 덮는 길이 아니고, 앱이 `SY-01` 로 알린다(2026-10-22 결정 (다)).
 
-통합인증 환경변수(`auth.names.SSO_ENVIRONMENT`)는 앱이 써야 하므로 **앱에는 넘긴다** — 비밀값
-`JWT_SECRET_KEY` · S3 명단 키 둘과 접속 명단은 앱 프로세스가 기동 때 읽은 뒤 `os.environ` 에서 뺀다
-(`auth.runtime.start`). 이 스크립트는 그 값을 검증하지 않고 있음/없음만 결과 파일
-(`sso_environment`)과 진행 한 줄에 남긴다. 하위 프로세스(import 확인·pip)에는 그 값들도 넘기지
-않는다(`auth.names.WITHHELD_ENVIRONMENT`). 진입 파일이 없거나 import 에
-실패해도 `app.py` 로 **물러서지 않는다** — 통합인증이 켜진 서버가 문지기 없이 열리는 길이 된다
-(그때 `app.py` 는 「문지기 없이 시작됨」 으로 멈추지만, 첫 벽을 스스로 치우지 않는다).
+통합인증 환경변수(`auth.names.SSO_ENVIRONMENT`)는 앱이 써야 하므로 **앱에는 넘긴다**. 앱
+환경에는 C-DEP 표지(`auth.names.ENV_CDEP_CONTAINER`)를 늘 세운다 — 그 앱은 `CAPA_SSO=off`
+일 때만 통합인증이 꺼진다(`app_environment`). 비밀값 `JWT_SECRET_KEY` · S3 명단 키 둘과 접속
+명단은 앱 프로세스가 기동 때 읽은 뒤 `os.environ` 에서 뺀다(`auth.runtime.start`). 이 스크립트는
+그 값을 검증하지 않고 있음/없음만 결과 파일(`sso_environment`)과 진행 한 줄에 남긴다. 하위
+프로세스(import 확인·pip)에는 그 값들도 넘기지 않는다(`auth.names.WITHHELD_ENVIRONMENT`). 진입
+파일이 없거나 import 에 실패해도 `app.py` 로 **물러서지 않는다** — 통합인증이 켜진 서버가
+문지기 없이 열리는 길이 된다(그때 `app.py` 는 「문지기 없이 시작됨」 으로 멈추지만, 첫 벽을
+스스로 치우지 않는다).
 
 개발·사내 PC 에서는 부르지 않는다. 시험만 쓰는 내부 인자(`--credential-dir`·`--port`)가 있고, 운영
 자리는 고정이다.
@@ -1510,7 +1512,14 @@ def app_command(port: str) -> list[str]:
 
 
 def app_environment(environ: Mapping[str, str]) -> dict[str, str]:
-    return {name: value for name, value in environ.items() if name not in SECRET_ENVIRONMENT}
+    """앱에 넘길 환경 — 실행 줄의 비밀값을 빼고 C-DEP 표지(`ENV_CDEP_CONTAINER`)를 세운다.
+
+    이 스크립트는 C-DEP 이미지에서만 돌므로 표지는 늘 선다(`managed` 와 상관없다 — 표에서 빠진 값
+    하나로 표지가 사라지지 않게). 표에 같은 이름이 있어도 덮는다. 표지가 선 앱은 `CAPA_SSO=off` 가
+    아니면 client id 가 비어도 통합인증이 막힘이다(`auth.config`).
+    """
+    kept = {name: value for name, value in environ.items() if name not in SECRET_ENVIRONMENT}
+    return {**kept, sso_names.ENV_CDEP_CONTAINER: sso_names.CDEP_CONTAINER_VALUE}
 
 
 def _echo(text: str) -> None:

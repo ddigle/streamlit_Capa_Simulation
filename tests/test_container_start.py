@@ -38,6 +38,9 @@ sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 import container_stage  # noqa: E402
 import container_start  # noqa: E402
 
+# 시작 스크립트가 앱 환경에 늘 세우는 C-DEP 표지.
+CDEP_MARK = {sso_names.ENV_CDEP_CONTAINER: sso_names.CDEP_CONTAINER_VALUE}
+
 FAKE_ART_USER = "fake.ci-user@example"
 FAKE_ART_TOKEN = "FAKE-artifactory/token+secret=="
 FAKE_BDQ_USER = "fakeaccount"
@@ -225,7 +228,7 @@ def test_without_cd_environment_it_installs_nothing_and_starts_the_same_app(
     assert not (place / "config").exists(), "토큰 값이 없으면 /config 자리를 만들지도 않는다"
     [(file, args, env)] = fake_exec.calls
     assert (file, args) == ("streamlit", APP_CMD)
-    assert env == {"PATH": "/usr/bin"}
+    assert env == {"PATH": "/usr/bin", **CDEP_MARK}
     assert Path.cwd() == container_start.PROJECT_ROOT, "진입 파일을 저장소 뿌리에서 찾게 한다"
     printed = capsys.readouterr().out
     assert "bigdataquery 설치" in printed and "streamlit run capa_server.py" in printed
@@ -1215,7 +1218,7 @@ def test_the_image_stops_the_file_watcher_and_binds_the_allocator_arenas() -> No
     assert "ENV STREAMLIT_SERVER_FILE_WATCHER_TYPE=none" in lines
     assert "ENV MALLOC_ARENA_MAX=2" in lines
     image = {"STREAMLIT_SERVER_FILE_WATCHER_TYPE": "none", "MALLOC_ARENA_MAX": "2"}
-    assert container_start.app_environment(image) == image
+    assert container_start.app_environment(image) == {**image, **CDEP_MARK}
     config = (PROJECT_ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8")
     assert "fileWatcherType" not in config
 
@@ -1491,7 +1494,7 @@ def test_child_processes_get_neither_the_secret_nor_the_access_lists() -> None:
     app = container_start.app_environment(environ)
 
     assert child == {sso_names.ENV_ACCESS_CONTACT: "CAPA 담당 창구"}
-    assert app == environ
+    assert app == {**environ, **CDEP_MARK}
 
 
 def test_the_duckdb_memory_limit_reaches_the_app() -> None:
@@ -1501,7 +1504,22 @@ def test_the_duckdb_memory_limit_reaches_the_app() -> None:
 
     environ = {MEMORY_LIMIT_ENV: "256MiB"}
 
-    assert container_start.app_environment(environ) == environ
+    assert container_start.app_environment(environ) == {**environ, **CDEP_MARK}
+
+
+@pytest.mark.parametrize("table_value", [None, "", "0", "off"])
+def test_the_app_always_gets_the_cdep_mark(table_value: str | None) -> None:
+    """C-DEP 표지는 시작 스크립트가 앱 환경에 늘 세운다 — `managed` 가 아니어도, 표에 같은 이름이
+    다른 값으로 있어도 덮는다. 사람이 넣는 값이 아니라 통합인증 환경변수 목록(시작 보고 · 설정
+    화면 표)에는 없다."""
+    environ = {"PATH": "/usr/bin"}
+    if table_value is not None:
+        environ[sso_names.ENV_CDEP_CONTAINER] = table_value
+
+    app = container_start.app_environment(environ)
+
+    assert app[sso_names.ENV_CDEP_CONTAINER] == sso_names.CDEP_CONTAINER_VALUE
+    assert sso_names.ENV_CDEP_CONTAINER not in sso_names.SSO_ENVIRONMENT
 
 
 def test_the_start_script_reads_the_sso_names_from_the_light_module() -> None:

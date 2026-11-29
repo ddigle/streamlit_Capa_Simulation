@@ -389,9 +389,10 @@ def _without_sso_environment(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
     C-DEP 처럼 `ADFS_CLIENT_ID` 가 있는 창에서 pytest 를 돌리면 진짜 `app.py` 를 도는 AppTest 가
     「문지기 없이 시작됨」 으로 멈추고, 앞 시험이 읽어 둔 설정 · 로그아웃 폐기 목록이 뒤 시험에
-    남는다. 통합인증이 필요한 시험은 `tests/sso_support.py` 의 `use_config` 로 따로 세운다.
+    남는다. C-DEP 표지(`ENV_CDEP_CONTAINER` — 시작 스크립트가 세운다)도 지운다 — 남으면 꺼짐이
+    막힘이 된다. 통합인증이 필요한 시험은 `tests/sso_support.py` 의 `use_config` 로 따로 세운다.
     """
-    for name in sso_names.SSO_ENVIRONMENT:
+    for name in (*sso_names.SSO_ENVIRONMENT, sso_names.ENV_CDEP_CONTAINER):
         monkeypatch.delenv(name, raising=False)
     sso_runtime.reset()
     yield

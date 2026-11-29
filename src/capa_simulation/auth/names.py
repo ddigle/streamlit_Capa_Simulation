@@ -26,7 +26,8 @@ ENV_PUBLIC_URL = "CAPA_PUBLIC_URL"
 ENV_SESSION_HOURS = "CAPA_SSO_SESSION_HOURS"
 # 써도 넘지 못하는 최대 로그인 시간(처음 ADFS 로그인에서). 하루 한 번 ADFS 로 계정을 다시 확인한다.
 ENV_SESSION_MAX_HOURS = "CAPA_SSO_SESSION_MAX_HOURS"
-# 비거나 `auto` → client id 로 판정, `required` → 잠금(client id 가 지워져도 막힘).
+# 비거나 `auto` → client id 로 판정, `required` → 잠금(client id 가 지워져도 막힘), `off` → 꺼짐
+# (C-DEP 표지가 선 서버는 이 값일 때만 꺼진다).
 ENV_SSO = "CAPA_SSO"
 ENV_SCOPE = "ADFS_SCOPE"
 ENV_RESOURCE = "ADFS_RESOURCE"
@@ -50,6 +51,12 @@ ENV_S3_ENDPOINT = "CAPA_S3_ENDPOINT_URL"
 ENV_S3_BUCKET = "CAPA_S3_BUCKET"
 ENV_S3_REGION = "CAPA_S3_REGION"
 ENV_ACCESS_OBJECT = "CAPA_ACCESS_S3_OBJECT"
+# C-DEP 표지. C-DEP CD 시작 스크립트(`scripts/container_start.py`)가 앱을 띄울 때 늘 이 값으로
+# 세운다 — 환경변수 표에 넣는 칸이 아니고 표의 값은 시작 스크립트가 덮는다. 표지가 선 서버는
+# client id 가 비어도 `CAPA_SSO=off` 가 아니면 막힘이다(`config`). 사람이 넣는 값이 아니라
+# `SSO_ENVIRONMENT` 에 넣지 않는다.
+ENV_CDEP_CONTAINER = "CAPA_CDEP_CONTAINER"
+CDEP_CONTAINER_VALUE = "1"
 
 # 통합인증이 읽는 환경변수 전부. 시험의 자동 정리 · 시작 보고(있음/없음) · 앱 사본을 띄우는 보조
 # 스크립트가 같은 튜플을 쓴다. 차례는 설정 화면 · 점검 표의 줄 차례다.

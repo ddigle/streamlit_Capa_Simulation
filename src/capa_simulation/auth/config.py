@@ -7,11 +7,14 @@
 
 모드 셋:
 
-- **꺼짐** — `ADFS_CLIENT_ID` 가 비어 있다(그리고 `CAPA_SSO` 가 비었거나 `auto`). 앱은 지금처럼
-  열린다. 나머지 값은 「켜면 막힐 문제」(`readiness`)로만 미리 본다. PyJWT 는 import 하지 않는다.
+- **꺼짐** — `CAPA_SSO=off` 이거나, `ADFS_CLIENT_ID` 가 비어 있다(그리고 `CAPA_SSO` 가 비었거나
+  `auto`, C-DEP 표지 `names.ENV_CDEP_CONTAINER` 없음). 앱은 지금처럼 열린다. 나머지 값은 「켜면 막힐
+  문제」(`readiness`)로만 미리 본다. PyJWT 는 import 하지 않는다.
 - **켜짐** — client id 가 있고 필수 값이 모두 맞고 의존성이 import 된다.
-- **막힘** — client id 가 있는데(또는 `CAPA_SSO=required`) 하나라도 없거나 틀리다, 또는 `CAPA_SSO`
-  가 모르는 값이다. 상태 검사만 살리고 앱은 열지 않는다(설정 화면).
+- **막힘** — client id 가 있는데(또는 `CAPA_SSO=required` · C-DEP 표지) 하나라도 없거나 틀리다,
+  또는 `CAPA_SSO` 가 모르는 값이다. 상태 검사만 살리고 앱은 열지 않는다(설정 화면). C-DEP 표지는
+  시작 스크립트만 세우므로 C-DEP 에서 꺼짐이 되는 길은 `CAPA_SSO=off` 하나다 — 표에서 client id 가
+  빠져도 조용히 열리지 않는다.
 
 접속 명단(`access.py`)은 운영이거나 · 잠금이거나 · 공개 주소가 루프백이 아니거나 · 두 목록 변수
 가운데 하나라도 값이 있으면 켜진다. `APP_ENV` 를 빠뜨린 실제 서버가 조용히 전부를 받지 않게 주소도
@@ -55,7 +58,7 @@ if TYPE_CHECKING:
 # `APP_ENV` 해석. 비었거나 개발 값이면 개발, 그 밖은 전부 운영(모르는 값은 엄격한 쪽 + 알림).
 PRODUCTION_VALUES = frozenset({"prod", "production"})
 DEVELOPMENT_VALUES = frozenset({"", "dev", "development", "local", "test"})
-SSO_FLAG_VALUES = frozenset({"", "auto", "required"})
+SSO_FLAG_VALUES = frozenset({"", "auto", "required", "off"})
 
 MIN_SECRET_BYTES = 32
 MIN_SECRET_DISTINCT = 10
@@ -130,7 +133,8 @@ REASONS: Mapping[str, str] = types.MappingProxyType(
         "max_out_of_range": (
             f"세션 시간({names.ENV_SESSION_HOURS}) 이상 {SESSION_MAX_HOURS_LIMIT} 이하가 아님"
         ),
-        "unknown_value": "auto · required 가 아님",
+        "unknown_value": "auto · required · off 가 아님",
+        "cdep_off_unstated": "C-DEP 서버인데 client id 도 off 도 없음",
         "unknown_app_env": "모르는 값이라 운영(prod)으로 봄",
         "no_openid": "openid 가 없음",
         "bad_claim_name": "클레임 이름 꼴이 아님(빈칸 없는 ASCII 200자)",
@@ -758,6 +762,8 @@ def load_config(environ: Mapping[str, str], *, now: datetime | None = None) -> S
     flag = value(names.ENV_SSO).strip().lower()
     flag_problem = None if flag in SSO_FLAG_VALUES else SsoProblem(names.ENV_SSO, "unknown_value")
     locked = flag == "required"
+    switched_off = flag == "off"
+    on_cdep = value(names.ENV_CDEP_CONTAINER).strip() == names.CDEP_CONTAINER_VALUE
 
     client_id, client_problem = _check_client_id(value(names.ENV_CLIENT_ID))
     secret, secret_problem = _check_secret(value(names.ENV_SECRET), client_id)
@@ -838,7 +844,9 @@ def load_config(environ: Mapping[str, str], *, now: datetime | None = None) -> S
     ]
     checks.extend(cert_problems)
 
-    wants_on = bool(client_id) or locked or flag_problem is not None
+    wants_on = not switched_off and (
+        bool(client_id) or locked or flag_problem is not None or on_cdep
+    )
     dependency = _dependency_problem(import_now=wants_on)
     if dependency is not None:
         checks.append(dependency)
@@ -848,6 +856,8 @@ def load_config(environ: Mapping[str, str], *, now: datetime | None = None) -> S
     if wants_on:
         if flag_problem is not None:
             problems.append(flag_problem)
+        elif on_cdep and not locked and not client_id:
+            problems.append(SsoProblem(names.ENV_SSO, "cdep_off_unstated"))
         if client_problem is not None:
             problems.append(client_problem)
         if not client_id:

@@ -112,7 +112,8 @@ def test_one_missing_value_breaks_an_otherwise_full_setup() -> None:
         ("AUTO", "", SsoMode.OFF),
         ("required", "", SsoMode.BROKEN),
         ("required", "capa-test-client", SsoMode.ON),
-        ("off", "", SsoMode.BROKEN),
+        ("off", "", SsoMode.OFF),
+        ("OFF", "capa-test-client", SsoMode.OFF),
         ("yes", "capa-test-client", SsoMode.BROKEN),
     ],
 )
@@ -132,9 +133,82 @@ def test_required_lock_reports_the_missing_client_id() -> None:
 
 
 def test_unknown_flag_is_named() -> None:
-    cfg = load_config({names.ENV_SSO: "off"})
+    cfg = load_config({names.ENV_SSO: "disabled"})
 
     assert codes(cfg.problems) >= {"CAPA_SSO:unknown_value"}
+    assert "off" in next(item for item in cfg.problems if item.code == "unknown_value").reason
+
+
+CDEP = {names.ENV_CDEP_CONTAINER: names.CDEP_CONTAINER_VALUE}
+
+
+@pytest.mark.parametrize(
+    "environ",
+    [
+        CDEP,
+        {**CDEP, names.ENV_SSO: "auto"},
+        {**CDEP, names.ENV_APP_ENV: "prod"},
+        sso_environ(CDEP, drop=[names.ENV_CLIENT_ID]),
+        sso_environ(CDEP, drop=[names.ENV_CLIENT_ID, names.ENV_APP_ENV]),
+    ],
+    ids=["empty", "auto", "prod", "full-but-client-id", "no-app-env"],
+)
+def test_a_cdep_server_without_client_id_or_off_is_broken(environ: dict[str, str]) -> None:
+    """C-DEP 표지(시작 스크립트만 세운다)가 선 서버는 client id 가 비고 잠금이 없어도 꺼짐이 아니라
+    막힘이다 — `APP_ENV` 가 빠져도 같다. 설정 화면의 「고칠 것」 이 까닭을 댄다."""
+    cfg = load_config(environ)
+
+    assert cfg.mode is SsoMode.BROKEN
+    assert {"CAPA_SSO:cdep_off_unstated", "ADFS_CLIENT_ID:missing"} <= codes(cfg.problems)
+    assert cfg.readiness == ()
+
+
+@pytest.mark.parametrize("flag", ["off", "OFF", " off "])
+def test_only_an_explicit_off_turns_a_cdep_server_off(flag: str) -> None:
+    """C-DEP 에서 꺼짐이 되는 길은 `CAPA_SSO=off` 하나다 — client id 가 남아 있어도 끈다. 운영이면
+    꺼짐 알림(`AD-02`)은 그대로 선다."""
+    for environ in (
+        {**CDEP, names.ENV_SSO: flag, names.ENV_APP_ENV: "prod"},
+        sso_environ({**CDEP, names.ENV_SSO: flag}),
+    ):
+        cfg = load_config(environ)
+
+        assert cfg.mode is SsoMode.OFF, cfg.problems
+        assert cfg.problems == ()
+        assert "ADFS_CLIENT_ID:off_in_production" in codes(cfg.notices)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [{names.ENV_SSO: "required"}, {names.ENV_SSO: "yes"}],
+    ids=["required", "unknown"],
+)
+def test_lock_and_unknown_flag_on_cdep_keep_their_own_reason(overrides: dict[str, str]) -> None:
+    """잠금 · 모르는 값은 이미 막힘이고 까닭도 그 낱말이다 — C-DEP 까닭을 겹쳐 달지 않는다."""
+    cfg = load_config({**CDEP, **overrides})
+
+    assert cfg.mode is SsoMode.BROKEN
+    assert "CAPA_SSO:cdep_off_unstated" not in codes(cfg.problems)
+
+
+def test_a_full_cdep_setup_is_on() -> None:
+    cfg = load_config(sso_environ(CDEP))
+
+    assert cfg.mode is SsoMode.ON, cfg.problems
+
+
+@pytest.mark.parametrize("value", ["", "0", "true", "yes"])
+def test_without_the_cdep_mark_the_development_path_stays_off(value: str) -> None:
+    """표지가 없거나 시작 스크립트의 값이 아니면(개발 PC · WebIDE · 꺼진 채 `capa_server.py` 로 띄운
+    개발 서버) 지금처럼 client id 가 비면 꺼짐이다."""
+    environ = {names.ENV_APP_ENV: "prod"}
+    if value:
+        environ[names.ENV_CDEP_CONTAINER] = value
+
+    cfg = load_config(environ)
+
+    assert cfg.mode is SsoMode.OFF
+    assert cfg.problems == ()
 
 
 @pytest.mark.parametrize(
