@@ -1,0 +1,408 @@
+# Purpose: 「진척 보고」 엑셀의 시트 · 남긴 값 · 손으로 적은 주 · 빈 주 · 머리 · 차트 범위를 본다.
+
+"""필요 단축 일정 「진척 보고」 엑셀(`components/shortening_report_workbook.py`).
+
+기록 · 스냅숏 · 진척 비교 행은 손으로 만든 합성 값(공정 `PRC-xx` · 호기 `EQ-xx` · DEMO)이고 날짜는
+손으로 셀 수 있게 잡았다 — 단축일수 = 확보 시점(기존 Qual) − 필요 시점(목표 Qual).
+"""
+
+from __future__ import annotations
+
+import io
+import re
+import zipfile
+from dataclasses import replace
+from datetime import date, datetime
+
+import pandas as pd
+
+from capa_simulation.components.shortening_report_workbook import (
+    CUMULATIVE_COLUMNS,
+    CUMULATIVE_SHEET,
+    DAYS_COLUMN,
+    DELAYED_SHEET,
+    DELAYED_TABLE_COLUMNS,
+    GOAL_COLUMN,
+    HAND_WRITTEN,
+    NO_COMPARISON_HAND,
+    PROGRESS_SHEET,
+    PROGRESS_TABLE_COLUMNS,
+    REPORT_TITLE,
+    WEEK_COLUMN,
+    WEEK_SHEET,
+    ProgressPart,
+    ReportRequest,
+    cumulative_sheet,
+    report_file_name,
+    report_sheets,
+    shortening_report_workbook,
+)
+from capa_simulation.io.xlsx_small import Sheet
+from capa_simulation.services.required_shortening import KIND_NEW, KIND_SHORTENED
+from capa_simulation.services.shortening_baseline import ShorteningBaselineSummary
+from capa_simulation.services.shortening_progress import compare_progress, summarize_progress
+from capa_simulation.services.shortening_progress_log import (
+    ProgressEntry,
+    ProgressGoal,
+    ProgressGoalState,
+    ProgressLog,
+    ProgressWeek,
+)
+from capa_simulation.services.shortening_progress_reasons import (
+    SNAPSHOT_UNIT_COLUMNS,
+    TAG_NEW,
+    TAG_QUAL_EARLIER,
+    TAG_RESOLVED,
+    ProgressSnapshot,
+    ProgressSnapshotDraft,
+    snapshot_draft,
+)
+from capa_simulation.services.shortening_watch import DELAYED_COLUMNS
+
+W44, W45, W46, W47 = (ProgressWeek(2026, week) for week in (44, 45, 46, 47))
+TODAY = date(2026, 11, 18)
+"""W47 수요일 — 받은 날 · 이번 주."""
+NEED = date(2027, 3, 1)
+LABELS = {"PRC-01": "DEMO 표시 01"}
+
+
+def _real(process: str, unit: str, need: date, secure: date | None) -> dict[str, object]:
+    return {
+        "공정": process,
+        "호기": unit,
+        "구분": KIND_SHORTENED,
+        "기존 Qual": secure,
+        "목표 Qual": need,
+        "단축일수": None if secure is None else (secure - need).days,
+        "모듈 수": 1,
+    }
+
+
+def _draft(
+    rows: list[dict[str, object]], *, level: int = 110, basis: str = "설비 마스터"
+) -> ProgressSnapshotDraft:
+    frame = pd.DataFrame(rows, columns=list(SNAPSHOT_UNIT_COLUMNS))
+    return snapshot_draft(
+        frame,
+        ("PRC-01", "PRC-02"),
+        level_percent=level,
+        basis=basis,
+        selected=False,
+        today=date(2026, 11, 2),
+        months=(202701, 202706),
+    )
+
+
+# W44 넣기: EQ-01 30일 · EQ-03 10일 = 40일. W45 넣기: EQ-01 20일(Qual 당김) · EQ-02 15일(신규 필요)
+# = 35일(EQ-03 해소). W46 · W47 은 손으로 적음.
+PAST = _draft(
+    [
+        _real("PRC-01", "EQ-01", NEED, date(2027, 3, 31)),
+        _real("PRC-02", "EQ-03", NEED, date(2027, 3, 11)),
+    ]
+)
+CURRENT = _draft(
+    [
+        _real("PRC-01", "EQ-01", NEED, date(2027, 3, 21)),
+        _real("PRC-01", "EQ-02", NEED, date(2027, 3, 16)),
+    ]
+)
+
+
+GOAL = ProgressGoal(20, ProgressWeek(2026, 52))
+
+
+def _log(*, goal: ProgressGoal | None = GOAL) -> ProgressLog:
+    return ProgressLog(
+        entries=(
+            ProgressEntry(W44, PAST.days, recorded_by="DEMO"),
+            ProgressEntry(W45, CURRENT.days),
+            ProgressEntry(W47, 33),
+        ),
+        goal=ProgressGoalState(goal=goal, version=1 if goal is not None else 0),
+    )
+
+
+SNAPSHOTS = {W44: ProgressSnapshot(W44, PAST), W45: ProgressSnapshot(W45, CURRENT)}
+
+
+def _request(**changes: object) -> ReportRequest:
+    request = ReportRequest(
+        today=TODAY,
+        log=_log(),
+        snapshots=SNAPSHOTS,
+        label=lambda process: LABELS.get(process, process),
+    )
+    return replace(request, **changes)  # type: ignore[arg-type]
+
+
+def _progress_part() -> ProgressPart:
+    past = pd.DataFrame(
+        [
+            _real("PRC-01", "EQ-01", NEED, date(2027, 3, 31)),
+            _real("PRC-01", "EQ-05", date(2026, 11, 1), date(2026, 12, 1)),
+        ],
+        columns=list(SNAPSHOT_UNIT_COLUMNS),
+    )
+    current = pd.DataFrame(
+        [
+            _real("PRC-01", "EQ-01", NEED, date(2027, 3, 21)),
+            {**_real("PRC-01", "추가1", NEED, None), "구분": KIND_NEW},
+        ],
+        columns=list(SNAPSHOT_UNIT_COLUMNS),
+    )
+    rows = compare_progress(past, current, current_processes=("PRC-01",), today=TODAY)
+    delayed = pd.DataFrame(
+        [
+            {
+                "공정": "PRC-01",
+                "호기": "EQ-05",
+                "기준선 목표 Qual": date(2026, 11, 1),
+                "지난 일수": 17,
+                "Qual일정": date(2026, 12, 1),
+                "Qual실적": None,
+                "Qual상태": "진행",
+                "담당자": "DEMO 담당",
+            }
+        ],
+        columns=list(DELAYED_COLUMNS),
+    )
+    return ProgressPart(
+        baseline=ShorteningBaselineSummary(
+            baseline_id="demo",
+            name="DEMO 기준선",
+            saved_at=datetime(2026, 11, 2, 9, 0),
+            plan_today=date(2026, 11, 2),
+            start_month=202701,
+            end_month=202706,
+        ),
+        rows=rows,
+        processes=("PRC-01",),
+        summary=summarize_progress(rows, ("PRC-01",)),
+        delayed=delayed,
+        managers={"EQ-01": "DEMO 담당"},
+        heading=(("목표 확보율", "110%"), ("조건 표지", "설비 합성 샘플")),
+    )
+
+
+def _values(sheet: Sheet) -> list[list[object]]:
+    return [[None if cell is None else cell.value for cell in line] for line in sheet.rows]
+
+
+def _heading(sheet: Sheet) -> dict[str, object]:
+    """제목 다음 (이름, 값) 머리 줄 — 첫 빈 줄까지."""
+    found: dict[str, object] = {}
+    for line in _values(sheet)[1:]:
+        if not line:
+            break
+        found[str(line[0])] = line[1]
+    return found
+
+
+def _table(sheet: Sheet, first: str) -> list[list[object]]:
+    """`first` 칸으로 시작하는 표 머리 줄부터 다음 빈 줄까지."""
+    values = _values(sheet)
+    start = next(index for index, line in enumerate(values) if line and line[0] == first)
+    rows = []
+    for line in values[start:]:
+        if not line:
+            break
+        rows.append(line)
+    return rows
+
+
+def test_the_sheets_follow_the_baseline_choice() -> None:
+    """기준선을 고르지 않으면 누적 진척 · 지난 주 대비 둘, 고르면 진척 비교 · 이행 지연까지 넷."""
+    assert [sheet.name for sheet in report_sheets(_request())] == [CUMULATIVE_SHEET, WEEK_SHEET]
+    with_baseline = report_sheets(_request(progress=_progress_part()))
+    assert [sheet.name for sheet in with_baseline] == [
+        CUMULATIVE_SHEET,
+        WEEK_SHEET,
+        PROGRESS_SHEET,
+        DELAYED_SHEET,
+    ]
+    for sheet in with_baseline:
+        assert _values(sheet)[0] == [f"{REPORT_TITLE} · {sheet.name}"]
+
+
+def test_the_stored_sheets_do_not_move_with_the_live_comparison() -> None:
+    """누적 진척 · 지난 주 대비는 남긴 값만 읽는다 — 진척 비교(받은 날의 계획)를 바꿔도 칸이
+    같다."""
+    plain = report_sheets(_request())
+    other = replace(_progress_part(), rows=_progress_part().rows.iloc[:0])
+    compared = report_sheets(_request(progress=other))
+    for before, after in zip(plain, compared[:2], strict=True):
+        assert _values(before) == _values(after)
+
+
+def test_the_cumulative_table_is_every_week_with_stored_values_and_blank_gaps() -> None:
+    """첫 기록 주부터 이번 주까지 모든 주가 한 줄 — 숫자는 남긴 기록 값, 기록 없는 주는 빈 칸(0
+    아님), 최종 목표는 모든 줄에 같은 값, 이번 주 줄은 굵다. 넣기 주는 그 화면 조건을, 손으로 적은
+    주는 「손으로 적음」 만 적는다."""
+    sheet, table = cumulative_sheet(_request())
+    rows = _table(sheet, "주차")
+    assert rows[0] == list(CUMULATIVE_COLUMNS)
+    body = {line[0]: line for line in rows[1:]}
+    assert list(body) == ["26-W44", "26-W45", "26-W46", "26-W47"]
+    assert body["26-W44"][:8] == ["26-W44", "2026-10-26", 40, None, 20, 20, "넣기", 40]
+    assert body["26-W44"][8:] == [1.1, "설비 마스터", "전체 2개", "27.01–27.06", "DEMO"]
+    assert body["26-W45"][2:6] == [35, -5, 20, 15]
+    # 빈 주 — 주차 · 주 시작 · 목표만.
+    assert body["26-W46"] == ["26-W46", "2026-11-09", None, None, 20, *([None] * 8)]
+    assert body["26-W47"][2:8] == [33, -2, 20, 13, HAND_WRITTEN, None]
+    assert body["26-W47"][8:12] == [None] * 4
+    bold = [cell.style.bold for cell in sheet.rows[table.last_row] if cell is not None]
+    assert all(bold)
+    assert not any(cell.style.bold for cell in sheet.rows[table.first_row] if cell is not None)
+    head = _heading(sheet)
+    assert (
+        head["바탕"]
+        == "그 주 「이번 주 값 넣기」 · 손으로 남긴 기록 값 — 받는 날과 상관없이 같습니다"
+    )
+    assert head["받은 날"] == "2026-11-18 (26-W47)"
+    assert head["지금 일수"] == "33일 (26-W47) · 지난 기록 대비 −2일"
+    assert head["최종 목표"] == "20일 (26-W52) · 남은 13일"
+
+
+def test_the_chart_hooks_point_at_the_week_days_and_goal_columns() -> None:
+    """차트를 얹을 범위 — 주차 · 단축 필요일수 · 최종 목표 세 열과 표 오른쪽 빈 자리."""
+    sheet, table = cumulative_sheet(_request())
+    values = _values(sheet)
+    weeks = [values[row][column] for row, column in table.categories.cells()]
+    assert weeks == ["26-W44", "26-W45", "26-W46", "26-W47"]
+    assert [values[row][column] for row, column in table.days.cells()] == [40, 35, None, 33]
+    assert [values[row][column] for row, column in table.goal.cells()] == [20] * 4
+    assert (WEEK_COLUMN, DAYS_COLUMN, GOAL_COLUMN) == (0, 2, 4)
+    (top, left), (bottom, right) = table.chart_anchor
+    assert top == table.header_row and left == len(CUMULATIVE_COLUMNS) + 1
+    assert bottom > top and right > left
+    assert sheet.freeze == (table.header_row + 1, 1)
+
+
+def test_without_records_the_cumulative_sheet_is_this_week_only() -> None:
+    sheet, table = cumulative_sheet(_request(log=ProgressLog(), snapshots={}))
+    assert table.first_row == table.last_row
+    head = _heading(sheet)
+    assert head["지금 일수"] == "기록 없음" and head["최종 목표"] == "미지정"
+    assert _table(sheet, "주차")[1] == ["26-W47", "2026-11-16", *([None] * 11)]
+
+
+def test_the_week_sheet_pairs_the_two_nearest_snapshot_weeks_and_marks_hand_written_ones() -> None:
+    """스냅숏이 있는 가장 가까운 두 기록 주(W44 · W45)를 견주고, 그 뒤 손으로 적은 주(W47)는
+    「비교 없음(손으로 적음)」 한 줄이다. 까닭 항목 합 = 기록 차이, 호기 줄은 Qual 당김 · 신규 필요
+    · 해소."""
+    (_, sheet) = report_sheets(_request())
+    head = _heading(sheet)
+    assert str(head["바탕"]).startswith("「이번 주 값 넣기」 로 남긴 화면 호기 표(스냅숏)끼리 견줌")
+    assert head["견준 주"] == "26-W44 → 26-W45"
+    assert head["기록 차이"] == "−5일"
+    assert str(head["26-W44"]).startswith(
+        "기록 40일 · 넣기 화면 합계 40일 · 목표 110% · 설비 마스터"
+    )
+    assert head["26-W47"] == NO_COMPARISON_HAND
+    assert "26-W46" not in head  # 기록이 없는 주는 줄이 없다.
+    reasons = _table(sheet, "까닭")
+    assert reasons[-1][0] == "합" and reasons[-1][3] == -5
+    assert sum(int(str(line[3])) for line in reasons[1:-1]) == -5
+    units = _table(sheet, "공정")
+    assert units[0][:3] == ["공정", "호기", "변화"]
+    assert units[0][3] == "26-W44 필요 시점"
+    changes = {line[1]: (line[0], line[2], line[9]) for line in units[1:]}
+    assert changes == {
+        "EQ-01": ("DEMO 표시 01", TAG_QUAL_EARLIER, -10),
+        "EQ-02": ("DEMO 표시 01", TAG_NEW, 15),
+        "EQ-03": ("PRC-02", TAG_RESOLVED, -10),
+    }
+
+
+def test_the_week_sheet_without_two_snapshot_weeks_compares_nothing() -> None:
+    snapshots = {W45: ProgressSnapshot(W45, CURRENT)}
+    (_, sheet) = report_sheets(_request(snapshots=snapshots))
+    head = _heading(sheet)
+    assert head["견준 주"] == "넣기로 남긴 주가 둘이 안 돼 견주지 않습니다"
+    assert head["26-W47"] == NO_COMPARISON_HAND
+    assert "26-W44" not in head  # 하나 남은 스냅숏 주 앞의 손 기록은 견줄 거리가 아니다.
+    assert not [line for line in _values(sheet) if line and line[0] == "까닭"]
+
+
+def test_a_basis_change_does_not_split_units() -> None:
+    """현재 일정 기준이 다르면 호기별로 가르지 않는다 — 「기준 바뀜」 한 항목과 한 줄."""
+    other = _draft(
+        [
+            {str(key): value for key, value in row.items()}
+            for row in CURRENT.units.to_dict("records")
+        ],
+        basis="Static",
+    )
+    snapshots = {W44: ProgressSnapshot(W44, PAST), W45: ProgressSnapshot(W45, other)}
+    (_, sheet) = report_sheets(_request(snapshots=snapshots))
+    reasons = _table(sheet, "까닭")
+    assert reasons[1][0] == "기준 바뀜"
+    text = [str(line[0]) for line in _values(sheet) if line]
+    assert "현재 일정 기준 · 목표가 달라 호기별로 가르지 않습니다(「기준 바뀜」 한 항목)" in text
+
+
+def test_the_progress_sheets_carry_the_received_day_and_conditions() -> None:
+    """진척 비교 · 이행 지연은 받은 날의 계획과 견준 값 — 머리에 받은 날과 화면 조건 · 조건 표지를
+    적고, 이행 지연의 조치 상태 · 메모는 빈 칸이다. 공정은 표시명이다."""
+    sheets = report_sheets(_request(progress=_progress_part()))
+    progress, delayed = sheets[2], sheets[3]
+    for sheet in (progress, delayed):
+        head = _heading(sheet)
+        assert head["받은 날"] == "2026-11-18 (26-W47)"
+        assert head["조건 표지"] == "설비 합성 샘플"
+        assert head["목표 확보율"] == "110%"
+    assert _heading(progress)["바탕"] == "기준선과 받은 날의 계획을 견줌 — 받는 날마다 달라집니다"
+    values = _values(progress)
+    summary = {str(line[0]): line[1] for line in values if len(line) == 2}
+    assert summary["단축 필요일수 합계 · 과거"] == 30
+    assert summary["단축 필요일수 합계 · 현재"] == 20
+    assert summary["단축 필요일수 증감"] == -10
+    table = _table(progress, "공정")
+    assert table[0] == list(PROGRESS_TABLE_COLUMNS)
+    lines = {line[1]: dict(zip(PROGRESS_TABLE_COLUMNS, line, strict=True)) for line in table[1:]}
+    assert list(lines) == ["EQ-05", "EQ-01", "추가1"]
+    first = lines["EQ-01"]
+    assert first["공정"] == "DEMO 표시 01" and first["상태"] == "개선"
+    assert first["단축일수 증감"] == -10 and first["담당자"] == "DEMO 담당"
+    assert first["과거 필요 시점"] == "2027-03-01"
+    assert lines["EQ-05"]["상태"] == "필요 시점 지남" and lines["추가1"]["구분"] == KIND_NEW
+    assert lines["추가1"]["현재 단축일수"] is None
+    rows = _table(delayed, "공정")
+    assert rows[0] == list(DELAYED_TABLE_COLUMNS)
+    line = dict(zip(DELAYED_TABLE_COLUMNS, rows[1], strict=True))
+    assert line["호기"] == "EQ-05" and line["지난 일수"] == 17 and line["담당자"] == "DEMO 담당"
+    assert line["조치 상태"] is None and line["메모"] is None
+    assert line["Qual실적"] is None
+
+
+def test_an_empty_delay_list_is_one_line() -> None:
+    part = replace(_progress_part(), delayed=pd.DataFrame(columns=list(DELAYED_COLUMNS)))
+    delayed = report_sheets(_request(progress=part))[3]
+    assert [str(line[0]) for line in _values(delayed) if line][-1] == (
+        "기준선 목표 Qual 이 지난 당긴 호기는 모두 Qual 을 마쳤습니다"
+    )
+
+
+def test_the_file_name_is_the_received_week() -> None:
+    assert report_file_name(W47) == "required_shortening_report_26-W47.xlsx"
+    assert report_file_name(ProgressWeek(2027, 1)) == "required_shortening_report_27-W01.xlsx"
+
+
+def test_the_workbook_opens_with_its_sheets_and_numeric_cells() -> None:
+    """통은 xlsx 꼴 그대로 — 시트 이름 넷, 숫자 칸은 숫자 셀(기록 일수), 같은 입력은 같은 바이트."""
+    request = _request(progress=_progress_part())
+    data = shortening_report_workbook(request)
+    assert data == shortening_report_workbook(request)
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        workbook = archive.read("xl/workbook.xml").decode("utf-8")
+        first = archive.read("xl/worksheets/sheet1.xml").decode("utf-8")
+        assert len([name for name in archive.namelist() if name.startswith("xl/worksheets/")]) == 4
+        assert not [name for name in archive.namelist() if "chart" in name]
+    assert re.findall(r'<sheet name="([^"]+)"', workbook) == [
+        CUMULATIVE_SHEET,
+        WEEK_SHEET,
+        PROGRESS_SHEET,
+        DELAYED_SHEET,
+    ]
+    assert "<v>40</v>" in first and "<v>33</v>" in first

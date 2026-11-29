@@ -65,7 +65,7 @@ from capa_simulation.components.shortening_timeline import (
     timeline_position,
     unit_name,
 )
-from capa_simulation.components.table_toolbar import render_csv_download
+from capa_simulation.components.table_toolbar import CsvFile
 from capa_simulation.components.widget_generation import (
     bump,
     generation,
@@ -138,7 +138,7 @@ __all__ = [
     "render_baseline_controls",
     "render_baseline_notice",
     "render_compare_select",
-    "render_progress_csv",
+    "progress_csv_file",
     "scope_note",
 ]
 
@@ -659,15 +659,15 @@ def progress_view(
     )
 
 
-def render_progress_csv(
+def progress_csv_file(
     key: simulation_cache.RequiredShorteningCacheKey,
     baseline: ShorteningBaseline,
     view: ProgressView,
     level: float,
     today: date,
-) -> None:
+) -> CsvFile:
     """「진척 비교 CSV」 — 고른 목표, 화면의 카드 차례(범위 밖 공정은 뒤). 파일 이름의 둘째 날짜는
-    계획의 오늘(`today`)이다."""
+    계획의 오늘(`today`)이다. 단추는 CSV 줄의 「내려받기 ▾」 메뉴가 그린다(호기별 CSV 셋 뒤)."""
     data = simulation_cache.get_shortening_progress_csv(
         key,
         baseline.summary.baseline_id,
@@ -675,7 +675,7 @@ def render_progress_csv(
         view.csv_processes,
         _rows=view.rows,
     )
-    render_csv_download(
+    return CsvFile(
         data=data,
         file_name=edited_file_name(
             f"required_shortening_progress_{level_percent(level)}pct_"

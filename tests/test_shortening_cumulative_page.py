@@ -9,7 +9,10 @@ DB 는 `test_shortening_progress_tab._saved_database`). 일수는 합성 예시(
 
 from __future__ import annotations
 
+import io
 import json
+import re
+import zipfile
 from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
@@ -27,6 +30,7 @@ from test_shortening_progress_tab import _save_button as _baseline_save
 
 from capa_simulation.components.required_shortening_panel import (
     PROCESS_BOARD_KEY,
+    REPORT_XLSX_KEY,
     SHORTENING_DIALOG_HOST,
     SHORTENING_PROCESS_KEY,
 )
@@ -513,4 +517,59 @@ def test_applying_processes_keeps_the_basis_the_comparison_and_the_strip(
     assert app.session_state[SHORTENING_PROCESS_KEY] == [chosen]
     assert board_data(app, PROCESS_BOARD_KEY)["selected"] == [chosen]
     assert app.session_state[SCREEN_TOTAL_KEY].basis == "설비 마스터"
+    clear_equipment_repository()
+
+
+def _report(app: AppTest) -> tuple[str, list[str], str]:
+    """잡아 둔 「진척 보고」 — 파일 이름, 시트 이름들, 글자(sharedStrings) 전부를 한 글로."""
+    captured = app.session_state["captured_downloads"][REPORT_XLSX_KEY]
+    data = captured["data"]
+    assert isinstance(data, bytes)
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        workbook = archive.read("xl/workbook.xml").decode("utf-8")
+        strings = archive.read("xl/sharedStrings.xml").decode("utf-8")
+    return str(captured["file_name"]), re.findall(r'<sheet name="([^"]+)"', workbook), strings
+
+
+def test_the_progress_report_holds_the_stored_weeks_and_adds_the_comparison_when_chosen(
+    tmp_path: Path,
+) -> None:
+    """「내려받기 ▾」 의 「진척 보고」(2026-11-29 사용자 답) — 누적 진척 · 지난 주 대비는 남긴
+    기록 · 넣기 스냅숏이고(이번 주 넣기 · 앞 주 넣기 → 두 주를 견줌), 기준선을 고르면 진척 비교 ·
+    이행 지연이 더 선다. 파일 이름은 받은 날의 주다. 기록이 바뀌면 통도 다시 짓는다(기억 키)."""
+    database_path, _ = _saved_database(tmp_path)
+    app = _run(database_path)
+    name, sheets, strings = _report(app)
+    assert name == f"required_shortening_report_{THIS_WEEK.label}.xlsx"
+    assert sheets == ["누적 진척", "지난 주 대비"]
+    assert "넣기로 남긴 주가 둘이 안 돼 견주지 않습니다" in strings
+
+    _open(app)
+    app.button(key=_FILL_BUTTON_KEY).click().run()
+    app.button(key=_RECORD_SAVE_KEY).click().run()
+    assert not app.exception
+    repository = DuckDBEquipmentRepository(database_path)
+    (snapshot,) = repository.load_shortening_progress_snapshots()
+    previous = THIS_WEEK.shifted(-1)
+    past = _earlier_secure(snapshot.draft, 9)
+    assert repository.save_shortening_progress_entry(
+        previous, past.days, expected_days=None, snapshot=past
+    )
+    clear_equipment_repository()
+    app = _run(database_path)
+    _, sheets, strings = _report(app)
+    assert sheets == ["누적 진척", "지난 주 대비"]
+    assert f"{previous.label} → {THIS_WEEK.label}" in strings
+    assert "Qual 당김" in strings and "넣기" in strings
+
+    app = _baseline_name(app).set_value("DEMO 기준선").run()
+    app = _baseline_save(app).click().run()
+    assert not app.exception, [element.message for element in app.exception]
+    (stored,) = repository.list_shortening_baselines()
+    app = app.selectbox(key=SHORTENING_COMPARE_KEY).set_value(stored.baseline_id).run()
+    assert not app.exception, [element.message for element in app.exception]
+    _, sheets, strings = _report(app)
+    assert sheets == ["누적 진척", "지난 주 대비", "진척 비교", "이행 지연"]
+    assert "기준선과 받은 날의 계획을 견줌 — 받는 날마다 달라집니다" in strings
+    assert "DEMO 기준선" in strings
     clear_equipment_repository()

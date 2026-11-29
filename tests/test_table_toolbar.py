@@ -1,4 +1,4 @@
-# Purpose: CSV·시트 엑셀 단추·표 제목 줄·표 도구 막대 앞 띄움 · 자리를 한 곳에서만 짓는지 지킨다.
+# Purpose: CSV·엑셀 단추·내려받기 메뉴·표 제목 줄·도구 막대 띄움 · 자리를 한 곳에서 짓는지 지킨다.
 
 """내보내기 버튼 표기가 갈라지지 않게 막는다.
 
@@ -114,6 +114,7 @@ PRESSABLE = frozenset(
         "popover",
         "radio",
         "render_csv_download",
+        "render_download_menu",
         "render_download_pair",
         "render_sheet_download",
         "render_xlsx_download",
@@ -530,26 +531,27 @@ def test_the_toolbar_room_covers_the_widest_toolbar() -> None:
     assert toolbar_room_css("row") == f".st-key-row {{ padding-right: {TABLE_TOOLBAR_ROOM}px; }}"
 
 
-# 표 곁 CSV · 「시트 엑셀」 한 쌍을 그리는 자리(파일 → `SheetFile(` 수) — 한 쌍은 늘
-# `render_download_pair` 로 선다. 새 자리는 여기 한 줄을 더한다.
+# 엑셀 단추(「시트 엑셀」 · 「진척 보고」)를 짓는 자리(파일 → `SheetFile(` 수) — 늘 「내려받기 ▾」
+# 메뉴(`render_download_pair` · `render_download_menu`)로 선다. 새 자리는 여기 한 줄을 더한다.
 SHEET_SITES = {
     "app_pages/calculation_result.py": 2,
     "app_pages/home.py": 1,
     "src/capa_simulation/components/availability_gap_panel.py": 2,
     "src/capa_simulation/components/process_capa_view.py": 1,
+    "src/capa_simulation/components/required_shortening_panel.py": 1,
 }
 
 
 def test_the_sheet_button_is_drawn_by_the_pair_helper_only() -> None:
-    """「시트 엑셀」 단추는 `render_download_pair` · `render_sheet_download` 가 그린다 — CSV 와
-    「내려받기 ▾」 메뉴 하나로 묶는 꼴(2026-11-10 답 Q2-7)은 그 한 곳에서 정한다."""
+    """엑셀 단추는 `render_download_menu`(· 쌍 `render_download_pair`) · `render_sheet_download` 가
+    그린다 — CSV 와 「내려받기 ▾」 메뉴 하나로 묶는 꼴(2026-11-10 답 Q2-7)은 그 한 곳에서 정한다."""
     sources = {path.relative_to(PROJECT_ROOT).as_posix(): path for path in _sources()}
     direct = [
         relative
         for relative, path in sources.items()
         if "render_xlsx_download(" in path.read_text(encoding="utf-8")
     ]
-    assert not direct, f"render_download_pair · render_sheet_download 를 쓰세요: {direct}"
+    assert not direct, f"render_download_menu · render_sheet_download 를 쓰세요: {direct}"
     sites = {
         relative: count
         for relative, path in sources.items()
@@ -624,6 +626,91 @@ def test_the_pair_is_one_download_menu_on_the_callers_row() -> None:
     assert shapes[(True, True)] == shapes[(True, False)]
     assert shapes[(False, False)] == [[sheet_slot, ("caption", None)], ("caption", None)]
     assert shapes[(False, True)] == shapes[(False, False)]
+
+
+def _menu_page(with_csv: bool, compact: bool) -> None:
+    import streamlit as st
+
+    from capa_simulation.components.table_toolbar import (
+        CsvFile,
+        SheetFile,
+        render_download_menu,
+    )
+
+    csvs = (
+        tuple(
+            CsvFile(data=b"csv", file_name=f"{name}.csv", key=f"menu_{name}", label=name)
+            for name in ("a", "b", "c")
+        )
+        if with_csv
+        else ()
+    )
+    with st.container(horizontal=True, key="menu_row"):
+        render_download_menu(
+            csvs=csvs,
+            sheets=(SheetFile(data=b"xlsx", file_name="r.xlsx", key="menu_report", label="보고"),),
+            menu_key="download_menu_many" if compact else "plain_downloads",
+            compact=compact,
+        )
+        st.caption("곁 칸")
+
+
+def test_the_menu_holds_many_csvs_then_the_excel_slot() -> None:
+    """「내려받기 ▾」 메뉴 하나에 CSV 여럿(넘긴 차례) → 엑셀 칸(필요 단축 일정 CSV 줄 — CSV 셋 ·
+    진척 비교 CSV 와 「진척 보고」, 2026-11-29 사용자 답). 기본 높이 메뉴(`compact=False` — 이웃이
+    기본 높이 팝오버인 줄, 설계 규칙 UI-CON-01)도 같은 꼴이고 CSV 가 없으면 엑셀 칸만 선다."""
+    from streamlit.testing.v1 import AppTest
+
+    from capa_simulation.components.table_toolbar import DOWNLOAD_MENU_LABEL
+
+    shapes = {}
+    for with_csv in (True, False):
+        for compact in (True, False):
+            app = AppTest.from_function(
+                _menu_page, kwargs={"with_csv": with_csv, "compact": compact}
+            ).run()
+            assert not app.exception
+            shapes[(with_csv, compact)] = _layout(app.main)
+            labels = {str(button.key): str(button.label) for button in app.download_button}
+            assert labels.get("menu_report") == "보고"
+            assert [labels.get(f"menu_{name}") for name in "abc"] == (
+                ["a", "b", "c"] if with_csv else [None, None, None]
+            )
+    slot = [("download_button", "menu_report")]
+    menu = (
+        "popover",
+        DOWNLOAD_MENU_LABEL,
+        [
+            ("download_button", "menu_a"),
+            ("download_button", "menu_b"),
+            ("download_button", "menu_c"),
+            slot,
+        ],
+    )
+    assert shapes[(True, True)] == [[menu, ("caption", None)]]
+    assert shapes[(True, False)] == shapes[(True, True)]
+    assert shapes[(False, True)] == [[slot, ("caption", None)]]
+    assert shapes[(False, False)] == shapes[(False, True)]
+
+
+def _bad_menu_key_page(compact: bool) -> None:
+    from capa_simulation.components.table_toolbar import CsvFile, render_download_menu
+
+    render_download_menu(
+        csvs=(CsvFile(data=b"csv", file_name="a.csv", key="a"),),
+        menu_key="plain_downloads" if compact else "download_menu_plain",
+        compact=compact,
+    )
+
+
+def test_the_menu_key_follows_its_height() -> None:
+    """28px 메뉴(`compact`)는 접두어로 시작하는 key 만, 기본 높이 메뉴는 접두어가 든 key 를 받지
+    않는다 — 높이 서식(`DOWNLOAD_MENU_STYLE`)이 key 글자로 걸리기 때문이다."""
+    from streamlit.testing.v1 import AppTest
+
+    for compact in (True, False):
+        app = AppTest.from_function(_bad_menu_key_page, kwargs={"compact": compact}).run()
+        assert app.exception and DOWNLOAD_MENU_KEY_PREFIX in str(app.exception[0].message)
 
 
 def _pair_menu_key_page() -> None:

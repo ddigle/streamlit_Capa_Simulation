@@ -1136,7 +1136,8 @@ def _load_shortening_progress_snapshots_payload(
 
 
 def load_shortening_progress_snapshots(database_path: str) -> dict[ProgressWeek, ProgressSnapshot]:
-    """누적 진척 넣기 스냅숏(`0037`) — 주 → 스냅숏. 「주차별」 을 편 띠만 읽는다.
+    """누적 진척 넣기 스냅숏(`0037`) — 주 → 스냅숏. 「주차별」 을 편 띠(까닭 캐시가 빗나갈 때)와
+    필요 단축 일정 본문 회차의 「진척 보고」 엑셀(기억 키 · 짓기 재료)이 읽는다.
 
     기록과 같은 쓰기 세대(`shortening_progress`)에 묶여 `clear_shortening_progress_cache` 가 함께
     비운다. 값은 평범한 dict 로 싣고 지금 클래스로 다시 세운다(`load_shortening_progress_log` 와

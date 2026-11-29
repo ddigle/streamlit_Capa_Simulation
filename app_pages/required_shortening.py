@@ -45,6 +45,7 @@ from capa_simulation.components.equipment_data_workspace import (
     EQUIPMENT_DRAFT_KEY,
     calculation_drafts,
     ensure_equipment_drafts,
+    has_unsaved_equipment_edits,
     render_reopen_notices,
     rerun_if_head_stale,
 )
@@ -65,6 +66,7 @@ from capa_simulation.components.required_shortening_panel import (
     LEVEL_FIELD,
     SHORTENING_DIALOG_HOST,
     render_required_shortening_tab,
+    report_marks,
 )
 from capa_simulation.components.sample_data import (
     NO_UNITS_HELP,
@@ -292,6 +294,11 @@ render_required_shortening_tab(
         None if using_dashboard_sample else shortening_equipment_basis(equipment_session)
     ),
     inactive_floors=inactive_floors,
+    # 「진척 보고」 진척 비교 · 이행 지연 시트 머리의 조건 표지 — 설비 합성 샘플 · 저장 안 한 설비
+    # 편집(계산은 늘 저장본이라 숫자는 그대로다).
+    report_marks=report_marks(
+        sample=using_dashboard_sample, unsaved_equipment=has_unsaved_equipment_edits()
+    ),
 )
 # 남의 저장으로 앱 머리(변경 칩 · 화면 탭 점)가 센 편집을 버린 회차 — 모든 위젯을 그린 뒤 한 번 다시
 # 돈다(`ensure_equipment_drafts` 가 표지를 단다).

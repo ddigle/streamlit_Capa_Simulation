@@ -105,6 +105,7 @@ from capa_simulation.components.process_field import (
 )
 from capa_simulation.components.process_labels import ProcessLabels
 from capa_simulation.components.profile_caption import render_row_value
+from capa_simulation.components.sheet_download import remembered_bytes, scenario_line
 from capa_simulation.components.shortening_basis_switch import (
     other_mark_label,
     render_basis_switch,
@@ -134,6 +135,7 @@ from capa_simulation.components.shortening_progress_panel import (
     load_baseline_options,
     load_selected_baseline,
     progress_card_markup,
+    progress_csv_file,
     progress_style,
     progress_summary_markup,
     progress_view,
@@ -141,8 +143,14 @@ from capa_simulation.components.shortening_progress_panel import (
     render_baseline_controls,
     render_baseline_notice,
     render_compare_select,
-    render_progress_csv,
     scope_note,
+)
+from capa_simulation.components.shortening_report_workbook import (
+    REPORT_SCHEMA_VERSION,
+    ProgressPart,
+    ReportRequest,
+    report_file_name,
+    shortening_report_workbook,
 )
 from capa_simulation.components.shortening_source import (
     SHORTENING_END_KEY,
@@ -169,7 +177,7 @@ from capa_simulation.components.state_alerts import (
     tab_name,
 )
 from capa_simulation.components.tab_state import OpenTab, tab_is_hidden
-from capa_simulation.components.table_toolbar import render_csv_download
+from capa_simulation.components.table_toolbar import CsvFile, SheetFile, render_download_menu
 from capa_simulation.components.target_level_field import TargetLevelField
 from capa_simulation.components.typography import FIGURE_CLASS
 from capa_simulation.components.upeh_assumption_controls import render_upeh_assumption_controls
@@ -192,6 +200,8 @@ from capa_simulation.page_tabs_state import tab_label
 from capa_simulation.persistence.equipment_cache import (
     clear_shortening_filter_cache,
     get_equipment_repository,
+    load_shortening_progress_log,
+    load_shortening_progress_snapshots,
 )
 from capa_simulation.scenario_activation import (
     active_scenario_label,
@@ -226,7 +236,9 @@ from capa_simulation.services.securement_threshold import (
 from capa_simulation.services.shortening_baseline import (
     BaselineProvenance,
     ShorteningBaseline,
+    ShorteningBaselineSummary,
     ShorteningEquipmentBasis,
+    baseline_label,
 )
 from capa_simulation.services.shortening_filter_profile import (
     ShorteningFilterProfile,
@@ -234,6 +246,8 @@ from capa_simulation.services.shortening_filter_profile import (
     filter_month_window,
     seeded_filter_month,
 )
+from capa_simulation.services.shortening_progress_log import ProgressLog, ProgressWeek
+from capa_simulation.services.shortening_progress_reasons import ProgressSnapshot
 from capa_simulation.services.shortening_watch import (
     delayed_units,
     unit_managers,
@@ -327,6 +341,20 @@ _SHORTENING_OWNER = "required_shortening"
 _UNITS_CSV_KEY = "equipment_shortening_units_csv"
 _UNITS_ALL_LEVELS_CSV_KEY = "equipment_shortening_units_all_levels_csv"
 _MONTHS_CSV_KEY = "equipment_shortening_months_csv"
+# CSV 줄의 「내려받기 ▾」 메뉴 — CSV 셋(진척 비교면 넷)과 「진척 보고」 엑셀(2026-11-29 사용자 답).
+# 이웃 「기준선 저장」 팝오버가 기본 높이라 메뉴도 기본 높이다(`compact=False` — 설계 규칙
+# UI-CON-01). 엑셀 통은 조건 키로 세션에 몇 벌 기억한다(`sheet_download.remembered_bytes`).
+DOWNLOADS_MENU_KEY = "equipment_shortening_downloads"
+REPORT_XLSX_KEY = "equipment_shortening_report_xlsx"
+REPORT_LABEL = "진척 보고"
+_REPORT_MEMO_KEY = "equipment_shortening_report_memo_v1"
+# 「진척 보고」 진척 비교 · 이행 지연 시트 머리 「조건 표지」 — 파일 이름 꼬리(`_unsaved` — 기준
+# 정보 · 생산 계획만 본다)가 말하지 않는 상태를 적는다(총괄 지시).
+SAMPLE_FLEET_MARK = "설비 합성 샘플 — 저장된 호기가 없어 합성 호기로 계산"
+UNSAVED_EQUIPMENT_MARK = "저장하지 않은 설비 편집 있음 — 이 보고는 설비 저장본 기준"
+UNSAVED_SCENARIO_MARK = "저장하지 않은 기준 정보 · 생산 계획 고침 있음"
+# 「진척 보고」 공정 범위 글에 이름을 하나씩 적는 공정 수의 위끝.
+_REPORT_NAMES_MAX = 6
 # 공용 조회 조건 프로필에 남기는 출처 글.
 _MONTHS_SOURCE = "필요 단축 일정 조회 기간"
 _PROCESSES_SOURCE = "필요 단축 일정 공정 선택"
@@ -469,9 +497,13 @@ def render_required_shortening_tab(
     link_details: bool = True,
     equipment_basis: ShorteningEquipmentBasis | None = None,
     inactive_floors: frozenset[FloorKey] = frozenset(),
+    report_marks: tuple[str, ...] = (),
 ) -> None:
     """필요 단축 일정 화면 본문. 숨은 탭이면 아무것도 그리지 않는다(담아 둔 기준선 결과 알림은 탭을
     다시 열 때 보낸다).
+
+    `report_marks` 는 「진척 보고」 엑셀 진척 비교 · 이행 지연 시트 머리의 조건 표지(`report_marks`
+    가 짓는다 — 설비 합성 샘플 · 저장 안 한 설비 편집)다.
 
     `equipment_basis` 는 세션 설비 시나리오 쪽 출처·표시(`ShorteningEquipmentBasis`)다. 없으면
     (컴포넌트만 띄운 자리) 기준선 머리에 공통 리비전만 남기고 카드 링크에 `eq` 를 싣지 않는다.
@@ -549,7 +581,17 @@ def render_required_shortening_tab(
             link_details=link_details,
             equipment_basis=equipment_basis,
             inactive_floors=inactive_floors,
+            report_marks=report_marks,
         )
+
+
+def report_marks(*, sample: bool, unsaved_equipment: bool) -> tuple[str, ...]:
+    """「진척 보고」 조건 표지 — 설비 합성 샘플로 계산했는가 · 저장 안 한 설비 편집이 있는가(계산은
+    늘 저장본이라 숫자는 그대로지만 받은 사람이 가를 수 있게 적는다)."""
+    marks = [SAMPLE_FLEET_MARK] if sample else []
+    if unsaved_equipment:
+        marks.append(UNSAVED_EQUIPMENT_MARK)
+    return tuple(marks)
 
 
 def _prepare(
@@ -696,6 +738,7 @@ def _render_view(
     link_details: bool = True,
     equipment_basis: ShorteningEquipmentBasis | None = None,
     inactive_floors: frozenset[FloorKey] = frozenset(),
+    report_marks: tuple[str, ...] = (),
 ) -> None:
     """본문(KPI · CSV · 보드 · LOB · 공정 카드 · 기준선) — 키 붙은 프래그먼트다.
 
@@ -734,6 +777,7 @@ def _render_view(
         link_details=link_details,
         equipment_basis=equipment_basis,
         inactive_floors=inactive_floors,
+        report_marks=report_marks,
     )
 
 
@@ -774,6 +818,7 @@ def _render_body(
     link_details: bool = True,
     equipment_basis: ShorteningEquipmentBasis | None = None,
     inactive_floors: frozenset[FloorKey] = frozenset(),
+    report_marks: tuple[str, ...] = (),
 ) -> None:
     """고른 목표의 KPI·진척 보드·LOB 요약·공정 카드, 또는 고른 기준선과의 진척 비교. 둘 다 공식
     계획이다 — UPEH 가정이 켜졌음은 머리 변경 칩이, 이 화면에 걸리지 않음은 조건 카드 UPEH 칸의
@@ -876,6 +921,8 @@ def _render_body(
             equipment_label=link_label,
             inactive_floors=inactive_floors,
             current_basis=prepared.basis,
+            database_path=database_path,
+            report_marks=report_marks,
         )
         return
 
@@ -890,6 +937,7 @@ def _render_body(
         months,
         extra=lambda: render_baseline_controls(save, None),
         today=today,
+        report=_report_file(database_path, plan.today, labels),
     )
     managers = unit_managers(plan.unit_master)
     other_dates = other_basis_dates(plan)
@@ -1663,14 +1711,17 @@ def _render_downloads(
     *,
     extra: Callable[[], None] | None = None,
     today: date | None = None,
+    more: Sequence[CsvFile] = (),
+    report: SheetFile | None = None,
 ) -> None:
-    """CSV 세 벌 — 고른 목표의 호기별 단축 일정, 다섯 목표를 한 파일로, 고른 목표의 공정 x 월.
-    기준 값 글은 넘겨받은 계획(`keyed`)의 현재 일정 기준이다 — 진척 비교가 전환과 다른 기준의 계획을
-    보일 때도 보이는 숫자와 같은 기준을 적는다.
+    """CSV 줄 — 「내려받기 ▾」 메뉴 하나(`DOWNLOADS_MENU_KEY`) 안에 CSV 세 벌(고른 목표의 호기별
+    단축 일정, 다섯 목표를 한 파일로, 고른 목표의 공정 x 월)과 `more`(진척 비교 CSV), 그 아래
+    「진척 보고」 엑셀(`report` — 누적 진척을 못 읽으면 없음)이다(2026-11-29 사용자 답 — 설계 규칙
+    UI-LAY-11). 기준 값 글은 넘겨받은 계획(`keyed`)의 현재 일정 기준이다 — 진척 비교가 전환과 다른
+    기준의 계획을 보일 때도 보이는 숫자와 같은 기준을 적는다.
 
-    `extra` 는 같은 줄 뒤에 세울 것(진척 비교 CSV·기준선 저장·지우기 팝오버)이다. `today` 가
-    있으면 그 줄 오른쪽 끝에 기준 값 작은 글을 둔다(`_render_basis`) — 본문 맨 위에 따로 줄을
-    세우지 않는다.
+    `extra` 는 같은 줄 뒤에 세울 것(기준선 저장·지우기 팝오버)이다. `today` 가 있으면 그 줄 오른쪽
+    끝에 기준 값 작은 글을 둔다(`_render_basis`) — 본문 맨 위에 따로 줄을 세우지 않는다.
 
     범위는 셋 다 화면과 같다(조건 카드의 공정, 비우면 맞댄 공정 전체 · 고른 달). 표는 캐시된 결과를
     고르기만 해 만든다 — 다섯 목표가 이미 계산돼 있고 마스터 속성도 결과에 실려 있다. 바이트는
@@ -1682,31 +1733,156 @@ def _render_downloads(
     units, all_levels, process_months = simulation_cache.shortening_csvs(
         keyed, float(level), tuple(scope), tuple(int(month) for month in months)
     )
-    with st.container(horizontal=True, gap="small", vertical_alignment="center"):
-        render_csv_download(
+    csvs = (
+        CsvFile(
             data=units,
             file_name=edited_file_name(f"required_shortening_units_{percent}pct_{span}.csv"),
             key=_UNITS_CSV_KEY,
             label="호기별 단축 일정 CSV",
-        )
-        render_csv_download(
+        ),
+        CsvFile(
             data=all_levels,
             file_name=edited_file_name(f"required_shortening_units_all_levels_{span}.csv"),
             key=_UNITS_ALL_LEVELS_CSV_KEY,
             label="호기별 단축 일정 CSV · 목표 전체",
-        )
-        render_csv_download(
+        ),
+        CsvFile(
             data=process_months,
             file_name=edited_file_name(
                 f"required_shortening_process_months_{percent}pct_{span}.csv"
             ),
             key=_MONTHS_CSV_KEY,
             label="공정·월 CSV",
+        ),
+        *more,
+    )
+    with st.container(horizontal=True, gap="small", vertical_alignment="center"):
+        render_download_menu(
+            csvs=csvs,
+            sheets=() if report is None else (report,),
+            menu_key=DOWNLOADS_MENU_KEY,
+            compact=False,
         )
         if extra is not None:
             extra()
         if today is not None:
             _render_basis(today, keyed.plan.basis)
+
+
+def _report_file(
+    database_path: str | None,
+    today: date,
+    labels: ProcessLabels,
+    *,
+    progress: ProgressPart | None = None,
+    progress_key: tuple[object, ...] | None = None,
+) -> SheetFile | None:
+    """「진척 보고」 엑셀 단추의 재료 — 누적 진척 기록 · 넣기 스냅숏(설비 0036 · 0037)과, 기준선을
+    골랐으면 그 진척 비교 · 이행 지연(`progress` — 받은 날의 계획과 견준 값). 받은 날은 계획의
+    오늘(`today`)이고 그 ISO 주가 이번 주 · 파일 이름이다(저장하지 않은 기준 정보 · 생산 계획
+    고침이 있으면 꼬리 `_unsaved`).
+
+    통은 조건 키로 세션에 몇 벌 기억하고 빗나간 회차에 이 자리에서 짓는다(AGENTS 9장 —
+    `sheet_download.remembered_bytes`, 누를 때 짓는 콜러블을 쓰지 않는다). 키는 바이트를 바꾸는 것
+    전부다 — 기록 · 목표(저장 시각 · version), 스냅숏(구성 글 · 기록 시각 — 같은 일수의 넣기는 기록
+    줄을 쓰지 않고 스냅숏만 갈아 쓴다), 받은 날, 공정 표시명 판, 시트 꼴 판, 진척 비교 쪽(계획 키 ·
+    기준선 · 목표 · 카드 차례 · 머리 줄). 받은 시각(분)은 싣지 않는다 — 회차마다 다시 짓게 된다.
+    설비 DB 가 없는 자리(컴포넌트만 띄운 곳)거나 기록을 못 읽으면 None — CSV 는 그대로 선다(띠가
+    읽기 오류를 알린다).
+    """
+    if database_path is None:
+        return None
+    try:
+        log = load_shortening_progress_log(database_path)
+        snapshots = load_shortening_progress_snapshots(database_path)
+    except BOOTSTRAP_ERRORS:
+        return None
+    key = (
+        REPORT_SCHEMA_VERSION,
+        today,
+        _log_marks(log),
+        _snapshot_marks(snapshots),
+        labels.version,
+        None if progress is None else (progress_key, progress.heading),
+    )
+    request = ReportRequest(
+        today=today, log=log, snapshots=snapshots, label=labels.label, progress=progress
+    )
+    return SheetFile(
+        data=remembered_bytes(_REPORT_MEMO_KEY, key, partial(shortening_report_workbook, request)),
+        file_name=edited_file_name(report_file_name(ProgressWeek.of(today))),
+        key=REPORT_XLSX_KEY,
+        label=REPORT_LABEL,
+    )
+
+
+def _log_marks(log: ProgressLog) -> tuple[object, ...]:
+    """기록 · 최종 목표의 기억 키 몫 — 주마다 (주, 일수, 저장자, 저장 시각)과 목표 version."""
+    goal = log.goal
+    return (
+        tuple(
+            (entry.week, entry.days, entry.recorded_by, entry.updated_at) for entry in log.entries
+        ),
+        (goal.goal, goal.version),
+    )
+
+
+def _snapshot_marks(snapshots: Mapping[ProgressWeek, ProgressSnapshot]) -> tuple[object, ...]:
+    """넣기 스냅숏의 기억 키 몫 — 주마다 (주, 구성 글, 기록 시각, 넣은 시각)."""
+    return tuple(
+        (week, snapshot.draft.digest, snapshot.log_updated_at, snapshot.captured_at)
+        for week, snapshot in sorted(snapshots.items())
+    )
+
+
+def _report_heading(
+    *,
+    level: float,
+    basis: str,
+    current_basis: str | None,
+    scope: Sequence[str],
+    selected: bool,
+    labels: ProcessLabels,
+    months: Sequence[int],
+    baseline: ShorteningBaselineSummary,
+    equipment_label: str | None,
+    marks: Sequence[str],
+) -> tuple[tuple[str, str], ...]:
+    """「진척 보고」 진척 비교 · 이행 지연 시트 머리의 화면 조건 줄 — 화면 그대로(목표 · 견준 현재
+    일정 기준 · 공정 범위 · 기준선 · 시나리오 · 조회 달 · 설비 시나리오)와, 있으면 조건 표지(설비
+    합성 샘플 · 저장하지 않은 설비 편집 · 저장하지 않은 기준 정보 · 생산 계획 고침). 공정은
+    표시명이다."""
+    compared = basis + (
+        f" — 이 기준으로 견줌(전환은 {current_basis})"
+        if current_basis is not None and current_basis != basis
+        else ""
+    )
+    names = [labels.label(process) for process in scope]
+    shown = " · ".join(names[:_REPORT_NAMES_MAX]) + (
+        f" 외 {len(names) - _REPORT_NAMES_MAX}개" if len(names) > _REPORT_NAMES_MAX else ""
+    )
+    processes = (
+        f"고른 공정 {len(names)}개 — {shown}" if selected else f"맞댄 공정 전체 {len(names)}개"
+    )
+    span = f"{month_label(months[0])}–{month_label(months[-1])}" if months else "—"
+    reference = (
+        f"{baseline_label(baseline)} · 저장 {baseline.saved_at:%Y-%m-%d %H:%M} · 그날 오늘 "
+        f"{baseline.plan_today:%Y-%m-%d} · 조회 {month_label(baseline.start_month)}–"
+        f"{month_label(baseline.end_month)}"
+    )
+    rows = [
+        ("목표 확보율", f"{level_percent(level)}%"),
+        ("현재 일정 기준", compared),
+        ("공정 범위", processes),
+        ("기준선", reference),
+        ("시나리오", scenario_line() or "—"),
+        ("조회 달", span),
+        ("설비 시나리오", equipment_label or "—"),
+    ]
+    flags = [*marks, *([UNSAVED_SCENARIO_MARK] if has_unsaved_scenario_changes() else [])]
+    if flags:
+        rows.append(("조건 표지", " · ".join(flags)))
+    return tuple(rows)
 
 
 def _save_context(
@@ -1788,6 +1964,8 @@ def _render_progress(
     equipment_label: str | None = None,
     inactive_floors: frozenset[FloorKey] = frozenset(),
     current_basis: str | None = None,
+    database_path: str | None = None,
+    report_marks: tuple[str, ...] = (),
 ) -> None:
     """진척 비교 화면 — 요약 → CSV 줄 → 범위 차이 한 줄 → 공정 진척 보드(기준선 대비·이행 지연) →
     공정 카드(호기마다 두 줄). 카드 링크는 일반 보기와 같다(「공정 Capa 상세에서 근거
@@ -1807,11 +1985,50 @@ def _render_progress(
         + progress_summary_markup(view, baseline, level=level, current_basis=current_basis)
     )
 
-    def controls() -> None:
-        render_progress_csv(key, baseline, view, level, plan.today)
-        render_baseline_controls(save, baseline.summary)
-
-    _render_downloads(keyed, scope, level, months, extra=controls, today=plan.today)
+    # 이행 지연 · 담당자는 CSV 줄의 「진척 보고」 도 싣는다 — 줄보다 먼저 센다.
+    status = (
+        simulation_cache.get_unit_qual_status(equipment)
+        if equipment is not None and not equipment.empty
+        else pd.DataFrame()
+    )
+    delayed = delayed_units(view.rows, status, today=plan.today, processes=scope)
+    managers = unit_managers(plan.unit_master, status)
+    part = ProgressPart(
+        baseline=baseline.summary,
+        rows=view.rows,
+        processes=view.csv_processes,
+        summary=view.summary,
+        delayed=delayed,
+        managers=managers,
+        heading=_report_heading(
+            level=level,
+            basis=plan.basis,
+            current_basis=current_basis,
+            scope=scope,
+            selected=selected,
+            labels=labels,
+            months=months,
+            baseline=baseline.summary,
+            equipment_label=equipment_label,
+            marks=report_marks,
+        ),
+    )
+    _render_downloads(
+        keyed,
+        scope,
+        level,
+        months,
+        extra=lambda: render_baseline_controls(save, baseline.summary),
+        today=plan.today,
+        more=(progress_csv_file(key, baseline, view, level, plan.today),),
+        report=_report_file(
+            database_path,
+            plan.today,
+            labels,
+            progress=part,
+            progress_key=(key, baseline.summary.baseline_id, float(level), view.csv_processes),
+        ),
+    )
     note = scope_note(
         baseline, plan, months, labels, lapsed=view.summary.lapsed, renamed=view.renamed
     )
@@ -1820,13 +2037,6 @@ def _render_progress(
         mark, detail = note
         st.caption(mark, help=detail)
     level_plan = plan.at(level)
-    status = (
-        simulation_cache.get_unit_qual_status(equipment)
-        if equipment is not None and not equipment.empty
-        else pd.DataFrame()
-    )
-    delayed = delayed_units(view.rows, status, today=plan.today, processes=scope)
-    managers = unit_managers(plan.unit_master, status)
     space_floors = (
         shortening_space_floors(
             level_plan,

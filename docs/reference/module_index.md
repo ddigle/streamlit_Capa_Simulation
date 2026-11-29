@@ -215,6 +215,7 @@
 - `src/capa_simulation/components/shortening_cumulative.py`
 - `src/capa_simulation/components/shortening_cumulative_tags.py`
 - `src/capa_simulation/components/shortening_progress_panel.py`
+- `src/capa_simulation/components/shortening_report_workbook.py`
 - `src/capa_simulation/components/shortening_source.py`
 - `src/capa_simulation/components/shortening_timeline.py`
 - `src/capa_simulation/components/side_panel.py`

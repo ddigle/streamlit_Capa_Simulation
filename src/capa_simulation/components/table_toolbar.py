@@ -1,4 +1,4 @@
-# Purpose: 표 제목 줄, CSV·엑셀·ZIP 내려받기·쌍·높이·파일 이름 토막, 도구 막대 띄움·자리를 짓는다.
+# Purpose: 표 제목 줄, CSV·엑셀·ZIP 내려받기·메뉴·높이·파일 이름 토막, 도구 막대 띄움·자리를 짓는다.
 
 """One heading row and one CSV download button for every table.
 
@@ -13,19 +13,22 @@
 복제하고 있었다. `table_heading_row` 로 합치고, 그 줄에 위젯을 더 놓아야 하는 화면은
 `with` 블록 안에서 이어 붙인다.
 
-표 곁 CSV 와 「시트 엑셀」(화면 서식째 xlsx) 한 쌍은 `render_download_pair` 하나가 그린다 — 공정
-Capa 상세 표 도구 줄 · 산출 결과 대당 Capa · 소요대수 제목 줄 · 가용설비 Static 대비 일정
-시트(전환 줄 끝) · 호기 목록(목록 아래). 둘은 「내려받기 ▾」 메뉴 하나에 묶인다(2026-11-10 답
-Q2-7 — 설계 규칙 UI-LAY-11 「드물게 쓰는 같은 갈래 단추를 메뉴 하나로」).
-파일이 하나뿐이면(CSV 가 없는 자리) 메뉴 없이 그 단추 하나다. 줄에 선 메뉴(또는 그 단추
-하나)의 높이는 네 자리 모두 28px 하나다(2026-11-11 남은 물음 보드 C9 — `DOWNLOAD_MENU_STYLE`).
+표 곁 내려받기 여럿(CSV 들 → 엑셀)은 「내려받기 ▾」 메뉴 하나에 묶인다(`render_download_menu` —
+2026-11-10 답 Q2-7, 설계 규칙 UI-LAY-11 「드물게 쓰는 같은 갈래 단추를 메뉴 하나로」). CSV 하나와
+「시트 엑셀」(화면 서식째 xlsx) 한 쌍은 `render_download_pair` 가 그 메뉴로 그린다 — 공정 Capa
+상세 표 도구 줄 · 산출 결과 대당 Capa · 소요대수 제목 줄 · 가용설비 Static 대비 일정 시트(전환 줄
+끝) · 호기 목록(목록 아래). 필요 단축 일정 CSV 줄은 CSV 셋(진척 비교면 넷)과 「진척 보고」 엑셀을
+한 메뉴에 담는다(2026-11-29 사용자 답). 파일이 엑셀뿐이면(CSV 가 없는 자리) 메뉴 없이 그 단추다.
+쌍 네 자리의 줄에 선 메뉴(또는 그 단추 하나)의 높이는 28px 하나다(2026-11-11 남은 물음 보드 C9 —
+`DOWNLOAD_MENU_STYLE`) — 이웃이 기본 높이 팝오버인 필요 단축 일정 CSV 줄은 기본 높이다
+(`compact=False`, 설계 규칙 UI-CON-01).
 표 제목 줄(`table_heading_row`)은 곁에 무엇이 서든 35px 높이다(2026-11-11 다음 배포 물음 보드
 C9 뒤 (나) — `TABLE_HEADING_ROW_STYLE`).
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 
@@ -189,9 +192,9 @@ class CsvFile:
 
 @dataclass(frozen=True, eq=False)
 class SheetFile:
-    """「시트 엑셀」 단추 하나의 재료. 바이트는 부르는 쪽이 조건 키로 기억해 둔 것이다
-    (`sheet_download.remembered_bytes` — HOME 요약은 첫 걸음 단추(`SheetMake`)를 누른 회차에 지어
-    기억한 것)."""
+    """엑셀 단추 하나의 재료(「시트 엑셀」 · HOME 「요약 엑셀」 · 필요 단축 일정 「진척 보고」). 바이트는
+    부르는 쪽이 조건 키로 기억해 둔 것이다(`sheet_download.remembered_bytes` — HOME 요약은 첫 걸음
+    단추(`SheetMake`)를 누른 회차에 지어 기억한 것)."""
 
     data: bytes
     file_name: str
@@ -225,31 +228,59 @@ def table_heading_row_key(key: str) -> str:
     return f"{TABLE_HEADING_ROW_KEY_PREFIX}{key}"
 
 
-def render_download_pair(
-    *, csv: CsvFile | None, sheet: SheetFile | None = None, menu_key: str
+def render_download_menu(
+    *,
+    csvs: Sequence[CsvFile],
+    sheets: Sequence[SheetFile] = (),
+    menu_key: str,
+    compact: bool = True,
 ) -> DeltaGenerator:
-    """표 곁 내려받기 한 쌍 — 부르는 쪽 줄에 「내려받기 ▾」 메뉴 하나(`menu_key`)를 세우고 그 안에
-    CSV 단추, 그 아래 「시트 엑셀」 칸을 이 차례로 둔다(2026-11-10 답 Q2-7).
+    """표 곁 내려받기 여럿 — 부르는 쪽 줄에 「내려받기 ▾」 메뉴 하나(`menu_key`)를 세우고 그 안에
+    CSV 단추들(넘긴 차례), 그 아래 엑셀 칸을 이 차례로 둔다. 엑셀 칸에는 `sheets` 를 차례로 채우고
+    그 칸을 돌려준다 — 엑셀 바이트를 아직 짓지 못한 회차(공정 Capa 상세 — 제품 행 표를 받은 뒤에야
+    짓는다)는 비워 부르고 나중에 `render_sheet_download` 로 채운다. CSV 가 없으면 묶을 것이 없어
+    메뉴 없이 내용 폭 엑셀 칸만 줄에 선다 — 그 칸이 `menu_key` 를 받는다.
 
-    시트 바이트를 아직 짓지 못한 회차(공정 Capa 상세 — 제품 행 표를 받은 뒤에야 짓는다)는
-    `sheet=None` 으로 부르고, 돌려받은 그 칸에 나중에 `render_sheet_download` 를 부른다. CSV 가 없는
-    표(`csv=None`)는 묶을 것이 없어 메뉴 없이 내용 폭 엑셀 칸만 줄에 선다 — 그 칸이 `menu_key` 를
-    받는다. `menu_key` 는 `DOWNLOAD_MENU_KEY_PREFIX` 로 시작해야 한다 — 줄에 선 메뉴 · 칸의 높이
-    (`DOWNLOAD_MENU_STYLE`)가 그 접두어로 걸린다.
+    `compact`(기본)면 줄에 선 메뉴 · 칸의 높이가 28px 이다 — `menu_key` 가
+    `DOWNLOAD_MENU_KEY_PREFIX` 로 시작해야 한다(높이 서식 `DOWNLOAD_MENU_STYLE` 이 그 접두어로
+    걸린다). 이웃이 기본 높이 단추 · 팝오버인 줄(필요 단축 일정 CSV 줄의 「기준선 저장」)은
+    `compact=False` 로 기본 높이에 서고 key 에 그 접두어가 들면 거절한다(설계 규칙 UI-CON-01 — 같은
+    줄은 같은 높이).
     """
-    if not menu_key.startswith(DOWNLOAD_MENU_KEY_PREFIX):
+    if compact and not menu_key.startswith(DOWNLOAD_MENU_KEY_PREFIX):
         raise ValueError(f"메뉴 key 는 {DOWNLOAD_MENU_KEY_PREFIX!r} 로 시작합니다: {menu_key!r}")
-    if csv is None:
+    if not compact and DOWNLOAD_MENU_KEY_PREFIX in menu_key:
+        raise ValueError(
+            f"기본 높이 메뉴 key 에 {DOWNLOAD_MENU_KEY_PREFIX!r} 를 넣지 않습니다: {menu_key!r}"
+        )
+    if not csvs:
         slot = st.container(width="content", key=menu_key)
     else:
         with st.popover(DOWNLOAD_MENU_LABEL, icon=DOWNLOAD_ICON, key=menu_key):
-            render_csv_download(
-                data=csv.data, file_name=csv.file_name, key=csv.key, label=csv.label
-            )
+            for csv in csvs:
+                render_csv_download(
+                    data=csv.data, file_name=csv.file_name, key=csv.key, label=csv.label
+                )
             slot = st.container(width="content")
-    if sheet is not None:
+    for sheet in sheets:
         render_sheet_download(slot, sheet)
     return slot
+
+
+def render_download_pair(
+    *, csv: CsvFile | None, sheet: SheetFile | None = None, menu_key: str
+) -> DeltaGenerator:
+    """표 곁 내려받기 한 쌍 — CSV 하나와 「시트 엑셀」 하나를 「내려받기 ▾」 메뉴(28px —
+    `render_download_menu`)로 그린다(2026-11-10 답 Q2-7). 시트 바이트를 아직 짓지 못한 회차는
+    `sheet=None` 으로 부르고, 돌려받은 칸에 나중에 `render_sheet_download` 를 부른다. CSV 가 없는
+    표(`csv=None`)는 메뉴 없이 내용 폭 엑셀 칸만 줄에 선다. `menu_key` 는 `DOWNLOAD_MENU_KEY_PREFIX`
+    로 시작해야 한다.
+    """
+    return render_download_menu(
+        csvs=() if csv is None else (csv,),
+        sheets=() if sheet is None else (sheet,),
+        menu_key=menu_key,
+    )
 
 
 def render_sheet_download(slot: DeltaGenerator, sheet: SheetFile) -> None:

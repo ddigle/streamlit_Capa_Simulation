@@ -48,6 +48,7 @@ import capa_simulation.components.shortening_board as shortening_board
 import capa_simulation.services.shortening_watch as shortening_watch
 from capa_simulation.components.literal_markdown import literal_markdown
 from capa_simulation.components.required_shortening_panel import (
+    DOWNLOADS_MENU_KEY,
     LEVEL_FIELD,
     MATCH_RULE_HELP,
     PROCESS_BOARD_KEY,
@@ -55,6 +56,8 @@ from capa_simulation.components.required_shortening_panel import (
     PROCESS_FIELD_EMPTY,
     PROCESS_FIELD_NAME,
     PROCESS_POPOVER_KEY,
+    REPORT_LABEL,
+    REPORT_XLSX_KEY,
     SHARED_FILTER_HELP,
     SHORTENING_END_KEY,
     SHORTENING_LEVEL_KEY,
@@ -355,12 +358,45 @@ def test_the_page_draws_kpis_the_plan_summary_and_process_cards(tmp_path: Path) 
         "equipment_shortening_units_all_levels_csv",
         "equipment_shortening_months_csv",
     } <= downloads
-    # 기준 값은 본문 맨 위에 따로 선 줄이 아니라 CSV 작업 줄 오른쪽 끝 작은 글이다(2026-11-09 사용자
-    # 보드 T2 — 값 한 줄을 이웃 줄 오른쪽으로). KPI 가 본문 첫 칸이다.
+    # 기준 값은 본문 맨 위에 따로 선 줄이 아니라 내려받기 줄 오른쪽 끝 작은 글이다(2026-11-09 사용자
+    # 보드 T2 — 값 한 줄을 이웃 줄 오른쪽으로). KPI 가 본문 첫 칸이다. 그 줄의 「내려받기 ▾」
+    # 메뉴 하나에 CSV 셋 → 「진척 보고」 엑셀이 이 차례로 든다(2026-11-29 사용자 답).
     basis = _basis_path(app)
     row = basis[:-1]
-    assert any(path[:-1] == row for path in _paths_of(app, "download_button"))
+    assert any(path[:-1] == row for path in _paths_of(app, "popover"))
+    assert _download_menu(app) == [
+        "equipment_shortening_units_csv",
+        "equipment_shortening_units_all_levels_csv",
+        "equipment_shortening_months_csv",
+        REPORT_XLSX_KEY,
+    ]
+    labels = {str(button.key): str(button.label) for button in app.download_button}
+    assert labels[REPORT_XLSX_KEY] == REPORT_LABEL
     clear_equipment_repository()
+
+
+def _download_menu(app: AppTest) -> list[str]:
+    """CSV 줄 「내려받기 ▾」 메뉴(`DOWNLOADS_MENU_KEY`) 안 내려받기 단추 key 들 — 화면 차례."""
+    found: list[str] = []
+
+    def collect(node: Any) -> None:
+        for child in getattr(node, "children", {}).values():
+            if getattr(child, "type", "") == "download_button":
+                found.append(str(child.key))
+            else:
+                collect(child)
+
+    def walk(node: Any) -> bool:
+        for child in getattr(node, "children", {}).values():
+            if getattr(child, "type", "") == "popover" and child.key == DOWNLOADS_MENU_KEY:
+                collect(child)
+                return True
+            if walk(child):
+                return True
+        return False
+
+    assert walk(app.main), "「내려받기 ▾」 메뉴가 없다"
+    return found
 
 
 def _paths_of(app: AppTest, kind: str) -> list[tuple[int, ...]]:
