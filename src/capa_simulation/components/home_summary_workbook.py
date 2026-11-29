@@ -468,6 +468,55 @@ def _rate_cell(
     return _text_value(text, fill=_hex(status), keep_zero=True)
 
 
+def _rate_cells(
+    entries: Mapping[str, pd.Series],
+    labels: Sequence[str],
+    axis: _Axis,
+    request: HomeSummaryRequest,
+) -> Cells:
+    """확보율 줄의 달 칸 — 그 달 행(`entries`)이 없으면 빈칸, 있으면 `_rate_cell`."""
+    cells: Cells = []
+    for label in labels:
+        entry = entries.get(label)
+        fill = axis.surface(label)
+        cells.append(
+            _text_value("", fill=fill)
+            if entry is None
+            else _rate_cell(entry["확보율"], entry["생산계획년월"], request, fill=fill)
+        )
+    return cells
+
+
+def _count_cells(
+    entries: Mapping[str, pd.Series],
+    labels: Sequence[str],
+    axis: _Axis,
+    column: str,
+    write: Callable[[object], str],
+) -> Cells:
+    """대수 · Wafer Capa 줄의 달 칸 — 칸 글은 풍선 글(`write`), 0 판단은 원 값. 그 달 행이 없으면
+    빈칸."""
+    cells: Cells = []
+    for label in labels:
+        entry = entries.get(label)
+        cells.append(
+            _text_value("", fill=axis.surface(label))
+            if entry is None
+            else _text_value(
+                write(entry.get(column)), fill=axis.surface(label), raw=entry.get(column)
+            )
+        )
+    return cells
+
+
+def _rows_by_rank(frame: pd.DataFrame) -> dict[int, dict[str, pd.Series]]:
+    """순위 → {년월: 행}."""
+    by_rank: dict[int, dict[str, pd.Series]] = {}
+    for _, row in frame.iterrows():
+        by_rank.setdefault(int(row["순위"]), {})[str(row["년월"])] = row
+    return by_rank
+
+
 # ================================================================== LOB 요약
 
 
@@ -566,16 +615,7 @@ def _lob_summary_sheet(request: HomeSummaryRequest) -> Sheet:
         for label in labels
     ]
     text_row("생산계획 LOB", "B/N 공정", names, strong_top=True, plain=True)
-    rate_cells = _label_cells("", "확보율")
-    for label in labels:
-        entry = by_label.get(label)
-        fill = axis.surface(label)
-        rate_cells.append(
-            _text_value("", fill=fill)
-            if entry is None
-            else _rate_cell(entry["확보율"], entry["생산계획년월"], request, fill=fill)
-        )
-    rows.append(rate_cells)
+    rows.append(_label_cells("", "확보율") + _rate_cells(by_label, labels, axis, request))
     if any(deltas.values()):
         text_row("", "선행 B/O 증감", [deltas.get(label, "") for label in labels])
     capa_row = hover_row(
@@ -585,10 +625,7 @@ def _lob_summary_sheet(request: HomeSummaryRequest) -> Sheet:
     )
 
     # B/N Top 5 — 순위마다 공정 · 확보율 · Wafer Capa · B/N Capa(그 순위가 선 달이 있는 순위만).
-    top5 = lob.monthly_top5
-    by_rank: dict[int, dict[str, pd.Series]] = {}
-    for _, row in top5.iterrows():
-        by_rank.setdefault(int(row["순위"]), {})[str(row["년월"])] = row
+    by_rank = _rows_by_rank(lob.monthly_top5)
     for position, rank in enumerate(sorted(by_rank)):
         months = by_rank[rank]
         text_row(
@@ -603,16 +640,7 @@ def _lob_summary_sheet(request: HomeSummaryRequest) -> Sheet:
             strong_top=position == 0,
             plain=True,
         )
-        cells = _label_cells("", "확보율")
-        for label in labels:
-            entry = months.get(label)
-            fill = axis.surface(label)
-            cells.append(
-                _text_value("", fill=fill)
-                if entry is None
-                else _rate_cell(entry["확보율"], entry["생산계획년월"], request, fill=fill)
-            )
-        rows.append(cells)
+        rows.append(_label_cells("", "확보율") + _rate_cells(months, labels, axis, request))
         # Top 5 풍선의 Wafer Capa 는 매 단위 정수다(상세 B/N 풍선의 천 매 「K」 와 다르다).
         hover_row(
             "Wafer Capa",
@@ -937,34 +965,20 @@ def _key_process_sheet(request: HomeSummaryRequest) -> Sheet:
         rows.append(
             [XlsxCell(request.key_process_empty_notice, Style(color=_hex(tokens.TEXT_MUTED)))]
         )
-    by_cell = {(str(row["공정"]), str(row["년월"])): row for _, row in shown.iterrows()}
+    by_process: dict[str, dict[str, pd.Series]] = {}
+    for _, row in shown.iterrows():
+        by_process.setdefault(str(row["공정"]), {})[str(row["년월"])] = row
     for process in request.key_processes:
+        months = by_process.get(process, {})
         cells = _label_cells(
             _process_text(process, request.process_labels), "확보율", strong_top=True
         )
-        for label in labels:
-            entry = by_cell.get((process, label))
-            fill = axis.surface(label)
-            cells.append(
-                _text_value("", fill=fill)
-                if entry is None
-                else _rate_cell(entry["확보율"], entry["생산계획년월"], request, fill=fill)
-            )
-        rows.append(cells)
+        rows.append(cells + _rate_cells(months, labels, axis, request))
         for detail, column in (("가용대수", "가용대수"), ("필요대수", "소요대수")):
-            line = _label_cells("", detail)
-            for label in labels:
-                entry = by_cell.get((process, label))
-                line.append(
-                    _text_value("", fill=axis.surface(label))
-                    if entry is None
-                    else _text_value(
-                        _format_equipment_count(entry.get(column)),
-                        fill=axis.surface(label),
-                        raw=entry.get(column),
-                    )
-                )
-            rows.append(line)
+            rows.append(
+                _label_cells("", detail)
+                + _count_cells(months, labels, axis, column, _format_equipment_count)
+            )
     return Sheet(
         name=KEY_PROCESS_SHEET,
         rows=rows,
@@ -986,9 +1000,7 @@ def _bottleneck_sheet(request: HomeSummaryRequest) -> Sheet:
     rows += axis.head_rows(["B/N", ""])
     details = request.bottleneck_details
     shown = details.loc[details["년월"].astype("string").isin(labels)]
-    by_rank: dict[int, dict[str, pd.Series]] = {}
-    for _, row in shown.iterrows():
-        by_rank.setdefault(int(row["순위"]), {})[str(row["년월"])] = row
+    by_rank = _rows_by_rank(shown)
     for rank in sorted(by_rank):
         months = by_rank[rank]
         cells = _label_cells(str(rank), "공정", strong_top=True)
@@ -1002,33 +1014,15 @@ def _bottleneck_sheet(request: HomeSummaryRequest) -> Sheet:
             for label in labels
         ]
         rows.append(cells)
-        rate_cells = _label_cells("", "확보율")
-        for label in labels:
-            entry = months.get(label)
-            fill = axis.surface(label)
-            rate_cells.append(
-                _text_value("", fill=fill)
-                if entry is None
-                else _rate_cell(entry["확보율"], entry["생산계획년월"], request, fill=fill)
-            )
-        rows.append(rate_cells)
+        rows.append(_label_cells("", "확보율") + _rate_cells(months, labels, axis, request))
         for detail, column, write in (
             ("가용대수", "가용대수", _format_equipment_count),
             ("필요대수", "소요대수", _format_equipment_count),
             ("Wafer Capa", "Wafer Capa", _format_wafer_capa),
         ):
-            line = _label_cells("", detail)
-            line += [
-                _text_value(
-                    write(months[label].get(column)),
-                    fill=axis.surface(label),
-                    raw=months[label].get(column),
-                )
-                if label in months
-                else _text_value("", fill=axis.surface(label))
-                for label in labels
-            ]
-            rows.append(line)
+            rows.append(
+                _label_cells("", detail) + _count_cells(months, labels, axis, column, write)
+            )
     return Sheet(
         name=BOTTLENECK_SHEET,
         rows=rows,
