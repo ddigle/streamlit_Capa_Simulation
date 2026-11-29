@@ -103,7 +103,8 @@ FORBIDDEN_SUFFIXES: tuple[str, ...] = (
     ".der",
     ".jks",
 )
-FORBIDDEN_NAMES: tuple[str, ...] = (".env", "secrets.toml")
+# `sync_generation.json` 은 두 DB 의 게시 상태 파일이다 — `.sync.json` 사이드카와 같이 싣지 않는다.
+FORBIDDEN_NAMES: tuple[str, ...] = (".env", "secrets.toml", "sync_generation.json")
 # `data/input/` 이 여기 있는 것은 위 `EXTRA_FILES` 의 결정을 규칙으로 못 박은 것이다 —
 # 그 아래는 실데이터 자리이므로 무엇이 들어오든 보내지 않는다(`.gitkeep` 만 예외).
 # `data/modules/` 는 모듈 데이터 자리다(git·이미지 밖).

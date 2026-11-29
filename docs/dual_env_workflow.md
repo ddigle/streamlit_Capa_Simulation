@@ -233,7 +233,7 @@ uv run --no-sync python scripts/apply_deploy_package.py <내려받은 ZIP 경로
 이 스크립트가 하는 일:
 
 1. ZIP 과 송장을 검사한다 — 형식, 저장소 밖을 가리키는 경로, 대소문자만 다른 중복,
-   사내 전용 자리(`review/` · `.deploy/` · `.claude/` · `modules/`)를 덮으려는 항목, 운영 데이터 자리(DuckDB·비밀값·`data/input|output|temp/`,
+   사내 전용 자리(`review/` · `.deploy/` · `.claude/` · `modules/`)를 덮으려는 항목, 운영 데이터 자리(DuckDB·게시 상태 `sync_generation.json`·비밀값·`data/input|output|temp/`,
    자리표 `.gitkeep` 은 예외)를 덮으려는 항목.
 2. `.deploy/applied.json` 의 적용 이력과 대조해 **순서를 본다.** 이미 적용한 ZIP 이거나
    과거 ZIP 이면 멈추고, 건너뛴 배포가 있으면 알리고 계속한다.
@@ -248,6 +248,10 @@ uv run --no-sync python scripts/apply_deploy_package.py <내려받은 ZIP 경로
 6. 매니페스트의 해시로 **전 파일을 대조**한다.
 7. `deploy: <stamp>` 로 커밋하고 `.deploy/applied.json` 을 갱신한다. 스테이징·커밋이 실패하면
    인덱스와 적용 기록을 적용 전으로 되돌리고 멈춘다 — `git checkout -- .` 뒤 같은 명령을 다시 친다.
+
+5 ~ 7 에서 멈추면 이번 적용이 새로 만든 파일(풀기 전에 없던 송장 경로 — 새 마이그레이션 `.sql` 등)을 `+` 목록으로 함께 찍는다. 추적 밖이라
+`git checkout -- .` 가 지우지 않는다 — 목록의 파일을 지우거나 같은 ZIP 을 다시 적용해 끝낼 때까지 앱을 띄우지 않는다. 목록은 송장 경로만이라
+`review/` 같은 사내 전용 자리 · 그 밖의 추적 밖 파일은 나오지도 지워지지도 않는다.
 
 `modules/` 아래만 미저장이면 적용기가 모듈 전용 말로 멈춘다 — 배포 체크아웃에서는 모듈을 고치지 않는다(담당자 클론의 가지 → PR → 런북 4-6
 점검 뒤 합침 → 런북 1-7 로 받음).

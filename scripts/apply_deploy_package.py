@@ -19,7 +19,8 @@
 인덱스는 마지막 커밋 단계에서만 건드린다. 지우고 풀고 해시를 대조하다 실패하면
 `git checkout -- .` 한 번으로 지운 파일이 전부 돌아온다. 커밋 단계(스테이징·커밋)가 실패하면
 인덱스와 적용 기록을 적용 전으로 스스로 되돌리므로 그때도 같은 한 줄이다. 실패할 때 그 문장을
-출력한다.
+출력한다. 그 한 줄이 지우지 못하는 것은 이번 적용이 새로 만든 파일(풀기 전 트리에 없던 송장 경로
+— 새 마이그레이션 `.sql` 등)이다. 추적 밖이라 남으므로 멈출 때 그 목록을 함께 찍는다(`new_paths`).
 
 사용:
 
@@ -33,6 +34,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import zipfile
@@ -68,7 +70,8 @@ NEVER_REMOVE_SUFFIXES: tuple[str, ...] = (
 )
 # **전부 소문자로 적는다** — 대조가 `lower()` 를 거친다. 대문자를 섞어 적으면 그 항목만
 # 조용히 아무것도 막지 않는다.
-NEVER_REMOVE_NAMES: tuple[str, ...] = (".env", "secrets.toml")
+# `sync_generation.json` 은 두 DB 의 게시 상태 파일이다 — 무시 목록 밖으로 새어도 DB 와 같이 지킨다.
+NEVER_REMOVE_NAMES: tuple[str, ...] = (".env", "secrets.toml", "sync_generation.json")
 # `data/modules/` 는 모듈 데이터 자리다(git·이미지 밖). 추적돼 버려도 지우지 않고 알린다.
 NEVER_REMOVE_PREFIXES: tuple[str, ...] = (
     "data/input/",
@@ -474,10 +477,28 @@ def describe_plan(
     return "\n".join(lines)
 
 
+def new_paths(root: Path, members: Iterable[str]) -> list[str]:
+    """ZIP 이 새로 만들 경로 — 풀기 전 트리에 없던 송장 경로. 그 밖의 추적 밖 파일은 보지 않는다."""
+    return sorted(name for name in members if not os.path.lexists(root / name))
+
+
+def leftover_notice(root: Path, created: Sequence[str]) -> str:
+    """멈춘 적용이 새로 만들어 남긴 파일 목록 — `git checkout -- .` 는 추적 밖 파일을 못 지운다."""
+    left = [path for path in created if os.path.lexists(root / path)]
+    if not left:
+        return ""
+    return (
+        f"\n이번 적용이 새로 만든 파일 {len(left)}개는 `git checkout -- .` 로 지워지지 않습니다 — "
+        "목록의 파일을 지우거나 같은 ZIP 을 다시 적용해 끝낼 때까지 앱을 띄우지 않는다"
+        "(남은 새 마이그레이션도 앱이 시작하며 건다):\n  + " + "\n  + ".join(left)
+    )
+
+
 def apply_archive(
     root: Path, archive: zipfile.ZipFile, members: Sequence[str], removals: Sequence[str]
 ) -> None:
-    """지우고 푼다. 인덱스는 건드리지 않으므로 실패해도 `git checkout -- .` 로 돌아온다."""
+    """지우고 푼다. 인덱스는 건드리지 않으므로 실패해도 `git checkout -- .` 로 돌아온다 — 새로 만든
+    파일만 빼고(`new_paths` · `leftover_notice`)."""
     for path in removals:
         target = root / path
         if target.is_file() or target.is_symlink():
@@ -671,19 +692,23 @@ def _run(args: argparse.Namespace) -> int:
         if dirty:
             raise ApplyError(dirty_stop_message(dirty, dirty_outside_modules(root)))
 
+        created = new_paths(root, members)
         try:
             apply_archive(root, archive, members, removals)
         except Exception as exc:  # 어떤 실패든 되돌리는 법을 알려야 한다
             raise ApplyError(
                 f"적용 중 멈췄습니다: {exc}\n"
                 "인덱스는 건드리지 않았습니다. `git checkout -- .` 로 되돌리세요."
+                + leftover_notice(root, created)
             ) from exc
 
     mismatched = digest_mismatches(root, files)
     if mismatched:
         raise ApplyError(
             f"해시 대조에서 {len(mismatched)}건이 어긋났습니다. `git checkout -- .` 로 "
-            "되돌리고 ZIP 을 다시 받으세요:\n  - " + "\n  - ".join(mismatched[:10])
+            "되돌리고 ZIP 을 다시 받으세요:\n  - "
+            + "\n  - ".join(mismatched[:10])
+            + leftover_notice(root, created)
         )
     print(f"대조    {len(files):,}/{len(files):,} 해시 일치")
     # 적용 뒤에 한 번 더 본다. 사외에서 지워진 것이 정말 없어졌는지, 정체불명 파일이 그대로
@@ -716,7 +741,8 @@ def _run(args: argparse.Namespace) -> int:
             return 0
         git(root, "commit", "-m", subject, "-m", str(manifest.get("commit_subject") or ""))
     except (ApplyError, OSError) as exc:
-        raise undo_commit_step(root, previous_state, exc) from exc
+        stopped = undo_commit_step(root, previous_state, exc)
+        raise ApplyError(f"{stopped}{leftover_notice(root, created)}") from exc
     print(f"커밋    {subject}")
     print("\n다음 — 실데이터로 확인한 뒤 `review/` 에 리뷰 문서를 쓰고 사내 GitHub 에 푸시하세요.")
     return 0

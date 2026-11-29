@@ -364,6 +364,8 @@ def test_the_two_deploy_scripts_agree_on_what_is_untouchable() -> None:
         ".streamlit/Secrets.toml",
         "data/capa_simulation.duckdb",
         "data/capa_simulation.duckdb.sync.json",
+        "data/sync_generation.json",
+        "data/Sync_Generation.json",
         "data/output/result.csv",
         "data/temp/scratch.csv",
         "data/modules/demo/a.csv",
@@ -450,9 +452,15 @@ def _internal_repo(tmp_path: Path, previous_stamp: str | None) -> Path:
     return root
 
 
-def _deploy_zip(tmp_path: Path, *, digests: Mapping[str, str] | None = None) -> Path:
-    """`digests` 는 송장에 적을 해시를 경로별로 바꿔 쓴다 — 전송 중 깨진 ZIP 의 흉내."""
-    files = {"app.py": b"x = 2\n", "src/new.py": b"y = 1\n"}
+def _deploy_zip(
+    tmp_path: Path,
+    *,
+    digests: Mapping[str, str] | None = None,
+    extra: Mapping[str, bytes] | None = None,
+) -> Path:
+    """`digests` 는 송장에 적을 해시를 경로별로 바꿔 쓴다 — 전송 중 깨진 ZIP 의 흉내. `extra` 는
+    `app.py` 와 `src/new.py` 사이에 더 싣는 파일이다."""
+    files = {"app.py": b"x = 2\n", **dict(extra or {}), "src/new.py": b"y = 1\n"}
     manifest = {
         "manifest_version": 1,
         "stamp": _DEPLOY_STAMP,
@@ -508,6 +516,8 @@ def test_a_failed_commit_step_rolls_back_so_the_same_command_can_run_again(
     stderr = capsys.readouterr().err
     assert "커밋 단계" in stderr
     assert "git checkout -- ." in stderr
+    # 새로 만든 파일은 추적 밖이라 그 한 줄로 지워지지 않는다 — 멈춤 글이 목록으로 댄다.
+    assert "\n  + src/new.py" in stderr
     # 인덱스는 적용 전(HEAD)과 같고, 적용 기록도 적용 전 그대로다.
     assert _repo_git(root, "diff", "--cached", "--name-only") == ""
     assert (state_file.read_bytes() if state_file.is_file() else None) == state_before
@@ -667,6 +677,94 @@ def test_a_digest_mismatch_after_unpacking_stops_before_the_commit(
         f"deploy: {_DEPLOY_STAMP} ({_DEPLOY_COMMIT[:7]})"
     )
     assert (root / "app.py").read_bytes() == b"x = 2\n"
+
+
+_NEW_SQL = "src/capa_simulation/persistence/migrations/0999_demo.sql"
+_LEFT_HEAD = "이번 적용이 새로 만든 파일"
+_DO_NOT_START = "목록의 파일을 지우거나 같은 ZIP 을 다시 적용해 끝낼 때까지 앱을 띄우지 않는다"
+
+
+def _plant_untracked(root: Path) -> None:
+    """사내 전용 자리의 추적 밖 파일과 아무도 모르는 추적 밖 파일 — 멈춤 글에 나오면 안 된다."""
+    (root / "review").mkdir()
+    (root / "review" / "demo_review.md").write_bytes(b"review\n")
+    (root / "demo_stray.txt").write_bytes(b"stray\n")
+
+
+def _left_lines(stderr: str) -> list[str]:
+    return [line.strip()[2:] for line in stderr.splitlines() if line.startswith("  + ")]
+
+
+def test_an_unpack_failure_lists_only_the_new_files_it_left(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """풀다 멈추면 `git checkout -- .` 가 되돌리지 못하는 새 파일(새 `.sql` 등)을 목록으로 댄다.
+
+    목록은 송장 경로 가운데 풀기 전에 없던 것이고 지금 남은 것뿐이다 — 사내 전용 자리 · 그 밖의 추적
+    밖 파일은 보지도 건드리지도 않는다. 되돌린 뒤 같은 ZIP 을 다시 적용하면 끝난다.
+    """
+    root = _internal_repo(tmp_path, "202610010000")
+    _plant_untracked(root)
+    archive = _deploy_zip(tmp_path, extra={_NEW_SQL: b"SELECT 1;\n"})
+    monkeypatch.setattr(apply_deploy_package, "PROJECT_ROOT", root)
+    real_write = Path.write_bytes
+
+    def fail_on_the_last(self: Path, data: bytes) -> int:
+        if self.name == "new.py":
+            raise OSError(28, "No space left on device")
+        return real_write(self, data)
+
+    monkeypatch.setattr(Path, "write_bytes", fail_on_the_last)
+
+    assert apply_deploy_package.main([str(archive)]) == 1
+    stderr = capsys.readouterr().err
+    assert "적용 중 멈췄습니다" in stderr
+    assert "`git checkout -- .` 로 되돌리세요." in stderr
+    assert _LEFT_HEAD in stderr and _DO_NOT_START in stderr
+    assert _left_lines(stderr) == [_NEW_SQL]
+    assert "demo_review" not in stderr and "demo_stray" not in stderr
+    assert (root / "review" / "demo_review.md").read_bytes() == b"review\n"
+    assert (root / "demo_stray.txt").read_bytes() == b"stray\n"
+
+    monkeypatch.setattr(Path, "write_bytes", real_write)
+    _repo_git(root, "checkout", "--", ".")
+    assert (root / _NEW_SQL).exists()
+
+    assert apply_deploy_package.main([str(archive)]) == 0
+    assert _repo_git(root, "ls-files", _NEW_SQL) == _NEW_SQL
+    assert _repo_git(root, "ls-files", "review", "demo_stray.txt") == ""
+
+
+def test_a_digest_mismatch_lists_the_new_files_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """해시가 어긋나 멈춰도 새로 만든 파일은 남는다 — 같은 목록과 같은 말을 단다."""
+    root = _internal_repo(tmp_path, "202610010000")
+    _plant_untracked(root)
+    archive = _deploy_zip(
+        tmp_path,
+        digests={"app.py": "sha256:" + "0" * 64},
+        extra={_NEW_SQL: b"SELECT 1;\n"},
+    )
+    monkeypatch.setattr(apply_deploy_package, "PROJECT_ROOT", root)
+
+    assert apply_deploy_package.main([str(archive)]) == 1
+    stderr = capsys.readouterr().err
+    assert "해시 대조에서 1건" in stderr
+    assert _LEFT_HEAD in stderr and _DO_NOT_START in stderr
+    assert _left_lines(stderr) == [_NEW_SQL, "src/new.py"]
+    assert "demo_review" not in stderr and "demo_stray" not in stderr
+
+
+def test_a_clean_apply_prints_no_leftover_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _internal_repo(tmp_path, "202610010000")
+    monkeypatch.setattr(apply_deploy_package, "PROJECT_ROOT", root)
+
+    assert apply_deploy_package.main([str(_deploy_zip(tmp_path))]) == 0
+    captured = capsys.readouterr()
+    assert _LEFT_HEAD not in captured.out + captured.err
 
 
 @pytest.fixture
