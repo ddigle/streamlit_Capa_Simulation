@@ -44,6 +44,11 @@ from capa_simulation.audit.recorder import as_system
 from capa_simulation.auth import grades
 from capa_simulation.components import page_failure_card, sso_identity
 from capa_simulation.components.edit_file_tail import with_unsaved_tail
+from capa_simulation.components.home_preference import (
+    HOME_SUMMARY_DOWNLOAD_LABEL,
+    HOME_SUMMARY_MAKE_KEY,
+    HOME_SUMMARY_MAKE_LABEL,
+)
 from capa_simulation.components.scenario_edit_bar import (
     REVISION_SAVE_TAIL,
     with_revision_save_tail,
@@ -804,6 +809,24 @@ def test_a_viewer_draws_every_calc_page_without_a_refusal(
     _clean(app)
     assert sum(1 for _ in app.main) > 5, "화면이 실제로 섰다"
     assert not [entry for entry in seen if entry[1] == grades.VIEWER], seen
+
+
+def test_a_viewer_makes_and_takes_the_home_summary_workbook(
+    databases: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """HOME 요약 엑셀은 열람 등급부터 받는다 — 첫 걸음 「요약 엑셀 만들기」 가 잠기지 않고, 누른
+    회차에 등급 거절 없이 지어 같은 칸에 「요약 엑셀」 이 선다."""
+    database, equipment = databases
+    as_grade(monkeypatch, grades.VIEWER)
+    with judge_spy() as seen:
+        app = _graded(_page("app_pages/home.py", database, equipment)).run()
+        _clean(app)
+        make = app.button(key=HOME_SUMMARY_MAKE_KEY)
+        assert make.label == HOME_SUMMARY_MAKE_LABEL and not make.disabled
+        make.click().run()
+    _clean(app)
+    assert not [entry for entry in seen if entry[1] == grades.VIEWER], seen
+    assert [str(item.label) for item in app.download_button] == [HOME_SUMMARY_DOWNLOAD_LABEL]
 
 
 @pytest.mark.parametrize(
