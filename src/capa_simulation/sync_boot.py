@@ -33,6 +33,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Final
@@ -47,13 +48,17 @@ from capa_simulation.io.object_storage import (
     load_settings,
 )
 from capa_simulation.persistence import sync_state
+from capa_simulation.services.object_storage_manifest import DatasetName
 from capa_simulation.settings import DUCKDB_PATH, EQUIPMENT_DUCKDB_PATH
 
 # 이 파이썬 프로세스 하나를 가리키는 값. 앱 서버가 살아 있는 동안 바뀌지 않고, 다시 켜면
 # 새로 생긴다. 사람에게 보여 줄 이름이 아니라 "같은 인스턴스인가" 만 가리는 표식이다.
 INSTANCE_ID = uuid4().hex[:12]
 
-MANAGED_PATHS = {DUCKDB_PATH: "simulation", EQUIPMENT_DUCKDB_PATH: "equipment"}
+MANAGED_PATHS: Final[Mapping[Path, DatasetName]] = {
+    DUCKDB_PATH: "simulation",
+    EQUIPMENT_DUCKDB_PATH: "equipment",
+}
 BOOT_RECORD_NAME: Final = "object_sync_boot.json"
 
 _LOGGER = logging.getLogger(__name__)
@@ -100,7 +105,7 @@ def _decide() -> SyncBoot:
             head_ignored=ignored,
             head_unchecked=unchecked,
         )
-    sync_state.enable(MANAGED_PATHS)  # type: ignore[arg-type]
+    sync_state.enable(MANAGED_PATHS)
     record = read_boot_record()
     return SyncBoot(
         managed=True,
