@@ -250,7 +250,6 @@ from capa_simulation.services.floor_layout_profile import (
     DEFAULT_CANVAS_WIDTH,
     FloorCanvasMap,
     FloorKey,
-    FloorLayoutProfile,
 )
 from capa_simulation.services.floor_layout_stack import (
     FloorStack,
@@ -942,7 +941,6 @@ fab_save_blocked = showing_sample
 # 번 더 돈다(알림은 다시 돈 회차에 선다).
 floor_dropped = (
     settle_floor_state_draft(
-        equipment_database_path,
         floor_states,
         editable=not showing_sample and edit_mode.floor_state,
     )
@@ -1996,7 +1994,6 @@ def _render_layout_editor(
     frames: Frames,
     building: str,
     floor: str,
-    profile: FloorLayoutProfile | None,
     *,
     pending_save: bool = False,
     sheet_csv: Mapping[str, str] | None = None,
@@ -3380,7 +3377,6 @@ else:
                 buffer_frames,
                 selected_building,
                 selected_floor,
-                layout_profile,
                 pending_save=pending_save,
                 sheet_csv=floor_sheet_csv,
                 focus=search_focus,

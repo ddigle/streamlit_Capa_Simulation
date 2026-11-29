@@ -318,7 +318,7 @@ def _settle_pending(
 
 
 def plan_push(
-    client: ObjectStorageClient, paths: SyncPaths, *, scratch_dir: Path | None = None
+    client: ObjectStorageClient, paths: SyncPaths
 ) -> tuple[PushDecision, RemoteHead, GenerationState, dict[DatasetName, bool]]:
     """올려도 되는지 판정한다. `status` 도 같은 판정을 찍는다. 아무것도 고치지 않는다."""
     state = sync_state.read_generation(paths.generation)

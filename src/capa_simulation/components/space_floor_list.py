@@ -476,9 +476,7 @@ def floor_state_draft_pending() -> bool:
     return floor_state_draft_count() > 0
 
 
-def settle_floor_state_draft(
-    database_path: str, states: FloorStates, *, editable: bool
-) -> str | None:
+def settle_floor_state_draft(states: FloorStates, *, editable: bool) -> str | None:
     """FAB 회차마다 층 목록을 그리기 전에 되살아난 초안을 거른다(Space 가 부른다 — 토글보다 먼저).
 
     - 더는 고칠 수 없으면(`editable` 거짓 — 가정 설비 시나리오 · 샘플 화면, 또는 층 사용을 고칠 수

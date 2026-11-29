@@ -540,9 +540,9 @@ def _expiring_certs(cfg: SsoConfig, now: datetime) -> list[str]:
     ]
 
 
-def _viewer_is_developer(cfg: SsoConfig) -> bool:
+def _viewer_is_developer() -> bool:
     """개발자 상태 알림 한 판정(`admin_view.developer_alerts_visible` — 「이 등급으로 보기」 를
-    따르지 않는다) — `cfg` 는 지금 설정과 같다. S3 명단 서버는 통합인증이 켜져 있어
+    따르지 않는다). S3 명단 서버는 통합인증이 켜져 있어
     (`access_store.is_on`) 개발자 판정(`sso_identity.viewer_is_developer`)과 같다."""
     return admin_view.developer_alerts_visible()
 
@@ -714,7 +714,7 @@ def render_access_alerts() -> None:
     cfg = runtime.config()
     if not access_store.is_on(cfg):
         return
-    admin = _viewer_is_developer(cfg)
+    admin = _viewer_is_developer()
     _access_read_alert(cfg, admin=admin)
     _access_seed_alert(admin=admin)
     _new_registration_alert(admin=admin, now=int(time.time()))

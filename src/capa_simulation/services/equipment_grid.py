@@ -891,9 +891,7 @@ class GridView:
         return len(self.index.live)
 
 
-def _overlay_error(
-    row_id: str, column: str, text: str, current_name: str, source: GridSource
-) -> str:
+def _overlay_error(column: str, text: str, current_name: str, source: GridSource) -> str:
     """칸 초안의 오류 글 — 다듬기 오류 문구, 설비명은 이름 규칙 문구."""
     if column == EQUIPMENT_ID_COLUMN:
         master, downtime = source.frames[1], source.frames[2]
@@ -964,7 +962,7 @@ def build_grid_view(source: GridSource, context: GridContext) -> GridView:
             errors.append((row_id, names[row_id], issue.column, issue.message))
     for (row_id, column), text in drafts.items():
         position = COLUMN_INDEX[column]
-        message = _overlay_error(row_id, column, text, values[row_id][NAME_INDEX], source)
+        message = _overlay_error(column, text, values[row_id][NAME_INDEX], source)
         values[row_id][position] = text
         marks[row_id].errors[position] = message
         marks[row_id].changed.pop(position, None)

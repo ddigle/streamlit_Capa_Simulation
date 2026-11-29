@@ -96,9 +96,7 @@ def monthly_table_sheet(request: MonthlySheetRequest) -> Sheet:
     data = request.data
     months = [column for column in data.columns if column not in columns]
     shown = _shown_classifications(data, columns, request.value_labels)
-    blanked = _blanked_classifications(
-        shown, columns, request.column_labels, request.decimal_places
-    )
+    blanked = _blanked_classifications(shown, columns, request.decimal_places)
     widths_px = classification_widths(
         [[classification_cell_text(text, None) for text in values] for values in blanked],
         columns,
@@ -183,7 +181,6 @@ def _shown_classifications(
 def _blanked_classifications(
     shown: Sequence[Sequence[str]],
     columns: Sequence[str],
-    column_labels: Mapping[str, str],
     decimal_places: int,
 ) -> list[list[str]]:
     """분류 칸 글 — 화면 글자 표를 화면의 공개 내보내기에 넘겨 반복 접두를 비운다(CSV 와 같은

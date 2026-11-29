@@ -1545,8 +1545,6 @@ def layout_lock_help(reason: str | None) -> str:
 
 
 def _render_notices(
-    session: EquipmentSession,
-    basis: EquipmentSaveBasis | None,
     layout_mode: SpaceEditMode,
     floor_states: FloorStates | None,
     latest_snapshot: EquipmentSnapshot | None,
@@ -1917,7 +1915,7 @@ def render_equipment_master_tab(
     counts = change_counts(view)
     pending = counts.total + (1 if view.source.others else 0)
     table = _render_head(session, basis, layout, pending)
-    _render_notices(session, basis, layout_mode, floor_states, latest_snapshot)
+    _render_notices(layout_mode, floor_states, latest_snapshot)
     acks = _acks(_applied())
     toasts = grid_toasts()
     reveal_head = bool(st.session_state.pop(SIDE_HEAD_KEY, False))
