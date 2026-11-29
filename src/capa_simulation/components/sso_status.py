@@ -190,12 +190,19 @@ def sso_start_step(cfg: SsoConfig | None = None) -> tuple[str, str, str]:
     return START_STEP_LABEL, STATUS_LABELS[STATUS_FAILED], problem_names
 
 
-def off_in_production_help(cfg: SsoConfig) -> str:
-    """꺼진 운영 서버를 켜는 법 한 문장 — `CAPA_SSO=off` 로 꺼졌으면 그 칸을 걷는다(client id 도
-    없으면 둘 다)."""
+def _off_steps(cfg: SsoConfig) -> tuple[str, str]:
+    """꺼진 운영 서버의 (알림 짧은 글의 할 일, 켜는 법 한 문장) 짝 — `CAPA_SSO=off` 로 꺼졌으면 그
+    칸을 걷는다(client id 도 없으면 둘 다)."""
     if not cfg.switched_off:
-        return OFF_IN_PRODUCTION_HELP
-    return SWITCHED_OFF_HELP if cfg.client_id else SWITCHED_OFF_NO_CLIENT_HELP
+        return "Client ID 환경변수를 넣으세요", OFF_IN_PRODUCTION_HELP
+    if cfg.client_id:
+        return f"{SWITCHED_OFF_FLAG} 칸을 걷으세요", SWITCHED_OFF_HELP
+    return f"Client ID 를 넣고 {SWITCHED_OFF_FLAG} 칸을 걷으세요", SWITCHED_OFF_NO_CLIENT_HELP
+
+
+def off_in_production_help(cfg: SsoConfig) -> str:
+    """꺼진 운영 서버를 켜는 법 한 문장(`_off_steps` 짝의 둘째)."""
+    return _off_steps(cfg)[1]
 
 
 def started_environment_caption(presence: dict[str, bool] | None) -> str | None:
@@ -835,12 +842,7 @@ def render_off_in_production_alert() -> None:
     """
     cfg = runtime.config()
     off_in_production = cfg.mode is SsoMode.OFF and cfg.prod
-    if not cfg.switched_off:
-        step = "Client ID 환경변수를 넣으세요"
-    elif cfg.client_id:
-        step = f"{SWITCHED_OFF_FLAG} 칸을 걷으세요"
-    else:
-        step = f"Client ID 를 넣고 {SWITCHED_OFF_FLAG} 칸을 걷으세요"
+    step, help_text = _off_steps(cfg)
     alerts.state(
         "AD-02",
         scope=None,
@@ -848,7 +850,7 @@ def render_off_in_production_alert() -> None:
         active=off_in_production,
         text=f"운영 서버인데 통합인증이 꺼져 있습니다 — {step}" if off_in_production else None,
         full=(
-            alerts.plain_text(f"{OFF_IN_PRODUCTION_CONCLUSION} {off_in_production_help(cfg)}")
+            alerts.plain_text(f"{OFF_IN_PRODUCTION_CONCLUSION} {help_text}")
             if off_in_production
             else None
         ),
