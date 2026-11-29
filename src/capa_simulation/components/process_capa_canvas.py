@@ -2900,9 +2900,7 @@ def _arrow_texts(arrows: object, count: int) -> dict[int, TrackText]:
 # ================================================================== 값 다루기
 
 
-def _by_month(
-    frame: pd.DataFrame, axis: Sequence[int], *, unique: bool = False
-) -> dict[int, dict[str, object]]:
+def _by_month(frame: pd.DataFrame, axis: Sequence[int]) -> dict[int, dict[str, object]]:
     if frame.empty or MONTH not in frame.columns:
         return {}
     wanted = set(axis)
@@ -2911,11 +2909,6 @@ def _by_month(
         month = _whole(record.get(MONTH))
         if month is None or month not in wanted:
             continue
-        if month in result and unique:
-            raise ValueError(
-                f"설비 일정 계획에 같은 달({month})이 두 번 있습니다 — 공정 하나로 거른 표를 "
-                "넘깁니다."
-            )
         result.setdefault(month, {str(key): value for key, value in record.items()})
     return result
 
