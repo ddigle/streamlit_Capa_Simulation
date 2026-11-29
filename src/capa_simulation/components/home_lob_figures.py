@@ -95,12 +95,16 @@ from capa_simulation.services.top5_band import (
 # 생산계획 LOB 막대 안 확보율 글자.
 LOB_BAR_LABEL_FONT_SIZE_PX = 22
 
-# 표 세 줄의 칸 글 꼴 — Density(억Gb) · Wafer 계획 · Wafer Capa(천 매). B/N Capa 풍선 값(억Gb)도
-# 이 꼴이다. HOME 요약 엑셀이 같은 글을 되읽는다(`lob_table_texts`).
+# 표 세 줄의 칸 글 꼴 — Density(억Gb) · Wafer 계획 · Wafer Capa(천 매). HOME 요약 엑셀이 같은 글을
+# 되읽는다(`lob_table_texts`).
 DENSITY_TEXT_FORMAT = "{:,.2f}"
 WAFER_TEXT_FORMAT = "{:,.0f}K"
 WAFER_TEXT_SCALE = 1_000
-CAPA_HOVER_FORMAT = "{:,.2f}"
+# 풍선 숫자 꼴(d3 · 파이썬 공통 꼴 글자) — B/N Capa(억Gb, 생산계획 LOB 막대 · Top 5)와 Top 5 Wafer
+# Capa(매, 정수). 풍선 글(`hovertemplate`)과 HOME 요약 엑셀 칸이 같은 상수로 자릿수를 정한다.
+CAPA_HOVER_SPEC = ",.2f"
+TOP5_WAFER_HOVER_SPEC = ",.0f"
+TOP5_WAFER_HOVER_UNIT = " 매"
 
 
 # `제품별 비중` 구분 칸. 제목 한 줄 아래에 두 칸짜리 범례가 선다. 조각은 `기타` 를 넣어 여섯
@@ -1170,7 +1174,7 @@ def build_lob_summary_figures(
             },
             hovertemplate=(
                 "%{customdata[0]} · B/N %{customdata[2]}"
-                "<br>Capa %{y:,.2f} 억Gb"
+                f"<br>Capa %{{y:{CAPA_HOVER_SPEC}}} 억Gb"
                 "<br>확보율 %{customdata[1]:.1%}<extra></extra>"
             ),
         ):
@@ -1299,9 +1303,9 @@ def build_lob_summary_figures(
             width=TOP5_BAR_WIDTH,
             hovertemplate=(
                 "%{customdata[0]} · %{customdata[1]}"
-                "<br>Capa %{customdata[4]:,.2f} 억Gb"
+                f"<br>Capa %{{customdata[4]:{CAPA_HOVER_SPEC}}} 억Gb"
                 "<br>확보율 %{customdata[2]:.1%}"
-                "<br>Wafer Capa %{customdata[3]:,.0f} 매"
+                f"<br>Wafer Capa %{{customdata[3]:{TOP5_WAFER_HOVER_SPEC}}}{TOP5_WAFER_HOVER_UNIT}"
                 "<extra></extra>"
             ),
             showlegend=False,

@@ -259,19 +259,26 @@ def _slot_chips_now(
     )
 
 
-def main_case_mark(database_path: str) -> str | None:
-    """지금 보는 리비전의 주요 Case 표지 — 칠한 칩 글(「Case1」 · 「공식 v3」), 어느 칩과도 같지
-    않으면 「슬롯 밖」, 저장하지 않은 편집이 있거나 Case 재료를 읽지 못하면 None. 칩 줄과 같은
-    재료(`_slot_chips_now`)로 푼다 — HOME 요약 엑셀 주의 줄이 쓴다."""
+@dataclass(frozen=True)
+class MainCaseMark:
+    """지금 보는 리비전의 주요 Case 표지 — 칠한 칩 글(`painted` — 「Case1」 · 「공식 v3」, 없으면
+    None)과 어느 칩과도 같지 않은가(`outside` — 「슬롯 밖」)."""
+
+    painted: str | None
+    outside: bool
+
+
+def main_case_mark(database_path: str) -> MainCaseMark | None:
+    """칩 줄과 같은 재료(`_slot_chips_now`)로 푼 주요 Case 표지 — Case 재료를 읽지 못하면 None,
+    저장하지 않은 편집이 있으면 둘 다 없다(`painting_reference`). HOME 요약 엑셀이 칠한 칩 글은 조건
+    줄에, 「슬롯 밖」 은 주의 줄에 적는다."""
     active = painting_reference()
     try:
         chips = _slot_chips_now(database_path, active=active)
     except BOOTSTRAP_ERRORS:
         return None
-    painted = [chip.text for chip in chips if chip.painted]
-    if painted:
-        return painted[0]
-    return OUTSIDE_SLOTS_TEXT if outside_slots(chips, active) else None
+    painted = next((chip.text for chip in chips if chip.painted), None)
+    return MainCaseMark(painted=painted, outside=outside_slots(chips, active))
 
 
 def stopped_chips(chips: tuple[SlotChip, ...]) -> tuple[SlotChip, ...]:

@@ -29,7 +29,12 @@ from capa_simulation.components.home_figures import (
     build_lob_summary_figures,
     build_plan_detail_figures,
 )
-from capa_simulation.components.home_main_case_chips import main_case_mark, render_main_case_chips
+from capa_simulation.components.home_main_case_chips import (
+    OUTSIDE_SLOTS_TEXT,
+    MainCaseMark,
+    main_case_mark,
+    render_main_case_chips,
+)
 from capa_simulation.components.home_main_cases import MAIN_CASE_NOTICE_KEY
 from capa_simulation.components.home_preference import (
     COMPARISON_REVISION_KEY,
@@ -107,7 +112,11 @@ from capa_simulation.components.plan_comparison_dumbbell import (
 from capa_simulation.components.process_labels import get_process_labels
 from capa_simulation.components.process_picker import render_process_picker
 from capa_simulation.components.revision_label import revision_label
-from capa_simulation.components.sheet_download import remembered_bytes, scenario_period_rows
+from capa_simulation.components.sheet_download import (
+    latest_remembered_bytes,
+    remembered_bytes,
+    scenario_period_rows,
+)
 from capa_simulation.components.state_alerts import simulation_scope
 from capa_simulation.components.tab_state import OpenTab
 from capa_simulation.components.table_toolbar import SheetFile
@@ -1398,9 +1407,10 @@ render_capacity_assumption_notice(
 key_process_title = f"주요공정 - {key_process_preset}" if key_process_preset else "주요공정 확보율"
 
 
-def _summary_heading() -> tuple[tuple[str, str], ...]:
-    """HOME 요약 엑셀 시트 맨 위 조건 줄 — 머리 띠 시나리오 · 조회기간, 공정 필터 칸 값, 주요공정
-    프리셋, 켠 표시 조건(카드 토글 글 — GAP 은 실제로 붙었을 때만), 제품별 비중 단위, 판정 기준."""
+def _summary_heading(case: MainCaseMark | None) -> tuple[tuple[str, str], ...]:
+    """HOME 요약 엑셀 시트 맨 위 조건 줄 — 머리 띠 시나리오 · 조회기간, 칠한 주요 Case 칩 글(있을
+    때만 — 보는 리비전의 정체 표지), 공정 필터 칸 값, 주요공정 프리셋, 켠 표시 조건(카드 토글 글 —
+    GAP 은 실제로 붙었을 때만), 제품별 비중 단위, 판정 기준."""
     toggles = {
         ADVANCE_TOGGLE_KEY: show_advance,
         ADVANCE_SHIPMENT_TOGGLE_KEY: show_advance_shipment,
@@ -1415,6 +1425,7 @@ def _summary_heading() -> tuple[tuple[str, str], ...]:
         *scenario_period_rows(
             selected=(selected_start, selected_end), applied=(effective_start, effective_end)
         ),
+        *((("주요 Case", case.painted),) if case is not None and case.painted else ()),
         (
             PROCESS_FIELD_LABEL,
             process_field_value(
@@ -1433,10 +1444,10 @@ def _summary_heading() -> tuple[tuple[str, str], ...]:
     )
 
 
-def _summary_cautions() -> tuple[tuple[str, str], ...]:
+def _summary_cautions(case: MainCaseMark | None) -> tuple[tuple[str, str], ...]:
     """HOME 요약 엑셀 조건 줄 아래 주의 줄 — 화면 밖(알림창 · Alarm · 사이드바)에서만 말하는 것
     가운데 해당하는 것만: 측정률 1.0 가정(`HM-02`), 선행 B/O 를 못 붙인 달(`HM-04`), 계산 밖
-    공정(「상세 B/N 공정」 줄 표지), 주요 Case 표지."""
+    공정(「상세 B/N 공정」 줄 표지), 주요 Case 「슬롯 밖」."""
     cautions: list[tuple[str, str]] = []
     if assumption_message(assumed_capacity_defaults.counts, assumed_capacity_defaults.months):
         cautions.append(("측정률 가정", assumption_short(assumed_capacity_defaults.counts)))
@@ -1445,9 +1456,8 @@ def _summary_cautions() -> tuple[tuple[str, str], ...]:
     if bottleneck_mark is not None:
         names = " · ".join(process_labels.label(name) for name in outside_order)
         cautions.append(("계산 밖", f"{bottleneck_mark.caption} — {names}"))
-    case = main_case_mark(str(DUCKDB_PATH.resolve()))
-    if case is not None:
-        cautions.append(("주요 Case", case))
+    if case is not None and case.outside:
+        cautions.append(("주요 Case", OUTSIDE_SLOTS_TEXT))
     return tuple(cautions)
 
 
@@ -1516,27 +1526,42 @@ def _home_summary_bytes(
 # HOME 요약 엑셀 — 「Capa LOB 현황」 제목 줄 오른쪽 끝 단추 하나(CSV 짝 없음). 통은 조건(그림 조건 ·
 # Capa 요약 글 · 조건 · 주의 줄 · 시트 꼴 판)이 바뀐 뒤 처음 그리는 회차에 바로 지어 세션에 몇 벌
 # 기억한다(규칙 09 — 누를 때 짓는 콜러블 없음, 큰 표는 키에 넣지 않는다). 「HOME 설정」 팝업이 열린
-# 회차에는 짓지 않는다 — 본문이 모달 뒤라 단추를 누를 수 없고, 그 회차는 그림만 꺼낸다.
-home_summary_sheet: SheetFile | None = None
-if not home_settings_open():
-    summary_heading = _summary_heading()
-    summary_cautions = _summary_cautions()
-    home_summary_sheet = SheetFile(
-        data=remembered_bytes(
-            HOME_SUMMARY_SHEET_MEMO_KEY,
-            (
-                HOME_SUMMARY_SCHEMA_VERSION,
-                figure_conditions,
-                summary_profile.note,
-                summary_heading,
-                summary_cautions,
-            ),
-            partial(_home_summary_bytes, summary_heading, summary_cautions),
+# 회차에는 짓지 않는다 — 본문이 모달 뒤라 단추를 누를 수 없고, 그 회차는 그림만 꺼낸다. 그
+# 회차에도 그린 조건(`view_conditions`)으로 기억한 통이 있으면 그것을 넘겨 단추 자리를 지킨다 —
+# 팝업 안 저장이 앱 전체 회차를 돌려도 제목 줄이 모달 뒤에서 흔들리지 않는다.
+summary_bytes: bytes | None
+summary_span = (effective_start, effective_end)
+if home_settings_open():
+    summary_bytes = latest_remembered_bytes(
+        HOME_SUMMARY_SHEET_MEMO_KEY,
+        lambda key: key[:2] == (HOME_SUMMARY_SCHEMA_VERSION, view_conditions),
+    )
+    summary_span = (view_conditions.start_month, view_conditions.end_month)
+else:
+    case_mark = main_case_mark(str(DUCKDB_PATH.resolve()))
+    summary_heading = _summary_heading(case_mark)
+    summary_cautions = _summary_cautions(case_mark)
+    summary_bytes = remembered_bytes(
+        HOME_SUMMARY_SHEET_MEMO_KEY,
+        (
+            HOME_SUMMARY_SCHEMA_VERSION,
+            figure_conditions,
+            summary_profile.note,
+            summary_heading,
+            summary_cautions,
         ),
-        file_name=edited_file_name(home_summary_file_name(effective_start, effective_end)),
-        key=HOME_SUMMARY_XLSX_KEY,
+        partial(_home_summary_bytes, summary_heading, summary_cautions),
     )
     home_trace.mark("요약 엑셀")
+home_summary_sheet = (
+    None
+    if summary_bytes is None
+    else SheetFile(
+        data=summary_bytes,
+        file_name=edited_file_name(home_summary_file_name(*summary_span)),
+        key=HOME_SUMMARY_XLSX_KEY,
+    )
+)
 # 소요대수에 들지 않은 수요와 결론 두 줄(최저 확보율 공정·기준 미달 수)은 HOME 에 두지 않는다 —
 # 경고가 HOME 에 줄줄이 달려 읽히지 않았다(2026-10-19 사용자 요청). 계산에서 빠진 행은 시나리오
 # 관리 › 목록 관리 「점검」 칸이 리비전 전체 기간으로 센다(2026-11-11 입력 점검 보드 q7).

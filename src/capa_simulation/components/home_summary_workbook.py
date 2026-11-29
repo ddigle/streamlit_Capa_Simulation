@@ -10,14 +10,17 @@
   Top 5 · 제품별 비중 · 제품별 수량) · `계획 세부수량` · `주요공정` · `상세 BN` · GAP 이 실제로
   붙었을 때만 `시나리오 비교`(현재 · 비교 · 차이 열, 차이 큰 순 12 — 덤벨과 같은 줄
   `plan_comparison_rows`).
-- **맨 위** — 첫 시트 첫 칸은 「Capa 요약」 글(있을 때만), 시트마다 제목 · 조건 줄(부르는 쪽이
-  넘긴 (이름, 값)) · 주의 줄(해당할 때만) · 한 줄 띄움.
+- **맨 위** — 첫 시트 첫 칸은 「Capa 요약」 글(있을 때만 — 감고 줄 높이는 Excel 상한 아래), 시트마다
+  제목 · 조건 줄(부르는 쪽이 넘긴 (이름, 값)) · 주의 줄(해당할 때만) · 한 줄 띄움. 틀 고정은 왼쪽
+  구분 열만이다 — 맨 위 묶음이 길어 줄을 고정하면 고정 틀이 창을 채운다.
 - **값은 화면이 적은 글을 되읽은 숫자 셀**이다(`process_capa_workbook.screen_number` — 화면
   자릿수로 반올림한 값, 같은 글로 보이는 숫자 꼴). 칸 글은 그림과 같은 함수가 짓는다
   (`lob_table_texts` · `plan_detail_month_cells` · 풍선 글 `_format_rate_hover` ·
-  `_format_equipment_count` · `_format_wafer_capa`). 풍선에만 있는 값(B/N 공정명 · 확보율 소수
-  첫째 · 가용 · 필요대수 · B/N Capa · 도넛 수량 · 「기타」 목록 · 상세 B/N Wafer Capa)은 풍선
-  자릿수다. 수량 0 · 빈 값은 빈칸이고 확보율 0% 는 판정 값이라 그대로 적는다.
+  `_format_equipment_count` · `_format_wafer_capa`, 풍선 꼴 상수 `CAPA_HOVER_SPEC` ·
+  `TOP5_WAFER_HOVER_SPEC`). 풍선에만 있는 값(B/N 공정명 · 확보율 소수 첫째 · 가용 · 필요대수 · B/N
+  Capa · Top 5 Wafer Capa(매) · 도넛 수량 · 「기타」 목록 · 상세 B/N Wafer Capa(천 매))은 풍선
+  자릿수다. 0 · 빈 값은 빈칸이다 — 풍선 값은 원 값이 정확히 0 일 때만 비우고 반올림해 0 이 된 값은
+  풍선 꼴(「0.0대」)로 적는다. 확보율 0% 는 판정 값이라 그대로 적는다.
 - **서식** — 밝은 테마 토큰(`theme.pinned_mode`): 판정 칸은 그 달 실효 기준의 상태색
   (`_capacity_color`), 연간 Total 열 · 과거 구간 열은 화면 면색(`_month_surface`), 과거 구간 열
   머리 위 띠 「과거 구간」, 계획 세부수량 제품 묶음 줄무늬.
@@ -32,7 +35,7 @@ from __future__ import annotations
 
 import math
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Final, NamedTuple, cast
@@ -49,7 +52,9 @@ from capa_simulation.components.home_figure_common import (
 )
 from capa_simulation.components.home_key_process_figures import key_process_rows
 from capa_simulation.components.home_lob_figures import (
-    CAPA_HOVER_FORMAT,
+    CAPA_HOVER_SPEC,
+    TOP5_WAFER_HOVER_SPEC,
+    TOP5_WAFER_HOVER_UNIT,
     _share_amount,
     bottleneck_rate_deltas,
     lob_table_texts,
@@ -92,7 +97,7 @@ __all__ = [
 ]
 
 # 시트 꼴 판 — 꼴을 바꾸면 올린다(세션에 기억한 통 키에 든다).
-SHEET_SCHEMA_VERSION: Final = 1
+SHEET_SCHEMA_VERSION: Final = 2
 LOB_SHEET: Final = "LOB 요약"
 PLAN_DETAIL_SHEET: Final = "계획 세부수량"
 KEY_PROCESS_SHEET: Final = "주요공정"
@@ -120,8 +125,9 @@ COMPARISON_LABEL_WIDTH: Final = 40.0
 VALUE_SIZE: Final = 10.0
 SMALL_SIZE: Final = 9.0
 TITLE_SIZE: Final = 12.0
-# 「Capa 요약」 칸 줄 높이(pt, 한 줄).
+# 「Capa 요약」 칸 줄 높이(pt, 한 줄)와 상한(Excel 줄 높이 상한 409pt).
 NOTE_LINE_HEIGHT: Final = 15.0
+NOTE_MAX_HEIGHT: Final = 409.0
 # 열 — 구분 · 세부 · 달(LOB · 주요공정 · 상세 B/N).
 LABEL_COLUMN: Final = 0
 DETAIL_COLUMN: Final = 1
@@ -245,7 +251,7 @@ def _top_rows(
     heights: dict[int, float] = {}
     note = request.summary_note.strip()
     if first and note:
-        heights[len(rows)] = NOTE_LINE_HEIGHT * _note_lines(note)
+        heights[len(rows)] = min(NOTE_LINE_HEIGHT * _note_lines(note), NOTE_MAX_HEIGHT)
         rows.append([XlsxCell(note, Style(color=_hex(tokens.TEXT), wrap=True, vertical="top"))])
     rows.append([XlsxCell(title, Style(bold=True, size=TITLE_SIZE, color=_hex(tokens.TEXT)))])
     for name, value in request.heading:
@@ -371,9 +377,17 @@ def _plain_value(text: str, *, fill: str | None) -> XlsxCell:
     return XlsxCell(text or None, _value_style(_hex(tokens.TEXT), _hex(tokens.BORDER), fill, None))
 
 
-def _text_value(text: str, *, fill: str | None, keep_zero: bool = False) -> XlsxCell:
+# `_text_value` 의 `raw` 를 넘기지 않은 칸 — 0 판단을 글로 한다.
+_TEXT_ONLY: Final = object()
+
+
+def _text_value(
+    text: str, *, fill: str | None, keep_zero: bool = False, raw: object = _TEXT_ONLY
+) -> XlsxCell:
     """화면 글 하나 → 칸. 숫자 꼴이면 숫자 셀(값은 글이 적는 값), 아니면 글자 셀. 빈 글 · 「-」 ·
-    수량 0 은 빈칸이다(`keep_zero` — 확보율처럼 0 이 판정 값인 칸은 그대로)."""
+    0 은 빈칸이다(`keep_zero` — 확보율처럼 0 이 판정 값인 칸은 그대로). 풍선 값은 원 값(`raw`)을
+    함께 넘긴다 — 원 값이 정확히 0 일 때만 비우고, 반올림해 0 이 된 값은 글 그대로(「0.0대」)
+    적는다."""
     text_color, border = _hex(tokens.TEXT), _hex(tokens.BORDER)
     stripped = text.strip()
     if not stripped or stripped == "-":
@@ -382,9 +396,29 @@ def _text_value(text: str, *, fill: str | None, keep_zero: bool = False) -> Xlsx
     if number is None:
         return XlsxCell(stripped, _value_style(text_color, border, fill, None))
     value, number_format = number
-    if value == 0 and not keep_zero:
+    if value == 0 and not keep_zero and (raw is _TEXT_ONLY or _zero_or_missing(raw)):
         return XlsxCell(None, _value_style(text_color, border, fill, None))
     return XlsxCell(value, _value_style(text_color, border, fill, number_format))
+
+
+def _zero_or_missing(raw: object) -> bool:
+    return bool(pd.isna(cast(Any, raw))) or float(cast(Any, raw)) == 0
+
+
+def _hover_value(raw: object, spec: str, unit: str, *, fill: str | None) -> XlsxCell:
+    """풍선 숫자 하나 → 칸 — 풍선 꼴(`spec` 은 `,.2f` 같은 d3 · 파이썬 공통 꼴, `unit` 은 뒤 글)로
+    반올림한 값과 같은 글로 보이는 숫자 꼴. 원 값이 없거나 정확히 0 이면 빈칸."""
+    text_color, border = _hex(tokens.TEXT), _hex(tokens.BORDER)
+    if raw is None or _zero_or_missing(raw):
+        return XlsxCell(None, _value_style(text_color, border, fill, None))
+    written = format(float(cast(Any, raw)), spec)
+    decimals = len(written.partition(".")[2])
+    number_format = "#,##0" + (f".{'0' * decimals}" if decimals else "")
+    if unit:
+        number_format += f'"{unit}"'
+    return XlsxCell(
+        float(written.replace(",", "")), _value_style(text_color, border, fill, number_format)
+    )
 
 
 @lru_cache(maxsize=512)
@@ -473,6 +507,15 @@ def lob_summary_sheet(request: HomeSummaryRequest) -> tuple[Sheet, LobChartRows]
         rows.append(cells)
         return len(rows) - 1
 
+    def hover_row(detail: str, raws: Sequence[object], spec: str, unit: str = "") -> int:
+        cells = _label_cells("", detail)
+        cells += [
+            _hover_value(raw, spec, unit, fill=axis.surface(month))
+            for raw, month in zip(raws, labels, strict=True)
+        ]
+        rows.append(cells)
+        return len(rows) - 1
+
     density_row = text_row("Density (억Gb)", "", texts.density)
     for detail, values in (
         ("선행 B/O 증감", texts.density_advance),
@@ -517,15 +560,10 @@ def lob_summary_sheet(request: HomeSummaryRequest) -> tuple[Sheet, LobChartRows]
     rows.append(rate_cells)
     if any(deltas.values()):
         text_row("", "선행 B/O 증감", [deltas.get(label, "") for label in labels])
-    capa_row = text_row(
-        "",
+    capa_row = hover_row(
         "B/N Capa (억Gb)",
-        [
-            _number_text(by_label[label]["B/N Capa"], CAPA_HOVER_FORMAT)
-            if label in by_label
-            else ""
-            for label in labels
-        ],
+        [by_label[label]["B/N Capa"] if label in by_label else None for label in labels],
+        CAPA_HOVER_SPEC,
     )
 
     # B/N Top 5 — 순위마다 공정 · 확보율 · Wafer Capa · B/N Capa(그 순위가 선 달이 있는 순위만).
@@ -557,43 +595,56 @@ def lob_summary_sheet(request: HomeSummaryRequest) -> tuple[Sheet, LobChartRows]
                 else _rate_cell(entry["확보율"], entry["생산계획년월"], request, fill=fill)
             )
         rows.append(cells)
-        text_row(
-            "",
+        # Top 5 풍선의 Wafer Capa 는 매 단위 정수다(상세 B/N 풍선의 천 매 「K」 와 다르다).
+        hover_row(
             "Wafer Capa",
-            [
-                _format_wafer_capa(months[label].get("Wafer Capa")) if label in months else ""
-                for label in labels
-            ],
+            [months[label].get("Wafer Capa") if label in months else None for label in labels],
+            TOP5_WAFER_HOVER_SPEC,
+            TOP5_WAFER_HOVER_UNIT,
         )
-        text_row(
-            "",
+        hover_row(
             "B/N Capa (억Gb)",
-            [
-                _number_text(months[label]["B/N Capa"], CAPA_HOVER_FORMAT)
-                if label in months
-                else ""
-                for label in labels
-            ],
+            [months[label]["B/N Capa"] if label in months else None for label in labels],
+            CAPA_HOVER_SPEC,
         )
 
     # 제품별 비중 · 수량 — 도넛 조각(범례 차례)의 비중(풍선 소수 첫째) · 수량(풍선 「K」 소수 첫째).
     cells_by_label = lob.product_share_cells
     basis = lob.product_share_basis
     legend = [name for name, _ in product_share_legend(cells_by_label)]
+
+    def piece_row(
+        label: str, name: str, index: int, write: Callable[[float], str], *, strong_top: bool
+    ) -> int:
+        """도넛 조각 한 줄 — 칸 글은 풍선 글(`write`), 0 판단은 조각 원 값(`index` — 0 비중 · 1
+        수량)."""
+        cells = _label_cells(label, name, strong_top=strong_top)
+        for month in labels:
+            found = _piece(cells_by_label.get(month), name)
+            cells.append(
+                _text_value("", fill=axis.surface(month))
+                if found is None
+                else _text_value(write(found[index]), fill=axis.surface(month), raw=found[index])
+            )
+        rows.append(cells)
+        return len(rows) - 1
+
     for position, name in enumerate(legend):
-        text_row(
+        piece_row(
             f"제품별 비중 ({basis})" if position == 0 else "",
             name,
-            [_share_text(cells_by_label.get(label), name) for label in labels],
+            0,
+            lambda share: f"{share:.1%}",
             strong_top=position == 0,
         )
     amount_rows: list[int] = []
     for position, name in enumerate(legend):
         amount_rows.append(
-            text_row(
+            piece_row(
                 f"제품별 수량 ({basis})" if position == 0 else "",
                 name,
-                [_amount_text(cells_by_label.get(label), name, basis) for label in labels],
+                1,
+                lambda value: _share_amount(value, basis),
                 strong_top=position == 0,
             )
         )
@@ -637,7 +688,7 @@ def lob_summary_sheet(request: HomeSummaryRequest) -> tuple[Sheet, LobChartRows]
         rows=rows,
         widths=_month_widths(LABEL_WIDTH, DETAIL_WIDTH, len(labels)),
         heights=heights,
-        freeze=(header_row + 1, FIRST_MONTH_COLUMN),
+        freeze=(0, FIRST_MONTH_COLUMN),
     )
     return sheet, hooks
 
@@ -649,13 +700,6 @@ def _process_text(process: object, labels: ProcessLabels) -> str:
     return labels.label(process)
 
 
-def _number_text(value: object, number_format: str) -> str:
-    """값 하나를 그림 풍선과 같은 꼴의 글로 — 빈 값은 빈 글."""
-    if bool(pd.isna(cast(Any, value))):
-        return ""
-    return number_format.format(float(cast(Any, value)))
-
-
 def _piece(cell: ProductShareCell | None, name: str) -> tuple[float, float] | None:
     if cell is None:
         return None
@@ -663,16 +707,6 @@ def _piece(cell: ProductShareCell | None, name: str) -> tuple[float, float] | No
         if piece.product == name:
             return piece.share, piece.value
     return None
-
-
-def _share_text(cell: ProductShareCell | None, name: str) -> str:
-    found = _piece(cell, name)
-    return "" if found is None else f"{found[0]:.1%}"
-
-
-def _amount_text(cell: ProductShareCell | None, name: str, basis: str) -> str:
-    found = _piece(cell, name)
-    return "" if found is None else _share_amount(found[1], basis)
 
 
 def _other_members(cell: ProductShareCell | None) -> str:
@@ -713,7 +747,6 @@ def _plan_detail_sheet(request: HomeSummaryRequest) -> Sheet:
     band = axis.band_row([None] * len(dimensions))
     if band is not None:
         rows.append(band)
-    header_row = len(rows)
     rows.append(
         axis.header_row([DETAIL_DIMENSION_HEADERS.get(column, column) for column in dimensions])
     )
@@ -774,7 +807,7 @@ def _plan_detail_sheet(request: HomeSummaryRequest) -> Sheet:
         rows=rows,
         widths=widths,
         heights=heights,
-        freeze=(header_row + 1, len(dimensions)),
+        freeze=(0, len(dimensions)),
     )
 
 
@@ -806,7 +839,6 @@ def _key_process_sheet(request: HomeSummaryRequest) -> Sheet:
     band = axis.band_row([None, None])
     if band is not None:
         rows.append(band)
-    header_row = len(rows)
     rows.append(axis.header_row(["주요공정", ""]))
     shown = key_process_rows(request.securement_rate, request.key_processes, labels)
     if not request.key_processes:
@@ -832,9 +864,12 @@ def _key_process_sheet(request: HomeSummaryRequest) -> Sheet:
             for label in labels:
                 entry = by_cell.get((process, label))
                 line.append(
-                    _text_value(
-                        "" if entry is None else _format_equipment_count(entry.get(column)),
+                    _text_value("", fill=axis.surface(label))
+                    if entry is None
+                    else _text_value(
+                        _format_equipment_count(entry.get(column)),
                         fill=axis.surface(label),
+                        raw=entry.get(column),
                     )
                 )
             rows.append(line)
@@ -843,7 +878,7 @@ def _key_process_sheet(request: HomeSummaryRequest) -> Sheet:
         rows=rows,
         widths=_month_widths(LABEL_WIDTH, DETAIL_WIDTH, len(labels)),
         heights=heights,
-        freeze=(header_row + 1, FIRST_MONTH_COLUMN),
+        freeze=(0, FIRST_MONTH_COLUMN),
     )
 
 
@@ -859,7 +894,6 @@ def _bottleneck_sheet(request: HomeSummaryRequest) -> Sheet:
     band = axis.band_row([None, None])
     if band is not None:
         rows.append(band)
-    header_row = len(rows)
     rows.append(axis.header_row(["B/N", ""]))
     details = request.bottleneck_details
     shown = details.loc[details["년월"].astype("string").isin(labels)]
@@ -897,9 +931,12 @@ def _bottleneck_sheet(request: HomeSummaryRequest) -> Sheet:
             line = _label_cells("", detail)
             line += [
                 _text_value(
-                    write(months[label].get(column)) if label in months else "",
+                    write(months[label].get(column)),
                     fill=axis.surface(label),
+                    raw=months[label].get(column),
                 )
+                if label in months
+                else _text_value("", fill=axis.surface(label))
                 for label in labels
             ]
             rows.append(line)
@@ -908,7 +945,7 @@ def _bottleneck_sheet(request: HomeSummaryRequest) -> Sheet:
         rows=rows,
         widths=_month_widths(LABEL_WIDTH, DETAIL_WIDTH, len(labels)),
         heights=heights,
-        freeze=(header_row + 1, FIRST_MONTH_COLUMN),
+        freeze=(0, FIRST_MONTH_COLUMN),
     )
 
 
@@ -919,7 +956,6 @@ def _comparison_sheet(request: HomeSummaryRequest) -> Sheet:
     """`시나리오 비교` — 덤벨 줄(차이 큰 순)의 분류 · 현재 · 비교 · 차이(기간 합계, 「K」). 반올림한
     현재 − 비교가 반올림한 차이와 다르면 차이 칸 앞에 「≈」(검산 — 설계 규칙 UI-DAT-07)."""
     rows, heights = _top_rows(request, COMPARISON_TITLE, first=False)
-    header_row = len(rows)
     rows.append(
         [
             XlsxCell(text, _header_style(left=index > 0))
@@ -972,7 +1008,6 @@ def _comparison_sheet(request: HomeSummaryRequest) -> Sheet:
             3: MONTH_WIDTH + 2,
         },
         heights=heights,
-        freeze=(header_row + 1, 1),
     )
 
 

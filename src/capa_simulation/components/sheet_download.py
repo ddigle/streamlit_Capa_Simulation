@@ -32,6 +32,7 @@ from capa_simulation.services.month_columns import month_label
 
 __all__ = [
     "SHEET_MEMO_LIMIT",
+    "latest_remembered_bytes",
     "process_filter_text",
     "remembered_bytes",
     "scenario_line",
@@ -69,6 +70,26 @@ def remembered_bytes(
     entries = [entry for entry in entries if entry[0] != key][-(limit - 1) :]
     st.session_state[memo_key] = [*entries, (key, data)]
     return data
+
+
+def latest_remembered_bytes(
+    memo_key: str, match: Callable[[tuple[object, ...]], bool]
+) -> bytes | None:
+    """`remembered_bytes` 가 기억한 통 가운데 키가 `match` 에 드는 가장 최근 것 — 짓지 않는다(없으면
+    None). 통을 짓지 않는 회차(HOME 설정 팝업)가 앞서 그린 통으로 단추 자리를 지킬 때 쓴다."""
+    memo = st.session_state.get(memo_key)
+    if not isinstance(memo, list):
+        return None
+    for entry in reversed(memo):
+        if (
+            isinstance(entry, tuple)
+            and len(entry) == 2
+            and isinstance(entry[0], tuple)
+            and isinstance(entry[1], bytes)
+            and match(entry[0])
+        ):
+            return entry[1]
+    return None
 
 
 def scenario_period_rows(

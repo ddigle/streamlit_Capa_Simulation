@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import re
 import textwrap
 from pathlib import Path
 
@@ -26,6 +27,7 @@ from xlsx_read import ReadSheet, read_workbook
 
 from capa_simulation.components.home_figure_common import _capacity_color
 from capa_simulation.components.home_lob_figures import (
+    TOP5_WAFER_HOVER_UNIT,
     build_lob_summary_figures,
     lob_table_texts,
 )
@@ -37,12 +39,14 @@ from capa_simulation.components.home_summary_workbook import (
     COMPARISON_SHEET,
     KEY_PROCESS_SHEET,
     LOB_SHEET,
+    NOTE_MAX_HEIGHT,
     PAST_BAND_TEXT,
     PLAN_DETAIL_SHEET,
     HomeSummaryRequest,
     LobTables,
     PlanDetailTables,
     home_summary_file_name,
+    home_summary_sheets,
     home_summary_workbook,
     lob_summary_sheet,
 )
@@ -317,10 +321,13 @@ def test_hover_only_values_open_into_cells_with_status_fills() -> None:
 
     top = _row_of(sheet, 0, "B/N Top 1")
     assert sheet.cells[(top, 3)].value == "DEMO_SAW"
+    # Top 5 풍선의 Wafer Capa 는 매 단위 정수다(상세 B/N 의 천 매 「K」 가 아니다).
+    wafer = sheet.cells[(top + 2, 3)]
+    assert (wafer.value, wafer.number_format) == (114_862, '#,##0" 매"')
     second = _row_of(sheet, 0, "Top 2")
     zero_rate = sheet.cells[(second + 1, 3)]
     assert zero_rate.value == 0 and zero_rate.number_format == "#,##0.0%"
-    # 수량 0 은 빈칸이다(Wafer Capa 0).
+    # 원 값이 0 인 수량은 빈칸이다(Wafer Capa 0).
     assert (second + 2, 3) not in sheet.cells or sheet.cells[(second + 2, 3)].value is None
 
     share = _row_of(sheet, 1, "DEMO_A")
@@ -334,6 +341,177 @@ def test_hover_only_values_open_into_cells_with_status_fills() -> None:
     assert sheet.cells[(members, 3)].value == "DEMO_C 25.0%"
 
 
+_HOVER_FIELD = re.compile(r"%\{(customdata\[(\d+)\]|y)(?::([^}]*))?\}")
+
+
+def _hover_texts(trace: object) -> list[str]:
+    """막대 trace 의 풍선 글 — `hovertemplate` 의 `%{customdata[i]:꼴}` · `%{y:꼴}` 을 그 막대
+    값으로 채운다(쓰는 꼴 `,.2f` · `,.0f` · `.1%` 는 d3 와 파이썬이 같은 글을 낸다)."""
+    template = str(trace.hovertemplate).replace("<extra></extra>", "")  # type: ignore[attr-defined]
+    texts: list[str] = []
+    for y, row in zip(trace.y, trace.customdata, strict=True):  # type: ignore[attr-defined]
+
+        def field(match: re.Match[str], y: object = y, row: object = row) -> str:
+            value = y if match.group(1) == "y" else row[int(match.group(2))]  # type: ignore[index]
+            return format(value, match.group(3)) if match.group(3) else str(value)
+
+        texts.append(_HOVER_FIELD.sub(field, template))
+    return texts
+
+
+def _hover_number(text: str, pattern: str) -> float:
+    found = re.search(pattern, text)
+    assert found is not None, (pattern, text)
+    number = found.group(1).replace(",", "")
+    if not number.endswith("%"):
+        return float(number)
+    # 퍼센트 글 → 비율(글의 자릿수 + 2 에서 반올림 — 칸 값과 같은 방식).
+    return round(float(number[:-1]) / 100, len(number[:-1].partition(".")[2]) + 2)
+
+
+def _lob_month_figure(lob: LobTables) -> object:
+    with theme.pinned_mode("light"):
+        _, months = build_lob_summary_figures(
+            monthly_density=lob.lob_summary[["생산계획년월", "년월", "부하량"]],
+            monthly_top5=lob.monthly_top5,
+            bottleneck_capacity=lob.bottleneck_capacity,
+            lob_summary=lob.lob_summary,
+            month_labels=list(LABELS),
+            thresholds=THRESHOLDS,
+            product_share_cells=lob.product_share_cells,
+        )
+    return months
+
+
+def test_hover_cells_match_the_drawn_hover_texts() -> None:
+    """풍선에만 있는 값 칸은 그림 풍선 글(`hovertemplate` · `customdata`)과 같은 수 · 같은 단위다 —
+    B/N Top 5(Capa · 확보율 · Wafer Capa 매)와 생산계획 LOB 막대(Capa · 확보율, 확보율 보정이 없는
+    달). 원 값이 0 인 칸만 빈칸이다."""
+    lob = _lob()
+    figure = _lob_month_figure(lob)
+    sheet = _sheets(_request())[LOB_SHEET]
+    column = {label: 2 + index for index, label in enumerate(LABELS)}
+
+    top5 = [trace for trace in figure.data if trace.name == "B/N Capa Top 5"]  # type: ignore[attr-defined]
+    seen = 0
+    for trace in top5:
+        for text, row in zip(_hover_texts(trace), trace.customdata, strict=True):
+            month, process = str(row[0]), str(row[1])
+            rank = int(lob.monthly_top5.loc[lob.monthly_top5["공정"] == process, "순위"].iloc[0])
+            top = _row_of(sheet, 0, "B/N Top 1" if rank == 1 else f"Top {rank}")
+            assert sheet.cells[(top, column[month])].value == process
+            rate = sheet.cells[(top + 1, column[month])]
+            assert rate.value == _hover_number(text, r"확보율 ([\d.]+%)")
+            wafer = _hover_number(text, rf"Wafer Capa ([\d,]+){TOP5_WAFER_HOVER_UNIT}")
+            capa = _hover_number(text, r"Capa ([\d,.]+) 억Gb")
+            wafer_cell = sheet.cells.get((top + 2, column[month]))
+            capa_cell = sheet.cells.get((top + 3, column[month]))
+            if wafer == 0:
+                assert wafer_cell is None or wafer_cell.value is None
+            else:
+                assert wafer_cell is not None
+                assert (wafer_cell.value, wafer_cell.number_format) == (
+                    wafer,
+                    f'#,##0"{TOP5_WAFER_HOVER_UNIT}"',
+                )
+            if capa == 0:
+                assert capa_cell is None or capa_cell.value is None
+            else:
+                assert capa_cell is not None
+                assert (capa_cell.value, capa_cell.number_format) == (capa, "#,##0.00")
+            seen += 1
+    assert seen == len(lob.monthly_top5)
+
+    bars = [trace for trace in figure.data if trace.name == "B/N 공정"]  # type: ignore[attr-defined]
+    process_row = _row_of(sheet, 1, "B/N 공정")
+    capa_row = _row_of(sheet, 1, "B/N Capa (억Gb)")
+    seen = 0
+    for trace in bars:
+        for text, row in zip(_hover_texts(trace), trace.customdata, strict=True):
+            month = str(row[0])
+            assert f"B/N {sheet.cells[(process_row, column[month])].value}" in text
+            rate = sheet.cells[(process_row + 1, column[month])]
+            assert rate.value == _hover_number(text, r"확보율 ([\d.]+%)")
+            capa = _hover_number(text, r"Capa ([\d,.]+) 억Gb")
+            cell = sheet.cells.get((capa_row, column[month]))
+            if capa == 0:
+                assert cell is None or cell.value is None
+            else:
+                assert cell is not None and (cell.value, cell.number_format) == (capa, "#,##0.00")
+            seen += 1
+    assert seen == len(LABELS)
+
+
+def test_hover_values_rounded_to_zero_keep_the_hover_form() -> None:
+    """풍선 값은 원 값이 정확히 0 · 없을 때만 빈칸이다 — 반올림해 0 이 된 0 아닌 값(필요대수
+    0.038 → 「0.0대」, 비중 0.04% → 「0.0%」)은 0 과 풍선 꼴로 적어 「자료 없음」 과 갈린다."""
+    securement = _request().securement_rate.assign(소요대수=[0.038, 0.0, 2.1])
+    details = _request().bottleneck_details.assign(소요대수=[0.038, 2.43])
+    lob = _lob()
+    tiny = {
+        "26.01": ProductShareCell(
+            "26.01",
+            120_400.0,
+            (
+                ProductShareSlice("DEMO_A", 120_352.0, 0.9996, 0),
+                ProductShareSlice("DEMO_B", 48.0, 0.0004, 1),
+            ),
+        )
+    }
+    sheets = _sheets(
+        _request(
+            securement_rate=securement,
+            bottleneck_details=details,
+            lob=LobTables(
+                lob_summary=lob.lob_summary,
+                bottleneck_capacity=lob.bottleneck_capacity,
+                monthly_top5=lob.monthly_top5,
+                year_totals={},
+                product_share_cells=tiny,
+                product_share_basis="Wafer",
+            ),
+        )
+    )
+    key = sheets[KEY_PROCESS_SHEET]
+    mold = _row_of(key, 0, "DEMO_MOLD")
+    rounded = key.cells[(mold + 2, 3)]
+    assert (rounded.value, rounded.number_format) == (0, '#,##0.0"대"')
+    # 원 값 0(26.02 DEMO_MOLD 필요대수 0.0 아님 · 가용대수 0.0)은 빈칸 그대로다.
+    assert key.cells[(mold + 1, 4)].value is None
+    bottleneck = sheets[BOTTLENECK_SHEET]
+    first = _row_of(bottleneck, 0, "1")
+    assert bottleneck.cells[(first + 3, 3)].value == 0
+    assert bottleneck.cells[(first + 3, 3)].number_format == '#,##0.0"대"'
+    lob_sheet = sheets[LOB_SHEET]
+    share = _row_of(lob_sheet, 1, "DEMO_B")
+    assert (lob_sheet.cells[(share, 3)].value, lob_sheet.cells[(share, 3)].number_format) == (
+        0,
+        "#,##0.0%",
+    )
+
+
+def test_a_long_summary_note_stays_within_the_row_limit_and_no_row_is_frozen() -> None:
+    """긴 「Capa 요약」(15줄 넘게)도 줄 높이는 Excel 상한(409pt) 아래고, 시트마다 틀 고정은 왼쪽
+    구분 열만이다 — 맨 위 묶음 줄을 고정하면 고정 틀이 창보다 커져 표를 넘겨 볼 수 없다."""
+    note = "\n".join(
+        f"{index}. DEMO 요약 줄 — 합성 공정 B/N 확보율 메모입니다." for index in range(20)
+    )
+    request = _request(
+        comparison=True,
+        summary_note=note,
+        cautions=(("선행 B/O", "DEMO 주의"), ("계산 밖", "DEMO 공정 둘")),
+    )
+    with theme.pinned_mode("light"):
+        sheets = home_summary_sheets(request)
+    assert sheets[0].rows[0][0].value == note  # type: ignore[union-attr]
+    assert 0 < max(sheets[0].heights.values()) <= NOTE_MAX_HEIGHT
+    for sheet in sheets:
+        assert all(height <= NOTE_MAX_HEIGHT for height in sheet.heights.values()), sheet.name
+        assert sheet.freeze is None or sheet.freeze[0] == 0, sheet.name
+    read = read_workbook(home_summary_workbook(request))
+    assert all(sheet.freeze is None or sheet.freeze[0] == 0 for sheet in read.values())
+
+
 def test_past_months_carry_the_band_and_the_pressed_surface() -> None:
     """과거 구간 열은 머리 위 띠 「과거 구간」 과 눌린 면색 — 다른 달은 칠하지 않는다."""
     sheet = _sheets(_request())[LOB_SHEET]
@@ -344,7 +522,9 @@ def test_past_months_carry_the_band_and_the_pressed_surface() -> None:
     with theme.pinned_mode("light"):
         assert sheet.cells[(density, 2)].fill == _argb(tokens.SURFACE_PAST)
     assert sheet.cells[(density, 3)].fill is None
-    assert sheet.freeze == (header + 1, 2)
+    # 틀 고정은 구분 열만이다 — 맨 위 묶음(조건 · 주의 줄)이 길어 줄을 고정하면 고정 틀이 창을
+    # 채운다.
+    assert sheet.freeze == (0, 2)
 
 
 def test_plan_detail_cells_follow_the_screen_texts_and_gap_rows() -> None:
@@ -567,6 +747,10 @@ def test_the_button_sits_at_the_end_of_the_lob_title_row(seeded_database: Path) 
         "판정 기준",
         "만든 시각",
     ]
+    # 어느 칩과도 같지 않은 리비전(내장 시드)은 주의 줄(굵은 이름)에 「슬롯 밖」 — 칠한 칩 글은
+    # 정체 표지라 조건 줄 몫이다.
+    assert sheets[LOB_SHEET].row(9)[:2] == ["주요 Case", "슬롯 밖"]
+    assert sheets[LOB_SHEET].cells[(9, 0)].bold
 
     app.run()
     assert app.session_state[HOME_SUMMARY_SHEET_MEMO_KEY][0][1] is memo[0][1]
@@ -583,13 +767,21 @@ def test_the_button_sits_at_the_end_of_the_lob_title_row(seeded_database: Path) 
 
 
 def test_no_workbook_is_built_while_the_settings_popup_is_open(seeded_database: Path) -> None:
-    """「HOME 설정」 팝업이 열린 회차에는 통을 짓지 않고 단추도 서지 않는다 — 본문이 모달 뒤다."""
+    """「HOME 설정」 팝업이 열린 회차에는 통을 짓지 않는다 — 본문이 모달 뒤다. 그린 조건으로 기억한
+    통이 있으면 그것으로 단추 자리를 지키고(팝업 안 저장이 앱 전체 회차를 돌려도 제목 줄이 그대로),
+    없으면 단추가 없다."""
     app = AppTest.from_string(_home_script(seeded_database), default_timeout=300).run()
     assert not list(app.exception)
-    del app.session_state[HOME_SUMMARY_SHEET_MEMO_KEY]
+    memo = app.session_state[HOME_SUMMARY_SHEET_MEMO_KEY]
     app = _open_settings(app)
     # 팝업을 연 회차는 호스트만 돈다 — AppTest 는 앱 전체로 돌린다(팝업 칸이 열려 있다).
     assert app.session_state[HOME_DIALOG_KEY] == "settings"
+    app.run()
+    assert app.session_state[HOME_SUMMARY_SHEET_MEMO_KEY] == memo
+    kept = [item for item in app.download_button if item.key == HOME_SUMMARY_XLSX_KEY]
+    assert len(kept) == 1
+
+    del app.session_state[HOME_SUMMARY_SHEET_MEMO_KEY]
     app.run()
     assert HOME_SUMMARY_SHEET_MEMO_KEY not in app.session_state
     assert [item for item in app.download_button if item.key == HOME_SUMMARY_XLSX_KEY] == []
