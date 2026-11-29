@@ -18,6 +18,7 @@
 
 import math
 from collections.abc import Callable, Mapping, Sequence
+from typing import cast
 
 import pandas as pd
 import pytest
@@ -39,6 +40,7 @@ from capa_simulation.services.legacy_comparison import (
     WAFER_ROUTE_FACTORS,
     WAFER_ROUTE_RESULTS,
     ChipOutlierShape,
+    ChipTailMix,
     FactorAgreement,
     FactorFold,
     FormulaInput,
@@ -52,7 +54,9 @@ from capa_simulation.services.legacy_comparison import (
     RouteValueSpread,
     ScalingCheck,
     attach_formula_inputs,
+    blank_process_volume,
     chip_outlier_shape,
+    chip_tail_mix,
     compare_metric,
     describe_ratios,
     difference_distribution,
@@ -81,6 +85,7 @@ from capa_simulation.services.legacy_comparison import (
     split_route_cells,
     summarize_comparison,
     time_agreement,
+    zero_legacy_split,
 )
 from capa_simulation.services.required_equipment import REQB_COLUMNS
 from capa_simulation.services.unit_capacity import PERFORMANCE_KEYS, calculate_unit_capacity
@@ -1442,3 +1447,214 @@ def test_chip_tail_siblings_leave_out_a_split_legacy_line() -> None:
     assert shape.keys == 2 and len(shape.tail) == 2
     assert [key.siblings for key in shape.tail] == [2, 2]
     assert [key.sibling_rate for key in shape.tail] == pytest.approx([10 / 160, 10 / 160])
+
+
+# ---------------------------------------------------------------------------------- 정보 줄 셋
+#
+# 8장 정보 칸(8-2Z · 8-2C3 · 8-2P2)의 순수 함수 — 합성 DEMO 키에 꼴을 하나씩 심고 칸마다 정확한
+# 수를 맞댄다. 계약 어휘 밖 이름(`DEMO_` 꼴)은 결과 어디에도 담기지 않는다.
+
+_ROUTE_BASE: dict[str, object] = {
+    "생산계획년월": 202701,
+    "Area_Name": "Main",
+    "공정": "DEMO_P1",
+    "양산구분": "양산",
+    "제품정보": "DEMO_X",
+    "Stack": "8H",
+    "CUSTOM": CUSTOM_BLANK,
+    "Capa Code": "DEMO_K",
+    "Customer": "DEMO_C",
+    "CS": "MP",
+    "WF 구분": "Core",
+    "STEP_SEQ": "S1",
+    "MCP_SEQ": "M1",
+    "소요기준": "WF",
+}
+
+
+def _route_key(**changes: object) -> dict[str, object]:
+    return {**_ROUTE_BASE, **changes}
+
+
+def _route_comparison(
+    rows: Sequence[tuple[dict[str, object], float | None, float | None, bool]],
+) -> pd.DataFrame:
+    """경로 키 대조(`compare_metric` 꼴) — (키, 기존, 신규, 값 불일치)."""
+    records = []
+    for key, legacy, fresh, conflicting in rows:
+        gap = None if legacy is None or fresh is None else fresh - legacy
+        rate = None if gap is None or not legacy else abs(gap) / abs(legacy)
+        records.append(
+            {
+                **key,
+                "지표": "소요대수",
+                "기존값": legacy,
+                "신규값": fresh,
+                "차이": gap,
+                "차이율": rate,
+                "값 불일치": conflicting,
+            }
+        )
+    return pd.DataFrame.from_records(records)
+
+
+def _ratio_table(
+    column: str, rows: Sequence[tuple[dict[str, object], float | None]]
+) -> pd.DataFrame:
+    return pd.DataFrame.from_records(
+        [{**{name: key[name] for name in PERFORMANCE_KEYS}, column: value} for key, value in rows]
+    )
+
+
+def test_the_zero_legacy_keys_split_by_ratio_state_area_and_division() -> None:
+    """「기존 0·신규 있음」 은 `summarize_comparison` 과 같은 키이고(기존 0 · 신규 0, 한쪽만, 값
+    불일치는 빠진다), 측정률 상태는 0 · 빈 값 · 행 없음 · 양수 · 음수를 가른다. 몫은 그 키 신규 합
+    ÷ 대조 신규 전체 합, 어휘 밖 `WF 구분` 은 이름 없이 종류 수만."""
+    a = _route_key(공정="DEMO_P1")
+    b = _route_key(공정="DEMO_P2", Area_Name=" mi ", **{"WF 구분": "DEMO_ODD"})
+    c = _route_key(공정="DEMO_P3", **{"WF 구분": "dummy"})
+    d = _route_key(공정="DEMO_P4")
+    e = _route_key(공정="DEMO_P5")
+    f = _route_key(공정="DEMO_P6")
+    g = _route_key(공정="DEMO_P7")
+    h = _route_key(공정="DEMO_P8", **{"WF 구분": "DEMO_ODD2"})
+    comparison = _route_comparison(
+        [
+            (a, 0.0, 5.0, False),
+            (b, 0.0, 3.0, False),
+            (c, 0.0, 2.0, False),
+            (h, 0.0, 4.0, False),
+            (d, 10.0, 6.0, False),  # 맞대진 보통 키
+            (e, 0.0, 0.0, False),  # 기존 0 · 신규 0 — 차이 없음
+            (f, None, 7.0, False),  # 신규에만
+            (g, 0.0, 9.0, True),  # 값 불일치
+        ]
+    )
+    lot = _ratio_table("Lot 측정률", [(a, 0.0), (b, None), (h, -1.0), (d, 1.0)])
+    wf = _ratio_table("WF측정률", [(a, 0.5), (c, 0.0), (h, 0.25)])
+
+    split = zero_legacy_split(
+        comparison, {"RQ_LOT_RATIO": lot, "RQ_WF_RATIO": wf}, ("Buffer", "Core", "Top", "Dummy")
+    )
+
+    assert split.keys == summarize_comparison(comparison)["기존 0·신규 있음"] == 4
+    # 신규 전체 합(맞대진 20 + 신규에만 7 + 불일치 9 = 36) 가운데 그 키 신규 14.
+    assert split.share == pytest.approx(14 / 36)
+    assert dict(split.lot) == {"zero": 1, "blank": 1, "missing": 1, "positive": 0, "negative": 1}
+    assert dict(split.wf) == {"zero": 1, "blank": 0, "missing": 1, "positive": 2, "negative": 0}
+    assert [(g.lot, g.wf, g.area, g.division, g.keys) for g in split.groups] == [
+        ("zero", "positive", "Main", "Core", 1),
+        ("blank", "missing", "MI", "", 1),
+        ("missing", "zero", "Main", "Dummy", 1),
+        ("negative", "positive", "Main", "", 1),
+    ]
+    assert [round(cast(float, g.share), 6) for g in split.groups] == [
+        round(5 / 36, 6),
+        round(3 / 36, 6),
+        round(2 / 36, 6),
+        round(4 / 36, 6),
+    ]
+    assert split.other_divisions == 2
+    assert "DEMO_ODD" not in repr(split)
+
+
+def test_a_zero_legacy_split_without_ratio_tables_reads_every_key_as_missing() -> None:
+    comparison = _route_comparison(
+        [(_route_key(), 0.0, 5.0, False), (_route_key(공정="DEMO_P2"), 1.0, 1.0, False)]
+    )
+
+    split = zero_legacy_split(comparison, {}, ("Core",))
+
+    assert split.keys == 1 and split.share == pytest.approx(5 / 6)
+    assert dict(split.lot)["missing"] == 1 and dict(split.wf)["missing"] == 1
+    empty = zero_legacy_split(comparison.iloc[1:], {}, ("Core",))
+    assert (empty.keys, empty.groups, empty.share) == (0, (), 0.0)
+
+
+_CHIP_BASE: dict[str, object] = {
+    "생산계획년월": 202701,
+    "양산구분": "양산",
+    "CS": "MP",
+    "제품정보": "DEMO_X",
+    "Stack": "8H",
+    "Capa Code": "DEMO_K",
+    "Customer": "DEMO_C",
+    "CUSTOM": "DEMO_A",
+    "WF 구분": "Core",
+}
+
+
+def _chip_key(**changes: object) -> dict[str, object]:
+    return {**_CHIP_BASE, **changes}
+
+
+def _yield_table(rows: Sequence[tuple[dict[str, object], float]]) -> pd.DataFrame:
+    keys = ["생산계획년월", "제품정보", "Stack", "CUSTOM", "WF 구분"]
+    return pd.DataFrame.from_records(
+        [
+            {**{name: key[name] for name in keys}, "EDS_수율": eds, "BE_수율": 0.99}
+            for key, eds in rows
+        ]
+    )
+
+
+def test_the_chip_tail_mix_counts_divisions_eds_ratio_and_custom_split() -> None:
+    """꼬리는 차이율 > 1% 인 맞대진 키다(`chip_outlier_shape` 와 같은 키). `WF 구분` 은 계약
+    어휘만 이름으로, 기존 ÷ 신규 ≈ (1 − EDS) ÷ EDS(±0.1%) 는 EDS 0~1 · 신규 양수인 키만, `CUSTOM`
+    갈림은 같은 계획 줄 × `WF 구분` 에 맞대진 `CUSTOM` 이 둘 이상인 꼬리 키다."""
+    core = _chip_key(제품정보="DEMO_P1")
+    dummy = _chip_key(제품정보="DEMO_P2", **{"WF 구분": "DUMMY"})
+    edge = _chip_key(제품정보="DEMO_P3", **{"WF 구분": "Dummy"})
+    split_a = _chip_key(제품정보="DEMO_P4", CUSTOM="DEMO_A", **{"WF 구분": "Top_Dummy"})
+    split_b = _chip_key(제품정보="DEMO_P4", CUSTOM="DEMO_B", **{"WF 구분": "Top_Dummy"})
+    odd = _chip_key(제품정보="DEMO_P5", **{"WF 구분": "DEMO_ODD"})
+    near = _chip_key(제품정보="DEMO_P6")
+    clash = _chip_key(제품정보="DEMO_P7")
+    comparison = _route_comparison(
+        [
+            (core, 9.0, 10.0, False),  # 꼬리 · EDS 0.9 → 목표 0.111, 비 0.9
+            (dummy, 2.5, 10.0, False),  # 꼬리 · EDS 0.8 → 목표 0.25, 비 0.25
+            (edge, 2.6, 10.0, False),  # 꼬리 · 목표 0.25 의 ±0.1% 밖(0.26)
+            (split_a, 5.0, 10.0, False),  # 꼬리 · CUSTOM 갈림
+            (split_b, 10.0, 10.0, False),  # 꼬리 아님 · 같은 줄의 다른 CUSTOM
+            (odd, 1.0, 10.0, False),  # 꼬리 · 어휘 밖
+            (near, 100.0, 100.5, False),  # 차이율 0.5% — 꼬리 아님
+            (clash, 1.0, 10.0, True),  # 값 불일치 — 꼬리 아님
+        ]
+    )
+    yields = _yield_table([(core, 0.9), (dummy, 0.8), (edge, 0.8), (split_a, 1.0)])
+
+    mix = chip_tail_mix(
+        comparison, {"RQ_YLD": yields}, ("Buffer", "Core", "Top", "Dummy", "Top_Dummy")
+    )
+
+    assert mix == ChipTailMix(
+        tail=5,
+        divisions=(("Core", 1), ("Dummy", 2), ("Top_Dummy", 1)),
+        other=1,
+        other_kinds=1,
+        eds_ratio=1,
+        custom_split=1,
+    )
+    assert mix.without_custom_split == 4
+    assert chip_tail_mix(comparison, {}, ("Core",)).eds_ratio is None
+    assert chip_tail_mix(comparison, {"RQ_YLD": yields}, ("Core",), tolerance=0.05).eds_ratio == 2
+
+
+def test_the_blank_process_volume_counts_producing_rows_by_plan_flag_kind() -> None:
+    """공정이 빈데 계획 행이 아닌 행(앞뒤 공백 · 대소문자 무시)과 그 가운데 생산수량 > 0 인 행을
+    `계획기초정보여부` 갈래(N · 빈칸 · 다른표기)로 센다. 계획 행 · 공정이 든 행은 들지 않는다."""
+    core = pd.DataFrame(
+        {
+            "계획기초정보여부": ["N", "  ", " x ", "n", " y ", "N", None],
+            "공정": ["", " ", None, "", "", "DEMO_P1", ""],
+            "생산수량": [5.0, 3.0, 1.0, 0.0, 9.0, 9.0, -2.0],
+        }
+    )
+
+    found = blank_process_volume(core)
+
+    assert (found.rows, found.producing) == (5, 3)
+    assert dict(found.flags) == {"N": 1, "빈칸": 1, "다른표기": 1}
+    assert found.share == pytest.approx(0.6)
+    assert blank_process_volume(core.iloc[4:6]).share is None

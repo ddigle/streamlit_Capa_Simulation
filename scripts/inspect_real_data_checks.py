@@ -216,6 +216,7 @@ from capa_simulation.services.legacy_comparison import (  # noqa: E402
     NEAR_TARGETS,
     NEAR_TOLERANCE,
     OTHER_GROUP,
+    PLAN_FLAG_KINDS,
     PLAN_ROW_METRIC,
     RATIO_GROUPS,
     ROUTE_SPLIT_TOLERANCE,
@@ -223,7 +224,9 @@ from capa_simulation.services.legacy_comparison import (  # noqa: E402
     TIGHT_TOLERANCE,
     WAFER_ROUTE_FACTORS,
     WAFER_ROUTE_RESULTS,
+    BlankProcessVolume,
     ChipOutlierShape,
+    ChipTailMix,
     DifferenceDistribution,
     FactorAgreement,
     FormulaInput,
@@ -234,8 +237,11 @@ from capa_simulation.services.legacy_comparison import (  # noqa: E402
     RouteCells,
     RouteLink,
     ScalingCheck,
+    ZeroLegacySplit,
     attach_formula_inputs,
+    blank_process_volume,
     chip_outlier_shape,
+    chip_tail_mix,
     compare_metric,
     describe_ratios,
     difference_distribution,
@@ -263,6 +269,7 @@ from capa_simulation.services.legacy_comparison import (  # noqa: E402
     split_route_cells,
     summarize_comparison,
     time_agreement,
+    zero_legacy_split,
 )
 from capa_simulation.services.load_calculator import (  # noqa: E402
     MONTHLY_AGGREGATION_HOME,
@@ -1810,7 +1817,8 @@ def _requirement_section(
     if path is None:
         requirement_note.append(_short(results[0].failure))
     else:
-        requirement_note.append(_percent(difference_distribution(path).maximum, 2))
+        spread = difference_distribution(path)
+        requirement_note.append(_percent(spread.maximum, 2))
         try:
             # 무리 수도 가르기와 같은 `ratio_groups` 다 — 둘 다 이 안에서 재야 실패가 이 절에
             # 머문다.
@@ -1821,8 +1829,109 @@ def _requirement_section(
             if len(requirement_note) < 3:
                 requirement_note.append(_failure(exc))
             lines.extend([f"- ≈60 배 가르기 {_failure(exc)}", ""])
-    notes.extend([_note("8-2R", *requirement_note), *left_out_notes])
+        # 끝 칸 — 경로 키 대조의 Σ신규÷Σ기존(표 첫 줄과 같은 값).
+        requirement_note.append(f"Σ {_ratio(spread.sum_ratio)}")
+    zero_lines, zero_notes = _zero_legacy_section(path, results[0].failure, tables)
+    lines.extend(zero_lines)
+    notes.extend([_note("8-2R", *requirement_note), *zero_notes, *left_out_notes])
     return lines
+
+
+# ---------------------------------------------------------------------------------- 8-2Z
+#
+# 소요대수 경로 키 대조의 「기존 0·신규 있음」 키(`legacy_comparison.zero_legacy_split`)를 측정률
+# 상태 × Area × `WF 구분` 으로 가르는 정보 줄이다 — 측정률 0 을 1.0 으로 메우는 계산과 「기존 0 =
+# 소요 0」 이 맞서는지, 예외 공정 경로인지 가를 칸. 판정 · 기대는 없다.
+
+# 본문 표에 싣는 무리 — 키 많은 차례로 이만큼, 나머지는 위 수에만 든다.
+ZERO_GROUP_ROWS: Final = 40
+# 측정률 상태 낱말(`RATIO_STATES` 차례). 요약 칸은 앞 셋(0 / 빈 값 / 행 없음)만 싣는다.
+RATIO_STATE_LABELS: Final[dict[str, str]] = {
+    "zero": "값 0",
+    "blank": "빈 값",
+    "missing": "행 없음",
+    "positive": "양수",
+    "negative": "음수",
+}
+_NOTE_STATES: Final = ("zero", "blank", "missing")
+
+
+def zero_legacy_note(split: ZeroLegacySplit) -> str:
+    """요약 `8-2Z` — `키 n · 몫 x% · L a/b/c · W d/e/f`(L · W 는 Lot · WF 측정률이 0 / 빈 값 / 행
+    없음인 키 수 — 범례 런북 8-6)."""
+
+    def triple(states: tuple[tuple[str, int], ...]) -> str:
+        counted = dict(states)
+        return "/".join(f"{counted[state]:,}" for state in _NOTE_STATES)
+
+    return _note(
+        "8-2Z",
+        f"키 {split.keys:,}",
+        f"몫 {_percent(split.share, 2)}",
+        f"L {triple(split.lot)}",
+        f"W {triple(split.wf)}",
+    )
+
+
+def _state_cells(states: tuple[tuple[str, int], ...]) -> str:
+    return " · ".join(f"{RATIO_STATE_LABELS[state]} {count:,}" for state, count in states)
+
+
+def _zero_legacy_lines(split: ZeroLegacySplit) -> list[str]:
+    lines = [
+        f"- 키 {split.keys:,} · 신규 몫 {_percent(split.share, 2)} · Lot 측정률 — "
+        f"{_state_cells(split.lot)} · WF측정률 — {_state_cells(split.wf)}",
+    ]
+    if split.other_divisions:
+        lines.append(f"- `WF 구분` 그 밖 {split.other_divisions:,}종(이름은 찍지 않는다)")
+    if not split.groups:
+        return [*lines, ""]
+    rows = [
+        [
+            RATIO_STATE_LABELS[group.lot],
+            RATIO_STATE_LABELS[group.wf],
+            group.area or "그 밖",
+            group.division or "그 밖",
+            f"{group.keys:,}",
+            _percent(group.share, 2),
+        ]
+        for group in split.groups[:ZERO_GROUP_ROWS]
+    ]
+    headers = ["Lot 측정률", "WF측정률", "Area", "`WF 구분`", "키", "신규 몫"]
+    lines.extend(["", *_table(headers, rows), ""])
+    rest = len(split.groups) - ZERO_GROUP_ROWS
+    if rest > 0:
+        lines.extend(
+            [
+                f"- 키 많은 차례로 {ZERO_GROUP_ROWS} 무리만 — 나머지 {rest:,} 무리는 위 수에만",
+                "",
+            ]
+        )
+    return lines
+
+
+def _zero_legacy_section(
+    path: pd.DataFrame | None, failure: str | None, tables: dict[str, pd.DataFrame]
+) -> tuple[list[str], list[str]]:
+    """(본문, 요약 `8-2Z`) — 경로 키 대조가 없으면 그 까닭만, 멈춰도 그 칸에 머문다."""
+    lines = [
+        "**기존 0 · 신규 있음 키** — 위 경로 키 대조에서 기존이 0 인데 신규가 있는 키를 측정률 "
+        "상태(리비전 표 값 — 계산이 빈 값 · 0 을 1.0 으로 메우기 전) × Area × `WF 구분` 으로 "
+        "가른다. 신규 몫은 그 키 신규 합 ÷ 대조 신규 전체 합(정보 — 판정 없음).",
+        "",
+    ]
+    if path is None:
+        shown = _short(failure)
+        return [*lines, f"- 경로 키 대조가 없어 재지 않았다 — {shown}", ""], [_note("8-2Z", shown)]
+    try:
+        split = zero_legacy_split(path, tables, (*DECLARED_DIVISIONS, TOP_DUMMY_DIVISION))
+        body = _zero_legacy_lines(split)
+        note = zero_legacy_note(split)
+    except Exception as exc:  # 이 칸이 멈춰도 8-2R 과 다음 절은 잰다
+        return [*lines, f"- 기존 0 · 신규 있음 가름 — {_failure(exc)}", ""], [
+            _note("8-2Z", _failure(exc))
+        ]
+    return [*lines, *body], [note]
 
 
 @dataclass(frozen=True)
@@ -2863,6 +2972,69 @@ def _chip_shape_section(
     return [*lines, *body]
 
 
+# ---------------------------------------------------------------------------------- 8-2C3 · 8-2C4
+#
+# Chip 꼬리 키(위 8-2C 의 밖 키)의 덧칸(`legacy_comparison.chip_tail_mix`) — `WF 구분` 무리, 기존 ÷
+# 신규 가 (1 − EDS) ÷ EDS 인 키(Dummy 식이 걸린 모양), 같은 계획 줄에 `CUSTOM` 이 갈린 키를 뺀
+# 수다. 한 줄이면 확인 코드까지 90 자를 넘어 두 줄(`8-2C3` 무리 식 · `8-2C4` 나머지). 판정 없음.
+
+
+def chip_mix_notes(mix: ChipTailMix) -> list[str]:
+    """요약 `8-2C3` · `8-2C4` 두 줄 — `밖 n = <WF 구분> a + … + 그밖 o` · `EDS비 e/n ·
+    CUSTOM뺌 m/n`. 확인 코드까지 90 자 안인 것은 시험이 잰 범위(키 세 자리 · 이름 다섯 +
+    그밖)까지다."""
+    terms = [f"{name} {count:,}" for name, count in mix.divisions]
+    if mix.other or not terms:
+        terms.append(f"그밖 {mix.other:,}")
+    eds = "-" if mix.eds_ratio is None else f"{mix.eds_ratio:,}"
+    return [
+        _note("8-2C3", f"밖 {mix.tail:,} = {' + '.join(terms)}"),
+        _note(
+            "8-2C4",
+            f"EDS비 {eds}/{mix.tail:,}",
+            f"CUSTOM뺌 {mix.without_custom_split:,}/{mix.tail:,}",
+        ),
+    ]
+
+
+def _chip_mix_section(
+    chip: ComparisonResult | None,
+    tables: dict[str, pd.DataFrame],
+    contract: CoreDataContract,
+    notes: list[str],
+) -> list[str]:
+    """Chip 꼬리 키 덧칸(요약 `8-2C3` · `8-2C4`). Chip 대조가 없으면 서지 않는다(8-2C 가 까닭을
+    싣는다). 멈춰도 블록의 나머지는 잰다."""
+    if chip is None or chip.comparison is None:
+        return []
+    lines = [
+        "**Chip 꼬리 키 덧칸** — 위 밖 키를 `WF 구분` 으로 가르고, 기존 ÷ 신규 가 (1 − EDS) ÷ EDS "
+        f"의 ±{TIGHT_TOLERANCE:.1%} 안인 키(EDS 는 `RQ_YLD`)와 같은 계획 줄 × `WF 구분` 에 "
+        "`CUSTOM` 이 둘 이상 맞대진 키를 센다(정보 — 판정 없음).",
+        "",
+    ]
+    try:
+        mix = chip_tail_mix(
+            chip.comparison, tables, (*DECLARED_DIVISIONS, TOP_DUMMY_DIVISION), contract
+        )
+    except Exception as exc:  # 이 칸이 멈춰도 Wafer 경로 · 소요대수 절은 잰다
+        notes.append(_note("8-2C3", _failure(exc)))
+        return [*lines, f"- Chip 꼬리 키 덧칸 — {_failure(exc)}", ""]
+    named = " · ".join(f"{name} {count:,}" for name, count in mix.divisions) or "-"
+    eds = "-(`RQ_YLD` 없음)" if mix.eds_ratio is None else f"{mix.eds_ratio:,}"
+    lines.extend(
+        [
+            f"- 밖 {mix.tail:,} — `WF 구분` {named} · 그 밖 {mix.other:,}키 "
+            f"{mix.other_kinds:,}종(이름은 찍지 않는다)",
+            f"- 기존 ÷ 신규 ≈ (1 − EDS) ÷ EDS {eds} · `CUSTOM` 이 갈린 키 {mix.custom_split:,} "
+            f"(뺀 수 {mix.without_custom_split:,})",
+            "",
+        ]
+    )
+    _noted(notes, "8-2C3", lambda: chip_mix_notes(mix))
+    return lines
+
+
 # ---------------------------------------------------------------------------------- 8-2P · 8-2K
 #
 # 「계획 행으로 접음」 대조(사용자 요청 F)와 같은 줄에 덧붙인 확인 칸(2026-11-22 답 Q8 —
@@ -3133,6 +3305,43 @@ def _plan_row_section(
         notes.append(_note("8-2P", kinds, _failure(exc)))
         return [*lines, f"- 계획 행으로 접음 — {_failure(exc)}", ""]
     notes.append(note.line())
+    return lines
+
+
+def blank_process_note(found: BlankProcessVolume) -> str:
+    """요약 `8-2P2` — `공정빈 n · 생산 m x% · N a · 빈칸 b · 다른표기 c`(생산은 `생산수량` > 0 행,
+    뒤 셋은 그 행의 `계획기초정보여부` 갈래 — 범례 런북 8-6)."""
+    flags = dict(found.flags)
+    return _note(
+        "8-2P2",
+        f"공정빈 {found.rows:,}",
+        f"생산 {found.producing:,} {_percent(found.share, 2)}",
+        *(f"{kind} {flags[kind]:,}" for kind in PLAN_FLAG_KINDS),
+    )
+
+
+def _blank_process_section(core: pd.DataFrame, notes: list[str]) -> list[str]:
+    """공정이 빈데 계획 행이 아닌 행의 `생산수량`(요약 `8-2P2`). 멈춰도 블록의 나머지는 잰다."""
+    lines = [
+        "**공정 빈 행의 생산수량** — 위 「공정 빈데 계획 행 아님」 행 가운데 `생산수량` 이 0 보다 "
+        "큰 행과 그 행의 `계획기초정보여부` 갈래(원천 사전 조사 C11 과 같은 가름 — 계획 행이 "
+        "아니라 계획에 들지 않는 수량이다, 정보 — 판정 없음).",
+        "",
+    ]
+    try:
+        found = blank_process_volume(core)
+    except Exception as exc:  # 이 칸이 멈춰도 8-2K 와 다음 블록은 잰다
+        notes.append(_note("8-2P2", _failure(exc)))
+        return [*lines, f"- 공정 빈 행의 생산수량 — {_failure(exc)}", ""]
+    flags = " · ".join(f"{kind} {count:,}" for kind, count in found.flags)
+    lines.extend(
+        [
+            f"- 공정 빈데 계획 행 아님 {found.rows:,}행 · 그 가운데 `생산수량` > 0 "
+            f"{found.producing:,}행({_percent(found.share, 2)}) — `계획기초정보여부` {flags}",
+            "",
+        ]
+    )
+    _noted(notes, "8-2P2", lambda: [blank_process_note(found)])
     return lines
 
 
@@ -3438,6 +3647,7 @@ def check_legacy(session: Session) -> list[str]:
     required = source.required or _calculate_required(tables, session.route_exceptions())
     chip = next((r for m, r in zip(COMPARISONS, load_results, strict=True) if m.plan_line), None)
     lines.extend(_chip_shape_section(core, chip, required, contract, notes))
+    lines.extend(_chip_mix_section(chip, tables, contract, notes))
     try:
         lines.extend(_wafer_route_section(core, tables, required, grain, contract, notes))
     except Exception as exc:  # 이 절이 멈춰도 소요대수·PCB 절과 다음 블록은 잰다
@@ -3455,6 +3665,7 @@ def check_legacy(session: Session) -> list[str]:
     )
     lines.extend(_pcb_section(raw, core, grain))
     lines.extend(_plan_row_section(core, tables, contract, source.custom, notes))
+    lines.extend(_blank_process_section(core, notes))
     lines.extend(_custom_key_section(source, contract, notes))
     lines.extend(
         _route_exception_section(core, required, grain, contract, session.route_exceptions(), notes)
@@ -3659,6 +3870,15 @@ def check_equipment(session: Session) -> list[str]:
             _module_groups(connection, revision_id),
         ]
     )
+    sums = _module_sum_split(connection, revision_id)
+    if isinstance(sums, ModuleSums):
+        rows.extend(
+            [
+                ["└ 합이 1 보다 작은 묶음(< 0.99)", f"{sums.low:,}"],
+                ["└ 합이 1 보다 큰 묶음(> 1.01)", f"{sums.high:,}"],
+                ["└ 그 가운데 환산비 빈 모듈 행이 든 묶음(빈 값은 1.0 으로 셈)", f"{sums.blank:,}"],
+            ]
+        )
     lines.extend(["", *_table(["항목", "수"], rows), ""])
     usage: dict[str, str] = {}
     lines.extend(_undated_lines(connection, official, placeholder_source, usage))
@@ -3697,6 +3917,8 @@ def check_equipment(session: Session) -> list[str]:
         ]
 
     _noted(session.notes, "8-4", note)
+    # 모듈 환산비 합 줄도 따로 — 8-4 줄은 확인 코드까지 90 자에 거의 차 칸을 더하지 않는다.
+    _noted(session.notes, "8-4m", lambda: [module_sum_note(sums)])
     # 이관 확인 줄은 따로 짓는다 — 8-4 줄이 멈춰도 이 줄은 남는다.
     _noted(session.notes, "8-4s", lambda: [_scenario_migration_note(migration)])
     _noted(session.notes, "8-4u", lambda: [_usage_basis_note(usage)])
@@ -3872,6 +4094,60 @@ def _pre_column_overhaul_revision(
     if row is None:
         return None
     return str(row[0]), f"{int(row[1]):,}"
+
+
+@dataclass(frozen=True)
+class ModuleSums:
+    """최신 리비전 Main 설비 묶음의 모듈 환산비 합(요약 `8-4m`) — 묶음 수, 합이 ±0.01 밖인 묶음을
+    작음(< 0.99) · 큼(> 1.01)으로 가른 수, 어긋난 묶음 가운데 환산비가 빈 모듈 행이 든 묶음(합은
+    빈 값을 1.0 으로 센다 — `_module_groups` 와 같은 셈)."""
+
+    groups: int
+    low: int
+    high: int
+    blank: int
+
+    @property
+    def off(self) -> int:
+        return self.low + self.high
+
+
+def module_sum_note(sums: ModuleSums | str) -> str:
+    """요약 `8-4m` — `묶음 n · 어긋남 k = 작음 a + 큼 b · 빈칸 c`, 세지 못했으면 그 까닭 한 칸."""
+    if isinstance(sums, str):
+        return _note("8-4m", sums)
+    return _note(
+        "8-4m",
+        f"묶음 {sums.groups:,}",
+        f"어긋남 {sums.off:,} = 작음 {sums.low:,} + 큼 {sums.high:,}",
+        f"빈칸 {sums.blank:,}",
+    )
+
+
+def _module_sum_split(connection: duckdb.DuckDBPyConnection, revision_id: str) -> ModuleSums | str:
+    """`ModuleSums` — 못 세면 실패 종류 글."""
+    try:
+        found = connection.execute(
+            """
+            SELECT count(*),
+                   count(*) FILTER (WHERE total < 1.0 - 0.01),
+                   count(*) FILTER (WHERE total > 1.0 + 0.01),
+                   count(*) FILTER (WHERE abs(total - 1.0) > 0.01 AND blanks > 0)
+            FROM (
+                SELECT trim(parent_equipment_id) AS parent,
+                       sum(coalesce(conversion_ratio, 1.0)) AS total,
+                       count(*) FILTER (WHERE conversion_ratio IS NULL) AS blanks
+                FROM equipment_ops.equipment_master_snapshot
+                WHERE revision_id = ? AND nullif(trim(parent_equipment_id), '') IS NOT NULL
+                GROUP BY 1
+            )
+            """,
+            [revision_id],
+        ).fetchone() or (0, 0, 0, 0)
+    except duckdb.Error as exc:
+        return _failure(exc)
+    groups, low, high, blank = (int(value or 0) for value in found)
+    return ModuleSums(groups=groups, low=low, high=high, blank=blank)
 
 
 def _module_groups(connection: duckdb.DuckDBPyConnection, revision_id: str) -> str:

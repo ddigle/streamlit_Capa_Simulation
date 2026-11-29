@@ -1590,6 +1590,262 @@ def plan_row_diagnostics(
     )
 
 
+# ------------------------------------------------------------- 정보 줄(8-2Z · 8-2C3 · 8-2P2)
+#
+# 사내 확인 스크립트 8장의 정보 칸 — 수 · 몫만 내고 판정 · 기대는 없다. 이름은 계약 어휘(`WF 구분` ·
+# `Area_Name`)만 담고 그 밖의 값은 빈 글(「그 밖」)로 접는다.
+
+# 측정률 칸 상태 — 값 0 · 행은 있는데 빈 값 · 그 키의 행 없음 · 양수 · 음수(계산이 이미 빼는 행).
+RATIO_STATES: tuple[str, ...] = ("zero", "blank", "missing", "positive", "negative")
+# 측정률 두 표(이름 · 값 칸) — 산식 인자 `FORMULA_INPUTS` 와 같은 표 · 칸이다.
+LOT_RATIO_SOURCE = ("RQ_LOT_RATIO", "Lot 측정률")
+WF_RATIO_SOURCE = ("RQ_WF_RATIO", "WF측정률")
+AREA_LABELS: Mapping[str, str] = {"main": "Main", "mi": "MI"}
+VOLUME_COLUMN = "생산수량"
+# 계획 행이 아닌 행의 `계획기초정보여부` 갈래(원천 사전 조사 C11 과 같은 가름 — 앞뒤 공백 · 대소문자
+# 무시, 계획 행 `Y` 는 이미 빠졌다).
+PLAN_FLAG_KINDS: tuple[str, ...] = ("N", "빈칸", "다른표기")
+
+
+def _zero_based_rows(comparison: pd.DataFrame) -> pd.Series:
+    """`summarize_comparison` 의 「기존 0·신규 있음」 과 같은 키 — 맞대진 키 가운데 기존이 0 이라
+    차이율이 없고 차이가 0 이 아닌 것."""
+    conflicting = comparison["값 불일치"].astype(bool)
+    present = comparison["기존값"].notna() & comparison["신규값"].notna()
+    no_rate = pd.to_numeric(comparison["차이율"], errors="coerce").isna()
+    moved = pd.to_numeric(comparison["차이"], errors="coerce").ne(0)
+    return (present & ~conflicting & no_rate & moved).fillna(False).astype(bool)
+
+
+def _ratio_states(frame: pd.DataFrame, table: pd.DataFrame | None, column: str) -> pd.Series:
+    """키마다 측정률 칸 상태(`RATIO_STATES`) — `PERFORMANCE_KEYS` 로 그 표를 읽는다. 표 · 칸이
+    없으면 모두 「행 없음」. 키가 겹치면 첫 행이다(`_lookup` 과 같은 규칙)."""
+    keys = list(PERFORMANCE_KEYS)
+    if frame.empty:
+        return pd.Series([], index=frame.index, dtype="object")
+    if table is None or any(key not in table.columns for key in [*keys, column]):
+        return pd.Series("missing", index=frame.index, dtype="object")
+    left = pd.DataFrame({key: _match_column(frame, key) for key in keys})
+    right = pd.DataFrame({key: _match_column(table, key) for key in keys})
+    right["_값"] = pd.to_numeric(table[column], errors="coerce").to_numpy(dtype="float64")
+    right["_있음"] = True
+    right = right.drop_duplicates(keys, keep="first")
+    merged = left.merge(right, on=keys, how="left", validate="many_to_one")
+    value = merged["_값"].astype("float64")
+    present = merged["_있음"].eq(True).to_numpy()
+    states = np.select(
+        [~present, value.isna().to_numpy(), value.eq(0).to_numpy(), value.gt(0).to_numpy()],
+        ["missing", "blank", "zero", "positive"],
+        default="negative",
+    )
+    return pd.Series(states, index=frame.index, dtype="object")
+
+
+def _contract_names(values: pd.Series, names: Sequence[str]) -> pd.Series:
+    """맞대기 값(`match_key`)을 계약 어휘 이름으로 — 어휘 밖은 빈 글."""
+    known = {name.casefold(): name for name in names}
+    return values.map(known).fillna("").astype("object")
+
+
+@dataclass(frozen=True)
+class ZeroLegacyGroup:
+    """「기존 0·신규 있음」 키 한 무리 — 측정률 상태 둘 × Area(`Main` · `MI` · 빈 글 — 그 밖) ×
+    `WF 구분`(계약 어휘 이름 · 빈 글 — 그 밖). `share` 는 그 무리 신규 합 ÷ 대조 신규 전체 합."""
+
+    lot: str
+    wf: str
+    area: str
+    division: str
+    keys: int
+    share: float | None
+
+
+@dataclass(frozen=True)
+class ZeroLegacySplit:
+    """소요대수 경로 키 대조의 「기존 0·신규 있음」 키 가름(요약 `8-2Z`).
+
+    - `keys` · `share` — 그 키 수와 그 키 신규 합 ÷ 대조 신규 전체 합(한쪽에만 · 값 불일치 키의
+      신규도 든다 — 신규 합이 0 이면 None).
+    - `lot` · `wf` — 측정률 상태(`RATIO_STATES` 차례)별 키 수.
+    - `groups` — 무리마다(키 많은 차례, 같으면 상태 · Area · WF 구분 차례).
+    - `other_divisions` — 계약 어휘 밖 `WF 구분` 의 종류 수(이름은 담지 않는다).
+    """
+
+    keys: int
+    share: float | None
+    lot: tuple[tuple[str, int], ...]
+    wf: tuple[tuple[str, int], ...]
+    groups: tuple[ZeroLegacyGroup, ...]
+    other_divisions: int
+
+
+def zero_legacy_split(
+    comparison: pd.DataFrame,
+    tables: Mapping[str, pd.DataFrame],
+    divisions: Sequence[str],
+) -> ZeroLegacySplit:
+    """`comparison` 은 소요대수를 경로 키(`REQB_COLUMNS`)로 맞댄 `compare_metric` 결과, `tables` 는
+    계산이 받는 리비전 표(측정률 두 표를 읽는다 — 계산이 빈 값 · 0 을 1.0 으로 메우기 전 값),
+    `divisions` 는 이름을 담아도 되는 `WF 구분` 계약 어휘다."""
+    zero = _zero_based_rows(comparison)
+    frame = comparison.loc[zero]
+    fresh_all = float(pd.to_numeric(comparison["신규값"], errors="coerce").fillna(0.0).sum())
+    fresh = pd.to_numeric(frame["신규값"], errors="coerce").fillna(0.0).astype("float64")
+
+    def share(values: pd.Series) -> float | None:
+        return float(values.sum()) / fresh_all if fresh_all else None
+
+    lot_table, lot_column = LOT_RATIO_SOURCE
+    wf_table, wf_column = WF_RATIO_SOURCE
+    lot = _ratio_states(frame, tables.get(lot_table), lot_column)
+    wf = _ratio_states(frame, tables.get(wf_table), wf_column)
+    area = _contract_names(_match_column(frame, "Area_Name"), list(AREA_LABELS.values()))
+    raw_division = _match_column(frame, "WF 구분")
+    division = _contract_names(raw_division, divisions)
+    others = raw_division.loc[division.eq("")].nunique()
+    parts = pd.DataFrame({"lot": lot, "wf": wf, "area": area, "division": division, "fresh": fresh})
+    order = {state: index for index, state in enumerate(RATIO_STATES)}
+    groups = [
+        ZeroLegacyGroup(
+            lot=str(lot_state),
+            wf=str(wf_state),
+            area=str(area_name),
+            division=str(division_name),
+            keys=int(len(part)),
+            share=share(part["fresh"]),
+        )
+        for (lot_state, wf_state, area_name, division_name), part in parts.groupby(
+            ["lot", "wf", "area", "division"], sort=False
+        )
+    ]
+    groups.sort(
+        key=lambda group: (
+            -group.keys,
+            order[group.lot],
+            order[group.wf],
+            group.area == "",
+            group.area,
+            group.division == "",
+            group.division,
+        )
+    )
+    return ZeroLegacySplit(
+        keys=int(zero.sum()),
+        share=share(fresh),
+        lot=tuple((state, int(lot.eq(state).sum())) for state in RATIO_STATES),
+        wf=tuple((state, int(wf.eq(state).sum())) for state in RATIO_STATES),
+        groups=tuple(groups),
+        other_divisions=int(others),
+    )
+
+
+@dataclass(frozen=True)
+class ChipTailMix:
+    """Chip 대조 꼬리 키(차이율 > `CHIP_TAIL_RATE` — `chip_outlier_shape` 와 같은 키)의 덧칸(요약
+    `8-2C3`).
+
+    - `divisions` — `WF 구분` 계약 어휘 이름(있는 것만, 어휘 차례)별 꼬리 키 수. 어휘 밖은 `other`
+      (키 수)와 `other_kinds`(종류 수 — 이름은 담지 않는다).
+    - `eds_ratio` — 기존 ÷ 신규 가 (1 − EDS) ÷ EDS 의 ±`tolerance` 안인 꼬리 키(Dummy 식이 걸린
+      모양). `RQ_YLD` 가 없으면 None. EDS 가 0 초과 1 미만이고 신규가 양수인 키만 견준다.
+    - `custom_split` — 같은 계획 줄 × `WF 구분`(대조 키에서 `CUSTOM` 만 뺀 것)에 맞대진 `CUSTOM` 이
+      둘 이상인 꼬리 키. `without_custom_split` 이 그 키를 뺀 수다.
+    """
+
+    tail: int
+    divisions: tuple[tuple[str, int], ...]
+    other: int
+    other_kinds: int
+    eds_ratio: int | None
+    custom_split: int
+
+    @property
+    def without_custom_split(self) -> int:
+        return self.tail - self.custom_split
+
+
+def chip_tail_mix(
+    chip_comparison: pd.DataFrame,
+    tables: Mapping[str, pd.DataFrame],
+    divisions: Sequence[str],
+    contract: CoreDataContract | None = None,
+    *,
+    threshold: float = CHIP_TAIL_RATE,
+    tolerance: float = TIGHT_TOLERANCE,
+) -> ChipTailMix:
+    """`chip_comparison` 은 Chip 대조(계획 줄 키 — `COMPARISONS` 의 Chip), `tables` 는 리비전 표
+    (`RQ_YLD` 의 `EDS_수율` 을 `YIELD_KEYS` 로 읽는다), `divisions` 는 `WF 구분` 계약 어휘다."""
+    keys = plan_line_keys(contract or load_core_data_contract())
+    matched = _matched_rows(chip_comparison)
+    rate = pd.to_numeric(matched["차이율"], errors="coerce").astype("float64")
+    tail = matched.loc[rate.gt(threshold).fillna(False)]
+
+    raw_division = _match_column(tail, "WF 구분")
+    named = _contract_names(raw_division, divisions)
+    counted = named.loc[named.ne("")].value_counts()
+    shown = tuple((name, int(counted[name])) for name in divisions if name in counted.index)
+
+    yields = tables.get("RQ_YLD")
+    eds_ratio: int | None = None
+    if yields is not None and all(column in yields.columns for column in [*YIELD_KEYS, "EDS_수율"]):
+        eds = _lookup(tail, yields, YIELD_KEYS, "EDS_수율")
+        legacy = pd.to_numeric(tail["기존값"], errors="coerce").astype("float64")
+        fresh = pd.to_numeric(tail["신규값"], errors="coerce").astype("float64")
+        usable = eds.gt(0) & eds.lt(1) & fresh.gt(0)
+        target = ((1.0 - eds) / eds).where(usable)
+        ratio = (legacy / fresh).where(usable)
+        near = ((ratio / target) - 1.0).abs().le(tolerance)
+        eds_ratio = int((near & usable).fillna(False).sum())
+
+    line_keys = [key for key in keys if key != CUSTOM_COLUMN]
+    line = _key_tags(
+        pd.DataFrame({key: _match_column(matched, key) for key in line_keys}), line_keys
+    )
+    customs = _match_column(matched, CUSTOM_COLUMN)
+    per_line = customs.groupby(line, sort=False).nunique()
+    split = line.loc[tail.index].map(per_line).fillna(0).gt(1)
+    return ChipTailMix(
+        tail=int(len(tail)),
+        divisions=shown,
+        other=int(named.eq("").sum()),
+        other_kinds=int(raw_division.loc[named.eq("")].nunique()),
+        eds_ratio=eds_ratio,
+        custom_split=int(split.sum()),
+    )
+
+
+@dataclass(frozen=True)
+class BlankProcessVolume:
+    """공정이 빈데 계획 행이 아닌 행(`PlanRowDiagnostics.blank_process_unflagged` 와 같은 행 — 요약
+    `8-2P2`). 그 가운데 `생산수량` 이 0 보다 큰 행(`producing`)과 그 행의 `계획기초정보여부`
+    갈래(`PLAN_FLAG_KINDS` 차례 — 빈 값 · 공백뿐은 `빈칸`, `N` 밖의 글자는 `다른표기`)."""
+
+    rows: int
+    producing: int
+    flags: tuple[tuple[str, int], ...]
+
+    @property
+    def share(self) -> float | None:
+        return self.producing / self.rows if self.rows else None
+
+
+def blank_process_volume(core: pd.DataFrame) -> BlankProcessVolume:
+    """`core` 는 파생 프레임이다(`plan_row_diagnostics` 와 같은 행 집합)."""
+    require_columns(core, [PLAN_FLAG_COLUMN, PROCESS_COLUMN, VOLUME_COLUMN], "Core Data")
+    unflagged = _blank_process(core) & ~plan_row_mask(core)
+    volume = pd.to_numeric(core[VOLUME_COLUMN], errors="coerce")
+    producing = unflagged & volume.gt(0).fillna(False).astype(bool)
+    flags = core.loc[producing, PLAN_FLAG_COLUMN].astype("string").str.strip().str.upper()
+    text = flags.fillna("").to_numpy(dtype="object")
+    kinds = np.where(text == "", "빈칸", np.where(text == "N", "N", "다른표기"))
+    counted = pd.Series(kinds, dtype="object").value_counts()
+    return BlankProcessVolume(
+        rows=int(unflagged.sum()),
+        producing=int(producing.sum()),
+        flags=tuple((kind, int(counted.get(kind, 0))) for kind in PLAN_FLAG_KINDS),
+    )
+
+
 def _near(values: pd.Series, target: float, tolerance: float) -> pd.Series:
     return ((values / target) - 1.0).abs().le(tolerance).fillna(False).astype(bool)
 
