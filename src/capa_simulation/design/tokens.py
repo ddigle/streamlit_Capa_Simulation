@@ -144,7 +144,6 @@ _LIGHT: Final[dict[str, Any]] = {
     # 월 칸 격자와 경쟁해 표가 시끄러워진다. 면색 대비는 월 칸 대비 1.05:1 로 얕게 둔다 —
     # 짙게 하면 합계 열이 본문보다 먼저 읽힌다.
     "SURFACE_YEAR_TOTAL": "#EFF1F3",
-    "SURFACE_CLASSIFICATION_YEAR_TOTAL": "#E3E6E9",
     # ------------------------------------------------------------------ 과거 구간 면색
     # Past Data 로 채운 달의 열 바탕. 그 열의 값은 DB 계산 결과가 아니라 입력해 둔 지난
     # 이력이라 GAP 도 적지 않는다 — 면색이 그 경계를 말한다.
@@ -469,7 +468,6 @@ _DARK: Final[dict[str, Any]] = {
     "STATUS_WARNING": "#B04700",
     "STATUS_SHORTAGE": "#8F0040",
     "SURFACE_YEAR_TOTAL": "#232329",
-    "SURFACE_CLASSIFICATION_YEAR_TOTAL": "#2D2D35",
     "SURFACE_PAST": "#242A34",
     "SURFACE_PAST_SUBTLE": "#282E39",
     "SURFACE_PAST_YEAR_TOTAL": "#2C333F",
@@ -660,12 +658,8 @@ def _complete(palette: dict[str, Any], *, shortage_band_alpha: float) -> dict[st
     # 사이드바 네비게이션의 "지금 여기" 표시. 이 앱에서 그림자를 쓰는 유일한 자리다 —
     # 화면 어디에도 융기가 없기 때문에 사이드바에서만 쓰면 그 자체가 신호가 된다.
     # 링은 ACCENT 라 색이고, 그림자는 TEXT 라 깊이다. 둘을 한 토큰으로 합치지 않는다.
-    filled["NAV_HOME_TINT"] = _with_alpha(palette["ACCENT"], 0.07)
     filled["NAV_ACTIVE_RING"] = _with_alpha(palette["ACCENT"], 0.14)
     filled["NAV_SHADOW"] = _with_alpha(palette["TEXT"], 0.10)
-    # HOME 버튼 그라디언트의 위쪽 끝. 아래는 `SURFACE` 로 빠진다 — 단색 틴트는 「누를 수
-    # 있는 것」에서 멈추지만, 위가 진하고 아래가 밝으면 맨 위 칸이 「돌아오는 자리」로 읽힌다.
-    filled["NAV_HOME_TINT_STRONG"] = _with_alpha(palette["ACCENT"], 0.16)
     # HOME 버튼 위를 한 번 지나는 광택 띠. 면색이 아니라 **빛**이라 SURFACE 를 흐린다.
     filled["NAV_HOME_SHEEN"] = _with_alpha(palette["SURFACE"], 0.85)
     # 사이드바 「조회 조건」의 옅은 면 — 통합 조건 패널(시나리오·조회기간·공정 필터·주요공정
@@ -750,8 +744,6 @@ if TYPE_CHECKING:
     NAV_ACTIVE_RING: Final[str] = ""
     NAV_CONTROL_TINT: Final[str] = ""
     NAV_HOME_SHEEN: Final[str] = ""
-    NAV_HOME_TINT: Final[str] = ""
-    NAV_HOME_TINT_STRONG: Final[str] = ""
     NAV_SHADOW: Final[str] = ""
     PENDING_MARK: Final[str] = ""
     PRODUCT_SHARE_COLORS: Final[tuple[str, ...]] = ()
@@ -812,7 +804,6 @@ if TYPE_CHECKING:
     SURFACE: Final[str] = ""
     SURFACE_CLASSIFICATION: Final[str] = ""
     SURFACE_CLASSIFICATION_GROUP: Final[str] = ""
-    SURFACE_CLASSIFICATION_YEAR_TOTAL: Final[str] = ""
     SURFACE_GRAND_TOTAL: Final[str] = ""
     SURFACE_PAGE: Final[str] = ""
     SURFACE_PAST: Final[str] = ""
