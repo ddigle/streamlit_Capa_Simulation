@@ -13,7 +13,9 @@
 **까닭 항목**(`explain_week_changes`)은 저장하지 않고 그릴 때 센다 — 기록을 차례로 보며 바로 앞
 기록 주와만 짝짓고(건너뛴 주는 그 사이 전체가 한 구간), 두 주 모두 스냅숏이 있을 때만 낸다
 (하나라도 없으면 항목 없음 — 0 이 아니다, 설계 규칙 UI-DAT-06). 짝짓기는 진척 비교와 같은
-`compare_progress` 다.
+`compare_progress` 다. 「진척 보고」 엑셀 「지난 주 대비」 는 스냅숏이 있는 가장 가까운 두 기록
+주(`snapshot_weeks` — 손으로 적은 주를 건너뜀)를 같은 가름(`explain_pair`)으로 견주고, 호기 줄은
+`unit_changes` 다 — 꼬리표는 항목과 한 함수(`_unit_tag`)가 고른다.
 
 - **조건 먼저** — 두 스냅숏의 현재 일정 기준이나 목표 확보율이 다르면 호기별로 가르지 않고
   「기준 바뀜」 한 항목(스냅숏 합 차이)이다(진척 비교 Q14 (가)와 같은 까닭 — 기준 차이가 진척으로
@@ -43,10 +45,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from itertools import pairwise
+from typing import Any
 
 import pandas as pd
 
@@ -87,10 +90,14 @@ __all__ = [
     "ReasonItem",
     "WeekChange",
     "empty_snapshot_units",
+    "UNIT_CHANGE_COLUMN",
+    "explain_pair",
     "explain_week_changes",
     "snapshot_digest",
     "snapshot_draft",
     "snapshot_units_total",
+    "snapshot_weeks",
+    "unit_changes",
 ]
 
 TAG_QUAL_EARLIER = "Qual 당김"
@@ -131,6 +138,9 @@ DRAWN_ITEMS_MAX = 2
 
 LISTED_ITEMS_MAX = 6
 """풍선에 하나씩 적는 항목 수의 위끝 — 넘으면 앞 다섯과 「그 밖 k건」."""
+
+UNIT_CHANGE_COLUMN = "변화"
+"""`unit_changes` 가 짝지은 행에 더하는 꼬리표 칸."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -319,16 +329,47 @@ def explain_week_changes(
             continue
         if not _fresh(past, before.updated_at) or not _fresh(current, after.updated_at):
             continue
-        out[after.week] = _explain_pair(
+        out[after.week] = explain_pair(
             before.week, before.days, past.draft, after.week, after.days, current.draft
         )
     return out
 
 
+def snapshot_weeks(
+    log: ProgressLog, snapshots: Mapping[ProgressWeek, ProgressSnapshot]
+) -> tuple[ProgressWeek, ...]:
+    """기록 주 가운데 그 기록 줄과 같은 쓰기의 스냅숏이 있는 주(주 차례) — 나머지 기록 주는 손으로
+    적은 주다(`explain_week_changes` 와 같은 `_fresh` 대조)."""
+    return tuple(
+        entry.week
+        for entry in log.entries
+        if (snapshot := snapshots.get(entry.week)) is not None
+        and _fresh(snapshot, entry.updated_at)
+    )
+
+
+def unit_changes(past: ProgressSnapshotDraft, current: ProgressSnapshotDraft) -> pd.DataFrame:
+    """두 스냅숏의 짝지은 당긴 호기 가운데 단축일수가 바뀐 행 — `compare_progress` 칸
+    (`PROGRESS_COLUMNS`)에 꼬리표 칸 `UNIT_CHANGE_COLUMN` 을 더한다. 꼬리표는 `explain_pair` 의
+    항목과 같은 가름이다(`_unit_tag`). 두 스냅숏의 현재 일정 기준이나 목표 확보율이 다르면 호기별로
+    가르지 않으므로 빈 표다(그 차이는 항목 「기준 바뀜」 하나). 추가N 은 일수가 없어 들지 않는다."""
+    rows = compare_progress(
+        past.units, current.units, current_processes=current.processes, today=current.today
+    )
+    columns = [*rows.columns, UNIT_CHANGE_COLUMN]
+    if _condition_notes(past, current) or rows.empty:
+        return pd.DataFrame(columns=columns)
+    past_scope = set(past.processes)
+    tags = [_unit_tag(record, past_scope) for record in rows.to_dict("records")]
+    chosen = rows.loc[[tag is not None for tag in tags]].copy()
+    chosen[UNIT_CHANGE_COLUMN] = [tag[0] for tag in tags if tag is not None]
+    return chosen.reset_index(drop=True).loc[:, columns]
+
+
 # ---------------------------------------------------------------------- 가름
 
 
-def _explain_pair(
+def explain_pair(
     previous: ProgressWeek,
     previous_days: int,
     past: ProgressSnapshotDraft,
@@ -336,6 +377,8 @@ def _explain_pair(
     days: int,
     current: ProgressSnapshotDraft,
 ) -> WeekChange:
+    """두 기록 주(앞 · 이 주의 기록 일수와 넣기 스냅숏)의 까닭 — 이웃한 기록 주가 아니어도 된다(사이
+    주는 한 구간). 항목 합은 두 기록의 차이와 맞춰 본다(`WeekChange.balanced`)."""
     change = days - previous_days
     items: list[ReasonItem] = []
     renamed: tuple[str, ...] = ()
@@ -387,32 +430,19 @@ def _unit_items(
     scope_units = 0
     machine: dict[str, list[int]] = {TAG_BASIS: [0, 0], TAG_LAPSED: [0, 0]}
     for record in rows.to_dict("records"):
-        if record["구분"] != KIND_SHORTENED:
+        tagged = _unit_tag(record, past_scope)
+        if tagged is None:
             continue
-        delta = (_whole(record["현재 단축일수"]) or 0) - (_whole(record["과거 단축일수"]) or 0)
-        if delta == 0:
-            continue
-        process, status = str(record["공정"]), str(record["상태"])
-        if status == PROGRESS_OUT_OF_SCOPE or process not in past_scope:
+        tag, delta = tagged
+        process = str(record["공정"])
+        if tag == TAG_SCOPE:
             scope_parts[process] = scope_parts.get(process, 0) + delta
             scope_units += 1
             continue
-        if status in (PROGRESS_LAPSED, PROGRESS_REBASED):
-            tag = TAG_LAPSED if status == PROGRESS_LAPSED else TAG_BASIS
+        if tag in machine:
             machine[tag][0] += delta
             machine[tag][1] += 1
             continue
-        if status == PROGRESS_NEW:
-            tag = TAG_NEW
-        elif status == PROGRESS_RESOLVED:
-            tag = TAG_RESOLVED
-        else:
-            secure = _whole(record["확보 시점 이동(일)"]) or 0
-            need = -(_whole(record["필요 시점 이동(일)"]) or 0)
-            if abs(secure) >= abs(need):
-                tag = TAG_QUAL_EARLIER if delta < 0 else TAG_QUAL_LATER
-            else:
-                tag = TAG_NEED_LATER if delta < 0 else TAG_NEED_EARLIER
         bucket = progress.setdefault((process, tag), [0, 0])
         bucket[0] += delta
         bucket[1] += 1
@@ -442,6 +472,33 @@ def _unit_items(
                 )
             )
     return items
+
+
+def _unit_tag(
+    record: Mapping[Hashable, Any], past_scope: Collection[str]
+) -> tuple[str, int] | None:
+    """짝지은 행 하나의 (꼬리표, 단축일수 증감) — 당긴 호기의 증감이 0 이 아닐 때만. 범위 밖 ·
+    필요 시점 지남 · 기준 바뀜이 먼저이고, 둘 다 있는 호기는 확보 몫 · 필요 몫 가운데 |몫| 이 큰
+    쪽(같으면 확보)이다."""
+    if record["구분"] != KIND_SHORTENED:
+        return None
+    delta = (_whole(record["현재 단축일수"]) or 0) - (_whole(record["과거 단축일수"]) or 0)
+    if delta == 0:
+        return None
+    status = str(record["상태"])
+    if status == PROGRESS_OUT_OF_SCOPE or str(record["공정"]) not in past_scope:
+        return TAG_SCOPE, delta
+    if status in (PROGRESS_LAPSED, PROGRESS_REBASED):
+        return (TAG_LAPSED if status == PROGRESS_LAPSED else TAG_BASIS), delta
+    if status == PROGRESS_NEW:
+        return TAG_NEW, delta
+    if status == PROGRESS_RESOLVED:
+        return TAG_RESOLVED, delta
+    secure = _whole(record["확보 시점 이동(일)"]) or 0
+    need = -(_whole(record["필요 시점 이동(일)"]) or 0)
+    if abs(secure) >= abs(need):
+        return (TAG_QUAL_EARLIER if delta < 0 else TAG_QUAL_LATER), delta
+    return (TAG_NEED_LATER if delta < 0 else TAG_NEED_EARLIER), delta
 
 
 def _item_order(
