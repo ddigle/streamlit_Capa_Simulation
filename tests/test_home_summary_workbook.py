@@ -54,7 +54,7 @@ from capa_simulation.components.plan_comparison_dumbbell import plan_comparison_
 from capa_simulation.components.process_capa_workbook import screen_number
 from capa_simulation.components.process_labels import ProcessLabels
 from capa_simulation.design import theme, tokens
-from capa_simulation.home_state import HOME_SUMMARY_SHEET_MEMO_KEY
+from capa_simulation.home_state import EDP_TOGGLE_KEY, HOME_SUMMARY_SHEET_MEMO_KEY
 from capa_simulation.services.product_share import ProductShareCell, ProductShareSlice
 from capa_simulation.services.securement_threshold import SecurementThresholds
 
@@ -777,6 +777,16 @@ def test_no_workbook_is_built_while_the_settings_popup_is_open(seeded_database: 
     # 팝업을 연 회차는 호스트만 돈다 — AppTest 는 앱 전체로 돌린다(팝업 칸이 열려 있다).
     assert app.session_state[HOME_DIALOG_KEY] == "settings"
     app.run()
+    assert app.session_state[HOME_SUMMARY_SHEET_MEMO_KEY] == memo
+    kept = [item for item in app.download_button if item.key == HOME_SUMMARY_XLSX_KEY]
+    assert len(kept) == 1
+    # 팝업이 열린 채 조건이 바뀐 회차(팝업 안 저장 꼴 — 그린 조건 ≠ 지금 조건)도 짓지 않고 그린
+    # 조건의 통을 넘긴다.
+    drawn = app.session_state[HOME_DRAWN_CONDITIONS_KEY]
+    app.session_state[EDP_TOGGLE_KEY] = not drawn.include_edp
+    app.run()
+    assert not list(app.exception), [element.message for element in app.exception]
+    assert app.session_state[HOME_DRAWN_CONDITIONS_KEY] == drawn
     assert app.session_state[HOME_SUMMARY_SHEET_MEMO_KEY] == memo
     kept = [item for item in app.download_button if item.key == HOME_SUMMARY_XLSX_KEY]
     assert len(kept) == 1
