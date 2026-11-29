@@ -89,7 +89,7 @@ SESSION_STATE_SITES: dict[str, int] = {
     "src/capa_simulation/components/scenario_management.py": 40,
     "src/capa_simulation/components/scenario_status.py": 9,
     "src/capa_simulation/components/scenario_transform.py": 18,
-    "src/capa_simulation/components/sheet_download.py": 2,
+    "src/capa_simulation/components/sheet_download.py": 1,
     "src/capa_simulation/components/shortening_board.py": 12,
     "src/capa_simulation/components/shortening_progress_panel.py": 14,
     "src/capa_simulation/components/side_panel.py": 8,

@@ -58,12 +58,7 @@ def remembered_bytes(
     빗나간 회차는 이 자리에서 바로 지어 오류가 화면에 드러난다(짓다 실패하면 기억하지 않는다).
     새로 지은 것이 맨 뒤이고 넘치면 가장 오래된 것부터 버린다.
     """
-    memo = st.session_state.get(memo_key)
-    entries: list[tuple[tuple[object, ...], bytes]] = (
-        [entry for entry in memo if isinstance(entry, tuple) and len(entry) == 2]
-        if isinstance(memo, list)
-        else []
-    )
+    entries = _memo_entries(memo_key)
     for stored_key, stored in entries:
         if stored_key == key and isinstance(stored, bytes):
             return stored
@@ -79,19 +74,20 @@ def latest_remembered_bytes(
     """`remembered_bytes` 가 기억한 통 가운데 키가 `match` 에 드는 가장 최근 것 — 짓지 않는다(없으면
     None). 누를 때 짓는 통(HOME 요약)의 평소 회차와 통을 짓지 않는 회차(HOME 설정 팝업 — 그린 조건의
     통으로 단추 자리를 지킨다)가 쓴다."""
-    memo = SessionSlot(memo_key, list).peek()
-    if memo is None:
-        return None
-    for entry in reversed(memo):
-        if (
-            isinstance(entry, tuple)
-            and len(entry) == 2
-            and isinstance(entry[0], tuple)
-            and isinstance(entry[1], bytes)
-            and match(entry[0])
-        ):
+    for entry in reversed(_memo_entries(memo_key)):
+        if isinstance(entry[0], tuple) and isinstance(entry[1], bytes) and match(entry[0]):
             return entry[1]
     return None
+
+
+def _memo_entries(memo_key: str) -> list[tuple[tuple[object, ...], bytes]]:
+    """세션 칸(`memo_key`)에 든 (키, 통) 두 칸 튜플 — 칸이 list 가 아니면 빈 목록."""
+    memo = SessionSlot(memo_key, list).peek()
+    return (
+        []
+        if memo is None
+        else [entry for entry in memo if isinstance(entry, tuple) and len(entry) == 2]
+    )
 
 
 def scenario_period_rows(
