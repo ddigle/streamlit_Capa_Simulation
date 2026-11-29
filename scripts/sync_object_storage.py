@@ -1353,10 +1353,12 @@ def _run_command(args: argparse.Namespace) -> int:
         return 1
     except BOOTSTRAP_ERRORS as exc:
         # `duckdb.Error` 는 RuntimeError 가 아니다. 이걸 잡지 않으면 앱을 켜 둔 채 돌렸을 때
-        # 원문 트레이스백이 나오고 Windows 로캘에서는 한글까지 깨진다.
-        _stopped(FAILURE_LABELS[FAILURE_OTHER])
+        # 원문 트레이스백이 나오고 Windows 로캘에서는 한글까지 깨진다. 받기 검사가 거절한 스냅샷은
+        # 그 갈래(깨짐 · DB 판이 새로움)를 요약 줄에 싣는다 — 요약 한 줄만 옮겨도 까닭이 간다.
+        kind = exc.kind if isinstance(exc, snapshot_export.SnapshotRejected) else FAILURE_OTHER
+        _stopped(FAILURE_LABELS.get(kind, FAILURE_LABELS[FAILURE_OTHER]))
         if args.command == "boot-pull":
-            print(_boot_line(engine.BootOutcome(kind=FAILURE_OTHER)))
+            print(_boot_line(engine.BootOutcome(kind=kind)))
         else:
             print(f"[중단] {masked(bootstrap_error_message(exc, markdown=False))}")
         return 1

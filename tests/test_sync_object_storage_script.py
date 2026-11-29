@@ -697,6 +697,6 @@ def test_fetch_copy_refuses_a_head_with_a_persistent_view_and_says_counts_only(
 
     assert lines == [
         "[중단] 스냅샷에 사용자 정의 뷰 1개 · 매크로 0개가 있습니다.",
-        "전송용 요약: fetch-copy 멈춤 그 밖의 실패; 종료 1",
+        "전송용 요약: fetch-copy 멈춤 스냅샷이 깨짐; 종료 1",
     ]
     assert sorted(path.name for path in copy.iterdir()) == []
