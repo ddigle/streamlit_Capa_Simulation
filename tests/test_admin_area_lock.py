@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 import pytest
+from admin_area_script import admin_area_script
 from sso_support import sso_environ, use_config
 from streamlit.testing.v1 import AppTest
 
@@ -34,26 +35,12 @@ from capa_simulation.auth.tokens import issue_session
 from capa_simulation.components import sso_identity
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-PAGE = PROJECT_ROOT / "app_pages/admin_area.py"
 ADMIN = "demo.admin"
 USER = "demo.user"
 LIST_ADMIN = "demo.listadmin"
 
 
-def _page_script(database_path: Path) -> str:
-    return f"""
-from pathlib import Path
-
-import capa_simulation.settings as settings
-
-settings.DUCKDB_PATH = Path({str(database_path)!r})
-
-source = Path({str(PAGE)!r})
-exec(
-    compile(source.read_text(encoding="utf-8"), str(source), "exec"),
-    {{"__name__": "__main__"}},
-)
-"""
+_page_script = admin_area_script
 
 
 def _as(monkeypatch: pytest.MonkeyPatch, loginid: str | None) -> None:

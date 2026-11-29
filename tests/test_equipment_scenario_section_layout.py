@@ -23,6 +23,7 @@ from typing import Any
 
 import pytest
 from alert_marks import successes
+from equipment_scenario_section import scenario_section
 from source_sites import PROJECT_ROOT, ends_as_sentence
 from streamlit.testing.v1 import AppTest
 from streamlit.testing.v1.element_tree import Block, Dataframe
@@ -75,18 +76,7 @@ def _fresh_caches() -> Any:
     clear_equipment_repository()
 
 
-def _section(path: Path) -> AppTest:
-    return AppTest.from_string(
-        f"""
-from capa_simulation.components.equipment_scenario_management import (
-    render_equipment_scenario_management,
-)
-from capa_simulation.equipment_scenario_activation import resolve_equipment_session
-session = resolve_equipment_session({str(path)!r})
-render_equipment_scenario_management({str(path)!r}, session)
-""",
-        default_timeout=60,
-    )
+_section = scenario_section
 
 
 def _ok(app: AppTest) -> AppTest:

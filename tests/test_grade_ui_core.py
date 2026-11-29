@@ -18,6 +18,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from admin_area_script import admin_area_script
 from alert_marks import active_state, states
 from edit_grid_fake import install_fake_edit_grid, last, send_ops, shell_frame
 from grade_support import (
@@ -69,20 +70,7 @@ ROOT_FILES = (
 )
 
 
-def _page_script(database_path: Path) -> str:
-    return f"""
-from pathlib import Path
-
-import capa_simulation.settings as settings
-
-settings.DUCKDB_PATH = Path({str(database_path)!r})
-
-source = Path({str(PAGE)!r})
-exec(
-    compile(source.read_text(encoding="utf-8"), str(source), "exec"),
-    {{"__name__": "__main__"}},
-)
-"""
+_page_script = admin_area_script
 
 
 CARD_SCRIPT = """

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from equipment_scenario_section import scenario_section
 from streamlit.testing.v1 import AppTest
 from test_equipment_scenario_repository import OPERATIONS, _request, _seeded, _session, _set
 
@@ -35,18 +36,7 @@ def _fresh_caches() -> Any:
     clear_equipment_repository()
 
 
-def _section(path: Path) -> AppTest:
-    return AppTest.from_string(
-        f"""
-from capa_simulation.components.equipment_scenario_management import (
-    render_equipment_scenario_management,
-)
-from capa_simulation.equipment_scenario_activation import resolve_equipment_session
-session = resolve_equipment_session({str(path)!r})
-render_equipment_scenario_management({str(path)!r}, session)
-""",
-        default_timeout=60,
-    )
+_section = scenario_section
 
 
 def _ok(app: AppTest) -> AppTest:

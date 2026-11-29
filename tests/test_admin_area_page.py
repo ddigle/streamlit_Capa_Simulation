@@ -8,6 +8,7 @@ from typing import Any
 
 import pandas as pd
 import pytest
+from admin_area_script import admin_area_script
 from alert_marks import (
     GOTO_PRELUDE,
     GOTO_PRESS_KEY,
@@ -80,20 +81,7 @@ PAGE = PROJECT_ROOT / "app_pages/admin_area.py"
 FAKE_CONTACT = "demo.contact@example.invalid"
 
 
-def _page_script(database_path: Path) -> str:
-    return f"""
-from pathlib import Path
-
-import capa_simulation.settings as settings
-
-settings.DUCKDB_PATH = Path({str(database_path)!r})
-
-source = Path({str(PAGE)!r})
-exec(
-    compile(source.read_text(encoding="utf-8"), str(source), "exec"),
-    {{"__name__": "__main__"}},
-)
-"""
+_page_script = admin_area_script
 
 
 def test_the_closed_extra_process_tab_does_not_read_the_database(

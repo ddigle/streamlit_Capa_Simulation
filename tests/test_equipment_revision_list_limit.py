@@ -18,6 +18,7 @@ from typing import Any
 
 import duckdb
 import pytest
+from equipment_scenario_section import scenario_section
 from streamlit.testing.v1 import AppTest
 from test_equipment_scenario_repository import OPERATIONS, _migrated, _request, _session, _set
 
@@ -226,18 +227,7 @@ def test_the_cache_holds_every_revision_and_the_popup_takes_the_recent_head(
 # ── 화면 ─────────────────────────────────────────────────────────────────────────────
 
 
-def _section(path: Path) -> AppTest:
-    return AppTest.from_string(
-        f"""
-from capa_simulation.components.equipment_scenario_management import (
-    render_equipment_scenario_management,
-)
-from capa_simulation.equipment_scenario_activation import resolve_equipment_session
-session = resolve_equipment_session({str(path)!r})
-render_equipment_scenario_management({str(path)!r}, session)
-""",
-        default_timeout=60,
-    )
+_section = scenario_section
 
 
 def test_the_section_table_and_box_hold_every_revision_past_the_popup_limit(
