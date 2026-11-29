@@ -281,7 +281,9 @@ class Chart:
         count = len(self.categories.cells())
         for item in self.series:
             if len(item.values.cells()) != count:
-                raise ValueError(f"계열 칸 수가 항목 칸 수({count})와 다릅니다: {item.values}")
+                raise ValueError(
+                    f"계열 칸 수가 항목 칸 수와 다릅니다(항목 {count}칸): {item.values}"
+                )
         lines = [item.line for item in self.series]
         if self.kind == "column_line" and (all(lines) or not any(lines)):
             raise ValueError(

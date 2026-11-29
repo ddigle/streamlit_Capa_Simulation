@@ -3,7 +3,8 @@
 """`capa_simulation.io.xlsx_small` 의 차트 — 표준 라이브러리만으로 읽어 본다.
 
 차트가 없는 통은 차트를 넣기 전과 바이트가 같아야 한다 — 지금 쓰는 통을 닮은 대표 둘(월 표 한 장 ·
-상세 두 장)의 해시를 못박는다. 파트 바이트 해시는 OS 와 무관하고, zip 통 해시는 `zipfile.ZipInfo`
+상세 두 장)과 지금 쓰는 통 둘(부품 시험의 합성 재료로 지은 월 표 · 공정 Capa 상세)의 해시를
+못박는다. 파트 바이트 해시는 OS 와 무관하고, zip 통 해시는 `zipfile.ZipInfo`
 의 만든 OS 칸(Windows 0 · 그 밖 3)에 따라 갈려 OS 마다 따로 둔다.
 
 차트를 얹은 통은 Excel 이 「복구」 창을 띄우는 자리를 그물로 둔다 — 파트 · 관계 ·
@@ -19,14 +20,20 @@ import io
 import math
 import sys
 import zipfile
+from collections.abc import Callable
 from datetime import datetime
 from xml.etree import ElementTree
 
+import pandas as pd
 import pytest
+import test_monthly_table_workbook as monthly_case
+import test_process_capa_workbook as process_case
 from test_xlsx_small import WORKSHEET_ORDER
 from xlsx_read import CHART_NS, NS, read_charts, read_workbook
 
-from capa_simulation.design import tokens
+from capa_simulation.components.monthly_table_workbook import monthly_table_workbook
+from capa_simulation.components.process_capa_workbook import process_capa_workbook
+from capa_simulation.design import theme, tokens
 from capa_simulation.io.xlsx_small import (
     CHART_COLORS,
     CellRange,
@@ -172,6 +179,50 @@ def test_a_workbook_without_charts_keeps_its_zip_bytes(
     monkeypatch.setattr(sys, "platform", platform)
     data = BUILDERS[book]()
     assert hashlib.sha256(data).hexdigest() == PINNED_ZIP[(book, platform)]
+
+
+def _units() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "목표 확보율(%)": pd.array([110, None], dtype="Int64"),
+            "호기": ["EQ-21", "추가1"],
+            "단축일수": pd.array([17, pd.NA], dtype="Int64"),
+            "늘어난 환산대수": [0.1666666, float("nan")],
+            "대상 월": ["2027-01", ""],
+        }
+    )
+
+
+def _monthly_table() -> bytes:
+    return monthly_table_workbook(monthly_case._request(2))
+
+
+def _process_capa_with_units() -> bytes:
+    return process_capa_workbook(process_case._request(units_export=_units()))
+
+
+# 지금 쓰는 통(산출 결과 월 표 · 공정 Capa 상세 + 단축 일정)을 그 부품 시험의 합성 재료로 지은 파트
+# 해시 — 차트를 넣기 전(3d53912e) 값. 부품 · 토큰 · 재료가 바뀌어 통이 달라졌으면 다시 재고,
+# `xlsx_small` 만 바뀌었는데 달라졌으면 차트 없는 통의 바이트가 바뀐 것이다(세션 통 판 올림 거리).
+IN_USE: dict[str, tuple[Callable[[], bytes], str]] = {
+    "monthly_table": (
+        _monthly_table,
+        "c6aa2e88791fffa66d711b6dcb53c88405a9f37645b4a0b0d375f161a0bf32cf",
+    ),
+    "process_capa_with_units": (
+        _process_capa_with_units,
+        "3bd005e7b9814512a5a7263c6aa21e82e81d76c8533db9dfaef4180f1f6a94f6",
+    ),
+}
+
+
+@pytest.mark.parametrize("book", sorted(IN_USE))
+def test_the_workbooks_in_use_keep_their_part_bytes(
+    monkeypatch: pytest.MonkeyPatch, book: str
+) -> None:
+    monkeypatch.setattr(theme._LOCAL, "mode", "light", raising=False)
+    build, pinned = IN_USE[book]
+    assert _parts_sha256(build()) == pinned
 
 
 # ================================================================== 차트를 얹은 통
