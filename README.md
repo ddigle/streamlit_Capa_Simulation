@@ -617,7 +617,7 @@ BDQ 에 공정 이름조차 없는 공정(「부대공정」)은 **양식 한 �
   쓰지 않습니다.
 - Excel, DuckDB·SQLite 파일과 그 보조 파일, `data/input`·`data/output`·`data/temp` 의 실제 데이터, `.env`,
   `.streamlit/secrets.toml` 은 **Git 에 넣지 않습니다**. DB 는 첫 실행에 생기는 로컬 자산입니다.
-- 시나리오를 지워도 DuckDB 파일은 줄지 않습니다. 앱을 내린 뒤 `scripts/compact_duckdb.py` 로 재구축합니다.
+- 시나리오를 지워도 DuckDB 파일은 줄지 않습니다. 운영 서버는 앱 안에서 줄이지 않습니다(정본 개발 에이전트의 회수 절차).
 - 사내에서 오브젝트 스토리지 동기화(`managed` 모드)를 켜면 DB 옆에 `<db파일명>.sync.json` 사이드카가 생깁니다 —
   [`docs/objectstore_setup.md`](docs/objectstore_setup.md).
 - 예전 배포로 되돌려 DB 에 코드가 모르는 더 높은 마이그레이션이 적용돼 있으면 앱은 막지 않고 돌며,
