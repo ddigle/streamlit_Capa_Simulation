@@ -2214,8 +2214,11 @@ C-DEP담당 옛pod <새pod앞|상태검사뒤|모름>; 서버수 <1|n|모름>; g
 
   그 아래로 추가 · 수정은 각각 8개 뒤 「… 외 n개」(n 은 위 줄의 수에서 8 을 뺀 것)로 끝나고 삭제 줄은 없다.
   추가는 공정 그룹(`persistence/migrations/0041_global_process_group.sql` · `persistence/process_group_store.py` · `services/process_group.py` · `components/process_group_editor.py`) ·
-  부대공정 편집기(`services/extra_process_editor.py` · `components/extra_process_editor.py`) · 나눈 문서(`docs/rules/` · `docs/reference/` · `docs/records/` · `scripts/build_module_index.py`) · 시험(새 시험 파일들)이다.
-  수정은 화면 · 조각 · 서비스 · 공용 편집 표 자산 · 8장 스크립트(`inspect_real_data_checks.py`) · 시험 · 문서(이 런북 · `AGENTS.md` · `docs/TODO.md` · `docs/design_rules.md` · `CLAUDE.md` 등)다.
+  부대공정 편집기(`services/extra_process_editor.py` · `components/extra_process_editor.py`) · HOME 요약 · 진척 보고 엑셀(`components/home_summary_workbook.py` · `components/shortening_report_workbook.py`) ·
+  나눈 문서(`docs/rules/` · `docs/reference/` · `docs/records/` · `scripts/build_module_index.py`) · CI 실패 주석(`scripts/ci_failure_annotations.py`) · 시험(새 시험 파일들)이다.
+  수정은 CI · 설정(`.github/workflows/ci.yml` · `.streamlit/config.toml` · `config/parallel_agents.json`) · 운영 진입점(`capa_server.py`) · 화면 · 조각 · 서비스 · 공용 편집 표 자산 ·
+  8장 스크립트(`inspect_real_data_checks.py`) · 보조 스크립트(`apply_deploy_package.py` · `build_deploy_package.py` · `container_start.py` · `inspect_db_counts.py` · `module_check_rules.py` · `run_test_shard.py` · `sync_object_storage.py`) ·
+  시험 · 문서(이 런북 · `AGENTS.md` · `docs/TODO.md` · `docs/design_rules.md` · `CLAUDE.md` 등)다.
   `pyproject.toml` · `uv.lock` · 권한 템플릿은 없다.
 - **이 ZIP 을 푸는 적용기는 작업 트리의 1.0 판이다** — 2-3 은 적용 전 트리의 적용기로 돌아(6장 `git add … 실패` 줄 · 「적용기가 멈췄을 때」 와 같은 까닭) 멈춰도 6장 「이번 적용이 새로 만든 파일」 목록을 찍지 않는다(그 목록은 다음 배포부터 선다).
   멈췄으면 `git checkout -- .` 뒤 에이전트가 `git status --porcelain --untracked-files=all` 을 한 번 쳐 추적 밖으로 남은 새 파일(이 ZIP 의 추가 경로 — 시뮬레이션 `0041` 의 `.sql` 포함)을 보고, 같은 ZIP 을 다시 적용해 끝낼 때까지 앱을 띄우지 않는다(4-2).
