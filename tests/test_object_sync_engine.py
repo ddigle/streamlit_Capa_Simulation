@@ -856,6 +856,28 @@ def test_one_broken_member_installs_nothing(rig: SimpleNamespace) -> None:
     assert row_count(rig.equipment) == 3
 
 
+def test_a_generation_carrying_a_persistent_view_is_not_installed(rig: SimpleNamespace) -> None:
+    """포인터의 크기 · 해시와 맞는 스냅샷이라도 영속 뷰가 들었으면 새 pod 는 설치하지 않는다."""
+    with connect(rig.simulation) as connection:
+        connection.execute("CREATE VIEW demo_view AS SELECT 1 AS one")
+    sync_state.mark_dirty(rig.simulation)
+    assert _publish(rig).published
+    _wipe_disk(rig)
+    seed_database(rig.simulation, "simulation", rows=3)
+    seed_database(rig.equipment, "equipment", rows=3)
+
+    outcome = engine.boot_pull(rig.client, rig.paths)
+
+    assert outcome.kind == manifest.FAILURE_CORRUPT
+    assert row_count(rig.simulation) == 3
+    assert row_count(rig.equipment) == 3
+    with connect(rig.simulation) as connection:
+        assert snapshot_export.user_catalog_counts(connection) == (0, 0)
+    scratch = rig.folder / "temp" / snapshot_export.SCRATCH_DIRNAME
+    assert (scratch / "simulation-download.duckdb.rejected").exists()
+    assert not rig.paths.generation.exists()
+
+
 def test_a_failed_second_install_restores_the_first(
     rig: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:

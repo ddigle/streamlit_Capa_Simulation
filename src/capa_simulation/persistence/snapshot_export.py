@@ -76,6 +76,17 @@ KEEP_SUPERSEDED: Final = 3
 LOCK_TIMEOUT_SECONDS: Final = 30.0
 _COPY_CHUNK_BYTES: Final = 8 * 1024 * 1024
 _BACKUP_STAMP: Final = re.compile(r"^\d{8}T\d{6}Z(?:-\d+)?$")
+# 받은 스냅샷의 사용자 정의 뷰 · 매크로. 앱은 영속 뷰 · 매크로를 만들지 않는다(마이그레이션의 뷰는
+# TEMP 다). 두 표 함수는 빈 DB 에서도 DuckDB 내부 항목을 돌려주므로 내부 · TEMP · 다른 카탈로그를
+# 거른다 — `duckdb_functions()` 에는 temporary 칸이 없고 TEMP 매크로는 `temp` 카탈로그에 선다.
+_USER_VIEWS_SQL: Final = (
+    "SELECT COUNT(*) FROM duckdb_views() "
+    "WHERE NOT internal AND NOT temporary AND database_name = current_database()"
+)
+_USER_MACROS_SQL: Final = (
+    "SELECT COUNT(*) FROM duckdb_functions() "
+    "WHERE NOT internal AND database_name = current_database()"
+)
 # 같은 프로세스의 내보내기를 한 줄로 세운다. 스냅샷 하나가 코어를 다 쓰므로 겹쳐 돌 이득도 없다.
 _EXPORT_LOCK = threading.Lock()
 # 라이브 파일을 읽는 번호. 프로세스가 끝날 때까지 닫지 않는다(모듈 설명).
@@ -335,6 +346,24 @@ def _verified_copy_version(path: Path, dataset: DatasetName) -> int:
     return read_migration_version(path, dataset)
 
 
+def user_catalog_counts(connection: duckdb.DuckDBPyConnection) -> tuple[int, int]:
+    """열린 DB 의 사용자 정의 (뷰 수, 매크로 수). TEMP · 내부 항목 · 붙인 다른 DB 는 세지 않는다."""
+    views = connection.execute(_USER_VIEWS_SQL).fetchone()
+    macros = connection.execute(_USER_MACROS_SQL).fetchone()
+    return (0 if views is None else int(views[0]), 0 if macros is None else int(macros[0]))
+
+
+def _reject_user_catalog(path: Path) -> None:
+    """받은 스냅샷에 사용자 정의 뷰 · 매크로가 하나라도 있으면 깨진 것으로 거절한다. 글은 수만."""
+    with connect(path) as connection:
+        views, macros = user_catalog_counts(connection)
+    if views or macros:
+        raise SnapshotRejected(
+            f"스냅샷에 사용자 정의 뷰 {views}개 · 매크로 {macros}개가 있습니다.",
+            kind=FAILURE_CORRUPT,
+        )
+
+
 def digest_file(path: Path, *, chunk_bytes: int = 4 * 1024 * 1024) -> tuple[str, str, str, int]:
     """(sha256 hex, md5 hex, md5 base64, 크기). md5 는 S3 의 `Content-MD5` 용이다."""
     sha256 = hashlib.sha256()
@@ -391,7 +420,8 @@ def verify_snapshot(
     """받은 스냅샷을 설치 전에 검사한다. 실패하면 `.rejected` 로 남기고 예외를 낸다.
 
     깨진 파일을 제자리에 놓는 것이 이 흐름에서 가장 나쁜 결과라, 크기·해시·내용·버전을
-    모두 본 뒤에만 통과시킨다. 남길 자리(`rejected_path`)를 주지 않으면 `<파일>.rejected` 다 —
+    모두 본 뒤에만 통과시킨다. 내용에는 사용자 정의 뷰 · 매크로가 없음도 든다(`user_catalog_counts`
+    — 하나라도 있으면 `corrupt`). 남길 자리(`rejected_path`)를 주지 않으면 `<파일>.rejected` 다 —
     작업 파일 이름이 회차마다 다를 때 거부본이 쌓이지 않게 호출자가 고정 이름을 준다.
     갈래는 `SnapshotRejected.kind` 다 — 못 여는 파일도 `corrupt` 로 올린다.
     """
@@ -404,6 +434,7 @@ def verify_snapshot(
         if actual_sha256 != expected_sha256:
             raise SnapshotRejected("스냅샷 sha256 이 포인터와 다릅니다.", kind=FAILURE_CORRUPT)
         try:
+            _reject_user_catalog(path)
             file_version = _verified_copy_version(path, dataset)
         except duckdb.Error as exc:
             raise SnapshotRejected(

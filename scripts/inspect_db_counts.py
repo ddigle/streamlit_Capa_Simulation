@@ -20,6 +20,7 @@
 | 3 | `sizes` | 두 DB 파일 크기 · 블록 · `.wal` · gzip 크기 · 블록이 많은 표 여섯 |
 | 4 | `plan` | 생산 계획 PKG PLAN · 수율 그리드 양식의 줄 · 달 · 칸 수와 본문 바이트의 최대 |
 | 5 | `mixed` | 최신 설비 리비전의 모듈 묶음 가운데 같이 바뀌는 칸마다 값이 갈린 묶음 수 |
+| — | `catalog` | 두 DB 의 사용자 정의 뷰 · 매크로 수(받기 검사와 같은 셈 — 기본 줄 밖) |
 
 시뮬레이션 사본이 `0039`(CUSTOM 칸) 전이면 넷째 줄은 두 표의 CUSTOM 칸을 0039 와 같은 뜻 — 모든
 행이 빈 값 표지 — 으로 채워 재고(`revision_compatibility.custom_blank_filled`), 그 줄 바로 뒤에
@@ -64,6 +65,7 @@ from capa_simulation.persistence.equipment_repository import (  # noqa: E402
     EQUIPMENT_MASTER_DB_COLUMNS,
 )
 from capa_simulation.persistence.repository import REVISION_TABLES  # noqa: E402
+from capa_simulation.persistence.snapshot_export import user_catalog_counts  # noqa: E402
 from capa_simulation.services.edit_grid import GridSpec, ValueFormat  # noqa: E402
 from capa_simulation.services.edit_grid_payload import build_base  # noqa: E402
 from capa_simulation.services.equipment_contract import (  # noqa: E402
@@ -99,8 +101,11 @@ from capa_simulation.settings import (  # noqa: E402
 )
 
 LINES: Final[tuple[str, ...]] = ("counts", "bundles", "sizes", "plan", "mixed")
-_SIMULATION_LINES: Final = frozenset({"counts", "sizes", "plan"})
-_EQUIPMENT_LINES: Final = frozenset({"counts", "bundles", "sizes", "mixed"})
+# 기본에 들지 않는 줄 — `--only` 로 이름을 줄 때만 찍는다. 기본 출력의 줄 수 · 차례는 그대로다.
+NAMED_ONLY_LINES: Final[tuple[str, ...]] = ("catalog",)
+CHOICES: Final[tuple[str, ...]] = (*LINES, *NAMED_ONLY_LINES)
+_SIMULATION_LINES: Final = frozenset({"counts", "sizes", "plan", "catalog"})
+_EQUIPMENT_LINES: Final = frozenset({"counts", "bundles", "sizes", "mixed", "catalog"})
 
 _APP_RUNNING_MESSAGE: Final = (
     "사용자 앱이 떠 있습니다 — DB 는 열지 않았습니다. 앱을 끈 뒤 다시 칩니다(런북 1-1)."
@@ -183,7 +188,7 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument(
         "--only",
         default=",".join(LINES),
-        help=f"찍을 줄을 쉼표로({', '.join(LINES)}). 기본은 모두",
+        help=f"찍을 줄을 쉼표로({', '.join(CHOICES)}). 기본은 {', '.join(LINES)}",
     )
     parser.add_argument(
         "--database", type=Path, default=None, help="시뮬레이션 DuckDB 사본. 비우면 운영 DB"
@@ -244,9 +249,9 @@ class _Databases:
 
 def _run(args: argparse.Namespace) -> int:
     selected = [name.strip() for name in str(args.only).split(",") if name.strip()]
-    unknown = [name for name in selected if name not in LINES]
+    unknown = [name for name in selected if name not in CHOICES]
     if unknown or not selected:
-        print(f"모르는 줄: {unknown or '(없음)'} — 고를 수 있는 것: {', '.join(LINES)}")
+        print(f"모르는 줄: {unknown or '(없음)'} — 고를 수 있는 것: {', '.join(CHOICES)}")
         return 2
     databases = _Databases(
         simulation_path=DUCKDB_PATH if args.database is None else Path(args.database),
@@ -294,7 +299,7 @@ def _run(args: argparse.Namespace) -> int:
         print(f"  {type(exc).__name__}")
         return 1
     try:
-        for name in LINES:
+        for name in CHOICES:
             if name not in selected:
                 continue
             try:
@@ -800,12 +805,23 @@ def _mixed(databases: _Databases, _packed: Mapping[Path, int]) -> list[str]:
     return [mixed_line(databases.equipment)]
 
 
+def _catalog(databases: _Databases, _packed: Mapping[Path, int]) -> list[str]:
+    """사용자 정의 뷰 · 매크로 수를 [시뮬레이션, 설비] 로 — 이름 · 본문은 찍지 않는다."""
+    assert databases.simulation is not None and databases.equipment is not None
+    simulation = user_catalog_counts(databases.simulation)
+    equipment = user_catalog_counts(databases.equipment)
+    return [
+        f"catalog views [{simulation[0]}, {equipment[0]}] macros [{simulation[1]}, {equipment[1]}]"
+    ]
+
+
 _LINE_BUILDERS: Final[dict[str, Callable[[_Databases, Mapping[Path, int]], list[str]]]] = {
     "counts": _counts,
     "bundles": _bundles,
     "sizes": _sizes,
     "plan": _plan,
     "mixed": _mixed,
+    "catalog": _catalog,
 }
 
 

@@ -14,6 +14,8 @@ import pytest
 from capa_simulation import settings as app_settings
 from capa_simulation.persistence import snapshot_export, sync_state
 from capa_simulation.persistence._sql_helpers import DUCKDB_BLOCK_SIZE, connect
+from capa_simulation.persistence.equipment_migration_runner import apply_equipment_migrations
+from capa_simulation.persistence.migration_runner import apply_migrations
 
 
 @pytest.fixture()
@@ -406,6 +408,79 @@ def test_verify_reads_an_unopenable_file_as_corrupt(workspace: Path) -> None:
 
     assert caught.value.kind == "corrupt"
     assert (workspace / "fixed.rejected").exists()
+
+
+@pytest.mark.parametrize("dataset", ["simulation", "equipment"])
+def test_verify_passes_a_database_with_every_migration_applied(
+    workspace: Path, dataset: snapshot_export.DatasetName
+) -> None:
+    """마이그레이션이 잠깐 쓰는 TEMP 뷰와 DuckDB 내부 항목은 사용자 정의 뷰 · 매크로가 아니다."""
+    database = workspace / (
+        "capa_simulation.duckdb" if dataset == "simulation" else "equipment_availability.duckdb"
+    )
+    with connect(database) as connection:
+        if dataset == "simulation":
+            apply_migrations(connection)
+        else:
+            apply_equipment_migrations(connection)
+    export = snapshot_export.export_snapshot(database, workspace / "copy.duckdb")
+    code_version = snapshot_export.code_migration_version(dataset)
+
+    version = snapshot_export.verify_snapshot(
+        export.path,
+        dataset=dataset,
+        expected_sha256=export.sha256_hex,
+        expected_size=export.size_bytes,
+        code_version=code_version,
+    )
+
+    assert version == code_version
+    assert export.path.exists()
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "CREATE VIEW demo_view AS SELECT 1 AS one",
+        "CREATE VIEW app_meta.demo_view AS SELECT 1 AS one",
+        "CREATE MACRO demo_macro(a) AS a + 1",
+        "CREATE MACRO demo_table_macro(a) AS TABLE SELECT a AS one",
+    ],
+)
+def test_verify_rejects_a_persistent_view_or_macro(workspace: Path, statement: str) -> None:
+    """받은 스냅샷에 영속 뷰 · 매크로가 하나라도 있으면 깨진 것으로 거절하고 거부본을 남긴다."""
+    database = workspace / "capa_simulation.duckdb"
+    _seed_database(database)
+    with connect(database) as connection:
+        connection.execute(statement)
+    export = snapshot_export.export_snapshot(database, workspace / "copy.duckdb")
+
+    with pytest.raises(snapshot_export.SnapshotRejected) as caught:
+        snapshot_export.verify_snapshot(
+            export.path,
+            dataset="simulation",
+            expected_sha256=export.sha256_hex,
+            expected_size=export.size_bytes,
+            code_version=99,
+        )
+
+    assert caught.value.kind == "corrupt"
+    # 글에는 수만 싣는다 — 이름 · 본문은 받은 파일에서 온 값이다.
+    assert "demo_" not in str(caught.value)
+    assert not export.path.exists()
+    assert export.path.with_name(export.path.name + ".rejected").exists()
+
+
+def test_user_catalog_counts_skip_temporary_and_internal_entries(workspace: Path) -> None:
+    """빈 DB 도 내부 뷰 · 함수를 돌려주고 TEMP 항목은 연결이 닫히면 사라진다 — 둘 다 세지 않는다."""
+    with connect(workspace / "capa_simulation.duckdb") as connection:
+        assert snapshot_export.user_catalog_counts(connection) == (0, 0)
+        connection.execute("CREATE TEMP VIEW demo_temp_view AS SELECT 1 AS one")
+        connection.execute("CREATE TEMP MACRO demo_temp_macro(a) AS a + 1")
+        assert snapshot_export.user_catalog_counts(connection) == (0, 0)
+        connection.execute("CREATE VIEW demo_view AS SELECT 1 AS one")
+        connection.execute("CREATE MACRO demo_macro(a) AS TABLE SELECT a AS one")
+        assert snapshot_export.user_catalog_counts(connection) == (1, 1)
 
 
 def test_free_space_check_reads_as_disk_full(workspace: Path) -> None:

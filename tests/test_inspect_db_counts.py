@@ -442,12 +442,44 @@ def test_a_copy_does_not_look_at_the_app(
     assert code == 0 and len(lines) == 1 and lines[0].startswith("migration ")
 
 
+def test_the_catalog_line_is_asked_by_name_and_counts_without_names(
+    databases: tuple[Path, Path], tmp_path: Path
+) -> None:
+    """받기 검사(`snapshot_export.user_catalog_counts`)와 같은 셈 — 기본 줄에는 들지 않는다."""
+    simulation, equipment = databases
+    assert "catalog" not in script.LINES
+    code, lines = _run(
+        [
+            "--only",
+            "catalog",
+            "--database",
+            str(simulation),
+            "--equipment-database",
+            str(equipment),
+        ],
+        tmp_path,
+    )
+    assert (code, lines) == (0, ["catalog views [0, 0] macros [0, 0]"])
+
+    copy = tmp_path / "capa_simulation.duckdb"
+    shutil.copyfile(simulation, copy)
+    with duckdb.connect(str(copy)) as connection:
+        connection.execute(f"CREATE VIEW {SENTINEL.lower()}_view AS SELECT 1 AS one")
+        connection.execute(f"CREATE MACRO {SENTINEL.lower()}_macro(a) AS a + 1")
+    code, lines = _run(
+        ["--only", "catalog", "--database", str(copy), "--equipment-database", str(equipment)],
+        tmp_path,
+    )
+    assert (code, lines) == (0, ["catalog views [1, 0] macros [1, 0]"])
+    assert SENTINEL.lower() not in "\n".join(lines).lower()
+
+
 def test_unknown_lines_and_missing_files_stop_without_paths(tmp_path: Path) -> None:
     missing = tmp_path / "nowhere" / "capa_simulation.duckdb"
 
     assert _run(["--only", "census"], tmp_path) == (
         2,
-        [f"모르는 줄: ['census'] — 고를 수 있는 것: {', '.join(script.LINES)}"],
+        [f"모르는 줄: ['census'] — 고를 수 있는 것: {', '.join(script.CHOICES)}"],
     )
     code, lines = _run(["--only", "plan", "--database", str(missing)], tmp_path)
     assert code == 1
