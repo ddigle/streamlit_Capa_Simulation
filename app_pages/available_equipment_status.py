@@ -45,7 +45,6 @@ from capa_simulation.components.cutoff_management import report_missing_cutoffs
 from capa_simulation.components.data_error_mark import render_data_error
 from capa_simulation.components.equipment_data_workspace import (
     BASELINE_DRAFT_KEY,
-    DOWNTIME_DRAFT_KEY,
     EQUIPMENT_DRAFT_KEY,
     _official_places_by_name,
     calculation_digest,
@@ -266,7 +265,6 @@ render_equipment_scenario_row(equipment_session)
 # 일정이 없는 호기와 그 비가동을 뺀 것 — F4).
 baseline = st.session_state[BASELINE_DRAFT_KEY].copy()
 saved_equipment = st.session_state[EQUIPMENT_DRAFT_KEY].copy()
-saved_downtime = st.session_state[DOWNTIME_DRAFT_KEY].copy()
 _, equipment, downtime = calculation_drafts()
 using_dashboard_sample = saved_equipment.empty
 # 이 설비 시나리오에 일정이 없는 호기(함께 넣기를 끄고 넣은 호기) — 계산에 들지 않는다는 상태

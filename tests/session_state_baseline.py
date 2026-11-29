@@ -12,7 +12,7 @@
 SESSION_STATE_SITES: dict[str, int] = {
     "app.py": 9,
     "app_pages/admin_area.py": 2,
-    "app_pages/available_equipment_status.py": 4,
+    "app_pages/available_equipment_status.py": 3,
     "app_pages/calculation_result.py": 1,
     "app_pages/capa_chatbot.py": 7,
     "app_pages/constraint_simulation.py": 8,
