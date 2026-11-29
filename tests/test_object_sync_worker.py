@@ -712,13 +712,31 @@ def test_a_landed_generation_records_the_numbers(rig: Rig) -> None:
     assert status.transfer_seconds == 3.4
 
 
+def _export_result(size_bytes: int) -> snapshot_export.ExportResult:
+    return snapshot_export.ExportResult(
+        path=Path("demo.duckdb"),
+        sha256_hex="0" * 64,
+        md5_hex="0" * 32,
+        md5_base64="",
+        size_bytes=size_bytes,
+        source_bytes=size_bytes,
+        migration_version=1,
+        elapsed_seconds=0.0,
+    )
+
+
 def test_a_reexported_carried_member_is_logged_by_dataset_name(
     rig: Rig, caplog: pytest.LogCaptureFixture
 ) -> None:
     """앞 세대 멤버를 다시 올린 회차는 DB 이름만 남긴다 — 키 · 버킷은 싣지 않는다."""
     _settled(rig)
     rig.engine.results.append(
-        PublishOutcome(decision=PushDecision.PUBLISH, published=True, restored=("equipment",))
+        PublishOutcome(
+            decision=PushDecision.PUBLISH,
+            published=True,
+            uploaded={"equipment": _export_result(10)},
+            restored=("equipment",),
+        )
     )
     sync_state.request_upload()
 
@@ -728,6 +746,26 @@ def test_a_reexported_carried_member_is_logged_by_dataset_name(
     assert [record.getMessage() for record in caplog.records] == [
         "앞 세대 멤버가 저장소에 없거나 확인이 애매해 다시 올렸습니다 — equipment"
     ]
+
+
+def test_a_cycle_that_stopped_before_uploading_logs_no_reexport(
+    rig: Rig, caplog: pytest.LogCaptureFixture
+) -> None:
+    """다시 뜨기로 했어도 올리기 전에 멈춘 회차는 「다시 올렸습니다」 를 남기지 않는다."""
+    _settled(rig)
+    rig.engine.results.append(
+        PublishOutcome(
+            decision=PushDecision.PUBLISH,
+            stop=PublishStop.LOCAL_MISSING,
+            restored=("equipment",),
+        )
+    )
+    sync_state.request_upload()
+
+    with caplog.at_level("WARNING", logger="capa_simulation.object_sync_worker"):
+        rig.worker.tick()
+
+    assert not [record for record in caplog.records if "다시 올렸습니다" in record.getMessage()]
 
 
 def _pointer_at(seq: int, origin: Origin) -> Pointer:

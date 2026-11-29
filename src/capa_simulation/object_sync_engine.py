@@ -226,8 +226,8 @@ class PublishOutcome:
     settled: Pointer | None = None
     # `dry_run` 이 앞 회차가 남긴 포인터를 보고 멈췄다. 마무리는 실제 실행의 몫이다.
     pending_pointer: str | None = None
-    # 바뀌지 않았는데 앞 세대 멤버가 저장소에 없거나 확인이 애매해 다시 떠서 올린 DB(`uploaded` 에도
-    # 든다).
+    # 바뀌지 않았는데 앞 세대 멤버가 저장소에 없거나 확인이 애매해 다시 뜨기로 한 DB(올렸으면
+    # `uploaded` 에도 든다).
     restored: tuple[DatasetName, ...] = ()
 
     @property

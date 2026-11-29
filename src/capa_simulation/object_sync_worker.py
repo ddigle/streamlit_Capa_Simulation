@@ -468,11 +468,13 @@ class ObjectSyncWorker:
 
     def _apply(self, outcome: PublishOutcome, now: float) -> bool:
         """회차 결과를 상태에 적는다. 돌려주는 값은 들고 간 표시가 정본에 닿았는지다."""
-        if outcome.restored:
+        reexported = [name for name in outcome.restored if name in outcome.uploaded]
+        if reexported:
             # 앞 세대 멤버를 손으로 지웠거나 저장소가 확인을 막는다 — 다음 pod 가 알 수 있게 남긴다.
+            # 올리기 전에 멈춘 회차(`LOCAL_MISSING` 등)는 올린 것이 없어 남기지 않는다.
             _LOGGER.warning(
                 "앞 세대 멤버가 저장소에 없거나 확인이 애매해 다시 올렸습니다 — %s",
-                ", ".join(outcome.restored),
+                ", ".join(reexported),
             )
         if outcome.settled is not None:
             self._note_success(outcome.settled)
