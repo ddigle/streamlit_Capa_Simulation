@@ -195,14 +195,6 @@ class ShorteningLayer:
     unmatched: int
     imminent_days: int
 
-    def marks_in(self, processes: Collection[str] | None) -> list[ShorteningMark]:
-        """고른 공정(없으면 모두)의 표시 — 목록 차례."""
-        chosen = None if processes is None else set(processes)
-        return sorted(
-            (mark for mark in self.marks.values() if chosen is None or mark.process in chosen),
-            key=lambda mark: mark.order,
-        )
-
 
 def _as_date(value: object) -> date | None:
     if value is None or value is pd.NaT:

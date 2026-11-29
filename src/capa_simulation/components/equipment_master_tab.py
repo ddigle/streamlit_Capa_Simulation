@@ -608,13 +608,6 @@ def _texts(buffer: pd.DataFrame, saved: pd.DataFrame) -> tuple[list[list[str]], 
     return result["buffer"], result["saved"]
 
 
-def _buffer_key() -> tuple[object, ...]:
-    """편집본 내용을 가르는 열쇠 — (편집본 세대, 출발점, 저장본 사본 쌍 토큰). 편집본 · 저장본을
-    바꾸는 길은 모두 세대나 출발점을 올리고(`equipment_data_workspace`), 저장본 사본은 그 토큰에서만
-    선다."""
-    return (equipment_buffer_generation(), buffer_base(), DRAFT_REVISION.peek())
-
-
 def _table_key(position: int) -> tuple[object, ...]:
     """편집본 한 표(0 기존 보유대수 · 1 설비 마스터 · 2 비가동 일정)의 내용을 가르는 열쇠 — (그 표
     세대, 출발점, 저장본 사본 쌍 토큰). 다른 표만 바뀐 회차에는 그대로다(`table_generations`)."""

@@ -740,14 +740,3 @@ def remove_people(
         list_revision=saved.revision,
         second_failed=second_failed,
     )
-
-
-def grade_counts(cfg: SsoConfig) -> dict[str, int]:
-    """명단 사람의 등급별 수(개발자 · 관리자 · 실무자 · 열람) — 값 없이 수만(캡션 · 런북 확인)."""
-    listed = _list_document()
-    counts = dict.fromkeys(grades.GRADES, 0)
-    if listed is None:
-        return counts
-    for entry in listed.entries:
-        counts[grade_of(cfg, entry.loginid)] += 1
-    return counts

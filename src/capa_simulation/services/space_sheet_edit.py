@@ -472,13 +472,6 @@ def blocked_keys(payload: Mapping[str, Any] | None) -> frozenset[tuple[str, str,
     return frozenset(keys)
 
 
-def sheet_columns_of(sheet: Mapping[str, Any] | None) -> tuple[str, ...]:
-    """창 표(`unit_sheet` 꼴)의 칸 이름(창 차례)."""
-    if not isinstance(sheet, Mapping):
-        return ()
-    return tuple(str(column.get("name")) for column in sheet.get("columns") or ())
-
-
 def sheet_ids_of(sheet: Mapping[str, Any] | None) -> frozenset[str]:
     """창 표의 줄 id(설비명) — 적용값 · 확인 요청의 `cells` 를 읽을 때 쓴다."""
     if not isinstance(sheet, Mapping):

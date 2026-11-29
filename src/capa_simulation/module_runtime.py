@@ -83,13 +83,6 @@ def key_warnings() -> Mapping[str, tuple[str, ...]]:
     return module_failures.key_warnings()
 
 
-def clear_runtime_records() -> None:
-    """실행 기록을 비운다(시험용)."""
-    module_failures.clear_records()
-    with _DEFERRED_LOCK:
-        _DEFERRED.clear()
-
-
 def _session_id() -> str:
     ctx = get_script_run_ctx(suppress_warning=True)
     return "" if ctx is None else str(ctx.session_id)

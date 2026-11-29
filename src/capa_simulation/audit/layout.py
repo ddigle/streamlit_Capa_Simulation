@@ -66,10 +66,6 @@ def manifest_key(date: str, part: int) -> str:
     return f"{DAILY_PREFIX}{_day(date)}.p{part}.manifest.json"
 
 
-def daily_month_prefix(date: str) -> str:
-    return f"{DAILY_PREFIX}{_day(date)[:7]}/"
-
-
 def parse_piece(key: str) -> tuple[str, str, str, int, int] | None:
     """조각 키 → (갈래, 날짜, inst, 첫 seq, 끝 seq). 꼴이 아니면 `None`."""
     found = _PIECE.match(key)

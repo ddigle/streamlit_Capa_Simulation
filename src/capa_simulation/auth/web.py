@@ -55,7 +55,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import html
 import logging
 import re
 import secrets
@@ -415,10 +414,6 @@ DIAGNOSTIC_LABELS: tuple[tuple[str, str], ...] = (
     ("configured_x5t", "설정 인증서 x5t"),
     ("at", "기록 시각"),
 )
-
-
-def _esc(value: object) -> str:
-    return html.escape(str(value), quote=True)
 
 
 def _utc_now_text(now: int) -> str:
