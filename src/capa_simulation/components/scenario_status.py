@@ -97,6 +97,7 @@ from capa_simulation.persistence.cache import (
 )
 from capa_simulation.persistence.models import RevisionSummary, ScenarioSnapshot, ScenarioSummary
 from capa_simulation.persistence.repository import (
+    REVISION_CONFLICT_MESSAGE,
     DuckDBScenarioRepository,
     RevisionUnchanged,
     ScenarioRevisionConflict,
@@ -867,12 +868,12 @@ def _render_revision_save(
             if snapshot is not None:
                 # 방금 보던 내용을 그대로 적은 리비전이라 HOME 토글은 켜 둔 채 둔다.
                 activate_saved_revision(snapshot)
-    except ScenarioRevisionConflict as exc:
+    except ScenarioRevisionConflict:
         # 그 사이 남의 저장이 있어 쓰지 않았다. 편집 · 리비전명 · 메모는 세션에 그대로 두고(세대도
         # 그대로) 그 자리에 고칠 입력이 없어 알림창 · Alarm 에만 낸다(설계 규칙 UI-NTF-03). 팝업
         # 안 누름은 팝업만 도는 회차라 사이드바 줄의 알림 칸이 서지 않는다 — 앱 전체를 다시 돌리고,
         # 열림 칸이 남은 팝업은 「최신 rN 있음」 배지와 함께 다시 선다.
-        queue_flash(SIDEBAR_FLASH_KEY, str(exc), kind="error", popup_only=True)
+        queue_flash(SIDEBAR_FLASH_KEY, REVISION_CONFLICT_MESSAGE, kind="error", popup_only=True)
         st.rerun()
     except RevisionUnchanged as exc:
         # 쓰지 않았다 — 칸(리비전명·메모)은 그대로 두고 팝업 안에서 알린다. 예외로 끝난 쓰기는

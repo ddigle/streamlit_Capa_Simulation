@@ -125,6 +125,7 @@ class FakeRepository:
         # 화면이 「바꾼 것 없는 저장」 견주기를 켰는지(개선 I5). 켰고 시험이 「최신과 같다」 고 정해
         # 두면 실제 저장소처럼 쓰지 않고 거절한다.
         st.session_state["test_skip_unchanged"] = kwargs.get("skip_unchanged")
+        st.session_state["test_expected_latest"] = kwargs.get("expected_active_revision_id")
         if kwargs.get("skip_unchanged") and st.session_state.get("test_same_as_latest"):
             raise RevisionUnchanged(1)
         st.session_state["test_saved_revision_name"] = kwargs["revision_name"]
@@ -484,6 +485,8 @@ def test_the_dialog_saves_current_state_as_a_new_revision(sidebar_app: AppTest) 
 
     assert not app.exception
     assert app.session_state["test_saved_revision_name"] == "사이드바 저장안"
+    # 본 최신이 비었으면 올라와 있는 리비전으로 대조한다 — 대조를 끄는 None 을 넘기지 않는다.
+    assert app.session_state["test_expected_latest"] == "revision-1"
     assert app.session_state["test_activated_revision"] == "revision-3"
     # 방금 보던 내용을 적은 리비전이라 HOME 토글을 풀지 않는 경로로 올린다.
     assert app.session_state["test_activation_path"] == "저장"
