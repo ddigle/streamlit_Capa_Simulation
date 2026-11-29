@@ -17,6 +17,11 @@
   `oom` · `oom_kill` 수, `memory.stat` 의 `anon` · `file`(`io/memory_probe.cgroup_memory` — 자동
   로그인 진단과 같은 뿌리). 두 파일은 허용 목록 이름만 싣는다 — 이 줄도 복사 글로 리뷰에 간다. v1 ·
   없는 파일 · 못 읽은 칸은 「모름」, 한도 「max」 는 「없음」 이다. 판정 · 문턱은 없다.
+- **공용 칸** — 공용 스냅샷 칸이 DB 에서 리비전을 읽은 수 · 그 가운데 이미 읽었던 리비전을 다시
+  읽은 수(`persistence/cache.snapshot_read_counts` — 빗나갈 때만 도는 본문이 센다, 크기는 재지
+  않는다)와 세션끼리 나누는 HOME 그림 저장소의 바이트 합
+  (`services/simulation_cache.shared_home_figure_bytes` — 값이 바이트라 길이 합). 오래 뜬 서버에서
+  같은 리비전이 여러 벌 사는지 가르는 단서다.
 - **DuckDB <DB> 회차 끝** — DB 마다 회차 끝 표본(`persistence/duckdb_memory.py` — 새 연결을 열지
   않는다): 마지막 · 최고 · 임시 파일 최고와 DuckDB 가 실제로 쓰는 한도. 이 프로세스에서 아직 못
   쟀으면 「모름」.
@@ -160,6 +165,35 @@ def cgroup_line(reading: CgroupMemory) -> str:
     return f"**cgroup 메모리 지금** · {' · '.join(parts)}"
 
 
+def snapshot_reads() -> tuple[int, int] | None:
+    """(리비전 읽음, 같은 리비전 다시 읽음) — 무엇이 나도 None."""
+    try:
+        from capa_simulation.persistence.cache import snapshot_read_counts
+
+        return snapshot_read_counts()
+    except Exception:  # 진단 값 하나 — 무엇이 나도 줄은 「모름」 으로 선다
+        return None
+
+
+def figure_bytes() -> int | None:
+    """세션끼리 나누는 HOME 그림 저장소의 바이트 합 — 무엇이 나도 None."""
+    try:
+        from capa_simulation.services.simulation_cache import shared_home_figure_bytes
+
+        return shared_home_figure_bytes()
+    except Exception:  # 진단 값 하나 — 무엇이 나도 줄은 「모름」 으로 선다
+        return None
+
+
+def shared_line(reads: tuple[int, int] | None, figures: int | None) -> str:
+    """「**공용 칸** · 스냅샷 리비전 읽음 · 같은 리비전 다시 읽음 · HOME 그림」 한 줄."""
+    if reads is None:
+        counts = [f"스냅샷 리비전 읽음 {NOT_KNOWN}", f"같은 리비전 다시 읽음 {NOT_KNOWN}"]
+    else:
+        counts = [f"스냅샷 리비전 읽음 {reads[0]:,}", f"같은 리비전 다시 읽음 {reads[1]:,}"]
+    return f"**공용 칸** · {' · '.join([*counts, f'HOME 그림 {mib_text(figures)}'])}"
+
+
 def duckdb_line(label: str, sample: MemorySample | None) -> str:
     """「**DuckDB <DB> 회차 끝** · 마지막 · 최고 · 임시 파일 최고 · 한도」 한 줄."""
     head = f"**DuckDB {label} 회차 끝**"
@@ -176,11 +210,12 @@ def duckdb_line(label: str, sample: MemorySample | None) -> str:
 
 
 def memory_lines() -> list[str]:
-    """펼침 사실 줄 끝에 더하는 값 줄 — 프로세스 한 줄, cgroup 한 줄, DB 마다 한 줄."""
+    """펼침 사실 줄 끝에 더하는 값 줄 — 프로세스 · cgroup · 공용 칸 한 줄씩, DB 마다 한 줄."""
     databases = (("시뮬레이션", settings.DUCKDB_PATH), ("설비", settings.EQUIPMENT_DUCKDB_PATH))
     return [
         process_line(process_memory(), session_counts(), cache_data_bytes()),
         cgroup_line(cgroup_memory()),
+        shared_line(snapshot_reads(), figure_bytes()),
         *(duckdb_line(label, memory_sample(path)) for label, path in databases),
     ]
 

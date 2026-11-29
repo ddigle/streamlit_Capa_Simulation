@@ -13,10 +13,12 @@ from __future__ import annotations
 
 import json
 import sys
+import weakref
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from uuid import uuid4
 
 import duckdb
 import pandas as pd
@@ -38,15 +40,19 @@ from capa_simulation.components.memory_diagnostic import (
     cache_data_bytes,
     cgroup_line,
     duckdb_line,
+    figure_bytes,
     memory_limit_step,
     memory_lines,
     process_line,
     process_memory,
     session_counts,
+    shared_line,
+    snapshot_reads,
 )
 from capa_simulation.io import memory_probe
 from capa_simulation.io.memory_probe import CgroupMemory
 from capa_simulation.persistence import _sql_helpers, duckdb_memory
+from capa_simulation.persistence import cache as scenario_cache
 from capa_simulation.persistence.duckdb_memory import (
     MEMORY_LIMIT_ENV,
     MIB,
@@ -54,6 +60,7 @@ from capa_simulation.persistence.duckdb_memory import (
     database_key,
     memory_limit_setting,
 )
+from capa_simulation.services import simulation_cache
 
 SCRIPT = """
 from capa_simulation.components.container_start_check import (
@@ -157,7 +164,7 @@ def test_the_lines_never_size_session_tables_deeply(monkeypatch: pytest.MonkeyPa
     finally:
         demo_frame.clear()
 
-    assert len(lines) == 4 and total is not None and total > 0
+    assert len(lines) == 5 and total is not None and total > 0
 
 
 def test_unknown_values_read_as_unknown() -> None:
@@ -190,6 +197,36 @@ def test_the_cgroup_line_shows_use_limit_events_and_stat() -> None:
         "**cgroup 메모리 지금** · 사용 모름 · 한도 없음 · events high 모름 · max 0 · oom 모름 · "
         "oom\\_kill 모름 · anon 모름 · file 모름"
     )
+
+
+def test_the_shared_line_shows_reads_rereads_and_figure_bytes() -> None:
+    assert shared_line((5, 2), 3 * MIB // 2) == (
+        "**공용 칸** · 스냅샷 리비전 읽음 5 · 같은 리비전 다시 읽음 2 · HOME 그림 1.5 MiB"
+    )
+    assert shared_line(None, None) == (
+        "**공용 칸** · 스냅샷 리비전 읽음 모름 · 같은 리비전 다시 읽음 모름 · HOME 그림 모름"
+    )
+
+
+def test_the_home_figure_bytes_are_the_stored_lengths(monkeypatch: pytest.MonkeyPatch) -> None:
+    """만든 저장소만 훑어 값 길이를 더한다 — 저장소를 새로 만들지 않고, 등록하지 않은 저장소는
+    세지 않는다. 읽는 함수가 터지면 「모름」."""
+    monkeypatch.setattr(simulation_cache, "_HOME_FIGURE_STORES", weakref.WeakSet())
+    assert figure_bytes() == 0
+    store = simulation_cache.shared_home_figure_store(f"demo_diag_{uuid4().hex}")
+    store.put(("light", "DEMO_A"), b"x" * 100)
+    store.put(("dark", "DEMO_B"), b"y" * 28)
+    simulation_cache.SharedBlobStore(4).put("DEMO_C", b"z" * 999)
+
+    assert store.byte_total() == 128
+    assert simulation_cache.shared_home_figure_bytes() == 128 == figure_bytes()
+
+    def broken() -> Any:
+        raise RuntimeError("뜻밖")
+
+    monkeypatch.setattr(simulation_cache, "shared_home_figure_bytes", broken)
+    monkeypatch.setattr(scenario_cache, "snapshot_read_counts", broken)
+    assert figure_bytes() is None and snapshot_reads() is None
 
 
 def test_the_limit_step_reads_the_applied_setting() -> None:
@@ -285,6 +322,8 @@ def test_the_start_check_shows_the_values_it_can_read(
     monkeypatch.setattr(memory_diagnostic, "session_counts", lambda: (3, 5))
     monkeypatch.setattr(memory_diagnostic, "cache_data_bytes", lambda: 38 * MIB)
     monkeypatch.setattr(memory_probe, "CGROUP_ROOT", _fake_cgroup(tmp_path / "cg"))
+    monkeypatch.setattr(memory_diagnostic, "snapshot_reads", lambda: (5, 2))
+    monkeypatch.setattr(memory_diagnostic, "figure_bytes", lambda: 3 * MIB // 2)
     connection = duckdb.connect(
         str(database), config={"default_block_size": 16384, "memory_limit": "256MiB"}
     )
@@ -309,8 +348,12 @@ def test_the_start_check_shows_the_values_it_can_read(
         "**cgroup 메모리 지금** · 사용 900.0 MiB · 한도 2048.0 MiB · events high 7 · max 4 · "
         "oom 1 · oom\\_kill 2 · anon 700.0 MiB · file 100.0 MiB"
     ) in captions
+    assert (
+        "**공용 칸** · 스냅샷 리비전 읽음 5 · 같은 리비전 다시 읽음 2 · HOME 그림 1.5 MiB"
+    ) in captions
     text = diagnostic_copies[f"{COMPONENT_KEY_PREFIX}container_start_check"]
     assert "한도 256.0 MiB" in text
+    assert "공용 칸 · 스냅샷 리비전 읽음 5 · 같은 리비전 다시 읽음 2 · HOME 그림 1.5 MiB" in text
     assert "cgroup 메모리 지금 · 사용 900.0 MiB · 한도 2048.0 MiB · events high 7" in text
     assert "oom_kill 2 · anon 700.0 MiB · file 100.0 MiB" in text
     for planted in ("demo_planted", "424242", "919191", "oom_group_kill", "kernel"):

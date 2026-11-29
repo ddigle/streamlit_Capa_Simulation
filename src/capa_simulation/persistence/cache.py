@@ -12,7 +12,10 @@ DB 를 읽는 캐시는 모두 키에 쓰기 세대(`WriteGeneration`)를 둔다
 세대를 올린다(`_bump_write_generation`).
 
 리비전 스냅샷은 잠근 프레임 한 벌을 프로세스에 두고, 시나리오를 여는 길에는 겉껍데기 사본을, 그 밖의
-호출에는 깊은 사본을 넘긴다(AGENTS 5장 20).
+호출에는 깊은 사본을 넘긴다(AGENTS 5장 20). 그 공용 칸이 DB 에서 리비전을 읽은 수와 이미 읽었던
+리비전을 다시 읽은 수(칸이 밀리거나 수명이 다하거나 세대가 올라 같은 리비전이 두 벌 이상 살 수 있는
+때)를 빗나갈 때만 도는 본문이 센다(`snapshot_read_counts` — Admin 「서버 시작 점검」 진단 줄).
+크기는 재지 않는다.
 """
 
 import threading
@@ -160,6 +163,39 @@ SNAPSHOT_RESOURCE_MAX_ENTRIES = 4
 SNAPSHOT_RESOURCE_TTL_SECONDS = 3600
 
 
+class _SnapshotReads:
+    """공용 스냅샷 칸이 DB 에서 읽은 수 · 이미 읽었던 (DB, 리비전)을 다시 읽은 수. 세션은 여러
+    스레드에서 돌므로 잠금으로 감싼다. 프로세스 동안 늘기만 한다(모듈을 다시 읽으면 처음부터)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._seen: set[tuple[str, str]] = set()
+        self._reads = 0
+        self._rereads = 0
+
+    def note(self, database_path: str, revision_id: str) -> None:
+        with self._lock:
+            key = (database_path, revision_id)
+            self._reads += 1
+            if key in self._seen:
+                self._rereads += 1
+            else:
+                self._seen.add(key)
+
+    def counts(self) -> tuple[int, int]:
+        with self._lock:
+            return self._reads, self._rereads
+
+
+_SNAPSHOT_READS = _SnapshotReads()
+
+
+def snapshot_read_counts() -> tuple[int, int]:
+    """(공용 스냅샷 칸이 DB 에서 리비전을 읽은 수, 그 가운데 이미 읽었던 리비전을 다시 읽은 수) —
+    프로세스가 뜬 뒤. 칸이 빗나갈 때만 도는 본문이 센다."""
+    return _SNAPSHOT_READS.counts()
+
+
 def _private_copy(frame: pd.DataFrame) -> pd.DataFrame:
     """공유 프레임과 배열을 하나도 함께 쓰지 않는 사본. 데이터와 축을 모두 새로 만든다.
 
@@ -193,6 +229,8 @@ def _load_scenario_snapshot_resource(
     """
     del generation
     snapshot = get_scenario_repository(database_path).load_revision(revision_id)
+    # 이 본문은 칸이 빗나갈 때만 돈다 — 진단 수만 세고 크기는 재지 않는다(AGENTS 5장 20).
+    _SNAPSHOT_READS.note(database_path, revision_id)
     payload = _snapshot_to_payload(snapshot)
     for frame in payload["tables"].values():
         lock_frame(frame)

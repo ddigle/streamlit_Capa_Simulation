@@ -1953,15 +1953,15 @@
   같은 상태 칸의 마지막 표지만 받는다(`latestStateNotes` — 앞 표지가 줄을 닫고 끝 표지가 새 줄을 여는 되풀이를 막는다). 시험
   `tests/test_bdq_login_alerts.py` · `tests/test_bdq_login_stop_alert_flow.py`(실제 개발자 쿠키 · 조회 중 멈춤 · 재시작 뒤 멈춤 · 같은 회차).
 - `src/capa_simulation/components/memory_diagnostic.py` — Admin 「서버 시작 점검」 의 메모리 값 줄과 표 끝 「DuckDB 메모리 한도」 줄(사내
-  리뷰 202611162130 사외요청 3 — 사내가 메모리 줄이기 앞뒤를 잰다). 값 줄은 「**메모리 지금** · RSS · 최고 · 세션 연결 n · 전체 n ·
+  리뷰 202611162130 사외요청 3). 값 줄은 「**메모리 지금** · RSS · 최고 · 세션 연결 n · 전체 n ·
   cache_data」(읽는 자리는 모듈 설명 — 내부 API 는 감싸 무엇이 나도 「모름」), 「**cgroup 메모리 지금** · 사용 · 한도 · events high · max · oom ·
-  oom_kill · anon · file」(`io/memory_probe.cgroup_memory` — 두 파일은 허용 목록 이름만, v1 · 못 읽음은 「모름」)와 DB 마다
+  oom_kill · anon · file」(`io/memory_probe.cgroup_memory` — 두 파일은 허용 목록 이름만, v1 · 못 읽음은 「모름」), 「**공용 칸** · 스냅샷
+  리비전 읽음 · 같은 리비전 다시 읽음 · HOME 그림」(`snapshot_read_counts` · `shared_home_figure_bytes`)과 DB 마다
   「**DuckDB <시뮬레이션 · 설비> 회차 끝** · 마지막 · 최고 · 임시 파일 최고 · 한도」(`persistence/duckdb_memory.memory_sample` — 아직 못 쟀으면
-  「모름」)다. 세션 표 · `cache_resource` · 세션 상태의 크기를 깊이 재지 않는다(잠긴 표에 `memory_usage(deep=True)` 를 부르지 않는다 —
-  `tests/test_memory_diagnostic.py` 가 막고 돈다). 화면에는 값 줄만 두고 뜻은 Guide 「서버 시작 점검」 이다. 한도 줄은 지금 연결 설정
+  「모름」)다. 세션 표 · `cache_resource` · 세션 상태의 크기를 깊이 재지 않는다(`tests/test_memory_diagnostic.py` 가 막고 돈다). 화면에는 값 줄만 두고 뜻은 Guide 「서버 시작 점검」 이다. 한도 줄은 지금 연결 설정
   (`_sql_helpers.DUCKDB_MEMORY_LIMIT`)의 판정 — 없음 「건너뜀」 · 받은 값 「정상」(DB 마다 그 값) · 틀린 값 「실패」(꼴 · 범위, 기본 그대로).
-  틀린 값의 까닭은 값 없는 고정 낱말(`꼴이 틀림` · `64MiB ~ 1TiB 밖`)이고 그 값의 글은 싣지 않는다 — 옆 칸(비밀 키 · 토큰)을 잘못 붙여 넣은
-  값일 수 있고 이 줄은 복사 글 · `AD-01` 전문으로 리뷰에 옮긴다(`io/object_storage.py` 의 「모드 값 틀림」 과 같은 관례).
+  틀린 값의 까닭은 값 없는 고정 낱말이고 그 값의 글은 싣지 않는다 — 옆 칸 비밀을 잘못 붙여 넣었을 수 있고 이 줄은 복사 글 · `AD-01`
+  전문으로 리뷰에 간다(`io/object_storage.py` 와 같은 관례).
 - `src/capa_simulation/components/load_diagnostic.py` — Admin 「서버 시작 점검」 의 부하 값 줄 셋과 신호표 문턱 넘음 판정 글(`docs/TODO.md`
   2장 「Streamlit 에 남는 조건 셋」 ②). 값 줄은 「**화면 응답** · 최근 1시간 n회 · 느린 쪽 · 최고」(초) · 「**CPU** · 5분 평균 · 기동 뒤 최고(시각)」(코어) ·
   「**동시 세션** · 지금 · 기동 뒤 최고(시각)」(연결된 세션 — `memory_diagnostic.session_counts`)이고 못 잰 값은 「모름」, 시각은 KST

@@ -374,6 +374,29 @@ def test_the_copies_share_the_immutable_strings_of_the_shared_snapshot(seeded: _
     assert all(a is b for a, b in zip(values_first[:200], values_second[:200], strict=True))
 
 
+def test_the_shared_slot_counts_reads_and_rereads_only_on_a_miss(
+    seeded: _Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """공용 칸이 DB 에서 읽은 수 · 이미 읽었던 리비전을 다시 읽은 수는 빗나갈 때만 오른다 — 칸에
+    맞은 호출(깊은 사본 · 여는 길 모두)은 세지 않고, 칸을 비운 뒤 같은 리비전을 읽으면 다시
+    읽음이다."""
+    monkeypatch.setattr(scenario_cache, "_SNAPSHOT_READS", scenario_cache._SnapshotReads())
+    database_path = str(seeded.database_path)
+    scenario_cache.clear_scenario_snapshot_cache()
+
+    scenario_cache.load_scenario_snapshot(database_path, seeded.official_revision_id)
+    assert scenario_cache.snapshot_read_counts() == (1, 0)
+    scenario_cache.load_scenario_snapshot(database_path, seeded.official_revision_id)
+    scenario_cache.load_scenario_snapshot_for_activation(database_path, seeded.official_revision_id)
+    assert scenario_cache.snapshot_read_counts() == (1, 0)
+
+    scenario_cache.clear_scenario_snapshot_cache()
+    scenario_cache.load_scenario_snapshot(database_path, seeded.official_revision_id)
+    assert scenario_cache.snapshot_read_counts() == (2, 1)
+    scenario_cache.load_scenario_snapshot(database_path, seeded.halved_revision_id)
+    assert scenario_cache.snapshot_read_counts() == (3, 1)
+
+
 def test_the_shared_snapshot_rejects_in_place_writes(seeded: _Seeded) -> None:
     """공유 프레임의 배열은 읽기 전용이다 — 사본 대신 그것을 고치면 조용히 퍼지지 않고 터진다."""
     shared = scenario_cache._load_scenario_snapshot_resource(

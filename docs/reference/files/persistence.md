@@ -152,10 +152,11 @@
     입력 비가동(`0032`, 세대 `"manual_downtime"`)은 가용설비 현황 Preference 저장이 `clear_manual_downtime_cache()` 로 비운다 — 계산
     캐시는 프로필이 아니라 칸 자체를 키에 싣는다(5장 34). 층 사용 상태(`0029`, 세대 `"floor_state"`)는
     다른 PC·동기화로 받은 DB 의 변경도 회차 안에 보여야 하는 공용 설정이라 이 꼴이고, 도면 캐시와 묶지 않는다 — 저장 길(Space
-    층 목록 저장 콜백)이 `clear_floor_state_cache()` 를 부르고 `clear_equipment_repository()` 도 부른다. 1차 장치는 비우기라 새 쓰기 길을 더하면 같은 비우기를 부른다.
+    층 목록 저장 콜백)이 `clear_floor_state_cache()` 를 부르고 `clear_equipment_repository()` 도 부른다. 새 쓰기 길도 같은 비우기를 부른다.
+  - 공용 스냅샷 칸의 리비전 읽음 · 다시 읽음 수(`snapshot_read_counts` — Admin 진단 줄)는 빗나갈 때만 도는 본문이 센다.
   - 설비 쪽은 **리비전 내용(불변)과 바뀔 수 있는 것**을 나눈다. 합친 본문 `_load_merged_payload`(공개
     `load_merged_equipment_snapshot`)는 (DB, 공통 id, 일정 id) **쌍 키**에 세대가 없다(`MERGED_SNAPSHOT_CACHE_ENTRIES` 16칸).
-    설비 시나리오 목록(`load_equipment_scenario_catalog` — 시나리오·각 최신·리비전 수·최신 발행·흔적 수)과 시나리오 리비전
+    설비 시나리오 목록(`load_equipment_scenario_catalog`)과 시나리오 리비전
     목록(`load_equipment_schedule_revisions` — 그 시나리오 리비전 전부, 같은 칸에 같은 줄에서 센 출처별 수
     `load_equipment_schedule_revision_counts` 를 함께 실어 표와 그 아래 「전체 N줄」 이 함께 갈린다. 팝업 라디오의 최근
     `SCHEDULE_REVISION_LIST_LIMIT` 개는 `load_recent_equipment_schedule_revisions` 가 같은 칸에서 자른다)은 (DB, stat, 세대
@@ -163,7 +164,7 @@
     (`load_official_equipment_snapshot`)은 공통 최신 id + 목록의 최신 발행 → 합친 본문이라 발행만 바뀌어도 다른 쌍 키로 간다.
     CSV 바이트도 쌍 키다. 이름·리비전명·발행·복제·되돌리기·이어 쓰기 뒤에는 `clear_equipment_scenario_cache()` 만, 설비 마스터
     저장 뒤에는 `clear_equipment_snapshot_cache()`(앞의 것까지 부른다) — 호출부가 비운다. Space 층 사용 끄기 확인의 덧줄
-    재료 `load_layout_overlay_floor_counts`(층마다 — ACTIVE 가정 시나리오 최신의 그 층 차이 호기 행 수)도 목록과 같은 세 장치(세대 `"equipment_scenario"`·stat·TTL)이고, 층
+    재료 `load_layout_overlay_floor_counts`(층마다 — ACTIVE 가정 시나리오 최신의 그 층 차이 호기 행 수)도 목록과 같은 세 장치이고, 층
     배치 편집 「캔버스」 칸의 하한 재료 `load_layout_overlay_extent`(층마다 — 캔버스 저장이 보는 리비전의 차이 요소 범위·차이 호기 상자,
     S4 — 캔버스를 고치는 공식 세션 회차에만 읽는다)는 그 세 장치에 층 현행값 세대 `"floor_layout"` 을 더한다. 공식 발행 확인의 배치 판정 `load_layout_publish_preview`(S4 —
     (DB, 공통 최신 id, 발행할 리비전, 그 시나리오 최신) 불변 id 셋 + 층 현행값 세대)는 저장소 `preview_layout_publish` 가
@@ -171,8 +172,7 @@
   - **가정 배치 차이(설비 0031)도 리비전 내용이라 불변이다.** 호기 차이는 합친 본문이 이미 얹어 싣는다(`_MergedSnapshotPayload`
     에 공식 일곱 칸·버린 차이 수·다시 맞춘 묶음 — 시험이 `EquipmentSnapshot` 모든 필드의 왕복을 본다). 도면 요소·Main 설비명
     위치 차이는 (DB, 일정 id) 하나를 키로 한 칸 `load_schedule_layout_overlay`(`_load_schedule_layout_payload`, 16칸, 세대 없음 —
-    기본형 payload 를 싣고 꺼낼 때 지금 클래스)가 들고, 그림은 「공식 층 현행값(쓰기 세대) ⊕ 그 차이」 를 회차마다 합친다(쓰기
-    세대 종류는 늘지 않는다). `clear_equipment_snapshot_cache()` 가 그 칸도 비운다.
+    기본형 payload 를 싣고 꺼낼 때 지금 클래스)가 들고, 그림은 「공식 층 현행값(쓰기 세대) ⊕ 그 차이」 를 회차마다 합친다. `clear_equipment_snapshot_cache()` 가 그 칸도 비운다.
   - **리비전명은 바뀔 수 있는 이름표라 불변 본문에 싣지 않는다**(E7 — 5장 8). 합친 본문의 `schedule.revision_name` 은 늘 None
     으로 꺼내고, 이름은 리비전 목록 캐시(쓰기 세대 `"equipment_scenario"`·stat·TTL)에서만 읽는다(글자는
     `equipment_data_workspace.schedule_revision_title`). 되돌리기 확인 재료(`load_schedule_restore_preview`)는 (DB, 공통 id, 그 시나리오 최신 id, 고른 id)

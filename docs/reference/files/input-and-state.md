@@ -575,13 +575,13 @@
   - 대당 Capa·소요대수는 전체 기간으로 한 번 계산해 자르고(`get_full_capacity_outcome` → `slice_capacity_months`,
     `tests/test_full_period_capacity.py`) 오류도 `CapacityOutcome` 으로 캐시한다. 캐시는 전체 기간 칸 하나다
     (`FULL_CAPACITY_MAX_ENTRIES` 8칸) — `get_scenario_capacity_and_demand` 는 칸을 두지 않고 부를 때마다 그 칸에서
-    자르며(이름 · 인자 · 실패 동작은 그대로, 조회기간 오류 칸 `get_period_capacity_error` 는 따로), 편집본 칸은 새 편집
+    자르며(조회기간 오류 칸 `get_period_capacity_error` 는 따로), 편집본 칸은 새 편집
     토큰이 설 때 키로 걷는다(`retire_full_capacity_outcome`, 5장 3). 배경 회차는 순수 코어
-    `full_capacity_outcome` 을 부른다. 화면에서 그 순수 코어를 캐시 없이 부르는 곳은 넷이다 — 입력 점검(고른 리비전마다 계산하므로
-    결과 대신 묶음만 요약 칸 `get_revision_input_check` 에 둔다, 5장 39), 그리고 부대공정을 합친 표를 보는 셋(Admin 「부대공정」 의
+    `full_capacity_outcome` 을 부른다. 화면에서 그 순수 코어를 캐시 없이 부르는 곳은 넷이다 — 입력 점검(고른 리비전마다 계산해
+    묶음만 요약 칸 `get_revision_input_check` 에 둔다, 5장 39), 그리고 부대공정을 합친 표를 보는 셋(Admin 「부대공정」 의
     「시험 계산」 · 「부대공정 얹기」 · DB 등록의 R-07 등록 점검 — `extra_process_merge.capacity_stop` · `capacity_outcome`). 셋은
-    한 번 누른 회차에만 돌고 저장 전 표라 공유 칸에 두지 않는다(미리보기는 합친 표의 계산 하나를 두 셈이 함께 쓰고, 얹기는 바탕
-    리비전 · 판마다 세션 메모 한 벌).
+    한 번 누른 회차에만 돌고 저장 전 표라 공유 칸에 두지 않는다(미리보기는 계산 하나를 두 셈이 함께, 얹기는 바탕 리비전 · 판마다
+    세션 메모 한 벌).
   - 계산 키는 빌더 셋으로만 짓는다 — `scenario_cache_key`(조회기간 칸) · `full_scenario_cache_key`(전체 기간 칸 · 입력 점검 칸 ·
     편집본 칸 걷기) · `build_home_simulation_cache_key`(HOME). 셋 다 부하 예외 선언(`route_exceptions` — 기본값 없음)을 받아 내용
     토큰에 접은 **계산 토큰**(`calculation_token` — 빈 선언이면 내용 토큰 그대로)을 둘째 칸에 싣고, 전체 기간 칸 · 조회기간 오류
@@ -592,7 +592,7 @@
     밖이다. 키는 활성 시나리오 `content_token` + 조회기간 스칼라이고 부하 예외 선언을 접지 않는다(선언이 목록을 바꾸지 않음).
     `RQ_REQB` 는 `_` 인자(프레임 또는 빗나갈 때만 부르는 로더)다(`tests/test_scenario_result_cache.py`).
   - HOME Figure 는 묶음별 공용 LRU(`shared_home_figure_store`)에 pickle 바이트로 둔다(복원 `components/home_rendering.py`,
-    `tests/test_home_figure_cache.py`). 「소요대수만」 돌려주는 래퍼는 두지 않는다.
+    `tests/test_home_figure_cache.py`, 바이트 합 `shared_home_figure_bytes` — Admin 진단). 「소요대수만」 래퍼는 없다.
   - 설비 마스터를 받는 래퍼는 표를 Streamlit 이 해시하지 않는다 — 일정 미정 · 사용기준 밖 · 주차 집계는 `_cached_*` 의 `_`
     인자 + 내용 지문 키이고, 그 셋과 일정 확인(`get_schedule_confirmation_issues`) · Space 기준일 상태(`space_status_cache_key` ·
     `get_space_equipment_status`) · 구간 키(`equipment_span_cache_key`) · 필요 단축 키(`required_shortening_cache_key`) · 설비 일정 키

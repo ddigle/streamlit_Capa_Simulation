@@ -6,6 +6,7 @@ import functools
 import hashlib
 import json
 import threading
+import weakref
 from collections import OrderedDict
 from collections.abc import Callable, Hashable, Mapping, Sequence
 from datetime import date
@@ -206,6 +207,21 @@ class SharedBlobStore:
         with self._lock:
             return len(self._items)
 
+    def byte_total(self) -> int:
+        """쥔 값의 바이트 합 — 값이 바이트라 길이 합이다(깊이 재지 않는다)."""
+        with self._lock:
+            return sum(len(blob) for blob in self._items.values())
+
+
+# 만든 HOME Figure 저장소 — Admin 진단 줄이 바이트 합을 셀 때 새 칸을 만들지 않고 이것만 훑는다.
+# 캐시가 비워져 놓은 저장소는 저절로 빠진다.
+_HOME_FIGURE_STORES: weakref.WeakSet[SharedBlobStore] = weakref.WeakSet()
+
+
+def shared_home_figure_bytes() -> int:
+    """세션끼리 나누는 HOME Figure 저장소들이 쥔 바이트 합(`SharedBlobStore.byte_total` 의 합)."""
+    return sum(store.byte_total() for store in list(_HOME_FIGURE_STORES))
+
 
 @st.cache_resource(show_spinner=False)
 def shared_home_figure_store(bundle: str) -> SharedBlobStore:
@@ -219,7 +235,9 @@ def shared_home_figure_store(bundle: str) -> SharedBlobStore:
     세워 여덟 개에 약 0.05초 — 합성 표본의 샘플 관측).
     """
     del bundle  # 캐시 칸을 가르는 인자일 뿐 저장소 모양은 묶음과 무관하다.
-    return SharedBlobStore(SHARED_HOME_FIGURE_MAX_ENTRIES)
+    store = SharedBlobStore(SHARED_HOME_FIGURE_MAX_ENTRIES)
+    _HOME_FIGURE_STORES.add(store)
+    return store
 
 
 # 계산 토큰에서 부하 예외 선언 글이 시작하는 표지. 내용 토큰(uuid hex · `pristine-<판>`)에 나올 수
