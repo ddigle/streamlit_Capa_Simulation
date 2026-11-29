@@ -37,7 +37,7 @@ import capa_simulation.persistence.cache as persistence_cache
 import capa_simulation.scenario_state as scenario_state
 import capa_simulation.services.simulation_cache as simulation_cache
 from capa_simulation import alerts, settings
-from capa_simulation.components import write_guard
+from capa_simulation.components import grade_hooks, write_guard
 from capa_simulation.components.literal_markdown import markdown_safe_tildes, quoted
 from capa_simulation.components.stop_examples import markdown_examples, readable_examples
 from capa_simulation.navigation import REFERENCE_DATA, SCENARIO_MANAGEMENT
@@ -385,9 +385,6 @@ _VIEWER_MISSING_OFFICIAL_TEXTS: Final[Mapping[MissingOfficial, tuple[str, str]]]
 
 def _missing_official_texts(missing: MissingOfficial) -> tuple[tuple[str, str], str]:
     """(짧은 글 · 전문, 「그 화면으로」 탭) — 화면 등급으로 고른다(운영 아닌 곳은 늘 지정자 글)."""
-    # 부를 때 읽는다 — 등급 창구가 이 모듈을 부르는 화면 모듈을 머리에서 읽는다(순환).
-    from capa_simulation.components import grade_hooks
-
     registration = REGISTRATION_TAB_NAME if missing == "empty" else SCENARIO_TAB_NAME
     if grade_hooks.viewer_can("official.publish"):
         return _MISSING_OFFICIAL_TEXTS[missing], registration

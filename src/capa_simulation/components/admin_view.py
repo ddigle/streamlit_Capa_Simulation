@@ -36,9 +36,11 @@ CUSTOM 원천 표로 잠긴 저장 단추 풍선도 같은 판정으로 변수 �
 
 from __future__ import annotations
 
+from capa_simulation import page_bootstrap
 from capa_simulation.auth import runtime
 from capa_simulation.auth.config import SsoMode
 from capa_simulation.components import sso_identity
+from capa_simulation.io import company_bigdataquery_adapter
 
 
 def developer_notes_visible() -> bool:
@@ -62,12 +64,9 @@ def developer_alerts_visible() -> bool:
 def diagnostic_message(message: str) -> str:
     """개발자 몫이면 원문, 아니면 화면 공용 꼴 — DB 실패 글(`page_bootstrap.screen_error_public`)을
     줄인 뒤 BigDataQuery 실패 글(`company_bigdataquery_adapter.public_failure_text` — 갈래와 할
-    일만, 준비 실패는 한 문장)도 줄인다. 둘 다 부를 때 읽는다(순환 import 를 피함)."""
+    일만, 준비 실패는 한 문장)도 줄인다."""
     if developer_notes_visible():
         return message
-    from capa_simulation.io.company_bigdataquery_adapter import public_failure_text
-    from capa_simulation.page_bootstrap import screen_error_public
-
-    shown = screen_error_public(message)
-    public = public_failure_text(shown)
+    shown = page_bootstrap.screen_error_public(message)
+    public = company_bigdataquery_adapter.public_failure_text(shown)
     return shown if public is None else public
