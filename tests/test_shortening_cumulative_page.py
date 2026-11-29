@@ -28,11 +28,14 @@ from test_shortening_progress_tab import _name_input as _baseline_name
 from test_shortening_progress_tab import _progress_cards, _saved_database
 from test_shortening_progress_tab import _save_button as _baseline_save
 
+import capa_simulation.components.edit_file_tail as edit_file_tail
+import capa_simulation.components.required_shortening_panel as required_shortening_panel
 from capa_simulation.components.required_shortening_panel import (
     PROCESS_BOARD_KEY,
     REPORT_XLSX_KEY,
     SHORTENING_DIALOG_HOST,
     SHORTENING_PROCESS_KEY,
+    UNSAVED_SCENARIO_MARK,
 )
 from capa_simulation.components.shortening_cumulative import (
     _FILL_BUTTON_KEY,
@@ -532,11 +535,13 @@ def _report(app: AppTest) -> tuple[str, list[str], str]:
 
 
 def test_the_progress_report_holds_the_stored_weeks_and_adds_the_comparison_when_chosen(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """「내려받기 ▾」 의 「진척 보고」(2026-11-29 사용자 답) — 누적 진척 · 지난 주 대비는 남긴
     기록 · 넣기 스냅숏이고(이번 주 넣기 · 앞 주 넣기 → 두 주를 견줌), 기준선을 고르면 진척 비교 ·
-    이행 지연이 더 선다. 파일 이름은 받은 날의 주다. 기록이 바뀌면 통도 다시 짓는다(기억 키)."""
+    이행 지연이 더 서고 그 머리에 화면 조건 줄이 선다. 파일 이름은 받은 날의 주이고 저장하지 않은
+    기준 정보 · 생산 계획 고침이 있으면 `_unsaved` 와 조건 표지다. 같은 세션에서 기록이 바뀌면 통도
+    다시 짓는다(기억 키)."""
     database_path, _ = _saved_database(tmp_path)
     app = _run(database_path)
     name, sheets, strings = _report(app)
@@ -548,6 +553,9 @@ def test_the_progress_report_holds_the_stored_weeks_and_adds_the_comparison_when
     app.button(key=_FILL_BUTTON_KEY).click().run()
     app.button(key=_RECORD_SAVE_KEY).click().run()
     assert not app.exception
+    # 같은 세션 — 기록이 바뀐 회차에 통을 다시 지었다(기억 키에 기록 · 스냅숏).
+    _, _, strings = _report(app)
+    assert THIS_WEEK.label in strings and "넣기" in strings
     repository = DuckDBEquipmentRepository(database_path)
     (snapshot,) = repository.load_shortening_progress_snapshots()
     previous = THIS_WEEK.shifted(-1)
@@ -571,5 +579,20 @@ def test_the_progress_report_holds_the_stored_weeks_and_adds_the_comparison_when
     _, sheets, strings = _report(app)
     assert sheets == ["누적 진척", "지난 주 대비", "진척 비교", "이행 지연"]
     assert "기준선과 받은 날의 계획을 견줌 — 받는 날마다 달라집니다" in strings
-    assert "DEMO 기준선" in strings
+    # 화면 조건 줄(`_report_heading`) — 목표 · 기준 · 공정 범위 · 기준선(라벨 「기준 · 저장일 ·
+    # 이름」).
+    for text in ("목표 확보율", "110%", "현재 일정 기준", "맞댄 공정 전체", "공정 범위"):
+        assert text in strings, text
+    assert f"설비 마스터 · {stored.saved_at:%Y-%m-%d} · DEMO 기준선" in strings
+    assert "조건 표지" not in strings
+
+    # 저장하지 않은 기준 정보 · 생산 계획 고침 — 파일 이름 꼬리와 조건 표지(기억 키의 머리 줄이
+    # 바뀐다).
+    monkeypatch.setattr(edit_file_tail, "has_unsaved_scenario_changes", lambda: True)
+    monkeypatch.setattr(required_shortening_panel, "has_unsaved_scenario_changes", lambda: True)
+    app = app.run()
+    assert not app.exception, [element.message for element in app.exception]
+    name, _, strings = _report(app)
+    assert name == f"required_shortening_report_{THIS_WEEK.label}_unsaved.xlsx"
+    assert "조건 표지" in strings and UNSAVED_SCENARIO_MARK in strings
     clear_equipment_repository()

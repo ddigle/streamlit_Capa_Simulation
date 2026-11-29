@@ -176,6 +176,8 @@ _NAMES_MAX: Final = 6
 # 숫자 꼴 — 일수 · 부호 붙은 증감(부호 글자는 화면처럼 U+2212) · 목표 %.
 DAYS_FORMAT: Final = "#,##0"
 SIGNED_FORMAT: Final = '+#,##0;"−"#,##0;#,##0'
+# 남은 일수 — 남았으면 그 수(부호 없음), 목표 아래로 내려왔으면 「−」(화면 「남은 n일」 과 같은 꼴).
+LEFT_FORMAT: Final = '#,##0;"−"#,##0;0'
 PERCENT_FORMAT: Final = "0%"
 # 글자 크기(pt) · 열 너비(엑셀 단위).
 TITLE_SIZE: Final = 12.0
@@ -370,7 +372,7 @@ def _cumulative_line(
         (days, DAYS_FORMAT),
         (change, SIGNED_FORMAT),
         (goal, DAYS_FORMAT),
-        (days - goal if days is not None and goal is not None else None, SIGNED_FORMAT),
+        (days - goal if days is not None and goal is not None else None, LEFT_FORMAT),
         (None if entry is None else (FILLED if draft is not None else HAND_WRITTEN), None),
         (None if draft is None else draft.days, DAYS_FORMAT),
         (None if draft is None else draft.level_percent / 100, PERCENT_FORMAT),

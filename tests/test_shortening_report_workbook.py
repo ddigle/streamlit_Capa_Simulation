@@ -24,6 +24,7 @@ from capa_simulation.components.shortening_report_workbook import (
     DELAYED_TABLE_COLUMNS,
     GOAL_COLUMN,
     HAND_WRITTEN,
+    LEFT_FORMAT,
     NO_COMPARISON_HAND,
     PROGRESS_SHEET,
     PROGRESS_TABLE_COLUMNS,
@@ -251,6 +252,9 @@ def test_the_cumulative_table_is_every_week_with_stored_values_and_blank_gaps() 
     assert body["26-W46"] == ["26-W46", "2026-11-09", None, None, 20, *([None] * 8)]
     assert body["26-W47"][2:8] == [33, -2, 20, 13, HAND_WRITTEN, None]
     assert body["26-W47"][8:12] == [None] * 4
+    # 남은 일수는 부호 없이(목표 아래면 「−」) — 화면 「남은 n일」 과 같은 꼴.
+    left = sheet.rows[table.first_row][5]
+    assert left is not None and left.value == 20 and left.style.number_format == LEFT_FORMAT
     bold = [cell.style.bold for cell in sheet.rows[table.last_row] if cell is not None]
     assert all(bold)
     assert not any(cell.style.bold for cell in sheet.rows[table.first_row] if cell is not None)
@@ -406,3 +410,22 @@ def test_the_workbook_opens_with_its_sheets_and_numeric_cells() -> None:
         DELAYED_SHEET,
     ]
     assert "<v>40</v>" in first and "<v>33</v>" in first
+
+
+def test_the_condition_marks_name_the_sample_fleet_and_unsaved_equipment() -> None:
+    """조건 표지(`required_shortening_panel.report_marks`) — 설비 합성 샘플 · 저장하지 않은
+    설비 편집을 그 차례로, 둘 다 아니면 없음. 파일 이름 꼬리(`_unsaved`)는 기준 정보 · 생산 계획만
+    본다."""
+    from capa_simulation.components.required_shortening_panel import (
+        SAMPLE_FLEET_MARK,
+        UNSAVED_EQUIPMENT_MARK,
+        report_marks,
+    )
+
+    assert report_marks(sample=False, unsaved_equipment=False) == ()
+    assert report_marks(sample=True, unsaved_equipment=False) == (SAMPLE_FLEET_MARK,)
+    assert report_marks(sample=True, unsaved_equipment=True) == (
+        SAMPLE_FLEET_MARK,
+        UNSAVED_EQUIPMENT_MARK,
+    )
+    assert SAMPLE_FLEET_MARK.startswith("설비 합성 샘플")
