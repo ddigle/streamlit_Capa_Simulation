@@ -219,13 +219,13 @@
     「소요기준 BOX — 산식이 정해질 때까지 계산 밖입니다(추가 예정).」 이다(2026-11-24 사용자 「권장안 그대로」). 목록은 산출 결과 표
     제목 줄 표지와 같은 칸(`get_unimplemented_basis_processes` — 선언을 접지 않은 내용 토큰 + 계산 조회기간)이고 여는 회차에만
     고른다(`_process_filter_dialog` → `whole_outside_bases` — 원본 공정 키, `show_process_filter_dialog(outside_bases=)`). 구역 · 켜고 끄기 ·
-    판정은 그대로다(`tests/test_home_page.py` 의 `only_box_routes_says_outside_calculation_in_the_process_filter`).
+    판정은 그대로다.
   - 「상세 B/N 공정」 제목 줄 오른쪽 끝에는 조회기간에 계산 밖 공정(소요기준 BOX · PCB 경로가 있는 공정 — 11장)이 있을 때만 작은 회색
     「계산 밖 n공정 ⓘ」 가 선다(2026-11-24 사용자 답 — B/N 순위가 그 공정 없이 정해지는 자리). 앱 전체 회차가 같은 목록 칸을 읽어
-    `outside_calculation_mark`(풍선 차례는 공정 필터 선택지와 같은 확보율 탭 표시순서 — 세션 메모 `home_sort_memo` 의
-    `outside_order` 칸)로 짓고 `render_home_figures(bottleneck_mark=)` 로 넘긴다. n 은 공정 필터와 상관없이 조회기간 전체의 수이고,
-    그림이 아니라 제목 줄 글이라 Figure 캐시 키 · `HOME_FIGURE_SCHEMA_VERSION` 은 그대로다(`tests/test_home_page.py` 의
-    `bottleneck_title_row_carries_the_outside_calculation_mark`).
+    `outside_calculation_mark`(풍선 차례는 확보율 탭 표시순서 — `home_sort_memo` 의 `outside_order` 칸)로 짓고
+    `render_home_figures(bottleneck_mark=)` 로 넘긴다. n 은 조회기간 전체의 수이고, 제목 줄 글이라 Figure 캐시 키는 그대로다.
+  - 「Capa LOB 현황」 제목 줄 끝은 HOME 요약 엑셀 단추 하나다 — 표는 그림 묶음과 같은 프레임 함수(`lob_tables` 등, 회차 안 한 번)로
+    짓고 통은 `home_summary_workbook`, 조건 키로 세션에 기억한다(`HOME_SUMMARY_SHEET_MEMO_KEY` — 「HOME 설정」 팝업 회차는 짓지 않음).
   - 카드는 HOME 에서 늘 서고(2026-11-02 — 전에는 `Main` 탭에서만) 계산이 `BOOTSTRAP_ERRORS` 로 멈춘 회차에도 그린 뒤
     멈춘다 — 오류문이 시키는 `EDP 포함` 켜기·`GAP` 끄기를 그 자리에서 한다(2026-10-22, `test_home_page.py` 의
     `stopped_home`). 그 회차의 「HOME 설정」 상자는 잠긴 채 같은 자리에 서고(팝업 본문이 계산 결과를 쓴다) 열려 있던
@@ -2101,8 +2101,8 @@
   세운 원본)은 제외 알림에 딸린 표(`state_alerts.alert_table`)도 쓴다.
 - `src/capa_simulation/components/plan_comparison_dumbbell.py` — 두 시나리오의 기간 계획 물량 차이를 분류별 덤벨로
   그린다. 한쪽에만 있는 분류는 다른 쪽을 0 으로 보고 연결선은 `DELTA_*` 다.
-  - 그림은 `build_plan_comparison_dumbbell` 이 만들고 `render_plan_comparison_dumbbell` 은 받은 그림만 그린다(HOME 은
-    계획 세부수량 Figure 묶음에 함께 캐시한다).
+  - 줄은 `plan_comparison_rows`(HOME 요약 엑셀 「시나리오 비교」 시트도 쓴다), 그림은 `plan_comparison_figure` 이고
+    `render_plan_comparison_dumbbell` 은 받은 그림만 그린다(HOME 은 계획 세부수량 Figure 묶음에 함께 캐시한다).
   - 분류에 `CUSTOM` 이 있으면 줄 이름의 제품 자리에 녹인다(`product_parts.part_merged_columns` — 「제품 (부품) · Stack」).
 - `src/capa_simulation/components/source_quality.py` — 활성 시나리오 원천 78컬럼의 결측률·카디널리티 표다.
   `load_source_profile` 의 값만 써 새 조인이 없고 등급을 글자로도 적는다. 결측률 막대는 `percent_progress_column`(8장 「표의 % 칸」).

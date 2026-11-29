@@ -411,13 +411,13 @@
     (`load_scenario_snapshot_for_activation`), 그 밖에는 깊은 사본(`_private_copy`)을 넘긴다(5장 20). 목록은 캐시하지
     않고, 무효화는 DB 를 바꾼 호출부의 `clear_*_cache()` 다(5장).
   - 표 저장 위치는 4장·`docs/data_model.md` 다. `compare_legacy_results.py` 의 대조 기준은 리비전 1 이다.
-- `src/capa_simulation/home_state.py` — HOME 토글 일곱 개의 세션 키와 불변 기본값, HOME 팝업 열림 칸 하나
-  (`HOME_DIALOG_KEY` — `home_open_dialog`, 「HOME 설정」 · 공정 필터 · 주요공정 히트맵 셋이 같이 쓴다 — 값 `settings` ·
-  `process_filter` · `key_process`, HOME 팝업 호스트 key `HOME_DIALOG_HOST_KEY` 는 `home_dialog_host`)·안쪽 탭 key·라벨을 UI·저장소
-  import 없이 선언한다. 페이지 스크립트는 import 할
-  수 없어 팝업 상수도 여기다(주요 Case 칩이 팝업을 `비교 · 주요 Case` 탭으로 연다). 안쪽 탭은 다섯(`HOME_SETTINGS_TAB_LABELS`)이고
-  앞 넷(`HOME_PREFERENCE_TABS`)이 Preference 편집기 몫이다. HOME 정렬 메모 칸 이름(`HOME_SORT_MEMO_KEY` — `home_sort_memo`, 3장
-  `home.py`)도 같은 까닭으로 여기 두고 HOME 화면 · 시나리오를 바꾸는 자리(`scenario_activation._STALE_VALUE_KEYS`)가 함께 읽는다.
+- `src/capa_simulation/home_state.py` — HOME 토글 일곱 개의 세션 키 · 불변 기본값 · 카드 글(`HOME_TOGGLE_LABELS`),
+  HOME 팝업 열림 칸 하나(`HOME_DIALOG_KEY` — `home_open_dialog`, 「HOME 설정」 · 공정 필터 · 주요공정 히트맵
+  셋이 같이 쓴다 — 값 `settings` · `process_filter` · `key_process`, 호스트 key `HOME_DIALOG_HOST_KEY`)·안쪽
+  탭 key·라벨을 UI·저장소 import 없이 선언한다. 페이지 스크립트는 import 할 수 없어 팝업 상수도 여기다(주요 Case 칩이 팝업을
+  `비교 · 주요 Case` 탭으로 연다). 안쪽 탭은 다섯(`HOME_SETTINGS_TAB_LABELS`)이고 앞 넷(`HOME_PREFERENCE_TABS`)이 Preference
+  편집기 몫이다. 정렬 메모 칸(`HOME_SORT_MEMO_KEY`, 3장 `home.py` — 시나리오를 바꾸는 자리
+  `scenario_activation._STALE_VALUE_KEYS` 도 읽는다)과 요약 엑셀 칸(`HOME_SUMMARY_SHEET_MEMO_KEY`)도 같은 까닭으로 여기다.
 - `src/capa_simulation/shared_process.py` — 화면 사이 공용 공정 값(2026-11-08 답 P1 · P2 — 공정 공유 1차)의 값과 규칙 한 곳.
   세션 동안만 살고 DB · 리비전 · 공용 프로필에 쓰지 않으며 원본 공정명이다. 화면은 공개 함수만 부르고 세션 칸은 이 모듈 밖에서
   만지지 않는다(5장 38, 그물 `tests/test_shared_process.py`). HOME 은 보내기만(`publish_from_home`), 하나 고름 화면은 받고

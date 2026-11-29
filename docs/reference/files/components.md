@@ -1335,13 +1335,13 @@
   `table_heading_row` 는 `download_menu_key(CSV key)`) 안에 CSV 단추 → 내용 폭 엑셀 칸, CSV 가 없으면 메뉴 없이 엑셀 칸만 —
   2026-11-10 답 Q2-7, 설비 마스터 「선택 ▾」 과 같은 꼴. 안의 단추는 `on_click="ignore"` 라 눌러도 메뉴가 열린 채 초점이 남고
   Esc 로 닫힌다. 시트를 나중에 짓는 화면은 돌려받은 칸에 `render_sheet_download`. 공정 Capa 상세 표 도구 줄 · 산출 결과
-  대당 Capa · 소요대수 제목 줄(`table_heading_row(sheet=)`) · 가용설비 Static 대비 일정 시트(전환 줄 끝) · 호기 목록(목록 아래)이 쓰고, `tests/test_table_toolbar.py` 가 엑셀 단추를 다른 자리에서
+  대당 Capa · 소요대수 제목 줄(`table_heading_row(sheet=)`) · 가용설비 Static 대비 일정 시트(전환 줄 끝) · 호기 목록(목록 아래) ·
+  HOME 「Capa LOB 현황」 제목 줄 끝(CSV 없이)이 쓰고, `tests/test_table_toolbar.py` 가 엑셀 단추를 다른 자리에서
   부르지 않는지 · 쌍의 꼴을 본다. 줄에 선 메뉴(CSV 가 없으면 엑셀 칸)의 높이는 네 자리 모두 28px 하나다(2026-11-11 남은 물음
   보드 C9 — 「구획」 칩 · 「조회 결과 · 표시」 전환 단추와 같은 높이, 메뉴 안 단추는 기본 높이): 메뉴 key 는 접두어
-  `DOWNLOAD_MENU_KEY_PREFIX`(「download_menu_」 — `download_menu_key` 가 붙이고, 아니면 `render_download_pair` 가 거절)로
+  `DOWNLOAD_MENU_KEY_PREFIX`(「download_menu_」 — 아니면 `render_download_pair` 가 거절)로
   시작하고 CSV 가 없을 때의 엑셀 칸도 그 key 를 받으며, 높이 서식 `DOWNLOAD_MENU_STYLE` 은 `app.py` 가 매 회차 보내는 앱 전체
-  서식 `st.html` 에 한 번 싣는다 — 부르는 자리마다 스타일만 든 `st.html` 을 두면 이벤트 칸에 서서 공정 Capa 상세 본문
-  프래그먼트의 이벤트 칸 수가 바뀐다). 표 제목 줄(`table_heading_row`)은 곁에 맨 CSV 단추(35px) · 「내려받기 ▾」 메뉴(28px) ·
+  서식 `st.html` 에 한 번 싣는다(자리마다 두면 본문 프래그먼트의 이벤트 칸 수가 바뀐다)). 표 제목 줄(`table_heading_row`)은 곁에 맨 CSV 단추(35px) · 「내려받기 ▾」 메뉴(28px) ·
   「표시 범위」 칸 무엇이 서든 35px 높이다 — 줄 key 는 `table_heading_row_key(CSV key)`(접두어 `TABLE_HEADING_ROW_KEY_PREFIX`
   「table_heading_row_」 — 메뉴 접두어를 품지 않는다)이고 `min-height` 서식 `TABLE_HEADING_ROW_STYLE` 을 같은 앱 전체 서식에
   한 번 싣는다(2026-11-11 다음 배포 물음 보드 C9 뒤 (나) — 산출 결과 탭을 오가거나 소요대수 「상세」 를 켜고 끌 때 표 윗선이
@@ -2788,22 +2788,19 @@
     경계에서 잘린다. 머리글 띠 도형은 `plotly_layout.table_header_band` 하나다. 부품(`CUSTOM`)은 칸이 아니라 제품 칸 글
     (`part_merged_columns` 이름표)이고 띠 · 굵은 선도 이름표 단위다 — 제품 칸 줄임은 부품을 남기는 `_fit_part_label` 이고,
     부품 이름표만 잰 글꼴 폭(`home_figure_common._table_label_width_units` — 이 환경 Chrome 이 그리는 글꼴 셋의 가장 넓은 폭)으로
-    맞춘다(반각 0.6 은 대문자 · 밑줄 이름표를 좁게 잡아 기본 폭 제품 칸 경계에서 잘렸다). 접힌 이름은 지금 모형 그대로다.
-    가른 부품이 있어도 제품 칸을 넓히지 않는다 — 네 구획이 구분 컬럼 하나(`DASHBOARD_LABEL_COLUMN_WIDTH_PX`)를 같이 써서
-    제품 칸을 넓히면 네 구획 이름 칸이 함께 넓어지고 오른쪽 달 칸이 그만큼 덜 보인다. 그래서 분류 칸 그림은 폭을 싣지 않고
-    기본 보기 견본도 「… (DEMO_CUSTOM_A)」(온전한 이름은 풍선)다(2026-11-24 그림 보드 4 답 q7-shared-col (나) — 보드 3
+    맞춘다. 접힌 이름은 지금 모형 그대로다. 가른 부품이 있어도 제품 칸을 넓히지 않는다 — 네 구획이 구분 컬럼 하나
+    (`DASHBOARD_LABEL_COLUMN_WIDTH_PX`)를 같이 쓴다. 그래서 분류 칸 그림은 폭을 싣지 않고 기본 보기 견본도 「… (DEMO_CUSTOM_A)」(온전한 이름은 풍선)다(2026-11-24 그림 보드 4 답 q7-shared-col (나) — 보드 3
     q7-narrow-label (다) 의 넓힘을 걷음).
   - 구획 간격은 두 값이다(2026-11-02 사용자 요청) — 제목 글줄 → 시트 `tokens.SECTION_TITLE_SHEET_GAP_PX`, 앞 시트 →
     다음 제목 글줄 `tokens.SECTION_GAP_PX`. 계획 세부수량 · 주요공정 · 상세 B/N 제목 줄과 월 칸 짝 빈 줄은 띠
     (`home_dimensions.DASHBOARD_TITLE_BAND_PX` = 구획 사이 + 제목 글줄 `DASHBOARD_TITLE_LINE_PX` + 제목→시트, 위 · 아래 안쪽
     여백)이고 두 캔버스 gap 은 0 이다. `Capa LOB 현황` 은 글줄 높이 줄 + 상자 gap(`DASHBOARD_PANEL_TITLE_GAP_PX` = 제목→시트
     − 스크롤바, 지금 0) + 라벨 캔버스 위 여백(스크롤바 높이)이라 제목→시트는 스크롤바보다 좁힐 수 없다. 제목 줄 문단(`p`)은
-    `dashboard_title_row_style` 이 flex 로 둬 본문 글줄을 걷는다(안 걷으면 글 아래가 4.4px 더 빈다). 「적용하지 못한 달」
-    은 제목 줄 밑에 서지 않는다(상태 알림 `HM-04` — `home_preference.render_lob_title_row`). 그림 여백은 그대로라
-    `HOME_FIGURE_SCHEMA_VERSION` 은 올리지 않았다(`tests/test_home_page.py` 의 간격 시험).
+    `dashboard_title_row_style` 이 flex 로 둬 본문 글줄을 걷는다. 「적용하지 못한 달」 은 제목 줄 밑에 서지 않고(상태 알림
+    `HM-04`) 그 줄 끝은 범례 · HOME 요약 엑셀 단추다(`home_preference.render_lob_title_row`).
   - 제목 줄 끝 표지(`render_section_title_row(mark=)` — 「상세 B/N 공정」 의 「계산 밖 n공정 ⓘ」)는 그 줄의 자식이라 두 캔버스의 짝 차례 ·
-    띠 높이가 그대로다. `dashboard_title_row_style` 이 표지 칸을 내용 폭에 묶고(`flex: none` — 구분 칸의 `min-width:0` 이 ⓘ 를 글 밑으로
-    떨어뜨리지 않게) 글을 한 줄로 두며 캡션 문단 여백을 0 으로 걷어 제목과 눈높이를 맞춘다 — 모자라면 말줄임은 제목 쪽이다. 구분 칸 260px
+    띠 높이가 그대로다. `dashboard_title_row_style` 이 표지 칸을 내용 폭에 묶고(`flex: none`) 글을 한 줄로 두며 캡션 문단 여백을
+    0 으로 걷어 제목과 눈높이를 맞춘다 — 모자라면 말줄임은 제목 쪽이다. 구분 칸 260px
     에서 「계산 밖 12공정 ⓘ」 까지 제목 말줄임 없이 든다(2026-11-24 합성 사본 브라우저 실측).
 - `src/capa_simulation/components/formula_text.py` — 화면 식 글(「a ÷ b = c」)이 **적힌 수로 다시 셈해도 결과와 맞게** 인수
   글자와 등호를 고르는 순수 도우미(8장 「화면 숫자는 검산되어야 한다」). 길이 둘이고 화면마다 지금 쓰는 길을 지킨다 —
@@ -2890,11 +2887,10 @@
   (`render_hierarchical_monthly_table`)에 넘긴 것과 같은 인자(거른 표 · 분류 열 · 열 이름 · 소수 자리 · 표시명)로 칸을 옮긴다 —
   분류 칸 글은 공개 내보내기(`build_hierarchical_monthly_export` — 반복 접두 생략)에 표시명을 입힌 표를 넘겨 얻고, 월 칸은
   화면 글(`,.nf` · `.n%`)이 적는 값의 숫자 셀 + 같은 글로 보이는 숫자 꼴(0 · 빈 값은 빈 칸), 서식은 밝은 테마 토큰(머리 띠 ·
-  최상위 묶음 줄무늬 · 묶음 경계선은 바뀐 열부터 · 분기 · 분류와 달 사이 · 바깥은 굵은 선, 판정 칠 없음 — 화면에도 없다),
-  열 너비는 화면 px, 머리 줄 · 분류 열 고정. 칸 서식은 시트마다 한 번 지어 돌려쓴다(2,660행 × 21칸 합성 표 약 0.3초 — 샘플
+  최상위 묶음 줄무늬 · 굵은 경계선, 판정 칠 없음), 열 너비는 화면 px, 머리 줄 · 분류 열 고정. 칸 서식은 시트마다 한 번 지어 돌려쓴다(2,660행 × 21칸 합성 표 약 0.3초 — 샘플
   관측). Streamlit 을 import 하지 않는다(`tests/test_monthly_table_workbook.py` 가 화면 표의 Figure 인자와 견준다).
 - `src/capa_simulation/components/sheet_download.py` — 「시트 엑셀」 의 화면 쪽 공용 몫: 통을 조건 키로 세션 칸에 몇 벌
-  기억하고(`remembered_bytes` — 공정 Capa 상세 `remembered_sheet` · 산출 결과 시트 · 산출 결과 CSV 가 같이 쓴다, 칸 이름이 따로), 시트 맨
+  기억하고(`remembered_bytes` — 시트 엑셀 쓰는 화면 · 산출 결과 CSV 가 같이 쓴다, 칸 이름이 따로), 시트 맨
   위 시나리오(머리 띠 위 줄 `header_lines`) · 조회기간 · 공정 거름 글을 짓는다(세션만 읽는다).
 - `src/capa_simulation/components/process_capa_workbook.py` — `공정 Capa 상세` 「시트 엑셀」. 결합 캔버스의 행 모델을 칸
   하나하나 엑셀 칸으로 옮긴다(행 모델 → 시트 한 장 `month_rows_sheet` 는 같은 월 시트 엔진을 쓰는 Static 대비 일정 시트 엑셀도 쓴다 —
@@ -2903,6 +2899,10 @@
   보이는 글이 화면과 같다), 두 줄 칸(엔진 `Cell.sub` — 공정 Capa 상세 다섯 구획에는 없다)은 딸린 줄 「└ 둘째 줄」, ④ ·
   ⑤ 는 글(`track_texts` — ⑤ 「└ 모듈명」 줄은 한 칸 들임), 둘째 시트는 호기 CSV 표다(④ 보기로 거르지 않는다).
   Streamlit 을 import 하지 않는다(`tests/test_process_capa_workbook.py` 가 그림 칸 글 · 색과 견준다).
+- `src/capa_simulation/components/home_summary_workbook.py` — HOME 요약 엑셀. 페이지가 그림 묶음과 같은 프레임
+  함수로 지은 표(`LobTables` · `PlanDetailTables` 등)를 구획마다 시트로 편다 — 칸 값은 그림과 같은 글 함수(`lob_table_texts` ·
+  `plan_detail_month_cells` · 풍선 글)를 `screen_number` 로 되읽은 숫자, GAP 이면 `시나리오 비교`(`plan_comparison_rows`). 차트
+  자리는 `LobChartRows`. Streamlit 을 import 하지 않는다.
 - `src/capa_simulation/components/process_capa_view.py` — `공정 Capa 상세` 의 「본문 프래그먼트」
   (`render_process_detail_view`)와 KPI·정리 줄. `ProcessDetailView` 하나를 받아 지금 보는 달에 닿는 것만 그린다. 표 도구 줄
   오른쪽 끝에 호기 CSV(`ProcessDetailView.units_csv`, 설비 일정이 설 때만)와 「시트 엑셀」(늘)이 서고, 정리 줄은 값 표지와 필요 단축 일정
