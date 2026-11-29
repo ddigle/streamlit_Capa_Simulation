@@ -1,5 +1,12 @@
 # TODO 1장 · 2장 · 4장 — 구현 사항
 
+- ~~**다음 배포 빌드 전 — 사외: 배포 커밋의 Windows CI 조각 실패 이름을 본다**~~ — 2026-11-29 닫음: 빨간 조각이 실패 시험 이름 · 까닭 첫 줄을 공개 check-run
+  주석으로 남긴다(`scripts/ci_failure_annotations.py` — 2026-11-28 `d02be3fb`). 그 판 주석의 실패는 조각 6 의 부대공정 판 ZIP 고정 해시 하나였다 — zipfile 이 장의
+  만든 OS 칸을 Windows 에서 0 으로 채워 같은 장도 해시가 갈렸고, 묶개가 3(운영 이미지 Linux 와 같은 값)으로 고정한다(`d747784e` — 그 판 Windows 1 ~ 8 초록). 1.0 판의 러너 전용 10건
+  (`ERROR ::::Documents and Settings`)은 2026-11-27 `f37d18eb` · `62e1d38c` 판부터 조각 2 · 4 · 8 이 초록이고 주석에도 없다. 옛 글은 git 이력에 있다.
+- ~~**Windows CI — 두 판 초록이면 `continue-on-error` 를 걷는다**~~ — 2026-11-29 닫음(2026-11-05 남은 결정 보드 r7 (가)): 2026-11-27 `f37d18eb` · `62e1d38c` 두 판이
+  Windows 1 ~ 8 초록이었다. 그 뒤 두 판(`9f608019` · `d02be3fb`)의 조각 6 빨강은 제품 결함(위 줄)이었는데 판 결론이 초록이라 묻혔다 — `windows-pytest` 의
+  `continue-on-error` 를 걷어 빨가면 판도 빨갛다(후보 판정 `verify-result` 는 Linux 조각 그대로). 계약은 `tests/test_ci_workflow.py`. 옛 글은 git 이력에 있다.
 - ~~**WSL 에서 병행 작업 폴더를 어디에 둘지 정한다**(2026-10-13 결정의 남은 하나)~~ — 2026-11-26 닫음: 2026-11-13 확인 보드 답 6 (가) — 저장소 밖
   일반 클론(결정 기록 「운영·배포」 2026-11-13 「배포 뒤 다섯 일 확인 보드 답」 — 그때는 `HANDOFF.md` 에만 적었다). 규칙은
   `docs/rules/14-parallel-development.md` 14-1 에 적었다(`scripts/new_worktree.ps1` 은 Windows(PowerShell) 시절 도구로 남긴다). 옛 글은 git 이력에 있다.

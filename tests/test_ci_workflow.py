@@ -1,11 +1,12 @@
 # Purpose: Actions 작업의 시험 조각 · 판정 · Windows 작업의 설치가 약속대로인지 검사한다.
 
-"""`.github/workflows/ci.yml` 의 작업 계약(2026-11-01 사용자 결정 A7 「추가 · 처음엔 막지 않음」).
+"""`.github/workflows/ci.yml` 의 작업 계약(사용자 결정 A7 「추가」 · 남은 결정 보드 r7).
 
 사내는 Windows 에서 4관문을 돈다. 사외 CI 가 Linux 뿐이라 Windows 에서만 깨지는 시험(경로
 구분자 · 명령줄 길이 · 권한 비트 — 사내 리뷰 202610271800 발견 2 의 16개)이 리뷰 한 바퀴 뒤에야
-보였다. 그래서 둘째 작업이 Windows 에서 pytest 를 돌리되 작업 단위 `continue-on-error` 로
-워크플로를 막지 않고, 설치는 Linux 작업과 같은 줄이어야 Windows 차이와 설치 차이를 가를 수 있다.
+보였다. 그래서 둘째 작업이 Windows 에서 pytest 를 돌리고 빨가면 판 결론도 빨갛다(`continue-on-error`
+없음 — 두면 Windows 에서만 깨진 결함이 초록 판에 묻힌다). 설치는 Linux 작업과 같은 줄이어야 Windows
+차이와 설치 차이를 가를 수 있다.
 
 시험은 두 작업 모두 같은 수의 조각으로 나눈다(`scripts/run_test_shard.py`). 한 러너로는 시간 안에
 끝나지 못해 초록도 빨강도 나오지 않았다 — 끝나지 못한 판이 Windows 실패를 사내까지 보냈다.
@@ -36,8 +37,8 @@ SHARD_RUN = (
 ANNOTATION_STEP = "실패 시험 주석"
 ANNOTATION_RUN = f"uv run --no-sync python scripts/ci_failure_annotations.py {JUNIT_FILE}"
 WINDOWS_TEST_STEPS = [
-    "테스트 (Windows — 막지 않음)",
-    "테스트 (Windows — 막지 않음 · 임시 폴더 따로)",
+    "테스트 (Windows)",
+    "테스트 (Windows — 임시 폴더 따로)",
 ]
 SAME_DRIVE_TEMP = {name: "${{ runner.temp }}" for name in ("TMPDIR", "TEMP", "TMP")}
 TEST_STEPS = {LINUX_JOB: ["4/4 테스트"], WINDOWS_JOB: WINDOWS_TEST_STEPS}
@@ -142,15 +143,15 @@ def _steps_guarded_to_the_first_shard(block: list[str]) -> list[str]:
     return named
 
 
-def test_the_workflow_has_a_windows_pytest_job_that_does_not_block() -> None:
+def test_the_workflow_has_a_windows_pytest_job_whose_red_reddens_the_run() -> None:
     jobs = _jobs()
     assert set(jobs) == {LINUX_JOB, WINDOWS_JOB, VERDICT_JOB}
 
     linux, windows = _job_keys(jobs[LINUX_JOB]), _job_keys(jobs[WINDOWS_JOB])
     assert windows["runs-on"] == "windows-latest"
-    # 작업 단위 — 단계 단위면 실패가 초록 단계로 묻힌다. Linux 작업은 그대로 판정이다.
-    assert windows["continue-on-error"] == "true"
-    assert "continue-on-error" not in linux
+    # 작업 단위든 단계 단위든 두지 않는다 — 두면 Windows 조각이 빨개도 판은 초록이다.
+    for name in (WINDOWS_JOB, LINUX_JOB):
+        assert not [line for line in jobs[name] if "continue-on-error" in line], name
     # Windows 러너는 같은 시험이 더 느리다.
     assert int(windows["timeout-minutes"]) >= int(linux["timeout-minutes"])
     # 사외 저장소에서만 — 배포 세트에 실려 사내 GitHub 에서 돌면 지울 수 없는 빨간 X 가 남는다.

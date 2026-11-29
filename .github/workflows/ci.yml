@@ -1,5 +1,5 @@
 # 검증 4종을 PR 과 main 에서 돌린다. 개발 PC 의 네 명령과 같은 순서·같은 도구다. 둘째 작업
-# `windows-pytest` 는 사내와 같은 Windows 에서 pytest 만 돌리고 막지 않는다(아래 그 작업 머리).
+# `windows-pytest` 는 사내와 같은 Windows 에서 pytest 만 돌린다 — 빨가면 판도 빨갛다(아래 그 작업 머리).
 #
 # **시험은 두 작업 모두 8 조각으로 나눠 돈다.** 시험이 15,000 건을 넘어(2026-11) 러너 한 대로는 제한
 # 시간 안에 끝나지 못했고, 끝나지 못하면 초록도 빨강도 없다 — 2026-10-25 뒤로 그렇게 멈춰 있었다.
@@ -118,8 +118,8 @@ jobs:
             echo "## 조각 ${{ matrix.shard }}/${{ strategy.job-total }} 에서 멈췄습니다 — 위 단계 중 빨간 것을 엽니다" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  # 조각이 여럿이라도 판정은 한 줄이다. 조각이 빨갛거나 끊겼으면 이 작업도 빨갛다. 막지 않는
-  # `windows-pytest` 는 기다리지 않는다.
+  # 조각이 여럿이라도 판정은 한 줄이다. 조각이 빨갛거나 끊겼으면 이 작업도 빨갛다. `windows-pytest` 는
+  # 기다리지 않는다 — 조각이 느려(상한 120분) 후보 판정을 늦추고, 그 작업이 빨가면 판 결론이 따로 빨개진다.
   #
   # **`always()` 를 쓰지 않는다.** 판이 취소돼도 참이라, 밀려 취소된 판의 판정이 빨갛게 끝나고 같은
   # 커밋에 빨강과 초록이 함께 남는다. `cancelled()` 는 조각 하나의 결과가 아니라 판 전체의 취소만
@@ -140,11 +140,11 @@ jobs:
             exit 1
           fi
 
-  # **Windows 에서도 pytest 를 돌린다 — 막지 않는다**(2026-11-01 사용자 결정 A7). 사내는 Windows 에서 4관문을
+  # **Windows 에서도 pytest 를 돌린다**(사용자 결정 A7 · 남은 결정 보드 r7). 사내는 Windows 에서 4관문을
   # 도는데 사외 CI 가 Linux 뿐이라, 경로 구분자 · 명령줄 길이 · 권한 비트처럼 Windows 에서만 깨지는 시험이 사내
-  # 리뷰 한 바퀴 뒤에야 보였다(리뷰 202610271800 발견 2 — 16개). 처음에는 DuckDB 잠금 · 임시 경로 같은 차이가
-  # 더 보일 수 있어 **작업 단위 `continue-on-error`** 로 둔다 — 이 작업이 빨개도 워크플로는 초록이고 위
-  # `verify-result` 가 판정이다. 두어 판 본 뒤 굳힐 때 그 한 줄을 뺀다.
+  # 리뷰 한 바퀴 뒤에야 보였다(리뷰 202610271800 발견 2 — 16개). `continue-on-error` 를 두지 않는다 — 이 작업이
+  # 빨가면 판 결론도 빨갛다(작업 결론만 빨갛고 판이 초록이면 Windows 에서만 깨진 제품 결함이 초록 판에 묻힌다).
+  # 후보 판정 `verify-result` 는 위 Linux 조각만 모은다.
   #
   # 설치는 위 작업과 **같은 세 줄**이다(`setup-uv` · `uv python install 3.10.11` · `uv sync --frozen`) — 다른
   # 길로 깔면 Windows 차이와 설치 차이를 가를 수 없다(`tests/test_ci_workflow.py` 가 두 작업의 그 줄을 견준다).
@@ -154,7 +154,6 @@ jobs:
   windows-pytest:
     if: github.repository == 'ddigle/streamlit_Capa_Simulation'
     runs-on: windows-latest
-    continue-on-error: true
     # 조각 하나의 상한이다. Windows 러너는 같은 시험이 Linux 보다 느리다(파일 열기 · 프로세스 띄우기).
     timeout-minutes: 120
     strategy:
@@ -186,7 +185,7 @@ jobs:
       # 뽑아 연다(WinError 5 — `ERROR ::::Documents and Settings`, 모듈 점검 · 모듈 시험 러너 · 조각 실행기 시험 넷).
       # 파이썬 tempfile 은 TMPDIR · TEMP · TMP 차례로 보므로 셋을 같이 준다. `runner` 문맥은 작업 단위 `env` 에서
       # 쓸 수 없어 단계 `env` 에 둔다. 사내는 모듈 뿌리가 저장소 안이라 닿지 않아 도구는 그대로다.
-      - name: 테스트 (Windows — 막지 않음)
+      - name: 테스트 (Windows)
         if: matrix.shard != 1
         env:
           PYTHONIOENCODING: utf-8
@@ -198,7 +197,7 @@ jobs:
       # 조각 1 만 `--basetemp-root` 를 준다 — 사내 「넷 동시 줄」 과 같은 꼴(보존 정책 failed · 통과한 시험의
       # 임시 파일은 바로 지움)이 Windows 에서 도는지를 사내보다 먼저 본다. 나머지 조각은 기본 보존 그대로라
       # 같은 시험의 두 꼴을 견줄 수 있다.
-      - name: 테스트 (Windows — 막지 않음 · 임시 폴더 따로)
+      - name: 테스트 (Windows — 임시 폴더 따로)
         if: matrix.shard == 1
         env:
           PYTHONIOENCODING: utf-8
@@ -208,7 +207,7 @@ jobs:
         run: uv run --no-sync python scripts/run_test_shard.py --shard ${{ matrix.shard }} --of ${{ strategy.job-total }} --junitxml ${{ runner.temp }}/junit-shard.xml --basetemp-root ${{ runner.temp }}/capa-basetemp
 
       # 위 작업과 같은 까닭 — 로그는 저장소 관리자 권한이라 세션이 못 읽어 실패 이름을 공개 주석으로 남긴다. 시험 두 단계가 같은
-      # 파일에 쓰고(그중 한 단계만 돈다) 주석은 막지 않는 작업의 결론도 바꾸지 않는다.
+      # 파일에 쓰고(그중 한 단계만 돈다) 주석은 작업의 결론을 바꾸지 않는다.
       - name: 실패 시험 주석
         if: failure()
         run: uv run --no-sync python scripts/ci_failure_annotations.py ${{ runner.temp }}/junit-shard.xml
@@ -219,5 +218,5 @@ jobs:
           if ("${{ job.status }}" -eq "success") {
             "## Windows 조각 ${{ matrix.shard }}/${{ strategy.job-total }} 통과" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           } else {
-            "## Windows 조각 ${{ matrix.shard }}/${{ strategy.job-total }} 에서 멈췄습니다 — 막지 않는 작업이라 병합 판정은 verify-result 입니다" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            "## Windows 조각 ${{ matrix.shard }}/${{ strategy.job-total }} 에서 멈췄습니다 — 위 단계 중 빨간 것을 엽니다" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           }

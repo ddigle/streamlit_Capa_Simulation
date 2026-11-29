@@ -101,9 +101,8 @@ Windows(PowerShell):
   `tests/test_explicit_text_encoding.py` 가 `app.py` · `capa_server.py` · `app_pages/` · `src/` · `scripts/` · `tests/` 를 AST 로
   훑는다 — 일부러 뺀 자리는 그 파일의 `ALLOWED` 에 까닭과 함께 두고, 자리가 사라지면 실패한다. ruff `PLW1514` 는 preview 이고
   `(폴더 / 이름).read_text()` · 자식 프로세스를 보지 못해 이 그물이 대신한다. 사외 CI 의 둘째 작업
-  `windows-pytest`(`windows-latest` · Linux 작업과 같은 설치 · pytest 만)가 이 열한 가지를 사내보다 먼저 보인다 — 작업 단위
-  `continue-on-error` 라 빨개도 워크플로는 초록이고 판정은 Linux 조각을 모은 `verify-result` 다(2026-11-01 사용자 결정 A7 「처음엔 막지 않음」 — 두어
-  판 본 뒤 굳힐지 다시 묻는다). 시험은 두 작업 모두 같은 수의 조각으로 돈다(`scripts/run_test_shard.py`) — 러너 한 대로는 시간 안에 끝나지
+  `windows-pytest`(`windows-latest` · Linux 작업과 같은 설치 · pytest 만)가 이 열한 가지를 사내보다 먼저 보인다 — 빨가면 판 결론도
+  빨갛고(`continue-on-error` 없음 — 남은 결정 보드 r7), 후보 판정은 Linux 조각을 모은 `verify-result` 다(실패 이름은 아래 CI 실패 주석). 시험은 두 작업 모두 같은 수의 조각으로 돈다(`scripts/run_test_shard.py`) — 러너 한 대로는 시간 안에 끝나지
   못해 2026-10-25 뒤로 초록도 빨강도 나오지 않았다. 같은 번호 조각은 두 OS 에서 같은 파일이다. 판정은 밀려 취소된 판에서 빠지고(`!cancelled()` — `always()` 면 같은 커밋에 빨강과 초록이 함께 남는다) 조각이 끊기면 빨강이다 — 시험 단계 상한을 작업 상한보다 낮게 두어 시간 초과가 취소와 섞이지 않는다. 그 칸이 빨가면 이 열한 가지부터 본다. 러너 로캘은 영어라
   사내 한국어 로캘(cp949 · 한글 오류 글)은 흉내 내지 못한다. 계약은 `tests/test_ci_workflow.py` · `tests/test_run_test_shard.py`.
 - 시험은 체크아웃의 로컬 표시순서 시드(`data/input/RQ_DISPLAY_ORDER.csv` — 사외 본 체크아웃에는 검수용 견본이, 사내 PC 에는 그 PC 의 프로필이 있을 수 있다)를 읽지 않는다 — `tests/conftest.py` 가 import 때 `builtin_seed.LOCAL_DISPLAY_ORDER_CSV_PATH` 를 없는 자리로 돌려 모든 시험이 Git 의 내장 시드(`config/bootstrap_display_order.json`)로 돈다. 로컬 시드를 보는 시험은 제 `monkeypatch` 로 다시 돌리고, 시험이 띄우는 하위 프로세스에는 이 돌림이 닿지 않는다(그물 `tests/test_local_display_order_seed.py`).

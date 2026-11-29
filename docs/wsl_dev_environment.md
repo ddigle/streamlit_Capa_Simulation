@@ -10,7 +10,7 @@
 **앱 코드에는 OS 분기가 없다.** 데이터 경로는 `settings.PROJECT_ROOT` 하나에서 나오고, 앱 코드는 런타임에 밖으로 묻지 않으며(글꼴은
 `static/fonts/` 에서 앱이 보낸다, 사용 통계는 `.streamlit/config.toml` 에서 꺼져 있다 — Streamlit 자신의 시작 배너 질의는 3장),
 CI(`.github/workflows/ci.yml`)가 `ubuntu-latest` · Python 3.10.11 · `uv sync --frozen` 으로 4관문을 늘 돌린다(시험은 8 조각, 같은 설치로 `windows-latest`
-에서 pytest 만 도는 둘째 작업은 막지 않는다 — `AGENTS.md` 2장). WSL 에서 걸리는 것은
+에서 pytest 만 도는 둘째 작업이 빨가면 판도 빨갛다 — `AGENTS.md` 2장). WSL 에서 걸리는 것은
 아래의 환경 준비·샌드박스 사정과 Windows 에서만 되는 도구 몇 개뿐이다.
 
 ## 1. 한 번만 하는 준비 — 사용자, WSL 일반 셸(Claude 밖 tmux 창)
@@ -199,15 +199,14 @@ Chrome 연동은 WSL 을 지원하지 않아(공식 문서) WSL Claude 는 메�
    ```bash
    R=$(git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##'); S=$(git rev-parse HEAD)
    curl -s "https://api.github.com/repos/$R/actions/runs?head_sha=$S&event=push" | .venv/bin/python -c "import json,sys; [print(r['id'], r['status'], r['conclusion']) for r in json.load(sys.stdin)['workflow_runs']]"
-   curl -s "https://api.github.com/repos/$R/actions/runs/<id>/jobs?per_page=100" | .venv/bin/python -c "import json,sys; [print(j['name'], j['status'], j['conclusion']) for j in json.load(sys.stdin)['jobs']]"
+   curl -s "https://api.github.com/repos/$R/actions/runs/<id>/jobs?per_page=100" | .venv/bin/python -c "import json,sys; [print(j['id'], j['name'], j['status'], j['conclusion']) for j in json.load(sys.stdin)['jobs']]"
    ```
 
-   첫 줄이 찍은 판 `id` 를 둘째 줄 `<id>` 에 넣는다. **판이 아니라 작업마다 본다** — `windows-pytest (k)` 는 작업 단위
-   `continue-on-error` 라 빨개도 판은 `success` 다(배포 `202611111500` 의 판이 그랬다 — 조각 5 · 6 · 7 이 `failure`). `status` 가
+   첫 줄이 찍은 판 `id` 를 둘째 줄 `<id>` 에 넣는다. **판이 아니라 작업마다 본다** — 어느 조각이 빨간지는 작업 줄에만 있다. `status` 가
    `completed` 가 아니면(`queued` · `in_progress`) 기다렸다 다시 읽는다. `cancelled` 는 판정이 없다 — 그사이 `main` 에 올린 것이
    있는지 보고 사용자에게 알린다. 모든 작업이 `success` 면 다음 단계로 간다. `failure` 인 작업(`verify (k)` · `verify-result` ·
-   `windows-pytest (k)`)이 있으면 **서피스로 넘기기 전에** 사용자에게 작업 이름을 알린다 — 실패한 시험 이름은 사용자가 GitHub 웹
-   Actions 의 그 작업 로그에서 본다. 넘길지는 사용자가 정한다.
+   `windows-pytest (k)`)이 있으면 **서피스로 넘기기 전에** 사용자에게 작업 이름을 알린다 — 실패한 시험 이름 · 까닭 첫 줄은
+   그 작업의 공개 주석에 있다(`https://api.github.com/repos/$R/check-runs/<작업 id>/annotations` — 작업 id 는 둘째 줄이 맨 앞에 찍는 수). 넘길지는 사용자가 정한다.
 4. **서피스로 넘긴다** (WSL Claude, 샌드박스 밖 — 승인 한 번)
 
    ```bash

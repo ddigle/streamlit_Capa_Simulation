@@ -39,8 +39,8 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 0,
     },
     "docs/rules/02-runtime-and-verification.md": {
-        "날짜": 9,
-        "사용자 결정": 4,
+        "날짜": 8,
+        "사용자 결정": 3,
         "가지 이름": 0,
         "보드 답": 0,
     },
@@ -153,7 +153,7 @@ BASELINE: dict[str, dict[str, int]] = {
         "가지 이름": 0,
         "보드 답": 8,
     },
-    "docs/TODO.md": {"날짜": 693, "사용자 결정": 81, "가지 이름": 80, "보드 답": 86},
+    "docs/TODO.md": {"날짜": 681, "사용자 결정": 81, "가지 이름": 79, "보드 답": 86},
 }
 
 GROWN = (

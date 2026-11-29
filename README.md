@@ -500,7 +500,7 @@ Windows(PowerShell):
   (`AGENTS.md` 2장).
 - 사외 GitHub Actions(`.github/workflows/ci.yml`)는 Linux 에서 네 관문(`verify`)을, Windows 에서 pytest 만(`windows-pytest` —
   사내와 같은 OS)을 돌립니다. 시험은 두 작업 모두 8 조각이고(`scripts/run_test_shard.py` — 러너 한 대로는 제한 시간 안에 끝나지 못합니다),
-  Linux 조각을 모은 판정은 `verify-result` 한 칸입니다. Windows 작업은 **막지 않습니다**(`continue-on-error` — 빨개도 워크플로는 초록).
+  Linux 조각을 모은 판정은 `verify-result` 한 칸입니다. Windows 작업이 빨가면 판 결론도 빨갛습니다.
   Windows 에서만 깨지는 시험(경로 구분자·명령줄 길이·권한 비트)을 사내 리뷰 전에 보려는 것입니다(`AGENTS.md` 2장).
 
 ## 입력 데이터
