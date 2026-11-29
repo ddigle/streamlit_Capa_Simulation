@@ -293,10 +293,11 @@ def _owned_comparison_revision(
     return revision_id if owned else None
 
 
-# HOME 회차마다 같은 입력으로 다시 하던 정렬 · 과거 합치기의 결과(표시순서 준비 · 공정 선택지 차례 ·
-# 과거 열을 붙인 계획 세부수량)를 이 세션에 이름마다 두 벌까지 기억한다. 키는 그 결과를 정하는 입력
-# 전부(내용 토큰이 든 HOME 계산 키 · 토글 · 공용 프로필 version · 공정 목록)다 — 토글 하나를 오가는
-# 회차가 다시 만들지 않는다.
+# HOME 회차마다 같은 입력으로 다시 하던 정렬 · 과거 합치기의 결과(표시순서 준비 · 공정 선택지
+# 차례 · 과거 열을 붙인 계획 세부수량 · 도넛 색 칸 배정 · 비교와 맞춘 세부수량과 덤벨 줄 · 비교
+# 리비전 이름)를 이 세션에 이름마다 두 벌까지 기억한다. 키는 그 결과를 정하는 입력 전부(내용 토큰이
+# 든 HOME 계산 키 · 토글 · 공용 프로필 version · 공정 목록)다 — 토글 하나를 오가는 회차가 다시
+# 만들지 않는다.
 HOME_SORT_MEMO = SessionSlot(HOME_SORT_MEMO_KEY, dict, dict)
 HOME_SORT_MEMO_DEPTH = 2
 _Remembered = TypeVar("_Remembered")
@@ -1120,14 +1121,15 @@ def lob_tables() -> LobTables:
             # 색 칸은 화면에 보이는 기간의 EDP 포함 계산 구간 제품이 먼저, 과거 구간에만 있는 제품이
             # 그 뒤에서 받는다. 모든 도넛·단위·EDP·Past Data 토글이 같은 배정을 쓴다 — 같은 제품은
             # 어디서나 같은 색이다.
-            # 색 칸 배정은 (HOME 계산 키 · 과거 구간 판)이 정한다 — 세션 메모에서 꺼낸다(EDP ·
-            # 단위 · 선행 토글을 오가도 같은 배정이고, 엑셀 통만 다시 짓는 회차가 다시 세지 않는다).
+            # 색 칸 배정은 (HOME 계산 키 · EDP · 과거 구간 판)이 정한다 — 과거 조각이 빠지는 계산
+            # 달(`calculated_months`)이 EDP 를 뺀 계획에서 나온다. 세션 메모에서 꺼낸다(단위 · 선행
+            # 토글을 오가거나 엑셀 통만 다시 짓는 회차가 다시 세지 않는다).
             product_share_cells=build_product_share_cells(
                 product_volume,
                 product_share_basis,
                 _remembered(
                     "product_slots",
-                    (home_simulation_cache_key, past_profile.version),
+                    (home_simulation_cache_key, include_edp, past_profile.version),
                     partial(
                         assign_product_slots,
                         product_volume_with_edp,
@@ -1449,27 +1451,24 @@ def _summary_cautions() -> tuple[tuple[str, str], ...]:
     return tuple(cautions)
 
 
-def _comparison_revision_text(scenario_id: str, revision_id: str) -> str:
-    """조건 줄 「비교 리비전」 값 — 「시나리오 이름 · r3 · 리비전명」. 못 읽으면 리비전 id
-    그대로."""
-    try:
-        repository = get_scenario_repository(str(DUCKDB_PATH.resolve()))
-        scenario = next(
-            (item for item in repository.list_scenarios() if item.scenario_id == scenario_id),
-            None,
-        )
-        revision = next(
-            (
-                item
-                for item in repository.list_revisions(scenario_id)
-                if item.revision_id == revision_id
-            ),
-            None,
-        )
-    except BOOTSTRAP_ERRORS:
-        return revision_id
+def _comparison_revision_name(scenario_id: str, revision_id: str) -> str:
+    """조건 줄 「비교 리비전」 값 — 「시나리오 이름 · r3 · 리비전명」. 목록에 없으면 `LookupError`,
+    DB 를 못 읽으면 그 오류(`BOOTSTRAP_ERRORS`)를 올린다 — 부르는 쪽이 기억하지 않고 리비전 id 로
+    적는다."""
+    repository = get_scenario_repository(str(DUCKDB_PATH.resolve()))
+    scenario = next(
+        (item for item in repository.list_scenarios() if item.scenario_id == scenario_id), None
+    )
+    revision = next(
+        (
+            item
+            for item in repository.list_revisions(scenario_id)
+            if item.revision_id == revision_id
+        ),
+        None,
+    )
     if scenario is None or revision is None:
-        return revision_id
+        raise LookupError(revision_id)
     return f"{scenario.scenario_name} · {revision_label(revision)}"
 
 
@@ -1483,13 +1482,13 @@ def _home_summary_bytes(
     rows = list(heading)
     if applied_comparison_revision_id:
         # 이름은 비교 짝마다 세션 메모에 한 번 읽는다(DB 목록 둘 — 통을 지을 때마다 읽지 않는다).
+        # 못 읽으면 기억하지 않고 리비전 id 로 적는다(다음에 지을 때 다시 읽는다).
         pair = (str(comparison_scenario_id), applied_comparison_revision_id)
-        rows.append(
-            (
-                "비교 리비전",
-                _remembered("comparison_label", pair, partial(_comparison_revision_text, *pair)),
-            )
-        )
+        try:
+            name = _remembered("comparison_label", pair, partial(_comparison_revision_name, *pair))
+        except (LookupError, *BOOTSTRAP_ERRORS):
+            name = applied_comparison_revision_id
+        rows.append(("비교 리비전", name))
     rows.append(("만든 시각", f"{kst_clock(time.time(), '%Y-%m-%d %H:%M')} KST"))
     return home_summary_workbook(
         HomeSummaryRequest(

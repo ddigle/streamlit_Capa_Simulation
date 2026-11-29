@@ -231,7 +231,7 @@
     `stopped_home`). 그 회차의 「HOME 설정」 상자는 잠긴 채 같은 자리에 서고(팝업 본문이 계산 결과를 쓴다) 열려 있던
     팝업은 닫으며, 미지정 주요 Case 칩도 잠근다(`home_main_case_chips.stopped_chips`).
   - 얹기 규칙(EDP 제외 범위·확보율 보정 → 선행 `advance_load.py`·GAP 기준)은 6장, 판정 기준은 `securement_threshold.py`.
-    비교 대상 프로필은 바뀔 때만 쓴다(`test_comparison_profile_writeback.py`·`test_summary_recheck_paths.py`).
+    비교 대상 프로필은 바뀔 때만 쓴다(`test_comparison_profile_writeback.py`).
   - 세션의 비교 짝은 HOME 첫머리에서 **걷고**(`forget_unlisted_comparison` — 가리키는 시나리오가 보관·영구 삭제됐으면) 바로
     심는다(`seed_comparison_selection` — 걷었으면 같은 회차에 공용 프로필 값으로 선다). 비교 피커는 팝업을 연 회차에만 돌아 그 몫을 맡을 수 없다(전에는 숨은 HOME 본문 `Preference` 탭이
     매 회차 걷었다 — 2026-11-02 검토). 목록은 비교 대상 프로필과 같은 쓰기 세대의 캐시
@@ -243,8 +243,8 @@
     `home_state.HOME_SORT_MEMO_KEY`, 이름마다 두 벌)에 표시순서 준비(키 = HOME 계산 키의 표시순서 지문) · 공정 선택지 차례(공정
     이름들, 지문) · 「상세 B/N 공정」 표지 풍선의 계산 밖 공정 차례(계산 밖 공정 이름들, 지문) · 과거 열을 붙인 계획 세부수량(HOME
     계산 키 — 계산 토큰 · 기간 · 지문, EDP, 거래선 칸, 과거 프로필 version) ·
-    과거 열 · 조각의 부품 판정(`product_parts.multi_part_products` — 키 = HOME 계산 키의 계산 토큰(5장 44 — 판정은 그 앞머리 내용 토큰이 정한다), 계획 세부수량 과거 열과 제품별 비중 과거 조각이 한 칸)을 기억한다(`home._remembered`). 키는 결과를 정하는 입력 전부이고 꺼낸 표는 사본, 공정 목록은 새 list 다. 붙일 과거 열이 없으면
-    규칙을 보지 않고, 표시순서 오류는 같은 try 가 받는다(기억하지 않는다). 시나리오를 바꾸면 `_STALE_VALUE_KEYS` 가 지운다.
+    과거 열 · 조각의 부품 판정(`product_parts.multi_part_products` — 키 = HOME 계산 키의 계산 토큰(5장 44 — 앞머리 내용 토큰이 정한다), 계획 세부수량 과거 열과 제품별 비중 과거 조각이 한 칸) · 도넛 색 칸(계산 키·EDP·과거 판) · 비교와 맞춘 세부수량 · 덤벨 줄 · 비교 리비전 이름을 기억한다(`home._remembered`). 키는 결과를 정하는 입력 전부이고 꺼낸 표는 사본, 공정 목록은 새 list 다. 붙일 과거 열이 없으면
+    규칙을 보지 않고, 표시순서 오류는 같은 try 가 받는다(기억 안 함). 시나리오를 바꾸면 `_STALE_VALUE_KEYS` 가 지운다.
   - Figure: 옵션과 무관한 행 높이·글자 크기, 조정 0건이면 조정 전과 같은 JSON(`test_bar_corner_radius.py`), 숨은 탭
     금지(`test_hidden_tab_rendering.py`). 제품별 비중(`product_share.py`)의 색 구분은 `test_categorical_palettes.py`.
   - 계획 세부수량 · 상세 B/N 구획은 토글(옛 「계획·B/N 상세표 표시」)로 늦게 만들지 않는다.
