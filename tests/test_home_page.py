@@ -602,7 +602,16 @@ def test_home_renders_summary_dashboard_from_the_builtin_seed(seeded_database: P
     # 「공식」(잠김)이다(`test_home_main_case_chips.py`). `Guide` 는 툴바 버튼이 누르는 숨은
     # 버튼이다.
     assert sorted(widget.label for widget in app.button) == sorted(
-        ["공식", "Case1", "Case2", "Guide", "전체 3공정", "프리셋 없음", "HOME 설정"]
+        [
+            "공식",
+            "Case1",
+            "Case2",
+            "Guide",
+            "전체 3공정",
+            "프리셋 없음",
+            "HOME 설정",
+            "요약 엑셀 만들기",
+        ]
     )
     # 「HOME 설정」 상자는 카드 위다 — 펼친 카드 밑이면 작은 화면의 사이드바 첫 화면 밖이다.
     assert [widget.label for widget in app.sidebar.button][-4:] == [
@@ -612,8 +621,9 @@ def test_home_renders_summary_dashboard_from_the_builtin_seed(seeded_database: P
         "Case2",
     ]
     assert list(app.number_input) == []
-    # 내려받기는 「Capa LOB 현황」 제목 줄 오른쪽 끝 HOME 요약 엑셀 하나다(CSV 짝 없음).
-    assert [button.label for button in app.download_button] == ["시트 엑셀"]
+    # 내려받기는 「Capa LOB 현황」 제목 줄 오른쪽 끝 HOME 요약 엑셀 하나다(CSV 짝 없음) — 누를 때
+    # 두 걸음이라 평소 회차에는 첫 걸음 「요약 엑셀 만들기」 만 선다.
+    assert [button.label for button in app.download_button] == []
     # 프리셋이 없는 칸은 잠기고 만드는 자리는 풍선이 말한다 — 이름 줄에 길 안내를 적지 않는다.
     assert app.button(key=KEY_PROCESS_FIELD_KEY).disabled
     assert app.button(key=KEY_PROCESS_FIELD_KEY).help == KEY_PROCESS_LOCKED_HELP
@@ -659,11 +669,12 @@ def test_home_renders_summary_dashboard_from_the_builtin_seed(seeded_database: P
             "공정 그룹 저장",
             "판정 기준 저장",
             "확보율 구간 저장",
+            "요약 엑셀 만들기",
         ]
     )
     # 양식 내려받기는 붙여넣기 칸의 작업 줄에 선다(`tests/test_past_data.py`) — 칸을 펴기 전에는
-    # 없다. 팝업 뒤 본문 제목 줄의 HOME 요약 엑셀은 그린 조건으로 기억한 통 그대로다(짓지 않는다).
-    assert [button.label for button in app.download_button] == ["시트 엑셀"]
+    # 없다. 팝업 뒤 본문 제목 줄의 HOME 요약 엑셀은 짓지 않아 첫 걸음 단추 그대로다.
+    assert [button.label for button in app.download_button] == []
     # 팝업 뒤의 대시보드는 그대로다(그림 수·차례가 같다).
     assert app.session_state["spy_traces"] == [0, 2, 1, 1, 16, 2, 3, 4]
 

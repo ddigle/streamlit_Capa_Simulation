@@ -29,6 +29,7 @@ from capa_simulation.scenario_activation import (
     newer_active_revision_no,
 )
 from capa_simulation.services.month_columns import month_label
+from capa_simulation.session_slot import SessionSlot
 
 __all__ = [
     "SHEET_MEMO_LIMIT",
@@ -76,9 +77,10 @@ def latest_remembered_bytes(
     memo_key: str, match: Callable[[tuple[object, ...]], bool]
 ) -> bytes | None:
     """`remembered_bytes` 가 기억한 통 가운데 키가 `match` 에 드는 가장 최근 것 — 짓지 않는다(없으면
-    None). 통을 짓지 않는 회차(HOME 설정 팝업)가 앞서 그린 통으로 단추 자리를 지킬 때 쓴다."""
-    memo = st.session_state.get(memo_key)
-    if not isinstance(memo, list):
+    None). 누를 때 짓는 통(HOME 요약)의 평소 회차와 통을 짓지 않는 회차(HOME 설정 팝업 — 그린 조건의
+    통으로 단추 자리를 지킨다)가 쓴다."""
+    memo = SessionSlot(memo_key, list).peek()
+    if memo is None:
         return None
     for entry in reversed(memo):
         if (

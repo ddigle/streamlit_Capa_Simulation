@@ -1333,10 +1333,10 @@
 - `src/capa_simulation/components/table_toolbar.py` — 표 제목·부가 설명·CSV 내보내기 한 줄(엑셀 단추 `render_xlsx_download` · ZIP 단추 `render_zip_download`(Admin 「부대공정」 양식 — 풍선 `tooltip`) —
   같은 꼴. 이웃이 글자 단추뿐인 줄은 `render_csv_download(text_link=True)` — 아이콘 없는 tertiary, 시나리오 관리 「점검」 묶음 줄), 표 곁 CSV · 「시트 엑셀」 한 쌍(`render_download_pair` — 「내려받기 ▾」 메뉴 하나(`st.popover`, key 는 부르는 쪽 ·
   `table_heading_row` 는 `download_menu_key(CSV key)`) 안에 CSV 단추 → 내용 폭 엑셀 칸, CSV 가 없으면 메뉴 없이 엑셀 칸만 —
-  2026-11-10 답 Q2-7, 설비 마스터 「선택 ▾」 과 같은 꼴. 안의 단추는 `on_click="ignore"` 라 눌러도 메뉴가 열린 채 초점이 남고
-  Esc 로 닫힌다. 시트를 나중에 짓는 화면은 돌려받은 칸에 `render_sheet_download`. 공정 Capa 상세 표 도구 줄 · 산출 결과
+  2026-11-10 답 Q2-7, 설비 마스터 「선택 ▾」 과 같은 꼴. 시트를 나중에 짓는 화면은 돌려받은 칸에 `render_sheet_download`,
+  누를 때 짓는 화면은 그 칸에 첫 걸음 `render_sheet_make`(`SheetMake`). 공정 Capa 상세 표 도구 줄 · 산출 결과
   대당 Capa · 소요대수 제목 줄(`table_heading_row(sheet=)`) · 가용설비 Static 대비 일정 시트(전환 줄 끝) · 호기 목록(목록 아래) ·
-  HOME 「Capa LOB 현황」 제목 줄 끝(CSV 없이)이 쓰고, `tests/test_table_toolbar.py` 가 엑셀 단추를 다른 자리에서
+  HOME 「Capa LOB 현황」 제목 줄 끝(CSV 없이, 두 걸음)이 쓰고, `tests/test_table_toolbar.py` 가 엑셀 단추를 다른 자리에서
   부르지 않는지 · 쌍의 꼴을 본다. 줄에 선 메뉴(CSV 가 없으면 엑셀 칸)의 높이는 네 자리 모두 28px 하나다(2026-11-11 남은 물음
   보드 C9 — 「구획」 칩 · 「조회 결과 · 표시」 전환 단추와 같은 높이, 메뉴 안 단추는 기본 높이): 메뉴 key 는 접두어
   `DOWNLOAD_MENU_KEY_PREFIX`(「download_menu_」 — 아니면 `render_download_pair` 가 거절)로

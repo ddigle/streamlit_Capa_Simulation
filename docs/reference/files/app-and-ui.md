@@ -225,7 +225,7 @@
     `outside_calculation_mark`(풍선 차례는 확보율 탭 표시순서 — `home_sort_memo` 의 `outside_order` 칸)로 짓고
     `render_home_figures(bottleneck_mark=)` 로 넘긴다. n 은 조회기간 전체의 수이고, 제목 줄 글이라 Figure 캐시 키는 그대로다.
   - 「Capa LOB 현황」 제목 줄 끝은 HOME 요약 엑셀 단추 하나다 — 표는 그림 묶음과 같은 프레임 함수(`lob_tables` 등, 회차 안 한 번)로
-    짓고 통은 조건 키로 세션에 기억한다(`HOME_SUMMARY_SHEET_MEMO_KEY` — 「HOME 설정」 팝업 회차는 짓지 않고 그린 조건의 통을 넘김).
+    짓고 통은 「요약 엑셀 만들기」 를 누른 회차에만 지어 조건 키로 기억한다(`HOME_SUMMARY_SHEET_MEMO_KEY` — 평소 · 팝업 회차는 찾기만).
   - 카드는 HOME 에서 늘 서고(2026-11-02 — 전에는 `Main` 탭에서만) 계산이 `BOOTSTRAP_ERRORS` 로 멈춘 회차에도 그린 뒤
     멈춘다 — 오류문이 시키는 `EDP 포함` 켜기·`GAP` 끄기를 그 자리에서 한다(2026-10-22, `test_home_page.py` 의
     `stopped_home`). 그 회차의 「HOME 설정」 상자는 잠긴 채 같은 자리에 서고(팝업 본문이 계산 결과를 쓴다) 열려 있던

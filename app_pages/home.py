@@ -39,6 +39,10 @@ from capa_simulation.components.home_main_cases import MAIN_CASE_NOTICE_KEY
 from capa_simulation.components.home_preference import (
     COMPARISON_REVISION_KEY,
     COMPARISON_SCENARIO_KEY,
+    HOME_SUMMARY_DOWNLOAD_LABEL,
+    HOME_SUMMARY_MAKE,
+    HOME_SUMMARY_MAKE_KEY,
+    HOME_SUMMARY_MAKE_LABEL,
     KEY_PROCESS_PICK_KEY,
     KEY_PROCESS_PRESET_KEY,
     forget_unlisted_comparison,
@@ -119,7 +123,7 @@ from capa_simulation.components.sheet_download import (
 )
 from capa_simulation.components.state_alerts import simulation_scope
 from capa_simulation.components.tab_state import OpenTab
-from capa_simulation.components.table_toolbar import SheetFile
+from capa_simulation.components.table_toolbar import SheetFile, SheetMake
 from capa_simulation.home_state import (
     ADVANCE_SHIPMENT_TOGGLE_KEY,
     ADVANCE_TOGGLE_KEY,
@@ -272,7 +276,8 @@ PROCESS_FIELD_KEY = "dashboard_bottleneck_process_dialog_open"
 PROCESS_FIELD_ICON = ":material/filter_alt:"
 # 공정 필터 팝업의 그룹 단추 — 대응은 있는데 이번 선택지에 그 그룹 공정이 없어 잠근 단추의 까닭.
 PROCESS_GROUP_ABSENT_HELP = "이 그룹에 넣은 공정이 이번 시나리오 · 조회기간에 없습니다."
-# HOME 요약 엑셀 단추 key(「Capa LOB 현황」 제목 줄 오른쪽 끝).
+# HOME 요약 엑셀 내려받기 단추 key(「Capa LOB 현황」 제목 줄 오른쪽 끝 — 첫 걸음 「요약 엑셀
+# 만들기」 와 같은 칸).
 HOME_SUMMARY_XLSX_KEY = "home_summary_xlsx"
 
 
@@ -1083,9 +1088,10 @@ figure_conditions = HomeFigureCacheKey(
     past_month_labels=tuple(sorted(past_month_labels)),
     gap_month_labels=tuple(sorted(gap_month_labels)),
 )
-# 화면이 그리는 프레임 — 그림 묶음(빗나간 묶음만)과 HOME 요약 엑셀(통을 지을 때만)이 **같은
-# 함수**로 같은 프레임을 받는다. 이 회차에 한 번 지은 것은 다시 짓지 않는다(그림이 빗나가 지은
-# 프레임을 엑셀이 그대로 쓴다). 그림이 모두 맞고 엑셀 통도 기억에 있으면 아무것도 짓지 않는다.
+# 화면이 그리는 프레임 — 그림 묶음(빗나간 묶음만)과 HOME 요약 엑셀(「요약 엑셀 만들기」 를 누른
+# 회차만)이 **같은 함수**로 같은 프레임을 받는다. 이 회차에 한 번 지은 것은 다시 짓지 않는다(그림이
+# 빗나가 지은 프레임을 엑셀이 그대로 쓴다). 그림이 모두 맞고 누르지 않은 회차는 아무것도 짓지
+# 않는다.
 home_frames: dict[str, object] = {}
 
 
@@ -1486,9 +1492,8 @@ def _home_summary_bytes(
     heading: tuple[tuple[str, str], ...], cautions: tuple[tuple[str, str], ...]
 ) -> bytes:
     """HOME 요약 엑셀 통 — 그림 묶음과 같은 프레임 함수로 표를 받는다(이 회차에 이미 지은 것은
-    그대로).
-    「비교 리비전」 이름과 「만든 시각」 은 지을 때 읽는다 — 통은 조건이 바뀐 뒤 처음 그리는 회차에
-    지어 기억하므로 시각은 내려받은 때가 아니라 그 통을 지은 때다."""
+    그대로). 「비교 리비전」 이름과 「만든 시각」 은 지을 때 읽는다 — 통은 「요약 엑셀 만들기」 를
+    누른 회차에 지으므로 시각은 누른 때다(조건을 바꾸지 않고 나중에 받아도 그 시각)."""
     rows = list(heading)
     if applied_comparison_revision_id:
         # 이름은 비교 짝마다 세션 메모에 한 번 읽는다(DB 목록 둘 — 통을 지을 때마다 읽지 않는다).
@@ -1523,12 +1528,15 @@ def _home_summary_bytes(
     )
 
 
-# HOME 요약 엑셀 — 「Capa LOB 현황」 제목 줄 오른쪽 끝 단추 하나(CSV 짝 없음). 통은 조건(그림 조건 ·
-# Capa 요약 글 · 조건 · 주의 줄 · 시트 꼴 판)이 바뀐 뒤 처음 그리는 회차에 바로 지어 세션에 몇 벌
-# 기억한다(규칙 09 — 누를 때 짓는 콜러블 없음, 큰 표는 키에 넣지 않는다). 「HOME 설정」 팝업이 열린
-# 회차에는 짓지 않는다 — 본문이 모달 뒤라 단추를 누를 수 없고, 그 회차는 그림만 꺼낸다. 그
-# 회차에도 그린 조건(`view_conditions`)으로 기억한 통이 있으면 그것을 넘겨 단추 자리를 지킨다 —
-# 팝업 안 저장이 앱 전체 회차를 돌려도 제목 줄이 모달 뒤에서 흔들리지 않는다.
+# HOME 요약 엑셀 — 「Capa LOB 현황」 제목 줄 오른쪽 끝 단추 하나(CSV 짝 없음), 누를 때 두
+# 걸음이다(규칙 09 예외 — 그림 캐시가 맞은 회차에도 표를 다시 세고 통을 짓는 몫이 문턱 300ms
+# 언저리라 평소 HOME 회차를 무겁게 하지 않는다). 평소 회차는 조건 키(그림 조건 · Capa 요약 글 ·
+# 조건 · 주의 줄 · 시트 꼴 판)로 기억한 통을 찾기만 하고 — 없으면 첫 걸음 「요약 엑셀 만들기」 —
+# 그 단추를 누른 회차에 바로 지어(콜러블 없음 — 실패가 그 회차에 드러난다) 같은 칸에 「요약
+# 엑셀」 을 세운다. 조건이 바뀌면 키가 빗나가 다시 첫 걸음이다. 「HOME 설정」 팝업이 열린 회차에는
+# 짓지 않는다 — 본문이 모달 뒤라 단추를 누를 수 없고, 그 회차는 그림만 꺼낸다. 그 회차에도 그린
+# 조건(`view_conditions`)으로 기억한 통이 있으면 그것을 넘겨 단추 자리를 지킨다 — 팝업 안 저장이
+# 앱 전체 회차를 돌려도 제목 줄이 모달 뒤에서 흔들리지 않는다.
 summary_bytes: bytes | None
 summary_span = (effective_start, effective_end)
 if home_settings_open():
@@ -1541,25 +1549,32 @@ else:
     case_mark = main_case_mark(str(DUCKDB_PATH.resolve()))
     summary_heading = _summary_heading(case_mark)
     summary_cautions = _summary_cautions(case_mark)
-    summary_bytes = remembered_bytes(
-        HOME_SUMMARY_SHEET_MEMO_KEY,
-        (
-            HOME_SUMMARY_SCHEMA_VERSION,
-            figure_conditions,
-            summary_profile.note,
-            summary_heading,
-            summary_cautions,
-        ),
-        partial(_home_summary_bytes, summary_heading, summary_cautions),
+    summary_key = (
+        HOME_SUMMARY_SCHEMA_VERSION,
+        figure_conditions,
+        summary_profile.note,
+        summary_heading,
+        summary_cautions,
     )
-    home_trace.mark("요약 엑셀")
-home_summary_sheet = (
-    None
+    if HOME_SUMMARY_MAKE.get():
+        summary_bytes = remembered_bytes(
+            HOME_SUMMARY_SHEET_MEMO_KEY,
+            summary_key,
+            partial(_home_summary_bytes, summary_heading, summary_cautions),
+        )
+        home_trace.mark("요약 엑셀")
+    else:
+        summary_bytes = latest_remembered_bytes(
+            HOME_SUMMARY_SHEET_MEMO_KEY, lambda key: key == summary_key
+        )
+home_summary_sheet: SheetFile | SheetMake = (
+    SheetMake(key=HOME_SUMMARY_MAKE_KEY, label=HOME_SUMMARY_MAKE_LABEL)
     if summary_bytes is None
     else SheetFile(
         data=summary_bytes,
         file_name=edited_file_name(home_summary_file_name(*summary_span)),
         key=HOME_SUMMARY_XLSX_KEY,
+        label=HOME_SUMMARY_DOWNLOAD_LABEL,
     )
 )
 # 소요대수에 들지 않은 수요와 결론 두 줄(최저 확보율 공정·기준 미달 수)은 HOME 에 두지 않는다 —

@@ -4,8 +4,8 @@
 
 통은 화면 그림과 같은 함수(`lob_table_texts` · `plan_detail_month_cells` · 풍선 글 도우미 ·
 `plan_comparison_rows`)가 지은 글을 되읽은 숫자 셀이다 — 시험은 그 함수의 글과 칸 값을 맞댄다. 단추
-자리(「Capa LOB 현황」 제목 줄 오른쪽 끝) · 「HOME 설정」 팝업 회차 · 파일 이름은 HOME AppTest 로
-본다.
+자리(「Capa LOB 현황」 제목 줄 오른쪽 끝) · 누를 때 두 걸음 · 「HOME 설정」 팝업 회차 · 파일 이름은
+HOME AppTest 로 본다.
 """
 
 from __future__ import annotations
@@ -32,7 +32,12 @@ from capa_simulation.components.home_lob_figures import (
     lob_table_texts,
 )
 from capa_simulation.components.home_plan_detail_figures import plan_detail_month_cells
-from capa_simulation.components.home_preference import HOME_SUMMARY_MENU_KEY
+from capa_simulation.components.home_preference import (
+    HOME_SUMMARY_DOWNLOAD_LABEL,
+    HOME_SUMMARY_MAKE_KEY,
+    HOME_SUMMARY_MAKE_LABEL,
+    HOME_SUMMARY_MENU_KEY,
+)
 from capa_simulation.components.home_rendering import HOME_DRAWN_CONDITIONS_KEY
 from capa_simulation.components.home_summary_workbook import (
     BOTTLENECK_SHEET,
@@ -668,27 +673,30 @@ def _keyed(block: object, key: str) -> object | None:
     return None
 
 
-def _download_keys(block: object) -> list[str]:
+def _keys_of(block: object, kind: str) -> list[str]:
+    """요소 트리에서 종류가 `kind`(「button」 · 「download_button」)인 위젯 key 를 화면 차례로."""
     keys: list[str] = []
     for child in _children(block):
-        if getattr(child, "type", None) == "download_button":
+        if getattr(child, "type", None) == kind:
             keys.append(str(child.key))  # type: ignore[attr-defined]
         else:
-            keys += _download_keys(child)
+            keys += _keys_of(child, kind)
     return keys
 
 
 def _spied_home_script(database: Path, *, unsaved: bool = False) -> str:
-    """HOME 시험 스크립트(`test_home_page._home_script`)에 내려받기 단추 인자 엿보기를 두른다 —
-    `unsaved` 면 저장 안 한 기준 정보 · 생산 계획 고침이 있는 회차(파일 이름 꼬리)."""
+    """HOME 시험 스크립트(`test_home_page._home_script`)에 내려받기 단추 인자 엿보기와 통 짓기 셈을
+    두른다 — `unsaved` 면 저장 안 한 기준 정보 · 생산 계획 고침이 있는 회차(파일 이름 꼬리)."""
     body = textwrap.indent(_home_script(database), "    ")
     return f"""
 import streamlit as st
 
 import capa_simulation.components.edit_file_tail as edit_file_tail
+import capa_simulation.components.home_summary_workbook as home_summary_workbook
 
 _original_download = st.download_button
 _original_unsaved = edit_file_tail.has_unsaved_scenario_changes
+_original_workbook = home_summary_workbook.home_summary_workbook
 
 
 def _spy_download(label, *args, **kwargs):
@@ -698,33 +706,60 @@ def _spy_download(label, *args, **kwargs):
     return _original_download(label, *args, **kwargs)
 
 
+def _spy_workbook(request):
+    st.session_state["workbook_builds"] = st.session_state.get("workbook_builds", 0) + 1
+    return _original_workbook(request)
+
+
 st.download_button = _spy_download
+home_summary_workbook.home_summary_workbook = _spy_workbook
 if {unsaved!r}:
     edit_file_tail.has_unsaved_scenario_changes = lambda: True
 try:
 {body}
 finally:
     st.download_button = _original_download
+    home_summary_workbook.home_summary_workbook = _original_workbook
     edit_file_tail.has_unsaved_scenario_changes = _original_unsaved
 """
 
 
-def test_the_button_sits_at_the_end_of_the_lob_title_row(seeded_database: Path) -> None:
-    """단추는 「Capa LOB 현황」 제목 줄 안 범례 뒤 하나(메뉴 없이 엑셀 칸 — CSV 짝 없음)이고 파일
-    이름은 조회기간 첫 달 · 끝 달이다(저장 안 한 고침이 있으면 `_unsaved`). 통은 조건 키로 세션에
-    기억해 같은 조건의 다음 회차는 다시 짓지 않는다."""
-    app = AppTest.from_string(_spied_home_script(seeded_database), default_timeout=300).run()
-    assert not list(app.exception), [element.message for element in app.exception]
+def _title_slot(app: AppTest) -> object:
+    """「Capa LOB 현황」 제목 줄 끝 엑셀 칸(범례 뒤 — CSV 짝이 없어 메뉴 없이 그 칸만)."""
     row = _keyed(app.main, "lob_title_row")
     assert row is not None
-    assert _download_keys(row) == [HOME_SUMMARY_XLSX_KEY]
-    children = _children(row)
-    assert str(children[-1].proto.id).endswith(f"-{HOME_SUMMARY_MENU_KEY}")  # type: ignore[attr-defined]
+    slot = _children(row)[-1]
+    assert str(slot.proto.id).endswith(f"-{HOME_SUMMARY_MENU_KEY}")  # type: ignore[attr-defined]
+    return slot
+
+
+def test_the_make_button_builds_on_press_and_the_download_takes_its_place(
+    seeded_database: Path,
+) -> None:
+    """평소 HOME 회차는 통을 짓지 않는다 — 제목 줄 끝 칸에 첫 걸음 「요약 엑셀 만들기」 만
+    선다. 누른 회차에 바로 지어 같은 칸에 「요약 엑셀」(파일 이름은 조회기간 첫 달 · 끝 달, 저장
+    안 한 고침이면 `_unsaved`)이 서고, 같은 조건의 다음 회차는 다시 짓지 않는다. 조건이 바뀌면
+    다시 첫 걸음이다."""
+    app = AppTest.from_string(_spied_home_script(seeded_database), default_timeout=300).run()
+    assert not list(app.exception), [element.message for element in app.exception]
+    slot = _title_slot(app)
+    assert _keys_of(slot, "button") == [HOME_SUMMARY_MAKE_KEY]
+    assert _keys_of(slot, "download_button") == []
+    assert app.button(key=HOME_SUMMARY_MAKE_KEY).label == HOME_SUMMARY_MAKE_LABEL
+    assert "workbook_builds" not in app.session_state
+    assert HOME_SUMMARY_SHEET_MEMO_KEY not in app.session_state
+
+    app.button(key=HOME_SUMMARY_MAKE_KEY).click().run()
+    assert not list(app.exception), [element.message for element in app.exception]
+    assert app.session_state["workbook_builds"] == 1
+    slot = _title_slot(app)
+    assert _keys_of(slot, "download_button") == [HOME_SUMMARY_XLSX_KEY]
+    assert _keys_of(slot, "button") == []
     conditions = app.session_state[HOME_DRAWN_CONDITIONS_KEY]
     captured = app.session_state["captured_downloads"][HOME_SUMMARY_XLSX_KEY]
     assert captured == {
         "file_name": home_summary_file_name(conditions.start_month, conditions.end_month),
-        "label": "시트 엑셀",
+        "label": HOME_SUMMARY_DOWNLOAD_LABEL,
     }
     memo = app.session_state[HOME_SUMMARY_SHEET_MEMO_KEY]
     assert len(memo) == 1
@@ -753,11 +788,24 @@ def test_the_button_sits_at_the_end_of_the_lob_title_row(seeded_database: Path) 
     assert sheets[LOB_SHEET].cells[(9, 0)].bold
 
     app.run()
+    assert not list(app.exception)
+    assert app.session_state["workbook_builds"] == 1
     assert app.session_state[HOME_SUMMARY_SHEET_MEMO_KEY][0][1] is memo[0][1]
+    assert _keys_of(_title_slot(app), "download_button") == [HOME_SUMMARY_XLSX_KEY]
+
+    app.session_state[EDP_TOGGLE_KEY] = not conditions.include_edp
+    app.run()
+    assert not list(app.exception), [element.message for element in app.exception]
+    assert app.session_state["workbook_builds"] == 1
+    slot = _title_slot(app)
+    assert _keys_of(slot, "button") == [HOME_SUMMARY_MAKE_KEY]
+    assert _keys_of(slot, "download_button") == []
 
     unsaved = AppTest.from_string(
         _spied_home_script(seeded_database, unsaved=True), default_timeout=300
     ).run()
+    assert not list(unsaved.exception)
+    unsaved.button(key=HOME_SUMMARY_MAKE_KEY).click().run()
     assert not list(unsaved.exception)
     assert unsaved.session_state["captured_downloads"][HOME_SUMMARY_XLSX_KEY]["file_name"] == (
         home_summary_file_name(conditions.start_month, conditions.end_month).replace(
@@ -769,8 +817,10 @@ def test_the_button_sits_at_the_end_of_the_lob_title_row(seeded_database: Path) 
 def test_no_workbook_is_built_while_the_settings_popup_is_open(seeded_database: Path) -> None:
     """「HOME 설정」 팝업이 열린 회차에는 통을 짓지 않는다 — 본문이 모달 뒤다. 그린 조건으로 기억한
     통이 있으면 그것으로 단추 자리를 지키고(팝업 안 저장이 앱 전체 회차를 돌려도 제목 줄이 그대로),
-    없으면 단추가 없다."""
+    없으면 첫 걸음 단추가 그 자리다. 팝업을 닫는 회차도 짓지 않는다(누를 때 짓는다)."""
     app = AppTest.from_string(_home_script(seeded_database), default_timeout=300).run()
+    assert not list(app.exception)
+    app.button(key=HOME_SUMMARY_MAKE_KEY).click().run()
     assert not list(app.exception)
     memo = app.session_state[HOME_SUMMARY_SHEET_MEMO_KEY]
     app = _open_settings(app)
@@ -795,5 +845,11 @@ def test_no_workbook_is_built_while_the_settings_popup_is_open(seeded_database: 
     app.run()
     assert HOME_SUMMARY_SHEET_MEMO_KEY not in app.session_state
     assert [item for item in app.download_button if item.key == HOME_SUMMARY_XLSX_KEY] == []
+    assert [item.key for item in app.button if item.key == HOME_SUMMARY_MAKE_KEY] == [
+        HOME_SUMMARY_MAKE_KEY
+    ]
     app = _close_settings(app)
-    assert len(app.session_state[HOME_SUMMARY_SHEET_MEMO_KEY]) == 1
+    assert HOME_SUMMARY_SHEET_MEMO_KEY not in app.session_state
+    assert [item.key for item in app.button if item.key == HOME_SUMMARY_MAKE_KEY] == [
+        HOME_SUMMARY_MAKE_KEY
+    ]

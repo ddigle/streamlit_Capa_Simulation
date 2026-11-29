@@ -60,8 +60,10 @@ from capa_simulation.components.state_alerts import AlertScope
 from capa_simulation.components.tab_state import OpenTab
 from capa_simulation.components.table_toolbar import (
     SheetFile,
+    SheetMake,
     download_menu_key,
     render_download_pair,
+    render_sheet_make,
     toolbar_clearance,
     toolbar_room_css,
 )
@@ -200,6 +202,7 @@ from capa_simulation.services.threshold_label import (
     threshold_percent_label,
     whole_percent,
 )
+from capa_simulation.session_slot import SessionSlot
 from capa_simulation.sidebar_status import condition_card, keeps_app_run_open, lowers_app_run
 
 EXECUTION_EDITOR_KEY = "home_preference_execution_editor"
@@ -580,6 +583,13 @@ def render_home_view_card(
 # HOME 요약 엑셀 단추 칸 key — 「내려받기 ▾」 메뉴 높이 서식이 접두어로 걸린다(CSV 짝이 없어 메뉴
 # 없이 엑셀 칸만 선다 — `table_toolbar.render_download_pair`).
 HOME_SUMMARY_MENU_KEY = download_menu_key("home_summary")
+# HOME 요약 엑셀은 누를 때 두 걸음이다 — 그 칸에 첫 걸음 「요약 엑셀 만들기」(누른 회차에 페이지가
+# 통을 짓는다), 지은 뒤 같은 칸에 「요약 엑셀」 내려받기. 페이지는 단추를 그리기 전에 누름 칸
+# (`HOME_SUMMARY_MAKE`)을 읽는다.
+HOME_SUMMARY_MAKE_KEY = "home_summary_xlsx_make"
+HOME_SUMMARY_MAKE = SessionSlot(HOME_SUMMARY_MAKE_KEY, bool, bool)
+HOME_SUMMARY_MAKE_LABEL = "요약 엑셀 만들기"
+HOME_SUMMARY_DOWNLOAD_LABEL = "요약 엑셀"
 
 
 def unapplied_advance_text(months: Sequence[int]) -> str:
@@ -592,10 +602,11 @@ def render_lob_title_row(
     *,
     unapplied_months: Sequence[int],
     scope: AlertScope,
-    sheet: SheetFile | None = None,
+    sheet: SheetFile | SheetMake | None = None,
 ) -> None:
-    """`Capa LOB 현황` 제목과 오른쪽 끝의 판정 색 범례 · HOME 요약 엑셀 단추(`sheet` — 없으면 단추
-    없음), 선행 B/O 를 적용하지 못한 달의 상태 알림(`HM-04`).
+    """`Capa LOB 현황` 제목과 오른쪽 끝의 판정 색 범례 · HOME 요약 엑셀 단추(`sheet` — 지은
+    통이면 내려받기, `SheetMake` 면 첫 걸음 「요약 엑셀 만들기」, 없으면 단추 없음), 선행 B/O 를
+    적용하지 못한 달의 상태 알림(`HM-04`).
 
     **범례가 이 줄 안에 있는 이유.** 제목 줄과 Figure 사이 간격은 스크롤바 높이를 뺀
     나머지(`DASHBOARD_PANEL_TITLE_GAP_PX`)뿐이라 0 이다. 범례를 두 줄 사이에 독립
@@ -618,7 +629,10 @@ def render_lob_title_row(
         with st.container(key=STATUS_LEGEND_ROW_KEY):
             st.markdown(status_legend_markup(), unsafe_allow_html=True)
         # 엑셀 단추는 범례 뒤 줄 오른쪽 끝 하나다(CSV 짝 없음 — 설계 규칙 UI-LAY-13 · UI-LAY-03).
-        if sheet is not None:
+        # 첫 걸음 단추와 내려받기 단추가 같은 칸에 갈마들어 선다.
+        if isinstance(sheet, SheetMake):
+            render_sheet_make(render_download_pair(csv=None, menu_key=HOME_SUMMARY_MENU_KEY), sheet)
+        elif sheet is not None:
             render_download_pair(csv=None, sheet=sheet, menu_key=HOME_SUMMARY_MENU_KEY)
     labels = _month_labels(unapplied_months) if unapplied_months else ""
     alerts.state(

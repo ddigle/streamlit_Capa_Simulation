@@ -190,12 +190,26 @@ class CsvFile:
 @dataclass(frozen=True, eq=False)
 class SheetFile:
     """「시트 엑셀」 단추 하나의 재료. 바이트는 부르는 쪽이 조건 키로 기억해 둔 것이다
-    (`sheet_download.remembered_bytes`)."""
+    (`sheet_download.remembered_bytes` — HOME 요약은 첫 걸음 단추(`SheetMake`)를 누른 회차에 지어
+    기억한 것)."""
 
     data: bytes
     file_name: str
     key: str
     label: str = SHEET_XLSX_LABEL
+
+
+# 누를 때 짓는 엑셀(HOME 요약)의 첫 걸음 단추 아이콘 — 내려받지 않으므로 내려받기 아이콘이 아니다.
+SHEET_MAKE_ICON = ":material/note_add:"
+
+
+@dataclass(frozen=True)
+class SheetMake:
+    """누를 때 짓는 엑셀의 첫 걸음 단추 하나의 재료 — 위젯 key · 단추 글. 누른 회차에 부르는 쪽이
+    통을 짓고 같은 칸에 내려받기 단추(`SheetFile`)를 세운다."""
+
+    key: str
+    label: str
 
 
 def download_menu_key(key: str) -> str:
@@ -244,6 +258,14 @@ def render_sheet_download(slot: DeltaGenerator, sheet: SheetFile) -> None:
         render_xlsx_download(
             data=sheet.data, file_name=sheet.file_name, key=sheet.key, label=sheet.label
         )
+
+
+def render_sheet_make(slot: DeltaGenerator, make: SheetMake) -> None:
+    """`render_download_pair` 가 돌려준 칸에 누를 때 짓는 엑셀의 첫 걸음 단추를 채운다 — 같은 칸이라
+    짓고 나서 서는 내려받기 단추와 높이 · 자리가 같다. 누름은 부르는 쪽이 단추를 그리기 전에 그 key
+    칸으로 읽어 그 회차에 통을 짓는다(콜러블 지연 생성이 아니다 — 실패가 그 회차에 드러난다)."""
+    with slot:
+        st.button(make.label, key=make.key, icon=SHEET_MAKE_ICON, width="content")
 
 
 def toolbar_clearance() -> None:
