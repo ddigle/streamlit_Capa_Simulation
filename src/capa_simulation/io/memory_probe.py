@@ -50,7 +50,8 @@ OOM 종료 수가 다르면 그 사이 cgroup 이 프로세스를 죽인 것이�
 Admin 「서버 시작 점검」 의 cgroup 값 줄(`components/memory_diagnostic`)도 같은 뿌리를 읽는다
 (`cgroup_memory` — 사용 · 한도와 v2 `memory.events` · `memory.stat` 의 칸). 그 두 파일은 허용
 목록(`EVENT_FIELDS` · `STAT_FIELDS`)의 이름 · 수만 싣고 그 밖의 줄은 읽어도 버린다 — 줄은 복사
-글로 리뷰에 옮긴다. v1 은 그 파일이 없거나 이름이 달라 그 칸은 모름이다.
+글로 리뷰에 옮긴다. 두 파일은 `memory.current` 가 있는 v2 뿌리에서만 읽는다 — v1 과 그 파일이
+없는 뿌리(호스트 뿌리 cgroup 이 보이는 자리 — 값이 호스트 전체다)는 그 칸이 모름이다.
 
 파일이 없거나 못 읽은 값은 `None` 이고 화면에는 「모름」 이다. 표준 라이브러리만 쓴다 — 시작
 스크립트가 앱 의존성을 깔기 전에 이 길을 지난다. 무엇이 나도 예외를 내지 않는다 — 로그인을 막는
@@ -149,20 +150,27 @@ class CgroupMemory:
 
 def cgroup_memory(cgroup_root: Path | None = None) -> CgroupMemory:
     """Admin 「서버 시작 점검」 의 cgroup 값 줄 — 사용 · 한도는 `read` 와 같은 자리(v2 · v1)이고,
-    이벤트 · 통계 칸은 v2 뿌리의 `memory.events` · `memory.stat` 에서 허용 목록 이름만 읽는다(v1 ·
-    없는 파일은 빈 칸 — 모름). 뿌리를 주지 않으면 모듈 값(`CGROUP_ROOT`)을 부를 때 읽는다. 예외를
-    내지 않는다."""
+    이벤트 · 통계 칸은 v2 뿌리(`memory.current` 가 있는 뿌리 — `read` 의 v2 판정과 같다)의
+    `memory.events` · `memory.stat` 에서 허용 목록 이름만 읽는다. v1 · `memory.current` 가 없는
+    뿌리(호스트 뿌리 cgroup — 그 칸은 호스트 전체 값이다) · 없는 파일은 빈 칸 — 모름. 뿌리를 주지
+    않으면 모듈 값(`CGROUP_ROOT`)을 부를 때 읽는다. 예외를 내지 않는다."""
     root = CGROUP_ROOT if cgroup_root is None else cgroup_root
     try:
         usage, limit, unlimited, _oom, _source, _hits = _cgroup(root)
     except Exception:  # 진단 값 하나 — 무엇이 나도 모름으로 물러선다
         usage, limit, unlimited = None, None, False
+
+    def v2_counts(name: str, fields: tuple[str, ...]) -> tuple[tuple[str, int], ...]:
+        if not (root / "memory.current").exists():
+            return ()
+        return _named_counts(root / name, fields)
+
     return CgroupMemory(
         usage_bytes=usage,
         limit_bytes=limit,
         unlimited=unlimited,
-        events=_quiet(lambda: _named_counts(root / "memory.events", EVENT_FIELDS), ()),
-        stat=_quiet(lambda: _named_counts(root / "memory.stat", STAT_FIELDS), ()),
+        events=_quiet(lambda: v2_counts("memory.events", EVENT_FIELDS), ()),
+        stat=_quiet(lambda: v2_counts("memory.stat", STAT_FIELDS), ()),
     )
 
 

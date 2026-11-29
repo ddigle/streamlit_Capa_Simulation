@@ -187,6 +187,21 @@ def test_a_v1_or_missing_cgroup_leaves_the_fields_unknown(
     assert found.events == (("high", 0), ("max", 4), ("oom", 1), ("oom_kill", 0))
 
 
+@pytest.mark.parametrize("name", ["memory.stat", "memory.events"])
+def test_a_root_without_the_v2_usage_file_leaves_the_fields_unknown(
+    tmp_path: Path, name: str
+) -> None:
+    """`memory.current` 가 없는 뿌리(호스트 뿌리 cgroup 이 보이는 자리 — 그 칸은 호스트 전체 값)는
+    v2 컨테이너 cgroup 이 아니다 — 그 자리의 `memory.stat` · `memory.events` 는 읽지 않고 모름."""
+    root = tmp_path / "cg"
+    root.mkdir()
+    (root / "memory.stat").write_text(_PLANTED_STAT, encoding="ascii")
+    (root / "memory.events").write_text(_PLANTED_EVENTS, encoding="ascii")
+    (root / name).unlink()
+
+    assert memory_probe.cgroup_memory(root) == memory_probe.CgroupMemory()
+
+
 # 옛 커널의 `memory.events` · `memory.oom_control` 꼴 — `oom_kill` 줄이 없다.
 _EVENTS_WITHOUT_OOM_KILL = "low 0\nhigh 0\nmax 4\noom 1\n"
 _OOM_CONTROL_WITHOUT_OOM_KILL = "oom_kill_disable 0\nunder_oom 0\n"

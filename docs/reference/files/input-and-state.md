@@ -362,10 +362,10 @@
   (`oom_kill` 줄이 처음 나온 자리 — v2 는 `memory.events` → `memory.events.local` → 혼합 마운트의 `memory/memory.oom_control`, v1 은 `memory/memory.oom_control` —
   와 그 자리 낱말 `OOM_SOURCES`, 어디서도 못 찾으면 수는 모름이고 갈래 `OOM_UNKNOWN` 을 남긴다: 어느 자리를 읽었는데 줄이 없음 `no_line`(옛 커널의
   `oom_control` 꼴) · 파일은 있는데 읽기 실패 `unread` · 후보가 하나도 없음 `no_file` 가운데 앞의 것.
-  접을 때 자리는 뒤 읽기를 앞세우고, cgroup 읽기가 뜻밖의 예외로 통째 물러서면 낱말 없이 지금처럼 「oom_kill 모름」) · 한도 닿음 수(`limit_hits` — 컨테이너 메모리가
+  접을 때 자리는 뒤 읽기를 앞세우고, cgroup 읽기가 뜻밖의 예외로 통째 물러서면 낱말 없이 「oom_kill 모름」) · 한도 닿음 수(`limit_hits` — 컨테이너 메모리가
   한도에 닿은 횟수, v2 `memory.events` 의 `max` 줄 · v1 `memory/memory.failcnt`, 다른 자리로 내려가지 않고 못 읽으면 모름. 닿아도 커널이 거둬 버티면 강제로 끝내지 않아
   OOM 종료 수와 다른 값이고, 접을 때 앞뒤를 따로 싣는다), 앱 RSS(`/proc/self/status` 의 `VmRSS`), 하위 자신의 최고 RSS
-  (`/proc/<pid>/status` 의 `VmHWM` — 좀비 · 없는 프로세스 · `/proc` 없는 Windows 는 모름. `getrusage(RUSAGE_CHILDREN)` 을 쓰지 않는 까닭은
+  (`/proc/<pid>/status` 의 `VmHWM` — 좀비 · 없는 프로세스 · `/proc` 없는 Windows 는 모름. `getrusage` 를 쓰지 않는 까닭은
   모듈 설명). 못 읽은 값은 `None`
   (화면 「모름」)이고 판정하지 않는다 — 앞뒤 OOM 종료 수가 다르면 그 사이 cgroup 이 죽인 것이라는 읽기는 사람 몫이다. 표준 라이브러리만이고 예외를
   내지 않는다. 띄우기 바로 앞에는 프로세스 단서도 한 번 읽는다(`process_clues` → `container_start_report.ProcessClues` — 2026-11-21 사내 확인: 멈춤이 저장된 채 CI/CD 뒤 새 pod 는 「넣기」 가 되고
@@ -375,10 +375,10 @@
   cgroup 프로세스 · 스레드 수 · 한도(v2 뿌리 `pids.current` · `pids.max`, 없으면 v1 `pids/` — 커널이 스레드도 하나씩 세어 앱 스레드 수 이상이다. 「max」 는 그 cgroup 에 한도
   없음이고 pod 단계 한도(`podPidsLimit` — 부모 cgroup)는 컨테이너 안에서 보이지 않을 수 있다), 프로세스 · 좀비 수(`/proc` 숫자 폴더 가운데 `stat` 을 읽은 수 —
   스레드는 세지 않는다 — 와 그 가운데 상태 `Z` 인 수, 세는 사이 사라진 것은 건너뛰고 하나도 못 읽으면 둘 다 모름 — 늘어난 것이 앱 스레드인지 프로세스인지는
-  pids · 스레드 · 프로세스를 견줘 가른다). 앱은 시작 스크립트가 `os.execvpe` 로 갈아 끼운 같은 프로세스라 앱의 뜬 시간은 시작 스크립트가 시작한 때부터다.
+  pids · 스레드 · 프로세스를 견줘 가른다). 앱은 시작 스크립트가 `os.execvpe` 로 갈아 끼운 같은 프로세스라 뜬 시간은 시작 스크립트부터다.
   `/proc/uptime` 만 컨테이너 기준인 자리(lxcfs 류)는 시작 틱과 1초 넘게 어긋나 「앱 뜬 지」 만 모름이다. 뿌리는 같은 모듈 값(`PROC_ROOT` 아래 `uptime` · `self/stat` · `self/fd` · `<pid>/stat`, `PROC_STATUS`, `CGROUP_ROOT`)을
   부를 때 읽고, 값마다 무엇이 나도 모름으로 물러선다. Admin cgroup 값 줄(`cgroup_memory`)도 같은 뿌리다 — v2 `memory.events` ·
-  `memory.stat` 은 허용 목록(`EVENT_FIELDS` · `STAT_FIELDS`) 이름만. 시험 `tests/test_memory_probe.py`(가짜 cgroup 뿌리 v2 · v1 · 없음 · 허용 목록 밖 줄 · OOM 종료 수 자리 차례 · 못 찾은 갈래 셋과 겹친 갈래 · 낯선 자리 낱말 · 한도 닿음 수(v2 `max` 줄 · v1 `failcnt` · 없음 · 낯선 값 · 앞뒤 따로) · 가짜 `/proc` — 괄호 · 공백 든 `comm` · 프로세스 · 좀비 셈 · 값마다 물러서기 · 아주 큰 시작 틱 ·
+  `memory.stat` 은 `memory.current` 있는 뿌리만 · 허용 목록(`EVENT_FIELDS` · `STAT_FIELDS`) 이름만. 시험 `tests/test_memory_probe.py`(가짜 cgroup 뿌리 v2 · v1 · 없음 · 허용 목록 밖 줄 · OOM 종료 수 자리 차례 · 못 찾은 갈래 셋과 겹친 갈래 · 낯선 자리 낱말 · 한도 닿음 수(v2 `max` 줄 · v1 `failcnt` · 없음 · 낯선 값 · 앞뒤 따로) · 가짜 `/proc` — 괄호 · 공백 든 `comm` · 프로세스 · 좀비 셈 · 값마다 물러서기 · 아주 큰 시작 틱 ·
   사라진 프로세스 · 한도 없음 · 옛 기록 · 범위 밖 값, Linux 에서 큰 앱 아래 작은 진짜 하위의 최고가 앱 RSS 보다 작음 · 막 띄운 진짜 하위의 뜬 시간이 몇 초 안).
 - `src/capa_simulation/io/object_storage.py` — 사내 S3 호환 스토리지의 큰 파일(DuckDB 스냅샷)을 `aws` CLI 로 주고받는 경계이자 앱의 유일한
   `subprocess` 자리다(명령 실행기 주입, 모든 명령에 `--profile`). 프로필 줄 한 벌(`profile_settings`)과 실패 갈래(`classify_failure` — 서버 글을 화면에 싣지 않는다)도 여기다.
