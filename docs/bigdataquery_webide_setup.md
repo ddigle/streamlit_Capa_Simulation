@@ -254,13 +254,14 @@ CD 로 띄운 서버에는 셸이 없고 시작 명령도 바꿀 수 없다(CI/C
 
 | key | 뜻 |
 |---|---|
-| `ADFS_CLIENT_ID` | 켜는 스위치 — 포털 승인 메일의 Client ID. 비면 통합인증 꺼짐(지금처럼 열림) |
+| `ADFS_CLIENT_ID` | 켜는 스위치 — 포털 승인 메일의 Client ID. 비면 꺼짐 — 이 서버(C-DEP)는 `CAPA_SSO=off` 가 함께 있어야 꺼짐, 없으면 막힘(설정 화면) |
 | `JWT_SECRET_KEY` | 로그인 세션 토큰의 비밀값(32바이트 이상 고정값) |
 | `APP_ENV` | `prod` 면 운영 규칙(https 만 · 꺼짐 경고) |
 | `ADFS_AUTHORIZE_URL` · `ADFS_ISSUER` · `ADFS_SIGNING_CERT` | ADFS authorize 주소 · id_token 의 iss · 토큰 서명 인증서(한 줄) |
 | `CAPA_PUBLIC_URL` | 브라우저가 여는 앱 주소(포털 Endpoint URL 은 이 값 + `/auth/callback`) |
 | `CAPA_SSO_SESSION_HOURS` · `CAPA_SSO_SESSION_MAX_HOURS` | 선택 — 로그인 유지 시간(마지막 사용 뒤, 기본 6) · 써도 넘지 못하는 최대 시간(기본 24) |
-| `CAPA_SSO` · `ADFS_SCOPE` · `ADFS_RESOURCE` · `ADFS_CLAIM_*` · `ADFS_LOGOUT_URL` | 선택 |
+| `CAPA_SSO` | 선택 — 끌 때 필수(`off` — 이 서버에서 꺼지는 값은 이것뿐) · `required` 면 잠금 |
+| `ADFS_SCOPE` · `ADFS_RESOURCE` · `ADFS_CLAIM_*` · `ADFS_LOGOUT_URL` | 선택 |
 | `CAPA_ACCESS_ADMINS` | 접속 명단의 개발자 loginid 목록(쉼표 · 세미콜론 · 공백). **운영 필수** — 없으면 앱을 열지 않는다. 이 키를 모르는 앞 배포에 먼저 넣어도 해가 없다 |
 | `CAPA_ACCESS_USERS` · `CAPA_ACCESS_CONTACT` | 선택 — 접속 명단의 사용자 loginid 목록(S3 명단을 켜면 파일이 없는 동안만 첫 판으로 쓴다) · 문의 줄의 창구 글(거절 화면 · 앱 안 로그인 멈춤 판 · 시작 임시 화면에 실린다 — 로그인 없이 누구나 본다, 사람 loginid 를 넣지 않는다 — `sso_setup.md` 2장) |
 | `CAPA_S3_ACCESS_KEY` · `CAPA_S3_SECRET_KEY` | S3 명단용 앱 키 한 쌍(**비밀**) — 있으면 S3 명단이 켜져 사용자를 재시작 없이 Admin 에서 넣고 뺀다. 비면 환경변수 명단 그대로 |
@@ -301,7 +302,7 @@ CD 로 띄운 서버에는 셸이 없고 시작 명령도 바꿀 수 없다(CI/C
 예상하지 못하게 멈춰도 세 단계를 「도중에 멈춤」 실패로 적은 파일을 남기고 앱은 뜬다.
 
 - **Admin Area 「서버 시작 점검」** — 탭 위 펼침 하나다. 파일이 있을 때만 선다(개발·사내 PC 에는 없다). 표 넷째 줄
-  「통합인증」 은 결과 파일이 아니라 앱의 지금 설정에서 판정한다(정상 · 건너뜀(`ADFS_CLIENT_ID` 없음) · 실패(문제 이름)) — 시작
+  「통합인증」 은 결과 파일이 아니라 앱의 지금 설정에서 판정한다(정상 · 건너뜀(`CAPA_SSO=off` — 이 서버에서 꺼지는 길은 그것뿐) · 실패(문제 이름)) — 시작
   때 있던 통합인증 환경변수 이름도 한 줄 붙는다. 끝에서 둘째 줄 「CUSTOM 원천 표」(끝 줄 「DuckDB 메모리 한도」 바로 앞)도 결과 파일이
   아니라 이 앱 프로세스의 지금 환경에서 DB 등록의 상세 조회와 같은 판정으로 본다 — 정상(`CAPA_BDQ_CUSTOM_TABLE 있음` — 값은 싣지 않는다) ·
   실패(변수가 없음 · 값이 표 이름 꼴이 아님 — 「DB 등록 · 자동 갱신이 멈춥니다」) · 건너뜀(`CAPA_BDQ_CUSTOM_SOURCE=off` — 끄개가 먹어 그 표를

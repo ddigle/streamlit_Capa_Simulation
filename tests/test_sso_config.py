@@ -166,7 +166,8 @@ def test_a_cdep_server_without_client_id_or_off_is_broken(environ: dict[str, str
 @pytest.mark.parametrize("flag", ["off", "OFF", " off "])
 def test_only_an_explicit_off_turns_a_cdep_server_off(flag: str) -> None:
     """C-DEP 에서 꺼짐이 되는 길은 `CAPA_SSO=off` 하나다 — client id 가 남아 있어도 끈다. 운영이면
-    꺼짐 알림(`AD-02`)은 그대로 선다."""
+    꺼짐 알림(`AD-02`)은 그대로 서고, 끈 칸인 `CAPA_SSO` 줄에 붙는다(설정은 off 로 꺼졌음을
+    싣는다)."""
     for environ in (
         {**CDEP, names.ENV_SSO: flag, names.ENV_APP_ENV: "prod"},
         sso_environ({**CDEP, names.ENV_SSO: flag}),
@@ -174,8 +175,10 @@ def test_only_an_explicit_off_turns_a_cdep_server_off(flag: str) -> None:
         cfg = load_config(environ)
 
         assert cfg.mode is SsoMode.OFF, cfg.problems
+        assert cfg.switched_off
         assert cfg.problems == ()
-        assert "ADFS_CLIENT_ID:off_in_production" in codes(cfg.notices)
+        assert "CAPA_SSO:off_in_production" in codes(cfg.notices)
+        assert "ADFS_CLIENT_ID:off_in_production" not in codes(cfg.notices)
 
 
 @pytest.mark.parametrize(
@@ -239,6 +242,7 @@ def test_production_with_sso_off_gets_a_notice() -> None:
     cfg = load_config({names.ENV_APP_ENV: "prod"})
 
     assert cfg.mode is SsoMode.OFF
+    assert not cfg.switched_off
     assert "ADFS_CLIENT_ID:off_in_production" in codes(cfg.notices)
 
 

@@ -191,11 +191,14 @@ class SsoConfig:
 
     `session_hours` 는 마지막 사용 뒤 유지 시간(유휴 만료 — 앱을 쓰면 갱신 경로가 늘린다),
     `session_max_hours` 는 써도 넘지 못하는 최대 시간(처음 ADFS 로그인에서)이다.
+    `switched_off` 는 `CAPA_SSO=off` 로 꺼졌는가다 — 꺼짐의 까닭 · 켜는 법 글이 client id 가 아니라
+    그 칸을 댄다(`components/sso_status`).
     """
 
     mode: SsoMode
     prod: bool
     locked: bool
+    switched_off: bool
     client_id: str
     authorize_url: str
     issuer: str
@@ -868,7 +871,9 @@ def load_config(environ: Mapping[str, str], *, now: datetime | None = None) -> S
         readiness.extend(checks)
         mode = SsoMode.OFF
         if prod:
-            notices.append(SsoProblem(names.ENV_CLIENT_ID, "off_in_production"))
+            # 끈 칸의 줄에 붙인다 — off 로 꺼졌으면 client id 가 있어도 그 줄이 아니다.
+            off_env = names.ENV_SSO if switched_off else names.ENV_CLIENT_ID
+            notices.append(SsoProblem(off_env, "off_in_production"))
 
     issuer_candidate = ""
     if authorize_url:
@@ -884,6 +889,7 @@ def load_config(environ: Mapping[str, str], *, now: datetime | None = None) -> S
         mode=mode,
         prod=prod,
         locked=locked,
+        switched_off=switched_off,
         client_id=client_id,
         authorize_url=authorize_url,
         issuer=issuer,

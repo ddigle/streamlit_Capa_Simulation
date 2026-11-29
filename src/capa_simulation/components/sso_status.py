@@ -153,6 +153,14 @@ OFF_IN_PRODUCTION_HELP = (
     f"포털 승인 메일의 Client ID 를 환경변수(`{names.ENV_CLIENT_ID}`)에 넣으면 켜집니다."
 )
 OFF_IN_PRODUCTION_WARNING = f"{OFF_IN_PRODUCTION_CONCLUSION} {OFF_IN_PRODUCTION_HELP}"
+# `CAPA_SSO=off` 로 꺼진 서버의 까닭 낱말과 켜는 법(`off_in_production_help`) — C-DEP 에서 꺼지는
+# 길은 그 칸뿐이라 client id 가 이미 있으면 그것을 넣으라고 하지 않는다.
+SWITCHED_OFF_FLAG = f"{names.ENV_SSO}=off"
+SWITCHED_OFF_HELP = f"환경변수 표의 `{SWITCHED_OFF_FLAG}` 칸을 걷으면 켜집니다."
+SWITCHED_OFF_NO_CLIENT_HELP = (
+    f"포털 승인 메일의 Client ID 를 환경변수(`{names.ENV_CLIENT_ID}`)에 넣고 "
+    f"`{SWITCHED_OFF_FLAG}` 칸을 걷으면 켜집니다."
+)
 # `AD-08` 전문의 할 일 두 갈래(거절 화면 「점검 중」 과 같은 가름 — `access_store.needs_admin_fix`).
 ACCESS_READ_RETRY_STEP = "잠시 뒤 Admin 「접속 명단」 의 「다시 읽기」 로 다시 읽습니다."
 ACCESS_READ_FIX_STEP = (
@@ -176,9 +184,18 @@ def sso_start_step(cfg: SsoConfig | None = None) -> tuple[str, str, str]:
     if current.mode is SsoMode.ON:
         return START_STEP_LABEL, STATUS_LABELS[STATUS_OK], ""
     if current.mode is SsoMode.OFF:
-        return START_STEP_LABEL, STATUS_LABELS[STATUS_SKIPPED], f"{names.ENV_CLIENT_ID} 없음"
+        reason = SWITCHED_OFF_FLAG if current.switched_off else f"{names.ENV_CLIENT_ID} 없음"
+        return START_STEP_LABEL, STATUS_LABELS[STATUS_SKIPPED], reason
     problem_names = " · ".join(dict.fromkeys(problem.env for problem in current.problems))
     return START_STEP_LABEL, STATUS_LABELS[STATUS_FAILED], problem_names
+
+
+def off_in_production_help(cfg: SsoConfig) -> str:
+    """꺼진 운영 서버를 켜는 법 한 문장 — `CAPA_SSO=off` 로 꺼졌으면 그 칸을 걷는다(client id 도
+    없으면 둘 다)."""
+    if not cfg.switched_off:
+        return OFF_IN_PRODUCTION_HELP
+    return SWITCHED_OFF_HELP if cfg.client_id else SWITCHED_OFF_NO_CLIENT_HELP
 
 
 def started_environment_caption(presence: dict[str, bool] | None) -> str | None:
@@ -818,17 +835,23 @@ def render_off_in_production_alert() -> None:
     """
     cfg = runtime.config()
     off_in_production = cfg.mode is SsoMode.OFF and cfg.prod
+    if not cfg.switched_off:
+        step = "Client ID 환경변수를 넣으세요"
+    elif cfg.client_id:
+        step = f"{SWITCHED_OFF_FLAG} 칸을 걷으세요"
+    else:
+        step = f"Client ID 를 넣고 {SWITCHED_OFF_FLAG} 칸을 걷으세요"
     alerts.state(
         "AD-02",
         scope=None,
         content=off_in_production or None,
         active=off_in_production,
-        text=(
-            "운영 서버인데 통합인증이 꺼져 있습니다 — Client ID 환경변수를 넣으세요"
+        text=f"운영 서버인데 통합인증이 꺼져 있습니다 — {step}" if off_in_production else None,
+        full=(
+            alerts.plain_text(f"{OFF_IN_PRODUCTION_CONCLUSION} {off_in_production_help(cfg)}")
             if off_in_production
             else None
         ),
-        full=alerts.plain_text(OFF_IN_PRODUCTION_WARNING) if off_in_production else None,
     )
 
 
@@ -862,7 +885,7 @@ def render_sso_status() -> None:
         elif cfg.mode is SsoMode.OFF:
             st.caption(
                 f":material/lock_open: {OFF_IN_PRODUCTION_CONCLUSION}",
-                help=OFF_IN_PRODUCTION_HELP,
+                help=off_in_production_help(cfg),
             )
             st.caption(readiness_line(cfg))
         else:

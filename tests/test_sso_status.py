@@ -345,6 +345,50 @@ def test_the_start_check_row_follows_the_current_setting() -> None:
     )
 
 
+# C-DEP 표지가 선 서버를 `CAPA_SSO=off` 로 끈 환경(시작 스크립트가 표지를 세운다).
+CDEP_OFF = {names.ENV_CDEP_CONTAINER: names.CDEP_CONTAINER_VALUE, names.ENV_SSO: "off"}
+
+
+@pytest.mark.parametrize("client_id", [True, False], ids=["client-id", "no-client-id"])
+def test_the_start_check_row_of_a_server_switched_off_names_the_flag(client_id: bool) -> None:
+    """`CAPA_SSO=off` 로 꺼진 서버의 「서버 시작 점검」 통합인증 줄은 까닭이 그 칸이다 — client id
+    가 있어도 「없음」 이라고 하지 않는다(C-DEP 에서 꺼지는 길은 그 칸뿐이다)."""
+    use_config(CDEP_OFF, drop=[] if client_id else [names.ENV_CLIENT_ID])
+
+    assert sso_status.sso_start_step() == ("통합인증", "건너뜀", "CAPA_SSO=off")
+
+
+@pytest.mark.parametrize("client_id", [True, False], ids=["client-id", "no-client-id"])
+def test_the_off_in_production_alert_of_a_server_switched_off_names_the_flag(
+    client_id: bool,
+) -> None:
+    """`CAPA_SSO=off` 로 꺼진 운영 서버의 `AD-02` 짧은 글 · 전문과 펼침 결론의 풍선은 그 칸을
+    걷으라고 한다 — client id 가 이미 있으면 넣으라고 하지 않고, 없으면 둘 다 댄다. 꺼짐 알림은
+    환경변수 표의 `CAPA_SSO` 줄에 붙는다."""
+    help_text = (
+        sso_status.SWITCHED_OFF_HELP if client_id else sso_status.SWITCHED_OFF_NO_CLIENT_HELP
+    )
+    use_config(CDEP_OFF, drop=[] if client_id else [names.ENV_CLIENT_ID])
+
+    app = AppTest.from_string(ADMIN_AREA_SCRIPT).run()
+
+    assert not list(app.exception)
+    note = active_state(app, "AD-02")
+    assert note is not None
+    assert note["full"] == alerts.plain_text(
+        f"{sso_status.OFF_IN_PRODUCTION_CONCLUSION} {help_text}"
+    )
+    assert "CAPA_SSO=off" in note["short"] and "CAPA_SSO=off" in note["full"]
+    assert ("Client ID" in note["short"]) is not client_id
+    assert ("Client ID" in note["full"]) is not client_id
+    (conclusion,) = [c for c in app.caption if sso_status.OFF_IN_PRODUCTION_CONCLUSION in c.value]
+    assert conclusion.proto.help == help_text
+    (table,) = [frame.value for frame in app.dataframe if "환경변수" in frame.value.columns]
+    reasons = table.set_index("환경변수")["까닭"]
+    assert "운영 서버인데 통합인증이 꺼져 있음" in reasons[names.ENV_SSO]
+    assert "운영 서버인데" not in reasons[names.ENV_CLIENT_ID]
+
+
 def test_a_broken_setting_marks_the_wrong_rows() -> None:
     cfg = use_config({names.ENV_SECRET: "short"}, drop=[names.ENV_ISSUER])
 

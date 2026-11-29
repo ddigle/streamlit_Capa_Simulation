@@ -11,7 +11,8 @@
 from __future__ import annotations
 
 # --- 환경변수 이름 ---------------------------------------------------------------------------
-# 켜는 스위치. 포털 승인 메일로 받는 Client ID 이고, 비어 있으면 통합인증은 꺼짐이다.
+# 켜는 스위치. 포털 승인 메일로 받는 Client ID 이고, 비어 있으면 통합인증은 꺼짐이다(C-DEP 표지가
+# 선 서버는 `CAPA_SSO=off` 도 있어야 꺼짐 — 아래 `ENV_CDEP_CONTAINER`).
 ENV_CLIENT_ID = "ADFS_CLIENT_ID"
 # 우리 세션 토큰(HS256)의 비밀값. 앱이 기동 때 읽은 뒤 `os.environ` 에서 뺀다.
 ENV_SECRET = "JWT_SECRET_KEY"
