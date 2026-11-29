@@ -122,10 +122,12 @@ __all__ = [
     "BASELINE_GONE_ALERT",
     "BASELINE_SAVE_HELP",
     "NO_COMPARISON",
+    "SCOPE_NOTE_TITLE",
     "SHORTENING_COMPARE_KEY",
     "UNITS_CONTAINER",
     "BaselineSaveContext",
     "ProgressView",
+    "ScopeNote",
     "consume_baseline_write",
     "gone_baseline_text",
     "load_baseline_options",
@@ -145,6 +147,8 @@ __all__ = [
 SHORTENING_COMPARE_KEY = "equipment_shortening_compare_v1"
 NO_COMPARISON = "-"
 """「비교 안 함」. 기준선 id 는 uuid hex 라 이 글자와 겹치지 않는다."""
+SCOPE_NOTE_TITLE = "기준선과 견줌"
+"""기준선과 견줌 주의(`ScopeNote`)의 머리 — 화면 캡션 앞 낱말 · 「진척 보고」 머리 줄 이름."""
 BASELINE_GONE_ALERT = "RS-06"
 """보던 기준선이 지워져 진척 비교를 끈 회차의 사건 알림(`render_compare_select`)."""
 # 「진척 비교」 상자에 세운 기준선의 (이름, 라벨) — id 로 찾는다. 고른 기준선이 목록에서 사라진
@@ -686,6 +690,31 @@ def progress_csv_file(
     )
 
 
+@dataclass(frozen=True)
+class ScopeNote:
+    """기준선과 견줌 주의(`scope_note`) — 표지 낱말들(「조회 달 다름」 · 「공정 n개 다름」 ·
+    「필요 시점 지난 n대 뺌」 · 「이름 바꿈 의심 공정 n개」)과 그 풍선 글 조각들. 화면 캡션과
+    「진척 보고」 진척 비교 · 이행 지연 머리 한 줄이 같은 글을 쓴다."""
+
+    marks: tuple[str, ...]
+    parts: tuple[str, ...]
+
+    @property
+    def caption(self) -> str:
+        """화면 자리 — 표지만(이름 · 까닭은 풍선 `detail`)."""
+        return f":material/info: {SCOPE_NOTE_TITLE} · " + " · ".join(self.marks)
+
+    @property
+    def detail(self) -> str:
+        """화면 풍선 — 조각마다 한 줄(마크다운 줄바꿈)."""
+        return "  \n".join(self.parts)
+
+    @property
+    def line(self) -> str:
+        """엑셀 머리 한 칸 — 표지와 풍선 글을 한 줄로(아이콘 · 마크다운 없이)."""
+        return " · ".join(self.marks) + " — " + " ".join(self.parts)
+
+
 def scope_note(
     baseline: ShorteningBaseline,
     plan: ShorteningPlan,
@@ -694,7 +723,7 @@ def scope_note(
     *,
     lapsed: int = 0,
     renamed: Sequence[str] = (),
-) -> tuple[str, str] | None:
+) -> ScopeNote | None:
     """기준선과 지금의 조회 달·맞댄 공정이 다르거나, 필요 시점이 지난 호기(`lapsed` 대)가 있거나,
     `해소`·`신규 필요` 가 한 공정에 함께 있으면(`renamed` — 이름을 바꾼 호기일 수 있다) 그 표지와
     풍선 글. 셋 다 없으면 None.
@@ -732,7 +761,7 @@ def scope_note(
         )
     if not parts:
         return None
-    return ":material/info: 기준선과 견줌 · " + " · ".join(marks), "  \n".join(parts)
+    return ScopeNote(marks=tuple(marks), parts=tuple(parts))
 
 
 def _scope_text(difference: ScopeDifference, labels: ProcessLabels) -> str:

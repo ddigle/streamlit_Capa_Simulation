@@ -11,6 +11,7 @@ from __future__ import annotations
 import codecs
 import io
 import re
+import zipfile
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,7 @@ from test_required_shortening_tab import _choose_level, _csv, _database, _html, 
 
 from capa_simulation.components.equipment_data_workspace import BUFFER_GENERATION_KEY
 from capa_simulation.components.literal_markdown import literal_markdown
+from capa_simulation.components.required_shortening_panel import REPORT_XLSX_KEY
 from capa_simulation.components.shortening_cumulative import SCREEN_TOTAL_KEY, ScreenTotal
 from capa_simulation.components.shortening_progress_panel import (
     BASELINE_SAVE_HELP,
@@ -469,6 +471,14 @@ def test_a_unit_renamed_after_the_baseline_is_flagged_as_a_possible_rename(
     (flagged,) = [item for item in app.caption if "이름 바꿈 의심 공정 1개" in str(item.value)]
     assert "이름을 바꿨다면" in flagged.proto.help and process in flagged.proto.help
     assert not any("이름을 바꿨다면" in str(item.value) for item in app.caption)
+    # 「진척 보고」 진척 비교 · 이행 지연 머리 「기준선과 견줌」 — 화면 표지와 풍선 글을 한
+    # 칸에(아이콘 · 마크다운 줄바꿈 없이).
+    data = app.session_state["captured_downloads"][REPORT_XLSX_KEY]["data"]
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        strings = archive.read("xl/sharedStrings.xml").decode("utf-8")
+    (line,) = re.findall(r"<t[^>]*>(이름 바꿈 의심 공정 1개[^<]*)</t>", strings)
+    assert "기준선과 견줌" in strings and process in line and "이름을 바꿨다면" in line
+    assert ":material/" not in strings
     clear_equipment_repository()
 
 

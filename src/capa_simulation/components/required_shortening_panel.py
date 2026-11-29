@@ -128,9 +128,11 @@ from capa_simulation.components.shortening_cumulative import (
 )
 from capa_simulation.components.shortening_progress_panel import (
     NO_COMPARISON,
+    SCOPE_NOTE_TITLE,
     SHORTENING_COMPARE_KEY,
     UNITS_CONTAINER,
     BaselineSaveContext,
+    ScopeNote,
     consume_baseline_write,
     load_baseline_options,
     load_selected_baseline,
@@ -348,6 +350,8 @@ DOWNLOADS_MENU_KEY = "equipment_shortening_downloads"
 REPORT_XLSX_KEY = "equipment_shortening_report_xlsx"
 REPORT_LABEL = "진척 보고"
 _REPORT_MEMO_KEY = "equipment_shortening_report_memo_v1"
+# 「진척 보고」 넣기 스냅숏을 못 읽는 동안의 상태 알림(`_report_snapshot_alert`).
+REPORT_SNAPSHOT_ALERT = "RS-08"
 # 「진척 보고」 진척 비교 · 이행 지연 시트 머리 「조건 표지」 — 파일 이름 꼬리(`_unsaved` — 기준
 # 정보 · 생산 계획만 본다)가 말하지 않는 상태를 적는다(총괄 지시).
 SAMPLE_FLEET_MARK = "설비 합성 샘플 — 저장된 호기가 없어 합성 호기로 계산"
@@ -568,7 +572,10 @@ def render_required_shortening_tab(
     # 회차에서만 바뀐다.
     _report_unmatched(prepared, revision=(equipment_revision_id, equipment_revision_no))
     _report_status_alerts(
-        prepared, equipment, revision=(equipment_revision_id, equipment_revision_no)
+        prepared,
+        equipment,
+        revision=(equipment_revision_id, equipment_revision_no),
+        database_path=equipment_database_path,
     )
     with view:
         _render_view(
@@ -1451,9 +1458,10 @@ def _report_status_alerts(
     equipment: pd.DataFrame,
     *,
     revision: tuple[str | None, int | None],
+    database_path: str | None = None,
 ) -> None:
-    """상태 알림 셋을 낸다 — 일정 미정(`RS-03`) · 사용기준 밖(`RS-04`) · 입력 비가동 반영 · 가용
-    넘침(`RS-05`).
+    """상태 알림 넷을 낸다 — 일정 미정(`RS-03`) · 사용기준 밖(`RS-04`) · 입력 비가동 반영 · 가용
+    넘침(`RS-05`) · 「진척 보고」 넣기 스냅숏 못 읽음(`RS-08` — `_report_snapshot_alert`).
 
     자리에는 그리지 않는다 — 건수는 짧은 글, 뜻 · 내역은 전문이 싣는다(2026-11-09 사용자 규칙
     「페이지 상단의 여백이나 문구를 최소화」, 설계 규칙 UI-NTF-02 · UI-TXT-07 · UI-NTF-05 — 문제는
@@ -1461,7 +1469,7 @@ def _report_status_alerts(
     `active=False` — 이벤트 칸 자리 수가 갈래마다 같다).
     """
     if isinstance(prepared, ShorteningStop):
-        for code in ("RS-03", "RS-04", "RS-05"):
+        for code in ("RS-03", "RS-04", "RS-05", REPORT_SNAPSHOT_ALERT):
             alerts.state(code, scope=None, content=None, active=False)
         return
     selected = set(prepared.selected)
@@ -1519,6 +1527,41 @@ def _report_status_alerts(
         scope_label=f"{sim.label} · {equipment_label}",
         tab=tab_name(EQUIPMENT_PREFERENCE_TAB),
         goto=_FIX_SCREEN,
+    )
+    _report_snapshot_alert(database_path)
+
+
+def _report_snapshot_alert(database_path: str | None) -> None:
+    """「진척 보고」 넣기 스냅숏(설비 0037)을 못 읽는 동안 상태 알림 `RS-08` — 통은 스냅숏 없이
+    짓는다(`_report_file` — 넣기 주가 「손으로 적음」 으로 내려가고 「지난 주 대비」 는 견주지
+    않는다). 단추가 서는 본문은 프래그먼트라 거기서 알리면 갈래마다 이벤트 칸 자리 수가 바뀐다 —
+    같은 캐시 경계로 앱 전체 회차에서 한 번 읽어 본다. 기록부터 못 읽으면 단추가 없고 띠가
+    알린다(`RS-01`)."""
+    message = None
+    if database_path is not None:
+        try:
+            load_shortening_progress_log(database_path)
+        except BOOTSTRAP_ERRORS:
+            pass
+        else:
+            try:
+                load_shortening_progress_snapshots(database_path)
+            except BOOTSTRAP_ERRORS as exc:
+                message = bootstrap_error_message(exc)
+    alerts.state(
+        REPORT_SNAPSHOT_ALERT,
+        scope=None,
+        content=message,
+        active=message is not None,
+        text=None if message is None else "넣기 스냅숏을 읽지 못함 — 진척 보고는 기록만으로 지음",
+        full=(
+            None
+            if message is None
+            else f"{_here()} — 「이번 주 값 넣기」 로 남긴 화면 호기 표(설비 DB)를 읽지 못해 "
+            "「진척 보고」 엑셀을 기록만으로 짓습니다 — 「누적 진척」 의 넣기 주가 「손으로 적음」 "
+            f"으로 서고 「지난 주 대비」 는 견주지 않습니다. {message}"
+        ),
+        detail=message or "",
     )
 
 
@@ -1788,15 +1831,20 @@ def _report_file(
     줄을 쓰지 않고 스냅숏만 갈아 쓴다), 받은 날, 공정 표시명 판, 시트 꼴 판, 진척 비교 쪽(계획 키 ·
     기준선 · 목표 · 카드 차례 · 머리 줄). 받은 시각(분)은 싣지 않는다 — 회차마다 다시 짓게 된다.
     설비 DB 가 없는 자리(컴포넌트만 띄운 곳)거나 기록을 못 읽으면 None — CSV 는 그대로 선다(띠가
-    읽기 오류를 알린다).
+    읽기 오류를 알린다 — `RS-01`). 넣기 스냅숏만 못 읽으면 스냅숏 없이 짓는다(넣기 주가 「손으로
+    적음」 으로 서고 「지난 주 대비」 는 견주지 않음 — 앱 전체 회차가 상태 알림 `RS-08` 로 알린다,
+    `_report_snapshot_alert`).
     """
     if database_path is None:
         return None
     try:
         log = load_shortening_progress_log(database_path)
-        snapshots = load_shortening_progress_snapshots(database_path)
     except BOOTSTRAP_ERRORS:
         return None
+    try:
+        snapshots = load_shortening_progress_snapshots(database_path)
+    except BOOTSTRAP_ERRORS:
+        snapshots = {}
     key = (
         REPORT_SCHEMA_VERSION,
         today,
@@ -1847,11 +1895,13 @@ def _report_heading(
     baseline: ShorteningBaselineSummary,
     equipment_label: str | None,
     marks: Sequence[str],
+    caution: ScopeNote | None = None,
 ) -> tuple[tuple[str, str], ...]:
     """「진척 보고」 진척 비교 · 이행 지연 시트 머리의 화면 조건 줄 — 화면 그대로(목표 · 견준 현재
-    일정 기준 · 공정 범위 · 기준선 · 시나리오 · 조회 달 · 설비 시나리오)와, 있으면 조건 표지(설비
-    합성 샘플 · 저장하지 않은 설비 편집 · 저장하지 않은 기준 정보 · 생산 계획 고침). 공정은
-    표시명이다."""
+    일정 기준 · 공정 범위 · 기준선 · 시나리오 · 조회 달 · 설비 시나리오)와, 있으면 기준선과 견줌
+    주의(`caution` — 화면 캡션 · 풍선과 같은 `scope_note` 의 글: 조회 달 · 공정 차이 · 필요 시점
+    지남 · 이름 바꿈 의심) · 조건 표지(설비 합성 샘플 · 저장하지 않은 설비 편집 · 저장하지 않은
+    기준 정보 · 생산 계획 고침). 공정은 표시명이다."""
     compared = basis + (
         f" — 이 기준으로 견줌(전환은 {current_basis})"
         if current_basis is not None and current_basis != basis
@@ -1875,6 +1925,7 @@ def _report_heading(
         ("현재 일정 기준", compared),
         ("공정 범위", processes),
         ("기준선", reference),
+        *([(SCOPE_NOTE_TITLE, caution.line)] if caution is not None else []),
         ("시나리오", scenario_line() or "—"),
         ("조회 달", span),
         ("설비 시나리오", equipment_label or "—"),
@@ -1993,6 +2044,9 @@ def _render_progress(
     )
     delayed = delayed_units(view.rows, status, today=plan.today, processes=scope)
     managers = unit_managers(plan.unit_master, status)
+    note = scope_note(
+        baseline, plan, months, labels, lapsed=view.summary.lapsed, renamed=view.renamed
+    )
     part = ProgressPart(
         baseline=baseline.summary,
         rows=view.rows,
@@ -2011,6 +2065,7 @@ def _render_progress(
             baseline=baseline.summary,
             equipment_label=equipment_label,
             marks=report_marks,
+            caution=note,
         ),
     )
     _render_downloads(
@@ -2029,13 +2084,9 @@ def _render_progress(
             progress_key=(key, baseline.summary.baseline_id, float(level), view.csv_processes),
         ),
     )
-    note = scope_note(
-        baseline, plan, months, labels, lapsed=view.summary.lapsed, renamed=view.renamed
-    )
     if note is not None:
         # 표지만 자리에 — 이름 · 까닭은 풍선(설계 규칙 UI-TXT-01 · UI-TXT-04).
-        mark, detail = note
-        st.caption(mark, help=detail)
+        st.caption(note.caption, help=note.detail)
     level_plan = plan.at(level)
     space_floors = (
         shortening_space_floors(

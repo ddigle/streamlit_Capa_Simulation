@@ -90,6 +90,7 @@ __all__ = [
     "ScopeDifference",
     "compare_progress",
     "progress_export_frame",
+    "progress_rows_in_order",
     "rename_suspects",
     "scope_difference",
     "summarize_progress",
@@ -304,15 +305,21 @@ def progress_export_frame(
     rows: pd.DataFrame, *, level: float, processes: Sequence[str]
 ) -> pd.DataFrame:
     """「진척 비교 CSV」 의 표(`PROGRESS_EXPORT_COLUMNS`). 공정은 `processes` 차례(화면 차례)다."""
-    names = [str(process) for process in processes]
-    order = {name: index for index, name in enumerate(names)}
-    chosen = rows.loc[rows["공정"].isin(names)].copy()
-    chosen["_order"] = chosen["공정"].map(order)
-    chosen = chosen.sort_values("_order", kind="stable").drop(columns="_order")
+    chosen = progress_rows_in_order(rows, processes)
     for column in _DATE_COLUMNS:
         chosen[column] = [None if day is None else day.isoformat() for day in chosen[column]]
     chosen.insert(0, LEVEL_COLUMN, level_percent(level))
     return chosen.loc[:, list(PROGRESS_EXPORT_COLUMNS)].reset_index(drop=True)
+
+
+def progress_rows_in_order(rows: pd.DataFrame, processes: Sequence[str]) -> pd.DataFrame:
+    """짝지은 행 가운데 `processes` 의 행을 그 차례로(공정 안 차례는 그대로) — 「진척 비교 CSV」 와
+    「진척 보고」 「진척 비교」 시트가 같은 행 · 같은 차례를 쓴다."""
+    names = [str(process) for process in processes]
+    order = {name: index for index, name in enumerate(names)}
+    chosen = rows.loc[rows["공정"].isin(names)].copy()
+    chosen["_order"] = chosen["공정"].map(order)
+    return chosen.sort_values("_order", kind="stable").drop(columns="_order")
 
 
 # ---------------------------------------------------------------------- 짝짓기

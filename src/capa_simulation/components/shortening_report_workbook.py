@@ -14,16 +14,18 @@
   건너뜀 — `shortening_progress_reasons.snapshot_weeks`). 까닭 항목은 「주차별」 꼬리표와 같은
   가름(`explain_pair`)이고 항목 합 = 두 기록의 차이가 맞을 때만 싣는다(UI-DAT-07). 호기 줄은
   `unit_changes`(Qual 당김 · 밀림 · 필요 늦춰짐 · 당겨짐 · 신규 필요 · 해소 …)다. 현재 일정 기준 ·
-  목표가 다르면 호기별로 가르지 않는다. 견준 앞 주 뒤의 손으로 적은 주는 「비교 없음(손으로
-  적음)」 한 줄씩이다.
+  목표가 다르면 호기별로 가르지 않는다. 한 공정에 해소 · 신규 필요가 함께면 머리 「이름 바꿈
+  의심」(「주차별」 풍선과 같은 글). 견준 앞 주 뒤의 손으로 적은 주는 「비교 없음(손으로 적음)」
+  한 줄씩이다.
 - **진척 비교 · 이행 지연** — 화면에서 기준선을 골랐을 때만 선다. 기준선과 받은 날의 계획을 견준
-  값이라(얼린 진척 비교는 없다 — 0037 은 호기 표만 남긴다) 머리에 받은 날을 적는다. 이행 지연의 조치
-  상태 · 메모는 빈 칸이다(받은 사람이 적는다).
+  값이라(얼린 진척 비교는 없다 — 0037 은 호기 표만 남긴다) 머리에 받은 날을 적는다. 이행 지연은
+  화면 표 차례 끝에 빈 칸 조치 상태 · 메모를 더한다(받은 사람이 적는다).
 
 시트 맨 위는 제목 한 줄과 (이름, 값) 머리 줄이고 첫 줄이 「바탕」 — 그 시트의 숫자가 무엇인지(남긴
-값 / 받은 날 기준)다. 진척 비교 · 이행 지연의 화면 조건 줄(목표 · 기준 · 공정 범위 · 기준선 · 조건
-표지)은 부르는 쪽이 지어 넘긴다(`ProgressPart.heading`). 공정은 화면처럼 표시명이다(`label`). 색은
-밝은 테마 토큰이다(엑셀은 흰 바탕 — `theme.pinned_mode`).
+값 / 받은 날 기준)다. 진척 비교 · 이행 지연의 화면 조건 줄(목표 · 기준 · 공정 범위 · 기준선 ·
+기준선과 견줌 주의 · 조건 표지)은 부르는 쪽이 화면과 같은 함수로 지어
+넘긴다(`ProgressPart.heading`). 공정은 화면처럼 표시명이다(`label`). 색은 밝은 테마 토큰이다(엑셀은
+흰 바탕 — `theme.pinned_mode`).
 
 순수 함수다 — Streamlit 을 import 하지 않고 세션 · 캐시 · DB 를 읽지 않는다. 화면은 그 바이트를
 조건 키로 세션에 기억한다(`required_shortening_panel` — `sheet_download.remembered_bytes`).
@@ -31,14 +33,16 @@
 
 from __future__ import annotations
 
+import functools
 import math
 import numbers
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from typing import Final
 
+import numpy as np
 import pandas as pd
 
 from capa_simulation.design import theme, tokens
@@ -52,6 +56,7 @@ from capa_simulation.services.shortening_progress import (
     PROGRESS_RESOLVED,
     PROGRESS_WORSENED,
     ProgressSummary,
+    progress_rows_in_order,
 )
 from capa_simulation.services.shortening_progress_log import (
     ProgressEntry,
@@ -61,7 +66,7 @@ from capa_simulation.services.shortening_progress_log import (
 )
 from capa_simulation.services.shortening_progress_reasons import (
     PROGRESS_TAGS,
-    TAG_BASIS,
+    RENAMED_NOTE,
     TAG_SCOPE,
     UNIT_CHANGE_COLUMN,
     ProgressSnapshot,
@@ -71,7 +76,7 @@ from capa_simulation.services.shortening_progress_reasons import (
     snapshot_weeks,
     unit_changes,
 )
-from capa_simulation.services.shortening_watch import MANAGER_COLUMN
+from capa_simulation.services.shortening_watch import DELAYED_COLUMNS, MANAGER_COLUMN
 
 __all__ = [
     "CUMULATIVE_SHEET",
@@ -97,7 +102,7 @@ WEEK_SHEET: Final = "지난 주 대비"
 PROGRESS_SHEET: Final = "진척 비교"
 DELAYED_SHEET: Final = "이행 지연"
 # 시트 꼴 판 — 꼴(칸 · 차례 · 머리 줄)을 바꾸면 올린다. 화면의 기억 키에 든다.
-REPORT_SCHEMA_VERSION: Final = 1
+REPORT_SCHEMA_VERSION: Final = 2
 FILE_STEM: Final = "required_shortening_report"
 # 기록 방식 칸 값 — 넣기 스냅숏이 그 기록 줄과 함께 남은 주 / 손으로만 적은 주.
 FILLED: Final = "넣기"
@@ -156,28 +161,14 @@ PROGRESS_TABLE_COLUMNS: Final = (
     "모듈 수",
     MANAGER_COLUMN,
 )
-# 이행 지연 표 칸 — 화면 표 칸에 받은 사람이 적을 빈 칸 둘.
+# 이행 지연 표 칸 — 화면 표(`shortening_watch.DELAYED_COLUMNS`) 차례 끝에 받은 사람이 적을 빈 칸 둘.
 ACTION_COLUMN: Final = "조치 상태"
 MEMO_COLUMN: Final = "메모"
-DELAYED_TABLE_COLUMNS: Final = (
-    "공정",
-    "호기",
-    MANAGER_COLUMN,
-    "기준선 목표 Qual",
-    "지난 일수",
-    "Qual일정",
-    "Qual실적",
-    "Qual상태",
-    ACTION_COLUMN,
-    MEMO_COLUMN,
-)
-# 공정 범위 글에 이름을 하나씩 적는 공정 수의 위끝.
-_NAMES_MAX: Final = 6
-# 숫자 꼴 — 일수 · 부호 붙은 증감(부호 글자는 화면처럼 U+2212) · 목표 %.
+DELAYED_TABLE_COLUMNS: Final = (*DELAYED_COLUMNS, ACTION_COLUMN, MEMO_COLUMN)
+# 숫자 꼴 — 일수 · 부호 붙은 증감(부호 글자는 화면처럼 U+2212) · 목표 %. 남은 일수도 일수 꼴이다 —
+# 목표에 닿거나 넘으면 0(머리 「목표 도달」 · 화면 「남은 n일」 처럼 음수를 적지 않는다).
 DAYS_FORMAT: Final = "#,##0"
 SIGNED_FORMAT: Final = '+#,##0;"−"#,##0;#,##0'
-# 남은 일수 — 남았으면 그 수(부호 없음), 목표 아래로 내려왔으면 「−」(화면 「남은 n일」 과 같은 꼴).
-LEFT_FORMAT: Final = '#,##0;"−"#,##0;0'
 PERCENT_FORMAT: Final = "0%"
 # 글자 크기(pt) · 열 너비(엑셀 단위).
 TITLE_SIZE: Final = 12.0
@@ -185,6 +176,7 @@ SMALL_SIZE: Final = 9.0
 MIN_WIDTH: Final = 6.0
 MAX_WIDTH: Final = 40.0
 _DATE_COLUMNS: Final = ("과거 필요 시점", "과거 확보 시점", "현재 필요 시점", "현재 확보 시점")
+_DELAYED_DATE_COLUMNS: Final = frozenset({"기준선 목표 Qual", "Qual일정", "Qual실적"})
 _SIGNED_COLUMNS: Final = frozenset({"단축일수 증감", "필요 시점 이동(일)", "확보 시점 이동(일)"})
 
 Line = list[XlsxCell | None]
@@ -372,7 +364,7 @@ def _cumulative_line(
         (days, DAYS_FORMAT),
         (change, SIGNED_FORMAT),
         (goal, DAYS_FORMAT),
-        (days - goal if days is not None and goal is not None else None, LEFT_FORMAT),
+        (max(days - goal, 0) if days is not None and goal is not None else None, DAYS_FORMAT),
         (None if entry is None else (FILLED if draft is not None else HAND_WRITTEN), None),
         (None if draft is None else draft.days, DAYS_FORMAT),
         (None if draft is None else draft.level_percent / 100, PERCENT_FORMAT),
@@ -416,6 +408,13 @@ def _week_sheet(request: ReportRequest) -> Sheet:
         heading.append(("기록 차이", _signed_days(change.change)))
         if change.virtual is not None:
             heading.append(("추가N", f"{change.virtual[0]}대 → {change.virtual[1]}대"))
+        if change.renamed:
+            heading.append(
+                (
+                    "이름 바꿈 의심",
+                    " · ".join(f"{label(process)} — {RENAMED_NOTE}" for process in change.renamed),
+                )
+            )
         inputs = [
             *change.inputs,
             *(
@@ -496,16 +495,21 @@ def _reason_lines(change: WeekChange, label: Callable[[str], str]) -> list[Line]
 
 
 def _unit_lines(units: pd.DataFrame, change: WeekChange, label: Callable[[str], str]) -> list[Line]:
-    """바뀐 호기 표 — 두 기록 주의 필요 · 확보 시점 · 단축일수와 증감 · 이동. 조건이 다르면
-    한 줄."""
+    """바뀐 호기 표 — 두 기록 주의 필요 · 확보 시점 · 단축일수와 증감 · 이동(진척 비교와 같은 필요 →
+    확보 차례). 현재 일정 기준 · 목표가 다르면(`WeekChange.conditions` — 스냅숏 합이 같아 「기준
+    바뀜」 항목이 없어도) 가르지 않았다는 한 줄."""
+    if change.conditions:
+        return [
+            [
+                _note_cell(
+                    "현재 일정 기준 · 목표가 달라 호기별로 가르지 않습니다("
+                    + " · ".join(change.conditions)
+                    + ")"
+                )
+            ]
+        ]
     if units.empty:
-        conditions = any(item.tag == TAG_BASIS and item.note for item in change.items)
-        text = (
-            "현재 일정 기준 · 목표가 달라 호기별로 가르지 않습니다(「기준 바뀜」 한 항목)"
-            if conditions
-            else "단축일수가 바뀐 당긴 호기가 없습니다"
-        )
-        return [[_note_cell(text)]]
+        return [[_note_cell("단축일수가 바뀐 당긴 호기가 없습니다")]]
     older, newer = change.previous.label, change.week.label
     headers = (
         "공정",
@@ -518,8 +522,8 @@ def _unit_lines(units: pd.DataFrame, change: WeekChange, label: Callable[[str], 
         f"{newer} 확보 시점",
         f"{newer} 단축일수",
         "단축일수 증감",
-        "확보 시점 이동(일)",
         "필요 시점 이동(일)",
+        "확보 시점 이동(일)",
         "모듈 수",
     )
     lines: list[Line] = [_header_line(headers)]
@@ -539,8 +543,8 @@ def _unit_lines(units: pd.DataFrame, change: WeekChange, label: Callable[[str], 
                 _body_cell(_iso(record["현재 확보 시점"]), None),
                 _body_cell(_whole(record["현재 단축일수"]), DAYS_FORMAT),
                 _body_cell(delta, SIGNED_FORMAT),
-                _body_cell(_whole(record["확보 시점 이동(일)"]), SIGNED_FORMAT),
                 _body_cell(_whole(record["필요 시점 이동(일)"]), SIGNED_FORMAT),
+                _body_cell(_whole(record["확보 시점 이동(일)"]), SIGNED_FORMAT),
                 _body_cell(_whole(record["모듈 수"]), DAYS_FORMAT),
             ]
         )
@@ -589,11 +593,7 @@ def _progress_sheet(request: ReportRequest, part: ProgressPart) -> Sheet:
         ),
         [],
     ]
-    names = list(part.processes)
-    order = {name: index for index, name in enumerate(names)}
-    chosen = part.rows.loc[part.rows["공정"].isin(names)].copy()
-    chosen["_order"] = chosen["공정"].map(order)
-    chosen = chosen.sort_values("_order", kind="stable")
+    chosen = progress_rows_in_order(part.rows, part.processes)
     if chosen.empty:
         rows.append([_note_cell("기준선과 지금 모두 단축할 호기가 없습니다")])
         return Sheet(name=PROGRESS_SHEET, rows=rows, widths=_widths(rows, len(rows)))
@@ -631,20 +631,19 @@ def _delayed_sheet(request: ReportRequest, part: ProgressPart) -> Sheet:
     header_row = len(rows)
     rows.append(_header_line(DELAYED_TABLE_COLUMNS))
     for record in frame.to_dict("records"):
-        rows.append(
-            [
-                _body_cell(request.label(str(record["공정"])), None),
-                _body_cell(str(record["호기"]), None),
-                _body_cell(_text(record.get(MANAGER_COLUMN)), None),
-                _body_cell(_iso(record["기준선 목표 Qual"]), None),
-                _body_cell(_whole(record["지난 일수"]), DAYS_FORMAT),
-                _body_cell(_iso(record["Qual일정"]), None),
-                _body_cell(_iso(record["Qual실적"]), None),
-                _body_cell(_text(record["Qual상태"]), None),
-                _body_cell(None, None),
-                _body_cell(None, None),
-            ]
-        )
+        line: Line = []
+        for column in DELAYED_TABLE_COLUMNS:
+            if column == "공정":
+                line.append(_body_cell(request.label(str(record["공정"])), None))
+            elif column in (ACTION_COLUMN, MEMO_COLUMN):
+                line.append(_body_cell(None, None))
+            elif column == "지난 일수":
+                line.append(_body_cell(_whole(record[column]), DAYS_FORMAT))
+            elif column in _DELAYED_DATE_COLUMNS:
+                line.append(_body_cell(_iso(record.get(column)), None))
+            else:
+                line.append(_body_cell(_text(record.get(column)), None))
+        rows.append(line)
     widths = _widths(rows, header_row)
     widths[len(DELAYED_TABLE_COLUMNS) - 2] = max(widths[len(DELAYED_TABLE_COLUMNS) - 2], 14.0)
     widths[len(DELAYED_TABLE_COLUMNS) - 1] = MAX_WIDTH
@@ -705,13 +704,15 @@ def _body_cell(
 ) -> XlsxCell:
     return XlsxCell(
         _plain(value),
-        Style(
-            bold=bold,
-            color=_hex(color or tokens.TEXT),
-            number_format=number_format,
-            bottom=Edge("thin", _hex(tokens.BORDER)),
-        ),
+        _body_style(number_format, bold, _hex(color or tokens.TEXT), _hex(tokens.BORDER)),
     )
+
+
+@functools.lru_cache(maxsize=64)
+def _body_style(number_format: str | None, bold: bool, color: str, border: str) -> Style:
+    """표 칸 서식 — 같은 (꼴, 굵기, 글자색, 테두리색)이면 한 벌을 함께 쓴다(칸마다 새로 짓지
+    않는다). 색은 풀린 `#RRGGBB` 라 테마 판과 상관없다."""
+    return Style(bold=bold, color=color, number_format=number_format, bottom=Edge("thin", border))
 
 
 def _note_cell(text: str) -> XlsxCell:
@@ -797,8 +798,9 @@ def _status_color(status: str) -> str:
 
 
 def _plain(value: object) -> str | int | float | None:
-    """표 칸 값 → 엑셀 칸 값. pandas 빈 값은 빈 칸, 숫자는 숫자, 그 밖은 글자."""
-    if value is None or value is pd.NA or value is pd.NaT:
+    """표 칸 값 → 엑셀 칸 값. 빈 값(None · NaN · NA · NaT · `np.datetime64('NaT')`)은 빈 칸, 숫자는
+    숫자, 그 밖은 글자."""
+    if value is None or _blank(value):
         return None
     if isinstance(value, bool):
         return str(value)
@@ -811,6 +813,13 @@ def _plain(value: object) -> str | int | float | None:
     return text or None
 
 
+def _blank(value: object) -> bool:
+    try:
+        return bool(pd.isna(value))  # type: ignore[call-overload]
+    except (TypeError, ValueError):
+        return False
+
+
 def _whole(value: object) -> int | None:
     plain = _plain(value)
     if plain is None or isinstance(plain, str):
@@ -819,10 +828,18 @@ def _whole(value: object) -> int | None:
 
 
 def _iso(value: object) -> str | None:
+    """날짜 칸 — `YYYY-MM-DD`. 빈 값은 빈 칸이고 Timestamp · `np.datetime64` 는 날짜로 적는다(빈
+    값을 먼저 걷는다 — NaT 는 datetime 의 자식이라 꼴을 적으면 멈춘다)."""
+    plain = _plain(value)
+    if plain is None:
+        return None
+    if isinstance(value, np.datetime64):
+        value = pd.Timestamp(value)
+    if isinstance(value, datetime):
+        value = value.date()
     if isinstance(value, date):
         return f"{value:%Y-%m-%d}"
-    plain = _plain(value)
-    return None if plain is None else str(plain)
+    return str(plain)
 
 
 def _text(value: object) -> str | None:
@@ -832,7 +849,12 @@ def _text(value: object) -> str | None:
 
 def _hex(color: str) -> str:
     """토큰 색 → 불투명 `#RRGGBB`(반투명이면 흰 면 위에 섞는다)."""
-    solid = tokens.opaque_over(color, tokens.SURFACE)
+    solid = _solid(color, tokens.SURFACE)
     if solid is None:
         raise ValueError(f"엑셀 색으로 옮길 수 없습니다: {color!r}")
     return solid
+
+
+@functools.lru_cache(maxsize=64)
+def _solid(color: str, surface: str) -> str | None:
+    return tokens.opaque_over(color, surface)

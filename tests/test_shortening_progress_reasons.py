@@ -236,6 +236,9 @@ def test_a_basis_or_target_change_is_one_first_item_without_unit_split() -> None
     basis = change.items[0]
     assert basis.days == -15
     assert "현재 일정 기준 Static → 설비 마스터" in basis.note and "목표 100% → 120%" in basis.note
+    # 조건 글은 항목과 따로도 싣는다 — 스냅숏 합이 같아 「기준 바뀜」 항목이 없어도 호기를 가르지
+    # 않았다고 적게(「진척 보고」 「지난 주 대비」).
+    assert change.conditions == ("현재 일정 기준 Static → 설비 마스터", "목표 100% → 120%")
     assert change.items[1] == ReasonItem(TAG_MANUAL, 50)
     assert change.balanced and change.change == 35
 

@@ -117,6 +117,7 @@ from capa_simulation.services.shortening_progress_log import (
     summarize_log,
 )
 from capa_simulation.services.shortening_progress_reasons import (
+    RENAMED_NOTE,
     TAG_BASIS,
     TAG_LAPSED,
     TAG_OTHER,
@@ -906,7 +907,7 @@ def _reason_lines(delta: int, reason: WeekChange | None, label: Callable[[str], 
     lines.append(f"합 {_signed_days(reason.total)} = 지난 기록 대비 {_signed_days(delta)}")
     if reason.virtual is not None:
         lines.append(f"추가 호기 {reason.virtual[0]} → {reason.virtual[1]}대")
-    lines += [f"{label(process)} — 호기 이름이 바뀌었을 수 있습니다" for process in reason.renamed]
+    lines += [f"{label(process)} — {RENAMED_NOTE}" for process in reason.renamed]
     inputs = [*reason.inputs, *_cutoff_notes(reason.cutoffs, label)]
     if inputs:
         lines.append("입력 바뀜 · " + " · ".join(inputs))

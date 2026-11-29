@@ -17,10 +17,12 @@ from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
+import duckdb
 import pandas as pd
 import pytest
-from alert_marks import flashed, texts
+from alert_marks import active_state, flashed, texts
 from process_board_press import apply_board, board_data, board_options, live_board
 from streamlit.testing.v1 import AppTest
 from test_required_shortening_tab import _csv, _database, _html, _run, _run_static
@@ -32,6 +34,7 @@ import capa_simulation.components.edit_file_tail as edit_file_tail
 import capa_simulation.components.required_shortening_panel as required_shortening_panel
 from capa_simulation.components.required_shortening_panel import (
     PROCESS_BOARD_KEY,
+    REPORT_SNAPSHOT_ALERT,
     REPORT_XLSX_KEY,
     SHORTENING_DIALOG_HOST,
     SHORTENING_PROCESS_KEY,
@@ -534,6 +537,99 @@ def _report(app: AppTest) -> tuple[str, list[str], str]:
     return str(captured["file_name"]), re.findall(r'<sheet name="([^"]+)"', workbook), strings
 
 
+_SHEET_NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+
+
+def _week_row(app: AppTest, week: ProgressWeek) -> dict[str, object]:
+    """잡아 둔 「진척 보고」 「누적 진척」 시트에서 주차 칸(A)이 `week` 인 줄 — 칸 단위로 푼 (열
+    글자 → 값). 빈 칸은 없다(숫자는 정수)."""
+    data = app.session_state["captured_downloads"][REPORT_XLSX_KEY]["data"]
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        shared = [
+            "".join(item.itertext())
+            for item in ElementTree.fromstring(archive.read("xl/sharedStrings.xml")).findall(
+                "m:si", _SHEET_NS
+            )
+        ]
+        sheet = ElementTree.fromstring(archive.read("xl/worksheets/sheet1.xml"))
+    lines = []
+    for row in sheet.findall("m:sheetData/m:row", _SHEET_NS):
+        cells: dict[str, object] = {}
+        for cell in row.findall("m:c", _SHEET_NS):
+            value = cell.find("m:v", _SHEET_NS)
+            if value is None or value.text is None:
+                continue
+            column = re.sub(r"\d", "", str(cell.get("r")))
+            text = value.text
+            cells[column] = shared[int(text)] if cell.get("t") == "s" else int(float(text))
+        lines.append(cells)
+    (line,) = [cells for cells in lines if cells.get("A") == week.label]
+    return line
+
+
+def test_the_report_this_week_line_follows_a_hand_save_then_a_filled_save(tmp_path: Path) -> None:
+    """같은 세션에서 기록이 바뀌면 통을 다시 짓는다(기억 키에 기록 · 스냅숏) — 「누적 진척」 이번 주
+    줄을 칸으로 본다: 기록 전에는 단축 필요일수 · 기록 칸이 비고, 손으로 적어 저장하면 그 수와
+    「손으로 적음」, 「이번 주 값 넣기」 로 저장하면 화면 합계와 「넣기」 · 넣기 화면 합계다."""
+    database_path, _ = _saved_database(tmp_path)
+    app = _run(database_path)
+    total = app.session_state[SCREEN_TOTAL_KEY]
+    line = _week_row(app, THIS_WEEK)
+    assert "C" not in line and "G" not in line
+
+    _open(app)
+    _number(app, "단축 필요일수").set_value(total.days + 7).run()
+    app.button(key=_RECORD_SAVE_KEY).click().run()
+    assert not app.exception
+    line = _week_row(app, THIS_WEEK)
+    assert (line["C"], line["G"]) == (total.days + 7, "손으로 적음") and "H" not in line
+
+    app.button(key=_FILL_BUTTON_KEY).click().run()
+    app.button(key=_RECORD_SAVE_KEY).click().run()
+    assert not app.exception
+    line = _week_row(app, THIS_WEEK)
+    assert (line["C"], line["G"], line["H"]) == (total.days, "넣기", total.days)
+    clear_equipment_repository()
+
+
+def test_the_report_without_readable_snapshots_falls_back_to_the_records_and_alerts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """넣기 스냅숏만 못 읽으면 「진척 보고」 는 기록만으로 선다(넣기 주가 「손으로 적음」, 「지난 주
+    대비」 는 견주지 않음)고 상태 알림 `RS-08` 이 알린다. 기록부터 못 읽으면 단추가 없다(띠가
+    알린다)."""
+    database_path, _ = _saved_database(tmp_path)
+    app = _run(database_path)
+    assert active_state(app, REPORT_SNAPSHOT_ALERT) is None
+    _open(app)
+    app.button(key=_FILL_BUTTON_KEY).click().run()
+    app.button(key=_RECORD_SAVE_KEY).click().run()
+    assert _week_row(app, THIS_WEEK)["G"] == "넣기"
+
+    def broken(_path: str) -> object:
+        raise duckdb.Error("DEMO 스냅숏 읽기 실패")
+
+    monkeypatch.setattr(required_shortening_panel, "load_shortening_progress_snapshots", broken)
+    app = _run(database_path)
+    assert not app.exception, [element.message for element in app.exception]
+    _, sheets, strings = _report(app)
+    assert sheets == ["누적 진척", "지난 주 대비"]
+    assert _week_row(app, THIS_WEEK)["G"] == "손으로 적음"
+    assert "넣기로 남긴 주가 둘이 안 돼 견주지 않습니다" in strings
+    note = active_state(app, REPORT_SNAPSHOT_ALERT)
+    assert note is not None and note["level"] == "check"
+    assert "DEMO 스냅숏 읽기 실패" in note["full"]
+
+    monkeypatch.setattr(required_shortening_panel, "load_shortening_progress_log", broken)
+    app.session_state["captured_downloads"] = {}
+    app = app.run()
+    assert not app.exception, [element.message for element in app.exception]
+    assert REPORT_XLSX_KEY not in app.session_state["captured_downloads"]
+    assert "equipment_shortening_units_csv" in app.session_state["captured_downloads"]
+    assert active_state(app, REPORT_SNAPSHOT_ALERT) is None
+    clear_equipment_repository()
+
+
 def test_the_progress_report_holds_the_stored_weeks_and_adds_the_comparison_when_chosen(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -553,9 +649,9 @@ def test_the_progress_report_holds_the_stored_weeks_and_adds_the_comparison_when
     app.button(key=_FILL_BUTTON_KEY).click().run()
     app.button(key=_RECORD_SAVE_KEY).click().run()
     assert not app.exception
-    # 같은 세션 — 기록이 바뀐 회차에 통을 다시 지었다(기억 키에 기록 · 스냅숏).
-    _, _, strings = _report(app)
-    assert THIS_WEEK.label in strings and "넣기" in strings
+    # 같은 세션 — 기록이 바뀐 회차에 통을 다시 지었다(기억 키에 기록 · 스냅숏 — 칸 단위는
+    # `test_the_report_this_week_line_follows_a_hand_save_then_a_filled_save`).
+    assert _week_row(app, THIS_WEEK)["G"] == "넣기"
     repository = DuckDBEquipmentRepository(database_path)
     (snapshot,) = repository.load_shortening_progress_snapshots()
     previous = THIS_WEEK.shifted(-1)

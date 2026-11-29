@@ -73,6 +73,7 @@ __all__ = [
     "DRAWN_ITEMS_MAX",
     "LISTED_ITEMS_MAX",
     "PROGRESS_TAGS",
+    "RENAMED_NOTE",
     "SNAPSHOT_UNIT_COLUMNS",
     "TAG_BASIS",
     "TAG_LAPSED",
@@ -141,6 +142,10 @@ LISTED_ITEMS_MAX = 6
 
 UNIT_CHANGE_COLUMN = "변화"
 """`unit_changes` 가 짝지은 행에 더하는 꼬리표 칸."""
+
+RENAMED_NOTE = "호기 이름이 바뀌었을 수 있습니다"
+"""`WeekChange.renamed` 공정의 표시명 뒤에 붙는 글 — 「주차별」 풍선과 「진척 보고」 「지난 주
+대비」 머리가 같은 글을 쓴다."""
 
 
 @dataclass(frozen=True, eq=False)
@@ -216,6 +221,9 @@ class WeekChange:
     cutoffs: tuple[tuple[str, int, int], ...] = ()
     """두 범위에 함께 있는 공정의 Cut-off 일수가 다르면 (원본 이름, 앞 주, 이 주) — 둘 다 알 때만,
     합 밖. 화면이 공정 표시명으로 적는다."""
+    conditions: tuple[str, ...] = ()
+    """두 스냅숏의 현재 일정 기준 · 목표 확보율이 다르면 그 글 — 있으면 호기별로 가르지 않는다
+    (스냅숏 합이 같아 「기준 바뀜」 항목이 없어도)."""
 
     @property
     def weeks_between(self) -> int:
@@ -417,6 +425,7 @@ def explain_pair(
         virtual=_virtual_counts(past, current),
         inputs=(*_months_notes(past, current), *_input_notes(past.provenance, current.provenance)),
         cutoffs=_cutoff_changes(past, current),
+        conditions=tuple(conditions),
     )
 
 
