@@ -1619,7 +1619,9 @@ def _zero_based_rows(comparison: pd.DataFrame) -> pd.Series:
 
 def _ratio_states(frame: pd.DataFrame, table: pd.DataFrame | None, column: str) -> pd.Series:
     """키마다 측정률 칸 상태(`RATIO_STATES`) — `PERFORMANCE_KEYS` 로 그 표를 읽는다. 표 · 칸이
-    없으면 모두 「행 없음」. 키가 겹치면 첫 행이다(`_lookup` 과 같은 규칙)."""
+    없으면 모두 「행 없음」. 맞대기(`match_key`)로 키가 겹치면 첫 행의 상태다 — 첫 행이 빈 값이면
+    「빈 값」 이다(첫 비지 않은 값을 쓰는 `_lookup` 과 다르다. 계산은 글자 그대로 붙여 겹친 키를
+    받지 않는다)."""
     keys = list(PERFORMANCE_KEYS)
     if frame.empty:
         return pd.Series([], index=frame.index, dtype="object")

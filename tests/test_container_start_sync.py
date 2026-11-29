@@ -1033,6 +1033,7 @@ def test_the_duckdb_probe_really_runs() -> None:
     [
         (9 * 3600, "Asia/Seoul", "ok", "UTC+9 · DuckDB Asia/Seoul"),
         (0, "UTC", "failed", "UTC+0 — UTC+9 아님 · DuckDB UTC"),
+        (-9 * 3600, "UTC", "failed", "UTC-9 — UTC+9 아님 · DuckDB UTC"),
         (-(3 * 3600 + 1800), None, "failed", "UTC-3:30 — UTC+9 아님 · DuckDB 모름"),
         (None, "Asia/Seoul", "skipped", "UTC 오프셋 모름 · DuckDB Asia/Seoul"),
     ],

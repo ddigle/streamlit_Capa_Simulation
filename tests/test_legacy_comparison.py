@@ -1571,6 +1571,26 @@ def test_a_zero_legacy_split_without_ratio_tables_reads_every_key_as_missing() -
     assert (empty.keys, empty.groups, empty.share) == (0, (), 0.0)
 
 
+def test_a_folded_duplicate_ratio_key_reads_its_first_row_even_when_blank() -> None:
+    """측정률 표에 맞대기(앞뒤 공백 · 대소문자 무시)로만 겹친 키가 있으면 그 첫 행의 상태다 — 첫
+    행이 빈 값이면 뒤 행에 값이 있어도 「빈 값」 이다(첫 비지 않은 값 · 마지막 행이 아니다)."""
+    key = _route_key(공정="DEMO_P1")
+    comparison = _route_comparison([(key, 0.0, 5.0, False)])
+    lot = _ratio_table(
+        "Lot 측정률",
+        [
+            (_route_key(공정="DEMO_P1"), None),
+            (_route_key(공정="demo_p1"), 0.0),
+            (_route_key(공정=" Demo_P1 "), 0.5),
+        ],
+    )
+
+    split = zero_legacy_split(comparison, {"RQ_LOT_RATIO": lot}, ("Core",))
+
+    assert split.keys == 1
+    assert dict(split.lot) == {"zero": 0, "blank": 1, "missing": 0, "positive": 0, "negative": 0}
+
+
 _CHIP_BASE: dict[str, object] = {
     "생산계획년월": 202701,
     "양산구분": "양산",
