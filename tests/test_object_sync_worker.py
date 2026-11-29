@@ -712,6 +712,24 @@ def test_a_landed_generation_records_the_numbers(rig: Rig) -> None:
     assert status.transfer_seconds == 3.4
 
 
+def test_a_reexported_carried_member_is_logged_by_dataset_name(
+    rig: Rig, caplog: pytest.LogCaptureFixture
+) -> None:
+    """앞 세대 멤버를 다시 올린 회차는 DB 이름만 남긴다 — 키 · 버킷은 싣지 않는다."""
+    _settled(rig)
+    rig.engine.results.append(
+        PublishOutcome(decision=PushDecision.PUBLISH, published=True, restored=("equipment",))
+    )
+    sync_state.request_upload()
+
+    with caplog.at_level("WARNING", logger="capa_simulation.object_sync_worker"):
+        rig.worker.tick()
+
+    assert [record.getMessage() for record in caplog.records] == [
+        "앞 세대 멤버가 저장소에 없거나 확인이 애매해 다시 올렸습니다 — equipment"
+    ]
+
+
 def _pointer_at(seq: int, origin: Origin) -> Pointer:
     members = {
         name: Member(

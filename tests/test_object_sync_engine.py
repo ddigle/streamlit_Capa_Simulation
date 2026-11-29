@@ -168,6 +168,84 @@ def test_publishing_follows_the_order(rig: SimpleNamespace) -> None:
     assert kinds == ["list", "simulation", "equipment", "list", "generations", "list"]
 
 
+def test_a_carried_member_is_checked_in_the_store_before_its_snapshot_is_taken(
+    rig: SimpleNamespace,
+) -> None:
+    """이어 적을 멤버가 저장소에 있는지 스냅샷을 뜨기 앞에 본다. 있으면 그대로 이어 적는다."""
+    _save(rig, "simulation")
+    rig.store.calls.clear()
+
+    outcome = _publish(rig)
+
+    kinds = [
+        ("list" if op == "list-objects-v2" else f"{op.split('-')[0]} {key.split('/')[0]}")
+        for op, key in rig.store.operations()
+    ]
+    assert kinds == [
+        "list",
+        "head equipment",
+        "put simulation",
+        "list",
+        "put generations",
+        "list",
+    ]
+    assert outcome.published and list(outcome.uploaded) == ["simulation"]
+    assert outcome.restored == ()
+
+
+@pytest.mark.parametrize("damage", ["gone", "resized"])
+def test_a_carried_member_missing_from_the_store_is_exported_again(
+    rig: SimpleNamespace, damage: str
+) -> None:
+    """지워졌거나 다른 크기로 바뀐 앞 세대 멤버를 이어 적으면 다음 받기가 깨진 세대로 멈춘다."""
+    old_key = rig.store.keys("equipment/snapshots/")[0]
+    if damage == "gone":
+        del rig.store.objects[old_key]
+    else:
+        rig.store.objects[old_key] = b"x"
+    _save(rig, "simulation")
+
+    outcome = _publish(rig)
+
+    assert outcome.published
+    assert list(outcome.uploaded) == ["simulation", "equipment"]
+    assert outcome.restored == ("equipment",)
+    pointer = engine.read_pointer(rig.client, rig.store.pointer_keys()[0])
+    assert {name: member.seq for name, member in pointer.members.items()} == {
+        "simulation": 2,
+        "equipment": 2,
+    }
+    assert pointer.members["equipment"].snapshot_key in rig.store.objects
+    _wipe_disk(rig)
+    assert engine.boot_pull(rig.client, rig.paths).ok
+    assert row_count(rig.simulation) == 11
+    assert row_count(rig.equipment) == 10
+
+
+def test_an_unclear_carried_member_check_exports_it_again(rig: SimpleNamespace) -> None:
+    """없는 객체에 403 을 주는 저장소도 있다 — 확인이 애매하면 다시 떠서 올리는 쪽으로 간다."""
+    old_key = rig.store.keys("equipment/snapshots/")[0]
+    rig.store.failures.append(
+        Failure(
+            "head-object",
+            "equipment/snapshots/",
+            times=10,
+            stderr="An error occurred (403) when calling the HeadObject operation: Forbidden\n",
+            returncode=254,
+        )
+    )
+    _save(rig, "simulation")
+
+    outcome = _publish(rig)
+
+    assert outcome.published
+    assert outcome.restored == ("equipment",)
+    pointer = engine.read_pointer(rig.client, rig.store.pointer_keys()[0])
+    assert pointer.members["equipment"].seq == 2
+    assert old_key in rig.store.objects
+    assert len(rig.store.keys("equipment/snapshots/")) == 2
+
+
 def test_nothing_changed_uploads_nothing(rig: SimpleNamespace) -> None:
     before = dict(rig.store.objects)
 
@@ -1222,6 +1300,24 @@ def test_promoting_does_not_undo_the_other_databases_newer_save(rig: SimpleNames
     assert promoted.members["equipment"] == moved.members["equipment"]
     assert promoted.members["simulation"].seq == 2
     assert promoted.members["simulation"] != moved.members["simulation"]
+
+
+def test_promoting_does_not_let_a_reexported_carried_member_undo_a_newer_save(
+    rig: SimpleNamespace,
+) -> None:
+    """다시 떠서 올린 멤버는 바뀐 것이 아니다 — 세대 번호가 같아도 승격은 앞선 HEAD 멤버를 쓴다."""
+    for key in rig.store.keys("equipment/snapshots/"):
+        del rig.store.objects[key]
+
+    moved = _park_with_a_newer_equipment(rig)
+
+    parked = _state(rig).unpublished
+    assert parked is not None and set(parked.observed) == {"simulation"}
+    mine = manifest.pointer_from_json(parked.pointer_json, pointer_key="unpublished")
+    assert mine.members["equipment"].seq == mine.seq
+    promoted = engine.resolve_keep_mine(rig.client, rig.paths)
+    assert promoted.members["equipment"] == moved.members["equipment"]
+    assert promoted.members["simulation"] == mine.members["simulation"]
 
 
 def test_a_promotion_that_took_the_remote_member_leaves_the_pc_behind_on_purpose(

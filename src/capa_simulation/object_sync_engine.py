@@ -11,7 +11,9 @@
 1. 회차 머리 — 앞 회차가 남긴 `pending` 을 먼저 가린다(`_settle_pending`). `dry_run` 은 가리지
    않고 있다는 사실만 돌려준다.
 2. 목록 한 번 → 판정(`decide_push`).
-3. 바뀐 DB 마다 스냅샷을 떠서 올리고 ETag 를 대조한다(시뮬 → 설비).
+3. 바뀌지 않은 DB 는 이어 적을 앞 세대 멤버가 저장소에 그 크기로 있는지 본다(`_restored_datasets`).
+   없거나 확인이 애매하면(403 · 그 밖의 실패) 그 DB 도 다시 뜬다. 그다음 뜰 DB 마다 스냅샷을 떠서
+   올리고 ETag 를 대조한다(시뮬 → 설비).
 4. 목록을 다시 본다. 그 사이 남이 올렸으면 포인터를 게시하지 않고 미게시로 남긴다.
 5. 게시 상태 파일에 `pending` 을 적고 포인터를 PUT 한다 ← 이 PUT 하나가 게시다.
 6. 목록을 다시 보고 갈라졌는지 본다. 이 확인이 실패해도 게시 실패가 아니다 — 다음 회차가 가린다.
@@ -32,7 +34,7 @@ from __future__ import annotations
 import json
 import time
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from enum import Enum
@@ -224,6 +226,9 @@ class PublishOutcome:
     settled: Pointer | None = None
     # `dry_run` 이 앞 회차가 남긴 포인터를 보고 멈췄다. 마무리는 실제 실행의 몫이다.
     pending_pointer: str | None = None
+    # 바뀌지 않았는데 앞 세대 멤버가 저장소에 없거나 확인이 애매해 다시 떠서 올린 DB(`uploaded` 에도
+    # 든다).
+    restored: tuple[DatasetName, ...] = ()
 
     @property
     def seq(self) -> int | None:
@@ -496,16 +501,19 @@ def _publish_members(
 ) -> PublishOutcome:
     head_seq = None if parent is None else parent.seq
     seq = 1 if parent is None else parent.seq + 1
+    restored = _restored_datasets(client, parent, changed)
+    exported = tuple(name for name in DATASET_NAMES if name in changed or name in restored)
     exports: dict[DatasetName, ExportedSnapshot] = {}
     work_paths: list[Path] = []
     try:
-        for name in changed:
+        for name in exported:
             if not paths.databases[name].exists():
                 return PublishOutcome(
                     decision=PushDecision.PUBLISH,
                     head_seq=head_seq,
                     stop=PublishStop.LOCAL_MISSING,
                     elapsed_seconds=_since(started),
+                    restored=restored,
                 )
             work = snapshot_export.unique_work_path(scratch, name, "export")
             work_paths.append(work)
@@ -547,6 +555,7 @@ def _publish_members(
                 uploaded=results,
                 lock_seconds=lock_seconds,
                 elapsed_seconds=_since(started),
+                restored=restored,
             )
 
         transfer_started = time.perf_counter()
@@ -561,7 +570,9 @@ def _publish_members(
             if report is not None:
                 report(SnapshotUploaded(dataset=name, snapshot_key=members[name].snapshot_key))
 
-        observed = {name: item.observed for name, item in exports.items()}
+        # 다시 떠서 올린 DB 는 바뀐 것이 아니라 칸을 두지 않는다 — 표시를 건드리지 않고, 승격도
+        # 그 멤버를 내 것으로 보지 않는다(`_promoted_members`).
+        observed = {name: item.observed for name, item in exports.items() if name not in restored}
         pending = PendingPublish(
             pointer_key=pointer.pointer_key,
             pointer_json=manifest.pointer_to_json(pointer),
@@ -579,6 +590,7 @@ def _publish_members(
                 uploaded=results,
                 lock_seconds=lock_seconds,
                 elapsed_seconds=_since(started),
+                restored=restored,
             )
 
         # 포인터 PUT **앞에** 적는다. 그 PUT 의 답이 끊겨도 다음 회차가 자기 포인터를 알아본다.
@@ -594,6 +606,7 @@ def _publish_members(
             uploaded=results,
             lock_seconds=lock_seconds,
             transfer_seconds=transfer_seconds,
+            restored=restored,
         )
         try:
             after = read_remote_head(client)
@@ -621,6 +634,30 @@ def _publish_members(
             work.unlink(missing_ok=True)
 
 
+def _restored_datasets(
+    client: ObjectStorageClient, parent: Pointer | None, changed: tuple[DatasetName, ...]
+) -> tuple[DatasetName, ...]:
+    """이어 적을 멤버 가운데 다시 떠서 올릴 DB — 저장소에 없거나 크기가 다르거나 확인이 애매한 것.
+
+    `head` 는 404 만 「없음」 으로 돌려주고, 없는 객체에 403 을 주는 저장소에서는 예외를 낸다 — 어느
+    쪽이든 이어 적지 않는다. 없는 멤버를 가리키는 HEAD 는 다음 받기를 깨진 세대로 멈춘다.
+    """
+    if parent is None:
+        return ()
+    restored: list[DatasetName] = []
+    for name in DATASET_NAMES:
+        if name in changed:
+            continue
+        member = parent.members[name]
+        try:
+            found = client.head(member.snapshot_key)
+        except (ObjectStorageError, ValueError):
+            found = None
+        if found is None or found.size_bytes != member.size_bytes:
+            restored.append(name)
+    return tuple(restored)
+
+
 def _require_members(client: ObjectStorageClient, members: Mapping[DatasetName, Member]) -> None:
     """HEAD 로 낼 멤버가 저장소에 그대로 있는가. 없는 객체를 가리키면 새 pod 가 뜨지 못한다."""
     for member in members.values():
@@ -631,13 +668,16 @@ def _require_members(client: ObjectStorageClient, members: Mapping[DatasetName, 
             raise ValueError(f"스냅샷 크기가 포인터와 다릅니다: {member.snapshot_key}")
 
 
-def _promoted_members(mine: Pointer, parent: Pointer | None) -> dict[DatasetName, Member]:
-    """승격할 멤버. 내 세대가 만든 멤버만 내 것이다 — 이어 적은 멤버는 그때의 앞 세대 값이라 그대로
-    적으면 그 사이 앞선 다른 DB 의 저장이 새 HEAD 에서 빠진다."""
+def _promoted_members(
+    mine: Pointer, parent: Pointer | None, own: Collection[DatasetName]
+) -> dict[DatasetName, Member]:
+    """승격할 멤버. 내 세대가 담은 변경(`own` — 미게시 세대의 `observed`)의 멤버만 내 것이다 — 이어
+    적은 멤버와 다시 떠서 올린 멤버는 그때의 앞 세대 내용이라 그대로 적으면 그 사이 앞선 다른 DB 의
+    저장이 새 HEAD 에서 빠진다. 다시 떠서 올린 멤버는 번호가 내 세대와 같아 번호로 못 가른다."""
     if parent is None:
         return dict(mine.members)
     return {
-        name: member if member.seq == mine.seq else parent.members[name]
+        name: member if name in own else parent.members[name]
         for name, member in mine.members.items()
     }
 
@@ -657,7 +697,7 @@ def resolve_keep_mine(
     mine = manifest.pointer_from_json(state.unpublished.pointer_json, pointer_key="unpublished")
     remote = read_remote_head(client)
     parent = None if remote.head_key is None else read_pointer(client, remote.head_key)
-    members = _promoted_members(mine, parent)
+    members = _promoted_members(mine, parent, state.unpublished.observed)
     _require_members(client, members)
     pointer = manifest.next_pointer(
         parent,
