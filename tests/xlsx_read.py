@@ -5,7 +5,8 @@
 저장소 의존성에 openpyxl 이 없다 — 시험도 표준 라이브러리로 읽는다. 칸마다 값(글자 · 숫자 · 빈 칸),
 글자 셀인지 숫자 셀인지, 서식 번호가 가리키는 숫자 꼴 · 칠 · 굵기 · 테두리(「꼴:색」), 시트의 「오류
 무시」 표지(`numberStoredAsText`)가 덮는 칸을 돌려준다. `read_charts` 는 시트 관계 → 드로잉 →
-차트를 따라가 시트마다 차트(묶음 · 계열 참조 · 캐시 · 색 · 축 id · 제목 · 범례 · 닻)를 돌려준다.
+차트를 따라가 시트마다 차트(묶음 · 계열 idx · order · 참조 · 캐시 · 색 · 축 id · 제목 · 범례 · 닻)를
+돌려준다.
 """
 
 from __future__ import annotations
@@ -191,6 +192,10 @@ class ReadSeries:
     shape: str
     """`bar` · `line` — 계열이 든 묶음."""
 
+    idx: int
+    order: int
+    """`c:idx` · `c:order` 값 — 한 차트(plotArea 전체) 안에서 겹치면 안 된다."""
+
     name: str | None
     name_ref: str | None
     categories_ref: str
@@ -242,14 +247,14 @@ def read_charts(data: bytes) -> dict[str, list[ReadChart]]:
             found[name] = []
             continue
         sheet_rels = _rels(archive, f"xl/worksheets/_rels/sheet{number}.xml.rels")
-        drawing_part = _resolve("xl/worksheets", sheet_rels[drawing.get(_R_ID, "")])
+        drawing_part = resolve_part("xl/worksheets", sheet_rels[drawing.get(_R_ID, "")])
         folder, _, leaf = drawing_part.rpartition("/")
         drawing_rels = _rels(archive, f"{folder}/_rels/{leaf}.rels")
         charts = []
         for anchor in _xml(archive, drawing_part).findall("xdr:twoCellAnchor", CHART_NS):
             frame = anchor.find("xdr:graphicFrame/a:graphic/a:graphicData/c:chart", CHART_NS)
             assert frame is not None
-            part = _resolve(folder, drawing_rels[frame.get(_R_ID, "")])
+            part = resolve_part(folder, drawing_rels[frame.get(_R_ID, "")])
             charts.append(_read_chart(archive, part, _anchor(anchor)))
         found[name] = charts
     return found
@@ -263,7 +268,8 @@ def _rels(archive: zipfile.ZipFile, name: str) -> dict[str, str]:
     }
 
 
-def _resolve(folder: str, target: str) -> str:
+def resolve_part(folder: str, target: str) -> str:
+    """관계 파일이 든 파트의 폴더 + 상대 대상(`../charts/chart1.xml`) → 통 안 파트 이름."""
     parts = folder.split("/")
     for piece in target.split("/"):
         if piece == "..":
@@ -375,6 +381,8 @@ def _read_series(item: ElementTree.Element, shape: str) -> ReadSeries:
     color = item.find("c:spPr//a:srgbClr", CHART_NS)
     return ReadSeries(
         shape=shape,
+        idx=int(item.find("c:idx", CHART_NS).get("val", "-1")),  # type: ignore[union-attr]
+        order=int(item.find("c:order", CHART_NS).get("val", "-1")),  # type: ignore[union-attr]
         name=name,
         name_ref=name_ref,
         categories_ref=categories.findtext("c:f", "", CHART_NS),

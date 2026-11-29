@@ -29,8 +29,9 @@
   시트에 얹는다. 계열 값 · 항목은 같은 시트의 한 줄 또는 한 열 칸 범위(`'시트'!$B$2:$M$2`)를
   가리키고 캐시는 그 칸 값이다. 차트 · 드로잉 XML 은 xlsxwriter 3.2.0 이 같은 차트에 쓰는 꼴(원소
   차례 · 축 id 짝 · 캐시 · 관계 · `[Content_Types].xml` 덮어쓰기)을 따르고, 차트 파트는 기존 파트
-  뒤에만 붙어 **차트가 없는 통은 바이트가 그대로**다. 테마 파트가 없어 계열 색은 늘 적는다(기본
-  `CHART_COLORS`).
+  뒤에만 붙어 **차트가 없는 통은 바이트가 그대로**다. 테마 파트가 없어 계열 색은 늘 적는다 — 색은
+  부르는 쪽이 차트 팔레트(`Chart.colors`)나 계열 색(`ChartSeries.color`)으로 넘긴다(기본 팔레트가
+  없다 — 토큰을 모른다).
 """
 
 from __future__ import annotations
@@ -47,7 +48,6 @@ from typing import Final, Literal
 from xml.sax.saxutils import escape
 
 __all__ = [
-    "CHART_COLORS",
     "CellRange",
     "Chart",
     "ChartSeries",
@@ -91,18 +91,6 @@ _NS_DRAWING: Final = "http://schemas.openxmlformats.org/drawingml/2006/main"
 _NS_SHEET_DRAWING: Final = "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
 _XML_HEAD: Final = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 
-# 차트 계열의 기본 색 — 밝은 테마 제품 비중 색 여섯과 「기타」 회색(`design/tokens.py` 의
-# `PRODUCT_SHARE_COLORS` · `PRODUCT_SHARE_OTHER` — 모든 쌍이 색각이상에서도 갈린다). 이 모듈은
-# 토큰을 모르므로 값을 옮겨 두고 시험이 토큰과 같은지 본다. 계열이 더 많으면 처음부터 다시 돈다.
-CHART_COLORS: Final = (
-    "#0154C6",
-    "#D17698",
-    "#5F8B29",
-    "#9477FB",
-    "#4ABCE9",
-    "#812489",
-    "#656565",
-)
 ChartKind = Literal["line", "column_line", "percent_column"]
 LegendPosition = Literal["right", "left", "top", "bottom"]
 _CHART_KINDS: Final = frozenset({"line", "column_line", "percent_column"})
@@ -194,7 +182,8 @@ class Sheet:
     def __post_init__(self) -> None:
         if not self.name or len(self.name) > _SHEET_NAME_MAX:
             raise ValueError(f"시트 이름은 1~{_SHEET_NAME_MAX}자입니다: {self.name!r}")
-        if set(self.name) & _SHEET_NAME_FORBIDDEN or self.name.startswith("'"):
+        # 작은따옴표로 시작하거나 끝나는 이름은 Excel 이 받지 않는다(차트 수식 `'이름'!` 에도 든다).
+        if set(self.name) & _SHEET_NAME_FORBIDDEN or "'" in (self.name[0], self.name[-1]):
             raise ValueError(f"시트 이름에 쓸 수 없는 글자가 있습니다: {self.name!r}")
         if self.freeze is not None and (self.freeze[0] < 0 or self.freeze[1] < 0):
             raise ValueError("고정 줄 · 열 수는 0 이상입니다.")
@@ -234,7 +223,7 @@ class CellRange:
 @dataclass(frozen=True)
 class ChartSeries:
     """차트 계열 하나 — 값 칸 범위, 이름(칸 (줄, 열) 이면 그 칸 글 · 글이면 그대로 · None 이면
-    Excel 기본 「계열1」), 색 `#RRGGBB`(None 이면 계열 차례의 `CHART_COLORS`)."""
+    Excel 기본 「계열1」), 색 `#RRGGBB`(None 이면 차트 팔레트 `Chart.colors` 의 계열 차례 색)."""
 
     values: CellRange
     name: tuple[int, int] | str | None = None
@@ -258,6 +247,8 @@ class Chart:
     `percent_column`(100% 누적 세로 막대). 모든 계열이 `categories`(항목 칸 범위)와 같은 칸 수다.
     자리는 칸 기준 — `top_left` 칸부터 `bottom_right` 칸까지(둘 다 넣는다, (줄, 열) 0부터).
     `number_format` 은 세로축 숫자 꼴(None 이면 칸 꼴을 따른다 — 100% 누적은 `0%`).
+    `colors` 는 색(`#RRGGBB`)을 정하지 않은 계열이 계열 차례로 돌아 쓰는 팔레트다(모자라면 처음부터
+    다시 돈다). 이 모듈에는 기본 팔레트가 없다 — 색 없는 계열이 있는데 팔레트가 비면 거절한다.
     """
 
     kind: ChartKind
@@ -270,10 +261,18 @@ class Chart:
     y_title: str | None = None
     legend: LegendPosition | None = "bottom"
     number_format: str | None = None
+    colors: Sequence[str] = ()
 
     def __post_init__(self) -> None:
         if self.kind not in _CHART_KINDS:
             raise ValueError(f"차트 종류를 모릅니다: {self.kind}")
+        for color in self.colors:
+            _argb(color)
+        if not self.colors and any(item.color is None for item in self.series):
+            raise ValueError(
+                "색을 정하지 않은 계열이 있는데 차트 팔레트(`colors`)가 비었습니다 — "
+                "부르는 쪽이 색을 넘깁니다."
+            )
         if self.legend is not None and self.legend not in _LEGEND_POSITIONS:
             raise ValueError(f"범례 자리를 모릅니다: {self.legend}")
         if not self.series:
@@ -1036,7 +1035,7 @@ def _chart_xml(chart: Chart, sheet: Sheet, number: int) -> str:
     categories = _range_values(sheet, chart.categories)
     numeric_categories = _numeric_data(categories)
     colors = [
-        item.color or CHART_COLORS[index % len(CHART_COLORS)]
+        item.color or chart.colors[index % len(chart.colors)]
         for index, item in enumerate(chart.series)
     ]
     if chart.kind == "line":

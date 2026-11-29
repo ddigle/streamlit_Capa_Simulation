@@ -364,7 +364,7 @@ def test_column_letters(index: int, letters: str) -> None:
     assert column_letter(index) == letters
 
 
-@pytest.mark.parametrize("name", ["", "a" * 32, "상세[1]", "a/b", "'시트"])
+@pytest.mark.parametrize("name", ["", "a" * 32, "상세[1]", "a/b", "'시트", "시트'"])
 def test_a_sheet_name_excel_refuses_is_refused(name: str) -> None:
     with pytest.raises(ValueError):
         Sheet(name=name, rows=[])
