@@ -35,7 +35,6 @@ from capa_simulation.services.floor_layout_mark import (
 
 STACK_UNIT: Final = "unit"
 STACK_RAISED: Final = "raised"
-STACK_KINDS: Final = (STACK_UNIT, STACK_RAISED)
 # 호기 위로 올릴 수 있는 종류 — 나머지 위 겹 종류는 늘 호기 위이고 호기 아래로 내리지 않는다.
 RAISABLE_KINDS: Final = frozenset({"zone", "shape"})
 # 한 층에 적을 호기 수의 상한 — 층 하나의 호기보다 넉넉한 값이다(잘못 보낸 적용이 끝없는 목록을

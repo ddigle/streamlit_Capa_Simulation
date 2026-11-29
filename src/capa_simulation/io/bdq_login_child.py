@@ -67,7 +67,6 @@ import types
 from collections.abc import Callable, Mapping
 
 MARKER = "capa-bdq-login"
-STAGES = ("input", "import", "login", "done")
 # 단계 줄 — 표지와 다른 머리(표지 줄 머리는 `MARKER` 뒤 공백이라 겹치지 않는다).
 STEP_MARKER = "capa-bdq-login-step"
 # 단계 줄의 단계 — 그 일에 들어가기 바로 앞에 찍는다.

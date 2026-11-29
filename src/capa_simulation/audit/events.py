@@ -29,9 +29,8 @@ OUTCOMES: Final[Mapping[str, str]] = {
 }
 LEVELS: Final = ("info", "warn", "crit")
 # 줄의 등급 칸 — 사람 넷(`auth/grades.GRADES` 의 높은 차례) · 앱 자신 · 없음. 옛 줄의 `admin` ·
-# `user` 는 읽기 표시에서 「개발자(옛 기록)」 · 「일반(옛 기록)」 이다(`LEGACY_GRADE_LABELS`).
+# `user` 는 읽기 표시에서 「개발자(옛 기록)」 · 「일반(옛 기록)」 이다(`GRADE_VALUE_LABELS`).
 GRADES: Final = ("developer", "manager", "editor", "viewer", "system", "none")
-LEGACY_GRADES: Final = ("admin", "user")
 
 BAD_EVENT: Final = "sys_audit_bad_event"
 

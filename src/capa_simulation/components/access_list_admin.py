@@ -102,7 +102,6 @@ ONE_LINE_STYLE: Final = edit_grid.one_line_style(
     min_window_px=ONE_LINE_MIN_WINDOW_PX,
     reserve_px=ACTION_ROW_RESERVE_PX,
 )
-ENV_ADMIN_LABEL: Final = grades.ENV_DEVELOPER_LABEL
 
 NOT_ADMIN_MESSAGE: Final = "개발자만 접속 명단을 고칠 수 있습니다"
 UNREAD_MESSAGE: Final = (

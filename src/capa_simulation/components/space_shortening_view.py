@@ -177,7 +177,6 @@ LEVEL_FIELD: Final = TargetLevelField(
     seed_keys=(SHORTENING_LEVEL_KEY,),
 )
 LEVEL_FIELD_KEY: Final = LEVEL_FIELD.field_key
-LEVEL_DIALOG: Final = LEVEL_FIELD.dialog
 LEVEL_PICK_KEY: Final = LEVEL_FIELD.pick_key
 LEVEL_ENTRY_KEY: Final = LEVEL_FIELD.entry_key
 # 배치 편집으로 보기가 쉬는 회차의 목표 줄 — 값 칸은 잠근 채 서고 까닭은 그 칸 풍선이다(설계 규칙

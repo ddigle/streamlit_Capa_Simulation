@@ -145,8 +145,7 @@ DETAIL_WIDTH: Final = 18.0
 MONTH_WIDTH: Final = 11.0
 DIMENSION_WIDTH: Final = 22.0
 COMPARISON_LABEL_WIDTH: Final = 40.0
-# 글자 크기(pt) — 값 · 머리 값 줄 · 제목.
-VALUE_SIZE: Final = 10.0
+# 글자 크기(pt) — 머리 값 줄 · 제목.
 SMALL_SIZE: Final = 9.0
 TITLE_SIZE: Final = 12.0
 # 「Capa 요약」 칸 줄 높이(pt, 한 줄)와 상한(Excel 줄 높이 상한 409pt).

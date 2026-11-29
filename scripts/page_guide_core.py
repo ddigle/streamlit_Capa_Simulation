@@ -46,7 +46,6 @@ from PIL import Image
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 HOWTO_DIR: Final = PROJECT_ROOT / "src" / "capa_simulation" / "guides" / "howto"
-SCHEMA_NAMES: Final = ("content", "plan", "overrides", "params", "accepted")
 DEFAULT_GUIDE: Final = "lob"
 
 # 쓰기 등급(plan.schema.json 의 `writes`). 사내 1단계는 사슬 전체가 앞의 둘인 상태만 찍는다.

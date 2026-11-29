@@ -21,7 +21,6 @@ LOG_FIELD_LIMIT: Final = 200
 TEXT_LIMIT: Final = 200
 LABEL_LIMIT: Final = 60
 CLAIMED_LIMIT: Final = 40
-REVIEW_LIMIT: Final = 500
 REDACTED: Final = "[가림]"
 REPLACEMENT: Final = "�"
 _SURROGATES: Final = (0xD800, 0xDFFF)
