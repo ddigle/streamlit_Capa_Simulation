@@ -678,3 +678,25 @@ def test_generations_marks_pinned_rows_beyond_limit(
     assert lines[5] == "전송용 요약: generations 통과; 종료 0; 세대 4; HEAD seq 4; 지킴 1"
     assert len(lines) == 6
     assert {op for op, _key in rig.store.operations()} == {"list-objects-v2"}
+
+
+def test_fetch_copy_refuses_a_head_with_a_persistent_view_and_says_counts_only(
+    rig: SimpleNamespace, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """사본 받기도 받기 검사를 지난다 — 영속 뷰가 든 HEAD 는 사본 폴더에 두지 않고 수만 찍는다."""
+    _generations(rig, capsys, 0)
+    database = rig.paths.databases["simulation"]
+    with connect(database) as connection:
+        connection.execute("CREATE VIEW demo_view AS SELECT 1 AS one")
+    sync_state.mark_dirty(database)
+    assert rig.script.main(["push"]) == 0
+    # 사본 자리는 운영 데이터 자리(이 시험의 DATA_DIR) 밖이어야 한다.
+    copy = tmp_path.parent / f"{tmp_path.name}-copy"
+
+    lines = _main(rig, capsys, "fetch-copy", "--to", str(copy))
+
+    assert lines == [
+        "[중단] 스냅샷에 사용자 정의 뷰 1개 · 매크로 0개가 있습니다.",
+        "전송용 요약: fetch-copy 멈춤 그 밖의 실패; 종료 1",
+    ]
+    assert sorted(path.name for path in copy.iterdir()) == []
