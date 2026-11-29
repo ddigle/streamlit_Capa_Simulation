@@ -1331,17 +1331,16 @@
   서식을 스타일만 든 `st.html`(이벤트 칸)로 보내는데, 팝업 본문처럼 이벤트 칸 자리 수가 갈래마다 같아야 하는 곳은
   `emit_style=False` 로 부르고 `metric_row_style`·`status_metric_style` 을 보이는 HTML 과 한 `st.html` 에 싣는다.
 - `src/capa_simulation/components/table_toolbar.py` — 표 제목·부가 설명·CSV 내보내기 한 줄(엑셀 단추 `render_xlsx_download` · ZIP 단추 `render_zip_download`(Admin 「부대공정」 양식 — 풍선 `tooltip`) —
-  같은 꼴. 이웃이 글자 단추뿐인 줄은 `render_csv_download(text_link=True)` — 아이콘 없는 tertiary, 시나리오 관리 「점검」 묶음 줄), 표 곁 CSV · 「시트 엑셀」 한 쌍(`render_download_pair` — 「내려받기 ▾」 메뉴 하나(`st.popover`, key 는 부르는 쪽 ·
-  `table_heading_row` 는 `download_menu_key(CSV key)`) 안에 CSV 단추 → 내용 폭 엑셀 칸, CSV 가 없으면 메뉴 없이 엑셀 칸만 —
-  2026-11-10 답 Q2-7, 설비 마스터 「선택 ▾」 과 같은 꼴. 시트를 나중에 짓는 화면은 돌려받은 칸에 `render_sheet_download`,
-  누를 때 짓는 화면은 그 칸에 첫 걸음 `render_sheet_make`(`SheetMake`). 공정 Capa 상세 표 도구 줄 · 산출 결과
-  대당 Capa · 소요대수 제목 줄(`table_heading_row(sheet=)`) · 가용설비 Static 대비 일정 시트(전환 줄 끝) · 호기 목록(목록 아래) ·
-  HOME 「Capa LOB 현황」 제목 줄 끝(CSV 없이, 두 걸음)이 쓰고, `tests/test_table_toolbar.py` 가 엑셀 단추를 다른 자리에서
-  부르지 않는지 · 쌍의 꼴을 본다. 줄에 선 메뉴(CSV 가 없으면 엑셀 칸)의 높이는 네 자리 모두 28px 하나다(2026-11-11 남은 물음
-  보드 C9 — 「구획」 칩 · 「조회 결과 · 표시」 전환 단추와 같은 높이, 메뉴 안 단추는 기본 높이): 메뉴 key 는 접두어
-  `DOWNLOAD_MENU_KEY_PREFIX`(「download_menu_」 — 아니면 `render_download_pair` 가 거절)로
-  시작하고 CSV 가 없을 때의 엑셀 칸도 그 key 를 받으며, 높이 서식 `DOWNLOAD_MENU_STYLE` 은 `app.py` 가 매 회차 보내는 앱 전체
-  서식 `st.html` 에 한 번 싣는다(자리마다 두면 본문 프래그먼트의 이벤트 칸 수가 바뀐다)). 표 제목 줄(`table_heading_row`)은 곁에 맨 CSV 단추(35px) · 「내려받기 ▾」 메뉴(28px) ·
+  같은 꼴. 이웃이 글자 단추뿐인 줄은 `render_csv_download(text_link=True)` — 아이콘 없는 tertiary, 시나리오 관리 「점검」 묶음 줄), 표 곁 내려받기는 「내려받기 ▾」 메뉴 하나(`st.popover`, key 는 부르는 쪽 ·
+  `table_heading_row` 는 `download_menu_key(CSV key)`) 안에 CSV 단추들 → 내용 폭 엑셀 칸, CSV 가 없으면 메뉴 없이 엑셀 칸만 —
+  2026-11-10 답 Q2-7. CSV 하나 · 「시트 엑셀」 한 쌍은 `render_download_pair`, CSV 여럿 + 엑셀은 `render_download_menu`. 엑셀을
+  나중에 짓는 화면은 돌려받은 칸에 `render_sheet_download`, 누를 때 짓는 화면은 그 칸에 첫 걸음 `render_sheet_make`(`SheetMake`).
+  쌍은 공정 Capa 상세 표 도구 줄 · 산출 결과 제목 줄(`table_heading_row(sheet=)`) · Static 대비 일정 전환 줄 끝 · 호기 목록 아래 ·
+  HOME 「Capa LOB 현황」 제목 줄 끝(CSV 없이, 두 걸음), 메뉴는 필요 단축 일정 CSV 줄(CSV 셋(넷) + 「진척 보고」)이고
+  `tests/test_table_toolbar.py` 가 엑셀 단추를 다른 자리에서 부르지 않는지 · 메뉴 꼴을 본다. 쌍 메뉴(CSV 가 없으면 엑셀 칸)는
+  28px 하나다(2026-11-11 보드 C9 — `compact`): key 는 접두어 `DOWNLOAD_MENU_KEY_PREFIX`(「download_menu_」 — `download_menu_key` 가
+  붙이고 아니면 거절)로 시작하고 높이 서식 `DOWNLOAD_MENU_STYLE` 은 `app.py` 앱 전체 서식 `st.html` 에 한 번 싣는다. 이웃이 기본 높이
+  팝오버인 필요 단축 일정 CSV 줄은 `compact=False`(접두어 없는 key — UI-CON-01). 표 제목 줄(`table_heading_row`)은 곁에 맨 CSV 단추(35px) · 「내려받기 ▾」 메뉴(28px) ·
   「표시 범위」 칸 무엇이 서든 35px 높이다 — 줄 key 는 `table_heading_row_key(CSV key)`(접두어 `TABLE_HEADING_ROW_KEY_PREFIX`
   「table_heading_row_」 — 메뉴 접두어를 품지 않는다)이고 `min-height` 서식 `TABLE_HEADING_ROW_STYLE` 을 같은 앱 전체 서식에
   한 번 싣는다(2026-11-11 다음 배포 물음 보드 C9 뒤 (나) — 산출 결과 탭을 오가거나 소요대수 「상세」 를 켜고 끌 때 표 윗선이
@@ -1679,19 +1678,17 @@
   기준이 다른 기준선이면 진척 비교는 그 기준의 계획(`_Plan.plan_for`)과 견주고 화면 합계는 전환 쪽 계획이라 맞지 않는다.
   Streamlit · DB 를 모른다.
 - `src/capa_simulation/services/shortening_progress_reasons.py` — 누적 진척 「주차별」 오르내림 까닭(2026-11-20 · 21 보드 답
-  — 꼴 중간-1 「점 곁 곧은 꼬리표」, 재료 「자동 + 사람이 고침」 의 1단계 자동 — 규칙집 6-43). 넣기 스냅숏 모델(`ProgressSnapshotDraft` ·
-  `ProgressSnapshot` — 범위 공정의 당긴 호기 · 추가N 행 `SNAPSHOT_UNIT_COLUMNS`, 범위 공정 · Cut-off · 현재 일정 기준 · 목표 확보율 ·
-  그날 오늘 · 조회 달 · 출처 · 구성 글 `snapshot_digest`)과 `snapshot_draft`(계획 호기 표에서 범위 행만 새 표로 — 합은
-  `screen_shortening_days` 와 같다). `explain_week_changes` 는 기록마다 바로 앞 기록 주와만 짝짓고(건너뛴 주는 한 구간) 두 주 모두
-  그 기록과 같은 쓰기의 스냅숏이 있을 때만 `WeekChange` 를 낸다 — 항목은 저장하지 않고 그릴 때 센다. 짝짓기는 진척 비교의
-  `compare_progress` 그대로이고 꼬리표는 열하나다 — Qual 당김 · Qual 밀림 · 필요 늦춰짐 · 필요 당겨짐(호기마다 확보 몫 · 필요 몫 가운데
-  |몫| 이 큰 쪽, 양은 단축일수 차이 — 함께 움직인 순 0 은 버림) · 신규 필요 · 해소(공정마다 묶음) · 범위 바뀜 · 기준 바뀜(현재 일정
-  기준 · 목표 확보율이 다르면 호기별로 가르지 않는 한 항목이 첫 자리, 남는 호기 ↔ 날짜 호기도 이 이름) · 기한 지남 · 손 고침((이 주
-  기록 − 스냅숏 합) − (앞 기록 − 스냅숏 합)) · 그 밖(풍선의 꼬리 묶음). 항목 합 = 지난 기록 대비가 정수로 맞아야 `balanced` 이고
-  그때만 글을 싣는다. 그림 꼬리표 항목(`drawn`)은 그 주 변동과 같은 쪽 · 둘째는 변동의 1/4 이상 · 둘까지이고, 한 공정에 해소 ·
-  신규 필요가 함께면(`rename_suspects`) 그 둘은 그림에 올리지 않는다. 추가N 대수와 입력 바뀜(조회 달 — `scope_difference`, 두
-  범위에 함께 있는 공정의 Cut-off — `WeekChange.cutoffs`, 시나리오 · 설비 일정 · 공통 대장 리비전 — 시나리오 리비전 id 를 모르면
-  `reference_version`)은 합 밖 덧말이다(가름은 바꾸지 않는다 — 진척 비교 「조회 달 다름」 과 같은 결). Streamlit · DB 를 모른다.
+  — 규칙집 6-43). 넣기 스냅숏 모델(`ProgressSnapshotDraft` · `ProgressSnapshot` — 범위 공정의 당긴 호기 · 추가N 행
+  `SNAPSHOT_UNIT_COLUMNS`, 범위 공정 · Cut-off · 기준 · 목표 · 그날 오늘 · 조회 달 · 출처 · 구성 글 `snapshot_digest`)과
+  `snapshot_draft`(합은 `screen_shortening_days` 와 같다). `explain_week_changes` 는 기록마다 바로 앞 기록 주와 짝짓고 두 주 모두 그
+  기록과 같은 쓰기의 스냅숏이 있을 때만 `WeekChange` 를 낸다(저장하지 않고 그릴 때 센다). 두 주의 가름은 `explain_pair`(이웃이
+  아니어도 된다 — 「진척 보고」 「지난 주 대비」 는 스냅숏이 있는 가장 가까운 두 주 `snapshot_weeks`), 바뀐 호기 줄은 `unit_changes`
+  이고 꼬리표는 둘 다 `_unit_tag` 하나가 고른다. 짝짓기는 진척 비교의 `compare_progress` 그대로, 꼬리표는 열하나 — Qual 당김 · Qual
+  밀림 · 필요 늦춰짐 · 필요 당겨짐(확보 몫 · 필요 몫 가운데 |몫| 이 큰 쪽, 양은 단축일수 차이) · 신규 필요 · 해소 · 범위 바뀜 · 기준
+  바뀜(기준 · 목표가 다르면 호기별로 가르지 않는 한 항목이 첫 자리) · 기한 지남 · 손 고침 · 그 밖. 항목 합 = 지난 기록 대비가
+  맞아야 `balanced` 이고 그때만 글을 싣는다. 그림 꼬리표(`drawn`)는 같은 쪽 · 둘째는 변동의 1/4 이상 · 둘까지이고 이름 바뀜
+  의심(`rename_suspects`) 공정의 해소 · 신규 필요는 그림에 올리지 않는다. 추가N 대수와 입력 바뀜(조회 달 · Cut-off
+  `WeekChange.cutoffs` · 리비전)은 합 밖 덧말이다. Streamlit · DB 를 모른다.
 - `src/capa_simulation/services/shortening_watch.py` — 필요 단축 일정의 공정 진척 보드(`process_board`)·카드 차례
   (`board_order`)·기한 임박(`imminent_units`)·이행 지연(`delayed_units`)과 설비키마다 Qual 실적·상태·담당자
   (`unit_qual_status` — 캐시 래퍼 `get_unit_qual_status`). Streamlit·DB 를 모르고 쓰지 않는다. 카드 상세 링크 숫자는
@@ -2452,7 +2449,7 @@
   적용하지 않은 동안 「적용」 만 켜짐 — UI-INP-04. 적용하지 않은 고름은 판(브라우저) 안이라 팝오버를 닫거나
   화면을 떠나면 사라진다 — 거르는 조건이라 잃는 입력이 없고 칸 글은 늘 적용한 값, 공용 공정 팝업이 열 때 고르다 만 판을 비우는 것과
   같은 꼴. 팝오버 몸통은 닫히면 판을 내리고(초점 · 초안 없음) 창 높이를 넘으면 안에서 굴린다), 상태 알림
-  `RS-03` ~ `RS-05`(자리 표지 없음), KPI·`계획 · LOB 요약`·공정 카드·CSV 세 벌). 수요·달(Cut-off 빔 포함)·공용 조건 물러서기·계획 꺼내기는
+  `RS-03` ~ `RS-05`(자리 표지 없음), KPI·`계획 · LOB 요약`·공정 카드·「내려받기 ▾」(CSV 셋 · 「진척 보고」 — `_report_file`)). 수요·달(Cut-off 빔 포함)·공용 조건 물러서기·계획 꺼내기는
   `components/shortening_source.py` 로 옮겼다(Space 필요 단축 보기와 한 길 — 세 세션 칸도 거기서 다시 내보낸다). 표시명·맞대지 못함·
   UPEH 가정 칸(머리 아래 알림 · 기준선 저장 거절)은 패널에 남는다. 표는 줄 이름 칸을 붙박고 달 칸을 74px 로 줄여 기준 창에
   14달을 담는다(g4-17). 호기 줄(호기별 단축 · 진척 비교)의 이름 칸은 넘치면 앞을 줄이고 끝(호기 번호)을 남긴다(`shortening_timeline.unit_name`
@@ -2903,6 +2900,10 @@
   `PlanDetailTables` 등)을 구획마다 시트로 편다 — 칸 값은 그림과 같은 글 · 꼴(`lob_table_texts` ·
   `plan_detail_month_cells` · 풍선 글 · 꼴 상수)로 반올림한 숫자, GAP 이면 `시나리오 비교`(`plan_comparison_rows`). 틀 고정은
   구분 열만, `LOB 요약` 표 아래 차트 자료(달만) 칸과 차트 둘. Streamlit 없음.
+- `src/capa_simulation/components/shortening_report_workbook.py` — 필요 단축 일정 「진척 보고」 엑셀(사내 양식이 없어 앱이 지은 꼴):
+  「누적 진척」(첫 기록 주 ~ 받은 날의 주, 모든 주 — 남긴 값 · 빈 주 빈 칸, 표 자리 `CumulativeTable` 이 나중 꺾은선 범위) · 「지난 주
+  대비」(스냅숏이 있는 가장 가까운 두 주) · 기준선을 골랐을 때만 「진척 비교」 · 「이행 지연」(받은 날의 계획과 견줌). 시트 머리
+  「바탕」 이 남긴 값 / 받은 날을 가른다. Streamlit · 세션 · DB 를 모르는 순수 함수다.
 - `src/capa_simulation/components/process_capa_view.py` — `공정 Capa 상세` 의 「본문 프래그먼트」
   (`render_process_detail_view`)와 KPI·정리 줄. `ProcessDetailView` 하나를 받아 지금 보는 달에 닿는 것만 그린다. 표 도구 줄
   오른쪽 끝에 호기 CSV(`ProcessDetailView.units_csv`, 설비 일정이 설 때만)와 「시트 엑셀」(늘)이 서고, 정리 줄은 값 표지와 필요 단축 일정
