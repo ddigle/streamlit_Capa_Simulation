@@ -16,6 +16,7 @@ from capa_simulation.persistence import snapshot_export, sync_state
 from capa_simulation.persistence._sql_helpers import DUCKDB_BLOCK_SIZE, connect
 from capa_simulation.persistence.equipment_migration_runner import apply_equipment_migrations
 from capa_simulation.persistence.migration_runner import apply_migrations
+from capa_simulation.services.object_storage_manifest import DatasetName
 
 
 @pytest.fixture()
@@ -412,7 +413,7 @@ def test_verify_reads_an_unopenable_file_as_corrupt(workspace: Path) -> None:
 
 @pytest.mark.parametrize("dataset", ["simulation", "equipment"])
 def test_verify_passes_a_database_with_every_migration_applied(
-    workspace: Path, dataset: snapshot_export.DatasetName
+    workspace: Path, dataset: DatasetName
 ) -> None:
     """마이그레이션이 잠깐 쓰는 TEMP 뷰와 DuckDB 내부 항목은 사용자 정의 뷰 · 매크로가 아니다."""
     database = workspace / (

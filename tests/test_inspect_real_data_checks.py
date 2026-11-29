@@ -2736,7 +2736,7 @@ def test_each_info_line_carries_its_own_count_and_stays_short() -> None:
     coded = [line for line in checks.summary_lines(wide) if line.startswith("- 8-")]
     assert len(coded) == 5 and max(len(line) for line in coded) <= 90, coded
     # 무리 이름은 계약 어휘 전부 · Top_Dummy 를 실어도 런북 5장 자가 점검 그물에 걸리지 않는다.
-    every = (*checks.DECLARED_DIVISIONS, checks.TOP_DUMMY_DIVISION)
+    every = (*checks.DECLARED_DIVISIONS, TOP_DUMMY_DIVISION)
     named = checks.chip_mix_notes(replace(mix, divisions=tuple((name, 1) for name in every)))
     pattern = _self_check_pattern()
     assert not any(pattern.search(line) for line in [*coded, *named]), named

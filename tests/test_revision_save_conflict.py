@@ -370,7 +370,7 @@ def test_a_save_cut_before_activation_is_not_refused_as_someone_elses_on_the_nex
     짝(`own_save_marks`)으로 그 위에서 견준다. 「다른 사람이 먼저」 가 아니다 — 같은 내용이면 「바뀐
     것이 없습니다」, 그 사이 더 고친 편집이면 쓰인다."""
     database_path, scenario_id, first = _seeded(tmp_path, monkeypatch)
-    real = scenario_status.activate_saved_revision
+    real = scenario_activation.activate_saved_revision
     attempts: list[int] = []
 
     def flaky(snapshot: Any) -> Any:
