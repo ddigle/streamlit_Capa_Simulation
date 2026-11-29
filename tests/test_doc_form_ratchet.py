@@ -51,7 +51,7 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 0,
     },
     "docs/rules/05-state-cache-invariants.md": {
-        "날짜": 39,
+        "날짜": 37,
         "사용자 결정": 7,
         "가지 이름": 0,
         "보드 답": 3,
@@ -75,7 +75,7 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 7,
     },
     "docs/rules/09-streamlit-implementation.md": {
-        "날짜": 148,
+        "날짜": 147,
         "사용자 결정": 10,
         "가지 이름": 0,
         "보드 답": 4,
@@ -124,19 +124,19 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 0,
     },
     "docs/reference/files/app-and-ui.md": {
-        "날짜": 202,
+        "날짜": 201,
         "사용자 결정": 37,
         "가지 이름": 0,
         "보드 답": 29,
     },
     "docs/reference/files/components.md": {
-        "날짜": 259,
+        "날짜": 257,
         "사용자 결정": 42,
         "가지 이름": 0,
         "보드 답": 15,
     },
     "docs/reference/files/input-and-state.md": {
-        "날짜": 42,
+        "날짜": 38,
         "사용자 결정": 12,
         "가지 이름": 0,
         "보드 답": 2,

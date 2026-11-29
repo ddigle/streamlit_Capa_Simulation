@@ -3,7 +3,7 @@
 """비교 후 쓰기(CAS)의 세 규칙(`components/write_guard.py`, AGENTS 9장 「쓰기 콜백은 빠른 두 번
 누름을 거른다」).
 
-- **소스 그물(AST).** 화면 모듈에서 충돌 예외 10종을 잡는 자리(그 예외 이름의 `except`, 또는 넓게
+- **소스 그물(AST).** 화면 모듈에서 충돌 예외 11종을 잡는 자리(그 예외 이름의 `except`, 또는 넓게
   잡은 뒤 `if isinstance(exc, 충돌 예외)` 로 가르는 갈래)는 모두 제 저장을 판정한다(`is_own_save`) —
   빠뜨리면 더블클릭의 둘째 누름이 방금 한 제 저장을 「다른 사용자가 먼저」 로 알린다. 본 값을 지금
   값으로 대체하지 않는다 — `seen(…)`(또는 그것을 받은 이름·BASE·SEEN 칸 읽기)에 상수가 아닌 대체값을
@@ -158,6 +158,7 @@ CONFLICTS = frozenset(
         "EquipmentScheduleRevisionNameMoved",
         "OfficialReleaseMoved",
         "RevisionNameMoved",
+        "ScenarioRevisionConflict",
     }
 )
 OWN_CHECKS = frozenset({"is_own_save", "is_own_profile_save"})
@@ -169,6 +170,10 @@ NOT_OWN_SAVE_CONFLICTS = {
     # 끊기지 않아 뒤 고름의 인자가 앞 고름의 짝이고, 같은 짝을 겹쳐 고른 둘째 콜백은 쓰기 전 「지금
     # 짝과 같으면 쓰지 않음」 이 거른다.
     "home_main_cases.py": frozenset({"ProfileVersionConflict"}),
+    # 사이드바 「신규 리비전 저장」 — 대조 값을 세션의 쓰기 잠금 안에서 제 저장 짝을 따라 고른다
+    # (`revision_save_base`). 겹친 둘째 회차도 첫 쓰기의 짝을 본 뒤에 고르므로 거절이 오면 지금
+    # 최신은 제 저장일 수 없다.
+    "scenario_status.py": frozenset({"ScenarioRevisionConflict"}),
 }
 # 대조 값의 대체로 보는 「지금 값」 — 프로필 version 과 그 회차에 다시 읽은 지금 값의 이름.
 CURRENT_ATTRIBUTES = frozenset({"version"})
@@ -189,7 +194,7 @@ NOT_SEEN_TOKENS = {
     # Qual 마감 계산기의 「기존 대수」 입력 칸 — 위젯 값이다.
     ("qual_deadline_calculator.py", "BASE_KEY"),
     # 층 배치 대기분이 본 저장값(층마다 첫 대기분의 것) — 비교 후 쓰기 남은 자리로 docs/TODO.md 에
-    # 적어 두고 그대로 둔 것이다(대기분과 함께 세우고 버린다 — 충돌 예외는 10종 밖).
+    # 적어 두고 그대로 둔 것이다(대기분과 함께 세우고 버린다 — 충돌 예외는 11종 밖).
     ("equipment_data_workspace.py", "PENDING_BASES_KEY"),
     # Admin 「부대공정」 탭이 판 원천을 마지막으로 본 표지(자리 · 낱말 · 시각 — 상태 줄 글) — 대조
     # 값이 아니다(판 쓰기의 대조는 저장소가 화면이 읽은 마지막 차례와 맞대는 `ExtraProcessMoved`).
@@ -451,7 +456,7 @@ def _relative(path: Path) -> str:
 
 
 def test_every_conflict_handler_in_the_screens_judges_an_own_save() -> None:
-    """충돌 예외 10종을 잡는 화면 자리는 모두 `is_own_save` 를 부른다(2026-10-26 E2E — 리비전명·
+    """충돌 예외 11종을 잡는 화면 자리는 모두 `is_own_save` 를 부른다(2026-10-26 E2E — 리비전명·
     공식 지정·설비 이름·Cut-off 저장의 더블클릭이 「다른 사용자가 먼저」 로 끝났다). 제 저장일 수
     없는 충돌만 빼 둔다(`NOT_OWN_SAVE_CONFLICTS`)."""
     missing = [

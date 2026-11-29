@@ -463,6 +463,23 @@ def revision_unchanged_message(revision_no: int) -> str:
     )
 
 
+REVISION_CONFLICT_MESSAGE = "다른 사람이 먼저 저장했습니다 — 최신 불러오기 · 새 시나리오로 저장"
+
+
+class ScenarioRevisionConflict(ValueError):
+    """불러올 때 본 그 시나리오의 최신 리비전이 지금 최신이 아니다 — 그 사이 다른 저장이 있었다.
+    아무것도 쓰지 않았다.
+
+    `save_revision(..., expected_active_revision_id=…)` 만 올린다(설비 `EquipmentRevisionConflict`
+    와 같은 꼴). `latest_revision_id` · `latest_revision_no` 는 쓰기 잠금 안에서 읽은 지금 최신이다.
+    """
+
+    def __init__(self, latest_revision_id: str, latest_revision_no: int) -> None:
+        super().__init__(REVISION_CONFLICT_MESSAGE)
+        self.latest_revision_id = latest_revision_id
+        self.latest_revision_no = latest_revision_no
+
+
 class BatchEditRefused(ValueError):
     """여러 행을 한 번에 고치는 저장에서 하나라도 거부됐다. 아무것도 쓰지 않았다.
 
@@ -1957,8 +1974,15 @@ class DuckDBScenarioRepository:
         note: str | None = None,
         virtual_products: Sequence[Mapping[str, str]] = (),
         skip_unchanged: bool = False,
+        expected_active_revision_id: str | None = None,
     ) -> ScenarioSnapshot:
         """편집 14표·프리셋을 그 시나리오의 새 리비전으로 적고 시나리오의 최신을 그것으로 옮긴다.
+
+        `expected_active_revision_id` 는 화면이 불러올 때 본 그 시나리오의 최신 리비전 id 다. 쓰기
+        잠금 안에서 지금 최신(`active_revision_id`)과 다르면 아무것도 쓰지 않고
+        `ScenarioRevisionConflict` 를 올린다 — 남의 저장을 모른 채 덮지 않는다. 부모와 최신을
+        견주지 않으므로 옛 리비전을 일부러 불러와도 그때 본 최신이 지금과 같으면 지난다. 내용
+        견주기(`skip_unchanged`)보다 먼저다. None 이면 대조하지 않는다(공식버전 자동 갱신 · 시험).
 
         `skip_unchanged` 면 쓰기 잠금 안에서 그 시나리오의 최신 리비전과 내용을 견줘, 같으면
         아무것도 쓰지 않고 `RevisionUnchanged` 를 올린다(사이드바 「신규 리비전 저장」 — 2026-11-01
@@ -1989,6 +2013,11 @@ class DuckDBScenarioRepository:
             active_revision_id, latest_revision_no, status = row
             if str(status) != "ACTIVE":
                 raise ValueError("보관된 시나리오에는 새 리비전을 저장할 수 없습니다.")
+            if (
+                expected_active_revision_id is not None
+                and str(active_revision_id) != expected_active_revision_id
+            ):
+                raise ScenarioRevisionConflict(str(active_revision_id), int(latest_revision_no))
             selected_parent_id = parent_revision_id or (
                 str(active_revision_id) if active_revision_id else None
             )
@@ -2058,6 +2087,16 @@ class DuckDBScenarioRepository:
                 SCENARIO_SUMMARY_SELECT + f" {where_clause}" + f" ORDER BY {_SCENARIO_LIST_ORDER}"
             ).fetchall()
         return [scenario_summary(row) for row in rows]
+
+    def load_scenario_summary(self, scenario_id: str) -> ScenarioSummary:
+        """시나리오 하나의 지금 머리(이름 · 최신 리비전 · 상태). 보관본도 읽고 없으면 `KeyError`."""
+        with self._connect() as connection:
+            row = connection.execute(
+                SCENARIO_SUMMARY_SELECT + " WHERE s.scenario_id = ?", [scenario_id]
+            ).fetchone()
+        if row is None:
+            raise KeyError(f"시나리오를 찾을 수 없습니다: {scenario_id}")
+        return scenario_summary(row)
 
     @audited("data_scenario_archive", work_audit.scenario_archive)
     def archive_scenario(self, scenario_id: str) -> int:

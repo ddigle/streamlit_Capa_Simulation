@@ -7,7 +7,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 from datetime import datetime
-from typing import cast
+from typing import Final, cast
 
 import pandas as pd
 import streamlit as st
@@ -37,6 +37,7 @@ from capa_simulation.scenario_state import (
     reset_active_scenario,
 )
 from capa_simulation.services.month_filter import available_month_range
+from capa_simulation.session_slot import SessionSlot
 from capa_simulation.shared_widget_state import shared_widget_owner_key
 from capa_simulation.upeh_assumption_state import (
     UPEH_ASSUMPTION_DEFAULT_PERCENT,
@@ -59,6 +60,14 @@ ACTIVE_SCENARIO_LABEL_KEY = "active_scenario_label"
 # 같은 주기 — AGENTS 규칙 23).
 ACTIVE_SCENARIO_LATEST_KEY = "active_scenario_latest_check_v1"
 LATEST_RECHECK_SECONDS = 30.0
+# 불러올 때 본 그 시나리오의 최신 리비전 — (시나리오 id, 리비전 id). 신규 리비전 저장이 저장소에
+# 넘겨 쓰기 잠금 안에서 지금 최신과 견준다(`save_revision(expected_active_revision_id=…)`).
+# 활성화만 적고(제 저장 뒤에는 방금 쓴 리비전) 활성화 해제가 지운다 — 위 30초 확인 값으로 고쳐
+# 적지 않는다(고쳐 적으면 남의 저장 뒤 한 주기만 지나도 대조가 지나 그 저장을 모른 채 덮는다).
+SEEN_LATEST_REVISION_KEY = "active_persisted_seen_latest_revision_v1"
+SEEN_LATEST_REVISION: Final[SessionSlot[tuple[object, ...]]] = SessionSlot(
+    SEEN_LATEST_REVISION_KEY, tuple
+)
 
 # HOME 토글 키와 기본값은 UI 의존성이 없는 `home_state` 에서 함께 가져온다. 화면 모듈을
 # 거꾸로 import 하지 않아 순환이 없고, 키를 바꾸거나 토글을 추가해도 초기화가 함께 바뀐다.
@@ -289,9 +298,12 @@ def activate_persisted_snapshot(snapshot: ScenarioSnapshot) -> ActiveScenario:
     """보는 내용을 다른 리비전으로 바꾼다 — 불러오기·부트스트랩·새 시나리오. HOME 토글을 푼다.
 
     표를 올리고 프리셋을 다음 위젯 그리기 앞에 걸어 둔다. 같은 시나리오의 다른 리비전을 불러올
-    때도 푼다 — 리비전마다 내용이 다르다.
+    때도 푼다 — 리비전마다 내용이 다르다. 스냅샷 머리의 최신 리비전(여는 길은 열 때 새로 읽는다 —
+    `load_scenario_snapshot_for_activation`)을 불러올 때 본 최신으로 적는다(`SEEN_LATEST_REVISION`).
     """
-    return _activate(snapshot, release_toggles=True)
+    return _activate(
+        snapshot, release_toggles=True, seen_latest=snapshot.scenario.active_revision_id
+    )
 
 
 def activate_saved_revision(snapshot: ScenarioSnapshot) -> ActiveScenario:
@@ -300,12 +312,18 @@ def activate_saved_revision(snapshot: ScenarioSnapshot) -> ActiveScenario:
     저장한 리비전은 세션이 보던 내용을 그대로 적은 것이라 토글을 켠 전제(그 시나리오, 그 내용)가
     바뀌지 않는다. 풀면 저장할 때마다 켜 둔 선행 B/O·확보율 보정을 다시 켜야 한다. 스냅샷이 지금
     활성인 시나리오의 것이 아니면 내용이 바뀐 것이므로 `activate_persisted_snapshot` 처럼 푼다.
+    본 최신은 방금 쓴 리비전이다 — 스냅샷 머리는 쓰기 트랜잭션 뒤에 읽어 그 사이 남의 저장일 수
+    있다.
     """
     same_scenario = snapshot.scenario.scenario_id == active_persisted_scenario_id()
-    return _activate(snapshot, release_toggles=not same_scenario)
+    return _activate(
+        snapshot, release_toggles=not same_scenario, seen_latest=snapshot.revision.revision_id
+    )
 
 
-def _activate(snapshot: ScenarioSnapshot, *, release_toggles: bool) -> ActiveScenario:
+def _activate(
+    snapshot: ScenarioSnapshot, *, release_toggles: bool, seen_latest: str
+) -> ActiveScenario:
     version = activate_persisted_reference_tables(
         snapshot.tables,
         snapshot.revision.revision_id,
@@ -318,6 +336,7 @@ def _activate(snapshot: ScenarioSnapshot, *, release_toggles: bool) -> ActiveSce
     st.session_state[ACTIVE_PERSISTED_SCENARIO_ID_KEY] = snapshot.scenario.scenario_id
     st.session_state[ACTIVE_PERSISTED_REVISION_ID_KEY] = snapshot.revision.revision_id
     st.session_state[ACTIVE_PERSISTED_SESSION_REVISION_KEY] = active["revision"]
+    SEEN_LATEST_REVISION.set((snapshot.scenario.scenario_id, seen_latest))
     _remember_label(snapshot)
     _release_stale_ui_state(release_toggles=release_toggles)
     queue_scenario_preset(snapshot.preset)
@@ -365,6 +384,7 @@ def clear_persisted_scenario_activation() -> None:
         ACTIVE_SCENARIO_LABEL_KEY,
     ):
         st.session_state.pop(key, None)
+    SEEN_LATEST_REVISION.clear()
     _release_stale_ui_state(release_toggles=True)
 
 
@@ -376,6 +396,15 @@ def active_persisted_scenario_id() -> str | None:
 def active_persisted_revision_id() -> str | None:
     value = st.session_state.get(ACTIVE_PERSISTED_REVISION_ID_KEY)
     return value if isinstance(value, str) else None
+
+
+def seen_latest_revision_id(scenario_id: str) -> str | None:
+    """`scenario_id` 를 불러올 때 본 그 시나리오의 최신 리비전 id(`SEEN_LATEST_REVISION`). 다른
+    시나리오의 값이거나 비었으면 None — 부르는 쪽은 None 을 「대조 안 함」 으로 넘기지 않는다."""
+    held = SEEN_LATEST_REVISION.peek()
+    if held is None or len(held) != 2 or held[0] != scenario_id or not isinstance(held[1], str):
+        return None
+    return held[1]
 
 
 def discard_unsaved_scenario_changes(

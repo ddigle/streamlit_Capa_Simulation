@@ -70,7 +70,13 @@ from capa_simulation.components.widget_generation import (
     widget_key,
     write_once_value,
 )
-from capa_simulation.components.write_guard import note_notice, notice_marks
+from capa_simulation.components.write_guard import (
+    SeenToken,
+    note_notice,
+    notice_marks,
+    own_save_marks,
+    remember_own_save,
+)
 from capa_simulation.io.reference_cache import (
     get_effective_reference_tables,
     get_effective_reference_version,
@@ -93,6 +99,7 @@ from capa_simulation.persistence.models import RevisionSummary, ScenarioSnapshot
 from capa_simulation.persistence.repository import (
     DuckDBScenarioRepository,
     RevisionUnchanged,
+    ScenarioRevisionConflict,
     revision_unchanged_message,
 )
 from capa_simulation.scenario_activation import (
@@ -105,6 +112,7 @@ from capa_simulation.scenario_activation import (
     has_unsaved_scenario_changes,
     newer_active_revision_no,
     remember_active_scenario_latest,
+    seen_latest_revision_id,
 )
 from capa_simulation.scenario_preset_state import capture_scenario_preset
 from capa_simulation.scenario_state import ensure_active_scenario
@@ -135,6 +143,8 @@ SAVE_FORM_GENERATION_KEY = "sidebar_revision_save_generation"
 # 회차에도 앞 회차 단추의 누름을 읽어 서버가 다시 본다(`_refuse_hidden_save`).
 SAVE_SUBMIT_KEY = "sidebar_revision_save_submit"
 SAVE_SUBMIT = SessionSlot(SAVE_SUBMIT_KEY, bool)
+# 「신규 리비전 저장」 의 제 저장 짝 이름(`write_guard.own_save_marks` — 본 최신 → 쓴 리비전).
+REVISION_SAVE_NAME = "sidebar_revision_save"
 # 패널의 시나리오 값 칸. 누르면 팝업이 열린다.
 SCENARIO_FIELD_KEY = "sidebar_scenario_field"
 # 시나리오 관리 「Capa 시나리오」 탭으로 가는 단추 둘(`_render_capa_route`).
@@ -808,14 +818,15 @@ def _render_revision_save(
                 {**reference_tables, "RQ_REQB": revision_tables["RQ_REQB"]}
             )
             note_text = note.strip() or None
-            # 같은 세대·같은 입력의 저장은 한 번만 쓴다 — 스피너 도는 동안 한 번 더 누른 둘째
-            # 회차는 쓰지 않고, 첫 회차가 쓴 리비전으로 끊긴 뒷정리(활성화·알림·세대)를 잇는다.
-            # 지문은 저장 대상(시나리오·부모 리비전·편집본 토큰)과 적은 이름·메모다 — 끊긴 쓰기
-            # 뒤 이름을 바꾸거나 편집을 적용하고 누른 저장은 새로 쓴다. 입력은 모두 위에서 읽었다.
-            written = write_once_value(
-                SAVE_FORM_GENERATION_KEY,
-                save_generation,
-                lambda: repository.save_revision(
+            # 불러올 때 본 최신 — 비었으면 올라와 있는 리비전이다(대조를 끄지 않는다).
+            seen = seen_latest_revision_id(active_scenario_id) or active_revision_id
+            save_marks = own_save_marks()
+
+            def write() -> ScenarioSnapshot:
+                # 대조 값은 세션의 잠금 안에서 고른다 — 겹친 둘째 회차는 첫 쓰기의 짝을 본 뒤에
+                # 고른다.
+                expected = revision_save_base(seen, save_marks)
+                saved = repository.save_revision(
                     active_scenario_id,
                     revision_tables,
                     preset,
@@ -826,7 +837,22 @@ def _render_revision_save(
                     # 바꾼 것 없는 저장은 새 리비전을 만들지 않는다 — 최신 리비전과 편집 표·프리셋·
                     # 가상 제품 이력이 모두 같으면 저장소가 쓰지 않고 `RevisionUnchanged`(개선 I5).
                     skip_unchanged=True,
-                ),
+                    # 불러올 때 본 최신이 지금 최신이 아니면 쓰지 않고 `ScenarioRevisionConflict`.
+                    expected_active_revision_id=expected,
+                )
+                # 짝(본 최신 → 쓴 리비전)은 쓰기 바로 뒤 · 활성화 앞에 dict 칸으로 적는다 — 그 사이
+                # 끊긴 세션의 다음 누름이 제 저장 위에서 견준다(`revision_save_base`).
+                remember_own_save(REVISION_SAVE_NAME, seen, saved.revision.revision_id, save_marks)
+                return saved
+
+            # 같은 세대·같은 입력의 저장은 한 번만 쓴다 — 스피너 도는 동안 한 번 더 누른 둘째
+            # 회차는 쓰지 않고, 첫 회차가 쓴 리비전으로 끊긴 뒷정리(활성화·알림·세대)를 잇는다.
+            # 지문은 저장 대상(시나리오·부모 리비전·편집본 토큰)과 적은 이름·메모다 — 끊긴 쓰기
+            # 뒤 이름을 바꾸거나 편집을 적용하고 누른 저장은 새로 쓴다. 입력은 모두 위에서 읽었다.
+            written = write_once_value(
+                SAVE_FORM_GENERATION_KEY,
+                save_generation,
+                write,
                 fingerprint=(
                     active_scenario_id,
                     active_revision_id,
@@ -841,6 +867,13 @@ def _render_revision_save(
             if snapshot is not None:
                 # 방금 보던 내용을 그대로 적은 리비전이라 HOME 토글은 켜 둔 채 둔다.
                 activate_saved_revision(snapshot)
+    except ScenarioRevisionConflict as exc:
+        # 그 사이 남의 저장이 있어 쓰지 않았다. 편집 · 리비전명 · 메모는 세션에 그대로 두고(세대도
+        # 그대로) 그 자리에 고칠 입력이 없어 알림창 · Alarm 에만 낸다(설계 규칙 UI-NTF-03). 팝업
+        # 안 누름은 팝업만 도는 회차라 사이드바 줄의 알림 칸이 서지 않는다 — 앱 전체를 다시 돌리고,
+        # 열림 칸이 남은 팝업은 「최신 rN 있음」 배지와 함께 다시 선다.
+        queue_flash(SIDEBAR_FLASH_KEY, str(exc), kind="error", popup_only=True)
+        st.rerun()
     except RevisionUnchanged as exc:
         # 쓰지 않았다 — 칸(리비전명·메모)은 그대로 두고 팝업 안에서 알린다. 예외로 끝난 쓰기는
         # 표지를 남기지 않아(`write_once_value`) 편집을 적용하고 다시 누르면 저장소가 다시 견준다.
@@ -883,6 +916,20 @@ def _render_revision_save(
     bump(SAVE_FORM_GENERATION_KEY)
     written.release()
     st.rerun()
+
+
+def revision_save_base(seen: str, marks: Mapping[str, tuple[SeenToken, SeenToken]]) -> str:
+    """「신규 리비전 저장」 이 저장소에 넘길 대조 값 — 불러올 때 본 그 시나리오의 최신 리비전 id.
+
+    `seen` 은 활성화가 적은 본 최신이다. 그 값에서 이 세션이 쓴 짝(`marks` — 쓴 뒤 활성화 전에 끊긴
+    저장)이 있으면 방금 쓴 리비전이다 — 제 저장을 남의 저장으로 거절하지 않는다(설계 규칙
+    UI-STA-05). 세션 칸을 읽지 않아 쓰기 잠금 안에서 부른다 — 그래서 저장소의 거절은 제 저장일 수
+    없다.
+    """
+    own = marks.get(REVISION_SAVE_NAME)
+    if isinstance(own, tuple) and len(own) == 2 and own[0] == seen and isinstance(own[1], str):
+        return own[1]
+    return seen
 
 
 def revision_unchanged_notice(revision_no: int) -> str:

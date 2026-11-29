@@ -8,7 +8,7 @@
     (`list_scenarios(include_archived=True)`). 발행 복구는 저장소(보관본 포함)에 시드 하나뿐일 때만이다 — 곁에 다른 시나리오가
     있으면 되돌린 보관 시드로 보고 발행하지 않는다.
   - `seed=False`(운영 서버 — `scenario_activation.builtin_seed_allowed`)면 시드를 만들지도, 발행 전에 멈춘 시드를 발행하지도
-    않는다 — 빈 저장소는 공식버전 없이 남는다(`empty_without_seed`, 2026-11-14 물음 보드 seed (nopub)). 기본값은 참이라
+    않는다 — 빈 저장소는 공식버전 없이 남는다(`empty_without_seed`). 기본값은 참이라
     스크립트(`bootstrap_builtin_seed.py` · `benchmark_home.py`)는 그대로 시드를 만든다.
 - `src/capa_simulation/scenario_registration.py` — BigDataQuery 원천을 리비전 1 시나리오로 저장하는 **세션 없는** 등록 길이다.
   - 화면 등록(`components/bigdataquery_registration.py`)과 자동 갱신이 같은 `save_bigdataquery_scenario` 를 불러 원천
@@ -397,11 +397,10 @@
   - 설정한 목록 조회문(`CATALOG_QUERY_TEMPLATE` — `SELECT DISTINCT`)은 고치지 않고 `{start_date}` · `{end_date}` 두 자리만 채운다(자리가 없으면 거절). 조회 창은 최대 366일이다(`MAX_CATALOG_WINDOW_DAYS` — 큰 표 전면 스캔 막기).
 - `src/capa_simulation/io/reference_cache.py` — 세션 활성 리비전의 표·공용 표시순서 경계다(5장 1, XLSB 대체 없음). 활성
   리비전이 없는 읽기는 `NoActiveRevision`(`RuntimeError`)이고, `page_bootstrap.bootstrap_error_message` 가 저장소를 보고 글 넷
-  (`reference_cache` 의 `NO_OFFICIAL_MESSAGE` · `EMPTY_STORE_MESSAGE`(시나리오가 하나도 없음 — DB 등록, 2026-11-14 물음 보드 seed (nopub)) ·
+  (`reference_cache` 의 `NO_OFFICIAL_MESSAGE` · `EMPTY_STORE_MESSAGE`(시나리오가 하나도 없음 — DB 등록) ·
   `ARCHIVED_ONLY_MESSAGE`(보관함 › 되돌리기 — 작은 결정 a8) · `NOT_LOADED_MESSAGE`(공식은 있는데
   이 세션이 안 불러옴))로 가른다(`no_revision_message` — 그 갈래만 저장소를 읽고 없는 DB 는 만들지 않는다). 그 글은 오류가 아니라 빈
-  상태다 — 화면은 「데이터 Error」 마크 대신 회색 한 줄(「공식버전 없음」)을 세운다(`page_bootstrap.empty_state` · `data_error_mark`,
-  2026-11-14 「앱 대신 뜨는 화면」 보드 카드 p1-no-revision). 공식버전이 없는 세 갈래의 알림은 화면마다 따로 내지 않고 상태 알림
+  상태다 — 화면은 「데이터 Error」 마크 대신 회색 한 줄(「공식버전 없음」)을 세운다(`page_bootstrap.empty_state` · `data_error_mark`). 공식버전이 없는 세 갈래의 알림은 화면마다 따로 내지 않고 상태 알림
   `SC-01` 하나이고, 멈춘 회차의 사이드바 잠긴 값 칸도 「계산 멈춤」 대신 그 회색 줄 글이다(`page_bootstrap.stopped_field_value` —
   2026-11-14 물음 보드 decided 5).
 - `src/capa_simulation/persistence/` — 시뮬레이션·설비 DuckDB 의 마이그레이션·Repository·캐시를 독립된 모듈·파일로 둔다.
@@ -502,8 +501,8 @@
 - `src/capa_simulation/scenario_activation.py`, `scenario_preset_state.py` — 저장 리비전과 그 프리셋을 세션에 원자적으로
   활성화한다(새 세션은 최신 공식 리비전). 프리셋 키·기본값은 이 파일과 `persistence/models.py` 에만 선언한다.
   - 저장소가 비었으면 첫 세션 부트스트랩(`bootstrap_latest_official_scenario`)이 운영 서버가 아닐 때만 내장 시드로 첫
-    공식버전을 세운다(`builtin_seed_allowed` — `SsoConfig.operational` 의 반대, Admin Area 잠금과 같은 판정. 2026-11-14 물음
-    보드 seed (nopub), `tests/test_application_bootstrap.py`).
+    공식버전을 세운다(`builtin_seed_allowed` — `SsoConfig.operational` 의 반대, Admin Area 잠금과 같은 판정,
+    `tests/test_application_bootstrap.py`).
   - 값 칸(`_STALE_VALUE_KEYS` — 편집 화면 원본 토큰 · 자기 적용 칸, HOME Figure 칸, HOME 정렬 메모, 두 편집 그리드 칸)을 지우고 HOME
     토글에 기본값을 적으므로 토글을 그리기 전에만 부른다(9장). 활성
     시나리오의 새 리비전 저장(`activate_saved_revision`)은 토글을 둔다. UPEH 가정 % 도 같은 길에서 100 을 적고 그
@@ -513,6 +512,8 @@
   - 올라온 시나리오의 최신 리비전 번호(`ACTIVE_SCENARIO_LATEST_KEY`)는 `app.py` 가 `check_active_scenario_latest` 로
     `LATEST_RECHECK_SECONDS`(30초)에 한 번(다른 시나리오를 불러온 회차는 곧바로) 보관본까지 목록을 읽어 적고, 줄 배지·머리 띠는
     `newer_active_revision_no` 로 세션만 읽는다(5장 23, `tests/test_scenario_activation.py`·`test_app_navigation.py`).
+  - 저장 대조 값 `SEEN_LATEST_REVISION`(불러올 때 본 최신)은 위 확인 값과 따로 활성화만 적는다(여는 길은 새로 읽은
+    머리, 제 저장 뒤는 쓴 리비전 — 5장 25).
   - 프리셋을 걸 때 HOME 의 아는 공정 기억(`PROCESS_SEEN_KEY`)을 지운다(`tests/test_process_filter_activation.py`).
 - `src/capa_simulation/equipment_scenario_activation.py` — 세션의 설비 시나리오(시뮬레이션 `scenario_activation.py` 의 짝).
   세션은 (설비 시나리오, 일정 리비전) 하나를 고정해 들고(`equipment_scenario_selection_v1` — 기본형만), 보는 한 벌은

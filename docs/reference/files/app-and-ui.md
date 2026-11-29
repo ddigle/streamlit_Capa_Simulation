@@ -1261,10 +1261,10 @@
     기준 달은 `date.today()` 다. 팝업 머리에 설명 글을 두지 않는다(적용 전 편집 경고만 — 2026-11-04 home-19).
 - `src/capa_simulation/components/scenario_status.py` — 사이드바 조건 패널의 시나리오 줄과 불러오기·새 리비전 저장·
   편집 되돌리기 팝업(`SCENARIO_DIALOG_KEY`)이다. 이름 변경·발행·삭제·신규 생성은 `시나리오 관리` 페이지 몫이고, 불러오기
-  구획 끝 단추가 그 화면 Capa 시나리오 탭으로 간다(「시나리오 관리에서 이름 바꾸기」 — 그 페이지에서 연 팝업이면, 그리고 이름을 바꿀 수 없는 화면 등급(`scenario.list_edit` — 실무자부터)이면 서지 않는다).
+  구획 끝 단추가 그 화면 Capa 시나리오 탭으로 간다(「시나리오 관리에서 이름 바꾸기」 — 그 페이지에서 연 팝업이나 이름을 바꿀 수 없는 화면 등급(`scenario.list_edit` — 실무자부터)이면 서지 않는다).
   - 줄은 세션만 읽고 저장소는 팝업을 연 동안에만 읽는다(팝업 프래그먼트는 `app.py` 의 실행 핀 밖이라
     `pinned_connections` 를 스스로 잡는다). `tests/test_scenario_sidebar.py`·`test_app_navigation.py` 가 고정한다.
-  - 배지는 미저장 → 공식 vN → **최신 rN 있음** → 저장된 리비전 차례다(머리 띠 `header_lines` 도 같다, E2E #102). 낡음은
+  - 배지는 미저장 → 공식 vN → **최신 rN 있음** → 저장된 리비전 차례다(머리 띠 `header_lines` 도 같다). 낡음은
     `app.py` 가 공식버전 요약 뒤·머리 띠 앞에서 `scenario_activation.check_active_scenario_latest` 로 **30초에 한 번**(다른
     시나리오를 불러온 회차는 곧바로) 보관본까지 목록을 읽어 세션에 적은 최신 번호를 이름표 번호와 견준 것
     (`newer_active_revision_no` — 세션만 읽음)이다. 팝업은 연 회차에 읽은 목록으로 그 값을 고쳐 적는다
@@ -1275,13 +1275,14 @@
   - 「신규 리비전 저장」 구획은 화면 등급 실무자부터 서고, 제출 단추 key 는 고정(`SAVE_SUBMIT_KEY` — `SessionSlot` `SAVE_SUBMIT`)이다.
     화면을 연 뒤 등급이 내려가 구획이 서지 않는 회차에 앞 회차 단추의 누름이 오면 말없이 「불러오기」 로 바꾸지 않고
     `_refuse_hidden_save` 가 실제 등급으로 다시 본다(`grades.require` — 감사 「등급 때문에 막힘」 한 줄 · 팝업 `in_fragment` 가 알림창 ·
-    Alarm 한 번, 규칙집 6-34 decided-2 · 2026-11-19 E2E E1-D3). 적어 둔 리비전명은 구획과 함께 사라진다.
-  - 저장은 부모 리비전의 가상 제품 이력에 세션 등록을 더해 넘긴다(`inherit_virtual_product_records`, 활성화 전에 읽음).
-    `skip_unchanged=True` 로 넘겨 최신 리비전과 내용이 같으면 쓰지 않는다 — `RevisionUnchanged` 를 받으면 팝업 안 info
-    (`revision_unchanged_notice`)를 적고 칸은 그대로 둔다(개선 I5, 5장 8).
-  - 올라와 있는 시나리오가 목록(보관본 빼고)에 없으면 — 이 세션이 보관하면 활성화를 풀므로 다른 세션이 그 사이 보관·영구
-    삭제한 것이다 — 저장 구획은 보관본까지 읽어(`list_scenarios(include_archived=True)`) 까닭과 길(보관함에서 목록으로
-    되돌리기·「복제」·다른 시나리오 불러오기)을 적고 시나리오 관리 링크를 세운다(`missing_scenario_notice`, E2E #55).
+    Alarm 한 번, 규칙집 6-34 decided-2). 적어 둔 리비전명은 구획과 함께 사라진다.
+  - 저장은 부모 리비전의 가상 제품 이력에 세션 등록을 더해(`inherit_virtual_product_records`, 활성화 전에 읽음) 본 최신
+    (`revision_save_base`)과 `skip_unchanged=True` 를 넘긴다(5장 8). `ScenarioRevisionConflict` 는 알림창 · Alarm 만
+    (`popup_only`) 내고 앱을 다시 돌려 편집 · 칸 · 세대를 둔다. `RevisionUnchanged` 는 팝업 안 info
+    (`revision_unchanged_notice`)를 적고 칸을 둔다(개선 I5).
+  - 올라온 시나리오가 목록(보관본 빼고)에 없으면(다른 세션이 보관·영구 삭제) 저장 구획은 보관본까지
+    읽어(`list_scenarios(include_archived=True)`) 까닭과 길(보관함에서 목록으로 되돌리기·「복제」·다른 시나리오
+    불러오기)을 적고 시나리오 관리 링크를 세운다(`missing_scenario_notice`).
   - **리비전 불러오기는 `load_saved_revision` 한 길이다** — 팝업 「불러오기」와 HOME 주요 Case 칩이 함께 쓴다(옛 리비전
     호환 검사 → 활성화 → 필드 알림·적용 전 편집 목록 비우기·팝업 닫기, 다시 돌리기는 부르는 쪽 — 팝업은 `st.rerun()`,
     칩은 콜백). `open_scenario_dialog_on` 은 팝업을 불러오기 구획·주어진 짝으로 연다(칩이 편집이 있을 때 같은 확인을

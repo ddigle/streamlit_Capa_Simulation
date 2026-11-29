@@ -16,7 +16,7 @@ DB 를 읽는 캐시는 모두 키에 쓰기 세대(`WriteGeneration`)를 둔다
 """
 
 import threading
-from dataclasses import fields
+from dataclasses import fields, replace
 from pathlib import Path
 from typing import Any, TypedDict
 from uuid import uuid4
@@ -251,19 +251,31 @@ def load_scenario_snapshot_for_activation(database_path: str, revision_id: str) 
     않는다. 받은 표는 고치지 않고 편집은 표를 통째로 갈아 끼운다. 스위치
     (`settings.SHARE_SESSION_TABLES_ENV`)를 끈 서버는 `load_scenario_snapshot`(깊은 사본)과
     같다.
+
+    시나리오 머리(이름 · 최신 리비전)는 캐시 칸의 것을 쓰지 않고 열 때마다 저장소에서 새로 읽는다 —
+    리비전 본문은 불변이지만 머리는 저장마다 바뀌고, 활성화가 그 최신을 「불러올 때 본 최신」 으로
+    적는다(`scenario_activation` — 신규 리비전 저장의 대조 값).
     """
     if not settings.share_session_tables_enabled():
-        return load_scenario_snapshot(database_path, revision_id)
+        snapshot = load_scenario_snapshot(database_path, revision_id)
+        head = _scenario_head(database_path, snapshot.scenario.scenario_id)
+        return replace(snapshot, scenario=ScenarioSummary(**head))
     generation = _write_generation("snapshot")
     shared = _load_scenario_snapshot_resource(database_path, revision_id, generation)
     return _snapshot_from_payload(
         {
-            "scenario": shared["scenario"],
+            "scenario": _scenario_head(database_path, shared["scenario"]["scenario_id"]),
             "revision": shared["revision"],
             "preset": shared["preset"],
             "tables": {name: shared_view(frame) for name, frame in shared["tables"].items()},
         }
     )
+
+
+def _scenario_head(database_path: str, scenario_id: str) -> dict[str, Any]:
+    """그 시나리오의 지금 머리 — 캐시 없이 한 행을 읽어 기본형 dict 으로 옮긴다(`_payload`)."""
+    head = get_scenario_repository(database_path).load_scenario_summary(scenario_id)
+    return _payload(head, ScenarioSummary)
 
 
 @st.cache_data(show_spinner=False, max_entries=8)

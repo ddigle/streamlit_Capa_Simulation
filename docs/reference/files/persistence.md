@@ -13,11 +13,11 @@
   경계. 커밋과 변경 신호는 Repository 만 갖고 store 는 열린 연결을 받는다.
   - 교체 실패 시 행·버전을 복구하고 신호를 내지 않는다. 바뀐 것이 없는 쓰기(`initialize_global_display_order` 등)는
     트랜잭션을 열지 않는다. `load_revision_table` 은 확인·읽기를 한 트랜잭션에서 하고 없으면 `KeyError` 다.
-  - `save_revision(..., skip_unchanged=True)`(화면 길만 — 자동 갱신·시험은 기본 False)는 쓰기 잠금 안에서 그 시나리오
-    `active_revision_id`(최신) 리비전과 견줘 같으면 아무것도 쓰지 않고 `RevisionUnchanged(revision_no)` 다(개선 I5).
+  - `save_revision` 화면 길(자동 갱신·시험은 끔)은 쓰기 잠금 안에서 본 최신(`expected_active_revision_id`)이 지금 최신과
+    다르면 `ScenarioRevisionConflict`, 그다음 내용이 같으면 `RevisionUnchanged(revision_no)` 다(5장 8 · I5).
     견주기는 `_same_revision_content` — 프리셋(`_preset_key`: 포함 공정은 집합, 레거시 확보·경고는 9자리)·가상 제품 이력(행
-    집합)을 먼저, 표 14 는 저장된 `reference_hash` 와 같으면 같고 다르면 그 리비전 표를 `rev_data` 에서 읽어 지문을 다시
-    짓는다 — 등록 때 지문은 변환 직후의 형으로 지어 DB 를 오간 세션 표와 갈린다. 리비전명·메모는 보지 않는다.
+    집합)을 먼저, 표 14 는 저장된 `reference_hash` 와 같으면 같고 다르면 그 리비전 표로 지문을 다시
+    짓는다(등록 때 지문은 변환 직후의 형이라 세션 표와 갈린다). 리비전명·메모는 보지 않는다.
   - `load_source_blank_cs_rows(scenario_id)` 는 등록 때 CS 가 비어 뺀 원천 행(`raw_data.core_data` 78칸 그대로, 원천 행 차례)을
     다시 읽는다 — 원천이 없는 시나리오(복제 · 월 머지 · 연도 Shift)는 None, 시나리오가 없으면 `KeyError`. SQL 공백 패턴
     (`SOURCE_BLANK_TEXT_PATTERN`)은 파이썬 `str.isspace` 집합과 같고, 그 위에 파생과 같은 식(`core_data_derivation.blank_cs_mask`)으로 한 번 더
@@ -139,7 +139,7 @@
 - `src/capa_simulation/persistence/cache.py`, `equipment_cache.py` — 불변 리비전 스냅샷·공용 프로필 열네 종(부하 예외 선언 · 공정 그룹 포함)과 설비
   스냅샷·층/FAB 도면·설비 마스터 탭 이력·필요 단축 일정 조건·기준선의 Streamlit 캐시 경계.
   - 키는 불변 id 나 DB 경로이고 저장 길이 맞는 `clear_*` 를 부른다(판정 기준은 공식버전 지정 때도,
-    `clear_floor_layout_cache` 는 층과 FAB 를 함께).
+    `clear_floor_layout_cache` 는 층과 FAB 를 함께). 여는 길의 시나리오 머리는 캐시 없이 읽는다.
   - 비교 시나리오의 리비전 id 목록(`scenario_has_revision` — HOME GAP 회차의 비교 짝 확인)은 비교 대상 프로필 · 후보 목록과 같은
     쓰기 세대 `"comparison_scenario"` 로 캐시한다. 리비전은 append-only 이고 목록에서 빠지는 길은 시나리오 보관 · 영구 삭제뿐인데
     둘 다 그 세대를 올린다(`clear_global_comparison_scenario_cache` 가 그 칸도 비운다). 새로 저장한 리비전(사이드바 저장 · 자동 갱신

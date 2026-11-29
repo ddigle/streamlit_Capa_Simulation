@@ -1941,21 +1941,21 @@
   그 시험의 남은 목록·`docs/TODO.md` 코드 정리 ①).
 - `src/capa_simulation/components/write_guard.py` — 쓰기 콜백의 key 세대 거름(`write_once`·`current_generation`)과 **비교 후
   쓰기의 한 길**. 세대 비교와 쓰기를 **그 세션의 잠금** 안에서 하고(몇 초짜리 쓰기가 다른 세션의 쓰기를 세우지 않는다 — 세션
-  사이의 같은 DB 쓰기는 저장소 쓰기 잠금이 줄 세운다) 「이 세대·이 입력은 썼다」 를 세션의 dict 표지(`WRITE_MARKS_KEY` — (세대,
+  사이의 같은 DB 쓰기는 저장소 쓰기 잠금이 차례만 세운다) 「이 세대·이 입력은 썼다」 를 세션의 dict 표지(`WRITE_MARKS_KEY` — (세대,
   입력 지문))에 적어, 두 회차에 겹쳐 온 같은 누름(더블클릭)도 한 번만 쓰고 끊긴 쓰기 뒤의 다른 입력은 새로 쓴다(9장,
   `tests/test_write_guard.py`·`tests/test_voc_page.py`). VOC 는 `write_once` 를 바로 부르고, 그 밖의 덧붙이기 쓰기는
   `widget_generation.write_once_value` 로 부른다. 비교 후 쓰기(공용 프로필 version·Cut-off 지문·리비전명·공식 번호·설비 이름·
-  설비 리비전 짝)는 셋을 여기서만 한다 — **본 값**(`remember_seen`·`seen`·`forget_seen` — 폼을 제출하지 않은 회차에만 적고
+  설비 리비전 짝·시나리오 최신)는 셋을 여기서만 한다 — **본 값**(`remember_seen`·`seen`·`forget_seen` — 폼을 제출하지 않은 회차에만 적고
   대체값 없이 돌려준다, 이름에 BASE·SEEN 이 든 세션 칸은 이 모듈만 적는다 — `widget_generation.seed_field` 의 `…__seen` 도),
   **제 저장 판정**(`own_save_marks`·`remember_own_save`·`is_own_save` — (본 값, 저장된 값) 짝이 정확히 같을 때만, 토큰은
   int·str·tuple·dict; 옛 이름 `profile_save_marks`·`is_own_profile_save` 는 별칭), **거부 넘김**(`queue_refusal`·`take_refusal`
-  — 충돌 회차는 본 값을 올리지 않고 거부를 다음 회차에 그린다). 화면에서 충돌 예외 10종을 잡는 자리는 모두 제 저장을 판정해
+  — 충돌 회차는 본 값을 올리지 않고 거부를 다음 회차에 그린다). 화면에서 충돌 예외 11종을 잡는 자리는 모두 제 저장을 판정해
   빠른 두 번 누름의 둘째 거부를 「다른 사용자가 먼저 저장」 으로 알리지 않는다 — 자동 갱신 설정·Cut-off·리비전명·공식 지정·층
   사용·판정 기준·확보율 보정·공정 그룹(HOME 설정·Admin)·Proc Rename·표시순서 직접 편집·HOME Capa 요약·Top5 구간·주요공정 프리셋·설비 시나리오
   이름·리비전명·되돌리기·배치 차이 지우기·발행·설비 리비전 저장(`tests/test_write_guard_cas.py` 의 AST 그물). HOME 주요 Case 의 시나리오 대조 충돌은 지금 짝이 고른 짝일 수
   없어(대조 없는 쓰기이고, 같은 짝을 겹쳐 고른 둘째 콜백은 쓰기 전 「지금 짝과 같으면 쓰지 않음」 이 거른다) 판정하지 않는다 —
-  그물이 이름으로 빼 둔다(`NOT_OWN_SAVE_CONFLICTS`). 제 저장 짝의 「저장된 값」 은 쓰기 결과(저장소가 돌려준 version·새
-  리비전 id)로 적는다 — 쓴 뒤 다시 읽으면 그 사이 남의 저장이 짝에 들어가 남의 저장 뒤 충돌을 제 저장으로 안다. 시나리오 관리
+  그물이 이름으로 빼 둔다(`NOT_OWN_SAVE_CONFLICTS` — 사이드바 리비전 저장의 최신 대조도, 대조 값을 잠금 안에서 고른다). 제 저장 짝의 「저장된 값」 은 쓰기 결과(저장소가 돌려준 version·새
+  리비전 id)로 적는다 — 쓴 뒤 다시 읽으면 그 사이 남의 저장이 짝에 들어간다. 시나리오 관리
   설비 시나리오 탭의 쓰기 다섯(공식으로 지정·이름 바꾸기·리비전명·배치 차이 지우기·되돌리기)은 쓰기와 짝 적기를 세션의 잠금
   안에서 함께 한다(`save_remembered`) — 겹친 둘째 회차는 그 뒤에야 저장소에 가 짝을 본다. 저장소에 가기 전에 첫 쓰기의 새
   값을 보고 거절하는 발행 확인 글 대조는 그 잠금을 거쳐 판정한다(`is_own_save_settled`). 거꾸로 남의
@@ -1963,14 +1963,14 @@
   알린다 — 판정 기준·확보율 보정·공정 그룹(HOME 설정·Admin)·Proc Rename·표시순서 직접 편집·HOME Capa 요약·Top5 구간·주요공정 프리셋(저장·
   기본으로·삭제)·자동 갱신 설정·Cut-off·Space 층 사용·설비 시나리오 이름·리비전명·공식 발행(충돌 회차가 초안·출발점·입력 칸·확인 글의 본 값을 최신으로 다시 세우는 자리라 표지가 없으면 둘째 누름이 같은
   내용을 다시 쓰며 「저장했습니다」 로 거부를 덮거나, 옛 화면의 값을 최신 위에 얹거나, 바뀐 확인 글을 보지 않은 채 새 번호로
-  발행한다 — 설비 시나리오 탭은 `_refused_noted`·`_repeat_held_refusal`, 2026-10-27 E2E). 쓰지 않고 끝나는 아주 빠른
+  발행한다 — 설비 시나리오 탭은 `_refused_noted`·`_repeat_held_refusal`). 쓰지 않고 끝나는 아주 빠른
   둘째 누름이 앞 회차의 성공 알림을 지우지 않게 하는 알림 표지(`notice_marks`·`note_notice`·`held_notice`·`held_flash`)는 VOC
   글 삭제·HOME 주요공정 프리셋 「기본으로」·「삭제」·Capa 시나리오 목록 「변경 저장」 이 적고, 설비 리비전 저장의 제 저장이 첫 누름의 알림을 다시 내는 데와 자동 갱신
   설정의 느린 두 번 누름(창 안의 「바뀐 값 없음」 제출이 「바뀐 것이 없습니다」 를 쓰지 않아 다시 그린 방금 성공이 남는다)에도
   쓴다. 알림 칸의 다시 그리기는 `flash.render_flash` 가 모든 칸에 한다(9장). 본문이 받는 컴포넌트 제출(Space 층·FAB 배치
   편집기 「적용」)은 받아들인 입력 지문을 적고(`note_submission`), 브라우저가 새 epoch 를 받기 전에 같은 단추를 한 번 더 눌러
   옛 epoch 로 온 **같은 입력**은 창 안이면 「반영하지 않았습니다」 경고 없이 넘긴다(`just_submitted` — 첫 적용의 성공 알림은
-  `note_notice` 로 다시 그린다, 2026-10-27 E2E, `tests/test_space_layout_editor_page.py`·`tests/test_space_fab_edit_page.py`).
+  `note_notice` 로 다시 그린다, `tests/test_space_layout_editor_page.py`·`tests/test_space_fab_edit_page.py`).
   출발점 대조 저장의 `save_once` 는 설비 편집본 저장(`equipment_data_workspace._save_equipment_frames` — 설비 마스터
   「리비전 저장」·Space 「배치 저장」·사이드바 팝업 저장)과 FAB 전체 배치 쓰기(`save_pending_fab_layout`), 시뮬레이션
   시나리오 목록 「변경 저장」(`scenario_management._save_list_edits` — 출발점은 그 이름·순서 편집)이 쓴다(9장,
