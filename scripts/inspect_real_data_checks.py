@@ -3010,7 +3010,6 @@ def chip_mix_notes(mix: ChipTailMix) -> list[str]:
 def _chip_mix_section(
     chip: ComparisonResult | None,
     tables: dict[str, pd.DataFrame],
-    contract: CoreDataContract,
     notes: list[str],
 ) -> list[str]:
     """Chip 꼬리 키 덧칸(요약 `8-2C3` · `8-2C4`). Chip 대조가 없으면 서지 않는다(8-2C 가 까닭을
@@ -3655,7 +3654,7 @@ def check_legacy(session: Session) -> list[str]:
     required = source.required or _calculate_required(tables, session.route_exceptions())
     chip = next((r for m, r in zip(COMPARISONS, load_results, strict=True) if m.plan_line), None)
     lines.extend(_chip_shape_section(core, chip, required, contract, notes))
-    lines.extend(_chip_mix_section(chip, tables, contract, notes))
+    lines.extend(_chip_mix_section(chip, tables, notes))
     try:
         lines.extend(_wafer_route_section(core, tables, required, grain, contract, notes))
     except Exception as exc:  # 이 절이 멈춰도 소요대수·PCB 절과 다음 블록은 잰다
