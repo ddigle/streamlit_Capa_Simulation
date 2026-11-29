@@ -24,7 +24,6 @@ from __future__ import annotations
 import ast
 import functools
 import inspect
-import warnings
 from collections import Counter
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
@@ -33,6 +32,7 @@ from uuid import uuid4
 
 import pandas as pd
 import pytest
+from source_sites import parsed
 
 from capa_simulation import extra_process_intake
 from capa_simulation.components import capacity_gate, intro_summary
@@ -64,12 +64,7 @@ def _sources() -> Iterator[tuple[str, ast.Module]]:
     paths = [path for root in SOURCE_ROOTS for path in (PROJECT_ROOT / root).rglob("*.py")]
     for path in sorted([*paths, PROJECT_ROOT / "app.py"]):
         relative = path.relative_to(PROJECT_ROOT).as_posix()
-        with warnings.catch_warnings():
-            # 소스 글 속 역슬래시 경고는 이 그물이 볼 것이 아니다.
-            warnings.simplefilter("ignore", DeprecationWarning)
-            warnings.simplefilter("ignore", SyntaxWarning)
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-        yield relative, tree
+        yield relative, parsed(path)
 
 
 def _owned_nodes(tree: ast.AST) -> Iterator[tuple[str, ast.AST]]:

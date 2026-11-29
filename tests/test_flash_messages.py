@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 from alert_marks import alert_notes, flashed, successes, texts
+from source_sites import parsed
 from streamlit.testing.v1 import AppTest
 
 import capa_simulation.components.write_guard as write_guard
@@ -715,8 +716,7 @@ def _flash_pops() -> dict[tuple[str, str, str], int]:
         if path == FLASH_OWNER:
             continue
         relative = path.relative_to(PROJECT_ROOT).as_posix()
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        for (scope, key), line in _notice_sites(tree).items():
+        for (scope, key), line in _notice_sites(parsed(path)).items():
             found[(relative, scope, key)] = line
     return found
 
@@ -830,9 +830,7 @@ def test_every_notice_slot_that_is_read_is_also_filled() -> None:
     """읽기만 하는 알림 칸은 죽은 칸이다 — 담는 쪽이 걷히고 읽는 쪽만 남으면(옛
     `equipment_data_workspace.FLASH_KEY` 「equipment_status_flash」) 그 칸은 늘 비어 있는데 읽는
     자리는 무언가를 알리는 것처럼 읽힌다. 칸을 지우고 읽는 자리는 늘 서 있는 칸만 남긴다."""
-    modules = {
-        _module_name(path): ast.parse(path.read_text(encoding="utf-8")) for path in _app_sources()
-    }
+    modules = {_module_name(path): parsed(path) for path in _app_sources()}
     dead = _unwritten_slots(modules)
 
     assert not dead, f"담는 곳이 없는 알림 칸입니다 — 칸과 읽는 자리를 걷으세요: {dead}"

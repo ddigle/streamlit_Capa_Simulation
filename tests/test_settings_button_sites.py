@@ -36,6 +36,7 @@ from source_sites import (
     called_name,
     first_text_argument,
     method,
+    parsed,
     screen_calls,
     screen_files,
 )
@@ -72,7 +73,7 @@ def _items(node: ast.expr, scope: Function | None, path: Path) -> list[ast.expr]
     if not isinstance(node, ast.Name):
         return []
     homes: list[ast.AST] = [scope] if scope is not None else []
-    homes.append(ast.parse(path.read_text(encoding="utf-8")))
+    homes.append(parsed(path))
     for home in homes:
         for item in ast.walk(home):
             if (
@@ -174,8 +175,7 @@ def _calls_opener(names: set[str], path: Path, openers: frozenset[str], *, depth
         return True
     if depth <= 0:
         return False
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    for node in tree.body:
+    for node in parsed(path).body:
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name in names:
             called = {called_name(item) for item in ast.walk(node) if isinstance(item, ast.Call)}
             if _calls_opener(called, path, openers, depth=depth - 1):
@@ -218,9 +218,7 @@ def body_settings_buttons(
         if method(call) not in OPENERS:
             continue
         if path not in guarded:
-            guarded[path] = _guarded_openers(
-                ast.parse(path.read_text(encoding="utf-8")), openers, path
-            )
+            guarded[path] = _guarded_openers(parsed(path), openers, path)
         callbacks = {
             name
             for item in call.keywords

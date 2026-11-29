@@ -1,6 +1,10 @@
-# Purpose: 화면 코드 그물 시험이 함께 쓰는 소스 훑기(파일 · 바깥 함수 · 글 풀기 · 자리 글 까닭).
+# Purpose: 그물 시험의 공용 구문 나무 기억과 화면 코드 훑기(바깥 함수 · 글 풀기 · 자리 글 까닭).
 
-"""화면 코드 그물의 소스 훑기(설계 규칙 `docs/design_rules.md` 5-1 정적 시험).
+"""화면 코드 그물의 소스 훑기(설계 규칙 `docs/design_rules.md` 5-1 정적 시험)와 구문 나무 기억.
+
+`parsed` 는 화면 코드 밖(`scripts/` 등)까지 푸는 그물이 함께 쓰는 구문 나무 기억이다 — 같은 글을
+한 프로세스에서 한 번만 풀고, 그 나무를 모든 그물이 나눠 쓴다. 그래서 **나무는 읽기만 한다**(노드를
+고치면 다른 그물이 고친 나무를 본다).
 
 그물 시험은 화면 코드(`app.py` · `app_pages/` · `src/capa_simulation/`)를 AST 로 훑어 어떤 호출이
 (파일, 맨 바깥 함수 — 모듈 본문은 "") 마다 몇 번 서는지 세고 허용 목록과 **정확히** 맞댄다
@@ -24,6 +28,7 @@ from __future__ import annotations
 
 import ast
 import re
+import warnings
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from functools import cache
@@ -66,6 +71,23 @@ def relative(path: Path, root: Path = PROJECT_ROOT) -> str:
     return path.relative_to(root).as_posix()
 
 
+@cache
+def _parse_text(text: str, filename: str) -> ast.Module:
+    with warnings.catch_warnings():
+        # 소스 글 속 역슬래시 경고는 그물이 볼 것이 아니다.
+        warnings.simplefilter("ignore", DeprecationWarning)
+        warnings.simplefilter("ignore", SyntaxWarning)
+        return ast.parse(text, filename)
+
+
+def parsed(path: Path) -> ast.Module:
+    """파일의 구문 나무 — (글, 경로) 열쇠로 기억한다. 나무는 읽기만 한다(모듈 설명).
+
+    열쇠에 글이 들므로 같은 경로에 다른 글을 쓰면(시험의 합성 파일 · 다시 내준 `tmp_path`) 새로
+    풀고, 경로가 들므로 글이 같은 다른 파일과 나무를 나눠 쓰지 않는다."""
+    return _parse_text(path.read_text(encoding="utf-8"), str(path))
+
+
 def screen_files(*, exclude: tuple[str, ...] = ()) -> list[Path]:
     """화면 코드 파일 — `app.py` · `app_pages/` · `src/capa_simulation/`(`exclude` 상대 경로 밖)."""
     files = [PROJECT_ROOT / "app.py"]
@@ -96,8 +118,7 @@ def screen_calls(
 ) -> Iterator[tuple[str, str, Path, Function | None, ast.Call]]:
     """(상대 경로, 맨 바깥 함수, 파일, 그 함수 노드, 부름) — 파일 차례 · 문서 차례."""
     for path in paths:
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        for outer, scope, call in calls_by_outer(tree):
+        for outer, scope, call in calls_by_outer(parsed(path)):
             yield relative(path, root), outer, path, scope, call
 
 
@@ -148,9 +169,8 @@ class _Module:
 
 @cache
 def _module(path: Path) -> _Module:
-    tree = ast.parse(path.read_text(encoding="utf-8"))
     info = _Module()
-    for node in tree.body:
+    for node in parsed(path).body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1:
             target = node.targets[0]
             if isinstance(target, ast.Name):
