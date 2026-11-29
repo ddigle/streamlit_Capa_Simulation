@@ -1,4 +1,4 @@
-# Purpose: 「서버 시작 점검」 의 메모리 값 줄(RSS · 세션 · cache_data · DuckDB)과 한도 줄을 짓는다.
+# Purpose: 「서버 시작 점검」 의 메모리 값 줄(RSS · cgroup · DuckDB 등)과 한도 줄을 짓는다.
 
 """메모리 진단.
 
@@ -13,6 +13,10 @@
   `st.cache_data` 메모리 칸의 합이다 — Streamlit 이 `/_stcore/metrics` 에 내는 값과 같은 저장된
   pickle 길이라 값을 깊이 재지 않는다. `cache_resource` · 세션 상태는 깊이 재야 해서(잠긴 표의 크기
   재기) 싣지 않는다.
+- **cgroup 메모리 지금** — 컨테이너 cgroup 의 사용 · 한도와 v2 `memory.events` 의 `high` · `max` ·
+  `oom` · `oom_kill` 수, `memory.stat` 의 `anon` · `file`(`io/memory_probe.cgroup_memory` — 자동
+  로그인 진단과 같은 뿌리). 두 파일은 허용 목록 이름만 싣는다 — 이 줄도 복사 글로 리뷰에 간다. v1 ·
+  없는 파일 · 못 읽은 칸은 「모름」, 한도 「max」 는 「없음」 이다. 판정 · 문턱은 없다.
 - **DuckDB <DB> 회차 끝** — DB 마다 회차 끝 표본(`persistence/duckdb_memory.py` — 새 연결을 열지
   않는다): 마지막 · 최고 · 임시 파일 최고와 DuckDB 가 실제로 쓰는 한도. 이 프로세스에서 아직 못
   쟀으면 「모름」.
@@ -39,6 +43,7 @@ from capa_simulation.io.container_start_report import (
     STATUS_OK,
     STATUS_SKIPPED,
 )
+from capa_simulation.io.memory_probe import EVENT_FIELDS, STAT_FIELDS, CgroupMemory, cgroup_memory
 from capa_simulation.persistence import _sql_helpers
 from capa_simulation.persistence.duckdb_memory import (
     MEMORY_LIMIT_ENV,
@@ -138,6 +143,23 @@ def process_line(
     return f"**메모리 지금** · {' · '.join(parts)}"
 
 
+def cgroup_line(reading: CgroupMemory) -> str:
+    """「**cgroup 메모리 지금** · 사용 · 한도 · events 넷 · anon · file」 한 줄 — 못 읽은 칸은
+    「모름」, 한도 없음은 「없음」."""
+    limit = "없음" if reading.unlimited else mib_text(reading.limit_bytes)
+    events = dict(reading.events)
+    stat = dict(reading.stat)
+    counts = [f"{literal_markdown(name)} {events.get(name, NOT_KNOWN)}" for name in EVENT_FIELDS]
+    sizes = [f"{literal_markdown(name)} {mib_text(stat.get(name))}" for name in STAT_FIELDS]
+    parts = [
+        f"사용 {mib_text(reading.usage_bytes)}",
+        f"한도 {limit}",
+        f"events {' · '.join(counts)}",
+        *sizes,
+    ]
+    return f"**cgroup 메모리 지금** · {' · '.join(parts)}"
+
+
 def duckdb_line(label: str, sample: MemorySample | None) -> str:
     """「**DuckDB <DB> 회차 끝** · 마지막 · 최고 · 임시 파일 최고 · 한도」 한 줄."""
     head = f"**DuckDB {label} 회차 끝**"
@@ -154,10 +176,11 @@ def duckdb_line(label: str, sample: MemorySample | None) -> str:
 
 
 def memory_lines() -> list[str]:
-    """펼침 사실 줄 끝에 더하는 값 줄 셋 — 프로세스 한 줄, DB 마다 한 줄."""
+    """펼침 사실 줄 끝에 더하는 값 줄 — 프로세스 한 줄, cgroup 한 줄, DB 마다 한 줄."""
     databases = (("시뮬레이션", settings.DUCKDB_PATH), ("설비", settings.EQUIPMENT_DUCKDB_PATH))
     return [
         process_line(process_memory(), session_counts(), cache_data_bytes()),
+        cgroup_line(cgroup_memory()),
         *(duckdb_line(label, memory_sample(path)) for label, path in databases),
     ]
 

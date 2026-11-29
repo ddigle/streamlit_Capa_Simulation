@@ -36,6 +36,7 @@ from capa_simulation.components.memory_diagnostic import (
     MEMORY_LIMIT_STEP_LABEL,
     ProcessMemory,
     cache_data_bytes,
+    cgroup_line,
     duckdb_line,
     memory_limit_step,
     memory_lines,
@@ -43,6 +44,8 @@ from capa_simulation.components.memory_diagnostic import (
     process_memory,
     session_counts,
 )
+from capa_simulation.io import memory_probe
+from capa_simulation.io.memory_probe import CgroupMemory
 from capa_simulation.persistence import _sql_helpers, duckdb_memory
 from capa_simulation.persistence.duckdb_memory import (
     MEMORY_LIMIT_ENV,
@@ -154,7 +157,7 @@ def test_the_lines_never_size_session_tables_deeply(monkeypatch: pytest.MonkeyPa
     finally:
         demo_frame.clear()
 
-    assert len(lines) == 3 and total is not None and total > 0
+    assert len(lines) == 4 and total is not None and total > 0
 
 
 def test_unknown_values_read_as_unknown() -> None:
@@ -168,6 +171,24 @@ def test_unknown_values_read_as_unknown() -> None:
     assert duckdb_line("시뮬레이션", sample) == (
         "**DuckDB 시뮬레이션 회차 끝** · 마지막 1.5 MiB · 최고 12.0 MiB · 임시 파일 최고 0.0 MiB"
         " · 한도 모름"
+    )
+
+
+def test_the_cgroup_line_shows_use_limit_events_and_stat() -> None:
+    """허용 목록 차례로 — 못 읽은 칸은 「모름」, 한도 「max」 는 「없음」, 밑줄은 글자 그대로."""
+    reading = CgroupMemory(
+        usage_bytes=900 * MIB,
+        limit_bytes=2048 * MIB,
+        events=(("high", 7), ("max", 4), ("oom", 1), ("oom_kill", 2)),
+        stat=(("anon", 700 * MIB), ("file", 100 * MIB)),
+    )
+    assert cgroup_line(reading) == (
+        "**cgroup 메모리 지금** · 사용 900.0 MiB · 한도 2048.0 MiB · events high 7 · max 4 · "
+        "oom 1 · oom\\_kill 2 · anon 700.0 MiB · file 100.0 MiB"
+    )
+    assert cgroup_line(CgroupMemory(unlimited=True, events=(("max", 0),))) == (
+        "**cgroup 메모리 지금** · 사용 모름 · 한도 없음 · events high 모름 · max 0 · oom 모름 · "
+        "oom\\_kill 모름 · anon 모름 · file 모름"
     )
 
 
@@ -263,6 +284,7 @@ def test_the_start_check_shows_the_values_it_can_read(
     )
     monkeypatch.setattr(memory_diagnostic, "session_counts", lambda: (3, 5))
     monkeypatch.setattr(memory_diagnostic, "cache_data_bytes", lambda: 38 * MIB)
+    monkeypatch.setattr(memory_probe, "CGROUP_ROOT", _fake_cgroup(tmp_path / "cg"))
     connection = duckdb.connect(
         str(database), config={"default_block_size": 16384, "memory_limit": "256MiB"}
     )
@@ -283,8 +305,31 @@ def test_the_start_check_shows_the_values_it_can_read(
     ) in captions
     assert "**DuckDB 시뮬레이션 회차 끝** · 마지막 " in captions
     assert "한도 256\\.0 MiB" in captions
+    assert (
+        "**cgroup 메모리 지금** · 사용 900.0 MiB · 한도 2048.0 MiB · events high 7 · max 4 · "
+        "oom 1 · oom\\_kill 2 · anon 700.0 MiB · file 100.0 MiB"
+    ) in captions
     text = diagnostic_copies[f"{COMPONENT_KEY_PREFIX}container_start_check"]
     assert "한도 256.0 MiB" in text
+    assert "cgroup 메모리 지금 · 사용 900.0 MiB · 한도 2048.0 MiB · events high 7" in text
+    assert "oom_kill 2 · anon 700.0 MiB · file 100.0 MiB" in text
+    for planted in ("demo_planted", "424242", "919191", "oom_group_kill", "kernel"):
+        assert planted not in captions and planted not in text
+
+
+def _fake_cgroup(root: Path) -> Path:
+    """가짜 v2 cgroup 뿌리 — 허용 목록 밖 줄(합성 이름 · 값)을 섞는다."""
+    root.mkdir(parents=True)
+    (root / "memory.current").write_text(f"{900 * MIB}\n", encoding="ascii")
+    (root / "memory.max").write_text(f"{2048 * MIB}\n", encoding="ascii")
+    (root / "memory.events").write_text(
+        "low 3\nhigh 7\nmax 4\noom 1\noom_kill 2\noom_group_kill 9\ndemo_planted 424242\n",
+        encoding="ascii",
+    )
+    (root / "memory.stat").write_text(
+        f"anon {700 * MIB}\nfile {100 * MIB}\nkernel 5\ndemo_planted 919191\n", encoding="ascii"
+    )
+    return root
 
 
 # 옆 칸을 잘못 붙여 넣은 값 꼴(비밀 키 같은 44글자) — 합성 값이다.

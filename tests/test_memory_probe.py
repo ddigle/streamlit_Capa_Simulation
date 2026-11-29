@@ -118,6 +118,75 @@ def test_the_module_roots_are_read_when_called(
     assert found.oom_kill == 5 and found.rss_bytes == 348160 * 1024
 
 
+# Admin cgroup 값 줄의 가짜 v2 `memory.events` · `memory.stat` — 허용 목록 밖 줄(합성 이름 ·
+# 값)을 섞어 둔다. 그 이름 · 값은 읽은 칸에 나오면 안 된다.
+_PLANTED_EVENTS = "low 3\nhigh 7\nmax 4\noom 1\noom_kill 2\noom_group_kill 9\ndemo_planted 424242\n"
+_PLANTED_STAT = (
+    "anon 734003200\nfile 104857600\nkernel 5\nsock 0\nshmem 2048\n"
+    "demo_planted 919191\nanon_thp 0\n"
+)
+
+
+def test_the_cgroup_line_reads_only_the_allowed_fields(tmp_path: Path) -> None:
+    """사용 · 한도는 `read` 와 같은 자리이고 `memory.events` · `memory.stat` 은 허용 목록 이름만
+    그 차례로 — 목록 밖 줄(`low` · `oom_group_kill` · `kernel` · 심은 줄)은 칸에 없다."""
+    root = _v2(tmp_path / "cg", current=900 * MIB, limit=str(2048 * MIB), oom=2)
+    (root / "memory.events").write_text(_PLANTED_EVENTS, encoding="ascii")
+    (root / "memory.stat").write_text(_PLANTED_STAT, encoding="ascii")
+
+    found = memory_probe.cgroup_memory(root)
+
+    assert (found.usage_bytes, found.limit_bytes, found.unlimited) == (900 * MIB, 2048 * MIB, False)
+    assert found.events == (("high", 7), ("max", 4), ("oom", 1), ("oom_kill", 2))
+    assert found.stat == (("anon", 700 * MIB), ("file", 100 * MIB))
+    assert memory_probe.EVENT_FIELDS == ("high", "max", "oom", "oom_kill")
+    assert memory_probe.STAT_FIELDS == ("anon", "file")
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["high seven", "high 7 extra", "high -7", "high 7.5", "high " + "9" * 21, "high ７"],
+)
+def test_an_odd_cgroup_field_is_dropped(tmp_path: Path, line: str) -> None:
+    """두 낱말이 아닌 줄 · 수가 아닌 값 · 20자리를 넘는 수 · 전각 숫자는 버린다 — 같은 이름의 뒤
+    줄로 메우지도 않는다(처음 나온 바른 줄만)."""
+    root = _v2(tmp_path / "cg", current=MIB, limit="max", oom=0)
+    (root / "memory.events").write_text(f"{line}\noom 3\n", encoding="utf-8")
+
+    found = memory_probe.cgroup_memory(root)
+
+    assert found.events == (("oom", 3),)
+    assert found.unlimited and found.limit_bytes is None
+
+
+def test_the_first_cgroup_field_wins(tmp_path: Path) -> None:
+    root = _v2(tmp_path / "cg", current=MIB, limit="max", oom=0)
+    (root / "memory.events").write_text("max 1\nmax 5\n", encoding="ascii")
+    assert memory_probe.cgroup_memory(root).events == (("max", 1),)
+
+
+def test_a_v1_or_missing_cgroup_leaves_the_fields_unknown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """v1 은 사용 · 한도만이고 이벤트 · 통계 칸은 비었다(이름이 달라 짐작하지 않는다). 뿌리가
+    없으면 모두 모름이고, 읽기가 터져도 예외 없이 물러선다."""
+    v1 = memory_probe.cgroup_memory(_v1(tmp_path / "v1", usage=MIB, limit=64 * MIB, oom=1))
+    assert (v1.usage_bytes, v1.limit_bytes, v1.events, v1.stat) == (MIB, 64 * MIB, (), ())
+
+    assert memory_probe.cgroup_memory(tmp_path / "none") == memory_probe.CgroupMemory()
+
+    def boom(_root: Path) -> Any:
+        raise RuntimeError("뜻밖")
+
+    monkeypatch.setattr(memory_probe, "_cgroup", boom)
+    monkeypatch.setattr(
+        memory_probe, "CGROUP_ROOT", _v2(tmp_path / "cg", current=1, limit="max", oom=0)
+    )
+    found = memory_probe.cgroup_memory()
+    assert (found.usage_bytes, found.limit_bytes, found.unlimited) == (None, None, False)
+    assert found.events == (("high", 0), ("max", 4), ("oom", 1), ("oom_kill", 0))
+
+
 # 옛 커널의 `memory.events` · `memory.oom_control` 꼴 — `oom_kill` 줄이 없다.
 _EVENTS_WITHOUT_OOM_KILL = "low 0\nhigh 0\nmax 4\noom 1\n"
 _OOM_CONTROL_WITHOUT_OOM_KILL = "oom_kill_disable 0\nunder_oom 0\n"

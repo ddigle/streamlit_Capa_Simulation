@@ -1044,7 +1044,7 @@
     「서버 시작 점검」 의 「토큰 넣기」 팝업(`components/bdq_token_admin.py` — 호스트 `DialogHost`)도 같은 칸을 값으로 쓴다.
   - 탭 위에는 C-DEP CD 서버에서만 「서버 시작 점검」 펼침(`components/container_start_check.py`)이 선다 — 결과 파일도
     CD 전용 환경변수도 없는 개발·사내 PC 에서는 아무것도 그리지 않는다. 그 펼침의 표 끝 「DuckDB 메모리 한도」 줄과 사실 줄 끝 메모리 값
-    줄(RSS · 세션 · `cache_data` · DB 마다 DuckDB 회차 끝 표본 — `components/memory_diagnostic.py`)과 그 뒤 부하 값 줄 셋(화면 응답 · CPU 5분 평균 · 동시 세션 —
+    줄(RSS · cgroup · 세션 · `cache_data` · DB 마다 DuckDB 회차 끝 표본 — `components/memory_diagnostic.py`)과 그 뒤 부하 값 줄 셋(화면 응답 · CPU 5분 평균 · 동시 세션 —
     `components/load_diagnostic.py`, 값은 `load_metrics`)은 이 프로세스의 지금 값이다. 그 뒤 `managed` 서버면 「DB 동기화」 펼침
     (`components/object_sync_status.py`), 그 뒤에 「통합인증 점검」 펼침(`components/sso_status.py`)이 선다 — 켜짐 · 막힘이거나 `APP_ENV=prod` 면(꺼짐이어도 「주소를 아는 사람은 누구나 들어옵니다」
     캡션과 「켜면 막힐 문제」) 그리고, 꺼짐이고 운영이 아니면 그리지 않는다. 알릴 조건(서버 시작 결과 없음 · 못 읽음 · 실패한 단계 `AD-01` — 토큰 줄 실패는 `AD-10` 몫, C-DEP 에서 `app.py` 가 개발자 몫(`admin_view.developer_notes_visible`)의 모든 화면 회차에 내고 이 펼침은 따로 내지 않는다(2026-11-14 보드 카드 p2-sync),
@@ -1954,8 +1954,8 @@
   `tests/test_bdq_login_alerts.py` · `tests/test_bdq_login_stop_alert_flow.py`(실제 개발자 쿠키 · 조회 중 멈춤 · 재시작 뒤 멈춤 · 같은 회차).
 - `src/capa_simulation/components/memory_diagnostic.py` — Admin 「서버 시작 점검」 의 메모리 값 줄과 표 끝 「DuckDB 메모리 한도」 줄(사내
   리뷰 202611162130 사외요청 3 — 사내가 메모리 줄이기 앞뒤를 잰다). 값 줄은 「**메모리 지금** · RSS · 최고 · 세션 연결 n · 전체 n ·
-  cache_data」(RSS 는 `/proc/self/status` 의 `VmRSS` · `VmHWM`, 없으면 최고만 `resource` · Windows 는 「모름」, 세션은 Streamlit 내부 `Runtime`
-  세션 관리자, `cache_data` 는 `get_data_cache_stats_provider` 의 저장된 pickle 길이 합 — 내부 API 는 감싸 무엇이 나도 「모름」)와 DB 마다
+  cache_data」(읽는 자리는 모듈 설명 — 내부 API 는 감싸 무엇이 나도 「모름」), 「**cgroup 메모리 지금** · 사용 · 한도 · events high · max · oom ·
+  oom_kill · anon · file」(`io/memory_probe.cgroup_memory` — 두 파일은 허용 목록 이름만, v1 · 못 읽음은 「모름」)와 DB 마다
   「**DuckDB <시뮬레이션 · 설비> 회차 끝** · 마지막 · 최고 · 임시 파일 최고 · 한도」(`persistence/duckdb_memory.memory_sample` — 아직 못 쟀으면
   「모름」)다. 세션 표 · `cache_resource` · 세션 상태의 크기를 깊이 재지 않는다(잠긴 표에 `memory_usage(deep=True)` 를 부르지 않는다 —
   `tests/test_memory_diagnostic.py` 가 막고 돈다). 화면에는 값 줄만 두고 뜻은 Guide 「서버 시작 점검」 이다. 한도 줄은 지금 연결 설정

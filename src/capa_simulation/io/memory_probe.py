@@ -1,4 +1,4 @@
-# Purpose: 로그인 하위 프로세스 앞뒤의 메모리 · 하위 최고 RSS 와 띄우기 앞 프로세스 단서를 읽는다.
+# Purpose: 로그인 하위 앞뒤 메모리 · 하위 최고 RSS · 프로세스 단서와 Admin cgroup 칸을 읽는다.
 
 """메모리 · 프로세스 단서 — 자동 로그인 하위 프로세스가 바깥 신호(SIGKILL)로 끝났을 때 가를 값.
 
@@ -46,6 +46,11 @@ OOM 종료 수가 다르면 그 사이 cgroup 이 프로세스를 죽인 것이�
   컨테이너 안에서 보이지 않을 수 있다. **프로세스 · 좀비** — `/proc` 의 숫자 폴더 가운데 `stat` 을
   읽은 수(스레드는 세지 않는다)와 그 가운데 상태가 `Z` 인 수(세는 사이 사라진 프로세스는 건너뛴다 —
   하나도 못 읽으면 둘 다 모름). 늘어난 것이 앱 스레드인지 프로세스인지는 이 셋을 견줘 가른다.
+
+Admin 「서버 시작 점검」 의 cgroup 값 줄(`components/memory_diagnostic`)도 같은 뿌리를 읽는다
+(`cgroup_memory` — 사용 · 한도와 v2 `memory.events` · `memory.stat` 의 칸). 그 두 파일은 허용
+목록(`EVENT_FIELDS` · `STAT_FIELDS`)의 이름 · 수만 싣고 그 밖의 줄은 읽어도 버린다 — 줄은 복사
+글로 리뷰에 옮긴다. v1 은 그 파일이 없거나 이름이 달라 그 칸은 모름이다.
 
 파일이 없거나 못 읽은 값은 `None` 이고 화면에는 「모름」 이다. 표준 라이브러리만 쓴다 — 시작
 스크립트가 앱 의존성을 깔기 전에 이 길을 지난다. 무엇이 나도 예외를 내지 않는다 — 로그인을 막는
@@ -105,6 +110,12 @@ _V2_OOM_PLACES: Final = (
     (_V1_OOM_CONTROL, _FROM_OOM_CONTROL),
 )
 _V1_OOM_PLACES: Final = ((_V1_OOM_CONTROL, _FROM_OOM_CONTROL),)
+# Admin cgroup 값 줄이 싣는 칸 — v2 뿌리 `memory.events` 의 이벤트 수와 `memory.stat` 의 바이트.
+# 이 밖의 이름은 읽어도 버린다(허용 목록).
+EVENT_FIELDS: Final = ("high", "max", "oom", "oom_kill")
+STAT_FIELDS: Final = ("anon", "file")
+# 칸 값의 자릿수 상한 — 64비트 수는 20자리다. 더 긴 수는 꼴이 어긋난 값이다.
+_FIELD_DIGITS: Final = 20
 _T = TypeVar("_T")
 
 
@@ -121,6 +132,38 @@ class MemoryReading:
     rss_bytes: int | None = None
     oom_source: str = ""
     limit_hits: int | None = None
+
+
+@dataclass(frozen=True)
+class CgroupMemory:
+    """Admin cgroup 값 줄 한 번 읽기 — 사용 · 한도(바이트, 못 읽으면 `None`), 한도 없음,
+    `memory.events` 칸(`EVENT_FIELDS` 가운데 읽은 것 — 수) · `memory.stat` 칸(`STAT_FIELDS` 가운데
+    읽은 것 — 바이트). 칸은 `(이름, 값)` 이고 허용 목록 차례다."""
+
+    usage_bytes: int | None = None
+    limit_bytes: int | None = None
+    unlimited: bool = False
+    events: tuple[tuple[str, int], ...] = ()
+    stat: tuple[tuple[str, int], ...] = ()
+
+
+def cgroup_memory(cgroup_root: Path | None = None) -> CgroupMemory:
+    """Admin 「서버 시작 점검」 의 cgroup 값 줄 — 사용 · 한도는 `read` 와 같은 자리(v2 · v1)이고,
+    이벤트 · 통계 칸은 v2 뿌리의 `memory.events` · `memory.stat` 에서 허용 목록 이름만 읽는다(v1 ·
+    없는 파일은 빈 칸 — 모름). 뿌리를 주지 않으면 모듈 값(`CGROUP_ROOT`)을 부를 때 읽는다. 예외를
+    내지 않는다."""
+    root = CGROUP_ROOT if cgroup_root is None else cgroup_root
+    try:
+        usage, limit, unlimited, _oom, _source, _hits = _cgroup(root)
+    except Exception:  # 진단 값 하나 — 무엇이 나도 모름으로 물러선다
+        usage, limit, unlimited = None, None, False
+    return CgroupMemory(
+        usage_bytes=usage,
+        limit_bytes=limit,
+        unlimited=unlimited,
+        events=_quiet(lambda: _named_counts(root / "memory.events", EVENT_FIELDS), ()),
+        stat=_quiet(lambda: _named_counts(root / "memory.stat", STAT_FIELDS), ()),
+    )
 
 
 def read(cgroup_root: Path | None = None, status_path: Path | None = None) -> MemoryReading:
@@ -387,6 +430,25 @@ def _line_number(path: Path, line: re.Pattern[str]) -> int | None:
     text = _text(path)
     match = None if text is None else line.search(text)
     return None if match is None else int(match.group(1))
+
+
+def _named_counts(path: Path, allowed: tuple[str, ...]) -> tuple[tuple[str, int], ...]:
+    """`<이름> <수>` 줄 파일에서 허용 목록(`allowed`) 이름의 수만 그 차례로. 두 낱말이 아닌 줄 ·
+    수가 아닌 값 · 20자리를 넘는 수 · 목록 밖 이름은 버리고, 같은 이름이 거듭 나오면 처음 것이다.
+    파일이 없으면 빈 칸."""
+    text = _text(path)
+    if text is None:
+        return ()
+    found: dict[str, int] = {}
+    for line in text.splitlines():
+        words = line.split()
+        if len(words) != 2:
+            continue
+        name, value = words
+        if name in allowed and name not in found:
+            if value.isdecimal() and value.isascii() and len(value) <= _FIELD_DIGITS:
+                found[name] = int(value)
+    return tuple((name, found[name]) for name in allowed if name in found)
 
 
 def _line_bytes(path: Path, line: re.Pattern[str]) -> int | None:
