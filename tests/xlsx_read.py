@@ -1,10 +1,11 @@
-# Purpose: 시험이 xlsx 통을 표준 라이브러리만으로 열어 시트 칸 값 · 서식을 읽는 도우미.
+# Purpose: 시험이 xlsx 통을 표준 라이브러리만으로 열어 시트 칸 값 · 서식과 엑셀 차트를 읽는 도우미.
 
 """xlsx 읽기 도우미(`capa_simulation.io.xlsx_small` 이 쓴 통).
 
 저장소 의존성에 openpyxl 이 없다 — 시험도 표준 라이브러리로 읽는다. 칸마다 값(글자 · 숫자 · 빈 칸),
 글자 셀인지 숫자 셀인지, 서식 번호가 가리키는 숫자 꼴 · 칠 · 굵기 · 테두리(「꼴:색」), 시트의 「오류
-무시」 표지(`numberStoredAsText`)가 덮는 칸을 돌려준다.
+무시」 표지(`numberStoredAsText`)가 덮는 칸을 돌려준다. `read_charts` 는 시트 관계 → 드로잉 →
+차트를 따라가 시트마다 차트(묶음 · 계열 참조 · 캐시 · 색 · 축 id · 제목 · 범례 · 닻)를 돌려준다.
 """
 
 from __future__ import annotations
@@ -16,6 +17,13 @@ from dataclasses import dataclass
 from xml.etree import ElementTree
 
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+CHART_NS = {
+    "c": "http://schemas.openxmlformats.org/drawingml/2006/chart",
+    "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
+    "xdr": "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing",
+    "pr": "http://schemas.openxmlformats.org/package/2006/relationships",
+}
+_R_ID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
 _REF = re.compile(r"^([A-Z]+)(\d+)$")
 _RANGE = re.compile(r"^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$")
 
@@ -176,3 +184,211 @@ def _edges(border: ElementTree.Element) -> dict[str, str | None]:
 
 def _xml(archive: zipfile.ZipFile, name: str) -> ElementTree.Element:
     return ElementTree.fromstring(archive.read(name))
+
+
+@dataclass(frozen=True)
+class ReadSeries:
+    shape: str
+    """`bar` · `line` — 계열이 든 묶음."""
+
+    name: str | None
+    name_ref: str | None
+    categories_ref: str
+    values_ref: str
+    categories: list[str | float | None]
+    """캐시 점을 칸 차례로 펼친 것(점이 없으면 None)."""
+
+    values: list[float | None]
+    categories_numeric: bool
+    category_count: int
+    value_count: int
+    color: str | None
+    dashed: bool
+
+
+@dataclass(frozen=True)
+class ReadChart:
+    part: str
+    groups: list[tuple[str, str, tuple[str, ...]]]
+    """(묶음 `bar` · `line`, grouping 값, 축 id 짝) — plotArea 차례."""
+
+    category_axis: tuple[str, str]
+    """(축 id, 건너 축 id)."""
+
+    value_axis: tuple[str, str]
+    value_format: tuple[str, str]
+    """세로축 (formatCode, sourceLinked)."""
+
+    title: str | None
+    x_title: str | None
+    y_title: str | None
+    legend: str | None
+    anchor: tuple[tuple[int, int], tuple[int, int]]
+    """닻 ((줄, 열) 부터, (줄, 열) 까지) — 0부터, 까지 칸은 덮지 않는다."""
+
+    series: list[ReadSeries]
+
+
+def read_charts(data: bytes) -> dict[str, list[ReadChart]]:
+    """통 바이트 → 시트 이름 → 그 시트의 차트(드로잉 안 차례). 차트 없는 시트는 빈 목록."""
+    archive = zipfile.ZipFile(io.BytesIO(data))
+    workbook = _xml(archive, "xl/workbook.xml")
+    names = [item.get("name", "") for item in workbook.findall("m:sheets/m:sheet", NS)]
+    found: dict[str, list[ReadChart]] = {}
+    for number, name in enumerate(names, start=1):
+        sheet = _xml(archive, f"xl/worksheets/sheet{number}.xml")
+        drawing = sheet.find("m:drawing", NS)
+        if drawing is None:
+            found[name] = []
+            continue
+        sheet_rels = _rels(archive, f"xl/worksheets/_rels/sheet{number}.xml.rels")
+        drawing_part = _resolve("xl/worksheets", sheet_rels[drawing.get(_R_ID, "")])
+        folder, _, leaf = drawing_part.rpartition("/")
+        drawing_rels = _rels(archive, f"{folder}/_rels/{leaf}.rels")
+        charts = []
+        for anchor in _xml(archive, drawing_part).findall("xdr:twoCellAnchor", CHART_NS):
+            frame = anchor.find("xdr:graphicFrame/a:graphic/a:graphicData/c:chart", CHART_NS)
+            assert frame is not None
+            part = _resolve(folder, drawing_rels[frame.get(_R_ID, "")])
+            charts.append(_read_chart(archive, part, _anchor(anchor)))
+        found[name] = charts
+    return found
+
+
+def _rels(archive: zipfile.ZipFile, name: str) -> dict[str, str]:
+    root = _xml(archive, name)
+    return {
+        item.get("Id", ""): item.get("Target", "")
+        for item in root.findall("pr:Relationship", CHART_NS)
+    }
+
+
+def _resolve(folder: str, target: str) -> str:
+    parts = folder.split("/")
+    for piece in target.split("/"):
+        if piece == "..":
+            parts.pop()
+        else:
+            parts.append(piece)
+    return "/".join(parts)
+
+
+def _anchor(anchor: ElementTree.Element) -> tuple[tuple[int, int], tuple[int, int]]:
+    def point(tag: str) -> tuple[int, int]:
+        element = anchor.find(f"xdr:{tag}", CHART_NS)
+        assert element is not None
+        return (
+            int(element.findtext("xdr:row", "0", CHART_NS)),
+            int(element.findtext("xdr:col", "0", CHART_NS)),
+        )
+
+    return point("from"), point("to")
+
+
+def _rich_text(title: ElementTree.Element | None) -> str | None:
+    if title is None:
+        return None
+    return "".join(text.text or "" for text in title.iter(f"{{{CHART_NS['a']}}}t"))
+
+
+def _cache(reference: ElementTree.Element) -> tuple[int, dict[int, str]]:
+    """strRef · numRef 의 캐시 → (점 수, 칸 차례 → 값 글)."""
+    cache = reference.find("c:strCache", CHART_NS)
+    if cache is None:
+        cache = reference.find("c:numCache", CHART_NS)
+    assert cache is not None
+    count = int(cache.find("c:ptCount", CHART_NS).get("val", "0"))  # type: ignore[union-attr]
+    points = {
+        int(point.get("idx", "0")): point.findtext("c:v", "", CHART_NS)
+        for point in cache.findall("c:pt", CHART_NS)
+    }
+    return count, points
+
+
+def _read_chart(
+    archive: zipfile.ZipFile, part: str, anchor: tuple[tuple[int, int], tuple[int, int]]
+) -> ReadChart:
+    root = _xml(archive, part)
+    chart = root.find("c:chart", CHART_NS)
+    assert chart is not None
+    plot = chart.find("c:plotArea", CHART_NS)
+    assert plot is not None
+    groups = []
+    series = []
+    for group in plot:
+        shape = {"barChart": "bar", "lineChart": "line"}.get(group.tag.rsplit("}", 1)[-1])
+        if shape is None:
+            continue
+        grouping = group.find("c:grouping", CHART_NS)
+        axes = tuple(item.get("val", "") for item in group.findall("c:axId", CHART_NS))
+        groups.append((shape, grouping.get("val", "") if grouping is not None else "", axes))
+        for item in group.findall("c:ser", CHART_NS):
+            series.append(_read_series(item, shape))
+    category = plot.find("c:catAx", CHART_NS)
+    value = plot.find("c:valAx", CHART_NS)
+    assert category is not None and value is not None
+    number_format = value.find("c:numFmt", CHART_NS)
+    legend = chart.find("c:legend/c:legendPos", CHART_NS)
+    return ReadChart(
+        part=part,
+        groups=groups,
+        category_axis=(
+            category.find("c:axId", CHART_NS).get("val", ""),  # type: ignore[union-attr]
+            category.find("c:crossAx", CHART_NS).get("val", ""),  # type: ignore[union-attr]
+        ),
+        value_axis=(
+            value.find("c:axId", CHART_NS).get("val", ""),  # type: ignore[union-attr]
+            value.find("c:crossAx", CHART_NS).get("val", ""),  # type: ignore[union-attr]
+        ),
+        value_format=(
+            (number_format.get("formatCode", ""), number_format.get("sourceLinked", ""))
+            if number_format is not None
+            else ("", "")
+        ),
+        title=_rich_text(chart.find("c:title", CHART_NS)),
+        x_title=_rich_text(category.find("c:title", CHART_NS)),
+        y_title=_rich_text(value.find("c:title", CHART_NS)),
+        legend=legend.get("val") if legend is not None else None,
+        anchor=anchor,
+        series=series,
+    )
+
+
+def _read_series(item: ElementTree.Element, shape: str) -> ReadSeries:
+    name: str | None = None
+    name_ref: str | None = None
+    text = item.find("c:tx", CHART_NS)
+    if text is not None:
+        reference = text.find("c:strRef", CHART_NS)
+        if reference is not None:
+            name_ref = reference.findtext("c:f", "", CHART_NS)
+            _, points = _cache(reference)
+            name = points.get(0)
+        else:
+            name = text.findtext("c:v", None, CHART_NS)
+    categories = item.find("c:cat/*", CHART_NS)
+    values = item.find("c:val/c:numRef", CHART_NS)
+    assert categories is not None and values is not None
+    numeric = categories.tag.endswith("numRef")
+    category_count, category_points = _cache(categories)
+    value_count, value_points = _cache(values)
+    color = item.find("c:spPr//a:srgbClr", CHART_NS)
+    return ReadSeries(
+        shape=shape,
+        name=name,
+        name_ref=name_ref,
+        categories_ref=categories.findtext("c:f", "", CHART_NS),
+        values_ref=values.findtext("c:f", "", CHART_NS),
+        categories=[
+            (float(category_points[i]) if numeric else category_points[i])
+            if i in category_points
+            else None
+            for i in range(category_count)
+        ],
+        values=[float(value_points[i]) if i in value_points else None for i in range(value_count)],
+        categories_numeric=numeric,
+        category_count=category_count,
+        value_count=value_count,
+        color=color.get("val") if color is not None else None,
+        dashed=item.find("c:spPr/a:ln/a:prstDash", CHART_NS) is not None,
+    )
