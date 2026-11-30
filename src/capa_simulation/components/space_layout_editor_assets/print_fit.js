@@ -309,6 +309,124 @@ function printCaptionInside(caption, w, h, bounds) {
   return { x: caption.x + (cx - (left + w / 2)), y: printInside(caption.y, bounds.top, bounds.h, h) }
 }
 
+// 세로 빈 자리 — 가로 [x0, x1] 에 걸친 막는 상자 blockers [{x, y, w, h, up?, down?}] 를 틈 clear 를 두고 피해, 높이 h 인 상자의 가운데가
+// [lo, hi] 안에서 설 수 있는 곳 가운데 want 에 가장 가까운 곳(없으면 null). soft 면 막는 상자가 제 틈(up — 위로, down — 아래로)만큼
+// 비킬 수 있는 것으로 본다(`printGroupSpot` 의 설비명 비키기).
+function printFreeY(x0, x1, h, lo, hi, want, blockers, clear, soft) {
+  if (hi < lo - 1e-9) return null
+  const banned = []
+  for (const b of blockers) {
+    if (!(b.x < x1 + clear && x0 - clear < b.x + b.w)) continue
+    const down = soft ? b.down || 0 : 0
+    const up = soft ? b.up || 0 : 0
+    banned.push([b.y + down - h / 2 - clear, b.y + b.h - up + h / 2 + clear])
+  }
+  banned.sort((a, b) => a[0] - b[0])
+  let best = null
+  const consider = (a, b) => {
+    if (b < a - 1e-9) return
+    const y = Math.min(Math.max(want, a), b)
+    if (best === null || Math.abs(y - want) < Math.abs(best - want) - 1e-12) best = y
+  }
+  let at = lo
+  for (const [start, end] of banned) {
+    if (start > at) consider(at, Math.min(start, hi))
+    at = Math.max(at, end)
+    if (at > hi) return best
+  }
+  consider(at, hi)
+  return best
+}
+
+// 상자 rect 가 상자들 list 와 겹친 넓이 합.
+function printOverlapSum(rect, list) {
+  let sum = 0
+  for (const other of list) sum += printOverlap(rect, other)
+  return sum
+}
+
+// Main 설비명 알약 자리 — 묶음 범위 group {x, top, w, h}(칸, 위가 0) 둘레에서 이름과 겹치지 않는 곳. pill {w, h} 는 알약 크기, gap 은 테와
+// 띄울 틈, clear 는 이름과 둘 틈. labels 는 비킬 수 있는 설비명 상자 [{x, y, w, h, up, down}](up · down — 제 상자 안에서 위 · 아래로
+// 비킬 수 있는 틈), fixed 는 비키지 않는 이름(앞서 놓은 알약) [{x, y, w, h}]. 갈래 차례:
+//   1) 묶음 위 — 바깥 위(화면 자리)에서 테에 걸쳐 안쪽 위 띠까지, 가로는 가운데부터 묶음 · 알약 폭 안에서 비켜 가장 가까운 빈 곳
+//   2) 묶음 아래 — 같은 꼴, 3) 테 밖 왼쪽 · 오른쪽 — 세로는 묶음 가운데부터
+// 갈래마다 빈 곳이 없으면 설비명을 제 상자 안 틈만큼 비켜 빈 곳을 만들어 본 뒤 다음 갈래로 간다 — 비킨 설비명은 moves [{index,
+// dy}](labels 차례 · 칸). 어느 갈래도 안 되면 가장 덜 겹치는 후보. 모든 자리는 찍을 범위 bounds {x, top, w, h} 안으로 민다.
+// {x, y, overlap, moves}.
+function printGroupSpot(group, pill, gap, labels, fixed, bounds, clear) {
+  const half = { w: pill.w / 2, h: pill.h / 2 }
+  const cx = group.x + group.w / 2
+  const span = Math.max(pill.w, group.w)
+  const shifts = [0]
+  for (let k = 1; k * span / 8 <= span / 2 + 1e-9; k += 1) shifts.push((k * span) / 8, (-k * span) / 8)
+  const bottom = group.top + group.h
+  const middle = group.top + group.h / 2
+  const sides = [
+    { xs: shifts.map((d) => cx + d), lo: group.top - gap - pill.h, hi: group.top + gap + half.h, want: group.top - gap - half.h },
+    { xs: shifts.map((d) => cx + d), lo: bottom - gap - half.h, hi: bottom + gap + pill.h, want: bottom + gap + half.h },
+    { xs: [group.x - gap - half.w], lo: group.top, hi: bottom, want: middle },
+    { xs: [group.x + group.w + gap + half.w], lo: group.top, hi: bottom, want: middle },
+  ]
+  // 범위 안으로 — 가로는 밀고, 세로는 범위 안 몫으로 좁힌다(위 끝 묶음의 위 갈래는 안쪽 위 띠가 된다).
+  const yLo = bounds.top + half.h
+  const yHi = bounds.top + bounds.h - half.h
+  const spots = sides.map((side) => ({
+    want: side.want,
+    lo: Math.max(side.lo, yLo),
+    hi: Math.min(side.hi, yHi),
+    xs: side.xs.map((x) => printInside(x, bounds.x, bounds.w, pill.w)),
+  }))
+  const all = [...labels, ...fixed]
+  const rectAt = (x, y) => ({ x: x - half.w, y: y - half.h, w: pill.w, h: pill.h })
+  for (const side of spots) {
+    for (const soft of [false, true]) {
+      let best = null
+      for (const x of side.xs) {
+        const y = printFreeY(x - half.w, x + half.w, pill.h, side.lo, side.hi, side.want, all, clear, soft)
+        if (y === null) continue
+        const cost = Math.abs(y - side.want) + Math.abs(x - side.xs[0])
+        if (!best || cost < best.cost - 1e-9) best = { x, y, cost }
+      }
+      if (!best) continue
+      const moves = []
+      if (soft) {
+        // 알약과 (틈까지) 겹치는 설비명을 가까운 쪽으로 제 틈 안에서 비킨다.
+        const top = best.y - half.h - clear
+        const end = best.y + half.h + clear
+        labels.forEach((label, index) => {
+          if (!(label.x < best.x + half.w + clear && best.x - half.w - clear < label.x + label.w)) return
+          if (!(label.y < end && top < label.y + label.h)) return
+          const dy = label.y + label.h / 2 < best.y ? -Math.min(label.y + label.h - top, label.up || 0) : Math.min(end - label.y, label.down || 0)
+          if (dy) moves.push({ index, dy })
+        })
+      }
+      const moved = labels.map((label, index) => {
+        const move = moves.find((m) => m.index === index)
+        return move ? { ...label, y: label.y + move.dy } : label
+      })
+      return { x: best.x, y: best.y, overlap: printOverlapSum(rectAt(best.x, best.y), [...moved, ...fixed]), moves }
+    }
+  }
+  // 빈 곳이 없다 — 갈래마다 몇 자리를 재 가장 덜 겹치는 곳(같으면 앞 차례).
+  let least = null
+  for (const side of spots) {
+    if (side.hi < side.lo - 1e-9) continue
+    for (const x of side.xs) {
+      for (let k = 0; k <= 8; k += 1) {
+        const y = side.lo + ((side.hi - side.lo) * k) / 8
+        const overlap = printOverlapSum(rectAt(x, y), all)
+        if (!least || overlap < least.overlap - 1e-9) least = { x, y, overlap }
+      }
+    }
+  }
+  if (!least) {
+    const x = printInside(cx, bounds.x, bounds.w, pill.w)
+    const y = printInside(sides[0].want, bounds.top, bounds.h, pill.h)
+    least = { x, y, overlap: printOverlapSum(rectAt(x, y), all) }
+  }
+  return { ...least, moves: [] }
+}
+
 // 기둥 이름 자리 — 기둥 가운데에 서고, 다른 이름(설비명 · Main 설비명 · 영역 이름표 · 앞서 놓은 기둥 이름)과 겹치면 둘레 넷(위 ·
 // 오른쪽 · 아래 · 왼쪽) 가운데 덜 겹치는 곳으로 비킨다(같으면 그 차례, 가운데가 가장 덜 겹치면 그대로). 자리마다 찍을 범위 bounds
 // {x, top, w, h} 안으로 밀어 넣는다 — 종이 끝에서 잘려 안 보이는 이름이 없게(캔버스 가장자리 기둥은 가운데여도 안쪽으로 든다). columns 는
@@ -496,7 +614,7 @@ function printRecolor(value, map) {
 // 돌려줌: {sheet {w, h, landscape, id}, view, margin, mpu, cols, rows, pages [{index, col, row, window, map}], band {height, top,
 // text, mini} (`printBandRoom` — 쪽마다 `printBandPage` 가 놓는다), units [{id, lines, pt, x, y}], hidden [id](빠진 설비명 — 알림),
 // cut [id](범위 끝에 걸려 범위 안 몫에 이름이 안 드는 곁 호기 — 범위가 자른 것이라 알리지 않는다), prefix, groups [{key,
-// name, pt, x, y, w, h}], zones [{id, label, pt, x, y, w, h}], columns [{id, label, pt, x, y, w, h, spot, overlap, outside}], badges
+// name, pt, x, y, w, h, overlap}], zones [{id, label, pt, x, y, w, h}], columns [{id, label, pt, x, y, w, h, spot, overlap, outside}], badges
 // {id: printBadge}}.
 function printPlan(input) {
   const set = printChoice(input.settings)
@@ -609,9 +727,12 @@ function printPlan(input) {
     const tall = chosen.lines.length * size * PRINT_SETTINGS.lineGap
     const cx = spot.x + spot.w / 2
     const cy = spot.top + spot.h / 2
-    placed.push({ id: unit.id, lines: chosen.lines, pt: chosen.pt, x: cx, y: cy, box: { x: cx - wide / 2, y: cy - tall / 2, w: wide, h: tall } })
+    placed.push({
+      id: unit.id, lines: chosen.lines, pt: chosen.pt, x: cx, y: cy, box: { x: cx - wide / 2, y: cy - tall / 2, w: wide, h: tall }, room: spot,
+    })
   }
-  // Main 설비명 — 묶음 범위 위(캔버스 위 끝을 넘으면 아래, 그것도 넘으면 안쪽 위 띠)에 흰 알약으로 한 번.
+  // Main 설비명 — 흰 알약으로 묶음마다 한 번. 설비명 위에 그리므로 설비명과 겹치지 않는 묶음 둘레 자리에 둔다(`printGroupSpot` — 묶음
+  // 위 → 아래 → 테 밖 옆, 모자라면 설비명을 제 상자 안 틈만큼 비킴). 앞서 놓은 알약도 피한다.
   const groupPt = Math.min(Math.max(PRINT_SETTINGS.groupPt, minPt), PRINT_SETTINGS.unitMaxPt)
   const groups = []
   for (const group of input.groups || []) {
@@ -619,12 +740,17 @@ function printPlan(input) {
     const size = unitPt(groupPt)
     const w = em(group.name, 800) * size + size * 0.9
     const h = size * 1.5
-    const gap = size * 0.25
-    const canvasH = input.canvasH ?? view.top + view.h
-    let y = group.top - gap - h / 2
-    if (y - h / 2 < 0) y = group.top + group.h + gap + h / 2
-    if (y + h / 2 > canvasH) y = group.top + gap + h / 2
-    groups.push({ key: group.key, name: group.name, pt: groupPt, x: group.x + group.w / 2, y, w, h })
+    const labels = placed.map((label) => ({
+      ...label.box, up: label.box.y - label.room.top, down: label.room.top + label.room.h - (label.box.y + label.box.h),
+    }))
+    const fixed = groups.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))
+    const spot = printGroupSpot(group, { w, h }, size * 0.25, labels, fixed, view, h * 0.05)
+    for (const move of spot.moves) {
+      const label = placed[move.index]
+      label.y += move.dy
+      label.box = { ...label.box, y: label.box.y + move.dy }
+    }
+    groups.push({ key: group.key, name: group.name, pt: groupPt, x: spot.x, y: spot.y, w, h, overlap: spot.overlap })
   }
   // 영역 이름표 — 위 변 안쪽, 고른 정렬(왼쪽 · 가운데 · 오른쪽).
   const zonePt = Math.max(PRINT_SETTINGS.zonePt, minPt)
@@ -664,7 +790,7 @@ function printPlan(input) {
       text: bandRoom.text,
       mini: pages.length > 1 ? bandRoom.mini : null,
     },
-    units: placed.map(({ box, ...rest }) => rest),
+    units: placed.map(({ box, room, ...rest }) => rest),
     hidden,
     cut,
     prefix: prefixUsed ? prefix : '',

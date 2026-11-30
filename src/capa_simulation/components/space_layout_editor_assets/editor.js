@@ -8478,7 +8478,7 @@ export default function (component) {
   function printPlanFor(choice, material, em) {
     const view = printView(choice.scope)
     if (!view || !(view.w > 0) || !(view.h > 0)) return null
-    return printPlan({ ...material, view, canvasH: H(), settings: choice, title: printTitle(), em })
+    return printPlan({ ...material, view, settings: choice, title: printTitle(), em })
   }
   // 요소 이름표(기둥 · 영역 밖) — 화면의 자리 규칙(`drawMark`)을 따르되 글자는 종이 pt(최소 글자 이상)다. 선 자리가 찍을 범위 밖으로
   // 나가면(도면 끝 「출입문」 — 여백 0 이면 종이 밖) 기둥 이름처럼 안으로 민다(순수 셈 `printCaptionInside`, 글 폭은 굵은 글 — `.sle-mark-text`
