@@ -641,6 +641,45 @@ def test_a_pill_with_room_above_stays_centred_above_and_one_with_no_room_steps_o
     assert side["x"] + side["w"] / 2 <= 40 + 1e-9 or side["x"] - side["w"] / 2 >= 46 - 1e-9
 
 
+def test_pills_of_neighbouring_groups_do_not_cover_each_other() -> None:
+    """붙어 선 두 묶음(사이 2칸 — 알약이 묶음보다 넓다)의 알약은 서로 덮지 않는다 — 뒤 알약은 앞
+    알약을 비키는 것(`fixed`)으로 보고 가로로 비킨다."""
+
+    def unit(uid: str, x: float, key: str) -> dict[str, Any]:
+        return {
+            "id": uid,
+            "name": uid,
+            "x": x,
+            "top": 40,
+            "w": 3,
+            "h": 2,
+            "group": key,
+            "flag": False,
+            "offline": False,
+        }
+
+    units: list[dict[str, Any]] = []
+    groups: list[dict[str, Any]] = []
+    for n, x in [(1, 40), (2, 48)]:
+        key = f"DEMO-PBD-00{n}"
+        units += [unit(f"{key}{tail}", x + 3 * k, key) for k, tail in enumerate("AB")]
+        names = [f"{key}{tail}" for tail in "AB"]
+        groups.append({"key": key, "name": key, "x": x, "top": 40, "w": 6, "h": 2, "names": names})
+    body = {
+        "view": {"x": 0, "top": 0, "w": 160, "h": 100},
+        "units": units,
+        "groups": groups,
+        "columns": [],
+        "zones": [],
+        "settings": {"paper": "A3"},
+        "band": [],
+    }
+    first, second = _run({"plan": [body]})["plan"][0]["groups"]
+    assert first["w"] > 8
+    assert _area(_pill_box(first), _pill_box(second)) == 0
+    assert first["overlap"] == 0 and second["overlap"] == 0
+
+
 def test_a_moved_unit_name_does_not_land_on_an_earlier_pill() -> None:
     """설비명 비키기(`printGroupSpot` 의 비키는 갈래)는 비킨 설비명이 앞서 놓은 알약 · 표지
     (`fixed`)에 닿거나 비키고도 새 알약과 겹치는 자리를 쓰지 않고 다음 갈래로 간다 — 앞선 알약의
