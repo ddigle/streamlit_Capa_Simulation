@@ -168,6 +168,8 @@ def test_the_print_payload_is_light_whatever_the_theme() -> None:
             ("C1", "2F"), "설비 시나리오 · 운영 · r3", True
         )
     assert payload["palette"] == light
+    # 편집기가 읽는 칸만 싣는다(영역 · 그룹 색은 `recolor` 표로 바꾼다).
+    assert sorted(payload) == ["assumption", "palette", "recolor", "words"]
     assert payload["assumption"] is True
     words = payload["words"]
     assert words["title"] == "C1 2F 레이아웃"
@@ -337,3 +339,13 @@ def test_the_floor_view_carries_the_print_material_and_left_out_names_reach_the_
         app.run()
         app.run()
         assert not any("설비명 5개" in note.value for note in flashed(app, "info"))
+
+    # 인쇄 문서를 짓지 못하면 실패 알림창(오류 단계) 한 마디다(UI-NTF-02).
+    app.session_state[NOTE_KEY] = {"failed": True}
+    app.run()
+    app.run()
+    assert not app.exception, [item.message for item in app.exception]
+    errors = [note.value.replace("\\", "") for note in flashed(app, "error")]
+    assert any("C1 1F 레이아웃 인쇄 · 인쇄 문서를 만들지 못했습니다" in note for note in errors), (
+        errors
+    )
