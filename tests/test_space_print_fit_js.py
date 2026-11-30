@@ -1050,6 +1050,7 @@ def test_units_cut_by_the_pick_range_write_their_names_in_the_part_inside() -> N
 _FOCUS_DECLS = (
     "const MAX_ZOOM = ",
     "const VIEW_MARGIN = ",
+    "const DRAWER_INSET_PX = ",
     "const clamp = ",
     "const W = ",
     "const H = ",
@@ -1062,17 +1063,37 @@ _FOCUS_DECLS = (
     "function clampView(",
     "function zoomToBox(",
 )
+# 옛 「고른 곳 보기」 셈(둘레 3칸 · 배율 → 가운데 → `clampView` 맞춤)을 따로 둔 맞대기 기준 — 편집기
+# `zoomToBox` 가 순수 셈을 부르므로 그 함수끼리 견주지 않는다.
 _FOCUS_RUNNER = """
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
 %s
-const VIEW = true
+let VIEW = true
 const FAB = false
 const S = { canvas: input.canvas, port: input.port, view: { z: 1, x: 0, top: 0 } }
+S.drawerOpen = false
+const host = { classList: { contains: (name) => name === 'is-narrow' && S.drawerOpen } }
+const trayBox = { hidden: false, getBoundingClientRect: () => ({ width: 300 }) }
 const applyView = () => clampView()
 %s
-const out = input.picks.map((list) => {
-  zoomToBox(bbox(list))
-  const screen = { x: S.view.x, top: S.view.top, w: viewW(), h: viewH() }
+const legacy = (box, cap) => {
+  const pad = 3
+  const base = baseBox()
+  S.view.z = clamp(Math.min(base.w / (box.maxR - box.minX + pad * 2),
+    base.h / (box.maxT - box.minY + pad * 2)), 1, Math.min(cap, MAX_ZOOM))
+  S.view.x = (box.minX + box.maxR) / 2 - viewW() / 2
+  S.view.top = H() - (box.minY + box.maxT) / 2 - viewH() / 2
+  clampView()
+}
+const out = input.picks.map(([list, edit, startZ, cap]) => {
+  VIEW = !edit
+  S.drawerOpen = edit
+  const runs = [legacy, zoomToBox].map((go) => {
+    S.view = { z: startZ, x: 0, top: 0 }
+    go(bbox(list), cap)
+    return { z: S.view.z, x: S.view.x, top: S.view.top, w: viewW(), h: viewH() }
+  })
+  const screen = runs[0]
   const x0 = Math.max(0, screen.x)
   const t0 = Math.max(0, screen.top)
   const cut = {
@@ -1080,24 +1101,28 @@ const out = input.picks.map((list) => {
     w: Math.min(W(), screen.x + screen.w) - x0,
     h: Math.min(H(), screen.top + screen.h) - t0,
   }
-  return { cut, print: printPickView(list, { w: W(), h: H() }, baseBox(), margin(), MAX_ZOOM) }
+  const print = VIEW ? printPickView(list, { w: W(), h: H() }, baseBox(), margin(), MAX_ZOOM) : null
+  return { legacy: runs[0], editor: runs[1], cut, print }
 })
 process.stdout.write(JSON.stringify(out))
 """
 
 
 def test_the_pick_range_and_the_screen_pick_view_come_from_one_sum() -> None:
-    """편집기의 「고른 곳 보기」(`zoomToBox` → `clampView` — editor.js 글자 그대로)가 보이는 범위를
-    캔버스로 자른 것과 「고른 곳」 인쇄 범위가 같다 — 무대 비율(넓적 · 길쭉) · 가운데 · 끝 · 여럿 ·
-    상한 아래 배율 모두."""
+    """편집기의 「고른 곳 보기」 · 목록 줄 찾아가기(`zoomToBox` — editor.js 글자 그대로)가 옛
+    셈(배율 → 가운데 → `clampView`)과 같은 화면을 보이고, 그 화면을 캔버스로 자른 것이 「고른 곳」
+    인쇄 범위다 — 무대 비율(넓적 · 길쭉) · 가운데 · 끝 · 여럿 · 상한 아래 배율 모두. 좁은 배치
+    편집에서 서랍이 열린 채 높은 배율에서 목록 줄(300%)로 옮겨도 서랍 몫은 옮긴 뒤 배율로 잰다."""
     decls = "\n".join(_js_decl(head) for head in _FOCUS_DECLS)
-    picks = [
+    lists = [
         [{"x": 80, "y": 48.5, "w": 6, "h": 4}],
         [{"x": 1, "y": 95, "w": 6, "h": 4}],
         [{"x": 150, "y": 0.5, "w": 9, "h": 3}],
         [{"x": 10, "y": 10, "w": 6, "h": 4}, {"x": 100, "y": 60, "w": 6, "h": 4}],
         [{"x": 0, "y": 0, "w": 160, "h": 100}],
     ]
+    picks = [[list_, False, 1, 8] for list_ in lists]
+    picks.append([[{"x": 150, "y": 48, "w": 6, "h": 4}], True, 8, 3])
     for port in ({"w": 1057, "h": 683}, {"w": 500, "h": 900}):
         out = run_js_json(
             _FOCUS_RUNNER % (PRINT_JS, decls),
@@ -1105,7 +1130,9 @@ def test_the_pick_range_and_the_screen_pick_view_come_from_one_sum() -> None:
             stdin=json.dumps({"canvas": _CANVAS, "port": port, "picks": picks}),
         )
         for case in out:
-            assert case["print"] == pytest.approx(case["cut"]), port
+            assert case["editor"] == pytest.approx(case["legacy"]), port
+            if case["print"] is not None:
+                assert case["print"] == pytest.approx(case["cut"]), port
 
 
 _LEGEND = [
