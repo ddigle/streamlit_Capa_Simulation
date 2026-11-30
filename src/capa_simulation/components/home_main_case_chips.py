@@ -69,7 +69,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from capa_simulation.components.condition_field import condition_name_row
+from capa_simulation.components.condition_field import NAME_ROW_KEY_PREFIX, condition_name_row
 from capa_simulation.components.flash import queue_flash, render_flash
 from capa_simulation.components.home_main_cases import UNSET_CHOICE, focus_main_case
 from capa_simulation.components.home_settings import open_home_settings
@@ -107,6 +107,7 @@ from capa_simulation.services.main_cases import (
 # 클래스로 잡는다 — CSS 로 고르는 컨테이너 key 는 계약이다(AGENTS 9장).
 CHIP_FIELD_KEY = "home_main_case_field"
 CHIP_FIELD_NAME = "주요 Case"
+CHIP_NAME_SLUG = "main_case"
 CHIP_ROW_KEY = "home_main_case_chips"
 OFFICIAL_CHIP_KEY = "home_main_case_chip_official"
 CASE1_CHIP_KEY = "home_main_case_chip_case1"
@@ -313,7 +314,7 @@ def render_main_case_chips(database_path: str, *, settings_ready: bool = True) -
     with st.container(key=CHIP_FIELD_KEY, gap=None):
         condition_name_row(
             CHIP_FIELD_NAME,
-            slug="main_case",
+            slug=CHIP_NAME_SLUG,
             status=OUTSIDE_SLOTS_TEXT if outside_slots(chips, active) else None,
         )
         with st.container(
@@ -425,28 +426,28 @@ def _official_still_current(database_path: str, target: tuple[str | None, str | 
     return False
 
 
-def chip_style(chips: tuple[SlotChip, ...]) -> str:
-    """칩 필드 모양 — 이름 줄, 같은 폭 작은 알약 칩, 미지정은 점선 테두리, 칠한 칩 글자는 강조 면 위
-    글자색, 필드 밑 얇은 선(토글과 가른다).
+def pill_field_rules(field_key: str, row_key: str, name_slug: str) -> list[str]:
+    """알약 단추 필드 모양 — 이름 줄(`condition_name_row(slug=name_slug)`), 같은 폭 작은 알약 단추
+    줄, 칠한 단추 글자는 강조 면 위 글자색, 필드 밑 얇은 선(아래 칸과 가른다). 「LOB 표시 조건」
+    카드의 주요 Case 칩(`chip_style`)과 그 밑 「라인 분류」 줄(`app_pages/home.py`)이 함께
+    쓴다(UI-CON-04).
 
-    색은 Streamlit 단추 테마 그대로이고 칠한 칩의 **글자색만** 토큰(`ACCENT_TEXT`)으로 다시
+    색은 Streamlit 단추 테마 그대로이고 칠한 단추의 **글자색만** 토큰(`ACCENT_TEXT`)으로 다시
     건다 — 어두운 테마의 강조색(`[theme.dark] primaryColor`)은 밝아서 Streamlit 의 흰 글자로는
-    대비가 1.9:1 이다. 칩은 늘 하나 칠해져 있다. 점선은 그 회차의 미지정 칩 key 에만 건다
-    (`st-key-<key>`). 칩 글은 자르지 않는다 — 칩 칸(Streamlit 이 `flex: 1 1 fit-content`·`min-width:
-    14px` 를 건 `stElementContainer`)의 최소 폭을 글 폭(`max-content`)으로 두고 줄은 감싸
-    내린다(`flex-wrap: wrap`). 보통 폭(사이드바 256px 이상)에서는 셋이 카드 폭을 나눠 한 줄이고,
-    사이드바를 끌어 200~220px 로 줄이면 들지 않는 칩이 다음 줄로 내려가 그 줄을 채운다(전에는
-    `nowrap` 이라 칩이 글보다 좁아져 「공…」 · 「C..」 로 잘렸다 — 2026-11-02 검토). 「공식 v12」
-    같은 글도 칸 안에 들게 글자·좌우 여백을 줄였다. 이름 줄은 조회 조건 패널의 이름 줄과 같은 작은
-    보조 글이다(패널 서식은 패널 안만 고르므로 여기서 같은 값을 건다 — 캡션 칸의 아래 음수 여백과
-    흐림을 걷는다). 스타일만 든 `st.html` 이라 본문 자리를 먹지 않는다.
+    대비가 1.9:1 이다. 단추 글은 자르지 않는다 — 단추 칸(Streamlit 이 `flex: 1 1 fit-content`·
+    `min-width: 14px` 를 건 `stElementContainer`)의 최소 폭을 글 폭(`max-content`)으로 두고 줄은
+    감싸 내린다(`flex-wrap: wrap`). 보통 폭(사이드바 256px 이상)에서는 칩 셋이 카드 폭을 나눠 한
+    줄이고, 사이드바를 끌어 200~220px 로 줄이면 들지 않는 단추가 다음 줄로 내려가 그 줄을 채운다
+    (전에는 `nowrap` 이라 칩이 글보다 좁아져 「공…」 · 「C..」 로 잘렸다 — 2026-11-02 검토). 「공식
+    v12」 같은 글도 칸 안에 들게 글자·좌우 여백을 줄였다. 이름 줄은 조회 조건 패널의 이름 줄과 같은
+    작은 보조 글이다(패널 서식은 패널 안만 고르므로 여기서 같은 값을 건다 — 캡션 칸의 아래 음수
+    여백과 흐림을 걷는다). key 는 `st-key-<key>` 클래스로 고르는 계약이다(AGENTS 9장).
     """
-    field = f".st-key-{CHIP_FIELD_KEY}"
-    row = f".st-key-{CHIP_ROW_KEY}"
-    name_row = f"{field} .st-key-condition_name_main_case"
-    dashed = ", ".join(f".st-key-{chip.key} button" for chip in chips if chip.dashed)
+    field = f".st-key-{field_key}"
+    row = f".st-key-{row_key}"
+    name_row = f"{field} .st-key-{NAME_ROW_KEY_PREFIX}{name_slug}"
     painted = f'{row} button[kind="primary"]'
-    rules = [
+    return [
         f"{field} {{ gap: 0.3rem; padding-bottom: 0.6rem;"
         f" border-bottom: 1px solid {tokens.BORDER}; }}",
         f"{name_row} {{ min-height: 1.15rem; flex-wrap: nowrap; }}",
@@ -464,6 +465,18 @@ def chip_style(chips: tuple[SlotChip, ...]) -> str:
         f"{painted}, {painted}:hover, {painted}:active, {painted}:focus, {painted}:focus-visible"
         f" {{ color: {tokens.ACCENT_TEXT}; }}",
     ]
+
+
+def pill_field_style(field_key: str, row_key: str, name_slug: str) -> str:
+    """`pill_field_rules` 를 스타일만 든 `st.html` 글로 — 본문 자리를 먹지 않는다."""
+    return "<style>" + "\n".join(pill_field_rules(field_key, row_key, name_slug)) + "</style>"
+
+
+def chip_style(chips: tuple[SlotChip, ...]) -> str:
+    """칩 필드 모양 — 알약 단추 필드(`pill_field_rules`)에 미지정 칩 점선 테두리를 더한다. 칩은 늘
+    하나 칠해져 있다. 점선은 그 회차의 미지정 칩 key 에만 건다(`st-key-<key>`)."""
+    rules = pill_field_rules(CHIP_FIELD_KEY, CHIP_ROW_KEY, CHIP_NAME_SLUG)
+    dashed = ", ".join(f".st-key-{chip.key} button" for chip in chips if chip.dashed)
     if dashed:
         rules.append(f"{dashed} {{ border-style: dashed; }}")
     return "<style>" + "\n".join(rules) + "</style>"

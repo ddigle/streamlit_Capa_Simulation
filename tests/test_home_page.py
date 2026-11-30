@@ -44,6 +44,7 @@ from capa_simulation.components.literal_markdown import literal_markdown, quoted
 from capa_simulation.components.plotly_layout import table_text_y
 from capa_simulation.design import tokens
 from capa_simulation.home_state import (
+    ADVANCE_TOGGLE_KEY,
     COMPARISON_TOGGLE_KEY,
     EDP_TOGGLE_KEY,
     HOME_KEY_PROCESS_DIALOG,
@@ -3496,7 +3497,8 @@ def test_an_unreadable_process_group_profile_only_leaves_the_group_row_out(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """그룹 대응을 읽지 못하면 그룹 줄이 서지 않을 뿐이다 — 팝업은 멈추지 않고 오류 표지도 없다
-    (계산 밖 보기 보조, DB 를 못 읽으면 HOME 본문이 먼저 알린다).
+    (계산 밖 보기 보조, DB 를 못 읽으면 HOME 본문이 먼저 알린다). 사이드바 「라인 분류」 줄도 같다 —
+    앱 전체 회차의 읽기가 실패하면 줄째 빠지고 HOME 은 그대로 선다.
 
     대응을 저장해 두고 먼저 읽기가 되는 회차에 그룹 단추가 서는 것을 본 뒤 읽기를 실패로 바꾼다 —
     빈 대응과 갈라지게. 바꾼 읽기가 팝업을 여는 회차에 실제로 불렸는지도 센다."""
@@ -3512,6 +3514,7 @@ def test_an_unreadable_process_group_profile_only_leaves_the_group_row_out(
     app.button(key="dashboard_bottleneck_process_dialog_open").click().run()
     assert not app.exception, [item.message for item in app.exception]
     assert [button.label for button in _process_group_buttons(app)] == ["FRONT"]
+    assert [button.label for button in _line_class_buttons(app)] == ["FRONT"]
     _dismiss_home_dialog(app)
     app.run()
 
@@ -3529,15 +3532,21 @@ def test_an_unreadable_process_group_profile_only_leaves_the_group_row_out(
     assert keys[:4] == PROCESS_DIALOG_ACTIONS
     assert keys[4:]
     assert not _process_group_buttons(app)
+    assert not _line_class_buttons(app)
+    assert LINE_CLASS_LABEL not in [str(item.value) for item in app.sidebar.caption]
     assert not data_error_texts(app)
     clear_global_process_group_cache()
 
 
 def test_the_process_groups_are_read_only_in_the_opening_run_and_reuse_the_draft_callback() -> None:
-    """그룹 대응은 팝업을 여는 회차(`_process_filter_dialog`)에만 읽는다 — 앱 전체 회차의
+    """팝업의 그룹 대응은 팝업을 여는 회차(`_process_filter_dialog`)에 읽는다 — 앱 전체 회차의
     `partial(_process_filter_dialog, …)` 인자에 싣지 않는다(호스트만 도는 여는 회차의 인자는 직전
-    앱 전체 회차 것이라 낡았다). 그룹 단추는 「전체 ON」 과 같은 초안 콜백을 다시 쓰고 새 세션
-    칸을 두지 않는다. 단추 key 는 그룹 목록 순번이다."""
+    앱 전체 회차 것이라 낡았다). 다른 읽기는 사이드바 「라인 분류」 줄의 것 하나다 — 앱 전체
+    회차가 어느 함수 밖(계산 `try` 앞)에서 읽어 멈춘 회차에도 쓴다. 그룹 단추는 「전체 ON」 과 같은
+    초안 콜백을 다시 쓰고 새 세션 칸을 두지 않는다. 단추 key 는 그룹 목록 순번이다.
+
+    팝업 「선택 공정 적용」 과 「라인 분류」 단추는 판정 대상을 같은
+    함수(`apply_process_selection`)로 바꾼다 — 공용 공정 보내기까지 같은 길이다."""
     import ast
 
     tree = ast.parse(HOME_PAGE.read_text(encoding="utf-8"))
@@ -3548,8 +3557,13 @@ def test_the_process_groups_are_read_only_in_the_opening_run_and_reuse_the_draft
         if isinstance(node, ast.Call) and ast.unparse(node.func) == "load_global_process_group"
     ]
     opening = functions["_process_filter_dialog"]
-    assert len(readers) == 1
-    assert any(node is readers[0] for node in ast.walk(opening))
+    assert len(readers) == 2
+    inside = [node for node in readers if any(node is item for item in ast.walk(opening))]
+    assert len(inside) == 1
+    (outside,) = [node for node in readers if node not in inside]
+    assert not any(
+        any(node is outside for node in ast.walk(function)) for function in functions.values()
+    )
     assert "group_buttons=process_group_buttons(process_group_assignments, options)" in (
         ast.unparse(opening)
     )
@@ -3581,3 +3595,231 @@ def test_the_process_groups_are_read_only_in_the_opening_run_and_reuse_the_draft
     assert "PROCESS_GROUPS.index(process_group)" in keywords["key"]
     assert "icon" not in keywords
     assert "type" not in keywords
+
+    applying = [
+        node
+        for node in ast.walk(dialog)
+        if isinstance(node, ast.Call) and ast.unparse(node.func) == "apply_process_selection"
+    ]
+    assert [ast.unparse(node) for node in applying] == [
+        "apply_process_selection(selected_set, options)"
+    ]
+    line_class = next(
+        node
+        for node in ast.walk(functions["render_line_class"])
+        if isinstance(node, ast.Call) and ast.unparse(node.func) == "st.button"
+    )
+    line_keywords = {keyword.arg: ast.unparse(keyword.value) for keyword in line_class.keywords}
+    assert line_keywords["on_click"] == "on_apply"
+    assert "PROCESS_GROUPS.index(process_group)" in line_keywords["key"]
+    wired = sorted(
+        (
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and ast.unparse(node.func) == "partial"
+            and node.args
+            and ast.unparse(node.args[0]) == "render_line_class"
+        ),
+        key=lambda node: node.lineno,
+    )
+    assert [
+        {keyword.arg: ast.unparse(keyword.value) for keyword in node.keywords}.get("on_apply")
+        for node in wired
+    ] == [None, "apply_process_selection"], "멈춘 회차는 잠금(콜백 없음) · 정상 회차는 같은 적용 길"
+
+
+# ------------------------------------------- 사이드바 「라인 분류」 줄(LOB 표시 조건 카드)
+
+LINE_CLASS_LABEL = "라인 분류"
+LINE_CLASS_BUTTON_PREFIX = "home_line_class_group_"
+LINE_CLASS_STOPPED_HELP = "계산이 멈춰 적용할 수 없습니다 — Alarm 의 오류를 먼저 고칩니다."
+MAIN_CASE_CHIP_KEYS = (
+    "home_main_case_chip_official",
+    "home_main_case_chip_case1",
+    "home_main_case_chip_case2",
+)
+
+
+def _line_class_buttons(app: AppTest) -> list[Any]:
+    return [button for button in app.button if str(button.key).startswith(LINE_CLASS_BUTTON_PREFIX)]
+
+
+def _line_class_states(app: AppTest) -> list[tuple[str, str, bool, str]]:
+    """「라인 분류」 단추마다 (글, 칠함 primary · secondary, 잠김, 풍선)."""
+    return [
+        (str(button.label), str(button.proto.type), bool(button.disabled), str(button.help or ""))
+        for button in _line_class_buttons(app)
+    ]
+
+
+def _sidebar_widget_keys(app: AppTest) -> list[str]:
+    """사이드바 단추 · 토글 key 를 그린 차례로(안쪽 칸까지 깊이 먼저)."""
+    keys: list[str] = []
+
+    def walk(node: Any) -> None:
+        if getattr(node, "type", "") in {"button", "toggle"}:
+            keys.append(str(node.key))
+        for child in getattr(node, "children", {}).values():
+            walk(child)
+
+    walk(app.sidebar)
+    return keys
+
+
+def test_the_line_class_row_applies_one_process_group_at_once_and_a_second_press_brings_back_all(
+    tmp_path: Path,
+) -> None:
+    """사이드바 「LOB 표시 조건」 카드의 주요 Case 칩 바로 밑에 「라인 분류」 줄이 선다(2026-12-01
+    사용자 요청) — 대응이 있는 그룹만 그룹 목록 차례로, 대응이 0행이면 줄째 없다. 이번 선택지에 그
+    그룹 공정이 없으면 팝업처럼 잠그고 같은 까닭 풍선이다(UI-INP-07). 켜진 단추에는 풍선이 없다.
+
+    누르면 팝업을 거치지 않고 곧바로 그 그룹 공정(선택지 차례)만 판정 대상이 된다 — 공용 공정
+    보내기까지 팝업 「선택 공정 적용」 과 같고, 누른 회차가 곧 새 판정 대상으로 그린 회차다(콜백).
+    적용된 판정 대상이 그 그룹 공정과 같으면 그 단추가 칠해지고(primary), 칠한 단추를 다시 누르면
+    전체 공정이다(공용 공정 거름도 지운다). 팝업 안 그룹 단추는 그대로 초안만 바꾼다."""
+    from capa_simulation import shared_process
+    from capa_simulation.components.home_rendering import HOME_DRAWN_CONDITIONS_KEY
+    from capa_simulation.persistence.cache import clear_global_process_group_cache
+    from capa_simulation.services.process_group import PROCESS_GROUPS
+
+    database = tmp_path / "line_class.duckdb"
+    app = _run(database)
+    options = list(app.session_state[PROCESS_SELECTION_KEY])
+    assert len(options) >= 3
+    assert not _line_class_buttons(app)
+    assert LINE_CLASS_LABEL not in [str(item.value) for item in app.sidebar.caption]
+
+    _save_process_groups(
+        database,
+        [
+            (options[2], "FRONT"),
+            (options[0], "FRONT"),
+            (options[1], "PKG"),
+            ("DEMO_ABSENT_PROCESS", "TEST"),
+        ],
+    )
+    app.run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert LINE_CLASS_LABEL in [str(item.value) for item in app.sidebar.caption]
+    groups = [PROCESS_GROUPS.index(name) for name in ("FRONT", "PKG", "TEST")]
+    assert [str(button.key) for button in _line_class_buttons(app)] == [
+        f"{LINE_CLASS_BUTTON_PREFIX}{index}" for index in groups
+    ]
+    assert _line_class_states(app) == [
+        ("FRONT", "secondary", False, ""),
+        ("PKG", "secondary", False, ""),
+        ("TEST", "secondary", True, PROCESS_GROUP_ABSENT_HELP),
+    ]
+    # 자리 — 주요 Case 칩 셋 바로 다음, 카드 첫 토글 앞이다.
+    keys = _sidebar_widget_keys(app)
+    first_line_class = keys.index(f"{LINE_CLASS_BUTTON_PREFIX}{groups[0]}")
+    assert keys[first_line_class - 3 : first_line_class] == list(MAIN_CASE_CHIP_KEYS)
+    assert keys[first_line_class + 3] == ADVANCE_TOGGLE_KEY
+
+    front_key = f"{LINE_CLASS_BUTTON_PREFIX}{groups[0]}"
+    app.button(key=front_key).click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    front = [options[0], options[2]]
+    assert app.session_state[PROCESS_SELECTION_KEY] == front
+    assert list(app.session_state[shared_process._VALUES_KEY]) == front
+    assert app.session_state[HOME_DRAWN_CONDITIONS_KEY].included_processes == tuple(front)
+    assert app.button(key="dashboard_bottleneck_process_dialog_open").label == (
+        f"2 / {len(options)} 공정"
+    )
+    assert [state[1] for state in _line_class_states(app)] == ["primary", "secondary", "secondary"]
+
+    app.button(key=front_key).click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state[PROCESS_SELECTION_KEY] == options
+    assert list(app.session_state[shared_process._VALUES_KEY]) == []
+    assert app.session_state[HOME_DRAWN_CONDITIONS_KEY].included_processes == tuple(options)
+    assert app.button(key="dashboard_bottleneck_process_dialog_open").label == (
+        f"전체 {len(options)}공정"
+    )
+    assert [state[1] for state in _line_class_states(app)] == ["secondary"] * 3
+
+    # 다른 그룹을 누르면 그 그룹만 — 팝업 안 그룹 단추는 그대로 초안만 바꾼다.
+    app.button(key=f"{LINE_CLASS_BUTTON_PREFIX}{groups[1]}").click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state[PROCESS_SELECTION_KEY] == [options[1]]
+    assert [state[1] for state in _line_class_states(app)] == ["secondary", "primary", "secondary"]
+    app.button(key="dashboard_bottleneck_process_dialog_open").click().run()
+    assert [button.label for button in _process_group_buttons(app)] == ["FRONT", "PKG", "TEST"]
+    app.button(key=f"{PROCESS_GROUP_BUTTON_PREFIX}{groups[0]}").click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state["dashboard_bottleneck_process_dialog_draft"] == front
+    assert app.session_state[PROCESS_SELECTION_KEY] == [options[1]]
+    clear_global_process_group_cache()
+
+
+def test_the_line_class_paints_by_the_applied_set_and_keeps_processes_outside_this_period(
+    tmp_path: Path,
+) -> None:
+    """칠함은 적용된 판정 대상 가운데 이번 선택지 안 공정이 그 그룹 공정과 **같은 집합**일 때다 —
+    차례는 보지 않고, 이번 기간에 보이지 않는 공정(세션 값에만 남은 것)도 보지 않는다. 그룹 공정에
+    하나라도 더 켜져 있으면 칠하지 않는다.
+
+    누르면 팝업 「선택 공정 적용」 처럼 이번 기간에 보이지 않는 공정은 그대로 둔다(켜진 것은 켜진
+    채 리비전 프리셋에 실린다) — 칠한 단추를 다시 눌러 전체로 돌아갈 때도 같다. 공용 공정 값에는
+    이번 선택지 안 것만 간다."""
+    from capa_simulation import shared_process
+    from capa_simulation.persistence.cache import clear_global_process_group_cache
+    from capa_simulation.services.process_group import PROCESS_GROUPS
+
+    database = tmp_path / "line_class_set.duckdb"
+    app = _run(database)
+    options = list(app.session_state[PROCESS_SELECTION_KEY])
+    assert len(options) >= 3
+    hidden_on = "DEMO_HIDDEN_ON"
+    _save_process_groups(database, [(options[0], "FRONT"), (options[2], "FRONT")])
+    app.session_state[PROCESS_SELECTION_KEY] = [options[2], hidden_on, options[0]]
+    app.run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert set(app.session_state[PROCESS_SELECTION_KEY]) == {options[0], options[2], hidden_on}
+    assert _line_class_states(app) == [("FRONT", "primary", False, "")]
+
+    app.session_state[PROCESS_SELECTION_KEY] = [options[2], options[0], options[1], hidden_on]
+    app.run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert _line_class_states(app) == [("FRONT", "secondary", False, "")]
+
+    front_key = f"{LINE_CLASS_BUTTON_PREFIX}{PROCESS_GROUPS.index('FRONT')}"
+    app.button(key=front_key).click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state[PROCESS_SELECTION_KEY] == [options[0], options[2], hidden_on]
+    assert list(app.session_state[shared_process._VALUES_KEY]) == [options[0], options[2]]
+    assert _line_class_states(app) == [("FRONT", "primary", False, "")]
+
+    app.button(key=front_key).click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state[PROCESS_SELECTION_KEY] == [*options, hidden_on]
+    assert list(app.session_state[shared_process._VALUES_KEY]) == []
+    clear_global_process_group_cache()
+
+
+def test_a_stopped_home_keeps_the_line_class_row_locked_in_place(tmp_path: Path) -> None:
+    """계산이 멈춘 회차에도 「라인 분류」 줄은 같은 자리에 잠긴 채 선다 — 대응이 있는 그룹 단추
+    모두 잠기고 풍선이 까닭(「HOME 설정」 상자와 같은 꼴)이다. 줄이 빠지면 아래 토글이 줄 높이만큼
+    움직인다(UI-PRF-03). 이번 선택지를 모르는 회차라 칠한 단추도 없다."""
+    from capa_simulation.persistence.cache import clear_global_process_group_cache
+
+    database_path = tmp_path / "scenario.duckdb"
+    app = AppTest.from_string(_home_script(database_path), default_timeout=300).run()
+    options = list(app.session_state[PROCESS_SELECTION_KEY])
+    _save_process_groups(database_path, [(options[0], "PKG"), (options[1], "FRONT")])
+    _publish_blank_run_rate(database_path)
+
+    app = AppTest.from_string(_home_script(database_path), default_timeout=300).run()
+
+    assert not list(app.exception), [element.message for element in app.exception]
+    assert app.button(key="dashboard_bottleneck_process_dialog_open").disabled
+    assert LINE_CLASS_LABEL in [str(item.value) for item in app.sidebar.caption]
+    assert _line_class_states(app) == [
+        ("FRONT", "secondary", True, LINE_CLASS_STOPPED_HELP),
+        ("PKG", "secondary", True, LINE_CLASS_STOPPED_HELP),
+    ]
+    keys = _sidebar_widget_keys(app)
+    first_line_class = keys.index(str(_line_class_buttons(app)[0].key))
+    assert keys[first_line_class - 3 : first_line_class] == list(MAIN_CASE_CHIP_KEYS)
+    clear_global_process_group_cache()

@@ -491,7 +491,10 @@ def status_legend_markup() -> str:
 
 
 def render_home_view_card(
-    *, comparison_ready: bool, chips: Callable[[], None] | None = None
+    *,
+    comparison_ready: bool,
+    chips: Callable[[], None] | None = None,
+    line_class: Callable[[], None] | None = None,
 ) -> None:
     """사이드바 조건 카드 `LOB 표시 조건`. HOME 이 열려 있으면 늘 선다(2026-11-02 — HOME 은 탭 없이
     Main 한 화면이다. 전에는 Main 탭에서만 섰다).
@@ -501,7 +504,9 @@ def render_home_view_card(
 
     `chips` 는 카드 맨 위에 그릴 주요 Case 칩 필드다(`home_main_case_chips.render_main_case_chips` —
     2026-11-02 사용자 요청, 전에는 본문 제목 줄 끝). 칩이 카드 안이라 카드는 HOME 에서 처음 펼친 채
-    선다(`condition_card(default=True)` — 한 번 접으면 기억 칸을 따른다).
+    선다(`condition_card(default=True)` — 한 번 접으면 기억 칸을 따른다). `line_class` 는 칩 바로 밑
+    「라인 분류」 줄이다(`home.py` 의 `render_line_class` — 칩과 따로 부른다. 칩 재료를 못 읽어 칩
+    필드가 서지 않아도 줄은 선다).
 
     토글은 값을 바꾸기만 하고 아무것도 계산하지 않는다. 다음 실행에서 `home.py` 가 이 키를
     읽어 계산에 반영한다. 안 그려진 회차(다른 화면)에도 값은 `persist_state` 가 지킨다. 토글은
@@ -522,6 +527,8 @@ def render_home_view_card(
     with condition_card("LOB 표시 조건", name="home", default=True):
         if chips is not None:
             chips()
+        if line_class is not None:
+            line_class()
         # 「선행 B/O」 는 계획 밖 B/O 재공을 부하에 더하고(확보율이 그만큼 낮아진다), 「선행 입고」
         # 는 계획 안의 선행 입고 실적을 Density 칸에 적기만 한다(2026-10-06 사용자 결정).
         st.toggle(
