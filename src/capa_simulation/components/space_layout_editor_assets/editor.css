@@ -887,6 +887,25 @@
 .sle-keys-list li { display: contents; }
 .sle-keys-list b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sle-keys-list span { color: var(--sle-muted); }
+/* 레이아웃 인쇄(층 보기 도구 줄) — 단추를 누르면 단축키 판과 같은 꼴로 단추 아래(몸 안)에 겹쳐 뜨는 작은 설정 판(JS `placePrint`).
+   칸 이름 · 고를 단추만 두고 설명 글은 풍선이다. 인쇄 전용 문서를 싣는 숨은 틀은 크기 0 이다(`display: none` 이면 인쇄하지 못한다). */
+.sle-print-toggle svg { width: 13px; height: 13px; flex: none; }
+.sle button.sle-print-toggle[aria-expanded="true"] { background: var(--sle-accent); color: var(--sle-on-accent); border-color: var(--sle-accent); }
+.sle-print {
+  position: absolute; z-index: 5; top: 4px; max-width: min(380px, calc(100% - 16px)); max-height: calc(100% - 8px); box-sizing: border-box;
+  overflow: auto; overscroll-behavior: contain; padding: 6px 10px 10px; border: 1px solid var(--sle-border-strong); border-radius: 8px;
+  background: var(--sle-surface); color: var(--sle-text); box-shadow: 0 0 0 2px var(--sle-border); font-size: 0.8rem;
+}
+.sle-print[hidden] { display: none; }
+.sle-print:focus { outline: none; }
+.sle-print-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.sle button.sle-print-close { height: 23px; min-width: 23px; padding: 0 6px; font-size: 14px; }
+.sle-print-rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 6px 10px; }
+.sle-print-name { font-weight: 600; white-space: nowrap; }
+.sle-print-opts { display: flex; flex-wrap: wrap; gap: 4px; }
+.sle-print-opts button[aria-checked="true"] { background: var(--sle-accent); color: var(--sle-on-accent); border-color: var(--sle-accent); }
+.sle-print-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
+.sle-print-frame { position: fixed; right: 0; bottom: 0; width: 0; height: 0; border: 0; opacity: 0; pointer-events: none; }
 .sle button.sle-sheet-toggle[aria-pressed="true"] { background: var(--sle-accent); color: var(--sle-on-accent); border-color: var(--sle-accent); }
 .sle-sheet-toggle svg { width: 13px; height: 13px; flex: none; }
 .sle button.sle-sheet-toggle[hidden] { display: none; }

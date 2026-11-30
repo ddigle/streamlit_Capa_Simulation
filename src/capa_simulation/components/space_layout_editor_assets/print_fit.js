@@ -414,7 +414,7 @@ function printPlan(input) {
   for (const group of input.groups || []) {
     if (!inView(group)) continue
     const size = unitPt(groupPt)
-    const w = em(group.name, 700) * size + size * 0.9
+    const w = em(group.name, 800) * size + size * 0.9
     const h = size * 1.5
     const gap = size * 0.25
     const canvasH = input.canvasH ?? view.top + view.h

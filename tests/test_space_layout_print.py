@@ -1,0 +1,227 @@
+# Purpose: Space 층 보기 「레이아웃 인쇄」 의 자리 · 판 · 인쇄 문서 배선과 파이썬 재료를 본다.
+
+"""2026-12-01 요청 「Space 레이아웃만 인쇄」 첫 판(결정 보드 권장안을 임시 기본값으로 — 사용자 답
+대기). 맞추는 셈은 `tests/test_space_print_fit_js.py` 가 node 로 보고, 여기서는 그 셈을 화면에 잇는
+자리를 글로 붙든다 — 단추는 층 보기 도구 줄의 「전체 보기 · 고른 곳 보기」 곁(배치 편집 · FAB 에는
+없음), 판에는 칸 이름과 고를 단추만(설명은 풍선), 인쇄는 숨은 iframe 의 인쇄 전용 문서(새 창 · 파일
+내려받기 없음), 실패 · 빼고 찍은 설비명은 알림창. 파이썬 쪽은 늘 밝은 팔레트 · 어두운 → 밝은 색 표 ·
+제목 칸 낱말 · 알림 글이다. 실제 인쇄 창 · 종이 모습은 브라우저로 본다.
+
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from typing import Any
+
+import pytest
+
+from capa_simulation.components import space_layout, space_layout_editor
+from capa_simulation.components.space_layout import (
+    LEGEND_PRE_ARRIVAL,
+    LEGEND_UNCONFIRMED,
+    ColorChoice,
+    default_color_choice,
+    space_legend_entries,
+)
+from capa_simulation.design import theme, tokens
+
+ASSETS = space_layout_editor._ASSETS
+JS = (ASSETS / "editor.js").read_text(encoding="utf-8")
+HTML = (ASSETS / "editor.html").read_text(encoding="utf-8")
+CSS = (ASSETS / "editor.css").read_text(encoding="utf-8")
+PRINT_JS = (ASSETS / "print_fit.js").read_text(encoding="utf-8")
+
+
+def _section() -> str:
+    start = JS.index(
+        "// ---------------------------------------------------------------- 레이아웃 인쇄"
+    )
+    return JS[
+        start : JS.index(
+            "// ---------------------------------------------------------------- 화면 고정", start
+        )
+    ]
+
+
+# ------------------------------------------------------------------------------- 자리 · 판
+
+
+def test_the_button_sits_beside_the_view_buttons_in_the_floor_view_toolbar_only() -> None:
+    """대상 곁(UI-LAY-03) — 「전체 보기 · 고른 곳 보기」 묶음 바로 뒤. 배치 편집(저장 전 값) · FAB
+    에는 서지 않는다(`sle-view-only` · `sle-floor-only`). 머리 띠 「Print」 는 그대로다."""
+    zoom_end = HTML.index("</div>", HTML.index('class="sle-zoom-sel"'))
+    button = HTML.index('class="sle-print-toggle"')
+    assert zoom_end < button < HTML.index('class="sle-undo"')
+    host = HTML[HTML.rindex("<span", 0, button) : button]
+    assert "sle-floor-only" in host and "sle-view-only" in host
+    assert ">레이아웃 인쇄<" in HTML
+    assert 'aria-controls="sle-print"' in HTML
+
+
+def test_the_settings_panel_carries_field_names_and_choices_but_no_sentences() -> None:
+    """판에는 칸 이름 넷과 고를 단추 · 「인쇄」 만 — 하는 법은 풍선(title)과 Guide 다(UI-TXT-01 ·
+    02)."""
+    start = HTML.index('<section class="sle-print')
+    panel = HTML[start : HTML.index("</section>", start)]
+    fields = re.findall(r'data-field="(\w+)"', panel)
+    assert fields == ["paper", "minPt", "margin", "scope"]
+    visible = re.sub(r'title="[^"]*"|aria-label="[^"]*"', "", panel)
+    words = [text.strip() for text in re.findall(r">([^<>]+)<", visible) if text.strip()]
+    assert words == ["레이아웃 인쇄", "×", "용지", "최소 글자", "여백", "범위", "인쇄"]
+    assert all(len(word) <= 7 for word in words)
+    assert "[hidden] { display: none; }" in CSS[CSS.index(".sle-print[hidden]") :][:40]
+
+
+def test_choices_are_remembered_in_this_browser_only() -> None:
+    """고른 값은 이 브라우저(localStorage)에만 — 파이썬으로 보내지 않는다(React 결정 7 쪽)."""
+    section = _section()
+    assert "const PRINT_STORE_KEY = 'capa.space.print.v1'" in section
+    assert "printChoice(stored)" in section
+    assert "setStateValue(" not in section
+
+
+# ------------------------------------------------------------------------------- 인쇄 전용 문서
+
+
+def test_printing_uses_a_hidden_frame_document_not_a_new_window_or_a_file() -> None:
+    """인쇄 전용 문서는 숨은 iframe(그 문서만의 @page — 앱 전역 인쇄 여백과 안 부딪힘)이고 그 창의
+    인쇄를 부른다. 새 창(팝업 막힘) · 파일 내려받기 단추는 없다(설비 화면 내려받기 = 관리자와
+    부딪히지 않게)."""
+    section = _section()
+    assert "document.createElement('iframe')" in section
+    assert "frame.srcdoc = doc" in section
+    assert "win.print()" in section
+    assert "printPageCss(plan.sheet)" in section
+    for banned in ("window.open(", "download", "createObjectURL", "parentWindow.print"):
+        assert banned not in section, banned
+    frame = CSS[CSS.index(".sle-print-frame {") :]
+    frame = frame[: frame.index("}")]
+    assert "width: 0" in frame and "height: 0" in frame and "display: none" not in frame
+
+
+def test_names_come_from_the_material_and_screen_text_is_dropped() -> None:
+    """화면 그림을 떠서 쓰되 글자는 모두 걷고(작아서 안 만들어진 이름이 소리 없이 빠지지 않게)
+    이름표는 도면 재료와 순수 셈에서 다시 쓴다 — 설비명 · Main 설비명 · 영역 · 기둥 · 그 밖 요소
+    이름표."""
+    section = _section()
+    drawing = section[section.index("function printDrawing(") :]
+    assert "'text', 'title']" in drawing
+    for source in ("plan.units", "plan.groups", "plan.zones", "plan.columns", "printCaptions("):
+        assert source in drawing, source
+    assert "printMaterial()" in section and "S.items.values()" in section
+
+
+def test_failures_and_left_out_names_reach_the_alarm_only_when_there_is_something() -> None:
+    """빠진 설비명 · 인쇄 실패만 `printNote` 를 한 번 보낸다(보내면 앱이 한 번 돈다 — UI-NTF-02 ·
+    03)."""
+    section = _section()
+    assert section.count("setTriggerValue('printNote'") == 1
+    assert "if (failed || hidden) sendPrintNote(" in section
+    assert "sendPrintNote({ failed: true })" in section
+
+
+def test_the_dark_theme_still_prints_light() -> None:
+    """인쇄 문서는 밝은 팔레트 변수(`print.palette`)와 색 바꾸기 표(`print.recolor`)로 칠한다."""
+    section = _section()
+    assert "PRINT.palette" in section and "PRINT.recolor" in section
+    assert "printRecolor(" in section
+
+
+def test_the_pure_fit_file_is_registered_ahead_of_the_editor() -> None:
+    joined = space_layout_editor._EDITOR_JS
+    assert PRINT_JS in joined
+    assert joined.index("const PRINT_SETTINGS") < joined.index("export default function")
+
+
+# ------------------------------------------------------------------------------- 파이썬 재료
+
+
+def test_the_print_payload_is_light_whatever_the_theme() -> None:
+    with theme.pinned_mode("light"):
+        light = space_layout_editor._palette()
+    with theme.pinned_mode("dark"):
+        payload = space_layout_editor._print_payload(
+            ("C1", "2F"), "설비 시나리오 · 운영 · r3", True
+        )
+    assert payload["palette"] == light
+    assert payload["assumption"] is True
+    words = payload["words"]
+    assert words["title"] == "C1 2F 레이아웃"
+    assert words["scenario"] == "설비 시나리오 · 운영 · r3"
+    for key in ("asOf", "printed", "scale", "page", "prefix", "assumption"):
+        assert words[key] == space_layout_editor.PRINT_WORDS[key]
+    assert "{date}" in words["asOf"] and "{mm}" in words["scale"] and "{n}" in words["page"]
+
+
+def test_the_recolor_table_maps_dark_group_colours_and_is_empty_in_light() -> None:
+    with theme.pinned_mode("light"):
+        assert space_layout_editor.print_recolor() == {}
+    with theme.pinned_mode("dark"):
+        table = space_layout_editor.print_recolor()
+    dark_default = tokens.palette_value("dark", "SPACE_UNIT_DEFAULT_FILL").upper()
+    light_default = tokens.palette_value("light", "SPACE_UNIT_DEFAULT_FILL").upper()
+    if dark_default != light_default:
+        assert table[dark_default] == light_default
+    assert all(re.fullmatch(r"#[0-9A-F]{6}", key) for key in table)
+    assert all(re.fullmatch(r"#[0-9A-F]{6}", value) for value in table.values())
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        ({"hidden": 3, "minPt": 7}, "C1 2F 레이아웃 인쇄 · 7pt 로 들어가지 않은 설비명 3개를 빼고"),
+        ({"failed": True}, "C1 2F 레이아웃 인쇄 · 인쇄 문서를 만들지 못했습니다"),
+        ({"hidden": 0}, None),
+        ({"hidden": True}, None),
+        ({}, None),
+    ],
+)
+def test_the_note_text_says_what_happened(payload: Mapping[str, Any], expected: str | None) -> None:
+    text = space_layout_editor.print_note_text(("C1", "2F"), payload)
+    if expected is None:
+        assert text is None
+    else:
+        assert text is not None and text.startswith(expected)
+
+
+def test_a_note_from_an_old_drawing_is_dropped(monkeypatch: pytest.MonkeyPatch) -> None:
+    got: list[Mapping[str, Any]] = []
+
+    class _Slot:
+        def __init__(self, key: str, kind: object) -> None:
+            self.key = key
+
+        def peek(self) -> object:
+            return {"printNote": stored[self.key]}
+
+    stored = {"now": {"epoch": "e2", "hidden": 2}, "old": {"epoch": "e1", "hidden": 2}}
+    monkeypatch.setattr(space_layout_editor, "SessionSlot", _Slot)
+    space_layout_editor._dispatch_print_note("now", "e2", got.append)
+    space_layout_editor._dispatch_print_note("old", "e2", got.append)
+    space_layout_editor._dispatch_print_note("now", "e2", None)
+    assert got == [{"epoch": "e2", "hidden": 2}]
+
+
+def test_legend_entries_carry_the_print_swatch_material() -> None:
+    """범례 칸은 화면 견본(`css`)과 함께 인쇄 견본 재료(`look` · `fill`)를 싣고, 편집기로 가는 길이
+    둘을 남긴다."""
+    with theme.pinned_mode("light"):
+        choice: ColorChoice = default_color_choice()
+        counts = {LEGEND_PRE_ARRIVAL: 2, LEGEND_UNCONFIRMED: 1, space_layout.LEGEND_DEFAULT: 5}
+        entries = space_legend_entries(counts, choice=choice)
+    looks = {entry["label"].split(" ")[0]: entry["look"] for entry in entries}
+    assert looks["반입"] == "pre" and looks["미확인"] == "flag" and looks["그"] == "fill"
+    default = next(entry for entry in entries if entry["look"] == "fill")
+    assert re.fullmatch(r"#[0-9A-Fa-f]{6}", default["fill"])
+    cleaned = space_layout_editor._clean_legend({"entries": entries, "asOf": ""})
+    assert cleaned is not None
+    assert [entry.get("look") for entry in cleaned["entries"]] == [
+        entry["look"] for entry in entries
+    ]
+    assert all("fill" in entry for entry in cleaned["entries"] if entry["look"] == "fill")
+    junk = space_layout_editor._clean_legend(
+        {"entries": [{"label": "x", "css": "", "inner": "", "look": 3, "fill": "red"}]}
+    )
+    assert junk is not None and junk["entries"] == [{"label": "x", "css": "", "inner": ""}]

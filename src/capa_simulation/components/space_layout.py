@@ -478,6 +478,16 @@ def _fill_swatch(fill: str) -> str:
     )
 
 
+# 테 · 덧표시 칸의 인쇄 견본 모양(편집기 `printSwatch` 가 읽는 이름).
+_MARK_LOOKS: Final = {
+    LEGEND_PRE_ARRIVAL: "pre",
+    LEGEND_EXIT_PLANNED: "exit",
+    LEGEND_STOPPED: "stopped",
+    LEGEND_OFFLINE: "offline",
+    LEGEND_UNCONFIRMED: "flag",
+}
+
+
 def _mark_swatches() -> dict[str, tuple[str, str]]:
     """테·덧표시 칸의 견본(꼴, 안 글자). 도면의 테·빗금·표식과 같은 색이다."""
     box = f"{_SWATCH}width:14px;height:10px;border-radius:2px;"
@@ -535,23 +545,33 @@ def space_legend_entries(
     켰는데 계획을 못 읽은 회차는 상자가 모두 기본 회색이고 도면이 지연·보관 면을 칠하지 않는다(결정
     D12·R5). 그 회차에 「지연 1대」 견본을 세우면 도면에서 찾을 수 없는 빨강이 된다.
     """
-    fill_entries = [(style.label, _fill_swatch(style.fill), "") for style in choice.checked()]
+    fill_entries = [(style.label, style.fill) for style in choice.checked()]
     fill_entries += [
-        (LEGEND_DEFAULT, _fill_swatch(tokens.SPACE_UNIT_DEFAULT_FILL), ""),
-        (LEGEND_STORAGE, _fill_swatch(tokens.SPACE_UNIT_STORAGE_FILL), ""),
-        (LEGEND_DELAY, _fill_swatch(tokens.SPACE_UNIT_DELAY_FILL), ""),
+        (LEGEND_DEFAULT, tokens.SPACE_UNIT_DEFAULT_FILL),
+        (LEGEND_STORAGE, tokens.SPACE_UNIT_STORAGE_FILL),
+        (LEGEND_DELAY, tokens.SPACE_UNIT_DELAY_FILL),
     ]
-    entries = fill_entries if fills else []
+    entries = [_fill_entry(label, fill) for label, fill in fill_entries] if fills else []
     if counts is not None:
-        marks = [(label, swatch, inner) for label, (swatch, inner) in _mark_swatches().items()]
-        entries = [entry for entry in entries + marks if counts.get(entry[0], 0) > 0]
+        entries = [
+            entry for entry in entries + _mark_entries() if counts.get(entry["label"], 0) > 0
+        ]
+        for entry in entries:
+            entry["label"] = f"{entry['label']} {format_unit_count(counts[entry['label']])}대"
+    return entries
+
+
+def _fill_entry(label: str, fill: str) -> dict[str, str]:
+    """면 칸 하나 — 화면 견본 꼴(`css`)과 인쇄 제목 칸 견본 재료(`look` 「fill」 · `fill` 색)."""
+    return {"label": label, "css": _fill_swatch(fill), "inner": "", "look": "fill", "fill": fill}
+
+
+def _mark_entries() -> list[dict[str, str]]:
+    """테 · 덧표시 칸(반입 전 · 반출/이설 예정 · 정지 중 · 운영 비가동 · 미확인) — 인쇄 제목 칸은
+    `look` 으로 같은 뜻의 모양을 다시 그린다(편집기 `printSwatch`)."""
     return [
-        {
-            "label": label if counts is None else f"{label} {format_unit_count(counts[label])}대",
-            "css": swatch,
-            "inner": inner,
-        }
-        for label, swatch, inner in entries
+        {"label": label, "css": swatch, "inner": inner, "look": _MARK_LOOKS[label], "fill": ""}
+        for label, (swatch, inner) in _mark_swatches().items()
     ]
 
 
@@ -607,11 +627,7 @@ def shortening_legend_entries(
     켰을 때만 선다. 채우기 칸(그룹·그 밖·보관·지연)은 싣지 않는다 — 켠 동안 도면은 지연·보관 면을
     칠하지 않는다(결정 D12 — 풍선 글로만)."""
     entries = [
-        {
-            "label": f"{BUCKET_LABELS[bucket]} {counts[bucket]}대",
-            "css": _fill_swatch(tokens.SPACE_SHORT_FILLS[bucket]),
-            "inner": "",
-        }
+        _fill_entry(f"{BUCKET_LABELS[bucket]} {counts[bucket]}대", tokens.SPACE_SHORT_FILLS[bucket])
         for bucket in BUCKETS
         if counts.get(bucket, 0) > 0
     ]
@@ -633,15 +649,10 @@ def shortening_legend_entries(
                 "inner": "",
             }
         )
-    for label, (swatch, inner) in _mark_swatches().items():
+    for entry in _mark_entries():
+        label = entry["label"]
         if mark_counts.get(label, 0) > 0:
-            entries.append(
-                {
-                    "label": f"{label} {format_unit_count(mark_counts[label])}대",
-                    "css": swatch,
-                    "inner": inner,
-                }
-            )
+            entries.append({**entry, "label": f"{label} {format_unit_count(mark_counts[label])}대"})
     return entries
 
 
