@@ -7517,8 +7517,9 @@ export default function (component) {
   host.onkeydown = (event) => {
     // 칸의 Enter 는 초점을 뺀다(`input.blur()`) — 칸을 고친 뒤의 Esc 가 창에 닿아야 한다.
     if (event.key === 'Enter') keepKeysInSheet()
-    // 단축키 판은 Esc 가 먼저 닫는다(고른 것 · 붓은 그대로).
+    // 단축키 판 · 레이아웃 인쇄 판은 Esc 가 먼저 닫는다(고른 것 · 붓은 그대로) — 마우스로 연 판은 초점이 판 밖(단추)에 있다.
     if (event.key === 'Escape' && keysOpen()) { event.preventDefault(); setKeysOpen(false, true); return }
+    if (event.key === 'Escape' && printOpen()) { event.preventDefault(); setPrintOpen(false, true); return }
     // 떠 있는 풍선도 Esc 가 먼저 걷는다 — 초점을 옮기지 않고 가린 자리를 볼 수 있어야 한다.
     if (event.key === 'Escape' && S.tipFor && !tipBox.hidden) { event.preventDefault(); hideTip(); return }
     if (VIEW) {
@@ -9829,8 +9830,9 @@ export default function (component) {
     sheetBox.onkeydown = (event) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        // 단축키 판이 열려 있으면 판이 먼저다(도구 줄에서 Tab 으로 창에 들어온 때) — 편집기 몸의 차례와 같다.
+        // 단축키 판 · 레이아웃 인쇄 판이 열려 있으면 판이 먼저다(도구 줄에서 Tab 으로 창에 들어온 때) — 편집기 몸의 차례와 같다.
         if (keysOpen()) setKeysOpen(false, true)
+        else if (printOpen()) setPrintOpen(false, true)
         else escapeSheet(true)
       } else if (sheetEditUndoKey(VIEW, { ctrl: event.ctrlKey, meta: event.metaKey, key: event.key, tag: event.target && event.target.tagName })) {
         event.preventDefault()

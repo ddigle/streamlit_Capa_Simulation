@@ -717,8 +717,12 @@ def test_escape_closes_the_window_from_anywhere_in_the_editor() -> None:
     assert "escapeSheet(true)" in inside
     assert "closeSheet()" not in inside
     assert inside.index("escapeSheet(true)") < inside.index("event.stopPropagation()")
-    # 단축키 판은 창 안 초점에서도 창보다 먼저다.
-    assert "if (keysOpen()) setKeysOpen(false, true)\n        else escapeSheet(true)" in inside
+    # 단축키 판 · 레이아웃 인쇄 판은 창 안 초점에서도 창보다 먼저다.
+    assert (
+        "if (keysOpen()) setKeysOpen(false, true)\n"
+        "        else if (printOpen()) setPrintOpen(false, true)\n"
+        "        else escapeSheet(true)"
+    ) in inside
 
 
 def test_a_press_on_a_spot_that_takes_no_focus_keeps_the_keys_in_the_editor() -> None:
