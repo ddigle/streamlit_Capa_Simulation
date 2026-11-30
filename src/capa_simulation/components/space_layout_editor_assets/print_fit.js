@@ -268,6 +268,20 @@ function printPickView(list, canvas, pad = PRINT_SETTINGS.pickPad) {
   return { x: x0, top: canvas.h - y1, w: x1 - x0, h: y1 - y0 }
 }
 
+// 한 축에서 가운데 value · 길이 extent 인 이름표를 범위 [low, low + span] 안으로 민 가운데 — 범위보다 길면 범위 가운데(남는 몫은
+// 양쪽으로 나간다).
+function printInside(value, low, span, extent) {
+  return span >= extent ? Math.min(Math.max(value, low + extent / 2), low + span - extent / 2) : low + span / 2
+}
+
+// 요소 이름표(「출입문」 같은 — 화면 자리 규칙대로 선 글) 자리를 찍을 범위 bounds {x, top, w, h} 안으로 — 글 가운데 줄 y, 글 폭 w ·
+// 높이 h(칸), 기준 anchor(start · middle · end)는 그대로이고 그만큼 옮긴다(기둥 이름과 같은 밀기 `printInside`). {x, y}.
+function printCaptionInside(caption, w, h, bounds) {
+  const left = caption.anchor === 'start' ? caption.x : caption.anchor === 'end' ? caption.x - w : caption.x - w / 2
+  const cx = printInside(left + w / 2, bounds.x, bounds.w, w)
+  return { x: caption.x + (cx - (left + w / 2)), y: printInside(caption.y, bounds.top, bounds.h, h) }
+}
+
 // 기둥 이름 자리 — 기둥 가운데에 서고, 다른 이름(설비명 · Main 설비명 · 영역 이름표 · 앞서 놓은 기둥 이름)과 겹치면 둘레 넷(위 ·
 // 오른쪽 · 아래 · 왼쪽) 가운데 덜 겹치는 곳으로 비킨다(같으면 그 차례, 가운데가 가장 덜 겹치면 그대로). 자리마다 찍을 범위 bounds
 // {x, top, w, h} 안으로 밀어 넣는다 — 종이 끝에서 잘려 안 보이는 이름이 없게(캔버스 가장자리 기둥은 가운데여도 안쪽으로 든다). columns 는
@@ -275,8 +289,6 @@ function printPickView(list, canvas, pad = PRINT_SETTINGS.pickPad) {
 // overlap, outside}] — x · y 는 이름표 가운데.
 function printColumnSpots(columns, blockers, size, bounds = null) {
   const room = bounds ? { x: bounds.x, y: bounds.top, w: bounds.w, h: bounds.h } : null
-  // 범위 밖으로 나가는 자리는 범위 안으로 밀어 넣는다(기둥 곁에 남는다). 이름표가 범위보다 크면 남는 몫이 `outside` 다.
-  const inside = (value, low, span, extent) => (span >= extent ? Math.min(Math.max(value, low + extent / 2), low + span - extent / 2) : low + span / 2)
   const placed = []
   const out = []
   for (const column of columns) {
@@ -293,8 +305,9 @@ function printColumnSpots(columns, blockers, size, bounds = null) {
     ]
     let best = null
     for (const [spot, rawX, rawY] of spots) {
-      const x = room ? inside(rawX, room.x, room.w, box.w) : rawX
-      const y = room ? inside(rawY, room.y, room.h, box.h) : rawY
+      // 범위 밖으로 나가는 자리는 범위 안으로 밀어 넣는다(기둥 곁에 남는다). 이름표가 범위보다 크면 남는 몫이 `outside` 다.
+      const x = room ? printInside(rawX, room.x, room.w, box.w) : rawX
+      const y = room ? printInside(rawY, room.y, room.h, box.h) : rawY
       const rect = { x: x - box.w / 2, y: y - box.h / 2, w: box.w, h: box.h }
       let overlap = 0
       for (const other of blockers) overlap += printOverlap(rect, other)

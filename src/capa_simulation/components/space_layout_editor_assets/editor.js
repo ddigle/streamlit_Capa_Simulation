@@ -8480,9 +8480,14 @@ export default function (component) {
     if (!view || !(view.w > 0) || !(view.h > 0)) return null
     return printPlan({ ...material, view, canvasH: H(), settings: choice, title: printTitle(), em })
   }
-  // 요소 이름표(기둥 · 영역 밖) — 화면의 자리 규칙(`drawMark`)을 따르되 글자는 종이 pt(최소 글자 이상)다. [{text, x, y, size, anchor, ink}].
+  // 요소 이름표(기둥 · 영역 밖) — 화면의 자리 규칙(`drawMark`)을 따르되 글자는 종이 pt(최소 글자 이상)다. 선 자리가 찍을 범위 밖으로
+  // 나가면(도면 끝 「출입문」 — 여백 0 이면 종이 밖) 기둥 이름처럼 안으로 민다(순수 셈 `printCaptionInside`, 글 폭은 굵은 글 — `.sle-mark-text`
+  // 700). [{text, x, y, size, anchor, ink}].
   function printCaptions(view, mpu, minPt, em) {
     const out = []
+    const put = (caption) => {
+      out.push({ ...caption, ...printCaptionInside(caption, em(caption.text, 700) * caption.size, caption.size * 1.2, view) })
+    }
     const units = (pt) => (pt * PRINT_PT_MM) / mpu
     const ptOf = (size) => (size * mpu) / PRINT_PT_MM
     for (const item of S.items.values()) {
@@ -8499,17 +8504,17 @@ export default function (component) {
       if (item.kind === 'text') {
         const value = item.label || '글자'
         const auto = ptOf(Math.min(lh * 0.7, (lw * 0.95) / Math.max(em(value, 700), 1e-9)))
-        out.push({ text: value, x: cx, y: cy, size: units(chosen(auto)), anchor: 'middle', ink })
+        put({ text: value, x: cx, y: cy, size: units(chosen(auto)), anchor: 'middle', ink })
       } else if (item.kind === 'bay') {
         const flip = lookValue(item.look, 'bay', 'flip') === true
         const geo = bayShape(lw, lh, lookValue(item.look, 'bay', 'head'))
         const number = bayCaption(item)
         const auto = ptOf(bayAutoSize(geo, rot, em(number, 700)))
         const spot = placeLocal(geo.text.x, geo.text.y, lw, lh, rot, flip)
-        out.push({ text: number, x: cx + spot.x, y: cy + spot.y, size: units(chosen(auto)), anchor: 'middle', ink })
+        put({ text: number, x: cx + spot.x, y: cy + spot.y, size: units(chosen(auto)), anchor: 'middle', ink })
       } else if (item.kind === 'shape' && item.label) {
         const auto = ptOf(Math.min(item.h * 0.45, (item.w * 0.9) / Math.max(em(item.label, 700), 1e-9)))
-        out.push({ text: item.label, x: cx, y: cy, size: units(chosen(auto)), anchor: 'middle', ink })
+        put({ text: item.label, x: cx, y: cy, size: units(chosen(auto)), anchor: 'middle', ink })
       } else if (item.label && (item.kind === 'shutter' || item.kind === 'door' || item.kind === 'arrow' || item.kind === 'footprints')) {
         const fs = units(chosen(printMarkPt(item.fontSize, minPt)))
         const gap = fs * 0.4
@@ -8521,7 +8526,7 @@ export default function (component) {
           right: [item.x + item.w + gap, cy, 'start'],
           left: [item.x - gap, cy, 'end'],
         }[side]
-        out.push({ text: item.label, x: spot[0], y: spot[1], size: fs, anchor: spot[2], ink })
+        put({ text: item.label, x: spot[0], y: spot[1], size: fs, anchor: spot[2], ink })
       }
     }
     return out
