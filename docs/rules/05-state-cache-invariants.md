@@ -158,7 +158,7 @@
     `global_process_group*`)에 저장하고 원본 `공정` 값은 데이터·저장·왕복 CSV 어디에서도 바꾸지 않는다. 둘 다
     계산 입력이 아니라 `content_token` 을 재발급하지 않고 계산 캐시(`build_home_simulation_cache_key`)에 넣지 않는다.
     표시명은 프로필 버전 정수를 HOME Figure 캐시 키 원소로 넣어 버전이 바뀔 때만 Figure 를 무효화한다. 공정 그룹은 HOME
-    공정 필터 그룹 단추가 초안만 바꾸는 데 써 어느 그림 키에도 없다 — 적용한 공정 목록이 `included_processes` 로 든다.
+    그룹 단추(팝업 · 라인 분류)가 공정을 고를 때만 써 그림 키에 없다 — 적용한 공정 목록이 `included_processes` 로 든다.
 15. **키 방침.** 계산 캐시 래퍼(`simulation_cache`)의 키는 그 함수의 실제 입력 전부(내용 지문·범위·날짜·선택값)를
     싣고 코드 상수(사용기준 규칙 `COUNTED_USAGE_BASIS`·분류 표 등)는 싣지 않는다 — 상수는 배포로 프로세스가 새로
     뜰 때 캐시와 함께 바뀐다. 부르는 쪽이 같은 표의 내용 지문을 이미 냈으면 넘겨도 된다(설비 래퍼의 `equipment_digest` —

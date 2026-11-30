@@ -1055,8 +1055,8 @@
     조건 칩, 2026-10-26 E2E r3). 밝은 테마는 흰 글자 그대로다. 잠긴 multiselect 는 콤보상자 뿌리(`stMultiSelect`
     바로 아래 칸)에 `data-disabled` 가 서고 칩이 흐린 바탕·흐린 글자라 고르지 않는다.
   - 테마 토큰이라 `app.py` 가 `theme.begin_run()` 뒤·부트스트랩 앞에서 매 회차 보낸다(`tests/test_accent_button_style.py`·
-    `tests/test_app_navigation.py`). HOME 칠한 주요 Case 칩의 같은 색 규칙(`home_main_case_chips.chip_style`)은 칩 모양
-    규칙과 함께 그대로 둔다.
+    `tests/test_app_navigation.py`). HOME 칠한 주요 Case 칩 · 라인 분류 단추의 같은 색 규칙
+    (`home_main_case_chips.pill_field_rules`)은 모양 규칙과 함께 둔다.
 - `src/capa_simulation/deploy_stamp.py` — 사내 적용 기록(`.deploy/applied.json`)의 배포 번호 읽기. 앱 카드와 감사 기동이 같이
   쓰고, 그 번호를 붙인 앱 판(`deployed_app_version` — `settings.app_version`, 「1.0.<stamp>」 · 기록이 없으면 「1.0」)은 앱 카드 첫 줄 ·
   버킷 세대 포인터(`object_sync_engine` 의 `app_version`) · 도구 감사 줄(`audit/tool` 의 `ver`)이 같이 쓴다. 감사 기동은 `capa_server.py` 가 Streamlit 런타임 **전에** 부르므로 이 모듈은 `components` 를 import 하지 않는다 —
@@ -1421,7 +1421,7 @@
   - 축은 하나다 — 표·차트·스크롤 폭이 같은 라벨 목록을 본다. 월 칸 표기 `YY.MM` 은 `month_label` 한 벌이다.
     `leading_past_column_count` 는 과거 구간의 연속된 앞머리만 센다(`build_past_month_labels` 와 함께 면색·스크롤 근거).
 
-- `src/capa_simulation/components/home_preference.py` — HOME `LOB 표시 조건` 카드(맨 위는 부르는 쪽이 넘긴 주요 Case 칩)·
+- `src/capa_simulation/components/home_preference.py` — HOME `LOB 표시 조건` 카드(맨 위는 부르는 쪽이 넘긴 주요 Case 칩 · 라인 분류 줄)·
   `Capa LOB 현황` 제목 줄과 「HOME 설정」 팝업의 Preference 편집기 여덟을 그려 공용 프로필에 저장한다. 편집기는 팝업의 앞 네
   탭에 쓰는 묶음대로 선다(`render_home_preference(tabs=)` — 2026-11-04 사용자 검수 home-u01): `비교 · 주요 Case` 는 「비교
   시나리오」 · 「주요 Case」(`home_main_cases`) 나란히(`CASES_COLUMN_WEIGHTS`), `판정 기준` 은 확보율 판정 기준, `선행 · 보정` 은
