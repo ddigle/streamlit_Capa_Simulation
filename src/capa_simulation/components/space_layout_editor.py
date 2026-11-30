@@ -139,17 +139,23 @@ _SHEET_CHECK_SEEN: Final = SessionSlot(SHEET_CHECK_SEEN_KEY, dict)
 DATE_PANEL_SLOT = "<!-- capa-date-panel -->"
 # 등록 글 머리에 떠나기 신호 조각(`grid_shared.leave_js` — `joinLeaving` · `leavingNow` ·
 # `settleLeaving`)을 잇는다 — 창 칸 확인을 묶는 동안 화면을 떠나는 누름이 남은 칸을 곧바로
-# 보내게 한다.
+# 보내게 한다. 레이아웃 인쇄의 맞추는 셈(`print_fit.js` — DOM 없는 순수 함수, node 시험)도 편집기
+# 앞에 잇는다.
+_EDITOR_JS: Final = (
+    grid_shared.leave_js()
+    + "\n"
+    + DATE_PANEL_MOUNT_JS
+    + (_ASSETS / "print_fit.js").read_text(encoding="utf-8")
+    + "\n"
+    + (_ASSETS / "editor.js").read_text(encoding="utf-8")
+)
 _EDITOR = st.components.v2.component(
     "capa_space_layout_editor",
     html=(_ASSETS / "editor.html")
     .read_text(encoding="utf-8")
     .replace(DATE_PANEL_SLOT, DATE_PANEL_HTML),
     css=DATE_PANEL_CSS + (_ASSETS / "editor.css").read_text(encoding="utf-8"),
-    js=grid_shared.leave_js()
-    + "\n"
-    + DATE_PANEL_MOUNT_JS
-    + (_ASSETS / "editor.js").read_text(encoding="utf-8"),
+    js=_EDITOR_JS,
 )
 
 
