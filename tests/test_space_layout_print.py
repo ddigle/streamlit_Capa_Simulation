@@ -84,6 +84,33 @@ def test_the_settings_panel_carries_field_names_and_choices_but_no_sentences() -
     assert "[hidden] { display: none; }" in CSS[CSS.index(".sle-print[hidden]") :][:40]
 
 
+def test_esc_closes_the_panel_first_wherever_the_focus_is() -> None:
+    """마우스로 연 판은 초점이 판 밖(단추)에 남는다 — 편집기 몸의 Esc 도 단축키 판처럼 판을 먼저
+    닫고 고른 것 풀기 · 풍선 걷기로 넘어가지 않는다. 「호기 정보」 창 안(도구 줄에서 Tab 으로 들어온
+    때)의 Esc 도 창보다 판이 먼저다. 판 안 초점의 Esc 는 판이 받는다."""
+    keydown = JS[JS.index("  host.onkeydown = (event) => {") :]
+    line = (
+        "if (event.key === 'Escape' && printOpen()) "
+        "{ event.preventDefault(); setPrintOpen(false, true); return }"
+    )
+    closes = keydown.index(line)
+    assert keydown.index("if (event.key === 'Escape' && keysOpen())") < closes
+    assert closes < keydown.index("if (event.key === 'Escape' && S.tipFor && !tipBox.hidden)")
+    assert closes < keydown.index("if (VIEW) {")
+    inside = JS[
+        JS.index("    sheetBox.onkeydown = (event) => {") : JS.index("    // 펼침 밖을 누르면")
+    ]
+    assert (
+        "if (keysOpen()) setKeysOpen(false, true)\n"
+        "        else if (printOpen()) setPrintOpen(false, true)\n"
+        "        else escapeSheet(true)"
+    ) in inside
+    section = _section()
+    assert "if (event.key === 'Escape') { event.preventDefault(); setPrintOpen(false, true) }" in (
+        section
+    )
+
+
 def test_unmounting_drops_the_outside_press_listener_and_the_print_frame() -> None:
     """판 밖 누르기는 문서에서 한 번만 듣고(`S.onPrintPointer`) 내릴 때 떼며, 남은 인쇄 틀도
     걷는다."""
