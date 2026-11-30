@@ -48,6 +48,8 @@ const run = {
   title: ([words, values, entries]) => printTitleCells(words, values, entries),
   pick: ([list, canvas, base, edge, cap]) => printPickView(list, canvas, base, edge, cap),
   caption: ([caption, w, h, bounds]) => printCaptionInside(caption, w, h, bounds),
+  groupSpot: ([group, pill, gap, labels, fixed, bounds, clear]) =>
+    printGroupSpot(group, pill, gap, labels, fixed, bounds, clear),
   splitAt: ([view, need, sheet, margin, band]) => printSplit(view, need, sheet, margin, band),
   planBand: (body) => {
     const plan = printPlan({ ...body, em })
@@ -637,6 +639,35 @@ def test_a_pill_with_room_above_stays_centred_above_and_one_with_no_room_steps_o
     (side,) = _run({"plan": [{**body, "units": mods + walls}]})["plan"][0]["groups"]
     assert side["overlap"] <= 1e-9
     assert side["x"] + side["w"] / 2 <= 40 + 1e-9 or side["x"] - side["w"] / 2 >= 46 - 1e-9
+
+
+def test_a_moved_unit_name_does_not_land_on_an_earlier_pill() -> None:
+    """설비명 비키기(`printGroupSpot` 의 비키는 갈래)는 비킨 설비명이 앞서 놓은 알약 · 표지(`fixed`)에
+    닿거나 비키고도 새 알약과 겹치는 자리를 쓰지 않고 다음 갈래로 간다 — 앞선 알약의 겹침 0 이
+    뒤 묶음 때문에 깨지지 않게. 위 줄 설비명 L 은 제 상자 안 위로 비킬 틈이 넉넉한데 그 위에 앞서
+    놓은 알약 A 가 있다. 묶음 위 띠는 L 과 묶음 안 모듈 이름 M 사이가 좁아 L 을 위로 비켜야 선다."""
+    group = {"x": 0, "top": 10, "w": 6, "h": 2}
+    pill = {"w": 6, "h": 1}
+    labels = [
+        {"x": 0, "y": 8.2, "w": 6, "h": 1, "up": 2.7, "down": 0.5},
+        {"x": 0, "y": 10.2, "w": 6, "h": 1.6, "up": 0.2, "down": 0.2},
+    ]
+    earlier = {"x": 0, "y": 7.0, "w": 6, "h": 0.9}
+    bounds = {"x": -50, "top": -50, "w": 200, "h": 200}
+    free, guarded = _run(
+        {
+            "groupSpot": [
+                [group, pill, 0.25, labels, [], bounds, 0.2],
+                [group, pill, 0.25, labels, [earlier], bounds, 0.2],
+            ]
+        }
+    )["groupSpot"]
+    # 앞선 알약이 없으면 L 을 위로 비켜 묶음 위에 선다.
+    assert free["y"] + 0.5 <= 10 and free["overlap"] == 0
+    assert free["moves"] == [{"index": 0, "dy": pytest.approx(-0.65)}]
+    # 있으면 L 을 비키지 않고 묶음 아래 빈 자리에 선다.
+    assert guarded["moves"] == [] and guarded["overlap"] == 0
+    assert guarded["y"] - 0.5 >= 12
 
 
 @pytest.mark.parametrize(
