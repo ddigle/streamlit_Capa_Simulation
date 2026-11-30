@@ -3610,8 +3610,13 @@ def test_the_process_groups_are_read_only_in_the_opening_run_and_reuse_the_draft
         if isinstance(node, ast.Call) and ast.unparse(node.func) == "st.button"
     )
     line_keywords = {keyword.arg: ast.unparse(keyword.value) for keyword in line_class.keywords}
-    assert line_keywords["on_click"] == "on_apply"
+    # 단추 콜백은 기준값을 적고 지우는 얇은 껍질이고 적용은 넘겨받은 `on_apply` 한 길이다.
+    assert line_keywords["on_click"] == "None if on_apply is None else _press_line_class"
+    assert line_keywords["args"].startswith("(on_apply, ")
     assert "PROCESS_GROUPS.index(process_group)" in line_keywords["key"]
+    pressing = ast.unparse(functions["_press_line_class"])
+    assert "on_apply(chosen, options)" in pressing
+    assert "session_state" not in pressing
     wired = sorted(
         (
             node
@@ -3634,6 +3639,9 @@ def test_the_process_groups_are_read_only_in_the_opening_run_and_reuse_the_draft
 LINE_CLASS_LABEL = "라인 분류"
 LINE_CLASS_BUTTON_PREFIX = "home_line_class_group_"
 LINE_CLASS_STOPPED_HELP = "계산이 멈춰 적용할 수 없습니다 — Alarm 의 오류를 먼저 고칩니다."
+# 「라인 분류」 기준값 세션 칸 — 처음 그룹을 누른 순간의 판정 대상(이 세션 전용).
+LINE_CLASS_BASE_KEY = "home_line_class_base"
+PROCESS_DIALOG_OPEN_KEY = "dashboard_bottleneck_process_dialog_open"
 MAIN_CASE_CHIP_KEYS = (
     "home_main_case_chip_official",
     "home_main_case_chip_case1",
@@ -3667,9 +3675,7 @@ def _sidebar_widget_keys(app: AppTest) -> list[str]:
     return keys
 
 
-def test_the_line_class_row_applies_one_process_group_at_once_and_a_second_press_brings_back_all(
-    tmp_path: Path,
-) -> None:
+def test_the_line_class_row_applies_one_process_group_at_once(tmp_path: Path) -> None:
     """사이드바 「LOB 표시 조건」 카드의 주요 Case 칩 바로 밑에 「라인 분류」 줄이 선다(2026-12-01
     사용자 요청) — 대응이 있는 그룹만 그룹 목록 차례로, 대응이 0행이면 줄째 없다. 이번 선택지에 그
     그룹 공정이 없으면 팝업처럼 잠그고 같은 까닭 풍선이다(UI-INP-07). 켜진 단추에는 풍선이 없다.
@@ -3677,7 +3683,8 @@ def test_the_line_class_row_applies_one_process_group_at_once_and_a_second_press
     누르면 팝업을 거치지 않고 곧바로 그 그룹 공정(선택지 차례)만 판정 대상이 된다 — 공용 공정
     보내기까지 팝업 「선택 공정 적용」 과 같고, 누른 회차가 곧 새 판정 대상으로 그린 회차다(콜백).
     적용된 판정 대상이 그 그룹 공정과 같으면 그 단추가 칠해지고(primary), 칠한 단추를 다시 누르면
-    전체 공정이다(공용 공정 거름도 지운다). 팝업 안 그룹 단추는 그대로 초안만 바꾼다."""
+    처음 누르기 전 판정 대상(기준값)이다 — 모두 끈 판정 대상에서 눌렀으면 기준값이 비어 전체
+    공정이다(공용 공정 거름도 지운다). 팝업 안 그룹 단추는 그대로 초안만 바꾼다."""
     from capa_simulation import shared_process
     from capa_simulation.components.home_rendering import HOME_DRAWN_CONDITIONS_KEY
     from capa_simulation.persistence.cache import clear_global_process_group_cache
@@ -3753,10 +3760,12 @@ def test_the_line_class_row_applies_one_process_group_at_once_and_a_second_press
         f"2 / {len(options)} 공정"
     )
     assert [state[1] for state in _line_class_states(app)] == ["primary", "secondary", "secondary"]
+    assert app.session_state[LINE_CLASS_BASE_KEY] == []
 
     app.button(key=front_key).click().run()
     assert not app.exception, [item.message for item in app.exception]
     assert app.session_state[PROCESS_SELECTION_KEY] == options
+    assert LINE_CLASS_BASE_KEY not in app.session_state
     assert list(app.session_state[shared_process._VALUES_KEY]) == []
     assert app.session_state[HOME_DRAWN_CONDITIONS_KEY].included_processes == tuple(options)
     assert app.button(key="dashboard_bottleneck_process_dialog_open").label == (
@@ -3786,8 +3795,8 @@ def test_the_line_class_paints_by_the_applied_set_and_keeps_processes_outside_th
     하나라도 더 켜져 있으면 칠하지 않는다.
 
     누르면 팝업 「선택 공정 적용」 처럼 이번 기간에 보이지 않는 공정은 그대로 둔다(켜진 것은 켜진
-    채 리비전 프리셋에 실린다) — 칠한 단추를 다시 눌러 전체로 돌아갈 때도 같다. 공용 공정 값에는
-    이번 선택지 안 것만 간다."""
+    채 리비전 프리셋에 실린다) — 칠한 단추를 다시 눌러 기준값(누르기 전 판정 대상 가운데 이번 선택지
+    안 것)으로 돌아갈 때도 같다. 공용 공정 값에는 이번 선택지 안 것만 간다."""
     from capa_simulation import shared_process
     from capa_simulation.persistence.cache import clear_global_process_group_cache
     from capa_simulation.services.process_group import PROCESS_GROUPS
@@ -3818,8 +3827,115 @@ def test_the_line_class_paints_by_the_applied_set_and_keeps_processes_outside_th
 
     app.button(key=front_key).click().run()
     assert not app.exception, [item.message for item in app.exception]
-    assert app.session_state[PROCESS_SELECTION_KEY] == [*options, hidden_on]
-    assert list(app.session_state[shared_process._VALUES_KEY]) == []
+    before = [process for process in options if process in set(options[:3])]
+    assert app.session_state[PROCESS_SELECTION_KEY] == [*before, hidden_on]
+    shared = [] if before == options else before
+    assert list(app.session_state[shared_process._VALUES_KEY]) == shared
+    clear_global_process_group_cache()
+
+
+def _narrowed_line_class_app(tmp_path: Path, name: str) -> tuple[AppTest, list[str], list[str]]:
+    """그룹 둘(FRONT · PKG — 공정 하나씩)을 나누고 판정 대상을 마지막 공정 하나 뺀 것으로 좁힌
+    HOME(공식버전 자동 갱신이 끈 공정을 뺀 「n / N 공정」 꼴). 돌려주는 것은 앱 · 선택지 · 좁힌
+    판정 대상이다 — 좁힌 것은 어느 그룹과도, 전체와도 다르다."""
+    database = tmp_path / name
+    app = _run(database)
+    options = list(app.session_state[PROCESS_SELECTION_KEY])
+    assert len(options) >= 3
+    _save_process_groups(database, [(options[0], "FRONT"), (options[1], "PKG")])
+    narrowed = options[:-1]
+    app.session_state[PROCESS_SELECTION_KEY] = narrowed
+    app.run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.button(key=PROCESS_DIALOG_OPEN_KEY).label == f"{len(narrowed)} / {len(options)} 공정"
+    assert [state[1] for state in _line_class_states(app)] == ["secondary", "secondary"]
+    return app, options, narrowed
+
+
+def _line_class_key(group: str) -> str:
+    from capa_simulation.services.process_group import PROCESS_GROUPS
+
+    return f"{LINE_CLASS_BUTTON_PREFIX}{PROCESS_GROUPS.index(group)}"
+
+
+def test_a_second_press_goes_back_to_the_selection_before_the_first_line_class_press(
+    tmp_path: Path,
+) -> None:
+    """칠한 「라인 분류」 단추를 다시 누르면 전체가 아니라 처음 그룹을 누르기 직전 판정 대상으로
+    돌아간다 — 공정 몇을 끈 「n / N 공정」 에서 그룹을 눌렀다 다시 누르면 정확히 그 n 개다(공용 공정
+    값도 그 n 개). 칠한 채 다른 그룹으로 옮겨도 기준값은 처음 것 그대로라 옮긴 단추를 다시 눌러도
+    처음 판정 대상이다. 기준값은 다시 누르면 지워지는 이 세션의 칸이다."""
+    from capa_simulation import shared_process
+    from capa_simulation.persistence.cache import clear_global_process_group_cache
+
+    app, options, narrowed = _narrowed_line_class_app(tmp_path, "line_class_back.duckdb")
+    app.button(key=_line_class_key("FRONT")).click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state[PROCESS_SELECTION_KEY] == [options[0]]
+    assert app.session_state[LINE_CLASS_BASE_KEY] == narrowed
+    assert [state[1] for state in _line_class_states(app)] == ["primary", "secondary"]
+
+    app.button(key=_line_class_key("FRONT")).click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state[PROCESS_SELECTION_KEY] == narrowed
+    assert list(app.session_state[shared_process._VALUES_KEY]) == narrowed
+    assert app.button(key=PROCESS_DIALOG_OPEN_KEY).label == f"{len(narrowed)} / {len(options)} 공정"
+    assert LINE_CLASS_BASE_KEY not in app.session_state
+    assert [state[1] for state in _line_class_states(app)] == ["secondary", "secondary"]
+
+    # FRONT → PKG → PKG 다시 누름 — 처음 기준값이다.
+    app.button(key=_line_class_key("FRONT")).click().run()
+    app.button(key=_line_class_key("PKG")).click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state[PROCESS_SELECTION_KEY] == [options[1]]
+    assert app.session_state[LINE_CLASS_BASE_KEY] == narrowed
+    assert [state[1] for state in _line_class_states(app)] == ["secondary", "primary"]
+    app.button(key=_line_class_key("PKG")).click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state[PROCESS_SELECTION_KEY] == narrowed
+    assert LINE_CLASS_BASE_KEY not in app.session_state
+    clear_global_process_group_cache()
+
+
+def test_a_popup_apply_forgets_the_line_class_base_and_an_empty_overlap_brings_back_all(
+    tmp_path: Path,
+) -> None:
+    """팝업 「선택 공정 적용」 으로 그룹과 다른 판정 대상을 적용하면 칠한 단추가 없는 회차라
+    기준값을 지운다 — 그 뒤 그룹을 눌렀다 다시 누르면 팝업으로 적용한 판정 대상이지 낡은 기준값이
+    아니다.
+
+    칠한 단추가 남은 채 기준값 공정이 이번 선택지에서 모두 사라지면(시나리오 · 조회기간이 바뀐 꼴)
+    다시 누름은 전체 공정이다."""
+    from capa_simulation.persistence.cache import clear_global_process_group_cache
+
+    app, options, narrowed = _narrowed_line_class_app(tmp_path, "line_class_forget.duckdb")
+    app.button(key=_line_class_key("FRONT")).click().run()
+    assert app.session_state[LINE_CLASS_BASE_KEY] == narrowed
+
+    other = options[1:]
+    app.button(key=PROCESS_DIALOG_OPEN_KEY).click().run()
+    app.button(key="dashboard_bottleneck_process_all_on").click().run()
+    app.button(key=f"home_bn_process_tile_{options[0]}").click().run()
+    app.button(key="dashboard_bottleneck_process_apply").click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state[PROCESS_SELECTION_KEY] == other
+    assert [state[1] for state in _line_class_states(app)] == ["secondary", "secondary"]
+    assert LINE_CLASS_BASE_KEY not in app.session_state
+
+    app.button(key=_line_class_key("PKG")).click().run()
+    assert app.session_state[LINE_CLASS_BASE_KEY] == other
+    app.button(key=_line_class_key("PKG")).click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state[PROCESS_SELECTION_KEY] == other
+
+    app.button(key=_line_class_key("FRONT")).click().run()
+    app.session_state[LINE_CLASS_BASE_KEY] = ["DEMO_GONE_PROCESS"]
+    app.run()
+    assert [state[1] for state in _line_class_states(app)] == ["primary", "secondary"]
+    app.button(key=_line_class_key("FRONT")).click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state[PROCESS_SELECTION_KEY] == options
+    assert LINE_CLASS_BASE_KEY not in app.session_state
     clear_global_process_group_cache()
 
 
