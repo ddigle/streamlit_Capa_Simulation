@@ -3692,10 +3692,13 @@ export default function (component) {
     applyView()
   }
   // 상자 box 가 화면에 맞는 배율로(cap 까지 — 처음 MAX_ZOOM) 그 가운데를 보인다. 셈은 「고른 곳」 인쇄 범위와 같은 순수 셈
-  // `printFocusView`(둘레 3칸 · 화면 맞춤까지 — 맞춘 자리라 `applyView` 의 맞춤은 그대로 둔다)다.
+  // `printFocusView`(둘레 3칸 · 화면 맞춤까지 — 맞춘 자리라 `applyView` 의 맞춤은 그대로 둔다)다. 서랍 몫(`trayReserve` — 보이는 폭에
+  // 비례)은 옮긴 뒤 배율로 재야 하므로 배율을 먼저 정한다(배율은 서랍 몫과 상관없다).
   function zoomToBox(box, cap = MAX_ZOOM) {
-    const view = printFocusView(box, baseBox(), { w: W(), h: H() }, margin(), Math.min(cap, MAX_ZOOM), trayReserve())
-    S.view.z = view.z
+    const canvas = { w: W(), h: H() }
+    const limit = Math.min(cap, MAX_ZOOM)
+    S.view.z = printFocusView(box, baseBox(), canvas, margin(), limit).z
+    const view = printFocusView(box, baseBox(), canvas, margin(), limit, trayReserve())
     S.view.x = view.x
     S.view.top = view.top
     applyView()
