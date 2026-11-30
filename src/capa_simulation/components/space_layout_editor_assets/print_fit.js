@@ -256,16 +256,43 @@ function printWindows(view, split, sheet, margin, band) {
   return out
 }
 
-// 「고른 곳」 범위(칸, 위가 0) — 고른 호기(묶음째) [{x, y, w, h}](y 는 아래가 0 인 도면 좌표)의 바깥 상자 + pad(「고른 곳 보기」 와
-// 같은 둘레), 캔버스 {w, h} 안으로 자른다. 고른 것이 없거나 범위가 비면 null.
-function printPickView(list, canvas, pad = PRINT_SETTINGS.pickPad) {
+// 「고른 곳 보기」 화면 범위 — 고른 것의 바깥 상자 box {minX, minY, maxR, maxT}(아래가 0 인 도면 좌표)에 둘레 `pickPad` 를 둔 상자가
+// 전체 보기 상자 base {w, h}(편집기 `baseBox` — 영역 + 여백을 무대 비율로 넓힌 것)에 맞는 배율 z(1 ~ 확대 상한 cap)로 그 가운데를
+// 보이고, 영역 canvas {w, h} 둘레 여백 edge 밖으로 나가지 않게 옮긴다(오른쪽은 reserve 만큼 더 — 좁은 편집 서랍, 편집기 `clampView`
+// 와 같은 맞춤). 편집기 「고른 곳 보기」 · 목록 줄 찾아가기가 이 셈으로 화면을 옮기고 「고른 곳」 인쇄 범위(`printPickView`)도 이
+// 셈이다. {z, x, top, w, h}(칸, 위가 0).
+function printFocusView(box, base, canvas, edge, cap, reserve = 0) {
+  const pad = PRINT_SETTINGS.pickPad
+  const clampTo = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi))
+  const z = clampTo(Math.min(base.w / (box.maxR - box.minX + pad * 2), base.h / (box.maxT - box.minY + pad * 2)), 1, cap)
+  const w = base.w / z
+  const h = base.h / z
+  const rawX = (box.minX + box.maxR) / 2 - w / 2
+  const rawTop = canvas.h - (box.minY + box.maxT) / 2 - h / 2
+  const center = (canvas.w - w) / 2
+  const x = w >= canvas.w + edge * 2 ? clampTo(rawX, center, center + reserve) : clampTo(rawX, -edge, canvas.w + edge + reserve - w)
+  const top = h >= canvas.h + edge * 2 ? (canvas.h - h) / 2 : clampTo(rawTop, -edge, canvas.h + edge - h)
+  return { z, x, top, w, h }
+}
+
+// 「고른 곳」 인쇄 범위(칸, 위가 0) — 고른 호기(묶음째) [{x, y, w, h}](y 는 아래가 0 인 도면 좌표)의 「고른 곳 보기」 화면 범위
+// (`printFocusView` — 전체 보기 상자 base · 여백 edge · 확대 상한 cap 을 화면과 같게 받는다)를 캔버스 canvas {w, h} 안으로 자른 것.
+// 범위 끝에 걸린 곁 호기는 범위 안 몫에 이름을 쓴다(`printPlan`). 고른 것이 없거나 범위가 비면 null.
+function printPickView(list, canvas, base, edge, cap) {
   if (!list.length) return null
-  const x0 = Math.max(0, Math.min(...list.map((m) => m.x)) - pad)
-  const x1 = Math.min(canvas.w, Math.max(...list.map((m) => m.x + m.w)) + pad)
-  const y0 = Math.max(0, Math.min(...list.map((m) => m.y)) - pad)
-  const y1 = Math.min(canvas.h, Math.max(...list.map((m) => m.y + m.h)) + pad)
-  if (!(x1 > x0) || !(y1 > y0)) return null
-  return { x: x0, top: canvas.h - y1, w: x1 - x0, h: y1 - y0 }
+  const box = {
+    minX: Math.min(...list.map((m) => m.x)),
+    minY: Math.min(...list.map((m) => m.y)),
+    maxR: Math.max(...list.map((m) => m.x + m.w)),
+    maxT: Math.max(...list.map((m) => m.y + m.h)),
+  }
+  const view = printFocusView(box, base, canvas, edge, cap)
+  const x0 = Math.max(0, view.x)
+  const x1 = Math.min(canvas.w, view.x + view.w)
+  const t0 = Math.max(0, view.top)
+  const t1 = Math.min(canvas.h, view.top + view.h)
+  if (!(x1 > x0) || !(t1 > t0)) return null
+  return { x: x0, top: t0, w: x1 - x0, h: t1 - t0 }
 }
 
 // 한 축에서 가운데 value · 길이 extent 인 이름표를 범위 [low, low + span] 안으로 민 가운데 — 범위보다 길면 범위 가운데(남는 몫은
@@ -331,7 +358,8 @@ function printWords(template, values) {
   return String(template || '').replace(/\{(\w+)\}/g, (whole, key) => (Object.hasOwn(values, key) ? String(values[key]) : whole))
 }
 
-// 띠 높이를 잴 때 1칸 자리에 넣는 가장 넓은 값 — 「고른 곳」 도 둘레 3칸이라 1칸은 100mm 를 넘지 않는다.
+// 띠 높이를 잴 때 1칸 자리에 넣는 가장 넓은 값 — 「고른 곳」 도 전체 보기의 확대 상한(8배) 범위보다 좁지 않아 층이 30칸보다 좁지
+// 않으면 1칸은 100mm 를 넘지 않는다.
 const PRINT_WIDEST = Object.freeze({ mm: '00.00' })
 
 // 종이에 싣지 않는 화면 표지의 범례 칸 모양(`look`) — 「필요 단축」 배지의 임박 테는 배지째 종이에 싣지 않는다.
@@ -466,7 +494,8 @@ function printRecolor(value, map) {
 //   em(text, weight)
 // }
 // 돌려줌: {sheet {w, h, landscape, id}, view, margin, mpu, cols, rows, pages [{index, col, row, window, map}], band {height, top,
-// text, mini} (`printBandRoom` — 쪽마다 `printBandPage` 가 놓는다), units [{id, lines, pt, x, y}], hidden [id], prefix, groups [{key,
+// text, mini} (`printBandRoom` — 쪽마다 `printBandPage` 가 놓는다), units [{id, lines, pt, x, y}], hidden [id](빠진 설비명 — 알림),
+// cut [id](범위 끝에 걸려 범위 안 몫에 이름이 안 드는 곁 호기 — 범위가 자른 것이라 알리지 않는다), prefix, groups [{key,
 // name, pt, x, y, w, h}], zones [{id, label, pt, x, y, w, h}], columns [{id, label, pt, x, y, w, h, spot, overlap, outside}], badges
 // {id: printBadge}}.
 function printPlan(input) {
@@ -477,6 +506,9 @@ function printPlan(input) {
   const margin = set.margin
   const minPt = set.minPt
   const inView = (box) => box.x < view.x + view.w && view.x < box.x + box.w && box.top < view.top + view.h && view.top < box.top + box.h
+  // 범위 안에 온전히 든 상자(「고른 곳」 범위 끝에 걸린 곁 호기가 아닌 것).
+  const whole = (box) => box.x >= view.x - 1e-9 && box.x + box.w <= view.x + view.w + 1e-9
+    && box.top >= view.top - 1e-9 && box.top + box.h <= view.top + view.h + 1e-9
   const units = (input.units || []).filter(inView)
   // 공통 앞글자는 모듈 칸이 아닌 설비명에서 찾는다. 모듈 칸 끝 글자는 묶음마다 — 범위 · 기준일과 상관없이 묶음 모듈 이름 전부로
   // 낸다(「고른 곳」 에 모듈 하나만 걸려도 끝 글자가 이름 전체가 되지 않게). 묶음 이름 목록이 없으면 범위 안 모듈로.
@@ -510,11 +542,13 @@ function printPlan(input) {
   const tiled = [portrait, wide].map((sheetOf) => ({ sheet: sheetOf, band: roomOf(sheetOf, true) }))
   const reserveMm = (unit) => (unit.flag || unit.offline ? PRINT_SETTINGS.badgeMm : 0)
   // 한 장 → 모자라면 여러 장. 쪽 수 상한으로도 닿지 못하는 호기(가장 작은 상자 하나)는 쪽 수를 정하지 않는다 — 그 호기만 숨김
-  // 수로 알리고 나머지가 서는 가장 적은 쪽을 고른다(상자 하나 때문에 층 전체가 상한 쪽 수가 되지 않게).
+  // 수로 알리고 나머지가 서는 가장 적은 쪽을 고른다(상자 하나 때문에 층 전체가 상한 쪽 수가 되지 않게). 범위 끝에 걸린 곁 호기도
+  // 쪽 수를 정하지 않는다(범위 안 몫에 들면 쓴다).
   const fit = printFitMpu(view, sheet.w, sheet.h, margin, bandRoom.height)
   const reach = Math.max(...tiled.map((option) => printSplit(view, Infinity, option.sheet, margin, option.band.height).mpu))
   let need = 0
   for (const unit of units) {
+    if (!whole(unit)) continue
     const options = tries.get(unit.id)
     const own = Math.min(...options.map((option) => printNeedMpu(unit, reserveMm(unit), option.lines, minPt, em)))
     if (own <= reach + 1e-9) need = Math.max(need, own)
@@ -546,25 +580,35 @@ function printPlan(input) {
   // 설비명.
   const placed = []
   const hidden = []
+  const cut = []
   const badges = {}
   let prefixUsed = false
   for (const unit of units) {
     const badge = printBadge(unit, mpu)
     if (badge) badges[unit.id] = badge
     const reserve = badge ? badge.reserve : 0
-    const room = { w: unit.w, h: Math.max(unit.h - reserve, 0) }
+    // 이름 자리 — 상자 안 표지 몫 아래. 범위 끝에 걸린 곁 호기는 그 가운데 범위 안 몫이다(범위 밖은 자른다 — 이름이 잘리지 않게).
+    let spot = { x: unit.x, top: unit.top + reserve, w: unit.w, h: Math.max(unit.h - reserve, 0) }
+    const cutBy = !whole(unit)
+    if (cutBy) {
+      const x0 = Math.max(spot.x, view.x)
+      const t0 = Math.max(spot.top, view.top)
+      const w = Math.max(Math.min(spot.x + spot.w, view.x + view.w) - x0, 0)
+      spot = { x: x0, top: t0, w, h: Math.max(Math.min(spot.top + spot.h, view.top + view.h) - t0, 0) }
+    }
+    const room = { w: spot.w, h: spot.h }
     let chosen = null
     for (const option of tries.get(unit.id)) {
       const pt = printLabelPt(room, option.lines, mpu, em, PRINT_SETTINGS.unitMaxPt)
       if (pt >= minPt - 1e-9) { chosen = { ...option, pt }; break }
     }
-    if (!chosen) { hidden.push(unit.id); continue }
+    if (!chosen) { (cutBy ? cut : hidden).push(unit.id); continue }
     if (chosen.kind === 'prefix') prefixUsed = true
     const size = unitPt(chosen.pt)
     const wide = Math.max(...chosen.lines.map((line) => em(line, 600))) * size
     const tall = chosen.lines.length * size * PRINT_SETTINGS.lineGap
-    const cx = unit.x + unit.w / 2
-    const cy = unit.top + reserve + room.h / 2
+    const cx = spot.x + spot.w / 2
+    const cy = spot.top + spot.h / 2
     placed.push({ id: unit.id, lines: chosen.lines, pt: chosen.pt, x: cx, y: cy, box: { x: cx - wide / 2, y: cy - tall / 2, w: wide, h: tall } })
   }
   // Main 설비명 — 묶음 범위 위(캔버스 위 끝을 넘으면 아래, 그것도 넘으면 안쪽 위 띠)에 흰 알약으로 한 번.
@@ -622,6 +666,7 @@ function printPlan(input) {
     },
     units: placed.map(({ box, ...rest }) => rest),
     hidden,
+    cut,
     prefix: prefixUsed ? prefix : '',
     groups,
     zones,

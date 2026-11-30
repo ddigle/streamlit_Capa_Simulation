@@ -752,7 +752,10 @@ def test_a_list_row_zooms_to_three_hundred_percent_and_the_pick_view_stays_at_mo
     assert "  const MAX_ZOOM = 8\n" in JS and "  const LIST_ROW_ZOOM = 3\n" in JS
     fit = JS[JS.index("  function zoomToBox(") : JS.index("  function panBy(")]
     assert "function zoomToBox(box, cap = MAX_ZOOM) {" in fit
-    assert "1, Math.min(cap, MAX_ZOOM))" in fit
+    assert (
+        "printFocusView(box, baseBox(), { w: W(), h: H() }, margin(), Math.min(cap, MAX_ZOOM)"
+        in fit
+    )
     go = JS[
         JS.index("  function goToUnit(id) {") : JS.index("    if (item && isUnit(item) && !VIEW")
     ]
