@@ -193,7 +193,11 @@ def test_the_recolor_table_maps_dark_group_colours_and_is_empty_in_light() -> No
 @pytest.mark.parametrize(
     ("payload", "expected"),
     [
-        ({"hidden": 3, "minPt": 7}, "C1 2F 레이아웃 인쇄 · 7pt 로 들어가지 않은 설비명 3개를 빼고"),
+        (
+            {"hidden": 3, "minPt": 7},
+            "C1 2F 레이아웃 인쇄 · 최소 글자로 들어가지 않은 설비명 3개를 빼고 "
+            "찍었습니다(최소 7pt)",
+        ),
         ({"failed": True}, "C1 2F 레이아웃 인쇄 · 인쇄 문서를 만들지 못했습니다"),
         ({"hidden": 0}, None),
         ({"hidden": True}, None),
@@ -309,9 +313,9 @@ def test_the_floor_view_carries_the_print_material_and_left_out_names_reach_the_
     app.run()
     assert not app.exception, [item.message for item in app.exception]
     notes = [note.value.replace("\\", "") for note in flashed(app, "info")]
-    assert any("C1 1F 레이아웃 인쇄 · 7pt 로 들어가지 않은 설비명 2개" in note for note in notes), (
-        notes
-    )
+    assert any(
+        "C1 1F 레이아웃 인쇄 · 최소 글자로 들어가지 않은 설비명 2개" in note for note in notes
+    ), notes
 
     for stale in ({"hidden": 5, "minPt": 7, "epoch": "old"}, {"hidden": 0}):
         app.session_state[NOTE_KEY] = stale

@@ -336,12 +336,12 @@ def print_note_text(floor: FloorKey, payload: Mapping[str, Any]) -> str | None:
     if isinstance(hidden, int) and not isinstance(hidden, bool) and hidden > 0:
         min_pt = payload.get("minPt")
         size = (
-            f"{min_pt}pt"
+            f"(최소 {min_pt}pt)"
             if isinstance(min_pt, (int, float)) and not isinstance(min_pt, bool)
-            else "최소 글자"
+            else ""
         )
         return (
-            f"{where} · {size} 로 들어가지 않은 설비명 {hidden}개를 빼고 찍었습니다 — "
+            f"{where} · 최소 글자로 들어가지 않은 설비명 {hidden}개를 빼고 찍었습니다{size} — "
             "큰 용지 · 작은 최소 글자 · 「고른 곳」 으로 다시 찍습니다"
         )
     return None
