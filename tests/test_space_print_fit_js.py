@@ -1132,6 +1132,41 @@ def test_units_cut_by_the_pick_range_write_their_names_in_the_part_inside() -> N
     assert (plan["cols"], plan["rows"]) == (1, 1)
 
 
+def test_a_unit_over_the_canvas_edge_on_the_whole_floor_is_counted_as_left_out() -> None:
+    """층 전체 범위는 캔버스 그대로라 끝에 걸린 호기(받은 자료가 캔버스 밖까지 놓인 때 — 편집기는 받은
+    좌표를 캔버스로 자르지 않는다)는 고른 범위가 자른 것이 아니다 — 캔버스 안 몫에 이름이 안 들면
+    `cut` 이 아니라 빠진 설비명(`hidden` — 알림창)으로 센다. 이름이 들면 캔버스 안 몫에 쓴다."""
+    units = [
+        {
+            "id": uid,
+            "name": f"DEMO-PBD-{uid}",
+            "x": x,
+            "top": 8,
+            "w": 6,
+            "h": 4,
+            "group": None,
+            "flag": False,
+            "offline": False,
+        }
+        for uid, x in [("051", 8), ("052", 17), ("053", 19.8)]
+    ]
+    body = {
+        "view": {"x": 0, "top": 0, "w": 20, "h": 20},
+        "units": units,
+        "groups": [],
+        "columns": [],
+        "zones": [],
+        "settings": {"paper": "A4", "scope": "floor"},
+        "band": [],
+    }
+    plan = _run({"plan": [body]})["plan"][0]
+    boxes = dict(zip([label["id"] for label in plan["units"]], _name_boxes(plan), strict=True))
+    assert set(boxes) == {"051", "052"}
+    assert boxes["052"]["x"] >= 17 - 1e-9 and boxes["052"]["x"] + boxes["052"]["w"] <= 20 + 1e-9
+    assert plan["hidden"] == ["053"]
+    assert plan["cut"] == []
+
+
 _FOCUS_DECLS = (
     "const MAX_ZOOM = ",
     "const VIEW_MARGIN = ",

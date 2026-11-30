@@ -655,9 +655,9 @@ function printRecolor(value, map) {
 // }
 // 돌려줌: {sheet {w, h, landscape, id}, view, margin, mpu, cols, rows, pages [{index, col, row, window, map}], band {height, top,
 // text, mini} (`printBandRoom` — 쪽마다 `printBandPage` 가 놓는다), units [{id, lines, pt, x, y}], hidden [id](빠진 설비명 — 알림),
-// cut [id](범위 끝에 걸려 범위 안 몫에 이름이 안 드는 곁 호기 — 범위가 자른 것이라 알리지 않는다), prefix, groups [{key,
-// name, pt, x, y, w, h, overlap}], zones [{id, label, pt, x, y, w, h, spot, overlap}](x · y 는 왼쪽 위), columns [{id, label, pt, x, y,
-// w, h, spot, overlap, outside}], badges {id: printBadge}}.
+// cut [id](「고른 곳」 범위 끝에 걸려 범위 안 몫에 이름이 안 드는 곁 호기 — 고른 범위가 자른 것이라 알리지 않는다. 층 전체는
+// 캔버스 끝에 걸린 호기도 hidden), prefix, groups [{key, name, pt, x, y, w, h, overlap}], zones [{id, label, pt, x, y, w, h, spot,
+// overlap}](x · y 는 왼쪽 위), columns [{id, label, pt, x, y, w, h, spot, overlap, outside}], badges {id: printBadge}}.
 function printPlan(input) {
   const set = printChoice(input.settings)
   const em = input.em
@@ -762,7 +762,8 @@ function printPlan(input) {
       const pt = printLabelPt(room, option.lines, mpu, em, PRINT_SETTINGS.unitMaxPt)
       if (pt >= minPt - 1e-9) { chosen = { ...option, pt }; break }
     }
-    if (!chosen) { (cutBy ? cut : hidden).push(unit.id); continue }
+    // 층 전체 범위는 캔버스 그대로라 거기 걸린 호기(받은 좌표가 캔버스 밖까지)는 고른 범위가 자른 것이 아니다 — 빠진 설비명으로 알린다.
+    if (!chosen) { (cutBy && set.scope === 'pick' ? cut : hidden).push(unit.id); continue }
     if (chosen.kind === 'prefix') prefixUsed = true
     const size = unitPt(chosen.pt)
     const wide = Math.max(...chosen.lines.map((line) => em(line, 600))) * size
