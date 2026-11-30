@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import pytest
 from js_runner import run_js_json
 
 from capa_simulation.components import space_layout_editor
@@ -40,7 +41,15 @@ const run = {
   words: ([template, values]) => printWords(template, values),
   markPt: ([size, minPt]) => printMarkPt(size, minPt),
   css: (sheet) => printPageCss(sheet),
-  columns: ([columns, blockers, size]) => printColumnSpots(columns, blockers, () => size),
+  columns: ([columns, blockers, size, bounds]) =>
+    printColumnSpots(columns, blockers, () => size, bounds || null),
+  tries: ([name, prefix, tail]) => printLabelTries(name, prefix, tail, em),
+  pick: ([list, canvas]) => printPickView(list, canvas),
+  splitAt: ([view, need, sheet, margin, band]) => printSplit(view, need, sheet, margin, band),
+  planBand: (body) => {
+    const plan = printPlan({ ...body, em })
+    return { plan, pages: plan.pages.map((page) => printBandPage(plan, body.band, page, em)) }
+  },
 }
 for (const [key, list] of Object.entries(input)) out[key] = list.map((value) => run[key](value))
 process.stdout.write(JSON.stringify(out))
@@ -142,12 +151,22 @@ def test_stored_choices_outside_the_table_fall_back_to_the_defaults() -> None:
 def test_the_orientation_follows_the_drawing_shape() -> None:
     wide = {"x": 0, "top": 0, "w": 160, "h": 100}
     tall = {"x": 0, "top": 0, "w": 60, "h": 120}
-    out = _run({"orient": [[wide, "A3", 5, 14], [tall, "A3", 5, 14], [wide, "A4", 0, 14]]})[
-        "orient"
-    ]
+    square = {"x": 0, "top": 0, "w": 100, "h": 100}
+    out = _run(
+        {
+            "orient": [
+                [wide, "A3", 5, 14],
+                [tall, "A3", 5, 14],
+                [wide, "A4", 0, 14],
+                [square, "A3", 0, 0],
+            ]
+        }
+    )["orient"]
     assert out[0] == {"w": 420, "h": 297, "landscape": True}
     assert out[1] == {"w": 297, "h": 420, "landscape": False}
     assert out[2]["landscape"] is True
+    # 두 방향의 1칸이 같으면 넓적한(정사각 포함) 범위는 가로다.
+    assert out[3]["landscape"] is True
 
 
 def test_one_cell_in_mm_fills_one_direction_inside_the_margin_and_the_title_strip() -> None:
@@ -237,15 +256,30 @@ def test_a4_drops_the_common_prefix_before_splitting_into_sheets() -> None:
 def test_without_a_prefix_a4_splits_into_the_fewest_sheets_that_keep_every_name() -> None:
     tags = ("LGR-", "PBD-", "MNT-", "DCC-", "WBD-")
     plan = _plan(_grid_units(20, 16, prefix="", tags=tags), paper="A4", minPt=8)
-    pages = plan["cols"] * plan["rows"]
-    assert 1 < pages <= 9
-    assert len(plan["pages"]) == pages
+    # 넓적한 범위라도 세로 용지 두 장(1칸 약 2.44mm)이 가로 용지 넉 장보다 적다 — 나누기는 두 방향을
+    # 모두 본다.
+    assert (plan["cols"], plan["rows"]) == (2, 1)
+    assert plan["sheet"]["landscape"] is False
+    assert len(plan["pages"]) == 2
     assert plan["hidden"] == []
     assert all(label["pt"] >= 8 for label in plan["units"])
-    # 쪽마다 겹쳐 덮는다 — 첫 쪽과 끝 쪽이 범위 양 끝에 닿는다.
+    # 쪽마다 겹쳐 덮는다 — 첫 쪽과 끝 쪽이 범위 양 끝에 닿고, 이웃 쪽은 이어 붙일 겹침(10mm) 이상
+    # 겹친다.
     first, last = plan["pages"][0]["window"], plan["pages"][-1]["window"]
     assert first["x"] == 0 and first["top"] == 0
     assert abs(last["x"] + last["w"] - 160) < 1e-6 and abs(last["top"] + last["h"] - 100) < 1e-6
+    overlap_mm = (first["x"] + first["w"] - last["x"]) * plan["mpu"]
+    assert overlap_mm >= 10 - 1e-6
+
+
+def test_the_split_takes_the_fewest_sheets_that_reach_the_need() -> None:
+    """한 변 200mm 용지에 100 × 100칸(여백 · 제목 칸 0, 겹침 10mm) — 쪽 수 상한 안에서 need 에
+    닿는 가장 적은 쪽, 아무것도 못 닿으면 1칸이 가장 큰 나눔."""
+    view = {"x": 0, "top": 0, "w": 100, "h": 100}
+    sheet = {"w": 200, "h": 200}
+    out = _run({"splitAt": [[view, need, sheet, 0, 0] for need in (1.5, 3.0, 4.0, 6.0)]})["splitAt"]
+    picked = [(cut["cols"], cut["rows"], round(cut["mpu"], 6)) for cut in out]
+    assert picked == [(1, 1, 2.0), (2, 2, 3.9), (3, 3, 5.8), (3, 3, 5.8)]
 
 
 def test_names_that_never_fit_are_counted_as_hidden_instead_of_dropped_silently() -> None:
@@ -415,6 +449,8 @@ def test_column_and_zone_labels_come_from_the_material_not_from_the_screen() -> 
         "band": [],
     }
     plan = _run({"plan": [body]})["plan"][0]
+    # 칸이 없어도 제목 칸은 최소 높이다.
+    assert plan["band"]["height"] == 14
     assert [column["label"] for column in plan["columns"]] == ["A-01"]
     assert all(column["pt"] >= 8 for column in plan["columns"])
     (zone,) = plan["zones"]
@@ -440,6 +476,289 @@ def test_the_pick_scope_only_weighs_units_inside_the_range() -> None:
     assert (plan["cols"], plan["rows"]) == (1, 1)
     assert all(label["id"] != "far" for label in plan["units"])
     assert plan["mpu"] > 5
+    # 높이로 1칸이 정해진 쪽은 도면을 여백 안 폭의 가운데에 둔다.
+    page = plan["pages"][0]
+    assert plan["sheet"]["landscape"] is True
+    assert page["map"]["w"] < 287 - 1e-6
+    assert abs(page["map"]["left"] - (5 + (287 - page["map"]["w"]) / 2)) < 1e-6
+
+
+def test_the_label_tries_go_one_line_then_two_lines_then_drop_the_prefix() -> None:
+    """설비명이 시도할 꼴은 한 줄 → 두 줄 → 공통 앞글자 뗀 한 줄 → 뗀 두 줄 차례다(결정 보드 B3
+    권장안 — 임시 기본값). 모듈 칸은 끝 글자 한 줄만이다."""
+    out = _run(
+        {
+            "tries": [
+                ["DEMO-LGR-001", "DEMO-", ""],
+                ["DEMO-LGR-001", "", ""],
+                ["OTHER-01", "DEMO-", ""],
+                ["DEMO-PBD-001A", "DEMO-", "A"],
+            ]
+        }
+    )["tries"]
+    assert out[0] == [
+        {"kind": "one", "lines": ["DEMO-LGR-001"]},
+        {"kind": "two", "lines": ["DEMO-", "LGR-001"]},
+        {"kind": "prefix", "lines": ["LGR-001"]},
+        {"kind": "prefix", "lines": ["LGR-", "001"]},
+    ]
+    assert [t["kind"] for t in out[1]] == ["one", "two"]
+    assert [t["kind"] for t in out[2]] == ["one", "two"]
+    assert out[3] == [{"kind": "module", "lines": ["A"]}]
+
+
+def test_a_flagged_unit_weighs_its_badge_when_choosing_the_sheets() -> None:
+    """「!」 · 운영 비가동 표지 자리(이름을 그만큼 내림)도 쪽 수를 정할 때 함께 본다 — 납작한 상자의
+    표지 단 호기는 표지 몫 때문에 한 장에 안 들어가면 여러 장으로 가고, 빠지지 않는다. 같은 상자에
+    표지가 없으면 한 장이다."""
+    unit = {
+        "id": "u1",
+        "name": "LGR-01",
+        "x": 10,
+        "top": 10,
+        "w": 10,
+        "h": 2,
+        "group": None,
+        "flag": True,
+        "offline": False,
+    }
+    flagged = _plan([unit], paper="A4", minPt=7)
+    plain = _plan([{**unit, "flag": False}], paper="A4", minPt=7)
+    assert flagged["hidden"] == [] and plain["hidden"] == []
+    assert flagged["cols"] * flagged["rows"] > 1
+    assert (plain["cols"], plain["rows"]) == (1, 1)
+    assert flagged["units"][0]["pt"] >= 7
+
+
+def _em(text: str, weight: int) -> float:
+    """러너와 같은 글자 폭 어림(라틴 0.6 em · 한글 1 em, 굵기 700 이상 5% 넓게)."""
+    return sum(1.0 if ord(ch) >= 0x1100 else 0.6 for ch in text) * (1.05 if weight >= 700 else 1)
+
+
+def _area(a: dict[str, float], b: dict[str, float]) -> float:
+    w = min(a["x"] + a["w"], b["x"] + b["w"]) - max(a["x"], b["x"])
+    h = min(a["y"] + a["h"], b["y"] + b["h"]) - max(a["y"], b["y"])
+    return w * h if w > 0 and h > 0 else 0.0
+
+
+def _name_boxes(plan: dict[str, Any]) -> list[dict[str, float]]:
+    """짜기가 놓은 설비명 상자(칸) — 순수 셈의 이름 자리와 같은 꼴."""
+    boxes = []
+    for label in plan["units"]:
+        size = label["pt"] * 25.4 / 72 / plan["mpu"]
+        w = max(_em(line, 600) for line in label["lines"]) * size
+        h = len(label["lines"]) * size * 1.18
+        boxes.append({"x": label["x"] - w / 2, "y": label["y"] - h / 2, "w": w, "h": h})
+    return boxes
+
+
+def _column_grid(rows: int, cols: int, pitch: float) -> list[dict[str, Any]]:
+    """합성 기둥 격자(`A-01` 꼴 이름, 1.2칸 정사각) — 설비 격자와 걸음이 달라 여럿이 설비명 위에
+    선다."""
+    return [
+        {
+            "id": f"c{r}-{c}",
+            "label": f"{chr(65 + r)}-{c + 1:02d}",
+            "x": c * pitch + 0.4,
+            "top": r * pitch + 0.4,
+            "w": 1.2,
+            "h": 1.2,
+        }
+        for r in range(rows)
+        for c in range(cols)
+    ]
+
+
+def test_sidestepping_cuts_column_overlaps_on_a_column_grid() -> None:
+    """합성 층(설비 320대) 위 기둥 격자 160개 — 모두 기둥 가운데에 두면 설비명과 겹치는 기둥 이름이
+    많고, 비키면 그 수와 겹친 넓이가 크게 준다(다 풀리지는 않는다 — 둘레 후보 넷). 모든 이름은
+    찍을 범위 안에 있다."""
+    body = {
+        "view": {"x": 0, "top": 0, "w": 160, "h": 100},
+        "canvasH": 100,
+        "units": _grid_units(20, 16),
+        "groups": [],
+        "columns": _column_grid(10, 16, 10.0),
+        "zones": [],
+        "settings": {"paper": "A3", "minPt": 7},
+        "band": [],
+    }
+    plan = _run({"plan": [body]})["plan"][0]
+    names = _name_boxes(plan)
+    centred_hits = 0
+    centred_area = 0.0
+    for column in body["columns"]:
+        spot = next(item for item in plan["columns"] if item["id"] == column["id"])
+        rect = {
+            "x": column["x"] + column["w"] / 2 - spot["w"] / 2,
+            "y": column["top"] + column["h"] / 2 - spot["h"] / 2,
+            "w": spot["w"],
+            "h": spot["h"],
+        }
+        area = sum(_area(rect, box) for box in names)
+        centred_area += area
+        centred_hits += area > 1e-9
+    chosen_hits = sum(1 for item in plan["columns"] if item["overlap"] > 1e-9)
+    chosen_area = sum(item["overlap"] for item in plan["columns"])
+    assert centred_hits > 50
+    assert chosen_hits <= centred_hits * 0.6
+    assert chosen_area <= centred_area * 0.25
+    assert {item["spot"] for item in plan["columns"]} - {"center"}
+    for item in plan["columns"]:
+        assert item["x"] - item["w"] / 2 >= -1e-9 and item["x"] + item["w"] / 2 <= 160 + 1e-9
+        assert item["y"] - item["h"] / 2 >= -1e-9 and item["y"] + item["h"] / 2 <= 100 + 1e-9
+
+
+def test_a_column_on_a_name_steps_aside_inside_the_plan() -> None:
+    """짜기 안에서 기둥 이름은 설비명 상자를 비키는 몫으로 본다 — 설비 가운데 선 기둥은 가운데에
+    두지 않고, 가운데보다 덜 겹치는 둘레로 간다(두 줄 이름이 상자를 거의 채워 다 풀리지는
+    않는다)."""
+    unit = {
+        "id": "u1",
+        "name": "DEMO-LGR-001",
+        "x": 40,
+        "top": 40,
+        "w": 6,
+        "h": 4,
+        "group": None,
+        "flag": False,
+        "offline": False,
+    }
+    column = {"id": "c1", "label": "B-07", "x": 42.4, "top": 41.4, "w": 1.2, "h": 1.2}
+    body = {
+        "view": {"x": 0, "top": 0, "w": 160, "h": 100},
+        "canvasH": 100,
+        "units": [unit],
+        "groups": [],
+        "columns": [column],
+        "zones": [],
+        "settings": {"paper": "A3"},
+        "band": [],
+    }
+    plan = _run({"plan": [body]})["plan"][0]
+    (spot,) = plan["columns"]
+    assert spot["spot"] != "center"
+    (name,) = _name_boxes(plan)
+    rect = {
+        "x": spot["x"] - spot["w"] / 2,
+        "y": spot["y"] - spot["h"] / 2,
+        "w": spot["w"],
+        "h": spot["h"],
+    }
+    assert abs(_area(rect, name) - spot["overlap"]) < 1e-9
+    centred = {
+        "x": column["x"] + column["w"] / 2 - spot["w"] / 2,
+        "y": column["top"] + column["h"] / 2 - spot["h"] / 2,
+        "w": spot["w"],
+        "h": spot["h"],
+    }
+    assert spot["overlap"] < _area(centred, name) * 0.75
+
+
+def test_column_labels_at_the_edge_are_pushed_inside_the_print_range() -> None:
+    """캔버스 가장자리 기둥의 이름은 가운데여도 종이 끝에서 잘린다 — 범위 안으로 밀어 넣는다(겹침이
+    없으면 자리 이름은 그대로 `center`)."""
+    size = {"w": 3.0, "h": 1.0}
+    bounds = {"x": 0, "top": 0, "w": 50, "h": 30}
+    corner = {"id": "c1", "label": "A-01", "x": 0, "top": 0, "w": 1.0, "h": 1.0}
+    far = {"id": "c2", "label": "A-02", "x": 49, "top": 29, "w": 1.0, "h": 1.0}
+    (spots,) = _run({"columns": [[[corner, far], [], size, bounds]]})["columns"]
+    first, second = spots
+    assert first["spot"] == "center" and second["spot"] == "center"
+    assert (first["x"], first["y"]) == (1.5, 0.5)
+    assert (second["x"], second["y"]) == (48.5, 29.5)
+    assert first["outside"] == 0 and second["outside"] == 0
+    (unbounded,) = _run({"columns": [[[corner], [], size]]})["columns"]
+    assert unbounded[0]["x"] == 0.5
+
+
+def test_the_pick_range_is_the_picked_box_plus_the_pad_inside_the_canvas() -> None:
+    """「고른 곳」 범위 — 고른 호기(아래가 0 인 도면 좌표) 바깥 상자 + 3칸, 캔버스 안으로 자르고
+    위가 0 인 범위로 돌려준다. 고른 것이 없으면 null."""
+    canvas = {"w": 160, "h": 100}
+    one = [{"x": 10, "y": 20, "w": 6, "h": 4}]
+    edge = [{"x": 1, "y": 95, "w": 6, "h": 4}, {"x": 20, "y": 90, "w": 6, "h": 4}]
+    out = _run({"pick": [[one, canvas], [edge, canvas], [[], canvas]]})["pick"]
+    assert out[0] == {"x": 7, "top": 100 - 27, "w": 12, "h": 10}
+    assert out[1] == {"x": 0, "top": 0, "w": 29, "h": 13}
+    assert out[2] is None
+
+
+_LEGEND = [
+    "DEMO-공정A 12대",
+    "DEMO-공정B 33대",
+    "DEMO-공정C 7대",
+    "DEMO-공정D 21대",
+    "DEMO-공정E 5대",
+    "DEMO-공정F 9대",
+    "그 밖 3대",
+    "보관 2대",
+    "지연 1대",
+    "반입 전 2대",
+    "반출/이설 예정 1대",
+    "정지 중 3대",
+    "운영 비가동 1대",
+    "미확인 4대",
+]
+
+
+@pytest.mark.parametrize(
+    ("view", "min_pt"),
+    [({"x": 0, "top": 0, "w": 160, "h": 100}, 8), ({"x": 0, "top": 0, "w": 100, "h": 160}, 7)],
+)
+def test_a_multi_sheet_title_strip_fits_beside_the_small_map(
+    view: dict[str, float], min_pt: int
+) -> None:
+    """여러 장이면 제목 칸 오른쪽 끝에 작은 지도가 선다 — 띠 높이는 그 몫을 뺀 폭(그리고 최종 용지
+    방향의 폭)으로 잰다. 쪽마다 놓은 글 · 견본 · 지도가 모두 띠 안에 들고 글은 지도 왼쪽까지다."""
+    band = [
+        {"text": "C1 2F 레이아웃", "pt": 11, "weight": 700, "row": 0},
+        {"text": "기준일 2026-12-01", "pt": 8, "row": 0},
+        {"text": "가정 배치", "pt": 8, "weight": 700, "row": 0},
+        {"text": "설비 시나리오 · 가정 · 증설안 r3 (2026-11-30)", "pt": 8, "row": 0},
+        {"text": "인쇄 2026-12-01", "pt": 8, "row": 0},
+        {"text": "1칸 = 0.00 mm", "pt": 8, "row": 0},
+        {"text": "9/9쪽", "pt": 8, "row": 0},
+        *({"text": text, "pt": 8, "row": 1, "swatch": {"look": "fill"}} for text in _LEGEND),
+    ]
+    tags = ("LGR-", "PBD-", "MNT-", "DCC-", "WBD-")
+    units = [
+        unit
+        for unit in _grid_units(20, 16, prefix="", tags=tags)
+        if unit["x"] < view["w"] and unit["top"] < view["h"]
+    ]
+    body = {
+        "view": view,
+        "canvasH": view["h"],
+        "units": units,
+        "groups": [],
+        "columns": [],
+        "zones": [],
+        "settings": {"paper": "A4", "minPt": min_pt},
+        "band": band,
+    }
+    out = _run({"planBand": [body]})["planBand"][0]
+    plan = out["plan"]
+    assert len(plan["pages"]) > 1
+    strip = plan["band"]
+    assert strip["mini"] is not None
+    room = plan["sheet"]["h"] - plan["margin"] - strip["top"]
+    assert strip["height"] <= room + 1e-6
+    for page in out["pages"]:
+        mini = page["mini"]
+        assert mini["y"] + mini["h"] <= strip["height"] + 1e-6
+        assert abs(mini["x"] + mini["w"] - (plan["sheet"]["w"] - 2 * plan["margin"])) < 1e-6
+        frame = mini["frame"]
+        assert (
+            mini["x"] - 1e-6 <= frame["x"]
+            and frame["x"] + frame["w"] <= mini["x"] + mini["w"] + 1e-6
+        )
+        for item in page["items"]:
+            half = item["pt"] * 25.4 / 72 * 1.35 / 2
+            assert item["y"] - half >= 1 - 1e-6
+            assert item["y"] + half <= strip["height"] + 1e-6
+            assert item["x"] + item["w"] <= strip["text"] + 1e-6
+        assert strip["text"] + 4 <= mini["x"] + 1e-6
 
 
 # ------------------------------------------------------------------------------- 제목 칸 · 색 ·
