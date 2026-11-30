@@ -8461,19 +8461,23 @@ export default function (component) {
     }
     return { units, groups, columns, zones }
   }
-  // 제목 칸 칸 — 낱말(`print.words`) · 범례 칸(화면 범례 `data.legend` 와 같은 글)으로 순수 셈 `printTitleCells` 가 짓는다(여기서는
-  // 값만 모은다).
-  function printBandCells(values) {
+  // 제목 칸 재료 — 낱말(`print.words`) · 범례 칸(화면 범례 `data.legend` 와 같은 글) · 값(기준일 · 인쇄일 · 가정 배치). 칸은 순수 셈
+  // `printTitleCells` 가 짓는다(여기서는 값만 모은다).
+  function printTitle() {
     const entries = data.legend && Array.isArray(data.legend.entries) ? data.legend.entries : []
-    const filled = { ...values, asOf: S.asOf || data.asOf || '', today: data.today || '', assumption: Boolean(PRINT && PRINT.assumption) }
-    return printTitleCells(PRINT && PRINT.words, filled, entries)
+    const values = { asOf: S.asOf || data.asOf || '', today: data.today || '', assumption: Boolean(PRINT && PRINT.assumption) }
+    return { words: PRINT && PRINT.words, entries, values }
+  }
+  // 쪽 하나의 제목 칸 칸 — 짜기가 정한 1칸 · 쪽 · 뗀 앞글자를 끼운다.
+  function printBandCells(values) {
+    const title = printTitle()
+    return printTitleCells(title.words, { ...title.values, ...values }, title.entries)
   }
   // 인쇄 짜기(순수 셈) — 고른 값 choice 로. 범위가 없으면(고른 호기 없음) null.
   function printPlanFor(choice, material, em) {
     const view = printView(choice.scope)
     if (!view || !(view.w > 0) || !(view.h > 0)) return null
-    const band = printBandCells({ mm: '0.00', page: 9, pages: 9, prefix: 'XXXXXX-' })
-    return printPlan({ ...material, view, canvasH: H(), settings: choice, band, em })
+    return printPlan({ ...material, view, canvasH: H(), settings: choice, title: printTitle(), em })
   }
   // 요소 이름표(기둥 · 영역 밖) — 화면의 자리 규칙(`drawMark`)을 따르되 글자는 종이 pt(최소 글자 이상)다. [{text, x, y, size, anchor, ink}].
   function printCaptions(view, mpu, minPt, em) {

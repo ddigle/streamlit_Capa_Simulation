@@ -318,6 +318,9 @@ function printWords(template, values) {
   return String(template || '').replace(/\{(\w+)\}/g, (whole, key) => (Object.hasOwn(values, key) ? String(values[key]) : whole))
 }
 
+// 띠 높이를 잴 때 1칸 자리에 넣는 가장 넓은 값 — 「고른 곳」 도 둘레 3칸이라 1칸은 100mm 를 넘지 않는다.
+const PRINT_WIDEST = Object.freeze({ mm: '00.00' })
+
 // 종이에 싣지 않는 화면 표지의 범례 칸 모양(`look`) — 「필요 단축」 배지의 임박 테는 배지째 종이에 싣지 않는다.
 const PRINT_SCREEN_ONLY_LOOKS = Object.freeze(['imminent'])
 
@@ -443,7 +446,10 @@ function printRecolor(value, map) {
 //   columns: [{id, label, x, top, w, h}]       이름 있는 기둥
 //   zones: [{id, label, x, top, w, h, align}]  영역(이름표 글)
 //   settings: printChoice(…)
-//   band: [{text, pt, weight, swatch?, row}]   제목 칸 칸(쪽 글은 `bandPage` 자리 — 쪽 수가 정해진 뒤 바뀐다)
+//   title: {words, entries, values}            제목 칸 재료(`printTitleCells` — values 는 asOf · today · assumption). 띠 높이는
+//                                              값이 정해지기 전에 재므로 1칸 · 쪽 · 앞글자 자리는 가장 넓은 값(`PRINT_WIDEST`
+//                                              · 상한 쪽 수 · 이 층의 공통 앞글자)으로 잰다
+//   band: [{text, pt, weight, swatch?, row}]   (title 이 없을 때) 잴 제목 칸 칸 그대로
 //   em(text, weight)
 // }
 // 돌려줌: {sheet {w, h, landscape, id}, view, margin, mpu, cols, rows, pages [{index, col, row, window, map}], band {height, top,
@@ -459,16 +465,6 @@ function printPlan(input) {
   const minPt = set.minPt
   const inView = (box) => box.x < view.x + view.w && view.x < box.x + box.w && box.top < view.top + view.h && view.top < box.top + box.h
   const units = (input.units || []).filter(inView)
-  // 제목 칸 높이는 1칸을 정하기 전에 방향마다 잰다(그 방향 용지 폭에 늘어놓은 줄 수 — 여러 장이면 작은 지도 몫을 뺀 폭).
-  const bandCells = input.band || []
-  const portrait = { w: paper.w, h: paper.h, landscape: false, id: paper.id }
-  const wide = { w: paper.h, h: paper.w, landscape: true, id: paper.id }
-  const roomOf = (sheetOf, many) => printBandRoom(bandCells, sheetOf.w, margin, view, many, em)
-  const single = [roomOf(portrait, false), roomOf(wide, false)]
-  let sheet = printOrient(view, paper, margin, single[0].height, single[1].height).landscape ? wide : portrait
-  let bandRoom = sheet.landscape ? single[1] : single[0]
-  // 여러 장은 두 방향 모두 나눠 본다 — 한 장에 넓적한 범위도 세로 용지 두 장이 가로 넉 장보다 적을 수 있다.
-  const tiled = [portrait, wide].map((sheetOf) => ({ sheet: sheetOf, band: roomOf(sheetOf, true) }))
   // 공통 앞글자는 모듈 칸이 아닌 설비명에서 찾는다. 모듈 칸 끝 글자는 묶음마다 — 범위 · 기준일과 상관없이 묶음 모듈 이름 전부로
   // 낸다(「고른 곳」 에 모듈 하나만 걸려도 끝 글자가 이름 전체가 되지 않게). 묶음 이름 목록이 없으면 범위 안 모듈로.
   const byGroup = new Map()
@@ -484,6 +480,21 @@ function printPlan(input) {
   for (const names of byGroup.values()) Object.assign(tails, printModuleTails(names))
   const prefix = printCommonPrefix(units.filter((unit) => !unit.group).map((unit) => unit.name))
   const tries = new Map(units.map((unit) => [unit.id, printLabelTries(unit.name, prefix, unit.group ? tails[unit.name] : '', em)]))
+  // 제목 칸 높이는 1칸을 정하기 전에 방향마다 잰다(그 방향 용지 폭에 늘어놓은 줄 수 — 여러 장이면 작은 지도 몫을 뺀 폭).
+  const title = input.title
+  const bandCells = title
+    ? printTitleCells(title.words, {
+      ...(title.values || {}), mm: PRINT_WIDEST.mm, page: PRINT_SETTINGS.maxSheets, pages: PRINT_SETTINGS.maxSheets, prefix,
+    }, title.entries)
+    : input.band || []
+  const portrait = { w: paper.w, h: paper.h, landscape: false, id: paper.id }
+  const wide = { w: paper.h, h: paper.w, landscape: true, id: paper.id }
+  const roomOf = (sheetOf, many) => printBandRoom(bandCells, sheetOf.w, margin, view, many, em)
+  const single = [roomOf(portrait, false), roomOf(wide, false)]
+  let sheet = printOrient(view, paper, margin, single[0].height, single[1].height).landscape ? wide : portrait
+  let bandRoom = sheet.landscape ? single[1] : single[0]
+  // 여러 장은 두 방향 모두 나눠 본다 — 한 장에 넓적한 범위도 세로 용지 두 장이 가로 넉 장보다 적을 수 있다.
+  const tiled = [portrait, wide].map((sheetOf) => ({ sheet: sheetOf, band: roomOf(sheetOf, true) }))
   const reserveMm = (unit) => (unit.flag || unit.offline ? PRINT_SETTINGS.badgeMm : 0)
   // 한 장 → 모자라면 여러 장. 쪽 수 상한으로도 닿지 못하는 호기(가장 작은 상자 하나)는 쪽 수를 정하지 않는다 — 그 호기만 숨김
   // 수로 알리고 나머지가 서는 가장 적은 쪽을 고른다(상자 하나 때문에 층 전체가 상한 쪽 수가 되지 않게).

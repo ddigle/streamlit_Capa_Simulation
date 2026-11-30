@@ -49,7 +49,16 @@ const run = {
   splitAt: ([view, need, sheet, margin, band]) => printSplit(view, need, sheet, margin, band),
   planBand: (body) => {
     const plan = printPlan({ ...body, em })
-    return { plan, pages: plan.pages.map((page) => printBandPage(plan, body.band, page, em)) }
+    const cellsOf = (page) => (body.title
+      ? printTitleCells(body.title.words, {
+        ...body.title.values,
+        mm: plan.mpu.toFixed(2),
+        page: page.index + 1,
+        pages: plan.pages.length,
+        prefix: plan.prefix,
+      }, body.title.entries)
+      : body.band)
+    return { plan, pages: plan.pages.map((page) => printBandPage(plan, cellsOf(page), page, em)) }
   },
 }
 for (const [key, list] of Object.entries(input)) out[key] = list.map((value) => run[key](value))
@@ -760,6 +769,62 @@ def test_a_multi_sheet_title_strip_fits_beside_the_small_map(
             assert item["y"] + half <= strip["height"] + 1e-6
             assert item["x"] + item["w"] <= strip["text"] + 1e-6
         assert strip["text"] + 4 <= mini["x"] + 1e-6
+
+
+def test_the_title_material_is_measured_before_the_values_are_known() -> None:
+    """짜기에 제목 칸 재료(`title` — 낱말 · 범례 · 값)를 주면 1칸 · 쪽 · 앞글자 자리를 가장 넓은
+    값(1칸 `00.00` · 상한 쪽 수 · 이 층의 공통 앞글자)으로 재어 띠를 잡는다 — 쪽마다 실제 값을 끼운
+    칸이 모두 띠 안에 든다. 표본: 납작한 상자 하나가 여러 장을 부르고 그 상자가 한글 앞글자를
+    떼는 층."""
+    words = {
+        "title": "C1 2F 레이아웃",
+        "asOf": "기준일 {date}",
+        "printed": "인쇄 {date}",
+        "scale": "1칸 = {mm} mm",
+        "page": "{n}/{N}쪽",
+        "prefix": "설비명 앞 「{prefix}」 생략",
+        "assumption": "가정 배치",
+        "scenario": "설비 시나리오 · 운영 · r3",
+    }
+    units = [
+        {
+            "id": f"u{k}",
+            "name": f"공정가나다-A{k}",
+            "x": 5 + k * 14,
+            "top": 10,
+            "w": 12,
+            "h": 4,
+            "group": None,
+            "flag": False,
+            "offline": False,
+        }
+        for k in range(10)
+    ]
+    units.append({**units[0], "id": "narrow", "name": "공정가나다-BCD", "top": 50, "w": 2, "h": 3})
+    entries = [{"label": text, "look": "fill", "fill": "#AABBCC"} for text in _LEGEND]
+    body = {
+        "view": {"x": 0, "top": 0, "w": 160, "h": 100},
+        "canvasH": 100,
+        "units": units,
+        "groups": [],
+        "columns": [],
+        "zones": [],
+        "settings": {"paper": "A4", "minPt": 7},
+        "title": {
+            "words": words,
+            "entries": entries,
+            "values": {"asOf": "2026-12-01", "today": "2026-12-01", "assumption": True},
+        },
+    }
+    out = _run({"planBand": [body]})["planBand"][0]
+    plan = out["plan"]
+    assert len(plan["pages"]) > 1 and plan["prefix"] == "공정가나다-"
+    for k, page in enumerate(out["pages"]):
+        texts = [item["text"] for item in page["items"]]
+        assert f"{k + 1}/{len(plan['pages'])}쪽" in texts
+        assert "설비명 앞 「공정가나다-」 생략" in texts
+        for item in page["items"]:
+            assert item["y"] + item["pt"] * 25.4 / 72 * 1.35 / 2 <= plan["band"]["height"] + 1e-6
 
 
 # ------------------------------------------------------------------------------- 제목 칸 · 색 ·
