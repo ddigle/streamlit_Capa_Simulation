@@ -13,9 +13,15 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 import pytest
+from alert_marks import flashed
+from streamlit.testing.v1 import AppTest
+from test_equipment_availability import _baseline, _downtime
+from test_equipment_pages import PROJECT_ROOT, _page_script
+from test_space_layout_edit import _master
 
 from capa_simulation.components import space_layout, space_layout_editor
 from capa_simulation.components.space_layout import (
@@ -26,12 +32,16 @@ from capa_simulation.components.space_layout import (
     space_legend_entries,
 )
 from capa_simulation.design import theme, tokens
+from capa_simulation.persistence.equipment_cache import clear_equipment_repository
+from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
 
 ASSETS = space_layout_editor._ASSETS
 JS = (ASSETS / "editor.js").read_text(encoding="utf-8")
 HTML = (ASSETS / "editor.html").read_text(encoding="utf-8")
 CSS = (ASSETS / "editor.css").read_text(encoding="utf-8")
 PRINT_JS = (ASSETS / "print_fit.js").read_text(encoding="utf-8")
+PAGE = PROJECT_ROOT / "app_pages" / "space_status.py"
+NOTE_KEY = "test_fake_print_note"
 
 
 def _section() -> str:
@@ -72,6 +82,18 @@ def test_the_settings_panel_carries_field_names_and_choices_but_no_sentences() -
     assert words == ["레이아웃 인쇄", "×", "용지", "최소 글자", "여백", "범위", "인쇄"]
     assert all(len(word) <= 7 for word in words)
     assert "[hidden] { display: none; }" in CSS[CSS.index(".sle-print[hidden]") :][:40]
+
+
+def test_unmounting_drops_the_outside_press_listener_and_the_print_frame() -> None:
+    """판 밖 누르기는 문서에서 한 번만 듣고(`S.onPrintPointer`) 내릴 때 떼며, 남은 인쇄 틀도
+    걷는다."""
+    section = _section()
+    assert "document.addEventListener('pointerdown', S.onPrintPointer, true)" in section
+    cleanup = JS[
+        JS.index("  return () => {", JS.index("Streamlit 은 마지막 실행이 돌려준 정리 함수")) :
+    ]
+    assert "document.removeEventListener('pointerdown', S.onPrintPointer, true)" in cleanup
+    assert "if (S.printFrame) S.printFrame.remove()" in cleanup
 
 
 def test_choices_are_remembered_in_this_browser_only() -> None:
@@ -225,3 +247,74 @@ def test_legend_entries_carry_the_print_swatch_material() -> None:
         {"entries": [{"label": "x", "css": "", "inner": "", "look": 3, "fill": "red"}]}
     )
     assert junk is not None and junk["entries"] == [{"label": "x", "css": "", "inner": ""}]
+
+
+# ------------------------------------------------------------------------------- 화면(AppTest)
+
+
+@pytest.fixture
+def calls(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """`_EDITOR` 대역 — 받은 data 를 적고, `NOTE_KEY` 가 있으면 층 보기가 인쇄 뒤 `printNote` 를
+    보낸 것처럼 `on_printNote_change` 를 부른다(AppTest 는 JS 를 못 돌린다)."""
+    recorded: list[dict[str, Any]] = []
+
+    def _stub(**kwargs: Any) -> None:
+        import streamlit as st
+
+        data = kwargs["data"]
+        recorded.append(data)
+        note = st.session_state.pop(NOTE_KEY, None)
+        if note is not None and data.get("mode") == "view" and data.get("scope") == "floor":
+            st.session_state[kwargs["key"]] = {"printNote": {"epoch": data["epoch"], **note}}
+            kwargs["on_printNote_change"]()
+
+    monkeypatch.setattr(space_layout_editor, "_EDITOR", _stub)
+    return recorded
+
+
+def _open(tmp_path: Path) -> AppTest:
+    database = tmp_path / "space_print.duckdb"
+    repository = DuckDBEquipmentRepository(database)
+    repository.initialize()
+    repository.save_snapshot(_baseline(), _master(), _downtime())
+    clear_equipment_repository()
+    app = AppTest.from_string(_page_script(PAGE, database), default_timeout=90)
+    app.query_params["floor"] = "C1-1F"
+    app.run()
+    assert not app.exception, [item.message for item in app.exception]
+    return app
+
+
+def _floor_view(calls: list[dict[str, Any]]) -> dict[str, Any]:
+    found = [c for c in calls if c.get("scope") == "floor" and c.get("mode") == "view"]
+    assert found
+    return found[-1]
+
+
+def test_the_floor_view_carries_the_print_material_and_left_out_names_reach_the_alarm(
+    tmp_path: Path, calls: list[dict[str, Any]]
+) -> None:
+    """층 보기 data `print` 는 제목 칸 낱말(층 이름을 채운 제목 · 값 자리 남은 기준일)과 밝은
+    팔레트를 싣고, 브라우저가 빠진 설비명을 알려 오면 알림창 · Alarm 한 마디다. 옛 epoch 값 · 알릴
+    것 없는 값은 버린다."""
+    app = _open(tmp_path)
+    data = _floor_view(calls)
+    words = data["print"]["words"]
+    assert words["title"] == "C1 1F 레이아웃"
+    assert words["asOf"] == "기준일 {date}"
+    assert data["print"]["palette"]["font"] == data["palette"]["font"]
+
+    app.session_state[NOTE_KEY] = {"hidden": 2, "minPt": 7}
+    app.run()
+    app.run()
+    assert not app.exception, [item.message for item in app.exception]
+    notes = [note.value.replace("\\", "") for note in flashed(app, "info")]
+    assert any("C1 1F 레이아웃 인쇄 · 7pt 로 들어가지 않은 설비명 2개" in note for note in notes), (
+        notes
+    )
+
+    for stale in ({"hidden": 5, "minPt": 7, "epoch": "old"}, {"hidden": 0}):
+        app.session_state[NOTE_KEY] = stale
+        app.run()
+        app.run()
+        assert not any("설비명 5개" in note.value for note in flashed(app, "info"))

@@ -153,9 +153,10 @@ function printModuleTails(names) {
   return out
 }
 
-// 설비명이 시도할 꼴 — 한 줄 → 두 줄 → (공통 앞글자를 가졌으면) 뗀 한 줄 → 뗀 두 줄. 모듈 칸은 끝 글자 한 줄만.
+// 설비명이 시도할 꼴 — 한 줄 → 두 줄 → (공통 앞글자를 가졌으면) 뗀 한 줄 → 뗀 두 줄. 모듈 칸은 끝 글자 한 줄만(끝 글자가 이름
+// 그대로면 — 묶음 이름이 서로 앞부분을 나누지 않으면 — 보통 차례).
 function printLabelTries(name, prefix, tail, em) {
-  if (tail) return [{ kind: 'module', lines: [tail] }]
+  if (tail && tail !== name) return [{ kind: 'module', lines: [tail] }]
   const tries = [{ kind: 'one', lines: [name] }]
   const two = printSplitTwo(name, em)
   if (two) tries.push({ kind: 'two', lines: two })
@@ -340,7 +341,7 @@ function printRecolor(value, map) {
 // input = {
 //   view: {x, top, w, h}                       찍을 범위(칸)
 //   units: [{id, name, x, top, w, h, group, flag, offline}]   그 날 보이는 호기(group = 모듈 묶음 열쇠, 묶음이 아니면 null)
-//   groups: [{key, name, x, top, w, h}]        보이는 모듈 묶음(범위)
+//   groups: [{key, name, x, top, w, h, names}] 보이는 모듈 묶음(범위 · 끝 글자를 낼 묶음 모듈 이름 전부 — 숨은 모듈 포함)
 //   columns: [{id, label, x, top, w, h}]       이름 있는 기둥
 //   zones: [{id, label, x, top, w, h, align}]  영역(이름표 글)
 //   settings: printChoice(…)
@@ -365,20 +366,31 @@ function printPlan(input) {
   const bandLayout = printBand(bandCells, first.w - 2 * margin, em)
   const band = Math.max(PRINT_SETTINGS.bandMin, bandLayout.height + 2)
   const sheet = { ...printOrient(view, paper, margin, band), id: paper.id }
-  // 공통 앞글자는 모듈 칸이 아닌 설비명에서 찾는다. 모듈 칸 끝 글자는 묶음마다.
+  // 공통 앞글자는 모듈 칸이 아닌 설비명에서 찾는다. 모듈 칸 끝 글자는 묶음마다 — 범위 · 기준일과 상관없이 묶음 모듈 이름 전부로
+  // 낸다(「고른 곳」 에 모듈 하나만 걸려도 끝 글자가 이름 전체가 되지 않게). 묶음 이름 목록이 없으면 범위 안 모듈로.
   const byGroup = new Map()
-  for (const unit of units) if (unit.group) byGroup.set(unit.group, [...(byGroup.get(unit.group) || []), unit.name])
+  for (const group of input.groups || []) {
+    if (Array.isArray(group.names) && group.names.length) byGroup.set(group.key, group.names.map(String))
+  }
+  for (const unit of units) {
+    if (unit.group && !byGroup.has(unit.group)) {
+      byGroup.set(unit.group, units.filter((other) => other.group === unit.group).map((other) => other.name))
+    }
+  }
   const tails = {}
   for (const names of byGroup.values()) Object.assign(tails, printModuleTails(names))
   const prefix = printCommonPrefix(units.filter((unit) => !unit.group).map((unit) => unit.name))
   const tries = new Map(units.map((unit) => [unit.id, printLabelTries(unit.name, prefix, unit.group ? tails[unit.name] : '', em)]))
   const reserveMm = (unit) => (unit.flag || unit.offline ? PRINT_SETTINGS.badgeMm : 0)
-  // 한 장 → 모자라면 여러 장.
+  // 한 장 → 모자라면 여러 장. 쪽 수 상한으로도 닿지 못하는 호기(가장 작은 상자 하나)는 쪽 수를 정하지 않는다 — 그 호기만 숨김
+  // 수로 알리고 나머지가 서는 가장 적은 쪽을 고른다(상자 하나 때문에 층 전체가 상한 쪽 수가 되지 않게).
   const fit = printFitMpu(view, sheet.w, sheet.h, margin, band)
+  const reach = printSplit(view, Infinity, sheet, margin, band).mpu
   let need = 0
   for (const unit of units) {
     const options = tries.get(unit.id)
-    need = Math.max(need, Math.min(...options.map((option) => printNeedMpu(unit, reserveMm(unit), option.lines, minPt, em))))
+    const own = Math.min(...options.map((option) => printNeedMpu(unit, reserveMm(unit), option.lines, minPt, em)))
+    if (own <= reach + 1e-9) need = Math.max(need, own)
   }
   const split = need <= fit + 1e-9 ? { cols: 1, rows: 1, mpu: fit } : printSplit(view, need, sheet, margin, band)
   const mpu = split.mpu

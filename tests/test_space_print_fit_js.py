@@ -265,7 +265,8 @@ def test_names_that_never_fit_are_counted_as_hidden_instead_of_dropped_silently(
     )
     plan = _plan(units, paper="A4")
     assert plan["hidden"] == ["tiny"]
-    assert plan["cols"] * plan["rows"] <= 9
+    # 닿을 수 없는 상자 하나가 층 전체를 상한 쪽 수로 만들지 않는다.
+    assert (plan["cols"], plan["rows"]) == (1, 1)
     assert len(plan["units"]) == 6
 
 
@@ -316,6 +317,47 @@ def test_module_cells_show_tails_and_the_main_name_stands_once_above_the_group()
     assert group["name"] == "DEMO-PBD-001"
     assert group["y"] + group["h"] / 2 <= 30
     assert abs(group["x"] - 24.5) < 1e-9
+
+
+def test_module_tails_come_from_the_whole_group_even_when_one_module_is_in_range() -> None:
+    """「고른 곳」 에 모듈 하나만 걸리거나 그 날 하나만 보여도 끝 글자는 묶음 모듈 이름 전부로 낸다.
+    끝 글자가 이름 그대로면(묶음 이름이 앞부분을 나누지 않음) 보통 차례(두 줄 · 앞글자)다."""
+    one = {
+        "id": "m0",
+        "name": "DEMO-PBD-001A",
+        "x": 20,
+        "top": 30,
+        "w": 3,
+        "h": 2,
+        "group": "DEMO-PBD-001",
+        "flag": False,
+        "offline": False,
+    }
+    group = {
+        "key": "DEMO-PBD-001",
+        "name": "DEMO-PBD-001",
+        "x": 20,
+        "top": 30,
+        "w": 9,
+        "h": 2,
+        "names": ["DEMO-PBD-001A", "DEMO-PBD-001B", "DEMO-PBD-001C"],
+    }
+    loose = {**one, "id": "x0", "name": "ALPHA-01", "x": 40, "w": 12, "h": 6, "group": "G2"}
+    loose_group = {**group, "key": "G2", "name": "G2", "x": 40, "names": ["ALPHA-01", "BETA-02"]}
+    body = {
+        "view": {"x": 18, "top": 28, "w": 40, "h": 12},
+        "canvasH": 100,
+        "units": [one, loose],
+        "groups": [group, loose_group],
+        "columns": [],
+        "zones": [],
+        "settings": {"paper": "A4", "scope": "pick"},
+        "band": [],
+    }
+    plan = _run({"plan": [body]})["plan"][0]
+    lines = {label["id"]: label["lines"] for label in plan["units"]}
+    assert lines["m0"] == ["A"]
+    assert "".join(lines["x0"]).replace(" ", "") == "ALPHA-01"
 
 
 def test_a_column_label_stays_centred_when_free_and_steps_aside_when_it_covers_a_name() -> None:
