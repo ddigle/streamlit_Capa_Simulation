@@ -162,6 +162,19 @@ def test_names_come_from_the_material_and_screen_text_is_dropped() -> None:
     assert "printMaterial()" in section and "S.items.values()" in section
 
 
+def test_mark_captions_are_pushed_inside_the_print_range_like_column_labels() -> None:
+    """요소 이름표(「출입문」 같은)는 화면 자리 규칙대로 선 뒤 찍을 범위 안으로 민다 — 글 폭은 인쇄
+    글꼴로 잰 굵은 글(700, `.sle-mark-text`)이고 밀기는 순수 셈(`printCaptionInside`)이다."""
+    section = _section()
+    start = section.index("function printCaptions(")
+    captions = section[start : section.index("function printHostCss(")]
+    width = "em(caption.text, 700) * caption.size"
+    assert f"printCaptionInside(caption, {width}, caption.size * 1.2, view)" in captions
+    # 이름표 넷(글자 · 베이 번호 · 도형 · 문 같은 요소)이 모두 밀기를 지난다.
+    assert captions.count("out.push(") == 1
+    assert captions.count("put({") == 4
+
+
 def test_failures_and_left_out_names_reach_the_alarm_only_when_there_is_something() -> None:
     """빠진 설비명 · 인쇄 실패만 `printNote` 를 한 번 보낸다(보내면 앱이 한 번 돈다 — UI-NTF-02 ·
     03)."""

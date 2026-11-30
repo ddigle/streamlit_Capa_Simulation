@@ -46,6 +46,7 @@ const run = {
   tries: ([name, prefix, tail]) => printLabelTries(name, prefix, tail, em),
   title: ([words, values, entries]) => printTitleCells(words, values, entries),
   pick: ([list, canvas]) => printPickView(list, canvas),
+  caption: ([caption, w, h, bounds]) => printCaptionInside(caption, w, h, bounds),
   splitAt: ([view, need, sheet, margin, band]) => printSplit(view, need, sheet, margin, band),
   planBand: (body) => {
     const plan = printPlan({ ...body, em })
@@ -687,6 +688,28 @@ def test_column_labels_at_the_edge_are_pushed_inside_the_print_range() -> None:
     assert first["outside"] == 0 and second["outside"] == 0
     (unbounded,) = _run({"columns": [[[corner], [], size]]})["columns"]
     assert unbounded[0]["x"] == 0.5
+
+
+def test_mark_captions_at_the_edge_are_pushed_inside_the_print_range() -> None:
+    """「출입문」 처럼 도면 끝 요소의 이름표도 기둥 이름처럼 찍을 범위 안으로 민다 — 여백 0 이면
+    도면 끝이 종이 끝이다. 기준(start · middle · end)은 그대로이고 x 만 그만큼 옮긴다. 안에 있으면
+    그대로, 범위보다 넓으면 범위 가운데다."""
+    bounds = {"x": 0, "top": 0, "w": 160, "h": 100}
+    cases = [
+        [{"x": 0.6, "y": 40, "anchor": "middle"}, 4.0, 1.0, bounds],
+        [{"x": 0.5, "y": 40, "anchor": "end"}, 4.0, 1.0, bounds],
+        [{"x": 158, "y": 40, "anchor": "start"}, 4.0, 1.0, bounds],
+        [{"x": 80, "y": -0.2, "anchor": "middle"}, 4.0, 1.0, bounds],
+        [{"x": 80, "y": 40, "anchor": "middle"}, 4.0, 1.0, bounds],
+        [{"x": 10, "y": 40, "anchor": "start"}, 200.0, 1.0, bounds],
+    ]
+    out = _run({"caption": cases})["caption"]
+    assert out[0] == {"x": 2.0, "y": 40}
+    assert out[1] == {"x": 4.0, "y": 40}
+    assert out[2] == {"x": 156.0, "y": 40}
+    assert out[3] == {"x": 80, "y": 0.5}
+    assert out[4] == {"x": 80, "y": 40}
+    assert out[5] == {"x": -20.0, "y": 40}
 
 
 def test_the_pick_range_is_the_picked_box_plus_the_pad_inside_the_canvas() -> None:
