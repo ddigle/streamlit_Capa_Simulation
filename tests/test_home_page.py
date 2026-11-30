@@ -3729,6 +3729,16 @@ def test_the_line_class_row_applies_one_process_group_at_once_and_a_second_press
     first_line_class = keys.index(f"{LINE_CLASS_BUTTON_PREFIX}{groups[0]}")
     assert keys[first_line_class - 3 : first_line_class] == list(MAIN_CASE_CHIP_KEYS)
     assert keys[first_line_class + 3] == ADVANCE_TOGGLE_KEY
+    # 판정 대상을 모두 끈 회차(팝업 「전체 OFF」 뒤 적용) — 이번 선택지에 공정이 없는 그룹(빈 묶음)이
+    # 빈 판정 대상과 같은 집합이라고 칠해지지 않는다. 거기서 누르면 그 그룹만이다.
+    app.session_state[PROCESS_SELECTION_KEY] = []
+    app.run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert _line_class_states(app) == [
+        ("FRONT", "secondary", False, ""),
+        ("PKG", "secondary", False, ""),
+        ("TEST", "secondary", True, PROCESS_GROUP_ABSENT_HELP),
+    ]
 
     front_key = f"{LINE_CLASS_BUTTON_PREFIX}{groups[0]}"
     app.button(key=front_key).click().run()
