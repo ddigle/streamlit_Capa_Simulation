@@ -71,10 +71,11 @@ def test_the_height_handle_is_a_horizontal_separator_under_the_stage() -> None:
 
 
 def test_resizing_stays_in_the_browser() -> None:
-    """크기는 파이썬으로 보내지 않는다(보내면 페이지 전체가 다시 돈다). 보내는 것은 `적용` 과
-    FAB 층 블록의 `열기`·층 상세 뷰어에서 누른 호기(`pick`)·「설비 찾기」 로 맞출 호기가 그 날
-    숨음(`focusHidden`)·배치 편집 「호기 정보」 창 칸 판정 요청(`sheetCheck`, 트리거), 그리고
-    기준일 `asOf`(상태 — 페이더를 놓을 때·FAB 「오늘로」)뿐이다."""
+    """크기는 파이썬으로 보내지 않는다(보내면 페이지 전체가 다시 돈다). 보내는 것은 `적용` 과 FAB 층
+    블록의 `열기`·층 상세 뷰어에서 누른 호기(`pick`)·「설비 찾기」 로 맞출 호기가 그 날
+    숨음(`focusHidden`)·배치 편집 「호기 정보」 창 칸 판정 요청(`sheetCheck`, 트리거)·레이아웃
+    인쇄가 빼고 찍은 설비명 · 실패(`printNote`, 트리거 — 알릴 것이 있을 때만), 그리고 기준일
+    `asOf`(상태 — 페이더를 놓을 때·FAB 「오늘로」)뿐이다."""
     assert sorted(re.findall(r"setStateValue\('([A-Za-z]+)'", JS)) == ["asOf", "asOf"]
     assert JS.count("setStateValue(") == 2
     assert sorted(re.findall(r"setTriggerValue\('([A-Za-z]+)'", JS)) == [
@@ -82,6 +83,7 @@ def test_resizing_stays_in_the_browser() -> None:
         "focusHidden",
         "navigate",
         "pick",
+        "printNote",
         "sheetCheck",
     ]
     # 무대 관찰자는 한 번만 만들고, 실행마다 새로 정의되는 S.onResize 를 부른다. 둘째 관찰자는

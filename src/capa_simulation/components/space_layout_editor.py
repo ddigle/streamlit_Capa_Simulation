@@ -64,6 +64,13 @@ JS(`// <unit-sheet>`)라 필터를 고쳐도 앱이 다시 돌지 않는다. 창
 요소의 `color`(영역 색 여섯 + `ink`·`surface`)다. 도면에 붙은 글자는 배율을 따라 커지고
 작아진다(편집기 `// <text-scale>` — 고른 글자 크기 `fontSizes` 는 도면 1칸이 화면 8px 일 때의 크기).
 둘 다 브라우저 몫이라 data 에 새 칸은 없다.
+
+**레이아웃 인쇄**(층 보기 도구 줄 「레이아웃 인쇄」 — 2026-12-01 요청 첫 판)도 브라우저 몫이다.
+맞추는 셈(1칸 mm · 이름 꼴 · 쪽 나누기 · 기둥 이름 비키기)은 DOM 없는 `print_fit.js`(등록 때 편집기
+앞에 잇는다 — `_EDITOR_JS`)이고, 편집기가 그 셈과 화면 SVG(글자는 걷고 도면 재료에서 다시 씀)로 종이
+쪽을 지어 숨은 iframe 의 인쇄 전용 문서를 인쇄 창에 보낸다. 파이썬은 data `print`(제목 칸 낱말 · 늘
+밝은 팔레트 · 어두운 → 밝은 색 표 — `_print_payload`)만 싣고 빠진 설비명 · 실패 알림 `printNote` 를
+받는다.
 """
 
 from __future__ import annotations
@@ -74,6 +81,7 @@ from dataclasses import dataclass
 from datetime import date
 from functools import partial
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Final
 
 import streamlit as st
@@ -86,7 +94,7 @@ from capa_simulation.components.date_panel import (
     DATE_PANEL_MOUNT_JS,
 )
 from capa_simulation.components.space_layout import block_tints, keep_out_color, mark_colors
-from capa_simulation.design import tokens
+from capa_simulation.design import theme, tokens
 from capa_simulation.services.fab_layout import (
     FLOOR_KEYS,
     FabLayoutMark,
@@ -235,6 +243,108 @@ def _palette() -> dict[str, str]:
         "cell-error-line": tokens.GRID_ERROR_LINE,
         "cell-lock-fill": tokens.GRID_LOCK_FILL,
     }
+
+
+# 레이아웃 인쇄(층 보기 도구 줄 「레이아웃 인쇄」 — 2026-12-01 요청 첫 판) 제목 칸 낱말. 편집기는
+# `{…}` 자리에 값(기준일 · 인쇄일 · 1칸 mm · 쪽 · 뗀 앞글자)만 끼워 놓는다 — 화면 글은 파이썬이
+# 짓는다(React 결정 4). `{floor}` 는 여기서 채운다.
+PRINT_WORDS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "title": "{floor} 레이아웃",
+        "asOf": "기준일 {date}",
+        "printed": "인쇄 {date}",
+        "scale": "1칸 = {mm} mm",
+        "page": "{n}/{N}쪽",
+        "prefix": "설비명 앞 「{prefix}」 생략",
+        "assumption": "가정 배치",
+    }
+)
+# 인쇄는 늘 밝은 색이다 — 호기 · 요소 · 범례에 인라인 #hex 로 실리는 테마 색(색 기준 그룹 · 기본 ·
+# 보관 · 지연 · 필요 단축 구간 · 영역 색 · 요소 글자 색)을 어두운 테마 회차에 밝은 색으로 바꾸는
+# 표(`print.recolor`)의 재료.
+_PRINT_RECOLOR_TOKENS: Final = (
+    "SPACE_LINE_TYPE_FILLS",
+    "SPACE_LINE_TYPE_INKS",
+    "SPACE_CAPA_RAMP",
+    "SPACE_CAPA_RAMP_INKS",
+    "SPACE_UNIT_DEFAULT_FILL",
+    "SPACE_UNIT_DEFAULT_INK",
+    "SPACE_UNIT_STORAGE_FILL",
+    "SPACE_UNIT_STORAGE_INK",
+    "SPACE_UNIT_DELAY_FILL",
+    "SPACE_UNIT_DELAY_INK",
+    "SPACE_SHORT_FILLS",
+    "SPACE_SHORT_INKS",
+    "SPACE_SHORT_IMMINENT",
+    "PRODUCT_SHARE_COLORS",
+    "PRODUCT_SHARE_OTHER",
+    "SPACE_MARK_TEXT_COLORS",
+)
+
+
+def _token_colors(value: object) -> list[str]:
+    """토큰 값을 색 글자 목록으로 — 사전은 키 차례, 차례 있는 묶음은 그 차례, 글자는 하나."""
+    if isinstance(value, Mapping):
+        return [str(value[key]) for key in sorted(value)]
+    if isinstance(value, (list, tuple)):
+        return [str(item) for item in value]
+    return [str(value)] if isinstance(value, str) else []
+
+
+def print_recolor() -> dict[str, str]:
+    """지금 테마의 인라인 색(대문자 `#RRGGBB`) → 밝은 테마의 같은 자리 색. 밝은 테마 회차는
+    빈 표다(바꿀 것이 없다). 같은 어두운 색이 여러 자리에 쓰이면 앞 자리 것을 쓴다."""
+    mode = theme.current_mode()
+    if mode == "light":
+        return {}
+    pairs: dict[str, str] = {}
+    for name in _PRINT_RECOLOR_TOKENS:
+        now = _token_colors(tokens.palette_value(mode, name))
+        light = _token_colors(tokens.palette_value("light", name))
+        for current, bright in zip(now, light, strict=False):
+            if _HEX.match(current) and _HEX.match(bright):
+                pairs.setdefault(current.upper(), bright.upper())
+    return pairs
+
+
+def _print_payload(floor: FloorKey, scenario: str | None, assumption: bool) -> dict[str, Any]:
+    """층 보기 data `print`(epoch 밖) — 제목 칸 낱말(`PRINT_WORDS` + 설비 시나리오 글), 가정
+    배치인가, 밝은 팔레트 · 영역 색(테마와 상관없이 늘 밝게 — `theme.pinned_mode`), 어두운 → 밝은
+    색 표(`print_recolor`)."""
+    with theme.pinned_mode("light"):
+        light = _palette()
+        light_marks = mark_colors()
+    words = dict(PRINT_WORDS)
+    words["title"] = words["title"].replace("{floor}", floor_label(floor))
+    words["scenario"] = scenario.strip() if isinstance(scenario, str) else ""
+    return {
+        "words": words,
+        "assumption": bool(assumption),
+        "palette": light,
+        "markColors": light_marks,
+        "recolor": print_recolor(),
+    }
+
+
+def print_note_text(floor: FloorKey, payload: Mapping[str, Any]) -> str | None:
+    """`printNote` 를 알림창 글로 — 인쇄 문서를 짓지 못함(`failed`), 또는 최소 글자로 들어가지
+    않아 빼고 찍은 설비명 수(`hidden`). 그 밖의 값은 None(알리지 않는다)."""
+    where = f"{floor_label(floor)} 레이아웃 인쇄"
+    if payload.get("failed") is True:
+        return f"{where} · 인쇄 문서를 만들지 못했습니다 — 다시 눌러 봅니다"
+    hidden = payload.get("hidden")
+    if isinstance(hidden, int) and not isinstance(hidden, bool) and hidden > 0:
+        min_pt = payload.get("minPt")
+        size = (
+            f"{min_pt}pt"
+            if isinstance(min_pt, (int, float)) and not isinstance(min_pt, bool)
+            else "최소 글자"
+        )
+        return (
+            f"{where} · {size} 로 들어가지 않은 설비명 {hidden}개를 빼고 찍었습니다 — "
+            "큰 용지 · 작은 최소 글자 · 「고른 곳」 으로 다시 찍습니다"
+        )
+    return None
 
 
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -426,7 +536,18 @@ def _clean_legend(legend: Mapping[str, Any] | None) -> dict[str, Any] | None:
     if legend is None:
         return None
     entries = [
-        {"label": entry["label"], "css": entry["css"], "inner": entry["inner"]}
+        {
+            "label": entry["label"],
+            "css": entry["css"],
+            "inner": entry["inner"],
+            # 인쇄 제목 칸 견본 재료(`space_layout` 칸의 `look` · `fill`) — 글자 · 색 꼴일 때만.
+            **({"look": entry["look"]} if isinstance(entry.get("look"), str) else {}),
+            **(
+                {"fill": entry["fill"]}
+                if isinstance(entry.get("fill"), str) and _HEX.match(entry["fill"])
+                else {}
+            ),
+        }
         for entry in legend.get("entries") or ()
         if isinstance(entry, Mapping)
         and all(isinstance(entry.get(name), str) for name in ("label", "css", "inner"))
@@ -590,6 +711,9 @@ def render_space_layout_viewer(
     raised: Collection[str] = (),
     focus: Mapping[str, str] | None = None,
     on_focus_hidden: Callable[[str, bool], None] | None = None,
+    print_scenario: str | None = None,
+    print_assumption: bool = False,
+    on_print_note: Callable[[Mapping[str, Any]], None] | None = None,
 ) -> None:
     """층 상세 **뷰어**. 편집기와 같은 도면을 보기 전용으로 그린다 — 편집 도구가 없고, 끌기는
     화면 이동, 누르기는 그 호기 정보 한 줄, Ctrl+휠·+/−·더블클릭은 확대다. `summary` 는 도구 줄
@@ -648,7 +772,14 @@ def render_space_layout_viewer(
     (`_clean_focus` — epoch 밖)다. 고른 호기를 서버로 보내는 규칙(`pick_to_server`)과 따로다. 그
     호기가 그 날 도면에 숨었으면(겹친 반입 예정) 브라우저는 고르지도 맞추지도 않고
     `focusHidden`(``{"epoch", "id", "token", "covered"}``)을 한 번 보내 `on_focus_hidden(설비명,
-    겹침)` 이 콜백에서 돈다(`_dispatch_focus_hidden` — 옛 epoch 값은 버린다)."""
+    겹침)` 이 콜백에서 돈다(`_dispatch_focus_hidden` — 옛 epoch 값은 버린다).
+
+    도구 줄 「레이아웃 인쇄」(2026-12-01 요청 첫 판)는 브라우저 몫이다 — 재료 data `print`(epoch
+    밖 — `_print_payload`: 제목 칸 낱말 · `print_scenario` 글 · `print_assumption` · 밝은 팔레트 ·
+    어두운 → 밝은 색 표)로 이 층 도면만 종이 크기로 다시 그려 인쇄 창에 보낸다. 최소 글자로 들어가지
+    않아 빼고 찍은 설비명이 있거나 인쇄 문서를 짓지 못하면 `printNote`(``{"epoch", "hidden",
+    "minPt"}`` · ``{"epoch", "failed"}``)를 한 번 보내 `on_print_note(값)` 이 콜백에서
+    돈다(`_dispatch_print_note` — 옛 epoch 값은 버린다, 글은 `print_note_text`)."""
     layer_fields: dict[str, Any] = {}
     if badges is not None:
         layer_fields["shortBadges"] = _clean_badges(badges)
@@ -685,13 +816,31 @@ def render_space_layout_viewer(
             **layer_fields,
             **({"arrivalDates": True} if arrival_dates else {}),
             **_clean_focus(focus),
+            "print": _print_payload(floor, print_scenario, print_assumption),
         },
         on_apply_change=lambda: None,
         on_asOf_change=partial(_dispatch_as_of, key, on_as_of),
         on_pick_change=partial(_dispatch_pick, key, epoch, on_pick),
         on_focusHidden_change=partial(_dispatch_focus_hidden, key, epoch, on_focus_hidden),
+        on_printNote_change=partial(_dispatch_print_note, key, epoch, on_print_note),
         width="stretch",
     )
+
+
+def _dispatch_print_note(
+    key: str, epoch: str, on_print_note: Callable[[Mapping[str, Any]], None] | None
+) -> None:
+    """`on_printNote_change` 콜백. 레이아웃 인쇄가 설비명을 빼고 찍었거나 인쇄 문서를 짓지 못한
+    회차에 한 번 온다. 뷰어를 그린 epoch 와 다른 값은 버린다 — 「설비 찾기」
+    숨음(`_dispatch_focus_hidden`)과 같은 규칙이다."""
+    if on_print_note is None:
+        return
+    state = SessionSlot(key, object).peek()
+    payload = (
+        state.get("printNote") if isinstance(state, Mapping) else getattr(state, "printNote", None)
+    )
+    if isinstance(payload, Mapping) and payload.get("epoch") == epoch:
+        on_print_note(payload)
 
 
 def _dispatch_focus_hidden(

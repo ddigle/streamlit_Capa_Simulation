@@ -5654,6 +5654,8 @@ export default function (component) {
       // 한 줄에서 잘리면 전체 문구는 풍선으로, 비었으면 안내 풍선(`pickTip`).
       pickBox.title = pickBox.textContent || pickTip
       lockWith(zoomSel, chosen.some(onCanvas) ? '' : noPickReason(chosen))
+      // 레이아웃 인쇄 판이 열려 있으면 「고른 곳」 잠금 · 쪽 수를 고른 것에 맞춘다(판 구획이 실행마다 다시 건다).
+      if (S.printSync) S.printSync()
       renderSheet()
       return
     }
@@ -8359,6 +8361,535 @@ export default function (component) {
     document.addEventListener('pointerdown', S.onKeysPointer, true)
   }
 
+  // ---------------------------------------------------------------- 레이아웃 인쇄(층 보기 도구 줄 「레이아웃 인쇄」 — 2026-12-01 요청)
+  // 단추를 누르면 작은 설정 판(용지 · 최소 글자 · 여백 · 범위 — 설명 글 없이 풍선만)이 뜨고, 「인쇄」 를 누르면 이 층 도면만 종이
+  // 크기로 다시 그린 인쇄 전용 문서(숨은 iframe — 그 문서만의 `@page` 용지 · 여백 0, 앱 전역 인쇄 여백과 부딪히지 않는다)를 브라우저
+  // 인쇄 창으로 보낸다. 화면을 찍지 않는다 — 이름(설비명 · Main 설비명 · 기둥 · 영역 · 요소 이름표)은 도면 재료(`S.items`)에서 다시
+  // 쓰고, 1칸 mm · 이름 꼴 · 쪽 나누기 · 기둥 비키기는 순수 셈(`print_fit.js`)이 한다. 상자 · 테 · 요소 모양은 지금 화면 SVG 를 떠서
+  // 쓰되(그리기를 두 벌 두지 않는다) 화면 전용 꾸밈과 글자를 걷고, 색은 파이썬이 실은 밝은 팔레트(`data.print`)로 바꾼다 — 어두운
+  // 테마여도 늘 밝다. 서식은 편집기 서식(그림자 뿌리의 것)을 그대로 옮긴다. 판 열림은 보기 상태라 보내지 않고, 고른 값은 이
+  // 브라우저에만 기억한다(`PRINT_STORE_KEY`). 빠진 설비명 · 인쇄 실패는 `printNote` 를 한 번 보내 파이썬이 알림창으로 말한다(보낼
+  // 것이 있을 때만 — 보내면 앱이 한 번 돈다).
+  const PRINT_STORE_KEY = 'capa.space.print.v1'
+  const PRINT = VIEW && !FAB && data.print && typeof data.print === 'object' ? data.print : null
+  const printToggle = q('.sle-print-toggle')
+  const printPanel = q('.sle-print')
+  const printGo = q('.sle-print-go')
+  const printOpen = () => !printPanel.hidden
+  if (!S.printChoice) {
+    let stored = null
+    try {
+      stored = JSON.parse(window.localStorage.getItem(PRINT_STORE_KEY) || 'null')
+    } catch (error) {
+      stored = null
+    }
+    S.printChoice = printChoice(stored)
+  }
+  function rememberPrint() {
+    try {
+      window.localStorage.setItem(PRINT_STORE_KEY, JSON.stringify(S.printChoice))
+    } catch (error) {
+      // 기억하지 못해도 인쇄는 된다(사생활 창 · 막힌 저장소).
+    }
+  }
+  // 글자 폭(em) — 인쇄 문서와 같은 글꼴(팔레트 `font`)·굵기로 캔버스에서 재고 기억한다. 재지 못하면 어림이다.
+  function printEm() {
+    const memo = S.printEmMemo || (S.printEmMemo = new Map())
+    const family = String((PRINT && PRINT.palette && PRINT.palette.font) || palette.font || getComputedStyle(host).fontFamily)
+    return (text, weight = 400) => {
+      const key = `${weight}|${family}|${text}`
+      if (memo.has(key)) return memo.get(key)
+      let em = emWidth(String(text)) * (weight >= 700 ? 1.05 : 1)
+      try {
+        const ctx = S.measureCtx || (S.measureCtx = document.createElement('canvas').getContext('2d'))
+        if (ctx) {
+          ctx.font = `${weight} 100px ${family}`
+          const measured = ctx.measureText(String(text)).width / 100
+          if (measured > 0) em = measured
+        }
+      } catch (error) {
+        em = emWidth(String(text))
+      }
+      if (!document.fonts || document.fonts.status === 'loaded') memo.set(key, em)
+      return em
+    }
+  }
+  // 찍을 범위(칸, 위가 0) — 층 전체, 또는 고른 호기(묶음째)의 바깥 상자 + 「고른 곳 보기」 와 같은 둘레(캔버스 안으로 자름).
+  function printView(scope) {
+    if (scope !== 'pick') return { x: 0, top: 0, w: W(), h: H() }
+    const list = expanded(selectedItems())
+    if (!list.length) return null
+    const b = bbox(list)
+    const pad = PRINT_SETTINGS.pickPad
+    const x0 = Math.max(0, b.minX - pad)
+    const x1 = Math.min(W(), b.maxR + pad)
+    const y0 = Math.max(0, b.minY - pad)
+    const y1 = Math.min(H(), b.maxT + pad)
+    return { x: x0, top: H() - y1, w: x1 - x0, h: y1 - y0 }
+  }
+  // 도면 재료 — 그 날 보이는 호기(기준일 · 겹쳐 숨김은 화면과 같은 판정 `__visible`), 보이는 모듈 묶음 범위, 이름 있는 기둥, 영역.
+  function printMaterial() {
+    const bundles = moduleGroups()
+    const units = []
+    for (const item of S.items.values()) {
+      if (!isUnit(item) || !onCanvas(item) || item.ghost) continue
+      const group = S.groups.get(item.id)
+      if (!group || group.__visible === false) continue
+      const key = item.group ? groupKeyOf(item) : null
+      units.push({
+        id: item.id,
+        name: String(item.label || item.id),
+        x: item.x,
+        top: svgTop(item),
+        w: item.w,
+        h: item.h,
+        group: key && bundles.has(key) ? key : null,
+        flag: group.classList.contains('has-flag'),
+        offline: group.classList.contains('is-offline'),
+      })
+    }
+    const groups = []
+    for (const [key, lead] of bundles) {
+      const mods = moduleMembers(lead)
+      const range = mods ? shownRange(mods.filter(seenModule)) : null
+      if (range) groups.push({ key, name: String(lead.group), x: range.x, top: H() - (range.y + range.h), w: range.w, h: range.h })
+    }
+    const columns = []
+    const zones = []
+    for (const item of S.items.values()) {
+      if (isUnit(item)) continue
+      const box = { id: item.id, x: item.x, top: svgTop(item), w: item.w, h: item.h }
+      if (item.kind === 'column' && item.label) columns.push({ ...box, label: String(item.label) })
+      if (item.kind === 'zone') zones.push({ ...box, label: (item.label || '영역') + (item.keepOut ? ' · 설비 금지' : ''), align: item.labelAlign })
+    }
+    return { units, groups, columns, zones }
+  }
+  // 제목 칸 칸 — 낱말은 파이썬(`print.words`)이 내려주고 여기서는 값만 끼운다. 범례 칸은 화면 범례(`data.legend`)와 같은 글이다.
+  function printBandCells(values) {
+    const words = (PRINT && PRINT.words) || {}
+    const cells = [{ text: String(words.title || ''), pt: PRINT_SETTINGS.titlePt, weight: 700, row: 0 }]
+    const add = (text, extra) => { if (text) cells.push({ text, pt: PRINT_SETTINGS.bandPt, weight: 400, row: 0, ...extra }) }
+    add(printWords(words.asOf, { date: S.asOf || data.asOf || '' }))
+    if (PRINT && PRINT.assumption) add(String(words.assumption || ''), { weight: 700, strong: true })
+    add(String(words.scenario || ''))
+    add(printWords(words.printed, { date: data.today || '' }))
+    add(printWords(words.scale, { mm: values.mm }))
+    if (values.pages > 1) add(printWords(words.page, { n: values.page, N: values.pages }))
+    if (values.prefix) add(printWords(words.prefix, { prefix: values.prefix }))
+    const entries = data.legend && Array.isArray(data.legend.entries) ? data.legend.entries : []
+    for (const entry of entries) {
+      cells.push({ text: String(entry.label || ''), pt: PRINT_SETTINGS.bandPt, weight: 400, row: 1, swatch: { look: String(entry.look || ''), fill: String(entry.fill || '') } })
+    }
+    return cells
+  }
+  // 인쇄 짜기(순수 셈) — 고른 값 choice 로. 범위가 없으면(고른 호기 없음) null.
+  function printPlanFor(choice, material, em) {
+    const view = printView(choice.scope)
+    if (!view || !(view.w > 0) || !(view.h > 0)) return null
+    const band = printBandCells({ mm: '0.00', page: 9, pages: 9, prefix: 'XXXXXX-' })
+    return printPlan({ ...material, view, canvasH: H(), settings: choice, band, em })
+  }
+  // 요소 이름표(기둥 · 영역 밖) — 화면의 자리 규칙(`drawMark`)을 따르되 글자는 종이 pt(최소 글자 이상)다. [{text, x, y, size, anchor, ink}].
+  function printCaptions(view, mpu, minPt, em) {
+    const out = []
+    const units = (pt) => (pt * PRINT_PT_MM) / mpu
+    const ptOf = (size) => (size * mpu) / PRINT_PT_MM
+    for (const item of S.items.values()) {
+      if (isUnit(item) || item.kind === 'column' || item.kind === 'zone' || item.kind === 'block') continue
+      const top = svgTop(item)
+      if (!(item.x < view.x + view.w && view.x < item.x + item.w && top < view.top + view.h && view.top < top + item.h)) continue
+      const rot = item.rot || 0
+      const lw = rot % 180 ? item.h : item.w
+      const lh = rot % 180 ? item.w : item.h
+      const cx = item.x + item.w / 2
+      const cy = top + item.h / 2
+      const ink = fontInk(item)
+      const chosen = (fallbackPt) => Math.max(item.fontSize ? printMarkPt(item.fontSize, minPt) : fallbackPt, minPt)
+      if (item.kind === 'text') {
+        const value = item.label || '글자'
+        const auto = ptOf(Math.min(lh * 0.7, (lw * 0.95) / Math.max(em(value, 700), 1e-9)))
+        out.push({ text: value, x: cx, y: cy, size: units(chosen(auto)), anchor: 'middle', ink })
+      } else if (item.kind === 'bay') {
+        const flip = lookValue(item.look, 'bay', 'flip') === true
+        const geo = bayShape(lw, lh, lookValue(item.look, 'bay', 'head'))
+        const number = bayCaption(item)
+        const auto = ptOf(bayAutoSize(geo, rot, em(number, 700)))
+        const spot = placeLocal(geo.text.x, geo.text.y, lw, lh, rot, flip)
+        out.push({ text: number, x: cx + spot.x, y: cy + spot.y, size: units(chosen(auto)), anchor: 'middle', ink })
+      } else if (item.kind === 'shape' && item.label) {
+        const auto = ptOf(Math.min(item.h * 0.45, (item.w * 0.9) / Math.max(em(item.label, 700), 1e-9)))
+        out.push({ text: item.label, x: cx, y: cy, size: units(chosen(auto)), anchor: 'middle', ink })
+      } else if (item.label && (item.kind === 'shutter' || item.kind === 'door' || item.kind === 'arrow' || item.kind === 'footprints')) {
+        const fs = units(chosen(printMarkPt(item.fontSize, minPt)))
+        const gap = fs * 0.4
+        const lineLike = item.kind === 'arrow' || item.kind === 'footprints'
+        const side = lineLike ? (rot % 180 ? 'right' : 'up') : ({ 0: 'up', 90: 'right', 180: 'down', 270: 'left' })[rot] || 'up'
+        const spot = {
+          up: [cx, top - gap - fs * 0.5, 'middle'],
+          down: [cx, top + item.h + gap + fs * 0.5, 'middle'],
+          right: [item.x + item.w + gap, cy, 'start'],
+          left: [item.x - gap, cy, 'end'],
+        }[side]
+        out.push({ text: item.label, x: spot[0], y: spot[1], size: fs, anchor: spot[2], ink })
+      }
+    }
+    return out
+  }
+  // 편집기 서식(그림자 뿌리에 붙은 것)의 글 — 인쇄 문서가 화면과 같은 꼴(테 · 빗금 · 요소 모양)로 그리도록 옮긴다.
+  function printHostCss() {
+    const root = host.getRootNode()
+    const sheets = [...(root.adoptedStyleSheets || []), ...(root.styleSheets ? [...root.styleSheets] : [])]
+    const parts = []
+    for (const sheet of sheets) {
+      try {
+        for (const rule of sheet.cssRules) parts.push(rule.cssText)
+      } catch (error) {
+        // 읽지 못하는 서식(다른 출처)은 건너뛴다.
+      }
+    }
+    return parts.join('\n')
+  }
+  // 범례 견본(제목 칸 SVG, mm) — 화면 범례(테 · 빗금 · 비가동 · 「!」)와 같은 뜻의 모양을 밝은 팔레트 색으로.
+  function printSwatch(look, fill, x, y, size, pal, recolor) {
+    const s = size
+    const top = y - s / 2
+    const nodes = []
+    const box = (attrs) => el('rect', { x, y: top, width: s * 1.3, height: s, rx: s * 0.15, ...attrs })
+    if (look === 'pre') nodes.push(box({ fill: 'none', stroke: pal['ring-pre'], 'stroke-width': s * 0.18, 'stroke-dasharray': `${s * 0.35} ${s * 0.2}` }))
+    else if (look === 'exit') {
+      nodes.push(box({ fill: 'none', stroke: pal['ring-exit-outline'], 'stroke-width': s * 0.3 }))
+      nodes.push(box({ fill: 'none', stroke: pal['ring-exit'], 'stroke-width': s * 0.16 }))
+    } else if (look === 'stopped') {
+      nodes.push(box({ fill: pal['unit-default-fill'], stroke: pal.frame, 'stroke-width': s * 0.06 }))
+      for (let k = 1; k < 5; k += 1) nodes.push(el('line', { x1: x + (k * s * 1.3) / 5 - s * 0.3, y1: top + s, x2: x + (k * s * 1.3) / 5 + s * 0.3, y2: top, stroke: pal.hatch, 'stroke-width': s * 0.08 }))
+    } else if (look === 'offline') {
+      const r = s / 2
+      nodes.push(el('circle', { cx: x + r, cy: y, r: r * 0.9, fill: pal.surface, stroke: pal.text, 'stroke-width': s * 0.1 }))
+      for (const dx of [-0.25, 0.1]) nodes.push(el('rect', { x: x + r + dx * s, y: y - r * 0.45, width: s * 0.14, height: r * 0.9, fill: pal.text }))
+    } else if (look === 'flag') {
+      const r = s / 2
+      nodes.push(el('circle', { cx: x + r, cy: y, r, fill: pal.flag }))
+      const mark = el('text', { x: x + r, y, 'font-size': s * 0.8, 'font-weight': 700, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: pal['flag-ink'] })
+      mark.textContent = '!'
+      nodes.push(mark)
+    } else nodes.push(box({ fill: printRecolor(fill, recolor) || pal['unit-default-fill'], stroke: pal.frame, 'stroke-width': s * 0.06 }))
+    return nodes
+  }
+  // 쪽 하나의 제목 칸(SVG, mm 단위) — 칸 글 · 범례 견본, 여러 장이면 오른쪽 끝에 전체 속 이 쪽 자리.
+  function printBandSvg(plan, page, cells, em, pal, recolor) {
+    const width = plan.sheet.w - 2 * plan.margin
+    const height = plan.sheet.h - plan.margin - plan.band.top
+    // 여러 장이면 오른쪽 끝에 전체 속 이 쪽 자리(작은 지도) — 칸 글은 그 왼쪽까지만 늘어놓는다.
+    const view = printView(S.printChoice.scope)
+    const many = plan.pages.length > 1 && view
+    const mh = Math.min(Math.max(height - 2, 6), 14)
+    const mw = many ? (mh * view.w) / view.h : 0
+    const layout = printBand(cells, width - (many ? mw + PRINT_SETTINGS.bandGap : 0), em)
+    const node = el('svg', { class: 'lp-band', viewBox: `0 0 ${width} ${Math.max(height, 1)}`, width: `${width}mm`, height: `${Math.max(height, 1)}mm` })
+    node.setAttribute('style', `left:${plan.margin}mm;top:${plan.band.top}mm;width:${width}mm;height:${Math.max(height, 1)}mm`)
+    const lift = 1
+    for (const item of layout.items) {
+      const size = item.pt * PRINT_PT_MM
+      let x = item.x
+      if (item.swatch) {
+        for (const part of printSwatch(item.swatch.look, item.swatch.fill, x, item.y + lift, size * 1.0, pal, recolor)) node.append(part)
+        x += size * 1.15 + size * 0.45
+      }
+      const text = el('text', { x, y: item.y + lift, 'font-size': size, 'font-weight': item.weight || 400, 'dominant-baseline': 'central', fill: item.strong ? (pal.accent || pal.text) : pal.text })
+      text.textContent = item.text
+      node.append(text)
+    }
+    if (many) {
+      const k = mh / view.h
+      const left = width - mw
+      node.append(el('rect', { x: left, y: lift, width: mw, height: mh, fill: pal.surface, stroke: pal.frame, 'stroke-width': 0.2 }))
+      const w = page.window
+      node.append(el('rect', { x: left + (w.x - view.x) * k, y: lift + (w.top - view.top) * k, width: w.w * k, height: w.h * k, fill: pal.text, 'fill-opacity': 0.18, stroke: pal.text, 'stroke-width': 0.3 }))
+    }
+    return node
+  }
+  // 도면 SVG 한 벌(쪽마다 viewBox 만 바꿔 쓴다) — 화면 SVG 를 떠서 화면 전용 꾸밈 · 글자를 걷고, 이름표 겹을 더한다.
+  function printDrawing(plan, em, pal, recolor) {
+    const base = svg.cloneNode(true)
+    for (const name of ['tabindex', 'role', 'aria-label', 'style', 'viewBox', 'width', 'height']) base.removeAttribute(name)
+    base.setAttribute('class', 'sle-canvas lp-map')
+    const shown = new Set(printMaterial().units.map((unit) => unit.id))
+    const drop = ['.sle-grid > *', '.sle-compare > *', '.sle-overlay > *', '.sle-guides > *', '.sle-short-badges > *',
+      '.sle-group-names > *', '.sle-zone-tags > *', '.sle-handle', '.sle-focus-ring', '.sle-halo', '.sle-filter-ring', '.sle-corner',
+      '.sle-arrival', '.sle-zone-select', '.sle-zone-tag', '.sle-adjusts', 'text', 'title']
+    for (const selector of drop) for (const node of base.querySelectorAll(selector)) node.remove()
+    for (const group of base.querySelectorAll('.sle-unit')) {
+      if (!shown.has(group.dataset.id)) { group.remove(); continue }
+      group.classList.remove('is-selected', 'is-filter-hit', 'is-filter-out', 'is-hover', 'is-overlap')
+    }
+    for (const group of base.querySelectorAll('.sle-mark')) group.classList.remove('is-selected', 'is-grouped', 'is-violated', 'is-overlap-live')
+    for (const node of base.querySelectorAll('*')) {
+      for (const prop of ['fill', 'stroke']) {
+        const value = node.style.getPropertyValue(prop)
+        const next = printRecolor(value, recolor)
+        if (value && next !== value) node.style.setProperty(prop, next)
+        const attr = node.getAttribute(prop)
+        const nextAttr = printRecolor(attr, recolor)
+        if (attr && nextAttr !== attr) node.setAttribute(prop, nextAttr)
+      }
+    }
+    const units = (pt) => (pt * PRINT_PT_MM) / plan.mpu
+    // 표지(「!」 · 운영 비가동) — 종이 크기로 다시 놓는다(화면은 화면 px 크기).
+    for (const [id, badge] of Object.entries(plan.badges || {})) {
+      const group = [...base.querySelectorAll('.sle-unit')].find((node) => node.dataset.id === id)
+      if (!group) continue
+      const flag = group.querySelector('.sle-flag')
+      if (flag && badge.flag) {
+        const dot = flag.querySelector('.sle-flag-dot')
+        dot.setAttribute('cx', badge.flag.cx)
+        dot.setAttribute('cy', badge.flag.cy)
+        dot.setAttribute('r', badge.r)
+        const mark = el('text', { class: 'sle-flag-text', x: badge.flag.cx, y: badge.flag.cy, 'font-size': badge.r * 1.5 })
+        mark.textContent = '!'
+        flag.append(mark)
+        flag.removeAttribute('style')
+      }
+      const offline = group.querySelector('.sle-offline')
+      if (offline && badge.offline) {
+        const { cx, cy } = badge.offline
+        const r = badge.r
+        const dot = offline.querySelector('.sle-offline-dot')
+        dot.setAttribute('cx', cx)
+        dot.setAttribute('cy', cy)
+        dot.setAttribute('r', r)
+        offline.querySelectorAll('.sle-offline-bar').forEach((bar, k) => setBox(bar, cx + (k ? 0.18 : -0.46) * r, cy - 0.45 * r, 0.28 * r, 0.9 * r))
+        offline.removeAttribute('style')
+      }
+    }
+    const labels = el('g', { class: 'lp-labels' })
+    // 설비명 — 글자 색은 화면 상자의 글자 색(색 기준 · 지연 · 보관)을 밝은 색으로.
+    for (const label of plan.units || []) {
+      const live = S.groups.get(label.id)?.querySelector('.sle-label')
+      const size = units(label.pt)
+      const text = el('text', { class: 'sle-label', 'font-size': size })
+      const ink = printRecolor(live && live.style.fill, recolor)
+      if (ink) text.style.fill = ink
+      const gap = size * PRINT_SETTINGS.lineGap
+      label.lines.forEach((line, k) => {
+        const span = el('tspan', { x: label.x, y: label.y + (k - (label.lines.length - 1) / 2) * gap })
+        span.textContent = line
+        text.append(span)
+      })
+      labels.append(text)
+    }
+    // Main 설비명 — 화면과 같은 알약.
+    for (const group of plan.groups || []) {
+      const size = units(group.pt)
+      const tag = el('g', { class: 'sle-group-name-tag' })
+      tag.append(el('rect', { class: 'sle-group-name-pill', x: group.x - group.w / 2, y: group.y - group.h / 2, width: group.w, height: group.h, rx: group.h / 2 }))
+      const text = el('text', { class: 'sle-group-name-text', x: group.x, y: group.y, 'font-size': size })
+      text.textContent = group.name
+      tag.append(text)
+      labels.append(tag)
+    }
+    // 영역 이름표 — 위 변 안쪽 꼬리표.
+    for (const zone of plan.zones || []) {
+      const size = units(zone.pt)
+      labels.append(el('rect', { class: 'sle-zone-tag', x: zone.x, y: zone.y, width: zone.w, height: zone.h, rx: 0.3 }))
+      const text = el('text', { class: 'sle-mark-text sle-zone-name', x: zone.x + size * 0.45, y: zone.y + zone.h / 2, 'font-size': size, 'text-anchor': 'start', 'dominant-baseline': 'central' })
+      text.textContent = zone.label
+      labels.append(text)
+    }
+    // 그 밖 요소 이름표.
+    for (const caption of printCaptions(printView(S.printChoice.scope) || { x: 0, top: 0, w: W(), h: H() }, plan.mpu, S.printChoice.minPt, em)) {
+      const text = el('text', { class: 'sle-mark-text', x: caption.x, y: caption.y, 'font-size': caption.size, 'text-anchor': caption.anchor, 'dominant-baseline': 'central' })
+      if (caption.ink) text.style.fill = caption.ink
+      text.textContent = caption.text
+      labels.append(text)
+    }
+    // 기둥 이름 — 가운데, 겹치면 비킨 자리(순수 셈).
+    for (const column of plan.columns || []) {
+      const text = el('text', { class: 'sle-mark-text', x: column.x, y: column.y, 'font-size': units(column.pt), 'text-anchor': 'middle', 'dominant-baseline': 'central' })
+      text.textContent = column.label
+      labels.append(text)
+    }
+    base.append(labels)
+    return base
+  }
+  // 인쇄 전용 문서 글 — 쪽마다 도면 SVG(viewBox = 그 쪽 범위) + 제목 칸. 서식을 읽지 못하면 null(그리면 테 · 표지가 망가진다).
+  function printDocument(plan, em) {
+    const css = printHostCss()
+    if (!css) return null
+    const pal = (PRINT && PRINT.palette) || {}
+    const recolor = (PRINT && PRINT.recolor) || {}
+    const drawing = printDrawing(plan, em, pal, recolor)
+    const serial = new XMLSerializer()
+    const sheets = plan.pages.map((page) => {
+      const map = drawing.cloneNode(true)
+      const w = page.window
+      map.setAttribute('viewBox', `${w.x} ${w.top} ${w.w} ${w.h}`)
+      map.setAttribute('preserveAspectRatio', 'xMidYMid meet')
+      map.setAttribute('width', `${page.map.w}mm`)
+      map.setAttribute('height', `${page.map.h}mm`)
+      map.setAttribute('style', `left:${page.map.left}mm;top:${page.map.top}mm;width:${page.map.w}mm;height:${page.map.h}mm`)
+      const cells = printBandCells({ mm: plan.mpu.toFixed(2), page: page.index + 1, pages: plan.pages.length, prefix: plan.prefix })
+      const band = printBandSvg(plan, page, cells, em, pal, recolor)
+      return `<div class="lp-sheet">${serial.serializeToString(map)}${serial.serializeToString(band)}</div>`
+    })
+    const vars = Object.entries(pal).map(([name, value]) => `--sle-${name}: ${String(value).replace(/[;<>{}]/g, '')};`).join(' ')
+    const words = (PRINT && PRINT.words) || {}
+    const title = String(words.title || '').replace(/[<>&]/g, '')
+    return [
+      '<!doctype html><html lang="ko"><head><meta charset="utf-8">',
+      `<title>${title}</title>`,
+      `<style>${css.replace(/<\/style/gi, '')}\n${printPageCss(plan.sheet)}\n.sle.lp-root { display: block; gap: 0; position: static; font-family: var(--sle-font); color: var(--sle-text); }</style>`,
+      `</head><body><div class="sle is-view lp-root" style="${vars.replace(/"/g, '')}">${sheets.join('')}</div></body></html>`,
+    ].join('')
+  }
+  function sendPrintNote(body) {
+    const later = typeof queueMicrotask === 'function' ? queueMicrotask : setTimeout
+    later(() => setTriggerValue('printNote', { epoch: S.epoch, ...body }))
+  }
+  // 「인쇄」 — 문서를 짓고 숨은 iframe 에 실어 그 창의 인쇄를 부른다. 앞 인쇄 틀이 남았으면 걷는다.
+  function runPrint() {
+    const choice = { ...S.printChoice }
+    let doc = null
+    let plan = null
+    try {
+      const em = printEm()
+      plan = printPlanFor(choice, printMaterial(), em)
+      doc = plan ? printDocument(plan, em) : null
+    } catch (error) {
+      doc = null
+    }
+    setPrintOpen(false, true)
+    if (!doc) { sendPrintNote({ failed: true }); return }
+    if (S.printFrame) S.printFrame.remove()
+    const frame = document.createElement('iframe')
+    frame.className = 'sle-print-frame'
+    frame.setAttribute('aria-hidden', 'true')
+    frame.setAttribute('tabindex', '-1')
+    S.printFrame = frame
+    const hidden = plan.hidden.length
+    frame.onload = () => {
+      const win = frame.contentWindow
+      const done = () => {
+        if (S.printFrame === frame) { frame.remove(); S.printFrame = null }
+      }
+      const go = () => {
+        let failed = false
+        try {
+          win.addEventListener('afterprint', () => setTimeout(done, 0))
+          win.focus()
+          win.print()
+        } catch (error) {
+          failed = true
+          done()
+        }
+        if (failed || hidden) sendPrintNote(failed ? { failed: true } : { hidden, minPt: choice.minPt })
+      }
+      const fonts = win && win.document && win.document.fonts
+      if (fonts && fonts.ready) fonts.ready.then(go, go)
+      else go()
+    }
+    frame.srcdoc = doc
+    host.append(frame)
+  }
+  // 설정 판 — 칸마다 고를 단추(용지 단추에는 그 용지로 찍을 쪽 수가 값으로 붙는다). 고른 호기가 없으면 「고른 곳」 은 잠근다.
+  const PRINT_FIELDS = [
+    ['paper', PRINT_SETTINGS.papers.map((paper) => paper.id)],
+    ['minPt', PRINT_SETTINGS.minPts],
+    ['margin', PRINT_SETTINGS.margins],
+    ['scope', PRINT_SETTINGS.scopes],
+  ]
+  const printValueWord = (field, value, pages) => {
+    if (field === 'paper') return pages ? `${value} · ${pages}장` : String(value)
+    if (field === 'minPt') return `${value}pt`
+    if (field === 'margin') return value ? `${value}mm` : '여백 없음'
+    return value === 'pick' ? '고른 곳' : '층 전체'
+  }
+  function syncPrint() {
+    if (!printOpen()) return
+    const choice = S.printChoice
+    const picked = expanded(selectedItems()).length > 0
+    if (choice.scope === 'pick' && !picked) choice.scope = 'floor'
+    let material = null
+    let em = null
+    const pagesOf = (paper) => {
+      try {
+        material = material || printMaterial()
+        em = em || printEm()
+        const plan = printPlanFor({ ...choice, paper }, material, em)
+        return plan ? plan.pages.length : 0
+      } catch (error) {
+        return 0
+      }
+    }
+    for (const [field, values] of PRINT_FIELDS) {
+      const box = printPanel.querySelector(`[data-field="${field}"]`)
+      const buttons = values.map((value) => {
+        const spot = document.createElement('span')
+        spot.className = 'sle-tiphost'
+        spot.setAttribute('aria-describedby', 'sle-tip')
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.setAttribute('role', 'radio')
+        button.setAttribute('aria-checked', String(choice[field] === value))
+        button.textContent = printValueWord(field, value, field === 'paper' ? pagesOf(value) : 0)
+        button.dataset.pick = `${field}|${value}`
+        button.onclick = () => {
+          S.printChoice = printChoice({ ...S.printChoice, [field]: value })
+          rememberPrint()
+          // 단추를 다시 세우므로 누른 단추에 초점을 돌려준다(키보드로 고르는 차례가 끊기지 않게).
+          S.printFocus = button.dataset.pick
+          syncPrint()
+        }
+        spot.append(button)
+        bindTip(spot)
+        if (field === 'scope' && value === 'pick') lockWith(button, picked ? '' : noPickReason(selectedItems()))
+        return spot
+      })
+      box.replaceChildren(...buttons)
+    }
+    if (S.printFocus) {
+      const again = [...printPanel.querySelectorAll('[data-pick]')].find((node) => node.dataset.pick === S.printFocus)
+      S.printFocus = null
+      if (again) again.focus({ preventScroll: true })
+    }
+    lockWith(printGo, PRINT ? '' : '인쇄 재료 없음')
+  }
+  S.printSync = syncPrint
+  function placePrint() {
+    printPanel.style.left = ''
+    const frame = bodyBox.getBoundingClientRect()
+    const anchor = printToggle.getBoundingClientRect()
+    const width = printPanel.offsetWidth
+    printPanel.style.left = `${Math.round(Math.max(8, Math.min(anchor.left - frame.left, frame.width - width - 8)))}px`
+  }
+  function setPrintOpen(open, focusBack) {
+    printPanel.hidden = !open
+    printToggle.setAttribute('aria-expanded', String(open))
+    if (open) {
+      if (keysOpen()) setKeysOpen(false, false)
+      syncPrint()
+      placePrint()
+    }
+    if (!open && focusBack) printToggle.focus({ preventScroll: true })
+  }
+  lockWith(printToggle, PRINT ? '' : '인쇄 재료 없음')
+  printToggle.onclick = () => setPrintOpen(!printOpen(), false)
+  q('.sle-print-close').onclick = () => setPrintOpen(false, true)
+  printGo.onclick = () => runPrint()
+  // 판 안의 키는 도면 단축키(확대 · 화면 옮기기)로 새지 않는다. Esc 는 판을 닫는다.
+  printPanel.onkeydown = (event) => {
+    if (event.key === 'Escape') { event.preventDefault(); setPrintOpen(false, true) }
+    event.stopPropagation()
+  }
+  S.printOutside = (event) => {
+    const path = event.composedPath()
+    if (printOpen() && !path.includes(printPanel) && !path.includes(printToggle)) setPrintOpen(false, false)
+  }
+  if (!S.onPrintPointer) {
+    S.onPrintPointer = (event) => S.printOutside(event)
+    document.addEventListener('pointerdown', S.onPrintPointer, true)
+  }
+  if (printOpen()) syncPrint()
+
   // ---------------------------------------------------------------- 화면 고정(도구 줄 「화면 고정」)
   // 켜면 본문 스크롤 칸을 굴려 편집기 맨 위를 가림 끝(화면 탭 줄 아래) + 8px 에 맞추고, `<html data-space-lock="1">` 을 달아
   // 페이지 서식(파이썬 `space_lock_style`)이 본문 스크롤을 막게 한다 — 다른 화면으로 가면 그 서식이 사라져 정리 함수가 돌지
@@ -10037,6 +10568,7 @@ export default function (component) {
     layoutPanels()
     layoutSheet()
     if (keysOpen()) placeKeys()
+    if (printOpen()) placePrint()
     if (S.tipFor) placeTip(S.tipFor)
     if (S.lock) alignLock()
     else {

@@ -17,6 +17,7 @@ from streamlit.delta_generator import DeltaGenerator
 
 from capa_simulation import alerts, shared_process
 from capa_simulation.components import grade_ui, sso_identity
+from capa_simulation.components.app_header import equipment_header_suffix
 from capa_simulation.components.data_error_mark import render_data_error
 from capa_simulation.components.equipment_data_workspace import (
     Frames,
@@ -138,6 +139,7 @@ from capa_simulation.components.space_layout import (
     unit_search_targets,
 )
 from capa_simulation.components.space_layout_editor import (
+    print_note_text,
     render_fab_layout_editor,
     render_fab_layout_viewer,
     render_space_layout_editor,
@@ -656,6 +658,14 @@ def _search_hidden(key: FloorKey, as_of_day: date, unit: str, covered: bool) -> 
     _queue_space_flash(
         f"{quoted(unit)} {floor_label(key)} · {as_of_day.isoformat()}에 {why}", kind="info"
     )
+
+
+def _print_note(key: FloorKey, payload: Mapping[str, Any]) -> None:
+    """층 도면 `printNote` 콜백 — 레이아웃 인쇄가 최소 글자로 들어가지 않은 설비명을 빼고
+    찍었거나 인쇄 문서를 짓지 못했다. 알림창 · Alarm 한 마디다(글은 `print_note_text`)."""
+    text = print_note_text(key, payload)
+    if text:
+        _queue_space_flash(text, kind="error" if payload.get("failed") is True else "info")
 
 
 def _take_unit_focus(key: FloorKey) -> dict[str, str] | None:
@@ -3451,6 +3461,11 @@ else:
                 # 맞추지 않고 알려 온다(알림창).
                 focus=search_focus,
                 on_focus_hidden=partial(_search_hidden, selected, as_of),
+                # 「레이아웃 인쇄」 제목 칸의 설비 시나리오 글(머리 띠 꼬리와 같은 글) · 가정 배치
+                # 표지(epoch 밖).
+                print_scenario=equipment_header_suffix(equipment_session.label()),
+                print_assumption=equipment_session.is_assumption,
+                on_print_note=partial(_print_note, selected),
             )
     # 필요 단축 보기 칸 — 바깥은 늘 서는 테두리 없는 칸이고 켠 동안만 안쪽 테두리 칸이 선다(빈 칸에
     # 테두리를 주지 않는다 — 끈 동안 빈 테두리가 선다).

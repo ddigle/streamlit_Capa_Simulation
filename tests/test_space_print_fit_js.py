@@ -1,9 +1,11 @@
-# Purpose: 레이아웃 인쇄의 맞추는 셈(`print_fit.js` — 1칸 mm · 이름 꼴 · 쪽 나누기 · 기둥 이름 비키기)을 node 로 검사한다.
+# Purpose: 레이아웃 인쇄의 맞추는 셈(`print_fit.js` — 1칸 · 이름 꼴 · 쪽 · 기둥 비키기)을 본다.
 
-"""2026-12-01 요청 「Space 레이아웃만 인쇄」 첫 판 — 순수 셈은 `space_layout_editor_assets/print_fit.js` 한 파일이고
-DOM 이 없어 node 로 통째로 돈다(`js_runner` — node·bun 이 없으면 건너뛰고 CI 에서는 실패). 글자 폭은 브라우저가 실제
-글꼴로 재어 넘기는 자리라 여기서는 어림(라틴 0.6 em · 한글 1 em, 굵기 700 은 5% 넓게)을 넘긴다. 도면 재료는 합성 견본
-(`DEMO-…` 설비명 · 6 × 4칸 상자)이다 — 표본 수치를 계약으로 박지 않고 꼴(한 장 · 여러 장 · 숨김 · 비킴)을 본다.
+"""2026-12-01 요청 「Space 레이아웃만 인쇄」 첫 판 — 순수 셈은
+`space_layout_editor_assets/print_fit.js` 한 파일이고 DOM 이 없어 node 로 통째로 돈다(`js_runner` —
+node·bun 이 없으면 건너뛰고 CI 에서는 실패). 글자 폭은 브라우저가 실제 글꼴로 재어 넘기는 자리라
+여기서는 어림(라틴 0.6 em · 한글 1 em, 굵기 700 은 5% 넓게)을 넘긴다. 도면 재료는 합성
+견본(`DEMO-…` 설비명 · 6 × 4칸 상자)이다 — 표본 수치를 계약으로 박지 않고 꼴(한 장 · 여러 장 ·
+숨김 · 비킴)을 본다.
 """
 
 from __future__ import annotations
@@ -20,7 +22,8 @@ PRINT_JS = (space_layout_editor._ASSETS / "print_fit.js").read_text(encoding="ut
 _RUNNER = """
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
 %s
-const em = (text, weight) => [...String(text)].reduce((sum, ch) => sum + (ch.charCodeAt(0) >= 0x1100 ? 1 : 0.6), 0)
+const wide = (ch) => (ch.charCodeAt(0) >= 0x1100 ? 1 : 0.6)
+const em = (text, weight) => [...String(text)].reduce((sum, ch) => sum + wide(ch), 0)
   * (weight >= 700 ? 1.05 : 1)
 const out = {}
 const run = {
@@ -59,8 +62,8 @@ def _grid_units(
     tags: tuple[str, ...] = ("LGR-",),
     pitch: tuple[float, float] = (7.5, 5.5),
 ) -> list[dict[str, Any]]:
-    """합성 층 — 6 × 4칸 상자를 격자로 늘어놓은 호기(이름 `DEMO-LGR-001` 꼴, 위가 0). `tags` 를 여럿 주면 차례로
-    돌려 써 공통 앞글자가 없는 층이 된다."""
+    """합성 층 — 6 × 4칸 상자를 격자로 늘어놓은 호기(이름 `DEMO-LGR-001` 꼴, 위가 0). `tags` 를
+    여럿 주면 차례로 돌려 써 공통 앞글자가 없는 층이 된다."""
     units = []
     for row in range(rows):
         for col in range(cols):
@@ -101,7 +104,8 @@ def _plan(units: list[dict[str, Any]], **settings: Any) -> dict[str, Any]:
 
 
 def test_the_first_cut_defaults_are_the_board_recommendations_in_one_table() -> None:
-    """임시 기본값(결정 보드 권장안 — 사용자 답 대기)은 표 한 곳에 있다. 바꾸면 이 시험이 함께 바뀐다."""
+    """임시 기본값(결정 보드 권장안 — 사용자 답 대기)은 표 한 곳에 있다. 바꾸면 이 시험도
+    바뀐다."""
     settings = _run({"settings": [None]})["settings"][0]
     assert [paper["id"] for paper in settings["papers"]] == ["A4", "A3"]
     assert settings["paper"] == "A4"
@@ -138,7 +142,9 @@ def test_stored_choices_outside_the_table_fall_back_to_the_defaults() -> None:
 def test_the_orientation_follows_the_drawing_shape() -> None:
     wide = {"x": 0, "top": 0, "w": 160, "h": 100}
     tall = {"x": 0, "top": 0, "w": 60, "h": 120}
-    out = _run({"orient": [[wide, "A3", 5, 14], [tall, "A3", 5, 14], [wide, "A4", 0, 14]]})["orient"]
+    out = _run({"orient": [[wide, "A3", 5, 14], [tall, "A3", 5, 14], [wide, "A4", 0, 14]]})[
+        "orient"
+    ]
     assert out[0] == {"w": 420, "h": 297, "landscape": True}
     assert out[1] == {"w": 297, "h": 420, "landscape": False}
     assert out[2]["landscape"] is True
@@ -146,9 +152,9 @@ def test_the_orientation_follows_the_drawing_shape() -> None:
 
 def test_one_cell_in_mm_fills_one_direction_inside_the_margin_and_the_title_strip() -> None:
     view = {"x": 0, "top": 0, "w": 160, "h": 100}
-    out = _run({"fit": [[view, 420, 297, 0, 14], [view, 420, 297, 5, 14], [view, 297, 210, 5, 14]]})[
-        "fit"
-    ]
+    out = _run(
+        {"fit": [[view, 420, 297, 0, 14], [view, 420, 297, 5, 14], [view, 297, 210, 5, 14]]}
+    )["fit"]
     assert abs(out[0] - min(420 / 160, 283 / 100)) < 1e-9
     assert abs(out[1] - min(410 / 160, 273 / 100)) < 1e-9
     assert abs(out[2] - min(287 / 160, 186 / 100)) < 1e-9
@@ -316,7 +322,8 @@ def test_a_column_label_stays_centred_when_free_and_steps_aside_when_it_covers_a
     size = {"w": 2.0, "h": 1.0}
     free = {"id": "c1", "label": "A-01", "x": 50, "top": 50, "w": 1.5, "h": 1.5}
     busy = {"id": "c2", "label": "A-02", "x": 10, "top": 10, "w": 1.5, "h": 1.5}
-    # 기둥 c2 가운데에 설비명 상자가 있고 아래쪽도 막혔다 — 위 · 오른쪽 · 왼쪽 가운데 덜 겹치는 곳(위)으로 비킨다.
+    # 기둥 c2 가운데에 설비명 상자가 있고 아래쪽도 막혔다 — 위 · 오른쪽 · 왼쪽 가운데 덜 겹치는
+    # 곳(위)으로 비킨다.
     blockers = [
         {"x": 9.5, "y": 10.0, "w": 2.5, "h": 1.5},
         {"x": 9.0, "y": 11.5, "w": 3.5, "h": 2.0},
@@ -352,7 +359,15 @@ def test_column_and_zone_labels_come_from_the_material_not_from_the_screen() -> 
             {"id": "c2", "label": "", "x": 60, "top": 40, "w": 1.5, "h": 1.5},
         ],
         "zones": [
-            {"id": "z1", "label": "3층 B 베이", "x": 10, "top": 10, "w": 40, "h": 20, "align": "right"}
+            {
+                "id": "z1",
+                "label": "3층 B 베이",
+                "x": 10,
+                "top": 10,
+                "w": 40,
+                "h": 20,
+                "align": "right",
+            }
         ],
         "settings": {"paper": "A4", "minPt": 8},
         "band": [],
@@ -385,7 +400,8 @@ def test_the_pick_scope_only_weighs_units_inside_the_range() -> None:
     assert plan["mpu"] > 5
 
 
-# ------------------------------------------------------------------------------- 제목 칸 · 색 · 서식
+# ------------------------------------------------------------------------------- 제목 칸 · 색 ·
+# 서식
 
 
 def test_the_title_strip_wraps_and_starts_the_legend_on_its_own_line() -> None:
