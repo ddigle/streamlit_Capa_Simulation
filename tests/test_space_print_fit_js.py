@@ -587,6 +587,82 @@ def test_a_pill_with_room_above_stays_centred_above_and_one_with_no_room_steps_o
     assert side["x"] + side["w"] / 2 <= 40 + 1e-9 or side["x"] - side["w"] / 2 >= 46 - 1e-9
 
 
+@pytest.mark.parametrize(
+    ("paper", "min_pt"),
+    [("A3", 7), ("A4", 7), ("A4", 8), ("A4", 6)],
+    ids=["A3-7pt", "A4-7pt", "A4-8pt", "A4-6pt"],
+)
+def test_zone_tags_cover_no_unit_name_and_take_the_name_size(paper: str, min_pt: int) -> None:
+    """영역 꼬리표는 설비명 상자와 겹치지 않는 자리(영역 테 위 · 빈 모서리)에 선다 — 사본 앱 PDF
+    에서 꼬리표가 영역 첫 설비명 윗줄을 덮던 판들(7pt 12 ~ 27%, 6pt 24 ~ 34%). 글자는 최소 글자
+    이상에서 설비명 크기(가장 작은 설비명 pt, 표의 영역 글자가 상한)와 같다 — 8pt 고정이면 6pt
+    판에서 상대적으로 커져 더 덮었다. 꼬리표는 찍을 범위 안이고 알약 · 기둥 이름과도 겹치지
+    않는다."""
+    body = {**_c2_floor(), "settings": {"paper": paper, "minPt": min_pt, "margin": 5}}
+    plan = _run({"plan": [body]})["plan"][0]
+    assert plan["hidden"] == []
+    names = _name_boxes(plan)
+    pills = [_pill_box(group) for group in plan["groups"]]
+    smallest = min(label["pt"] for label in plan["units"])
+    assert len(plan["zones"]) == 2
+    for zone in plan["zones"]:
+        tag = {"x": zone["x"], "y": zone["y"], "w": zone["w"], "h": zone["h"]}
+        assert sum(_area(tag, box) for box in names + pills) <= 1e-9, zone["label"]
+        assert zone["overlap"] <= 1e-9
+        assert zone["pt"] == max(min_pt, min(8, smallest))
+        assert tag["x"] >= -1e-9 and tag["x"] + tag["w"] <= 200 + 1e-9
+        assert tag["y"] >= -1e-9 and tag["y"] + tag["h"] <= 120 + 1e-9
+    for column in plan["columns"]:
+        rect = {
+            "x": column["x"] - column["w"] / 2,
+            "y": column["y"] - column["h"] / 2,
+            "w": column["w"],
+            "h": column["h"],
+        }
+        tags = [{"x": z["x"], "y": z["y"], "w": z["w"], "h": z["h"]} for z in plan["zones"]]
+        assert sum(_area(rect, tag) for tag in tags) <= 1e-9, column["label"]
+
+
+def test_a_covered_zone_tag_lifts_above_the_edge_or_takes_a_free_corner() -> None:
+    """덮이지 않은 꼬리표는 고른 정렬의 위 변 안쪽 그대로다. 첫 설비가 위 변 안쪽을 덮으면 화면처럼
+    위 변 바로 바깥으로 올리고, 위가 도면 위 끝이라 자리가 없으면 비어 있는 모서리로 간다."""
+
+    def unit(uid: str, x: float, top: float) -> dict[str, Any]:
+        return {
+            "id": uid,
+            "name": f"DEMO-LGR-{uid}",
+            "x": x,
+            "top": top,
+            "w": 6,
+            "h": 4,
+            "group": None,
+            "flag": False,
+            "offline": False,
+        }
+
+    zone = {"id": "z", "label": "Laser Grooving", "x": 10, "top": 20, "w": 40, "h": 20}
+    body = {
+        "view": {"x": 0, "top": 0, "w": 160, "h": 100},
+        "units": [unit("001", 11, 21)],
+        "groups": [],
+        "columns": [],
+        "zones": [zone],
+        "settings": {"paper": "A3"},
+        "band": [],
+    }
+    (free,) = _run({"plan": [{**body, "units": [unit("001", 30, 30)]}]})["plan"][0]["zones"]
+    assert (free["x"], free["y"], free["spot"]) == (10, 20, "top")
+    (lifted,) = _run({"plan": [body]})["plan"][0]["zones"]
+    assert lifted["spot"] == "above" and lifted["x"] == 10
+    assert lifted["y"] + lifted["h"] == pytest.approx(20)
+    edge = {**zone, "top": 0}
+    (corner,) = _run({"plan": [{**body, "units": [unit("001", 11, 1)], "zones": [edge]}]})["plan"][
+        0
+    ]["zones"]
+    assert corner["overlap"] == 0 and corner["y"] >= 0
+    assert corner["spot"] != "top" and corner["spot"] != "above"
+
+
 def test_a_column_label_stays_centred_when_free_and_steps_aside_when_it_covers_a_name() -> None:
     size = {"w": 2.0, "h": 1.0}
     free = {"id": "c1", "label": "A-01", "x": 50, "top": 50, "w": 1.5, "h": 1.5}
