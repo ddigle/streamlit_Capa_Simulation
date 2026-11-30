@@ -1086,7 +1086,8 @@ def test_units_cut_by_the_pick_range_write_their_names_in_the_part_inside() -> N
     """「고른 곳」 범위 끝에 걸린 곁 호기는 범위 안 몫에 이름을 쓴다(범위 밖은 자름) — 가운데가 범위
     밖이어도 이름이 잘리지 않는다. 범위 안 몫에 최소 글자로 안 드는 호기는 쓰지 않고 `cut` 으로만
     남긴다(범위가 자른 것이라 빠진 설비명 수 `hidden` 에 넣지 않는다). 쪽 수는 범위 안에 온전히
-    든 호기로 정한다."""
+    든 호기로 정한다 — 범위 끝에 걸린 작은 곁 호기(`tiny`, 0.5칸)는 온 상자로 재면 2장이 필요하지만
+    쪽 수를 늘리지 않는다."""
 
     def unit(uid: str, name: str, x: float, top: float) -> dict[str, Any]:
         return {
@@ -1107,6 +1108,7 @@ def test_units_cut_by_the_pick_range_write_their_names_in_the_part_inside() -> N
         unit("half", "DEMO-PBD-052", 17, 8),
         unit("low", "DEMO-PBD-044", 8, 18),
         unit("sliver", "DEMO-PBD-053", 19.8, 8),
+        {**unit("tiny", "DEMO-WLD-0001", 19.75, 2), "w": 0.5, "h": 0.5},
     ]
     body = {
         "view": view,
@@ -1125,7 +1127,7 @@ def test_units_cut_by_the_pick_range_write_their_names_in_the_part_inside() -> N
         assert box["y"] >= -1e-9 and box["y"] + box["h"] <= 20 + 1e-9
     assert boxes["half"]["x"] >= 17 - 1e-9
     assert boxes["low"]["y"] >= 18 - 1e-9
-    assert plan["cut"] == ["sliver"]
+    assert plan["cut"] == ["sliver", "tiny"]
     assert plan["hidden"] == []
     assert (plan["cols"], plan["rows"]) == (1, 1)
 
