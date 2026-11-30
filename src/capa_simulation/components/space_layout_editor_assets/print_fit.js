@@ -348,7 +348,7 @@ function printOverlapSum(rect, list) {
 
 // Main 설비명 알약 자리 — 묶음 범위 group {x, top, w, h}(칸, 위가 0) 둘레에서 이름과 겹치지 않는 곳. pill {w, h} 는 알약 크기, gap 은 테와
 // 띄울 틈, clear 는 이름과 둘 틈. labels 는 비킬 수 있는 설비명 상자 [{x, y, w, h, up, down}](up · down — 제 상자 안에서 위 · 아래로
-// 비킬 수 있는 틈), fixed 는 비키지 않는 이름(앞서 놓은 알약) [{x, y, w, h}]. 갈래 차례:
+// 비킬 수 있는 틈), fixed 는 비키지 않는 것(앞서 놓은 알약 · 표지) [{x, y, w, h}]. 갈래 차례:
 //   1) 묶음 위 — 바깥 위(화면 자리)에서 테에 걸쳐 안쪽 위 띠까지, 가로는 가운데부터 묶음 · 알약 폭 안에서 비켜 가장 가까운 빈 곳
 //   2) 묶음 아래 — 같은 꼴, 3) 테 밖 왼쪽 · 오른쪽 — 세로는 묶음 가운데부터
 // 갈래마다 빈 곳이 없으면 설비명을 제 상자 안 틈만큼 비켜 빈 곳을 만들어 본 뒤 다음 갈래로 간다 — 비킨 설비명은 moves [{index,
@@ -428,7 +428,7 @@ function printGroupSpot(group, pill, gap, labels, fixed, bounds, clear) {
   return { ...least, moves: [] }
 }
 
-// 영역 꼬리표 자리(왼쪽 위 {x, y}, 칸) — 영역 zone {x, top, w, h, align} 의 후보 가운데 이름(blockers — 설비명 · 알약 · 앞서 놓은 꼬리표)과
+// 영역 꼬리표 자리(왼쪽 위 {x, y}, 칸) — 영역 zone {x, top, w, h, align} 의 후보 가운데 이름(blockers — 설비명 · 알약 · 표지 · 앞서 놓은 꼬리표)과
 // 덜 겹치는 곳, 같으면 설비 상자(boxes)와 덜 겹치는 곳, 그것도 같으면 차례. 차례: 고른 정렬의 위 변 안쪽(`top` — 화면 자리) → 그
 // 정렬의 위 변 바로 바깥(`above` — 화면이 덮인 꼬리표를 올리는 자리) → 다른 정렬의 위 변 안쪽(`top-left` · `top-center` ·
 // `top-right`) · 바깥(`above-…`) → 아래 모서리 안쪽(`bottom-left` · `bottom-right`). 자리마다 찍을 범위 bounds 안으로 민다(그래도 범위
@@ -770,8 +770,15 @@ function printPlan(input) {
     })
   }
   // Main 설비명 — 흰 알약으로 묶음마다 한 번. 설비명 위에 그리므로 설비명과 겹치지 않는 묶음 둘레 자리에 둔다(`printGroupSpot` — 묶음
-  // 위 → 아래 → 테 밖 옆, 모자라면 설비명을 제 상자 안 틈만큼 비킴). 앞서 놓은 알약도 피한다. 이름과 둘 틈(알약 글자의 0.2 배)은
-  // 설비명 자리 높이(줄 간격)보다 브라우저 글꼴 칸이 위아래로 더 큰 몫(글자의 0.13 배 남짓)을 덮는다 — 알약 테가 글자에 닿지 않게.
+  // 위 → 아래 → 테 밖 옆, 모자라면 설비명을 제 상자 안 틈만큼 비킴). 앞서 놓은 알약 · 「!」 · 운영 비가동 표지(상자 위 변에 반쯤 걸쳐
+  // 줄 사이 틈으로 나온다 — 알약이 덮으면 표지가 사라진다)도 피한다. 이름과 둘 틈(알약 글자의 0.2 배)은 설비명 자리 높이(줄 간격)보다
+  // 브라우저 글꼴 칸이 위아래로 더 큰 몫(글자의 0.13 배 남짓)을 덮는다 — 알약 테가 글자에 닿지 않게.
+  const badgeBoxes = []
+  for (const badge of Object.values(badges)) {
+    for (const mark of [badge.flag, badge.offline]) {
+      if (mark) badgeBoxes.push({ x: mark.cx - badge.r, y: mark.cy - badge.r, w: badge.r * 2, h: badge.r * 2 })
+    }
+  }
   const groupPt = Math.min(Math.max(PRINT_SETTINGS.groupPt, minPt), PRINT_SETTINGS.unitMaxPt)
   const groups = []
   for (const group of input.groups || []) {
@@ -782,7 +789,7 @@ function printPlan(input) {
     const labels = placed.map((label) => ({
       ...label.box, up: label.box.y - label.room.top, down: label.room.top + label.room.h - (label.box.y + label.box.h),
     }))
-    const fixed = groups.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))
+    const fixed = [...badgeBoxes, ...groups.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))]
     const spot = printGroupSpot(group, { w, h }, size * 0.25, labels, fixed, view, size * 0.2)
     for (const move of spot.moves) {
       const label = placed[move.index]
@@ -792,7 +799,7 @@ function printPlan(input) {
     groups.push({ key: group.key, name: group.name, pt: groupPt, x: spot.x, y: spot.y, w, h, overlap: spot.overlap })
   }
   // 영역 이름표(꼬리표) — 글자는 최소 글자 이상에서 설비명 크기(이 판의 가장 작은 설비명 pt — 표 `zonePt` 가 상한, 설비명이 없으면
-  // 그 값)와 같다 — 고정 크기면 작은 최소 글자 판에서 상대적으로 커져 설비명을 덮는다. 자리는 설비명 · 알약을 덮지 않는 곳
+  // 그 값)와 같다 — 고정 크기면 작은 최소 글자 판에서 상대적으로 커져 설비명을 덮는다. 자리는 설비명 · 알약 · 표지를 덮지 않는 곳
   // (`printZoneSpot` — 고른 정렬의 위 변 안쪽 → 위 변 바로 바깥 → 다른 모서리).
   const named = placed.map((label) => label.pt)
   const zonePt = Math.max(minPt, named.length ? Math.min(PRINT_SETTINGS.zonePt, ...named) : PRINT_SETTINGS.zonePt)
@@ -804,7 +811,7 @@ function printPlan(input) {
     const size = unitPt(zonePt)
     const w = em(zone.label, 700) * size + size * 0.9
     const h = size * 1.6
-    const taken = [...placed.map((label) => label.box), ...pillBoxes, ...zones.map((z) => ({ x: z.x, y: z.y, w: z.w, h: z.h }))]
+    const taken = [...placed.map((label) => label.box), ...pillBoxes, ...badgeBoxes, ...zones.map((z) => ({ x: z.x, y: z.y, w: z.w, h: z.h }))]
     const spot = printZoneSpot(zone, { w, h }, taken, unitBoxes, view)
     zones.push({ id: zone.id, label: zone.label, pt: zonePt, x: spot.x, y: spot.y, w, h, spot: spot.spot, overlap: spot.overlap })
   }
