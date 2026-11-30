@@ -3711,6 +3711,19 @@ def test_the_line_class_row_applies_one_process_group_at_once_and_a_second_press
         ("PKG", "secondary", False, ""),
         ("TEST", "secondary", True, PROCESS_GROUP_ABSENT_HELP),
     ]
+    # 모양 — 주요 Case 칩과 같은 알약 줄(좁으면 감싸 내림 · 글 폭 아래로 줄지 않음 · 칠한 글자색).
+    style = " ".join(
+        str(element.proto.body)
+        for element in app.get("html")
+        if ".st-key-home_line_class_row" in str(element.proto.body)
+    )
+    row = ".st-key-home_line_class_row"
+    painted = f'{row} button[kind="primary"]'
+    assert f"{row} {{ flex-wrap: wrap;" in style
+    assert f'{row} > [data-testid="stElementContainer"] {{ min-width: max-content; }}' in style
+    assert f"{painted}, {painted}:hover" in style
+    assert "color: " in style.split(f"{painted}:focus-visible", 1)[1]
+    assert ".st-key-home_line_class_field .st-key-condition_name_line_class" in style
     # 자리 — 주요 Case 칩 셋 바로 다음, 카드 첫 토글 앞이다.
     keys = _sidebar_widget_keys(app)
     first_line_class = keys.index(f"{LINE_CLASS_BUTTON_PREFIX}{groups[0]}")
