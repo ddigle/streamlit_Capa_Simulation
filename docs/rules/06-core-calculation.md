@@ -72,7 +72,7 @@ CSV 에서 빈칸으로 그려져 「값 없음」 과 구별되지 않는다.
 - `Area_Name = Main`: `UPEH`
 - `Area_Name = MI`: `60 / ST`
   - **`RQ_UPEH` 의 `ST` 는 한 개당 분(min/unit)으로 입력한다**(정의, 2026-10-22 사용자 결정). 값 크기로 단위를
-    가르거나 갈래를 두지 않는다. 근거: 사내 8-2 의 기존÷신규 ≈60 무리(13,077키)가 모두 MI 경로·60 ±0.1% 였다.
+    가르거나 갈래를 두지 않는다. 근거: 사내 8-2 의 기존÷신규 ≈60 무리가 모두 MI 경로·60 ±0.1% 였다.
     식은 `unit_capacity.converted_upeh` 한 곳이고 기존 결과 대조(`legacy_comparison.hourly_rate`)도 그것을 부른다.
 - 소요기준 `CHIP`·`PKG` 는 위 값을 다시 1,000 으로 나눈다(부하량이 K개).
 - UPEH·Lot/WF 측정률과 `RQ_REQB`의 `Area_Name`은 Core Data 변환 및 기존 리비전의

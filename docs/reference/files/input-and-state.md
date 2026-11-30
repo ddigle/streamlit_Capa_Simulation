@@ -369,7 +369,7 @@
   모듈 설명). 못 읽은 값은 `None`
   (화면 「모름」)이고 판정하지 않는다 — 앞뒤 OOM 종료 수가 다르면 그 사이 cgroup 이 죽인 것이라는 읽기는 사람 몫이다. 표준 라이브러리만이고 예외를
   내지 않는다. 띄우기 바로 앞에는 프로세스 단서도 한 번 읽는다(`process_clues` → `container_start_report.ProcessClues` — 2026-11-21 사내 확인: 멈춤이 저장된 채 CI/CD 뒤 새 pod 는 「넣기」 가 되고
-  약 16시간 떠 있던 pod 는 import 단계에서 바깥 SIGKILL, 2026-11-21 사용자 결정 「이번 배포에 더하기」) — 부른 프로세스(앱이면 Streamlit 서버, 시작 스크립트면 그
+  오래 떠 있던 pod 는 import 단계에서 바깥 SIGKILL, 2026-11-21 사용자 결정 「이번 배포에 더하기」) — 부른 프로세스(앱이면 Streamlit 서버, 시작 스크립트면 그
   프로세스)가 뜬 시간(`/proc/self/stat` 22째 칸 시작 틱 — `comm` 이 괄호 · 공백을 품어도 마지막 `)` 뒤부터 가른다 — ÷ `os.sysconf("SC_CLK_TCK")` 를 `/proc/uptime` 에서
   뺌, Windows 는 틱을 묻지 않고 모름 `clock_ticks`), 스레드(`/proc/self/status` 의 `Threads`), 열린 파일(`/proc/self/fd` 항목 수 — 세는 동안 연 것 하나를 품는다),
   cgroup 프로세스 · 스레드 수 · 한도(v2 뿌리 `pids.current` · `pids.max`, 없으면 v1 `pids/` — 커널이 스레드도 하나씩 세어 앱 스레드 수 이상이다. 「max」 는 그 cgroup 에 한도
