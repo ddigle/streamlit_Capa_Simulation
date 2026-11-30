@@ -2,7 +2,8 @@
 //
 // 등록 때 `editor.js` 앞에 이어 붙어 한 ES 모듈이 된다(`space_layout_editor._EDITOR`) — 맨 위 이름은 모두 `print` · `PRINT_` 로
 // 시작하고 `import` · `export` 를 쓰지 않는다. 도면 재료를 받아 「1칸이 종이에서 몇 mm 인가 · 설비명을 어떤 꼴(한 줄 · 두 줄 · 공통
-// 앞글자 뗌)로 몇 pt 에 쓰나 · 몇 장으로 나누나 · 기둥 이름을 어디로 비키나 · 제목 칸을 어떻게 놓나」 를 평범한 자료로 돌려준다.
+// 앞글자 뗌)로 몇 pt 에 쓰나 · 몇 장으로 나누나 · Main 설비명 알약 · 영역 꼬리표 · 기둥 이름을 어디로 비키나 · 제목 칸을 어떻게
+// 놓나」 를 평범한 자료로 돌려준다. 「고른 곳」 범위는 편집기 「고른 곳 보기」 와 한 셈이다(`printFocusView`).
 // 글자 폭은 `em(text, weight)`(글자 크기 1 일 때의 폭)로 받는다 — 인쇄 때 브라우저가 실제 글꼴로 재어 넘기고, node 시험은 어림을
 // 넘긴다. 좌표는 도면 단위(칸)이고 위가 0 이다(`svgTop` 뒤 — y 아래로). 종이 쪽 값은 mm · pt 다.
 // `tests/test_space_print_fit_js.py` 가 이 파일 전체를 node 로 돌린다. React 로 옮길 때 이 몫은 그대로 들고 간다.
@@ -427,6 +428,43 @@ function printGroupSpot(group, pill, gap, labels, fixed, bounds, clear) {
   return { ...least, moves: [] }
 }
 
+// 영역 꼬리표 자리(왼쪽 위 {x, y}, 칸) — 영역 zone {x, top, w, h, align} 의 후보 가운데 이름(blockers — 설비명 · 알약 · 앞서 놓은 꼬리표)과
+// 덜 겹치는 곳, 같으면 설비 상자(boxes)와 덜 겹치는 곳, 그것도 같으면 차례. 차례: 고른 정렬의 위 변 안쪽(`top` — 화면 자리) → 그
+// 정렬의 위 변 바로 바깥(`above` — 화면이 덮인 꼬리표를 올리는 자리) → 다른 정렬의 위 변 안쪽(`top-left` · `top-center` ·
+// `top-right`) · 바깥(`above-…`) → 아래 모서리 안쪽(`bottom-left` · `bottom-right`). 자리마다 찍을 범위 bounds 안으로 민다(그래도 범위
+// 밖으로 나가는 몫이 적은 곳이 먼저). tag {w, h}. {x, y, spot, overlap}.
+function printZoneSpot(zone, tag, blockers, boxes, bounds) {
+  const along = { left: zone.x, center: zone.x + (zone.w - tag.w) / 2, right: zone.x + zone.w - tag.w }
+  const chosen = zone.align === 'center' || zone.align === 'right' ? zone.align : 'left'
+  const others = ['left', 'center', 'right'].filter((align) => align !== chosen)
+  const tries = [
+    ['top', along[chosen], zone.top],
+    ['above', along[chosen], zone.top - tag.h],
+    ...others.map((align) => [`top-${align}`, along[align], zone.top]),
+    ...others.map((align) => [`above-${align}`, along[align], zone.top - tag.h]),
+    ['bottom-left', along.left, zone.top + zone.h - tag.h],
+    ['bottom-right', along.right, zone.top + zone.h - tag.h],
+  ]
+  const room = { x: bounds.x, y: bounds.top, w: bounds.w, h: bounds.h }
+  // 앞 값부터 견준다(1e-9 안이면 같음).
+  const less = (a, b) => {
+    for (let k = 0; k < a.length; k += 1) if (Math.abs(a[k] - b[k]) > 1e-9) return a[k] < b[k]
+    return false
+  }
+  // 왼쪽 위 끝 start · 길이 extent 를 범위 [low, low + span] 안으로(`printInside` 와 같은 밀기 — 끝 좌표로 셈).
+  const inside = (start, extent, low, span) => (span >= extent ? Math.min(Math.max(start, low), low + span - extent) : low + (span - extent) / 2)
+  let best = null
+  for (const [spot, rawX, rawY] of tries) {
+    const x = inside(rawX, tag.w, bounds.x, bounds.w)
+    const y = inside(rawY, tag.h, bounds.top, bounds.h)
+    const rect = { x, y, w: tag.w, h: tag.h }
+    const overlap = printOverlapSum(rect, blockers)
+    const score = [Math.max(tag.w * tag.h - printOverlap(rect, room), 0), overlap, printOverlapSum(rect, boxes)]
+    if (!best || less(score, best.score)) best = { x, y, spot, overlap, score }
+  }
+  return { x: best.x, y: best.y, spot: best.spot, overlap: best.overlap }
+}
+
 // 기둥 이름 자리 — 기둥 가운데에 서고, 다른 이름(설비명 · Main 설비명 · 영역 이름표 · 앞서 놓은 기둥 이름)과 겹치면 둘레 넷(위 ·
 // 오른쪽 · 아래 · 왼쪽) 가운데 덜 겹치는 곳으로 비킨다(같으면 그 차례, 가운데가 가장 덜 겹치면 그대로). 자리마다 찍을 범위 bounds
 // {x, top, w, h} 안으로 밀어 넣는다 — 종이 끝에서 잘려 안 보이는 이름이 없게(캔버스 가장자리 기둥은 가운데여도 안쪽으로 든다). columns 는
@@ -614,8 +652,8 @@ function printRecolor(value, map) {
 // 돌려줌: {sheet {w, h, landscape, id}, view, margin, mpu, cols, rows, pages [{index, col, row, window, map}], band {height, top,
 // text, mini} (`printBandRoom` — 쪽마다 `printBandPage` 가 놓는다), units [{id, lines, pt, x, y}], hidden [id](빠진 설비명 — 알림),
 // cut [id](범위 끝에 걸려 범위 안 몫에 이름이 안 드는 곁 호기 — 범위가 자른 것이라 알리지 않는다), prefix, groups [{key,
-// name, pt, x, y, w, h, overlap}], zones [{id, label, pt, x, y, w, h}], columns [{id, label, pt, x, y, w, h, spot, overlap, outside}], badges
-// {id: printBadge}}.
+// name, pt, x, y, w, h, overlap}], zones [{id, label, pt, x, y, w, h, spot, overlap}](x · y 는 왼쪽 위), columns [{id, label, pt, x, y,
+// w, h, spot, overlap, outside}], badges {id: printBadge}}.
 function printPlan(input) {
   const set = printChoice(input.settings)
   const em = input.em
@@ -752,16 +790,22 @@ function printPlan(input) {
     }
     groups.push({ key: group.key, name: group.name, pt: groupPt, x: spot.x, y: spot.y, w, h, overlap: spot.overlap })
   }
-  // 영역 이름표 — 위 변 안쪽, 고른 정렬(왼쪽 · 가운데 · 오른쪽).
-  const zonePt = Math.max(PRINT_SETTINGS.zonePt, minPt)
+  // 영역 이름표(꼬리표) — 글자는 최소 글자 이상에서 설비명 크기(이 판의 가장 작은 설비명 pt — 표 `zonePt` 가 상한, 설비명이 없으면
+  // 그 값)와 같다 — 고정 크기면 작은 최소 글자 판에서 상대적으로 커져 설비명을 덮는다. 자리는 설비명 · 알약을 덮지 않는 곳
+  // (`printZoneSpot` — 고른 정렬의 위 변 안쪽 → 위 변 바로 바깥 → 다른 모서리).
+  const named = placed.map((label) => label.pt)
+  const zonePt = Math.max(minPt, named.length ? Math.min(PRINT_SETTINGS.zonePt, ...named) : PRINT_SETTINGS.zonePt)
+  const pillBoxes = groups.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))
+  const unitBoxes = units.map((unit) => ({ x: unit.x, y: unit.top, w: unit.w, h: unit.h }))
   const zones = []
   for (const zone of input.zones || []) {
     if (!zone.label || !inView(zone)) continue
     const size = unitPt(zonePt)
     const w = em(zone.label, 700) * size + size * 0.9
     const h = size * 1.6
-    const left = zone.align === 'center' ? (zone.w - w) / 2 : zone.align === 'right' ? zone.w - w : 0
-    zones.push({ id: zone.id, label: zone.label, pt: zonePt, x: zone.x + left, y: zone.top, w, h })
+    const taken = [...placed.map((label) => label.box), ...pillBoxes, ...zones.map((z) => ({ x: z.x, y: z.y, w: z.w, h: z.h }))]
+    const spot = printZoneSpot(zone, { w, h }, taken, unitBoxes, view)
+    zones.push({ id: zone.id, label: zone.label, pt: zonePt, x: spot.x, y: spot.y, w, h, spot: spot.spot, overlap: spot.overlap })
   }
   // 기둥 이름 — 위 이름표들을 피해 놓는다.
   const columnPt = Math.max(PRINT_SETTINGS.columnPt, minPt)
