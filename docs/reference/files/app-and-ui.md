@@ -211,8 +211,8 @@
   - 패널 칸 팝업(공정 필터 · 주요공정 히트맵)의 머리에는 설명 글을 두지 않는다(2026-11-04 검수 의견 home-20 · home-21).
     공정 필터는 머리 「선택 n / N」 한 줄이고 무엇을 고르는지 · 기간 · 확보 기준은 그 줄의 풍선, 판정 기준을 정하는 자리와
     프리셋을 고치는 자리(HOME 설정 → `판정 기준` · `Capa 요약 · 표시` 탭)는 Guide 가 말한다. 화면 확인 `process_popup` 이 머리 설명 0줄을 본다.
-  - 공정 그룹 단추(`process_group_buttons`)는 둘이다 — 공정 필터 팝업 작업 줄 밑 줄(초안만 바꿈 · 「전체 ON」 과 같은 콜백 ·
-    대응은 여는 회차에 `_process_filter_dialog` 가 읽음)과 카드 주요 Case 칩 밑 「라인 분류」 줄(`render_line_class` —
+  - 그룹 단추(`process_group_buttons`)는 둘이다 — 공정 필터 팝업 작업 줄 밑 줄(초안만 바꿈 · 「전체 ON」 과 같은 콜백 ·
+    대응은 여는 회차에 `_process_filter_dialog` 가 읽음)과 카드 주요 Case 칩 밑 「라인 그룹」 줄(`render_line_class` —
     `apply_process_selection` · 같은 집합이면 칠함 · 다시 누르면 첫 누름 전 값(세션 칸 `LINE_CLASS_BASE`, 칠한 단추 없는
     회차가 지움) · 대응은 `try` 앞에서 읽어 멈춘 회차엔 잠금). 읽기 실패는 빈 대응, 대응 없는 그룹은 단추가 없고 선택지에 그룹
     공정이 없으면 잠금 + `PROCESS_GROUP_ABSENT_HELP`.
@@ -1023,7 +1023,7 @@
     `valid_location_pairs`·`floor_placements` 는 30개 그대로이고, 목록이 줄기 전에 비활성 층으로 보낸 적용은 받고 flash 끝에
     알린다. FAB 요약은 모든 층 합 그대로에 「 · 비활성 층 n대」 를 붙인다.
 - `app_pages/admin_area.py` — 사이드바 맨 아래 자기 상자의 운영 관리 화면으로 `Proc Rename`·`표시순서 관리`·
-  `원천 품질` · `부대공정` · `공정 그룹` 다섯 탭(`TAB_NAMES` = `navigation.ADMIN_AREA_TABS`, `stateful_tabs`)을 모은다. 감사 기록이 켜진 서버의 개발자
+  `원천 품질` · `부대공정` · `라인 그룹` 다섯 탭(`TAB_NAMES` = `navigation.ADMIN_AREA_TABS`, `stateful_tabs`)을 모은다. 감사 기록이 켜진 서버의 개발자
   회차(`sso_identity.viewer_can_audit`)에만 여섯째 「접속 · 작업 기록」(`navigation.ADMIN_AREA_LOG_TAB` —
   `components/audit_log_view.py`)이 선다 — 다른 회차는 탭 다섯과 「부하 예외」 · 맨 끝 「공지」 그대로다(라벨 밖 세션 값은 첫 라벨로 새로 적는다, pop 없음).
   「공지」 바로 앞(기록 탭이 서면 그 바로 뒤) 「부하 예외」(`navigation.ADMIN_AREA_ROUTE_EXCEPTION_TAB` — `components/route_load_exception_admin.py`)는

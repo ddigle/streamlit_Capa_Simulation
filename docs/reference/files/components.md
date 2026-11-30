@@ -1055,7 +1055,7 @@
     조건 칩, 2026-10-26 E2E r3). 밝은 테마는 흰 글자 그대로다. 잠긴 multiselect 는 콤보상자 뿌리(`stMultiSelect`
     바로 아래 칸)에 `data-disabled` 가 서고 칩이 흐린 바탕·흐린 글자라 고르지 않는다.
   - 테마 토큰이라 `app.py` 가 `theme.begin_run()` 뒤·부트스트랩 앞에서 매 회차 보낸다(`tests/test_accent_button_style.py`·
-    `tests/test_app_navigation.py`). HOME 칠한 주요 Case 칩 · 라인 분류 단추의 같은 색 규칙
+    `tests/test_app_navigation.py`). HOME 칠한 주요 Case 칩 · 라인 그룹 단추의 같은 색 규칙
     (`home_main_case_chips.pill_field_rules`)은 모양 규칙과 함께 둔다.
 - `src/capa_simulation/deploy_stamp.py` — 사내 적용 기록(`.deploy/applied.json`)의 배포 번호 읽기. 앱 카드와 감사 기동이 같이
   쓰고, 그 번호를 붙인 앱 판(`deployed_app_version` — `settings.app_version`, 「1.0.<stamp>」 · 기록이 없으면 「1.0」)은 앱 카드 첫 줄 ·
@@ -1166,8 +1166,8 @@
     저장」, 자리는 2026-11-07 g8-16).
   - 저장 줄(`SAVE_ROW_KEY`)은 오른쪽 끝을 표 도구 막대 자리로 비우고(`toolbar_room_css`) 표 앞 띄움이 없다 — 저장 줄 → 표
     14px(2026-11-10 사용자 그림 메모 admin-rename, 9장 「표 도구 막대」).
-- `src/capa_simulation/components/process_group_editor.py` — 공용 공정 그룹 편집 카드(공정 · 공정 그룹 두 칸 표 + 위 저장 줄). 공정
-  목록을 인자로 받아 HOME 설정 `Capa 요약 · 표시`(조회기간 선택지)와 Admin 「공정 그룹」 탭(`AdminTab` — 활성 시나리오 `RQ_MODULE`)에
+- `src/capa_simulation/components/process_group_editor.py` — 공용 라인 그룹 편집 카드(공정 · 라인 그룹 두 칸 표 + 위 저장 줄). 공정
+  목록을 인자로 받아 HOME 설정 `Capa 요약 · 표시`(조회기간 선택지)와 Admin 「라인 그룹」 탭(`AdminTab` — 활성 시나리오 `RQ_MODULE`)에
   붙는다. 목록 밖 저장 공정도 표지(「· 이 화면에 없음」 · Admin 「· 보유 공정 밖」)를 단 줄로 보여 통째 저장이 숨은 값을 지우지 않는다.
   저장은 확보율 보정 편집기와 같은 버전 대조 · 제 저장 판정 · 바뀐 것 없음(v0 첫 저장은 씀)이고, 표 key 끝은 저장본 version · 줄 지문이다.
 - `src/capa_simulation/components/display_order_management.py` — Admin Area `표시순서 관리` 탭. 공용 표시순서
@@ -1421,19 +1421,19 @@
   - 축은 하나다 — 표·차트·스크롤 폭이 같은 라벨 목록을 본다. 월 칸 표기 `YY.MM` 은 `month_label` 한 벌이다.
     `leading_past_column_count` 는 과거 구간의 연속된 앞머리만 센다(`build_past_month_labels` 와 함께 면색·스크롤 근거).
 
-- `src/capa_simulation/components/home_preference.py` — HOME `LOB 표시 조건` 카드(맨 위는 부르는 쪽이 넘긴 주요 Case 칩 · 라인 분류 줄)·
+- `src/capa_simulation/components/home_preference.py` — HOME `LOB 표시 조건` 카드(맨 위는 부르는 쪽이 넘긴 주요 Case 칩 · 라인 그룹 줄)·
   `Capa LOB 현황` 제목 줄과 「HOME 설정」 팝업의 Preference 편집기 여덟을 그려 공용 프로필에 저장한다. 편집기는 팝업의 앞 네
   탭에 쓰는 묶음대로 선다(`render_home_preference(tabs=)` — 2026-11-04 사용자 검수 home-u01): `비교 · 주요 Case` 는 「비교
   시나리오」 · 「주요 Case」(`home_main_cases`) 나란히(`CASES_COLUMN_WEIGHTS`), `판정 기준` 은 확보율 판정 기준, `선행 · 보정` 은
   선행 B/O · 선행 입고 실적 · 확보율 보정 위아래(앞 둘은 `구분` 칸 폭이 같아 달 칸이 맞선다), `Capa 요약 · 표시` 는 왼쪽
-  Capa 요약 · Top5 구간, 오른쪽 주요공정 프리셋 · 공정 그룹(`process_group_editor` 를 부른다). `Capa 요약 · 표시` 는 같은 말 · 빈 줄을 두지 않는다(2026-11-09 사용자 검수 g18) — Capa 요약
+  Capa 요약 · Top5 구간, 오른쪽 주요공정 프리셋 · 라인 그룹(`process_group_editor` 를 부른다). `Capa 요약 · 표시` 는 같은 말 · 빈 줄을 두지 않는다(2026-11-09 사용자 검수 g18) — Capa 요약
   버전 줄에 옛 「공지 중 · 내림」 꼬리가 없고 글 칸 이름은 숨기며(상자 제목과 같은 말), Top5 는 저장 · 하한 · 상한이 한 줄(프리셋
   저장 · 이름 줄과 같은 꼴)이다. 폼마다 알림 칸은 `render_flash` 가 돌려준 칸 하나다(폼 안 빈 칸은 간격을 먹지 않는다 —
   9장 「알림 칸」). 선행 B/O · 선행 입고 · 확보율 보정의 저장 줄(`ADVANCE_SAVE_ROW_KEY` · `ADVANCE_SHIPMENT_SAVE_ROW_KEY` ·
   `EXECUTION_SAVE_ROW_KEY`)은 오른쪽 끝을 표 도구 막대 자리로 비우고 표 앞 띄움이 없다 — 저장 줄 → 표 14px(2차 보드 Q2-2,
   서식은 제목 줄 캡션 — 9장 「표 도구 막대」). 판정 기준은 띄움 그대로다. 숨은 탭도 모두 그린다(`stateful_tabs`) — 탭을
   옮겨도 폼의 고친 칸이 남는다. 상자 하나하나(저장 단추 · 저장 단위 · key · 저장 길)는 놓는 자리와 상관없다. 팝업 머리 안내 글은 없다 — 「모든 사용자가 함께
-  쓰는 공용 설정 · 저장하지 않고 닫으면 고친 칸은 사라짐」 은 저장 단추 여덟(공정 그룹 포함)의 풍선(`SHARED_SAVE_HELP`)이 말한다.
+  쓰는 공용 설정 · 저장하지 않고 닫으면 고친 칸은 사라짐」 은 저장 단추 여덟(라인 그룹 포함)의 풍선(`SHARED_SAVE_HELP`)이 말한다.
   - 구획 제목 줄 `render_section_title_row` 는 선택 인자 `mark` · `mark_help` 로 제목 오른쪽 끝에 작은 회색 표지(`st.caption` + ⓘ 풍선)를
     단다 — 없으면 그리지 않고, 지금 쓰는 곳은 「상세 B/N 공정」 줄의 「계산 밖 n공정」 하나다(줄 서식은 `home_rendering.dashboard_title_row_style`).
   - 토글은 모두 여기서 `value=` 없이 만들고 기본값은 칸이 없을 때만 심는다(`tests/test_scenario_activation.py`).
@@ -1443,7 +1443,7 @@
     이름·공정 칸의 key 끝에는 고칠 프리셋 저장본의 지문을 붙여, 남의 저장에 거부된 뒤 두 칸이 함께 저장본으로 선다(5장 25).
     판정 기준 월별 표의 key 끝에는 그 회차가 그린 저장본 version 을 붙인다(`threshold_widget_key` — Top5 구간과 같다. 남이
     저장하면 보내지 않은 편집은 버려지고 최신이 서며, 제출 회차면 대조 값이 옛 version 이라 거부된다 — 9장 「본 값과 보이는 칸」).
-    바꾼 것 없는 저장(판정 기준·확보율 보정·Capa 요약·Top5 구간·주요공정 프리셋·공정 그룹·선행 B/O·선행 입고 실적)은 쓰지 않고 그
+    바꾼 것 없는 저장(판정 기준·확보율 보정·Capa 요약·Top5 구간·주요공정 프리셋·라인 그룹·선행 B/O·선행 입고 실적)은 쓰지 않고 그
     폼 알림 칸에 「바뀐 것이 없습니다」 를 적는다(개선 I5·넓힘 — 9장 「바꾼 것 없는 저장」).
     프리셋 「기본으로」·「삭제」 의 알림은 빠른 둘째 누름(잠긴 단추에 닿아 아무것도 하지 않는 회차)에도 다시 선다
     (쓰기 직후 `write_guard.note_notice` 로 적고 `flash.render_flash` 가 다시 그린다, `tests/test_key_process_preset_messages.py`).
@@ -1922,7 +1922,7 @@
   `save_once` 지문을 지나 한 번 더 쓴다) — 다음 회차가 칸 앞에서 빈 값을 적는다. 막 비운 칸에서 온 제출은
   `TRAILING_PRESS_SECONDS` 안에서만 칸을 다시 맞춘다(같은 글이면 빈 값, 다른 글이면 그 글). 버전 대조가 없는 선행 B/O ·
   입고는 둘째 누름이 「바뀐 것 없음」 으로 끝나면 메모가 지금 저장본의 출처와 같을 때 그 자리에서 회차를 돌린다. 쓰는 곳은
-  HOME 설정 판정 기준 · 선행 B/O · 선행 입고 · 확보율 보정 · 공정 그룹 · Past Data, Admin Proc Rename · 표시순서 · 공정 그룹, 가용설비 입력 비가동이다.
+  HOME 설정 판정 기준 · 선행 B/O · 선행 입고 · 확보율 보정 · 라인 그룹 · Past Data, Admin Proc Rename · 표시순서 · 라인 그룹, 가용설비 입력 비가동이다.
   한계: 빈 값이 브라우저에 닿기 전에 친 글은 누르지 않으면 덮인다. 시험 `tests/test_saved_note.py`.
 - `src/capa_simulation/components/widget_generation.py` — 서버 값을 브라우저가 든 위젯에 닿게 하는 **한 길**(9장 「닫힌
   팝업 안」·「쓰기 콜백」). 세대 칸 읽기(`generation` — `write_guard.current_generation` 과 같은 읽기)·세대 key 짓기
@@ -1946,7 +1946,7 @@
   int·str·tuple·dict; 옛 이름 `profile_save_marks`·`is_own_profile_save` 는 별칭), **거부 넘김**(`queue_refusal`·`take_refusal`
   — 충돌 회차는 본 값을 올리지 않고 거부를 다음 회차에 그린다). 화면에서 충돌 예외 11종을 잡는 자리는 모두 제 저장을 판정해
   빠른 두 번 누름의 둘째 거부를 「다른 사용자가 먼저 저장」 으로 알리지 않는다 — 자동 갱신 설정·Cut-off·리비전명·공식 지정·층
-  사용·판정 기준·확보율 보정·공정 그룹(HOME 설정·Admin)·Proc Rename·표시순서 직접 편집·HOME Capa 요약·Top5 구간·주요공정 프리셋·설비 시나리오
+  사용·판정 기준·확보율 보정·라인 그룹(HOME 설정·Admin)·Proc Rename·표시순서 직접 편집·HOME Capa 요약·Top5 구간·주요공정 프리셋·설비 시나리오
   이름·리비전명·되돌리기·배치 차이 지우기·발행·설비 리비전 저장(`tests/test_write_guard_cas.py` 의 AST 그물). HOME 주요 Case 의 시나리오 대조 충돌은 지금 짝이 고른 짝일 수
   없어(대조 없는 쓰기이고, 같은 짝을 겹쳐 고른 둘째 콜백은 쓰기 전 「지금 짝과 같으면 쓰지 않음」 이 거른다) 판정하지 않는다 —
   그물이 이름으로 빼 둔다(`NOT_OWN_SAVE_CONFLICTS` — 사이드바 리비전 저장의 최신 대조도, 대조 값을 잠금 안에서 고른다). 제 저장 짝의 「저장된 값」 은 쓰기 결과(저장소가 돌려준 version·새
@@ -1955,7 +1955,7 @@
   안에서 함께 한다(`save_remembered`) — 겹친 둘째 회차는 그 뒤에야 저장소에 가 짝을 본다. 저장소에 가기 전에 첫 쓰기의 새
   값을 보고 거절하는 발행 확인 글 대조는 그 잠금을 거쳐 판정한다(`is_own_save_settled`). 거꾸로 남의
   저장에 거부된 누름의 둘째 누름은 충돌 표지(`profile_conflict_marks`·`held_profile_conflict`)로 저장하지 않고 그 거부를 다시
-  알린다 — 판정 기준·확보율 보정·공정 그룹(HOME 설정·Admin)·Proc Rename·표시순서 직접 편집·HOME Capa 요약·Top5 구간·주요공정 프리셋(저장·
+  알린다 — 판정 기준·확보율 보정·라인 그룹(HOME 설정·Admin)·Proc Rename·표시순서 직접 편집·HOME Capa 요약·Top5 구간·주요공정 프리셋(저장·
   기본으로·삭제)·자동 갱신 설정·Cut-off·Space 층 사용·설비 시나리오 이름·리비전명·공식 발행(충돌 회차가 초안·출발점·입력 칸·확인 글의 본 값을 최신으로 다시 세우는 자리라 표지가 없으면 둘째 누름이 같은
   내용을 다시 쓰며 「저장했습니다」 로 거부를 덮거나, 옛 화면의 값을 최신 위에 얹거나, 바뀐 확인 글을 보지 않은 채 새 번호로
   발행한다 — 설비 시나리오 탭은 `_refused_noted`·`_repeat_held_refusal`). 쓰지 않고 끝나는 아주 빠른

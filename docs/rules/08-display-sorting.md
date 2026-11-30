@@ -116,7 +116,7 @@
     컬럼 보강·첫 이관·로컬 시드 `data/input/RQ_DISPLAY_ORDER.csv` 읽기, Admin `표시순서 관리` 탭
     열기·내려받기). 기동 보강은 그 프로필을 그대로 두고 미루며, Admin 탭은 겹친 범위를 적고 범위마다
     고치거나 내려받아 고친 뒤 붙여넣는 길을 경고로 알린다. 그 범위를 쓰는 화면은 정렬만 멈추는 것이
-    아니라 적용의 ValueError 로 그 부분에 오류를 띄운다 — Admin 「공정 그룹」 편집 표는 오류 없이 원본 이름 차례로
+    아니라 적용의 ValueError 로 그 부분에 오류를 띄운다 — Admin 「라인 그룹」 편집 표는 오류 없이 원본 이름 차례로
     선다(겹친 범위는 같은 페이지 「표시순서 관리」 탭 `AD-05` 가 알린다). 고쳐 저장하면 그 저장이 보강까지 한다.
   - `data/input` Core Data 경로의 `RQ_DISPLAY_ORDER`(`reference_transformer` →
     `transform_display_order`)는 이 검증을 지나지 않는다(전부터 그렇다).
@@ -131,7 +131,7 @@
   공정 필터, 산출 결과 대당 Capa 공정 필터, `column_filter` 의 공정 칸(산출 결과 소요대수·확보율, 기준
   정보 설비대수, 월별 편집기 필터), 표준 목표 공정 필터·로직 분석 `공정`, 표준 대비 재공 `공정`, Dynamic
   Capa 상위 `공정`, 실적 세 화면(효율·UPEH·수율) `공정`, HOME Preference 주요공정 프리셋 `공정`(저장본
-  지문 key 상자 — 아래 9장), HOME 설정 · Admin 공정 그룹 편집 표 `공정`(잠긴 칸 — 값은 원본), 기준 정보 STEP 복제·삭제 대상(`capacity_step_route` — 글자에 경로 키 전부·MCP/STEP 을
+  지문 key 상자 — 아래 9장), HOME 설정 · Admin 라인 그룹 편집 표 `공정`(잠긴 칸 — 값은 원본), 기준 정보 STEP 복제·삭제 대상(`capacity_step_route` — 글자에 경로 키 전부·MCP/STEP 을
   싣고 공정은 갈라, 같은 글자가 남으면 「 #n」; 값은 행 위치가 아니라 경로 키),
   ③ Figure 라벨(LOB 공정명 annotation·hover, 상세 B/N 이름·hover, 산출 결과 확보율 히트맵의 y축, 재공 격자 제목,
   Dynamic Capa 공정 비교 막대의 y축, 실적 세 화면 공정 우선순위 막대·월 × 공정 Gap 격자의 y축, 가용설비 현황 Main

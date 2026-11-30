@@ -95,7 +95,7 @@ app_meta.global_advance_shipment     1 ── N global_advance_shipment_month   
 app_meta.global_auto_official_update 1 ── N auto_official_update_setting_log 공식버전 자동 갱신 설정·변경 기록(0035)
 app_meta.auto_official_update_run    1 ── N auto_official_update_exclusion   실행·자동 off 공정(0035, run_id·머리 없음)
 app_meta.global_main_cases           1                                       HOME 주요 Case(0036 — 아래 예외)
-app_meta.global_process_group        1 ── N global_process_group_item        공정 그룹(0041, HOME 보기 보조 · 계산 밖)
+app_meta.global_process_group        1 ── N global_process_group_item        라인 그룹(0041, HOME 보기 보조 · 계산 밖)
 app_meta.voc_post                    1 ── N voc_reply (post_id)              VOC 게시판(0025, 머리 없음)
 
 app_meta.schema_migration · (옛 개발 DB 에만) 빈 equipment_ops 스키마(결번 2·3 의 흔적 — migration_catalog.md)
