@@ -549,6 +549,51 @@ def test_the_main_name_pill_covers_no_unit_name_on_the_c2_floor(paper: str, min_
         assert sum(_area(rect, pill) for pill in pills) <= 1e-9, column["label"]
 
 
+def _badge_boxes(plan: dict[str, Any]) -> list[dict[str, float]]:
+    """「!」 · 운영 비가동 표지 동그라미를 감싼 네모(칸) — 상자 위 변에 반쯤 걸쳐 선다."""
+    boxes = []
+    for badge in plan["badges"].values():
+        r = badge["r"]
+        for spot in (badge["flag"], badge["offline"]):
+            if spot:
+                boxes.append({"x": spot["cx"] - r, "y": spot["cy"] - r, "w": 2 * r, "h": 2 * r})
+    return boxes
+
+
+@pytest.mark.parametrize(
+    "flagged", [(), ("047", "048", "081", "065", "067")], ids=["c2", "flagged"]
+)
+@pytest.mark.parametrize(
+    ("paper", "min_pt"), [("A3", 7), ("A4", 7), ("A4", 8)], ids=["A3-7pt", "A4-7pt", "A4-8pt"]
+)
+def test_the_main_name_pill_and_zone_tags_cover_no_badge(
+    paper: str, min_pt: int, flagged: tuple[str, ...]
+) -> None:
+    """알약 · 영역 꼬리표(흰 불투명 — 표지 위에 그린다)는 「!」 · 운영 비가동 표지도 덮지 않는다 —
+    표지는 상자 위 변에 반쯤 걸쳐 줄 사이 틈으로 나오므로, 묶음 위 틈에 선 알약이 같은 줄 곁
+    호기(C2 의 063)의 「!」 를 깎고, 위가 막혀 아래로 간 알약은 아래 줄 호기의 「!」 를 통째로
+    덮었다. 묶음 둘레 줄의 곁 호기에 「!」 를 단 판도 설비명 · 표지 모두 겹침 0 이다."""
+    floor = _c2_floor()
+    for unit in floor["units"]:
+        if unit["id"].removeprefix("DEMO-TCB-") in flagged:
+            unit["flag"] = True
+    body = {**floor, "settings": {"paper": paper, "minPt": min_pt, "margin": 5}}
+    plan = _run({"plan": [body]})["plan"][0]
+    assert plan["hidden"] == []
+    badges = _badge_boxes(plan)
+    assert len(badges) == 9 + len(flagged)
+    names = _name_boxes(plan)
+    for group in plan["groups"]:
+        pill = _pill_box(group)
+        assert sum(_area(pill, badge) for badge in badges) <= 1e-9, group["name"]
+        assert sum(_area(pill, name) for name in names) <= 1e-9, group["name"]
+        assert group["overlap"] <= 1e-9
+    for zone in plan["zones"]:
+        tag = {"x": zone["x"], "y": zone["y"], "w": zone["w"], "h": zone["h"]}
+        assert sum(_area(tag, badge) for badge in badges) <= 1e-9, zone["label"]
+        assert zone["overlap"] <= 1e-9
+
+
 def test_a_pill_with_room_above_stays_centred_above_and_one_with_no_room_steps_outside() -> None:
     """빈 묶음 위는 화면 자리(위 변 바로 바깥 · 가운데) 그대로다. 위 · 아래가 모두 막히고 설비명을
     비킬 틈도 없으면 테 밖 옆(왼쪽 · 오른쪽)으로 간다."""
