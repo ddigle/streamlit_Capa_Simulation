@@ -42,10 +42,14 @@ const PRINT_SETTINGS = Object.freeze({
   // 공통 앞글자 — 이 층 설비명의 이 몫 이상이 같이 가진, 구분자로 끝나는 앞글자(이 글자 수 이하).
   prefixShare: 0.8,
   prefixMax: 8,
-  // 제목 칸 최소 높이 · 칸 사이 틈 · 줄 높이 배수(mm · 배).
+  // 제목 칸 최소 높이 · 칸 사이 틈 · 줄 높이 배수 · 글 위아래 띄움(mm · 배 · mm).
   bandMin: 14,
   bandGap: 4,
   bandLine: 1.35,
+  bandLift: 1,
+  // 여러 장이면 제목 칸 오른쪽 끝에 서는 전체 속 이 쪽 자리(작은 지도) — 높이(mm)와 띠 폭에서 넘지 않을 몫.
+  miniMm: 12,
+  miniShare: 0.3,
   // 「!」 · 운영 비가동 표지 반지름(mm) — 상자 위 변에 반쯤 걸쳐 세우고, 이름 자리는 그만큼 내린다.
   badgeMm: 1.1,
   // 「고른 곳」 둘레(칸).
@@ -83,10 +87,11 @@ function printFitMpu(view, w, h, margin, band) {
   return Math.min(roomW / view.w, roomH / view.h)
 }
 
-// 방향 고르기 — 가로 · 세로 가운데 1칸이 더 큰 쪽(같으면 범위가 넓적하면 가로). {w, h, landscape}.
-function printOrient(view, paper, margin, band) {
+// 방향 고르기 — 가로 · 세로 가운데 1칸이 더 큰 쪽(같으면 범위가 넓적하면 가로). 제목 칸 높이는 방향마다 다를 수 있다(세로
+// band, 가로로 눕힌 용지 wideBand — 폭이 달라 줄 수가 다르다). {w, h, landscape}.
+function printOrient(view, paper, margin, band, wideBand = band) {
   const portrait = printFitMpu(view, paper.w, paper.h, margin, band)
-  const landscape = printFitMpu(view, paper.h, paper.w, margin, band)
+  const landscape = printFitMpu(view, paper.h, paper.w, margin, wideBand)
   const wide = landscape > portrait + 1e-9 || (Math.abs(landscape - portrait) <= 1e-9 && view.w >= view.h)
   return wide ? { w: paper.h, h: paper.w, landscape: true } : { w: paper.w, h: paper.h, landscape: false }
 }
@@ -251,11 +256,27 @@ function printWindows(view, split, sheet, margin, band) {
   return out
 }
 
+// 「고른 곳」 범위(칸, 위가 0) — 고른 호기(묶음째) [{x, y, w, h}](y 는 아래가 0 인 도면 좌표)의 바깥 상자 + pad(「고른 곳 보기」 와
+// 같은 둘레), 캔버스 {w, h} 안으로 자른다. 고른 것이 없거나 범위가 비면 null.
+function printPickView(list, canvas, pad = PRINT_SETTINGS.pickPad) {
+  if (!list.length) return null
+  const x0 = Math.max(0, Math.min(...list.map((m) => m.x)) - pad)
+  const x1 = Math.min(canvas.w, Math.max(...list.map((m) => m.x + m.w)) + pad)
+  const y0 = Math.max(0, Math.min(...list.map((m) => m.y)) - pad)
+  const y1 = Math.min(canvas.h, Math.max(...list.map((m) => m.y + m.h)) + pad)
+  if (!(x1 > x0) || !(y1 > y0)) return null
+  return { x: x0, top: canvas.h - y1, w: x1 - x0, h: y1 - y0 }
+}
+
 // 기둥 이름 자리 — 기둥 가운데에 서고, 다른 이름(설비명 · Main 설비명 · 영역 이름표 · 앞서 놓은 기둥 이름)과 겹치면 둘레 넷(위 ·
-// 오른쪽 · 아래 · 왼쪽) 가운데 덜 겹치는 곳으로 비킨다(같으면 그 차례, 가운데가 가장 덜 겹치면 그대로). columns 는 [{id, label, x,
-// top, w, h}], blockers 는 [{x, y, w, h}](칸), size(label) 는 이름표 {w, h}(칸). [{id, label, x, y, w, h, spot, overlap}] — x · y 는
-// 이름표 가운데.
-function printColumnSpots(columns, blockers, size) {
+// 오른쪽 · 아래 · 왼쪽) 가운데 덜 겹치는 곳으로 비킨다(같으면 그 차례, 가운데가 가장 덜 겹치면 그대로). 자리마다 찍을 범위 bounds
+// {x, top, w, h} 안으로 밀어 넣는다 — 종이 끝에서 잘려 안 보이는 이름이 없게(캔버스 가장자리 기둥은 가운데여도 안쪽으로 든다). columns 는
+// [{id, label, x, top, w, h}], blockers 는 [{x, y, w, h}](칸), size(label) 는 이름표 {w, h}(칸). [{id, label, x, y, w, h, spot,
+// overlap, outside}] — x · y 는 이름표 가운데.
+function printColumnSpots(columns, blockers, size, bounds = null) {
+  const room = bounds ? { x: bounds.x, y: bounds.top, w: bounds.w, h: bounds.h } : null
+  // 범위 밖으로 나가는 자리는 범위 안으로 밀어 넣는다(기둥 곁에 남는다). 이름표가 범위보다 크면 남는 몫이 `outside` 다.
+  const inside = (value, low, span, extent) => (span >= extent ? Math.min(Math.max(value, low + extent / 2), low + span - extent / 2) : low + span / 2)
   const placed = []
   const out = []
   for (const column of columns) {
@@ -271,16 +292,23 @@ function printColumnSpots(columns, blockers, size) {
       ['left', column.x - gap - box.w / 2, cy],
     ]
     let best = null
-    for (const [spot, x, y] of spots) {
+    for (const [spot, rawX, rawY] of spots) {
+      const x = room ? inside(rawX, room.x, room.w, box.w) : rawX
+      const y = room ? inside(rawY, room.y, room.h, box.h) : rawY
       const rect = { x: x - box.w / 2, y: y - box.h / 2, w: box.w, h: box.h }
       let overlap = 0
       for (const other of blockers) overlap += printOverlap(rect, other)
       for (const other of placed) overlap += printOverlap(rect, other)
-      if (!best || overlap < best.overlap - 1e-9) best = { spot, x, y, rect, overlap }
-      if (spot === 'center' && overlap <= 1e-9) break
+      const outside = room ? Math.max(rect.w * rect.h - printOverlap(rect, room), 0) : 0
+      const better = !best || outside < best.outside - 1e-9
+        || (Math.abs(outside - best.outside) <= 1e-9 && overlap < best.overlap - 1e-9)
+      if (better) best = { spot, x, y, rect, overlap, outside }
+      if (spot === 'center' && overlap <= 1e-9 && outside <= 1e-9) break
     }
     placed.push(best.rect)
-    out.push({ id: column.id, label: column.label, x: best.x, y: best.y, w: box.w, h: box.h, spot: best.spot, overlap: best.overlap })
+    out.push({
+      id: column.id, label: column.label, x: best.x, y: best.y, w: box.w, h: box.h, spot: best.spot, overlap: best.overlap, outside: best.outside,
+    })
   }
   return out
 }
@@ -291,8 +319,8 @@ function printWords(template, values) {
 }
 
 // 제목 칸 놓기 — 칸 [{text, pt, weight, swatch?, row}] 을 폭 width(mm) 안에 왼쪽부터 늘어놓고 넘치면 다음 줄. row 가 바뀌면 새
-// 줄에서 시작한다(제목 줄 · 범례 줄). 견본(swatch)은 글자 앞 정사각형(글자 높이)이다. {height, items: [{…칸, x, y, w}]}(mm, y 는
-// 줄 가운데).
+// 줄에서 시작한다(제목 줄 · 범례 줄). 견본(swatch)은 글자 앞 정사각형(글자 높이)이다. {height, items: [{…칸, x, y, w, tx}]}(mm, y 는
+// 줄 가운데, tx 는 견본 뒤 글자가 서는 x).
 function printBand(cells, width, em) {
   const items = []
   let x = 0
@@ -313,7 +341,7 @@ function printBand(cells, width, em) {
     }
     row = cell.row
     lineH = Math.max(lineH, h)
-    items.push({ ...cell, x, w, line: y })
+    items.push({ ...cell, x, w, tx: x + swatch, line: y })
     x += w + gap
   }
   // 줄 가운데(y) — 같은 줄 칸은 그 줄 높이의 가운데에 맞춘다.
@@ -321,6 +349,50 @@ function printBand(cells, width, em) {
   for (const item of items) lines.set(item.line, Math.max(lines.get(item.line) || 0, item.pt * PRINT_PT_MM * PRINT_SETTINGS.bandLine))
   for (const item of items) item.y = item.line + lines.get(item.line) / 2
   return { height: y + lineH, items }
+}
+
+// 작은 지도 크기(mm) — 높이 `miniMm`, 폭은 범위 비율대로이되 띠 폭 width 의 `miniShare` 를 넘으면 그 폭에 맞춰 낮춘다. {w, h}.
+function printMini(view, width) {
+  let h = PRINT_SETTINGS.miniMm
+  let w = (h * view.w) / view.h
+  const most = width * PRINT_SETTINGS.miniShare
+  if (w > most) {
+    w = most
+    h = (w * view.h) / view.w
+  }
+  return { w, h }
+}
+
+// 제목 칸 자리 — 그 방향 용지 폭 sheetW(여백 안)에 칸을 늘어놓은 높이(글 위아래 `bandLift`, 최소 `bandMin`). 여러 장(many)이면
+// 오른쪽 끝 작은 지도 몫을 뺀 폭에 늘어놓는다 — 쪽마다 그리는 칸(`printBandPage`)과 같은 폭이라 띠가 모자라 글이 잘리지 않는다.
+// {height, text(글 폭), mini {w, h} | null}(mm).
+function printBandRoom(cells, sheetW, margin, view, many, em) {
+  const width = sheetW - 2 * margin
+  const mini = many ? printMini(view, width) : null
+  const text = Math.max(width - (mini ? mini.w + PRINT_SETTINGS.bandGap : 0), 1)
+  const lift = PRINT_SETTINGS.bandLift
+  const height = Math.max(PRINT_SETTINGS.bandMin, printBand(cells, text, em).height + 2 * lift, mini ? mini.h + 2 * lift : 0)
+  return { height, text, mini }
+}
+
+// 쪽 하나의 제목 칸 배치(mm, 띠 왼쪽 위가 0) — 칸 글은 짜기가 정한 글 폭(`plan.band.text`)에, 여러 장이면 오른쪽 끝에 작은 지도와
+// 그 안의 이 쪽 자리(frame). {items: printBand 칸(y 는 `bandLift` 만큼 내림), mini {x, y, w, h, frame {x, y, w, h}} | null}.
+function printBandPage(plan, cells, page, em) {
+  const lift = PRINT_SETTINGS.bandLift
+  const items = printBand(cells, plan.band.text, em).items.map((item) => ({ ...item, y: item.y + lift }))
+  const box = plan.band.mini
+  if (!box || plan.pages.length < 2) return { items, mini: null }
+  const view = plan.view
+  const left = plan.sheet.w - 2 * plan.margin - box.w
+  const k = box.h / view.h
+  const win = page.window
+  return {
+    items,
+    mini: {
+      x: left, y: lift, w: box.w, h: box.h,
+      frame: { x: left + (win.x - view.x) * k, y: lift + (win.top - view.top) * k, w: win.w * k, h: win.h * k },
+    },
+  }
 }
 
 // 어두운 테마 회차의 그룹 색(인라인 #hex · rgb(…)) → 밝은 색. map 은 {대문자 #RRGGBB: 밝은 색}(파이썬 `print.recolor` — 밝은 회차는
@@ -348,9 +420,10 @@ function printRecolor(value, map) {
 //   band: [{text, pt, weight, swatch?, row}]   제목 칸 칸(쪽 글은 `bandPage` 자리 — 쪽 수가 정해진 뒤 바뀐다)
 //   em(text, weight)
 // }
-// 돌려줌: {sheet {w, h, landscape, id}, margin, mpu, cols, rows, pages [{index, col, row, window, map}], band {height, top}, units
-// [{id, lines, pt, x, y}], hidden [id], prefix, groups [{key, name, pt, x, y, w, h}], zones [{id, label, pt, x, y, w, h}], columns
-// [{id, label, pt, x, y, w, h, spot}], badges {id: printBadge}}.
+// 돌려줌: {sheet {w, h, landscape, id}, view, margin, mpu, cols, rows, pages [{index, col, row, window, map}], band {height, top,
+// text, mini} (`printBandRoom` — 쪽마다 `printBandPage` 가 놓는다), units [{id, lines, pt, x, y}], hidden [id], prefix, groups [{key,
+// name, pt, x, y, w, h}], zones [{id, label, pt, x, y, w, h}], columns [{id, label, pt, x, y, w, h, spot, overlap, outside}], badges
+// {id: printBadge}}.
 function printPlan(input) {
   const set = printChoice(input.settings)
   const em = input.em
@@ -360,12 +433,16 @@ function printPlan(input) {
   const minPt = set.minPt
   const inView = (box) => box.x < view.x + view.w && view.x < box.x + box.w && box.top < view.top + view.h && view.top < box.top + box.h
   const units = (input.units || []).filter(inView)
-  // 제목 칸 높이는 1칸을 정하기 전에 잰다(폭은 여백 안 용지 폭 — 방향은 칸 최소 높이로 먼저 고른다).
-  const first = printOrient(view, paper, margin, PRINT_SETTINGS.bandMin)
+  // 제목 칸 높이는 1칸을 정하기 전에 방향마다 잰다(그 방향 용지 폭에 늘어놓은 줄 수 — 여러 장이면 작은 지도 몫을 뺀 폭).
   const bandCells = input.band || []
-  const bandLayout = printBand(bandCells, first.w - 2 * margin, em)
-  const band = Math.max(PRINT_SETTINGS.bandMin, bandLayout.height + 2)
-  const sheet = { ...printOrient(view, paper, margin, band), id: paper.id }
+  const portrait = { w: paper.w, h: paper.h, landscape: false, id: paper.id }
+  const wide = { w: paper.h, h: paper.w, landscape: true, id: paper.id }
+  const roomOf = (sheetOf, many) => printBandRoom(bandCells, sheetOf.w, margin, view, many, em)
+  const single = [roomOf(portrait, false), roomOf(wide, false)]
+  let sheet = printOrient(view, paper, margin, single[0].height, single[1].height).landscape ? wide : portrait
+  let bandRoom = sheet.landscape ? single[1] : single[0]
+  // 여러 장은 두 방향 모두 나눠 본다 — 한 장에 넓적한 범위도 세로 용지 두 장이 가로 넉 장보다 적을 수 있다.
+  const tiled = [portrait, wide].map((sheetOf) => ({ sheet: sheetOf, band: roomOf(sheetOf, true) }))
   // 공통 앞글자는 모듈 칸이 아닌 설비명에서 찾는다. 모듈 칸 끝 글자는 묶음마다 — 범위 · 기준일과 상관없이 묶음 모듈 이름 전부로
   // 낸다(「고른 곳」 에 모듈 하나만 걸려도 끝 글자가 이름 전체가 되지 않게). 묶음 이름 목록이 없으면 범위 안 모듈로.
   const byGroup = new Map()
@@ -384,15 +461,35 @@ function printPlan(input) {
   const reserveMm = (unit) => (unit.flag || unit.offline ? PRINT_SETTINGS.badgeMm : 0)
   // 한 장 → 모자라면 여러 장. 쪽 수 상한으로도 닿지 못하는 호기(가장 작은 상자 하나)는 쪽 수를 정하지 않는다 — 그 호기만 숨김
   // 수로 알리고 나머지가 서는 가장 적은 쪽을 고른다(상자 하나 때문에 층 전체가 상한 쪽 수가 되지 않게).
-  const fit = printFitMpu(view, sheet.w, sheet.h, margin, band)
-  const reach = printSplit(view, Infinity, sheet, margin, band).mpu
+  const fit = printFitMpu(view, sheet.w, sheet.h, margin, bandRoom.height)
+  const reach = Math.max(...tiled.map((option) => printSplit(view, Infinity, option.sheet, margin, option.band.height).mpu))
   let need = 0
   for (const unit of units) {
     const options = tries.get(unit.id)
     const own = Math.min(...options.map((option) => printNeedMpu(unit, reserveMm(unit), option.lines, minPt, em)))
     if (own <= reach + 1e-9) need = Math.max(need, own)
   }
-  const split = need <= fit + 1e-9 ? { cols: 1, rows: 1, mpu: fit } : printSplit(view, need, sheet, margin, band)
+  let split = { cols: 1, rows: 1, mpu: fit }
+  if (need > fit + 1e-9) {
+    // 두 방향 가운데 need 에 닿는 가장 적은 쪽(같으면 1칸이 큰 쪽), 둘 다 못 닿으면 1칸이 큰 쪽.
+    let best = null
+    for (const option of tiled) {
+      const cut = printSplit(view, need, option.sheet, margin, option.band.height)
+      const ok = cut.mpu >= need - 1e-9
+      const pagesOf = cut.cols * cut.rows
+      const better = !best || (ok && !best.ok)
+        || (ok === best.ok && (ok && pagesOf !== best.pages ? pagesOf < best.pages : cut.mpu > best.cut.mpu + 1e-9))
+      if (better) best = { ...option, cut, ok, pages: pagesOf }
+    }
+    sheet = best.sheet
+    bandRoom = best.band
+    split = best.cut
+    if (split.cols * split.rows === 1) {
+      bandRoom = roomOf(sheet, false)
+      split = { cols: 1, rows: 1, mpu: printFitMpu(view, sheet.w, sheet.h, margin, bandRoom.height) }
+    }
+  }
+  const band = bandRoom.height
   const mpu = split.mpu
   const pages = printWindows(view, split, sheet, margin, band)
   const unitPt = (pt) => (pt * PRINT_PT_MM) / mpu
@@ -457,16 +554,22 @@ function printPlan(input) {
     const size = unitPt(columnPt)
     return { w: em(label, 700) * size, h: size * 1.2 }
   }
-  const columns = printColumnSpots((input.columns || []).filter((column) => column.label && inView(column)), blockers, columnSize)
+  const columns = printColumnSpots((input.columns || []).filter((column) => column.label && inView(column)), blockers, columnSize, view)
     .map((spot) => ({ ...spot, pt: columnPt }))
   return {
     sheet,
+    view,
     margin,
     mpu,
     cols: split.cols,
     rows: split.rows,
     pages,
-    band: { height: band, top: margin + Math.max(...pages.map((page) => page.map.h)) },
+    band: {
+      height: band,
+      top: margin + Math.max(...pages.map((page) => page.map.h)),
+      text: bandRoom.text,
+      mini: pages.length > 1 ? bandRoom.mini : null,
+    },
     units: placed.map(({ box, ...rest }) => rest),
     hidden,
     prefix: prefixUsed ? prefix : '',

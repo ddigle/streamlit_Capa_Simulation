@@ -8414,18 +8414,10 @@ export default function (component) {
       return em
     }
   }
-  // 찍을 범위(칸, 위가 0) — 층 전체, 또는 고른 호기(묶음째)의 바깥 상자 + 「고른 곳 보기」 와 같은 둘레(캔버스 안으로 자름).
+  // 찍을 범위(칸, 위가 0) — 층 전체, 또는 고른 호기(묶음째)의 「고른 곳」 범위(순수 셈 `printPickView`).
   function printView(scope) {
     if (scope !== 'pick') return { x: 0, top: 0, w: W(), h: H() }
-    const list = expanded(selectedItems())
-    if (!list.length) return null
-    const b = bbox(list)
-    const pad = PRINT_SETTINGS.pickPad
-    const x0 = Math.max(0, b.minX - pad)
-    const x1 = Math.min(W(), b.maxR + pad)
-    const y0 = Math.max(0, b.minY - pad)
-    const y1 = Math.min(H(), b.maxT + pad)
-    return { x: x0, top: H() - y1, w: x1 - x0, h: y1 - y0 }
+    return printPickView(expanded(selectedItems()), { w: W(), h: H() })
   }
   // 도면 재료 — 그 날 보이는 호기(기준일 · 겹쳐 숨김은 화면과 같은 판정 `__visible`), 보이는 모듈 묶음 범위, 이름 있는 기둥, 영역.
   function printMaterial() {
@@ -8580,36 +8572,28 @@ export default function (component) {
     } else nodes.push(box({ fill: printRecolor(fill, recolor) || pal['unit-default-fill'], stroke: pal.frame, 'stroke-width': s * 0.06 }))
     return nodes
   }
-  // 쪽 하나의 제목 칸(SVG, mm 단위) — 칸 글 · 범례 견본, 여러 장이면 오른쪽 끝에 전체 속 이 쪽 자리.
+  // 쪽 하나의 제목 칸(SVG, mm 단위) — 칸 글 · 범례 견본, 여러 장이면 오른쪽 끝에 전체 속 이 쪽 자리. 자리는 순수 셈
+  // `printBandPage`(짜기가 잡은 띠 높이 · 글 폭 그대로)이고 여기서는 그리기만 한다.
   function printBandSvg(plan, page, cells, em, pal, recolor) {
     const width = plan.sheet.w - 2 * plan.margin
-    const height = plan.sheet.h - plan.margin - plan.band.top
-    // 여러 장이면 오른쪽 끝에 전체 속 이 쪽 자리(작은 지도) — 칸 글은 그 왼쪽까지만 늘어놓는다.
-    const view = printView(S.printChoice.scope)
-    const many = plan.pages.length > 1 && view
-    const mh = Math.min(Math.max(height - 2, 6), 14)
-    const mw = many ? (mh * view.w) / view.h : 0
-    const layout = printBand(cells, width - (many ? mw + PRINT_SETTINGS.bandGap : 0), em)
-    const node = el('svg', { class: 'lp-band', viewBox: `0 0 ${width} ${Math.max(height, 1)}`, width: `${width}mm`, height: `${Math.max(height, 1)}mm` })
-    node.setAttribute('style', `left:${plan.margin}mm;top:${plan.band.top}mm;width:${width}mm;height:${Math.max(height, 1)}mm`)
-    const lift = 1
+    const height = Math.max(plan.sheet.h - plan.margin - plan.band.top, 1)
+    const layout = printBandPage(plan, cells, page, em)
+    const node = el('svg', { class: 'lp-band', viewBox: `0 0 ${width} ${height}`, width: `${width}mm`, height: `${height}mm` })
+    node.setAttribute('style', `left:${plan.margin}mm;top:${plan.band.top}mm;width:${width}mm;height:${height}mm`)
     for (const item of layout.items) {
       const size = item.pt * PRINT_PT_MM
-      let x = item.x
       if (item.swatch) {
-        for (const part of printSwatch(item.swatch.look, item.swatch.fill, x, item.y + lift, size * 1.0, pal, recolor)) node.append(part)
-        x += size * 1.15 + size * 0.45
+        for (const part of printSwatch(item.swatch.look, item.swatch.fill, item.x, item.y, size, pal, recolor)) node.append(part)
       }
-      const text = el('text', { x, y: item.y + lift, 'font-size': size, 'font-weight': item.weight || 400, 'dominant-baseline': 'central', fill: item.strong ? (pal.accent || pal.text) : pal.text })
+      const text = el('text', { x: item.tx, y: item.y, 'font-size': size, 'font-weight': item.weight || 400, 'dominant-baseline': 'central', fill: item.strong ? (pal.accent || pal.text) : pal.text })
       text.textContent = item.text
       node.append(text)
     }
-    if (many) {
-      const k = mh / view.h
-      const left = width - mw
-      node.append(el('rect', { x: left, y: lift, width: mw, height: mh, fill: pal.surface, stroke: pal.frame, 'stroke-width': 0.2 }))
-      const w = page.window
-      node.append(el('rect', { x: left + (w.x - view.x) * k, y: lift + (w.top - view.top) * k, width: w.w * k, height: w.h * k, fill: pal.text, 'fill-opacity': 0.18, stroke: pal.text, 'stroke-width': 0.3 }))
+    const mini = layout.mini
+    if (mini) {
+      node.append(el('rect', { x: mini.x, y: mini.y, width: mini.w, height: mini.h, fill: pal.surface, stroke: pal.frame, 'stroke-width': 0.2 }))
+      const f = mini.frame
+      node.append(el('rect', { x: f.x, y: f.y, width: f.w, height: f.h, fill: pal.text, 'fill-opacity': 0.18, stroke: pal.text, 'stroke-width': 0.3 }))
     }
     return node
   }
@@ -8701,7 +8685,7 @@ export default function (component) {
       labels.append(text)
     }
     // 그 밖 요소 이름표.
-    for (const caption of printCaptions(printView(S.printChoice.scope) || { x: 0, top: 0, w: W(), h: H() }, plan.mpu, S.printChoice.minPt, em)) {
+    for (const caption of printCaptions(plan.view, plan.mpu, S.printChoice.minPt, em)) {
       const text = el('text', { class: 'sle-mark-text', x: caption.x, y: caption.y, 'font-size': caption.size, 'text-anchor': caption.anchor, 'dominant-baseline': 'central' })
       if (caption.ink) text.style.fill = caption.ink
       text.textContent = caption.text
