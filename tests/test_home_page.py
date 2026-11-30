@@ -3746,6 +3746,8 @@ def test_the_line_class_row_applies_one_process_group_at_once_and_a_second_press
     front = [options[0], options[2]]
     assert app.session_state[PROCESS_SELECTION_KEY] == front
     assert list(app.session_state[shared_process._VALUES_KEY]) == front
+    # 보낸 공정마다 HOME 단추 글자(표시명)도 함께 실린다 — 머리 띠 공정 칩이 같은 글자로 읽는다.
+    assert set(app.session_state[shared_process._LABELS_KEY]) == set(front)
     assert app.session_state[HOME_DRAWN_CONDITIONS_KEY].included_processes == tuple(front)
     assert app.button(key="dashboard_bottleneck_process_dialog_open").label == (
         f"2 / {len(options)} 공정"
