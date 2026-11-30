@@ -109,7 +109,6 @@ def _grid_units(
 def _plan(units: list[dict[str, Any]], **settings: Any) -> dict[str, Any]:
     body = {
         "view": {"x": 0, "top": 0, "w": 160, "h": 100},
-        "canvasH": 100,
         "units": units,
         "groups": [],
         "columns": [],
@@ -349,7 +348,6 @@ def test_module_cells_show_tails_and_the_main_name_stands_once_above_the_group()
     groups = [{"key": "DEMO-PBD-001", "name": "DEMO-PBD-001", "x": 20, "top": 30, "w": 9, "h": 2}]
     body = {
         "view": {"x": 0, "top": 0, "w": 160, "h": 100},
-        "canvasH": 100,
         "units": units,
         "groups": groups,
         "columns": [],
@@ -392,7 +390,6 @@ def test_module_tails_come_from_the_whole_group_even_when_one_module_is_in_range
     loose_group = {**group, "key": "G2", "name": "G2", "x": 40, "names": ["ALPHA-01", "BETA-02"]}
     body = {
         "view": {"x": 18, "top": 28, "w": 40, "h": 12},
-        "canvasH": 100,
         "units": [one, loose],
         "groups": [group, loose_group],
         "columns": [],
@@ -404,6 +401,190 @@ def test_module_tails_come_from_the_whole_group_even_when_one_module_is_in_range
     lines = {label["id"]: label["lines"] for label in plan["units"]}
     assert lines["m0"] == ["A"]
     assert "".join(lines["x0"]).replace(" ", "") == "ALPHA-01"
+
+
+def _c2_floor() -> dict[str, Any]:
+    """사본 앱 C2 2F 회차와 같은 꼴의 합성 층(200 × 120칸) — 설비 6 × 4칸을 가로 7.5 · 세로 5.5칸
+    걸음으로 늘어놓은 두 영역(TCB 16대 × 5줄 남짓 · MRF 4대 × 5줄)과 모듈 묶음 둘: M01 은 줄 끝
+    3 × 2칸 셋(A · B 위, C 아래), M02 는 둘째 칸 자리 2 × 4칸 셋. 묶음 바로 위 줄에는 「!」 표지
+    호기가 섞이고, 기둥은 20칸 걸음 격자(E 줄이 묶음 위 줄에 걸림)다. 이름은 모두 `DEMO-…`."""
+
+    def unit(
+        name: str, x: float, top: float, w: float = 6, h: float = 4, **extra: Any
+    ) -> dict[str, Any]:
+        return {
+            "id": name,
+            "name": name,
+            "x": x,
+            "top": top,
+            "w": w,
+            "h": h,
+            "group": None,
+            "flag": False,
+            "offline": False,
+            **extra,
+        }
+
+    flagged = {50, 51, 53, 55, 57, 58, 61, 62, 63}
+    units: list[dict[str, Any]] = []
+    for row in range(4):
+        for col in range(16 if row < 3 else 15):
+            number = row * 16 + col + 1
+            units.append(
+                unit(f"DEMO-TCB-{number:03d}", 5 + col * 7.5, 9 + row * 5.5, flag=number in flagged)
+            )
+    numbers = [65, *range(67, 76), *range(77, 82)]
+    for col, number in zip([0, *range(2, 16)], numbers, strict=True):
+        units.append(unit(f"DEMO-TCB-{number:03d}", 5 + col * 7.5, 31))
+    for col in range(4):
+        units.append(unit(f"DEMO-TCB-{82 + col:03d}", 5 + col * 7.5, 36.5))
+    for row in range(5):
+        for col in range(4):
+            units.append(
+                unit(f"DEMO-MRF-{row * 4 + col + 1:03d}", 132.5 + col * 7.5, 9 + row * 5.5)
+            )
+    m01 = [("A", 117.5, 25.5), ("B", 120.5, 25.5), ("C", 117.5, 27.5)]
+    for tail, x, top in m01:
+        units.append(unit(f"DEMO-TCB-M01{tail}", x, top, 3, 2, group="DEMO-TCB-M01"))
+    for k, tail in enumerate("ABC"):
+        units.append(unit(f"DEMO-TCB-M02{tail}", 12.5 + 2 * k, 31, 2, 4, group="DEMO-TCB-M02"))
+    groups = [
+        {
+            "key": f"DEMO-TCB-M0{n}",
+            "name": f"DEMO-TCB-M0{n}",
+            "x": x,
+            "top": top,
+            "w": w,
+            "h": h,
+            "names": [f"DEMO-TCB-M0{n}{tail}" for tail in "ABC"],
+        }
+        for n, x, top, w, h in [(1, 117.5, 25.5, 6, 4), (2, 12.5, 31, 6, 4)]
+    ]
+    columns = [
+        {
+            "id": f"col-{row}-{col}",
+            "label": f"{row}-{col + 1:02d}",
+            "x": 11.25 + 20 * col,
+            "top": 3.25 + 22 * k,
+            "w": 1.5,
+            "h": 1.5,
+        }
+        for k, row in enumerate("FEDCBA")
+        for col in range(10)
+    ]
+    zones = [
+        {"id": "z-TCB", "label": "TC Bonding", "x": 4, "top": 8, "w": 120.5, "h": 33.5},
+        {"id": "z-MRF", "label": "Mass Reflow", "x": 131.5, "top": 8, "w": 30.5, "h": 28},
+    ]
+    return {
+        "view": {"x": 0, "top": 0, "w": 200, "h": 120},
+        "units": units,
+        "groups": groups,
+        "columns": columns,
+        "zones": zones,
+        "band": [
+            {"text": "C2 2F 레이아웃", "pt": 11, "weight": 700, "row": 0},
+            {
+                "text": "기준일 2026-12-01 · 설비 시나리오 · 인쇄 2026-12-01 · 1칸 = 00.00 mm",
+                "pt": 8,
+                "row": 0,
+            },
+            {
+                "text": "PKG 104대 · 반입 전 34대 · 반출/이설 예정 8대 · 미확인 9대",
+                "pt": 8,
+                "row": 1,
+            },
+        ],
+    }
+
+
+def _pill_box(group: dict[str, float]) -> dict[str, float]:
+    return {
+        "x": group["x"] - group["w"] / 2,
+        "y": group["y"] - group["h"] / 2,
+        "w": group["w"],
+        "h": group["h"],
+    }
+
+
+@pytest.mark.parametrize(
+    ("paper", "min_pt"), [("A3", 7), ("A4", 7), ("A4", 8)], ids=["A3-7pt", "A4-7pt", "A4-8pt"]
+)
+def test_the_main_name_pill_covers_no_unit_name_on_the_c2_floor(paper: str, min_pt: int) -> None:
+    """Main 설비명 알약(흰 불투명 — 설비명 위에 그린다)은 설비명과 겹치지 않는 자리에 선다 — 사본
+    앱 C2 2F PDF 에서 알약이 바로 위 줄 설비명(M02 위 「!」 호기 둘째 줄 25%)을 덮던 세 판(A3 7pt ·
+    A4 7pt · A4 8pt). 묶음 위 빈 자리가 모자라면 설비명을 제 상자 안 틈만큼 비킨다 — 비킨
+    설비명도 제 상자 안이다. 알약은 찍을 범위 안이고, 기둥 이름도 알약을 덮지 않는다."""
+    body = {**_c2_floor(), "settings": {"paper": paper, "minPt": min_pt, "margin": 5}}
+    plan = _run({"plan": [body]})["plan"][0]
+    assert plan["hidden"] == []
+    pills = [_pill_box(group) for group in plan["groups"]]
+    assert len(pills) == 2
+    names = _name_boxes(plan)
+    for pill, group in zip(pills, plan["groups"], strict=True):
+        assert sum(_area(pill, name) for name in names) <= 1e-9, group["name"]
+        assert group["overlap"] <= 1e-9
+        assert pill["x"] >= -1e-9 and pill["x"] + pill["w"] <= 200 + 1e-9
+        assert pill["y"] >= -1e-9 and pill["y"] + pill["h"] <= 120 + 1e-9
+    units = {unit["id"]: unit for unit in body["units"]}
+    for label, box in zip(plan["units"], names, strict=True):
+        unit = units[label["id"]]
+        assert box["x"] >= unit["x"] - 1e-9 and box["x"] + box["w"] <= unit["x"] + unit["w"] + 1e-9
+        assert box["y"] >= unit["top"] - 1e-9
+        assert box["y"] + box["h"] <= unit["top"] + unit["h"] + 1e-9
+    for column in plan["columns"]:
+        rect = {
+            "x": column["x"] - column["w"] / 2,
+            "y": column["y"] - column["h"] / 2,
+            "w": column["w"],
+            "h": column["h"],
+        }
+        assert sum(_area(rect, pill) for pill in pills) <= 1e-9, column["label"]
+
+
+def test_a_pill_with_room_above_stays_centred_above_and_one_with_no_room_steps_outside() -> None:
+    """빈 묶음 위는 화면 자리(위 변 바로 바깥 · 가운데) 그대로다. 위 · 아래가 모두 막히고 설비명을
+    비킬 틈도 없으면 테 밖 옆(왼쪽 · 오른쪽)으로 간다."""
+
+    def unit(
+        uid: str, name: str, x: float, top: float, w: float, h: float, group: Any
+    ) -> dict[str, Any]:
+        return {
+            "id": uid,
+            "name": name,
+            "x": x,
+            "top": top,
+            "w": w,
+            "h": h,
+            "group": group,
+            "flag": False,
+            "offline": False,
+        }
+
+    mods = [
+        unit(f"m{k}", f"DEMO-PBD-001{t}", 40 + 3 * k, 40, 3, 2, "G") for k, t in enumerate("AB")
+    ]
+    group = {"key": "G", "name": "DEMO-PBD-001", "x": 40, "top": 40, "w": 6, "h": 2}
+    body = {
+        "view": {"x": 0, "top": 0, "w": 160, "h": 100},
+        "units": mods,
+        "groups": [group],
+        "columns": [],
+        "zones": [],
+        "settings": {"paper": "A3"},
+        "band": [],
+    }
+    (free,) = _run({"plan": [body]})["plan"][0]["groups"]
+    assert free["x"] == pytest.approx(43)
+    assert free["y"] + free["h"] / 2 < 40
+    # 바로 위 · 아래에 이름이 꽉 찬 납작한 상자 — 틈이 없어 위 · 아래 어디에 서도 덮는다.
+    walls = [
+        unit("up", "DEMO-WALL-UP-0000000000", 20, 38.4, 46, 1.6, None),
+        unit("dn", "DEMO-WALL-DN-0000000000", 20, 42, 46, 1.6, None),
+    ]
+    (side,) = _run({"plan": [{**body, "units": mods + walls}]})["plan"][0]["groups"]
+    assert side["overlap"] <= 1e-9
+    assert side["x"] + side["w"] / 2 <= 40 + 1e-9 or side["x"] - side["w"] / 2 >= 46 - 1e-9
 
 
 def test_a_column_label_stays_centred_when_free_and_steps_aside_when_it_covers_a_name() -> None:
@@ -439,7 +620,6 @@ def test_a_column_label_does_not_land_on_an_earlier_column_label() -> None:
 def test_column_and_zone_labels_come_from_the_material_not_from_the_screen() -> None:
     body = {
         "view": {"x": 0, "top": 0, "w": 160, "h": 100},
-        "canvasH": 100,
         "units": [],
         "groups": [],
         "columns": [
@@ -475,7 +655,6 @@ def test_the_pick_scope_only_weighs_units_inside_the_range() -> None:
     units.append({**units[0], "id": "far", "name": "X", "x": 150, "top": 95, "w": 0.2, "h": 0.2})
     body = {
         "view": {"x": 0, "top": 0, "w": 30, "h": 20},
-        "canvasH": 100,
         "units": units,
         "groups": [],
         "columns": [],
@@ -587,7 +766,6 @@ def test_sidestepping_cuts_column_overlaps_on_a_column_grid() -> None:
     찍을 범위 안에 있다."""
     body: dict[str, Any] = {
         "view": {"x": 0, "top": 0, "w": 160, "h": 100},
-        "canvasH": 100,
         "units": _grid_units(20, 16),
         "groups": [],
         "columns": _column_grid(10, 16, 10.0),
@@ -646,7 +824,6 @@ def test_a_column_on_a_name_steps_aside_inside_the_plan() -> None:
     }
     body = {
         "view": {"x": 0, "top": 0, "w": 160, "h": 100},
-        "canvasH": 100,
         "units": [unit],
         "groups": [],
         "columns": [column],
@@ -774,7 +951,6 @@ def test_units_cut_by_the_pick_range_write_their_names_in_the_part_inside() -> N
     ]
     body = {
         "view": view,
-        "canvasH": 100,
         "units": units,
         "groups": [],
         "columns": [],
@@ -901,7 +1077,6 @@ def test_a_multi_sheet_title_strip_fits_beside_the_small_map(
     ]
     body = {
         "view": view,
-        "canvasH": view["h"],
         "units": units,
         "groups": [],
         "columns": [],
@@ -966,7 +1141,6 @@ def test_the_title_material_is_measured_before_the_values_are_known() -> None:
     entries = [{"label": text, "look": "fill", "fill": "#AABBCC"} for text in _LEGEND]
     body = {
         "view": {"x": 0, "top": 0, "w": 160, "h": 100},
-        "canvasH": 100,
         "units": units,
         "groups": [],
         "columns": [],
