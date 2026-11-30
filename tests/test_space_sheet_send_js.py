@@ -23,7 +23,6 @@ from typing import Any
 from js_runner import check_js_module, run_js_json
 
 from capa_simulation.components import grid_shared, space_layout_editor
-from capa_simulation.components.date_panel import DATE_PANEL_MOUNT_JS
 
 ASSETS = space_layout_editor._ASSETS
 JS = (ASSETS / "editor.js").read_text(encoding="utf-8")
@@ -647,16 +646,19 @@ def test_the_registered_script_carries_the_leave_piece_ahead_of_the_editor() -> 
     """등록 글은 떠나기 조각(`grid_shared.leave_js`) · 날짜 판 머리 · 편집기 차례다 — 편집기가
     부르는 `joinLeaving` · `leavingNow` · `settleLeaving` 이 실리고, 이어 붙인 글 전체가 한 ES
     모듈로 읽힌다(같은 이름을 두 번 선언하지 않는다)."""
-    register = MODULE[MODULE.index("_EDITOR = st.components.v2.component(") :]
+    register = MODULE[MODULE.index("_EDITOR_JS: Final = (") :]
     register = register[: register.index("\n)\n")]
-    assert register.index("js=grid_shared.leave_js()") < register.index("DATE_PANEL_MOUNT_JS")
+    assert register.index("grid_shared.leave_js()") < register.index("DATE_PANEL_MOUNT_JS")
+    assert register.index("DATE_PANEL_MOUNT_JS") < register.index('"print_fit.js"')
+    assert register.index('"print_fit.js"') < register.index('"editor.js"')
+    assert "js=_EDITOR_JS," in MODULE
     for name in (
         "joinLeaving(window, {",
         "leavingNow(S.sheetLeave)",
         "settleLeaving(S.sheetLeave,",
     ):
         assert name in JS, name
-    joined = LEAVE_JS + "\n" + DATE_PANEL_MOUNT_JS + JS
+    joined = space_layout_editor._EDITOR_JS
     checked = check_js_module(joined, what="Space 편집기 등록 글 문법 시험")
     assert checked.returncode == 0, checked.stderr
 
