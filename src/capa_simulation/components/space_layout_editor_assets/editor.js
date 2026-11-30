@@ -8452,7 +8452,12 @@ export default function (component) {
     for (const [key, lead] of bundles) {
       const mods = moduleMembers(lead)
       const range = mods ? shownRange(mods.filter(seenModule)) : null
-      if (range) groups.push({ key, name: String(lead.group), x: range.x, top: H() - (range.y + range.h), w: range.w, h: range.h })
+      if (range) {
+        groups.push({
+          key, name: String(lead.group), x: range.x, top: H() - (range.y + range.h), w: range.w, h: range.h,
+          names: mods.map((m) => String(m.label || m.id)),
+        })
+      }
     }
     const columns = []
     const zones = []
@@ -10601,6 +10606,11 @@ export default function (component) {
     if (S.onWindowResize) window.removeEventListener('resize', S.onWindowResize)
     if (S.onKeysPointer) document.removeEventListener('pointerdown', S.onKeysPointer, true)
     S.onKeysPointer = null
+    // 레이아웃 인쇄 — 판 밖 누르기 듣기와 남은 인쇄 틀을 걷는다.
+    if (S.onPrintPointer) document.removeEventListener('pointerdown', S.onPrintPointer, true)
+    S.onPrintPointer = null
+    if (S.printFrame) S.printFrame.remove()
+    S.printFrame = null
     if (S.resizeFrame) cancelAnimationFrame(S.resizeFrame)
     S.ro = null
     S.onWindowResize = null
