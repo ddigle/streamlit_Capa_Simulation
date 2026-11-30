@@ -4011,10 +4011,9 @@ def test_the_closeout_2c_2d_marks_and_alerts_are_judged_in_6_46() -> None:
     표지)와 2-D 알림 셋(⑨ⓒ · O2 · D2), 같은 날 따로 물은 계획 Q5 · Q6 의 답(14:05
     「권장대로」)을 입힌 판정이다 — 줄마다 줄 id · 무엇, 굵은 글이 고른 꼴, 끝은 「(2026-11-24 ·
     규칙 id)」 이고 사용자 답 줄은 Q5 · Q6 둘이다. 줄 아래 문단이 구현이 답 밖에서 정한 것이고,
-    O2 줄은 UI-INP-07 의 연장이며 UI-NTF-01 · UI-NTF-02 · UI-TXT-04 근거가 6-46 을 부른다. 판
-    머리 · 1장 안내 · 8장 판 기록이 함께 선다."""
+    O2 줄은 UI-INP-07 의 연장이며 UI-NTF-01 · UI-NTF-02 · UI-TXT-04 근거가 6-46 을 부른다. 1장
+    안내 · 8장 판 기록이 함께 선다(판 머리는 v1.51 시험으로 옮김)."""
     document = _text()
-    assert "판 v1.50" in document.split("\n## 1. ")[0]
     assert "6-46 에 있다" in _chapter(document, 1)
     section = _chapter(document, 6)
     record = section[section.index("\n### 6-46. ") :]
@@ -4052,6 +4051,25 @@ def test_the_closeout_2c_2d_marks_and_alerts_are_judged_in_6_46() -> None:
     v150 = history[history.index("- **v1.50 — 2026-11-24.**") :]
     for phrase in ("6-46", "Q5", "Q6", "UI-NTF-01", "UI-TXT-04", "UI-INP-07", "규칙 83", "MUST 48"):
         assert phrase in v150, phrase
+
+
+def test_the_layout_print_first_cut_is_a_ui_acc_04_exception_in_v1_51() -> None:
+    """v1.51 — 12-01 요청 「Space 레이아웃만 인쇄」 첫 판(결정 보드 권장안을 임시 기본값으로 —
+    사용자 답 대기)이 UI-ACC-04 에 인쇄 예외를 더했다: 종이에는 숨기지 않고 최소 pt 이상으로 꼴을
+    바꾸며 빠진 이름은 알림창. 규칙 글에 「답 대기」 를 두지 않고(답은 결정 기록 몫), 그물에 인쇄 셈
+    시험이 선다."""
+    document = _text()
+    assert "판 v1.51" in document.split("\n## 1. ")[0]
+    rule = {rule.id: rule for rule in _rules()}["UI-ACC-04"]
+    exception = rule.fields["예외"][0]
+    assert "레이아웃 인쇄(2026-12-01 첫 판)" in exception
+    assert "숨기지 않고" in exception and "알림창" in exception
+    assert "tests/test_space_print_fit_js.py" in rule.fields["그물"][0]
+    assert "인쇄 최소 7pt" in rule.fields["지금 값"][0]
+    history = _chapter(document, 8)
+    v151 = history[history.index("- **v1.51 — 2026-12-01.**") :]
+    for phrase in ("UI-ACC-04", "사용자 답 대기", "PRC-08", "규칙 83", "MUST 48"):
+        assert phrase in v151, phrase
 
 
 def test_the_rule_chapters_name_the_developer_for_the_old_manager_sense() -> None:

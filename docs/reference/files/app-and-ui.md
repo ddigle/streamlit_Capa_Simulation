@@ -1415,6 +1415,9 @@
     꼬리표와 배지가 서로 비키지는 않는다. FAB 블록 풍선은 단축 줄(`short`) 뒤에 견주기 줄(`layout`)이다.
   - HTML·CSS·JS 는 `space_layout_editor_assets/` 파일이고 모듈을 읽을 때 한 번 등록한다(`_EDITOR` — AppTest 는 JS 를
     못 돌려 `tests/conftest.py` 가 말 없는 대역을 깐다).
+  - **레이아웃 인쇄**(층 보기 도구 줄 `sle-print-toggle` · 판 `.sle-print`): 셈은 순수 `print_fit.js`(기본값 표 `PRINT_SETTINGS`,
+    편집기 앞에 이음 `_EDITOR_JS`), 편집기가 재료와 화면 SVG 로 쪽을 지어 숨은 iframe 에서 인쇄한다. data `print`
+    (`_print_payload`), 알림 `printNote`(`print_note_text`).
   - 편집기 단추 서식(`.sle button:where(…) { display: inline-flex }`)은 브라우저의 `[hidden]` 기본 규칙보다 세다 — JS 가
     `hidden` 을 다는 단추마다 그 단추의 `[hidden] { display: none }` 규칙을 둔다(`tests/test_space_layout_editor_assets.py` 가
     머리에서 쥔 단추를 모두 본다). 「호기 정보」 창 「CSV」 는 설비 화면 내려받기 등급 밖이면 파이썬이 `sheet.csvHidden` 을 싣고
@@ -1426,11 +1429,10 @@
     `.sle-drawer-close` class 는 그대로)은 층 편집에만 있다. 칸 상자는 `position: absolute; inset: 0` 이라 내용이 줄 높이를
     늘리지 않고 머리 아래가 굴러간다. 폭 한계·저장값·칸막이 키·무대 몫·고정 높이·놓기 판정은 순수 구획 `// <side-panels>`
     (`panelBounds`·`clampPanel`·`storedPanels`·`splitKey`·`fitPanels`·`dragLimit`·`lockHeight`·`lockTop`·`insideRect` —
-    `tests/test_space_editor_panels_js.py` 가 node 로 돌린다). 칸 폭: 편집 칸 기본 clamp(220, 편집기 폭 × 0.18, 300)·최소 200·
-    최대 min(480, × 0.4), 층 보기 범례 칸 기본 200·최소 160·최대 min(360, × 0.3), 무대 최소 360(두 칸을 다 넓히면 마지막에 끈
-    칸부터 줄인다). 칸막이(`role=separator`)는 끌기·두 번 누르기 = 기본 폭·←/→(Shift 64)·Home·End·Enter 접기이고 키는 도면
+    `tests/test_space_editor_panels_js.py` 가 node 로 돌린다 — 칸 폭 한계는 `panelBounds`, 두 칸을 다 넓히면 마지막에 끈 칸부터
+    줄인다). 칸막이(`role=separator`)는 끌기·두 번 누르기 = 기본 폭·←/→(Shift 64)·Home·End·Enter 접기이고 키는 도면
     단축키로 새지 않는다(설비 마스터 오른쪽 칸 칸막이와 같은 꼴). 접으면 칸 자리가 0 이 되어 도면이 넓어지고 접힌 단추
-    (`.sle-side-strip`)가 무대 가장자리 8px 안쪽 위에 뜬다(왼쪽 칸은 왼쪽, 오른쪽 칸은 오른쪽 — 검수 eqp-side-01, 옛 미배치 서랍 단추 꼴: `.sle button` 27px · 13px 600 · 모서리 8px · 테두리 BORDER · 면 SURFACE · 그림자 없음, 화살표 없음 — 설비 마스터 `.ess-rail` 과 같은 생김이고 `tests/test_fold_button_look.py` 가 맞댄다). 폭·접힘은 `capa.space.panels.v1`(범위·모드별
+    (`.sle-side-strip`)가 무대 가장자리 8px 안쪽 위에 뜬다(검수 eqp-side-01 — 설비 마스터 `.ess-rail` 과 같은 생김, `tests/test_fold_button_look.py`). 폭·접힘은 `capa.space.panels.v1`(범위·모드별
     — `floor.edit`·`floor.view`·`fab.edit`), 묶음 접힘은 `capa.space.sections.v1` 에만 둔다(파이썬·epoch 밖 — 9장 「브라우저
     전용 보기 상태」). 편집기 폭 900px(`NARROW_PX`) 아래에서는 두 칸이 무대 위 겹침 서랍(한 번에 하나, 처음엔 접힌 단추)이고 옛 서랍
     동작(`trayReserve`·`revealFromTray`·서랍 밖으로 끌면 비침)은 그 꼴에서만 돈다. 미배치 칸이 360px 이상이면 칩이 두 열(CSS
