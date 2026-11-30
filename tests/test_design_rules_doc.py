@@ -1959,11 +1959,11 @@ REMAINING_1112_BEYOND = ("toolrow-1600", "cancel-icon", "unused-bits")
 REMAINING_1112_BEYOND_IMPLEMENTED = {
     "deny-data-read": ("`e2e_copy` 통째로", "`capa-copy`(DB 사본 폴더) 막음", "셸 읽기 명령 묶음"),
 }
-# ②-2 메모 — 실제 설비명 둘은 공개 저장소라 가린 꼴로 적는다.
+# ②-2 메모 — 실제 설비명 둘과 모듈 수는 공개 저장소라 가린 꼴로 적는다.
 REMAINING_1112_MEMO = (
     "이거 원인 파악됐어 붙여넣기가 잘못반영돼서 여러개의 모듈에 한개 메인설비명이 들어갔고, 그걸로"
-    " 인해 발생된 현상임. [설비명 1]가 40개, [설비명 2]가 8개 모듈로 확인됐고, 다시 정상적으로"
-    " 원복해뒀음"
+    " 인해 발생된 현상임. [설비명 1]가 (사내 값)개, [설비명 2]가 (사내 값)개 모듈로 확인됐고, 다시"
+    " 정상적으로 원복해뒀음"
 )
 # 다음 7장 몫 · 뒤로 미룬 것으로 할 일 문서 2장을 가리키는 줄.
 REMAINING_1112_TODO_2 = (
@@ -2013,7 +2013,7 @@ def test_the_remaining_1112_board_answers_are_recorded() -> None:
     memo = [key for key, line in by_id.items() if "— 메모 「" in line]
     assert memo == ["census-bundle"]
     assert f"메모 「{REMAINING_1112_MEMO}」" in by_id["census-bundle"]
-    assert "`more sizes` 에 8 · 40 이 없음" in by_id["census-bundle"]
+    assert "`more sizes` 에 그 두 크기가 없음" in by_id["census-bundle"]
     beyond = [key for key, line in by_id.items() if "답 밖 — 갈래가 정함" in line]
     assert beyond == list(REMAINING_1112_BEYOND)
     implemented = [key for key, line in by_id.items() if "답 밖 — 구현이 정함" in line]
