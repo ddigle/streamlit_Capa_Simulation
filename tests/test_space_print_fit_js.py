@@ -642,10 +642,11 @@ def test_a_pill_with_room_above_stays_centred_above_and_one_with_no_room_steps_o
 
 
 def test_a_moved_unit_name_does_not_land_on_an_earlier_pill() -> None:
-    """설비명 비키기(`printGroupSpot` 의 비키는 갈래)는 비킨 설비명이 앞서 놓은 알약 · 표지(`fixed`)에
-    닿거나 비키고도 새 알약과 겹치는 자리를 쓰지 않고 다음 갈래로 간다 — 앞선 알약의 겹침 0 이
-    뒤 묶음 때문에 깨지지 않게. 위 줄 설비명 L 은 제 상자 안 위로 비킬 틈이 넉넉한데 그 위에 앞서
-    놓은 알약 A 가 있다. 묶음 위 띠는 L 과 묶음 안 모듈 이름 M 사이가 좁아 L 을 위로 비켜야 선다."""
+    """설비명 비키기(`printGroupSpot` 의 비키는 갈래)는 비킨 설비명이 앞서 놓은 알약 · 표지
+    (`fixed`)에 닿거나 비키고도 새 알약과 겹치는 자리를 쓰지 않고 다음 갈래로 간다 — 앞선 알약의
+    겹침 0 이 뒤 묶음 때문에 깨지지 않게. 위 줄 설비명 L 은 제 상자 안 위로 비킬 틈이 넉넉한데 그
+    위에 앞서 놓은 알약 A 가 있다. 묶음 위 띠는 L 과 묶음 안 모듈 이름 M 사이가 좁아 L 을 위로
+    비켜야 선다."""
     group = {"x": 0, "top": 10, "w": 6, "h": 2}
     pill = {"w": 6, "h": 1}
     labels = [
@@ -744,6 +745,52 @@ def test_a_covered_zone_tag_lifts_above_the_edge_or_takes_a_free_corner() -> Non
     ]["zones"]
     assert corner["overlap"] == 0 and corner["y"] >= 0
     assert corner["spot"] != "top" and corner["spot"] != "above"
+
+
+def test_a_zone_tag_steps_off_a_main_name_pill_and_a_badge() -> None:
+    """꼬리표는 설비명만이 아니라 앞서 놓은 Main 설비명 알약과 「!」 표지도 덮지 않는다 — 둘 다 흰
+    불투명 꼬리표 밑에 깔리면 종이에서 사라진다. 영역 위 변 바로 아래 묶음의 알약이 위 변 안쪽
+    자리를 차지하면 꼬리표는 위 변 바깥으로, 위 변에 붙은 호기의 「!」 가 위 변 바깥으로 나오면
+    꼬리표는 그 자리도 비킨다."""
+
+    def unit(uid: str, x: float, top: float, w: float, h: float, **extra: Any) -> dict[str, Any]:
+        return {
+            "id": uid,
+            "name": uid,
+            "x": x,
+            "top": top,
+            "w": w,
+            "h": h,
+            "group": None,
+            "flag": False,
+            "offline": False,
+            **extra,
+        }
+
+    zone = {"id": "z", "label": "Laser Grooving", "x": 10, "top": 20, "w": 40, "h": 20}
+    body = {
+        "view": {"x": 0, "top": 0, "w": 160, "h": 100},
+        "groups": [],
+        "columns": [],
+        "zones": [zone],
+        "settings": {"paper": "A3"},
+        "band": [],
+    }
+    mods = [unit(f"DEMO-PBD-001{t}", 12 + 3 * k, 22, 3, 2, group="G") for k, t in enumerate("AB")]
+    group = {"key": "G", "name": "DEMO-PBD-001", "x": 12, "top": 22, "w": 6, "h": 2}
+    plan = _run({"plan": [{**body, "units": mods, "groups": [group]}]})["plan"][0]
+    (tag,) = plan["zones"]
+    (pill,) = [_pill_box(g) for g in plan["groups"]]
+    assert pill["y"] < 20 + tag["h"] and pill["x"] < 10 + tag["w"]
+    assert tag["spot"] == "above" and tag["overlap"] == 0
+    assert _area({k: tag[k] for k in ("x", "y", "w", "h")}, pill) == 0
+    flagged = unit("DEMO-PBD-002", 12, 20.1, 6, 4, flag=True)
+    plan = _run({"plan": [{**body, "units": [flagged]}]})["plan"][0]
+    (tag,) = plan["zones"]
+    (badge,) = _badge_boxes(plan)
+    assert badge["y"] < 20
+    assert tag["spot"] != "above" and tag["overlap"] == 0
+    assert _area({k: tag[k] for k in ("x", "y", "w", "h")}, badge) == 0
 
 
 def test_a_column_label_stays_centred_when_free_and_steps_aside_when_it_covers_a_name() -> None:
@@ -1133,9 +1180,10 @@ def test_units_cut_by_the_pick_range_write_their_names_in_the_part_inside() -> N
 
 
 def test_a_unit_over_the_canvas_edge_on_the_whole_floor_is_counted_as_left_out() -> None:
-    """층 전체 범위는 캔버스 그대로라 끝에 걸린 호기(받은 자료가 캔버스 밖까지 놓인 때 — 편집기는 받은
-    좌표를 캔버스로 자르지 않는다)는 고른 범위가 자른 것이 아니다 — 캔버스 안 몫에 이름이 안 들면
-    `cut` 이 아니라 빠진 설비명(`hidden` — 알림창)으로 센다. 이름이 들면 캔버스 안 몫에 쓴다."""
+    """층 전체 범위는 캔버스 그대로라 끝에 걸린 호기(받은 자료가 캔버스 밖까지 놓인 때 — 편집기는
+    받은 좌표를 캔버스로 자르지 않는다)는 고른 범위가 자른 것이 아니다 — 캔버스 안 몫에 이름이 안
+    들면 `cut` 이 아니라 빠진 설비명(`hidden` — 알림창)으로 센다. 이름이 들면 캔버스 안 몫에
+    쓴다."""
     units = [
         {
             "id": uid,

@@ -175,6 +175,21 @@ def test_mark_captions_are_pushed_inside_the_print_range_like_column_labels() ->
     assert captions.count("put({") == 4
 
 
+def test_the_pick_scope_takes_the_pick_view_button_material() -> None:
+    """「고른 곳」 범위는 「고른 곳 보기」 단추와 같은 재료로 잰다 — 같은 고른 것(묶음째), 지금
+    무대의 전체 보기 상자(`baseBox()`) · 여백(`margin()`), 단추의 확대 상한(`zoomToBox` 기본
+    `MAX_ZOOM` — 목록 줄 찾아가기의 `LIST_ROW_ZOOM` 이 아니다). 두 셈이 같다는 맞대기는
+    `test_space_print_fit_js` 다."""
+    section = _section()
+    picked = "expanded(selectedItems())"
+    assert (
+        f"printPickView({picked}, {{ w: W(), h: H() }}, baseBox(), margin(), MAX_ZOOM)" in section
+    )
+    button = JS[JS.index("  zoomSel.onclick = () => {") :][:160]
+    assert f"const list = {picked}" in button and "zoomToBox(bbox(list))" in button
+    assert "function zoomToBox(box, cap = MAX_ZOOM) {" in JS
+
+
 def test_failures_and_left_out_names_reach_the_alarm_only_when_there_is_something() -> None:
     """빠진 설비명 · 인쇄 실패만 `printNote` 를 한 번 보낸다(보내면 앱이 한 번 돈다 — UI-NTF-02 ·
     03)."""
