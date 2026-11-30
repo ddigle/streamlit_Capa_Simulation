@@ -770,7 +770,8 @@ function printPlan(input) {
     })
   }
   // Main 설비명 — 흰 알약으로 묶음마다 한 번. 설비명 위에 그리므로 설비명과 겹치지 않는 묶음 둘레 자리에 둔다(`printGroupSpot` — 묶음
-  // 위 → 아래 → 테 밖 옆, 모자라면 설비명을 제 상자 안 틈만큼 비킴). 앞서 놓은 알약도 피한다.
+  // 위 → 아래 → 테 밖 옆, 모자라면 설비명을 제 상자 안 틈만큼 비킴). 앞서 놓은 알약도 피한다. 이름과 둘 틈(알약 글자의 0.2 배)은
+  // 설비명 자리 높이(줄 간격)보다 브라우저 글꼴 칸이 위아래로 더 큰 몫(글자의 0.13 배 남짓)을 덮는다 — 알약 테가 글자에 닿지 않게.
   const groupPt = Math.min(Math.max(PRINT_SETTINGS.groupPt, minPt), PRINT_SETTINGS.unitMaxPt)
   const groups = []
   for (const group of input.groups || []) {
@@ -782,7 +783,7 @@ function printPlan(input) {
       ...label.box, up: label.box.y - label.room.top, down: label.room.top + label.room.h - (label.box.y + label.box.h),
     }))
     const fixed = groups.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))
-    const spot = printGroupSpot(group, { w, h }, size * 0.25, labels, fixed, view, h * 0.05)
+    const spot = printGroupSpot(group, { w, h }, size * 0.25, labels, fixed, view, size * 0.2)
     for (const move of spot.moves) {
       const label = placed[move.index]
       label.y += move.dy
