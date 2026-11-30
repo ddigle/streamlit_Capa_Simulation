@@ -8461,23 +8461,12 @@ export default function (component) {
     }
     return { units, groups, columns, zones }
   }
-  // 제목 칸 칸 — 낱말은 파이썬(`print.words`)이 내려주고 여기서는 값만 끼운다. 범례 칸은 화면 범례(`data.legend`)와 같은 글이다.
+  // 제목 칸 칸 — 낱말(`print.words`) · 범례 칸(화면 범례 `data.legend` 와 같은 글)으로 순수 셈 `printTitleCells` 가 짓는다(여기서는
+  // 값만 모은다).
   function printBandCells(values) {
-    const words = (PRINT && PRINT.words) || {}
-    const cells = [{ text: String(words.title || ''), pt: PRINT_SETTINGS.titlePt, weight: 700, row: 0 }]
-    const add = (text, extra) => { if (text) cells.push({ text, pt: PRINT_SETTINGS.bandPt, weight: 400, row: 0, ...extra }) }
-    add(printWords(words.asOf, { date: S.asOf || data.asOf || '' }))
-    if (PRINT && PRINT.assumption) add(String(words.assumption || ''), { weight: 700, strong: true })
-    add(String(words.scenario || ''))
-    add(printWords(words.printed, { date: data.today || '' }))
-    add(printWords(words.scale, { mm: values.mm }))
-    if (values.pages > 1) add(printWords(words.page, { n: values.page, N: values.pages }))
-    if (values.prefix) add(printWords(words.prefix, { prefix: values.prefix }))
     const entries = data.legend && Array.isArray(data.legend.entries) ? data.legend.entries : []
-    for (const entry of entries) {
-      cells.push({ text: String(entry.label || ''), pt: PRINT_SETTINGS.bandPt, weight: 400, row: 1, swatch: { look: String(entry.look || ''), fill: String(entry.fill || '') } })
-    }
-    return cells
+    const filled = { ...values, asOf: S.asOf || data.asOf || '', today: data.today || '', assumption: Boolean(PRINT && PRINT.assumption) }
+    return printTitleCells(PRINT && PRINT.words, filled, entries)
   }
   // 인쇄 짜기(순수 셈) — 고른 값 choice 로. 범위가 없으면(고른 호기 없음) null.
   function printPlanFor(choice, material, em) {
@@ -8569,6 +8558,9 @@ export default function (component) {
       const mark = el('text', { x: x + r, y, 'font-size': s * 0.8, 'font-weight': 700, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: pal['flag-ink'] })
       mark.textContent = '!'
       nodes.push(mark)
+    } else if (look === 'dim') {
+      // 「흐림 = 단축 없음」 — 도면의 흐린 호기(`is-dim`)와 같은 비침.
+      nodes.push(box({ fill: printRecolor(fill, recolor) || pal['unit-default-fill'], stroke: pal.frame, 'stroke-width': s * 0.06, opacity: pal['short-dim-opacity'] }))
     } else nodes.push(box({ fill: printRecolor(fill, recolor) || pal['unit-default-fill'], stroke: pal.frame, 'stroke-width': s * 0.06 }))
     return nodes
   }

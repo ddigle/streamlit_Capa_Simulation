@@ -638,6 +638,9 @@ def shortening_legend_entries(
             f"border:2px solid {tokens.SPACE_SHORT_IMMINENT};"
             f"background:{tokens.SPACE_SHORT_FILLS['s']}",
             "inner": "",
+            # 인쇄 제목 칸은 이 칸을 싣지 않는다 — 임박 테는 필요 단축 배지째 종이에 없다.
+            "look": "imminent",
+            "fill": tokens.SPACE_SHORT_FILLS["s"],
         }
     )
     if dim:
@@ -647,6 +650,8 @@ def shortening_legend_entries(
                 "css": _fill_swatch(tokens.SPACE_UNIT_DEFAULT_FILL)
                 + f";opacity:{tokens.SPACE_SHORT_DIM_OPACITY}",
                 "inner": "",
+                "look": "dim",
+                "fill": tokens.SPACE_UNIT_DEFAULT_FILL,
             }
         )
     for entry in _mark_entries():
