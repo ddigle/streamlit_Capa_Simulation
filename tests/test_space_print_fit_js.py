@@ -524,6 +524,13 @@ def test_the_main_name_pill_covers_no_unit_name_on_the_c2_floor(paper: str, min_
     for pill, group in zip(pills, plan["groups"], strict=True):
         assert sum(_area(pill, name) for name in names) <= 1e-9, group["name"]
         assert group["overlap"] <= 1e-9
+        # 위아래 설비명과는 틈을 둔다 — 셈의 설비명 자리(줄 간격 높이)보다 브라우저 글꼴 칸이
+        # 위아래로 글자의 0.13 배 남짓 커서, 맞닿게 두면 종이에서 알약 테가 글자 칸에 닿는다.
+        size = group["h"] / 1.5
+        for name in names:
+            if name["x"] < pill["x"] + pill["w"] and pill["x"] < name["x"] + name["w"]:
+                gap = max(name["y"] - (pill["y"] + pill["h"]), pill["y"] - (name["y"] + name["h"]))
+                assert gap >= 0.15 * size - 1e-9, group["name"]
         assert pill["x"] >= -1e-9 and pill["x"] + pill["w"] <= 200 + 1e-9
         assert pill["y"] >= -1e-9 and pill["y"] + pill["h"] <= 120 + 1e-9
     units = {unit["id"]: unit for unit in body["units"]}
