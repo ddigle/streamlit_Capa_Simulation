@@ -352,7 +352,8 @@ function printOverlapSum(rect, list) {
 //   1) 묶음 위 — 바깥 위(화면 자리)에서 테에 걸쳐 안쪽 위 띠까지, 가로는 가운데부터 묶음 · 알약 폭 안에서 비켜 가장 가까운 빈 곳
 //   2) 묶음 아래 — 같은 꼴, 3) 테 밖 왼쪽 · 오른쪽 — 세로는 묶음 가운데부터
 // 갈래마다 빈 곳이 없으면 설비명을 제 상자 안 틈만큼 비켜 빈 곳을 만들어 본 뒤 다음 갈래로 간다 — 비킨 설비명은 moves [{index,
-// dy}](labels 차례 · 칸). 어느 갈래도 안 되면 가장 덜 겹치는 후보. 모든 자리는 찍을 범위 bounds {x, top, w, h} 안으로 민다.
+// dy}](labels 차례 · 칸)이고, fixed 에 닿는 비키기는 쓰지 않는다. 어느 갈래도 안 되면 가장 덜 겹치는 후보. 모든 자리는 찍을 범위
+// bounds {x, top, w, h} 안으로 민다.
 // {x, y, overlap, moves}.
 function printGroupSpot(group, pill, gap, labels, fixed, bounds, clear) {
   const half = { w: pill.w / 2, h: pill.h / 2 }
@@ -405,7 +406,10 @@ function printGroupSpot(group, pill, gap, labels, fixed, bounds, clear) {
         const move = moves.find((m) => m.index === index)
         return move ? { ...label, y: label.y + move.dy } : label
       })
-      return { x: best.x, y: best.y, overlap: printOverlapSum(rectAt(best.x, best.y), [...moved, ...fixed]), moves }
+      const overlap = printOverlapSum(rectAt(best.x, best.y), [...moved, ...fixed])
+      // 비킨 설비명이 앞서 놓은 알약 · 표지에 닿거나 비키고도 알약과 겹치면 이 갈래는 쓰지 않는다(앞선 알약의 겹침 0 을 지킨다).
+      if (soft && (overlap > 1e-9 || moves.some((move) => printOverlapSum(moved[move.index], fixed) > 1e-9))) continue
+      return { x: best.x, y: best.y, overlap, moves }
     }
   }
   // 빈 곳이 없다 — 갈래마다 몇 자리를 재 가장 덜 겹치는 곳(같으면 앞 차례).
