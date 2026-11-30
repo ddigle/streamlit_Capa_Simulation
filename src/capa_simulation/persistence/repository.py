@@ -830,7 +830,7 @@ class DuckDBScenarioRepository:
         (`home.settings`)이다 — HOME 설정 카드와 Admin 탭이 같은 쓰기를 쓴다.
         """
         normalized = normalize_process_groups(assignments)
-        source_label = required_text(source, "공정 그룹 변경 출처")
+        source_label = required_text(source, "라인 그룹 변경 출처")
         with self._write_transaction() as connection:
             process_group_store.replace_global_process_group(
                 connection, normalized, source=source_label, expected_version=expected_version

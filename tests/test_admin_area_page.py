@@ -139,14 +139,14 @@ def test_admin_area_renders_without_an_active_scenario(
     # 표시순서 관리가 시나리오 관리 페이지에서 여기로 옮겨 왔고 원천 품질이 뒤에 붙어 세 탭이다.
     # 계산 알림을 모으는 탭은 두지 않는다 — 리비전마다 계산에서 빠진 행은 시나리오 관리 › 목록 관리
     # 「점검」 칸이 센다(2026-11-11 입력 점검 보드 q7). 탭 이름 곁 수 표지도 없다. 「부대공정」 뒤는
-    # 늘 서는 「공정 그룹」, 「공지」 앞은 늘 서는 「부하 예외」, 맨 끝은 늘 서는 「공지」
+    # 늘 서는 「라인 그룹」, 「공지」 앞은 늘 서는 「부하 예외」, 맨 끝은 늘 서는 「공지」
     # 다(2026-11-17 공지 보드 답 decided 2).
     assert [tab.label for tab in app.main.tabs] == [
         ":material/label: Proc Rename",
         ":material/sort: 표시순서 관리",
         ":material/fact_check: 원천 품질",
         ":material/extension: 부대공정",
-        ":material/category: 공정 그룹",
+        ":material/category: 라인 그룹",
         ":material/rule: 부하 예외",
         ":material/campaign: 공지",
     ]
@@ -1097,7 +1097,7 @@ def test_the_server_start_check_shows_the_container_report(tmp_path: Path) -> No
         ":material/sort: 표시순서 관리",
         ":material/fact_check: 원천 품질",
         ":material/extension: 부대공정",
-        ":material/category: 공정 그룹",
+        ":material/category: 라인 그룹",
         ":material/rule: 부하 예외",
         ":material/campaign: 공지",
     ]
@@ -1740,11 +1740,11 @@ def test_a_failed_start_check_is_told_to_the_admin_only(
     assert len(states(app, "AD-01")) == 1
 
 
-# --- 공정 그룹 탭(HOME 설정 카드와 같은 부품 · 활성 시나리오의 모든 공정) ------------------------
+# --- 라인 그룹 탭(HOME 설정 카드와 같은 부품 · 활성 시나리오의 모든 공정) ------------------------
 
 PROCESS_GROUP_TAB = TAB_NAMES[4]
 # 활성 시나리오(내장 시드)에 없는 합성 공정 — 저장돼 있으면 「· 보유 공정 밖」 줄로 선다.
-ABSENT_PROCESS = "DEMO-공정 그룹 목록 밖"
+ABSENT_PROCESS = "DEMO-라인 그룹 목록 밖"
 # 활성 시나리오 `RQ_MODULE` 에만 넣는 합성 공정 — 소요기준(`RQ_REQB`)에 없어 확보율도 없다.
 MODULE_ONLY_PROCESS = "DEMO_MODULE_ONLY"
 SEEDED_SCRIPT = f"""
@@ -1827,7 +1827,7 @@ def _group_process_texts(app: AppTest) -> dict[str, str]:
 def test_the_process_group_tab_lists_every_process_of_the_active_scenario(
     group_database: Path,
 ) -> None:
-    """Admin 「공정 그룹」 탭은 HOME 설정 카드와 같은 부품에 활성 시나리오의 모든 공정을 줄로
+    """Admin 「라인 그룹」 탭은 HOME 설정 카드와 같은 부품에 활성 시나리오의 모든 공정을 줄로
     넘긴다 — 조회기간에 확보율이 없는 공정에도 그룹을 준다. 목록 밖 저장 공정은 옆 탭 Proc Rename
     과 같은 낱말 「· 보유 공정 밖」 을 달고 뒤에 서고, 「공정」 칸 풍선도 그 낱말이다(UI-CON-02 —
     HOME 의 「· 이 화면에 없음」 은 조회기간 선택지 밖이라 다른 이름). 제목은 탭 이름을 거듭하지
@@ -1934,12 +1934,12 @@ def test_the_process_group_tab_without_an_active_scenario_has_only_its_caption(
 def test_a_process_group_read_failure_marks_only_the_opened_tab(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """공정 그룹을 못 읽으면 열린 탭 안에만 Admin 코드(`AD-07`)의 「데이터 Error」 마크가 서고
+    """라인 그룹을 못 읽으면 열린 탭 안에만 Admin 코드(`AD-07`)의 「데이터 Error」 마크가 서고
     「그 화면으로」 가 그 탭을 연다 — 닫힌 탭은 그 회차에 알리지 않는다(Admin 의 다른 입력 탭과
     같다)."""
 
     def broken(path: str) -> GlobalProcessGroup:
-        raise OSError("DEMO 공정 그룹 읽기 실패")
+        raise OSError("DEMO 라인 그룹 읽기 실패")
 
     monkeypatch.setattr(process_group_editor, "load_global_process_group", broken)
     app = AppTest.from_string(_page_script(tmp_path / "scenario.duckdb")).run(timeout=120)
@@ -1954,14 +1954,14 @@ def test_a_process_group_read_failure_marks_only_the_opened_tab(
     assert sum(MARK_CLASS in str(element.proto.body) for element in tab.get("html")) == 1
     assert data_error_marks(app) == 1
     (note,) = events(app, "AD-07")
-    assert note["tab"] == "공정 그룹"
+    assert note["tab"] == "라인 그룹"
     assert not events(app, "HM-01")
 
 
 def test_the_process_group_tab_carries_the_mark_when_the_database_cannot_open(
     tmp_path: Path,
 ) -> None:
-    """DB 를 못 열어 멈추는 회차(`AD-07`)에 「공정 그룹」 탭을 열면 그 탭 안에 「데이터 Error」
+    """DB 를 못 열어 멈추는 회차(`AD-07`)에 「라인 그룹」 탭을 열면 그 탭 안에 「데이터 Error」
     마크가 선다(설계 규칙 UI-NTF-08)."""
     # DB 자리가 폴더라 열리지 않는다.
     app = AppTest.from_string(_page_script(tmp_path))
@@ -1971,7 +1971,7 @@ def test_the_process_group_tab_carries_the_mark_when_the_database_cannot_open(
 
     tab = _group_tab(app)
     assert sum(MARK_CLASS in str(element.proto.body) for element in tab.get("html")) == 1
-    assert data_error_marks(app) == 1, "열린 「공정 그룹」 탭 안에만"
+    assert data_error_marks(app) == 1, "열린 「라인 그룹」 탭 안에만"
 
 
 def _order_rule(
@@ -2007,7 +2007,7 @@ def _owned_processes(app: AppTest) -> list[str]:
 
 
 def test_the_process_group_rows_follow_the_shared_display_order(group_database: Path) -> None:
-    """Admin 「공정 그룹」 탭의 줄 차례는 HOME 설정 카드 · 공정 필터와 같은 공용 표시순서(산출
+    """Admin 「라인 그룹」 탭의 줄 차례는 HOME 설정 카드 · 공정 필터와 같은 공용 표시순서(산출
     결과 › 확보율 범위)다 — 규칙에 든 공정이 그 차례로 앞에, 규칙 밖 공정은 이름 차례로 그 뒤에,
     목록 밖 저장 공정은 맨 뒤에 선다. 다른 범위(대당 Capa)의 규칙은 이 차례를 바꾸지 않고, Proc
     Rename 「보유 공정」 목록은 원본 이름 차례 그대로다(내장 시드의 확보율 규칙은 공정 오름차순이라
@@ -2053,7 +2053,7 @@ def test_a_broken_display_order_leaves_the_process_group_rows_in_name_order(
     group_database: Path, broken: str
 ) -> None:
     """표시순서 규칙이 잘못 저장돼 정렬이 ValueError 를 내면(준비에서 — 지원하지 않는 정렬방식,
-    적용에서 — 대소문자만 다른 사용자지정 분류값) 「공정 그룹」 탭은 멈추지 않고 원본 이름 차례로
+    적용에서 — 대소문자만 다른 사용자지정 분류값) 「라인 그룹」 탭은 멈추지 않고 원본 이름 차례로
     선다. 탭 안 「데이터 Error」 마크 · 알림을 새로 내지 않는다 — 겹친 분류값은 「표시순서 관리」
     탭의 `AD-05` 몫이다."""
     app = _group_app()
@@ -2085,7 +2085,7 @@ def test_a_broken_display_order_leaves_the_process_group_rows_in_name_order(
 def test_a_closed_process_group_tab_round_reuses_the_cached_order(
     group_database: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """닫힌 「공정 그룹」 탭도 편집 표라 늘 그리지만, 같은 공정 · 같은 표시순서의 다음 회차는 규칙을
+    """닫힌 「라인 그룹」 탭도 편집 표라 늘 그리지만, 같은 공정 · 같은 표시순서의 다음 회차는 규칙을
     다시 준비하거나 정렬하지 않는다(표시순서 지문 키 캐시 — 계산 화면 공정 선택지와 같은 칸)."""
     calls: list[str] = []
     prepare = prepare_display_order

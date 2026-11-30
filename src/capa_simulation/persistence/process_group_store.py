@@ -1,6 +1,6 @@
-# Purpose: 공용 공정 그룹 프로필(0041)의 조회 · 교체 SQL 이다.
+# Purpose: 공용 라인 그룹 프로필(0041)의 조회 · 교체 SQL 이다.
 
-"""공용 공정 그룹 프로필(0041)의 조회 · 교체 SQL.
+"""공용 라인 그룹 프로필(0041)의 조회 · 교체 SQL.
 
 머리는 `global_process_group`(`profile_id = 1` 한 행 — version · 출처 · 갱신시각), 행은
 `global_process_group_item`(열쇠 `(profile_id, "공정")` — 한 공정은 한 그룹에만 든다)이다. 검증은
@@ -35,7 +35,7 @@ PROCESS_GROUP_ITEM_TABLE: Final = "global_process_group_item"
 def load_global_process_group_assignments(
     connection: duckdb.DuckDBPyConnection,
 ) -> tuple[tuple[str, str], ...]:
-    """저장된 (원본 공정, 공정 그룹) — 공정 글자순."""
+    """저장된 (원본 공정, 라인 그룹) — 공정 글자순."""
     process_column, group_column = PROCESS_GROUP_COLUMNS
     rows = connection.execute(
         f"""

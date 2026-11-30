@@ -1,4 +1,4 @@
-# Purpose: HOME 대시보드와 사이드바 조건·주요 Case 칩·라인 분류 줄·「HOME 설정」 팝업을 그린다.
+# Purpose: HOME 대시보드와 사이드바 조건·주요 Case 칩·라인 그룹 줄·「HOME 설정」 팝업을 그린다.
 
 
 import time
@@ -275,13 +275,13 @@ PROCESS_FIELD_LABEL = "공정 필터"
 PROCESS_FIELD_HINT = "B/N 판정 대상"
 PROCESS_FIELD_KEY = "dashboard_bottleneck_process_dialog_open"
 PROCESS_FIELD_ICON = ":material/filter_alt:"
-# 공정 필터 팝업의 그룹 단추 · 사이드바 「라인 분류」 단추 — 대응은 있는데 이번 선택지에 그 그룹
+# 공정 필터 팝업의 그룹 단추 · 사이드바 「라인 그룹」 단추 — 대응은 있는데 이번 선택지에 그 그룹
 # 공정이 없어 잠근 단추의 까닭.
 PROCESS_GROUP_ABSENT_HELP = "이 그룹에 넣은 공정이 이번 시나리오 · 조회기간에 없습니다."
-# 「LOB 표시 조건」 카드 주요 Case 칩 밑 「라인 분류」 줄(2026-12-01 사용자 요청 — 이름도 사용자
-# 말). 단추는 공정 필터 팝업 그룹 단추와 같은 공용 공정 그룹이고, 누르면 그 그룹 공정만 곧바로
-# 판정 대상이 된다. 필드 · 단추 줄 key 는 칩 모양 CSS 가 잡는 계약이다(`pill_field_style`).
-LINE_CLASS_LABEL = "라인 분류"
+# 「LOB 표시 조건」 카드 주요 Case 칩 밑 「라인 그룹」 줄 — 이름은 HOME 설정 카드 · Admin 탭과 같은
+# 하나다(UI-CON-02). 단추는 공정 필터 팝업 그룹 단추와 같은 공용 대응이고, 누르면 그 그룹 공정만
+# 곧바로 판정 대상이 된다. 필드 · 단추 줄 key 는 칩 모양 CSS 가 잡는 계약이다(`pill_field_style`).
+LINE_CLASS_LABEL = "라인 그룹"
 LINE_CLASS_SLUG = "line_class"
 LINE_CLASS_FIELD_KEY = "home_line_class_field"
 LINE_CLASS_ROW_KEY = "home_line_class_row"
@@ -290,10 +290,10 @@ LINE_CLASS_BUTTON_PREFIX = "home_line_class_group_"
 # 격자다. 이하면 한 줄(좁으면 감싸 내림).
 LINE_CLASS_ONE_ROW_MAX = 4
 LINE_CLASS_GRID_COLUMNS = 3
-# 계산이 멈춘 회차의 잠근 「라인 분류」 단추 풍선(「HOME 설정」 상자의 멈춘 풍선과 같은 꼴 —
+# 계산이 멈춘 회차의 잠근 「라인 그룹」 단추 풍선(「HOME 설정」 상자의 멈춘 풍선과 같은 꼴 —
 # `home_settings.STOPPED_HELP`).
 LINE_CLASS_STOPPED_HELP = "계산이 멈춰 적용할 수 없습니다 — Alarm 의 오류를 먼저 고칩니다."
-# 「라인 분류」 기준값 — 눌린 단추가 없을 때 그룹을 누른 순간의 판정 대상(이번 선택지 안
+# 「라인 그룹」 기준값 — 눌린 단추가 없을 때 그룹을 누른 순간의 판정 대상(이번 선택지 안
 # 공정)이다. 칠한 단추를 다시 누르면 이 값으로 돌아간다. 이 세션 전용이라 공용 프로필 · 리비전
 # 프리셋 · 공용 공정 보내기에 싣지 않는다. 비었거나 없음을 가르는 칸이라 처음 값이 없다(`peek`).
 LINE_CLASS_BASE_KEY = "home_line_class_base"
@@ -319,7 +319,7 @@ def render_line_class(
     applied: Collection[str] = (),
     on_apply: Callable[[list[str], list[str]], None] | None = None,
 ) -> None:
-    """「LOB 표시 조건」 카드의 「라인 분류」 줄 — 이름 줄 + 공정 그룹 단추(`process_group_buttons`
+    """「LOB 표시 조건」 카드의 「라인 그룹」 줄 — 이름 줄 + 그룹 단추(`process_group_buttons`
     묶음 그대로 — 그룹 목록 차례, 대응이 있는 그룹만). 묶음이 비면(대응 0행 · 읽기 실패) 줄째 서지
     않는다.
 
@@ -397,7 +397,7 @@ def _press_line_class(
     options: list[str],
     base: list[str] | None,
 ) -> None:
-    """「라인 분류」 단추 콜백 — 그린 회차가 정한 기준값을 적고(None 이면 지운다 — 칠한 단추를 다시
+    """「라인 그룹」 단추 콜백 — 그린 회차가 정한 기준값을 적고(None 이면 지운다 — 칠한 단추를 다시
     누름) `on_apply`(팝업 적용과 같은 함수)로 `chosen` 을 적용한다."""
     if base is None:
         LINE_CLASS_BASE.clear()
@@ -505,7 +505,7 @@ plan_detail_dimensions = (
 # 공정 표시명은 화면 라벨일 뿐이라 계산 입력이 아니다. `content_token` 을 다시
 # 발급하지 않고 Figure 캐시 키에 버전 정수만 접어 넣는다.
 process_labels = get_process_labels()
-# 공용 공정 그룹 대응 — 사이드바 「라인 분류」 줄이 이번 선택지에 맞댄다(공용 프로필 캐시라 쓰기
+# 공용 라인 그룹 대응 — 사이드바 「라인 그룹」 줄이 이번 선택지에 맞댄다(공용 프로필 캐시라 쓰기
 # 세대가 그대로면 DB 를 보지 않는다). 계산이 멈춘 회차에도 줄을 잠근 채 세우려고 계산 `try` 앞에서
 # 따로 읽는다 — 읽지 못하면 줄만 빠진다(계산 밖 보기 보조, DB 를 못 읽으면 본문이 먼저 알린다).
 # 공정 필터 팝업은 여는 회차에 다시 읽는다(`_process_filter_dialog` — 호스트만 도는 회차의 인자는
@@ -875,7 +875,7 @@ except BOOTSTRAP_ERRORS as exc:
     # 것이 멈춘 화면에서 벗어나는 길이기도 하다. 다만 「HOME 설정」 팝업은 본문이 계산 결과(월
     # 축·공정 목록)를 써서 열 수 없다 — 상자를 잠근 채 같은 자리에 세우고(사이드바가 회차마다
     # 흔들리지 않는다) 미지정 칩도 잠그며, 열려 있던 팝업은 닫는다(열림 칸이 남으면 다음 정상 회차에
-    # 뜻밖에 다시 뜬다). 「라인 분류」 줄도 이번 선택지를 몰라 같은 자리에 모두 잠근다.
+    # 뜻밖에 다시 뜬다). 「라인 그룹」 줄도 이번 선택지를 몰라 같은 자리에 모두 잠근다.
     close_home_settings()
     render_home_settings_box(pending=past_data_has_pending(), stopped=True)
     render_home_view_card(
@@ -939,7 +939,7 @@ def set_process_dialog_selection(processes: list[str]) -> None:
 
 def apply_process_selection(chosen: Collection[str], options: list[str]) -> None:
     """판정 대상을 이번 선택지(`options`) 안 `chosen` 으로 바꾼다 — 공정 필터 팝업 「선택 공정
-    적용」 과 사이드바 「라인 분류」 단추(콜백)의 한 길이다.
+    적용」 과 사이드바 「라인 그룹」 단추(콜백)의 한 길이다.
 
     이번 조회기간에 보이지 않던 공정은 건드리지 않는다(`apply_dialog_selection`). 팝업 초안은
     걷는다. 좁힌 공정을 다른 화면(기준 정보 · 산출 결과 · 가용설비 Main · Space 등)의 공용 공정
@@ -1074,7 +1074,7 @@ def show_process_filter_dialog(
     )
     if apply_selection:
         # 이번 조회기간에 보이지 않던 공정은 팝업이 건드리지 않았다 — 그대로 둔다. 공용 공정
-        # 보내기까지 사이드바 「라인 분류」 단추와 같은 길이다.
+        # 보내기까지 사이드바 「라인 그룹」 단추와 같은 길이다.
         apply_process_selection(selected_set, options)
         HOME_DIALOG_HOST.finish()
 
@@ -1091,7 +1091,7 @@ def _process_filter_dialog(
     """공정 필터 팝업을 연다 — 공정 단추 묶음(구역 · 최저 확보율)과 자동 갱신 · 계산 밖 단추 표지,
     그룹 단추 묶음은 여는 회차에만 만든다. 앱 전체 회차마다 만들지 않는다(DB 를 더 열지 않는다).
 
-    그룹 단추 묶음은 공용 공정 그룹 대응(`load_global_process_group` — 공용 프로필이라 직전 앱 전체
+    그룹 단추 묶음은 공용 라인 그룹 대응(`load_global_process_group` — 공용 프로필이라 직전 앱 전체
     회차의 인자에 싣지 않고 이 회차에 읽는다)을 이번 선택지에 맞댄 것이다. 읽지 못하면 줄이 서지
     않을 뿐이다 — 계산 밖 보기 보조라 팝업을 멈추지 않고, DB 를 못 읽으면 HOME 본문이 먼저 알린다.
 
@@ -1507,7 +1507,7 @@ else:
 # 보는 조건은 사이드바다(2026-09-29 사용자 결정). HOME 은 탭 없이 한 화면이라 늘 선다(2026-11-02 —
 # 전에는 Main 탭에서만 섰다). 주요공정 히트맵은 조건 패널의 둘째 칸이고, 패널 바로 밑에 공용 설정을
 # 여는 「HOME 설정」 상자가 따로 서고, 그 밑이 LOB 표시 조건 카드(맨 위가 주요 Case 칩 — 칩 줄은
-# 회차마다 DB 를 보지 않는다, `home_main_case_chips` — 그 밑이 「라인 분류」 줄)다. 상자를 카드
+# 회차마다 DB 를 보지 않는다, `home_main_case_chips` — 그 밑이 「라인 그룹」 줄)다. 상자를 카드
 # **위**에 두는 까닭: 카드는 칩 때문에 처음 펼친 채 서서(약 370px) 그 밑이면 1280×800 ·
 # 1500×950 에서 상자가 사이드바 첫 화면 밖으로 밀린다 — 팝업에 닿는 길이 이 상자 하나뿐이다. 계산이
 # 멈춘 회차의 상자·카드는 위 `except` 가 같은 차례로 그린다.
@@ -1524,7 +1524,7 @@ render_home_settings_box(pending=past_data_has_pending())
 render_home_view_card(
     comparison_ready=comparison_ready,
     chips=partial(render_main_case_chips, str(DUCKDB_PATH.resolve())),
-    # 칩 밑 「라인 분류」 — 팝업 그룹 단추와 같은 재료(공용 대응 · 이번 선택지)라 계산을 다시 부르지
+    # 칩 밑 「라인 그룹」 — 팝업 그룹 단추와 같은 재료(공용 대응 · 이번 선택지)라 계산을 다시 부르지
     # 않는다. 칠함은 지금 그린 판정 대상(`included_processes`)으로 가른다.
     line_class=partial(
         render_line_class,

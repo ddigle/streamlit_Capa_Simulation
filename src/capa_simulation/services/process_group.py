@@ -1,9 +1,9 @@
-# Purpose: 공용 공정 그룹 대응의 칸 계약 · 정규화 · 검증과 HOME 그룹 단추 묶음을 만든다.
+# Purpose: 공용 라인 그룹 대응의 칸 계약 · 정규화 · 검증과 HOME 그룹 단추 묶음을 만든다.
 
-"""공용 공정 그룹 — HOME 공정 필터 팝업의 그룹 단추와 사이드바 「라인 분류」 단추가 쓰는 「공정 →
-공정 그룹」 대응.
+"""공용 라인 그룹 — HOME 공정 필터 팝업의 그룹 단추와 사이드바 「라인 그룹」 단추가 쓰는 「공정 →
+라인 그룹」 대응.
 
-**계산에 들지 않는다.** 팝업 그룹 단추는 공정 필터 초안만 바꾸고 「라인 분류」 단추는 그 그룹
+**계산에 들지 않는다.** 팝업 그룹 단추는 공정 필터 초안만 바꾸고 「라인 그룹」 단추는 그 그룹
 공정을 곧바로 적용한다 — 어느 쪽이든 판정에 닿는 것은 적용한 공정 목록이다. 그래서 시나리오에
 딸리지 않는 공용 프로필이고 어느 계산 · 그림 캐시 키에도 넣지 않는다. Streamlit 과 DB 를 모른다.
 
@@ -31,7 +31,7 @@ from capa_simulation.services.frame_contracts import require_exact_columns
 from capa_simulation.services.process_rename import DUPLICATE_REPORT_LIMIT, normalize_process_text
 
 PROCESS_GROUP_COLUMNS: Final = ("공정", "공정그룹")
-PROCESS_GROUP_LABEL: Final = "공정 그룹"
+PROCESS_GROUP_LABEL: Final = "라인 그룹"
 
 # 단추 · 편집 칸 선택지 차례(casefold 낱말). 표기는 `LINE_TYPE_GROUPS` 에서 찾아 들인다.
 _PROCESS_GROUP_ORDER: Final = ("front", "pkg", "mi", "test", "fdy", "물류")

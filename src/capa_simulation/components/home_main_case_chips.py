@@ -427,7 +427,7 @@ def _official_still_current(database_path: str, target: tuple[str | None, str | 
 
 
 # 알약 단추 격자(`pill_field_rules(columns=)`)의 칸 사이(가로 · 세로 같은 값 — 감싸 내린 줄
-# 사이와 같다)와 칸 바닥 폭. 바닥 폭은 「라인 분류」 단추 가운데 가장 긴 글 「FRONT」 단추 폭(사본
+# 사이와 같다)와 칸 바닥 폭. 바닥 폭은 「라인 그룹」 단추 가운데 가장 긴 글 「FRONT」 단추 폭(사본
 # 앱 Chrome 측정 48.5px = 3.47rem, 뿌리 글자 14px)보다 넓고 사이드바 256px 의 셋 몫(53.7px =
 # 3.84rem)보다 좁은 값이다 — 칸이 이보다 좁아지면(사이드바 약 246px 아래) 칸 수를 줄인다.
 PILL_GRID_GAP = "0.35rem"
@@ -439,7 +439,7 @@ def pill_field_rules(
 ) -> list[str]:
     """알약 단추 필드 모양 — 이름 줄(`condition_name_row(slug=name_slug)`), 같은 폭 작은 알약 단추
     줄, 칠한 단추 글자는 강조 면 위 글자색, 필드 밑 얇은 선(아래 칸과 가른다). 「LOB 표시 조건」
-    카드의 주요 Case 칩(`chip_style`)과 그 밑 「라인 분류」 줄(`app_pages/home.py`)이 함께
+    카드의 주요 Case 칩(`chip_style`)과 그 밑 「라인 그룹」 줄(`app_pages/home.py`)이 함께
     쓴다(UI-CON-04).
 
     색은 Streamlit 단추 테마 그대로이고 칠한 단추의 **글자색만** 토큰(`ACCENT_TEXT`)으로 다시

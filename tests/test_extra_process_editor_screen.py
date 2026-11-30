@@ -1217,7 +1217,7 @@ def test_the_guide_and_the_header_helps_say_what_the_editor_does() -> None:
     guide = (Path(editor.__file__).parent.parent / "guides" / "admin_area.md").read_text(
         encoding="utf-8"
     )
-    section = guide[guide.index("**앱에서 작성**") : guide.index("#### 공정 그룹")]
+    section = guide[guide.index("**앱에서 작성**") : guide.index("#### 라인 그룹")]
     for word in (
         "바탕 값이 없는 달",
         "판에 안 든 칸 입력",

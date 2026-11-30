@@ -8,7 +8,7 @@
 흩어져 있었다). 카드 맨 위는 주요 Case 칩이다(2026-11-02 — `home_main_case_chips`, 부르는 쪽이
 넘긴다). Preference 편집기(전에는 HOME 본문 `Preference` 탭, 2026-11-02 부터 사이드바 「HOME 설정」
 팝업 안 — `home_settings`)는 비교 시나리오·주요 Case(`home_main_cases`)·확보율 판정 기준·선행
-B/O·선행 입고 실적·`Capa 요약`·Top5 대역·주요공정·확보율 보정·공정 그룹(`process_group_editor`)
+B/O·선행 입고 실적·`Capa 요약`·Top5 대역·주요공정·확보율 보정·라인 그룹(`process_group_editor`)
 이고, 저장은 모두 공용 프로필 교체다. 팝업 안 네 탭에 쓰는 묶음대로 나눠
 선다(`render_home_preference` — 2026-11-04 사용자 검수 home-u01). 저장 버튼은 편집 칸 **위**다.
 설명은 Guide(`guides/home.md`)다.
@@ -505,7 +505,7 @@ def render_home_view_card(
     `chips` 는 카드 맨 위에 그릴 주요 Case 칩 필드다(`home_main_case_chips.render_main_case_chips` —
     2026-11-02 사용자 요청, 전에는 본문 제목 줄 끝). 칩이 카드 안이라 카드는 HOME 에서 처음 펼친 채
     선다(`condition_card(default=True)` — 한 번 접으면 기억 칸을 따른다). `line_class` 는 칩 바로 밑
-    「라인 분류」 줄이다(`home.py` 의 `render_line_class` — 칩과 따로 부른다. 칩 재료를 못 읽어 칩
+    「라인 그룹」 줄이다(`home.py` 의 `render_line_class` — 칩과 따로 부른다. 칩 재료를 못 읽어 칩
     필드가 서지 않아도 줄은 선다).
 
     토글은 값을 바꾸기만 하고 아무것도 계산하지 않는다. 다음 실행에서 `home.py` 가 이 키를
@@ -692,11 +692,11 @@ def render_home_preference(
     - `선행 · 보정` — 사이드바 「LOB 표시 조건」 토글이 켜는 월별 입력 셋(선행 B/O · 선행 입고 실적
       · 확보율 보정). 앞 둘은 `구분` 칸 폭이 같아 달 칸이 같은 자리에 서도록 위아래로 둔다.
     - `Capa 요약 · 표시` — 화면에 보이는 것을 정하는 넷. 왼쪽 Capa 요약 · B/N Top5 구간,
-      오른쪽 주요공정 히트맵 프리셋 · 공정 그룹(`process_group_editor` — 공정 필터 그룹 단추).
+      오른쪽 주요공정 히트맵 프리셋 · 라인 그룹(`process_group_editor` — 공정 필터 그룹 단추).
 
     탭 본문은 숨은 탭도 모두 그린다(`stateful_tabs`) — 탭을 옮겨도 폼의 고친 칸이 남는다. 주요공정
     프리셋은 인자로 받지 않는다 — 그 카드는 프래그먼트라 회차마다 공용 프로필을 스스로 읽는다
-    (`_render_key_process_editor`). 공정 그룹 카드도 공용 프로필을 스스로 읽는다.
+    (`_render_key_process_editor`). 라인 그룹 카드도 공용 프로필을 스스로 읽는다.
     """
     with tabs[HOME_CASES_TAB]:
         comparison_column, case_column = st.columns(CASES_COLUMN_WEIGHTS, gap="medium")

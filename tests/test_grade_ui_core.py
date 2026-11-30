@@ -227,7 +227,7 @@ exec(
 def test_whoever_opens_the_admin_area_saves_its_process_group_tab(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operational: bool
 ) -> None:
-    """Admin 「공정 그룹」 탭의 저장 벽은 HOME 설정 카드와 같은 `home.settings`(관리자부터)다 —
+    """Admin 「라인 그룹」 탭의 저장 벽은 HOME 설정 카드와 같은 `home.settings`(관리자부터)다 —
     Admin Area 를 여는 사람(운영 서버는 개발자, 운영 밖은 모두)은 그 벽을 넘어 저장 줄이 선다. 그
     아래 등급은 Admin Area 자체가 잠긴다(`test_only_the_developer_opens_the_admin_area`)."""
     import capa_simulation.settings as settings

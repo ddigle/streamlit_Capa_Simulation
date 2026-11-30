@@ -515,7 +515,7 @@ MODULE_GROUP_SLUG: Final = "internal_modules"
 
 # Admin Area 탭. 앞 다섯은 누구에게나 서고 공정 목록 · 원천 품질이 활성 시나리오를 읽는다 — 넷째
 # 「부대공정」 은 BDQ 밖 공정의 판(시뮬레이션 DB 판 이력)을 보이고 쓰는 단추는 C-DEP 의 개발자에게만
-# 연다(`components/extra_process_admin.py`). 다섯째 「공정 그룹」 은 HOME 공정 필터 그룹 단추가 쓰는
+# 연다(`components/extra_process_admin.py`). 다섯째 「라인 그룹」 은 HOME 공정 필터 그룹 단추가 쓰는
 # 공용 대응을 활성 시나리오의 모든 공정 줄로 고치고 저장 벽은 HOME 설정과 같다
 # (`components/process_group_editor.py`). 다음 「접속
 # · 작업 기록」 은 통합인증이 켜진 서버의 관리자 회차에만 서고 (`sso_identity.viewer_can_audit`)
@@ -532,7 +532,7 @@ ADMIN_AREA_TABS = (
     ":material/sort: 표시순서 관리",
     ":material/fact_check: 원천 품질",
     ":material/extension: 부대공정",
-    ":material/category: 공정 그룹",
+    ":material/category: 라인 그룹",
 )
 ADMIN_AREA_LOG_TAB = ":material/history: 접속 · 작업 기록"
 ADMIN_AREA_ROUTE_EXCEPTION_TAB = ":material/rule: 부하 예외"

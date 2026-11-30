@@ -526,7 +526,7 @@ def test_home_process_dialog_buttons_keep_original_callback_and_selection_values
     assert "st.data_editor" not in body
     # 적용 목록은 팝업이 원본 공정으로 고른 집합을 원본 선택지 차례로 다시 세운 것이다 — 보이지
     # 않던 공정을 뒤에 그대로 붙이는 `apply_dialog_selection` 이 그 일을 한다. 팝업과 사이드바
-    # 「라인 분류」 단추가 함께 쓰는 적용 함수(`apply_process_selection`)를 거친다.
+    # 「라인 그룹」 단추가 함께 쓰는 적용 함수(`apply_process_selection`)를 거친다.
     assert "apply_process_selection(selected_set, options)" in body
     applying = next(
         node

@@ -1,11 +1,11 @@
-# Purpose: 공용 공정 그룹 대응을 보이고 고쳐 버전 대조로 저장하는 편집 카드를 그린다.
+# Purpose: 공용 라인 그룹 대응을 보이고 고쳐 버전 대조로 저장하는 편집 카드를 그린다.
 
-"""공정 그룹 편집 카드 — HOME 공정 필터 팝업의 그룹 단추가 쓰는 「공정 → 공정 그룹」 공용 프로필.
+"""라인 그룹 편집 카드 — HOME 공정 필터 팝업의 그룹 단추가 쓰는 「공정 → 라인 그룹」 공용 프로필.
 
 공정 목록을 인자로 받는 부품이고 두 자리에 붙는다(설계 규칙 UI-CON-04).
 
 - HOME 설정 `Capa 요약 · 표시` 탭 — 조회기간 공정(확보율 선택지)을 넘기는 테 두른 카드다.
-- Admin Area 「공정 그룹」 탭(`AdminTab`) — 활성 시나리오의 모든 공정(`RQ_MODULE`)을 넘겨 조회기간에
+- Admin Area 「라인 그룹」 탭(`AdminTab`) — 활성 시나리오의 모든 공정(`RQ_MODULE`)을 넘겨 조회기간에
   확보율이 없는 공정에도 그룹을 준다. 탭 이름을 거듭하지 않게 제목이 Admin 의 다른 편집 탭과 같은
   「직접 편집」 이고 테가 없다(UI-TXT-07 · UI-CON-03). 빈 선택지 글 · 목록 밖 표지와 그 풍선 · 읽기
   실패 마크(`AD-07` — 열린 탭에서만)도 Admin 낱말이다.
@@ -104,23 +104,23 @@ PROCESS_GROUP_SAVE_ROW_KEY = "home_process_group_save_row"
 PROCESS_GROUP_FLASH_KEY = "home_process_group_flash"
 # 이 세션이 한 저장의 표지 이름(`write_guard` 제 저장 짝 · 충돌 표지 · 거부 칸).
 PROCESS_GROUP_SAVE_NAME = "home_process_group"
-PROCESS_GROUP_SAVE_LABEL = "공정 그룹 저장"
-PROCESS_GROUP_SAVED_MESSAGE = "공정 그룹을 저장했습니다."
+PROCESS_GROUP_SAVE_LABEL = "라인 그룹 저장"
+PROCESS_GROUP_SAVED_MESSAGE = "라인 그룹을 저장했습니다."
 PROCESS_GROUP_UNCHANGED_MESSAGE = (
-    "바뀐 것이 없습니다 — 지금 공정 그룹 그대로라 새 버전을 만들지 않았습니다."
+    "바뀐 것이 없습니다 — 지금 라인 그룹 그대로라 새 버전을 만들지 않았습니다."
 )
 PROCESS_GROUP_TITLE = f"#### :material/category: {PROCESS_GROUP_LABEL}"
-PROCESS_GROUP_EMPTY = "아직 나눈 공정 그룹이 없습니다"
+PROCESS_GROUP_EMPTY = "아직 나눈 라인 그룹이 없습니다"
 NO_PROCESS_CAPTION = "조회기간에 계산된 공정이 없어 입력할 칸이 없습니다."
 ABSENT_MARK = " · 이 화면에 없음"
 # 「공정」 칸 풍선 — 「· 이 화면에 없음」 줄이 있을 때만 단다(칸 머리 표지 + 풍선).
 ABSENT_PROCESS_GROUP_HELP = (
     "「이 화면에 없음」 공정은 이번 시나리오 · 조회기간에 확보율이 없어 그룹 단추에 들지 않습니다. "
     "공용 설정이라 저장해도 그대로 남고, 그 공정에 확보율이 있는 시나리오 · 조회기간에서는 공정 "
-    "필터 그룹 단추에 듭니다. 빼려면 공정 그룹 칸을 비웁니다."
+    "필터 그룹 단추에 듭니다. 빼려면 라인 그룹 칸을 비웁니다."
 )
 DEFAULT_SOURCE = "웹 직접 편집"
-# Admin Area 「공정 그룹」 탭 자리 — 탭 이름을 거듭하지 않는 제목(Admin 의 다른 편집 탭과 같은
+# Admin Area 「라인 그룹」 탭 자리 — 탭 이름을 거듭하지 않는 제목(Admin 의 다른 편집 탭과 같은
 # 낱말), 보유 공정이 없을 때의 글, 목록 밖 표지와 「공정」 칸 풍선(Proc Rename 의 「보유 공정
 # 밖」 과 같은 낱말), 저장 단추 풍선(HOME 의 공용 설정 풍선은 팝업을 말한다).
 ADMIN_TITLE = "#### 직접 편집"
@@ -129,17 +129,17 @@ ADMIN_ABSENT_MARK = " · 보유 공정 밖"
 ADMIN_ABSENT_PROCESS_GROUP_HELP = (
     "「보유 공정 밖」 공정은 이 시나리오의 보유 공정에 없는 공정입니다. 공용 설정이라 저장해도 "
     "그대로 남고, 그 공정에 확보율이 있는 시나리오 · 조회기간에서는 HOME 공정 필터의 그룹 단추에 "
-    "듭니다. 빼려면 공정 그룹 칸을 비웁니다."
+    "듭니다. 빼려면 라인 그룹 칸을 비웁니다."
 )
 ADMIN_SAVE_HELP = (
     "모든 사용자가 함께 쓰는 공용 설정으로 저장합니다. HOME 설정 「Capa 요약 · 표시」 탭의 "
-    "「공정 그룹」 과 같은 값입니다."
+    "「라인 그룹」 과 같은 값입니다."
 )
 
 
 @dataclass(frozen=True)
 class AdminTab:
-    """Admin Area 「공정 그룹」 탭에 붙일 때 — 알림이 열 탭 이름(`state_alerts.tab_name`)과 그 탭이
+    """Admin Area 「라인 그룹」 탭에 붙일 때 — 알림이 열 탭 이름(`state_alerts.tab_name`)과 그 탭이
     이번 회차에 열렸나(닫힌 탭의 읽기 실패는 그 회차에 알리지 않는다)."""
 
     name: str
@@ -161,7 +161,7 @@ def render_process_group_editor(
     save_help: str,
     admin: AdminTab | None = None,
 ) -> None:
-    """공정 그룹 카드 — 공정 · 공정 그룹 두 칸 편집 표와 그 위 저장 줄.
+    """라인 그룹 카드 — 공정 · 라인 그룹 두 칸 편집 표와 그 위 저장 줄.
 
     `process_options` 는 줄로 세울 원본 공정(부르는 쪽 차례 그대로)이고 글자만 표시명이다.
     `read_only` 이면 표가 잠기고 저장 줄(단추 · 메모)이 없다 — 값은 그대로 보인다. `save_help` 는
@@ -174,14 +174,14 @@ def render_process_group_editor(
     except BOOTSTRAP_ERRORS as exc:
         if admin is None:
             render_data_error(
-                bootstrap_error_message(exc), code="HM-01", text="공정 그룹을 읽지 못했습니다"
+                bootstrap_error_message(exc), code="HM-01", text="라인 그룹을 읽지 못했습니다"
             )
         elif admin.opened:
             render_data_error(
                 bootstrap_error_message(exc),
                 code="AD-07",
                 tab=admin.name,
-                text="공정 그룹을 읽지 못했습니다",
+                text="라인 그룹을 읽지 못했습니다",
             )
         return
     with st.container(border=admin is None):
@@ -317,7 +317,7 @@ def _column_config(
     *,
     absent_text: tuple[str, str],
 ) -> dict[str, ColumnConfig]:
-    """두 칸 — 「공정」(잠김, 값은 원본 · 글자는 표시명) · 「공정 그룹」(빈 칸 = 그룹 없음).
+    """두 칸 — 「공정」(잠김, 값은 원본 · 글자는 표시명) · 「라인 그룹」(빈 칸 = 그룹 없음).
 
     `absent_text` 는 목록 밖 줄의 표지와 「공정」 칸 풍선이다(자리마다 낱말이 다르다 — 모듈 설명).
     """

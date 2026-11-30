@@ -3268,12 +3268,12 @@ def test_the_route_exception_summary_is_fixed_words_and_counts() -> None:
     assert screens.summarize_route_exception_tab(with_log, opened) == (
         "탭 있음 · 공지 앞 · 기록 탭 뒤 · 고르기 1 · 잠김 1 · 저장 잠김"
     )
-    # 「부대공정」 뒤 「공정 그룹」 탭이 서도(앱의 지금 차례) 자리 판정 · 기대 글은 그대로다.
-    grouped = [*names[:4], "category 공정 그룹", *names[4:]]
+    # 「부대공정」 뒤 「라인 그룹」 탭이 서도(앱의 지금 차례) 자리 판정 · 기대 글은 그대로다.
+    grouped = [*names[:4], "category 라인 그룹", *names[4:]]
     assert screens.summarize_route_exception_tab(grouped, opened) == (
         "탭 있음 · 공지 앞 · 고르기 1 · 잠김 1 · 저장 잠김"
     )
-    grouped_with_log = [*names[:4], "category 공정 그룹", "history 접속 · 작업 기록", *names[4:]]
+    grouped_with_log = [*names[:4], "category 라인 그룹", "history 접속 · 작업 기록", *names[4:]]
     assert screens.summarize_route_exception_tab(grouped_with_log, opened) == (
         "탭 있음 · 공지 앞 · 기록 탭 뒤 · 고르기 1 · 잠김 1 · 저장 잠김"
     )

@@ -979,7 +979,7 @@ render_process_group_editor(
 
 
 def _process_group_app(tmp_path: Path) -> tuple[AppTest, DuckDBScenarioRepository]:
-    """공정 그룹 카드 — v1(DEMO_A → FRONT)을 본 화면."""
+    """라인 그룹 카드 — v1(DEMO_A → FRONT)을 본 화면."""
     database_path = tmp_path / "process-group.duckdb"
     repository = DuckDBScenarioRepository(database_path)
     repository.initialize()
@@ -991,7 +991,7 @@ def _process_group_app(tmp_path: Path) -> tuple[AppTest, DuckDBScenarioRepositor
 
 
 def _group_edit(app: AppTest, version: int, group: str) -> None:
-    """공정 그룹 표 둘째 줄(DEMO_B)의 그룹 칸을 고친 것처럼 채운다."""
+    """라인 그룹 표 둘째 줄(DEMO_B)의 그룹 칸을 고친 것처럼 채운다."""
     app.session_state[process_group_editor_key(version, ["DEMO_A", "DEMO_B"])] = {
         "edited_rows": {1: {"공정그룹": group}},
         "added_rows": [],
@@ -1002,7 +1002,7 @@ def _group_edit(app: AppTest, version: int, group: str) -> None:
 def test_an_old_screen_double_press_after_another_process_group_save_keeps_the_refusal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_trailing_window: None
 ) -> None:
-    """HOME 공정 그룹 — 위와 같은 꼴(「공정 그룹 저장」)."""
+    """HOME 라인 그룹 — 위와 같은 꼴(「라인 그룹 저장」)."""
     app, repository = _process_group_app(tmp_path)
     repository.replace_global_process_group(
         [("DEMO_A", "FRONT"), ("DEMO_B", "TEST")], source="B 의 저장", expected_version=1
@@ -1029,7 +1029,7 @@ def test_an_old_screen_double_press_after_another_process_group_save_keeps_the_r
 def test_a_double_press_of_the_process_group_save_writes_once_and_says_saved(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """HOME 공정 그룹 — 첫 누름이 저장한 직후 끊겨도 둘째 누름은 다시 쓰지 않고 제 저장으로 알아
+    """HOME 라인 그룹 — 첫 누름이 저장한 직후 끊겨도 둘째 누름은 다시 쓰지 않고 제 저장으로 알아
     성공만 남긴다."""
     app, repository = _process_group_app(tmp_path)
     _group_edit(app, 1, "PKG")
@@ -1053,7 +1053,7 @@ def test_a_double_press_of_the_process_group_save_writes_once_and_says_saved(
 def test_a_double_press_of_the_process_group_save_that_cut_the_first_run_empties_the_note(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """HOME 공정 그룹 — 첫 누름이 저장한 직후 끊겨 메모 칸을 비울 표지를 남기지 못해도, 제 저장임을
+    """HOME 라인 그룹 — 첫 누름이 저장한 직후 끊겨 메모 칸을 비울 표지를 남기지 못해도, 제 저장임을
     알아본 둘째 누름이 그 메모(첫 누름 글)를 비운다."""
     app, repository = _process_group_app(tmp_path)
     _group_edit(app, 1, "PKG")

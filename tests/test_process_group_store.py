@@ -1,6 +1,6 @@
-# Purpose: 공용 공정 그룹 프로필의 저장소 읽기 · 교체 · 버전 대조 · 벽 · 감사 줄 · 캐시를 지킨다.
+# Purpose: 공용 라인 그룹 프로필의 저장소 읽기 · 교체 · 버전 대조 · 벽 · 감사 줄 · 캐시를 지킨다.
 
-"""공정 그룹 저장소(`repository.load_global_process_group` · `replace_global_process_group`).
+"""라인 그룹 저장소(`repository.load_global_process_group` · `replace_global_process_group`).
 
 한 번도 저장하지 않은 상태가 정상이고(version 0 · 빈 대응, 예외 · 쓰기 없음), 교체마다 version 이
 오른다(0행 교체 포함). 편집 시작 version 이 다르면 아무것도 쓰지 않고, 검증은 쓰기 잠금 전에 끝난다.
@@ -121,7 +121,7 @@ def test_a_stale_expected_version_writes_nothing(repository: DuckDBScenarioRepos
         )
 
     assert (caught.value.expected, caught.value.stored) == (0, 1)
-    assert "공정 그룹을 저장해" in str(caught.value)
+    assert "라인 그룹을 저장해" in str(caught.value)
     assert repository.load_global_process_group() == stored
 
 
@@ -140,7 +140,7 @@ def _no_write_lock(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     [
         ([("DEMO_DA", "DEMO_X")], "TEST", "가운데 하나입니다: DEMO_X"),
         ([("DEMO_DA", "FRONT"), ("DEMO_DA", "PKG")], "TEST", "같은 공정이 두 줄"),
-        ([("DEMO_DA", "FRONT")], "   ", "공정 그룹 변경 출처는 비어 있을 수 없습니다"),
+        ([("DEMO_DA", "FRONT")], "   ", "라인 그룹 변경 출처는 비어 있을 수 없습니다"),
     ],
     ids=["unknown-group", "duplicate-process", "blank-source"],
 )

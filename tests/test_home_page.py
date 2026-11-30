@@ -81,7 +81,7 @@ def _home_script(database_path: Path, *, retain_process_dialog: bool = False) ->
     취급한다. 공정 선택 검증에서만 실제 HOME 함수와 인자를 보관해 dialog를 재호출한다.
     적용으로 초안이 제거되면 HOME 전체 실행으로 돌아간다. 실제 fragment 격리는 브라우저
     검증 몫이고, 여기서는 원본 콜백·초안·적용 동작을 대체하지 않는다. 그룹 단추 묶음(키워드
-    인자)도 그 전체 실행 회차의 공용 공정 그룹 대응으로 지어 함께 보관한다 — 대응을 저장한 시험은
+    인자)도 그 전체 실행 회차의 공용 라인 그룹 대응으로 지어 함께 보관한다 — 대응을 저장한 시험은
     전체 실행을 한 번 돌린 뒤 팝업을 연다.
     """
     return f"""
@@ -667,7 +667,7 @@ def test_home_renders_summary_dashboard_from_the_builtin_seed(seeded_database: P
             "선행 입고 저장",
             "확보율 보정 저장",
             "프리셋 저장",
-            "공정 그룹 저장",
+            "라인 그룹 저장",
             "판정 기준 저장",
             "확보율 구간 저장",
             "요약 엑셀 만들기",
@@ -714,7 +714,7 @@ def test_home_has_no_tab_bar_and_starts_with_the_dashboard(seeded_database: Path
         for button in app.button
         if button.label
         in ("판정 기준 저장", "선행 B/O 저장", "선행 입고 저장", "Capa 요약 저장")
-        + ("확보율 구간 저장", "프리셋 저장", "확보율 보정 저장", "공정 그룹 저장")
+        + ("확보율 구간 저장", "프리셋 저장", "확보율 보정 저장", "라인 그룹 저장")
     }
     assert len(saves) == 8 and all("공용 설정" in str(text) for text in saves.values()), saves
 
@@ -3338,7 +3338,7 @@ def test_home_rebuilds_figures_when_the_route_exception_declaration_changes(
     clear_global_route_load_exceptions_cache()
 
 
-# ------------------------------------------- 공정 필터 팝업 그룹 단추(공용 공정 그룹 대응)
+# ------------------------------------------- 공정 필터 팝업 그룹 단추(공용 라인 그룹 대응)
 
 PROCESS_GROUP_BUTTON_PREFIX = "dashboard_bottleneck_process_group_"
 PROCESS_DIALOG_ACTIONS = [
@@ -3351,7 +3351,7 @@ PROCESS_GROUP_ABSENT_HELP = "이 그룹에 넣은 공정이 이번 시나리오 
 
 
 def _save_process_groups(database: Path, assignments: list[tuple[str, str]]) -> None:
-    """공용 공정 그룹 대응을 저장소로 바로 저장하고 읽기 캐시를 비운다(편집 카드는 다른 시험 몫)."""
+    """공용 라인 그룹 대응을 저장소로 바로 저장하고 읽기 캐시를 비운다(편집 카드는 다른 시험 몫)."""
     from capa_simulation.persistence.cache import clear_global_process_group_cache
     from capa_simulation.persistence.repository import DuckDBScenarioRepository
 
@@ -3378,7 +3378,7 @@ def _process_group_buttons(app: AppTest) -> list[Any]:
 
 
 def test_the_process_filter_reads_the_shared_process_groups_when_it_opens(tmp_path: Path) -> None:
-    """공정 필터 팝업은 여는 회차에 공용 공정 그룹 대응을 읽어 작업 줄 아래 그룹 단추 줄을 세운다.
+    """공정 필터 팝업은 여는 회차에 공용 라인 그룹 대응을 읽어 작업 줄 아래 그룹 단추 줄을 세운다.
 
     대응이 0행이면 팝업은 지금과 같다 — 그룹 줄이 없고 단추는 작업 줄 넷 다음 공정 타일이다.
     대응이 있으면 대응이 있는 그룹만 그룹 목록 차례(FRONT · PKG · MI · TEST · FDY · 물류)로
@@ -3497,7 +3497,7 @@ def test_an_unreadable_process_group_profile_only_leaves_the_group_row_out(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """그룹 대응을 읽지 못하면 그룹 줄이 서지 않을 뿐이다 — 팝업은 멈추지 않고 오류 표지도 없다
-    (계산 밖 보기 보조, DB 를 못 읽으면 HOME 본문이 먼저 알린다). 사이드바 「라인 분류」 줄도 같다 —
+    (계산 밖 보기 보조, DB 를 못 읽으면 HOME 본문이 먼저 알린다). 사이드바 「라인 그룹」 줄도 같다 —
     앱 전체 회차의 읽기가 실패하면 줄째 빠지고 HOME 은 그대로 선다.
 
     대응을 저장해 두고 먼저 읽기가 되는 회차에 그룹 단추가 서는 것을 본 뒤 읽기를 실패로 바꾼다 —
@@ -3541,11 +3541,11 @@ def test_an_unreadable_process_group_profile_only_leaves_the_group_row_out(
 def test_the_process_groups_are_read_only_in_the_opening_run_and_reuse_the_draft_callback() -> None:
     """팝업의 그룹 대응은 팝업을 여는 회차(`_process_filter_dialog`)에 읽는다 — 앱 전체 회차의
     `partial(_process_filter_dialog, …)` 인자에 싣지 않는다(호스트만 도는 여는 회차의 인자는 직전
-    앱 전체 회차 것이라 낡았다). 다른 읽기는 사이드바 「라인 분류」 줄의 것 하나다 — 앱 전체
+    앱 전체 회차 것이라 낡았다). 다른 읽기는 사이드바 「라인 그룹」 줄의 것 하나다 — 앱 전체
     회차가 어느 함수 밖(계산 `try` 앞)에서 읽어 멈춘 회차에도 쓴다. 그룹 단추는 「전체 ON」 과 같은
     초안 콜백을 다시 쓰고 새 세션 칸을 두지 않는다. 단추 key 는 그룹 목록 순번이다.
 
-    팝업 「선택 공정 적용」 과 「라인 분류」 단추는 판정 대상을 같은
+    팝업 「선택 공정 적용」 과 「라인 그룹」 단추는 판정 대상을 같은
     함수(`apply_process_selection`)로 바꾼다 — 공용 공정 보내기까지 같은 길이다."""
     import ast
 
@@ -3634,12 +3634,12 @@ def test_the_process_groups_are_read_only_in_the_opening_run_and_reuse_the_draft
     ] == [None, "apply_process_selection"], "멈춘 회차는 잠금(콜백 없음) · 정상 회차는 같은 적용 길"
 
 
-# ------------------------------------------- 사이드바 「라인 분류」 줄(LOB 표시 조건 카드)
+# ------------------------------------------- 사이드바 「라인 그룹」 줄(LOB 표시 조건 카드)
 
-LINE_CLASS_LABEL = "라인 분류"
+LINE_CLASS_LABEL = "라인 그룹"
 LINE_CLASS_BUTTON_PREFIX = "home_line_class_group_"
 LINE_CLASS_STOPPED_HELP = "계산이 멈춰 적용할 수 없습니다 — Alarm 의 오류를 먼저 고칩니다."
-# 「라인 분류」 기준값 세션 칸 — 처음 그룹을 누른 순간의 판정 대상(이 세션 전용).
+# 「라인 그룹」 기준값 세션 칸 — 처음 그룹을 누른 순간의 판정 대상(이 세션 전용).
 LINE_CLASS_BASE_KEY = "home_line_class_base"
 PROCESS_DIALOG_OPEN_KEY = "dashboard_bottleneck_process_dialog_open"
 MAIN_CASE_CHIP_KEYS = (
@@ -3654,7 +3654,7 @@ def _line_class_buttons(app: AppTest) -> list[Any]:
 
 
 def _line_class_states(app: AppTest) -> list[tuple[str, str, bool, str]]:
-    """「라인 분류」 단추마다 (글, 칠함 primary · secondary, 잠김, 풍선)."""
+    """「라인 그룹」 단추마다 (글, 칠함 primary · secondary, 잠김, 풍선)."""
     return [
         (str(button.label), str(button.proto.type), bool(button.disabled), str(button.help or ""))
         for button in _line_class_buttons(app)
@@ -3676,7 +3676,7 @@ def _sidebar_widget_keys(app: AppTest) -> list[str]:
 
 
 def test_the_line_class_row_applies_one_process_group_at_once(tmp_path: Path) -> None:
-    """사이드바 「LOB 표시 조건」 카드의 주요 Case 칩 바로 밑에 「라인 분류」 줄이 선다(2026-12-01
+    """사이드바 「LOB 표시 조건」 카드의 주요 Case 칩 바로 밑에 「라인 그룹」 줄이 선다(2026-12-01
     사용자 요청) — 대응이 있는 그룹만 그룹 목록 차례로, 대응이 0행이면 줄째 없다. 이번 선택지에 그
     그룹 공정이 없으면 팝업처럼 잠그고 같은 까닭 풍선이다(UI-INP-07). 켜진 단추에는 풍선이 없다.
 
@@ -3861,7 +3861,7 @@ def _line_class_key(group: str) -> str:
 def test_a_second_press_goes_back_to_the_selection_before_the_first_line_class_press(
     tmp_path: Path,
 ) -> None:
-    """칠한 「라인 분류」 단추를 다시 누르면 전체가 아니라 처음 그룹을 누르기 직전 판정 대상으로
+    """칠한 「라인 그룹」 단추를 다시 누르면 전체가 아니라 처음 그룹을 누르기 직전 판정 대상으로
     돌아간다 — 공정 몇을 끈 「n / N 공정」 에서 그룹을 눌렀다 다시 누르면 정확히 그 n 개다(공용 공정
     값도 그 n 개). 칠한 채 다른 그룹으로 옮겨도 기준값은 처음 것 그대로라 옮긴 단추를 다시 눌러도
     처음 판정 대상이다. 기준값은 다시 누르면 지워지는 이 세션의 칸이다."""
@@ -3940,7 +3940,7 @@ def test_a_popup_apply_forgets_the_line_class_base_and_an_empty_overlap_brings_b
 
 
 def test_a_stopped_home_keeps_the_line_class_row_locked_in_place(tmp_path: Path) -> None:
-    """계산이 멈춘 회차에도 「라인 분류」 줄은 같은 자리에 잠긴 채 선다 — 대응이 있는 그룹 단추
+    """계산이 멈춘 회차에도 「라인 그룹」 줄은 같은 자리에 잠긴 채 선다 — 대응이 있는 그룹 단추
     모두 잠기고 풍선이 까닭(「HOME 설정」 상자와 같은 꼴)이다. 줄이 빠지면 아래 토글이 줄 높이만큼
     움직인다(UI-PRF-03). 이번 선택지를 모르는 회차라 칠한 단추도 없다."""
     from capa_simulation.persistence.cache import clear_global_process_group_cache

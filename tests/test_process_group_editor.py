@@ -1,9 +1,9 @@
-# Purpose: 공정 그룹 편집 카드의 줄 · 칸 · 등급 꼴과 버전 대조 저장 흐름을 AppTest 로 본다.
+# Purpose: 라인 그룹 편집 카드의 줄 · 칸 · 등급 꼴과 버전 대조 저장 흐름을 AppTest 로 본다.
 
-"""공정 그룹 편집 카드(`components/process_group_editor.py`).
+"""라인 그룹 편집 카드(`components/process_group_editor.py`).
 
 - 줄은 받은 공정 목록(한 열쇠 한 줄) 다음에 목록에 없는 저장 공정이 「· 이 화면에 없음」 을 달고
-  선다. 「공정」 칸은 잠겼고 값은 원본 · 글자는 표시명이다. 「공정 그룹」 칸의 선택지는
+  선다. 「공정」 칸은 잠겼고 값은 원본 · 글자는 표시명이다. 「라인 그룹」 칸의 선택지는
   `PROCESS_GROUPS` 차례다.
 - 저장은 버전 대조다 — 그룹을 고른 저장은 새 버전이고 목록 밖 저장 공정이 남는다. 바꾼 것 없는
   저장은 새 버전을 만들지 않는다(v0 의 첫 저장은 쓴다). 남의 저장 뒤 옛 화면의 저장은 거부되고 옛
@@ -127,7 +127,7 @@ def _edit(app: AppTest, version: int, edits: dict[int, dict[str, object]]) -> No
 
 
 def _pressed(app: AppTest) -> WidgetStates:
-    """「공정 그룹 저장」 을 누른 화면의 위젯 값(둘째 누름이 그대로 다시 보낸다)."""
+    """「라인 그룹 저장」 을 누른 화면의 위젯 값(둘째 누름이 그대로 다시 보낸다)."""
     next(button for button in app.button if button.label == PROCESS_GROUP_SAVE_LABEL).click()
     return app._tree.get_widget_states()
 

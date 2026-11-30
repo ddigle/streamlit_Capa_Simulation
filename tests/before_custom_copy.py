@@ -6,7 +6,7 @@
 `0039` 는 리비전 표 여덟과 그 데이터셋 짝 표 여덟의 끝에 `CUSTOM` 칸을 붙이고 옛 행을 모두 빈 값
 표지로 두었다. 저장소로 만든 DB 를 베낀 뒤 그 열여섯 칸을 걷고 마이그레이션 기록에서 `0039` 와 그
 뒤 번호를 지운다. 원천(`raw_data.core_data`)의 `CUSTOM` 은 원천 78컬럼이라 그대로 둔다. `0040` 이
-만든 부하 예외 선언 판 이력 표(`app_meta.route_load_exception_version`)와 `0041` 이 만든 공정 그룹
+만든 부하 예외 선언 판 이력 표(`app_meta.route_load_exception_version`)와 `0041` 이 만든 라인 그룹
 두 표(`app_meta.global_process_group` · `_item`)도 걷는다 — 0038 사본에는 그 표들이 없다.
 
 걷는 것은 `0039` 와 그 뒤 번호가 만든 물체뿐이다. 코드에 뒤 마이그레이션이 더 생기면 그 번호가
@@ -21,7 +21,7 @@
 사본의 출력 = 걷기 전 DB 의 출력」 을 견줄 수 있다.
 
 `database_before_route_exceptions` 는 0039 뒤 · 0040 전 사본 — CUSTOM 칸은 두고 `0040` 의 선언 표 ·
-`0041` 의 공정 그룹 표와 그 기록만 걷는다. 확인 스크립트는 그 사본을 빈 선언으로
+`0041` 의 라인 그룹 표와 그 기록만 걷는다. 확인 스크립트는 그 사본을 빈 선언으로
 센다(`사본 0040 전`).
 `database_with_route_exceptions` 는 거꾸로 선언 판 하나를 저장한 사본이다 — 확인 스크립트가 그 판을
 읽어 넘기는지 본다. 선언은 내장 합성 시드의 WF Core 경로 공정 하나(`seed_route_declaration`)다.
@@ -103,13 +103,13 @@ def _drop_route_exception_table(connection: duckdb.DuckDBPyConnection) -> None:
 
 
 def _drop_process_group_tables(connection: duckdb.DuckDBPyConnection) -> None:
-    """`0041` 의 공정 그룹 두 표를 걷는다 — 계산 밖 보기 보조라 걷기 전 값은 묻지 않는다."""
+    """`0041` 의 라인 그룹 두 표를 걷는다 — 계산 밖 보기 보조라 걷기 전 값은 묻지 않는다."""
     for table in (PROCESS_GROUP_ITEM_TABLE, PROCESS_GROUP_HEADER_TABLE):
         connection.execute(f"DROP TABLE app_meta.{table}")
 
 
 def database_before_route_exceptions(source: Path, target: Path) -> Path:
-    """`source` 를 `target` 으로 베끼고 0039 뒤 · 0040 전 사본으로 되감는다 — 선언 표 · 공정 그룹
+    """`source` 를 `target` 으로 베끼고 0039 뒤 · 0040 전 사본으로 되감는다 — 선언 표 · 라인 그룹
     표와 `0040` 및 그 뒤 기록만 걷는다. `source` 는 건드리지 않는다."""
     shutil.copyfile(source, target)
     with duckdb.connect(str(target)) as connection:

@@ -1,6 +1,6 @@
-# Purpose: 공용 공정 그룹 서비스의 그룹 차례 · 정규화 · 편집 표 줄 · 그룹 단추 묶음을 고정한다.
+# Purpose: 공용 라인 그룹 서비스의 그룹 차례 · 정규화 · 편집 표 줄 · 그룹 단추 묶음을 고정한다.
 
-"""공정 그룹 서비스(`services/process_group.py`) — 순수 함수만 본다.
+"""라인 그룹 서비스(`services/process_group.py`) — 순수 함수만 본다.
 
 세 자리(저장 검증 · 편집 표 줄 · 그룹 단추)가 같은 열쇠 함수로 맞대는지, 그룹 낱말이 설비 마스터
 「공정구분」 그룹 표기를 단추 차례로 들이는지, 쓰지 않는 그룹과 이번 선택지에 공정이 없는 그룹을
@@ -194,7 +194,7 @@ def test_options_with_the_same_key_stand_as_one_editor_row() -> None:
 
 
 def test_an_editor_frame_with_other_columns_is_refused() -> None:
-    with pytest.raises(ValueError, match="공정 그룹 컬럼"):
+    with pytest.raises(ValueError, match="라인 그룹 컬럼"):
         assignments_from_editor(pd.DataFrame({"공정": ["DEMO_DA"], "그룹": ["FRONT"]}))
 
 
