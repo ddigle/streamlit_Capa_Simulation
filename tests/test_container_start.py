@@ -383,6 +383,33 @@ def test_the_dependency_install_gets_only_the_time_left(place: Path) -> None:
     assert "제한시간" in outcome.result.reason
 
 
+def test_a_clock_that_does_not_tick_never_hands_pip_more_than_the_install_limit(
+    place: Path,
+) -> None:
+    """시계 눈금이 굵어 두 번 읽어도 같은 값이면 (지금 + 제한) − 지금 이 반올림으로
+    제한을 넘을 수 있다(이 시계 값에서 그렇다). 두 pip 에 넘기는 시간은 그래도 설치
+    제한시간을 넘지 않는다."""
+    frozen = 1000.84
+    assert (frozen + container_start.INSTALL_TIMEOUT_SECONDS) - frozen > (
+        container_start.INSTALL_TIMEOUT_SECONDS
+    )
+    runner = FakeRunner([_probe("missing"), _probe("ok", "9.9.9")], [_ok(), _ok()])
+
+    container_start.install_step(
+        ALL_ENVIRONMENT,
+        runner,
+        container_start.Redactor.from_environ(ALL_ENVIRONMENT),
+        clock=lambda: frozen,
+    )
+
+    pip_timeouts = [
+        timeout
+        for call, timeout in zip(runner.calls, runner.timeouts, strict=True)
+        if not _is_probe(call)
+    ]
+    assert pip_timeouts == [float(container_start.INSTALL_TIMEOUT_SECONDS)] * 2
+
+
 def test_inside_a_virtualenv_the_install_does_not_ask_for_the_user_site() -> None:
     """가상환경에서 `--user` 는 pip 가 거절한다. 이미지에는 가상환경이 없지만 갈래를 고정한다."""
     requirement = container_start.CompanyRequirement(pins=(FAKE_PIN,), index_url=FAKE_INDEX)

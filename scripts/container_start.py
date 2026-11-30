@@ -652,6 +652,12 @@ def install_step(
         return InstallOutcome(StepResult(STATUS_FAILED, reason), None, [])
     user_site = not inside_virtualenv()
     deadline = clock() + INSTALL_TIMEOUT_SECONDS
+
+    def time_left() -> float:
+        # 시계가 그대로면 (지금 + 제한) − 지금 이 반올림으로 제한을 아주 조금 넘을 수 있다 —
+        # 제한 위로 넘기지 않는다.
+        return min(float(INSTALL_TIMEOUT_SECONDS), deadline - clock())
+
     company = run_pip(
         runner,
         company_pip_command(
@@ -661,7 +667,7 @@ def install_step(
         ),
         company_pip_environment(environ, index_url_with_credentials(index_url, user, token)),
         title="Artifactory 인덱스에서 bigdataquery",
-        timeout=deadline - clock(),
+        timeout=time_left(),
         redactor=redactor,
     )
     if company.failure is not None:
@@ -676,7 +682,7 @@ def install_step(
         ),
         child_env,
         title="기본 인덱스에서 의존성",
-        timeout=deadline - clock(),
+        timeout=time_left(),
         redactor=redactor,
     )
     tail = company.tail + dependencies.tail
