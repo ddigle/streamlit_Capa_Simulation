@@ -3691,14 +3691,13 @@ export default function (component) {
     S.view.top = a.top - ft * viewH()
     applyView()
   }
-  // 상자 box 가 화면에 맞는 배율로(cap 까지 — 처음 MAX_ZOOM) 그 가운데를 보인다.
+  // 상자 box 가 화면에 맞는 배율로(cap 까지 — 처음 MAX_ZOOM) 그 가운데를 보인다. 셈은 「고른 곳」 인쇄 범위와 같은 순수 셈
+  // `printFocusView`(둘레 3칸 · 화면 맞춤까지 — 맞춘 자리라 `applyView` 의 맞춤은 그대로 둔다)다.
   function zoomToBox(box, cap = MAX_ZOOM) {
-    const pad = 3
-    const base = baseBox()
-    const z = clamp(Math.min(base.w / (box.maxR - box.minX + pad * 2), base.h / (box.maxT - box.minY + pad * 2)), 1, Math.min(cap, MAX_ZOOM))
-    S.view.z = z
-    S.view.x = (box.minX + box.maxR) / 2 - viewW() / 2
-    S.view.top = H() - (box.minY + box.maxT) / 2 - viewH() / 2
+    const view = printFocusView(box, baseBox(), { w: W(), h: H() }, margin(), Math.min(cap, MAX_ZOOM), trayReserve())
+    S.view.z = view.z
+    S.view.x = view.x
+    S.view.top = view.top
     applyView()
   }
   function panBy(dx, dTop) {
@@ -8415,10 +8414,11 @@ export default function (component) {
       return em
     }
   }
-  // 찍을 범위(칸, 위가 0) — 층 전체, 또는 고른 호기(묶음째)의 「고른 곳」 범위(순수 셈 `printPickView`).
+  // 찍을 범위(칸, 위가 0) — 층 전체, 또는 고른 호기(묶음째)의 「고른 곳」 범위(순수 셈 `printPickView` — 「고른 곳 보기」 단추가 지금
+  // 무대에서 보일 범위를 캔버스로 자른 것).
   function printView(scope) {
     if (scope !== 'pick') return { x: 0, top: 0, w: W(), h: H() }
-    return printPickView(expanded(selectedItems()), { w: W(), h: H() })
+    return printPickView(expanded(selectedItems()), { w: W(), h: H() }, baseBox(), margin(), MAX_ZOOM)
   }
   // 도면 재료 — 그 날 보이는 호기(기준일 · 겹쳐 숨김은 화면과 같은 판정 `__visible`), 보이는 모듈 묶음 범위, 이름 있는 기둥, 영역.
   function printMaterial() {

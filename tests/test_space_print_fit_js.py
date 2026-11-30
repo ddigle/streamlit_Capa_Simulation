@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 from js_runner import run_js_json
+from test_space_module_group import _js_decl
 
 from capa_simulation.components import space_layout_editor
 
@@ -45,7 +46,7 @@ const run = {
     printColumnSpots(columns, blockers, () => size, bounds || null),
   tries: ([name, prefix, tail]) => printLabelTries(name, prefix, tail, em),
   title: ([words, values, entries]) => printTitleCells(words, values, entries),
-  pick: ([list, canvas]) => printPickView(list, canvas),
+  pick: ([list, canvas, base, edge, cap]) => printPickView(list, canvas, base, edge, cap),
   caption: ([caption, w, h, bounds]) => printCaptionInside(caption, w, h, bounds),
   splitAt: ([view, need, sheet, margin, band]) => printSplit(view, need, sheet, margin, band),
   planBand: (body) => {
@@ -712,16 +713,147 @@ def test_mark_captions_at_the_edge_are_pushed_inside_the_print_range() -> None:
     assert out[5] == {"x": -20.0, "y": 40}
 
 
-def test_the_pick_range_is_the_picked_box_plus_the_pad_inside_the_canvas() -> None:
-    """「고른 곳」 범위 — 고른 호기(아래가 0 인 도면 좌표) 바깥 상자 + 3칸, 캔버스 안으로 자르고
-    위가 0 인 범위로 돌려준다. 고른 것이 없으면 null."""
-    canvas = {"w": 160, "h": 100}
-    one = [{"x": 10, "y": 20, "w": 6, "h": 4}]
-    edge = [{"x": 1, "y": 95, "w": 6, "h": 4}, {"x": 20, "y": 90, "w": 6, "h": 4}]
-    out = _run({"pick": [[one, canvas], [edge, canvas], [[], canvas]]})["pick"]
-    assert out[0] == {"x": 7, "top": 100 - 27, "w": 12, "h": 10}
-    assert out[1] == {"x": 0, "top": 0, "w": 29, "h": 13}
-    assert out[2] is None
+# 「고른 곳 보기」 화면 범위를 잰 사본 앱 회차(합성 층 160 × 100칸, 무대 1057 × 683px — 전체 보기
+# 상자 169.6 × 109.6칸, 둘레 여백 3%)와 같은 재료.
+_CANVAS = {"w": 160, "h": 100}
+_BASE = {"w": 169.615234375, "h": 109.5999984741211}
+_EDGE = 160 * 0.03
+
+
+def _pick(list_: list[dict[str, float]], base: dict[str, float] = _BASE) -> Any:
+    return _run({"pick": [[list_, _CANVAS, base, _EDGE, 8]]})["pick"][0]
+
+
+def test_the_pick_range_is_the_screen_pick_view_cut_to_the_canvas() -> None:
+    """「고른 곳」 범위는 화면 「고른 곳 보기」 와 같다 — 고른 것 + 둘레 3칸이 전체 보기에 맞는
+    배율(확대 상한 8배에서 멈춤)로 그 가운데를 보이고, 영역 + 여백 밖으로 나가지 않게 옮긴 뒤
+    캔버스 안으로 자른다. 상자 하나(6 × 4칸)는 상한에서 멈춰 전체 보기의 1/8(21.2 × 13.7칸)이고,
+    멀리 떨어진 둘은 상한 아래 배율로 둘 다 든다. 고른 것이 없으면 null."""
+    one = _pick([{"x": 80, "y": 48.5, "w": 6, "h": 4}])
+    assert one["x"] == pytest.approx(83 - _BASE["w"] / 16)
+    assert one["top"] == pytest.approx(49.5 - _BASE["h"] / 16)
+    assert (one["w"], one["h"]) == (pytest.approx(_BASE["w"] / 8), pytest.approx(_BASE["h"] / 8))
+    # 위 왼쪽 끝 — 여백(4.8칸)까지 옮긴 화면 범위를 캔버스로 자른다.
+    corner = _pick([{"x": 1, "y": 95, "w": 6, "h": 4}])
+    assert (corner["x"], corner["top"]) == (0, 0)
+    assert corner["w"] == pytest.approx(_BASE["w"] / 8 - _EDGE)
+    assert corner["h"] == pytest.approx(_BASE["h"] / 8 - (_BASE["h"] / 16 - 3))
+    far = _pick([{"x": 10, "y": 10, "w": 6, "h": 4}, {"x": 100, "y": 60, "w": 6, "h": 4}])
+    z = min(_BASE["w"] / 102, _BASE["h"] / 60)
+    assert far["w"] == pytest.approx(_BASE["w"] / z)
+    assert far["x"] <= 7 and far["x"] + far["w"] >= 109
+    assert far["top"] <= 100 - 67 and far["top"] + far["h"] >= 100 - 7
+    assert _pick([]) is None
+
+
+def test_units_cut_by_the_pick_range_write_their_names_in_the_part_inside() -> None:
+    """「고른 곳」 범위 끝에 걸린 곁 호기는 범위 안 몫에 이름을 쓴다(범위 밖은 자름) — 가운데가 범위
+    밖이어도 이름이 잘리지 않는다. 범위 안 몫에 최소 글자로 안 드는 호기는 쓰지 않고 `cut` 으로만
+    남긴다(범위가 자른 것이라 빠진 설비명 수 `hidden` 에 넣지 않는다). 쪽 수는 범위 안에 온전히
+    든 호기로 정한다."""
+
+    def unit(uid: str, name: str, x: float, top: float) -> dict[str, Any]:
+        return {
+            "id": uid,
+            "name": name,
+            "x": x,
+            "top": top,
+            "w": 6,
+            "h": 4,
+            "group": None,
+            "flag": False,
+            "offline": False,
+        }
+
+    view = {"x": 0, "top": 0, "w": 20, "h": 20}
+    units = [
+        unit("in", "DEMO-PBD-051", 8, 8),
+        unit("half", "DEMO-PBD-052", 17, 8),
+        unit("low", "DEMO-PBD-044", 8, 18),
+        unit("sliver", "DEMO-PBD-053", 19.8, 8),
+    ]
+    body = {
+        "view": view,
+        "canvasH": 100,
+        "units": units,
+        "groups": [],
+        "columns": [],
+        "zones": [],
+        "settings": {"paper": "A4", "scope": "pick"},
+        "band": [],
+    }
+    plan = _run({"plan": [body]})["plan"][0]
+    boxes = dict(zip([label["id"] for label in plan["units"]], _name_boxes(plan), strict=True))
+    assert set(boxes) == {"in", "half", "low"}
+    for box in boxes.values():
+        assert box["x"] >= -1e-9 and box["x"] + box["w"] <= 20 + 1e-9
+        assert box["y"] >= -1e-9 and box["y"] + box["h"] <= 20 + 1e-9
+    assert boxes["half"]["x"] >= 17 - 1e-9
+    assert boxes["low"]["y"] >= 18 - 1e-9
+    assert plan["cut"] == ["sliver"]
+    assert plan["hidden"] == []
+    assert (plan["cols"], plan["rows"]) == (1, 1)
+
+
+_FOCUS_DECLS = (
+    "const MAX_ZOOM = ",
+    "const VIEW_MARGIN = ",
+    "const clamp = ",
+    "const W = ",
+    "const H = ",
+    "const margin = ",
+    "const baseBox = ",
+    "const viewW = ",
+    "const viewH = ",
+    "const bbox = ",
+    "function trayReserve(",
+    "function clampView(",
+    "function zoomToBox(",
+)
+_FOCUS_RUNNER = """
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+%s
+const VIEW = true
+const FAB = false
+const S = { canvas: input.canvas, port: input.port, view: { z: 1, x: 0, top: 0 } }
+const applyView = () => clampView()
+%s
+const out = input.picks.map((list) => {
+  zoomToBox(bbox(list))
+  const screen = { x: S.view.x, top: S.view.top, w: viewW(), h: viewH() }
+  const x0 = Math.max(0, screen.x)
+  const t0 = Math.max(0, screen.top)
+  const cut = {
+    x: x0, top: t0,
+    w: Math.min(W(), screen.x + screen.w) - x0,
+    h: Math.min(H(), screen.top + screen.h) - t0,
+  }
+  return { cut, print: printPickView(list, { w: W(), h: H() }, baseBox(), margin(), MAX_ZOOM) }
+})
+process.stdout.write(JSON.stringify(out))
+"""
+
+
+def test_the_pick_range_and_the_screen_pick_view_come_from_one_sum() -> None:
+    """편집기의 「고른 곳 보기」(`zoomToBox` → `clampView` — editor.js 글자 그대로)가 보이는 범위를
+    캔버스로 자른 것과 「고른 곳」 인쇄 범위가 같다 — 무대 비율(넓적 · 길쭉) · 가운데 · 끝 · 여럿 ·
+    상한 아래 배율 모두."""
+    decls = "\n".join(_js_decl(head) for head in _FOCUS_DECLS)
+    picks = [
+        [{"x": 80, "y": 48.5, "w": 6, "h": 4}],
+        [{"x": 1, "y": 95, "w": 6, "h": 4}],
+        [{"x": 150, "y": 0.5, "w": 9, "h": 3}],
+        [{"x": 10, "y": 10, "w": 6, "h": 4}, {"x": 100, "y": 60, "w": 6, "h": 4}],
+        [{"x": 0, "y": 0, "w": 160, "h": 100}],
+    ]
+    for port in ({"w": 1057, "h": 683}, {"w": 500, "h": 900}):
+        out = run_js_json(
+            _FOCUS_RUNNER % (PRINT_JS, decls),
+            what="고른 곳 범위 맞대기",
+            stdin=json.dumps({"canvas": _CANVAS, "port": port, "picks": picks}),
+        )
+        for case in out:
+            assert case["print"] == pytest.approx(case["cut"]), port
 
 
 _LEGEND = [
