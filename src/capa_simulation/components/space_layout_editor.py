@@ -309,11 +309,10 @@ def print_recolor() -> dict[str, str]:
 
 def _print_payload(floor: FloorKey, scenario: str | None, assumption: bool) -> dict[str, Any]:
     """층 보기 data `print`(epoch 밖) — 제목 칸 낱말(`PRINT_WORDS` + 설비 시나리오 글), 가정
-    배치인가, 밝은 팔레트 · 영역 색(테마와 상관없이 늘 밝게 — `theme.pinned_mode`), 어두운 → 밝은
-    색 표(`print_recolor`)."""
+    배치인가, 밝은 팔레트(테마와 상관없이 늘 밝게 — `theme.pinned_mode`), 어두운 → 밝은 색
+    표(`print_recolor` — 인라인 그룹 · 영역 색은 이 표로 바꾼다)."""
     with theme.pinned_mode("light"):
         light = _palette()
-        light_marks = mark_colors()
     words = dict(PRINT_WORDS)
     words["title"] = words["title"].replace("{floor}", floor_label(floor))
     words["scenario"] = scenario.strip() if isinstance(scenario, str) else ""
@@ -321,7 +320,6 @@ def _print_payload(floor: FloorKey, scenario: str | None, assumption: bool) -> d
         "words": words,
         "assumption": bool(assumption),
         "palette": light,
-        "markColors": light_marks,
         "recolor": print_recolor(),
     }
 
