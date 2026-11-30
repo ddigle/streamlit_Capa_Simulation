@@ -4065,7 +4065,9 @@ def test_the_layout_print_first_cut_is_a_ui_acc_04_exception_in_v1_51() -> None:
     assert "레이아웃 인쇄(2026-12-01 첫 판)" in exception
     assert "숨기지 않고" in exception and "알림창" in exception
     assert "tests/test_space_print_fit_js.py" in rule.fields["그물"][0]
-    assert "인쇄 최소 7pt" in rule.fields["지금 값"][0]
+    # 7pt 는 보드 권장안을 둔 임시 기본값이라 검수 전이고, 예외 근거는 사용자 원문(12-01 요청)이다.
+    assert "인쇄 최소 7pt(검수 전" in rule.fields["지금 값"][0]
+    assert "12-01 요청 「폰트가 모두 보여야하고」" in rule.fields["근거"][0]
     history = _chapter(document, 8)
     v151 = history[history.index("- **v1.51 — 2026-12-01.**") :]
     for phrase in ("UI-ACC-04", "사용자 답 대기", "PRC-08", "규칙 83", "MUST 48"):
