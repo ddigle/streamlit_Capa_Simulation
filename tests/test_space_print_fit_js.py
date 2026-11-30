@@ -44,6 +44,7 @@ const run = {
   columns: ([columns, blockers, size, bounds]) =>
     printColumnSpots(columns, blockers, () => size, bounds || null),
   tries: ([name, prefix, tail]) => printLabelTries(name, prefix, tail, em),
+  title: ([words, values, entries]) => printTitleCells(words, values, entries),
   pick: ([list, canvas]) => printPickView(list, canvas),
   splitAt: ([view, need, sheet, margin, band]) => printSplit(view, need, sheet, margin, band),
   planBand: (body) => {
@@ -777,6 +778,60 @@ def test_the_title_strip_wraps_and_starts_the_legend_on_its_own_line() -> None:
     assert wide["items"][2]["line"] > 0 and wide["items"][2]["x"] == 0
     assert wide["items"][3]["line"] == wide["items"][2]["line"]
     assert narrow["height"] > wide["height"]
+
+
+def test_title_cells_only_fill_python_words_and_skip_screen_only_marks() -> None:
+    """제목 칸 글은 파이썬 낱말(`print.words`)의 `{…}` 자리에 값만 끼운 것이다(React 결정 4) — 빈
+    값 칸은 싣지 않고, 쪽 글은 여러 장일 때만, 가정 배치는 굵게. 범례 칸은 화면 범례 글 그대로이되
+    종이에 없는 표지(필요 단축 배지의 임박 테)는 뺀다."""
+    words = {
+        "title": "C1 2F 레이아웃",
+        "asOf": "기준일 {date}",
+        "printed": "인쇄 {date}",
+        "scale": "1칸 = {mm} mm",
+        "page": "{n}/{N}쪽",
+        "prefix": "설비명 앞 「{prefix}」 생략",
+        "assumption": "가정 배치",
+        "scenario": "설비 시나리오 · 운영 · r3",
+    }
+    entries = [
+        {"label": "S 2대", "look": "fill", "fill": "#E6D4B3"},
+        {"label": "임박 테", "look": "imminent", "fill": "#E6D4B3"},
+        {"label": "흐림 = 단축 없음", "look": "dim", "fill": "#D9D9D9"},
+        {"label": "반입 전 1대", "look": "pre", "fill": ""},
+    ]
+    full = {
+        "asOf": "2026-12-01",
+        "today": "2026-12-02",
+        "mm": "2.44",
+        "page": 2,
+        "pages": 3,
+        "prefix": "DEMO-",
+        "assumption": True,
+    }
+    bare = {"asOf": "", "today": "", "mm": "2.44", "page": 1, "pages": 1, "prefix": ""}
+    one, two = _run({"title": [[words, full, entries], [words, bare, entries]]})["title"]
+    head = [cell["text"] for cell in one if cell["row"] == 0]
+    assert head == [
+        "C1 2F 레이아웃",
+        "기준일 2026-12-01",
+        "가정 배치",
+        "설비 시나리오 · 운영 · r3",
+        "인쇄 2026-12-02",
+        "1칸 = 2.44 mm",
+        "2/3쪽",
+        "설비명 앞 「DEMO-」 생략",
+    ]
+    strong = next(cell for cell in one if cell["text"] == "가정 배치")
+    assert strong["weight"] == 700 and strong["strong"] is True
+    assert one[0]["pt"] == 11 and all(cell["pt"] == 8 for cell in one[1:])
+    legend = [(cell["text"], cell["swatch"]["look"]) for cell in one if cell["row"] == 1]
+    assert legend == [("S 2대", "fill"), ("흐림 = 단축 없음", "dim"), ("반입 전 1대", "pre")]
+    assert [cell["text"] for cell in two if cell["row"] == 0] == [
+        "C1 2F 레이아웃",
+        "설비 시나리오 · 운영 · r3",
+        "1칸 = 2.44 mm",
+    ]
 
 
 def test_recolor_maps_dark_group_colours_to_light_ones_in_both_spellings() -> None:

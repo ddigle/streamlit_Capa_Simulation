@@ -318,6 +318,32 @@ function printWords(template, values) {
   return String(template || '').replace(/\{(\w+)\}/g, (whole, key) => (Object.hasOwn(values, key) ? String(values[key]) : whole))
 }
 
+// 종이에 싣지 않는 화면 표지의 범례 칸 모양(`look`) — 「필요 단축」 배지의 임박 테는 배지째 종이에 싣지 않는다.
+const PRINT_SCREEN_ONLY_LOOKS = Object.freeze(['imminent'])
+
+// 제목 칸 칸 — 낱말 words(파이썬 `print.words` — 여기서는 `{…}` 자리에 값만 끼운다)와 범례 칸 entries(화면 범례 칸 — `look` ·
+// `fill` 견본 재료)로 짓는다. values = {asOf, today, mm, page, pages, prefix, assumption}: 값이 빈 칸은 싣지 않고, 쪽 글은 여러
+// 장일 때만, 가정 배치 표지는 굵게(strong). 종이에 없는 표지의 범례 칸(`PRINT_SCREEN_ONLY_LOOKS`)은 뺀다.
+// [{text, pt, weight, row, strong?, swatch? {look, fill}}].
+function printTitleCells(words, values, entries) {
+  const said = words || {}
+  const cells = [{ text: String(said.title || ''), pt: PRINT_SETTINGS.titlePt, weight: 700, row: 0 }]
+  const add = (text, extra) => { if (text) cells.push({ text, pt: PRINT_SETTINGS.bandPt, weight: 400, row: 0, ...extra }) }
+  if (values.asOf) add(printWords(said.asOf, { date: values.asOf }))
+  if (values.assumption) add(String(said.assumption || ''), { weight: 700, strong: true })
+  add(String(said.scenario || ''))
+  if (values.today) add(printWords(said.printed, { date: values.today }))
+  add(printWords(said.scale, { mm: values.mm }))
+  if (values.pages > 1) add(printWords(said.page, { n: values.page, N: values.pages }))
+  if (values.prefix) add(printWords(said.prefix, { prefix: values.prefix }))
+  for (const entry of entries || []) {
+    const look = String(entry.look || '')
+    if (PRINT_SCREEN_ONLY_LOOKS.includes(look)) continue
+    cells.push({ text: String(entry.label || ''), pt: PRINT_SETTINGS.bandPt, weight: 400, row: 1, swatch: { look, fill: String(entry.fill || '') } })
+  }
+  return cells
+}
+
 // 제목 칸 놓기 — 칸 [{text, pt, weight, swatch?, row}] 을 폭 width(mm) 안에 왼쪽부터 늘어놓고 넘치면 다음 줄. row 가 바뀌면 새
 // 줄에서 시작한다(제목 줄 · 범례 줄). 견본(swatch)은 글자 앞 정사각형(글자 높이)이다. {height, items: [{…칸, x, y, w, tx}]}(mm, y 는
 // 줄 가운데, tx 는 견본 뒤 글자가 서는 x).

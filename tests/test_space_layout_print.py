@@ -253,6 +253,21 @@ def test_legend_entries_carry_the_print_swatch_material() -> None:
     assert junk is not None and junk["entries"] == [{"label": "x", "css": "", "inner": ""}]
 
 
+def test_shortening_legend_marks_say_how_they_print() -> None:
+    """「필요 단축」 범례의 임박 테는 배지째 종이에 없어 인쇄 제목 칸이 빼는 모양(`imminent`)이고,
+    「흐림」 은 흐린 기본 면(`dim`)으로 그린다 — 회색 면 견본으로 잘못 서지 않게."""
+    with theme.pinned_mode("light"):
+        entries = space_layout.shortening_legend_entries({"s": 2}, {}, dim=True)
+    looks = {entry["label"]: entry.get("look") for entry in entries}
+    assert looks["임박 테"] == "imminent"
+    assert looks["흐림 = 단축 없음"] == "dim"
+    cleaned = space_layout_editor._clean_legend({"entries": entries, "asOf": ""})
+    assert cleaned is not None
+    assert {entry["label"]: entry.get("look") for entry in cleaned["entries"]} == looks
+    assert "imminent" in PRINT_JS[PRINT_JS.index("const PRINT_SCREEN_ONLY_LOOKS") :][:80]
+    assert "look === 'dim'" in _section()
+
+
 # ------------------------------------------------------------------------------- 화면(AppTest)
 
 
