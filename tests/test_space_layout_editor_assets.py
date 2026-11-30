@@ -416,13 +416,18 @@ def test_a_selected_inactive_block_keeps_the_accent_frame_in_the_fab_editor() ->
 
 def test_a_narrow_floor_viewer_moves_its_summary_to_a_second_line() -> None:
     """390px 층 상세에서 확대 묶음 뒤 「배치 n대 · 미배치 · 점유율」 이 도구 줄 밖으로 밀려 보이지
-    않았다(E2E r1). 층 보기 도구 줄은 접을 것이 요약뿐이라 넘치면 곧장 ⑥(둘째 줄)이고, 둘째 줄의
+    않았다(E2E r1). 층 보기 도구 줄은 「레이아웃 인쇄」 를 아이콘만으로 접은 다음(①, 단추 하나가
+    늘어 둘째 줄로 가는 창 폭이 넓어지지 않게 — 낭독기용 글은 남김) ⑥(둘째 줄)이고, 둘째 줄의
     요약은 말줄임 대신 줄을 바꾼다(FAB 도 같다)."""
     fit = _between(
         "function fitToolbar() {",
         "// ---------------------------------------------------------------- 높이 손잡이",
     )
-    assert "const steps = !VIEW ? EDIT_FIT_STEPS : FAB ? FIT_STEPS : FIT_STEPS.slice(-1)" in fit
+    assert "const VIEW_FIT_STEPS = ['is-vfit1', 'is-fit6']" in JS
+    assert "const steps = !VIEW ? EDIT_FIT_STEPS : FAB ? FIT_STEPS : VIEW_FIT_STEPS" in fit
+    folded = _rule(".sle-toolbar.is-vfit1 .sle-print-toggle-word")
+    assert "display: none" not in folded and "clip-path: inset(50%)" in folded
+    assert 'class="sle-print-toggle-word">레이아웃 인쇄</span>' in HTML
     summary = _rule(".sle-toolbar.is-fit6 .sle-summary")
     assert "white-space: normal" in summary and "overflow: visible" in summary
 
@@ -965,9 +970,9 @@ def test_a_narrow_fab_toolbar_folds_step_by_step_and_keeps_the_summary_whole() -
         "// ---------------------------------------------------------------- 높이 손잡이",
     )
     assert "const FIT_STEPS = ['is-fit1', 'is-fit2', 'is-fit3', 'is-fit6']" in JS
-    assert fit.index("toolbar.classList.remove(...FIT_STEPS, ...EDIT_FIT_STEPS)") < fit.index(
-        "const steps ="
-    )
+    assert fit.index(
+        "toolbar.classList.remove(...FIT_STEPS, ...EDIT_FIT_STEPS, ...VIEW_FIT_STEPS)"
+    ) < fit.index("const steps =")
     assert "if (toolbar.scrollWidth <= toolbar.clientWidth) return" in fit
     resize = _between("S.onResize = () => {", "if (!S.ro && typeof ResizeObserver")
     assert "fitToolbar()" in resize

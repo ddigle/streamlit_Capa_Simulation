@@ -10433,8 +10433,9 @@ export default function (component) {
       + '비고 상태가 계획·확정인 설비입니다. 가용설비 현황 설비 마스터에서 고칩니다.')
   }
   // 도구 줄이 넘치면 접는 차례를 하나씩 더한다. FAB 보기는 `is-fit1`~`is-fit3` 다음 둘째 줄 `is-fit6`(CSS 「FAB 도구 줄」)
-  // 이다 — 말머리만 접고 제목·날짜·요약은 줄이지 않는다. 층 보기는 접을 것이 요약뿐이라 넘치면 곧장 둘째
-  // 줄(⑥)이다 — 390px 에서 확대 묶음 뒤 「배치 n대 · 미배치 · 점유율」 이 줄 밖으로 밀려 보이지 않았다(E2E r1). 편집은
+  // 이다 — 말머리만 접고 제목·날짜·요약은 줄이지 않는다. 층 보기는 `is-vfit1`(「레이아웃 인쇄」 는 아이콘만 — 낭독기용 글은
+  // 남김, 단추 하나가 늘어 둘째 줄로 가는 창 폭이 넓어지지 않게) 다음 둘째 줄(⑥)이다 — 390px 에서 확대 묶음 뒤 「배치 n대 ·
+  // 미배치 · 점유율」 이 줄 밖으로 밀려 보이지 않았다(E2E r1). 편집은
   // `is-efit1`(「호기 정보」·「화면 고정」 은 아이콘만, 기준일 칩은 날짜만 — 낭독기용 글은 남김) 다음 ⑥(빈 칸 뒤 「호기 정보」·
   // 「화면 고정」·「적용」 을 둘째 줄로)이다 — 사이드바를 연 1100px 창의 층 편집에서 「화면 고정」 이 줄 밖으로 밀려 스크롤 고정을
   // 켤 길이 없었다(도구 줄은 굴림 막대를 숨겨 옆으로 밀 수도 없다). 크기가 바뀔 때(`S.onResize` — 무대 높이를 재기 전)
@@ -10442,10 +10443,11 @@ export default function (component) {
   const toolbar = q('.sle-toolbar')
   const FIT_STEPS = ['is-fit1', 'is-fit2', 'is-fit3', 'is-fit6']
   const EDIT_FIT_STEPS = ['is-efit1', 'is-fit6']
+  const VIEW_FIT_STEPS = ['is-vfit1', 'is-fit6']
   function fitToolbar() {
-    toolbar.classList.remove(...FIT_STEPS, ...EDIT_FIT_STEPS)
+    toolbar.classList.remove(...FIT_STEPS, ...EDIT_FIT_STEPS, ...VIEW_FIT_STEPS)
     if (!toolbar.clientWidth) return
-    const steps = !VIEW ? EDIT_FIT_STEPS : FAB ? FIT_STEPS : FIT_STEPS.slice(-1)
+    const steps = !VIEW ? EDIT_FIT_STEPS : FAB ? FIT_STEPS : VIEW_FIT_STEPS
     for (const step of steps) {
       if (toolbar.scrollWidth <= toolbar.clientWidth) return
       toolbar.classList.add(step)
