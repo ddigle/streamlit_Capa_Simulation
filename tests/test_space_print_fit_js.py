@@ -583,7 +583,7 @@ def test_sidestepping_cuts_column_overlaps_on_a_column_grid() -> None:
     """합성 층(설비 320대) 위 기둥 격자 160개 — 모두 기둥 가운데에 두면 설비명과 겹치는 기둥 이름이
     많고, 비키면 그 수와 겹친 넓이가 크게 준다(다 풀리지는 않는다 — 둘레 후보 넷). 모든 이름은
     찍을 범위 안에 있다."""
-    body = {
+    body: dict[str, Any] = {
         "view": {"x": 0, "top": 0, "w": 160, "h": 100},
         "canvasH": 100,
         "units": _grid_units(20, 16),
@@ -634,7 +634,14 @@ def test_a_column_on_a_name_steps_aside_inside_the_plan() -> None:
         "flag": False,
         "offline": False,
     }
-    column = {"id": "c1", "label": "B-07", "x": 42.4, "top": 41.4, "w": 1.2, "h": 1.2}
+    column: dict[str, Any] = {
+        "id": "c1",
+        "label": "B-07",
+        "x": 42.4,
+        "top": 41.4,
+        "w": 1.2,
+        "h": 1.2,
+    }
     body = {
         "view": {"x": 0, "top": 0, "w": 160, "h": 100},
         "canvasH": 100,
