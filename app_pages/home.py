@@ -286,6 +286,10 @@ LINE_CLASS_SLUG = "line_class"
 LINE_CLASS_FIELD_KEY = "home_line_class_field"
 LINE_CLASS_ROW_KEY = "home_line_class_row"
 LINE_CLASS_BUTTON_PREFIX = "home_line_class_group_"
+# 단추가 이 수를 넘으면(그룹 여섯이면 FRONT · PKG · MI / TEST · FDY · 물류) 한 줄에 셋씩 같은 폭
+# 격자다. 이하면 한 줄(좁으면 감싸 내림).
+LINE_CLASS_ONE_ROW_MAX = 4
+LINE_CLASS_GRID_COLUMNS = 3
 # 계산이 멈춘 회차의 잠근 「라인 분류」 단추 풍선(「HOME 설정」 상자의 멈춘 풍선과 같은 꼴 —
 # `home_settings.STOPPED_HELP`).
 LINE_CLASS_STOPPED_HELP = "계산이 멈춰 적용할 수 없습니다 — Alarm 의 오류를 먼저 고칩니다."
@@ -333,8 +337,10 @@ def render_line_class(
     없으면 계산이 멈춘 회차다 — 같은 자리에 모두 잠그고 까닭 풍선(줄이 빠지면 아래 토글이 밀린다
     — UI-PRF-03 · UI-INP-07), 이번 선택지를 몰라 기준값은 건드리지 않는다. 켜진 단추에는 풍선이
     없다(뜻은 Guide). 여러 그룹을 함께 보는 것은 팝업이다. 모양은 주요 Case 칩과 같은 알약 줄이고
-    좁은 사이드바에서는 다음 줄로 감싸 내린다(`pill_field_style`). key 는 그룹 목록 순번이다(한글
-    그룹 이름).
+    좁은 사이드바에서는 다음 줄로 감싸 내린다(`pill_field_style`). 단추가 넷을 넘으면 한 줄에 셋씩
+    같은 폭 격자다(마지막 줄이 덜 차도 같은 폭 — 칸이 가장 긴 글보다 좁아지는 사이드바에서는 칸 수를
+    줄인다). 잠긴 단추도 칸을 차지하고 멈춘 회차도 같은 묶음이라 줄 높이가 회차마다 같다. key 는
+    그룹 목록 순번이다(한글 그룹 이름).
     """
     if not group_buttons:
         return
@@ -352,7 +358,10 @@ def render_line_class(
     else:
         remember = list(base)
     restored = [process for process in options if process in set(base or ())] or list(options)
-    st.html(pill_field_style(LINE_CLASS_FIELD_KEY, LINE_CLASS_ROW_KEY, LINE_CLASS_SLUG))
+    columns = LINE_CLASS_GRID_COLUMNS if len(group_buttons) > LINE_CLASS_ONE_ROW_MAX else None
+    st.html(
+        pill_field_style(LINE_CLASS_FIELD_KEY, LINE_CLASS_ROW_KEY, LINE_CLASS_SLUG, columns=columns)
+    )
     with st.container(key=LINE_CLASS_FIELD_KEY, gap=None):
         condition_name_row(LINE_CLASS_LABEL, slug=LINE_CLASS_SLUG)
         with st.container(

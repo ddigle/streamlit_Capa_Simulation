@@ -426,7 +426,17 @@ def _official_still_current(database_path: str, target: tuple[str | None, str | 
     return False
 
 
-def pill_field_rules(field_key: str, row_key: str, name_slug: str) -> list[str]:
+# 알약 단추 격자(`pill_field_rules(columns=)`)의 칸 사이(가로 · 세로 같은 값 — 감싸 내린 줄
+# 사이와 같다)와 칸 바닥 폭. 바닥 폭은 「라인 분류」 단추 가운데 가장 긴 글 「FRONT」 단추 폭(사본
+# 앱 Chrome 측정 48.5px = 3.47rem, 뿌리 글자 14px)보다 넓고 사이드바 256px 의 셋 몫(53.7px =
+# 3.84rem)보다 좁은 값이다 — 칸이 이보다 좁아지면(사이드바 약 246px 아래) 칸 수를 줄인다.
+PILL_GRID_GAP = "0.35rem"
+PILL_GRID_MIN_TRACK = "3.6rem"
+
+
+def pill_field_rules(
+    field_key: str, row_key: str, name_slug: str, *, columns: int | None = None
+) -> list[str]:
     """알약 단추 필드 모양 — 이름 줄(`condition_name_row(slug=name_slug)`), 같은 폭 작은 알약 단추
     줄, 칠한 단추 글자는 강조 면 위 글자색, 필드 밑 얇은 선(아래 칸과 가른다). 「LOB 표시 조건」
     카드의 주요 Case 칩(`chip_style`)과 그 밑 「라인 분류」 줄(`app_pages/home.py`)이 함께
@@ -442,6 +452,12 @@ def pill_field_rules(field_key: str, row_key: str, name_slug: str) -> list[str]:
     v12」 같은 글도 칸 안에 들게 글자·좌우 여백을 줄였다. 이름 줄은 조회 조건 패널의 이름 줄과 같은
     작은 보조 글이다(패널 서식은 패널 안만 고르므로 여기서 같은 값을 건다 — 캡션 칸의 아래 음수
     여백과 흐림을 걷는다). key 는 `st-key-<key>` 클래스로 고르는 계약이다(AGENTS 9장).
+
+    `columns` 를 주면 단추 줄이 같은 폭 격자다 — 한 줄에 `columns` 칸이고 마지막 줄이 덜 차도
+    같은 폭(빈 칸 자리), 칸 사이는 `PILL_GRID_GAP` 하나다. 칸이 바닥 폭(`PILL_GRID_MIN_TRACK`)보다
+    좁아지는 사이드바에서는 칸 수를 줄여(auto-fill) 가로로 넘치지 않는다. 칸 폭 계산의 0.1px 은
+    반올림으로 칸 하나가 빠지지 않게 하는 몫이다. 단추 칸의 최소 폭을 0 으로 풀어 칸이 글 폭을 따라
+    넓어지지 않는다.
     """
     field = f".st-key-{field_key}"
     row = f".st-key-{row_key}"
@@ -464,12 +480,29 @@ def pill_field_rules(field_key: str, row_key: str, name_slug: str) -> list[str]:
         " white-space: nowrap; }",
         f"{painted}, {painted}:hover, {painted}:active, {painted}:focus, {painted}:focus-visible"
         f" {{ color: {tokens.ACCENT_TEXT}; }}",
+        *_pill_grid_rules(row, columns),
     ]
 
 
-def pill_field_style(field_key: str, row_key: str, name_slug: str) -> str:
+def _pill_grid_rules(row: str, columns: int | None) -> list[str]:
+    """같은 폭 격자 서식(`pill_field_rules` 의 `columns`) — 없으면 빈 목록."""
+    if columns is None:
+        return []
+    track = f"calc((100% - {columns - 1} * {PILL_GRID_GAP}) / {columns} - 0.1px)"
+    return [
+        f"{row} {{ display: grid; gap: {PILL_GRID_GAP};"
+        f" grid-template-columns: repeat(auto-fill, minmax(max({PILL_GRID_MIN_TRACK}, {track}),"
+        " 1fr)); }",
+        f'{row} > [data-testid="stElementContainer"] {{ min-width: 0; }}',
+    ]
+
+
+def pill_field_style(
+    field_key: str, row_key: str, name_slug: str, *, columns: int | None = None
+) -> str:
     """`pill_field_rules` 를 스타일만 든 `st.html` 글로 — 본문 자리를 먹지 않는다."""
-    return "<style>" + "\n".join(pill_field_rules(field_key, row_key, name_slug)) + "</style>"
+    rules = pill_field_rules(field_key, row_key, name_slug, columns=columns)
+    return "<style>" + "\n".join(rules) + "</style>"
 
 
 def chip_style(chips: tuple[SlotChip, ...]) -> str:

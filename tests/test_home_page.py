@@ -3964,3 +3964,66 @@ def test_a_stopped_home_keeps_the_line_class_row_locked_in_place(tmp_path: Path)
     first_line_class = keys.index(str(_line_class_buttons(app)[0].key))
     assert keys[first_line_class - 3 : first_line_class] == list(MAIN_CASE_CHIP_KEYS)
     clear_global_process_group_cache()
+
+
+@pytest.mark.parametrize(
+    ("groups", "grid"),
+    [
+        (("FRONT", "PKG", "MI", "TEST", "FDY", "물류"), True),
+        (("FRONT", "PKG", "MI", "TEST", "FDY"), True),
+        (("FRONT", "PKG", "MI", "TEST"), False),
+    ],
+)
+def test_more_than_four_line_class_buttons_stand_three_to_a_row_in_equal_widths(
+    tmp_path: Path, groups: tuple[str, ...], grid: bool
+) -> None:
+    """단추가 넷을 넘으면 한 줄에 셋씩 같은 폭 격자다 — FRONT · PKG · MI / TEST · FDY · 물류. 마지막
+    줄이 하나 · 둘이어도 같은 폭이다(빈 칸 자리는 격자가 남긴다). 칸이 가장 긴 글보다 좁아지는
+    사이드바에서는 칸 수를 줄여 가로로 넘치지 않는다(auto-fill · 칸 바닥 폭). 넷 이하면 지금처럼 한
+    줄(감싸 내림)이다. 단추는 같은 줄 칸 하나 안이고 key 는 그대로다 — 잠긴 단추(이번 선택지에 그
+    그룹 공정이 없음)도 칸 하나를 차지한다. 실제 폭 · 줄 차례는 사본 앱 Chrome 으로 잰다(AppTest 는
+    서식 글이 실리는지만 본다)."""
+    from capa_simulation.persistence.cache import clear_global_process_group_cache
+    from capa_simulation.services.process_group import PROCESS_GROUPS
+
+    database = tmp_path / "line_class_grid.duckdb"
+    app = _run(database)
+    options = list(app.session_state[PROCESS_SELECTION_KEY])
+    pairs = [
+        (options[index] if index < len(options) else f"DEMO_ABSENT_{index}", group)
+        for index, group in enumerate(groups)
+    ]
+    _save_process_groups(database, pairs)
+    app.run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert [str(button.key) for button in _line_class_buttons(app)] == [
+        f"{LINE_CLASS_BUTTON_PREFIX}{PROCESS_GROUPS.index(group)}" for group in groups
+    ]
+    keys = _sidebar_widget_keys(app)
+    first = keys.index(str(_line_class_buttons(app)[0].key))
+    assert keys[first : first + len(groups)] == [
+        str(button.key) for button in _line_class_buttons(app)
+    ]
+    style = " ".join(
+        str(element.proto.body)
+        for element in app.get("html")
+        if ".st-key-home_line_class_row" in str(element.proto.body)
+    )
+    row = ".st-key-home_line_class_row"
+    assert f"{row} {{ flex-wrap: wrap;" in style
+    if grid:
+        assert f"{row} {{ display: grid;" in style
+        assert "grid-template-columns: repeat(auto-fill, minmax(max(" in style
+        assert "/ 3 - 0.1px)), 1fr))" in style
+        assert f'{row} > [data-testid="stElementContainer"] {{ min-width: 0; }}' in style
+    else:
+        assert "display: grid" not in style
+    # 칩 줄(주요 Case — 늘 셋)은 격자가 아니다.
+    chips = " ".join(
+        str(element.proto.body)
+        for element in app.get("html")
+        if ".st-key-home_main_case_chips " in str(element.proto.body)
+    )
+    assert chips
+    assert "display: grid" not in chips
+    clear_global_process_group_cache()
