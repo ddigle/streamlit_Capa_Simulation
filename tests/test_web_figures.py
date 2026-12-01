@@ -183,6 +183,38 @@ def test_payload_refuses_unregistered_traces_and_stray_placeholders() -> None:
         figures.figure_payload(stray, mode="light", config={})
 
 
+@pytest.mark.parametrize("mode", figures.MODES)
+def test_payload_keeps_plain_colors_that_only_look_like_placeholders(mode: figures.Mode) -> None:
+    """진짜 검정(밝은 테마 `ADVANCE_SHIPMENT_TEXT` — HOME 선행 입고 글자)과 자리표시 밖 `#0000NN` 은
+    그대로 싣는다. 자리표시 마흔 개(`#000031` 빼고)는 어디에 있든 멈춘다."""
+    from capa_simulation.design import tokens
+
+    _streamlit_template()
+
+    def annotated() -> go.Figure:
+        figure = go.Figure(go.Bar(x=[1], y=[1], marker_color="#000041"))
+        figure.add_annotation(text="선행", font={"color": tokens.ADVANCE_SHIPMENT_TEXT})
+        figure.add_annotation(text="x", font={"color": "#000031"})
+        return figure
+
+    payload = figures.figure_payload(figures.build_in_mode(mode, annotated), mode=mode, config={})
+    colors = [item["font"]["color"] for item in payload["layout"]["annotations"]]
+    assert colors[0] == ("#000000" if mode == "light" else "#E9E9EC")
+    assert colors[1] == "#000031"
+    assert payload["data"][0]["marker"]["color"] == "#000041"
+    placeholders = figures.placeholder_colors(figures.STREAMLIT_THEMES[mode])
+    assert "#000031" not in placeholders and len(placeholders) == 39
+    for placeholder in placeholders:
+        figure = go.Figure(go.Bar(x=[1], y=[1]))
+        figure.add_annotation(text="x", font={"color": placeholder})
+        with pytest.raises(figures.FigureError, match=placeholder):
+            figures.figure_payload(figure, mode=mode, config={})
+    # Streamlit 프런트는 글 조각으로 바꾸므로 글 속에 붙어 있어도 멈춘다.
+    inline = go.Figure(go.Bar(x=[1], y=[1], hovertemplate="a#00000180<extra></extra>"))
+    with pytest.raises(figures.FigureError, match="#000001"):
+        figures.figure_payload(inline, mode=mode, config={})
+
+
 def test_parse_mode() -> None:
     assert figures.parse_mode(None) == "light"
     assert figures.parse_mode(" Dark ") == "dark"
@@ -255,13 +287,23 @@ def test_heatmap_route_narrows_to_the_shared_process(seeded: Starlette) -> None:
     }
 
 
-def test_heatmap_route_refuses_with_a_readable_reason(seeded: Starlette) -> None:
+def test_heatmap_route_refuses_with_a_readable_reason(
+    seeded: Starlette, monkeypatch: pytest.MonkeyPatch
+) -> None:
     status, body, _raw = _get(seeded, f"{figures_path()}?theme=blue")
     assert status == 422 and body["error"] == "bad_theme"
     status, body, _raw = _get(seeded, f"{figures_path()}?source=bogus")
     assert status == 422 and body["error"] == "bad_source"
     status, body, _raw = _get(seeded, f"{figures_path()}?from=202613")
     assert status == 422 and body["error"] == "bad_month"
+
+    def refused(*_args: Any, **_kwargs: Any) -> figures.HeatmapResult:
+        raise figures.FigureError("견본 밖에 Streamlit 자리표시 색이 있다: #000036")
+
+    monkeypatch.setattr(figures, "securement_heatmap", refused)
+    status, body, _raw = _get(seeded, figures_path())
+    assert status == 500 and body["error"] == "figure_refused", body
+    assert body["data"] is None and "#000036" in body["message"]
 
 
 def figures_path() -> str:

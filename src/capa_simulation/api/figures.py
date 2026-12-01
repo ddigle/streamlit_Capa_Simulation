@@ -58,7 +58,6 @@ FIGURE_SCHEMA: Final = "capa-figure/1"
 # 그림 바닥이 받는 trace 종류(`frontend/src/charts/traces.ts` 의 `REGISTERED_TRACES`). 지금 앱 셈
 # (49e8ae8f): Scatter · Bar · Heatmap · Table · Pie · Waterfall(+ px.timeline 은 Bar).
 REGISTERED_TRACES: Final = frozenset({"scatter", "bar", "heatmap", "pie", "waterfall", "table"})
-PLACEHOLDER: Final = re.compile(r"#0000[0-4]\d")
 
 # 산출 결과 확보율 히트맵 — 지문 등록표 덩이 id 와 창구 경로.
 HEATMAP_BLOCK: Final = "calculation_result@확보율/heatmap"
@@ -181,6 +180,14 @@ def placeholder_colors(palette: StreamlitTheme) -> dict[str, str]:
         }
     )
     return colors
+
+
+# 견본 밖에 남으면 안 되는 자리표시 색 — `placeholder_colors` 의 열쇠 그대로(`#000031` 은
+# 자리표시가 아니다). Streamlit 프런트는 그림 JSON 글 전체에서 이 글을 `replaceAll` 로 바꾸므로
+# 앞뒤 글자와 상관없이 글 조각으로 찾는다. 진짜 검정 `#000000` 같은 보통 색은 걸리지 않는다.
+PLACEHOLDER: Final = re.compile(
+    "|".join(re.escape(key) for key in sorted(placeholder_colors(STREAMLIT_THEMES["light"])))
+)
 
 
 def template_layout(palette: StreamlitTheme) -> dict[str, Any]:
@@ -382,8 +389,9 @@ def figure_payload(
     layout = dict(spec.get("layout") or {})
     template = layout.pop("template", None)
     outside = json.dumps([spec.get("data") or [], layout], ensure_ascii=False)
-    if PLACEHOLDER.search(outside):
-        raise FigureError("견본 밖에 Streamlit 자리표시 색(#0000NN)이 있다")
+    stray = sorted(set(PLACEHOLDER.findall(outside)))
+    if stray:
+        raise FigureError(f"견본 밖에 Streamlit 자리표시 색이 있다: {', '.join(stray)}")
     font = layout.get("font")
     font_color_set = isinstance(font, Mapping) and font.get("color") is not None
     layout["template"] = streamlit_template(template, mode, font_color_set=font_color_set)
@@ -542,7 +550,10 @@ def securement_heatmap_route(request: Request) -> JSONResponse:
         selected = calc_entry.selected_period(source, query.get("from"), query.get("to"))
     except calc_entry.SourceError as error:
         return refusal(error.status, error.code, error.message)
-    done = securement_heatmap(source, selected, mode=mode, processes=query.getlist("process"))
+    try:
+        done = securement_heatmap(source, selected, mode=mode, processes=query.getlist("process"))
+    except FigureError as error:
+        return refusal(500, "figure_refused", f"그림을 브라우저 꼴로 싣지 못했습니다 — {error}")
     if done.error is not None:
         return refusal(409, done.stage or "stopped", done.error)
     blocks: dict[str, Any] = (
