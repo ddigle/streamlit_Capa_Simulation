@@ -60,6 +60,10 @@ PLAN_PASTE_DONE: Final = (
     "확인 후 「변경사항 적용」을 눌러야 전역 계획값에 반영됩니다."
 )
 STALE_TEXT: Final = "다른 곳에서 이 편집본이 바뀌었습니다 — 표를 다시 받은 뒤 누르세요."
+# 쓰기 본문에 본 편집본 판이 없을 때(화면은 늘 싣는다 — 직접 부른 요청 몫).
+EPOCH_MISSING_TEXT: Final = (
+    "본 편집본 판(expected_epoch)이 없어 쓰지 않았습니다 — 화면을 다시 여세요."
+)
 
 
 class PlanError(Exception):
@@ -384,8 +388,12 @@ def _table(request: Request) -> str:
 
 
 def _check_epoch(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> None:
+    """「나중 저장 거절」(R4) — 쓰기는 화면이 본 편집본 판을 늘 싣는다. 빠지면 대조를 건너뛰지 않고
+    거절한다(직접 부른 요청 · 다른 화면이 같은 창구를 쓸 때도 대조가 선다)."""
     expected = body.get("expected_epoch")
-    if expected is not None and expected != item.epoch:
+    if isinstance(expected, bool) or not isinstance(expected, int):
+        raise PlanError(422, "epoch_missing", EPOCH_MISSING_TEXT)
+    if expected != item.epoch:
         raise PlanError(409, "stale_ws", STALE_TEXT)
 
 

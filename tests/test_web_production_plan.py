@@ -601,3 +601,17 @@ def test_a_staged_paste_lives_only_in_the_period_it_was_pasted_for(host: Any) ->
     status, body = _post(host, f"{base}/grids/pkg", narrower, tab=tab)
     assert status == 200 and not body["data"]["ws"]["staged"]
     assert body["data"]["grid"]["shell"]["valueCols"] == [str(period[0])]
+
+
+def test_a_write_without_the_seen_epoch_is_refused(host: Any) -> None:
+    """「나중 저장 거절」 — 본 편집본 판이 빠진 쓰기는 대조를 건너뛰지 않고 422 다(D11)."""
+    tab = "epochtab"
+    status, body = _post(host, "/api/v1/plan/workspaces", {}, tab=tab)
+    base = f"/api/v1/plan/workspaces/{body['data']['ws']}"
+    for path, payload in (
+        (f"{base}/grids/pkg/discard", {}),
+        (f"{base}/paste/pkg", {"text": "x"}),
+        (f"{base}/revision", {"name": "판 없음"}),
+    ):
+        status, refused = _post(host, path, payload, tab=tab)
+        assert status == 422 and refused["error"] == "epoch_missing", (path, refused)
