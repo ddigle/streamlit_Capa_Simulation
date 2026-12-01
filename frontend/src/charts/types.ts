@@ -52,5 +52,5 @@ export type PlotlyEngine = {
 /** 엔진이 그린 뒤 그림 상자(div)에 다는 사건 고리. */
 export type PlotlyRoot = HTMLDivElement & {
   on?: (name: string, handler: (event: unknown) => void) => void
-  removeAllListeners?: (name: string) => void
+  removeListener?: (name: string, handler: (event: unknown) => void) => void
 }

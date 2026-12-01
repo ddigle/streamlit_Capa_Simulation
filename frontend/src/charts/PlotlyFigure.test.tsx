@@ -1,4 +1,5 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
+import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlotlyFigure, type ChartPress } from './PlotlyFigure.tsx'
 import type { FigurePayload, PlotlyEngine } from './types.ts'
@@ -39,10 +40,13 @@ function fakeEngine() {
   const handlers: Record<string, (event: unknown) => void> = {}
   const engine = {
     version: '3.7.0',
-    react: vi.fn<(root: HTMLElement & { on?: unknown }, data: unknown, layout: Layout) => Promise<void>>(
+    react: vi.fn<(root: HTMLElement & { on?: unknown; removeListener?: unknown }, data: unknown, layout: Layout) => Promise<void>>(
       async (root) => {
         root.on = (name: string, handler: (event: unknown) => void) => {
           handlers[name] = handler
+        }
+        root.removeListener = (name: string, handler: (event: unknown) => void) => {
+          if (handlers[name] === handler) delete handlers[name]
         }
       },
     ),
@@ -161,6 +165,51 @@ describe('그림 감싸개', () => {
     expect(presses).toHaveLength(1)
     expect(presses[0]!.points[0]).toMatchObject({ curveNumber: 2, pointNumber: 5, x: '27.03' })
     expect(presses[0]!.link).toMatchObject({ process: 'Mold', month: 202703 })
+  })
+
+  it('바깥 틀이 탭을 숨겼다(<Activity hidden>) 다시 보이면 걷지도 다시 짓지도 않고 한 번만 맞추며, 숨은 동안 귀를 뗀다', async () => {
+    const { engine, handlers } = fakeEngine()
+    const presses: ChartPress[] = []
+    // 쿼리 캐시가 주는 그림처럼 같은 객체 하나(숨겼다 보여도 그대로다).
+    const shown = figure('light')
+    const ui = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <PlotlyFigure figure={shown} label="그림" loadEngine={async () => engine} onPress={(press) => presses.push(press)} />
+      </Activity>
+    )
+    const view = render(ui('visible'))
+    await resize(800)
+    expect(handlers.plotly_click).toBeTypeOf('function')
+    view.rerender(ui('hidden'))
+    await resize(0)
+    expect(engine.purge).not.toHaveBeenCalled()
+    expect(handlers.plotly_click).toBeUndefined()
+    view.rerender(ui('visible'))
+    await resize(800)
+    expect({ react: engine.react.mock.calls.length, purge: engine.purge.mock.calls.length, resize: engine.Plots.resize.mock.calls.length }).toEqual({
+      react: 1,
+      purge: 0,
+      resize: 1,
+    })
+    handlers.plotly_click?.({ points: [{ curveNumber: 0, pointNumber: 0, x: 'a', y: 'b' }] })
+    expect(presses).toHaveLength(1)
+    view.unmount()
+    expect(engine.purge).toHaveBeenCalledTimes(1)
+  })
+
+  it('숨긴 채 닫힌 탭은 감싸개가 알 길이 없다 — 걷기는 바깥 틀의 닫힘 알림 몫(effect 는 숨길 때 이미 정리됨)', async () => {
+    const { engine } = fakeEngine()
+    const shown = figure('light')
+    const ui = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <PlotlyFigure figure={shown} label="그림" loadEngine={async () => engine} />
+      </Activity>
+    )
+    const view = render(ui('visible'))
+    await resize(800)
+    view.rerender(ui('hidden'))
+    view.unmount()
+    expect(engine.purge).not.toHaveBeenCalled()
   })
 
   it('떠나면 엔진 그림을 걷는다', async () => {

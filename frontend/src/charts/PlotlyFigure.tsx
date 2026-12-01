@@ -3,6 +3,9 @@
 // ③ 숨은 상자(폭 0)에서는 그리지 않고 보일 때 그리거나 한 번 다시 맞추기(숨은 탭에서 글자 폭이 0 으로 재지는 문제 — HOME R1)
 // ④ 누름(plotly_click)을 화면 처리기로 넘기기(HOME 칸이면 이동 정보를 읽어 같이).
 // 테마를 바꾸면 서버가 새 그림을 주고(색이 구워짐) 감싸개는 그것을 다시 그린다.
+// 바깥 틀은 떠난 탭을 <Activity hidden> 으로 살려 둔다 — 숨길 때 effect 가 정리되지만 DOM 은 문서에 남는다. 그래서 그린 상태는
+// effect 밖(ref)에 두고, 정리 때는 관찰과 귀 기울이기만 뗀다. 그림을 걷는(purge) 것은 상자가 문서에서 빠졌을 때(진짜 떠남)뿐이고,
+// 다시 보이면 처음부터 그리지 않고 한 번만 다시 맞춘다(설계 frontend 4-2 셋째 · 8-4).
 import { useEffect, useRef, useState } from 'react'
 import './charts.css'
 import { firstHomeCellLink, type HomeCellLink } from './click.ts'
@@ -36,7 +39,8 @@ type Handlers = {
   loadEngine: () => Promise<PlotlyEngine>
 }
 
-/** 한 번 붙은 동안의 그리기 상태 — 그리기는 줄 하나로 차례차례(늦게 온 엔진 · 폭 · 그림이 엇갈리지 않게). */
+/** 감싸개 하나의 그리기 상태 — 숨김(effect 정리) · 다시 보임을 건너 산다. 그리기는 줄 하나로 차례차례(늦게 온 엔진 · 폭 · 그림이
+ * 엇갈리지 않게). */
 type Run = {
   width: number
   figure: FigurePayload | null
@@ -45,8 +49,20 @@ type Run = {
   drawnWidth: number
   hiddenSinceDraw: boolean
   listening: boolean
-  alive: boolean
   sync: () => void
+}
+
+function newRun(): Run {
+  return {
+    width: 0,
+    figure: null,
+    engine: null,
+    drawn: null,
+    drawnWidth: 0,
+    hiddenSinceDraw: false,
+    listening: false,
+    sync: () => {},
+  }
 }
 
 function pointsOf(event: unknown): ChartPoint[] {
@@ -65,7 +81,7 @@ export function PlotlyFigure(props: PlotlyFigureProps) {
   const { figure, label, className } = props
   const boxRef = useRef<HTMLElement>(null)
   const rootRef = useRef<PlotlyRoot>(null)
-  const runRef = useRef<Run | null>(null)
+  const runRef = useRef<Run>(null)
   const handlers = useRef<Handlers>({ loadEngine: loadPlotly })
   const [state, setState] = useState<DrawState>('waiting')
   const [problem, setProblem] = useState<string | null>(null)
@@ -82,37 +98,42 @@ export function PlotlyFigure(props: PlotlyFigureProps) {
     const box = boxRef.current
     const root = rootRef.current
     if (!box || !root) return
+    runRef.current ??= newRun()
+    const current = runRef.current
+    // 이 붙음(effect 한 번) 동안만 산다 — 숨기면 끝나고, 다시 보이면 새로 선다.
+    const session = { alive: true }
     let queue: Promise<unknown> = Promise.resolve()
-    const current: Run = {
-      width: Math.floor(box.getBoundingClientRect().width),
-      figure: null,
-      engine: null,
-      drawn: null,
-      drawnWidth: 0,
-      hiddenSinceDraw: false,
-      listening: false,
-      alive: true,
-      sync: () => {
-        queue = queue.then(step).catch(() => {})
-      },
+    current.width = Math.floor(box.getBoundingClientRect().width)
+    current.sync = () => {
+      queue = queue.then(step).catch(() => {})
     }
-    runRef.current = current
+
+    function onClick(event: unknown) {
+      const press = handlers.current.onPress
+      if (!press) return
+      const points = pointsOf(event)
+      const click = current.figure?.chart.click
+      press({ points, link: click?.kind === 'home_cell' ? firstHomeCellLink(points) : null })
+    }
 
     function listen(target: PlotlyRoot) {
       if (current.listening || !target.on) return
-      target.on('plotly_click', (event) => {
-        const press = handlers.current.onPress
-        if (!press) return
-        const points = pointsOf(event)
-        const click = current.figure?.chart.click
-        press({ points, link: click?.kind === 'home_cell' ? firstHomeCellLink(points) : null })
-      })
+      target.on('plotly_click', onClick)
       current.listening = true
     }
 
+    function stopListening(target: PlotlyRoot) {
+      if (!current.listening) return
+      target.removeListener?.('plotly_click', onClick)
+      current.listening = false
+    }
+
+    // 숨었다 다시 보인 붙음 — 이미 그린 그림에 귀를 다시 기울인다(그리기는 step 이 폭 맞춤만 한다).
+    if (current.drawn) listen(root)
+
     async function step(): Promise<void> {
       const wanted = current.figure
-      if (!current.alive || !wanted || !root) return
+      if (!session.alive || !wanted || !root) return
       if (current.width <= 0) {
         if (current.drawn) current.hiddenSinceDraw = true
         else setState('waiting')
@@ -130,13 +151,13 @@ export function PlotlyFigure(props: PlotlyFigureProps) {
           current.engine = await handlers.current.loadEngine()
         } catch (error) {
           console.error(error)
-          if (current.alive) {
+          if (session.alive) {
             setProblem(CHART_TEXT.engineFailed)
             setState('error')
           }
           return
         }
-        if (!current.alive) return
+        if (!session.alive) return
       }
       const engine = current.engine
       const width = figureWidth(wanted, current.width)
@@ -145,10 +166,12 @@ export function PlotlyFigure(props: PlotlyFigureProps) {
         const prepared = prepareFigure(wanted, current.width)
         if (!prepared.ok) return
         await engine.react(root, prepared.data, prepared.layout, prepared.config)
-        listen(root)
         current.drawn = wanted
         current.drawnWidth = width
-        current.hiddenSinceDraw = false
+        // 그리는 사이에 숨었으면(붙음이 끝남) 다시 보일 때 한 번 맞추고 그때 귀를 기울인다.
+        current.hiddenSinceDraw = !session.alive
+        if (!session.alive) return
+        listen(root)
         setProblem(null)
         setState('drawn')
         handlers.current.onDrawn?.({ ms: performance.now() - began, width, height: prepared.height, kind: 'draw' })
@@ -180,10 +203,16 @@ export function PlotlyFigure(props: PlotlyFigureProps) {
           })
     observer?.observe(box)
     return () => {
-      current.alive = false
+      session.alive = false
       observer?.disconnect()
-      if (current.engine) current.engine.purge(root)
-      if (runRef.current === current) runRef.current = null
+      stopListening(root)
+      // 숨김(<Activity hidden>)은 DOM 을 문서에 두고, 진짜 떠남은 이 정리보다 먼저 DOM 을 뗀다(passive effect 정리는 DOM 을 바꾼 뒤).
+      if (root.isConnected) {
+        if (current.drawn) current.hiddenSinceDraw = true
+        return
+      }
+      if (current.engine && current.drawn) current.engine.purge(root)
+      runRef.current = null
     }
   }, [])
 
