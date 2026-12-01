@@ -1,0 +1,426 @@
+{
+  "page": "생산 계획",
+  "version": "load_conversion@2026-12-01",
+  "groups": [
+    ["here", "이 화면에서 보기", "계획을 부하량으로 바꿔 보기 — 저장할 것 없음"],
+    ["change", "계획 · 수율을 바꾸려면", "표를 고치고 「변경사항 적용」 — 지금 창에만 들어감"],
+    ["keep", "바꾼 값을 남기려면", "리비전 저장 — 저장소에 남김"]
+  ],
+  "state_pick": [
+    {
+      "badge": "미저장 변경",
+      "tone": "pending",
+      "say": "적용한 계획 · 수율이 지금 창에만 있어요. 창을 닫으면 사라집니다.",
+      "go": "save_revision"
+    },
+    {
+      "badge": "저장된 리비전",
+      "tone": "saved",
+      "say": "리비전으로 남았어요. 공식버전 지정은 ((시나리오 관리)) 화면에서 합니다. 더 고치려면 PKG PLAN 에서 시작해요.",
+      "go": "edit_plan"
+    },
+    {
+      "badge": "공식 vN",
+      "tone": "official",
+      "say": "지금 공식버전을 보고 있어요. 계획을 바꾸려면 PKG PLAN 에서 시작합니다.",
+      "go": "edit_plan"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "convert_view",
+      "group": "here",
+      "title": "Wafer · Chip 부하량으로 환산해 보기",
+      "sub": "PKG 계획을 고른 단위(Chip · Wafer · Density)로 바꾼 월별 표를 봅니다",
+      "reach": "보기",
+      "screens": ["생산 계획"],
+      "thumb": {"state": "03_conv_wafer", "targets": ["conv_heading"]},
+      "steps": [
+        {
+          "id": "nav",
+          "title": "「Static Capa」 → 「생산 계획」",
+          "where": ["사이드바", "Static Capa", "생산 계획"],
+          "state": "01_loadconv_main",
+          "focus": [{"t": "nav_loadconv", "n": 1}],
+          "do": "사이드바 ((Static Capa)) 상자에서 ((생산 계획)) 을 누릅니다. 처음에는 ((환산)) 탭이 열려 있어요.",
+          "stuck": ["메뉴가 안 보인다 → 「Static Capa」 상자가 접혀 있어요. 상자 머리를 누르세요."]
+        },
+        {
+          "id": "open_card",
+          "title": "「환산 조건」 카드를 폅니다",
+          "where": ["사이드바", "조회 조건", "환산 조건"],
+          "state": "01_loadconv_main",
+          "focus": [{"t": "conv_card", "n": 1}],
+          "do": "사이드바 아래 ((환산 조건)) 카드 머리를 누릅니다. 처음에는 접혀 있고, 한 번 펴면 탭을 오가도 펴진 채예요.",
+          "stuck": ["카드가 안 보인다 → ((환산)) 탭에서만 보여요. PKG PLAN · 수율 탭에서는 숨습니다."]
+        },
+        {
+          "id": "pick_basis",
+          "title": "「소요기준」 을 고릅니다",
+          "where": ["사이드바", "환산 조건", "소요기준"],
+          "state": "03_conv_wafer",
+          "focus": [{"t": "conv_basis", "n": 1}, {"t": "conv_detail", "n": 2, "kind": "see"}],
+          "do": "[[소요기준]] 에서 Chip · Wafer · Density 가운데 하나를 고릅니다. PKG · Chip 은 Kea, Wafer 는 매, Density 는 억Gb 단위예요.",
+          "ok": "표 제목 옆 단위 글이 고른 단위로 바뀝니다(Wafer 는 매).",
+          "stuck": [
+            "분류별로 더 나눠 보고 싶다 → [[상세]] 를 켜면 「WF 구분」 마다 줄이 펼쳐집니다. 합계는 같아요.",
+            "EDP-TSV 제품을 빼고 보고 싶다 → [[EDP]] 를 끕니다."
+          ]
+        },
+        {
+          "id": "read_table",
+          "title": "월별 표를 읽습니다",
+          "where": ["생산 계획", "환산"],
+          "state": "03_conv_wafer",
+          "focus": [{"t": "conv_heading", "n": 1, "kind": "see"}],
+          "do": "제품 · Stack · CUSTOM 마다 달별 부하량이 나옵니다. 제목 줄의 [[CSV 다운로드]] 로 화면 표 그대로 내려받을 수 있어요.",
+          "stuck": [
+            "알림창에 「환산에서 빠진 계획」 이 뜬다 → 수율 · Chip 구성 같은 기준정보가 없어 빠진 계획이에요. 머리 Alarm 의 「제외한 계획」 표에서 보고, ((기준 정보)) 에서 채우면 들어갑니다."
+          ]
+        }
+      ],
+      "end": "보기만 했습니다. 저장할 것은 없어요.",
+      "next": ["home_match", "edit_plan"]
+    },
+    {
+      "id": "home_match",
+      "group": "here",
+      "title": "HOME 과 같은 집계로 Wafer 보기",
+      "sub": "「집계 기준」 을 HOME 집계 기준으로 바꾸면 Dummy 계열을 뺀 합이 나와 HOME 「Wafer 계획」 과 맞습니다",
+      "reach": "보기",
+      "screens": ["생산 계획"],
+      "thumb": {"state": "04_conv_home_agg", "targets": ["conv_agg"]},
+      "steps": [
+        {
+          "id": "pick_wafer",
+          "title": "소요기준을 Wafer 로",
+          "where": ["사이드바", "환산 조건", "소요기준"],
+          "state": "03_conv_wafer",
+          "focus": [{"t": "conv_basis", "n": 1}],
+          "do": "((환산 조건)) 카드의 [[소요기준]] 에서 Wafer 를 고릅니다(Chip 도 됩니다).",
+          "stuck": ["「집계 기준」 칸이 흐리다 → PKG · Density 는 두 기준 값이 같아 잠겨요. Chip · Wafer 에서 고릅니다."]
+        },
+        {
+          "id": "pick_home",
+          "title": "「HOME 집계 기준」 을 누릅니다",
+          "where": ["사이드바", "환산 조건", "집계 기준"],
+          "state": "04_conv_home_agg",
+          "focus": [{"t": "conv_agg", "n": 1}],
+          "do": "[[집계 기준]] 에서 [[HOME 집계 기준]] 을 누릅니다. Dummy 계열(Dummy · Top_Dummy) 몫이 합에서 빠져 숫자가 조금 줄어요. 빠진 줄은 [[상세]] 를 켜면 「WF 구분」 줄에서 보입니다."
+        },
+        {
+          "id": "check",
+          "title": "제목 옆 글을 확인합니다",
+          "where": ["생산 계획", "환산"],
+          "state": "04_conv_home_agg",
+          "focus": [{"t": "conv_heading", "n": 1, "kind": "see"}],
+          "do": "표 제목 옆 단위 글 끝에 「HOME 집계 기준」 이 붙으면 바뀐 것이에요. 그 글의 ⓘ 에 뺀 줄 이름이 나옵니다.",
+          "stuck": ["HOME 숫자와 아직 다르다 → 같은 시나리오인지 보고, HOME 의 선행 B/O 를 끈 채 과거 구간 밖 달로 견줘 보세요."]
+        }
+      ],
+      "end": "보기만 했습니다. 다시 [[산출 기준 총량]] 을 누르면 소요대수 · 확보율이 읽는 합으로 돌아가요.",
+      "next": ["convert_view"]
+    },
+    {
+      "id": "edit_plan",
+      "group": "change",
+      "title": "PKG PLAN 수량 바꾸기",
+      "sub": "PKG PLAN 표의 칸을 고치고 「변경사항 적용」 을 눌러야 환산 · 확보율 · HOME 에 들어갑니다",
+      "reach": "적용",
+      "screens": ["생산 계획", "HOME"],
+      "thumb": {"state": "06_plan_edited", "targets": ["plan_apply", "plan_cancel"]},
+      "steps": [
+        {
+          "id": "tab",
+          "title": "「PKG PLAN」 탭을 엽니다",
+          "where": ["생산 계획", "PKG PLAN"],
+          "state": "05_pkgplan",
+          "focus": [{"t": "tab_pkgplan", "n": 1}],
+          "do": "((생산 계획)) 화면에서 ((PKG PLAN)) 탭을 누릅니다. 월별 생산수량(Kea) 표가 나와요."
+        },
+        {
+          "id": "edit_cell",
+          "title": "고칠 달의 칸을 바꿉니다",
+          "where": ["생산 계획", "PKG PLAN"],
+          "state": "06_plan_edited",
+          "focus": [{"t": "plan_cell", "n": 1}, {"t": "tab_pkgplan", "n": 2, "kind": "see"}],
+          "do": "고칠 칸을 누르고 숫자를 친 뒤 Enter 를 누릅니다. 여러 칸은 엑셀처럼 Ctrl+C · Ctrl+V 로 옮길 수 있어요.",
+          "ok": "고친 칸이 노랗게 바뀌고, 표 위 「적용 전」 단추에 고친 칸 수가 뜹니다. 「PKG PLAN」 탭 옆에는 점이 찍혀요.",
+          "stuck": [
+            "원하는 달이 없다 → 사이드바 「조회기간」 밖의 달은 표에 나오지 않아요.",
+            "칸이 빨갛다 → 0 이상 숫자만 받아요. 칸을 비우면 0 입니다.",
+            "잘못 고쳤다 → [[편집 취소]] 를 누르면 적용 전 편집을 모두 버립니다."
+          ]
+        },
+        {
+          "id": "apply",
+          "title": "「변경사항 적용」 을 누릅니다",
+          "where": ["생산 계획", "PKG PLAN"],
+          "state": "06_plan_edited",
+          "focus": [{"t": "plan_apply", "n": 1}, {"t": "plan_cancel", "kind": "no"}],
+          "do": "[[변경사항 적용]] 을 누릅니다. 이걸 눌러야 환산 · 소요대수 · 확보율과 HOME 이 이 계획으로 다시 계산돼요.",
+          "ok": "오른쪽 아래 알림창에 「PKG PLAN을 전역 계획값에 반영했습니다.」 가 뜹니다.",
+          "stuck": [
+            "누르지 않고 다른 화면에 갔다 → 고친 칸은 남지만 계산에는 안 들어가요. 돌아와서 누르세요.",
+            "시나리오 · 조회기간을 바꿨다 → 적용하지 않은 편집은 버려져요. 먼저 누르세요.",
+            "적용 뒤 알림창에 소요대수에 안 든 계획 수요가 뜬다 → 그 달 경로가 없는 칸에 넣은 계획이에요. 그 수요는 소요대수 · 확보율을 바꾸지 않습니다."
+          ]
+        },
+        {
+          "id": "badge",
+          "title": "배지가 「미저장 변경」 으로 바뀝니다",
+          "where": ["사이드바", "시나리오 칸"],
+          "state": "07_plan_applied",
+          "focus": [{"t": "sidebar_scenario", "n": 1, "kind": "see"}],
+          "do": "사이드바 시나리오 칸 배지가 {{미저장 변경}} 이면 적용된 것입니다.",
+          "ok": "HOME 으로 가면 LOB 가 새 계획으로 다시 계산되어 있어요."
+        }
+      ],
+      "end": "지금 창에서만 바뀌었습니다. 창을 닫으면 사라지니 리비전으로 남기세요.",
+      "next": ["save_revision"]
+    },
+    {
+      "id": "paste_plan",
+      "group": "change",
+      "title": "Excel 로 PKG PLAN 한꺼번에 넣기",
+      "sub": "양식을 내려받아 Excel 에서 고친 표를 붙여넣고 「변경사항 적용」 을 누릅니다",
+      "reach": "적용",
+      "screens": ["생산 계획"],
+      "thumb": {"state": "09_plan_paste_open", "targets": ["paste_upload", "paste_text"]},
+      "steps": [
+        {
+          "id": "open",
+          "title": "「Excel 붙여넣기」 를 누릅니다",
+          "where": ["생산 계획", "PKG PLAN"],
+          "state": "05_pkgplan",
+          "focus": [{"t": "plan_paste", "n": 1}],
+          "do": "((PKG PLAN)) 탭 표 위 [[Excel 붙여넣기]] 를 누릅니다.",
+          "stuck": ["적용하지 않은 편집이 있다 → 창을 열면 그 편집이 버려진다고 알려요. 먼저 [[변경사항 적용]] 을 누르세요."]
+        },
+        {
+          "id": "template",
+          "title": "양식을 내려받습니다",
+          "where": ["Excel 붙여넣기 · PKG PLAN"],
+          "state": "09_plan_paste_open",
+          "focus": [{"t": "paste_template", "n": 1}],
+          "do": "창 제목 옆 [[CSV 양식 다운로드]] 로 지금 표를 받습니다. Excel 에서 값만 고쳐요 — 줄 · 열 구조는 바꾸지 않습니다.",
+          "stuck": ["분류 값이 =\"…\" 꼴로 보인다 → Excel 이 숫자로 바꾸지 않게 묶은 것이에요. 그대로 두고 붙여넣습니다."]
+        },
+        {
+          "id": "paste",
+          "title": "표를 붙여넣고 올립니다",
+          "where": ["Excel 붙여넣기 · PKG PLAN"],
+          "state": "09_plan_paste_open",
+          "focus": [{"t": "paste_text", "n": 1}, {"t": "paste_upload", "n": 2}],
+          "do": "Excel 에서 머리 줄을 포함한 전체 표를 복사해 글 칸에 붙여넣고 [[붙여넣기 올리기]] 를 누릅니다.",
+          "ok": "「붙여넣기 표를 PKG PLAN 탭에 올렸습니다.」 알림이 뜨고 창이 닫힙니다.",
+          "stuck": ["[[붙여넣기 올리기]] 가 흐리다 → 글 칸이 비어 있어요. 표를 먼저 붙여넣으세요."]
+        },
+        {
+          "id": "apply",
+          "title": "「변경사항 적용」 을 누릅니다",
+          "where": ["생산 계획", "PKG PLAN"],
+          "state": "05_pkgplan",
+          "focus": [{"t": "plan_apply", "n": 1}],
+          "do": "붙여넣은 표는 PKG PLAN 탭에 올라오기만 해요. [[변경사항 적용]] 을 눌러야 계산에 들어갑니다.",
+          "stuck": [
+            "다른 화면에서 무엇이든 적용했다 → 올려 둔 붙여넣기 표가 버려져요. 다시 붙여넣으세요.",
+            "수율은 붙여넣으면 바로 적용돼 PKG PLAN 과 다릅니다."
+          ]
+        }
+      ],
+      "end": "지금 창에서만 바뀌었습니다. 리비전으로 남기세요.",
+      "next": ["save_revision"]
+    },
+    {
+      "id": "edit_yield",
+      "group": "change",
+      "title": "수율(EDS · BE) 바꾸기",
+      "sub": "수율 표의 달 칸을 고치고 「변경사항 적용」 을 누르면 환산과 다른 화면 계산이 다시 됩니다",
+      "reach": "적용",
+      "screens": ["생산 계획"],
+      "thumb": {"state": "14_yield_edited", "targets": ["yield_apply", "yield_cancel"]},
+      "steps": [
+        {
+          "id": "tab",
+          "title": "「수율」 탭을 엽니다",
+          "where": ["생산 계획", "수율"],
+          "state": "13_yield",
+          "focus": [{"t": "tab_yield", "n": 1}],
+          "do": "((수율)) 탭을 누릅니다. 제품마다 EDS · BE 줄이 있어요."
+        },
+        {
+          "id": "edit_cell",
+          "title": "칸에 수율을 적습니다",
+          "where": ["생산 계획", "수율"],
+          "state": "14_yield_edited",
+          "focus": [{"t": "yield_cell", "n": 1}],
+          "do": "고칠 달 칸을 누르고 93% 나 0.93 처럼 적은 뒤 Enter 를 누릅니다.",
+          "ok": "고친 칸이 노랗게 바뀌고 「수율」 탭 옆에 점이 찍힙니다.",
+          "stuck": [
+            "칸이 빨갛다 → 100% 를 넘었어요.",
+            "빈칸이 있다 → 원천 값이 비었거나 범위 밖이라 뺀 칸이에요. 그 달 EDS · BE 를 모두 넣어 적용하면 고쳐집니다.",
+            "한 달의 EDS · BE 를 둘 다 비우면 그 달 수율 줄이 지워지고 그 계획은 환산에서 빠집니다."
+          ]
+        },
+        {
+          "id": "apply",
+          "title": "「변경사항 적용」 을 누릅니다",
+          "where": ["생산 계획", "수율"],
+          "state": "14_yield_edited",
+          "focus": [{"t": "yield_apply", "n": 1}, {"t": "yield_paste", "n": "!", "kind": "see"}],
+          "do": "[[변경사항 적용]] 을 누릅니다.",
+          "ok": "오른쪽 아래 알림창에 「활성 시나리오에 적용했습니다.」 가 뜨고, 사이드바 배지가 {{미저장 변경}} 이 됩니다.",
+          "stuck": ["[[Excel 붙여넣기]] 로 넣은 수율은 이 단추 없이 바로 적용돼요(PKG PLAN 과 다릅니다)."]
+        }
+      ],
+      "end": "지금 창에서만 바뀌었습니다. 리비전으로 남기세요.",
+      "next": ["save_revision"]
+    },
+    {
+      "id": "add_virtual",
+      "group": "change",
+      "title": "없는 제품을 가상 제품으로 넣기",
+      "sub": "있는 제품의 기준정보를 새 제품 이름으로 복제해 계획에 넣습니다",
+      "reach": "적용",
+      "screens": ["생산 계획"],
+      "thumb": {"state": "11_virtual_dialog", "targets": ["vp_name", "vp_submit"]},
+      "steps": [
+        {
+          "id": "menu",
+          "title": "「⋯」 메뉴를 엽니다",
+          "where": ["생산 계획", "PKG PLAN"],
+          "state": "10_plan_more_open",
+          "focus": [{"t": "plan_more", "n": 1}, {"t": "more_virtual", "n": 2}],
+          "do": "((PKG PLAN)) 탭 [[Excel 붙여넣기]] 바로 뒤 ⋯ 단추를 누르고 [[가상 제품 등록]] 을 고릅니다."
+        },
+        {
+          "id": "source",
+          "title": "기준이 될 제품을 고릅니다",
+          "where": ["가상 제품 등록"],
+          "state": "11_virtual_dialog",
+          "focus": [{"t": "vp_source", "n": 1}],
+          "do": "[[기준이 될 제품]] 에서 새 제품과 닮은 제품을 고릅니다. 수율 · Chip 구성 · 경로 기준을 이 제품에서 복제해요.",
+          "stuck": ["원하는 기준 제품이 목록에 없다 → 기준정보가 하나라도 빠진 제품은 나오지 않아요."]
+        },
+        {
+          "id": "fill",
+          "title": "새 제품 이름을 적습니다",
+          "where": ["가상 제품 등록"],
+          "state": "11_virtual_dialog",
+          "focus": [{"t": "vp_name", "n": 1}],
+          "do": "[[제품정보]] 에 아직 없는 새 이름을 적습니다. 옆 [[Stack]] 은 기준 제품 값으로 채워져 있어요 — 다르면 고칩니다."
+        },
+        {
+          "id": "register",
+          "title": "「가상 제품 등록」 을 누릅니다",
+          "where": ["가상 제품 등록"],
+          "state": "11_virtual_dialog",
+          "focus": [{"t": "vp_submit", "n": 1}],
+          "do": "[[가상 제품 등록]] 을 누릅니다. 수율 · Chip 구성 · 경로 기준이 함께 복제돼요.",
+          "ok": "「가상 제품 … 등록했습니다.」 알림이 뜨고 창이 닫힙니다.",
+          "stuck": ["창 맨 위에 「적용 안 한 편집」 줄이 있다 → 등록하면 그 편집이 버려져요. 창을 닫고 먼저 [[변경사항 적용]] 을 누르세요."]
+        },
+        {
+          "id": "qty",
+          "title": "새 줄에 수량을 넣습니다",
+          "where": ["생산 계획", "PKG PLAN"],
+          "state": "12_virtual_done",
+          "focus": [{"t": "plan_grid", "n": 1, "kind": "see"}],
+          "do": "표에 새 제품 이름이 든 줄이 빈칸(0)으로 생겨요. 그 줄의 달 칸에 수량을 넣고 [[변경사항 적용]] 을 누릅니다. 등록만 해도 사이드바 배지는 {{미저장 변경}} 이 됩니다.",
+          "stuck": ["새 줄이 안 보인다 → 복제된 계획 달이 조회기간 밖이에요. 사이드바 「조회기간」 을 넓힙니다."]
+        }
+      ],
+      "end": "지금 창에서만 바뀌었습니다. 리비전으로 남기면 가상 제품도 함께 남아요. 공식버전으로 지정할 때 포함 여부를 다시 확인합니다.",
+      "next": ["edit_plan", "save_revision"]
+    },
+    {
+      "id": "save_revision",
+      "group": "keep",
+      "title": "리비전으로 남기기",
+      "sub": "적용한 계획 · 수율을 저장소에 남깁니다 — 누구나 불러올 수 있어요",
+      "reach": "리비전",
+      "screens": ["사이드바"],
+      "thumb": {"state": "08_save_popup", "targets": ["popup_name", "popup_memo", "popup_save"]},
+      "steps": [
+        {
+          "id": "open_popup",
+          "title": "사이드바 시나리오 칸을 누릅니다",
+          "where": ["사이드바", "시나리오 · rN"],
+          "state": "07_plan_applied",
+          "focus": [{"t": "sidebar_scenario", "n": 1}],
+          "do": "배지가 {{미저장 변경}} 인 「시나리오명 · rN」 칸을 누릅니다.",
+          "ok": "「시나리오·리비전」 창이 열립니다."
+        },
+        {
+          "id": "name_save",
+          "title": "이름과 메모를 적고 저장합니다",
+          "where": ["시나리오·리비전", "새 리비전 저장"],
+          "state": "08_save_popup",
+          "focus": [{"t": "popup_name", "n": 1}, {"t": "popup_memo", "n": 2}, {"t": "popup_save", "n": 3}],
+          "do": "위에서 ((새 리비전 저장)) 을 고르고 [[새 리비전명]](꼭 적기) · [[변경 메모]](비워도 됨)를 적은 뒤 [[신규 리비전 저장]] 을 누릅니다.",
+          "ok": "창이 닫히고 「신규 리비전 rN을(를) 저장했습니다.」 가 뜹니다. 사이드바 배지는 {{저장된 리비전}} 이 돼요.",
+          "stuck": ["「적용하지 않은 편집을 버리고 저장」 이 보인다 → 어느 표에 적용 안 한 편집이 있어요. 창을 닫고 먼저 [[변경사항 적용]] 을 누르세요."]
+        }
+      ],
+      "end": "저장소에 rN 으로 남았습니다. 다른 사람은 「불러오기」 로 볼 수 있고, 모두의 기본 화면이 되려면 ((시나리오 관리)) 에서 공식버전으로 지정합니다.",
+      "next": []
+    }
+  ],
+  "concepts": [
+    {
+      "id": "read_state",
+      "title": "고친 값이 어디까지 갔는지 세 자리에서 읽습니다",
+      "sub": "적용했는지 · 저장했는지",
+      "spots": [
+        {
+          "state": "06_plan_edited",
+          "t": "tab_pkgplan",
+          "name": "표 탭 옆 점",
+          "say": "이 표에 적용 안 한 편집이 있음 — 적용하면 사라짐"
+        },
+        {
+          "state": "06_plan_edited",
+          "t": "changes_chip",
+          "name": "머리 변경 칩",
+          "say": "적용 안 한 편집이 남아 있음 — 시나리오 · 기간을 바꾸면 사라짐"
+        },
+        {
+          "state": "07_plan_applied",
+          "t": "sidebar_scenario",
+          "name": "사이드바 시나리오 칸 배지",
+          "say": "{{미저장 변경}} → {{저장된 리비전}}"
+        }
+      ]
+    }
+  ],
+  "synonyms": {
+    "환산": ["convert_view"],
+    "부하량": ["convert_view"],
+    "소요기준": ["convert_view"],
+    "Wafer": ["convert_view", "home_match"],
+    "Chip": ["convert_view"],
+    "Density": ["convert_view"],
+    "CSV": ["convert_view"],
+    "집계": ["home_match"],
+    "HOME": ["home_match"],
+    "Dummy": ["home_match"],
+    "생산계획": ["edit_plan", "paste_plan"],
+    "계획": ["edit_plan"],
+    "수량": ["edit_plan"],
+    "PKG": ["edit_plan", "paste_plan"],
+    "적용": ["edit_plan", "edit_yield"],
+    "엑셀": ["paste_plan"],
+    "Excel": ["paste_plan"],
+    "붙여넣기": ["paste_plan"],
+    "수율": ["edit_yield"],
+    "EDS": ["edit_yield"],
+    "BE": ["edit_yield"],
+    "가상": ["add_virtual"],
+    "신제품": ["add_virtual"],
+    "제품 추가": ["add_virtual"],
+    "저장": ["save_revision"],
+    "리비전": ["save_revision"],
+    "남기기": ["save_revision"]
+  }
+}

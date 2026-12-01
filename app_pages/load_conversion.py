@@ -162,7 +162,7 @@ from capa_simulation.settings import DUCKDB_PATH
 from capa_simulation.sidebar_status import condition_card
 
 render_page_header("생산 계획")
-render_page_guide("load_conversion", title="생산 계획")
+render_page_guide("load_conversion", title="생산 계획", howto="load_conversion")
 
 
 try:
