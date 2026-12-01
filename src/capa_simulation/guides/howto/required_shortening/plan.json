@@ -1,0 +1,368 @@
+{
+  "page": "필요 단축 일정",
+  "version": "required_shortening@2026-12-01",
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "scale": 2
+  },
+  "mask": [
+    "named:SIDEBAR_FOOTER",
+    "text:· 오늘",
+    "key:equipment_qualcalc_today_v1_date_panel",
+    "named:WIDGET(주차)"
+  ],
+  "params": {
+    "compare_baseline": {
+      "type": "text",
+      "default": "10월 3주 기준선",
+      "about": "조건 카드 「진척 비교」 에서 고를 기준선 이름(목록 글 「기준 · 저장일 · 이름」 의 이름 부분만 적어도 첫 일치를 고른다)"
+    },
+    "baseline_name": {
+      "type": "text",
+      "default": "12월 정기 점검 기준선",
+      "about": "「기준선 저장」 팝오버 「기준선 이름」 에 적을 글(미리 채운 날짜 이름을 지우고 쓴다)"
+    },
+    "baseline_by": {
+      "type": "text",
+      "default": "DEMO 설비담당",
+      "about": "「기준선 저장」 팝오버 「저장한 사람 (선택)」 에 적을 글"
+    }
+  },
+  "states": [
+    {
+      "id": "01_shortening_main",
+      "page": "필요 단축 일정",
+      "note": "필요 단축 일정 첫 화면 — 누적 진척 띠 · KPI 네 칸 · 내려받기 · 기준선 저장 · 접힌 공정 진척 보드",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "enter_app"
+        },
+        {
+          "op": "nav",
+          "text": "필요 단축 일정"
+        }
+      ],
+      "targets": {
+        "strip": "key:shortening_cumulative_strip_box",
+        "kpi_labels": [
+          "text:부족 공정",
+          "text:신규 필요"
+        ],
+        "downloads": "key:equipment_shortening_downloads",
+        "baseline_btn": "button:기준선 저장",
+        "board": "named:EXPANDER(equipment_shortening_board_box)"
+      }
+    },
+    {
+      "id": "02_board_open",
+      "page": "필요 단축 일정",
+      "note": "「공정 진척 보드」 상자를 펼친 모습 — 카드 차례 · 기한 임박(일) · 공정마다 한 줄",
+      "from": "01_shortening_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "named:EXPANDER(equipment_shortening_board_box)"
+        }
+      ],
+      "targets": {
+        "board_grid": "named:GRID"
+      }
+    },
+    {
+      "id": "03_board_sorted",
+      "page": "필요 단축 일정",
+      "note": "「카드 차례」 를 「최대 부족 큰 순」 으로 고른 보드(이 창에서만)",
+      "from": "02_board_open",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "fill",
+          "label": "카드 차례",
+          "value": "최대 부족 큰 순"
+        }
+      ],
+      "targets": {
+        "board_order": "key:equipment_shortening_board_order_v1"
+      }
+    },
+    {
+      "id": "04_sidebar_conditions",
+      "page": "필요 단축 일정",
+      "note": "사이드바를 아래로 굴린 모습 — 목표 확보율 줄 · Qual 마감 계산기 · 누적 진척 설정 · 필요 단축 일정 조건 카드 위쪽",
+      "from": "03_board_sorted",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "scroll",
+          "target": "key:equipment_shortening_level_field",
+          "block": "center"
+        }
+      ],
+      "targets": {
+        "level_field": "key:equipment_shortening_level_field",
+        "calc_box": "key:required_shortening_qual_calculator_v1",
+        "cumulative_box": "key:required_shortening_cumulative_settings_v1",
+        "basis_switch": "key:equipment_shortening_basis_v1",
+        "compare_select": "key:equipment_shortening_compare_v1"
+      }
+    },
+    {
+      "id": "05_card_top",
+      "page": "필요 단축 일정",
+      "note": "보드를 다시 접고 맨 앞 공정 카드(최대 부족이 가장 큰 공정)로 굴린 모습 — 표 · 호기 줄 · 아래 링크 둘",
+      "from": "04_sidebar_conditions",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "named:EXPANDER(equipment_shortening_board_box)"
+        },
+        {
+          "op": "scroll",
+          "target": "text:최대 부족",
+          "block": "start",
+          "offset": -120
+        }
+      ],
+      "targets": {
+        "card": [
+          "text:최대 부족",
+          "named:MAIN_LINK(공정 Capa 상세에서 근거 보기)"
+        ],
+        "card_badge": "text:최대 부족",
+        "detail_link": "named:MAIN_LINK(공정 Capa 상세에서 근거 보기)",
+        "space_link": "named:MAIN_LINK(도면에서 보기)"
+      }
+    },
+    {
+      "id": "06_level_popup",
+      "page": "필요 단축 일정",
+      "note": "「목표 확보율」 칸을 눌러 연 팝업 — 다섯 목표 라디오와 % 직접 입력 칸",
+      "from": "05_card_top",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "open_popup",
+          "target": "key:equipment_shortening_level_field"
+        }
+      ],
+      "targets": {
+        "level_pick": "key:equipment_shortening_level_pick",
+        "level_entry": "key:equipment_shortening_level_pick_entry"
+      }
+    },
+    {
+      "id": "07_level_120",
+      "page": "필요 단축 일정",
+      "note": "120% 를 고른 뒤(팝업이 닫히고 이 창의 목표가 바뀜) 본문을 맨 위로 굴린 모습",
+      "from": "06_level_popup",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "text:120%"
+        },
+        {
+          "op": "scroll",
+          "to": "top"
+        }
+      ],
+      "targets": {
+        "level_field": "key:equipment_shortening_level_field",
+        "basis_switch": "key:equipment_shortening_basis_v1",
+        "kpi_labels": [
+          "text:부족 공정",
+          "text:신규 필요"
+        ]
+      }
+    },
+    {
+      "id": "08_basis_master",
+      "page": "필요 단축 일정",
+      "note": "카드 맨 위 전환을 「설비 마스터」 로 바꾼 모습(이 창에서만)",
+      "from": "07_level_120",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:설비 마스터"
+        }
+      ],
+      "targets": {
+        "basis_switch": "key:equipment_shortening_basis_v1",
+        "kpi_labels": [
+          "text:부족 공정",
+          "text:신규 필요"
+        ]
+      }
+    },
+    {
+      "id": "09_sidebar_scope",
+      "page": "필요 단축 일정",
+      "note": "사이드바 맨 아래로 굴린 조건 카드 — 공용 설정 표지 · 시작 월 · 끝 월 · 공정 (표시순서)",
+      "from": "01_shortening_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "scroll",
+          "target": "key:equipment_shortening_process_popover",
+          "block": "start"
+        }
+      ],
+      "targets": {
+        "shared_mark": "text:공용 설정",
+        "start_month": "key:equipment_shortening_start_month_v1",
+        "end_month": "key:equipment_shortening_end_month_v1",
+        "process_field": "key:equipment_shortening_process_popover"
+      }
+    },
+    {
+      "id": "10_process_open",
+      "page": "필요 단축 일정",
+      "note": "「공정 (표시순서)」 칸을 눌러 연 고르기 판(적용은 누르지 않음)",
+      "from": "09_sidebar_scope",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "key:equipment_shortening_process_popover"
+        }
+      ],
+      "targets": {
+        "process_board": "key:equipment_shortening_process_board"
+      }
+    },
+    {
+      "id": "11_compare",
+      "page": "필요 단축 일정",
+      "note": "조건 카드 「진척 비교」 에서 합성 기준선을 고른 모습 — 진척 요약 · 기준선과 견줌 표지 · 첫 진척 카드",
+      "from": "01_shortening_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "fill",
+          "label": "진척 비교",
+          "value": {
+            "param": "compare_baseline",
+            "default": "10월 3주 기준선"
+          }
+        }
+      ],
+      "targets": {
+        "prog_summary": [
+          "text:단축 필요일수 합계",
+          "text:호기 변동",
+          "text:신규 투자(추가N)"
+        ],
+        "prog_card": [
+          "text:기준선과 견줌",
+          "named:MAIN_LINK(공정 Capa 상세에서 근거 보기)"
+        ]
+      }
+    },
+    {
+      "id": "12_baseline_filled",
+      "page": "필요 단축 일정",
+      "note": "「기준선 저장」 팝오버에 이름 · 저장한 사람을 적은 모습(저장은 누르지 않음)",
+      "from": "01_shortening_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:기준선 저장"
+        },
+        {
+          "op": "fill",
+          "label": "기준선 이름",
+          "value": {
+            "param": "baseline_name",
+            "default": "12월 정기 점검 기준선"
+          },
+          "clear": true
+        },
+        {
+          "op": "fill",
+          "label": "저장한 사람 (선택)",
+          "value": {
+            "param": "baseline_by",
+            "default": "DEMO 설비담당"
+          },
+          "clear": true
+        }
+      ],
+      "targets": {
+        "baseline_name": "named:WIDGET(기준선 이름)",
+        "baseline_by": "named:WIDGET(저장한 사람 (선택))",
+        "baseline_form": "named:FORM_OF(기준선 이름)",
+        "baseline_submit": "button:기준선 저장"
+      }
+    },
+    {
+      "id": "13_cumulative_filled",
+      "page": "필요 단축 일정",
+      "note": "사이드바 「누적 진척 설정」 팝업에서 「이번 주 값 넣기」 를 누른 모습(기록 저장은 누르지 않음)",
+      "from": "01_shortening_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "open_popup",
+          "target": "key:required_shortening_cumulative_settings_v1"
+        },
+        {
+          "op": "click",
+          "target": "key:shortening_cumulative_fill_this_week"
+        }
+      ],
+      "targets": {
+        "cum_days": "named:WIDGET(단축 필요일수)",
+        "cum_fill": "key:shortening_cumulative_fill_this_week",
+        "cum_save": "key:shortening_cumulative_record_save",
+        "goal_days": "named:WIDGET(목표 일수)",
+        "goal_week": "named:WIDGET(목표 주차)",
+        "goal_save": "key:shortening_cumulative_goal_save"
+      }
+    },
+    {
+      "id": "14_calc_open",
+      "page": "필요 단축 일정",
+      "note": "사이드바 「Qual 마감 계산기」 팝업 — 입력(예시 값) · 결과",
+      "from": "01_shortening_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "open_popup",
+          "target": "key:required_shortening_qual_calculator_v1"
+        }
+      ],
+      "targets": {
+        "calc_inputs": "key:equipment_qualcalc_inputs_box",
+        "calc_paste": "named:EXPANDER(equipment_qualcalc_paste_box_v1)",
+        "calc_result_area": [
+          "key:equipment_qualcalc_kpis",
+          "text:월 점검"
+        ]
+      }
+    },
+    {
+      "id": "15_downloads_open",
+      "page": "필요 단축 일정",
+      "note": "「내려받기」 메뉴를 연 모습 — CSV 셋과 「진척 보고」 엑셀(누르지 않음)",
+      "from": "01_shortening_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "key:equipment_shortening_downloads"
+        }
+      ],
+      "targets": {
+        "csv_units": "key:equipment_shortening_units_csv",
+        "csv_months": "key:equipment_shortening_months_csv",
+        "report_xlsx": "key:equipment_shortening_report_xlsx"
+      }
+    }
+  ]
+}

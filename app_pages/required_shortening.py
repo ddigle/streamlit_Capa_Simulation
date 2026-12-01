@@ -145,7 +145,7 @@ def _open_qual_calculator() -> None:
 # 설계 규칙 UI-TXT-01). 머리 끝 칸도 비운다 — 계산기 단추는 사이드바 상자다(2026-11-09 사용자 검수
 # g03-1, 페이지 상단 문구 · 여백 최소화).
 render_page_header("필요 단축 일정")
-render_page_guide("required_shortening", title="필요 단축 일정")
+render_page_guide("required_shortening", title="필요 단축 일정", howto="required_shortening")
 notices = st.container()
 # 사이드바 「Qual 마감 계산기」 상자 — 조회 조건 패널 바로 밑 · 조건 카드 위(카드보다 먼저 부른다).
 # 단추 key 는 옮기기 전 그대로다(시험 · 화면 확인이 산다).
