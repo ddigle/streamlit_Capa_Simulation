@@ -1,0 +1,2166 @@
+{
+ "note": "세션 칸 넷 가름의 손 보정 표 — 2026-12-01 React 상태 검토(state.md 2장) 분류기 표를 옮김. 차례: slot_overrides(SessionSlot 선언) → key_overrides → func_rules(파일 · 함수, 키를 못 푼 자리) → rules(이름 정규식, 처음 맞는 줄) → func_rules. 지금 코드에 없는 이름을 가리키는 줄이 있으면 생성기가 멈춘다.",
+ "buckets": {
+  "S": "서버 편집본",
+  "B": "브라우저 화면 값",
+  "R": "id 로 다시 지음",
+  "X": "없어질 것"
+ },
+ "stores": {
+  "U": "주소",
+  "T": "메모리 + sessionStorage",
+  "F": "폼 초안",
+  "Q": "계산 입력(요청마다 실음)",
+  "L": "localStorage"
+ },
+ "rules": [
+  [
+   "^active_scenario$",
+   "S",
+   "",
+   "활성 시나리오 편집본(14표 · 토큰)"
+  ],
+  [
+   "^session_virtual_products$",
+   "S",
+   "",
+   "가상 제품 미저장분"
+  ],
+  [
+   "^active_persisted_seen_latest_revision_v1$|^write_guard\\.seen|remember_seen|forget_seen",
+   "S",
+   "",
+   "편집본 바탕 판(겹친 저장 거절)"
+  ],
+  [
+   "(reference|plan)_grid_(cells|history)__|cells_key|history_key|slot_keys\\[1\\]",
+   "S",
+   "",
+   "그리드 적용 전 칸 · 되돌리기"
+  ],
+  [
+   "^pkg_plan_staged_paste$",
+   "S",
+   "",
+   "붙여넣기 대기"
+  ],
+  [
+   "^equipment_workspace_buffers_v1$|^equipment_workspace_base_v1$",
+   "S",
+   "",
+   "설비 편집본(세 표 · 출발점)"
+  ],
+  [
+   "^equipment_grid_overlay_v1$|^equipment_grid_undo_v1$|^equipment_workspace_last_removed_v1$",
+   "S",
+   "",
+   "설비 칸 초안 · 되돌리기"
+  ],
+  [
+   "^equipment_pending_|^equipment_editor_module_layouts_v1$|^equipment_layout_role_v1$",
+   "S",
+   "",
+   "미저장 층 도면 · 배치 · 이름 바꿈"
+  ],
+  [
+   "^equipment_new_unit_draft_v1$",
+   "S",
+   "",
+   "새 호기 초안"
+  ],
+  [
+   "^equipment_manual_downtime|MANUAL_DRAFT",
+   "S",
+   "",
+   "수기 비가동 초안"
+  ],
+  [
+   "^extra_process_editor|EDITOR_KEY$|BASE_PACK_KEY|BASE_SEEN_KEY|DIRTY_KEY",
+   "S",
+   "",
+   "부대공정 편집본"
+  ],
+  [
+   "^upeh_assumption_",
+   "B",
+   "Q",
+   "UPEH 가정(계산 입력)"
+  ],
+  [
+   "^constraint_sim_(figure|sched_figure|sched_result|rate_chart|sheet_chart)",
+   "R",
+   "",
+   "제약 그림 · 결과 메모"
+  ],
+  [
+   "^constraint_sim_(select_generation|query_seen|held_dropped|new_since|period_edited|month_picked|locked_arrival)",
+   "X",
+   "",
+   "제약 회차 장치"
+  ],
+  [
+   "^constraint_sim_|^process_detail_equipment_basis$|^equipment_qualcalc_",
+   "B",
+   "Q",
+   "제약 · 계산기 입력(계산 입력)"
+  ],
+  [
+   "^persisted_reference_(tables|version)$",
+   "R",
+   "",
+   "리비전 원본 표 · 판"
+  ],
+  [
+   "^equipment_(master|baseline|downtime)_draft_v3$|^equipment_draft_(revision_v4|unscheduled_v1|unit_keys_v1)$|^equipment_workspace_revision_v1$",
+   "R",
+   "",
+   "설비 저장본 사본 · 토큰"
+  ],
+  [
+   "memo|_cache$|_cache_|figure|_chart$|_digest|labels?$|_label_v1$|summary$|_result$|_report$|sample_answers|sample_data|bounds$|shown_order|_warnings$|latest_check|latest_error|saved_schedule|_labels_route|template_digests",
+   "R",
+   "",
+   "파생 값 · 메모 · 확인 결과"
+  ],
+  [
+   "generation|_gen_v1|_gen$|nonce|_seq|toast|handled|_request|reset|flash|mounted|_drawn|_seen|applied|inbox|outbox|discarded|own_change|source_token|source_reset|PAGE_DIALOG_SUFFIX|dialog_mode|_open$|open_key|_confirm|armed|agreed|pending|_mark|told|alerted|signed_in_loginid|session_noted|app_run_state|visit|epoch|reentry|notice|write_guard|alerts_|bootstrap_attempted|held|carry|head_stale|closed|written|rejoined|counter_key|widget_keys_slot|widget_key|_lit_key|callback_failure|to_dict|get_widget_states|session_v1|drafts_replaced|restore_request|undo_request|undo_press|preview_visit|from_menu|note_clear|session_mark|session_token|_queued|_moved|moved_key|names_key|teaser_requested|_refresh$|delete_execute|discard_unsaved|grade_refusal|refusal|missing_v1|last_list_key|nonce|anchor_key|switch_v1$|_shown$|__shown|shown_key|signature_key|owner_key|run_token|save_error|picked_now|arrived|_saved$|saved_key|first_press|emptied|_seeded|seed_key|last_page|query_seen|_origin$|scroll_anchor",
+   "X",
+   "",
+   "회차 · 위젯 장치"
+  ],
+  [
+   "_theme_mode$",
+   "B",
+   "L",
+   "테마"
+  ],
+  [
+   "^page_tabs_(open|pinned|order_seq|queued_switch)$",
+   "B",
+   "T",
+   "연 화면 탭"
+  ],
+  [
+   "post_title|post_body|kept_reply|reply_key|_text$|_input$|_password$|_account$|form_field_key|form_detail|note_key|name_key|_until$|saved_by|paste_text|^key$|_draft$|dialog_draft|preset_edit|settings_inputs|catalog_(start|end)_date|catalog_pick|catalog_form",
+   "B",
+   "F",
+   "폼 초안 · 입력"
+  ],
+  [
+   "^shared_process_labels$",
+   "R",
+   "",
+   "공용 공정 이름표"
+  ],
+  [
+   "^shared_process_",
+   "B",
+   "T",
+   "공용 공정 값(화면 사이)"
+  ],
+  [
+   "^process_detail_(process|month)$|^space_status_selected_(building|floor)$|floor_key|building_key|_floor$|_building$",
+   "B",
+   "U",
+   "주소로 갈 보기(공정 · 달 · 층)"
+  ],
+  [
+   "^active_persisted_(scenario_id|revision_id|session_revision)$|^equipment_scenario_selection_v1$|^sidebar_equipment_(scenario_id|schedule_revision_id)$|^sidebar_revision_id$|comparison_(scenario|revision)|main_case_(scenario|revision)|revision_key|scenario_key|^reference_dataset$|DATASET_KEY",
+   "B",
+   "T",
+   "고른 시나리오 · 리비전 id"
+  ],
+  [
+   "filter|search|tab|_mode$|month|range|period|level|show|basis|view|selection|picked|pick|sort|order|highlight|dim|switch|focus|section|box|expander|choice|reveal|next_key|start|end|date|as_of|metric|compare|category|open_only|author|split|units|arrows|percent|threshold|preset|due_days|unit|scenario_management_tabs|access_list|grade_preview|transcript|process$|process_default|key_process|side_key|SIDE_KEY|state_key|entry_key|value_key|process_selection|check_target|list_draft|list_action|official_view|page_mode|_objective|_units$|_mode|base_v1$|cutoff_v1$|year_v1$|today_v1$|_months_v1$|COLOR_BASIS|OUTPUT_METRIC|DETAIL_LEVEL|SHOW_DETAIL|TABS_KEY|group_key|memory|table_key|chip_levels|process_chip|picked_key|basis_key|page_key|filter_key|view_key|pick_key",
+   "B",
+   "T",
+   "보기 조건 · 고름 · 펼침"
+  ]
+ ],
+ "func_rules": [
+  [
+   "src/capa_simulation/session_slot.py",
+   "SessionSlot",
+   "X",
+   "",
+   "창구 자신(선언 몫은 slots 로 셈)"
+  ],
+  [
+   "src/capa_simulation/components/dialog_host.py",
+   "*",
+   "X",
+   "",
+   "팝업 호스트 장치"
+  ],
+  [
+   "src/capa_simulation/components/flash.py",
+   "*",
+   "X",
+   "",
+   "알림 한 칸 장치"
+  ],
+  [
+   "src/capa_simulation/components/editor_state.py",
+   "*",
+   "X",
+   "",
+   "st.data_editor 위젯 상태"
+  ],
+  [
+   "src/capa_simulation/components/widget_generation.py",
+   "*",
+   "X",
+   "",
+   "위젯 세대"
+  ],
+  [
+   "src/capa_simulation/shared_widget_state.py",
+   "*",
+   "X",
+   "",
+   "화면 사이 위젯 값 옮김 장치"
+  ],
+  [
+   "src/capa_simulation/components/write_guard.py",
+   "_session_dict",
+   "X",
+   "",
+   "두 번 누름 거름"
+  ],
+  [
+   "src/capa_simulation/components/write_guard.py",
+   "current_generation",
+   "X",
+   "",
+   "두 번 누름 거름"
+  ],
+  [
+   "src/capa_simulation/page_bootstrap.py",
+   "prune_choice",
+   "X",
+   "",
+   "옛 고름 거르기"
+  ],
+  [
+   "src/capa_simulation/page_bootstrap.py",
+   "prune_list_selection",
+   "X",
+   "",
+   "옛 고름 거르기"
+  ],
+  [
+   "src/capa_simulation/page_bootstrap.py",
+   "prune_named_choice",
+   "X",
+   "",
+   "옛 고름 거르기"
+  ],
+  [
+   "src/capa_simulation/page_bootstrap.py",
+   "forget_page_dialogs",
+   "X",
+   "",
+   "팝업 호스트 장치"
+  ],
+  [
+   "src/capa_simulation/scenario_activation.py",
+   "_release_stale_ui_state",
+   "X",
+   "",
+   "시나리오 바꿀 때 칸 풀기"
+  ],
+  [
+   "src/capa_simulation/scenario_activation.py",
+   "clear_persisted_scenario_activation",
+   "X",
+   "",
+   "시나리오 바꿀 때 칸 풀기"
+  ],
+  [
+   "src/capa_simulation/scenario_activation.py",
+   "discard_unsaved_scenario_changes",
+   "S",
+   "",
+   "편집본 버리기"
+  ],
+  [
+   "src/capa_simulation/scenario_preset_state.py",
+   "_session_date",
+   "B",
+   "T",
+   "리비전 프리셋에서 받은 보기 조건"
+  ],
+  [
+   "src/capa_simulation/scenario_preset_state.py",
+   "_session_number",
+   "B",
+   "T",
+   "리비전 프리셋에서 받은 보기 조건"
+  ],
+  [
+   "src/capa_simulation/scenario_preset_state.py",
+   "_session_text",
+   "B",
+   "T",
+   "리비전 프리셋에서 받은 보기 조건"
+  ],
+  [
+   "src/capa_simulation/scenario_preset_state.py",
+   "apply_pending_scenario_preset",
+   "B",
+   "T",
+   "리비전 프리셋에서 받은 보기 조건"
+  ],
+  [
+   "src/capa_simulation/components/scenario_edit_bar.py",
+   "reset_editors_on_source_change",
+   "X",
+   "",
+   "원본 바뀜에 편집 위젯 풀기"
+  ],
+  [
+   "src/capa_simulation/components/scenario_edit_bar.py",
+   "mark_own_change",
+   "X",
+   "",
+   "제 적용 표지"
+  ],
+  [
+   "src/capa_simulation/components/scenario_edit_bar.py",
+   "pending_edit_pages",
+   "X",
+   "",
+   "변경 자리 등록부(서버가 편집본에서 셈)"
+  ],
+  [
+   "src/capa_simulation/components/edit_grid.py",
+   "_state_value",
+   "X",
+   "",
+   "그리드 출납 장치"
+  ],
+  [
+   "src/capa_simulation/components/edit_grid.py",
+   "discard_table",
+   "S",
+   "",
+   "그리드 초안 버리기"
+  ],
+  [
+   "src/capa_simulation/components/grid_shared.py",
+   "*",
+   "X",
+   "",
+   "그리드 출납 장치"
+  ],
+  [
+   "src/capa_simulation/components/saved_note.py",
+   "*",
+   "X",
+   "",
+   "저장 메모 칸 표지"
+  ],
+  [
+   "src/capa_simulation/components/date_panel.py",
+   "*",
+   "B",
+   "T",
+   "날짜 칸 값"
+  ],
+  [
+   "src/capa_simulation/components/date_panel.py",
+   "_trigger_payload",
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  [
+   "src/capa_simulation/components/preset_number_field.py",
+   "_write_if_changed",
+   "B",
+   "Q",
+   "제약 입력 칸 값"
+  ],
+  [
+   "src/capa_simulation/modification_schedule_state.py",
+   "*",
+   "B",
+   "Q",
+   "제약 입력 칸 값"
+  ],
+  [
+   "src/capa_simulation/constraint_simulation_state.py",
+   "seed_toggle",
+   "B",
+   "Q",
+   "제약 입력 칸 값"
+  ],
+  [
+   "src/capa_simulation/constraint_simulation_state.py",
+   "settle_period",
+   "B",
+   "Q",
+   "제약 입력 칸 값"
+  ],
+  [
+   "src/capa_simulation/constraint_simulation_state.py",
+   "_held_month",
+   "B",
+   "Q",
+   "제약 입력 칸 값"
+  ],
+  [
+   "src/capa_simulation/components/equipment_data_workspace.py",
+   "_hold_for_head_rerun",
+   "X",
+   "",
+   "머리 다시 돌기 장치"
+  ],
+  [
+   "src/capa_simulation/components/equipment_data_workspace.py",
+   "_release_head_hold",
+   "X",
+   "",
+   "머리 다시 돌기 장치"
+  ],
+  [
+   "src/capa_simulation/components/equipment_data_workspace.py",
+   "settle_grid_toasts",
+   "X",
+   "",
+   "그리드 토스트 장치"
+  ],
+  [
+   "src/capa_simulation/components/equipment_data_workspace.py",
+   "_buffer_is_saved",
+   "R",
+   "",
+   "저장본 견줌"
+  ],
+  [
+   "src/capa_simulation/components/equipment_data_workspace.py",
+   "discard_layout_edits",
+   "S",
+   "",
+   "배치 편집 버리기"
+  ],
+  [
+   "src/capa_simulation/components/equipment_data_workspace.py",
+   "reset_equipment_drafts",
+   "S",
+   "",
+   "설비 편집본 버리기"
+  ],
+  [
+   "src/capa_simulation/components/equipment_data_workspace.py",
+   "ensure_equipment_drafts",
+   "S",
+   "",
+   "설비 편집본 세우기"
+  ],
+  [
+   "src/capa_simulation/components/equipment_data_workspace.py",
+   "small_editor_edits",
+   "X",
+   "",
+   "작은 편집표 위젯 상태"
+  ],
+  [
+   "src/capa_simulation/components/equipment_data_workspace.py",
+   "refuse_out_of_grade",
+   "X",
+   "",
+   "등급 거부 표지"
+  ],
+  [
+   "src/capa_simulation/components/equipment_master_tab.py",
+   "_seed",
+   "X",
+   "",
+   "위젯 씨뿌림"
+  ],
+  [
+   "src/capa_simulation/components/home_main_cases.py",
+   "_hold_moved_boxes",
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  [
+   "src/capa_simulation/components/space_layout_editor.py",
+   "*",
+   "X",
+   "",
+   "편집기 보냄 받기(dispatch) 장치"
+  ],
+  [
+   "src/capa_simulation/components/audit_log_view.py",
+   "_reset",
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  [
+   "src/capa_simulation/components/bigdataquery_registration.py",
+   "_consume_reset_request",
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  [
+   "src/capa_simulation/components/home_preference.py",
+   "_apply_pending_selection",
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  [
+   "src/capa_simulation/components/home_preference.py",
+   "render_home_view_card",
+   "B",
+   "T",
+   "HOME 보기 토글"
+  ],
+  [
+   "src/capa_simulation/components/scenario_status.py",
+   "_open_dialog",
+   "X",
+   "",
+   "팝업 장치"
+  ],
+  [
+   "src/capa_simulation/components/scenario_management.py",
+   "_render_archive",
+   "X",
+   "",
+   "확인 단계"
+  ],
+  [
+   "src/capa_simulation/components/scenario_management.py",
+   "_render_delete",
+   "X",
+   "",
+   "확인 단계"
+  ],
+  [
+   "src/capa_simulation/components/scenario_management.py",
+   "_opened_revisions",
+   "B",
+   "T",
+   "목록에서 펼친 리비전"
+  ],
+  [
+   "src/capa_simulation/components/scenario_management.py",
+   "_aim_at_check_target",
+   "B",
+   "T",
+   "점검 대상 고름"
+  ],
+  [
+   "src/capa_simulation/components/shortening_board.py",
+   "_pick_board_row",
+   "B",
+   "T",
+   "표 줄 고름"
+  ],
+  [
+   "src/capa_simulation/components/space_shortening_view.py",
+   "_pick_table_row",
+   "B",
+   "T",
+   "표 줄 고름"
+  ],
+  [
+   "src/capa_simulation/components/space_shortening_view.py",
+   "valid_focus",
+   "B",
+   "T",
+   "고른 호기"
+  ],
+  [
+   "src/capa_simulation/components/space_shortening_view.py",
+   "consume_layer_link",
+   "B",
+   "U",
+   "주소로 온 층 · 공정"
+  ],
+  [
+   "src/capa_simulation/components/space_floor_list.py",
+   "_render_buildings",
+   "B",
+   "T",
+   "동 펼침"
+  ],
+  [
+   "src/capa_simulation/components/space_floor_list.py",
+   "_widget_edits",
+   "X",
+   "",
+   "st.data_editor 위젯 상태"
+  ],
+  [
+   "src/capa_simulation/components/space_floor_list.py",
+   "_open_from_table",
+   "B",
+   "T",
+   "표에서 연 층"
+  ],
+  [
+   "src/capa_simulation/components/required_shortening_panel.py",
+   "_render_month_range",
+   "B",
+   "T",
+   "조회 달"
+  ],
+  [
+   "src/capa_simulation/components/required_shortening_panel.py",
+   "_lob_rows",
+   "B",
+   "T",
+   "보기 조건"
+  ],
+  [
+   "src/capa_simulation/components/availability_gap_panel.py",
+   "_render_unit_filters",
+   "B",
+   "T",
+   "호기 필터"
+  ],
+  [
+   "src/capa_simulation/components/hierarchical_monthly_table.py",
+   "_refit_range_on_new_total",
+   "B",
+   "T",
+   "월 표 쪽 넘김"
+  ],
+  [
+   "src/capa_simulation/components/qual_deadline_calculator.py",
+   "_keep_editor_edits",
+   "X",
+   "",
+   "st.data_editor 위젯 상태"
+  ],
+  [
+   "src/capa_simulation/components/home_rendering.py",
+   "open_clicked_home_cell",
+   "X",
+   "",
+   "그림 칸 클릭 위젯 상태"
+  ],
+  [
+   "src/capa_simulation/components/modification_schedule_view.py",
+   "_move_to_end",
+   "R",
+   "",
+   "결과 메모"
+  ],
+  [
+   "src/capa_simulation/components/sheet_download.py",
+   "remembered_bytes",
+   "R",
+   "",
+   "엑셀 바이트 메모"
+  ],
+  [
+   "src/capa_simulation/components/process_field.py",
+   "render_process_choice",
+   "B",
+   "T",
+   "공정 고름"
+  ],
+  [
+   "src/capa_simulation/components/process_field.py",
+   "render_process_dialog_body",
+   "B",
+   "T",
+   "공정 고름"
+  ],
+  [
+   "src/capa_simulation/components/shortening_progress_panel.py",
+   "_delete_baseline",
+   "X",
+   "",
+   "확인 단계"
+  ],
+  [
+   "src/capa_simulation/components/scenario_transform.py",
+   "render_source_selector",
+   "B",
+   "T",
+   "파생 원본 고름"
+  ],
+  [
+   "src/capa_simulation/components/scenario_transform.py",
+   "render_derived_save",
+   "B",
+   "F",
+   "파생 저장 폼"
+  ],
+  [
+   "src/capa_simulation/components/scenario_input_check.py",
+   "_arrive",
+   "X",
+   "",
+   "도착 장치"
+  ],
+  [
+   "src/capa_simulation/components/scenario_input_check.py",
+   "_go_to",
+   "B",
+   "T",
+   "관리 탭"
+  ],
+  [
+   "src/capa_simulation/process_detail_state.py",
+   "home_cell_request",
+   "X",
+   "",
+   "HOME 칸 클릭 요청 장치"
+  ],
+  [
+   "app_pages/home.py",
+   "*passed",
+   "X",
+   "",
+   "세션 통째 넘김"
+  ],
+  [
+   "app_pages/process_capa_detail.py",
+   "*passed",
+   "X",
+   "",
+   "세션 통째 넘김"
+  ],
+  [
+   "app.py",
+   "active_condition_tab",
+   "X",
+   "",
+   "세션 통째 넘김"
+  ],
+  [
+   "src/capa_simulation/module_runtime.py",
+   "*",
+   "X",
+   "",
+   "모듈 세션 사진(모듈은 Streamlit 에 남음)"
+  ],
+  [
+   "src/capa_simulation/module_api.py",
+   "*",
+   "X",
+   "",
+   "모듈 콜백 실패 칸(모듈은 Streamlit 에 남음)"
+  ],
+  [
+   "app_pages/voc.py",
+   "_set_resolved",
+   "X",
+   "",
+   "위젯 세대"
+  ],
+  [
+   "app_pages/voc.py",
+   "_submit_reply",
+   "B",
+   "F",
+   "답글 초안"
+  ],
+  [
+   "app_pages/voc.py",
+   "_text",
+   "B",
+   "F",
+   "글 칸"
+  ],
+  [
+   "app_pages/standard_target_capa.py",
+   "_saved_day",
+   "B",
+   "T",
+   "조회 날"
+  ],
+  [
+   "app_pages/space_status.py",
+   "_jump_to_floor",
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  [
+   "app_pages/space_status.py",
+   "_save_space_layout",
+   "B",
+   "F",
+   "저장 메모"
+  ],
+  [
+   "app_pages/wip_status.py",
+   "_picked_field",
+   "B",
+   "T",
+   "고른 칸"
+  ],
+  [
+   "src/capa_simulation/components/target_level_field.py",
+   "*",
+   "B",
+   "T",
+   "목표 수준 칸"
+  ],
+  [
+   "src/capa_simulation/components/side_panel.py",
+   "*",
+   "B",
+   "T",
+   "오른쪽 칸 고름"
+  ],
+  [
+   "src/capa_simulation/components/tab_state.py",
+   "*",
+   "B",
+   "T",
+   "안쪽 탭 기억"
+  ],
+  [
+   "src/capa_simulation/sidebar_status.py",
+   "_remembered_box",
+   "B",
+   "T",
+   "사이드바 상자 펼침"
+  ],
+  [
+   "src/capa_simulation/sidebar_status.py",
+   "on_box_toggle",
+   "B",
+   "T",
+   "사이드바 상자 펼침"
+  ],
+  [
+   "src/capa_simulation/sidebar_status.py",
+   "open_remembered_box",
+   "B",
+   "T",
+   "사이드바 상자 펼침"
+  ],
+  [
+   "src/capa_simulation/components/table_view_controls.py",
+   "_preset_options",
+   "B",
+   "T",
+   "표 보기 필터"
+  ],
+  [
+   "src/capa_simulation/components/table_view_controls.py",
+   "_filtered_in_state",
+   "B",
+   "T",
+   "표 보기 필터"
+  ],
+  [
+   "src/capa_simulation/components/column_filter.py",
+   "*",
+   "B",
+   "T",
+   "열 필터"
+  ],
+  [
+   "src/capa_simulation/components/equipment_scenario_management.py",
+   "_named_pick",
+   "B",
+   "T",
+   "고른 설비 시나리오"
+  ],
+  [
+   "src/capa_simulation/components/equipment_scenario_management.py",
+   "_pressed_before_drawn",
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  [
+   "src/capa_simulation/components/equipment_data_workspace.py",
+   "_apply_followed_filters",
+   "X",
+   "",
+   "이름 바꿈 필터 따라감 장치"
+  ],
+  [
+   "src/capa_simulation/components/equipment_data_workspace.py",
+   "_editor_view",
+   "B",
+   "T",
+   "작은 편집표 보기"
+  ],
+  [
+   "src/capa_simulation/components/grade_ui.py",
+   "stop_unless",
+   "B",
+   "T",
+   "탭"
+  ],
+  [
+   "src/capa_simulation/components/paste_form.py",
+   "*",
+   "X",
+   "",
+   "붙여넣기 창 장치"
+  ],
+  [
+   "src/capa_simulation/page_tabs_state.py",
+   "switch_to_queued_tab",
+   "X",
+   "",
+   "탭 이동 대기 장치"
+  ],
+  [
+   "src/capa_simulation/shared_process.py",
+   "_screen_map",
+   "B",
+   "T",
+   "공용 공정 값"
+  ],
+  [
+   "src/capa_simulation/components/write_guard.py",
+   "remember_seen",
+   "S",
+   "",
+   "편집본 바탕 판(겹친 저장 거절)"
+  ],
+  [
+   "src/capa_simulation/components/write_guard.py",
+   "seen",
+   "S",
+   "",
+   "편집본 바탕 판(겹친 저장 거절)"
+  ],
+  [
+   "src/capa_simulation/components/write_guard.py",
+   "forget_seen",
+   "S",
+   "",
+   "편집본 바탕 판(겹친 저장 거절)"
+  ],
+  [
+   "src/capa_simulation/components/preset_number_field.py",
+   "_pick_preset",
+   "X",
+   "",
+   "위젯 장치"
+  ]
+ ],
+ "key_overrides": {
+  "home_dashboard_figure_cache": [
+   "R",
+   "",
+   "HOME 그림 메모"
+  ],
+  "HOME_SORT_MEMO_KEY": [
+   "R",
+   "",
+   "HOME 정렬 메모"
+  ],
+  "home_sort_memo": [
+   "R",
+   "",
+   "HOME 정렬 메모"
+  ],
+  "scenario_pending_edit_registry": [
+   "X",
+   "",
+   "변경 자리 등록부(서버가 편집본에서 셈)"
+  ],
+  "equipment_cutoff_draft_v1": [
+   "B",
+   "F",
+   "Cut-off 팝업 폼 초안"
+  ],
+  "equipment_cutoff_applied_view_v1": [
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  "home_past_draft": [
+   "B",
+   "F",
+   "지난 데이터 붙여넣기 폼 초안"
+  ],
+  "home_past_paste_target": [
+   "B",
+   "F",
+   "지난 데이터 붙여넣기 폼 초안"
+  ],
+  "capa_chatbot_transcript": [
+   "B",
+   "T",
+   "챗봇 대화"
+  ],
+  "space_layout_save_note_nonce": [
+   "X",
+   "",
+   "위젯 세대"
+  ],
+  "space_fab_edit_mode": [
+   "B",
+   "T",
+   "편집 모드 켬"
+  ],
+  "space_layout_edit_mode": [
+   "B",
+   "T",
+   "편집 모드 켬"
+  ],
+  "space_sheet_verdict_v1": [
+   "R",
+   "",
+   "시트 판정 결과"
+  ],
+  "space_sheet_applied_v1": [
+   "X",
+   "",
+   "편집기 적용 표지"
+  ],
+  "space_sheet_refused_v1": [
+   "X",
+   "",
+   "편집기 거부 표지"
+  ],
+  "space_status_picked_unit": [
+   "B",
+   "T",
+   "고른 호기"
+  ],
+  "space_status_as_of": [
+   "B",
+   "T",
+   "기준일"
+  ],
+  "space_floor_state_confirm_v1": [
+   "X",
+   "",
+   "확인 단계"
+  ],
+  "space_floor_state_gen_v1": [
+   "X",
+   "",
+   "위젯 세대"
+  ],
+  "equipment_workspace_selection_v1": [
+   "B",
+   "T",
+   "작은 편집표 일괄 고름"
+  ],
+  "equipment_workspace_pending_delete_v1": [
+   "X",
+   "",
+   "삭제 확인 단계"
+  ],
+  "equipment_workspace_followed_filters_v1": [
+   "X",
+   "",
+   "이름 바꿈 필터 따라감 장치"
+  ],
+  "equipment_workspace_preview_v1": [
+   "S",
+   "",
+   "가져오기 미리보기(적용 전)"
+  ],
+  "admin_extra_process_preview|equipment_workspace_preview_v1": [
+   "S",
+   "",
+   "가져오기 미리보기(적용 전) — 실제 키는 equipment_workspace_preview_v1"
+  ],
+  "equipment_workspace_drop_examples_v1": [
+   "X",
+   "",
+   "예시 행 빼기 장치"
+  ],
+  "equipment_import_target_v1": [
+   "B",
+   "F",
+   "가져오기 대상 고름"
+  ],
+  "equipment_workspace_note_v1": [
+   "B",
+   "F",
+   "저장 메모"
+  ],
+  "equipment_grid_detail_v1": [
+   "B",
+   "T",
+   "상세에 연 행"
+  ],
+  "equipment_grid_loaded_v1": [
+   "B",
+   "T",
+   "표에 불러온 목록"
+  ],
+  "equipment_grid_view_carry_v1": [
+   "X",
+   "",
+   "보기 옮김 장치"
+  ],
+  "equipment_grid_side_head_v1": [
+   "X",
+   "",
+   "오른쪽 칸 머리 장치"
+  ],
+  "equipment_grid_missing_v1": [
+   "R",
+   "",
+   "없는 행 판정"
+  ],
+  "equipment_grid_outbox_held_v1": [
+   "X",
+   "",
+   "그리드 출납 장치"
+  ],
+  "equipment_grid_applied_v1": [
+   "X",
+   "",
+   "그리드 출납 장치"
+  ],
+  "equipment_master_table_v1": [
+   "X",
+   "",
+   "표 위젯 상태"
+  ],
+  "equipment_schedule_confirmation_official_v1": [
+   "R",
+   "",
+   "공식 확인 결과"
+  ],
+  "equipment_active_tab": [
+   "B",
+   "T",
+   "탭"
+  ],
+  "sidebar_equipment_scenario_dialog_mode": [
+   "X",
+   "",
+   "팝업 장치"
+  ],
+  "sidebar_scenario_dialog_mode": [
+   "X",
+   "",
+   "팝업 장치"
+  ],
+  "scenario_list_draft": [
+   "B",
+   "F",
+   "목록 편집 폼 초안(이름 · 차례)"
+  ],
+  "scenario_list_revision_seed": [
+   "X",
+   "",
+   "위젯 씨뿌림"
+  ],
+  "scenario_list_action": [
+   "X",
+   "",
+   "목록 동작 장치"
+  ],
+  "scenario_list_action_owner": [
+   "X",
+   "",
+   "목록 동작 장치"
+  ],
+  "scenario_official_view": [
+   "B",
+   "T",
+   "공식 보기"
+  ],
+  "scenario_page_mode": [
+   "B",
+   "T",
+   "관리 화면 모드"
+  ],
+  "scenario_list_check_target": [
+   "B",
+   "T",
+   "점검 대상"
+  ],
+  "scenario_list_check_target_fresh": [
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  "intro_official_summary": [
+   "R",
+   "",
+   "입장 요약"
+  ],
+  "intro_official_summary_seen": [
+   "X",
+   "",
+   "본 표지"
+  ],
+  "notice_admin_text": [
+   "B",
+   "F",
+   "공지 폼 초안"
+  ],
+  "notice_admin_until": [
+   "B",
+   "F",
+   "공지 폼 초안"
+  ],
+  "admin_area_bdq_login_account": [
+   "B",
+   "F",
+   "로그인 폼(비밀 — 브라우저 메모리만)"
+  ],
+  "admin_area_bdq_login_password": [
+   "B",
+   "F",
+   "로그인 폼(비밀 — 브라우저 메모리만)"
+  ],
+  "admin_area_bdq_token_input": [
+   "B",
+   "F",
+   "토큰 폼(비밀 — 브라우저 메모리만)"
+  ],
+  "admin_area_access_list": [
+   "B",
+   "T",
+   "Admin 펼침"
+  ],
+  "admin_area_bdq_login": [
+   "B",
+   "T",
+   "Admin 펼침"
+  ],
+  "admin_area_grade_preview_choice": [
+   "B",
+   "T",
+   "이 등급으로 보기 고름"
+  ],
+  "grade_preview": [
+   "B",
+   "T",
+   "이 등급으로 보기(요청마다 실어 보냄)"
+  ],
+  "sso_signed_in_loginid": [
+   "X",
+   "",
+   "계정 바뀜 사본(요청마다 쿠키)"
+  ],
+  "page_visit_count": [
+   "X",
+   "",
+   "방문 차례"
+  ],
+  "voc_draft_session_token": [
+   "X",
+   "",
+   "세션 표지"
+  ],
+  "voc_kept_reply": [
+   "B",
+   "F",
+   "답글 초안"
+  ],
+  "voc_delete_handled": [
+   "X",
+   "",
+   "확인 단계"
+  ],
+  "process_detail_request": [
+   "X",
+   "",
+   "이동 요청 장치"
+  ],
+  "process_detail_queued": [
+   "X",
+   "",
+   "이동 대기 장치"
+  ],
+  "process_detail_origin": [
+   "B",
+   "U",
+   "들어온 길(주소)"
+  ],
+  "process_detail_shortening_origin": [
+   "B",
+   "U",
+   "들어온 길(주소)"
+  ],
+  "process_detail_sections": [
+   "B",
+   "T",
+   "펼친 구획"
+  ],
+  "process_detail_sections_known": [
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  "process_detail_scroll_anchor": [
+   "B",
+   "T",
+   "스크롤 자리"
+  ],
+  "sidebar_page_condition_slots": [
+   "X",
+   "",
+   "사이드바 조건 줄 자리"
+  ],
+  "sidebar_equipment_scenario_slot": [
+   "X",
+   "",
+   "사이드바 조건 줄 자리"
+  ],
+  "sidebar_month_range_placeholder": [
+   "X",
+   "",
+   "사이드바 조건 줄 자리"
+  ],
+  "sidebar_last_page": [
+   "X",
+   "",
+   "앞 화면 표지"
+  ],
+  "sidebar_admin_box": [
+   "B",
+   "T",
+   "사이드바 상자 펼침"
+  ],
+  "sidebar_period_bounds": [
+   "R",
+   "",
+   "고를 수 있는 달 범위"
+  ],
+  "production_month_range_v2": [
+   "B",
+   "T",
+   "조회기간"
+  ],
+  "production_month_picker": [
+   "B",
+   "T",
+   "조회기간"
+  ],
+  "dashboard_bottleneck_process_selection": [
+   "B",
+   "T",
+   "HOME 공정 필터"
+  ],
+  "dashboard_bottleneck_process_dialog_draft": [
+   "B",
+   "F",
+   "공정 필터 팝업 초안"
+  ],
+  "home_key_process_preset": [
+   "B",
+   "T",
+   "주요공정 프리셋 고름"
+  ],
+  "home_key_process_preset_edit": [
+   "B",
+   "F",
+   "프리셋 편집 폼"
+  ],
+  "home_key_process_preset_pick": [
+   "B",
+   "F",
+   "프리셋 편집 폼"
+  ],
+  "home_drawn_figure_conditions": [
+   "R",
+   "",
+   "그린 그림 조건 메모"
+  ],
+  "home_open_dialog": [
+   "X",
+   "",
+   "팝업 장치"
+  ],
+  "home_settings_inputs": [
+   "B",
+   "F",
+   "HOME 설정 폼"
+  ],
+  "home_settings_tab": [
+   "B",
+   "T",
+   "탭"
+  ],
+  "wip_status_route_choices_memo": [
+   "R",
+   "",
+   "메모"
+  ],
+  "dynamic_capacity_demo_memo": [
+   "R",
+   "",
+   "메모"
+  ],
+  "capacity_step_flash": [
+   "X",
+   "",
+   "알림 한 칸"
+  ],
+  "missing_page_told_v1": [
+   "X",
+   "",
+   "알림 표지"
+  ],
+  "alert_center_session_mark_v1": [
+   "X",
+   "",
+   "세션 표지"
+  ],
+  "capa_alert_center": [
+   "X",
+   "",
+   "알림 칸 위젯"
+  ],
+  "app_header_equipment_drawn_v1": [
+   "X",
+   "",
+   "그린 표지"
+  ],
+  "auto_official_update_pending_run_token": [
+   "X",
+   "",
+   "확인 단계"
+  ],
+  "bigdataquery_catalog_result": [
+   "R",
+   "",
+   "조회 결과"
+  ],
+  "bigdataquery_catalog_applied_signature": [
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  "bigdataquery_catalog_list_nonce": [
+   "X",
+   "",
+   "위젯 세대"
+  ],
+  "bigdataquery_catalog_last_list_key": [
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  "bigdataquery_reference_conflict_report": [
+   "R",
+   "",
+   "충돌 보고"
+  ],
+  "equipment_scenario_manage_follows_v1": [
+   "B",
+   "T",
+   "따라감 고름"
+  ],
+  "equipment_scenario_manage_revision_v1": [
+   "B",
+   "T",
+   "고른 리비전"
+  ],
+  "equipment_scenario_manage_pending_revision_v1": [
+   "X",
+   "",
+   "확인 단계"
+  ],
+  "equipment_shortening_baseline_written": [
+   "X",
+   "",
+   "쓴 표지"
+  ],
+  "equipment_shortening_compare_names_v1": [
+   "R",
+   "",
+   "비교 이름 메모"
+  ],
+  "equipment_shortening_board_reveal": [
+   "B",
+   "T",
+   "보드 펼침"
+  ],
+  "space_shortening_table_generation": [
+   "X",
+   "",
+   "위젯 세대"
+  ],
+  "space_shortening_chip_levels": [
+   "B",
+   "T",
+   "칩 수준"
+  ],
+  "app_header_equipment_label_v1": [
+   "R",
+   "",
+   "머리 띠 글자"
+  ],
+  "equipment_scenario_label_v1": [
+   "R",
+   "",
+   "설비 시나리오 이름표"
+  ],
+  "active_scenario_label": [
+   "R",
+   "",
+   "머리 띠 글자"
+  ],
+  "active_route_exceptions_seen": [
+   "X",
+   "",
+   "편집 칸 걷기 판"
+  ],
+  "_capa_theme_mode": [
+   "X",
+   "",
+   "회차 테마 사본(프래그먼트 회차가 이어받음 — 테마 정본은 브라우저 localStorage)"
+  ],
+  "page_tabs_strip": [
+   "X",
+   "",
+   "탭 줄 위젯"
+  ],
+  "page_tabs_notice": [
+   "X",
+   "",
+   "알림 장치"
+  ],
+  "pending_scenario_preset": [
+   "X",
+   "",
+   "프리셋 적용 대기"
+  ],
+  "display_order_label_warnings": [
+   "R",
+   "",
+   "경고 메모"
+  ],
+  "global_display_order_clipboard_confirm": [
+   "X",
+   "",
+   "확인 단계"
+  ],
+  "admin_area_process_rename_clipboard_confirm": [
+   "X",
+   "",
+   "확인 단계"
+  ],
+  "scenario_input_check_open": [
+   "B",
+   "T",
+   "점검 펼침"
+  ],
+  "scenario_management_tabs": [
+   "B",
+   "T",
+   "관리 탭"
+  ],
+  "remembered_tab_key(SCENARIO_MANAGEMENT_TABS_KEY)": [
+   "B",
+   "T",
+   "관리 탭"
+  ],
+  "upeh_assumption_percent": [
+   "B",
+   "Q",
+   "UPEH 가정(계산 입력)"
+  ],
+  "plan_grid_template_digests|reference_grid_template_digests": [
+   "X",
+   "",
+   "그리드 양식 지문 장치"
+  ],
+  "plan_grid_mounted": [
+   "X",
+   "",
+   "그리드 장치"
+  ],
+  "last_key(table)": [
+   "X",
+   "",
+   "그리드 마지막 보냄"
+  ],
+  "inbox_key(table)": [
+   "X",
+   "",
+   "그리드 출납 장치"
+  ],
+  "keys.applied": [
+   "X",
+   "",
+   "그리드 출납 장치"
+  ],
+  "keys.inbox": [
+   "X",
+   "",
+   "그리드 출납 장치"
+  ],
+  "keys.toast": [
+   "X",
+   "",
+   "그리드 출납 장치"
+  ],
+  "keys.discarded": [
+   "X",
+   "",
+   "그리드 출납 장치"
+  ],
+  "admin_extra_editor_inbox|reference_grid_inbox": [
+   "X",
+   "",
+   "그리드 출납 장치"
+  ],
+  "audit_session_noted": [
+   "X",
+   "",
+   "감사 한 번 표지"
+  ],
+  "sso_expiry_alerted_sid": [
+   "X",
+   "",
+   "만료 알림 표지"
+  ],
+  "load_conversion_source_token": [
+   "X",
+   "",
+   "원본 바뀜 표지"
+  ],
+  "reference_data_source_token": [
+   "X",
+   "",
+   "원본 바뀜 표지"
+  ],
+  "dashboard_show_performance": [
+   "B",
+   "T",
+   "HOME 보기 토글"
+  ],
+  "home_product_share_basis": [
+   "B",
+   "T",
+   "HOME 보기 토글"
+  ],
+  "home_preference_main_case_view": [
+   "B",
+   "T",
+   "HOME 주요 Case 보기"
+  ],
+  "home_preference_main_case_focus": [
+   "B",
+   "T",
+   "HOME 주요 Case 보기"
+  ],
+  "home_key_process_flash": [
+   "X",
+   "",
+   "알림 한 칸"
+  ],
+  "intro_teaser_requested": [
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  "equipment_gap_sheet_cell": [
+   "B",
+   "T",
+   "고른 칸"
+  ],
+  "page_tabs_open": [
+   "B",
+   "T",
+   "연 화면 탭"
+  ],
+  "page_tabs_pinned": [
+   "B",
+   "T",
+   "연 화면 탭"
+  ],
+  "page_tabs_order_seq": [
+   "B",
+   "T",
+   "연 화면 탭"
+  ],
+  "alerts_recent_v1": [
+   "B",
+   "T",
+   "최근 알림(이미 브라우저 기록이 정본)"
+  ],
+  "equipment_workspace_saved_schedule_v1": [
+   "X",
+   "",
+   "제 저장 표지"
+  ],
+  "saved_key": [
+   "X",
+   "",
+   "저장 표지"
+  ],
+  "seed_key": [
+   "X",
+   "",
+   "위젯 씨뿌림"
+  ],
+  "generation_key": [
+   "X",
+   "",
+   "위젯 세대"
+  ],
+  "{DELETE_CONFIRM_KEY}_{post_id}": [
+   "X",
+   "",
+   "확인 단계"
+  ],
+  "sidebar_process_context": [
+   "X",
+   "",
+   "팝업 문맥"
+  ],
+  "scenario_list_side_next_v1": [
+   "X",
+   "",
+   "오른쪽 칸 이동 대기"
+  ],
+  "{_BULK_PREFIX}{building}": [
+   "X",
+   "",
+   "위젯 장치"
+  ]
+ },
+ "slot_overrides": {
+  "admin_area_access_grid_cells": [
+   "B",
+   "F",
+   "접속 명단 편집 그리드 초안(계산 밖)"
+  ],
+  "admin_area_access_grid_origins": [
+   "B",
+   "F",
+   "접속 명단 편집 그리드 초안(계산 밖)"
+  ],
+  "admin_area_access_grid_shown": [
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  "equipment_master_place_v1": [
+   "B",
+   "T",
+   "설비 마스터 자리"
+  ],
+  "BUFFER_KEY": [
+   "S",
+   "",
+   "설비 편집본(세 표 · 출발점)"
+  ],
+  "EQUIPMENT_DIALOG_KEY": [
+   "X",
+   "",
+   "팝업 장치"
+  ],
+  "admin_extra_process_staged": [
+   "S",
+   "",
+   "부대공정 가져온 판(적용 전)"
+  ],
+  "admin_extra_process_seen": [
+   "R",
+   "",
+   "부대공정 원천 본 결과 메모(상태 줄 낱말 · 시각)"
+  ],
+  "admin_extra_process_preview": [
+   "R",
+   "",
+   "미리보기 메모"
+  ],
+  "admin_extra_process_template": [
+   "R",
+   "",
+   "양식 메모"
+  ],
+  "APPLY_CONFIRM_KEY": [
+   "X",
+   "",
+   "확인 단계"
+  ],
+  "REMOVED_CONFIRM_KEY": [
+   "X",
+   "",
+   "확인 단계"
+  ],
+  "admin_extra_process_fetched": [
+   "R",
+   "",
+   "가져온 원천 메모"
+  ],
+  "admin_extra_process_head_seen": [
+   "X",
+   "",
+   "새 파일 확인 간격 장치(회차마다 HEAD 를 묻지 않게)"
+  ],
+  "admin_extra_editor": [
+   "S",
+   "",
+   "부대공정 편집본"
+  ],
+  "admin_extra_editor_columns": [
+   "R",
+   "",
+   "열 메모"
+  ],
+  "admin_extra_editor_context": [
+   "B",
+   "T",
+   "편집 문맥 고름"
+  ],
+  "admin_extra_editor_follow": [
+   "X",
+   "",
+   "따라감 장치"
+  ],
+  "admin_extra_editor_dirty": [
+   "S",
+   "",
+   "부대공정 편집본"
+  ],
+  "admin_extra_editor_base_seen": [
+   "R",
+   "",
+   "진입 잠금 판정 메모(판 sha 마다 한 번)"
+  ],
+  "admin_extra_editor_base_pack": [
+   "R",
+   "",
+   "읽은 판 메모"
+  ],
+  "admin_extra_editor_kind": [
+   "B",
+   "T",
+   "종류 고름"
+  ],
+  "admin_extra_editor_memo": [
+   "B",
+   "F",
+   "저장 메모"
+  ],
+  "admin_extra_editor_inbox": [
+   "X",
+   "",
+   "그리드 출납 장치"
+  ],
+  "plan_grid_apply_refusal": [
+   "X",
+   "",
+   "알림 장치"
+  ],
+  "process_detail_canvas_pick": [
+   "B",
+   "T",
+   "캔버스 고른 칸"
+  ],
+  "process_detail_canvas_epoch": [
+   "X",
+   "",
+   "캔버스 세대"
+  ],
+  "required_exclusion_table_memo": [
+   "R",
+   "",
+   "메모"
+  ],
+  "admin_route_exception_seeded": [
+   "X",
+   "",
+   "씨뿌림"
+  ],
+  "scenario_input_check_labels": [
+   "R",
+   "",
+   "점검 이름표"
+  ],
+  "CHECK_LABELS_ROUTE_KEY": [
+   "R",
+   "",
+   "점검 이름표"
+  ],
+  "sidebar_revision_save_submit": [
+   "X",
+   "",
+   "제출 장치"
+  ],
+  "equipment_shortening_detail_numbers": [
+   "R",
+   "",
+   "상세 수 메모"
+  ],
+  "shortening_cumulative_screen_total_v1": [
+   "R",
+   "",
+   "화면 합 메모"
+  ],
+  "shortening_cumulative_weeks_open_v1": [
+   "B",
+   "T",
+   "주 펼침"
+  ],
+  "shortening_cumulative_chosen_week_v1": [
+   "B",
+   "T",
+   "고른 주"
+  ],
+  "shortening_cumulative_fill_v1": [
+   "B",
+   "F",
+   "채우기 폼"
+  ],
+  "shortening_cumulative_fill_snapshot_v1": [
+   "B",
+   "F",
+   "채우기 폼"
+  ],
+  "widget": [
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  "equipment_shortening_basis_v1": [
+   "B",
+   "T",
+   "기준 고름"
+  ],
+  "source_csv_state": [
+   "S",
+   "",
+   "올린 원천 CSV(등록 전 — 서버 임시)"
+  ],
+  "_key(base)": [
+   "B",
+   "F",
+   "등록 폼"
+  ],
+  "space_floor_state_edit": [
+   "B",
+   "T",
+   "층 사용 편집 켬"
+  ],
+  "space_floor_state_editing_v1": [
+   "B",
+   "T",
+   "층 사용 편집 켬"
+  ],
+  "space_floor_state_draft_v1": [
+   "B",
+   "F",
+   "층 사용 편집 초안(계산 밖)"
+  ],
+  "space_floor_state_drawn_v1": [
+   "X",
+   "",
+   "그린 표지"
+  ],
+  "stale_page_guard": [
+   "X",
+   "",
+   "낡은 화면 막기"
+  ],
+  "discard_key": [
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  "widget_key": [
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  "equipment_workspace_head_resend_v1": [
+   "X",
+   "",
+   "머리 다시 돌기 장치"
+  ],
+  "equipment_workspace_head_stale_v1": [
+   "X",
+   "",
+   "머리 다시 돌기 장치"
+  ],
+  "equipment_grid_memo_v1": [
+   "R",
+   "",
+   "회차 메모"
+  ],
+  "equipment_workspace_table_generations_v1": [
+   "X",
+   "",
+   "표 세대"
+  ],
+  "equipment_grid_own_save_carry_v1": [
+   "X",
+   "",
+   "제 저장 이음 장치"
+  ],
+  "equipment_grid_foreign_origins_v1": [
+   "X",
+   "",
+   "남의 저장 출발점 장치"
+  ],
+  "equipment_workspace_seeded_generation_v1": [
+   "X",
+   "",
+   "세운 세대"
+  ],
+  "equipment_workspace_saved_schedule_v1": [
+   "X",
+   "",
+   "제 저장 표지"
+  ],
+  "equipment_draft_revision_v4": [
+   "R",
+   "",
+   "저장본 토큰"
+  ],
+  "equipment_digest_memo_v1": [
+   "R",
+   "",
+   "지문 메모"
+  ],
+  "key": [
+   "X",
+   "",
+   "위젯 장치"
+  ],
+  "equipment_manual_downtime_draft_v1": [
+   "S",
+   "",
+   "수기 비가동 편집본"
+  ],
+  "MANUAL_DRAFT_KEY": [
+   "S",
+   "",
+   "수기 비가동 편집본"
+  ],
+  "'equipment_manual_downtime_editor_inputs_v1'": [
+   "B",
+   "F",
+   "수기 비가동 입력 칸"
+  ],
+  "equipment_manual_downtime_editor_inputs_v1": [
+   "B",
+   "F",
+   "수기 비가동 입력 칸"
+  ],
+  "reference_dataset": [
+   "B",
+   "T",
+   "종류 고름"
+  ],
+  "SHORTENING_PROCESS_KEY": [
+   "B",
+   "T",
+   "공정 고름"
+  ],
+  "scenario_list_shown_marks": [
+   "X",
+   "",
+   "그린 표지"
+  ],
+  "scenario_list_badge_drawn": [
+   "X",
+   "",
+   "그린 표지"
+  ],
+  "pick_key": [
+   "B",
+   "T",
+   "목표 수준 고름"
+  ],
+  "self.entry_key": [
+   "B",
+   "T",
+   "목표 수준 입력"
+  ],
+  "SHEET_CHECK_SEEN_KEY": [
+   "X",
+   "",
+   "본 표지"
+  ],
+  "active_scenario": [
+   "S",
+   "",
+   "활성 시나리오 편집본(14표 · 토큰)"
+  ],
+  "active_route_exceptions_seen": [
+   "X",
+   "",
+   "편집 칸 걷기 판"
+  ],
+  "sidebar_app_run_state": [
+   "X",
+   "",
+   "회차 상태"
+  ],
+  "home_summary_xlsx_make": [
+   "X",
+   "",
+   "만들기 단추 장치"
+  ],
+  "load_conversion_source_token": [
+   "X",
+   "",
+   "원본 바뀜 표지"
+  ],
+  "pkg_plan_staged_paste": [
+   "S",
+   "",
+   "붙여넣기 대기"
+  ],
+  "space_status_unit_focus": [
+   "B",
+   "T",
+   "고른 호기"
+  ],
+  "memo_key": [
+   "R",
+   "",
+   "엑셀 바이트 메모"
+  ],
+  "f'{_STATE_PREFIX}{key}:head'": [
+   "X",
+   "",
+   "구역 회차 장치"
+  ],
+  "f'{_STATE_PREFIX}{key}:token'": [
+   "X",
+   "",
+   "구역 회차 장치"
+  ],
+  "f'{_STATE_PREFIX}{key}:moved'": [
+   "X",
+   "",
+   "구역 회차 장치"
+  ],
+  "grade_ui.PENDING_KEY": [
+   "X",
+   "",
+   "등급 거부 표지"
+  ],
+  "f'{PICK_KEY}__{formula}'": [
+   "B",
+   "F",
+   "부하 예외 고름 폼"
+  ],
+  "OVERLAY_MEMO_KEY": [
+   "R",
+   "",
+   "부대공정 얹기 메모"
+  ],
+  "TABLE_KEYS[table][0]": [
+   "S",
+   "",
+   "부대공정 표 넷 그리드 초안"
+  ],
+  "home_line_class_base": [
+   "B",
+   "T",
+   "HOME 라인 그룹 기준값(이 세션 전용 보기 조건)"
+  ]
+ }
+}

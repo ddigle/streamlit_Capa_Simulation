@@ -1,0 +1,2684 @@
+{
+ "note": "창구 후보 목록(2026-12-01 React 검토 api-catalog.md)의 사본 — 명세 · 메모 칸은 뺐다.",
+ "rows": [
+  {
+   "id": "A01",
+   "section": "A. 껍데기 · 나 · 상태",
+   "route": "GET /api/shell/manifest",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "전부(사이드바 · 실행 관리 · 모듈 색인)",
+   "functions": [
+    "ALL_SPECS",
+    "SIDEBAR_GROUPS",
+    "module_page_specs",
+    "unfinished_hidden"
+   ],
+   "modules": [
+    "navigation",
+    "components.sso_identity"
+   ]
+  },
+  {
+   "id": "A02",
+   "section": "A. 껍데기 · 나 · 상태",
+   "route": "GET /api/me",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "전부 · Admin 잠금 · 「이 등급으로 보기」",
+   "functions": [
+    "screen_grade",
+    "viewer_can",
+    "ACTIONS"
+   ],
+   "modules": [
+    "auth.grades"
+   ]
+  },
+  {
+   "id": "A03",
+   "section": "A. 껍데기 · 나 · 상태",
+   "route": "POST /api/shell/boot",
+   "kind": "쓰기(첫 데이터 · 감사 「접속」)",
+   "long": "첫 마이그레이션이면 김",
+   "used_by": "전부(앱 처음 열 때)",
+   "functions": [
+    "bootstrap_latest_official_scenario"
+   ],
+   "modules": [
+    "scenario_activation",
+    "components.boot_stop"
+   ]
+  },
+  {
+   "id": "A04",
+   "section": "A. 껍데기 · 나 · 상태",
+   "route": "GET /api/shell/status",
+   "kind": "읽기",
+   "long": "30초 주기",
+   "used_by": "전부(머리 띠 · 배지)",
+   "functions": [
+    "check_active_scenario_latest",
+    "latest_official_release"
+   ],
+   "modules": [
+    "components.intro_summary"
+   ]
+  },
+  {
+   "id": "A05",
+   "section": "A. 껍데기 · 나 · 상태",
+   "route": "GET /api/shell/header",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "전부",
+   "functions": [
+    "header_lines",
+    "equipment_header_suffix"
+   ],
+   "modules": [
+    "components.app_header"
+   ]
+  },
+  {
+   "id": "A06",
+   "section": "A. 껍데기 · 나 · 상태",
+   "route": "GET /api/shell/changes",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "전부(탭 점 · 변경 칩)",
+   "functions": [
+    "page_unsaved_marks"
+   ],
+   "modules": [
+    "components.change_summary",
+    "components.page_tabs"
+   ]
+  },
+  {
+   "id": "A07",
+   "section": "A. 껍데기 · 나 · 상태",
+   "route": "GET /api/alerts/registry",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "전부(알림 칸)",
+   "functions": [],
+   "modules": [
+    "alerts"
+   ]
+  },
+  {
+   "id": "A08",
+   "section": "A. 껍데기 · 나 · 상태",
+   "route": "GET /capa/notice(있음)",
+   "kind": "읽기",
+   "long": "10초 주기",
+   "used_by": "전부",
+   "functions": [],
+   "modules": [
+    "auth.notice_poll"
+   ]
+  },
+  {
+   "id": "A09",
+   "section": "A. 껍데기 · 나 · 상태",
+   "route": "POST /auth/sso/refresh(있음)",
+   "kind": "쓰기(쿠키)",
+   "long": "",
+   "used_by": "전부",
+   "functions": [],
+   "modules": [
+    "auth.web"
+   ]
+  },
+  {
+   "id": "A10",
+   "section": "A. 껍데기 · 나 · 상태",
+   "route": "GET /_stcore/health(있음 — 이름 지킴)",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "(플랫폼 상태 검사)",
+   "functions": [],
+   "modules": [
+    "auth.names",
+    "scripts.container_stage"
+   ]
+  },
+  {
+   "id": "A11",
+   "section": "A. 껍데기 · 나 · 상태",
+   "route": "GET /api/period/bounds",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "조회기간 팝업(시나리오를 읽는 화면 전부)",
+   "functions": [
+    "resolve_effective_months",
+    "available_month_range"
+   ],
+   "modules": [
+    "page_bootstrap"
+   ]
+  },
+  {
+   "id": "A12",
+   "section": "A. 껍데기 · 나 · 상태",
+   "route": "GET /api/guide/{page}",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Guide 단추가 있는 화면 전부",
+   "functions": [],
+   "modules": [
+    "components.page_guide"
+   ]
+  },
+  {
+   "id": "A13",
+   "section": "A. 껍데기 · 나 · 상태",
+   "route": "GET /api/intro/summary",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "입장 화면 · Summary",
+   "functions": [],
+   "modules": [
+    "components.intro_summary"
+   ]
+  },
+  {
+   "id": "A14",
+   "section": "A. 껍데기 · 나 · 상태",
+   "route": "GET /api/intro/teaser",
+   "kind": "읽기(HTML)",
+   "long": "",
+   "used_by": "입장 화면",
+   "functions": [],
+   "modules": [
+    "components.intro_overlay"
+   ]
+  },
+  {
+   "id": "B01",
+   "section": "B. 시나리오 · 리비전",
+   "route": "GET /api/scenarios(보관본은 ?archived=)",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "시나리오 관리 · 사이드바 시나리오 팝업",
+   "functions": [
+    "list_scenarios"
+   ],
+   "modules": [
+    "persistence.repository"
+   ]
+  },
+  {
+   "id": "B02",
+   "section": "B. 시나리오 · 리비전",
+   "route": "GET /api/scenarios/{sid}/revisions",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "시나리오 관리 · 사이드바 팝업",
+   "functions": [
+    "list_revisions",
+    "revision_status_label"
+   ],
+   "modules": []
+  },
+  {
+   "id": "B03",
+   "section": "B. 시나리오 · 리비전",
+   "route": "활성 시나리오 올리기 POST /api/session/activate",
+   "kind": "쓰기(편집본)",
+   "long": "중간(스냅샷 — 공용 칸이면 빠름)",
+   "used_by": "사이드바 팝업 · 시나리오 관리 · HOME 주요 Case 칩",
+   "functions": [],
+   "modules": [
+    "scenario_activation",
+    "scenario_preset_state"
+   ]
+  },
+  {
+   "id": "B04",
+   "section": "B. 시나리오 · 리비전",
+   "route": "신규 리비전 저장 POST /api/drafts/{draft_id}/revisions",
+   "kind": "쓰기(DB · 감사)",
+   "long": "오래(판정 + 14표 쓰기)",
+   "used_by": "사이드바 팝업",
+   "functions": [
+    "revision_save_verdict",
+    "save_revision"
+   ],
+   "modules": [
+    "components.capacity_gate",
+    "persistence.repository",
+    "components.scenario_status"
+   ]
+  },
+  {
+   "id": "B05",
+   "section": "B. 시나리오 · 리비전",
+   "route": "POST /api/scenario-list/preview",
+   "kind": "읽기(상태 없음)",
+   "long": "",
+   "used_by": "시나리오 관리",
+   "functions": [],
+   "modules": [
+    "services.scenario_list_edits"
+   ]
+  },
+  {
+   "id": "B06",
+   "section": "B. 시나리오 · 리비전",
+   "route": "POST /api/scenario-list/save",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "시나리오 관리",
+   "functions": [
+    "apply_scenario_list_edits"
+   ],
+   "modules": []
+  },
+  {
+   "id": "B07",
+   "section": "B. 시나리오 · 리비전",
+   "route": "GET /api/official/preview",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "시나리오 관리",
+   "functions": [],
+   "modules": [
+    "components.scenario_management"
+   ]
+  },
+  {
+   "id": "B08",
+   "section": "B. 시나리오 · 리비전",
+   "route": "POST /api/official",
+   "kind": "쓰기",
+   "long": "**오래**(전체 기간 판정)",
+   "used_by": "시나리오 관리",
+   "functions": [
+    "official_publish_verdict",
+    "publish_official_revision"
+   ],
+   "modules": [
+    "components.capacity_gate"
+   ]
+  },
+  {
+   "id": "B09",
+   "section": "B. 시나리오 · 리비전",
+   "route": "GET /api/official/history",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "시나리오 관리",
+   "functions": [
+    "list_official_releases"
+   ],
+   "modules": []
+  },
+  {
+   "id": "B10",
+   "section": "B. 시나리오 · 리비전",
+   "route": "POST /api/scenarios/{sid}/archive",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "시나리오 관리",
+   "functions": [
+    "archive_scenario"
+   ],
+   "modules": []
+  },
+  {
+   "id": "B11",
+   "section": "B. 시나리오 · 리비전",
+   "route": "POST /api/scenarios/{sid}/restore",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "시나리오 관리",
+   "functions": [
+    "restore_scenario"
+   ],
+   "modules": []
+  },
+  {
+   "id": "B12",
+   "section": "B. 시나리오 · 리비전",
+   "route": "DELETE /api/scenarios/{sid}",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "시나리오 관리",
+   "functions": [
+    "delete_scenario"
+   ],
+   "modules": []
+  },
+  {
+   "id": "B13",
+   "section": "B. 시나리오 · 리비전",
+   "route": "GET /api/scenarios/{sid}/delete-scope",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "시나리오 관리",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "B14",
+   "section": "B. 시나리오 · 리비전",
+   "route": "GET /api/revisions/{rid}/input-check",
+   "kind": "읽기",
+   "long": "**오래**(두 번째는 캐시)",
+   "used_by": "시나리오 관리",
+   "functions": [
+    "input_check_verdict"
+   ],
+   "modules": [
+    "services.revision_input_check",
+    "components.capacity_gate"
+   ]
+  },
+  {
+   "id": "B15",
+   "section": "B. 시나리오 · 리비전",
+   "route": "GET /api/revisions/{rid}/input-check/{group}",
+   "kind": "읽기(+CSV)",
+   "long": "",
+   "used_by": "시나리오 관리",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "B16",
+   "section": "B. 시나리오 · 리비전",
+   "route": "POST /api/drafts/{id}/clone",
+   "kind": "쓰기",
+   "long": "**오래**(판정)",
+   "used_by": "시나리오 관리",
+   "functions": [
+    "create_scenario"
+   ],
+   "modules": []
+  },
+  {
+   "id": "B17",
+   "section": "B. 시나리오 · 리비전",
+   "route": "POST /api/derive/{merge|shift|overlay}/preview",
+   "kind": "읽기",
+   "long": "**오래**",
+   "used_by": "시나리오 관리(월 머지 · 연도 Shift · 부대공정 얹기)",
+   "functions": [
+    "py"
+   ],
+   "modules": [
+    "services.scenario_transform",
+    "components.scenario_month_merge"
+   ]
+  },
+  {
+   "id": "B18",
+   "section": "B. 시나리오 · 리비전",
+   "route": "POST /api/derive/{merge|shift|overlay}/save",
+   "kind": "쓰기",
+   "long": "**오래**",
+   "used_by": "시나리오 관리",
+   "functions": [
+    "derived_save_verdict",
+    "create_scenario"
+   ],
+   "modules": []
+  },
+  {
+   "id": "B19",
+   "section": "B. 시나리오 · 리비전",
+   "route": "편집 되돌리기 POST /api/drafts/{draft_id}/discard",
+   "kind": "쓰기(편집본)",
+   "long": "",
+   "used_by": "사이드바 시나리오 팝업",
+   "functions": [
+    "discard_unsaved_scenario_changes"
+   ],
+   "modules": [
+    "scenario_activation",
+    "components.scenario_status"
+   ]
+  },
+  {
+   "id": "C01",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "GET /api/ws/{ws}/plan/grid/{PKG|YLD}",
+   "kind": "읽기",
+   "long": "첫 번째만 중간",
+   "used_by": "생산 계획",
+   "functions": [
+    "build_base",
+    "encode_feed"
+   ],
+   "modules": [
+    "services.edit_grid_payload",
+    "services.edit_grid"
+   ]
+  },
+  {
+   "id": "C02",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "GET /api/ws/{ws}/reference/grid/{table}",
+   "kind": "읽기",
+   "long": "첫 번째만 중간",
+   "used_by": "기준 정보",
+   "functions": [],
+   "modules": [
+    "components.reference_grid"
+   ]
+  },
+  {
+   "id": "C03",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "GET /api/ws/{ws}/reference/filters/{table}",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "기준 정보",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "C04",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "POST /api/ws/{ws}/grids/{table}/ops",
+   "kind": "쓰기(편집본)",
+   "long": "서버 일 0.01ms 안팎 `[샘플 관측 — 서비스 함수만]`",
+   "used_by": "생산 계획 · 기준 정보",
+   "functions": [
+    "apply_ops"
+   ],
+   "modules": [
+    "services.edit_grid"
+   ]
+  },
+  {
+   "id": "C05",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "POST /api/ws/{ws}/grids/{table}/apply",
+   "kind": "쓰기(편집본)",
+   "long": "",
+   "used_by": "생산 계획 · 기준 정보",
+   "functions": [
+    "merge_into_template",
+    "apply_month_updates",
+    "apply_table_updates"
+   ],
+   "modules": [
+    "scenario_state"
+   ]
+  },
+  {
+   "id": "C06",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "POST /api/ws/{ws}/grids/{table}/discard",
+   "kind": "쓰기(편집본)",
+   "long": "",
+   "used_by": "생산 계획 · 기준 정보",
+   "functions": [
+    "DraftState"
+   ],
+   "modules": [
+    "services.edit_grid"
+   ]
+  },
+  {
+   "id": "C07",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "GET /api/ws/{ws}/plan/uncounted-demand",
+   "kind": "읽기",
+   "long": "**오래**(전체 기간 계산)",
+   "used_by": "생산 계획",
+   "functions": [
+    "full_capacity_outcome"
+   ],
+   "modules": [
+    "services.simulation_cache"
+   ]
+  },
+  {
+   "id": "C08",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "POST /api/ws/{ws}/plan/paste/{PKG|YLD}",
+   "kind": "쓰기(편집본)",
+   "long": "",
+   "used_by": "생산 계획",
+   "functions": [
+    "PLAN_STAGED_KEY"
+   ],
+   "modules": [
+    "app_pages.load_conversion"
+   ]
+  },
+  {
+   "id": "C09",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "POST /api/ws/{ws}/reference/paste/{table}",
+   "kind": "쓰기(편집본)",
+   "long": "",
+   "used_by": "기준 정보",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "C10",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "GET /api/ws/{ws}/plan/template/{PKG|YLD}.csv",
+   "kind": "파일",
+   "long": "",
+   "used_by": "생산 계획",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "C11",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "GET /api/ws/{ws}/reference/template/{table}.csv",
+   "kind": "파일",
+   "long": "",
+   "used_by": "기준 정보",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "C12",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "GET /api/ws/{ws}/plan/virtual-product/options",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "생산 계획",
+   "functions": [],
+   "modules": [
+    "services.virtual_product"
+   ]
+  },
+  {
+   "id": "C13",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "POST /api/ws/{ws}/plan/virtual-product",
+   "kind": "쓰기(편집본)",
+   "long": "",
+   "used_by": "생산 계획",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "C14",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "GET /api/ws/{ws}/plan/conversion",
+   "kind": "읽기",
+   "long": "중간(캐시)",
+   "used_by": "생산 계획",
+   "functions": [],
+   "modules": [
+    "components.monthly_table_base"
+   ]
+  },
+  {
+   "id": "C15",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "GET /api/ws/{ws}/plan/locked-yield.csv",
+   "kind": "파일",
+   "long": "",
+   "used_by": "생산 계획",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "C16",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "GET /api/ws/{ws}/plan/excluded-plans.csv",
+   "kind": "파일",
+   "long": "",
+   "used_by": "생산 계획",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "C17",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "GET /api/ws/{ws}/reference/steps",
+   "kind": "읽기",
+   "long": "중간(캐시)",
+   "used_by": "기준 정보",
+   "functions": [],
+   "modules": [
+    "services.route_step_editor"
+   ]
+  },
+  {
+   "id": "C18",
+   "section": "C. 편집본 · 편집 표 (생산 계획 · 기준 정보)",
+   "route": "POST /api/ws/{ws}/reference/steps/{clone|delete}",
+   "kind": "쓰기(편집본)",
+   "long": "",
+   "used_by": "기준 정보",
+   "functions": [
+    "apply_table_updates"
+   ],
+   "modules": []
+  },
+  {
+   "id": "D01",
+   "section": "D. 계산 보기 — Static Capa · HOME",
+   "route": "GET /api/static-capa/view",
+   "kind": "읽기",
+   "long": "적중 수십 ms · 빗나가면 시나리오 계산",
+   "used_by": "Static Capa",
+   "functions": [
+    "load_global_securement_threshold",
+    "get_scenario_securement_rate",
+    "build_securement_shortfall_tables",
+    "get_scenario_result_summary",
+    "count_required_exclusions",
+    "securement_threshold_caption",
+    "_display_shortfalls",
+    "_monthly_peak",
+    "_bar_top"
+   ],
+   "modules": [
+    "persistence.cache",
+    "services.simulation_cache"
+   ]
+  },
+  {
+   "id": "D02",
+   "section": "D. 계산 보기 — Static Capa · HOME",
+   "route": "GET /api/static-capa/shortfalls.csv",
+   "kind": "파일",
+   "long": "",
+   "used_by": "Static Capa",
+   "functions": [],
+   "modules": [
+    "app_pages.static_capa"
+   ]
+  },
+  {
+   "id": "D03",
+   "section": "D. 계산 보기 — Static Capa · HOME",
+   "route": "GET /api/alerts/exclusions.csv(ST-01 목록 — **주소는 자리표시**, 명세는 「알림 칸 공용 창구」 라고만 적음)",
+   "kind": "파일",
+   "long": "",
+   "used_by": "Static Capa · 산출 결과",
+   "functions": [
+    "plan_exclusion_lists"
+   ],
+   "modules": [
+    "components.required_exclusion_notice"
+   ]
+  },
+  {
+   "id": "D04",
+   "section": "D. 계산 보기 — Static Capa · HOME",
+   "route": "POST /api/home/view",
+   "kind": "읽기",
+   "long": "**오래 될 수 있음**(계산 + 그림)",
+   "used_by": "HOME",
+   "functions": [
+    "get_home_simulation"
+   ],
+   "modules": [
+    "services.simulation_cache",
+    "services.home_view",
+    "app_pages.home",
+    "components.home_*_figures"
+   ]
+  },
+  {
+   "id": "D05",
+   "section": "D. 계산 보기 — Static Capa · HOME",
+   "route": "GET /api/home/process-filter",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "HOME",
+   "functions": [
+    "build_process_picker_summary"
+   ],
+   "modules": [
+    "services.process_picker"
+   ]
+  },
+  {
+   "id": "D06",
+   "section": "D. 계산 보기 — Static Capa · HOME",
+   "route": "GET /api/home/key-process-presets",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "HOME",
+   "functions": [],
+   "modules": [
+    "components.home_preference"
+   ]
+  },
+  {
+   "id": "D07",
+   "section": "D. 계산 보기 — Static Capa · HOME",
+   "route": "GET /api/home/main-cases",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "HOME",
+   "functions": [],
+   "modules": [
+    "components.home_main_case_chips"
+   ]
+  },
+  {
+   "id": "D08",
+   "section": "D. 계산 보기 — Static Capa · HOME",
+   "route": "POST /api/home/summary.xlsx",
+   "kind": "파일",
+   "long": "**오래 될 수 있음**",
+   "used_by": "HOME",
+   "functions": [
+    "home_summary_workbook"
+   ],
+   "modules": [
+    "components.home_summary_workbook"
+   ]
+  },
+  {
+   "id": "E01",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/calc/result/summary",
+   "kind": "읽기",
+   "long": "첫 전 기간 계산 0.46초 `[샘플 관측 — 24공정 사본]`",
+   "used_by": "산출 결과",
+   "functions": [
+    "get_scenario_result_summary",
+    "get_unimplemented_basis_processes"
+   ],
+   "modules": [
+    "services.simulation_cache"
+   ]
+  },
+  {
+   "id": "E02",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/calc/result/unit-capacity",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "산출 결과",
+   "functions": [
+    "get_effective_process_capacity_table",
+    "get_step_unit_capacity_table",
+    "build_hierarchical_monthly_export"
+   ],
+   "modules": [
+    "components.hierarchical_monthly_table"
+   ]
+  },
+  {
+   "id": "E03",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/calc/result/required",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "산출 결과",
+   "functions": [
+    "get_required_month_table"
+   ],
+   "modules": []
+  },
+  {
+   "id": "E04",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/calc/result/securement",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "산출 결과",
+   "functions": [
+    "get_scenario_securement_rate"
+   ],
+   "modules": []
+  },
+  {
+   "id": "E05",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/calc/result/{탭}.csv",
+   "kind": "파일",
+   "long": "",
+   "used_by": "산출 결과",
+   "functions": [
+    "get_export_csv"
+   ],
+   "modules": []
+  },
+  {
+   "id": "E06",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/calc/result/{탭}.xlsx",
+   "kind": "파일",
+   "long": "재지 않음",
+   "used_by": "산출 결과",
+   "functions": [],
+   "modules": [
+    "components.monthly_table_workbook"
+   ]
+  },
+  {
+   "id": "E07",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/target/context",
+   "kind": "읽기",
+   "long": "소요 분리 약 0.13초 `[샘플 관측 — 주석]`",
+   "used_by": "표준 목표",
+   "functions": [
+    "get_standard_target_summary",
+    "load_standard_target_availability"
+   ],
+   "modules": [
+    "persistence.equipment_cache"
+   ]
+  },
+  {
+   "id": "E08",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/target/weekly",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "표준 목표",
+   "functions": [
+    "get_standard_target_weekly_result",
+    "weekly_standard_target_to_wide"
+   ],
+   "modules": []
+  },
+  {
+   "id": "E09",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/target/logic",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "표준 목표",
+   "functions": [
+    "get_standard_target_split",
+    "build_standard_target_logic_analysis",
+    "logic_formula_text"
+   ],
+   "modules": [
+    "app_pages.standard_target_capa"
+   ]
+  },
+  {
+   "id": "E10",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/target/availability/template.csv",
+   "kind": "파일",
+   "long": "9,170행 약 12ms `[샘플 관측 — 주석]`",
+   "used_by": "표준 목표",
+   "functions": [
+    "get_weekly_availability_template_csv"
+   ],
+   "modules": []
+  },
+  {
+   "id": "E11",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "POST /api/target/availability",
+   "kind": "쓰기(관리자 · 감사)",
+   "long": "",
+   "used_by": "표준 목표",
+   "functions": [
+    "parse_weekly_availability_clipboard",
+    "save_standard_target_availability"
+   ],
+   "modules": [
+    "persistence.equipment_repository"
+   ]
+  },
+  {
+   "id": "E12",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "DELETE /api/target/availability",
+   "kind": "쓰기(관리자 · 감사)",
+   "long": "",
+   "used_by": "표준 목표",
+   "functions": [
+    "clear_standard_target_availability"
+   ],
+   "modules": []
+  },
+  {
+   "id": "E13",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/target/weekly.csv",
+   "kind": "파일",
+   "long": "",
+   "used_by": "표준 목표",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "E14",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/process-detail/entry",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "공정 Capa 상세",
+   "functions": [
+    "process_page_inputs"
+   ],
+   "modules": [
+    "page_bootstrap",
+    "process_detail_state"
+   ]
+  },
+  {
+   "id": "E15",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/process-detail/view",
+   "kind": "읽기",
+   "long": "설비 계획 첫 계산 1초 안쪽 `[샘플 관측 — 주석]`",
+   "used_by": "공정 Capa 상세",
+   "functions": [
+    "build_process_capa_summary",
+    "build_process_capa_rows",
+    "get_process_equipment_timeline",
+    "get_home_simulation"
+   ],
+   "modules": [
+    "components.process_capa_canvas"
+   ]
+  },
+  {
+   "id": "E16",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/process-detail/evidence",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "공정 Capa 상세",
+   "functions": [],
+   "modules": [
+    "components.process_capa_view"
+   ]
+  },
+  {
+   "id": "E17",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/process-detail/units.csv",
+   "kind": "파일",
+   "long": "",
+   "used_by": "공정 Capa 상세",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "E18",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/process-detail/sheet.xlsx",
+   "kind": "파일",
+   "long": "",
+   "used_by": "공정 Capa 상세",
+   "functions": [],
+   "modules": [
+    "components.process_capa_workbook"
+   ]
+  },
+  {
+   "id": "E19",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/shortening/plan",
+   "kind": "읽기",
+   "long": "첫 계획(다섯 목표를 한 번에)",
+   "used_by": "필요 단축 일정 · Space 층 칸 · 공정 Capa 상세 일부",
+   "functions": [
+    "load_shortening_demand",
+    "get_required_shortening"
+   ],
+   "modules": [
+    "components.shortening_source",
+    "services.simulation_cache"
+   ]
+  },
+  {
+   "id": "E20",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/shortening/progress",
+   "kind": "읽기",
+   "long": "기준이 다르면 계획 한 벌 더",
+   "used_by": "필요 단축 일정",
+   "functions": [
+    "plan_for"
+   ],
+   "modules": []
+  },
+  {
+   "id": "E21",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/shortening/cumulative",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "필요 단축 일정",
+   "functions": [],
+   "modules": [
+    "components.shortening_cumulative"
+   ]
+  },
+  {
+   "id": "E22",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/shortening/screen-total",
+   "kind": "읽기",
+   "long": "E19 와 같은 캐시",
+   "used_by": "필요 단축 일정",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "E23",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/shortening/{종류}.csv",
+   "kind": "파일",
+   "long": "",
+   "used_by": "필요 단축 일정",
+   "functions": [
+    "shortening_csvs"
+   ],
+   "modules": []
+  },
+  {
+   "id": "E24",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/shortening/report.xlsx",
+   "kind": "파일",
+   "long": "재지 않음",
+   "used_by": "필요 단축 일정",
+   "functions": [],
+   "modules": [
+    "components.shortening_report_workbook"
+   ]
+  },
+  {
+   "id": "E25",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "POST /api/tools/qual-deadline",
+   "kind": "읽기(순수 계산)",
+   "long": "",
+   "used_by": "필요 단축 일정(Qual 계산기)",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "E26",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "GET /api/constraint/options",
+   "kind": "읽기",
+   "long": "계획 첫 계산이 섞일 수 있음",
+   "used_by": "제약 시뮬레이션",
+   "functions": [
+    "constraint_product_choices",
+    "get_process_held_units",
+    "process_page_inputs"
+   ],
+   "modules": []
+  },
+  {
+   "id": "E27",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "POST /api/constraint/simulate",
+   "kind": "읽기(입력이 커서 POST)",
+   "long": "",
+   "used_by": "제약 시뮬레이션",
+   "functions": [
+    "constraint_month_inputs",
+    "simulate_constraint"
+   ],
+   "modules": [
+    "services.constraint_simulation",
+    "app_pages.constraint_simulation"
+   ]
+  },
+  {
+   "id": "E28",
+   "section": "E. 계산 보기 — 산출 결과 · 표준 목표 · 공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션",
+   "route": "POST /api/constraint/schedule",
+   "kind": "읽기",
+   "long": "수백 ms(이분 탐색)",
+   "used_by": "제약 시뮬레이션",
+   "functions": [],
+   "modules": [
+    "services.modification_schedule"
+   ]
+  },
+  {
+   "id": "F01",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "GET /api/home/settings",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "HOME 설정 팝업",
+   "functions": [
+    "HomeSettingsInputs"
+   ],
+   "modules": [
+    "components.home_settings"
+   ]
+  },
+  {
+   "id": "F02",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /api/profiles/securement-threshold",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "HOME 설정",
+   "functions": [
+    "replace_global_securement_threshold",
+    "clear_global_securement_threshold_cache"
+   ],
+   "modules": [
+    "persistence.repository",
+    "persistence.cache"
+   ]
+  },
+  {
+   "id": "F03",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /api/profiles/advance-load",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "HOME 설정",
+   "functions": [
+    "replace_global_advance_load"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F04",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /api/profiles/advance-shipment",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "HOME 설정",
+   "functions": [
+    "replace_global_advance_shipment"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F05",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /api/profiles/execution-capacity",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "HOME 설정",
+   "functions": [
+    "replace_global_execution_capacity"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F06",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /api/profiles/summary-note",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "HOME 설정",
+   "functions": [
+    "replace_global_summary_note"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F07",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /api/profiles/top5-band",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "HOME 설정",
+   "functions": [
+    "replace_global_top5_band"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F08",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /api/profiles/key-process-presets",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "HOME 설정",
+   "functions": [
+    "replace_global_key_process_presets"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F09",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "GET /api/profiles/process-group",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Admin 공정 그룹 탭(HOME 설정은 F01 에 실림)",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "F10",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /api/profiles/process-group",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "HOME 설정 · Admin 공정 그룹",
+   "functions": [
+    "replace_global_process_group"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F11",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /api/profiles/comparison",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "HOME 설정",
+   "functions": [
+    "replace_global_comparison_scenario"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F12",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /api/profiles/main-case/{slot}",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "HOME 설정",
+   "functions": [
+    "replace_global_main_case"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F13",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "POST /api/profiles/past-data/parse",
+   "kind": "읽기(쓰지 않음)",
+   "long": "",
+   "used_by": "HOME 설정",
+   "functions": [],
+   "modules": [
+    "components.past_data_management"
+   ]
+  },
+  {
+   "id": "F14",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /api/profiles/past-data",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "HOME 설정",
+   "functions": [
+    "replace_global_past_data"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F15",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "GET /api/admin/process-rename",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Admin",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "F16",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /api/admin/process-rename",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "Admin",
+   "functions": [
+    "replace_global_process_rename",
+    "expected_version",
+    "area"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F17",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "GET /api/admin/display-order",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Admin",
+   "functions": [],
+   "modules": [
+    "components.display_order_management"
+   ]
+  },
+  {
+   "id": "F18",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /api/admin/display-order",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "Admin",
+   "functions": [
+    "replace_global_display_order",
+    "expected_version"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F19",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "GET /api/admin/display-order/csv",
+   "kind": "파일",
+   "long": "",
+   "used_by": "Admin",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "F20",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "GET /api/admin/route-exceptions",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Admin",
+   "functions": [
+    "load_global_route_load_exceptions"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F21",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "POST /api/admin/route-exceptions",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "Admin",
+   "functions": [
+    "append_route_load_exceptions",
+    "gated"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F22",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "GET /api/shortening/filter-profile",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "필요 단축 일정",
+   "functions": [
+    "shortening_filter_profile_or_default"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F23",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /api/shortening/filter-profile/months",
+   "kind": "쓰기(관리자 · 감사)",
+   "long": "",
+   "used_by": "필요 단축 일정",
+   "functions": [
+    "save_shortening_filter_months"
+   ],
+   "modules": [
+    "persistence.equipment_repository"
+   ]
+  },
+  {
+   "id": "F24",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /api/shortening/filter-profile/processes",
+   "kind": "쓰기(관리자 · 감사)",
+   "long": "",
+   "used_by": "필요 단축 일정",
+   "functions": [
+    "save_shortening_filter_processes"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F25",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "GET /api/shortening/baselines",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "필요 단축 일정",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "F26",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "POST /api/shortening/baselines",
+   "kind": "쓰기(실무자 · 감사)",
+   "long": "",
+   "used_by": "필요 단축 일정",
+   "functions": [
+    "save_shortening_baseline"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F27",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "DELETE /api/shortening/baselines/{id}",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "필요 단축 일정",
+   "functions": [
+    "delete_shortening_baseline"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F28",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /api/shortening/cumulative/weeks/{주}",
+   "kind": "쓰기(실무자 · 감사)",
+   "long": "",
+   "used_by": "필요 단축 일정",
+   "functions": [
+    "save_shortening_progress_entry",
+    "expected_days"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F29",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "DELETE /api/shortening/cumulative/weeks/{주}",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "필요 단축 일정",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "F30",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /api/shortening/cumulative/goal",
+   "kind": "쓰기(관리자 · 감사)",
+   "long": "",
+   "used_by": "필요 단축 일정",
+   "functions": [
+    "save_shortening_progress_goal"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F31",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "GET /equipment/manual-downtime",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "가용설비 Preference · 공정 Capa 상세 · 제약",
+   "functions": [
+    "load_manual_downtime"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F32",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /equipment/manual-downtime",
+   "kind": "쓰기(감사)",
+   "long": "",
+   "used_by": "가용설비 Preference",
+   "functions": [
+    "save_manual_downtime",
+    "expected_version",
+    "data_downtime_save"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F33",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "GET /equipment/cutoff",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "가용설비 · 공정 Capa 상세 · 필요 단축 · 제약",
+   "functions": [
+    "load_process_cutoff"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F34",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /equipment/cutoff",
+   "kind": "쓰기(감사)",
+   "long": "",
+   "used_by": "가용설비 팝업",
+   "functions": [
+    "save_process_cutoff",
+    "expected_fingerprint",
+    "process_cutoff_fingerprint"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F35",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "GET /space/floor-states",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Space",
+   "functions": [
+    "load_floor_states"
+   ],
+   "modules": []
+  },
+  {
+   "id": "F36",
+   "section": "F. 공용 설정 (HOME 설정 · Admin 업무 편집 · 필요 단축 저장 · 설비 공용 설정)",
+   "route": "PUT /space/floor-states",
+   "kind": "쓰기(감사)",
+   "long": "",
+   "used_by": "Space",
+   "functions": [
+    "save_floor_states",
+    "expected_version"
+   ],
+   "modules": []
+  },
+  {
+   "id": "G01",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "GET /equipment/session",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "가용설비 · Space · 사이드바 설비 팝업 · 공정 Capa 상세 · 필요 단축 · 제약",
+   "functions": [
+    "resolve_equipment_session"
+   ],
+   "modules": []
+  },
+  {
+   "id": "G02",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "PUT /equipment/session",
+   "kind": "쓰기(편집본 버림 여부)",
+   "long": "",
+   "used_by": "가용설비 · Space · 사이드바 설비 팝업 · 공정 Capa 상세 · 필요 단축 · 제약",
+   "functions": [],
+   "modules": [
+    "components.equipment_data_workspace"
+   ]
+  },
+  {
+   "id": "G03",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "GET /equipment/scenarios",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "시나리오 관리 › 설비 시나리오 · 사이드바 설비 팝업",
+   "functions": [],
+   "modules": [
+    "persistence.equipment_scenario_store",
+    "services.equipment_scenario"
+   ]
+  },
+  {
+   "id": "G04",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "GET /equipment/scenarios/{id}/revisions",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "시나리오 관리 › 설비 시나리오 · 사이드바 설비 팝업",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "G05",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "POST /equipment/scenarios/{id}/restore/preview",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "설비 시나리오",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "G06",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "POST /equipment/scenarios/{id}/restore",
+   "kind": "쓰기(감사)",
+   "long": "오래일 수 `[확인 안 됨]`",
+   "used_by": "설비 시나리오",
+   "functions": [
+    "restore_schedule_revision"
+   ],
+   "modules": [
+    "persistence.equipment_repository"
+   ]
+  },
+  {
+   "id": "G07",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "POST /equipment/scenarios/{id}/clone",
+   "kind": "쓰기(감사)",
+   "long": "",
+   "used_by": "설비 시나리오",
+   "functions": [
+    "clone_equipment_scenario"
+   ],
+   "modules": []
+  },
+  {
+   "id": "G08",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "PATCH /equipment/scenarios/{id}/revisions/{rid}",
+   "kind": "쓰기(감사)",
+   "long": "",
+   "used_by": "설비 시나리오",
+   "functions": [
+    "rename_schedule_revision"
+   ],
+   "modules": []
+  },
+  {
+   "id": "G09",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "PATCH /equipment/scenarios/{id}",
+   "kind": "쓰기(감사)",
+   "long": "",
+   "used_by": "설비 시나리오",
+   "functions": [
+    "rename_equipment_scenario"
+   ],
+   "modules": []
+  },
+  {
+   "id": "G10",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "POST /equipment/scenarios/{id}/overlay/clear",
+   "kind": "쓰기(감사)",
+   "long": "",
+   "used_by": "설비 시나리오",
+   "functions": [
+    "clear_layout_overlay"
+   ],
+   "modules": []
+  },
+  {
+   "id": "G11",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "POST /equipment/releases/preview",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "설비 시나리오",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "G12",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "POST /equipment/releases",
+   "kind": "쓰기(감사)",
+   "long": "오래일 수 `[확인 안 됨]`",
+   "used_by": "설비 시나리오",
+   "functions": [
+    "publish_equipment_release"
+   ],
+   "modules": []
+  },
+  {
+   "id": "G13",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "POST /equipment/legacy-trace/ack",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "설비 시나리오",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "G14",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "POST /equipment/drafts",
+   "kind": "쓰기(서버 편집본)",
+   "long": "",
+   "used_by": "가용설비 · Space · 사이드바 설비 팝업 · 필요 단축",
+   "functions": [
+    "ensure_equipment_drafts"
+   ],
+   "modules": [
+    "components.equipment_data_workspace"
+   ]
+  },
+  {
+   "id": "G15",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "GET /equipment/drafts/{id}/summary",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "가용설비 · Space · 사이드바 설비 팝업 · 필요 단축",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "G16",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "POST /equipment/drafts/{id}/grid/load",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "가용설비 › 설비 마스터",
+   "functions": [],
+   "modules": [
+    "services.equipment_grid"
+   ]
+  },
+  {
+   "id": "G17",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "POST /equipment/drafts/{id}/ops",
+   "kind": "쓰기(편집본)",
+   "long": "칸 확정 하나에 서버 서비스 함수(판정 · 반영 · 표 모양) 약 190ms — React 로 가도 남음 `[샘플 관측 — 11-19 벤치(옛 커밋 5588ea6 · 설비 표 1,000줄): V1 194ms · V2 서버 200ms, V0 쪽 값은 어림]`",
+   "used_by": "설비 마스터",
+   "functions": [],
+   "modules": [
+    "services.equipment_grid",
+    "services.equipment_validation"
+   ]
+  },
+  {
+   "id": "G18",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "GET /equipment/drafts/{id}/units/{row_id}",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "설비 마스터",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "G19",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "POST /equipment/drafts/{id}/new-unit/check",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "설비 마스터",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "G20",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "GET /equipment/drafts/{id}/changes",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "설비 마스터",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "G21",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "PUT /equipment/drafts/{id}/tables/{baseline|downtime}",
+   "kind": "쓰기(편집본)",
+   "long": "",
+   "used_by": "설비 마스터(작은 편집표 둘)",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "G22",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "POST /equipment/drafts/{id}/undo",
+   "kind": "쓰기(편집본)",
+   "long": "",
+   "used_by": "설비 마스터",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "G23",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "POST /equipment/drafts/{id}/discard",
+   "kind": "쓰기(편집본)",
+   "long": "",
+   "used_by": "설비 마스터",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "G24",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "POST /equipment/drafts/{id}/import/preview",
+   "kind": "읽기",
+   "long": "50MB CSV 면 길 수 있음 `[확인 안 됨]`",
+   "used_by": "가용설비 팝업",
+   "functions": [],
+   "modules": [
+    "services.equipment_csv"
+   ]
+  },
+  {
+   "id": "G25",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "POST /equipment/drafts/{id}/import/apply",
+   "kind": "쓰기(편집본)",
+   "long": "",
+   "used_by": "가용설비 팝업",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "G26",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "POST /equipment/drafts/{id}/save",
+   "kind": "쓰기(DB · 감사)",
+   "long": "예 — 함께 넣기 · 교차 검증이 모든 시나리오를 읽음 `[확인 안 됨]`",
+   "used_by": "가용설비 · Space · 사이드바 설비 팝업",
+   "functions": [
+    "save_equipment_buffer",
+    "save_equipment",
+    "data_equipment_save",
+    "save_fab_layout",
+    "data_drawing_save"
+   ],
+   "modules": [
+    "components.equipment_data_workspace"
+   ]
+  },
+  {
+   "id": "G27",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "GET /equipment/revisions",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "설비 마스터",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "G28",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "GET /equipment/export/{table}.csv",
+   "kind": "파일",
+   "long": "",
+   "used_by": "설비 마스터",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "G29",
+   "section": "G. 설비 시나리오 · 설비 편집본 · 설비 저장",
+   "route": "GET /equipment/templates/{table}",
+   "kind": "파일",
+   "long": "",
+   "used_by": "가용설비 팝업",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "H01",
+   "section": "H. 가용설비 보기 · Space",
+   "route": "POST /equipment/explore",
+   "kind": "읽기",
+   "long": "구간 캐시가 빗나가면 무거움 `[확인 안 됨]`",
+   "used_by": "가용설비 › Main",
+   "functions": [],
+   "modules": [
+    "services.equipment_availability",
+    "components.equipment_explorer"
+   ]
+  },
+  {
+   "id": "H02",
+   "section": "H. 가용설비 보기 · Space",
+   "route": "GET /equipment/explore/options",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "가용설비 › Main",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "H03",
+   "section": "H. 가용설비 보기 · Space",
+   "route": "POST /equipment/gap",
+   "kind": "읽기",
+   "long": "소요 캐시가 빗나가면 무거움 `[확인 안 됨]`",
+   "used_by": "가용설비 › Static 대비 일정",
+   "functions": [
+    "build_availability_sheet_rows",
+    "py"
+   ],
+   "modules": [
+    "services.availability_sheet",
+    "components.availability_gap_figure"
+   ]
+  },
+  {
+   "id": "H04",
+   "section": "H. 가용설비 보기 · Space",
+   "route": "GET /equipment/gap/evidence",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "가용설비 › Static 대비 일정",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "H05",
+   "section": "H. 가용설비 보기 · Space",
+   "route": "GET /equipment/gap/sheet.xlsx",
+   "kind": "파일",
+   "long": "",
+   "used_by": "가용설비 › Static 대비 일정",
+   "functions": [],
+   "modules": [
+    "components.availability_sheet_workbook"
+   ]
+  },
+  {
+   "id": "H06",
+   "section": "H. 가용설비 보기 · Space",
+   "route": "GET /equipment/gap/sheet.csv",
+   "kind": "파일",
+   "long": "",
+   "used_by": "가용설비 › Static 대비 일정",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "H07",
+   "section": "H. 가용설비 보기 · Space",
+   "route": "GET /space/fab",
+   "kind": "읽기",
+   "long": "필요 단축을 켜면 계획 계산",
+   "used_by": "Space › FAB 전체",
+   "functions": [
+    "get_space_equipment_status",
+    "get_space_unit_boundaries"
+   ],
+   "modules": [
+    "services.simulation_cache"
+   ]
+  },
+  {
+   "id": "H08",
+   "section": "H. 가용설비 보기 · Space",
+   "route": "GET /space/units/search",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Space › 설비 찾기",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "H09",
+   "section": "H. 가용설비 보기 · Space",
+   "route": "GET /space/floors/{동}/{층}/view",
+   "kind": "읽기",
+   "long": "경계 날짜 계산(호기 많은 층은 재지 않음)",
+   "used_by": "Space › 층 상세",
+   "functions": [],
+   "modules": [
+    "components.space_layout",
+    "components.space_floor_layout"
+   ]
+  },
+  {
+   "id": "H10",
+   "section": "H. 가용설비 보기 · Space",
+   "route": "GET /space/floors/{동}/{층}/layer",
+   "kind": "읽기",
+   "long": "계획 캐시가 빗나가면 무거움",
+   "used_by": "Space › 층 상세(필요 단축)",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "H11",
+   "section": "H. 가용설비 보기 · Space",
+   "route": "GET /space/floors/{동}/{층}/editor",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Space › 층 배치 편집",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "H12",
+   "section": "H. 가용설비 보기 · Space",
+   "route": "POST /space/floors/{동}/{층}/apply",
+   "kind": "쓰기(편집본)",
+   "long": "",
+   "used_by": "Space › 층 배치 편집",
+   "functions": [
+    "parse_editor_apply"
+   ],
+   "modules": [
+    "services.space_layout_edit",
+    "app_pages.space_status"
+   ]
+  },
+  {
+   "id": "H13",
+   "section": "H. 가용설비 보기 · Space",
+   "route": "POST /space/floors/{동}/{층}/sheet-check",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Space › 호기 정보 창",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "H14",
+   "section": "H. 가용설비 보기 · Space",
+   "route": "GET /space/fab/editor",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Space › FAB 배치 편집",
+   "functions": [],
+   "modules": [
+    "app_pages.space_status"
+   ]
+  },
+  {
+   "id": "H15",
+   "section": "H. 가용설비 보기 · Space",
+   "route": "POST /space/fab/apply",
+   "kind": "쓰기(편집본)",
+   "long": "",
+   "used_by": "Space › FAB 배치 편집",
+   "functions": [
+    "parse_fab_editor_apply",
+    "require_fab_layout_fits",
+    "stage_fab_layout"
+   ],
+   "modules": [
+    "app_pages.space_status"
+   ]
+  },
+  {
+   "id": "H16",
+   "section": "H. 가용설비 보기 · Space",
+   "route": "POST /space/discard",
+   "kind": "쓰기(편집본)",
+   "long": "",
+   "used_by": "Space",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "H17",
+   "section": "H. 가용설비 보기 · Space",
+   "route": "GET /space/constants",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Space 편집기",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "I01",
+   "section": "I. 사내 DB · 등록 · 자동 갱신 · 일감 · 올리기",
+   "route": "사내 DB 목록 조회 POST /api/jobs/bdq-catalog",
+   "kind": "일감(읽기 — 사내 DB)",
+   "long": "**오래**(몇 분까지)",
+   "used_by": "시나리오 관리 › DB 등록",
+   "functions": [
+    "call_get_data"
+   ],
+   "modules": [
+    "io.bigdataquery_catalog",
+    "io.company_bigdataquery_adapter"
+   ]
+  },
+  {
+   "id": "I02",
+   "section": "I. 사내 DB · 등록 · 자동 갱신 · 일감 · 올리기",
+   "route": "POST /api/jobs/bdq-register",
+   "kind": "일감(쓰기 — 사내 DB + DuckDB)",
+   "long": "**오래**",
+   "used_by": "DB 등록",
+   "functions": [
+    "create_scenario"
+   ],
+   "modules": [
+    "scenario_registration"
+   ]
+  },
+  {
+   "id": "I03",
+   "section": "I. 사내 DB · 등록 · 자동 갱신 · 일감 · 올리기",
+   "route": "POST /api/jobs/source-csv-register",
+   "kind": "일감(쓰기)",
+   "long": "**오래**(200MB 올리기)",
+   "used_by": "DB 등록(CSV)",
+   "functions": [
+    "create_scenario"
+   ],
+   "modules": [
+    "components.source_csv_registration"
+   ]
+  },
+  {
+   "id": "I04",
+   "section": "I. 사내 DB · 등록 · 자동 갱신 · 일감 · 올리기",
+   "route": "GET /api/auto-update",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "시나리오 관리 › 자동 갱신",
+   "functions": [],
+   "modules": [
+    "services.auto_official_update"
+   ]
+  },
+  {
+   "id": "I05",
+   "section": "I. 사내 DB · 등록 · 자동 갱신 · 일감 · 올리기",
+   "route": "PUT /api/auto-update/settings",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "자동 갱신",
+   "functions": [
+    "replace_auto_official_update_settings",
+    "expected_version"
+   ],
+   "modules": []
+  },
+  {
+   "id": "I06",
+   "section": "I. 사내 DB · 등록 · 자동 갱신 · 일감 · 올리기",
+   "route": "POST /api/jobs/auto-update-run",
+   "kind": "일감(쓰기)",
+   "long": "**오래**",
+   "used_by": "자동 갱신",
+   "functions": [],
+   "modules": [
+    "auto_official_update_runner"
+   ]
+  },
+  {
+   "id": "I07",
+   "section": "I. 사내 DB · 등록 · 자동 갱신 · 일감 · 올리기",
+   "route": "POST /api/uploads",
+   "kind": "쓰기(임시 파일)",
+   "long": "크기에 따라",
+   "used_by": "DB 등록(CSV) · 가용설비 팝업 · Admin 부대공정",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "I08",
+   "section": "I. 사내 DB · 등록 · 자동 갱신 · 일감 · 올리기",
+   "route": "GET /api/jobs/{id}",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "일감을 쓰는 화면 전부",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "I09",
+   "section": "I. 사내 DB · 등록 · 자동 갱신 · 일감 · 올리기",
+   "route": "DELETE /api/jobs/{id}",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "일감을 쓰는 화면 전부",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "I10",
+   "section": "I. 사내 DB · 등록 · 자동 갱신 · 일감 · 올리기",
+   "route": "POST /api/jobs/extra-process-import",
+   "kind": "일감(읽기 — 바깥 저장소 → 받은 판 자리)",
+   "long": "오래일 수 — 바깥 저장소 `[확인 안 됨]`",
+   "used_by": "Admin › 부대공정",
+   "functions": [
+    "_import",
+    "fetch",
+    "stage_pack"
+   ],
+   "modules": [
+    "components.extra_process_admin",
+    "extra_process_intake"
+   ]
+  },
+  {
+   "id": "J01",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "GET /api/admin/source-quality",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Admin › 원천 품질",
+   "functions": [
+    "load_source_profile",
+    "load_source_row_count"
+   ],
+   "modules": []
+  },
+  {
+   "id": "J02",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "GET /api/admin/extra-process",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Admin › 부대공정",
+   "functions": [],
+   "modules": [
+    "components.extra_process_admin"
+   ]
+  },
+  {
+   "id": "J03",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "POST /api/admin/extra-process/apply",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "Admin › 부대공정",
+   "functions": [
+    "apply_extra_process",
+    "apply_editor_extra_process",
+    "gated"
+   ],
+   "modules": []
+  },
+  {
+   "id": "J04",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "POST /api/admin/extra-process/editor/ops",
+   "kind": "쓰기(편집본)",
+   "long": "",
+   "used_by": "Admin › 부대공정 편집기",
+   "functions": [],
+   "modules": [
+    "services.edit_grid"
+   ]
+  },
+  {
+   "id": "J05",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "POST /api/admin/extra-process/off",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "Admin › 부대공정",
+   "functions": [
+    "turn_off_extra_process"
+   ],
+   "modules": [
+    "persistence.repository"
+   ]
+  },
+  {
+   "id": "J06",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "POST /api/admin/extra-process/resume",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "Admin › 부대공정",
+   "functions": [
+    "resume_extra_process"
+   ],
+   "modules": []
+  },
+  {
+   "id": "J07",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "GET /api/admin/access-list",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Admin › 접속 명단",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "J08",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "PUT /api/admin/access-list",
+   "kind": "쓰기(S3 견준 뒤 쓰기)",
+   "long": "",
+   "used_by": "Admin › 접속 명단",
+   "functions": [
+    "save_changes",
+    "change_grades",
+    "remove_people"
+   ],
+   "modules": []
+  },
+  {
+   "id": "J09",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "GET /api/admin/audit",
+   "kind": "읽기(개발자)",
+   "long": "",
+   "used_by": "Admin › 접속 · 작업 기록",
+   "functions": [
+    "read"
+   ],
+   "modules": []
+  },
+  {
+   "id": "J10",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "GET /api/admin/notice",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Admin › 공지",
+   "functions": [
+    "current"
+   ],
+   "modules": []
+  },
+  {
+   "id": "J11",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "POST /api/admin/notice",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "Admin › 공지",
+   "functions": [
+    "send"
+   ],
+   "modules": [
+    "notice_board"
+   ]
+  },
+  {
+   "id": "J12",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "DELETE /api/admin/notice",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "Admin › 공지",
+   "functions": [
+    "withdraw"
+   ],
+   "modules": []
+  },
+  {
+   "id": "J13",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "GET /api/admin/start-check",
+   "kind": "읽기(개발자)",
+   "long": "",
+   "used_by": "Admin › 서버 시작 점검",
+   "functions": [],
+   "modules": [
+    "components.container_start_check"
+   ]
+  },
+  {
+   "id": "J14",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "GET /api/admin/bdq-login",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Admin › BDQ 자동 로그인",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "J15",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "PUT /api/admin/bdq-login",
+   "kind": "쓰기(비밀)",
+   "long": "",
+   "used_by": "Admin › BDQ",
+   "functions": [
+    "login_from_form"
+   ],
+   "modules": []
+  },
+  {
+   "id": "J16",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "DELETE /api/admin/bdq-login",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "Admin › BDQ",
+   "functions": [
+    "forget_login"
+   ],
+   "modules": []
+  },
+  {
+   "id": "J17",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "PUT /api/admin/bdq-login/token",
+   "kind": "쓰기(비밀)",
+   "long": "",
+   "used_by": "Admin › BDQ",
+   "functions": [
+    "install_token"
+   ],
+   "modules": [
+    "io.bdq_token"
+   ]
+  },
+  {
+   "id": "J18",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "GET /api/admin/sync",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Admin › DB 동기화",
+   "functions": [],
+   "modules": []
+  },
+  {
+   "id": "J19",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "POST /api/admin/sync/upload",
+   "kind": "쓰기(신호만)",
+   "long": "",
+   "used_by": "Admin › DB 동기화",
+   "functions": [
+    "request_now"
+   ],
+   "modules": [
+    "object_sync_worker"
+   ]
+  },
+  {
+   "id": "J20",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "GET /api/admin/sso",
+   "kind": "읽기(개발자)",
+   "long": "",
+   "used_by": "Admin › 통합인증 점검",
+   "functions": [],
+   "modules": [
+    "components.sso_status"
+   ]
+  },
+  {
+   "id": "J21",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "GET /api/admin/modules",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Admin › 모듈 상태",
+   "functions": [
+    "module_scan",
+    "last_failures"
+   ],
+   "modules": [
+    "module_failures"
+   ]
+  },
+  {
+   "id": "J22",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "POST /api/admin/extra-process/stage-revision",
+   "kind": "쓰기(편집본 — 받은 판 자리)",
+   "long": "",
+   "used_by": "Admin › 부대공정",
+   "functions": [
+    "_stage_revision"
+   ],
+   "modules": [
+    "components.extra_process_admin"
+   ]
+  },
+  {
+   "id": "J23",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "DELETE /api/admin/extra-process/staged",
+   "kind": "쓰기(편집본)",
+   "long": "",
+   "used_by": "Admin › 부대공정",
+   "functions": [
+    "_discard_staged"
+   ],
+   "modules": [
+    "components.extra_process_admin"
+   ]
+  },
+  {
+   "id": "J24",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "POST /api/admin/extra-process/rewrite",
+   "kind": "쓰기(바깥 저장소 + 판 이력 기록)",
+   "long": "",
+   "used_by": "Admin › 부대공정",
+   "functions": [
+    "_write_active",
+    "record_extra_process_write",
+    "needs_write"
+   ],
+   "modules": [
+    "components.extra_process_admin",
+    "persistence.repository",
+    "extra_process_intake"
+   ]
+  },
+  {
+   "id": "J25",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "GET /api/admin/extra-process/template.zip",
+   "kind": "파일",
+   "long": "",
+   "used_by": "Admin › 부대공정",
+   "functions": [
+    "_template_bytes",
+    "template_zip",
+    "pack_to_zip"
+   ],
+   "modules": [
+    "components.extra_process_admin",
+    "services.extra_process_pack"
+   ]
+  },
+  {
+   "id": "K01",
+   "section": "K. VOC · Capa Chatbot · 구현중",
+   "route": "GET /api/voc/posts",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "VOC",
+   "functions": [
+    "list_voc_posts",
+    "list_voc_replies"
+   ],
+   "modules": [
+    "persistence.repository"
+   ]
+  },
+  {
+   "id": "K02",
+   "section": "K. VOC · Capa Chatbot · 구현중",
+   "route": "POST /api/voc/posts",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "VOC",
+   "functions": [
+    "create_voc_post"
+   ],
+   "modules": []
+  },
+  {
+   "id": "K03",
+   "section": "K. VOC · Capa Chatbot · 구현중",
+   "route": "POST /api/voc/posts/{id}/replies",
+   "kind": "쓰기",
+   "long": "",
+   "used_by": "VOC",
+   "functions": [
+    "create_voc_reply"
+   ],
+   "modules": []
+  },
+  {
+   "id": "K04",
+   "section": "K. VOC · Capa Chatbot · 구현중",
+   "route": "PATCH /api/voc/posts/{id}",
+   "kind": "쓰기(개발자)",
+   "long": "",
+   "used_by": "VOC",
+   "functions": [
+    "set_voc_post_resolved"
+   ],
+   "modules": []
+  },
+  {
+   "id": "K05",
+   "section": "K. VOC · Capa Chatbot · 구현중",
+   "route": "DELETE /api/voc/posts/{id}",
+   "kind": "쓰기(개발자)",
+   "long": "",
+   "used_by": "VOC",
+   "functions": [
+    "remove_voc_post"
+   ],
+   "modules": []
+  },
+  {
+   "id": "K06",
+   "section": "K. VOC · Capa Chatbot · 구현중",
+   "route": "GET /api/chatbot/samples",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Capa Chatbot",
+   "functions": [
+    "build_sample_answers"
+   ],
+   "modules": [
+    "services.chatbot_samples"
+   ]
+  },
+  {
+   "id": "K07",
+   "section": "K. VOC · Capa Chatbot · 구현중",
+   "route": "GET /api/actuals/{metric}",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "효율 · UPEH · 수율 실적",
+   "functions": [],
+   "modules": [
+    "services.performance_actuals"
+   ]
+  },
+  {
+   "id": "K08",
+   "section": "K. VOC · Capa Chatbot · 구현중",
+   "route": "GET /api/dynamic-capa",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "Dynamic Capa",
+   "functions": [],
+   "modules": [
+    "services.dynamic_capacity"
+   ]
+  },
+  {
+   "id": "K09",
+   "section": "K. VOC · Capa Chatbot · 구현중",
+   "route": "GET /api/wip",
+   "kind": "읽기",
+   "long": "",
+   "used_by": "표준 대비 재공 현황",
+   "functions": [
+    "get_scenario_capacity_and_demand"
+   ],
+   "modules": [
+    "app_pages.wip_status"
+   ]
+  }
+ ]
+}
