@@ -6,7 +6,7 @@
  "href": "constraint_simulation",
  "source": "app_pages/constraint_simulation.py",
  "implementing": false,
- "counts": {"items": 107, "high": 5, "middle": 80, "low": 22, "with_checks": 97, "with_screen_checks": 92, "manual": 10, "checks": 360, "screen_checks": 304},
+ "counts": {"items": 108, "high": 4, "middle": 82, "low": 22, "with_checks": 97, "with_screen_checks": 92, "manual": 11, "checks": 360, "screen_checks": 304},
  "items": [
   {"id": "tests/test_constraint_simulation_holdings_page.py::test_a_broken_held_map_is_read_as_empty", "sentence": "정본 칸이 틀린 꼴이면 빈 것으로 본다 — 위젯 예외 없이 고름이 비어 선다.", "confidence": "중", "rules": [], "file_rules": [], "checks": [{"find": null, "expect": "manual"}]},
   {"id": "tests/test_constraint_simulation_holdings_page.py::test_a_first_cover_holding_back_no_unit_says_nothing_on_the_card", "sentence": "첫 증가에서 보유(CA-01)가 다 덮었지만 신규 CA-N0(11/21)은 1월 증가(12/25)가 34일 뒤라 B1 이 없어도 붙지 않았다 — 「보유로 덮여 붙지 않은 호기」 가 아니고, 까닭은 창 안 증가 없음이다.", "confidence": "중", "rules": [], "file_rules": [], "checks": [{"find": {"text": "개조 30일 안에 늘어날 전용이 없어"}, "expect": "equals"}]},
@@ -114,6 +114,7 @@
   {"id": "tests/test_page_tabs.py::test_screens_that_follow_the_shared_process_carry_a_funnel_mark", "sentence": "화면 탭 표지(2026-11-09 보드 C1 (라)) — 공용 공정 값이 있을 때 따라가는 화면(선언 한 곳 `shared_process.FOLLOWERS`)의 탭에만 선다. 아직 그리지 않은 화면은 청록(`miss` 거짓), 마지막으로 그린 선택지에 없는 공정이 있으면 주황이고 풍선이 그 공정을 풀어 쓴다. 하나 따라감 화면은 값이 하나일 때만 따른다.", "confidence": "상", "rules": [], "file_rules": ["UI-LAY-02", "UI-LAY-04", "UI-LAY-13", "UI-NAV-01", "UI-PRF-01", "UI-STA-02", "UI-STA-03"], "checks": [{"find": {"state": "data"}, "expect": "equals", "value": "first"}]},
   {"id": "tests/test_process_capa_detail_page.py::test_the_constraint_link_is_disabled_with_its_reason_without_equipment", "sentence": "설비 일정이 서지 않는 공정이면 링크는 자리를 지킨 채 꺼지고 풍선이 까닭을 말한다(D11).", "confidence": "중", "rules": [], "file_rules": [], "checks": [{"find": {"text": "설비 일정이 서야 엽니다 — 저장본 없음"}, "expect": "equals", "where": ["help"]}, {"find": {"text": "설비 일정이 서야 엽니다 — 설비 없음"}, "expect": "equals", "where": ["help"]}]},
   {"id": "tests/test_process_capa_detail_page.py::test_the_header_links_this_process_to_the_constraint_simulation", "sentence": "머리 「이 공정 제약 시뮬레이션」 — 주소 인자는 원본 공정명(+ 테마)뿐, 설비 일정이 서므로 켜져 있다.", "confidence": "중", "rules": [], "file_rules": [], "checks": [{"find": {"text": "이 공정 제약 시뮬레이션"}, "expect": "equals", "where": ["label"]}]},
-  {"id": "tests/test_web_constraint_simulation.py::test_conditions_match_the_page", "sentence": "(conditions match the page)", "confidence": "상", "rules": [], "file_rules": [], "checks": [{"find": null, "expect": "manual"}]}
+  {"id": "tests/test_web_constraint_simulation.py::test_conditions_match_the_page", "sentence": "(conditions match the page)", "confidence": "중", "rules": [], "file_rules": [], "checks": [{"find": null, "expect": "manual"}]},
+  {"id": "tests/test_web_constraint_simulation.py::test_stop_scenes_match_the_page", "sentence": "멈추는 갈래 — 지금 화면 시험과 같은 흉내(계산 칸 함수를 바꿈)를 두 길에 함께 건다. 새 서버도 그 이름을 부를 때 모듈에서 찾는다.", "confidence": "중", "rules": [], "file_rules": [], "checks": [{"find": null, "expect": "manual"}]}
  ]
 }

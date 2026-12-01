@@ -451,7 +451,14 @@ def compute(
     except BOOTSTRAP_ERRORS as exc:
         message = bootstrap_error_message(exc, labels=labels)
         stage = getattr(exc, "_capa_stage", "stopped")
-        period = ("selected", *selected) if stage == "threshold" else (stage, *selected)
+        # 조회기간 표지 — 판정 기준 앞에서 멈추면 고른 값, 유효 기간 뒤 오류면 「✓ 적용 · 유효
+        # 기간」, 데이터 없음 · 계산 멈춤은 그 표지(`static_capa_view.blocks` 와 같은 가름).
+        if stage == "threshold":
+            period: tuple[str, int, int] = ("selected", *selected)
+        elif stage == "applied":
+            period = ("applied", *getattr(exc, "_capa_effective", selected))
+        else:
+            period = (stage, *selected)
         session = _try_session(open_session)
         out[f"{VIEW}/conditions"] = _conditions(
             source,
@@ -468,11 +475,10 @@ def compute(
             "stopped": NO_PROCESS_MARK,
         }
         out[f"{VIEW}/error"] = _error_block(message)
-        notes = []
-        if session is not None:
-            notes.extend(_equipment_notes(session, legacy_trace_message))
         built.main_notes.append(_error_note(message, text="제약 시뮬레이션을 준비하지 못했습니다"))
-        built.alerts.extend(notes)
+        if session is not None:
+            # 멈춘 회차는 설비 줄만 선다(옛 배포 흔적 경고 `SB-19` 는 설비를 여는 뒤 갈래 몫).
+            built.alerts.append(_equipment_notes(session, legacy_trace_message)[1])
         return _finish(built)
 
     thresholds = page_inputs.thresholds
@@ -582,21 +588,17 @@ def _page_inputs(
     source: CalcSource, selected: tuple[int, int], database: str
 ) -> tuple[Any, tuple[int, int]]:
     """`page_bootstrap.process_page_inputs` 의 세션 없는 짝 — 같은 함수 · 같은 키 · 같은 차례."""
-    import pandas as pd
 
     from capa_simulation.page_bootstrap import (
         BOOTSTRAP_ERRORS,
         NO_DEMAND_MESSAGE,
         PageContext,
-        ProcessPageInputs,
     )
     from capa_simulation.persistence.cache import (
         load_global_route_load_exceptions,
         load_global_securement_threshold,
     )
-    from capa_simulation.scenario_state import scenario_month_table
     from capa_simulation.services import simulation_cache
-    from capa_simulation.services.display_order_scopes import PAGE_CALCULATION, TAB_SECUREMENT
     from capa_simulation.services.month_columns import month_label
     from capa_simulation.services.month_filter import available_month_range
 
@@ -629,42 +631,62 @@ def _page_inputs(
         error._capa_stage = "unavailable"  # type: ignore[attr-defined]
         raise error
     try:
-        capacity_cache_key = simulation_cache.scenario_cache_key(
-            context.reference_version,
-            active,
-            start,
-            end,
-            route_exceptions=context.route_exceptions.declaration,
+        return _page_inputs_after_period(
+            source, context, thresholds, references, (start, end), simulation_cache
         )
+    except BOOTSTRAP_ERRORS as exc:
+        # 유효 기간을 정한 뒤의 오류 — 조회기간 표지는 「✓ 적용 · 유효 기간」 이 남는다(계산이 멈춘
+        # 것이면 「계산 멈춤」).
+        if not hasattr(exc, "_capa_stage"):
+            exc._capa_stage = "applied"  # type: ignore[attr-defined]
+        exc._capa_effective = (start, end)  # type: ignore[attr-defined]
+        raise
+
+
+def _page_inputs_after_period(
+    source: CalcSource,
+    context: Any,
+    thresholds: Any,
+    references: dict[str, Any],
+    effective: tuple[int, int],
+    simulation_cache: Any,
+) -> tuple[Any, tuple[int, int]]:
+    """유효 기간 뒤 — 시나리오 키 → 확보율 → 달 · 공정 선택지(`process_page_inputs` 뒷부분)."""
+    import pandas as pd
+
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, ProcessPageInputs
+    from capa_simulation.scenario_state import scenario_month_table
+    from capa_simulation.services.display_order_scopes import PAGE_CALCULATION, TAB_SECUREMENT
+
+    start, end = effective
+    active = context.active_scenario
+    capacity_cache_key = simulation_cache.scenario_cache_key(
+        context.reference_version,
+        active,
+        start,
+        end,
+        route_exceptions=context.route_exceptions.declaration,
+    )
+    try:
+        securement_rate = simulation_cache.get_scenario_securement_rate(
+            capacity_cache_key,
+            _scenario_tables=active["tables"],
+            _reference_tables=references,
+            _available_equipment=scenario_month_table(active, "RQ_EQP_AVBL", start, end),
+        )
+    except BOOTSTRAP_ERRORS:
+        # 대당 Capa · 소요대수 계산이 멈춘 것이면 그 오류를 「계산 멈춤」 과 함께 먼저 낸다(지금
+        # `stop_calculation_on_error` — 글은 바꾸지 않고 표지만 「계산 멈춤」). 계산은 섰는데
+        # 확보율에서 난 오류면 그 오류 그대로다.
         try:
-            securement_rate = simulation_cache.get_scenario_securement_rate(
+            simulation_cache.check_scenario_capacity(
                 capacity_cache_key,
                 _scenario_tables=active["tables"],
                 _reference_tables=references,
-                _available_equipment=scenario_month_table(active, "RQ_EQP_AVBL", start, end),
             )
-        except BOOTSTRAP_ERRORS:
-            # 대당 Capa · 소요대수 계산이 멈춘 것이면 그 오류를 「계산 멈춤」 과 함께 먼저 낸다.
-            try:
-                simulation_cache.check_scenario_capacity(
-                    capacity_cache_key,
-                    _scenario_tables=active["tables"],
-                    _reference_tables=references,
-                )
-            except ValueError as stop:
-                from capa_simulation.page_bootstrap import calculation_stop_notice
-
-                notice = calculation_stop_notice(stop)
-                if notice is not None:
-                    raised = ValueError(notice.message)
-                    raised._capa_stage = "stopped"  # type: ignore[attr-defined]
-                    raise raised from stop
-                stop._capa_stage = "stopped"  # type: ignore[attr-defined]
-                raise
+        except ValueError as stop:
+            stop._capa_stage = "stopped"  # type: ignore[attr-defined]
             raise
-    except BOOTSTRAP_ERRORS as exc:
-        if not hasattr(exc, "_capa_stage"):
-            exc._capa_stage = "applied"  # type: ignore[attr-defined]
         raise
     months = tuple(
         sorted(

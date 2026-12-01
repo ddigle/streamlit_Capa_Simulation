@@ -210,7 +210,8 @@ export default function ConstraintSimulation() {
   const meta = data?.meta.resolved
 
   useEffect(() => {
-    if (!data) return
+    // 앞 조건의 응답(조건을 바꾸는 동안 두는 자리 채움)으로는 아무것도 고치지 않는다 — 지금 질의의 답만 읽는다.
+    if (!data || view.isPlaceholderData) return
     const shell = block<ShellConditions>(data, 'conditions')
     // 공정 줄은 이 화면이 고르기로 그린다(ProcessRow) — 껍데기 패널 줄은 아직 누를 수 없다.
     if (shell) {
@@ -220,9 +221,15 @@ export default function ConstraintSimulation() {
     const notes = block<{ items: AlertNote[] }>(data, 'alerts')?.items ?? []
     alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
     if (meta?.process && meta.process !== lastProcess) setLastProcess(meta.process)
-    // 누른 달이 보이는 달 밖으로 나가면 걷는다 — 다시 영향 시작 달을 따른다.
-    if (conditions.month !== undefined && meta && !meta.month_picked) setConditions(settleMonth(conditions, false))
-  }, [data, meta, lastProcess, setLastProcess, conditions, setConditions])
+    if (!meta) return
+    // 보낸 공정 · 제품이 선택지에 없어 서버가 기본값을 골랐으면 그 값을 적는다(지금 prune_choice — 되쓰기).
+    // 누른 달이 보이는 달 밖으로 나가면 걷는다 — 다시 영향 시작 달을 따른다(settle_selected_month).
+    let next = conditions
+    if (next.process !== undefined && meta.process !== next.process) next = applyPatch(next, { process: meta.process ?? undefined })
+    if (next.product !== undefined && meta.product !== next.product) next = applyPatch(next, { product: meta.product ?? undefined })
+    if (next.month !== undefined && !meta.month_picked) next = settleMonth(next, false)
+    if (next !== conditions) setConditions(next)
+  }, [data, view.isPlaceholderData, meta, lastProcess, setLastProcess, conditions, setConditions])
 
   const card = block<Card>(data, 'card')
   const update = (patch: Patch) => setConditions(applyPatch(conditions, patch))
@@ -342,7 +349,7 @@ function ConditionCard(props: {
     <ProcessRow
       meta={meta}
       row={props.processRow}
-      onChange={(value) => update({ process: value, product: undefined, month: undefined })}
+      onChange={(value) => update({ process: value })}
     />
     <SidebarCard screen={SCREEN} name={CARD} label={card.label} icon={card.icon}>
       {card.stopped ? <Caption text={card.stopped} /> : null}
@@ -367,7 +374,7 @@ function ConditionCard(props: {
             options={card.product.options.map((value) => ({ value, text: value }))}
             value={card.product.value}
             disabled={card.product.disabled}
-            onChange={(value) => update({ product: value, month: undefined })}
+            onChange={(value) => update({ product: value })}
           />
           {card.product_mark ? <Caption text={card.product_mark} /> : null}
         </>

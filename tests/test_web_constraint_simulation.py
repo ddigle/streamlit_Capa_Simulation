@@ -185,9 +185,81 @@ def sample() -> tuple[Path, Path]:
     return Path(sim), Path(eq)
 
 
-@pytest.mark.parametrize("case", list(CASES))
-def test_conditions_match_the_page(
-    case: str, sample: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def _broken(message: str) -> Any:
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise ValueError(message)
+
+    return broken
+
+
+def _patch_entry(monkeypatch: pytest.MonkeyPatch) -> None:
+    from capa_simulation.services import simulation_cache
+
+    monkeypatch.setattr(
+        simulation_cache, "get_scenario_securement_rate", _broken("시험용 진입 오류")
+    )
+
+
+def _patch_stopped(monkeypatch: pytest.MonkeyPatch) -> None:
+    from capa_simulation.services import simulation_cache
+
+    _patch_entry(monkeypatch)
+    monkeypatch.setattr(simulation_cache, "check_scenario_capacity", _broken("시험용 계산 멈춤"))
+
+
+def _patch_product(monkeypatch: pytest.MonkeyPatch) -> None:
+    from capa_simulation.services import simulation_cache
+
+    monkeypatch.setattr(
+        simulation_cache,
+        "get_process_product_demand",
+        _broken("시험 — 제품별 소요 표를 만들지 못했습니다"),
+    )
+
+
+def _patch_sum(monkeypatch: pytest.MonkeyPatch) -> None:
+    from capa_simulation.services import simulation_cache
+
+    original = simulation_cache.get_process_product_demand
+
+    def tampered(*args: Any, **kwargs: Any) -> Any:
+        table = original(*args, **kwargs).copy()
+        month = next(column for column in table.columns if str(column).isdigit())
+        table.loc[table.index[0], month] = float(table.loc[table.index[0], month]) + 1.0
+        return table
+
+    monkeypatch.setattr(simulation_cache, "get_process_product_demand", tampered)
+
+
+def _patch_timeline(monkeypatch: pytest.MonkeyPatch) -> None:
+    from capa_simulation.services import simulation_cache
+
+    monkeypatch.setattr(
+        simulation_cache, "build_process_equipment_timeline", _broken("설비 마스터 계약 위반(시험)")
+    )
+
+
+SCENES: dict[str, tuple[Any, dict[str, Any], dict[str, Any]]] = {
+    # (흉내, 지금 화면 세션 칸, 새 서버 질의) — 지금 화면 시험이 쓰는 흉내와 같은 자리를 바꾼다.
+    "진입 오류(확보율 단계 — 적용 표지 남음)": (_patch_entry, {}, {}),
+    "계산 멈춤(대당 Capa · 소요대수)": (_patch_stopped, {}, {}),
+    "제품별 소요 오류": (_patch_product, {}, {}),
+    "계산 오류(제품별 소요 합 어긋남)": (_patch_sum, {}, {}),
+    "설비 일정 계산 오류(신규 켬)": (
+        _patch_timeline,
+        {"constraint_sim_new_units": True},
+        {"new_units": "1"},
+    ),
+}
+
+
+def _compare(
+    state: dict[str, Any],
+    query: dict[str, Any],
+    sample: tuple[Path, Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    patch: Any = None,
 ) -> None:
     import fp_api
     import fp_core
@@ -211,7 +283,8 @@ def test_conditions_match_the_page(
     calc_entry.forget_rechecks()
     capture.stub_unregistered_components(monkeypatch)
     capture.install_recorders(monkeypatch)
-    state, query = CASES[case]
+    if patch is not None:
+        patch(monkeypatch)
     registry = fp_registry.load()
     specs = registry.screen(view.VIEW).blocks
     restore = fp_today.freeze(TODAY)
@@ -248,10 +321,22 @@ def test_conditions_match_the_page(
         {**head, "blocks": right},
         show_values=True,
     )
-    if findings and os.environ.get("CS_DEBUG"):
-        import json
-
-        for key in sorted(right):
-            print(key, json.dumps(left[key].get("values"), ensure_ascii=False))
-            print(key, json.dumps(right[key].get("values"), ensure_ascii=False))
     assert not [item.line() for item in findings], [item.line() for item in findings]
+
+
+@pytest.mark.parametrize("case", list(CASES))
+def test_conditions_match_the_page(
+    case: str, sample: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state, query = CASES[case]
+    _compare(state, query, sample, tmp_path, monkeypatch)
+
+
+@pytest.mark.parametrize("scene", list(SCENES))
+def test_stop_scenes_match_the_page(
+    scene: str, sample: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """멈추는 갈래 — 지금 화면 시험과 같은 흉내(계산 칸 함수를 바꿈)를 두 길에 함께 건다. 새 서버도
+    그 이름을 부를 때 모듈에서 찾는다."""
+    patch, state, query = SCENES[scene]
+    _compare(state, query, sample, tmp_path, monkeypatch, patch)
