@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import importlib
 import inspect
 import json
@@ -267,7 +268,17 @@ def _text_style(payload: Any) -> list[list[str]] | None:
     return [icons, [f"{color}-badge"] if color else []]
 
 
+def file_payload(spec: fp_registry.BlockSpec, payload: Any) -> fp_core.Block:
+    """파일 덩이 `{file_name, base64}` — 내려받기 바이트를 지금 앱 `download` 와 같은 규칙으로."""
+    if not isinstance(payload, Mapping) or not isinstance(payload.get("base64"), str):
+        raise ContractError(f"{spec.id}: 파일 자료에 base64 가 없다")
+    data = base64.b64decode(payload["base64"])
+    return fp_core.file_block(str(payload.get("file_name") or ""), data)
+
+
 def block_from_payload(spec: fp_registry.BlockSpec, payload: Any, *, keep: bool) -> fp_core.Block:
+    if spec.kind in ("csv", "xlsx", "zip", "file"):
+        return file_payload(spec, payload)
     if spec.kind == "table":
         if not isinstance(payload, Mapping):
             raise ContractError(f"{spec.id}: 표 자료가 객체가 아니다")

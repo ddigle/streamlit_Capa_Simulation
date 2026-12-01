@@ -26,7 +26,8 @@
    "text": "{items: [글, …][, icon, badge: {text, color}]} 또는 글 하나 — icon · badge.color 는 지금 앱 마크다운의 :material/…: · :<색>-badge[…] 와 같은 꼴로 style 해시에 든다(꼴 경고)",
    "items": "{items: [글 또는 [글, …], …]}",
    "alerts": "{items: [{code, kind, level, active, short(또는 text), full, scope_label, tab, tables, fp, scope}]} — 그 화면이 이번 조건에서 내는 상태 · 사건 알림 전부(조건이 없어 active=false 인 상태 알림도). 덩이는 알림이 없어도 둔다(빈 목록)",
-   "figure": "plotly.io.to_json 그대로(글이나 사전)"
+   "figure": "plotly.io.to_json 그대로(글이나 사전)",
+  "file": "{file_name, base64} — 내려받기 바이트 그대로(갈래 csv · xlsx · zip · file — fp_core.file_block)"
   },
   "absent": "그 덩이가 이번 조건에 서지 않으면(빈 결과 상자의 표 등) blocks 에 키를 두지 않는다",
   "path": "등록표 api.path 가 있으면 view_path 꼴 밖의 그 경로를 부른다 — 껍데기 덩이: 메뉴 /api/v1/shell/manifest(덩이 이름 shell/menu) · 껍데기 알림 /api/v1/shell/status(shell/alerts). 응답 봉투는 같다",
@@ -945,7 +946,163 @@
    "path": "app_pages/required_shortening.py",
    "title": "필요 단축 일정",
    "tabs": [],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "required_shortening/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header)",
+     "api": {
+      "view": "required-shortening",
+      "block": "required_shortening/title"
+     },
+     "today": "free"
+    },
+    {
+     "id": "required_shortening/alerts",
+     "kind": "alerts",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "equipment_scenario_status(SB-19 · SB-20) · required_shortening_panel._report_unmatched(RS-02 · RS-07) · _report_status_alerts(RS-03 ~ RS-05 · RS-08) ← shortening_source.load_official_shortening",
+     "api": {
+      "view": "required-shortening",
+      "block": "required_shortening/alerts"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "required_shortening/conditions",
+     "kind": "items",
+     "apptest": {
+      "source": "conditions"
+     },
+     "producer": "sidebar_status 조회 조건 패널(시나리오 · 조회기간 「선택」 · 설비 시나리오 · 목표 확보율 줄)",
+     "owner": "shell",
+     "api": {
+      "view": "required-shortening",
+      "block": "required_shortening/conditions"
+     },
+     "today": "free"
+    },
+    {
+     "id": "required_shortening/card.conditions",
+     "kind": "items",
+     "apptest": {
+      "source": "card",
+      "label": "필요 단축 일정 조건"
+     },
+     "producer": "required_shortening_panel 조건 카드(공용 설정 표지 · 고를 수 없는 공용 설정 공정 · UPEH 가정 묶음 표지)",
+     "api": {
+      "view": "required-shortening",
+      "block": "required_shortening/card.conditions"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "required_shortening/board.table",
+     "kind": "table",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0
+     },
+     "producer": "services.shortening_watch.process_board → board_order(표시순서) → shortening_board._board_view",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "공정"
+      ],
+      "index": "hidden",
+      "display": true
+     },
+     "api": {
+      "view": "required-shortening",
+      "block": "required_shortening/board.table"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "required_shortening/board.imminent",
+     "kind": "table",
+     "apptest": {
+      "source": "dataframe",
+      "order": 1
+     },
+     "producer": "services.shortening_watch.imminent_units(30일) → 공정 표시명 · 목표 Qual 글",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "호기"
+      ],
+      "index": "hidden",
+      "display": true
+     },
+     "api": {
+      "view": "required-shortening",
+      "block": "required_shortening/board.imminent"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "required_shortening/download.units_csv",
+     "kind": "csv",
+     "apptest": {
+      "source": "download",
+      "key": "equipment_shortening_units_csv"
+     },
+     "producer": "simulation_cache.shortening_csvs(고른 목표 · 범위 공정 · 달) — 호기별 단축 일정 CSV",
+     "api": {
+      "path": "/api/v1/views/required-shortening/files",
+      "block": "required_shortening/download.units_csv"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "required_shortening/download.all_levels_csv",
+     "kind": "csv",
+     "apptest": {
+      "source": "download",
+      "key": "equipment_shortening_units_all_levels_csv"
+     },
+     "producer": "simulation_cache.shortening_csvs — 다섯 목표 호기별 CSV",
+     "api": {
+      "path": "/api/v1/views/required-shortening/files",
+      "block": "required_shortening/download.all_levels_csv"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "required_shortening/download.months_csv",
+     "kind": "csv",
+     "apptest": {
+      "source": "download",
+      "key": "equipment_shortening_months_csv"
+     },
+     "producer": "simulation_cache.shortening_csvs — 공정 · 월 CSV",
+     "api": {
+      "path": "/api/v1/views/required-shortening/files",
+      "block": "required_shortening/download.months_csv"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "required_shortening/download.report_xlsx",
+     "kind": "xlsx",
+     "apptest": {
+      "source": "download",
+      "key": "equipment_shortening_report_xlsx"
+     },
+     "producer": "components.shortening_report_workbook(누적 진척 기록 · 넣기 스냅숏 · 받은 날)",
+     "api": {
+      "path": "/api/v1/views/required-shortening/files",
+      "block": "required_shortening/download.report_xlsx"
+     },
+     "today": "depends"
+    }
+   ]
   },
   {
    "id": "constraint_simulation",

@@ -1,0 +1,496 @@
+# Purpose: 새 서버 필요 단축 일정 창구 — 보일 글이 패널과 같고 쓰기가 보인 계획만 얼리는지 본다.
+
+"""필요 단축 일정 창구(`api/shortening_view.py` · `api/shortening_writes.py`).
+
+- **보일 글 묶기** — 창구는 카드 · KPI · LOB · 호기 줄을 HTML 이 아니라 구조 값으로 내린다(결정 4 ·
+  나중 물음 L29). 그 글 규칙은 패널 마크업 함수(`required_shortening_panel._kpi_markup` ·
+  `_lob_markup` · `_card_markup` · `_card_table` · `_units_markup`)와 한 벌이라, 같은 재료로 두 쪽을
+  지어 보이는 글(태그를 걷은 글)이 같은지 본다 — 지문 대조의 AppTest 쪽에는 `st.html` 을 읽는 자리가
+  없어 이 시험이 그 몫을 맡는다.
+- **보인 계획 = 얼린 계획** — 화면을 그린 뒤 남의 Cut-off 저장이 끼면 그 화면의 지문으로 보낸
+  기준선 · 「이번 주 값 넣기」 는 409 로 거절되고 아무것도 쓰이지 않는다. 새 지문으로 보내면 서버가
+  다시 세운 계획을 얼리고, 얼린 호기 표는 그 계획 그대로다.
+- 누적 기록 · 최종 목표의 겹친 저장 대조 · 등급 벽(403)과 첫 화면 심기(공용 조회 조건)도 본다.
+
+DB 는 빈 시뮬레이션 저장소(첫 계산 요청이 내장 합성 시드를 세운다)와 합성 데모 fleet 을 저장본
+하나로 세운 설비 DB(모든 공정 Cut-off 10일)다. 시드 공정 이름(`DEMO_*`)에 맞게 fleet 공정 셋을 바꿔
+맞댄 공정을 세우고, 업무 「오늘」 은 질의(`today` — 시험 판 스위치 `CAPA_WEB_TODAY_QUERY`)로 시드
+기간 안의 날에 못박는다(벽시계에 기대지 않게). 이 표본은 모자란 달이 서지 않아, 호기 줄 · 부족 칸은
+합성 행으로 따로 묶는다.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from datetime import date
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+import pandas as pd
+import pytest
+from asgi_driver import http
+
+from capa_simulation import settings
+from capa_simulation.api import calc_entry, shortening_view
+from capa_simulation.api.host import create_host
+from capa_simulation.persistence.equipment_cache import clear_equipment_repository
+from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
+from capa_simulation.services.equipment_samples import (
+    sample_downtime_schedule,
+    sample_equipment_baseline,
+    sample_equipment_master,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import fp_core  # noqa: E402
+
+VIEW = "/api/v1/views/required-shortening"
+TODAY = date(2026, 3, 2)
+DAY = f"today={TODAY.isoformat()}"
+# 내장 합성 시드의 공정 이름에 맞춘 합성 fleet 공정(값은 모두 합성).
+SEED_NAMES = {
+    "Die Attach": "DEMO_Chip_Attach",
+    "Final Test": "DEMO_Final_Test",
+    "Burn-In": "DEMO_Wafer_Inspect",
+}
+
+
+def _cutoff(days: float, processes: list[str]) -> pd.DataFrame:
+    return pd.DataFrame(
+        {"공정": processes, "Cutoff일수": [days] * len(processes), "비고": [None] * len(processes)}
+    )
+
+
+def _master() -> pd.DataFrame:
+    master = sample_equipment_master(anchor_date=TODAY)
+    master["공정소분류"] = master["공정소분류"].map(lambda name: SEED_NAMES.get(name, name))
+    return master
+
+
+@pytest.fixture
+def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    monkeypatch.setenv(shortening_view.TODAY_QUERY_ENV, "1")
+    folder = tmp_path / "db"
+    folder.mkdir()
+    get_scenario_repository(str((folder / "capa_simulation.duckdb").resolve()))
+    repository = DuckDBEquipmentRepository(folder / "equipment_availability.duckdb")
+    repository.initialize()
+    master = _master()
+    repository.save_snapshot(
+        sample_equipment_baseline(), master, sample_downtime_schedule(anchor_date=TODAY)
+    )
+    repository.save_process_cutoff(_cutoff(10.0, sorted(set(master["공정소분류"]))))
+    clear_equipment_repository()
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    calc_entry.forget_rechecks()
+    app = create_host(tmp_path / "www", data_dir=folder)
+    yield app
+    settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+    calc_entry.forget_rechecks()
+    clear_equipment_repository()
+
+
+def _get(app: Any, target: str) -> tuple[int, dict[str, Any]]:
+    response = http(app, "GET", target)
+    return response.status, json.loads(response.body)
+
+
+def _send(app: Any, method: str, target: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    response = http(
+        app,
+        method,
+        target,
+        headers={"content-type": "application/json"},
+        body=json.dumps(body).encode("utf-8"),
+    )
+    return response.status, json.loads(response.body)
+
+
+def _blocks(app: Any, query: str = "") -> dict[str, Any]:
+    status, body = _get(app, f"{VIEW}?{DAY}{'&' + query if query else ''}")
+    assert status == 200, body
+    return dict(body["data"]["blocks"])
+
+
+def _equipment() -> DuckDBEquipmentRepository:
+    return DuckDBEquipmentRepository(settings.EQUIPMENT_DUCKDB_PATH)
+
+
+# --------------------------------------------------------------------------- 보일 글
+def _text(*parts: object) -> str:
+    return fp_core.visible_text(" ".join(str(part) for part in parts if part not in (None, "")))
+
+
+def _grid_text(months: list[str], first: str, rows: list[dict[str, Any]]) -> list[str]:
+    words: list[str] = [first, *months]
+    for row in rows:
+        words.append(row["label"])
+        for cell in row["cells"]:
+            if cell is None:
+                words.append("—")
+            elif "chip" in cell and "num" not in cell:
+                words.append("—" if cell["chip"] is None else cell["chip"]["text"])
+                words.append(cell.get("name") or "")
+            else:
+                words.append(cell.get("num") or "")
+                words.extend(cell.get("subs") or [])
+    return words
+
+
+def _card_text(card: dict[str, Any]) -> str:
+    words: list[str] = [card["name"], card["cutoff"], card["badge"]["text"]]
+    if card["highlight"]:
+        words.append(card["highlight"])
+    words.extend(_grid_text(card["months"], "", card["rows"]))
+    units = card["units"]
+    if units["empty"]:
+        words.append(units["empty"])
+    else:
+        words.extend(label["text"] for label in units["axis"])
+        for row in units["rows"]:
+            dates = " → ".join(f"{word} {day}" for word, day in row["dates"])
+            words.extend([row["name"], dates, row["result"]])
+    return _text(*words)
+
+
+@pytest.mark.parametrize("basis", ["Static", "설비 마스터"])
+def test_the_drawn_values_say_what_the_panel_markup_says(host: Any, basis: str) -> None:
+    from capa_simulation.components import required_shortening_panel as panel
+    from capa_simulation.services.shortening_watch import unit_managers
+
+    first = _blocks(host)["required_shortening/card.values"]
+    every = json.dumps([item["value"] for item in first["processes"]])
+    assert json.loads(every), "합성 표본에 맞댄 공정이 없다"
+    # 목표 130% — 합성 시드에서 모자란 달 · 당길 호기 · 신규 호기가 서는 목표다.
+    asked = {"processes": every, "level": "130", "basis": basis}
+    blocks = _blocks(host, "&".join(f"{name}={quote(value)}" for name, value in asked.items()))
+    opened = shortening_view.open_view({"today": TODAY.isoformat(), **asked})
+    assert opened.plan is not None and opened.plan.processes
+    level_plan = opened.plan.at(opened.level)
+    scope = opened.scope
+    short = panel._short_processes(level_plan)
+    kpi = fp_core.visible_text(panel._kpi_markup(level_plan, scope, short))
+    drawn = blocks["required_shortening/kpis"]["items"]
+    assert _text(*[f"{item['label']} {item['value']}" for item in drawn]) == kpi
+
+    thresholds = shortening_view._thresholds_of(opened)
+    lob = blocks["required_shortening/lob"]
+    markup = panel._lob_markup(
+        list(opened.months),
+        shortening_view._lob_rows(opened),
+        level_plan,
+        scope,
+        thresholds,
+        opened.labels,
+    )
+    assert _text(lob["title"], *_grid_text(lob["months"], "월", lob["rows"]), lob["error"]) == (
+        fp_core.visible_text(markup)
+    )
+
+    cards = blocks["required_shortening/cards"]["items"]
+    assert cards, "카드가 하나도 없다"
+    managers = unit_managers(opened.plan.unit_master)
+    others = panel.other_basis_dates(opened.plan)
+    for card in cards:
+        expected = panel._card_markup(
+            card["process"],
+            opened.labels.label(card["process"]),
+            opened.plan.cutoff_days.get(card["process"], 0),
+            level_plan,
+            list(opened.months),
+            opened.level,
+            thresholds,
+            opened.plan.today,
+            managers=managers,
+            other_dates=others,
+            basis=opened.plan.basis,
+        )
+        assert _card_text(card) == fp_core.visible_text(expected), card["process"]
+    titles = {
+        row["title"] for card in cards for row in card["units"]["rows"] if card["units"]["rows"]
+    }
+    assert all(title.split(" · ")[0] for title in titles)
+
+
+def _units_frame() -> pd.DataFrame:
+    """호기 줄 갈래 셋(당김 · 신규 추가N · Static 남는 호기)과 해를 넘는 날 · 모듈 · 빈 해소 월."""
+    rows = [
+        ("P", "DEMO-UNIT-001", "단축", date(2026, 6, 20), date(2026, 4, 2), 79, 1.5, "26.04", 1),
+        (
+            "P",
+            "DEMO-UNIT-LONG-NAME-0002",
+            "단축",
+            date(2027, 2, 3),
+            date(2026, 11, 30),
+            65,
+            2.0,
+            "",
+            2,
+        ),
+        ("P", "추가1", "신규", None, date(2026, 9, 15), None, 1.0, "26.09", 1),
+        ("P", "DEMO-UNIT-003", "단축", None, date(2026, 7, 1), None, 1.0, "26.07", 1),
+    ]
+    frame = pd.DataFrame(
+        rows,
+        columns=[
+            "공정",
+            "호기",
+            "구분",
+            "기존 Qual",
+            "목표 Qual",
+            "단축일수",
+            "늘어난 환산대수",
+            "해소 기여 월",
+            "모듈 수",
+        ],
+    )
+    frame["단축일수"] = frame["단축일수"].astype("Int64")
+    return frame
+
+
+@pytest.mark.parametrize("basis", ["Static", "설비 마스터"])
+def test_unit_rows_say_what_the_panel_unit_markup_says(basis: str) -> None:
+    from capa_simulation.components import required_shortening_panel as panel
+
+    months = [202603 + offset for offset in range(10)]
+    today = date(2026, 3, 2)
+    managers = {"DEMO-UNIT-001": "DEMO 담당 A"}
+    others = {"DEMO-UNIT-001": date(2026, 8, 1), "DEMO-UNIT-003": date(2028, 1, 1)}
+    units = _units_frame()
+    drawn = shortening_view.unit_rows(
+        units, months, today=today, short=True, managers=managers, other_dates=others, basis=basis
+    )
+    words = [label["text"] for label in drawn["axis"]]
+    for row in drawn["rows"]:
+        words.extend([row["name"], " → ".join(f"{w} {d}" for w, d in row["dates"]), row["result"]])
+    markup = panel._units_markup(
+        units, months, today=today, short=True, managers=managers, other_dates=others, basis=basis
+    )
+    assert _text(*words) == fp_core.visible_text(markup)
+    titles = [row["title"] for row in drawn["rows"]]
+    import html as html_lib
+    import re
+
+    assert titles == [
+        html_lib.unescape(found)
+        for found in re.findall(r'class="shk-unit" title="([^"]*)"', markup)
+    ]
+    kinds = [row["kind"] for row in drawn["rows"]]
+    assert kinds == ["cut", "cut", "new", "spare"]
+    assert (
+        drawn["rows"][0]["marks"]["other"] is not None and "other" not in drawn["rows"][3]["marks"]
+    )
+    empty = shortening_view.unit_rows(
+        units.iloc[0:0], months, today=today, short=True, managers={}, other_dates={}, basis=basis
+    )
+    assert empty["empty"] == fp_core.visible_text(
+        panel._units_markup(units.iloc[0:0], months, today=today, short=True)
+    )
+
+
+def test_card_cells_say_what_the_panel_card_table_says() -> None:
+    from capa_simulation.components import required_shortening_panel as panel
+    from capa_simulation.services.required_shortening import STATUS_EXPIRED, STATUS_SHORTENED
+    from capa_simulation.services.securement_threshold import SecurementThresholds
+
+    months = [202603, 202604, 202605, 202606]
+    by_month = {
+        202603: {
+            "가용대수": 3.0,
+            "단축후가용대수": 3.0,
+            "소요대수": 2.5,
+            "확보율": 1.2,
+            "과부족": 0.25,
+            "단축후과부족": 0.25,
+            "상태": "충족",
+        },
+        202604: {
+            "가용대수": 2.0,
+            "단축후가용대수": 3.5,
+            "소요대수": 3.1,
+            "확보율": 0.645,
+            "과부족": -1.41,
+            "단축후과부족": 0.09,
+            "상태": STATUS_SHORTENED,
+        },
+        202605: {
+            "가용대수": 2.0,
+            "단축후가용대수": 2.0,
+            "소요대수": 3.3,
+            "확보율": float("nan"),
+            "과부족": -1.63,
+            "단축후과부족": -1.63,
+            "상태": STATUS_EXPIRED,
+        },
+    }
+    thresholds = SecurementThresholds(1.1, 1.0)
+    rows = shortening_view.card_table(by_month, months, 1.1, thresholds)
+    words = _grid_text(["26.03", "26.04", "26.05", "26.06"], "", rows)
+    markup = panel._card_table(by_month, months, 1.1, thresholds)
+    assert _text(*words) == fp_core.visible_text(markup)
+
+
+def test_the_first_view_seeds_the_shared_profile_and_query_values_win(host: Any) -> None:
+    first = _blocks(host)
+    values = first["required_shortening/card.values"]
+    options = [item["value"] for item in values["monthOptions"]]
+    ordered = [item["value"] for item in values["processes"]]
+    chosen = ordered[:2]
+    repository = _equipment()
+    repository.save_shortening_filter_months(options[1], options[3], source="test")
+    repository.save_shortening_filter_processes(chosen, visible=ordered, source="test")
+    from capa_simulation.persistence.equipment_cache import clear_shortening_filter_cache
+
+    clear_shortening_filter_cache()
+    seeded = _blocks(host)["required_shortening/card.values"]
+    assert (seeded["start"], seeded["end"]) == (options[1], options[3])
+    assert seeded["selected"] == chosen
+    asked = _blocks(
+        host,
+        f"start={options[0]}&end={options[2]}&processes=%5B%5D&level=120&basis="
+        + quote("설비 마스터"),
+    )
+    values = asked["required_shortening/card.values"]
+    assert (values["start"], values["end"], values["selected"]) == (options[0], options[2], [])
+    assert values["basis"] == "설비 마스터"
+    assert asked["required_shortening/level"]["text"] == "120%"
+    status, body = _get(host, f"{VIEW}?{DAY}&level=400")
+    assert status == 422 and "300%" in body["message"]
+
+
+def test_a_baseline_freezes_the_plan_it_was_shown_and_refuses_a_changed_one(host: Any) -> None:
+    from capa_simulation.persistence.equipment_cache import load_shortening_baselines
+
+    token = _blocks(host)["required_shortening/save"]["token"]
+    assert token == _blocks(host)["required_shortening/save"]["token"], "지문이 같은 입력에 흔들림"
+    database = str(settings.EQUIPMENT_DUCKDB_PATH.resolve())
+    # 화면을 그린 뒤 남이 Cut-off 를 고쳤다 — 그 화면의 지문으로는 얼리지 않는다.
+    _equipment().save_process_cutoff(_cutoff(20.0, sorted(set(_master()["공정소분류"]))))
+    clear_equipment_repository()
+    status, body = _send(
+        host, "POST", f"/api/v1/shortening/baselines?{DAY}", {"name": "A", "token": token}
+    )
+    assert status == 409 and body["error"] == "plan_changed"
+    assert body["alerts"][0]["code"] == "FL-03"
+    assert load_shortening_baselines(database) == ()
+    fresh = _blocks(host)["required_shortening/save"]["token"]
+    assert fresh != token
+    status, body = _send(
+        host,
+        "POST",
+        f"/api/v1/shortening/baselines?{DAY}",
+        {"name": "A", "savedBy": "DEMO", "token": fresh},
+    )
+    assert status == 200 and body["data"]["result"] == "saved", body
+    assert body["alerts"][0]["code"] == "FL-01"
+    listed = load_shortening_baselines(database)
+    assert [summary.name for summary in listed] == ["A"]
+    from capa_simulation.persistence.equipment_cache import load_shortening_baseline
+
+    saved = load_shortening_baseline(database, listed[0].baseline_id)
+    opened = shortening_view.open_view({"today": TODAY.isoformat()})
+    for level in (0.9, 1.0, 1.1, 1.2, 1.3):
+        frozen = saved.units_at(level)
+        planned = opened.plan.at(level).units
+        assert sorted(frozen["호기"].astype(str)) == sorted(planned["호기"].astype(str)), level
+    status, body = _send(
+        host, "POST", f"/api/v1/shortening/baselines?{DAY}", {"name": "A", "token": fresh}
+    )
+    assert status == 409 and body["error"] == "name_taken"
+    baseline_id = listed[0].baseline_id
+    status, body = _send(
+        host, "DELETE", f"/api/v1/shortening/baselines/{baseline_id}", {}
+    )  # 확인 없음
+    assert status == 422 and body["error"] == "confirm"
+    status, body = _send(
+        host, "DELETE", f"/api/v1/shortening/baselines/{baseline_id}", {"confirm": True}
+    )
+    assert status == 200 and body["data"]["result"] == "deleted"
+    assert load_shortening_baselines(database) == ()
+
+
+def test_records_and_the_goal_check_what_was_seen(host: Any) -> None:
+    from capa_simulation.persistence.equipment_cache import (
+        load_shortening_progress_log,
+        load_shortening_progress_snapshots,
+    )
+
+    cumulative = _blocks(host)["required_shortening/cumulative"]
+    week, fill = cumulative["thisWeek"], cumulative["fill"]
+    assert not fill["locked"] and fill["token"], fill
+    target = f"/api/v1/shortening/cumulative/weeks/{week}?{DAY}"
+    status, body = _send(host, "PUT", target, {"days": 5, "expectedDays": None, "fill": "stale"})
+    assert status == 409 and body["error"] == "plan_changed"
+    status, body = _send(
+        host, "PUT", target, {"days": fill["days"], "expectedDays": None, "fill": fill["token"]}
+    )
+    assert status == 200 and body["data"]["result"] == "saved", body
+    database = str(settings.EQUIPMENT_DUCKDB_PATH.resolve())
+    log = load_shortening_progress_log(database)
+    assert [(entry.week.label, entry.days) for entry in log.entries] == [(week, fill["days"])]
+    assert len(load_shortening_progress_snapshots(database)) == 1
+    status, body = _send(host, "PUT", target, {"days": fill["days"], "expectedDays": fill["days"]})
+    assert status == 200 and body["data"]["result"] == "unchanged"
+    status, body = _send(host, "PUT", target, {"days": 1, "expectedDays": None})
+    assert status == 409 and body["error"] == "conflict"
+    status, body = _send(host, "DELETE", target, {"expectedDays": fill["days"]})
+    assert status == 200 and body["data"]["result"] == "deleted"
+    goal = cumulative["goalWeeks"][-1]
+    status, body = _send(
+        host,
+        "PUT",
+        "/api/v1/shortening/cumulative/goal",
+        {"goal": {"days": 10, "week": goal}, "expectedVersion": 0},
+    )
+    assert status == 200 and body["data"]["version"] == 1
+    status, body = _send(
+        host,
+        "PUT",
+        "/api/v1/shortening/cumulative/goal",
+        {"goal": {"days": 9, "week": goal}, "expectedVersion": 0},
+    )
+    assert status == 409 and body["error"] == "conflict"
+    strip = _blocks(host)["required_shortening/cumulative"]["strip"]
+    assert strip["goal"]["target"] == f"최종 목표 10일({goal})"
+
+
+def test_writes_stop_at_the_grade_wall(host: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from capa_simulation.auth import grades
+    from capa_simulation.persistence.equipment_cache import load_shortening_progress_log
+
+    token = _blocks(host)["required_shortening/save"]["token"]
+    monkeypatch.setattr(grades, "caller", lambda: grades.Caller(grades.VIEWER))
+    status, body = _send(
+        host, "POST", f"/api/v1/shortening/baselines?{DAY}", {"name": "B", "token": token}
+    )
+    assert status == 403 and body["error"] == "grade"
+    week = _blocks(host)["required_shortening/cumulative"]["thisWeek"]
+    status, _body = _send(
+        host, "PUT", f"/api/v1/shortening/cumulative/weeks/{week}?{DAY}", {"days": 3}
+    )
+    assert status == 403
+    database = str(settings.EQUIPMENT_DUCKDB_PATH.resolve())
+    assert load_shortening_progress_log(database).entries == ()
+    viewer = _blocks(host)
+    assert viewer["required_shortening/baselines"]["canSave"] is False
+    assert viewer["required_shortening/cumulative"]["canLog"] is False
+
+
+def test_the_download_route_serves_the_fingerprinted_bytes(host: Any) -> None:
+    import base64
+
+    status, body = _get(host, f"{VIEW}/files?{DAY}")
+    assert status == 200
+    files = body["data"]["blocks"]
+    assert set(files) == set(shortening_view.FILE_BLOCKS.values())
+    for key, name in shortening_view.FILE_BLOCKS.items():
+        response = http(host, "GET", f"{VIEW}/files/{key}?{DAY}")
+        assert response.status == 200
+        assert response.body == base64.b64decode(files[name]["base64"]), key
+    assert http(host, "GET", f"{VIEW}/files/nope?{DAY}").status == 404

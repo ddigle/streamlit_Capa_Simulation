@@ -1784,7 +1784,7 @@ def card_items(opened: Opened) -> dict[str, Any]:
         items.append("공용 설정")
         if opened.absent:
             items.append(f"고를 수 없는 공용 설정 공정 {len(opened.absent)}개")
-        items.append("이 세션만 · UPEH 가정")
+        items.append("**이 세션만** · UPEH 가정")
     return {"items": items, "icon": CARD_ICON}
 
 
