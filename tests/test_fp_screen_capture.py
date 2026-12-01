@@ -234,6 +234,12 @@ def resolve(
         if not inside:
             return None
         return fp_core.items_block([label, *leaf_texts(inside)], keep_values=keep)
+    if source == "metrics":
+        # 구획 머리 없는 화면의 본문 지표 카드 전부 — (이름, 값[, 회색 줄]) 차례 · 상태색.
+        cards = [leaf.element for leaf in main if leaf.kind == "metric"]
+        rows = [[str(c.label), str(c.value), *([str(c.delta)] if c.delta else [])] for c in cards]
+        tones = [RECORD.tones.get(str(card.label)) for card in cards]
+        return fp_core.metrics_block(rows, tones=tones, keep_values=keep) if rows else None
     if source == "menu":
         links = [
             [str(leaf.element.proto.label), str(leaf.element.proto.page)]

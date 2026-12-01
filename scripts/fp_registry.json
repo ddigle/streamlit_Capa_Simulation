@@ -952,7 +952,117 @@
    "path": "app_pages/constraint_simulation.py",
    "title": "제약 시뮬레이션",
    "tabs": [],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "constraint_simulation/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header)",
+     "api": {
+      "view": "constraint-simulation",
+      "block": "constraint_simulation/title"
+     },
+     "today": "free"
+    },
+    {
+     "id": "constraint_simulation/conditions",
+     "kind": "items",
+     "apptest": {
+      "source": "conditions"
+     },
+     "producer": "조회 조건 패널 — 시나리오 · 조회기간(page_bootstrap.resolve_effective_months) · 설비 시나리오(equipment_scenario_status) · 공정(process_field.render_process_choice ← constraint_equipment_plan.first_ready_process)",
+     "api": {
+      "view": "constraint-simulation",
+      "block": "constraint_simulation/conditions"
+     },
+     "today": "free"
+    },
+    {
+     "id": "constraint_simulation/card",
+     "kind": "items",
+     "apptest": {
+      "source": "card",
+      "label": "제약 시뮬레이션 조건"
+     },
+     "producer": "조건 카드 캡션 차례(대상 · 이 세션만 · 확보율 · HOME 판정 기준 캡션 · 개조 · 보유 고름 줄 · 신규 줄 · Cut-off · 견주기)",
+     "api": {
+      "view": "constraint-simulation",
+      "block": "constraint_simulation/card"
+     },
+     "today": "free"
+    },
+    {
+     "id": "constraint_simulation/kpis",
+     "kind": "metrics",
+     "apptest": {
+      "source": "metrics"
+     },
+     "producer": "services.constraint_simulation.simulate_constraint → components.constraint_simulation_view.render_constraint_kpis(요약 넷 — 이름 · 값 · 회색 줄 · 상태색)",
+     "api": {
+      "view": "constraint-simulation",
+      "block": "constraint_simulation/kpis"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "constraint_simulation/chart",
+     "kind": "figure",
+     "apptest": {
+      "source": "figure",
+      "order": 0
+     },
+     "producer": "components.constraint_simulation_figures.rate_figure(고른 달 = default_month · 세대 0 · 비중 배분 비교 켬)",
+     "api": {
+      "view": "constraint-simulation",
+      "block": "constraint_simulation/chart"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "constraint_simulation/sheet.labels",
+     "kind": "figure",
+     "apptest": {
+      "source": "figure",
+      "order": 1
+     },
+     "producer": "components.constraint_simulation_figures.build_sheet_canvas → labels",
+     "api": {
+      "view": "constraint-simulation",
+      "block": "constraint_simulation/sheet.labels"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "constraint_simulation/sheet.months",
+     "kind": "figure",
+     "apptest": {
+      "source": "figure",
+      "order": 2
+     },
+     "producer": "components.constraint_simulation_figures.build_sheet_canvas → months",
+     "api": {
+      "view": "constraint-simulation",
+      "block": "constraint_simulation/sheet.months"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "constraint_simulation/alerts",
+     "kind": "alerts",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "SB-19 · SB-20(설비 줄) · CS-03 · CS-06 · CS-05(constraint_equipment_plan) · CS-04(첫날 지난 개조 창 · 신규 대기)",
+     "api": {
+      "view": "constraint-simulation",
+      "block": "constraint_simulation/alerts"
+     },
+     "today": "depends"
+    }
+   ]
   },
   {
    "id": "available_equipment_status",

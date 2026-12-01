@@ -286,7 +286,11 @@ def block_from_payload(spec: fp_registry.BlockSpec, payload: Any, *, keep: bool)
         return fp_core.items_block(items, keep_values=keep)
     if spec.kind == "metrics":
         pairs = [
-            [str(item.get("label", "")), str(item.get("value", ""))]
+            [
+                str(item.get("label", "")),
+                str(item.get("value", "")),
+                *([str(item["note"])] if item.get("note") else []),
+            ]
             if isinstance(item, Mapping)
             else item
             for item in items
