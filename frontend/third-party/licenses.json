@@ -22,6 +22,11 @@
       "license": "MIT"
     },
     {
+      "name": "plotly.js-dist-min",
+      "version": "3.7.0",
+      "license": "MIT"
+    },
+    {
       "name": "react",
       "version": "19.3.1",
       "license": "MIT"
@@ -735,6 +740,13 @@
       "license": "Apache-2.0",
       "notice": "frontend/src/assets/fonts/MaterialSymbols-LICENSE.txt",
       "source": "streamlit 1.63.0 꾸러미 static/static/media/MaterialSymbols-Rounded.Bc71WqoX.woff2 사본"
+    },
+    {
+      "path": "frontend/node_modules/plotly.js-dist-min/plotly.min.js",
+      "name": "plotly.js-dist-min 3.7.0 안에 묶인 꾸러미(buffer · ieee754 · is-buffer · pad-left · repeat-string · native-promise-only · polybooljs · safe-buffer · assert · object-assign · maplibre-gl)",
+      "license": "MIT AND BSD-3-Clause",
+      "notice": "frontend/src/charts/plotly-notices.txt",
+      "source": "npm 꾸러미 plotly.js-dist-min 3.7.0 의 plotly.min.js(그림 엔진 한 파일)"
     }
   ]
 }

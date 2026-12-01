@@ -9,16 +9,17 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 type Bundled = { path: string; name: string; license: string; notice: string; source?: string }
 
-// 꾸러미가 아닌데 결과물에 드는 파일(글꼴)의 고지 전문을 결과물 고지 파일 끝에 붙인다. Vite 의 build.license 는 npm
-// 꾸러미만 모은다. 목록은 third-party/licenses.json 의 bundled_files(scripts/export_frontend_licenses.py 가 짓는다) —
-// 같은 고지는 한 번만, 차례는 목록 그대로라 같은 입력이면 같은 바이트다.
+// 꾸러미가 아닌데 결과물에 드는 파일(글꼴)과 꾸러미 한 파일 안에 묶인 꾸러미(그림 엔진 plotly.min.js 가 묶은 것)의 고지
+// 전문을 결과물 고지 파일 끝에 붙인다. Vite 의 build.license 는 npm 꾸러미만 모으고 엔진 조각의 법적 주석은 지운다. 목록은
+// third-party/licenses.json 의 bundled_files(scripts/export_frontend_licenses.py 가 짓는다) — 같은 고지는 한 번만, 차례는
+// 목록 그대로라 같은 입력이면 같은 바이트다.
 function bundledNotices(): Plugin {
   return {
     name: 'capa-bundled-notices',
     apply: 'build',
     closeBundle() {
       const listing = JSON.parse(readFileSync(`${HERE}third-party/licenses.json`, 'utf8')) as { bundled_files: Bundled[] }
-      const lines = ['', '# 꾸러미가 아닌 결과물 파일', '']
+      const lines = ['', '# 꾸러미가 아닌 결과물 파일 · 꾸러미 한 파일 안에 묶인 꾸러미', '']
       const told = new Set<string>()
       for (const item of listing.bundled_files) {
         lines.push(`## ${item.name} — ${item.license}`, '', `파일: ${item.path}`, `출처: ${item.source ?? ''}`, '')

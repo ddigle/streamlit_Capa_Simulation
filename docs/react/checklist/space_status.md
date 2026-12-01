@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 431(확신 상 40 · 중 182 · 하 209) · 화면에서 찾을 것이 있는 항목 300 · 손으로 볼 항목 77 · 찾을 것 1089(화면 글 · 요소 797)
+- 항목 442(확신 상 40 · 중 193 · 하 209) · 화면에서 찾을 것이 있는 항목 306 · 손으로 볼 항목 82 · 찾을 것 1102(화면 글 · 요소 808)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -1072,6 +1072,38 @@
   - 같음 「space_C1_1F.csv」 — file · csv · sheet
   - 보임 「X좌표」 — text · csv · sheet
 - [ ] 뷰어 호기마다 설비지분 — 모듈 넷은 0.25, 단독 호기는 1. 요약 줄의 「겹쳐 숨긴 반입 예정 n대」 가 설비 대수다(범례와 같은 기준일 보유 지분). — `tests/test_space_viewer_pick.py::test_the_viewer_sends_unit_shares_for_the_hidden_count` · 확신 중
+  - 손으로 봄(위 문장으로)
+
+### tests/test_web_space_editor.py
+
+- [ ] 기준일(페이더를 놓은 날) · 색 기준 투자Capa · 「반입 일정」 을 켠 회차도 같다. 「공식과 견주기」 는 이 판(늘 공식 세션 — 공식 배치에는 견줄 것이 없다)에서 화면 · 창구 모두 잠겨 켜 둔 세션 값 · 질의를 줘도 견줌 칸이 빈다(견줌 data 자체의 견줌이 아니다 — 잠김은 아래 토글 시험). — `tests/test_web_space_editor.py::test_as_of_basis_and_arrival_follow_the_page` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 범위 밖 기준일은 지금 화면처럼 끝날로 당긴다(창구 질의 · 화면 세션 값 모두). — `tests/test_web_space_editor.py::test_as_of_outside_the_range_is_clamped_like_the_page` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 가장자리 표본의 층 편집기(비활성 층 포함 — 층 고르기 목록에 그 층을 남긴다) · FAB 편집기도 같다. — `tests/test_web_space_editor.py::test_edge_fleet_editors_match_the_page` · 확신 중
+  - 앞이 같음 「space_layout_editor_」 — key
+  - 보임 「C4 2F」 (조건부) — floors · data
+- [ ] 가장자리 표본(비활성 층 · 층 미정 · 동·층 미정 · 레이아웃 제외 · 모듈 지분 · 미확인)에서도 층 보기 · FAB 보기가 지금 화면과 통째로 같다 — 표본이 그 갈래를 실제로 드는지 먼저 본다. — `tests/test_web_space_editor.py::test_edge_fleet_views_match_the_page` · 확신 중
+  - 보임 「C4」 (소스 조각)
+  - 보임 「2F」
+  - 보임 「동·층 미정」 — summary
+  - 보임 「비활성 층 9대」 — summary
+  - 보임 「층 미정 미배치」 — summary
+  - 앞이 같음 「space_layout_viewer_」 — key
+- [ ] 설비 · Space 저장 등급이 아니면 「배치 편집」 을 세우지 않는다(층 · FAB 모두) — 견주기 · 반입 일정은 그대로 선다. — `tests/test_web_space_editor.py::test_edit_toggle_is_hidden_below_the_save_grade_like_the_page` · 확신 중
+  - 안 보임 「배치 편집」
+- [ ] (fab editor matches the page) — `tests/test_web_space_editor.py::test_fab_editor_matches_the_page` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] (fab view matches the page) — `tests/test_web_space_editor.py::test_fab_view_matches_the_page` · 확신 중
+  - 같음 「fab」 — scope · data
+- [ ] 배치 편집기(편집본 = 저장본 회차)도 같다 — 「호기 정보」 창 칸 고치기 재료(`sheetEdit`)만 이 판이 싣지 않는다(창 칸 확인 왕복을 짓지 않음). — `tests/test_web_space_editor.py::test_floor_editor_matches_the_page_except_the_sheet_cell_editing` · 확신 중
+  - 앞이 같음 「space_layout_editor_」 — key
+- [ ] 「층 바로 가기」 선택지는 사용 층과 지금 연 층이다 — FAB 에서는 비활성 층이 빠지고, 비활성 층을 열면 그 층이 남는다(화면 `selectable_floor_keys(keep=연 층)`). — `tests/test_web_space_editor.py::test_floor_jump_lists_the_floors_the_page_lists` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] (floor view matches the page on every floor with units) — `tests/test_web_space_editor.py::test_floor_view_matches_the_page_on_every_floor_with_units` · 확신 중
+  - 같음 「view」 — mode · data
+  - 같음 「floor」 — scope · data
+- [ ] 「공식과 견주기」 · 「반입 일정」 의 잠김 · 풍선이 지금 화면 토글과 같다 — 공식 세션은 견주기를 잠그고, 반입 일정은 FAB 전체 · 층 배치 편집 중에 잠근다. — `tests/test_web_space_editor.py::test_toggle_locks_follow_the_page` · 확신 중
   - 손으로 봄(위 문장으로)
 
 ### tests/test_widget_generation.py

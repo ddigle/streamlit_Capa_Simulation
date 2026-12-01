@@ -6159,12 +6159,6 @@
     {
      "layer": "서비스",
      "module": "services.edit_grid",
-     "function": "format_value",
-     "sites": 1
-    },
-    {
-     "layer": "서비스",
-     "module": "services.edit_grid",
      "function": "history_from",
      "sites": 2
     },
@@ -6218,6 +6212,18 @@
     },
     {
      "layer": "서비스",
+     "module": "services.edit_grid_texts",
+     "function": "texts",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.edit_grid_texts",
+     "function": "texts_for_empty",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
      "module": "services.korean_particle",
      "function": "direction_particle",
      "sites": 1
@@ -6226,12 +6232,6 @@
      "layer": "서비스",
      "module": "services.korean_particle",
      "function": "with_object_particle",
-     "sites": 1
-    },
-    {
-     "layer": "서비스",
-     "module": "services.korean_particle",
-     "function": "with_subject_particle",
      "sites": 1
     },
     {
@@ -7134,12 +7134,6 @@
     {
      "layer": "서비스",
      "module": "services.edit_grid",
-     "function": "format_value",
-     "sites": 1
-    },
-    {
-     "layer": "서비스",
-     "module": "services.edit_grid",
      "function": "history_from",
      "sites": 2
     },
@@ -7199,6 +7193,18 @@
     },
     {
      "layer": "서비스",
+     "module": "services.edit_grid_texts",
+     "function": "texts",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.edit_grid_texts",
+     "function": "texts_for_empty",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
      "module": "services.equipment_count",
      "function": "equipment_count_from_edit_table",
      "sites": 1
@@ -7219,12 +7225,6 @@
      "layer": "서비스",
      "module": "services.korean_particle",
      "function": "with_direction_particle",
-     "sites": 1
-    },
-    {
-     "layer": "서비스",
-     "module": "services.korean_particle",
-     "function": "with_subject_particle",
      "sites": 1
     },
     {
@@ -21137,12 +21137,6 @@
     {
      "layer": "서비스",
      "module": "services.edit_grid",
-     "function": "format_value",
-     "sites": 1
-    },
-    {
-     "layer": "서비스",
-     "module": "services.edit_grid",
      "function": "history_from",
      "sites": 2
     },
@@ -21193,6 +21187,18 @@
      "module": "services.edit_grid_payload",
      "function": "encode_feed",
      "sites": 2
+    },
+    {
+     "layer": "서비스",
+     "module": "services.edit_grid_texts",
+     "function": "texts",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.edit_grid_texts",
+     "function": "texts_for_empty",
+     "sites": 1
     },
     {
      "layer": "서비스",
@@ -21384,7 +21390,7 @@
      "layer": "서비스",
      "module": "services.korean_particle",
      "function": "with_subject_particle",
-     "sites": 3
+     "sites": 2
     },
     {
      "layer": "서비스",

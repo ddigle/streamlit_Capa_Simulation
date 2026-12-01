@@ -49,3 +49,39 @@
   border-color: var(--capa-accent);
   color: var(--capa-accent);
 }
+
+/* 사이드바 「Space 도면」 상자 안(지금 화면: 자리 줄 「FAB 전체」 › 층 바로 가기 한 줄, 그 밑 토글은 줄마다 하나 · 같은 간격). */
+.capa-space-box {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--capa-text);
+}
+
+.capa-space-box > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.capa-space-box label,
+.capa-space-card label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.capa-space-box select,
+.capa-space-card select {
+  min-width: 0;
+}
+
+.capa-space-box button[aria-pressed='true'] {
+  border-color: var(--capa-accent);
+  color: var(--capa-accent);
+}
+
+.capa-space-card {
+  font-size: 0.875rem;
+  color: var(--capa-text);
+}

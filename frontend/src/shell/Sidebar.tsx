@@ -91,9 +91,10 @@ export function Sidebar(props: {
   credits: string[] | undefined
   onGo: (key: string) => void
   setCardSlot: (element: HTMLElement | null) => void
+  setPageBoxSlot?: (element: HTMLElement | null) => void
   onCollapse: () => void
 }) {
-  const { manifest, active, onGo, credits, setCardSlot, conditions, showConditions, onCollapse } = props
+  const { manifest, active, onGo, credits, setCardSlot, setPageBoxSlot, conditions, showConditions, onCollapse } = props
   const byId = new Map(manifest.screens.map((screen) => [screen.id, screen]))
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const lastActive = useRef<string | null>(null)
@@ -166,6 +167,8 @@ export function Sidebar(props: {
           </div>
         ) : null}
         {showConditions ? <ConditionPanel conditions={conditions} /> : null}
+        {/* 화면 조작 상자(Space 「Space 도면」) — 조건 패널 바로 밑 · 카드 위(지금 page_box_key 차례). */}
+        <div className="capa-sidebar-page-box" ref={setPageBoxSlot} />
         <div className="capa-sidebar-cards" ref={setCardSlot} />
       </div>
       <div className="capa-sidebar-bottom">

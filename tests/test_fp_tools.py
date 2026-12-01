@@ -70,11 +70,17 @@ def test_registry_fills_static_capa_and_the_shell_first() -> None:
     registry = fp_registry.load()
     filled = {screen.id for screen in registry.screens if screen.blocks}
 
-    assert filled == {"static_capa"}, "다른 화면은 그 화면을 옮기는 웨이브가 채운다"
+    assert filled == {"static_capa", "calculation_result"}, (
+        "다른 화면은 그 화면을 옮기는 웨이브가 채운다(산출 결과는 그림 바닥의 히트맵 하나)"
+    )
     blocks = registry.screen("static_capa").blocks
     assert {block.owner for block in blocks} == {"screen", "shell"}
     assert {"alerts", "items", "table", "metrics", "text"} <= {block.kind for block in blocks}
-    assert set(registry.api_block_ids()) == {block.id for block in blocks}
+    heatmap = registry.screen("calculation_result").blocks
+    assert [(block.id, block.kind, block.today) for block in heatmap] == [
+        ("calculation_result@확보율/heatmap", "figure", "free")
+    ]
+    assert set(registry.api_block_ids()) == {block.id for block in [*blocks, *heatmap]}
 
 
 def test_registry_problems_catch_a_broken_line() -> None:
@@ -257,6 +263,7 @@ def test_api_capture_reads_the_contract_into_the_same_digests() -> None:
         }
     }
     assert list(done.unavailable) == [
+        "/api/v1/figures/calculation-result/securement-heatmap",
         "/api/v1/shell/manifest",
         "/api/v1/shell/status",
     ], "없는 창구는 멈추지 않고 적는다"
@@ -339,7 +346,7 @@ def test_api_capture_refuses_nan_tokens_and_broken_shapes() -> None:
 def test_api_main_keeps_going_when_a_view_is_missing(
     seed_copy: tuple[Path, Path], tmp_path: Path
 ) -> None:
-    """저장해 둔 응답에 껍데기 창구가 없어도 Static Capa 덩이는 뜨고, 머리에 답 없는 창구가
+    """저장해 둔 응답에 껍데기 · 그림 창구가 없어도 Static Capa 덩이는 뜨고, 머리에 답 없는 창구가
     남는다."""
     sim, eq = seed_copy
     saved = tmp_path / "responses"
@@ -358,6 +365,7 @@ def test_api_main_keeps_going_when_a_view_is_missing(
     manifest = fp_core.load_manifest(out.read_text(encoding="utf-8"))
     assert "static_capa/warning.table" in manifest["blocks"]
     assert list(manifest["header"]["unavailable"]) == [
+        "/api/v1/figures/calculation-result/securement-heatmap",
         "/api/v1/shell/manifest",
         "/api/v1/shell/status",
     ]

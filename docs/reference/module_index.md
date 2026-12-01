@@ -36,10 +36,13 @@
 - `src/capa_simulation/api/calc_entry.py`
 - `src/capa_simulation/api/cell_text.py`
 - `src/capa_simulation/api/drafts.py`
+- `src/capa_simulation/api/figures.py`
+- `src/capa_simulation/api/grid_drafts.py`
 - `src/capa_simulation/api/host.py`
 - `src/capa_simulation/api/identity_gate.py`
 - `src/capa_simulation/api/shell_manifest.py`
 - `src/capa_simulation/api/shell_status.py`
+- `src/capa_simulation/api/space_editor.py`
 - `src/capa_simulation/api/static_capa_view.py`
 - `src/capa_simulation/application_bootstrap.py`
 - `src/capa_simulation/audit/boot.py`
@@ -367,6 +370,7 @@
 - `src/capa_simulation/services/dynamic_capacity.py`
 - `src/capa_simulation/services/edit_grid.py`
 - `src/capa_simulation/services/edit_grid_payload.py`
+- `src/capa_simulation/services/edit_grid_texts.py`
 - `src/capa_simulation/services/equipment_availability.py`
 - `src/capa_simulation/services/equipment_bulk_delete.py`
 - `src/capa_simulation/services/equipment_contract.py`

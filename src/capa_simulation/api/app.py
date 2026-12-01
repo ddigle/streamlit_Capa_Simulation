@@ -1,4 +1,4 @@
-# Purpose: 새 서버 `/api/v1` 창구 묶음 — 봉투 · 공통 머리 · 나 · 껍데기 · Static Capa 창구.
+# Purpose: 새 서버 `/api/v1` 창구 묶음 — 봉투 · 공통 머리 · 나 · 껍데기 · Static Capa · 편집 표 · Space · 그림 창구.
 
 """창구 묶음(Streamlit 없는 ASGI 하위 앱).
 
@@ -11,7 +11,9 @@
   `api.md` 11-1 의 오류 객체 꼴(`{error: {code, alarm, level, text, …}}`)로 맞출지는 창구 계약
   틀(N2)에서 정한다(가정). 공식버전 없음은 거절이 아니라 장면이다(`calc_entry.NoRevision`).
 - 모든 응답에 `Cache-Control: no-store` · `X-Content-Type-Options: nosniff` · `X-Capa-Api: 1` 을
-  단다. 판 머리가 없거나 JSON 이 아니면 새 화면은 「서버가 바뀌었다」 로 읽는다(되돌린 날 Streamlit
+  단다(머리가 이미 있으면 덮지 않는다 — 예외는 Space 편집기 등록 js `GET /space/editor/module/<지문>.js`
+  하나로, 지문이 든 주소라 제 `Cache-Control: public, max-age=31536000, immutable` 을 지킨다).
+  판 머리가 없거나 JSON 이 아니면 새 화면은 「서버가 바뀌었다」 로 읽는다(되돌린 날 Streamlit
   이 모르는 GET 에 `index.html` 을 내는 자리).
 - 저장소 · 계산에 닿는 처리기는 **동기 `def`** 로 짓는다 — 스레드 풀 일꾼 하나가 처음부터 끝까지
   돌아 스레드 로컬(등급 깊이 · 감사 깊이 · DB 핀)이 섞이지 않는다.
@@ -41,7 +43,7 @@ from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from capa_simulation import settings
-from capa_simulation.api import calc_entry, shell_manifest
+from capa_simulation.api import calc_entry, figures, grid_drafts, shell_manifest, space_editor
 from capa_simulation.auth import grades, request_context, runtime
 
 API_PREFIX: Final = "/api/v1"
@@ -314,6 +316,10 @@ def api_app() -> ASGIApp:
         Route("/shell/status", shell_status_view, methods=["GET"]),
         Route("/views/static-capa", static_capa_view_route, methods=["GET"]),
         Route("/views/static-capa/shortfalls.csv", static_capa_csv_route, methods=["GET"]),
+        # 바닥 셋 — 편집 표(서버 편집본) · Space 편집기 섬 · 그림. 모르는 주소 404 보다 앞에 둔다.
+        *grid_drafts.routes(),
+        *space_editor.routes(),
+        *figures.ROUTES,
         Route("/{rest:path}", not_found, methods=ALL_METHODS),
     ]
     return ApiHeaders(Starlette(routes=routes))

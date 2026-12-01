@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/calculation_result.py` · 주소 `calculation_result`
-- 항목 130(확신 상 4 · 중 31 · 하 95) · 화면에서 찾을 것이 있는 항목 85 · 손으로 볼 항목 30 · 찾을 것 311(화면 글 · 요소 230)
+- 항목 131(확신 상 5 · 중 31 · 하 95) · 화면에서 찾을 것이 있는 항목 85 · 손으로 볼 항목 31 · 찾을 것 311(화면 글 · 요소 230)
 - 기계용: [`calculation_result.json`](calculation_result.json)
 
 ## UI-NTF-05 · 문제는 숨기지 않는다 — 자리를 옮길 뿐
@@ -198,6 +198,11 @@
   - 같음 「WF 입고검사 · 몰드」 차례 — labels · home · chips · session_state
 - [ ] 표시명 화면(산출 결과 — 아직 그리지 않음)과 따라가지 않는 화면(HOME)의 칩 · 판은 지금 공용 표시명 프로필로 적는다(2차 보드 Q2-18 — 칩 · 판 · 풍선은 늘 그 화면 글자). Space(원본 이름으로 그리는 화면)에서 고른 값처럼 보낸 글자가 없어도, 보낸 글자가 옛 표시명이어도(같은 세션에 Admin Proc Rename 으로 바뀜) 그 화면 표시명이고, 프로필에서 지운 표시명(보낸 글자에만 남음)은 원본이다. Space 는 원본 그대로다(Q-3). — `tests/test_process_field.py::test_the_header_chip_reads_the_shared_display_names_before_the_sent_letters` · 확신 중 · 파일 단위 규칙 UI-LAY-02
   - 같음 「WF 입고검사 · 새 몰드 · PMC」 차례 — labels · home · chips · session_state
+
+### tests/test_web_figures.py
+
+- [ ] (heatmap equals the current app in both themes) — `tests/test_web_figures.py::test_heatmap_equals_the_current_app_in_both_themes` · 확신 상
+  - 손으로 봄(위 문장으로)
 
 ## 확신 하 — 파일 단위 언급 · 조각 import 로만 이은 시험(손 보정 거리)
 

@@ -360,7 +360,24 @@
      ]
     }
    ],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "calculation_result@확보율/heatmap",
+     "kind": "figure",
+     "tab": "확보율",
+     "apptest": {
+      "source": "figure",
+      "order": 2,
+      "count": 3
+     },
+     "producer": "services.simulation_cache.get_scenario_securement_rate → securement_rate_to_month_table → 표시순서(산출 결과 · 확보율) → 공용 공정 거름 → components.securement_heatmap.build_securement_heatmap",
+     "api": {
+      "path": "/api/v1/figures/calculation-result/securement-heatmap",
+      "block": "calculation_result@확보율/heatmap"
+     },
+     "today": "free"
+    }
+   ]
   },
   {
    "id": "standard_target_capa",

@@ -150,7 +150,8 @@ def test_every_non_code_asset_is_a_listed_bundled_file_or_its_notice() -> None:
     """결과물에 드는 꾸러미 밖 파일(글꼴 등)은 모두 라이선스 목록(`BUNDLED_FILES`)에 있고, 고지
     파일이 있으며, 빌드가 그 고지를 결과물 고지 파일에 붙인다 — 새 파일이 들어오면 그물이
     운다(D7)."""
-    listed = {item["path"] for item in licenses.BUNDLED_FILES}
+    assets = licenses.ASSETS_DIR.relative_to(PROJECT_ROOT).as_posix() + "/"
+    listed = {item["path"] for item in licenses.BUNDLED_FILES if item["path"].startswith(assets)}
     notices = {item["notice"] for item in licenses.BUNDLED_FILES}
     code = {".ts", ".tsx", ".css"}
     found = {
@@ -161,7 +162,16 @@ def test_every_non_code_asset_is_a_listed_bundled_file_or_its_notice() -> None:
     assert found - notices == listed, "목록에 없는 결과물 파일 또는 없는 파일"
     for item in licenses.BUNDLED_FILES:
         assert (PROJECT_ROOT / item["notice"]).is_file(), item
-        assert item["license"] in licenses.RUNTIME_ALLOWED | {"OFL-1.1"}, item
+        assert licenses.bundled_allowed(item["license"]), item
+    # 자산 폴더 밖 줄은 꾸러미 한 파일 안에 묶인 꾸러미다 — 그 꾸러미가 잠금 파일에 있어야 한다.
+    lock = json.loads((FRONTEND / "package-lock.json").read_text(encoding="utf-8"))
+    for item in licenses.BUNDLED_FILES:
+        if item["path"].startswith(assets):
+            continue
+        package = item["path"].removeprefix("frontend/").split("/")[1]
+        assert f"node_modules/{package}" in lock["packages"], item
+    assert not licenses.bundled_allowed("MIT AND GPL-3.0")
+    assert licenses.bundled_allowed("MIT AND BSD-3-Clause")
     config = (PROJECT_ROOT / "frontend" / "vite.config.ts").read_text(encoding="utf-8")
     assert "capa-bundled-notices" in config and "bundled_files" in config
     built = PROJECT_ROOT / "frontend" / "release" / ".vite" / "license.md"

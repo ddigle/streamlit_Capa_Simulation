@@ -20,11 +20,12 @@ import { fill, PageTabs, shortText } from './PageTabs.tsx'
 import { Placeholder } from './Placeholder.tsx'
 import { ScreenHost } from './ScreenHost.tsx'
 import { Sidebar } from './Sidebar.tsx'
-import { CardSlotContext, useCardSlot } from './slots.tsx'
+import { CardSlotContext, PageBoxSlotContext, useCardSlot } from './slots.tsx'
 
-// 옮긴 화면(화면 하나 = 폴더 하나 · 늦게 받음). 나머지는 자리 상자다.
+// 옮긴 화면(화면 하나 = 폴더 하나 · 늦게 받음). 나머지는 자리 상자다. Space 현황은 편집기 섬(지금 editor.js 그대로)을 얹는다.
 const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
   static_capa: lazy(() => import('../screens/static_capa/index.tsx')),
+  space_status: lazy(() => import('../space/index.tsx')),
 }
 const NARROW = '(max-width: 767.98px)'
 
@@ -70,6 +71,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const [alarmOpen, setAlarmOpen] = useState(false)
   const [guide, setGuide] = useState<string | null>(null)
   const [cardSlot, setCardSlot] = useCardSlot()
+  const [pageBoxSlot, setPageBoxSlot] = useCardSlot()
   // 사이드바 — auto 는 넓은 창 펼침 · 좁은 창 접힘(CSS 가 가른다). 좁은 창에서 화면을 고르면 서랍을 닫는다.
   const [sidebar, setSidebar] = useState<'auto' | 'open' | 'closed'>('auto')
 
@@ -176,67 +178,70 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   return (
     <div className="capa-shell" data-testid="capa-shell" data-sidebar={sidebar === 'auto' ? undefined : sidebar}>
       <CardSlotContext.Provider value={cardSlot}>
-        <Sidebar
-          manifest={manifest}
-          active={active}
-          conditions={conditions}
-          showConditions={reads || (decl?.has_condition_cards ?? false)}
-          credits={status.data?.credits}
-          onGo={go}
-          setCardSlot={setCardSlot}
-          onCollapse={() => setSidebar(window.matchMedia(NARROW).matches ? 'auto' : 'closed')}
-        />
-        <div className="capa-shell-main">
-          <HeaderBand
-            lines={status.data?.header}
-            alarm={{
-              label: alarmTexts.alarm ?? 'Alarm',
-              aria: fill(alarmTexts.alarm_aria ?? '', { n: unread }),
-              unread,
-            }}
-            theme={theme}
-            // 가이드가 없는 화면(생산 진도 · 샘플 · 잠긴 Admin Area · 모듈)은 Guide 를 세우지 않는다(지금 page_guide).
-            guide={decl?.has_guide ?? false}
-            onGuide={() => setGuide(active)}
-            onAlarm={() => setAlarmOpen((open) => !open)}
-            onTheme={() => appStore.getState().setTheme(theme === 'dark' ? 'light' : 'dark')}
-            onSidebar={() => setSidebar('open')}
-          />
-          <PageTabs
-            tabs={views}
+        <PageBoxSlotContext.Provider value={pageBoxSlot}>
+          <Sidebar
+            manifest={manifest}
             active={active}
-            texts={manifest.texts.tabs}
+            conditions={conditions}
+            showConditions={reads || (decl?.has_condition_cards ?? false)}
+            credits={status.data?.credits}
             onGo={go}
-            onClose={close}
-            onPin={(key) => store.getState().togglePin(key)}
-            onMove={(key, index) => store.getState().move(key, index)}
+            setCardSlot={setCardSlot}
+            setPageBoxSlot={setPageBoxSlot}
+            onCollapse={() => setSidebar(window.matchMedia(NARROW).matches ? 'auto' : 'closed')}
           />
-          <main className="capa-shell-body">
-            {status.isError ? (
-              <div className="capa-data-error" role="alert">
-                {SHELL_TEXT.failed}
-              </div>
-            ) : null}
-            {views.map((view) => (
-              <ScreenHost key={view.key} tabKey={view.key} label={view.label} active={view.key === active}>
-                <Body manifest={manifest} tabKey={view.key} />
-              </ScreenHost>
-            ))}
-          </main>
-        </div>
-        <AlarmPanel
-          open={alarmOpen}
-          onClose={() => setAlarmOpen(false)}
-          // 「그 화면으로」 — 줄의 화면 주소(href)를 지금 앱 주소 그대로 탭 길로 연다.
-          onGo={(href) => {
-            go(tabOf(parseLocation(`/${href}`, '')))
-            setAlarmOpen(false)
-          }}
-          levels={manifest.texts.levels}
-          texts={alarmTexts}
-        />
-        <AlertToasts levels={manifest.texts.levels} />
-        <GuideDialog screen={guide} onClose={() => setGuide(null)} />
+          <div className="capa-shell-main">
+            <HeaderBand
+              lines={status.data?.header}
+              alarm={{
+                label: alarmTexts.alarm ?? 'Alarm',
+                aria: fill(alarmTexts.alarm_aria ?? '', { n: unread }),
+                unread,
+              }}
+              theme={theme}
+              // 가이드가 없는 화면(생산 진도 · 샘플 · 잠긴 Admin Area · 모듈)은 Guide 를 세우지 않는다(지금 page_guide).
+              guide={decl?.has_guide ?? false}
+              onGuide={() => setGuide(active)}
+              onAlarm={() => setAlarmOpen((open) => !open)}
+              onTheme={() => appStore.getState().setTheme(theme === 'dark' ? 'light' : 'dark')}
+              onSidebar={() => setSidebar('open')}
+            />
+            <PageTabs
+              tabs={views}
+              active={active}
+              texts={manifest.texts.tabs}
+              onGo={go}
+              onClose={close}
+              onPin={(key) => store.getState().togglePin(key)}
+              onMove={(key, index) => store.getState().move(key, index)}
+            />
+            <main className="capa-shell-body">
+              {status.isError ? (
+                <div className="capa-data-error" role="alert">
+                  {SHELL_TEXT.failed}
+                </div>
+              ) : null}
+              {views.map((view) => (
+                <ScreenHost key={view.key} tabKey={view.key} label={view.label} active={view.key === active}>
+                  <Body manifest={manifest} tabKey={view.key} />
+                </ScreenHost>
+              ))}
+            </main>
+          </div>
+          <AlarmPanel
+            open={alarmOpen}
+            onClose={() => setAlarmOpen(false)}
+            // 「그 화면으로」 — 줄의 화면 주소(href)를 지금 앱 주소 그대로 탭 길로 연다.
+            onGo={(href) => {
+              go(tabOf(parseLocation(`/${href}`, '')))
+              setAlarmOpen(false)
+            }}
+            levels={manifest.texts.levels}
+            texts={alarmTexts}
+          />
+          <AlertToasts levels={manifest.texts.levels} />
+          <GuideDialog screen={guide} onClose={() => setGuide(null)} />
+        </PageBoxSlotContext.Provider>
       </CardSlotContext.Provider>
     </div>
   )

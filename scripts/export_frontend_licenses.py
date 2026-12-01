@@ -8,12 +8,13 @@
 - `runtime` — 결과물에 들 수 있는 꾸러미(`dev` 가 아닌 항목). 허용: `RUNTIME_ALLOWED`.
 - `dev` — 개발 도구(결과물에 안 듦). 허용: `RUNTIME_ALLOWED` + MPL-2.0(CSS 처리기 lightningcss).
 - `bundled_files` — 꾸러미가 아닌데 결과물에 드는 파일(Archivo 글꼴 — SIL OFL 1.1, Material Symbols
-  Rounded — Apache-2.0). Vite 의 `build.license` 는 npm 꾸러미만 모으므로 여기 따로 적고, 빌드가 그
-  고지 전문을 결과물 고지 파일 끝에 붙인다(`vite.config.ts` 의 capa-bundled-notices).
+  Rounded — Apache-2.0)과 꾸러미 한 파일 안에 묶여 잠금 파일에 안 보이는 꾸러미(그림 엔진
+  plotly.js-dist-min 이 묶은 것 — 고지 `frontend/src/charts/plotly-notices.txt`). Vite 의
+  `build.license` 는 npm 꾸러미만 모으고 엔진 조각의 법적 주석은 지우므로 여기 따로 적고, 빌드가 그
+  고지 전문을 결과물 고지 파일 끝에 붙인다(`vite.config.ts` 의 capa-bundled-notices). 묶인 꾸러미
+  줄의 라이선스는 `A AND B` 꼴일 수 있다 — 낱낱이 모두 허용 목록 안이어야 한다(`bundled_refusals`).
 
 결과물에 실제로 묶인 꾸러미의 라이선스 전문은 빌드가 `frontend/release/.vite/license.md` 로 낸다.
-라이선스 원문 파일이 빈 꾸러미(지금 목록에는 없다 — 그림 엔진을 들이면 생긴다)는 그 전문에 이름만
-남으므로 들일 때 따로 본다.
 
 사용:
 
@@ -64,6 +65,17 @@ BUNDLED_FILES: Final = (
             "MaterialSymbols-Rounded.Bc71WqoX.woff2 사본"
         ),
     },
+    {
+        "path": "frontend/node_modules/plotly.js-dist-min/plotly.min.js",
+        "name": (
+            "plotly.js-dist-min 3.7.0 안에 묶인 꾸러미(buffer · ieee754 · is-buffer · pad-left · "
+            "repeat-string · native-promise-only · polybooljs · safe-buffer · assert · "
+            "object-assign · maplibre-gl)"
+        ),
+        "license": "MIT AND BSD-3-Clause",
+        "notice": "frontend/src/charts/plotly-notices.txt",
+        "source": "npm 꾸러미 plotly.js-dist-min 3.7.0 의 plotly.min.js(그림 엔진 한 파일)",
+    },
 )
 # 결과물에 드는 꾸러미 밖 파일이 놓이는 자리 — 여기 든 코드 아닌 파일은 모두 위 목록이나 고지
 # 파일이어야 한다(시험이 지킨다). 빌드는 위 목록의 고지를 결과물 고지 파일에 붙인다
@@ -105,6 +117,15 @@ def collect(lock: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def bundled_allowed(expression: str) -> bool:
+    """꾸러미 밖 결과물 파일 줄의 라이선스 — 글꼴 OFL 이거나, `A AND B` 의 낱낱이 모두 허용
+    목록 안이다(한 파일 안에 여러 꾸러미가 묶이면 그 모두를 따른다)."""
+    parts = [part.strip() for part in expression.split(" AND ")]
+    return bool(expression.strip()) and all(
+        part == "OFL-1.1" or part in RUNTIME_ALLOWED for part in parts
+    )
+
+
 def refusals(listing: Mapping[str, Any]) -> list[str]:
     """허용 목록 밖 항목(사람이 읽는 줄)."""
     bad = [
@@ -116,6 +137,11 @@ def refusals(listing: Mapping[str, Any]) -> list[str]:
         f"dev {row['name']}@{row['version']} {row['license'] or '(라이선스 없음)'}"
         for row in listing["dev"]
         if not allowed(row["license"], DEV_ALLOWED)
+    ]
+    bad += [
+        f"bundled {row['path']} {row['license'] or '(라이선스 없음)'}"
+        for row in listing.get("bundled_files", [])
+        if not bundled_allowed(row["license"])
     ]
     return bad
 

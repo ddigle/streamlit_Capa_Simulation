@@ -280,6 +280,33 @@ a {
 .capa-sidebar-cards:empty {
   display: none;
 }
+/* 화면 조작 상자(지금 sidebar_style._page_box_style) — 조건 패널과 같은 면 · 모서리 10px · 안 여백, 1px 테두리(지금
+   st.container(border=True)). 맨 위 제목 한 줄은 카드 머리처럼 1rem · 700. 안 단추 · 토글은 화면 쪽 꼴 그대로다. */
+.capa-sidebar-page-box {
+  display: grid;
+  gap: 8px;
+}
+.capa-sidebar-page-box:empty {
+  display: none;
+}
+.capa-page-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.45rem;
+  padding: 0.6rem 0.7rem 0.7rem;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: 10px;
+  background: var(--capa-nav-control-tint);
+}
+.capa-page-box-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 0.2rem;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
 .capa-section-title {
   display: flex;
   justify-content: space-between;
