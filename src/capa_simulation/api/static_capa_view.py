@@ -336,7 +336,16 @@ def compute(source: CalcSource, selected: tuple[int, int]) -> Computed:
 
     database = source.database
     labels = process_labels(database)
-    thresholds = load_global_securement_threshold(database).thresholds
+    try:
+        thresholds = load_global_securement_threshold(database).thresholds
+    except BOOTSTRAP_ERRORS as exc:
+        # 화면 파일과 같다 — 판정 기준을 못 읽으면 카드도 계산도 없이 ST-20 「데이터 Error」 로
+        # 멈춘다(`render_data_error(bootstrap_error_message(exc), code="ST-20"); st.stop()`).
+        message = bootstrap_error_message(exc)
+        note = data_error_note(message, code=ERROR_CODE)
+        if "page" not in note or not note.get("page"):
+            note["page"], note["href"] = TITLE, VIEW
+        return Computed(0, 0, None, None, None, None, (), labels, message, "threshold", dict(note))
     active = source.active
     tables = active["tables"]
     references = dict(source.reference_tables)
@@ -411,9 +420,16 @@ def blocks(source: CalcSource, done: Computed, selected: tuple[int, int]) -> dic
     out: dict[str, Any] = {f"{VIEW}/title": {"items": [TITLE]}}
     if done.error is None or done.stage == "applied":
         period = ("applied", done.start, done.end)
+    elif done.stage == "threshold":
+        period = ("selected", *selected)  # 유효 기간을 풀기 전에 멈췄다 — 고른 값 그대로
     else:
         period = (done.stage or "stopped", *selected)
     out[f"{VIEW}/conditions"] = conditions(source, selected, period=period)  # type: ignore[arg-type]
+    if done.thresholds is None:
+        # 판정 기준을 못 읽은 날 — 카드 없이 마크와 ST-20 알림만(화면 파일이 카드를 꽂기 전에 멈춤).
+        out[f"{VIEW}/error"] = _error_block(done)
+        out[f"{VIEW}/alerts"] = {"items": [done.alert] if done.alert else []}
+        return out
     # 멈춘 날의 카드는 지금 화면처럼 기간 없이(0, 0 — 월별 예외를 세지 않음) 기준 값만.
     caption_start, caption_end = (done.start, done.end) if done.error is None else (0, 0)
     caption = securement_threshold_caption(
@@ -424,19 +440,7 @@ def blocks(source: CalcSource, done: Computed, selected: tuple[int, int]) -> dic
         "icon": THRESHOLD_CARD_ICON,
     }
     if done.error is not None:
-        from capa_simulation.components.data_error_mark import MARK_LABEL
-        from capa_simulation.page_bootstrap import empty_state
-
-        # 자리에는 「데이터 Error」 마크(빈 상태 글이면 회색 한 줄)만 서고 글은 ST-20 알림으로만
-        # 간다(`data_error_mark.place_html` 과 같다).
-        state = empty_state(done.error)
-        out[f"{VIEW}/error"] = {
-            "code": ERROR_CODE,
-            "message": done.error,
-            "stage": done.stage,
-            "mark": None if state is not None else MARK_LABEL,
-            "line": None if state is None else state.line,
-        }
+        out[f"{VIEW}/error"] = _error_block(done)
         out[f"{VIEW}/alerts"] = {"items": [done.alert] if done.alert else []}
         return out
     assert done.warning is not None and done.secure is not None
@@ -462,6 +466,22 @@ def blocks(source: CalcSource, done: Computed, selected: tuple[int, int]) -> dic
                 secure_threshold=secure_threshold,
             )
     return out
+
+
+def _error_block(done: Computed) -> dict[str, Any]:
+    """자리에는 「데이터 Error」 마크(빈 상태 글이면 회색 한 줄)만 서고 글은 ST-20 알림으로만
+    간다(`data_error_mark.place_html` 과 같다)."""
+    from capa_simulation.components.data_error_mark import MARK_LABEL
+    from capa_simulation.page_bootstrap import empty_state
+
+    state = empty_state(done.error or "")
+    return {
+        "code": ERROR_CODE,
+        "message": done.error,
+        "stage": done.stage,
+        "mark": None if state is not None else MARK_LABEL,
+        "line": None if state is None else state.line,
+    }
 
 
 def shortfall_csv(done: Computed, section: str) -> tuple[str, bytes]:

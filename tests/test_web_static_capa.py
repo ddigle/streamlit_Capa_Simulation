@@ -500,3 +500,34 @@ def test_a_stop_follows_the_page_flow_and_sends_st20(
     period = blocks["static_capa/conditions"]["rows"][1]["status"]
     assert period["icon"] == status_icon and period["text"].startswith(status_text)
     assert "static_capa/warning.table" not in blocks
+
+
+def test_a_threshold_read_failure_stops_like_the_page_with_st20(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """판정 기준을 읽다 실패하면 500 이 아니라 화면 파일처럼 카드 없이 「데이터 Error」 마크 ·
+    ST-20 알림으로 멈춘다(D9). 조회기간은 유효 기간을 풀기 전이라 고른 값 그대로다."""
+    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.page_bootstrap import bootstrap_error_message
+    from capa_simulation.persistence import cache
+
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise ValueError("시험용 판정 기준 오류")
+
+    monkeypatch.setattr(cache, "load_global_securement_threshold", broken)
+    status, body = _json(host, "/api/v1/views/static-capa")
+    assert status == 200
+    blocks = body["data"]["blocks"]
+    message = bootstrap_error_message(ValueError("시험용 판정 기준 오류"))
+    assert blocks["static_capa/error"]["message"] == message
+    assert blocks["static_capa/error"]["mark"] == "데이터 Error"
+    assert "static_capa/card.threshold" not in blocks
+    [note] = blocks["static_capa/alerts"]["items"]
+    expected = data_error_note(message, code="ST-20")
+    for field in ("code", "kind", "level", "short", "full"):
+        assert note.get(field) == expected.get(field), field
+    period = blocks["static_capa/conditions"]["rows"][1]["status"]
+    assert period["text"].startswith("선택 · ")
+    assert "static_capa/warning.metrics" not in blocks
+    source = PAGE.read_text(encoding="utf-8")
+    assert 'render_data_error(bootstrap_error_message(exc), code="ST-20")' in source
