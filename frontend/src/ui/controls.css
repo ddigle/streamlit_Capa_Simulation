@@ -115,7 +115,7 @@
   border: 1px solid var(--st-border-color);
   border-radius: var(--st-base-radius);
   background: var(--st-secondary-background-color);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+  box-shadow: 0 6px 18px var(--capa-nav-shadow);
 }
 .st-option {
   display: block;
@@ -398,7 +398,7 @@
   background: var(--capa-surface);
   color: var(--capa-text);
   border: 1px solid var(--st-border-color);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 14%);
+  box-shadow: 0 6px 18px var(--capa-nav-shadow);
   font-size: 13px;
   font-weight: 400;
   text-align: left;

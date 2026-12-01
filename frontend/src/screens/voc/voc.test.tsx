@@ -182,4 +182,11 @@ describe('쓰기 열쇠', () => {
     expect(writeKey('post', 0, { title: 'b' })).not.toBe(one)
     expect(one).toMatch(/^[A-Za-z0-9_.:-]{8,128}$/)
   })
+
+  it('새로 읽은 문서(새로고침)의 같은 세대 · 같은 입력은 다른 열쇠다', async () => {
+    const one = writeKey('post', 0, { title: 'a' })
+    vi.resetModules()
+    const fresh = await import('./api.ts')
+    expect(fresh.writeKey('post', 0, { title: 'a' })).not.toBe(one)
+  })
 })

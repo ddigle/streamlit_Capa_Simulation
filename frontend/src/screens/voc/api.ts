@@ -62,9 +62,13 @@ export function useVocView(filter: VocFilter) {
   })
 }
 
-/** 같은 세대 · 같은 입력이면 같은 열쇠(지금 write_once 의 입력 지문) — 빠른 두 번 누름은 서버가 한 번만 쓴다. */
+// 이 문서(페이지를 읽은 한 번)의 표지 — 세대는 화면 값 칸(메모리)이라 새로고침하면 0 으로 돌아가는데 탭 표지는
+// 남는다. 표지를 열쇠에 섞지 않으면 새로고침 뒤 같은 글을 다시 올릴 때 서버가 지난 답을 돌려줘 쓰지 않는다.
+const DOCUMENT_MARK = crypto.randomUUID().replaceAll('-', '').slice(0, 12)
+
+/** 같은 문서 · 같은 세대 · 같은 입력이면 같은 열쇠(지금 write_once 의 입력 지문) — 빠른 두 번 누름은 서버가 한 번만 쓴다. */
 export function writeKey(kind: string, generation: number, payload: unknown): string {
-  const text = `${kind}|${generation}|${JSON.stringify(payload)}`
+  const text = `${DOCUMENT_MARK}|${kind}|${generation}|${JSON.stringify(payload)}`
   let a = 0x811c9dc5
   let b = 0x01000193
   for (let index = 0; index < text.length; index += 1) {
