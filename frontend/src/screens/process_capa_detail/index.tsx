@@ -182,6 +182,15 @@ export default function ProcessCapaDetail() {
     if (road && JSON.stringify(road) !== JSON.stringify(ask)) setAsk(road)
   }
   const [applied, setApplied] = useState<string | null>(null)
+  // 마지막으로 보인 공정 — 아무도 공정을 고르지 않은 기본 상태에서 조회기간 · 리비전을 바꿔도 보던 공정을 둔다(지금 앱은 정한
+  // 공정을 세션에 적어 다음 회차가 기본 공정을 다시 고르지 않는다 — resolve_process_and_month).
+  const [shownProcess, setShownProcess] = useState<string | null>(null)
+  const [seenSource, setSeenSource] = useState(() => JSON.stringify([revision, period]))
+  const sourceKey = JSON.stringify([revision, period])
+  if (sourceKey !== seenSource) {
+    setSeenSource(sourceKey)
+    if (!ask?.process && shownProcess) setAsk({ ...(ask ?? {}), process: shownProcess })
+  }
   const [month, setMonth] = useState<number | null>(null)
   const [anchor, setAnchor] = useState<{ key: string; month: number | null }>({ key: '', month: null })
   // 보기 조건 · 근거 상자 — 화면 값 칸(탭을 닫아도 남는다).
@@ -202,6 +211,7 @@ export default function ProcessCapaDetail() {
   // 새 길(들어옴 · 공정을 바꿈)의 답이 오면 그 달을 열고 가로 시작 위치를 정한다(한 번만 — 그리는 동안 고친다).
   if (entry && !result.isPlaceholderData && applied !== askKey) {
     setApplied(askKey)
+    setShownProcess(entry.process)
     setMonth(entry.month)
     setAnchor({ key: `${entry.process}:${entry.scroll_month ?? ''}:${askKey}`, month: entry.scroll_month })
   }
