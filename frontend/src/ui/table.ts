@@ -1,6 +1,7 @@
 // 읽기 표 순수 함수 — 찾기 · 정렬 · 보이는 줄 고르기. 앱 전체 읽기 표(지금 st.dataframe 80자리)가 함께 쓴다.
 // 칸은 {원래 값, 보일 글} 이다(결정 4 — 글은 서버가 짓는다). 정렬은 원래 값으로(화면은 표시명, 정렬 ·
-// 찾기 · CSV 는 원본 — UI-DAT-10), 찾기는 보일 글과 원래 값 둘 다에서 찾는다.
+// 찾기 · CSV 는 원본 — UI-DAT-10), 찾기는 보일 글과 원래 값 둘 다에서 찾는다. 찾기는 줄을 거르지 않는다 —
+// 맞는 칸을 밝히고 건수와 위아래 이동을 준다(지금 표 도구 막대 찾기 — glide 와 같다).
 import type { Cell } from '../api/types.ts'
 
 export type SortDir = 'asc' | 'desc'
@@ -16,15 +17,42 @@ function normalized(text: string): string {
   return text.normalize('NFC').toLocaleLowerCase('ko')
 }
 
-/** 찾을 글이 그 줄의 어느 칸(보일 글 또는 원래 값)에 들면 참. 빈 글이면 모든 줄. */
-export function matches(row: readonly Cell[], query: string): boolean {
+/** 찾을 글이 그 칸(보일 글 또는 원래 값)에 들면 참. 빈 글이면 거짓(밝힐 것이 없다). */
+export function cellMatches(cell: Cell, query: string): boolean {
   const wanted = normalized(query.trim())
-  if (!wanted) return true
-  return row.some(
-    (cell) =>
-      normalized(cell.text).includes(wanted) ||
-      (cell.value !== null && normalized(String(cell.value)).includes(wanted)),
-  )
+  if (!wanted) return false
+  return normalized(cell.text).includes(wanted) || (cell.value !== null && normalized(String(cell.value)).includes(wanted))
+}
+
+/** 찾을 글이 그 줄의 어느 칸에 들면 참. 빈 글이면 모든 줄. */
+export function matches(row: readonly Cell[], query: string): boolean {
+  if (!query.trim()) return true
+  return row.some((cell) => cellMatches(cell, query))
+}
+
+export type SearchHit = { position: number; column: number }
+
+/** 맞는 칸들 — 보이는 차례(위 → 아래, 왼쪽 → 오른쪽). 위아래 이동은 이 차례로 돈다. */
+export function searchHits(rows: readonly (readonly Cell[])[], order: readonly number[], query: string): SearchHit[] {
+  if (!query.trim()) return []
+  const hits: SearchHit[] = []
+  order.forEach((rowIndex, position) => {
+    ;(rows[rowIndex] ?? []).forEach((cell, column) => {
+      if (cellMatches(cell, query)) hits.push({ position, column })
+    })
+  })
+  return hits
+}
+
+/** 찾기 건수 글 — 지금 표 도구 막대 찾기와 같은 꼴(「1 result」 · 「3 results」). */
+export function resultLabel(count: number): string {
+  return `${count} result${count === 1 ? '' : 's'}`
+}
+
+/** 위아래 이동 — 끝에서 처음으로 돈다. 맞는 칸이 없으면 -1. */
+export function stepHit(current: number, count: number, step: 1 | -1): number {
+  if (count <= 0) return -1
+  return (((current < 0 ? (step === 1 ? -1 : 0) : current) + step) % count + count) % count
 }
 
 function compare(left: Cell['value'], right: Cell['value']): number {
@@ -35,9 +63,9 @@ function compare(left: Cell['value'], right: Cell['value']): number {
   return String(left).localeCompare(String(right), 'ko')
 }
 
-/** 찾고 정렬한 줄의 원래 차례 번호(안정 정렬 — 같은 값은 처음 차례). */
-export function visibleOrder(rows: readonly (readonly Cell[])[], query: string, sort: Sort): number[] {
-  const kept = rows.map((_row, index) => index).filter((index) => matches(rows[index] ?? [], query))
+/** 정렬한 줄의 원래 차례 번호(안정 정렬 — 같은 값은 처음 차례). 찾기는 줄을 거르지 않는다. */
+export function visibleOrder(rows: readonly (readonly Cell[])[], sort: Sort): number[] {
+  const kept = rows.map((_row, index) => index)
   if (!sort) return kept
   const sign = sort.dir === 'asc' ? 1 : -1
   return kept

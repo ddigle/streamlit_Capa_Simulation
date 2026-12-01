@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Cell } from '../api/types.ts'
-import { barFill, matches, nextSort, rowWindow, visibleOrder } from './table.ts'
+import { barFill, cellMatches, matches, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder } from './table.ts'
 
 const row = (process: string, label: string, rate: number | null): Cell[] => [
   { value: process, text: label },
@@ -26,11 +26,34 @@ describe('읽기 표 — 찾기 · 정렬', () => {
   })
 
   it('원래 값으로 정렬하고 빈 칸은 늘 끝에 둔다', () => {
-    expect(visibleOrder(rows, '', { column: 1, dir: 'asc' })).toEqual([2, 0, 1])
-    expect(visibleOrder(rows, '', { column: 1, dir: 'desc' })).toEqual([0, 2, 1])
-    expect(visibleOrder(rows, '', { column: 0, dir: 'asc' })).toEqual([1, 0, 2])
-    expect(visibleOrder(rows, '표시', null)).toEqual([0, 1, 2])
-    expect(visibleOrder(rows, 'proc-c', { column: 1, dir: 'asc' })).toEqual([2])
+    expect(visibleOrder(rows, { column: 1, dir: 'asc' })).toEqual([2, 0, 1])
+    expect(visibleOrder(rows, { column: 1, dir: 'desc' })).toEqual([0, 2, 1])
+    expect(visibleOrder(rows, { column: 0, dir: 'asc' })).toEqual([1, 0, 2])
+    expect(visibleOrder(rows, null)).toEqual([0, 1, 2])
+  })
+
+  it('찾기는 줄을 거르지 않고 맞는 칸을 보이는 차례로 짚는다(지금 표 도구 막대 찾기)', () => {
+    const order = visibleOrder(rows, { column: 1, dir: 'asc' })
+    expect(order).toHaveLength(3)
+    expect(searchHits(rows, order, 'proc-c')).toEqual([{ position: 0, column: 0 }])
+    expect(searchHits(rows, order, '표시')).toEqual([
+      { position: 0, column: 0 },
+      { position: 1, column: 0 },
+      { position: 2, column: 0 },
+    ])
+    expect(searchHits(rows, order, '  ')).toEqual([])
+    expect(cellMatches({ value: 0.9, text: '90.00%' }, '90.00')).toBe(true)
+    expect(resultLabel(1)).toBe('1 result')
+    expect(resultLabel(3)).toBe('3 results')
+    expect(resultLabel(0)).toBe('0 results')
+  })
+
+  it('위아래 이동은 끝에서 처음으로 돈다', () => {
+    expect(stepHit(-1, 3, 1)).toBe(0)
+    expect(stepHit(2, 3, 1)).toBe(0)
+    expect(stepHit(0, 3, -1)).toBe(2)
+    expect(stepHit(-1, 3, -1)).toBe(2)
+    expect(stepHit(0, 0, 1)).toBe(-1)
   })
 })
 
