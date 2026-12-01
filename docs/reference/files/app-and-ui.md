@@ -1589,8 +1589,8 @@
     - 서랍 Shift 범위(`pickChip`): 기준 칩(마지막으로 그냥·Ctrl 로 누른 칩, `S.trayAnchor`)부터 누른 칩까지 지금 보이는
       차례, Ctrl+Shift 는 더하기, 묶음 칩은 한 칸.
   - **키보드**(2026-10-26 E2E — 마우스 없이는 호기 하나를 고르거나 칩을 놓을 길이 없었다). 호기 상자(편집·층 보기)와 편집의
-    도면 요소는 Tab 자리(`tabindex`·`role=button`·`aria-pressed`)이고 Enter·Space 가 누르기다(`host.onkeydown` — 편집은
-    그것 하나, Ctrl·Shift 는 `toggleSelected`; 층 보기는 `select` + `notePick`). 서랍 칩은 이름(`sle-chip-name`)이 단추라
+    도면 요소는 Tab 자리(`tabindex`·`role=button`·`aria-pressed`)이고 Enter·Space 가 누르기다(`host.onkeydown` — 그것
+    하나, Ctrl·Shift 는 `toggleSelected`(층 보기는 호기만), 층 보기는 `notePick` 도). 서랍 칩은 이름(`sle-chip-name`)이 단추라
     「×」 와 나란하다 — Enter 는 보이는 도면 가운데(서랍 몫 `trayReserve` 를 뺀)에 놓고 초점을 놓은 호기로(`placeChipByKey`),
     Space 는 `pickChip`. 초점 테는 화면 px 로 띄운 rect(`sle-focus-ring`, `FOCUS_GAP_PX`)다 — SVG 안의 outline 은 배율로
     커진다. `renderItems` 는 그리기 전 초점(`focusSpot`)을 같은 id 의 새 노드로 돌려주고(`restoreFocus`), 칩이 사라졌으면
@@ -1755,10 +1755,10 @@
       서식은 sessionStorage `capa.space.formatClip.v1`(층·FAB 공용) + 페이지 안 쪽지 `window.__capaSpaceFormat` 이고 회차마다
       `S.formatClip` 으로 한 번 읽는다 — 파이썬으로 보내지 않는다.
   - **층 상세 보기 둘**(2026-10-23 사용자 요청 3·8, 보기 전용 층 뷰어만 — FAB·배치 편집기는 그대로).
-    - 호기 누르기: 끌지 않고 누른 뒤·Esc 뒤 `notePick` 이 고른 호기(호기가 아니면 null)를 트리거 `pick`
+    - 호기 누르기: 끌지 않고 누른 뒤·Esc 뒤 `notePick` 이 기준 호기(아니면 null)를 트리거 `pick`
       (`{epoch, id}`)으로 보낸다 — 같은 값은 다시 보내지 않고, data `pickToServer`(필요 단축 보기를 켠 동안만 참 — 사양 D11)가
       거짓이면 보내지 않는다. 파이썬 `_dispatch_pick` 이 epoch 를 대조해 `on_pick` 을 부른다. `data.picked`(파이썬이 쥔 값)가
-      바뀐 회차에 `syncPick` 이 도면의 고르기를 맞추고 새로 선 도면은 다시 고른다. 보내지 않는 동안은 파이썬 값을 잊고, 다시
+      바뀐 회차에 `syncPick` 이 고르기를 맞추고(고른 것 안이면 기준만) 새로 선 도면은 다시 고른다. 보내지 않는 동안은 파이썬 값을 잊고, 다시
       보내기 시작한 회차에 이미 고른 호기를 한 번 보낸다(`queueMicrotask` 뒤로).
       문턱(3px)을 넘은 끌기(`drag.travelled` — 전체 보기에서 화면이 움직이지 않아도)는 누르기가 아니다.
     - 겹친 반입 예정 숨기기: 기준일에 반입 전인 호기가 그날 보이는(반입했고 안 빠진) 다른 호기와 넓이가 0 보다 크게
