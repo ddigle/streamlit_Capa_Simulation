@@ -85,7 +85,7 @@ export default function StaticCapa() {
   }, [data])
 
   const card = data ? block<{ items: string[]; icon: string }>(data, 'card.threshold') : undefined
-  const error = data ? block<{ code: string; message: string }>(data, 'error') : undefined
+  const error = data ? block<{ code: string; mark: string | null; line: string | null }>(data, 'error') : undefined
   return (
     <div className="capa-static-capa" data-testid="static-capa">
       <h1 className="capa-sr-only">{block<{ items: string[] }>(data ?? { blocks: {}, meta: {} as ViewData['meta'] }, 'title')?.items[0] ?? TITLE}</h1>
@@ -95,11 +95,16 @@ export default function StaticCapa() {
         </SidebarCard>
       ) : null}
       {view.isError ? <div className="capa-data-error" role="alert">{SHELL_TEXT.failed}</div> : null}
-      {error ? (
-        <div className="capa-data-error" role="alert" data-code={error.code}>
-          {error.message}
-        </div>
+      {error?.mark ? (
+        // 자리에는 마크만 — 글은 ST-20 알림(알림창 · Alarm)으로만 간다(지금 data_error_mark).
+        <span className="capa-data-error-mark" data-code={error.code} data-key="capa-data-error-mark">
+          <span className="capa-data-error-mark-icon" aria-hidden="true">
+            !
+          </span>
+          {error.mark}
+        </span>
       ) : null}
+      {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
       {data && !error ? SECTIONS.map((section) => <ResultBox key={section} data={data} section={section} source={source} />) : null}
     </div>
   )

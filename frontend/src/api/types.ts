@@ -16,7 +16,6 @@ export type TableBlock = {
   rows: Cell[][]
   bar?: { column: string; min: number; max: number; tone: 'shortage' | 'warning' }
   height: 'content' | number
-  csv: string
 }
 
 export type Metric = { label: string; value: string; tone?: 'critical' | 'attention' | 'neutral' }

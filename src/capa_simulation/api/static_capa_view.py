@@ -22,6 +22,7 @@ import csv
 import io
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Final, Literal
 
 from capa_simulation.api import cell_text
@@ -68,10 +69,6 @@ WARNING_COLUMNS: Final[tuple[tuple[str, str, CellKind], ...]] = (
 SECURE_COLUMNS: Final[tuple[tuple[str, str, CellKind], ...]] = (
     ("확보기준 추가대수", "확보까지 추가", "integer"),
 )
-CSV_FILE_NAMES: Final[Mapping[str, str]] = {
-    "warning": "static_capa_warning_shortfalls.csv",
-    "secure": "static_capa_secure_shortfalls.csv",
-}
 
 
 # --------------------------------------------------------------------------- 화면 쪽 규칙 한 벌
@@ -166,7 +163,6 @@ def shortfall_table(
             if len(displayed) <= SHORTFALL_TABLE_CONTENT_ROWS
             else SHORTFALL_TABLE_MAX_HEIGHT_PX
         ),
-        "csv": CSV_FILE_NAMES["warning" if warning_section else "secure"],
     }
 
 
@@ -428,7 +424,19 @@ def blocks(source: CalcSource, done: Computed, selected: tuple[int, int]) -> dic
         "icon": THRESHOLD_CARD_ICON,
     }
     if done.error is not None:
-        out[f"{VIEW}/error"] = {"code": ERROR_CODE, "message": done.error, "stage": done.stage}
+        from capa_simulation.components.data_error_mark import MARK_LABEL
+        from capa_simulation.page_bootstrap import empty_state
+
+        # 자리에는 「데이터 Error」 마크(빈 상태 글이면 회색 한 줄)만 서고 글은 ST-20 알림으로만
+        # 간다(`data_error_mark.place_html` 과 같다).
+        state = empty_state(done.error)
+        out[f"{VIEW}/error"] = {
+            "code": ERROR_CODE,
+            "message": done.error,
+            "stage": done.stage,
+            "mark": None if state is not None else MARK_LABEL,
+            "line": None if state is None else state.line,
+        }
         out[f"{VIEW}/alerts"] = {"items": [done.alert] if done.alert else []}
         return out
     assert done.warning is not None and done.secure is not None
@@ -457,19 +465,25 @@ def blocks(source: CalcSource, done: Computed, selected: tuple[int, int]) -> dic
 
 
 def shortfall_csv(done: Computed, section: str) -> tuple[str, bytes]:
-    """부족 표 CSV — 화면은 표시명, 파일은 원본(UI-DAT-10): 머리는 보이는 칸 이름, 칸은 원래 값."""
+    """부족 표 CSV — 지금 표 도구 막대 내려받기와 같은 바이트: 화면은 표시명, 파일은 원본.
+
+    머리는 프레임 열 이름(보이는 칸 이름이 아니다 — 「경고기준 필요대수」), 칸은 원래 값(공정 원본
+    · 확보율 원값), 줄 끝 LF · UTF-8 BOM, 파일 이름은 Streamlit 꼴 `<UTC 시각>_export.csv` 다(지금
+    앱 사본에서 받은 파일과 머리 없는 Chrome 으로 대조 — UI-DAT-10).
+    """
     if section not in SECTIONS:
         raise ValueError(section)
     frame = done.warning if section == "warning" else done.secure
     spec = BASE_COLUMNS + (WARNING_COLUMNS if section == "warning" else SECURE_COLUMNS)
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
-    writer.writerow([label for _name, label, _kind in spec])
+    writer.writerow([name for name, _label, _kind in spec])
     if frame is not None and not frame.empty:
         displayed = display_shortfalls(frame, warning_section=section == "warning")
         for record in displayed.itertuples(index=False, name=None):
             writer.writerow([_csv_value(value) for value in record])
-    return CSV_FILE_NAMES[section], ("﻿" + buffer.getvalue()).encode("utf-8")
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H-%M")
+    return f"{stamp}_export.csv", ("\ufeff" + buffer.getvalue()).encode("utf-8")
 
 
 def _csv_value(value: Any) -> Any:

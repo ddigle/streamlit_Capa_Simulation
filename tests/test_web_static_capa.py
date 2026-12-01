@@ -326,16 +326,20 @@ def test_the_view_refuses_with_a_readable_reason(
     assert body["message"]
 
 
-def test_the_csv_carries_original_values_under_shown_labels(host: Any) -> None:
-    response = http(host, "GET", "/api/v1/views/static-capa/shortfalls.csv?section=secure")
+def test_the_csv_matches_the_current_toolbar_download(host: Any) -> None:
+    """지금 표 도구 막대 CSV 와 같은 꼴 — 머리는 프레임 열 이름, BOM · LF, `<UTC 시각>_export`."""
+    response = http(host, "GET", "/api/v1/views/static-capa/shortfalls.csv?section=warning")
     assert response.status == 200
-    assert response.header("content-disposition") == (
-        'attachment; filename="static_capa_secure_shortfalls.csv"'
+    disposition = response.header("content-disposition") or ""
+    assert re.fullmatch(
+        r'attachment; filename="\d{4}-\d{2}-\d{2}T\d{2}-\d{2}_export\.csv"', disposition
     )
     text = response.body.decode("utf-8")
-    assert text.startswith("﻿")
-    rows = list(csv.reader(io.StringIO(text.lstrip("﻿"))))
-    assert rows[0] == ["년월", "공정", "확보율", "가용대수", "소요대수", "확보까지 추가"]
+    assert text.startswith("\ufeff") and "\r\n" not in text
+    rows = list(csv.reader(io.StringIO(text.lstrip("\ufeff"))))
+    assert rows[0] == [name for name, _label, _kind in static_capa_view.BASE_COLUMNS] + [
+        name for name, _label, _kind in static_capa_view.WARNING_COLUMNS
+    ]
 
 
 def test_shell_status_draws_the_header_and_neutral_conditions(host: Any) -> None:
@@ -411,6 +415,8 @@ def test_a_stop_follows_the_page_flow_and_sends_st20(
         ValueError("시험용 계산 멈춤" if capacity_fails else "시험용 확보율 오류")
     )
     assert blocks["static_capa/error"]["message"] == message
+    assert blocks["static_capa/error"]["mark"] == "데이터 Error"
+    assert blocks["static_capa/error"]["line"] is None
     [note] = blocks["static_capa/alerts"]["items"]
     expected = data_error_note(message, code="ST-20")
     for field in ("code", "kind", "level", "short", "full", "id"):

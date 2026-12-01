@@ -212,7 +212,17 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             ))}
           </main>
         </div>
-        <AlarmPanel open={alarmOpen} onClose={() => setAlarmOpen(false)} levels={manifest.texts.levels} texts={alarmTexts} />
+        <AlarmPanel
+          open={alarmOpen}
+          onClose={() => setAlarmOpen(false)}
+          // 「그 화면으로」 — 줄의 화면 주소(href)를 지금 앱 주소 그대로 탭 길로 연다.
+          onGo={(href) => {
+            go(tabOf(parseLocation(`/${href}`, '')))
+            setAlarmOpen(false)
+          }}
+          levels={manifest.texts.levels}
+          texts={alarmTexts}
+        />
         <AlertToasts levels={manifest.texts.levels} />
         <GuideDialog screen={guide} onClose={() => setGuide(null)} />
       </CardSlotContext.Provider>

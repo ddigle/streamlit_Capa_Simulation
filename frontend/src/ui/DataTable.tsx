@@ -77,7 +77,7 @@ export function DataTable(props: {
           <Icon name="search" />
         </button>
         {props.csvHref ? (
-          <a className="capa-tool" href={props.csvHref} download={table.csv} aria-label={CSV_LABEL} title={CSV_LABEL}>
+          <a className="capa-tool" href={props.csvHref} download aria-label={CSV_LABEL} title={CSV_LABEL}>
             <Icon name="download" />
           </a>
         ) : null}

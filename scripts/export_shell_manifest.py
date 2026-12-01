@@ -54,6 +54,7 @@ ALARM_TEXT_KEYS = (
     "table_rows",
     "table_rows_clipped",
     "table_csv",
+    "go",
 )
 _ICON = re.compile(r"^:material/([a-z0-9_]+):$")
 _SUPPORT = re.compile(
@@ -175,7 +176,8 @@ def build() -> dict[str, Any]:
             "tabs": {key: page_tabs.TEXT[key] for key in TAB_TEXT_KEYS},
             "alarm": {key: alert_center.TEXT[key] for key in ALARM_TEXT_KEYS},
             "levels": dict(alerts.LEVEL_LABELS),
-            # 없는 화면 주소로 들어와 HOME 을 연 때의 사건 알림(`missing_page` — `{path}` 는 화면이 채움).
+            # 없는 화면 주소로 들어와 HOME 을 연 때의 사건 알림(`missing_page` — `{path}` 는 화면이
+            # 채움).
             "missing": {
                 "code": missing_page.MISSING_CODE,
                 "level": alerts.spec(missing_page.MISSING_CODE).level,

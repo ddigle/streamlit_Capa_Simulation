@@ -191,7 +191,7 @@
 /* 막대와 글이 한 칸에 선다 — 칸이 좁으면 막대가 줄고 글은 그대로(지금 ProgressColumn 과 같은 뜻). */
 .capa-bar {
   display: inline-block;
-  width: calc(100% - 62px);
+  width: calc(100% - 52px);
   min-width: 8px;
   height: 5px;
   border-radius: 3px;
@@ -208,8 +208,31 @@
 }
 .capa-bar-text {
   display: inline-block;
-  width: 56px;
+  width: 46px;
   margin-left: 4px;
   text-align: right;
   font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- 데이터 Error 마크(data_error_mark) */
+.capa-data-error-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px 2px 4px;
+  border: var(--capa-bar-outline-width) solid var(--capa-alert-error);
+  border-radius: 999px;
+  color: var(--capa-alert-error);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.capa-data-error-mark-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--capa-alert-error);
+  color: var(--capa-accent-text);
+  font-size: 11px;
 }

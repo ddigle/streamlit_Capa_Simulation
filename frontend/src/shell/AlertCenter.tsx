@@ -58,7 +58,12 @@ function Table(props: { table: AlertTable; texts: Record<string, string> }) {
   )
 }
 
-function Row(props: { row: AlarmRow; levels: Record<string, string>; texts: Record<string, string> }) {
+function Row(props: {
+  row: AlarmRow
+  levels: Record<string, string>
+  texts: Record<string, string>
+  onGo: (href: string) => void
+}) {
   const { row } = props
   return (
     <li className="capa-alarm-row" data-level={row.level} data-code={row.code} data-resolved={row.resolvedAt !== null || undefined}>
@@ -79,6 +84,11 @@ function Row(props: { row: AlarmRow; levels: Record<string, string>; texts: Reco
         ) : null}
       </div>
       {row.full !== row.short ? <p className="capa-alarm-full">{row.full}</p> : null}
+      {row.href ? (
+        <button type="button" className="capa-button capa-alarm-go" data-key="alert_center_go" onClick={() => props.onGo(row.href)}>
+          {props.texts.go}
+        </button>
+      ) : null}
       {row.tables.map((table) => (
         <Table key={table.title} table={table} texts={props.texts} />
       ))}
@@ -115,6 +125,7 @@ export function AlertToasts(props: { levels: Record<string, string> }) {
 export function AlarmPanel(props: {
   open: boolean
   onClose: () => void
+  onGo: (href: string) => void
   levels: Record<string, string>
   texts: Record<string, string>
 }) {
@@ -137,7 +148,7 @@ export function AlarmPanel(props: {
       {rows.length ? (
         <ol className="capa-alarm-list">
           {[...rows].reverse().map((row) => (
-            <Row key={row.id} row={row} levels={props.levels} texts={props.texts} />
+            <Row key={row.id} row={row} levels={props.levels} texts={props.texts} onGo={props.onGo} />
           ))}
         </ol>
       ) : (

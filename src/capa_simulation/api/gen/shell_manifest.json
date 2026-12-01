@@ -625,7 +625,8 @@
    "table_open": "{title} 보기",
    "table_rows": "{n}행",
    "table_rows_clipped": "앞 {n}건 · 전체 {total}건",
-   "table_csv": "CSV 내려받기"
+   "table_csv": "CSV 내려받기",
+   "go": "그 화면으로"
   },
   "levels": {
    "info": "알림",
