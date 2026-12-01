@@ -2,7 +2,7 @@
 // 대로) · 「조회 조건」 구역(조건 패널 + 화면 카드 칸) · Support 상자 · 앱 정보 카드. 차례 · 라벨은 서버
 // 껍데기 목록(navigation · app.py 선언에서 뽑음)을 그대로 그린다.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Conditions, Manifest, ScreenDecl } from '../api/types.ts'
+import type { ConditionRow, Conditions, Manifest, ScreenDecl } from '../api/types.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { ModuleBox } from '../screens/internal_modules/ModuleBox.tsx'
@@ -54,6 +54,7 @@ function Box(props: {
 export function ConditionPanel(props: {
   conditions: Conditions | undefined
   setPageConditionSlot?: ((element: HTMLElement | null) => void) | undefined
+  onOpen?: ((slug: ConditionRow['slug']) => void) | undefined
 }) {
   const { setPageConditionSlot } = props
   const rows = props.conditions?.rows ?? []
@@ -77,6 +78,7 @@ export function ConditionPanel(props: {
             data-key={`sidebar_${row.slug}_field`}
             data-pending={row.pending || undefined}
             title={row.value}
+            onClick={() => props.onOpen?.(row.slug)}
           >
             <Icon name={row.icon} />
             <span className="capa-condition-value">{row.value}</span>
@@ -101,6 +103,7 @@ export function Sidebar(props: {
   setPageBoxSlot?: (element: HTMLElement | null) => void
   setPageConditionSlot?: (element: HTMLElement | null) => void
   onCollapse: () => void
+  onOpenCondition?: (slug: ConditionRow['slug']) => void
 }) {
   const { manifest, active, onGo, credits, setCardSlot, setPageBoxSlot, conditions, showConditions, onCollapse } = props
   const byId = new Map(manifest.screens.map((screen) => [screen.id, screen]))
@@ -176,7 +179,9 @@ export function Sidebar(props: {
             <span className="capa-section-hint">{manifest.conditions_section.hint}</span>
           </div>
         ) : null}
-        {showConditions ? <ConditionPanel conditions={conditions} setPageConditionSlot={props.setPageConditionSlot} /> : null}
+        {showConditions ? (
+          <ConditionPanel conditions={conditions} setPageConditionSlot={props.setPageConditionSlot} onOpen={props.onOpenCondition} />
+        ) : null}
         {/* 화면 조작 상자(Space 「Space 도면」) — 조건 패널 바로 밑 · 카드 위(지금 page_box_key 차례). */}
         <div className="capa-sidebar-page-box" ref={setPageBoxSlot} />
         <div className="capa-sidebar-cards" ref={setCardSlot} />

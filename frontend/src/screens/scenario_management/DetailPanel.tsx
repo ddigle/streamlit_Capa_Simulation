@@ -1,0 +1,167 @@
+// 「상세」 칸 — 리비전 표(제목 · 원천 코드 · 최근 수정 · r · 리비전명 · 상태, 고른 줄의 값 줄 — 메모 · 만든 때 · 부모)
+// · 「선택한 리비전 불러오기」 · 「공식으로 지정…」(관리자부터) · 결과 칸 · 「보관…」 → 보관 칸(확인 체크 · 「보관 실행」,
+// 최신 공식이면 잠금 · 까닭 풍선). 쓰는 차례로 짠다 — 불러오기가 먼저, 보관은 아래(UI-LAY-06).
+import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { postJson, type ListDraft, type Notice, type RevisionsBlock, type ScenarioView } from '../../api/scenarioMgmt.ts'
+import { Caption, Checkbox, Notice as Place, StButton } from '../../ui/stlike/stlike.tsx'
+import { Icon } from '../../ui/Icon.tsx'
+import { announce, errorText, loadRevision, splitIcon } from './common.ts'
+import { ListGrid } from './ListGrid.tsx'
+import { rowsOf } from './ListManagement.tsx'
+import { OfficialDialog } from './OfficialDialog.tsx'
+
+export function DetailPanel(props: {
+  view: ScenarioView
+  revisions: RevisionsBlock | undefined
+  draft: ListDraft
+  setDraft: (draft: ListDraft) => void
+  canEdit: boolean
+  officialLock: { scenario_id: string; help: string } | null
+  onRename: (id: string, text: string, shown: string) => void
+  refresh: () => void
+}) {
+  const { view, revisions, draft, setDraft } = props
+  const texts = view.ui.texts
+  const queryClient = useQueryClient()
+  const [failure, setFailure] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [official, setOfficial] = useState<{ scenario: string; revision: string } | null>(null)
+  const [archiveOpen, setArchiveOpen] = useState(false)
+  const [archiveConfirm, setArchiveConfirm] = useState(false)
+  const [archiveFailure, setArchiveFailure] = useState<string | null>(null)
+  if (!revisions) return null
+  const picked = revisions.picked
+  const rows = rowsOf(revisions)
+  const pickedIndex = picked ? revisions.ids.indexOf(picked) : -1
+  const pickedRow = pickedIndex >= 0 ? rows[pickedIndex] : undefined
+  const owner = revisions.owner
+  const locked = props.officialLock?.scenario_id === owner
+
+  const load = async () => {
+    if (!picked) return
+    setBusy(true)
+    setFailure(null)
+    const failed = await loadRevision(queryClient, owner, picked)
+    setBusy(false)
+    if (failed) setFailure(failed)
+    else setDraft({ ...draft, picked: null })
+  }
+
+  const archive = async () => {
+    setArchiveFailure(null)
+    try {
+      const done = await postJson<{ notices: Notice[] }>('/scenario-mgmt/archive', { scenario_id: owner, confirmed: archiveConfirm })
+      announce(done.notices)
+      setArchiveOpen(false)
+      setArchiveConfirm(false)
+      setDraft({ ...draft, opened: null, picked: null })
+      props.refresh()
+    } catch (error) {
+      setArchiveFailure(errorText(error))
+    }
+  }
+
+  return (
+    <div className="smg-detail" data-key="scenario_detail">
+      <div className="smg-rev-head">
+        <div className="smg-rev-title">{revisions.title}</div>
+        <Caption>{revisions.sub}</Caption>
+      </div>
+      {revisions.ids.length ? (
+        <>
+          <ListGrid
+            label="리비전"
+            name="scenario_list_revisions"
+            columns={[
+              { key: 'no', head: 'r', width: '44px' },
+              { key: 'name', head: '리비전명', editable: true, tip: true },
+              { key: 'status', head: '상태', width: '40%', tip: true },
+            ]}
+            rows={rows}
+            ids={revisions.ids}
+            marks={revisions.marks}
+            selected={picked}
+            readonly={!props.canEdit}
+            onSelect={(id) => setDraft({ ...draft, opened: owner, picked: id })}
+            onRename={props.onRename}
+          />
+          {pickedRow ? (
+            <Caption className="smg-value-line">
+              {[pickedRow.memo?.text, pickedRow.created?.text, pickedRow.parent?.text ? `부모 ${pickedRow.parent.text}` : '']
+                .filter(Boolean)
+                .join(' · ')}
+            </Caption>
+          ) : null}
+          <div className="smg-actions">
+            <StButton
+              kind="primary"
+              icon="download"
+              disabled={!picked}
+              busy={busy}
+              help={picked ? null : texts.revision_pick_help}
+              name="scenario_card_load"
+              onClick={load}
+            >
+              {texts.load}
+            </StButton>
+            {view.ui.can.official ? (
+              <StButton
+                icon="verified"
+                disabled={!picked}
+                help={picked ? null : texts.revision_pick_help}
+                name="scenario_list_action_official"
+                onClick={() => picked && setOfficial({ scenario: owner, revision: picked })}
+              >
+                {texts.official}
+              </StButton>
+            ) : null}
+          </div>
+          {failure ? <Place kind="error">{failure}</Place> : null}
+        </>
+      ) : (
+        <Caption>{texts.no_revisions}</Caption>
+      )}
+      {view.ui.can.archive ? (
+        <>
+          <div>
+            <StButton kind="tertiary" icon="archive" name="scenario_list_action_archive" onClick={() => setArchiveOpen(!archiveOpen)}>
+              {texts.archive}
+            </StButton>
+          </div>
+          {archiveOpen ? (
+            <div className="smg-archive-box" data-key="scenario_archive_box">
+              {locked ? (
+                <>
+                  <Caption className="smg-icon-line">
+                    <Icon name={splitIcon(texts.archive_locked ?? '').icon} />
+                    {splitIcon(texts.archive_locked ?? '').label}
+                  </Caption>
+                  <StButton kind="primary" icon="archive" disabled stretch help={props.officialLock?.help}>
+                    {texts.archive_run}
+                  </StButton>
+                </>
+              ) : (
+                <>
+                  <Checkbox label={revisions.archive_confirm} checked={archiveConfirm} onChange={setArchiveConfirm} />
+                  <StButton
+                    kind="primary"
+                    icon="archive"
+                    disabled={!archiveConfirm}
+                    stretch
+                    help={archiveConfirm ? texts.archive_effect_help : texts.archive_lock_help}
+                    onClick={archive}
+                  >
+                    {texts.archive_run}
+                  </StButton>
+                </>
+              )}
+              {archiveFailure ? <Place kind="error">{archiveFailure}</Place> : null}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+      <OfficialDialog target={official} texts={texts} onClose={() => setOfficial(null)} onDone={props.refresh} />
+    </div>
+  )
+}

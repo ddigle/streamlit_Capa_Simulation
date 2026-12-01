@@ -38,6 +38,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pandas as pd
 import pytest
 import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
@@ -329,6 +330,17 @@ def resolve(
                 data = item["data"] if isinstance(item["data"], dict) else {}
                 picked = {name: data.get(name) for name in where.get("pick") or sorted(data)}
                 return fp_core.value_block(picked, keep_values=keep)
+    if source == "component":
+        # v2 부품 data 의 행 목록(받아 적은 부품 — `install_recorders`)을 등록표 칸 차례의 표로.
+        for item in RECORD.components:
+            if item["name"] == where["name"] and item["key"] == where.get("key"):
+                data = item["data"] if isinstance(item["data"], dict) else {}
+                rows = data.get(where.get("rows", "rows")) or []
+                columns = [str(name) for name in where["columns"]]
+                frame = pd.DataFrame(
+                    [[row.get(name) for name in columns] for row in rows], columns=columns
+                )
+                return fp_core.table_block(frame, key_columns=spec.key_columns, keep_values=keep)
         return None
     if source == "download":
         for item in RECORD.downloads:

@@ -13,6 +13,7 @@ import { appStore, useApp } from '../state/app.ts'
 import { createShellStore, useShell, type ShellStore, type TabKey } from '../state/shell.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { AlarmPanel, AlertToasts } from './AlertCenter.tsx'
+import { ConditionPopups, type ConditionSlug } from './ConditionPopups.tsx'
 import { GuideDialog } from './GuideDialog.tsx'
 import { HeaderBand } from './HeaderBand.tsx'
 import { LoginGate } from './LoginGate.tsx'
@@ -44,6 +45,7 @@ const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
   required_shortening: lazy(() => import('../screens/required_shortening/index.tsx')),
   reference_data: lazy(() => import('../screens/reference_data/index.tsx')),
   load_conversion: lazy(() => import('../screens/load_conversion/index.tsx')),
+  scenario_management: lazy(() => import('../screens/scenario_management/index.tsx')),
 }
 const NARROW = '(max-width: 767.98px)'
 
@@ -89,6 +91,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const unread = useAlerts((state) => state.rows.filter((row) => !row.read).length)
   const [alarmOpen, setAlarmOpen] = useState(false)
   const [guide, setGuide] = useState<string | null>(null)
+  const [condition, setCondition] = useState<ConditionSlug | null>(null)
   const [cardSlot, setCardSlot] = useCardSlot()
   const [pageBoxSlot, setPageBoxSlot] = useCardSlot()
   const [pageConditionSlot, setPageConditionSlot] = useCardSlot()
@@ -212,6 +215,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             setPageBoxSlot={setPageBoxSlot}
             setPageConditionSlot={setPageConditionSlot}
             onCollapse={() => setSidebar(window.matchMedia(NARROW).matches ? 'auto' : 'closed')}
+            onOpenCondition={setCondition}
           />
           <div className="capa-shell-main">
             <HeaderBand
@@ -265,6 +269,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
           <AlertToasts levels={manifest.texts.levels} />
           <GuideDialog screen={guide} onClose={() => setGuide(null)} />
           </PageConditionSlotContext.Provider>
+          <ConditionPopups open={condition} activeScreen={active} onClose={() => setCondition(null)} onGo={go} />
         </PageBoxSlotContext.Provider>
       </CardSlotContext.Provider>
     </div>

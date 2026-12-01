@@ -595,7 +595,148 @@
      ]
     }
    ],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "scenario_management/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header)",
+     "api": {
+      "view": "scenario-management",
+      "block": "scenario_management/title"
+     },
+     "today": "free"
+    },
+    {
+     "id": "scenario_management/alerts",
+     "kind": "alerts",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "components.scenario_management._report_missing_official(SC-01) ← page_bootstrap.missing_official_note",
+     "api": {
+      "view": "scenario-management",
+      "block": "scenario_management/alerts"
+     },
+     "today": "free"
+    },
+    {
+     "id": "scenario_management/list",
+     "kind": "table",
+     "apptest": {
+      "source": "component",
+      "name": "scenario_list_grid._GRID",
+      "key": "scenario_list_table",
+      "columns": [
+       "name",
+       "latest",
+       "official",
+       "updated"
+      ]
+     },
+     "producer": "services.scenario_list_edits.scenarios_payload ← components.scenario_management._scenario_facts · _read_saved · reconcile(올라와 있는 시나리오를 엶)",
+     "api": {
+      "view": "scenario-management",
+      "block": "scenario_management/list"
+     },
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "name"
+      ]
+     },
+     "today": "free"
+    },
+    {
+     "id": "scenario_management/revisions",
+     "kind": "table",
+     "apptest": {
+      "source": "component",
+      "name": "scenario_list_grid._GRID",
+      "key": "scenario_list_revisions",
+      "columns": [
+       "no",
+       "name",
+       "status",
+       "memo",
+       "created",
+       "parent"
+      ]
+     },
+     "producer": "services.scenario_list_edits.revisions_payload ← components.scenario_management._revision_facts(상태 「공식 vN · 올라와 있음 · 가상 n」)",
+     "api": {
+      "view": "scenario-management",
+      "block": "scenario_management/revisions"
+     },
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "no"
+      ]
+     },
+     "today": "free"
+    },
+    {
+     "id": "scenario_management@설비 시나리오/alerts",
+     "kind": "alerts",
+     "tab": "설비 시나리오",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "components.equipment_scenario_management.report_session_notices(SB-20) · report_layout_traces(SC-03)",
+     "api": {
+      "view": "scenario-management/equipment",
+      "block": "scenario_management@설비 시나리오/alerts"
+     },
+     "today": "free"
+    },
+    {
+     "id": "scenario_management@설비 시나리오/scenarios",
+     "kind": "table",
+     "tab": "설비 시나리오",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0
+     },
+     "producer": "components.equipment_scenario_management.scenario_rows ← persistence.equipment_cache 설비 시나리오 목록(새 세션 기본 쌍)",
+     "api": {
+      "view": "scenario-management/equipment",
+      "block": "scenario_management@설비 시나리오/scenarios"
+     },
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "설비 시나리오"
+      ]
+     },
+     "today": "free"
+    },
+    {
+     "id": "scenario_management@설비 시나리오/revisions",
+     "kind": "table",
+     "tab": "설비 시나리오",
+     "apptest": {
+      "source": "dataframe",
+      "order": 1
+     },
+     "producer": "components.equipment_scenario_management.revision_rows ← load_equipment_schedule_revisions(고른 설비 시나리오 = 세션 시나리오)",
+     "api": {
+      "view": "scenario-management/equipment",
+      "block": "scenario_management@설비 시나리오/revisions"
+     },
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "리비전"
+      ]
+     },
+     "today": "free"
+    }
+   ]
   },
   {
    "id": "static_capa",

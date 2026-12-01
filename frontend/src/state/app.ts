@@ -35,6 +35,13 @@ export type AppState = {
   /** 화면이 그 계산에 쓴 조회 조건 줄(조회기간 「✓ 적용 · …」 표지가 화면 계산 결과라서). */
   screenConditions: Readonly<Record<string, Conditions>>
   resolve: (revision: string | null, period: readonly [number, number]) => void
+  /** 리비전 불러오기 — 고른 리비전과 그 프리셋 조회기간으로 바꾼다(지금 활성화 + 프리셋 적용). */
+  activate: (revision: string, period: readonly [number, number]) => void
+  /** 조회기간 팝업 「적용」. */
+  setPeriod: (period: readonly [number, number]) => void
+  /** 고른 설비 시나리오 쌍(결정 7 — id 둘). null 이면 새 세션 기본값(최신 공식 발행). */
+  equipment: { scenario: string; revision: string | null } | null
+  setEquipment: (pair: { scenario: string; revision: string | null }) => void
   setTheme: (theme: Theme) => void
   enter: () => void
   noteConditions: (screen: string, conditions: Conditions) => void
@@ -48,6 +55,10 @@ export function createAppStore() {
     theme: readTheme(),
     entered: readEntered(),
     screenConditions: {},
+    equipment: null,
+    activate: (revision, period) => set({ revision, period: [period[0], period[1]], resolved: true }),
+    setPeriod: (period) => set({ period: [period[0], period[1]] }),
+    setEquipment: (pair) => set({ equipment: { scenario: pair.scenario, revision: pair.revision } }),
     resolve: (revision, period) => {
       const state = get()
       const same = state.revision === revision && state.period?.[0] === period[0] && state.period?.[1] === period[1]

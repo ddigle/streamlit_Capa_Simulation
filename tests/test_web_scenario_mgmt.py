@@ -1,0 +1,398 @@
+# Purpose: 새 서버 시나리오 관리 · 사이드바 조건 팝업 창구가 지금 저장소 · 판정 함수로 읽고 쓰는지 끝-끝으로 지킨다.
+
+"""새 서버 시나리오 관리 창구(`api.scenario_mgmt` · `api.equipment_scenarios` · `api.condition_popups`).
+
+- 창구는 빈 저장소에서 첫 계산 요청이 내장 시드를 공식버전으로 세운 뒤 끝까지 부른다(Static Capa 창구
+  시험과 같은 바탕). 표 줄 · 글이 지금 앱과 같은지는 지문 대조(`scripts/fp_registry.json` 의
+  `scenario_management` 덩이)가 합성 표본으로 견주고, 이 시험은 창구의 흐름(읽기 · 쓰기 · 거절)을 본다.
+- 쓰기는 지금 저장소 함수를 부르므로 쓴 뒤 저장소를 직접 읽어 같은 결과인지 본다(지금 앱이 읽는 자리).
+- 공식 지정의 계산 검사 거절은 판정 함수를 거절로 바꿔 「쓰지 않고 그 글을 돌려준다」 를 본다.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+from asgi_driver import http
+
+from capa_simulation import settings
+from capa_simulation.api import calc_entry, scenario_mgmt
+from capa_simulation.api.host import create_host
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+VIEW = "/api/v1/views/scenario-management"
+
+
+@pytest.fixture(scope="module")
+def host(tmp_path_factory: pytest.TempPathFactory) -> Any:
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    folder = tmp_path_factory.mktemp("smgdb")
+    get_scenario_repository(str((folder / "capa_simulation.duckdb").resolve()))
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    calc_entry.forget_rechecks()
+    app = create_host(tmp_path_factory.mktemp("www"), data_dir=folder)
+    yield app
+    settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+    calc_entry.forget_rechecks()
+
+
+def _get(app: Any, target: str) -> tuple[int, dict[str, Any]]:
+    response = http(app, "GET", target)
+    return response.status, json.loads(response.body)
+
+
+def _post(app: Any, target: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    response = http(
+        app,
+        "POST",
+        target,
+        headers={"content-type": "application/json"},
+        body=json.dumps(payload).encode("utf-8"),
+    )
+    return response.status, json.loads(response.body)
+
+
+def _repository() -> Any:
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    return get_scenario_repository(str(settings.DUCKDB_PATH.resolve()))
+
+
+def test_the_view_serves_the_registry_blocks_and_grade_slots(host: Any) -> None:
+    status, body = _get(host, VIEW)
+    assert status == 200
+    data = body["data"]
+    blocks = data["blocks"]
+    assert blocks["scenario_management/title"] == {"items": ["시나리오 관리"]}
+    alerts = blocks["scenario_management/alerts"]["items"]
+    assert [note["code"] for note in alerts] == ["SC-01"]
+    assert alerts[0]["active"] is False  # 시드가 공식버전을 세웠다 — 해소 표지
+    listed = blocks["scenario_management/list"]
+    assert [column["name"] for column in listed["columns"]] == [
+        "name",
+        "latest",
+        "official",
+        "updated",
+    ]
+    assert len(listed["rows"]) == len(listed["ids"]) >= 1
+    # 첫 진입은 올라와 있는 시나리오를 연다 — 오른쪽 칸이 빈 채 서지 않는다.
+    loaded = data["loaded"]
+    assert listed["open"] == loaded["scenario_id"]
+    revisions = blocks["scenario_management/revisions"]
+    assert revisions["owner"] == loaded["scenario_id"]
+    assert revisions["picked"] == loaded["revision_id"]
+    status_cell = revisions["rows"][revisions["ids"].index(loaded["revision_id"])][2]
+    assert "올라와 있음" in status_cell["text"]
+    ui = data["ui"]
+    assert ui["modes"][:1] == ["목록 관리"]
+    assert "상세" in ui["sides"] and "점검" in ui["sides"]
+    assert {"list_edit", "official", "archive", "delete", "create"} <= set(ui["can"])
+
+
+def test_screen_texts_come_from_the_current_screen_source() -> None:
+    """상수가 없는 단추 글은 지금 조각 원문에 그대로 있어야 한다(두 벌의 그물)."""
+    sources = "".join(
+        (PROJECT_ROOT / "src" / "capa_simulation" / "components" / name).read_text(encoding="utf-8")
+        for name in (
+            "scenario_management.py",
+            "scenario_input_check.py",
+            "scenario_year_shift.py",
+            "scenario_transform.py",
+        )
+    )
+    texts = scenario_mgmt.screen_texts()
+    for name in (
+        "load",
+        "official",
+        "archive",
+        "archive_run",
+        "official_title",
+        "official_submit",
+        "official_confirm",
+        "official_spinner",
+        "clone_submit",
+        "clone_spinner",
+        "shift_before",
+        "shift_after",
+        "shift_compare",
+        "derived_submit",
+        "derived_name",
+        "derived_note",
+        "check_spinner",
+    ):
+        assert texts[name] in sources, name
+
+
+def test_a_draft_is_reconciled_and_saved_through_the_repository(host: Any) -> None:
+    _status, body = _get(host, VIEW)
+    listed = body["data"]["blocks"]["scenario_management/list"]
+    first = listed["ids"][0]
+    name = listed["rows"][0][0]["text"]
+    draft = {"scenarios": {first: {"seen": name, "text": f"  {name} · 고침  "}}}
+    status, preview = _post(host, "/api/v1/scenario-mgmt/list", {"draft": draft})
+    assert status == 200
+    data = preview["data"]
+    assert data["changes"]["counts"]["scenario"] == 1
+    assert data["pending"] == 1
+    marks = data["blocks"]["scenario_management/list"]["marks"]
+    assert marks[0]["saved"] == name
+    assert data["draft"]["scenarios"][first]["text"] == f"{name} · 고침"
+    status, saved = _post(host, "/api/v1/scenario-mgmt/list/save", {"draft": data["draft"]})
+    assert status == 200 and saved["data"]["saved"] is True
+    assert saved["data"]["notices"][0]["kind"] == "success"
+    assert "시나리오명 1건" in saved["data"]["notices"][0]["text"]
+    stored = {item.scenario_id: item.scenario_name for item in _repository().list_scenarios()}
+    assert stored[first] == f"{name} · 고침"
+    # 남이 먼저 바꾼 이름(본 이름이 다름)은 거부하고 쓰지 않는다.
+    stale = {"scenarios": {first: {"seen": name, "text": "다른 이름"}}}
+    status, refused = _post(host, "/api/v1/scenario-mgmt/list/save", {"draft": stale})
+    assert status == 200 and refused["data"]["saved"] is False
+    assert refused["data"]["notices"][0]["kind"] == "error"
+    stored = {item.scenario_id: item.scenario_name for item in _repository().list_scenarios()}
+    assert stored[first] == f"{name} · 고침"
+
+
+def test_official_preview_and_a_refused_calculation_writes_nothing(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from capa_simulation.components import capacity_gate
+
+    _status, body = _get(host, VIEW)
+    loaded = body["data"]["loaded"]
+    status, preview = _get(
+        host,
+        f"/api/v1/scenario-mgmt/official/preview?scenario={loaded['scenario_id']}"
+        f"&revision={loaded['revision_id']}",
+    )
+    assert status == 200
+    view = preview["data"]
+    assert view["same"] is True  # 시드의 공식 리비전 그대로
+    assert view["current"]["head"] == f"v{view['expected_latest_release_no']}"
+    assert view["next"]["head"] == f"v{view['expected_latest_release_no'] + 1}"
+    before = len(_repository().list_official_releases())
+
+    def refuse(*_args: Any, **_kwargs: Any) -> Any:
+        return capacity_gate.GateVerdict(False, "이 리비전은 Capa 계산이 실패해 막힘(시험)")
+
+    monkeypatch.setattr(capacity_gate, "official_publish_verdict", refuse)
+    status, refused = _post(
+        host,
+        "/api/v1/scenario-mgmt/official",
+        {
+            "scenario_id": loaded["scenario_id"],
+            "revision_id": loaded["revision_id"],
+            "release_name": "시험 공식안",
+            "note": "",
+            "expected_latest_release_no": view["expected_latest_release_no"],
+        },
+    )
+    assert status == 409 and refused["error"] == "calculation_refused"
+    assert "막힘(시험)" in refused["message"]
+    assert len(_repository().list_official_releases()) == before
+
+
+def test_official_publish_checks_the_seen_number_then_writes(host: Any) -> None:
+    _status, body = _get(host, VIEW)
+    loaded = body["data"]["loaded"]
+    latest = _repository().latest_official_release()
+    payload = {
+        "scenario_id": loaded["scenario_id"],
+        "revision_id": loaded["revision_id"],
+        "release_name": "시험 공식안",
+        "note": "끝-끝 시험",
+        "expected_latest_release_no": latest.release_no + 5,
+    }
+    status, moved = _post(host, "/api/v1/scenario-mgmt/official", payload)
+    assert status == 409 and moved["error"] == "official_moved"
+    status, missing = _post(
+        host, "/api/v1/scenario-mgmt/official", {**payload, "expected_latest_release_no": None}
+    )
+    assert status == 422 and missing["error"] == "seen_missing"
+    payload["expected_latest_release_no"] = latest.release_no
+    status, done = _post(host, "/api/v1/scenario-mgmt/official", payload)
+    assert status == 200, done
+    assert done["data"]["release_no"] == latest.release_no + 1
+    assert done["data"]["notices"][0]["text"].startswith(f"공식 v{latest.release_no + 1} · ")
+    assert _repository().latest_official_release().release_name == "시험 공식안"
+    _status, history = _get(host, "/api/v1/scenario-mgmt/history")
+    rows = history["data"]["blocks"]["scenario_management/history"]["rows"]
+    assert rows[0][0]["text"] == f"v{latest.release_no + 1}"
+
+
+def test_clone_shift_archive_restore_and_delete(host: Any) -> None:
+    _status, body = _get(host, VIEW)
+    loaded = body["data"]["loaded"]
+    source = f"?source=revision:{loaded['revision_id']}"
+    status, empty = _post(host, f"/api/v1/scenario-mgmt/clone{source}", {"scenario_name": ""})
+    assert status == 422 and empty["error"] == "missing_fields"
+    assert empty["message"].startswith("필수 칸이 비어 있습니다: 시나리오명")
+    fields = {
+        "scenario_name": "시험 복제본",
+        "source_code": "DEMO-TEST-01",
+        "source_name": "시험 원천",
+        "revision_name": "초기 리비전",
+        "note": "",
+    }
+    status, cloned = _post(host, f"/api/v1/scenario-mgmt/clone{source}", fields)
+    assert status == 200, cloned
+    clone_id = cloned["data"]["scenario_id"]
+    assert cloned["data"]["notices"][0]["text"] == "시험 복제본을 저장했습니다."
+    assert clone_id in {item.scenario_id for item in _repository().list_scenarios()}
+    status, again = _post(host, f"/api/v1/scenario-mgmt/clone{source}", fields)
+    assert status == 409 and again["error"] == "create_refused"
+    # 새 시나리오의 초기 리비전을 불러올 수 있다(막힘 없음 · 프리셋 조회기간).
+    status, activation = _get(
+        host,
+        f"/api/v1/scenario-mgmt/activation?scenario={clone_id}"
+        f"&revision={cloned['data']['revision_id']}",
+    )
+    assert status == 200 and len(activation["data"]["period"]) == 2
+    assert activation["data"]["notices"][0]["text"].endswith("불러왔습니다.")
+
+    status, preview = _get(
+        host, f"/api/v1/scenario-mgmt/shift/preview?revision={loaded['revision_id']}&years=1"
+    )
+    assert status == 200
+    shift = preview["data"]
+    assert shift["before"] != shift["after"] and shift["default_name"].endswith("+1년 Shift")
+    assert len(shift["table"]["rows"]) == 12
+    status, zero = _post(
+        host, "/api/v1/scenario-mgmt/shift", {"revision_id": loaded["revision_id"], "years": 0}
+    )
+    assert status == 422 and zero["error"] == "zero_shift"
+    status, shifted = _post(
+        host,
+        "/api/v1/scenario-mgmt/shift",
+        {"revision_id": loaded["revision_id"], "years": 1, "name": "시험 Shift", "note": ""},
+    )
+    assert status == 200, shifted
+    assert shifted["data"]["saved_help"]
+    names = {item.scenario_name for item in _repository().list_scenarios()}
+    assert {"시험 복제본", "시험 Shift"} <= names
+
+    status, unconfirmed = _post(host, "/api/v1/scenario-mgmt/archive", {"scenario_id": clone_id})
+    assert status == 422
+    status, archived = _post(
+        host, "/api/v1/scenario-mgmt/archive", {"scenario_id": clone_id, "confirmed": True}
+    )
+    assert status == 200 and archived["data"]["notices"][0]["text"].endswith("보관했습니다.")
+    status, box = _get(host, f"/api/v1/scenario-mgmt/archived?scenario={clone_id}")
+    assert clone_id in {item["id"] for item in box["data"]["items"]}
+    assert box["data"]["confirm"] == "확인: 「시험 복제본」을 그대로 입력하세요"
+    assert re.search(r"리비전 \d+개", box["data"]["scope"])
+    status, restored = _post(host, "/api/v1/scenario-mgmt/restore", {"scenario_id": clone_id})
+    assert status == 200 and restored["data"]["notices"][0]["text"].endswith("되돌렸습니다.")
+    _post(host, "/api/v1/scenario-mgmt/archive", {"scenario_id": clone_id, "confirmed": True})
+    status, wrong = _post(
+        host, "/api/v1/scenario-mgmt/delete", {"scenario_id": clone_id, "typed": "아님"}
+    )
+    assert status == 422
+    status, deleted = _post(
+        host, "/api/v1/scenario-mgmt/delete", {"scenario_id": clone_id, "typed": "시험 복제본"}
+    )
+    assert status == 200 and deleted["data"]["notices"][0]["text"].endswith("영구 삭제했습니다.")
+    every = {item.scenario_id for item in _repository().list_scenarios(include_archived=True)}
+    assert clone_id not in every
+
+
+def test_the_latest_official_scenario_cannot_be_archived(host: Any) -> None:
+    latest = _repository().latest_official_release()
+    _status, body = _get(host, VIEW)
+    assert body["data"]["official_lock"]["scenario_id"] == latest.scenario_id
+    assert f"v{latest.release_no}" in body["data"]["official_lock"]["help"]
+    status, refused = _post(
+        host,
+        "/api/v1/scenario-mgmt/archive",
+        {"scenario_id": latest.scenario_id, "confirmed": True},
+    )
+    assert status == 409 and refused["message"]
+
+
+def test_input_check_and_its_wide_rows_and_csv(host: Any) -> None:
+    _status, body = _get(host, VIEW)
+    loaded = body["data"]["loaded"]
+    target = f"scenario={loaded['scenario_id']}&revision={loaded['revision_id']}"
+    status, check = _get(host, f"/api/v1/scenario-mgmt/input-check?{target}")
+    assert status == 200
+    data = check["data"]
+    assert data["head"].startswith(f"r{loaded['revision_no']}")
+    assert data["calculation"]["tone"] in ("check", "error", "done")
+    assert data["groups"] and all("count_text" in group for group in data["groups"])
+    with_rows = next((group for group in data["groups"] if group["tables"]), None)
+    if with_rows is not None:
+        table = with_rows["tables"][0]["index"]
+        status, wide = _get(
+            host,
+            f"/api/v1/scenario-mgmt/input-check/wide?{target}&group={with_rows['key']}"
+            f"&table={table}",
+        )
+        assert status == 200 and wide["data"]["caption"].startswith(f"r{loaded['revision_no']}")
+        response = http(
+            host,
+            "GET",
+            f"/api/v1/scenario-mgmt/input-check.csv?{target}&group={with_rows['key']}"
+            f"&table={table}",
+        )
+        assert response.status == 200 and response.body.startswith(b"\xef\xbb\xbf")
+    status, missing = _get(host, f"/api/v1/scenario-mgmt/input-check?{target}x")
+    assert status == 404 and missing["error"] == "pick_moved"
+
+
+def test_sidebar_popups_list_revisions_and_month_bounds(host: Any) -> None:
+    status, picker = _get(host, "/api/v1/shell/scenario-picker")
+    assert status == 200
+    data = picker["data"]
+    assert data["title"] == "시나리오·리비전" and data["head"]["text"].startswith("올라와 있음 · ")
+    assert data["seed"] in {item["id"] for item in data["revisions"]}
+    assert all(item["caption"].split(" · ")[0].endswith("저장") for item in data["revisions"])
+    status, bounds = _get(host, "/api/v1/shell/period-bounds")
+    low, high = bounds["data"]["bounds"]
+    assert status == 200 and low <= high and 1 <= high % 100 <= 12
+
+
+def test_the_equipment_tab_answers_without_scenarios(host: Any) -> None:
+    status, body = _get(host, f"{VIEW}/equipment")
+    assert status == 200
+    data = body["data"]
+    alerts = data["blocks"]["scenario_management@설비 시나리오/alerts"]["items"]
+    assert [note["code"] for note in alerts] == ["SB-20", "SC-03"]
+    if not data["scenarios"]:
+        assert data["empty"] == "설비 시나리오가 없습니다."
+    status, bad = _get(host, f"{VIEW}/equipment?eq=a%20b")
+    assert status == 422 and bad["error"] == "bad_pair"
+
+
+@pytest.mark.parametrize(
+    ("target", "status", "error"),
+    [
+        ("/api/v1/scenario-mgmt/activation", 422, "missing_revision"),
+        ("/api/v1/scenario-mgmt/activation?revision=nope", 404, "revision_not_found"),
+        ("/api/v1/scenario-mgmt/official/preview?scenario=a", 422, "missing_target"),
+        ("/api/v1/scenario-mgmt/revisions", 422, "missing_scenario"),
+        ("/api/v1/scenario-mgmt/shift/preview?revision=x&years=z", 422, "bad_years"),
+    ],
+)
+def test_requests_are_refused_with_a_readable_reason(
+    host: Any, target: str, status: int, error: str
+) -> None:
+    got, body = _get(host, target)
+    assert (got, body["error"]) == (status, error)
+    assert body["message"]
+
+
+def test_a_malformed_draft_is_refused(host: Any) -> None:
+    status, body = _post(host, "/api/v1/scenario-mgmt/list", {"draft": {"scenarios": [1]}})
+    assert status == 422 and body["error"] == "bad_draft"
+    response = http(
+        host,
+        "POST",
+        "/api/v1/scenario-mgmt/list",
+        headers={"content-type": "application/json"},
+        body=b"[",
+    )
+    assert response.status == 422
