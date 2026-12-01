@@ -353,9 +353,9 @@ SELECTED_FLOOR_KEY = "space_status_selected_floor"
 # `st.query_params.clear()` 는 테마 인자(`theme`)까지 지워 테마 스크립트가 첫 방문으로 보고 다시
 # 새로고침한다.
 FLOOR_PARAM = "floor"
-# 층 바로 가기의 위젯 키. 지금 자리(FAB·층)마다 키를 갈라 그 자리의 값으로 선다. 층 목록 표의
-# 키는 `components/space_floor_list.py` 가 갖는다.
-FLOOR_JUMP_KEY = "space_status_floor_jump"
+# 층 바로 가기의 위젯 키 앞머리. 지금 자리(FAB 은 `fab`, 층은 `C1-1F`)를 붙여 자리마다 키를 갈라 그
+# 자리의 값으로 선다. 층 목록 표의 키는 `components/space_floor_list.py` 가 갖는다.
+FLOOR_JUMP_PREFIX = "space_status_floor_jump_"
 # FAB 전체 「설비 찾기」 — 자리 줄 바로 밑 고르기 칸 하나. key 는 FAB 회차마다 같고 콜백이 값을
 # 비운다(같은 설비를 다시 골라도 움직인다). 고른 설비가 도면에 선 호기면 연 층 도면이 맞출 대상(동,
 # 층, 설비명, 토큰)을 `UNIT_FOCUS_KEY` 에 두고, 그 층 상세를 처음 그리는 회차가 꺼내 도면 data
@@ -2716,7 +2716,7 @@ with space_box:
         floor_labels = [
             floor_label(key) for key in selectable_floor_keys(floor_states, keep=selected)
         ]
-        jump_key = f"{FLOOR_JUMP_KEY}_{floor_param(selected) if selected is not None else 'fab'}"
+        jump_key = f"{FLOOR_JUMP_PREFIX}{floor_param(selected) if selected is not None else 'fab'}"
         if floor_state_draft_pending():
             # 층 사용 편집 초안이 있는 동안 — 바로 가기가 그 초안을 버리므로 팝오버 안 「변경을
             # 버리고 열기」 체크 뒤에 고른다(같은 화면 「공식으로 바꾸기」 팝오버와 같은 꼴 — 설계
