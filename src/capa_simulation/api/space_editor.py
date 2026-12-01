@@ -127,6 +127,21 @@ ARRIVAL_LABEL: Final = "반입 일정"
 ARRIVAL_HELP: Final = "층 도면의 반입 전 호기에 반입 일정을 씁니다."
 ARRIVAL_EDIT_LOCK: Final = "배치 편집 중에는 쓰지 않습니다."
 ARRIVAL_FAB_LOCK: Final = "층 도면에서 씁니다."
+# 「배치 편집」 토글(층 · FAB 이 따로 — 화면 `EDIT_MODE_KEY` · `FAB_EDIT_MODE_KEY`).
+EDIT_LABEL: Final = "배치 편집"
+LAYER_REST_HELP: Final = (
+    "색 기준이 「필요 단축」 이면 편집하는 동안 그 보기를 쉬고, 편집을 끄면 다시 보입니다."
+)
+FLOOR_EDIT_HELP: Final = (
+    "호기·반입구·문·영역을 끌어 놓아 자리와 크기를 고칩니다. 적용한 변경은 "
+    "저장하기 전까지 이 세션에만 있습니다. " + LAYER_REST_HELP
+)
+FAB_EDIT_HELP: Final = (
+    "층 블록·영역·글자를 끌어 놓아 자리·크기를 고치고, 층 블록의 "
+    "연결 층과 색을 고릅니다. 적용한 변경은 저장하기 전까지 이 세션에만 "
+    "있습니다. " + LAYER_REST_HELP
+)
+FLOOR_JUMP_LABEL: Final = "층 바로 가기"
 
 
 class SpaceRequestError(Exception):
@@ -780,13 +795,19 @@ def fab_editor(context: SpaceContext) -> EditorCall:
 
 
 # --------------------------------------------------------------------------- 층 배치 편집
+def _can_edit_layout() -> bool:
+    """설비 · Space 저장 등급(`equipment.save`)인가 — 서버 판정. 아니면 「배치 편집」 을 세우지
+    않는다(화면 `can_edit_layout` — 잠김 표지 없이 숨김)."""
+    from capa_simulation.auth import grades
+
+    return grades.at_least(grades.caller().grade, grades.need_of("equipment.save"))
+
+
 def _edit_mode(context: SpaceContext) -> Any:
     """편집 잠금(`space_edit_mode`) — 찍힌 역할 없음 · 등급은 서버 판정(`equipment.save`)."""
-    from capa_simulation.auth import grades
     from capa_simulation.equipment_scenario_activation import space_edit_mode
 
-    can_edit = grades.at_least(grades.caller().grade, grades.need_of("equipment.save"))
-    return space_edit_mode(context.session, stamped_role=None, can_edit=can_edit)
+    return space_edit_mode(context.session, stamped_role=None, can_edit=_can_edit_layout())
 
 
 @dataclass(frozen=True)
@@ -1124,15 +1145,44 @@ def _context_from(request: Request) -> SpaceContext:
     )
 
 
-def _floors_meta(context: SpaceContext) -> list[dict[str, Any]]:
-    """층 고르기 줄 재료 — FAB 의 층 30개 차례 · 비활성 여부."""
+def _floors_meta(context: SpaceContext, *, keep: FloorKey | None) -> list[dict[str, Any]]:
+    """층 재료 — FAB 의 층 30개 차례 · 비활성 여부 · 「층 바로 가기」 에 서는가(`selectable` — 사용
+    층과 지금 연 층, 화면 `selectable_floor_keys(keep=연 층)` 과 같다)."""
     from capa_simulation.services.fab_layout import FLOOR_KEYS, floor_label, floor_param
+    from capa_simulation.services.floor_state import selectable_floor_keys
 
     inactive = context.floor_states.inactive
+    selectable = set(selectable_floor_keys(context.floor_states, keep=keep))
     return [
-        {"label": floor_label(key), "param": floor_param(key), "inactive": key in inactive}
+        {
+            "label": floor_label(key),
+            "param": floor_param(key),
+            "inactive": key in inactive,
+            "selectable": key in selectable,
+        }
         for key in FLOOR_KEYS
     ]
+
+
+def _edit_toggle(context: SpaceContext, *, scope: str) -> dict[str, Any]:
+    """「배치 편집」 토글 — 층 · FAB 이 따로다. 저장 등급이 아니면 세우지 않고(`visible` 거짓),
+    잠기면 끈 채 꺼진 칸이고 풍선이 까닭이다(까닭이 없으면 빈 글 — 화면도 풍선 없이 꺼진다)."""
+    from capa_simulation.equipment_scenario_activation import FAB_LOCK_REASON
+
+    mode = _edit_mode(context)
+    if scope == "fab":
+        return {
+            "label": EDIT_LABEL,
+            "help": FAB_EDIT_HELP,
+            "lock": None if mode.fab else FAB_LOCK_REASON,
+            "visible": _can_edit_layout(),
+        }
+    return {
+        "label": EDIT_LABEL,
+        "help": FLOOR_EDIT_HELP,
+        "lock": None if mode.layout_editable else (mode.lock_reason or ""),
+        "visible": _can_edit_layout(),
+    }
 
 
 def compare_lock(context: SpaceContext, *, editing: bool) -> str | None:
@@ -1155,6 +1205,7 @@ def _toggles(context: SpaceContext, *, scope: str, editing: bool) -> dict[str, A
     까닭이다(화면과 같음). 층 배치 편집 중이면 견주기 · 반입 일정 모두 잠근다."""
     arrival_lock = ARRIVAL_FAB_LOCK if scope == "fab" else ARRIVAL_EDIT_LOCK if editing else None
     return {
+        "edit": _edit_toggle(context, scope=scope),
         "compare": {
             "label": COMPARE_LABEL,
             "help": COMPARE_HELP,
@@ -1164,14 +1215,17 @@ def _toggles(context: SpaceContext, *, scope: str, editing: bool) -> dict[str, A
     }
 
 
-def _meta(context: SpaceContext, *, scope: str, editing: bool) -> dict[str, Any]:
+def _meta(
+    context: SpaceContext, *, scope: str, editing: bool, floor: FloorKey | None = None
+) -> dict[str, Any]:
     return {
         "today": context.today.isoformat(),
         "asOf": context.as_of.isoformat(),
         "asOfRange": [day.isoformat() for day in context.as_of_bounds],
         "basis": context.choice.basis,
         "scenario": context.session.label(),
-        "floors": _floors_meta(context),
+        "floors": _floors_meta(context, keep=floor),
+        "floorJump": FLOOR_JUMP_LABEL,
         "toggles": _toggles(context, scope=scope, editing=editing),
     }
 
@@ -1234,7 +1288,8 @@ def floor_view_route(request: Request) -> JSONResponse:
         call = floor_view(
             context, key, compare=query.get("compare") == "1", arrival=query.get("arrival") == "1"
         )
-        return {"editor": call.payload(), "meta": _meta(context, scope="floor", editing=False)}
+        meta = _meta(context, scope="floor", editing=False, floor=key)
+        return {"editor": call.payload(), "meta": meta}
 
     return _answer(handle, request)
 
@@ -1257,7 +1312,8 @@ def floor_editor_route(request: Request) -> JSONResponse:
         key = parse_floor(str(request.path_params["floor"]))
         context = _context_from(request)
         call = floor_editor(context, key)
-        return {"editor": call.payload(), "meta": _meta(context, scope="floor", editing=True)}
+        meta = _meta(context, scope="floor", editing=True, floor=key)
+        return {"editor": call.payload(), "meta": meta}
 
     return _answer(handle, request)
 

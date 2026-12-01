@@ -3,10 +3,12 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, getJson, tabMark, type Envelope } from '../api/client.ts'
 import type { EditorAssets, EditorCall } from './bridge.ts'
 
-export type FloorEntry = { label: string; param: string; inactive: boolean }
+/** 층 하나 — selectable 은 「층 바로 가기」 에 서는가(사용 층과 지금 연 층). */
+export type FloorEntry = { label: string; param: string; inactive: boolean; selectable: boolean }
 
-/** 도면 상자 토글 하나 — 잠기면(lock) 끈 채 꺼진 칸이고 풍선이 까닭이다(지금 화면과 같음). */
-export type ToggleMeta = { label: string; help: string; lock: string | null }
+/** 도면 상자 토글 하나 — 잠기면(lock — 빈 글이면 까닭 없이) 끈 채 꺼진 칸이고 풍선이 까닭이다. visible 거짓이면
+ *  세우지 않는다(「배치 편집」 — 저장 등급이 아님). 지금 화면과 같다. */
+export type ToggleMeta = { label: string; help: string; lock: string | null; visible?: boolean }
 
 export type SpaceMeta = {
   today: string
@@ -15,7 +17,8 @@ export type SpaceMeta = {
   basis: string
   scenario: Record<string, unknown>
   floors: FloorEntry[]
-  toggles: { compare: ToggleMeta; arrival: ToggleMeta }
+  floorJump: string
+  toggles: { edit: ToggleMeta; compare: ToggleMeta; arrival: ToggleMeta }
 }
 
 export type SpaceView = { editor: EditorCall; meta: SpaceMeta }

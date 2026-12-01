@@ -5,18 +5,25 @@ import type { ComponentArgs, EditorModule } from './bridge.ts'
 import { floorParam, SpaceScreen, type SpaceNotice } from './SpaceScreen.tsx'
 
 const FLOORS = [
-  { label: 'C1 1F', param: 'C1-1F', inactive: false },
-  { label: 'C1 2F', param: 'C1-2F', inactive: false },
-  { label: 'C1 3F', param: 'C1-3F', inactive: true },
+  { label: 'C1 1F', param: 'C1-1F', inactive: false, selectable: true },
+  { label: 'C1 2F', param: 'C1-2F', inactive: false, selectable: true },
+  { label: 'C1 3F', param: 'C1-3F', inactive: true, selectable: false },
 ]
+let editToggle: { label: string; help: string; lock: string | null; visible: boolean } = {
+  label: '배치 편집',
+  help: '호기·반입구·문·영역을 끌어 놓아',
+  lock: null,
+  visible: true,
+}
 
 const COMPARE_LOCK = '공식 배치를 보는 중입니다 — 가정 설비 시나리오를 고르면 공식과 견줍니다.'
 const ARRIVAL_HELP = '층 도면의 반입 전 호기에 반입 일정을 씁니다.'
 
 function view(key: string, epoch: string, asOf: string) {
   const fab = key.startsWith('space_fab')
+  const editing = key.includes('editor')
   return {
-    editor: { key, data: { epoch, asOf, mode: 'view' }, events: ['asOf', 'navigate'] },
+    editor: { key, data: { epoch, asOf, mode: editing ? 'edit' : 'view' }, events: ['asOf', 'navigate'] },
     meta: {
       today: '2026-12-02',
       asOf,
@@ -24,7 +31,9 @@ function view(key: string, epoch: string, asOf: string) {
       basis: '공정구분',
       scenario: {},
       floors: FLOORS,
+      floorJump: '층 바로 가기',
       toggles: {
+        edit: editToggle,
         compare: { label: '공식과 견주기', help: '옮긴 호기의 공식 자리', lock: COMPARE_LOCK },
         arrival: { label: '반입 일정', help: ARRIVAL_HELP, lock: fab ? '층 도면에서 씁니다.' : null },
       },
@@ -43,6 +52,7 @@ let requested: string[] = []
 
 beforeEach(() => {
   requested = []
+  editToggle = { label: '배치 편집', help: '호기·반입구·문·영역을 끌어 놓아', lock: null, visible: true }
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -50,10 +60,12 @@ beforeEach(() => {
       requested.push(`${init?.method ?? 'GET'} ${url}`)
       if (url.endsWith('/space/editor/assets')) return Promise.resolve(envelope({ html: '<div class="sle"></div>', css: '', digest: 'd', module: '/space/editor/module/d.js' }))
       if (url.includes('/space/fab/view')) return Promise.resolve(envelope(view('space_fab_viewer', 'fab|1', '2026-12-02')))
-      const floor = /\/space\/floors\/([^/]+)\/view(?:\?asOf=([0-9-]+))?/.exec(url)
+      if (url.includes('/space/fab/editor')) return Promise.resolve(envelope(view('space_fab_editor', 'fab-edit|1', '2026-12-02')))
+      const floor = /\/space\/floors\/([^/]+)\/(view|editor)(?:\?asOf=([0-9-]+))?/.exec(url)
       if (floor) {
-        const key = `space_layout_viewer_${String(floor[1]).replace('-', '_')}`
-        return Promise.resolve(envelope(view(key, `view|${floor[1]}`, floor[2] ?? '2026-12-02')))
+        const kind = floor[2] === 'editor' ? 'editor' : 'viewer'
+        const key = `space_layout_${kind}_${String(floor[1]).replace('-', '_')}`
+        return Promise.resolve(envelope(view(key, `${kind}|${floor[1]}`, floor[3] ?? '2026-12-02')))
       }
       if (url.includes('/apply')) return Promise.resolve(envelope({ accepted: true, message: '편집본에 담았습니다(쓰지 않음)', draft: { changes: 1 } }))
       return Promise.resolve(envelope(null, 404))
@@ -122,6 +134,65 @@ describe('SpaceScreen', () => {
     expect(compare.closest('label')?.getAttribute('title')).toBe(COMPARE_LOCK)
     expect(arrival.disabled).toBe(false)
     expect(arrival.closest('label')?.getAttribute('title')).toBe(ARRIVAL_HELP)
+  })
+
+  it('배치 편집은 층 · FAB 이 따로다 — FAB 편집 중 블록으로 연 층은 층 보기로 열린다', async () => {
+    const { calls, screen } = setup()
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_fab_viewer'))
+    act(() => (screen.getByTestId('capa-space-edit') as HTMLInputElement).click())
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_fab_editor'))
+    act(() => calls.at(-1)?.setTriggerValue('navigate', { epoch: 'fab-edit|1', target: 'C1 2F', discard: false }))
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_viewer_C1_2F'))
+    expect((screen.getByTestId('capa-space-edit') as HTMLInputElement).checked).toBe(false)
+    expect(requested.some((line) => line.includes('/space/floors/C1-2F/editor'))).toBe(false)
+  })
+
+  it('층 바로 가기는 고를 수 있는 층만 싣고, FAB 에서는 비어 있다', async () => {
+    const { calls, screen } = setup()
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_fab_viewer'))
+    const select = screen.getByTestId('capa-space-floor') as HTMLSelectElement
+    const options = Array.from(select.options).filter((option) => !option.hidden)
+    expect(options.map((option) => option.textContent)).toEqual(['C1 1F', 'C1 2F'])
+    expect(select.value).toBe('')
+    expect(select.getAttribute('aria-label')).toBe('층 바로 가기')
+  })
+
+  it('저장 등급이 아니면 배치 편집을 세우지 않고, 잠기면 끈 채 꺼진 칸이다', async () => {
+    editToggle = { ...editToggle, visible: false }
+    const hidden = setup('C1-1F')
+    await waitFor(() => expect(hidden.calls.at(-1)?.key).toBe('space_layout_viewer_C1_1F'))
+    expect(hidden.screen.queryByTestId('capa-space-edit')).toBeNull()
+    cleanup()
+    editToggle = { ...editToggle, visible: true, lock: '최신 r3 을 불러온 뒤 고칩니다.' }
+    const locked = setup('C1-1F')
+    await waitFor(() => expect(locked.calls.at(-1)?.key).toBe('space_layout_viewer_C1_1F'))
+    const edit = locked.screen.getByTestId('capa-space-edit') as HTMLInputElement
+    expect(edit.disabled).toBe(true)
+    expect(edit.closest('label')?.getAttribute('title')).toBe('최신 r3 을 불러온 뒤 고칩니다.')
+  })
+
+  it('placeControls 가 있으면 조건 칸을 그 자리에 놓고 맨 위 한 줄을 세우지 않는다', async () => {
+    const calls: ComponentArgs[] = []
+    const module: EditorModule = { default: (component) => void calls.push(component) }
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const screen = render(
+      <QueryClientProvider client={client}>
+        <SpaceScreen
+          initialFloor="C1-1F"
+          loadModule={() => Promise.resolve(module)}
+          placeControls={({ box, conditions }) => (
+            <>
+              <aside data-testid="slot-box">{box}</aside>
+              <aside data-testid="slot-card">{conditions}</aside>
+            </>
+          )}
+        />
+      </QueryClientProvider>,
+    )
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_viewer_C1_1F'))
+    expect(screen.container.querySelector('[role=toolbar]')).toBeNull()
+    expect(screen.getByTestId('slot-box').querySelector('[data-testid=capa-space-edit]')).not.toBeNull()
+    expect(screen.getByTestId('slot-card').querySelector('[data-testid=capa-space-basis]')).not.toBeNull()
   })
 
   it('apply 는 적용 창구로 보내고 그 답을 알린다', async () => {

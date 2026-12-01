@@ -4,9 +4,10 @@
 //   pick(트리거)       → 고른 호기를 쥔다(서버로 보내지 않는다 — 필요 단축 칸이 없는 판)
 //   focusHidden · printNote(트리거) → 알림(onNotice)
 //   apply(트리거)      → 적용 창구(지금 검증만 — 편집본 꼴을 받아 쥔다, 쓰지 않음)
-// 그 밖의 이름도 onIslandEvent 로 그대로 넘긴다(이름을 가리지 않는다). 조건 칸(층 · 보기/편집 · 색 기준 · 견주기 · 반입 일정)은
-// 지금 앱의 사이드바 「Space 조건」 카드 · 「Space 도면」 상자 몫이다 — 껍데기에 사이드바 카드 자리가 서면 그리로 옮긴다.
-import { useCallback, useMemo, useState } from 'react'
+// 그 밖의 이름도 onIslandEvent 로 그대로 넘긴다(이름을 가리지 않는다). 조건 칸은 지금 앱의 사이드바 「Space 도면」 상자(자리 줄 ·
+// 배치 편집 · 견주기 · 반입 일정)와 「Space 조건」 카드(색 기준) 몫이다 — 껍데기가 placeControls 로 그 자리에 꽂는다(없으면
+// 화면 맨 위 임시 한 줄).
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import {
   postApply,
   useEditorAssets,
@@ -28,6 +29,9 @@ export type SpaceScreenProps = {
   onIslandEvent?: (event: IslandEvent) => void
   onDraft?: (answer: ApplyAnswer) => void
   loadModule?: ModuleLoader
+  /** 조건 칸을 놓을 자리 — 껍데기가 「Space 도면」 상자 · 「Space 조건」 카드(사이드바 SidebarCard 포털)에 꽂는다. 없으면
+   *  화면 맨 위 한 줄(확인판 · 껍데기 자리가 서기 전 임시 자리). */
+  placeControls?: (parts: { box: ReactNode; conditions: ReactNode }) => ReactNode
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -71,7 +75,11 @@ export function SpaceScreen(props: SpaceScreenProps) {
   const [target, setTarget] = useState<SpaceTarget>(() =>
     props.initialFloor ? { scope: 'floor', floor: props.initialFloor } : { scope: 'fab' },
   )
-  const [mode, setMode] = useState<'view' | 'edit'>('view')
+  // 배치 편집은 층 · FAB 이 따로다(지금 화면 EDIT_MODE_KEY · FAB_EDIT_MODE_KEY) — FAB 편집 중 층을 열면 그 층은 층 편집
+  // 값대로(처음은 보기) 열린다.
+  const [floorEdit, setFloorEdit] = useState(false)
+  const [fabEdit, setFabEdit] = useState(false)
+  const mode: 'view' | 'edit' = (target.scope === 'fab' ? fabEdit : floorEdit) ? 'edit' : 'view'
   const [asOf, setAsOf] = useState<string | null>(null)
   const [basis, setBasis] = useState<string | null>(null)
   const [compare, setCompare] = useState(false)
@@ -141,75 +149,82 @@ export function SpaceScreen(props: SpaceScreenProps) {
   )
 
   const floors = meta?.floors ?? []
+  // 「Space 도면」 상자(지금 앱 사이드바 상자 — 자리 줄 · 배치 편집 · 견주기 · 반입 일정)와 「Space 조건」 카드(색 기준).
+  const box = (
+    <>
+      <button
+        type="button"
+        aria-pressed={target.scope === 'fab'}
+        onClick={() => openTarget({ scope: 'fab' })}
+        data-testid="capa-space-fab"
+      >
+        FAB 전체
+      </button>
+      {/* 층 바로 가기 — 선택지는 사용 층과 지금 연 층(selectable). FAB 에서는 비어 있고 글이 이름이다(지금 화면 자리표). */}
+      <select
+        data-testid="capa-space-floor"
+        aria-label={meta?.floorJump ?? '층 바로 가기'}
+        value={target.scope === 'floor' ? target.floor : ''}
+        onChange={(change) => {
+          const next = change.currentTarget.value
+          if (next) openTarget({ scope: 'floor', floor: next })
+        }}
+      >
+        {target.scope === 'fab' && (
+          <option value="" disabled hidden>
+            {meta?.floorJump ?? '층 바로 가기'}
+          </option>
+        )}
+        {floors
+          .filter((floor) => floor.selectable)
+          .map((floor) => (
+            <option key={floor.param} value={floor.param}>
+              {floor.label}
+            </option>
+          ))}
+      </select>
+      {meta && meta.toggles.edit.visible !== false && (
+        <LockableToggle
+          item={meta.toggles.edit}
+          checked={target.scope === 'fab' ? fabEdit : floorEdit}
+          onChange={target.scope === 'fab' ? setFabEdit : setFloorEdit}
+          testId="capa-space-edit"
+        />
+      )}
+      {meta && (
+        <>
+          <LockableToggle item={meta.toggles.compare} checked={compare} onChange={setCompare} testId="capa-space-compare" />
+          <LockableToggle item={meta.toggles.arrival} checked={arrival} onChange={setArrival} testId="capa-space-arrival" />
+        </>
+      )}
+    </>
+  )
+  const conditions = (
+    <label>
+      <span>색 기준</span>
+      <select
+        data-testid="capa-space-basis"
+        value={basis ?? BASES[0]}
+        onChange={(change) => setBasis(change.currentTarget.value === BASES[0] ? null : change.currentTarget.value)}
+      >
+        {BASES.map((name) => (
+          <option key={name} value={name}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
   return (
     <div className="capa-space-screen" data-testid="capa-space-screen" data-picked={picked ?? undefined}>
-      <div className="capa-space-controls" role="toolbar" aria-label="Space 도면">
-        <button
-          type="button"
-          aria-pressed={target.scope === 'fab'}
-          onClick={() => openTarget({ scope: 'fab' })}
-          data-testid="capa-space-fab"
-        >
-          FAB 전체
-        </button>
-        <label>
-          <span>층</span>
-          <select
-            data-testid="capa-space-floor"
-            value={target.scope === 'floor' ? target.floor : ''}
-            onChange={(change) => {
-              const next = change.currentTarget.value
-              openTarget(next ? { scope: 'floor', floor: next } : { scope: 'fab' })
-            }}
-          >
-            <option value="">—</option>
-            {floors.map((floor) => (
-              <option key={floor.param} value={floor.param} disabled={floor.inactive}>
-                {floor.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            data-testid="capa-space-edit"
-            checked={mode === 'edit'}
-            onChange={(change) => setMode(change.currentTarget.checked ? 'edit' : 'view')}
-          />
-          <span>배치 편집</span>
-        </label>
-        <label>
-          <span>색 기준</span>
-          <select
-            data-testid="capa-space-basis"
-            value={basis ?? BASES[0]}
-            onChange={(change) => setBasis(change.currentTarget.value === BASES[0] ? null : change.currentTarget.value)}
-          >
-            {BASES.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {meta && (
-          <>
-            <LockableToggle
-              item={meta.toggles.compare}
-              checked={compare}
-              onChange={setCompare}
-              testId="capa-space-compare"
-            />
-            <LockableToggle
-              item={meta.toggles.arrival}
-              checked={arrival}
-              onChange={setArrival}
-              testId="capa-space-arrival"
-            />
-          </>
-        )}
-      </div>
+      {props.placeControls ? (
+        props.placeControls({ box, conditions })
+      ) : (
+        <div className="capa-space-controls" role="toolbar" aria-label="Space 도면">
+          {box}
+          {conditions}
+        </div>
+      )}
       {view.isError && (
         <div className="capa-space-island-error" role="alert">
           {view.error instanceof Error ? view.error.message : '불러오지 못했습니다'}

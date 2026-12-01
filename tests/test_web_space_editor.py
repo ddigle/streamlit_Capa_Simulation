@@ -252,10 +252,14 @@ def _page_toggles(app: AppTest) -> dict[str, dict[str, Any]]:
 
 
 def _island_toggles(meta: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """창구 meta 의 토글을 화면 토글 꼴로 — 잠기면 꺼진 칸이고 풍선이 까닭이다."""
+    """창구 meta 의 토글(세우는 것만)을 화면 토글 꼴로 — 잠기면 꺼진 칸이고 풍선이 까닭이다."""
     return {
-        item["label"]: {"disabled": item["lock"] is not None, "help": item["lock"] or item["help"]}
+        item["label"]: {
+            "disabled": item["lock"] is not None,
+            "help": item["help"] if item["lock"] is None else item["lock"],
+        }
         for item in meta["toggles"].values()
+        if item.get("visible", True)
     }
 
 
@@ -279,6 +283,52 @@ def test_toggle_locks_follow_the_page(fleet: Path, captured: list[dict[str, Any]
             assert page[label] == item, (path, label)
     official = space_editor.open_context(str(fleet), today=None, as_of=None, basis=None)
     assert space_editor.compare_lock(official, editing=False) is not None
+
+
+def test_edit_toggle_is_hidden_below_the_save_grade_like_the_page(
+    fleet: Path, captured: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """설비 · Space 저장 등급이 아니면 「배치 편집」 을 세우지 않는다(층 · FAB 모두) — 견주기 · 반입
+    일정은 그대로 선다."""
+    from capa_simulation.components import sso_identity
+
+    real_can = sso_identity.viewer_can
+    monkeypatch.setattr(
+        sso_identity, "viewer_can", lambda action: action != "equipment.save" and real_can(action)
+    )
+    monkeypatch.setattr(space_editor, "_can_edit_layout", lambda: False)
+    app = _api(fleet)
+    floor = _floors_with_units(fleet)[0]
+    for page_floor, path in ((floor, f"/space/floors/{floor}/view"), (None, "/space/fab/view")):
+        captured.clear()
+        page_app, _ = _page_run(fleet, captured, floor=page_floor)
+        page = _page_toggles(page_app)
+        meta = json.loads(http(app, "GET", f"/api/v1{path}").body)["data"]["meta"]
+        assert space_editor.EDIT_LABEL not in page and meta["toggles"]["edit"]["visible"] is False
+        assert page == _island_toggles(meta), path
+
+
+def test_floor_jump_lists_the_floors_the_page_lists(
+    edge_fleet: Path, captured: list[dict[str, Any]]
+) -> None:
+    """「층 바로 가기」 선택지는 사용 층과 지금 연 층이다 — FAB 에서는 비활성 층이 빠지고, 비활성
+    층을 열면 그 층이 남는다(화면 `selectable_floor_keys(keep=연 층)`)."""
+    from capa_simulation.services.fab_layout import floor_param
+
+    app = _api(edge_fleet)
+    inactive = floor_param(EDGE_INACTIVE_FLOOR)
+    for page_floor, path in (
+        (None, "/space/fab/view"),
+        (inactive, f"/space/floors/{inactive}/view"),
+        ("C1-1F", "/space/floors/C1-1F/view"),
+    ):
+        captured.clear()
+        page_app, _ = _page_run(edge_fleet, captured, floor=page_floor)
+        meta = json.loads(http(app, "GET", f"/api/v1{path}").body)["data"]["meta"]
+        jump = next(box for box in page_app.selectbox if box.label == meta["floorJump"])
+        mine = [item["label"] for item in meta["floors"] if item["selectable"]]
+        assert list(jump.options) == mine, path
+        assert ("C4 2F" in mine) is (page_floor == inactive)
 
 
 def test_assets_are_the_registered_component_text() -> None:
