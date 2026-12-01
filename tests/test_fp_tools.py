@@ -517,3 +517,24 @@ def test_screen_capture_stops_when_the_registry_count_is_off(
     assert fp_screens.main([*argv, "--registry", str(registry)]) != 0
     report = json.loads(out.with_suffix(".report.json").read_text(encoding="utf-8"))
     assert "위치 어긋남" in str(report["pages"]["static_capa"]["error"])
+
+
+def test_saved_responses_are_named_by_the_whole_path(tmp_path: Path) -> None:
+    """저장 응답은 경로 전체 이름을 먼저 읽는다 — 끝 마디가 같은 두 창구(`…/load-conversion/files`
+    · `…/required-shortening/files`)가 같은 파일을 읽지 않는다(F6). 옛 꼴(끝 마디)로 물러선다."""
+    saved = tmp_path / "responses"
+    saved.mkdir()
+    plan = "/api/v1/views/load-conversion/files"
+    shortening = "/api/v1/views/required-shortening/files"
+    assert fp_api.saved_name(plan) == "api__v1__views__load-conversion__files.json"
+    (saved / fp_api.saved_name(plan)).write_text(json.dumps({"who": "plan"}), encoding="utf-8")
+    (saved / fp_api.saved_name(shortening)).write_text(
+        json.dumps({"who": "shortening"}), encoding="utf-8"
+    )
+    (saved / "static-capa.json").write_text(json.dumps({"who": "old"}), encoding="utf-8")
+    fetch = fp_api.file_fetcher(saved)
+    assert fetch(plan, {})["who"] == "plan"
+    assert fetch(shortening, {})["who"] == "shortening"
+    assert fetch("/api/v1/views/static-capa", {})["who"] == "old"
+    with pytest.raises(fp_api.ViewUnavailable):
+        fetch("/api/v1/views/home", {})

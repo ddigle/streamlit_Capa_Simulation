@@ -8,7 +8,7 @@
         [--today 2026-11-02] [--from 202601 --to 202812]
     # 띄운 서버(새 서버 포트 8765–8769)
     python scripts/fp_api.py --base-url http://127.0.0.1:8765 --sim … --eq … --out …
-    # 저장해 둔 응답(<폴더>/<view>.json)
+    # 저장해 둔 응답(<폴더>/<경로 전체 — api__v1__views__static-capa>.json, 없으면 <끝 마디>.json)
     python scripts/fp_api.py --responses <폴더> --sim … --eq … --out …
 
 등록표(`scripts/fp_registry.json`)에서 새 서버 자리(`api`)가 찬 덩이마다 그 `view` 창구를 한 번
@@ -146,15 +146,26 @@ def http_fetcher(base_url: str) -> Fetch:
     return fetch
 
 
+def saved_name(path: str) -> str:
+    """저장 응답 파일 이름 — 경로 전체(`/api/v1/views/load-conversion/files` →
+    `api__v1__views__load-conversion__files.json`). 끝 마디만 쓰면 `…/load-conversion/files` 와
+    `…/required-shortening/files` 가 같은 파일을 읽는다."""
+    return path.strip("/").replace("/", "__") + ".json"
+
+
 def file_fetcher(folder: Path) -> Fetch:
+    """저장해 둔 응답 폴더 — 경로 전체 이름(`saved_name`)을 먼저 찾고, 없으면 옛 꼴(끝 마디
+    `<view>.json`)으로 물러선다."""
+
     def fetch(path: str, query: Mapping[str, str]) -> Mapping[str, Any]:
-        view = path.rstrip("/").rsplit("/", 1)[-1]
-        saved = folder / f"{view}.json"
+        saved = folder / saved_name(path)
         if not saved.is_file():
-            raise ViewUnavailable(f"{saved.name} 없음")
+            saved = folder / f"{path.rstrip('/').rsplit('/', 1)[-1]}.json"
+        if not saved.is_file():
+            raise ViewUnavailable(f"{saved_name(path)} 없음")
         data = json.loads(saved.read_text(encoding="utf-8"))
         if not isinstance(data, Mapping):
-            raise ContractError(f"{view}.json 이 JSON 객체가 아니다")
+            raise ContractError(f"{saved.name} 이 JSON 객체가 아니다")
         return data
 
     return fetch
@@ -418,7 +429,11 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     where = parser.add_mutually_exclusive_group(required=True)
     where.add_argument("--app", help="손 안 ASGI 앱 <모듈>:<이름>(이름이 앱을 짓는 함수면 부른다)")
     where.add_argument("--base-url", help="띄운 새 서버 주소(루프백)")
-    where.add_argument("--responses", type=Path, help="저장해 둔 응답 폴더(<view>.json)")
+    where.add_argument(
+        "--responses",
+        type=Path,
+        help="저장해 둔 응답 폴더(<경로 전체 — / 를 __ 로>.json, 없으면 <끝 마디>.json)",
+    )
     parser.add_argument(
         "--sim", type=Path, required=True, help="서버가 연 시뮬레이션 DB 의 원본(입력 정체)"
     )
