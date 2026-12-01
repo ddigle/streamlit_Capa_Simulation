@@ -8,12 +8,13 @@
 // 넘긴다. 좌표는 도면 단위(칸)이고 위가 0 이다(`svgTop` 뒤 — y 아래로). 종이 쪽 값은 mm · pt 다.
 // `tests/test_space_print_fit_js.py` 가 이 파일 전체를 node 로 돌린다. React 로 옮길 때 이 몫은 그대로 들고 간다.
 
-// 기본값 · 고를 값(2026-12-01 요청 첫 판 — 결정 보드 권장안을 임시 기본값으로 둔 표, 사용자 답 대기). 권장안을 바꾸면 이 표 한 곳을
-// 고친다. 용지는 세로 기준 mm 이고 방향은 도면 모양에 맞춰 저절로 고른다(`printOrient`).
+// 기본값 · 고를 값(2026-12-01 요청 첫 판 — 결정 보드 권장안을 임시 기본값으로 둔 표). 값을 바꾸면 이 표 한 곳을 고친다. 용지는
+// 세로 기준 mm 이고 방향은 도면 모양에 맞춰 저절로 고른다(`printOrient`). 최소 글자 기본은 용지마다다(용지 칸 `minPt` — A4 6pt ·
+// A3 7pt, 칸이 없는 더 큰 용지는 `minPt`). 용지를 고르면 최소 글자가 그 용지 값으로 돌아가고, 그 뒤 고른 최소 글자는 기억한다.
 const PRINT_SETTINGS = Object.freeze({
   papers: Object.freeze([
-    Object.freeze({ id: 'A4', w: 210, h: 297 }),
-    Object.freeze({ id: 'A3', w: 297, h: 420 }),
+    Object.freeze({ id: 'A4', w: 210, h: 297, minPt: 6 }),
+    Object.freeze({ id: 'A3', w: 297, h: 420, minPt: 7 }),
   ]),
   paper: 'A4',
   minPts: Object.freeze([6, 7, 8]),
@@ -62,22 +63,29 @@ const PRINT_PT_MM = 25.4 / 72
 // 공통 앞글자 · 두 줄을 끊는 구분자.
 const PRINT_CUTS = '-_ /.'
 
-// 이 브라우저가 기억한 값(`stored`)을 고를 수 있는 값으로 거른다 — 없거나 망가진 칸은 기본값.
+// 이 브라우저가 기억한 값(`stored`)을 고를 수 있는 값으로 거른다 — 없거나 망가진 칸은 기본값(최소 글자는 그 용지 값).
 function printChoice(stored) {
   const raw = stored && typeof stored === 'object' ? stored : {}
   const pick = (value, list, fallback) => (list.includes(value) ? value : fallback)
+  const paper = pick(raw.paper, PRINT_SETTINGS.papers.map((item) => item.id), PRINT_SETTINGS.paper)
   return {
-    paper: pick(raw.paper, PRINT_SETTINGS.papers.map((paper) => paper.id), PRINT_SETTINGS.paper),
-    minPt: pick(raw.minPt, PRINT_SETTINGS.minPts, PRINT_SETTINGS.minPt),
+    paper,
+    minPt: pick(raw.minPt, PRINT_SETTINGS.minPts, printPaperMinPt(paper)),
     margin: pick(raw.margin, PRINT_SETTINGS.margins, PRINT_SETTINGS.margin),
     scope: pick(raw.scope, PRINT_SETTINGS.scopes, PRINT_SETTINGS.scope),
   }
 }
 
-// 용지 id → {id, w, h}(세로 기준). 모르는 id 는 기본 용지.
+// 용지 id → {id, w, h, minPt?}(세로 기준). 모르는 id 는 기본 용지.
 function printPaper(id) {
   return PRINT_SETTINGS.papers.find((paper) => paper.id === id)
     || PRINT_SETTINGS.papers.find((paper) => paper.id === PRINT_SETTINGS.paper)
+}
+
+// 용지의 최소 글자 기본(pt) — 용지 칸 `minPt`, 칸이 없으면 `minPt`(A3 보다 큰 용지).
+function printPaperMinPt(id) {
+  const own = printPaper(id).minPt
+  return PRINT_SETTINGS.minPts.includes(own) ? own : PRINT_SETTINGS.minPt
 }
 
 // 한 장에 범위(view {w, h})를 넣을 때 1칸 = mm — 용지 w × h, 여백 margin, 아래 제목 칸 band.
@@ -653,8 +661,9 @@ function printRecolor(value, map) {
 //   band: [{text, pt, weight, swatch?, row}]   (title 이 없을 때) 잴 제목 칸 칸 그대로
 //   em(text, weight)
 // }
-// 돌려줌: {sheet {w, h, landscape, id}, view, margin, mpu, cols, rows, pages [{index, col, row, window, map}], band {height, top,
-// text, mini} (`printBandRoom` — 쪽마다 `printBandPage` 가 놓는다), units [{id, lines, pt, x, y}], hidden [id](빠진 설비명 — 알림),
+// 돌려줌: {sheet {w, h, landscape, id}, view, margin, minPt(이 짜기가 지킨 최소 글자 — 요소 이름표 · 알림도 이 값), mpu, cols, rows,
+// pages [{index, col, row, window, map}], band {height, top, text, mini} (`printBandRoom` — 쪽마다 `printBandPage` 가 놓는다), units
+// [{id, lines, pt, x, y}], hidden [id](빠진 설비명 — 알림),
 // cut [id](「고른 곳」 범위 끝에 걸려 범위 안 몫에 이름이 안 드는 곁 호기 — 고른 범위가 자른 것이라 알리지 않는다. 층 전체는
 // 캔버스 끝에 걸린 호기도 hidden), prefix, groups [{key, name, pt, x, y, w, h, overlap}], zones [{id, label, pt, x, y, w, h, spot,
 // overlap}](x · y 는 왼쪽 위), columns [{id, label, pt, x, y, w, h, spot, overlap, outside}], badges {id: printBadge}}.
@@ -837,6 +846,7 @@ function printPlan(input) {
     sheet,
     view,
     margin,
+    minPt,
     mpu,
     cols: split.cols,
     rows: split.rows,

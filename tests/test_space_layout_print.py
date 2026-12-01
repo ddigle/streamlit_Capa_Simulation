@@ -131,6 +131,24 @@ def test_choices_are_remembered_in_this_browser_only() -> None:
     assert "setStateValue(" not in section
 
 
+def test_the_minimum_letter_returns_to_the_paper_value_when_a_paper_is_picked() -> None:
+    """최소 글자 기본은 용지마다(B2 — A4 6pt · A3 7pt, 순수 셈 `printPaperMinPt`). 용지 단추를
+    누르면 최소 글자가 그 용지 값으로 돌아가고, 용지 단추 곁 쪽 수도 고르지 않은 용지는 그 용지
+    값으로 센다(누르면 나올 쪽 수). 요소 이름표 · 알림은 짜기가 지킨 값(`plan.minPt`)을 쓴다."""
+    section = _section()
+    assert (
+        "printChoice({ ...S.printChoice, [field]: value, ...(field === 'paper' "
+        "? { minPt: printPaperMinPt(value) } : {}) })"
+    ) in section
+    assert (
+        "printPlanFor(paper === choice.paper ? choice : "
+        "{ ...choice, paper, minPt: printPaperMinPt(paper) }, material, em)"
+    ) in section
+    assert "printCaptions(plan.view, plan.mpu, plan.minPt, em)" in section
+    assert "{ hidden, minPt: plan.minPt }" in section
+    assert "S.printChoice.minPt" not in section
+
+
 # ------------------------------------------------------------------------------- 인쇄 전용 문서
 
 
@@ -254,6 +272,11 @@ def test_the_recolor_table_maps_dark_group_colours_and_is_empty_in_light() -> No
             {"hidden": 3, "minPt": 7},
             "C1 2F 레이아웃 인쇄 · 최소 글자로 들어가지 않은 설비명 3개를 빼고 "
             "찍었습니다(최소 7pt)",
+        ),
+        (
+            {"hidden": 1, "minPt": 6},
+            "C1 2F 레이아웃 인쇄 · 최소 글자로 들어가지 않은 설비명 1개를 빼고 "
+            "찍었습니다(최소 6pt)",
         ),
         ({"failed": True}, "C1 2F 레이아웃 인쇄 · 인쇄 문서를 만들지 못했습니다"),
         ({"hidden": 0}, None),
