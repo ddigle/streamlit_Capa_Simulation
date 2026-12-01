@@ -263,7 +263,7 @@ def test_a_plain_click_in_the_floor_viewer_sends_the_picked_unit() -> None:
     up = _between(
         "if (drag.mode === 'view') {\n      svg.classList.remove", "if (drag.mode === 'marquee')"
     )
-    assert up.index("select(drag.id)") < up.index("notePick()")
+    assert "select(drag.id)\n      notePick()" in up
     assert "else if (event.key === 'Escape') { select(null); notePick() }" in JS
     sync = _between("function syncPick() {", "syncPick()\n")
     assert "typeof data.picked === 'string'" in sync and "if (picked === S.pickData) return" in sync
@@ -272,6 +272,54 @@ def test_a_plain_click_in_the_floor_viewer_sends_the_picked_unit() -> None:
     later = "(typeof queueMicrotask === 'function' ? queueMicrotask : setTimeout)(notePick)"
     assert f"if (resumed) {later}" in sync
     assert "S.pickData = undefined" in _between("if (S.epoch !== data.epoch) {", "} else {")
+
+
+def test_ctrl_or_shift_presses_add_and_drop_units_in_the_floor_viewer() -> None:
+    """층 상세 보기에서도 Ctrl · Shift(Mac ⌘)+누르기로 여러 대를 고른다(인쇄 물음 보드 답 P6 (나) —
+    배치 편집과 같은 손짓, 모듈 묶음은 묶음째 `toggleSelected`). 빈 곳 Ctrl+누르기는 고른 것을
+    그대로 둔다. 키보드는 초점 둔 호기의 Ctrl · Shift+Enter · Space. 필요 단축 칸(`notePick`)에는 늘
+    마지막에 누른 것 하나를 보내고(지금 꼴 — id 하나), 그 값이 돌아온 회차(`syncPick`)는 고른 것
+    안의 호기면 여러 대 고르기를 풀지 않는다. 호기 정보 줄도 마지막에 누른 것이고, Esc 는 모두
+    푼다."""
+    down = _between(
+        "    if (VIEW) {\n      // 보기 전용: 끌면 화면 이동",
+        "      svg.setPointerCapture(event.pointerId)",
+    )
+    assert "additive: event.shiftKey || event.ctrlKey || event.metaKey" in down
+    up = _between(
+        "if (drag.mode === 'view') {\n      svg.classList.remove", "if (drag.mode === 'marquee')"
+    )
+    branch = up[up.index("if (drag.additive && !FAB) {") :]
+    assert branch.index("if (item) { toggleSelected(item); notePick() }") < branch.index("return")
+    assert up.index("if (drag.travelled) return") < up.index("if (drag.additive && !FAB) {")
+    assert up.index("if (drag.additive && !FAB) {") < up.index("select(drag.id)")
+    keys = _between("host.onkeydown = (event) => {", "if (event.key === 'Escape' && S.drag)")
+    view = keys[keys.index("    if (VIEW) {") :]
+    add = "(event.ctrlKey || event.metaKey || event.shiftKey)"
+    assert add in view
+    assert view.index(add) < view.index(
+        "if (event.ctrlKey || event.metaKey || event.altKey) return"
+    )
+    assert "if (item) { toggleSelected(item); notePick() }" in view
+    assert "else if (event.key === 'Escape') { select(null); notePick() }" in view
+    sync = _between("function syncPick() {", "syncPick()\n")
+    assert "if (!S.selection.has(picked)) select(picked)" in sync
+    assert "S.selection.size !== 1" not in sync
+    status = _between(
+        "  function updateStatus() {", "    const chosen = selectedItems()\n    const item ="
+    )
+    assert "pickBox.textContent = primary ? pickText(primary) : ''" in status
+    assert "chosen.length === 1 ? pickText" not in status
+    box = _between(
+        "  function drawSelectionBox() {", "    const rect = S.drag && S.drag.mode === 'marquee'"
+    )
+    multi = box[box.index("} else if (VIEW && chosen.length >= 2) {") :]
+    assert "chosen.filter(viewBundled)" in multi and "around(bbox(list), 'sle-group-box')" in multi
+    assert box.index("} else if (VIEW && chosen.length >= 2) {") < box.index(
+        "} else if (list.length >= 2) {"
+    )
+    assert "['Ctrl · Shift+클릭', '고르기에 더하기 · 빼기', 'vf ef eb']" in JS
+    assert "['Ctrl+Enter', '고르기에 더하기 · 빼기', 'vf ef eb']" in JS
 
 
 # ---------------------------------------------------------------- 파이썬 쪽

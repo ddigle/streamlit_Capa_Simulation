@@ -2337,10 +2337,10 @@ export default function (component) {
     ['Home · End', '페이더에서 기준일 범위 끝', 'vf'],
     ['Ctrl+Z', '실행 취소', 'ef eb'],
     ['Ctrl+A', '전체 고르기', 'ef eb'],
-    ['Ctrl · Shift+클릭', '고르기에 더하기 · 빼기', 'ef eb'],
+    ['Ctrl · Shift+클릭', '고르기에 더하기 · 빼기', 'vf ef eb'],
     ['빈 곳 끌기', '사각형으로 여러 개 고르기', 'ef eb'],
     ['Tab · Enter', '초점 옮겨 고르기', 'ef eb'],
-    ['Ctrl+Enter', '고르기에 더하기 · 빼기', 'ef eb'],
+    ['Ctrl+Enter', '고르기에 더하기 · 빼기', 'vf ef eb'],
     ['Esc', '붓 내리기 · 고르기 풀기', 'ef eb'],
     ['방향키', '고른 것 옮기기', 'ef eb'],
     ['Shift+방향키', '고른 것 다섯 칸 옮기기', 'ef eb'],
@@ -4874,6 +4874,15 @@ export default function (component) {
         handle.style.cursor = HANDLE_CURSORS[dir]
         overlay.append(handle)
       }
+    } else if (VIEW && chosen.length >= 2) {
+      // 보기에서 여러 대를 고르면 — 고른 묶음마다 한 대만 고른 묶음과 같은 둘레 실선, 고른 것 전체 둘레에 점선 하나(「고른 곳 보기」 ·
+      // 「고른 곳」 인쇄가 감싸는 것).
+      const around = (box, cls) => overlay.append(el('rect', {
+        class: cls, rx: 0.6, x: box.minX - GROUP_PAD, y: H() - box.maxT - GROUP_PAD,
+        width: box.maxR - box.minX + GROUP_PAD * 2, height: box.maxT - box.minY + GROUP_PAD * 2,
+      }))
+      for (const item of chosen.filter(viewBundled)) around(bbox(placedMembers(item)), 'sle-group-box is-bundle')
+      around(bbox(list), 'sle-group-box')
     } else if (list.length >= 2) {
       const box = bbox(list)
       overlay.append(el('rect', {
@@ -5652,7 +5661,9 @@ export default function (component) {
   function updateStatus() {
     if (VIEW) {
       const chosen = selectedItems()
-      pickBox.textContent = chosen.length === 1 ? pickText(chosen[0]) : ''
+      // 호기 정보 줄은 마지막에 누른 것 하나(여러 대를 골라도 — 필요 단축 칸에 알린 것과 같다).
+      const primary = S.selected && S.selection.has(S.selected) ? S.items.get(S.selected) : null
+      pickBox.textContent = primary ? pickText(primary) : ''
       // 한 줄에서 잘리면 전체 문구는 풍선으로, 비었으면 안내 풍선(`pickTip`).
       pickBox.title = pickBox.textContent || pickTip
       lockWith(zoomSel, chosen.some(onCanvas) ? '' : noPickReason(chosen))
@@ -7111,7 +7122,9 @@ export default function (component) {
     S.pickData = picked
     S.pickSent = picked
     if (picked && S.items.has(picked)) {
-      if (S.selected !== picked || S.selection.size !== 1) select(picked)
+      // 이미 고른 것 안의 호기(보낸 값이 돌아온 회차 — 여러 대를 고른 채)면 고르기를 그대로 두고 기준(마지막으로 누른 것)만 맞춘다.
+      if (!S.selection.has(picked)) select(picked)
+      else if (S.selected !== picked) { S.selected = picked; markSelection(); updateStatus() }
     } else if (!picked && S.selected && isUnit(S.items.get(S.selected) || {})) {
       if (resumed) (typeof queueMicrotask === 'function' ? queueMicrotask : setTimeout)(notePick)
       else select(null)
@@ -7139,14 +7152,14 @@ export default function (component) {
     commitTyping()
     svg.focus({ preventScroll: true })
     if (VIEW) {
-      // 보기 전용: 끌면 화면 이동(확대했을 때), 끌지 않고 떼면 누른 호기를 고른다.
-      // 「필요 단축」 배지를 누르면 그 호기(묶음은 첫 모듈)를 누른 것과 같다.
+      // 보기 전용: 끌면 화면 이동(확대했을 때), 끌지 않고 떼면 누른 호기를 고른다 — Ctrl · Shift(Mac ⌘)를 누른 채면 고른 것에
+      // 더하거나 뺀다(배치 편집과 같은 손짓). 「필요 단축」 배지를 누르면 그 호기(묶음은 첫 모듈)를 누른 것과 같다.
       const badge = event.target.closest ? event.target.closest('.sle-short-badge') : null
       const target = badge || (event.target.closest ? event.target.closest('.sle-item') : null)
       S.drag = {
         mode: 'view', pointerId: event.pointerId, startClientX: event.clientX, startClientY: event.clientY,
         view: { ...S.view }, upp: unitsPerPx(), id: target ? (badge ? badge.dataset.pick : target.dataset.id) : null,
-        moved: false,
+        moved: false, additive: event.shiftKey || event.ctrlKey || event.metaKey,
       }
       svg.setPointerCapture(event.pointerId)
       return
@@ -7387,6 +7400,12 @@ export default function (component) {
       }
       // 문턱을 넘은 끌기는 누르기가 아니다(전체 보기에서 화면이 움직이지 않아도) — 고르지도 알리지도 않는다.
       if (drag.travelled) return
+      // Ctrl · Shift+누르기는 고른 것에 더하거나 뺀다(모듈 묶음은 묶음째 — `toggleSelected`). 빈 곳은 고른 것을 그대로 둔다.
+      // 필요 단축 칸에는 늘 마지막에 누른 것 하나를 알린다(`notePick` — 뺐으면 남은 것 가운데 마지막).
+      if (drag.additive && !FAB) {
+        if (item) { toggleSelected(item); notePick() }
+        return
+      }
       select(drag.id)
       notePick()
       return
@@ -7525,7 +7544,15 @@ export default function (component) {
     // 떠 있는 풍선도 Esc 가 먼저 걷는다 — 초점을 옮기지 않고 가린 자리를 볼 수 있어야 한다.
     if (event.key === 'Escape' && S.tipFor && !tipBox.hidden) { event.preventDefault(); hideTip(); return }
     if (VIEW) {
-      // 보기 전용 단축키: 확대·축소·전체 보기, 방향키 화면 이동, Esc 선택 풀기. 고치는 키는 없다.
+      // 보기 전용 단축키: 확대·축소·전체 보기, 방향키 화면 이동, Esc 선택 풀기. 고치는 키는 없다. 층 보기의 호기에 초점이 있으면
+      // Ctrl(⌘)·Shift+Enter·Space 가 Ctrl · Shift+누르기와 같다 — 고른 것에 더하거나 뺀다.
+      const addNode = FAB || event.altKey ? null : canvasItemOf(event.target)
+      if (addNode && (event.key === 'Enter' || event.key === ' ') && (event.ctrlKey || event.metaKey || event.shiftKey)) {
+        event.preventDefault()
+        const item = S.items.get(addNode.dataset.id)
+        if (item) { toggleSelected(item); notePick() }
+        return
+      }
       if (event.ctrlKey || event.metaKey || event.altKey) return
       // 열린 「호기 정보」 창은 편집기 어디에 초점이 있든 Esc 가 먼저 닫는다(고른 것은 다음 Esc 가 푼다).
       if (event.key === 'Escape' && escapeSheet()) { event.preventDefault(); return }
@@ -8617,6 +8644,18 @@ export default function (component) {
       group.classList.remove('is-selected', 'is-filter-hit', 'is-filter-out', 'is-hover', 'is-overlap')
     }
     for (const group of base.querySelectorAll('.sle-mark')) group.classList.remove('is-selected', 'is-grouped', 'is-violated', 'is-overlap-live')
+    // 메인 설비 한 객체로 그리는 묶음(줄인 배율 — `printPlan` 의 merged) — 첫 모듈 상자를 묶음 범위로 넓히고(면 · 테 · 빗금은 그
+    // 모듈 것) 나머지 모듈 상자는 걷는다. 「!」 · 운영 비가동은 모듈 가운데 하나라도 있으면 단다(자리는 아래 표지 다시 놓기).
+    for (const bundle of plan.merged || []) {
+      const units = new Map([...base.querySelectorAll('.sle-unit')].map((node) => [node.dataset.id, node]))
+      const lead = units.get(bundle.lead)
+      for (const id of bundle.ids) if (id !== bundle.lead) units.get(id)?.remove()
+      if (!lead) continue
+      for (const node of lead.querySelectorAll('.sle-rect, .sle-hatch, .sle-ring-out, .sle-ring')) setBox(node, bundle.x, bundle.top, bundle.w, bundle.h)
+      const badge = (plan.badges || {})[bundle.lead]
+      lead.classList.toggle('has-flag', Boolean(badge && badge.flag))
+      lead.classList.toggle('is-offline', Boolean(badge && badge.offline))
+    }
     for (const node of base.querySelectorAll('*')) {
       for (const prop of ['fill', 'stroke']) {
         const value = node.style.getPropertyValue(prop)
@@ -8671,7 +8710,7 @@ export default function (component) {
       })
       labels.append(text)
     }
-    // Main 설비명 — 화면과 같은 알약.
+    // Main 설비명 — 나눠 그린 묶음마다 화면과 같은 알약(한 객체로 그린 묶음은 위 설비명 자리에 쓴다).
     for (const group of plan.groups || []) {
       const size = units(group.pt)
       const tag = el('g', { class: 'sle-group-name-tag' })
@@ -8721,7 +8760,7 @@ export default function (component) {
       map.setAttribute('width', `${page.map.w}mm`)
       map.setAttribute('height', `${page.map.h}mm`)
       map.setAttribute('style', `left:${page.map.left}mm;top:${page.map.top}mm;width:${page.map.w}mm;height:${page.map.h}mm`)
-      const cells = printBandCells({ mm: plan.mpu.toFixed(2), page: page.index + 1, pages: plan.pages.length, prefix: plan.prefix })
+      const cells = printBandCells({ mm: plan.mpu.toFixed(2), page: page.index + 1, pages: plan.pages.length, prefix: plan.prefix, missing: plan.missing })
       const band = printBandSvg(plan, page, cells, em, pal, recolor)
       return `<div class="lp-sheet">${serial.serializeToString(map)}${serial.serializeToString(band)}</div>`
     })
@@ -9090,7 +9129,8 @@ export default function (component) {
       return { ...row, cells }
     })
   }
-  // 고른 호기 id(고른 차례) — 보기는 하나, 편집은 여럿(모듈 묶음은 묶음에 하나 — 줄은 형제까지 `pickedRows` 가 붙인다).
+  // 고른 호기 id(고른 차례 — 마지막에 누른 것이 첫 줄) — 보기 · 편집 모두 Ctrl · Shift+누르기로 여럿(모듈 묶음은 묶음에 하나 — 줄은
+  // 형제까지 `pickedRows` 가 붙인다).
   function pickedUnitIds() {
     const ids = [...S.selection].filter((id) => isUnit(S.items.get(id) || {}))
     if (S.selected && ids.includes(S.selected)) return [S.selected, ...ids.filter((id) => id !== S.selected)]

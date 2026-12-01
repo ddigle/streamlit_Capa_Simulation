@@ -180,6 +180,42 @@ def test_names_come_from_the_material_and_screen_text_is_dropped() -> None:
     assert "printMaterial()" in section and "S.items.values()" in section
 
 
+def test_a_merged_bundle_is_drawn_as_one_box_from_its_first_module() -> None:
+    """줄인 배율에서 메인 설비 한 객체로 그리는 묶음(`plan.merged` — 인쇄 물음 보드 답 P1)은 화면
+    그림을 뜬 뒤 첫 모듈 상자(면 · 테 · 빗금 · 표지 자리)를 묶음 범위로 넓히고 나머지 모듈 상자를
+    걷는다. 「!」 · 운영 비가동은 짜기가 합친 표지(`plan.badges[lead]`)대로 단다 — 모듈 하나라도
+    있으면. 설비명은 짜기가 첫 모듈 이름으로 실은 메인 설비명(`plan.units`)이다."""
+    section = _section()
+    drawing = section[
+        section.index("function printDrawing(") : section.index("function printDocument(")
+    ]
+    merged = drawing[drawing.index("for (const bundle of plan.merged || [])") :]
+    merged = merged[: merged.index("for (const node of base.querySelectorAll('*'))")]
+    assert "if (id !== bundle.lead) units.get(id)?.remove()" in merged
+    assert (
+        "lead.querySelectorAll('.sle-rect, .sle-hatch, .sle-ring-out, .sle-ring')" in merged
+        and "setBox(node, bundle.x, bundle.top, bundle.w, bundle.h)" in merged
+    )
+    assert "lead.classList.toggle('has-flag', Boolean(badge && badge.flag))" in merged
+    assert "lead.classList.toggle('is-offline', Boolean(badge && badge.offline))" in merged
+    # 표지 다시 놓기(plan.badges) · 설비명(plan.units)보다 앞이다.
+    assert drawing.index("plan.merged") < drawing.index("Object.entries(plan.badges || {})")
+
+
+def test_left_out_names_ride_in_every_page_title_strip() -> None:
+    """빠진 설비명(`plan.missing` — 인쇄 물음 보드 답 P4 (다))은 쪽마다 제목 칸 칸으로 싣는다 — 글은
+    순수 셈 `printTitleCells` 가 파이썬 낱말로 짓는다. 알림창 글(`printNote`)은 그대로다."""
+    section = _section()
+    document = section[
+        section.index("function printDocument(") : section.index("function sendPrintNote(")
+    ]
+    assert "prefix: plan.prefix, missing: plan.missing })" in document
+    assert (
+        "if (failed || hidden) sendPrintNote("
+        "failed ? { failed: true } : { hidden, minPt: plan.minPt })" in section
+    )
+
+
 def test_mark_captions_are_pushed_inside_the_print_range_like_column_labels() -> None:
     """요소 이름표(「출입문」 같은)는 화면 자리 규칙대로 선 뒤 찍을 범위 안으로 민다 — 글 폭은 인쇄
     글꼴로 잰 굵은 글(700, `.sle-mark-text`)이고 밀기는 순수 셈(`printCaptionInside`)이다."""
@@ -247,9 +283,20 @@ def test_the_print_payload_is_light_whatever_the_theme() -> None:
     words = payload["words"]
     assert words["title"] == "C1 2F 레이아웃"
     assert words["scenario"] == "설비 시나리오 · 운영 · r3"
-    for key in ("asOf", "printed", "scale", "page", "prefix", "assumption"):
+    for key in (
+        "asOf",
+        "printed",
+        "scale",
+        "page",
+        "prefix",
+        "assumption",
+        "missing",
+        "missingMore",
+    ):
         assert words[key] == space_layout_editor.PRINT_WORDS[key]
     assert "{date}" in words["asOf"] and "{mm}" in words["scale"] and "{n}" in words["page"]
+    assert words["missing"] == "이름 빠짐 {n} — {names}"
+    assert words["missingMore"] == "{names} 외 {n}"
 
 
 def test_the_recolor_table_maps_dark_group_colours_and_is_empty_in_light() -> None:

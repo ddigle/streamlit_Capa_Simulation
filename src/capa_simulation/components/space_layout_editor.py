@@ -246,8 +246,8 @@ def _palette() -> dict[str, str]:
 
 
 # 레이아웃 인쇄(층 보기 도구 줄 「레이아웃 인쇄」 — 2026-12-01 요청 첫 판) 제목 칸 낱말. 편집기는
-# `{…}` 자리에 값(기준일 · 인쇄일 · 1칸 mm · 쪽 · 뗀 앞글자)만 끼워 놓는다 — 화면 글은 파이썬이
-# 짓는다(React 결정 4). `{floor}` 는 여기서 채운다.
+# `{…}` 자리에 값(기준일 · 인쇄일 · 1칸 mm · 쪽 · 뗀 앞글자 · 빠진 설비명 수와 이름)만 끼워 놓는다 —
+# 화면 글은 파이썬이 짓는다(React 결정 4). `{floor}` 는 여기서 채운다.
 PRINT_WORDS: Final[Mapping[str, str]] = MappingProxyType(
     {
         "title": "{floor} 레이아웃",
@@ -257,6 +257,8 @@ PRINT_WORDS: Final[Mapping[str, str]] = MappingProxyType(
         "page": "{n}/{N}쪽",
         "prefix": "설비명 앞 「{prefix}」 생략",
         "assumption": "가정 배치",
+        "missing": "이름 빠짐 {n} — {names}",
+        "missingMore": "{names} 외 {n}",
     }
 )
 # 인쇄는 늘 밝은 색이다 — 호기 · 요소 · 범례에 인라인 #hex 로 실리는 테마 색(색 기준 그룹 · 기본 ·
