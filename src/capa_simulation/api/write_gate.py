@@ -196,3 +196,29 @@ def answer(
         body["error"] = error
         body["message"] = message or ""
     return JSONResponse(body, status_code=status)
+
+
+def refusal_parts(error: BaseException) -> tuple[str, str]:
+    """등급 벽 거절(`grades.REFUSALS`)의 (코드, 화면 글) — 로그인 끝남은 `SIGNED_OUT_TEXT`, 등급
+    모자람은 그 동작의 `refusal_text`(「실무자부터 … 수 있습니다」). 상태는 늘 403 이다."""
+    from capa_simulation.auth import grades
+
+    if isinstance(error, grades.SignInEnded):
+        return "signed_out", grades.SIGNED_OUT_TEXT
+    action = getattr(error, "action", None)
+    if isinstance(action, str) and action in grades.ACTIONS:
+        return "grade", grades.refusal_text(action)
+    return "grade", grades.refusal_text(grades.UNMAPPED_ACTION)
+
+
+def grade_refusal(action: str) -> tuple[str, str] | None:
+    """창구 앞 등급 판정 — 할 수 있으면 None, 못 하면 감사 한 줄(`grades.require` — 「거절 한 번 =
+    감사 한 줄」)을 남기고 (코드, 화면 글)을 돌려준다. 화면 고르기(읽기 표로 그릴지)에는 기록 없는
+    `grades.allowed` 를 쓴다."""
+    from capa_simulation.auth import grades
+
+    try:
+        grades.require(action)
+    except grades.REFUSALS as error:
+        return refusal_parts(error)
+    return None

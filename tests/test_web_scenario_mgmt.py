@@ -439,3 +439,59 @@ def test_order_and_revision_names_are_written_by_one_save(host: Any) -> None:
         item.revision_id: item.revision_name for item in _repository().list_revisions(order[0])
     }
     assert renamed[revision.revision_id] == "브라우저 리비전명"
+
+
+def test_store_wall_refusals_come_back_as_a_403_with_the_grade_text(host: Any) -> None:
+    """쓰기 일곱은 등급 벽을 저장소 `@audited` 에 맡긴다 — 그 벽의 거절이 500 이 아니라 다른 쓰기
+    창구와 같은 403 봉투 · 거절 글(「실무자부터 …」 · 로그인 끝남 글)로 오고 DB 는 그대로다."""
+    from capa_simulation.auth import grades, request_context
+
+    _status, body = _get(host, VIEW)
+    loaded = body["data"]["loaded"]
+    scenario_id = loaded["scenario_id"]
+    before_rows = sorted(
+        (item.scenario_id, item.scenario_name, item.status)
+        for item in _repository().list_scenarios(include_archived=True)
+    )
+    held = grades.caller_source()
+    try:
+        grades.install_caller_source(lambda: grades.Caller(grades.VIEWER))
+        cases = [
+            (
+                "/api/v1/scenario-mgmt/archive",
+                {"scenario_id": scenario_id, "confirmed": True},
+                "scenario.archive",
+            ),
+            (
+                f"/api/v1/scenario-mgmt/clone?source=revision:{loaded['revision_id']}",
+                {
+                    "scenario_name": "등급 시험 복제",
+                    "source_code": "DEMO-GRADE-01",
+                    "source_name": "시험 원천",
+                    "revision_name": "초기",
+                    "note": "",
+                },
+                "scenario.create",
+            ),
+            (
+                "/api/v1/scenario-mgmt/shift",
+                {"revision_id": loaded["revision_id"], "years": 1, "name": "등급 시험", "note": ""},
+                "scenario.create",
+            ),
+        ]
+        for path, payload, action in cases:
+            status, refused = _post(host, path, payload)
+            assert status == 403, (path, refused)
+            assert refused["error"] == "grade"
+            assert refused["message"] == grades.refusal_text(action)
+        grades.install_caller_source(lambda: grades.Caller(grades.VIEWER, ended="expired"))
+        status, ended = _post(host, cases[0][0], cases[0][1])
+        assert status == 403 and ended["error"] == "signed_out"
+        assert ended["message"] == grades.SIGNED_OUT_TEXT
+    finally:
+        grades.install_caller_source(held or request_context.api_caller)
+    after_rows = sorted(
+        (item.scenario_id, item.scenario_name, item.status)
+        for item in _repository().list_scenarios(include_archived=True)
+    )
+    assert after_rows == before_rows

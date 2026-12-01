@@ -124,10 +124,12 @@ def _loaded(request: Request) -> Any:
 
 
 def _handled(handler: Any) -> Any:
-    """처리기 감싸기 — 거절 · 계산 입구 오류 · 저장소 준비 오류를 봉투 거절로."""
+    """처리기 감싸기 — 거절 · 등급 벽 거절(403) · 계산 입구 오류 · 저장소 준비 오류를 봉투 거절로."""
 
     def run(request: Request) -> Response:
         from capa_simulation.api import calc_entry
+        from capa_simulation.api.write_gate import refusal_parts
+        from capa_simulation.auth import grades
         from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
 
         try:
@@ -135,6 +137,10 @@ def _handled(handler: Any) -> Any:
             return result
         except Refused as error:
             return _refusal(error.status, error.code, error.message)
+        except grades.REFUSALS as error:
+            # 저장소 벽(`@audited`)의 거절 — 감사 줄은 벽이 남겼다. 다른 쓰기 창구처럼 403 봉투로.
+            code, message = refusal_parts(error)
+            return _refusal(403, code, message)
         except calc_entry.SourceError as error:
             return _refusal(error.status, error.code, error.message)
         except BOOTSTRAP_ERRORS as error:
