@@ -48,7 +48,13 @@ from starlette.staticfiles import StaticFiles
 from starlette.types import Receive, Scope, Send
 
 from capa_simulation import settings
-from capa_simulation.api.app import ALL_METHODS, API_PREFIX, api_app, remember_input
+from capa_simulation.api.app import (
+    ALL_METHODS,
+    API_PREFIX,
+    api_app,
+    remember_data_dir,
+    remember_input,
+)
 from capa_simulation.api.identity_gate import RequestIdentityGate
 from capa_simulation.auth import request_context, runtime
 from capa_simulation.auth.config import SsoMode
@@ -103,10 +109,18 @@ def use_data_dir(folder: Path) -> None:
     있어(`spike.md` 5-5), 새 서버 창구는 DB 경로를 드러내 넘기는 함수만 부른다.
     """
     resolved = folder.expanduser().resolve()
+    if resolved == settings.DATA_DIR.expanduser().resolve():
+        # 결정 1 — 두 앱을 따로 띄워 같은 DB 를 함께 쓰는 길은 버렸다. 지금 앱이 쥔 DuckDB 와
+        # 부딪히거나 첫 계산 요청의 내장 시드 · 마이그레이션이 사람의 DB 에 쓴다.
+        raise HostStartError(
+            f"지금 앱과 같은 DB 폴더({resolved})로는 띄우지 않습니다 — 시험 빌드는 사본 폴더를"
+            " --data-dir(또는 CAPA_WEB_DATA_DIR)로 줍니다."
+        )
     if not (resolved / SIMULATION_DB_NAME).is_file():
         raise HostStartError(f"DB 폴더에 {SIMULATION_DB_NAME} 가 없습니다: {resolved}")
     settings.DUCKDB_PATH = resolved / SIMULATION_DB_NAME
     settings.EQUIPMENT_DUCKDB_PATH = resolved / EQUIPMENT_DB_NAME
+    remember_data_dir(resolved)
 
 
 def _file_sha256(path: Path) -> str:
@@ -195,15 +209,28 @@ def _check_startable() -> None:
 
 
 def create_host(
-    www: Path | None = None, *, data_dir: Path | None = None, input_identity: bool = False
+    www: Path | None = None,
+    *,
+    data_dir: Path | None = None,
+    input_identity: bool = False,
+    require_data_dir: bool = False,
 ) -> Starlette:
     """새 서버 앱 하나. 기동 확인을 지나지 못하면 `HostStartError` 를 던진다(앱을 만들지 않는다).
 
-    `data_dir` 을 주면 두 DB 를 그 폴더에서 연다(`use_data_dir`). `input_identity` 면 첫 연결 전에
-    두 DB 의 바이트 정체를 재어 응답 `meta.input` 에 싣는다 — 지문 판만(큰 DB 를 읽는다)."""
+    `data_dir` 을 주면 두 DB 를 그 폴더에서 연다(`use_data_dir` — 지금 앱의 `data/` 는 거절).
+    주지 않으면 DB 에 닿는 창구는 503 으로 거절한다(저장소 `data/` 로 떨어지지 않는다). 진입
+    스크립트 · 지문 입구는 `require_data_dir` 로 폴더 없는 기동 자체를 막는다. `input_identity` 면
+    첫 연결 전에 두 DB 의 바이트 정체를 재어 응답 `meta.input` 에 싣는다 — 지문 판만(큰 DB 를
+    읽는다)."""
     _check_startable()
+    remember_data_dir(None)
     if data_dir is not None:
         use_data_dir(data_dir)
+    elif require_data_dir:
+        raise HostStartError(
+            "DB 폴더를 주지 않았습니다 — 시험 빌드는 사본 폴더를 --data-dir(또는"
+            f" {DATA_DIR_ENV})로 줍니다(지금 앱의 data/ 를 함께 쓰지 않는다 — 결정 1)."
+        )
     remember_input(
         database_identity(settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
         if input_identity
@@ -235,4 +262,6 @@ def create_host_from_env() -> Starlette:
     import os
 
     folder = os.environ.get(DATA_DIR_ENV, "").strip()
-    return create_host(data_dir=Path(folder) if folder else None, input_identity=True)
+    return create_host(
+        data_dir=Path(folder) if folder else None, input_identity=True, require_data_dir=True
+    )

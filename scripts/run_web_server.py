@@ -2,9 +2,12 @@
 
 """새 서버 진입(시험 빌드 — Streamlit 을 들이지 않는다).
 
-    PYTHONPATH=src .venv/bin/python scripts/run_web_server.py --port 8765
-    PYTHONPATH=src .venv/bin/python scripts/run_web_server.py --port 8080 --host 0.0.0.0
-    PYTHONPATH=src .venv/bin/python scripts/run_web_server.py --port 8765 --data-dir <DB 폴더>
+    PYTHONPATH=src .venv/bin/python scripts/run_web_server.py --port 8765 --data-dir <DB 사본 폴더>
+    PYTHONPATH=src .venv/bin/python scripts/run_web_server.py --port 8080 --host 0.0.0.0 \
+        --data-dir <DB 사본 폴더>
+
+DB 폴더는 꼭 준다(`--data-dir` 또는 환경 변수 `CAPA_WEB_DATA_DIR`) — 지금 앱의 저장소 `data/` 는
+거절한다(결정 1: 두 앱이 같은 DB 를 함께 쓰지 않는다).
 
 uvicorn 기본값 가운데 운영에서 틀리는 셋을 여기서 못박는다(ops 위험 6).
 
@@ -57,7 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--data-dir",
         type=Path,
         default=None,
-        help=f"두 DB 를 여는 폴더(기본 저장소 data/ — 환경 변수 {DATA_DIR_ENV} 로도 준다)",
+        help=f"두 DB 를 여는 사본 폴더(꼭 준다 — 환경 변수 {DATA_DIR_ENV} 로도, data/ 는 거절)",
     )
     parser.add_argument(
         "--input-identity",
@@ -87,7 +90,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         Path(os.environ[DATA_DIR_ENV]) if os.environ.get(DATA_DIR_ENV) else None
     )
     try:
-        app = create_host(Path(args.www), data_dir=folder, input_identity=bool(args.input_identity))
+        app = create_host(
+            Path(args.www),
+            data_dir=folder,
+            input_identity=bool(args.input_identity),
+            require_data_dir=True,
+        )
     except HostStartError as error:
         print(str(error), file=sys.stderr)
         return 2

@@ -68,12 +68,17 @@ def refusal(status: int, code: str, message: str) -> JSONResponse:
 
 # 기동 때 연 두 DB 의 바이트 정체(`host.database_identity`) — 지문 판(`input_identity=True`)만
 # 채운다.
-_SERVED: dict[str, str | None] = {"input": None}
+_SERVED: dict[str, str | None] = {"input": None, "data_dir": None}
 
 
 def remember_input(identity: str | None) -> None:
     """기동 확인이 잰 DB 정체를 적는다(없으면 None — 응답 `meta.input` 이 빈 값)."""
     _SERVED["input"] = identity
+
+
+def remember_data_dir(folder: Any) -> None:
+    """기동 확인이 고른 DB 폴더(`host.use_data_dir`). None 이면 DB 에 닿는 창구는 거절한다."""
+    _SERVED["data_dir"] = None if folder is None else str(folder)
 
 
 def served_meta() -> dict[str, Any]:
@@ -84,7 +89,14 @@ def served_meta() -> dict[str, Any]:
 
 
 def database() -> str:
-    """이 요청이 여는 시뮬레이션 DB — 부를 때의 `settings.DUCKDB_PATH`(`host.use_data_dir`)."""
+    """이 요청이 여는 시뮬레이션 DB — 부를 때의 `settings.DUCKDB_PATH`(`host.use_data_dir`).
+
+    기동 때 DB 폴더를 받지 않았으면 `SourceError(503)` — 저장소 `data/`(지금 앱 DB)로 떨어지지
+    않는다(결정 1)."""
+    if _SERVED["data_dir"] is None:
+        raise calc_entry.SourceError(
+            503, "no_data_dir", "새 서버에 DB 폴더가 정해지지 않았습니다(--data-dir)."
+        )
     return str(settings.DUCKDB_PATH.resolve())
 
 

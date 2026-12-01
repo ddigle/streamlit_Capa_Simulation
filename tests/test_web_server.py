@@ -183,6 +183,32 @@ def test_the_host_refuses_to_start_when_sso_is_on(www: Path) -> None:
     assert grades.caller_source() is None
 
 
+def test_the_host_never_shares_the_current_apps_db_folder(
+    www: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """결정 1 — 지금 앱과 같은 DB 를 함께 쓰지 않는다(D6). 진입 스크립트 · 지문 입구는 DB 폴더
+    없이 뜨지 않고, 지금 앱의 `data/` 는 거절하며, 폴더 없이 지은 앱의 DB 창구는 503 이다."""
+    from capa_simulation import settings
+
+    monkeypatch.delenv(host.DATA_DIR_ENV, raising=False)
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    try:
+        assert run_web_server.main(["--port", "8765", "--www", str(www)]) == 2
+        assert "DB 폴더를 주지 않았습니다" in capsys.readouterr().err
+        with pytest.raises(host.HostStartError, match="DB 폴더를 주지 않았습니다"):
+            host.create_host_from_env()
+        with pytest.raises(host.HostStartError, match="지금 앱과 같은 DB 폴더"):
+            host.create_host(www, data_dir=settings.DATA_DIR)
+        assert (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH) == before
+        app = host.create_host(www)
+        for target in ("/views/static-capa", "/shell/status"):
+            response = _get(app, f"{API_PREFIX}{target}")
+            assert response.status == 503, target
+            assert json.loads(response.body)["error"] == "no_data_dir"
+    finally:
+        settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+
+
 def test_a_missing_build_is_a_plain_503_not_a_crash(tmp_path: Path) -> None:
     app = host.create_host(tmp_path / "no-build")
 
