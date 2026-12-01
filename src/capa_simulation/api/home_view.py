@@ -1,0 +1,1925 @@
+# Purpose: HOME 보기 몫 — 화면 값 묶음 · 공정 필터 팝업 재료 · 요약 엑셀을 세션 없이 짓는다.
+
+"""HOME 보기 창구(`GET /api/v1/views/home` · `…/process-filter` · `…/summary.xlsx`).
+
+지금 화면(`app_pages/home.py`)은 계산 조립(과거 합치기 · 확보율 보정 · 선행 B/O · 공정 차례 · 계산
+밖 · 프레임 짓기)을 화면 파일 안에 품고 있어 새 서버가 부를 길이 없다. 화면 파일은 import 하면
+화면을 그리므로, 그 조립을 **같은 차례 · 같은 함수 호출**로 여기 한 벌 더 둔다(`static_capa_view` 와
+같은 꼴 — 보일 값 떼기 m3 「ㄴ」 이 정해지면 한 벌로 합친다). 세션 메모(`HOME_SORT_MEMO`) · 그림
+세션 칸 · 요약 엑셀 메모는 옮기지 않는다 — 계산 칸(`st.cache_data`)이 프로세스 공용이라 같은 조건의
+둘째 요청은 계산을 다시 하지 않는다.
+
+**세션을 읽지 않는다.** 화면이 세션에서 읽던 값은 모두 요청 질의로 받는다(결정 7 — 브라우저 값):
+
+- 토글 일곱(`advance` · `shipment` · `execution` · `gap` · `customer` · `edp` · `past` — `1` · `0`,
+  비우면 `home_state.HOME_TOGGLE_DEFAULTS`) · 제품별 비중 단위(`basis`) · 볼 히트맵
+  프리셋(`preset` — 비우거나 지워졌으면 첫 프리셋).
+- 공정 필터 판정 대상(`include` — JSON 목록)과 이 브라우저가 이미 본 공정(`seen` — JSON 목록).
+  `include` 가 없으면 리비전 프리셋을 막 건 세션(`apply_pending_scenario_preset` — 본 공정 기억
+  없음)과 같다. 서버가 고친 값(새 공정 포함 · 본 공정)은 `resolved` 로 돌려준다 — 브라우저가 덮는다.
+- 비교 짝(`cmp` — JSON `[시나리오, 리비전]`, `[]` 은 고르지 않음). 없으면 공용 비교 프로필에서
+  심는다(`seed_comparison_selection` 과 같은 규칙 — 첫 값만 공용 프로필). 목록에서 사라진
+  시나리오면 걷고 다시 심는다(`forget_unlisted_comparison`).
+- 테마(`theme` — 그림 색이 구워진다).
+
+덩이 id 는 지문 등록표(`scripts/fp_registry.json`)의 `home/…` 그대로다(새 화면은 그리기만 한다 —
+결정 4). 그림은 지금 그림 함수(`components/home_*_figures`)를 그대로 부르고 `figures.figure_payload`
+로 싣는다. 「HOME 설정」 팝업(쓰기)은 다른 갈래 몫이고 여기서는 읽기만 한다 — 팝업을 그리는 회차가
+하던 자동 쓰기 셋(Q9)도 하지 않는다.
+
+계산 · 그림 함수 import 는 함수 안에 둔다(`calc_entry` 머리말 — Streamlit 몫).
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any, Final, Literal
+
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
+from starlette.routing import Route
+
+from capa_simulation.api import calc_entry
+
+if TYPE_CHECKING:
+    import pandas as pd
+
+VIEW: Final = "home"
+VIEW_PATH: Final = "/views/home"
+PAGE_TITLE: Final = "HOME"
+PAGE_HREF: Final = ""
+# 화면 머리 제목(화면에서는 숨고 읽기 도구 · 인쇄에만 — `render_page_header_with_status`).
+TITLE: Final = "Capa LOB Summary"
+# 사이드바 조건 패널 칸 — `app_pages/home.py` 와 같은 글(시험이 화면 파일 글과 묶는다).
+PROCESS_FIELD_LABEL: Final = "공정 필터"
+PROCESS_FIELD_HINT: Final = "B/N 판정 대상"
+PROCESS_FIELD_KEY: Final = "dashboard_bottleneck_process_dialog_open"
+PROCESS_FIELD_ICON: Final = "filter_alt"
+PROCESS_GROUP_ABSENT_HELP: Final = "이 그룹에 넣은 공정이 이번 시나리오 · 조회기간에 없습니다."
+LINE_CLASS_LABEL: Final = "라인 그룹"
+LINE_CLASS_ONE_ROW_MAX: Final = 4
+LINE_CLASS_GRID_COLUMNS: Final = 3
+LINE_CLASS_STOPPED_HELP: Final = "계산이 멈춰 적용할 수 없습니다 — Alarm 의 오류를 먼저 고칩니다."
+VIEW_CARD_LABEL: Final = "LOB 표시 조건"
+VIEW_CARD_ICON: Final = "tune"
+SHARE_BASIS_LABEL: Final = "제품별 비중 단위"
+SUMMARY_NOTE_LABEL: Final = "Capa 요약"
+DUMBBELL_LABEL: Final = "시나리오 비교 · 차이 큰 분류"
+DUMBBELL_SAME_TEXT: Final = "두 시나리오의 계획 물량이 같습니다."
+LOB_TITLE: Final = "Capa LOB 현황"
+PLAN_DETAIL_TITLE: Final = "계획 세부수량"
+BOTTLENECK_TITLE: Final = "상세 B/N 공정"
+PICKER_GROUPS: Final = (
+    ("shortfall", "확보 기준 미달"),
+    ("sufficient", "확보 기준 충족"),
+    ("unavailable", "확보율 없음"),
+)
+PICKER_NO_SHORTFALL: Final = "조회기간에 확보 기준 미달인 공정이 없습니다."
+PICKER_APPLY_HELP: Final = "눌러야 대시보드에 반영됩니다. 닫으면 고른 초안은 버립니다."
+# 질의 이름 → HOME 토글 세션 키(`home_state`). 키 이름은 다른 화면이 HOME 토글을 읽는 계약이라
+# 브라우저 상태 저장소(`frontend/src/state/home.ts`)도 같은 키로 든다.
+TOGGLE_PARAMS: Final = (
+    ("advance", "home_show_advance"),
+    ("shipment", "home_show_advance_shipment"),
+    ("execution", "home_show_execution"),
+    ("gap", "home_show_comparison"),
+    ("customer", "home_preference_plan_detail_customer"),
+    ("edp", "home_preference_include_edp"),
+    ("past", "home_preference_include_past"),
+)
+
+
+class HomeQueryError(calc_entry.SourceError):
+    """질의 꼴이 틀렸다(422)."""
+
+
+# --------------------------------------------------------------------------- 질의
+@dataclass(frozen=True)
+class HomeQuery:
+    """화면이 세션에서 읽던 보는 조건 — 모두 브라우저 값(결정 7)."""
+
+    toggles: Mapping[str, bool]
+    basis: str
+    preset: str | None
+    include: tuple[str, ...] | None
+    seen: tuple[str, ...] | None
+    comparison: tuple[str, str] | tuple[()] | None
+    mode: Literal["light", "dark"] = "light"
+
+    def toggle(self, key: str) -> bool:
+        return bool(self.toggles[key])
+
+
+def _json_list(raw: str | None, name: str) -> list[Any] | None:
+    if raw is None:
+        return None
+    try:
+        value = json.loads(raw)
+    except ValueError as error:
+        raise HomeQueryError(422, "bad_query", f"{name} 는 JSON 목록이어야 합니다.") from error
+    if not isinstance(value, list):
+        raise HomeQueryError(422, "bad_query", f"{name} 는 JSON 목록이어야 합니다.")
+    return value
+
+
+def _text_tuple(raw: str | None, name: str) -> tuple[str, ...] | None:
+    value = _json_list(raw, name)
+    if value is None:
+        return None
+    if not all(isinstance(item, str) for item in value):
+        raise HomeQueryError(422, "bad_query", f"{name} 칸은 글이어야 합니다.")
+    return tuple(value)
+
+
+def parse_query(query: Mapping[str, str]) -> HomeQuery:
+    """질의를 읽는다 — 비운 칸은 지금 화면의 새 세션 값과 같다."""
+    from capa_simulation.home_state import (
+        HOME_TOGGLE_DEFAULTS,
+        PRODUCT_SHARE_BASIS_DEFAULT,
+    )
+    from capa_simulation.services.product_share import PRODUCT_SHARE_BASES
+
+    toggles: dict[str, bool] = {}
+    for name, key in TOGGLE_PARAMS:
+        raw = query.get(name)
+        if raw is None or raw == "":
+            toggles[key] = bool(HOME_TOGGLE_DEFAULTS[key])
+        elif raw in ("1", "true"):
+            toggles[key] = True
+        elif raw in ("0", "false"):
+            toggles[key] = False
+        else:
+            raise HomeQueryError(422, "bad_query", f"{name} 는 1 · 0 이어야 합니다.")
+    basis = query.get("basis") or PRODUCT_SHARE_BASIS_DEFAULT
+    # 모르는 값(예전 세션에 남은 값)은 기본 단위로 읽는다 — 화면 파일과 같다.
+    if basis not in PRODUCT_SHARE_BASES:
+        basis = PRODUCT_SHARE_BASIS_DEFAULT
+    pair = _text_tuple(query.get("cmp"), "cmp")
+    comparison: tuple[str, str] | tuple[()] | None
+    if pair is None:
+        comparison = None
+    elif len(pair) == 0:
+        comparison = ()
+    elif len(pair) == 2:
+        comparison = (pair[0], pair[1])
+    else:
+        raise HomeQueryError(422, "bad_query", "cmp 는 [시나리오, 리비전] 이어야 합니다.")
+    from capa_simulation.api.figures import parse_mode
+
+    mode = parse_mode(query.get("theme"))
+    if mode is None:
+        raise HomeQueryError(422, "bad_theme", "테마 값이 아닙니다(light · dark).")
+    return HomeQuery(
+        toggles=toggles,
+        basis=basis,
+        preset=query.get("preset") or None,
+        include=_text_tuple(query.get("include"), "include"),
+        seen=_text_tuple(query.get("seen"), "seen"),
+        comparison=comparison,
+        mode=mode,
+    )
+
+
+# --------------------------------------------------------------------------- 공용 값
+def process_field_value(included: int, total: int) -> str:
+    """`app_pages/home.py:process_field_value` 와 같다."""
+    if total == 0:
+        return "집계할 공정 없음"
+    if included >= total:
+        return f"전체 {total}공정"
+    return f"{included} / {total} 공정"
+
+
+def _comparison_pair(
+    database: str, asked: tuple[str, str] | tuple[()] | None
+) -> tuple[str, str] | tuple[()]:
+    """비교 짝 — 화면의 `forget_unlisted_comparison` → `seed_comparison_selection` 차례.
+
+    브라우저가 든 짝의 시나리오가 목록에서 사라졌으면 걷고, 짝이 없으면(처음 · 걷음) 공용 비교
+    프로필에서 심는다. 브라우저가 「고르지 않음」(`[]`)을 들면 그대로다 — 지금 세션 칸이 있으면
+    심지 않는 것과 같다. 리비전 없이 시나리오만 심는 공용 값은 `(시나리오, "")` 로 돌려준다
+    (`comparison_ready` 거짓 — 화면과 같다)."""
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+    from capa_simulation.persistence.cache import (
+        get_scenario_repository,
+        listed_comparison_candidates,
+        load_global_comparison_scenario,
+    )
+
+    pair = asked
+    if pair:
+        scenario_id = pair[0]
+        try:
+            listed = scenario_id in listed_comparison_candidates(database) or scenario_id in {
+                item.scenario_id for item in get_scenario_repository(database).list_scenarios()
+            }
+        except BOOTSTRAP_ERRORS:
+            listed = True
+        if not listed:
+            pair = None
+    if pair is not None:
+        return pair
+    try:
+        profile = load_global_comparison_scenario(database)
+    except BOOTSTRAP_ERRORS:
+        return ()
+    if profile.scenario_id is None:
+        return ()
+    return (profile.scenario_id, profile.revision_id or "")
+
+
+def _scope(source: calc_entry.CalcSource, period: tuple[int, int] | None) -> dict[str, Any]:
+    """`state_alerts.simulation_scope` 와 같은 범위 — 이름표는 입구 값."""
+    from capa_simulation.components.state_alerts import FULL_PERIOD_LABEL, UNSAVED_LABEL
+    from capa_simulation.scenario_state import is_pristine_content_token
+    from capa_simulation.services.month_columns import month_label
+
+    token = source.content_token
+    scope: dict[str, object] = {"token": token}
+    parts = [f"{source.scenario_name} · r{source.revision_no}"]
+    if not is_pristine_content_token(token):
+        parts.append(UNSAVED_LABEL)
+    if period is not None:
+        scope["period"] = [int(period[0]), int(period[1])]
+        parts.append(f"{month_label(period[0])}–{month_label(period[1])}")
+    else:
+        parts.append(FULL_PERIOD_LABEL)
+    return {"scope": scope, "label": " · ".join(parts)}
+
+
+def _paged(note: Mapping[str, Any]) -> dict[str, Any]:
+    out = dict(note)
+    if not out.get("page"):
+        out["page"], out["href"] = PAGE_TITLE, PAGE_HREF
+    return out
+
+
+# --------------------------------------------------------------------------- 계산
+@dataclass
+class HomeComputed:
+    """한 번의 HOME 계산 — 덩이 · 팝업 재료 · 요약 엑셀이 함께 쓴다."""
+
+    query: HomeQuery
+    labels: Any
+    group_rows: tuple[tuple[str, str], ...]
+    comparison_pair: tuple[str, str] | tuple[()]
+    selected: tuple[int, int]
+    error: str | None = None
+    error_note: dict[str, Any] | None = None
+    period_state: str = "applied"
+    first_hidden_past: int | None = None
+    values: dict[str, Any] = field(default_factory=dict)
+
+    def __getattr__(self, name: str) -> Any:
+        values = self.__dict__.get("values")
+        if values is not None and name in values:
+            return values[name]
+        raise AttributeError(name)
+
+
+def compute(source: calc_entry.CalcSource, selected: tuple[int, int], q: HomeQuery) -> HomeComputed:
+    """`app_pages/home.py` 계산 조립 — 같은 차례 · 같은 함수(세션 칸 대신 질의 · 입구 값)."""
+    import pandas as pd
+
+    from capa_simulation.api.static_capa_view import process_labels as read_labels
+    from capa_simulation.components.outside_calculation_mark import outside_calculation_mark
+    from capa_simulation.home_state import (
+        ADVANCE_SHIPMENT_TOGGLE_KEY,
+        ADVANCE_TOGGLE_KEY,
+        COMPARISON_TOGGLE_KEY,
+        EDP_TOGGLE_KEY,
+        EXECUTION_TOGGLE_KEY,
+        PAST_DATA_TOGGLE_KEY,
+        PLAN_DETAIL_CUSTOMER_KEY,
+    )
+    from capa_simulation.page_bootstrap import (
+        BOOTSTRAP_ERRORS,
+        bootstrap_error_message,
+        calculation_stop_notice,
+        route_exceptions_of,
+    )
+    from capa_simulation.persistence.cache import (
+        load_global_advance_load,
+        load_global_advance_shipment,
+        load_global_execution_capacity,
+        load_global_key_process,
+        load_global_past_data,
+        load_global_process_group,
+        load_global_securement_threshold,
+        load_global_summary_note,
+        load_global_top5_band,
+        load_scenario_plan,
+        scenario_has_revision,
+    )
+    from capa_simulation.services.advance_load import (
+        apply_advance_to_density,
+        apply_advance_to_securement,
+        apply_advance_to_wafer,
+        build_advance_load_ratio,
+        unapplicable_advance_months,
+    )
+    from capa_simulation.services.dashboard import (
+        PRODUCTION_DETAIL_CUSTOMER_DIMENSIONS,
+        PRODUCTION_DETAIL_DIMENSIONS,
+    )
+    from capa_simulation.services.display_order import apply_display_order, prepare_display_order
+    from capa_simulation.services.display_order_scopes import PAGE_CALCULATION, TAB_SECUREMENT
+    from capa_simulation.services.execution_capacity import (
+        apply_execution_adjustment,
+        clamped_execution_adjustments,
+        empty_execution_capacity,
+        unmatched_execution_adjustments,
+    )
+    from capa_simulation.services.month_columns import month_label
+    from capa_simulation.services.month_filter import available_month_range
+    from capa_simulation.services.past_data import (
+        display_month_range,
+        merge_past_frame,
+        merge_past_months,
+        merge_past_plan_detail,
+        past_plan_detail_to_wide,
+    )
+    from capa_simulation.services.product_parts import multi_part_products
+    from capa_simulation.services.product_share import combine_product_volume, past_product_volume
+    from capa_simulation.services.simulation_cache import (
+        build_home_simulation_cache_key,
+        get_home_comparison_plan,
+        get_home_lob_without_edp,
+        get_home_plan_detail,
+        get_home_simulation,
+        get_unimplemented_basis_processes,
+    )
+
+    database = source.database
+    labels = read_labels(database)
+    try:
+        group_rows = tuple(load_global_process_group(database).assignments)
+    except BOOTSTRAP_ERRORS:
+        group_rows = ()
+    include_edp = q.toggle(EDP_TOGGLE_KEY)
+    include_past = q.toggle(PAST_DATA_TOGGLE_KEY)
+    show_advance = q.toggle(ADVANCE_TOGGLE_KEY)
+    show_advance_shipment = q.toggle(ADVANCE_SHIPMENT_TOGGLE_KEY)
+    show_execution = q.toggle(EXECUTION_TOGGLE_KEY)
+    plan_detail_customer = q.toggle(PLAN_DETAIL_CUSTOMER_KEY)
+    pair = _comparison_pair(database, q.comparison)
+    comparison_ready = bool(pair and pair[0] and pair[1])
+    show_comparison = q.toggle(COMPARISON_TOGGLE_KEY) and comparison_ready
+    plan_detail_dimensions = (
+        PRODUCTION_DETAIL_CUSTOMER_DIMENSIONS
+        if plan_detail_customer
+        else PRODUCTION_DETAIL_DIMENSIONS
+    )
+    done = HomeComputed(q, labels, group_rows, pair, selected)
+    done.values.update(
+        comparison_ready=comparison_ready,
+        include_edp=include_edp,
+        include_past=include_past,
+        show_advance=show_advance,
+        show_advance_shipment=show_advance_shipment,
+        show_execution=show_execution,
+        plan_detail_customer=plan_detail_customer,
+        plan_detail_dimensions=plan_detail_dimensions,
+    )
+    reference_version = source.reference_version
+    reference_tables = dict(source.reference_tables)
+    active = source.active
+    selected_start, selected_end = selected
+    try:
+        source_start, source_end = available_month_range(
+            reference_tables["RQ_PKG_PLAN"], "RQ_PKG_PLAN"
+        )
+        stored_past_profile = load_global_past_data(database)
+        past_profile = stored_past_profile
+        if not include_past:
+            past_profile = replace(
+                stored_past_profile,
+                version=0,
+                monthly=past_profile.monthly.iloc[:0],
+                plan_detail=past_profile.plan_detail.iloc[:0],
+                securement=past_profile.securement.iloc[:0],
+            )
+        past_months = [int(value) for value in past_profile.monthly["생산계획년월"]]
+        display_range = display_month_range(
+            (selected_start, selected_end), (source_start, source_end), past_months
+        )
+        available_start, available_end = display_range.available_start, display_range.available_end
+        effective_start, effective_end = display_range.start, display_range.end
+        if display_range.empty:
+            done.period_state = "unavailable"
+            raise ValueError(
+                "선택 범위에 생산계획 데이터가 없습니다 "
+                f"(데이터 범위 {month_label(available_start)}–"
+                f"{month_label(available_end)})"
+            )
+        hidden_past_months = [month for month in past_months if month < effective_start]
+        if hidden_past_months:
+            done.period_state = "past_outside"
+            done.first_hidden_past = min(hidden_past_months)
+        else:
+            done.period_state = "applied"
+        done.values.update(effective_start=effective_start, effective_end=effective_end)
+        route_exceptions = route_exceptions_of(database)
+        home_simulation_cache_key = build_home_simulation_cache_key(
+            reference_version=reference_version,
+            scenario_token=active["content_token"],
+            start_month=effective_start,
+            end_month=effective_end,
+            display_order=reference_tables["RQ_DISPLAY_ORDER"],
+            route_exceptions=route_exceptions.declaration,
+        )
+        try:
+            (
+                monthly_density,
+                production_detail,
+                monthly_wafer,
+                securement_rate,
+                assumed_capacity_defaults,
+                product_volume_with_edp,
+            ) = get_home_simulation(
+                cache_key=home_simulation_cache_key,
+                _tables=active["tables"],
+                _display_order=reference_tables["RQ_DISPLAY_ORDER"],
+                _reference_tables=reference_tables,
+            )
+        except ValueError:
+            done.period_state = "stopped"
+            raise
+        product_volume = product_volume_with_edp
+        if not include_edp:
+            (
+                monthly_density,
+                production_detail,
+                monthly_wafer,
+                product_volume,
+            ) = get_home_lob_without_edp(
+                cache_key=home_simulation_cache_key,
+                _tables=active["tables"],
+                _display_order=reference_tables["RQ_DISPLAY_ORDER"],
+            )
+        if plan_detail_customer:
+            production_detail = get_home_plan_detail(
+                cache_key=home_simulation_cache_key,
+                _tables=active["tables"],
+                _display_order=reference_tables["RQ_DISPLAY_ORDER"],
+                include_edp=include_edp,
+                include_customer=True,
+            )
+        comparison_density: pd.DataFrame | None = None
+        comparison_wafer: pd.DataFrame | None = None
+        comparison_detail: pd.DataFrame | None = None
+        applied_comparison_revision_id: str | None = None
+        if show_comparison:
+            assert pair
+            try:
+                owned = scenario_has_revision(database, pair[0], pair[1])
+            except BOOTSTRAP_ERRORS:
+                owned = False
+            owned_revision_id = pair[1] if owned else None
+            comparison_plan: pd.DataFrame | None = None
+            if owned_revision_id is not None:
+                try:
+                    comparison_plan = load_scenario_plan(database, owned_revision_id)
+                except BOOTSTRAP_ERRORS:
+                    owned_revision_id = None
+            if owned_revision_id is not None and comparison_plan is not None:
+                (
+                    comparison_density,
+                    comparison_wafer,
+                    comparison_detail,
+                ) = get_home_comparison_plan(
+                    cache_key=home_simulation_cache_key,
+                    _tables=active["tables"],
+                    _comparison_plan=comparison_plan,
+                    _display_order=reference_tables["RQ_DISPLAY_ORDER"],
+                    comparison_revision_id=owned_revision_id,
+                    include_edp=include_edp,
+                    detail_dimensions=tuple(plan_detail_dimensions),
+                )
+                applied_comparison_revision_id = owned_revision_id
+        calculated_months = {int(value) for value in monthly_density["생산계획년월"]}
+        monthly_density = merge_past_months(
+            monthly_density,
+            past_profile.monthly,
+            value_columns={"Density": "부하량"},
+            start_month=effective_start,
+            end_month=effective_end,
+        )
+        monthly_wafer = merge_past_months(
+            monthly_wafer,
+            past_profile.monthly,
+            value_columns={"Wafer Total": "Wafer 부하량"},
+            start_month=effective_start,
+            end_month=effective_end,
+        )
+        securement_rate = merge_past_frame(
+            securement_rate,
+            past_profile.securement,
+            start_month=effective_start,
+            end_month=effective_end,
+        )
+        for equipment_column in ("가용대수", "소요대수"):
+            if equipment_column not in securement_rate.columns:
+                securement_rate[equipment_column] = pd.NA
+        raw_display_order = reference_tables["RQ_DISPLAY_ORDER"]
+        prepared: list[Any] = []
+
+        def _prepared_order() -> Any:
+            if not prepared:
+                prepared.append(prepare_display_order(raw_display_order))
+            return prepared[0]
+
+        parts: list[frozenset[str]] = []
+
+        def _product_parts() -> frozenset[str]:
+            if not parts:
+                parts.append(multi_part_products(active["tables"]["RQ_PKG_PLAN"]))
+            return parts[0]
+
+        past_detail = past_plan_detail_to_wide(
+            past_profile.plan_detail,
+            plan_detail_dimensions,
+            start_month=effective_start,
+            end_month=effective_end,
+            exclude_months=calculated_months,
+            multi_part=_product_parts(),
+        )
+        production_detail = merge_past_plan_detail(
+            production_detail,
+            past_detail,
+            plan_detail_dimensions,
+            None if past_detail.empty else _prepared_order(),
+        ).copy()
+        past_products = past_product_volume(
+            past_profile.plan_detail,
+            start_month=effective_start,
+            end_month=effective_end,
+            exclude_months=calculated_months,
+            multi_part=_product_parts(),
+        )
+        product_volume = combine_product_volume(product_volume, past_products)
+        execution_profile = load_global_execution_capacity(database)
+        top5_band_profile = load_global_top5_band(database)
+        key_process_profile = load_global_key_process(database)
+        threshold_profile = load_global_securement_threshold(database)
+        summary_profile = load_global_summary_note(database)
+        execution_rows = execution_profile.rows if show_execution else empty_execution_capacity()
+        unmatched_execution = unmatched_execution_adjustments(securement_rate, execution_rows)
+        securement_rate = apply_execution_adjustment(securement_rate, execution_rows)
+        clamped_execution = clamped_execution_adjustments(securement_rate)
+        advance_profile = load_global_advance_load(database)
+        advance_shipment_profile = load_global_advance_shipment(database)
+        baseline_density = monthly_density
+        baseline_wafer = monthly_wafer
+        advance_ratio: pd.DataFrame | None = None
+        unapplied_advance_months: list[int] = []
+        if show_advance:
+            advance_ratio = build_advance_load_ratio(monthly_density, advance_profile.rows)
+            unapplied_advance_months = unapplicable_advance_months(advance_ratio)
+            monthly_density = apply_advance_to_density(monthly_density, advance_ratio)
+            monthly_wafer = apply_advance_to_wafer(monthly_wafer, advance_ratio)
+            product_volume = apply_advance_to_wafer(product_volume, advance_ratio)
+            securement_rate = apply_advance_to_securement(securement_rate, advance_ratio)
+        process_names = tuple(
+            sorted(securement_rate["공정"].astype("string").str.strip().dropna().unique().tolist())
+        )
+        process_options = (
+            apply_display_order(
+                pd.DataFrame({"공정": list(process_names)}),
+                _prepared_order(),
+                PAGE_CALCULATION,
+                TAB_SECUREMENT,
+            )["공정"]
+            .astype(str)
+            .tolist()
+        )
+        outside_processes = get_unimplemented_basis_processes(
+            str(active["content_token"]),
+            effective_start,
+            effective_end,
+            _reqb=active["tables"]["RQ_REQB"],
+        )
+        outside_names = tuple(item.process for item in outside_processes)
+        outside_order: tuple[str, ...] = (
+            tuple(
+                apply_display_order(
+                    pd.DataFrame({"공정": list(outside_names)}),
+                    _prepared_order(),
+                    PAGE_CALCULATION,
+                    TAB_SECUREMENT,
+                )["공정"]
+                .astype(str)
+                .tolist()
+            )
+            if outside_names
+            else ()
+        )
+        bottleneck_mark = outside_calculation_mark(
+            outside_processes, label=labels.label, order=outside_order
+        )
+    except BOOTSTRAP_ERRORS as exc:
+        if done.period_state == "applied" or done.period_state == "past_outside":
+            # 범위는 읽었지만 계산 · 그 뒤 단계에서 멈췄다 — 화면과 같이 「✓ 적용」 은 그대로 둔다
+            # (`show_calculation_stopped` 는 `get_home_simulation` 의 ValueError 만 건다).
+            pass
+        stop = calculation_stop_notice(exc, labels=labels)
+        message = bootstrap_error_message(exc, labels=labels) if stop is None else stop.message
+        done.error = message
+        from capa_simulation.components.data_error_mark import data_error_note
+
+        done.error_note = _paged(
+            data_error_note(
+                message,
+                code="HM-01",
+                text=None if stop is None else stop.text,
+                goto=None if stop is None else stop.goto,
+            )
+        )
+        return done
+    done.values.update(
+        source_range=(source_start, source_end),
+        past_profile=past_profile,
+        stored_past_profile=stored_past_profile,
+        home_simulation_cache_key=home_simulation_cache_key,
+        route_exceptions=route_exceptions,
+        monthly_density=monthly_density,
+        monthly_wafer=monthly_wafer,
+        production_detail=production_detail,
+        securement_rate=securement_rate,
+        assumed_capacity_defaults=assumed_capacity_defaults,
+        product_volume=product_volume,
+        product_volume_with_edp=product_volume_with_edp,
+        past_products=past_products,
+        comparison_density=comparison_density,
+        comparison_wafer=comparison_wafer,
+        comparison_detail=comparison_detail,
+        applied_comparison_revision_id=applied_comparison_revision_id,
+        calculated_months=calculated_months,
+        execution_profile=execution_profile,
+        top5_band_profile=top5_band_profile,
+        key_process_profile=key_process_profile,
+        threshold_profile=threshold_profile,
+        thresholds=threshold_profile.thresholds,
+        summary_profile=summary_profile,
+        unmatched_execution=unmatched_execution,
+        clamped_execution=clamped_execution,
+        advance_profile=advance_profile,
+        advance_shipment_profile=advance_shipment_profile,
+        baseline_density=baseline_density,
+        baseline_wafer=baseline_wafer,
+        advance_ratio=advance_ratio,
+        unapplied_advance_months=unapplied_advance_months,
+        process_options=process_options,
+        outside_processes=outside_processes,
+        outside_order=outside_order,
+        bottleneck_mark=bottleneck_mark,
+    )
+    _resolve_view(source, done)
+    return done
+
+
+def _resolve_view(source: calc_entry.CalcSource, done: HomeComputed) -> None:
+    """계산 뒤 화면이 세션과 맞대던 값 — 볼 프리셋 · 판정 대상 · 월 축(`home.py:891-1226`)."""
+    from capa_simulation.components.home_figures import (
+        KEY_PROCESS_ABSENT_NOTICE,
+        KEY_PROCESS_EMPTY_NOTICE,
+    )
+    from capa_simulation.services.key_process import resolve_preset_name
+    from capa_simulation.services.month_columns import (
+        build_month_axis,
+        build_past_month_labels,
+        leading_past_column_count,
+        month_label,
+    )
+    from capa_simulation.services.process_selection import (
+        remember_known_processes,
+        resolve_included_processes,
+        revision_processes,
+        visible_processes,
+    )
+
+    q = done.query
+    profile = done.key_process_profile
+    options: list[str] = list(done.process_options)
+    key_process_preset = resolve_preset_name(profile.preset_names, q.preset)
+    applied_key_processes = [
+        process for process in profile.processes_of(key_process_preset) if process in set(options)
+    ]
+    known = None if q.seen is None else list(q.seen)
+    # 판정 대상이 없으면(질의에 없음) 리비전 프리셋을 막 건 세션이다 — 포함 목록은 프리셋 값,
+    # 본 공정
+    # 기억은 없다(`apply_pending_scenario_preset`).
+    if q.include is None:
+        saved: list[str] = list(source.preset.included_processes)
+        known = None
+    else:
+        saved = list(q.include)
+    universe = revision_processes(source.active["tables"]) if known is None else []
+    selection = resolve_included_processes(saved, options, known)
+    seen = remember_known_processes(known, options, universe)
+    included = visible_processes(selection, options)
+    month_labels, year_total_labels = build_month_axis(
+        [int(value) for value in done.monthly_density["생산계획년월"]]
+    )
+    gap_month_labels = {month_label(month) for month in done.calculated_months}
+    past_month_labels = build_past_month_labels(month_labels, year_total_labels, gap_month_labels)
+    key_process_empty_notice = (
+        KEY_PROCESS_ABSENT_NOTICE
+        if profile.processes_of(key_process_preset)
+        else KEY_PROCESS_EMPTY_NOTICE
+    )
+    done.values.update(
+        key_process_preset=key_process_preset,
+        applied_key_processes=applied_key_processes,
+        selection=list(selection),
+        seen=list(seen),
+        included_processes=list(included),
+        month_labels=list(month_labels),
+        year_total_labels=list(year_total_labels),
+        gap_month_labels=gap_month_labels,
+        past_month_labels=past_month_labels,
+        leading_past_months=leading_past_column_count(list(month_labels), set(past_month_labels)),
+        key_process_empty_notice=key_process_empty_notice,
+        key_process_title=(
+            f"주요공정 - {key_process_preset}" if key_process_preset else "주요공정 확보율"
+        ),
+    )
+
+
+# --------------------------------------------------------------------------- 프레임(그림 · 엑셀)
+class Frames:
+    """그림 묶음과 요약 엑셀이 같은 프레임 함수로 같은 프레임을 받는다(한 요청에 한 번만 짓는다)."""
+
+    def __init__(self, source: calc_entry.CalcSource, done: HomeComputed) -> None:
+        self.source = source
+        self.done = done
+        self._held: dict[str, Any] = {}
+
+    def _once(self, name: str, build: Callable[[], Any]) -> Any:
+        if name not in self._held:
+            self._held[name] = build()
+        return self._held[name]
+
+    def ranking(self) -> pd.DataFrame:
+        from capa_simulation.services.dashboard import build_monthly_bottleneck_ranking
+
+        done = self.done
+        held: pd.DataFrame = self._once(
+            "ranking",
+            lambda: build_monthly_bottleneck_ranking(
+                done.securement_rate, included_processes=done.included_processes
+            ),
+        )
+        return held
+
+    def lob(self) -> Any:
+        from capa_simulation.components.home_summary_workbook import LobTables
+        from capa_simulation.services.advance_load import revert_advance_from_securement
+        from capa_simulation.services.advance_shipment import advance_shipment_notes
+        from capa_simulation.services.dashboard import (
+            build_bottleneck_capacity,
+            build_monthly_bottleneck_top5_from_ranking,
+            build_monthly_bottlenecks_from_ranking,
+            build_production_lob_summary,
+            build_year_totals,
+        )
+        from capa_simulation.services.product_share import (
+            assign_product_slots,
+            build_product_share_cells,
+        )
+
+        done = self.done
+
+        def build() -> Any:
+            ranking = self.ranking()
+            monthly_bottlenecks = build_monthly_bottlenecks_from_ranking(ranking)
+            baseline_lob_summary = None
+            if done.advance_ratio is not None:
+                baseline_lob_summary = build_production_lob_summary(
+                    done.baseline_density,
+                    done.baseline_wafer,
+                    revert_advance_from_securement(monthly_bottlenecks, done.advance_ratio),
+                )
+            return LobTables(
+                lob_summary=build_production_lob_summary(
+                    done.monthly_density, done.monthly_wafer, monthly_bottlenecks
+                ),
+                bottleneck_capacity=build_bottleneck_capacity(
+                    done.monthly_density, monthly_bottlenecks
+                ),
+                monthly_top5=build_monthly_bottleneck_top5_from_ranking(
+                    ranking, done.monthly_density, monthly_wafer=done.monthly_wafer
+                ),
+                year_totals=build_year_totals(
+                    done.monthly_density, done.monthly_wafer, done.year_total_labels
+                ),
+                product_share_cells=build_product_share_cells(
+                    done.product_volume,
+                    done.query.basis,
+                    assign_product_slots(
+                        done.product_volume_with_edp,
+                        self.source.reference_tables["RQ_DISPLAY_ORDER"],
+                        past_volume=done.past_products,
+                    ),
+                    month_labels=done.month_labels,
+                    year_total_labels=done.year_total_labels,
+                ),
+                product_share_basis=done.query.basis,
+                baseline_lob_summary=baseline_lob_summary,
+                comparison_density=done.comparison_density,
+                comparison_wafer=done.comparison_wafer,
+                advance_shipment_notes=(
+                    advance_shipment_notes(done.advance_shipment_profile.rows, done.month_labels)
+                    if done.show_advance_shipment
+                    else None
+                ),
+            )
+
+        return self._once("lob", build)
+
+    def plan_detail(self) -> Any:
+        from capa_simulation.components.home_summary_workbook import PlanDetailTables
+        from capa_simulation.components.plan_comparison_dumbbell import plan_comparison_rows
+        from capa_simulation.services.dashboard import (
+            add_detail_year_totals,
+            align_detail_with_comparison,
+        )
+
+        done = self.done
+        dimensions = done.plan_detail_dimensions
+
+        def build() -> Any:
+            displayed_detail = done.production_detail
+            aligned = None
+            comparison_rows = None
+            if done.comparison_detail is not None:
+                displayed_detail, aligned = align_detail_with_comparison(
+                    done.production_detail,
+                    done.comparison_detail,
+                    dimensions,
+                    self.source.reference_tables["RQ_DISPLAY_ORDER"],
+                )
+                comparison_rows = plan_comparison_rows(
+                    done.production_detail,
+                    done.comparison_detail,
+                    dimensions=dimensions,
+                    months=done.gap_month_labels,
+                )
+            return PlanDetailTables(
+                detail=add_detail_year_totals(displayed_detail, dimensions, done.year_total_labels),
+                dimensions=tuple(dimensions),
+                comparison_detail=aligned,
+                comparison_rows=comparison_rows,
+            )
+
+        return self._once("plan_detail", build)
+
+    def bottleneck_details(self) -> pd.DataFrame:
+        from capa_simulation.components.home_figures import BOTTLENECK_DETAIL_RANK_LIMIT
+        from capa_simulation.services.dashboard import (
+            build_monthly_bottleneck_details_from_ranking,
+        )
+
+        done = self.done
+        held: pd.DataFrame = self._once(
+            "bottleneck_details",
+            lambda: build_monthly_bottleneck_details_from_ranking(
+                self.ranking(), done.monthly_wafer, rank_limit=BOTTLENECK_DETAIL_RANK_LIMIT
+            ),
+        )
+        return held
+
+
+# 그림 자리 → (덩이 이름, config 갈래, 누름 이동). config 는 `home_rendering.render_home_figures` 의
+# `st.plotly_chart(config=…)` 그대로다.
+LOB_MONTHS_CONFIG: Final = {
+    "displayModeBar": False,
+    "responsive": True,
+    "doubleClick": False,
+    "showAxisDragHandles": False,
+    "scrollZoom": False,
+}
+FIGURE_BLOCKS: Final = (
+    ("lob.labels", "static", False),
+    ("plan_detail.labels", "hover", False),
+    ("key_process.labels", "static", False),
+    ("bottleneck.labels", "static", False),
+    ("lob.months", "lob", True),
+    ("plan_detail.months", "static", False),
+    ("key_process.months", "hover", True),
+    ("bottleneck.months", "hover", True),
+)
+
+
+def build_figures(
+    source: calc_entry.CalcSource, done: HomeComputed, frames: Frames
+) -> dict[str, Any]:
+    """그림 여덟(+ 덤벨) — 지금 그림 함수를 테마 `mode` 로 못박고 부른다."""
+    from capa_simulation.api.figures import build_in_mode, figure_payload, home_cell_click
+    from capa_simulation.components.home_figures import (
+        build_bottleneck_detail_figures,
+        build_key_process_heatmap_figures,
+        build_lob_summary_figures,
+        build_plan_detail_figures,
+    )
+    from capa_simulation.components.plan_comparison_dumbbell import plan_comparison_figure
+    from capa_simulation.components.plotly_layout import hover_chart_config, static_chart_config
+
+    mode = done.query.mode
+    thresholds = done.thresholds
+
+    def build() -> dict[str, Any]:
+        lob = frames.lob()
+        lob_labels, lob_months = build_lob_summary_figures(
+            monthly_density=done.monthly_density,
+            monthly_top5=lob.monthly_top5,
+            bottleneck_capacity=lob.bottleneck_capacity,
+            lob_summary=lob.lob_summary,
+            month_labels=done.month_labels,
+            thresholds=thresholds,
+            process_labels=done.labels,
+            baseline_lob_summary=lob.baseline_lob_summary,
+            comparison_density=lob.comparison_density,
+            comparison_wafer=lob.comparison_wafer,
+            year_totals=lob.year_totals,
+            top5_rate_band=done.top5_band_profile.band,
+            past_month_labels=done.past_month_labels,
+            product_share_cells=lob.product_share_cells,
+            product_share_basis=lob.product_share_basis,
+            advance_shipment_notes=lob.advance_shipment_notes,
+        )
+        detail = frames.plan_detail()
+        detail_labels, detail_months = build_plan_detail_figures(
+            production_detail=detail.detail,
+            month_labels=done.month_labels,
+            detail_dimensions=done.plan_detail_dimensions,
+            comparison_detail=detail.comparison_detail,
+            year_total_labels=done.year_total_labels,
+            gap_month_labels=done.gap_month_labels,
+            past_month_labels=done.past_month_labels,
+        )
+        dumbbell = (
+            plan_comparison_figure(detail.comparison_rows)
+            if detail.comparison_rows is not None
+            else None
+        )
+        key_labels, key_months = build_key_process_heatmap_figures(
+            securement_rate=done.securement_rate,
+            key_processes=done.applied_key_processes,
+            month_labels=done.month_labels,
+            thresholds=thresholds,
+            process_labels=done.labels,
+            year_total_labels=done.year_total_labels,
+            past_month_labels=done.past_month_labels,
+            empty_notice=done.key_process_empty_notice,
+        )
+        bottleneck_labels, bottleneck_months = build_bottleneck_detail_figures(
+            monthly_bottleneck_details=frames.bottleneck_details(),
+            month_labels=done.month_labels,
+            thresholds=thresholds,
+            process_labels=done.labels,
+            year_total_labels=done.year_total_labels,
+            past_month_labels=done.past_month_labels,
+        )
+        return {
+            "lob.labels": lob_labels,
+            "lob.months": lob_months,
+            "plan_detail.labels": detail_labels,
+            "plan_detail.months": detail_months,
+            "key_process.labels": key_labels,
+            "key_process.months": key_months,
+            "bottleneck.labels": bottleneck_labels,
+            "bottleneck.months": bottleneck_months,
+            "dumbbell": dumbbell,
+        }
+
+    built = build_in_mode(mode, build)
+    configs = {
+        "static": static_chart_config(),
+        "hover": hover_chart_config(),
+        "lob": dict(LOB_MONTHS_CONFIG),
+    }
+    out: dict[str, Any] = {}
+    click = home_cell_click()
+    for name, config, clickable in FIGURE_BLOCKS:
+        out[f"{VIEW}/{name}"] = figure_payload(
+            built[name], mode=mode, config=configs[config], click=click if clickable else None
+        )
+    if done.applied_comparison_revision_id:
+        if built["dumbbell"] is None:
+            out[f"{VIEW}/dumbbell.empty"] = {"items": [DUMBBELL_SAME_TEXT]}
+        else:
+            out[f"{VIEW}/dumbbell"] = figure_payload(
+                built["dumbbell"], mode=mode, config={"staticPlot": False}
+            )
+    return out
+
+
+# --------------------------------------------------------------------------- 사이드바 재료
+def _official_identity(database: str) -> Any:
+    """칩 재료 공식버전 — 지금 앱은 입장 요약이 세션에 둔 값(`latest_official_identity`)을 쓴다.
+    새 서버는 저장소의 최신 공식버전(30초 확인 주기와 같은 값)을 같은 꼴로 짓는다."""
+    from capa_simulation.components.intro_summary import OfficialIdentity
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    release = get_scenario_repository(database).latest_official_release()
+    if release is None:
+        return None
+    return OfficialIdentity(**{name: getattr(release, name) for name in OfficialIdentity._fields})
+
+
+def chips(
+    source: calc_entry.CalcSource | None, database: str, *, settings_ready: bool
+) -> dict[str, Any] | None:
+    """주요 Case 칩 셋(`home_main_case_chips._slot_chips_now` 와 같은 재료). 읽지 못하면
+    None(칩 필드가
+    서지 않는다). 칠할 기준은 이 요청이 연 저장 리비전이다(편집본은 칠하지 않는다 —
+    `painting_reference`)."""
+    from capa_simulation.components.home_main_case_chips import (
+        CHIP_FIELD_NAME,
+        OUTSIDE_SLOTS_TEXT,
+        outside_slots,
+        slot_chips,
+        stopped_chips,
+    )
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+    from capa_simulation.persistence.cache import load_main_case_targets
+    from capa_simulation.scenario_state import is_pristine_content_token
+    from capa_simulation.services.main_cases import MAIN_CASE_NUMBERS, main_case_slots
+
+    if source is None or not is_pristine_content_token(source.content_token):
+        active: tuple[str | None, str | None] = (None, None)
+    else:
+        active = (source.scenario_id, source.revision_id)
+    try:
+        targets = load_main_case_targets(database)
+        official = _official_identity(database)
+    except BOOTSTRAP_ERRORS:
+        return None
+    slots = main_case_slots(
+        official=official,
+        cases=[targets.profile.case(case_no) for case_no in MAIN_CASE_NUMBERS],
+        scenarios=targets.scenarios,
+        revisions=targets.revisions,
+    )
+    made = slot_chips(
+        slots,
+        official_release_no=None if official is None else official.release_no,
+        active=active,
+    )
+    shown = made if settings_ready else stopped_chips(made)
+    outside = outside_slots(made, active)
+    return {
+        "name": CHIP_FIELD_NAME,
+        "status": OUTSIDE_SLOTS_TEXT if outside else None,
+        "outside": outside,
+        "painted": next((chip.text for chip in made if chip.painted), None),
+        "items": [
+            {
+                "key": chip.key,
+                "text": chip.text,
+                "help": chip.help,
+                "target": None if chip.target == (None, None) else list(chip.target),
+                "painted": chip.painted,
+                "disabled": chip.disabled,
+                "dashed": chip.dashed,
+            }
+            for chip in shown
+        ],
+    }
+
+
+def line_class(
+    group_rows: Sequence[tuple[str, str]],
+    options: Sequence[str] | None,
+    applied: Collection[str] = (),
+) -> dict[str, Any] | None:
+    """「라인 그룹」 줄(`home.py:render_line_class`) — 대응이 없으면 None.
+
+    `options` 가 None 이면 계산이 멈춘 회차(모두 잠금). 기준값(이 세션 전용)은 브라우저가
+    든다 — 서버는 칠함 · 잠금 · 그룹 공정만."""
+    from capa_simulation.services.process_group import process_group_buttons
+
+    buttons = process_group_buttons(tuple(group_rows), tuple(options or ()))
+    if not buttons:
+        return None
+    applied_set = set(applied)
+    items = []
+    for group, members in buttons:
+        painted = options is not None and bool(members) and set(members) == applied_set
+        reason = (
+            LINE_CLASS_STOPPED_HELP
+            if options is None
+            else (None if members else PROCESS_GROUP_ABSENT_HELP)
+        )
+        items.append(
+            {
+                "group": group,
+                "members": list(members),
+                "painted": painted,
+                "disabled": reason is not None,
+                "help": reason,
+            }
+        )
+    return {
+        "name": LINE_CLASS_LABEL,
+        "columns": LINE_CLASS_GRID_COLUMNS if len(buttons) > LINE_CLASS_ONE_ROW_MAX else None,
+        "items": items,
+        "stopped": options is None,
+    }
+
+
+def toggles(q: HomeQuery, *, comparison_ready: bool) -> dict[str, Any]:
+    """「LOB 표시 조건」 토글 일곱 · 제품별 비중 단위(카드 차례)."""
+    from capa_simulation.components.home_preference import GAP_LOCKED_HELP
+    from capa_simulation.home_state import COMPARISON_TOGGLE_KEY, HOME_TOGGLE_LABELS
+    from capa_simulation.services.product_share import PRODUCT_SHARE_BASES
+
+    names = {key: name for name, key in TOGGLE_PARAMS}
+    items = []
+    for key, label in HOME_TOGGLE_LABELS.items():
+        locked = key == COMPARISON_TOGGLE_KEY and not comparison_ready
+        items.append(
+            {
+                "key": key,
+                "param": names[key],
+                "label": label,
+                "value": q.toggle(key),
+                "disabled": locked,
+                "help": GAP_LOCKED_HELP if locked else None,
+            }
+        )
+    return {
+        "items": items,
+        "basis": {
+            "label": SHARE_BASIS_LABEL,
+            "options": list(PRODUCT_SHARE_BASES),
+            "value": q.basis,
+        },
+    }
+
+
+def view_card(
+    source: calc_entry.CalcSource | None,
+    database: str,
+    q: HomeQuery,
+    *,
+    comparison_ready: bool,
+    group_rows: Sequence[tuple[str, str]],
+    options: Sequence[str] | None,
+    applied: Collection[str],
+) -> dict[str, Any]:
+    """「LOB 표시 조건」 카드 덩이.
+
+    `items` 는 지문 대조용 보이는 글 차례다(카드 이름 · 칩 필드 이름 · 「슬롯 밖」 · 칩 글 ·
+    「라인 그룹」 · 그룹 단추 글 — 지금 앱 카드의 글 잎 · 단추 이름표 차례)."""
+    chip_field = chips(source, database, settings_ready=options is not None)
+    row = line_class(group_rows, options, applied)
+    items: list[str] = [VIEW_CARD_LABEL]
+    if chip_field is not None:
+        items.append(chip_field["name"])
+        if chip_field["status"]:
+            items.append(chip_field["status"])
+        items.extend(chip["text"] for chip in chip_field["items"])
+    if row is not None:
+        items.append(row["name"])
+        items.extend(item["group"] for item in row["items"])
+    return {
+        "items": items,
+        "label": VIEW_CARD_LABEL,
+        "icon": VIEW_CARD_ICON,
+        "chips": chip_field,
+        "line_class": row,
+        "toggles": toggles(q, comparison_ready=comparison_ready),
+    }
+
+
+def _conditions(
+    source: calc_entry.CalcSource | None,
+    selected: tuple[int, int],
+    done: HomeComputed | None,
+    fields: Sequence[dict[str, Any]],
+) -> dict[str, Any]:
+    """조회 조건 패널 — 껍데기 줄(시나리오 · 조회기간) + HOME 칸 둘(공정 필터 · 주요공정 히트맵).
+
+    `items` 는 지금 앱 조건 구역의 보이는 글 차례다 — 지문 뜨기(`condition_items`)가 이름 줄 글과
+    key 가 `_field` 로 끝나는 값 칸 단추만 읽으므로 같은 규칙으로 싣는다(공정 필터 값 칸 key 는
+    `…_dialog_open` 이라 빠진다)."""
+    from capa_simulation.api.shell_status import _icon_text, conditions
+    from capa_simulation.services.month_columns import month_label
+
+    if done is None:
+        period = ("selected", *selected)
+    elif done.period_state in ("applied", "past_outside") and done.error is None:
+        period = ("applied", done.effective_start, done.effective_end)
+    elif done.period_state in ("unavailable", "stopped"):
+        period = (done.period_state, *selected)
+    elif done.error is not None and "effective_start" in done.values:
+        period = ("applied", done.effective_start, done.effective_end)
+    else:
+        period = ("selected", *selected)
+    out = conditions(source, selected, period=period)  # type: ignore[arg-type]
+    if done is not None and done.period_state == "past_outside" and done.error is None:
+        first = int(done.first_hidden_past or 0)
+        status = _icon_text(f":material/info: 과거 밖 · {month_label(first)}부터")
+        for row in out["rows"]:
+            if row["slug"] == "period":
+                row["status"] = status
+        out["items"] = []
+        for row in out["rows"]:
+            out["items"].append(row["name"])
+            if row["status"]:
+                out["items"].append(row["status"]["text"])
+            out["items"].append(row["value"])
+    for item in fields:
+        out["rows"].append(item)
+        out["items"].append(item["name"])
+        if item.get("status"):
+            out["items"].append(item["status"]["text"])
+        if str(item.get("key", "")).endswith("_field"):
+            out["items"].append(item["value"])
+    return out
+
+
+def _field(
+    slug: str,
+    name: str,
+    value: str,
+    *,
+    key: str,
+    icon: str,
+    hint: str | None = None,
+    disabled: bool = False,
+    help: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "slug": slug,
+        "name": name,
+        "status": None if hint is None else {"text": hint},
+        "value": value,
+        "icon": icon,
+        "pending": False,
+        "key": key,
+        "disabled": disabled,
+        "help": help,
+        "page": True,
+    }
+
+
+def _key_process_field(done: HomeComputed) -> dict[str, Any]:
+    from capa_simulation.components.home_preference import (
+        KEY_PROCESS_FIELD_KEY,
+        KEY_PROCESS_FIELD_LABEL,
+        KEY_PROCESS_LOCKED_HELP,
+    )
+
+    names = list(done.key_process_profile.preset_names)
+    if not names:
+        return _field(
+            "key_process",
+            KEY_PROCESS_FIELD_LABEL,
+            "프리셋 없음",
+            key=KEY_PROCESS_FIELD_KEY,
+            icon="dataset",
+            disabled=True,
+            help=KEY_PROCESS_LOCKED_HELP,
+        )
+    shown = len(done.applied_key_processes)
+    return _field(
+        "key_process",
+        KEY_PROCESS_FIELD_LABEL,
+        f"{done.key_process_preset} · {shown}공정",
+        key=KEY_PROCESS_FIELD_KEY,
+        icon="dataset",
+    )
+
+
+def key_process_presets(done: HomeComputed) -> dict[str, Any]:
+    """「주요공정 히트맵」 팝업 재료 — 프리셋마다 미리보기(`key_process_preview` 의 글,
+    마크다운 막음
+    없이)."""
+    from capa_simulation.components.home_preference import KEY_PROCESS_FIELD_LABEL
+
+    profile = done.key_process_profile
+    known = set(done.process_options)
+    items = []
+    for name in profile.preset_names:
+        processes = profile.processes_of(name)
+        shown = [done.labels.label(process) for process in processes if process in known]
+        absent = [done.labels.label(process) for process in processes if process not in known]
+        text = f"{len(shown)}공정 · " + " · ".join(shown) if shown else "그릴 공정 없음"
+        if absent:
+            text += " · 이 화면에 없음: " + ", ".join(absent)
+        items.append({"name": name, "preview": text})
+    return {"title": KEY_PROCESS_FIELD_LABEL, "applied": done.key_process_preset, "items": items}
+
+
+# --------------------------------------------------------------------------- 알림
+def alerts(source: calc_entry.CalcSource, done: HomeComputed) -> list[dict[str, Any]]:
+    """HM-02(측정률 1.0 가정) · HM-04(선행 B/O 못 붙인 달) — 화면이 내는 차례."""
+    from capa_simulation import alerts as alert_kit
+    from capa_simulation.components.capacity_assumption_notice import (
+        _table_to_open,
+        assumption_message,
+        assumption_short,
+    )
+    from capa_simulation.components.home_preference import _month_labels, unapplied_advance_text
+    from capa_simulation.navigation import REFERENCE_DATA
+    from capa_simulation.page_tabs_state import tab_label
+
+    assumptions = done.assumed_capacity_defaults
+    message = assumption_message(assumptions.counts, assumptions.months)
+    whole = _scope(source, None)
+    full = f"{PAGE_TITLE} — {alert_kit.plain_text(message)}" if message else None
+    hm02 = alert_kit.state_note(
+        "HM-02",
+        scope=whole["scope"],
+        content={
+            table: [count, list(assumptions.months.get(table, ()))]
+            for table, count in sorted(assumptions.counts.items())
+            if count
+        },
+        active=bool(message),
+        text=assumption_short(assumptions.counts) if message else None,
+        full=full,
+        scope_label=whole["label"],
+        tab=_table_to_open(assumptions.counts),
+        goto=(tab_label(REFERENCE_DATA), REFERENCE_DATA.href),
+    )
+    months = list(done.unapplied_advance_months)
+    viewed = _scope(source, (done.effective_start, done.effective_end))
+    labels = _month_labels(months) if months else ""
+    hm04 = alert_kit.state_note(
+        "HM-04",
+        scope=viewed["scope"],
+        content=sorted(int(month) for month in months),
+        active=bool(months),
+        text=unapplied_advance_text(months),
+        full=(
+            f"선행 B/O 반영 계획이 0 이하가 되어 적용하지 못한 달이 있습니다: {labels}. 해당 달은 "
+            "기존 계획 그대로 그립니다. 선행 B/O 는 「HOME 설정」 → 선행 · 보정 탭에서 고칩니다."
+        ),
+        scope_label=viewed["label"],
+    )
+    return [_paged(hm02), _paged(hm04)]
+
+
+# --------------------------------------------------------------------------- 덩이
+def layout() -> dict[str, Any]:
+    """두 칸 그림 틀 치수(`home_dimensions` · `tokens`) — 화면은 이 값으로 격자를 짓는다."""
+    from capa_simulation.components.home_dimensions import (
+        DASHBOARD_LABEL_COLUMN_WIDTH_PX,
+        DASHBOARD_PANEL_TITLE_GAP_PX,
+        DASHBOARD_TITLE_BAND_PX,
+        DASHBOARD_TITLE_LINE_PX,
+    )
+    from capa_simulation.design import tokens
+
+    return {
+        "label_width": DASHBOARD_LABEL_COLUMN_WIDTH_PX,
+        "month_width": tokens.MONTH_COLUMN_WIDTH_PX,
+        "title_band": DASHBOARD_TITLE_BAND_PX,
+        "title_line": DASHBOARD_TITLE_LINE_PX,
+        "scrollbar": tokens.SCROLLBAR_HEIGHT_PX,
+        "panel_gap": DASHBOARD_PANEL_TITLE_GAP_PX,
+        "section_gap": tokens.SECTION_GAP_PX,
+        "title_sheet_gap": tokens.SECTION_TITLE_SHEET_GAP_PX,
+        "scroll_threshold": tokens.DASHBOARD_MONTH_SCROLL_THRESHOLD,
+    }
+
+
+def _resolved(done: HomeComputed) -> dict[str, Any]:
+    return {
+        "include": done.values.get("selection"),
+        "seen": done.values.get("seen"),
+        "preset": done.values.get("key_process_preset"),
+        "comparison": list(done.comparison_pair) if done.comparison_pair else [],
+    }
+
+
+def stopped_blocks(
+    source: calc_entry.CalcSource | None,
+    database: str,
+    selected: tuple[int, int],
+    done: HomeComputed | None,
+    *,
+    message: str,
+    note: dict[str, Any],
+    q: HomeQuery,
+    group_rows: Sequence[tuple[str, str]],
+    comparison_ready: bool,
+) -> dict[str, Any]:
+    """계산이 멈춘 화면(`home.py:844-889`) — 잠긴 칸 둘 · HM-01 · 카드(칩 · 잠긴 라인 그룹 ·
+    토글)."""
+    from capa_simulation.components.data_error_mark import MARK_LABEL
+    from capa_simulation.components.home_preference import (
+        KEY_PROCESS_FIELD_KEY,
+        KEY_PROCESS_FIELD_LABEL,
+    )
+    from capa_simulation.page_bootstrap import empty_state, stopped_field_value
+
+    value = stopped_field_value(message)
+    fields = [
+        _field(
+            "process_filter",
+            PROCESS_FIELD_LABEL,
+            value,
+            key=PROCESS_FIELD_KEY,
+            icon=PROCESS_FIELD_ICON,
+            hint=PROCESS_FIELD_HINT,
+            disabled=True,
+        ),
+        _field(
+            "key_process",
+            KEY_PROCESS_FIELD_LABEL,
+            value,
+            key=KEY_PROCESS_FIELD_KEY,
+            icon="dataset",
+            disabled=True,
+        ),
+    ]
+    state = empty_state(message)
+    return {
+        f"{VIEW}/title": {"items": [TITLE]},
+        f"{VIEW}/conditions": _conditions(source, selected, done, fields),
+        f"{VIEW}/card.view": view_card(
+            source,
+            database,
+            q,
+            comparison_ready=comparison_ready,
+            group_rows=group_rows,
+            options=None,
+            applied=(),
+        ),
+        f"{VIEW}/error": {
+            "code": "HM-01",
+            "message": message,
+            "mark": None if state is not None else MARK_LABEL,
+            "line": None if state is None else state.line,
+        },
+        f"{VIEW}/alerts": {"items": [note]},
+        f"{VIEW}/layout": layout(),
+    }
+
+
+def blocks(
+    source: calc_entry.CalcSource, done: HomeComputed, *, with_figures: bool = True
+) -> dict[str, Any]:
+    """화면 덩이(등록표 id → 자료). 서지 않는 덩이는 키를 두지 않는다(등록표 `contract.absent`)."""
+    database = source.database
+    if done.error is not None:
+        return stopped_blocks(
+            source,
+            database,
+            done.selected,
+            done,
+            message=done.error,
+            note=done.error_note or {},
+            q=done.query,
+            group_rows=done.group_rows,
+            comparison_ready=done.comparison_ready,
+        )
+    options = done.process_options
+    included = done.included_processes
+    process_field = _field(
+        "process_filter",
+        PROCESS_FIELD_LABEL,
+        process_field_value(len(set(included) & set(options)), len(options)),
+        key=PROCESS_FIELD_KEY,
+        icon=PROCESS_FIELD_ICON,
+        hint=PROCESS_FIELD_HINT,
+        disabled=not options,
+    )
+    out: dict[str, Any] = {
+        f"{VIEW}/title": {"items": [TITLE]},
+        f"{VIEW}/conditions": _conditions(
+            source, done.selected, done, [process_field, _key_process_field(done)]
+        ),
+        f"{VIEW}/card.view": view_card(
+            source,
+            database,
+            done.query,
+            comparison_ready=done.comparison_ready,
+            group_rows=done.group_rows,
+            options=options,
+            applied=included,
+        ),
+        f"{VIEW}/alerts": {"items": alerts(source, done)},
+        f"{VIEW}/layout": layout(),
+        f"{VIEW}/axis": {
+            "month_labels": done.month_labels,
+            "leading_past": done.leading_past_months,
+        },
+        f"{VIEW}/sections": {
+            "lob": LOB_TITLE,
+            "plan_detail": PLAN_DETAIL_TITLE,
+            "key_process": done.key_process_title,
+            "bottleneck": BOTTLENECK_TITLE,
+            "bottleneck_mark": (
+                None
+                if done.bottleneck_mark is None
+                else {"caption": done.bottleneck_mark.caption, "help": done.bottleneck_mark.help}
+            ),
+        },
+        f"{VIEW}/key_process.presets": key_process_presets(done),
+        f"{VIEW}/summary_sheet": {
+            "make": "요약 엑셀 만들기",
+            "label": "요약 엑셀",
+        },
+    }
+    note = str(done.summary_profile.note)
+    if note.strip():
+        out[f"{VIEW}/summary_note"] = {"items": [note], "label": SUMMARY_NOTE_LABEL}
+    if done.applied_comparison_revision_id:
+        out[f"{VIEW}/dumbbell.label"] = {"items": [DUMBBELL_LABEL]}
+    if with_figures:
+        out.update(build_figures(source, done, Frames(source, done)))
+    return out
+
+
+# --------------------------------------------------------------------------- 공정 필터 팝업
+def process_filter(source: calc_entry.CalcSource, done: HomeComputed) -> dict[str, Any]:
+    """공정 필터 팝업 재료(`home.py:_process_filter_dialog`).
+
+    공정 단추 묶음(구역 · 최저 확보율 · 풍선), 자동 갱신 표지, 계산 밖 표지, 그룹 단추. 풍선 끝
+    줄(ON · OFF)은 초안에 따라 바뀌어 둘 다 싣는다."""
+    from capa_simulation.auto_official_update_runner import auto_off_marks
+    from capa_simulation.components.outside_calculation_mark import whole_outside_bases
+    from capa_simulation.components.process_picker import tile_rate_text, tile_tooltip_text
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+    from capa_simulation.persistence.cache import get_scenario_repository
+    from capa_simulation.services.month_columns import month_label
+    from capa_simulation.services.process_group import process_group_buttons
+    from capa_simulation.services.process_picker import build_process_picker_summary
+    from capa_simulation.services.securement_threshold import securement_threshold_caption
+    from capa_simulation.services.simulation_cache import get_unimplemented_basis_processes
+
+    options = list(done.process_options)
+    start, end = done.effective_start, done.effective_end
+    picker = build_process_picker_summary(
+        done.securement_rate,
+        options,
+        start_month=start,
+        end_month=end,
+        thresholds=done.thresholds,
+    )
+    try:
+        marks = auto_off_marks(
+            get_scenario_repository(source.database), source.scenario_id, source.revision_id
+        )
+    except BOOTSTRAP_ERRORS:
+        marks = {}
+    outside = whole_outside_bases(
+        get_unimplemented_basis_processes(
+            source.content_token, start, end, _reqb=source.active["tables"]["RQ_REQB"]
+        ),
+        options,
+    )
+    shown = done.labels.unique_format_func(options)
+    items = []
+    for item in picker:
+        label = shown(item.process)
+        mark = marks.get(item.process)
+        basis = outside.get(item.process)
+        items.append(
+            {
+                "process": item.process,
+                "label": label,
+                "group": item.group,
+                "rate": tile_rate_text(item, outside=basis),
+                "mark": mark,
+                "tip_on": tile_tooltip_text(item, label, enabled=True, mark=mark, outside=basis),
+                "tip_off": tile_tooltip_text(item, label, enabled=False, mark=mark, outside=basis),
+            }
+        )
+    caption = securement_threshold_caption(done.thresholds, start_month=start, end_month=end)
+    groups = [
+        {"group": group, "members": list(members)}
+        for group, members in process_group_buttons(tuple(done.group_rows), tuple(options))
+    ]
+    return {
+        "title": PROCESS_FIELD_LABEL,
+        "help": (
+            f"B/N·확보율 판정에 넣을 공정 · {month_label(start)}–{month_label(end)} · {caption}"
+        ),
+        "apply_help": PICKER_APPLY_HELP,
+        "options": options,
+        "applied": list(done.selection),
+        "included": list(done.included_processes),
+        "sections": [{"group": group, "title": title} for group, title in PICKER_GROUPS],
+        "no_shortfall": None
+        if any(item.group == "shortfall" for item in picker)
+        else PICKER_NO_SHORTFALL,
+        "items": items,
+        "group_buttons": [
+            {
+                **group,
+                "disabled": not group["members"],
+                "help": None if group["members"] else PROCESS_GROUP_ABSENT_HELP,
+            }
+            for group in groups
+        ],
+        "labels": {option: shown(option) for option in options},
+    }
+
+
+# --------------------------------------------------------------------------- 요약 엑셀
+def summary_workbook(source: calc_entry.CalcSource, done: HomeComputed) -> tuple[str, bytes]:
+    """HOME 요약 엑셀(`home.py:_summary_heading` · `_summary_cautions` · `_home_summary_bytes`)."""
+    from capa_simulation.components.app_header import header_lines
+    from capa_simulation.components.capacity_assumption_notice import (
+        assumption_message,
+        assumption_short,
+    )
+    from capa_simulation.components.edit_file_tail import with_unsaved_tail
+    from capa_simulation.components.home_main_case_chips import OUTSIDE_SLOTS_TEXT
+    from capa_simulation.components.home_preference import unapplied_advance_text
+    from capa_simulation.components.home_summary_workbook import (
+        HomeSummaryRequest,
+        home_summary_file_name,
+        home_summary_workbook,
+    )
+    from capa_simulation.components.revision_label import revision_label
+    from capa_simulation.home_state import (
+        ADVANCE_SHIPMENT_TOGGLE_KEY,
+        ADVANCE_TOGGLE_KEY,
+        COMPARISON_TOGGLE_KEY,
+        EDP_TOGGLE_KEY,
+        EXECUTION_TOGGLE_KEY,
+        HOME_TOGGLE_LABELS,
+        PAST_DATA_TOGGLE_KEY,
+        PLAN_DETAIL_CUSTOMER_KEY,
+    )
+    from capa_simulation.korea_time import kst_clock
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+    from capa_simulation.persistence.cache import get_scenario_repository
+    from capa_simulation.scenario_activation import ActiveScenarioLabel
+    from capa_simulation.scenario_state import is_pristine_content_token
+    from capa_simulation.services.month_columns import month_label
+    from capa_simulation.services.securement_threshold import securement_threshold_caption
+
+    frames = Frames(source, done)
+    chip_field = chips(source, source.database, settings_ready=True)
+    painted = None if chip_field is None else chip_field["painted"]
+    outside = bool(chip_field and chip_field["outside"])
+    toggles_on = {
+        ADVANCE_TOGGLE_KEY: done.show_advance,
+        ADVANCE_SHIPMENT_TOGGLE_KEY: done.show_advance_shipment,
+        EXECUTION_TOGGLE_KEY: done.show_execution,
+        COMPARISON_TOGGLE_KEY: bool(done.applied_comparison_revision_id),
+        PLAN_DETAIL_CUSTOMER_KEY: done.plan_detail_customer,
+        EDP_TOGGLE_KEY: done.include_edp,
+        PAST_DATA_TOGGLE_KEY: done.include_past,
+    }
+    shown = [label for key, label in HOME_TOGGLE_LABELS.items() if toggles_on[key]]
+    top, _bottom = header_lines(
+        ActiveScenarioLabel(
+            scenario_id=source.scenario_id,
+            revision_id=source.revision_id,
+            scenario_name=source.scenario_name,
+            simulation_code=source.simulation_code,
+            source_type=source.source_type,
+            registered_at=source.registered_at,
+            revision_no=source.revision_no,
+            revision_name=source.revision_name,
+            saved_at=source.saved_at,
+            first_month=source.first_month,
+            last_month=source.last_month,
+        ),
+        official=source.official,
+        unsaved=not is_pristine_content_token(source.content_token),
+        newer_revision_no=source.newer_revision_no,
+    )
+    selected = done.selected
+    effective = (done.effective_start, done.effective_end)
+    chosen = f"{month_label(selected[0])}–{month_label(selected[1])}"
+    applied = f"{month_label(effective[0])}–{month_label(effective[1])}"
+    options = done.process_options
+    included = done.included_processes
+    heading: list[tuple[str, str]] = [
+        ("시나리오", top),
+        ("조회기간", chosen if chosen == applied else f"{chosen} · 적용 {applied}"),
+        *((("주요 Case", painted),) if painted else ()),
+        (PROCESS_FIELD_LABEL, process_field_value(len(set(included) & set(options)), len(options))),
+        ("주요공정 프리셋", done.key_process_preset or "없음"),
+        ("표시 조건", " · ".join(shown) if shown else "없음"),
+        ("제품별 비중 단위", done.query.basis),
+        (
+            "판정 기준",
+            securement_threshold_caption(
+                done.thresholds, start_month=effective[0], end_month=effective[1]
+            ),
+        ),
+    ]
+    cautions: list[tuple[str, str]] = []
+    assumed = done.assumed_capacity_defaults
+    if assumption_message(assumed.counts, assumed.months):
+        cautions.append(("측정률 가정", assumption_short(assumed.counts)))
+    if done.unapplied_advance_months:
+        cautions.append(("선행 B/O", unapplied_advance_text(done.unapplied_advance_months)))
+    if done.bottleneck_mark is not None:
+        names = " · ".join(done.labels.label(name) for name in done.outside_order)
+        cautions.append(("계산 밖", f"{done.bottleneck_mark.caption} — {names}"))
+    if outside:
+        cautions.append(("주요 Case", OUTSIDE_SLOTS_TEXT))
+    if done.applied_comparison_revision_id:
+        scenario_id = done.comparison_pair[0] if done.comparison_pair else ""
+        revision_id = done.applied_comparison_revision_id
+        try:
+            repository = get_scenario_repository(source.database)
+            scenario = next(
+                (item for item in repository.list_scenarios() if item.scenario_id == scenario_id),
+                None,
+            )
+            revision = next(
+                (
+                    item
+                    for item in repository.list_revisions(scenario_id)
+                    if item.revision_id == revision_id
+                ),
+                None,
+            )
+            name = (
+                revision_id
+                if scenario is None or revision is None
+                else f"{scenario.scenario_name} · {revision_label(revision)}"
+            )
+        except BOOTSTRAP_ERRORS:
+            name = revision_id
+        heading.append(("비교 리비전", name))
+    heading.append(("만든 시각", f"{kst_clock(time.time(), '%Y-%m-%d %H:%M')} KST"))
+    body = home_summary_workbook(
+        HomeSummaryRequest(
+            heading=tuple(heading),
+            cautions=tuple(cautions),
+            summary_note=done.summary_profile.note,
+            month_labels=tuple(done.month_labels),
+            year_total_labels=tuple(done.year_total_labels),
+            past_month_labels=frozenset(done.past_month_labels),
+            gap_month_labels=frozenset(done.gap_month_labels),
+            thresholds=done.thresholds,
+            process_labels=done.labels,
+            lob=frames.lob(),
+            plan_detail=frames.plan_detail(),
+            securement_rate=done.securement_rate,
+            key_processes=tuple(done.applied_key_processes),
+            key_process_title=done.key_process_title,
+            key_process_empty_notice=done.key_process_empty_notice,
+            bottleneck_details=frames.bottleneck_details(),
+            comparison=bool(done.applied_comparison_revision_id),
+        )
+    )
+    name = home_summary_file_name(*effective)
+    if not is_pristine_content_token(source.content_token):
+        name = with_unsaved_tail(name)
+    return name, body
+
+
+# --------------------------------------------------------------------------- 창구
+class _Opened:
+    def __init__(
+        self,
+        source: calc_entry.CalcSource | None,
+        selected: tuple[int, int],
+        q: HomeQuery,
+    ) -> None:
+        self.source = source
+        self.selected = selected
+        self.q = q
+
+
+def _open(request: Request) -> _Opened | JSONResponse:
+    from capa_simulation.api.app import database, refusal
+
+    query = request.query_params
+    try:
+        q = parse_query(query)
+        ref = calc_entry.parse_source(query.get("source"))
+        try:
+            source = calc_entry.open_source(database(), ref)
+        except calc_entry.NoRevision:
+            return _Opened(None, calc_entry.default_period(query.get("from"), query.get("to")), q)
+        selected = calc_entry.selected_period(source, query.get("from"), query.get("to"))
+    except calc_entry.SourceError as error:
+        return refusal(error.status, error.code, error.message)
+    return _Opened(source, selected, q)
+
+
+def _no_revision_blocks(database: str, opened: _Opened) -> dict[str, Any]:
+    """공식버전이 없는 장면 — 계산 멈춤 화면과 같은 꼴, 값 칸은 빈 상태 글(「공식버전 없음」)."""
+    from capa_simulation.api.static_capa_view import process_labels as read_labels
+    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.io.reference_cache import NO_OFFICIAL_MESSAGE, NoActiveRevision
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
+    from capa_simulation.persistence.cache import load_global_process_group
+
+    labels = read_labels(database)
+    message = bootstrap_error_message(NoActiveRevision(NO_OFFICIAL_MESSAGE), labels=labels)
+    try:
+        group_rows = tuple(load_global_process_group(database).assignments)
+    except BOOTSTRAP_ERRORS:
+        group_rows = ()
+    pair = _comparison_pair(database, opened.q.comparison)
+    return stopped_blocks(
+        None,
+        database,
+        opened.selected,
+        None,
+        message=message,
+        note=_paged(data_error_note(message, code="HM-01")),
+        q=opened.q,
+        group_rows=group_rows,
+        comparison_ready=bool(pair and pair[0] and pair[1]),
+    )
+
+
+def view_route(request: Request) -> JSONResponse:
+    """`GET /api/v1/views/home` — HOME 화면 값 묶음(그림 여덟 · 덤벨 · 사이드바 칸 · 카드 ·
+    알림)."""
+    from capa_simulation.api.app import _meta, _versions, database, envelope, refusal
+    from capa_simulation.api.figures import FigureError
+
+    opened = _open(request)
+    if isinstance(opened, JSONResponse):
+        return opened
+    if opened.source is None:
+        data = {
+            "blocks": _no_revision_blocks(database(), opened),
+            "meta": {**_meta(request, opened.selected, None), "theme": opened.q.mode},
+            "resolved": {"include": None, "seen": None, "preset": None, "comparison": []},
+        }
+        return envelope(data)
+    source = opened.source
+    done = compute(source, opened.selected, opened.q)
+    try:
+        made = blocks(source, done)
+    except FigureError as error:
+        return refusal(500, "figure_refused", f"그림을 브라우저 꼴로 싣지 못했습니다 — {error}")
+    meta = {
+        **_meta(request, opened.selected, source),
+        "theme": opened.q.mode,
+        "applied": (
+            None
+            if "effective_start" not in done.values
+            else [done.effective_start, done.effective_end]
+        ),
+    }
+    return envelope(
+        {"blocks": made, "meta": meta, "resolved": _resolved(done)}, versions=_versions(source)
+    )
+
+
+def process_filter_route(request: Request) -> JSONResponse:
+    """`GET /api/v1/views/home/process-filter` — 공정 필터 팝업 재료(여는 회차에만 부른다)."""
+    from capa_simulation.api.app import _meta, _versions, envelope, refusal
+
+    opened = _open(request)
+    if isinstance(opened, JSONResponse):
+        return opened
+    if opened.source is None:
+        return refusal(409, "no_official", "공식버전이 없어 공정 목록이 없습니다.")
+    done = compute(opened.source, opened.selected, opened.q)
+    if done.error is not None:
+        return refusal(409, "stopped", done.error)
+    return envelope(
+        {
+            "blocks": {f"{VIEW}/process_filter": process_filter(opened.source, done)},
+            "meta": _meta(request, opened.selected, opened.source),
+            "resolved": _resolved(done),
+        },
+        versions=_versions(opened.source),
+    )
+
+
+def summary_route(request: Request) -> Response:
+    """`GET /api/v1/views/home/summary.xlsx` — HOME 요약 엑셀(지금 보는 조건 그대로, 밝은 테마)."""
+    from capa_simulation.api.app import refusal
+    from capa_simulation.api.figures import build_in_mode
+
+    opened = _open(request)
+    if isinstance(opened, JSONResponse):
+        return opened
+    if opened.source is None:
+        return refusal(409, "no_official", "공식버전이 없어 요약 엑셀이 없습니다.")
+    source = opened.source
+    done = compute(source, opened.selected, opened.q)
+    if done.error is not None:
+        return refusal(409, "stopped", done.error)
+    name, body = build_in_mode("light", lambda: summary_workbook(source, done))
+    from urllib.parse import quote
+
+    return Response(
+        body,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"},
+    )
+
+
+ROUTES: Final[tuple[Route, ...]] = (
+    Route(VIEW_PATH, view_route, methods=["GET"]),
+    Route(f"{VIEW_PATH}/process-filter", process_filter_route, methods=["GET"]),
+    Route(f"{VIEW_PATH}/summary.xlsx", summary_route, methods=["GET"]),
+)

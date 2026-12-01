@@ -54,7 +54,218 @@
    "path": "app_pages/home.py",
    "title": "HOME",
    "tabs": [],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "home/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header_with_status — 화면에서는 숨는 제목)",
+     "api": {
+      "view": "home",
+      "block": "home/title"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/lob.labels",
+     "kind": "figure",
+     "apptest": {
+      "source": "figure",
+      "order": 0
+     },
+     "producer": "components.home_lob_figures.build_lob_summary_figures(라벨) ← HOME 계산 조립(api/home_view.compute — app_pages/home.py 차례 그대로) — st.plotly_chart key production_lob_labels",
+     "api": {
+      "view": "home",
+      "block": "home/lob.labels"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/plan_detail.labels",
+     "kind": "figure",
+     "apptest": {
+      "source": "figure",
+      "order": 1
+     },
+     "producer": "components.home_plan_detail_figures.build_plan_detail_figures(라벨) ← services.dashboard.add_detail_year_totals — st.plotly_chart key production_detail_labels",
+     "api": {
+      "view": "home",
+      "block": "home/plan_detail.labels"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/key_process.labels",
+     "kind": "figure",
+     "apptest": {
+      "source": "figure",
+      "order": 2
+     },
+     "producer": "components.home_key_process_figures.build_key_process_heatmap_figures(라벨) ← 주요공정 프리셋(persistence.cache.load_global_key_process) — st.plotly_chart key key_process_heatmap_labels",
+     "api": {
+      "view": "home",
+      "block": "home/key_process.labels"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/bottleneck.labels",
+     "kind": "figure",
+     "apptest": {
+      "source": "figure",
+      "order": 3
+     },
+     "producer": "components.home_bottleneck_figures.build_bottleneck_detail_figures(라벨) ← services.dashboard.build_monthly_bottleneck_details_from_ranking — st.plotly_chart key bottleneck_detail_labels",
+     "api": {
+      "view": "home",
+      "block": "home/bottleneck.labels"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/lob.months",
+     "kind": "figure",
+     "apptest": {
+      "source": "figure",
+      "order": 4
+     },
+     "producer": "components.home_lob_figures.build_lob_summary_figures(월) ← services.dashboard B/N 단일 순위 · LOB 요약 · Top5 · 도넛 칸(services.product_share) — st.plotly_chart key production_lob_months",
+     "api": {
+      "view": "home",
+      "block": "home/lob.months"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/plan_detail.months",
+     "kind": "figure",
+     "apptest": {
+      "source": "figure",
+      "order": 5
+     },
+     "producer": "components.home_plan_detail_figures.build_plan_detail_figures(월) ← 계획 세부수량(과거 구간 합침 · 비교 맞춤) — st.plotly_chart key production_detail_months",
+     "api": {
+      "view": "home",
+      "block": "home/plan_detail.months"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/key_process.months",
+     "kind": "figure",
+     "apptest": {
+      "source": "figure",
+      "order": 6
+     },
+     "producer": "components.home_key_process_figures.build_key_process_heatmap_figures(월) ← 확보율(보정 · 선행 B/O 얹음) — st.plotly_chart key key_process_heatmap_months",
+     "api": {
+      "view": "home",
+      "block": "home/key_process.months"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/bottleneck.months",
+     "kind": "figure",
+     "apptest": {
+      "source": "figure",
+      "order": 7
+     },
+     "producer": "components.home_bottleneck_figures.build_bottleneck_detail_figures(월) ← B/N 단일 순위(공정 필터 판정 대상) — st.plotly_chart key bottleneck_detail_months",
+     "api": {
+      "view": "home",
+      "block": "home/bottleneck.months"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/dumbbell",
+     "kind": "figure",
+     "apptest": {
+      "source": "figure",
+      "order": 8
+     },
+     "producer": "components.plan_comparison_dumbbell.plan_comparison_figure ← plan_comparison_rows(GAP 이 실제로 붙었을 때만 — 접힌 상자 「시나리오 비교 · 차이 큰 분류」)",
+     "api": {
+      "view": "home",
+      "block": "home/dumbbell"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/alerts",
+     "kind": "alerts",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "capacity_assumption_notice(HM-02 ← get_home_simulation 측정률 가정) · home_preference.render_lob_title_row(HM-04 ← services.advance_load.unapplicable_advance_months) · 멈춤이면 data_error_mark(HM-01)",
+     "api": {
+      "view": "home",
+      "block": "home/alerts"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/shell_alerts",
+     "kind": "alerts",
+     "owner": "shell",
+     "apptest": {
+      "source": "alerts",
+      "scope": "shell"
+     },
+     "producer": "app.py 껍데기 알림(GL-*) — 스키마 앞섬 등",
+     "api": {
+      "path": "/api/v1/shell/status",
+      "block": "shell/alerts"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/conditions",
+     "kind": "items",
+     "owner": "shell",
+     "apptest": {
+      "source": "conditions"
+     },
+     "producer": "sidebar_status 조회 조건 패널(시나리오 · 조회기간 줄과 표지 ← services.past_data.display_month_range) + HOME 칸 둘(공정 필터 · 주요공정 히트맵 — 값 칸 key 가 _field 로 끝나는 것만 글이 든다)",
+     "api": {
+      "view": "home",
+      "block": "home/conditions"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/card.view",
+     "kind": "items",
+     "apptest": {
+      "source": "card",
+      "label": "LOB 표시 조건"
+     },
+     "producer": "home_preference.render_home_view_card — 주요 Case 칩(home_main_case_chips.slot_chips ← persistence.cache.load_main_case_targets · 최신 공식버전) · 라인 그룹 줄(services.process_group.process_group_buttons)",
+     "api": {
+      "view": "home",
+      "block": "home/card.view"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/menu",
+     "kind": "items",
+     "owner": "shell",
+     "apptest": {
+      "source": "menu"
+     },
+     "producer": "navigation.SIDEBAR_GROUPS · ALL_SPECS(사이드바 화면 링크 — HOME 판에서 뜬다)",
+     "api": {
+      "path": "/api/v1/shell/manifest",
+      "block": "shell/menu"
+     },
+     "today": "free"
+    }
+   ]
   },
   {
    "id": "capa_chatbot",
