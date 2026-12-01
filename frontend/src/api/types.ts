@@ -84,6 +84,8 @@ export type ScreenDecl = {
   default: boolean
   reads_scenario: boolean
   reads_period: boolean
+  /** 설비 시나리오를 읽는 화면(지금 navigation `equipment_scenario`) — 머리 띠 아래 줄 끝에 설비 시나리오 꼬리를 붙인다. */
+  equipment_scenario?: string | null
   has_condition_cards: boolean
   implementing: boolean
   unfinished: boolean

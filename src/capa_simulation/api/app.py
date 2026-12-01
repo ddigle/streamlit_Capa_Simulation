@@ -191,6 +191,8 @@ def shell_status_view(request: Request) -> JSONResponse:
     blocks = {"shell/alerts": {"items": [shell_status.schema_ahead_note(database())]}}
     data = {
         "header": shell_status.header(source),
+        # 설비 시나리오를 읽는 화면만 머리 띠 아래 줄 끝에 붙인다(화면 목록 `equipment_scenario`).
+        "equipment": shell_status.equipment_suffix(),
         "conditions": shell_status.conditions(source, selected),
         "credits": shell_status.credits(),
         "blocks": blocks,

@@ -121,6 +121,22 @@ def conditions(
     return {"items": items, "rows": rows, "selected": list(selected)}
 
 
+def equipment_suffix() -> str | None:
+    """머리 띠 아래 줄 끝 설비 시나리오 꼬리 — 「설비 시나리오 · 운영 일정 · r3 · 공식 v3」
+    (`app_header.equipment_header_suffix` 그대로). 요청이 실은 쌍(없으면 새 세션 기본값)의 세션
+    라벨로 짓는다. 설비 시나리오를 읽는 화면(목록 `equipment_scenario`)만 화면이 붙인다. 설비 DB 를
+    읽지 못하면 None(꼬리 없음)."""
+    from capa_simulation.api import space_editor
+    from capa_simulation.components.app_header import equipment_header_suffix
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+
+    try:
+        session = space_editor.open_session(space_editor.equipment_database())
+    except (*BOOTSTRAP_ERRORS, space_editor.SpaceRequestError):
+        return None
+    return equipment_header_suffix(session.label())
+
+
 def header(source: CalcSource | None) -> dict[str, str]:
     """머리 띠 두 줄 — `app_header.header_lines` 그대로(미저장 편집은 편집본 창구가 서면 싣는다)."""
     from capa_simulation.components.app_header import header_lines

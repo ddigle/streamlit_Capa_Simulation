@@ -11,6 +11,7 @@ import { cleanSearch, HOME_SCREEN, parseLocation, screenOf, type Route } from '.
 import { alertsStore, useAlerts } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
 import { conditionClaimed } from '../state/conditionClaims.ts'
+import { headerLines } from './headerLines.ts'
 import { shownConditions } from './shownConditions.ts'
 import { createShellStore, useShell, type ShellStore, type TabKey } from '../state/shell.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
@@ -220,7 +221,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
           />
           <div className="capa-shell-main">
             <HeaderBand
-              lines={status.data?.header}
+              lines={headerLines(status.data?.header, decl?.equipment_scenario ? status.data?.equipment : null)}
               alarm={{
                 label: alarmTexts.alarm ?? 'Alarm',
                 aria: fill(alarmTexts.alarm_aria ?? '', { n: unread }),

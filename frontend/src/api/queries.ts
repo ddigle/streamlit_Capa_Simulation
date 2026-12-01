@@ -33,6 +33,8 @@ export function useManifest() {
 
 export type ShellStatus = ViewData & {
   header: { top: string; bottom: string }
+  /** 머리 띠 아래 줄 끝 설비 시나리오 꼬리(「설비 시나리오 · 운영 일정 · r3 · 공식 v3」) — 설비 시나리오를 읽는 화면만 붙인다. */
+  equipment?: string | null
   conditions: Conditions
   credits: string[]
 }

@@ -76,3 +76,26 @@ def test_the_served_api_carries_the_gate() -> None:
     app = api_app()
     inner = getattr(app, "app", None)
     assert isinstance(inner, equipment_scenarios.EquipmentPairGate)
+
+
+def test_the_header_tail_names_the_requested_pair(monkeypatch: pytest.MonkeyPatch) -> None:
+    """머리 띠 설비 시나리오 꼬리(B6) — 요청 쌍의 세션 라벨로 지금 `equipment_header_suffix` 글."""
+    from capa_simulation.api import shell_status
+
+    class Session:
+        def label(self) -> dict[str, Any]:
+            return {
+                "scenario_name": "운영 일정",
+                "revision_no": 3,
+                "latest_revision_no": 3,
+                "release_no": 3,
+                "official_scenario": True,
+                "official_pair": True,
+                "stale": False,
+                "unmerged": False,
+                "layout_differs": False,
+            }
+
+    monkeypatch.setattr(space_editor, "equipment_database", lambda: "eq.duckdb")
+    monkeypatch.setattr(space_editor, "open_session", lambda _database: Session())
+    assert shell_status.equipment_suffix() == "설비 시나리오 · 운영 일정 · r3 · 공식 v3"
