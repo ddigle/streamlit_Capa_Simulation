@@ -39,18 +39,58 @@ async function refusalOf(response: Response): Promise<{ code: string | null; det
 
 let memoryTab: string | null = null
 
+function freshMark(): string {
+  return crypto.randomUUID().replaceAll('-', '')
+}
+
 /** 브라우저 탭 하나의 표지(sessionStorage) — 감사 · 편집본 열쇠용. 신원이 아니다. */
 export function tabMark(): string {
   try {
     const known = window.sessionStorage.getItem(TAB_KEY)
     if (known) return known
-    const made = crypto.randomUUID().replaceAll('-', '')
+    const made = freshMark()
     window.sessionStorage.setItem(TAB_KEY, made)
     return made
   } catch {
-    memoryTab ??= crypto.randomUUID().replaceAll('-', '')
+    memoryTab ??= freshMark()
     return memoryTab
   }
+}
+
+const TAB_CHANNEL = 'capa-tab-mark'
+type TabMessage = { kind: 'who' | 'mine'; mark: string; from: string }
+
+/** 「탭 복제」 가르기 — 브라우저의 탭 복제는 sessionStorage 를 베껴 두 창이 같은 표지(편집본 열쇠)를 쥔다. 첫 요청 전에 같은
+ *  표지를 쥔 살아 있는 창이 있는지 BroadcastChannel 로 묻고, 답이 오면 이 창이 새 표지를 짓는다(지금 앱은 복제 탭이 새 세션 —
+ *  state.md 「서버가 탭 id 로 알아채고 새 창에 새 편집본」). 그 뒤로는 다른 창의 물음에 답한다. 채널이 없으면 그대로 둔다. */
+export function settleTabMark(waitMs = 150): Promise<void> {
+  if (typeof BroadcastChannel === 'undefined') return Promise.resolve()
+  const me = freshMark()
+  const channel = new BroadcastChannel(TAB_CHANNEL)
+  const asked = tabMark()
+  // 이 창이 쥔 표지 — 다른 창의 물음에는 이것으로 답한다(가른 뒤 새로 지었으면 새 표지).
+  let held = asked
+  let taken = false
+  channel.onmessage = (event: MessageEvent<TabMessage>) => {
+    const message = event.data
+    if (message.from === me) return
+    if (message.kind === 'mine' && message.mark === asked) taken = true
+    if (message.kind === 'who' && message.mark === held) channel.postMessage({ kind: 'mine', mark: message.mark, from: me } satisfies TabMessage)
+  }
+  channel.postMessage({ kind: 'who', mark: asked, from: me } satisfies TabMessage)
+  return new Promise((resolve) => {
+    window.setTimeout(() => {
+      if (taken) {
+        held = freshMark()
+        try {
+          window.sessionStorage.setItem(TAB_KEY, held)
+        } catch {
+          memoryTab = held
+        }
+      }
+      resolve()
+    }, waitMs)
+  })
 }
 
 const EQUIPMENT_HEADER = 'X-Capa-Eq'

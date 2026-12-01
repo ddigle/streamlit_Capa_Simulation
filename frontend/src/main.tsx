@@ -7,6 +7,7 @@ import './tokens/gen/tokens.css'
 import './styles/fonts.css'
 import './styles/shell.css'
 import './styles/screens.css'
+import { settleTabMark } from './api/client.ts'
 import { DevRoutes, isDevPath } from './dev/DevRoutes.tsx'
 import { AppShell } from './shell/AppShell.tsx'
 
@@ -14,9 +15,12 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 })
 
-const root = document.getElementById('root')
-if (root) {
-  createRoot(root).render(
+const container = document.getElementById('root')
+// 첫 요청 전에 탭 표지를 가른다(브라우저 「탭 복제」 가 sessionStorage 를 베껴 같은 편집본 열쇠를 쥐지 않게 — api/client.ts).
+if (container) void settleTabMark().then(() => mount(container))
+
+function mount(target: HTMLElement): void {
+  createRoot(target).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
         {isDevPath(window.location.pathname) ? <DevRoutes pathname={window.location.pathname} /> : <AppShell />}
