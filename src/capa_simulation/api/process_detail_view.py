@@ -309,11 +309,7 @@ def today_of_server() -> date:
 
 
 def _stop(done: Done, message: str, stage: str) -> Done:
-    from capa_simulation.components.data_error_mark import data_error_note
-
-    note = dict(data_error_note(message, code=ERROR_CODE, text=ERROR_TEXT))
-    if not note.get("page"):
-        note["page"], note["href"] = TITLE, VIEW
+    note = _page_error(message, text=ERROR_TEXT)
     done.error, done.stage, done.alert = message, stage, note
     return done
 
@@ -803,7 +799,7 @@ def _product_choices(done: Done) -> tuple[list[str], int]:
 def _assemble(done: Done, rate: pd.DataFrame) -> None:
     """요약 · UPEH 가정 · HOME 표시 확보율 · 설비 일정 · 배지 · 제약 링크 · 파일 — 화면 파일 562 ~
     1150 줄과 같은 차례."""
-    from capa_simulation.components.edit_file_tail import edited_file_name
+    from capa_simulation.components.edit_file_tail import with_unsaved_tail
     from capa_simulation.components.outside_calculation_mark import whole_outside_basis
     from capa_simulation.components.process_capa_view import (
         DynamicView,
@@ -813,6 +809,7 @@ def _assemble(done: Done, rate: pd.DataFrame) -> None:
     from capa_simulation.components.upeh_assumption_controls import assumption_month_options
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
     from capa_simulation.process_detail_state import EQUIPMENT_BASIS_OFFICIAL
+    from capa_simulation.scenario_state import is_pristine_content_token
     from capa_simulation.services.process_capa_detail import (
         PRODUCT_DEMAND_SPLITS,
         build_process_capa_summary,
@@ -829,6 +826,13 @@ def _assemble(done: Done, rate: pd.DataFrame) -> None:
     process = str(done.process)
     process_label = done.labels.label(process)
     tables = done.source.active["tables"]
+    # 고침 꼬리는 세션 칸이 아니라 계산 대상으로 — 저장된 리비전 그대로면 꼬리 없음, 편집본(내용
+    # 토큰이 저장 판이 아님)이면 `_unsaved`(Static Capa 창구와 같은 길 — 세션 칸은 모의 칸이다).
+    unsaved = not is_pristine_content_token(done.source.content_token)
+
+    def edited_file_name(name: str) -> str:
+        return with_unsaved_tail(name) if unsaved else name
+
     references = dict(done.source.reference_tables)
     column = rate["공정"].astype("string").str.strip()
     try:
@@ -1742,19 +1746,85 @@ def alerts_block(done: Done) -> list[dict[str, Any]]:
     return notes
 
 
-def _event(code: str, text: str) -> dict[str, Any]:
-    """사건 알림 표지(그리지 않음) — 화면 · 주소는 이 화면으로."""
+def _event(
+    code: str,
+    text: str,
+    *,
+    full: str | None = None,
+    cause: str = "",
+    tab: str = "",
+    alert_id: str | None = None,
+    keep: bool = False,
+) -> dict[str, Any]:
+    """사건 알림 표지(그리지 않음) — `alerts.event_note` 와 같은 칸을 세션 없이 짓는다(그 함수는
+    화면 · 주소를 세션 칸에서 읽는다 — 실행 문맥 없는 서버에서는 모든 요청이 함께 쓰는 모의 칸이다).
+    화면 · 주소는 이 화면이다. `tests/test_web_process_detail.py` 가 두 벌을 묶는다."""
     from capa_simulation import alerts
 
-    note = dict(alerts.event_note(code, text=text))
-    note["page"], note["href"] = TITLE, VIEW
+    entry = alerts.spec(code)
+    long_text = full or text or entry.full or entry.short or entry.title
+    note: dict[str, Any] = {
+        "code": code,
+        "kind": entry.kind,
+        "level": entry.level,
+        "short": alerts.short_text(text or entry.short or long_text),
+        "full": long_text,
+        "page": TITLE,
+        "href": VIEW,
+        "id": alert_id or alerts.new_id(),
+    }
+    for name, value in (("cause", cause), ("tab", tab)):
+        if value:
+            note[name] = value
+    if keep:
+        note["keep"] = True
+    return note
+
+
+def _page_error(
+    message: str, *, text: str | None, goto: tuple[str, ...] | None = None
+) -> dict[str, Any]:
+    """「데이터 Error」 마크 칸의 PD-01 — `data_error_mark.data_error_note` 와 같은 칸.
+
+    빈 상태 글 · 사람이 고칠 수 없는 DB 실패 글(개발자 몫 전문 판정이 세션 · 등급을 읽음)은 그
+    함수에 그대로 맡기고, 나머지(설비 일정 없음 · 계산 멈춤 글)는 `alerts.page_error_note` 를 세션
+    없이 한 벌 짓는다."""
+    from capa_simulation import alerts
+    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.page_bootstrap import (
+        empty_state,
+        screen_error_goto,
+        screen_error_short,
+    )
+
+    if empty_state(message) is not None or screen_error_short(message) is not None:
+        note = dict(data_error_note(message, code=ERROR_CODE, text=text, goto=goto))  # type: ignore[arg-type]
+        if not note.get("page"):
+            note["page"], note["href"] = TITLE, VIEW
+        return note
+    goto = goto if goto is not None else screen_error_goto(message)
+    plain_message = alerts.plain_text(message)
+    lead = text or alerts.plain_text(message.split("\n\n", 1)[0]) or plain_message
+    tab = ""
+    if goto is not None and len(goto) > 2:
+        tab = str(goto[2])
+    note = _event(
+        ERROR_CODE,
+        lead,
+        full=plain_message,
+        cause=alerts.PAGE_ERROR_CAUSE,
+        tab=tab,
+        alert_id="page-" + alerts.fingerprint(ERROR_CODE, None, plain_message),
+        keep=True,
+    )
+    if goto is not None:
+        note["page"], note["href"] = goto[0], goto[1]
     return note
 
 
 def _absent_note(done: Done) -> dict[str, Any] | None:
     """설비 일정 없음 자리 — `_render_dynamic_absent` 가 세우는 PD-01(빈 상태 평문이면 없음)."""
     from capa_simulation.components.constraint_equipment_plan import EQUIPMENT_SCREEN, absent_note
-    from capa_simulation.components.data_error_mark import data_error_note
     from capa_simulation.components.process_capa_view import DYNAMIC_ABSENT_RULE
     from capa_simulation.services.process_equipment_timeline import (
         NO_COUNTED_UNITS,
@@ -1771,16 +1841,10 @@ def _absent_note(done: Done) -> dict[str, Any] | None:
         screen=TITLE,
         process_label=None if whole else done.labels.label(str(done.process)),
     )
-    note = dict(
-        data_error_note(absent.message, code=ERROR_CODE, text=absent.text, goto=EQUIPMENT_SCREEN)
-    )
-    if not note.get("page"):
-        note["page"], note["href"] = TITLE, VIEW
-    return note
+    return _page_error(absent.message, text=absent.text, goto=tuple(EQUIPMENT_SCREEN))
 
 
 def _dynamic_error_note(done: Done) -> dict[str, Any]:
-    from capa_simulation.components.data_error_mark import data_error_note
     from capa_simulation.components.process_capa_view import (
         DYNAMIC_DB_ERROR_TITLE,
         DYNAMIC_ERROR_TITLE,
@@ -1788,21 +1852,10 @@ def _dynamic_error_note(done: Done) -> dict[str, Any]:
     )
 
     if done.readiness is None:
-        note = data_error_note(
-            done.dynamic_error or "설비 DB 를 열지 못했습니다.",
-            code=ERROR_CODE,
-            text=DYNAMIC_DB_ERROR_TITLE,
+        return _page_error(
+            done.dynamic_error or "설비 DB 를 열지 못했습니다.", text=DYNAMIC_DB_ERROR_TITLE
         )
-    else:
-        note = data_error_note(
-            f"{done.dynamic_error} {DYNAMIC_OFFICIAL_KEPT}",
-            code=ERROR_CODE,
-            text=DYNAMIC_ERROR_TITLE,
-        )
-    out = dict(note)
-    if not out.get("page"):
-        out["page"], out["href"] = TITLE, VIEW
-    return out
+    return _page_error(f"{done.dynamic_error} {DYNAMIC_OFFICIAL_KEPT}", text=DYNAMIC_ERROR_TITLE)
 
 
 def absent_block(done: Done) -> dict[str, Any] | None:
@@ -2015,12 +2068,14 @@ def blocks(done: Done, *, mode: str) -> dict[str, Any]:
     out[f"{VIEW}/alerts"] = {"items": alerts_block(done)}
     if done.error is not None:
         out[f"{VIEW}/error"] = _error_block(done)
-        if done.thresholds is not None:
-            out[f"{VIEW}/card.condition"] = {
-                "items": [CARD_LABEL, "공정 없음"],
-                "label": CARD_LABEL,
-                "icon": CARD_ICON,
-            }
+        from capa_simulation.sidebar_status import NO_PROCESS_MARK
+
+        # 카드는 멈춘 회차에도 선다 — 「조회 조건」 제목만 남은 빈 구역을 만들지 않는다(화면 파일).
+        out[f"{VIEW}/card.condition"] = {
+            "items": [CARD_LABEL, NO_PROCESS_MARK],
+            "label": CARD_LABEL,
+            "icon": CARD_ICON,
+        }
         return out
     if done.process is None or done.view is None:
         out[f"{VIEW}/empty"] = {"items": [NO_PROCESS_TEXT]}

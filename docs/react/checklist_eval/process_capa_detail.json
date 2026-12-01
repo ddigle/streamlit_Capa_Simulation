@@ -4,8 +4,8 @@
  "summary": {
   "다른 화면": 94,
   "장치": 13,
-  "통과": 61,
-  "장면": 11,
+  "통과": 60,
+  "장면": 12,
   "부분": 8,
   "실패": 2
  },
@@ -930,7 +930,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음) · 서버 시험(tests/test_web_process_detail.py)",
+   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음) · 서버 시험(tests/test_web_process_detail.py)",
    "id": "test_process_capa_detail_page::test_a_month_outside_the_page_axis_opens_the_default_month_with_a_notice",
    "confidence": "중",
    "verdict": "통과",
@@ -1002,7 +1002,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음) · 머리 없는 브라우저(browse_pd.py 31 확인)",
+   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음) · 머리 없는 브라우저(browse_pd.py 31 확인) · 서버 시험(tests/test_web_process_detail.py)",
    "id": "test_process_capa_detail_page::test_a_shortening_card_link_shows_its_band_from_the_address_only",
    "confidence": "중",
    "verdict": "부분",
@@ -1047,7 +1047,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음)",
+   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_process_capa_detail_page::test_an_address_process_outside_the_list_is_shown_as_literal_text",
    "confidence": "중",
    "verdict": "통과",
@@ -1065,11 +1065,11 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "서버 시험(tests/test_web_process_detail.py)",
+   "evidence": "서버 시험(tests/test_web_process_detail.py) · 상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_process_capa_detail_page::test_an_equipment_name_from_the_card_address_reads_as_written_in_the_band",
    "confidence": "중",
    "verdict": "통과",
-   "note": "카드 eq 글 — 띠는 평문으로 그린다(plain(), 마크다운 해석 없음)",
+   "note": "카드 eq 글(A~B~C) — 띠는 평문으로 그린다(plain(), 마크다운 해석 없음) · 띠 글은 지금 앱 캡션과 막음 역슬래시만 다름",
    "sentence": "카드가 본 설비 시나리오(`eq` 주소 인자)는 누구나 적어 보낼 수 있는 글이다 — 출처 띠(캡션, 마크다운)에 실을 때 물결표 짝·링크가 해석되지 않게 막는다(E2E 2026-10-26 같은 갈래)."
   },
   {
@@ -1083,7 +1083,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음) · 지문 대조(합성 표본 · 오늘 2026-11-02 — 등록표 덩이 11/11)",
+   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음) · 지문 대조(합성 표본 · 오늘 2026-11-02 — 등록표 덩이 11/11)",
    "id": "test_process_capa_detail_page::test_an_upeh_assumption_marks_the_header_rows_kpis_and_csv",
    "confidence": "중",
    "verdict": "통과",
@@ -1101,7 +1101,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음)",
+   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_process_capa_detail_page::test_expanding_products_adds_rows_and_the_split_drops_a_single_basis",
    "confidence": "중",
    "verdict": "통과",
@@ -1110,7 +1110,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "서버 시험(tests/test_web_process_detail.py) · 상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음)",
+   "evidence": "서버 시험(tests/test_web_process_detail.py) · 상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_process_capa_detail_page::test_folding_the_summary_leaves_its_title_and_disables_the_product_toggle",
    "confidence": "중",
    "verdict": "통과",
@@ -1128,7 +1128,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음) · vitest(screens/process_capa_detail/state.test.ts)",
+   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음) · vitest(screens/process_capa_detail/state.test.ts)",
    "id": "test_process_capa_detail_page::test_the_address_opens_that_process_and_month",
    "confidence": "중",
    "verdict": "통과",
@@ -1137,7 +1137,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "머리 없는 브라우저(browse_pd.py 31 확인) · 상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음)",
+   "evidence": "머리 없는 브라우저(browse_pd.py 31 확인) · 상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_process_capa_detail_page::test_the_basis_picker_follows_the_effect_section_and_the_two_pickers_share_one_info_mark",
    "confidence": "중",
    "verdict": "통과",
@@ -1254,7 +1254,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음)",
+   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_process_capa_detail_page::test_the_product_filter_lists_the_process_products_and_folds_the_rest",
    "confidence": "중",
    "verdict": "통과",
@@ -1335,7 +1335,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "머리 없는 브라우저(browse_pd.py 31 확인) · 상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음)",
+   "evidence": "머리 없는 브라우저(browse_pd.py 31 확인) · 상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_process_capa_detail_page::test_the_units_view_picker_follows_the_units_section",
    "confidence": "중",
    "verdict": "통과",
@@ -1353,7 +1353,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음)",
+   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_process_capa_detail_page::test_units_left_out_by_usage_basis_raise_an_alert_and_leave_the_closing_row_quiet",
    "confidence": "중",
    "verdict": "통과",
@@ -1389,7 +1389,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음)",
+   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_process_capa_view::test_a_process_without_counted_units_is_a_plain_line_with_the_rule_in_its_help",
    "confidence": "하",
    "verdict": "통과",
@@ -1416,7 +1416,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음)",
+   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_process_capa_view::test_an_input_missing_from_another_screen_is_a_mark_with_the_road_in_its_alert",
    "confidence": "하",
    "verdict": "통과",
@@ -1425,7 +1425,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "지문 대조(합성 표본 · 오늘 2026-11-02 — 등록표 덩이 11/11) · 상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음)",
+   "evidence": "지문 대조(합성 표본 · 오늘 2026-11-02 — 등록표 덩이 11/11) · 상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_process_capa_view::test_contributing_units_list_the_shortened_and_new_units_of_that_month",
    "confidence": "하",
    "verdict": "통과",
@@ -1488,7 +1488,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음)",
+   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_process_capa_view::test_the_missing_input_alarm_points_at_the_official_table_without_a_place_word",
    "confidence": "하",
    "verdict": "통과",
@@ -1497,7 +1497,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "지문 대조(합성 표본 · 오늘 2026-11-02 — 등록표 덩이 11/11) · 상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음)",
+   "evidence": "지문 대조(합성 표본 · 오늘 2026-11-02 — 등록표 덩이 11/11) · 상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_process_capa_view::test_the_month_next_screens_read_that_month_cause_and_schedule",
    "confidence": "하",
    "verdict": "통과",
@@ -1515,16 +1515,16 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "서버 시험(tests/test_web_process_detail.py)",
+   "evidence": "",
    "id": "test_process_capa_view::test_the_next_screen_button_keeps_the_balloon_of_the_closing_link",
    "confidence": "하",
-   "verdict": "통과",
-   "note": "다음 화면 단추 풍선 = 정리 줄 링크 풍선(shortening_link_help)",
+   "verdict": "장면",
+   "note": "두 화면 설비 기준이 갈리는 풍선 — HOME 칸 방문 + 세션 가정 설비 시나리오에서만 선다(새 앱은 늘 공식). 같은 값(shortening_link_help)을 두 자리에 싣는다",
    "sentence": "맨 아래 링크가 서지 않는 공정에서도 두 화면의 설비 기준이 갈린다는 풍선이 남는다."
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "지문 대조(합성 표본 · 오늘 2026-11-02 — 등록표 덩이 11/11) · 상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음)",
+   "evidence": "지문 대조(합성 표본 · 오늘 2026-11-02 — 등록표 덩이 11/11) · 상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_process_capa_view::test_the_prescription_counts_this_process_plan",
    "confidence": "하",
    "verdict": "통과",
@@ -1542,7 +1542,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "지문 대조(합성 표본 · 오늘 2026-11-02 — 등록표 덩이 11/11) · 상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음)",
+   "evidence": "지문 대조(합성 표본 · 오늘 2026-11-02 — 등록표 덩이 11/11) · 상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_process_capa_view::test_the_schedule_cause_skips_months_before_today",
    "confidence": "하",
    "verdict": "통과",
@@ -1614,7 +1614,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "지문 대조(합성 표본 · 오늘 2026-11-02 — 등록표 덩이 11/11) · 상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음)",
+   "evidence": "지문 대조(합성 표본 · 오늘 2026-11-02 — 등록표 덩이 11/11) · 상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_process_capa_view::test_the_shortening_card_stands_only_when_the_month_is_not_met",
    "confidence": "하",
    "verdict": "통과",
@@ -1623,7 +1623,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "지문 대조(합성 표본 · 오늘 2026-11-02 — 등록표 덩이 11/11) · 상태 견줌(지금 앱 AppTest 세션 값 ↔ 새 서버 질의 — 덩이 지문 같음)",
+   "evidence": "지문 대조(합성 표본 · 오늘 2026-11-02 — 등록표 덩이 11/11) · 상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_process_capa_view::test_the_shortening_card_unit_gains_add_up_to_the_month_after_shortening",
    "confidence": "하",
    "verdict": "통과",
@@ -1663,7 +1663,7 @@
    "id": "test_process_detail_state::test_reentering_the_open_detail_tab_keeps_the_origin_bands_and_scroll_anchor",
    "confidence": "상",
    "verdict": "통과",
-   "note": "열린 탭으로 돌아오면 근거 달 · UPEH · 출처 띠 · 가로 위치 이어 봄(화면 살려 두기)",
+   "note": "열린 탭으로 돌아오면 근거 달 · UPEH · 출처 띠 · 가로 위치 이어 봄(화면 살려 두기) · 열린 탭에 밖에서 새 길(카드 링크)이 오면 새로 적음",
    "sentence": "이미 연 탭으로 돌아온 회차(탭 줄이든 사이드바든)는 이어 본다(2026-10-24 사용자 결정) — 다른 화면을 보고 와도 HOME·카드 출처 띠, 가로 스크롤 시작 달, 설비 방문 기준이 남는다. 탭을 닫았다가 다시 열면(표지 없음) 지금처럼 새 방문이다."
   },
   {
@@ -1695,11 +1695,11 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "서버 시험(tests/test_web_process_detail.py)",
+   "evidence": "서버 시험(tests/test_web_process_detail.py) · 상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음)",
    "id": "test_tilde_names_pages::test_a_card_link_equipment_name_is_blocked_on_the_process_detail_band",
    "confidence": "상",
    "verdict": "통과",
-   "note": "카드 eq 글 — 띠는 평문으로 그린다(plain(), 마크다운 해석 없음)",
+   "note": "카드 eq 글(A~B~C) — 띠는 평문으로 그린다(plain(), 마크다운 해석 없음) · 띠 글은 지금 앱 캡션과 막음 역슬래시만 다름",
    "sentence": "필요 단축 일정 카드 링크로 연 공정 Capa 상세 — 출처 띠 끝 「카드는 「…」 기준」 은 주소 인자 `eq` 를 싣는다(2026-10-26 리뷰 — 「E2E~가정~X r9」 가 지움선, `![x](주소)` 는 이미지가 됐다)."
   },
   {

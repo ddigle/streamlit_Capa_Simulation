@@ -217,9 +217,10 @@ def test_route_factors_answer_for_the_opening_month(host: Any) -> None:
     assert blocks["process_capa_detail/route_factors.meta"]["month"] == month
     table = blocks.get("process_capa_detail/route_factors")
     if table is not None:
-        assert table["columns"] and all(
-            set(cell) == {"value", "text"} for row in table["rows"] for cell in row
-        )
+        cells = [cell for row in table["rows"] for cell in row]
+        assert table["columns"] and all(set(cell) == {"value", "text"} for cell in cells)
+        # 경로마다 UPEH · ST 가운데 하나만 값이다 — 빈 칸은 「None」 이 아니라 빈 글.
+        assert all(cell["text"] == "" for cell in cells if cell["value"] is None)
     got, refused = _json(host, f"{VIEW}/route-factors?at=203912")
     assert (got, refused["error"]) == (422, "bad_month")
 
@@ -261,3 +262,130 @@ def test_the_query_parsers_keep_browser_values() -> None:
     )
     assert options.collapsed == frozenset({"units", "downtime"})
     assert options.expand is True and options.upeh_percent == 80 and options.upeh_start == 202701
+
+
+def test_the_routes_never_touch_the_streamlit_session(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """계산 창구는 세션 칸을 읽지도 쓰지도 않는다 — 실행 문맥 없는 서버의 `st.session_state` 는
+    모든 요청이 함께 쓰는 모의 칸이라 닿으면 사람 사이로 샌다(D5 — Static Capa 창구와 같은 그물)."""
+    import traceback
+
+    import streamlit.runtime.state.session_state_proxy as proxy
+
+    touched: list[str] = []
+    real = proxy.get_session_state
+
+    def traced() -> Any:
+        frames = [f for f in traceback.extract_stack()[:-1] if "capa_simulation" in f.filename]
+        touched.append(" / ".join(f"{Path(f.filename).name}:{f.lineno}" for f in frames[-3:]))
+        return real()
+
+    monkeypatch.setattr(proxy, "get_session_state", traced)
+    process = _blocks(host)["entry"]["process"]
+    for target in (
+        VIEW,
+        f"{VIEW}?theme=dark&collapsed=units&expand=1",
+        f"{VIEW}?process=%EC%97%86%EB%8A%94",
+        f"{VIEW}?process={process}&month=203912",
+        f"{VIEW}?process={process}&entry=shortening&target=1.1&period=202611-202812",
+        f"{VIEW}?process={process}&entry=home&h_rate=1.05&h_raw=1.0",
+        f"{VIEW}?upeh=110",
+        f"{VIEW}/route-factors",
+        f"{VIEW}/sheet.xlsx",
+    ):
+        assert http(host, "GET", target).status == 200, target
+    assert touched == [], touched[:5]
+
+
+def test_a_threshold_read_failure_stops_like_the_page(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """판정 기준을 읽다 실패하면 화면 파일처럼 「데이터 Error」 마크 · PD-01 로 멈춘다 — 설비
+    시나리오 줄은 잠그지 않고 서고(2026-11-10 답 Q2-29), 공정 줄은 잠긴 값(「계산 멈춤」), 카드는
+    「공정 없음」 한 줄로 선다."""
+    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.page_bootstrap import bootstrap_error_message, stopped_field_value
+    from capa_simulation.persistence import cache
+    from capa_simulation.sidebar_status import NO_PROCESS_MARK
+
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise ValueError("시험용 판정 기준 오류")
+
+    monkeypatch.setattr(cache, "load_global_securement_threshold", broken)
+    blocks = _blocks(host)
+    message = bootstrap_error_message(ValueError("시험용 판정 기준 오류"))
+    assert blocks["error"]["message"] == message and blocks["error"]["mark"] == "데이터 Error"
+    assert "header" not in blocks and "kpis" not in blocks
+    assert blocks["card.condition"]["items"] == ["공정 상세 조건", NO_PROCESS_MARK]
+    [note] = [item for item in blocks["alerts"]["items"] if item["code"] == "PD-01"]
+    expected = data_error_note(message, code="PD-01", text=process_detail_view.ERROR_TEXT)
+    for field in ("code", "kind", "level", "short", "full", "cause", "id"):
+        assert note.get(field) == expected.get(field), field
+    rows = {row["slug"]: row for row in blocks["conditions"]["rows"]}
+    assert "(고정)" not in rows["equipment_scenario"]["value"]
+    assert rows["process"]["value"] == stopped_field_value(message)
+
+
+def test_the_session_free_notes_match_the_alert_builders() -> None:
+    """세션 없이 지은 사건 알림 · 데이터 Error 알림이 지금 함수(`alerts.event_note` ·
+    `data_error_note`)와 같은 칸이다 — 화면 · 주소(그 함수는 세션 칸에서 읽음)와 우연 id 만
+    다르다."""
+    from capa_simulation import alerts
+    from capa_simulation.components.constraint_equipment_plan import EQUIPMENT_SCREEN, absent_note
+    from capa_simulation.components.data_error_mark import data_error_note
+
+    mine = process_detail_view._event("PD-02", "넘겨받은 공정 「X」은 없어 기본 공정을 엽니다")
+    theirs = alerts.event_note("PD-02", text="넘겨받은 공정 「X」은 없어 기본 공정을 엽니다")
+    assert {k: v for k, v in mine.items() if k not in ("id", "page", "href")} == {
+        k: v for k, v in theirs.items() if k not in ("id", "page", "href")
+    }
+    assert (mine["page"], mine["href"]) == ("공정 Capa 상세", "process_capa_detail")
+    absent = absent_note(
+        "설비 일정 없음: Cut-off 미기재", "까닭 글.", screen="공정 Capa 상세", process_label="P"
+    )
+    mine = process_detail_view._page_error(
+        absent.message, text=absent.text, goto=tuple(EQUIPMENT_SCREEN)
+    )
+    theirs = dict(
+        data_error_note(absent.message, code="PD-01", text=absent.text, goto=EQUIPMENT_SCREEN)
+    )
+    assert mine == theirs
+
+
+@pytest.mark.parametrize(
+    ("entry", "section"), [("home", "summary"), ("gap", "downtime"), ("shortening", "units")]
+)
+def test_an_entry_road_reopens_its_section_and_draws_its_band(
+    host: Any, entry: str, section: str
+) -> None:
+    process = _blocks(host)["entry"]["process"]
+    extra = {
+        "home": "&h_rate=1.05&h_raw=1.0&h_delta=5&h_exec=1&h_section=%EC%A3%BC%EC%9A%94",
+        "gap": "",
+        "shortening": "&target=1.1&period=202611-202812&shortened=2&new=1&eq=A~B~C",
+    }[entry]
+    blocks = _blocks(host, f"?process={process}&month=&entry={entry}{extra}")
+    assert blocks["entry"]["reopen"] == section
+    bands = blocks["bands"]
+    if entry == "home":
+        assert bands["origin"]["text"].startswith("HOME 주요 · ")
+        # HOME 칸 방문은 공식 설비 시나리오로 잠근다(조건 줄 「(고정)」 · 제약 링크 풍선).
+        rows = {row["slug"]: row for row in blocks["conditions"]["rows"]}
+        assert rows["equipment_scenario"]["value"].endswith("(고정)")
+        assert "사이드바 설비 시나리오 기준으로 엽니다." in blocks["links"]["constraint"]["help"]
+    elif entry == "shortening":
+        card = bands["card"]["text"]
+        assert card.startswith("필요 단축 일정 카드(목표 110%(1.10) · 기간 26.11–28.12)")
+        assert "\\" not in card
+    else:
+        assert bands == {"origin": None, "card": None}
+
+
+def test_plain_drops_only_the_markdown_escapes() -> None:
+    from capa_simulation.components.literal_markdown import literal_markdown, quoted
+
+    text = "E2E~가정~A [x](y) *b* 1~2차/3~4차 $a$ 50% · 한글"
+    assert process_detail_view.plain(literal_markdown(text)) == text
+    assert process_detail_view.plain(quoted(text)) == f"「{text}」"
+    assert process_detail_view.plain(None) is None

@@ -6,7 +6,7 @@
 // 값의 자리(결정 7 · 10-24 「열린 탭은 이어 봄」): 보기 조건(구획 · 고르기 · 펼침 · 거르기 · 근거 상자)은 화면 값 칸 —
 // 탭을 닫아도 남는다. 무엇을 열지(들어온 길 · 고른 공정)와 보는 달은 이 화면 상태 — 열린 탭에서는 살아 있고, 탭을
 // 닫았다 다시 열면 새 방문이다. UPEH 가정은 필요 단축 일정과 나눠 쓰는 앱 값이다.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { ApiError } from '../../api/client.ts'
 import type { AlertNote, Conditions } from '../../api/types.ts'
 import { useDocumentTheme, type ChartPress } from '../../charts/index.ts'
@@ -41,6 +41,16 @@ import {
   type Upeh,
   type ViewState,
 } from './state.ts'
+
+/** 지금 주소(경로 + 질의) — 뒤로 · 앞으로 · 다른 화면의 링크(go)가 바꾼다. 숨은 동안은 듣지 않고 다시 보일 때 견준다. */
+function subscribeAddress(notify: () => void): () => void {
+  window.addEventListener('popstate', notify)
+  return () => window.removeEventListener('popstate', notify)
+}
+
+function currentAddress(): string {
+  return `${window.location.pathname}${window.location.search}`
+}
 
 /** 다른 화면으로 — 주소를 바꾸고 껍데기 뒤로 · 앞으로 귀(popstate)가 그 탭을 연다(탭 상한 거름도 껍데기가 한다). */
 function go(href: string): void {
@@ -161,6 +171,16 @@ export default function ProcessCapaDetail() {
   const theme = useDocumentTheme()
   // 방문 값 — 이 화면이 살아 있는 동안(열린 탭)만. 주소 인자로 들어왔으면 그 길.
   const [ask, setAsk] = useState<Ask | null>(() => askFromSearch(window.location.search))
+  // 이미 연 탭으로 밖에서 새 길(다른 화면의 링크 · 주소)이 오면 새로 적는다 — 같은 주소 묶음이 다시 와도(탭 줄로 돌아옴 ·
+  // 인자 없는 주소) 고른 공정을 덮지 않는다(process_detail_state.resolve_process_and_month 규칙).
+  const address = useSyncExternalStore(subscribeAddress, currentAddress)
+  const [seenAddress, setSeenAddress] = useState(address)
+  if (address !== seenAddress) {
+    setSeenAddress(address)
+    const [path, query = ''] = address.split('?')
+    const road = path?.replace(/\/+$/, '') === `/${SCREEN}` ? askFromSearch(query ? `?${query}` : '') : null
+    if (road && JSON.stringify(road) !== JSON.stringify(ask)) setAsk(road)
+  }
   const [applied, setApplied] = useState<string | null>(null)
   const [month, setMonth] = useState<number | null>(null)
   const [anchor, setAnchor] = useState<{ key: string; month: number | null }>({ key: '', month: null })
