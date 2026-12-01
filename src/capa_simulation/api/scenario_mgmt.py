@@ -30,7 +30,6 @@
 
 from __future__ import annotations
 
-import datetime
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
@@ -1697,10 +1696,6 @@ def shift_save_route(request: Request, body: Mapping[str, Any]) -> Response:
             "notices": notices,
         }
     )
-
-
-def _today() -> str:
-    return datetime.date.today().isoformat()
 
 
 def routes() -> list[Route]:

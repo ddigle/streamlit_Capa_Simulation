@@ -39,12 +39,13 @@
 .st-widgets .st-button-primary {
   background: var(--st-primary-color);
   border-color: var(--st-primary-color);
-  color: var(--capa-accent-text, #fff);
+  color: var(--capa-accent-text);
 }
 .st-widgets .st-button-primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--st-primary-color) 88%, #000);
-  border-color: color-mix(in srgb, var(--st-primary-color) 88%, #000);
-  color: var(--capa-accent-text, #fff);
+  background: var(--st-primary-color);
+  border-color: var(--st-primary-color);
+  filter: brightness(0.92);
+  color: var(--capa-accent-text);
 }
 .st-widgets .st-button:disabled {
   cursor: not-allowed;
@@ -120,7 +121,7 @@
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--capa-surface);
   transition: transform 120ms ease;
 }
 .st-widgets .st-toggle-input:checked + .st-toggle-track {
@@ -166,7 +167,7 @@
 .st-widgets .st-checkbox-input:checked + .st-checkbox-box {
   border-color: var(--st-primary-color);
   background: var(--st-primary-color);
-  color: #fff;
+  color: var(--capa-accent-text);
 }
 .st-widgets .st-checkbox-input:focus-visible + .st-checkbox-box {
   box-shadow: 0 0 0 2.8px color-mix(in srgb, var(--st-primary-color) 50%, transparent);
@@ -292,7 +293,7 @@
   border: 1px solid var(--st-border-color);
   border-radius: var(--st-base-radius);
   background: var(--st-secondary-background-color);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+  box-shadow: 0 4px 16px var(--capa-nav-shadow);
 }
 .st-widgets .st-select-option,
 .st-widgets .st-select-empty {
@@ -365,7 +366,7 @@
   border: 1px solid var(--st-border-color);
   border-radius: var(--st-base-radius);
   background: var(--st-background-color);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+  box-shadow: 0 4px 16px var(--capa-nav-shadow);
 }
 .st-widgets .st-stretch .st-popover-body {
   left: 0;

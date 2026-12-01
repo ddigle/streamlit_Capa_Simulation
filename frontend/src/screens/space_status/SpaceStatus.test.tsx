@@ -73,8 +73,8 @@ const SCREEN_VIEW = {
       locked: { '필요 단축': '시험 빌드는 아직' },
       value: '공정구분',
       groups: [
-        { name: 'PKG', on: true, fill: '#CBE7F7' },
-        { name: 'TEST', on: true, fill: '#7F96D4' },
+        { name: 'PKG', on: true, fill: 'var(--capa-pkg-fill)' },
+        { name: 'TEST', on: true, fill: 'var(--capa-test-fill)' },
       ],
       capaEmpty: null,
     },

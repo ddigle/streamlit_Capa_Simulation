@@ -369,7 +369,7 @@
   border: var(--capa-bar-outline-width) solid var(--st-border-color);
   border-radius: var(--st-base-radius);
   background: var(--st-secondary-background-color);
-  box-shadow: 0 6px 24px rgb(0 0 0 / 16%);
+  box-shadow: 0 6px 24px var(--capa-nav-shadow);
 }
 .adm-dialog {
   width: min(500px, calc(100vw - 32px));
@@ -384,7 +384,7 @@
   width: min(750px, calc(100vw - 32px));
 }
 .adm-dialog::backdrop {
-  background: rgb(0 0 0 / 45%);
+  background: var(--capa-nav-shadow);
 }
 .adm-dialog-head {
   display: flex;

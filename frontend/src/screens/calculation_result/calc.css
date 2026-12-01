@@ -129,7 +129,7 @@
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
   background: var(--capa-surface);
-  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+  box-shadow: 0 6px 18px var(--capa-nav-shadow);
 }
 .calc-download-menu {
   min-width: 150px;
@@ -459,10 +459,10 @@
   border-radius: var(--st-base-radius);
   background: var(--capa-surface);
   color: var(--capa-text);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 25%);
+  box-shadow: 0 12px 40px var(--capa-nav-shadow);
 }
 .calc-picker::backdrop {
-  background: rgb(0 0 0 / 40%);
+  background: var(--capa-nav-shadow);
 }
 .calc-picker-title {
   display: flex;
