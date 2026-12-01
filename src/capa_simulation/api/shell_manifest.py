@@ -65,6 +65,7 @@ def manifest() -> dict[str, Any]:
         "support": {"label": support["label"], "icon": support["icon"], "pages": support_pages},
         "conditions_section": base["conditions_section"],
         "max_tabs": base["max_tabs"],
+        "texts": base["texts"],
         "screens": base["screens"],
         "hide_unfinished": hide_unfinished,
         "admin_locked": admin_locked,

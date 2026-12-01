@@ -1,0 +1,100 @@
+// 창구 응답 꼴(손으로 맞춘 타입 — 서버 꼴 타입 생성(frontend 5-6)이 서면 api/gen/ 으로 옮긴다).
+
+/** 표 칸 하나 — 원래 값(정렬 · 찾기 · CSV 용)과 서버가 지은 보일 글. */
+export type Cell = { value: string | number | null; text: string }
+
+export type Column = {
+  name: string
+  label: string
+  kind: string
+  align: 'left' | 'right'
+  width?: 'small' | 'medium' | 'large'
+}
+
+export type TableBlock = {
+  columns: Column[]
+  rows: Cell[][]
+  bar?: { column: string; min: number; max: number; tone: 'shortage' | 'warning' }
+  height: 'content' | number
+  csv: string
+}
+
+export type Metric = { label: string; value: string; tone?: 'critical' | 'attention' | 'neutral' }
+
+export type AlertTable = {
+  title: string
+  columns: string[]
+  rows: (string | number | null)[][]
+  total: number
+  file: string
+  shown: Record<string, Record<string, string>>
+  help: Record<string, string>
+  csv?: boolean
+}
+
+export type AlertNote = {
+  code: string
+  kind: 'event' | 'state'
+  level: 'info' | 'check' | 'action' | 'error'
+  short: string
+  full: string
+  page?: string
+  href?: string
+  tab?: string
+  scope?: string
+  scope_label?: string
+  fp?: string
+  active?: boolean
+  tables?: AlertTable[]
+}
+
+export type ConditionRow = {
+  slug: 'scenario' | 'period'
+  name: string
+  status: { text: string; color?: string; icon?: string } | null
+  value: string
+  icon?: string
+  pending: boolean
+}
+
+export type Conditions = { items: string[]; rows: ConditionRow[]; selected: [number, number] }
+
+export type Blocks = Record<string, unknown>
+
+export type Meta = {
+  today: string | null
+  period: [number, number] | null
+  revision: string | null
+  source: string | null
+}
+
+export type ScreenDecl = {
+  id: string
+  href: string
+  path: string
+  title: string
+  icon: string | null
+  default: boolean
+  reads_scenario: boolean
+  reads_period: boolean
+  has_condition_cards: boolean
+  implementing: boolean
+  unfinished: boolean
+}
+
+export type Manifest = {
+  home: string
+  groups: { slug: string; main: string; subpages: string[] }[]
+  group_main_label: string
+  support: { label: string; icon: string; pages: string[] }
+  conditions_section: { title: string; hint: string }
+  max_tabs: number
+  screens: ScreenDecl[]
+  texts: {
+    tabs: Record<'nav' | 'close' | 'pin' | 'limit' | 'moved' | 'wip', string>
+    alarm: Record<string, string>
+    levels: Record<string, string>
+  }
+  hide_unfinished: boolean
+  admin_locked: boolean
+}

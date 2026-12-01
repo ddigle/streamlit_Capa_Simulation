@@ -28,12 +28,33 @@ from typing import Any
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from capa_simulation import navigation  # noqa: E402
+from capa_simulation import alerts, navigation  # noqa: E402
+from capa_simulation.components import alert_center, page_tabs  # noqa: E402
 from capa_simulation.page_tabs_state import MAX_TABS  # noqa: E402
 
 OUT_FILE = PROJECT_ROOT / "src" / "capa_simulation" / "api" / "gen" / "shell_manifest.json"
 APP_FILE = PROJECT_ROOT / "app.py"
 GENERATOR = "scripts/export_shell_manifest.py"
+# 새 화면이 그리는 껍데기 글 — 지금 탭 줄(`page_tabs.TEXT`) · 알림 칸(`alert_center.TEXT`) 글 표에서
+# 쓰는 열쇠만 고른다(결정 4 — 글은 파이썬이 주인).
+TAB_TEXT_KEYS = ("nav", "close", "pin", "limit", "moved", "wip")
+ALARM_TEXT_KEYS = (
+    "alarm",
+    "alarm_title",
+    "alarm_aria",
+    "panel",
+    "summary",
+    "read_all",
+    "close",
+    "empty",
+    "none",
+    "open",
+    "resolved",
+    "table_open",
+    "table_rows",
+    "table_rows_clipped",
+    "table_csv",
+)
 _ICON = re.compile(r"^:material/([a-z0-9_]+):$")
 _SUPPORT = re.compile(
     r'sidebar_expander\(\s*"(?P<label>[^"]+)",\s*key=ADMIN_BOX_KEY,\s*icon="(?P<icon>[^"]+)"'
@@ -150,6 +171,11 @@ def build() -> dict[str, Any]:
             "hint": navigation.CONDITIONS_SECTION.hint,
         },
         "max_tabs": MAX_TABS,
+        "texts": {
+            "tabs": {key: page_tabs.TEXT[key] for key in TAB_TEXT_KEYS},
+            "alarm": {key: alert_center.TEXT[key] for key in ALARM_TEXT_KEYS},
+            "levels": dict(alerts.LEVEL_LABELS),
+        },
     }
 
 

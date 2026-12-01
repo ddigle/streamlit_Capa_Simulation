@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest'
+import type { Cell } from '../api/types.ts'
+import { barFill, matches, nextSort, rowWindow, visibleOrder } from './table.ts'
+
+const row = (process: string, label: string, rate: number | null): Cell[] => [
+  { value: process, text: label },
+  { value: rate, text: rate === null ? '' : `${(rate * 100).toFixed(2)}%` },
+]
+
+const rows = [row('PROC-B', '표시 B', 0.9), row('PROC-A', '표시 A', null), row('PROC-C', '표시 C', 0.8)]
+
+describe('읽기 표 — 찾기 · 정렬', () => {
+  it('보일 글과 원래 값 둘 다에서 찾는다(대소문자 무시)', () => {
+    expect(matches(rows[0] ?? [], 'proc-b')).toBe(true)
+    expect(matches(rows[0] ?? [], '표시 B')).toBe(true)
+    expect(matches(rows[0] ?? [], '90.00')).toBe(true)
+    expect(matches(rows[0] ?? [], 'zzz')).toBe(false)
+    expect(matches(rows[0] ?? [], '   ')).toBe(true)
+  })
+
+  it('머리 누름은 오름 → 내림 → 처음 차례로 돈다', () => {
+    expect(nextSort(null, 1)).toEqual({ column: 1, dir: 'asc' })
+    expect(nextSort({ column: 1, dir: 'asc' }, 1)).toEqual({ column: 1, dir: 'desc' })
+    expect(nextSort({ column: 1, dir: 'desc' }, 1)).toBeNull()
+    expect(nextSort({ column: 1, dir: 'desc' }, 0)).toEqual({ column: 0, dir: 'asc' })
+  })
+
+  it('원래 값으로 정렬하고 빈 칸은 늘 끝에 둔다', () => {
+    expect(visibleOrder(rows, '', { column: 1, dir: 'asc' })).toEqual([2, 0, 1])
+    expect(visibleOrder(rows, '', { column: 1, dir: 'desc' })).toEqual([0, 2, 1])
+    expect(visibleOrder(rows, '', { column: 0, dir: 'asc' })).toEqual([1, 0, 2])
+    expect(visibleOrder(rows, '표시', null)).toEqual([0, 1, 2])
+    expect(visibleOrder(rows, 'proc-c', { column: 1, dir: 'asc' })).toEqual([2])
+  })
+})
+
+describe('읽기 표 — 보이는 줄 · 막대', () => {
+  it('스크롤 자리에서 보이는 줄과 위아래 여유만 고른다', () => {
+    expect(rowWindow(10_000, 0, 560, 31)).toEqual({ start: 0, end: 35 })
+    expect(rowWindow(10_000, 3100, 560, 31)).toEqual({ start: 92, end: 127 })
+    expect(rowWindow(20, 3100, 560, 31)).toEqual({ start: 20, end: 20 })
+    expect(rowWindow(0, 0, 560, 31)).toEqual({ start: 0, end: 0 })
+  })
+
+  it('막대는 끝을 넘지 않고 빈 값은 비운다', () => {
+    expect(barFill(0.55, 0, 1.1)).toBeCloseTo(0.5)
+    expect(barFill(2, 0, 1.1)).toBe(1)
+    expect(barFill(null, 0, 1.1)).toBe(0)
+    expect(barFill(Number.POSITIVE_INFINITY, 0, 1.1)).toBe(0)
+  })
+})

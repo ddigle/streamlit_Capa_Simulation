@@ -1,0 +1,84 @@
+// 앱 전체 값(결정 7 — 브라우저 · 이 탭): 연 리비전 · 고른 조회기간 · 테마 · 들어갔음 · 화면이 알린 조회 조건.
+// 리비전 · 조회기간은 첫 껍데기 상태 응답(최신 공식버전 + 리비전 프리셋)으로 세우고, 그 뒤 모든 창구
+// 요청에 싣는다 — 서버가 30초마다 공식버전을 다시 봐도 고른 리비전은 바뀌지 않는다(spike 5-4).
+import { createStore, useStore } from 'zustand'
+import type { Conditions } from '../api/types.ts'
+
+export type Theme = 'light' | 'dark'
+
+const THEME_KEY = 'capa-theme' // 지금 앱 키(theme_toggle.THEME_APP_KEY) — 값은 Light · Dark
+const ENTERED_KEY = 'capa-dev-entered' // 개발 로그인을 지난 이 브라우저 탭(sessionStorage)
+
+function readTheme(): Theme {
+  try {
+    return window.localStorage.getItem(THEME_KEY) === 'Dark' ? 'dark' : 'light'
+  } catch {
+    return 'light'
+  }
+}
+
+function readEntered(): boolean {
+  try {
+    return window.sessionStorage.getItem(ENTERED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export type AppState = {
+  revision: string | null
+  period: readonly [number, number] | null
+  theme: Theme
+  entered: boolean
+  /** 화면이 그 계산에 쓴 조회 조건 줄(조회기간 「✓ 적용 · …」 표지가 화면 계산 결과라서). */
+  screenConditions: Readonly<Record<string, Conditions>>
+  resolve: (revision: string, period: readonly [number, number]) => void
+  setTheme: (theme: Theme) => void
+  enter: () => void
+  noteConditions: (screen: string, conditions: Conditions) => void
+}
+
+export function createAppStore() {
+  return createStore<AppState>()((set, get) => ({
+    revision: null,
+    period: null,
+    theme: readTheme(),
+    entered: readEntered(),
+    screenConditions: {},
+    resolve: (revision, period) => {
+      const state = get()
+      if (state.revision === revision && state.period?.[0] === period[0] && state.period?.[1] === period[1]) return
+      set({ revision, period: [period[0], period[1]] })
+    },
+    setTheme: (theme) => {
+      try {
+        window.localStorage.setItem(THEME_KEY, theme === 'dark' ? 'Dark' : 'Light')
+      } catch {
+        // 저장소가 막혀도 이 문서의 테마는 바꾼다.
+      }
+      document.documentElement.setAttribute('data-theme', theme)
+      set({ theme })
+    },
+    enter: () => {
+      try {
+        window.sessionStorage.setItem(ENTERED_KEY, '1')
+      } catch {
+        // 막힌 저장소 — 새로고침하면 다시 묻는다.
+      }
+      set({ entered: true })
+    },
+    noteConditions: (screen, conditions) => {
+      const held = get().screenConditions[screen]
+      if (held && JSON.stringify(held) === JSON.stringify(conditions)) return
+      set({ screenConditions: { ...get().screenConditions, [screen]: conditions } })
+    },
+  }))
+}
+
+export type AppStore = ReturnType<typeof createAppStore>
+
+export const appStore = createAppStore()
+
+export function useApp<T>(pick: (state: AppState) => T): T {
+  return useStore(appStore, pick)
+}

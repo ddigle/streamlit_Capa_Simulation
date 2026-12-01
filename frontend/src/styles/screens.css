@@ -1,0 +1,215 @@
+/* 화면 본문 공용 부품 — 결과 상자 · 지표 카드 · 배지 · 읽기 표(공용 표 부품). 토큰 변수만 쓴다. */
+
+/* ---------------------------------------------------------------- 결과 상자 · 머리 · 배지 */
+.capa-result-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 16px;
+  padding: 16px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+}
+.capa-result-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-size: var(--st-heading-font-sizes-3);
+  font-weight: 700;
+}
+.capa-badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.capa-badge[data-color='red'] {
+  background: var(--st-red-background-color);
+  color: var(--st-red-text-color);
+}
+.capa-badge[data-color='orange'] {
+  background: var(--st-orange-background-color);
+  color: var(--st-orange-text-color);
+}
+.capa-empty-line {
+  margin: 0;
+  color: var(--capa-text-muted);
+  font-size: 13px;
+}
+
+/* ---------------------------------------------------------------- 지표 카드(status_metric — 왼쪽 상태색 띠) */
+.capa-metric-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.capa-metric {
+  flex: 1 1 0;
+  min-width: min-content;
+  padding: 14px 16px 12px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+}
+.capa-metric[data-tone='critical'] {
+  border-left: 4px solid var(--capa-status-shortage);
+}
+.capa-metric[data-tone='attention'] {
+  border-left: 4px solid var(--capa-status-warning);
+}
+.capa-metric-label {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.capa-metric-value {
+  margin-top: 4px;
+  font-family: var(--capa-font-family-display);
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- 읽기 표(DataTable) */
+.capa-table {
+  position: relative;
+  min-width: 0;
+}
+.capa-table-tools {
+  position: absolute;
+  top: -34px;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.capa-table:hover .capa-table-tools,
+.capa-table:focus-within .capa-table-tools,
+.capa-table-tools[data-open] {
+  opacity: 1;
+}
+.capa-tool {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--capa-text-muted);
+  cursor: pointer;
+  text-decoration: none;
+}
+.capa-tool:hover,
+.capa-tool:focus-visible {
+  background: var(--capa-nav-control-tint);
+  color: var(--capa-accent);
+  outline: none;
+}
+.capa-table-search {
+  width: 180px;
+  padding: 3px 8px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: 6px;
+  background: var(--capa-surface);
+}
+.capa-table-scroll {
+  overflow: auto;
+  border: var(--capa-bar-outline-width) solid var(--st-dataframe-border-color);
+  border-radius: var(--st-base-radius);
+}
+.capa-table table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.capa-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 35px;
+  padding: 0;
+  background: var(--st-dataframe-header-background-color);
+  border-bottom: var(--capa-bar-outline-width) solid var(--st-dataframe-border-color);
+  font-weight: 400;
+  color: var(--capa-text-muted);
+}
+.capa-th {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.capa-table th[data-align='right'] .capa-th {
+  justify-content: flex-start;
+}
+.capa-table tbody td {
+  height: 31px;
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-bottom: var(--capa-bar-outline-width) solid var(--st-dataframe-border-color);
+  border-right: var(--capa-bar-outline-width) solid var(--st-dataframe-border-color);
+  white-space: nowrap;
+}
+.capa-table tbody td:last-child {
+  border-right: 0;
+}
+.capa-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.capa-table td[data-align='right'] {
+  text-align: right;
+}
+.capa-table tbody td.capa-bar-cell {
+  padding: 0 6px;
+  text-overflow: clip;
+}
+.capa-bar-cell > * {
+  vertical-align: middle;
+}
+/* 막대와 글이 한 칸에 선다 — 칸이 좁으면 막대가 줄고 글은 그대로(지금 ProgressColumn 과 같은 뜻). */
+.capa-bar {
+  display: inline-block;
+  width: calc(100% - 62px);
+  min-width: 8px;
+  height: 5px;
+  border-radius: 3px;
+  background: transparent;
+}
+.capa-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--capa-status-shortage);
+}
+.capa-bar-cell[data-tone='warning'] .capa-bar-fill {
+  background: var(--capa-status-warning);
+}
+.capa-bar-text {
+  display: inline-block;
+  width: 56px;
+  margin-left: 4px;
+  text-align: right;
+  font-size: 12px;
+}

@@ -1,0 +1,148 @@
+// 알림 칸 — 오른쪽 아래 알림창(맨 앞에 단계 글자 — 색만으로 가르지 않음) · 머리 Alarm 패널(쌓인 줄 ·
+// 해소 표지 · 딸린 표와 CSV). 글은 서버가 지은 그대로(alerts 표지)이고 칸 글은 지금 알림 칸 글 표다.
+import { useEffect } from 'react'
+import type { AlertTable } from '../api/types.ts'
+import { TOAST_MS, useAlerts, alertsStore, type AlarmRow } from '../state/alerts.ts'
+import { Icon } from '../ui/Icon.tsx'
+import { fill } from './PageTabs.tsx'
+
+function csvOf(table: AlertTable): string {
+  const quote = (value: unknown) => {
+    const text = value === null || value === undefined ? '' : String(value)
+    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  }
+  return `﻿${[table.columns, ...table.rows].map((row) => row.map(quote).join(',')).join('\n')}\n`
+}
+
+function time(at: number): string {
+  const date = new Date(at)
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
+
+function Table(props: { table: AlertTable; texts: Record<string, string> }) {
+  const { table } = props
+  const href = `data:text/csv;charset=utf-8,${encodeURIComponent(csvOf(table))}`
+  return (
+    <details className="capa-alarm-table">
+      <summary>{fill(props.texts.table_open ?? '', { title: table.title })}</summary>
+      <div className="capa-alarm-table-scroll">
+        <table>
+          <thead>
+            <tr>
+              {table.columns.map((column) => (
+                <th key={column} scope="col">
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {table.rows.map((row, index) => (
+              <tr key={index}>
+                {row.map((cell, cellIndex) => {
+                  const column = table.columns[cellIndex] ?? ''
+                  const shown = table.shown[column]?.[String(cell)]
+                  return <td key={cellIndex}>{shown ?? (cell === null ? '' : String(cell))}</td>
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {table.csv === false ? null : (
+        <a className="capa-button" href={href} download={table.file}>
+          {props.texts.table_csv}
+        </a>
+      )}
+    </details>
+  )
+}
+
+function Row(props: { row: AlarmRow; levels: Record<string, string>; texts: Record<string, string> }) {
+  const { row } = props
+  return (
+    <li className="capa-alarm-row" data-level={row.level} data-code={row.code} data-resolved={row.resolvedAt !== null || undefined}>
+      <div className="capa-alarm-row-head">
+        <span className="capa-level" data-level={row.level}>
+          {props.levels[row.level] ?? row.level}
+        </span>
+        <span className="capa-alarm-short">{row.short}</span>
+        <span className="capa-alarm-time">{time(row.at)}</span>
+      </div>
+      <div className="capa-alarm-meta">
+        {row.page ? <span>{row.page}</span> : null}
+        {row.scopeLabel ? <span>{row.scopeLabel}</span> : null}
+        {row.kind === 'state' ? (
+          <span>
+            {row.resolvedAt === null ? props.texts.open : fill(props.texts.resolved ?? '', { time: time(row.resolvedAt) })}
+          </span>
+        ) : null}
+      </div>
+      {row.full !== row.short ? <p className="capa-alarm-full">{row.full}</p> : null}
+      {row.tables.map((table) => (
+        <Table key={table.title} table={table} texts={props.texts} />
+      ))}
+    </li>
+  )
+}
+
+export function AlertToasts(props: { levels: Record<string, string> }) {
+  const rows = useAlerts((state) => state.rows)
+  const toasts = useAlerts((state) => state.toasts)
+  useEffect(() => {
+    if (!toasts.length) return
+    const timers = toasts.map((id) => window.setTimeout(() => alertsStore.getState().dismiss(id), TOAST_MS))
+    return () => timers.forEach((timer) => window.clearTimeout(timer))
+  }, [toasts])
+  const shown = toasts.map((id) => rows.find((row) => row.id === id)).filter((row): row is AlarmRow => !!row)
+  return (
+    <div className="capa-toasts" aria-live="polite" data-testid="capa-toasts">
+      {shown.map((row) => (
+        <div key={row.id} className="capa-toast" data-level={row.level} data-code={row.code}>
+          <span className="capa-level" data-level={row.level}>
+            {props.levels[row.level] ?? row.level}
+          </span>
+          <span className="capa-toast-text">{row.short}</span>
+          <button type="button" className="capa-toast-close" aria-label="닫기" onClick={() => alertsStore.getState().dismiss(row.id)}>
+            <Icon name="close" />
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function AlarmPanel(props: {
+  open: boolean
+  onClose: () => void
+  levels: Record<string, string>
+  texts: Record<string, string>
+}) {
+  const rows = useAlerts((state) => state.rows)
+  const hasUnread = rows.some((row) => !row.read)
+  useEffect(() => {
+    if (props.open && hasUnread) alertsStore.getState().readAll()
+  }, [props.open, hasUnread])
+  if (!props.open) return null
+  const unread = rows.filter((row) => !row.read).length
+  return (
+    <aside className="capa-alarm-panel" aria-label={props.texts.alarm_title} data-testid="capa-alarm-panel">
+      <header className="capa-alarm-head">
+        <strong>{props.texts.panel}</strong>
+        <span>{fill(props.texts.summary ?? '', { unread, total: rows.length })}</span>
+        <button type="button" className="capa-button" onClick={props.onClose}>
+          {props.texts.close}
+        </button>
+      </header>
+      {rows.length ? (
+        <ol className="capa-alarm-list">
+          {[...rows].reverse().map((row) => (
+            <Row key={row.id} row={row} levels={props.levels} texts={props.texts} />
+          ))}
+        </ol>
+      ) : (
+        <p className="capa-alarm-empty">{props.texts.none}</p>
+      )}
+    </aside>
+  )
+}

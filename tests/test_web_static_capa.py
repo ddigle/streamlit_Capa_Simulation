@@ -17,6 +17,7 @@ import ast
 import csv
 import io
 import json
+import re
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -117,6 +118,10 @@ def test_screen_texts_and_headings_match_the_page_file() -> None:
     for name, label, _kind in static_capa_view.WARNING_COLUMNS:
         if name != label:
             assert f'"{label}"' in source
+    for name, _label, _kind in static_capa_view.BASE_COLUMNS + static_capa_view.WARNING_COLUMNS:
+        width = static_capa_view.COLUMN_WIDTHS.get(name, "small")
+        pattern = rf'"{name}": [\w.]+\((?:[^()]|\([^()]*\))*?width="{width}"'
+        assert re.search(pattern, source), (name, width)
     assert f'condition_card("{static_capa_view.THRESHOLD_CARD_LABEL}"' in source
     assert f'icon=":material/{static_capa_view.THRESHOLD_CARD_ICON}:"' in source
     assert f'empty_message="{static_capa_view.EMPTY_DEMAND_MESSAGE}"' in source

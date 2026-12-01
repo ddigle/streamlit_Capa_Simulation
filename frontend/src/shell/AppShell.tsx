@@ -1,14 +1,33 @@
-// 바깥 틀 — 머리 띠 · 사이드바 · 탭 줄은 한 번만 서고, 본문에는 열린 탭마다 ScreenHost 하나를 둔다(지금 탭만 보임).
-// 주소는 지금 앱 주소 그대로: 탭을 고르면 pushState, 뒤로 · 앞으로는 그 주소의 탭을 다시 고른다(상한 거름 뒤).
-import { useCallback, useEffect, useState } from 'react'
+// 바깥 틀 — 개발 로그인을 지나면 머리 띠 · 사이드바 · 탭 줄이 한 번 서고, 본문에는 열린 탭마다 ScreenHost
+// 하나를 둔다(지금 탭만 보임 — 떠난 탭은 살려 둠). 주소는 지금 앱 주소 그대로: 탭을 고르면 pushState,
+// 뒤로 · 앞으로는 그 주소의 탭을 다시 고른다(상한 거름 뒤). 껍데기 목록 · 상태 · 화면 값은 서버 창구에서 받는다.
+import { useQueryClient } from '@tanstack/react-query'
+import { lazy, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useMe } from '../api/client.ts'
-import { cleanSearch, HOME_SCREEN, parseLocation, screenOf, type Route } from '../router/router.ts'
+import { useManifest, useShellStatus } from '../api/queries.ts'
+import type { AlertNote, Manifest } from '../api/types.ts'
 import type { ScreenId } from '../router/links.gen.ts'
+import { cleanSearch, HOME_SCREEN, parseLocation, screenOf, type Route } from '../router/router.ts'
+import { alertsStore, useAlerts } from '../state/alerts.ts'
+import { appStore, useApp } from '../state/app.ts'
 import { createShellStore, useShell, type ShellStore, type TabKey } from '../state/shell.ts'
+import { SHELL_TEXT } from '../text/shell.ts'
+import { AlarmPanel, AlertToasts } from './AlertCenter.tsx'
+import { GuideDialog } from './GuideDialog.tsx'
 import { HeaderBand } from './HeaderBand.tsx'
-import { PageTabs } from './PageTabs.tsx'
+import { LoginGate } from './LoginGate.tsx'
+import { fill, PageTabs } from './PageTabs.tsx'
+import { Placeholder } from './Placeholder.tsx'
 import { ScreenHost } from './ScreenHost.tsx'
 import { Sidebar } from './Sidebar.tsx'
+import { CardSlotContext, useCardSlot } from './slots.tsx'
+
+// 옮긴 화면(화면 하나 = 폴더 하나 · 늦게 받음). 나머지는 자리 상자다.
+const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
+  static_capa: lazy(() => import('../screens/static_capa/index.tsx')),
+}
+const LIMIT_MS = 6000
+const NARROW = '(max-width: 767.98px)'
 
 function tabOf(route: Route): TabKey {
   if (route.kind === 'screen') return route.screen
@@ -24,20 +43,55 @@ function pathOf(key: TabKey): string {
   return isScreen(key) ? screenOf(key).path : `/${key}`
 }
 
-function labelOf(key: TabKey): string {
-  return isScreen(key) ? screenOf(key).title : key
-}
-
 function firstTab(): TabKey {
   return tabOf(parseLocation(window.location.pathname, window.location.search))
 }
 
-export function AppShell(props: { store?: ShellStore }) {
-  const [store] = useState(() => props.store ?? createShellStore(firstTab()))
+function Body(props: { manifest: Manifest; tabKey: string }): ReactNode {
+  const decl = props.manifest.screens.find((screen) => screen.id === props.tabKey)
+  const Screen = SCREENS[props.tabKey]
+  if (Screen) return <Screen />
+  return <Placeholder screen={props.tabKey} title={decl?.title ?? props.tabKey} icon={decl?.icon ?? null} />
+}
+
+function Shell(props: { manifest: Manifest; store: ShellStore }) {
+  const { manifest, store } = props
+  const queryClient = useQueryClient()
   const tabs = useShell(store, (state) => state.tabs)
   const pinned = useShell(store, (state) => state.pinned)
   const active = useShell(store, (state) => state.active)
-  const me = useMe()
+  const refused = useShell(store, (state) => state.refused)
+  const revision = useApp((state) => state.revision)
+  const period = useApp((state) => state.period)
+  const theme = useApp((state) => state.theme)
+  const screenConditions = useApp((state) => state.screenConditions)
+  const status = useShellStatus({ revision, period })
+  const unread = useAlerts((state) => state.rows.filter((row) => !row.read).length)
+  const [alarmOpen, setAlarmOpen] = useState(false)
+  const [guide, setGuide] = useState<string | null>(null)
+  const [cardSlot, setCardSlot] = useCardSlot()
+  // 사이드바 — auto 는 넓은 창 펼침 · 좁은 창 접힘(CSS 가 가른다). 좁은 창에서 화면을 고르면 서랍을 닫는다.
+  const [sidebar, setSidebar] = useState<'auto' | 'open' | 'closed'>('auto')
+
+  // 첫 상태 응답(최신 공식버전 + 리비전 프리셋)으로 이 탭의 리비전 · 조회기간을 세운다. 같은 답을 새 키에도
+  // 심어 두어 다시 묻지 않는다.
+  useEffect(() => {
+    const data = status.data
+    if (!data || revision !== null || !data.meta.revision || !data.meta.period) return
+    queryClient.setQueryData(['shell', 'status', data.meta.revision, data.meta.period], data)
+    appStore.getState().resolve(data.meta.revision, data.meta.period)
+  }, [status.data, revision, queryClient])
+
+  useEffect(() => {
+    const notes = (status.data?.blocks['shell/alerts'] as { items: AlertNote[] } | undefined)?.items ?? []
+    alertsStore.getState().ingest(notes, { title: '', href: '' })
+  }, [status.data])
+
+  useEffect(() => {
+    if (!refused) return
+    const timer = window.setTimeout(() => store.getState().clearRefused(), LIMIT_MS)
+    return () => window.clearTimeout(timer)
+  }, [refused, store])
 
   useEffect(() => {
     const { pathname, search, hash } = window.location
@@ -57,6 +111,7 @@ export function AppShell(props: { store?: ShellStore }) {
       const before = store.getState().active
       if (!store.getState().open(key)) return
       if (key !== before) window.history.pushState(null, '', pathOf(key))
+      if (window.matchMedia(NARROW).matches) setSidebar('auto')
     },
     [store],
   )
@@ -71,21 +126,95 @@ export function AppShell(props: { store?: ShellStore }) {
     [store],
   )
 
-  const views = tabs.map((key) => ({ key, label: labelOf(key), pinned: pinned.includes(key) }))
+  const byId = new Map(manifest.screens.map((screen) => [screen.id, screen]))
+  const decl = byId.get(active)
+  const reads = decl ? decl.reads_scenario || decl.reads_period : false
+  const own = screenConditions[active]
+  const base = status.data?.conditions
+  const conditions = own ?? (base && decl
+    ? { ...base, rows: base.rows.filter((row) => (row.slug === 'scenario' ? decl.reads_scenario : decl.reads_period)) }
+    : undefined)
+  const views = tabs.map((key) => ({
+    key,
+    label: byId.get(key)?.title ?? key,
+    // HOME 은 사이드바에는 아이콘이 없고 탭에는 집 아이콘이 선다(지금 탭 줄).
+    icon: byId.get(key)?.icon ?? (key === manifest.home ? 'home' : null),
+    pinned: pinned.includes(key),
+    implementing: byId.get(key)?.implementing ?? false,
+  }))
+  const alarmTexts = manifest.texts.alarm
+
   return (
-    <div className="capa-shell" data-testid="capa-shell" data-grade={me.data?.grade}>
-      <Sidebar active={active} onGo={go} />
-      <div className="capa-shell-main">
-        <HeaderBand />
-        <PageTabs tabs={views} active={active} onGo={go} onClose={close} />
-        <main className="capa-shell-body">
-          {views.map((view) => (
-            <ScreenHost key={view.key} tabKey={view.key} label={view.label} active={view.key === active}>
-              {null}
-            </ScreenHost>
-          ))}
-        </main>
-      </div>
+    <div className="capa-shell" data-testid="capa-shell" data-sidebar={sidebar === 'auto' ? undefined : sidebar}>
+      <CardSlotContext.Provider value={cardSlot}>
+        <Sidebar
+          manifest={manifest}
+          active={active}
+          conditions={conditions}
+          showConditions={reads || (decl?.has_condition_cards ?? false)}
+          credits={status.data?.credits}
+          onGo={go}
+          setCardSlot={setCardSlot}
+          onCollapse={() => setSidebar(window.matchMedia(NARROW).matches ? 'auto' : 'closed')}
+        />
+        <div className="capa-shell-main">
+          <HeaderBand
+            lines={status.data?.header}
+            alarm={{
+              label: alarmTexts.alarm ?? 'Alarm',
+              aria: fill(alarmTexts.alarm_aria ?? '', { n: unread }),
+              unread,
+            }}
+            theme={theme}
+            guide={!active.startsWith('mod-')}
+            onGuide={() => setGuide(active)}
+            onAlarm={() => setAlarmOpen((open) => !open)}
+            onTheme={() => appStore.getState().setTheme(theme === 'dark' ? 'light' : 'dark')}
+            onSidebar={() => setSidebar('open')}
+          />
+          <PageTabs
+            tabs={views}
+            active={active}
+            texts={manifest.texts.tabs}
+            limit={refused ? { label: byId.get(refused)?.title ?? refused, max: manifest.max_tabs } : null}
+            onGo={go}
+            onClose={close}
+            onPin={(key) => store.getState().togglePin(key)}
+            onMove={(key, index) => store.getState().move(key, index)}
+          />
+          <main className="capa-shell-body">
+            {status.isError ? (
+              <div className="capa-data-error" role="alert">
+                {SHELL_TEXT.failed}
+              </div>
+            ) : null}
+            {views.map((view) => (
+              <ScreenHost key={view.key} tabKey={view.key} label={view.label} active={view.key === active}>
+                <Body manifest={manifest} tabKey={view.key} />
+              </ScreenHost>
+            ))}
+          </main>
+        </div>
+        <AlarmPanel open={alarmOpen} onClose={() => setAlarmOpen(false)} levels={manifest.texts.levels} texts={alarmTexts} />
+        <AlertToasts levels={manifest.texts.levels} />
+        <GuideDialog screen={guide} onClose={() => setGuide(null)} />
+      </CardSlotContext.Provider>
     </div>
   )
+}
+
+export function AppShell(props: { store?: ShellStore }) {
+  const [store] = useState(() => props.store ?? createShellStore(firstTab()))
+  const me = useMe()
+  const entered = useApp((state) => state.entered)
+  const manifest = useManifest()
+  if (!entered) return <LoginGate me={me.data} onEnter={() => appStore.getState().enter()} />
+  if (!manifest.data) {
+    return (
+      <output className="capa-boot" data-grade={me.data?.grade}>
+        {manifest.isError ? SHELL_TEXT.failed : SHELL_TEXT.loading}
+      </output>
+    )
+  }
+  return <Shell manifest={manifest.data} store={store} />
 }

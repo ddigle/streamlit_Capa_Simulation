@@ -16,3 +16,12 @@
   font-display: swap;
   unicode-range: U+20-7E;
 }
+/* 아이콘 글꼴 — 지금 앱(Streamlit 1.63 꾸러미)이 싣는 Material Symbols Rounded 와 같은 파일(Google,
+   Apache License 2.0 — 고지는 assets/fonts/MaterialSymbols-LICENSE.txt). 쓰는 아이콘만 고르는 일은 나중 몫. */
+@font-face {
+  font-family: 'Material Symbols Rounded';
+  src: url('../assets/fonts/material-symbols-rounded.woff2') format('woff2');
+  font-weight: 100 700;
+  font-style: normal;
+  font-display: block;
+}

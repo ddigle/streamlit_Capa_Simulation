@@ -1,5 +1,6 @@
 // 바깥 틀 전역 상태 — 열린 화면 탭 · 고정 · 지금 탭. 지금 앱 규칙 그대로(page_tabs_state.py):
 // HOME 은 고정으로 시작 · 고정 탭은 왼쪽에 모이고 닫기가 없음 · 마지막 탭은 닫지 않음 · 상한 10 은 옮기기 전에 막는다.
+// 고정하지 않은 탭만 끌어서(키보드 Ctrl+Shift+←/→) 차례를 바꾸고, 고정 묶음 앞으로 가지 못한다.
 // 탭 목록은 메모리에만 둔다 — 새로고침하면 HOME 과 주소의 화면만 남는다(받은 답 2026-10-24 · 10-26).
 import { createStore, useStore } from 'zustand'
 import { HOME_SCREEN } from '../router/router.ts'
@@ -13,15 +14,32 @@ export type ShellState = {
   tabs: readonly TabKey[]
   pinned: readonly TabKey[]
   active: TabKey
-  /** 열거나 고른다. 상한에 걸려 못 열면 거짓(아무것도 바꾸지 않음). */
+  /** 상한에 걸려 열지 못한 화면(탭 줄이 알림 한 줄을 띄운다). */
+  refused: TabKey | null
+  /** 열거나 고른다. 상한에 걸려 못 열면 거짓(목록은 그대로 두고 refused 만 적음). */
   open: (key: TabKey) => boolean
   /** 닫는다. 고정 탭 · 마지막 탭은 닫지 않는다. 지금 탭을 닫으면 이웃 탭이 지금 탭이 된다. */
   close: (key: TabKey) => void
   togglePin: (key: TabKey) => void
+  /** 고정하지 않은 탭을 보이는 차례 `index`(0부터)로 옮긴다 — 고정 묶음 안으로는 못 간다. */
+  move: (key: TabKey, index: number) => number | null
+  clearRefused: () => void
 }
 
-function arranged(tabs: readonly TabKey[], pinned: readonly TabKey[]): TabKey[] {
+export function arranged(tabs: readonly TabKey[], pinned: readonly TabKey[]): TabKey[] {
   return [...tabs.filter((key) => pinned.includes(key)), ...tabs.filter((key) => !pinned.includes(key))]
+}
+
+/** 옮길 수 있는 차례로 끼운 자리(고정 묶음 뒤 ~ 끝). 고정 탭 · 없는 탭이면 null. */
+export function movedIndex(
+  tabs: readonly TabKey[],
+  pinned: readonly TabKey[],
+  key: TabKey,
+  index: number,
+): number | null {
+  if (pinned.includes(key) || !tabs.includes(key)) return null
+  const first = tabs.filter((item) => pinned.includes(item)).length
+  return Math.min(Math.max(index, first), tabs.length - 1)
 }
 
 export function createShellStore(first: TabKey) {
@@ -30,14 +48,18 @@ export function createShellStore(first: TabKey) {
     tabs: startTabs,
     pinned: [HOME_SCREEN],
     active: first,
+    refused: null,
     open: (key) => {
       const state = get()
       if (state.tabs.includes(key)) {
         if (state.active !== key) set({ active: key })
         return true
       }
-      if (state.tabs.length >= MAX_TABS) return false
-      set({ tabs: [...state.tabs, key], active: key })
+      if (state.tabs.length >= MAX_TABS) {
+        set({ refused: key })
+        return false
+      }
+      set({ tabs: [...state.tabs, key], active: key, refused: null })
       return true
     },
     close: (key) => {
@@ -56,6 +78,16 @@ export function createShellStore(first: TabKey) {
         : [...state.pinned, key]
       set({ pinned, tabs: arranged(state.tabs, pinned) })
     },
+    move: (key, index) => {
+      const state = get()
+      const target = movedIndex(state.tabs, state.pinned, key, index)
+      if (target === null) return null
+      const rest = state.tabs.filter((item) => item !== key)
+      const tabs = [...rest.slice(0, target), key, ...rest.slice(target)]
+      if (tabs.join('\u0000') !== state.tabs.join('\u0000')) set({ tabs })
+      return target
+    },
+    clearRefused: () => set({ refused: null }),
   }))
 }
 

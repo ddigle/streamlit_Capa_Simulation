@@ -1,0 +1,106 @@
+// Static Capa — 지금 앱 app_pages/static_capa.py 와 같은 두 결과 상자(경고 기준 미달 · 확보 기준 추가 확보):
+// 머리(아이콘 · 글 · 배지) · 지표 · 부족 표(공용 읽기 표 — 정렬 · 찾기 · CSV) · 빈 상자 평문 한 줄. 사이드바에
+// 「판정 기준」 카드를 꽂고, 조회기간 「✓ 적용」 표지와 ST-01 상태 알림을 껍데기에 알린다. 그리는 값은 모두
+// 서버 덩이(지문 등록표 id) 그대로다(결정 4) — 화면은 수 · 글을 짓지 않는다.
+import { useEffect } from 'react'
+import { staticCapaCsvHref, useStaticCapa, type Source, type ViewData } from '../../api/queries.ts'
+import type { AlertNote, Conditions, Metric, TableBlock } from '../../api/types.ts'
+import { SidebarCard } from '../../shell/slots.tsx'
+import { alertsStore } from '../../state/alerts.ts'
+import { appStore, useApp } from '../../state/app.ts'
+import { SHELL_TEXT } from '../../text/shell.ts'
+import { DataTable } from '../../ui/DataTable.tsx'
+import { Icon } from '../../ui/Icon.tsx'
+
+const SCREEN = 'static_capa'
+const TITLE = 'Static Capa'
+const SECTIONS = ['warning', 'secure'] as const
+
+type Heading = { icon: string; text: string; badge: { text: string; color: string } }
+
+function block<T>(data: ViewData, name: string): T | undefined {
+  return data.blocks[`${SCREEN}/${name}`] as T | undefined
+}
+
+function MetricCard(props: { metric: Metric; name: string }) {
+  return (
+    <div className="capa-metric" data-tone={props.metric.tone} data-key={props.name}>
+      <div className="capa-metric-label">{props.metric.label}</div>
+      <div className="capa-metric-value">{props.metric.value}</div>
+    </div>
+  )
+}
+
+function ResultBox(props: { data: ViewData; section: (typeof SECTIONS)[number]; source: Source }) {
+  const { data, section } = props
+  const heading = block<Heading>(data, `${section}.heading`)
+  const metrics = block<{ items: Metric[] }>(data, `${section}.metrics`)?.items ?? []
+  const table = block<TableBlock>(data, `${section}.table`)
+  const empty = block<{ items: string[] }>(data, `${section}.empty`)?.items[0]
+  return (
+    <section className="capa-result-box" data-key={`static_capa_${section}`} aria-labelledby={`static_capa_${section}_heading`}>
+      {heading ? (
+        <h4 className="capa-result-heading" id={`static_capa_${section}_heading`}>
+          <Icon name={heading.icon} />
+          <span>{heading.text}</span>
+          <span className="capa-badge" data-color={heading.badge.color}>
+            {heading.badge.text}
+          </span>
+        </h4>
+      ) : null}
+      <div className="capa-metric-row" data-key={`static_capa_${section}_metrics`}>
+        {metrics.map((metric) => (
+          <MetricCard key={metric.label} metric={metric} name={`static_capa_${section}_${metric.label}`} />
+        ))}
+      </div>
+      {table ? (
+        <DataTable
+          screen={SCREEN}
+          name={`${section}_shortfalls`}
+          table={table}
+          csvHref={staticCapaCsvHref(props.source, section)}
+          label={heading?.text ?? section}
+        />
+      ) : null}
+      {empty ? <p className="capa-empty-line">{empty}</p> : null}
+    </section>
+  )
+}
+
+export default function StaticCapa() {
+  const revision = useApp((state) => state.revision)
+  const period = useApp((state) => state.period)
+  const source: Source = { revision, period }
+  const view = useStaticCapa(source, revision !== null)
+  const data = view.data
+
+  // 화면이 계산에 쓴 조회 조건 줄(「✓ 적용 · …」)과 상태 알림을 껍데기에 알린다. 숨었다 다시 보이면
+  // 같은 값을 다시 알리지만 껍데기가 같은 값 · 같은 지문은 걸러 알림창이 다시 뜨지 않는다.
+  useEffect(() => {
+    if (!data) return
+    const conditions = block<Conditions>(data, 'conditions')
+    if (conditions) appStore.getState().noteConditions(SCREEN, conditions)
+    const notes = block<{ items: AlertNote[] }>(data, 'alerts')?.items ?? []
+    alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
+  }, [data])
+
+  const card = data ? block<{ items: string[]; icon: string }>(data, 'card.threshold') : undefined
+  const error = data ? block<{ code: string; message: string }>(data, 'error') : undefined
+  return (
+    <div className="capa-static-capa" data-testid="static-capa">
+      <h1 className="capa-sr-only">{block<{ items: string[] }>(data ?? { blocks: {}, meta: {} as ViewData['meta'] }, 'title')?.items[0] ?? TITLE}</h1>
+      {card ? (
+        <SidebarCard screen={SCREEN} name="threshold" label={card.items[0] ?? ''} icon={card.icon}>
+          <p className="capa-caption">{card.items[1]}</p>
+        </SidebarCard>
+      ) : null}
+      {view.isError ? <div className="capa-data-error" role="alert">{SHELL_TEXT.failed}</div> : null}
+      {error ? (
+        <div className="capa-data-error" role="alert" data-code={error.code}>
+          {error.message}
+        </div>
+      ) : null}
+      {data && !error ? SECTIONS.map((section) => <ResultBox key={section} data={data} section={section} source={source} />) : null}
+    </div>
+  )
+}

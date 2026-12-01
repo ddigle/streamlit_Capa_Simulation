@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import './tokens/gen/tokens.css'
 import './styles/fonts.css'
 import './styles/shell.css'
+import './styles/screens.css'
 import { AppShell } from './shell/AppShell.tsx'
 
 const queryClient = new QueryClient({

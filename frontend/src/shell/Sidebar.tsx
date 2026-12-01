@@ -1,22 +1,192 @@
-// 사이드바 자리 — HOME 과 화면 목록. 묶음 상자 · 조회 조건 패널은 화면 선언 창구가 붙을 때 채운다.
-import { SCREENS } from '../router/links.gen.ts'
-import { HOME_SCREEN } from '../router/router.ts'
+// 사이드바 — 앱 이름 · HOME · 그룹 상자(지금 화면이 든 그룹만 펴고 같은 화면 안에서는 사용자가 여닫은
+// 대로) · 「조회 조건」 구역(조건 패널 + 화면 카드 칸) · Support 상자 · 앱 정보 카드. 차례 · 라벨은 서버
+// 껍데기 목록(navigation · app.py 선언에서 뽑음)을 그대로 그린다.
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { Conditions, Manifest, ScreenDecl } from '../api/types.ts'
+import { SHELL_TEXT } from '../text/shell.ts'
+import { Icon } from '../ui/Icon.tsx'
 
-export function Sidebar(props: { active: string; onGo: (key: string) => void }) {
+function NavLink(props: {
+  screen: ScreenDecl
+  label?: string
+  active: boolean
+  onGo: (key: string) => void
+  className?: string
+}) {
+  return (
+    <a
+      href={props.screen.path}
+      className={props.className ?? 'capa-nav-link'}
+      data-nav={props.screen.id}
+      aria-current={props.active ? 'page' : undefined}
+      onClick={(event) => {
+        event.preventDefault()
+        props.onGo(props.screen.id)
+      }}
+    >
+      <Icon name={props.screen.icon} />
+      <span>{props.label ?? props.screen.title}</span>
+    </a>
+  )
+}
+
+function Box(props: {
+  slug: string
+  title: string
+  icon: string | null
+  open: boolean
+  onToggle: () => void
+  children: ReactNode
+}) {
+  return (
+    <section className="capa-nav-box" data-key={`${props.slug}_box`} data-open={props.open || undefined}>
+      <button type="button" className="capa-nav-box-head" aria-expanded={props.open} onClick={props.onToggle}>
+        <Icon name={props.icon} />
+        <span>{props.title}</span>
+        <Icon name={props.open ? 'expand_less' : 'expand_more'} className="capa-nav-chevron" />
+      </button>
+      {props.open ? <div className="capa-nav-box-body">{props.children}</div> : null}
+    </section>
+  )
+}
+
+export function ConditionPanel(props: { conditions: Conditions | undefined }) {
+  const rows = props.conditions?.rows ?? []
+  if (!rows.length) return null
+  return (
+    <div className="capa-conditions" data-key="sidebar_conditions_box">
+      {rows.map((row) => (
+        <div key={row.slug} className="capa-condition" data-slug={row.slug}>
+          <div className="capa-condition-name">
+            <span>{row.name}</span>
+            {row.status ? (
+              <span className="capa-condition-status" data-color={row.status.color} data-icon={row.status.icon}>
+                <Icon name={row.status.icon} />
+                {row.status.text}
+              </span>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            className="capa-condition-field"
+            data-key={`sidebar_${row.slug}_field`}
+            data-pending={row.pending || undefined}
+            title={row.value}
+          >
+            <Icon name={row.icon} />
+            <span className="capa-condition-value">{row.value}</span>
+            <Icon name="unfold_more" className="capa-condition-chevron" />
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function Sidebar(props: {
+  manifest: Manifest
+  active: string
+  conditions: Conditions | undefined
+  showConditions: boolean
+  credits: string[] | undefined
+  onGo: (key: string) => void
+  setCardSlot: (element: HTMLElement | null) => void
+  onCollapse: () => void
+}) {
+  const { manifest, active, onGo, credits, setCardSlot, conditions, showConditions, onCollapse } = props
+  const byId = new Map(manifest.screens.map((screen) => [screen.id, screen]))
+  const [open, setOpen] = useState<Record<string, boolean>>({})
+  const lastActive = useRef<string | null>(null)
+
+  // 화면이 바뀐 때만 「지금 화면이 든 그룹만 편다」 로 되돌린다 — 같은 화면 안에서 여닫은 것은 둔다.
+  // Support 는 그 안 화면으로 들어온 때만 편다(떠날 때 억지로 접지 않는다 — app.py 와 같은 규칙).
+  useEffect(() => {
+    if (lastActive.current === active) return
+    lastActive.current = active
+    setOpen((before) => {
+      const next: Record<string, boolean> = { ...before }
+      for (const group of manifest.groups) {
+        if (group.subpages.length) next[group.slug] = group.main === active || group.subpages.includes(active)
+      }
+      if (manifest.support.pages.includes(active)) next.support = true
+      return next
+    })
+  }, [active, manifest])
+
+  const toggle = (slug: string) => setOpen((before) => ({ ...before, [slug]: !before[slug] }))
+  const home = byId.get(manifest.home)
+
   return (
     <nav className="capa-sidebar" data-testid="capa-shell-sidebar" aria-label="화면">
-      {SCREENS.map((screen) => (
-        <button
-          key={screen.id}
-          type="button"
-          className={screen.id === HOME_SCREEN ? 'capa-nav-home' : 'capa-nav-item'}
-          data-nav={screen.id}
-          aria-current={props.active === screen.id ? 'page' : undefined}
-          onClick={() => props.onGo(screen.id)}
-        >
-          {screen.title}
+      <div className="capa-brand capa-sidebar-brand">
+        <img src="/app/static/icons/capa_mark.svg" alt="" width={30} height={30} />
+        <div>
+          <div className="capa-brand-name">{SHELL_TEXT.appName}</div>
+          <div className="capa-brand-sub">{SHELL_TEXT.appSub}</div>
+        </div>
+        <button type="button" className="capa-sidebar-toggle" data-key="sidebar_collapse" aria-label="사이드바 접기" onClick={onCollapse}>
+          <Icon name="keyboard_double_arrow_left" />
         </button>
-      ))}
+      </div>
+      {home ? (
+        <NavLink screen={home} active={active === home.id} onGo={onGo} className="capa-nav-home" />
+      ) : null}
+      {manifest.groups.map((group) => {
+        const main = byId.get(group.main)
+        if (!main) return null
+        if (!group.subpages.length) {
+          return (
+            <section key={group.slug} className="capa-nav-box capa-nav-single" data-key={`${group.slug}_box`}>
+              <NavLink screen={main} active={active === main.id} onGo={onGo} className="capa-nav-box-head" />
+            </section>
+          )
+        }
+        return (
+          <Box
+            key={group.slug}
+            slug={group.slug}
+            title={main.title}
+            icon={main.icon}
+            open={open[group.slug] ?? false}
+            onToggle={() => toggle(group.slug)}
+          >
+            <NavLink screen={main} label={manifest.group_main_label} active={active === main.id} onGo={onGo} />
+            {group.subpages.map((name) => {
+              const screen = byId.get(name)
+              return screen ? <NavLink key={name} screen={screen} active={active === name} onGo={onGo} /> : null
+            })}
+          </Box>
+        )
+      })}
+      <div className="capa-sidebar-conditions" data-shown={showConditions || undefined}>
+        {showConditions ? (
+          <div className="capa-section-title" data-key="sidebar_section_conditions">
+            <span>{manifest.conditions_section.title}</span>
+            <span className="capa-section-hint">{manifest.conditions_section.hint}</span>
+          </div>
+        ) : null}
+        {showConditions ? <ConditionPanel conditions={conditions} /> : null}
+        <div className="capa-sidebar-cards" ref={setCardSlot} />
+      </div>
+      <div className="capa-sidebar-bottom">
+        <Box
+          slug="sidebar_admin"
+          title={manifest.support.label}
+          icon={manifest.support.icon}
+          open={open.support ?? false}
+          onToggle={() => toggle('support')}
+        >
+          {manifest.support.pages.map((name) => {
+            const screen = byId.get(name)
+            return screen ? <NavLink key={name} screen={screen} active={active === name} onGo={onGo} /> : null
+          })}
+        </Box>
+        <footer className="capa-credits" data-key="sidebar_app_credits">
+          {(credits ?? []).map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+        </footer>
+      </div>
     </nav>
   )
 }

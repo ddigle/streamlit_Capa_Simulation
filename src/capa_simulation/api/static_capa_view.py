@@ -57,6 +57,9 @@ BASE_COLUMNS: Final[tuple[tuple[str, str, CellKind], ...]] = (
     ("가용대수", "가용대수", "fixed1"),
     ("소요대수", "소요대수", "fixed1"),
 )
+# 칸 폭 — 화면 파일 칸 설정의 `width`(공정만 large, 나머지 small). 새 화면은 Streamlit 표처럼
+# 이 폭 비를 기준으로 표 폭을 채운다.
+COLUMN_WIDTHS: Final[Mapping[str, Literal["small", "medium", "large"]]] = {"공정": "large"}
 WARNING_COLUMNS: Final[tuple[tuple[str, str, CellKind], ...]] = (
     ("경고기준 필요대수", "경고까지 필요", "integer"),
     ("확보기준 추가대수", "확보까지 추가", "integer"),
@@ -147,6 +150,7 @@ def shortfall_table(
                 "label": label,
                 "kind": kind,
                 "align": "left" if kind in ("text", "process") else "right",
+                "width": COLUMN_WIDTHS.get(name, "small"),
             }
             for name, label, kind in spec
         ],

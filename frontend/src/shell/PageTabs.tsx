@@ -1,43 +1,111 @@
-// 화면 탭 줄 — 머리 띠 아래 고정. 고정 탭은 닫기가 없다. 탭을 옮길 때는 묻지 않는다(살려 두어 잃을 것이 없다 — UI-STA-02).
-export type TabView = { key: string; label: string; pinned: boolean }
+// 화면 탭 줄 — 머리 띠 아래. 탭마다 화면 아이콘 · 이름 · 고정 단추 · 닫기(고정 탭은 없음). 고정하지 않은
+// 탭은 끌거나 Ctrl+Shift+←/→ 로 차례를 바꾼다. 탭을 옮길 때는 묻지 않는다(살려 두어 잃을 것이 없다 —
+// UI-STA-02). 상한(10)에 걸린 화면은 열지 않고 줄 끝에 한 줄을 띄운다. 글은 지금 탭 줄 글 표(page_tabs.TEXT).
+import { useState } from 'react'
+import { Icon } from '../ui/Icon.tsx'
+
+export type TabView = { key: string; label: string; icon: string | null; pinned: boolean; implementing: boolean }
+
+export type TabTexts = Record<'nav' | 'close' | 'pin' | 'limit' | 'moved' | 'wip', string>
+
+export function fill(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (_whole, name: string) => String(values[name] ?? ''))
+}
 
 export function PageTabs(props: {
   tabs: readonly TabView[]
   active: string
+  texts: TabTexts
+  limit: { label: string; max: number } | null
   onGo: (key: string) => void
   onClose: (key: string) => void
+  onPin: (key: string) => void
+  onMove: (key: string, index: number) => number | null
 }) {
+  const [dragging, setDragging] = useState<string | null>(null)
+  const [announce, setAnnounce] = useState('')
+
+  const moved = (label: string, target: number | null) => {
+    if (target !== null) setAnnounce(fill(props.texts.moved, { label, index: target + 1 }))
+  }
+
   return (
-    <div className="capa-page-tabs" role="tablist" data-testid="capa-shell-tabs">
-      {props.tabs.map((tab) => (
-        <div
-          key={tab.key}
-          className="capa-page-tab"
-          data-tab={tab.key}
-          data-pinned={tab.pinned || undefined}
-          data-active={props.active === tab.key || undefined}
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={props.active === tab.key}
-            className="capa-page-tab-label"
-            onClick={() => props.onGo(tab.key)}
+    <div className="capa-page-tabs" data-testid="capa-shell-tabs">
+      <div role="tablist" aria-label={props.texts.nav} className="capa-page-tab-list">
+        {props.tabs.map((tab, index) => (
+          <div
+            key={tab.key}
+            className="capa-page-tab"
+            data-tab={tab.key}
+            data-pinned={tab.pinned || undefined}
+            data-active={props.active === tab.key || undefined}
+            data-dragging={dragging === tab.key || undefined}
+            draggable={!tab.pinned}
+            onDragStart={(event) => {
+              setDragging(tab.key)
+              event.dataTransfer.effectAllowed = 'move'
+              event.dataTransfer.setData('text/plain', tab.key)
+            }}
+            onDragEnd={() => setDragging(null)}
+            onDragOver={(event) => {
+              if (dragging && dragging !== tab.key) event.preventDefault()
+            }}
+            onDrop={(event) => {
+              event.preventDefault()
+              if (dragging) {
+                const label = props.tabs.find((item) => item.key === dragging)?.label ?? ''
+                moved(label, props.onMove(dragging, index))
+              }
+              setDragging(null)
+            }}
           >
-            {tab.label}
-          </button>
-          {tab.pinned ? null : (
             <button
               type="button"
-              className="capa-page-tab-close"
-              aria-label={`${tab.label} 닫기`}
-              onClick={() => props.onClose(tab.key)}
+              role="tab"
+              aria-selected={props.active === tab.key}
+              className="capa-page-tab-label"
+              onClick={() => props.onGo(tab.key)}
+              onKeyDown={(event) => {
+                if (!event.ctrlKey || !event.shiftKey || tab.pinned) return
+                if (event.code !== 'ArrowLeft' && event.code !== 'ArrowRight') return
+                event.preventDefault()
+                moved(tab.label, props.onMove(tab.key, index + (event.code === 'ArrowLeft' ? -1 : 1)))
+              }}
             >
-              ×
+              <Icon name={tab.icon} />
+              <span>{tab.label}</span>
+              {tab.implementing ? <span className="capa-wip">{props.texts.wip}</span> : null}
             </button>
-          )}
-        </div>
-      ))}
+            <button
+              type="button"
+              className="capa-page-tab-pin"
+              aria-label={fill(props.texts.pin, { label: tab.label })}
+              aria-pressed={tab.pinned}
+              onClick={() => props.onPin(tab.key)}
+            >
+              <Icon name="keep" />
+            </button>
+            {tab.pinned ? null : (
+              <button
+                type="button"
+                className="capa-page-tab-close"
+                aria-label={fill(props.texts.close, { label: tab.label })}
+                onClick={() => props.onClose(tab.key)}
+              >
+                <Icon name="close" />
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      {props.limit ? (
+        <output className="capa-tab-limit">
+          {fill(props.texts.limit, { label: props.limit.label, max: props.limit.max })}
+        </output>
+      ) : null}
+      <div className="capa-sr-only" aria-live="polite">
+        {announce}
+      </div>
     </div>
   )
 }
