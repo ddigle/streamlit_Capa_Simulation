@@ -855,7 +855,203 @@
      ]
     }
    ],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "load_conversion/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header)",
+     "api": {
+      "view": "load-conversion",
+      "block": "load_conversion/title"
+     },
+     "today": "free"
+    },
+    {
+     "id": "load_conversion/conditions",
+     "kind": "items",
+     "owner": "shell",
+     "apptest": {
+      "source": "conditions"
+     },
+     "producer": "sidebar_status 조회 조건 패널 ← page_bootstrap.resolve_effective_months(RQ_PKG_PLAN)",
+     "api": {
+      "view": "load-conversion",
+      "block": "load_conversion/conditions"
+     },
+     "today": "free"
+    },
+    {
+     "id": "load_conversion/card.conversion",
+     "kind": "items",
+     "apptest": {
+      "source": "card",
+      "label": "환산 조건"
+     },
+     "producer": "sidebar_status.condition_card(「환산 조건」 — 고르기 · 단추 · 토글만이라 글은 카드 이름)",
+     "api": {
+      "view": "load-conversion",
+      "block": "load_conversion/card.conversion"
+     },
+     "today": "free"
+    },
+    {
+     "id": "load_conversion/table.labels",
+     "kind": "figure",
+     "apptest": {
+      "source": "figure",
+      "order": 0,
+      "count": 2
+     },
+     "producer": "simulation_cache.get_monthly_volume → components.grouped_monthly_table(짓는 몫) → monthly_table_base.build_split_table_figures(분류 칸)",
+     "api": {
+      "view": "load-conversion",
+      "block": "load_conversion/table.labels"
+     },
+     "today": "free"
+    },
+    {
+     "id": "load_conversion/table.months",
+     "kind": "figure",
+     "apptest": {
+      "source": "figure",
+      "order": 1,
+      "count": 2
+     },
+     "producer": "같은 계산 → build_split_table_figures(월 칸)",
+     "api": {
+      "view": "load-conversion",
+      "block": "load_conversion/table.months"
+     },
+     "today": "free"
+    },
+    {
+     "id": "load_conversion/csv",
+     "kind": "csv",
+     "apptest": {
+      "source": "download",
+      "key": "download_conversion_csv"
+     },
+     "producer": "components.grouped_monthly_table.build_grouped_monthly_export → to_csv(utf-8-sig)",
+     "api": {
+      "path": "/api/v1/views/load-conversion/files",
+      "block": "load_conversion/csv"
+     },
+     "today": "free"
+    },
+    {
+     "id": "load_conversion/alerts",
+     "kind": "alerts",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "화면 파일 _report_excluded_plans(ST-05) ← services.load_calculator.load_exclusions",
+     "api": {
+      "view": "load-conversion",
+      "block": "load_conversion/alerts"
+     },
+     "today": "free"
+    },
+    {
+     "id": "load_conversion@PKG PLAN/grid",
+     "kind": "value",
+     "tab": "PKG PLAN",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._GRID",
+      "key": "plan_grid",
+      "pick": [
+       "table",
+       "title",
+       "rows",
+       "keyCols",
+       "valueCols",
+       "valueHelp",
+       "fmt",
+       "dims",
+       "labels",
+       "codes",
+       "codeWidths",
+       "vals",
+       "valWidth",
+       "runs",
+       "dupes"
+      ]
+     },
+     "producer": "simulation_cache.get_plan_edit_table → plan_grid.zero_as_blank → edit_grid_payload.encode_table(껍데기 본문)",
+     "api": {
+      "path": "/api/v1/views/load-conversion/edit",
+      "block": "load_conversion@PKG PLAN/grid"
+     },
+     "today": "free"
+    },
+    {
+     "id": "load_conversion@PKG PLAN/alerts",
+     "kind": "alerts",
+     "tab": "PKG PLAN",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "PKG PLAN 탭이 열린 첫 화면 — 상태 알림 없음(적용 뒤 ST-04 는 적용 회차만)",
+     "api": {
+      "path": "/api/v1/views/load-conversion/edit",
+      "block": "load_conversion@PKG PLAN/alerts"
+     },
+     "today": "free"
+    },
+    {
+     "id": "load_conversion@수율/grid",
+     "kind": "value",
+     "tab": "수율",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._GRID",
+      "key": "yield_grid",
+      "pick": [
+       "table",
+       "title",
+       "rows",
+       "keyCols",
+       "valueCols",
+       "valueHelp",
+       "fmt",
+       "dims",
+       "labels",
+       "codes",
+       "codeWidths",
+       "vals",
+       "valWidth",
+       "runs",
+       "dupes"
+      ]
+     },
+     "producer": "simulation_cache.get_yield_edit_tables → edit_grid_payload.encode_table(껍데기 본문)",
+     "api": {
+      "path": "/api/v1/views/load-conversion/edit",
+      "block": "load_conversion@수율/grid"
+     },
+     "today": "free"
+    },
+    {
+     "id": "load_conversion@수율/alerts",
+     "kind": "alerts",
+     "tab": "수율",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "화면 파일 _report_locked_yield_rows(ST-06) ← get_yield_edit_tables 잠근 행",
+     "api": {
+      "path": "/api/v1/views/load-conversion/edit",
+      "block": "load_conversion@수율/alerts"
+     },
+     "today": "free"
+    }
+   ]
   },
   {
    "id": "reference_data",

@@ -269,11 +269,17 @@ def _text_style(payload: Any) -> list[list[str]] | None:
 
 
 def file_payload(spec: fp_registry.BlockSpec, payload: Any) -> fp_core.Block:
-    """파일 덩이 `{file_name, base64}` — 내려받기 바이트를 지금 앱 `download` 와 같은 규칙으로."""
-    if not isinstance(payload, Mapping) or not isinstance(payload.get("base64"), str):
-        raise ContractError(f"{spec.id}: 파일 자료에 base64 가 없다")
-    data = base64.b64decode(payload["base64"])
-    return fp_core.file_block(str(payload.get("file_name") or ""), data)
+    """파일 덩이 — 내려받기 바이트를 지금 앱 `download` 와 같은 규칙으로. 갈래마다 꼴이 셋이다:
+    `{file_name, base64}` · `{name, base64}`(바이트 그대로) · `{name, text}`(글을 받은 그대로 UTF-8
+    바이트로 — BOM 은 글 안에 있다)."""
+    if not isinstance(payload, Mapping):
+        raise ContractError(f"{spec.id}: 파일 자료가 객체가 아니다")
+    name = str(payload.get("file_name") or payload.get("name") or "")
+    if isinstance(payload.get("base64"), str):
+        return fp_core.file_block(name, base64.b64decode(payload["base64"]))
+    if isinstance(payload.get("text"), str):
+        return fp_core.file_block(name, str(payload["text"]).encode())
+    raise ContractError(f"{spec.id}: 파일 자료에 base64 · text 가 없다")
 
 
 def block_from_payload(spec: fp_registry.BlockSpec, payload: Any, *, keep: bool) -> fp_core.Block:
@@ -285,9 +291,6 @@ def block_from_payload(spec: fp_registry.BlockSpec, payload: Any, *, keep: bool)
         return table_payload(spec, payload, keep)
     if spec.kind == "figure":
         return fp_core.figure_block(payload)
-    if spec.kind in ("file", "csv") and isinstance(payload, Mapping) and "name" in payload:
-        # 내려받기 파일 `{name, text}` — 글은 받은 그대로 UTF-8 바이트로(BOM 은 글 안에 있다).
-        return fp_core.file_block(str(payload["name"]), str(payload.get("text", "")).encode())
     if spec.kind == "value":
         return fp_core.value_block(payload, keep_values=keep)
     items = _items(spec, payload)

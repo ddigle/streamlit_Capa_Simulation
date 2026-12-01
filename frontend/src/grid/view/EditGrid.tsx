@@ -910,7 +910,7 @@ export function EditGrid(props: EditGridProps) {
   const heads = useMemo(() => {
     const out = []
     for (let c = 0; c < cols; c += 1) {
-      const name = c < store.keyCount ? (store.shell.keyCols[c]?.name ?? '') : store.colName(c - store.keyCount)
+      const name = c < store.keyCount ? (store.shell.keyCols[c]?.label ?? store.shell.keyCols[c]?.name ?? '') : store.colName(c - store.keyCount)
       let className = c < store.keyCount ? 'cg-head-cell cg-key' : 'cg-head-cell cg-num'
       if (c < frozen) className += ' cg-frozen'
       if (c >= selC0 && c <= selC1) className += ' is-sel'
@@ -953,7 +953,7 @@ export function EditGrid(props: EditGridProps) {
     width: Math.max(widths[anchor.c] ?? VALUE_W, editing ? 120 : 0),
     height: rowH,
   }
-  const activeName = anchor.c < store.keyCount ? (store.shell.keyCols[anchor.c]?.name ?? '') : store.colName(anchor.c - store.keyCount)
+  const activeName = anchor.c < store.keyCount ? (store.shell.keyCols[anchor.c]?.label ?? store.shell.keyCols[anchor.c]?.name ?? '') : store.colName(anchor.c - store.keyCount)
   const activeRowName = store.keyCount ? store.keyText(src(anchor.r), 0) : String(anchor.r + 1)
 
   const summary = useMemo(() => {

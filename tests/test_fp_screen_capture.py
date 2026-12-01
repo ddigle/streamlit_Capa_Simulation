@@ -321,6 +321,15 @@ def resolve(
             return None
         body = {key: value for key, value in data.items() if key not in SHELL_ONLY_KEYS}
         return fp_core.value_block(body, keep_values=keep)
+    if source == "component":
+        # v2 컴포넌트에 넘긴 data(편집 그리드 껍데기 등) — `pick` 칸만 값 덩이로(호스트 · 지문 ·
+        # 글 · 팔레트처럼 화면 꾸밈이나 세션 표지인 칸은 뺀다).
+        for item in RECORD.components:
+            if item["name"] == where["name"] and item["key"] == where["key"]:
+                data = item["data"] if isinstance(item["data"], dict) else {}
+                picked = {name: data.get(name) for name in where.get("pick") or sorted(data)}
+                return fp_core.value_block(picked, keep_values=keep)
+        return None
     if source == "download":
         for item in RECORD.downloads:
             if item["key"] == where.get("key"):

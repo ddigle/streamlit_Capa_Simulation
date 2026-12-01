@@ -11,7 +11,8 @@ export type GridTexts = Readonly<Record<string, unknown>>
 export interface GridShell {
   table: string
   title: string
-  keyCols: { name: string; width?: number }[]
+  /** label 은 머리 글(없으면 name — 지금 그리드 eg_core egHead 와 같다). */
+  keyCols: { name: string; label?: string; width?: number }[]
   valueCols: string[]
   fmt: Fmt
   rows: number

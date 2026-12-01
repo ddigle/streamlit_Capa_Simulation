@@ -230,8 +230,12 @@ def _apptest_problems(block: BlockSpec) -> list[str]:
         isinstance(session, Mapping) and all(isinstance(key, str) for key in session)
     ):
         return ["session 은 세션 칸 이름 → 값 객체여야 한다(그 값으로 화면을 다시 그려 뜬다)"]
-    if source == "component" and (
-        not block.apptest.get("name") or block.apptest.get("part") not in COMPONENT_PARTS
+    # component — 기준 정보는 name · part(그리드 껍데기 본문 · 편집 범위), 생산 계획은 name · key(마운트 key).
+    if source == "component" and not (
+        block.apptest.get("name")
+        and (block.apptest.get("part") in COMPONENT_PARTS or block.apptest.get("key"))
     ):
-        return [f"component 는 name(기록 이름)과 part({sorted(COMPONENT_PARTS)})가 있어야 한다"]
+        return [
+            f"component 는 name 과 part({sorted(COMPONENT_PARTS)}) 또는 key(마운트 key)가 있어야 한다"
+        ]
     return []
