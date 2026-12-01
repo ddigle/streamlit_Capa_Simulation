@@ -128,7 +128,8 @@ export function PlotlyFigure(props: PlotlyFigureProps) {
         setState('loading')
         try {
           current.engine = await handlers.current.loadEngine()
-        } catch {
+        } catch (error) {
+          console.error(error)
           if (current.alive) {
             setProblem(CHART_TEXT.engineFailed)
             setState('error')
@@ -194,6 +195,8 @@ export function PlotlyFigure(props: PlotlyFigureProps) {
   }, [figure])
 
   const height = figure ? figureHeight(figure) : undefined
+  // 그림이 폭을 정했으면(가로 스크롤 그림) 그림 상자도 그 폭이다 — 바깥이 가로로 스크롤한다(지금 앱 width="content").
+  const fixedWidth = typeof figure?.layout.width === 'number' && figure.layout.width > 0 ? figure.layout.width : undefined
   return (
     <figure
       ref={boxRef}
@@ -208,7 +211,7 @@ export function PlotlyFigure(props: PlotlyFigureProps) {
           {problem}
         </div>
       ) : null}
-      <div ref={rootRef} className="capa-chart-plot" hidden={state === 'error'} />
+      <div ref={rootRef} className="capa-chart-plot" hidden={state === 'error'} style={fixedWidth ? { width: fixedWidth } : undefined} />
     </figure>
   )
 }

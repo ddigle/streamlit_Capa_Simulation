@@ -1,6 +1,6 @@
 // 그림 바닥 견본 화면(개발용) — 창구 그림과 저장해 둔 그림(/fixtures)을 감싸개로 그려 머리 없는 브라우저 견줌 · 그리기 시간 ·
-// 묶음 크기 재기에 쓴다. 앱 묶음(frontend/index.html)에는 들지 않는다. 주소 인자: theme · width(상자 폭 px) · fixtures(쉼표) ·
-// source · from · to · today.
+// 묶음 크기 재기에 쓴다. 앱 묶음(frontend/index.html)에는 들지 않는다. 주소 인자: theme · width(상자 폭 px) · hidden(1 이면 숨긴 채
+// 시작) · lang · fixtures(쉼표, 「이름@폭」 이면 그 그림만 그 폭 상자) · source · from · to · today.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -27,7 +27,10 @@ window.capaCharts = { presses: [], drawn: [] }
 const params = new URLSearchParams(window.location.search)
 const boxWidth = Number(params.get('width') ?? '0')
 const fixtureNames = (params.get('fixtures') ?? '').split(',').filter(Boolean)
+const startHidden = params.get('hidden') === '1'
 document.documentElement.setAttribute('data-theme', params.get('theme') === 'dark' ? 'dark' : 'light')
+// 견줌용: 지금 앱(Streamlit)의 <html lang="en"> 과 맞춘다 — 그림 글꼴 목록이 다 없으면 generic sans-serif 가 언어마다 다르다.
+if (params.get('lang')) document.documentElement.lang = params.get('lang') ?? 'ko'
 
 function record(label: string) {
   return {
@@ -52,7 +55,8 @@ function ApiHeatmap() {
 
 function FixtureFigure(props: { name: string }) {
   const theme = useDocumentTheme()
-  const name = props.name.replace(/-(light|dark)-/, `-${theme}-`)
+  const [file, width] = props.name.split('@')
+  const name = (file ?? '').replace(/-(light|dark)-/, `-${theme}-`)
   const [figure, setFigure] = useState<FigurePayload | null>(null)
   useEffect(() => {
     let alive = true
@@ -66,15 +70,15 @@ function FixtureFigure(props: { name: string }) {
     }
   }, [name])
   return (
-    <div className="preview-scroll" data-fixture={props.name}>
-      <PlotlyFigure figure={figure} label={props.name} {...record(props.name)} />
+    <div className="preview-scroll" data-fixture={file} style={{ width: width ? Number(width) : undefined, overflowX: 'auto' }}>
+      <PlotlyFigure figure={figure} label={file ?? ''} {...record(file ?? '')} />
     </div>
   )
 }
 
 function App() {
   const theme = useDocumentTheme()
-  const [hidden, setHidden] = useState(false)
+  const [hidden, setHidden] = useState(startHidden)
   return (
     <main style={{ padding: 16, background: 'var(--capa-surface)', color: 'var(--capa-text)' }}>
       <button
