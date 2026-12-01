@@ -183,6 +183,21 @@ def test_the_host_refuses_to_start_when_sso_is_on(www: Path) -> None:
     assert grades.caller_source() is None
 
 
+def test_the_host_refuses_an_operational_setting_even_with_sso_off(
+    www: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """통합인증 꺼짐 + 운영(APP_ENV)이면 모두 관리자 판정에 문지기도 없다 — 시험 빌드는 띄우지
+    않는다(D12)."""
+    from capa_simulation.auth import names, runtime
+
+    monkeypatch.setenv(names.ENV_APP_ENV, "prod")
+    monkeypatch.setenv(names.ENV_SSO, "off")
+    runtime.reset()
+    with pytest.raises(host.HostStartError, match="운영 설정"):
+        host.create_host(www)
+    assert grades.caller_source() is None
+
+
 def test_the_host_never_shares_the_current_apps_db_folder(
     www: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -121,6 +121,20 @@ def test_guide_route_serves_the_markdown_and_refuses_unknown_screens(app: Any) -
         assert http(app, "GET", target).status == 404
 
 
+def test_guide_route_keeps_the_locked_admin_area_closed_but_serves_unfinished_screens(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """잠긴 Admin Area 의 Guide 는 내지 않는다(지금 화면은 잠금 안내 뒤 멈춘다). 사이드바에서만
+    숨는 구현 중 화면은 주소로 열면 Guide 가 서므로 그대로 낸다(D12)."""
+    assert http(app, "GET", "/api/v1/guides/admin_area").status == 200
+    monkeypatch.setattr(grades, "allowed", lambda action: False)
+    response = http(app, "GET", "/api/v1/guides/admin_area")
+    assert response.status == 403 and json.loads(response.body)["error"] == "admin_locked"
+    assert http(app, "GET", "/api/v1/guides/capa_chatbot").status == 200
+    source = (PROJECT_ROOT / "app_pages/admin_area.py").read_text(encoding="utf-8")
+    assert source.index("if admin_area_locked():") < source.index("render_page_guide(")
+
+
 _GUARD = """
 import pathlib, sys
 sys.path.insert(0, sys.argv[1])

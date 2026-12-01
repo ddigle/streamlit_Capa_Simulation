@@ -124,12 +124,19 @@ GUIDES_DIR: Final = settings.PROJECT_ROOT / "src" / "capa_simulation" / "guides"
 
 
 def guide_view(request: Request) -> JSONResponse:
-    """화면 Guide 원문(A12) — `guides/<화면 id>.md` 글 그대로. 그림 글로 바꾸는 일은 화면이 한다."""
+    """화면 Guide 원문(A12) — `guides/<화면 id>.md` 글 그대로. 그림 글로 바꾸는 일은 화면이 한다.
+
+    잠긴 Admin Area 의 Guide 는 내지 않는다 — 지금 화면은 잠금 안내 뒤 멈춰 Guide 를 그리지
+    않는다(`app_pages/admin_area.py`). 사이드바에서만 숨는 구현 중 화면은 주소로 열면 Guide 가
+    서므로(지금 화면과 같다) 그대로 낸다."""
     screen = str(request.path_params["screen"])
     known = {item["id"] for item in shell_manifest.declarations()["screens"]}
     path = GUIDES_DIR / f"{screen}.md"
     if screen not in known or not path.is_file():
         return refusal(404, "no_guide", "이 화면의 Guide 가 없습니다.")
+    admin = shell_manifest.declarations()["support"]["admin_area"]
+    if screen == admin and not grades.allowed("admin.area"):
+        return refusal(403, "admin_locked", "개발자만 여는 화면입니다.")
     title = next(
         item["title"] for item in shell_manifest.declarations()["screens"] if item["id"] == screen
     )
