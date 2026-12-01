@@ -321,18 +321,23 @@ class ApiHeaders:
 
 def api_app() -> ASGIApp:
     """`/api/v1` 아래에 꽂는 창구 묶음."""
-    from capa_simulation.api import calculation_result_view
-    from capa_simulation.api import standard_target_view
-    from capa_simulation.api import constraint_simulation_view
-    from capa_simulation.api import shortening_view  # 필요 단축 일정(화면 갈래)
-    from capa_simulation.api import home_view
-    from capa_simulation.api import home_settings
-    from capa_simulation.api import production_plan
+    # 화면 갈래 창구 — 늦은 import(서버 기동 때 화면마다 무거운 계산 모듈을 들이지 않게).
+    from capa_simulation.api import (
+        admin_area,  # Admin Area
+        admin_diag,
+        available_equipment_view,
+        calculation_result_view,
+        constraint_simulation_view,
+        equipment_drafts,
+        home_settings,
+        home_view,
+        production_plan,
+        scenario_mgmt,  # 시나리오 관리 · 사이드바 조건 팝업
+        shortening_view,  # 필요 단축 일정(화면 갈래)
+        standard_target_view,
+    )
     from capa_simulation.api import reference_data as reference_data_view
-    from capa_simulation.api import scenario_mgmt  # 시나리오 관리 · 사이드바 조건 팝업
-    from capa_simulation.api import available_equipment_view, equipment_drafts
     from capa_simulation.api import space_status as space_status_view
-    from capa_simulation.api import admin_area, admin_diag  # Admin Area 창구(화면 갈래)
 
     routes = [
         Route("/me", me, methods=["GET"]),

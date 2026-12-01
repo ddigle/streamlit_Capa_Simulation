@@ -21,17 +21,15 @@ import { fill, PageTabs, shortText } from './PageTabs.tsx'
 import { Placeholder } from './Placeholder.tsx'
 import { ScreenHost } from './ScreenHost.tsx'
 import { Sidebar } from './Sidebar.tsx'
-import { CardSlotContext, PageBoxSlotContext, useCardSlot } from './slots.tsx'
 import { ModuleWindow, useModuleLabels } from '../screens/internal_modules/ModuleBox.tsx'
 import { PENDING_SCREENS } from '../screens/pending/screens.ts'
 import { CardSlotContext, PageBoxSlotContext, PageConditionSlotContext, useCardSlot } from './slots.tsx'
 
-// 옮긴 화면(화면 하나 = 폴더 하나 · 늦게 받음). 나머지는 자리 상자다. Space 현황은 편집기 섬(지금 editor.js 그대로)을 얹는다.
+// 옮긴 화면(화면 하나 = 폴더 하나 · 늦게 받음). 나머지는 자리 상자다. Space 현황은 화면 폴더가 편집기 섬(지금 editor.js 그대로)을 얹는다.
 const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
   static_capa: lazy(() => import('../screens/static_capa/index.tsx')),
   calculation_result: lazy(() => import('../screens/calculation_result/index.tsx')),
   home: lazy(() => import('../screens/home/index.tsx')),
-  space_status: lazy(() => import('../space/index.tsx')),
   // 웨이브 A — VOC · 실행 관리 · 모듈 색인 · 자리 상자(원천 미연결 · 모듈 화면 자리 — D7).
   voc: lazy(() => import('../screens/voc/index.tsx')),
   execution_management: lazy(() => import('../screens/execution_management/index.tsx')),
@@ -218,7 +216,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             setPageBoxSlot={setPageBoxSlot}
             setPageConditionSlot={setPageConditionSlot}
             onCollapse={() => setSidebar(window.matchMedia(NARROW).matches ? 'auto' : 'closed')}
-            onOpenCondition={setCondition}
+            // 공정 칸 누름은 화면이 듣는다(공용 공정 판 — 산출 결과 · 기준 정보 · 공정 Capa 상세). 껍데기 팝업은 시나리오 · 조회기간.
+            onOpenCondition={(slug) => (slug === 'process' ? undefined : setCondition(slug))}
           />
           <div className="capa-shell-main">
             <HeaderBand

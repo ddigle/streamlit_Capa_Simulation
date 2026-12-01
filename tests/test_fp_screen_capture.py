@@ -287,14 +287,6 @@ def resolve(
             and wanted in element_text(leaf.element)
         ]  # fmt: skip
         return fp_core.text_block(texts, keep_values=keep) if texts else None
-    if source == "metrics":
-        pairs = [
-            [str(leaf.element.label), str(leaf.element.value)]
-            for leaf in main
-            if leaf.kind == "metric"
-        ]
-        tones = [RECORD.tones.get(label) for label, _value in pairs]
-        return fp_core.metrics_block(pairs, tones=tones, keep_values=keep) if pairs else None
     if source == "html":
         head = str(where.get("expander", ""))
         texts = [
@@ -311,48 +303,9 @@ def resolve(
     if source in ("dialog", "dialog_table"):
         return _dialog_block(spec, found, keep)
     if source == "component":
-        hits = [item for item in RECORD.components if item["name"] == where["name"]]
-        if not hits or not isinstance(hits[-1]["data"], dict):
-            return None
-        data = hits[-1]["data"]
-        if where["part"] == "scope":
-            return (
-                fp_core.text_block([str(data["scope"])], keep_values=keep)
-                if data.get("scope")
-                else None
-            )
-        if data.get("table") is None:
-            return None
-        body = {key: value for key, value in data.items() if key not in SHELL_ONLY_KEYS}
-        return fp_core.value_block(body, keep_values=keep)
-    if source == "component":
-        # v2 컴포넌트에 넘긴 data(편집 그리드 껍데기 등) — `pick` 칸만 값 덩이로(호스트 · 지문 ·
-        # 글 · 팔레트처럼 화면 꾸밈이나 세션 표지인 칸은 뺀다).
-        for item in RECORD.components:
-            if item["name"] == where["name"] and item["key"] == where["key"]:
-                data = item["data"] if isinstance(item["data"], dict) else {}
-                picked = {name: data.get(name) for name in where.get("pick") or sorted(data)}
-                return fp_core.value_block(picked, keep_values=keep)
-    if source == "component":
-        # v2 부품 data 의 행 목록(받아 적은 부품 — `install_recorders`)을 등록표 칸 차례의 표로.
-        for item in RECORD.components:
-            if item["name"] == where["name"] and item["key"] == where.get("key"):
-                data = item["data"] if isinstance(item["data"], dict) else {}
-                rows = data.get(where.get("rows", "rows")) or []
-                columns = [str(name) for name in where["columns"]]
-                frame = pd.DataFrame(
-                    [[row.get(name) for name in columns] for row in rows], columns=columns
-                )
-                return fp_core.table_block(frame, key_columns=spec.key_columns, keep_values=keep)
-        return None
+        return _component_block(spec, keep)
     if source == "vega":
         return _vega_table(main, spec, keep)
-    if source == "component":
-        for item in reversed(RECORD.components):
-            if item["key"] == where["key"] and isinstance(item["data"], dict):
-                data = {k: v for k, v in item["data"].items() if k not in PROTOCOL_KEYS}
-                return fp_core.value_block(data, keep_values=keep)
-        return None
     if source == "widgets":
         return widget_block(where, found, keep)
     if source == "texts":
@@ -371,6 +324,55 @@ def resolve(
                 return fp_core.file_block(item["file_name"], item["data"])
         return None
     raise ValueError(f"모르는 source {source}")
+
+
+def _component_block(spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Block | None:
+    """v2 컴포넌트에 넘긴 data(받아 적은 부품 — `install_recorders`)에서 덩이를. 화면 갈래마다 뜨는
+    꼴이 달라 등록표 칸으로 가른다 — `part`(기준 정보: 그리드 껍데기 본문 · feed 편집 범위),
+    `pick`(생산 계획: 고른 칸만 값 덩이), `columns`(시나리오 관리: 행 목록을 그 칸 차례의 표),
+    그 밖은 `key` 하나(Space 현황: 프로토콜 칸을 뺀 data 전부)."""
+    where = spec.apptest
+    if "part" in where:
+        hits = [item for item in RECORD.components if item["name"] == where["name"]]
+        if not hits or not isinstance(hits[-1]["data"], dict):
+            return None
+        data = hits[-1]["data"]
+        if where["part"] == "scope":
+            return (
+                fp_core.text_block([str(data["scope"])], keep_values=keep)
+                if data.get("scope")
+                else None
+            )
+        if data.get("table") is None:
+            return None
+        body = {key: value for key, value in data.items() if key not in SHELL_ONLY_KEYS}
+        return fp_core.value_block(body, keep_values=keep)
+    if "columns" in where:
+        # v2 부품 data 의 행 목록을 등록표 칸 차례의 표로.
+        for item in RECORD.components:
+            if item["name"] == where["name"] and item["key"] == where.get("key"):
+                data = item["data"] if isinstance(item["data"], dict) else {}
+                rows = data.get(where.get("rows", "rows")) or []
+                columns = [str(name) for name in where["columns"]]
+                frame = pd.DataFrame(
+                    [[row.get(name) for name in columns] for row in rows], columns=columns
+                )
+                return fp_core.table_block(frame, key_columns=spec.key_columns, keep_values=keep)
+        return None
+    if "name" in where:
+        # 편집 그리드 껍데기 등 — `pick` 칸만 값 덩이로(호스트 · 지문 · 글 · 팔레트처럼 화면 꾸밈
+        # 이나 세션 표지인 칸은 뺀다).
+        for item in RECORD.components:
+            if item["name"] == where["name"] and item["key"] == where["key"]:
+                data = item["data"] if isinstance(item["data"], dict) else {}
+                picked = {name: data.get(name) for name in where.get("pick") or sorted(data)}
+                return fp_core.value_block(picked, keep_values=keep)
+        return None
+    for item in reversed(RECORD.components):
+        if item["key"] == where["key"] and isinstance(item["data"], dict):
+            data = {k: v for k, v in item["data"].items() if k not in PROTOCOL_KEYS}
+            return fp_core.value_block(data, keep_values=keep)
+    return None
 
 
 _HTML_STYLE = re.compile(r"<style[^>]*>.*?</style>", re.S)
@@ -456,6 +458,8 @@ def _headings(main: list[Leaf], order: int) -> list[str]:
             texts.append(element_text(after.element))
         found.append(texts)
     return found[order] if order < len(found) else []
+
+
 def dialog_sections(found: list[Leaf]) -> dict[str, list[Leaf]]:
     """팝업(어느 뿌리든) 안을 구획 제목(`####` 마크다운)마다 — 제목의 보이는 글 → 그 뒤 잎들(다음
     제목 앞까지). 같은 제목이 둘이면 앞의 것."""
@@ -517,6 +521,8 @@ def _dialog_block(
                 ]
                 items.extend([text for text in captions if text.startswith("저장 ")][:1])
     return fp_core.items_block(items, keep_values=keep)
+
+
 def _vega_table(main: list[Leaf], spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Block | None:
     """Altair(vega-lite) 그림의 첫 자료(Arrow) — 그림 꼴이 아니라 그린 자료를 표로 견준다."""
     from streamlit import dataframe_util
@@ -528,6 +534,8 @@ def _vega_table(main: list[Leaf], spec: fp_registry.BlockSpec, keep: bool) -> fp
     data = hits[order].element.proto.datasets[0].data.data
     frame = dataframe_util.convert_arrow_bytes_to_pandas_df(data)
     return fp_core.table_block(frame, key_columns=spec.key_columns, keep_values=keep)
+
+
 WIDGET_KINDS = frozenset(
     {"button", "toggle", "checkbox", "radio", "selectbox", "multiselect", "text_input"}
 )
@@ -860,8 +868,7 @@ def _capture(
     specs = {Path(spec.path).stem: spec for spec in ALL_SPECS}
 
     def render(
-        stem: str, tab: tuple[str, str] | None, opened: dict[str, Any] | None = None
-        stem: str, tab: tuple[str, str] | None, preset: str | None = None
+        stem: str, tab: tuple[str, str] | None, preset: str | None = None, dialog: bool = False
     ) -> list[tuple[str, tuple[str, ...]]]:
         nonlocal period
         RECORD.clear()
@@ -873,14 +880,16 @@ def _capture(
         if stem in {s.id for s in registry.screens}:
             for name, value in registry.screen(stem).session.items():
                 app.session_state[name] = value
-        label = stem if tab is None else f"{stem}@{tab_label(tab[1])}"
-        if opened:
-            label = f"{label}#dialog"
         # 등록표 `apptest.session` — 그 세션 값으로 다시 그린 화면에서만 뜨는 덩이(종류 단추 등).
-        for name, value in json.loads(preset or "{}").items():
-            app.session_state[name] = value
+        # 팝업 덩이의 열림 칸은 첫 회차 뒤에 적는다(아래).
+        opened: dict[str, Any] = json.loads(preset or "{}")
+        if not dialog:
+            for name, value in opened.items():
+                app.session_state[name] = value
         label = stem if tab is None else f"{stem}@{tab_label(tab[1])}"
-        if preset is not None:
+        if dialog:
+            label = f"{label}#dialog{preset}"
+        elif preset is not None:
             label = f"{label}#{preset}"
         began = time.perf_counter()
         error = None
@@ -891,7 +900,7 @@ def _capture(
                 # 못해 HOME 이 섰다(AppTest.switch_page 설명) — 한 번 돌린 뒤 옮긴다.
                 app.run()
             app.switch_page(specs[stem].path).run()
-            if opened:
+            if dialog:
                 # 팝업 판 — 첫 회차(화면을 옮기는 회차는 다른 화면의 열림 칸을 비운다) 뒤 등록표
                 # `apptest.session` 의 칸(열림 칸 등)을 적고 한 번 더 그려 팝업 안 덩이만 뜬다.
                 for name, value in opened.items():
@@ -907,7 +916,8 @@ def _capture(
             for spec in () if screen is None else screen.blocks:
                 if spec.tab != (None if tab is None else tab_label(tab[1])):
                     continue
-                if (spec.apptest.get("source") in ("dialog", "dialog_table")) != bool(opened):
+                if (spec.apptest.get("source") in ("dialog", "dialog_table")) != dialog:
+                    continue
                 if _preset_of(spec) != preset:
                     continue
                 try:
@@ -941,17 +951,20 @@ def _capture(
         screen_specs = (
             registry.screen(stem).blocks if stem in {s.id for s in registry.screens} else ()
         )
-        sessions = {
-            json.dumps(spec.apptest.get("session") or {}, sort_keys=True)
+        dialogs = {
+            _preset_of(spec)
             for spec in screen_specs
             if spec.apptest.get("source") in ("dialog", "dialog_table")
         }
-        for session in sorted(sessions):
-            render(stem, None, json.loads(session))
-        if stem in {s.id for s in registry.screens}:
-            presets = {_preset_of(spec) for spec in registry.screen(stem).blocks}
-            for preset in sorted(name for name in presets if name is not None):
-                render(stem, None, preset)
+        for preset in sorted(name for name in dialogs if name is not None):
+            render(stem, None, preset, dialog=True)
+        presets = {
+            _preset_of(spec)
+            for spec in screen_specs
+            if spec.apptest.get("source") not in ("dialog", "dialog_table")
+        }
+        for preset in sorted(name for name in presets if name is not None):
+            render(stem, None, preset)
         if not sweep:
             continue
         for key, labels in _unique_tabs(seen):
