@@ -97,6 +97,9 @@ class SpaceDraft:
     fab: FabPending | None = None
     generation: int = 1
     touched_at: float = 0.0
+    # 남의 저장으로 버린 편집이 있었으면 그 알림 — 다음 적용 · 버리기 · 저장까지 모든 응답이
+    # 싣는다(동시 첫 요청 가운데 하나만 알아채고 나머지가 묻어 버리지 않게).
+    rebuilt_note: str | None = None
 
     # ------------------------------------------------------------------ 읽기
     def pending_renames(self) -> PendingRenames:
@@ -142,6 +145,7 @@ class SpaceDraft:
     def bump(self) -> None:
         self.generation += 1
         self.touched_at = time.time()
+        self.rebuilt_note = None
 
 
 class SpaceDraftStore:
@@ -236,21 +240,22 @@ def open_draft(context: SpaceContext, *, create: bool) -> Opened:
     key = _key_of(context, user, tab)
     with STORE.lock:
         held = STORE.peek(key)
-        rebuilt = False
         if held is not None and held.token != revision_token(context.snapshot):
-            rebuilt = held.frames_changed() or held.floor_values_pending()
+            lost = held.frames_changed() or held.floor_values_pending()
             fab = held.fab
             STORE.drop(key)
             held = None
-            if fab is not None:
-                # FAB 대기분은 설비 리비전과 무관한 따로 쓰기다 — 설비 저장본이 바뀌어도 남긴다.
+            if fab is not None or lost:
+                # 새 저장본 위 편집본 — FAB 대기분은 설비 리비전과 무관한 따로 쓰기라 남기고,
+                # 버린 편집이 있었으면 그 알림을 든다.
                 held = _fresh(context, user, tab)
                 held.fab = fab
+                held.rebuilt_note = REBUILT_MESSAGE if lost else None
                 STORE.put(key, held)
         if held is None and create:
             held = _fresh(context, user, tab)
             STORE.put(key, held)
-        return Opened(held, rebuilt)
+        return Opened(held, held is not None and held.rebuilt_note is not None)
 
 
 def discard(context: SpaceContext, scope: str) -> SpaceDraft | None:
@@ -496,7 +501,8 @@ def plain(value: Any) -> Any:
     if value is None or value is pd.NA or value is pd.NaT:
         return None
     if isinstance(value, (pd.Timestamp, datetime)):
-        return value.date().isoformat() if value == value.normalize() else value.isoformat()
+        stamp = pd.Timestamp(value)
+        return stamp.date().isoformat() if stamp == stamp.normalize() else stamp.isoformat()
     if isinstance(value, date):
         return value.isoformat()
     item = getattr(value, "item", None)
@@ -642,7 +648,7 @@ def summary(context: SpaceContext, draft: SpaceDraft | None, *, editable: bool) 
         "saveDisabled": layout_locked,
         "layoutLocked": layout_locked,
         "discardAllHelp": DISCARD_ALL_HELP,
-        "discardFab": draft.fab is not None and changed,
+        "discardFab": draft.fab is not None,
         "discardFabHelp": DISCARD_FAB_HELP,
         "changes": rows_of(changes) if not changes.empty else None,
         "changesLabel": f"바뀐 호기 {len(changes)}건" if not changes.empty else None,

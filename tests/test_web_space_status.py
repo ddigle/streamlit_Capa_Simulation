@@ -410,8 +410,13 @@ def test_foreign_save_rebuilds_the_draft(clean_fleet: Path) -> None:
         sample_equipment_baseline(), master, sample_downtime_schedule(anchor_date=date.today())
     )
     _forget_caches()
+    # 동시 첫 요청 가운데 어느 것이 먼저 알아채도 알림은 다음 적용 · 버리기 · 저장까지 남는다.
+    assert _get(app, "/space/fab/view")["meta"]["rebuilt"]
     summary = _get(app, "/space/draft")
     assert summary["pending"] is False and summary["rebuilt"]
+    assert _get(app, f"/space/floors/{floor}/view")["meta"]["rebuilt"]
+    _send(app, "POST", "/space/draft/discard", {"scope": "layout"})
+    assert _get(app, "/space/draft")["rebuilt"] is None
 
 
 def test_fab_apply_then_save_writes_the_fab_layout(

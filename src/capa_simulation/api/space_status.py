@@ -24,6 +24,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 if TYPE_CHECKING:
@@ -553,7 +554,7 @@ def save_floor_states(context: SpaceContext, body: Mapping[str, Any]) -> dict[st
             "saved": False,
             "kind": "error",
             "message": "층 사용 설정을 저장하지 못했습니다: "
-            + bootstrap_error_message(error, database_paths=(database,)),
+            + bootstrap_error_message(error, database_paths=(Path(database),)),
         }
     if stored is None:
         return {"saved": False, "kind": "info", "message": "바뀐 층이 없습니다."}
@@ -590,10 +591,12 @@ def _answer(handler: Callable[[Request], dict[str, Any]], request: Request) -> J
 
 def view_route(request: Request) -> JSONResponse:
     """FAB 전체 화면 묶음 — 질의 `asOf` · `basis` · `off` · `compare=1`(· 스위치 판 `today`)."""
-    from capa_simulation.api.app import served_meta
-    from capa_simulation.api.space_draft import open_draft
 
     def handle(request: Request) -> dict[str, Any]:
+        # 무거운 import 는 처리기 안(데우기 잠금 뒤 — `space_editor._answer`).
+        from capa_simulation.api.app import served_meta
+        from capa_simulation.api.space_draft import open_draft
+
         context = _context(request)
         opened = open_draft(context, create=False)
         pending = opened.draft is not None and opened.draft.has_changes()
@@ -628,7 +631,9 @@ async def _body(request: Request) -> Mapping[str, Any]:
     return await _payload(request)
 
 
-async def _write(request: Request, work: Callable[[SpaceContext, Mapping[str, Any]], Any]) -> Any:
+async def _write(
+    request: Request, work: Callable[[SpaceContext, Mapping[str, Any]], Any]
+) -> JSONResponse:
     """쓰기 창구 공통 — 본문 · 문맥 · 등급 거절(403) · 거절 글을 봉투로."""
     from starlette.concurrency import run_in_threadpool
 

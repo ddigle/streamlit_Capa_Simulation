@@ -38,7 +38,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -62,26 +62,33 @@ _CAPTURE_LOCK: Final = threading.Lock()
 # 한꺼번에 묻는다)이 여러 일꾼 스레드에서 같은 모듈을 처음 동시에 들이면, 스레드 사이 순환 import
 # 에서 반쯤 들인 모듈(pandas · streamlit)을 받아 넘어진다(AttributeError — 재확인에서 재현).
 # 처리기는 먼저 `_warm_imports` 로 한 번은 잠금 하나 안에서 모두 들인다. 시험이 이 목록이 함수 안
-# import 를 다 덮는지 본다.
+# import 를 다 덮는지 본다(이 파일 · 화면 창구 `space_status` · 편집본 `space_draft` 셋 모두).
 _LAZY_MODULES: Final = (
     "pandas",
-    "capa_simulation.settings",
     "capa_simulation.api.app",
     "capa_simulation.api.calc_entry",
     "capa_simulation.api.space_draft",
+    "capa_simulation.api.space_editor",
     "capa_simulation.auth.grades",
-    "capa_simulation.equipment_scenario_activation",
-    "capa_simulation.page_bootstrap",
-    "capa_simulation.persistence.equipment_cache",
+    "capa_simulation.auth.request_context",
     "capa_simulation.components.app_header",
     "capa_simulation.components.date_panel",
     "capa_simulation.components.equipment_data_workspace",
+    "capa_simulation.components.equipment_save_fields",
     "capa_simulation.components.grid_shared",
+    "capa_simulation.components.literal_markdown",
+    "capa_simulation.components.saved_note",
     "capa_simulation.components.space_floor_layout",
     "capa_simulation.components.space_floor_list",
     "capa_simulation.components.space_layout",
     "capa_simulation.components.space_layout_editor",
     "capa_simulation.design.theme",
+    "capa_simulation.equipment_scenario_activation",
+    "capa_simulation.page_bootstrap",
+    "capa_simulation.persistence._sql_helpers",
+    "capa_simulation.persistence.equipment_cache",
+    "capa_simulation.persistence.equipment_repository",
+    "capa_simulation.services.equipment_bulk_delete",
     "capa_simulation.services.equipment_contract",
     "capa_simulation.services.equipment_units",
     "capa_simulation.services.equipment_validation",
@@ -98,6 +105,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.services.space_sheet_edit",
     "capa_simulation.services.space_unit_sheet",
     "capa_simulation.services.space_unit_state",
+    "capa_simulation.settings",
 )
 _IMPORT_LOCK: Final = threading.Lock()
 _warmed = threading.Event()
@@ -1261,9 +1269,9 @@ def check_fab_apply(
 
     message = stage_fab_apply(
         draft,
-        next_canvas=tuple(next_canvas),
+        next_canvas=(float(next_canvas[0]), float(next_canvas[1])),
         next_marks=tuple(next_marks),
-        stored_canvas=tuple(stored_canvas),
+        stored_canvas=(float(stored_canvas[0]), float(stored_canvas[1])),
         stored_marks=stored_marks,
         base=base,
     )
@@ -1415,7 +1423,9 @@ def _answer(handler: Callable[[Request], dict[str, Any]], request: Request) -> J
     from capa_simulation.api.app import envelope, refusal
     from capa_simulation.design.theme import pinned_mode
 
-    mode = "dark" if request.query_params.get("theme") == "dark" else "light"
+    mode: Literal["light", "dark"] = (
+        "dark" if request.query_params.get("theme") == "dark" else "light"
+    )
     try:
         with pinned_mode(mode):
             return envelope(handler(request))

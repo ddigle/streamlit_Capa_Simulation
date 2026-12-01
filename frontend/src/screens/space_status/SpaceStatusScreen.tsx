@@ -25,7 +25,7 @@ import {
   type SaveAnswer,
   type SpaceTarget,
 } from './api.ts'
-import { FloorList, type FloorDraft } from './FloorList.tsx'
+import { changedCount, FloorList, savedDraft, type FloorDraft } from './FloorList.tsx'
 import { UnsavedPanel } from './UnsavedPanel.tsx'
 import { StButton, StCaption, StCheckbox, StNotice, StPopover, StRadio, StSelect, StToggle } from './widgets.tsx'
 
@@ -88,7 +88,13 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const [floorConfirm, setFloorConfirm] = useState<FloorStateAnswer['confirm'] | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const floorPending = floorEditing && floorDraft !== null
+  const floorEditor = useFloorStateEditor(floorEditing && target.scope === 'fab')
+  // 층 사용 초안이 있나 — 저장본과 다른 층이 하나라도 있을 때만(되돌려 같아진 초안은 잃을 것이 없다 — 지금 화면
+  // `floor_state_draft_pending` 과 같은 뜻).
+  const floorPending = useMemo(() => {
+    if (!floorEditing || floorDraft === null || !floorEditor.data) return false
+    return changedCount(floorDraft, savedDraft(floorEditor.data), floorEditor.data) > 0
+  }, [floorDraft, floorEditing, floorEditor.data])
   const theme = useDocumentTheme()
   // 주소 낱말 `?floor=` 를 연 층에 맞춘다 — 탭을 옮겼다 돌아오면(<Activity> 가 효과를 다시 돌린다) 껍데기가 화면 path 만
   // 적은 주소에 연 층을 다시 단다(새로고침 · 즐겨찾기로 그 층이 열린다 — 지금 화면 FLOOR_PARAM).
@@ -121,7 +127,6 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const view = useScreenView({ theme, asOf, basis, off, compare: compare && !editing, arrival: false }, true)
   const screen = view.data?.screen
   const summary = useDraftSummary(canEdit && Boolean(meta))
-  const floorEditor = useFloorStateEditor(floorEditing && target.scope === 'fab')
 
   const notify = useCallback((kind: SpaceNotice['kind'], code: string, text: string) => onNotice?.({ kind, code, text }), [onNotice])
   const refresh = useCallback(() => queries.invalidateQueries({ queryKey: ['space'], refetchType: 'active' }), [queries])
