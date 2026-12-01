@@ -316,7 +316,7 @@
       ],
       "targets": {
         "cutoff_grid": "named:GRID",
-        "cutoff_cell": "named:EDIT_ROW",
+        "cutoff_cell": "named:EDIT_CELL",
         "cutoff_fill": "button:설비 공정으로 채우기",
         "cutoff_save": "button:Cut-off 저장"
       }
