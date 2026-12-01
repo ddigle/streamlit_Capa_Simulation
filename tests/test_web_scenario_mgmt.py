@@ -1,11 +1,14 @@
-# Purpose: 새 서버 시나리오 관리 · 사이드바 조건 팝업 창구가 지금 저장소 · 판정 함수로 읽고 쓰는지 끝-끝으로 지킨다.
+# Purpose: 새 서버 시나리오 관리 · 사이드바 조건 팝업 창구의 읽기 · 쓰기 · 거절을 끝-끝으로 지킨다.
 
-"""새 서버 시나리오 관리 창구(`api.scenario_mgmt` · `api.equipment_scenarios` · `api.condition_popups`).
+"""새 서버 시나리오 관리 창구(`api.scenario_mgmt` · `api.equipment_scenarios` ·
+`api.condition_popups`).
 
-- 창구는 빈 저장소에서 첫 계산 요청이 내장 시드를 공식버전으로 세운 뒤 끝까지 부른다(Static Capa 창구
-  시험과 같은 바탕). 표 줄 · 글이 지금 앱과 같은지는 지문 대조(`scripts/fp_registry.json` 의
-  `scenario_management` 덩이)가 합성 표본으로 견주고, 이 시험은 창구의 흐름(읽기 · 쓰기 · 거절)을 본다.
-- 쓰기는 지금 저장소 함수를 부르므로 쓴 뒤 저장소를 직접 읽어 같은 결과인지 본다(지금 앱이 읽는 자리).
+- 창구는 빈 저장소에서 첫 계산 요청이 내장 시드를 공식버전으로 세운 뒤 끝까지 부른다(Static Capa
+  창구 시험과 같은 바탕). 표 줄 · 글이 지금 앱과 같은지는 지문 대조(`scripts/fp_registry.json` 의
+  `scenario_management` 덩이)가 합성 표본으로 견주고, 이 시험은 창구의 흐름(읽기 · 쓰기 ·
+  거절)을 본다.
+- 쓰기는 지금 저장소 함수를 부르므로 쓴 뒤 저장소를 직접 읽어 같은 결과인지 본다(지금 앱이 읽는
+  자리).
 - 공식 지정의 계산 검사 거절은 판정 함수를 거절로 바꿔 「쓰지 않고 그 글을 돌려준다」 를 본다.
 """
 
@@ -47,6 +50,8 @@ def _get(app: Any, target: str) -> tuple[int, dict[str, Any]]:
 
 
 def _post(app: Any, target: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    """쓰기 창구 — 사용자가 고칠 수 있는 거절은 200 + `data.refused` 다. 시험이 읽기 쉽게 그 거절을
+    (상태, 봉투 꼴 `{error, message}`)로 펴서 돌려준다(꼴이 틀린 요청의 4xx 는 그대로)."""
     response = http(
         app,
         "POST",
@@ -54,7 +59,12 @@ def _post(app: Any, target: str, payload: dict[str, Any]) -> tuple[int, dict[str
         headers={"content-type": "application/json"},
         body=json.dumps(payload).encode("utf-8"),
     )
-    return response.status, json.loads(response.body)
+    body = json.loads(response.body)
+    refused = (body.get("data") or {}).get("refused") if response.status == 200 else None
+    if refused:
+        assert response.status == 200, "고칠 수 있는 거절은 콘솔 오류가 남지 않게 200"
+        return int(refused["status"]), {"error": refused["code"], "message": refused["message"]}
+    return response.status, body
 
 
 def _repository() -> Any:
@@ -396,3 +406,36 @@ def test_a_malformed_draft_is_refused(host: Any) -> None:
         body=b"[",
     )
     assert response.status == 422
+
+
+def test_order_and_revision_names_are_written_by_one_save(host: Any) -> None:
+    """끌기 · Alt+↑↓ 로 쌓인 차례(처음 옮길 때 본 차례와 함께)와 리비전명 고침을 「변경 저장」 한
+    번으로 쓴다 — 남이 그 사이 차례를 바꾸면 차례만 거부하고 아무것도 쓰지 않는다."""
+    repository = _repository()
+    order = [item.scenario_id for item in repository.list_scenarios()]
+    assert len(order) >= 2
+    moved = [order[-1], *order[:-1]]
+    stale = {"order": moved, "order_base": list(reversed(order))}
+    status, refused = _post(host, "/api/v1/scenario-mgmt/list/save", {"draft": stale})
+    assert status == 200 and refused["data"]["saved"] is False
+    assert refused["data"]["draft"]["order"] is None, "거부된 차례만 뺀다"
+    assert [item.scenario_id for item in _repository().list_scenarios()] == order
+    revision = repository.list_revisions(order[0])[0]
+    draft = {
+        "order": moved,
+        "order_base": order,
+        "revisions": {
+            revision.revision_id: {"seen": revision.revision_name, "text": "브라우저 리비전명"}
+        },
+    }
+    status, preview = _post(host, "/api/v1/scenario-mgmt/list", {"draft": draft})
+    counts = preview["data"]["changes"]["counts"]
+    assert counts["order"] >= 1 and counts["revision"] == 1
+    status, saved = _post(host, "/api/v1/scenario-mgmt/list/save", {"draft": draft})
+    assert status == 200 and saved["data"]["saved"] is True
+    assert saved["data"]["notices"][0]["text"] == "누적 순서 · 리비전명 1건을 저장했습니다."
+    assert [item.scenario_id for item in _repository().list_scenarios()] == moved
+    renamed = {
+        item.revision_id: item.revision_name for item in _repository().list_revisions(order[0])
+    }
+    assert renamed[revision.revision_id] == "브라우저 리비전명"

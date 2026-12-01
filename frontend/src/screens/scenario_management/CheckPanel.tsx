@@ -54,6 +54,7 @@ export function CheckPanel(props: { view: ScenarioView; revisions: RevisionsBloc
   const loadedRevision = useApp((state) => state.revision)
   const [calcs, setCalcs] = useScreenValue<Calcs>(SCREEN, 'check_calcs', {})
   const [openGroups, setOpenGroups] = useScreenValue<readonly string[]>(SCREEN, 'check_open', [])
+  const [, setTab] = useScreenValue<string>(SCREEN, 'tab', '')
   const [wide, setWide] = useState<{ group: string; table: number } | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const owner = revisions?.owner ?? null
@@ -88,6 +89,11 @@ export function CheckPanel(props: { view: ScenarioView; revisions: RevisionsBloc
         setFailure(failed)
         return
       }
+    }
+    if (samePage) {
+      // 같은 화면의 탭(등록 때 뺀 원천 행 → DB 등록)은 탭만 바꾸고 불러오지 않는다.
+      if (arrival.value) setTab(arrival.value)
+      return
     }
     const href = arrival.path.replace(/^app_pages\//, '').replace(/\.py$/, '')
     goToScreen(arrival.path, href, arrival)

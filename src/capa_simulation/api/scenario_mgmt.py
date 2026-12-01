@@ -170,7 +170,21 @@ def _posting(handler: Any) -> Any:
             return _refusal(error.status, error.code, error.message)
 
         def call(inner: Request) -> Response:
-            result: Response = handler(inner, body)
+            # 사용자가 고칠 수 있는 거절(빈 칸 · 계산 검사 · 남이 먼저 바꿈 · 겹친 이름)은 200 과
+            # 함께 `refused` 로 돌려준다 — 화면이 그 글을 곁 거부로 그리고, 브라우저 콘솔에 「요청
+            # 실패」 가 남지 않는다. 꼴이 틀린 요청(JSON 아님 · 너무 큼)만 4xx 다.
+            try:
+                result: Response = handler(inner, body)
+            except Refused as error:
+                return _envelope(
+                    {
+                        "refused": {
+                            "code": error.code,
+                            "message": error.message,
+                            "status": error.status,
+                        }
+                    }
+                )
             return result
 
         answer: Response = await run_in_threadpool(_handled(call), request)
@@ -1096,7 +1110,7 @@ def official_route(request: Request, body: Mapping[str, Any]) -> Response:
         labels=get_process_labels,
     )
     if not verdict.allowed:
-        return _refusal(409, "calculation_refused", _plain(verdict.message or ""))
+        raise Refused(409, "calculation_refused", _plain(verdict.message or ""))
     try:
         release = _repository().publish_official_revision(
             scenario_id,
@@ -1378,7 +1392,7 @@ def clone_route(request: Request, body: Mapping[str, Any]) -> Response:
         labels=get_process_labels,
     )
     if not verdict.allowed:
-        return _refusal(409, "calculation_refused", _plain(verdict.message or ""))
+        raise Refused(409, "calculation_refused", _plain(verdict.message or ""))
     revision_source = {
         name: active["tables"][name] for name in REVISION_TABLES if name in active["tables"]
     }
@@ -1631,7 +1645,7 @@ def shift_save_route(request: Request, body: Mapping[str, Any]) -> Response:
         labels=get_process_labels,
     )
     if not verdict.allowed:
-        return _refusal(409, "calculation_refused", _plain(verdict.message or ""))
+        raise Refused(409, "calculation_refused", _plain(verdict.message or ""))
     preview = shift_preview(revision_id, years)
     preset = replace(
         snapshot.preset,

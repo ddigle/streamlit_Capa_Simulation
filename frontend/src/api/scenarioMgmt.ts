@@ -27,11 +27,14 @@ export async function postJson<T>(path: string, body: unknown, source?: Source):
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
   const parsed = (await response.json().catch(() => null)) as
-    | { data: T; error?: string; message?: string }
+    | { data: T & { refused?: { code: string; message: string; status: number } }; error?: string; message?: string }
     | null
   if (!response.ok || !parsed) {
     throw new ApiError(response.status, 'http', parsed?.error ?? null, parsed?.message ?? null)
   }
+  // 사용자가 고칠 수 있는 거절은 200 + refused(곁 거부 글) — 화면은 ApiError 로 받아 그 글을 그린다.
+  const refused = parsed.data?.refused
+  if (refused) throw new ApiError(refused.status, 'http', refused.code, refused.message)
   return parsed.data
 }
 
