@@ -1647,7 +1647,8 @@ def _status(badge: Any) -> dict[str, Any] | None:
 
 
 def alerts_block(done: Done) -> list[dict[str, Any]]:
-    """화면 알림 — 지금 화면이 내는 차례(SB-19 · SB-20 · PD-02 · PD-03 · PD-04 · PD-01)."""
+    """화면 알림 — 지금 화면 나무의 차례(본문 PD-01 마크 칸 → 이벤트 칸 SB-19 · SB-20 · PD-02 ·
+    PD-03 · PD-04)."""
     from capa_simulation import alerts
     from capa_simulation.components.state_alerts import equipment_scope, missing_handover_text
     from capa_simulation.services.korean_particle import with_object_particle, with_topic_particle
@@ -1679,16 +1680,18 @@ def alerts_block(done: Done) -> list[dict[str, Any]]:
             )
         )
     if done.error is not None and done.alert is not None:
-        notes.append(done.alert)
+        notes.insert(0, done.alert)
         return notes
     if done.process is None or done.view is None:
         return notes
+    # 설비 일정 없음 자리의 PD-01 은 본문(데이터 Error 마크 칸)에 서므로 지금 화면 차례로는
+    # 이벤트 칸 알림(SB-19 · SB-20 · PD-02 · PD-03 · PD-04)보다 앞이다.
     if done.dynamic is None and done.readiness is not None and not done.dynamic_error:
         absent = _absent_note(done)
         if absent is not None:
-            notes.append(absent)
+            notes.insert(0, absent)
     elif done.dynamic is None:
-        notes.append(_dynamic_error_note(done))
+        notes.insert(0, _dynamic_error_note(done))
     shown = done.shown_session
     scope = equipment_scope(shown) if shown is not None else None
     label = done.labels.label(str(done.process))
