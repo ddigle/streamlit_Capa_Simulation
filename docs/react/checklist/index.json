@@ -9,11 +9,11 @@
   "attributed_sure": 1691,
   "attributed_low_only": 1105,
   "shared": 343,
-  "with_checks": 2520,
-  "with_screen_checks": 2207,
-  "manual": 619,
-  "checks": 7757,
-  "screen_checks": 6103,
+  "with_checks": 2521,
+  "with_screen_checks": 2208,
+  "manual": 618,
+  "checks": 7758,
+  "screen_checks": 6104,
   "with_rule_id": 348,
   "rules": 75,
   "rules_without_item": 26
@@ -205,11 +205,11 @@
    "high": 4,
    "middle": 82,
    "low": 22,
-   "with_checks": 97,
-   "with_screen_checks": 92,
-   "manual": 11,
-   "checks": 360,
-   "screen_checks": 304
+   "with_checks": 98,
+   "with_screen_checks": 93,
+   "manual": 10,
+   "checks": 361,
+   "screen_checks": 305
   },
   {
    "screen": "available_equipment_status",

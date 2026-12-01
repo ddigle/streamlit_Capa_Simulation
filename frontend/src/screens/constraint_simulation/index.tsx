@@ -123,6 +123,10 @@ type Resolved = {
   month?: number
   month_picked?: boolean
   held?: string[]
+  mode?: 'constraint' | 'schedule'
+  s_start?: number
+  s_deadline?: number
+  s_objective?: 'earliest' | 'even'
 }
 type View = { blocks: Record<string, unknown>; meta: { resolved?: Resolved; today: string } }
 
@@ -234,10 +238,25 @@ export default function ConstraintSimulation() {
     if (!meta) return
     // 보낸 공정 · 제품이 선택지에 없어 서버가 기본값을 골랐으면 그 값을 적는다(지금 prune_choice — 되쓰기).
     // 누른 달이 보이는 달 밖으로 나가면 걷는다 — 다시 영향 시작 달을 따른다(settle_selected_month).
+    // 서버가 그 칸을 이번에 정한 때만 고친다 — 멈춘 갈래 · 다른 모드 응답에 없는 칸은 그대로 둔다(지금 세션 칸처럼).
+    const has = (key: keyof Resolved) => Object.prototype.hasOwnProperty.call(meta, key)
     let next = conditions
-    if (next.process !== undefined && meta.process !== next.process) next = applyPatch(next, { process: meta.process ?? undefined })
-    if (next.product !== undefined && meta.product !== next.product) next = applyPatch(next, { product: meta.product ?? undefined })
-    if (next.month !== undefined && !meta.month_picked) next = settleMonth(next, false)
+    if (next.process !== undefined && has('process') && meta.process !== next.process) {
+      next = applyPatch(next, { process: meta.process ?? undefined })
+    }
+    if (next.product !== undefined && has('product') && meta.product !== next.product) {
+      next = applyPatch(next, { product: meta.product ?? undefined })
+    }
+    if (next.month !== undefined && has('month_picked') && !meta.month_picked) next = settleMonth(next, false)
+    // 개조 일정 시작 · 기한 · 목적 — 선택지 밖이면 서버가 「내일」 · 「없음」 · 「가장 빨리」 로 고른다(settle_choice ·
+    // settle_objective — 되쓰기).
+    if (next.sStart !== undefined && has('s_start') && meta.s_start !== next.sStart) next = applyPatch(next, { sStart: meta.s_start })
+    if (next.sDeadline !== undefined && has('s_deadline') && meta.s_deadline !== next.sDeadline) {
+      next = applyPatch(next, { sDeadline: meta.s_deadline })
+    }
+    if (next.sObjective !== undefined && has('s_objective') && meta.s_objective !== next.sObjective) {
+      next = applyPatch(next, { sObjective: meta.s_objective })
+    }
     if (next !== conditions) setConditions(next)
   }, [data, view.isPlaceholderData, meta, lastProcess, setLastProcess, conditions, setConditions])
 

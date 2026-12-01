@@ -3,8 +3,8 @@
  "scope": "제약 시뮬레이션 108항목 전부",
  "summary": {
   "장치": 10,
-  "장면": 16,
-  "통과": 52,
+  "장면": 15,
+  "통과": 53,
   "다른 화면": 8,
   "미구현": 10,
   "부분": 4,
@@ -107,7 +107,7 @@
    "id": "test_constraint_simulation_holdings_page::test_the_picks_survive_a_round_trip",
    "confidence": "중",
    "verdict": "통과",
-   "note": "조건 객체(공정마다 고름 포함)는 화면 값 칸 — 탭을 다녀와도 그대로",
+   "note": "탭 왕복 뒤 고른 호기 칩 그대로(tab_keeps_held_chip)",
    "sentence": "(the picks survive a round trip)"
   },
   {
@@ -413,7 +413,7 @@
    "id": "test_constraint_simulation_page::test_conditions_and_the_picked_month_survive_a_round_trip_and_get_pruned",
    "confidence": "중",
    "verdict": "통과",
-   "note": "탭 왕복 그대로 · 보이는 달 밖 누른 달은 걷음(settleMonth)",
+   "note": "탭 왕복 · 개조 일정 왕복 · 멈춘 공정 다녀옴 뒤에도 제품 · 누른 달 그대로(product_and_month_survive_schedule · month_survives_stopped_process), 보이는 달 밖이면 걷음(settleMonth)",
    "sentence": "(conditions and the picked month survive a round trip and get pruned)"
   },
   {
@@ -755,7 +755,7 @@
    "id": "test_modification_schedule_page::test_a_deadline_that_cannot_hold_the_window_reports_the_alternatives",
    "confidence": "하",
    "verdict": "통과",
-   "note": "장면 「못 맞춤(40대 · 기한 27.03)」 — 요약 · 대안 갈래 같음(대안 줄은 같은 shortfall_lines)",
+   "note": "장면 「못 맞춤(16대 · 기한 27.01)」 — 요약 「3 / 16대」 · 「못 맞춤」 같음, 대안 줄은 같은 shortfall_lines",
    "sentence": "기한 「26.02 W/D 첫날 전」 = 1/24 — 1/16 부터 9일뿐이라 30일 개조는 한 대도 못 넣는다."
   },
   {
@@ -769,11 +769,11 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "코드(api/constraint_simulation_view.py)",
+   "evidence": "서버 시험(tests/test_web_constraint_simulation.py)",
    "id": "test_modification_schedule_page::test_a_service_error_is_a_schedule_error_not_an_equipment_error",
    "confidence": "하",
-   "verdict": "장면",
-   "note": "미확인 — 서비스 오류는 계산 try 에서만 「개조 일정을 찾지 못했습니다」",
+   "verdict": "통과",
+   "note": "장면 「가용보다 많은 대수」 — 서비스 오류가 「개조 일정을 찾지 못했습니다」(설비 오류 아님) · 마크 같음",
    "sentence": "(a service error is a schedule error not an equipment error)"
   },
   {
@@ -809,7 +809,7 @@
    "id": "test_modification_schedule_page::test_schedule_conditions_and_the_mode_survive_a_round_trip",
    "confidence": "하",
    "verdict": "통과",
-   "note": "조건 객체에 모드 · 개조 일정 칸이 들어 탭을 다녀와도 그대로",
+   "note": "개조 일정에서 탭 왕복 뒤 모드 · 상한 「없음」 그대로(schedule_survives_tab)",
    "sentence": "(schedule conditions and the mode survive a round trip)"
   },
   {

@@ -215,7 +215,15 @@ CASES.update(
                 "general": "105",
             },
         ),
-        "개조 일정 — 못 맞춤(40대 · 기한 27.03)": (
+        "개조 일정 — 못 맞춤(16대 · 기한 27.01)": (
+            {
+                SCHEDULE: "schedule",
+                "constraint_sim_sched_units": 16,
+                "constraint_sim_sched_deadline": 202701,
+            },
+            {"mode": "schedule", "s_units": "16", "s_deadline": "202701"},
+        ),
+        "개조 일정 — 가용보다 많은 대수(계산 오류)": (
             {
                 SCHEDULE: "schedule",
                 "constraint_sim_sched_units": 40,
@@ -314,7 +322,7 @@ def _compare(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     patch: Any = None,
-) -> None:
+) -> Any:
     import fp_api
     import fp_core
     import fp_registry
@@ -376,6 +384,55 @@ def _compare(
         show_values=True,
     )
     assert not [item.line() for item in findings], [item.line() for item in findings]
+    return built
+
+
+def _card(built: Any) -> str:
+    return " ".join(built.blocks[f"{view.VIEW}/card"]["items"])
+
+
+def _kpis(built: Any) -> list[str]:
+    return [item["value"] for item in built.blocks.get(f"{view.VIEW}/kpis", {}).get("items", [])]
+
+
+# 조건마다 그 조건이 두 길 모두에 실제로 걸렸다는 표지 — 아무 길에도 닿지 않아 같아지는 일을 막는다.
+MARKS: dict[str, Any] = {
+    "개조 끔 · 비중 끔": lambda b: _kpis(b)[-1] == "—" and b.resolved["proportional"] is False,
+    "보유 호기 · 사라진 호기 · 목록 밖 보유": lambda b: (
+        "뺐습니다" in _card(b) and "고른 호기 2대" in _card(b)
+    ),
+    "신규 켬 · 기준 105 · 제약 140 · 개조 45일": lambda b: (
+        "기여" in _card(b) and b.blocks[f"{view.VIEW}/card"]["target"]["value"] == 140
+    ),
+    "다른 공정 · HOME 기준 단추": lambda b: b.resolved["process"] == "TC Bonding",
+    "누른 달 · 모자란 달이 있는 공정": lambda b: (
+        b.resolved["month"] == 202705
+        and b.resolved["month_picked"] is True
+        and f"{view.VIEW}/short" in b.blocks
+    ),
+    "설비 일정 없음(빈 상태 회색 줄)": lambda b: f"{view.VIEW}/empty" in b.blocks,
+    "설비 일정 없음(Cut-off 미기재 마크)": lambda b: f"{view.VIEW}/error" in b.blocks,
+    "고친 기간 · 부품 제품": lambda b: (
+        (b.resolved["start"], b.resolved["end"]) == (202701, 202712)
+        and b.resolved["product"] == "DEMO-H12A (DEMO_CUSTOM_A)"
+    ),
+    "개조 일정 — 기본": lambda b: f"{view.VIEW}/schedule.list" in b.blocks,
+    "개조 일정 — 기한 · 가장 고르게 · 상한 2 · 여유 2.5 · 6대": lambda b: (
+        b.resolved["s_deadline"] == 202706 and b.resolved["s_objective"] == "even"
+    ),
+    "개조 일정 — 달 맞춤 · 시작 달 · 다른 공정 · 기준 105": lambda b: (
+        b.resolved["s_start"] == 202702 and b.resolved["process"] == "Post Mold Cure"
+    ),
+    "개조 일정 — 못 맞춤(16대 · 기한 27.01)": lambda b: (
+        f"{view.VIEW}/schedule.shortfall" in b.blocks
+    ),
+    "개조 일정 — 가용보다 많은 대수(계산 오류)": lambda b: (
+        "개조 일정을 찾지 못했습니다" in b.blocks[f"{view.VIEW}/error"]["message"]
+    ),
+    "개조 일정 — 설비 일정 없음": lambda b: (
+        f"{view.VIEW}/error" in b.blocks and b.resolved["mode"] == "schedule"
+    ),
+}
 
 
 @pytest.mark.parametrize("case", list(CASES))
@@ -383,7 +440,8 @@ def test_conditions_match_the_page(
     case: str, sample: tuple[Path, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     state, query = CASES[case]
-    _compare(state, query, sample, tmp_path, monkeypatch)
+    built = _compare(state, query, sample, tmp_path, monkeypatch)
+    assert MARKS[case](built), (case, built.resolved)
 
 
 @pytest.mark.parametrize("scene", list(SCENES))
@@ -393,4 +451,5 @@ def test_stop_scenes_match_the_page(
     """멈추는 갈래 — 지금 화면 시험과 같은 흉내(계산 칸 함수를 바꿈)를 두 길에 함께 건다. 새 서버도
     그 이름을 부를 때 모듈에서 찾는다."""
     patch, state, query = SCENES[scene]
-    _compare(state, query, sample, tmp_path, monkeypatch, patch)
+    built = _compare(state, query, sample, tmp_path, monkeypatch, patch)
+    assert f"{view.VIEW}/error" in built.blocks, scene
