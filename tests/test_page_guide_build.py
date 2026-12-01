@@ -160,6 +160,59 @@ def test_scattered_targets_are_cut_one_by_one_and_stacked(tmp_path: Path) -> Non
     assert len(step["fullBoxes"]) == 2
 
 
+def test_stacked_form_fields_wider_than_the_split_stay_on_one_piece(tmp_path: Path) -> None:
+    """위아래로 붙은 넓은 폼 칸을 표적마다 자르면 장이 겹쳐 쌓인다 — 한 장으로 묶고 폭만 줄인다."""
+    rects = {
+        "name": [330, 200, 1080, 60],
+        "code": [330, 275, 1080, 60],
+        "memo": [330, 350, 1080, 90],
+        "save": [330, 455, 120, 35],
+    }
+    shots = _one_step_shots(tmp_path, rects)
+    assembler = core.Assembler(shots)
+    focus = [{"t": name, "n": index} for index, name in enumerate(rects, start=1)]
+    step = assembler.step({"id": "t"}, {"id": "x", "state": "s", "focus": focus})
+
+    assert "crop" not in step and len(step["crops"]) == 1
+    piece = step["crops"][0]
+    assert [box["n"] for box in piece["boxes"]] == [1, 2, 3, 4]
+    # 합집합 + 여백(y 156 … 534)을 폭 CLIP_W 로 자르고, 배율 2 를 폭 960 으로 줄였다
+    assert assembler.frames["step:t.x"] == [[286, 156, core.CLIP_W, 378]]
+    picture = _decode(assembler.images[piece["crop"]["src"]])
+    assert picture.width == core.CROP_MAX
+    assert picture.height == round(378 * 2 * core.CROP_MAX / (core.CLIP_W * 2))
+
+
+def test_a_far_target_keeps_its_own_piece_beside_a_stacked_form(tmp_path: Path) -> None:
+    shots = _one_step_shots(
+        tmp_path,
+        {
+            "name": [330, 200, 1080, 60],
+            "memo": [330, 275, 1080, 90],
+            "badge": [20, 700, 200, 30],
+            "chip": [1150, 210, 100, 30],
+        },
+    )
+    assembler = core.Assembler(shots)
+    step = assembler.step(
+        {"id": "t"},
+        {
+            "id": "x",
+            "state": "s",
+            "focus": [
+                {"t": "name", "n": 1},
+                {"t": "badge", "n": 2},
+                {"t": "memo", "n": 3},
+                {"t": "chip", "n": 4},
+            ],
+        },
+    )
+
+    # 폼 두 칸은 한 장, 아래 왼쪽 배지는 겹치지 않아 제 장, 오른쪽 칩은 겹쳐도 묶으면 폭 CLIP_W
+    # 밖으로 왼쪽 끝이 나가 제 장 — 장 차례는 원고에서 처음 나온 차례
+    assert [[box["n"] for box in piece["boxes"]] for piece in step["crops"]] == [[1, 3], [2], [4]]
+
+
 def test_one_wide_target_keeps_only_its_left_part(tmp_path: Path) -> None:
     shots = _one_step_shots(tmp_path, {"form": [100, 200, 1200, 300]})
     assembler = core.Assembler(shots)

@@ -33,6 +33,7 @@ import contextlib
 import copy
 import hashlib
 import io
+import itertools
 import json
 import os
 import re
@@ -123,7 +124,7 @@ MIN_W: Final = 460  # 너무 작게 잘리면 어디인지 모른다
 MIN_H: Final = 250
 FULL_W: Final = 1440  # 전체 화면 그림(작은 지도 · 크게 보기 · 앱 창 예시)의 폭
 CROP_MAX: Final = 960  # 단계 그림 폭 상한(가이드 창 480px 의 2배)
-SPLIT_W: Final = 760  # 표적이 이보다 넓게 흩어지면 표적마다 잘라 위아래로 쌓는다
+SPLIT_W: Final = 760  # 표적이 이보다 넓게 흩어지면 무리마다 잘라 위아래로 쌓는다(`pieces`)
 SPLIT_MIN_W: Final = 440
 SPLIT_MIN_H: Final = 150
 CLIP_W: Final = 700  # 한 표적이 이보다 넓으면(폼 · 넓은 표) 왼쪽(이름 · 입력 시작)만
@@ -735,6 +736,16 @@ def frame_around(
     return [round(x0), round(y0), round(x1 - x0), round(y1 - y0)]
 
 
+def touches(first: Sequence[float], second: Sequence[float]) -> bool:
+    """두 `[x, y, w, h]` 가 겹치거나 변이 맞닿나."""
+    return (
+        first[0] <= second[0] + second[2]
+        and second[0] <= first[0] + first[2]
+        and first[1] <= second[1] + second[3]
+        and second[1] <= first[1] + first[3]
+    )
+
+
 @dataclass
 class AssemblyReport:
     """조립이 남긴 수 — 그림 장수 · 대신한 예시 자리 · 그림 없는 단계 · 못 찾은 상자."""
@@ -956,20 +967,14 @@ class Assembler:
         clip_w = int(step.get("clip_w", CLIP_W))
         framed = [f for f in focus if f.get("frame", True) is not False and self.find(state_id, f)]
         if frame[2] > SPLIT_W and len(framed) > 1:
-            # 흩어진 표적 — 표적마다 한 장씩(번호 상자는 그 장에만)
-            crops = []
-            for item in framed:
-                one = self.rect(state_id, [item], min_w=SPLIT_MIN_W, min_h=SPLIT_MIN_H)
-                assert one is not None
-                if one[2] > clip_w:
-                    one = [one[0], one[1], clip_w, one[3]]
-                crops.append(
-                    {
-                        "crop": self.crop(state_id, one, where=where),
-                        "boxes": self.boxes(state_id, [item], one),
-                    }
-                )
-            out["crops"] = crops
+            # 흩어진 표적 — 무리마다 한 장씩(번호 상자는 그 장에만)
+            out["crops"] = [
+                {
+                    "crop": self.crop(state_id, one, where=where),
+                    "boxes": self.boxes(state_id, items, one),
+                }
+                for items, one in self.pieces(state_id, framed, clip_w)
+            ]
         else:
             if frame[2] > clip_w and len(framed) <= 1:
                 frame = [frame[0], frame[1], clip_w, frame[3]]
@@ -980,6 +985,45 @@ class Assembler:
         out["area"] = pct(frame, self.whole)
         self._note_picture(where, state_id)
         return out
+
+    def pieces(
+        self, state_id: str, framed: Sequence[Mapping[str, Any]], clip_w: int
+    ) -> list[tuple[list[Mapping[str, Any]], list[int]]]:
+        """흩어진 표적을 장으로 나눈다 — `(표적들, 자르기 틀)` 줄, 원고 차례.
+
+        표적마다 자른 장(최소 SPLIT_MIN_*, 폭은 `clip_w` 까지)이 겹치거나 맞닿으면 한 장으로
+        묶는다 — 위아래로 붙은 폼 칸을 따로 자르면 장이 겹쳐 쌓여 앞 장 끝의 칸 이름 밑에 다음 장
+        첫머리의 다른 칸 값이 붙어 보인다. 묶은 장도 폭은 `clip_w` 까지라, 어느 표적이든 제
+        장에서보다 가로로 더 잘리면 묶지 않는다(옆으로 떨어진 표적은 제 장에 남는다)."""
+
+        def cut(items: Sequence[Mapping[str, Any]]) -> list[int]:
+            one = self.rect(state_id, items, min_w=SPLIT_MIN_W, min_h=SPLIT_MIN_H)
+            assert one is not None
+            return [one[0], one[1], clip_w, one[3]] if one[2] > clip_w else one
+
+        def seen(item: Mapping[str, Any], one: Sequence[int]) -> float:
+            rect = self.find(state_id, item)
+            assert rect is not None
+            left, right = max(rect[0], one[0]), min(rect[0] + rect[2], one[0] + one[2])
+            return max(0.0, right - left) / max(rect[2], 1.0)
+
+        order = {id(item): index for index, item in enumerate(framed)}
+        alone = {id(item): seen(item, cut([item])) for item in framed}
+        pieces = [([item], cut([item])) for item in framed]
+        joined = True
+        while joined:
+            joined = False
+            for first, second in itertools.combinations(range(len(pieces)), 2):
+                if not touches(pieces[first][1], pieces[second][1]):
+                    continue
+                items = sorted(pieces[first][0] + pieces[second][0], key=lambda i: order[id(i)])
+                one = cut(items)
+                if all(seen(item, one) >= alone[id(item)] - 0.005 for item in items):
+                    pieces[first] = (items, one)
+                    del pieces[second]
+                    joined = True
+                    break
+        return pieces
 
     def concept(self, concept: Mapping[str, Any]) -> dict[str, Any]:
         out = dict(concept)
@@ -1313,7 +1357,7 @@ ACCEPTED_FORM: Final = 1
 # `pct`, 틀 `template.html` 의 상자 그리기. 올리지 않는 것 — PAD · MIN_* · SPLIT_* 같은 틀 상수
 # (바뀌면 `f` 로 잡힌다), 화질 · 출력 폭 상수(CROP_QUALITY · FULL_W · THUMB_WIDTH · SPOT_WIDTH 등 —
 # 좌표와 상관없다). 올리면 다음 회차는 모든 자리를 바뀜으로 본다(`바뀜 전부 조립 규칙`).
-ACCEPT_RULES: Final = 1
+ACCEPT_RULES: Final = 2
 # 표적 자리 · 크기와 자르기 틀이 이 px 를 넘게 움직이면 바뀜이다(사내 첫 두 회차의 `흔들림` 으로
 # 다시 정한다 — 명세 7절 8단계).
 MOVE_TOL_PX: Final = 2
