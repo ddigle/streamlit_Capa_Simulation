@@ -1,13 +1,13 @@
 {
- "about": "React 판 점검표 처분 기록 — HOME 설정 갈래(rs-home-settings, 2026-12-02). home.json 604 항목 가운데 「HOME 설정」 팝업 · 공용 설정 시험(파일 13개 전부 + home_page · grade_ui_calc · page_tabs · process_field 에서 설정 낱말로 고른 것)만 처분한다. 갈래 뜻: 통과(근거로 확인) · 부분 · 실패 · 장치(Streamlit 장치 — React 에 같은 장치가 없어 해당 없음) · 가정(Q9 등 권장안으로 바꾼 동작) · 다른 화면(HOME 보기 갈래) · 코드(지었으나 따로 확인 안 함).",
+ "about": "React 판 점검표 처분 기록 — HOME 설정 갈래(rs-home-settings, 2026-12-02). home.json 604 항목 가운데 「HOME 설정」 팝업 · 공용 설정 시험(파일 13개 전부 + home_page · grade_ui_calc · page_tabs · process_field 에서 설정 낱말로 고른 것)만 처분한다. 갈래 뜻: 통과(근거로 확인) · 부분 · 실패 · 장치(Streamlit 장치 — React 에 같은 장치가 없어 해당 없음) · 가정(Q9 등 권장안으로 바꾼 동작) · 다른 화면(HOME 보기 갈래) · 코드(지었으나 따로 확인 안 함). 처분은 손 규칙(이름 조각 · 낱말)으로 짓고 장치 · 통과 · 코드 줄은 한 번 훑어 고쳤다 — 항목마다 따로 재현하지는 않았다.",
  "scope": "HOME 설정 몫 214항목(home.json 604 가운데)",
  "summary": {
   "통과": 28,
-  "코드": 44,
+  "코드": 56,
   "가정": 11,
-  "장치": 90,
+  "장치": 63,
   "부분": 2,
-  "다른 화면": 38,
+  "다른 화면": 53,
   "실패": 1
  },
  "rows": [
@@ -718,8 +718,8 @@
    "evidence": "",
    "id": "test_home_page::test_renaming_the_viewed_preset_from_preference_carries_the_view_on_return",
    "confidence": "중",
-   "verdict": "장치",
-   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "verdict": "다른 화면",
+   "note": "HOME 사이드바 「주요공정 히트맵」 의 보는 프리셋(HOME 보기 갈래) — 저장 답의 target 으로 옮길 수 있음",
    "sentence": "보던 프리셋의 이름을 「HOME 설정」 팝업 Preference 에서 두 번 바꾸고 팝업을 닫으면 첫 화면부터 새 이름이다."
   },
   {
@@ -899,7 +899,7 @@
    "id": "test_page_tabs::test_a_manual_downtime_draft_marks_the_equipment_tab_and_the_change_chip_from_any_page",
    "confidence": "상",
    "verdict": "다른 화면",
-   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "note": "가용설비 현황(그 화면 갈래)",
    "sentence": "가용설비 현황 Preference 「입력 비가동」 초안은 세션 칸이라 화면을 옮겨도 남지만 새로고침 · 테마 전환에는 사라진다(2026-11-19 사용자 요청). 어느 화면에서나 가용설비 현황 탭에 점, 머리 변경 칩 「저장 안 함」 에 Preference 탭을 가리키는 한 줄이 선다."
   },
   {
@@ -970,8 +970,8 @@
    "evidence": "",
    "id": "test_preference_profile_conflicts::test_a_preset_renamed_by_someone_else_is_not_saved_over_another_preset",
    "confidence": "하",
-   "verdict": "장치",
-   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "verdict": "코드",
+   "note": "고칠 프리셋이 없어졌으면 서버가 거절(_stale_key_process_target · 없는 이름 409)",
    "sentence": "고칠 프리셋의 이름이 바뀌면 「고칠 프리셋」 이 맨 앞 프리셋으로 넘어간다 — 그 회차의 제출을 쓰면 맨 앞 프리셋을 그대로 다시 쓰고 「저장했습니다」 를 띄웠다."
   },
   {
@@ -988,8 +988,8 @@
    "evidence": "",
    "id": "test_preference_profile_conflicts::test_a_save_on_a_fresh_screen_still_saves",
    "confidence": "하",
-   "verdict": "장치",
-   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "verdict": "코드",
+   "note": "새 저장본을 받은 뒤의 저장은 그 version 으로 지남",
    "sentence": "새 화면에서 고친 세 저장은 저장한다. 앞 저장의 성공 알림은 느린 둘째 누름의 창 안 회차에 다시 서므로(write_guard.held_notice) 창은 시험이 0 으로 정한다 — 저장마다 그 알림 하나만 본다."
   },
   {
@@ -1015,8 +1015,8 @@
    "evidence": "",
    "id": "test_preference_profile_conflicts::test_after_a_refused_preset_save_name_and_processes_show_the_latest_save",
    "confidence": "하",
-   "verdict": "장치",
-   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "verdict": "코드",
+   "note": "거절 뒤 다시 받은 저장본으로 이름 · 공정 두 칸이 함께 다시 섬",
    "sentence": "남의 저장에 거부된 뒤 이름·공정 두 칸이 **둘 다** 고칠 프리셋의 최신 저장본이다(Top5 구간과 같은 꼴, 2026-11-01 결정 N7-preset). 칸에 key 가 없으면 위젯 id 가 값을 따라 남이 바꾼 칸만 새로 섰다 — 공정만 바뀌면 이름 칸에 이 화면이 친 이름이,"
   },
   {
@@ -1123,8 +1123,8 @@
    "evidence": "",
    "id": "test_threshold_editor::test_a_month_edit_refused_by_another_sessions_save_does_not_come_back_on_the_next_press",
    "confidence": "하",
-   "verdict": "장치",
-   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "verdict": "코드",
+   "note": "거절 뒤 재료를 다시 받아 편집기가 새 저장본으로 다시 섬(열쇠 = version)",
    "sentence": "남의 저장에 거부된 뒤 표는 최신 저장본으로 다시 서고, 다시 누르면 옛 편집을 쓰지 않는다."
   },
   {
@@ -1132,8 +1132,8 @@
    "evidence": "",
    "id": "test_threshold_editor::test_a_month_edit_sent_with_the_press_still_reaches_the_version_check",
    "confidence": "하",
-   "verdict": "장치",
-   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "verdict": "코드",
+   "note": "보낸 expected_version 은 편집을 시작한 저장본 — 서버 대조가 거절",
    "sentence": "남이 먼저 저장한 뒤의 제출 회차는 표가 새 저장본으로 서지만 대조 값이 옛 version 이라 저장소가 거부한다 — 「바뀐 것이 없습니다」 나 조용한 저장이 되지 않는다."
   },
   {
@@ -1177,8 +1177,8 @@
    "evidence": "",
    "id": "test_threshold_editor::test_a_save_after_another_session_saved_is_rejected",
    "confidence": "하",
-   "verdict": "장치",
-   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "verdict": "코드",
+   "note": "옛 version 409(같은 처리기)",
    "sentence": "(a save after another session saved is rejected)"
   },
   {
@@ -1285,8 +1285,8 @@
    "evidence": "",
    "id": "test_threshold_editor::test_an_unsent_month_edit_is_dropped_when_another_session_saves_meanwhile",
    "confidence": "하",
-   "verdict": "장치",
-   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "verdict": "코드",
+   "note": "새 저장본을 받으면 편집기가 다시 서며 보내지 않은 칸을 버림",
    "sentence": "탭을 오가는 회차(제출 아님)가 남의 저장을 그리면 이 화면의 보내지 않은 월별 편집은 버려진다 — 본 version 만 최신으로 올라간 채 옛 편집이 남아 남의 월별 기준을 거부 없이 덮었다."
   },
   {
@@ -1393,8 +1393,8 @@
    "evidence": "",
    "id": "test_threshold_editor::test_unsaved_default_fields_follow_a_new_official_preset_together",
    "confidence": "하",
-   "verdict": "장치",
-   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "verdict": "코드",
+   "note": "v0 두 칸 = load_global_securement_threshold 의 공식 프리셋 값(서버가 읽을 때마다)",
    "sentence": "저장본이 없는 v0 의 두 칸은 최신 공식버전 프리셋 값이다 — 공식버전이 바뀌어 그 값이 바뀌면 두 칸이 함께 새 값으로 선다(version 만 key 에 두면 v0 에 머문 칸이 옛 프리셋을 들고 있었다)."
   },
   {
@@ -1447,8 +1447,8 @@
    "evidence": "",
    "id": "test_unchanged_profile_saves::test_a_failed_monthly_amount_save_keeps_the_typed_memo",
    "confidence": "하",
-   "verdict": "장치",
-   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "verdict": "코드",
+   "note": "실패면 메모 칸을 지우지 않음(편집기가 다시 서지 않음)",
    "sentence": "저장이 오류로 끝난 회차는 적은 메모를 지우지 않는다 — 다시 누르면 그 메모가 실린다."
   },
   {
@@ -1456,8 +1456,8 @@
    "evidence": "",
    "id": "test_unchanged_profile_saves::test_a_key_process_preset_save_without_changes_makes_no_new_version",
    "confidence": "하",
-   "verdict": "장치",
-   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "verdict": "코드",
+   "note": "바뀐 것 없음 — 같은 판정(이름 · 공정 차례) · 같은 글",
    "sentence": "고칠 프리셋의 이름·공정 그대로 누른 「프리셋 저장」 은 새 버전 없이 「바뀐 것이 없습니다」 다. 공정 차례만 바꿔도 바뀐 것이다(고른 차례가 행 순서) — 저장한다."
   },
   {
@@ -1609,8 +1609,8 @@
    "evidence": "",
    "id": "test_unchanged_profile_saves::test_an_advance_load_save_without_changes_makes_no_new_version",
    "confidence": "하",
-   "verdict": "장치",
-   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "verdict": "코드",
+   "note": "바뀐 것 없음 — same_monthly_amounts 그대로 · 표지는 표 위 그대로",
    "sentence": "보이는 달의 값 그대로 누른 「선행 B/O 저장」 은 새 버전 없이 「바뀐 것이 없습니다」 를 띄우고, 조회기간 밖 저장분 표지도 누르지 않은 회차처럼 선다. 메모만 적어도 같고, 칸을 고치면 저장한다."
   },
   {
@@ -1627,8 +1627,8 @@
    "evidence": "",
    "id": "test_unchanged_profile_saves::test_an_execution_capacity_save_without_changes_makes_no_new_version",
    "confidence": "하",
-   "verdict": "장치",
-   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "verdict": "코드",
+   "note": "바뀐 것 없음 — _same_execution_capacity 그대로 · 짝 없는 행 경고 그대로",
    "sentence": "고친 칸 없이 누른 「확보율 보정 저장」 은 새 버전 없이 「바뀐 것이 없습니다」 를 띄우고, 누르지 않은 회차가 그리던 짝 없는 행 안내도 그대로 선다. 메모만 적어도 같고, 칸을 고치면 저장한다."
   },
   {
@@ -1672,8 +1672,8 @@
    "evidence": "",
    "id": "test_write_guard_cas::test_a_double_press_of_a_cleaning_publish_moves_like_the_first_press",
    "confidence": "중",
-   "verdict": "장치",
-   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "verdict": "다른 화면",
+   "note": "시나리오 관리 공식 지정(그 화면 갈래)",
    "sentence": "공식과 같아진 차이만 남은 최신 rN 의 「공식으로 지정」 은 정리 리비전 rN+1 을 발행하고 리비전 상자·세션을 그리로 옮긴다. 더블클릭의 첫 회차가 발행 직후(옮기기 전 첫 세션 칸 접근에서) 끊기면 둘째 회차는 옛 r2 를 고른 채 「최신이 아닌 리비전은 정리해 발행하지 않습니다"
   },
   {
@@ -1681,8 +1681,8 @@
    "evidence": "",
    "id": "test_write_guard_cas::test_a_double_press_of_the_auto_update_settings_saves_once_and_says_saved",
    "confidence": "중",
-   "verdict": "장치",
-   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "verdict": "다른 화면",
+   "note": "시나리오 관리 자동 갱신(그 화면 갈래)",
    "sentence": "첫 누름이 저장한 직후 끊기면 둘째 누름의 대조가 저장 전 version 이라 저장소가 거부했고, 자동 갱신 설정은 제 저장 판정이 없어 「다른 사용자가 먼저 저장」 을 알렸다."
   },
   {
@@ -1699,8 +1699,8 @@
    "evidence": "",
    "id": "test_write_guard_cas::test_a_double_press_of_the_equipment_revision_save_saves_once_and_says_saved",
    "confidence": "중",
-   "verdict": "장치",
-   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "verdict": "다른 화면",
+   "note": "가용설비 현황(그 화면 갈래)",
    "sentence": "설비 마스터 「리비전 저장」 더블클릭 — 둘째 누름이 편집본을 비우기 전의 출발점으로 다시 저장해 「다른 사용자가 먼저 공통 대장 r2를 저장해 저장하지 않았습니다」 가 남았다."
   },
   {
@@ -1708,8 +1708,8 @@
    "evidence": "",
    "id": "test_write_guard_cas::test_a_double_press_of_the_layout_clear_moves_like_the_first_press",
    "confidence": "중",
-   "verdict": "장치",
-   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "verdict": "다른 화면",
+   "note": "Space(그 화면 갈래)",
    "sentence": "「배치 차이 모두 지우기」 더블클릭 — 첫 회차가 새 리비전(r3)을 쓰고 옮기기 전에 끊기면 둘째 회차에는 지울 차이가 없어 단추가 서지 않아 둘째 누름이 버려지고, 세션·리비전 상자가 옛 r2 에 남았다. 다음 회차가 표지를 보고 잇는다(위 발행과 같은 꼴)."
   },
   {
@@ -1717,8 +1717,8 @@
    "evidence": "",
    "id": "test_write_guard_cas::test_a_double_press_of_the_official_release_publishes_once_and_says_published",
    "confidence": "중",
-   "verdict": "장치",
-   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "verdict": "다른 화면",
+   "note": "시나리오 관리 공식 지정(그 화면 갈래)",
    "sentence": "「공식버전으로 지정」 더블클릭 — 둘째 누름의 회차가 「지금 공식」 을 그 회차에 다시 읽어 넘기면 대조를 지나 공식이 하나 더 섰고, 팝업이 보인 번호를 넘기면 제 지정을 「다른 사람이 먼저 지정」 으로 알렸다. 팝업이 지정 단추를 누르지 않은 회차에 보인 번호(본 값)로 대조하고 제"
   },
   {
@@ -1744,8 +1744,8 @@
    "evidence": "",
    "id": "test_write_guard_cas::test_a_double_press_of_the_process_rename_save_cut_in_its_cleanup_says_saved",
    "confidence": "중",
-   "verdict": "장치",
-   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "verdict": "다른 화면",
+   "note": "Admin Proc Rename(그 화면 갈래)",
    "sentence": "(a double press of the process rename save cut in its cleanup says saved)"
   },
   {
@@ -1753,8 +1753,8 @@
    "evidence": "",
    "id": "test_write_guard_cas::test_a_double_press_of_the_revision_name_save_renames_once_and_says_saved",
    "confidence": "중",
-   "verdict": "장치",
-   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "verdict": "다른 화면",
+   "note": "시나리오 관리 리비전 이름(그 화면 갈래)",
    "sentence": "「변경 저장」 더블클릭 — 둘째 누름의 콜백이 첫 누름이 지우기 전의 초안을 들고 와 같은 바꿈을 다시 보내 「다른 사용자가 먼저 이름을 바꿨습니다(지금: 새 이름)」 이 남았다."
   },
   {
@@ -1798,8 +1798,8 @@
    "evidence": "",
    "id": "test_write_guard_cas::test_a_slow_double_press_of_the_auto_update_settings_repeats_the_success",
    "confidence": "중",
-   "verdict": "장치",
-   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "verdict": "다른 화면",
+   "note": "시나리오 관리 자동 갱신(그 화면 갈래)",
    "sentence": "느린 더블클릭(0.4초 — 둘째 누름이 첫 저장 뒤 새로 그린 화면에 닿는다)은 같은 값이라 「바뀐 것이 없습니다」 가 방금 성공 알림을 덮었다(브라우저 확인 2026-10-26). 창 안이면 방금 성공을 다시 알린다."
   },
   {
@@ -1807,8 +1807,8 @@
    "evidence": "",
    "id": "test_write_guard_cas::test_an_old_popup_double_press_after_another_release_keeps_the_refusal",
    "confidence": "중",
-   "verdict": "장치",
-   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "verdict": "다른 화면",
+   "note": "시나리오 관리 공식 지정(그 화면 갈래)",
    "sentence": "(an old popup double press after another release keeps the refusal)"
   },
   {
@@ -1825,8 +1825,8 @@
    "evidence": "",
    "id": "test_write_guard_cas::test_an_old_screen_double_press_after_another_equipment_save_keeps_the_refusal",
    "confidence": "중",
-   "verdict": "장치",
-   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "verdict": "다른 화면",
+   "note": "가용설비 현황(그 화면 갈래)",
    "sentence": "(an old screen double press after another equipment save keeps the refusal)"
   },
   {
@@ -1852,8 +1852,8 @@
    "evidence": "",
    "id": "test_write_guard_cas::test_an_old_screen_double_press_after_another_process_rename_keeps_the_refusal",
    "confidence": "중",
-   "verdict": "장치",
-   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "verdict": "다른 화면",
+   "note": "Admin Proc Rename(그 화면 갈래)",
    "sentence": "Proc Rename 직접 편집 — 위와 같은 꼴(「공용 공정 표시명 저장」)."
   },
   {
@@ -1861,8 +1861,8 @@
    "evidence": "",
    "id": "test_write_guard_cas::test_an_old_screen_double_press_after_another_rename_keeps_the_refusal",
    "confidence": "중",
-   "verdict": "장치",
-   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "verdict": "다른 화면",
+   "note": "시나리오 관리 리비전 이름(그 화면 갈래)",
    "sentence": "(an old screen double press after another rename keeps the refusal)"
   },
   {
@@ -1897,8 +1897,8 @@
    "evidence": "",
    "id": "test_write_guard_cas::test_another_save_right_after_mine_is_not_taken_for_my_equipment_save",
    "confidence": "중",
-   "verdict": "장치",
-   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "verdict": "다른 화면",
+   "note": "가용설비 현황(그 화면 갈래)",
    "sentence": "제 저장 짝의 「저장된 값」 을 쓰기 뒤 저장소에서 다시 읽으면, 그 사이(수 ms) 남이 저장했을 때 남의 값이 짝에 들어가 옛 화면 둘째 누름의 충돌 `(본 값, 남의 값)` 이 짝과 같아졌다 — 「다른 사용자가 먼저」 대신 성공을 알리고 세션을 남의 리비전으로 옮겼다(2026-10"
   },
   {
@@ -1933,8 +1933,8 @@
    "evidence": "",
    "id": "test_write_guard_cas::test_the_own_publish_branch_follows_the_cleaning_revision_and_names_it",
    "confidence": "중",
-   "verdict": "장치",
-   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "verdict": "다른 화면",
+   "note": "시나리오 관리 공식 지정(그 화면 갈래)",
    "sentence": "제 발행 갈래 — 정리 리비전(r3)으로 발행했으면 첫 누름처럼 리비전 상자·세션을 r3 으로 옮기고 「정리한 r3」 을 알린다. 예전에는 「「셋업 실무」 r2.」 로 알리고 옮기지 않았다(2026-10-26 리뷰)."
   }
  ]

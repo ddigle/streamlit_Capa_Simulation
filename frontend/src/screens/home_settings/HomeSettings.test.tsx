@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SettingsData } from './api.ts'
 import { HomeSettingsDialog } from './index.tsx'
@@ -162,6 +162,29 @@ describe('「HOME 설정」 팝업', () => {
       fireEvent.click(screen.getByRole('button', { name: /Capa 요약 저장/ }))
     })
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('다른 사용자가 먼저'))
+  })
+
+  it('겹침 거절 뒤 새 저장본으로 다시 서도 적은 변경 메모는 남고, 저장되면 빈다', async () => {
+    answer = () => envelope(null, 409, { error: 'conflict', message: '다른 사용자가 먼저 라인 그룹을 저장해 이번 저장은 반영하지 않았습니다.' })
+    mount()
+    await screen.findByRole('button', { name: /라인 그룹 저장/ })
+    const groupNote = () => within(document.querySelector('[data-key="home_process_group"]') as HTMLElement).getByLabelText('변경 메모') as HTMLInputElement
+    fireEvent.change(groupNote(), { target: { value: 'DEMO 메모' } })
+    data = { ...data, process_group: { ...data.process_group, version: 1 } }
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /라인 그룹 저장/ }))
+    })
+    await waitFor(() => expect(screen.getByText(/다른 사용자가 먼저 라인 그룹을/)).toBeTruthy())
+    await waitFor(() => expect(calls.filter((call) => call.method === 'GET').length).toBeGreaterThan(1))
+    expect(groupNote().value).toBe('DEMO 메모')
+    expect(calls.find((call) => call.method === 'PUT')?.body).toMatchObject({ note: 'DEMO 메모' })
+    answer = () => envelope({ status: 'saved', message: '라인 그룹을 저장했습니다.', version: 2 })
+    data = { ...data, process_group: { ...data.process_group, version: 2 } }
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /라인 그룹 저장/ }))
+    })
+    await waitFor(() => expect(screen.getByText('라인 그룹을 저장했습니다.')).toBeTruthy())
+    expect(groupNote().value).toBe('')
   })
 
   it('등급 밖(읽기 전용)이면 저장 줄 없이 값만 선다', async () => {

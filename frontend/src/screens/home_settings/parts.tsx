@@ -233,8 +233,19 @@ export function Checkbox(props: { label: string; checked: boolean; onChange: (va
 // 닫으면 걷는다(지금 flash 는 다음 회차 한 번 — 닫는 회차에 사라진다).
 const notices = createStore<Readonly<Record<string, Notice>>>()(() => ({}))
 
+// 변경 메모 칸(편집기 이름 → 글) — 겹침 거절 뒤 새 저장본으로 편집기가 다시 서도 적은 메모는 남는다(지금 「거절된 저장은 적은
+// 메모를 지우지 않는다」). 저장이 되면 비우고, 팝업을 닫으면 걷는다(지금 폼 칸과 같다).
+const notes = createStore<Readonly<Record<string, string>>>()(() => ({}))
+
+export function useNote(name: string): [string, (value: string) => void] {
+  const value = useStore(notes, (state) => state[name] ?? '')
+  const set = useCallback((next: string) => notes.setState({ [name]: next }), [name])
+  return [value, set]
+}
+
 export function clearNotices(): void {
   notices.setState({}, true)
+  notes.setState({}, true)
 }
 
 /** 저장 한 번 — 보내고, 답 글을 알림 칸에 두고, 성공이면 팝업 재료와 공용 프로필을 읽는 화면 값을 다시 받게 한다. */
@@ -251,7 +262,10 @@ export function useSaver(name: string, fallback = '저장하지 못했습니다'
         // 새 저장본(version)을 받을 때까지 단추를 쥔다 — 받기 전에 다시 누르면 옛 version 으로 대조해 겹침이 된다(지금 앱은 저장 뒤
         // 앱 전체 회차가 새 저장본으로 다시 선다). 결과 글 · 뒤처리(`onDone` — 고칠 프리셋 옮기기 · 대기 비우기)는 새 저장본과 함께
         // 선다(지금 flash 가 다시 선 회차에 함께 그려지는 것과 같다).
-        if (answer.status === 'saved') await afterSave(client)
+        if (answer.status === 'saved') {
+          await afterSave(client)
+          notes.setState({ [name]: '' })
+        }
         if (answer.message) setNotice({ kind: answer.status === 'saved' ? 'success' : 'info', text: answer.message })
         else setNotice(null)
         onDone?.(answer)
@@ -265,7 +279,7 @@ export function useSaver(name: string, fallback = '저장하지 못했습니다'
         setBusy(false)
       }
     },
-    [client, fallback, setNotice],
+    [client, fallback, setNotice, name],
   )
   return { busy, notice, setNotice, run }
 }

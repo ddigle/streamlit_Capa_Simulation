@@ -186,7 +186,7 @@ export async function send<T = SaveAnswer>(method: 'PUT' | 'POST', path: string,
 /** 저장 뒤 — 팝업 재료와 공용 프로필을 읽는 화면 값을 다시 받게 한다. */
 export async function afterSave(client: QueryClient): Promise<void> {
   void client.invalidateQueries({ queryKey: ['static_capa'] })
-  void client.invalidateQueries({ queryKey: ['figures'] })
+  void client.invalidateQueries({ queryKey: ['figure'] })
   await client.invalidateQueries({ queryKey: ['home'] })
 }
 

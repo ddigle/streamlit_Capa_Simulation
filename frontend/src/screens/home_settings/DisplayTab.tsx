@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import type { KeyProcess, ProcessGroup, SettingsData, Summary, Top5 } from './api.ts'
-import { Box, Button, Caption, Checkbox, Heading, HelpTip, NoticeLine, NumberField, SaveRow, SelectField, numberText, toNumber, useSaver } from './parts.tsx'
+import { Box, Button, Caption, Checkbox, Heading, HelpTip, NoticeLine, NumberField, SaveRow, SelectField, numberText, toNumber, useNote, useSaver } from './parts.tsx'
 
 type T = Record<string, string | number | string[]>
 
@@ -261,7 +261,7 @@ function ProcessGroupEditor(props: { data: SettingsData; profile: ProcessGroup }
   const t = texts(props.data, 'process_group')
   const profile = props.profile
   const [groups, setGroups] = useState<(string | null)[]>(profile.rows.map((row) => row.group))
-  const [note, setNote] = useState('')
+  const [note, setNote] = useNote('home_process_group')
   const saver = useSaver('home_process_group')
   const readOnly = props.data.read_only
   const columns = t.columns as string[]

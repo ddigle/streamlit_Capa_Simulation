@@ -45,6 +45,9 @@ export default function HomeSettingsDevPage() {
       </aside>
       <main style={{ flex: '1 1 300px', minWidth: 0, padding: 16 }}>
         <h1 className="capa-sr-only">HOME 설정 시연</h1>
+        <button type="button" className="hs-button" data-testid="home-settings-dev-outside">
+          다른 칸
+        </button>
         <Activity mode={hidden ? 'hidden' : 'visible'}>
           {ready ? <HomeSettingsBox slot={slot} toggles={toggles} stopped={query.get('stopped') === '1'} /> : null}
         </Activity>

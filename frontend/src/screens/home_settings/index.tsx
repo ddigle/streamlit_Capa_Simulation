@@ -89,13 +89,25 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
   const tab = useHomeSettingsDialog((state) => state.tab)
   const settings = useHomeSettings(props.source, props.toggles, props.open)
   const drafts = usePastDraft()
+  // 화면 탭을 옮겨 이 화면이 <Activity hidden> 으로 숨으면 effect 가 걷힌다 — 그때 모달을 닫아 둔다(숨은 모달이 맨 위 층에 남아
+  // 다른 화면을 막지 않게). 열림 값(브라우저 값)은 그대로라 돌아오면 effect 가 다시 연다. 숨기며 닫은 close 사건은 닫기로 읽지 않는다.
+  const hiding = useRef(false)
   useEffect(() => {
     const element = dialog.current
     if (!element) return
+    hiding.current = false
     if (props.open && !element.open) element.showModal()
     if (!props.open && element.open) element.close()
     if (!props.open) clearNotices()
+    return () => {
+      if (!element.open) return
+      hiding.current = true
+      element.close()
+    }
   }, [props.open])
+  const dismiss = () => {
+    if (!hiding.current) closeHomeSettings()
+  }
   const data = settings.data
   const tabs = data?.texts.tabs ?? []
   return (
@@ -104,8 +116,8 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
       className="capa-dialog hs-dialog"
       data-testid="home-settings-dialog"
       aria-labelledby="home-settings-title"
-      onClose={() => closeHomeSettings()}
-      onCancel={() => closeHomeSettings()}
+      onClose={dismiss}
+      onCancel={dismiss}
     >
       <header className="capa-dialog-head hs-dialog-head">
         <h2 id="home-settings-title">

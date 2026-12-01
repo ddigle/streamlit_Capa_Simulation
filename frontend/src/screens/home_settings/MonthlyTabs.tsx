@@ -5,7 +5,7 @@ import { EditGrid } from '../../grid/index.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import type { Execution, ExecutionRow, Monthly, SettingsData, Threshold } from './api.ts'
 import { gridHeight, readRows, useFormGrid } from './formGrid.ts'
-import { Box, Caption, Checkbox, Heading, HelpTip, NoticeLine, NumberField, SaveRow, numberText, toNumber, useSaver } from './parts.tsx'
+import { Box, Caption, Checkbox, Heading, HelpTip, NoticeLine, NumberField, SaveRow, numberText, toNumber, useNote, useSaver } from './parts.tsx'
 
 type T = Record<string, string | number | string[]>
 
@@ -20,7 +20,7 @@ function ThresholdEditor(props: { data: SettingsData; profile: Threshold }) {
   const months = data.inputs.month_labels
   const [secure, setSecure] = useState(numberText(profile.secure))
   const [warning, setWarning] = useState(numberText(profile.warning))
-  const [note, setNote] = useState('')
+  const [note, setNote] = useNote('home_threshold')
   const [clearOutside, setClearOutside] = useState(false)
   const saver = useSaver('home_threshold')
   const rowLabels = t.rows as string[]
@@ -90,7 +90,7 @@ function MonthlyEditor(props: { data: SettingsData; profile: Monthly; kind: 'adv
   const t = texts(data, kind)
   const readOnly = data.read_only
   const months = data.inputs.month_labels
-  const [note, setNote] = useState('')
+  const [note, setNote] = useNote(`home_${kind}`)
   const saver = useSaver(`home_${kind}`)
   const grid = useFormGrid({
     table: `HOME_${kind.toUpperCase()}`,
@@ -167,7 +167,7 @@ function ExecutionEditor(props: { data: SettingsData; profile: Execution }) {
   const readOnly = data.read_only
   const columns = t.columns as string[]
   const [rows, setRows] = useState<Draft[]>(profile.rows.map(toDraft))
-  const [note, setNote] = useState('')
+  const [note, setNote] = useNote('home_execution')
   const saver = useSaver('home_execution')
   const months = data.inputs.months
   const processes = data.inputs.processes

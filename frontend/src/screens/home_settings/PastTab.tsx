@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 import { refusalText, send, type Past, type PastTable, type SettingsData } from './api.ts'
-import { Box, Button, Caption, Heading, NoticeLine, SaveRow, useSaver } from './parts.tsx'
+import { Box, Button, Caption, Heading, NoticeLine, SaveRow, useNote, useSaver } from './parts.tsx'
 import { hasPastDraft, pastDraft, usePastDraft, type PendingTable } from './pending.ts'
 
 type T = Record<string, string>
@@ -118,7 +118,7 @@ export function PastTab(props: { data: SettingsData; profile: Past }) {
   const { data, profile } = props
   const t = data.texts.past as T
   const drafts = usePastDraft()
-  const [note, setNote] = useState('')
+  const [note, setNote] = useNote('home_past_save')
   const [open, setOpen] = useState<string | null>(null)
   const saver = useSaver('home_past_save')
   const pending = hasPastDraft(drafts)
@@ -128,10 +128,7 @@ export function PastTab(props: { data: SettingsData; profile: Past }) {
       '/profiles/past-data',
       { tables: Object.fromEntries(Object.entries(drafts).map(([name, table]) => [name, { rows: table.rows }])), note, expected_version: profile.version },
       (answer) => {
-        if (answer.status === 'saved') {
-          pastDraft.clear()
-          setNote('')
-        }
+        if (answer.status === 'saved') pastDraft.clear()
       },
     )
   return (
