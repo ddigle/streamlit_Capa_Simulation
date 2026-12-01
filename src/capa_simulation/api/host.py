@@ -32,6 +32,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
 from typing import Final
@@ -47,7 +48,7 @@ from starlette.staticfiles import StaticFiles
 from starlette.types import Receive, Scope, Send
 
 from capa_simulation import settings
-from capa_simulation.api.app import ALL_METHODS, API_PREFIX, api_app
+from capa_simulation.api.app import ALL_METHODS, API_PREFIX, api_app, remember_input
 from capa_simulation.api.identity_gate import RequestIdentityGate
 from capa_simulation.auth import request_context, runtime
 from capa_simulation.auth.config import SsoMode
@@ -106,6 +107,23 @@ def use_data_dir(folder: Path) -> None:
         raise HostStartError(f"DB 폴더에 {SIMULATION_DB_NAME} 가 없습니다: {resolved}")
     settings.DUCKDB_PATH = resolved / SIMULATION_DB_NAME
     settings.EQUIPMENT_DUCKDB_PATH = resolved / EQUIPMENT_DB_NAME
+
+
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def database_identity(sim: Path, eq: Path) -> str | None:
+    """두 DB 파일의 바이트 정체 — 지문 도구의 입력 정체(`fp_service.input_identity`)와 같은 셈
+    (각 sha256 을 `+` 로 이어 다시 sha256 앞 16자). 파일이 없으면 None."""
+    if not sim.is_file() or not eq.is_file():
+        return None
+    joined = "+".join([_file_sha256(sim), _file_sha256(eq)])
+    return hashlib.sha256(joined.encode("utf-8")).hexdigest()[:16]
 
 
 def _no_fallback(path: str) -> bool:
@@ -176,13 +194,21 @@ def _check_startable() -> None:
         )
 
 
-def create_host(www: Path | None = None, *, data_dir: Path | None = None) -> Starlette:
+def create_host(
+    www: Path | None = None, *, data_dir: Path | None = None, input_identity: bool = False
+) -> Starlette:
     """새 서버 앱 하나. 기동 확인을 지나지 못하면 `HostStartError` 를 던진다(앱을 만들지 않는다).
 
-    `data_dir` 을 주면 두 DB 를 그 폴더에서 연다(`use_data_dir`)."""
+    `data_dir` 을 주면 두 DB 를 그 폴더에서 연다(`use_data_dir`). `input_identity` 면 첫 연결 전에
+    두 DB 의 바이트 정체를 재어 응답 `meta.input` 에 싣는다 — 지문 판만(큰 DB 를 읽는다)."""
     _check_startable()
     if data_dir is not None:
         use_data_dir(data_dir)
+    remember_input(
+        database_identity(settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+        if input_identity
+        else None
+    )
     request_context.install_api_judge()
     routes: list[BaseRoute] = [
         Route(HEALTH_PATH, health, methods=["GET", "HEAD"]),
@@ -205,8 +231,8 @@ def create_host(www: Path | None = None, *, data_dir: Path | None = None) -> Sta
 
 def create_host_from_env() -> Starlette:
     """환경 변수(`CAPA_WEB_DATA_DIR`)로 DB 폴더를 받는 앱 짓기 — 지문 도구 `fp_api.py --app` 이 인자
-    없이 부르는 입구다."""
+    없이 부르는 입구다(그래서 DB 정체를 잰다)."""
     import os
 
     folder = os.environ.get(DATA_DIR_ENV, "").strip()
-    return create_host(data_dir=Path(folder) if folder else None)
+    return create_host(data_dir=Path(folder) if folder else None, input_identity=True)

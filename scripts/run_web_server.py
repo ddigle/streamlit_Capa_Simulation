@@ -59,6 +59,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help=f"두 DB 를 여는 폴더(기본 저장소 data/ — 환경 변수 {DATA_DIR_ENV} 로도 준다)",
     )
+    parser.add_argument(
+        "--input-identity",
+        action="store_true",
+        help="기동 때 두 DB 의 바이트 정체를 재어 응답 meta.input 에 싣는다(지문 대조 판)",
+    )
     return parser
 
 
@@ -82,7 +87,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         Path(os.environ[DATA_DIR_ENV]) if os.environ.get(DATA_DIR_ENV) else None
     )
     try:
-        app = create_host(Path(args.www), data_dir=folder)
+        app = create_host(Path(args.www), data_dir=folder, input_identity=bool(args.input_identity))
     except HostStartError as error:
         print(str(error), file=sys.stderr)
         return 2

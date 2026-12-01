@@ -19,10 +19,16 @@
 조건에
 서지 않는 덩이로 본다(빈 결과 상자의 표 등).
 
-머리의 입력 정체는 지금 앱 쪽(`fp_screens.py`)과 같은 DB 원본 바이트 해시다 — 두 판이 같은 원본의
-사본을
-읽어야 견준다. 서버가 그 사본을 열게 하는 일(설정 · 환경 값)은 서버 갈래 몫이고 이 도구는 응답만
-받는다.
+머리의 입력 정체 · 「오늘」 은 **서버가 응답 `meta` 에 적은 값**에서 적는다(설계 3장 — 두 판이 같은
+원본 · 같은 날이어야 견준다).
+
+- `meta.input` — 서버가 기동 때 잰 두 DB 바이트 정체(`--input-identity` · `--app` 판). 없거나
+  `--sim` · `--eq` 원본 정체(지금 앱 쪽 `fp_screens.py` 와 같은 셈)와 다르면 **멈춘다**.
+- `meta.today` — 서버가 본 업무 오늘. 서버는 아직 질의 `today` 를 쓰지 않는다(R3 ㄷ 전). `--app`
+  판은 이 프로세스에서 `fp_today.freeze` 로 얼려 서버가 그 날을 보게 한다. 띄운 서버(`--base-url`)
+  는 벽시계라, 서버 오늘이 `--today` 와 다르면 등록표 `today: depends` 덩이를 뜨지 않고(머리
+  `unavailable`) 머리에 `today_seen` · `today_applied: false` 를 남긴다 — 오늘에 기대지 않는 덩이만
+  견준다.
 """
 
 from __future__ import annotations
@@ -346,6 +352,44 @@ def capture(
     return done
 
 
+def served_header(
+    registry: fp_registry.Registry, done: Captured, *, expected_input: str, today: str
+) -> dict[str, Any]:
+    """응답 `meta` 의 입력 정체 · 서버 오늘로 머리 칸을 짓는다. 입력이 없거나 다르면 멈추고,
+    서버 오늘이 견줄 날과 다르면 오늘에 기대는 덩이(`today != free`)를 뜬 것에서 뺀다."""
+    metas = [meta if isinstance(meta, Mapping) else {} for meta in done.metas.values()]
+    inputs = {meta.get("input") for meta in metas}
+    if not metas:
+        return {"input": expected_input, "today": today}
+    if None in inputs or len(inputs) != 1:
+        raise ContractError(
+            "응답 meta.input 이 없거나 창구마다 다르다 — 서버가 연 DB 를 알 수 없다"
+            "(run_web_server --input-identity · --app 판으로 띄운다)"
+        )
+    served_input = str(next(iter(inputs)))
+    if served_input != expected_input:
+        raise ContractError(
+            f"서버가 연 DB 정체 {served_input} 가 --sim · --eq 원본 정체 {expected_input} 와"
+            " 다르다 — 다른 DB 를 견주지 않는다"
+        )
+    seen = {meta.get("today") for meta in metas}
+    if None in seen or len(seen) != 1:
+        raise ContractError("응답 meta.today 가 없거나 창구마다 다르다 — 서버 오늘을 알 수 없다")
+    served_today = str(next(iter(seen)))
+    applied = served_today == today
+    if not applied:
+        for spec in registry.blocks():
+            if spec.id in done.blocks and spec.today != "free":
+                del done.blocks[spec.id]
+                done.unavailable[spec.id] = f"서버 오늘 {served_today} ≠ 견줄 날 {today}"
+    return {
+        "input": served_input,
+        "today": today,
+        "today_seen": served_today,
+        "today_applied": applied,
+    }
+
+
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="지문 대조 — 새 서버 창구 응답의 지문")
     where = parser.add_mutually_exclusive_group(required=True)
@@ -373,7 +417,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     args = parse_args(argv)
     registry = fp_registry.load(Path(args.registry) if args.registry else fp_registry.REGISTRY_PATH)
+    restore: Callable[[], None] = lambda: None  # noqa: E731
     if args.app:
+        import datetime as real_dt
+
+        import fp_today  # 손 안 ASGI 는 이 프로세스라 서버가 얼린 날을 본다
+
+        restore = fp_today.freeze(real_dt.date.fromisoformat(str(args.today)))
         fetch = asgi_fetcher(load_app(str(args.app)))
     elif args.base_url:
         fetch = http_fetcher(str(args.base_url))
@@ -392,9 +442,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     }
     try:
         done = capture(registry, fetch, query, keep=keep)
+        served = served_header(
+            registry,
+            done,
+            expected_input=fp_service.input_identity(Path(args.sim), Path(args.eq)),
+            today=str(args.today),
+        )
     except ContractError as exc:
         print(f"멈춤 — 응답이 약속한 꼴이 아니다: {exc}", file=sys.stderr)
         return 1
+    finally:
+        restore()
     for reason in sorted(done.unavailable.values()):
         print(f"창구 답 없음 — {reason}(그 덩이는 「오른쪽에 없음」 으로 나온다)", file=sys.stderr)
     period = next(
@@ -407,9 +465,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     header = {
         "route": "api",
-        # 입력 · 오늘은 이 도구에 준 값이다 — 서버가 그 사본 · 그 날을 썼는지는 서버 갈래가 지킨다.
-        "input": fp_service.input_identity(Path(args.sim), Path(args.eq)),
-        "today": str(args.today),
+        # 입력 · 오늘은 서버가 응답 meta 에 적은 값으로 확인했다(`served_header`).
+        **served,
         **({"period": [int(part) for part in period]} if period else {}),
         "registry": registry.schema,
         "keep_values": keep,

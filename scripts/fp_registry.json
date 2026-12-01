@@ -14,11 +14,11 @@
    "source": "revision:<리비전 id> — 비우면 최신 공식버전",
    "from": "YYYYMM",
    "to": "YYYYMM",
-   "today": "YYYY-MM-DD — 서버가 이 날을 업무 「오늘」 로 쓴다(지문 판)"
+   "today": "YYYY-MM-DD — 서버는 아직 쓰지 않는다(업무 「오늘」 한 곳 — R3 ㄷ 뒤). 지문 도구가 견줄 날로 머리에 적는다"
   },
   "envelope": {
    "blocks": "{등록표 덩이 id: 덩이 자료} — 봉투 `data` 안(`{data: {blocks, meta}, alerts, versions}` — 새 서버 api/app.py). 맨 위에 둔 꼴도 읽는다",
-   "meta": "{today, period: [시작, 끝] — 고른 조회기간(YYYYMM 정수 둘, 사이드바 값 — 유효 기간이 아니다), revision}"
+   "meta": "{today: 서버가 이 요청에서 본 업무 오늘(YYYY-MM-DD), input: 기동 때 연 두 DB 의 바이트 정체(지문 판만 — 아니면 null), period: [시작, 끝] — 고른 조회기간(YYYYMM 정수 둘, 사이드바 값 — 유효 기간이 아니다), revision}"
   },
   "payloads": {
    "table": "{columns: [{name: 내부 열 이름(Core_Data 계약), label: 보이는 머리}], rows: [[칸, …]]} — 칸은 {value: 원래 수, text: 보일 글} 또는 낱값. 등록표 api.columns 의 {열: \"text\"} 는 그 열의 지금 앱 값이 보일 글(예 년월 \"26.11\")이라 text 를 값으로 쓴다는 뜻",
@@ -30,7 +30,8 @@
   },
   "absent": "그 덩이가 이번 조건에 서지 않으면(빈 결과 상자의 표 등) blocks 에 키를 두지 않는다",
   "path": "등록표 api.path 가 있으면 view_path 꼴 밖의 그 경로를 부른다 — 껍데기 덩이: 메뉴 /api/v1/shell/manifest(덩이 이름 shell/menu) · 껍데기 알림 /api/v1/shell/status(shell/alerts). 응답 봉투는 같다",
-  "unavailable": "창구가 200 이 아니거나 답하지 않으면 그 창구 덩이만 비우고(견주기가 「오른쪽에 없음」) 머리 unavailable 에 적는다. 200 인데 꼴이 틀리면 멈춘다"
+  "unavailable": "창구가 200 이 아니거나 답하지 않으면 그 창구 덩이만 비우고(견주기가 「오른쪽에 없음」) 머리 unavailable 에 적는다. 200 인데 꼴이 틀리면 멈춘다",
+  "today": "덩이마다 today 를 밝힌다 — free(업무 오늘에 기대지 않음 — 날을 옮긴 지금 앱 판과 견줘 0 이었다) · depends(기댐). 서버가 본 오늘(meta.today)이 견줄 날과 다르면 fp_api 는 depends 덩이를 뜨지 않는다(머리 unavailable). meta.input 이 없거나 --sim · --eq 원본 정체와 다르면 멈춘다"
  },
  "calc": {
   "about": "1단(계산 결과) 덩이 — 화면과 무관하게 리비전마다 뜬다(scripts/fp_service.py). 시나리오 · 리비전은 이름 대신 차례(S01r1).",
@@ -94,7 +95,8 @@
      "api": {
       "view": "static-capa",
       "block": "static_capa/title"
-     }
+     },
+     "today": "free"
     },
     {
      "id": "static_capa/warning.heading",
@@ -109,7 +111,8 @@
      "api": {
       "view": "static-capa",
       "block": "static_capa/warning.heading"
-     }
+     },
+     "today": "free"
     },
     {
      "id": "static_capa/warning.metrics",
@@ -124,7 +127,8 @@
      "api": {
       "view": "static-capa",
       "block": "static_capa/warning.metrics"
-     }
+     },
+     "today": "free"
     },
     {
      "id": "static_capa/warning.table",
@@ -151,7 +155,8 @@
       ],
       "index": "hidden",
       "display": true
-     }
+     },
+     "today": "free"
     },
     {
      "id": "static_capa/warning.empty",
@@ -166,7 +171,8 @@
      "api": {
       "view": "static-capa",
       "block": "static_capa/warning.empty"
-     }
+     },
+     "today": "free"
     },
     {
      "id": "static_capa/secure.heading",
@@ -181,7 +187,8 @@
      "api": {
       "view": "static-capa",
       "block": "static_capa/secure.heading"
-     }
+     },
+     "today": "free"
     },
     {
      "id": "static_capa/secure.metrics",
@@ -196,7 +203,8 @@
      "api": {
       "view": "static-capa",
       "block": "static_capa/secure.metrics"
-     }
+     },
+     "today": "free"
     },
     {
      "id": "static_capa/secure.table",
@@ -223,7 +231,8 @@
       ],
       "index": "hidden",
       "display": true
-     }
+     },
+     "today": "free"
     },
     {
      "id": "static_capa/secure.empty",
@@ -238,7 +247,8 @@
      "api": {
       "view": "static-capa",
       "block": "static_capa/secure.empty"
-     }
+     },
+     "today": "free"
     },
     {
      "id": "static_capa/alerts",
@@ -251,7 +261,8 @@
      "api": {
       "view": "static-capa",
       "block": "static_capa/alerts"
-     }
+     },
+     "today": "free"
     },
     {
      "id": "static_capa/shell_alerts",
@@ -265,7 +276,8 @@
      "api": {
       "path": "/api/v1/shell/status",
       "block": "shell/alerts"
-     }
+     },
+     "today": "free"
     },
     {
      "id": "static_capa/conditions",
@@ -278,7 +290,8 @@
      "api": {
       "view": "static-capa",
       "block": "static_capa/conditions"
-     }
+     },
+     "today": "free"
     },
     {
      "id": "static_capa/card.threshold",
@@ -291,7 +304,8 @@
      "api": {
       "view": "static-capa",
       "block": "static_capa/card.threshold"
-     }
+     },
+     "today": "free"
     },
     {
      "id": "static_capa/menu",
@@ -304,7 +318,8 @@
      "api": {
       "path": "/api/v1/shell/manifest",
       "block": "shell/menu"
-     }
+     },
+     "today": "free"
     }
    ]
   },

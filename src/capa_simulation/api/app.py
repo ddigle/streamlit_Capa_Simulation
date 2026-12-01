@@ -16,14 +16,18 @@
   `meta`(오늘 · 고른 조회기간 · 리비전)를 싣는다. 새 화면은 이 덩이를 그리기만 하고, 지문 대조
   (`scripts/fp_api.py`)는 같은 덩이를 지금 앱 화면과 견준다.
 - 계산 대상은 질의 `source`(빈 값 = 최신 공식버전 · `revision:<id>` · `draft:<id>`), 조회기간은
-  `from` · `to`(YYYYMM — 비우면 리비전 프리셋), 업무 「오늘」 은 `today`(지문 판 — Static Capa 는
-  오늘에 기대지 않아 머리에 적기만 한다). `versions` 에는 내용 토큰을 싣는다.
+  `from` · `to`(YYYYMM — 비우면 리비전 프리셋). 질의 `today` 는 **아직 쓰지 않는다** — 업무 「오늘」
+  을 한 곳으로 모으는 일(R3 ㄷ) 전이라 서버는 벽시계로 돈다. 대신 `meta.today` 에 서버가 이 요청에서
+  본 업무 오늘을, `meta.input` 에 기동 때 연 두 DB 의 바이트
+  정체(`host.create_host(input_identity=)` — 지문 판만)를 싣는다. 지문 대조(`scripts/fp_api.py`)는
+  그 두 값으로 머리를 적는다. `versions` 에는 내용 토큰을 싣는다.
 - 계산에 닿는 창구는 계산 함수를 **처리기 안에서** 들인다 — 그 함수들이 아직 Streamlit 을 끌고 온다
   (`calc_entry` 머리말). `/me` · 상태 검사 · 결과물은 Streamlit 없이 선다.
 """
 
 from __future__ import annotations
 
+import datetime
 from typing import Any, Final
 
 from starlette.applications import Starlette
@@ -62,6 +66,23 @@ def refusal(status: int, code: str, message: str) -> JSONResponse:
     )
 
 
+# 기동 때 연 두 DB 의 바이트 정체(`host.database_identity`) — 지문 판(`input_identity=True`)만
+# 채운다.
+_SERVED: dict[str, str | None] = {"input": None}
+
+
+def remember_input(identity: str | None) -> None:
+    """기동 확인이 잰 DB 정체를 적는다(없으면 None — 응답 `meta.input` 이 빈 값)."""
+    _SERVED["input"] = identity
+
+
+def served_meta() -> dict[str, Any]:
+    """모든 화면 값 · 껍데기 응답의 공통 머리 — 서버가 본 업무 오늘 · 연 DB 정체.
+
+    오늘은 `datetime.date.today()` 를 부를 때 읽는다(지문 도구가 같은 프로세스에서 얼리면 그 날)."""
+    return {"today": datetime.date.today().isoformat(), "input": _SERVED["input"]}
+
+
 def database() -> str:
     """이 요청이 여는 시뮬레이션 DB — 부를 때의 `settings.DUCKDB_PATH`(`host.use_data_dir`)."""
     return str(settings.DUCKDB_PATH.resolve())
@@ -69,7 +90,7 @@ def database() -> str:
 
 def _meta(request: Request, selected: tuple[int, int] | None, source: Any) -> dict[str, Any]:
     return {
-        "today": request.query_params.get("today") or None,
+        **served_meta(),
         "period": None if selected is None else list(selected),
         "revision": None if source is None else source.revision_id,
         "source": None if source is None else source.source.text,
@@ -109,7 +130,7 @@ def shell_manifest_view(request: Request) -> JSONResponse:
     """껍데기 목록 — 사이드바 그룹 · Support · 화면 선언(Streamlit 없음)."""
     listed = shell_manifest.manifest()
     blocks = {"shell/menu": {"items": shell_manifest.menu_items(listed)}}
-    return envelope({**listed, "blocks": blocks, "meta": {}})
+    return envelope({**listed, "blocks": blocks, "meta": served_meta()})
 
 
 def shell_status_view(request: Request) -> JSONResponse:

@@ -732,12 +732,23 @@ def compare(
     ]
     if refused:
         return refused
+    notes = [
+        Finding(
+            "(머리)",
+            "info",
+            "today-unapplied",
+            f"{side} 서버는 「오늘」 을 얼리지 않았다(서버 오늘 {head.get('today_seen')}) — 오늘에"
+            " 기대는 덩이는 뜨지 않았다",
+        )
+        for side, head in (("왼쪽", head_left), ("오른쪽", head_right))
+        if head.get("today_applied") is False
+    ]
     blocks_left, blocks_right = left["blocks"], right["blocks"]
     ids = sorted(set(blocks_left) | set(blocks_right))
     if only is not None:
         wanted = set(only)
         ids = [bid for bid in ids if bid in wanted]
-    found: list[Finding] = []
+    found: list[Finding] = notes
     for bid in ids:
         x, y = blocks_left.get(bid), blocks_right.get(bid)
         if x is None or y is None:

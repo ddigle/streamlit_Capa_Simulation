@@ -89,6 +89,13 @@ def test_registry_problems_catch_a_broken_line() -> None:
     assert any("모르는 갈래" in line for line in found)
     assert any("index · count" in line for line in found)
 
+    title = dict(screen["blocks"][0])
+    title.update(id="static_capa/no-today")
+    title.pop("today")
+    screen["blocks"].append(title)
+    found = fp_registry.problems(fp_registry.parse(data))
+    assert any("no-today" in line and "today(depends · free)" in line for line in found)
+
 
 # --------------------------------------------------------------------------- 오늘 얼리기
 @pytest.fixture
@@ -222,7 +229,8 @@ def _stub_app(payload: dict[str, Any], *, raw_body: bytes | None = None) -> Star
         if raw_body is not None:
             return Response(raw_body, media_type="application/json")
         assert request.query_params.get("today") == "2026-11-02"
-        return JSONResponse({"blocks": payload, "meta": {"period": [202601, 202812]}})
+        meta = {"period": [202601, 202812], "today": "2026-11-02", "input": "i"}
+        return JSONResponse({"blocks": payload, "meta": meta})
 
     # 껍데기 manifest 창구는 일부러 두지 않는다 — 새 서버가 화면을 하나씩 옮기는 동안의 꼴.
     return Starlette(routes=[Route("/api/v1/views/static-capa", view)])
@@ -241,7 +249,13 @@ def test_api_capture_reads_the_contract_into_the_same_digests() -> None:
     done = fp_api.capture(registry, fetch, {"today": "2026-11-02"})
     blocks = done.blocks
 
-    assert done.metas == {"/api/v1/views/static-capa": {"period": [202601, 202812]}}
+    assert done.metas == {
+        "/api/v1/views/static-capa": {
+            "period": [202601, 202812],
+            "today": "2026-11-02",
+            "input": "i",
+        }
+    }
     assert list(done.unavailable) == [
         "/api/v1/shell/manifest",
         "/api/v1/shell/status",
@@ -330,7 +344,12 @@ def test_api_main_keeps_going_when_a_view_is_missing(
     sim, eq = seed_copy
     saved = tmp_path / "responses"
     saved.mkdir()
-    body = {"blocks": _contract_payloads(_frame()), "meta": {"period": [202601, 202812]}}
+    meta = {
+        "period": [202601, 202812],
+        "today": fp_service.DEFAULT_TODAY,
+        "input": fp_service.input_identity(sim, eq),
+    }
+    body = {"blocks": _contract_payloads(_frame()), "meta": meta}
     (saved / "static-capa.json").write_text(json.dumps(body), encoding="utf-8")
     out = tmp_path / "api.json"
     argv = ["--responses", str(saved), "--sim", str(sim), "--eq", str(eq), "--out", str(out)]
@@ -343,6 +362,60 @@ def test_api_main_keeps_going_when_a_view_is_missing(
         "/api/v1/shell/status",
     ]
     assert manifest["header"]["period"] == [202601, 202812]
+    assert manifest["header"]["input"] == meta["input"]
+    assert manifest["header"]["today_applied"] is True
+
+
+def test_api_main_stops_when_the_server_opened_another_db_or_did_not_say(
+    seed_copy: tuple[Path, Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """머리 입력 정체는 서버가 응답에 적은 값이다 — 없거나 --sim · --eq 원본과 다르면 멈춘다
+    (도구 인자를 머리에 찍고 통과하던 빈틈 — D3 · F3)."""
+    sim, eq = seed_copy
+    saved = tmp_path / "responses"
+    saved.mkdir()
+    out = tmp_path / "api.json"
+    argv = ["--responses", str(saved), "--sim", str(sim), "--eq", str(eq), "--out", str(out)]
+    for meta in (
+        {"today": fp_service.DEFAULT_TODAY},
+        {"today": fp_service.DEFAULT_TODAY, "input": "0" * 16},
+    ):
+        body = {"blocks": _contract_payloads(_frame()), "meta": meta}
+        (saved / "static-capa.json").write_text(json.dumps(body), encoding="utf-8")
+        assert fp_api.main(argv) == 1
+        assert not out.exists()
+    assert "다른 DB" in capsys.readouterr().err
+
+
+def test_served_header_drops_today_dependent_blocks_when_the_server_saw_another_day() -> None:
+    """서버가 본 오늘이 견줄 날과 다르면 오늘에 기대는 덩이(`today: depends`)는 뜬 것에서 빼고,
+    머리에 서버 오늘 · 얼림 여부를 남긴다 — 견주기는 정보 줄로 알린다."""
+    data = json.loads(fp_registry.REGISTRY_PATH.read_text(encoding="utf-8"))
+    screen = next(item for item in data["screens"] if item["id"] == "static_capa")
+    for block in screen["blocks"]:
+        if block["id"] == "static_capa/warning.metrics":
+            block["today"] = "depends"
+    registry = fp_registry.parse(data)
+    payload = _contract_payloads(_frame())
+    done = fp_api.capture(
+        registry, fp_api.asgi_fetcher(_stub_app(payload)), {"today": "2026-11-02"}
+    )
+    for meta in done.metas.values():
+        meta["today"] = "2026-12-02"
+    header = fp_api.served_header(registry, done, expected_input="i", today="2026-11-02")
+
+    assert header == {
+        "input": "i",
+        "today": "2026-11-02",
+        "today_seen": "2026-12-02",
+        "today_applied": False,
+    }
+    assert "static_capa/warning.metrics" not in done.blocks
+    assert "static_capa/warning.table" in done.blocks
+    assert done.unavailable["static_capa/warning.metrics"].startswith("서버 오늘 2026-12-02")
+    left = fp_core.manifest({"input": "i", "today": "2026-11-02"}, {})
+    found = fp_core.compare(left, fp_core.manifest(header, {}))
+    assert [(f.code, f.severity) for f in found] == [("today-unapplied", "info")]
 
 
 # --------------------------------------------------------------------------- 견주기 CLI

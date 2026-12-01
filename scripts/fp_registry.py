@@ -35,6 +35,8 @@ APPTEST_SOURCES: Final = frozenset(
 SECTION_PARTS: Final = frozenset({"heading", "metrics", "table", "empty"})
 ALERT_SCOPES: Final = frozenset({"page", "shell"})
 STATES: Final = frozenset({"first"})
+# 덩이가 업무 「오늘」 에 기대나 — 새 서버 자리(`api`)가 찬 덩이는 꼭 밝힌다(`contract.today`).
+TODAY_KINDS: Final = frozenset({"free", "depends"})
 
 
 @dataclass(frozen=True)
@@ -51,6 +53,7 @@ class BlockSpec:
     api: Mapping[str, Any] | None
     normalize: Mapping[str, Any] = field(default_factory=dict)
     tab: str | None = None
+    today: str | None = None
 
     @property
     def key_columns(self) -> tuple[str, ...]:
@@ -108,6 +111,7 @@ def _block(raw: Mapping[str, Any], screen: str) -> BlockSpec:
         api=dict(raw["api"]) if raw.get("api") else None,
         normalize=dict(raw.get("normalize") or {}),
         tab=str(raw["tab"]) if raw.get("tab") else None,
+        today=str(raw["today"]) if raw.get("today") else None,
     )
 
 
@@ -167,6 +171,11 @@ def problems(registry: Registry) -> list[str]:
             found.extend(f"{where}: {text}" for text in _apptest_problems(block))
             if block.api is not None and not (block.api.get("view") or block.api.get("path")):
                 found.append(f"{where}: api 자리에 view · path 가 없다")
+            if block.api is not None and block.today not in TODAY_KINDS:
+                found.append(
+                    f"{where}: 새 서버 자리가 찬 덩이는 today({' · '.join(sorted(TODAY_KINDS))})를"
+                    " 밝힌다 — 서버가 오늘을 얼리지 않는 동안 견줄 수 있나"
+                )
     return found
 
 

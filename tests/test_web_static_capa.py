@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import ast
 import csv
+import datetime
 import io
 import json
 import re
@@ -336,7 +337,9 @@ def test_the_view_serves_registry_blocks_from_a_seeded_store(host: Any) -> None:
         )
     assert blocks["static_capa/title"] == {"items": ["Static Capa"]}
     assert blocks["static_capa/card.threshold"]["items"][0] == "판정 기준"
-    assert data["meta"]["today"] == "2026-11-02"
+    # 질의 today 는 아직 쓰지 않는다 — 서버가 본 업무 오늘을 적는다(D3). DB 정체는 지문 판만.
+    assert data["meta"]["today"] == datetime.date.today().isoformat()
+    assert data["meta"]["input"] is None
     assert len(data["meta"]["period"]) == 2
     from capa_simulation.scenario_state import is_pristine_content_token
 
@@ -344,6 +347,33 @@ def test_the_view_serves_registry_blocks_from_a_seeded_store(host: Any) -> None:
     rows = blocks["static_capa/conditions"]["rows"]
     assert [row["slug"] for row in rows] == ["scenario", "period"]
     assert rows[1]["status"]["icon"] in ("check_circle", "block")
+
+
+def test_the_fingerprint_host_reports_the_db_it_opened(host: Any, tmp_path: Path) -> None:
+    """지문 판(`input_identity=True`)은 기동 때 연 두 DB 의 바이트 정체를 응답 meta.input 에
+    싣는다 — 지문 도구의 입력 정체와 같은 셈이어야 머리 대조가 뜻이 있다(D3)."""
+    import shutil
+
+    import fp_service
+
+    from capa_simulation.api.app import remember_input
+    from capa_simulation.api.host import database_identity
+
+    folder = tmp_path / "db"
+    folder.mkdir()
+    shutil.copy2(settings.DUCKDB_PATH, folder / "capa_simulation.duckdb")
+    (folder / "equipment_availability.duckdb").write_bytes(b"DEMO equipment bytes")
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    try:
+        app = create_host(tmp_path, data_dir=folder, input_identity=True)
+        sim, eq = settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH
+        expected = fp_service.input_identity(sim, eq)
+        assert database_identity(sim, eq) == expected
+        status, body = _json(app, "/api/v1/shell/manifest")
+        assert status == 200 and body["data"]["meta"]["input"] == expected
+    finally:
+        remember_input(None)
+        settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
 
 
 def test_the_view_answers_the_same_for_an_explicit_revision(host: Any) -> None:
