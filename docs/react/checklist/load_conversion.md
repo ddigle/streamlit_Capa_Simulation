@@ -1,0 +1,635 @@
+# 화면별 점검표 — 생산 계획 (`load_conversion`)
+
+> 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
+
+- 화면 파일 `app_pages/load_conversion.py` · 주소 `load_conversion`
+- 항목 161(확신 상 6 · 중 61 · 하 94) · 화면에서 찾을 것이 있는 항목 107 · 손으로 볼 항목 31 · 찾을 것 380(화면 글 · 요소 289)
+- 기계용: [`load_conversion.json`](load_conversion.json)
+
+## UI-CON-02 · 한 개념 한 이름 — 바꾸면 한 번에
+
+> 판단: 이 이름이 가리키는 것이 앱에 하나뿐인가? 바꾼 옛 이름이 어디에 남았나?
+
+- [ ] 화면에서 「PKG PLAN」 이라 부르는 표를 글 칸 이름 · 거부 알림도 같은 이름으로 부른다 — 내부 표 이름은 왕복 양식의 파일 이름에만 남는다(설계 규칙 UI-CON-02). — `tests/test_load_conversion_plan_apply.py::test_the_plan_paste_window_calls_the_table_by_its_screen_name` · 확신 중 · 규칙 UI-CON-02
+  - 같음 「PKG PLAN 표 붙여넣기」 text_area `rq_pkg_plan_csv_clipboard` — label · text_area
+  - 앞이 같음 「PKG PLAN 입력 표의 열이 다운로드 양식과 다릅니다」 — value
+
+## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
+
+> 판단: 이 조작은 지금만 못 하나(→ 잠금 + 까닭), 이 화면에 아예 없나(→ 숨김)? 잠근 단추가 서버가 판정해야 하는 단추인가? 꺼진 단추의 까닭 풍선을 마우스와 키보드로 열 수 있나? 등급 때문에 못 하는 것인가(→ 숨김 — 예외), 그 자리가 값을 보이던 곳인가(→ 값만)?
+
+- [ ] 열람은 「변경사항 적용」 을 하지만 사이드바 시나리오 팝업에 「신규 리비전 저장」 단추가 없다 — 적용 알림이 없는 단추를 가리키지 않는다(실무자부터만 그 안내 꼬리, 설계 규칙 UI-INP-07 예외). 생산 계획 수율 탭에서 칸 하나를 고쳐 적용한다(기준 정보 · PKG PLAN 도 같은 꼬리 함수). — `tests/test_grade_ui_calc.py::test_the_apply_notice_points_to_the_revision_save_only_where_that_button_stands` · 확신 상 · 규칙 UI-INP-07
+  - 손으로 봄(위 문장으로)
+- [ ] 고친 칸도 붙여넣기 대기도 없는 누름은 누른 회차에 보고 아무것도 하지 않는다 — 리비전 · 내용 토큰이 그대로이고(같은 값 적용으로 사이드바 「미저장 변경」 이 켜지지 않는다) 성공 · 오류 알림도 없으며 회차는 하나다(설계 규칙 UI-INP-07 「누른 회차에 판정」). — `tests/test_load_conversion_plan_apply.py::test_a_press_with_no_edit_does_nothing` · 확신 중 · 규칙 UI-INP-07
+  - 안 보임 error — error
+
+## UI-LAY-04 · 여러 화면에 걸친 상태는 머리 한 곳
+
+> 판단: 이 상태를 다른 화면에 가서도 알아야 하나? 그렇다면 머리.
+
+- [ ] 적용하지 않은 편집(편집표·붙여넣기 대기)은 시나리오에 들어 있지 않아 미저장 판정에 잡히지 않는다. 변경 칩 · 탭 점이 서는 회차면 테마 단추도 묻게 표지를 단다 — 새로고침한 새 세션에는 그 편집이 없다. 조건 패널에는 그 말을 세우지 않는다(칩 · 판 한 곳, 버려지는 순간은 팝업이 묻는다 — 설계 규칙 UI-LAY-04). — `tests/test_app_navigation.py::test_the_theme_marker_counts_pending_unapplied_edits` · 확신 상 · 규칙 UI-LAY-04
+  - 안 보임 「PKG PLAN 붙여넣기」 — value · caption · sidebar
+  - 안 보임 「적용 전 편집」 — value · caption · sidebar
+
+## UI-LAY-11 · 표 위 작업 줄은 기준 창에서 한 줄
+
+> 판단: 기준 창(4장)에서 이 작업 줄이 한 줄인가? 아니면 뺄 같은 일 단추 · 메뉴로 묶을 드문 단추 · 줄일 이름이 남았나?
+
+- [ ] PKG PLAN 작업 줄은 「변경사항 적용」 · 「Excel 붙여넣기」 · 「⋯」(풍선 「더 보기」) 차례이고 「가상 제품 등록」 은 「⋯」 안이다(2026-11-12 보드 답 n2 나). 메뉴 안 단추를 누르면 팝오버 key 세대가 올라 다음 회차에 메뉴가 닫혀 선다 — 열린 채면 그 단추가 연 창 위에 메뉴가 떠 있다. — `tests/test_load_conversion_plan_apply.py::test_the_virtual_product_button_sits_in_the_more_menu_that_closes_when_picked` · 확신 중 · 규칙 UI-LAY-11
+  - 같음 「변경사항 적용」 button `apply_pkg_plan_changes` — label · button
+  - 같음 「」 — label · popover · help · main
+  - 같음 「open_virtual_product」 차례 — button · popover · help · main
+  - 같음 「apply_pkg_plan_changes · open_plan_paste · popover:open_virtual_product」 차례
+  - 안 보임 화면 값 `pkg_plan_more_generation`
+  - 같음 화면 값 `pkg_plan_more_generation` = `1`
+  - 같음 화면 값 `load_conversion_open_dialog` = `virtual_product`
+
+## UI-NTF-09 · 되돌릴 수 없는 결과는 누르기 전에 보이게
+
+> 판단: 이 단추를 잘못 눌렀을 때 되돌릴 길이 있나? 없다면 그 결과가 누르기 전에 보이나(풍선 · 확인 창 · 곁 한 줄)? 확인 창 글이 값 줄 · 체크 글의 수를 넘어 문장을 늘어놓지 않나?
+
+- [ ] 붙여넣고 아직 적용하지 않은 PKG PLAN 표가 있으면 등록 팝업 맨 위 값 줄이 먼저 말하고 남기는 법은 등록 단추 풍선이 말한다(설계 규칙 UI-NTF-09 — 경고 상자 문장을 두지 않는다). — `tests/test_production_plan_layout.py::test_registering_warns_before_it_drops_an_unapplied_paste` · 확신 중 · 규칙 UI-NTF-09
+  - 보임 화면 값 `pkg_plan_staged_paste`
+  - 안 보임 warning — warning
+  - 보임 「「변경사항 적용」」 — help · button · label
+  - 보임 「다시 붙여넣어도」 — help · button · label
+
+## UI-TXT-01 · 설명 문장을 늘 띄워 두지 않는다
+
+> 판단: 이 글을 지우면 사용자가 무엇을 못 하게 되나? 답이 없으면 지우고, 있으면 UI-TXT-02 의 갈 곳 넷 가운데 어디로 갈지 먼저 본다.
+
+- [ ] RQ_YLD 한 행의 BE 가 비었거나 EDS 가 0 이어도 PKG PLAN·수율·등록이 선다. — `tests/test_load_conversion_plan_apply.py::test_an_empty_or_zero_yield_value_no_longer_stops_the_whole_page` · 확신 중 · 규칙 UI-TXT-01
+  - 안 보임 「표에서 값을 뺐습니다」 — value · caption
+  - 안 보임 「편집 불가 수율 행」
+  - 안 보임 warning — warning
+  - 안 보임 「ST-06」 — code · alert
+  - 같음 「환산」 — tab · code · alert
+  - 같음 「action」 — level · alert · code
+  - 같음 「수율」 — tab · alert · code
+  - 보임 「EDS·BE」 — short · alert · code
+  - 보임 「표에서 값을 뺐습니다」 — help · alert · code
+  - 보임 「활성 시나리오에 적용했습니다」 — value
+- [ ] 환산에서 빠진 계획의 목록은 상태 알림 `ST-05` 줄의 표다(2026-11-05 사용자 요청(검수표)) — 고칠 곳과 빈 생산수량의 뜻은 `누락 기준정보` 칸 머리 풍선이고, 본문에 접힘 · 설명 문장을 두지 않는다(설계 규칙 UI-TXT-01 · 02 · 04). — `tests/test_load_conversion_plan_apply.py::test_the_excluded_plan_list_says_what_happened_in_its_column_tooltip` · 확신 중 · 규칙 UI-TXT-01
+  - 같음 「ST-05」 — code
+  - 안 보임 「계획 없음(0)으로 봤습니다」 — value · caption
+  - 안 보임 「제외한 계획 확인」
+  - 보임 「기준정보를 채우면」 — help · alert
+  - 보임 「계획 없음(0)」 — help · alert
+  - 앞이 같음 「Capa_Conversion_Excluded_Plans_」 — file · alert
+  - 보임 「Alarm › 이 줄」 — short
+  - 안 보임 「앞 」 — full
+  - 안 보임 「제외한 계획 전체 CSV 다운로드」
+
+## 규칙 id 없음 — 시험 파일별
+
+### tests/test_app_navigation.py
+
+- [ ] 조회기간 「적용」은 적용하지 않은 편집 목록을 비우지 않는다(2026-10-11 병합 전 리뷰). — `tests/test_app_navigation.py::test_applying_a_period_keeps_the_unapplied_edit_list` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+
+### tests/test_editor_row_order_guard.py
+
+- [ ] 수율 그리드는 `percent`(100% 상한) · PKG PLAN 그리드는 천 단위 · 소수 없이 보인다 — 증분이 없어 값을 자르지 않는다(보이는 자리만 반올림하고 값은 적은 그대로). — `tests/test_editor_row_order_guard.py::test_the_yield_and_plan_grids_keep_their_formats` · 확신 상 · 파일 단위 규칙 UI-INP-07
+  - 손으로 봄(위 문장으로)
+
+### tests/test_grade_ui_calc.py
+
+- [ ] 「그대로」 — 기준 정보 · 생산 계획을 고쳐 내 화면에서 계산해 보는 단추는 열람에게도 선다(저장 안 함 — 「신규 리비전 저장」 을 누르기 전에는 남에게 가지 않는다). — `tests/test_grade_ui_calc.py::test_a_viewer_still_edits_and_calculates_on_their_own_screen` · 확신 상 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+
+### tests/test_load_conversion_aggregation.py
+
+- [ ] Wafer 에서 HOME 집계 기준을 고른 뒤 PKG · Density 로 가면 칸은 잠긴 채 그 값을 지니고, 계산 · 제목 · CSV 이름은 총량이다. Wafer 로 돌아오면 다시 HOME 집계 기준이다. — `tests/test_load_conversion_aggregation.py::test_a_locked_basis_keeps_the_choice_but_counts_and_names_as_the_total` · 확신 중 · 파일 단위 규칙 UI-INP-07
+  - 같음 「home」 — value · segmented_control
+  - 같음 「단위: …」 (틀) — caption
+  - 안 보임 「_HOME」 (소스 조각)
+  - 앞이 같음 「Capa_Conversion_…_」 (틀)
+  - 같음 「home · Wafer」 차례
+  - 보임 「_HOME_」 (소스 조각)
+- [ ] 다른 탭에서는 카드가 서지 않아도 고른 기준은 남는다(`persist_state`). — `tests/test_load_conversion_aggregation.py::test_the_choice_survives_a_round_trip_through_another_tab` · 확신 중 · 파일 단위 규칙 UI-INP-07
+  - 안 보임 「monthly_volume_aggregation」 — segmented_control · sidebar
+  - 같음 「home」 segmented_control `monthly_volume_aggregation` — value · segmented_control
+  - 같음 「home · Wafer」 차례
+  - 같음 「단위: 매 · 산출 기준 총량」 — caption
+  - 안 보임 「_HOME」 (소스 조각)
+- [ ] 표 · CSV 분류 칸은 환산이 묶는 칸(`CLASSIFICATION_COLUMNS`)에서 나온다 — 계산이 분류 칸을 더하면 화면이 저절로 따라간다(머리글은 공용 표시명). — `tests/test_load_conversion_aggregation.py::test_the_classification_columns_follow_the_calculation_constant` · 확신 중 · 파일 단위 규칙 UI-INP-07
+  - 보임 「PKG Code」 — csv
+  - 보임 「Capa Code」 — columns
+- [ ] HOME 집계 기준은 Dummy 계열 행을 표에서 뺀다 — 빠진 계획 목록(`ST-05`)은 두 기준이 같다. — `tests/test_load_conversion_aggregation.py::test_the_home_basis_drops_dummy_series_rows_and_keeps_the_exclusions` · 확신 중 · 파일 단위 규칙 UI-INP-07
+  - 보임 「속성」 — csv
+- [ ] 기본 소요기준 PKG 에서 칸은 서 있되 잠겨 있고 까닭은 칸 풍선이다. 값은 총량이다. — `tests/test_load_conversion_aggregation.py::test_the_switch_stands_under_the_demand_basis_and_starts_locked_on_pkg` · 확신 중 · 파일 단위 규칙 UI-INP-07
+  - 같음 「total」 — value · segmented_control
+  - 보임 「PKG · Density」 — help · segmented_control
+  - 같음 「total · PKG」 차례
+  - 같음 「단위: Kea」 — caption
+  - 앞이 같음 「Capa_Conversion_PKG_」
+- [ ] (wafer opens the switch and home retitles and renames the csv) — `tests/test_load_conversion_aggregation.py::test_wafer_opens_the_switch_and_home_retitles_and_renames_the_csv` · 확신 중 · 파일 단위 규칙 UI-INP-07
+  - 보임 「산출 기준 총량」 — help · segmented_control
+  - 보임 「HOME 집계 기준」 — help · segmented_control
+  - 같음 「단위: 매 · 산출 기준 총량」 — caption
+  - 앞이 같음 「Capa_Conversion_Wafer_2」
+  - 같음 「home · Wafer」 차례
+  - 같음 「단위: 매 · HOME 집계 기준」 — caption
+  - 같음 「home · Chip」 차례
+  - 같음 「단위: Kea · HOME 집계 기준」 — caption
+  - 앞이 같음 「Capa_Conversion_Chip_HOME_」
+
+### tests/test_load_conversion_plan_apply.py
+
+- [ ] 칸 오류가 남은 적용은 막히고 그 까닭이 작업 줄 아래 알림 칸(`pkg_plan_actions` 안)에 누른 회차 하나로 선다 — 콜백은 그리지 못해 글을 담고 작업 줄이 그린다(`plan_grid.refuse`). 시나리오는 그대로이고 초안도 남는다. 다음 회차에는 다시 서지 않는다. — `tests/test_load_conversion_plan_apply.py::test_a_blocked_plan_apply_says_why_under_the_action_row_in_the_same_run` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 같음 화면 값 `content_token` = `token`
+  - 수 error = `1` — value · error
+  - 앞이 같음 「고칠 칸 1개 — 빨간 칸을 고치거나 비우세요:」 — value · error
+  - 같음 「:material/error:」 — error
+- [ ] 고친 칸이 없던 표의 첫 편집이 서버에 닿기 전에 누른 「변경사항 적용」 — 그리드는 편집기를 닫는 순간(누름의 pointerdown 이 부른 blur) 그 편집을 보내고, 누름은 그 출납 값을 함께 싣고 온다. 단추가 늘 켜져 있어 그 누름이 버려지지 않고, 콜백이 출납을 먼저 받아(`plan_grid.settle_inbox`) 같은 누름 하나로 그 편집까지 적용한다(E2E E1-D2). 출납 값은 진짜처럼 콜백보다 먼저 세션에 선다. — `tests/test_load_conversion_plan_apply.py::test_a_first_edit_that_arrives_with_the_press_is_applied` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 같음 화면 값 `revision` = `revision + 1`
+- [ ] 한 번도 연 적 없는 탭은 그리드를 세우지 않는다(그리드 요소는 등록 JS · CSS 를 싣는다 — 생산 계획 진입 전송량). 연 탭의 그리드는 탭이 닫혀도 같은 자리에 남고, 닫힌 회차에는 앞서 보낸 껍데기 · feed 를 그대로 다시 보낸다(같은 dict — 해시 참조로 간다). — `tests/test_load_conversion_plan_apply.py::test_a_grid_mounts_once_its_tab_is_opened_and_resends_its_last_shell_when_hidden` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 같음 「RQ_PKG_PLAN」 — table
+- [ ] PKG PLAN 적용은 누른 회차 하나다 — 그 회차가 새 계획 · 성공 알림 · `ST-04`(그리드 뒤 셈)를 그리고, 머리(페이지 앞)는 이미 적용 뒤 목록을 센다. 같은 회차에 `st.rerun()` 이 없다. — `tests/test_load_conversion_plan_apply.py::test_a_plan_apply_is_one_run_that_draws_the_new_plan_and_its_notices` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 같음 화면 값 `revision` = `revision + 1`
+  - 같음 「:material/published_with_changes:」 차례
+- [ ] 앞 회차에 그린 단추의 누름이 원본이 바뀐 뒤 오면(팝업이 시나리오를 바꾸고 앱 회차가 단추에 닿기 전) 콜백은 쓰지 않는다 — 옛 원본으로 적용해 바뀐 시나리오를 덮지 않는다. 빠른 둘째 누름이 첫 적용 회차의 본문(초안 비우기)보다 먼저 와도 같다 — 첫 적용이 원본 토큰을 바꿔 리비전은 한 번만 오른다. — `tests/test_load_conversion_plan_apply.py::test_a_press_drawn_before_the_source_changed_applies_nothing` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 같음 화면 값 `revision` = `revision + 1`
+  - 같음 「:material/published_with_changes:」 차례
+  - 같음 화면 값 `content_token` = `test-plan-apply-source-changed`
+- [ ] 모든 달이 잠긴 제품도 편집표에 빈칸 행으로 나오고, 둘 다 채워 적용하면 환산이 돈다. — `tests/test_load_conversion_plan_apply.py::test_a_product_locked_in_every_month_can_be_fixed_from_the_yield_grid` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 보임 「RQ_YLD」 (소스 조각)
+  - 같음 「BE · EDS」 차례
+- [ ] 적용은 새 토큰을 내며 갈아끼워진 편집본 토큰의 전체 기간 칸을 걷는다(`scenario_state._next_edit_token`). 적용한 회차는 곧바로 앱 전체를 다시 돌리므로 그 회차 · 다음 회차 어디서도 옛 토큰으로 계산을 부르지 않는다 — 불렀다면 걷은 칸이 다시 서 있다. 적용 알림 회차의 `ST-04` 셈이 새 토큰 칸을 채우므로 첫 적용 뒤에는 그 칸이 있다(칸이 원래 없어 그냥 통과하는 일을 막는다). 칸이 있는지는 몸통을 값싼 대역으로 바꿔 한 번 불러 본다 — 적중하면 몸통이 돌지 않는다. — `tests/test_load_conversion_plan_apply.py::test_a_second_apply_retires_the_first_edit_cell_and_no_run_refills_it` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 손으로 봄(위 문장으로)
+- [ ] 다 실었으면 전체 CSV 단추는 서지 않는다 — 표의 「CSV 내려받기」 가 전체다. — `tests/test_load_conversion_plan_apply.py::test_a_small_locked_yield_list_has_no_full_csv_button` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 안 보임 「앞 」 — full
+  - 안 보임 「편집 불가 수율 행 전체 CSV 다운로드」
+- [ ] 공백 한 칸(`' '`)만 든 붙여넣기 칸은 빈칸 — 0 수량이다. — `tests/test_load_conversion_plan_apply.py::test_a_space_only_cell_in_the_plan_paste_reads_as_zero` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 보임 화면 값 `pkg_plan_staged_paste`
+- [ ] 붙여넣기 대기 표의 달 칸은 글자로 온다 — 숫자로 읽지 않으면 0 가림이 듣지 않아, 양식을 그대로 붙여넣기만 했는데 빈칸이던 칸이 0 으로 보여 값이 바뀐 것처럼 읽혔다. 그리드는 0 을 빈칸으로 싣고 (2026-11-12 보드 답 k-a1), 적용하면 값은 그대로다. — `tests/test_load_conversion_plan_apply.py::test_a_staged_paste_blanks_the_zero_cells_like_the_plain_table` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 같음 「:material/published_with_changes:」 차례
+- [ ] 수율 적용도 누른 회차 하나이고 PKG PLAN 그리드 초안은 남는다(그 회차 머리가 이미 그 초안만 센다). — `tests/test_load_conversion_plan_apply.py::test_a_yield_apply_is_one_run_and_keeps_the_plan_draft` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 같음 화면 값 `revision` = `revision + 1`
+  - 같음 「:material/published_with_changes:」 차례
+- [ ] 붙여넣기 양식에도 그 제품 행이 빈칸으로 실려, 채워 붙여넣으면 고쳐진다. — `tests/test_load_conversion_plan_apply.py::test_a_yield_paste_can_overwrite_a_product_locked_in_every_month` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 보임 「활성 시나리오에 적용했습니다」 — value
+- [ ] 붙여넣기도 편집 불가 행을 되붙인다. 양식에서 이미 빈칸인 그 달은 「지운 칸」이 아니다. — `tests/test_load_conversion_plan_apply.py::test_a_yield_paste_keeps_the_locked_rows_and_does_not_count_them_as_removed` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 보임 「활성 시나리오에 적용했습니다」 — value
+  - 안 보임 「지웠습니다」 — value
+- [ ] (a yield paste that blanks nothing adds no removal note) — `tests/test_load_conversion_plan_apply.py::test_a_yield_paste_that_blanks_nothing_adds_no_removal_note` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 보임 「활성 시나리오에 적용했습니다」 — value
+  - 안 보임 「지웠습니다」 — value
+- [ ] 연결 키가 겹쳐 수율 표를 세울 수 없으면 수율 탭에만 오류가 뜨고 PKG PLAN 은 선다. — `tests/test_load_conversion_plan_apply.py::test_a_yield_source_that_cannot_build_a_table_stops_only_the_yield_tab` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 보임 「수율 표를 만들지 못했습니다」
+- [ ] 편집 묶음과 누름이 한 메시지로 오면 단추 콜백이 그리드 출납 콜백보다 먼저 돈다 — 콜백이 그 출납을 먼저 받아 반영한다(`plan_grid.settle_inbox`). 둘 다 적용되고 초안 · inbox 가 남지 않는다. 출납 값은 진짜처럼 콜백보다 먼저 세션에 선다(대역의 출납 콜백은 부르지 않는다). — `tests/test_load_conversion_plan_apply.py::test_an_edit_that_arrives_with_the_press_is_in_the_apply` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 손으로 봄(위 문장으로)
+- [ ] Wafer 환산이 EDS=0 한 행에서 멈출 때 오류문이 그 년월·제품과 고치는 곳을 말한다. — `tests/test_load_conversion_plan_apply.py::test_an_out_of_range_yield_names_the_row_where_the_conversion_stops` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 보임 「202604 · DEMO PRODUCT B」
+  - 보임 「EDS 0(0%)」 (소스 조각)
+  - 보임 「수율 탭에서 그 달의 EDS·BE 를 둘 다 고쳐 적용하세요」
+  - 보임 「편집 불가」 — help · alert
+  - 보임 「HOME·소요대수·확보율 계산을 멈춥니다」 — help · alert
+- [ ] 표가 `alerts.TABLE_ROW_LIMIT` 를 넘어도 목록은 Alarm 에서 본다(2026-11-05 사용자 요청 — 「제외한 계획 확인은 알람으로」) — 줄의 표는 앞부분만이고 글이 「앞 n건 · 전체 m건」 과 전체 자리를 말하며, 본문에는 접힘 · 표 없이 환산 탭 맨 아래 CSV 단추 하나만 서서 전체를 준다. — `tests/test_load_conversion_plan_apply.py::test_an_oversized_excluded_plan_list_stays_in_the_alarm_with_one_full_csv_at_the_tab_bottom` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 끝이 같음 「목록: Alarm › 이 줄」 — short
+  - 앞이 같음 「Alarm 표는 앞 1건 · 전체 2건 — 전체는 환산 탭 맨 아래 「제외한 계획 전체 CSV 다운로드」」 — full
+  - 안 보임 「제외한 계획 확인」
+  - 안 보임 「누락 기준정보」 — columns · value · dataframe · main
+  - 같음 「제외한 계획 전체 CSV 다운로드」
+- [ ] 표가 `alerts.TABLE_ROW_LIMIT` 를 넘어도 편집 불가 수율 행은 Alarm 에서 본다 — 줄의 표는 앞부분만이고 글이 「앞 n건 · 전체 m건」 과 전체 자리를 말하며, 본문에는 접힘 · 표 없이 수율 탭 맨 아래 CSV 단추 하나만 서서 전체를 준다. 단추는 그 탭이 열린 회차에만 선다. — `tests/test_load_conversion_plan_apply.py::test_an_oversized_locked_yield_list_stays_in_the_alarm_with_one_full_csv_at_the_tab_bottom` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 앞이 같음 「Alarm 표는 앞 1건 · 전체 2건 — 전체는 수율 탭 맨 아래 「…」로 받습니다.」 (틀) — full
+  - 보임 「Alarm › 이 줄 「편집 불가 수율 행」」 — full
+  - 안 보임 「편집 불가 수율 행」
+  - 안 보임 「사유」 — columns · value · dataframe · main
+  - 같음 「download_button」
+- [ ] 붙여넣기 대기 표는 다른 화면의 적용에도 버려진다 — 그 위에 둔 PKG PLAN 초안은 대기 표 양식에 붙은 값이라 PKG PLAN 내용이 그대로여도 함께 버리고, 알림이 대기 표도 이름으로 부른다. 초안 없이 대기 표만 있어도 알린다. — `tests/test_load_conversion_plan_apply.py::test_another_pages_apply_drops_a_staged_paste_with_the_draft_on_it_and_says_so` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 보임 화면 값 `pkg_plan_staged_paste`
+  - 안 보임 화면 값 `pkg_plan_staged_paste`
+- [ ] 기준 정보처럼 다른 화면의 적용은 리비전만 올린다 — PKG PLAN · 수율 내용이 그대로면 두 그리드 초안이 남고(업무 키라 같은 칸에 붙는다) 버렸다는 알림도 없다. 전에는 어느 화면의 적용이든 두 표 초안을 말없이 버렸다(2026-11-12 검토 — Guide 「다른 화면에 다녀와도 남고」 와 어긋남). — `tests/test_load_conversion_plan_apply.py::test_another_pages_apply_keeps_the_grid_drafts_of_tables_it_did_not_touch` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 같음 「:material/published_with_changes:」 차례
+- [ ] 다른 화면의 적용이 PKG PLAN 내용도 바꿨다 — PKG PLAN 초안만 버리고(옛 양식에 붙은 값이다) 알림창 · Alarm 에 표 이름 · 칸 수를 한 번 알린다. 수율 초안은 남는다. 버린 초안을 앱 머리에서 걷으려 다시 도는 회차가 있어도 표지는 하나다(둘이면 Alarm 줄이 「×2」 로 센다). 닫힌 탭의 표일 수 있어 단추 곁에는 그리지 않는다. — `tests/test_load_conversion_plan_apply.py::test_another_pages_apply_that_changed_the_plan_drops_only_its_draft_and_says_so` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 같음 「다른 화면의 적용으로 표 내용이 바뀌어 적용하지 않은 편집(PKG PLAN 1칸)을 버렸습니다 — 다시 입력하세요.」 차례
+  - 안 보임 「다른 화면의 적용으로 표 내용이 바뀌어 적용하지 않은 편집」 — value · warning
+- [ ] (apply button publishes the staged plan globally) — `tests/test_load_conversion_plan_apply.py::test_apply_button_publishes_the_staged_plan_globally` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 다름 화면 값 `content_token` = `before_token`
+  - 안 보임 화면 값 `pkg_plan_staged_paste`
+- [ ] 한 표를 적용한 다음 회차에 사이드바가 보는 목록은 **다른 표의 적용 전 편집** 뿐이다. — `tests/test_load_conversion_plan_apply.py::test_applying_one_table_leaves_only_the_other_tables_edit_pending` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 다름 화면 값 `content_token` = `before_token`
+- [ ] E3 — 격자에서 한 (제품, 월)의 EDS·BE 를 둘 다 비워 적용해도 붙여넣기처럼 지운 칸 수를 말한다. — `tests/test_load_conversion_plan_apply.py::test_blanking_a_month_in_the_yield_grid_says_the_row_was_removed` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 같음 「BE · EDS」 차례
+  - 보임 「2칸을 비워 그 달 수율 행을 지웠습니다」 — value · columns
+- [ ] 한 (키, 월)의 EDS·BE 를 둘 다 비워 붙여넣으면 그 달 수율 행이 지워진다 — 완료 문구가 말한다. — `tests/test_load_conversion_plan_apply.py::test_blanking_a_month_in_the_yield_paste_says_the_row_was_removed` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 보임 「2칸을 비워 그 달 수율 행을 지웠습니다」 — value
+  - 보임 「환산에서 빠집니다」 — value
+- [ ] 제외한 계획과 편집 불가 수율 행이 함께 크면 전체 CSV 단추는 제 탭에 하나씩만 서고, Alarm 의 두 줄 글은 제 탭을 이름으로 부른다 — 두 줄이 한 Alarm 에 함께 서도 어느 탭인지 헷갈리지 않는다. — `tests/test_load_conversion_plan_apply.py::test_both_oversized_lists_keep_their_own_csv_on_their_own_tab` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 보임 「환산 탭 맨 아래」 — full
+  - 같음 「제외한 계획 전체 CSV 다운로드」
+  - 안 보임 「편집 불가 수율 행 전체 CSV 다운로드」
+  - 보임 「수율 탭 맨 아래」 — full
+  - 같음 「편집 불가 수율 행 전체 CSV 다운로드」 차례
+- [ ] (paste stages into the tab without touching the global plan) — `tests/test_load_conversion_plan_apply.py::test_paste_stages_into_the_tab_without_touching_the_global_plan` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 안 보임 화면 값 `load_conversion_open_dialog`
+  - 보임 「PKG PLAN 탭에 올렸습니다」 — value
+  - 같음 화면 값 `content_token` = `before_token`
+  - 보임 화면 값 `pkg_plan_staged_paste`
+- [ ] 계획 수량 0 행을 보존하므로 등록 직후 편집 격자에 바로 나타나야 한다. — `tests/test_load_conversion_plan_apply.py::test_registered_virtual_product_appears_in_the_plan_editor` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 보임 「DEMO_VIRTUAL_Y」 (소스 조각) — active_scenario · session_state
+- [ ] 원본 제품의 계획이 조회기간 밖에만 있으면 새 제품은 PKG PLAN 표에 행이 없다. — `tests/test_load_conversion_plan_apply.py::test_registering_a_product_planned_only_outside_the_period_says_to_widen_it` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 보임 「조회기간을 넓혀야 PKG PLAN 표에 나타납니다」 — value
+  - 보임 「202601」 — value
+  - 안 보임 「아래 표에서 계획 수량을 입력하세요」 — value
+- [ ] 한 줄 서식은 단추 줄이 작업 줄 칸의 끝 자식일 때만 표 도구 막대를 그 곁으로 올린다 (`plan_grid.LAYOUTS`). 알림이 없는 회차에 단추 줄 뒤 칸(알림 칸)은 비어 있어야 한다 — 빈 칸은 그려지지 않는다. 칸을 고친 뒤(「편집 취소」 · 「고칠 칸」 이 서는 꼴)도 같다. — `tests/test_load_conversion_plan_apply.py::test_the_action_row_is_the_last_box_that_shows_in_its_actions_box` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 손으로 봄(위 문장으로)
+- [ ] 「변경사항 적용」 은 고친 칸이 없어도 잠그지 않는다 — 풍선은 늘 하는 일이다(잠긴 까닭 풍선이 없다, 2026-11-19 아침 확인 보드 m19-e2e-first-apply (가)). 고친 칸이 서버에 닿기 전(편집기를 연 채 · Enter 직후)의 누름이 잠긴 단추에 닿아 말없이 버려지던 것(E2E E1-D2)을 막는다. 두 탭 단추는 같은 일이라 한 이름 「변경사항 적용」 이다(2026-11-12 남은 물음 보드 ③-9 (가) — 하는 일은 풍선이 가른다). — `tests/test_load_conversion_plan_apply.py::test_the_apply_button_is_always_open_and_says_what_it_does` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 같음 「변경사항 적용」 — label · button
+- [ ] PKG PLAN 적용 알림이 서는 회차에 소요대수에 들지 않은 수요(시나리오 전체 기간)를 상태 알림 `ST-04` 로 낸다 — 경로 없는 칸에 넣은 계획은 「다시 계산됩니다」 뒤에도 소요대수에 들지 않는다(E2E r2 static, 개선 I38). 셈은 저장·발행 검사와 같은 `required_exclusion_counts` 다(페이지는 exec 때 이름을 집으므로 모듈 속성을 바꾸면 그 셈이 들어간다). 자리에 그리지 않아 편집표 자리가 밀리지 않고, 적용 알림이 빠지는 회차에는 내지 않는다(쓰기 알림 표지의 창은 0 으로 둔다). 셈은 편집표를 그린 **뒤**다 — 시나리오 전체 기간 계산이 끝날 때까지 편집표가 서지 않으면 적용 직후 다음 편집을 기다리게 한다(그 회차의 그리기 차례를 적어 본다). 계획 쪽 건수만 싣는다 — 경로 쪽(대당 Capa 가 없어 뺀 부하 경로)은 계획을 고치지 않아도 늘 있을 수 있어 적용할 때마다 서는 경고가 된다. 적용 알림이 없는 회차도 그 자리에서 이벤트 칸 한 자리를 써(빈 표지) 뒤 수율 붙여넣기 팝업의 이벤트 칸 자리가 회차마다 같다. — `tests/test_load_conversion_plan_apply.py::test_the_apply_notice_says_how_much_demand_the_required_count_leaves_out` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 보임 「PKG PLAN을 전역 계획값에 반영했습니다」 — value
+  - 안 보임 「소요대수에 들지 않은 수요」 — value · warning
+  - 같음 「PKG PLAN」 — tab
+  - 보임 「소요대수에 들지 않은 수요가 있습니다(시나리오 전체 기간)」 — full
+  - 보임 「RQ_REQB 경로에 닿지 않은 계획 부하 3건」 — full
+  - 안 보임 「대당 Capa 가 없어 뺀 부하 경로」 — full
+  - 같음 「편집표 · 셈」 차례
+  - 안 보임 「반영했습니다」 — value
+- [ ] PKG PLAN 은 대기 표로 올릴 뿐이고 수율은 바로 적용된다 — 단추 이름이 그 차이를 말한다. — `tests/test_load_conversion_plan_apply.py::test_the_paste_button_says_what_each_table_does` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 손으로 봄(위 문장으로)
+- [ ] PKG PLAN 「변경사항 적용」 을 0.3~0.35초 간격으로 두 번 누르면 적용은 되는데 성공 알림이 사라졌다(2026-10-27 E2E 3/4). 둘째 누름의 회차가 화면을 다시 그리며 앞 회차가 꺼내 그린 알림을 지웠다. 쓰기 직후 적어 둔 알림 표지로 창 안의 회차가 같은 아이콘으로 다시 그린다 — 창이 지난 회차는 그리지 않는다. 단추는 잠그지 않으므로(2026-11-19 보드 m19-e2e-first-apply (가)) 둘째 누름은 서버에 닿되 고친 칸이 없어 아무것도 하지 않는다 — 리비전은 한 번만 오른다. — `tests/test_load_conversion_plan_apply.py::test_the_plan_apply_notice_survives_a_quick_second_press` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 같음 「:material/published_with_changes:」 차례
+  - 같음 화면 값 `revision` = `revision`
+- [ ] 그리드 원본은 (시나리오 내용·편집 기간·표시순서) 키 캐시다. 적용이 새 토큰을 내므로 바로 다음 회차 그리드가 새 계획을 보인다 — 옛 원본이 남으면 다음 적용에서 값이 되돌아간다. — `tests/test_load_conversion_plan_apply.py::test_the_plan_editor_shows_the_applied_plan_right_after_apply` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 손으로 봄(위 문장으로)
+- [ ] PKG PLAN 그리드는 0 칸을 빈칸으로 싣고(천 단위 · 소수 없이 · 0 이상), 칸을 비우면 적용 때 0 이다(2026-11-12 보드 답 k-a1). 수율 그리드는 % 로 보이고 100% 를 넘으면 틀린 칸이다(k-a2). — `tests/test_load_conversion_plan_apply.py::test_the_plan_grid_shows_zero_as_blank_and_takes_a_cleared_cell_as_zero` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 같음 「fixed」 — kind · fmt · calls
+  - 같음 「양산 · 제품」 차례 — label · calls
+  - 같음 「percent」 — kind · fmt · calls
+- [ ] 붙여넣기·적용 알림은 작업 줄 아래 늘 서 있는 칸에 선다 — 생기고 빠져도 PKG PLAN 그리드의 자리가 그대로다. 두 동작은 `st.rerun()` 으로 끊기고 다음 회차에 알림이 생기므로, 밀리면 브라우저에 옛 편집표의 흐린 사본이 남는다(AGENTS 9장 「조건부 알림」). 여기서는 그 원인인 자리 밀림을 잰다. 알림이 빠지는 회차를 보려고 쓰기 알림 표지의 창은 0 으로 둔다(창 안의 회차는 알림을 다시 그린다 — 아래 두 번 누름 시험). — `tests/test_load_conversion_plan_apply.py::test_the_plan_notices_stand_in_one_slot_above_the_editor` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 보임 「붙여넣기 표를 PKG PLAN 탭에 올렸습니다」 — value
+  - 보임 「PKG PLAN을 전역 계획값에 반영했습니다」 — value
+  - 안 보임 「반영했습니다」 — value
+- [ ] 등록 완료 알림은 다음 회차에 `st.success`(마크다운)로 그린다 — 사람이 적은 제품정보·Stack 을 날로 끼우면 「HBM4~시제~」 의 물결표가 지움선(<del>)이 되어 사라지고 `*1*` 은 기울임이 되었다(2026-10-26 E2E). 막아 실어 적은 글자 그대로 보인다. — `tests/test_load_conversion_plan_apply.py::test_the_registration_notices_draw_the_typed_names_literally` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 다름 「E2E~가상~*1*」 — tables · active_scenario · session_state
+  - 앞이 같음 「가상 제품 … · … 등록했습니다.」 (틀) — value
+  - 안 보임 「HBM4~시제~」 — value
+  - 안 보임 「*1*」 — value
+- [ ] 폼 안이던 기준 제품을 바꿔도 Stack 칸이 첫 제품 값으로 남아, 그대로 누르면 기준과 다른 Stack 으로 말없이 등록됐다. 고를 때마다 그 제품 값이 오고, 사람이 고친 값은 그대로 남는다. — `tests/test_load_conversion_plan_apply.py::test_the_stack_field_follows_the_chosen_source_product` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 같음 「99H」 — value
+- [ ] 수율 탭 「변경사항 적용」 도 같다(2026-10-27 E2E 4/6) — 잠그지 않는 단추의 둘째 누름은 서버에 닿되 고친 칸이 없어 아무것도 하지 않고, 성공 알림은 남는다. — `tests/test_load_conversion_plan_apply.py::test_the_yield_apply_notice_survives_a_quick_second_press` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 같음 「:material/published_with_changes:」 차례 — columns
+  - 같음 화면 값 `revision` = `revision`
+- [ ] 가상 제품 등록 팝업이 8개 기준정보에 새 제품 키를 넣고 계획은 0으로 시작해야 한다. — `tests/test_load_conversion_plan_apply.py::test_virtual_product_registration_adds_the_key_to_every_clone_table` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 안 보임 화면 값 `load_conversion_open_dialog`
+  - 보임 「아래 표에서 계획 수량을 입력하세요」 — value
+  - 보임 「DEMO_VIRTUAL_X」 (소스 조각) — tables · active_scenario · session_state
+
+### tests/test_page_tabs.py
+
+- [ ] (a staged paste marks the production plan tab from any page) — `tests/test_page_tabs.py::test_a_staged_paste_marks_the_production_plan_tab_from_any_page` · 확신 상 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 보임 「생산 계획 · PKG PLAN 붙여넣기」 — title
+  - 같음 「」 — leave
+
+### tests/test_production_plan_layout.py
+
+- [ ] 붙여넣고 아직 적용하지 않은 표가 있으면 PKG PLAN 탭에 점이 찍힌다(탭 목록 개선안 C). — `tests/test_production_plan_layout.py::test_a_tab_with_an_unapplied_paste_or_edit_gets_a_dot` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 손으로 봄(위 문장으로)
+- [ ] 닫지 않고 떠난 팝업이 돌아왔을 때 저절로 뜨면 안 된다(브라우저 뒤로 가기 경로). — `tests/test_production_plan_layout.py::test_leaving_the_page_forgets_an_open_popup` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 안 보임 화면 값 `load_conversion_open_dialog`
+  - 같음 화면 값 `unrelated_state` = `kept`
+- [ ] 고친 것이 없는 적용 누름은 아무것도 하지 않고, 붙여넣기만 해 둔 표는 「편집 취소」로 버린다. — `tests/test_production_plan_layout.py::test_plan_apply_waits_for_a_change_and_cancel_drops_a_staged_paste` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 안 보임 「discard_pkg_plan_edits」 — button
+  - 같음 화면 값 `revision` = `revision`
+  - 같음 「:material/delete_sweep:」 button `discard_pkg_plan_edits` — button
+  - 안 보임 화면 값 `pkg_plan_staged_paste`
+- [ ] 가상 제품은 PKG PLAN·수율 두 표에 행을 더한다 — 표에서 고친 편집도 버려지니 먼저 말한다. — `tests/test_production_plan_layout.py::test_registering_warns_before_it_drops_unapplied_table_edits` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 안 보임 warning — warning
+  - 보임 「적용 안 한 편집 2개 버림 · 수율」 — value · caption
+- [ ] (the card shows only on the conversion tab and remembers it was opened) — `tests/test_production_plan_layout.py::test_the_card_shows_only_on_the_conversion_tab_and_remembers_it_was_opened` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 안 보임 「monthly_volume_basis」 (소스 조각)
+  - 보임 「monthly_volume_basis」 (소스 조각)
+- [ ] (the conversion settings live in a collapsed sidebar card) — `tests/test_production_plan_layout.py::test_the_conversion_settings_live_in_a_collapsed_sidebar_card` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 안 보임 「monthly_volume_basis」 — selectbox · main
+- [ ] (the guide opens from the hidden trigger) — `tests/test_production_plan_layout.py::test_the_guide_opens_from_the_hidden_trigger` · 확신 중 · 파일 단위 규칙 UI-LAY-03
+  - 보임 button `page_guide_trigger`
+  - 보임 「환산 조건」 — value · markdown
+  - 보임 「변경사항 적용」 — value · markdown
+
+## 확신 하 — 파일 단위 언급 · 조각 import 로만 이은 시험(손 보정 거리)
+
+- [ ] 설비대수 세 표도 같은 표시순서로 줄을 세운다 — 차례가 바뀌어도 초안은 제 공정에 남고 알리지 않는다. — `tests/test_editor_row_order_guard.py::test_a_display_order_change_keeps_an_equipment_count_draft_too` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 손으로 봄(위 문장으로)
+- [ ] 효율 표 첫 줄(Process-A)을 고친 채 표시순서가 뒤집힌 회차에 「변경사항 적용」을 누른다. — `tests/test_editor_row_order_guard.py::test_a_display_order_change_keeps_the_reference_draft_on_its_business_key` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 같음 「Process-A · Process-B」 차례
+- [ ] PKG PLAN 그리드 Product-A 칸을 고친 채 「변경사항 적용」 을 누른다. — `tests/test_editor_row_order_guard.py::test_a_plan_grid_draft_lands_on_its_product_whether_or_not_the_order_changes` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 같음 「Product-A · Product-B」 차례
+- [ ] 붙여넣기 대기 표는 붙여넣은 차례 그대로 그리드 원본이 되고 키로 적용된다 — 표시순서와 상관없다. — `tests/test_editor_row_order_guard.py::test_a_staged_plan_paste_survives_a_display_order_change` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 같음 화면 값 `pkg_plan_staged_paste` = `staged`
+  - 같음 「Product-A · Product-B」 차례
+- [ ] 수율 그리드 Product-A · BE 칸을 고친 채 수율 탭 「변경사항 적용」 을 누른다 — 표시순서가 뒤집혀 첫 줄이 Product-B 가 되어도 초안은 업무 키라 Product-A 의 BE 수율에 들고 알림이 없다. — `tests/test_editor_row_order_guard.py::test_a_yield_grid_draft_lands_on_its_row_whether_or_not_the_order_changes` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 같음 「Product-A · BE」 차례
+- [ ] 정수만 붙여넣어 정수 dtype 이 된 표도 소수를 받는다 — 그리드는 값 칸을 실수 행렬로 다루고 증분이 없어 0.333 대가 그대로 적용된다. — `tests/test_editor_row_order_guard.py::test_an_all_integer_month_table_takes_a_fraction_on_the_grid` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 손으로 봄(위 문장으로)
+- [ ] 표시순서가 그대로인 회차에는 편집이 남고 적용은 고친 줄에 든다(회귀). — `tests/test_editor_row_order_guard.py::test_an_unchanged_display_order_keeps_the_reference_edit_and_applies_it_to_its_row` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 손으로 봄(위 문장으로)
+- [ ] (equipment count grids keep two decimals and a third of a module) — `tests/test_editor_row_order_guard.py::test_equipment_count_grids_keep_two_decimals_and_a_third_of_a_module` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 같음 화면 값 `cells` = `{'Process-A': {MONTH: 0.333}}`
+- [ ] (ratio grids keep the percent format and take fractions as written) — `tests/test_editor_row_order_guard.py::test_ratio_grids_keep_the_percent_format_and_take_fractions_as_written` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 같음 화면 값 `cells` = `{key: {MONTH: 0.9875}}`
+- [ ] 편집을 버린 회차에 함께 온 「적용」 클릭을 페이지가 따로 막지 않는 전제다. — `tests/test_editor_row_order_guard.py::test_streamlit_discards_a_click_on_a_button_drawn_disabled_in_that_run` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 같음 화면 값 `test_clicks` = `1`
+- [ ] 줄 차례만 바뀐 회차에 PKG PLAN 그리드 초안은 남는다 — 앱 머리는 그 초안을 계속 세고, 다시 돌지 않으며 줄 차례 알림도 없다(UI-DAT-11 — 표지가 일어난 것과 어긋나지 않는다). — `tests/test_editor_row_order_guard.py::test_the_head_keeps_counting_a_plan_draft_across_an_order_change` · 확신 하 · 규칙 UI-DAT-11
+  - 같음 화면 값 `probe_head` = `['생산 계획 · PKG PLAN']`
+  - 같음 화면 값 `probe_runs` = `runs + 1`
+- [ ] 일수는 새 편집 그리드에서 정수만 받는다(옛 편집표는 1일 증분으로 소수를 말없이 버렸다 — 이제 소수는 칸 오류다). 표시는 천 단위 + 소수 없음. — `tests/test_editor_row_order_guard.py::test_the_run_day_grid_takes_whole_days_only` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 같음 「RQ_RUN_DAY」 — table
+  - 다름 「capa_run_day_editor」 — dataframe
+- [ ] 표시순서만 바뀌어도 그리드 줄 차례가 바로 따라 바뀐다(캐시 키의 표시순서 다이제스트). — `tests/test_reference_data_page.py::test_a_display_order_swap_reorders_the_cached_edit_table` · 확신 하
+  - 같음 「Process-A · Process-B」 차례
+  - 같음 「Process-B · Process-A」 차례
+- [ ] 붙여넣기도 격자와 같은 하한·상한(`reference_grid.GRID_FORMATS`)을 지난다(사내 감사 E5). — `tests/test_reference_data_page.py::test_a_pasted_ratio_outside_the_grid_range_is_refused_in_the_dialog` · 확신 하
+  - 보임 「0 \~ 1」 — value
+  - 보임 「'85'」 — value
+  - 안 보임 화면 값 `test_month_updates`
+- [ ] 원천에 측정률 행이 전혀 없는 시나리오도 연다 — 표시명 프로필이 있어도, 붙여넣기·STEP 도. — `tests/test_reference_data_page.py::test_a_scenario_without_ratio_rows_opens_every_tab` · 확신 하
+  - 같음 「이 기간에 WF측정률 행이 없습니다.」 — value · caption
+  - 같음 「P100 · P200」 차례
+- [ ] 공용 값이 이 화면에 없는 공정뿐이면 표는 전체를 보인다(값은 지우지 않는다). — `tests/test_reference_data_page.py::test_a_shared_process_this_screen_lacks_leaves_the_table_whole` · 확신 하
+  - 같음 「HB 접합」 차례
+- [ ] 쓰는 경로가 없는 칸의 0 은 계산을 멈추지 않는다 — 막는 범위는 계산과 같다. — `tests/test_reference_data_page.py::test_a_zero_in_a_cell_no_upeh_path_uses_is_still_allowed` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 붙여넣기도 격자와 같은 `to_rows` 를 지난다 — 팝업 안에 막힌 까닭을 쓴다. — `tests/test_reference_data_page.py::test_a_zero_in_a_run_day_cell_by_paste_is_blocked_the_same_way` · 확신 하
+  - 보임 「「일수」 표에 0 이하 값을 넣은 칸 1개」 — value
+  - 보임 「RQ_RUN_DAY의 RUN_DAY 값은 0보다 커야 합니다」 — value
+  - 안 보임 화면 값 `test_month_updates`
+- [ ] 여유율·일수는 쓰는 칸의 0 도 막는다(결함 B). 전에는 비우기만 막고 0 은 적용·저장됐다. — `tests/test_reference_data_page.py::test_a_zero_in_a_vital_cell_an_upeh_path_uses_is_blocked` · 확신 하
+  - 보임 「「여유율」 표에 0 이하 값을 넣은 칸 1개」 — value · error
+  - 보임 「202608 · 공정=Process-A / 양산구분=양산 (넣은 값 0)」 — value · error
+  - 보임 「RQ_VITAL의 편중률 값은 0보다 커야 합니다」 — value · error
+  - 안 보임 화면 값 `test_month_updates`
+- [ ] 표 위 「변경사항 적용」 이 막힌 까닭은 그 버튼 바로 아래 뜬다 — 표 아래가 아니다(누른 자리에서 아무 일도 없어 보이면 적용된 줄 안다 — 2026-09-28 리뷰에서 재현). 작업 줄 칸은 그리드 자리보다 앞이고, 막혀도 그 표 초안은 남아 고칠 수 있다. — `tests/test_reference_data_page.py::test_an_apply_error_shows_right_under_the_button_and_keeps_the_draft` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 조회기간에 편집할 경로 STEP 이 없으면 빈 결과 한 줄(평문 — 파란 상자 아님)이고, 조회기간을 넓히라는 길 안내는 그 줄의 풍선이다(설계 규칙 UI-TXT-03 · 04). 추가·삭제 단추는 서지 않는다. — `tests/test_reference_data_page.py::test_an_empty_step_list_is_one_plain_line_and_the_fix_is_its_tooltip` · 확신 하 · 규칙 UI-TXT-03
+  - 같음 「선택한 조회기간에 편집할 공정 경로 STEP이 없습니다.」 차례 — value · caption
+  - 보임 「조회기간」 — help · caption · value
+  - 안 보임 「STEP」 — value
+  - 안 보임 「open_capacity_step_dialog」 — button
+- [ ] 한 표를 적용해도 다른 표에서 고치고 아직 적용하지 않은 편집은 버리지 않는다. — `tests/test_reference_data_page.py::test_applying_one_table_keeps_another_tabs_unapplied_edits` · 확신 하
+  - 안 보임 화면 값 `reference_data_own_change`
+- [ ] 붙여넣기 적용은 활성 시나리오를 바꾼다 — 팝업 회차 뒤 앱 전체 회차가 돌아 결과 알림이 작업 줄 아래 서고 팝업은 닫힌다. 사람 속도의 둘째 누름이 닫힌 팝업 본문을 다시 돌리지 않는다. — `tests/test_reference_data_page.py::test_applying_the_paste_reruns_the_whole_page` · 확신 하
+  - 안 보임 화면 값 `reference_data_open_dialog`
+  - 보임 「붙여넣기 데이터를」 — value
+- [ ] 소요대수 제외 목록도 본문 펼침이 아니라 그 알림(`ST-15`)의 표다 — 표 행 수가 그 알림 건수다 (2026-11-05 사용자 요청(검수표) — 「Alarm 안 표로 이동」). — `tests/test_reference_data_page.py::test_calculation_result_alerts_both_exclusions_and_carries_the_required_list` · 확신 하
+  - 같음 「P300 · P200」 차례
+  - 안 보임 warning — warning
+  - 같음 「ST-15」 — code · alert
+  - 보임 「4건을 제외했습니다(부하량 발생 3건)」 — full · alert
+  - 보임 「Alarm › 이 줄 「소요대수 제외 기준정보」」 — full · alert
+  - 안 보임 「소요대수 제외 기준정보」 — label · expander
+  - 같음 「P200 · P300 · P400 · P500」 차례 — alert
+  - 같음 「Capa_Required_Equipment_Exclusions_202608_202608.csv」 — file · alert
+  - 안 보임 「download_required_exclusions_csv」 (소스 조각)
+- [ ] 두 제외 목록 모두 화면은 표시명, 내려받는 파일은 원본이다. — `tests/test_reference_data_page.py::test_calculation_result_exclusion_csvs_keep_the_original_process_name` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 대당 Capa 의 제외 기준정보는 본문 펼침 · 경고 상자가 아니라 상태 알림(`ST-14`)의 표다 — Alarm 줄에서 펼쳐 보고 CSV 로 내려받는다(2026-11-02 사용자 요청(검수표)). — `tests/test_reference_data_page.py::test_calculation_result_puts_the_excluded_capacity_rows_on_the_alarm_row` · 확신 하
+  - 안 보임 warning — warning
+  - 안 보임 「제외 기준정보 확인」 — label · expander
+  - 보임 「기준 2개」 — short · alert
+  - 같음 「P300 · P200」 차례
+  - 같음 「WF측정률 음수 · Lot 측정률 음수」 차례
+  - 같음 「Capa_Unit_Capacity_Exclusions_202608_202608.csv」 — file
+  - 안 보임 「download_unit_capacity_exclusions_csv」 (소스 조각)
+- [ ] 편집 표마다 붙여넣기 팝업이 열리고, 경로 표(UPEH·측정률)는 그리드 분류 칸 끝이 STEP·MCP 다. — `tests/test_reference_data_page.py::test_capacity_editors_show_route_keys_without_exceptions` · 확신 하
+  - 같음 「STEP_SEQ · MCP_SEQ」 차례 — name
+  - 안 보임 「STEP_SEQ」 (소스 조각) — name
+- [ ] 제외 목록(Alarm 줄의 표)은 값이 원본이고 화면 표시명은 따로 싣는다 — CSV 는 원본이다. — `tests/test_reference_data_page.py::test_capacity_exclusion_table_shows_the_display_name_while_its_csv_keeps_the_original` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 붙여넣기도 격자와 같은 규칙을 탄다 — 막힌 까닭은 알림창으로 간다(창 안에 글을 두지 않는다). — `tests/test_reference_data_page.py::test_clearing_a_run_day_cell_by_paste_is_blocked_the_same_way` · 확신 하
+  - 보임 「「일수」 표에서 값을 지운 칸 1개」 — value
+  - 안 보임 화면 값 `test_month_updates`
+- [ ] 효율·여유율·일수에는 중립값이 없다. 경로가 쓰는 칸을 비우면 적용 전에 막는다(결함 4). — `tests/test_reference_data_page.py::test_clearing_a_run_rate_cell_an_upeh_path_uses_is_blocked` · 확신 하
+  - 보임 「UPEH 경로가 씁니다」 — value · error
+  - 보임 「202608」 — value · error
+  - 보임 「Process-A」 — value · error
+  - 안 보임 화면 값 `test_month_updates`
+- [ ] 집계된 값이라 가볍다. 전체 조망이 이 뷰의 용도이므로 미선택 동작을 바꾸지 않는다. — `tests/test_reference_data_page.py::test_effective_process_capacity_still_shows_every_process_without_a_filter` · 확신 하
+  - 같음 화면 값 `captured_processes::unit_capacity_monthly_table` = `['Process-A', 'Process-B']`
+  - 안 보임 「STEP별로 그릴 공정이 없습니다.」
+  - 보임 「download_unit_capacity_csv」 (소스 조각)
+- [ ] 측정률 표를 통째로 비워도 화면이 서지 않는다(결함 C). — `tests/test_reference_data_page.py::test_emptying_a_ratio_table_keeps_the_page_open` · 확신 하
+  - 같음 「이 기간에 Lot측정률 행이 없습니다.」 차례 — value · caption
+  - 안 보임 「측정률」 — value
+  - 보임 「전체 1개 행」 — scope
+  - 안 보임 「행이 없습니다」 — value · caption
+- [ ] 설비대수 세 표의 공용 공정 칸은 표시명을 보이고, 왕복 양식은 원본 공정명이다. — `tests/test_reference_data_page.py::test_equipment_count_paste_forms_stay_original_while_the_process_field_shows_labels` · 확신 하
+  - 같음 「Process-A」 차례
+- [ ] 시트에 직접 쓴 값이 활성 시나리오까지 간다. — `tests/test_reference_data_page.py::test_equipment_editor_saves_the_edited_month_to_the_scenario` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 설비대수 세 RQ 는 각각 편집기와 붙여넣기 양식을 갖는다. — `tests/test_reference_data_page.py::test_equipment_tab_gives_each_rq_its_own_editor_and_clipboard` · 확신 하
+  - 보임 「…_apply」 (틀) — button
+  - 보임 「…대수 표 붙여넣기」 (틀) — label · text_area
+- [ ] 편집 표 아홉이 모두 다른 화면(HOME)에서 좁힌 공정을 따라간다 — 그리드가 그 공정만 보이고 (feed `filters`), 공정은 카드 칸이 아니라 조회 조건 패널의 값 칸이며 「HOME 에서」 출처가 선다. 값 칸의 선택지는 이 표의 공정이고 출처 이름은 「기준 정보」 다. — `tests/test_reference_data_page.py::test_every_edit_table_follows_the_shared_process_from_another_screen` · 확신 하
+  - 같음 「Process\-B」 — label · button · sidebar
+  - 보임 「HOME 에서」 — value · caption · sidebar
+  - 같음 「기준 정보」 — session_state
+  - 같음 「Process-B」 차례 — session_state
+- [ ] 매핑이 비어 있으면 화면에도 원본 공정명이 그대로 보인다(표시명 칸이 없다). — `tests/test_reference_data_page.py::test_exclusion_tables_stay_original_without_a_rename_profile` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] UPEH 의 빈 달을 채울 때 효율 행도 본다(2026-09-29 2차 리뷰 결함 A). — `tests/test_reference_data_page.py::test_filling_an_upeh_month_without_a_run_rate_row_is_blocked_until_it_is_filled` · 확신 하
+  - 보임 「「효율」 표에 1건 — 202609 · 공정=Process-A / 양산구분=양산」 — value · error
+  - 보임 「RQ_RUN_RATE 연결값이 없는 대당 Capa 기준이 있습니다」 — value · error
+  - 안 보임 화면 값 `active_scenario`
+- [ ] `replace_month_range` 는 조회기간을 통째로 갈아끼운다. 걸러진 공정이 빠지면 삭제된다 — 그리드는 필터를 브라우저가 걸고(feed `filters`) 적용은 언제나 전체 양식에 업무 키로 덮는다. — `tests/test_reference_data_page.py::test_filtered_run_day_grid_keeps_the_process_the_filter_hid` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] UPEH 탭은 분류 컬럼이 아홉 개다. 되머지 키가 탭마다 다르다는 것을 함께 고정한다. — `tests/test_reference_data_page.py::test_filtered_upeh_editor_keeps_the_process_the_filter_hid` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 붙여넣기는 표 위 작업 줄의 「Excel 붙여넣기」 팝업이다. 팝업은 한 번에 하나다. — `tests/test_reference_data_page.py::test_load_input_tabs_expose_plan_and_yield_clipboard_round_trip` · 확신 하
+  - 안 보임 text_area — text_area
+- [ ] Process-B 의 표시명이 원본 Process-A 와 같아 두 행이 같은 글자로 보여도 편집은 그 행에 앉는다 (2026-10-10 다른 화면 후속 — 선택 상자의 「같은 글자면 다른 값」 결함이 편집표에도 있는지 잰다). — `tests/test_reference_data_page.py::test_month_editor_edit_lands_on_the_original_process_even_when_two_labels_collide` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 붙여넣기 팝업의 왕복 양식은 표시명이 닿으면 안 되는 첫 번째 자리다. — `tests/test_reference_data_page.py::test_month_editor_paste_template_keeps_the_original_process_name` · 확신 하
+  - 같음 「Process-A · Process-B」 차례
+  - 보임 「원본 공정명」 — value
+  - 안 보임 「원본 공정명」 — value · caption
+- [ ] 편집 그리드 분류 칸의 값은 원본이고 표시명은 따로 싣는다. 업무 키와 저장값이 여기 걸린다. — `tests/test_reference_data_page.py::test_month_editor_shows_the_label_but_returns_the_original_process` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] (only uncounted pkg rows raise no capacity warning) — `tests/test_reference_data_page.py::test_only_uncounted_pkg_rows_raise_no_capacity_warning` · 확신 하
+  - 안 보임 「tables」 (소스 조각) — alert
+- [ ] 「Excel 붙여넣기」 를 여닫아도 페이지를 다시 계산하지 않는다 — 여는 콜백 뒤 호스트 (`reference_data_dialog_host`)만 돌고 닫기(X · 바깥 · Esc)도 호스트만 돈다(2026-11-08 사용자 답 U5, 설계 규칙 UI-PRF-01 — 전에는 열기 · 닫기가 앱 전체 회차였다). 팝업은 호스트가 앱 전체 회차에 잡아 둔 이벤트 칸 한 자리에 서고 그 자리로 돌아간다. 닫으면 글 칸 값을 지워 다시 연 창이 여는 알림을 또 낸다. — `tests/test_reference_data_page.py::test_opening_and_closing_the_paste_dialog_runs_only_its_host` · 확신 하 · 규칙 UI-PRF-01
+  - 같음 「html」
+  - 같음 「UPEH 표 붙여넣기」 text_area `capa_upeh_editor_csv_clipboard` — label · text_area
+  - 같음 「PA-01」 차례 — code
+  - 같음 화면 값 `capa_upeh_editor_csv_clipboard` = `남은글`
+  - 안 보임 화면 값 `reference_data_open_dialog`
+  - 안 보임 화면 값 `capa_upeh_editor_csv_clipboard`
+  - 같음 「」 text_area `capa_upeh_editor_csv_clipboard` — value · text_area
+- [ ] 편집표·STEP 목록은 적용과 같은 기간(선택기간 ∩ UPEH 범위)이다(결함 3). — `tests/test_reference_data_page.py::test_reference_editors_use_the_same_window_as_the_apply` · 확신 하
+  - 같음 화면 값 `test_step_reqb_rows` = `2`
+- [ ] (required equipment detail exposes route filters) — `tests/test_reference_data_page.py::test_required_equipment_detail_exposes_route_filters` · 확신 하
+  - 보임 「Step」 — label · multiselect · toggle · sidebar
+  - 보임 「MCP」 — label · multiselect · toggle · sidebar
+- [ ] UPEH 0 으로 빠지던 경로를 0 보다 크게 살리면 새 경로처럼 효율 행을 먼저 갖추게 한다. — `tests/test_reference_data_page.py::test_reviving_a_zero_upeh_route_without_a_run_rate_row_is_blocked` · 확신 하
+  - 보임 「0 이하에서 다시 살린 경로가 쓰는 기준정보 행이 없습니다」 — value · error
+  - 보임 「「효율」 표에 1건 — 202609 · 공정=Process-A / 양산구분=양산」 — value · error
+  - 안 보임 화면 값 `active_scenario`
+- [ ] 두 탭은 `dimensions` 가 `공정`·`양산구분` 으로 완전히 같다. — `tests/test_reference_data_page.py::test_run_rate_and_vital_tabs_share_the_process_but_keep_their_other_filters` · 확신 하
+  - 안 보임 「capa_vital_editor_filter_공정」 — multiselect
+- [ ] STEP 추가·삭제는 가끔 하는 쓰기라 본문이 아니라 표 위 작업 줄의 팝업이다. — `tests/test_reference_data_page.py::test_step_changes_open_in_a_popup_from_the_action_row` · 확신 하
+  - 안 보임 「capacity_step_route」 — selectbox
+- [ ] (step editor clones the selected route in one submit) — `tests/test_reference_data_page.py::test_step_editor_clones_the_selected_route_in_one_submit` · 확신 하
+  - 같음 화면 값 `test_step_reqb_rows` = `2`
+- [ ] 첫 줄을 골라(또는 손대지 않고) STEP 을 추가하면 그 줄의 경로에 더해진다(2026-10-10 리뷰 재현 — 표시명이 겹치거나 `양산구분` 만 다른 두 줄이 같은 글자라 마지막 줄 경로에 더해졌고, 손대지 않은 기본값도 첫 왕복에서 마지막 줄로 바뀌었다). — `tests/test_reference_data_page.py::test_step_route_add_clones_the_line_the_user_sees` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 첫 줄을 골라 지우면 그 줄의 STEP 만 지워진다 — 다른 공정·갈래의 STEP 은 남는다. — `tests/test_reference_data_page.py::test_step_route_delete_removes_the_line_the_user_sees` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 선택 라벨이 표시명이어도 STEP 복제는 원본 경로에 그대로 적용된다. — `tests/test_reference_data_page.py::test_step_route_selection_still_edits_the_original_process` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] STEP 구성 요약 표와 복제·삭제 대상 선택 라벨도 화면이라 표시명을 쓴다. — `tests/test_reference_data_page.py::test_step_summary_and_route_selector_show_the_display_name` · 확신 하
+  - 앞이 같음 「가공 · 」 — options · selectbox
+- [ ] (step unit capacity draws only the selected process) — `tests/test_reference_data_page.py::test_step_unit_capacity_draws_only_the_selected_process` · 확신 하
+  - 안 보임 「STEP별로 그릴 공정이 없습니다.」
+  - 같음 화면 값 `captured_processes::unit_capacity_monthly_table` = `['Process-A']`
+  - 보임 「download_unit_capacity_csv」 (소스 조각)
+- [ ] 전 공정 STEP 을 그리면 Plotly 데이터가 폭증한다. 미선택이면 표를 만들지도 않는다. — `tests/test_reference_data_page.py::test_step_unit_capacity_stays_empty_until_a_process_is_selected` · 확신 하 · 규칙 UI-INP-07, UI-TXT-01
+  - 보임 「STEP별로 그릴 공정이 없습니다.」
+  - 안 보임 「download_unit_capacity_csv」 (소스 조각)
+  - 안 보임 화면 값 `captured_dimensions::unit_capacity_monthly_table`
+  - 보임 「집계 수준」 — help · selectbox
+  - 보임 「고른 공정만」 segmented_control `unit_capacity_view_mode` — help · segmented_control
+- [ ] 카드의 「표시 방식」 이 본문 표를 바꾸고, 대당 Capa 탭이 열린 회차에만 서며, 값은 남는다. — `tests/test_reference_data_page.py::test_the_card_view_mode_switches_the_table_and_belongs_to_its_tab` · 확신 하
+  - 보임 「STEP_SEQ」 (소스 조각) — session_state
+  - 안 보임 「STEP_SEQ」 (소스 조각) — session_state
+  - 안 보임 「unit_capacity_view_mode」 — segmented_control
+  - 같음 「STEP별」 segmented_control `unit_capacity_view_mode` — value · segmented_control · sidebar
+- [ ] 적용하지 않은 편집이 남은 종류 단추 옆에 점이 찍힌다(일수 · 효율 — 표마다 따로). 편집이 없으면 아무 단추에도 없다. — `tests/test_reference_data_page.py::test_the_edited_tab_gets_a_pending_dot` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 표시명 프로필이 없는 표는 양식 이름과 화면 이름이 같아 그 풍선을 달지 않는다. — `tests/test_reference_data_page.py::test_the_paste_field_has_no_rename_tooltip_without_display_names` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 붙여넣기 완료 문구는 표마다 맞는 말이다(결함 5). — `tests/test_reference_data_page.py::test_the_paste_notice_says_what_happened_to_the_cleared_cells` · 확신 하
+  - 보임 「값이 지워진 칸 1개는 측정률 1.0 으로 계산합니다」 — value
+  - 안 보임 「계산에서 빠집니다」 — value
+  - 보임 「빈칸 1개는 0 대로 저장했습니다」 — value
+  - 안 보임 「빈칸」 — value
+  - 안 보임 「지워진 칸」 — value
+- [ ] 글 칸 · 양식 칸은 화면이 부르는 이름이고(UI-CON-02) 내려받는 파일 이름은 원본 표 그대로다. — `tests/test_reference_data_page.py::test_the_paste_window_uses_the_screen_name_but_the_file_keeps_the_table_name` · 확신 하 · 규칙 UI-CON-02
+  - 앞이 같음 「RQ_EQP_OWN_」 — file_name
+  - 끝이 같음 「.csv」 (소스 조각) — file_name
+- [ ] 공정을 고르지 않은 값 칸의 「전체 N공정」 은 STEP 뷰에서 거짓말이 된다 — 고르라고 한다. — `tests/test_reference_data_page.py::test_the_process_filter_placeholder_follows_the_view` · 확신 하
+  - 같음 「전체 2공정」 button `FIELD_KEY` — label · button · sidebar
+  - 같음 「공정을 선택하세요」 button `FIELD_KEY` — label · button · sidebar
+- [ ] 「변경사항 적용」 다음 회차에 사이드바는 방금 적용한 표를 「적용 전 편집」으로 세지 않는다. — `tests/test_reference_data_page.py::test_the_sidebar_does_not_count_the_table_just_applied_as_pending` · 확신 하
+  - 보임 「RQ_UPEH」 (소스 조각) — test_month_updates · session_state
+- [ ] 수는 도구 막대 「적용 전 (n)」 과 같은 칸 수다 — 한 표에서 여러 칸을 고쳐도 다 센다. — `tests/test_reference_data_page.py::test_the_step_popup_counts_the_cells_it_drops_not_the_tables` · 확신 하
+  - 보임 「적용 안 한 편집 2개 버림 · UPEH」 — value · caption
+- [ ] 「STEP 추가·삭제」 는 여덟 팝업(U5)에 들지 않아 같은 열림 칸으로 페이지가 부른다 — 여는 회차는 앱 전체이고, 호스트는 그 값을 지우지 않고 빈 자리만 쓴다. — `tests/test_reference_data_page.py::test_the_step_popup_still_opens_with_a_page_round` · 확신 하
+  - 같음 화면 값 `reference_data_open_dialog` = `step`
+- [ ] STEP 을 더하거나 빼면 UPEH·측정률 표의 행이 바뀌어 그 표의 편집이 버려진다. 팝업이 먼저 말하고, 더한 뒤에는 그 표들의 초안이 사라지며 알림이 무엇을 버렸는지 남긴다. 다른 표(일수)의 초안은 남는다. — `tests/test_reference_data_page.py::test_the_step_popup_warns_before_it_drops_unapplied_upeh_edits` · 확신 하
+  - 안 보임 warning — warning
+  - 보임 「적용 안 한 편집 2개 버림 · UPEH · Lot측정률」 — value · caption
+  - 보임 「「변경사항 적용」」 — help · button · label
+  - 같음 「P100 · P200」 차례 — button · text_input · label
+  - 보임 「UPEH·Lot측정률 표의 적용하지 않은 편집은 버렸습니다」 — value · button · text_input · label
+- [ ] STEP 구성은 공용 공정 칸을 잇지 않는다 — 그 종류에서는 값 칸이 서지 않는다. — `tests/test_reference_data_page.py::test_the_step_view_does_not_follow_the_shared_process` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 공정은 조회 조건 패널의 공용 공정 값 칸이고 공정 밖 필터 · 「상세」 는 「표 조건」 카드다. 거를 칸이 공정뿐인 표(일수)에는 카드가 서지 않는다 — 빈 카드를 두지 않는다. — `tests/test_reference_data_page.py::test_the_table_filters_and_the_overview_detail_live_in_the_sidebar_card` · 확신 하
+  - 안 보임 multiselect — multiselect · sidebar
+  - 안 보임 multiselect — multiselect · main
+  - 같음 「capa_run_rate_editor_filter_양산구분」 차례 — multiselect · sidebar
+  - 안 보임 toggle — toggle · sidebar
+  - 안 보임 toggle — toggle · main
+- [ ] UPEH 그리드의 월 칸 머리 풍선(`valueHelp`)은 Main 행 UPEH · MI 행 「ST(분)」 를 밝히고, 값은 유효숫자 여섯 자리로 다룬다 — 0.01분보다 작은 MI 의 ST 가 0 으로 잘리지 않는다. 다른 표에는 풍선이 없다(한 칸에 행마다 다른 값이 드는 표만 밝힌다). — `tests/test_reference_data_page.py::test_the_upeh_editor_names_st_minutes_and_keeps_small_values` · 확신 하
+  - 같음 「RQ_UPEH」 — table
+  - 보임 「ST(분)」
+  - 보임 「Main」 (소스 조각)
+  - 같음 「sig」 — kind · fmt
+  - 같음 「Area_Name」 — name
+  - 같음 화면 값 `cells` = `{key: {'202608': 0.000123}}`
+- [ ] `표시 방식`(공정별·STEP별)은 집계 수준과 함께 `표 조건` 카드에 선다. — `tests/test_reference_data_page.py::test_the_view_mode_and_the_filters_sit_in_the_card` · 확신 하
+  - 같음 「unit_capacity_view_mode」 차례 — segmented_control · sidebar
+  - 안 보임 segmented_control — segmented_control · main
+  - 안 보임 multiselect — multiselect · sidebar
+  - 보임 「unit_capacity_detail_level」 — selectbox · sidebar
+- [ ] PKG 의 Buffer 가 아닌 행은 고칠 것이 없다. 대당 Capa 알림 건수(`ST-15`)에 섞이면 안 되고, 규칙 안내는 알림 단계의 따로 된 알림(`ST-21`)이다. — `tests/test_reference_data_page.py::test_uncounted_pkg_rows_are_a_notice_not_a_capacity_warning` · 확신 하
+  - 안 보임 warning — warning
+  - 보임 「4건을 제외했습니다(부하량 발생 3건)」 — full · alert
+  - 같음 「ST-21」 — code · alert
+  - 같음 「info」 — level · alert
+  - 같음 「P600」 차례 — alert
+  - 안 보임 「P600」 (소스 조각) — alert
+- [ ] 필터를 만지지 않은 적용은 예전과 같아야 한다. — `tests/test_reference_data_page.py::test_unfiltered_editor_apply_saves_the_same_rows_as_before` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 조건 카드는 열린 탭 것만 선다. 닫힌 동안 위젯은 없어도 선택은 `persist_state` 로 남는다. 공정은 세 탭이 같이 쓰는 공용 공정 칸이라 탭을 옮겨도 그대로 걸린다. — `tests/test_reference_data_page.py::test_unit_capacity_controls_keep_their_choice_across_tabs` · 확신 하
+  - 같음 화면 값 `captured_processes::unit_capacity_monthly_table` = `['Process-B']`
+  - 안 보임 「unit_capacity_detail_level」 — selectbox
+  - 안 보임 「download_unit_capacity_csv」 (소스 조각)
+  - 같음 「Process\-B」 button `FIELD_KEY` — label · button · sidebar
+  - 같음 「공정」 selectbox `unit_capacity_detail_level` — value · selectbox
+- [ ] UPEH 적용 검사는 **적용 전 활성 시나리오**와 맞댄다(결함 1). — `tests/test_reference_data_page.py::test_upeh_apply_after_a_step_add_checks_against_the_active_scenario` · 확신 하
+  - 같음 「P100 · P200」 차례
+- [ ] 부하 예외 선언 판을 읽지 못해도(파일 잠금 — 선언 저장 뒤 공용 프로필이 빗나간 회차) 화면이 멈추지 않고 같은 「데이터 Error」 마크(`SC-02`)이고 리비전 표는 남는다. 판을 모르니 센 「계산」 글은 버린다 — 다음에 읽은 판으로 다시 센다. — `tests/test_scenario_input_check.py::test_a_declaration_read_failure_is_the_same_mark_and_drops_the_counted_labels` · 확신 하
+  - 다름 「— · none」 차례
+  - 안 보임 「계산 멈춤」
+- [ ] Capa 시나리오 탭이 닫힌 회차에도 그 본문은 그린다 — 그 회차의 「점검」 칸은 세지 않는다. — `tests/test_scenario_input_check.py::test_a_hidden_tab_draws_the_table_without_counting` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 누른 회차에 함께 닿은 고름이 그린 리비전과 다르면 아무것도 하지 않고 단추 곁에 알린다. — `tests/test_scenario_input_check.py::test_a_press_after_another_pick_does_nothing` · 확신 하
+  - 같음 화면 값 `active_persisted_revision_id` = `base`
+  - 안 보임 화면 값 `page_tabs_queued_switch`
+- [ ] 누른 줄의 리비전 — 목록이 다른 시나리오를 「상세」 칸에 연 채여도 누른 회차에 「점검」 칸을 열고(탭 길 마지막 칸은 콜백이 연다) 그 시나리오 · 리비전을 고른다(최신도 올라와 있는 것도 아닌 리비전이어도 고름 씨앗이 덮지 않는다). 「점검」 칸이 서지 않는 회차에 남은 대상은 꺼내지 않고(다음 앱 전체 회차 앞에서 알림 칸이 버린다 — `test_alert_center`), 한 번 쓴 뒤에는 사용자가 고른 줄이 이긴다. — `tests/test_scenario_input_check.py::test_a_pressed_target_is_picked_when_the_check_side_shows` · 확신 하
+  - 같음 화면 값 `scenario_list_check_target` = `(scenario_id, target)`
+  - 안 보임 화면 값 `scenario_list_check_target`
+  - 같음 화면 값 `active_persisted_revision_id` = `base`
+  - 앞이 같음 「됨 · 확인 」
+- [ ] 점검을 읽지 못하면 「데이터 Error」 마크(`SC-02`)이고 리비전 표는 남는다 — 다른 리비전을 고를 수 있다. — `tests/test_scenario_input_check.py::test_a_read_failure_is_the_data_error_mark_and_the_table_stays` · 확신 하
+  - 안 보임 「계산 멈춤」
+- [ ] 고르지 않은 리비전은 「—」 이고, 고르면 그 회차에 「됨 · 확인 n」 이 선다. 다른 리비전으로 옮겨도 이 세션에서 센 글은 남는다(시안 ga-stop). — `tests/test_scenario_input_check.py::test_a_revision_turns_from_dash_to_its_count_when_picked_and_keeps_it` · 확신 하
+  - 같음 「— · none」 차례
+  - 앞이 같음 「됨 · 확인 」
+  - 같음 「check」
+  - 같음 「됨 · done」 차례
+  - 보임 「행 보기」 — label · button
+  - 보임 「그 화면으로」 — label · button
+- [ ] 「계산」 칸 글은 그 글을 센 부하 예외 선언 판에서만 산다 — 선언은 리비전 없이 셈을 바꾸므로 (2026-11-22 답 Q3 (가)) 선언을 저장하면(공용 프로필 비우기 뒤) 센 글을 모두 버리고 고른 리비전부터 새 판으로 다시 센다. 고르지 않은 리비전은 다시 「—」 다. — `tests/test_scenario_input_check.py::test_a_saved_route_exception_declaration_drops_the_counted_labels` · 확신 하
+  - 같음 「— · none」 차례
+- [ ] 경고를 낸 뒤 보관 · 삭제된 시나리오의 경고 줄을 누르면 조용히 버린다 — 연 시나리오 · 고름은 그대로다(Alarm 줄은 이 탭 저장소에 남아 그 사이 시나리오가 사라질 수 있다). — `tests/test_scenario_input_check.py::test_a_warning_target_for_a_gone_scenario_is_dropped` · 확신 하
+  - 안 보임 화면 값 `scenario_list_check_target`
+- [ ] 같은 경고 줄을 다시 누르면 그 사이 고른 리비전에서 다시 그 줄의 리비전으로, 앞 경고 줄을 누르면 그 줄의 리비전으로 간다 — 줄이 대상을 들고 다닌다(2026-11-11 다음 배포 물음 보드 F4 뒤 (a)). 누르지 않고 손으로 연 「점검」 칸은 연 시나리오 · 고름을 그대로 둔다 — 경고를 냈다고 세션에 남는 것이 없다(저장 · 지정 · 복제 · 자동 갱신 시험이 본다). — `tests/test_scenario_input_check.py::test_each_press_picks_its_own_rows_revision_and_a_hand_opened_check_moves_nothing` · 확신 하 · 규칙 UI-NAV-01
+  - 안 보임 화면 값 `scenario_list_check_target`
+- [ ] 올라와 있는 리비전의 「그 화면으로」 — 불러오지 않고 도착 탭을 기억 칸에 적고 옮김을 대기한다(옮기는 것은 `app.py`). 풍선이 없다. — `tests/test_scenario_input_check.py::test_go_on_the_loaded_revision_remembers_the_tab_and_queues_the_switch` · 확신 하
+  - 같음 「고른 리비전을 불러온 뒤 엽니다.」 — help · button
+  - 같음 화면 값 `page_tabs_queued_switch` = `CALCULATION_RESULT.path`
+  - 같음 「」 — help · button
+- [ ] 미저장 편집이 있으면 불러오지 않고 사이드바 시나리오 팝업이 그 리비전으로 묻는다 — 옮기지 않는다. — `tests/test_scenario_input_check.py::test_go_over_unsaved_edits_asks_in_the_sidebar_popup` · 확신 하
+  - 같음 화면 값 `active_persisted_revision_id` = `base`
+  - 안 보임 화면 값 `page_tabs_queued_switch`
+- [ ] 「점검」 을 보며 다른 시나리오 줄을 열어도 칸이 남는다(결정 16) — 그 시나리오의 리비전을 이어 센다. — `tests/test_scenario_input_check.py::test_opening_another_row_keeps_the_check_panel` · 확신 하
+  - 같음 「점검」 segmented_control `SIDE_KEY` — value · segmented_control
+  - 같음 「됨」
+  - 보임 「등록 때 뺀 원천 행」
+  - 보임 「—」
+- [ ] 「행 보기」 는 앞 칸 · 앞 행과 「앞 n행 · 전체 m행」 · 넓게 보기 · CSV 를 펼친다. 「넓게 보기」 는 화면 팝업 호스트 하나로 열리고, 그 칸이 그 단추를 그리는 동안 남는다. — `tests/test_scenario_input_check.py::test_rows_open_in_place_and_the_wide_view_opens_on_the_page_host` · 확신 하 · 규칙 UI-CON-01
+  - 같음 「행 접기」 button `input_check_rows_capacity` — label · button
+  - 앞이 같음 「앞 」
+  - 보임 「· 전체 」
+  - 같음 「생산계획년월 · 공정 · 양산구분 · 제품정보 · 제외사유」 차례 — columns · value · dataframe
+  - 보임 「효율(CAPA_RUN_RATE) 0 이하」 — value · dataframe
+  - 같음 「tertiary · 」 차례 — download_button
+  - 같음 「input_check_wide」 — session_state
+- [ ] 오른쪽 칸은 다섯이고 「점검」 은 「상세」 다음이다. 「상세」 칸에서 리비전을 골라도 세지 않고 (UI-PRF-01), 「점검」 칸이 열린 회차에 고른 리비전 하나만 센다. — `tests/test_scenario_input_check.py::test_the_check_panel_is_the_second_of_five_and_counts_only_when_open` · 확신 하 · 규칙 UI-PRF-01
+  - 같음 「상세 · 점검 · 저장 전 변경 · 공식 이력 · 보관함」 차례
+  - 같음 「checks」 — mode
+  - 같음 「됨 · done」 차례
+  - 앞이 같음 「r」
+  - 보임 「· 전체 기간 」
+  - 보임 「규칙대로 셈에서 뺀 것」 — label · button
+- [ ] 「등록 때 뺀 원천 행」 의 「그 화면으로」 는 같은 화면 DB 등록 탭이다 — 탭만 바꾸고 불러오지 않는다. — `tests/test_scenario_input_check.py::test_the_db_registration_group_switches_the_tab_on_this_page` · 확신 하
+  - 같음 화면 값 `scenario_management_tabs` = `:material/cloud_download: DB 등록`
+  - 같음 화면 값 `active_persisted_revision_id` = `base`
+  - 안 보임 화면 값 `page_tabs_queued_switch`
+- [ ] 경고 줄이 들고 갈 대상 — 쓴 리비전을 알면 그 리비전, 모르면(빠른 둘째 누름이 이어받은 회차 따위) None 이라 갈 곳만 남는다. 어느 쪽이든 세션에는 아무것도 적지 않는다 — 누를 때만 알림 칸이 적는다(2026-11-11 다음 배포 물음 보드 F4 뒤 (a)). — `tests/test_scenario_input_check.py::test_the_goto_target_rides_on_the_row_only_when_the_revision_is_known` · 확신 하
+  - 같음 화면 값 `known` = `{'kind': CHECK_TARGET_KIND, 'scenario': 'S', 'revision': 'R'}`
+  - 같음 화면 값 `unknown` = `None`
+  - 같음 화면 값 `written` = `['known', 'unknown']`
+  - 같음 「scenario_list_check_target」
+- [ ] 부하 예외 선언 두 묶음도 다른 묶음과 같은 줄로 선다 — 「행 보기」 로 펼친 표는 공정 표시명, 「그 화면으로」 는 없고, 「넓게 보기」 · CSV 가 선다. 바꾼 경로 표는 손으로 지은 결과 행이다(시드의 WF Core 경로는 바탕이 없어 바꾼 줄이 없다). — `tests/test_scenario_input_check.py::test_the_route_exception_groups_open_into_label_tables_without_a_go_button` · 확신 하
+  - 안 보임 「input_check_go_…」 (틀) — button
+  - 같음 「공정」 차례 — columns · value · dataframe
+  - 같음 「DEMO 없는 표시명」 차례 — value · dataframe
+  - 같음 「생산계획년월 · 공정 · 제품정보 · WF 구분 · 부하량」 차례 — columns · value · dataframe
+  - 같음 「…:0」 (틀) — session_state
+  - 보임 「r1 · …」 (틀)
+- [ ] 규칙 줄을 펼치면 표마다 굵은 캡션 소제목 하나 — 이름보다 크지 않고, 수는 부제와 표 아래 「전체 m행」 에만 있다(UI-TXT-07). — `tests/test_scenario_input_check.py::test_the_rules_row_opens_into_small_subheadings_without_counts` · 확신 하 · 규칙 UI-TXT-07
+  - 보임 「**PKG Buffer 밖**」
+  - 안 보임 「PKG Buffer 밖」 — value · markdown
+  - 보임 「앞 2행 · 전체 2행」

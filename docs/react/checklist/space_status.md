@@ -1,0 +1,1789 @@
+# 화면별 점검표 — Space 현황 (`space_status`)
+
+> 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
+
+- 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
+- 항목 431(확신 상 40 · 중 182 · 하 209) · 화면에서 찾을 것이 있는 항목 303 · 손으로 볼 항목 77 · 찾을 것 1092(화면 글 · 요소 804)
+- 기계용: [`space_status.json`](space_status.json)
+
+## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
+
+> 판단: 이 조작은 지금만 못 하나(→ 잠금 + 까닭), 이 화면에 아예 없나(→ 숨김)? 잠근 단추가 서버가 판정해야 하는 단추인가? 꺼진 단추의 까닭 풍선을 마우스와 키보드로 열 수 있나? 등급 때문에 못 하는 것인가(→ 숨김 — 예외), 그 자리가 값을 보이던 곳인가(→ 값만)?
+
+- [ ] 결정 2: 샘플 화면에서는 FAB 편집이 꺼진다. 샘플을 끈 채 적용한 대기분은 남기되 저장은 막고 (까닭을 말한다), 버리기는 된다. — `tests/test_space_fab_edit_page.py::test_a_fab_edit_applied_before_the_sample_is_turned_on_cannot_be_saved_but_can_be_discarded` · 확신 중 · 규칙 UI-INP-07
+  - 보임 「S.PKG FAB 전체 배치」 — value · markdown
+  - 보임 「샘플 스위치를 끄면 저장할 수 있습니다」 — help · button
+  - 안 보임 「샘플 스위치를 끄면」 — value · caption
+  - 안 보임 「저장 안 한 배치 변경」 — value · markdown
+- [ ] 첫 「적용」 에 저장 상자가 도면 위에 생겨 편집기가 220px 내려갔다(설계 규칙 UI-PRF-03, 사외 점검 g6-03). 배치 편집 중에는 머리 줄이 늘 서고(변경이 없으면 잠긴 단추와 까닭 풍선 — UI-INP-07), 메모 · 바뀐 호기는 그 줄 안 「변경 내용」 팝오버다. 보기 회차에는 서지 않는다. — `tests/test_space_layout_editor_page.py::test_the_save_row_stands_while_editing_so_the_first_apply_does_not_push_the_drawing` · 확신 중 · 규칙 UI-INP-07, UI-PRF-03
+  - 보임 「적용한 배치 변경이 없습니다」 button `space_layout_save` — help · button
+  - 같음 「:material/edit_note: 저장할 배치 변경 없음」 — value · caption
+  - 안 보임 「저장 안 한 배치 변경」 — value · markdown
+  - 보임 「바뀐 호기 1건」 — label · expander
+  - 보임 「esc_commit_space_layout_details」 (소스 조각)
+- [ ] 가정 설비 시나리오 편집기는 선택 칸 「순서」 단추 넷 · 순서 키를 끄고 까닭을 풍선으로 단다 (UI-INP-07 — 공식 순서를 따른다). 공식 설비 시나리오 편집기는 열려 있다. — `tests/test_space_layout_overlay_page.py::test_an_assumption_editor_locks_the_order_buttons_and_an_official_one_opens_them` · 확신 중 · 규칙 UI-INP-07
+  - 다름 「view」 — mode
+  - 같음 「겹친 순서는 공식 설비 시나리오에서 바꿉니다 — 가정 설비 시나리오는 공식 순서를 따릅니다.」
+  - 같음 「」
+- [ ] 가정 설비 시나리오는 공식 겹친 순서(설비 0034)를 따른다 — 편집기 · 보기는 공식 순서로 호기를 보내고, 잠긴 단추를 지나 온 옛 화면의 순서 적용은 대기분을 세우지 않고 거부한다(화면 겹 — 저장소도 가정 역할의 순서를 거부한다). — `tests/test_space_layout_overlay_page.py::test_an_assumption_editor_reads_the_official_order_and_refuses_an_order_apply` · 확신 중 · 규칙 UI-INP-07
+  - 같음 「EQ-02 · EQ-01」 차례 — id · items
+  - 다름 「view」 — mode
+  - 보임 「겹친 순서는 공식 설비 시나리오에서 바꿉니다 — 가정 설비 시나리오는 공식 순서를 따릅니다.」 — value
+- [ ] 잃을 것이 있을 때만 묻는다 — 팝오버 안 체크 뒤이고, 잠긴 동안 단추 풍선이 체크가 푼다고 말한다(설계 규칙 UI-STA-02 · UI-INP-07, 표준 목표 「입력 초기화」 와 같은 꼴). 체크하면 풍선은 옮기는 일만 말한다. — `tests/test_space_layout_overlay_page.py::test_unsaved_edits_keep_the_switch_behind_a_check_with_the_reason_on_the_locked_button` · 확신 중 · 규칙 UI-INP-07, UI-STA-02
+  - 보임 「최신 r3 불러오기」
+  - 앞이 같음 「「변경을 버리고 불러오기」 를 체크하면 풀립니다.」 — help · button
+  - 보임 「그 시나리오의 최신 r3으로 옮깁니다」 — help · button
+
+## UI-NTF-02 · 상태 경고는 자리에 세우지 않는다
+
+> 판단: 이 글은 조건이 사라지면 같이 사라지나? 그렇다면 상태다 — 알림으로. 고칠 입력이 다른 화면이면 그 줄이 그 화면을 열고, 전문만 읽어도 어느 화면의 일인지 아나?
+
+- [ ] 같은 층을 가리키는 FAB 블록은 막지 않는 상태다 — 상자 줄 · 적용 알림 꼬리에 적지 않고 상태 알림 한 줄이다(설계 규칙 UI-NTF-02, 사외 점검 g6-04). — `tests/test_space_fab_edit_page.py::test_two_blocks_on_one_floor_go_to_a_state_alert_not_the_box` · 확신 중 · 규칙 UI-NTF-02
+  - 같음 「같은 층을 가리키는 FAB 블록 1개 층(C1 1F) — 목록: Alarm › 이 줄」 — short
+  - 안 보임 「가리킵니다」 — value · caption
+  - 안 보임 「같은 층을 가리키는」 — value
+- [ ] 겹침은 조건이 남아 있는 동안의 상태다 — 저장 상자에 줄로 세우지 않고 건수 · 층과 Alarm 딸린 표로 낸다(설계 규칙 UI-NTF-02, 사외 점검 g6-04). 저장은 경고 없이 같은 동작이다(UI-NTF-09). — `tests/test_space_layout_editor_page.py::test_overlaps_in_a_pending_layout_go_to_a_state_alert_not_the_box` · 확신 중 · 규칙 UI-NTF-02, UI-NTF-09
+  - 같음 「겹친 호기 1건(C1 1F) — 목록: Alarm › 이 줄」 — short
+  - 앞이 같음 「Space 편집본 · 겹친 호기 1건(C1 1F)」 — full
+  - 보임 「저장은 막지 않습니다」 — full
+  - 같음 「종류 · 층 · 호기 · 상대」 차례 — columns · tables
+  - 안 보임 「겹친 호기」 — value · caption
+
+## UI-NTF-03 · 동작 결과는 알림창 하나로
+
+> 판단: 사용자가 그 자리에서 고쳐야 할 것이 있나? 없으면 알림창.
+
+- [ ] (a bad apply is refused with its reason and leaves the draft) — `tests/test_space_layout_editor_page.py::test_a_bad_apply_is_refused_with_its_reason_and_leaves_the_draft` · 확신 중 · 규칙 UI-NTF-03
+  - 안 보임 error — error
+  - 안 보임 「저장 안 한 배치 변경」 — value · markdown
+- [ ] 반입일정을 물류일정보다 앞으로 넣으면 적용 전체를 받지 않는다 — 편집기 아래 오류 글 없이 알림창 · Alarm(`EQ-25`)으로 알리고, 같은 epoch 의 편집기가 막힌 칸을 빨갛게 짚는다(고친 칸은 브라우저에 남는다). — `tests/test_space_layout_editor_page.py::test_a_blocked_cell_refuses_the_apply_into_the_alarm_and_marks_the_cell` · 확신 중 · 규칙 UI-NTF-03
+  - 안 보임 error — error
+  - 앞이 같음 「EQ-01 반입일정 2026-08-01 — 」 — short
+  - 안 보임 「저장 안 한 배치 변경」 — value · markdown
+- [ ] 두 층 이상에 캔버스 밖 호기(`EQ-18`)가 있어도 층마다 「배치 편집」 의 「캔버스」 칸으로 넓힌다(2026-11-12 Space 보드 답 1-4 — 「캔버스 편집」 팝업이 한 층씩 풀던 길). 적용은 그 층만 보아 받고, 「배치 저장」 은 마스터 전체를 보아 남은 층이 있으면 그 글로 막는다. 남은 층도 넓혀 적용하면 저장이 지난다. 같은 층의 밖 호기는 적용에서 막는다. — `tests/test_space_layout_editor_page.py::test_two_floors_outside_their_canvas_are_widened_one_floor_at_a_time` · 확신 중 · 규칙 UI-NTF-03
+  - 같음 「캔버스 밖 호기 2대(C1 1F 외 1개 층)」 — short
+  - 안 보임 error — error
+  - 보임 「적용하지 못했습니다」 — value
+  - 보임 「C1 1F 캔버스 105 × 60」 — value
+  - 보임 「C1 2F 캔버스 100 × 60」 — value · error
+  - 같음 「C1 2F」 — floor
+
+## UI-NTF-05 · 문제는 숨기지 않는다 — 자리를 옮길 뿐
+
+> 판단: 이 경고를 걷은 뒤에도 사용자가 이 문제를 알 길이 있나?
+
+- [ ] E2E r3 — 가정 배치 차이가 공통 대장에서 지운 호기의 것뿐이면 배치 알림(`EQ-13`)은 「배치는 공식과 같습니다」 뿐이고(「공식과 같아진 것은 … 정리됩니다」 꼬리 없음), 그 행은 `EQ-15` 「지운 호기의 배치 차이 1행은 버렸습니다」 가 한 번 말한다. — `tests/test_space_layout_overlay_page.py::test_a_deleted_units_difference_is_named_once_in_the_space_head` · 확신 중 · 규칙 UI-NTF-05
+  - 보임 「가정 설비 시나리오 · 배치는 공식과 같습니다」
+  - 보임 「지운 호기의 배치 차이 1행은 버렸습니다」
+  - 안 보임 「공식과 같아진 것은」
+  - 같음 「지운 호기의 배치 차이 1행 버림」 — short
+  - 같음 「공통 대장에서 지운 호기의 배치 차이 1행은 버렸습니다 — 다음 저장 때 빠집니다.」 — full
+- [ ] 가정 「셋업 실무」 가 단독 EQ-01 을 옮겨 둔 뒤 공식에서 EQ-01 · EQ-02 를 한 Main 설비 묶음으로 묶으면, 그 가정 배치에서 EQ-01 은 자리 없이 트레이에 놓이고(`layout_regrouped`) Space 는 모듈 구성이 바뀐 묶음 상태 알림을 낸다 — 사이드바 「Space 도면」 상자 끝 줄에서 옮긴 경고라 조건이 있으면 알림창 · Alarm 에 선다(설계 규칙 UI-NTF-05). 공식을 그리면 해소된다. — `tests/test_space_layout_overlay_page.py::test_an_official_regroup_raises_the_module_alert_until_the_official_is_drawn` · 확신 중 · 규칙 UI-NTF-05
+  - 같음 「DEMO-G」 차례
+  - 같음 「모듈 구성이 바뀐 묶음 1개 — 자리 잃은 모듈 · 배치 편집에서 다시 놓기」 — short
+  - 앞이 같음 「공식에서 모듈 구성이 바뀐 묶음 1개(DEMO-G) — 」 — full
+  - 안 보임 「미배치 칸에 있」 — full
+  - 보임 「「범위에 맞춰 n등분」」 — full
+  - 보임 「미배치 칸에서 도면에 놓」 — full
+  - 같음 「action」 — level
+  - 안 보임 「모듈 구성이 바뀐 묶음」
+
+## UI-NTF-06 · 알림 짧은 글은 무엇을 · 어디서
+
+> 판단: 이 짧은 글만 읽고 어디로 갈지 아나?
+
+- [ ] 이름이 길어 알림창 짧은 글(60자)이 잘려도 까닭과 「묶음으로 맞춤」 은 남는다 — Main 설비 이름만 잘린다(설계 규칙 UI-NTF-06). — `tests/test_space_unit_search.py::test_a_long_module_name_keeps_the_bundle_word_in_the_alarm_short_text` · 확신 중 · 규칙 UI-NTF-06
+  - 앞이 같음 「「DEMO-MODULE-LONG-01C」 C1 1F · 레이아웃 제외 · 묶음으로 맞춤」
+  - 끝이 같음 「…」
+
+## UI-NTF-08 · 데이터 때문에 못 그린 자리는 「데이터 Error」 마크
+
+> 판단: 이 오류가 나면 이 화면 · 구획을 그리지 못하나? 볼 것이 없을 뿐이면 평문, 곁에 고칠 입력이 있으면 곁 거부다 — 못 그린 자리에 마크 말고 오류 글이 남았나?
+
+- [ ] RawData 의 검증 실패 편집이 편집본에 남아도 Space 는 열린다 — 상자는 경고만 건너뛴다. — `tests/test_space_layout_editor_page.py::test_an_invalid_rawdata_draft_does_not_take_the_space_page_down` · 확신 중 · 규칙 UI-NTF-08
+  - 안 보임 error — error
+  - 안 보임 「겹침 경고를 계산하지 못했습니다」 — value · caption
+  - 보임 「겹침 경고를 계산하지 못했습니다」
+  - 보임 「배치 편집기를 열 수 없습니다」
+
+## UI-NTF-09 · 되돌릴 수 없는 결과는 누르기 전에 보이게
+
+> 판단: 이 단추를 잘못 눌렀을 때 되돌릴 길이 있나? 없다면 그 결과가 누르기 전에 보이나(풍선 · 확인 창 · 곁 한 줄)? 확인 창 글이 값 줄 · 체크 글의 수를 넘어 문장을 늘어놓지 않나?
+
+- [ ] 겹침은 조건이 남아 있는 동안의 상태다 — 저장 상자에 줄로 세우지 않고 건수 · 층과 Alarm 딸린 표로 낸다(설계 규칙 UI-NTF-02, 사외 점검 g6-04). 저장은 경고 없이 같은 동작이다(UI-NTF-09). — `tests/test_space_layout_editor_page.py::test_overlaps_in_a_pending_layout_go_to_a_state_alert_not_the_box` · 확신 중 · 규칙 UI-NTF-02, UI-NTF-09
+  - 같음 「겹친 호기 1건(C1 1F) — 목록: Alarm › 이 줄」 — short
+  - 앞이 같음 「Space 편집본 · 겹친 호기 1건(C1 1F)」 — full
+  - 보임 「저장은 막지 않습니다」 — full
+  - 같음 「종류 · 층 · 호기 · 상대」 차례 — columns · tables
+  - 안 보임 「겹친 호기」 — value · caption
+- [ ] 팝오버에 설명 문장을 세우지 않는다 — 다른 탭 편집까지 버려진다는 말은 누르기 전에 보이는 단추 풍선이다(설계 규칙 UI-NTF-09, 사외 점검 g6-16). — `tests/test_space_layout_editor_page.py::test_the_discard_button_says_what_goes_with_it` · 확신 중 · 규칙 UI-NTF-09
+  - 보임 「가용설비 설비 마스터 탭의 저장 안 한 편집과 FAB 전체 배치도 함께 버려집니다」 — help · button
+  - 안 보임 「함께 버려집니다」 — value · caption
+- [ ] (an assumption layout apply saves as that scenarios revision) — `tests/test_space_layout_overlay_page.py::test_an_assumption_layout_apply_saves_as_that_scenarios_revision` · 확신 중 · 규칙 UI-NTF-09
+  - 같음 화면 값 `equipment_layout_role_v1` = `overlay`
+  - 안 보임 「새 리비전(가정 배치)으로 저장합니다」
+  - 보임 「의 새 리비전(가정 배치)으로 저장합니다」
+  - 보임 「공식 배치는 바뀌지 않습니다」
+  - 같음 「저장자(선택)」 text_input `space_layout_save_fields_saved_by` — label · text_input
+  - 보임 「가정 배치를 저장했습니다(공식과 다른 호기 2대)」
+  - 안 보임 화면 값 `equipment_layout_role_v1`
+
+## UI-PRF-01 · 데이터가 안 바뀌는 조작은 다시 돌지 않는다
+
+> 판단: 이 조작 뒤 서버가 다시 계산해야 할 값이 있나? 팝업이면 다시 연 창의 서버 판정(여는 알림 · 확인 체크 잠금)이 처음 연 때와 같고, 팝업이 채운 공용 저장값이 남의 저장을 덮지 않나?
+
+- [ ] Space 화면 팝업(필요 단축 보기의 목표 확보율)을 여닫아도 페이지를 다시 계산하지 않는다 — 값 칸의 여는 콜백 뒤 호스트(`space_dialog_host`)만 돌고 닫기(X · 바깥 · Esc)도 호스트만 돈다(2026-11-08 사용자 결정 U5, 설계 규칙 UI-PRF-01). 닫으면 라디오 값을 지워 다시 열면 지금 목표로 선다. — `tests/test_space_sidebar_box.py::test_opening_and_closing_the_target_dialog_runs_only_the_space_host` · 확신 중 · 규칙 UI-PRF-01
+  - 손으로 봄(위 문장으로)
+
+## UI-PRF-03 · 틀 · 자리 · 스크롤은 흔들리지 않는다
+
+> 판단: 이 조작 뒤 사용자가 보던 줄이 그 자리에 있나?
+
+- [ ] 첫 「적용」 에 저장 상자가 도면 위에 생겨 편집기가 220px 내려갔다(설계 규칙 UI-PRF-03, 사외 점검 g6-03). 배치 편집 중에는 머리 줄이 늘 서고(변경이 없으면 잠긴 단추와 까닭 풍선 — UI-INP-07), 메모 · 바뀐 호기는 그 줄 안 「변경 내용」 팝오버다. 보기 회차에는 서지 않는다. — `tests/test_space_layout_editor_page.py::test_the_save_row_stands_while_editing_so_the_first_apply_does_not_push_the_drawing` · 확신 중 · 규칙 UI-INP-07, UI-PRF-03
+  - 보임 「적용한 배치 변경이 없습니다」 button `space_layout_save` — help · button
+  - 같음 「:material/edit_note: 저장할 배치 변경 없음」 — value · caption
+  - 안 보임 「저장 안 한 배치 변경」 — value · markdown
+  - 보임 「바뀐 호기 1건」 — label · expander
+  - 보임 「esc_commit_space_layout_details」 (소스 조각)
+- [ ] 설비 저장본이 없는 층(호기 없음 · 샘플 화면)에도 도면 줄이 선다 — 꺼진 「배치 편집」 과 까닭 풍선이다. 「캔버스 편집」 단추를 걷어 그 줄이 비면 이 화면에서만 상자가 한 줄 짧아진다(설계 규칙 UI-PRF-03 — 줄 수와 자리가 화면마다 같다). — `tests/test_space_sidebar_box.py::test_a_floor_without_saved_units_keeps_a_locked_layout_toggle_row` · 확신 상 · 규칙 UI-PRF-03
+  - 같음 「설비 마스터를 저장한 뒤 배치를 편집합니다.」 — help · toggle
+  - 같음 「샘플 데이터를 보는 중에는 배치를 고치지 않습니다.」 — help · toggle
+
+## UI-STA-02 · 확인 창은 잃을 것이 있을 때만 · 한 번
+
+> 판단: 잃을 것이 없는데도 묻나? 한 동작에 두 번 묻나?
+
+- [ ] Space 층 사용 편집 초안은 편집 중인가 · 초안 모두 위젯 밖 세션 칸이라 화면을 떠나도 남는다 (2026-11-19 보드 m19-e2e-space-leave (나)) — 입력 비가동 초안처럼 **어느 화면에서나** Space 탭에 점을 찍고, 탭 줄 떠나기 확인에는 넣지 않는다(잃을 것이 없다 — UI-STA-02). 토글 위젯 상태가 없어도(다른 화면) 센다. 테마 표지도 이 점으로 본다. — `tests/test_page_tabs.py::test_a_floor_state_draft_marks_the_space_tab_everywhere_and_never_asks_before_leaving` · 확신 상 · 규칙 UI-STA-02
+  - 같음 화면 값 `test_leave` = ``
+- [ ] 칸을 고친 직후 화면 탭을 누르면 브라우저가 옛 Space 위젯 값(`사용 편집` 켜짐)을 실은 메시지를 다른 화면을 돈 뒤에 한 번 더 보낼 수 있다 — 토글 위젯 상태는 그 사이 걷혀 Streamlit 이 바뀐 것으로 보고 토글 콜백을 부른다. 이미 편집 중이면 그 콜백은 초안을 저장본으로 다시 세우지 않는다 (말없이 버리지 않는다 — 설계 규칙 UI-STA-02 · UI-STA-05). — `tests/test_space_floor_state_page.py::test_a_late_switch_message_after_leaving_keeps_the_draft` · 확신 중 · 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `expected`
+  - 보임 「바뀐 층 7개」 — value · caption
+- [ ] (a stale assumption with another layout locks and loads the latest) — `tests/test_space_layout_overlay_page.py::test_a_stale_assumption_with_another_layout_locks_and_loads_the_latest` · 확신 중 · 규칙 UI-STA-02
+  - 보임 「r3에 다른 배치가 저장됐습니다」
+  - 안 보임 「다른 배치가 저장됐습니다」
+  - 안 보임 「space_load_latest_discard」 — checkbox
+  - 보임 「그 시나리오의 최신 r3으로 옮깁니다」 button `space_load_latest` — help · button
+  - 같음 화면 값 `schedule_revision_id` = `latest`
+- [ ] 잃을 것이 있을 때만 묻는다 — 팝오버 안 체크 뒤이고, 잠긴 동안 단추 풍선이 체크가 푼다고 말한다(설계 규칙 UI-STA-02 · UI-INP-07, 표준 목표 「입력 초기화」 와 같은 꼴). 체크하면 풍선은 옮기는 일만 말한다. — `tests/test_space_layout_overlay_page.py::test_unsaved_edits_keep_the_switch_behind_a_check_with_the_reason_on_the_locked_button` · 확신 중 · 규칙 UI-INP-07, UI-STA-02
+  - 보임 「최신 r3 불러오기」
+  - 앞이 같음 「「변경을 버리고 불러오기」 를 체크하면 풀립니다.」 — help · button
+  - 보임 「그 시나리오의 최신 r3으로 옮깁니다」 — help · button
+- [ ] 층 사용 편집 초안이 있는 동안은 바로 가기와 같은 팝오버 — 「변경을 버리고 열기」 체크 전에는 고르기가 잠긴다(설계 규칙 UI-STA-02). 체크한 뒤 고르면 연다(버리겠다고 답한 열기). — `tests/test_space_unit_search.py::test_the_search_asks_in_a_popover_while_a_floor_draft_waits` · 확신 중 · 규칙 UI-STA-02
+  - 같음 화면 값 `space_status_selected_floor` = `1F`
+  - 같음 「EQ-01」 차례 — id
+
+## UI-STA-05 · 쓰기 단추는 두 번 누름 · 남의 저장을 가른다
+
+> 판단: 두 사람이 같은 순간 저장하면 누구 것이 남고, 진 쪽은 그것을 아나?
+
+- [ ] 칸을 고친 직후 화면 탭을 누르면 브라우저가 옛 Space 위젯 값(`사용 편집` 켜짐)을 실은 메시지를 다른 화면을 돈 뒤에 한 번 더 보낼 수 있다 — 토글 위젯 상태는 그 사이 걷혀 Streamlit 이 바뀐 것으로 보고 토글 콜백을 부른다. 이미 편집 중이면 그 콜백은 초안을 저장본으로 다시 세우지 않는다 (말없이 버리지 않는다 — 설계 규칙 UI-STA-02 · UI-STA-05). — `tests/test_space_floor_state_page.py::test_a_late_switch_message_after_leaving_keeps_the_draft` · 확신 중 · 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `expected`
+  - 보임 「바뀐 층 7개」 — value · caption
+- [ ] 떠나 있는 사이 남이 층 사용을 저장했으면 돌아온 회차에 옛 초안을 되살리지 않는다 — 편집은 켜진 채 최신 저장본으로 다시 세우고 버린 층 수를 알림 칸 · 알림창으로 한 번 알린다(입력 비가동 「… 버렸습니다」 와 같은 꼴, 설계 규칙 UI-STA-05). 버린 회차는 한 번 더 돌아 머리 점 · 칩도 그 회차에 걷힌다. 남의 저장은 그대로다. — `tests/test_space_floor_state_page.py::test_another_save_while_away_rebuilds_the_draft_and_says_how_many_floors_it_dropped` · 확신 중 · 규칙 UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C4 6F': 'NOT_LINE'}`
+  - 같음 화면 값 `count_before_page` = `0`
+  - 같음 화면 값 `marks_before_page` = `{}`
+
+## UI-TXT-03 · 값 요약 · 길 안내 문장을 머리에 달지 않는다 — 바로 가기도 두지 않는다
+
+> 판단: 이 글은 값을 보이나, 길을 말하나? 길이면 지우고 바로 가기도 세우지 않는다 — 고치는 곳은 Guide · 풍선이 말한다.
+
+- [ ] 호기가 없고 샘플을 끄면 카드 안에 값 한 마디(「조회할 호기 없음」)와 풍선을 둔다. — `tests/test_equipment_pages.py::test_space_page_with_the_sample_switch_off_keeps_a_card_under_the_sidebar_title` · 확신 상 · 규칙 UI-TXT-03, UI-TXT-04
+  - 끝이 같음 「Space 조건」 — label · sidebar
+  - 보임 「샘플 데이터」 — help · caption · sidebar · value
+  - 보임 「FAB 전체 배치」 — help · caption · sidebar · value
+  - 안 보임 「켜세요」 — value · caption · sidebar · main
+  - 안 보임 「고치고 저장할 수 있습니다」 — value · caption · sidebar · main
+  - 안 보임 「데모 fleet」 — value · caption · sidebar · main
+  - 안 보임 multiselect — multiselect · sidebar
+- [ ] 공식 세션에서 좌표를 적용해 둔 사이(적용이 역할 official 을 찍는다) 남이 다른 설비 시나리오를 공식으로 내면 그 세션은 가정이 된다. 그 공식 배치 편집이 가정 배치 차이로 조용히 들어가지 않게 층 배치 편집이 잠기고(찍힌 역할 ≠ 지금 역할 — 설계 6-2) 상자의 「배치 저장」 이 꺼지며 「배치 변경만 버리기」 가 선다. 그 단추는 배치만 되돌리고 다른 편집은 남긴다(검토 M5). 저장소도 찍힌 역할을 대조해 막는다(두 겹). — `tests/test_equipment_scenario_screens.py::test_space_refuses_an_official_layout_edit_once_its_scenario_lost_the_official` · 확신 상 · 규칙 UI-TXT-03
+  - 앞이 같음 「배치 편집이 잠겨 이 배치 변경은 저장하지 않습니다 — 」 — help · caption · main · value
+  - 같음 「남길 편집」 — session_state
+
+## UI-TXT-04 · 자리 글은 값 · 표지만, 내역 · 설명은 옮긴다
+
+> 판단: 이 글은 값 · 표지 · 내역 · 설명 가운데 무엇인가? 값 · 표지가 아니면 자리에서 뺀다 — 서술어가 없어도 건수 · 목록을 늘어놓으면 내역이다.
+
+- [ ] 호기가 없고 샘플을 끄면 카드 안에 값 한 마디(「조회할 호기 없음」)와 풍선을 둔다. — `tests/test_equipment_pages.py::test_space_page_with_the_sample_switch_off_keeps_a_card_under_the_sidebar_title` · 확신 상 · 규칙 UI-TXT-03, UI-TXT-04
+  - 끝이 같음 「Space 조건」 — label · sidebar
+  - 보임 「샘플 데이터」 — help · caption · sidebar · value
+  - 보임 「FAB 전체 배치」 — help · caption · sidebar · value
+  - 안 보임 「켜세요」 — value · caption · sidebar · main
+  - 안 보임 「고치고 저장할 수 있습니다」 — value · caption · sidebar · main
+  - 안 보임 「데모 fleet」 — value · caption · sidebar · main
+  - 안 보임 multiselect — multiselect · sidebar
+
+## 규칙 id 없음 — 시험 파일별
+
+### tests/test_app_navigation.py
+
+- [ ] D4 B — Space 현황은 사이드바 색 기준이 `필요 단축` 인 동안만 활성 시나리오·조회기간을 읽어 그 두 줄을 세운다(`ConditionTabs` 를 보기 값으로). 실제 `app.py` 가 라디오 값을 읽고, 페이지는 켠 회차에 예외 없이 계획까지 돈다(목표 확보율 값 칸이 선다 — 사이드바 조회 조건 패널의 이름 줄 + 값 칸, 2026-11-08 그림 메모 g05 · 검수 보드 p-target-form). — `tests/test_app_navigation.py::test_space_shows_the_common_boxes_only_while_the_shortening_basis_is_chosen` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 필요 단축 일정 카드의 「도면에서 보기」 는 실제 `st.page_link`(Space 경로·`layer=short` 주소)로 선다(단독 실행의 물러선 글이 아니다). 그 주소로 Space 에 들어온 회차는 페이지가 색 기준을 적고 한 번 더 돌아(`st.rerun`) 사이드바 시나리오·조회기간 줄이 그 회차에 바로 선다 — `app.py` 가 사이드바를 페이지보다 먼저 그리므로 다시 돌지 않으면 한 회차 늦는다. — `tests/test_app_navigation.py::test_the_shortening_card_links_to_space_and_the_arrival_shows_the_rows_at_once` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「layer=short」 (소스 조각) — page_link · label · main
+  - 같음 화면 값 `space_color_basis` = `필요 단축`
+  - 안 보임 「layer」 (소스 조각)
+
+### tests/test_downtime_wall.py
+
+- [ ] Space 「배치 저장」 — 관리자로 배치를 적용한 뒤 실무자로 내려 누르면 요청 꼴(배치)에서 멈춘다. — `tests/test_downtime_wall.py::test_the_space_layout_save_is_refused_for_an_editor` · 확신 상
+  - 손으로 봄(위 문장으로)
+
+### tests/test_equipment_current_reads.py
+
+- [ ] Space 는 회차마다 층 사용 상태를 읽는다 — 위젯 하나에 다시 도는 회차는 캐시에서 받는다(설비 DB 를 다시 열지 않는다). — `tests/test_equipment_current_reads.py::test_a_warm_run_of_the_space_page_reads_the_floor_states_once` · 확신 상
+  - 손으로 봄(위 문장으로)
+
+### tests/test_equipment_digest_memo.py
+
+- [ ] Space 는 스냅샷 계산 프레임의 지문을 쌍 토큰마다 한 번 낸다 — 메모 값은 그 표의 새 지문이다. 기준일 페이더 회차는 다시 내지 않는다(같은 쌍 · 같은 출처). — `tests/test_equipment_digest_memo.py::test_space_remembers_the_snapshot_master_it_draws` · 확신 상
+  - 손으로 봄(위 문장으로)
+- [ ] (the memo follows every path that changes the buffer or the saved pair) — `tests/test_equipment_digest_memo.py::test_the_memo_follows_every_path_that_changes_the_buffer_or_the_saved_pair` · 확신 중
+  - 다름 화면 값 `equipment_draft_revision_v4` = `before`
+- [ ] 샘플 fleet(오늘마다 다른 합성 표)은 메모에 넣지 않는다. 샘플을 끄면 빈 계산 사본의 지문이다. — `tests/test_equipment_digest_memo.py::test_the_sample_fleet_is_not_remembered_and_the_empty_fleet_is` · 확신 중
+  - 손으로 봄(위 문장으로)
+
+### tests/test_equipment_pages.py
+
+- [ ] 옛 판이 올린 도면 그림은 표에 남아도 뷰어에 싣지 않는다. 캔버스를 바꾸는 팝업도 없다 — 폭 · 높이는 「배치 편집」 왼쪽 칸 「캔버스」 다(2026-11-12 Space 보드 답 1-4). — `tests/test_equipment_pages.py::test_space_floor_detail_ignores_an_old_drawing_and_has_no_canvas_popup` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-DAT-12, UI-LAY-01
+  - 안 보임 「backgroundImage」 (소스 조각)
+  - 안 보임 number_input — number_input
+- [ ] Space 는 배치·공간만 본다. 기간별 단계 전환은 가용설비 현황 Main 의 「단계 전환」이다. — `tests/test_equipment_pages.py::test_space_page_counts_placement_and_leaves_stage_transitions_to_availability` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-DAT-12, UI-LAY-01
+  - 안 보임 metric — metric
+  - 같음 「view」 — mode
+  - 같음 「fab」 — scope
+  - 앞이 같음 「배치 」 — summary
+  - 보임 「레이아웃 제외」 — summary
+  - 안 보임 「가용」
+  - 안 보임 multiselect — multiselect · sidebar
+  - 보임 「sidebar_process_field」 — button · sidebar
+  - 안 보임 「단계 전환」 — value · markdown
+  - 같음 「동 · 층 · 사용 · 배치대수 · 미배치대수 · 점유율 · 캔버스」 차례 — columns · value · dataframe
+  - 같음 「.」 (소스 조각) — dataframe
+  - 끝이 같음 「%」 — dataframe
+  - 같음 「localized」 — dataframe
+  - 같음 「floor」 — scope
+  - 같음 「C1 1F」 — floor
+  - 보임 「배치 」 — summary
+  - 안 보임 「Space 배치도」 — value · markdown
+- [ ] (space page opens with empty database) — `tests/test_equipment_pages.py::test_space_page_opens_with_empty_database` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-DAT-12, UI-LAY-01
+  - 같음 「Space 현황」 — value · title
+  - 안 보임 「Data확보중」 — value · markdown
+  - 안 보임 「적용 이력」 — value · caption
+- [ ] 층 「배치 편집」 의 「캔버스」 칸 하한은 그 층의 저장된 호기 전부다 — 레이아웃표시 N 으로 도면에 안 보이는 호기도 편집기 data 의 하한(`reservedW` · `reservedH`)에 든다(공정 필터로 걸린 호기는 편집기에 그대로 선다). 빼고 재면 줄인 캔버스를 저장한 뒤 다음 설비 저장(어느 칸을 고치든)이 전부 「캔버스 밖」 으로 막힌다. — `tests/test_equipment_pages.py::test_the_floor_editor_will_not_shrink_the_canvas_below_hidden_units` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-DAT-12, UI-LAY-01
+  - 다름 「view」 — mode
+  - 안 보임 「DEMO-EQ01」 — id · items
+  - 보임 「DEMO-EQ02」 — id · items
+- [ ] 저장 검증은 일정 없는 호기까지 보므로 `EQ-18` 도 센다 — 계산 표(`calculation_frames`)는 그 호기를 빼 저장이 막히는데도 알림이 안 설 수 있다. — `tests/test_equipment_pages.py::test_the_outside_alert_counts_units_without_a_schedule` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-DAT-12, UI-LAY-01
+  - 앞이 같음 「C1 1F 캔버스 100 × 100 밖 2대: DEMO-EQ01, DEMO-EQ02
+」 (소스 조각) — full
+- [ ] 조건이 없어도 표지 자리는 한 번 쓴다(`active` 거짓 — 표지 자리 수가 회차마다 같다). — `tests/test_equipment_pages.py::test_the_outside_alert_stays_quiet_when_nothing_is_outside` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-DAT-12, UI-LAY-01
+  - 손으로 봄(위 문장으로)
+- [ ] 저장된 캔버스 밖 호기는 층 화면 맨 위 상자가 아니라 상태 알림 `EQ-18` 이다 — 전 층을 훑어 FAB · 고른 층 · 공정 필터 어디서나 지문이 같고(고를 때마다 다시 뜨지 않는다), 층별 수 · 설비명은 전문에 있다(마크다운이 아니라 막지 않는다). 캔버스를 넓히면 해소다. — `tests/test_equipment_pages.py::test_units_outside_a_saved_canvas_are_one_alert_for_the_whole_fab` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-DAT-12, UI-LAY-01
+  - 안 보임 warning — warning
+  - 같음 「action」 — level
+  - 같음 「캔버스 밖 호기 2대(C1 1F)」 — short
+  - 앞이 같음 「C1 1F 캔버스 100 × 100 밖 2대: DEMO-EQ01, DEMO-EQ02
+」 (소스 조각) — full
+  - 보임 「공식 설비 시나리오에서 그 층 「배치 편집」 의 「캔버스」 칸」 — full
+  - 앞이 같음 「C1 1F 캔버스 120 × 100 밖 2대: DEMO-EQ01, DEMO-EQ02
+」 (소스 조각) — full
+
+### tests/test_equipment_revision_list_limit.py
+
+- [ ] 팝업 라디오만 최근 50개 — 넘으면 라디오 아래 한 줄이 전체 수와 더 옛 리비전을 고르는 자리(시나리오 관리 › 설비 시나리오)를 적는다. 화면 확인 스크립트는 그 줄의 「최근 n개 · 전체 N개」 를 읽는다. — `tests/test_equipment_revision_list_limit.py::test_the_popup_keeps_the_recent_fifty_and_points_to_the_section` · 확신 중
+  - 수 radio = `4` — options · radio
+  - 안 보임 「전체」
+  - 보임 「최근 …개 · 전체 …개 — 더 옛 …개는 시나리오 관리 › 설비 시나리오에서 고릅니다.」 (틀)
+
+### tests/test_equipment_scenario_screens.py
+
+- [ ] 옛 배포 리비전이 공식 일정과도 합쳐지지 않으면 설비 화면이 「준비하지 못했습니다」 로 멈추지 않고 공통만 읽어 **일정 없이** 연다(배지 「일정 없이 엶」·알림). 설비 시나리오 탭은 이어 쓰기 단추 대신 그 까닭과 백업 복원을 말하고, Space 도 열린다(편집 잠금). — `tests/test_equipment_scenario_screens.py::test_an_unmergeable_legacy_trace_opens_the_screens_without_schedules_and_says_restore` · 확신 상
+  - 안 보임 「준비하지 못했습니다」 — full · alert · active · value · warning · sidebar
+  - 보임 「일정 없이 열었습니다」 — full · alert · active · value · warning · sidebar
+  - 보임 「옛 배포로 저장한 설비 리비전 1개」 — full · alert · active · value · warning · sidebar
+  - 같음 「운영 일정」 — label
+  - 보임 「일정 없이 엶」 — value · caption · sidebar
+  - 같음 「운영 일정 · ● 일정 없이 엶」 차례
+  - 보임 「일정 없이 열었습니다」
+  - 같음 「설비 시나리오」 — tab
+  - 보임 「:material/block: 이어 쓰기 막힘」
+  - 안 보임 「이어 쓸 수 없습니다」
+  - 보임 「이어 쓸 수 없습니다」 — help · button
+  - 보임 「백업을 복원하세요」 — help · button
+  - 안 보임 「준비하지 못했습니다」
+- [ ] 잠긴 배치를 「배치 변경만 버리기」 로 버려 남은 편집이 0건이면 「미저장 변경」 배지·탭 점이 꺼지고 불러오기가 「변경을 버리고」 체크를 요구하지 않는다(2026-10-27 E2E — 버리기도 편집본 세대를 올려 세대 판정이 편집이 남았다고 봤고, 알림도 「다른 편집과 이름 바꿈은 남아 있습니다」 였다). — `tests/test_equipment_scenario_screens.py::test_discarding_the_only_locked_layout_edit_leaves_no_unsaved_edit` · 확신 상
+  - 보임 「미저장 변경」
+  - 안 보임 「미저장 변경」
+  - 안 보임 「남아 있습니다」
+  - 보임 「배치 변경만 버렸습니다」
+  - 다름 「변경을 버리고 불러오기」 — label · checkbox
+- [ ] 가정 설비 시나리오 세션의 Space 는 그 시나리오를 그린다(LY3 — 그 시나리오에만 일정이 있는 호기도 서고 「공식 일정 없음」 알림이 없다). 층 배치 편집은 열리고(LY4), FAB 전체 배치 편집은 잠기며 (G5) 그 자리의 「공식으로 바꾸기」 가 세션을 공식으로 옮긴다. — `tests/test_equipment_scenario_screens.py::test_space_draws_the_assumption_and_locks_only_the_fab_there` · 확신 상
+  - 안 보임 「공식 일정 없음」
+  - 안 보임 「배치 편집은 공식 설비 시나리오」
+  - 같음 「셋업 실무 · r2」 — label
+  - 같음 화면 값 `scenario_id` = `OPERATIONS`
+  - 보임 「공식 일정 없음 1대」
+- [ ] Space 에서 좌표를 적용해 둔 사이 남이 「운영 일정」 일정을 저장해 공식 v2 를 내면 세션은 공식 시나리오의 낡은 리비전이 된다. 공식 배치는 공통이라 낡아도 잠기지 않고(설계 8-4 — 새 호기 폼만 꺼진다) 남은 변경의 상자가 그대로 저장한다. — `tests/test_equipment_scenario_screens.py::test_space_keeps_unsaved_layout_edits_savable_when_a_new_official_locks_editing` · 확신 상
+  - 안 보임 「배치 편집이 잠겨」
+- [ ] Space 「배치 저장」 도 설비 마스터 탭 · 사이드바 팝업과 같은 저장이다 — 다른 설비 시나리오에 일정이 있는 호기를 지워도 묻지 않고 저장하며 결과 알림이 적는다(검수표 11/02 equip-13). — `tests/test_equipment_scenario_screens.py::test_space_layout_save_removes_a_unit_another_scenario_schedules_and_says_so` · 확신 상
+  - 보임 「지운 호기 1대(다른 설비 시나리오 1개 일정도 빠짐)」
+- [ ] 설비 화면 첫 회차부터 머리 띠 아래 줄 끝에 설비 시나리오가 선다(한 회차 늦지 않음). Space 도 같은 꼬리다(S3 — 「(고정)」 을 걷었다). — `tests/test_equipment_scenario_screens.py::test_the_header_ends_with_the_equipment_scenario_in_the_same_run` · 확신 상
+  - 안 보임 「설비 시나리오 ·」
+  - 보임 「설비 시나리오 · 운영 일정 · r1 · 공식 v1」
+  - 안 보임 「(고정)」
+
+### tests/test_equipment_unsaved_mark.py
+
+- [ ] Space 「배치 저장」 도 같다 — 남의 공통 저장에 거부되고 본문이 편집을 버려 한 번 더 돌면, 거부 글은 다시 돈 회차가 그린다(앞 회차가 꺼내 그리면 다시 돈 회차에 사라진다). — `tests/test_equipment_unsaved_mark.py::test_a_space_save_refused_by_another_users_common_save_keeps_its_refusal_after_the_head_run` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 같음 화면 값 `test_head_marks` = `([], [])`
+  - 같음 화면 값 `test_head_runs` = `runs + 2`
+  - 수 error = `1` — value · error
+- [ ] Space 현황도 같은 편집본을 세운다 — 설비 마스터에서 고친 뒤 남이 저장하고 Space 로 옮기면 그 화면이 편집을 버리고, 머리를 다시 그리려 한 번 더 돈다. — `tests/test_equipment_unsaved_mark.py::test_space_drops_the_head_marks_too_when_it_reopens_the_buffer` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 같음 화면 값 `test_head_marks` = `([], [])`
+  - 같음 화면 값 `test_head_runs` = `runs + 2`
+
+### tests/test_page_tabs.py
+
+- [ ] 설비 편집본 세대가 세운 세대보다 앞서면(RawData 제출·Space 적용) 두 탭에 점 — FAB 대기 칸 없이 세대 길만으로도 찍는다. 세대가 같아지면(저장) 점이 걷힌다. — `tests/test_page_tabs.py::test_an_equipment_buffer_ahead_of_its_seed_marks_both_equipment_tabs` · 확신 상 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 보임 「저장하지 않은 설비 편집」 — title
+- [ ] 탭 깔때기 풍선의 글자는 그 탭 화면의 글자다(2차 보드 Q2-17) — 산출 결과가 보낸 표시명이어도 Space 탭(원본 이름으로 그리는 화면)은 원본, 산출 결과 탭은 표시명. 값과 차례는 같다. — `tests/test_page_tabs.py::test_each_tab_funnel_title_reads_that_screens_letters` · 확신 상 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 「공정 WF 입고검사 · 몰드 — 산출 결과 에서」 — title · id · proc · tabs · data · session_state
+  - 같음 「공정 WF · Mold — 산출 결과 에서」 — title · id · proc · tabs · data · session_state
+- [ ] 화면 탭 표지(2026-11-09 보드 C1 (라)) — 공용 공정 값이 있을 때 따라가는 화면(선언 한 곳 `shared_process.FOLLOWERS`)의 탭에만 선다. 아직 그리지 않은 화면은 청록(`miss` 거짓), 마지막으로 그린 선택지에 없는 공정이 있으면 주황이고 풍선이 그 공정을 풀어 쓴다. 하나 따라감 화면은 값이 하나일 때만 따른다. — `tests/test_page_tabs.py::test_screens_that_follow_the_shared_process_carry_a_funnel_mark` · 확신 상 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 화면 값 `data` = `first`
+- [ ] 탭 줄 앞 본문 칸은 늘 서는 칸뿐이다 — 화면마다·경고가 서는 회차에도 순번이 같다. 생겼다 사라지는 스키마 경고는 탭 줄 **뒤**에 선다. — `tests/test_page_tabs.py::test_the_tab_strip_stands_at_a_fixed_place_before_the_page` · 확신 상 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] (unsaved equipment edits mark both equipment tabs) — `tests/test_page_tabs.py::test_unsaved_equipment_edits_mark_both_equipment_tabs` · 확신 상 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] Space 에서 고른 값은 표시명을 싣지 않는다 — 그래도 표시명 화면 탭 풍선은 그 화면 표시명(공용 표시명 프로필)이고 Space 탭은 원본이다(2차 보드 Q2-18). — `tests/test_page_tabs.py::test_values_picked_on_space_read_display_names_on_display_screen_tabs` · 확신 상 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 「공정 WF 입고검사 · Mold — Space 에서」 — title · id · proc · tabs · data · session_state
+  - 같음 「공정 WF · Mold — Space 에서」 — title · id · proc · tabs · data · session_state
+
+### tests/test_process_field.py
+
+- [ ] 머리 칩 · 판의 글자는 그 화면 글자다 — Space(원본 이름으로 그리는 화면)에서는 원본, 표시명으로 그리는 화면과 따라가지 않는 화면(HOME)은 표시명(2026-11-10 보드 Q-3 — 한 화면 한 이름). 공용 표시명 프로필이 비었으면(이 시험 — DB 파일이 아직 없음 · 읽지 못함) 보낸 화면이 실은 글자다. 값(원본)과 차례는 같다. — `tests/test_process_field.py::test_the_header_chip_reads_original_names_on_space_and_sent_labels_elsewhere` · 확신 중 · 파일 단위 규칙 UI-LAY-02
+  - 같음 「WF 입고검사 · 몰드」 차례 — labels · home · chips · session_state
+- [ ] 표시명 화면(산출 결과 — 아직 그리지 않음)과 따라가지 않는 화면(HOME)의 칩 · 판은 지금 공용 표시명 프로필로 적는다(2차 보드 Q2-18 — 칩 · 판 · 풍선은 늘 그 화면 글자). Space(원본 이름으로 그리는 화면)에서 고른 값처럼 보낸 글자가 없어도, 보낸 글자가 옛 표시명이어도(같은 세션에 Admin Proc Rename 으로 바뀜) 그 화면 표시명이고, 프로필에서 지운 표시명(보낸 글자에만 남음)은 원본이다. Space 는 원본 그대로다(Q-3). — `tests/test_process_field.py::test_the_header_chip_reads_the_shared_display_names_before_the_sent_letters` · 확신 중 · 파일 단위 규칙 UI-LAY-02
+  - 같음 「WF 입고검사 · 새 몰드 · PMC」 차례 — labels · home · chips · session_state
+
+### tests/test_space_arrival_js.py
+
+- [ ] 처음은 끔 — data 에 `arrivalDates` 가 없다. 호기마다 재료 두 키는 늘 실린다. 켜면 같은 epoch 로 `arrivalDates` 만 더해진다(도면이 다시 서지 않는다). — `tests/test_space_arrival_js.py::test_the_toggle_starts_off_and_only_adds_the_flag_outside_the_epoch` · 확신 중
+  - 같음 「층 도면의 반입 전 호기에 반입 일정을 씁니다.」 — help · toggle · sidebar
+  - 안 보임 「arrivalDates」 (소스 조각)
+  - 같음 「2099-07-01」 — id · items
+  - 같음 「2099-09-01」 — id · items
+  - 보임 「arrivalPlan」 (소스 조각) — items
+  - 보임 「arrivalDelayed」 (소스 조각) — items
+- [ ] 켠 값은 층을 옮겨도 남는다. 층 배치 편집 중에는 끈 채 잠긴 짝(1-6 view), FAB 전체에서도 끈 채 잠긴 짝(A5 (가) — 호기 상자가 없다)이 같은 자리에 서고, 편집을 끄거나 층으로 가면 켠 값이 돌아온다. 편집기 data 에는 `arrivalDates` 가 없다. — `tests/test_space_arrival_js.py::test_the_toggle_survives_floors_and_locks_while_editing_or_on_the_fab` · 확신 중
+  - 같음 「배치 편집 중에는 쓰지 않습니다.」 — help · toggle · sidebar
+  - 안 보임 「arrivalDates」 (소스 조각) — scope · mode
+
+### tests/test_space_color_basis_page.py
+
+- [ ] (checks and the colour basis repaint without a new epoch) — `tests/test_space_color_basis_page.py::test_checks_and_the_colour_basis_repaint_without_a_new_epoch` · 확신 중
+  - 같음 「공정구분」 radio `space_color_basis` — value · radio · sidebar
+  - 같음 「180K · 322K」 차례 — label · checkbox · sidebar
+- [ ] 머리 줄 범례는 체크한 그룹 색·테·덧표시별 기준일 대수와 기준일이다. 이 둘은 Qual상태 확정에 Qual 실적이 비고 일정이 지나 미확인이다(오늘 기준 설비 수). — `tests/test_space_color_basis_page.py::test_the_floor_legend_counts_the_as_of_meanings` · 확신 중
+  - 보임 「PKG 1대」
+  - 보임 「MI 1대」
+  - 보임 「반출/이설 예정 1대」
+  - 보임 「미확인 2대」
+  - 안 보임 「반입 전」
+  - 안 보임 「TEST」 (소스 조각)
+  - 보임 「기준 …」 (틀)
+  - 안 보임 「PKG」 (소스 조각)
+  - 보임 「그 밖 1대」
+- [ ] 실적 칸이 빈 저장본도 일정으로 판정한다 — 반입일정이 지난 신규 호기는 실물이다. — `tests/test_space_color_basis_page.py::test_the_floor_reads_an_old_revision_without_the_actual_columns` · 확신 중
+  - 같음 「2026-08-04 · 2026-08-11」 차례 — items
+- [ ] 배치 편집기도 보기와 같은 채우기다 — data 에 기준일(`asOf`, epoch 밖)과 호기마다의 `fill`·`ink` 가 가고, 편집 중에 그룹 체크를 바꿔도 편집기 epoch 는 그대로다(보던 배율·적용하지 않은 편집을 지킨다). 머리 줄 범례는 채우기 뜻만 보이고 대수를 달지 않는다. — `tests/test_space_color_basis_page.py::test_the_layout_editor_gets_the_fills_and_the_as_of_date_and_keeps_its_epoch_on_a_check` · 확신 중
+  - 같음 「floor」 — scope
+  - 안 보임 「기준 」 — value · markdown
+
+### tests/test_space_fab_edit_page.py
+
+- [ ] (a block without a floor is refused) — `tests/test_space_fab_edit_page.py::test_a_block_without_a_floor_is_refused` · 확신 중
+  - 보임 「연결 층」 — value
+  - 안 보임 「저장 안 한 배치 변경」 — value · markdown
+- [ ] (a fab save after someone else saved is refused and can be discarded) — `tests/test_space_fab_edit_page.py::test_a_fab_save_after_someone_else_saved_is_refused_and_can_be_discarded` · 확신 중
+  - 보임 「다른 사용자가 먼저」 — value · error
+  - 보임 「S.PKG FAB 전체 배치」 — value · markdown
+  - 같음 「B」 차례
+  - 보임 「FAB 배치만 버리기」 — value · error
+  - 안 보임 「저장 안 한 배치 변경」 — value · markdown
+- [ ] FAB 만 바뀐 「배치 저장」 을 0.15~0.5초 간격으로 두 번 누르면 첫 콜백이 FAB 를 쓰고 대기분을 비운 뒤라 둘째 콜백이 「바뀐 내용이 없어 저장하지 않았습니다.」 로 첫 성공 알림을 덮었다 — 실제로는 저장됐다(2026-10-27 E2E). 첫 콜백이 끝까지 돌았든 뒷정리 중에 끊겼든 성공 알림이 남는다. — `tests/test_space_fab_edit_page.py::test_a_fab_save_pressed_twice_keeps_its_success` · 확신 중
+  - 보임 「FAB 전체 배치를 저장했습니다」 — value · error · warning
+  - 안 보임 「바뀐 내용이 없어」 — value · error · warning
+- [ ] 저장은 세 표를 다 견준다. 설비 마스터 밖 RawData 편집이 남아 있으면 FAB 와 함께 저장해도 새 리비전이 생기니, 메모 칸을 두고 그 편집을 상자 안내에 말하며 적은 메모가 리비전에 남는다. — `tests/test_space_fab_edit_page.py::test_a_fab_save_with_an_unsaved_baseline_or_downtime_edit_keeps_the_memo` · 확신 중
+  - 보임 「… 표 편집」 (틀) — value · markdown
+  - 보임 「… 표 편집도 함께 저장됩니다」 (틀) button `space_layout_save` — help · button
+  - 수 text_input = `1` — markdown · text_input · label
+- [ ] 남이 층 사용 상태를 저장해도 FAB 편집기 epoch 는 그대로다(적용 전 FAB 편집을 잃지 않는다) — 블록 글자의 `inactive` 만 다음 회차에 바뀐다. 편집 [열기] 로 온 비활성 층은 서버도 거른다. — `tests/test_space_fab_edit_page.py::test_a_floor_state_save_keeps_the_fab_editor_epoch_and_its_open_is_filtered` · 확신 중
+  - 안 보임 「inactive」 (소스 조각)
+  - 같음 「생산라인 아님」 — inactive
+  - 안 보임 화면 값 `space_status_selected_building`
+- [ ] FAB 는 별도 쓰기다 — 남이 먼저 FAB 를 저장해 거부돼도 설비 편집은 저장되고, FAB 대기분은 처음 본 값 그대로 남으며 문구가 두 결과와 빠져나갈 곳을 함께 말한다. — `tests/test_space_fab_edit_page.py::test_a_refused_fab_does_not_block_the_equipment_save` · 확신 중
+  - 보임 「다른 사용자가 먼저」 — error · session_state
+  - 보임 「설비 쪽은 저장했습니다」 — error · session_state
+  - 보임 「FAB 배치만 버리기」 — error · session_state
+  - 같음 화면 값 `pending_ids` = `['MINE']`
+  - 같음 화면 값 `pending_base` = `app.session_state['expected_base']`
+  - 같음 「THEIRS」 차례
+- [ ] FAB 「적용」 을 0.2~0.25초 간격으로 두 번 누르면 둘째 누름이 옛 epoch 의 같은 적용을 보내 「그 사이 FAB 도면이 바뀌어(예: 다른 화면에서 저장) … 다시 고친 뒤 적용하세요」 경고가 섰다 — 첫 적용은 이미 들어가 있어 경고대로 다시 고치면 이동이 두 번 들어갔다(2026-10-27 E2E). 같은 입력이면 경고하지 않는다. — `tests/test_space_fab_edit_page.py::test_a_second_press_of_the_same_fab_apply_keeps_the_success_without_blaming_others` · 확신 중
+  - 보임 「이 세션에 적용했습니다」 — value
+  - 안 보임 「FAB 도면이 바뀌어」 — value · warning
+- [ ] (a stale fab apply says the drawing was reloaded) — `tests/test_space_fab_edit_page.py::test_a_stale_fab_apply_says_the_drawing_was_reloaded` · 확신 중
+  - 보임 「FAB 도면이 바뀌어」 — value
+  - 보임 「다시 고친 뒤 적용」 — value
+  - 안 보임 「저장 안 한 배치 변경」 — value · markdown
+- [ ] 요소를 모두 지우면 기본 배치를 그린다 — 그것이 들어가지 않는 영역이면 적용부터 막는다. — `tests/test_space_fab_edit_page.py::test_emptying_the_fab_on_a_small_canvas_is_refused_at_apply` · 확신 중
+  - 안 보임 error — error
+  - 보임 「적용하지 못했습니다」 — value
+  - 보임 「기본 배치」 — value
+  - 안 보임 「저장 안 한 배치 변경」 — value · markdown
+- [ ] 결정 2: FAB 는 설비 리비전과 무관한 현행값이라 설비 저장본이 없어도 고치고 저장한다(샘플을 끈 빈 화면). — `tests/test_space_fab_edit_page.py::test_fab_edit_and_save_work_without_any_saved_equipment` · 확신 중
+  - 같음 「조회할 호기 없음」 — value · caption · sidebar
+  - 보임 「S.PKG FAB 전체 배치」 — value · markdown
+- [ ] (fab edit applies to the session and the same save button writes it) — `tests/test_space_fab_edit_page.py::test_fab_edit_applies_to_the_session_and_the_same_save_button_writes_it` · 확신 중
+  - 보임 「이 세션에 적용했습니다」 — value
+  - 보임 「S.PKG FAB 전체 배치」 — value · markdown
+  - 보임 「FAB 전체 배치를 저장했습니다」 — value
+  - 같음 「violet」
+  - 안 보임 「저장 안 한 배치 변경」 — value · markdown
+- [ ] (fab edit is off while viewing the sample fleet) — `tests/test_space_fab_edit_page.py::test_fab_edit_is_off_while_viewing_the_sample_fleet` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] FAB 편집기도 「순서」 단추 넷이 열린다(FAB 은 공식 설비 시나리오에서만 고친다 — 2026-11-12 보드 7-5). 요소 차례만 바꾼 적용도 대기분이 서고 저장하면 그 차례로 남는다. — `tests/test_space_fab_edit_page.py::test_fab_edit_keeps_the_order_buttons_open_and_saves_an_order_only_change` · 확신 중
+  - 보임 「이 세션에 적용했습니다」 — value
+- [ ] 설비 저장본이 없는 화면은 FAB 대기분이 생겨야 저장 안 한 배치 상자가 선다. 그 자리가 늘 서 있지 않으면 첫 적용·저장 때 FAB 상자의 순번이 밀려 브라우저가 편집기를 새로 마운트한다. — `tests/test_space_fab_edit_page.py::test_the_fab_box_keeps_its_place_while_the_unsaved_panel_comes_and_goes` · 확신 중
+  - 보임 「S.PKG FAB 전체 배치」 — value · markdown
+  - 안 보임 「저장 안 한 배치 변경」 — value · markdown
+- [ ] FAB 캔버스는 FAB 「배치 편집」 의 「캔버스」 칸 → 적용 → 「배치 저장」 이다(2026-11-12 Space 보드 답 1-4 — 「캔버스 편집」 팝업을 걷었다). 지금 그린 층 블록 · 요소보다 좁은 캔버스는 적용에서 막는다. — `tests/test_space_fab_edit_page.py::test_the_fab_canvas_changes_in_the_editor_and_guards_the_blocks` · 확신 중
+  - 안 보임 error — error
+  - 보임 「적용하지 못했습니다」 — value
+- [ ] FAB 는 설비 저장보다 먼저 따로 쓴다 — 설비 쪽이 막혀도 FAB 는 저장되고 그 사실을 말한다. — `tests/test_space_fab_edit_page.py::test_the_fab_is_written_before_the_equipment_save` · 확신 중
+  - 보임 「FAB 전체 배치는 저장했지만」 — error · session_state
+  - 보임 「다른 사용자가 먼저」 — error · session_state
+  - 같음 화면 값 `pending_left` = `False`
+  - 같음 「B」 차례
+- [ ] 편집 모드에서 블록을 누르면 고르기이고, 선택 칸 [열기] 가 `navigate` 를 보낸다. — `tests/test_space_fab_edit_page.py::test_the_inspector_open_button_opens_the_block_floor` · 확신 중
+  - 같음 「floor」 — scope
+  - 같음 「C2 3F」 — floor
+  - 같음 「C2-3F」 차례 — floor
+
+### tests/test_space_fab_navigation.py
+
+- [ ] (a bad address quietly shows the fab overview) — `tests/test_space_fab_navigation.py::test_a_bad_address_quietly_shows_the_fab_overview` · 확신 중
+  - 같음 「fab」 — scope
+  - 안 보임 「floor」 (소스 조각)
+  - 같음 「dark」 차례 — theme
+- [ ] (a block that points nowhere leaves the fab overview) — `tests/test_space_fab_navigation.py::test_a_block_that_points_nowhere_leaves_the_fab_overview` · 확신 중
+  - 같음 「fab」 — scope
+  - 안 보임 「floor」 (소스 조각)
+- [ ] 도면이 다시 서기 전에 누른 옛 블록은 열지 않는다(적용의 옛 epoch 거절과 같은 규칙). — `tests/test_space_fab_navigation.py::test_a_press_from_an_old_epoch_is_ignored` · 확신 중
+  - 다름 「fab|old」 — epoch
+  - 같음 「fab」 — scope
+  - 안 보임 화면 값 `space_status_selected_building`
+  - 안 보임 「floor」 (소스 조각)
+- [ ] 비활성 층 블록 칸에는 짧은 사유가 실리고, 같은 epoch 로 그 블록을 눌러도(옛 브라우저·경합) 서버가 거른다 — 사용 층 블록은 그대로 열린다. — `tests/test_space_fab_navigation.py::test_an_inactive_floor_block_is_marked_and_a_press_on_it_stays_on_the_fab` · 확신 중
+  - 같음 「사용 안 함」 — inactive
+  - 같음 「생산라인 아님」 — inactive
+  - 안 보임 「inactive」 (소스 조각)
+  - 같음 「fab」 — scope
+  - 안 보임 화면 값 `space_status_selected_building`
+  - 같음 「floor」 — scope
+  - 같음 「C2 2F」 — floor
+- [ ] (pressing a floor block opens that floor and writes the address) — `tests/test_space_fab_navigation.py::test_pressing_a_floor_block_opens_that_floor_and_writes_the_address` · 확신 중
+  - 같음 「fab」 — scope
+  - 같음 「floor」 — scope
+  - 같음 「C2 2F」 — floor
+  - 같음 화면 값 `space_status_selected_building` = `C2`
+  - 같음 화면 값 `space_status_selected_floor` = `2F`
+  - 같음 「C2-2F」 차례 — floor
+- [ ] 층 사용 상태가 바뀌면 FAB 뷰어가 새 epoch 로 다시 선다(블록의 초점·역할이 서는 때). 같은 내용이면 epoch 도 같다. — `tests/test_space_fab_navigation.py::test_saving_floor_states_rebuilds_the_fab_viewer_epoch` · 확신 중
+  - 같음 「fab」 — scope
+- [ ] 새로고침은 새 세션이다. 주소의 `floor` 인자가 그 층을 연다. — `tests/test_space_fab_navigation.py::test_the_address_reopens_its_floor_after_a_reload` · 확신 중
+  - 같음 「floor」 — scope
+  - 같음 「C1 1F」 — floor
+  - 같음 화면 값 `space_status_selected_floor` = `1F`
+- [ ] `floor` 키만 넣고 지운다. `st.query_params.clear()` 로 `theme` 까지 지우면 테마 스크립트가 첫 방문으로 보고 다시 새로고침한다. — `tests/test_space_fab_navigation.py::test_the_floor_jump_and_the_fab_breadcrumb_keep_the_theme_param` · 확신 중
+  - 같음 「fab」 — scope
+  - 같음 「floor」 — scope
+  - 같음 「C3 1F」 — floor
+  - 같음 「C3-1F」 차례 — floor
+  - 같음 「dark」 차례 — theme
+  - 같음 「C3 1F」 selectbox `space_status_floor_jump_C3-1F` — value · selectbox
+  - 안 보임 「floor」 (소스 조각)
+
+### tests/test_space_fader_page.py
+
+- [ ] 날이 지나 세션 기준일이 범위를 벗어나면 가까운 끝으로 맞춘다. 페이더가 보낸 날도 같다. — `tests/test_space_fader_page.py::test_an_out_of_range_session_date_is_moved_to_the_nearest_end` · 확신 중
+  - 같음 화면 값 `space_status_as_of` = `start`
+  - 보임 「기준 …」 (틀)
+  - 같음 화면 값 `space_status_as_of` = `end`
+- [ ] 놓을 때 한 번 오는 `asOf` 가 세션 기준일을 바꾸고, 그 회차부터 범례·요약·호기 표가 그 날이다. 날짜는 epoch 에 없다 — 같은 epoch 라 브라우저가 보던 배율을 지킨다. 그리는 호기 목록도 그대로다. — `tests/test_space_fader_page.py::test_releasing_the_fader_moves_the_session_date_and_the_legend_but_not_the_epoch` · 확신 중
+  - 보임 「on_asOf_change」 (소스 조각) — callbacks
+  - 같음 「space_layout_viewer_C1_1F」 — key
+  - 보임 「PKG 1대」
+  - 보임 「MI 1대」
+  - 보임 「기준 …」 (틀)
+  - 보임 「배치 2대」 — summary
+  - 같음 화면 값 `space_status_as_of` = `later`
+  - 안 보임 「MI」 (소스 조각)
+  - 보임 「배치 1대」 — summary
+- [ ] 배치 편집 중에는 기준일이 고정이다 — 편집기는 세션 기준일을 받아 도구 줄 칩 「YYYY-MM-DD 고정」 에 쓰고, 기준일을 보낼 길(`on_asOf_change`)이 없다. — `tests/test_space_fader_page.py::test_the_layout_editor_gets_the_pinned_date_and_no_fader` · 확신 중
+  - 같음 「floor」 — scope
+  - 안 보임 「on_asOf_change」 (소스 조각) — callbacks
+- [ ] 그리는 호기는 범위(오늘 ±12개월) 어딘가에서 도면에 서는 호기의 합집합이다 — 20일 전 반출/이설을 마친 GONE 은 들고(브라우저가 기준일과 견주어 숨긴다), 범위 시작 전에 마친 LONG_GONE 은 없다. 기준일을 범위 끝까지 옮겨도 목록·epoch 가 같다. — `tests/test_space_fader_page.py::test_the_roster_is_the_union_over_the_fader_range` · 확신 중
+  - 같음 「EQ-01 · EQ-02 · GONE」 차례 — id · items
+- [ ] 사이드바에는 기준일 칸도 「단계」 필터도 없다 — 기준일은 도면 위 페이더다. 세션에 든 `space_status_stage_filter` 값은 읽지 않는다(그리는 호기가 그대로다). — `tests/test_space_fader_page.py::test_the_sidebar_has_no_as_of_date_and_no_stage_filter` · 확신 중
+  - 안 보임 multiselect — multiselect · sidebar
+  - 보임 「sidebar_process_field」 — button · sidebar
+
+### tests/test_space_floor_state_page.py
+
+- [ ] 칸을 고친 직후 바로 떠나 본문이 편집표까지 가지 않은 회차에도(화면 탭 · 사이드바 링크) 그 칸은 편집표 `on_change` 가 초안에 접어 남는다. — `tests/test_space_floor_state_page.py::test_a_cell_edited_right_before_leaving_is_kept_by_the_editor_callback` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{**_C5_UNUSED, 'C2 2F': 'UNUSED'}`
+  - 보임 「바뀐 층 7개」 — value · caption
+- [ ] 편집만 켜고 떠난 사이 남이 저장했으면 버릴 것이 없어 알리지 않고 최신 저장본으로 다시 선다. — `tests/test_space_floor_state_page.py::test_a_draft_without_changes_comes_back_quietly_over_another_save` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C4 6F': 'NOT_LINE'}`
+- [ ] 층 사용 편집 초안은 위젯 밖 세션 칸이라 화면 탭 · 사이드바 링크 · 뒤로가기 어느 길로 떠났다 와도 `사용 편집` 이 켜진 채 그대로 선다(2026-11-19 보드 m19-e2e-space-leave (나) — E2E E2-1 · E2-2 는 토글 위젯 상태가 걷혀 초안이 말없이 버려졌다). 떠나 있는 동안에도 Space 탭 점 · 머리 「변경」 칩(「저장 안 함」 묶음 — 그 화면으로)이 서고, 탭 줄 떠나기 확인은 묻지 않는다. — `tests/test_space_floor_state_page.py::test_a_floor_draft_survives_leaving_and_coming_back_with_the_switch_still_on` · 확신 상 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `_C5_UNUSED`
+  - 같음 화면 값 `leave_before_page` = ``
+  - 안 보임 화면 값 `space_floor_state_edit`
+  - 같음 화면 값 `count_before_page` = `6`
+  - 같음 화면 값 `marks_before_page` = `{'app_pages/space_status.py': '저장하지 않은 층 사용 편집'}`
+  - 보임 「바뀐 층 6개」 — value · caption
+- [ ] 늦게 온 메시지가 옛 동 머리 값(그린 값 그대로)과 그 동의 칸 편집을 함께 실어 와도 동 머리 콜백은 그 값을 받지 않는다 — 받으면 같은 메시지의 칸 편집을 옛 머리 값이 덮는다. — `tests/test_space_floor_state_page.py::test_a_late_building_head_message_does_not_overwrite_a_cell_edit` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{label: reason for (label, reason) in _C5_UNUSED.items() if label != 'C5 1F'}`
+  - 보임 「바뀐 층 5개」 — value · caption
+- [ ] 그린 값과 다른 동 머리 누름은 그대로 그 동 6개 층을 한꺼번에 바꾼다. — `tests/test_space_floor_state_page.py::test_a_real_building_head_press_still_turns_the_six_floors` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{}`
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{f'C4 {floor}': 'NOT_LINE' for floor in ('1F', '2F', '3F', '4F', '5F', '6F')}`
+- [ ] 층 사용을 고칠 수 없는 화면 등급이 되면(관리자 아래 · 「이 등급으로 보기」) 떠나 있는 동안 점 · 칩을 세지 않고, Space 에 오면 편집을 끄고 초안을 버린 뒤 버린 층 수를 알린다(가정 설비 시나리오 · 샘플 화면도 같은 거름 — `editable`). — `tests/test_space_floor_state_page.py::test_losing_the_right_to_edit_drops_the_draft_and_says_how_many_floors` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `count_before_page` = `0`
+  - 같음 화면 값 `marks_before_page` = `{}`
+  - 안 보임 화면 값 `space_floor_state_editing_v1`
+  - 안 보임 화면 값 `space_floor_state_draft_v1`
+  - 안 보임 화면 값 `space_floor_state_base_v1`
+- [ ] 편집표 `on_change` 는 초안만 적고 새 위젯 세우기(단추 세대 올림)는 본문에 둔다 — 새로 세울 칸 편집(사용 층에 코드 글자를 적음)과 같은 회차에 온 「저장」 누름이 콜백 차례에 따라 옛 세대로 버려지지 않게. 본문이 돌지 않는 회차(떠난 회차)에도 초안은 접힌다. — `tests/test_space_floor_state_page.py::test_the_editor_callback_folds_without_raising_the_button_generation` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{**_C5_UNUSED, 'C2 2F': 'UNUSED'}`
+  - 같음 화면 값 `space_floor_state_gen_v1` = `generation`
+  - 보임 「바뀐 층 7개」 — value · caption
+- [ ] 머리 글(Space 탭 점 풍선 · 변경 칩 「층 사용 편집 저장 안 함」)은 층 수를 싣지 않는다 — 첫 층을 끈 회차에 서고, 둘째 층 · 하나를 되돌린 회차에는 그대로이며, 마지막 층을 되돌린 회차에 걷힌다(2026-11-20 사용자 결정). 어느 편집도 앱 전체를 한 번 더 돌리지 않는다. 바뀐 층 수는 저장 줄 「바뀐 층 n개」 가 말한다. — `tests/test_space_floor_state_page.py::test_the_floor_head_changes_only_on_the_first_change_and_the_last_revert` · 확신 상 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 보임 「바뀐 층 2개」 — value · caption
+  - 보임 「바뀐 층 0개」 — value · caption
+- [ ] 페이지보다 먼저 서는 머리 점 · 칩의 층 수도 그 회차 콜백이 접은 값을 다시 접지 않는다 — 저장된 사유와 같은 글을 친 채 켠 층은 바뀐 층이다. — `tests/test_space_floor_state_page.py::test_the_head_count_sees_the_folded_edit_on_the_callback_run` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `_C5_UNUSED`
+  - 같음 화면 값 `count_before_page` = `7`
+- [ ] 떠나도 남는 초안이 되었어도 같은 화면 안에서 다른 층을 여는 것은 그대로 먼저 묻는다(보드 m19-guard-floor 「좋음」) — 다녀온 뒤에도 묻지 않은 블록 누름은 열지 않고, 「확인」 받은 누름만 버리고 연다. — `tests/test_space_floor_state_page.py::test_the_in_screen_floor_open_still_asks_and_drops_only_on_yes` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `_C5_UNUSED`
+  - 안 보임 화면 값 `space_status_selected_floor`
+  - 같음 화면 값 `space_status_selected_floor` = `1F`
+  - 안 보임 화면 값 `space_floor_state_editing_v1`
+  - 안 보임 화면 값 `space_floor_state_draft_v1`
+- [ ] 끈 토글(값 꺼짐)은 그대로 편집을 끄고 초안을 버린다. — `tests/test_space_floor_state_page.py::test_the_switch_callback_with_a_real_off_still_drops_the_draft` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 안 보임 화면 값 `space_floor_state_editing_v1`
+  - 안 보임 화면 값 `space_floor_state_draft_v1`
+- [ ] 토글 콜백이 켜짐(이미 편집 중)이나 빈 값으로 다시 불려도 편집은 켜진 채 초안이 그대로다 — 켜기는 편집 중이 아닐 때만, 끄기는 값이 꺼짐일 때만 움직인다. — `tests/test_space_floor_state_page.py::test_the_switch_callback_without_a_real_change_keeps_the_draft` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_editing_v1` = `True`
+  - 같음 화면 값 `space_floor_state_draft_v1` = `_C5_UNUSED`
+  - 같음 화면 값 `space_floor_state_gen_v1` = `generation`
+  - 보임 「바뀐 층 6개」 — value · caption
+
+### tests/test_space_layout_editor_page.py
+
+- [ ] 한 적용에 창 칸(옛 이름으로 옴)과 그 호기의 이름 바꿈이 함께 오면 저장 상자는 「이름 바꿈 1건」 · 「호기 정보 칸 1건」 으로 따로 세고, 그 칸을 「설비 마스터 다른 편집」 으로 다시 세지 않는다(`changed_cell_count` 의 이름 따라가기). 한 번 저장이 둘 다 쓴다. — `tests/test_space_layout_editor_page.py::test_a_cell_and_a_rename_in_one_apply_count_once_each_in_the_save_box` · 확신 중
+  - 안 보임 「EQ-01」 — session_state
+  - 같음 「확정」 — session_state
+  - 보임 「이름 바꿈 1건」 — value · markdown
+  - 보임 「호기 정보 칸 1건」 — value · markdown
+  - 안 보임 「다른 편집」 — value · markdown
+  - 안 보임 「EQ-01」
+  - 같음 「확정」
+- [ ] 칸만 고친 적용도 편집본에 들고 「배치 저장」 이 켜진다(시안 결함 — 「저장할 배치 변경 없음」). 그 칸은 「설비 마스터 다른 편집」 으로 두 번 세지 않는다. — `tests/test_space_layout_editor_page.py::test_a_cells_only_apply_lights_the_save_and_one_save_writes_the_cell` · 확신 중
+  - 같음 「확정」 — session_state
+  - 보임 「「호기 정보」 칸 1개를 편집본에 적용했습니다」 — value
+  - 보임 「호기 정보 칸 1건」 — value · markdown
+  - 안 보임 「다른 편집」 — value · markdown
+  - 같음 「확정」
+  - 안 보임 화면 값 `equipment_pending_sheet_cells_v1`
+- [ ] 처음 상태로 · 되돌리기로 고친 칸이 0개가 되면 브라우저는 묻지 않고 판정을 걷는다. 그 뒤 같은 칸에 같은 막힌 값을 다시 치면 `EQ-25` 가 다시 선다 — 서버는 요청의 `base`(칸이 마지막으로 빈 seq)보다 뒤의 판정만 「이미 알린 칸」 의 앞 판정으로 쓴다. 잇달아 친 확인(앞 판정을 받기 전, 같은 base)은 두 번 알리지 않는다. — `tests/test_space_layout_editor_page.py::test_a_check_after_the_window_emptied_alarms_the_same_blocked_cell_again` · 확신 중
+  - 앞이 같음 「EQ-01 반입일정 2026-08-01 — 」 — short
+- [ ] 그린 회차와 판정 회차 사이에 편집본이 바뀌었으면(편집본 세대가 다름) 「확인만」 은 판정하지 않고 버린다 — 판정을 세션에 두지 않고 `EQ-25` 도 내지 않는다(다음 회차에 편집기가 새 epoch 로 서고 「적용」 이 같은 판정을 한 번 더 한다). — `tests/test_space_layout_editor_page.py::test_a_check_from_another_buffer_generation_is_dropped` · 확신 중
+  - 안 보임 화면 값 `space_sheet_verdict_v1`
+- [ ] 묶음 모듈의 같이 바뀌는 칸은 판정이 형제 줄 값을 함께 돌려준다(창의 형제 줄에도 고친 칸으로 보인다). 다시 서기 전의 옛 epoch 요청은 버린다. — `tests/test_space_layout_editor_page.py::test_a_check_returns_the_siblings_that_follow_and_drops_old_requests` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] Main 설비명 위치(2026-10-23 사용자 요청)는 적용 → 대기분 → 「배치 저장」 한 번에 층 현행값으로 쓰이고 설비 리비전을 만들지 않는다. 뷰어도 같은 위치를 받는다. Main 설비 이름을 바꾸면 위치가 새 이름으로 따라간다. 모듈 둘(한 줄 묶음)은 처음 위치가 위라 가운데를 고르면 가운데 행이 선다. — `tests/test_space_layout_editor_page.py::test_a_group_label_apply_saves_without_a_revision_and_follows_a_rename` · 확신 중
+  - 보임 「Main 설비명 위치 1개 층」 — value · markdown
+  - 보임 「새 리비전 없이 Main 설비명 위치만 저장했습니다」 — value
+  - 같음 「view」 — mode
+- [ ] 위치만 적용한 대기분도 편집을 시작할 때 본 저장값(`FloorLayoutBase`)을 쥔다. 그 사이 다른 세션이 같은 층 위치를 저장했으면 「배치 저장」 이 거부되고 남의 위치가 남는다. — `tests/test_space_layout_editor_page.py::test_a_label_only_apply_keeps_its_base_and_does_not_overwrite_a_newer_save` · 확신 중
+  - 보임 「다른 사용자가 먼저 바꿔」 — value · error
+- [ ] (a marks only save writes no revision) — `tests/test_space_layout_editor_page.py::test_a_marks_only_save_writes_no_revision` · 확신 중
+  - 보임 「새 리비전 없이」 — value
+- [ ] 페이지 적용 경로가 모듈 묶음 정규화(`editor_items`)와 숨은 모듈(`editor_ghosts`)을 넘긴다 — 한 눈금 어긋난 브라우저 값은 칸 값으로 바로잡혀 편집본에 들어가고, 묶음과 함께 옮겨진 숨은 모듈(레이아웃표시 N)도 제 칸으로 가며 N 은 그대로다. — `tests/test_space_layout_editor_page.py::test_a_module_group_apply_is_tiled_and_carries_its_hidden_module` · 확신 중
+  - 안 보임 「G1-B」 — id · items
+  - 보임 「편집본에 적용했습니다」 — value
+  - 같음 「Y · N · Y · Y」 차례 — session_state
+- [ ] 기준일로 편집 대상이 바뀌면(반출을 마친 호기가 빠진다) epoch 도 바뀌어야 한다. 그대로면 브라우저가 옛 목록을 쥔 채 「이 편집기에 없는 호기」로 적용 전체가 거부된다. 편집 중에는 기준일이 고정이지만(페이더는 보기에만) 세션 기준일은 편집 사이사이에 바뀔 수 있다 — 세션 값으로 바꿔 본다. — `tests/test_space_layout_editor_page.py::test_a_new_as_of_that_changes_the_roster_resets_the_editor` · 확신 중
+  - 같음 「EQ-01 · EQ-02」 차례 — id · items
+  - 같음 「EQ-01」 차례 — id · items
+- [ ] 올림만 바꾼 적용은 호기 차례를 굳히지 않는다(빈 순서의 차례와 같은 호기 줄은 행을 두지 않는다). 저장값으로 되돌려 적용하면 그 층 순서 대기분이 빠진다. — `tests/test_space_layout_editor_page.py::test_a_raise_only_apply_does_not_pin_the_unit_order_and_undoing_it_drops_the_pending` · 확신 중
+  - 안 보임 「겹친 순서」 — value · markdown
+- [ ] 같은 Main 설비 모듈이 설비 마스터 행 차례에서 떨어져 있는 층(사이에 다른 호기)에서도, 호기 줄을 받은 그대로 보낸 적용(올림만 바꿈)은 호기 차례를 굳히지 않고 묶음을 모으지 않는다 (order2 리뷰 낮음 1 — 그 층 호기 차례 전체가 저장되고 그림이 바뀌었다). — `tests/test_space_layout_editor_page.py::test_a_raise_only_apply_keeps_module_siblings_where_the_master_rows_put_them` · 확신 중
+  - 같음 「EQ-01 · EQ-02 · G1-A · U9 · G1-B」 차례 — id · items
+- [ ] 같은 적용의 이름 바꿈을 대기 순서가 따라가고, 저장은 그 이름을 같은 호기 키로 옮긴다. — `tests/test_space_layout_editor_page.py::test_a_rename_and_a_reorder_in_one_apply_keep_the_order_under_the_new_name` · 확신 중
+  - 같음 「EQ-02 · EQ-01R」 차례 — session_state
+  - 같음 「EQ-02 · EQ-01R」 차례 — id · items
+- [ ] 편집기에서 만든 새 호기는 적용값의 `changes` · `stack` 모두 지금 이름으로 온다(적용 전에 고친 이름 — 편집기 열쇠가 아니다, `test_space_stack_order_js` 가 편집기 쪽을 붙든다). 같은 적용의 순서 바꿈이 그 이름으로 대기분에 서고 편집기가 그 차례로 다시 선다(order2 리뷰 중간 1 — 열쇠 꼴이 적용 전체를 거부했다). — `tests/test_space_layout_editor_page.py::test_a_renamed_new_unit_and_a_reorder_in_one_apply_stage_the_order_under_its_name` · 확신 중
+  - 같음 「EQ-02 · NEW-2 · EQ-01」 차례 — session_state
+  - 같음 「EQ-02 · NEW-2 · EQ-01」 차례 — id · items
+- [ ] 판정이 오지 않으면 브라우저가 같은 요청을 한 번 다시 보낸다. 같은 편집기 · epoch · 마운트에서 이미 받은 seq(다시 보낸 요청)와 그보다 앞 seq(늦게 온 옛 요청)는 판정하지 않는다 — 판정 · 알림이 그대로다(`_dispatch_sheet_check`). 다시 선 편집기(새 마운트)는 seq 가 처음부터 다시 올라도 받고, 앞 마운트의 판정을 「이미 알린 칸」 으로 쓰지 않는다. 판정은 요청의 마운트를 실어 돌려준다. 묶음 쉼은 파이썬 상수 하나가 data 로 넘긴다. — `tests/test_space_layout_editor_page.py::test_a_resent_or_older_check_from_the_same_mount_is_dropped_by_seq` · 확신 중
+  - 같음 「m1」 — mount
+  - 앞이 같음 「EQ-01 반입일정 2026-08-01 — 」 — short
+  - 같음 「m2」 — mount
+- [ ] (a save error is shown once even without pending changes) — `tests/test_space_layout_editor_page.py::test_a_save_error_is_shown_once_even_without_pending_changes` · 확신 중
+  - 보임 「배치를 저장하지 못했습니다」 — value · error
+  - 안 보임 「배치를 저장하지 못했습니다」 — value · error
+- [ ] 저장된 올림을 편집기에서 내린 적용(겹친 것 없는 자리의 올린 영역도 「뒤로 · 맨 뒤로」 로 내려온다 — 2026-11-13 확인 보드 1 (가))은 그 층 순서 대기분이 되고, 「배치 저장」 한 번에 올림 행이 걷혀 편집기가 그 영역을 다시 호기 아래로 그린다. 리비전은 만들지 않는다. — `tests/test_space_layout_editor_page.py::test_a_saved_raise_lowered_in_the_editor_drops_its_row_on_save` · 확신 중
+  - 보임 「겹친 순서 1개 층」 — value · markdown
+- [ ] 「적용」 을 사람 속도(0.45~0.6초)로 두 번 누르면 둘째 누름이 브라우저가 새 epoch 를 받기 전의 같은 적용을 보낸다 — 「다시 서는 사이에 누른 적용이라 반영하지 않았습니다」 경고만 남고 첫 적용의 성공 알림은 사라졌는데 자리는 적용됐다(2026-10-27 E2E). 같은 입력의 옛 epoch 제출은 경고하지 않고 첫 성공 알림이 남는다. 입력이 다른 옛 epoch 제출은 전처럼 경고한다. — `tests/test_space_layout_editor_page.py::test_a_second_press_of_the_same_apply_keeps_the_success_and_applies_once` · 확신 중
+  - 보임 「편집본에 적용했습니다」 — value
+  - 안 보임 「다시 서는 사이」 — value
+  - 같음 화면 값 `equipment_workspace_buffer_generation_v1` = `generation`
+  - 보임 「다시 서는 사이」 — value
+- [ ] (a stack naming a unit outside the editor is refused) — `tests/test_space_layout_editor_page.py::test_a_stack_naming_a_unit_outside_the_editor_is_refused` · 확신 중
+  - 안 보임 화면 값 `equipment_pending_floor_stacks_v1`
+  - 보임 「적용하지 못했습니다」 — value
+  - 보임 「이 편집기에 없는 호기의 순서」 — value
+- [ ] 호기끼리 순서와 호기 위로 올린 영역(설비 0034 — 2026-11-12 보드 7-2 의 2단)은 적용 → 대기분 → 「배치 저장」 한 번에 공식 층 현행값으로 남고, 편집기 · 보기는 그 차례로 호기를 보내고 올린 영역에 `raised` 를 단다. 리비전은 만들지 않는다. — `tests/test_space_layout_editor_page.py::test_a_unit_order_and_a_raised_zone_are_staged_saved_and_drawn_in_that_order` · 확신 중
+  - 같음 「EQ-01 · EQ-02」 차례 — id · items
+  - 보임 「겹친 순서 1개 층」 — value · markdown
+  - 같음 「EQ-02 · EQ-01」 차례 — id · markdown · items
+  - 안 보임 화면 값 `equipment_pending_floor_stacks_v1`
+  - 같음 「view」 — mode
+- [ ] 창에서 모듈 한 줄의 같이 바뀌는 칸을 고치면 숨은 모듈(레이아웃표시 N)까지 같이 바뀐다(답 3-5 — 편집기의 놓기 적용은 숨은 모듈을 N 그대로 둔다). — `tests/test_space_layout_editor_page.py::test_a_window_cell_on_a_module_follows_its_siblings_on_apply` · 확신 중
+  - 같음 「N」 — session_state
+  - 보임 「묶음 형제 2줄도 함께」 — value
+- [ ] (an apply from an old editor is not applied) — `tests/test_space_layout_editor_page.py::test_an_apply_from_an_old_editor_is_not_applied` · 확신 중
+  - 안 보임 warning — warning
+  - 보임 「다시 서는 사이」 — value
+- [ ] (an apply lands in the draft and one save writes master and marks) — `tests/test_space_layout_editor_page.py::test_an_apply_lands_in_the_draft_and_one_save_writes_master_and_marks` · 확신 중
+  - 보임 「편집본에 적용했습니다」 — value
+  - 보임 「호기 배치 1건 · 도면 요소 1개 층」 — value · markdown
+  - 보임 「r2」 — value
+  - 같음 「D1」 차례
+  - 안 보임 「저장 안 한 배치 변경」 — value · markdown
+- [ ] 공식 배치 편집에서 도면 요소 차례만 바꾼 적용(편집기 「순서」 단추 — 새 차례의 요소 목록)도 대기분이 서고, 저장하면 그 차례(`source_row_no`)로 남아 보기 화면도 그 차례로 그린다(2026-11-12 보드 7-2 의 1단 — 편집기는 순서 단추를 연다). — `tests/test_space_layout_editor_page.py::test_an_order_only_apply_is_staged_and_saved_in_the_new_drawing_order` · 확신 중
+  - 같음 「」
+  - 같음 「Z1 · Z2」 차례
+  - 같음 「Z1 · Z2」 차례 — id · marks
+  - 보임 「편집본에 적용했습니다」 — value
+  - 보임 「도면 요소 1개 층」 — value · markdown
+  - 같음 「Z2 · Z1」 차례 — id · marks
+  - 같음 「Z2 · Z1」 차례
+  - 같음 「view」 — mode
+- [ ] 설비 마스터의 검증 실패 편집으로 겹침을 재지 못한 회차는 조건을 모른다 — `active=False` 를 보내면 겹침이 남았는데 Alarm 줄이 「해소」 로 닫힌다. 표지를 비워 앞 줄을 두고 마크로만 알린다. — `tests/test_space_layout_editor_page.py::test_an_overlap_stays_open_on_a_round_that_could_not_measure_it` · 확신 중
+  - 보임 「겹침 경고를 계산하지 못했습니다」
+- [ ] 5-6 메모 · Q1 (가) · 2026-11-20 사용자 결정 Q3 — 브라우저가 잠깐 모아 보낸 「확인만」 요청마다 판정이 돌아(편집본은 그대로) 다음 회차 편집기 data `sheetVerdict`(같은 seq)로 막힌 칸을 짚고, **새로** 막힌 칸만 알림창 · Alarm(`EQ-25`)에 낸다. 같은 칸 · 같은 글이 다시 막히면 다시 알리지 않는다. 물류를 함께 미루면(마지막 상태가 맞으면) 풀린다 — 입력 차례를 타지 않는다. — `tests/test_space_layout_editor_page.py::test_each_window_check_is_judged_and_new_blocks_alarm` · 확신 중
+  - 안 보임 error — error
+  - 앞이 같음 「EQ-01 반입일정 2026-08-01 — 」 — short
+- [ ] 배치 편집은 한 회차에 저장본(조건 카드·요약)과 편집본(편집기·겹침 경고)을 따로 판정하고, 적용은 `st.rerun()` 으로 두 회차를 돈다. 같은 내용은 한 번만 판정한다 — 캐시가 없을 때는 편집을 켜면 2번, 적용 한 번에 5~6번 같은 판정을 했다(2026-10-08 계측). — `tests/test_space_layout_editor_page.py::test_editing_and_applying_judge_each_table_content_once` · 확신 중
+  - 보임 「저장 안 한 배치 변경」 — value · markdown
+- [ ] 위치를 저장값으로 되돌려 적용하면 그 층 위치 대기분과 본 저장값이 빠지고 「저장 안 한 배치」 줄에서도 사라진다. 모듈 둘(한 줄 묶음)의 저장값은 행이 없는 처음 위치(위)다. — `tests/test_space_layout_editor_page.py::test_returning_a_label_to_its_saved_position_drops_the_pending_label` · 확신 중
+  - 보임 「Main 설비명 위치 1개 층」 — value · markdown
+  - 안 보임 「Main 설비명 위치」 — value · markdown
+- [ ] 「다른 층으로 보내기」 목록은 사용 층(과 지금 층)이다 — 비활성 층은 빠진다. 목록이 줄기 전에 보낸 적용은 받고(저장 검사 그대로, S5) 적용 flash 끝에 알린다. — `tests/test_space_layout_editor_page.py::test_send_to_another_floor_lists_active_floors_and_an_old_send_is_kept_with_a_note` · 확신 중
+  - 보임 「C1 1F」 — floors
+  - 안 보임 「C2 3F」 — floors
+  - 보임 「C2 2F」 — floors
+  - 같음 「:material/block: **비활성 층** · 생산라인 아님」 — value · caption · main
+  - 보임 「보낸 층 C2 2F는 비활성 층입니다」 — value · caption · main
+  - 안 보임 「C2 2F」 — floors
+- [ ] 편집기·뷰어 epoch 는 요소와 위치를 함께 본 지문이다 — 다른 세션이 위치만 저장해도 새 값으로 다시 선다(요소 지문만 보면 옛 위치를 쥔 채 남는다). — `tests/test_space_layout_editor_page.py::test_the_editor_and_viewer_redraw_when_only_positions_are_saved_elsewhere` · 확신 중
+  - 다름 「view」 — mode
+  - 같음 「view」 — mode
+- [ ] (the editor gets the window edit data with the master grid columns) — `tests/test_space_layout_editor_page.py::test_the_editor_gets_the_window_edit_data_with_the_master_grid_columns` · 확신 중
+  - 보임 「반입상태」 — cols
+  - 안 보임 「설비명」 — cols
+  - 같음 「choice」 — kind · kinds
+  - 같음 「2026-08-04」 — t · rows · cols
+- [ ] (the editor receives the floor from the shared draft) — `tests/test_space_layout_editor_page.py::test_the_editor_receives_the_floor_from_the_shared_draft` · 확신 중
+  - 같음 「C1 1F」 — floor
+  - 보임 「C2 2F」 — floors
+  - 같음 「view」 — mode
+  - 다름 「view」 — mode
+- [ ] 저장 안 한 배치 상자는 첫 적용에 서고 저장·버리기로 사라진다. 그 자리가 늘 서 있지 않으면 아래 층 상세의 순번이 밀려 브라우저가 편집기를 새로 마운트한다 — 본문 높이가 무너져 스크롤이 맨 위로 튀고 서랍·배율을 잃었다(2026-10-08 브라우저 확인). 맨 윗단 순서는 상자 유무와 상관없이 같아야 한다. — `tests/test_space_layout_editor_page.py::test_the_floor_detail_keeps_its_place_while_the_unsaved_panel_comes_and_goes` · 확신 중
+  - 안 보임 「저장 안 한 배치 변경」 — value · markdown
+- [ ] 설비 마스터 · 곁표에만 저장 안 한 편집이 있어도 잠긴 머리 줄이 선다 — 그 말은 머리 띠 · 사이드바의 미저장 표지와 어긋나지 않게 「배치」 로 좁혀 적는다. — `tests/test_space_layout_editor_page.py::test_the_idle_save_row_stays_true_while_a_master_edit_is_unsaved` · 확신 중
+  - 같음 「:material/edit_note: 저장할 배치 변경 없음」 — value · caption
+  - 수 button = `3` — help · button
+  - 보임 「배치 변경이 없습니다」 — help · button
+- [ ] 배치 편집 위 두 줄 캡션(「끌어 놓아 …」·「기준일은 편집하는 동안 … 고정입니다」)은 걷었다(2026-11-03 사용자 요청 — 도면을 올린다). 고정 기준일은 편집기 도구 줄 칩이 data 의 `asOf` 로 말하고, 안내는 도구 줄 「단축키」 · Guide 다 — 본문에는 날짜 글자를 싣지 않아 조사(「으로」·「로」, 2026-10-26 E2E)를 고를 자리가 없다. — `tests/test_space_layout_editor_page.py::test_the_pinned_date_rides_the_editor_toolbar_not_a_caption_above_it` · 확신 중
+  - 안 보임 「고정입니다」 — value · caption
+  - 안 보임 「끌어 놓아 자리·크기를 고치고」 — value · caption
+
+### tests/test_space_layout_overlay_page.py
+
+- [ ] 남이 공통을 저장하면 편집본을 다시 세우되, 가정 역할로 찍힌 배치 일곱 칸 편집은 새 저장본 위에 다시 얹고 찍힌 역할을 남긴다(S4 — 설계 9장·검토 M4). 남의 공통 편집(설비이력)은 새 저장본에서 온다. 알림이 다시 얹은 수를 적는다. — `tests/test_space_layout_overlay_page.py::test_a_common_save_by_someone_else_reapplies_the_assumption_layout_edits` · 확신 중
+  - 같음 화면 값 `equipment_layout_role_v1` = `overlay`
+  - 보임 「가정 배치 편집 1대(호기 위치)는 그 위에 다시 얹었습니다」 — value · warning
+  - 같음 「남의 공통 편집」 — session_state
+- [ ] 시나리오 바꾸기 실패 글은 저장 오류와 따로 잠금 줄 자리에 선다 — 저장 안 한 상자가 있는 회차에도 「배치를 저장하지 못했습니다」 로 읽히지 않는다(S3 리뷰). 실패는 콜백이 담고 그 칸이 한 번 그린다(`flash`) — 다음 회차에는 없다. — `tests/test_space_layout_overlay_page.py::test_a_failed_scenario_switch_is_not_called_a_failed_save` · 확신 중
+  - 보임 「설비 시나리오를 바꾸지 못했습니다: 시험 실패」 — value · error
+  - 안 보임 「저장하지 못했습니다」 — value · error
+  - 안 보임 「바꾸지 못했습니다」 — value · error
+- [ ] 남이 그 시나리오에 다른 배치를 저장해 잠긴 회차 — 버릴 것이 배치 변경뿐이면 「배치 변경만 버리기」 곁의 「배치 변경 버리고 최신 r3 불러오기」 한 번으로 최신을 불러와 배치 편집이 풀린다(개선 I72 · E2E r1 #34 — 버리기 · 팝오버 열기 · 불러오기 세 단계였다). 편집은 남지 않는다. — `tests/test_space_layout_overlay_page.py::test_a_locked_layout_change_is_dropped_and_the_latest_loaded_in_one_step` · 확신 중
+  - 같음 「배치 변경 버리고 최신 r3 불러오기」 — label
+  - 같음 화면 값 `schedule_revision_id` = `latest`
+  - 보임 「배치 변경을 버리고 최신 r3을 불러왔습니다」
+  - 안 보임 「저장 안 한 배치 변경」
+- [ ] 옮기기와 이름 바꿈을 함께 적용하면 배치는 그 시나리오의 새 리비전(가정 배치)으로, 이름 바꿈은 공통 대장으로 간다고 함께 적는다. — `tests/test_space_layout_overlay_page.py::test_a_move_with_a_rename_in_an_assumption_names_both_places` · 확신 중
+  - 보임 「가정 배치로 들어가고」
+  - 보임 「새 리비전(가정 배치)으로 저장합니다」
+  - 보임 「이름 바꿈은 공통 대장에 저장합니다」
+- [ ] 숨은 모듈(레이아웃표시 N)이 든 묶음을 가정 세션 편집기로 다른 층에 보낸 뒤 남이 공통을 저장하면, 다시 얹은 묶음의 편집기 모양 승인도 남아 그대로 저장된다(S4 리뷰 — 승인을 버리면 「설비 마스터 표·붙여넣기로 바꾼 값」 으로 막혔다). 알림의 수는 설비 단위(묶음 1대)다. — `tests/test_space_layout_overlay_page.py::test_a_reapplied_editor_group_keeps_its_approval_and_saves` · 확신 중
+  - 보임 「GRP-1」 — session_state
+  - 보임 「가정 배치 편집 1대(호기 위치)」 — value · warning
+- [ ] E2E r6 — 가정 세션에서 EQ-02 를 옮기고 이름을 EQ-02T 로 바꿔 적용한 뒤 남이 공통 대장을 저장하면 위치는 다시 얹고 이름 바꿈은 버린다(의도). 알림이 버린 것에 이름 바꿈을 적지 않아 이름도 남았다고 읽혔다. — `tests/test_space_layout_overlay_page.py::test_a_rename_dropped_with_a_reapplied_move_is_told` · 확신 중
+  - 보임 「이름 바꿈 1건」
+  - 보임 「이름 바꿈 1건」 — value · warning
+- [ ] E2E r6 — 가정 세션에서 이름만 바꿔 적용하면 적용 알림이 「저장하면 「셋업 실무」의 가정 배치로 들어가고」, 상자 캡션이 「「셋업 실무」의 새 리비전(가정 배치)으로 저장합니다」 라 했지만 저장은 공통 대장에만 갔다(이름 바꿈은 어느 시나리오에서나 같은 호기의 이름). 실제 저장 자리를 말한다. — `tests/test_space_layout_overlay_page.py::test_a_rename_only_apply_in_an_assumption_names_the_common_ledger` · 확신 중
+  - 안 보임 「가정 배치로 들어가고」
+  - 안 보임 「새 리비전(가정 배치)으로 저장합니다」
+  - 앞이 같음 「이름 바꿈은 공통 대장에 저장합니다」
+- [ ] E2E r6 — 남이 공통 대장을 저장한 직후(편집본을 다시 세우기 전) 「배치 저장」 을 누르면 콜백이 옛 출발점으로 저장하다 거부된다. 같은 회차 본문이 편집본을 다시 세우며 「…다시 얹었습니다 … 배치를 확인하고 저장하세요」 를 알리는데, 거부 글은 「화면을 다시 불러와 …」 라 서로 다른 길을 말했고 안내대로 새로 불러오면 다시 얹은 편집을 잃었다. 거부 글도 다시 열었다고 말하고, 한 번 더 누르면 다시 얹은 편집이 저장된다. — `tests/test_space_layout_overlay_page.py::test_a_save_pressed_right_after_someone_elses_common_save_says_the_reopen_path` · 확신 중
+  - 보임 「그 위에 다시 얹었습니다」 — value · warning
+  - 수 error = `1` — value · warning · error
+  - 보임 「공통 대장 r2」 — value · warning · error
+  - 보임 「이 화면을 그 저장본으로 다시 열었습니다」 — value · warning · error
+  - 안 보임 「화면을 다시 불러와」
+- [ ] 남이 그 시나리오에 일정만 저장했다(배치 지문 같음) — 배치 편집은 이어지고 저장은 최신의 일정 위 새 리비전이다(설계 6-1 빨리 감기). — `tests/test_space_layout_overlay_page.py::test_a_stale_assumption_with_the_same_layout_fast_forwards` · 확신 중
+  - 보임 「더 새롭지만 배치는 같습니다」
+  - 안 보임 「더 새롭지만」
+  - 같음 「2026-09-01」
+- [ ] 가정이던 때의 리비전을 연 공식 시나리오 세션 — 잠금 줄(마크다운)이 이름의 물결표를 막는다. 배치 알림(「「…」 시나리오가 가정이던 때의 배치안입니다」 — `EQ-13`)은 평문이라 이름을 글자 그대로 싣는다(알림창 · 패널이 글자 그대로 넣는다). — `tests/test_space_layout_overlay_page.py::test_a_tilde_scenario_name_keeps_its_tildes_in_an_old_official_revision_head` · 확신 중
+  - 보임 「「가정~R3~X」」
+  - 보임 「가정이던 때의 배치안」
+- [ ] 설비 시나리오 이름 「가정~R3~X」 — 적용 알림·저장 안 한 배치 상자 캡션·저장 알림(이름이 두 번 나와 물결표 하나짜리 이름도 짝이 맞는다)이 물결표를 막아 지움선이 되지 않는다(E2E r3). — `tests/test_space_layout_overlay_page.py::test_a_tilde_scenario_name_keeps_its_tildes_in_the_apply_box_and_save_notices` · 확신 중
+  - 보임 「저장하면 「가정\~R3\~X」의 가정 배치로」 — value
+  - 보임 「「가정\~R3\~X」의 새 리비전(가정 배치)으로 저장합니다」
+- [ ] 낡은 가정 세션(배치 같음 — 빨리 감기)의 ▸▸ 줄과 편집기 위 「새 호기를 넣지 않습니다」 줄이 이름의 물결표를 막는다. — `tests/test_space_layout_overlay_page.py::test_a_tilde_scenario_name_keeps_its_tildes_in_the_fast_forward_and_editor_lines` · 확신 중
+  - 보임 「「가정\~R3\~X」 r3」
+  - 보임 「더 새롭지만 배치는 같습니다」
+  - 보임 「「가정\~R3\~X」」 — value · caption
+  - 보임 「새 호기를 넣지 않습니다」 — value · caption
+- [ ] 낡은 가정 세션(남이 다른 배치를 저장 — 잠금)의 잠금 줄·꺼진 「배치 편집」 풍선·「최신 r3 불러오기」 팝오버 글이 이름의 물결표를 막는다. — `tests/test_space_layout_overlay_page.py::test_a_tilde_scenario_name_keeps_its_tildes_in_the_lock_line_and_its_popover` · 확신 중
+  - 보임 「「가정\~R3\~X」 r3에 다른 배치가 저장됐습니다」
+  - 보임 「가정\~R3\~X」 — help · toggle
+  - 보임 「세션을 「가정\~R3\~X · r2」 에서」 button `space_load_latest` — help · button
+- [ ] 남이 그 사이 공통 대장에서 지운 호기의 편집은 다시 얹지 않고 알림에 이름을 적는다. 다른 호기의 편집은 얹는다. — `tests/test_space_layout_overlay_page.py::test_a_unit_someone_else_deleted_is_left_out_of_the_reapplied_edits` · 확신 중
+  - 보임 「가정 배치 편집 1대(호기 위치)」 — value · warning
+  - 보임 「빠진 호기 1대(EQ\-01)의 편집은 뺐습니다」 — value · warning
+- [ ] 편집기 하한의 서버 쪽 겹 — 낡은 편집기 · 옛 화면이 가정 설비 시나리오의 이 층 배치 차이보다 작은 캔버스를 보내면 적용을 받지 않고 알림창으로 그 시나리오를 말한다. 하한 이상이면 받는다. — `tests/test_space_layout_overlay_page.py::test_an_apply_canvas_below_a_hypothetical_layout_is_refused` · 확신 중
+  - 보임 「적용하지 못했습니다」 — value
+  - 보임 「캔버스 80 × 60 밖에 가정 설비 시나리오 「셋업 실무」 배치가 남습니다」 — value
+  - 안 보임 화면 값 `equipment_layout_role_v1`
+  - 보임 화면 값 `equipment_layout_role_v1`
+- [ ] 칸을 껐어도 옛 브라우저가 캔버스 값을 보내면 서버가 거부한다(두 겹 — 설계 8-4). 다른 변경도 적용하지 않는다. — `tests/test_space_layout_overlay_page.py::test_an_assumption_canvas_value_from_an_old_browser_is_refused` · 확신 중
+  - 보임 「적용하지 못했습니다」 — value
+  - 보임 「층 캔버스는」 — value
+  - 안 보임 화면 값 `equipment_layout_role_v1`
+  - 안 보임 「저장 안 한 배치 변경」 — value · markdown
+- [ ] (an assumption session draws its layout with the notice and badge) — `tests/test_space_layout_overlay_page.py::test_an_assumption_session_draws_its_layout_with_the_notice_and_badge` · 확신 중
+  - 같음 「가정 배치 · 공식과 다른 호기 1대」
+  - 앞이 같음 「가정 배치 · 공식과 다른 호기 1대」
+  - 안 보임 「가정 배치」 — value
+  - 안 보임 「가정 배치 ·」 — value · caption · sidebar
+  - 안 보임 「가정 배치」 — value · info
+- [ ] FAB 전체·층 캔버스·층 사용은 공식 설비 시나리오에서만(G5·Q3) — 꺼진 단추와 까닭 풍선. — `tests/test_space_layout_overlay_page.py::test_an_assumption_session_locks_fab_canvas_and_floor_use` · 확신 중
+  - 보임 「공식 설비 시나리오에서만」 — help · toggle
+  - 보임 「층 사용은 공식 설비 시나리오에서」 — help · toggle
+- [ ] 가정 세션 FAB 「미확인 N대」 는 공식 시나리오 일정 기준이다(설계 8-1 — 가용설비 Main 과 같은 규칙). 가정 일정으로 세면 다른 수가 나오는 DB 로 본다. 가정 Qual 일정은 오늘에서 잰 미래라 날이 지나도 미확인이 되지 않는다. — `tests/test_space_layout_overlay_page.py::test_an_assumption_space_counts_unconfirmed_by_the_official_schedule` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 가정이던 때의 리비전을 연 공식 시나리오 세션 — 잠금 줄(「이 리비전에는 「…」이(가) 가정이던 때의 …」)이 이름의 별표를 막는다(E2E r5 — 배치 알림 `EQ-13` 은 평문이라 막지 않는다). — `tests/test_space_layout_overlay_page.py::test_an_asterisk_scenario_name_stays_literal_in_an_old_official_revision_lock` · 확신 중
+  - 보임 「이 리비전에는 「가정\*R6\*B」」
+  - 보임 「잠갔습니다」
+- [ ] 설비 시나리오 이름 「가정*R6*B」 — 적용 알림(「저장하면 「…」의 가정 배치로」)과 저장 안 한 배치 상자 캡션이 별표를 막는다(물결표만 막아 기울임이 됐다 — E2E r5). — `tests/test_space_layout_overlay_page.py::test_an_asterisk_scenario_name_stays_literal_in_the_apply_box_and_notice` · 확신 중
+  - 보임 「저장하면 「가정\*R6\*B」의 가정 배치로」 — value
+  - 보임 「「가정\*R6\*B」의 새 리비전(가정 배치)으로 저장합니다」
+- [ ] 낡은 가정 세션(배치 같음 — 빨리 감기)의 ▸▸ 줄과 편집기 위 「새 호기를 넣지 않습니다」 줄이 이름의 별표를 막는다(E2E r5). — `tests/test_space_layout_overlay_page.py::test_an_asterisk_scenario_name_stays_literal_in_the_fast_forward_and_editor_lines` · 확신 중
+  - 보임 「「가정\*R6\*B」 r3」
+  - 보임 「더 새롭지만 배치는 같습니다」
+  - 보임 「「가정\*R6\*B」」 — value · caption
+  - 보임 「새 호기를 넣지 않습니다」 — value · caption
+- [ ] 낡은 가정 세션(남이 다른 배치를 저장 — 잠금)의 잠금 줄·꺼진 「배치 편집」 풍선·「최신 r3 불러오기」 팝오버 글이 이름의 별표를 막는다(E2E r5). — `tests/test_space_layout_overlay_page.py::test_an_asterisk_scenario_name_stays_literal_in_the_lock_line_and_its_popover` · 확신 중
+  - 보임 「「가정\*R6\*B」 r3에 다른 배치가 저장됐습니다」
+  - 보임 「가정\*R6\*B」 — help · toggle
+  - 보임 「세션을 「가정\*R6\*B · r2」 에서」 button `space_load_latest` — help · button
+- [ ] E2E r6 — 저장 안 한 가정 배치 편집이 남이 지운 호기(EQ-01) 하나뿐이면 다시 얹은 것이 0대라 알림이 일반 꼴로 가 「가정 배치 편집 1대도 버렸습니다 — 최신 위에서 다시 옮기세요」 라고, 이제 없는 호기를 다시 옮기라 했다. 빠진 호기와 까닭을 적는다. — `tests/test_space_layout_overlay_page.py::test_an_edit_only_of_a_unit_someone_else_deleted_names_it_in_the_notice` · 확신 중
+  - 수 warning = `1` — value · warning
+  - 보임 「빠진 호기 1대(EQ\-01)의 편집은 뺐습니다」 — value · warning
+  - 안 보임 「다시 옮기세요」 — value · warning
+- [ ] 공식 역할의 배치 편집은 공통 대장에 들어갈 편집이라 다시 얹지 않고 지금처럼 버린다. — `tests/test_space_layout_overlay_page.py::test_an_official_layout_edit_is_still_dropped_on_someone_elses_common_save` · 확신 중
+  - 같음 화면 값 `equipment_layout_role_v1` = `official`
+  - 보임 「저장하지 않은 설비 편집(설비 마스터·Space 배치)을 버리고」 — value · warning
+  - 안 보임 화면 값 `equipment_layout_role_v1`
+- [ ] 가정이던 「셋업 실무」 의 배치 차이를 지우고 공식으로 낸 뒤, 차이가 있던 옛 리비전을 연 회차 — 합친 본문은 그 차이를 그대로 그리므로 알리고(검토 M8) 배치 편집을 잠근다(설계 8-4). — `tests/test_space_layout_overlay_page.py::test_an_official_revision_from_its_assumption_days_is_locked_with_a_notice` · 확신 중
+  - 보임 「가정이던 때 배치 · 」
+  - 보임 「이 리비전은 공식과 다른 배치」
+  - 보임 「「셋업 실무」 시나리오가 가정이던 때의 배치안」
+  - 보임 「「셋업 실무」 시나리오가 가정이던 때의 배치 차이」
+- [ ] E2E r5 — 가정이던 때의 차이가 지금 공식과 같아졌고 정리는 최신 r3 에서 끝났다. 옛 r2 를 연 배치 알림(`EQ-13` 전문)은 「공식과 다른 배치(저장된 차이)를 담고 있습니다」 와 「공식과 같아진 것은 다음 저장·발행 때 정리됩니다」 를 한 줄에 붙여 서로 어긋나게 말하지 않고, 저장된 차이가 지금 공식과 같다는 것 하나만 말한다(그리는 배치도 공식과 같다). — `tests/test_space_layout_overlay_page.py::test_an_old_official_revision_whose_difference_now_matches_says_it_once` · 확신 중
+  - 보임 「이 리비전에 저장된 배치 차이(호기 1대)는 지금 공식과 같습니다」
+  - 안 보임 「공식과 다른 배치」
+  - 안 보임 「정리됩니다」
+  - 같음 「가정이던 때 배치 · 지금 공식과 같음」 차례
+- [ ] E2E r6 — 「셋업 실무」 가 가정이던 때의 r2(EQ-01 배치 차이 1행)를 두고 차이를 지운 r3 을 공식으로 낸 뒤 공통 대장에서 EQ-01 을 지웠다. r2 를 연 Space 머리는 「배치는 공식과 같습니다」, 「지운 호기의 배치 차이 1행은 버렸습니다 — 다음 저장 때 빠집니다」, 잠금 줄 「가정이던 때의 배치 차이(호기 1대)가 있어 잠갔습니다」 를 함께 세웠다 — 지운 호기의 행을 잠금 까닭으로 세지 않고, 불변인 옛 리비전에 정리를 약속하지 않는다. 잠금 자체는 그대로다(저장소가 그 리비전의 차이 행으로 공식 배치 고침을 거부한다). — `tests/test_space_layout_overlay_page.py::test_an_old_official_revision_with_only_a_deleted_units_row_says_one_thing` · 확신 중
+  - 보임 「이 리비전의 배치는 공식과 같습니다」
+  - 보임 「지운 호기의 배치 차이 1행은 버렸습니다」
+  - 안 보임 「다음 저장 때 빠집니다」
+  - 보임 「배치 편집을 잠갔습니다」
+  - 안 보임 「호기 1대」
+  - 안 보임 「배치 차이(」
+  - 보임 「가정이던 때 저장한 리비전이라」
+- [ ] 일정 없이 연 가정 세션에는 「공식으로 바꾸기」 가 서지 않는다 — 공식으로 옮겨도 같은 까닭으로 합쳐지지 않는다(1단계 규칙, S3 리뷰). FAB 편집은 그대로 잠긴다. — `tests/test_space_layout_overlay_page.py::test_an_unmerged_assumption_has_no_switch_to_official` · 확신 중
+  - 보임 「일정 없이 연 상태」
+- [ ] 남의 공통 저장으로 편집본을 버린 회차에 사이드바 배지·머리 띠 꼬리가 「미저장 변경」 을 말하지 않는다 — 줄은 편집본을 세운 뒤 그린다(가용설비 현황과 같은 차례, S3 리뷰). S4 부터 가정 배치 편집은 다시 얹으므로, 남이 옮긴 호기 자체를 지워 다시 얹을 것이 없게 한다. — `tests/test_space_layout_overlay_page.py::test_another_save_does_not_leave_the_badge_one_run_behind` · 확신 중
+  - 끝이 같음 「미저장 변경」 — suffix · session_state
+  - 보임 「버리고 최신 저장본으로 다시 열었습니다」 — value · warning
+  - 보임 「빠진 호기 1대(EQ\-02)의 편집은 뺐습니다」 — value · warning
+  - 끝이 같음 「가정 배치」 — suffix · session_state
+  - 안 보임 「미저장 변경」 — value · caption · sidebar
+  - 안 보임 「미저장 변경」 — value · markdown · sidebar
+- [ ] Space 층 사용 편집 초안은 공식 설비 시나리오에서만 산다(Q3) — 가정 시나리오를 불러오면 그 초안을 버리므로 「변경을 버리고 불러오기」 를 묻는다. 공식의 다른 리비전은 묻지 않는다(설계 9장, S3 리뷰). — `tests/test_space_layout_overlay_page.py::test_loading_an_assumption_asks_before_dropping_a_floor_use_draft` · 확신 중
+  - 보임 「저장하지 않은 Space 층 사용 편집이 있습니다」 — value · caption
+- [ ] 묻고 버린 층 사용 초안은 불러온 회차에 팝업이 버린다 — Space 가 잠그며 버리기(탭 줄 뒤)를 기다리면 다음 회차 `app.py` 의 탭 점·떠나기 확인이 버린 초안을 한 회차 더 셌다(E2E — 거짓 「이 화면을 떠날까요?」). 공식의 다른 리비전은 초안이 산다(묻지 않고 남긴다). — `tests/test_space_layout_overlay_page.py::test_loading_an_assumption_drops_the_floor_use_draft_before_the_tab_marks` · 확신 상
+  - 같음 화면 값 `test_marks` = `dirty`
+  - 같음 화면 값 `scenario_id` = `setup if assumption else OPERATIONS`
+  - 같음 화면 값 `test_leave` = ``
+  - 같음 화면 값 `space_floor_state_edit` = `False`
+  - 안 보임 화면 값 `space_floor_state_editing_v1`
+  - 같음 화면 값 `test_marks` = `{}`
+  - 같음 화면 값 `space_floor_state_editing_v1` = `True`
+- [ ] 적용해 둔 배치 변경이 있는 채 그 시나리오에 남의 일정 저장이 들어왔다(빨리 감기) — 저장 안 한 배치 상자 캡션과 바로 아래 ▸▸ 줄이 같은 빨리 감기 글을 두 번 적지 않는다(한 화면에 한 번 — E2E r3, 잠금 까닭과 같은 꼴). — `tests/test_space_layout_overlay_page.py::test_the_fast_forward_line_is_written_once_beside_an_unsaved_layout` · 확신 중
+  - 보임 「의 새 리비전(가정 배치)으로 저장합니다」
+  - 안 보임 「더 새롭지만 배치는 같습니다」
+  - 보임 「더 새롭지만 배치는 같습니다」
+- [ ] FAB 층 목록의 배치대수는 세션 시나리오의 배치로 센다(S3 — 1단계는 늘 공식). 계산 프레임도 배치 차이를 얹은 그대로다(설계 7-3 — 단축 레이어·필요 단축 일정 「도면에서 보기」 가 Space 가 그리는 층과 같아야 한다). — `tests/test_space_layout_overlay_page.py::test_the_floor_list_counts_the_drawn_scenarios_floors` · 확신 중
+  - 같음 「2F」
+- [ ] E2E r3 같은 꼴 — 층 끄기 확인의 덧줄(「가정 배치 「…」 · …」)이 설비 시나리오 이름의 물결표를 막는다(「가정<del>R3</del>X」 가 되지 않게). — `tests/test_space_layout_overlay_page.py::test_the_floor_off_overlay_line_keeps_tildes_in_the_scenario_name` · 확신 중
+  - 보임 화면 값 `space_floor_state_confirm_v1`
+  - 보임 「가정 배치 「가정\~R3\~X」 · C1 2F · 호기 1대」 — value · caption
+- [ ] S4 — 설계 6-4·7-2. 공식 세션 층 편집기의 「캔버스」 칸 하한에 가정 설비 시나리오 배치의 이 층 차이 요소 · 차이 호기가 든다(2026-11-12 — 「캔버스 편집」 팝업이 미리 말하던 것을 편집기가 맡는다). 줄이면 그 시나리오의 다음 저장이 막히거나(호기) 공식 저장이 막힌다(요소). — `tests/test_space_layout_overlay_page.py::test_the_official_floor_editor_will_not_shrink_below_a_hypothetical_layout` · 확신 중
+  - 같음 「셋업 실무」 차례
+- [ ] 설비 마스터의 다른 편집이 함께 있으면 불러오기가 그것까지 버리므로 한 단계 단추를 세우지 않는다 — 「배치 변경만 버리기」 와 잠금 줄의 「최신 r3 불러오기」(체크 뒤)만이다(개선 I72). — `tests/test_space_layout_overlay_page.py::test_the_one_step_load_waits_while_other_equipment_edits_remain` · 확신 중
+  - 보임 button `space_layout_discard_layout`
+- [ ] E2E r3 같은 꼴 — Space 사이드바 설비 시나리오 줄의 팝업 저장 알림(가정 배치 저장은 이름이 두 번 나와 물결표 하나짜리 이름도 짝이 맞는다)과 세션 이동 알림이 이름의 물결표를 꾸밈으로 바꾸지 않는다. 2026-11-03(결정 보드 D2 · D3)부터 둘 다 오른쪽 아래 알림창(평문 — `textContent`)이라 이름이 그대로 실리고, 사이드바 줄 아래에는 그리지 않는다. — `tests/test_space_layout_overlay_page.py::test_the_sidebar_row_keeps_tildes_in_its_save_flash_and_session_notice` · 확신 중
+  - 안 보임 success — success · sidebar
+  - 안 보임 warning — warning · sidebar
+  - 보임 「「가정~R3~X」 r2 로 열었습니다」 — full · alert · code
+- [ ] 세션 이동 알림(평문 표 잠금 글에도 가는 글)이 이름의 별표를 꾸밈으로 바꾸지 않는다 — 물결표만 막아 「가정<em>R6</em>B」 로 기울었다(E2E r5). 지금은 알림창 평문이라 이름이 그대로다. — `tests/test_space_layout_overlay_page.py::test_the_sidebar_session_notice_keeps_the_asterisks_of_the_scenario_name` · 확신 중
+  - 안 보임 warning — warning · sidebar
+  - 보임 「「가정*R6*B」 r2 로 열었습니다」 — full · alert · code
+- [ ] 잠긴 회차에도 epoch 가 쌍 토큰을 담는다 — 같은 epoch 회차에 브라우저는 상자 기하를 쥔 것대로 지키므로, 잠긴 두 쌍을 오갈 때 epoch 가 같으면 옛 좌표가 남는다(검토 F1·H1). — `tests/test_space_layout_overlay_page.py::test_the_viewer_epoch_follows_the_pair_even_while_editing_is_locked` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 공식 배치에는 호기가 없어도 가정 배치가 그 층에 호기를 두었으면 끄기 전에 확인하고 그 시나리오를 덧줄로 적는다 — 층 사용은 공통이라 그 시나리오 목록·도면에서도 숨는다(설계 13-2·Q3, S3 리뷰). — `tests/test_space_layout_overlay_page.py::test_turning_off_a_floor_only_an_assumption_uses_asks_with_the_overlay_line` · 확신 중
+  - 보임 화면 값 `space_floor_state_confirm_v1`
+  - 보임 「호기 남은 층 C1 2F · 공식 배치 호기 0대」 — value · caption
+  - 끝이 같음 「가정 배치 「셋업 실무」 · C1 2F · 호기 1대」 — value · caption
+
+### tests/test_space_layout_rename.py
+
+- [ ] (a colliding rename is refused and leaves the draft) — `tests/test_space_layout_rename.py::test_a_colliding_rename_is_refused_and_leaves_the_draft` · 확신 중
+  - 보임 「적용하지 못했습니다」 — value
+  - 보임 「이미 있는 설비명입니다(EQ-02)」 — value
+  - 안 보임 「저장 안 한 배치 변경」 — value · markdown
+- [ ] (a group rename is saved on every module row) — `tests/test_space_layout_rename.py::test_a_group_rename_is_saved_on_every_module_row` · 확신 중
+  - 안 보임 화면 값 `equipment_workspace_last_removed_v1`
+  - 보임 「이름 바꿈 1건도 넣었습니다.」 — value
+  - 안 보임 「비가동」 — value
+- [ ] (a rename is applied to the draft and saved as a new revision) — `tests/test_space_layout_rename.py::test_a_rename_is_applied_to_the_draft_and_saved_as_a_new_revision` · 확신 중
+  - 보임 「이름 바꿈 1건도 넣었습니다」 — value
+  - 보임 「이름 바꿈 1건」 — value · markdown
+  - 안 보임 「호기 배치」 — value · markdown
+  - 안 보임 「다른 편집」 — value · caption
+  - 안 보임 「표 편집도」 — value · caption
+  - 같음 화면 값 `equipment_pending_unit_renames_v1` = `{'units': {'EQ-101': 'EQ-01'}, 'groups': {}}`
+  - 같음 화면 값 `equipment_workspace_selection_v1` = `{DOWNTIME_TARGET: frozenset({('EQ-101', '고장', '2026-08-10')})}`
+  - 안 보임 화면 값 `equipment_workspace_last_removed_v1`
+  - 보임 「r2」 — value
+  - 같음 「EQ-101」 차례
+  - 같음 「EQ-01」 차례
+  - 안 보임 화면 값 `equipment_pending_unit_renames_v1`
+- [ ] 맞바꾼 두 이름은 둘 다 편집본에 있어도 이름 바꿈이다 — 상자·`배치 저장` 이 서야 한다. — `tests/test_space_layout_rename.py::test_a_swap_shows_the_unsaved_box_and_saves_both_names_with_their_downtime` · 확신 중
+  - 보임 「이름 바꿈 2건」 — value · markdown
+  - 안 보임 「호기 배치」 — value · markdown
+  - 안 보임 「다른 편집」 — value · caption
+  - 안 보임 「표 편집도」 — value · caption
+  - 같음 「EQ-02」 차례
+
+### tests/test_space_shortening_layer_page.py
+
+- [ ] 호기가 없는 화면(설비 저장본 없음 + 샘플 끔)은 색 기준 라디오를 세우지 않는다 — 세션에 남은 「필요 단축」 이면 사이드바 시나리오·조회기간 줄을 끌 길이 없다. 페이지가 기본 값으로 적고 회차 끝에 한 번 더 돌아 줄을 걷는다(리뷰). — `tests/test_space_shortening_layer_page.py::test_a_screen_without_units_drops_a_left_over_shortening_basis` · 확신 상
+  - 같음 화면 값 `space_color_basis` = `COLOR_BASIS_LINE_TYPE`
+  - 안 보임 「필요 단축을 칠하지 못했습니다」
+
+### tests/test_space_sidebar_box.py
+
+- [ ] 함께 넣기를 끄고 공식에 넣은 새 호기는 가정 설비 시나리오에 일정이 없다 — 상태 알림 `EQ-04`(가용설비 현황과 같은 코드 · 범위 · 내용 — 설비명 목록)이고 배치 차이(「가정 배치 · 공식과 같음」)는 `EQ-13` 이다. 상자에는 그 줄이 없다(2026-11-04 Space 결정 보드 답 — 상자에는 조작만). FAB 자리의 「공식으로 바꾸기」 는 상자 안이다. 공식으로 돌아오면 두 알림이 해소된다. — `tests/test_space_sidebar_box.py::test_an_assumption_raises_the_unscheduled_and_layout_alerts_and_keeps_the_box_to_controls` · 확신 상
+  - 같음 「이 설비 시나리오에 일정이 없는 호기 1대 — 도면 · 계산에서 빠짐 · 설비 마스터 일정 칸에 적어 저장」 — short
+  - 같음 「가용설비 현황 · available_equipment_status · 설비 마스터」 차례 — page · href · tab
+  - 같음 「가정 배치 · 공식과 같음」 — short
+  - 앞이 같음 「가정 설비 시나리오 · 배치는 공식과 같습니다」 — full
+  - 같음 「info」 — level
+  - 보임 「space_switch_to_official」 (소스 조각)
+  - 안 보임 「일정 없는 호기」 — main
+  - 안 보임 「가정 배치」 — main
+  - 안 보임 「공식 일정 없음」 — main
+- [ ] 상자에서 캔버스를 바꾸는 팝업이 열리지 않는다 — 폭 · 높이 칸은 「배치 편집」 왼쪽 칸 하나다 (2026-11-12 Space 보드 답 1-4 「배치 편집의 캔버스 편집버튼은 지우고」). — `tests/test_space_sidebar_box.py::test_no_canvas_popup_opens_from_the_box_on_fab_or_floor` · 확신 상
+  - 손으로 봄(위 문장으로)
+- [ ] (the box stands above the card on a screen without units) — `tests/test_space_sidebar_box.py::test_the_box_stands_above_the_card_on_a_screen_without_units` · 확신 상
+  - 보임 「조회할 호기 없음」 — sidebar
+  - 보임 「space_status_fab_breadcrumb」 (소스 조각)
+- [ ] 도구 줄 「화면 고정」 은 `<html data-space-lock>` 만 단다 — 본문을 실제로 막는 것은 이 화면이 그리는 페이지 서식(`space_lock_style`)이다. 그 한 줄이 빠지면 단추는 켜져도 본문이 굴러가고, 다른 화면으로 가면 서식이 사라져 풀리는 규칙도 없다(리뷰 rules-7). FAB·층·편집 모두 한 번씩. — `tests/test_space_sidebar_box.py::test_the_page_draws_the_scroll_lock_style_once_on_fab_and_floor` · 확신 상
+  - 손으로 봄(위 문장으로)
+- [ ] 공정소분류는 조회 조건 패널의 공용 공정 칸이다(2026-11-08 사용자 답 P1) — 카드 안 칩 칸이 없고, 다른 화면(HOME)에서 고른 공정을 따라가 이름 줄에 「HOME 에서」 가 선다. 글자는 원본 공정소분류다(2026-10-24 D10 · D11). 본문 위 칩은 없다(2026-11-09 보드 C1 (라) — 머리 띠 칩 · 탭 표지). 이 화면에 없는 공정이면 전체를 보이고 값은 지우지 않는다 — 이름 줄 배지 없이 값 칸 표지가 그 공정을 실어 머리 칩이 「1개 이 화면 없음」 으로 말한다(P1-6). — `tests/test_space_sidebar_box.py::test_the_process_field_follows_the_shared_value_and_marks_a_missing_name` · 확신 상
+  - 안 보임 「space_status_process_filter」 — multiselect · sidebar
+  - 같음 「전체 …공정」 (틀) — label · button · sidebar
+  - 보임 「HOME 에서」 — sidebar
+  - 같음 「전체 …공정」 (틀) button `sidebar_process_field` — label · button · sidebar
+- [ ] (the space box stands under the panel and above the card on fab and floor) — `tests/test_space_sidebar_box.py::test_the_space_box_stands_under_the_panel_and_above_the_card_on_fab_and_floor` · 확신 상
+  - 보임 「space_status_fab_breadcrumb」 (소스 조각)
+  - 보임 「space_status_floor_jump_fab」 (소스 조각)
+  - 보임 「space_fab_edit_mode」 (소스 조각)
+  - 보임 「space_fab_stage」 (소스 조각)
+  - 보임 「space_status_floor_jump_C1-1F」
+  - 보임 「space_layout_edit_mode」 (소스 조각)
+  - 보임 「space_floor_stage」 (소스 조각)
+  - 안 보임 「space_fab_stage」 (소스 조각)
+  - 안 보임 「상세 레이아웃」 — value · markdown
+  - 같음 「[space_box_place_row]」 차례
+  - 안 보임 「끌어 놓아」 — value · caption
+
+### tests/test_space_stop_layout.py
+
+- [ ] (a stopped unit stays on the floor until its exit date) — `tests/test_space_stop_layout.py::test_a_stopped_unit_stays_on_the_floor_until_its_exit_date` · 확신 중
+  - 끝이 같음 「반출/이설 마침 1대 제외」 — value · caption
+  - 보임 「반출/이설(없으면 정지)을 마친 호기는 공간에 없어」 — help · caption · value
+  - 같음 「floor」 — scope
+  - 같음 「C1 1F」 — floor
+  - 같음 「EQ-01 · EQ-02 · EQ-03」 차례 — id · items
+
+### tests/test_space_unit_search.py
+
+- [ ] 도면에 서지 않은 모듈(레이아웃표시 N 인 MOD-1C)은 층을 열고 같은 층 도면에 선 형제(MOD-1A)로 맞춰 그 묶음을 보이며, 알림창 한 마디가 그 묶음으로 맞췄다고 말한다 — Main 설비 이름은 맨 끝 괄호라 긴 이름에 짧은 글이 잘려도 「묶음으로 맞춤」 은 남는다. — `tests/test_space_unit_search.py::test_a_module_off_the_drawing_fits_its_standing_bundle_and_says_so` · 확신 중
+  - 같음 화면 값 `space_status_selected_floor` = `1F`
+  - 같음 「MOD-1A」 차례 — id
+  - 보임 「「MOD-1C」 C1 1F · 레이아웃 제외 · 묶음으로 맞춤(Main 설비 「MOD-1」)」 — value
+- [ ] 도면에 선 호기 — 그 층이 열리고 그 회차 도면에만 `focus` 가 실린다. 다음 회차 · FAB 에 갔다 같은 층을 블록으로 다시 연 회차에는 없다(다시 맞추지 않는다). 필요 단축을 끈 동안이라 고른 호기를 파이썬이 쥐지 않는다. — `tests/test_space_unit_search.py::test_a_placed_unit_opens_its_floor_and_the_drawing_gets_one_focus` · 확신 중
+  - 같음 화면 값 `space_status_selected_building` = `C1`
+  - 같음 화면 값 `space_status_selected_floor` = `1F`
+  - 같음 「C1-1F」 차례 — floor
+  - 같음 「view」 — mode
+  - 같음 「EQ-02」 — id · focus
+  - 안 보임 화면 값 `space_status_unit_focus`
+  - 안 보임 화면 값 `space_status_picked_unit`
+- [ ] 층 열기가 거절된 고르기(층 사용 초안이 있는데 체크 없이 온 옛 브라우저의 값 — 거름 `floor_open_allowed` 가 거짓)는 층을 열지 않고 맞춤 대상 · 고른 호기를 남기지 않으며 칸은 비운다. — `tests/test_space_unit_search.py::test_a_refused_open_leaves_no_focus_and_still_clears_the_box` · 확신 중
+  - 안 보임 화면 값 `space_status_selected_floor`
+  - 안 보임 화면 값 `space_status_unit_focus`
+  - 안 보임 화면 값 `space_status_picked_unit`
+- [ ] 도면에 서지 않은 호기 — 그 층은 열고 맞추지 않으며, 알림창 · Alarm 에 안내 한 마디(무엇을 · 어디서 · 까닭 — 까닭이 이름 · 층 바로 뒤라 알림창 짧은 글에 남는다)다. 버튼 곁 칸에는 그리지 않는다. — `tests/test_space_unit_search.py::test_a_unit_off_the_drawing_opens_its_floor_and_says_why_in_the_alarm` · 확신 중
+  - 같음 화면 값 `space_status_selected_floor` = `1F`
+  - 보임 「「…」 C1 1F · 」 (틀) — value
+  - 안 보임 info — info
+- [ ] 그 날 도면에 숨은 호기(겹친 반입 예정 — 파이썬은 겹침을 모른다)는 브라우저가 맞추지 않고 `focusHidden` 을 보내면 알림창 · Alarm 안내 한 마디다(무엇을 · 어디서 · 까닭). 옛 epoch 값 · 토큰 없는 값은 버린다. — `tests/test_space_unit_search.py::test_a_unit_the_drawing_hides_that_day_is_said_in_the_alarm` · 확신 중
+  - 보임 「「EQ-01」 C1 1F · …에 겹쳐 숨긴 반입 예정」 (틀) — value
+  - 안 보임 info — info
+  - 안 보임 「「EQ-02」」 — value
+- [ ] 비활성 층도 연다(층 목록 표 「비활성 층」 길과 같다 — 배너가 말한다). — `tests/test_space_unit_search.py::test_an_inactive_floor_still_opens_and_takes_the_focus` · 확신 중
+  - 보임 「UP-01」 selectbox `space_status_unit_search` — options · selectbox
+  - 같음 화면 값 `space_status_selected_floor` = `2F`
+  - 같음 「UP-01」 차례 — id
+  - 보임 「비활성 층」 — value · caption
+- [ ] 층 배치 편집 토글은 FAB 회차에 걷혀(위젯 상태) 찾기로 연 층은 늘 보기로 선다 — 그래도 맞춤 대상이 편집 회차에 닿으면 배치 편집기 data 에도 한 번만 실린다. — `tests/test_space_unit_search.py::test_the_layout_editor_takes_the_same_one_time_focus` · 확신 중
+  - 다름 「view」 — mode
+  - 안 보임 화면 값 `space_status_unit_focus`
+- [ ] 콜백이 고르기 칸을 비운다 — FAB 에 돌아와 같은 설비를 다시 골라도 새 토큰으로 다시 맞춘다. 모듈은 제 설비명으로 찾는다(브라우저가 묶음째 맞춘다). — `tests/test_space_unit_search.py::test_the_same_name_again_moves_again_with_a_new_token` · 확신 중
+  - 같음 「MOD-1B」 차례 — id
+- [ ] 색 기준 「필요 단축」 이면 연 층은 오늘로 선다 — FAB 배치 편집 중(필요 단축이 쉬어 FAB 은 세션 기준일)에 찾아도 후보의 자리 · 알림 날은 연 층이 그릴 날이다. 맞춤은 그 도면이 그 날 그리는 호기에만 실리고, 그 날 빠진 호기는 그 날로 알린다(세션 기준일은 반출일 너머). — `tests/test_space_unit_search.py::test_the_search_judges_a_unit_on_the_day_the_opened_floor_draws` · 확신 중
+  - 보임 「반출/이설」 — value
+  - 안 보임 화면 값 `space_status_picked_unit`
+- [ ] FAB 전체에만 — 자리 줄 바로 밑, 배치 편집 토글 위 한 줄. 라벨은 접고 자리 글이 「설비 찾기」 이며 값은 비어 선다. 선택지는 층이 정해진 설비명(층 미정 FLOAT-01 은 없다)이고 층 · 상태를 붙이지 않는다. 층 상세에는 서지 않는다. — `tests/test_space_unit_search.py::test_the_search_stands_only_on_the_fab_right_under_the_place_row` · 확신 중
+  - 같음 「설비 찾기」 — placeholder · selectbox
+  - 같음 「EQ-01 · EQ-02 · MOD-1A · MOD-1B · MOD-1C · N-01 · OUT-01 · TRAY-01 · UP-01」 차례 — options · selectbox
+  - 같음 「space_status_floor_jump_fab」
+  - 같음 「space_fab_edit_mode」
+  - 안 보임 「space_status_unit_search」 — selectbox
+- [ ] FAB 배치 편집을 켠 동안에도 자리 줄 밑에 서고, 고르면 그 층이 열려 첫 회차 도면이 맞춘다 (FAB 편집 토글은 층에서 걷혀 층은 보기로 선다). — `tests/test_space_unit_search.py::test_the_search_works_while_the_fab_layout_is_being_edited` · 확신 중
+  - 같음 「fab」 — scope
+  - 다름 「view」 — mode
+  - 같음 「space_fab_edit_mode」
+  - 같음 화면 값 `space_status_selected_floor` = `1F`
+  - 같음 「view」 — mode
+  - 같음 「EQ-01」 차례 — id
+- [ ] 색 기준 「필요 단축」 을 켠 동안(설비 합성 샘플 화면) — 찾은 호기를 필요 단축 칸의 고른 호기로도 쥐어 도면 `picked` 와 `focus` 가 같은 호기다. — `tests/test_space_unit_search.py::test_the_shortening_view_also_holds_the_found_unit_on_the_sample_fleet` · 확신 중
+  - 같음 화면 값 `space_status_picked_unit` = `(building, floor, unit)`
+
+### tests/test_space_unit_sheet.py
+
+- [ ] (the fab carries no sheet) — `tests/test_space_unit_sheet.py::test_the_fab_carries_no_sheet` · 확신 중
+  - 손으로 봄(위 문장으로)
+
+### tests/test_space_unsaved_fast_path.py
+
+- [ ] 일괄 삭제 확정과 되살리기는 둘 다 세대를 올리지 않는다. 배치를 하나 옮긴 편집본에서 호기를 지우면 상자가 다른 편집 1건을 더 말하고, 되살리면 그 건수가 빠진다 — 셀 비교를 모두 돌린 결과와 같다. — `tests/test_space_unsaved_fast_path.py::test_a_bulk_delete_and_its_restore_show_the_same_panel_as_the_full_comparison` · 확신 중
+  - 같음 화면 값 `equipment_workspace_buffer_generation_v1` = `generation`
+- [ ] 일괄 삭제 확정처럼 세대를 올리지 않고 편집본만 바꿔도 상자는 지금과 같은 건수를 말한다. — `tests/test_space_unsaved_fast_path.py::test_a_bulk_delete_without_a_generation_bump_still_reaches_the_panel` · 확신 중
+  - 같음 화면 값 `equipment_workspace_buffer_generation_v1` = `generation`
+  - 보임 「layout_changes」 (소스 조각)
+  - 보임 「other_change_count」 (소스 조각)
+  - 보임 「호기 배치 1건」
+  - 보임 「저장 안 한 다른 편집 1건」
+- [ ] 이름 바꿈 지도는 편집본이 저장본과 같아도 빠른 길을 막는다(상자·편집기 둘 다). 다른 층 호기와 이름을 맞바꾼 지도면 이 층 호기는 「옮겨 온 호기」이고 상자는 배치·이름 바꿈을 센다. — `tests/test_space_unsaved_fast_path.py::test_a_pending_swap_on_an_unchanged_buffer_reaches_the_panel_and_the_editor` · 확신 중
+  - 보임 「unsaved_unit_ids」 (소스 조각)
+  - 보임 「layout_changes」 (소스 조각)
+  - 보임 「이름 바꿈 2건」 — session_state
+- [ ] 배치 변경이 없으면 상자가 서지 않으니 RawData 다른 편집 건수·곁표 비교는 하지 않는다. — `tests/test_space_unsaved_fast_path.py::test_a_rawdata_only_edit_counts_nothing_it_does_not_show` · 확신 중
+  - 같음 「layout_changes · name_changes」 차례
+- [ ] 이름만 바꾼 편집본(설비명·비가동 일정이 따라감 + 지도): 상자는 이름 바꿈만 말하고, 편집기는 바꾼 이름을 새 호기로 읽지 않는다. — `tests/test_space_unsaved_fast_path.py::test_a_rename_only_buffer_shows_the_same_panel_as_the_full_comparison` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] (an untouched buffer runs no cell comparison) — `tests/test_space_unsaved_fast_path.py::test_an_untouched_buffer_runs_no_cell_comparison` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 다른 편집 없이 지웠다 되살리면 편집본은 지우기 전 차례 그대로라 저장본과 같다 — 그 회차부터 셀 비교를 건너뛴다. 지운 회차는 셀 비교로 넘어간다(배치 변경이 없어 상자는 서지 않는다). — `tests/test_space_unsaved_fast_path.py::test_restoring_the_only_deletion_returns_to_the_fast_path` · 확신 중
+  - 같음 「layout_changes · name_changes」 차례
+  - 같음 화면 값 `equipment_workspace_buffer_generation_v1` = `generation`
+- [ ] 편집 모드에서 세대를 올리지 않고 편집본만 바꿔도 편집기는 다른 층에서 옮겨 온 호기와 새 호기 표지를 받는다 — 빠른 길은 편집본이 저장본과 같을 때만 쓴다. — `tests/test_space_unsaved_fast_path.py::test_the_editor_marks_arrived_and_new_units_from_an_edit_without_a_generation_bump` · 확신 중
+  - 같음 화면 값 `equipment_workspace_buffer_generation_v1` = `generation`
+  - 보임 「unsaved_unit_ids」 (소스 조각)
+- [ ] 남이 새 리비전을 저장한 뒤 이 세션이 공식으로 옮겨 온 첫 회차: 편집본은 새 저장본으로 다시 서고(미저장 편집은 버려짐) 상자는 서지 않는다 — 셀 비교를 모두 돌린 결과와 같다. — `tests/test_space_unsaved_fast_path.py::test_the_first_run_after_someone_elses_save_compares_against_the_new_revision` · 확신 중
+  - 손으로 봄(위 문장으로)
+
+### tests/test_space_viewer_pick.py
+
+- [ ] 일부 모듈만 반입한 Main 설비 — 지분은 범례·배치 대수와 같은 기준일 보유 지분(`설비지분`)이라 반입한 둘이 0.5씩이고 반입 전 둘은 0 이다. 그래서 반입 전 모듈이 겹쳐 숨어도 「겹쳐 숨긴 반입 예정」 은 범례의 반입 전 대수(0)와 어긋나지 않는다. — `tests/test_space_viewer_pick.py::test_a_partly_arrived_group_sends_the_legend_shares` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 끈 동안 옛 브라우저가 보낸 누르기는 콜백이 받아도 그 회차 본문이 푼다 — 다시 켤 때 낡은 호기가 도면의 고르기를 덮지 않게. 옛 epoch 값은 콜백부터 버린다. — `tests/test_space_viewer_pick.py::test_a_press_while_the_shortening_view_is_off_is_not_kept` · 확신 중
+  - 안 보임 화면 값 `space_status_picked_unit`
+- [ ] 옛 아래 21칸 표·「층 전체 보기」 는 없고(도면 위 「호기 정보」 창으로 옮김) 층 CSV 도 창 안 「CSV」 다(2026-11-04 Space 결정 보드 답) — 도면 아래 내려받기 줄이 없고, 창 표 data `sheet.csv` 가 늘 층 전체의 모든 칸이다. 브라우저가 BOM 을 붙여 내려받으므로 BOM 을 붙인 바이트가 옛 내려받기 (`to_csv(index=False).encode("utf-8-sig")`)와 같다. 필요 단축을 끈 층 보기는 누르기를 보내지 않는다. — `tests/test_space_viewer_pick.py::test_the_floor_csv_rides_in_the_unit_window_and_nothing_stays_below_the_drawing` · 확신 중
+  - 보임 「on_pick_change」 (소스 조각) — callbacks
+  - 같음 「space_C1_1F.csv」 — file · csv · sheet
+  - 보임 「X좌표」 — text · csv · sheet
+- [ ] 뷰어 호기마다 설비지분 — 모듈 넷은 0.25, 단독 호기는 1. 요약 줄의 「겹쳐 숨긴 반입 예정 n대」 가 설비 대수다(범례와 같은 기준일 보유 지분). — `tests/test_space_viewer_pick.py::test_the_viewer_sends_unit_shares_for_the_hidden_count` · 확신 중
+  - 손으로 봄(위 문장으로)
+
+### tests/test_widget_generation.py
+
+- [ ] 함정 재현 — 처음 회차에만 적은 닫힌 칸은 한 회차 뒤 열면 빈 칸으로 선다. — `tests/test_widget_generation.py::test_a_field_seeded_once_comes_up_empty_after_another_run` · 확신 중
+  - 같음 「u2 이름」 — text_input
+  - 같음 「」 text_input `revision_name__r1` — text_input
+- [ ] (a seeded closed popover field carries the value after another run) — `tests/test_widget_generation.py::test_a_seeded_closed_popover_field_carries_the_value_after_another_run` · 확신 중
+  - 같음 「u2 이름」 text_input `revision_name__r1` — text_input
+- [ ] (a seeded field follows the server value while untouched) — `tests/test_widget_generation.py::test_a_seeded_field_follows_the_server_value_while_untouched` · 확신 중
+  - 같음 「남이 바꾼 이름」 text_input `revision_name__r1` — text_input
+  - 같음 화면 값 `revision_name__r1__seen` = `남이 바꾼 이름`
+- [ ] (an edited seeded field keeps what was typed) — `tests/test_widget_generation.py::test_an_edited_seeded_field_keeps_what_was_typed` · 확신 중
+  - 같음 「고치는 중」 — value · text_input
+  - 같음 화면 값 `revision_name__r1__seen` = `u2 이름`
+
+## 확신 하 — 파일 단위 언급 · 조각 import 로만 이은 시험(손 보정 거리)
+
+- [ ] 카드를 그리기 전에 멈춘 회차에는 제목 아래 상자가 하나도 없어 CSS 가 제목을 감춘다. — `tests/test_app_navigation.py::test_a_card_only_screen_that_stops_before_its_card_leaves_the_heading_alone` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「VOC 게시판을 읽지 못함」
+- [ ] 카드를 선언하고 공통 줄이 없는 화면(`defer_page_condition_slots(heading=False)`)이 패널 칸을 쓰면 패널만 선다 — 제목은 `app.py` 가 이미 세웠다. 차례는 「제목 → 패널 → 카드」 다. — `tests/test_app_navigation.py::test_a_declared_card_screen_opens_its_deferred_panel_without_a_second_heading` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 실제 `app.py` 배선(E2E #102) — 올라와 있는 「증설안」 r1 에 남이 r2 를 저장했다. — `tests/test_app_navigation.py::test_a_revision_saved_elsewhere_marks_the_header_and_the_scenario_badge` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 「증설안 · r1」 button `sidebar_scenario_field` — label · button
+  - 보임 「 · 저장된 리비전";」 — button
+  - 보임 「증설안 · r1 」 — button
+  - 보임 「 · 최신 r2 있음";」 — button
+  - 보임 「:orange-badge[최신 r2 있음]」 — value · caption · button
+- [ ] VOC 는 공통 조건을 읽지 않지만 글 목록 필터가 자기 조건 카드라 제목은 선다. — `tests/test_app_navigation.py::test_a_screen_with_only_its_own_card_keeps_the_heading` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 통합인증이 꺼진 `app.py`(개발 · 사내 PC · WebIDE · 시험)는 감사 기록기를 한 번도 부르지 않는다 — 세션 시작 · 비우기 · 넣기 모두 0 이고 요소 차례도 그대로다(설계서 AU13). — `tests/test_app_navigation.py::test_an_off_server_never_calls_the_audit_recorder` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 고를 수 있는 범위 밖의 조회기간은 매 회차 범위 끝으로 끼운다(2026-10-11 병합 전 리뷰). — `tests/test_app_navigation.py::test_an_out_of_range_period_is_snapped_back_each_run` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 화면 값 `production_month_range_v2` = `(format_month(MONTH_SELECTION_START), format_month(MONTH_SELECTION_END))`
+- [ ] 팝업을 여는 칸 다섯 모두 다른 팝업 열림 키부터 비운다(AGENTS 2장 — 여는 콜백의 `forget_page_dialogs`). 한 실행에 팝업이 둘 불리면 `StreamlitInvalidLayoutContextError` 로 화면이 멈춘다(2026-10-10 브라우저 실측). 2026-10-11 병합 전 리뷰가 넷 중 하나만 고정돼 있다고 짚었다. — `tests/test_app_navigation.py::test_every_popup_opener_clears_the_other_popup_keys_first` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 강조색으로 칠한 단추(primary·primary 폼 제출)·multiselect 고른 칩의 글자색 스타일을 매 회차 그 회차 테마로 보낸다 — 어두운 테마의 밝은 강조색 위 Streamlit 흰 글자는 1.86:1 이었다(표준 목표 「가용설비 붙여넣기」·표준 대비 재공 현황 조회 조건 칩). 밝은 테마는 흰 글자 그대로다. — `tests/test_app_navigation.py::test_every_run_paints_the_accent_button_text_for_its_theme` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「button[kind="primary"]:not(:disabled)」 (소스 조각) — body · html
+- [ ] 페이지가 `st.stop()` 으로 멈춘 실행은 끝까지 돈 실행이고, 다른 요청이 끊은 실행은 아니다. — `tests/test_app_navigation.py::test_only_a_page_that_stops_itself_counts_as_a_completed_run` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 화면 값 `complete` = `complete`
+- [ ] 같은 숫자 — 값 칸으로 팝업을 열고 닫는 것은 열림 키와 초안만 바꾼다. 활성 리비전· `content_token`·조회기간과 HOME 의 Figure·글이 열기 전과 같다. AppTest 는 여는 콜백이 물러나는 길(앱 전체 재실행)을 탄다 — 프래그먼트 회차는 페이지를 아예 다시 그리지 않는다. — `tests/test_app_navigation.py::test_opening_and_closing_a_condition_dialog_leaves_the_numbers_alone` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 카드는 페이지보다 **먼저** 그린다 — 페이지가 `st.stop()` 해도 남는다. VOC 게시판을 읽지 못하면 VOC 는 오류만 적고 멈춘다. 그 회차에도 카드가 서고, 「조회 조건」 제목을 살리는 상자로 세지 않는다(제목은 CSS 가 감춘다). — `tests/test_app_navigation.py::test_the_app_credits_card_survives_a_screen_that_stops_early` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「VOC 게시판을 읽지 못함」
+  - 안 보임 「st-key-condition_card_」
+- [ ] 부트스트랩이 실패해 `st.stop()` 으로 끝나는 화면에도 머리 띠가 선다. 올라온 시나리오가 없으므로 앱 이름 두 줄이다(위 줄 메인 라벨 · 아래 줄 부제). — `tests/test_app_navigation.py::test_the_bootstrap_error_screen_still_shows_the_app_name_in_the_header` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 수 error = `1` — error
+  - 보임 「content: "…";」 (틀) (소스 조각)
+- [ ] 미저장 판정은 사이드바 시나리오 줄의 「미저장 변경」과 같은 함수다(`has_unsaved_scenario_changes`). — `tests/test_app_navigation.py::test_the_header_marks_unsaved_edits` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「 · 미저장 변경";」
+  - 안 보임 「공식 v1」
+- [ ] 머리 띠 위 줄은 이 세션에 적용 중인 시나리오·리비전과 상태다(2026-10-06 사용자 결정). 빈 저장소는 내장 시드를 공식 v1 로 올린다. 개발 정보는 머리 띠에 없다(사이드바 맨 아래 카드). — `tests/test_app_navigation.py::test_the_header_names_the_scenario_this_session_applied` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「content: "… · r1 … · 공식 v1";」 (틀)
+  - 보임 「content: "… · 적용 26.01–26.12 · 내장 시드 」 (틀)
+  - 안 보임 「demo.contact@example.invalid」 (소스 조각)
+- [ ] HOME 을 무겁게 하지 않는다(2026-10-03 사용자 원칙). 머리 띠는 세션이 든 값만 읽는다 — 그리는 동안 시나리오 저장소 메서드도, DuckDB 연결도 한 번도 부르지 않는다. — `tests/test_app_navigation.py::test_the_header_reads_no_database_on_a_rerun` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 실제 `app.py` 배선 — 입장 화면 요약의 공식버전 확인 → HOME 제목 줄 칩 → 사이드바 불러오기. — `tests/test_app_navigation.py::test_the_home_main_case_chips_follow_the_real_official_check` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 「증설안 · r1」 button `sidebar_scenario_field` — label · button
+  - 같음 「primary」 — button
+  - 같음 「secondary」 — button
+  - 같음 「home_preference_case2_scenario」 — selectbox · button
+- [ ] 규칙 23 — HOME 제목 줄의 주요 Case 칩도 회차마다 DB 를 읽지 않는다. — `tests/test_app_navigation.py::test_the_home_main_case_chips_read_no_database_on_a_rerun` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「load_global_main_cases」 (소스 조각)
+- [ ] HOME 은 탭 없이 한 화면이라(2026-11-02) 주요공정 히트맵 줄·공정 필터 줄·`LOB 표시 조건` 카드·「HOME 설정」 상자가 늘 선다 — 「HOME 설정」 팝업을 연 회차에도 그대로다. — `tests/test_app_navigation.py::test_the_home_panel_rows_and_settings_box_stay_while_the_settings_popup_is_open` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 화면 값 `home_open_dialog` = `settings`
+  - 같음 「sidebar_scenario_field · sidebar_period_field · dashboard_bottleneck_process_dialog_open · home_key_process_field」 차례
+- [ ] 입장 화면은 무거운 부트스트랩보다 **먼저**, 그리고 **매 회차** 그려진다. — `tests/test_app_navigation.py::test_the_intro_overlay_is_drawn_before_the_bootstrap_on_every_run` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 내장 시드(공식버전 하나)에서 요약이 실제로 계산되어 나간다. 값은 회차마다 같다. — `tests/test_app_navigation.py::test_the_intro_summary_sends_every_official_month_once_per_value` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 앞이 같음 「#」 (소스 조각) — color · products · data
+- [ ] 색인 화면은 모듈 상자의 머리이거나(모듈 있음) 그 자리에 홀로(모듈 없음) — 늘 한 번이다. — `tests/test_app_navigation.py::test_the_module_index_page_is_ordered_exactly_once_with_or_without_modules` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 조회기간은 팝업의 「적용」을 눌러야 바뀐다(2026-10-10 — 전에는 고르는 즉시 바뀌었다). — `tests/test_app_navigation.py::test_the_period_changes_only_when_applied_in_its_dialog` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 안 보임 「고를 수 있는 범위」 — value · caption
+  - 같음 화면 값 `production_month_range_v2` = `before`
+  - 같음 화면 값 `production_month_range_v2` = `('2026-02', '2026-04')`
+  - 같음 「:material/check_circle: 적용 · 26.02–26.04」
+  - 같음 「26.02 → 26.04」 button `sidebar_period_field` — label · button
+- [ ] 사이드바 시나리오 줄은 회차마다 저장소를 읽지 않는다 — 팝업을 연 동안에만 읽는다. — `tests/test_app_navigation.py::test_the_scenario_field_reads_no_database_until_its_dialog_opens` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 페이지가 `st.stop()` 해도 Summary GAP 은 페이지 뒤에서 만든다(페이지보다 앞에서는 않는다). — `tests/test_app_navigation.py::test_the_summary_gap_is_warmed_after_a_page_that_stops` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 「summary · page · warm」 차례
+- [ ] Space FAB 전체 배치는 설비 편집본 세대를 올리지 않고 따로 대기한다. 그 대기분만 있어도 테마 단추가 묻게 표지를 단다 — 묻지 않고 새로고침하면 새 세션이 대기분을 잃는다. — `tests/test_app_navigation.py::test_the_theme_marker_counts_a_pending_fab_layout` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 누르면 공정 Capa 상세로 옮기는 HOME 세 월 그림의 둘째 누름 거름은 테마 버튼 iframe 에 한 번 실린다(`components/cell_press_guard.py`). 빠지면 칸 더블클릭의 둘째 누름이 떠나는 HOME 프래그먼트 회차를 청해 옮긴 화면 본문이 빈 채 남는다(2026-10-27 E2E). — `tests/test_app_navigation.py::test_the_toolbar_iframe_carries_the_second_press_guard_for_home_cell_charts` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 칸 선택을 켠 그림(HOME 두 월 그림·공정 Capa 상세 결합 캔버스·가용설비 비교 시트·제약 시뮬레이션 그래프와 계산표) 위에서 시작한 터치가 화면을 스크롤하게 하는 막이는 테마 버튼 iframe 에 한 번 실린다(`components/plotly_touch_scroll.py`). 빠지면 그 그림 위 터치 스크롤이 다시 막힌다. — `tests/test_app_navigation.py::test_the_toolbar_iframe_carries_the_touch_scroll_guard_for_home_cell_charts` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「.st-key-process_detail_summary_months .js-plotly-plot」 (소스 조각)
+  - 보임 「.st-key-equipment_gap_sheet_chart .js-plotly-plot」 (소스 조각)
+  - 보임 「.st-key-constraint_sim_rate_chart .js-plotly-plot」 (소스 조각)
+  - 보임 「.st-key-constraint_sim_sheet_chart .js-plotly-plot」 (소스 조각)
+- [ ] 페이지에서 쓰는 꼴 그대로 — 대역이 받은 값이 세션 칸과 같다. — `tests/test_date_panel.py::test_a_field_draws_in_apptest_through_the_stub` · 확신 하 · 파일 단위 규칙 UI-INP-03
+  - 같음 화면 값 `start` = `date(2026, 1, 1)`
+  - 같음 「2026-03-31」 — end
+- [ ] 한 누름이 FAB 대기분(설비 · Space 저장 — 관리자부터)과 비가동을 함께 쓰려 하면 첫 쓰기 전에 통째로 거절한다 — 반쪽 저장이 없다. — `tests/test_downtime_wall.py::test_an_editor_with_a_pending_fab_layout_saves_nothing` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 사이드바 「설비 데이터 저장」(팝업) — 실무자부터 서지만 비가동 밖 변경은 저장 순간 막는다. — `tests/test_downtime_wall.py::test_the_sidebar_save_of_a_schedule_edit_is_refused_for_an_editor` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 화면: 「설정」 팝업에서 Cut-off 를 저장하면 다음 회차가 그 값을 쓴다 — stat 을 고정해도. — `tests/test_equipment_current_reads.py::test_a_cutoff_saved_on_the_screen_is_what_the_next_run_counts_with` · 확신 하 · 규칙 UI-TXT-08
+  - 보임 「Cut-off 를 적지 않은 공정」 — value · warning
+  - 보임 「Cut-off 를 적지 않은 공정」 — full
+  - 안 보임 「Cut-off 를 적지 않은 공정」 — value · warning
+  - 안 보임 「모두 채워졌습니다」 — value · caption
+  - 보임 「Cut-off」 — value
+  - 보임 「저장했습니다」 — value
+- [ ] 화면: 설비 마스터 탭에서 리비전을 저장하면 다음 회차의 편집본은 **방금 저장한 리비전**에서 선다 — stat 을 고정해도. — `tests/test_equipment_current_reads.py::test_a_master_tab_save_on_the_screen_rebuilds_the_draft_from_the_new_revision` · 확신 하
+  - 같음 화면 값 `equipment_draft_revision_v4` = `repository.load_snapshot(first).token`
+  - 같음 화면 값 `equipment_draft_revision_v4` = `repository.load_snapshot(second).token`
+  - 보임 「고친 것이 없습니다」 — value
+- [ ] 화면: Space `배치 저장`(`save_space_layout` 경로)도 같다 — stat 을 고정해도 저장 뒤 편집본과 편집기가 새 리비전에서 선다. — `tests/test_equipment_current_reads.py::test_a_space_layout_save_rebuilds_the_draft_from_the_new_revision` · 확신 하
+  - 같음 화면 값 `equipment_draft_revision_v4` = `outsider.load_snapshot(second).token`
+- [ ] 두 화면이 그 회차에 설비 DB 를 여는 곳은 주차별 가용대수 읽기 하나다. 위젯 하나에 다시 도는 회차가 그 읽기를 캐시에서 받아야 회차마다 DB 인스턴스를 새로 만들지 않는다. — `tests/test_equipment_current_reads.py::test_a_warm_run_of_the_page_does_not_reopen_the_equipment_database` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 화면: 표준 목표에서 가용설비를 붙여넣거나 입력을 초기화하면 다음 회차가 그 값으로 센다 — stat 을 고정해도(비우기가 빠지면 옛 가용대수로 그린다). — `tests/test_equipment_current_reads.py::test_availability_pasted_or_cleared_on_the_screen_is_what_the_next_run_counts_with` · 확신 하
+  - 같음 화면 값 `captured_first_week_value` = `pytest.approx(before * 2.5)`
+- [ ] (a blocked add keeps the draft and says why) — `tests/test_equipment_master_tab_new_unit.py::test_a_blocked_add_keeps_the_draft_and_says_why` · 확신 하
+  - 같음 「아직 추가할 수 없습니다 — 설비명 칸을 확인합니다」 — text · toast
+  - 같음 「EQ-01」 — values · draft
+- [ ] 설계 Q1 — 가정 설비 시나리오의 「새 호기」 칸으로 있는 묶음에 드는 모듈을 넣으면 공식 배치(공통 대장)에는 좌표 없이 그 묶음의 동·층으로 들어간다(비모듈 새 호기는 자리 없이 — 위 시험). 좌표·크기는 묶음 몫이라 칸에서 잠긴다. — `tests/test_equipment_master_tab_new_unit.py::test_a_module_added_in_an_assumption_session_takes_its_groups_floor_officially` · 확신 하
+  - 보임 「설비 데이터를 저장했습니다」 — value
+- [ ] 설계 Q1 — 가정 설비 시나리오에서 넣은 새 호기의 동·층은 그 시나리오의 배치 차이로만 저장되고 공식 배치(공통 대장)에는 자리 없이 들어간다. — `tests/test_equipment_master_tab_new_unit.py::test_a_new_unit_saved_in_an_assumption_session_has_no_official_place` · 확신 하
+  - 보임 「설비 데이터를 저장했습니다」 — value
+  - 같음 「C2 · 3F」 차례
+- [ ] 두 번 누른 「호기 추가」 의 둘째 op 가 다음 회차에 따로 와도(같은 `draftSeq`, 「새 호기」 칸이 아직 서 있음) 말없이 버린다 — 「아직 추가할 수 없습니다」 토스트도, 넣은 뒤 남긴 초안(공정·동·층)을 옛 초안 전부로 같은 번호에 덮는 것도 없다(다시 열면 「이미 있는 호기」 오류가 서던 길). — `tests/test_equipment_master_tab_new_unit.py::test_a_second_add_in_a_later_run_is_dropped_and_keeps_the_kept_draft` · 확신 하
+  - 앞이 같음 「EQ-09를 표 맨 위에 넣었습니다」
+  - 같음 화면 값 `equipment_new_unit_draft_v1` = `kept`
+  - 같음 「」 — values · draft
+  - 안 보임 「이미 있는」 — errors
+- [ ] (a sent draft is checked by the save rules) — `tests/test_equipment_master_tab_new_unit.py::test_a_sent_draft_is_checked_by_the_save_rules` · 확신 하
+  - 같음 「이미 있는 호기입니다: eq-01(EQ-01)」 — errors
+  - 같음 「eq-01」 — values · draft
+- [ ] (a stale session locks the panel and the loader button) — `tests/test_equipment_master_tab_new_unit.py::test_a_stale_session_locks_the_panel_and_the_loader_button` · 확신 하
+  - 보임 「더 새롭습니다」 — locked
+  - 안 보임 「EQ-09」 — session_state
+- [ ] 옛 판에서 함께 넣기를 끄고 넣어 저장 전 편집에 남은 호기 — 옛 고름 칸 · 옛 꼴 초안 · 옛 꼴 op(`propagate` 칸)가 그대로 있어도 칸이 그려지고 저장되며 늘 넣는다. 이름을 바꾼 뒤에도 같고, 다른 길로 든 새 호기와 섞여도 같다. — `tests/test_equipment_master_tab_new_unit.py::test_a_unit_left_off_by_the_old_choice_still_spreads_and_nothing_breaks` · 확신 하
+  - 보임 「다른 설비 시나리오 1개에 호기 2대」 — value
+  - 안 보임 「「새 호기」 칸에서」 — value
+- [ ] 새 호기 자리(동·층·레이아웃표시)는 배치 편집이다 — 「호기 추가」 도 붙여넣기 새 행·엑셀·CSV 넣기처럼 그때의 역할을 찍는다(설계 6-2). 그래야 넣은 뒤 저장 전에 공식 설비 시나리오가 바뀌면 화면 잠금·저장소 대조가 선다(가정 세션의 자리가 공식 대장으로 새지 않게 — Q1). — `tests/test_equipment_master_tab_new_unit.py::test_adding_a_unit_stamps_the_layout_role_of_the_session` · 확신 하
+  - 안 보임 화면 값 `equipment_layout_role_v1`
+  - 같음 화면 값 `equipment_layout_role_v1` = `overlay`
+  - 같음 화면 값 `equipment_layout_role_v1` = `official`
+- [ ] (adding puts the unit on top opens its detail and keeps process and floor) — `tests/test_equipment_master_tab_new_unit.py::test_adding_puts_the_unit_on_top_opens_its_detail_and_keeps_process_and_floor` · 확신 하
+  - 같음 「EQ-09」 — session_state
+  - 같음 화면 값 `equipment_grid_detail_v1` = `n:EQ-09`
+  - 같음 「n:EQ-09」 — id · unit
+  - 같음 「new」 — tag · unit
+  - 앞이 같음 「EQ-09를 표 맨 위에 넣었습니다」
+- [ ] (an assumption session notes the place and has no spread warning) — `tests/test_equipment_master_tab_new_unit.py::test_an_assumption_session_notes_the_place_and_has_no_spread_warning` · 확신 하 · 규칙 UI-TXT-01
+  - 안 보임 「propagateWarning」 (소스 조각)
+  - 안 보임 「propagateDefault」 (소스 조각)
+  - 보임 「가정 설비 시나리오」
+- [ ] 가정 세션 Space 「배치 저장」 도 새 호기를 다른 설비 시나리오에 같은 일정으로 넣는다(설비 마스터 탭·사이드바 팝업과 같음 — 저장 칸 체크는 없다, 검수표 11/02 equip-13). 호기 목록은 공통 대장 하나라 공식에도 그 호기가 있고 일정도 같아 「일정 없음」 이 아니다. 공식으로 발행한다. 자리는 그 가정 시나리오의 배치에만 있다(Q1). — `tests/test_equipment_master_tab_new_unit.py::test_an_assumption_space_save_spreads_a_new_unit_to_the_official` · 확신 하
+  - 보임 「EQ-09」
+- [ ] 가정 설비 시나리오 세션의 탭 저장 — 「새 호기」 칸에서 넣은 호기는 공식 설비 시나리오에 새 리비전을 만들고 체크 없이 공식 vN 을 내며 결과 알림이 그것을 적는다(저장소 기본값 그대로 — 검수표 11/02 equip-13). — `tests/test_equipment_master_tab_new_unit.py::test_an_assumption_tab_save_publishes_what_it_spreads_to_the_official` · 확신 하
+  - 안 보임 checkbox — checkbox
+  - 보임 「설비 데이터를 저장했습니다」 — value
+  - 보임 「EQ-09」
+  - 보임 「공식 v… 지정」 (틀) — value
+- [ ] 가정 설비 시나리오 세션에서 그 시나리오 일정만 고친 저장은 공식 설비 시나리오에 새 리비전을 만들지 않는다 — 저장해도 공식 발행은 그대로다(옛 체크가 서지 않던 길과 같은 결과, I53). 저장소 판정(`_plan_publish`)이 그렇게 가른다. — `tests/test_equipment_master_tab_new_unit.py::test_an_assumption_tab_save_that_reaches_nothing_official_publishes_nothing` · 확신 하
+  - 보임 「설비 데이터를 저장했습니다」 — value
+  - 안 보임 「공식 v」 — value
+- [ ] (copying by name keeps what was typed and tells a miss) — `tests/test_equipment_master_tab_new_unit.py::test_copying_by_name_keeps_what_was_typed_and_tells_a_miss` · 확신 하
+  - 같음 「「없는」 설비명을 찾지 못했습니다」 — text · toast
+  - 같음 「EQ-30」 — values · draft
+  - 같음 「2026-12-01」 — values · draft
+  - 같음 「Process-A」 — values · draft
+- [ ] 저장 전 새 호기는 지울 목록에 들지 않고 바로 빠진다(2026-11-05 사용자 답) — 알림창 글이 「새 호기 1대 뺌」 이고 「한 단계 되돌리기」 로 돌아온다. — `tests/test_equipment_master_tab_new_unit.py::test_deleting_an_unsaved_unit_from_its_detail_says_it_left_and_undo_brings_it_back` · 확신 하
+  - 같음 「새 호기 1대 뺌」 차례
+  - 안 보임 「n:EQ-09」 — session_state
+- [ ] 「새 호기」 칸에서 넣은 호기는 늘 다른 설비 시나리오에 같은 일정으로 들어가고 결과 알림이 그 대수를 적는다(2026-11-05 사용자 답 — 호기별 체크를 걷었다). — `tests/test_equipment_master_tab_new_unit.py::test_every_new_unit_spreads_when_saved_and_the_result_says_how_many` · 확신 하
+  - 보임 「설비 데이터를 저장했습니다」 — value
+  - 보임 「다른 설비 시나리오 1개에 호기 2대」 — value
+  - 안 보임 「「새 호기」 칸에서」 — value
+- [ ] (make a new unit from the detail copies info and place) — `tests/test_equipment_master_tab_new_unit.py::test_make_a_new_unit_from_the_detail_copies_info_and_place` · 확신 하
+  - 같음 「Process-A」 — values · draft
+  - 같음 「C1 · 1F」 차례 — values · draft
+  - 같음 「」 — values · draft
+  - 앞이 같음 「EQ-01 의 호기 정보·위치를 가져왔습니다」
+- [ ] (making a unit from a vanished detail says so with the right particle) — `tests/test_equipment_master_tab_new_unit.py::test_making_a_unit_from_a_vanished_detail_says_so_with_the_right_particle` · 확신 하
+  - 같음 「그 호기를 찾지 못했습니다」 — text · toast
+- [ ] (the loader offers new and the panel shows the check bar) — `tests/test_equipment_master_tab_new_unit.py::test_the_loader_offers_new_and_the_panel_shows_the_check_bar` · 확신 하
+  - 같음 「new」 — panel
+  - 같음 「N · N · Y」 차례 — values · draft
+- [ ] 검수표 11/02 equip-13 — 저장 구획에 체크 · 경고 · 설명 줄이 없다. 지운 호기 · 함께 넣기 · 발행의 말은 Guide · 결과 알림이고 「리비전 저장」 풍선은 어디로 저장되나 한 줄이다. — `tests/test_equipment_master_tab_new_unit.py::test_the_tab_save_section_has_only_note_saver_and_buttons` · 확신 하
+  - 안 보임 checkbox — checkbox
+  - 안 보임 warning — warning
+  - 안 보임 「공식 가용대수」
+  - 안 보임 「새 리비전으로 저장됩니다」
+  - 안 보임 「「새 호기」 칸에서」
+  - 보임 「공통 칸은 모든 설비 시나리오에」 — help · button
+  - 같음 「저장자(선택)」 text_input `equipment_workspace_save_saved_by` — label · text_input
+- [ ] 낡은 세션의 Space 「배치 저장」 에 FAB 전체 배치 대기분이 있으면 FAB 는 저장하고 설비 쪽만 같은 글로 막는다 — FAB 는 설비 리비전과 무관한 별도 쓰기라 설비 저장의 거부가 막지 않는다(예전 그대로). 낡은 세션 검사를 FAB 쓰기 **앞**으로 올리면 FAB 대기분도 쓰지 않고 멈춰 이 시험이 실패한다 — 그 차례 바꿈은 사용자 확인 전이다(2026-10-26 리뷰). — `tests/test_equipment_save_preflight.py::test_a_stale_space_layout_save_still_writes_the_pending_fab_layout` · 확신 하
+  - 보임 「FAB 전체 배치는 저장했지만」
+  - 같음 「MINE」 차례
+- [ ] (the master tab lists the stale cells and saves nothing) — `tests/test_equipment_save_preflight.py::test_the_master_tab_lists_the_stale_cells_and_saves_nothing` · 확신 하
+  - 보임 「낡은 세션이 되기 전에 고친 일정·시나리오 메모 칸 1개(호기 1대)는 저장되지 않습니다」
+  - 보임 「그 칸을 되돌리면(↶) 공통 칸은 저장됩니다」
+  - 보임 「고쳐야 저장됩니다」
+- [ ] Space 「배치 저장」 — 배치는 빨리 감기로 저장할 수 있는 세션이라 단추가 서지만, 낡기 전에 고친 시나리오 칸이 있으면 쓰기 전에 같은 글로 멈춘다(예전에는 「다른 사용자가 먼저 … 저장해」). — `tests/test_equipment_save_preflight.py::test_the_space_layout_save_refuses_with_the_same_judgement` · 확신 하
+  - 안 보임 「다른 사용자가 먼저」
+  - 같음 「최신 r… 불러오기(변경 버림)」 (틀) — label · button
+  - 같음 화면 값 `equipment_scenario_selection_v1` = `{'scenario_id': setup, 'schedule_revision_id': latest.latest_schedule_revision_id}`
+- [ ] (a deleted saved unit keeps the mark until it comes back) — `tests/test_equipment_unsaved_mark.py::test_a_deleted_saved_unit_keeps_the_mark_until_it_comes_back` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 손으로 봄(위 문장으로)
+- [ ] (a new unit added then deleted leaves no mark and undo brings it back) — `tests/test_equipment_unsaved_mark.py::test_a_new_unit_added_then_deleted_leaves_no_mark_and_undo_brings_it_back` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 손으로 봄(위 문장으로)
+- [ ] 층 대기분은 편집본 표 밖이라 표만 대면 저장본과 같아 보인다 — 저장할 것이 남아 있다. — `tests/test_equipment_unsaved_mark.py::test_a_pending_floor_layout_keeps_the_mark_when_a_new_unit_goes_back_out` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 손으로 봄(위 문장으로)
+- [ ] 거부된 「리비전 저장」 을 곧 한 번 더 누르면 둘째 누름이 다시 도는 회차를 거부를 그리기 전에 끊을 수 있다 — 그 누름의 결과(「고친 것이 없습니다」)가 결과 칸에 담긴다. 비켜 둔 거부는 그 칸이 아닌 곳으로 되돌려 둘째 누름의 회차가 결과와 함께 그리고 한 번 보낸다(사본 앱 두 세션 확인 — 결과 칸으로 되돌리면 곁 글 · 알림창 · Alarm 어디에도 남지 않았다). — `tests/test_equipment_unsaved_mark.py::test_a_refusal_survives_a_second_press_that_cuts_the_head_run_before_it_draws` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 수 error = `1` — value · error
+  - 보임 「저장하지 않았습니다」 — code · full · alert · flash
+  - 같음 「고친 것이 없습니다」 — code · full · alert · flash
+- [ ] (a rename taken back after the buffer clears the mark) — `tests/test_equipment_unsaved_mark.py::test_a_rename_taken_back_after_the_buffer_clears_the_mark` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 같음 화면 값 `marks` = `[False, True, False]`
+- [ ] 버린 편집이 없으면 머리가 이미 맞다 — 남의 저장으로 다시 세운 회차도 한 번만 돈다. — `tests/test_equipment_unsaved_mark.py::test_a_reopen_without_lost_edits_does_not_spend_one_more_run` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 같음 화면 값 `test_head_runs` = `runs + 1`
+  - 같음 화면 값 `test_head_marks` = `([], [])`
+- [ ] 「리비전 저장」 이 남의 공통 저장에 거부된 회차 — 본문이 편집을 버려 머리를 다시 그리려 한 번 더 돈다. 그 회차가 거부 글을 꺼내 보낸 뒤 다시 돌면 곁 글이 사라지므로, 거부 글은 다시 돈 회차가 한 번 그리고 한 번 보낸다. — `tests/test_equipment_unsaved_mark.py::test_a_save_refused_by_another_users_common_save_keeps_its_refusal_after_the_head_run` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 같음 화면 값 `test_head_marks` = `([], [])`
+  - 같음 화면 값 `test_head_runs` = `runs + 2`
+  - 수 error = `1` — value · error
+  - 안 보임 「남은 편집」 — value · error
+  - 끝이 같음 「최신 저장본을 확인한 뒤 다시 고쳐 저장하세요.」 — value · error
+- [ ] 버린 편집이 없으면 머리가 이미 맞다 — 세션을 옮긴 회차도 한 번만 돈다. — `tests/test_equipment_unsaved_mark.py::test_a_session_move_without_an_edit_does_not_spend_one_more_run` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 같음 화면 값 `test_head_runs` = `runs + 1`
+  - 같음 화면 값 `test_head_marks` = `([], [])`
+- [ ] 새 호기만이 아니다 — 고친 칸을 되돌려 저장할 내용이 없어져도 표시가 걷힌다. — `tests/test_equipment_unsaved_mark.py::test_an_edit_taken_back_clears_the_mark` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 손으로 봄(위 문장으로)
+- [ ] 끊긴 사이 낸 고침은 브라우저 출납에만 남아 새 세션에 닿는다. 저장본과 세대가 같아도 세션 표지가 달라 편집본에 들어가지 않고, 그 손실은 재시작 · 세션 만료 알림이 이미 알렸으므로 또 세지 않는다. — `tests/test_equipment_unsaved_mark.py::test_an_outbox_from_the_session_before_changes_nothing_and_says_nothing` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 손으로 봄(위 문장으로)
+- [ ] (another edit keeps the mark when a new unit goes back out) — `tests/test_equipment_unsaved_mark.py::test_another_edit_keeps_the_mark_when_a_new_unit_goes_back_out` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 손으로 봄(위 문장으로)
+- [ ] (another path that puts the saved values back clears the mark) — `tests/test_equipment_unsaved_mark.py::test_another_path_that_puts_the_saved_values_back_clears_the_mark` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 같음 화면 값 `marks` = `[False, True, False]`
+- [ ] 표시만 걷는다 — 편집본 출발점(`base`)이 그대로라 표시가 걷히기 전에 보낸 op 를 버리지 않는다. — `tests/test_equipment_unsaved_mark.py::test_clearing_the_mark_keeps_the_base_so_an_op_already_on_its_way_still_lands` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 보임 「n:EQ-09」 — id · rows
+- [ ] 남의 저장으로 고정한 일정 리비전을 지금 공통 대장과 합칠 수 없게 되면 세션이 그 시나리오 최신으로 옮기며 내 편집을 버린다(`_move_after_incompatible`). 앱 머리는 그 편집을 센 채 그렸다 — 남의 저장이 편집본을 다시 세운 회차처럼 그 회차에 한 번 다시 돌아 칩 · 탭 점을 걷고, 옮겼다는 알림(`SB-14`)은 다시 돈 회차가 같은 id 로 한 번 더 보낸다. 다시 돈 회차는 되풀이되지 않는다. — `tests/test_equipment_unsaved_mark.py::test_the_head_drops_an_edit_a_session_move_threw_away_in_the_same_run` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 같음 화면 값 `test_head_marks` = `([], [])`
+  - 같음 화면 값 `test_head_runs` = `runs + 2`
+  - 보임 「저장하지 않은 설비 편집은 버렸습니다」 — full
+  - 같음 화면 값 `test_head_runs` = `runs + 3`
+- [ ] 남의 저장으로 본문이 편집본을 다시 세우며 내 편집을 버리면, 앱 머리는 이미 그 편집을 센 채 그렸다 — 다음 조작을 기다리지 않고 그 회차에 한 번 다시 돌아 칩 · 탭 점을 걷는다(UI-DAT-11). 버림 알림은 그대로 서고, 다시 돈 회차는 되풀이되지 않는다. — `tests/test_equipment_unsaved_mark.py::test_the_head_drops_an_edit_another_users_save_threw_away_in_the_same_run` · 확신 하 · 규칙 UI-DAT-11
+  - 같음 화면 값 `test_head_marks` = `([], [])`
+  - 같음 화면 값 `test_head_runs` = `runs + 2`
+  - 같음 화면 값 `test_head_runs` = `runs + 3`
+- [ ] 가정 설비 시나리오의 세션 저장본(공통 + 일정 합침)에서도 내용 대조가 맞는다. — `tests/test_equipment_unsaved_mark.py::test_the_same_holds_in_an_assumption_scenario` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 손으로 봄(위 문장으로)
+- [ ] (undoing the add itself also clears the mark) — `tests/test_equipment_unsaved_mark.py::test_undoing_the_add_itself_also_clears_the_mark` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-STA-02
+  - 손으로 봄(위 문장으로)
+- [ ] 목록이 다른 화면에 있는 결과 알림은 `goto` 로 그 화면 · 탭을 싣는다 — 줄의 「그 화면으로」 가 낸 화면 대신 그 탭을 연다(아래는 시나리오 관리에서 낸 경고가 산출 결과의 한 탭을 가리키는 예다). 탭 없는 두 칸 꼴도 받고, 주지 않으면 낸 화면(`note_page`)이다. 세션 칸은 튜플이라 코드를 다시 읽은 서버도 그대로 읽는다. — `tests/test_flash_messages.py::test_a_flash_can_point_its_goto_at_another_screen_and_tab` · 확신 하 · 파일 단위 규칙 UI-NTF-01, UI-PRF-03
+  - 손으로 봄(위 문장으로)
+- [ ] 그 화면에서 고를 대상(`target` — 소요대수에 들지 않은 수요 경고의 리비전)은 표지에 실려 줄이 들고 다니고, 세션에는 그 알림 칸 말고 아무것도 적지 않는다(2026-11-11 다음 배포 물음 보드 F4 뒤 (a)). 갈 곳 없는 대상은 거절하고, 대상이 없던 옛 일곱 칸 튜플 · 꼴이 깨진 대상은 대상 없이 읽는다. — `tests/test_flash_messages.py::test_a_flash_carries_its_goto_target_on_the_row_and_writes_nothing_else` · 확신 하 · 파일 단위 규칙 UI-NTF-01, UI-PRF-03
+  - 같음 화면 값 `written` = `['aimed']`
+  - 보임 「갈 화면」 — refused · session_state
+- [ ] 비우지 않으면 그 뒤 모든 rerun 에 남아 방금 저장한 것인지 알 수 없게 된다. 다음 회차가 같은 id 로 한 번 더 보내는 표지(`again` — 끊긴 회차를 덮는다)는 브라우저가 다시 띄우지 않는다. — `tests/test_flash_messages.py::test_a_flash_is_drawn_once_and_then_gone` · 확신 하 · 파일 단위 규칙 UI-NTF-01, UI-PRF-03
+  - 같음 「저장했습니다.」 차례
+- [ ] 첫 회차가 끊겨도 마지막 화면에 알림이 남는다 — 3회차 경합 시험(`tests/test_voc_page.py` `_race`)의 flash 단위 꼴. — `tests/test_flash_messages.py::test_a_notice_noted_before_a_cut_callback_reaches_the_last_screen` · 확신 하 · 파일 단위 규칙 UI-NTF-01, UI-PRF-03
+  - 같음 화면 값 `deleted` = `1`
+  - 안 보임 화면 값 `demo_flash`
+- [ ] `popup_only` 경고는 버튼 곁에 그리지 않고 알림창 표지로만 보낸다 — 동작은 끝났고 그 자리에 고칠 입력이 없는 경고(사이드바 리비전 저장 뒤 소요대수에 들지 않은 수요 — 2026-11-04 검수 의견 home-18). 단계는 경고 기본(`FL-03` 확인 필요)이다. — `tests/test_flash_messages.py::test_a_popup_only_warning_goes_to_the_alert_popup_and_not_beside_the_button` · 확신 하 · 파일 단위 규칙 UI-NTF-01, UI-PRF-03
+  - 안 보임 warning — warning
+- [ ] 칸마다 코드를 따로 두면 등록부의 사건 코드여야 한다 — 상태 코드 · 없는 코드는 담지 않는다. — `tests/test_flash_messages.py::test_a_queued_alert_code_must_be_a_registered_event_code` · 확신 하 · 파일 단위 규칙 UI-NTF-01, UI-PRF-03
+  - 같음 「TAB-01」 — code
+  - 같음 「action」 — level
+- [ ] (a queued flash survives the rerun) — `tests/test_flash_messages.py::test_a_queued_flash_survives_the_rerun` · 확신 하 · 파일 단위 규칙 UI-NTF-01, UI-PRF-03
+  - 같음 「저장했습니다.」 차례
+- [ ] 아주 빠른 둘째 누름은 옛 화면의 단추에 닿는데 그 회차에는 단추가 잠겨 Streamlit 이 누름을 버린다 — 그 회차가 앞 회차가 꺼내 그린 알림을 지웠다(2026-10-26 E2E). 쓰기 직후 적어 둔 알림은 창(`TRAILING_PRESS_SECONDS`) 안이면 `render_flash` 가 다시 그린다. AppTest 는 누른 화면의 위젯 값을 붙잡아 한 번 더 보낸다(창은 시험이 정한다). — `tests/test_flash_messages.py::test_a_quick_second_press_on_a_locked_button_keeps_the_notice` · 확신 하 · 파일 단위 규칙 UI-NTF-01, UI-PRF-03
+  - 같음 「지웠습니다.」 차례
+  - 같음 화면 값 `deleted` = `1`
+- [ ] D3 (가) — 성공 · 안내는 알림창 하나로 낸다. 버튼 곁 칸에는 그리지 않는다(같은 글이 두 번 보이지 않게). 표지는 종류별 기본 코드 · 화면 · 담은 칸 이름을 싣는다. — `tests/test_flash_messages.py::test_a_success_is_sent_to_the_alert_popup_and_not_drawn_beside_the_button` · 확신 하 · 규칙 UI-NTF-03
+  - 안 보임 success — success
+  - 같음 「event」 — kind · alert
+  - 같음 「info」 — level · alert
+  - 같음 「success」 — flash · alert
+  - 같음 「demo_flash」 — origin · alert
+- [ ] 이 검사가 깨지면 Streamlit 이 동작을 바꾼 것이다 — 그때는 우회가 필요 없어진다. — `tests/test_flash_messages.py::test_a_success_message_before_rerun_never_reaches_the_screen` · 확신 하 · 파일 단위 규칙 UI-NTF-01, UI-PRF-03
+  - 손으로 봄(위 문장으로)
+- [ ] (an unknown kind is refused) — `tests/test_flash_messages.py::test_an_unknown_kind_is_refused` · 확신 하 · 파일 단위 규칙 UI-NTF-01, UI-PRF-03
+  - 보임 「알 수 없는 알림 종류」 — exception
+- [ ] 경고 · 오류는 그 요소로 버튼 곁에 그리고(D3 — 오류 · 거부만), 넷 모두 알림창 표지에 종류별 기본 코드 · 단계로 싣는다. 아이콘 없는 성공은 글만 담는다 — 그 칸을 글로 읽는 도우미가 있다. — `tests/test_flash_messages.py::test_each_kind_is_drawn_with_its_icon_and_a_plain_success_keeps_the_text_shape` · 확신 하 · 파일 단위 규칙 UI-NTF-01, UI-PRF-03
+  - 안 보임 success — success
+  - 안 보임 info — info
+  - 같음 「warning 알림」 차례 — value · warning
+  - 같음 「:material/info:」 차례 — warning
+  - 같음 「error 알림」 차례 — value · error
+  - 같음 화면 값 `plain_shape` = `글만 담은 성공`
+- [ ] 칸이 서지 않는 자리(닫힌 팝업의 호스트)의 알림은 표지로만 나가고 비워진다. 경고도 곁에 그리지 않고, 칸을 세우지 않으며, 알릴 것이 없어도 이벤트 칸은 빈 스타일 한 자리다. — `tests/test_flash_messages.py::test_emit_flash_sends_to_the_alert_popup_without_a_slot_in_one_event_slot` · 확신 하 · 파일 단위 규칙 UI-NTF-01, UI-PRF-03
+  - 같음 「거절됐습니다」 차례 — full · alert
+  - 안 보임 warning — warning
+  - 안 보임 화면 값 `demo_flash`
+- [ ] 알림이 있든 없든 칸 하나가 선다 — 뒤 형제의 자리가 알림 유무로 밀리지 않는다. — `tests/test_flash_messages.py::test_render_flash_stands_one_slot_with_or_without_a_message` · 확신 하 · 규칙 UI-TXT-08
+  - 안 보임 warning — warning
+  - 안 보임 info — info
+  - 같음 「다시 넣으세요.」 차례 — value · warning
+  - 같음 「:material/warning:」 — warning
+  - 같음 「다시 넣으세요. · 바뀐 것이 없습니다.」 차례
+- [ ] 표지는 부를 때마다 이벤트 칸에 정확히 한 자리다 — 알림이 없으면 빈 스타일. 프래그먼트 · 팝업 본문의 이벤트 칸 자리 수가 갈래와 상관없이 같아야 한다(AGENTS 9장). — `tests/test_flash_messages.py::test_render_flash_writes_exactly_one_event_slot_with_or_without_alerts` · 확신 하 · 파일 단위 규칙 UI-NTF-01, UI-PRF-03
+  - 같음 「<style></style>」 차례 — body · html
+  - 앞이 같음 「<style data-capa-alerts=」 (소스 조각) — body · html
+- [ ] 돌려받은 칸에 쓴 실패 문구는 알림과 같은 자리에 선다 — 성공과 실패가 한 자리에서 답한다. — `tests/test_flash_messages.py::test_the_returned_slot_takes_the_failure_of_the_same_action` · 확신 하 · 파일 단위 규칙 UI-NTF-01, UI-PRF-03
+  - 같음 「같은 자리에 쓴 실패 문구」 차례 — value · error
+- [ ] 설비 시나리오 「공식으로 지정」 — 관리자로 그린 화면(단추가 선 옛 화면)에서 실무자로 내려 누르면 쓰는 순간의 벽이 막는다. 본문 누름이라 받는 자리는 화면 감싸기(`run_core_page`)다 — 오류 카드 없이 거절 알림 한 번, 공식 번호 그대로. — `tests/test_grade_ui_equip.py::test_a_publish_pressed_on_a_screen_drawn_before_losing_the_grade_is_refused_once` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
+  - 안 보임 error — error
+- [ ] (an equipment alarm table keeps its rows but drops csv below the manager) — `tests/test_grade_ui_equip.py::test_an_equipment_alarm_table_keeps_its_rows_but_drops_csv_below_the_manager` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (off the signed in operational server the equipment screens stay as they are) — `tests/test_grade_ui_equip.py::test_off_the_signed_in_operational_server_the_equipment_screens_stay_as_they_are` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
+  - 안 보임 「grade」 (소스 조각) — locks · rows
+- [ ] (space editing and floor use stand from the manager) — `tests/test_grade_ui_equip.py::test_space_editing_and_floor_use_stand_from_the_manager` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] FAB 자리의 「공식으로 바꾸기」 는 세션을 옮기는 일이라 등급과 상관없이 가정 설비 시나리오에서만 선다 — 이미 공식을 보는 열람 · 실무자에게 서지 않는다(E2E — 편집 권한이 등급으로 꺼진 것을 가정으로 읽었다). — `tests/test_grade_ui_equip.py::test_switching_to_official_stands_only_on_an_assumption_for_every_grade` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (the cutoff save and csv stand from the manager) — `tests/test_grade_ui_equip.py::test_the_cutoff_save_and_csv_stand_from_the_manager` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (the data menu items follow the grade) — `tests/test_grade_ui_equip.py::test_the_data_menu_items_follow_the_grade` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
+  - 안 보임 「엑셀·CSV」
+  - 보임 「엑셀·CSV」
+  - 보임 「비가동 일정」 — download_button
+- [ ] (the equipment scenario buttons follow the grade) — `tests/test_grade_ui_equip.py::test_the_equipment_scenario_buttons_follow_the_grade` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
+  - 보임 「이 리비전 불러오기」
+- [ ] (the gap sheet download menu stands from the manager) — `tests/test_grade_ui_equip.py::test_the_gap_sheet_download_menu_stands_from_the_manager` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (the manual downtime save stands from the editor) — `tests/test_grade_ui_equip.py::test_the_manual_downtime_save_stands_from_the_editor` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (the master grid is locked below the save grade) — `tests/test_grade_ui_equip.py::test_the_master_grid_is_locked_below_the_save_grade` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (the save section and small editors follow the grade) — `tests/test_grade_ui_equip.py::test_the_save_section_and_small_editors_follow_the_grade` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
+  - 안 보임 「선택」 — columns
+- [ ] (the sidebar save mode stands from the editor) — `tests/test_grade_ui_equip.py::test_the_sidebar_save_mode_stands_from_the_editor` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (the unit sheet csv stands from the manager) — `tests/test_grade_ui_equip.py::test_the_unit_sheet_csv_stands_from_the_manager` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 적어 둔 답변이 있으면 다른 화면에서도 VOC 탭에 점이 서고 테마 단추 · 떠나기 확인 표지가 선다 — 새로고침 · 테마 전환이 확인 없이 지우지 않는다(아침 보드 X1). — `tests/test_page_tabs.py::test_a_kept_voc_reply_marks_the_voc_tab_and_the_theme_button` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 「VOC — 적어 둔 답변 1건」 — title
+- [ ] (a module page becomes a tab without server paths) — `tests/test_page_tabs.py::test_a_module_page_becomes_a_tab_without_server_paths` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 「데모 화면 · extension · mod-demo_ok-main」 차례 — label · icon · href
+  - 같음 「구현 중」 — wip
+  - 같음 「데모 화면」 — pages
+- [ ] (a queued tab switches the page) — `tests/test_page_tabs.py::test_a_queued_tab_switches_the_page` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 「Capa LOB Summary」 차례 — value · title
+  - 안 보임 화면 값 `page_tabs_queued_switch`
+- [ ] HOME 계산 중에 누른 탭은 서버가 곧바로 세운 새 회차(`runner.fastReruns`)의 맨 앞 (`st.navigation()` 바로 뒤)에서 옮긴다 — 그 회차는 HOME 본문(`get_home_simulation`)을 부르지 않는다(사내 리뷰 202610271800 발견 3). 콜백이 적은 대기 칸을 그 회차에 적어 재현한다. — `tests/test_page_tabs.py::test_a_tab_pressed_while_home_computes_moves_before_home_computes_again` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 「home」 차례
+- [ ] 다른 탭을 닫아도 지금 화면은 그대로이고, 닫은 화면을 다시 열면 보던 조건이 이어진다. — `tests/test_page_tabs.py::test_closing_a_background_tab_keeps_the_page_and_its_conditions` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 「STEP별」 segmented_control `unit_capacity_view_mode` — value · segmented_control
+- [ ] (closing the active tab moves to its right neighbour) — `tests/test_page_tabs.py::test_closing_the_active_tab_moves_to_its_right_neighbour` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 산출 결과 「표시 방식」은 같은 카드의 「집계 수준」처럼 다른 탭에 갔다 와도 남는다. — `tests/test_page_tabs.py::test_conditions_survive_a_tab_round_trip` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 「app_pages/calculation_result.py」 — active
+  - 같음 「STEP별」 segmented_control `unit_capacity_view_mode` — value · segmented_control
+  - 같음 「양산」 selectbox `unit_capacity_detail_level` — value · selectbox
+- [ ] 끌어서 차례 바꾸기(2026-11-02 사용자 요청) — 고정하지 않은 탭을 옮긴 그림(`order`)이 오면 다음 회차의 data 가 그 차례와 받은 번호(`seq`)를 싣고, 지금 화면은 그대로다. 고정 탭(HOME)은 그림이 어디에 두든 고정 묶음에 남는다. — `tests/test_page_tabs.py::test_moving_a_tab_through_the_app_keeps_the_new_order_and_the_page` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] (opening two pages lists both with home pinned first) — `tests/test_page_tabs.py::test_opening_two_pages_lists_both_with_home_pinned_first` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 「load_conversion」 — href
+  - 같음 「」 — href
+  - 같음 「page_tabs_strip」 — key
+  - 같음 「HOME」 — pages
+  - 같음 「생산 계획」 — load_conversion · pages
+- [ ] 테마 단추의 「저장 안 함」 확인도 탭 점과 같은 판정이다 — 전에 빠져 있던 두 초안이 든다. — `tests/test_page_tabs.py::test_past_data_and_scenario_table_drafts_mark_their_tabs_and_the_theme_button` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 고정한 탭은 왼쪽으로 가고 × 가 없다. HOME 도 고정을 풀면 닫힌다. 다른 화면으로 옮겨도 고정은 남고, 닫은 HOME 을 사이드바로 다시 열면 끝에 고정 없이 붙는다. — `tests/test_page_tabs.py::test_pinning_and_unpinning_through_the_app_keep_pinned_tabs_left` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 진짜 프래그먼트 회차로 본다 — HOME 이 끝까지 돈 뒤 다른 탭을 고정하면 콜백만 도는 회차와 빈 프래그먼트 회차만 돌고 HOME 본문은 다시 오지 않는다(바탕 3aad85d 는 앱 전체 회차 — 사본에서 델타 259개·HOME 진행 막대 12/12). 고정은 세션 목록에 들어 다음 앱 전체 회차의 data 가 싣는다. — `tests/test_page_tabs.py::test_pinning_on_a_finished_home_reruns_only_the_empty_fragment` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 화면 값 `page_tabs_pinned` = `(H, A)`
+  - 같음 화면 값 `page_tabs_open` = `(H, B, A)`
+  - 같음 화면 값 `page_tabs_order_seq` = `1`
+  - 같음 화면 값 `page_tabs_epoch` = `epoch`
+- [ ] (reentering an open tab marks reentry but a new page does not) — `tests/test_page_tabs.py::test_reentering_an_open_tab_marks_reentry_but_a_new_page_does_not` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 화면 값 `page_tabs_reentry` = `None`
+  - 같음 화면 값 `page_tabs_reentry` = `H`
+  - 같음 화면 값 `page_tabs_reentry` = `A`
+- [ ] (the scenario management tab is remembered across a tab round trip) — `tests/test_page_tabs.py::test_the_scenario_management_tab_is_remembered_across_a_tab_round_trip` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 탭 줄은 세션·선언만 읽는다 — 그리는 동안 저장소·연결 호출이 0 이다. — `tests/test_page_tabs.py::test_the_tab_strip_reads_no_database_on_a_rerun` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 팝업은 지금 페이지가 적은 선택지만 쓴다 — 다른 페이지의 선택지로 판을 세우지 않는다. — `tests/test_process_field.py::test_a_dialog_on_another_page_has_nothing_to_pick` · 확신 하 · 파일 단위 규칙 UI-LAY-02
+  - 보임 「고를 공정 없음」 — value · caption
+- [ ] 같은 전체 회차에 두 번 불러도 값 칸은 하나다(같은 key 의 위젯이 둘이면 멈춘다). — `tests/test_process_field.py::test_the_field_is_drawn_once_per_run` · 확신 하 · 파일 단위 규칙 UI-LAY-02
+  - 손으로 봄(위 문장으로)
+- [ ] (the picker remembers this screens options and visible texts) — `tests/test_process_field.py::test_the_picker_remembers_this_screens_options_and_visible_texts` · 확신 하 · 파일 단위 규칙 UI-LAY-02
+  - 같음 「산출 결과」 — session_state
+  - 같음 「WF · Mold · Underfill」 차례 — options · session_state
+  - 같음 「Mold (WF) · Mold · Underfill」 차례 — session_state
+- [ ] (without a shared value the field reads all and nothing is marked) — `tests/test_process_field.py::test_without_a_shared_value_the_field_reads_all_and_nothing_is_marked` · 확신 하 · 파일 단위 규칙 UI-LAY-02
+  - 같음 「전체 3공정」 — label
+  - 같음 화면 값 `test_chosen` = `[]`
+  - 같음 「공정」 차례
+- [ ] (column filter shows labels but keeps original selection values) — `tests/test_process_label_boundaries.py::test_column_filter_shows_labels_but_keeps_original_selection_values` · 확신 하 · 파일 단위 규칙 UI-DAT-10
+  - 같음 「절단 · MOLD」 차례 — options · multiselect
+  - 같음 화면 값 `probe_공정` = `['SAW']`
+  - 같음 「SAW」 — value · text
+- [ ] 확인 창 글이 브라우저에 닿기 전에 누른 블록(`discard` 없음)은 초안을 두고 층을 열지 않으며 층 목록 알림 칸에 한 줄 알린다 — 말없이 버리지 않는다. 확인 창에 「확인」 을 받은 누름 (`discard`)은 초안을 버리고 연다. — `tests/test_space_floor_state_page.py::test_a_block_press_that_was_not_asked_keeps_the_draft_and_says_so` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 보임 「저장하지 않은 층 사용 편집이 있어」 — value · warning
+  - 보임 「C2 1F」 — value · warning
+  - 안 보임 화면 값 `space_status_selected_floor`
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 2F': 'UNUSED'}`
+  - 같음 화면 값 `space_status_selected_floor` = `1F`
+  - 안 보임 화면 값 `space_floor_state_draft_v1`
+  - 안 보임 화면 값 `space_floor_state_base_v1`
+- [ ] (a building head turns its six floors off at once) — `tests/test_space_floor_state_page.py::test_a_building_head_turns_its_six_floors_off_at_once` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 세대를 올리지 않는 칸 편집 뒤에도 동 머리가 맞는다 — 회차마다 세션에 적는다(검토 고침 10). — `tests/test_space_floor_state_page.py::test_a_cell_edit_turns_the_building_head_to_mixed_on_the_next_run` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 「ACTIVE」 — value · segmented_control
+  - 같음 「C2」 — label · segmented_control
+  - 같음 「C2 · 사용 5/6」 — label · segmented_control
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 3F': 'NOT_LINE'}`
+- [ ] 남이 C1 을 「생산라인 아님」 으로 저장하고, 옛 화면에서 C1 동 머리를 「사용 안 함」 으로 바꾼 저장 누름이 빠르게 두 번 간다(2026-10-26 E2E 5회차). 남이 「저장」 전에 저장했으면 끄기 확인을 건너뛰고 「저장」 누름이 곧장 거부되고(I73), 확인을 띄운 뒤에 저장했으면 「끄고 저장」 누름이 거부된다. 둘째 누름은 옛 화면의 위젯 값을 그대로 보낸다 — 동 머리 값(내 옛 변경)이 거부 회차가 올린 새 세대로 다시 얹히고, 거부 알림은 둘째 회차가 다시 그리며 사라져, 다음 저장이 남의 저장을 말없이 덮었다. 거부는 남고 초안은 최신 그대로다. — `tests/test_space_floor_state_page.py::test_a_fast_second_press_after_another_save_keeps_the_refusal_and_the_latest_draft` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 「호기 남은 층 C1 1F · 공식 배치 호기 3대」 차례
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{f'C1 {floor}': 'NOT_LINE' for (_, floor) in _C1}`
+  - 보임 「바뀐 층 0개」 — value · caption
+  - 보임 「바뀐 층이 없습니다」 — value
+- [ ] 손으로 넣은 빈 사유 비활성 행(앱으로는 못 만든다)은 도면·목록·편집표가 같은 「사용 안 함」 이고, 편집을 켠 것만으로 바뀐 층이 생기지 않는다 — 편집표가 그 층을 「사용」 으로 그리고 「바뀐 층 1개」 로 세던 것(2026-10-27 표적 E2E). 그대로 저장해도 그 층은 사용으로 돌아가지 않는다. — `tests/test_space_floor_state_page.py::test_a_hand_written_blank_reason_floor_stays_inactive_in_the_editor` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 「사용 안 함」 — inactive · scope
+  - 같음 「사용 안 함」
+  - 보임 「바뀐 층 0개」 — value · caption
+  - 보임 「바뀐 층이 없습니다」 — value
+- [ ] 빠른 두 번 누름 — 그린 회차의 세대가 지금과 다르면 쓰지도 알리지도 않는다. — `tests/test_space_floor_state_page.py::test_a_press_drawn_in_an_older_generation_does_nothing` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 브라우저 칸은 UTF-16 20단위에서 끊지만(붙여넣기도) 저장 입구가 한 번 더 본다 — 거절은 알림 칸이고 쓰지 않으며 편집은 남는다. — `tests/test_space_floor_state_page.py::test_a_reason_that_cannot_be_stored_is_refused_on_save` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 3F': typed}`
+- [ ] 사유는 마크다운으로 읽지 않는다 — 배너·성공 알림은 `literal_markdown` 으로 막고, 표·도면 블록 (JS 가 textContent 로 싣는다)에는 적은 글 그대로다. — `tests/test_space_floor_state_page.py::test_a_reason_with_markdown_characters_is_drawn_as_written` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 보임 「비활성 1개(… 1)」 (틀) — value
+  - 안 보임 「A~B~C *굵* [x](y)$1$」 — value
+  - 같음 「A~B~C *굵* [x](y)$1$」 차례
+  - 같음 「A~B~C *굵* [x](y)$1$」 — inactive · scope
+  - 같음 「:material/block: **비활성 층** · …」 (틀)
+  - 안 보임 「A~B~C *굵* [x](y)$1$」
+- [ ] 거절된 글은 편집표를 새로 세운 뒤에도 칸에 그대로다 — 도면·배너처럼 줄바꿈을 빈칸으로 그리면 보이는 글로는 무엇을 고칠지 알 수 없다(2026-10-26 리뷰). 칸을 다시 적으면 저장된다. — `tests/test_space_floor_state_page.py::test_a_refused_reason_stays_visible_in_its_cell_after_the_editor_is_rebuilt` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 보임 「C1 5F 사유에 줄바꿈·탭 같은 제어 문자는」 — value · error
+  - 보임 「그 칸을 지우고 다시 적으세요」 — value · error
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C1 5F': '가나\n다라'}`
+  - 같음 「가나
+다라」 (소스 조각)
+- [ ] (a row of the inactive table opens that floor with a banner) — `tests/test_space_floor_state_page.py::test_a_row_of_the_inactive_table_opens_that_floor_with_a_banner` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_status_selected_building` = `C1`
+  - 같음 화면 값 `space_status_selected_floor` = `1F`
+  - 같음 「C1-1F」 차례 — floor
+  - 같음 「:material/block: **비활성 층** · 사용 안 함」 차례
+  - 같음 「C1 1F」 — value · selectbox
+  - 보임 「C1 1F」 — options · selectbox
+  - 안 보임 「C2 1F」 — options · selectbox
+- [ ] (a save after someone else saved is refused and the draft is rebuilt) — `tests/test_space_floor_state_page.py::test_a_save_after_someone_else_saved_is_refused_and_the_draft_is_rebuilt` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 보임 「다른 사용자가 먼저 층 사용 설정을 저장해」 — value · warning
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C4 6F': 'NOT_LINE'}`
+- [ ] 성공은 알림창으로만 가 칸에 서지 않는다 — 저장 뒤 표가 틈만큼 밀렸다 돌아오지 않는다. — `tests/test_space_floor_state_page.py::test_a_save_success_adds_no_gap_to_the_view_notices` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 보임 「층 사용 설정을 저장했습니다」 — value
+- [ ] 적기 → 저장 → 다시 열기. 앞뒤 공백만 떼고 목록 표·도면 블록·편집표가 적은 글 그대로다. — `tests/test_space_floor_state_page.py::test_a_typed_reason_is_saved_and_shown_as_written_after_reloading` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 3F': '설비 반입 대기'}`
+  - 같음 「C2 · 사용 5/6」 segmented_control `space_floor_state_bulk_C2` — label · segmented_control
+  - 보임 「비활성 1개(설비 반입 대기 1)」 — value
+  - 같음 「설비 반입 대기」 — inactive · scope
+  - 같음 「설비 반입 대기」
+  - 보임 「바뀐 층이 없습니다」 — value
+- [ ] 머리 칸이 `gap=None` 이라 보기 모드 알림 칸의 경고가 머리 줄에 틈 없이 붙었다 — 남의 저장에 거부된 직후 스위치를 끈 회차다. 경고가 서는 회차에만 칸이 틈을 든다. — `tests/test_space_floor_state_page.py::test_a_warning_in_the_view_notices_stands_off_the_head_row` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 브라우저 글 칸의 `max_chars` 는 UTF-16 단위로 자른다 — 「가」×19 + 이모지(2단위)는 이모지 반쪽(짝 없는 서로게이트)으로 온다. 그 반쪽은 Arrow·DuckDB 가 UTF-8 로 싣지 못해 편집표가 깨지고 저장은 DB 를 무효로 만든다 — 접을 때 떼고, 반쪽이 남은 칸은 새로 세운다(2026-10-26 리뷰). — `tests/test_space_floor_state_page.py::test_an_emoji_cut_in_half_at_the_twenty_unit_limit_is_dropped` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 3F': '가' * 19}`
+- [ ] 끄기·켜기·사용 층의 사유 고르기는 편집표를 새 위젯으로 세우지 않는다 — 보던 스크롤·초점이 남는다(리뷰 결함 1). 위젯 id 가 바뀌면 `BrowserTables` 가 든 편집도 사라진다(브라우저와 같다). — `tests/test_space_floor_state_page.py::test_cell_edits_keep_the_same_editor_widget_so_the_view_stays_put` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C5 6F': 'UNUSED'}`
+  - 같음 「사용 안 함」 — value · dataframe · columns
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 3F': '생산라인 아님(사무·창고 등)', 'C5 6F': 'UNUSED'}`
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 3F': '생산라인 아님(사무·창고 등)'}`
+  - 보임 「바뀐 층 1개」 — value · caption
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 3F': 'UNUSED'}`
+- [ ] (changing only the reason does not ask) — `tests/test_space_floor_state_page.py::test_changing_only_the_reason_does_not_ask` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (every floor is in use by default) — `tests/test_space_floor_state_page.py::test_every_floor_is_in_use_by_default` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 「동 · 층 · 사용」 차례 — columns
+- [ ] 펼침 머리 「비활성 층 n개」 곁에 같은 이름의 표지를 또 세우지 않고, 표지의 몫이던 풍선 글은 「층 목록」 풍선 뒤에 잇는다(설계 규칙 UI-TXT-07). — `tests/test_space_floor_state_page.py::test_inactive_floors_stand_one_head_and_their_words_sit_in_the_list_balloon` · 확신 하 · 규칙 UI-TXT-07
+  - 같음 「비활성 층 1개」 차례 — label · expander
+  - 보임 「행을 고르면 그 층이 열립니다」 — help · caption · main · value
+  - 보임 「회색 빗금으로 흐리고 눌러도 열리지 않습니다」 — help · caption · main · value
+- [ ] 옛 코드 `UNUSED`·`NOT_LINE` 는 지금 글 그대로 보이고, 그 글을 그대로 적으면 그 코드다. — `tests/test_space_floor_state_page.py::test_legacy_codes_keep_their_labels_and_retyping_a_label_changes_nothing` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 「사용 안 함 · 생산라인 아님」 차례
+  - 같음 「사용 안 함」
+  - 같음 「생산라인 아님」
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C1 2F': 'UNUSED', 'C4 1F': 'NOT_LINE'}`
+  - 보임 「바뀐 층 0개」 — value · caption
+  - 보임 「바뀐 층이 없습니다」 — value
+- [ ] 한 메시지에 같은 줄의 사유 · 사용 두 칸이 함께 오면(사유 칸을 친 채 그 줄 사용 칸을 고르고 Space) 편집표 `on_change` 가 접은 값을 본문이 다시 접어 뒤집지 않는다 — 칸 편집은 그 위젯이 그린 초안 위에 한 번 접힌다. — `tests/test_space_floor_state_page.py::test_one_message_with_a_reason_and_the_use_cell_is_folded_once` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `expected`
+  - 보임 「바뀐 층 1개」 — value · caption
+- [ ] 담아 둔 알림도 칸에 서는 경고 · 오류만 틈을 든다 — 안내는 알림창으로만 간다. — `tests/test_space_floor_state_page.py::test_only_what_stands_in_the_view_notices_adds_the_gap` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 층을 여는 콜백이 초안과 토글을 함께 버린다 — 페이지보다 먼저 도는 `app.py` 의 탭 점·떠나기 확인·테마 단추 확인이 층을 연 그 회차에 벌써 내려가야 한다(이미 버린 초안을 묻지 않는다). — `tests/test_space_floor_state_page.py::test_opening_a_floor_drops_the_draft_on_that_run_so_the_marker_is_down` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `marker_before_page` = `True`
+  - 같음 화면 값 `space_status_selected_floor` = `1F`
+  - 같음 화면 값 `marker_before_page` = `False`
+  - 안 보임 화면 값 `space_floor_state_draft_v1`
+  - 안 보임 화면 값 `space_floor_state_base_v1`
+- [ ] 토글은 FAB 화면을 그리지 않는 회차에 위젯 상태가 버려진다 — 돌아오면 꺼져 있고 초안도 없다 (테마 전환 표지가 거짓 「저장 안 함」 을 말하지 않는다). 바로 가기는 「변경을 버리고 열기」 체크 뒤다(2026-11-19). — `tests/test_space_floor_state_page.py::test_opening_a_floor_while_editing_drops_the_draft` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 2F': 'UNUSED'}`
+  - 안 보임 화면 값 `space_floor_state_draft_v1`
+  - 안 보임 화면 값 `space_floor_state_base_v1`
+- [ ] (revert brings back the saved states) — `tests/test_space_floor_state_page.py::test_revert_brings_back_the_saved_states` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C3 2F': 'UNUSED'}`
+- [ ] (saving without changes says so and writes nothing) — `tests/test_space_floor_state_page.py::test_saving_without_changes_says_so_and_writes_nothing` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 보임 「바뀐 층이 없습니다」 — value
+- [ ] (the active table still opens its floor) — `tests/test_space_floor_state_page.py::test_the_active_table_still_opens_its_floor` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (the address of an inactive floor opens it with the banner) — `tests/test_space_floor_state_page.py::test_the_address_of_an_inactive_floor_opens_it_with_the_banner` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_status_selected_floor` = `3F`
+  - 같음 「:material/block: **비활성 층** · 사용 안 함」 차례
+  - 같음 「C1 3F」 — value · selectbox
+  - 보임 「C1 3F」 — options · selectbox
+  - 안 보임 「C2 1F」 — options · selectbox
+- [ ] (the fab summary tells how many units sit on inactive floors) — `tests/test_space_floor_state_page.py::test_the_fab_summary_tells_how_many_units_sit_on_inactive_floors` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 끝이 같음 「 · 비활성 층 3대」 — summary · scope
+  - 같음 「사용 안 함」 — inactive · scope
+- [ ] 층 상세 아래 호기 표와 그 머리 줄 「층 전체 보기」 는 도면 위 「호기 정보」 창으로 옮겼다 (2026-11-03 사용자 요청) — 표 도구 막대가 가로챌 머리 줄 단추도, 본문 표도 없다. — `tests/test_space_floor_state_page.py::test_the_floor_detail_has_no_table_below_the_drawing` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_status_selected_floor` = `1F`
+  - 안 보임 dataframe — dataframe
+- [ ] 표에서 머리 줄 오른쪽 끝 `사용 편집` 으로 옮긴 누름을 표 도구 막대가 가로챘다(2026-10-26 E2E). 그 띄움은 남기되 빈 알림 칸은 표 앞에 틈을 더하지 않는다 — 머리 칸이 `gap=None` 이고 위 구획과는 구획 사이만큼 떨어져 제목이 표의 머리로 읽힌다(설계 규칙 UI-CON-05). — `tests/test_space_floor_state_page.py::test_the_floor_list_table_keeps_its_toolbar_off_the_edit_switch` · 확신 하 · 규칙 UI-CON-05
+  - 손으로 봄(위 문장으로)
+- [ ] 층 사용 편집 초안이 있는 동안 사이드바 `층 바로 가기` 는 팝오버 안 「변경을 버리고 열기」 체크 뒤에만 고른다(같은 화면 「공식으로 바꾸기」 팝오버와 같은 꼴) — 체크 전에는 고르기 칸이 잠겨 초안이 그대로다. 잃을 것이 없으면(편집만 켬) 지금처럼 바로 고르는 칸이고 FAB 도면의 확인 글도 비었다(설계 규칙 UI-STA-02). — `tests/test_space_floor_state_page.py::test_the_jump_asks_in_a_popover_only_while_a_floor_draft_is_pending` · 확신 하 · 규칙 UI-STA-02
+  - 같음 「」
+  - 같음 「변경을 버리고 열기」 — label · checkbox
+  - 보임 「Space 현황 · 층 사용 편집」
+  - 보임 「{target}」 (소스 조각)
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 2F': 'UNUSED'}`
+- [ ] 값 줄은 끄는 층 전부가 아니라 호기가 남아 묻는 층만 적는다 — 호기 없는 층을 함께 꺼도 「끄는 층」 이라 말해 그 층이 어디에도 없었다. 수는 공식 배치 기준이라고 밝힌다 — 가정 배치에만 호기가 있는 층의 「호기 0대」 가 호기가 있어 묻는 확인과 어긋나 보였다. — `tests/test_space_floor_state_page.py::test_the_off_confirm_names_only_floors_with_units_and_counts_the_official_layout` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 「바뀐 층 2개」 — value · caption
+  - 같음 「호기 남은 층 C1 1F · 공식 배치 호기 3대」 차례
+  - 보임 「적지 않은 층도 함께 꺼집니다」 button `space_floor_state_confirm_save` — help · button
+  - 같음 「호기 남은 층 C4 1F · 공식 배치 호기 0대」
+- [ ] 확인 칸은 값 줄과 단추뿐이고 경고 상자 · 설명 문장을 늘어놓지 않는다 — 뜻은 `끄고 저장` 풍선이다(설계 규칙 UI-NTF-09, 그림 검수표 equip-41 과 같은 꼴). — `tests/test_space_floor_state_page.py::test_the_off_confirm_stands_a_value_line_and_keeps_its_words_in_the_button_balloon` · 확신 하 · 규칙 UI-NTF-09
+  - 안 보임 warning — warning
+- [ ] 사유 칸은 직접 적는 글 칸이다(2026-10-26 결정) — 20자, 도움말에 예시 두 문구, `string` 고정. — `tests/test_space_floor_state_page.py::test_the_reason_column_takes_free_text_up_to_twenty_characters` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 보임 「… · …」 (틀) — help · columns · dataframe · value
+  - 보임 「생산라인 아님\(사무·창고 등\)」 — help · columns · dataframe · value
+  - 같음 「string」 — value · dataframe · columns
+- [ ] (the sample fleet locks the switch and turns it off) — `tests/test_space_floor_state_page.py::test_the_sample_fleet_locks_the_switch_and_turns_it_off` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 안 보임 「호기」 — columns · value · dataframe
+- [ ] 테마 전환 미저장 표지(`app.py`)는 세션만 읽는다 — 편집 중(위젯 밖 칸 `EDITING_KEY` — 토글 위젯 상태가 없어도)이고 초안이 편집 시작 저장본과 다를 때만 참이다. — `tests/test_space_floor_state_page.py::test_the_theme_marker_counts_only_a_live_changed_draft` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `pending_result` = `expected`
+- [ ] `app.py` 의 표지는 페이지(초안 접기)보다 먼저 돈다 — 칸 하나를 고친 그 회차에 벌써 서야 첫 편집 직후 테마를 바꿔도 묻는다(리뷰 결함 2). 끈 칸을 다시 켜 저장본과 같아지면 내린다. — `tests/test_space_floor_state_page.py::test_the_theme_marker_sees_a_cell_edit_on_its_own_run` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `marker_before_page` = `False`
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C1 3F': 'UNUSED'}`
+  - 같음 화면 값 `marker_before_page` = `True`
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{}`
+- [ ] 적은 사유도 탭 점·떠나기 확인·테마 표지가 페이지보다 먼저 센다 — 저장본과 같은 글로 되적으면 내린다. — `tests/test_space_floor_state_page.py::test_the_theme_marker_sees_a_typed_reason` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `marker_before_page` = `False`
+  - 같음 화면 값 `marker_before_page` = `True`
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C1 3F': '창고'}`
+- [ ] 남이 먼저 저장한 뒤 호기가 남은 층을 끄고 「저장」 하면 끄기 확인을 먼저 받고, 「끄고 저장」 뒤에야 「다른 사용자가 먼저 … 반영하지 않았습니다」 가 떴다(E2E r3). 결국 반영되지 않을 확인을 건너뛰고 곧장 거부를 알린다 — 초안은 최신 저장본으로 다시 선다. — `tests/test_space_floor_state_page.py::test_turning_off_a_floor_with_units_after_someone_else_saved_skips_the_confirm` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 안 보임 화면 값 `space_floor_state_confirm_v1`
+  - 보임 「다른 사용자가 먼저 층 사용 설정을 저장해」 — value · warning
+- [ ] C1 1F 에는 단일 둘 + 모듈 묶음 넷 = 설비 3대. 막지 않고 확인한다(S4). — `tests/test_space_floor_state_page.py::test_turning_off_a_floor_with_units_asks_first` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 「호기 남은 층 C1 1F · 공식 배치 호기 3대」 차례
+  - 안 보임 화면 값 `space_floor_state_confirm_v1`
+  - 보임 「층 사용 설정을 저장했습니다」 — value
+  - 같음 「1F」 차례
+- [ ] (turning one floor off saves it and moves it to the folded table) — `tests/test_space_floor_state_page.py::test_turning_one_floor_off_saves_it_and_moves_it_to_the_folded_table` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C1 3F': 'UNUSED'}`
+  - 보임 「바뀐 층 1개」 — value · caption
+  - 보임 「비활성 1개(사용 안 함 1)」 — value
+  - 안 보임 화면 값 `space_floor_state_draft_v1`
+  - 안 보임 화면 값 `space_floor_state_base_v1`
+  - 같음 「비활성 층 1개」 차례 — label · expander
+  - 안 보임 「C1 3F」 selectbox `space_status_floor_jump_fab` — options · selectbox
+- [ ] 옛 코드 글자 「UNUSED」·「NOT_LINE」 을 그대로 적으면 그 코드다 — 저장된 글로는 옛 코드와 가를 수 없다. 칸은 곧바로 그 글(「생산라인 아님」)로 새로 세워 저장 뒤와 같게 보인다. — `tests/test_space_floor_state_page.py::test_typing_a_legacy_code_shows_its_label_at_once` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C4 2F': 'NOT_LINE'}`
+  - 같음 「생산라인 아님」
+- [ ] 가정 세션 층 상세 — 토글을 켜면 payload `compare` 에 EQ-01 의 공식 자리(같은 층으로 옮김 — 선)가 실리고 epoch 는 그대로다. 끄면 비운다. — `tests/test_space_layout_compare.py::test_an_assumption_floor_compares_with_the_official_place_outside_the_epoch` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 층 배치 편집 중에는 견주지 않는다 — 켠 견주기는 다른 key 의 끈 채 잠근 토글로 바뀌고 편집기에는 재료를 보내지 않는다. 편집을 끄면 켠 값 그대로 돌아와 다시 견준다(검토 L11 — 잠근 토글이 켠 값을 덮지 않는다). — `tests/test_space_layout_compare.py::test_editing_locks_the_compare_toggle_and_keeps_the_value_for_afterwards` · 확신 하
+  - 보임 「배치 편집 중에는 견주지 않습니다」 — help · toggle
+  - 안 보임 「compare」 (소스 조각)
+  - 다름 「view」 — mode
+- [ ] 토글은 FAB·층 공통 사이드바 「Space 도면」 상자에 선다(2026-11-03 — 옛 경로 줄 `space_path` 를 옮겼다) — 층을 오가도 같은 자리다. — `tests/test_space_layout_compare.py::test_the_compare_toggle_is_in_the_sidebar_box_on_both_views` · 확신 하
+  - 같음 「공식과 견주기」 toggle `space_compare_official_v1` — label · toggle
+  - 같음 「space_compare_official_v1」 차례 — toggle · sidebar
+- [ ] 공식 세션 — 견줄 호기가 없어 끈 채 잠근 토글이 같은 자리에 선다(key 가 달라 켠 값을 지킨다). — `tests/test_space_layout_compare.py::test_the_compare_toggle_stays_locked_off_where_nothing_differs` · 확신 하
+  - 보임 「공식 배치를 보는 중」 — help · toggle
+- [ ] 가정 배치에서 EQ-01 을 EQ-02 위에 겹치게 저장했다 — 저장 때 「겹친 호기 1건」 만 떴고 견주기 풍선에는 없었다(개선 I74 · E2E r1 #40). 견주기를 켠 FAB 블록 풍선이 「겹침 1쌍」 을 붙인다. 끄면 견주기 줄이 없다. — `tests/test_space_layout_compare.py::test_the_fab_block_tooltip_counts_overlaps_the_assumption_layout_made` · 확신 하
+  - 안 보임 「layout」 (소스 조각) — scope
+  - 같음 「가정 배치 1대 다름 · 겹침 1쌍」 — layout · scope
+- [ ] FAB 전체 — 견주기를 켜면 층 목록 표에 「공식과 다름」 칸(옮긴 층에 1)과 블록 풍선 한 줄이 선다. 끄면 칸이 없다. — `tests/test_space_layout_compare.py::test_the_fab_floor_list_adds_the_official_difference_column_when_comparing` · 확신 하
+  - 안 보임 「공식과 다름」 — columns · value · dataframe
+  - 같음 「가정 배치 1대 다름」 — layout · scope
+- [ ] 화면 — 칩을 고른 층에서 칩 밖 공정의 호기를 도면에서 누르면(뷰어 콜백이 남기는 표지) 그 회차에 칩이 풀려 흐린 배지가 없고, 칩 공정 호기를 누르면 칩이 남는다(개선 I70). — `tests/test_space_shortening_layer_page.py::test_a_dim_badge_press_on_the_page_clears_the_chip_and_the_dimming` · 확신 하
+  - 안 보임 화면 값 `space_shortening_picked_now`
+- [ ] T-P7 — 계산이 `ValueError` 로 멈추면 그 까닭을 붙인 한 줄(「필요 단축 일정을 계산하지 못했습니다 — …」)이고 Space 는 그대로다. 까닭은 예외 글이라 담은 이름의 물결표를 막는다(설비 검증 오류는 설비명 목록을 담는다). — `tests/test_space_shortening_layer_page.py::test_a_failing_plan_stops_with_the_calculation_line` · 확신 하
+  - 보임 「필요 단축 일정을 계산하지 못했습니다 — 계산 실패 흉내 「NEW~01~C」」
+  - 보임 dataframe — dataframe
+- [ ] 칠할 것이 없는 빈 상태(`info`)는 회색 평문 한 줄이다 — 경고 상자 · 마크가 아니고 알림도 없다 (설계 규칙 UI-TXT-04). — `tests/test_space_shortening_layer_page.py::test_a_layer_with_nothing_to_paint_is_one_plain_line_not_a_box_or_a_mark` · 확신 하 · 규칙 UI-TXT-04
+  - 같음 「조회기간에 월이 없습니다.」 차례 — value · caption
+  - 안 보임 warning — warning
+- [ ] (a missing scenario warns once and keeps space as it is) — `tests/test_space_shortening_layer_page.py::test_a_missing_scenario_warns_once_and_keeps_space_as_it_is` · 확신 하
+  - 보임 「필요 단축을 칠하지 못했습니다」
+  - 보임 「도면·배치 편집·다른 색 기준은 그대로」
+  - 안 보임 「short」 (소스 조각)
+  - 보임 dataframe — dataframe
+  - 안 보임 「shortBadges」 (소스 조각)
+  - 같음 「필요 단축은 오늘 기준 — 색 기준을 바꾸면 페이더로 돌아갑니다」
+- [ ] T-P7 — 조회기간에 소요대수가 없으면 필요 단축 일정과 같은 까닭 글로 멈춘다(경고 한 줄, Space 는 그대로). — `tests/test_space_shortening_layer_page.py::test_a_period_without_demand_stops_with_the_board_reason` · 확신 하
+  - 보임 「필요 단축을 칠하지 못했습니다」
+  - 보임 「소요대수 산출 기준이 없습니다」
+  - 안 보임 「short」 (소스 조각)
+- [ ] 칩을 고른 채 목표를 바꿔 그 공정이 「단축 없음」 이 되면 칩을 푼다 — 남으면 층 호기 전체가 흐려졌다(개선 I70 · E2E r1 #77). 목표를 바꿔도 단축이 남으면 칩은 그대로이고, 그 목표에서 일부러 고른 「단축 없음」 칩도 남긴다(목표를 다시 바꿀 때 푼다). — `tests/test_space_shortening_layer_page.py::test_a_process_chip_is_released_when_a_new_target_leaves_it_nothing_to_shorten` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] (a process chip outside this floor is cleared before the widget) — `tests/test_space_shortening_layer_page.py::test_a_process_chip_outside_this_floor_is_cleared_before_the_widget` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] R5·D12 — 켠 동안 계획을 못 읽은 회차는 고정 줄이 실려 뷰어가 모든 호기의 지연·보관 면을 끈다. 범례도 채우기 칸(그 밖·지연·보관)을 싣지 않고 테·덧표시만이다 — 도면에 없는 빨강·검정 견본을 세우지 않는다(리뷰: C1 1F 「지연 1대」). 공정구분이면 그 칸이 그대로 선다(대조). — `tests/test_space_shortening_layer_page.py::test_a_stopped_layer_legend_shows_no_fill_swatches_the_drawing_does_not_paint` · 확신 하
+  - 같음 「필요 단축은 오늘 기준 — 색 기준을 바꾸면 페이더로 돌아갑니다」
+- [ ] Space 「필요 단축」 보기의 목표 팝업도 필요 단축 일정과 **같은 부품**이라 직접 입력 칸이 선다(2026-11-11 사용자 고칠 것 Q2-26 — 부품을 가르지 않아 넓게 입힘). 다섯 밖 값(175%)을 넣으면 곧바로 닫히며 그 목표로 도면 · 요약을 그리고(계획은 필요 단축 일정과 같은 키 · 같은 길로 그 값 하나를 더한다), 범위 밖은 칸 밑 거부 한 줄이다. 「도면에서 보기」 주소의 `target` 도 같은 범위로 받는다. — `tests/test_space_shortening_layer_page.py::test_a_target_typed_in_the_space_picker_paints_that_target_with_the_same_part` · 확신 하
+  - 같음 화면 값 `space_shortening_level_v1` = `1.1`
+  - 같음 화면 값 `space_shortening_level_v1` = `1.75`
+  - 보임 「목표 175%」
+  - 안 보임 error — error
+  - 같음 「175%」 button `LEVEL_FIELD_KEY` — label · button
+- [ ] T-P6(LY6) — 가정 설비 시나리오 세션에서도 Space 키 = 필요 단축 일정 키(두 화면이 같은 세션 시나리오를 따른다). 기준 캡션은 그 시나리오(「셋업 실무 · r1 · 가정」)이고 「다를 수 있습니다」 글은 없다. — `tests/test_space_shortening_layer_page.py::test_an_assumption_session_shares_the_shortening_key_and_names_its_scenario` · 확신 하
+  - 보임 「설비 시나리오 「셋업 실무 · r2 · 가정」 기준」
+  - 안 보임 「다를 수 있습니다」
+- [ ] 층 사용 명세 8-2 — 비활성 층 상세에서도 보기는 배너 아래 그대로 선다(그 층에 남은 호기를 열어 보여 준다). 추가N 은 붙이지 않는다(새 호기를 들일 자리가 아니다). 처음 판은 그 층에서 보기를 쉬어 페이더·공정구분 색으로 돌아갔다. — `tests/test_space_shortening_layer_page.py::test_an_inactive_floor_detail_keeps_the_view_but_carries_no_virtual_units` · 확신 하
+  - 보임 「추가」
+  - 같음 「필요 단축은 오늘 기준 — 색 기준을 바꾸면 페이더로 돌아갑니다」
+  - 앞이 같음 「:material/block: **비활성 층** ·」
+  - 안 보임 「비활성 층에는 필요 단축 보기를 싣지 않습니다」
+  - 안 보임 「추가」
+  - 앞이 같음 「**:material/event_upcoming: 이 층 ·」
+- [ ] 명세 10-2 — 공용 조회 조건을 못 읽으면(저장소가 `duckdb.Error`) 멈추지 않고 두 화면 모두 코드 기본 달로 계속한다(`shortening_filter_profile_or_default` — Space 만 멈추면 두 화면의 달이 갈린다). — `tests/test_space_shortening_layer_page.py::test_an_unreadable_shared_profile_falls_back_to_the_code_months_on_both_screens` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 명세 4-4 — 배치 편집 토글 도움말이 편집 중에는 필요 단축 보기를 쉰다고 켜기 전에 말한다(FAB·층). — `tests/test_space_shortening_layer_page.py::test_both_layout_edit_toggles_say_the_shortening_view_rests_while_editing` · 확신 하
+  - 보임 「편집하는 동안 그 보기를 쉬고」 — help · toggle
+- [ ] T-P5 — 같은 설비 DB·같은 흉내로 필요 단축 일정 → Space(레이어 켬). 두 회차의 계획 키가 같고 계획 몸통은 한 번이다. 세션 기간 칸을 다르게 심으면 키가 갈린다(달이 키에 든다). — `tests/test_space_shortening_layer_page.py::test_both_screens_build_the_same_plan_key_for_the_official_session` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 현재 일정 기준(2026-11-20 보드 답 Q03 (나)) — 처음은 Static 이고 필요 단축 일정 · Space 「필요 단축」 보기가 같은 세션 칸 · 같은 계획 키(끝 칸 「Static」)를 쓴다. Space 카드에도 같은 전환이 서고, 거기서 설비 마스터로 바꾸면 키의 끝 칸만 바뀐다. Static 역산 상태 알림(`RS-07`)은 두 화면이 같은 범위 · 같은 지문이다. — `tests/test_space_shortening_layer_page.py::test_both_screens_share_the_static_basis_switch_and_its_plan_key` · 확신 하
+  - 같음 「Static」 — keys
+  - 같음 화면 값 `equipment_shortening_basis_v1` = `Static`
+  - 같음 「Static」 — value · button_group · sidebar
+- [ ] FAB 전체 배치 편집도 보기를 쉰다 — FAB 편집기에는 캡션이 없어 본문 조작 줄이 까닭 한 줄을 맡는다(층 상세 편집기 캡션과 겹치지 않게 FAB 편집에서만). — `tests/test_space_shortening_layer_page.py::test_fab_layout_editing_rests_the_layer_with_one_note` · 확신 하
+  - 같음 「fab」 — scope
+  - 다름 「view」 — mode
+- [ ] (layout editing rests the layer and shows the default colours) — `tests/test_space_shortening_layer_page.py::test_layout_editing_rests_the_layer_and_shows_the_default_colours` · 확신 하 · 규칙 UI-INP-07, UI-PRF-03
+  - 다름 「view」 — mode
+  - 보임 「canvasEditable」 (소스 조각)
+  - 안 보임 「shortBadges」 (소스 조각)
+  - 안 보임 「asOfPinned」 (소스 조각)
+  - 안 보임 「layer」 (소스 조각) — items
+  - 같음 「필요 단축」 radio `space_color_basis` — value · radio · sidebar
+  - 같음 화면 값 `space_shortening_level_v1` = `1.2`
+- [ ] 칩을 고른 채 흐린 다른 공정 배지(호기)를 누르면 머리 줄은 칩 공정, 상세 카드는 다른 공정 호기를 말했다(개선 I70 · E2E r3 #126). 그 회차에 칩을 비운다 — 칩 공정 호기를 누르면 그대로다. — `tests/test_space_shortening_layer_page.py::test_picking_a_unit_outside_the_chip_process_releases_the_chip` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 구두점이 든 가정 설비 시나리오 이름은 기준 캡션에서 한 번만 막힌다 — 두 번 막으면 `\` 자체가 막혀 「가정\~R5\~X \(10\-12월\)」 처럼 역슬래시가 글자로 보였다(2026-10-26 E2E 5회차). — `tests/test_space_shortening_layer_page.py::test_the_basis_caption_blocks_the_assumption_name_only_once` · 확신 하
+  - 보임 「설비 시나리오 「… · r1 · 가정」 기준」 (틀)
+  - 안 보임 「\\」
+- [ ] (the detail button queues the shortening page with highlight and target) — `tests/test_space_shortening_layer_page.py::test_the_detail_button_queues_the_shortening_page_with_highlight_and_target` · 확신 하
+  - 보임 화면 값 `main`
+  - 같음 「space」 — session_state
+  - 같음 화면 값 `equipment_shortening_level_v1` = `1.2`
+  - 안 보임 화면 값 `equipment_shortening_process_filter_v1`
+  - 같음 「Space 도면에서 연 공정」 — session_state
+- [ ] 비활성 층 호기는 도면에 그려지지 않는데 「도면 5」 에 들고 끝에 「비활성 층 4대」 가 따로 붙어 셈이 맞아 보이지 않았다(E2E r1). 합(모든 층)은 그대로 두고 괄호 안을 도면 · 비활성 층 · 자리 없음으로 나눈다. — `tests/test_space_shortening_layer_page.py::test_the_fab_summary_splits_units_on_inactive_floors_out_of_the_drawn_count` · 확신 하
+  - 안 보임 「필터 밖」
+- [ ] 층 목록 표 「최대 단축(일)」 은 단축 호기가 없는 층에서 비어 있다 — 리터럴 "None" 대신 빈칸 (`placeholder=""`, 자리 없는 호기 표와 같은 꼴). — `tests/test_space_shortening_layer_page.py::test_the_floor_list_leaves_the_max_days_blank_on_floors_without_units` · 확신 하
+  - 같음 「」 — placeholder · dataframe · columns · value
+- [ ] 칩을 고르면 머리 줄 수와 빈 글은 그 공정만 센다 — 같은 칸의 다른 칩·도면 배지가 이 층 단축 호기를 보이는데 「이 층에는 … 없습니다」 라고 하지 않게 고른 공정을 말한다(2026-10-26 E2E). — `tests/test_space_shortening_layer_page.py::test_the_floor_panel_names_the_chosen_process_when_it_has_nothing_to_shorten` · 확신 하
+  - 보임 「**:material/event_upcoming: …**」 (틀) (소스 조각) — value · markdown
+- [ ] 「이 층 공정」 칩(`st.pills` — 선택지 글은 마크다운으로 그려진다)은 공정소분류 이름의 물결표· 별표를 글자 그대로 싣는다. 「Die~Attach~2」 가 지움선, 「LG*테스트*」 가 기울임으로 그려졌다 — 같은 칸의 머리 줄은 바르게 보였다(2026-10-27 E2E). 고른 값은 공정 이름 원본 그대로다. — `tests/test_space_shortening_layer_page.py::test_the_floor_process_chips_show_process_names_literally` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 켠 동안 기준일은 오늘이다 — 층 보기 칸(공정 칩·추가N)은 오늘 그려지는 행으로 센다. 뷰어 roster (페이더 범위 합집합)로 세면 지난 12개월 안에 나간 호기의 공정이 그 층 칩·추가N 에 서지만 FAB 층 대수(오늘 배치 행)에는 없다(리뷰). — `tests/test_space_shortening_layer_page.py::test_the_floor_view_counts_only_units_drawn_today_like_the_fab_counts` · 확신 하
+  - 안 보임 「Final Test」 — options · button_group
+- [ ] (the link opens the floor the layer the target and the chip) — `tests/test_space_shortening_layer_page.py::test_the_link_opens_the_floor_the_layer_the_target_and_the_chip` · 확신 하
+  - 같음 화면 값 `space_status_selected_building` = `building`
+  - 같음 화면 값 `space_status_selected_floor` = `floor`
+  - 같음 화면 값 `space_color_basis` = `필요 단축`
+  - 같음 화면 값 `space_shortening_level_v1` = `1.2`
+  - 같음 화면 값 `space_layout_edit_mode` = `False`
+  - 안 보임 화면 값 `space_status_selected_floor`
+- [ ] T-P2 — 끈 동안 payload 는 레이어 코드를 지나지 않는다. 필요 단축 전용 함수(표시 얹기·층 칸·FAB 대수·범례·조작 줄)를 부르면 실패하게 갈아 끼운 끈 회차가 그대로 돌고, 켰다 끈 뒤의 FAB·층 data 는 처음 끈 회차와 같다(팔레트 `short-*` 칸은 늘 같은 값이라 함께 같다). — `tests/test_space_shortening_layer_page.py::test_the_off_payload_carries_no_residue_of_a_layer_round` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] T-P1·T-P2 — 기본(공정구분)·투자Capa 회차는 시뮬레이션 쪽을 한 번도 부르지 않는다(모듈 속성 자리에서 센다). payload 에는 `layer`·`dim`·`shortBadges`·`asOfPinned`·`linkStats.short` 가 없고 팔레트만 `short-*` 칸이 더 든다. — `tests/test_space_shortening_layer_page.py::test_the_off_screen_never_touches_the_simulation_side_and_carries_no_layer_keys` · 확신 하
+  - 안 보임 「short」 (소스 조각)
+  - 안 보임 「shortBadges」 (소스 조각)
+  - 안 보임 「asOfPinned」 (소스 조각)
+  - 안 보임 「layer」 (소스 조각) — items
+  - 안 보임 「dim」 (소스 조각) — items
+- [ ] 카드 「도면에서 보기」 — 저장본 fleet 이면 카드마다 선다(단독 실행에서는 물러선 글), 샘플 fleet 이면 숨긴다(결정 D13 — 상세 링크와 같이). — `tests/test_space_shortening_layer_page.py::test_the_shortening_cards_offer_the_drawing_link_only_for_saved_equipment` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 보기 상태의 목표 확보율 고르기는 사이드바 조회 조건 패널의 한 줄이다(2026-11-08 그림 메모 g05 — 「뷰어 상태에서 목표 확보율 선택 버튼 사이드바 조회조건 박스로 이동」). 줄 꼴은 패널의 다른 줄과 같은 이름 줄 + 값 칸이고 값 칸을 누르면 고르는 팝업이 열린다(검수 보드 p-target-form). 고르면 곧바로 닫히며 그 목표로 그린다. 「단축 없는 호기 흐리게」 와 기준 달 한 줄은 사이드바 `Space 조건` 카드의 「색 기준」 밑이고 도면 위 본문에는 글 줄이 없다(2026-11-09 사용자 검수 g05 — 「단축없는호기 흐리게, 날짜, 맞대지 못한 공정 등 3줄도 다른 위치로」). 끈 회차에는 줄 · 칸이 서지 않는다(그 회차는 목표를 읽지 않는다). 배치 편집으로 쉬는 회차는 `_rest_level` 시험이 본다. — `tests/test_space_shortening_layer_page.py::test_the_target_level_sits_in_the_sidebar_panel_row_and_the_dim_box_in_the_space_card` · 확신 하
+  - 수 button = `1` — button · sidebar
+  - 끝이 같음 「…space_target」 (틀) — sidebar
+  - 보임 「목표 확보율」 — value · caption · sidebar
+  - 수 caption = `1` — caption · sidebar · help
+  - 앞이 같음 「:material/grid_view: 」 (소스 조각) — value · caption · sidebar · help
+  - 안 보임 「필요 단축 일정과 같은 계산」 — value · caption · help · main
+  - 안 보임 「맞대지 못한 공정」 — value · caption · help · main
+  - 같음 「90% · 100% · 110% · 120% · 130%」 차례 — options · radio
+  - 같음 화면 값 `space_shortening_level_v1` = `1.3`
+  - 같음 「130%」 button `LEVEL_FIELD_KEY` — label · button
+- [ ] (turning the layer on paints buckets pins today and keeps the epoch) — `tests/test_space_shortening_layer_page.py::test_turning_the_layer_on_paints_buckets_pins_today_and_keeps_the_epoch` · 확신 하 · 규칙 UI-CON-02
+  - 같음 「필요 단축」 radio `space_color_basis` — value · radio · sidebar
+  - 같음 화면 값 `space_status_as_of` = `other_day`
+  - 안 보임 「필요 단축 일정과 같은 계산」
+  - 보임 「오늘 …」 (틀)
+  - 보임 「필요 단축 · 설비 합성 샘플 기준 · 」
+  - 같음 「필요 단축은 오늘 기준 — 색 기준을 바꾸면 페이더로 돌아갑니다」
+  - 같음 「」 — fill · items · layer
+  - 안 보임 「asOfPinned」 (소스 조각)
+  - 안 보임 「shortBadges」 (소스 조각)
+- [ ] 공정 필터 밖 단축 대수는 도면 위 표지 줄이 아니라 도면 아래 FAB 요약 줄 끝 값이고 뜻은 그 풍선이다(2026-11-09 사용자 검수 g05 — 페이지 상단 문구 최소화, 설계 규칙 UI-TXT-04). — `tests/test_space_shortening_layer_page.py::test_units_outside_the_process_filter_ride_on_the_fab_summary_line` · 확신 하 · 규칙 UI-TXT-04
+  - 끝이 같음 「 · 필터 밖 3대」 — value
+  - 보임 「도면 · 요약에 세지 않은」 — help
+- [ ] T-P5 덧붙임 — 공용 조회 조건(0019)의 달을 바꾸고 세션 기간 칸이 없으면 두 화면 모두 그 프로필 달로 계산한다(같은 심기 규칙 — Space 는 읽기만 한다). — `tests/test_space_shortening_layer_page.py::test_without_session_months_both_screens_read_the_shared_profile_months` · 확신 하
+  - 같음 화면 값 `equipment_shortening_start_month_v1` = `months[2]`
+  - 안 보임 화면 값 `equipment_shortening_start_month_v1`
+- [ ] 화면 쪽 내부 — 회차 요청의 화면 해시(`intended_page_script_hash`), `st.navigation()` 이 적은 화면 목록의 `script_path` · 앱 스크립트 자리(`main_script_path`), 이번 회차 화면 (`page_script_hash`)도 못 읽으면 막이가 말없이 꺼진다 — `st.navigation` 앱을 실제로 돌려 옮긴 회차의 화면 해시 · 경로를 읽는지 본다. — `tests/test_stale_page_guard.py::test_the_real_streamlit_internals_still_show_the_page_of_a_navigation_run` · 확신 하
+  - 같음 「」 — incoming · probe_runs · session_state
+  - 같음 「app_pages/two.py」 — incoming_path · probe_runs · session_state
+  - 끝이 같음 「probe_two_text」 — incoming · session_state · probe_runs
+  - 보임 「pages_manager=self._pages_manager」 (소스 조각)
+- [ ] 판을 올려 Streamlit 내부가 바뀌면 막이는 말없이 꺼진다(못 읽으면 막지 않는다) — 실제 실행에서 요청이 실은 위젯 id 와 회차에 등록한 위젯 id 를 읽는지 본다. — `tests/test_stale_page_guard.py::test_the_real_streamlit_internals_still_show_the_request_and_body_widgets` · 확신 하
+  - 끝이 같음 「guard_probe_text」 — probe_incoming · session_state
+  - 끝이 같음 「guard_probe_text」 — probe_before · probe_after · session_state

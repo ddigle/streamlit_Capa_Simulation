@@ -1,0 +1,1712 @@
+# 화면별 점검표 — 시나리오 관리 (`scenario_management`)
+
+> 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
+
+- 화면 파일 `app_pages/scenario_management.py` · 주소 `scenario_management`
+- 항목 417(확신 상 24 · 중 96 · 하 297) · 화면에서 찾을 것이 있는 항목 296 · 손으로 볼 항목 86 · 찾을 것 1059(화면 글 · 요소 895)
+- 기계용: [`scenario_management.json`](scenario_management.json)
+
+## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
+
+> 판단: 이 조작은 지금만 못 하나(→ 잠금 + 까닭), 이 화면에 아예 없나(→ 숨김)? 잠근 단추가 서버가 판정해야 하는 단추인가? 꺼진 단추의 까닭 풍선을 마우스와 키보드로 열 수 있나? 등급 때문에 못 하는 것인가(→ 숨김 — 예외), 그 자리가 값을 보이던 곳인가(→ 값만)?
+
+- [ ] 옛 r1 을 고르면 값 줄 · 확인 체크 글이 새 번호 · 비가동 · 일정 없음 · 바뀌는 호기 수와 「r1 뒤에 공통 대장에 든 호기 n대」 를 적고 설명은 단추 풍선이 말하며, 확인 체크를 켜야 단추가 선다 (검수표 11/02 equip-41). 되돌리면 r3 이 r1 의 일정으로 서고 공식으로 발행되며, 이 세션(저장 안 한 편집 없음)이 r3 으로 옮긴다. 공통 대장은 그대로다. — `tests/test_equipment_scenario_screens.py::test_the_tab_restores_an_old_revision_after_a_confirm_that_says_what_changes` · 확신 중 · 규칙 UI-INP-07
+  - 보임 「r2는 「운영 일정」 의 최신이라 되돌릴 것이 없습니다」
+  - 보임 「새 리비전 r3 · 비가동 1행 → 1행 · 일정 없음 1대(새로 빠짐 1대) · 공식 v3 지정」
+  - 안 보임 「그대로 남습니다」
+  - 안 보임 「「일정 없음」 이 됩니다」
+  - 앞이 같음 「위 확인 체크를 켜면 누를 수 있습니다. r1의 일정(날짜 여섯·시나리오 메모·비가동)을 새 리비전 r3으로 저장」 — help · button
+  - 끝이 같음 「공식 설비 시나리오라 저장과 같이 새 리비전을 공식으로 지정합니다 — 지정하지 않은 더 새 리비전이 있으면 지정하지 않습니다.」 — help · button
+  - 같음 「r1의 일정으로 되돌립니다 — 호기 2대의 일정이 바뀌고, r1 뒤에 공통 대장에 든 호기 1대는 「일정 없음」 이 됩니다.」 — label
+  - 앞이 같음 「r1의 일정(날짜 여섯」 button `equipment_scenario_manage_restore_v1` — help · button
+  - 보임 「「운영 일정」 r1의 일정으로 되돌려 r3을 저장했습니다(일정이 바뀐 호기 2대).」
+  - 보임 「공식 v3으로 지정했습니다.」
+  - 보임 「이 세션을 r3으로 옮겼습니다.」
+  - 같음 화면 값 `schedule_revision_id` = `third`
+  - 같음 「restore」
+  - 같음 「운영 일정 · 공식 v3 · r3 · ● r3」 차례
+- [ ] 왼쪽 표 + 오른쪽 칸 다섯이다(점검 — `tests/test_scenario_input_check.py`). 첫 진입에 올라와 있는 시나리오가 열려 오른쪽 칸이 빈 채 서지 않는다. 고친 수는 「저장 전 변경」 칸의 수 넷이 말한다 — 표 위에 값 줄을 세우지 않는다(UI-TXT-07). — `tests/test_scenario_management_page.py::test_list_management_opens_a_scenario_in_the_side_panel` · 확신 중 · 규칙 UI-INP-07, UI-TXT-07
+  - 같음 「상세」 segmented_control `SIDE_KEY` — value · segmented_control
+  - 안 보임 「고친 것」 — value · caption
+  - 안 보임 「변경 저장」 — label · button
+  - 안 보임 「보관할 수 없습니다」 — value
+  - 안 보임 「보관합니다」 — label · checkbox
+  - 보임 「보관할 수 없습니다」 — help · button · label
+  - 보임 「보관합니다」 — label · checkbox
+  - 보임 「새 리비전 저장·공식버전 지정이 막힙니다」 — help · button · label
+  - 안 보임 「보관하면」 — value
+  - 같음 「보관하면 목록에서 숨겨지고 새 리비전 저장·공식버전 지정이 막힙니다. HOME 「비교 · 주요 Case」 로 고른 시나리오면 그 지정이 함께 비워지고 다시 꺼내도 돌아오지 않습니다.」 — help · button · label
+
+## UI-NTF-02 · 상태 경고는 자리에 세우지 않는다
+
+> 판단: 이 글은 조건이 사라지면 같이 사라지나? 그렇다면 상태다 — 알림으로. 고칠 입력이 다른 화면이면 그 줄이 그 화면을 열고, 전문만 읽어도 어느 화면의 일인지 아나?
+
+- [ ] 옛 배포가 0027 경계 뒤에 계약 v3 리비전을 남기면 설비 화면이 상태 알림(`SB-19`)을 낸다 — 자리에는 경고 상자도 링크 단추도 그리지 않고(설계 규칙 UI-NTF-02), 그 줄의 「그 화면으로」 가 시나리오 관리 「설비 시나리오」 탭을 연다. 그 탭의 「이대로 이어 쓰기」 뒤에는 경고가 걷힌다. — `tests/test_equipment_scenario_screens.py::test_a_legacy_trace_warns_and_the_section_continues_writing` · 확신 상 · 규칙 UI-NTF-02
+  - 안 보임 「옛 배포로 저장한 설비 리비전」 — value · warning
+  - 같음 「action」 — level · alert · code
+  - 보임 「옛 배포로 저장한 설비 리비전 1개」 — full · alert · code
+  - 보임 「시나리오 관리 › 설비 시나리오의 「이대로 이어 쓰기」」 — full · alert · code
+  - 안 보임 「이어 쓰기」 — label · button
+  - 보임 「옛 배포 리비전 1개 · 설비 저장 막힘」 — value · caption
+  - 안 보임 「되돌릴 수 없습니다」 — value · caption
+  - 앞이 같음 「위 확인 체크를 켜면 누를 수 있습니다.」 — help · button
+  - 보임 「이어 쓰기는 되돌릴 수 없습니다」 — help · button
+  - 보임 「옛 배포 리비전 r2를 공통 대장 최신으로」 — label · checkbox
+  - 보임 「호기 2대가 그 리비전에 없어 모든 설비 시나리오에서 빠지고」 — label · checkbox
+  - 같음 「백업을 복원할 수 있으면 복원이 먼저입니다(런북 4-2). 이어 쓰기는 되돌릴 수 없습니다.」 button `equipment_scenario_manage_continue_v1` — help · button
+  - 안 보임 「옛 배포 리비전 1개」 — value · caption
+
+## UI-NTF-03 · 동작 결과는 알림창 하나로
+
+> 판단: 사용자가 그 자리에서 고쳐야 할 것이 있나? 없으면 알림창.
+
+- [ ] 확인 체크 뒤 다른 사용자가 같은 r1 로 먼저 되돌려 최신이 r1 과 같아졌다 — 누른 회차에는 단추가 빠져 그 누름이 버려진다. 아무것도 하지 않았다는 것을 알림창 · Alarm 에 한 번 내고(설계 규칙 UI-NTF-03) 다음 회차에는 다시 내지 않는다. — `tests/test_equipment_scenario_screens.py::test_a_restore_confirmed_before_someone_else_restored_the_same_says_nothing_was_done` · 확신 중 · 규칙 UI-NTF-03
+  - 보임 「모두 같아 되돌릴 것이 없습니다」
+  - 같음 「FL-03」 — code
+  - 같음 「그 사이 다른 사용자가 저장해 「운영 일정」 최신 r3이 r1의 일정·비가동과 모두 같아져 되돌릴 것이 없습니다 — 아무것도 바꾸지 않았습니다.」 — value
+- [ ] 저장소가 지정을 거부하면(그 사이 보관된 시나리오 · 파일 잠금 따위) 아무것도 지정하지 않았고 그 자리에 고칠 입력이 없다 — 팝업 안 상자가 아니라 알림창 · Alarm 에 낸다(설계 규칙 UI-NTF-03). — `tests/test_scenario_management_page.py::test_an_official_popup_refused_by_the_repository_says_so_in_the_alert_center` · 확신 중 · 규칙 UI-NTF-03
+  - 손으로 봄(위 문장으로)
+- [ ] 팝업을 연 사이 다른 사람이 먼저 공식버전을 지정하면 지정하지 않는다(S9 — 「지금 공식」 대조). — `tests/test_scenario_management_page.py::test_the_official_popup_does_not_publish_over_a_release_made_while_it_was_open` · 확신 중 · 규칙 UI-NTF-03
+  - 손으로 봄(위 문장으로)
+
+## UI-PRF-01 · 데이터가 안 바뀌는 조작은 다시 돌지 않는다
+
+> 판단: 이 조작 뒤 서버가 다시 계산해야 할 값이 있나? 팝업이면 다시 연 창의 서버 판정(여는 알림 · 확인 체크 잠금)이 처음 연 때와 같고, 팝업이 채운 공용 저장값이 남의 저장을 덮지 않나?
+
+- [ ] 「공식으로 지정…」 은 구역 안 단추라 그 누름은 구역 회차 요청이다 — 여는 콜백은 팝업 호스트만 다시 돌린다(2026-11-08 U5 · UI-PRF-01). 호스트는 구역 밖이지만 구역도 페이지도 다시 돌지 않는다. — `tests/test_scenario_list_scope.py::test_the_official_popup_opened_from_the_scope_runs_only_its_host` · 확신 중 · 규칙 UI-PRF-01
+  - 손으로 봄(위 문장으로)
+- [ ] 「공식으로 지정…」 을 여닫아도 페이지를 다시 계산하지 않는다 — 여는 콜백 뒤 호스트 (`scenario_official_dialog_host`)만 돌고 닫기도 호스트만 돈다(2026-11-08 사용자 결정 U5, 설계 규칙 UI-PRF-01 — u4-01 의 「공식 지정 1·0·158 / 1·0·143」). — `tests/test_scenario_management_page.py::test_opening_and_closing_the_official_popup_runs_only_its_host_and_rereads_the_official` · 확신 중 · 규칙 UI-PRF-01
+  - 보임 「**v…** · 」 (틀) — value · markdown
+  - 보임 「다른 세션 지정」 — value · markdown
+  - 같음 화면 값 `scenario_official_seen_release_no` = `release.release_no + 1`
+  - 안 보임 화면 값 `scenario_official_release_name`
+
+## UI-STA-03 · 건 조건은 옮겨 다녀도 남는다
+
+> 판단: 다른 화면에 다녀오면 내가 건 조건이 그대로인가?
+
+- [ ] 탭을 열기만 한 상자는 기본값을 굳히지 않는다 — 다른 화면에서 저장해 세션이 새 리비전으로 가면 리비전 상자가 그 최신으로, 사이드바에서 다른 시나리오를 올리면 시나리오 상자가 그 시나리오로 간다. 옛 리비전이 남으면 「공식으로 지정」 이 고른 적 없는 리비전을 최신 위 공식으로 올린다(설계 규칙 UI-STA-03 의 대상은 사용자가 건 조건이다, AGENTS 9장 씨앗 규칙). — `tests/test_equipment_scenario_screens.py::test_a_box_nobody_picked_follows_the_session_after_a_round_trip` · 확신 중 · 규칙 UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 고른 설비 시나리오 · 리비전은 작업 대상이라 탭이 열린 회차에만 그려져도 세션에 남는다 — 다른 탭 · 다른 화면에 다녀오면 그대로이고(설계 규칙 UI-STA-03 · 04), 다른 시나리오를 고르면 앞 시나리오의 리비전이 남지 않고 그 시나리오 최신으로 간다(`prune_named_choice`). — `tests/test_equipment_scenario_screens.py::test_the_picked_scenario_and_revision_survive_a_tab_and_a_page_round_trip` · 확신 중 · 규칙 UI-STA-03
+  - 손으로 봄(위 문장으로)
+
+## UI-TXT-01 · 설명 문장을 늘 띄워 두지 않는다
+
+> 판단: 이 글을 지우면 사용자가 무엇을 못 하게 되나? 답이 없으면 지우고, 있으면 UI-TXT-02 의 갈 곳 넷 가운데 어디로 갈지 먼저 본다.
+
+- [ ] 빈 필수 칸은 **한 번에** 모두 알린다. 한 칸씩 알리면 세 번 눌러야 했다(2026-10-05 E2E). — `tests/test_scenario_management_page.py::test_clone_names_every_missing_required_field_at_once` · 확신 중 · 규칙 UI-TXT-01
+  - 안 보임 「원천 시뮬레이션 코드·원천 시뮬레이션명은 새로 적는 필수 칸입니다 — 원천 시뮬레이션명은 공식버전 자동 갱신이 주차(W##)를 읽는 근거라 올라와 있는 시나리오의 값을 물려받지 않습니다.」 — value · caption
+  - 보임 「새로 적는 필수 칸」
+  - 같음 「원천 시뮬레이션 코드·원천 시뮬레이션명은 새로 적는 필수 칸입니다 — 원천 시뮬레이션명은 공식버전 자동 갱신이 주차(W##)를 읽는 근거라 올라와 있는 시나리오의 값을 물려받지 않습니다.」 — label · help · text_input
+  - 안 보임 「복제합니다」 — value · caption
+  - 같음 「」
+  - 같음 「필수 칸이 비어 있습니다: 원천 시뮬레이션 코드, 원천 시뮬레이션명」 차례 — value · error
+  - 같음 「이름만 적은 복제」
+- [ ] 새 리비전 저장은 사이드바 팝업 한 곳이다(2026-10-22 사용자 결정 S8). — `tests/test_scenario_management_page.py::test_the_page_has_no_revision_save_mode_and_points_to_the_sidebar` · 확신 중 · 규칙 UI-TXT-01, UI-TXT-03
+  - 같음 「목록 관리 · 복제 · 월 머지 · 연도 Shift」 차례 — options · segmented_control
+  - 같음 「목록 관리」 — value · segmented_control
+  - 안 보임 「새 리비전 저장은」 — value · caption
+  - 안 보임 「한 건을 고르면」 — value · caption
+  - 안 보임 success — success
+  - 안 보임 「DEMO 데이터」 — value · info
+
+## UI-TXT-03 · 값 요약 · 길 안내 문장을 머리에 달지 않는다 — 바로 가기도 두지 않는다
+
+> 판단: 이 글은 값을 보이나, 길을 말하나? 길이면 지우고 바로 가기도 세우지 않는다 — 고치는 곳은 Guide · 풍선이 말한다.
+
+- [ ] 새 리비전 저장은 사이드바 팝업 한 곳이다(2026-10-22 사용자 결정 S8). — `tests/test_scenario_management_page.py::test_the_page_has_no_revision_save_mode_and_points_to_the_sidebar` · 확신 중 · 규칙 UI-TXT-01, UI-TXT-03
+  - 같음 「목록 관리 · 복제 · 월 머지 · 연도 Shift」 차례 — options · segmented_control
+  - 같음 「목록 관리」 — value · segmented_control
+  - 안 보임 「새 리비전 저장은」 — value · caption
+  - 안 보임 「한 건을 고르면」 — value · caption
+  - 안 보임 success — success
+  - 안 보임 「DEMO 데이터」 — value · info
+
+## UI-TXT-04 · 자리 글은 값 · 표지만, 내역 · 설명은 옮긴다
+
+> 판단: 이 글은 값 · 표지 · 내역 · 설명 가운데 무엇인가? 값 · 표지가 아니면 자리에서 뺀다 — 서술어가 없어도 건수 · 목록을 늘어놓으면 내역이다.
+
+- [ ] 복제 폼 위 값 줄이 지금 올라와 있는 시나리오·리비전을 적고, 저장하지 않은 편집이 함께 들어가면 그 표지 배지를 붙인다(설계 규칙 UI-TXT-04 — 값 · 표지만, 문장으로 풀지 않는다). — `tests/test_scenario_management_page.py::test_the_clone_form_names_what_it_copies` · 확신 중 · 규칙 UI-TXT-04
+  - 같음 「… · :orange-badge[미저장 편집 포함]」 (틀)
+  - 같음 「」
+
+## UI-TXT-07 · 같은 정보를 거듭 그리지 않는다
+
+> 판단: 이 요소를 지우면 잃는 정보가 다른 자리에 이미 있나?
+
+- [ ] 왼쪽 표 + 오른쪽 칸 다섯이다(점검 — `tests/test_scenario_input_check.py`). 첫 진입에 올라와 있는 시나리오가 열려 오른쪽 칸이 빈 채 서지 않는다. 고친 수는 「저장 전 변경」 칸의 수 넷이 말한다 — 표 위에 값 줄을 세우지 않는다(UI-TXT-07). — `tests/test_scenario_management_page.py::test_list_management_opens_a_scenario_in_the_side_panel` · 확신 중 · 규칙 UI-INP-07, UI-TXT-07
+  - 같음 「상세」 segmented_control `SIDE_KEY` — value · segmented_control
+  - 안 보임 「고친 것」 — value · caption
+  - 안 보임 「변경 저장」 — label · button
+  - 안 보임 「보관할 수 없습니다」 — value
+  - 안 보임 「보관합니다」 — label · checkbox
+  - 보임 「보관할 수 없습니다」 — help · button · label
+  - 보임 「보관합니다」 — label · checkbox
+  - 보임 「새 리비전 저장·공식버전 지정이 막힙니다」 — help · button · label
+  - 안 보임 「보관하면」 — value
+  - 같음 「보관하면 목록에서 숨겨지고 새 리비전 저장·공식버전 지정이 막힙니다. HOME 「비교 · 주요 Case」 로 고른 시나리오면 그 지정이 함께 비워지고 다시 꺼내도 돌아오지 않습니다.」 — help · button · label
+- [ ] 옛 「저장소 상태」 칸(제목 · 올라와 있음 줄 · 식별자 펼침 · 공식버전 줄)은 없다 — 지금 올라와 있는 리비전과 공식 표지는 사이드바 · 머리 띠, 최신 공식은 목록 표 칸이 말한다(설계 규칙 UI-TXT-07). 작업 전환은 보이는 글 없이 서고 라벨은 보조 기술이 읽는 이름으로 남는다. — `tests/test_scenario_management_page.py::test_the_tab_opens_straight_on_the_work_switch_without_a_store_status_box` · 확신 중 · 규칙 UI-TXT-07
+  - 같음 「시나리오 작업」 — label · segmented_control
+  - 안 보임 「관리할 시나리오」 — label · segmented_control
+  - 보임 「GitHub 독립 실행 데모」
+
+## 규칙 id 없음 — 시험 파일별
+
+### tests/test_app_navigation.py
+
+- [ ] HOME 에만 서는 `LOB 표시 조건` 카드는 **기억 칸**이 없으면 왕복할 때마다 기본값으로 돌아간다. — `tests/test_app_navigation.py::test_a_tab_scoped_card_remembers_its_state_across_a_page_round_trip` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 앱 정보는 모든 화면의 사이드바 카드 하나다. Admin Area 본문에는 없다. — `tests/test_app_navigation.py::test_the_app_credits_card_stands_in_the_sidebar_on_every_screen` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 끝이 같음 「 · demo.contact@example.invalid」 (소스 조각)
+  - 안 보임 「demo.contact@example.invalid」 (소스 조각) — value · caption · main
+- [ ] 적용 기간은 조회기간 줄의 **이름 줄 오른쪽**이다 — 패널의 일반 흐름 안이다. — `tests/test_app_navigation.py::test_the_applied_range_stands_in_the_period_name_row` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 다섯째 여는 칸 — 시나리오 관리 카드의 「공식으로 지정…」도 다른 팝업 열림 키부터 비운다. — `tests/test_app_navigation.py::test_the_official_popup_opener_clears_the_other_popup_keys_first` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 방문 차례는 페이지가 바뀐 회차에만 오른다. 같은 페이지의 rerun 에서도 오르면 그 차례를 보는 화면(설비 RawData 의 미리보기)이 브라우저에 입력이 그대로인데도 미리보기를 거둔다. — `tests/test_app_navigation.py::test_the_page_visit_count_rises_only_when_the_page_changes` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 화면 값 `page_visit_count` = `first`
+  - 같음 화면 값 `page_visit_count` = `first + 1`
+  - 같음 화면 값 `page_visit_count` = `first + 2`
+- [ ] HOME 은 「✓ 적용」, 범위를 저장할 때 담기만 하는 시나리오 관리는 중립 「선택」이다. — `tests/test_app_navigation.py::test_the_range_says_applied_only_where_the_screen_read_it` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 「:material/check_circle: 적용 · 26.01–26.03」
+  - 같음 「선택 · 26.01–26.03」
+- [ ] 시나리오 팝업은 세션 키로 열린다 — 페이지가 다시 도는 회차에도 닫히지 않고, 페이지를 옮기면 `forget_page_dialogs` 가 버린다(닫지 않고 떠나면 돌아왔을 때 저절로 뜨지 않게). — `tests/test_app_navigation.py::test_the_scenario_dialog_stays_open_across_reruns_and_closes_on_leaving` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「sidebar_load_revision」 — button
+  - 안 보임 「sidebar_load_revision」 — button
+
+### tests/test_area_b_alerts.py
+
+- [ ] 탭을 늘 그리지만 상태 알림은 열린 탭의 것만 낸다 — 「Capa 시나리오」(`SC-01`) · 「DB 등록」(`AD-04`) · 「자동 갱신」(`AU-01/02`). 표지의 탭 이름이 「그 화면으로」 의 탭이다. — `tests/test_area_b_alerts.py::test_scenario_management_alerts_only_from_the_open_tab` · 확신 상 · 파일 단위 규칙 UI-NTF-02, UI-NTF-08
+  - 같음 「Capa 시나리오」 — tab
+  - 같음 「DB 등록」 — tab
+  - 같음 「자동 갱신」 — tab · code
+  - 안 보임 「AD-04」 — tab · code
+  - 안 보임 「SC-01」 — tab · code
+- [ ] 공식버전이 없고 시나리오가 보관본만 남았으면 `SC-01` 이 고를 것 없는 목록 대신 보관함의 「되돌리기」 를 가리킨다(검수 보드 st-sc01 — 작은 결정 a8 과 같은 꼴). 활성 시나리오가 있으면 보관함을 가리키지 않는 다른 글이다. — `tests/test_area_b_alerts.py::test_the_missing_official_alert_points_at_the_archive_when_only_archives_are_left` · 확신 상 · 파일 단위 규칙 UI-NTF-02, UI-NTF-08
+  - 같음 「Capa 시나리오」 — tab
+  - 보임 「보관본만 있음 · 목록 관리 「보관함」 › 「되돌리기」」 — short
+  - 보임 「「보관함」 에서 「되돌리기」 한 뒤 「공식으로 지정…」」 — full
+  - 안 보임 「보관함」 — short
+
+### tests/test_equipment_scenario_screens.py
+
+- [ ] 세션이 그대로여도 고르지 않은 상자는 돌아왔을 때 그 시나리오 최신을 다시 본다 — 다른 세션이 저장한 새 리비전으로. 고른 리비전은 세션이 그대로라 남는다. — `tests/test_equipment_scenario_screens.py::test_a_box_nobody_picked_takes_what_another_session_saved_on_return` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] r1 되돌리기 확인 체크를 켠 채 같은 r1 의 「여기서 새 시나리오」 를 누른다 — 그 사이 다른 사용자가 같은 r1 로 되돌려 되돌리기 단추가 빠졌다. 되돌리기를 누르지 않았으니 「그 사이 같아짐」 알림으로 회차를 끊지 않고 새 시나리오를 만든다 — 끊으면 되돌리기 뒤에 그리는 단추의 누름이 버려진다. 쳐 둔 「공식 지정 메모」 도 남는다. — `tests/test_equipment_scenario_screens.py::test_a_branch_press_after_someone_else_restored_the_same_is_not_eaten_by_the_restore_notice` · 확신 중
+  - 같음 「B 공식 지정 메모」 — value · text_input
+  - 보임 「B 분기 시나리오」
+  - 안 보임 「되돌릴 것이 없습니다 — 아무것도」 — value
+- [ ] 남이 먼저 바꾼 설비 시나리오 이름·리비전명(「E2E*가정*D」·「B*안*2」)은 거절 글에서도 별표 그대로다 — 예외 글은 물결표만 막아 「E2E<em>가정</em>D」 로 기울고 별표가 사라졌다(E2E r5). 지금 이름을 잘못 읽게 된다. — `tests/test_equipment_scenario_screens.py::test_a_name_refusal_keeps_the_asterisks_of_the_name_someone_else_wrote` · 확신 중
+  - 보임 「먼저 이름을 바꿨습니다(지금: E2E\*가정\*D)」 — value · error
+  - 보임 「먼저 리비전명을 바꿨습니다(지금: B\*안\*2)」 — value · error
+- [ ] 남이 먼저 바꾼 설비 시나리오 이름·리비전명(「E2E~가정~D」·「B~안~2」)은 거절 글에서도 물결표 그대로다 — 저장소 예외 글이 날 이름을 담아 마크다운이 「E2E<del>가정</del>D」 로 그렸다. — `tests/test_equipment_scenario_screens.py::test_a_name_refusal_keeps_the_tildes_of_the_name_someone_else_wrote` · 확신 중
+  - 보임 「먼저 이름을 바꿨습니다(지금: E2E\~가정\~D)」 — value · error
+  - 보임 「먼저 리비전명을 바꿨습니다(지금: B\~안\~2)」 — value · error
+- [ ] 고른 리비전은 올라와 있는 쌍이 그대로인 동안만 남는다(`REVISION_SEED_KEY` 와 같은 약속) — 세션이 새 리비전으로 가면 상자가 최신으로 돌아와 다음 동작이 옛 고름에 걸리지 않는다. — `tests/test_equipment_scenario_screens.py::test_a_picked_revision_gives_way_when_the_session_moves` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 다른 시나리오를 살펴보던 고름은 세션 시나리오가 그대로인 동안 남는다 — 세션이 자기 시나리오 안에서 새 리비전으로 간 것은 그 고름의 전제가 아니다. 세션이 다른 시나리오로 가면 시나리오 상자가 세션을 따라가고 앞 고름은 되살아나지 않는다. — `tests/test_equipment_scenario_screens.py::test_a_picked_scenario_stays_while_the_session_only_moves_within_its_own_scenario` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 확인 체크 뒤 다른 사용자가 저장하면(확인 글을 정한 그 시나리오 최신이 바뀜) 누른 회차에 체크가 풀린 새 칸이 서고 단추가 잠긴다 — 본 적 없는 차이로 되돌리지 않고 까닭을 알린다. 바뀐 글을 보고 다시 체크하면 그 글의 수대로 되돌린다. — `tests/test_equipment_scenario_screens.py::test_a_restore_confirmed_before_someone_else_saved_waits_for_a_new_confirm` · 확신 중
+  - 보임 「호기 2대의 일정이 바뀌고」 — label
+  - 보임 「확인 체크를 풀었습니다」
+  - 보임 「호기 3대의 일정이 바뀌고」 — label
+  - 안 보임 「확인 체크를 풀었습니다」
+  - 보임 「r1의 일정으로 되돌려 r4를 저장했습니다(일정이 바뀐 호기 3대).」
+- [ ] 세션을 다른 리비전으로 옮겼다는 알림(미저장 설비 편집을 버렸다는 말)은 사건 알림(`SB-14` — 알림창 · Alarm)이고 자리에는 그리지 않는다. 설비 세션은 그 탭이 열린 회차에만 풀므로 다른 탭을 보는 회차에는 옮기지도 알리지도 않는다. — `tests/test_equipment_scenario_screens.py::test_a_session_move_notice_rises_when_the_equipment_tab_opens` · 확신 상
+  - 손으로 봄(위 문장으로)
+- [ ] 리비전 상자의 기본은 올라와 있는 리비전이 아니라 그 시나리오 최신이다(Guide 「기본은 최신」) — 사이드바에서 옛 리비전을 올리고 돌아와도 그렇다. — `tests/test_equipment_scenario_screens.py::test_a_session_on_an_old_revision_still_opens_the_box_on_the_latest` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 설비 DB 를 읽지 못해도 Capa 시나리오 탭은 그대로 서고, 설비 시나리오 탭만 까닭을 알린다(설비 DB 는 그 탭 안에서만 연다). — `tests/test_equipment_scenario_screens.py::test_an_equipment_db_error_stays_inside_the_equipment_section` · 확신 상
+  - 같음 「목록 관리」 segmented_control `scenario_page_mode` — value · segmented_control
+  - 안 보임 「설비 시나리오를 준비하지 못했습니다」
+  - 보임 「설비 시나리오를 준비하지 못했습니다」
+  - 수 tabs = `4` — tabs · main
+- [ ] 옛 배포 리비전이 공식 일정과도 합쳐지지 않으면 설비 화면이 「준비하지 못했습니다」 로 멈추지 않고 공통만 읽어 **일정 없이** 연다(배지 「일정 없이 엶」·알림). 설비 시나리오 탭은 이어 쓰기 단추 대신 그 까닭과 백업 복원을 말하고, Space 도 열린다(편집 잠금). — `tests/test_equipment_scenario_screens.py::test_an_unmergeable_legacy_trace_opens_the_screens_without_schedules_and_says_restore` · 확신 상
+  - 안 보임 「준비하지 못했습니다」 — full · alert · active · value · warning · sidebar
+  - 보임 「일정 없이 열었습니다」 — full · alert · active · value · warning · sidebar
+  - 보임 「옛 배포로 저장한 설비 리비전 1개」 — full · alert · active · value · warning · sidebar
+  - 같음 「운영 일정」 — label
+  - 보임 「일정 없이 엶」 — value · caption · sidebar
+  - 같음 「운영 일정 · ● 일정 없이 엶」 차례
+  - 보임 「일정 없이 열었습니다」
+  - 같음 「설비 시나리오」 — tab
+  - 보임 「:material/block: 이어 쓰기 막힘」
+  - 안 보임 「이어 쓸 수 없습니다」
+  - 보임 「이어 쓸 수 없습니다」 — help · button
+  - 보임 「백업을 복원하세요」 — help · button
+  - 안 보임 「준비하지 못했습니다」
+- [ ] 탭을 오가도 목록 표에서 고치고 저장하지 않은 이름은 남는다 — 위젯이 아니라 행 id 초안이라 돌아오면 그대로이고 화면 탭 줄의 점도 남는다(다음 「변경 저장」 에 실린다). Guide 도 그렇게 적는다 — 사라지는 것은 설비 시나리오 탭 입력 칸에 적던 글뿐이다. — `tests/test_equipment_scenario_screens.py::test_moving_between_the_tabs_keeps_unsaved_list_edits` · 확신 상
+  - 안 보임 「저장하지 않은 표 편집은 사라집니다」
+  - 보임 「표에서 고치고 저장하지 않은 이름·순서는 남아」
+- [ ] 공식 시나리오에 발행하지 않은 더 새 리비전(r2)이 있으면 값 줄이 「공식 지정 안 함」 이고 (저장소 `_plan_publish` 와 같은 판정), 되돌린 r3 을 발행하지 않고 알림이 그 까닭과 「공식으로 발행」 을 말한다. — `tests/test_equipment_scenario_screens.py::test_restoring_the_official_scenario_over_an_unpublished_revision_says_it_did_not_publish` · 확신 중
+  - 끝이 같음 「 · 공식 지정 안 함」
+  - 끝이 같음 「공식 설비 시나리오라 저장과 같이 새 리비전을 공식으로 지정합니다 — 지정하지 않은 더 새 리비전이 있으면 지정하지 않습니다.」 button `equipment_scenario_manage_restore_v1` — help · button
+  - 보임 「r1의 일정으로 되돌려 r3을 저장했습니다」
+  - 보임 「공식 설비 시나리오에 공식으로 지정하지 않은 더 새 리비전이 있어 공식 지정은 하지 않았습니다 — 이 탭의 「공식으로 지정」 으로 냅니다.」
+  - 안 보임 「지정했습니다.」
+- [ ] S2 리뷰 — 공식 시나리오의 「가정이던 때」 리비전(배치 차이만 다름)을 고르면 저장소는 차이를 버리고 쓸 것이 없다고 본다. 확인 화면도 같은 판정이라 확인 체크·단추를 세우지 않고(전에는 체크·단추가 서고 누르면 아무것도 쓰지 않았다), 단추가 없어 풍선도 없으니 결론 앞 표지가 차이가 따라오지 않는다고 적는다. — `tests/test_equipment_scenario_screens.py::test_restoring_the_official_scenario_to_a_layout_only_revision_offers_nothing` · 확신 중
+  - 보임 「배치 차이 호기 1행 따라오지 않음」
+  - 보임 「모두 같아 되돌릴 것이 없습니다」
+  - 안 보임 「공식으로 지정합니다」
+- [ ] 이 세션에 저장하지 않은 설비 편집이 있으면 되돌린 뒤에도 세션을 새 리비전으로 옮기지 않는다 — 편집을 버리지 않고, 알림이 사이드바에서 최신을 불러오라고 말한다. 탭의 리비전 상자는 새 리비전으로 간다. — `tests/test_equipment_scenario_screens.py::test_restoring_with_unsaved_equipment_edits_leaves_the_session_where_it_was` · 확신 중
+  - 보임 「r1의 일정으로 되돌려 r3을 저장했습니다」
+  - 보임 「저장하지 않은 설비 편집이 있어 보던 리비전을 그대로 둡니다」
+  - 안 보임 「이 세션을」
+  - 같음 「운영 일정 · ● r2 · 최신 아님」 차례
+- [ ] 시나리오 관리 탭 넷 — 처음은 Capa 시나리오이고, 설비 시나리오 탭 본문은 그 탭이 열린 회차에만 선다(옛 「관리할 시나리오」 전환은 없다). — `tests/test_equipment_scenario_screens.py::test_scenario_management_opens_on_capa_and_the_equipment_tab_draws_only_when_open` · 확신 상
+  - 앞이 같음 「:material/account_tree:」
+  - 안 보임 「관리할 시나리오」 — label · segmented_control
+  - 같음 「목록 관리」 segmented_control `scenario_page_mode` — value · segmented_control
+  - 안 보임 「설비 시나리오」 — columns · value · dataframe
+  - 보임 「설비 시나리오」 — columns · value · dataframe
+  - 같음 「운영 일정 · 공식 v1 · r1 · ● r1」 차례
+- [ ] 확인 체크는 고른 리비전의 확인 글에 묶인다 — r1 에서 체크한 뒤 r2 를 고르면 r2 의 확인 글은 풀린 채 서고 단추가 잠긴다(r2 글을 보지 않고 되돌리지 않게). 새 리비전명 칸도 리비전마다 따로다(「r1 일정 복원」 이 r2 로 따라가지 않게). 리비전만 바꾼 것이라 「그 사이 바뀌었다」 알림은 없다. — `tests/test_equipment_scenario_screens.py::test_the_restore_confirm_and_fields_belong_to_the_chosen_revision` · 확신 중
+  - 앞이 같음 「r2의 일정으로 되돌립니다」 — label
+  - 같음 「」 — value
+  - 안 보임 「확인 체크를 풀었습니다」
+- [ ] 「시나리오 이름 바꾸기」 칸은 팝오버 안에서 매 회차 그려져 key 가 남는다 — 고치지 않은 칸은 남이 바꾼 이름으로 다시 서고, 고치던 칸은 그 사이 남이 바꿨으면 덮지 않고 거절해 지금 이름을 알린다(칸을 세울 때 본 이름과 대조한다). — `tests/test_equipment_scenario_screens.py::test_the_scenario_name_field_follows_a_rename_by_someone_else_and_refuses_over_it` · 확신 중
+  - 같음 「운영 일정」 text_input `field` — value · text_input
+  - 같음 「셋업 B」 text_input `field` — value · text_input
+  - 보임 「설비 시나리오 이름을 바꾸지 않았습니다 — 다른 사용자가 먼저 이름을 바꿨습니다(지금: 셋업 C)」
+  - 같음 「셋업 C」 차례
+  - 같음 「셋업 C」 text_input `f'{RENAME_KEY}__g1__{OPERATIONS}'` — value · text_input
+- [ ] (the scenario section clones publishes and the session stays pinned) — `tests/test_equipment_scenario_screens.py::test_the_scenario_section_clones_publishes_and_the_session_stays_pinned` · 확신 중
+  - 같음 「운영 일정 · 공식 v1 · r1 · ● r1」 차례
+  - 보임 「설비 시나리오」 — columns · value · dataframe
+  - 같음 「운영 일정」 차례 — value · dataframe
+  - 같음 「운영 일정 · 셋업 실무」 차례 — markdown
+  - 보임 「「셋업 실무」 r1을 만들었습니다」
+  - 같음 「운영 일정 · 활성 · ● r1」 차례
+- [ ] 리비전명은 이름표다 — 저장하면 리비전 표가 바로 새 이름을 보인다. 칸을 세운 뒤 남이 먼저 바꿨으면 덮지 않고 맨 위에 지금 이름을 알리고 칸을 그 이름으로 다시 세운다. — `tests/test_equipment_scenario_screens.py::test_the_tab_names_a_revision_and_refuses_a_name_someone_changed_meanwhile` · 확신 중
+  - 보임 「r1 · 셋업 전 일정 — 리비전명을 저장했습니다」
+  - 같음 「셋업 전 일정」 차례
+  - 같음 「셋업 전 일정」
+  - 보임 「다른 사용자가 먼저 리비전명을 바꿨습니다(지금: 남이 바꿈)」
+  - 같음 「남이 바꿈」
+  - 같음 「남이 바꿈」 text_input `f'{REVISION_NAME_KEY}__g2__{first}'` — value · text_input
+- [ ] 「여기서 새 시나리오」 는 최신이 아닌 리비전에서도 된다 — 새 시나리오 r1 은 그 리비전의 일정이고 그 뒤 공통 대장에 든 호기는 일정 없음이다(값 줄이 수를 적는다). — `tests/test_equipment_scenario_screens.py::test_the_tab_starts_a_new_scenario_from_an_old_revision` · 확신 중
+  - 보임 「새 설비 시나리오 r1 · 일정 없음 1대(r1 뒤에 든 호기 1대)」
+  - 보임 「「운영 일정」 r1에서 설비 시나리오 「r1 가지」 r1을 만들었습니다」
+  - 안 보임 「함께 옮겼습니다」
+  - 안 보임 「r1 가지」
+- [ ] 설비 DB 를 여는 것은 「설비 시나리오」 탭이 열린 회차뿐이다(AGENTS 5장 9) — 다른 세 탭을 보는 회차에는 연결을 하나도 만들지 않는다. 탭 넷을 다 그려도 설비 본문은 `tab.open` 으로 건너뛴다. — `tests/test_equipment_scenario_screens.py::test_the_tabs_outside_the_equipment_tab_never_connect_to_the_equipment_db` · 확신 상
+  - 보임 「설비 시나리오」 — columns · value · dataframe
+
+### tests/test_no_revision_pages.py
+
+- [ ] 공식버전이 없어 멈춘 화면은 어디서나 마크가 아니라 회색 한 줄이고, 알림은 그 화면 코드의 사건 알림이 아니라 공식버전 없음 상태 알림 `SC-01` 하나다(시나리오 관리 탭과 같은 표지 — 범위 · 지문이 같다). 리비전으로 본문을 그리는 화면은 반드시 그 알림을 내고, 그 알림을 낸 화면은 시나리오 관리(목록 탭이 회색 줄 없이 알림을 낸다)만 빼고 모두 그 한 줄이 선다 — 필요 단축 일정 · 재공 현황도 그렇다. 멈춘 사이드바 공정 줄도 본문과 같은 「공식버전 없음」 이다. — `tests/test_no_revision_pages.py::test_no_screen_shows_the_error_mark_for_a_missing_official` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-NTF-02, UI-NTF-08, UI-TXT-04
+  - 같음 「check」 — level
+  - 안 보임 「DuckDB」 (소스 조각) — full
+- [ ] 시나리오 관리 「Capa 시나리오」 탭이 내는 `SC-01` 과 멈춘 계산 화면이 내는 `SC-01` 은 같은 줄(범위) · 같은 지문 · 같은 글이다 — 두 화면을 오가도 알림창이 다시 뜨지 않는다. — `tests/test_no_revision_pages.py::test_the_scenario_tab_and_a_stopped_screen_raise_the_same_row` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-NTF-02, UI-NTF-08, UI-TXT-04
+  - 손으로 봄(위 문장으로)
+
+### tests/test_scenario_list_scope.py
+
+- [ ] 줄 고르기(`open`)는 구역 회차 하나다 — 오른쪽 칸 리비전 표가 새 시나리오로 서고 표는 보낸 op 의 ack 를 받는다. 그 회차의 델타는 모두 구역 것이다 — 사이드바 · 머리 · 숨은 탭(설비 시나리오 · DB 등록 · 자동 갱신)은 돌지 않는다. 구역이 이벤트 칸에 쓰는 자리는 앱 전체 회차와 같다(R5). — `tests/test_scenario_list_scope.py::test_a_row_pick_is_one_scope_run_that_keeps_its_ack_and_leaves_the_page` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 구역 회차는 `app.py` 의 실행 핀 밖에서 돈다 — 구역 본문이 핀(`pinned_connections`)을 스스로 잡아 줄 고르기 한 번의 읽기(목록 · 공식 이력 · 리비전 …)가 DuckDB 인스턴스 하나를 나눠 쓴다. 핀이 없으면 연결마다 인스턴스를 새로 만들고 닫을 때 체크포인트를 돈다. — `tests/test_scenario_list_scope.py::test_a_scope_run_reads_the_database_under_one_pin` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 구역 회차에 목록을 읽지 못하면(`BOOTSTRAP_ERRORS` — 다른 프로세스가 잠깐 쥔 잠금) 그 구역 자리에 코어 화면 카드(R6)가 서고 회차는 멈춤으로 끝난다 — 구역 위젯을 그리기 전에 앱 전체로 올리지 않는다(R1). 멈춘 회차는 서버 세션에서 그리지 못한 구역 위젯의 상태 값을 지우지 않으므로 보낸 op 의 출납이 세션에 남는다. 이 시험은 서버 몫까지만 본다 — 브라우저는 그 구역에서 다시 그리지 않은 목록 마운트를 걷어 다음 회차에 새 마운트로 세우므로 옛 마운트 op 의 ack 가 닿는다고 기대지 않는다(AGENTS 9장 R6). — `tests/test_scenario_list_scope.py::test_a_scope_run_that_cannot_read_the_list_stops_on_the_card_and_keeps_the_outbox` · 확신 중
+  - 보임 「capa_page_failure」 (소스 조각)
+- [ ] 오른쪽 칸 바꿈은 맨 위 칸이 대신 내는 결과 알림의 갈래(`_notices_without_a_place`)를 바꿔 본문 뒤에서 앱 전체로 올라간다. — `tests/test_scenario_list_scope.py::test_changing_the_side_panel_rises_after_the_body` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 오른쪽 칸 다섯(상세 · 점검 · 저장 전 변경 · 공식 이력 · 보관함)이 이벤트 칸에 같은 수의 자리를 쓴다 — 결과 칸이 없는 공식 이력 · 보관함도 빈 스타일 한 자리다. — `tests/test_scenario_list_scope.py::test_every_side_writes_the_same_event_slots` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 「선택한 리비전 불러오기」 는 올라와 있는 시나리오(머리 띠 · 사이드바 — 구역 밖)를 바꿔 콜백 끝에서 앱 전체로 올라간다. — `tests/test_scenario_list_scope.py::test_loading_a_revision_from_the_scope_rises_to_the_app_run` · 확신 중
+  - 같음 화면 값 `active_persisted_scenario_id` = `second`
+- [ ] 「점검」 칸에서 다른 줄을 열고 리비전을 고르는 것은 같은 칸 안 조작이라 구역 회차 하나이고, 구역이 이벤트 칸에 쓰는 자리는 앱 전체 회차와 같다(R5 — 묶음 줄 · 펼친 표 · 「행 보기」 도 이벤트 칸을 쓰지 않는다. 내장 시드는 펼칠 행이 없어 「행 보기」 는 실제 브라우저로 본다). — `tests/test_scenario_list_scope.py::test_the_check_side_stays_in_the_scope_with_the_same_event_slots` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 첫 이름 고침은 화면 탭 점 · 변경 칩(구역 밖)을 바꿔 콜백 끝에서 앱 전체로 올라간다 — 표는 그 op 의 ack 를 받고 알약이 선다. 다음 고침은 구역 회차 하나이고 알약의 수는 구역이 「시나리오 작업」 줄 바깥 칸에 다시 쓴다. 마지막 고침을 되돌리면 다시 올라가 알약이 걷힌다. — `tests/test_scenario_list_scope.py::test_the_first_rename_rises_and_the_next_counts_the_badge_in_the_scope` · 확신 중
+  - 같음 「:orange-badge[:material/edit_note: 저장 전 변경 1건]」 차례
+  - 보임 「저장 전 변경 2건」
+
+### tests/test_scenario_management_page.py
+
+- [ ] 따뜻한 프로세스에서는 저장소 생성자가 캐시라 페이지의 준비 단계가 DB 를 열지 않는다. — `tests/test_scenario_management_page.py::test_a_database_held_by_another_program_shows_the_notice_instead_of_a_traceback` · 확신 중
+  - 보임 「다른 프로그램이 파일을 열어 두었습니다」
+  - 안 보임 「시나리오 작업」 — label · segmented_control
+  - 같음 「:material/database: Capa 시나리오 · :material/account_tree: 설비 시나리오 · :material/cloud_download: DB 등록 · :material/autorenew: 자동 갱신」 차례 — label · tabs · main
+- [ ] 고친 시나리오를 남이 보관 · 삭제하면 그 고침을 빼고 그 회차 알림창에 알린다(맨 위 알림 앞에서 맞춘다 — 뒤에서 맞추면 다음 조작까지 숨는다). 이 세션이 한 보관은 알리지 않는다. — `tests/test_scenario_management_page.py::test_a_gone_rows_edit_is_dropped_and_told_on_that_run` · 확신 중
+  - 보임 「고침 1건을 버렸습니다」 — value
+- [ ] 하나라도 거부되면 아무것도 쓰지 않고 행마다 까닭을 적는다. 이름 맞바꾸기는 된다. 막힘은 저장 전에도 그 칸과 수 넷에 보인다. — `tests/test_scenario_management_page.py::test_a_list_save_with_one_refused_name_writes_nothing` · 확신 중
+  - 같음 「같은 이름의 시나리오가 이미 있습니다. 이름을 바꿔 저장하세요.」 — problem
+  - 앞이 같음 「저장하지 않았습니다 — 하나라도 막히면 아무것도 쓰지 않습니다.」 — value · error
+  - 보임 「1행 「…」」 (틀) — value · error
+  - 보임 「시나리오명 3건을 저장했습니다.」 — value
+- [ ] 순서를 한 번도 저장하지 않은 목록에서 아래 행의 이름만 고쳐 「변경 저장」 해도 그 행이 맨 위로 가지 않는다 — 순서를 저장한 적 없는 행은 만든 시각 차례라(`list_order NULLS LAST, created_at DESC`) 이름 변경이 올리는 「최근 수정」을 따르지 않는다. 「최근 수정」 칸은 그대로 오른다. — `tests/test_scenario_management_page.py::test_a_name_only_save_keeps_the_row_where_the_table_showed_it` · 확신 중
+  - 보임 「시나리오명 1건을 저장했습니다.」 — value
+- [ ] 리비전 줄을 누르고 바로 단추를 눌러도 그 리비전에 걸린다 — 단추 콜백이 출납을 먼저 접는다. 고름이 트리거였으면 다음 누름에 덮여 옛 리비전을 올렸다. — `tests/test_scenario_management_page.py::test_a_pick_sent_with_the_press_is_the_revision_loaded` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 첫 탭의 「변경 저장」이 DB 등록 폼 글자를 버리지 않는다. — `tests/test_scenario_management_page.py::test_a_picked_bigdataquery_row_keeps_its_form_after_the_list_order_is_saved` · 확신 중
+  - 같음 「DEMO-A-001」
+  - 보임 「누적 순서를 저장했습니다.」 — value
+  - 같음 「알파 시뮬 (DEMO-A-001)」
+- [ ] 순서 칸 번호 · 끌기 · 위로 · 아래로 · 맨 위로는 브라우저에서 모두 `move` 다(`before` — 뒤에 올 줄). 미저장 순서 고침으로 쌓이고 「변경 저장」 한 번으로 쓴다. 저장 차례로 돌아오면 고침이 없다. — `tests/test_scenario_management_page.py::test_a_place_number_and_the_buttons_arrive_as_moves_and_one_save_writes_them` · 확신 중
+  - 보임 「저장 전 변경 3건」
+  - 안 보임 「place」 (소스 조각)
+  - 보임 「누적 순서를 저장했습니다.」 — value
+- [ ] 결과 칸은 그 칸이 선 회차에만 그린다. 칸이 안 서면 맨 위 칸이 알림창 · Alarm 으로 꺼낸다 — 사라진 위젯의 콜백도 돌아 「변경 저장」 을 누른 사이 칸이 옮겨도 저장은 된다. 알림이 그 칸을 다시 열 때까지 잠자면 거부를 저장된 줄로 믿는다. — `tests/test_scenario_management_page.py::test_a_result_notice_goes_to_the_alert_popup_when_its_panel_is_closed` · 확신 중
+  - 안 보임 「저장 거부 글」 — value · error
+  - 같음 「저장 거부 글」 차례 — value · error
+  - 안 보임 화면 값 `scenario_list_notice`
+  - 안 보임 「카드 거부 글」 — value · error
+  - 같음 「카드 거부 글」 차례 — value · error
+- [ ] 리비전 표도 그 칸을 고칠 때 본 이름과 대조한다 — 남의 변경 뒤 다른 줄을 골라 회차가 더 돌아도 남의 이름을 덮지 않는다(2026-10-22 리뷰). 리비전 고침은 다른 시나리오를 열어도 남아 그 이름도 그대로 막힌다. — `tests/test_scenario_management_page.py::test_a_revision_name_changed_elsewhere_is_not_overwritten_after_more_runs` · 확신 중
+  - 같음 「다른 사용자가 먼저 이름을 바꿨습니다(지금: 남이 고친 이름).」 — problem · id
+  - 안 보임 「먼저 이름을 바꿨습니다」 — value · warning
+  - 보임 「r2 「…」」 (틀) — value · warning · error
+- [ ] 다른 사용자가 먼저 바꾼 리비전이 하나라도 있으면 아무 이름도 쓰지 않고 그 리비전을 적는다. — `tests/test_scenario_management_page.py::test_a_revision_name_changed_elsewhere_refuses_the_whole_save` · 확신 중
+  - 보임 「r2 「…」」 (틀) — value · error
+- [ ] 다른 세션이 고른 리비전의 이름을 바꿔도 「불러오기」·「공식으로 지정…」은 고른 리비전에 걸린다. — `tests/test_scenario_management_page.py::test_a_revision_renamed_elsewhere_is_still_the_one_loaded_and_published` · 확신 중
+  - 같음 「이름 바꿀 시나리오 r…… 불러왔습니다.」 (틀) — value
+  - 보임 「r… · 두 번째로 바뀐 이름」 (틀) — value · markdown
+- [ ] 이름은 사용자가 그 칸을 고칠 때 **본** 이름과 대조한다(S6 비교 후 쓰기). — `tests/test_scenario_management_page.py::test_a_scenario_name_changed_elsewhere_is_not_overwritten_after_more_runs` · 확신 중
+  - 같음 「내가 바꾼 이름」 — name
+  - 같음 「다른 사용자가 먼저 이름을 바꿨습니다(지금: 남이 바꾼 이름).」 — problem
+  - 안 보임 「먼저 이름을 바꿨습니다」 — value · warning
+  - 보임 「남이 바꾼 이름」
+  - 안 보임 「내가 바꾼 이름」
+  - 보임 「시나리오명 1건을 저장했습니다.」 — value · warning
+  - 같음 「내가 바꾼 이름」
+- [ ] 리비전이 없는 시나리오 — 표는 빈 채 서고 불러오기 · 공식 지정 없이 보관만 남는다. — `tests/test_scenario_management_page.py::test_a_scenario_without_a_revision_stands_with_a_line_and_no_load_button` · 확신 중
+  - 보임 「이 시나리오에 저장된 리비전이 없습니다.」 — value · caption
+  - 안 보임 「선택한 리비전 불러오기」 — label · button
+  - 보임 「보관…」 — label · button
+- [ ] 실제 DB — 리비전을 편집 없이 올린 세션의 「신규 리비전 저장」 은 새 리비전을 만들지 않고 팝업에 「바뀐 것이 없습니다」 를 적는다(2026-11-01 개선 I5). 올린 세션의 표는 DB 를 오간 형이라 등록 때 지은 지문과 갈려도 같은 내용으로 본다(저장소가 저장된 표로 지문을 다시 짓는다). 가상 제품을 등록하면(이력이 바뀜) 평소대로 저장한다. — `tests/test_scenario_management_page.py::test_a_sidebar_save_with_nothing_changed_makes_no_revision` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 「신규 시나리오 저장」 을 느리게 두 번 누르면 둘째 누름이 저장 뒤 새로 선 빈 폼에 닿는다 — 한 건만 저장됐는데 방금 성공 자리에 「필수 칸이 비어 있습니다」 가 섰다(위젯 세대 한 길 후속 ③, VOC 의 `just_written` 꼴). 쓰기 직후(`TRAILING_PRESS_SECONDS`)의 손대지 않은 빈 폼 제출은 그 꼬리로 보고 거절을 세우지 않는다 — 첫 저장의 성공 표지는 맨 위 칸이 같은 id 로 다시 보낸다. 창이 지난 빈 제출과 저장한 적 없는 빈 제출은 그대로 거절한다. AppTest 회차 사이 시간이 들쭉날쭉해 창은 시험이 정한다 — 성공 표지를 다시 보내는 창(`alerts.RESEND_SECONDS`)도 같다. — `tests/test_scenario_management_page.py::test_a_slow_second_press_on_the_cleared_clone_form_keeps_the_success` · 확신 중
+  - 보임 「복제 A를 저장했습니다」 — value
+  - 보임 「복제 A를 저장했습니다」 — full · alert · flash
+- [ ] 옮기기는 그린 저장 차례의 지문을 들고 온다 — 다르면 그 op 만 거절하고 알린다. 저장 사이에 고친 것은 반영하지 않고 수를 세어 알린다(사라지는 고침을 말없이 버리지 않는다). — `tests/test_scenario_management_page.py::test_a_stale_move_is_refused_alone_and_an_old_generation_edit_is_told` · 확신 중
+  - 보임 「목록 차례가 바뀌어」 — value
+  - 보임 「저장 사이에 고친 1건」 — value
+  - 안 보임 「버려질 이름」
+- [ ] 마지막 앱 전체 회차 뒤 남이 보관한 시나리오의 「공식으로 지정…」 은 팝업을 세우지 않고 카드 곁에만 알린다 — 연 회차에는 지정 단추를 누르지 않았으니 저장소 거부가 없다. — `tests/test_scenario_management_page.py::test_an_official_popup_opened_on_a_scenario_archived_meanwhile_does_not_open` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 팝업 본문이 저장소를 다시 읽지 못하면(파일 잠금) 팝업을 걷지 않고 친 공식버전명 · 메모와 함께 다시 그린다 — 지정하지 않고 까닭은 알림창 · Alarm 에만(작은 결정 a7 「지금대로」 — 걷으면 적은 글을 잃는다). 앱 전체를 다시 돌리지 않는다 — 같은 잠금에 페이지가 서지 못해 팝업이 사라진다. 잠금이 풀린 뒤 다시 누르면 친 이름으로 지정된다. — `tests/test_scenario_management_page.py::test_an_official_popup_that_cannot_reread_keeps_itself_and_the_typed_text` · 확신 중
+  - 같음 「잠금 중 친 이름」 text_input `scenario_official_release_name` — value · text_input
+  - 같음 「잠금 중 친 메모」 text_area `scenario_official_release_note` — value · text_area
+  - 수 code = `1` — value · code
+  - 같음 「FL-04」 — value · code
+  - 보임 「다른 프로그램이 파일을 열어 두었습니다」 — value · code
+  - 같음 「잠금 중 친 이름」
+- [ ] 팝업을 그린 뒤 남이 그 시나리오를 보관하면 지정 단추에서 저장소가 거부한다 — 알림창의 까닭 「보관된 시나리오는 …」 과 카드 곁 「고른 시나리오가 바뀌어 …」 둘이다(작은 결정 a7 「지금대로」). 팝업 본문이 다시 읽다가 보관본을 빠진 줄로 보고 먼저 걷으면 까닭 글 없이 카드 곁 하나만 남는다. — `tests/test_scenario_management_page.py::test_an_official_popup_whose_scenario_was_archived_meanwhile_gives_both_notices` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 팝업을 그린 뒤 남이 그 시나리오를 보관하고 영구 삭제까지 하면 다시 읽기가 빈 대상을 받아 팝업을 걷는다 — 그 사이 보관만 된 것(저장소 거부)과 같이 알림창의 까닭과 카드 곁 「고른 시나리오가 바뀌어 …」 둘이다(검수 보드 sc-purged — a1 답과 같은 꼴). — `tests/test_scenario_management_page.py::test_an_official_popup_whose_scenario_was_deleted_meanwhile_gives_both_notices` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 왼쪽 줄을 누르고 바로 옛 카드 단추를 누르면 아무것도 하지 않고 알린다 — 불러오기에는 확인 팝업이 없다. 단추 key 에 시나리오 id 를 실어 옛 단추의 콜백은 옛 시나리오를 인자로 받는다. — `tests/test_scenario_management_page.py::test_an_old_card_button_does_not_act_on_the_row_opened_since` · 확신 중
+  - 보임 「고른 시나리오가 바뀌어 하지 않았습니다 — 지금 연 시나리오를 확인하세요.」 — value
+- [ ] 옛 작업 이름 「지금 편집본 복제」 는 목록 밖이라 위젯 앞에서 버린다 — 첫 작업으로 선다. — `tests/test_scenario_management_page.py::test_an_old_session_clone_mode_name_falls_back_to_the_first_mode` · 확신 중
+  - 같음 「목록 관리」 segmented_control `scenario_page_mode` — value · segmented_control
+  - 같음 「복제」 segmented_control `scenario_page_mode` — value · segmented_control
+- [ ] 옛 세션의 탭 값(위젯 칸 · 기억 칸)이 지금 탭 넷 밖이어도 멈추지 않고 첫 탭이 열린다 — 그 회차의 알림은 첫 탭 이름으로 나고, 기억 칸은 첫 탭으로 고쳐 적힌다. — `tests/test_scenario_management_page.py::test_an_old_session_tab_value_outside_the_list_opens_the_first_tab` · 확신 중
+  - 수 tabs = `4` — tabs · main
+  - 같음 「목록 관리」 segmented_control `scenario_page_mode` — value · segmented_control
+- [ ] 순서를 고치는 사이 다른 곳에서 목록 차례가 바뀌면 순서는 쓰지 않는다(남의 차례를 덮지 않음). — `tests/test_scenario_management_page.py::test_an_order_changed_elsewhere_refuses_the_order_and_keeps_the_names` · 확신 중
+  - 보임 「시나리오명 1건을 저장했습니다.」 — value
+  - 같음 「새 첫째」
+- [ ] 고침은 행 id 로 초안에 든다 — 다른 세션이 차례를 바꿔도 고친 이름은 그 시나리오에 붙는다. — `tests/test_scenario_management_page.py::test_an_unsaved_name_stays_on_its_scenario_when_another_session_reorders` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 보관·영구 삭제는 DB 의 공용 비교 대상을 비운다. 캐시된 비교 대상도 함께 비어야 한다. — `tests/test_scenario_management_page.py::test_archive_and_delete_drop_the_cached_comparison_target` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 이 세션의 보관은 그 시나리오의 고침(리비전명 포함)을 말없이 빼고, 순서 고침의 본 차례를 옮긴다 — 안 옮기면 「다른 곳에서 바뀌었습니다」 로 막히는데 거짓이다. — `tests/test_scenario_management_page.py::test_archiving_here_drops_its_edits_silently_and_keeps_the_order_edit_valid` · 확신 중
+  - 안 보임 「고침」 — value
+- [ ] 저장한 값이 폼에 남으면 한 번 더 눌러 같은 시나리오가 또 생겼다(2026-10-01 재현). — `tests/test_scenario_management_page.py::test_clone_form_clears_after_saving_and_refuses_a_taken_name` · 확신 중
+  - 보임 「복제 A를 저장했습니다」 — value
+  - 보임 「같은 이름의 시나리오가 이미 있습니다」 — value · error
+  - 같음 「복제 A」
+- [ ] 「복제」의 초기 리비전도 올라와 있는 리비전의 이력을 물려받는다. — `tests/test_scenario_management_page.py::test_clone_inherits_the_active_revisions_virtual_products_still_in_the_tables` · 확신 중
+  - 보임 「가상 제품 상속 복제를 저장했습니다. …」 (틀) — value
+  - 같음 「DEMO_VIRTUAL_B」 차례
+- [ ] 「신규 시나리오 저장」(복제)도 가상 제품 이력을 초기 리비전에 남긴다. — `tests/test_scenario_management_page.py::test_clone_keeps_the_session_virtual_products` · 확신 중
+  - 같음 「가상 제품 복제를 저장했습니다. 가상 제품 1건이 포함되어 있습니다. 실적과 대조할 수 없으므로 공식버전으로 지정하기 전에 확인하세요.」 — value
+- [ ] 감사 D3: 리비전 저장에서 막히는 편집은 「복제」로도 저장되지 않는다. — `tests/test_scenario_management_page.py::test_clone_refuses_an_edit_that_breaks_the_calculation` · 확신 중
+  - 보임 「이번 편집이 깨뜨린」 — value · error
+  - 같음 「깨진 편집 복제」
+- [ ] 복제 저장 뒤 소요대수에 들지 않은 수요(`GateVerdict.exclusion`)는 버튼 곁 경고 상자 없이 알림창 · Alarm 에만 낸다 — 사이드바 리비전 저장 · 공식 지정과 한 꼴(2026-11-04 검수 의견 home-18). 남은 계산 오류 경고(`exclusion` 거짓)도 같은 길이다(아래 물결표 시험 — 설계 규칙 AMB-05 (나)). — `tests/test_scenario_management_page.py::test_clone_that_leaves_demand_out_warns_only_through_the_alert_popup` · 확신 중
+  - 보임 「빠진 수요 복제를 저장했습니다」 — value
+  - 안 보임 「소요대수에 들지 않은 수요」 — value · warning
+  - 같음 「FL-03 · check」 차례 — code · level
+  - 안 보임 화면 값 `scenario_list_check_target`
+- [ ] 「모두 버리기」 는 확인 팝오버를 지나 고침 · 순서를 비우고 세대를 올린다 — 연 시나리오는 남는다. 옛 화면에 닿은 둘째 누름은 세대가 달라 아무 일도 없다. 그 뒤 온 옛 세대 고침은 세어 알린다. — `tests/test_scenario_management_page.py::test_discard_all_clears_the_edits_keeps_the_open_row_and_raises_the_generation` · 확신 중
+  - 같음 「모두 버리기 확인」 button `scenario_list_discard_confirm_v1` — label · button
+  - 보임 「저장하지 않은 이름 · 순서 고침을 모두 버렸습니다.」 — value
+- [ ] 열린 탭만 그리면 다른 탭을 잠깐 여는 순간 그 탭의 form 입력값이 사라진다. — `tests/test_scenario_management_page.py::test_every_tab_form_is_rendered_in_one_run` · 확신 중
+  - 같음 「:material/database: Capa 시나리오 · :material/account_tree: 설비 시나리오 · :material/cloud_download: DB 등록 · :material/autorenew: 자동 갱신」 차례 — label · tabs · main
+  - 보임 「시뮬레이션명 키워드」 — label · text_input
+  - 보임 「설정 저장」 — label · button
+  - 같음 「조회일」 — label
+  - 보임 「시뮬레이션 코드 조회」 — label · button
+- [ ] 계산 검사 거절·경고 글은 알림 상자(마크다운)다 — 오류 예시 키(편집한 칸 값)의 물결표 둘이 지움선(「P<del>Q</del>R」)이 되지 않는다. 복제 거절·복제 뒤 경고·공식 지정 거절 세 자리. — `tests/test_scenario_management_page.py::test_gate_refusals_and_warnings_keep_tildes_in_example_keys` · 확신 중
+  - 같음 「FL-03 · check」 차례 — code · level · value
+  - 안 보임 warning — warning
+- [ ] 미저장 편집이 있으면 「변경을 버리고 불러오기」를 체크해야 카드의 불러오기가 열린다. — `tests/test_scenario_management_page.py::test_loading_over_unsaved_edits_needs_the_discard_check` · 확신 중
+  - 같음 「위 「변경을 버리고 불러오기」 를 체크하면 풀립니다.」 button `load_key` — help · button
+  - 안 보임 「저장하지 않은 편집」 — value · warning
+- [ ] 보관 확인처럼 마크다운으로 그려지는 자리에 시나리오명을 글자 그대로 싣는다. 표 · 제목은 부품이 textContent 로 넣어 그대로 싣는다. — `tests/test_scenario_management_page.py::test_names_in_markdown_places_are_shown_as_typed` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] r2 에 등록한 가상 제품이 r2 를 이어 저장한 r3 에도 남는다(2026-10-05 사용자 결정 N6 = A). — `tests/test_scenario_management_page.py::test_new_revision_inherits_the_loaded_revisions_virtual_products` · 확신 중
+  - 같음 「DEMO_VIRTUAL_A」 차례
+  - 안 보임 화면 값 `session_virtual_products`
+  - 같음 「DEMO_VIRTUAL_B」 차례 — session_state
+  - 같음 「DEMO_VIRTUAL_A · DEMO_VIRTUAL_B」 차례
+- [ ] 가상 제품이 든 리비전은 확인 체크 전에 공식버전으로 지정되지 않는다(2026-10-06 사용자 결정). — `tests/test_scenario_management_page.py::test_official_release_of_a_revision_with_virtual_products_needs_a_confirmation` · 확신 중
+  - 보임 「이 리비전에는 가상 제품 1건이 포함되어 있습니다(DEMO\_VIRTUAL · 8H). 실적과 대조할 수 없는 값입니다. 그대로 공식버전으로 지정할까요?」 — value · warning
+  - 같음 「위 「가상 제품이 포함된 것을 확인했습니다」 를 체크하면 풀립니다.」 — help
+  - 앞이 같음 「공식 v2 · 」 — value
+- [ ] P1·P3 — 소요대수에 들지 않은 수요가 있는 리비전도 지정은 되지만, 지정한 사람이 건수를 본다. — `tests/test_scenario_management_page.py::test_official_release_with_demand_left_out_of_the_requirement_warns_after_publishing` · 확신 중
+  - 앞이 같음 「공식 v2 · 」 — value
+  - 안 보임 「부하량에서 빠진 계획」 — value · warning
+  - 보임 「부하량에서 빠진 계획」 — value
+  - 같음 「FL-03 · check」 차례 — code · level
+  - 안 보임 화면 값 `scenario_list_check_target`
+- [ ] 가상 제품이 없는 리비전은 전과 같다 — 경고·확인 체크 없이 버튼이 바로 열린다. — `tests/test_scenario_management_page.py::test_official_release_without_virtual_products_asks_nothing` · 확신 중
+  - 앞이 같음 「**v…** · 」 (틀) — value · markdown
+  - 같음 「:material/verified: 지금 공식과 같은 리비전」 — value · caption
+  - 안 보임 「지금 공식과 같은 리비전」 — value
+  - 같음 「지금 공식과 같은 리비전입니다 — 지정하면 같은 리비전에 새 공식 번호가 섭니다.」 — help
+  - 안 보임 「가상 제품」 — value · warning
+  - 안 보임 「가상 제품이 포함된 것을 확인했습니다」 — label · checkbox
+  - 앞이 같음 「공식 v2 · 」 — value
+- [ ] 「저장 전 변경」 을 보며 다른 줄을 눌러도 칸이 돌지 않는다(이름 여러 개를 고칠 때 칸 왕복이 없다). 그 칸 안 이름 누름은 「상세」 로 간다. 보관함 · 발행 이력에서 줄을 누르면 「상세」 로 간다. — `tests/test_scenario_management_page.py::test_opening_a_row_keeps_the_changes_panel_and_a_name_in_it_goes_to_the_detail` · 확신 중
+  - 같음 「저장 전 변경」 segmented_control `SIDE_KEY` — value · segmented_control
+  - 같음 「상세」 segmented_control `SIDE_KEY` — value · segmented_control
+- [ ] 같은 줄을 다시 열어도 고름이 남고, A → B → A 가 한 회차로 접혀 고름이 비어도 씨앗이 다시 고른다 — 불러오기가 잠긴 채 서지 않는다. 고름이 그 시나리오의 리비전이 아니어도 다시 고른다. — `tests/test_scenario_management_page.py::test_opening_again_keeps_the_pick_and_a_gone_pick_is_seeded_again` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 다른 줄을 열어도 고침은 줄 id 로 남는다 — 리비전명 고침도(옛 카드는 시나리오를 바꾸면 버렸다). 다시 그 시나리오를 열면 칸이 노랑으로 돌아오고, 「저장 전 변경」 은 시나리오별로 묶어 다 보인다. — `tests/test_scenario_management_page.py::test_opening_another_row_keeps_the_unsaved_name_order_and_revision_edits` · 확신 중
+  - 다름 「고친 리비전명」 — saved · id
+  - 보임 「저장 전 변경 5건」
+- [ ] 영구 삭제 입력 바로 위에 함께 지워질 리비전 수·공식 발행 이력 수와 되돌릴 수 없다는 말이 선다. — `tests/test_scenario_management_page.py::test_permanent_delete_says_what_goes_with_it_right_above_an_empty_box` · 확신 중
+  - 같음 「영구 삭제하면 리비전 2개와 공식 이력 1건이 함께 지워지고 되돌릴 수 없습니다.」 — value · warning
+  - 안 보임 「영구 삭제는 되돌릴 수 없습니다」 — value · caption
+  - 같음 「확인: 「지울 시나리오」를 그대로 입력하세요」 — label · text_input
+  - 같음 「」 — placeholder · text_input
+  - 같음 「secondary」 — button
+  - 같음 「위 칸에 시나리오 이름을 그대로 입력하면 풀립니다.」 — help · button
+  - 같음 「영구 삭제 실행」 — label · button
+  - 같음 「:red[영구 삭제 실행]」 — label · button
+  - 같음 「:material/delete_forever:」 — button
+- [ ] 목록 이름 바꾸기·보관·영구 삭제는 DB 의 주요 Case 프로필을 바꾼다. 캐시도 새로 읽혀야 한다. — `tests/test_scenario_management_page.py::test_rename_archive_and_delete_refresh_the_cached_main_cases` · 확신 중
+  - 보임 「시나리오명 1건을 저장했습니다.」 — value
+- [ ] 목록 표에서 시나리오명을 고쳐 「변경 저장」하면 캐시된 리비전 스냅샷도 새 이름을 돌려준다. — `tests/test_scenario_management_page.py::test_rename_refreshes_the_cached_snapshot_name` · 확신 중
+  - 안 보임 「고친 것」 — value · caption
+  - 보임 「시나리오명 1건을 저장했습니다.」 — value · caption
+  - 같음 「이름 바꾼 시나리오」
+  - 같음 「이름 바꾼 시나리오」 차례
+  - 안 보임 「saved」 (소스 조각)
+  - 같음 화면 값 `scenario_name` = `이름 바꾼 시나리오`
+- [ ] 리비전 표의 리비전명을 고쳐 「변경 저장」 한 곳에서 쓴다. — `tests/test_scenario_management_page.py::test_revision_names_are_saved_with_the_list_save` · 확신 중
+  - 같음 「r2 · r1」 차례 — no
+  - 같음 「r1 · 」 차례 — parent
+  - 같음 「첫 줄 둘째 줄」 — memo
+  - 안 보임 「변경 저장」 — label · button
+  - 같음 「공식 v…」 (틀) — mark · id · lines · groups
+  - 보임 「공식버전명은 바뀌지 않습니다」 — note · id · lines · groups
+  - 안 보임 「mark」 (소스 조각) — id · lines · groups
+  - 보임 「리비전명 2건을 저장했습니다.」 — value
+  - 같음 화면 값 `revision_name` = `공식 리비전 새 이름`
+- [ ] 보관 알림이 사라지는 회차에도 「보관함」 칸 입력의 자리가 같다 — 자리가 밀리면 다시 마운트되어 이름을 적던 영구 삭제 칸이 비었다(2026-10-01 브라우저 실측 — 옛 접힘 칸). 알림은 늘 서 있는 칸 안이다. — `tests/test_scenario_management_page.py::test_the_archive_panel_keeps_its_place_when_the_flash_disappears` · 확신 중
+  - 보임 「보관했습니다」 — value
+  - 같음 「보관 대상」 차례 — options · selectbox
+  - 안 보임 「보관했습니다」 — value
+- [ ] 되돌리기·영구 삭제 뒤 보관본 상자의 **브라우저 글자**가 서버의 선택과 같다. — `tests/test_scenario_management_page.py::test_the_archived_box_shows_what_the_next_restore_and_delete_act_on` · 확신 중
+  - 같음 「보관 가 · 보관 나 · 보관 다」 차례 — options
+  - 같음 「ACTIVE」 — options
+  - 같음 「」 — value · text_input
+- [ ] 리비전 표의 고름은 올라와 있는 리비전이 바뀌면 그 리비전으로 옮긴다(2026-10-11 리뷰). — `tests/test_scenario_management_page.py::test_the_card_follows_a_revision_loaded_from_the_sidebar_popup` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 보관본이 없으면 한 줄이 서고, 공식 발행 이력은 r 번호 · 공식버전명만이다. — `tests/test_scenario_management_page.py::test_the_history_and_archive_panels_stand_with_a_line_when_empty` · 확신 중
+  - 보임 「보관된 시나리오가 없습니다.」 — value · caption
+  - 같음 「공식버전 · 시나리오 · 리비전 · 지정시각 · 공식버전명」 차례 — columns · value · dataframe
+  - 수 columns = `1` — value · dataframe · columns
+- [ ] 「최신」은 마지막으로 저장한 리비전이고, 공식 칸은 공식 리비전 번호를 함께 적는다. — `tests/test_scenario_management_page.py::test_the_list_names_the_latest_revision_and_which_revision_is_official` · 확신 중
+  - 같음 「r…」 (틀) — latest
+  - 같음 「v… · r…」 (틀) — official
+  - 같음 「v… · r… · 최신」 (틀) — official
+- [ ] 오른쪽 칸은 고른 칸의 마운트만 그린다. 「변경 저장」 은 잠그지 않는다 — 출납이 묶음이라 마지막 회차의 판정은 브라우저보다 늦다. 고친 것이 없을 때 누르면 그 곁에 「고친 것이 없습니다」 를 알린다. 풍선은 없다 — 풍선이 떠 있는 채 남는 문제는 이동 단추가 부품 안으로 들어가며 함께 사라졌다. — `tests/test_scenario_management_page.py::test_the_panels_draw_one_mount_at_a_time_and_the_save_button_stays_open` · 확신 중
+  - 보임 「고친 것이 없습니다.」 — value
+- [ ] 옆 칸 처음 폭(샘플 관측 352px — 창 1283)에서 공식 이력의 「지정시각」 까지 보인다. 칸 폭을 주지 않으면 표가 내용 폭(샘플 관측 613px)으로 서서 「지정시각」 이 가로 스크롤 뒤로 숨었다. — `tests/test_scenario_management_page.py::test_the_release_time_fits_the_first_width_of_the_history_panel` · 확신 중
+  - 같음 「YY.MM.DD HH:mm」 — format · type_config · columns · dataframe · value
+- [ ] 맨 위 알림 · 결과 칸이 생기고 사라져도 오른쪽 칸 본문의 자리가 같다. — `tests/test_scenario_management_page.py::test_the_right_panel_keeps_its_place_with_or_without_notices` · 확신 중
+  - 보임 「되돌렸습니다」 — value
+  - 보임 「맨 위 경고」 — value · error
+  - 보임 「결과 칸」 — value · error
+
+### tests/test_scenario_management_tabs.py
+
+- [ ] Capa 시나리오 탭은 닫혀 있어도 그린다. 닫힌 채 난 오류라도 그 줄은 Capa 탭을 연다 — 상태 알림의 `alert_tab`(닫힌 탭이면 None)과 다르다. — `tests/test_scenario_management_tabs.py::test_a_capa_tab_read_failure_names_the_capa_tab_even_while_it_is_closed` · 확신 중 · 파일 단위 규칙 UI-NAV-01
+  - 같음 「Capa 시나리오」 — tab
+- [ ] 설비 DB 를 읽지 못해 그 탭에 선 오류 — 알림 줄이 그 탭 이름을 들고 있어야 자동 갱신 탭을 보다 눌러도 설비 시나리오 탭이 열린다. — `tests/test_scenario_management_tabs.py::test_an_unreadable_equipment_db_names_the_equipment_tab` · 확신 상 · 파일 단위 규칙 UI-NAV-01
+  - 같음 「설비 시나리오」 — tab
+- [ ] 변경 칩 「목록 편집 저장 안 함」 은 Capa 시나리오 탭의 표를 가리켜 그 탭을 함께 싣는다. — `tests/test_scenario_management_tabs.py::test_the_list_edit_chip_line_opens_the_capa_tab` · 확신 중 · 파일 단위 규칙 UI-NAV-01
+  - 같음 「scenario_management」 — href · changes · session_state · top
+  - 같음 「Capa 시나리오」 — tab · changes · session_state · top
+- [ ] 팝업 「시나리오 관리에서 이름 바꾸기」 는 기억된 탭을 덮어 Capa 시나리오 탭으로 간다. 단독 실행(내비게이션 없음)은 칸만 적고 옮기지 않는다. — `tests/test_scenario_management_tabs.py::test_the_rename_route_opens_the_capa_tab_not_the_remembered_one` · 확신 중 · 파일 단위 규칙 UI-NAV-01
+  - 손으로 봄(위 문장으로)
+
+### tests/test_scenario_month_bounds.py
+
+- [ ] (shifted months remain selectable after narrowing and page roundtrip) — `tests/test_scenario_month_bounds.py::test_shifted_months_remain_selectable_after_narrowing_and_page_roundtrip` · 확신 상
+  - 같음 화면 값 `production_month_range_v2` = `('2031-01', '2031-12')`
+  - 같음 화면 값 `production_month_range_v2` = `('2027-01', '2027-12')`
+
+### tests/test_scenario_transform_source_memo.py
+
+- [ ] `app.py` 를 그대로 띄워 시나리오 관리에서 원본을 고른 뒤 다른 페이지로 가면 메모가 없다. — `tests/test_scenario_transform_source_memo.py::test_switching_pages_in_the_app_drops_the_sources` · 확신 상
+  - 같음 화면 값 `scenario_page_mode` = `연도 Shift`
+
+### tests/test_tilde_names_pages.py
+
+- [ ] 시나리오 관리에서 리비전명이 마크다운으로 서는 자리는 「공식으로 지정…」 팝업의 대상 줄이다 — 고른 시나리오 카드의 리비전을 그대로 싣는다. — `tests/test_tilde_names_pages.py::test_a_tilde_revision_name_is_blocked_in_the_official_dialog` · 확신 상
+  - 손으로 봄(위 문장으로)
+
+### tests/test_write_entry_points.py
+
+- [ ] 시나리오 관리 「신규 시나리오 저장」 — 끊긴 첫 복제 뒤 다른 이름의 복제가 만들어지지 않고 첫 복제의 이름으로 성공이 떴다(2026-10-26 리뷰 — 브라우저 재현과 같은 꼴). — `tests/test_write_entry_points.py::test_a_differently_named_clone_after_an_interrupted_one_creates_it` · 확신 상 · 파일 단위 규칙 UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 시나리오 관리 「신규 시나리오 저장」 — 옛 코드는 둘째 회차가 같은 이름으로 거절돼 방금 만든 시나리오 자리에 「같은 이름의 시나리오가 이미 있습니다」 가 섰다. — `tests/test_write_entry_points.py::test_a_second_press_of_create_scenario_creates_once` · 확신 상 · 파일 단위 규칙 UI-STA-05
+  - 같음 화면 값 `scenario_create_form_generation` = `1`
+
+## 확신 하 — 파일 단위 언급 · 조각 import 로만 이은 시험(손 보정 거리)
+
+- [ ] 카드를 그리기 전에 멈춘 회차에는 제목 아래 상자가 하나도 없어 CSS 가 제목을 감춘다. — `tests/test_app_navigation.py::test_a_card_only_screen_that_stops_before_its_card_leaves_the_heading_alone` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「VOC 게시판을 읽지 못함」
+- [ ] 카드를 선언하고 공통 줄이 없는 화면(`defer_page_condition_slots(heading=False)`)이 패널 칸을 쓰면 패널만 선다 — 제목은 `app.py` 가 이미 세웠다. 차례는 「제목 → 패널 → 카드」 다. — `tests/test_app_navigation.py::test_a_declared_card_screen_opens_its_deferred_panel_without_a_second_heading` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 실제 `app.py` 배선(E2E #102) — 올라와 있는 「증설안」 r1 에 남이 r2 를 저장했다. — `tests/test_app_navigation.py::test_a_revision_saved_elsewhere_marks_the_header_and_the_scenario_badge` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 「증설안 · r1」 button `sidebar_scenario_field` — label · button
+  - 보임 「 · 저장된 리비전";」 — button
+  - 보임 「증설안 · r1 」 — button
+  - 보임 「 · 최신 r2 있음";」 — button
+  - 보임 「:orange-badge[최신 r2 있음]」 — value · caption · button
+- [ ] VOC 는 공통 조건을 읽지 않지만 글 목록 필터가 자기 조건 카드라 제목은 선다. — `tests/test_app_navigation.py::test_a_screen_with_only_its_own_card_keeps_the_heading` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 통합인증이 꺼진 `app.py`(개발 · 사내 PC · WebIDE · 시험)는 감사 기록기를 한 번도 부르지 않는다 — 세션 시작 · 비우기 · 넣기 모두 0 이고 요소 차례도 그대로다(설계서 AU13). — `tests/test_app_navigation.py::test_an_off_server_never_calls_the_audit_recorder` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 고를 수 있는 범위 밖의 조회기간은 매 회차 범위 끝으로 끼운다(2026-10-11 병합 전 리뷰). — `tests/test_app_navigation.py::test_an_out_of_range_period_is_snapped_back_each_run` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 화면 값 `production_month_range_v2` = `(format_month(MONTH_SELECTION_START), format_month(MONTH_SELECTION_END))`
+- [ ] 팝업을 여는 칸 다섯 모두 다른 팝업 열림 키부터 비운다(AGENTS 2장 — 여는 콜백의 `forget_page_dialogs`). 한 실행에 팝업이 둘 불리면 `StreamlitInvalidLayoutContextError` 로 화면이 멈춘다(2026-10-10 브라우저 실측). 2026-10-11 병합 전 리뷰가 넷 중 하나만 고정돼 있다고 짚었다. — `tests/test_app_navigation.py::test_every_popup_opener_clears_the_other_popup_keys_first` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 강조색으로 칠한 단추(primary·primary 폼 제출)·multiselect 고른 칩의 글자색 스타일을 매 회차 그 회차 테마로 보낸다 — 어두운 테마의 밝은 강조색 위 Streamlit 흰 글자는 1.86:1 이었다(표준 목표 「가용설비 붙여넣기」·표준 대비 재공 현황 조회 조건 칩). 밝은 테마는 흰 글자 그대로다. — `tests/test_app_navigation.py::test_every_run_paints_the_accent_button_text_for_its_theme` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「button[kind="primary"]:not(:disabled)」 (소스 조각) — body · html
+- [ ] 페이지가 `st.stop()` 으로 멈춘 실행은 끝까지 돈 실행이고, 다른 요청이 끊은 실행은 아니다. — `tests/test_app_navigation.py::test_only_a_page_that_stops_itself_counts_as_a_completed_run` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 화면 값 `complete` = `complete`
+- [ ] 같은 숫자 — 값 칸으로 팝업을 열고 닫는 것은 열림 키와 초안만 바꾼다. 활성 리비전· `content_token`·조회기간과 HOME 의 Figure·글이 열기 전과 같다. AppTest 는 여는 콜백이 물러나는 길(앱 전체 재실행)을 탄다 — 프래그먼트 회차는 페이지를 아예 다시 그리지 않는다. — `tests/test_app_navigation.py::test_opening_and_closing_a_condition_dialog_leaves_the_numbers_alone` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 카드는 페이지보다 **먼저** 그린다 — 페이지가 `st.stop()` 해도 남는다. VOC 게시판을 읽지 못하면 VOC 는 오류만 적고 멈춘다. 그 회차에도 카드가 서고, 「조회 조건」 제목을 살리는 상자로 세지 않는다(제목은 CSS 가 감춘다). — `tests/test_app_navigation.py::test_the_app_credits_card_survives_a_screen_that_stops_early` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「VOC 게시판을 읽지 못함」
+  - 안 보임 「st-key-condition_card_」
+- [ ] 부트스트랩이 실패해 `st.stop()` 으로 끝나는 화면에도 머리 띠가 선다. 올라온 시나리오가 없으므로 앱 이름 두 줄이다(위 줄 메인 라벨 · 아래 줄 부제). — `tests/test_app_navigation.py::test_the_bootstrap_error_screen_still_shows_the_app_name_in_the_header` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 수 error = `1` — error
+  - 보임 「content: "…";」 (틀) (소스 조각)
+- [ ] 미저장 판정은 사이드바 시나리오 줄의 「미저장 변경」과 같은 함수다(`has_unsaved_scenario_changes`). — `tests/test_app_navigation.py::test_the_header_marks_unsaved_edits` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「 · 미저장 변경";」
+  - 안 보임 「공식 v1」
+- [ ] 머리 띠 위 줄은 이 세션에 적용 중인 시나리오·리비전과 상태다(2026-10-06 사용자 결정). 빈 저장소는 내장 시드를 공식 v1 로 올린다. 개발 정보는 머리 띠에 없다(사이드바 맨 아래 카드). — `tests/test_app_navigation.py::test_the_header_names_the_scenario_this_session_applied` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「content: "… · r1 … · 공식 v1";」 (틀)
+  - 보임 「content: "… · 적용 26.01–26.12 · 내장 시드 」 (틀)
+  - 안 보임 「demo.contact@example.invalid」 (소스 조각)
+- [ ] HOME 을 무겁게 하지 않는다(2026-10-03 사용자 원칙). 머리 띠는 세션이 든 값만 읽는다 — 그리는 동안 시나리오 저장소 메서드도, DuckDB 연결도 한 번도 부르지 않는다. — `tests/test_app_navigation.py::test_the_header_reads_no_database_on_a_rerun` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 실제 `app.py` 배선 — 입장 화면 요약의 공식버전 확인 → HOME 제목 줄 칩 → 사이드바 불러오기. — `tests/test_app_navigation.py::test_the_home_main_case_chips_follow_the_real_official_check` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 「증설안 · r1」 button `sidebar_scenario_field` — label · button
+  - 같음 「primary」 — button
+  - 같음 「secondary」 — button
+  - 같음 「home_preference_case2_scenario」 — selectbox · button
+- [ ] 규칙 23 — HOME 제목 줄의 주요 Case 칩도 회차마다 DB 를 읽지 않는다. — `tests/test_app_navigation.py::test_the_home_main_case_chips_read_no_database_on_a_rerun` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「load_global_main_cases」 (소스 조각)
+- [ ] HOME 은 탭 없이 한 화면이라(2026-11-02) 주요공정 히트맵 줄·공정 필터 줄·`LOB 표시 조건` 카드·「HOME 설정」 상자가 늘 선다 — 「HOME 설정」 팝업을 연 회차에도 그대로다. — `tests/test_app_navigation.py::test_the_home_panel_rows_and_settings_box_stay_while_the_settings_popup_is_open` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 화면 값 `home_open_dialog` = `settings`
+  - 같음 「sidebar_scenario_field · sidebar_period_field · dashboard_bottleneck_process_dialog_open · home_key_process_field」 차례
+- [ ] 입장 화면은 무거운 부트스트랩보다 **먼저**, 그리고 **매 회차** 그려진다. — `tests/test_app_navigation.py::test_the_intro_overlay_is_drawn_before_the_bootstrap_on_every_run` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 내장 시드(공식버전 하나)에서 요약이 실제로 계산되어 나간다. 값은 회차마다 같다. — `tests/test_app_navigation.py::test_the_intro_summary_sends_every_official_month_once_per_value` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 앞이 같음 「#」 (소스 조각) — color · products · data
+- [ ] 색인 화면은 모듈 상자의 머리이거나(모듈 있음) 그 자리에 홀로(모듈 없음) — 늘 한 번이다. — `tests/test_app_navigation.py::test_the_module_index_page_is_ordered_exactly_once_with_or_without_modules` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 조회기간은 팝업의 「적용」을 눌러야 바뀐다(2026-10-10 — 전에는 고르는 즉시 바뀌었다). — `tests/test_app_navigation.py::test_the_period_changes_only_when_applied_in_its_dialog` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 안 보임 「고를 수 있는 범위」 — value · caption
+  - 같음 화면 값 `production_month_range_v2` = `before`
+  - 같음 화면 값 `production_month_range_v2` = `('2026-02', '2026-04')`
+  - 같음 「:material/check_circle: 적용 · 26.02–26.04」
+  - 같음 「26.02 → 26.04」 button `sidebar_period_field` — label · button
+- [ ] 사이드바 시나리오 줄은 회차마다 저장소를 읽지 않는다 — 팝업을 연 동안에만 읽는다. — `tests/test_app_navigation.py::test_the_scenario_field_reads_no_database_until_its_dialog_opens` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 페이지가 `st.stop()` 해도 Summary GAP 은 페이지 뒤에서 만든다(페이지보다 앞에서는 않는다). — `tests/test_app_navigation.py::test_the_summary_gap_is_warmed_after_a_page_that_stops` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 「summary · page · warm」 차례
+- [ ] Space FAB 전체 배치는 설비 편집본 세대를 올리지 않고 따로 대기한다. 그 대기분만 있어도 테마 단추가 묻게 표지를 단다 — 묻지 않고 새로고침하면 새 세션이 대기분을 잃는다. — `tests/test_app_navigation.py::test_the_theme_marker_counts_a_pending_fab_layout` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 누르면 공정 Capa 상세로 옮기는 HOME 세 월 그림의 둘째 누름 거름은 테마 버튼 iframe 에 한 번 실린다(`components/cell_press_guard.py`). 빠지면 칸 더블클릭의 둘째 누름이 떠나는 HOME 프래그먼트 회차를 청해 옮긴 화면 본문이 빈 채 남는다(2026-10-27 E2E). — `tests/test_app_navigation.py::test_the_toolbar_iframe_carries_the_second_press_guard_for_home_cell_charts` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 칸 선택을 켠 그림(HOME 두 월 그림·공정 Capa 상세 결합 캔버스·가용설비 비교 시트·제약 시뮬레이션 그래프와 계산표) 위에서 시작한 터치가 화면을 스크롤하게 하는 막이는 테마 버튼 iframe 에 한 번 실린다(`components/plotly_touch_scroll.py`). 빠지면 그 그림 위 터치 스크롤이 다시 막힌다. — `tests/test_app_navigation.py::test_the_toolbar_iframe_carries_the_touch_scroll_guard_for_home_cell_charts` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「.st-key-process_detail_summary_months .js-plotly-plot」 (소스 조각)
+  - 보임 「.st-key-equipment_gap_sheet_chart .js-plotly-plot」 (소스 조각)
+  - 보임 「.st-key-constraint_sim_rate_chart .js-plotly-plot」 (소스 조각)
+  - 보임 「.st-key-constraint_sim_sheet_chart .js-plotly-plot」 (소스 조각)
+- [ ] (a closed auto update tab sends no scheduler alert) — `tests/test_area_b_alerts.py::test_a_closed_auto_update_tab_sends_no_scheduler_alert` · 확신 하 · 파일 단위 규칙 UI-NTF-02, UI-NTF-08
+  - 보임 「멈춘 것 같음」 — value · markdown
+- [ ] (a missing thread is an alert and a status line) — `tests/test_area_b_alerts.py::test_a_missing_thread_is_an_alert_and_a_status_line` · 확신 하 · 파일 단위 규칙 UI-NTF-02, UI-NTF-08
+  - 안 보임 warning — warning
+  - 보임 「예약 스레드가 서 있지 않습니다」 — full
+  - 보임 「스레드 없음」 — value · markdown
+- [ ] 화면을 그리지 못한 오류(`AD-07`)는 자리에 「데이터 Error」 마크만 서고 글은 같은 글이면 같은 id 의 사건 알림으로만 간다 — 이 브라우저 탭에 한 번만 알림창이 뜬다 (`components/data_error_mark.render_data_error`). — `tests/test_area_b_alerts.py::test_a_screen_error_stands_as_a_mark_and_alerts_once_per_text` · 확신 하 · 파일 단위 규칙 UI-NTF-02, UI-NTF-08
+  - 안 보임 error — error
+  - 같음 「error」 — level
+  - 같음 「Admin Area 를 준비하지 못했습니다(시뮬레이션 DB) — 개발자에게 알려 주세요」 — short
+  - 보임 「DEMO lock」 — full
+  - 앞이 같음 「page-」 — id
+- [ ] 멈춘 것 같은 예약(`AU-01`)은 알림창 · Alarm 으로 가고 「지금 상태」 칸에는 상태 줄만 선다 — 경고 상자도, 「켜져 있습니다」 성공 상자도 없다. 지문은 마지막 확인 시각 · 갈래라 회차마다 바뀌는 「n분」 글에 흔들리지 않는다. — `tests/test_area_b_alerts.py::test_a_stalled_scheduler_is_an_alert_on_the_auto_update_tab` · 확신 하 · 파일 단위 규칙 UI-NTF-02, UI-NTF-08
+  - 안 보임 warning — warning
+  - 안 보임 success — success
+  - 같음 「자동 갱신」 — tab
+  - 같음 「action」 — level
+  - 보임 「멈춰 있습니다」 — full
+  - 보임 「멈춘 것 같음」 — value · markdown
+- [ ] 가용대수가 없어 기준선을 못 그린 경로(`WIP-04`)는 상태 알림이다 — 범위는 활성 리비전 내용 토큰 + 조회일, 내용은 있음/없음뿐이라 공정 · 제품 거르기를 바꿔도 다시 뜨지 않는다. — `tests/test_area_b_alerts.py::test_a_wip_route_without_a_baseline_is_an_alert_not_a_box` · 확신 하 · 파일 단위 규칙 UI-NTF-02, UI-NTF-08
+  - 보임 「표준 목표」 — short
+  - 같음 「action」 — level
+  - 끝이 같음 「…–…」 (틀) — scope_label
+- [ ] 서명 인증서 만료 임박(`AD-03`) · 모듈 뿌리를 못 읽음(`MO-01`)은 그 펼침을 그리지 않는 회차에도 상태 알림으로 낸다 — 운영 점검 결과가 화면 구석 펼침에만 있지 않게. 조건이 없으면 해소 표지다. — `tests/test_area_b_alerts.py::test_cert_expiry_and_an_unreadable_module_root_are_alerts` · 확신 하 · 파일 단위 규칙 UI-NTF-02, UI-NTF-08
+  - 보임 「만료」 — short
+  - 같음 「DEMO 모듈 폴더를 읽지 못했습니다」 — full
+  - 안 보임 warning — warning
+  - 보임 「DEMO 모듈 폴더」 — value · caption
+- [ ] 이 갈래가 옮긴 상태 알림은 표지에만 있다 — 표지의 상태 알림 코드는 모두 등록부에 있다. — `tests/test_area_b_alerts.py::test_no_state_alert_box_is_left_in_the_area_b_screens_of_one_run` · 확신 하 · 파일 단위 규칙 UI-NTF-02, UI-NTF-08
+  - 손으로 봄(위 문장으로)
+- [ ] (the proc rename collision alert names its tab and skips a closed one) — `tests/test_area_b_alerts.py::test_the_proc_rename_collision_alert_names_its_tab_and_skips_a_closed_one` · 확신 하 · 파일 단위 규칙 UI-NTF-02, UI-NTF-08
+  - 같음 「Proc Rename」 — tab
+  - 보임 「MOLD」 (소스 조각) — full
+  - 안 보임 warning — warning
+- [ ] 기간이 있으면 빈 글자 칸만 적는다. — `tests/test_bigdataquery_registration.py::test_a_blank_field_with_a_period_leaves_the_period_out_of_the_list` · 확신 하
+  - 같음 「필수 칸이 비어 있습니다: 조회할 시뮬레이션 코드, 원천 시뮬레이션명」 차례 — value · error
+- [ ] 두 표의 (Capa Code, 생산계획년월) 칸 행 수가 어긋나도 CUSTOM 은 Capa Code 로 붙여 값에는 영향이 없어 등록은 한다(요청 — 알리고 등록). 저장 알림 · 충돌 칸 다음 셋째 칸에 사건 알림 `SC-05` 가 알림창 · Alarm 에만 서고(자리에는 아무것도 그리지 않는다 — UI-NTF-03), 그 Alarm 줄의 표 「CUSTOM 대조」 가 어긋난 칸마다 두 표 행 수를 싣는다. 같은 수가 리비전 메모에 남는다. — `tests/test_bigdataquery_registration.py::test_a_custom_mismatch_saves_and_warns_in_alarm_with_the_cell_table` · 확신 하 · 규칙 UI-NTF-03
+  - 안 보임 warning — warning
+  - 안 보임 dataframe — dataframe
+  - 보임 「올렸습니다」 — session_state
+  - 같음 「CUSTOM 대조」 — title
+- [ ] 개발자 회차는 지금과 같다 — 곁 오류에 원문 단락이, C-DEP 서버면 서버 시작 점검 단락과 넣을 환경변수가, `AD-04` 전문에 CUSTOM 원천 표 줄과 그 단락이 든다(설계 규칙 UI-NTF-04 — 넘겨받은 사람이 원인을 찾게). — `tests/test_bigdataquery_registration.py::test_a_developer_still_sees_the_original_and_the_start_check_paragraph` · 확신 하 · 규칙 UI-NTF-04
+  - 보임 「
+
+원문 — 」 (소스 조각)
+  - 보임 「Read timed out」
+  - 보임 「CAPA_BDQ_CUSTOM_TABLE」 (소스 조각)
+  - 보임 「서버 시작 점검」
+  - 보임 「CAPA_ARTIFACTORY_TOKEN」 (소스 조각)
+  - 보임 「서버 시작 점검」 — full
+  - 보임 「CAPA_ARTIFACTORY_TOKEN」 (소스 조각) — full
+- [ ] 저장하지 못한 등록에는 「등록했습니다」 보고를 내지 않는다 — 원천을 받은 뒤 저장이 실패해도 곁 오류만 선다. — `tests/test_bigdataquery_registration.py::test_a_failed_save_queues_no_conflict_report` · 확신 하
+  - 같음 「저장을 막았습니다.」 차례 — value · error
+  - 안 보임 화면 값 `bigdataquery_registration_conflict_flash`
+- [ ] 문구에 `sql` 만 든 실패는 조회문 거절의 근거가 아니다 — 「다시 해도 같으니」 로 사용자를 돌려 세우지 않고 다시 할 길을 낸다. 직전 목록은 그대로 둔다. — `tests/test_bigdataquery_registration.py::test_a_failure_that_only_names_sql_is_not_told_as_a_rejected_query` · 확신 하
+  - 보임 「(그 밖)」 — value
+  - 보임 「잠시 뒤 같은 조회를 다시」 — value
+  - 안 보임 「다시 해도 같으니」 — value
+  - 같음 화면 값 `bigdataquery_catalog_result` = `직전 목록`
+- [ ] CD 서버에는 셸이 없어 `uv pip install` 안내를 따를 수 없다. 시작 스크립트가 남긴 결과가 있으면 목록 조회 오류와 화면 머리 경고에 설치 단계 결과와 넣을 환경변수를 덧붙이고, 없으면 지금과 같다. — `tests/test_bigdataquery_registration.py::test_a_missing_package_in_the_cd_container_says_which_variable_to_set` · 확신 하 · 규칙 UI-NTF-02, UI-TXT-08
+  - 앞이 같음 「현재 환경에 bigdataquery 패키지가 없습니다.」 — value
+  - 안 보임 warning — warning
+  - 보임 「bigdataquery 패키지가 없어」 — full
+  - 안 보임 「패키지 없음」 — value · caption
+  - 안 보임 「`」 — full
+- [ ] 폼 안 칸에 친 값은 제출 전까지 브라우저만 들고 있어, 같은 칸에 서버가 값을 써 넣으면 화면만 바뀌고 친 값이 제출됐다 — 보인 이름이 아니라 앞서 친 이름으로 「같은 이름」 거부가 났다. 행을 고르거나 폼을 초기화하면 칸이 새 위젯으로 선다. AppTest 는 그 값을 재현하지 못해 key 로 본다. — `tests/test_bigdataquery_registration.py::test_a_new_pick_and_a_reset_stand_new_form_fields` · 확신 하
+  - 같음 「DEMO-B-002」 — value
+  - 같음 「」 — value
+- [ ] 개발자가 아닌 회차의 `AD-04` 전문에는 CUSTOM 원천 표 줄(변수 이름 · 채울 자리)이 없다 — 그래서 잠긴 저장 단추 풍선도 변수 이름과 「채울 자리는 Alarm 그 줄이」 를 싣지 않고 막힌 것과 알릴 사람만 적는다(없음 · 꼴 틀림이 같은 한 문장). 단추는 그대로 잠기고 자리에는 아무것도 서지 않는다(설계 규칙 UI-INP-07 · UI-NTF-02). 개발자 회차는 지금처럼 변수 이름으로 까닭을 말한다. — `tests/test_bigdataquery_registration.py::test_a_non_developer_reads_the_custom_lock_without_the_variable_or_the_place_to_fill` · 확신 하 · 규칙 UI-INP-07, UI-NTF-02
+  - 같음 「CUSTOM 원천 표 환경변수를 쓸 수 없어 조회 · 저장이 막힙니다 — 개발자에게 알려 주세요.」 — help
+  - 안 보임 「CAPA_BDQ_CUSTOM_TABLE」 — help
+  - 안 보임 「채울 자리」 — help
+  - 안 보임 「데모 원천.표」 — help
+  - 안 보임 「사내」 — help
+  - 안 보임 error — error
+  - 안 보임 warning — warning
+  - 같음 「CUSTOM 원천 표 환경변수를 쓸 수 없어 DB 조회 · 저장이 막힘」 — full
+  - 안 보임 「채울 자리」 — full
+- [ ] 개발자가 아닌 회차(운영 서버의 관리자 · 실무자)의 조회 · 저장 실패 곁 오류는 갈래와 할 일만 싣는다 — 원문 · 서버 시작 점검 · 환경변수 이름은 개발자 몫이고(`admin_view.diagnostic_message`), 할 일의 「아래 원문을 개발자에게」 는 「개발자에게」 다. 준비 실패(CUSTOM 원천 표 변수 없음)는 「개발자에게 알려 주세요」 한 문장이다. 자리는 그대로 단추 곁 오류 하나다(설계 규칙 UI-NTF-03). — `tests/test_bigdataquery_registration.py::test_a_non_developer_sees_the_failure_without_the_original_or_server_steps` · 확신 하 · 규칙 UI-NTF-03
+  - 같음 화면 값 `bigdataquery_catalog_result` = `직전 목록`
+  - 안 보임 화면 값 `bigdataquery_registration_flash`
+  - 안 보임 「아래 원문을 개발자에게」
+  - 안 보임 「
+
+」 (소스 조각)
+  - 안 보임 「Error executing」
+  - 안 보임 「Read timed out」
+  - 같음 「이 서버에서 BigDataQuery 를 쓸 준비가 되지 않았습니다 — 개발자에게 알려 주세요.」
+  - 앞이 같음 「BigDataQuery 조회가 실패했습니다(그 밖).」
+  - 끝이 같음 「같은 실패가 이어지면 개발자에게 알려 주세요.」
+  - 앞이 같음 「CUSTOM 원천 표 조회에서 멈췄습니다.」
+  - 보임 「BigDataQuery 조회가 실패했습니다(시간 초과).」
+- [ ] 사내 패키지의 `Error` 는 화면이 잡는 예외 튜플 밖이다 — 감싸지 않으면 목록 조회가 traceback 으로 멈췄다(사내 리뷰 202610200720 요청 2). 안내와 다시 할 길을 내고 직전 목록은 둔다. — `tests/test_bigdataquery_registration.py::test_a_package_failure_in_the_catalog_query_says_what_to_do_and_keeps_the_list` · 확신 하
+  - 보임 「시간 초과」 — value
+  - 보임 「다시」 — value
+  - 같음 화면 값 `bigdataquery_catalog_result` = `직전 목록`
+- [ ] 패키지는 깔렸는데 불러오다 깨지면(DLL 등) `ImportError` 가 화면 예외 튜플 밖으로 새어 목록 조회가 traceback 으로 멈췄다. 원인을 오류 칸에 적고 직전 목록과 뒤 화면은 둔다. — `tests/test_bigdataquery_registration.py::test_a_package_that_fails_to_import_does_not_stop_the_catalog_query` · 확신 하
+  - 보임 「불러오지 못했습니다」 — value
+  - 보임 「DLL load failed」 — value
+  - 같음 화면 값 `bigdataquery_catalog_result` = `직전 목록`
+  - 같음 「목록 조회 뒤」 — value · markdown
+- [ ] 고른 줄의 등록일이 아니라 그 코드의 모든 PLAN 줄 등록일 범위로 기본 창을 채운다. — `tests/test_bigdataquery_registration.py::test_a_pick_covers_every_plan_row_of_the_same_code` · 확신 하
+  - 같음 화면 값 `bigdataquery_form_detail_start` = `date(2026, 6, 24)`
+  - 같음 화면 값 `bigdataquery_form_detail_end` = `date(2026, 9, 13)`
+  - 같음 화면 값 `bigdataquery_catalog_form_picked_window` = `registration.PickedFields(code='DEMO-A-001', start=date(2026, 6, 24), end=date(2026, 9, 13), registered_at='2026-09-02 03:04:05')`
+- [ ] 목록 선택은 위젯이 아닌 칸이라 남는데, 폼 글자 칸은 그리지 않은 회차에 Streamlit 이 버린다. — `tests/test_bigdataquery_registration.py::test_a_picked_form_survives_a_run_that_did_not_draw_it` · 확신 하
+  - 같음 「DEMO-A-001」 — label · value · text_input
+  - 같음 「알파 시뮬」 — label · value · text_input
+  - 같음 「알파 시뮬 (DEMO-A-001)」 — label · value · text_input
+  - 같음 「2026-09-02 03:04:05」 — label · value · text_input
+  - 보임 「PLAN 알파(DEMO-PLAN-1)」 — value · text_area
+  - 같음 화면 값 `bigdataquery_form_detail_start` = `date(2026, 8, 26)`
+  - 같음 화면 값 `bigdataquery_form_detail_end` = `date(2026, 9, 20)`
+- [ ] 목록에서 고른 뒤 코드 칸만 고쳐 적으면 앞 코드의 등록일 창으로 오류 없이 조회됐다. — `tests/test_bigdataquery_registration.py::test_a_picked_window_is_not_reused_silently_for_another_code` · 확신 하
+  - 다름 화면 값 `__window__` = `None`
+  - 보임 「다른 코드」 — value · error
+  - 같음 화면 값 `__window__` = `None`
+- [ ] 계획 행만 있는 원천은 알림 없이 등록되고 불러와야 계산 화면이 내부 표 이름 글로 멈췄다 (2026-11-08 사용자 결정 U3). 등록은 그대로 하고 성공 알림 뒤 「계산 멈춤」 경고를 알림창 · Alarm 에 낸다 — 무엇이 비었는지(화면 이름)와 어디서 고칠지(원천)를 말한다. — `tests/test_bigdataquery_registration.py::test_a_plan_only_registration_still_saves_and_says_the_calculation_will_stop` · 확신 하
+  - 보임 「올렸습니다」 — session_state
+  - 같음 「warning」 — session_state
+  - 앞이 같음 「저장은 했지만 r1은 대당 Capa 계산이 멈춥니다 — 공정이 든 경로 행(계획기초정보여부 N)이 없는 원천이라 」 — session_state
+  - 끝이 같음 「원천에 경로 행을 넣어 다시 등록하세요.」 — session_state
+  - 안 보임 「RQ_」 (소스 조각) — session_state
+  - 끝이 같음 「대당 Capa 계산 멈춤(빈 표 RQ_UPEH · RQ_REQB · RQ_EQP_AVBL)」
+- [ ] 저장하지 못한 까닭도 같은 칸(저장 단추 바로 아래)에 서고 그 칸을 화면 안으로 옮기는 스크립트가 뒤따른다 — 성공과 실패가 같은 자리에서 답한다(`flash`). — `tests/test_bigdataquery_registration.py::test_a_refused_save_stands_in_the_same_slot_and_is_revealed` · 확신 하
+  - 같음 「Error」 — main
+  - 앞이 같음 「필수 칸이 비어 있습니다」 — main
+  - 보임 「scrollIntoView」 (소스 조각) — body
+- [ ] 목록 관리에 미저장 순서를 둔 채 이 세션이 등록한 시나리오는 「다른 곳에서」 가 아니다 — 본 차례를 그 줄이 든 차례로 옮긴다. — `tests/test_bigdataquery_registration.py::test_a_registration_made_here_moves_the_base_of_the_unsaved_list_order` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 저장 전에 대당 Capa 를 한 번 돌려 보고, 멈추면 저장은 하고 경고 띠로 알린다(2026-11-01 사용자 결정 A1 「알리기만」). 사내 S27 은 등록은 됐는데 계산할 때 처음 멈췄다(리뷰 202610271800 발견 1). — `tests/test_bigdataquery_registration.py::test_a_registration_whose_capacity_stops_still_saves_and_says_how_to_fix_it` · 확신 하
+  - 보임 「올렸습니다」 — session_state
+  - 같음 「warning」 — session_state
+  - 앞이 같음 「저장은 했지만 r1은 대당 Capa 계산이 멈춥니다 — RQ_RUN_RATE의 」 — session_state
+  - 보임 「기준 정보 화면 「효율」 표에서」 — session_state
+  - 보임 「r2부터 계산이 섭니다」 — session_state
+  - 앞이 같음 「상세 조회기간 2026-10-23 ~ 2026-11-01 · 대당 Capa 계산 멈춤(RQ_RUN_RATE 빈 값 키 」
+- [ ] 초기화한 폼은 다른 화면을 다녀와도 앞 선택의 값으로 되살아나지 않는다. — `tests/test_bigdataquery_registration.py::test_a_reset_form_stays_empty_after_a_run_that_did_not_draw_it` · 확신 하
+  - 같음 「」 — value
+  - 안 보임 화면 값 `bigdataquery_catalog_pick`
+- [ ] 잠긴 단추가 눌려 저장 길에 닿아도(풍선과 같은 판정) 상세 조회가 패키지를 부르기 전에 멈추고 같은 까닭이 단추 곁 오류로 선다 — 패키지를 불러오지도, 사내 DB 를 묻지도, 저장하지도 않으며 값은 싣지 않는다. — `tests/test_bigdataquery_registration.py::test_a_save_pressed_without_the_variable_stands_the_same_refusal_beside_the_button` · 확신 하
+  - 안 보임 「데모 원천.표」
+  - 안 보임 화면 값 `__loaded__`
+  - 안 보임 화면 값 `__asked__`
+  - 안 보임 화면 값 `bigdataquery_registration_flash`
+- [ ] 화면 저장 길 끝까지 — 업무 키 값이 갈린 원천을 저장하면 보고가 성공 알림 바로 뒤 칸에 담기고 (`REGISTRATION_FLASH_KEYS` 차례) 자리에는 아무것도 그리지 않는다. 합성 시드의 계획 행 하나를 생산수량만 바꿔 한 번 더 넣는다. — `tests/test_bigdataquery_registration.py::test_a_saved_registration_with_conflicting_keys_queues_the_report_after_the_saved_notice` · 확신 하
+  - 안 보임 warning — warning
+  - 안 보임 dataframe — dataframe
+  - 보임 「올렸습니다」 — session_state
+  - 같음 「충돌 요약 · 충돌 상세」 차례 — title · session_state
+- [ ] (a source whose cs is all blank is refused instead of saving an empty scenario) — `tests/test_bigdataquery_registration.py::test_a_source_whose_cs_is_all_blank_is_refused_instead_of_saving_an_empty_scenario` · 확신 하
+  - 보임 error — error
+  - 보임 「CS 가 모두 비어」 — value · error
+  - 안 보임 화면 값 `bigdataquery_registration_flash`
+- [ ] 끄개를 내린 화면 등록은 실제 어댑터를 지나 CUSTOM 원천 표를 묻지 않고(변수가 없어도) 저장한다. 원천 스냅샷과 리비전 표의 CUSTOM 은 모두 구분 없음이고, 리비전 메모에 「CUSTOM 원천 붙이지 않음」 조각이 남는다(끄개 이름은 없다). 저장 알림 다음 셋째 칸(충돌 칸 index 1 그대로)에 사건 알림 `SC-06` 이 표 없이 알림창 · Alarm 에만 서고(UI-NTF-03), 전문 끝에 끄개 이름 · 시뮬레이션 코드가 있다 — 표 이름은 묻지 않아 어디에도 없다. 합성 시드 — 샘플 관측. — `tests/test_bigdataquery_registration.py::test_a_switched_off_registration_saves_raises_sc06_and_writes_the_memo_piece` · 확신 하 · 규칙 UI-NTF-03
+  - 보임 「올렸습니다」 — session_state
+  - 보임 「'SIM-W48'」
+  - 끝이 같음 「끄개 CAPA_BDQ_CUSTOM_SOURCE=off · 시뮬레이션 코드 SIM-W48」 — session_state
+  - 앞이 같음 「CUSTOM 원천 끄개로 부품 구분 없이 등록했습니다」 — session_state
+  - 보임 「상세 조회기간 2026-11-12 ~ 2026-11-22 · …」 (틀) — alert
+  - 안 보임 「CAPA_BDQ_CUSTOM_SOURCE」 (소스 조각) — alert
+- [ ] 등록 뒤에도 계속 수정된 코드는 사용자가 넓힌다. — `tests/test_bigdataquery_registration.py::test_a_widened_detail_window_survives_the_same_pick` · 확신 하
+  - 같음 화면 값 `bigdataquery_form_detail_end` = `date(2026, 9, 20)`
+- [ ] 꼴이 틀린 값은 사내 표 이름이거나 잘못 붙여 넣은 다른 값일 수 있어 전문에도 싣지 않는다. — `tests/test_bigdataquery_registration.py::test_ad04_does_not_carry_a_malformed_value` · 확신 하
+  - 같음 「CUSTOM 원천 표 환경변수를 쓸 수 없어 DB 조회 · 저장이 막힘」 — short
+- [ ] 개발자가 아니면 `AD-04` 전문에서 CUSTOM 원천 표 줄(변수 이름 · 채울 자리)과 패키지 줄의 서버 시작 점검 단락을 뺀다. 짧은 글과 지문은 그대로라 「이 등급으로 보기」 를 켜고 꺼도 알림이 다시 뜨지 않는다. 남는 줄이 없으면(CUSTOM 원천 표만 빠짐) 전문은 짧은 글이다. — `tests/test_bigdataquery_registration.py::test_ad04_full_drops_the_start_check_paragraph_for_others_and_keeps_its_fingerprint` · 확신 하
+  - 보임 「서버 시작 점검」 — full
+  - 보임 「CAPA_BDQ_CUSTOM_TABLE」 (소스 조각) — full
+  - 앞이 같음 「SQL 설정은 확인했습니다.」 — full
+  - 안 보임 「
+
+」 (소스 조각) — full
+- [ ] 변수가 없으면 상태 알림 `AD-04` 가 서고 전문에 그 변수 이름과 채울 자리가 든다 — 자리에는 아무것도 그리지 않는다(설계 규칙 UI-NTF-02 · UI-TXT-08). 전문은 조회 SQL → CUSTOM 원천 표 → 패키지 차례이고 짧은 글은 그 가운데 앞선 하나다(알림창 한 줄 안 — `alerts.SHORT_LIMIT`). — `tests/test_bigdataquery_registration.py::test_ad04_names_the_missing_custom_table_variable` · 확신 하 · 규칙 UI-NTF-02, UI-TXT-08
+  - 안 보임 error — error
+  - 안 보임 warning — warning
+  - 안 보임 「CAPA_BDQ_CUSTOM_TABLE」 — value · caption
+  - 보임 「README 「초기 설정」 4단계」 — full
+  - 보임 「배포 설정의 환경변수 표」 — full
+- [ ] 빈 폼은 한 번에 빈 칸을 다 말한다 — 기간 한 가지만 말해 몇 번 눌러야 빈 칸을 다 알았다. 사내 조회에 가기 전에 막는다. — `tests/test_bigdataquery_registration.py::test_an_empty_form_names_every_blank_field_at_once` · 확신 하
+  - 같음 「필수 칸이 비어 있습니다: 조회할 시뮬레이션 코드, 원천 시뮬레이션명, 저장할 시나리오명, 상세 조회 기간 또는 원천 DB 등록시점」 차례 — value · error
+- [ ] 목록 기간이 최근 일주일이어도 상세 기본 창은 그 코드의 등록일에 맞춰진다. — `tests/test_bigdataquery_registration.py::test_an_old_code_seen_on_several_days_gets_a_window_across_all_of_them` · 확신 하
+  - 같음 「DEMO-A-001」 — value
+  - 같음 화면 값 `bigdataquery_form_detail_start` = `date(2025, 9, 24)`
+  - 같음 화면 값 `bigdataquery_form_detail_end` = `date(2025, 11, 5)`
+  - 보임 「**고른 코드의 원천 등록일** · 2025-10-01 ~ 2025-11-02」 — value · caption
+  - 안 보임 「상세 조회기간」 — value · text_area
+- [ ] 상세가 커서 Alarm 줄에 싣지 못하면(`alert_table` 이 None) 탭 맨 아래 CSV 단추 하나로 남고 글이 그 자리를 부른다 — 경고 · 표는 자리에 서지 않고 요약 표는 그대로 줄에 실린다. — `tests/test_bigdataquery_registration.py::test_an_oversized_conflict_detail_stays_as_one_download_and_the_alert_says_where` · 확신 하
+  - 다름 「
+import pandas as pd
+import streamlit as st
+
+from capa_simulation.components.bigdataquery_registration import (
+    REGISTRATION_FLASH_KEYS,
+    _queue_reference_conflict_report,
+    _render_oversized_conflict_download,
+)
+from capa_simulation.components.flash import render_flash
+
+if "__queued__" not in st.session_state:
+    st.session_state["__queued__"] = True
+    _queue_reference_conflict_report(
+        pd.DataFrame(
+            {
+                "RQ테이블": ["RQ_PKG_PLAN", "RQ_YLD"],
+                "충돌그룹": ["RQ_PKG_PLAN-0001", "RQ_YLD-0001"],
+                "업무키컬럼": ["생산계획년월 | 제품정보", "공정 | 제품정보"],
+                "공정": [None, "P-Process"],
+                "생산계획년월": [202608, None],
+                "제품정보": ["Product-A", "Product-A"],
+                "충돌컬럼": ["생산수량", "EDS_수율"],
+                "후보값": ['[{"생산수량":100.0},{"생산수량":200.0}]', '[{"EDS_수율":0.8}]'],
+                "선택값": ['{"생산수량":100.0}', '{"EDS_수율":0.8}'],
+                "충돌행수": [2, 2],
+                "임시제외행수": [1, 1],
+                "후보원천행번호": ["1 | 2", "3 | 4"],
+                "선택원천행번호": [1, 3],
+                "임시처리": ["원천 행 순서상 첫 번째 행 유지", "원천 행 순서상 첫 번째 행 유지"],
+            }
+        ),
+        "SIM-001",
+    )
+render_flash(*REGISTRATION_FLASH_KEYS)
+_render_oversized_conflict_download()
+」 (소스 조각)
+  - 안 보임 warning — warning
+  - 안 보임 dataframe — dataframe
+  - 같음 「충돌 요약」 차례 — title · tables · alert
+  - 보임 「이 탭 「기준정보 업무 키 충돌 CSV 다운로드」」 — full · alert
+  - 같음 「기준정보 업무 키 충돌 CSV 다운로드」 — label · download_button
+- [ ] 어긋난 칸이 Alarm 줄에 싣기에 많으면(`alerts.TABLE_ROW_LIMIT` 초과) 표 없이 수만 싣는다 — 수는 알림 글과 리비전 메모가 함께 든다. — `tests/test_bigdataquery_registration.py::test_an_oversized_custom_cell_table_leaves_only_the_counts_in_the_alert` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 원천 코드가 저장을 막으면 빨간 상자를 세우지 않고 꺼진 저장 단추 풍선이 까닭을 말한다 — 표 「저장가능」 칸이 이미 값이다(설계 규칙 UI-INP-07 · UI-TXT-07). — `tests/test_bigdataquery_registration.py::test_an_unsavable_row_locks_the_save_button_with_its_reason_in_the_balloon` · 확신 하 · 규칙 UI-INP-07, UI-TXT-07
+  - 안 보임 error — error
+  - 같음 「이 시뮬레이션 코드에는 영문·숫자와 '.', '_', '-' 외의 문자가 있어 조회·저장에 쓸 수 없습니다.」 — help
+- [ ] 탭을 오갈 때 값이 사라지지 않도록 두 폼을 항상 그린다. — `tests/test_bigdataquery_registration.py::test_both_steps_render_in_one_run` · 확신 하
+  - 같음 「조회일」 — label
+  - 같음 「상세 조회 기간」 — label
+  - 같음 「시뮬레이션 코드 조회」 button `bigdataquery_catalog_query` — label · button
+  - 보임 「시뮬레이션 코드 조회」 — label · button
+  - 보임 「DB 조회 후 시나리오 저장」 — label · button
+- [ ] (catalog list is drawn with a fixed height for scrolling) — `tests/test_bigdataquery_registration.py::test_catalog_list_is_drawn_with_a_fixed_height_for_scrolling` · 확신 하
+  - 보임 「시뮬레이션 코드」 — value · dataframe
+- [ ] 글자 칸이 다 차고 기간만 비면 기간 글 하나다 — 채우는 규칙은 칸 풍선이 말하므로 거듭하지 않는다. — `tests/test_bigdataquery_registration.py::test_only_a_blank_period_says_the_short_period_refusal` · 확신 하
+  - 같음 「상세 조회 기간을 지정하거나 「원천 DB 등록시점」을 적으세요.」 차례 — value · error
+- [ ] 고른 코드의 원천 등록일 7일 전 ~ 3일 뒤로 두 칸을 채운다(2026-09-29 사용자 결정 A+B). — `tests/test_bigdataquery_registration.py::test_picking_a_code_fills_the_detail_window_around_its_registration_date` · 확신 하
+  - 같음 화면 값 `bigdataquery_form_detail_start` = `date(2026, 8, 26)`
+  - 같음 화면 값 `bigdataquery_form_detail_end` = `date(2026, 9, 5)`
+  - 보임 「**고른 코드의 원천 등록일** · 2026-09-02」 — value · caption
+- [ ] 같은 행이 계속 선택돼 있을 뿐인 런에서 사용자가 고친 값을 덮지 않는다. — `tests/test_bigdataquery_registration.py::test_reselecting_the_same_row_keeps_user_edits` · 확신 하
+  - 같음 「내가 고친 이름」 — value
+- [ ] 이미 만든 위젯 key 는 같은 런에서 지울 수 없어 다음 런 첫 줄에서 비운다. — `tests/test_bigdataquery_registration.py::test_reset_clears_the_pick_and_the_form_on_the_next_run` · 확신 하
+  - 같음 「」 — value
+  - 안 보임 화면 값 `bigdataquery_catalog_pick`
+  - 같음 화면 값 `bigdataquery_form_detail_start` = `None`
+  - 같음 화면 값 `bigdataquery_form_detail_end` = `None`
+- [ ] 사내 원천에 CS 가 빈 행이 와서 양산구분이 비고 저장이 막혔다(2026-10-27 사용자 결정). — `tests/test_bigdataquery_registration.py::test_rows_with_a_blank_cs_are_dropped_and_the_registration_still_saves` · 확신 하 · 규칙 UI-NTF-03
+  - 보임 「올렸습니다」 — session_state
+  - 같음 「warning」 — session_state
+  - 앞이 같음 「CS 가 빈 행 3개(계획 1행 · 경로 2행)는 양산구분(양산·ER)을 정할 수 없어 빼고 저장했습니다.」 — session_state
+  - 같음 「원천 PLAN 메모 · 상세 조회기간 2026-10-19 ~ 2026-10-27 · CS 빈 행 3개(계획 1행 · 경로 2행) 뺌」
+- [ ] (selecting a row prefills the registration form) — `tests/test_bigdataquery_registration.py::test_selecting_a_row_prefills_the_registration_form` · 확신 하
+  - 같음 「DEMO-A-001」 — label · value · text_input
+  - 같음 「알파 시뮬」 — label · value · text_input
+  - 같음 「알파 시뮬 (DEMO-A-001)」 — label · value · text_input
+  - 같음 「2026-09-02 03:04:05」 — label · value · text_input
+  - 보임 「PLAN 알파(DEMO-PLAN-1)」 — value · text_area
+- [ ] 조회 SQL 이 없어 꺼진 단추는 잠긴 동안만 까닭 풍선을 단다(설계 규칙 UI-INP-07). — `tests/test_bigdataquery_registration.py::test_the_buttons_a_missing_query_locks_say_why_in_their_balloons` · 확신 하 · 규칙 UI-INP-07
+  - 손으로 봄(위 문장으로)
+- [ ] 원천 종류 단추(맨 앞) · 조회일 · 조회 단추 · 검색 · 표시 범위는 표 위 한 줄이고, 조회 결과 줄은 그 아래 표 바로 위다(설계 규칙 UI-LAY-11). — `tests/test_bigdataquery_registration.py::test_the_catalog_search_controls_share_one_line_above_the_result_line_and_the_table` · 확신 하 · 규칙 UI-LAY-11
+  - 같음 「원천 · 시뮬레이션 코드 조회 · 검색 · 표시 범위」 차례 — main
+  - 보임 「bigdataquery_catalog_toolbar」 (소스 조각)
+- [ ] 목록 조회는 CUSTOM 원천 표를 쓰지 않아 변수가 없어도 잠그지 않는다 — 코드를 찾아 두고 변수를 넣은 뒤 저장할 수 있다. — `tests/test_bigdataquery_registration.py::test_the_catalog_search_stays_open_without_the_variable` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 설정이 덜 됐으면 자리에 값 줄을 세우지 않고 상태 알림 `AD-04` 만 낸다 — 무엇이 빠졌고 어디를 채우는지는 그 전문이 든다(설계 규칙 UI-NTF-02 · UI-TXT-08). — `tests/test_bigdataquery_registration.py::test_the_configuration_is_only_a_state_alert_when_something_is_missing` · 확신 하 · 규칙 UI-NTF-02, UI-TXT-08
+  - 안 보임 「BigDataQuery 설정」 — value · caption
+  - 안 보임 「미설정」 — value · caption
+- [ ] 원인 칸이 있으면 그룹 수 뒤에 「(키밖 n · 그 밖 m)」 — 요약 표에도 두 칸이 선다. — `tests/test_bigdataquery_registration.py::test_the_conflict_alert_counts_out_of_key_and_other_groups` · 확신 하
+  - 앞이 같음 「기준정보 업무 키 충돌 2개 그룹(키밖 1 · 그 밖 1) — 」 — short · alert
+- [ ] 알림 글이 고른 행을 「원천 첫 행」 이라고 하지 않는다 — 승자는 「값이 있는 행 · 원천 행 순위」(효율 · UPEH 는 0 · 빈 값만 다르면 0 행)라 원천 첫 행이 아닐 때가 많다(E2E 2026-11-02). 글은 요약 표의 「임시처리」 칸(`conflict_resolution` 한 곳)을 가리킨다. — `tests/test_bigdataquery_registration.py::test_the_conflict_alert_points_at_the_rule_its_summary_table_states` · 확신 하
+  - 안 보임 「원천 첫 행」 — full · alert
+  - 보임 「표 「임시처리」 규칙대로 한 행씩 골라 등록했습니다」 — full · alert
+- [ ] 상세 표의 공정 칸은 화면에서만 표시명이다(`shown`) — 표 값 · CSV 는 원본으로 남는다. — `tests/test_bigdataquery_registration.py::test_the_conflict_detail_shows_process_labels_and_keeps_originals_for_the_csv` · 확신 하
+  - 보임 「P-Process」 — alert
+  - 안 보임 「표시 공정」 — alert
+- [ ] 등록 뒤 「기준정보 업무 키 충돌」 보고는 자리에 그리지 않는다(경고 · 요약 표 · CSV · 접힘 없음 — 답 v10 (가)). 사건 알림 `SC-04` 하나와 그 Alarm 줄의 표 둘(요약 · 상세, 표마다 CSV)이고 한 번만 보낸다. 알림창 짧은 글(앞 60자)이 결과를 말한다. — `tests/test_bigdataquery_registration.py::test_the_conflict_report_is_an_alert_with_its_tables_not_a_place_report` · 확신 하
+  - 안 보임 warning — warning
+  - 안 보임 dataframe — dataframe
+  - 안 보임 expander — expander
+  - 같음 「SC-04 · check · event」 차례 — code · level · kind · alert
+  - 앞이 같음 「기준정보 업무 키 충돌 2개 그룹 — 표 「임시처리」 규칙대로 한 행씩 골라 등록했습니다」 — short · alert
+  - 보임 「Alarm › 이 줄 「충돌 요약」」 — full · alert
+  - 보임 「Alarm › 이 줄 「충돌 상세」」 — full · alert
+  - 앞이 같음 「RQ_업무키_충돌_요약_SIM-001_」 — file · alert
+  - 같음 「RQ_PKG_PLAN · RQ_YLD」 차례 — alert
+  - 앞이 같음 「RQ_업무키_충돌_SIM-001_」 — file · alert
+  - 같음 「생산수량 · EDS_수율」 차례 — alert
+- [ ] 고른 뒤에도 기간을 비울 수 있어야 등록시점 규칙으로 돌아간다 — 칸이 「비움」 을 받고 오늘 뒤는 고르지 못한다. — `tests/test_bigdataquery_registration.py::test_the_detail_dates_stay_clearable_after_a_pick` · 확신 하
+  - 같음 화면 값 `bigdataquery_form_detail_start` = `date(2026, 8, 26)`
+  - 같음 화면 값 `bigdataquery_form_detail_end` = `date(2026, 9, 5)`
+  - 같음 「2026-08-26 · 2026-09-05」 차례 — start · end
+- [ ] 저장 뒤 회차에 성공 알림과 CS 빈 행 경고가 알림창에 차례로 뜨고(경고는 `FL-03` — 저장은 끝났고 고칠 입력이 없어 단추 밑에 그리지 않는다, 설계 규칙 UI-NTF-03 · AMB-05 (나)), 한 번만 보낸다. — `tests/test_bigdataquery_registration.py::test_the_dropped_row_warning_follows_the_saved_notice_in_the_alert_popup` · 확신 하 · 규칙 UI-NTF-02, UI-NTF-03, UI-TXT-08
+  - 안 보임 「BigDataQuery 설정」 — value · caption
+  - 안 보임 warning — warning
+  - 보임 「bigdataquery 패키지가 없어」 — full
+  - 안 보임 「패키지 없음」 — value · caption
+  - 안 보임 「bigdataquery 패키지가 없어」 — value · caption
+  - 안 보임 화면 값 `bigdataquery_registration_drop_flash`
+- [ ] 화면 저장은 세션 없는 등록 경로(`scenario_registration`)를 지나도 예전과 같은 것을 남긴다. — `tests/test_bigdataquery_registration.py::test_the_form_saves_through_the_session_free_registration_path` · 확신 하
+  - 같음 화면 값 `__window__` = `2026-10-05 ~ 2026-10-15`
+  - 보임 「올렸습니다」 — session_state
+  - 같음 「PSM W41 (SIM-W41) · SIM-W41」 차례
+  - 같음 「초기 리비전」
+  - 같음 「원천 PLAN 메모 · 상세 조회기간 2026-10-05 ~ 2026-10-15」
+  - 같음 「DEMO_Chip_Attach · DEMO_Final_Test · DEMO_Wafer_Inspect」 차례
+  - 안 보임 화면 값 `bigdataquery_registration_drop_flash`
+  - 안 보임 화면 값 `bigdataquery_registration_capacity_flash`
+- [ ] 리비전 메모 끝 조각 차례는 CUSTOM 원천 대조 · 업무 키 충돌 · CS 빈 행 · (부대공정) · 대당 Capa 멈춤이다 — 원천을 받은 그대로 알린 것이 먼저, 저장 뒤 계산이 끝(설계 B-stop §2). 대조 칸이 모두 맞으면 메모 조각만 남고 `SC-05` 는 서지 않는다. 합성 시드 — 샘플 관측. — `tests/test_bigdataquery_registration.py::test_the_revision_memo_orders_custom_and_conflict_pieces_before_capacity` · 확신 하
+  - 안 보임 화면 값 `bigdataquery_registration_custom_flash`
+  - 앞이 같음 「상세 조회기간 2026-11-12 ~ 2026-11-22 · … · 업무 키 충돌 」 (틀) — alert
+- [ ] CUSTOM 원천 표 환경변수가 없거나 꼴이 틀리면 저장 단추가 잠기고 풍선이 그 변수 이름으로 까닭을 말한다 — 자리에 상자를 세우지 않는다(설계 규칙 UI-INP-07 · UI-NTF-02). 풍선은 조회 SQL → CUSTOM 원천 표 → 고른 코드 차례로 앞선 까닭 하나이고, 값은 싣지 않는다. — `tests/test_bigdataquery_registration.py::test_the_save_button_is_locked_with_the_variable_in_its_help_when_missing` · 확신 하 · 규칙 UI-INP-07, UI-NTF-02
+  - 보임 「CAPA_BDQ_CUSTOM_TABLE」 — help
+  - 안 보임 「데모 원천.표」 — help
+  - 안 보임 error — error
+  - 안 보임 warning — warning
+  - 같음 「상세 조회 SQL 이 설정되지 않아 조회 · 저장할 수 없습니다 — 채울 자리는 Alarm 그 줄이 적습니다.」 — help
+- [ ] CUSTOM 원천 끄개(`CAPA_BDQ_CUSTOM_SOURCE=off`)를 내리면 변수가 없어도 저장 단추가 열리고(잠글 까닭이 없다 — 설계 규칙 UI-INP-07) `AD-04` 에 CUSTOM 원천 표 줄이 없다 — 다른 준비가 다 됐으면 `AD-04` 자체가 서지 않는다(UI-TXT-08). 패키지가 없으면 그 줄만 남는다. — `tests/test_bigdataquery_registration.py::test_the_save_button_opens_with_the_switch_off_and_no_variable` · 확신 하 · 규칙 UI-INP-07, UI-TXT-08
+  - 안 보임 error — error
+  - 안 보임 warning — warning
+  - 같음 「bigdataquery 패키지가 없어 실제 조회가 실패합니다 — 패키지를 깐 PC 에서」 — short
+  - 안 보임 「CAPA_BDQ_CUSTOM_TABLE」 (소스 조각) — full
+- [ ] 저장 결과(성공 · 대당 Capa 계산 멈춤 경고)는 알림창 · Alarm 으로만 간다 — 경고는 `FL-03` 이고 저장 단추 밑 칸에는 그리지 않는다(설계 규칙 UI-NTF-03 · AMB-05 (나)). 그 칸에 그린 글이 없으니 칸을 화면 안으로 옮기는 스크립트도 서지 않는다. — `tests/test_bigdataquery_registration.py::test_the_saved_notices_go_to_the_alert_popup_not_under_the_save_button` · 확신 하 · 규칙 UI-NTF-03
+  - 손으로 봄(위 문장으로)
+- [ ] 실제 어댑터를 지난 화면 등록은 CUSTOM 원천 표로 덮은 프레임을 원천 스냅샷 (`raw_data.core_data`)으로 저장한다 — 조회문 상수가 아니다. 기존 결과 대조 · 확인 스크립트는 원천 스냅샷에서 다시 파생하므로, 원천과 리비전의 CUSTOM 키 표가 같은 부품 값이어야 새 등록이 저절로 맞는다. — `tests/test_bigdataquery_registration.py::test_the_saved_source_frame_carries_the_looked_up_custom` · 확신 하
+  - 보임 「올렸습니다」 — session_state
+- [ ] (the submitted detail window) — `tests/test_bigdataquery_registration.py::test_the_submitted_detail_window` · 확신 하
+  - 같음 화면 값 `__window__` = `expected`
+- [ ] 탭 이름을 거듭하는 소제목도, 다 준비된 설정을 적는 줄도 없다(뜻은 Guide 첫머리 — 설계 규칙 UI-TXT-08). 검색 칸의 말은 풍선 한 곳이다. — `tests/test_bigdataquery_registration.py::test_the_tab_opens_on_its_search_row_and_the_search_has_no_sentence` · 확신 하 · 규칙 UI-TXT-08
+  - 안 보임 subheader — subheader
+  - 안 보임 「BigDataQuery 설정」 — value · caption
+  - 같음 「」 — placeholder · text_input
+  - 같음 「시뮬레이션명 · 코드 · PLAN 의 부분 일치로 목록을 좁힙니다(공백은 AND). 행이 많으면 표 조작이 느릴 수 있어 검색어로 좁힙니다.」 — help · text_input
+- [ ] 설비 CSV 칸은 `server.maxUploadSize`(앱 전체 상한)를 물려받지 않고 50MB 로 막는다. — `tests/test_equipment_csv_upload_limit.py::test_the_equipment_csv_upload_box_has_its_own_limit_below_the_server_limit` · 확신 하
+  - 같음 「또는 CSV 파일 업로드」 차례 — label · file_uploader
+- [ ] 리비전 상자가 전부를 실으면(결정 A4) 선택지가 세션이 드는 지난 이름 상한(256)보다 많다. 빠른 두 번 누름의 둘째 회차는 브라우저가 이름을 바꾸기 전 글자를 보내는데, 상한이 지금 글자까지 지워 번호 큰 최근 리비전의 옛 글자를 잊으면 고름이 기본값으로 튀고 그 회차 누름이 엉뚱한 리비전에 걸린다 — 지금 글자는 늘 든다. — `tests/test_equipment_revision_list_limit.py::test_a_renamed_recent_choice_survives_a_box_longer_than_the_name_memory` · 확신 하
+  - 같음 「rev-…|False」 (틀) — value · markdown
+- [ ] 설비 마스터 탭 저장 이력 — 표와 「조회 리비전」 상자도 전부 싣는다(머리 한 줄에 한도 글이 붙지 않는다). — `tests/test_equipment_revision_list_limit.py::test_the_save_history_holds_every_revision` · 확신 하
+  - 같음 「「운영 일정」 의 일정 리비전」
+  - 같음 「r1」 — value · dataframe · columns
+  - 같음 「r1」 — options · selectbox
+- [ ] 팝업 한도를 바꿔도 구획은 전부다 — 한도는 팝업 라디오만의 것. — `tests/test_equipment_revision_list_limit.py::test_the_section_ignores_the_popup_limit` · 확신 하
+  - 같음 「r4 · r3 · r2 · r1」 차례 — value · dataframe · columns
+  - 같음 「저장 · 이관 · 이관 · 이관」 차례 — value · dataframe · columns
+  - 보임 「전체 4줄(이관 3 · 저장 1)」
+  - 수 selectbox = `4` — options · selectbox
+- [ ] 결정 A4 — 한도보다 많아도 구획 표·리비전 상자가 r1 까지 전부 싣는다. 한도 밖의 지금 공식(저장 r4 — 저장이 공식으로 발행했다)도 표의 「공식」 칸과 상자 글자에 서고, 옛 리비전을 상자에서 고를 수 있다. 표 아래 한 줄은 전체 수와 출처별 수 — 「최근 …」 이 서지 않는다. — `tests/test_equipment_revision_list_limit.py::test_the_section_table_and_box_hold_every_revision_past_the_popup_limit` · 확신 하
+  - 같음 「이관」 — value · dataframe · columns
+  - 같음 「r1」 — value · dataframe · columns
+  - 보임 「전체 …줄(이관 3 · 저장 …)」 (틀)
+  - 같음 「r3 · r2 · r1」 차례 — options · selectbox
+  - 앞이 같음 「… · 」 (틀) — options · selectbox
+  - 보임 「공식 …」 (틀) — options · selectbox
+  - 끝이 같음 「 r1」
+- [ ] (a double press of the layout clear never says someone else saved) — `tests/test_equipment_scenario_double_press.py::test_a_double_press_of_the_layout_clear_never_says_someone_else_saved` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 「공식으로 지정」 — 둘째 회차가 낡은 목록(v1)으로 발행에 가 첫 발행(v2)에 거부되고 짝이 없어 「확인 글을 본 뒤 공식이 바뀌어(v1 → 지금 v2) 발행하지 않았습니다」 가 남았다(E2E 3/3 재현). — `tests/test_equipment_scenario_double_press.py::test_a_double_press_of_the_publish_publishes_once_and_never_says_it_moved` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] (a double press of the restore never says someone else saved) — `tests/test_equipment_scenario_double_press.py::test_a_double_press_of_the_restore_never_says_someone_else_saved` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] (a double press of the revision name never says someone else renamed) — `tests/test_equipment_scenario_double_press.py::test_a_double_press_of_the_revision_name_never_says_someone_else_renamed` · 확신 하
+  - 같음 「겹친 리비전」
+- [ ] 같은 꼴 — 「이름 바꾸기」 의 둘째 회차가 짝을 적기 전에 거부되면 「다른 사용자가 먼저 이름을 바꿨습니다(지금: 내 새 이름)」 로 알렸다. — `tests/test_equipment_scenario_double_press.py::test_a_double_press_of_the_scenario_rename_never_says_someone_else_renamed` · 확신 하
+  - 같음 「겹친 이름」 차례
+- [ ] 「이름 바꾸기」 를 0.2초 간격으로 두 번 누르면 설비 시나리오 상자가 운영 일정으로 튀고 「… 「운영 일정」으로 했습니다.」 만 남았다(2026-10-27 E2E 4/6). 둘째 누름의 회차는 브라우저가 아직 옛 이름 글자를 보내 지금 선택지로 풀리지 않았고, 고름이 세션 시나리오로 바뀐 채 같은 회차의 단추 누름이 그 시나리오에 같은 이름 쓰기를 하고 그 이름으로 성공을 알렸다. 앞 회차가 그린 이름으로 고른 시나리오를 잇는다 — 상자는 그대로이고 알림은 새 이름이다. — `tests/test_equipment_scenario_double_press.py::test_a_second_rename_press_with_the_old_name_keeps_the_renamed_scenario` · 확신 하
+  - 같음 화면 값 `equipment_scenario_manage_scenario_v1` = `setup`
+  - 보임 「설비 시나리오 이름을 바꿨습니다 — 새 이름 「E2E 가정 T0」.」
+  - 같음 「E2E 가정 T0」
+  - 안 보임 「운영 일정」
+- [ ] 리비전 상자 글자에도 리비전명이 든다 — 「리비전명 저장」 의 빠른 둘째 누름은 브라우저가 옛 글자(이름 바꾸기 전)를 보내고, 풀지 못하면 고름이 최신 리비전으로 튀어 그 리비전에 같은 이름 쓰기를 하고 「r2 — 리비전명을 지웠습니다.」 를 알렸다(설비 시나리오 이름 바꾸기와 같은 꼴). 고른 리비전을 잇는다. — `tests/test_equipment_scenario_double_press.py::test_a_second_revision_name_press_with_the_old_label_keeps_the_picked_revision` · 확신 하
+  - 같음 화면 값 `equipment_scenario_manage_revision_v1` = `first`
+  - 안 보임 「지웠습니다」
+  - 보임 「리비전명을 저장했습니다」
+- [ ] 정리 발행(공식과 같아진 차이만 남은 최신 → rN+1 로 발행) 뒤에는 「배치 차이 모두 지우기」 처럼 리비전 상자와 그 시나리오를 보던 세션이 새 리비전으로 옮겨 간다 — 옛 rN 에 남으면 낡음·Space 배치 잠금·빨간 막힘 글이 바로 섰다(S4 리뷰). — `tests/test_equipment_scenario_layout_management.py::test_a_cleaning_publish_moves_the_session_and_revision_box_to_the_new_revision` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 보임 「정리한 r3으로 지정합니다」
+  - 보임 「공식 v2로 지정했습니다」
+  - 보임 「이 세션을 r3으로 옮겼습니다.」
+  - 같음 화면 값 `schedule_revision_id` = `newest.schedule_revision_id`
+- [ ] E2E #9 — 체크를 켠 사이 남이 먼저 배치 차이를 지웠다. 다음 회차에 팝오버와 단추가 말없이 사라지지 않고, 최신이 바뀌어 체크를 풀었고 새 최신에는 지울 것이 없다는 한 줄이 선다. — `tests/test_equipment_scenario_layout_management.py::test_a_clear_by_someone_else_says_why_the_button_went_away` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 보임 「확인한 뒤 「셋업 실무」 의 최신이 바뀌어(r2 → 지금 r3) 「배치 차이 모두 지우기」 확인 체크를 풀었습니다 — 최신 r3에는 지울 배치 차이가 없어 단추를 거뒀습니다.」 — value · warning
+- [ ] 옛 배포 흔적이 설비 저장을 막으면 「되돌리기」 · 「배치 차이 모두 지우기」 팝오버는 표지 한 마디와 꺼진 단추를 두고 까닭은 그 풍선이 말한다 — 문장을 칸에 세우지 않는다(UI-INP-07). — `tests/test_equipment_scenario_layout_management.py::test_a_legacy_trace_locks_restoring_and_clearing_with_a_mark_and_a_disabled_button` · 확신 하 · 규칙 UI-INP-07
+  - 손으로 봄(위 문장으로)
+- [ ] 정리 발행 뒤 다시 그린 화면은 리비전 상자가 정리 리비전 r3(이제 공식)으로 옮겨 「공식으로 발행」 이 꺼진다(개선 거리 I26). 그 단추에 닿은 빠른 둘째 누름은 Streamlit 이 버린다 — 창 (`TRAILING_PRESS_SECONDS`) 안이면 구획 맨 위 칸이 첫 발행 알림(「… 이 세션을 r3으로 옮겼습니다.」)을 다시 그린다. 예전에는 정리 발행이 그 알림을 적어 두지 않아 켜진 단추의 둘째 누름이 「r3은 이미 공식 v2입니다 — 새로 발행하지 않았습니다」 로 첫 알림을 덮었다. — `tests/test_equipment_scenario_layout_management.py::test_a_quick_second_press_of_a_cleaning_publish_keeps_its_notice` · 확신 하 · 규칙 UI-NTF-03
+  - 안 보임 success — success
+  - 보임 「공식 v2로 지정했습니다」 — value
+  - 보임 「이 세션을 r3으로 옮겼습니다.」 — value
+- [ ] E2E #56 — 체크를 켠 사이 남이 그 시나리오에 새 리비전(배치 차이는 그대로)을 저장했다. 옛 화면에서 단추를 누르면 지우지 않고, 체크가 풀린 까닭을 팝오버 안 체크 칸 위에 한 번 적는다. — `tests/test_equipment_scenario_layout_management.py::test_a_save_by_someone_else_unchecks_the_clear_box_out_loud` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 보임 「확인한 뒤 「셋업 실무」 의 최신이 바뀌어(r2 → 지금 r3) 「배치 차이 모두 지우기」 확인 체크를 풀었습니다 — 바뀐 확인 글을 다시 보고 체크하세요.」 — value · warning
+- [ ] E2E r3 같은 꼴 — 세션을 다른 리비전으로 옮겼다는 알림은 설비 시나리오 이름을 두 번 싣는다. 마크다운이면 물결표 하나짜리 이름(「10~12월 증설」)도 두 이름 사이가 지움선 짝이 됐다. 이제 사건 알림(`SB-14` — 알림창 · Alarm)이고 알림창 · 패널은 평문(`textContent`)이라 글자 그대로 싣는다(2026-11-03 D2 · D3). — `tests/test_equipment_scenario_layout_management.py::test_a_session_move_notice_keeps_tildes_in_the_scenario_names` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 손으로 봄(위 문장으로)
+- [ ] 옛 판 흔적은 표 위 상자를 세우지 않는다 — 자리에는 「배치」 칸 표지만 남고 빠진 리비전과 되살리는 길은 상태 알림 `SC-03` 이 말한다(설계 규칙 UI-NTF-02 · 2026-11-07 답 place-box). 고른 시나리오가 흔적 없는 운영 일정이어도 알림 전문은 같다. — `tests/test_equipment_scenario_layout_management.py::test_a_trace_leaves_only_the_cell_mark_in_place` · 확신 하 · 규칙 UI-NTF-02
+  - 안 보임 warning — warning
+  - 같음 「옛 판 저장 — r1 배치 빠짐」 — value · dataframe · columns
+  - 보임 「「셋업 실무」 r2(r1 배치 빠짐)」 — full
+- [ ] E2E r5 — 「셋업 실무」 r2 의 차이를 공식도 같은 자리로 옮긴 뒤 r2 를 발행해 정리 리비전 r3 이 공식이 됐다. 옛 r2 를 고르면 「공식으로 지정」 은 막히고, 「이 리비전으로 되돌리기」 팝오버는 되돌릴 것이 없다며 단추를 세우지 않는다 — 막힘 글은 그 되돌리기를 안내하지 않는다. — `tests/test_equipment_scenario_layout_management.py::test_an_old_revisions_publish_block_points_only_at_ways_the_section_offers` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 보임 「최신 r3의 일정·비가동과 모두 같아 되돌릴 것이 없습니다.」
+  - 다름 「equipment_scenario_manage_restore_v1」 — button
+  - 보임 「지정하지 않습니다」 — help · button
+  - 안 보임 「「이 리비전으로 되돌리기」」 — help · button
+  - 보임 「최신 r3의 일정·비가동이 r2 그대로라 되돌릴 것이 없고」 — help · button
+  - 보임 「따로 지정할 것이 없습니다」 — help · button
+- [ ] (clearing the layout writes a new revision and moves the session) — `tests/test_equipment_scenario_layout_management.py::test_clearing_the_layout_writes_a_new_revision_and_moves_the_session` · 확신 하 · 규칙 UI-INP-07
+  - 앞이 같음 「위 확인 체크를 켜면 누를 수 있습니다.」 — help · button
+  - 앞이 같음 「최신 r2의 일정」 button `equipment_scenario_manage_clear_layout_v1` — help · button
+  - 보임 「배치 차이를 모두 지운 r3을 저장했습니다」
+  - 같음 화면 값 `schedule_revision_id` = `newest.schedule_revision_id`
+- [ ] E2E — 배치 차이 호기 1행이 있는 r2 의 「여기서 새 시나리오」 안내가 「일정·시나리오 메모· 비가동을 … 옮깁니다」 만 말했는데 만든 r1 에는 그 차이가 들어 있었다. 값 줄과 단추 풍선이 그 차이를 적고, 만든 r1 의 배치 차이와 맞는다. — `tests/test_equipment_scenario_layout_management.py::test_the_branch_popover_says_it_copies_the_layout_and_the_new_r1_has_it` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 보임 「배치 차이 호기 1행 옮김」
+  - 끝이 같음 「r2의 가정 배치(저장된 차이 호기 1행)도 새 시나리오로 옮깁니다.」 button `equipment_scenario_manage_clone_v1` — help · button
+  - 끝이 같음 「r2의 가정 배치(차이 호기 1행)도 함께 옮겼습니다.」
+- [ ] 옛 판 흔적은 자리 줄이 아니라 상태 알림 `SC-03` 이다 — 짧은 글은 건수 · 고칠 곳, 전문은 흔적이 있는 시나리오 전부의 이름 · 빠진 리비전과 되살리는 길(설계 규칙 UI-TXT-04 · UI-NTF-02). 흔적이 없으면 「해소」(조건 없음)로 부른다. — `tests/test_equipment_scenario_layout_management.py::test_the_old_code_traces_list_is_a_state_alert_not_a_place_line` · 확신 하 · 규칙 UI-NTF-02, UI-TXT-04
+  - 같음 「옛 판 저장으로 가정 배치가 빠진 설비 시나리오 2개 — 시나리오 관리 › 설비 시나리오」 — short
+  - 보임 「「셋업 실무」 r4(r3 배치 빠짐 · 옛 판 저장 모두 2개)」 — full
+  - 보임 「「지연*안」 r2(r1 배치 빠짐)」 — full
+  - 안 보임 「운영 일정」 — full
+  - 안 보임 「런북」 — full
+  - 같음 「설비 시나리오」 — tab
+  - 안 보임 caption — caption
+  - 안 보임 warning — warning
+- [ ] 공통 칸과 설비 시나리오가 따로 드는 것(일정 · 메모 · 비가동 · 가정 배치)의 설명은 구획에 늘 띄워 두지 않는다 — Guide 「설비 시나리오 탭」 몫이다(설계 규칙 UI-TXT-01 · V-05). 머리 줄도 값(이 세션이 든 쌍)만이고 「사이드바 줄에서도 합니다」 같은 길 안내를 달지 않는다(UI-TXT-03 · AMB-06 (나)). — `tests/test_equipment_scenario_layout_management.py::test_the_section_draws_no_standing_description_of_what_each_scenario_holds` · 확신 하 · 규칙 UI-TXT-01, UI-TXT-03
+  - 안 보임 「모든 설비 시나리오가 함께 씁니다」 — value · caption
+  - 안 보임 「따로 듭니다」 — value · caption
+  - 안 보임 「사이드바 설비 시나리오 줄에서도」 — value · caption
+- [ ] (the section shows the layout columns and blocks publishing) — `tests/test_equipment_scenario_layout_management.py::test_the_section_shows_the_layout_columns_and_blocks_publishing` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 같음 「호기 1행 (실효 호기 1대)」 — value · dataframe
+  - 보임 「공식과 다른 배치(실효 호기 1대 — 저장된 차이 1행)가 있어」 — help · button
+  - 끝이 같음 「공식은 새 세션(Space 포함 — 처음 연 화면)·공정 Capa 상세(HOME 칸)·진척 비교 기준선이 보는 설비 시나리오입니다. 지정은 append-only 입니다.」 — help · button
+  - 보임 「:material/block: 배치 차이로 지정 막힘」
+  - 안 보임 「공식과 다른 배치(실효」
+  - 안 보임 error — error
+- [ ] E2E #11 — 「셋업 실무」 r2 의 EQ-01 X=50 을 공식도 같은 자리로 옮겨 실효가 0 이 됐다. 시나리오 표·리비전 표 최신 줄이 「호기 1행 (공식과 같음)」 이라 발행 팝업을 열지 않아도 보이고, 옛 줄은 원시 그대로다(실효는 최신만 센다). — `tests/test_equipment_scenario_layout_management.py::test_the_tables_mark_a_difference_that_caught_up_with_the_official` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 같음 「호기 1행 (공식과 같음)」 — value · dataframe
+  - 같음 「호기 1행 (공식과 같음) · 」 차례 — value · dataframe
+- [ ] 리비전을 읽지 못해도 상태 알림은 멈추지 않는다 — 이름 · 수로 남고 그 오류는 탭 본문이 말한다. — `tests/test_equipment_scenario_layout_management.py::test_unreadable_revisions_leave_the_traces_alert_with_names_and_counts` · 확신 하 · 파일 단위 규칙 UI-INP-07
+  - 보임 「「셋업 실무」 2개」 — full
+- [ ] 매 회차 다시 적기는 고치지 않은 칸만이다 — 고치던 글자는 다른 회차가 돌아도 그대로다. — `tests/test_equipment_scenario_name_fields.py::test_an_edited_name_field_is_not_overwritten_by_the_rewrite` · 확신 하
+  - 같음 「고치는 중」 — value · text_input
+- [ ] r1 을 고른 뒤 팝오버를 열지 않은 채 한 회차가 더 돌아도 리비전명 칸은 「u2 이름」 으로 서고, 그 칸 그대로 「리비전명 저장」 을 눌러도 이름이 지워지지 않는다. — `tests/test_equipment_scenario_name_fields.py::test_the_revision_name_field_carries_the_name_on_every_run_while_untouched` · 확신 하
+  - 같음 「u2 이름」 text_input `field` — text_input
+  - 같음 「u2 이름」
+- [ ] 새 세션에서 리비전만 한 번 바꾼 뒤 「시나리오 이름 바꾸기」 를 열어도 이름 칸은 지금 이름으로 선다(바꾸기 전 회차에만 이름을 실어 보내 빈 칸으로 섰다). — `tests/test_equipment_scenario_name_fields.py::test_the_scenario_name_field_carries_the_name_after_another_run` · 확신 하
+  - 같음 「운영 일정」 text_input `field` — text_input
+- [ ] 「운영 일정」 최신 r2(공식 v1 = r1)를 발행하려고 확인 글(최신이 아니라는 줄 없음)을 본 사이 남이 r3 을 저장했다. 누르면 r2 를 내지 않고 거절하며, 다시 그린 확인 글이 「r2는 … 의 최신(r3)이 아닙니다」 를 보인다. 그 글을 본 뒤 다시 누르면 r2 를 낸다(최신이 아닌 리비전 발행은 원래 된다). — `tests/test_equipment_scenario_publish_guard.py::test_a_newer_revision_saved_after_the_preview_stops_the_publish_once` · 확신 하
+  - 보임 「새 공식 v2 · 「운영 일정」 r2」 — value · caption
+  - 안 보임 「최신 아님」 — value · caption
+  - 보임 「확인 글을 본 뒤 「운영 일정」 의 최신이 바뀌어(r2 → 지금 r3) 지정하지 않았습니다」 — value · error
+  - 끝이 같음 「 · 최신 아님(r3)」 — value · caption
+- [ ] 단추를 끄는 판정(`already_official`)을 지나 켜진 단추로 들어온 누름이 지금 공식인 리비전에 닿아도 저장소는 쓰지 않는다 — 「공식 v1로 발행했습니다」 로 새 발행처럼 알리지 않고 이미 공식이라 새로 발행하지 않았다고 알린다(2026-10-27 E2E). 단추를 끈 뒤에도 남은 저장소 쪽 막이라 판정을 거짓으로 바꿔 그 길을 연다. — `tests/test_equipment_scenario_publish_guard.py::test_a_press_that_gets_past_the_turned_off_button_still_says_nothing_was_published` · 확신 하
+  - 같음 「「운영 일정」 r1은 이미 공식 v1입니다 — 새로 지정하지 않았습니다.」 차례 — value
+- [ ] 꺼진 단추에 닿은 누름(옛 화면의 빠른 둘째 누름)은 Streamlit 이 버린다 — 저장소에 가지 않고 알림도 내지 않는다(창 밖이면 다시 그릴 첫 발행 알림도 없다). 예전에는 켜진 단추가 눌려 「이미 공식 v1입니다 — 새로 발행하지 않았습니다」 를 알렸다. — `tests/test_equipment_scenario_publish_guard.py::test_a_press_that_reaches_the_turned_off_publish_button_writes_nothing` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 「셋업 실무」 r1 을 발행하려고 확인 글(지금 공식 v1 → 새 공식 v2)을 본 사이 남이 「운영 일정」 을 저장해 v2 를 냈다. 누르면 v3 으로 내지 않고 거절하며, 바뀐 확인 글을 본 뒤 다시 누르면 낸다. — `tests/test_equipment_scenario_publish_guard.py::test_a_release_by_someone_else_after_the_preview_is_not_overtaken_silently` · 확신 하
+  - 보임 「지금 공식 v1」 — value · caption
+  - 보임 「확인 글을 본 뒤 공식이 바뀌어(v1 → 지금 v2) 지정하지 않았습니다」 — value · error
+  - 보임 「지금 공식 v2」 — value · caption
+- [ ] 목록 캐시가 늦어 화면 대조를 지난 발행을 저장소가 거절하면 같은 꼴로 알린다 — 발행이 없던 번호는 「v0」 이 아니라 「발행 없음」 이다. — `tests/test_equipment_scenario_publish_guard.py::test_a_release_moved_under_a_stale_list_says_no_release_instead_of_v0` · 확신 하
+  - 보임 「확인 글을 본 뒤 공식이 바뀌어(공식 없음 → 지금 v1)」 — value · error
+  - 안 보임 「v0」 — value · error
+  - 같음 「공식 없음」
+  - 같음 「v3」
+- [ ] 첫 누름이 「셋업 실무」 r1 을 공식 v2 로 낸 뒤 다시 그린 화면은 그 리비전이 이제 공식이라 「공식으로 지정」 이 꺼진다(개선 거리 I26). 그 단추에 닿은 빠른 둘째 누름은 Streamlit 이 버려 그 회차가 첫 발행 알림을 지웠다 — 창(`TRAILING_PRESS_SECONDS`) 안이면 구획 맨 위 칸이 첫 발행의 알림을 다시 그린다. — `tests/test_equipment_scenario_publish_guard.py::test_a_slow_double_press_of_a_fresh_publish_keeps_the_published_notice` · 확신 하
+  - 같음 「공식 v2로 지정했습니다 — 「셋업 실무」 r1.」 차례 — value
+- [ ] E2E r6 — 지금 공식(v1 = 「운영 일정」 r1)을 고르면 확인 글 첫 줄이 「→ 새 공식 v2」 를 적지 않는다(바로 아래 줄 「발행해도 바뀌지 않습니다」 와 어긋났다). — `tests/test_equipment_scenario_publish_guard.py::test_an_already_official_revision_shows_no_new_release_in_the_preview` · 확신 하
+  - 보임 「지금 공식 v1 · 「운영 일정」 r1」 — value · caption
+  - 안 보임 「새 공식 v2」 — value · caption
+  - 보임 「:material/verified: 이미 공식 리비전」 — value · caption
+- [ ] E2E #37·#97(개선 거리 I26, 2026-11-01 사용자 결정 「진행」) — 이미 공식인 리비전의 발행 팝오버가 「발행해도 바뀌지 않습니다」 라 적으면서 단추는 켜 두어 서로 어긋났다. 단추를 끄고 까닭을 적는다. 공식이 아닌 리비전으로 바꾸면 단추가 다시 켜지고 그 줄은 없다. — `tests/test_equipment_scenario_publish_guard.py::test_an_already_official_revision_turns_the_publish_button_off_with_the_reason` · 확신 하 · 규칙 UI-INP-07
+  - 같음 「이미 공식인 리비전입니다 — 다시 지정할 것이 없어 「공식으로 지정」 을 껐습니다. 공식은 새 세션(Space 포함 — 처음 연 화면)·공정 Capa 상세(HOME 칸)·진척 비교 기준선이 보는 설비 시나리오입니다. 지정은 append-only 입니다.」 — help · button
+  - 보임 「:material/verified: 이미 공식 리비전」 — value · caption
+  - 보임 「「공식으로 지정」 을 껐습니다」
+  - 안 보임 「을 껐습니다」 — value · caption
+  - 같음 「공식은 새 세션(Space 포함 — 처음 연 화면)·공정 Capa 상세(HOME 칸)·진척 비교 기준선이 보는 설비 시나리오입니다. 지정은 append-only 입니다.」 — help · button
+  - 안 보임 「:material/verified: 이미 공식 리비전」 — value · caption
+  - 보임 「→ 새 공식 v2」 — value · caption
+- [ ] 확인 체크를 켠 뒤 옛 배포 흔적이 하나 더 생기면(체크 글의 리비전 번호가 r2 → r3) 체크가 풀린 새 칸으로 서고 단추가 꺼진다 — 본 적 없는 글로 이어 쓰지 않게(E7 리뷰 권고 (b)). — `tests/test_equipment_scenario_publish_guard.py::test_the_continue_check_resets_when_its_words_change_on_screen` · 확신 하
+  - 보임 「옛 배포 리비전 r2」 — label · checkbox
+  - 보임 「옛 배포 리비전 r3」 — label · checkbox
+- [ ] 개선 I25 — 사이드바 팝업 라디오가 최근 n 개까지라(`SCHEDULE_REVISION_LIST_LIMIT`, 사내 리뷰 202610271800 사외 요청 4) 공식 r1 이 그 한도 밖으로 밀려도 발행 확인 글과 시나리오 표가 「r1」 을 적는다 — 이 세션은 최신 r3 을 들고 있어 최신·세션으로는 찾지 못한다. 구획 리비전 표는 그 한도와 상관없이 전부 싣는다(2026-11-01 결정 A4). — `tests/test_equipment_scenario_publish_guard.py::test_the_official_revision_beyond_the_list_limit_is_still_named` · 확신 하
+  - 보임 「지금 공식 v1 · 「운영 일정」 r1 → 새 공식 v2 · 「운영 일정」 r3」 — value · caption
+  - 같음 「공식 v1 · r1」 차례 — value · dataframe
+  - 같음 「r3 · r2 · r1」 차례 — value · dataframe
+  - 같음 「 ·  · v1」 차례 — value · dataframe
+- [ ] 공식 v1 = 「운영 일정」 r1 인데 그 시나리오 최신은 r2 이고 이 세션은 r2 를 들고 있다 — 확인 글이 「지금 공식 v1 · 「운영 일정」 r1」 을 적는다(번호가 빠지면 지금 공식이 최신 r2 처럼 읽혔다). — `tests/test_equipment_scenario_publish_guard.py::test_the_preview_names_an_older_official_revision_the_session_does_not_hold` · 확신 하
+  - 보임 「지금 공식 v1 · 「운영 일정」 r1 → 새 공식 v2 · 「운영 일정」 r2」 — value · caption
+- [ ] E2E r3 #99 — 공식 v1 은 「운영 일정」 r1 인데 그 시나리오 최신은 r2 다. 시나리오 표 「상태」 가 「공식 v1 · r1」 로 리비전을 함께 적어(「최신」 칸은 r2) 공식이 최신이 아니라는 것이 표에서 바로 보인다. — `tests/test_equipment_scenario_publish_guard.py::test_the_scenario_table_names_the_official_revision_beside_its_release` · 확신 하
+  - 같음 「공식 v1 · r1 · r2」 차례 — value · dataframe
+  - 같음 「활성」 — value · dataframe
+- [ ] A 가 「공식으로 지정」 을 켜 둔 사이 B 가 같은 리비전을 먼저 지정했다 — A 의 누름은 단추가 꺼진 회차에 닿아 서버가 버린다. 거부할 것도 없이 사라지지 않게, 아무것도 하지 않았다는 것을 알림창 · Alarm 에 한 번 낸다(설계 규칙 UI-NTF-03). 다음 회차에는 다시 내지 않는다. — `tests/test_equipment_scenario_refused_press.py::test_a_publish_press_on_a_revision_someone_else_just_published_says_nothing_was_done` · 확신 하 · 규칙 UI-NTF-03
+  - 같음 「FL-03」 — code
+  - 앞이 같음 「그 사이 다른 사용자가 「셋업 실무」 r」 — value
+  - 보임 「공식 v2로 지정해 지정할 것이 없습니다 — 아무것도 바꾸지 않았습니다.」 — value
+- [ ] 거부 뒤 새 화면을 보고(창이 지나) 다시 누른 이름 바꾸기는 평소대로 쓴다. — `tests/test_equipment_scenario_refused_press.py::test_a_rename_pressed_after_the_window_is_a_fresh_save` · 확신 하 · 파일 단위 규칙 UI-NTF-03
+  - 같음 「B 이름」 — value · text_input
+  - 보임 「「A 이름」」
+  - 같음 「A 이름」 차례
+- [ ] B 는 리비전을 고르기만 하고 「공식으로 지정」 을 누르지도 팝오버를 열지도 않았다 — 그 사이 A 가 같은 리비전을 지정했다. 누름 없이 온 B 의 회차(다른 칸 입력 · 화면을 오갔다 돌아옴)는 「지정할 것이 없습니다」 를 내지 않는다 — 팝오버 본문은 닫혀 있어도 늘 돌아 켜 둔 값을 적는다. — `tests/test_equipment_scenario_refused_press.py::test_a_revision_someone_else_published_while_only_looked_at_says_nothing` · 확신 하 · 파일 단위 규칙 UI-NTF-03
+  - 손으로 봄(위 문장으로)
+- [ ] 같은 결함류(곁 자리) — 「공식으로 지정」 확인 글(지금 공식 v1 → 새 공식 v2)을 본 사이 B 가 발행(v2)했다. 첫 누름은 거부되고 그 뒤 회차가 새 확인 글의 값을 본 값으로 적어, 옛 화면의 둘째 누름이 바뀐 확인 글을 보지 않은 채 v3 을 냈다. — `tests/test_equipment_scenario_refused_press.py::test_a_second_press_after_someone_elses_publish_does_not_publish_unseen` · 확신 하 · 파일 단위 규칙 UI-NTF-03
+  - 보임 「지정하지 않았습니다」
+- [ ] A 가 이름을 쳐 둔 사이 B 가 「B 이름」 으로 바꿨다 — A 의 두 번 누름은 둘 다 거부이고, 둘째 누름이 「설비 시나리오 이름을 바꿨습니다 — 새 이름 「B 이름」」 으로 거부를 덮지 않는다 (E2E 3/3). — `tests/test_equipment_scenario_refused_press.py::test_a_second_press_after_someone_elses_rename_repeats_the_refusal` · 확신 하 · 규칙 UI-NTF-01, UI-NTF-03
+  - 보임 「이름을 바꾸지 않았습니다」
+  - 같음 「FL-04」 — code
+  - 같음 「B 이름」 차례
+- [ ] 같은 꼴 — 「리비전명 저장」 의 둘째 누름이 「r1 · B이름 — 리비전명을 저장했습니다」 로 거부를 덮었다(E2E 2/2). — `tests/test_equipment_scenario_refused_press.py::test_a_second_press_after_someone_elses_revision_name_repeats_the_refusal` · 확신 하 · 파일 단위 규칙 UI-NTF-03
+  - 보임 「리비전명을 바꾸지 않았습니다」
+  - 같음 「B 리비전」
+- [ ] 이 세션이 지정한 뒤 단추가 꺼진 회차는 「그 사이 다른 사용자가」 를 내지 않는다 — 누른 회차는 켜 둔 값을 적지 않는다. — `tests/test_equipment_scenario_refused_press.py::test_an_own_publish_is_not_told_as_someone_elses` · 확신 하 · 파일 단위 규칙 UI-NTF-03
+  - 보임 「지정」
+- [ ] 설비 시나리오 탭을 본 세션(탭 기억 칸이 그 탭)이 다른 화면 팝업의 「시나리오 관리에서 이름 바꾸기」 를 누르면 Capa 시나리오 탭이 열린다 — 기억된 탭 그대로면 설비 시나리오 이름 칸에 닿는다(설계 규칙 UI-NAV-01). — `tests/test_equipment_scenario_screens.py::test_the_capa_route_from_the_popup_lands_on_the_capa_tab` · 확신 하 · 규칙 UI-NAV-01
+  - 안 보임 「올라와 있음」 — columns · value · dataframe
+  - 보임 「목록 관리」 segmented_control `scenario_page_mode` — options · segmented_control
+- [ ] Space 「배치 저장」 은 단추 콜백이라 저장자 칸 값을 세션에서 읽는다 — 칸이 없으면 None, 적으면 앞뒤 공백을 뗀 값. 저장 자리에는 체크가 없다(검수표 11/02 equip-13). — `tests/test_equipment_scenario_screens.py::test_the_space_layout_save_reads_its_saver_from_the_session` · 확신 하
+  - 같음 화면 값 `before` = `None`
+  - 안 보임 checkbox — checkbox
+  - 같음 화면 값 `after` = `홍길동`
+- [ ] 「리비전명 저장」 알림이 선 회차에는 팝오버가 새로 선다(작업을 마친 팝오버는 닫힌다). 그 다음 회차(되돌리기 확인 체크 — 알림이 빠진다)에는 팝오버의 자리와 key 가 그대로라 열린 「이 리비전으로 되돌리기」 가 닫히지 않는다. — `tests/test_equipment_scenario_section_layout.py::test_a_popover_keeps_its_place_and_key_when_the_alert_goes_away` · 확신 하
+  - 보임 「리비전명을 저장했습니다」
+- [ ] 설비 시나리오가 하나도 없으면 구획은 그 값 한 줄만 평문으로 둔다 — 「어느 탭에서 무엇을 저장하면 섭니다」 같은 하는 법 꼬리와 안내 상자를 붙이지 않는다(설계 규칙 AMB-02 (가) · UI-TXT-03 · V-16). — `tests/test_equipment_scenario_section_layout.py::test_an_empty_store_says_so_in_one_plain_line` · 확신 하 · 규칙 UI-TXT-03
+  - 같음 「설비 시나리오가 없습니다.」 차례 — value · caption
+  - 안 보임 info — info
+  - 안 보임 success — success
+  - 안 보임 warning — warning
+- [ ] 「이 리비전 불러오기」 창은 값 줄 하나이고(설계 규칙 UI-TXT-01), 불러온 알림은 「r2을」 이 아니라 「r2를」. — `tests/test_equipment_scenario_section_layout.py::test_loading_a_revision_picks_the_particle_by_its_number` · 확신 하 · 규칙 UI-TXT-01
+  - 보임 「운영 일정 r2」 — value · caption
+  - 안 보임 「올립니다」 — value · caption
+  - 보임 「설비 시나리오 「운영 일정」 r2를 불러왔습니다.」
+- [ ] 「리비전명」 · 「공식으로 지정」 팝오버의 설명 글(이름표의 뜻 · 공식이 무엇에 쓰이는지)은 늘 띄워 두지 않고 그 칸 · 단추의 풍선에 둔다(설계 규칙 UI-TXT-01 · AMB-01 (가)). — `tests/test_equipment_scenario_section_layout.py::test_popover_explanations_sit_in_balloons_not_standing_captions` · 확신 하 · 규칙 UI-INP-07, UI-TXT-01
+  - 안 보임 「이름표입니다」 — value · caption
+  - 안 보임 「append-only」 — value · caption
+  - 끝이 같음 「공식은 새 세션(Space 포함 — 처음 연 화면)·공정 Capa 상세(HOME 칸)·진척 비교 기준선이 보는 설비 시나리오입니다. 지정은 append-only 입니다.」 button `equipment_scenario_manage_publish_v1` — help · button
+- [ ] 검수표 11/02 equip-41 「권장대로」 — 되돌리기 · 배치 차이 지우기 · 새 시나리오 창은 안내 글만 걷고 확인 체크는 남긴다. 결과를 가르는 값은 값 줄 하나(문장으로 끝나지 않는다)와 체크 글의 수로, 설명은 단추 풍선으로 옮겼고, 이름 · 메모 · 저장자 칸과 체크 · 잠긴 단추는 그대로다. — `tests/test_equipment_scenario_section_layout.py::test_the_confirm_popovers_stand_one_value_line_and_keep_words_in_balloons` · 확신 하 · 규칙 UI-NTF-09
+  - 앞이 같음 「새 리비전 r3 · 지울 배치 차이 호기 1행」
+  - 앞이 같음 「새 설비 시나리오 r1 · 」
+  - 보임 「배치 차이만 비운 새 리비전을 저장합니다」 — help · button
+  - 보임 「이 시나리오는 그대로입니다」 button `equipment_scenario_manage_clone_v1` — help · button
+  - 앞이 같음 「새 리비전 r3 · 비가동 」
+  - 보임 「기존 리비전 · 공통 대장 · 다른 설비 시나리오는 그대로입니다」 — help · button
+- [ ] 리비전 표 「출처」 칸은 내용 폭을 따르지 않고 가장 긴 값 「배치 차이 정리」 가 드는 폭을 받는다 — 1600 에서도 「배치 차이 정」 으로 잘렸다(캔버스 표라 그림으로 잰 값). — `tests/test_equipment_scenario_section_layout.py::test_the_origin_column_fits_its_longest_word` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 이름 바로 뒤에 조사를 붙이지 않는다 — 라틴 글자로 끝나는 이름(「가정 P」)도 「(으)로」 같은 겸용 조사 없이 읽힌다(E2E r2 #83). — `tests/test_equipment_scenario_section_layout.py::test_the_rename_notice_puts_no_particle_right_after_the_new_name` · 확신 하
+  - 보임 「설비 시나리오 이름을 바꿨습니다 — 새 이름 「…」.」 (틀)
+  - 같음 「운영 일정」
+- [ ] 시나리오 줄(맨 오른쪽 팝오버 단추)과 리비전 표 사이에 띄움이 선다 — 표 도구 막대가 그 단추를 덮지 않게. 그 사이의 칸(확인 체크 풀림 줄 자리)은 비어 있으면 높이가 없다. — `tests/test_equipment_scenario_section_layout.py::test_the_revision_table_stands_clear_of_the_row_above_it` · 확신 하
+  - 수 columns = `1` — main · label · columns · value
+- [ ] (a changed name is still saved) — `tests/test_equipment_scenario_unchanged_names.py::test_a_changed_name_is_still_saved` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 안 보임 info — info
+  - 보임 「리비전명을 저장했습니다」
+  - 같음 「새 이름표」
+- [ ] 첫 누름 뒤 칸은 새 이름으로 다시 선다 — 그 칸에 닿은 둘째 누름은 같은 이름이라 쓰지 않지만, 창 안이면 첫 누름의 성공을 다시 낸다. — `tests/test_equipment_scenario_unchanged_names.py::test_a_slow_second_rename_press_repeats_the_success` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 안 보임 info — info
+  - 같음 「운영 일정 B」 차례
+- [ ] (renaming a scenario to its current name says nothing changed) — `tests/test_equipment_scenario_unchanged_names.py::test_renaming_a_scenario_to_its_current_name_says_nothing_changed` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「바뀐 것이 없습니다 — 지금 이름 그대로라 바꾸지 않았습니다.」 차례
+  - 같음 「운영 일정」 차례
+- [ ] 이름표가 있는 r1(「u2 이름」)과 이름표가 없는 r2(빈 칸 그대로) 둘 다. — `tests/test_equipment_scenario_unchanged_names.py::test_saving_a_revision_name_unchanged_says_nothing_changed` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「바뀐 것이 없습니다 — 지금 리비전명 그대로라 저장하지 않았습니다.」 차례
+- [ ] (the overlay mode only lists while a version is active) — `tests/test_extra_process_overlay.py::test_the_overlay_mode_only_lists_while_a_version_is_active` · 확신 하
+  - 같음 「True」 — value · markdown
+  - 같음 「False」 — value · markdown
+  - 같음 「부대공정 얹기」
+- [ ] 섞인 공정이 있는 바탕 — 거부 한 줄과 그 공정 표만 서고 합치기 · 저장 칸이 서지 않는다. — `tests/test_extra_process_overlay.py::test_the_overlay_screen_refuses_a_base_with_mixed_rows` · 확신 하
+  - 같음 「판 · BDQ 행이 섞인 부대공정 1개 — 이 바탕에는 얹지 않습니다」 — value · error
+  - 같음 「섞임」 차례 — value · dataframe
+- [ ] (the overlay screen saves a new scenario with the new provenance) — `tests/test_extra_process_overlay.py::test_the_overlay_screen_saves_a_new_scenario_with_the_new_provenance` · 확신 하
+  - 같음 「합침 · 합침」 차례 — value · dataframe
+  - 보임 「부대공정 판 2 · 2 합침」
+- [ ] 「그 화면으로」 · 기억된 탭(`open_scenario_management_tab` — 기억 칸만 적는다)이 숨은 탭을 가리킨 회차는 한 번 멈추고 두 칸을 첫 탭으로 새로 적는다 — 다음 회차는 첫 탭이다. — `tests/test_grade_ui_calc.py::test_a_remembered_hidden_tab_stops_once_then_opens_the_first_tab` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 안 보임 tabs — tabs · main
+  - 안 보임 warning — warning
+  - 같음 「:material/database: Capa 시나리오」 — label · tabs · main
+- [ ] (a vanished main case is cleared on a viewers run as the app) — `tests/test_grade_ui_calc.py::test_a_vanished_main_case_is_cleared_on_a_viewers_run_as_the_app` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (a viewer left on the save section is moved to load) — `tests/test_grade_ui_calc.py::test_a_viewer_left_on_the_save_section_is_moved_to_load` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 안 보임 「신규 리비전 저장」
+- [ ] DB 등록 「저장」 은 공용 BigDataQuery 계정으로 사내 DB 를 여는 상세 조회를 저장소 벽보다 먼저 돌린다 — 목록 조회처럼 누른 순간 실제 등급으로 본다. 열람의 저장 제출은 조회 함수에 닿지 않고 거절 알림 한 번이다(화면 본문의 받는 자리). — `tests/test_grade_ui_calc.py::test_a_viewers_db_register_save_never_reaches_the_shared_account_query` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (a viewers list is read only and drops rename ops) — `tests/test_grade_ui_calc.py::test_a_viewers_list_is_read_only_and_drops_rename_ops` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 안 보임 「DEMO 바꾼 이름」
+- [ ] (an editors list takes rename ops) — `tests/test_grade_ui_calc.py::test_an_editors_list_takes_rename_ops` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 안 보임 「readonly」 (소스 조각)
+- [ ] (an unsaved edit tails the download name) — `tests/test_grade_ui_calc.py::test_an_unsaved_edit_tails_the_download_name` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (home settings are values only below the manager) — `tests/test_grade_ui_calc.py::test_home_settings_are_values_only_below_the_manager` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 보임 「DEMO 핵심」 — value · markdown
+- [ ] 같은 창이 관리자 화면에서 열람 화면으로 다시 그려진다(「이 등급으로 보기」 꼴) — 같은 key 의 편집표 · 칸이 잠기고(줄 더하기 없음) 저장 단추가 걷혀도 오류 없이 선다. 다시 관리자로 돌아와도 그렇다. — `tests/test_grade_ui_calc.py::test_home_settings_redrawn_from_manager_to_viewer_in_one_session_stay_whole` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (off the operational server the calc screens are as before) — `tests/test_grade_ui_calc.py::test_off_the_operational_server_the_calc_screens_are_as_before` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 수 tabs = `4` — tabs · main
+- [ ] (scenario management shows each grade its buttons and tabs) — `tests/test_grade_ui_calc.py::test_scenario_management_shows_each_grade_its_buttons_and_tabs` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 같음 「:material/database: Capa 시나리오 · :material/account_tree: 설비 시나리오」 차례 — label · tabs · main
+  - 보임 「선택한 리비전 불러오기」
+  - 보임 「시뮬레이션명 키워드」 — label · text_input
+  - 보임 「새 리비전 저장」 — options · segmented_control
+  - 보임 「보관본」 — label · selectbox
+- [ ] (the baseline save popover is from the editor) — `tests/test_grade_ui_calc.py::test_the_baseline_save_popover_is_from_the_editor` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 「누적 진척 설정」 팝업 — 기록 넣기 · 고치기 · 지우기는 실무자부터(기준선과 같다), 최종 목표는 관리자부터다. 그 아래 등급은 기록 표 · 목표 값만 본다. — `tests/test_grade_ui_calc.py::test_the_cumulative_record_is_from_the_editor_and_the_goal_from_the_manager` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (the home settings window refuses a save after the grade drops) — `tests/test_grade_ui_calc.py::test_the_home_settings_window_refuses_a_save_after_the_grade_drops` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (the main case revision fill is written only by a manager) — `tests/test_grade_ui_calc.py::test_the_main_case_revision_fill_is_written_only_by_a_manager` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (the official popup refuses a press after the grade drops) — `tests/test_grade_ui_calc.py::test_the_official_popup_refuses_a_press_after_the_grade_drops` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 아래 등급의 시작 · 끝 월은 세션에만 남는다 — 공용 기본값을 쓰지도 벽에 닿지도 않는다. — `tests/test_grade_ui_calc.py::test_the_shortening_default_is_kept_only_by_a_manager` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (the sidebar dialog save section stands for an editor) — `tests/test_grade_ui_calc.py::test_the_sidebar_dialog_save_section_stands_for_an_editor` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 보임 「신규 리비전 저장」
+- [ ] (the sidebar save popup refuses a press after the grade drops) — `tests/test_grade_ui_calc.py::test_the_sidebar_save_popup_refuses_a_press_after_the_grade_drops` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 화면을 연 뒤 등급이 내려가 누른 회차의 화면 등급도 열람이면 「신규 리비전 저장」 구획이 서지 않는다 — 그래도 그 누름은 말없이 「불러오기」 로 바뀌지 않고 서버가 다시 보아 거절 알림을 알림창 · Alarm 에 한 번 내고 작업 기록에 「등급 때문에 막힘」 을 남긴다(2026-11-19 E2E E1-D3 — 규칙집 6-34 decided-2 「누르는 순간 서버가 다시 보고 막히면 알림창 · Alarm 한 번」). 누르지 않은 회차는 거절하지 않는다. — `tests/test_grade_ui_calc.py::test_the_sidebar_save_popup_refuses_a_press_when_the_screen_grade_dropped_too` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 주요 Case 슬롯 글자는 리비전명을 싣는다 — 가리키는 리비전명을 바꾸면 캐시도 새 version 이다. — `tests/test_revision_rename.py::test_saving_a_name_refreshes_the_cached_main_cases` · 확신 하
+  - 같음 화면 값 `test_renamed` = `주요 Case 리비전 새 이름`
+- [ ] 후속 처리 — 스냅샷 캐시가 새 이름을 주고, 파생 원본 메모가 버려지고, 올라와 있는 리비전이면 머리 띠 이름표가 바뀐다. 바뀐 것이 없으면 쓰지도 비우지도 않는다. — `tests/test_revision_rename.py::test_saving_a_name_refreshes_this_sessions_label_and_caches` · 확신 하
+  - 같음 「probe save」
+  - 같음 화면 값 `test_renamed` = `None`
+  - 같음 화면 값 `test_renamed` = `필터 저장 v2`
+  - 같음 화면 값 `revision_name` = `필터 저장 v2`
+  - 같음 화면 값 `scenario_name` = `Scenario A`
+  - 같음 「필터 저장 v2」
+  - 같음 화면 값 `test_error` = `다른 사용자가 먼저 이름을 바꿨습니다(지금: 다른 사용자 이름).`
+  - 같음 「다른 사용자 이름」
+- [ ] 제 저장이 쓴 뒤 활성화 전에 끊기면 본 최신은 그대로다 — 다시 누른 저장은 제 저장 짝(`own_save_marks`)으로 그 위에서 견준다. 「다른 사람이 먼저」 가 아니다 — 같은 내용이면 「바뀐 것이 없습니다」, 그 사이 더 고친 편집이면 쓰인다. — `tests/test_revision_save_conflict.py::test_a_save_cut_before_activation_is_not_refused_as_someone_elses_on_the_next_press` · 확신 하
+  - 같음 화면 값 `active_persisted_seen_latest_revision_v1` = `(scenario_id, first)`
+- [ ] 두 세션이 같은 최신 r1 에서 편집 — A 가 먼저 저장하면 B 의 저장은 쓰지 않고 알림창 · Alarm 에 거절을 낸다. B 의 편집 · 리비전명 · 메모는 세션에 남고 팝업도 열린 채다. — `tests/test_revision_save_conflict.py::test_a_second_session_from_the_same_latest_is_refused_and_keeps_its_edits` · 확신 하
+  - 같음 화면 값 `active_persisted_seen_latest_revision_v1` = `(scenario_id, first)`
+  - 같음 「다른 사람이 먼저 저장했습니다 — 최신 불러오기 · 새 시나리오로 저장」 차례 — value
+  - 다름 화면 값 `active_persisted_session_revision` = `kept['revision']`
+  - 같음 화면 값 `active_persisted_revision_id` = `first`
+  - 같음 화면 값 `active_persisted_scenario_id` = `scenario_id`
+  - 같음 「B 의 편집」 text_input `sidebar_revision_name` — value · text_input
+  - 같음 「B 의 메모」 text_area `sidebar_revision_note` — value · text_area
+- [ ] A 가 r2 를 저장한 뒤 새로 연 세션 C 는 옛 공식 r1 을 (캐시 칸에서) 부트스트랩해도 본 최신이 여는 순간의 머리 r2 다 — C 의 저장은 지나 부모 r1 인 r3 이 선다(r2 의 변경은 r3 에 없다). — `tests/test_revision_save_conflict.py::test_a_session_opened_on_the_old_official_after_another_save_saves_past_it` · 확신 하
+  - 같음 화면 값 `active_persisted_revision_id` = `first`
+  - 같음 화면 값 `active_persisted_seen_latest_revision_v1` = `(scenario_id, second.revision_id)`
+- [ ] 활성화가 표를 올리다 끊기면 본 최신은 앞 활성화의 값 그대로다 — 본 최신을 표 · 활성 키보다 먼저 적으면 옛 편집을 든 세션이 새 머리를 본 최신으로 들어 남의 저장을 덮는다. — `tests/test_revision_save_conflict.py::test_an_activation_cut_while_raising_the_tables_keeps_the_earlier_seen_latest` · 확신 하
+  - 같음 화면 값 `active_persisted_seen_latest_revision_v1` = `(scenario_id, first)`
+  - 같음 화면 값 `test_cut` = `활성화 끊김 대역`
+- [ ] 여는 길은 스냅샷 머리(열 때 새로 읽은 최신)를, 제 저장 뒤에는 방금 쓴 리비전을 적는다 — 저장의 스냅샷 머리는 쓰기 트랜잭션 뒤에 읽어 그 사이 남의 저장일 수 있다. — `tests/test_revision_save_conflict.py::test_opening_takes_the_head_and_an_own_save_takes_the_written_revision` · 확신 하
+  - 같음 화면 값 `active_persisted_seen_latest_revision_v1` = `(scenario_id, seen or first)`
+- [ ] 둘째 누름이 첫 회차를 삭제 직후에 끊으면 그 회차는 알림을 담지 못한다. 둘째 회차는 지운 보관본이 빠진 목록이라 아무것도 하지 않는데, 옛 코드는 성공 알림이 하나도 남지 않았다 — 쓰기 직후 적어 둔 알림 표지로 그 회차가 성공을 다시 그린다. — `tests/test_scenario_archive_double_press.py::test_a_delete_cut_right_after_writing_still_leaves_its_success` · 확신 하
+  - 보임 「영구 삭제했습니다」
+- [ ] A 가 고른 보관본의 이름을 확인 칸에 적어 「영구 삭제 실행」 을 켰는데 B 가 먼저 되돌렸다 — A 의 누름은 고름이 다른 보관본으로 옮은 회차에 닿아 꺼진 단추라 버려진다. 아무것도 지우지 않고, 옛 이름이 남은 확인 칸을 비우고, 아무것도 하지 않았다고 알린다(알림창 · Alarm — 설계 규칙 UI-NTF-03). — `tests/test_scenario_archive_double_press.py::test_a_delete_press_on_an_archive_restored_elsewhere_empties_the_box_and_says_so` · 확신 하 · 규칙 UI-NTF-03
+  - 같음 「」 text_input `scenario_list_delete_confirm` — value · text_input
+  - 안 보임 「고른 보관본이 그 사이 보관함에서 빠져 아무것도 바꾸지 않았습니다 — 목록으로 되돌렸거나 영구 삭제했습니다. 지금 고른 보관본을 확인한 뒤 다시 누르세요.」 — warning
+- [ ] A 가 고른 보관본의 이름을 확인 칸에 적은 채 「설비 시나리오」 탭으로 옮겼는데 B 가 그 보관본을 먼저 되돌렸다. 숨은 「Capa 시나리오」 탭도 그 회차에 돌아 고름이 옮는다 — 「영구 삭제 실행」 을 누르지 않았으니 칸만 비우고 회차를 끊지 않아, 설비 탭의 누름(이름 바꾸기)이 그대로 쓴다. 「그 사이 빠짐」 알림도 내지 않는다. — `tests/test_scenario_archive_double_press.py::test_a_press_in_the_equipment_tab_is_not_swallowed_by_an_archive_restored_elsewhere` · 확신 하
+  - 같음 「A 새 이름」 차례
+  - 같음 「」 text_input `scenario_list_delete_confirm` — value · text_input
+  - 안 보임 「고른 보관본이 그 사이 보관함에서 빠져 아무것도 바꾸지 않았습니다 — 목록으로 되돌렸거나 영구 삭제했습니다. 지금 고른 보관본을 확인한 뒤 다시 누르세요.」 — warning
+- [ ] 둘째 누름이 바뀐 고름(다음 보관본)을 받은 화면에 곧바로 닿아도 그 보관본을 되돌리지 않는다 — 사람이 바뀐 고름을 보고 누른 것이 아니다. 창이 지난 뒤의 누름은 되돌린다. — `tests/test_scenario_archive_double_press.py::test_a_restore_press_right_after_the_pick_moved_is_not_applied` · 확신 하
+  - 같음 「ARCHIVED」
+  - 보임 「되돌렸습니다」
+  - 같음 「ACTIVE」
+- [ ] 둘째 누름은 브라우저가 아직 든 옛 글자(이미 되돌린 보관본)로 온다 — 고르지 않은 보관본을 되돌리지 않고, 첫 누름의 성공 알림이 남는다. — `tests/test_scenario_archive_double_press.py::test_a_second_restore_press_does_not_restore_an_archive_nobody_picked` · 확신 하
+  - 같음 「ACTIVE」
+  - 보임 「되돌렸습니다」
+  - 안 보임 「고른 보관본이 그 사이 보관함에서 빠져 아무것도 바꾸지 않았습니다 — 목록으로 되돌렸거나 영구 삭제했습니다. 지금 고른 보관본을 확인한 뒤 다시 누르세요.」 — warning
+- [ ] 카드 「보관 실행」 도 같다 — 둘째 누름이 첫 회차를 보관 직후에 끊고 첫 보관 전 목록(고른 시나리오가 아직 활성)을 그리면 옛 코드는 저장소에 다시 가 날 KeyError(「'활성 시나리오를 찾을 수 없습니다: …'」)를 세웠다. 같은 시나리오의 둘째 누름은 첫 보관의 뒷정리·성공 알림을 잇는다. — `tests/test_scenario_archive_double_press.py::test_an_overlapping_second_archive_press_reports_the_first_archive` · 확신 하
+  - 안 보임 「찾을 수 없습니다」 — error
+  - 보임 「보관했습니다」
+  - 같음 「ARCHIVED」 — status
+- [ ] 겹쳐 온 둘째 누름의 회차는 첫 쓰기 전 목록(고른 보관본이 아직 있다)을 그리고 같은 보관본에 다시 쓰러 간다. 저장소에 가면 날 KeyError(따옴표째 글)가 서고 그 회차는 처리한 보관본을 보관함에 그대로 보였다 — 같은 보관본의 둘째 누름은 저장소에 가지 않고 첫 쓰기의 성공을 알린다. — `tests/test_scenario_archive_double_press.py::test_an_overlapping_second_press_drawn_before_the_first_write_reports_the_first` · 확신 하
+  - 안 보임 「찾을 수 없습니다」 — error
+  - 같음 「ARCHIVED · ARCHIVED」 차례
+- [ ] 두 세션이 같은 보관본을 골랐고 다른 세션이 먼저 되돌렸다 — 이 세션의 「되돌리기」 는 다른 보관본을 되돌리지 않고 이미 빠졌다고 알린다. — `tests/test_scenario_archive_double_press.py::test_restoring_an_archive_restored_elsewhere_writes_nothing_and_says_so` · 확신 하 · 규칙 UI-NTF-03
+  - 안 보임 「고른 보관본이 그 사이 보관함에서 빠져 아무것도 바꾸지 않았습니다 — 목록으로 되돌렸거나 영구 삭제했습니다. 지금 고른 보관본을 확인한 뒤 다시 누르세요.」 — warning
+  - 안 보임 「되돌렸습니다」
+- [ ] 확인 칸에 이름을 적어 둔 보관본을 이 세션이 되돌리면 칸만 비운다 — 이 세션이 한 일이라 「그 사이 빠졌다」 고 알리지 않는다. — `tests/test_scenario_archive_double_press.py::test_restoring_with_a_name_in_the_delete_box_empties_the_box_without_a_warning` · 확신 하
+  - 같음 「ACTIVE」
+  - 같음 「」 text_input `scenario_list_delete_confirm` — value · text_input
+  - 보임 「되돌렸습니다」
+  - 안 보임 「고른 보관본이 그 사이 보관함에서 빠져 아무것도 바꾸지 않았습니다 — 목록으로 되돌렸거나 영구 삭제했습니다. 지금 고른 보관본을 확인한 뒤 다시 누르세요.」 — warning
+- [ ] 부하 예외 선언 판을 읽지 못해도(파일 잠금 — 선언 저장 뒤 공용 프로필이 빗나간 회차) 화면이 멈추지 않고 같은 「데이터 Error」 마크(`SC-02`)이고 리비전 표는 남는다. 판을 모르니 센 「계산」 글은 버린다 — 다음에 읽은 판으로 다시 센다. — `tests/test_scenario_input_check.py::test_a_declaration_read_failure_is_the_same_mark_and_drops_the_counted_labels` · 확신 하
+  - 다름 「— · none」 차례
+  - 안 보임 「계산 멈춤」
+- [ ] Capa 시나리오 탭이 닫힌 회차에도 그 본문은 그린다 — 그 회차의 「점검」 칸은 세지 않는다. — `tests/test_scenario_input_check.py::test_a_hidden_tab_draws_the_table_without_counting` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 누른 회차에 함께 닿은 고름이 그린 리비전과 다르면 아무것도 하지 않고 단추 곁에 알린다. — `tests/test_scenario_input_check.py::test_a_press_after_another_pick_does_nothing` · 확신 하
+  - 같음 화면 값 `active_persisted_revision_id` = `base`
+  - 안 보임 화면 값 `page_tabs_queued_switch`
+- [ ] 누른 줄의 리비전 — 목록이 다른 시나리오를 「상세」 칸에 연 채여도 누른 회차에 「점검」 칸을 열고(탭 길 마지막 칸은 콜백이 연다) 그 시나리오 · 리비전을 고른다(최신도 올라와 있는 것도 아닌 리비전이어도 고름 씨앗이 덮지 않는다). 「점검」 칸이 서지 않는 회차에 남은 대상은 꺼내지 않고(다음 앱 전체 회차 앞에서 알림 칸이 버린다 — `test_alert_center`), 한 번 쓴 뒤에는 사용자가 고른 줄이 이긴다. — `tests/test_scenario_input_check.py::test_a_pressed_target_is_picked_when_the_check_side_shows` · 확신 하
+  - 같음 화면 값 `scenario_list_check_target` = `(scenario_id, target)`
+  - 안 보임 화면 값 `scenario_list_check_target`
+  - 같음 화면 값 `active_persisted_revision_id` = `base`
+  - 앞이 같음 「됨 · 확인 」
+- [ ] 점검을 읽지 못하면 「데이터 Error」 마크(`SC-02`)이고 리비전 표는 남는다 — 다른 리비전을 고를 수 있다. — `tests/test_scenario_input_check.py::test_a_read_failure_is_the_data_error_mark_and_the_table_stays` · 확신 하
+  - 안 보임 「계산 멈춤」
+- [ ] 고르지 않은 리비전은 「—」 이고, 고르면 그 회차에 「됨 · 확인 n」 이 선다. 다른 리비전으로 옮겨도 이 세션에서 센 글은 남는다(시안 ga-stop). — `tests/test_scenario_input_check.py::test_a_revision_turns_from_dash_to_its_count_when_picked_and_keeps_it` · 확신 하
+  - 같음 「— · none」 차례
+  - 앞이 같음 「됨 · 확인 」
+  - 같음 「check」
+  - 같음 「됨 · done」 차례
+  - 보임 「행 보기」 — label · button
+  - 보임 「그 화면으로」 — label · button
+- [ ] 「계산」 칸 글은 그 글을 센 부하 예외 선언 판에서만 산다 — 선언은 리비전 없이 셈을 바꾸므로 (2026-11-22 답 Q3 (가)) 선언을 저장하면(공용 프로필 비우기 뒤) 센 글을 모두 버리고 고른 리비전부터 새 판으로 다시 센다. 고르지 않은 리비전은 다시 「—」 다. — `tests/test_scenario_input_check.py::test_a_saved_route_exception_declaration_drops_the_counted_labels` · 확신 하
+  - 같음 「— · none」 차례
+- [ ] 경고를 낸 뒤 보관 · 삭제된 시나리오의 경고 줄을 누르면 조용히 버린다 — 연 시나리오 · 고름은 그대로다(Alarm 줄은 이 탭 저장소에 남아 그 사이 시나리오가 사라질 수 있다). — `tests/test_scenario_input_check.py::test_a_warning_target_for_a_gone_scenario_is_dropped` · 확신 하
+  - 안 보임 화면 값 `scenario_list_check_target`
+- [ ] 같은 경고 줄을 다시 누르면 그 사이 고른 리비전에서 다시 그 줄의 리비전으로, 앞 경고 줄을 누르면 그 줄의 리비전으로 간다 — 줄이 대상을 들고 다닌다(2026-11-11 다음 배포 물음 보드 F4 뒤 (a)). 누르지 않고 손으로 연 「점검」 칸은 연 시나리오 · 고름을 그대로 둔다 — 경고를 냈다고 세션에 남는 것이 없다(저장 · 지정 · 복제 · 자동 갱신 시험이 본다). — `tests/test_scenario_input_check.py::test_each_press_picks_its_own_rows_revision_and_a_hand_opened_check_moves_nothing` · 확신 하 · 규칙 UI-NAV-01
+  - 안 보임 화면 값 `scenario_list_check_target`
+- [ ] 올라와 있는 리비전의 「그 화면으로」 — 불러오지 않고 도착 탭을 기억 칸에 적고 옮김을 대기한다(옮기는 것은 `app.py`). 풍선이 없다. — `tests/test_scenario_input_check.py::test_go_on_the_loaded_revision_remembers_the_tab_and_queues_the_switch` · 확신 하
+  - 같음 「고른 리비전을 불러온 뒤 엽니다.」 — help · button
+  - 같음 화면 값 `page_tabs_queued_switch` = `CALCULATION_RESULT.path`
+  - 같음 「」 — help · button
+- [ ] 미저장 편집이 있으면 불러오지 않고 사이드바 시나리오 팝업이 그 리비전으로 묻는다 — 옮기지 않는다. — `tests/test_scenario_input_check.py::test_go_over_unsaved_edits_asks_in_the_sidebar_popup` · 확신 하
+  - 같음 화면 값 `active_persisted_revision_id` = `base`
+  - 안 보임 화면 값 `page_tabs_queued_switch`
+- [ ] 「점검」 을 보며 다른 시나리오 줄을 열어도 칸이 남는다(결정 16) — 그 시나리오의 리비전을 이어 센다. — `tests/test_scenario_input_check.py::test_opening_another_row_keeps_the_check_panel` · 확신 하
+  - 같음 「점검」 segmented_control `SIDE_KEY` — value · segmented_control
+  - 같음 「됨」
+  - 보임 「등록 때 뺀 원천 행」
+  - 보임 「—」
+- [ ] 「행 보기」 는 앞 칸 · 앞 행과 「앞 n행 · 전체 m행」 · 넓게 보기 · CSV 를 펼친다. 「넓게 보기」 는 화면 팝업 호스트 하나로 열리고, 그 칸이 그 단추를 그리는 동안 남는다. — `tests/test_scenario_input_check.py::test_rows_open_in_place_and_the_wide_view_opens_on_the_page_host` · 확신 하 · 규칙 UI-CON-01
+  - 같음 「행 접기」 button `input_check_rows_capacity` — label · button
+  - 앞이 같음 「앞 」
+  - 보임 「· 전체 」
+  - 같음 「생산계획년월 · 공정 · 양산구분 · 제품정보 · 제외사유」 차례 — columns · value · dataframe
+  - 보임 「효율(CAPA_RUN_RATE) 0 이하」 — value · dataframe
+  - 같음 「tertiary · 」 차례 — download_button
+  - 같음 「input_check_wide」 — session_state
+- [ ] 오른쪽 칸은 다섯이고 「점검」 은 「상세」 다음이다. 「상세」 칸에서 리비전을 골라도 세지 않고 (UI-PRF-01), 「점검」 칸이 열린 회차에 고른 리비전 하나만 센다. — `tests/test_scenario_input_check.py::test_the_check_panel_is_the_second_of_five_and_counts_only_when_open` · 확신 하 · 규칙 UI-PRF-01
+  - 같음 「상세 · 점검 · 저장 전 변경 · 공식 이력 · 보관함」 차례
+  - 같음 「checks」 — mode
+  - 같음 「됨 · done」 차례
+  - 앞이 같음 「r」
+  - 보임 「· 전체 기간 」
+  - 보임 「규칙대로 셈에서 뺀 것」 — label · button
+- [ ] 「등록 때 뺀 원천 행」 의 「그 화면으로」 는 같은 화면 DB 등록 탭이다 — 탭만 바꾸고 불러오지 않는다. — `tests/test_scenario_input_check.py::test_the_db_registration_group_switches_the_tab_on_this_page` · 확신 하
+  - 같음 화면 값 `scenario_management_tabs` = `:material/cloud_download: DB 등록`
+  - 같음 화면 값 `active_persisted_revision_id` = `base`
+  - 안 보임 화면 값 `page_tabs_queued_switch`
+- [ ] 경고 줄이 들고 갈 대상 — 쓴 리비전을 알면 그 리비전, 모르면(빠른 둘째 누름이 이어받은 회차 따위) None 이라 갈 곳만 남는다. 어느 쪽이든 세션에는 아무것도 적지 않는다 — 누를 때만 알림 칸이 적는다(2026-11-11 다음 배포 물음 보드 F4 뒤 (a)). — `tests/test_scenario_input_check.py::test_the_goto_target_rides_on_the_row_only_when_the_revision_is_known` · 확신 하
+  - 같음 화면 값 `known` = `{'kind': CHECK_TARGET_KIND, 'scenario': 'S', 'revision': 'R'}`
+  - 같음 화면 값 `unknown` = `None`
+  - 같음 화면 값 `written` = `['known', 'unknown']`
+  - 같음 「scenario_list_check_target」
+- [ ] 부하 예외 선언 두 묶음도 다른 묶음과 같은 줄로 선다 — 「행 보기」 로 펼친 표는 공정 표시명, 「그 화면으로」 는 없고, 「넓게 보기」 · CSV 가 선다. 바꾼 경로 표는 손으로 지은 결과 행이다(시드의 WF Core 경로는 바탕이 없어 바꾼 줄이 없다). — `tests/test_scenario_input_check.py::test_the_route_exception_groups_open_into_label_tables_without_a_go_button` · 확신 하
+  - 안 보임 「input_check_go_…」 (틀) — button
+  - 같음 「공정」 차례 — columns · value · dataframe
+  - 같음 「DEMO 없는 표시명」 차례 — value · dataframe
+  - 같음 「생산계획년월 · 공정 · 제품정보 · WF 구분 · 부하량」 차례 — columns · value · dataframe
+  - 같음 「…:0」 (틀) — session_state
+  - 보임 「r1 · …」 (틀)
+- [ ] 규칙 줄을 펼치면 표마다 굵은 캡션 소제목 하나 — 이름보다 크지 않고, 수는 부제와 표 아래 「전체 m행」 에만 있다(UI-TXT-07). — `tests/test_scenario_input_check.py::test_the_rules_row_opens_into_small_subheadings_without_counts` · 확신 하 · 규칙 UI-TXT-07
+  - 보임 「**PKG Buffer 밖**」
+  - 안 보임 「PKG Buffer 밖」 — value · markdown
+  - 보임 「앞 2행 · 전체 2행」
+- [ ] 미저장 순서를 둔 채 이 세션이 복제하면 「다른 곳에서 시나리오가 더해지거나 …」 로 막혔는데 거짓이다 — 본 차례를 새 줄이 더해진 차례로 옮기고, 저장은 순서 · 이름을 함께 쓴다. — `tests/test_scenario_list_stale_presses.py::test_a_clone_made_here_does_not_block_the_unsaved_order` · 확신 하
+  - 보임 「누적 순서」
+  - 같음 「복제 뒤 저장할 이름」
+  - 같음 「이 세션 복제」
+- [ ] 남이 고친 줄을 보관한 뒤 「변경 저장」 을 빠르게 두 번 누른다. 첫 콜백이 쓴 뒤 그 경고를 담기 전에 끊기면 둘째 콜백은 저장을 다시 돌지 않고 첫 결과를 받아 초안을 비운다 — 본문 맞추기가 셀 것도 남지 않으므로 경고는 그 결과로 잇는다. — `tests/test_scenario_list_stale_presses.py::test_a_cut_save_hands_the_gone_edits_to_the_second_press` · 확신 하
+  - 같음 「남는 줄 고침」
+  - 보임 「고침 1건을 버렸습니다」
+  - 보임 「시나리오명 1건을 저장했습니다.」
+- [ ] 이 세션이 A → B 를 저장한 뒤 남이 되돌렸고, 이 세션이 A → C 를 고치는 사이 남이 다시 B 로 바꿨다. 짝 (A, B) 는 이 세션 표지와 같지만 고친 것은 C 다 — 거부이고 다른 줄 고침은 남는다. — `tests/test_scenario_list_stale_presses.py::test_a_name_put_back_by_another_session_is_not_taken_for_an_own_save` · 확신 하
+  - 안 보임 「저장했습니다」
+  - 보임 「먼저 이름을 바꿨습니다」
+  - 같음 「남과 겹친 이름」
+- [ ] 화면이 쉬는 동안 남이 고친 줄을 보관하고 회차 없이 「변경 저장」 을 눌렀다 — 콜백이 본문보다 먼저 돌아 본문 맞추기는 빈 초안만 본다. 저장 콜백이 그 고침을 뺀 사실을 알린다. 그것뿐이면 「고친 것이 없습니다」 는 맞지 않는 말이다. — `tests/test_scenario_list_stale_presses.py::test_a_save_press_tells_the_edits_of_rows_gone_since_the_last_run` · 확신 하
+  - 보임 「고침 1건을 버렸습니다」
+  - 안 보임 「고친 것이 없습니다」 — value
+- [ ] 남이 보관한 시나리오를 옛 카드에서 불러오면 목록에 없는 보관본이 사이드바에 올라왔다. — `tests/test_scenario_list_stale_presses.py::test_an_old_load_press_does_not_raise_a_scenario_archived_elsewhere` · 확신 하
+  - 같음 화면 값 `active_persisted_revision_id` = `active`
+  - 보임 「고른 시나리오가 그 사이 목록에서 빠져 아무것도 바꾸지 않았습니다 — 보관했거나 영구 삭제했습니다.」
+- [ ] 남이 보관한 시나리오를 옛 카드에서 「공식으로 지정…」 하면 본문이 연 줄을 옮기며 팝업 칸을 말없이 지웠다 — 팝업도 알림도 없이 표만 바뀌지 않게 그 회차에 알린다. — `tests/test_scenario_list_stale_presses.py::test_an_old_official_press_is_told_when_the_card_moved_on` · 확신 하
+  - 보임 「고른 시나리오가 바뀌어 하지 않았습니다 — 지금 연 시나리오를 확인하세요.」
+  - 안 보임 화면 값 `scenario_card_notice`
+- [ ] 고친 것이 없는 「모두 버리기」 — 일어나지 않은 일을 알리지 않고(UI-DAT-11) 세대를 올리지 않는다(막 보내던 고침이 옛 세대로 버려진다). 팝오버를 잠그지 않는 것은 「변경 저장」 과 같다 — 출납이 묶음이라 잠금 판정이 브라우저보다 늦다(UI-INP-07). — `tests/test_scenario_list_stale_presses.py::test_discard_all_with_nothing_to_discard_says_so_and_keeps_the_generation` · 확신 하 · 규칙 UI-DAT-11, UI-INP-07
+  - 보임 「버릴 것이 없습니다.」 — value
+  - 안 보임 「모두 버렸습니다」 — value
+- [ ] 목록 관리를 연 적 없는 세션의 복제 — 초안 칸을 만들지 않고, 저장소를 더 읽지 않는다. — `tests/test_scenario_list_stale_presses.py::test_following_a_created_scenario_without_a_draft_makes_no_draft` · 확신 하
+  - 같음 화면 값 `__has_draft__` = `False`
+  - 안 보임 화면 값 `scenario_list_draft`
+- [ ] 첫 저장이 쓴 뒤 끊기고, 같은 세대로 그 이름을 다시 고친 op 와 다른 줄 고침이 함께 접혔다. 고친 새 이름은 지금 이름이 아니므로 제 저장이 아니다 — 성공을 알리거나 초안을 비우지 않는다. — `tests/test_scenario_list_stale_presses.py::test_saving_again_over_a_cut_own_save_keeps_the_other_edits` · 확신 하
+  - 같음 「첫 저장 이름」
+  - 안 보임 「저장했습니다」
+  - 보임 「먼저 이름을 바꿨습니다」
+  - 같음 「다른 줄 고침」 — text
+  - 보임 「시나리오명 1건을 저장했습니다.」
+  - 같음 「다른 줄 고침」
+- [ ] A 의 보관 칸에서 켠 체크를 브라우저가 내리기 전에 B 의 「보관…」 을 눌러도 B 칸의 체크는 꺼진 채 선다 — 칸 key 에 시나리오를 싣는다(가상 제품 확인 체크와 같은 꼴). — `tests/test_scenario_list_stale_presses.py::test_the_archive_check_does_not_follow_to_another_scenario` · 확신 하
+  - 수 checkbox = `1` — checkbox · label
+- [ ] A 의 옛 줄 누름이 지금 연 B 의 owner 를 달고 닿았다 — 고름이 B 소속이 아니면 올리지 않는다. — `tests/test_scenario_list_stale_presses.py::test_the_load_button_refuses_a_revision_of_another_scenario` · 확신 하
+  - 같음 화면 값 `active_persisted_revision_id` = `active`
+  - 보임 「고른 시나리오가 바뀌어 하지 않았습니다 — 지금 연 시나리오를 확인하세요.」
+- [ ] 목록 관리에 미저장 순서를 둔 채 이 세션이 만든 시나리오는 「다른 곳에서」 가 아니다 — 본 차례를 그 줄이 든 차례로 옮긴다. — `tests/test_scenario_merge_ui.py::test_a_merge_made_here_moves_the_base_of_the_unsaved_list_order` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 사내 머지 ①: 모듈수(RQ_MODULE)가 어느 쪽에도 없는 공정은 계산을 멈춘다 — 저장 전에 막는다. — `tests/test_scenario_merge_ui.py::test_a_module_gap_blocks_the_save_with_examples` · 확신 하
+  - 보임 「Process-Z」 — value · error
+  - 보임 「2028-01~2028-02」 — value · error
+- [ ] 감사 D3: 결과의 계산 검사에 막히면 저장하지 않고, 허락하며 경고하면 저장 뒤에도 보인다. — `tests/test_scenario_merge_ui.py::test_a_refused_derived_save_writes_nothing` · 확신 하
+  - 보임 「이번 머지가 깨뜨린」 — value · error
+  - 안 보임 「원본부터 있던 오류」 — value · warning
+  - 같음 「FL-03 · check」 차례 — code · level · warning · value
+- [ ] 저장 칸이 선 뒤 누른 저장의 거부는 칸을 그대로 둔다 — 잠긴 단추를 더 세우지 않는다. — `tests/test_scenario_merge_ui.py::test_a_refused_save_form_does_not_grow_a_second_save_button` · 확신 하
+  - 같음 「저장 쪽 거부」 차례
+- [ ] 구획을 그리다 못 읽으면 빨간 상자가 아니라 마크다 — 글은 알림(`SC-02`)에만 간다 (UI-NTF-08). — `tests/test_scenario_merge_ui.py::test_a_section_it_cannot_read_stands_as_the_data_error_mark` · 확신 하 · 규칙 UI-NAV-01, UI-NTF-08
+  - 안 보임 error — error
+  - 보임 「시험 — 표를 읽지 못함」
+  - 같음 「Capa 시나리오」 — tab
+- [ ] (default name follows the changed base) — `tests/test_scenario_merge_ui.py::test_default_name_follows_the_changed_base` · 확신 하
+  - 같음 「베이스 2027 · 월 머지」 text_input `scenario_merge_name` — value · text_input
+  - 같음 「다른 베이스 2026 · 월 머지」 — value · text_input · label
+  - 다름 「scenario_merge_name」 — text_input · label
+  - 같음 「다른 베이스 2026 · 월 머지」
+- [ ] 감사 D6: 결과 월 사이의 빈 달은 막지 않고 알린다 — 계획·설비가 없는 달로 보인다. — `tests/test_scenario_merge_ui.py::test_empty_calendar_months_between_the_sources_are_warned` · 확신 하
+  - 같음 「**빈 달** :orange[11개월] · 2027-02\~2027-12」 — value · caption
+  - 보임 「부족이 없는」 — help · caption · value
+  - 보임 「월 범위를 바꿉니다」 — help · caption · value
+- [ ] (history conflict blocks save and revision change recovers) — `tests/test_scenario_merge_ui.py::test_history_conflict_blocks_save_and_revision_change_recovers` · 확신 하
+  - 보임 「가상제품 복제 이력이 충돌」 — value · error
+  - 보임 「Product-A · 8H」 — value · error
+- [ ] (merge preserves both histories and deduplicates same origin) — `tests/test_scenario_merge_ui.py::test_merge_preserves_both_histories_and_deduplicates_same_origin` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] (overlap choice changes preview saved values and resets with range) — `tests/test_scenario_merge_ui.py::test_overlap_choice_changes_preview_saved_values_and_resets_with_range` · 확신 하
+  - 같음 「reject」 — value · segmented_control
+  - 같음 「겹침」
+  - 같음 「미선택 · 저장 차단」
+  - 같음 「덧붙일 쪽」
+  - 보임 「2027-01: …」 (틀) (소스 조각)
+  - 같음 화면 값 `active_scenario` = `sentinel`
+  - 보임 error — error
+- [ ] (overlap choice never overrides virtual history conflict) — `tests/test_scenario_merge_ui.py::test_overlap_choice_never_overrides_virtual_history_conflict` · 확신 하
+  - 보임 「가상제품 복제 이력이 충돌」 — value · error
+- [ ] (overlapping months block save until the source changes) — `tests/test_scenario_merge_ui.py::test_overlapping_months_block_save_until_the_source_changes` · 확신 하
+  - 보임 「겹쳐 저장할 수 없습니다」 — value · error
+- [ ] 감사 D3: 결과 계획의 제품이 Chip 구성 · Chip EQ 에 없으면 그 계획이 조용히 빠진다 — 막지 않고 표마다 값 줄(표 · 제품 수 · 계획 행 수 · 키) 한 줄로 알리고, 무엇이 빠지는지는 그 줄 풍선이 말한다(빈 달 · 섞임과 한 꼴 — 설계 규칙 UI-TXT-04). 경고 상자는 서지 않는다. — `tests/test_scenario_merge_ui.py::test_plans_left_out_of_the_chip_tables_stand_as_value_lines` · 확신 하 · 규칙 UI-TXT-04
+  - 앞이 같음 「**… 없음** :orange[제품 1개 · 계획 」 (틀) — value · caption
+  - 끝이 같음 「행] · …」 (틀) — value · caption
+  - 보임 「멈추지 않습니다」 — help · caption · value
+- [ ] (preview reports monthless differences and does not save) — `tests/test_scenario_merge_ui.py::test_preview_reports_monthless_differences_and_does_not_save` · 확신 하 · 규칙 UI-TXT-01
+  - 같음 「다름 · 베이스 유지」 — value · dataframe
+  - 안 보임 warning — warning
+- [ ] (save keeps originals and active draft and refreshes changed range) — `tests/test_scenario_merge_ui.py::test_save_keeps_originals_and_active_draft_and_refreshes_changed_range` · 확신 하
+  - 같음 화면 값 `active_scenario` = `sentinel`
+  - 같음 화면 값 `active_persisted_revision_id` = `활성 리비전 유지`
+  - 보임 「UI 저장 검증」
+  - 같음 「공용 표시순서」 차례
+- [ ] 활성 리비전이 바뀌면 그 시나리오를 고른 상자(베이스·덧붙일)가 새 활성 리비전으로 다시 선다. — `tests/test_scenario_merge_ui.py::test_source_revisions_follow_a_changed_active_revision_in_both_roles` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 겹친 달 수는 고를 칸 곁 값 하나이고, 저장 차단 거부는 고칠 칸 바로 아래다 — 표 뒤로 밀리지 않는다(설계 규칙 UI-TXT-07 · UI-LAY-03). — `tests/test_scenario_merge_ui.py::test_the_overlap_refusal_stands_right_under_the_choice_and_the_count_beside_it` · 확신 하 · 규칙 UI-LAY-03, UI-TXT-07
+  - 보임 「**겹침** 1개월」 — value · caption
+  - 안 보임 「겹칩니다」 — value · warning
+  - 안 보임 「겹치는 월:」 — value · caption
+- [ ] 저장 알림·계산 검사 거절·경고는 마크다운이다 — 이름의 물결표가 지움선이 되지 않는다. — `tests/test_scenario_merge_ui.py::test_the_save_notices_keep_tildes_in_names_as_typed` · 확신 하
+  - 안 보임 「새 시나리오」 — value · success
+  - 같음 「새 시나리오 ‘머지\~결과\~본’을 저장했습니다.」 차례 — value · success
+  - 안 보임 「원본(」 — value · warning
+  - 보임 「머지~결과~본」 — warning
+- [ ] 구획 이름은 바로 위 전환 단추가 말한다 — 같은 이름 소제목을 거듭 세우지 않는다(UI-TXT-07). — `tests/test_scenario_merge_ui.py::test_the_section_leaves_its_name_to_the_switch_above_it` · 확신 하 · 규칙 UI-TXT-07
+  - 안 보임 subheader — subheader
+- [ ] 감사 D1·D4: 이력은 결과 표에 남은 제품만 적고, 다른 쪽에선 실제 제품인 키를 알린다. — `tests/test_scenario_merge_ui.py::test_virtual_history_follows_the_result_and_a_clash_is_warned` · 확신 하 · 규칙 UI-TXT-04
+  - 보임 「실제 제품」 — help · caption · value
+  - 같음 「**보존 안 함** :orange[1건] · …」 (틀) — value · caption
+  - 같음 「원본의 가상제품 복제 이력 가운데 결과 표에 그 제품이 없는 것입니다 — 새 시나리오에 남기지 않고, 결과 표에 남은 제품의 이력만 보존합니다.」 — help · caption · value
+  - 보임 「가상제품 복제 이력: 1건 보존」
+  - 보임 「결과 표에 없어 뺀 이력 1건」
+- [ ] 둘째 누름이 아닌 다른 조작이 첫 콜백을 끊어도 다음 회차 맞추기가 제 저장 짝을 알아보고 뒷정리한다 — 머리 띠가 옛 이름으로 남지 않고, 고침은 빠진다. — `tests/test_scenario_save_double_press.py::test_a_cut_first_save_is_finished_by_the_next_run_too` · 확신 하
+  - 다름 「다음 회차 이름」
+  - 같음 「다음 회차 이름」
+- [ ] 첫 콜백이 쓴 뒤 고침을 비우기 전에 끊기면 둘째 콜백이 같은 고침을 다시 보내 「다른 사용자가 먼저 이름을 바꿨습니다」 로 거부했다(제 저장). 창 안이면 같은 지문이라 저장소에 다시 가지 않고, 창이 지났으면 맞추기가 「같아진 고침」 을 내어 제 저장 짝으로 알아본다 — 어느 쪽이든 뒷정리를 잇는다. 성공 글은 표지로 다시 그려지므로 머리 띠 이름표 · 스냅샷 캐시로 뒷정리를 본다. — `tests/test_scenario_save_double_press.py::test_a_cut_first_save_is_finished_by_the_second_press_without_a_refusal` · 확신 하
+  - 다름 「끊긴 저장 이름」
+  - 같음 「끊긴 저장 이름」
+- [ ] 콜백이 끊기면 같은 값으로는 다시 돌지 않는다(값이 바뀌어야 콜백이 돈다) — 본문 머리가 같은 접기를 부르므로 그 회차에 반영되고, 두 번 접혀도 한 번이다. — `tests/test_scenario_save_double_press.py::test_a_cut_outbox_callback_is_folded_by_the_body` · 확신 하
+  - 같음 「끊긴 콜백의 고침」 — text · session_state
+- [ ] 첫 회차가 다 돈 뒤 닿은 둘째 누름 — 단추를 잠그지 않으므로 콜백이 고친 것 없이 돈다. 창 안이면 첫 성공이 남고 「고친 것이 없습니다.」 로 덮지 않는다(E2E — 0.3초 섰다가 사라짐). 창이 지나면 새 누름이다. — `tests/test_scenario_save_double_press.py::test_a_second_press_after_the_first_run_keeps_the_success` · 확신 하
+  - 같음 「더블클릭 이름」
+- [ ] 첫 회차가 콜백만 마치고 화면을 다시 그리기 전에 닿은 둘째 누름 — 그 누름은 옛 세대를 인자로 들어 쓰지 않는다. 창 안이면 방금 성공을 다시 그린다. — `tests/test_scenario_save_double_press.py::test_a_second_press_before_the_redraw_keeps_the_success` · 확신 하
+  - 같음 「열린 단추 이름」
+- [ ] 저장 알림은 마크다운이다 — 이름의 물결표 둘이 지움선(「26<del>27 Shift</del>1」)이 되지 않는다. — `tests/test_scenario_shift_ui.py::test_a_saved_name_with_tildes_is_shown_as_typed` · 확신 하
+  - 보임 「26~27 Shift~1」
+- [ ] 구획을 그리다 못 읽으면 빨간 상자가 아니라 마크다 — 글은 알림(`SC-02`)에만 간다 (UI-NTF-08). — `tests/test_scenario_shift_ui.py::test_a_section_it_cannot_read_stands_as_the_data_error_mark` · 확신 하 · 규칙 UI-NTF-08
+  - 안 보임 error — error
+  - 보임 「시험 — 표를 읽지 못함」
+- [ ] 목록 관리에 미저장 순서를 둔 채 이 세션이 만든 시나리오는 「다른 곳에서」 가 아니다 — 본 차례를 그 줄이 든 차례로 옮긴다. — `tests/test_scenario_shift_ui.py::test_a_shift_made_here_moves_the_base_of_the_unsaved_list_order` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] (default name follows changed years and keeps a typed name) — `tests/test_scenario_shift_ui.py::test_default_name_follows_changed_years_and_keeps_a_typed_name` · 확신 하
+  - 같음 「이동할 2027 · +1년 Shift」 — value
+  - 같음 「2029-01 ~ 2029-12」
+  - 같음 「이동할 2027 · +2년 Shift」 — value
+  - 앞이 같음 「이 결과는 … —」 (틀) — help
+  - 같음 「이동할 2027 · +3년 Shift」 — value
+  - 같음 「내가 고친 이름」
+  - 같음 「내가 고친 이름」 — value
+  - 다름 「새 시나리오 이름」 — label · text_input
+  - 같음 「이동할 2027 · +6년 Shift」 — value
+- [ ] (save keeps source and draft and changed years refresh the preview) — `tests/test_scenario_shift_ui.py::test_save_keeps_source_and_draft_and_changed_years_refresh_the_preview` · 확신 하 · 규칙 UI-NTF-03
+  - 안 보임 success — success
+  - 같음 「새 시나리오 ‘이동 결과 2028’을 저장했습니다.」 차례 — value
+  - 같음 화면 값 `active_scenario` = `sentinel`
+  - 같음 화면 값 `active_persisted_revision_id` = `별개 활성 리비전`
+  - 보임 「+1년」
+  - 보임 「직접 선택한 연도」
+  - 같음 「현재 공용값」 차례
+  - 같음 「2029-01 ~ 2029-12」
+  - 같음 「지금 올라와 있는 편집본과 원본 시나리오는 그대로입니다. 새 시나리오의 조회기간·포함공정은 결과 전체이며, 확보·경고 기준은 원본(머지는 베이스)을 따릅니다.」 — help
+  - 같음 「새 시나리오 ‘이동 결과 2029’를 저장했습니다.」 차례 — value
+- [ ] (shift preserves selected revision history and can shift it again) — `tests/test_scenario_shift_ui.py::test_shift_preserves_selected_revision_history_and_can_shift_it_again` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] (source defaults to active revision and preserves explicit selection) — `tests/test_scenario_shift_ui.py::test_source_defaults_to_active_revision_and_preserves_explicit_selection` · 확신 하
+  - 같음 화면 값 `active_persisted_revision_id` = `original.revision.revision_id`
+- [ ] 사이드바 팝업 불러오기·「리비전 저장」 모드 뒤처럼 활성 리비전이 바뀌면 상자가 따라온다. — `tests/test_scenario_shift_ui.py::test_source_revision_follows_a_changed_active_revision` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 구획 이름은 바로 위 전환 단추가 말한다 — 같은 이름 소제목을 거듭 세우지 않는다(UI-TXT-07). — `tests/test_scenario_shift_ui.py::test_the_section_leaves_its_name_to_the_switch_above_it` · 확신 하 · 규칙 UI-TXT-07
+  - 안 보임 subheader — subheader
+- [ ] (zero shift has preview but no save and invalid shift recovers) — `tests/test_scenario_shift_ui.py::test_zero_shift_has_preview_but_no_save_and_invalid_shift_recovers` · 확신 하 · 규칙 UI-INP-07, UI-TXT-01
+  - 같음 「이동할 연수가 0 이면 원본과 같아 저장하지 않습니다 — 연수를 넣으면 열립니다.」 — help
+  - 다름 「scenario_shift_name」 — text_input
+  - 안 보임 info — info
+  - 안 보임 caption — caption
+  - 보임 「월 없는 RQ_CHIP_EQ」 number_input `scenario_shift_years` — help · number_input
+  - 보임 「YYYYMM」 — value · error
+  - 다름 「새 시나리오로 저장」 — label · button
+  - 같음 「2025-01 ~ 2025-12」
+- [ ] (a chosen shift source is read once and previews like a fresh read) — `tests/test_scenario_transform_source_memo.py::test_a_chosen_shift_source_is_read_once_and_previews_like_a_fresh_read` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 다른 세션이 원본 시나리오에 새 리비전을 저장해도(프로세스 캐시는 그대로) 한 번만 다시 읽는다. — `tests/test_scenario_transform_source_memo.py::test_a_new_revision_saved_elsewhere_rereads_once_then_reuses` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 다른 세션이 이름을 바꾸면(요약이 달라진다) 다시 읽어 저장될 출처 메모가 새 이름이다. — `tests/test_scenario_transform_source_memo.py::test_a_rename_elsewhere_rereads_the_source` · 확신 하
+  - 보임 「원본 2027」
+  - 보임 「새 이름 2027」
+- [ ] 다른 세션이 원본 시나리오의 이름을 바꿔도 고른 원본·리비전 상자가 그대로 남는다. — `tests/test_scenario_transform_source_memo.py::test_a_rename_in_another_session_keeps_the_chosen_source` · 확신 하
+  - 같음 「새 이름 2027」
+- [ ] 다른 세션이 고른 원본 리비전의 이름을 바꿔도 원본은 고른 리비전 그대로다. — `tests/test_scenario_transform_source_memo.py::test_a_revision_renamed_in_another_session_stays_the_chosen_source` · 확신 하
+  - 같음 「r2 · …」 (틀)
+  - 보임 「[리비전 …]」 (틀)
+  - 같음 「r1 · 원본 새 이름」
+  - 보임 「r1 원본 새 이름」
+- [ ] (choosing another source reads it) — `tests/test_scenario_transform_source_memo.py::test_choosing_another_source_reads_it` · 확신 하
+  - 같음 「2028-01 ~ 2028-03」 — label · value · metric
+- [ ] (leaving the mode drops the sources) — `tests/test_scenario_transform_source_memo.py::test_leaving_the_mode_drops_the_sources` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 모드를 「연도 Shift」로 둔 채 다른 페이지로 가면 페이지 정리가 메모를 버린다. — `tests/test_scenario_transform_source_memo.py::test_leaving_the_page_drops_the_sources_and_coming_back_rereads` · 확신 하
+  - 같음 화면 값 `scenario_page_mode` = `연도 Shift`
+  - 같음 「2027-01 ~ 2027-12」 — label · value · metric
+- [ ] (merge reads each source once and previews like a fresh read) — `tests/test_scenario_transform_source_memo.py::test_merge_reads_each_source_once_and_previews_like_a_fresh_read` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 프로세스 캐시를 비우지 않은 이름 변경도 출처 메모는 새 이름이고, 다시 읽는 것은 한 번이다. — `tests/test_scenario_transform_source_memo.py::test_the_provenance_names_this_runs_summary_even_with_a_stale_process_cache` · 확신 하
+  - 보임 「원본 2027」
+  - 보임 「새 이름 2027」
+  - 안 보임 「원본 2027」
+- [ ] DB 목록은 원천 CSV 로만 받은 코드를 미등록으로 센다(다음 날 DB 로 받을 수 있음). CSV 목록은 모든 시나리오로 세어 같은 코드가 등록됨이다. — `tests/test_source_bridge.py::test_the_db_list_counts_a_csv_only_code_as_unregistered_and_the_csv_list_as_registered` · 확신 하
+  - 같음 「CSV_CORE_DATA_UPLOAD」 차례
+  - 같음 「DEMO-A-001」 차례 — value
+  - 같음 「미등록」 차례 — value
+- [ ] 코드가 여럿이면 목록은 (코드, PLAN) 행 모두이고 아무 행도 골라지지 않아 저장이 잠긴다. — `tests/test_source_csv_registration.py::test_a_file_with_two_codes_waits_for_a_pick` · 확신 하
+  - 앞이 같음 「**원천 CSV** · 코드 2 · 」 — value · caption
+  - 같음 「」 — value
+  - 같음 「목록에서 등록할 시뮬레이션 코드를 골라야 저장할 수 있습니다.」 — help
+- [ ] 스피너 도는 저장 중 둘째 누름 — 저장은 한 번이고 그 이름 시나리오는 하나다. 둘째 회차는 같은 이름 거절로 끝난다(DB 등록과 같은 `NAME_UNIQUE` 대가 — 쓰기 장부). — `tests/test_source_csv_registration.py::test_a_second_press_of_the_csv_save_creates_once` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 한 코드에 PLAN 이 여럿이면 목록은 PLAN 마다 한 행이고 첫 행이 골라진 채 등록 칸이 찬다 — 메모 처음 값은 그 코드의 PLAN 모두다. — `tests/test_source_csv_registration.py::test_a_single_code_with_two_plans_is_picked_on_its_first_row` · 확신 하
+  - 같음 「DEMO-P1 · DEMO-P2」 차례 — value
+  - 같음 「원천 PLAN DEMO-P1 · DEMO-P2」 — value · text_area
+- [ ] `AD-04` 는 DB 상태라 CSV 길 회차에도 그대로 서지만, 막힘 낱말은 DB 길만 말한다 — 짧은 글 「… — DB 조회 · 등록이 막힘」(알림창 한 줄 안 — `alerts.SHORT_LIMIT`) · CUSTOM 원천 표 줄 꼬리 「… DB 조회 · 저장이 막힙니다 …」. CSV 길은 그 설정으로 막히지 않고 저장 단추는 파일 없음으로만 잠긴다(설계 규칙 UI-NTF-05 · UI-NTF-06). — `tests/test_source_csv_registration.py::test_ad04_words_say_only_the_db_route_is_blocked` · 확신 하 · 규칙 UI-NTF-05, UI-NTF-06
+  - 보임 「DB 조회 · 등록이 막힘」
+  - 보임 「DB 조회 · 저장이 막힙니다」
+  - 같음 「원천 웹에서 받은 시나리오 CSV 를 올려야 저장할 수 있습니다.」 — help
+- [ ] 못 읽은 파일은 올림 칸 아래 거부 한 줄이고 목록은 없고 저장은 잠겨 그 줄을 가리킨다 — 다른 파일을 올리면 사라진다. — `tests/test_source_csv_registration.py::test_an_unreadable_file_shows_one_refusal_line_and_locks_save` · 확신 하
+  - 같음 「글자를 읽지 못했습니다 — CP949 · UTF-8 CSV 가 아닙니다. 문서 보안(DRM)이 걸렸거나 다른 꼴로 저장된 파일이면 원천 웹에서 다시 받아 그대로 올리세요.」 차례 — value · error
+  - 안 보임 dataframe — dataframe
+  - 같음 「올린 파일을 읽지 못해 저장할 수 없습니다 — 까닭은 올림 칸 아래 줄이 적습니다.」 — help
+  - 안 보임 error — error
+  - 수 dataframe = `1` — dataframe
+- [ ] 저장 불가 코드(영문 · 숫자 · `.` `_` `-` 밖 글자)는 DB 목록과 같은 까닭 풍선으로 잠긴다. — `tests/test_source_csv_registration.py::test_an_unsavable_code_locks_save_with_the_db_list_reason` · 확신 하
+  - 같음 「이 시뮬레이션 코드에는 영문·숫자와 '.', '_', '-' 외의 문자가 있어 조회·저장에 쓸 수 없습니다.」 — help
+- [ ] 올림 칸의 × 로 지우면 목록이 사라지고 업로드 관리자의 바이트를 지우며 등록 칸도 처음 값으로 선다 — 지운 파일의 코드 · 이름이 남은 채 잠긴 단추가 서지 않는다. — `tests/test_source_csv_registration.py::test_clearing_the_upload_drops_the_file_and_blanks_the_form` · 확신 하
+  - 안 보임 dataframe — dataframe
+  - 안 보임 화면 값 `source_csv_state`
+  - 같음 화면 값 `__held__` = `0`
+  - 같음 「원천 웹에서 받은 시나리오 CSV 를 올려야 저장할 수 있습니다.」 — help
+- [ ] CUSTOM 원천 표 환경변수 · 조회 SQL · bigdataquery 패키지가 모두 없어도 CSV 길은 열린다 — DB 저장 단추는 잠기고 `AD-04` 는 그대로 서지만, CSV 저장은 파일 CUSTOM 으로 시나리오를 올린다. — `tests/test_source_csv_registration.py::test_csv_save_is_open_without_custom_table_sql_or_package` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] CUSTOM 원천 끄개를 내려도 CSV 저장은 파일 CUSTOM 을 그대로 쓴다 — `custom_check` None 은 「대조 없음」 이지 끔이 아니라 `SC-06` · 「CUSTOM 원천 붙이지 않음」 메모 조각이 서지 않는다. — `tests/test_source_csv_registration.py::test_csv_save_under_the_custom_source_switch_off_has_no_sc06_or_off_memo` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 저장하지 못한 까닭은 단추 아래 결과 칸에 서고 아무것도 저장하지 않는다 — 같은 이름 · 빈 필수 칸(한 번에) · 등록시점 꼴 · 같은 코드의 다른 원천(원천 코드 불변 — 파일로 다시 받는 길도 말함). — `tests/test_source_csv_registration.py::test_same_name_blank_fields_bad_time_and_changed_source_stop_in_the_result_slot` · 확신 하
+  - 같음 「같은 이름의 시나리오가 이미 있습니다. 이름을 바꿔 저장하세요.」 차례 — value · error
+  - 같음 「필수 칸이 비어 있습니다: 원천 시뮬레이션명, 저장할 시나리오명」 차례 — value · error
+  - 같음 「원천 등록시점은 YYYY-MM-DD HH:MM:SS 형식이어야 합니다.」 차례 — value · error
+  - 보임 「원천 코드는 불변」
+  - 보임 「다른 원천 데이터」
+  - 보임 「상세 조회 기간이나 파일을 바꿔」
+  - 같음 화면 값 `__held__` = `1`
+  - 수 dataframe = `1` — dataframe
+- [ ] DB 조회 길로 바꾸면 올린 파일(요약 · 업로드 관리자의 바이트)을 놓는다 — 돌아오면 올림 칸이 비어 있다. DB 목록 결과 · 고른 행 · 검색은 남고, DB 폼 글자 칸은 고른 행의 처음 값으로 다시 찬다(고쳐 적은 글자는 사라진다 — 다른 화면에 다녀올 때와 같은 지금 대가). — `tests/test_source_csv_registration.py::test_switching_routes_drops_the_upload_and_keeps_the_db_list` · 확신 하
+  - 같음 「DEMO-A-001」 — value
+  - 같음 화면 값 `__held__` = `1`
+  - 보임 화면 값 `source_csv_state`
+  - 같음 화면 값 `__held__` = `0`
+  - 안 보임 화면 값 `source_csv_state`
+  - 보임 화면 값 `bigdataquery_catalog_result`
+  - 보임 화면 값 `bigdataquery_catalog_pick`
+  - 같음 「알파」 text_input `bigdataquery_catalog_keyword` — value · text_input
+  - 같음 「알파 시뮬 (DEMO-A-001)」 — value
+  - 안 보임 dataframe — dataframe
+  - 같음 「원천 웹에서 받은 시나리오 CSV 를 올려야 저장할 수 있습니다.」 — help
+- [ ] 원천 종류 단추가 작업 줄 맨 앞이고 처음 값은 DB 조회다 — 그때 화면은 지금과 같다(올림 칸 · CSV 저장 단추 없음). — `tests/test_source_csv_registration.py::test_the_db_route_is_the_default_and_has_no_upload_box` · 확신 하
+  - 같음 「원천」 — label · segmented_control
+  - 같음 「DB 조회 · CSV 파일」 차례 — options · segmented_control
+  - 같음 「DB 조회」 — value · segmented_control
+  - 보임 「DB 조회 후 시나리오 저장」 — label · button
+- [ ] 등록시점 칸을 채우면 원천 등록시각(머리 띠 · 공식 주차 기준 시각)으로 저장된다. — `tests/test_source_csv_registration.py::test_the_registered_at_field_is_saved_as_source_registered_at` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 파일 id 가 같으면 다시 흘려 읽지 않는다(설계 규칙 UI-PRF-01) — 탭 본문은 회차마다 돈다. — `tests/test_source_csv_registration.py::test_the_same_file_is_read_once_across_reruns` · 확신 하 · 규칙 UI-PRF-01
+  - 손으로 봄(위 문장으로)
+- [ ] 올림 칸은 서버 상한을 물려받지 않고 칸 고유 상한 50MB 로 막는다 — 칸 안내 「50MB per file」 과 브라우저가 올리기 전에 막는 크기가 이 값이다. 라벨은 접어 접근성 이름으로만 남는다. — `tests/test_source_csv_registration.py::test_the_source_csv_uploader_has_its_own_limit` · 확신 하
+  - 같음 「원천 CSV」 — label
+  - 같음 「.csv」 차례
+- [ ] 올리면 목록 한 행(코드 하나 — 첫 행이 골라짐)과 등록 칸 처음 값이 서고, 저장하면 DB 등록과 같은 저장 길로 시나리오가 선다. 원천 유형은 `CSV_CORE_DATA_UPLOAD`, 메모 꼬리는 파일 이름과 CUSTOM 파일 값 종류 수이고, 성공 알림은 DB 등록과 같은 글이다. 저장하면 올림 칸이 비고 업로드 관리자가 쥔 바이트도 지운다. 합성 시드 — 샘플 관측. — `tests/test_source_csv_registration.py::test_uploading_a_csv_fills_the_form_and_saves_a_csv_scenario` · 확신 하
+  - 같음 화면 값 `__held__` = `1`
+  - 앞이 같음 「**원천 CSV** · 코드 1 · 」 — value · caption
+  - 같음 「… (…) · CSV」 (틀) (소스 조각) — value
+  - 같음 「초기 리비전」 — value
+  - 같음 「」 — value
+  - 앞이 같음 「원천 PLAN 」 — value · text_area
+  - 같음 「CSV_CORE_DATA_UPLOAD」
+  - 앞이 같음 「… · CSV 파일 DEMO_원천.csv · CUSTOM 파일 값 — 종류 …」 (틀)
+  - 같음 화면 값 `__held__` = `0`
+  - 안 보임 화면 값 `source_csv_state`
+  - 안 보임 dataframe — dataframe
+  - 같음 「원천 웹에서 받은 시나리오 CSV 를 올려야 저장할 수 있습니다.」 — help
+- [ ] 파일이 없으면 목록은 없고 등록 칸은 서되 저장 단추가 잠겨 까닭 풍선을 단다(설계 규칙 UI-INP-07 — 지금만 못 하는 조작). DB 저장 단추 · 상세 조회 기간은 이 길에 없다. — `tests/test_source_csv_registration.py::test_without_a_file_the_form_stands_with_a_locked_save` · 확신 하 · 규칙 UI-INP-07
+  - 안 보임 dataframe — dataframe
+  - 같음 「원천 웹에서 받은 시나리오 CSV 를 올려야 저장할 수 있습니다.」 — help
+  - 안 보임 「DB 조회 후 시나리오 저장」 — label · button
+  - 같음 「시뮬레이션 코드 · 원천 시뮬레이션명 · 저장할 시나리오명 · 초기 리비전명 · 원천 등록시점 (선택)」 차례 — label · text_input
+- [ ] 표준 목표 「붙여넣기 적용」 — 끊긴 첫 붙여넣기 뒤 다른 표를 붙여 누른 적용이 쓰이지 않고 성공만 떴다(저장값은 첫 표 그대로). — `tests/test_write_entry_points.py::test_a_different_paste_after_an_interrupted_one_saves_it` · 확신 하 · 파일 단위 규칙 UI-STA-05
+  - 같음 화면 값 `race_writes` = `2`
+- [ ] 「기준선 저장」(콜백) — 끊긴 첫 저장 뒤 다른 이름으로 누른 저장이 쓰이지 않고 첫 기준선 이름으로 성공이 떴다. — `tests/test_write_entry_points.py::test_a_differently_named_baseline_after_an_interrupted_one_saves_it` · 확신 하 · 파일 단위 규칙 UI-STA-05
+  - 보임 「기준선을 저장했습니다 — 「끊긴 뒤 둘째 기준선」」
+- [ ] 사이드바 「신규 리비전 저장」 — 첫 저장 뒤 끊긴 세션에서 다른 이름으로 누른 저장이 쓰이지 않고 「신규 리비전 r2를 저장했습니다」 와 첫 저장 스냅샷 활성화로 끝났다. — `tests/test_write_entry_points.py::test_a_differently_named_sidebar_save_after_an_interrupted_one_writes` · 확신 하 · 파일 단위 규칙 UI-STA-05
+  - 같음 화면 값 `test_saved_revision_name` = `둘째 저장안`
+  - 같음 화면 값 `test_activation_path` = `저장`
+  - 같음 화면 값 `sidebar_revision_save_generation` = `1`
+- [ ] 같은 이름이라도 그 사이 편집을 적용했으면(편집본 토큰이 바뀜) 새 저장이다 — 옛 스냅샷을 활성화하면 적용한 편집이 말없이 사라졌다. — `tests/test_write_entry_points.py::test_a_same_named_sidebar_save_of_new_edits_after_an_interrupted_one_writes` · 확신 하 · 파일 단위 규칙 UI-STA-05
+  - 같음 화면 값 `sidebar_revision_save_generation` = `1`
+- [ ] 파생 「새 시나리오로 저장」(연도 Shift) — 옛 코드는 둘째 회차가 같은 이름으로 거절됐다. — `tests/test_write_entry_points.py::test_a_second_press_of_a_derived_save_creates_once` · 확신 하 · 파일 단위 규칙 UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 설비 시나리오 「새 시나리오 만들기」 — 옛 코드는 둘째 회차가 같은 이름으로 거절됐다. — `tests/test_write_entry_points.py::test_a_second_press_of_an_equipment_scenario_branch_creates_once` · 확신 하 · 파일 단위 규칙 UI-STA-05
+  - 같음 화면 값 `equipment_scenario_manage_generation_v1` = `1`
+- [ ] 표준 목표 「붙여넣기 적용」 — 옛 코드는 둘째 회차가 같은 표를 한 번 더 썼다. — `tests/test_write_entry_points.py::test_a_second_press_of_the_availability_paste_saves_once` · 확신 하 · 파일 단위 규칙 UI-STA-05
+  - 같음 화면 값 `race_writes` = `1`
+- [ ] 「기준선 저장」(콜백) — 옛 코드는 둘째 회차가 같은 이름으로 거절돼 성공 대신 거절이 섰다. — `tests/test_write_entry_points.py::test_a_second_press_of_the_baseline_save_saves_once` · 확신 하 · 파일 단위 규칙 UI-STA-05
+  - 같음 「겹친 기준선」 차례
+  - 보임 「기준선을 저장했습니다 — 「겹친 기준선」」
+  - 안 보임 「저장하지 않았습니다」
+  - 같음 화면 값 `equipment_shortening_baseline_form_generation` = `1`
+- [ ] 사이드바 「신규 리비전 저장」(스피너 몇 초) — 옛 코드는 같은 리비전을 두 건 남겼다. — `tests/test_write_entry_points.py::test_a_second_press_of_the_sidebar_revision_save_saves_once` · 확신 하 · 파일 단위 규칙 UI-STA-05
+  - 같음 화면 값 `test_saved_revision_name` = `겹친 저장안`
+  - 같음 화면 값 `test_activation_path` = `저장`
+  - 같음 화면 값 `sidebar_revision_save_generation` = `1`
+- [ ] 쓴 뒤 활성화가 실패하면 「저장하지 못했습니다」 가 아니라 저장했다고 알린다(리비전은 이미 DB 에 있다). 같은 입력으로 다시 누르면 다시 쓰지 않고 든 결과로 불러오기만 다시 한다. — `tests/test_write_entry_points.py::test_a_sidebar_save_whose_activation_fails_says_it_saved_and_reloads_on_the_next_press` · 확신 하 · 파일 단위 규칙 UI-STA-05
+  - 보임 「신규 리비전 r2를 저장했지만」 — value · error
+  - 안 보임 「저장하지 못했습니다」 — value · error
+  - 같음 「불러오기 실패안」 차례
+  - 같음 화면 값 `test_activation_path` = `저장`
+  - 같음 화면 값 `sidebar_revision_save_generation` = `1`

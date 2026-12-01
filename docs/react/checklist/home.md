@@ -1,0 +1,2257 @@
+# 화면별 점검표 — HOME (`home`)
+
+> 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
+
+- 화면 파일 `app_pages/home.py` · 주소 `home`
+- 항목 604(확신 상 24 · 중 246 · 하 334) · 화면에서 찾을 것이 있는 항목 385 · 손으로 볼 항목 141 · 찾을 것 1271(화면 글 · 요소 871)
+- 기계용: [`home.json`](home.json)
+
+## UI-CON-04 · 같은 꼴은 공용 부품 하나
+
+> 판단: 이 꼴을 다른 화면도 그리나? 그렇다면 같은 함수를 부르나?
+
+- [ ] (a crashing page shows only its card and the app goes on) — `tests/test_module_runtime.py::test_a_crashing_page_shows_only_its_card_and_the_app_goes_on` · 확신 상 · 규칙 UI-CON-04, UI-NTF-10, UI-TXT-01
+  - 같음 「「데모 고장」 화면에 오류가 났습니다 — 다른 화면은 그대로 쓸 수 있습니다」
+  - 보임 「RuntimeError」 — value · code · expander · label
+  - 보임 「데모 오류」 — value · code · expander · label
+  - 보임 「module.json 의 enabled 를 false」 — value · code · expander · label
+  - 보임 「demo_crash」 — value · code · expander · label
+  - 보임 「demo_crash/」 — value · code · expander · label
+  - 안 보임 「`」 — value · code · expander · label
+  - 보임 「오류 앞까지 그린 줄입니다.」
+  - 같음 「page」 — demo_crash
+  - 같음 화면 값 `complete` = `True`
+  - 보임 「home_navigation」 (소스 조각)
+
+## UI-DAT-11 · 상태 표지는 일어난 것만 · 서로 어긋나지 않게
+
+> 판단: 이 화면의 표지 둘이 서로 다른 말을 하나? 표지가 말하는 일이 실제로 일어났나?
+
+- [ ] Admin 「부대공정」 앱 작성의 고친 표는 세션 칸이라 화면을 옮겨도 남고 새로고침에 사라진다 — Admin Area 탭 점과 머리 변경 칩 「저장 안 함」 한 줄이 같은 판정으로 함께 선다(UI-LAY-04 · UI-DAT-11). 떠나도 남으므로 떠나기 확인 글에는 들지 않는다. 펼친 판과 같아지면 둘 다 걷힌다. — `tests/test_page_tabs.py::test_extra_process_editor_edits_mark_the_tab_and_the_change_chip_together` · 확신 상 · 규칙 UI-DAT-11, UI-LAY-04
+  - 같음 화면 값 `test_marks` = `{ADMIN_AREA.path: UNSAVED_NOTE}`
+  - 같음 화면 값 `test_leave` = ``
+  - 같음 화면 값 `test_marks` = `{}`
+  - 같음 화면 값 `test_changes` = `[]`
+
+## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
+
+> 판단: 이 조작은 지금만 못 하나(→ 잠금 + 까닭), 이 화면에 아예 없나(→ 숨김)? 잠근 단추가 서버가 판정해야 하는 단추인가? 꺼진 단추의 까닭 풍선을 마우스와 키보드로 열 수 있나? 등급 때문에 못 하는 것인가(→ 숨김 — 예외), 그 자리가 값을 보이던 곳인가(→ 값만)?
+
+- [ ] 「HOME 설정」 팝업 Preference 의 「주요공정 히트맵 프리셋」 — 만들기·이름 바꾸기·기본으로·삭제. — `tests/test_home_page.py::test_presets_are_made_renamed_promoted_and_deleted_from_preference` · 확신 중 · 규칙 UI-INP-07
+  - 같음 「＋ 새 프리셋」 selectbox `target` — value · selectbox
+  - 같음 「A 그룹」 selectbox `target` — value · selectbox
+  - 같음 화면 값 `home_key_process_preset` = `A 그룹`
+  - 같음 「A 그룹 · B 그룹」 차례
+  - 같음 화면 값 `home_key_process_preset` = `A 그룹(개정)`
+  - 같음 「맨 앞 프리셋이 새로 연 HOME 이 처음 보는 프리셋입니다.」 button `home_key_process_preset_default` — help · button
+  - 같음 「B 그룹 · A 그룹(개정)」 차례
+  - 같음 「이미 기본 프리셋입니다.」 button `home_key_process_preset_default` — help · button
+  - 보임 「「B 그룹」」 — value · caption
+  - 보임 「기본」 — value · caption
+  - 같음 「삭제 확인을 체크하면 누를 수 있습니다.」 button `home_key_process_preset_delete` — help · button
+  - 같음 「A 그룹(개정)」 차례
+  - 같음 화면 값 `home_open_dialog` = `settings`
+- [ ] 사이드바 「LOB 표시 조건」 카드의 주요 Case 칩 바로 밑에 「라인 그룹」 줄이 선다(2026-12-01 사용자 요청) — 대응이 있는 그룹만 그룹 목록 차례로, 대응이 0행이면 줄째 없다. 이번 선택지에 그 그룹 공정이 없으면 팝업처럼 잠그고 같은 까닭 풍선이다(UI-INP-07). 켜진 단추에는 풍선이 없다. — `tests/test_home_page.py::test_the_line_class_row_applies_one_process_group_at_once` · 확신 중 · 규칙 UI-INP-07
+  - 안 보임 「라인 그룹」 — value · caption · sidebar
+  - 보임 「라인 그룹」 — value · caption · sidebar
+  - 보임 「… { flex-wrap: wrap;」 (틀) (소스 조각) — body · html
+  - 보임 「… > [data-testid="stElementContainer"] { min-width: max-content; }」 (틀) (소스 조각) — body · html
+  - 보임 「…, …:hover」 (틀) — body · html
+  - 보임 「color: 」 (소스 조각) — body · html
+  - 보임 「.st-key-home_line_class_field .st-key-condition_name_line_class」 (소스 조각) — body · html
+  - 같음 「home_show_advance」
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `front`
+  - 같음 「2 / … 공정」 (틀) button `dashboard_bottleneck_process_dialog_open` — label · button
+  - 같음 「primary · secondary · secondary」 차례
+  - 같음 화면 값 `home_line_class_base` = `[]`
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `options`
+  - 안 보임 화면 값 `home_line_class_base`
+  - 같음 「전체 …공정」 (틀) button `dashboard_bottleneck_process_dialog_open` — label · button
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `[options[1]]`
+  - 같음 「secondary · primary · secondary」 차례
+  - 같음 「FRONT · PKG · TEST」 차례 — label
+  - 같음 화면 값 `dashboard_bottleneck_process_dialog_draft` = `front`
+- [ ] 공정 필터 팝업은 여는 회차에 공용 라인 그룹 대응을 읽어 작업 줄 아래 그룹 단추 줄을 세운다. — `tests/test_home_page.py::test_the_process_filter_reads_the_shared_process_groups_when_it_opens` · 확신 중 · 규칙 UI-INP-07
+  - 앞이 같음 「home_bn_process_tile_」
+  - 같음 「FRONT · PKG · TEST」 차례 — label
+  - 같음 화면 값 `dashboard_bottleneck_process_dialog_draft` = `[options[0], options[2]]`
+  - 보임 「**선택 2 / …**」 (틀) — value · markdown
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `options`
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `[options[0], options[2]]`
+  - 같음 「2 / … 공정」 (틀) button `dashboard_bottleneck_process_dialog_open` — label · button
+
+## UI-LAY-04 · 여러 화면에 걸친 상태는 머리 한 곳
+
+> 판단: 이 상태를 다른 화면에 가서도 알아야 하나? 그렇다면 머리.
+
+- [ ] Admin 「부대공정」 앱 작성의 고친 표는 세션 칸이라 화면을 옮겨도 남고 새로고침에 사라진다 — Admin Area 탭 점과 머리 변경 칩 「저장 안 함」 한 줄이 같은 판정으로 함께 선다(UI-LAY-04 · UI-DAT-11). 떠나도 남으므로 떠나기 확인 글에는 들지 않는다. 펼친 판과 같아지면 둘 다 걷힌다. — `tests/test_page_tabs.py::test_extra_process_editor_edits_mark_the_tab_and_the_change_chip_together` · 확신 상 · 규칙 UI-DAT-11, UI-LAY-04
+  - 같음 화면 값 `test_marks` = `{ADMIN_AREA.path: UNSAVED_NOTE}`
+  - 같음 화면 값 `test_leave` = ``
+  - 같음 화면 값 `test_marks` = `{}`
+  - 같음 화면 값 `test_changes` = `[]`
+
+## UI-NTF-03 · 동작 결과는 알림창 하나로
+
+> 판단: 사용자가 그 자리에서 고쳐야 할 것이 있나? 없으면 알림창.
+
+- [ ] (an old popup double press after another release keeps the refusal) — `tests/test_write_guard_cas.py::test_an_old_popup_double_press_after_another_release_keeps_the_refusal` · 확신 중 · 규칙 UI-NTF-03
+  - 보임 「먼저 지정해 지정하지 않았습니다」 — value
+
+## UI-NTF-06 · 알림 짧은 글은 무엇을 · 어디서
+
+> 판단: 이 짧은 글만 읽고 어디로 갈지 아나?
+
+- [ ] 콜백 인자는 그린 회차의 짝이다 — 그사이 다른 세션이 Case1 을 다시 지정했으면 칩은 낡았다. — `tests/test_home_main_case_chips.py::test_a_chip_drawn_before_another_session_changed_its_case_loads_nothing` · 확신 중 · 규칙 UI-NTF-06
+  - 같음 「primary」 — button
+- [ ] 기준 정보의 빈 칸으로 멈춘 HOME 의 오류 알림은 무엇을 · 어디서 채우는지 말하고 「그 화면으로」 가 기준 정보를 연다(UI-NTF-06 · UI-NTF-08). 전문 첫머리의 화면 이름은 앱이 적은 화면에서 온다 — 이 실행은 `app.py` 를 거치지 않아 비어 있다(`tests/test_page_bootstrap.py`). — `tests/test_home_page.py::test_a_blank_stop_on_home_opens_the_screen_to_fill` · 확신 중 · 규칙 UI-NTF-06, UI-NTF-08
+  - 앞이 같음 「대당 Capa 계산 멈춤 — 기준 정보 「효율」 빈 칸 」 — short · alert · code
+  - 앞이 같음 「대당 Capa 계산이 멈췄습니다. 기준 정보 「효율」 표의 」 — full · alert · code
+  - 안 보임 「RQ_RUN_RATE」 — full · alert · code
+
+## UI-NTF-08 · 데이터 때문에 못 그린 자리는 「데이터 Error」 마크
+
+> 판단: 이 오류가 나면 이 화면 · 구획을 그리지 못하나? 볼 것이 없을 뿐이면 평문, 곁에 고칠 입력이 있으면 곁 거부다 — 못 그린 자리에 마크 말고 오류 글이 남았나?
+
+- [ ] 기준 정보의 빈 칸으로 멈춘 HOME 의 오류 알림은 무엇을 · 어디서 채우는지 말하고 「그 화면으로」 가 기준 정보를 연다(UI-NTF-06 · UI-NTF-08). 전문 첫머리의 화면 이름은 앱이 적은 화면에서 온다 — 이 실행은 `app.py` 를 거치지 않아 비어 있다(`tests/test_page_bootstrap.py`). — `tests/test_home_page.py::test_a_blank_stop_on_home_opens_the_screen_to_fill` · 확신 중 · 규칙 UI-NTF-06, UI-NTF-08
+  - 앞이 같음 「대당 Capa 계산 멈춤 — 기준 정보 「효율」 빈 칸 」 — short · alert · code
+  - 앞이 같음 「대당 Capa 계산이 멈췄습니다. 기준 정보 「효율」 표의 」 — full · alert · code
+  - 안 보임 「RQ_RUN_RATE」 — full · alert · code
+
+## UI-NTF-10 · 진단 글에도 복사 단추
+
+> 판단: 이 글을 사람이 손으로 옮겨 적게 되나?
+
+- [ ] (a crashing page shows only its card and the app goes on) — `tests/test_module_runtime.py::test_a_crashing_page_shows_only_its_card_and_the_app_goes_on` · 확신 상 · 규칙 UI-CON-04, UI-NTF-10, UI-TXT-01
+  - 같음 「「데모 고장」 화면에 오류가 났습니다 — 다른 화면은 그대로 쓸 수 있습니다」
+  - 보임 「RuntimeError」 — value · code · expander · label
+  - 보임 「데모 오류」 — value · code · expander · label
+  - 보임 「module.json 의 enabled 를 false」 — value · code · expander · label
+  - 보임 「demo_crash」 — value · code · expander · label
+  - 보임 「demo_crash/」 — value · code · expander · label
+  - 안 보임 「`」 — value · code · expander · label
+  - 보임 「오류 앞까지 그린 줄입니다.」
+  - 같음 「page」 — demo_crash
+  - 같음 화면 값 `complete` = `True`
+  - 보임 「home_navigation」 (소스 조각)
+
+## UI-PRF-03 · 틀 · 자리 · 스크롤은 흔들리지 않는다
+
+> 판단: 이 조작 뒤 사용자가 보던 줄이 그 자리에 있나?
+
+- [ ] 계산이 멈춰도 패널의 공정 필터 · 주요공정 히트맵 줄은 잠긴 채 선다 — 한 줄이라도 빠지면 그 아래 상자가 줄 높이만큼 움직인다(UI-PRF-03). 잠긴 「HOME 설정」 풍선은 오류 글이 있는 Alarm 을 가리킨다. — `tests/test_home_page.py::test_a_stopped_home_keeps_both_page_rows_locked_in_the_panel` · 확신 중 · 규칙 UI-PRF-03
+  - 같음 「계산 멈춤」 button `key` — label · button
+  - 보임 「Alarm 의 오류」 button `home_settings_open` — help · button
+- [ ] 계산이 멈춘 회차에도 「라인 그룹」 줄은 같은 자리에 잠긴 채 선다 — 대응이 있는 그룹 단추 모두 잠기고 풍선이 까닭(「HOME 설정」 상자와 같은 꼴)이다. 줄이 빠지면 아래 토글이 줄 높이만큼 움직인다(UI-PRF-03). 이번 선택지를 모르는 회차라 칠한 단추도 없고, 기준값도 건드리지 않는다 (칠한 단추가 없다고 지우지 않는다 — 계산이 돌아오면 그 값으로 돌아갈 수 있다). — `tests/test_home_page.py::test_a_stopped_home_keeps_the_line_class_row_locked_in_place` · 확신 중 · 규칙 UI-PRF-03
+  - 같음 화면 값 `home_line_class_base` = `[options[1]]`
+  - 보임 「라인 그룹」 — value · caption · sidebar
+
+## UI-STA-02 · 확인 창은 잃을 것이 있을 때만 · 한 번
+
+> 판단: 잃을 것이 없는데도 묻나? 한 동작에 두 번 묻나?
+
+- [ ] Space 층 사용 편집 초안은 편집 중인가 · 초안 모두 위젯 밖 세션 칸이라 화면을 떠나도 남는다 (2026-11-19 보드 m19-e2e-space-leave (나)) — 입력 비가동 초안처럼 **어느 화면에서나** Space 탭에 점을 찍고, 탭 줄 떠나기 확인에는 넣지 않는다(잃을 것이 없다 — UI-STA-02). 토글 위젯 상태가 없어도(다른 화면) 센다. 테마 표지도 이 점으로 본다. — `tests/test_page_tabs.py::test_a_floor_state_draft_marks_the_space_tab_everywhere_and_never_asks_before_leaving` · 확신 상 · 규칙 UI-STA-02
+  - 같음 화면 값 `test_leave` = ``
+- [ ] 가용설비 현황 Preference 「입력 비가동」 초안은 세션 칸이라 화면을 옮겨도 남지만 새로고침 · 테마 전환에는 사라진다(2026-11-19 사용자 요청). 어느 화면에서나 가용설비 현황 탭에 점, 머리 변경 칩 「저장 안 함」 에 Preference 탭을 가리키는 한 줄이 선다. 떠나도 남으므로 떠나기 확인 글에는 들지 않는다(설계 규칙 UI-STA-02). 초안을 비우면 둘 다 걷힌다. — `tests/test_page_tabs.py::test_a_manual_downtime_draft_marks_the_equipment_tab_and_the_change_chip_from_any_page` · 확신 상 · 규칙 UI-STA-02
+  - 같음 화면 값 `test_marks` = `{AVAILABLE_EQUIPMENT_STATUS.path: '저장하지 않은 입력 비가동'}`
+  - 같음 화면 값 `test_leave` = ``
+  - 같음 화면 값 `test_marks` = `{}`
+  - 같음 화면 값 `test_changes` = `[]`
+- [ ] 칸을 고친 직후 화면 탭을 누르면 브라우저가 옛 Space 위젯 값(`사용 편집` 켜짐)을 실은 메시지를 다른 화면을 돈 뒤에 한 번 더 보낼 수 있다 — 토글 위젯 상태는 그 사이 걷혀 Streamlit 이 바뀐 것으로 보고 토글 콜백을 부른다. 이미 편집 중이면 그 콜백은 초안을 저장본으로 다시 세우지 않는다 (말없이 버리지 않는다 — 설계 규칙 UI-STA-02 · UI-STA-05). — `tests/test_space_floor_state_page.py::test_a_late_switch_message_after_leaving_keeps_the_draft` · 확신 중 · 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `expected`
+  - 보임 「바뀐 층 7개」 — value · caption
+
+## UI-STA-03 · 건 조건은 옮겨 다녀도 남는다
+
+> 판단: 다른 화면에 다녀오면 내가 건 조건이 그대로인가?
+
+- [ ] 필터로 층이 비면 빈 층과 같은 모습이었다 — 건 조건이 보이게 요약 맨 앞에 표지를 둔다(설계 규칙 UI-STA-03, 사외 점검 g6-02). 좁은 FAB 도구 줄은 요약 뒤부터 말줄임하므로 끝에 두면 표지부터 잘린다. 공정은 조회 조건 패널의 공용 공정 칸이고(2026-11-08 사용자 답 P1) 표지의 뜻은 Guide 다. — `tests/test_space_layout_editor_page.py::test_the_summary_says_a_process_filter_is_on_and_when_it_emptied_the_floor` · 확신 중 · 규칙 UI-STA-03
+  - 안 보임 「공정 필터」 — summary
+  - 보임 「「공정 필터 n개」」
+  - 보임 「「필터로 0대」」
+  - 앞이 같음 「공정 필터 1개 · 배치 」 — summary
+  - 앞이 같음 「공정 필터 1개 · 필터로 0대 · 배치 0대 · 미배치 0대」 — summary
+
+## UI-STA-05 · 쓰기 단추는 두 번 누름 · 남의 저장을 가른다
+
+> 판단: 두 사람이 같은 순간 저장하면 누구 것이 남고, 진 쪽은 그것을 아나?
+
+- [ ] 칸을 고친 직후 화면 탭을 누르면 브라우저가 옛 Space 위젯 값(`사용 편집` 켜짐)을 실은 메시지를 다른 화면을 돈 뒤에 한 번 더 보낼 수 있다 — 토글 위젯 상태는 그 사이 걷혀 Streamlit 이 바뀐 것으로 보고 토글 콜백을 부른다. 이미 편집 중이면 그 콜백은 초안을 저장본으로 다시 세우지 않는다 (말없이 버리지 않는다 — 설계 규칙 UI-STA-02 · UI-STA-05). — `tests/test_space_floor_state_page.py::test_a_late_switch_message_after_leaving_keeps_the_draft` · 확신 중 · 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `expected`
+  - 보임 「바뀐 층 7개」 — value · caption
+- [ ] 떠나 있는 사이 남이 층 사용을 저장했으면 돌아온 회차에 옛 초안을 되살리지 않는다 — 편집은 켜진 채 최신 저장본으로 다시 세우고 버린 층 수를 알림 칸 · 알림창으로 한 번 알린다(입력 비가동 「… 버렸습니다」 와 같은 꼴, 설계 규칙 UI-STA-05). 버린 회차는 한 번 더 돌아 머리 점 · 칩도 그 회차에 걷힌다. 남의 저장은 그대로다. — `tests/test_space_floor_state_page.py::test_another_save_while_away_rebuilds_the_draft_and_says_how_many_floors_it_dropped` · 확신 중 · 규칙 UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C4 6F': 'NOT_LINE'}`
+  - 같음 화면 값 `count_before_page` = `0`
+  - 같음 화면 값 `marks_before_page` = `{}`
+
+## UI-TXT-01 · 설명 문장을 늘 띄워 두지 않는다
+
+> 판단: 이 글을 지우면 사용자가 무엇을 못 하게 되나? 답이 없으면 지우고, 있으면 UI-TXT-02 의 갈 곳 넷 가운데 어디로 갈지 먼저 본다.
+
+- [ ] (a crashing page shows only its card and the app goes on) — `tests/test_module_runtime.py::test_a_crashing_page_shows_only_its_card_and_the_app_goes_on` · 확신 상 · 규칙 UI-CON-04, UI-NTF-10, UI-TXT-01
+  - 같음 「「데모 고장」 화면에 오류가 났습니다 — 다른 화면은 그대로 쓸 수 있습니다」
+  - 보임 「RuntimeError」 — value · code · expander · label
+  - 보임 「데모 오류」 — value · code · expander · label
+  - 보임 「module.json 의 enabled 를 false」 — value · code · expander · label
+  - 보임 「demo_crash」 — value · code · expander · label
+  - 보임 「demo_crash/」 — value · code · expander · label
+  - 안 보임 「`」 — value · code · expander · label
+  - 보임 「오류 앞까지 그린 줄입니다.」
+  - 같음 「page」 — demo_crash
+  - 같음 화면 값 `complete` = `True`
+  - 보임 「home_navigation」 (소스 조각)
+
+## UI-TXT-03 · 값 요약 · 길 안내 문장을 머리에 달지 않는다 — 바로 가기도 두지 않는다
+
+> 판단: 이 글은 값을 보이나, 길을 말하나? 길이면 지우고 바로 가기도 세우지 않는다 — 고치는 곳은 Guide · 풍선이 말한다.
+
+- [ ] 시나리오를 고르면 첫 리비전과 짝으로 한 번 저장되고, 리비전을 고르면 그 리비전으로 바뀐다. — `tests/test_home_main_cases_picker.py::test_choosing_saves_the_pair_and_a_new_session_reopens_it` · 확신 중 · 규칙 UI-TXT-03
+  - 보임 「슬롯 1 · 공식버전」
+  - 보임 「공식 v1」
+  - 안 보임 「시나리오 관리」 — value
+  - 같음 「슬롯 1 은 지금 최신 공식버전이라 여기서 고르지 않습니다 — 공식 지정은 시나리오 관리에서 합니다.」 — help
+  - 보임 「시나리오 관리」
+- [ ] (home renders summary dashboard from the builtin seed) — `tests/test_home_page.py::test_home_renders_summary_dashboard_from_the_builtin_seed` · 확신 중 · 규칙 UI-TXT-03
+  - 같음 「Capa LOB Summary」 차례 — value · title
+  - 같음 화면 값 `production_month_range_v2` = `('2026-01', '2026-12')`
+  - 안 보임 「에서 정합니다」 — value · caption · sidebar
+  - 같음 화면 값 `spy_traces` = `[0, 2, 1, 1, 16, 2, 3, 4]`
+  - 같음 화면 값 `spy_scrollbars` = `1`
+  - 같음 「HOME 설정 · 공식 · Case1 · Case2」 차례 — label · button · sidebar
+  - 같음 「HOME 설정 → Capa 요약 · 표시 탭에서 프리셋을 먼저 만드세요.」 button `home_key_process_field` — help · button
+  - 안 보임 「HOME 설정에서 만듭니다」 — value · caption · sidebar
+
+## UI-TXT-04 · 자리 글은 값 · 표지만, 내역 · 설명은 옮긴다
+
+> 판단: 이 글은 값 · 표지 · 내역 · 설명 가운데 무엇인가? 값 · 표지가 아니면 자리에서 뺀다 — 서술어가 없어도 건수 · 목록을 늘어놓으면 내역이다.
+
+- [ ] 「상세 B/N 공정」 제목 줄 오른쪽 끝에 「계산 밖 n공정」 표지가 서고 풍선이 까닭과 공정 표시명 · 빠진 소요기준을 말한다(2026-11-24 사용자 Q5 (가) — B/N 순위가 그 공정 없이 정해지는 자리). 목록은 산출 결과 표 제목 줄 · 공정 필터 단추와 같은 칸이고 경고 알림이 아니다. 표지는 그 제목 줄의 자식이라 두 칸의 짝 줄 차례 · 월 칸 빈 줄 높이는 그대로이고, 다른 두 제목 줄에는 서지 않는다. 공식버전을 새로 발행하므로 모듈 공용 DB 가 아니라 새 DB 다. — `tests/test_home_page.py::test_the_bottleneck_title_row_carries_the_outside_calculation_mark` · 확신 중 · 규칙 UI-TXT-04
+  - 같음 「bottleneck_title_row · bottleneck_detail_labels」 차례
+  - 안 보임 「계산 밖」 — short · full · alert
+- [ ] Process-A 를 고친 뒤 다른 화면에서 공정을 Process-B 로 바꾸면 고친 줄이 표에서 안 보이지만 「변경사항 적용」 에는 들어간다 — 놀라지 않게 작업 줄 아래 「거름 밖 n개」 표지(값) + 풍선을 단다. 보이는 줄의 편집 · 공정을 고르지 않은 표에는 서지 않는다. 적용하면 안 보이던 편집도 들어가고 걸러진 줄은 그대로 남는다. — `tests/test_reference_grid_page.py::test_a_draft_the_shared_process_hides_is_marked_and_still_applied` · 확신 중 · 규칙 UI-TXT-04
+  - 같음 「Process-B」 차례
+
+## UI-TXT-08 · 해당이 없으면 아무것도 그리지 않는다
+
+> 판단: 문제가 없는 날 이 자리는 비는가? 이 목록은 조건의 내역인가, 사람이 처리할 대상 · 기록 · 결과인가?
+
+- [ ] 조회기간에 소요기준 BOX · PCB 경로가 없으면(내장 시드) 「상세 B/N 공정」 제목 줄에 표지를 그리지 않는다(UI-TXT-08). — `tests/test_home_page.py::test_no_outside_calculation_mark_stands_on_the_bottleneck_title_row` · 확신 중 · 규칙 UI-TXT-08
+  - 손으로 봄(위 문장으로)
+
+## 규칙 id 없음 — 시험 파일별
+
+### tests/test_alert_center.py
+
+- [ ] 차례 — 떠나면 사라짐 → 저장 안 함(시나리오 · 설비 · 붙여넣기 · Past Data · 목록) → 가정. 세션만 읽는다. — `tests/test_alert_center.py::test_session_changes_put_leaving_edits_before_unsaved_and_assumptions` · 확신 상 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13
+  - 같음 「」 — href · items · session_state
+  - 같음 「가정 「DEMO 셋업안」 r3」 — text · items · session_state
+  - 같음 「UPEH 가정 90%」 — text · items · session_state
+  - 같음 「lose」
+- [ ] 머리 띠 공정 칩(2026-11-09 보드 C1 (라)) — 공용 값 · 보이는 글자 · 「Mold 외 2개」 · 출처 · 판을 싣고, 지금 화면이 따라가는 화면이면 세션 기록의 짐작(`here`)을 단다. 따라가지 않는 화면(HOME)은 짐작이 없다(흐린 칩). 값이 그대로면 data 가 같다. — `tests/test_alert_center.py::test_the_process_chip_carries_the_shared_value_labels_and_a_guess_for_this_screen` · 확신 상 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13
+  - 같음 「Mold · Underfill · PMC」 차례 — values · process · data · session_state
+  - 같음 「몰드 · Underfill · PMC」 차례 — labels · process · data · session_state
+  - 같음 「몰드 외 2개」 — top · process · data · session_state
+  - 같음 「산출 결과」 — origin · process · data · session_state
+  - 같음 「sidebar_process_field」 — field · process · data · session_state
+  - 같음 「data-capa-process」 — marker · process · data · session_state
+  - 같음 화면 값 `process` = `chip`
+- [ ] 머리 칩 · 판의 차례는 따라가는 화면이면 이 화면 선택지 차례다 — 걸린 공정 먼저, 없는 공정 뒤. 칩의 첫 이름이 사이드바 값 칸(표시순서상 첫 공정) · 탭 풍선과 같아진다. 따라가지 않는 화면 (HOME)은 보낸 차례 그대로다. 이 화면 기록이 그대로면 data 가 같다. — `tests/test_alert_center.py::test_the_process_chip_names_the_first_process_in_this_screens_order` · 확신 상 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13
+  - 같음 「Mold · Underfill · PMC」 차례 — values · process · data · session_state
+  - 같음 「Mold · Underfill · PMC」 차례 — labels · process · data · session_state
+  - 같음 「Mold 외 2개」 — top · process · data · session_state
+  - 같음 「Mold · Underfill」 차례 — inside · here · process · data · session_state
+  - 같음 화면 값 `process` = `chip`
+- [ ] 합성 샘플 표지(2026-11-09 보드 T8) — 원천 미연결 화면(`pending_source`)이고 「샘플 데이터」 가 켜졌을 때만. 스위치는 처음 연 세션에 켜짐이다. — `tests/test_alert_center.py::test_the_sample_mark_stands_only_on_pending_source_screens_with_samples_on` · 확신 상 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13
+  - 같음 화면 값 `sample` = `expected`
+  - 같음 화면 값 `sample` = `False`
+
+### tests/test_app_navigation.py
+
+- [ ] 모듈 화면이면 `page_file` 이 None 이다 — 모듈 파일 이름이 `home.py` 여도 코어 등록부(적용 전 편집·탭 점, `app_pages/<파일 이름>` 꼴)가 그 화면에 붙지 않는다. — `tests/test_app_navigation.py::test_a_module_page_has_no_core_page_file` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「모듈 home」 — value · markdown
+- [ ] HOME 에만 서는 `LOB 표시 조건` 카드는 **기억 칸**이 없으면 왕복할 때마다 기본값으로 돌아간다. — `tests/test_app_navigation.py::test_a_tab_scoped_card_remembers_its_state_across_a_page_round_trip` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] HOME 월 그림의 무시되는 클릭(과거 실적 칸·같은 칸 다시 누르기·더블클릭)은 그림 프래그먼트(`render_home_figures`)만 다시 돌린다. 그 프래그먼트는 스타일만 든 `st.html`(구분 컬럼 폭·라벨 칸 내림·월 캔버스 폭)을 이벤트 칸에 쓴다 — 프래그먼트 회차가 전체 실행 때와 **같은 자리에 같은 내용**만 쓰는지 진짜 프래그먼트 회차로 본다. 다른 자리를 쓰면 페이지의 이벤트 요소(툴바 Guide 단추를 보이게 하는 규칙)를 덮어 다음 전체 실행까지 돌아오지 않는다 (2026-10-14 팝업 호스트 결함과 같은 부류). — `tests/test_app_navigation.py::test_an_ignored_home_cell_click_reruns_the_figures_in_their_own_event_slots` · 확신 중 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 「html」
+  - 보임 「<style>」 (소스 조각)
+  - 보임 「#capa-guide-button」 (소스 조각)
+  - 보임 「inline-block」
+- [ ] 상자를 세우지 않은 동안에도 고른 범위는 남는다 — 돌아오면 그 범위로 계산한다. — `tests/test_app_navigation.py::test_hidden_boxes_keep_their_choice_for_the_screens_that_read_them` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 화면 값 `production_month_range_v2` = `('2026-01', '2026-03')`
+  - 같음 「:material/check_circle: 적용 · 26.01–26.03」
+- [ ] 앱 정보는 모든 화면의 사이드바 카드 하나다. Admin Area 본문에는 없다. — `tests/test_app_navigation.py::test_the_app_credits_card_stands_in_the_sidebar_on_every_screen` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 끝이 같음 「 · demo.contact@example.invalid」 (소스 조각)
+  - 안 보임 「demo.contact@example.invalid」 (소스 조각) — value · caption · main
+- [ ] 적용 기간은 조회기간 줄의 **이름 줄 오른쪽**이다 — 패널의 일반 흐름 안이다. — `tests/test_app_navigation.py::test_the_applied_range_stands_in_the_period_name_row` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 진짜 프래그먼트 회차로 본다 — 값 칸을 누르면 콜백만 도는 회차와 호스트만 도는 회차가 돌고 페이지는 돌지 않는다. 닫기도 호스트만 돈다. — `tests/test_app_navigation.py::test_the_dialog_host_opens_and_closes_in_its_own_event_slot` · 확신 중 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 「html · <style></style>」 차례
+  - 보임 「#capa-guide-button」 (소스 조각)
+  - 보임 「inline-block」
+  - 같음 「dialog」
+- [ ] 방문 차례는 페이지가 바뀐 회차에만 오른다. 같은 페이지의 rerun 에서도 오르면 그 차례를 보는 화면(설비 RawData 의 미리보기)이 브라우저에 입력이 그대로인데도 미리보기를 거둔다. — `tests/test_app_navigation.py::test_the_page_visit_count_rises_only_when_the_page_changes` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 화면 값 `page_visit_count` = `first`
+  - 같음 화면 값 `page_visit_count` = `first + 1`
+  - 같음 화면 값 `page_visit_count` = `first + 2`
+- [ ] 팝업 안 조작(구획을 「새 리비전 저장」으로)은 팝업 프래그먼트만 돌고 이벤트 칸 최상위에 아무것도 쓰지 않는다 — 팝업 본문이 스타일만 든 `st.html`·`st.toast` 를 쓰면 페이지의 이벤트 요소를 덮는다. — `tests/test_app_navigation.py::test_the_scenario_dialog_writes_nothing_outside_itself_when_switching_to_save` · 확신 중 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+
+### tests/test_calculation_result_heatmap.py
+
+- [ ] 조회 조건의 공정(공용 공정 칸)으로 표를 좁히면 히트맵도 같은 공정만 그린다. — `tests/test_calculation_result_heatmap.py::test_the_heatmap_follows_the_table_filter_and_carries_no_extra_parts` · 확신 중
+  - 같음 「히트맵」 차례 — label · expander
+  - 안 보임 「히트맵 주요 공정」 — label · multiselect · sidebar
+  - 안 보임 「securement_shortage_summary」 — dataframe
+  - 같음 화면 값 `captured_heatmap_processes` = `['Process-A', 'Process-B']`
+  - 같음 화면 값 `captured_heatmap_processes` = `app.session_state[TABLE_PROCESSES]`
+  - 같음 화면 값 `captured_processes::securement_rate_monthly_table` = `['Process-B']`
+  - 같음 화면 값 `captured_heatmap_processes` = `['Process-B']`
+
+### tests/test_calculation_result_sheet.py
+
+- [ ] (a narrowed process filter narrows the sheet and keeps the file name) — `tests/test_calculation_result_sheet.py::test_a_narrowed_process_filter_narrows_the_sheet_and_keeps_the_file_name` · 확신 중
+  - 같음 「Process-B」
+- [ ] (the required sheet follows the detail toggle and the filter) — `tests/test_calculation_result_sheet.py::test_the_required_sheet_follows_the_detail_toggle_and_the_filter` · 확신 중
+  - 같음 「download_required_equipment_summary_csv · download_required_equipment_summary_xlsx」 차례
+  - 같음 「소요대수」 차례
+  - 같음 「끔 · 전체」 차례
+  - 같음 「Process-B」
+  - 보임 「download_required_equipment_detail_xlsx」 (소스 조각)
+  - 안 보임 「download_required_equipment_summary_xlsx」 (소스 조각)
+  - 같음 「download_required_equipment_detail_csv · download_required_equipment_detail_xlsx」 차례
+  - 같음 「켬」
+- [ ] (the step view sheet follows the view and waits for a process) — `tests/test_calculation_result_sheet.py::test_the_step_view_sheet_follows_the_view_and_waits_for_a_process` · 확신 중
+  - 안 보임 「download_unit_capacity_xlsx」 (소스 조각)
+  - 안 보임 「download_unit_capacity_csv」 (소스 조각)
+  - 같음 「STEP별 대당 Capa」 차례
+  - 같음 「STEP별」
+  - 안 보임 「집계 수준」
+- [ ] 같은 조건의 회차는 CSV 를 다시 짓지 않고, 수준 · 공정 거름이 바뀌면 그 조건으로 짓고, 돌아오면 기억한 바이트다. 기억을 비우고 다시 지은 바이트는 기억한 것과 같다. — `tests/test_calculation_result_sheet.py::test_the_unit_capacity_csv_is_remembered_by_its_conditions` · 확신 중
+  - 손으로 봄(위 문장으로)
+
+### tests/test_e2e_scenario_switch.py
+
+- [ ] 프리셋 밖 조회 조건은 전환을 그대로 건너간다. — `tests/test_e2e_scenario_switch.py::test_a_page_local_filter_survives_a_load_from_that_page` · 확신 중 · 파일 단위 규칙 UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 일곱 토글이 **전부** 기본값으로 돌아간다. — `tests/test_e2e_scenario_switch.py::test_loading_another_revision_releases_every_home_toggle` · 확신 중 · 파일 단위 규칙 UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 전환 뒤 화면에 옛 수치가 남지 않는다. — `tests/test_e2e_scenario_switch.py::test_the_dashboard_shows_the_new_revision_numbers` · 확신 중 · 파일 단위 규칙 UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 조회기간·판정 기준·공정 선택은 **불러온 리비전의 프리셋**에서 온다. — `tests/test_e2e_scenario_switch.py::test_the_preset_owned_conditions_come_back_from_the_loaded_revision` · 확신 중 · 파일 단위 규칙 UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 전환 다음 회차에 일곱 위젯이 다시 그려져도 기본값이다. — `tests/test_e2e_scenario_switch.py::test_the_released_toggles_are_still_released_on_the_next_home_run` · 확신 중 · 파일 단위 규칙 UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 같은 전환 뒤에도 「HOME 설정」 팝업은 보던 안쪽 탭(Past Data)으로 다시 열린다. — `tests/test_e2e_scenario_switch.py::test_the_settings_popup_reopens_on_the_tab_it_showed` · 확신 중 · 파일 단위 규칙 UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 위 셋이 「아무 일도 없었다」로 통과하지 않게 전환 자체를 함께 못 박는다. — `tests/test_e2e_scenario_switch.py::test_the_switch_actually_activated_the_other_revision` · 확신 중 · 파일 단위 규칙 UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] HOME 은 탭 없이 한 화면이라(2026-11-02) 불러온 회차가 곧 새 리비전의 그림을 그린다 — 다음 회차의 그림과 같고 첫 화면과 다르다(전에는 Preference 탭을 보는 중이면 그 회차에 그리지 않았다). — `tests/test_e2e_scenario_switch.py::test_the_switch_run_already_draws_the_new_revision` · 확신 중 · 파일 단위 규칙 UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 전제 확인. 켜지지 않았다면 「풀렸다」는 뒤의 검사가 아무것도 보지 않은 것이 된다. — `tests/test_e2e_scenario_switch.py::test_the_user_really_had_every_toggle_flipped` · 확신 중 · 파일 단위 규칙 UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 어느 회차에서도 예외가 뜨지 않는다. 뜨면 아래 검사가 보는 값은 읽을 것이 못 된다. — `tests/test_e2e_scenario_switch.py::test_the_whole_switch_runs_without_an_exception` · 확신 중 · 파일 단위 규칙 UI-STA-03
+  - 손으로 봄(위 문장으로)
+
+### tests/test_equipment_pages.py
+
+- [ ] 저장된 캔버스 밖 호기는 층 화면 맨 위 상자가 아니라 상태 알림 `EQ-18` 이다 — 전 층을 훑어 FAB · 고른 층 · 공정 필터 어디서나 지문이 같고(고를 때마다 다시 뜨지 않는다), 층별 수 · 설비명은 전문에 있다(마크다운이 아니라 막지 않는다). 캔버스를 넓히면 해소다. — `tests/test_equipment_pages.py::test_units_outside_a_saved_canvas_are_one_alert_for_the_whole_fab` · 확신 중 · 파일 단위 규칙 UI-DAT-11, UI-DAT-12, UI-LAY-01
+  - 안 보임 warning — warning
+  - 같음 「action」 — level
+  - 같음 「캔버스 밖 호기 2대(C1 1F)」 — short
+  - 앞이 같음 「C1 1F 캔버스 100 × 100 밖 2대: DEMO-EQ01, DEMO-EQ02
+」 (소스 조각) — full
+  - 보임 「공식 설비 시나리오에서 그 층 「배치 편집」 의 「캔버스」 칸」 — full
+  - 앞이 같음 「C1 1F 캔버스 120 × 100 밖 2대: DEMO-EQ01, DEMO-EQ02
+」 (소스 조각) — full
+
+### tests/test_equipment_process_labels.py
+
+- [ ] (the page labels every viewing tab and follows a changed profile) — `tests/test_equipment_process_labels.py::test_the_page_labels_every_viewing_tab_and_follows_a_changed_profile` · 확신 중
+  - 안 보임 「표시-첫공정」 — full
+  - 보임 「표시-둘째공정」 — options · multiselect
+  - 보임 「표시-둘째공정」 — options
+  - 같음 화면 값 `equipment_gap_process_filter_v1` = `second`
+  - 보임 「표시-고친공정」 — options
+  - 안 보임 「표시-둘째공정」 — options
+  - 같음 「표시-고친공정」
+
+### tests/test_extra_process_registration.py
+
+- [ ] (home static and calculation pages show both extra processes) — `tests/test_extra_process_registration.py::test_home_static_and_calculation_pages_show_both_extra_processes` · 확신 상
+  - 손으로 봄(위 문장으로)
+
+### tests/test_grade_ui_calc.py
+
+- [ ] HOME 요약 엑셀은 열람 등급부터 받는다 — 첫 걸음 「요약 엑셀 만들기」 가 잠기지 않고, 누른 회차에 등급 거절 없이 지어 같은 칸에 「요약 엑셀」 이 선다. — `tests/test_grade_ui_calc.py::test_a_viewer_makes_and_takes_the_home_summary_workbook` · 확신 상 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 같음 「요약 엑셀 만들기」 — label · button
+  - 같음 「요약 엑셀」 차례 — label
+
+### tests/test_home_figure_cache_equivalence.py
+
+- [ ] 얽히는 조건 다섯의 서른두 조합을 그레이 코드 차례로 모두 지난다 — 걸음마다 하나만 바뀐다. — `tests/test_home_figure_cache_equivalence.py::test_a_gray_code_sweep_over_the_interacting_conditions` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 편집 없는 공식 리비전이다. 같은 조건의 새 세션은 공용 칸에서 네 묶음을 복원한다. — `tests/test_home_figure_cache_equivalence.py::test_a_new_session_restores_every_bundle_from_the_shared_store` · 확신 중
+  - 보임 「home_plan_comparison_dumbbell」 (소스 조각)
+- [ ] 의존 표가 페이지에서도 그대로인지. 켤 때 새로 만드는 묶음과 끌 때 모두 적중을 본다. — `tests/test_home_figure_cache_equivalence.py::test_a_single_toggle_rebuilds_only_the_bundles_it_reaches` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 편집 중인 세션(내용 토큰이 `pristine-` 가 아니다)의 그림은 공용 칸에 넣지 않는다. — `tests/test_home_figure_cache_equivalence.py::test_an_edited_session_does_not_share_its_figures` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 무작위 차례로 켜고 끄며, 걸음마다 캐시를 거친 그림 == 캐시 없이 새로 만든 그림. — `tests/test_home_figure_cache_equivalence.py::test_random_toggle_orders_never_serve_a_stale_bundle` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 세션 토글이 아니라 **저장**으로 바뀌는 조건. 저장마다 캐시 경유 == 새로 만든 그림이고, 새로 만든 묶음이 의존 표와 같다. 선행 B/O·확보율 보정·선행 입고는 켠 채로 저장한다 — 꺼져 있으면 version 이 0 으로 접혀 아무것도 다시 그리지 않아야 한다(마지막 단락). — `tests/test_home_figure_cache_equivalence.py::test_saved_profiles_and_a_new_comparison_revision_rebuild_what_they_reach` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 시험 데이터가 맹물이면 아래 동등성은 아무것도 보지 못한다. 조건마다 그림이 바뀌는지 본다. — `tests/test_home_figure_cache_equivalence.py::test_the_conditions_really_change_the_figures` · 확신 중
+  - 같음 화면 값 `home_key_process_preset` = `PRESETS[0]`
+  - 안 보임 「"26.12"」
+  - 보임 「"26.12"」
+
+### tests/test_home_key_process_fragment.py
+
+- [ ] 고치지 않고 누른 「프리셋 저장」(「바뀐 것이 없습니다」)도 저장처럼 앱 전체 회차로 바뀐다. — `tests/test_home_key_process_fragment.py::test_an_unchanged_preset_save_reruns_the_whole_app_like_a_save` · 확신 중
+  - 보임 「바뀐 것이 없습니다 — 지금 Capa 요약 그대로라 새 버전을 만들지 않았습니다.」 — value
+  - 같음 화면 값 `test_full_app_runs` = `full_runs + 1`
+  - 보임 「바뀐 것이 없습니다 — 이름·공정이 지금 프리셋 그대로라 새 버전을 만들지 않았습니다.」 — value
+  - 안 보임 「바뀐 것이 없습니다 — 지금 Capa 요약 그대로라 새 버전을 만들지 않았습니다.」 — value
+- [ ] 진짜 프래그먼트 회차로 본다 — 카드 조작은 카드만, 저장·삭제 뒤에는 앱 전체가 새 프로필로 돈다. — `tests/test_home_key_process_fragment.py::test_card_operations_rerun_only_the_card_and_saving_reruns_the_whole_app` · 확신 중
+  - 같음 화면 값 `test_full_app_runs` = `full_runs`
+  - 같음 화면 값 `test_full_app_runs` = `full_runs + 1`
+  - 같음 「B2」 selectbox `home_key_process_preset_edit` — value · selectbox
+  - 같음 화면 값 `home_open_dialog` = `settings`
+  - 같음 화면 값 `home_key_process_preset` = `A[0]`
+- [ ] (deleting a preset in a fragment rerun keeps one saved meanwhile) — `tests/test_home_key_process_fragment.py::test_deleting_a_preset_in_a_fragment_rerun_keeps_one_saved_meanwhile` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] (promoting a preset in a fragment rerun keeps one saved meanwhile) — `tests/test_home_key_process_fragment.py::test_promoting_a_preset_in_a_fragment_rerun_keeps_one_saved_meanwhile` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] (saving the form in a fragment rerun keeps one saved meanwhile) — `tests/test_home_key_process_fragment.py::test_saving_the_form_in_a_fragment_rerun_keeps_one_saved_meanwhile` · 확신 중
+  - 손으로 봄(위 문장으로)
+
+### tests/test_home_main_case_chips.py
+
+- [ ] 그사이 가리키던 시나리오가 보관됐으면 낡은 칩은 그것을 올리지 않는다. — `tests/test_home_main_case_chips.py::test_a_chip_whose_scenario_was_archived_meanwhile_loads_nothing` · 확신 중
+  - 다름 「증설안 · r2」 button `sidebar_scenario_field` — label · button
+  - 보임 「.st-key-home_main_case_chip_case1 button, .st-key-home_main_case_chip_case2 button { border-style: dashed; }」 (소스 조각) — button
+- [ ] 사이드바가 막는 리비전(옛 리비전 호환)은 칩도 막고, 그 까닭을 알림창 · Alarm 에 한 번 낸다(칩 줄 밑 자리에는 그리지 않는다 — 설계 규칙 AMB-05 (나)). — `tests/test_home_main_case_chips.py::test_a_revision_the_load_refuses_leaves_the_scenario_and_says_why` · 확신 중
+  - 같음 「옛 리비전입니다」 차례 — button
+- [ ] 칩을 0.15~0.3초 간격으로 두 번 누르면 둘째 누름은 이미 올린 짝이라 아무것도 하지 않고 끝나는데, 첫 회차가 꺼내 그린 「…을 불러왔습니다.」 를 그 회차가 다시 그리며 지웠다 (2026-10-26 E2E — 18/18). 올린 알림을 쓰기 알림 표지에 적어 그 창(`TRAILING_PRESS_SECONDS`) 안의 회차가 다시 그린다. 창이 지난 누름은 전처럼 아무것도 알리지 않는다. AppTest 의 회차 사이는 창보다 짧아 창은 시험이 정한다. — `tests/test_home_main_case_chips.py::test_a_second_press_on_the_chip_just_loaded_keeps_the_load_notice` · 확신 중
+  - 같음 「증설안 r2를 불러왔습니다.」 차례 — value · button
+- [ ] 계산이 멈춘 회차에는 「HOME 설정」 팝업을 열 수 없어(본문이 계산 결과를 쓴다) 미지정 칩만 잠그고 풍선이 까닭을 말한다. 올릴 리비전이 있는 칩은 그대로 누를 수 있다 — 다른 Case 로 옮기는 것이 멈춘 화면에서 벗어나는 길이기도 하다. — `tests/test_home_main_case_chips.py::test_a_stopped_home_locks_only_the_unset_chip` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 가리키던 리비전이 없으면 그 칩을 잠그고 다시 지정하라고 한다. 공식버전이 없어도 잠근다. — `tests/test_home_main_case_chips.py::test_a_vanished_revision_and_a_missing_official_lock_their_chips` · 확신 중
+  - 안 보임 「.st-key-home_main_case_chip_case2 button」 (소스 조각)
+- [ ] 다른 곳에서 새 공식버전을 발행한 뒤 낡은 공식 칩을 누르면 옛 공식버전을 올리지 않는다. — `tests/test_home_main_case_chips.py::test_an_official_chip_drawn_before_a_new_release_elsewhere_loads_nothing` · 확신 중
+  - 안 보임 화면 값 `intro_official_summary`
+- [ ] 공식 칩도 누르는 순간 이 세션이 확인한 공식버전으로 다시 푼다 — 그린 뒤 바뀌었으면 알린다. — `tests/test_home_main_case_chips.py::test_an_official_chip_drawn_before_the_official_changed_loads_nothing` · 확신 중
+  - 같음 「공식 v…」 (틀) — button
+- [ ] 미지정 칩은 불러오지 않고 「HOME 설정」 팝업을 `비교 · 주요 Case` 탭(「주요 Case」 상자)으로 열고 그 Case 칸을 한 번 강조하라고 적는다(2026-11-04 사용자 검수 home-u03 — 칸은 상자가 보이는 첫 회차가 꺼낸다, `test_home_main_cases_picker.py`). 여는 콜백은 다른 팝업 칸부터 비운다. — `tests/test_home_main_case_chips.py::test_an_unset_case_opens_the_settings_popup_on_the_cases_tab` · 확신 중
+  - 안 보임 화면 값 `home_open_dialog`
+  - 같음 화면 값 `home_open_dialog` = `settings`
+  - 같음 화면 값 `home_settings_tab` = `:material/compare_arrows: 비교 · 주요 Case`
+  - 같음 화면 값 `home_preference_main_case_focus` = `2`
+- [ ] 칩을 누르면 활성 시나리오가 그 리비전이 되고 사이드바 칸·알림·머리 띠가 함께 바뀐다. — `tests/test_home_main_case_chips.py::test_clicking_a_case_loads_it_exactly_like_the_sidebar` · 확신 중
+  - 같음 「증설안 · r2」 button `sidebar_scenario_field` — label · button
+  - 같음 「증설안 r2를 불러왔습니다.」 차례 — value · button
+  - 같음 화면 값 `test_header_top` = `증설안 · r2 증설안 확정 · 저장된 리비전`
+  - 같음 「primary」 — button
+  - 같음 「secondary」 — button
+  - 끝이 같음 「· 공식 v…」 (틀) — test_header_top · session_state · button
+- [ ] 저장하지 않은 편집·적용 전 편집이 있으면 곧바로 올리지 않고 사이드바 팝업을 그 Case 로 연다. — `tests/test_home_main_case_chips.py::test_edits_go_through_the_same_confirmation_as_the_sidebar` · 확신 중
+  - 같음 화면 값 `sidebar_scenario_dialog_mode` = `불러오기`
+  - 같음 화면 값 `sidebar_scenario_id` = `seeded.case_scenario`
+  - 같음 화면 값 `sidebar_revision_id` = `seeded.newer_revision`
+  - 같음 「변경을 버리고 불러오기」 — label · checkbox · button
+  - 같음 「증설안 · r2」 button `sidebar_scenario_field` — label · button · checkbox
+- [ ] 같은 시나리오라도 리비전이 다르면 칠하지 않고, 칩 줄 끝에 「슬롯 밖」 한 마디가 선다. — `tests/test_home_main_case_chips.py::test_painting_needs_the_same_revision_and_otherwise_says_outside_the_slots` · 확신 중
+  - 같음 「primary」 — button
+  - 같음 「secondary · secondary · secondary」 차례 — button
+- [ ] 이미 그 Case 를 보고 있으면(편집 없음) 다시 불러오지 않는다 — 알림도 서지 않는다. — `tests/test_home_main_case_chips.py::test_the_painted_chip_does_nothing_when_clicked_again` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 칩 글자는 `공식 vN` · `Case1` · `Case2` 뿐이고 시나리오·리비전은 풍선이 말한다. — `tests/test_home_main_case_chips.py::test_three_chips_carry_only_their_short_names_and_tell_the_rest_on_hover` · 확신 중
+  - 보임 「.st-key-home_main_case_chip_case2 button { border-style: dashed; }」 (소스 조각)
+  - 안 보임 「.st-key-home_main_case_chip_case1 button」 (소스 조각)
+  - 같음 「Capa LOB Summary」 차례 — value · title
+  - 같음 「home_main_case_chip_official · home_main_case_chip_case1 · home_main_case_chip_case2」 차례 — button · sidebar
+- [ ] 저장하지 않은 편집이 있으면 칠하지 않는다 — 머리 띠·사이드바 배지처럼 「미저장」이 먼저다. — `tests/test_home_main_case_chips.py::test_unsaved_edits_paint_no_chip_and_do_not_say_outside_the_slots` · 확신 중
+  - 끝이 같음 「미저장 변경」 — test_header_top · session_state
+  - 같음 「secondary · secondary · secondary」 차례
+
+### tests/test_home_main_cases_picker.py
+
+- [ ] 리비전 칸이 빈 짝(스크립트 등)은 상자가 서는 첫 리비전으로 메운다 — 한 번만 쓴다. — `tests/test_home_main_cases_picker.py::test_a_blank_revision_is_filled_with_the_first_one_once` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] HOME 은 숨은 탭 본문도 회차마다 돈다 — 숨은 상자는 DB 를 읽지도 쓰지도 않는다. — `tests/test_home_main_cases_picker.py::test_a_hidden_preference_tab_neither_reads_nor_writes` · 확신 중
+  - 안 보임 「지정했던 시나리오」
+  - 보임 「Case2 에 지정했던 시나리오가 목록에 없어」
+  - 같음 「Case2 지정 비움 — 목록에 없는 시나리오」
+- [ ] 팝업 안 칸이 꺼내기 전에 닫혀도 거절이 잠자지 않는다 — 닫힌 회차의 호스트가 알림창으로 넘기고, 곁 칸이 없어 그리지는 않으며, 다음에 팝업을 열 때 때 지난 알림으로 뜨지 않는다. — `tests/test_home_main_cases_picker.py::test_a_notice_left_by_a_closed_popup_goes_to_the_alert_popup` · 확신 중
+  - 안 보임 warning — warning
+  - 안 보임 화면 값 `home_preference_main_case_notice`
+- [ ] 거절 회차가 상자를 되돌려도 브라우저는 새 값을 받기 전까지 거절된 값을 들고 있다. — `tests/test_home_main_cases_picker.py::test_a_refused_pick_sent_back_by_the_browser_is_not_saved` · 확신 중
+  - 안 보임 화면 값 `home_preference_main_case_notice`
+- [ ] 같은 시나리오 안의 리비전 상자도 거절된 값이 되돌아와 남의 고름을 덮지 않는다. — `tests/test_home_main_cases_picker.py::test_a_refused_revision_pick_sent_back_by_the_browser_is_not_saved` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 영구 삭제는 저장소가 그 Case 를 비우고 화면이 캐시를 비운다 — 다음 회차 상자는 비어 있다. — `tests/test_home_main_cases_picker.py::test_a_removed_scenario_leaves_the_box_unset` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 다른 세션이 시나리오·리비전 이름을 바꿔도 지정은 그대로이고 상자는 새 글자를 보인다. — `tests/test_home_main_cases_picker.py::test_a_rename_in_another_session_keeps_the_choice` · 확신 중
+  - 같음 「증설안」
+  - 같음 「증설안 새 이름」
+  - 같음 「r1 · 옛 리비전 새 이름」
+- [ ] 콜백이 남긴 알림은 숨은 회차가 꺼내 버리지 않는다 — Preference 가 보이는 회차에 선다. — `tests/test_home_main_cases_picker.py::test_a_save_failure_notice_waits_for_the_visible_tab` · 확신 중
+  - 안 보임 「저장하지 못했습니다」
+  - 보임 「Case1 지정을 저장하지 못했습니다 — 시험」
+- [ ] 시나리오 이름이 「지정 안 함」 이어도 그 Case 를 비울 수 있고 그 시나리오도 고를 수 있다. — `tests/test_home_main_cases_picker.py::test_a_scenario_named_like_the_unset_choice_can_still_be_unset` · 확신 중
+  - 같음 「지정 안 함」
+- [ ] 같은 시나리오 안의 겹친 리비전 고르기도 남의 고름을 덮지 않는다 — 시나리오만 보던 대조의 구멍이다. — `tests/test_home_main_cases_picker.py::test_a_stale_revision_pick_does_not_replace_another_sessions_revision` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 낡은 화면의 리비전 고르기는 남이 방금 바꾼 같은 Case 의 시나리오를 되돌리지 않는다. — `tests/test_home_main_cases_picker.py::test_a_stale_revision_pick_does_not_undo_another_sessions_scenario_choice` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 낡은 화면의 시나리오 고르기는 남이 방금 고른 같은 Case 를 덮지 않고, 진 쪽이 그것을 안다. — `tests/test_home_main_cases_picker.py::test_a_stale_scenario_pick_does_not_replace_another_sessions_choice` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 낡은 화면의 「지정 안 함」 도 고름이다 — 남이 방금 고른 지정을 지우지 않는다. 지금 짝이 본 짝 그대로면 평소처럼 비운다. — `tests/test_home_main_cases_picker.py::test_a_stale_unset_does_not_clear_another_sessions_choice` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 보관·삭제 밖의 길로 남은 사라진 시나리오는 상자가 그릴 수 없다 — 비우고 한 번 알린다. — `tests/test_home_main_cases_picker.py::test_a_vanished_scenario_left_in_the_profile_is_cleared_once_with_a_notice` · 확신 중
+  - 보임 「Case2 에 지정했던 시나리오가 목록에 없어」
+  - 안 보임 「지정했던 시나리오」
+- [ ] 고름이 없어도 같다 — 남의 지정을 처음 보이는 회차 뒤의 옛 값은 아무도 고르지 않은 값이다. — `tests/test_home_main_cases_picker.py::test_an_old_value_sent_back_after_another_sessions_pick_is_not_saved` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 비운 Case 의 시나리오 상자는 「지정 안 함」 이다 — 영문 「Choose an option」 이 아니다. — `tests/test_home_main_cases_picker.py::test_an_unset_case_shows_the_unset_words_not_the_english_placeholder` · 확신 중
+  - 같음 「지정 안 함 · 지정 안 함」 차례
+  - 같음 「증설안」
+  - 같음 「지정 안 함」
+  - 같음 「시나리오를 먼저 고르세요」
+- [ ] 미지정 칩이 적은 Case(`focus_main_case`)는 상자가 **보이는** 첫 회차에 그 칸만 한 번 강조하고 다음 회차에는 걷는다(2026-11-04 사용자 검수 home-u03). 숨은 회차는 꺼내지 않는다 — 탭을 연 회차가 강조한다. 머리 줄은 강조가 없는 회차에도 같은 `st.html` 한 자리다. — `tests/test_home_main_cases_picker.py::test_an_unset_chip_focus_flashes_that_case_once_on_the_visible_tab` · 확신 중
+  - 같음 화면 값 `home_preference_main_case_focus` = `2`
+  - 안 보임 화면 값 `home_preference_main_case_focus`
+- [ ] 다른 Case 를 고른 저장 · 이름 바꾸기는 그 Case 의 짝을 바꾸지 않아 막지 않고, 다른 Case 는 그대로 옮겨 적는다. — `tests/test_home_main_cases_picker.py::test_another_cases_save_and_a_rename_do_not_stop_a_stale_pick` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 공용 지정이라 남이 바꾼 값이 다음 회차 상자에 그대로 보인다(이쪽 세션 값으로 안 되쓴다). — `tests/test_home_main_cases_picker.py::test_another_sessions_choice_shows_on_the_next_run` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 짝은 되돌아올 수 있는 값이다 — 이 세션이 지난번에 저장한 짝과 지금 짝이 같아도 남이 놓은 것일 수 있다. 화면이 그린 짝과 다르면 거절한다(창을 끄고 대조만 본다). — `tests/test_home_main_cases_picker.py::test_another_sessions_same_pair_is_not_taken_for_this_sessions_save` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 브라우저가 되보낸 **라벨 글자**는 id 가 아니다 — 콜백은 쓰지 않고 상자는 프로필 값이다. — `tests/test_home_main_cases_picker.py::test_labels_sent_back_instead_of_ids_are_not_written` · 확신 중
+  - 안 보임 화면 값 `home_preference_main_case_notice`
+- [ ] Case1·Case2 가 같은 짝이어도, Case 가 공식버전과 같은 리비전이어도 저장하고 알리기만 한다. — `tests/test_home_main_cases_picker.py::test_overlaps_are_saved_and_named_under_the_boxes` · 확신 중
+  - 안 보임 「같은」
+  - 같음 「**같은 리비전** · Case1 · Case2」 차례
+  - 같음 「**같은 리비전** · Case1 · 공식버전」 차례
+- [ ] 제 고름은 상자가 옮겨진 것이 아니다 — 시나리오 고름이 리비전 상자까지 옮겨도 잇단 고름은 모두 저장한다(「지정 안 함」 도 같다). — `tests/test_home_main_cases_picker.py::test_own_picks_in_a_row_are_not_held` · 확신 중
+  - 안 보임 화면 값 `home_preference_main_case_notice`
+- [ ] 상자가 옮겨진 Case 만 막는다 — 같은 회차의 다른 Case 고름은 저장한다. — `tests/test_home_main_cases_picker.py::test_the_hold_stays_on_the_case_whose_box_moved` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 비어 있던 Case 를 둘이 함께 고르면 먼저 고른 쪽이 남고 나중 쪽이 안다. — `tests/test_home_main_cases_picker.py::test_two_picks_on_an_empty_case_do_not_overwrite_silently` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] (unset clears both cells of that case only) — `tests/test_home_main_cases_picker.py::test_unset_clears_both_cells_of_that_case_only` · 확신 중
+  - 손으로 봄(위 문장으로)
+
+### tests/test_home_page.py
+
+- [ ] 공정 옵션 정렬이 HOME 의 `BOOTSTRAP_ERRORS` 경계 안에 있어야 한다. — `tests/test_home_page.py::test_a_broken_securement_display_order_shows_an_error_instead_of_a_traceback` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 보임 「중복」
+- [ ] 닫은 팝업의 초안은 대시보드에 새지 않고, 다시 열면 지금 적용된 선택으로 돌아간다(같은 숫자). — `tests/test_home_page.py::test_a_closed_process_filter_draft_neither_leaks_nor_survives_reopening` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 화면 값 `dashboard_bottleneck_process_dialog_draft` = `selection`
+  - 안 보임 「dashboard_bottleneck_process_apply」 — button
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `selection`
+- [ ] DEMO_Final_Test 의 표시명이 다른 공정의 원본 DEMO_Chip_Attach 와 같다(2026-10-10 후속). — `tests/test_home_page.py::test_a_colliding_display_name_saves_the_chosen_process_in_a_preset` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 보임 「DEMO_Chip_Attach」 — options · multiselect · label
+  - 보임 「DEMO_Chip_Attach (DEMO_Final_Test)」 (소스 조각) — options · multiselect · label
+  - 같음 「DEMO_Chip_Attach (DEMO_Final_Test)」 (소스 조각) — value · label · options · type_config · columns · dataframe
+  - 같음 「DEMO_Chip_Attach」 — value · label · options · type_config · columns · dataframe
+  - 같음 「증감 확보율(%)」 — label · columns · dataframe
+- [ ] 리비전을 확인한 뒤 계획을 읽기 전에 다른 세션이 그 시나리오를 지워도 HOME 은 GAP 없이 선다. — `tests/test_home_page.py::test_a_comparison_revision_deleted_after_the_check_draws_without_gap` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 안 보임 error — error
+  - 보임 「production_lob_months」 (소스 조각) — spy_figures · session_state
+- [ ] 세션에 남은 리비전이 남의 것이면 조용히 비교를 끈다. 화면이 멈추면 안 된다. — `tests/test_home_page.py::test_a_comparison_revision_from_another_scenario_is_ignored` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 손으로 봄(위 문장으로)
+- [ ] 비교 후보 목록은 캐시라 새로 만든 시나리오가 늦게 든다 — 그런 세션 값은 DB 로 확인하고 남긴다. — `tests/test_home_page.py::test_a_comparison_scenario_newer_than_the_cached_list_is_kept` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 앞이 같음 「-」
+- [ ] 다른 곳(시나리오 관리)에서 비교 시나리오를 보관·영구 삭제하면 HOME 의 다음 회차가 세션의 비교 짝을 걷고 「GAP」 을 잠근다 — 「HOME 설정」 팝업을 열지 않아도. — `tests/test_home_page.py::test_a_comparison_scenario_removed_elsewhere_leaves_the_session_and_locks_gap` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 손으로 봄(위 문장으로)
+- [ ] GAP 을 켜는 회차는 계획 세부수량 그림을 다시 만들지만 과거 열을 붙인 표 · 공정 선택지 차례 · 표시순서 준비는 기억에서 꺼낸다(정렬 · 합치기 · 준비 0회). 그렇게 그린 그림은 기억을 비우고 새로 만든 그림과 같다. 비교 짝 확인도 기억한 리비전 목록으로 끝나 DB 를 다시 열지 않는다. — `tests/test_home_page.py::test_a_gap_toggle_draws_the_plan_detail_from_the_remembered_merge_like_a_fresh_one` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 보임 「DEMO-PAST-ONLY」
+  - 보임 「25.11」
+- [ ] 팝업으로 한 그룹(FRONT)만 적용해 칠한 단추는 있는데 기준값은 없는 채 다른 그룹(PKG)을 누르면 지금 판정 대상(FRONT 집합)을 기준값으로 기억한다. PKG 를 다시 누르면 그 FRONT 집합으로 돌아가고 기준값은 지워진다 — 그래서 칠해진 FRONT 를 다시 누르면 전체 공정으로 빠져나온다 (기준값이 남으면 FRONT 가 FRONT 를 다시 적용해 갇힌다). — `tests/test_home_page.py::test_a_group_applied_in_the_popup_is_the_base_and_two_second_presses_reach_all` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `[options[0]]`
+  - 같음 「primary · secondary」 차례
+  - 안 보임 화면 값 `home_line_class_base`
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `[options[1]]`
+  - 같음 화면 값 `home_line_class_base` = `[options[0]]`
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `options`
+  - 같음 「secondary · secondary」 차례
+- [ ] 읽어 두고 저장하지 않은 과거 구간이 있으면 사이드바 「HOME 설정」 상자 왼쪽에 주황 띠(key 끝 `_pending`)가, 팝업 안 `Past Data` 탭 이름 옆에 점이 찍힌다. 팝업을 닫아도 남는다(대기는 세션 칸이다). 저장하면 둘 다 사라진다. — `tests/test_home_page.py::test_a_past_data_paste_waiting_to_be_saved_marks_the_settings_box_and_its_tab` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 보임 「sidebar_dialog_box_home_settings」 (소스 조각)
+  - 같음 화면 값 `home_open_dialog` = `settings`
+  - 보임 「sidebar_dialog_box_home_settings_pending」 (소스 조각)
+  - 보임 「저장하지 않은 Past Data」 button `home_settings_open` — help · button
+  - 안 보임 「sidebar_dialog_box_home_settings_pending」 (소스 조각)
+- [ ] 과거 구간 달도 확보율 보정을 받는다 — HOME 은 과거 확보율 행을 합친 **뒤**에 보정을 얹는다. — `tests/test_home_page.py::test_a_past_month_takes_the_securement_adjustment_like_a_calculated_month` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 화면 값 `home_show_execution` = `False`
+  - 같음 「110.0%」
+  - 같음 「90.0%」
+  - 보임 「확보율 보정 -20.0%<br>비고 과거 실적 보정」
+- [ ] 팝업 「선택 공정 적용」 으로 그룹과 다른 판정 대상을 적용하면 칠한 단추가 없는 회차라 기준값을 지운다 — 그 뒤 그룹을 눌렀다 다시 누르면 팝업으로 적용한 판정 대상이지 낡은 기준값이 아니다. — `tests/test_home_page.py::test_a_popup_apply_forgets_the_line_class_base_and_an_empty_overlap_brings_back_all` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 화면 값 `home_line_class_base` = `narrowed`
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `other`
+  - 같음 「secondary · secondary」 차례
+  - 안 보임 화면 값 `home_line_class_base`
+  - 같음 화면 값 `home_line_class_base` = `other`
+  - 같음 「primary · secondary」 차례
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `options`
+- [ ] 프리셋의 공정이 이 화면에 하나도 없으면 격자는 「고르세요」가 아니라 없다고 말한다. — `tests/test_home_page.py::test_a_preset_absent_from_this_screen_says_so_instead_of_asking_to_choose` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「다른 라인 · 0공정」 button `home_key_process_field` — label · button
+  - 같음 「그릴 공정 없음 · 이 화면에 없음: …」 (틀) — radio
+- [ ] 프리셋 이름 「P~1~2 *k*」 의 물결표·별표가 사이드바 `주요공정 히트맵` 칸·팝업 라디오·같은 이름 거부 오류에서 마크다운(지움선·기울임)으로 그려졌다(2026-10-26 E2E — 칸이 `P<del>1</del>2 <em>k</em> · 1공정`). 세 자리 모두 글자 그대로 싣는다. — `tests/test_home_page.py::test_a_preset_name_with_markdown_marks_reads_literally_everywhere` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「… · 1공정」 (틀) button `home_key_process_field` — label · button
+  - 같음 화면 값 `home_open_dialog` = `key_process`
+  - 보임 「같은 이름의 프리셋이 이미 있습니다: …」 (틀) — value · error
+- [ ] (a preset with a duplicate name is refused) — `tests/test_home_page.py::test_a_preset_with_a_duplicate_name_is_refused` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 보임 「같은 이름의 프리셋」 — value · error
+- [ ] 그룹 단추는 이번 선택지(조회기간) 안 그 그룹 공정만 남긴다. 이번 기간에 보이지 않는 공정은 그룹에 들었든 아니든 지금 상태 그대로다 — 켜져 있던 것은 켜진 채(리비전 프리셋에 실린다), 꺼져 있던 그룹 공정은 꺼진 채다(`apply_dialog_selection`). 공용 공정 값에는 이번 선택지 안 것만 간다. 그룹 단추를 누른 뒤 다시 그려진 팝업에도 그룹 줄이 그대로 선다(하네스가 키워드 묶음도 넘긴다). — `tests/test_home_page.py::test_a_process_group_button_leaves_processes_outside_this_period_as_they_were` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `[*options, hidden_on]`
+  - 같음 화면 값 `dashboard_bottleneck_process_dialog_draft` = `[options[1]]`
+  - 같음 「FRONT · PKG」 차례 — label
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `[options[1], hidden_on]`
+- [ ] 경로가 모두 소요기준 BOX 인 공정(계산 밖)은 확보율이 없어 공정 필터 팝업 「확보율 없음」 구역에 서고, 그 단추에 「계산 밖」 이 붙으며 풍선이 그 소요기준 까닭을 말한다(정식판 1.0 마감 2번 C). 목록은 산출 결과 표 제목 줄 표지와 같은 칸(활성 시나리오 내용 토큰 + 계산 조회기간)이고 여는 회차에 HOME 이 넘긴 인자로 그린다. 다른 공정 단추는 그대로다. 공식버전을 새로 발행하므로 모듈 공용 DB 가 아니라 새 DB 다. — `tests/test_home_page.py::test_a_process_with_only_box_routes_says_outside_calculation_in_the_process_filter` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 보임 「.st-key-home_bn_tile_… button::after { content: "계산 밖"; }」 (틀) — body · html
+  - 보임 「소요기준 BOX — 산식이 정해질 때까지 계산 밖입니다(추가 예정).」 — body · html
+- [ ] 걷은 회차에 공용 프로필이 다른 비교 대상을 가리키면 그 회차에 바로 그것으로 선다(새 세션과 같다). — `tests/test_home_page.py::test_a_removed_comparison_gives_way_to_the_shared_profile_in_the_same_run` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 앞이 같음 「-」
+- [ ] 칠한 「라인 그룹」 단추를 다시 누르면 전체가 아니라 처음 그룹을 누르기 직전 판정 대상으로 돌아간다 — 공정 몇을 끈 「n / N 공정」 에서 그룹을 눌렀다 다시 누르면 정확히 그 n 개다(공용 공정 값도 그 n 개). 칠한 채 다른 그룹으로 옮겨도 기준값은 처음 것 그대로라 옮긴 단추를 다시 눌러도 처음 판정 대상이다. 기준값은 다시 누르면 지워지는 이 세션의 칸이다. — `tests/test_home_page.py::test_a_second_press_goes_back_to_the_selection_before_the_first_line_class_press` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `[options[0]]`
+  - 같음 화면 값 `home_line_class_base` = `narrowed`
+  - 같음 「primary · secondary」 차례
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `narrowed`
+  - 같음 「… / … 공정」 (틀) button `dashboard_bottleneck_process_dialog_open` — label · button
+  - 안 보임 화면 값 `home_line_class_base`
+  - 같음 「secondary · secondary」 차례
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `[options[1]]`
+  - 같음 「secondary · primary」 차례
+- [ ] 계산이 멈춘 회차에도 사이드바 `LOB 표시 조건` 카드가 선다(2026-10-22 사용자 결정). — `tests/test_home_page.py::test_a_stopped_home_still_offers_the_edp_toggle_its_error_asks_for` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 보임 「제품타입이 비어」
+  - 보임 「EDP 를 포함해」
+  - 같음 화면 값 `spy_traces` = `[]`
+- [ ] 비교 시나리오 계획에 빈 제품타입이 있어 멈춘 회차에도 카드의 `GAP` 을 끌 수 있다. — `tests/test_home_page.py::test_a_stopped_home_still_offers_the_gap_toggle_when_the_comparison_stops_it` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 보임 「제품타입이 비어」
+- [ ] 선행은 물량을 앞으로 옮긴 것이라 Capa 가 움직이면 안 된다. — `tests/test_home_page.py::test_advance_scales_the_plan_and_rate_but_leaves_capacity_alone` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「lines」
+  - 같음 「dot」
+- [ ] 그룹 대응을 읽지 못하면 그룹 줄이 서지 않을 뿐이다 — 팝업은 멈추지 않고 오류 표지도 없다 (계산 밖 보기 보조, DB 를 못 읽으면 HOME 본문이 먼저 알린다). 사이드바 「라인 그룹」 줄도 같다 — 앱 전체 회차의 읽기가 실패하면 줄째 빠지고 HOME 은 그대로 선다. — `tests/test_home_page.py::test_an_unreadable_process_group_profile_only_leaves_the_group_row_out` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「FRONT」 차례 — label
+  - 안 보임 「라인 그룹」 — value · caption · sidebar
+- [ ] GAP 이 꺼져 있으면 분류 칸과 월 칸의 글자가 같은 눈높이(행 한가운데)에 선다. — `tests/test_home_page.py::test_both_detail_columns_center_when_the_gap_toggle_is_off` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 보임 text — text
+  - 안 보임 「<」 (소스 조각) — text
+- [ ] 리비전이 달라지며 계획이 얼마나 바뀌었는지가 비교의 중요한 쓰임이다. — `tests/test_home_page.py::test_comparison_can_target_another_revision_of_the_same_scenario` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 앞이 같음 「+」
+- [ ] 비교 GAP 은 값 아래에 붙는다. 선행 GAP(위)과 자리를 나눠 함께 켤 수 있어야 한다. — `tests/test_home_page.py::test_comparison_gap_is_written_under_the_value` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 앞이 같음 「+」
+- [ ] 증감 글자는 자리마다 다르면 안 된다. 같은 뜻의 표기가 크기로 갈리면 위계로 읽힌다. — `tests/test_home_page.py::test_every_gap_uses_one_font_size` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 손으로 봄(위 문장으로)
+- [ ] 네 구획의 제목→시트와 구획 사이가 각각 한 값이다 — 위치를 정하는 모든 몫을 모아 셈한다. — `tests/test_home_page.py::test_every_section_title_sits_the_same_gap_above_its_sheet` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 보임 「height: …px;」 (틀) (소스 조각)
+  - 보임 「box-sizing: border-box;」 (소스 조각)
+  - 같음 「padding: …px 0 …px;」 (틀) (소스 조각)
+- [ ] HOME 은 탭 없이 Main 한 화면이다(2026-11-02 사용자 요청 — 전에는 Main·Preference·Past Data 세 탭). 탭 줄이 없어 화면 탭 줄 바로 밑에서 Summary 가 시작하고, 차트는 첫 회차부터 그린다. 공용 설정 팝업 안의 탭 다섯은 팝업을 열었을 때만 선다. — `tests/test_home_page.py::test_home_has_no_tab_bar_and_starts_with_the_dashboard` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 화면 값 `spy_traces` = `[0, 2, 1, 1, 16, 2, 3, 4]`
+  - 같음 「:material/compare_arrows: 비교 · 주요 Case · :material/rule: 판정 기준 · :material/edit_calendar: 선행 · 보정 · :material/summarize: Capa 요약 · 표시 · :material/history: Past Data」 차례 — label · tabs
+  - 수 button = `8` — label · help · button
+  - 보임 「공용 설정」 — label · help · button
+- [ ] 부하량에서 빠진 계획이 있어도 HOME 에는 경고 줄을 띄우지 않는다(2026-10-19 사용자 요청). — `tests/test_home_page.py::test_home_keeps_left_out_demand_warnings_off_the_page` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 손으로 봄(위 문장으로)
+- [ ] "데이터가 없습니다" 만으로는 어디로 옮겨야 하는지 알 수 없다. 있는 범위를 같이 말한다. — `tests/test_home_page.py::test_home_names_the_data_range_when_the_selection_is_outside_it` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 보임 「데이터 범위」
+- [ ] HOME 의 Guide 는 따라하기 가이드 `lob` 를 고르는 차례(사내판 → 예시판 → md)대로 연다. — `tests/test_home_page.py::test_home_offers_the_lob_howto_board_through_its_guide_button` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 손으로 봄(위 문장으로)
+- [ ] (home rebuilds figures when a threshold changes) — `tests/test_home_page.py::test_home_rebuilds_figures_when_a_threshold_changes` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「적중」
+  - 안 보임 error — error
+  - 같음 화면 값 `home_open_dialog` = `settings`
+  - 같음 「유지」
+  - 같음 「생성」
+- [ ] 부하 예외 선언은 리비전 없이 공식버전의 소요대수 · 확보율을 바꾼다(2026-11-22 답 Q3 (가)) — HOME 계산 키는 그 판을 접은 계산 토큰이고 그림 키는 같은 판의 지문을 싣는다. 선언을 저장하면(공용 프로필 비우기 뒤) 다음 회차가 새 판으로 계산하고, 확보율을 칠하는 세 묶음만 다시 그린다(계획 세부수량은 Wafer · Density 만 써 그대로 꺼낸다). 내용 토큰은 그대로라 세션끼리 나누는 칸에 든다. — `tests/test_home_page.py::test_home_rebuilds_figures_when_the_route_exception_declaration_changes` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「적중」
+  - 같음 「」 — session_state
+  - 같음 「생성」
+- [ ] 공식버전이 없는 저장소로 열면 활성 리비전이 없어 RuntimeError 가 난다. — `tests/test_home_page.py::test_home_reports_a_missing_active_revision_instead_of_a_traceback` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「SC-01」 차례 — code · active
+- [ ] (home reuses cached figures on an unchanged rerun) — `tests/test_home_page.py::test_home_reuses_cached_figures_on_an_unchanged_rerun` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「적중」
+  - 보임 「전체 3공정」 — label · button
+- [ ] 시나리오 · 리비전을 불러오면 기준값을 버린다 — 불러온 판정 대상이 마침 어느 한 그룹 공정과 같아 그 단추가 칠해져도, 그 단추를 다시 누르면 앞 시나리오에서 기억한 값이 아니라 전체 공정이다 (이 시나리오에서는 그룹을 누른 적이 없다). — `tests/test_home_page.py::test_loading_a_scenario_forgets_the_line_class_base_even_onto_one_group` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 화면 값 `home_line_class_base` = `narrowed`
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `[options[1]]`
+  - 같음 「secondary · primary」 차례
+  - 안 보임 화면 값 `home_line_class_base`
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `options`
+- [ ] 단추가 넷을 넘으면 한 줄에 셋씩 같은 폭 격자다 — FRONT · PKG · MI / TEST · FDY · 물류. 마지막 줄이 하나 · 둘이어도 같은 폭이다(빈 칸 자리는 격자가 남긴다). 칸이 가장 긴 글보다 좁아지는 사이드바에서는 칸 수를 줄여 가로로 넘치지 않는다(auto-fill · 칸 바닥 폭). 넷 이하면 지금처럼 한 줄(감싸 내림)이다. 단추는 같은 줄 칸 하나 안이고 key 는 그대로다 — 잠긴 단추(이번 선택지에 그 그룹 공정이 없음)도 칸 하나를 차지한다. 실제 폭 · 줄 차례는 사본 앱 Chrome 으로 잰다(AppTest 는 서식 글이 실리는지만 본다). — `tests/test_home_page.py::test_more_than_four_line_class_buttons_stand_three_to_a_row_in_equal_widths` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 보임 「… { flex-wrap: wrap;」 (틀) (소스 조각) — body · html
+  - 보임 「… { display: grid;」 (틀) (소스 조각) — body · html
+  - 보임 「grid-template-columns: repeat(auto-fill, minmax(max(」 (소스 조각) — body · html
+  - 보임 「/ 3 - 0.1px)), 1fr))」 (소스 조각) — body · html
+  - 보임 「… > [data-testid="stElementContainer"] { min-width: 0; }」 (틀) (소스 조각) — body · html
+  - 안 보임 「display: grid」 (소스 조각) — body · html
+- [ ] 칸·막대를 누르면 공정 Capa 상세가 열리는 그림은 `Capa LOB 현황`(생산계획 LOB 의 B/N 막대 · B/N Top 5 막대 — 2026-10-18 사용자 요청)·`주요공정 확보율`·`상세 B/N 공정` 월 그림 셋뿐이다. — `tests/test_home_page.py::test_only_the_three_month_figures_open_the_process_detail_on_a_cell_click` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「points」 — spy_selections · session_state
+- [ ] 붙여넣기 칸은 그 표 상자 안에 펴진다 — Past Data 는 이미 「HOME 설정」 팝업 안이라 팝업을 또 열 수 없다(Streamlit 은 팝업 안 팝업을 막는다). 「닫기」 로 걷고, 팝업은 그대로 열려 있다. — `tests/test_home_page.py::test_past_data_paste_opens_inside_its_table_box_in_the_settings_popup` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「월별 Density · Wafer Total 붙여넣기」 차례 — label · text_area
+  - 같음 화면 값 `home_open_dialog` = `settings`
+- [ ] 기본은 켬이다. 넣어 둔 과거 구간이 조회 범위 안이면 월 축에 그대로 붙는다. — `tests/test_home_page.py::test_past_months_join_the_month_axis_while_the_toggle_is_on` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 화면 값 `home_preference_include_past` = `True`
+  - 보임 「25.11」
+  - 보임 「25.12」
+- [ ] 팝업에서 고르면 곧바로 적용하고 앱을 다시 돌린다 — 다시 도는 회차에는 되풀이하지 않는다. — `tests/test_home_page.py::test_picking_a_preset_in_the_dialog_applies_it_once` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 화면 값 `test_body_runs` = `1`
+  - 같음 화면 값 `test_body_runs` = `3`
+- [ ] (process picker bulk actions restore applied values and apply empty or all) — `tests/test_home_page.py::test_process_picker_bulk_actions_restore_applied_values_and_apply_empty_or_all` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 화면 값 `dashboard_bottleneck_process_dialog_draft` = `options`
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `applied`
+  - 같음 화면 값 `dashboard_bottleneck_process_dialog_draft` = `applied`
+  - 같음 화면 값 `dashboard_bottleneck_process_dialog_draft` = `[]`
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `[]`
+  - 같음 「0 / … 공정」 (틀) button `dashboard_bottleneck_process_dialog_open` — label · button
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `options`
+  - 같음 「전체 …공정」 (틀) button `dashboard_bottleneck_process_dialog_open` — label · button
+- [ ] (process picker buttons show aliases but only apply original keys) — `tests/test_home_page.py::test_process_picker_buttons_show_aliases_but_only_apply_original_keys` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 안 보임 「에서 정합니다」 — value · caption
+  - 안 보임 「체크된 버튼」 — value · markdown
+  - 앞이 같음 「B/N·확보율 판정에 넣을 공정 · 」 — help · markdown · value
+  - 보임 「확보 기준 」 — help · markdown · value
+  - 보임 「원본 공정: …」 (틀) — body · html
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `original_selection`
+  - 같음 화면 값 `dashboard_bottleneck_process_dialog_draft` = `original_selection`
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `expected`
+  - 안 보임 화면 값 `dashboard_bottleneck_process_dialog_draft`
+  - 같음 「… / … 공정」 (틀) button `dashboard_bottleneck_process_dialog_open` — label · button
+- [ ] 공용 표시순서는 확보율 구역 **안에서** 지켜진다. — `tests/test_home_page.py::test_process_picker_preserves_shared_order_within_each_securement_group` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 보임 「**… · 2**」 (틀) — value · markdown
+- [ ] 보던 프리셋의 이름을 「HOME 설정」 팝업 Preference 에서 두 번 바꾸고 팝업을 닫으면 첫 화면부터 새 이름이다. — `tests/test_home_page.py::test_renaming_the_viewed_preset_from_preference_carries_the_view_on_return` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「B3 · 1공정」 button `home_key_process_field` — label · button
+  - 같음 화면 값 `home_key_process_preset` = `B3`
+  - 보임 「title="주요공정 - B3"」 — value · markdown
+- [ ] 이 시나리오·조회기간에 없는 공정도 저장에서 살아남는다(2026-09-29 리뷰에서 재현). — `tests/test_home_page.py::test_saving_a_preset_keeps_processes_this_screen_does_not_have` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 손으로 봄(위 문장으로)
+- [ ] 공정 필터 팝업 — 확보 기준 미달 공정 버튼만 이름 오른쪽에 기간 최저 확보율을 작게 단다(2026-11-09 사용자 검수 U5-1). 값은 요약이 이미 낸 최저 확보율이고 글자는 판정과 같은 사사오입 정수 %(108.5 → 109)다. 버튼 라벨은 공정 표시명 그대로이고 값은 버튼 `::after` 다 — 라벨 끝에 이으면 긴 이름의 말줄임이 값을 먼저 자른다. — `tests/test_home_page.py::test_shortfall_tiles_carry_the_period_minimum_rate_beside_the_name` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「A · D · B · C」 차례 — label · button
+  - 보임 「.st-key-home_bn_tile_0 button::after { content: "97%"; }」 (소스 조각) — body · html
+  - 보임 「.st-key-home_bn_tile_1 button::after { content: "109%"; }」 (소스 조각) — body · html
+  - 안 보임 「home_bn_tile_2 button::after」 — body · html
+  - 안 보임 「home_bn_tile_3 button::after」 — body · html
+  - 보임 「flex: none;」 (소스 조각) — body · html
+- [ ] 비교 시나리오를 바꾸면 리비전 상자도 **그 시나리오의 리비전**을 보여 준다. — `tests/test_home_page.py::test_switching_the_comparison_scenario_shows_its_own_revision` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 손으로 봄(위 문장으로)
+- [ ] 선행 입고 실적은 실적이라 지난 달에 넣는다 — 편집기 칸은 LOB 월 축의 과거 달까지 연다. — `tests/test_home_page.py::test_the_advance_shipment_editor_offers_past_months_too` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「25.11 · 25.12」 차례 — columns · dataframe · value
+- [ ] 「선행 입고」 를 켜면 선행 입고 실적이 Density 칸 오른쪽 끝, 값과 같은 높이에 적힌다. — `tests/test_home_page.py::test_the_advance_shipment_toggle_writes_notes_in_the_density_cells` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 화면 값 `home_show_advance_shipment` = `False`
+  - 같음 「생성」
+  - 같음 「적중」
+- [ ] 상세 B/N 월 Figure 의 hover 는 `staticPlot` 을 빼 둔 것이 유일한 근거다. — `tests/test_home_page.py::test_the_bottleneck_detail_chart_keeps_hover_on` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 안 보임 「staticPlot」 (소스 조각) — bottleneck_detail_months · spy_configs · session_state
+- [ ] `생산계획 LOB`·`B/N Top 5` 도 `Density (억Gb)` 와 같은 구분 칸의 행 이름이다. — `tests/test_home_page.py::test_the_chart_rows_share_the_table_rows_label_color` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 손으로 봄(위 문장으로)
+- [ ] 「HOME 설정」 팝업은 대시보드 위에 뜬다 — 연 회차에도 여덟 Figure 를 같은 차례로 그린다. — `tests/test_home_page.py::test_the_dashboard_stays_drawn_behind_the_settings_popup` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 화면 값 `spy_traces` = `[0, 2, 1, 1, 16, 2, 3, 4]`
+- [ ] HOME 구분 컬럼은 `DASHBOARD_LABEL_COLUMN_WIDTH_PX` 로 못박히고 계획 세부수량 분류 칸 그림은 제 폭을 싣지 않는다. 부품을 가른 제품이 있는 공식버전도 같은 폭이다(그림 보드 4 답 q7-shared-col (나) — `tests/test_plan_detail_figures.py` 가 두 부품 견본으로 본다). — `tests/test_home_page.py::test_the_label_column_keeps_its_pinned_width` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 보임 「flex: 0 0 …px」 (틀) (소스 조각) — body · html
+- [ ] 칠함은 적용된 판정 대상 가운데 이번 선택지 안 공정이 그 그룹 공정과 **같은 집합**일 때다 — 차례는 보지 않고, 이번 기간에 보이지 않는 공정(세션 값에만 남은 것)도 보지 않는다. 그룹 공정에 하나라도 더 켜져 있으면 칠하지 않는다. — `tests/test_home_page.py::test_the_line_class_paints_by_the_applied_set_and_keeps_processes_outside_this_period` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `[options[0], options[2], hidden_on]`
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `[*before, hidden_on]`
+- [ ] 아래 테두리는 그림의 맨 아랫줄에 놓여야 한다. — `tests/test_home_page.py::test_the_lob_panel_border_closes_on_the_bottom_edge` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 손으로 봄(위 문장으로)
+- [ ] HOME 설정 「Capa 요약 · 표시」(2026-11-09 사용자 검수 g18 「중간중간 중복되는 문구(공지)나 여백이 있는데 최적화해」 — 그때 이름 「공지 · 표시」). Capa 요약 버전 줄에 옛 「공지 중 · 내림」 꼬리가 없고 글 칸 이름 「Capa 요약」 은 숨는다 — 상자 제목과 바로 아래 글 칸이 같은 말을 한다. Top5 저장 단추와 하한 · 상한은 한 줄이다(주요공정 프리셋 줄과 같은 꼴). 세 폼의 알림 칸은 칸 하나라 알림이 없으면 빈 칸이고, 폼 안 빈 칸은 줄 사이 간격을 먹지 않는다 (`app_header.EMPTY_FORM_SLOT_SELECTOR`). — `tests/test_home_page.py::test_the_notice_display_tab_repeats_no_words_and_keeps_no_empty_gaps` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 안 보임 「공지 중」 — value · caption
+  - 안 보임 「내림」 — value · caption
+  - 같음 「11월 정기 공지」 — value · text_area
+  - 같음 「Button · Block · TextArea」 차례 — main
+  - 같음 「Block · Block」 차례 — main
+  - 같음 「Button · NumberInput · NumberInput」 차례 — main
+  - 같음 「확보율 구간 저장」 — label · main
+  - 같음 「Block · Block · Multiselect」 차례 — main
+- [ ] Past Data 를 끄고 켜는 두 키(과거 프로필 version 0 · 저장 version)를 둘 다 기억한다 — 오가는 회차가 합치기를 다시 하지 않고, 켠 회차는 과거 달을, 끈 회차는 계산 구간만 그린다. — `tests/test_home_page.py::test_the_past_toggle_round_trip_takes_each_remembered_merge` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 손으로 봄(위 문장으로)
+- [ ] 팝업을 여는 사이 프리셋이 모두 지워졌으면 고를 것이 없다 — 팝업을 닫고 앱 전체를 다시 돌려 칸이 「프리셋 없음」 으로 잠긴다(빈 라디오 팝업을 세우지 않는다). — `tests/test_home_page.py::test_the_preset_dialog_closes_when_every_preset_was_deleted_meanwhile` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 안 보임 radio — radio
+  - 같음 「프리셋 없음」 — label · button
+- [ ] 주요공정 히트맵 팝업은 열 때 공용 프리셋을 다시 읽는다(`dialog_host` 「쓰는 쪽이 지키는 것」 1). — `tests/test_home_page.py::test_the_preset_dialog_lists_presets_saved_after_home_last_ran` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「A 그룹 · 1공정」 button `home_key_process_field` — label · button
+  - 같음 「A 그룹 · B 그룹 새 이름 · C 그룹」 차례 — options · radio
+  - 같음 「2공정 · …」 (틀) — radio
+- [ ] 단위는 사이드바 `LOB 표시 조건` 카드에서 고른다. 기본은 Wafer 다. — `tests/test_home_page.py::test_the_product_share_row_follows_the_unit_picked_in_the_sidebar` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「제품별 비중 단위」 — label · segmented_control
+  - 같음 「Wafer」 — value · segmented_control
+  - 같음 「Wafer · PKG」 차례 — options · segmented_control
+  - 보임 「Wafer 」 — production_lob_months · spy_figures · session_state
+  - 보임 「제품별 비중」 — text · production_lob_labels · spy_figures · session_state
+  - 보임 「>Wafer<」 (소스 조각) — text · production_lob_labels · spy_figures · session_state
+  - 보임 「>PKG<」 (소스 조각) — text · production_lob_labels · spy_figures · session_state
+  - 보임 「PKG 」 — production_lob_months · spy_figures · session_state
+- [ ] 공정 선택지 차례 기억의 키는 (공정 이름들, 표시순서 지문)이다 — 같으면 정렬하지 않고, 지문이 다르면(기억한 키를 다른 지문으로 바꿔 흉내) 다시 정렬해 같은 차례를 낸다. — `tests/test_home_page.py::test_the_remembered_process_order_is_keyed_by_the_names_and_the_order_digest` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 손으로 봄(위 문장으로)
+- [ ] 주요공정 히트맵은 사이드바 `주요공정 히트맵` 줄에서 고른 프리셋의 공정을 그린다. — `tests/test_home_page.py::test_the_sidebar_picks_a_key_process_preset_and_the_heatmap_follows` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「A 그룹 · 1공정」 button `home_key_process_field` — label · button
+  - 같음 화면 값 `home_key_process_preset` = `A 그룹`
+  - 보임 「title="주요공정 - A 그룹"」 — value · markdown
+  - 보임 「DEMO_Chip_Attach」 (소스 조각) — spy_figures · session_state
+  - 같음 「A 그룹 · B 그룹」 차례 — options · radio
+  - 같음 「A 그룹」 — value · radio
+  - 같음 「B 그룹 · 2공정」 button `home_key_process_field` — label · button
+  - 보임 「title="주요공정 - B 그룹"」 — value · markdown
+  - 보임 「DEMO_Final_Test」 (소스 조각) — spy_figures · session_state
+  - 보임 「DEMO_Wafer_Inspect」 (소스 조각) — spy_figures · session_state
+  - 안 보임 「DEMO_Chip_Attach」 (소스 조각) — spy_figures · session_state
+- [ ] 빈 컨테이너는 높이를 주지 않으면 Streamlit 이 아예 그리지 않는다. — `tests/test_home_page.py::test_the_title_spacers_keep_their_pinned_height` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 손으로 봄(위 문장으로)
+- [ ] 왼쪽 라벨 칸과 오른쪽 월 칸은 자식 수·차례가 같아야 행이 맞는다. — `tests/test_home_page.py::test_the_two_columns_keep_paired_children` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「production_lob_labels · plan_detail_title_row · production_detail_labels · key_process_title_row · key_process_heatmap_labels · bottleneck_title_row · bottleneck_detail_labels」 차례
+  - 같음 「production_lob_months · plan_detail_title_spacer · production_detail_months · key_process_title_spacer · key_process_heatmap_months · bottleneck_title_spacer · bottleneck_detail_months」 차례
+- [ ] EDP 포함 여부와 선행 반영 여부는 그림을 바꾼다. 캐시 키에 없으면 옛 그림이 남는다. — `tests/test_home_page.py::test_the_two_display_toggles_are_part_of_the_figure_cache_key` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 「적중」
+  - 같음 「생성」
+- [ ] 선행 B/O 를 적용하지 못한 달은 제목 줄 밑에 상자를 세우지 않고 상태 알림(`HM-04`)으로 낸다 — 달이 바뀔 때만 알림창에 뜨고 Alarm 에 남는다(2026-11-03 결정 보드 D2 (나)). 달이 없어진 회차는 「없음」 표지(해소)다. — `tests/test_home_page.py::test_the_unapplied_month_notice_is_a_state_alert_not_a_box` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 안 보임 warning — warning
+  - 같음 「check」 — level · alert · code
+  - 보임 「26.07」 — short · alert · code
+  - 보임 「적용하지 못한 달」 — full · alert · code
+  - 같음 「DEMO · r1 · 26.01–26.12」 — scope_label · alert · code
+- [ ] 선행·GAP 을 어떻게 켜도 원 데이터의 크기와 자리는 그대로여야 한다. — `tests/test_home_page.py::test_the_value_never_moves_or_shrinks_when_gaps_are_switched_on` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 손으로 봄(위 문장으로)
+- [ ] 팝업을 열고 닫아도 사이드바 `LOB 표시 조건` 카드의 토글 값은 그대로다 — 카드는 HOME 에서 늘 서고(2026-11-02 — 전에는 Main 탭에서만), 팝업 안 위젯과 key 가 겹치지 않는다. — `tests/test_home_page.py::test_the_view_toggles_keep_their_values_across_the_settings_popup` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 화면 값 `home_preference_plan_detail_customer` = `True`
+- [ ] 끄면 과거가 화면에서 빠진다. DB 시나리오의 계산 구간만으로 화면이 구성돼야 한다. — `tests/test_home_page.py::test_turning_the_toggle_off_leaves_only_the_scenario_months` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 보임 「25.11」
+  - 안 보임 「25.11」
+  - 안 보임 「25.12」
+- [ ] 같은 HOME 표의 `Wafer Capa` · 연간 Total · B/N Top 5 · 상세 B/N 의 Wafer Capa 는 `Wafer 계획` 과 같은 HOME 집계 기준(Dummy 계열 뺌) 월 합에서 난다 — 거르지 않은 합이 섞이면 확보율 100% 에서 Wafer Capa 가 Wafer 계획을 넘는다. — `tests/test_home_page.py::test_wafer_capa_year_total_and_bottleneck_wafer_capa_follow_the_home_wafer_plan` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 손으로 봄(위 문장으로)
+- [ ] `EDP 포함` 을 켜면 HOME 표의 `Wafer 계획` 은 `get_home_simulation` 의 셋째 원소(Dummy 계열을 뺀 월 합)다. — `tests/test_home_page.py::test_with_edp_included_the_wafer_plan_reads_the_filtered_monthly_sum` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 같음 화면 값 `home_preference_include_edp` = `True`
+
+### tests/test_home_plan_sync.py
+
+- [ ] 계획을 절반으로 줄이면 HOME 의 월별 숫자도 달라져야 한다. — `tests/test_home_plan_sync.py::test_home_recomputes_when_the_plan_changes` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 토큰이 그대로면 같은 결과를 재사용해야 한다. 캐시가 무의미해지면 안 된다. — `tests/test_home_plan_sync.py::test_home_reuses_results_while_the_plan_is_unchanged` · 확신 중
+  - 같음 화면 값 `spy_cells` = `first`
+
+### tests/test_home_settings_kept_figures.py
+
+- [ ] 비교 시나리오를 팝업 Preference 에서 고르면 열린 동안은 만들지 않고, 닫는 회차가 GAP·덤벨을 그린다. — `tests/test_home_settings_kept_figures.py::test_a_comparison_picked_in_the_popup_is_drawn_when_it_closes` · 확신 중
+  - 보임 「home_plan_comparison_dumbbell」 (소스 조각)
+  - 보임 「home_plan_comparison_dumbbell」 (소스 조각) — spy_figures · session_state
+  - 같음 「시나리오 비교 · 차이 큰 분류」 — label · expander
+- [ ] 팝업이 열린 동안 월 축이 바뀌어도(Past Data 저장으로 과거 달이 붙는 등) 뒤의 그림과 가로 스크롤 시작 칸은 팝업을 열기 전 그림의 축을 함께 쓴다 — 그림만 옛것이고 축이 새것이면 칸이 어긋난다. 닫는 회차에 새 축으로 함께 바뀐다. — `tests/test_home_settings_kept_figures.py::test_a_month_axis_change_under_the_popup_keeps_figures_and_axis_together` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] Top5 저장은 팝업이 열린 동안 그림을 만들지 않고 팝업을 열기 전 그림을 그대로 보낸다. 팝업을 닫는 회차가 새 구간으로 한 번 만든다. — `tests/test_home_settings_kept_figures.py::test_a_save_in_the_popup_builds_nothing_and_closing_draws_it` · 확신 중
+  - 같음 화면 값 `home_open_dialog` = `settings`
+  - 같음 「Figure 캐시: 유지」 차례 — value · caption
+  - 같음 「build_lob_summary_figures」 차례
+- [ ] 팝업이 열린 동안 바뀐 것(다른 세션이 저장한 판정 기준·과거 구간, 이 세션의 미저장 편집)이 팝업을 닫은 회차의 그림에 들어간다. 다시 만드는 묶음은 의존 표와 같다. — `tests/test_home_settings_kept_figures.py::test_profiles_saved_elsewhere_and_unsaved_edits_reach_the_dashboard_on_close` · 확신 중
+  - 보임 「"25.10"」 — production_lob_months
+- [ ] 저장을 세 번 해도 팝업이 열린 동안에는 만들지 않고, 닫을 때 마지막 값으로 한 번 만든다. — `tests/test_home_settings_kept_figures.py::test_several_saves_in_the_popup_build_once_when_it_closes` · 확신 중
+  - 같음 「build_lob_summary_figures」 차례
+- [ ] 입장 화면이 `HOME_LOADING_STAGES` 퍼센트를 읽는다. 팝업이 열린 회차도(그 전 그림을 그대로 쓰는 회차까지) 같은 단계를 지난다. — `tests/test_home_settings_kept_figures.py::test_the_loading_bar_takes_the_same_steps_whether_the_popup_is_open_or_not` · 확신 중
+  - 손으로 봄(위 문장으로)
+
+### tests/test_home_summary_workbook.py
+
+- [ ] 「HOME 설정」 팝업이 열린 회차에는 통을 짓지 않는다 — 본문이 모달 뒤다. 그린 조건으로 기억한 통이 있으면 그것으로 단추 자리를 지키고(팝업 안 저장이 앱 전체 회차를 돌려도 제목 줄이 그대로), 없으면 첫 걸음 단추가 그 자리다. 팝업을 닫는 회차도 짓지 않는다(누를 때 짓는다). — `tests/test_home_summary_workbook.py::test_no_workbook_is_built_while_the_settings_popup_is_open` · 확신 중
+  - 같음 화면 값 `home_summary_sheet_memo` = `memo`
+  - 같음 화면 값 `home_drawn_figure_conditions` = `drawn`
+  - 안 보임 화면 값 `home_summary_sheet_memo`
+  - 같음 「home_summary_xlsx_make」 차례 — button
+- [ ] 평소 HOME 회차는 통을 짓지 않는다 — 제목 줄 끝 칸에 첫 걸음 「요약 엑셀 만들기」 만 선다. 누른 회차에 바로 지어 같은 칸에 「요약 엑셀」(파일 이름은 조회기간 첫 달 · 끝 달, 저장 안 한 고침이면 `_unsaved`)이 서고, 같은 조건의 다음 회차는 다시 짓지 않는다. 조건이 바뀌면 (그림 조건이 그대로인 조건 줄만이어도) 다시 첫 걸음이고, 돌아오면 기억한 통이 다시 선다. — `tests/test_home_summary_workbook.py::test_the_make_button_builds_on_press_and_the_download_takes_its_place` · 확신 중
+  - 같음 「home_summary_xlsx_make」 차례
+  - 같음 「요약 엑셀 만들기」 button `home_summary_xlsx_make` — label · button
+  - 안 보임 화면 값 `workbook_builds`
+  - 안 보임 화면 값 `home_summary_sheet_memo`
+  - 같음 화면 값 `workbook_builds` = `1`
+  - 같음 「home_summary_xlsx」 차례
+  - 같음 「LOB 요약」 — session_state
+  - 안 보임 「시나리오 비교」 — session_state
+  - 같음 「Capa LOB 현황」 — value · session_state
+  - 같음 「시나리오 · 조회기간 · 공정 필터 · 주요공정 프리셋 · 표시 조건 · 제품별 비중 단위 · 판정 기준 · 만든 시각」 차례 — value · session_state
+  - 같음 「주요 Case · 슬롯 밖」 차례 — session_state
+  - 같음 화면 값 `file_name` = `home_summary_file_name(conditions.start_month, conditions.end_month).replace('.xlsx', '_unsaved.xlsx')`
+
+### tests/test_module_runtime.py
+
+- [ ] `asyncio.CancelledError` 는 `Exception` 이 아니다(3.8~). — `tests/test_module_runtime.py::test_a_base_exception_outside_exception_is_a_card_and_the_session_goes_on` · 확신 상 · 파일 단위 규칙 UI-CON-04
+  - 보임 「CancelledError」 (소스 조각)
+  - 같음 화면 값 `complete` = `True`
+  - 앞이 같음 「방금 한 동작에서 오류가 났습니다」
+  - 같음 「callback」 — demo_cancel
+  - 보임 「취소 자리 뒤」
+  - 같음 「guard」 — demo_cancel
+- [ ] (system exit in a page is a card and the session goes on) — `tests/test_module_runtime.py::test_system_exit_in_a_page_is_a_card_and_the_session_goes_on` · 확신 상 · 파일 단위 규칙 UI-CON-04
+  - 보임 「SystemExit」 (소스 조각)
+  - 같음 화면 값 `complete` = `True`
+
+### tests/test_no_revision_pages.py
+
+- [ ] 보관본만 남은 저장소 — 알림은 `SC-01` 의 보관본 갈래 하나(HOME 코드 사건 알림 없음), 사이드바 잠긴 줄은 본문 회색 줄과 같은 글이다. — `tests/test_no_revision_pages.py::test_an_archive_only_store_raises_the_archive_alert_once_and_says_so_in_the_sidebar` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-NTF-02, UI-NTF-08, UI-TXT-04
+  - 같음 「불러올 시나리오 없음 · 보관본만」 button `key` — label · button
+- [ ] 시나리오 관리 「Capa 시나리오」 탭이 내는 `SC-01` 과 멈춘 계산 화면이 내는 `SC-01` 은 같은 줄(범위) · 같은 지문 · 같은 글이다 — 두 화면을 오가도 알림창이 다시 뜨지 않는다. — `tests/test_no_revision_pages.py::test_the_scenario_tab_and_a_stopped_screen_raise_the_same_row` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-NTF-02, UI-NTF-08, UI-TXT-04
+  - 손으로 봄(위 문장으로)
+
+### tests/test_page_tabs.py
+
+- [ ] VOC 「적어 둔 답변」 은 세션 칸이라 화면을 옮겨도 남지만 새로고침 · 테마 전환에는 사라진다 — 「잃을 것」 이다(아침 보드 X1). 어느 화면에서나 VOC 탭에 점, 머리 변경 칩 「저장 안 함」 에 한 줄이 선다. 떠나도 남으므로 떠나기 확인 글에는 들지 않는다. 닫으면 둘 다 걷힌다. — `tests/test_page_tabs.py::test_a_kept_voc_reply_marks_the_voc_tab_and_the_change_chip_from_any_page` · 확신 상 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 화면 값 `test_marks` = `{_VOC_PAGE: '적어 둔 답변 2건'}`
+  - 같음 화면 값 `test_leave` = ``
+  - 같음 화면 값 `test_marks` = `{}`
+  - 같음 화면 값 `test_changes` = `[]`
+- [ ] 편집표 편집은 위젯 상태라 화면을 떠나면 사라진다 — 지금 탭에만 찍고 떠날 때 묻는다. — `tests/test_page_tabs.py::test_editor_edits_mark_only_the_current_tab_and_ask_before_leaving` · 확신 상 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 「HOME · 시험 표」 — leave
+  - 같음 「」 — leave
+
+### tests/test_past_data.py
+
+- [ ] 저장이 오류로 끝난 회차는 적은 메모와 읽어 둔 표를 지우지 않는다 — 다시 누르면 그대로 실린다. — `tests/test_past_data.py::test_a_failed_past_save_keeps_the_typed_note_and_the_draft` · 확신 중
+  - 보임 「디스크에 쓸 수 없습니다」 — value · error
+  - 같음 「실패할 메모」 — value
+- [ ] 못 읽는 붙여넣기는 붙여넣기 칸에 행 예시와 함께 오류로 남고 대기에 들어가지 않는다. — `tests/test_past_data.py::test_a_paste_the_dialog_cannot_read_queues_nothing_so_save_cannot_wipe_the_table` · 확신 중
+  - 안 보임 「확보율」 — session_state
+- [ ] 저장에 성공하면 변경 메모 칸이 빈다 — 다시 적지 않은 메모가 다음 붙여넣기 저장의 기록에 실렸다(2026-11-08 점검 u3-02). 메모 없는 저장의 기록은 기본 출처다. — `tests/test_past_data.py::test_a_saved_past_note_is_not_carried_into_the_next_save` · 확신 중
+  - 같음 「」 — value
+- [ ] 칸을 펴면 되돌릴 수 없는 덮어쓰기와 그 표의 규칙은 알림창이 말하고(칸 안 글 · 풍선 없음), 양식 내려받기는 칸의 작업 줄에 선다. 칸을 걷으면 양식도 걷힌다(2026-11-05 검수 static-37). — `tests/test_past_data.py::test_the_paste_box_says_its_rules_by_alert_and_stands_the_template_in_its_action_row` · 확신 중
+  - 같음 「PA-01」 — code
+  - 보임 「통째로 바뀝니다」 — value
+  - 보임 「B/N 순위」 — value
+  - 같음 「CSV 양식 다운로드」 차례 — label
+  - 같음 「home_past_download_확보율」 차례
+
+### tests/test_plotly_fast_path.py
+
+- [ ] HOME 네 묶음(LOB·계획 세부수량·주요공정·상세 B/N)과 덤벨을 두 경로로 그려 JSON 을 견준다. — `tests/test_plotly_fast_path.py::test_home_figures_match_the_validated_path` · 확신 중
+  - 손으로 봄(위 문장으로)
+
+### tests/test_process_detail_state.py
+
+- [ ] 상한(10개)에서 거절된 HOME 칸 누름은 아무것도 남기지 않는다. 그림 선택은 값이 남는 위젯이고 브라우저는 거절된 뒤에도 그 선택을 들고 있다가 다음 조작마다 되보낸다. 상한을 본문에서 거르면 그 `st.rerun()` 이 그림을 그리기 전에 끊어 서버가 선택 값을 걷고, 탭 하나를 닫은 다음 회차에 되보낸 선택이 「바뀐 값」으로 다시 들어와 거절했던 칸으로 공정 Capa 상세가 열렸다(E2E 결함). — `tests/test_process_detail_state.py::test_a_home_cell_refused_at_the_tab_limit_does_not_come_back_on_a_later_run` · 확신 상
+  - 안 보임 화면 값 `process_detail_queued`
+  - 안 보임 화면 값 `process_detail_request`
+  - 보임 「「공정 Capa 상세」」 — session_state
+  - 같음 화면 값 `test_home_pick` = `26.03`
+
+### tests/test_process_field.py
+
+- [ ] 표시명이 그 화면 다른 공정의 원본과 같으면(Shipping Inspection → 「AVI」, AVI 는 따로 있는 공정) 칩 · 판 · 탭 풍선도 값 칸처럼 「AVI (Shipping Inspection)」 으로 가른다 — 맨 「AVI」 는 다른 공정으로 읽힌다(검토 지적). Space 에서 고른 값(보낸 글자 없음)도 같다. 그 화면을 처음 그린 회차는 페이지보다 먼저 만든 칩이 선택지를 모르므로 회차 표지의 `labels` 가 그 글자를 실어 알림 칸 JS 가 바로잡고, 다음 회차부터는 칩도 그 글자다. 따라가지 않는 화면(HOME)은 공용 값과 그린 화면 선택지를 합친 목록으로 가른다 — 산출 결과를 그린 뒤라 같은 글자다. — `tests/test_process_field.py::test_a_display_name_clashing_with_another_process_reads_like_the_field` · 확신 중 · 파일 단위 규칙 UI-LAY-02
+  - 같음 「AVI \(Shipping Inspection\)」 (소스 조각) — label
+  - 같음 「공정 AVI (Shipping Inspection) — Space 에서」 — title · tab
+  - 같음 화면 값 `labels` = `['AVI (Shipping Inspection)']`
+- [ ] 표시명 화면에서 고른 뒤 같은 세션에 표시명이 바뀌면(Admin Proc Rename) 그 화면의 머리 칩 · 판 · 탭 풍선도 값 칸처럼 새 이름이다 — 보낸 글자(옛 표시명)가 남아 한 화면에 두 이름이 서지 않는다(2차 보드 Q2-18 · 검토 지적). — `tests/test_process_field.py::test_a_drawn_display_screen_reads_the_renamed_display_name_not_the_old_sent_one` · 확신 중 · 파일 단위 규칙 UI-LAY-02
+  - 같음 「새 WF 이름 외 1개」 — label
+  - 같음 「공정 새 WF 이름 · Mold — 산출 결과 에서」 — title · tab
+- [ ] 사내는 설비 쪽 공정 이름이 달라 자주 뜬다 — 값은 지우지 않고 전체를 보인다. 이름 줄에는 배지를 달지 않고(P1-6) 표지가 없는 공정을 실어 머리 칩 「1개 이 화면 없음」 · 탭 표지 주황이 말한다. — `tests/test_process_field.py::test_a_process_this_screen_lacks_shows_everything_and_the_mark_names_it` · 확신 중 · 파일 단위 규칙 UI-LAY-02
+  - 같음 화면 값 `test_chosen` = `['Mold']`
+  - 같음 「공정 · HOME 에서」 차례
+  - 같음 화면 값 `test_chosen` = `[]`
+  - 같음 「전체 3공정」 — label
+  - 같음 「공정」 차례
+  - 같음 「공정 1개 — HOME 에서
+HB 접합 은 이 화면에 없음」 (소스 조각) — title · tab
+  - 같음 「HB 접합」 차례
+- [ ] (a shared value from another screen narrows marks and names its origin) — `tests/test_process_field.py::test_a_shared_value_from_another_screen_narrows_marks_and_names_its_origin` · 확신 중 · 파일 단위 규칙 UI-LAY-02
+  - 같음 화면 값 `test_chosen` = `['Mold', 'Underfill']`
+  - 같음 「몰드 외 1개」 — label
+  - 같음 「몰드 · Underfill」 — help
+  - 같음 「공정 · HOME 에서」 차례
+- [ ] 2026-11-09 보드 C2 (가) — 공정 하나만 보는 화면도 사이드바 공정 칸에서 사용자가 직접 고른 공정은 공용 값을 그 하나로 바꾼다(출처 = 그 화면). 그 화면은 같은 공정을 다시 「따라 열지」 않고 값 칸이 강조된다(출처 글은 자기 화면이라 없다). — `tests/test_process_field.py::test_a_single_screen_sends_the_process_picked_in_its_field` · 확신 중 · 파일 단위 규칙 UI-LAY-02
+  - 같음 「WF」 차례 — selected · calls
+  - 같음 화면 값 `test_detail_process` = `Underfill`
+  - 같음 「Underfill」 차례
+  - 같음 화면 값 `shared_process_origin` = `공정 Capa 상세`
+  - 같음 화면 값 `shared_process_followed` = `{'공정 Capa 상세': 'Underfill'}`
+  - 같음 화면 값 `shared_process_seen` = `{'공정 Capa 상세': app.session_state[shared_process._VERSION_KEY]}`
+  - 같음 「공정」 차례
+- [ ] (a value chosen on this screen carries no origin) — `tests/test_process_field.py::test_a_value_chosen_on_this_screen_carries_no_origin` · 확신 중 · 파일 단위 규칙 UI-LAY-02
+  - 같음 「공정」 차례
+- [ ] 그 화면 선택지에 없는 값(「n개 이 화면 없음」)은 프로필의 표시명이다 — 선택지로 가른 글자 함수는 선택지 밖 값에 보이지 않는 U+2060 을 붙이므로 그 함수로 적지 않는다. — `tests/test_process_field.py::test_a_value_this_screen_lacks_reads_the_display_name_without_a_hidden_mark` · 확신 중 · 파일 단위 규칙 UI-LAY-02
+  - 같음 「WF 입고검사 · 피엠씨」 차례 — labels · chip · session_state
+  - 같음 「공정 WF 입고검사 — HOME 에서
+피엠씨 는 이 화면에 없음」 (소스 조각) — title · tab
+  - 안 보임 「⁠」 — chip · session_state
+- [ ] (applying on a screen keeps values it lacks and closes) — `tests/test_process_field.py::test_applying_on_a_screen_keeps_values_it_lacks_and_closes` · 확신 중 · 파일 단위 규칙 UI-LAY-02
+  - 같음 「Mold」 차례 — selected · calls
+  - 같음 「WF · Underfill · HB 접합」 차례
+  - 같음 화면 값 `shared_process_origin` = `가용설비`
+- [ ] (the all button clears every value) — `tests/test_process_field.py::test_the_all_button_clears_every_value` · 확신 중 · 파일 단위 규칙 UI-LAY-02
+  - 손으로 봄(위 문장으로)
+- [ ] 표지 · 머리 칩 data 는 값이 그대로면 회차마다 같다(시각 · 카운터 없음) — JS 가 다시 불리지 않는다. — `tests/test_process_field.py::test_the_mark_is_the_same_while_the_value_stays` · 확신 중 · 파일 단위 규칙 UI-LAY-02
+  - 손으로 봄(위 문장으로)
+- [ ] Space 에서 고른 값(표시명 없음)이 걸린 표시명 화면의 회차 표지 탭 풍선도 그 화면 표시명이다 — 값 칸 글자와 같다(2차 보드 Q2-18). — `tests/test_process_field.py::test_the_marks_tab_title_on_a_display_screen_reads_its_display_names` · 확신 중 · 파일 단위 규칙 UI-LAY-02
+  - 같음 「WF 입고검사 외 1개」 — label
+  - 같음 「공정 WF 입고검사 · Mold — Space 에서」 — title · tab
+- [ ] 값 칸을 그린 회차의 탭 표지(`tab` — 회차 끝에 지금 탭 풍선을 바로잡는다)도 그 화면 글자다 (2차 보드 Q2-17) — 다른 화면이 보낸 표시명이 있어도 Space 는 원본으로 적는다. — `tests/test_process_field.py::test_the_marks_tab_title_reads_this_screens_letters` · 확신 중 · 파일 단위 규칙 UI-LAY-02
+  - 같음 「Mold」 — label
+  - 같음 「공정 Mold — 산출 결과 에서
+HB 접합 은 이 화면에 없음」 (소스 조각) — title · tab
+
+### tests/test_process_filter_activation.py
+
+- [ ] (applying a preset forgets the previous options) — `tests/test_process_filter_activation.py::test_applying_a_preset_forgets_the_previous_options` · 확신 중
+  - 같음 화면 값 `applied` = `True`
+  - 안 보임 화면 값 `dashboard_bottleneck_process_seen`
+  - 같음 화면 값 `dashboard_bottleneck_process_selection` = `['A']`
+- [ ] 이번 조회기간에 보이지 않는 포함 공정은 HOME 이 지우지 않는다 — 저장하면 프리셋에 실린다. — `tests/test_process_filter_activation.py::test_home_keeps_a_selected_process_it_cannot_show` · 확신 중
+  - 같음 「숨은공정」 — session_state
+  - 보임 「2 / 3 공정」 — label · button
+- [ ] (loading a revision keeps its excluded process off) — `tests/test_process_filter_activation.py::test_loading_a_revision_keeps_its_excluded_process_off` · 확신 중
+  - 손으로 봄(위 문장으로)
+
+### tests/test_reference_grid_page.py
+
+- [ ] 큰 표 안전 상한(칸 수 · 껍데기 바이트)을 넘으면 공용 공정 · 표 조건으로 고른 줄이나 앞 줄만 싣고 작업 줄 아래 표지 한 줄(풍선 — 고르는 법 · 적용 범위)로 알린다(파란 상자 아님). 일수는 거를 칸이 공정뿐이라 「표 조건」 카드가 없다 — 표지 · 풍선도 그 카드를 가리키지 않고 다른 화면과 같이 쓰는 공정 칸으로 골랐다고 말한다. 초안은 업무 키라 실은 줄이 바뀌어도 제 줄에 남고, 적용은 언제나 전체 양식에 덮는다. 고칠 칸 알림도 지금 싣지 않은 줄의 오류까지 센다. — `tests/test_reference_grid_page.py::test_a_big_table_loads_only_the_filtered_or_first_rows_and_applies_the_whole` · 확신 중 · 파일 단위 규칙 UI-DAT-11
+  - 같음 「Process-A」 차례
+  - 안 보임 「줄만」 — value
+  - 같음 「Process-B」 차례
+  - 안 보임 multiselect — multiselect · sidebar
+- [ ] (a capped table counts the errors of rows it does not load) — `tests/test_reference_grid_page.py::test_a_capped_table_counts_the_errors_of_rows_it_does_not_load` · 확신 중 · 파일 단위 규칙 UI-DAT-11
+  - 손으로 봄(위 문장으로)
+- [ ] 큰 표 표지는 줄을 실제로 좁힌 거름 자리(조회 조건의 공용 「공정」 칸 · 「표 조건」 카드)를 이름으로 단다. 공정 밖 거를 칸이 있는 표의 풍선은 두 자리를 다 적고, 공정 칸은 다른 화면과 같이 쓴다고 말한다. — `tests/test_reference_grid_page.py::test_a_capped_table_names_the_filters_that_chose_its_rows` · 확신 중 · 파일 단위 규칙 UI-DAT-11
+  - 같음 「:material/filter_alt: 큰 표 · 앞 …줄만 실음(전체 4줄 · 4칸)」 (틀) — value
+  - 같음 「:material/filter_alt: 큰 표 · …으로 고른 …줄만 실음(전체 4줄 · 4칸)」 (틀) — value
+  - 같음 「칸이 아주 많은 표는 사이드바 「공정」 · 「표 조건」 으로 고른 줄만, 고르지 않았으면 앞 줄만 싣습니다. 「공정」 은 다른 화면과 같이 쓰는 칸입니다. 「변경사항 적용」 은 싣지 않은 줄까지 표 전체에 덮습니다.」 — help
+- [ ] 다른 화면에서 고른 공정으로 저절로 좁혀진 표도 여러 줄 붙여넣기를 막는다 — 시제품 (2026-11-07)에서 좁혀진 표에 다섯 줄을 붙이자 보이는 줄에 차례로 들어가 다른 공정 값이 바뀌었다. 그리드는 feed `filters` 로 「좁힌 표」 를 가르므로(`eg_select.selNarrowed`) 공용 공정도 그 거름에 실려야 한다. 한 줄은 그대로 붙고, 공정 거름이 풀리면 여러 줄을 받는다(사용자 답 c2 — 지금대로). — `tests/test_reference_grid_page.py::test_a_table_narrowed_by_the_shared_process_takes_one_row_of_paste_only` · 확신 중 · 파일 단위 규칙 UI-DAT-11
+  - 보임 「Excel 붙여넣기」 — texts
+- [ ] 초안이 있어도 거름을 잠그지 않는다 — 공용 공정 값 칸도 표 조건 칸도 열려 있고, 풀어도 초안은 그대로다(업무 키). — `tests/test_reference_grid_page.py::test_the_filter_is_not_locked_while_a_grid_draft_is_pending` · 확신 중 · 파일 단위 규칙 UI-DAT-11
+  - 안 보임 「적용하지 않은 편집이 있어 필터를 잠갔습니다. 적용하거나 「편집 취소」를 누른 뒤 바꾸세요.」 — value · caption · sidebar
+- [ ] 초안 키는 업무 키다 — 분류 칸이 여럿인 표(효율)도 공정 자리만 떼어 센다. 칸 오류(읽을 수 없는 글)도 적용하지 않은 편집이라 센다. — `tests/test_reference_grid_page.py::test_the_outside_mark_reads_the_process_out_of_a_multi_column_key` · 확신 중 · 파일 단위 규칙 UI-DAT-11
+  - 손으로 봄(위 문장으로)
+
+### tests/test_scenario_month_bounds.py
+
+- [ ] (shifted months remain selectable after narrowing and page roundtrip) — `tests/test_scenario_month_bounds.py::test_shifted_months_remain_selectable_after_narrowing_and_page_roundtrip` · 확신 상
+  - 같음 화면 값 `production_month_range_v2` = `('2031-01', '2031-12')`
+  - 같음 화면 값 `production_month_range_v2` = `('2027-01', '2027-12')`
+
+### tests/test_space_fader_page.py
+
+- [ ] FAB 전체에는 페이더가 없고 도구 줄에 기준일·「오늘로」·미확인 대수가 선다. 미확인은 오늘 기준 설비 수(EQ-01·EQ-02)다. 「오늘로」는 같은 `asOf` 길로 세션 기준일을 오늘로 돌린다. — `tests/test_space_fader_page.py::test_the_fab_toolbar_gets_the_as_of_date_and_the_unconfirmed_count` · 확신 중
+  - 앞이 같음 「배치 」 — summary
+  - 보임 「on_asOf_change」 (소스 조각) — callbacks
+  - 같음 화면 값 `space_status_as_of` = `today`
+
+### tests/test_space_floor_state_page.py
+
+- [ ] 칸을 고친 직후 바로 떠나 본문이 편집표까지 가지 않은 회차에도(화면 탭 · 사이드바 링크) 그 칸은 편집표 `on_change` 가 초안에 접어 남는다. — `tests/test_space_floor_state_page.py::test_a_cell_edited_right_before_leaving_is_kept_by_the_editor_callback` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{**_C5_UNUSED, 'C2 2F': 'UNUSED'}`
+  - 보임 「바뀐 층 7개」 — value · caption
+- [ ] 편집만 켜고 떠난 사이 남이 저장했으면 버릴 것이 없어 알리지 않고 최신 저장본으로 다시 선다. — `tests/test_space_floor_state_page.py::test_a_draft_without_changes_comes_back_quietly_over_another_save` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C4 6F': 'NOT_LINE'}`
+- [ ] 층 사용 편집 초안은 위젯 밖 세션 칸이라 화면 탭 · 사이드바 링크 · 뒤로가기 어느 길로 떠났다 와도 `사용 편집` 이 켜진 채 그대로 선다(2026-11-19 보드 m19-e2e-space-leave (나) — E2E E2-1 · E2-2 는 토글 위젯 상태가 걷혀 초안이 말없이 버려졌다). 떠나 있는 동안에도 Space 탭 점 · 머리 「변경」 칩(「저장 안 함」 묶음 — 그 화면으로)이 서고, 탭 줄 떠나기 확인은 묻지 않는다. — `tests/test_space_floor_state_page.py::test_a_floor_draft_survives_leaving_and_coming_back_with_the_switch_still_on` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `_C5_UNUSED`
+  - 같음 화면 값 `leave_before_page` = ``
+  - 안 보임 화면 값 `space_floor_state_edit`
+  - 같음 화면 값 `count_before_page` = `6`
+  - 같음 화면 값 `marks_before_page` = `{'app_pages/space_status.py': '저장하지 않은 층 사용 편집'}`
+  - 보임 「바뀐 층 6개」 — value · caption
+- [ ] 늦게 온 메시지가 옛 동 머리 값(그린 값 그대로)과 그 동의 칸 편집을 함께 실어 와도 동 머리 콜백은 그 값을 받지 않는다 — 받으면 같은 메시지의 칸 편집을 옛 머리 값이 덮는다. — `tests/test_space_floor_state_page.py::test_a_late_building_head_message_does_not_overwrite_a_cell_edit` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{label: reason for (label, reason) in _C5_UNUSED.items() if label != 'C5 1F'}`
+  - 보임 「바뀐 층 5개」 — value · caption
+- [ ] 그린 값과 다른 동 머리 누름은 그대로 그 동 6개 층을 한꺼번에 바꾼다. — `tests/test_space_floor_state_page.py::test_a_real_building_head_press_still_turns_the_six_floors` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{}`
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{f'C4 {floor}': 'NOT_LINE' for floor in ('1F', '2F', '3F', '4F', '5F', '6F')}`
+- [ ] 층 사용을 고칠 수 없는 화면 등급이 되면(관리자 아래 · 「이 등급으로 보기」) 떠나 있는 동안 점 · 칩을 세지 않고, Space 에 오면 편집을 끄고 초안을 버린 뒤 버린 층 수를 알린다(가정 설비 시나리오 · 샘플 화면도 같은 거름 — `editable`). — `tests/test_space_floor_state_page.py::test_losing_the_right_to_edit_drops_the_draft_and_says_how_many_floors` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `count_before_page` = `0`
+  - 같음 화면 값 `marks_before_page` = `{}`
+  - 안 보임 화면 값 `space_floor_state_editing_v1`
+  - 안 보임 화면 값 `space_floor_state_draft_v1`
+  - 안 보임 화면 값 `space_floor_state_base_v1`
+- [ ] 편집표 `on_change` 는 초안만 적고 새 위젯 세우기(단추 세대 올림)는 본문에 둔다 — 새로 세울 칸 편집(사용 층에 코드 글자를 적음)과 같은 회차에 온 「저장」 누름이 콜백 차례에 따라 옛 세대로 버려지지 않게. 본문이 돌지 않는 회차(떠난 회차)에도 초안은 접힌다. — `tests/test_space_floor_state_page.py::test_the_editor_callback_folds_without_raising_the_button_generation` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{**_C5_UNUSED, 'C2 2F': 'UNUSED'}`
+  - 같음 화면 값 `space_floor_state_gen_v1` = `generation`
+  - 보임 「바뀐 층 7개」 — value · caption
+- [ ] 머리 글(Space 탭 점 풍선 · 변경 칩 「층 사용 편집 저장 안 함」)은 층 수를 싣지 않는다 — 첫 층을 끈 회차에 서고, 둘째 층 · 하나를 되돌린 회차에는 그대로이며, 마지막 층을 되돌린 회차에 걷힌다(2026-11-20 사용자 결정). 어느 편집도 앱 전체를 한 번 더 돌리지 않는다. 바뀐 층 수는 저장 줄 「바뀐 층 n개」 가 말한다. — `tests/test_space_floor_state_page.py::test_the_floor_head_changes_only_on_the_first_change_and_the_last_revert` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 보임 「바뀐 층 2개」 — value · caption
+  - 보임 「바뀐 층 0개」 — value · caption
+- [ ] 페이지보다 먼저 서는 머리 점 · 칩의 층 수도 그 회차 콜백이 접은 값을 다시 접지 않는다 — 저장된 사유와 같은 글을 친 채 켠 층은 바뀐 층이다. — `tests/test_space_floor_state_page.py::test_the_head_count_sees_the_folded_edit_on_the_callback_run` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `_C5_UNUSED`
+  - 같음 화면 값 `count_before_page` = `7`
+- [ ] 떠나도 남는 초안이 되었어도 같은 화면 안에서 다른 층을 여는 것은 그대로 먼저 묻는다(보드 m19-guard-floor 「좋음」) — 다녀온 뒤에도 묻지 않은 블록 누름은 열지 않고, 「확인」 받은 누름만 버리고 연다. — `tests/test_space_floor_state_page.py::test_the_in_screen_floor_open_still_asks_and_drops_only_on_yes` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `_C5_UNUSED`
+  - 안 보임 화면 값 `space_status_selected_floor`
+  - 같음 화면 값 `space_status_selected_floor` = `1F`
+  - 안 보임 화면 값 `space_floor_state_editing_v1`
+  - 안 보임 화면 값 `space_floor_state_draft_v1`
+- [ ] 끈 토글(값 꺼짐)은 그대로 편집을 끄고 초안을 버린다. — `tests/test_space_floor_state_page.py::test_the_switch_callback_with_a_real_off_still_drops_the_draft` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 안 보임 화면 값 `space_floor_state_editing_v1`
+  - 안 보임 화면 값 `space_floor_state_draft_v1`
+- [ ] 토글 콜백이 켜짐(이미 편집 중)이나 빈 값으로 다시 불려도 편집은 켜진 채 초안이 그대로다 — 켜기는 편집 중이 아닐 때만, 끄기는 값이 꺼짐일 때만 움직인다. — `tests/test_space_floor_state_page.py::test_the_switch_callback_without_a_real_change_keeps_the_draft` · 확신 중 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_editing_v1` = `True`
+  - 같음 화면 값 `space_floor_state_draft_v1` = `_C5_UNUSED`
+  - 같음 화면 값 `space_floor_state_gen_v1` = `generation`
+  - 보임 「바뀐 층 6개」 — value · caption
+
+### tests/test_space_layout_compare.py
+
+- [ ] FAB 「공식과 다름」 칸·블록 풍선도 층 상세 견주기처럼 그리는 호기(공정소분류 필터를 지난 것)만 센다 — 필터 밖 호기가 같은 표의 배치대수와 어긋나게 「다름」 으로 셈되던 결함(S4 리뷰). — `tests/test_space_layout_compare.py::test_the_fab_difference_column_follows_the_process_filter` · 확신 중
+  - 안 보임 「layout」 (소스 조각) — scope
+
+### tests/test_space_layout_editor_page.py
+
+- [ ] 원래 빈 층은 필터를 걸어도 「필터로 0대」 라 하지 않는다 — 필터 때문이 아니다. — `tests/test_space_layout_editor_page.py::test_a_floor_with_nothing_on_it_is_not_blamed_on_the_filter` · 확신 중
+  - 앞이 같음 「공정 필터 1개 · 배치 」 — summary
+
+### tests/test_space_shortening_layer_page.py
+
+- [ ] T-P9 덧붙임 — 링크 공정이 Space 공정소분류 필터(공용 공정 칸 — 2026-11-08 사용자 답 P1)에 걸러졌으면 도착한 회차에 사건 알림 `EQ-24` 가 한 번 뜬다(공정 값은 건드리지 않는다). 도면 위 표지 줄 「필터 밖 「공정」」 은 두지 않는다(2026-11-09 사용자 보드 T10). 알림은 도착한 링크에 대한 것이라 같은 회차를 다시 돌거나 값 · 층을 바꿔도 다시 뜨지 않는다(리뷰). — `tests/test_space_shortening_layer_page.py::test_the_arrival_filter_is_one_alert_not_a_line_over_the_drawing` · 확신 중
+  - 같음 「Mold」 차례
+  - 안 보임 「필터 밖 「」
+  - 같음 「EQ-24」 — code
+  - 같음 「info」 — level
+  - 보임 「Final Test」 — short
+  - 보임 「공정」 — full
+  - 같음 「필터 밖 「Final Test」 — 사이드바 「공정」 칸에 없음」 — short
+  - 보임 「비우거나 더하면」 — full
+
+### tests/test_space_sidebar_box.py
+
+- [ ] 공정소분류는 조회 조건 패널의 공용 공정 칸이다(2026-11-08 사용자 답 P1) — 카드 안 칩 칸이 없고, 다른 화면(HOME)에서 고른 공정을 따라가 이름 줄에 「HOME 에서」 가 선다. 글자는 원본 공정소분류다(2026-10-24 D10 · D11). 본문 위 칩은 없다(2026-11-09 보드 C1 (라) — 머리 띠 칩 · 탭 표지). 이 화면에 없는 공정이면 전체를 보이고 값은 지우지 않는다 — 이름 줄 배지 없이 값 칸 표지가 그 공정을 실어 머리 칩이 「1개 이 화면 없음」 으로 말한다(P1-6). — `tests/test_space_sidebar_box.py::test_the_process_field_follows_the_shared_value_and_marks_a_missing_name` · 확신 중
+  - 안 보임 「space_status_process_filter」 — multiselect · sidebar
+  - 같음 「전체 …공정」 (틀) — label · button · sidebar
+  - 보임 「HOME 에서」 — sidebar
+  - 같음 「전체 …공정」 (틀) button `sidebar_process_field` — label · button · sidebar
+
+### tests/test_space_unit_sheet.py
+
+- [ ] 배치 편집 — 편집기 호기(층 미정 미배치 포함)는 편집기 자리(배치·미배치), 편집기 밖의 이 층 행은 레이아웃표시로. 공정 필터와 상관없이 이 층 전부다. — `tests/test_space_unit_sheet.py::test_the_editor_sends_the_draft_floor_and_the_tray_units` · 확신 중
+  - 안 보임 「HIDE-1」 — id · items
+  - 안 보임 「pickToServer」 (소스 조각)
+- [ ] (the floor view sends this floors rows with their place) — `tests/test_space_unit_sheet.py::test_the_floor_view_sends_this_floors_rows_with_their_place` · 확신 중
+  - 같음 「space_C1_1F.csv」 — file · csv · sheet
+  - 같음 「EQ-01 · EQ-02 · MOD-1A · MOD-1B」 차례 — text · csv · sheet
+  - 수 text = `3` — text · csv · sheet
+
+### tests/test_write_guard_cas.py
+
+- [ ] Cut-off 는 「지문 없는 옛 세션(초안만 있음)은 지금 저장본을 출발점」 으로 일부러 정했다 — 본 값이 없다고 저장을 거부하지 않는다(다른 자리는 「다시 불러와」). 출발점은 초안을 세우는 자리가 `write_guard.remember_seen` 으로 적는다. — `tests/test_write_guard_cas.py::test_a_cutoff_draft_without_a_base_starts_from_the_stored_table` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 보임 「저장했습니다」
+- [ ] 공식과 같아진 차이만 남은 최신 rN 의 「공식으로 지정」 은 정리 리비전 rN+1 을 발행하고 리비전 상자·세션을 그리로 옮긴다. 더블클릭의 첫 회차가 발행 직후(옮기기 전 첫 세션 칸 접근에서) 끊기면 둘째 회차는 옛 r2 를 고른 채 「최신이 아닌 리비전은 정리해 발행하지 않습니다」 로 단추가 꺼져 둘째 누름이 버려지고, 성공 알림도 없이 세션·리비전 상자가 옛 r2 에 남았다(「최신 r3 있음」 — 2026-10-26 리뷰 뒤 재현). 첫 회차가 쓰기 전에 받아 둔 표지에 뒷정리를 적고 다음 회차가 구획 맨 위에서 잇는다 — 첫 누름처럼 정리 번호를 알리고 옮긴다. 창은 시험이 정한다(회차 사이 시간이 들쭉날쭉하다). — `tests/test_write_guard_cas.py::test_a_double_press_of_a_cleaning_publish_moves_like_the_first_press` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 보임 「공식 v2로 지정했습니다」
+  - 보임 「정리한 r3.」
+  - 보임 「이 세션을 r3으로 옮겼습니다.」
+  - 같음 화면 값 `schedule_revision_id` = `newest.schedule_revision_id`
+- [ ] 첫 누름이 저장한 직후 끊기면 둘째 누름의 대조가 저장 전 version 이라 저장소가 거부했고, 자동 갱신 설정은 제 저장 판정이 없어 「다른 사용자가 먼저 저장」 을 알렸다. — `tests/test_write_guard_cas.py::test_a_double_press_of_the_auto_update_settings_saves_once_and_says_saved` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 같음 「자동 갱신 설정을 저장했습니다 — 키워드 PSM → PSS」 차례
+- [ ] (a double press of the display order save cut in its cleanup says saved) — `tests/test_write_guard_cas.py::test_a_double_press_of_the_display_order_save_cut_in_its_cleanup_says_saved` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 같음 「v1|A=1;B=2;C=3」 (소스 조각) — value · text
+  - 같음 「표시순서를 모든 시나리오의 공용 설정으로 저장했습니다.」 차례
+  - 같음 「v2|A=1;C=3;B=99」 (소스 조각) — value · text
+- [ ] 설비 마스터 「리비전 저장」 더블클릭 — 둘째 누름이 편집본을 비우기 전의 출발점으로 다시 저장해 「다른 사용자가 먼저 공통 대장 r2를 저장해 저장하지 않았습니다」 가 남았다. — `tests/test_write_guard_cas.py::test_a_double_press_of_the_equipment_revision_save_saves_once_and_says_saved` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 보임 「공통 대장 r2」
+- [ ] 「배치 차이 모두 지우기」 더블클릭 — 첫 회차가 새 리비전(r3)을 쓰고 옮기기 전에 끊기면 둘째 회차에는 지울 차이가 없어 단추가 서지 않아 둘째 누름이 버려지고, 세션·리비전 상자가 옛 r2 에 남았다. 다음 회차가 표지를 보고 잇는다(위 발행과 같은 꼴). — `tests/test_write_guard_cas.py::test_a_double_press_of_the_layout_clear_moves_like_the_first_press` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 보임 「배치 차이를 모두 지운 r3을 저장했습니다」
+  - 같음 화면 값 `schedule_revision_id` = `newest.schedule_revision_id`
+- [ ] 「공식버전으로 지정」 더블클릭 — 둘째 누름의 회차가 「지금 공식」 을 그 회차에 다시 읽어 넘기면 대조를 지나 공식이 하나 더 섰고, 팝업이 보인 번호를 넘기면 제 지정을 「다른 사람이 먼저 지정」 으로 알렸다. 팝업이 지정 단추를 누르지 않은 회차에 보인 번호(본 값)로 대조하고 제 지정을 알아본다. — `tests/test_write_guard_cas.py::test_a_double_press_of_the_official_release_publishes_once_and_says_published` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 앞이 같음 「공식 v… · 」 (틀)
+- [ ] HOME 라인 그룹 — 첫 누름이 저장한 직후 끊겨 메모 칸을 비울 표지를 남기지 못해도, 제 저장임을 알아본 둘째 누름이 그 메모(첫 누름 글)를 비운다. — `tests/test_write_guard_cas.py::test_a_double_press_of_the_process_group_save_that_cut_the_first_run_empties_the_note` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 같음 「라인 그룹을 저장했습니다.」 차례
+  - 같음 「」 text_input `home_process_group_note` — value · text_input
+- [ ] HOME 라인 그룹 — 첫 누름이 저장한 직후 끊겨도 둘째 누름은 다시 쓰지 않고 제 저장으로 알아 성공만 남긴다. — `tests/test_write_guard_cas.py::test_a_double_press_of_the_process_group_save_writes_once_and_says_saved` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 같음 「라인 그룹을 저장했습니다.」 차례
+- [ ] (a double press of the process rename save cut in its cleanup says saved) — `tests/test_write_guard_cas.py::test_a_double_press_of_the_process_rename_save_cut_in_its_cleanup_says_saved` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 같음 「v0|」 — value · text
+  - 같음 「공정 표시명을 공용 설정으로 저장했습니다.」 차례
+  - 같음 「v1|」 — value · text
+- [ ] 「변경 저장」 더블클릭 — 둘째 누름의 콜백이 첫 누름이 지우기 전의 초안을 들고 와 같은 바꿈을 다시 보내 「다른 사용자가 먼저 이름을 바꿨습니다(지금: 새 이름)」 이 남았다. — `tests/test_write_guard_cas.py::test_a_double_press_of_the_revision_name_save_renames_once_and_says_saved` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 같음 「더블클릭 이름」
+- [ ] 판정 기준도 같은 꼴이다(뒷정리 = 입장 화면 확인 비우기). 브라우저에서는 재현하지 못했지만 끊기는 자리가 같다. — `tests/test_write_guard_cas.py::test_a_double_press_of_the_threshold_save_cut_in_its_cleanup_says_saved` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 같음 「확보율 판정 기준을 공용 설정으로 저장했습니다.」 차례
+- [ ] (a refusal carried into the second press is drawn once) — `tests/test_write_guard_cas.py::test_a_refusal_carried_into_the_second_press_is_drawn_once` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 거부 회차가 담은 알림은 다음 회차에 한 번만 꺼낸다(`queue_refusal`·`take_refusal`). — `tests/test_write_guard_cas.py::test_a_refusal_is_drawn_once_on_the_next_run` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 같음 화면 값 `taken` = `['다른 사용자가 먼저 저장했습니다.', None]`
+- [ ] 거부 회차는 본 값을 올리지 않고 앱을 다시 돌린다 — 다음 회차가 최신을 그리며 적으므로 새 화면을 보고 다시 누른 저장은 지난다. — `tests/test_write_guard_cas.py::test_a_refused_settings_save_draws_the_latest_and_the_next_press_saves` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 보임 「다른 사용자가 먼저」
+- [ ] 느린 더블클릭(0.4초 — 둘째 누름이 첫 저장 뒤 새로 그린 화면에 닿는다)은 같은 값이라 「바뀐 것이 없습니다」 가 방금 성공 알림을 덮었다(브라우저 확인 2026-10-26). 창 안이면 방금 성공을 다시 알린다. — `tests/test_write_guard_cas.py::test_a_slow_double_press_of_the_auto_update_settings_repeats_the_success` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 보임 「자동 갱신 설정을 저장했습니다」
+  - 안 보임 「바뀐 것이 없습니다 — 켜기·확인 시각·키워드·기준 확보율이 지금 설정 그대로라 새 버전을 만들지 않았습니다.」
+  - 같음 「자동 갱신 설정을 저장했습니다 — 키워드 PSM → PSS」 차례
+- [ ] Cut-off — A 가 설정 팝업을 연 뒤 B 가 저장했다. A 가 칸을 고쳐 「Cut-off 저장」 을 0.5초 간격으로 두 번 누르면 첫 누름은 거부되고 그 회차가 초안·출발점을 최신으로 다시 세운다(초안을 세우는 자리). 둘째 누름은 고친 칸 없이 그 출발점으로 대조를 지나 같은 내용을 다시 썼고, 거부 알림 대신 「공정별 Cut-off 1건을 저장했습니다.」 만 남아 고친 칸이 말없이 버려졌다(2026-10-26 리뷰 — 사본 앱 두 세션). 창 안의 둘째 누름은 저장하지 않고 그 거부를 다시 알린다. AppTest 의 회차 사이 시간이 들쭉날쭉해 창은 시험이 정한다(창이 지난 저장은 `tests/test_cutoff_tabs.py`). — `tests/test_write_guard_cas.py::test_an_old_screen_double_press_after_another_cutoff_save_keeps_the_refusal` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 보임 「다른 사용자가 먼저」
+- [ ] (an old screen double press after another equipment save keeps the refusal) — `tests/test_write_guard_cas.py::test_an_old_screen_double_press_after_another_equipment_save_keeps_the_refusal` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 보임 「다른 사용자가 먼저」
+- [ ] 확보율 보정 — 위와 같은 꼴(「확보율 보정 저장」). — `tests/test_write_guard_cas.py::test_an_old_screen_double_press_after_another_execution_save_keeps_the_refusal` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 보임 「다른 사용자가 먼저」
+- [ ] HOME 라인 그룹 — 위와 같은 꼴(「라인 그룹 저장」). — `tests/test_write_guard_cas.py::test_an_old_screen_double_press_after_another_process_group_save_keeps_the_refusal` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 보임 「다른 사용자가 먼저」
+- [ ] Proc Rename 직접 편집 — 위와 같은 꼴(「공용 공정 표시명 저장」). — `tests/test_write_guard_cas.py::test_an_old_screen_double_press_after_another_process_rename_keeps_the_refusal` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 같음 「v1|SAW>절단」 — value · text
+  - 보임 「다른 사용자가 먼저」
+  - 같음 「v2|SAW>절단;MOLD>성형」 — value · text
+  - 같음 「B 의 저장」
+- [ ] (an old screen double press after another rename keeps the refusal) — `tests/test_write_guard_cas.py::test_an_old_screen_double_press_after_another_rename_keeps_the_refusal` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 보임 「다른 사용자가 먼저 이름을 바꿨습니다」
+  - 같음 「남이 바꾼 이름」
+- [ ] 3회차 꼴 — 남이 먼저 저장한 뒤 옛 화면에서 「설정 저장」 을 두 번 누른다. 첫 누름의 회차가 편집 시작 version 을 그 회차가 그린 최신으로 올려(「결과가 무엇이든」), 거부를 적기 전에 끊기면 둘째 누름이 옛 입력으로 대조를 지나 남의 저장을 덮었다. 충돌·제출 회차는 본 값을 올리지 않는다. — `tests/test_write_guard_cas.py::test_an_old_screen_double_press_after_another_save_keeps_the_refusal` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 보임 「다른 사용자가 먼저」
+- [ ] 판정 기준 — 남이 먼저 저장한 뒤 옛 화면의 「판정 기준 저장」 두 번. 첫 회차는 거부를 적기 전에 끊기고 창도 없으니 둘째 누름은 본 값 대조로만 거절된다. 제출 회차가 본 version 을 그 회차가 그린 최신으로 올리면 둘째 누름이 대조를 지나 남의 저장을 덮는다. — `tests/test_write_guard_cas.py::test_an_old_screen_double_press_after_another_threshold_save_keeps_the_refusal` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 보임 「다른 사용자가 먼저」
+- [ ] 층 사용 설정도 같다 — 짝의 저장된 version 은 쓰기가 돌려준 값이다(남의 저장 version 이 아니다). — `tests/test_write_guard_cas.py::test_another_floor_save_right_after_mine_is_not_taken_for_mine` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 같음 화면 값 `mark` = `(0, 1)`
+- [ ] 제 저장 짝의 「저장된 값」 을 쓰기 뒤 저장소에서 다시 읽으면, 그 사이(수 ms) 남이 저장했을 때 남의 값이 짝에 들어가 옛 화면 둘째 누름의 충돌 `(본 값, 남의 값)` 이 짝과 같아졌다 — 「다른 사용자가 먼저」 대신 성공을 알리고 세션을 남의 리비전으로 옮겼다(2026-10-26 리뷰). 짝은 쓰기 결과로 만든다. 같은 출발점의 둘째 누름은 창 안이면 `write_guard.save_once` 가 저장소에 가지 않고 첫 결과를 돌려주므로(아래 시험), 창을 0 으로 두어 둘째 누름이 저장소의 거부와 제 저장 판정에 닿게 한다. — `tests/test_write_guard_cas.py::test_another_save_right_after_mine_is_not_taken_for_my_equipment_save` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 보임 「다른 사용자가 먼저」
+  - 안 보임 「공통 대장 r」
+- [ ] 같은 경합에서 창(`TRAILING_PRESS_SECONDS`) 안의 둘째 누름은 출발점이 같아 `write_guard.save_once` 가 첫 누름의 결과(제 리비전)를 돌려준다 — 저장소에 다시 가지 않고, 남의 리비전을 제 저장으로 알리지도 않는다. — `tests/test_write_guard_cas.py::test_another_save_right_after_mine_leaves_the_window_press_on_my_own_result` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 보임 「공통 대장 r…」 (틀)
+  - 안 보임 「공통 대장 r…」 (틀)
+- [ ] 본 값은 대체값 없이 돌려준다(없으면 None). 제 저장은 (본 값, 저장된 값) 짝이 정확히 같을 때만 — int·str·tuple 어느 토큰이든 같다. 옛 이름은 별칭이다. — `tests/test_write_guard_cas.py::test_seen_returns_no_fallback_and_own_save_needs_the_exact_pair` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 같음 화면 값 `results` = `[None, (3, 'a'), None, None, (True, False, False, True, False, True, False, True, True)]`
+- [ ] 본 값 칸은 그 이름의 세션 칸이다 — 옛 세션 칸 이름(`SETTINGS_BASE_VERSION_KEY` 등)을 그대로 쓰므로 배포 전에 열린 창도 같은 칸을 읽는다. — `tests/test_write_guard_cas.py::test_streamlit_session_state_is_the_store_of_seen_values` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 같음 화면 값 `read` = `4`
+- [ ] 제 발행 갈래 — 정리 리비전(r3)으로 발행했으면 첫 누름처럼 리비전 상자·세션을 r3 으로 옮기고 「정리한 r3」 을 알린다. 예전에는 「「셋업 실무」 r2.」 로 알리고 옮기지 않았다(2026-10-26 리뷰). — `tests/test_write_guard_cas.py::test_the_own_publish_branch_follows_the_cleaning_revision_and_names_it` · 확신 중 · 파일 단위 규칙 UI-STA-05
+  - 보임 「공식 v2로 지정했습니다」 — session_state
+  - 보임 「정리한 r3.」 — session_state
+  - 보임 「이 세션을 r3으로 옮겼습니다.」 — session_state
+  - 같음 화면 값 `equipment_scenario_manage_pending_revision_v1` = `published.schedule_revision_id`
+  - 같음 화면 값 `schedule_revision_id` = `published.schedule_revision_id`
+
+## 확신 하 — 파일 단위 언급 · 조각 import 로만 이은 시험(손 보정 거리)
+
+- [ ] (the editor saves the visible months and shows them again) — `tests/test_advance_shipment.py::test_the_editor_saves_the_visible_months_and_shows_them_again` · 확신 하 · 규칙 UI-TXT-01
+  - 앞이 같음 「25.12 — 」 — help · markdown · value
+  - 안 보임 error — error
+  - 보임 「선행 입고 실적을 공용 설정으로 저장했습니다」 — value
+  - 같음 「선행 입고 실적」 — value · dataframe
+  - 보임 「v2」 — value · caption
+- [ ] `구분` 칸이 두 상자(선행 B/O·선행 입고 실적)의 가장 긴 행 이름을 다 보인다. — `tests/test_advance_shipment.py::test_the_row_name_column_fits_the_longest_name_of_both_editors` · 확신 하
+  - 안 보임 「width」 — columns · dataframe
+- [ ] 카드를 그리기 전에 멈춘 회차에는 제목 아래 상자가 하나도 없어 CSS 가 제목을 감춘다. — `tests/test_app_navigation.py::test_a_card_only_screen_that_stops_before_its_card_leaves_the_heading_alone` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「VOC 게시판을 읽지 못함」
+- [ ] 카드를 선언하고 공통 줄이 없는 화면(`defer_page_condition_slots(heading=False)`)이 패널 칸을 쓰면 패널만 선다 — 제목은 `app.py` 가 이미 세웠다. 차례는 「제목 → 패널 → 카드」 다. — `tests/test_app_navigation.py::test_a_declared_card_screen_opens_its_deferred_panel_without_a_second_heading` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 실제 `app.py` 배선(E2E #102) — 올라와 있는 「증설안」 r1 에 남이 r2 를 저장했다. — `tests/test_app_navigation.py::test_a_revision_saved_elsewhere_marks_the_header_and_the_scenario_badge` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 「증설안 · r1」 button `sidebar_scenario_field` — label · button
+  - 보임 「 · 저장된 리비전";」 — button
+  - 보임 「증설안 · r1 」 — button
+  - 보임 「 · 최신 r2 있음";」 — button
+  - 보임 「:orange-badge[최신 r2 있음]」 — value · caption · button
+- [ ] VOC 는 공통 조건을 읽지 않지만 글 목록 필터가 자기 조건 카드라 제목은 선다. — `tests/test_app_navigation.py::test_a_screen_with_only_its_own_card_keeps_the_heading` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 통합인증이 꺼진 `app.py`(개발 · 사내 PC · WebIDE · 시험)는 감사 기록기를 한 번도 부르지 않는다 — 세션 시작 · 비우기 · 넣기 모두 0 이고 요소 차례도 그대로다(설계서 AU13). — `tests/test_app_navigation.py::test_an_off_server_never_calls_the_audit_recorder` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 고를 수 있는 범위 밖의 조회기간은 매 회차 범위 끝으로 끼운다(2026-10-11 병합 전 리뷰). — `tests/test_app_navigation.py::test_an_out_of_range_period_is_snapped_back_each_run` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 화면 값 `production_month_range_v2` = `(format_month(MONTH_SELECTION_START), format_month(MONTH_SELECTION_END))`
+- [ ] 팝업을 여는 칸 다섯 모두 다른 팝업 열림 키부터 비운다(AGENTS 2장 — 여는 콜백의 `forget_page_dialogs`). 한 실행에 팝업이 둘 불리면 `StreamlitInvalidLayoutContextError` 로 화면이 멈춘다(2026-10-10 브라우저 실측). 2026-10-11 병합 전 리뷰가 넷 중 하나만 고정돼 있다고 짚었다. — `tests/test_app_navigation.py::test_every_popup_opener_clears_the_other_popup_keys_first` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 강조색으로 칠한 단추(primary·primary 폼 제출)·multiselect 고른 칩의 글자색 스타일을 매 회차 그 회차 테마로 보낸다 — 어두운 테마의 밝은 강조색 위 Streamlit 흰 글자는 1.86:1 이었다(표준 목표 「가용설비 붙여넣기」·표준 대비 재공 현황 조회 조건 칩). 밝은 테마는 흰 글자 그대로다. — `tests/test_app_navigation.py::test_every_run_paints_the_accent_button_text_for_its_theme` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「button[kind="primary"]:not(:disabled)」 (소스 조각) — body · html
+- [ ] 페이지가 `st.stop()` 으로 멈춘 실행은 끝까지 돈 실행이고, 다른 요청이 끊은 실행은 아니다. — `tests/test_app_navigation.py::test_only_a_page_that_stops_itself_counts_as_a_completed_run` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 화면 값 `complete` = `complete`
+- [ ] 같은 숫자 — 값 칸으로 팝업을 열고 닫는 것은 열림 키와 초안만 바꾼다. 활성 리비전· `content_token`·조회기간과 HOME 의 Figure·글이 열기 전과 같다. AppTest 는 여는 콜백이 물러나는 길(앱 전체 재실행)을 탄다 — 프래그먼트 회차는 페이지를 아예 다시 그리지 않는다. — `tests/test_app_navigation.py::test_opening_and_closing_a_condition_dialog_leaves_the_numbers_alone` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 카드는 페이지보다 **먼저** 그린다 — 페이지가 `st.stop()` 해도 남는다. VOC 게시판을 읽지 못하면 VOC 는 오류만 적고 멈춘다. 그 회차에도 카드가 서고, 「조회 조건」 제목을 살리는 상자로 세지 않는다(제목은 CSS 가 감춘다). — `tests/test_app_navigation.py::test_the_app_credits_card_survives_a_screen_that_stops_early` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「VOC 게시판을 읽지 못함」
+  - 안 보임 「st-key-condition_card_」
+- [ ] 부트스트랩이 실패해 `st.stop()` 으로 끝나는 화면에도 머리 띠가 선다. 올라온 시나리오가 없으므로 앱 이름 두 줄이다(위 줄 메인 라벨 · 아래 줄 부제). — `tests/test_app_navigation.py::test_the_bootstrap_error_screen_still_shows_the_app_name_in_the_header` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 수 error = `1` — error
+  - 보임 「content: "…";」 (틀) (소스 조각)
+- [ ] 미저장 판정은 사이드바 시나리오 줄의 「미저장 변경」과 같은 함수다(`has_unsaved_scenario_changes`). — `tests/test_app_navigation.py::test_the_header_marks_unsaved_edits` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「 · 미저장 변경";」
+  - 안 보임 「공식 v1」
+- [ ] 머리 띠 위 줄은 이 세션에 적용 중인 시나리오·리비전과 상태다(2026-10-06 사용자 결정). 빈 저장소는 내장 시드를 공식 v1 로 올린다. 개발 정보는 머리 띠에 없다(사이드바 맨 아래 카드). — `tests/test_app_navigation.py::test_the_header_names_the_scenario_this_session_applied` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「content: "… · r1 … · 공식 v1";」 (틀)
+  - 보임 「content: "… · 적용 26.01–26.12 · 내장 시드 」 (틀)
+  - 안 보임 「demo.contact@example.invalid」 (소스 조각)
+- [ ] HOME 을 무겁게 하지 않는다(2026-10-03 사용자 원칙). 머리 띠는 세션이 든 값만 읽는다 — 그리는 동안 시나리오 저장소 메서드도, DuckDB 연결도 한 번도 부르지 않는다. — `tests/test_app_navigation.py::test_the_header_reads_no_database_on_a_rerun` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 실제 `app.py` 배선 — 입장 화면 요약의 공식버전 확인 → HOME 제목 줄 칩 → 사이드바 불러오기. — `tests/test_app_navigation.py::test_the_home_main_case_chips_follow_the_real_official_check` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 「증설안 · r1」 button `sidebar_scenario_field` — label · button
+  - 같음 「primary」 — button
+  - 같음 「secondary」 — button
+  - 같음 「home_preference_case2_scenario」 — selectbox · button
+- [ ] 규칙 23 — HOME 제목 줄의 주요 Case 칩도 회차마다 DB 를 읽지 않는다. — `tests/test_app_navigation.py::test_the_home_main_case_chips_read_no_database_on_a_rerun` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「load_global_main_cases」 (소스 조각)
+- [ ] HOME 은 탭 없이 한 화면이라(2026-11-02) 주요공정 히트맵 줄·공정 필터 줄·`LOB 표시 조건` 카드·「HOME 설정」 상자가 늘 선다 — 「HOME 설정」 팝업을 연 회차에도 그대로다. — `tests/test_app_navigation.py::test_the_home_panel_rows_and_settings_box_stay_while_the_settings_popup_is_open` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 화면 값 `home_open_dialog` = `settings`
+  - 같음 「sidebar_scenario_field · sidebar_period_field · dashboard_bottleneck_process_dialog_open · home_key_process_field」 차례
+- [ ] 입장 화면은 무거운 부트스트랩보다 **먼저**, 그리고 **매 회차** 그려진다. — `tests/test_app_navigation.py::test_the_intro_overlay_is_drawn_before_the_bootstrap_on_every_run` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 내장 시드(공식버전 하나)에서 요약이 실제로 계산되어 나간다. 값은 회차마다 같다. — `tests/test_app_navigation.py::test_the_intro_summary_sends_every_official_month_once_per_value` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 앞이 같음 「#」 (소스 조각) — color · products · data
+- [ ] 색인 화면은 모듈 상자의 머리이거나(모듈 있음) 그 자리에 홀로(모듈 없음) — 늘 한 번이다. — `tests/test_app_navigation.py::test_the_module_index_page_is_ordered_exactly_once_with_or_without_modules` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 조회기간은 팝업의 「적용」을 눌러야 바뀐다(2026-10-10 — 전에는 고르는 즉시 바뀌었다). — `tests/test_app_navigation.py::test_the_period_changes_only_when_applied_in_its_dialog` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 안 보임 「고를 수 있는 범위」 — value · caption
+  - 같음 화면 값 `production_month_range_v2` = `before`
+  - 같음 화면 값 `production_month_range_v2` = `('2026-02', '2026-04')`
+  - 같음 「:material/check_circle: 적용 · 26.02–26.04」
+  - 같음 「26.02 → 26.04」 button `sidebar_period_field` — label · button
+- [ ] 사이드바 시나리오 줄은 회차마다 저장소를 읽지 않는다 — 팝업을 연 동안에만 읽는다. — `tests/test_app_navigation.py::test_the_scenario_field_reads_no_database_until_its_dialog_opens` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 페이지가 `st.stop()` 해도 Summary GAP 은 페이지 뒤에서 만든다(페이지보다 앞에서는 않는다). — `tests/test_app_navigation.py::test_the_summary_gap_is_warmed_after_a_page_that_stops` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 같음 「summary · page · warm」 차례
+- [ ] Space FAB 전체 배치는 설비 편집본 세대를 올리지 않고 따로 대기한다. 그 대기분만 있어도 테마 단추가 묻게 표지를 단다 — 묻지 않고 새로고침하면 새 세션이 대기분을 잃는다. — `tests/test_app_navigation.py::test_the_theme_marker_counts_a_pending_fab_layout` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 누르면 공정 Capa 상세로 옮기는 HOME 세 월 그림의 둘째 누름 거름은 테마 버튼 iframe 에 한 번 실린다(`components/cell_press_guard.py`). 빠지면 칸 더블클릭의 둘째 누름이 떠나는 HOME 프래그먼트 회차를 청해 옮긴 화면 본문이 빈 채 남는다(2026-10-27 E2E). — `tests/test_app_navigation.py::test_the_toolbar_iframe_carries_the_second_press_guard_for_home_cell_charts` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 칸 선택을 켠 그림(HOME 두 월 그림·공정 Capa 상세 결합 캔버스·가용설비 비교 시트·제약 시뮬레이션 그래프와 계산표) 위에서 시작한 터치가 화면을 스크롤하게 하는 막이는 테마 버튼 iframe 에 한 번 실린다(`components/plotly_touch_scroll.py`). 빠지면 그 그림 위 터치 스크롤이 다시 막힌다. — `tests/test_app_navigation.py::test_the_toolbar_iframe_carries_the_touch_scroll_guard_for_home_cell_charts` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
+  - 보임 「.st-key-process_detail_summary_months .js-plotly-plot」 (소스 조각)
+  - 보임 「.st-key-equipment_gap_sheet_chart .js-plotly-plot」 (소스 조각)
+  - 보임 「.st-key-constraint_sim_rate_chart .js-plotly-plot」 (소스 조각)
+  - 보임 「.st-key-constraint_sim_sheet_chart .js-plotly-plot」 (소스 조각)
+- [ ] 회차 안의 BigDataQuery 조회 실패는 「마지막 확인」 이 아니라 실행 기록 「사유」 칸에 남는다(`_RunLog.fail` — 원문 단락까지). 탭은 관리자부터 보므로 개발자가 아닌 회차에는 그 칸이 앞머리 「<단계> 단계에서 멈췄습니다 — 」 와 갈래 · 할 일만이고(`admin_view.diagnostic_message` — 「마지막 확인」 과 같은 판정) 개발자 회차는 원문 그대로다. 발행한 회차의 사유(경고 · 메모 꼬리)와 「경고」 칸 표지는 두 회차 모두 그대로다. 실패 글은 실제 목록 조회 · 어댑터 · 회차 기록 길로 짓는다. — `tests/test_auto_official_update_tab.py::test_a_bigdataquery_failed_round_reason_follows_the_developer_view` · 확신 하
+  - 보임 「Read timed out」
+  - 안 보임 「
+
+」 (소스 조각)
+  - 보임 「소요대수에 들지 않은 수요가 있습니다」
+  - 보임 「⚠ 소요대수 밖 수요」 — value · dataframe · columns
+- [ ] (a change saved elsewhere meanwhile is not overwritten) — `tests/test_auto_official_update_tab.py::test_a_change_saved_elsewhere_meanwhile_is_not_overwritten` · 확신 하
+  - 보임 「다른 사용자가 먼저」 — value · error
+- [ ] 다른 탭을 보는 사람에게 닫힌 이 탭의 오류를 띄우지 않는다 — 네 자리 모두 탭을 연 회차에 낸다(설계 규칙 UI-NTF-02). 켜진 설정 · 주차 없는 공식버전과 세 읽기 실패를 돈다. — `tests/test_auto_official_update_tab.py::test_a_closed_tab_neither_marks_nor_alerts_what_it_could_not_read` · 확신 하 · 규칙 UI-NTF-02
+  - 손으로 봄(위 문장으로)
+- [ ] 다른 탭을 보는 회차(닫힌 탭)는 맨 끝 설정 변경 기록만 읽지도 그리지도 않는다 — 설정 칸 위의 상태 값 줄(현재 공식버전)은 그대로 읽어 그리고(건너뛰면 여는 회차에 늦게 붙어 설정 칸을 밀어 내린다 — AGENTS 9장), 입력 칸(설정 · 지금 실행)과 실행 기록(접는 상자의 펼침이 탭을 다녀와도 남게)도 열린 탭과 같게 그린다. 탭을 연 회차는 전부 읽어 그린다. — `tests/test_auto_official_update_tab.py::test_a_closed_tab_skips_only_the_settings_history_read_and_keeps_what_sits_above_inputs` · 확신 하
+  - 같음 「baseline」 차례
+  - 보임 「공식 v1 W40」
+  - 안 보임 「설정 변경 기록」
+  - 보임 「실행 기록」
+  - 같음 「baseline · changes」 차례
+  - 보임 「설정 변경 기록」
+- [ ] 기록에서 찾은 발행 회차도 기록 한 칸의 사유를 갈라 경고를 성공 알림 뒤 따로 낸다(알림창 · Alarm). — `tests/test_auto_official_update_tab.py::test_a_cut_off_published_round_still_shows_its_warning_apart` · 확신 하
+  - 안 보임 「소요대수에 들지 않은 수요가 있습니다」 — alert
+  - 같음 「warning」 — alert
+  - 앞이 같음 「소요대수에 들지 않은 수요가 있습니다」 — alert
+- [ ] 회차를 돌던 실행이 다른 칸 클릭으로 끊기면(`runner.fastReruns`) 새 실행이 먼저 보는 것은 아직 「실행 중」인 기록이다. 그때 표를 지우지 않고 「도는 중」 안내를 두어야, 회차가 끝난 뒤의 실행이 결과 알림과 따로 띄운 경고를 보인다. — `tests/test_auto_official_update_tab.py::test_a_cut_off_round_still_running_keeps_its_token_and_shows_the_result_once_done` · 확신 하
+  - 같음 「warning」 — alert
+  - 앞이 같음 「소요대수에 들지 않은 수요가 있습니다」 — alert
+- [ ] 남이 먼저 저장한 뒤 옛 화면에서 「설정 저장」을 빠르게 두 번 누른다(판정 기준과 같은 결함 — 2026-10-26 E2E). 첫 누름은 거부되지만 그 회차가 편집 시작 version 을 최신으로 올려, 둘째 누름이 옛 화면의 입력을 든 채 대조를 지나 저장했다. 거부 직후의 둘째 누름은 저장하지 않고 그 거부를 다시 알린다. 창이 지난 누름은 새 화면을 보고 다시 누른 저장이다. — `tests/test_auto_official_update_tab.py::test_a_double_press_after_a_change_saved_elsewhere_keeps_the_refusal` · 확신 하
+  - 보임 「다른 사용자가 먼저」 — value · error
+  - 수 error = `1` — value · error
+  - 안 보임 「바뀐 것이 없습니다 — 켜기·확인 시각·키워드·기준 확보율이 지금 설정 그대로라 새 버전을 만들지 않았습니다.」 — value · error
+- [ ] 꺼져 있는 동안은 마크가 아니라 표지 + 풍선이다 — 켜거나 실행할 때 오류로 막는다. — `tests/test_auto_official_update_tab.py::test_a_missing_week_is_a_status_line_while_off` · 확신 하
+  - 보임 「주차 없음」 — value · markdown
+  - 안 보임 「공식버전에 n주차(W##) 표시가 있어야 합니다」 — value · markdown
+  - 보임 「공식버전에 n주차(W##) 표시가 있어야 합니다」 — help · markdown · value
+- [ ] 주차를 정할 수 없다는 글에 든 공식버전명의 물결표도 지움선이 되지 않는다 — 꺼져 있을 때의 표지 풍선, 켜져 있을 때의 데이터 Error 알림, 켜기·지금 실행 거절. — `tests/test_auto_official_update_tab.py::test_a_release_name_with_two_weeks_keeps_its_tildes_in_the_status_and_refusals` · 확신 하
+  - 안 보임 「「W43~W44」 — help · markdown · value
+  - 안 보임 error — error
+  - 보임 「「W43~W44 확정~본」」
+- [ ] 「지금 실행」 결과 알림과 예약 상태 캡션의 마지막 확인 글도 물결표를 막는다 — 회차 사유·예외 글은 키워드·시뮬레이션명·공식버전명을 날로 담는다. — `tests/test_auto_official_update_tab.py::test_a_run_result_and_the_scheduler_line_keep_tildes` · 확신 하
+  - 보임 「「X\~Y\~Z」」 — value
+  - 보임 「「A\~B\~C」 오류」 — value · caption
+- [ ] 「지금 실행」 도중 다른 칸을 눌러 결과 알림이 끊겨도 다음 회차가 기록에서 찾아 보인다. — `tests/test_auto_official_update_tab.py::test_a_run_result_cut_off_by_a_rerun_is_found_by_its_token` · 확신 하
+  - 보임 「지금 실행 회차 — 건너뜀」 — value
+- [ ] 「도는 중」 안내(`run_every` 프래그먼트)가 선 실행 뒤의 상자 여닫기는 앱 전체로 돈다. 여닫기 콜백이 앱 전체 요청을 프래그먼트 회차로 바꾸면 브라우저가 이미 지운 시계를 다시 세울 회차가 오지 않아, 회차가 끝나도 「도는 중」 이 다음 앱 전체 회차까지 남는다 (`note_periodic_fragment`). 안내가 없는 탭은 빠른 길(빈 프래그먼트만) 그대로다(대조). — `tests/test_auto_official_update_tab.py::test_a_running_notice_keeps_toggles_on_the_whole_app` · 확신 하 · 규칙 UI-PRF-01
+  - 같음 화면 값 `complete` = `True`
+- [ ] 남의 저장 뒤 옛 화면 두 번 누름이 둘 다 거부된 다음, 최신 화면을 보고 한 번 누른 저장은 저장된다(2026-10-27 E2E — 판정 기준과 같은 꼴). 둘째 누름이 거부 뒤 회차를 끊고 거부 표지에 걸려 끝나도 그 회차가 그린 최신 version 을 본 값으로 적는다 — 적지 않으면 창 뒤의 한 번 누름이 「편집 시작 v0 · 지금 v1」 로 또 거부됐다. 끊긴 회차는 본 version 을 옛 값으로 되살려 흉내 낸다. — `tests/test_auto_official_update_tab.py::test_a_single_press_after_a_held_double_press_saves_the_settings` · 확신 하
+  - 보임 「다른 사용자가 먼저」 — value · error
+- [ ] 공식버전이 아예 없는 것은 값이다 — 켜져 있어도 마크 · 오류 알림 없이 「없음」 값 줄이 서고 까닭은 풍선이다. 없다는 알림은 Capa 시나리오 탭의 `SC-01` 몫이다. — `tests/test_auto_official_update_tab.py::test_a_store_without_an_official_version_is_a_value_line_not_an_error` · 확신 하
+  - 같음 「**현재 공식버전** · 없음」 — value · markdown
+  - 보임 「아직 공식버전이 없습니다」 — help · markdown · value
+- [ ] (an invalid keyword is reported without saving) — `tests/test_auto_official_update_tab.py::test_an_invalid_keyword_is_reported_without_saving` · 확신 하
+  - 보임 「키워드는 비어 있을 수 없습니다」 — value · error
+- [ ] 바꾼 것 없이 「설정 저장」 을 누르면 새 버전 · 기록 줄을 만들지 않고 다른 공용 프로필 저장과 같은 꼴 「바뀐 것이 없습니다 — …」 를 알린다(설계 규칙 UI-STA-01). 저장본이 없는 v0 도, 한 번 저장한 뒤도 같다. — `tests/test_auto_official_update_tab.py::test_an_unchanged_save_says_nothing_changed_and_keeps_the_version` · 확신 하 · 규칙 UI-STA-01
+  - 같음 「바뀐 것이 없습니다 — 켜기·확인 시각·키워드·기준 확보율이 지금 설정 그대로라 새 버전을 만들지 않았습니다.」 차례 — value
+  - 같음 「:material/info:」 차례
+  - 앞이 같음 「바뀐 것이 없습니다 — 」
+- [ ] 공식버전을 읽지 못한 자리는 다른 읽기 실패처럼 마크다 — 글은 알림(SC-02)에만 간다. — `tests/test_auto_official_update_tab.py::test_an_unreadable_official_version_is_a_mark_not_a_red_box` · 확신 하
+  - 안 보임 error — error
+  - 보임 「시험 — 공식버전을 읽지 못함」
+  - 같음 「SC-02」 차례 — code
+  - 같음 「자동 갱신」 차례 — tab
+- [ ] (run now registers judges publishes and lists the round) — `tests/test_auto_official_update_tab.py::test_run_now_registers_judges_publishes_and_lists_the_round` · 확신 하
+  - 보임 「지금 실행 회차 — 등록·지정」 — value · button
+  - 같음 「시작 · 방식 · 결과 · 경고 · 받은 코드 · 등록 시나리오 · 자동 off · 이어받은 수동 off · 지정 · 기준 · 사유」 차례 — columns · value · dataframe · button
+  - 같음 「지금 실행 · 등록·지정 · W41 SIM-W41」 차례 — value · dataframe · button
+  - 같음 「—」 — value · dataframe · button
+  - 같음 「공식 v2」 — value · dataframe · button
+  - 같음 「1공정 · … 자동 off(확보율 0%, 26.03)」 (틀) — value · dataframe · button
+  - 같음 「0공정」 — value · dataframe · button
+  - 같음 「자동 off(확보율 0%, 26.03)」 차례 — value · dataframe · button
+  - 보임 「공식 v2 W41」 — button
+- [ ] 발행한 회차의 소요대수에 들지 않은 수요 경고는 화면 발행처럼 성공 알림 뒤 따로 뜬다 — 알림창 · Alarm 에만(`FL-03`, 버튼 곁에는 그리지 않음 — 설계 규칙 UI-NTF-03 · AMB-05 (나)). — `tests/test_auto_official_update_tab.py::test_run_now_shows_uncounted_demand_as_a_warning_after_the_success` · 확신 하 · 규칙 UI-NTF-03
+  - 같음 「warning · :material/warning:」 차례 — alert · button
+  - 앞이 같음 「소요대수에 들지 않은 수요가 있습니다(시나리오 전체 기간) — 」 — alert · button
+  - 같음 「FL-03」 차례 — code · button
+  - 안 보임 화면 값 `scenario_list_check_target`
+  - 안 보임 warning — warning · button
+  - 보임 「생산수량이 비어 계획 없음으로 본 계획 1건」 — alert · button
+  - 같음 「…. …」 (틀)
+  - 같음 「⚠ 소요대수 밖 수요」 — value · dataframe · button
+- [ ] (run now with nothing new lists a skip) — `tests/test_auto_official_update_tab.py::test_run_now_with_nothing_new_lists_a_skip` · 확신 하
+  - 보임 「건너뜀」 — value · button
+  - 같음 「건너뜀 · —」 차례 — value · dataframe · button
+- [ ] (run now without an official week does nothing) — `tests/test_auto_official_update_tab.py::test_run_now_without_an_official_week_does_nothing` · 확신 하
+  - 보임 「공식버전에 n주차(W##) 표시가 있어야 합니다」 — value · error · button
+- [ ] (saving the settings records what changed) — `tests/test_auto_official_update_tab.py::test_saving_the_settings_records_what_changed` · 확신 하
+  - 보임 「자동 갱신 설정을 저장했습니다」 — value
+  - 같음 「운영 담당」 차례 — value · dataframe
+  - 같음 「자동 갱신 끔 → 켬 · 확인 시각 07:00 → 06:30 · 키워드 PSM → PSS · 기준 확보율 80% → 75%」 차례 — value · dataframe
+  - 같음 「PSS」 — value · text_input
+  - 안 보임 「**다음 실행**」
+- [ ] 예약이 서 있는 실행의 다음 실행은 값이다 — 시각이 남고, 설정이 꺼졌으면 무엇이 꺼졌는지 (「예약 · 켜짐」 과 맞서 읽히지 않게) 그 이름을 적는다. — `tests/test_auto_official_update_tab.py::test_the_next_run_stands_where_the_schedule_runs` · 확신 하
+  - 안 보임 「**설정**」
+- [ ] (the popup shows the mark and an auto icon on the off tile) — `tests/test_auto_official_update_tab.py::test_the_popup_shows_the_mark_and_an_auto_icon_on_the_off_tile` · 확신 하
+  - 보임 「공식버전 자동 갱신이 뺀 공정 1개 · A 자동 off(확보율 50%, 26.03)」 — value · caption
+- [ ] 「지금 실행」 결과 알림의 사유는 회차 기록과 같은 글이라 저장한 시나리오 이름을 날로 담는다 — 알림 상자(마크다운)에서 물결표가 지움선이 되지 않는다. 결과는 알림 칸에 담는 자리 (`_hold_run_result`)에서 막으므로 끊긴 회차를 기록에서 찾는 길로 잰다(사유 밑 경고도). — `tests/test_auto_official_update_tab.py::test_the_run_result_blocks_the_tildes_of_the_names_in_its_reason` · 확신 하
+  - 보임 「지금 실행 회차 — 등록·지정. 「PSM\~W41\~X」 을 공식으로 발행했습니다」 — alert
+  - 보임 「소요대수에 들지 않은 수요가 있습니다 — 「공정\~표시\~D」.」 — alert
+- [ ] 「도는 중」 안내는 `run_every` 프래그먼트다 — 가만히 두어도 그 프래그먼트만 다시 돌며 기록을 본다. 아직 돌면 프래그먼트만 돌고 끝이고, 끝났으면 앱 전체를 다시 돌려 결과 알림이 뜬다(끊긴 실행은 다시 돌지 않아, 이것이 없으면 「도는 중」 이 다음 클릭까지 남았다). — `tests/test_auto_official_update_tab.py::test_the_running_notice_polls_and_hands_a_finished_round_to_the_whole_app` · 확신 하
+  - 같음 「warning」 — alert
+  - 앞이 같음 「소요대수에 들지 않은 수요가 있습니다」 — alert
+- [ ] 「⚠ 소요대수 밖 수요」 · 「W44 코드」 처럼 짧은 값까지 칸에서 잘렸다 — 두 칸에 폭을 준다. 사유는 긴 칸이라 폭을 주지 않고 잘린 채 두고, 그 칸 머리 풍선이 무엇이 적히는지와 잘린 글을 읽는 길을 말한다(작은 결정 d9 — 「풍선에 맡긴다」 의 풍선. 표 칸마다 풍선은 달 수 없다). — `tests/test_auto_official_update_tab.py::test_the_short_run_columns_get_a_width_and_the_reason_stays_cut` · 확신 하
+  - 안 보임 「width」 — columns · dataframe · value
+  - 같음 「회차가 그 결과로 끝난 까닭입니다 — 지정한 공식 번호 · 주차 · 받은 코드, 건너뛰거나 지정하지 않은 까닭, 그 뒤에 이어 적힌 대조 · 경고(CUSTOM 원천 대조 · 업무 키 충돌 · 소요대수에 들지 않은 수요 · CS 빈 행 · 대당 Capa 계산 멈춤과 푸는 길). 잘린 글은 이 칸 머리의 오른쪽 끝을 끌어 넓히거나 표 오른쪽 위 도구로 크게 보고 내려받아 읽습니다.」 — help · columns · dataframe · value
+- [ ] 공식버전명은 사람이 지은 글이다 — 「현재 공식버전」 줄(마크다운)에서 「W43~공식~확정안」 의 가운데가 지움선이 되지 않는다(2026-10-26 리뷰 — 바로 위 두 줄은 막고 이 줄만 날로 실었다). — `tests/test_auto_official_update_tab.py::test_the_status_line_blocks_the_tildes_of_the_official_release_name` · 확신 하
+  - 보임 「공식 v1 W40 · W40\~공식\~확정안 (시나리오명에서 읽은 주차)」
+  - 안 보임 「W40~공식~확정안」
+- [ ] 「현재 공식버전」 줄의 공식버전명은 마크다운이다 — 물결표 둘이 지움선 (「W43<del>W44 확정</del>본」)이 되지 않고 적은 글자 그대로 보인다. — `tests/test_auto_official_update_tab.py::test_the_status_lines_keep_tildes_in_the_release_name_and_keyword` · 확신 하
+  - 보임 「공식 v2 W40 · … (」 (틀)
+- [ ] 탭 이름을 거듭하는 소제목이 없고, 「바꾼 사람」 칸의 안내는 칸이 비었을 때 보이는 글이 아니라 풍선이다(설계 규칙 UI-TXT-01 · UI-TXT-07). — `tests/test_auto_official_update_tab.py::test_the_tab_opens_on_its_status_card_and_the_name_field_keeps_its_note_in_a_balloon` · 확신 하 · 규칙 UI-TXT-01, UI-TXT-07
+  - 안 보임 subheader — subheader
+  - 같음 「」 — placeholder · text_input
+  - 같음 「이름을 적으면 설정 변경 기록에 남습니다.」 — help · text_input
+- [ ] (the tab shows defaults the official week and the opt in notice) — `tests/test_auto_official_update_tab.py::test_the_tab_shows_defaults_the_official_week_and_the_opt_in_notice` · 확신 하 · 규칙 UI-NTF-09, UI-TXT-01, UI-TXT-04, UI-TXT-07
+  - 같음 「**예약** · 이 서버에서는 꺼짐」 — value · markdown
+  - 보임 「CAPA_AUTO_OFFICIAL_UPDATE」 — help · markdown · value
+  - 같음 「예약과 같은 회차를 지금 한 번 돕니다 — 새 코드가 있으면 등록·판정하고 공식버전으로 지정합니다. 켜짐·실행 줄 허락과 상관없이 돌고 결과는 아래 실행 기록에 남습니다. 같은 날 예약 회차와는 따로 셉니다(이미 받은 코드는 다시 받지 않습니다). DB 조회와 전체 기간 계산이라 몇십 초 걸릴 수 있습니다.」 — help · button
+  - 보임 「공식버전으로 지정합니다」
+  - 보임 「공식 v1 W40」
+  - 안 보임 「**설정**」
+  - 안 보임 「**다음 실행**」
+  - 안 보임 「지금 실행」
+  - 같음 「PSM」 — value · text_input
+  - 보임 「아직 돈 회차가 없습니다.」 — value · caption
+- [ ] (turning on without an official week is refused) — `tests/test_auto_official_update_tab.py::test_turning_on_without_an_official_week_is_refused` · 확신 하
+  - 보임 「공식버전에 n주차(W##) 표시가 있어야 합니다」 — value · error
+- [ ] 콜백은 `app.py` 의 실행 핀 밖(스크립트 본문 전)에서 돈다. 유효성 확인·프로필 읽기·쓰기가 연결마다 인스턴스를 새로 만들지 않게 콜백이 스스로 핀을 잡는다 — 「읽기 N + 핀 1」. — `tests/test_comparison_profile_writeback.py::test_a_comparison_callback_builds_the_database_instance_once` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 메우는 것은 **같은 시나리오**의 빈 리비전뿐이다. 남의 시나리오는 채워 주지 않는다. — `tests/test_comparison_profile_writeback.py::test_a_different_scenario_with_a_blank_revision_is_left_alone` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 브라우저가 되보낸 **라벨 글자**는 시나리오·리비전 id 가 아니다. 프로필에 쓰지 않는다. — `tests/test_comparison_profile_writeback.py::test_a_label_sent_back_instead_of_an_id_is_not_written` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 다른 세션이 비교 시나리오의 이름을 바꿔도 이 세션의 선택(GAP 비교)은 그대로 남는다. — `tests/test_comparison_profile_writeback.py::test_a_rename_in_another_session_keeps_the_comparison_choice` · 확신 하
+  - 같음 「비교용 시나리오」
+  - 같음 화면 값 `home_preference_comparison_scenario` = `s2`
+  - 같음 「비교용 새 이름」
+- [ ] 시나리오만 바꾸면 **남의 리비전이 짝지어 저장된다.** 그 짝을 여기서 바로잡는다. — `tests/test_comparison_profile_writeback.py::test_a_revision_from_another_scenario_is_replaced` · 확신 하
+  - 같음 「S2 · S2-R1」 차례
+- [ ] 다른 세션이 고른 비교 리비전의 이름을 바꿔도 HOME 이 견주는 리비전은 그대로다. — `tests/test_comparison_profile_writeback.py::test_a_revision_renamed_in_another_session_stays_the_comparison_revision` · 확신 하
+  - 같음 「r1 · …」 (틀)
+  - 같음 화면 값 `home_preference_comparison_revision` = `s2_older`
+  - 같음 「r1 · 비교용 옛 리비전 새 이름」
+- [ ] 남이 고른 것이 **그 시나리오의 멀쩡한 리비전**이면 손대지 않는다. — `tests/test_comparison_profile_writeback.py::test_a_valid_revision_of_the_same_scenario_is_left_alone` · 확신 하
+  - 같음 「S2 · S2-R2」 차례
+- [ ] 아무도 고르지 않은 상태에서 위젯 기본값이 공용 프로필을 차지하면 안 된다. — `tests/test_comparison_profile_writeback.py::test_an_untouched_default_does_not_claim_an_empty_profile` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 프로필이 이미 완전하면 이쪽 세션 값과 달라도 손대지 않는다. — `tests/test_comparison_profile_writeback.py::test_another_users_choice_is_not_overwritten` · 확신 하
+  - 같음 「S2 · R2」 차례
+- [ ] 공용 프로필이 이미 그 시나리오(다른 리비전)를 가리켜도, 고른 시나리오는 화면 그대로 저장된다. — `tests/test_comparison_profile_writeback.py::test_choosing_a_scenario_is_saved_even_when_the_profile_already_points_there` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 선택지 라벨은 어느 리비전이 활성이든 같다. 활성 표시는 상자 아래 캡션이 맡는다. — `tests/test_comparison_profile_writeback.py::test_the_comparison_labels_do_not_follow_the_active_revision` · 확신 하
+  - 보임 「증감이 모두 0」
+  - 앞이 같음 「**지금 화면 리비전** · 」
+- [ ] `on_change` 가 남긴 `(S1, None)` 을 화면에 그려진 리비전으로 완성한다. — `tests/test_comparison_profile_writeback.py::test_the_missing_revision_is_filled_in` · 확신 하
+  - 같음 「S1 · R1」 차례
+- [ ] 프로필과 같은 짝이면 쓰지 않는다. 바뀐 짝은 한 번 쓴다. — `tests/test_comparison_profile_writeback.py::test_the_same_choice_is_not_written_to_the_profile_again` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 인자를 싣는 열림 값(튜플)은 고르는 함수가 팝업 인자로 묶는다. 닫힌 갈래의 자리를 다른 표지가 채워야 하면 `idle` 이 그 한 자리를 쓴다. — `tests/test_dialog_host.py::test_a_picker_passes_the_value_to_the_dialog_and_an_idle_marker_fills_the_closed_slot` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-NTF-01, UI-PRF-01
+  - 같음 「인자 r7」 — value · caption
+  - 같음 화면 값 `demo_dialog_host__widget_keys` = `('demo_paste_text', 'demo_confirm_r7')`
+- [ ] 인자를 따로 받지 못하는 자리(사이드바 설정 상자)는 `opener` 를 넘긴다 — 같은 호스트 회차다. — `tests/test_dialog_host.py::test_a_sidebar_box_opener_takes_no_arguments` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-NTF-01, UI-PRF-01
+  - 같음 화면 값 `demo_open_dialog` = `paste`
+- [ ] 원본을 바꾸는 동작은 팝업 본문이 열림 칸을 지우고 앱 전체를 다시 돌린다(`finish`). — `tests/test_dialog_host.py::test_applying_inside_the_dialog_reruns_the_whole_app` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-NTF-01, UI-PRF-01
+  - 같음 화면 값 `applied` = `붙인 글`
+  - 안 보임 화면 값 `demo_open_dialog`
+  - 같음 화면 값 `page_runs` = `2`
+  - 다름 「dialog」
+- [ ] 닫는 회차에 페이지가 할 일이 있는 팝업(HOME 설정)은 `close_to_app` 이다 — 콜백의 `st.rerun()` 이 그 상호작용을 앱 전체 회차로 바꾼다. — `tests/test_dialog_host.py::test_close_to_app_turns_the_closing_round_into_a_whole_app_round` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-NTF-01, UI-PRF-01
+  - 안 보임 화면 값 `demo_open_dialog`
+  - 같음 화면 값 `page_runs` = `2`
+- [ ] 닫기(`on_dismiss`)는 호스트만 돌아 Streamlit 이 팝업 프래그먼트의 위젯을 거두지 않는다 — 닫기가 `render(widget_keys=)` 로 받은 그 팝업의 입력 위젯 값을 지운다(지키는 것 5). 앱 전체 회차 없이 다시 열어도 서버 판정이 기본값을 그린 화면과 같다 — 여는 알림이 다시 뜨고(방금 열림), 확인 체크로 잠근 단추가 잠긴 채 선다. 닫기 요청은 브라우저처럼 그려진 팝업 위젯 값과 닫기 트리거를 함께 싣는다. — `tests/test_dialog_host.py::test_dismissing_drops_the_dialog_inputs_so_a_reopened_dialog_starts_fresh` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-NTF-01, UI-PRF-01
+  - 같음 「방금 열림 True」 — value · caption
+  - 같음 화면 값 `demo_dialog_host__widget_keys` = `('demo_paste_text', 'demo_confirm')`
+  - 같음 화면 값 `page_runs` = `1`
+  - 안 보임 화면 값 `demo_open_dialog`
+  - 같음 「」 text_input `demo_paste_text` — value · text_input
+- [ ] `finish` 도 닫기를 거쳐 열림 칸과 함께 입력 위젯 값 · 그 key 칸을 지운다. — `tests/test_dialog_host.py::test_finishing_drops_the_dialog_inputs_too` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-NTF-01, UI-PRF-01
+  - 같음 화면 값 `applied` = `붙인 글`
+- [ ] 여는 콜백은 콜백만 도는 회차와 호스트만 도는 회차를 부른다 — 페이지는 다시 돌지 않는다. 팝업은 호스트 자리 하나에 서고, 닫기(`on_dismiss`)도 호스트만 돌아 같은 자리를 빈 스타일로 되돌린다. — `tests/test_dialog_host.py::test_opening_and_closing_run_only_the_host` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-NTF-01, UI-PRF-01
+  - 같음 화면 값 `page_runs` = `1`
+  - 같음 「dialog」
+  - 같음 화면 값 `demo_open_dialog` = `paste`
+  - 같음 「인자 기본」 — value · caption
+- [ ] 이 열림 칸에 이미 값이 있었으면(같은 칸을 쓰는 다른 팝업) 그 팝업을 걷는 앱 전체 회차다. 다른 열림 칸은 비운다 — 한 실행에 팝업은 하나다. — `tests/test_dialog_host.py::test_opening_over_a_value_already_in_the_slot_reruns_the_whole_app` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-NTF-01, UI-PRF-01
+  - 같음 화면 값 `demo_open_dialog` = `paste`
+  - 안 보임 화면 값 `sidebar_scenario_open_dialog`
+- [ ] 같은 칸을 쓰되 호스트 밖에서 그리는 팝업의 값은 지우지 않는다 — 호스트는 빈 자리만 쓴다. — `tests/test_dialog_host.py::test_the_host_leaves_a_value_it_does_not_know_and_writes_its_idle_slot` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-NTF-01, UI-PRF-01
+  - 같음 화면 값 `demo_open_dialog` = `drawn_by_the_page`
+- [ ] 닫힌 갈래의 호스트는 이벤트 칸에 빈 스타일 한 자리를 쓰고, 페이지의 이벤트 요소는 그 뒤에 선다. — `tests/test_dialog_host.py::test_the_host_writes_one_idle_slot_before_the_page_rule` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-NTF-01, UI-PRF-01
+  - 같음 「html · <style></style>」 차례
+  - 보임 「.page-rule」 (소스 조각)
+- [ ] 직전 앱 전체 회차가 끝나지 않았으면(실행 표지 없음) 호스트만 돌리지 않고 앱 전체로 물러난다. — `tests/test_dialog_host.py::test_without_a_finished_app_run_the_opener_falls_back_to_the_whole_app` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-NTF-01, UI-PRF-01
+  - 같음 화면 값 `page_runs` = `2`
+  - 같음 「dialog」
+- [ ] 가장 흔한 경우 — HOME 에서 사이드바 카드의 토글을 켠 채 다른 리비전을 불러온다. — `tests/test_e2e_scenario_switch.py::test_toggles_flipped_in_the_card_on_main_are_released_by_a_load` · 확신 하 · 파일 단위 규칙 UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 사이드바 「신규 리비전 저장」은 HOME 토글을 풀지 않는다 — 화면에도, 계산에도. — `tests/test_e2e_scenario_switch.py::test_toggles_survive_saving_a_revision_of_the_same_scenario` · 확신 하 · 파일 단위 규칙 UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] B 가 먼저 저장한 뒤 A 가 옛 화면에서 「확보율 보정 저장」을 빠르게 두 번 누른다 (2026-10-26 E2E). 첫 누름의 거부가 출발점을 지워 둘째 누름이 최신 version 으로 대조를 지났고, 옛 표로 B 의 저장을 덮은 채 성공만 남았다. 거부 직후의 둘째 누름은 저장하지 않고 그 거부를 다시 알린다. — `tests/test_execution_capacity.py::test_a_double_press_after_a_newer_save_keeps_the_refusal` · 확신 하
+  - 보임 「다른 사용자가 먼저」 — value · error
+  - 수 error = `1` — value · error
+- [ ] 「확보율 보정 저장」 빠른 두 번 누름 — 둘째 누름이 남은 편집 시작 version 으로 와도 방금 한 제 저장을 「다른 사용자가 먼저 저장」이라 알리지 않는다(2026-10-26 E2E). — `tests/test_execution_capacity.py::test_a_double_press_of_the_execution_save_reports_the_save_not_a_conflict` · 확신 하
+  - 보임 「확보율 보정을 저장했습니다.」 — value
+- [ ] 남의 저장 뒤 옛 화면 두 번 누름이 둘 다 거부된 다음, 최신 화면을 보고 한 번 누른 저장은 저장된다 — 둘째 누름이 거부 뒤 회차를 끊고 거부 표지에 걸려 끝나도 그 회차가 그린 최신 version 을 본 값으로 적는다(판정 기준과 같은 2026-10-26 E2E). 끊긴 회차는 본 version 을 옛 값으로 되살려 흉내 낸다. — `tests/test_execution_capacity.py::test_a_single_press_after_a_held_double_press_saves_the_execution_capacity` · 확신 하
+  - 보임 「다른 사용자가 먼저」 — value · error
+- [ ] 화면: A 가 편집기를 연 뒤 B 가 저장했다. A 의 저장은 막히고 B 의 저장본이 남는다. 그 회차가 그린 최신 저장본에서 고쳐 다시 누르면 저장된다 — 고치지 않고 누르면 대조는 지나지만 바뀐 것이 없어 새 버전을 만들지 않는다(2026-11-01 개선 I5 넓힘). — `tests/test_execution_capacity.py::test_the_execution_editor_refuses_to_overwrite_a_newer_save` · 확신 하
+  - 보임 「다른 사용자가 먼저」 — value · error
+  - 같음 「바뀐 것이 없습니다 — 표가 지금 확보율 보정 그대로라 새 버전을 만들지 않았습니다.」 차례 — value
+- [ ] 「그 화면으로」 · 기억된 탭(`open_scenario_management_tab` — 기억 칸만 적는다)이 숨은 탭을 가리킨 회차는 한 번 멈추고 두 칸을 첫 탭으로 새로 적는다 — 다음 회차는 첫 탭이다. — `tests/test_grade_ui_calc.py::test_a_remembered_hidden_tab_stops_once_then_opens_the_first_tab` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 안 보임 tabs — tabs · main
+  - 안 보임 warning — warning
+  - 같음 「:material/database: Capa 시나리오」 — label · tabs · main
+- [ ] (a vanished main case is cleared on a viewers run as the app) — `tests/test_grade_ui_calc.py::test_a_vanished_main_case_is_cleared_on_a_viewers_run_as_the_app` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (a viewer left on the save section is moved to load) — `tests/test_grade_ui_calc.py::test_a_viewer_left_on_the_save_section_is_moved_to_load` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 안 보임 「신규 리비전 저장」
+- [ ] DB 등록 「저장」 은 공용 BigDataQuery 계정으로 사내 DB 를 여는 상세 조회를 저장소 벽보다 먼저 돌린다 — 목록 조회처럼 누른 순간 실제 등급으로 본다. 열람의 저장 제출은 조회 함수에 닿지 않고 거절 알림 한 번이다(화면 본문의 받는 자리). — `tests/test_grade_ui_calc.py::test_a_viewers_db_register_save_never_reaches_the_shared_account_query` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (a viewers list is read only and drops rename ops) — `tests/test_grade_ui_calc.py::test_a_viewers_list_is_read_only_and_drops_rename_ops` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 안 보임 「DEMO 바꾼 이름」
+- [ ] (an editors list takes rename ops) — `tests/test_grade_ui_calc.py::test_an_editors_list_takes_rename_ops` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 안 보임 「readonly」 (소스 조각)
+- [ ] (an unsaved edit tails the download name) — `tests/test_grade_ui_calc.py::test_an_unsaved_edit_tails_the_download_name` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (home settings are values only below the manager) — `tests/test_grade_ui_calc.py::test_home_settings_are_values_only_below_the_manager` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 보임 「DEMO 핵심」 — value · markdown
+- [ ] 같은 창이 관리자 화면에서 열람 화면으로 다시 그려진다(「이 등급으로 보기」 꼴) — 같은 key 의 편집표 · 칸이 잠기고(줄 더하기 없음) 저장 단추가 걷혀도 오류 없이 선다. 다시 관리자로 돌아와도 그렇다. — `tests/test_grade_ui_calc.py::test_home_settings_redrawn_from_manager_to_viewer_in_one_session_stay_whole` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (off the operational server the calc screens are as before) — `tests/test_grade_ui_calc.py::test_off_the_operational_server_the_calc_screens_are_as_before` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 수 tabs = `4` — tabs · main
+- [ ] (scenario management shows each grade its buttons and tabs) — `tests/test_grade_ui_calc.py::test_scenario_management_shows_each_grade_its_buttons_and_tabs` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 같음 「:material/database: Capa 시나리오 · :material/account_tree: 설비 시나리오」 차례 — label · tabs · main
+  - 보임 「선택한 리비전 불러오기」
+  - 보임 「시뮬레이션명 키워드」 — label · text_input
+  - 보임 「새 리비전 저장」 — options · segmented_control
+  - 보임 「보관본」 — label · selectbox
+- [ ] (the baseline save popover is from the editor) — `tests/test_grade_ui_calc.py::test_the_baseline_save_popover_is_from_the_editor` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 「누적 진척 설정」 팝업 — 기록 넣기 · 고치기 · 지우기는 실무자부터(기준선과 같다), 최종 목표는 관리자부터다. 그 아래 등급은 기록 표 · 목표 값만 본다. — `tests/test_grade_ui_calc.py::test_the_cumulative_record_is_from_the_editor_and_the_goal_from_the_manager` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (the home settings window refuses a save after the grade drops) — `tests/test_grade_ui_calc.py::test_the_home_settings_window_refuses_a_save_after_the_grade_drops` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (the main case revision fill is written only by a manager) — `tests/test_grade_ui_calc.py::test_the_main_case_revision_fill_is_written_only_by_a_manager` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (the official popup refuses a press after the grade drops) — `tests/test_grade_ui_calc.py::test_the_official_popup_refuses_a_press_after_the_grade_drops` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 아래 등급의 시작 · 끝 월은 세션에만 남는다 — 공용 기본값을 쓰지도 벽에 닿지도 않는다. — `tests/test_grade_ui_calc.py::test_the_shortening_default_is_kept_only_by_a_manager` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (the sidebar dialog save section stands for an editor) — `tests/test_grade_ui_calc.py::test_the_sidebar_dialog_save_section_stands_for_an_editor` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 보임 「신규 리비전 저장」
+- [ ] (the sidebar save popup refuses a press after the grade drops) — `tests/test_grade_ui_calc.py::test_the_sidebar_save_popup_refuses_a_press_after_the_grade_drops` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 화면을 연 뒤 등급이 내려가 누른 회차의 화면 등급도 열람이면 「신규 리비전 저장」 구획이 서지 않는다 — 그래도 그 누름은 말없이 「불러오기」 로 바뀌지 않고 서버가 다시 보아 거절 알림을 알림창 · Alarm 에 한 번 내고 작업 기록에 「등급 때문에 막힘」 을 남긴다(2026-11-19 E2E E1-D3 — 규칙집 6-34 decided-2 「누르는 순간 서버가 다시 보고 막히면 알림창 · Alarm 한 번」). 누르지 않은 회차는 거절하지 않는다. — `tests/test_grade_ui_calc.py::test_the_sidebar_save_popup_refuses_a_press_when_the_screen_grade_dropped_too` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 막대 자리는 제목 줄 컬럼이 아니라 키를 단 컨테이너다(2026-10-08 사용자 결정 — 머리 띠로). 머리 띠 CSS(`app_header.STATUS_SLOT_SELECTOR`)가 그 키로 자리를 찾아 띠 안에 고정한다. 제목은 다른 페이지와 같은 `st.title` 이고(화면에서 숨기는 키 칸 `PAGE_TITLE_KEY` 안에 하나), 막대는 Streamlit 의 `st.progress` 그대로다 — 입장 화면이 그 요소의 퍼센트를 읽는다. — `tests/test_loading_progress.py::test_the_header_slot_is_a_keyed_container_right_after_a_plain_title` · 확신 하
+  - 같음 「flex_container」 — main
+  - 끝이 같음 「-page_header_title」 — main
+  - 같음 「title」 차례 — main
+  - 같음 「Capa LOB Summary」 차례 — value · title
+  - 끝이 같음 「-page_header_status」 — main
+  - 수 columns = `0` — columns
+- [ ] 적어 둔 답변이 있으면 다른 화면에서도 VOC 탭에 점이 서고 테마 단추 · 떠나기 확인 표지가 선다 — 새로고침 · 테마 전환이 확인 없이 지우지 않는다(아침 보드 X1). — `tests/test_page_tabs.py::test_a_kept_voc_reply_marks_the_voc_tab_and_the_theme_button` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 「VOC — 적어 둔 답변 1건」 — title
+- [ ] (a module page becomes a tab without server paths) — `tests/test_page_tabs.py::test_a_module_page_becomes_a_tab_without_server_paths` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 「데모 화면 · extension · mod-demo_ok-main」 차례 — label · icon · href
+  - 같음 「구현 중」 — wip
+  - 같음 「데모 화면」 — pages
+- [ ] (a queued tab switches the page) — `tests/test_page_tabs.py::test_a_queued_tab_switches_the_page` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 「Capa LOB Summary」 차례 — value · title
+  - 안 보임 화면 값 `page_tabs_queued_switch`
+- [ ] HOME 계산 중에 누른 탭은 서버가 곧바로 세운 새 회차(`runner.fastReruns`)의 맨 앞 (`st.navigation()` 바로 뒤)에서 옮긴다 — 그 회차는 HOME 본문(`get_home_simulation`)을 부르지 않는다(사내 리뷰 202610271800 발견 3). 콜백이 적은 대기 칸을 그 회차에 적어 재현한다. — `tests/test_page_tabs.py::test_a_tab_pressed_while_home_computes_moves_before_home_computes_again` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 「home」 차례
+- [ ] 다른 탭을 닫아도 지금 화면은 그대로이고, 닫은 화면을 다시 열면 보던 조건이 이어진다. — `tests/test_page_tabs.py::test_closing_a_background_tab_keeps_the_page_and_its_conditions` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 「STEP별」 segmented_control `unit_capacity_view_mode` — value · segmented_control
+- [ ] (closing the active tab moves to its right neighbour) — `tests/test_page_tabs.py::test_closing_the_active_tab_moves_to_its_right_neighbour` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 산출 결과 「표시 방식」은 같은 카드의 「집계 수준」처럼 다른 탭에 갔다 와도 남는다. — `tests/test_page_tabs.py::test_conditions_survive_a_tab_round_trip` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 「app_pages/calculation_result.py」 — active
+  - 같음 「STEP별」 segmented_control `unit_capacity_view_mode` — value · segmented_control
+  - 같음 「양산」 selectbox `unit_capacity_detail_level` — value · selectbox
+- [ ] 끌어서 차례 바꾸기(2026-11-02 사용자 요청) — 고정하지 않은 탭을 옮긴 그림(`order`)이 오면 다음 회차의 data 가 그 차례와 받은 번호(`seq`)를 싣고, 지금 화면은 그대로다. 고정 탭(HOME)은 그림이 어디에 두든 고정 묶음에 남는다. — `tests/test_page_tabs.py::test_moving_a_tab_through_the_app_keeps_the_new_order_and_the_page` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] (opening two pages lists both with home pinned first) — `tests/test_page_tabs.py::test_opening_two_pages_lists_both_with_home_pinned_first` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 「load_conversion」 — href
+  - 같음 「」 — href
+  - 같음 「page_tabs_strip」 — key
+  - 같음 「HOME」 — pages
+  - 같음 「생산 계획」 — load_conversion · pages
+- [ ] 테마 단추의 「저장 안 함」 확인도 탭 점과 같은 판정이다 — 전에 빠져 있던 두 초안이 든다. — `tests/test_page_tabs.py::test_past_data_and_scenario_table_drafts_mark_their_tabs_and_the_theme_button` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 고정한 탭은 왼쪽으로 가고 × 가 없다. HOME 도 고정을 풀면 닫힌다. 다른 화면으로 옮겨도 고정은 남고, 닫은 HOME 을 사이드바로 다시 열면 끝에 고정 없이 붙는다. — `tests/test_page_tabs.py::test_pinning_and_unpinning_through_the_app_keep_pinned_tabs_left` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 진짜 프래그먼트 회차로 본다 — HOME 이 끝까지 돈 뒤 다른 탭을 고정하면 콜백만 도는 회차와 빈 프래그먼트 회차만 돌고 HOME 본문은 다시 오지 않는다(바탕 3aad85d 는 앱 전체 회차 — 사본에서 델타 259개·HOME 진행 막대 12/12). 고정은 세션 목록에 들어 다음 앱 전체 회차의 data 가 싣는다. — `tests/test_page_tabs.py::test_pinning_on_a_finished_home_reruns_only_the_empty_fragment` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 화면 값 `page_tabs_pinned` = `(H, A)`
+  - 같음 화면 값 `page_tabs_open` = `(H, B, A)`
+  - 같음 화면 값 `page_tabs_order_seq` = `1`
+  - 같음 화면 값 `page_tabs_epoch` = `epoch`
+- [ ] (reentering an open tab marks reentry but a new page does not) — `tests/test_page_tabs.py::test_reentering_an_open_tab_marks_reentry_but_a_new_page_does_not` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 같음 화면 값 `page_tabs_reentry` = `None`
+  - 같음 화면 값 `page_tabs_reentry` = `H`
+  - 같음 화면 값 `page_tabs_reentry` = `A`
+- [ ] (the scenario management tab is remembered across a tab round trip) — `tests/test_page_tabs.py::test_the_scenario_management_tab_is_remembered_across_a_tab_round_trip` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 탭 줄은 세션·선언만 읽는다 — 그리는 동안 저장소·연결 호출이 0 이다. — `tests/test_page_tabs.py::test_the_tab_strip_reads_no_database_on_a_rerun` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
+  - 손으로 봄(위 문장으로)
+- [ ] 두 부품 공식버전을 연 HOME 의 계획 세부수량은 그 제품을 부품마다 한 줄로 그린다(전체 이름표는 좁은 제품 칸 대신 풍선이 나른다). — `tests/test_plan_detail_figures.py::test_home_draws_one_plan_detail_band_per_part` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 두 부품 공식버전을 연 HOME 도 네 구획이 함께 쓰는 구분 컬럼은 `DASHBOARD_LABEL_COLUMN_WIDTH_PX` 다 — 계획 세부수량 분류 칸 그림이 폭을 싣지 않는다(그림 보드 4 답 q7-shared-col (나)). — `tests/test_plan_detail_figures.py::test_home_keeps_the_shared_label_column_with_a_split_part` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 공정 칸 key 에는 보이는 글자도 든다 — key 가 붙은 multiselect 는 위젯 id 에 선택지 글자가 들지 않아, 빼 두면 공정 목록이 바뀐 회차(이 화면에 없는 공정이 생김)에 고르던 값이 저장본 대신 남는다. key 가 없던 때처럼 저장본으로 다시 선다. — `tests/test_preference_profile_conflicts.py::test_a_changed_process_label_still_restores_the_saved_processes` · 확신 하
+  - 같음 「기본」 — value · text_input
+- [ ] B 가 먼저 저장한 뒤 A 가 옛 화면에서 저장을 빠르게 두 번 누른다(판정 기준과 같은 꼴 — `tests/test_threshold_editor.py`). — `tests/test_preference_profile_conflicts.py::test_a_double_press_after_another_session_saved_keeps_the_refusal` · 확신 하
+  - 보임 「다른 사용자가 먼저」
+  - 같음 「바뀐 것이 없습니다 — 지금 Capa 요약 그대로라 새 버전을 만들지 않았습니다.」 차례
+  - 같음 「바뀐 것이 없습니다 — 하한·상한이 지금 구간 그대로라 새 버전을 만들지 않았습니다.」 차례
+  - 같음 「바뀐 것이 없습니다 — 이름·공정이 지금 프리셋 그대로라 새 버전을 만들지 않았습니다.」 차례
+- [ ] 판정 기준과 같은 흉내다 — 누른 화면의 위젯 값과 끊긴 회차가 남긴 편집 시작 version 을 되살려 한 번 더 보낸다(`tests/test_threshold_editor.py`). — `tests/test_preference_profile_conflicts.py::test_a_double_press_reports_the_save_not_a_conflict` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 고칠 프리셋의 이름이 바뀌면 「고칠 프리셋」 이 맨 앞 프리셋으로 넘어간다 — 그 회차의 제출을 쓰면 맨 앞 프리셋을 그대로 다시 쓰고 「저장했습니다」 를 띄웠다. — `tests/test_preference_profile_conflicts.py::test_a_preset_renamed_by_someone_else_is_not_saved_over_another_preset` · 확신 하
+  - 보임 「다른 사용자가 먼저」
+- [ ] (a preset save from a stale screen is rejected) — `tests/test_preference_profile_conflicts.py::test_a_preset_save_from_a_stale_screen_is_rejected` · 확신 하
+  - 보임 「다른 사용자가 먼저 주요공정 프리셋을 저장」
+- [ ] 새 화면에서 고친 세 저장은 저장한다. 앞 저장의 성공 알림은 느린 둘째 누름의 창 안 회차에 다시 서므로(write_guard.held_notice) 창은 시험이 0 으로 정한다 — 저장마다 그 알림 하나만 본다. — `tests/test_preference_profile_conflicts.py::test_a_save_on_a_fresh_screen_still_saves` · 확신 하
+  - 같음 「Capa 요약을 저장했습니다.」 차례
+  - 같음 「B/N Top5 확보율 구간을 저장했습니다.」 차례
+  - 같음 「프리셋 「새 기본」을 저장했습니다.」 차례
+  - 같음 「새 공지」
+  - 같음 「새 기본 · 뒤 묶음」 차례
+- [ ] (a summary save from a stale screen is rejected not reported as saved) — `tests/test_preference_profile_conflicts.py::test_a_summary_save_from_a_stale_screen_is_rejected_not_reported_as_saved` · 확신 하
+  - 보임 「다른 사용자가 먼저 Capa 요약을 저장」
+  - 같음 「B 공지 — 먼저 저장」 — value · text_area
+  - 같음 화면 값 `home_preference_summary_base_version` = `1`
+- [ ] (a top5 band save from a stale screen is rejected) — `tests/test_preference_profile_conflicts.py::test_a_top5_band_save_from_a_stale_screen_is_rejected` · 확신 하
+  - 보임 「다른 사용자가 먼저 Top5 확보율 구간을 저장」
+- [ ] 남의 저장에 거부된 뒤 이름·공정 두 칸이 **둘 다** 고칠 프리셋의 최신 저장본이다(Top5 구간과 같은 꼴, 2026-11-01 결정 N7-preset). 칸에 key 가 없으면 위젯 id 가 값을 따라 남이 바꾼 칸만 새로 섰다 — 공정만 바뀌면 이름 칸에 이 화면이 친 이름이, 맨 앞 프리셋 이름만 바뀌면 공정 칸에 이 화면이 고른 공정이 남아 아무도 정하지 않은 프리셋이 보였고, 다시 누르면 그대로 저장됐다. — `tests/test_preference_profile_conflicts.py::test_after_a_refused_preset_save_name_and_processes_show_the_latest_save` · 확신 하
+  - 보임 「다른 사용자가 먼저 주요공정 프리셋을 저장」
+  - 같음 화면 값 `home_preference_key_process_seen` = `(2, expected[0], expected[1], other[0][0])`
+  - 같음 「바뀐 것이 없습니다 — 이름·공정이 지금 프리셋 그대로라 새 버전을 만들지 않았습니다.」 차례
+- [ ] 남의 저장에 거부된 뒤 두 칸이 **둘 다** 최신 저장본이다 — 남이 바꾼 칸만 새로 서고 안 바꾼 칸은 이 화면이 친 값이 남아 아무도 정하지 않은 구간(하한 80 · 상한 180)이 섞여 보였고, 다시 누르면 그대로 저장됐다(2026-10-27 표적 E2E). — `tests/test_preference_profile_conflicts.py::test_after_a_refused_top5_save_both_boxes_show_the_latest_save` · 확신 하
+  - 보임 「다른 사용자가 먼저 Top5 확보율 구간을 저장」
+  - 같음 화면 값 `home_preference_top5_base_version` = `1`
+  - 같음 「바뀐 것이 없습니다 — 하한·상한이 지금 구간 그대로라 새 버전을 만들지 않았습니다.」 차례
+- [ ] 다른 프리셋을 남이 고친 것은 거부하지 않는다 — 다시 읽은 묶음에 이 프리셋만 갈아 끼운다. — `tests/test_preference_profile_conflicts.py::test_another_preset_changed_meanwhile_still_lets_this_preset_save` · 확신 하
+  - 같음 「프리셋 「앞 묶음」을 저장했습니다.」 차례
+- [ ] 기본이 그대로면(다른 프리셋의 공정만 바뀐 저장) 「기본으로」 는 지금처럼 쓴다 — 다시 읽은 묶음에 고칠 프리셋만 맨 앞으로 옮긴다. — `tests/test_preference_profile_conflicts.py::test_make_default_after_another_preset_changed_keeps_working` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 화면이 본 기본과 지금 기본이 다르면 「기본으로」 를 거절한다(2026-11-08 사용자 답 U2 — 묶음에 하나뿐인 값이라 이 값만 본다). 고칠 프리셋(셋째)은 그대로라 고칠 프리셋 대조로는 지나던 길이다 — 전에는 남이 방금 정한 기본을 말없이 덮고 「기본 프리셋으로 옮겼습니다」 를 띄웠다(u2-02). — `tests/test_preference_profile_conflicts.py::test_make_default_after_someone_else_changed_the_default_is_rejected` · 확신 하
+  - 같음 화면 값 `home_preference_key_process_seen` = `(2, '셋째', PROCESSES[2:], '기본')`
+  - 보임 「다른 사용자가 먼저 기본 프리셋을 「둘째」로 바꿔」
+- [ ] (make default on a stale screen is rejected) — `tests/test_preference_profile_conflicts.py::test_make_default_on_a_stale_screen_is_rejected` · 확신 하
+  - 같음 화면 값 `home_preference_key_process_seen` = `(1, '뒤 묶음', PROCESSES[2:], '기본')`
+  - 보임 「다른 사용자가 먼저」
+  - 같음 「기본 · 뒤 묶음」 차례
+- [ ] 두 칸의 key 는 고칠 프리셋 저장본을 따른다 — 다른 프리셋으로 옮기면 그 프리셋의 저장본이 서고, 돌아오면 친 값이 아니라 저장본이다(key 가 없던 때와 같다). — `tests/test_preference_profile_conflicts.py::test_switching_the_preset_to_edit_still_shows_each_saved_preset` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 뒤로가기로 인자 달린 기록 칸(`…?process=…`)에 닿으면 프런트가 그 주소로 회차를 청한다. 이 화면에 머무는 동안이면 링크를 다시 적용하지 않고 인자만 지운다 — 다시 적용하면 뒤로가기마다 링크 공정·달로 되돌아갔다(E2E 결함 — 필요 단축 일정 카드·HOME 칸·제약 시뮬레이션 링크). 다른 화면에서 같은 링크로 다시 들어오면 새 방문이라 다시 적용한다. — `tests/test_process_detail_state.py::test_a_back_step_onto_the_link_entry_does_not_reapply_the_link_while_staying` · 확신 하
+  - 안 보임 「process」 (소스 조각)
+- [ ] (a card band is dropped by another route or a new visit) — `tests/test_process_detail_state.py::test_a_card_band_is_dropped_by_another_route_or_a_new_visit` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] (a card link carries its equipment scenario for display only) — `tests/test_process_detail_state.py::test_a_card_link_carries_its_equipment_scenario_for_display_only` · 확신 하
+  - 같음 「셋업 실무 r4」
+  - 안 보임 「eq」 (소스 조각)
+- [ ] 상세는 주소 인자만 읽는다 — 읽은 키는 모두 지우고 테마는 남긴다. 띠는 그 공정을 보는 동안만. — `tests/test_process_detail_state.py::test_a_card_link_opens_its_process_with_a_band_read_only_from_the_address` · 확신 하
+  - 안 보임 화면 값 `process_detail_shortening_origin`
+- [ ] Streamlit 1.63 의 `st.switch_page` 는 끝에 `st.empty()` 를 그려, 프래그먼트 콜백 안에서 부르면 「A fragment rerun was triggered with a callback that displays one or more elements」 경고를 남긴다(사내 리뷰 202610182227 — 칸을 누를 때마다 한 줄). 진짜 프래그먼트 회차에서 콜백은 대기 칸만 적고, 이동은 같은 회차의 프래그먼트 본문에서 일어난다. — `tests/test_process_detail_state.py::test_a_cell_click_in_the_home_fragment_switches_outside_the_callback` · 확신 하
+  - 안 보임 화면 값 `process_detail_queued`
+  - 같음 「DEMO-A」 — session_state
+- [ ] 갈 곳이 없으면(내비게이션 없는 실행) 화면을 오류로 멈추지 않고, 적은 전달 칸도 거둔다 — 남기면 나중에 사이드바로 들어온 방문이 이 클릭의 출처 띠를 단다. — `tests/test_process_detail_state.py::test_a_click_that_cannot_switch_leaves_no_transfer_slot` · 확신 하
+  - 안 보임 화면 값 `process_detail_request`
+- [ ] (a fresh visit opens the default process and its default month) — `tests/test_process_detail_state.py::test_a_fresh_visit_opens_the_default_process_and_its_default_month` · 확신 하
+  - 같음 「DEMO-B」 selectbox `process_detail_process` — value · selectbox
+- [ ] HOME 그림 칸 · 카드 링크 · 주소로 들어온 공정이 공용 값보다 이긴다(2026-10-22 정체성 결정) — 들어온 다음 회차에도 공용 값이 덮지 않는다. — `tests/test_process_detail_state.py::test_a_home_cell_wins_over_the_shared_process_and_is_not_overridden_later` · 확신 하
+  - 같음 「DEMO-A」
+  - 같음 「DEMO-B」
+- [ ] HOME 칸으로 들어온 방문은 설비 시나리오가 공식이다(E5). 출처 띠와 달리 ◀▶ 로 공정을 넘겨도 그 방문 동안 남고, 새 방문·다른 길(주소)로 들어오면 걷힌다. — `tests/test_process_detail_state.py::test_a_home_visit_keeps_the_official_equipment_basis_across_steps_until_a_new_visit` · 확신 하
+  - 같음 「official」
+  - 안 보임 화면 값 `process_detail_equipment_basis`
+- [ ] (a missing process or an outside month falls back and says so) — `tests/test_process_detail_state.py::test_a_missing_process_or_an_outside_month_falls_back_and_says_so` · 확신 하
+  - 같음 「DEMO-B · DEMO-GONE」 차례
+- [ ] (a new visit drops the origin band) — `tests/test_process_detail_state.py::test_a_new_visit_drops_the_origin_band` · 확신 하
+  - 같음 「DEMO-C」
+- [ ] 공용 공정이 하나이고 목록에 있으면 값이 바뀐 뒤 첫 회차에 그 공정 · 첫 미달 달을 연다(받기만 — 2026-11-08 사용자 답 P2-2). 이 화면에서 다른 공정을 고르면 다음 회차에 덮지 않는다. — `tests/test_process_detail_state.py::test_a_single_shared_process_opens_once_with_its_first_shortfall_month` · 확신 하
+  - 같음 「DEMO-B」
+  - 같음 「DEMO-A」
+- [ ] (a step writes the process and its first shortfall month) — `tests/test_process_detail_state.py::test_a_step_writes_the_process_and_its_first_shortfall_month` · 확신 하
+  - 같음 화면 값 `process_detail_process` = `DEMO-C`
+  - 같음 화면 값 `process_detail_month` = `202603`
+  - 같음 화면 값 `process_detail_process` = `DEMO-A`
+- [ ] (an address process without a month opens that process default month) — `tests/test_process_detail_state.py::test_an_address_process_without_a_month_opens_that_process_default_month` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] (an empty or past cell selection does nothing) — `tests/test_process_detail_state.py::test_an_empty_or_past_cell_selection_does_nothing` · 확신 하
+  - 안 보임 화면 값 `process_detail_request`
+- [ ] 들어온 회차의 길 — 전달 칸이면 HOME, 주소면 `from` 값(없으면 빈 글자). 그 뒤 회차는 None — 페이지가 그 길이 가리키는 구획을 그 회차에만 다시 편다. — `tests/test_process_detail_state.py::test_an_entry_names_the_path_it_came_by_only_on_the_entering_run` · 확신 하
+  - 같음 「gap」
+  - 같음 「」
+  - 같음 「home」
+- [ ] 공정을 바꾸면 ◀▶ 처럼 그 공정의 첫 미달 달을 연다 — 표에 미달 칸이 없는 달이 남지 않는다. — `tests/test_process_detail_state.py::test_changing_the_process_opens_its_first_shortfall_month` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] 미달이 없는 공정은 옮길 달이 없다 — 첫 달로 되돌리지 않고 보던 달을 둔다. — `tests/test_process_detail_state.py::test_changing_to_a_process_without_a_shortfall_keeps_the_month_being_viewed` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] (several shared processes keep the process being viewed) — `tests/test_process_detail_state.py::test_several_shared_processes_keep_the_process_being_viewed` · 확신 하
+  - 같음 「DEMO-B」
+- [ ] 같은 공정을 다시 그리는 회차는 고른 달을 그대로 둔다 — 첫 미달 달로 끌어가지 않는다. — `tests/test_process_detail_state.py::test_staying_on_the_process_keeps_the_picked_month` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] (taking the transfer slot empties it and drops a foreign value) — `tests/test_process_detail_state.py::test_taking_the_transfer_slot_empties_it_and_drops_a_foreign_value` · 확신 하
+  - 같음 화면 값 `test_taken` = `request`
+  - 안 보임 화면 값 `process_detail_request`
+  - 같음 화면 값 `test_taken` = `None`
+- [ ] (the address opens its process and month once and only its keys are removed) — `tests/test_process_detail_state.py::test_the_address_opens_its_process_and_month_once_and_only_its_keys_are_removed` · 확신 하
+  - 같음 「DEMO-C」 selectbox `process_detail_process` — value · selectbox
+  - 같음 화면 값 `process_detail_query_seen` = `(('process', 'DEMO-C'), ('month', '202602'), ('from', 'home'))`
+  - 같음 「DEMO-A」
+  - 안 보임 「process」 (소스 조각)
+- [ ] 기본 공정(공정별 요약·달마다 판정)은 세션·전달 칸·주소로 공정이 정해진 회차에 만들지 않는다. — `tests/test_process_detail_state.py::test_the_default_process_is_computed_only_when_nothing_else_chose_one` · 확신 하
+  - 같음 화면 값 `test_default_calls` = `1`
+  - 같음 「DEMO-C」
+  - 같음 「DEMO-B」
+  - 같음 화면 값 `test_default_calls` = `2`
+- [ ] 같은 화면에서 다시 도는 동안은 남고, 공정을 바꾸거나 새로 들어오면 걷힌다. — `tests/test_process_detail_state.py::test_the_origin_band_lasts_for_the_visit_and_the_process` · 확신 하
+  - 안 보임 화면 값 `process_detail_origin`
+- [ ] (the picker summary is built once per key) — `tests/test_process_detail_state.py::test_the_picker_summary_is_built_once_per_key` · 확신 하
+  - 같음 「DEMO-A」 차례 — test_items · session_state
+- [ ] 주소 메시지 하나가 브라우저 기록 하나다(프런트엔드가 받을 때마다 `history.pushState`). 키마다 지우면 기록이 키 수만큼 쌓여 뒤로를 눌러도 같은 화면이 그만큼 이어진다. — `tests/test_process_detail_state.py::test_the_read_keys_leave_the_address_in_one_message` · 확신 하
+  - 같음 「theme=dark」 차례
+- [ ] 옛 주소가 되돌아오는 것만 막는다. 인자가 걷힌 뒤 같은 링크로 다시 오면 다시 연다. — `tests/test_process_detail_state.py::test_the_same_link_applies_again_after_the_address_was_cleared` · 확신 하
+  - 같음 「DEMO-A」
+  - 안 보임 화면 값 `process_detail_query_seen`
+  - 같음 「DEMO-C」
+- [ ] 스크롤 시작 달은 새 방문·밖에서 들어옴·공정을 바꾼 회차에만 다시 정한다 — 칸을 눌러 달을 옮긴 뒤 다른 조건으로 앱 전체가 돌아도 그대로라 보던 가로 위치를 그 달로 되돌리지 않는다. — `tests/test_process_detail_state.py::test_the_scroll_start_stays_while_the_viewed_month_moves` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] (the session month survives a rerun) — `tests/test_process_detail_state.py::test_the_session_month_survives_a_rerun` · 확신 하
+  - 손으로 봄(위 문장으로)
+- [ ] (the transfer slot wins is consumed and starts the origin band) — `tests/test_process_detail_state.py::test_the_transfer_slot_wins_is_consumed_and_starts_the_origin_band` · 확신 하
+  - 안 보임 화면 값 `process_detail_request`
+  - 안 보임 「process」 (소스 조각)
+  - 같음 화면 값 `process_detail_month` = `202603`
+- [ ] (unreadable card values are left out of the band) — `tests/test_process_detail_state.py::test_unreadable_card_values_are_left_out_of_the_band` · 확신 하
+  - 같음 「필요 단축 일정 카드에서 열었습니다」
+- [ ] (column filter shows labels but keeps original selection values) — `tests/test_process_label_boundaries.py::test_column_filter_shows_labels_but_keeps_original_selection_values` · 확신 하 · 파일 단위 규칙 UI-DAT-10
+  - 같음 「절단 · MOLD」 차례 — options · multiselect
+  - 같음 화면 값 `probe_공정` = `['SAW']`
+  - 같음 「SAW」 — value · text
+- [ ] (admin ignored names and duplicate rejection escape tildes) — `tests/test_process_label_tilde_sinks.py::test_admin_ignored_names_and_duplicate_rejection_escape_tildes` · 확신 하 · 파일 단위 규칙 UI-TXT-01
+  - 보임 「없는\~공정\~1」 — help · caption · value
+- [ ] (home preference notices escape labels) — `tests/test_process_label_tilde_sinks.py::test_home_preference_notices_escape_labels` · 확신 하 · 파일 단위 규칙 UI-TXT-01
+  - 손으로 봄(위 문장으로)
+- [ ] (process picker buttons and auto off line escape labels) — `tests/test_process_label_tilde_sinks.py::test_process_picker_buttons_and_auto_off_line_escape_labels` · 확신 하 · 파일 단위 규칙 UI-TXT-01
+  - 보임 「CoW~검사~A」 — body · html
+- [ ] HOME 공정 필터 팝업 — 「확보율 없음」 구역에 선 계산 밖 공정 단추는 이름 오른쪽에 「계산 밖」 이 붙고(최저 확보율과 같은 `::after` 자리) 풍선이 그 소요기준 까닭을 말한다. 단추 라벨은 표시명, 소요기준 글의 키 · 콜백은 원본 공정이다. 같은 구역의 다른 공정 · 다른 구역은 그대로다. — `tests/test_process_picker.py::test_an_outside_calculation_tile_says_so_in_the_unavailable_group` · 확신 하
+  - 같음 「몰드 · 포장 · 검사」 차례 — label · button
+  - 보임 「.st-key-home_bn_tile_0 button::after { content: "97%"; }」 (소스 조각) — body · html
+  - 보임 「.st-key-home_bn_tile_1 button::after { content: "계산 밖"; }」 — body · html
+  - 안 보임 「home_bn_tile_2 button::after」 — body · html
+  - 보임 「원본 공정: DEMO_BOX\A 소요기준 BOX — 산식이 정해질 때까지 계산 밖입니다(추가 예정).\A ON · 누르면 제외」 — body · html
+  - 보임 「원본 공정: DEMO_C\A 조회기간에 유효한 확보율이 없어 판정하지 않습니다.」 — body · html
+  - 보임 「**확보율 없음 · 2**」 — value · markdown
+  - 같음 화면 값 `toggled` = `DEMO_BOX`
+- [ ] (home draws one donut slice and legend entry per part) — `tests/test_product_share_parts.py::test_home_draws_one_donut_slice_and_legend_entry_per_part` · 확신 하
+  - 보임 「DEMO PRODUCT A (DEMO_CUSTOM_A)」 (소스 조각) — text · production_lob_labels · spy_figures · session_state
+  - 보임 「DEMO PRODUCT A (DEMO_CUSTOM_B)」 (소스 조각) — text · production_lob_labels · spy_figures · session_state
+- [ ] 과거 열 · 조각의 부품 판정 메모(`home._remembered("product_parts", …)`)는 HOME 계산 키의 계산 토큰으로 갈린다. 시나리오를 바꾸면 메모 칸이 지워지지만(`_STALE_VALUE_KEYS`), 같은 시나리오에서 편집을 적용하면 내용 토큰만 바뀌고 메모 칸은 남는다 — 그때 앞 판정이 남으면 둘째 부품을 넣은 제품의 과거 달이 「제품 (-)」 가 아니라 접힌 제품 이름(그 제품 전체처럼 읽히는 조각 · 새 색 칸)으로 선다. 한 값 시드로 메모를 채운 뒤 같은 시나리오에 두 부품 표를 적용해 다시 그린다. — `tests/test_product_share_parts.py::test_home_judges_the_past_parts_again_after_an_edit_in_the_same_scenario` · 확신 하
+  - 안 보임 「DEMO PRODUCT A (-)」 (소스 조각)
+- [ ] Past Data 를 켠 HOME 은 부품을 가르는 제품의 과거 달을 「제품 (-)」 조각 · 줄로 그린다 — 페이지가 리비전 계획 전체로 낸 판정을 과거 조각(`past_product_volume`)과 계획 세부수량 과거 열(`past_plan_detail_to_wide`)에 넘기는지 본다. 판정이 비면 과거가 접힌 제품 이름(그 제품 전체처럼 읽히는 줄 · 새 색 칸)으로 선다. — `tests/test_product_share_parts.py::test_home_names_the_past_of_a_split_product_with_the_marker` · 확신 하
+  - 앞이 같음 「… (」 (틀) (소스 조각)
+- [ ] UPEH 경로가 쓰는 일수 칸을 비우면 적용할 때 문장으로 막고(칸 오류가 아니다) 초안은 남는다. — `tests/test_reference_grid_page.py::test_a_business_rule_error_is_a_sentence_and_keeps_the_draft` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 보임 「UPEH 경로가 씁니다」 — value · error
+  - 보임 「Process-A」 — value · error
+  - 안 보임 화면 값 `test_month_updates`
+- [ ] 초안이 없던 표의 첫 편집이 서버에 닿기 전에 누른 「변경사항 적용」 — 그리드는 편집기를 닫는 순간(누름의 pointerdown 이 부른 blur) 그 편집을 보내고, 누름은 그 출납 값을 함께 싣고 온다. 단추가 늘 켜져 있어 그 누름이 버려지지 않고, 출납 콜백이 회차 맨 앞에서 쌓은 op 를 본문이 단추보다 먼저 반영해(`apply_grid_inbox`) 같은 누름 하나로 그 편집까지 적용한다(E2E E1-D2). — `tests/test_reference_grid_page.py::test_a_first_edit_that_arrives_with_the_press_is_applied` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 안 보임 화면 값 `active_scenario`
+  - 같음 화면 값 `revision` = `2`
+  - 보임 「일수 편집값을 활성 시나리오에 적용했습니다」 — value
+- [ ] 초안이 없던 표의 첫 op 가 아무것도 바꾸지 않으면(빈칸에 Delete · 양식과 같은 값) 그 회차에 변경 칩·화면 탭 점이 서지 않는다 — 출납 콜백이 둔 빈 초안 자리를 반영이 None 으로 걷고 한 번 다시 돈다(2026-11-03 마지막 검토 C1). — `tests/test_reference_grid_page.py::test_a_first_op_that_changes_nothing_leaves_no_chip_mark` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 안 보임 「app_pages/reference_data.py」
+- [ ] 일수는 정수만 받는다 — 30.5 는 칸 오류로 남고(옛 편집표는 말없이 30), 「변경사항 적용」 은 고칠 칸을 알리고 멈춘다. — `tests/test_reference_grid_page.py::test_a_fractional_day_is_a_cell_error_and_apply_stops_on_it` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 보임 「고칠 칸 1개」 — value · markdown
+  - 안 보임 화면 값 `test_month_updates`
+- [ ] 칸을 손으로 고친 일을 머리 칩 · 판이 「붙여넣기 대기」 라 부르지 않는다(UI-DAT-11). 화면을 떠나도 남으므로 묶음은 「화면을 떠나면 사라짐」 이 아니라 「저장 안 함」 이다. — `tests/test_reference_grid_page.py::test_a_hand_edited_draft_is_named_as_an_unapplied_edit_in_the_chip` · 확신 하 · 규칙 UI-DAT-11
+  - 같음 「keep · 기준 정보」 차례 — group · page
+  - 같음 「기준 정보 적용 전 · 적용 전 편집 · 일수」 차례 — top · text
+- [ ] 초안이 없는 「변경사항 적용」 누름은 누른 회차에 보고 아무것도 하지 않는다 — 리비전 · 내용 토큰이 그대로이고(같은 값 적용으로 「미저장 변경」 이 켜지지 않는다) 알림도 없다(설계 규칙 UI-INP-07 「누른 회차에 판정」, 2026-11-19 보드 m19-e2e-first-apply (가)). 적용한 바로 뒤의 빠른 둘째 누름도 같다. — `tests/test_reference_grid_page.py::test_a_press_with_no_draft_does_nothing` · 확신 하 · 규칙 UI-INP-07
+  - 안 보임 화면 값 `active_scenario`
+  - 안 보임 error — error
+- [ ] (a read view leaves the status line without a scope) — `tests/test_reference_grid_page.py::test_a_read_view_leaves_the_status_line_without_a_scope` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 손으로 봄(위 문장으로)
+- [ ] 고칠 칸 알림은 단추 줄 뒤에 그려진다 — 그래야 한 줄 규칙이 풀리고 단추 바로 아래 선다. — `tests/test_reference_grid_page.py::test_a_refused_apply_stands_right_under_the_buttons_after_the_action_row` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 손으로 봄(위 문장으로)
+- [ ] 공용 표시순서만 바뀐 회차에 그리드 초안은 남고 같은 업무 키 칸에 붙는다 — 옛 편집표는 줄 위치라 비우고 알렸다(그 알림에 일수가 끼지 않는다). — `tests/test_reference_grid_page.py::test_a_row_order_change_keeps_the_grid_draft_on_its_business_key` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 같음 「Process-A · Process-B」 차례
+  - 같음 「Process-B · Process-A」 차례
+  - 안 보임 「일수」 — value · warning
+- [ ] 원본(버전·리비전·기간)이 바뀌면 초안·이력을 버린다 — 새 `gen` 이 서서 그 전에 보낸 op 는 버려지고 수가 토스트로 간다. — `tests/test_reference_grid_page.py::test_a_source_change_drops_the_grid_draft_and_the_ops_sent_before` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 손으로 봄(위 문장으로)
+- [ ] 측정률 표가 통째로 비면 그리드는 빈 표(머리만)를 싣고, 작업 줄 칸에 빈 결과 한 줄을 쓴다 — 1.0 으로 계산한다는 것은 그 줄의 풍선이다(파란 상자 아님). 거를 줄이 없어 사이드바 필터는 서지 않는다. — `tests/test_reference_grid_page.py::test_an_emptied_ratio_table_rides_the_grid_as_an_empty_table` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 같음 「RQ_LOT_RATIO」 — table
+  - 안 보임 「측정률」 — value
+  - 같음 「이 기간에 Lot측정률 행이 없습니다.」 차례 — value · caption
+  - 보임 「측정률 1.0 으로 계산합니다」 — help · caption · value
+- [ ] 설비대수는 빈칸 = 0 대다 — 비운 칸은 0 으로 다듬어 초안에 들고(양식이 0 이면 바뀐 것이 없다), 적용하면 0 대로 저장한다. 껍데기 형식이 그 규칙을 브라우저에 알린다(「빈칸 = 0」). — `tests/test_reference_grid_page.py::test_an_equipment_blank_is_zero_units` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 같음 「fixed」 — kind · fmt
+- [ ] 표를 바꾸는 회차에 함께 온 op(고친 뒤 곧바로 다른 종류를 누름)도 그 표 초안에 쓴다. — `tests/test_reference_grid_page.py::test_an_op_sent_just_before_switching_lands_in_its_own_table` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 같음 「RQ_RUN_RATE」 — table
+- [ ] 이 화면이 적용한 표의 초안은 머리가 이미 빼고 센다 — 적용 뒤 회차를 한 번 더 돌지 않는다. — `tests/test_reference_grid_page.py::test_an_own_apply_does_not_spend_one_more_run_on_the_head` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 같음 화면 값 `probe_head` = `[]`
+  - 같음 화면 값 `probe_runs` = `runs + 2`
+- [ ] 생산 계획(PKG PLAN·수율)처럼 다른 화면의 적용은 리비전만 올린다 — 내용이 그대로인 표의 초안·이력은 남고(업무 키라 같은 칸에 붙는다) 버렸다는 알림도 없다. 전에는 어느 화면의 적용이든 아홉 표 초안을 말없이 모두 버렸다(2026-11-03 리뷰 — Guide 「다른 화면에 다녀와도 그대로」 와 어긋남). — `tests/test_reference_grid_page.py::test_another_pages_apply_keeps_the_drafts_of_the_tables_it_did_not_touch` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 손으로 봄(위 문장으로)
+- [ ] 다른 화면의 적용이 일수 표 내용도 바꿨다 — 그 표 초안만 버리고(옛 양식에 붙은 값이다) 작업 줄에 한 번 알린다. 효율 초안은 남는다. 버린 초안을 앱 머리에서 걷으려 다시 도는 회차가 있어도 표지는 하나다 — 둘이면 Alarm 줄이 「×2」 로 센다. — `tests/test_reference_grid_page.py::test_another_pages_apply_that_changed_a_table_drops_only_its_draft_and_says_so` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 보임 「다른 화면의 적용으로 표 내용이 바뀌어 적용하지 않은 편집(일수 1칸)을 버렸습니다」 — value · warning
+  - 안 보임 「다른 화면의 적용으로」 — value · warning
+- [ ] 적용은 옛 편집표와 같은 길이다 — 활성 리비전이 오르고 새 내용 토큰이 서며, 작업 줄 아래에 성공 글이 서고, 그 표 초안만 사라진다. — `tests/test_reference_grid_page.py::test_apply_raises_the_revision_and_drops_only_that_tables_draft` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 안 보임 화면 값 `active_scenario`
+  - 보임 「일수 편집값을 활성 시나리오에 적용했습니다」 — value
+- [ ] 탭이 없고 종류 단추 한 줄(옛 탭 차례, 기본 UPEH)이 선다 — 설비대수 안쪽 탭도 단추로 폈다. — `tests/test_reference_grid_page.py::test_dataset_buttons_replace_the_tabs` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 안 보임 tabs — tabs
+  - 같음 「RQ_UPEH · RQ_EQP_OWN · RQ_EQP_LENT · RQ_EQP_AVBL · RQ_RUN_RATE · RQ_VITAL · RQ_RUN_DAY · RQ_LOT_RATIO · RQ_WF_RATIO · STEP」 차례
+  - 같음 「RQ_UPEH」 — table
+- [ ] 고친 직후(300ms 출납 묶음 안) 「편집 취소」 — 누름의 focusout 이 보낸 op 는 일부러 버린 편집이다. 초안은 비고(변경 칩도 서지 않는다) 「표가 바뀌기 전에 보낸 편집 … 다시 고쳐 주세요」 토스트는 서지 않는다(2026-11-03 리뷰). — `tests/test_reference_grid_page.py::test_discarding_right_after_an_edit_drops_the_batched_op_without_a_retry_toast` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 안 보임 「다시 고쳐」 — text · toast
+  - 안 보임 「기준 정보 · 일수」 — value · markdown · sidebar
+- [ ] 편집 표 아홉이 모두 같은 그리드 마운트에 실린다 — 종류를 바꾸면 그 표를 싣고(다시 마운트하지 않는다), 표마다 고친 초안은 다른 표를 고르고 돌아와도 제 표에 남는다. 그 표의 작업 줄(적용 단추 key)이 서고, 초안이 있는 표의 단추에 점이 찍힌다. — `tests/test_reference_grid_page.py::test_every_edit_table_rides_the_one_grid_and_keeps_its_own_draft` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 보임 「…_apply」 (틀) — button
+- [ ] 효율·측정률은 분수 1 이 상한이다 — 「85」 는 칸 오류(85 배가 되는 실수를 막는다)로 남고, 「85%」 는 0.85 로 받는다. 오류 문구는 껍데기 글이 0.85 · 85% 꼴을 알려 준다. — `tests/test_reference_grid_page.py::test_ratio_tables_read_percent_and_refuse_a_whole_number` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 같음 「percent」 — kind · fmt
+  - 보임 「85% 는 0.85 또는 85% 로 적습니다」 — max · errors · texts
+  - 보임 「고칠 칸 1개」 — value · error
+  - 안 보임 화면 값 `test_month_updates`
+- [ ] 일수를 고치고 다른 종류(편집 표·읽기 보기)를 골랐다 돌아와도 초안이 남는다. 그리드 요소는 모든 회차에 같은 key·같은 차례로 서고(다시 마운트되지 않는다) 편집 표는 그 표를, 읽기 보기는 표 없는 껍데기를 싣는다. — `tests/test_reference_grid_page.py::test_switching_datasets_keeps_the_grid_draft_and_the_mount` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 같음 「RQ_RUN_DAY」 — table
+- [ ] 작업 줄(적용·붙여넣기·편집 취소)은 표 위다 — 「편집 취소」 는 그 표 초안만 버린다. — `tests/test_reference_grid_page.py::test_the_action_row_sits_above_the_grid_and_discard_drops_the_draft` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 안 보임 「capa_run_day_editor_discard」 — button
+  - 같음 「:material/delete_sweep:」 button `capa_run_day_editor_discard` — button
+  - 안 보임 「undo」 (소스 조각)
+- [ ] 「변경사항 적용」 은 초안이 없어도 잠그지 않고 풍선은 늘 하는 일이다 — 잠긴 까닭 풍선이 없다(UI-INP-07 「누른 회차에 판정」, 2026-11-19 보드 m19-e2e-first-apply (가)). 첫 편집이 서버에 닿기 전의 누름이 잠긴 단추에 닿아 버려지던 것(E2E E1-D2)을 막는다. — `tests/test_reference_grid_page.py::test_the_apply_is_always_open_and_says_what_it_does` · 확신 하 · 규칙 UI-INP-07
+  - 같음 「적용 후 계산에 반영됩니다. 보관하려면 새 리비전을 저장하세요.」 button `capa_run_day_editor_apply` — help · button
+- [ ] 다른 화면의 적용이 일수 표를 바꾼 회차에 효율 초안을 비우는 op(Ctrl+Z)도 함께 왔다 — 반영이 초안을 비워 그 회차가 다시 돌아도(C1) 일수 초안을 버렸다는 알림은 다시 돈 회차에 한 번 선다. 그다음 회차에는 없다. — `tests/test_reference_grid_page.py::test_the_dropped_notice_survives_the_rerun_of_a_run_that_emptied_a_draft` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 보임 「다른 화면의 적용으로 표 내용이 바뀌어 적용하지 않은 편집(일수 1칸)을 버렸습니다」 — value · warning · gen · session_state
+  - 안 보임 「다른 화면의 적용으로」 — value · warning · gen · session_state
+- [ ] 표 위 줄을 합쳤다(UI-LAY-11) — 편집 범위 값은 표 위가 아니라 표 아래 상태 줄이고, 필터로 줄이 빠지면 그 사실도 함께 간다. — `tests/test_reference_grid_page.py::test_the_edit_scope_moved_to_the_status_line_under_the_table` · 확신 하 · 규칙 UI-LAY-11
+  - 안 보임 「편집 범위」 — value · markdown
+  - 앞이 같음 「편집 범위 」 — scope
+  - 보임 「전체 2개 행」 — scope
+  - 안 보임 「필터로」 — scope
+  - 끝이 같음 「필터로 1개 행 표시」 — scope
+- [ ] 종류 단추 점은 페이지가 그리는 `<style>` 이다 — 고친 표(일수 = 7번째 단추)에 점 규칙이 서고, 고치기 전에는 없다(단위 시험은 CSS 만, 페이지 시험은 넘긴 집합만 보던 틈 — 2026-11-03 리뷰). — `tests/test_reference_grid_page.py::test_the_edited_dataset_button_gets_its_dot_drawn_on_the_page` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 손으로 봄(위 문장으로)
+- [ ] 「고칠 칸」 알림은 마크다운(`st.error`)이다 — 공정 표시명 「E2E~가정~A」 가 지움선이 되지 않게 칸마다 `literal_markdown` 으로 막는다. — `tests/test_reference_grid_page.py::test_the_error_notice_escapes_the_names_it_puts_in_markdown` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 손으로 봄(위 문장으로)
+- [ ] 기간 등 원본이 바뀌어 본문이 초안을 버리면 앱 머리는 이미 그 초안을 세어 그렸다 — 다음 조작을 기다리지 않고 그 회차에 한 번 다시 돌아 칩 · 탭 점을 함께 걷는다(UI-DAT-11). — `tests/test_reference_grid_page.py::test_the_head_stops_counting_a_draft_the_page_dropped_on_a_source_change` · 확신 하 · 규칙 UI-DAT-11
+  - 같음 화면 값 `probe_head` = `['기준 정보 · 일수']`
+  - 같음 화면 값 `probe_head` = `[]`
+  - 같음 화면 값 `probe_runs` = `runs + 2`
+  - 같음 화면 값 `probe_runs` = `runs + 3`
+- [ ] 일수는 정수만 받는다 — 그리드는 30.5 를 칸 오류로 막고, 「Excel 붙여넣기」 도 같은 규칙으로 막는다(전에는 붙여넣기가 RUN_DAY 30.5 를 그대로 적용했다). — `tests/test_reference_grid_page.py::test_the_paste_popup_refuses_a_fractional_day_like_the_grid` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 보임 「0 이상 정수」 — value
+  - 보임 「'30.5'」 — value
+  - 안 보임 화면 값 `test_month_updates`
+- [ ] (the paste popup warns about the draft and applying it drops the draft) — `tests/test_reference_grid_page.py::test_the_paste_popup_warns_about_the_draft_and_applying_it_drops_the_draft` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 안 보임 warning — warning
+- [ ] 「Excel 붙여넣기」 양식은 필터 이전의 전체 표다(부분 표가 되면 행 집합 검증을 통과해 나머지 공정을 그 기간에서 지운다) — 그리드는 필터로 한 줄만 보여도 양식은 두 줄이다. — `tests/test_reference_grid_page.py::test_the_paste_template_is_the_whole_table_while_the_filter_narrows_the_grid` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 같음 「Process-B」 차례
+  - 같음 「Process-A · Process-B」 차례
+- [ ] 여유율(편중률)은 1 을 넘을 수 있다 — 「150%」 를 1.5 로 받는다(상한 없음). — `tests/test_reference_grid_page.py::test_the_vital_table_takes_a_percent_over_one` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 손으로 봄(위 문장으로)
+- [ ] (thousands commas are read and text is a cell error) — `tests/test_reference_grid_page.py::test_thousands_commas_are_read_and_text_is_a_cell_error` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 손으로 봄(위 문장으로)
+- [ ] (undo and redo go through the server history) — `tests/test_reference_grid_page.py::test_undo_and_redo_go_through_the_server_history` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 손으로 봄(위 문장으로)
+- [ ] Ctrl+Z 로 마지막 편집을 되돌려 초안이 0칸이 되면 그 회차에 변경 칩·화면 탭 점이 사라진다. `app.py` 는 그 표지를 페이지(반영)보다 **먼저** 그리므로, 반영이 초안을 비운 회차는 한 번 다시 돈다 — 전에는 다음 조작까지 표지가 남았다(2026-11-03 마지막 검토 C1). 다시 도는 것은 한 번뿐이고 보통 편집 회차는 다시 돌지 않는다. — `tests/test_reference_grid_page.py::test_undo_back_to_no_edit_drops_the_chip_and_tab_marks_in_that_run` · 확신 하 · 파일 단위 규칙 UI-DAT-11
+  - 같음 「기준 정보 · 효율」 차례
+  - 보임 「app_pages/reference_data.py」
+  - 안 보임 「app_pages/reference_data.py」
+- [ ] 확인 창 글이 브라우저에 닿기 전에 누른 블록(`discard` 없음)은 초안을 두고 층을 열지 않으며 층 목록 알림 칸에 한 줄 알린다 — 말없이 버리지 않는다. 확인 창에 「확인」 을 받은 누름 (`discard`)은 초안을 버리고 연다. — `tests/test_space_floor_state_page.py::test_a_block_press_that_was_not_asked_keeps_the_draft_and_says_so` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 보임 「저장하지 않은 층 사용 편집이 있어」 — value · warning
+  - 보임 「C2 1F」 — value · warning
+  - 안 보임 화면 값 `space_status_selected_floor`
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 2F': 'UNUSED'}`
+  - 같음 화면 값 `space_status_selected_floor` = `1F`
+  - 안 보임 화면 값 `space_floor_state_draft_v1`
+  - 안 보임 화면 값 `space_floor_state_base_v1`
+- [ ] (a building head turns its six floors off at once) — `tests/test_space_floor_state_page.py::test_a_building_head_turns_its_six_floors_off_at_once` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 세대를 올리지 않는 칸 편집 뒤에도 동 머리가 맞는다 — 회차마다 세션에 적는다(검토 고침 10). — `tests/test_space_floor_state_page.py::test_a_cell_edit_turns_the_building_head_to_mixed_on_the_next_run` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 「ACTIVE」 — value · segmented_control
+  - 같음 「C2」 — label · segmented_control
+  - 같음 「C2 · 사용 5/6」 — label · segmented_control
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 3F': 'NOT_LINE'}`
+- [ ] 남이 C1 을 「생산라인 아님」 으로 저장하고, 옛 화면에서 C1 동 머리를 「사용 안 함」 으로 바꾼 저장 누름이 빠르게 두 번 간다(2026-10-26 E2E 5회차). 남이 「저장」 전에 저장했으면 끄기 확인을 건너뛰고 「저장」 누름이 곧장 거부되고(I73), 확인을 띄운 뒤에 저장했으면 「끄고 저장」 누름이 거부된다. 둘째 누름은 옛 화면의 위젯 값을 그대로 보낸다 — 동 머리 값(내 옛 변경)이 거부 회차가 올린 새 세대로 다시 얹히고, 거부 알림은 둘째 회차가 다시 그리며 사라져, 다음 저장이 남의 저장을 말없이 덮었다. 거부는 남고 초안은 최신 그대로다. — `tests/test_space_floor_state_page.py::test_a_fast_second_press_after_another_save_keeps_the_refusal_and_the_latest_draft` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 「호기 남은 층 C1 1F · 공식 배치 호기 3대」 차례
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{f'C1 {floor}': 'NOT_LINE' for (_, floor) in _C1}`
+  - 보임 「바뀐 층 0개」 — value · caption
+  - 보임 「바뀐 층이 없습니다」 — value
+- [ ] 손으로 넣은 빈 사유 비활성 행(앱으로는 못 만든다)은 도면·목록·편집표가 같은 「사용 안 함」 이고, 편집을 켠 것만으로 바뀐 층이 생기지 않는다 — 편집표가 그 층을 「사용」 으로 그리고 「바뀐 층 1개」 로 세던 것(2026-10-27 표적 E2E). 그대로 저장해도 그 층은 사용으로 돌아가지 않는다. — `tests/test_space_floor_state_page.py::test_a_hand_written_blank_reason_floor_stays_inactive_in_the_editor` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 「사용 안 함」 — inactive · scope
+  - 같음 「사용 안 함」
+  - 보임 「바뀐 층 0개」 — value · caption
+  - 보임 「바뀐 층이 없습니다」 — value
+- [ ] 빠른 두 번 누름 — 그린 회차의 세대가 지금과 다르면 쓰지도 알리지도 않는다. — `tests/test_space_floor_state_page.py::test_a_press_drawn_in_an_older_generation_does_nothing` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 브라우저 칸은 UTF-16 20단위에서 끊지만(붙여넣기도) 저장 입구가 한 번 더 본다 — 거절은 알림 칸이고 쓰지 않으며 편집은 남는다. — `tests/test_space_floor_state_page.py::test_a_reason_that_cannot_be_stored_is_refused_on_save` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 3F': typed}`
+- [ ] 사유는 마크다운으로 읽지 않는다 — 배너·성공 알림은 `literal_markdown` 으로 막고, 표·도면 블록 (JS 가 textContent 로 싣는다)에는 적은 글 그대로다. — `tests/test_space_floor_state_page.py::test_a_reason_with_markdown_characters_is_drawn_as_written` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 보임 「비활성 1개(… 1)」 (틀) — value
+  - 안 보임 「A~B~C *굵* [x](y)$1$」 — value
+  - 같음 「A~B~C *굵* [x](y)$1$」 차례
+  - 같음 「A~B~C *굵* [x](y)$1$」 — inactive · scope
+  - 같음 「:material/block: **비활성 층** · …」 (틀)
+  - 안 보임 「A~B~C *굵* [x](y)$1$」
+- [ ] 거절된 글은 편집표를 새로 세운 뒤에도 칸에 그대로다 — 도면·배너처럼 줄바꿈을 빈칸으로 그리면 보이는 글로는 무엇을 고칠지 알 수 없다(2026-10-26 리뷰). 칸을 다시 적으면 저장된다. — `tests/test_space_floor_state_page.py::test_a_refused_reason_stays_visible_in_its_cell_after_the_editor_is_rebuilt` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 보임 「C1 5F 사유에 줄바꿈·탭 같은 제어 문자는」 — value · error
+  - 보임 「그 칸을 지우고 다시 적으세요」 — value · error
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C1 5F': '가나\n다라'}`
+  - 같음 「가나
+다라」 (소스 조각)
+- [ ] (a row of the inactive table opens that floor with a banner) — `tests/test_space_floor_state_page.py::test_a_row_of_the_inactive_table_opens_that_floor_with_a_banner` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_status_selected_building` = `C1`
+  - 같음 화면 값 `space_status_selected_floor` = `1F`
+  - 같음 「C1-1F」 차례 — floor
+  - 같음 「:material/block: **비활성 층** · 사용 안 함」 차례
+  - 같음 「C1 1F」 — value · selectbox
+  - 보임 「C1 1F」 — options · selectbox
+  - 안 보임 「C2 1F」 — options · selectbox
+- [ ] (a save after someone else saved is refused and the draft is rebuilt) — `tests/test_space_floor_state_page.py::test_a_save_after_someone_else_saved_is_refused_and_the_draft_is_rebuilt` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 보임 「다른 사용자가 먼저 층 사용 설정을 저장해」 — value · warning
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C4 6F': 'NOT_LINE'}`
+- [ ] 성공은 알림창으로만 가 칸에 서지 않는다 — 저장 뒤 표가 틈만큼 밀렸다 돌아오지 않는다. — `tests/test_space_floor_state_page.py::test_a_save_success_adds_no_gap_to_the_view_notices` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 보임 「층 사용 설정을 저장했습니다」 — value
+- [ ] 적기 → 저장 → 다시 열기. 앞뒤 공백만 떼고 목록 표·도면 블록·편집표가 적은 글 그대로다. — `tests/test_space_floor_state_page.py::test_a_typed_reason_is_saved_and_shown_as_written_after_reloading` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 3F': '설비 반입 대기'}`
+  - 같음 「C2 · 사용 5/6」 segmented_control `space_floor_state_bulk_C2` — label · segmented_control
+  - 보임 「비활성 1개(설비 반입 대기 1)」 — value
+  - 같음 「설비 반입 대기」 — inactive · scope
+  - 같음 「설비 반입 대기」
+  - 보임 「바뀐 층이 없습니다」 — value
+- [ ] 머리 칸이 `gap=None` 이라 보기 모드 알림 칸의 경고가 머리 줄에 틈 없이 붙었다 — 남의 저장에 거부된 직후 스위치를 끈 회차다. 경고가 서는 회차에만 칸이 틈을 든다. — `tests/test_space_floor_state_page.py::test_a_warning_in_the_view_notices_stands_off_the_head_row` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 브라우저 글 칸의 `max_chars` 는 UTF-16 단위로 자른다 — 「가」×19 + 이모지(2단위)는 이모지 반쪽(짝 없는 서로게이트)으로 온다. 그 반쪽은 Arrow·DuckDB 가 UTF-8 로 싣지 못해 편집표가 깨지고 저장은 DB 를 무효로 만든다 — 접을 때 떼고, 반쪽이 남은 칸은 새로 세운다(2026-10-26 리뷰). — `tests/test_space_floor_state_page.py::test_an_emoji_cut_in_half_at_the_twenty_unit_limit_is_dropped` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 3F': '가' * 19}`
+- [ ] 끄기·켜기·사용 층의 사유 고르기는 편집표를 새 위젯으로 세우지 않는다 — 보던 스크롤·초점이 남는다(리뷰 결함 1). 위젯 id 가 바뀌면 `BrowserTables` 가 든 편집도 사라진다(브라우저와 같다). — `tests/test_space_floor_state_page.py::test_cell_edits_keep_the_same_editor_widget_so_the_view_stays_put` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C5 6F': 'UNUSED'}`
+  - 같음 「사용 안 함」 — value · dataframe · columns
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 3F': '생산라인 아님(사무·창고 등)', 'C5 6F': 'UNUSED'}`
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 3F': '생산라인 아님(사무·창고 등)'}`
+  - 보임 「바뀐 층 1개」 — value · caption
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 3F': 'UNUSED'}`
+- [ ] (changing only the reason does not ask) — `tests/test_space_floor_state_page.py::test_changing_only_the_reason_does_not_ask` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (every floor is in use by default) — `tests/test_space_floor_state_page.py::test_every_floor_is_in_use_by_default` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 「동 · 층 · 사용」 차례 — columns
+- [ ] 펼침 머리 「비활성 층 n개」 곁에 같은 이름의 표지를 또 세우지 않고, 표지의 몫이던 풍선 글은 「층 목록」 풍선 뒤에 잇는다(설계 규칙 UI-TXT-07). — `tests/test_space_floor_state_page.py::test_inactive_floors_stand_one_head_and_their_words_sit_in_the_list_balloon` · 확신 하 · 규칙 UI-TXT-07
+  - 같음 「비활성 층 1개」 차례 — label · expander
+  - 보임 「행을 고르면 그 층이 열립니다」 — help · caption · main · value
+  - 보임 「회색 빗금으로 흐리고 눌러도 열리지 않습니다」 — help · caption · main · value
+- [ ] 옛 코드 `UNUSED`·`NOT_LINE` 는 지금 글 그대로 보이고, 그 글을 그대로 적으면 그 코드다. — `tests/test_space_floor_state_page.py::test_legacy_codes_keep_their_labels_and_retyping_a_label_changes_nothing` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 「사용 안 함 · 생산라인 아님」 차례
+  - 같음 「사용 안 함」
+  - 같음 「생산라인 아님」
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C1 2F': 'UNUSED', 'C4 1F': 'NOT_LINE'}`
+  - 보임 「바뀐 층 0개」 — value · caption
+  - 보임 「바뀐 층이 없습니다」 — value
+- [ ] 한 메시지에 같은 줄의 사유 · 사용 두 칸이 함께 오면(사유 칸을 친 채 그 줄 사용 칸을 고르고 Space) 편집표 `on_change` 가 접은 값을 본문이 다시 접어 뒤집지 않는다 — 칸 편집은 그 위젯이 그린 초안 위에 한 번 접힌다. — `tests/test_space_floor_state_page.py::test_one_message_with_a_reason_and_the_use_cell_is_folded_once` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `expected`
+  - 보임 「바뀐 층 1개」 — value · caption
+- [ ] 담아 둔 알림도 칸에 서는 경고 · 오류만 틈을 든다 — 안내는 알림창으로만 간다. — `tests/test_space_floor_state_page.py::test_only_what_stands_in_the_view_notices_adds_the_gap` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] 층을 여는 콜백이 초안과 토글을 함께 버린다 — 페이지보다 먼저 도는 `app.py` 의 탭 점·떠나기 확인·테마 단추 확인이 층을 연 그 회차에 벌써 내려가야 한다(이미 버린 초안을 묻지 않는다). — `tests/test_space_floor_state_page.py::test_opening_a_floor_drops_the_draft_on_that_run_so_the_marker_is_down` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `marker_before_page` = `True`
+  - 같음 화면 값 `space_status_selected_floor` = `1F`
+  - 같음 화면 값 `marker_before_page` = `False`
+  - 안 보임 화면 값 `space_floor_state_draft_v1`
+  - 안 보임 화면 값 `space_floor_state_base_v1`
+- [ ] 토글은 FAB 화면을 그리지 않는 회차에 위젯 상태가 버려진다 — 돌아오면 꺼져 있고 초안도 없다 (테마 전환 표지가 거짓 「저장 안 함」 을 말하지 않는다). 바로 가기는 「변경을 버리고 열기」 체크 뒤다(2026-11-19). — `tests/test_space_floor_state_page.py::test_opening_a_floor_while_editing_drops_the_draft` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 2F': 'UNUSED'}`
+  - 안 보임 화면 값 `space_floor_state_draft_v1`
+  - 안 보임 화면 값 `space_floor_state_base_v1`
+- [ ] (revert brings back the saved states) — `tests/test_space_floor_state_page.py::test_revert_brings_back_the_saved_states` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C3 2F': 'UNUSED'}`
+- [ ] (saving without changes says so and writes nothing) — `tests/test_space_floor_state_page.py::test_saving_without_changes_says_so_and_writes_nothing` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 보임 「바뀐 층이 없습니다」 — value
+- [ ] (the active table still opens its floor) — `tests/test_space_floor_state_page.py::test_the_active_table_still_opens_its_floor` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 손으로 봄(위 문장으로)
+- [ ] (the address of an inactive floor opens it with the banner) — `tests/test_space_floor_state_page.py::test_the_address_of_an_inactive_floor_opens_it_with_the_banner` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_status_selected_floor` = `3F`
+  - 같음 「:material/block: **비활성 층** · 사용 안 함」 차례
+  - 같음 「C1 3F」 — value · selectbox
+  - 보임 「C1 3F」 — options · selectbox
+  - 안 보임 「C2 1F」 — options · selectbox
+- [ ] (the fab summary tells how many units sit on inactive floors) — `tests/test_space_floor_state_page.py::test_the_fab_summary_tells_how_many_units_sit_on_inactive_floors` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 끝이 같음 「 · 비활성 층 3대」 — summary · scope
+  - 같음 「사용 안 함」 — inactive · scope
+- [ ] 층 상세 아래 호기 표와 그 머리 줄 「층 전체 보기」 는 도면 위 「호기 정보」 창으로 옮겼다 (2026-11-03 사용자 요청) — 표 도구 막대가 가로챌 머리 줄 단추도, 본문 표도 없다. — `tests/test_space_floor_state_page.py::test_the_floor_detail_has_no_table_below_the_drawing` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_status_selected_floor` = `1F`
+  - 안 보임 dataframe — dataframe
+- [ ] 표에서 머리 줄 오른쪽 끝 `사용 편집` 으로 옮긴 누름을 표 도구 막대가 가로챘다(2026-10-26 E2E). 그 띄움은 남기되 빈 알림 칸은 표 앞에 틈을 더하지 않는다 — 머리 칸이 `gap=None` 이고 위 구획과는 구획 사이만큼 떨어져 제목이 표의 머리로 읽힌다(설계 규칙 UI-CON-05). — `tests/test_space_floor_state_page.py::test_the_floor_list_table_keeps_its_toolbar_off_the_edit_switch` · 확신 하 · 규칙 UI-CON-05
+  - 손으로 봄(위 문장으로)
+- [ ] 층 사용 편집 초안이 있는 동안 사이드바 `층 바로 가기` 는 팝오버 안 「변경을 버리고 열기」 체크 뒤에만 고른다(같은 화면 「공식으로 바꾸기」 팝오버와 같은 꼴) — 체크 전에는 고르기 칸이 잠겨 초안이 그대로다. 잃을 것이 없으면(편집만 켬) 지금처럼 바로 고르는 칸이고 FAB 도면의 확인 글도 비었다(설계 규칙 UI-STA-02). — `tests/test_space_floor_state_page.py::test_the_jump_asks_in_a_popover_only_while_a_floor_draft_is_pending` · 확신 하 · 규칙 UI-STA-02
+  - 같음 「」
+  - 같음 「변경을 버리고 열기」 — label · checkbox
+  - 보임 「Space 현황 · 층 사용 편집」
+  - 보임 「{target}」 (소스 조각)
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 2F': 'UNUSED'}`
+- [ ] 값 줄은 끄는 층 전부가 아니라 호기가 남아 묻는 층만 적는다 — 호기 없는 층을 함께 꺼도 「끄는 층」 이라 말해 그 층이 어디에도 없었다. 수는 공식 배치 기준이라고 밝힌다 — 가정 배치에만 호기가 있는 층의 「호기 0대」 가 호기가 있어 묻는 확인과 어긋나 보였다. — `tests/test_space_floor_state_page.py::test_the_off_confirm_names_only_floors_with_units_and_counts_the_official_layout` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 「바뀐 층 2개」 — value · caption
+  - 같음 「호기 남은 층 C1 1F · 공식 배치 호기 3대」 차례
+  - 보임 「적지 않은 층도 함께 꺼집니다」 button `space_floor_state_confirm_save` — help · button
+  - 같음 「호기 남은 층 C4 1F · 공식 배치 호기 0대」
+- [ ] 확인 칸은 값 줄과 단추뿐이고 경고 상자 · 설명 문장을 늘어놓지 않는다 — 뜻은 `끄고 저장` 풍선이다(설계 규칙 UI-NTF-09, 그림 검수표 equip-41 과 같은 꼴). — `tests/test_space_floor_state_page.py::test_the_off_confirm_stands_a_value_line_and_keeps_its_words_in_the_button_balloon` · 확신 하 · 규칙 UI-NTF-09
+  - 안 보임 warning — warning
+- [ ] 사유 칸은 직접 적는 글 칸이다(2026-10-26 결정) — 20자, 도움말에 예시 두 문구, `string` 고정. — `tests/test_space_floor_state_page.py::test_the_reason_column_takes_free_text_up_to_twenty_characters` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 보임 「… · …」 (틀) — help · columns · dataframe · value
+  - 보임 「생산라인 아님\(사무·창고 등\)」 — help · columns · dataframe · value
+  - 같음 「string」 — value · dataframe · columns
+- [ ] (the sample fleet locks the switch and turns it off) — `tests/test_space_floor_state_page.py::test_the_sample_fleet_locks_the_switch_and_turns_it_off` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 안 보임 「호기」 — columns · value · dataframe
+- [ ] 테마 전환 미저장 표지(`app.py`)는 세션만 읽는다 — 편집 중(위젯 밖 칸 `EDITING_KEY` — 토글 위젯 상태가 없어도)이고 초안이 편집 시작 저장본과 다를 때만 참이다. — `tests/test_space_floor_state_page.py::test_the_theme_marker_counts_only_a_live_changed_draft` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `pending_result` = `expected`
+- [ ] `app.py` 의 표지는 페이지(초안 접기)보다 먼저 돈다 — 칸 하나를 고친 그 회차에 벌써 서야 첫 편집 직후 테마를 바꿔도 묻는다(리뷰 결함 2). 끈 칸을 다시 켜 저장본과 같아지면 내린다. — `tests/test_space_floor_state_page.py::test_the_theme_marker_sees_a_cell_edit_on_its_own_run` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `marker_before_page` = `False`
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C1 3F': 'UNUSED'}`
+  - 같음 화면 값 `marker_before_page` = `True`
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{}`
+- [ ] 적은 사유도 탭 점·떠나기 확인·테마 표지가 페이지보다 먼저 센다 — 저장본과 같은 글로 되적으면 내린다. — `tests/test_space_floor_state_page.py::test_the_theme_marker_sees_a_typed_reason` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `marker_before_page` = `False`
+  - 같음 화면 값 `marker_before_page` = `True`
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C1 3F': '창고'}`
+- [ ] 남이 먼저 저장한 뒤 호기가 남은 층을 끄고 「저장」 하면 끄기 확인을 먼저 받고, 「끄고 저장」 뒤에야 「다른 사용자가 먼저 … 반영하지 않았습니다」 가 떴다(E2E r3). 결국 반영되지 않을 확인을 건너뛰고 곧장 거부를 알린다 — 초안은 최신 저장본으로 다시 선다. — `tests/test_space_floor_state_page.py::test_turning_off_a_floor_with_units_after_someone_else_saved_skips_the_confirm` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 안 보임 화면 값 `space_floor_state_confirm_v1`
+  - 보임 「다른 사용자가 먼저 층 사용 설정을 저장해」 — value · warning
+- [ ] C1 1F 에는 단일 둘 + 모듈 묶음 넷 = 설비 3대. 막지 않고 확인한다(S4). — `tests/test_space_floor_state_page.py::test_turning_off_a_floor_with_units_asks_first` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 「호기 남은 층 C1 1F · 공식 배치 호기 3대」 차례
+  - 안 보임 화면 값 `space_floor_state_confirm_v1`
+  - 보임 「층 사용 설정을 저장했습니다」 — value
+  - 같음 「1F」 차례
+- [ ] (turning one floor off saves it and moves it to the folded table) — `tests/test_space_floor_state_page.py::test_turning_one_floor_off_saves_it_and_moves_it_to_the_folded_table` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C1 3F': 'UNUSED'}`
+  - 보임 「바뀐 층 1개」 — value · caption
+  - 보임 「비활성 1개(사용 안 함 1)」 — value
+  - 안 보임 화면 값 `space_floor_state_draft_v1`
+  - 안 보임 화면 값 `space_floor_state_base_v1`
+  - 같음 「비활성 층 1개」 차례 — label · expander
+  - 안 보임 「C1 3F」 selectbox `space_status_floor_jump_fab` — options · selectbox
+- [ ] 옛 코드 글자 「UNUSED」·「NOT_LINE」 을 그대로 적으면 그 코드다 — 저장된 글로는 옛 코드와 가를 수 없다. 칸은 곧바로 그 글(「생산라인 아님」)로 새로 세워 저장 뒤와 같게 보인다. — `tests/test_space_floor_state_page.py::test_typing_a_legacy_code_shows_its_label_at_once` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
+  - 같음 화면 값 `space_floor_state_draft_v1` = `{'C4 2F': 'NOT_LINE'}`
+  - 같음 「생산라인 아님」
+- [ ] 부가 설명 글의 풍선(`caption_help`)은 준 줄에만 선다 — 부가 설명이 없으면 풍선도 서지 않는다(자리 글은 값 · 표지만이고 그 뜻은 풍선 — 설계 규칙 UI-TXT-04). — `tests/test_table_toolbar.py::test_the_heading_caption_carries_its_balloon_only_when_given` · 확신 하 · 규칙 UI-TXT-04
+  - 손으로 봄(위 문장으로)
+- [ ] 표 제목 줄(`table_heading_row`)은 곁에 맨 CSV 단추(35px) · 「내려받기 ▾」 메뉴(28px) · 「표시 범위」 칸 무엇이 서든 35px 하나다 — 산출 결과 탭을 오가거나 소요대수 「상세」 를 켜고 끌 때 표 윗선이 그대로다(2026-11-11 다음 배포 물음 보드 C9 뒤 (나)). 높이는 줄 key 접두어로 걸고 서식은 메뉴 높이와 같은 앱 전체 서식 한 `st.html` 에 한 번 싣는다. 메뉴는 28px 그대로다. — `tests/test_table_toolbar.py::test_the_heading_row_is_one_height_whatever_stands_beside` · 확신 하 · 규칙 UI-PRF-03
+  - 같음 「<style>[class*="st-key-table_heading_row_"] { min-height: …px; }</style>」 (틀) (소스 조각)
+  - 안 보임 「st-key-download_menu_」
+- [ ] 「내려받기 ▾」 메뉴 하나에 CSV 여럿(넘긴 차례) → 엑셀 칸(필요 단축 일정 CSV 줄 — CSV 셋 · 진척 비교 CSV 와 「진척 보고」, 2026-11-29 사용자 답). 기본 높이 메뉴(`compact=False` — 이웃이 기본 높이 팝오버인 줄, 설계 규칙 UI-CON-01)도 같은 꼴이고 CSV 가 없으면 엑셀 칸만 선다. — `tests/test_table_toolbar.py::test_the_menu_holds_many_csvs_then_the_excel_slot` · 확신 하 · 규칙 UI-CON-01
+  - 같음 「보고」 — menu_report · label
+- [ ] 28px 메뉴(`compact`)는 접두어로 시작하는 key 만, 기본 높이 메뉴는 접두어가 든 key 를 받지 않는다 — 높이 서식(`DOWNLOAD_MENU_STYLE`)이 key 글자로 걸리기 때문이다. — `tests/test_table_toolbar.py::test_the_menu_key_follows_its_height` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-LAY-03
+  - 보임 「download_menu_」 (소스 조각) — exception
+- [ ] 한 쌍의 꼴 — 부르는 쪽 줄에 「내려받기 ▾」 메뉴 하나, 그 안에 CSV 단추 → 「시트 엑셀」 칸 (2026-11-10 답 Q2-7). 시트를 나중에 채워도(공정 Capa 상세 — 제품 행 표를 받은 뒤) 같은 자리 · 꼴이고, CSV 가 없으면 묶을 것이 없어 메뉴 없이 엑셀 칸만 줄에 선다. — `tests/test_table_toolbar.py::test_the_pair_is_one_download_menu_on_the_callers_row` · 확신 하 · 규칙 UI-LAY-11
+  - 손으로 봄(위 문장으로)
+- [ ] 줄에 선 「내려받기 ▾」 메뉴(또는 CSV 가 없어 메뉴 없이 선 「시트 엑셀」 칸)의 높이는 네 자리(공정 Capa 상세 · 산출 결과 · Static 대비 일정 · 호기 목록) 모두 28px 하나다 — 높이는 `render_download_pair` 가 메뉴 · 칸에 다는 key 접두어로 걸고, 서식은 `app.py` 가 매 회차 보내는 앱 전체 서식에 한 번 싣는다(2026-11-11 남은 물음 보드 C9). 부르는 자리는 제 높이 서식을 두지 않는다. — `tests/test_table_toolbar.py::test_the_pair_menu_height_is_one_value_from_the_pair_helper` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-LAY-03
+  - 앞이 같음 「<style>[class*="st-key-download_menu_"] button」 (소스 조각)
+  - 보임 「height: …px;」 (틀) (소스 조각)
+  - 같음 「download_menu_download_unit_capacity_csv」
+  - 앞이 같음 「download_menu_」
+  - 안 보임 「SHEET_CSV_STYLE」 (소스 조각)
+  - 안 보임 「min-height: 28px; height: 28px」 (소스 조각)
+- [ ] (the pair refuses a menu key outside the prefix) — `tests/test_table_toolbar.py::test_the_pair_refuses_a_menu_key_outside_the_prefix` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-LAY-03
+  - 보임 「download_menu_」 (소스 조각) — exception
+- [ ] B 가 먼저 저장한 뒤 A 가 옛 화면에서 「판정 기준 저장」을 빠르게 두 번 누른다 (2026-10-26 E2E). — `tests/test_threshold_editor.py::test_a_double_press_after_another_session_saved_keeps_the_refusal` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 보임 「다른 사용자가 먼저」 — value · error
+  - 수 error = `1` — value · error
+  - 안 보임 error — error
+  - 같음 「바뀐 것이 없습니다 — 기본값·월별 기준이 지금 판정 기준 그대로라 새 버전을 만들지 않았습니다.」 차례 — value · error
+- [ ] 「판정 기준 저장」을 사람 더블클릭 간격으로 두 번 누르면 성공 하나만 알린다(2026-10-26 E2E). — `tests/test_threshold_editor.py::test_a_double_press_of_save_reports_the_save_not_a_conflict` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 안 보임 error — error
+  - 같음 「확보율 판정 기준을 공용 설정으로 저장했습니다.」 차례 — value
+  - 보임 「다른 사용자가 먼저」 — value · error
+- [ ] 둘째 누름이 첫 저장의 뒷정리를 끊으면 칸을 비울 표지가 없다 — 제 저장임을 알아본 둘째 회차가 칸을 비운다. AppTest 는 두 요청을 겹칠 수 없어 누른 화면의 위젯 값과 끊긴 회차가 남긴 본 version 을 되살려 한 번 더 보낸다. — `tests/test_threshold_editor.py::test_a_double_press_that_cut_the_first_run_still_empties_the_note` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 같음 「확보율 판정 기준을 공용 설정으로 저장했습니다.」 차례 — value
+  - 같음 「」 — value
+- [ ] 남의 저장에 거부된 누름의 둘째 누름(거부를 다시 알리고 쓰지 않는다 — write_guard)도 다시 돌지 않는 회차다 — 그 남의 저장이 든 조회기간 밖 월별 기준 표지가 거부와 함께 그대로 선다. — `tests/test_threshold_editor.py::test_a_held_second_press_keeps_the_note_on_months_outside_the_view` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 보임 「다른 사용자가 먼저」 — value · error
+  - 보임 「26.12」 — alert
+  - 수 error = `1` — value · error
+- [ ] (a hidden month that blocks a new default can be cleared) — `tests/test_threshold_editor.py::test_a_hidden_month_that_blocks_a_new_default_can_be_cleared` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 보임 「조회기간 밖 달 26.12」 — value · error
+  - 보임 「지우기」 — value · error
+  - 안 보임 error — error
+- [ ] 남의 저장에 거부된 뒤 표는 최신 저장본으로 다시 서고, 다시 누르면 옛 편집을 쓰지 않는다. — `tests/test_threshold_editor.py::test_a_month_edit_refused_by_another_sessions_save_does_not_come_back_on_the_next_press` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 보임 「먼저」 — value · error
+  - 끝이 같음 「v2」
+  - 같음 「바뀐 것이 없습니다 — 기본값·월별 기준이 지금 판정 기준 그대로라 새 버전을 만들지 않았습니다.」 차례 — value · error
+- [ ] 남이 먼저 저장한 뒤의 제출 회차는 표가 새 저장본으로 서지만 대조 값이 옛 version 이라 저장소가 거부한다 — 「바뀐 것이 없습니다」 나 조용한 저장이 되지 않는다. — `tests/test_threshold_editor.py::test_a_month_edit_sent_with_the_press_still_reaches_the_version_check` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 보임 「먼저」 — value · error
+- [ ] 남의 저장에 거부된 누름 — 거부 뒤 회차와 그 누름의 둘째 누름(held) 회차 모두 조회기간 밖 월별 기준 줄이 거부 옆에 서고, 기본 두 칸과 월별 표는 남의 최신 저장본으로 선다. 숨은 달 안내 (거부 · held 회차도 그림)와 칸 key 의 저장본 version(옛 칸의 친 값은 새 칸에 닿지 않음)이 한 회차에 함께 선다는 것을 지킨다. 창이 지난 뒤 그대로 누르면 「바뀐 것이 없습니다」 이고 남의 저장본이 그대로다. — `tests/test_threshold_editor.py::test_a_press_refused_by_another_sessions_save_keeps_the_hidden_month_note_and_the_latest_cells` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 안 보임 error — error
+  - 같음 「바뀐 것이 없습니다 — 기본값·월별 기준이 지금 판정 기준 그대로라 새 버전을 만들지 않았습니다.」 차례 — value
+- [ ] 검증 오류(범위 밖 · 거꾸로 짝)로 거부한 회차도 쓰지 않아 다시 돌지 않는다 — 누르지 않은 회차와 같은 화면이게 조회기간 밖 월별 기준 표지가 오류와 함께 그대로 선다. 원인이 보이는 칸(기본 1095 · 26.02 경고 130)이라 오류 글은 숨은 달을 말하지 않는다. — `tests/test_threshold_editor.py::test_a_refused_save_keeps_the_note_on_months_outside_the_view` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 보임 「26.12」 — alert
+  - 수 error = `1` — value · error
+  - 보임 「기본 확보 기준 1095%」 — value · error
+  - 안 보임 「26.12」 — value · error
+  - 보임 「경고 기준이 확보 기준보다 큰 달」 — value · error
+- [ ] 거절된 저장(범위 밖 값 · 남의 저장)은 적은 메모를 지우지 않는다 — 까닭을 고쳐 다시 누르면 그 메모가 실린다. — `tests/test_threshold_editor.py::test_a_refused_save_keeps_the_typed_note` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 보임 「저장하지 않았습니다」 — value · error
+  - 같음 「거절될 메모」 — value
+  - 보임 「다른 사용자가 먼저」 — value · error
+  - 같음 「」 — value
+  - 같음 「거절될 메모」
+- [ ] (a reversed month is rejected with its name) — `tests/test_threshold_editor.py::test_a_reversed_month_is_rejected_with_its_name` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 보임 「26.03」 — value · error
+- [ ] (a save after another session saved is rejected) — `tests/test_threshold_editor.py::test_a_save_after_another_session_saved_is_rejected` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 보임 「먼저」 — value · error
+- [ ] 「바뀐 것이 없습니다」 회차는 쓰지 않아 다시 돌지 않는다 — 누르지 않은 회차와 같은 화면이게 조회기간 밖 월별 기준 표지(지우기 칸)도 그대로 선다(개선 I5). — `tests/test_threshold_editor.py::test_a_save_without_changes_keeps_the_note_on_months_outside_the_view` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 같음 「바뀐 것이 없습니다 — 기본값·월별 기준이 지금 판정 기준 그대로라 새 버전을 만들지 않았습니다.」 차례 — value
+- [ ] 바꾼 것 없는 「판정 기준 저장」 은 새 버전을 만들지 않고 「바뀐 것이 없습니다」 를 알린다(2026-11-01 개선 I5 — E2E #41: v2→v3→v4). 칸이 정수 퍼센트를 오가는 것(1.12 → 112 → 112 ÷ 100)은 바뀐 것이 아니다. 변경 메모만 적은 저장도 같고, 값을 고치면 평소대로 저장한다. — `tests/test_threshold_editor.py::test_a_save_without_changes_makes_no_new_version` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 같음 「바뀐 것이 없습니다 — 기본값·월별 기준이 지금 판정 기준 그대로라 새 버전을 만들지 않았습니다.」 차례 — value
+  - 같음 「메모만 적음」 — value
+  - 같음 「확보율 판정 기준을 공용 설정으로 저장했습니다.」 차례 — value
+- [ ] 저장에 성공하면 변경 메모 칸이 빈다 — 다시 적지 않은 메모가 값만 고친 다음 저장의 기록에 실렸다(2026-11-08 점검 u3-02). — `tests/test_threshold_editor.py::test_a_saved_note_leaves_the_field_so_the_next_save_does_not_repeat_it` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 같음 「」 — value
+- [ ] 앞 회차가 끝나기 전에 온 다른 메모의 둘째 누름은 제 저장으로 판정되어 쓰이지 않는다 — 그 메모까지 비우면 흔적 없이 사라진다. 첫 누름의 메모일 때만 비운다(2026-11-08 리뷰). — `tests/test_threshold_editor.py::test_a_second_press_with_another_note_keeps_the_note_it_did_not_save` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 같음 「」 — value
+  - 같음 「확보율 판정 기준을 공용 설정으로 저장했습니다.」 차례 — value
+  - 같음 「둘째 메모」 — value
+- [ ] 남의 저장 뒤 옛 화면에서 두 번 누르면 둘 다 거부된다. 그 뒤 최신 화면을 보고 새 값을 적어 한 번 누른 저장은 저장된다(2026-10-26 E2E). — `tests/test_threshold_editor.py::test_a_single_press_after_a_held_double_press_saves_from_the_latest_version` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 보임 「다른 사용자가 먼저」 — value · error
+  - 안 보임 error — error
+- [ ] 느린 두 번 누름(둘째 누름이 첫 저장 뒤 새로 그린 칸에 닿는다 — 같은 값이라 바뀐 것이 없다)은 「바뀐 것이 없습니다」 로 방금 성공을 덮지 않는다(write_guard.held_notice 창 안). — `tests/test_threshold_editor.py::test_a_slow_second_press_of_save_repeats_the_success` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 같음 「확보율 판정 기준을 공용 설정으로 저장했습니다.」 차례 — value
+- [ ] 옛 관례로 반 칸 낮춰 저장한 1.095·0.995·1.195 는 칸에 110·100·120 으로 서고, 다른 칸을 고쳐 저장하면 손대지 않은 칸도 정수 % 의 T/100 으로 저장된다(2026-11-01 사용자 결정 — 판정은 그대로다). 아무것도 고치지 않은 저장은 같은 기준이라 쓰지 않는다(2026-11-01 개선 I5). — `tests/test_threshold_editor.py::test_a_stored_half_step_threshold_opens_as_its_whole_percent_and_saves_as_it` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 보임 「확보 110% · 경고 100%」 — value · caption
+  - 안 보임 error — error
+  - 같음 「바뀐 것이 없습니다 — 기본값·월별 기준이 지금 판정 기준 그대로라 새 버전을 만들지 않았습니다.」 차례 — value
+- [ ] 판정 기준 값이 50 ~ 300% 밖이면 저장하지 않고 저장 단추 아래에 어느 칸(달 · 항목 · 값)인지와 받는 범위를 적는다(2026-11-01 사용자 결정 「제약 확보율처럼 50 ~ 300% 밖은 저장을 막음」 — 1095 같은 오타가 그대로 저장됐다). 저장소의 헤더 version 과 월별 행 수가 그대로다. — `tests/test_threshold_editor.py::test_a_threshold_outside_the_range_is_refused_naming_the_cell_and_the_range` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 수 error = `1` — value · error
+  - 보임 「50% \~ 300%」 — value · error
+  - 보임 「저장하지 않았습니다」 — value · error
+- [ ] (an official preset with a zero threshold still opens the editor) — `tests/test_threshold_editor.py::test_an_official_preset_with_a_zero_threshold_still_opens_the_editor` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 보임 「공식 v1 프리셋 값은 쓸 수 없어」 — value · caption
+- [ ] 조회기간 밖 달에 범위 밖 옛 저장본(2026-11-01 E2E 의 1095% 오타)이 남아 있으면 그 달을 적고 고칠 길(조회기간 넓히기 · 「조회기간 밖 월별 기준 지우기」)까지 적어 거부한다. 지우기를 체크하면 저장된다. 읽기 · 판정은 막지 않는다 — 옛 저장본은 그대로 그려진다. — `tests/test_threshold_editor.py::test_an_out_of_range_month_outside_the_view_points_to_the_clear_box` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 수 error = `1` — value · error
+  - 보임 「26.12 확보 기준 1095%」 — value · error
+  - 보임 「조회기간 밖 달 26.12」 — value · error
+  - 보임 「지우기」 — value · error
+  - 안 보임 error — error
+- [ ] (an unsaved profile shows the default it falls back to) — `tests/test_threshold_editor.py::test_an_unsaved_profile_shows_the_default_it_falls_back_to` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 보임 「코드 기본값」 — value · caption
+  - 같음 화면 값 `home_preference_threshold_base_version` = `0`
+- [ ] 탭을 오가는 회차(제출 아님)가 남의 저장을 그리면 이 화면의 보내지 않은 월별 편집은 버려진다 — 본 version 만 최신으로 올라간 채 옛 편집이 남아 남의 월별 기준을 거부 없이 덮었다. — `tests/test_threshold_editor.py::test_an_unsent_month_edit_is_dropped_when_another_session_saves_meanwhile` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 같음 화면 값 `home_preference_threshold_base_version` = `2`
+  - 끝이 같음 「v2」
+  - 같음 「바뀐 것이 없습니다 — 기본값·월별 기준이 지금 판정 기준 그대로라 새 버전을 만들지 않았습니다.」 차례 — value
+- [ ] 남이 기본 확보만 바꿔 저장하면 이 화면의 두 칸이 함께 최신 저장본으로 선다 — key 없는 칸은 값이 바뀐 칸만 새로 서서 남의 확보 값과 이 화면이 친 경고 값이 섞인 채 저장됐다. — `tests/test_threshold_editor.py::test_both_default_fields_stand_from_the_latest_save_together` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 보임 「먼저」 — value · error
+  - 같음 「바뀐 것이 없습니다 — 기본값·월별 기준이 지금 판정 기준 그대로라 새 버전을 만들지 않았습니다.」 차례 — value · error
+- [ ] 두 줄 모두 빈 달도 float64 칸이다 — Arrow null 칸이면 남의 저장으로 첫 값이 들어온 회차에 키 있는 fixed 편집표의 데이터 서명이 바뀌어 폼 안의 보내지 않은 편집이 사라진다. — `tests/test_threshold_editor.py::test_month_cells_are_float_even_when_no_month_is_filled` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 손으로 봄(위 문장으로)
+- [ ] 월별 표 칸은 소수점을 받고 사사오입한 정수 % 로 보인다(2026-11-01 E2E). 칸의 `step` 이 1 이면 Glide 숫자 편집기가 소수점 키를 버려(소수 자리 0) 「109.5」 를 친 칸이 1095 가 되어 아무 경고 없이 1095% 로 저장됐다. 저장은 사사오입 정수 % 다(109.5 → 110). — `tests/test_threshold_editor.py::test_month_cells_take_a_decimal_point_and_save_the_rounded_whole_percent` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 수 dataframe = `3` — type_config · columns · dataframe
+  - 같음 「%.0f」 — format · type_config · columns · dataframe
+  - 안 보임 error — error
+- [ ] (months outside the view survive a save) — `tests/test_threshold_editor.py::test_months_outside_the_view_survive_a_save` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 같음 「조회기간 밖 월별 기준 1개월 지우기(26.12)」 차례 — alert
+  - 안 보임 error — error
+- [ ] (saving writes the defaults and only the months that were filled) — `tests/test_threshold_editor.py::test_saving_writes_the_defaults_and_only_the_months_that_were_filled` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 안 보임 error — error
+  - 보임 「저장했습니다」 — value
+  - 같음 화면 값 `home_preference_threshold_base_version` = `1`
+- [ ] 기본 확보 · 경고 칸도 월별 칸처럼 소수를 받아 사사오입한 정수 % 로 읽는다(2026-11-01 사용자 결정 — 109.5 → 110, 99.5 → 100). 정수 숫자 칸(`%d`)은 브라우저가 친 글을 `parseInt` 로, 서버가 `int()` 로 읽어 109.5 를 말없이 109 로 버렸다 — 같은 109.5 를 월별 칸은 110 으로 읽었다. 칸은 소수 칸이고 보이는 꼴은 반을 올리는 `%.0f` 다. — `tests/test_threshold_editor.py::test_the_default_fields_take_a_decimal_point_and_save_the_rounded_whole_percent` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 같음 「%.0f · %.0f」 차례 — number_input
+  - 안 보임 error — error
+- [ ] (the editor renders a zero default and rejects saving it) — `tests/test_threshold_editor.py::test_the_editor_renders_a_zero_default_and_rejects_saving_it` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 보임 「기본 경고 기준」 — value · error
+- [ ] 저장본이 없으면(v0 — 보이는 값은 공식버전 프리셋·코드 기본값) 고치지 않은 저장도 그 값을 공용 기준으로 고정한다 — 바꾼 것 없는 저장 판정(개선 I5)은 저장본이 있을 때만이다. — `tests/test_threshold_editor.py::test_the_first_save_of_an_unsaved_profile_writes_the_values_it_shows` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 손으로 봄(위 문장으로)
+- [ ] 300 과 50 은 범위 안이다(양 끝 포함). 49.5 는 사사오입한 정수 50 으로 읽어 든다 — 범위도 저장할 정수 % 로 견준다. — `tests/test_threshold_editor.py::test_the_range_ends_are_saved` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 안 보임 error — error
+- [ ] 소수 칸 사사오입(2026-11-01 밤 답 ③)과 바꾼 것 없는 저장(개선 I5) · 범위 거부(답 ②)가 한 편집기에서 함께 선다. 저장본 112 · 100 · 26.02 확보 120 에 111.6 · 100.4 · 119.5 를 치면 저장할 정수 % 가 그대로라 쓰지 않고 「바뀐 것이 없습니다」 다. 같은 칸에 범위 밖 1095 를 치면 저장하지 않고 그 칸을 적고, 다시 120.4 로 고치면 그대로 「바뀐 것이 없습니다」 다 — 버전은 줄곧 v1 이다. — `tests/test_threshold_editor.py::test_typed_decimals_that_round_to_the_saved_values_are_unchanged_and_the_range_still_refuses` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 안 보임 error — error
+  - 같음 「바뀐 것이 없습니다 — 기본값·월별 기준이 지금 판정 기준 그대로라 새 버전을 만들지 않았습니다.」 차례 — value
+  - 수 error = `1` — value · error
+  - 보임 「26.02 확보 기준 1095%」 — value · error
+  - 보임 「50% \~ 300%」 — value · error
+  - 보임 「저장하지 않았습니다」 — value · error
+- [ ] 같은 저장본 안에서는 친 값이 회차를 넘어 남는다 — key 가 바뀌는 것은 저장본이 바뀔 때뿐이다. — `tests/test_threshold_editor.py::test_typed_default_values_survive_reruns_of_the_same_saved_version` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 손으로 봄(위 문장으로)
+- [ ] 저장본이 없는 v0 의 두 칸은 최신 공식버전 프리셋 값이다 — 공식버전이 바뀌어 그 값이 바뀌면 두 칸이 함께 새 값으로 선다(version 만 key 에 두면 v0 에 머문 칸이 옛 프리셋을 들고 있었다). — `tests/test_threshold_editor.py::test_unsaved_default_fields_follow_a_new_official_preset_together` · 확신 하 · 파일 단위 규칙 UI-DAT-02
+  - 손으로 봄(위 문장으로)
+- [ ] 저장 이력이 없을 때 Preference 캡션이 「기본값 50%~200% 을 씁니다」 였다(2026-10-26 E2E). `%` 는 퍼센트로 읽어 받침이 없으므로 「200%를」 이다 — 조사는 `korean_particle` 이 고른다. — `tests/test_top5_band.py::test_the_unsaved_band_caption_picks_the_particle_after_the_percent` · 확신 하
+  - 보임 「기본값 50%~200%를 씁니다」 — value · caption
+- [ ] (a cutoff save without changes writes nothing) — `tests/test_unchanged_profile_saves.py::test_a_cutoff_save_without_changes_writes_nothing` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「바뀐 것이 없습니다 — 표가 지금 공용 Cut-off 그대로라 저장하지 않았습니다.」 차례
+  - 같음 「공정별 Cut-off 1건을 저장했습니다.」 차례
+- [ ] 고친 칸 없이 누른 「공용 표시순서 저장」 은 새 버전 없이 저장 줄 바로 아래 칸에 「바뀐 것이 없습니다」 를 띄운다. 변경 메모만 적어도 같고, 칸을 고치면 평소대로 저장한다. — `tests/test_unchanged_profile_saves.py::test_a_display_order_save_without_changes_makes_no_new_version` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「바뀐 것이 없습니다 — 이 범위의 규칙이 지금 공용 표시순서 그대로라 새 버전을 만들지 않았습니다.」 차례
+  - 같음 「표시순서를 모든 시나리오의 공용 설정으로 저장했습니다.」 차례
+- [ ] 둘째 누름이 첫 저장의 뒷정리를 끊으면 칸을 비울 표지가 없다 — 제 저장임을 알아본 둘째 회차가 칸을 비운다. AppTest 는 두 요청을 겹칠 수 없어 누른 화면의 위젯 값과 끊긴 회차가 남긴 본 version 을 되살려 한 번 더 보낸다. — `tests/test_unchanged_profile_saves.py::test_a_double_press_of_the_execution_save_that_cut_the_first_run_still_empties_the_note` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「확보율 보정을 저장했습니다.」 차례
+  - 같음 「」 — value
+- [ ] 저장이 오류(`BOOTSTRAP_ERRORS` — DB 잠김 · 디스크 등)로 끝난 회차도 쓰지 않아 다시 돌지 않는다 — 누르지 않은 회차와 같은 화면이게 조회기간 밖 저장분 표지가 오류와 함께 그대로 선다(판정 기준과 같다). 오류 글은 숨은 달을 말하지 않는다. — `tests/test_unchanged_profile_saves.py::test_a_failed_monthly_amount_save_keeps_the_note_on_months_outside_the_view` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 앞이 같음 「26.12 — 」
+  - 보임 「디스크에 쓸 수 없습니다」
+  - 안 보임 「26.12」
+- [ ] 저장이 오류로 끝난 회차는 적은 메모를 지우지 않는다 — 다시 누르면 그 메모가 실린다. — `tests/test_unchanged_profile_saves.py::test_a_failed_monthly_amount_save_keeps_the_typed_memo` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「실패할 메모」 — value
+- [ ] 고칠 프리셋의 이름·공정 그대로 누른 「프리셋 저장」 은 새 버전 없이 「바뀐 것이 없습니다」 다. 공정 차례만 바꿔도 바뀐 것이다(고른 차례가 행 순서) — 저장한다. — `tests/test_unchanged_profile_saves.py::test_a_key_process_preset_save_without_changes_makes_no_new_version` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「바뀐 것이 없습니다 — 이름·공정이 지금 프리셋 그대로라 새 버전을 만들지 않았습니다.」 차례
+  - 같음 「프리셋 「A 그룹」을 저장했습니다.」 차례
+- [ ] 「＋ 새 프리셋」 은 늘 새로 넣는 저장이라 견주지 않는다 — 저장본 없는 v0 의 첫 프리셋도 쓴다. — `tests/test_unchanged_profile_saves.py::test_a_new_preset_is_never_an_unchanged_save` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 손으로 봄(위 문장으로)
+- [ ] 남의 저장에 거부된 저장은 적은 메모를 지우지 않는다. — `tests/test_unchanged_profile_saves.py::test_a_refused_execution_save_keeps_the_typed_note` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 보임 「다른 사용자가 먼저」
+  - 같음 「거부될 메모」 — value
+- [ ] 저장에 성공하면 변경 메모 칸이 빈다 — 다시 적지 않은 메모가 값만 고친 다음 저장의 기록에 실렸다(2026-11-08 점검 u3-m2). 바꾼 것 없는 저장은 쓰지 않아 칸을 지킨다. — `tests/test_unchanged_profile_saves.py::test_a_saved_display_order_note_is_not_carried_into_the_next_save` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「바뀐 것이 없습니다 — 이 범위의 규칙이 지금 공용 표시순서 그대로라 새 버전을 만들지 않았습니다.」 차례
+  - 같음 「메모만 적음」 — value
+  - 같음 「」 — value
+  - 같음 「웹 직접 편집 · 생산 계획/수율」
+- [ ] 저장에 성공하면 변경 메모 칸이 빈다 — 다시 적지 않은 메모가 값만 고친 다음 저장의 기록에 실렸다(2026-11-08 점검 u3-02). 바꾼 것 없는 저장은 쓰지 않아 칸을 지킨다. — `tests/test_unchanged_profile_saves.py::test_a_saved_execution_note_is_not_carried_into_the_next_save` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「바뀐 것이 없습니다 — 표가 지금 확보율 보정 그대로라 새 버전을 만들지 않았습니다.」 차례
+  - 같음 「메모만 적음」 — value
+  - 같음 「」 — value
+- [ ] 저장에 성공하면 변경 메모 칸이 빈다 — 다시 적지 않은 메모가 값만 고친 다음 저장의 기록에 실렸다(2026-11-08 점검 u3-02). 바꾼 것 없는 저장은 쓰지 않아 칸을 지킨다. — `tests/test_unchanged_profile_saves.py::test_a_saved_monthly_amount_note_is_not_carried_into_the_next_save` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 앞이 같음 「바뀐 것이 없습니다」
+  - 같음 「메모만 적음」 — value
+  - 같음 「」 — value
+- [ ] 앞 회차가 끝나기 전에 온 다른 메모의 둘째 누름은 제 저장으로 판정되어 쓰이지 않는다 — 그 메모는 칸에 남긴다(판정 기준과 같은 꼴). — `tests/test_unchanged_profile_saves.py::test_a_second_press_of_the_execution_save_keeps_the_note_it_did_not_save` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「」 — value
+  - 같음 「확보율 보정을 저장했습니다.」 차례
+  - 같음 「둘째 메모」 — value
+- [ ] 버전 대조가 없는 저장의 둘째 누름은 첫 회차의 뒤따름을 밀어내고 「바뀐 것 없음」 으로 끝나 회차가 다시 돌지 않는다 — 첫 누름이 쓴 메모면 칸을 비우고, 다른 메모면 남긴다. — `tests/test_unchanged_profile_saves.py::test_a_slow_second_press_empties_only_the_note_the_first_press_wrote` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 손으로 봄(위 문장으로)
+- [ ] 고친 프리셋 저장의 느린 두 번 누름은 새로 그린 저장본과 같아 바뀐 것이 없지만, 창 안이라 방금 성공(이름 있는 알림)을 그대로 둔다(write_guard.held_notice). — `tests/test_unchanged_profile_saves.py::test_a_slow_second_press_of_a_preset_save_repeats_the_success` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「프리셋 「A 그룹」을 저장했습니다.」 차례
+- [ ] 느린 두 번 누름은 「바뀐 것이 없습니다」 로 방금 성공을 덮지 않는다 (write_guard.held_notice). — `tests/test_unchanged_profile_saves.py::test_a_slow_second_press_of_the_advance_load_repeats_the_success` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「선행 B/O 를 공용 설정으로 저장했습니다.」 차례
+- [ ] 새로 그린 같은 표에 닿은 둘째 누름 — 창 안이면 쓰지 않고 방금 성공을 다시 낸다. — `tests/test_unchanged_profile_saves.py::test_a_slow_second_press_of_the_cutoff_save_repeats_the_success` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「공정별 Cut-off 1건을 저장했습니다.」 차례
+  - 안 보임 「바뀐 것이 없습니다 — 표가 지금 공용 Cut-off 그대로라 저장하지 않았습니다.」
+- [ ] 느린 두 번 누름(둘째 누름이 첫 저장 뒤 새로 그린 표에 닿는다 — 같은 표라 바뀐 것이 없다)은 「바뀐 것이 없습니다」 로 방금 성공을 덮지 않는다(write_guard.held_notice 창 안). — `tests/test_unchanged_profile_saves.py::test_a_slow_second_press_of_the_display_order_save_repeats_the_success` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「표시순서를 모든 시나리오의 공용 설정으로 저장했습니다.」 차례
+- [ ] 느린 두 번 누름은 「바뀐 것이 없습니다」 로 방금 성공을 덮지 않는다 (write_guard.held_notice). — `tests/test_unchanged_profile_saves.py::test_a_slow_second_press_of_the_execution_save_repeats_the_success` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「확보율 보정을 저장했습니다.」 차례
+- [ ] 느린 두 번 누름(둘째 누름이 누른 화면의 글을 한 번 더 보낸다)은 새로 그린 저장본과 같아 바뀐 것이 없지만, 창 안이라 방금 성공을 그대로 둔다. — `tests/test_unchanged_profile_saves.py::test_a_slow_second_press_of_the_summary_note_repeats_the_success` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「Capa 요약을 저장했습니다.」 차례
+- [ ] 느린 두 번 누름(둘째 누름이 누른 화면의 구간을 한 번 더 보낸다)은 새로 그린 저장본과 같아 바뀐 것이 없지만, 창 안이라 방금 성공을 그대로 둔다(write_guard.held_notice — Capa 요약과 같다). — `tests/test_unchanged_profile_saves.py::test_a_slow_second_press_of_the_top5_band_repeats_the_success` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「B/N Top5 확보율 구간을 저장했습니다.」 차례
+- [ ] 지금 Capa 요약 그대로 누른 「Capa 요약 저장」 은 새 버전 없이 「바뀐 것이 없습니다」 다. 글을 고치면 저장한다. — `tests/test_unchanged_profile_saves.py::test_a_summary_note_save_without_changes_makes_no_new_version` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「바뀐 것이 없습니다 — 지금 Capa 요약 그대로라 새 버전을 만들지 않았습니다.」 차례
+  - 같음 「Capa 요약을 저장했습니다.」 차례
+- [ ] 지금 구간 그대로 누른 「확보율 구간 저장」 은 새 버전 없이 「바뀐 것이 없습니다」 다 — 퍼센트 칸을 오간 끝자리(0.7 → 70.0 → 0.7000…01)는 바뀐 것이 아니다. 하한을 고치면 저장한다. — `tests/test_unchanged_profile_saves.py::test_a_top5_band_save_without_changes_makes_no_new_version` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「바뀐 것이 없습니다 — 하한·상한이 지금 구간 그대로라 새 버전을 만들지 않았습니다.」 차례
+  - 같음 「B/N Top5 확보율 구간을 저장했습니다.」 차례
+- [ ] 보이는 달의 값 그대로 누른 「선행 B/O 저장」 은 새 버전 없이 「바뀐 것이 없습니다」 를 띄우고, 조회기간 밖 저장분 표지도 누르지 않은 회차처럼 선다. 메모만 적어도 같고, 칸을 고치면 저장한다. — `tests/test_unchanged_profile_saves.py::test_an_advance_load_save_without_changes_makes_no_new_version` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「바뀐 것이 없습니다 — 보이는 달의 값이 지금 선행 B/O 그대로라 새 버전을 만들지 않았습니다.」 차례
+  - 같음 「선행 B/O 를 공용 설정으로 저장했습니다.」 차례
+- [ ] 선행 입고 실적도 선행 B/O 와 같은 규칙이다 — 그대로 누르면 새 버전 없이 「바뀐 것이 없습니다」, 칸을 고치면 저장한다. — `tests/test_unchanged_profile_saves.py::test_an_advance_shipment_save_without_changes_makes_no_new_version` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「바뀐 것이 없습니다 — 보이는 달의 값이 지금 선행 입고 실적 그대로라 새 버전을 만들지 않았습니다.」 차례
+  - 같음 「선행 입고 실적을 공용 설정으로 저장했습니다.」 차례
+- [ ] 고친 칸 없이 누른 「확보율 보정 저장」 은 새 버전 없이 「바뀐 것이 없습니다」 를 띄우고, 누르지 않은 회차가 그리던 짝 없는 행 안내도 그대로 선다. 메모만 적어도 같고, 칸을 고치면 저장한다. — `tests/test_unchanged_profile_saves.py::test_an_execution_capacity_save_without_changes_makes_no_new_version` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 보임 「짝이 없어」 — value · warning
+  - 같음 「바뀐 것이 없습니다 — 표가 지금 확보율 보정 그대로라 새 버전을 만들지 않았습니다.」 차례
+  - 같음 「확보율 보정을 저장했습니다.」 차례
+- [ ] 남의 저장 뒤 옛 화면의 누름은 견주지 않는다 — 「바뀐 것이 없습니다」 가 충돌을 덮지 않는다. — `tests/test_unchanged_profile_saves.py::test_an_old_screen_still_reaches_the_cutoff_conflict` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 안 보임 「바뀐 것이 없습니다 — 표가 지금 공용 Cut-off 그대로라 저장하지 않았습니다.」
+  - 보임 「다른 사용자」 — value · warning
+- [ ] 「기본으로」·「삭제」 는 프리셋 저장과 같은 알림 칸에 적는다. 그 직후(느린 둘째 누름의 창 안) 고치지 않고 누른 「프리셋 저장」 은 방금 저장의 둘째 누름이 아니다 — 「기본으로」 알림을 다시 그리지 않고 「바뀐 것이 없습니다」 를 세운다(2026-11-01 리뷰 — 칸 이름만 보면 그 알림을 방금 저장의 성공으로 읽어 아무것도 알리지 않았다). — `tests/test_unchanged_profile_saves.py::test_an_unchanged_preset_save_right_after_a_promotion_still_says_so` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 같음 「「B 그룹」을 기본 프리셋으로 옮겼습니다.」 차례
+  - 같음 「바뀐 것이 없습니다 — 이름·공정이 지금 프리셋 그대로라 새 버전을 만들지 않았습니다.」 차례
+- [ ] 저장본이 없으면(v0) 고치지 않은 첫 저장도 쓴다 — 판정 기준·Proc Rename(개선 I5)과 같은 규칙. — `tests/test_unchanged_profile_saves.py::test_the_first_save_of_an_unsaved_profile_still_writes` · 확신 하 · 파일 단위 규칙 UI-STA-01
+  - 손으로 봄(위 문장으로)

@@ -1,0 +1,11 @@
+{
+ "schema": 1,
+ "generator": "scripts/build_react_checklist.py",
+ "screen": "production_sample_1",
+ "title": "샘플 페이지 1",
+ "href": "production_sample_1",
+ "source": "app_pages/production_sample_1.py",
+ "implementing": true,
+ "counts": {"items": 0, "high": 0, "middle": 0, "low": 0, "with_checks": 0, "with_screen_checks": 0, "manual": 0, "checks": 0, "screen_checks": 0},
+ "items": []
+}
