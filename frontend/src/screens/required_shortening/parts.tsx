@@ -1,0 +1,450 @@
+// 필요 단축 일정 그리는 부품 — 지금 화면이 파이썬으로 짓던 HTML 조각(KPI · LOB 요약 · 공정 카드 · 호기 줄 · 누적 진척 띠)을
+// 같은 모습의 부품으로 다시 지은 판(나중 물음 L29 권장 「첫 판부터 부품」). 수 · 글 · 자리 백분율은 모두 서버 값이고(결정 4)
+// 부품은 그리기만 한다. 색은 상태 이름 → 토큰 변수(shortening.css)라 테마를 바꿔도 다시 묻지 않는다.
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { Icon } from '../../ui/Icon.tsx'
+import type { CardView, Cell, Chip, GridRow, LobCell, Strip, UnitRow, Units } from './api.ts'
+
+const LABEL_PX = 170
+const MONTH_PX = 74
+const SPARK_W = 150
+const SPARK_H = 32
+
+export function gridStyle(count: number) {
+  const months = Math.max(count, 1)
+  return {
+    gridTemplateColumns: `${LABEL_PX}px repeat(${months}, minmax(${MONTH_PX}px, 1fr))`,
+    minWidth: `${LABEL_PX + months * MONTH_PX}px`,
+  }
+}
+
+/** 풍선 ⓘ — 지금 Streamlit help 꼴(마우스를 올리면 글). 글의 **굵게** 표지는 걷는다. */
+export function Help(props: { text: string | null | undefined }) {
+  if (!props.text) return null
+  const plain = props.text.replaceAll('**', '')
+  return (
+    <span className="shk-help" title={plain} aria-label={plain}>
+      <Icon name="help" />
+    </span>
+  )
+}
+
+function ChipView(props: { chip: Chip | null | undefined }) {
+  if (!props.chip) return <span className="shk-muted">—</span>
+  return (
+    <span className="shk-chip" data-status={props.chip.status}>
+      {props.chip.text}
+    </span>
+  )
+}
+
+export function Kpis(props: { items: { label: string; value: string }[] }) {
+  return (
+    <section className="shk-kpis" aria-label="필요 단축 일정 요약" data-key="shk-kpis">
+      {props.items.map((item) => (
+        <div className="shk-kpi" key={item.label}>
+          <span className="shk-kpi-label">{item.label}</span>
+          <span className="shk-kpi-value">{item.value}</span>
+        </div>
+      ))}
+    </section>
+  )
+}
+
+function MonthHead(props: { months: string[]; first: string }) {
+  return (
+    <>
+      <div className="shk-head shk-row-muted">{props.first}</div>
+      {props.months.map((month, index) => (
+        <div className="shk-head" key={`${month}-${index}`}>
+          {month}
+        </div>
+      ))}
+    </>
+  )
+}
+
+function LobCellView(props: { cell: LobCell; bn: boolean }) {
+  const { cell } = props
+  if (!cell) return <div><span className="shk-muted">—</span></div>
+  if (!props.bn) return <div><span className="shk-num">{cell.num}</span></div>
+  return (
+    <div>
+      <ChipView chip={cell.chip} />
+      <span className="shk-sub shk-bn-name" title={cell.name}>
+        {cell.name}
+      </span>
+    </div>
+  )
+}
+
+export function Lob(props: { lob: { title: string; months: string[]; rows: (GridRow & { cells: LobCell[] })[]; error: string | null } }) {
+  const { lob } = props
+  return (
+    <section className="shk-panel" aria-label={lob.title} data-key="shk-lob">
+      <h2 className="shk-title">{lob.title}</h2>
+      <div className="shk-scroll">
+        <div className="shk-grid" style={gridStyle(lob.months.length)}>
+          <MonthHead months={lob.months} first="월" />
+          {lob.rows.map((row) => (
+            <LobRow key={row.label} label={row.label} cells={row.cells} bn={row.bn ?? false} />
+          ))}
+        </div>
+      </div>
+      {lob.error ? <div className="shk-sub shk-lob-error">{lob.error}</div> : null}
+    </section>
+  )
+}
+
+function LobRow(props: { label: string; cells: LobCell[]; bn: boolean }) {
+  return (
+    <>
+      <div className="shk-row-muted">{props.label}</div>
+      {props.cells.map((cell, index) => (
+        <LobCellView key={index} cell={cell} bn={props.bn} />
+      ))}
+    </>
+  )
+}
+
+function CardCell(props: { cell: Cell }) {
+  const { cell } = props
+  if (!cell) return <div><span className="shk-muted">—</span></div>
+  if (cell.chip !== undefined) return <div><ChipView chip={cell.chip} /></div>
+  return (
+    <div title={cell.title}>
+      <span className={cell.short ? 'shk-num shk-short' : 'shk-num'}>{cell.num}</span>
+      {(cell.subs ?? []).map((sub, index) => (
+        <span className="shk-sub" key={index}>
+          {sub}
+        </span>
+      ))}
+      {cell.pad ? (
+        <span className="shk-sub" aria-hidden="true">
+          {' '}
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
+function UnitMarks(props: { row: UnitRow }) {
+  const { marks, kind } = props.row
+  const parts: ReactNode[] = []
+  if (marks.other !== undefined) {
+    parts.push(<span key="other" className="shk-other" aria-hidden="true" style={{ left: `${marks.other}%` }} />)
+  }
+  if (kind === 'cut' && marks.target !== undefined && marks.current !== undefined) {
+    parts.push(<span key="line" className="shk-mark-line" style={{ left: `${marks.target}%`, width: `${marks.width ?? 0}%` }} />)
+    parts.push(<span key="arrow" className="shk-mark-arrow" style={{ left: `${marks.target}%` }} />)
+    parts.push(<span key="current" className="shk-mark-current" style={{ left: `${marks.current}%` }} />)
+  } else if (marks.need !== undefined) {
+    parts.push(<span key="need" className="shk-mark-need" style={{ left: `${marks.need}%` }} />)
+  }
+  return <>{parts}</>
+}
+
+function TrackBase(props: { units: Units }) {
+  return (
+    <>
+      {props.units.lines.map((left, index) => (
+        <span key={index} className="shk-grid-line" style={{ left: `${left}%` }} />
+      ))}
+      {props.units.today !== null ? <span className="shk-today" title="오늘" style={{ left: `${props.units.today}%` }} /> : null}
+    </>
+  )
+}
+
+function UnitLine(props: { row: UnitRow; units: Units }) {
+  const { row } = props
+  return (
+    <div className="shk-unit" title={row.title} data-kind={row.kind}>
+      <div className="shk-unit-label">
+        <span className="shk-unit-name">
+          <span dir="ltr">{row.name}</span>
+        </span>
+        <span className="shk-unit-dates">
+          {row.dates.map(([word, day], index) => (
+            <span key={word}>
+              {index > 0 ? ' → ' : null}
+              <span className="shk-muted">{word}</span> {day}
+            </span>
+          ))}
+        </span>
+      </div>
+      <div className="shk-track">
+        <TrackBase units={props.units} />
+        <UnitMarks row={row} />
+      </div>
+      <div className="shk-result">
+        {row.kind === 'cut' ? <span className="shk-cut">{row.result}</span> : <span className="shk-new">{row.result}</span>}
+      </div>
+    </div>
+  )
+}
+
+export function UnitsView(props: { units: Units }) {
+  const { units } = props
+  if (units.empty) {
+    return (
+      <div className="shk-units">
+        <div className="shk-empty">{units.empty}</div>
+      </div>
+    )
+  }
+  if (!units.rows.length) return null
+  return (
+    <div className="shk-units">
+      <div className="shk-scroll">
+        <div className="shk-units-inner">
+          <div className="shk-unit shk-unit-axis" aria-hidden="true">
+            <span />
+            <div className="shk-axis">
+              {units.axis.map((label) => (
+                <span key={label.text} style={{ left: `${label.left}%` }}>
+                  {label.text}
+                </span>
+              ))}
+            </div>
+            <span />
+          </div>
+          {units.rows.map((row, index) => (
+            <UnitLine key={`${row.name}-${index}`} row={row} units={units} />
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function ProcessCard(props: { card: CardView; onLink?: (screen: string, params: Record<string, string>) => void }) {
+  const { card } = props
+  return (
+    <div className="shk-card-slot" data-process={card.process}>
+      <section className="shk-card" aria-label={card.name} data-highlight={card.highlight ?? undefined} data-key="shk-card">
+        <div className="shk-card-head">
+          <div>
+            <span className="shk-card-name" title={card.original ? `원본 공정명 ${card.original}` : undefined}>
+              {card.name}
+            </span>
+            <span className="shk-card-cutoff">{card.cutoff}</span>
+          </div>
+          <span className="shk-badges">
+            <span className="shk-badge" data-status={card.badge.status}>
+              {card.badge.text}
+            </span>
+            {card.highlight ? (
+              <span className="shk-badge" data-status="highlight">
+                {card.highlight}
+              </span>
+            ) : null}
+          </span>
+        </div>
+        <div className="shk-card-body shk-scroll">
+          <div className="shk-grid" style={gridStyle(card.months.length)}>
+            <MonthHead months={card.months} first="" />
+            {card.rows.map((row) => (
+              <CardRow key={row.label} label={row.label} cells={row.cells} />
+            ))}
+          </div>
+        </div>
+        <UnitsView units={card.units} />
+      </section>
+      {card.links ? (
+        <div className="shk-links">
+          <a
+            className="shk-link"
+            href={linkHref('/process_capa_detail', card.links.detail)}
+            data-key="shk-detail-link"
+            onClick={(event) => {
+              if (!props.onLink) return
+              event.preventDefault()
+              props.onLink('/process_capa_detail', card.links?.detail ?? {})
+            }}
+          >
+            <Icon name="troubleshoot" />
+            공정 Capa 상세에서 근거 보기
+          </a>
+          <a
+            className="shk-link"
+            href={linkHref('/space_status', card.links.space)}
+            data-key="shk-space-link"
+            onClick={(event) => {
+              if (!props.onLink) return
+              event.preventDefault()
+              props.onLink('/space_status', card.links?.space ?? {})
+            }}
+          >
+            <Icon name="grid_view" />
+            도면에서 보기
+          </a>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+export function linkHref(path: string, params: Record<string, string>): string {
+  const query = new URLSearchParams(params).toString()
+  return query ? `${path}?${query}` : path
+}
+
+function CardRow(props: { label: string; cells: Cell[] }) {
+  return (
+    <>
+      <div className="shk-row">{props.label}</div>
+      {props.cells.map((cell, index) => (
+        <CardCell key={index} cell={cell} />
+      ))}
+    </>
+  )
+}
+
+function Sparkline(props: { spark: NonNullable<Strip['spark']> }) {
+  const { spark } = props
+  const point = ([x, y]: [number, number]) => [2 + (SPARK_W - 4) * x, 3 + (SPARK_H - 6) * y] as const
+  const points = spark.points.map(point)
+  const end = points[points.length - 1]
+  const goalY = spark.goal === null ? null : 3 + (SPARK_H - 6) * spark.goal
+  return (
+    <svg className="shk-cum-spark" width={SPARK_W} height={SPARK_H} viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} role="img" aria-label={spark.alt}>
+      {goalY !== null ? (
+        <line x1="2" y1={goalY} x2={SPARK_W - 2} y2={goalY} stroke="var(--capa-text-muted)" strokeDasharray="3 3" />
+      ) : null}
+      <polyline fill="none" stroke="var(--capa-accent)" strokeWidth="2" points={points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')} />
+      {end ? <circle cx={end[0]} cy={end[1]} r="3.5" fill="var(--capa-accent)" stroke="var(--capa-surface)" strokeWidth="1.5" /> : null}
+    </svg>
+  )
+}
+
+export function CumulativeStrip(props: { strip: Strip; open: boolean; onToggle: () => void; children?: ReactNode }) {
+  const { strip } = props
+  const goal = strip.goal
+  return (
+    <div className="shk-cum-box" data-key="shortening_cumulative_strip_box">
+      <div className="shk-cum-line">
+        <section className="shk-cum" aria-label={strip.label}>
+          <span className="shk-cum-label">{strip.label}</span>
+          {strip.spark ? <Sparkline spark={strip.spark} /> : null}
+          {strip.latest ? (
+            <span className="shk-cum-now">
+              <span className="shk-cum-days">{strip.latest.days}</span>
+              <span className="shk-cum-week">{strip.latest.week}</span>
+            </span>
+          ) : (
+            <span className="shk-cum-mark">기록 없음</span>
+          )}
+          {strip.change ? (
+            <span className="shk-cum-change" data-tone={strip.change.tone}>
+              {strip.change.text}
+            </span>
+          ) : null}
+          {goal === null ? (
+            <span className="shk-cum-mark">최종 목표 미지정</span>
+          ) : goal.route === null ? (
+            <span className="shk-cum-route-text">{goal.target}</span>
+          ) : (
+            <span className="shk-cum-goal">
+              <span className="shk-cum-route">
+                <span className="shk-cum-route-text" title={`${goal.route.from} ${goal.target}`}>
+                  <span className="shk-cum-route-from">{goal.route.from}</span>
+                  <span className="shk-cum-route-goal">{goal.target}</span>
+                </span>
+                <span className="shk-cum-track">
+                  <span className="shk-cum-fill" style={{ width: `${goal.route.share}%` }} />
+                </span>
+              </span>
+              <span className="shk-cum-left" data-tone={goal.route.left.tone}>
+                {goal.route.left.text}
+                {goal.route.left.note ? <span className="shk-cum-left-note">{goal.route.left.note}</span> : null}
+              </span>
+            </span>
+          )}
+        </section>
+        <button
+          type="button"
+          className="capa-button"
+          data-key="shortening_cumulative_weeks_toggle"
+          disabled={strip.weeksDisabled}
+          title={strip.weeksHelp ?? undefined}
+          onClick={props.onToggle}
+        >
+          <Icon name={props.open ? 'expand_less' : 'expand_more'} />
+          주차별
+        </button>
+      </div>
+      {props.open ? props.children : null}
+    </div>
+  )
+}
+
+/** 접는 상자(지금 st.expander — 처음 접힘, 펼침은 화면 값 칸). */
+export function Expander(props: {
+  title: string
+  icon?: string
+  open: boolean
+  onToggle: (open: boolean) => void
+  children: ReactNode
+  name: string
+}) {
+  return (
+    <details className="shk-expander" open={props.open} data-key={props.name} onToggle={(event) => props.onToggle(event.currentTarget.open)}>
+      <summary>
+        <Icon name={props.icon} />
+        <span>{props.title}</span>
+        <Icon name={props.open ? 'expand_less' : 'expand_more'} className="shk-chevron" />
+      </summary>
+      <div className="shk-expander-body">{props.children}</div>
+    </details>
+  )
+}
+
+/** 팝오버(지금 st.popover) — 테 두른 단추를 누르면 밑으로 판이 펴진다. 바깥을 누르거나 Esc 면 닫힌다. */
+export function Popover(props: {
+  label: ReactNode
+  icon?: string
+  name: string
+  wide?: boolean
+  title?: string | undefined
+  children: (close: () => void) => ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const panelId = useId()
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const outside = (event: MouseEvent) => {
+      if (box.current && !box.current.contains(event.target as Node)) setOpen(false)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) setOpen(false)
+    }
+    document.addEventListener('mousedown', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+  return (
+    <div ref={box} className={props.wide ? 'shk-popover shk-popover-wide' : 'shk-popover'} data-key={props.name}>
+      <button
+        type="button"
+        className="capa-button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        title={props.title}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name={props.icon} />
+        <span>{props.label}</span>
+        <Icon name={open ? 'expand_less' : 'expand_more'} />
+      </button>
+      {open ? (
+        <div className="shk-popover-panel" id={panelId}>
+          {props.children(() => setOpen(false))}
+        </div>
+      ) : null}
+    </div>
+  )
+}

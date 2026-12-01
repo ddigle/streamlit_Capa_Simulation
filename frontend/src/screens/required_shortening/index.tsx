@@ -1,0 +1,485 @@
+// 필요 단축 일정 — 지금 앱 app_pages/required_shortening.py 와 같은 화면: 머리 「누적 진척」 띠(주차별 그림) → KPI 넷 →
+// 작업 줄(내려받기 ▾ · 기준선 저장 · 지우기 · 오른쪽 끝 기준 값) → 공정 진척 보드(접는 상자 — 기한 임박 · 이행 지연) →
+// 계획 · LOB 요약 → 공정 카드(호기 줄) + 근거 · 도면 링크. 사이드바에는 조회 조건 패널 줄(설비 시나리오 · 목표 확보율)을
+// 알리고, 상자 둘(Qual 마감 계산기 · 누적 진척 설정)과 「필요 단축 일정 조건」 카드(현재 일정 기준 · 진척 비교 · 공용 설정 ·
+// UPEH 가정)를 꽂는다. 수 · 글은 모두 서버 덩이 그대로다(결정 4). 화면 값은 브라우저가 화면 값 칸에 들고(결정 7) 요청마다
+// 싣는다 — 탭을 다녀와도 남는다. 쓰기는 서버 창구(결정 1)이고 「보인 계획 = 얼린 계획」 은 서버가 지문으로 지킨다.
+import { useQueryClient } from '@tanstack/react-query'
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { ApiError } from '../../api/client.ts'
+import type { Source } from '../../api/queries.ts'
+import type { AlertNote, Conditions, TableBlock } from '../../api/types.ts'
+import { PlotlyFigure, useDocumentTheme, type FigurePayload } from '../../charts/index.ts'
+import { PageBoxSlotContext, SidebarCard } from '../../shell/slots.tsx'
+import { alertsStore } from '../../state/alerts.ts'
+import { appStore, useApp } from '../../state/app.ts'
+import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
+import { SHELL_TEXT } from '../../text/shell.ts'
+import { DataTable } from '../../ui/DataTable.tsx'
+import { Icon } from '../../ui/Icon.tsx'
+import {
+  askParams,
+  block,
+  sendJson,
+  fileHref,
+  FIRST_ASK,
+  useShorteningView,
+  useWeeklyFigure,
+  type Ask,
+  type Baselines,
+  type BoardView,
+  type CardValues,
+  type CardView,
+  type Cumulative,
+  type GridRow,
+  type LobCell,
+} from './api.ts'
+import { BaselineDelete, BaselineSave, CumulativeDialog, Downloads, LevelDialog, Modal, ProcessPicker, type LevelField } from './dialogs.tsx'
+import { CumulativeStrip, Expander, Help, Kpis, Lob, ProcessCard } from './parts.tsx'
+import './shortening.css'
+
+const SCREEN = 'required_shortening'
+const TITLE = '필요 단축 일정'
+const LEVEL_SLUG = 'equipment_shortening_level'
+const QUAL_TITLE = 'Qual 마감 계산기'
+const QUAL_HELP = 'Cut-off · 월별 목표 가용대수 · 신규 호기로 호기마다 Qual 완료 마감을 내는 계산기입니다. 설비 데이터와 잇지 않습니다.'
+const QUAL_NOT_YET = '이 시험 판에는 Qual 마감 계산기를 아직 옮기지 않았습니다.'
+const UPEH_HELP = '100% = 기준정보 그대로입니다. HOME·공식버전·공용 설정은 바뀌지 않습니다.'
+
+type DownloadsBlock = { label: string; items: { key: string; label: string; fileName: string }[] }
+type StopBlock = { kind: string; mark: string; basis: string | null; goto?: { title: string; href: string } | null }
+type EmptyBlock = { line: string; help: string | null; basis: string | null }
+
+/** 사이드바 상자(지금 settings_box — 상자 = 전폭 단추, 오른쪽 끝 ⇕). 조건 패널 밑 · 카드 위. */
+function SettingsBox(props: { title: string; icon: string; tooltip: string; name: string; onClick: () => void }) {
+  return (
+    <section className="capa-card" data-key={`sidebar_dialog_box_${props.name}`}>
+      <button type="button" className="capa-card-head" title={props.tooltip} onClick={props.onClick}>
+        <Icon name={props.icon} />
+        <span className="capa-card-label">{props.title}</span>
+        <Icon name="unfold_more" className="capa-card-chevron" />
+      </button>
+    </section>
+  )
+}
+
+function SidebarBoxes(props: { children: ReactNode }) {
+  const slot = useContext(PageBoxSlotContext)
+  if (!slot) return null
+  return createPortal(<div className="shk-settings-box" data-screen={SCREEN}>{props.children}</div>, slot)
+}
+
+function useAsk(): [Ask, (patch: Partial<Ask>) => void] {
+  const [ask, setAsk] = useScreenValue<Ask>(SCREEN, 'ask', FIRST_ASK)
+  return [ask, (patch) => setAsk({ ...ask, ...patch })]
+}
+
+function openScreen(path: string, params: Record<string, string>) {
+  const query = new URLSearchParams(params).toString()
+  window.history.pushState(null, '', query ? `${path}?${query}` : path)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+}
+
+export default function RequiredShortening() {
+  const revision = useApp((state) => state.revision)
+  const period = useApp((state) => state.period)
+  const resolved = useApp((state) => state.resolved)
+  const source: Source = useMemo(() => ({ revision, period }), [revision, period])
+  const [ask, patch] = useAsk()
+  const view = useShorteningView(source, ask, resolved)
+  const data = view.data
+  const queryClient = useQueryClient()
+  const theme = useDocumentTheme()
+  const [levelOpen, setLevelOpen] = useState(false)
+  const [cumulativeOpen, setCumulativeOpen] = useState(false)
+  const [qualOpen, setQualOpen] = useState(false)
+  const [weeksOpen, setWeeksOpen] = useScreenValue(SCREEN, 'weeksOpen', false)
+  const [boardOpen, setBoardOpen] = useScreenValue(SCREEN, 'boardOpen', false)
+  const [imminentOpen, setImminentOpen] = useScreenValue(SCREEN, 'imminentOpen', false)
+
+  // 조건 카드는 처음 펼친 채 선다(지금 condition_card default=True) — 한 번 접으면 그 값을 따른다.
+  useEffect(() => {
+    if (readScreenValue<boolean | undefined>(SCREEN, 'card.shortening', undefined) === undefined) {
+      writeScreenValue(SCREEN, 'card.shortening', true)
+    }
+  }, [])
+
+  const notify = (notes: AlertNote[]) => alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
+  const cumulative = block<Cumulative>(data, 'cumulative')
+  const stamp = JSON.stringify(cumulative?.records ?? null) + JSON.stringify(cumulative?.goal ?? null)
+  const weekly = useWeeklyFigure(theme, weeksOpen && !(cumulative?.strip?.weeksDisabled ?? true), stamp)
+
+  // 조회 조건 줄 · 상태 알림을 껍데기에 알린다(숨었다 돌아와도 같은 값 · 같은 지문은 껍데기가 거른다).
+  useEffect(() => {
+    if (!data) return
+    const conditions = block<Conditions>(data, 'conditions')
+    if (conditions) appStore.getState().noteConditions(SCREEN, conditions)
+    const notes = block<{ items: AlertNote[] }>(data, 'alerts')?.items ?? []
+    alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
+  }, [data])
+
+  // 조건 패널의 목표 확보율 값 칸 — 껍데기 패널 줄을 누르면 이 화면 팝업을 연다(이 화면이 보일 때만).
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target?.closest(`[data-slug="${LEVEL_SLUG}"] .capa-condition-field`)) setLevelOpen(true)
+    }
+    document.addEventListener('click', onClick)
+    return () => document.removeEventListener('click', onClick)
+  }, [])
+
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['required_shortening'] })
+    const fresh = await view.refetch()
+    return block<Cumulative>(fresh.data, 'cumulative')
+  }
+  const query = () => askParams(source, ask)
+
+  const title = block<{ items: string[] }>(data, 'title')?.items[0] ?? TITLE
+  const card = block<CardValues>(data, 'card.values')
+  const cardLabel = block<{ items: string[]; icon: string }>(data, 'card.conditions')
+  const baselines = block<Baselines>(data, 'baselines')
+  const save = block<{ refusal: string | null; token: string }>(data, 'save')
+  const stop = block<StopBlock>(data, 'stop')
+  const empty = block<EmptyBlock>(data, 'empty')
+  const kpis = block<{ items: { label: string; value: string }[] }>(data, 'kpis')
+  const basis = block<{ text: string }>(data, 'basis')
+  const downloads = block<DownloadsBlock>(data, 'downloads')
+  const board = block<BoardView>(data, 'board')
+  const lob = block<{ title: string; months: string[]; rows: (GridRow & { cells: LobCell[] })[]; error: string | null }>(data, 'lob')
+  const cards = block<{ items: CardView[]; empty: string | null }>(data, 'cards')
+  const level = block<LevelField>(data, 'level')
+  const weeklyFigure = weekly.data?.blocks['required_shortening/weekly'] as FigurePayload | undefined
+
+  return (
+    <div className="shk-screen" data-testid="required-shortening">
+      <h1 className="capa-sr-only">{title}</h1>
+      <SidebarBoxes>
+        <SettingsBox title={QUAL_TITLE} icon="calculate" tooltip={QUAL_HELP} name="qual_calculator" onClick={() => setQualOpen(true)} />
+        <SettingsBox
+          title={cumulative?.title ?? '누적 진척 설정'}
+          icon="timeline"
+          tooltip={cumulative?.help ?? ''}
+          name="shortening_cumulative"
+          onClick={() => setCumulativeOpen(true)}
+        />
+      </SidebarBoxes>
+      {cardLabel ? (
+        <SidebarCard screen={SCREEN} name="shortening" label={cardLabel.items[0] ?? ''} icon={cardLabel.icon}>
+          <ConditionsBody
+            card={card}
+            baselines={baselines}
+            ask={ask}
+            patch={(next) => {
+              patch(next)
+              void shareFilter(next)
+            }}
+          />
+        </SidebarCard>
+      ) : null}
+
+      {view.isError ? (
+        <div className="capa-data-error" role="alert">
+          {(view.error instanceof ApiError ? view.error.detail : null) ?? SHELL_TEXT.failed}
+        </div>
+      ) : null}
+
+      {cumulative?.strip ? (
+        <CumulativeStrip strip={cumulative.strip} open={weeksOpen} onToggle={() => setWeeksOpen(!weeksOpen)}>
+          {weeklyFigure ? <PlotlyFigure figure={weeklyFigure} label="주차별 누적 진척" /> : null}
+        </CumulativeStrip>
+      ) : cumulative?.error ? (
+        <span className="capa-data-error-mark" data-code="RS-01">
+          <span className="capa-data-error-mark-icon" aria-hidden="true">
+            !
+          </span>
+          데이터 Error
+        </span>
+      ) : null}
+
+      {stop ? (
+        <div className="shk-toolbar">
+          <span className="capa-data-error-mark" data-code="RS-01" data-key="capa-data-error-mark">
+            <span className="capa-data-error-mark-icon" aria-hidden="true">
+              !
+            </span>
+            {stop.mark}
+          </span>
+          {stop.basis ? <span className="shk-basis">{stop.basis}</span> : null}
+        </div>
+      ) : null}
+      {empty ? (
+        <div className="shk-toolbar">
+          <p className="shk-caption">
+            {empty.line} <Help text={empty.help} />
+          </p>
+          {empty.basis ? <span className="shk-basis">{empty.basis}</span> : null}
+        </div>
+      ) : null}
+
+      {kpis ? <Kpis items={kpis.items} /> : null}
+      {downloads ? (
+        <div className="shk-toolbar" data-key="shk-toolbar">
+          <Downloads
+            label={downloads.label}
+            items={downloads.items.map((item) => ({ ...item, href: fileHref(source, ask, item.key) }))}
+          />
+          {baselines && save ? (
+            <BaselineSave
+              baselines={baselines}
+              refusal={save.refusal}
+              token={save.token}
+              query={query}
+              notify={notify}
+              onSaved={() => void refresh()}
+            />
+          ) : null}
+          {baselines?.selected && baselines.canSave ? (
+            <BaselineDelete
+              selected={baselines.selected}
+              notify={notify}
+              onDeleted={() => {
+                patch({ compare: null })
+                void refresh()
+              }}
+            />
+          ) : null}
+          {basis ? <span className="shk-basis">{basis.text}</span> : null}
+        </div>
+      ) : null}
+
+      {board?.shown ? (
+        <Expander title={board.title} icon="view_list" open={boardOpen} onToggle={setBoardOpen} name="equipment_shortening_board_box">
+          <div className="shk-controls">
+            <label className="shk-field">
+              <span className="shk-field-label">
+                카드 차례{' '}
+                <Help text="보드와 공정 카드의 차례입니다(강조 공정은 늘 맨 위). 「기준선 대비 악화 먼저」 는 「진척 비교」 에서 기준선을 골랐을 때 씁니다 — 아니면 표시순서입니다." />
+              </span>
+              <select className="shk-select" value={board.orderName} onChange={(event) => patch({ order: event.target.value })}>
+                {board.orders.map((order) => (
+                  <option key={order} value={order}>
+                    {order}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="shk-field">
+              <span className="shk-field-label">
+                기한 임박(일) <Help text="목표 Qual(신규는 필요 Qual)이 오늘부터 이 날수 안인 호기를 「기한 임박」 에 모읍니다." />
+              </span>
+              <input
+                className="shk-input"
+                type="number"
+                min={1}
+                max={board.dueMax}
+                step={1}
+                defaultValue={board.dueDays}
+                key={board.dueDays}
+                onBlur={(event) => {
+                  const value = Number(event.target.value)
+                  if (Number.isInteger(value) && value >= 1 && value <= board.dueMax && value !== board.dueDays) patch({ due: value })
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') event.currentTarget.blur()
+                }}
+              />
+            </label>
+          </div>
+          {board.orderFallback ? (
+            <p className="shk-mark-line-text">
+              <Icon name="sort" />
+              {board.orderFallback.text} <Help text={board.orderFallback.help} />
+            </p>
+          ) : null}
+          <DataTable screen={SCREEN} name="board" table={board.table} label={board.title} />
+          <Expander title={board.imminent.title} icon="alarm" open={imminentOpen} onToggle={setImminentOpen} name="equipment_shortening_imminent">
+            {board.imminent.table ? (
+              <DataTable screen={SCREEN} name="imminent" table={board.imminent.table as TableBlock} label={board.imminent.title} />
+            ) : (
+              <p className="shk-caption">{board.imminent.empty}</p>
+            )}
+          </Expander>
+          <p className="shk-mark-line-text">
+            <Icon name="history" />
+            {board.delayed.text} <Help text={board.delayed.help} />
+          </p>
+        </Expander>
+      ) : null}
+
+      {lob ? <Lob lob={lob} /> : null}
+      {cards ? (
+        <div className="shk-card-stack">
+          {cards.empty ? <p className="shk-caption">{cards.empty}</p> : null}
+          {cards.items.map((item) => (
+            <ProcessCard key={item.process} card={item} onLink={openScreen} />
+          ))}
+        </div>
+      ) : null}
+
+      <LevelDialog
+        open={levelOpen}
+        field={level}
+        onClose={() => setLevelOpen(false)}
+        onPick={(picked) => {
+          setLevelOpen(false)
+          patch({ level: picked })
+        }}
+      />
+      <CumulativeDialog
+        open={cumulativeOpen}
+        data={cumulative}
+        onClose={() => setCumulativeOpen(false)}
+        notify={notify}
+        refresh={refresh}
+        fillQuery={query}
+      />
+      <Modal open={qualOpen} title={QUAL_TITLE} icon="calculate" name="qual_calculator_dialog" width="large" onClose={() => setQualOpen(false)}>
+        <p className="shk-caption">{QUAL_NOT_YET}</p>
+      </Modal>
+    </div>
+  )
+
+  /** 공용 조회 조건 쓰기(관리자부터 — 아래 등급은 서버가 쓰지 않고 넘긴다). 기간 · 공정을 고르는 순간이다(지금 화면). */
+  async function shareFilter(next: Partial<Ask>) {
+    if (!card || 'mark' in card) return
+    const body =
+      next.processes !== undefined
+        ? { processes: next.processes }
+        : next.start !== undefined || next.end !== undefined
+          ? { start: next.start ?? card.start, end: next.end ?? card.end }
+          : null
+    if (!body) return
+    try {
+      await sendJson('PUT', '/shortening/filter-profile', askParams(source, { ...ask, ...next }), body)
+    } catch {
+      // 지금 화면과 같다 — 남기지 못해도 화면은 멈추지 않는다(세션 값으로 이미 동작).
+    }
+  }
+}
+
+function ConditionsBody(props: {
+  card: CardValues | undefined
+  baselines: Baselines | undefined
+  ask: Ask
+  patch: (next: Partial<Ask>) => void
+}) {
+  const { card, baselines, ask } = props
+  if (!card) return null
+  if ('mark' in card) {
+    return (
+      <p className="shk-caption">
+        {card.mark.text} <Help text={card.mark.help} />
+      </p>
+    )
+  }
+  const months = card.monthOptions
+  return (
+    <div className="shk-dialog-section">
+      <div className="shk-row-inline">
+        <fieldset className="shk-segmented" aria-label="현재 일정 기준" data-key="equipment_shortening_basis_v1">
+          {card.bases.map((value) => (
+            <button key={value} type="button" aria-pressed={card.basis === value} onClick={() => props.patch({ basis: value })}>
+              {value}
+            </button>
+          ))}
+        </fieldset>
+        <Help text={card.basisHelp} />
+      </div>
+      {baselines ? (
+        <label className="shk-field">
+          <span className="shk-field-label">
+            진척 비교 <Help text={baselines.compareHelp} />
+          </span>
+          <select
+            className="shk-select"
+            data-key="equipment_shortening_compare_v1"
+            value={baselines.compare}
+            onChange={(event) => props.patch({ compare: event.target.value === '-' ? null : event.target.value })}
+          >
+            {baselines.options.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      <p className="shk-mark-line-text">
+        <Icon name="groups" />
+        공용 설정 <Help text={card.sharedHelp} />
+      </p>
+      <div className="shk-two">
+        <label className="shk-field">
+          <span className="shk-field-label">시작 월</span>
+          <select
+            className="shk-select"
+            data-key="equipment_shortening_start_month_v1"
+            value={card.start ?? ''}
+            onChange={(event) => props.patch({ start: Number(event.target.value), end: ask.end ?? card.end })}
+          >
+            {months.map((month) => (
+              <option key={month.value} value={month.value}>
+                {month.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="shk-field">
+          <span className="shk-field-label">끝 월</span>
+          <select
+            className="shk-select"
+            data-key="equipment_shortening_end_month_v1"
+            value={card.end ?? ''}
+            onChange={(event) => props.patch({ end: Number(event.target.value), start: ask.start ?? card.start })}
+          >
+            {months.map((month) => (
+              <option key={month.value} value={month.value}>
+                {month.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {card.swapped ? <p className="shk-caption">시작 월이 끝 월보다 늦어 바꿔 읽었습니다.</p> : null}
+      <ProcessPicker
+        name={card.processName}
+        empty={card.processEmpty}
+        clearLabel={card.processClear}
+        options={card.processes}
+        selected={card.selected}
+        onApply={(values) => props.patch({ processes: values })}
+      />
+      {card.absent ? (
+        <p className="shk-mark-line-text">
+          <Icon name="visibility_off" />
+          {card.absent.text} <Help text={card.absent.help} />
+        </p>
+      ) : null}
+      <p className="shk-mark-line-text">
+        <Icon name="person" />
+        <strong>이 세션만</strong> · UPEH 가정 <Help text={UPEH_HELP} />
+      </p>
+      <label className="shk-field">
+        <span className="shk-field-label">UPEH 가정 (%)</span>
+        <input
+          className="shk-input"
+          type="number"
+          min={80}
+          max={150}
+          step={1}
+          defaultValue={ask.upeh}
+          key={ask.upeh}
+          onBlur={(event) => {
+            const value = Math.round(Number(event.target.value))
+            if (Number.isFinite(value) && value >= 80 && value <= 150 && value !== ask.upeh) props.patch({ upeh: value })
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur()
+          }}
+        />
+      </label>
+    </div>
+  )
+}

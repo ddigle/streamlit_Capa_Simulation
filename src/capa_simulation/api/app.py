@@ -324,6 +324,7 @@ def api_app() -> ASGIApp:
     from capa_simulation.api import calculation_result_view
     from capa_simulation.api import standard_target_view
     from capa_simulation.api import constraint_simulation_view
+    from capa_simulation.api import shortening_view  # 필요 단축 일정(화면 갈래)
 
     routes = [
         Route("/me", me, methods=["GET"]),
@@ -345,6 +346,7 @@ def api_app() -> ASGIApp:
         *standard_target_view.routes(),
         *process_detail_view.routes(),
         *constraint_simulation_view.ROUTES,
+        *shortening_view.routes(),
         Route("/{rest:path}", not_found, methods=ALL_METHODS),
     ]
     return ApiHeaders(Starlette(routes=routes))
