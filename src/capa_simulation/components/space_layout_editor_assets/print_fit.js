@@ -445,11 +445,11 @@ function printGroupSpot(group, pill, gap, labels, fixed, bounds, clear) {
 }
 
 // 영역 꼬리표 자리(왼쪽 위 {x, y}, 칸) — 영역 zone {x, top, w, h, align} 의 후보 가운데 이름(blockers — 설비명 · 알약 · 표지 · 앞서 놓은 꼬리표)과
-// 덜 겹치는 곳, 같으면 설비 상자(boxes)와 덜 겹치는 곳, 그것도 같으면 차례. 차례: 고른 정렬의 위 변 안쪽(`top` — 화면 자리) → 그
-// 정렬의 위 변 바로 바깥(`above` — 화면이 덮인 꼬리표를 올리는 자리) → 다른 정렬의 위 변 안쪽(`top-left` · `top-center` ·
-// `top-right`) · 바깥(`above-…`) → 아래 모서리 안쪽(`bottom-left` · `bottom-right`). 자리마다 찍을 범위 bounds 안으로 민다(그래도 범위
-// 밖으로 나가는 몫이 적은 곳이 먼저). tag {w, h}. {x, y, spot, overlap}.
-function printZoneSpot(zone, tag, blockers, boxes, bounds) {
+// 덜 겹치는 곳, 같으면 기둥 자리(columns — 기둥 몸통과 기둥 이름이 먼저 설 가운데 자리)와, 그것도 같으면 설비 상자(boxes)와 덜 겹치는
+// 곳, 다 같으면 차례. 차례: 고른 정렬의 위 변 안쪽(`top` — 화면 자리) → 그 정렬의 위 변 바로 바깥(`above` — 화면이 덮인 꼬리표를 올리는
+// 자리) → 다른 정렬의 위 변 안쪽(`top-left` · `top-center` · `top-right`) · 바깥(`above-…`) → 아래 모서리 안쪽(`bottom-left` ·
+// `bottom-right`). 자리마다 찍을 범위 bounds 안으로 민다(그래도 범위 밖으로 나가는 몫이 적은 곳이 먼저). tag {w, h}. {x, y, spot, overlap}.
+function printZoneSpot(zone, tag, blockers, boxes, bounds, columns = []) {
   const along = { left: zone.x, center: zone.x + (zone.w - tag.w) / 2, right: zone.x + zone.w - tag.w }
   const chosen = zone.align === 'center' || zone.align === 'right' ? zone.align : 'left'
   const others = ['left', 'center', 'right'].filter((align) => align !== chosen)
@@ -475,7 +475,7 @@ function printZoneSpot(zone, tag, blockers, boxes, bounds) {
     const y = inside(rawY, tag.h, bounds.top, bounds.h)
     const rect = { x, y, w: tag.w, h: tag.h }
     const overlap = printOverlapSum(rect, blockers)
-    const score = [Math.max(tag.w * tag.h - printOverlap(rect, room), 0), overlap, printOverlapSum(rect, boxes)]
+    const score = [Math.max(tag.w * tag.h - printOverlap(rect, room), 0), overlap, printOverlapSum(rect, columns), printOverlapSum(rect, boxes)]
     if (!best || less(score, best.score)) best = { x, y, spot, overlap, score }
   }
   return { x: best.x, y: best.y, spot: best.spot, overlap: best.overlap }
@@ -922,8 +922,23 @@ function printLayout(input, missing) {
     }
     groups.push({ key: group.key, name: group.name, pt: groupPt, x: spot.x, y: spot.y, w, h, overlap: spot.overlap })
   }
+  // 기둥 이름 글자 · 이름표 크기 — 아래 영역 꼬리표가 피할 기둥 자리와 기둥 이름 놓기가 함께 쓴다.
+  const columnPt = Math.max(PRINT_SETTINGS.columnPt, minPt)
+  const columnSize = (label) => {
+    const size = unitPt(columnPt)
+    return { w: em(label, 700) * size, h: size * 1.2 }
+  }
+  const columnsIn = (input.columns || []).filter(inView)
+  // 기둥 자리 — 몸통과(이름이 있으면) 기둥 이름이 먼저 설 가운데 자리.
+  const columnSpots = columnsIn.flatMap((column) => {
+    const body = { x: column.x, y: column.top, w: column.w, h: column.h }
+    if (!column.label) return [body]
+    const box = columnSize(column.label)
+    return [body, { x: column.x + (column.w - box.w) / 2, y: column.top + (column.h - box.h) / 2, w: box.w, h: box.h }]
+  })
   // 영역 이름표(꼬리표) — 글자는 늘 표의 영역 글자 `zonePt`(보드 답 P3 (나) — 최소 글자 · 설비명 크기와 상관없이). 자리는 설비명 ·
-  // 알약 · 표지를 덮지 않는 곳(`printZoneSpot` — 고른 정렬의 위 변 안쪽 → 위 변 바로 바깥 → 다른 모서리).
+  // 알약 · 표지를 덮지 않는 곳, 그다음 기둥 몸통 · 기둥 이름 자리를 덮지 않는 곳(`printZoneSpot` — 고른 정렬의 위 변 안쪽 → 위 변
+  // 바로 바깥 → 다른 모서리).
   const zonePt = PRINT_SETTINGS.zonePt
   const pillBoxes = groups.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))
   const unitBoxes = units.map((unit) => ({ x: unit.x, y: unit.top, w: unit.w, h: unit.h }))
@@ -934,21 +949,16 @@ function printLayout(input, missing) {
     const w = em(zone.label, 700) * size + size * 0.9
     const h = size * 1.6
     const taken = [...placed.map((label) => label.box), ...pillBoxes, ...badgeBoxes, ...zones.map((z) => ({ x: z.x, y: z.y, w: z.w, h: z.h }))]
-    const spot = printZoneSpot(zone, { w, h }, taken, unitBoxes, view)
+    const spot = printZoneSpot(zone, { w, h }, taken, unitBoxes, view, columnSpots)
     zones.push({ id: zone.id, label: zone.label, pt: zonePt, x: spot.x, y: spot.y, w, h, spot: spot.spot, overlap: spot.overlap })
   }
   // 기둥 이름 — 위 이름표들을 피해 놓는다.
-  const columnPt = Math.max(PRINT_SETTINGS.columnPt, minPt)
   const blockers = [
     ...placed.map((label) => label.box),
     ...groups.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h })),
     ...zones.map((z) => ({ x: z.x, y: z.y, w: z.w, h: z.h })),
   ]
-  const columnSize = (label) => {
-    const size = unitPt(columnPt)
-    return { w: em(label, 700) * size, h: size * 1.2 }
-  }
-  const columns = printColumnSpots((input.columns || []).filter((column) => column.label && inView(column)), blockers, columnSize, view)
+  const columns = printColumnSpots(columnsIn.filter((column) => column.label), blockers, columnSize, view)
     .map((spot) => ({ ...spot, pt: columnPt }))
   return {
     sheet,

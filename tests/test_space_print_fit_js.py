@@ -917,6 +917,51 @@ def test_a_zone_tag_steps_off_a_main_name_pill_and_a_badge() -> None:
     assert _area({k: tag[k] for k in ("x", "y", "w", "h")}, badge) == 0
 
 
+def test_a_zone_tag_steps_off_a_column_body_and_its_label() -> None:
+    """꼬리표(8pt — 보드 답 P3)는 이름 다음으로 기둥 자리(몸통 · 기둥 이름이 먼저 설 가운데)도
+    덮지 않는다 — 반투명 꼬리표가 기둥 네모 아랫단을 덮고 기둥 이름 글상자와 닿던 판(합성 C1 2F
+    A4 「Laser Grooving」 ↔ E-01). 위 변 안쪽 자리에 기둥이 서면 꼬리표는 위 변 바깥으로 비키고 기둥
+    이름은 제자리(가운데)에 겹침 없이 선다. 기둥이 없으면 위 변 안쪽 그대로다."""
+    zone = {"id": "z", "label": "Laser Grooving", "x": 10, "top": 10, "w": 40, "h": 20}
+    column = {"id": "c", "label": "E-01", "x": 10.5, "top": 10.25, "w": 1.5, "h": 1.5}
+    far = {
+        "id": "u",
+        "name": "DEMO-PBD-001",
+        "x": 70,
+        "top": 40,
+        "w": 6,
+        "h": 4,
+        "group": None,
+        "flag": False,
+        "offline": False,
+    }
+    body = {
+        "view": {"x": 0, "top": 0, "w": 100, "h": 60},
+        "units": [far],
+        "groups": [],
+        "zones": [zone],
+        "settings": {"paper": "A4", "minPt": 6, "margin": 5},
+        "band": [],
+    }
+    alone, beside = _run({"plan": [{**body, "columns": []}, {**body, "columns": [column]}]})["plan"]
+    assert alone["zones"][0]["spot"] == "top"
+    (tag,) = beside["zones"]
+    assert tag["spot"] == "above" and tag["overlap"] == 0
+    rect = {k: tag[k] for k in ("x", "y", "w", "h")}
+    body_rect = {"x": 10.5, "y": 10.25, "w": 1.5, "h": 1.5}
+    assert _area(rect, body_rect) == 0
+    (label,) = beside["columns"]
+    assert label["spot"] == "center" and label["overlap"] == 0
+    name = {
+        "x": label["x"] - label["w"] / 2,
+        "y": label["y"] - label["h"] / 2,
+        "w": label["w"],
+        "h": label["h"],
+    }
+    assert _area(rect, name) == 0
+    assert _area({k: alone["zones"][0][k] for k in ("x", "y", "w", "h")}, body_rect) > 0
+
+
 def test_a_column_label_stays_centred_when_free_and_steps_aside_when_it_covers_a_name() -> None:
     size = {"w": 2.0, "h": 1.0}
     free = {"id": "c1", "label": "A-01", "x": 50, "top": 50, "w": 1.5, "h": 1.5}
