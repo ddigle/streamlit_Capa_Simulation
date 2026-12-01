@@ -278,8 +278,9 @@ def test_ctrl_or_shift_presses_add_and_drop_units_in_the_floor_viewer() -> None:
     """층 상세 보기에서도 Ctrl · Shift(Mac ⌘)+누르기로 여러 대를 고른다(인쇄 물음 보드 답 P6 (나) —
     배치 편집과 같은 손짓, 모듈 묶음은 묶음째 `toggleSelected`). 빈 곳 · 도면 요소(기둥 · 영역 테)
     Ctrl+누르기는 고른 것을 그대로 두고, 앞서 그냥 눌러 고른 요소는 호기를 더할 때 걷는다 — 고른
-    것은 호기뿐이다. 키보드는 초점 둔 호기의 Ctrl · Shift+Enter · Space. 필요 단축 칸(`notePick`)에는 늘
-    마지막에 누른 것 하나를 보내고(지금 꼴 — id 하나), 그 값이 돌아온 회차(`syncPick`)는 고른 것
+    것은 호기뿐이다. 키보드는 초점 둔 호기의 Ctrl · Shift+Enter · Space. 필요 단축
+    칸(`notePick`)에는 늘 마지막에 누른 것 하나를 보내고(지금 꼴 — id 하나), 그 값이 돌아온
+    회차(`syncPick`)는 고른 것
     안의 호기면 여러 대 고르기를 풀지 않는다. 호기 정보 줄 · 「호기 정보」 창 줄도 마지막에 누른
     것이고, Esc 는 모두 푼다."""
     down = _between(
