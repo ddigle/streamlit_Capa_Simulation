@@ -1,0 +1,190 @@
+# Purpose: 지문 대조 등록표(덩이 id · 지금 앱 위치 · 새 서버 자리 · 정규화)를 읽고 꼴을 본다.
+
+"""지문 대조 등록표 — 손으로 쓰는 것은 `fp_registry.json` 하나다(설계 `fingerprint.md` 1-2).
+
+덩이(block)마다 한 줄: 논리 id(바뀌지 않음) · 갈래 · 지금 앱에서 찾는 법(`apptest`) · 만드는 함수
+(`producer` — 1단과 잇는 곳, 글) · 새 서버 응답 안 자리(`api`) · 정규화 선언(`normalize`). 덩이 id
+꼴은
+`<화면>[@<탭>]/<이름>` 이다 — 지문 목록에는 위젯 key 대신 이 id 를 적는다(key 에 데이터 낱말이 섞일
+수 있어서 — 설계 4-2).
+
+화면 줄은 `navigation.ALL_SPECS` 와 같아야 한다(시험이 지킨다). 이번 판(웨이브 바닥)은 Static Capa
+와
+바깥 틀(알림 · 조건 · 메뉴) 몫만 덩이를 채우고, 나머지 화면은 탭 목록만 두고 덩이는 비워 둔다 — 그
+화면을
+옮기는 웨이브가 채운다.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Final
+
+REGISTRY_PATH: Final = Path(__file__).resolve().with_name("fp_registry.json")
+SCHEMA: Final = "fp-registry/1"
+KINDS: Final = frozenset(
+    {"table", "metrics", "text", "items", "alerts", "figure", "file", "csv", "xlsx", "zip", "value"}
+)
+# 지금 앱(AppTest) 쪽 찾는 법 — `tests/test_fp_screen_capture.py` 가 아는 것만.
+APPTEST_SOURCES: Final = frozenset(
+    {"title", "section", "alerts", "conditions", "card", "menu", "dataframe", "figure", "download"}
+)
+SECTION_PARTS: Final = frozenset({"heading", "metrics", "table", "empty"})
+ALERT_SCOPES: Final = frozenset({"page", "shell"})
+STATES: Final = frozenset({"first"})
+
+
+@dataclass(frozen=True)
+class BlockSpec:
+    """등록표의 덩이 한 줄."""
+
+    id: str
+    kind: str
+    screen: str
+    owner: str
+    state: str
+    apptest: Mapping[str, Any]
+    producer: str
+    api: Mapping[str, Any] | None
+    normalize: Mapping[str, Any] = field(default_factory=dict)
+    tab: str | None = None
+
+    @property
+    def key_columns(self) -> tuple[str, ...]:
+        return tuple(str(name) for name in self.normalize.get("key_columns", ()))
+
+
+@dataclass(frozen=True)
+class ScreenSpec:
+    """화면 한 줄 — 탭 목록(`stateful_tabs` 의 키와 이름표들)과 그 화면 덩이."""
+
+    id: str
+    path: str
+    title: str
+    tabs: tuple[tuple[str, tuple[str, ...]], ...]
+    blocks: tuple[BlockSpec, ...]
+
+
+@dataclass(frozen=True)
+class Registry:
+    schema: str
+    screens: tuple[ScreenSpec, ...]
+    contract: Mapping[str, Any]
+    calc: Mapping[str, Any]
+
+    def screen(self, screen_id: str) -> ScreenSpec:
+        for screen in self.screens:
+            if screen.id == screen_id:
+                return screen
+        raise KeyError(screen_id)
+
+    def blocks(self) -> Iterator[BlockSpec]:
+        for screen in self.screens:
+            yield from screen.blocks
+
+    def block(self, block_id: str) -> BlockSpec:
+        for block in self.blocks():
+            if block.id == block_id:
+                return block
+        raise KeyError(block_id)
+
+    def api_block_ids(self) -> list[str]:
+        """새 서버 자리(`api`)가 찬 덩이 — 옮긴 화면의 덩이만 견줄 때 쓴다."""
+        return [block.id for block in self.blocks() if block.api]
+
+
+def _block(raw: Mapping[str, Any], screen: str) -> BlockSpec:
+    return BlockSpec(
+        id=str(raw["id"]),
+        kind=str(raw["kind"]),
+        screen=screen,
+        owner=str(raw.get("owner", "screen")),
+        state=str(raw.get("state", "first")),
+        apptest=dict(raw.get("apptest") or {}),
+        producer=str(raw.get("producer", "")),
+        api=dict(raw["api"]) if raw.get("api") else None,
+        normalize=dict(raw.get("normalize") or {}),
+        tab=str(raw["tab"]) if raw.get("tab") else None,
+    )
+
+
+def parse(data: Mapping[str, Any]) -> Registry:
+    screens = tuple(
+        ScreenSpec(
+            id=str(item["id"]),
+            path=str(item["path"]),
+            title=str(item["title"]),
+            tabs=tuple(
+                (str(tab["key"]), tuple(str(label) for label in tab["labels"]))
+                for tab in item.get("tabs", ())
+            ),
+            blocks=tuple(_block(block, str(item["id"])) for block in item.get("blocks", ())),
+        )
+        for item in data["screens"]
+    )
+    return Registry(
+        schema=str(data.get("schema")),
+        screens=screens,
+        contract=dict(data.get("contract") or {}),
+        calc=dict(data.get("calc") or {}),
+    )
+
+
+def load(path: Path = REGISTRY_PATH) -> Registry:
+    return parse(json.loads(path.read_text(encoding="utf-8")))
+
+
+def problems(registry: Registry) -> list[str]:
+    """등록표 꼴 어긋남 — 빈 목록이면 통과."""
+    found: list[str] = []
+    if registry.schema != SCHEMA:
+        found.append(f"schema 다름 — 바라는 값 {SCHEMA}, 받은 값 {registry.schema}")
+    seen: set[str] = set()
+    screen_ids = [screen.id for screen in registry.screens]
+    if len(screen_ids) != len(set(screen_ids)):
+        found.append("화면 id 가 겹친다")
+    for screen in registry.screens:
+        labels = {label for _key, group in screen.tabs for label in group}
+        for block in screen.blocks:
+            where = f"{screen.id} · {block.id}"
+            if block.id in seen:
+                found.append(f"{where}: 덩이 id 가 겹친다")
+            seen.add(block.id)
+            prefix = block.id.split("/", 1)[0].split("@", 1)[0]
+            if prefix != screen.id:
+                found.append(f"{where}: 덩이 id 머리가 화면 id 와 다르다")
+            if block.kind not in KINDS:
+                found.append(f"{where}: 모르는 갈래 {block.kind}")
+            if block.state not in STATES:
+                found.append(f"{where}: 모르는 상태 {block.state}(이번 판은 첫 화면만)")
+            if block.owner not in ("screen", "shell"):
+                found.append(f"{where}: owner 는 screen · shell 가운데 하나")
+            if block.tab is not None and block.tab not in labels:
+                found.append(f"{where}: 탭 {block.tab} 이 그 화면 탭 목록에 없다")
+            found.extend(f"{where}: {text}" for text in _apptest_problems(block))
+            if block.api is not None and not block.api.get("view"):
+                found.append(f"{where}: api 자리에 view 가 없다")
+    return found
+
+
+def _apptest_problems(block: BlockSpec) -> list[str]:
+    source = block.apptest.get("source")
+    if source not in APPTEST_SOURCES:
+        return [f"모르는 apptest source {source}"]
+    if source == "section":
+        out = []
+        if block.apptest.get("part") not in SECTION_PARTS:
+            out.append(f"section part 는 {sorted(SECTION_PARTS)} 가운데 하나")
+        if not isinstance(block.apptest.get("index"), int) or not isinstance(
+            block.apptest.get("count"), int
+        ):
+            out.append("section 은 index · count(그 화면 구획 수) 정수가 있어야 한다")
+        return out
+    if source == "alerts" and block.apptest.get("scope") not in ALERT_SCOPES:
+        return ["alerts scope 는 page · shell 가운데 하나"]
+    if source == "card" and not block.apptest.get("label"):
+        return ["card 는 label(카드 이름)이 있어야 한다"]
+    return []

@@ -1,0 +1,538 @@
+{
+ "schema": "fp-registry/1",
+ "about": [
+  "지문 대조 등록표 — 덩이마다 한 줄. 손으로 쓰는 것은 이 파일 하나다(scripts/fp_registry.py 가 꼴을 본다).",
+  "덩이 id 꼴 <화면>[@<탭>]/<이름>. 지문 목록에는 위젯 key 대신 이 id 를 적는다.",
+  "apptest = 지금 앱(AppTest)에서 찾는 법(tests/test_fp_screen_capture.py), api = 새 서버 응답 안 자리(scripts/fp_api.py), producer = 만드는 함수(1단과 잇는 곳 — 글).",
+  "이번 판(웨이브 바닥)은 Static Capa 와 바깥 틀(알림 · 조건 · 메뉴) 몫만 채웠다. 다른 화면은 탭 목록만 두고 blocks 를 비워 둔다 — 그 화면을 옮기는 웨이브가 채운다.",
+  "탭 목록은 합성 검수 표본 · 오늘 2026-11-02 로 뜬 첫 화면에서 관측한 stateful_tabs 의 (키, 이름표들)이다."
+ ],
+ "contract": {
+  "about": "새 서버 창구 응답에서 덩이를 찾는 약속 — 가정(설계 fingerprint.md 5-3 · 아침 물음 Q2 가 · Q4 가). 서버 갈래가 꼴을 정하면 이 칸과 scripts/fp_api.py 를 함께 고친다.",
+  "view_path": "/api/v1/views/{view}",
+  "query": {
+   "source": "revision:<리비전 id> — 비우면 최신 공식버전",
+   "from": "YYYYMM",
+   "to": "YYYYMM",
+   "today": "YYYY-MM-DD — 서버가 이 날을 업무 「오늘」 로 쓴다(지문 판)"
+  },
+  "envelope": {
+   "blocks": "{등록표 덩이 id: 덩이 자료}",
+   "meta": "{today, period: [시작, 끝] — 고른 조회기간(YYYYMM 정수 둘, 사이드바 값 — 유효 기간이 아니다), revision}"
+  },
+  "payloads": {
+   "table": "{columns: [{name: 내부 열 이름(Core_Data 계약), label: 보이는 머리}], rows: [[칸, …]]} — 칸은 {value: 원래 수, text: 보일 글} 또는 낱값. 등록표 api.columns 의 {열: \"text\"} 는 그 열의 지금 앱 값이 보일 글(예 년월 \"26.11\")이라 text 를 값으로 쓴다는 뜻",
+   "metrics": "{items: [{label, value[, note]}]}",
+   "text": "{items: [글, …]} 또는 글 하나",
+   "items": "{items: [글 또는 [글, …], …]}",
+   "alerts": "{items: [{code, kind, level, active, short(또는 text), full, scope_label, tab, tables, fp, scope}]} — 그 화면이 이번 조건에서 내는 상태 · 사건 알림 전부(조건이 없어 active=false 인 상태 알림도). 덩이는 알림이 없어도 둔다(빈 목록)",
+   "figure": "plotly.io.to_json 그대로(글이나 사전)"
+  },
+  "absent": "그 덩이가 이번 조건에 서지 않으면(빈 결과 상자의 표 등) blocks 에 키를 두지 않는다"
+ },
+ "calc": {
+  "about": "1단(계산 결과) 덩이 — 화면과 무관하게 리비전마다 뜬다(scripts/fp_service.py). 시나리오 · 리비전은 이름 대신 차례(S01r1).",
+  "id": "calc/<S차례>r<리비전 번호>/<이름>",
+  "blocks": {
+   "unit_capacity": "대당 Capa — services.simulation_cache.full_capacity_outcome",
+   "required_equipment": "소요대수 — 같은 결과",
+   "securement_rate": "확보율 — services.securement_rate.calculate_securement_rate(RQ_EQP_AVBL ÷ 소요대수)",
+   "home_wafer_months": "HOME Wafer 달 합 — load_calculator → dashboard(scripts/inspect_revision_calculations.py home_wafer_months 와 같은 차례)",
+   "density": "저장 · 발행 검사의 Density 환산 판정 — capacity_gate.density_error(inspect 의 density_check)",
+   "<결과>@<attr>": "결과에 붙은 칸(attrs) 7종 — 표는 표 덩이, 사전 · 튜플은 값 덩이",
+   "chip_load@<attr> · wafer_load@<attr>": "부하 표에 붙은 칸",
+   "status": "불러오기 막힘(경로 키 없음) · 계산 멈춤 · 읽지 못함 — 단계와 예외 종류만"
+  }
+ },
+ "screens": [
+  {
+   "id": "home",
+   "path": "app_pages/home.py",
+   "title": "HOME",
+   "tabs": [],
+   "blocks": []
+  },
+  {
+   "id": "capa_chatbot",
+   "path": "app_pages/capa_chatbot.py",
+   "title": "Capa Chatbot (구현중)",
+   "tabs": [],
+   "blocks": []
+  },
+  {
+   "id": "scenario_management",
+   "path": "app_pages/scenario_management.py",
+   "title": "시나리오 관리",
+   "tabs": [
+    {
+     "key": "scenario_management_tabs",
+     "labels": [
+      "Capa 시나리오",
+      "설비 시나리오",
+      "DB 등록",
+      "자동 갱신"
+     ]
+    }
+   ],
+   "blocks": []
+  },
+  {
+   "id": "static_capa",
+   "path": "app_pages/static_capa.py",
+   "title": "Static Capa",
+   "tabs": [],
+   "blocks": [
+    {
+     "id": "static_capa/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header)",
+     "api": {
+      "view": "static-capa",
+      "block": "static_capa/title"
+     }
+    },
+    {
+     "id": "static_capa/warning.heading",
+     "kind": "text",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "heading"
+     },
+     "producer": "화면 글(경고 기준 미달 구획 머리 · 배지)",
+     "api": {
+      "view": "static-capa",
+      "block": "static_capa/warning.heading"
+     }
+    },
+    {
+     "id": "static_capa/warning.metrics",
+     "kind": "metrics",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "metrics"
+     },
+     "producer": "services.simulation_cache.get_scenario_securement_rate → services.securement_rate.build_securement_shortfall_tables → 화면 집계(건수 · 공정 수 · 월 최대)",
+     "api": {
+      "view": "static-capa",
+      "block": "static_capa/warning.metrics"
+     }
+    },
+    {
+     "id": "static_capa/warning.table",
+     "kind": "table",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "table"
+     },
+     "producer": "services.simulation_cache.get_scenario_securement_rate → services.securement_rate.build_securement_shortfall_tables → 화면 열 고르기(app_pages/static_capa.py _display_shortfalls)",
+     "api": {
+      "view": "static-capa",
+      "block": "static_capa/warning.table",
+      "columns": {
+       "년월": "text"
+      }
+     },
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "년월",
+       "공정"
+      ],
+      "index": "hidden",
+      "display": true
+     }
+    },
+    {
+     "id": "static_capa/warning.empty",
+     "kind": "text",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "empty"
+     },
+     "producer": "화면 글(결과 상자가 빈 날의 평문 한 줄)",
+     "api": {
+      "view": "static-capa",
+      "block": "static_capa/warning.empty"
+     }
+    },
+    {
+     "id": "static_capa/secure.heading",
+     "kind": "text",
+     "apptest": {
+      "source": "section",
+      "index": 1,
+      "count": 2,
+      "part": "heading"
+     },
+     "producer": "화면 글(확보 기준 추가 확보 구획 머리 · 배지)",
+     "api": {
+      "view": "static-capa",
+      "block": "static_capa/secure.heading"
+     }
+    },
+    {
+     "id": "static_capa/secure.metrics",
+     "kind": "metrics",
+     "apptest": {
+      "source": "section",
+      "index": 1,
+      "count": 2,
+      "part": "metrics"
+     },
+     "producer": "services.simulation_cache.get_scenario_securement_rate → services.securement_rate.build_securement_shortfall_tables → 화면 집계(건수 · 공정 수 · 월 최대)",
+     "api": {
+      "view": "static-capa",
+      "block": "static_capa/secure.metrics"
+     }
+    },
+    {
+     "id": "static_capa/secure.table",
+     "kind": "table",
+     "apptest": {
+      "source": "section",
+      "index": 1,
+      "count": 2,
+      "part": "table"
+     },
+     "producer": "services.simulation_cache.get_scenario_securement_rate → services.securement_rate.build_securement_shortfall_tables → 화면 열 고르기(app_pages/static_capa.py _display_shortfalls)",
+     "api": {
+      "view": "static-capa",
+      "block": "static_capa/secure.table",
+      "columns": {
+       "년월": "text"
+      }
+     },
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "년월",
+       "공정"
+      ],
+      "index": "hidden",
+      "display": true
+     }
+    },
+    {
+     "id": "static_capa/secure.empty",
+     "kind": "text",
+     "apptest": {
+      "source": "section",
+      "index": 1,
+      "count": 2,
+      "part": "empty"
+     },
+     "producer": "화면 글(결과 상자가 빈 날의 평문 한 줄)",
+     "api": {
+      "view": "static-capa",
+      "block": "static_capa/secure.empty"
+     }
+    },
+    {
+     "id": "static_capa/alerts",
+     "kind": "alerts",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "components.required_exclusion_notice.alert_uncounted_demand(ST-01) ← simulation_cache.get_scenario_result_summary",
+     "api": {
+      "view": "static-capa",
+      "block": "static_capa/alerts"
+     }
+    },
+    {
+     "id": "static_capa/shell_alerts",
+     "kind": "alerts",
+     "owner": "shell",
+     "apptest": {
+      "source": "alerts",
+      "scope": "shell"
+     },
+     "producer": "app.py 껍데기 알림(GL-*) — 스키마 앞섬 등",
+     "api": {
+      "view": "static-capa",
+      "block": "static_capa/shell_alerts"
+     }
+    },
+    {
+     "id": "static_capa/conditions",
+     "kind": "items",
+     "owner": "shell",
+     "apptest": {
+      "source": "conditions"
+     },
+     "producer": "sidebar_status 조회 조건 패널(시나리오 · 조회기간 줄과 그 표지) ← page_bootstrap.resolve_effective_months",
+     "api": {
+      "view": "static-capa",
+      "block": "static_capa/conditions"
+     }
+    },
+    {
+     "id": "static_capa/card.threshold",
+     "kind": "items",
+     "apptest": {
+      "source": "card",
+      "label": "판정 기준"
+     },
+     "producer": "persistence.cache.load_global_securement_threshold → services.securement_threshold.securement_threshold_caption",
+     "api": {
+      "view": "static-capa",
+      "block": "static_capa/card.threshold"
+     }
+    },
+    {
+     "id": "static_capa/menu",
+     "kind": "items",
+     "owner": "shell",
+     "apptest": {
+      "source": "menu"
+     },
+     "producer": "navigation.SIDEBAR_GROUPS · ALL_SPECS(사이드바 화면 링크 — 화면과 무관, Static Capa 판에서 뜬다)",
+     "api": {
+      "view": "shell-manifest",
+      "block": "static_capa/menu"
+     }
+    }
+   ]
+  },
+  {
+   "id": "load_conversion",
+   "path": "app_pages/load_conversion.py",
+   "title": "생산 계획",
+   "tabs": [
+    {
+     "key": "load_conversion_active_tab",
+     "labels": [
+      "환산",
+      "PKG PLAN",
+      "수율"
+     ]
+    }
+   ],
+   "blocks": []
+  },
+  {
+   "id": "reference_data",
+   "path": "app_pages/reference_data.py",
+   "title": "기준 정보",
+   "tabs": [],
+   "blocks": []
+  },
+  {
+   "id": "calculation_result",
+   "path": "app_pages/calculation_result.py",
+   "title": "산출 결과",
+   "tabs": [
+    {
+     "key": "calculation_result_active_tab",
+     "labels": [
+      "대당 Capa",
+      "소요대수",
+      "확보율"
+     ]
+    }
+   ],
+   "blocks": []
+  },
+  {
+   "id": "standard_target_capa",
+   "path": "app_pages/standard_target_capa.py",
+   "title": "표준 목표",
+   "tabs": [],
+   "blocks": []
+  },
+  {
+   "id": "execution_management",
+   "path": "app_pages/execution_management.py",
+   "title": "실행 관리",
+   "tabs": [],
+   "blocks": []
+  },
+  {
+   "id": "process_capa_detail",
+   "path": "app_pages/process_capa_detail.py",
+   "title": "공정 Capa 상세",
+   "tabs": [],
+   "blocks": []
+  },
+  {
+   "id": "required_shortening",
+   "path": "app_pages/required_shortening.py",
+   "title": "필요 단축 일정",
+   "tabs": [],
+   "blocks": []
+  },
+  {
+   "id": "constraint_simulation",
+   "path": "app_pages/constraint_simulation.py",
+   "title": "제약 시뮬레이션",
+   "tabs": [],
+   "blocks": []
+  },
+  {
+   "id": "available_equipment_status",
+   "path": "app_pages/available_equipment_status.py",
+   "title": "가용설비 현황",
+   "tabs": [
+    {
+     "key": "equipment_active_tab",
+     "labels": [
+      "설비 마스터",
+      "Summary",
+      "Preference"
+     ]
+    },
+    {
+     "key": "equipment_summary_tab",
+     "labels": [
+      "Main",
+      "Static 대비 일정"
+     ]
+    }
+   ],
+   "blocks": []
+  },
+  {
+   "id": "space_status",
+   "path": "app_pages/space_status.py",
+   "title": "Space 현황",
+   "tabs": [],
+   "blocks": []
+  },
+  {
+   "id": "actual_efficiency",
+   "path": "app_pages/actual_efficiency.py",
+   "title": "효율 실적 (구현중)",
+   "tabs": [
+    {
+     "key": "actual_efficiency_active_tab",
+     "labels": [
+      "요약",
+      "상세 분석",
+      "개선과제"
+     ]
+    }
+   ],
+   "blocks": []
+  },
+  {
+   "id": "actual_upeh",
+   "path": "app_pages/actual_upeh.py",
+   "title": "UPEH 실적 (구현중)",
+   "tabs": [
+    {
+     "key": "actual_upeh_active_tab",
+     "labels": [
+      "요약",
+      "상세 분석",
+      "개선과제"
+     ]
+    }
+   ],
+   "blocks": []
+  },
+  {
+   "id": "yield_actual",
+   "path": "app_pages/yield_actual.py",
+   "title": "수율 실적 (구현중)",
+   "tabs": [
+    {
+     "key": "yield_actual_active_tab",
+     "labels": [
+      "요약",
+      "상세 분석",
+      "개선과제"
+     ]
+    }
+   ],
+   "blocks": []
+  },
+  {
+   "id": "production_progress",
+   "path": "app_pages/production_progress.py",
+   "title": "생산 진도",
+   "tabs": [],
+   "blocks": []
+  },
+  {
+   "id": "production_sample_1",
+   "path": "app_pages/production_sample_1.py",
+   "title": "샘플 페이지 1",
+   "tabs": [],
+   "blocks": []
+  },
+  {
+   "id": "production_sample_2",
+   "path": "app_pages/production_sample_2.py",
+   "title": "샘플 페이지 2",
+   "tabs": [],
+   "blocks": []
+  },
+  {
+   "id": "production_sample_3",
+   "path": "app_pages/production_sample_3.py",
+   "title": "샘플 페이지 3",
+   "tabs": [],
+   "blocks": []
+  },
+  {
+   "id": "reference_integrity",
+   "path": "app_pages/reference_integrity.py",
+   "title": "Dynamic Capa",
+   "tabs": [],
+   "blocks": []
+  },
+  {
+   "id": "wip_status",
+   "path": "app_pages/wip_status.py",
+   "title": "표준 대비 재공 현황 (구현중)",
+   "tabs": [],
+   "blocks": []
+  },
+  {
+   "id": "internal_modules",
+   "path": "app_pages/internal_modules.py",
+   "title": "모듈",
+   "tabs": [],
+   "blocks": []
+  },
+  {
+   "id": "admin_area",
+   "path": "app_pages/admin_area.py",
+   "title": "Admin Area",
+   "tabs": [
+    {
+     "key": "admin_area_active_tab",
+     "labels": [
+      "Proc Rename",
+      "표시순서 관리",
+      "원천 품질",
+      "부대공정",
+      "라인 그룹",
+      "부하 예외",
+      "공지"
+     ]
+    }
+   ],
+   "blocks": []
+  },
+  {
+   "id": "voc",
+   "path": "app_pages/voc.py",
+   "title": "VOC",
+   "tabs": [],
+   "blocks": []
+  }
+ ]
+}

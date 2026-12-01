@@ -1,0 +1,356 @@
+# Purpose: 지문 대조 새 서버 쪽 — 창구 응답을 등록표 덩이 id 로 찾아 같은 규칙으로 지문을 뜬다.
+
+"""지문 대조 — 새 서버(React 판 파이썬 서버) 창구 응답 뜨기.
+
+    # 손 안 ASGI(포트 없음 — CI · 사내 관문에서도 돈다)
+    PYTHONPATH=src python scripts/fp_api.py --app <모듈>:<앱 이름> \\
+        --sim <사본 DB> --eq <사본 설비 DB> --out <지문.json> \\
+        [--today 2026-11-02] [--from 202601 --to 202812]
+    # 띄운 서버(새 서버 포트 8765–8769)
+    python scripts/fp_api.py --base-url http://127.0.0.1:8765 --sim … --eq … --out …
+    # 저장해 둔 응답(<폴더>/<view>.json)
+    python scripts/fp_api.py --responses <폴더> --sim … --eq … --out …
+
+등록표(`scripts/fp_registry.json`)에서 새 서버 자리(`api`)가 찬 덩이마다 그 `view` 창구를 한 번
+부르고,
+응답 봉투 `blocks` 의 그 덩이 id 자료를 갈래별로 다듬어 `fp_core` 의 같은 규칙으로 지문을 짓는다.
+응답 꼴은
+등록표 `contract` 칸이다(가정 — 설계 `fingerprint.md` 5-3 · Q2 가 · Q4 가). 덩이가 응답에 없으면 그
+조건에
+서지 않는 덩이로 본다(빈 결과 상자의 표 등).
+
+머리의 입력 정체는 지금 앱 쪽(`fp_screens.py`)과 같은 DB 원본 바이트 해시다 — 두 판이 같은 원본의
+사본을
+읽어야 견준다. 서버가 그 사본을 열게 하는 일(설정 · 환경 값)은 서버 갈래 몫이고 이 도구는 응답만
+받는다.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import importlib
+import inspect
+import json
+import sys
+import urllib.parse
+import urllib.request
+from collections.abc import Awaitable, Callable, Mapping, MutableMapping, Sequence
+from pathlib import Path
+from typing import Any, cast
+
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import fp_core  # noqa: E402
+import fp_registry  # noqa: E402
+
+Message = MutableMapping[str, Any]
+Asgi = Callable[
+    [
+        MutableMapping[str, Any],
+        Callable[[], Awaitable[Message]],
+        Callable[[Message], Awaitable[None]],
+    ],
+    Awaitable[None],
+]
+Fetch = Callable[[str, Mapping[str, str]], Mapping[str, Any]]
+
+
+class ContractError(ValueError):
+    """응답이 약속한 꼴이 아니다 — 어느 덩이 · 무엇이 어긋났나."""
+
+
+# --------------------------------------------------------------------------- 부르기
+def asgi_get(app: Asgi, path: str, query: Mapping[str, str]) -> tuple[int, bytes]:
+    """손 안 ASGI 로 GET 하나(httpx 없이 — `tests/asgi_driver.py` 와 같은 꼴의 작은 판)."""
+
+    async def call() -> tuple[int, bytes]:
+        scope: MutableMapping[str, Any] = {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "GET",
+            "scheme": "http",
+            "path": path,
+            "raw_path": path.encode("ascii"),
+            "query_string": urllib.parse.urlencode(query).encode("ascii"),
+            "root_path": "",
+            "headers": [(b"accept", b"application/json")],
+            "client": ("127.0.0.1", 50000),
+            "server": ("127.0.0.1", 8765),
+        }
+        sent: list[Message] = []
+        requested = False
+
+        async def receive() -> Message:
+            nonlocal requested
+            if not requested:
+                requested = True
+                return {"type": "http.request", "body": b"", "more_body": False}
+            return {"type": "http.disconnect"}
+
+        async def send(message: Message) -> None:
+            sent.append(message)
+
+        await app(scope, receive, send)
+        status = next(int(m["status"]) for m in sent if m["type"] == "http.response.start")
+        body = b"".join(
+            bytes(m.get("body", b"")) for m in sent if m["type"] == "http.response.body"
+        )
+        return status, body
+
+    return asyncio.run(call())
+
+
+def asgi_fetcher(app: Asgi) -> Fetch:
+    def fetch(path: str, query: Mapping[str, str]) -> Mapping[str, Any]:
+        status, body = asgi_get(app, path, query)
+        return _json_body(path, status, body)
+
+    return fetch
+
+
+def http_fetcher(base_url: str) -> Fetch:
+    """띄운 서버 — 루프백이라 창의 프록시를 따르지 않는 요청기로(맨 urlopen 금지 그물)."""
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+    def fetch(path: str, query: Mapping[str, str]) -> Mapping[str, Any]:
+        url = f"{base_url.rstrip('/')}{path}?{urllib.parse.urlencode(query)}"
+        request = urllib.request.Request(url, headers={"Accept": "application/json"})
+        with opener.open(request, timeout=600) as response:
+            return _json_body(path, int(response.status), response.read())
+
+    return fetch
+
+
+def file_fetcher(folder: Path) -> Fetch:
+    def fetch(path: str, query: Mapping[str, str]) -> Mapping[str, Any]:
+        view = path.rstrip("/").rsplit("/", 1)[-1]
+        data = json.loads((folder / f"{view}.json").read_text(encoding="utf-8"))
+        if not isinstance(data, Mapping):
+            raise ContractError(f"{view}.json 이 JSON 객체가 아니다")
+        return data
+
+    return fetch
+
+
+def _json_body(path: str, status: int, body: bytes) -> Mapping[str, Any]:
+    if status != 200:
+        raise ContractError(f"{path}: HTTP {status}")
+    data = json.loads(
+        body.decode("utf-8")
+    )  # 표준 JSON — NaN 토큰이면 여기서 멈추지 않으므로 아래에서 본다
+    if not isinstance(data, Mapping):
+        raise ContractError(f"{path}: 응답이 JSON 객체가 아니다")
+    if b"NaN" in body or b"Infinity" in body:
+        _refuse_nan(path, data)
+    return data
+
+
+def _refuse_nan(path: str, value: Any) -> None:
+    """표준 JSON(RFC 8259)에 없는 NaN · Infinity 토큰 — 브라우저 `JSON.parse` 가 거절한다(설계
+    4-1)."""
+    if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
+        raise ContractError(f"{path}: 응답에 NaN · Infinity 토큰 — 빈 값은 null 로 내려야 한다")
+    if isinstance(value, Mapping):
+        for item in value.values():
+            _refuse_nan(path, item)
+    elif isinstance(value, list):
+        for item in value:
+            _refuse_nan(path, item)
+
+
+def load_app(target: str) -> Asgi:
+    """`<모듈>:<이름>` — 이름이 앱을 짓는 보통 함수(`api_app()` 꼴)면 불러 앱을 받는다."""
+    module_name, _, attr = target.partition(":")
+    value = getattr(importlib.import_module(module_name), attr or "app")
+    if inspect.isfunction(value) and not inspect.iscoroutinefunction(value):
+        value = value()
+    return cast(Asgi, value)
+
+
+# --------------------------------------------------------------------------- 덩이 자료 → 지문
+def _cell(cell: Any, *, use_text: bool) -> tuple[Any, Any]:
+    if isinstance(cell, Mapping):
+        value = cell.get("text") if use_text else cell.get("value", cell.get("sort"))
+        return value, cell.get("text")
+    return cell, None
+
+
+def table_payload(
+    spec: fp_registry.BlockSpec, payload: Mapping[str, Any], keep: bool
+) -> fp_core.Block:
+    """표 자료 `{columns: [{name, label}], rows: [[칸…]] | [{name: 칸}]}` → 표 덩이(+ 보이는 글)."""
+    columns = payload.get("columns")
+    rows = payload.get("rows")
+    if not isinstance(columns, list) or not isinstance(rows, list):
+        raise ContractError(f"{spec.id}: 표 자료에 columns · rows 목록이 없다")
+    names = [str(c["name"]) if isinstance(c, Mapping) else str(c) for c in columns]
+    labels = [
+        str(c.get("label") or c["name"]) if isinstance(c, Mapping) else str(c) for c in columns
+    ]
+    text_columns = {
+        name for name, field in ((spec.api or {}).get("columns") or {}).items() if field == "text"
+    }
+    values: list[list[Any]] = []
+    shown: list[list[Any]] = []
+    for row in rows:
+        cells = [row.get(name) for name in names] if isinstance(row, Mapping) else list(row)
+        if len(cells) != len(names):
+            raise ContractError(f"{spec.id}: 행 칸 수 {len(cells)} ≠ 열 수 {len(names)}")
+        pairs = [
+            _cell(cell, use_text=name in text_columns)
+            for name, cell in zip(names, cells, strict=True)
+        ]
+        values.append([value for value, _text in pairs])
+        shown.append([text for _value, text in pairs])
+    frame = pd.DataFrame(values, columns=names) if values else pd.DataFrame(columns=names)
+    display = None
+    if spec.normalize.get("display") and all(text is not None for row in shown for text in row):
+        display = [labels, *[[str(text) for text in row] for row in shown]]
+    return fp_core.table_block(
+        frame, key_columns=spec.key_columns, display=display, keep_values=keep
+    )
+
+
+def _items(spec: fp_registry.BlockSpec, payload: Any) -> list[Any]:
+    items = payload.get("items") if isinstance(payload, Mapping) else payload
+    if isinstance(items, str):
+        return [items]
+    if not isinstance(items, list):
+        raise ContractError(f"{spec.id}: items 목록이 없다")
+    return items
+
+
+def block_from_payload(spec: fp_registry.BlockSpec, payload: Any, *, keep: bool) -> fp_core.Block:
+    if spec.kind == "table":
+        if not isinstance(payload, Mapping):
+            raise ContractError(f"{spec.id}: 표 자료가 객체가 아니다")
+        return table_payload(spec, payload, keep)
+    if spec.kind == "figure":
+        return fp_core.figure_block(payload)
+    items = _items(spec, payload)
+    if spec.kind == "text":
+        return fp_core.text_block([str(item) for item in items], keep_values=keep)
+    if spec.kind == "items":
+        return fp_core.items_block(items, keep_values=keep)
+    if spec.kind == "metrics":
+        pairs = [
+            [str(item.get("label", "")), str(item.get("value", ""))]
+            if isinstance(item, Mapping)
+            else item
+            for item in items
+        ]
+        return fp_core.metrics_block(pairs, keep_values=keep)
+    if spec.kind == "alerts":
+        return fp_core.alerts_block(
+            [item for item in items if isinstance(item, Mapping)], keep_values=keep
+        )
+    raise ContractError(f"{spec.id}: 이 도구가 아직 모르는 갈래 {spec.kind}")
+
+
+def capture(
+    registry: fp_registry.Registry,
+    fetch: Fetch,
+    query: Mapping[str, str],
+    *,
+    keep: bool = False,
+) -> tuple[dict[str, fp_core.Block], dict[str, Any]]:
+    """새 서버 자리가 찬 덩이 — (덩이, 응답 머리 meta 들)."""
+    path_form = str(registry.contract.get("view_path", "/api/v1/views/{view}"))
+    by_view: dict[str, list[fp_registry.BlockSpec]] = {}
+    for spec in registry.blocks():
+        if spec.api:
+            by_view.setdefault(str(spec.api["view"]), []).append(spec)
+    blocks: dict[str, fp_core.Block] = {}
+    metas: dict[str, Any] = {}
+    for view, specs in sorted(by_view.items()):
+        response = fetch(path_form.format(view=view), query)
+        envelope = response.get("blocks")
+        if not isinstance(envelope, Mapping):
+            raise ContractError(f"{view}: 응답 봉투에 blocks 객체가 없다")
+        metas[view] = response.get("meta")
+        for spec in specs:
+            name = str((spec.api or {}).get("block") or spec.id)
+            if name in envelope:
+                blocks[spec.id] = block_from_payload(spec, envelope[name], keep=keep)
+    return blocks, metas
+
+
+def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="지문 대조 — 새 서버 창구 응답의 지문")
+    where = parser.add_mutually_exclusive_group(required=True)
+    where.add_argument("--app", help="손 안 ASGI 앱 <모듈>:<이름>(이름이 앱을 짓는 함수면 부른다)")
+    where.add_argument("--base-url", help="띄운 새 서버 주소(루프백)")
+    where.add_argument("--responses", type=Path, help="저장해 둔 응답 폴더(<view>.json)")
+    parser.add_argument(
+        "--sim", type=Path, required=True, help="서버가 연 시뮬레이션 DB 의 원본(입력 정체)"
+    )
+    parser.add_argument(
+        "--eq", type=Path, required=True, help="서버가 연 설비 DB 의 원본(입력 정체)"
+    )
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--today", default="2026-11-02")
+    parser.add_argument("--source", default="", help="revision:<id> — 비우면 최신 공식버전")
+    parser.add_argument("--from", dest="start", default="", help="YYYYMM")
+    parser.add_argument("--to", dest="end", default="", help="YYYYMM")
+    parser.add_argument("--keep-values", action="store_true", help="합성 표본일 때만 값도 싣는다")
+    parser.add_argument("--registry", type=Path)
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    import fp_service  # 입력 정체 · 합성 표지 — 지금 앱 쪽과 같은 함수
+
+    args = parse_args(argv)
+    registry = fp_registry.load(Path(args.registry) if args.registry else fp_registry.REGISTRY_PATH)
+    if args.app:
+        fetch = asgi_fetcher(load_app(str(args.app)))
+    elif args.base_url:
+        fetch = http_fetcher(str(args.base_url))
+    else:
+        fetch = file_fetcher(Path(args.responses))
+    keep = bool(args.keep_values) and fp_service.synthetic_input(Path(args.sim))
+    query = {
+        key: value
+        for key, value in (
+            ("source", args.source),
+            ("from", args.start),
+            ("to", args.end),
+            ("today", args.today),
+        )
+        if value
+    }
+    try:
+        blocks, metas = capture(registry, fetch, query, keep=keep)
+    except ContractError as exc:
+        print(f"멈춤 — 응답이 약속한 꼴이 아니다: {exc}", file=sys.stderr)
+        return 1
+    period = next(
+        (
+            meta.get("period")
+            for meta in metas.values()
+            if isinstance(meta, Mapping) and meta.get("period")
+        ),
+        None,
+    )
+    header = {
+        "route": "api",
+        "input": fp_service.input_identity(Path(args.sim), Path(args.eq)),
+        "today": str(args.today),
+        **({"period": [int(part) for part in period]} if period else {}),
+        "registry": registry.schema,
+        "keep_values": keep,
+        "views": sorted(metas),
+    }
+    Path(args.out).write_text(
+        json.dumps(fp_core.manifest(header, blocks), ensure_ascii=False, indent=1), encoding="utf-8"
+    )
+    print(f"새 서버 덩이 {len(blocks)} · 창구 {len(metas)} → {Path(args.out).name}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

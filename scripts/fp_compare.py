@@ -1,0 +1,113 @@
+# Purpose: 두 지문 목록(json)을 맞대 어긋난 덩이 · 열 · 행을 사람이 읽는 줄과 JSON 보고로 낸다.
+
+"""지문 대조 견주기.
+
+    python scripts/fp_compare.py <왼쪽.json> <오른쪽.json> [--json <보고.json>] [--show-values]
+        [--only-api] [--only <덩이 id 머리>…] [--ignore-header]
+
+- 왼쪽은 보통 기준(지금 앱 — `fp_screens.py` · `fp_service.py`), 오른쪽은 새 판(`fp_api.py` 또는
+  같은 길을
+  다시 뜬 것)이다. 머리의 입력(DB 원본 바이트) · 「오늘」 이 다르면 견주지 않고 그 줄만 낸다.
+- `--only-api` — 등록표에서 새 서버 자리(`api`)가 찬 덩이만(옮긴 화면만 견줄 때). `--only` — 덩이 id
+  가 그
+  머리로 시작하는 것만.
+- `--show-values` — 두 목록 모두 값을 실었을 때(합성 표본 판 `--keep-values`)만 다른 값을 보인다.
+- `--ignore-header` — 오늘 · 입력이 다른 두 판을 일부러 견줄 때(무엇이 그 값에 기대나 보기).
+
+종료 코드: 0 실패 줄 없음(정보 · 경고 줄만) · 1 실패 줄 있음 · 2 파일을 못 읽음.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections import Counter
+from collections.abc import Sequence
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import fp_core  # noqa: E402
+import fp_registry  # noqa: E402
+
+
+def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="두 지문 목록을 견준다")
+    parser.add_argument("left", type=Path)
+    parser.add_argument("right", type=Path)
+    parser.add_argument("--json", type=Path, help="보고 JSON(덩이 · 단계 · 줄)을 쓸 곳")
+    parser.add_argument("--show-values", action="store_true")
+    parser.add_argument("--only-api", action="store_true", help="새 서버 자리가 찬 덩이만")
+    parser.add_argument("--only", nargs="*", default=(), help="덩이 id 머리")
+    parser.add_argument("--ignore-header", action="store_true")
+    return parser.parse_args(argv)
+
+
+def report(
+    left: dict[str, object],
+    right: dict[str, object],
+    findings: Sequence[fp_core.Finding],
+    compared: int,
+) -> dict[str, object]:
+    by_block: dict[str, list[dict[str, str]]] = {}
+    for finding in findings:
+        by_block.setdefault(finding.block, []).append(finding.as_json())
+    return {
+        "schema": "fp-report/1",
+        "left": left.get("header"),
+        "right": right.get("header"),
+        "compared": compared,
+        "severity": dict(Counter(finding.severity for finding in findings)),
+        "failed": fp_core.failed(findings),
+        "blocks": by_block,
+    }
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            reconfigure(encoding="utf-8")
+    args = parse_args(argv)
+    try:
+        left = fp_core.load_manifest(Path(args.left).read_text(encoding="utf-8"))
+        right = fp_core.load_manifest(Path(args.right).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"멈춤 — 지문 목록을 읽지 못했다: {exc}", file=sys.stderr)
+        return 2
+    if args.ignore_header:
+        right = {**right, "header": {**right["header"], **{
+            key: left["header"].get(key)
+            for key in (*fp_core.HEADER_MUST_MATCH, *fp_core.HEADER_MATCH_WHEN_BOTH)
+            if key in left["header"]
+        }}}  # fmt: skip
+    ids = set(left["blocks"]) | set(right["blocks"])
+    only: set[str] | None = None
+    if args.only_api:
+        only = set(fp_registry.load().api_block_ids())
+    if args.only:
+        prefixed = {bid for bid in ids if bid.startswith(tuple(args.only))}
+        only = prefixed if only is None else only & prefixed
+    findings = fp_core.compare(left, right, show_values=bool(args.show_values), only=only)
+    compared = len(ids if only is None else ids & only)
+    both = len(set(left["blocks"]) & set(right["blocks"]) & (ids if only is None else only))
+    count = Counter(finding.severity for finding in findings)
+    head = (
+        f"견준 덩이 {compared} · 두 쪽 모두 {both} · 왼쪽 {len(left['blocks'])} · "
+        f"오른쪽 {len(right['blocks'])} · 실패 {count['fail']} · 경고 {count['warn']} · "
+        f"정보 {count['info']}"
+    )
+    print(head)
+    for finding in findings:
+        print("  " + finding.line())
+    if args.json is not None:
+        Path(args.json).write_text(
+            json.dumps(report(left, right, findings, compared), ensure_ascii=False, indent=1),
+            encoding="utf-8",
+        )
+    return 1 if fp_core.failed(findings) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

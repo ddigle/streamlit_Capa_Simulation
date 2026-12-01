@@ -1,0 +1,343 @@
+# Purpose: 지문 대조 도구가 내장 시드 사본에서 돌고 같은 입력은 같게 · 바뀐 칸은 다르게 잡는지 본다.
+
+"""지문 대조 도구의 「돌기만 하면 된다」 와 결정성 시험 — 내장 시드(합성 리터럴)로만 돈다.
+
+합성 표본의 수치는 계약이 아니다(AGENTS 10-1) — 지문 파일을 정답으로 두지 않고, 같은 입력을 두 번
+떠서
+같음 · 한 칸을 바꿔 다름을 본다.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import pickle
+import sys
+import types
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+import pytest
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
+from starlette.routing import Route
+
+from capa_simulation.application_bootstrap import ensure_initial_scenario
+from capa_simulation.navigation import ALL_SPECS
+from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
+from capa_simulation.persistence.repository import DuckDBScenarioRepository
+from capa_simulation.services.route_load_exceptions import NO_ROUTE_LOAD_EXCEPTIONS
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+
+import fp_api  # noqa: E402
+import fp_compare  # noqa: E402
+import fp_core  # noqa: E402
+import fp_registry  # noqa: E402
+import fp_screens  # noqa: E402
+import fp_service  # noqa: E402
+import fp_today  # noqa: E402
+import inspect_revision_calculations as inspect  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def seed_copy(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
+    """내장 시드로 세운 시뮬레이션 DB 와 빈 설비 DB — 저장소 밖 임시 자리."""
+    folder = tmp_path_factory.mktemp("fp_seed")
+    sim, eq = folder / "capa_simulation.duckdb", folder / "equipment_availability.duckdb"
+    scenario = DuckDBScenarioRepository(sim)
+    scenario.initialize()
+    ensure_initial_scenario(scenario)
+    DuckDBEquipmentRepository(eq).initialize()
+    return sim, eq
+
+
+# --------------------------------------------------------------------------- 등록표
+def test_registry_screens_follow_the_navigation_declaration() -> None:
+    registry = fp_registry.load()
+
+    assert fp_registry.problems(registry) == []
+    assert [(s.id, s.path, s.title) for s in registry.screens] == [
+        (Path(spec.path).stem, spec.path, spec.title) for spec in ALL_SPECS
+    ]
+
+
+def test_registry_fills_static_capa_and_the_shell_first() -> None:
+    registry = fp_registry.load()
+    filled = {screen.id for screen in registry.screens if screen.blocks}
+
+    assert filled == {"static_capa"}, "다른 화면은 그 화면을 옮기는 웨이브가 채운다"
+    blocks = registry.screen("static_capa").blocks
+    assert {block.owner for block in blocks} == {"screen", "shell"}
+    assert {"alerts", "items", "table", "metrics", "text"} <= {block.kind for block in blocks}
+    assert set(registry.api_block_ids()) == {block.id for block in blocks}
+
+
+def test_registry_problems_catch_a_broken_line() -> None:
+    data = json.loads(fp_registry.REGISTRY_PATH.read_text(encoding="utf-8"))
+    screen = next(item for item in data["screens"] if item["id"] == "static_capa")
+    screen["blocks"].append(dict(screen["blocks"][0]))
+    screen["blocks"].append({"id": "home/x", "kind": "그림", "apptest": {"source": "section"}})
+
+    found = fp_registry.problems(fp_registry.parse(data))
+    assert any("겹친다" in line for line in found)
+    assert any("머리가 화면 id 와 다르다" in line for line in found)
+    assert any("모르는 갈래" in line for line in found)
+    assert any("index · count" in line for line in found)
+
+
+# --------------------------------------------------------------------------- 오늘 얼리기
+@pytest.fixture
+def probe_module(monkeypatch: pytest.MonkeyPatch) -> Iterator[types.ModuleType]:
+    module = types.ModuleType("capa_simulation._fp_today_probe")
+    module.date = dt.date  # type: ignore[attr-defined]
+    module.datetime = dt.datetime  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    yield module
+
+
+def test_freeze_pins_today_in_loaded_modules_and_restores(probe_module: types.ModuleType) -> None:
+    real_date, real_datetime = dt.date, dt.datetime
+    restore = fp_today.freeze(dt.date(2026, 11, 2))
+    try:
+        assert probe_module.date.today() == real_date(2026, 11, 2)
+        assert probe_module.datetime.now() == real_datetime(2026, 11, 2, fp_today.NOW_HOUR)
+        assert dt.date.today() == real_date(2026, 11, 2)
+        utc = dt.datetime.now(dt.timezone.utc)
+        assert utc == real_datetime(2026, 11, 2, tzinfo=dt.timezone.utc)
+        # 진짜 값도 가짜 이름으로 isinstance 가 참이고, 가짜로 만들어도 진짜 값이 나온다.
+        assert isinstance(real_datetime(2026, 1, 1), probe_module.datetime)
+        assert type(probe_module.date(2026, 1, 2)) is real_date
+        # pickle(Streamlit 캐시)이 진짜 값을 되살린다.
+        assert pickle.loads(pickle.dumps(real_datetime(2026, 1, 1, 3))) == real_datetime(
+            2026, 1, 1, 3
+        )
+        assert fp_today.frozen_day() == real_date(2026, 11, 2)
+    finally:
+        restore()
+    assert dt.date is real_date and dt.datetime is real_datetime
+    assert probe_module.date is real_date and fp_today.frozen_day() is None
+
+
+# --------------------------------------------------------------------------- 1단
+def _service(path: Path) -> dict[str, Any]:
+    blocks, _report = fp_service.capture(path, keep=True)
+    return fp_core.manifest({"input": "seed", "today": "2026-11-02"}, blocks)
+
+
+def test_service_capture_is_the_same_twice_and_carries_every_attr(
+    seed_copy: tuple[Path, Path],
+) -> None:
+    sim, _eq = seed_copy
+    first, second = _service(sim), _service(sim)
+
+    assert fp_core.compare(first, second) == []
+    names = {bid.split("/", 2)[2] for bid in first["blocks"]}
+    assert {"unit_capacity", "required_equipment", "securement_rate", "home_wafer_months"} <= names
+    assert {"density"} <= names
+    attrs = {name.split("@", 1)[1] for name in names if "@" in name}
+    assert {"excluded_capacity_rows", "excluded_required_equipment_rows"} <= attrs
+    assert {"assumed_capacity_defaults", "assumed_capacity_months"} <= attrs, (
+        "사전 꼴 attrs 도 뜬다"
+    )
+    assert "excluded_load_rows" in attrs, "부하 표의 튜플 꼴 attrs 도 뜬다"
+
+
+def test_service_capture_points_at_a_changed_upeh_cell(seed_copy: tuple[Path, Path]) -> None:
+    sim, _eq = seed_copy
+    import duckdb
+
+    connection = duckdb.connect(str(sim), read_only=True)
+    try:
+        revision = inspect.list_revisions(connection, active_only=False)[0]
+        tables = inspect.load_tables(connection, revision)
+        declaration = NO_ROUTE_LOAD_EXCEPTIONS
+    finally:
+        connection.close()
+    changed = tables["RQ_UPEH"].copy()
+    column = next(
+        c for c in changed.columns if "UPEH" in str(c).upper() and changed[c].dtype.kind == "f"
+    )
+    first = changed[column].first_valid_index()
+    changed[column] = changed[column].mask(changed.index == first, changed[column] * 1.01)
+    tag = "calc/S01r1"
+    base = fp_service.revision_blocks(tag, tables, declaration, keep=False)
+    moved = fp_service.revision_blocks(tag, {**tables, "RQ_UPEH": changed}, declaration, keep=False)
+
+    found = fp_core.compare(
+        fp_core.manifest({"input": "seed", "today": "d"}, base),
+        fp_core.manifest({"input": "seed", "today": "d"}, moved),
+    )
+    hit = {finding.block for finding in found if finding.severity == "fail"}
+    assert f"{tag}/unit_capacity" in hit and f"{tag}/required_equipment" in hit
+
+
+def test_service_main_refuses_a_place_inside_the_repository(tmp_path: Path) -> None:
+    inside = PROJECT_ROOT / "data" / "capa_simulation.duckdb"
+    code = fp_service.main(
+        ["--db", str(inside), "--work", str(tmp_path), "--out", str(tmp_path / "o.json")]
+    )
+    assert code == 2 and not (tmp_path / "o.json").exists()
+
+
+def test_service_main_writes_a_manifest_without_values(
+    seed_copy: tuple[Path, Path], tmp_path: Path
+) -> None:
+    sim, eq = seed_copy
+    out = tmp_path / "svc.json"
+    argv = ["--db", str(sim), "--eq", str(eq), "--work", str(tmp_path / "w"), "--out", str(out)]
+
+    assert fp_service.main(argv) == 0
+    manifest = fp_core.load_manifest(out.read_text(encoding="utf-8"))
+    assert manifest["header"]["today"] == fp_service.DEFAULT_TODAY
+    assert manifest["header"]["input"] == fp_service.input_identity(sim, eq)
+    assert manifest["header"]["synthetic"] is True
+    assert '"values"' not in out.read_text(encoding="utf-8")
+
+
+# --------------------------------------------------------------------------- 새 서버 쪽
+def _contract_payloads(frame: pd.DataFrame, *, dumps_frame: bool = True) -> dict[str, Any]:
+    columns = [{"name": "년월", "label": "년월"}, {"name": "소요대수", "label": "소요대수"}]
+    rows = [
+        [{"value": int(month), "text": f"{int(month) // 100 % 100}.{int(month) % 100:02d}"},
+         {"value": float(value), "text": f"{value:.1f}대"}]
+        for month, value in zip(frame["생산계획년월"], frame["소요대수"], strict=True)
+    ]  # fmt: skip
+    return {
+        "static_capa/title": {"items": ["Static Capa"]},
+        "static_capa/warning.table": {"columns": columns, "rows": rows},
+        "static_capa/warning.metrics": {"items": [{"label": "미달 공정·월", "value": "2건"}]},
+        "static_capa/alerts": {
+            "items": [{"code": "ST-01", "kind": "state", "active": False, "text": "없음"}]
+        },
+    }
+
+
+def _stub_app(payload: dict[str, Any], *, raw_body: bytes | None = None) -> Starlette:
+    def view(request: Request) -> Response:
+        if raw_body is not None:
+            return Response(raw_body, media_type="application/json")
+        assert request.query_params.get("today") == "2026-11-02"
+        return JSONResponse({"blocks": payload, "meta": {"period": [202601, 202812]}})
+
+    return Starlette(
+        routes=[
+            Route("/api/v1/views/static-capa", view),
+            Route("/api/v1/views/shell-manifest", view),
+        ]
+    )
+
+
+def _frame() -> pd.DataFrame:
+    return pd.DataFrame(
+        {"생산계획년월": [202611, 202612], "소요대수": [0.012345678912, 19.2307692307]}
+    )
+
+
+def test_api_capture_reads_the_contract_into_the_same_digests() -> None:
+    registry = fp_registry.load()
+    frame = _frame()
+    fetch = fp_api.asgi_fetcher(_stub_app(_contract_payloads(frame)))
+    blocks, metas = fp_api.capture(registry, fetch, {"today": "2026-11-02"})
+
+    assert metas["static-capa"] == {"period": [202601, 202812]}
+    assert set(blocks) == {
+        "static_capa/title",
+        "static_capa/warning.table",
+        "static_capa/warning.metrics",
+        "static_capa/alerts",
+    }
+    spec = registry.block("static_capa/warning.table")
+    expected = fp_core.table_block(
+        pd.DataFrame({"년월": ["26.11", "26.12"], "소요대수": frame["소요대수"]}),
+        key_columns=spec.key_columns,
+        display=[["년월", "소요대수"], ["26.11", "0.0대"], ["26.12", "19.2대"]],
+    )
+    assert blocks["static_capa/warning.table"] == expected, "년월은 등록표대로 보일 글을 값으로"
+    assert blocks["static_capa/warning.metrics"] == fp_core.metrics_block([["미달 공정·월", "2건"]])
+
+
+def test_api_capture_flags_the_to_json_truncation() -> None:
+    registry = fp_registry.load()
+    frame = _frame()
+    good, _ = fp_api.capture(
+        registry, fp_api.asgi_fetcher(_stub_app(_contract_payloads(frame))), {"today": "2026-11-02"}
+    )
+    cut = json.loads(frame.to_json(orient="split"))  # 기본 double_precision=10
+    truncated = pd.DataFrame(cut["data"], columns=cut["columns"])
+    bad, _ = fp_api.capture(
+        registry,
+        fp_api.asgi_fetcher(_stub_app(_contract_payloads(truncated))),
+        {"today": "2026-11-02"},
+    )
+
+    found = fp_core.compare(
+        fp_core.manifest({"input": "i", "today": "d"}, good),
+        fp_core.manifest({"input": "i", "today": "d"}, bad),
+    )
+    assert {finding.block for finding in found if finding.severity == "fail"} == {
+        "static_capa/warning.table"
+    }
+
+
+def test_api_capture_refuses_nan_tokens_and_broken_shapes() -> None:
+    registry = fp_registry.load()
+    nan_body = b'{"blocks": {"static_capa/title": {"items": [NaN]}}}'
+    with pytest.raises(fp_api.ContractError, match="NaN"):
+        fp_api.capture(registry, fp_api.asgi_fetcher(_stub_app({}, raw_body=nan_body)), {})
+    broken = {"static_capa/warning.table": {"columns": [{"name": "년월"}], "rows": [[1, 2]]}}
+    with pytest.raises(fp_api.ContractError, match="칸 수"):
+        fp_api.capture(registry, fp_api.asgi_fetcher(_stub_app(broken)), {"today": "2026-11-02"})
+    with pytest.raises(fp_api.ContractError, match="blocks"):
+        fp_api.capture(registry, fp_api.asgi_fetcher(_stub_app({}, raw_body=b"{}")), {})
+
+
+# --------------------------------------------------------------------------- 견주기 CLI
+def test_compare_cli_exit_codes_and_json_report(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    header = {"input": "i", "today": "2026-11-02"}
+    left = tmp_path / "l.json"
+    right = tmp_path / "r.json"
+    left.write_text(
+        json.dumps(fp_core.manifest(header, {"a": fp_core.text_block(["1"])})), encoding="utf-8"
+    )
+    right.write_text(
+        json.dumps(fp_core.manifest(header, {"a": fp_core.text_block(["2"])})), encoding="utf-8"
+    )
+    report = tmp_path / "rep.json"
+
+    assert fp_compare.main([str(left), str(left)]) == 0
+    assert fp_compare.main([str(left), str(right), "--json", str(report)]) == 1
+    written = json.loads(report.read_text(encoding="utf-8"))
+    assert written["failed"] is True and list(written["blocks"]) == ["a"]
+    assert "✗ a: text 다름" in capsys.readouterr().out
+    assert fp_compare.main([str(left), str(tmp_path / "없음.json")]) == 2
+
+
+# ---------------------------------------------------------- 2단(지금 앱 화면) — 따로 한 프로세스
+def test_screen_capture_runs_on_the_seed_copy(seed_copy: tuple[Path, Path], tmp_path: Path) -> None:
+    """뜨는 파일이 conftest 대역 · 화면 코드가 바뀌어도 도는지 — 내장 시드로 Static Capa 한 판."""
+    sim, eq = seed_copy
+    out = tmp_path / "screens.json"
+    argv = ["--sim", str(sim), "--eq", str(eq), "--work", str(tmp_path / "w"), "--out", str(out)]
+
+    assert fp_screens.main(argv) == 0
+    manifest = fp_core.load_manifest(out.read_text(encoding="utf-8"))
+    assert manifest["header"]["today"] == fp_service.DEFAULT_TODAY
+    assert manifest["header"]["input"] == fp_service.input_identity(sim, eq)
+    present = set(manifest["blocks"])
+    assert {
+        "static_capa/title",
+        "static_capa/conditions",
+        "static_capa/card.threshold",
+        "static_capa/menu",
+        "static_capa/alerts",
+        "static_capa/shell_alerts",
+        "static_capa/warning.heading",
+    } <= present
+    assert present <= set(fp_registry.load().api_block_ids()), "지문 목록에는 등록표 id 만"

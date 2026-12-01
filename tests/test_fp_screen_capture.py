@@ -1,0 +1,574 @@
+# Purpose: (지문 2단 · 환경 값이 있을 때만) 지금 앱 화면을 사본 DB 로 그려 덩이 지문을 뜬다.
+
+"""지문 대조 2단 — 지금 앱이 **실제로 그린 값**을 AppTest(브라우저 없이 화면 코드를 돌리는 Streamlit
+시험
+도구)로 받아 적는다. 새 서버 창구 응답(`scripts/fp_api.py`)과 견줄 기준이다(설계 `fingerprint.md`
+1-1 ·
+5-2 — 화면에서 떼어 낸 함수끼리 견주면 늘 같으므로, 떼기 전 지금 화면을 기준으로 둔다).
+
+보통 시험이 아니다. `scripts/fp_screens.py` 가 환경 값을 주어 **이 파일 하나만 도는 pytest
+프로세스**로
+부른다 — `tests/conftest.py` 의 v2 컴포넌트 대역이 있어야 둘째 AppTest 부터 「not registered」 로
+죽지
+않고, 다른 시험이 진짜 오늘로 채운 캐시 칸을 꺼내 쓰지 않게 시작 때 캐시를 비운다. 환경 값이 없으면
+건너뛴다.
+
+환경 값: `FP_SIM_DB` · `FP_EQ_DB`(합성 DB 원본 — 여기서 다시 복사해 쓴다) · `FP_OUT`(지문 목록 json)
+·
+`FP_TODAY`(YYYY-MM-DD) · `FP_PAGES`(쉼표 — 비우면 등록표에 덩이가 있는 화면, `FP_RAW` 면 전부) ·
+`FP_TABS`(1 이면 stateful 탭을 하나씩 열어 본다) · `FP_RAW`(1 이면 등록표 밖 덩이도 자리 번호로 —
+등록표를 채울 다음 웨이브의 재료이자 「오늘」 얼리기 확인용) · `FP_KEEP`(1 이면 합성 표본일 때만
+값도
+싣는다) · `FP_REGISTRY`(등록표 경로 — 비우면 `scripts/fp_registry.json`).
+"""
+
+from __future__ import annotations
+
+import datetime as real_dt
+import json
+import os
+import re
+import shutil
+import sys
+import time
+from collections import Counter
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+import streamlit as st
+from streamlit.delta_generator import DeltaGenerator
+from streamlit.testing.v1 import AppTest
+
+from capa_simulation.alerts import marker_notes
+from capa_simulation.navigation import ALL_SPECS, CONDITIONS_SECTION
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import fp_core  # noqa: E402
+import fp_registry  # noqa: E402
+import fp_today  # noqa: E402
+
+APP = ROOT / "app.py"
+# 껍데기 알림 코드 머리 — 등록표 `alerts` 덩이의 scope 가 가른다(나머지는 화면 알림).
+SHELL_ALERT_PREFIXES = ("GL-",)
+# 표 컴포넌트가 브라우저와 주고받는 표지 — 세션 · 회차마다 바뀐다(같은 DB 두 번에서 관측 — 설계
+# 4-2).
+PROTOCOL_KEYS = frozenset({"base", "shell", "gen"})
+ROOTS = {0: "main", 1: "sidebar", 2: "event", 3: "bottom"}
+TEXT_KINDS = frozenset(
+    {
+        "markdown",
+        "caption",
+        "heading",
+        "text",
+        "code",
+        "alert",
+        "error",
+        "warning",
+        "info",
+        "success",
+    }
+)
+_ICON = re.compile(r":material/[a-z_]+:\s*")
+
+
+class PositionMismatch(AssertionError):
+    """등록표가 적은 자리 수와 화면이 다르다 — 표 하나가 더 서면 뒤 번호가 밀리므로 멈춘다."""
+
+
+@dataclass
+class Recorded:
+    downloads: list[dict[str, Any]] = field(default_factory=list)
+    components: list[dict[str, Any]] = field(default_factory=list)
+    tabs: list[tuple[str, tuple[str, ...]]] = field(default_factory=list)
+
+    def clear(self) -> None:
+        self.downloads.clear()
+        self.components.clear()
+        self.tabs.clear()
+
+
+RECORD = Recorded()
+
+
+@dataclass(frozen=True)
+class Leaf:
+    """나무의 잎 하나 — 뿌리(main · sidebar · event · bottom)와 둘러싼 펼침 상자 이름."""
+
+    area: str
+    expander: str | None
+    element: Any
+
+    @property
+    def kind(self) -> str:
+        return str(getattr(self.element, "type", type(self.element).__name__))
+
+
+def walk(node: Any, area: str, expander: str | None, out: list[Leaf]) -> None:
+    children = getattr(node, "children", None)
+    if isinstance(children, dict):
+        # 펼침 상자 — 아이콘이 있으면 AppTest 가 `status` 블록으로 만든다(조건 카드는 아이콘이
+        # 있다).
+        is_box = getattr(node, "type", "") in ("expander", "status")
+        label = getattr(node, "label", None) if is_box else None
+        inner = fp_core.visible_text(str(label)) if label else expander
+        for child in children.values():
+            walk(child, area, inner, out)
+        return
+    out.append(Leaf(area, expander, node))
+
+
+def leaves(app: AppTest) -> list[Leaf]:
+    out: list[Leaf] = []
+    for index, node in app._tree.children.items():
+        walk(node, ROOTS.get(index, f"root{index}"), None, out)
+    return out
+
+
+def element_text(element: Any) -> str:
+    value = getattr(element, "value", None)
+    if value is None:
+        value = getattr(getattr(element, "proto", None), "body", "")
+    return str(value)
+
+
+def page_notes(found: list[Leaf]) -> list[dict[str, Any]]:
+    notes: list[dict[str, Any]] = []
+    for leaf in found:
+        if leaf.kind == "html":
+            notes.extend(marker_notes(leaf.element.proto.body))
+    return notes
+
+
+def column_config(element: Any) -> dict[str, Any]:
+    raw = element.proto.columns
+    parsed = json.loads(raw) if raw else {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+# --------------------------------------------------------------------------- 등록표 덩이 찾기
+def sections(found: list[Leaf]) -> list[list[Leaf]]:
+    """본문을 마크다운 머리(`#`)마다 구획으로 — 머리 앞 요소는 버린다."""
+    out: list[list[Leaf]] = []
+    for leaf in found:
+        if leaf.area != "main":
+            continue
+        if leaf.kind == "markdown" and element_text(leaf.element).lstrip().startswith("#"):
+            out.append([leaf])
+        elif out:
+            out[-1].append(leaf)
+    return out
+
+
+def _table(element: Any, spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Block:
+    frame = element.value
+    display = None
+    if spec.normalize.get("display"):
+        display = fp_core.browser_display(frame, column_config(element))
+    block = fp_core.table_block(
+        frame, key_columns=spec.key_columns, display=display, keep_values=keep
+    )
+    block["column_config"] = fp_core.h(element.proto.columns) if element.proto.columns else None
+    return block
+
+
+def resolve(
+    spec: fp_registry.BlockSpec, app: AppTest, found: list[Leaf], keep: bool
+) -> fp_core.Block | None:
+    """등록표 한 줄을 이 회차 화면에서 찾아 덩이로. 그 조건에 서지 않는 덩이면 None."""
+    where = spec.apptest
+    source = where["source"]
+    main = [leaf for leaf in found if leaf.area == "main"]
+    side = [leaf for leaf in found if leaf.area == "sidebar"]
+    if source == "title":
+        titles = [element_text(leaf.element) for leaf in main if leaf.kind == "title"]
+        return fp_core.text_block(titles[:1], keep_values=keep)
+    if source == "section":
+        parts = sections(found)
+        if len(parts) != where["count"]:
+            raise PositionMismatch(f"{spec.id}: 구획 {len(parts)}개 — 등록표는 {where['count']}개")
+        part = parts[where["index"]]
+        wanted = where["part"]
+        if wanted == "heading":
+            return fp_core.text_block([element_text(part[0].element)], keep_values=keep)
+        if wanted == "metrics":
+            pairs = [
+                [str(leaf.element.label), str(leaf.element.value)]
+                for leaf in part
+                if leaf.kind == "metric"
+            ]
+            return fp_core.metrics_block(pairs, keep_values=keep) if pairs else None
+        if wanted == "table":
+            frames = [leaf for leaf in part if leaf.kind == "dataframe"]
+            return _table(frames[0].element, spec, keep) if frames else None
+        captions = [element_text(leaf.element) for leaf in part if leaf.kind == "caption"]
+        return fp_core.text_block(captions, keep_values=keep) if captions else None
+    if source == "alerts":
+        notes = page_notes(found)
+        shell = [n for n in notes if str(n.get("code", "")).startswith(SHELL_ALERT_PREFIXES)]
+        page = [n for n in notes if not str(n.get("code", "")).startswith(SHELL_ALERT_PREFIXES)]
+        return fp_core.alerts_block(shell if where["scope"] == "shell" else page, keep_values=keep)
+    if source == "conditions":
+        return fp_core.items_block(condition_items(side), keep_values=keep)
+    if source == "card":
+        label = str(where["label"])
+        inside = [leaf for leaf in side if leaf.expander == label]
+        if not inside:
+            return None
+        return fp_core.items_block([label, *leaf_texts(inside)], keep_values=keep)
+    if source == "menu":
+        links = [
+            [str(leaf.element.proto.label), str(leaf.element.proto.page)]
+            for leaf in side
+            if leaf.kind == "page_link"
+        ]
+        return fp_core.items_block(links, keep_values=keep)
+    if source in ("dataframe", "figure"):
+        kind = "dataframe" if source == "dataframe" else "plotly_chart"
+        hits = [leaf for leaf in main if leaf.kind == kind]
+        if "count" in where and len(hits) != where["count"]:
+            raise PositionMismatch(f"{spec.id}: {kind} {len(hits)}개 — 등록표는 {where['count']}개")
+        if where.get("order", 0) >= len(hits):
+            return None
+        element = hits[where.get("order", 0)].element
+        if source == "figure":
+            return fp_core.figure_block(element.proto.spec)
+        return _table(element, spec, keep)
+    if source == "download":
+        for item in RECORD.downloads:
+            if item["key"] == where.get("key"):
+                return fp_core.file_block(item["file_name"], item["data"])
+        return None
+    raise ValueError(f"모르는 source {source}")
+
+
+def leaf_texts(found: list[Leaf]) -> list[str]:
+    """글 잎 · 지표 · 단추 이름표의 보이는 글 — 차례대로."""
+    texts: list[str] = []
+    for leaf in found:
+        if leaf.kind in TEXT_KINDS:
+            texts.append(element_text(leaf.element))
+        elif leaf.kind == "metric":
+            texts.extend([str(leaf.element.label), str(leaf.element.value)])
+        elif leaf.kind == "button":
+            texts.append(str(leaf.element.label))
+    return [text for text in (fp_core.visible_text(t) for t in texts) if text]
+
+
+def condition_items(side: list[Leaf]) -> list[str]:
+    """사이드바 「조회 조건」 구역의 보이는 글 — 구역 제목 · 힌트와 화면 카드(펼침 상자) 안은 뺀다.
+
+    값 칸(시나리오 · 조회기간 · 설비 시나리오)은 단추 이름표에 실리므로 캡션만 읽으면 값이
+    빠진다."""
+    start = None
+    for index, leaf in enumerate(side):
+        if leaf.kind == "caption" and element_text(leaf.element) == CONDITIONS_SECTION.title:
+            start = index
+            break
+    if start is None:
+        return []
+    picked = [
+        leaf
+        for leaf in side[start + 1 :]
+        if leaf.expander is None
+        and (leaf.kind != "button" or str(getattr(leaf.element, "key", "")).endswith("_field"))
+    ]
+    skip = {CONDITIONS_SECTION.title, CONDITIONS_SECTION.hint}
+    return [text for text in leaf_texts(picked) if text not in skip]
+
+
+# ------------------------------------------------------------------ 자리 번호 덩이(등록표 밖)
+def raw_blocks(label: str, found: list[Leaf]) -> dict[str, fp_core.Block]:
+    """등록표 밖 — 자리 번호 id(`<화면>/_raw.<갈래>#n`). 위젯 key 는 해시로만 싣는다."""
+    blocks: dict[str, fp_core.Block] = {}
+    counters: Counter[str] = Counter()
+    texts: list[str] = []
+    metrics: list[list[str]] = []
+    for leaf in found:
+        if leaf.area != "main":
+            continue
+        kind = leaf.kind
+        if kind == "dataframe":
+            n = counters["df"]
+            counters["df"] += 1
+            block = fp_core.table_block(leaf.element.value)
+            config = leaf.element.proto.columns
+            block["column_config"] = fp_core.h(config) if config else None
+            blocks[f"{label}/_raw.df#{n}"] = block
+        elif kind == "plotly_chart":
+            n = counters["fig"]
+            counters["fig"] += 1
+            blocks[f"{label}/_raw.fig#{n}"] = fp_core.figure_block(leaf.element.proto.spec)
+        elif kind == "html":
+            if not marker_notes(leaf.element.proto.body):
+                texts.append(leaf.element.proto.body)
+        elif kind in TEXT_KINDS or kind == "title":
+            texts.append(element_text(leaf.element))
+        elif kind == "metric":
+            metrics.append([str(leaf.element.label), str(leaf.element.value)])
+        elif kind == "table":
+            n = counters["table"]
+            counters["table"] += 1
+            blocks[f"{label}/_raw.table#{n}"] = fp_core.table_block(leaf.element.value)
+    side = [leaf for leaf in found if leaf.area == "sidebar"]
+    blocks[f"{label}/_raw.text"] = fp_core.text_block(texts)
+    blocks[f"{label}/_raw.sidebar"] = fp_core.items_block(leaf_texts(side))
+    blocks[f"{label}/_raw.alerts"] = fp_core.alerts_block(page_notes(found))
+    if metrics:
+        blocks[f"{label}/_raw.metrics"] = fp_core.metrics_block(metrics)
+    for i, item in enumerate(RECORD.downloads):
+        key = fp_core.h(str(item["key"] or f"#{i}"), fp_core.NAME_SHORT)
+        blocks[f"{label}/_raw.file[{key}]"] = fp_core.file_block(item["file_name"], item["data"])
+    for i, item in enumerate(RECORD.components):
+        key = fp_core.h(f"{item['name']}:{item['key'] or i}", fp_core.NAME_SHORT)
+        data = item["data"]
+        shown = (
+            {k: v for k, v in data.items() if k not in PROTOCOL_KEYS}
+            if isinstance(data, dict)
+            else data
+        )
+        blocks[f"{label}/_raw.comp[{key}]"] = fp_core.value_block(shown)
+    return blocks
+
+
+# --------------------------------------------------------------------------- 받아 적기 · 대역
+def install_recorders(monkeypatch: pytest.MonkeyPatch) -> None:
+    """내려받기 바이트(proto 에 없음) · v2 컴포넌트 자료 · stateful 탭 부름을 받아 적는다."""
+    original = DeltaGenerator.download_button
+
+    def record(self: DeltaGenerator, label: str, data: Any, *args: Any, **kwargs: Any) -> Any:
+        file_name = kwargs.get("file_name", args[0] if args else None)
+        payload = data
+        if callable(data):
+            try:
+                payload = data()
+            except Exception as exc:  # noqa: BLE001 — 지문은 실패 종류만 적는다
+                payload = f"(부르다 실패 {type(exc).__name__})"
+        RECORD.downloads.append(
+            {"label": label, "file_name": file_name, "key": kwargs.get("key"), "data": payload}
+        )
+        return original(self, label, data, *args, **kwargs)
+
+    monkeypatch.setattr(DeltaGenerator, "download_button", record)
+    monkeypatch.setattr(st, "download_button", lambda *a, **k: record(st._main, *a, **k))
+
+    import capa_simulation.components.edit_grid as edit_grid
+    import capa_simulation.components.equipment_master_grid as equipment_master_grid
+    import capa_simulation.components.scenario_list_grid as scenario_list_grid
+    import capa_simulation.components.space_layout_editor as space_layout_editor
+
+    for module, attr in (
+        (edit_grid, "_GRID"),
+        (edit_grid, "_GRID_ROWS"),
+        (edit_grid, "_FEED"),
+        (equipment_master_grid, "_GRID"),
+        (equipment_master_grid, "_FEED"),
+        (scenario_list_grid, "_GRID"),
+        (space_layout_editor, "_EDITOR"),
+    ):
+        stub = getattr(module, attr, None)
+        if stub is None:
+            continue
+        name = f"{module.__name__.rsplit('.', 1)[1]}.{attr}"
+        monkeypatch.setattr(module, attr, _component_recorder(stub, name))
+
+    import capa_simulation.components.tab_state as tab_state
+
+    tabs = tab_state.stateful_tabs
+
+    def recording_tabs(labels: Any, *, key: str) -> Any:
+        RECORD.tabs.append((key, tuple(str(label) for label in labels)))
+        return tabs(labels, key=key)
+
+    monkeypatch.setattr(tab_state, "stateful_tabs", recording_tabs)
+    for name, module in list(sys.modules.items()):
+        if name.startswith("capa_simulation") and getattr(module, "stateful_tabs", None) is tabs:
+            monkeypatch.setattr(module, "stateful_tabs", recording_tabs)
+
+
+def _component_recorder(stub: Callable[..., Any], name: str) -> Callable[..., Any]:
+    def recorder(*args: Any, **kwargs: Any) -> Any:
+        RECORD.components.append(
+            {"name": name, "key": kwargs.get("key"), "data": kwargs.get("data")}
+        )
+        return stub(*args, **kwargs)
+
+    return recorder
+
+
+def stub_unregistered_components(monkeypatch: pytest.MonkeyPatch) -> None:
+    """conftest 대역 밖의 v2 컴포넌트(가로 막대 · 입장 덮개 · 입장 요약 · 달 범위 적용) — 그림만
+    막는다."""
+    import capa_simulation.components.horizontal_scrollbar as horizontal_scrollbar
+    import capa_simulation.components.intro_overlay as intro_overlay
+    import capa_simulation.components.intro_summary as intro_summary
+    import capa_simulation.components.month_range_picker as month_range_picker
+
+    monkeypatch.setattr(horizontal_scrollbar, "render_horizontal_scrollbar", lambda *a, **k: None)
+    monkeypatch.setattr(intro_overlay, "render_intro_overlay", lambda: None)
+    monkeypatch.setattr(intro_summary, "_SUMMARY", lambda **kwargs: None)
+    monkeypatch.setattr(
+        month_range_picker, "_MONTH_RANGE_APPLY", lambda **kwargs: SimpleNamespace(apply=None)
+    )
+
+
+# --------------------------------------------------------------------------- 한 판
+def wanted_screens(registry: fp_registry.Registry, raw: bool) -> list[str]:
+    asked = [name for name in os.environ.get("FP_PAGES", "").split(",") if name]
+    if asked:
+        return asked
+    if raw:
+        return [Path(spec.path).stem for spec in ALL_SPECS]
+    return [screen.id for screen in registry.screens if screen.blocks]
+
+
+def tab_label(text: str) -> str:
+    return _ICON.sub("", text).replace("/", "·").strip()
+
+
+@pytest.mark.skipif(
+    not os.environ.get("FP_SIM_DB"), reason="지문 뜨기 — scripts/fp_screens.py 가 부른다"
+)
+def test_capture_screens(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import fp_service  # 입력 정체 · 합성 표지 — 뜨기 두 길이 같은 함수로 짓는다
+
+    import capa_simulation.settings as settings
+    from capa_simulation.components.tab_state import remembered_tab_key
+
+    source_sim, source_eq = Path(os.environ["FP_SIM_DB"]), Path(os.environ["FP_EQ_DB"])
+    sim, eq = tmp_path / "sim.duckdb", tmp_path / "eq.duckdb"
+    shutil.copy2(source_sim, sim)
+    shutil.copy2(source_eq, eq)
+    # 사본만 연다 — 설정 경로를 바꾼 뒤 그 경로가 이 시험의 임시 폴더 아래인지 먼저 본다.
+    monkeypatch.setattr(settings, "DUCKDB_PATH", sim)
+    monkeypatch.setattr(settings, "EQUIPMENT_DUCKDB_PATH", eq)
+    for path in (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH):
+        assert path.resolve().is_relative_to(tmp_path.resolve()), "사본이 아닌 DB 를 열려 한다"
+
+    registry = fp_registry.load(Path(os.environ.get("FP_REGISTRY") or fp_registry.REGISTRY_PATH))
+    assert not fp_registry.problems(registry)
+    raw = os.environ.get("FP_RAW") == "1"
+    sweep = os.environ.get("FP_TABS") == "1"
+    synthetic = fp_service.synthetic_input(sim)
+    keep = os.environ.get("FP_KEEP") == "1" and synthetic
+    today = real_dt.date.fromisoformat(os.environ.get("FP_TODAY") or fp_service.DEFAULT_TODAY)
+
+    st.cache_data.clear()
+    st.cache_resource.clear()
+    stub_unregistered_components(monkeypatch)
+    install_recorders(monkeypatch)
+    restore = fp_today.freeze(today)
+    try:
+        blocks, report, period = _capture(registry, raw, sweep, keep, remembered_tab_key)
+    finally:
+        restore()
+    header = {
+        "route": "apptest",
+        "input": fp_service.input_identity(source_sim, source_eq),
+        "today": today.isoformat(),
+        "period": period,
+        "registry": registry.schema,
+        "synthetic": synthetic,
+        "keep_values": keep,
+        "raw": raw,
+        "tabs": sweep,
+        "seconds": report["seconds"],
+    }
+    out = Path(os.environ["FP_OUT"])
+    out.write_text(
+        json.dumps(fp_core.manifest(header, blocks), ensure_ascii=False, indent=1), encoding="utf-8"
+    )
+    out.with_suffix(".report.json").write_text(
+        json.dumps({**report, "header": header}, ensure_ascii=False, indent=1, default=str),
+        encoding="utf-8",
+    )
+    errors = {page: info["error"] for page, info in report["pages"].items() if info["error"]}
+    assert not errors, errors
+
+
+def _capture(
+    registry: fp_registry.Registry,
+    raw: bool,
+    sweep: bool,
+    keep: bool,
+    remembered_tab_key: Callable[[str], str],
+) -> tuple[dict[str, fp_core.Block], dict[str, Any], list[int] | None]:
+    started = time.perf_counter()
+    blocks: dict[str, fp_core.Block] = {}
+    report: dict[str, Any] = {"pages": {}}
+    period: list[int] | None = None
+    specs = {Path(spec.path).stem: spec for spec in ALL_SPECS}
+
+    def render(stem: str, tab: tuple[str, str] | None) -> list[tuple[str, tuple[str, ...]]]:
+        nonlocal period
+        RECORD.clear()
+        # 화면마다 새 AppTest(새 세션) — 화면 탭 상한(10)과 앞 화면의 세션 값을 피한다. 캐시는
+        # 프로세스에 남는다.
+        app = AppTest.from_file(str(APP), default_timeout=600)
+        if tab is not None:
+            app.session_state[remembered_tab_key(tab[0])] = tab[1]
+        label = stem if tab is None else f"{stem}@{tab_label(tab[1])}"
+        began = time.perf_counter()
+        error = None
+        try:
+            app.switch_page(specs[stem].path).run()
+        except Exception as exc:  # noqa: BLE001 — 한 화면이 멈춰도 다음 화면은 뜬다
+            error = f"{type(exc).__name__}: {str(exc)[:160]}"
+        seconds = time.perf_counter() - began
+        found = leaves(app) if error is None else []
+        made: dict[str, fp_core.Block] = {}
+        if error is None:
+            screen = registry.screen(stem) if stem in {s.id for s in registry.screens} else None
+            for spec in () if screen is None else screen.blocks:
+                if spec.tab != (None if tab is None else tab_label(tab[1])):
+                    continue
+                try:
+                    block = resolve(spec, app, found, keep)
+                except PositionMismatch as exc:
+                    error = f"위치 어긋남 — {exc}"
+                    break
+                if block is not None:
+                    made[spec.id] = block
+            if raw:
+                made.update(raw_blocks(label, found))
+            if period is None and "production_month_range_v2" in app.session_state:
+                chosen = app.session_state["production_month_range_v2"]
+                period = [int(str(part).replace("-", "")) for part in chosen]
+        blocks.update(made)
+        seen_tabs = list(RECORD.tabs)
+        report["pages"][label] = {
+            "s": round(seconds, 2),
+            "error": error,
+            "exceptions": [str(item.message)[:200] for item in app.exception],
+            "blocks": len(made),
+            "kinds": dict(Counter(leaf.kind for leaf in found)),
+            "downloads": len(RECORD.downloads),
+            "components": len(RECORD.components),
+            "tabs": seen_tabs,
+        }
+        return seen_tabs
+
+    for stem in wanted_screens(registry, raw):
+        seen = render(stem, None)
+        if not sweep:
+            continue
+        for key, labels in _unique_tabs(seen):
+            for label in labels[1:]:  # 첫 탭은 기본 그림에 이미 있다
+                render(stem, (key, label))
+    report["seconds"] = round(time.perf_counter() - started, 2)
+    return blocks, report, period
+
+
+def _unique_tabs(
+    seen: list[tuple[str, tuple[str, ...]]],
+) -> Iterator[tuple[str, tuple[str, ...]]]:
+    done: set[str] = set()
+    for key, labels in seen:
+        if key not in done:
+            done.add(key)
+            yield key, labels

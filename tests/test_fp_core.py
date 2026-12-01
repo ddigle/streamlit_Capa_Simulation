@@ -1,0 +1,252 @@
+# Purpose: 지문 대조 바닥(fp_core)의 정규화 · 요약값 · 견줌 규칙과 직렬화 함정을 잡는지 고정한다.
+
+"""지문 대조 바닥 — 설계 `react-1201/fingerprint.md` 4장 규칙 · 6-3 실패 줄 · 9장 직렬화 함정."""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import math
+import sys
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+import plotly.io as pio
+import pytest
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+
+import fp_core  # noqa: E402
+
+HEADER = {"input": "합성", "today": "2026-11-02"}
+
+
+def _frame() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "생산계획년월": [202611, 202612, 202701],
+            "공정": ["DEMO_공정_A", "DEMO_공정_B", "DEMO_공정_A"],
+            "확보율": [0.96096096096096, 1.0400000049, 0.2186767653112],
+            "소요대수": [33.3, 19.230769230769, 0.012345678912],
+        }
+    )
+
+
+def _manifest(blocks: dict[str, fp_core.Block], **header: Any) -> dict[str, Any]:
+    return fp_core.manifest({**HEADER, **header}, blocks)
+
+
+def _codes(found: list[fp_core.Finding]) -> list[str]:
+    return [finding.code for finding in found]
+
+
+def test_blank_values_and_number_shapes_fold_to_one_form() -> None:
+    assert [fp_core.canon(v) for v in (None, math.nan, pd.NA, pd.NaT, np.float64("nan"))] == [
+        None
+    ] * 5
+    assert (
+        fp_core.canon(-0.0) == 0 and fp_core.canon(3.0) == 3 and isinstance(fp_core.canon(3.0), int)
+    )
+    assert fp_core.canon(math.inf) == "+inf" and fp_core.canon(-math.inf) == "-inf"
+    assert fp_core.canon(np.int64(7)) == 7 and fp_core.canon(np.bool_(True)) is True
+    # 느슨 = 유효숫자 10자리, 엄격 = 최단 표기 그대로.
+    assert fp_core.canon(0.123456789012345, loose=True) == 0.123456789
+    assert fp_core.canon(0.123456789012345) == 0.123456789012345
+
+
+def test_dates_become_iso_text_and_month_integers_stay_integers() -> None:
+    assert fp_core.canon(pd.Timestamp("2026-11-02")) == "2026-11-02"
+    assert fp_core.canon(dt.datetime(2026, 11, 2, 9, 30)) == "2026-11-02T09:30:00"
+    aware = dt.datetime(2026, 11, 2, 9, 0, tzinfo=dt.timezone(dt.timedelta(hours=9)))
+    assert fp_core.canon(aware) == "2026-11-02"  # UTC 로 옮기면 0시 정각 → 날짜만
+    assert fp_core.canon(202611) == 202611
+
+
+def test_visible_text_strips_markup_icons_and_badges() -> None:
+    markdown = "#### :material/priority_high: 경고 기준 미달 :red-badge[집중 관리]"
+    assert fp_core.visible_text(markdown) == "경고 기준 미달 집중 관리"
+    assert fp_core.visible_text("<style>p{}</style><b>값</b>&nbsp;12") == "값 12"
+
+
+def test_the_same_frame_gives_the_same_block_and_index_is_kept_apart() -> None:
+    frame = _frame()
+    shifted = frame.set_axis([10, 11, 12])  # 거르기 뒤 남은 이름표
+    left, right = fp_core.table_block(frame), fp_core.table_block(shifted)
+
+    assert left["loose"] == right["loose"] and left["index"] is None and right["index"]
+    found = fp_core.compare(_manifest({"t": left}), _manifest({"t": right}))
+    assert _codes(found) == ["index"] and not fp_core.failed(found)
+
+
+def test_json_split_roundtrip_is_equal_but_to_json_default_truncates() -> None:
+    """설계 4-1 표 — `json.dumps(to_dict("split"))` 는 같고, `to_json` 기본(10자리)은 값을
+    자른다."""
+    frame = _frame()
+    base = _manifest({"t": fp_core.table_block(frame)})
+
+    split = json.loads(json.dumps(frame.to_dict("split")))
+    same = pd.DataFrame(split["data"], columns=split["columns"])
+    assert not fp_core.compare(base, _manifest({"t": fp_core.table_block(same)}))
+
+    cut = json.loads(frame.to_json(orient="split"))
+    truncated = pd.DataFrame(cut["data"], columns=cut["columns"])
+    found = fp_core.compare(base, _manifest({"t": fp_core.table_block(truncated)}))
+    assert fp_core.failed(found) and "column-values" in _codes(found)
+
+
+def test_one_changed_cell_names_the_column_and_row() -> None:
+    frame = _frame()
+    changed = frame.copy()
+    changed["소요대수"] = changed["소요대수"].mask(changed.index == 1, changed["소요대수"] * 1.01)
+    left = _manifest({"t": fp_core.table_block(frame, keep_values=True)})
+    right = _manifest({"t": fp_core.table_block(changed, keep_values=True)})
+
+    found = fp_core.compare(left, right, show_values=True)
+    lines = [finding.line() for finding in found]
+    assert any("다른 열 1개 ['소요대수']" in line for line in lines), lines
+    assert any("처음 다른 행 위치 [1]" in line for line in lines), lines
+    assert any("행 1 — 소요대수: 19.23076923 → 19.42307692" in line for line in lines), lines
+    hidden = fp_core.compare(left, right)
+    assert not any("소요대수" in finding.line() for finding in hidden), (
+        "값 없는 판은 열 이름도 해시로"
+    )
+
+
+def test_row_order_only_and_float_tail_only_are_told_apart() -> None:
+    frame = _frame()
+    reordered = frame.iloc[::-1].reset_index(drop=True)
+    found = fp_core.compare(
+        _manifest({"t": fp_core.table_block(frame)}),
+        _manifest({"t": fp_core.table_block(reordered)}),
+    )
+    assert _codes(found) == ["row-order"]
+
+    tail = frame.copy()
+    tail["확보율"] = tail["확보율"] + 1e-15
+    found = fp_core.compare(
+        _manifest({"t": fp_core.table_block(frame)}), _manifest({"t": fp_core.table_block(tail)})
+    )
+    assert _codes(found) == ["float-tail"] and not fp_core.failed(found)
+
+
+def test_header_mismatch_refuses_to_compare() -> None:
+    block = {"t": fp_core.text_block(["같음"])}
+    found = fp_core.compare(_manifest(block), _manifest(block, today="2026-11-09"))
+    assert _codes(found) == ["header"] and fp_core.failed(found)
+    found = fp_core.compare(
+        _manifest(block, period=[202601, 202812]), _manifest(block, period=[1, 2])
+    )
+    assert _codes(found) == ["header"]
+    assert not fp_core.compare(_manifest(block, period=[202601, 202812]), _manifest(block))
+
+
+def test_missing_and_kind_mismatch_are_failures() -> None:
+    left = _manifest({"a": fp_core.text_block(["x"]), "b": fp_core.text_block(["y"])})
+    right = _manifest({"a": fp_core.items_block(["x"])})
+    assert _codes(fp_core.compare(left, right)) == ["kind", "missing"]
+    assert _codes(fp_core.compare(left, right, only=["b"])) == ["missing"]
+
+
+def test_plotly_packed_arrays_compare_equal_to_plain_arrays() -> None:
+    """Plotly 6 은 숫자 배열을 `bdata` 로 꾸려 싣는다 — 풀어 견주면 직접 지은 그림과 같다(설계
+    4-1)."""
+    figure = go.Figure(go.Bar(x=["26.11", "26.12"], y=np.array([1.5, 2.25])))
+    packed = fp_core.figure_block(pio.to_json(figure))
+    plain = fp_core.figure_block(figure.to_plotly_json())
+    assert packed["data"] == plain["data"]
+
+    recolored = go.Figure(go.Bar(x=["26.11", "26.12"], y=[1.5, 2.25], marker_color="#123456"))
+    found = fp_core.compare(
+        _manifest({"f": packed}), _manifest({"f": fp_core.figure_block(pio.to_json(recolored))})
+    )
+    assert _codes(found) == ["figure-style"] and not fp_core.failed(found)
+
+
+def test_browser_cell_text_follows_the_column_config() -> None:
+    number = {"type_config": {"type": "number", "format": "%.1f대"}}
+    # JS toFixed 는 반을 0 에서 먼 쪽으로 — 파이썬 `%` 는 2.25 → "2.2" 라 흉내가 다르면 거짓 실패가
+    # 난다.
+    assert fp_core.browser_cell_text(2.25, number) == "2.3대"
+    assert fp_core.browser_cell_text(None, number) == ""
+    assert (
+        fp_core.browser_cell_text(2.7, {"type_config": {"type": "number", "format": "%d대"}})
+        == "2대"
+    )
+    choice = {"type_config": {"type": "selectbox", "options": [{"value": "A", "label": "표시 A"}]}}
+    assert fp_core.browser_cell_text("A", choice) == "표시 A"
+    bar = {"type_config": {"type": "progress", "format": "percent"}}
+    assert fp_core.browser_cell_text(0.96096, bar) == "96.10%"
+    assert (
+        fp_core.browser_cell_text(1, {"type_config": {"type": "number", "format": "localized"}})
+        is None
+    )
+
+
+def test_browser_display_builds_header_and_cells_or_gives_up() -> None:
+    frame = pd.DataFrame({"년월": ["26.11"], "가용대수": [9.0]})
+    config: dict[str, Any] = {
+        "년월": {"type_config": {"type": "text"}},
+        "가용대수": {"label": "가용", "type_config": {"type": "number", "format": "%.1f대"}},
+    }
+    assert fp_core.browser_display(frame, config) == [["년월", "가용"], ["26.11", "9.0대"]]
+    config["가용대수"]["type_config"]["format"] = "localized"
+    assert fp_core.browser_display(frame, config) is None
+
+
+def test_display_difference_is_a_warning_not_a_failure() -> None:
+    frame = pd.DataFrame({"a": [1]})
+    left = fp_core.table_block(frame, display=[["a"], ["1대"]])
+    right = fp_core.table_block(frame, display=[["a"], ["1.0대"]])
+    found = fp_core.compare(_manifest({"t": left}), _manifest({"t": right}))
+    assert _codes(found) == ["display"] and not fp_core.failed(found)
+
+
+def test_alerts_drop_volatile_and_page_fields_and_accept_server_text() -> None:
+    shown = {
+        "id": "a1",
+        "code": "ST-01",
+        "kind": "state",
+        "level": "check",
+        "short": "소요대수에 안 든 계획 수요 3건",
+        "full": "긴 글",
+        "page": "Static Capa",
+        "href": "static_capa",
+        "active": True,
+        "fp": "f",
+        "scope": "s",
+    }
+    server = {k: v for k, v in shown.items() if k not in ("id", "page", "href", "short")}
+    server["text"] = shown["short"]
+    left, right = fp_core.alerts_block([shown]), fp_core.alerts_block([server])
+    assert left["digest"] == right["digest"] and left["codes"] == [("ST-01", 1)]
+    assert not fp_core.compare(_manifest({"a": left}), _manifest({"a": right}))
+
+
+def test_values_are_not_written_unless_asked() -> None:
+    blocks = [
+        fp_core.table_block(_frame()),
+        fp_core.text_block(["DEMO 글"]),
+        fp_core.items_block([["DEMO", "값"]]),
+        fp_core.metrics_block([["이름", "1건"]]),
+        fp_core.value_block({"DEMO": 1}),
+    ]
+    text = json.dumps(blocks, ensure_ascii=False)
+    assert "DEMO" not in text and "공정" not in text and "values" not in text
+
+
+def test_files_are_told_apart_by_their_bytes() -> None:
+    csv_bytes = "﻿년월,값\n26.11,1\n".encode()
+    block = fp_core.file_block("표.csv", csv_bytes)
+    assert block["kind"] == "csv" and block["bom"] is True and block["n_rows"] == 1
+    assert fp_core.file_block("x.bin", b"\x00\x01")["kind"] == "file"
+    assert fp_core.file_block("x", lambda: b"")["deferred"] is True
+
+
+def test_load_manifest_refuses_other_shapes() -> None:
+    with pytest.raises(ValueError):
+        fp_core.load_manifest(json.dumps({"schema": "다른 것"}))
+    assert fp_core.load_manifest(json.dumps(_manifest({})))["header"] == HEADER
