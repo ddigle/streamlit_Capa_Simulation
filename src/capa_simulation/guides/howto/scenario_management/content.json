@@ -38,7 +38,7 @@
     },
     {
       "badge": "최신 rN 있음",
-      "tone": "saved",
+      "tone": "pending",
       "say": "옛 리비전이 올라와 있어요. 그 시나리오에 더 새 리비전이 있습니다. 최신을 보려면 목록에서 불러옵니다.",
       "go": "load_revision"
     },

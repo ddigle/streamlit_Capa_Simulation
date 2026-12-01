@@ -10,7 +10,8 @@
 - 설정 사전: 창(틀 `guides/howto/template.html`)이 앱 창의 숨은 Guide 버튼을 같은 선택자로
   누른다.
 - 자리 위생: 사내 자리(`static/guides/local/` · `review/guide/`)는 추적하지 않고 무시되며,
-  추적하는 가이드 HTML 은 `static/guides/howto/` 아래 뼈대 이름으로만 있다.
+  추적하는 가이드 HTML 은 `static/guides/howto/` 아래 뼈대 이름으로만 있다. 뼈대마다 화면 하나가
+  `howto=` 로 그 가이드를 열고, 예시판은 가이드마다 단계 그림 · 앱 창 예시 첫 그림을 싣는다.
 - md 글 위생: 탭 이름을 일괄로 바꿀 때 떨어져 남은 조사(「… 탭 와」)가 Guide·문서에 없고, 같은
   낱말이 두 곳을 가리키는 자리(가용설비 현황 `Summary` 탭과 입장 화면 Summary)에 가르는 한 줄이
   있고, 범위 글의 물결표(「100~140%」)가 지움선 짝이 되지 않게 `\\~` 로 막혀 있다.
@@ -18,6 +19,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import subprocess
@@ -43,6 +45,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 GUIDES = PROJECT_ROOT / "src" / "capa_simulation" / "guides"
 HOWTO = GUIDES / "howto"
 TEMPLATE = HOWTO / "template.html"
+SKELETONS = tuple(
+    sorted(path.name for path in HOWTO.iterdir() if (path / "content.json").is_file())
+)
 
 
 def _board(static_dir: Path, folder: str, name: str = "lob") -> Path:
@@ -242,20 +247,32 @@ def _identity_hits(text: str) -> list[str]:
     return hits
 
 
-def test_the_committed_example_board_is_one_synthetic_self_contained_file() -> None:
-    """예시판(`static/guides/howto/lob.html`)은 공개 저장소에 실린다 — 한 파일로 서고(외부 참조 0),
-    그림 밖 글에 실 담당 조직 · 문의처 · 이메일이 없고, 지금 원고 판으로 만든 것이다."""
-    path = PROJECT_ROOT / "static" / "guides" / "howto" / "lob.html"
+@pytest.mark.parametrize("guide", SKELETONS)
+def test_the_committed_example_board_is_one_synthetic_self_contained_file(guide: str) -> None:
+    """예시판(`static/guides/howto/<가이드>.html`)은 공개 저장소에 실린다 — 한 파일로 서고(외부
+    참조 0), 그림 밖 글에 실 담당 조직 · 문의처 · 이메일이 없고, 지금 원고 판으로 만든 것이다."""
+    path = PROJECT_ROOT / "static" / "guides" / "howto" / f"{guide}.html"
     html = path.read_text(encoding="utf-8")
     data = _board_data(html)
-    content = json.loads((HOWTO / "lob" / "content.json").read_text(encoding="utf-8"))
+    content = json.loads((HOWTO / guide / "content.json").read_text(encoding="utf-8"))
 
     assert "\r" not in html
     assert path.stat().st_size < 6 * 1024 * 1024
     assert data["version"] == content["version"]
     assert data["shotLabel"] == "예시 화면 · 합성 샘플"
     images = data["images"]
-    assert isinstance(images, dict) and len(images) >= 40
+    assert isinstance(images, dict) and len(images) >= (40 if guide == "lob" else 1)
+    # 단계마다 그림이 있고 앱 창 예시가 뿌리 화면으로 연다.
+    tasks = data["tasks"]
+    assert isinstance(tasks, list)
+    blank = [
+        f"{task['id']}.{step['id']}"
+        for task in tasks
+        for step in task.get("steps", [])
+        if not (step.get("crop") or step.get("crops"))
+    ]
+    assert not blank, f"그림 없는 단계: {blank}"
+    assert data["homeShot"], "앱 창 예시 첫 그림이 비었습니다 — 계획 뿌리 상태로 조립합니다"
     assert all(str(uri).startswith("data:image/webp;base64,") for uri in images.values())
     # 외부 참조 0.
     assert not re.findall(r"""(?:src|href)\s*=\s*["']?\s*(?:https?:)?//""", html)
@@ -269,12 +286,13 @@ def test_the_committed_example_board_is_one_synthetic_self_contained_file() -> N
     assert ">설정 사전</button>" in html
 
 
-def test_the_committed_example_shots_cover_the_states_internal_runs_skip() -> None:
+@pytest.mark.parametrize("guide", SKELETONS)
+def test_the_committed_example_shots_cover_the_states_internal_runs_skip(guide: str) -> None:
     """사내 1단계가 찍지 않는 상태(사슬에 `db` · `shared`)의 합성 그림이 뼈대에 실려 있다."""
-    folder = HOWTO / "lob" / "example"
+    folder = HOWTO / guide / "example"
     shots = json.loads((folder / "shots.json").read_text(encoding="utf-8"))
-    plan = json.loads((HOWTO / "lob" / "plan.json").read_text(encoding="utf-8"))
-    content = json.loads((HOWTO / "lob" / "content.json").read_text(encoding="utf-8"))
+    plan = json.loads((HOWTO / guide / "plan.json").read_text(encoding="utf-8"))
+    content = json.loads((HOWTO / guide / "content.json").read_text(encoding="utf-8"))
     states = {state["id"]: state for state in plan["states"]}
 
     def chain_writes(state_id: str) -> set[str]:
@@ -292,6 +310,33 @@ def test_the_committed_example_shots_cover_the_states_internal_runs_skip() -> No
     assert sorted(path.name for path in folder.glob("*.webp")) == sorted(
         f"{state_id}.webp" for state_id in skipped
     )
+
+
+def _howto_calls() -> dict[str, list[str]]:
+    """화면 파일의 `render_page_guide(..., howto="<가이드>")` — 가이드 → 그 호출을 둔 파일들."""
+    calls: dict[str, list[str]] = {}
+    for path in sorted((PROJECT_ROOT / "app_pages").glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            name = getattr(node, "func", None)
+            if not isinstance(node, ast.Call) or getattr(name, "id", "") != "render_page_guide":
+                continue
+            for keyword in node.keywords:
+                if keyword.arg == "howto":
+                    assert isinstance(keyword.value, ast.Constant), f"{path.name}: howto 는 상수"
+                    calls.setdefault(str(keyword.value.value), []).append(path.name)
+    return calls
+
+
+def test_every_skeleton_is_wired_to_exactly_one_page_and_back() -> None:
+    """뼈대마다 화면 하나가 `howto=` 로 그 가이드를 열고, `howto=` 가 가리키는 가이드에는 뼈대와
+    예시판이 있다 — 한쪽만 더하면 Guide 단추가 md 로 남거나 없는 가이드를 찾는다."""
+    calls = _howto_calls()
+
+    assert set(calls) == set(SKELETONS)
+    assert {guide: len(files) for guide, files in calls.items()} == dict.fromkeys(SKELETONS, 1)
+    for guide in calls:
+        assert (PROJECT_ROOT / "static" / "guides" / "howto" / f"{guide}.html").is_file(), guide
 
 
 # ------------------------------------------------------------------------------ md 글 위생

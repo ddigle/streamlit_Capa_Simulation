@@ -12,6 +12,10 @@
   앱 글자를 바꾸면 여기서 깨진다 — 원고나 계획을 같은 변경에서 고친다.
 - 장부: 한 번 쓴 ID 는 사라지지 않는다(사내 덮어쓰기가 그 ID 에 붙는다). 빼려면 `retired` 로 옮긴다.
 
+일반 시험은 뼈대가 있는 가이드 폴더(`howto/<가이드>/content.json`)마다 돈다. HOME `lob` 에만
+묶인 시험(네 쓰기 등급 · 사내 1단계 18상태 · 예시 자리 · 줄 고르기 · 공식 확인 · 저장 사다리 표 ·
+이어 붙인 인용)은 lob 만 본다.
+
 `jsonschema` 는 `altair`(직접 의존)가 끌고 오는 전이 의존이라 개발 · 사내 가상환경에 늘 있다.
 py.typed 가 없어 mypy 에는 타입 없는 모듈로 들인다.
 """
@@ -40,6 +44,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 HOWTO = PROJECT_ROOT / "src" / "capa_simulation" / "guides" / "howto"
 SCHEMA_DIR = HOWTO / "schema"
 LOB = HOWTO / "lob"
+GUIDES = tuple(sorted(path.name for path in HOWTO.iterdir() if (path / "content.json").is_file()))
 SCHEMAS = ("content", "plan", "overrides", "params", "accepted")
 
 WRITES = core.WRITE_GRADES
@@ -85,13 +90,15 @@ EXAMPLE_ONLY = frozenset(
 PLACEHOLDER = re.compile(
     r"…|\.\.\.|을\(를\)|[XY]%|시나리오명|공식버전명|(?<![A-Za-z/])[rv]?[NMn](?![A-Za-z/])"
 )
-# 앱이 여러 글 조각을 이어 만드는 인용 — 조각마다 앱 소스에 있어야 한다.
-SPANS: dict[str, tuple[str, ...]] = {
-    "가용대수 편집값을 활성 시나리오에 적용했습니다.": (
-        "가용대수",
-        "편집값을",
-        " 활성 시나리오에 적용했습니다.",
-    ),
+# 앱이 여러 글 조각을 이어 만드는 인용 — 조각마다 앱 소스에 있어야 한다(가이드별, lob 만 쓴다).
+SPANS: dict[str, dict[str, tuple[str, ...]]] = {
+    "lob": {
+        "가용대수 편집값을 활성 시나리오에 적용했습니다.": (
+            "가용대수",
+            "편집값을",
+            " 활성 시나리오에 적용했습니다.",
+        ),
+    },
 }
 # 표적 · 동작 글자 가운데 앱 글자와 **똑같아야** 하는 것(나머지는 아이콘 · 꾸밈이 붙어 포함만 본다).
 EXACT_WORDS = frozenset(
@@ -112,12 +119,12 @@ def _load(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=no_duplicates)
 
 
-def _content() -> Any:
-    return _load(LOB / "content.json")
+def _content(guide: str = "lob") -> Any:
+    return _load(HOWTO / guide / "content.json")
 
 
-def _plan() -> Any:
-    return _load(LOB / "plan.json")
+def _plan(guide: str = "lob") -> Any:
+    return _load(HOWTO / guide / "plan.json")
 
 
 def _schema_errors(document: Any, schema_name: str) -> list[str]:
@@ -290,20 +297,34 @@ def test_every_skeleton_schema_is_a_valid_json_schema(name: str) -> None:
     jsonschema.Draft202012Validator.check_schema(schema)
 
 
-def test_content_matches_its_schema() -> None:
-    assert _schema_errors(_content(), "content") == []
+@pytest.mark.parametrize("guide", GUIDES)
+def test_content_matches_its_schema(guide: str) -> None:
+    assert _schema_errors(_content(guide), "content") == []
 
 
-def test_plan_matches_its_schema() -> None:
-    assert _schema_errors(_plan(), "plan") == []
+@pytest.mark.parametrize("guide", GUIDES)
+def test_plan_matches_its_schema(guide: str) -> None:
+    assert _schema_errors(_plan(guide), "plan") == []
 
 
-def test_content_and_plan_carry_one_skeleton_version() -> None:
-    content, plan = _content(), _plan()
+@pytest.mark.parametrize("guide", GUIDES)
+def test_content_and_plan_carry_one_skeleton_version(guide: str) -> None:
+    content, plan = _content(guide), _plan(guide)
 
     assert content["version"] == plan["version"]
-    assert re.fullmatch(r"lob@\d{4}-\d{2}-\d{2}", content["version"])
+    assert re.fullmatch(rf"{guide}@\d{{4}}-\d{{2}}-\d{{2}}", content["version"])
     assert content["page"] == plan["page"]
+
+
+@pytest.mark.parametrize("guide", GUIDES)
+def test_plan_hides_the_sidebar_footer_before_anything_else(guide: str) -> None:
+    """사이드바 꼬리말(담당 조직 · 문의처)은 모든 가이드가 맨 먼저 가린다 — 생성기가 그 글을 따로
+    찾아 감춘 뒤에도 보이면 그 상태를 실패로 둔다."""
+    assert _plan(guide)["mask"][:1] == ["named:SIDEBAR_FOOTER"]
+
+
+def test_every_guide_folder_is_found() -> None:
+    assert "lob" in GUIDES and len(GUIDES) > 1
 
 
 HANDOFF_OVERRIDES: dict[str, Any] = {
@@ -448,8 +469,9 @@ def test_accepted_schema_has_no_free_text_field() -> None:
 # ------------------------------------------------------------------ ID 와 참조
 
 
-def test_skeleton_ids_do_not_repeat() -> None:
-    content, plan = _content(), _plan()
+@pytest.mark.parametrize("guide", GUIDES)
+def test_skeleton_ids_do_not_repeat(guide: str) -> None:
+    content, plan = _content(guide), _plan(guide)
     task_ids = [task["id"] for task in content["tasks"]]
     group_ids = [group[0] for group in content["groups"]]
     concept_ids = [concept["id"] for concept in content["concepts"]]
@@ -471,8 +493,9 @@ def test_skeleton_ids_do_not_repeat() -> None:
     assert "concept" not in task_ids
 
 
-def test_every_picture_reference_points_at_a_planned_state_and_target() -> None:
-    content, plan = _content(), _plan()
+@pytest.mark.parametrize("guide", GUIDES)
+def test_every_picture_reference_points_at_a_planned_state_and_target(guide: str) -> None:
+    content, plan = _content(guide), _plan(guide)
     planned = {state["id"]: set(state["targets"]) for state in plan["states"]}
 
     missing = [
@@ -491,8 +514,9 @@ def test_every_picture_reference_points_at_a_planned_state_and_target() -> None:
     assert not step_states, "계획에 없는 상태를 가리킵니다:\n" + "\n".join(step_states)
 
 
-def test_every_task_link_points_at_an_existing_task_or_group() -> None:
-    content = _content()
+@pytest.mark.parametrize("guide", GUIDES)
+def test_every_task_link_points_at_an_existing_task_or_group(guide: str) -> None:
+    content = _content(guide)
     task_ids = {task["id"] for task in content["tasks"]}
     group_ids = {group[0] for group in content["groups"]}
 
@@ -509,15 +533,20 @@ def test_every_task_link_points_at_an_existing_task_or_group() -> None:
     assert set(links) <= task_ids, sorted(set(links) - task_ids)
 
 
-def test_state_writes_use_the_four_grades() -> None:
-    grades = [state["writes"] for state in _plan()["states"]]
+@pytest.mark.parametrize("guide", GUIDES)
+def test_state_writes_use_only_the_four_grades(guide: str) -> None:
+    grades = [state["writes"] for state in _plan(guide)["states"]]
 
     assert set(grades) <= set(WRITES), grades
-    assert {"none", "session", "db", "shared"} == set(grades)
 
 
-def test_states_form_a_tree_from_one_entry() -> None:
-    states = _plan()["states"]
+def test_lob_states_use_all_four_grades() -> None:
+    assert {"none", "session", "db", "shared"} == {state["writes"] for state in _plan()["states"]}
+
+
+@pytest.mark.parametrize("guide", GUIDES)
+def test_states_form_a_tree_from_one_entry(guide: str) -> None:
+    states = _plan(guide)["states"]
     seen: list[str] = []
 
     for index, state in enumerate(states):
@@ -555,8 +584,9 @@ def test_only_the_agreed_spots_stay_as_example_pictures() -> None:
     assert example_only == EXAMPLE_ONLY
 
 
-def test_params_are_declared_used_and_keep_one_default() -> None:
-    plan = _plan()
+@pytest.mark.parametrize("guide", GUIDES)
+def test_params_are_declared_used_and_keep_one_default(guide: str) -> None:
+    plan = _plan(guide)
     declared = plan["params"]
     refs = list(_param_refs(plan["states"]))
 
@@ -575,8 +605,9 @@ def test_params_are_declared_used_and_keep_one_default() -> None:
 # ------------------------------------------------------------------ 정해진 낱말
 
 
-def test_ops_and_targets_use_only_the_fixed_words() -> None:
-    plan = _plan()
+@pytest.mark.parametrize("guide", GUIDES)
+def test_ops_and_targets_use_only_the_fixed_words(guide: str) -> None:
+    plan = _plan(guide)
 
     used_ops = {op["op"] for state in plan["states"] for op in state["ops"]}
     assert used_ops <= OPS, sorted(used_ops - OPS)
@@ -648,10 +679,11 @@ def test_plan_schema_lists_the_same_words_as_the_generator_table() -> None:
 # ------------------------------------------------------------------ 앱 글자
 
 
-def test_button_labels_in_the_script_are_app_labels() -> None:
+@pytest.mark.parametrize("guide", GUIDES)
+def test_button_labels_in_the_script_are_app_labels(guide: str) -> None:
     """[[버튼 · 탭 · 입력칸 이름]] 은 앱 소스의 글자 그대로다."""
     labels = {
-        label for text in _strings(_content()) for label in re.findall(r"\[\[(.+?)\]\]", text)
+        label for text in _strings(_content(guide)) for label in re.findall(r"\[\[(.+?)\]\]", text)
     }
 
     assert labels
@@ -673,10 +705,11 @@ def test_the_save_reach_table_names_buttons_the_app_still_has() -> None:
     assert sorted(name for name in names if not _in_app(name)) == []
 
 
-def test_menu_and_badge_chips_in_the_script_appear_in_the_app() -> None:
+@pytest.mark.parametrize("guide", GUIDES)
+def test_menu_and_badge_chips_in_the_script_appear_in_the_app(guide: str) -> None:
     """((메뉴)) · {{배지}} 는 앱 글자 안에 있다(아이콘이 붙은 탭 이름 · 번호 자리표시는 뺀다)."""
     chips = set()
-    for text in _strings(_content()):
+    for text in _strings(_content(guide)):
         chips |= set(re.findall(r"\(\((.+?)\)\)", text))
         chips |= {
             fragment.strip()
@@ -689,12 +722,14 @@ def test_menu_and_badge_chips_in_the_script_appear_in_the_app() -> None:
     assert sorted(chip for chip in chips if not _in_app(chip)) == []
 
 
-def test_quoted_app_phrases_in_the_script_appear_in_the_app() -> None:
+@pytest.mark.parametrize("guide", GUIDES)
+def test_quoted_app_phrases_in_the_script_appear_in_the_app(guide: str) -> None:
     """「인용」은 앱이 띄우는 글이다 — 성공 · 오류 문구나 칸 이름이 앱에서 바뀌면 여기서 깨진다.
 
     가이드 자기 이름(과업 묶음 · 과업 제목)을 가리키는 인용은 앱 글자가 아니라서 뺀다.
     """
-    content = _content()
+    content = _content(guide)
+    spans = SPANS.get(guide, {})
     own_names = {group[1] for group in content["groups"]} | {
         task["title"] for task in content["tasks"]
     }
@@ -705,20 +740,21 @@ def test_quoted_app_phrases_in_the_script_appear_in_the_app() -> None:
             for fragment in (part.strip() for part in PLACEHOLDER.split(quote)):
                 if len(fragment) < 2 or fragment in own_names or _in_app(fragment):
                     continue
-                if fragment in SPANS:
+                if fragment in spans:
                     used_spans.add(fragment)
                     missing += [
-                        f"{quote} ← {piece!r}" for piece in SPANS[fragment] if not _in_app(piece)
+                        f"{quote} ← {piece!r}" for piece in spans[fragment] if not _in_app(piece)
                     ]
                 else:
                     missing.append(f"{quote} ← {fragment!r}")
 
     assert not missing, "앱에 없는 인용입니다:\n" + "\n".join(missing)
-    assert used_spans == set(SPANS), "쓰이지 않는 SPANS 항목은 지웁니다"
+    assert used_spans == set(spans), "쓰이지 않는 SPANS 항목은 지웁니다"
 
 
-def test_plan_target_and_action_words_are_app_words() -> None:
-    plan = _plan()
+@pytest.mark.parametrize("guide", GUIDES)
+def test_plan_target_and_action_words_are_app_words(guide: str) -> None:
+    plan = _plan(guide)
     words: list[tuple[str, str]] = []
     for _where, word in _plan_target_words(plan):
         kind, name, arg = _split_target(word)
@@ -759,11 +795,12 @@ def test_plan_target_and_action_words_are_app_words() -> None:
 # ------------------------------------------------------------------ 장부 · 틀 · 위생
 
 
-def test_stable_ids_never_disappear() -> None:
+@pytest.mark.parametrize("guide", GUIDES)
+def test_stable_ids_never_disappear(guide: str) -> None:
     """한 번 쓴 ID 는 장부에서 지우지 않는다. 더하면 `active` 에, 빼면 `retired` 로 옮긴다."""
-    ledger = _load(LOB / "ids.json")
+    ledger = _load(HOWTO / guide / "ids.json")
     active, retired = ledger["active"], ledger["retired"]
-    current = _current_ids(_content(), _plan())
+    current = _current_ids(_content(guide), _plan(guide))
 
     assert len(current) == len(set(current))
     assert active == sorted(set(active)), "장부 active 는 겹침 없이 정렬해 둡니다"

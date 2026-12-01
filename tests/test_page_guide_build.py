@@ -177,6 +177,40 @@ def test_one_wide_target_keeps_only_its_left_part(tmp_path: Path) -> None:
     assert box["x"] + box["w"] == pytest.approx(100.0, abs=0.01)
 
 
+def test_a_target_wholly_outside_the_window_stops_with_its_place(tmp_path: Path) -> None:
+    """표적이 찍힌 창(900px) 아래에 통째로 있으면 이름 없는 PIL 오류 대신 그 단계 자리를 알린다."""
+    shots = _one_step_shots(tmp_path, {"far": [100, 1200, 200, 30]})
+    assembler = core.Assembler(shots)
+
+    with pytest.raises(core.GuideInputError) as caught:
+        assembler.step({"id": "t"}, {"id": "x", "state": "s", "focus": [{"t": "far", "n": 1}]})
+
+    assert caught.value.problems == ["step:t.x@s"]
+
+
+def test_the_app_window_example_follows_the_plan_root_and_the_spot_page(tmp_path: Path) -> None:
+    """앱 창 예시 첫 그림은 넘긴 뿌리 상태, 개념 카드 그림의 제목은 그 상태의 화면이다(lob 밖
+    가이드는 `01_home_main` 이 없다)."""
+    shots = _one_step_shots(tmp_path, {"a": [20, 100, 120, 30]})
+    spot = {"state": "s", "t": "a", "name": "자리", "say": "읽는 곳"}
+    content = {
+        "page": "가짜 화면",
+        "version": SKELETON.version,
+        "groups": [],
+        "state_pick": [],
+        "tasks": [],
+        "concepts": [{"id": "c", "title": "개념", "sub": "한 줄", "spots": [spot]}],
+        "synonyms": {},
+    }
+
+    rooted, _report = core.assemble(content, shots, home_state="s", pages={"s": "기준 정보"})
+    plain, _report = core.assemble(content, shots)
+
+    assert rooted["homeShot"] is not None
+    assert rooted["concepts"][0]["spots"][0]["page"] == "기준 정보"
+    assert plain["homeShot"] is None and "page" not in plain["concepts"][0]["spots"][0]
+
+
 def test_frame_false_targets_get_a_box_but_do_not_widen_the_cut(tmp_path: Path) -> None:
     shots = _one_step_shots(tmp_path, {"cell": [600, 400, 80, 30], "area": [0, 0, 1440, 900]})
     assembler = core.Assembler(shots)

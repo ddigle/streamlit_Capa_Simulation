@@ -844,6 +844,9 @@ class Assembler:
                 round((frame[0] + frame[2]) * scale),
                 round((frame[1] + frame[3]) * scale),
             )
+            if box[2] <= box[0] or box[3] <= box[1]:
+                # 표적이 찍힌 창 밖에 통째로 있다 — PIL 의 이름 없는 ValueError 대신 자리를 알린다
+                raise GuideInputError("자르는 틀이 그림 밖", [f"{where or 'crop'}@{state_id}"])
             cut = self._picture(state_id).crop(box)
             out_w = min(width, cut.width)
             return cut.resize(
@@ -1011,12 +1014,23 @@ class Assembler:
 
 
 def assemble(
-    content: Mapping[str, Any], shots: ShotSet, *, home_state: str = "01_home_main"
+    content: Mapping[str, Any],
+    shots: ShotSet,
+    *,
+    home_state: str = "01_home_main",
+    pages: Mapping[str, str] | None = None,
 ) -> tuple[dict[str, Any], AssemblyReport]:
-    """틀에 넣을 데이터(그림은 data URI 로 `images` 에)와 조립 보고."""
+    """틀에 넣을 데이터(그림은 data URI 로 `images` 에)와 조립 보고.
+
+    `home_state` 는 앱 창 예시의 첫 그림(계획의 뿌리 상태), `pages` 는 상태 → 화면 이름 — 개념
+    카드 그림의 앱 창 예시 제목이 그 상태의 화면을 따른다(없으면 틀이 가이드 화면 이름을 쓴다)."""
     assembler = Assembler(shots)
     tasks = [assembler.task(task) for task in content["tasks"]]
     concepts = [assembler.concept(concept) for concept in content["concepts"]]
+    for concept in concepts:
+        for spot in concept.get("spots", []):
+            if pages and spot["state"] in pages:
+                spot["page"] = pages[spot["state"]]
     data = {
         "page": content["page"],
         "version": content["version"],

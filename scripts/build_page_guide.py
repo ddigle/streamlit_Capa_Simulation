@@ -502,7 +502,12 @@ def assemble_to_dist(inputs: Inputs, args: argparse.Namespace) -> core.AssemblyR
     """작업 폴더의 촬영 결과로 `--dist/<가이드>.html` 을 쓴다(예시판은 `example/` 도)."""
     skeleton = inputs.skeleton
     shots, _run = core.board_shots(skeleton, args.work)
-    data, report = core.assemble(inputs.content, shots)
+    data, report = core.assemble(
+        inputs.content,
+        shots,
+        home_state=skeleton.state_ids()[0],
+        pages={str(state["id"]): str(state["page"]) for state in skeleton.plan["states"]},
+    )
     template = (core.HOWTO_DIR / "template.html").read_text(encoding="utf-8")
     html = core.render_html(template, data)
     args.dist.mkdir(parents=True, exist_ok=True)
@@ -595,6 +600,8 @@ def run(argv: Sequence[str] | None = None) -> int:
         )
     except core.GuideInputError as exc:
         print(str(exc))
+        for problem in exc.problems:
+            _progress(f"  {problem}")
         progress.stop(f"멈춤 — {exc}")
         return EXIT_NOT_READY
     except Exception as exc:  # noqa: BLE001 — 문구 대신 종류만

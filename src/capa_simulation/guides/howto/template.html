@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>따라하기 · Capa LOB Summary</title>
+<title>따라하기</title>
 <style>
 /* 색은 앱 design/tokens 의 두 벌(light · dark)에서 옮겼다. 밝기는 앱 창의 localStorage["capa-theme"]("Dark"·"Light" — 대소문자를 가리지 않는다)를 읽고, 없으면 OS 설정을 따른다. */
 :root{
@@ -202,7 +202,7 @@ img{display:block;max-width:100%}
 <div id="wrap">
   <section id="demo" aria-label="앱 창 예시">
     <div class="demo-cap"><b>앱 창</b><span class="pill" id="demo-pill"></span><span id="demo-note">가이드 창을 앱 옆에 띄워 두고 번호대로 따라 합니다</span></div>
-    <div class="appwin"><div class="bar"><i></i><i></i><i></i><span id="demo-title">S.PKG CAPA — Capa LOB Summary</span></div><div class="stage" id="demo-stage"></div></div>
+    <div class="appwin"><div class="bar"><i></i><i></i><i></i><span id="demo-title">S.PKG CAPA</span></div><div class="stage" id="demo-stage"></div></div>
   </section>
   <aside id="guide" aria-label="따라하기 가이드">
     <header class="gtop">
@@ -224,7 +224,7 @@ const DATA = /*__DATA__*/null;
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const IMG = DATA.images;
-  const TONE = { "미저장 변경": "pending", "저장된 리비전": "saved", "공식 vN": "official" };
+  const TONE = { "미저장 변경": "pending", "최신 rN 있음": "pending", "저장된 리비전": "saved", "공식 vN": "official" };
   const ICON = {
     ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.6 2.6L16 9.5"/></svg>',
     warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg>',
@@ -273,6 +273,7 @@ const DATA = /*__DATA__*/null;
   };
 
   $("#pagechip").textContent = DATA.page;
+  document.title = "따라하기 · " + DATA.page;
   const view = $("#view");
   const TASK = Object.fromEntries(DATA.tasks.map((t) => [t.id, t]));
   const CONC = Object.fromEntries(DATA.concepts.map((c) => [c.id, c]));
@@ -351,6 +352,12 @@ const DATA = /*__DATA__*/null;
 
   // ---------------------------------------------------------- 목록
   const SYN = DATA.synonyms;
+  // 찾기 칸 보기 낱말 — 찾기 낱말 차례대로, 가는 할 일이 앞 낱말과 겹치지 않는 것 셋
+  const HINT = [];
+  const hinted = new Set();
+  Object.entries(SYN).forEach(([word, ids]) => {
+    if (HINT.length < 3 && ids.length && !hinted.has(ids[0])) { hinted.add(ids[0]); HINT.push(word); }
+  });
   function matches(t, q) {
     if (!q) return true;
     q = q.trim().toLowerCase();
@@ -376,12 +383,13 @@ const DATA = /*__DATA__*/null;
     view.innerHTML = "";
     view.scrollTop = 0;
     const s = el("label", "search");
-    s.innerHTML = ICON.search + '<input placeholder="무엇을 하고 싶으세요? (예: 확정, 가용, 생산계획)" aria-label="과업 찾기">';
+    s.innerHTML = ICON.search + '<input aria-label="과업 찾기">';
     view.appendChild(s);
     const inp = $("input", s);
+    inp.placeholder = "무엇을 하고 싶으세요?" + (HINT.length ? " (예: " + HINT.join(", ") + ")" : "");
     inp.value = q;
     inp.oninput = () => list(inp.value);
-    // 지금 상태로 시작점 고르기
+    // 지금 상태로 시작점 고르기 — 배지 물음이 없는 가이드는 상자를 세우지 않는다
     const p = el("div", "pick");
     p.innerHTML = '<div class="q">사이드바 시나리오 칸의 배지가 지금 무엇인가요?</div><div class="chips"></div><div class="ans"><p></p><button class="go">따라하기</button></div>';
     DATA.statePick.forEach((sp) => {
@@ -396,7 +404,7 @@ const DATA = /*__DATA__*/null;
       };
       $(".chips", p).appendChild(c);
     });
-    view.appendChild(p);
+    if (DATA.statePick.length) view.appendChild(p);
     const box = el("div");
     view.appendChild(box);
     function list(qq) {
@@ -515,7 +523,7 @@ const DATA = /*__DATA__*/null;
       $(".go", c).onclick = () => open(m.color.go);
       view.appendChild(c);
     }
-    demo(m.full, m.fullBoxes, "Capa LOB Summary");
+    demo(m.full, m.fullBoxes, DATA.page);
     location.hash = t.id;
   }
 
@@ -552,7 +560,8 @@ const DATA = /*__DATA__*/null;
         G.appendChild(cell);
       });
       view.appendChild(G);
-      demo(c.spots[0] && c.spots[0].full, c.spots[0] && c.spots[0].fullBoxes, "기준 정보");
+      const first = c.spots[0] || {};
+      demo(first.full, first.fullBoxes, first.page || DATA.page);
     }
     location.hash = c.id;
   }

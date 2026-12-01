@@ -118,7 +118,7 @@ g.pageTitle = ()=>{ const host=g.key('page_tabs_strip'); const sh=host && [...ho
   return [...document.querySelectorAll('[data-testid="stMain"] h1')].filter(h=>g.vis(h) && shown(h))[0] || null; };
 g.mainLink = (t)=> [...document.querySelectorAll('[data-testid="stMain"] a[data-testid="stPageLink-NavLink"]')].find(a=>g.vis(a)&&g.txt(a)===t) || null;
 g.mainAlert = (t)=> [...document.querySelectorAll('[data-testid="stMain"] [data-testid="stAlert"]')].filter(e=>g.vis(e)&&g.txt(e).includes(t))[0] || null;
-g.expander = (k)=>{ const e=g.key(k); if(!e) return null; return g.up(e, x=>TID(x)==='stExpander') || e.querySelector('[data-testid="stExpander"]') || e; };
+g.expander = (k)=>{ const e=g.key(k); if(!e) return null; if(TID(e)==='stExpander') return e; return e.querySelector('[data-testid="stExpander"]') || g.up(e, x=>TID(x)==='stExpander') || e; };
 g.keyButton = (k)=>{ const e=g.key(k); return e ? (e.tagName==='BUTTON' ? e : e.querySelector('button')) : null; };
 g.formOf = (label)=> g.up(g.fillWidget(label), e=>TID(e)==='stForm');
 g.sidebarScen = ()=> g.key('condition_field_scenario') || document.querySelector('[class*="st-key-condition_field_scenario"]');
