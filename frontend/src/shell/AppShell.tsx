@@ -10,6 +10,7 @@ import type { ScreenId } from '../router/links.gen.ts'
 import { cleanSearch, HOME_SCREEN, parseLocation, screenOf, type Route } from '../router/router.ts'
 import { alertsStore, useAlerts } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
+import { conditionClaimed } from '../state/conditionClaims.ts'
 import { createShellStore, useShell, type ShellStore, type TabKey } from '../state/shell.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { AlarmPanel, AlertToasts } from './AlertCenter.tsx'
@@ -216,8 +217,9 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             setPageBoxSlot={setPageBoxSlot}
             setPageConditionSlot={setPageConditionSlot}
             onCollapse={() => setSidebar(window.matchMedia(NARROW).matches ? 'auto' : 'closed')}
-            // 공정 칸 누름은 화면이 듣는다(공용 공정 판 — 산출 결과 · 기준 정보 · 공정 Capa 상세). 껍데기 팝업은 시나리오 · 조회기간.
-            onOpenCondition={(slug) => (slug === 'process' ? undefined : setCondition(slug))}
+            // 공정 칸 누름은 화면이 듣는다(공용 공정 판 — 산출 결과 · 기준 정보 · 공정 Capa 상세). 껍데기 팝업은 시나리오 · 조회기간
+            // — 보이는 화면이 그 칸을 맡았으면(생산 계획의 신규 리비전 저장) 열지 않는다.
+            onOpenCondition={(slug) => (slug === 'process' || conditionClaimed(slug) ? undefined : setCondition(slug))}
           />
           <div className="capa-shell-main">
             <HeaderBand

@@ -4,6 +4,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { appStore } from '../../state/app.ts'
+import { claimCondition } from '../../state/conditionClaims.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { saveRevision, SCREEN, type Period, type ScreenTexts, type WsSummary } from './api.ts'
 import { Modal } from './dialogs.tsx'
@@ -19,7 +20,12 @@ export function useScenarioFieldPress(onPress: () => void): void {
       if (target) onPress()
     }
     document.addEventListener('click', listener)
-    return () => document.removeEventListener('click', listener)
+    // 보이는 동안 시나리오 칸을 맡는다 — 껍데기 시나리오 팝업과 두 장이 겹쳐 열리지 않게.
+    const release = claimCondition('scenario')
+    return () => {
+      document.removeEventListener('click', listener)
+      release()
+    }
   }, [onPress])
 }
 

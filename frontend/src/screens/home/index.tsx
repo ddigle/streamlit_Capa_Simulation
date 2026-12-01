@@ -18,6 +18,7 @@ import { homeViewKey, summaryHref, useHomeView, type HomeData, type HomeView } f
 import { HomeBoard } from './HomeBoard.tsx'
 import { KeyProcessDialog, ProcessFilterDialog } from './HomeDialogs.tsx'
 import { HomeConditionFields, HomeViewCard } from './HomeSidebar.tsx'
+import { HomeSettingsBox } from '../home_settings/index.tsx'
 import './home.css'
 import {
   SCREEN,
@@ -223,6 +224,16 @@ export default function Home() {
       ) : null}
       <ProcessFilterDialog open={openDialog === 'process_filter'} source={source} view={view} />
       <KeyProcessDialog open={openDialog === 'key_process'} presets={presets} />
+      {/* 「HOME 설정」 상자 · 팝업(설정 갈래) — 상자는 바깥 틀 화면 조작 상자 칸(조회 조건 밑 · 카드 위)에 꽂힌다. */}
+      <HomeSettingsBox
+        source={source}
+        toggles={{
+          past: toggles.home_preference_include_past,
+          edp: toggles.home_preference_include_edp,
+          execution: toggles.home_show_execution,
+        }}
+        stopped={Boolean(error)}
+      />
     </div>
   )
 }

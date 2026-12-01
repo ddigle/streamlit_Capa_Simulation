@@ -4,6 +4,7 @@
 import { useEffect } from 'react'
 import { SidebarCard, SidebarPageCondition } from '../../shell/slots.tsx'
 import { homeStore, useHome } from '../../state/home.ts'
+import { CASES_TAB, openHomeSettings } from '../home_settings/state.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { applyDialogSelection, SCREEN, type ChipField, type LineClass, type PageField, type ViewCard } from './types.ts'
 
@@ -66,7 +67,9 @@ function Chips(props: { field: ChipField; onPress: (target: [string, string]) =>
                 // 리비전 프리셋으로 돌아간다.
                 if (!chip.painted) props.onPress(chip.target)
               } else if (chip.dashed) {
-                homeStore.getState().open('settings', 'cases')
+                // 미지정 칩 — 「HOME 설정」 팝업의 비교 · 주요 Case 탭을 그 Case 칸 강조로 연다(설정 갈래 이음매).
+                const caseNo = /case(\d+)$/.exec(chip.key)?.[1]
+                openHomeSettings(CASES_TAB, caseNo ? Number(caseNo) : undefined)
               }
             }}
           >
