@@ -33,6 +33,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -92,6 +93,17 @@ ERROR_CODE: Final = "PD-01"
 ERROR_TEXT: Final = "공정 Capa 상세를 준비하지 못했습니다"
 # 질의 값 꼴.
 _FLAGS: Final = frozenset({"1", "true", "on", "yes"})
+
+
+_ESCAPED = re.compile(r"\\([!-/:-@\[-`{-~])")
+
+
+def plain(text: str | None) -> str | None:
+    """마크다운 자리 글(`literal_markdown` · `quoted` 가 구두점을 막은 글) → 평문 자리 글.
+
+    새 화면은 서버 글을 글자 그대로(마크다운 해석 없이) 그리므로 막은 역슬래시를 걷는다 — 지문
+    덩이(`items`)는 지금 화면과 같은 마크다운 글 그대로 둔다."""
+    return None if text is None else _ESCAPED.sub(r"\1", text)
 
 
 class QueryError(ValueError):
@@ -572,6 +584,8 @@ def compute(
     try:
         done.thresholds = load_global_securement_threshold(database).thresholds
     except BOOTSTRAP_ERRORS as exc:
+        # 멈춘 회차에도 설비 시나리오 줄은 잠그지 않고 선다(2026-11-10 답 Q2-29).
+        _equipment(done)
         return _stop(done, bootstrap_error_message(exc), "threshold")
     active = source.active
     tables = active["tables"]
@@ -623,6 +637,7 @@ def compute(
     except BOOTSTRAP_ERRORS as exc:
         stop = calculation_stop_notice(exc, labels=done.labels)
         message = bootstrap_error_message(exc, labels=done.labels) if stop is None else stop.message
+        _equipment(done)
         return _stop(done, message, done.stage or "stopped")
     picker = build_process_picker_summary(
         rate,
@@ -1212,13 +1227,19 @@ def _step(step: Any, mark: str, label_of: Any) -> dict[str, Any]:
 
     label = step_button_label(mark, step, label_of)
     if step is None:
-        return {"label": label, "help": "이쪽으로 넘길 미달 공정이 없습니다", "disabled": True}
+        return {
+            "markdown": label,
+            "label": plain(label),
+            "help": "이쪽으로 넘길 미달 공정이 없습니다",
+            "disabled": True,
+        }
     rate = f" · 최저 {step.minimum_rate:.1%}" if step.minimum_rate is not None else ""
     from capa_simulation.components.literal_markdown import literal_markdown
 
     return {
-        "label": label,
-        "help": f"{literal_markdown(label_of(step.process))}{rate}",
+        "markdown": label,
+        "label": plain(label),
+        "help": plain(f"{literal_markdown(label_of(step.process))}{rate}"),
         "disabled": False,
         "process": step.process,
         "month": step.month,
@@ -1241,7 +1262,7 @@ def steps_block(done: Done) -> dict[str, Any] | None:
     following = _step(steps.following, "▶", label_of)
     return {
         # 지문은 두 단추 이름표(갈 곳) — 차례 표지는 `position`.
-        "items": [previous["label"], following["label"]],
+        "items": [previous["markdown"], following["markdown"]],
         "previous": previous,
         "following": following,
         "position": position,
@@ -1423,7 +1444,6 @@ def canvas(done: Done, mode: str) -> tuple[Any, dict[str, Any]]:
 
 def evidence_months(done: Done) -> dict[str, Any]:
     """달마다 근거 카드 · 다음 화면 · ◀▶ 달 글 — 달 칸 누름은 브라우저가 이 표에서 고른다."""
-    from capa_simulation.components.literal_markdown import literal_markdown
     from capa_simulation.components.process_capa_view import (
         evidence_cards,
         evidence_cards_html,
@@ -1451,7 +1471,7 @@ def evidence_months(done: Done) -> dict[str, Any]:
         previous = months[index - 1] if index > 0 else None
         following = months[index + 1] if index + 1 < len(months) else None
         out[str(month)] = {
-            "heading": f"산출 근거 · {month_label(month)} · {literal_markdown(view.process_label)}",
+            "heading": f"산출 근거 · {month_label(month)} · {view.process_label}",
             "previous": f"◀ {month_label(previous)}" if previous is not None else "◀ 첫 달",
             "next": f"{month_label(following)} ▶" if following is not None else "끝 달 ▶",
             "cards": [
@@ -1620,7 +1640,15 @@ def conditions_block(done: Done) -> dict[str, Any]:
         if status:
             items.append(status["text"])
         items.append(value)
-    label = done.labels.label(str(done.process)) if done.process is not None else "—"
+    if done.process is not None:
+        label = done.labels.label(str(done.process))
+    elif done.error is not None:
+        from capa_simulation.page_bootstrap import stopped_field_value
+
+        # 멈춘 회차의 잠긴 공정 칸 — 본문 회색 줄과 같은 글 또는 「계산 멈춤」.
+        label = stopped_field_value(done.error)
+    else:
+        label = "—"
     rows.append(
         {
             "slug": "process",
@@ -1904,7 +1932,7 @@ def effect_line(done: Done) -> dict[str, str] | None:
     elsewhere = "필요 단축 일정은 이 가정을 걸지 않습니다(늘 가정 전)."
     if not done.upeh_token or done.assumed_summary is None:
         text = effect_text(AssumptionEffect(percent=assumption.percent, applied=False))
-        return {"icon": "science", "text": text, "help": elsewhere}
+        return {"icon": "science", "text": plain(text) or "", "help": elsewhere}
     official_counts = assumed_counts = None
     dynamic = done.dynamic
     if dynamic is not None and dynamic.official_units is not None:
@@ -1928,7 +1956,7 @@ def effect_line(done: Done) -> dict[str, str] | None:
         f"{month_label(done.start)}–{month_label(done.end)}(RQ_REQB)입니다. "
         f"{UPEH_SCOPE_HELP} {elsewhere}"
     )
-    return {"icon": "science", "text": effect_text(effect), "help": basis}
+    return {"icon": "science", "text": plain(effect_text(effect)) or "", "help": basis}
 
 
 def bands_block(done: Done) -> dict[str, Any]:
@@ -1951,7 +1979,7 @@ def bands_block(done: Done) -> dict[str, Any]:
         band = origin_band_text(entry.origin, month_text=month_label(month) if month else "-")
         if done.equipment_here is not None:
             band = f"{band} · 설비는 {literal_markdown(done.equipment_here)} 기준"
-        out["origin"] = {"icon": "call_received", "text": band}
+        out["origin"] = {"icon": "call_received", "text": plain(band)}
     if entry.shortening_origin is not None:
         band = shortening_band_text(entry.shortening_origin)
         tail = equipment_band_tail(entry.shortening_origin.equipment, done.equipment_here)
@@ -1959,7 +1987,7 @@ def bands_block(done: Done) -> dict[str, Any]:
             band = f"{band} · {tail}"
         out["card"] = {
             "icon": "call_received",
-            "text": band,
+            "text": plain(band),
             "help": SHORTENING_BAND_HELP,
             "back": {"label": "필요 단축 일정", "help": BACK_TO_SHORTENING_HELP},
         }
@@ -1983,9 +2011,7 @@ def blocks(done: Done, *, mode: str) -> dict[str, Any]:
     from capa_simulation.design import tokens
 
     out: dict[str, Any] = {f"{VIEW}/title": {"items": [TITLE]}}
-    out[f"{VIEW}/conditions"] = conditions_block(done) if done.thresholds is not None else None
-    if out[f"{VIEW}/conditions"] is None:
-        del out[f"{VIEW}/conditions"]
+    out[f"{VIEW}/conditions"] = conditions_block(done)
     out[f"{VIEW}/alerts"] = {"items": alerts_block(done)}
     if done.error is not None:
         out[f"{VIEW}/error"] = _error_block(done)
@@ -2076,7 +2102,10 @@ def blocks(done: Done, *, mode: str) -> dict[str, Any]:
     }
     if done.dynamic is not None:
         out[f"{VIEW}/closing"] = {
-            "marks": [{"icon": "event_busy", "text": m, "help": h} for m, h in done.closing_marks],
+            "marks": [
+                {"icon": "event_busy", "text": plain(m), "help": plain(h)}
+                for m, h in done.closing_marks
+            ],
             "link": (
                 {"label": CLOSING_LINK_LABEL, "help": done.shortening_link_help}
                 if shortening_link_needed(

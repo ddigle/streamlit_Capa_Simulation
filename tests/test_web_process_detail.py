@@ -130,6 +130,9 @@ def test_the_view_serves_the_screen_blocks_without_a_schedule(host: Any) -> None
     codes = [note["code"] for note in blocks["alerts"]["items"]]
     assert codes[0] == "PD-01" and codes[-1] == "PD-04"
     assert "closing" not in blocks
+    # 설비 일정이 서지 않으면 제약 시뮬레이션 링크는 자리를 지킨 채 꺼지고 풍선이 까닭(D11).
+    link = blocks["links"]["constraint"]
+    assert link["disabled"] is True and link["help"].startswith("설비 일정이 서야 엽니다 — ")
     for name in ("canvas.labels", "canvas.months"):
         chart = blocks[name]["chart"]
         assert chart["schema"] == "capa-figure/1" and chart["theme"] == "light"
@@ -236,8 +239,11 @@ def test_an_upeh_assumption_adds_the_badge_reset_and_effect_line(host: Any) -> N
     card = _blocks(host)["card.condition"]
     if not card["upeh"].get("options"):
         pytest.skip("시드 조회기간에 이번 달 이후의 달이 없다 — 가정을 걸 구간이 없음")
+    before = _blocks(host)["kpis"]
     blocks = _blocks(host, "?upeh=110")
     assert ":orange-badge[UPEH 가정 110%" in blocks["header"]["items"][0]
+    # 가정 프레임이 공식 확보율 칸에 새지 않는다 — 다시 100% 로 열면 KPI 가 처음 그대로.
+    assert _blocks(host, "?upeh=100")["kpis"] == before
     assert "100% 로" in blocks["card.condition"]["items"]
     assert blocks["effect"]["icon"] == "science"
     # 범위 밖은 지금 칸처럼 가까운 끝으로.
