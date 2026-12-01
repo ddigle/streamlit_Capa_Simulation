@@ -1,5 +1,5 @@
 // 편집 표 바닥 — 찾기(보이는 글에서 대소문자 무시 부분 일치). 칸 번호는 보기 좌표 r × cols + c. 지금 범용 그리드 eg_toolbar.js
-// `<eg-search>` 를 옮김.
+// `<eg-search>` 와 쌍둥이(공용 사례 파일로 맞댄다).
 
 export function searchNeedle(query: unknown): string {
   return String(query === null || query === undefined ? '' : query).trim().toLowerCase()

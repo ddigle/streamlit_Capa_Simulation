@@ -215,6 +215,17 @@ export function EditGrid(props: EditGridProps) {
     idle()
   }, [idle])
 
+  // 입력 칸에 줄바꿈이 들지 않게 한다 — 조합을 Enter 로 끝낸 플랫폼이 줄바꿈 입력을 따로 보내도 다음 칸 편집이 열리지 않는다.
+  useEffect(() => {
+    const node = input.current
+    if (!node) return
+    const refuseLineBreak = (event: InputEvent) => {
+      if (event.inputType === 'insertLineBreak' || event.inputType === 'insertParagraph') event.preventDefault()
+    }
+    node.addEventListener('beforeinput', refuseLineBreak)
+    return () => node.removeEventListener('beforeinput', refuseLineBreak)
+  }, [])
+
   const focusInput = useCallback(() => {
     input.current?.focus({ preventScroll: true })
   }, [])
@@ -721,7 +732,7 @@ export function EditGrid(props: EditGridProps) {
   }, [selR0, selR1, selC0, selC1, store, texts, storeVersion])
 
   const counts = status?.counts ?? store.counts()
-  const sendWord = status ? { idle: '', sending: '보내는 중', retrying: '서버에 닿지 않아 다시 보내는 중' }[status.state] : ''
+  const sendWord = status ? { idle: '', sending: '보내는 중', retrying: '서버에 닿지 않아 다시 보내는 중', refused: '서버가 받지 않음' }[status.state] : ''
   const activeBad = anchor.c >= store.keyCount ? store.badOf(anchor.r, anchor.c - store.keyCount) : null
 
   return (

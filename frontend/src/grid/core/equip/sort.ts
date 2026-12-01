@@ -1,5 +1,5 @@
-// 설비 마스터 표 규칙 — 머리 정렬(빈 값은 늘 아래 · 글 칸은 설비명 자연 차례 · 투자Capa 는 수 차례). 지금 grid.js `<grid-sort>` 를
-// 옮김. 자연 차례는 파이썬 space_layout_edit.natural_name_key 쌍둥이다.
+// 설비 마스터 표 규칙 — 머리 정렬(빈 값은 늘 아래 · 글 칸은 설비명 자연 차례 · 투자Capa 는 수 차례). 지금 grid.js `<grid-sort>` 와
+// 쌍둥이(공용 사례 파일로 맞댄다). 자연 차례는 파이썬 space_layout_edit.natural_name_key 쌍둥이다.
 
 export type SortDir = 'asc' | 'desc'
 

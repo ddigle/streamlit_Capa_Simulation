@@ -33,7 +33,7 @@ export interface Transport {
   send(body: OpsBody): Promise<OpsReply>
 }
 
-export type SendState = 'idle' | 'sending' | 'retrying'
+export type SendState = 'idle' | 'sending' | 'retrying' | 'refused'
 
 export interface SenderStatus {
   state: SendState
@@ -114,8 +114,15 @@ export class OpSender {
     let reply: OpsReply
     try {
       reply = await this.transport.send({ mount: this.mount, known_rev: this.status.rev, ops })
-    } catch {
+    } catch (error) {
       this.inFlight = false
+      // 서버가 거절한 요청(4xx — 번호를 잃음 · 너무 큼 · 꼴 틀림)은 다시 보내도 같다 — 멈추고 글을 보인다. 다음 고침이 다시 보낸다.
+      const status = typeof error === 'object' && error !== null && 'status' in error ? Number((error as { status: unknown }).status) : 0
+      if (status >= 400 && status < 500) {
+        const message = error instanceof Error ? error.message : String(status)
+        this.set({ state: 'refused', toast: message })
+        return
+      }
       this.set({ state: 'retrying' })
       if (this.timer === null) {
         this.timer = setTimeout(() => {

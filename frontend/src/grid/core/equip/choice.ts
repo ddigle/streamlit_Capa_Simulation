@@ -1,4 +1,4 @@
-// 설비 마스터 표 규칙 — 고르는 칸의 선택지(층 칸은 그 줄의 동으로 좁힘 · 지금 값은 늘 남김). 지금 grid.js `<grid-choice>` 를 옮김.
+// 설비 마스터 표 규칙 — 고르는 칸의 선택지(층 칸은 그 줄의 동으로 좁힘 · 지금 값은 늘 남김). 지금 grid.js `<grid-choice>` 와 쌍둥이(공용 사례 파일로 맞댄다).
 
 export interface ChoiceColumn {
   name?: string

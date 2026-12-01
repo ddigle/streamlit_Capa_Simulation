@@ -237,6 +237,48 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             },
         )
 
+        # 조합 흉내 셋 — Windows 입력기 차례(조합 중 Enter keydown 229 → 확정 compositionend →
+        # 뒤따른 Enter)를 CDP 로 흉내: 한 번만 확정 · 한 칸만 옮김 ·
+        # 줄바꿈이 다음 칸 편집을 열지 않음
+        rev_before = page.evaluate("() => window.capaGridDemo.sender.snapshot().rev")
+        cell(7, vc0).click()
+        for text in ["ㅎ", "하", "한"]:
+            cdp.send(
+                "Input.imeSetComposition",
+                {"text": text, "selectionStart": len(text), "selectionEnd": len(text)},
+            )
+        cdp.send(
+            "Input.dispatchKeyEvent",
+            {
+                "type": "rawKeyDown",
+                "key": "Process",
+                "code": "Enter",
+                "windowsVirtualKeyCode": 229,
+                "nativeVirtualKeyCode": 229,
+            },
+        )
+        cdp.send("Input.insertText", {"text": "한"})
+        page.keyboard.press("Enter")
+        idle()
+        page.wait_for_timeout(150)
+        box = page.locator("textarea.cg-input")
+        state = drafted()
+        active = box.get_attribute("aria-activedescendant") or ""
+        check(
+            "ime_enter_while_composing",
+            state.get((7, 0)) == ("bad", "한", "num")
+            and active.endswith(f"-r8-c{vc0}")
+            and "is-editing" not in (box.get_attribute("class") or "")
+            and box.input_value() == " "
+            and page.evaluate("() => window.capaGridDemo.sender.snapshot().rev") == rev_before + 1,
+            {
+                "server": state.get((7, 0)),
+                "active": active[-12:],
+                "editorClass": box.get_attribute("class"),
+                "editorValue": box.input_value(),
+            },
+        )
+
         # 조합 흉내 둘 — 편집 중 숫자 뒤에 한글을 이어 붙여도 첫 자모가 남는다
         cell(5, vc0).click()
         page.keyboard.type("7")
@@ -258,7 +300,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         page.get_by_role("button", name="변경사항 적용").click()
         page.wait_for_timeout(300)
         refused = page.locator(".cg-demo-message").inner_text()
-        for r in (3, 5):
+        for r in (3, 5, 7):
             cell(r, vc0).click()
             page.keyboard.press("Delete")
         idle()

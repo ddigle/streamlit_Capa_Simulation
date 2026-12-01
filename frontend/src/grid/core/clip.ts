@@ -1,5 +1,5 @@
-// 편집 표 바닥 — 엑셀 호환 TSV 쓰기 · 읽기와 기준 칸 붙여넣기. 지금 범용 그리드 eg_select.js `<eg-clip>` 를 옮기고, 설비 마스터
-// grid.js `<grid-paste>` 의 같은 읽기를 옵션 하나로 합쳤다(두 사례 묶음을 다 통과 — 바닥에서 하나).
+// 편집 표 바닥 — 엑셀 호환 TSV 쓰기 · 읽기와 기준 칸 붙여넣기. 지금 범용 그리드 eg_select.js `<eg-clip>` · 설비 마스터 grid.js `<grid-paste>` 와
+// 쌍둥이 — 두 읽기는 CR 처리 옵션 하나로 바닥에서 하나다(두 사례 묶음을 다 통과).
 
 export type Matrix = string[][]
 

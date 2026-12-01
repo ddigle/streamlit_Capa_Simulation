@@ -41,7 +41,7 @@ interface Fixture {
 // 사례 파일은 frontend/ 밖(tests/fixtures)이라 Vite 의 파일 문(server.fs)을 지나지 않게 node 의 fs 로 읽는다(시험에서만). happy-dom 의
 // URL 은 node fs 가 받지 않아 이 파일 경로(import.meta.filename)에서 저장소 뿌리를 센다.
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
-const here = (import.meta as { filename?: string }).filename ?? ''
+const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
 const repoRoot = here.slice(0, here.lastIndexOf('/frontend/src/grid/core/'))
 const FIXTURE = JSON.parse(fs.readFileSync(`${repoRoot}/tests/fixtures/edit_grid_cases.json`, 'utf8')) as Fixture
 

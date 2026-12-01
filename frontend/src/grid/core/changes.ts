@@ -1,4 +1,4 @@
-// 편집 표 바닥 — 「적용 전 변경」 줄. 지금 범용 그리드 eg_pure.js `<eg-changes>` 를 옮김.
+// 편집 표 바닥 — 「적용 전 변경」 줄. 지금 범용 그리드 eg_pure.js `<eg-changes>` 와 쌍둥이(공용 사례 파일로 맞댄다).
 import type { CellValue } from './format.ts'
 
 /** 초안 칸 값의 「못 읽은 글」 표지(파이썬 · 지금 JS 와 같은 글). */

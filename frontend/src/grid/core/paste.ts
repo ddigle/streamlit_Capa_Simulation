@@ -1,4 +1,4 @@
-// 편집 표 바닥 — 붙여넣기 판(값 하나 → 고른 범위, 정수 배면 되풀이, 아니면 기준 칸부터). 지금 범용 그리드 eg_fill.js `<eg-paste>` 를 옮김.
+// 편집 표 바닥 — 붙여넣기 판(값 하나 → 고른 범위, 정수 배면 되풀이, 아니면 기준 칸부터). 지금 범용 그리드 eg_fill.js `<eg-paste>` 와 쌍둥이(공용 사례 파일로 맞댄다).
 import { pasteAtAnchor } from './clip.ts'
 import type { Rect } from './rect.ts'
 

@@ -46,9 +46,24 @@ class FakeServer implements Transport {
   }
 }
 
-function setup(options: { rows?: number; readOnly?: boolean } = {}) {
+class HeldServer extends FakeServer {
+  private gates: (() => void)[] = []
+
+  override async send(body: OpsBody): Promise<OpsReply> {
+    const reply = await super.send(body)
+    await new Promise<void>((resolve) => this.gates.push(resolve))
+    // 서버가 다듬은 값으로 덧칠 — 첫 칸(0, 0)을 5 로.
+    return { ...reply, patch: [{ r: 0, c: 0, v: 5, dirty: true, bad: null }] }
+  }
+
+  release(): void {
+    this.gates.shift()?.()
+  }
+}
+
+function setup(options: { rows?: number; readOnly?: boolean; server?: FakeServer } = {}) {
   const store = new GridStore(shell(options.rows ?? 20))
-  const server = new FakeServer()
+  const server = options.server ?? new FakeServer()
   const sender = new OpSender(store, server, { rev: 0, gen: 'g1', counts: { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0 } })
   const view = render(<EditGrid store={store} sender={sender} readOnly={options.readOnly ?? false} label="데모 표" height={300} />)
   const input = view.container.querySelector('textarea') as HTMLTextAreaElement
@@ -233,5 +248,31 @@ describe('편집 표 부품 — 키보드로 표 빠져나가기 · 잠긴 칸 �
     await settle()
     expect(input.value).toBe(' ')
     expect(server.ops()).toEqual([])
+  })
+})
+
+describe('편집 표 부품 — 조합 중 서버 답', () => {
+  it('조합 중에 앞 칸의 서버 답이 와도 편집기 글 · 조합이 깨지지 않는다', async () => {
+    const server = new HeldServer()
+    const { input, store } = setup({ server })
+    fireEvent.input(input, { target: { value: '5.0' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    expect(server.bodies).toHaveLength(1)
+    fireEvent.compositionStart(input, { data: '' })
+    fireEvent.input(input, { target: { value: '한' }, isComposing: true })
+    server.release()
+    await settle()
+    expect(store.value(0, 0)).toBe(5)
+    expect(input.value).toBe('한')
+    expect(input.className).toContain('is-editing')
+    fireEvent.input(input, { target: { value: '한글' }, isComposing: true })
+    fireEvent.compositionEnd(input, { data: '한글' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    server.release()
+    await settle()
+    expect(server.ops().map((op) => op.values)).toEqual([[['5.0']], [['한글']]])
+    expect(active(input)).toEqual([2, 2])
   })
 })

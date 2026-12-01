@@ -1,4 +1,4 @@
-// 시나리오 목록 표 규칙 — 줄 옮기기(파이썬 services/scenario_list_edits.move_before 쌍둥이). 지금 list.js `<list-move>` 를 옮김.
+// 시나리오 목록 표 규칙 — 줄 옮기기(파이썬 services/scenario_list_edits.move_before 쌍둥이). 지금 list.js `<list-move>` 와 쌍둥이(공용 사례 파일로 맞댄다).
 
 export function moveBefore(order: readonly string[], id: string, before: string | null | undefined): string[] {
   if (!order.includes(id)) return order.slice()

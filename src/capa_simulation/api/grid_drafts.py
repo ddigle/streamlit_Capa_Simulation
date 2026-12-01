@@ -529,7 +529,7 @@ async def ops_route(request: Request) -> JSONResponse:
         item = _found(request)
         body = await _body(request)
         ops = body.get("ops")
-        if not isinstance(ops, list):
+        if not isinstance(ops, list) or not all(isinstance(op, dict) for op in ops):
             raise GridDraftError(422, "bad_ops", "op 목록이 없습니다.")
         data = await run_in_threadpool(
             apply_ops, item, body.get("mount"), ops, body.get("known_rev")

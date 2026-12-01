@@ -1,5 +1,5 @@
 // 편집 표 바닥 — 값 다듬기(파이썬 services/edit_grid.coerce 쌍둥이)와 표시 형식(format_value). 지금 범용 그리드 eg_pure.js
-// `<eg-format>` 를 옮김. 글 · 고르기 형식은 KINDS 에 단 갈래(kinds.ts)가 맡는다. 결정 4 「그리기만」 의 예외 자리다 — 칸을 고친
+// `<eg-format>` 와 쌍둥이(공용 사례 파일로 맞댄다). 글 · 고르기 형식은 KINDS 에 단 갈래(kinds.ts)가 맡는다. 결정 4 「그리기만」 의 예외 자리다 — 칸을 고친
 // 순간 서버를 기다리지 않고 칠하려고 쌍둥이를 둔다. 서버 답이 오면 서버 값으로 덧칠한다.
 
 export type CellValue = number | string | null

@@ -1,5 +1,5 @@
 // 한글 조합 키 거름 — 조합 중 keydown 은 칸 동작으로 쓰지 않는다(isComposing 또는 keyCode 229). 지금 시나리오 목록 list.js
-// `<list-ime>` 를 옮김. 표 · 고르기 판 · 찾기 칸 · 채팅 칸이 이 도우미 하나를 쓴다(frontend 설계 12-2).
+// `<list-ime>` 와 쌍둥이(공용 사례 파일로 맞댄다). 표 · 고르기 판 · 찾기 칸 · 채팅 칸이 이 도우미 하나를 쓴다(frontend 설계 12-2).
 
 export interface KeyLike {
   isComposing?: boolean
@@ -19,7 +19,7 @@ export function remembersEnter(event: KeyLike): boolean {
 
 /**
  * 칸 위 타자로 편집 열기(지금 목록 표의 꼴) — 일반 글자는 그 글자로, 자모 · Process 키는 글자를 넣지 않고 값을 전체 고른 채 연다.
- * React 편집 표 바닥은 늘 초점을 쥔 숨은 입력 칸으로 조합을 처음부터 받으므로 이 길을 타지 않는다(옮겨 둔 것은 사례 계약 몫).
+ * React 편집 표 바닥은 늘 초점을 쥔 숨은 입력 칸으로 조합을 처음부터 받으므로 이 길을 타지 않는다(사례 계약 몫으로 둔다).
  */
 export function typedStart(key: unknown, ctrl: boolean, meta: boolean, alt: boolean): { select: true } | { text: string } | null {
   if (ctrl || meta || alt) return null

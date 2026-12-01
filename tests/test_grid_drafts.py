@@ -298,6 +298,14 @@ def test_unknown_numbers_tables_and_bodies_are_refused(app: Any) -> None:
         tab="refuse",
     )
     assert status == 422 and body["error"] == "bad_ops"
+    status, body = _call(
+        app,
+        "POST",
+        f"/grid-drafts/{opened['draft_id']}/ops",
+        {"mount": "m", "ops": ["x"]},
+        tab="refuse",
+    )
+    assert status == 422 and body["error"] == "bad_ops", "객체가 아닌 op 는 500 이 아니라 거절이다"
     status, _body = _call(
         app, "POST", f"/grid-drafts/{opened['draft_id']}/ops", {"ops": []}, tab="refuse"
     )

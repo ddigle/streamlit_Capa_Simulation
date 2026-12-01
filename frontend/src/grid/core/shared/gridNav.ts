@@ -1,4 +1,4 @@
-// 설비 마스터 · 시나리오 목록 공용 — 옆 · 위아래 칸 찾기(잠긴 칸 · 지운 줄 건너뜀). 지금 grid_shared_assets/nav.js `<grid-nav>` 를 옮김.
+// 설비 마스터 · 시나리오 목록 공용 — 옆 · 위아래 칸 찾기(잠긴 칸 · 지운 줄 건너뜀). 지금 grid_shared_assets/nav.js `<grid-nav>` 와 쌍둥이(공용 사례 파일로 맞댄다).
 
 export interface RowCol {
   row: number
