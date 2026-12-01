@@ -849,8 +849,8 @@
   - 결과 자리: 합성 예시판 `static/guides/howto/<가이드>.html`(추적, 공개 저장소 — 그림 밖 글에 실 담당 조직 · 문의처
     · 이메일이 없음을 `tests/test_page_guide.py` 가 본다)과 사내판 `static/guides/local/<가이드>.html`(git 무시, 사내가
     저장소 밖 결과를 손으로 복사). 둘 다 Streamlit 정적 서빙으로 `app/static/…` 에 서고 1.63 은 `.html` 을
-    `text/html` 로 내보낸다. 원고 판(`version`)을 올리면 예시판과 `example/` 을 같은 변경에서 다시 만든다. 틀만 고쳐도
-    예시판을 다시 조립한다(`--example --assemble-only`, 작업 폴더가 없으면 촬영부터) — 데이터 자리 밖이 틀과 같은지와 창이
+    `text/html` 로 내보낸다. 원고 · 계획 · 틀을 고치면 예시판을(판(`version`)을 올리면 `example/` 도) 같은 변경에서
+    다시 조립한다(`--example --assemble-only`, 작업 폴더가 없으면 촬영부터) — 데이터 자리 밖이 틀과 같은지와 창이
     앱 테마 값(`capa-theme` 의 `"Dark"`·`"Light"`)을 대소문자 없이 따르는지를 `tests/test_page_guide_theme.py` 가 본다.
   - 생성기 `scripts/build_page_guide.py` 가 앱 사본을 띄워 찍고(`page_guide_capture.py` + 페이지 도우미
     `page_guide_helpers.js`, Playwright 는 저장소 밖) 조립한다(`page_guide_core.py` — 자르기 · 상자 % · 덮어쓰기 ·

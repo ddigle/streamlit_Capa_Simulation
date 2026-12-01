@@ -507,6 +507,7 @@ def assemble_to_dist(inputs: Inputs, args: argparse.Namespace) -> core.AssemblyR
         shots,
         home_state=skeleton.state_ids()[0],
         pages={str(state["id"]): str(state["page"]) for state in skeleton.plan["states"]},
+        plan=skeleton.plan,
     )
     template = (core.HOWTO_DIR / "template.html").read_text(encoding="utf-8")
     html = core.render_html(template, data)

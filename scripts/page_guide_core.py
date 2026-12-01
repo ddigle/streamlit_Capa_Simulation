@@ -1057,17 +1057,26 @@ class Assembler:
         return out
 
 
+def source_print(content: Mapping[str, Any], plan: Mapping[str, Any]) -> dict[str, str]:
+    """조립에 쓴 원고 · 계획의 지문(정렬한 JSON — 공백 · 키 차례와 무관). 예시판 데이터 `source`
+    에 실려, 판(version)을 그대로 둔 채 원고 · 계획만 고치고 다시 조립하지 않은 예시판을 시험이
+    잡는다."""
+    return {"content": _fingerprint(content), "plan": _fingerprint(plan)}
+
+
 def assemble(
     content: Mapping[str, Any],
     shots: ShotSet,
     *,
     home_state: str = "01_home_main",
     pages: Mapping[str, str] | None = None,
+    plan: Mapping[str, Any] | None = None,
 ) -> tuple[dict[str, Any], AssemblyReport]:
     """틀에 넣을 데이터(그림은 data URI 로 `images` 에)와 조립 보고.
 
     `home_state` 는 앱 창 예시의 첫 그림(계획의 뿌리 상태), `pages` 는 상태 → 화면 이름 — 개념
-    카드 그림의 앱 창 예시 제목이 그 상태의 화면을 따른다(없으면 틀이 가이드 화면 이름을 쓴다)."""
+    카드 그림의 앱 창 예시 제목이 그 상태의 화면을 따른다(없으면 틀이 가이드 화면 이름을 쓴다).
+    `plan` 을 주면 원고 · 계획 지문(`source_print`)을 데이터 `source` 에 싣는다."""
     assembler = Assembler(shots)
     tasks = [assembler.task(task) for task in content["tasks"]]
     concepts = [assembler.concept(concept) for concept in content["concepts"]]
@@ -1089,6 +1098,8 @@ def assemble(
         "homeShot": assembler.full(home_state) if shots.ok(home_state) else None,
         "images": assembler.images,
     }
+    if plan is not None:
+        data["source"] = source_print(content, plan)
     assembler.report.images = len(assembler.images)
     return data, assembler.report
 
@@ -1795,7 +1806,7 @@ def assembly_stamp(
     """조립 도장 — `shots.json` 바이트 · 덮어쓴 원고 · 계획의 지문. 조립한 뒤 이것들이 바뀌었으면
     `--accept` 가 거절한다(검수한 것이 조립한 것이 아니다)."""
     shots_digest = hashlib.sha256((work / SHOTS_FILE).read_bytes()).hexdigest()[:12]
-    return {"shots": shots_digest, "content": _fingerprint(content), "plan": _fingerprint(plan)}
+    return {"shots": shots_digest, **source_print(content, plan)}
 
 
 def save_assembly_stamp(work: Path, stamp: Mapping[str, str]) -> None:

@@ -24,6 +24,7 @@ import ast
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -49,6 +50,10 @@ TEMPLATE = HOWTO / "template.html"
 SKELETONS = tuple(
     sorted(path.name for path in HOWTO.iterdir() if (path / "content.json").is_file())
 )
+
+sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+
+import page_guide_core as core  # noqa: E402
 
 
 def _board(static_dir: Path, folder: str, name: str = "lob") -> Path:
@@ -283,15 +288,20 @@ def _identity_hits(text: str) -> list[str]:
 @pytest.mark.parametrize("guide", SKELETONS)
 def test_the_committed_example_board_is_one_synthetic_self_contained_file(guide: str) -> None:
     """예시판(`static/guides/howto/<가이드>.html`)은 공개 저장소에 실린다 — 한 파일로 서고(외부
-    참조 0), 그림 밖 글에 실 담당 조직 · 문의처 · 이메일이 없고, 지금 원고 판으로 만든 것이다."""
+    참조 0), 그림 밖 글에 실 담당 조직 · 문의처 · 이메일이 없고, 지금 원고 · 계획으로 조립한 것이다
+    — 판(version)만 맞대면 판을 그대로 둔 채 원고를 고치고 다시 조립하지 않은 옛 예시판이 지난다."""
     path = PROJECT_ROOT / "static" / "guides" / "howto" / f"{guide}.html"
     html = path.read_text(encoding="utf-8")
     data = _board_data(html)
     content = json.loads((HOWTO / guide / "content.json").read_text(encoding="utf-8"))
+    plan = json.loads((HOWTO / guide / "plan.json").read_text(encoding="utf-8"))
 
     assert "\r" not in html
     assert path.stat().st_size < 6 * 1024 * 1024
     assert data["version"] == content["version"]
+    assert data.get("source") == core.source_print(content, plan), (
+        "원고 · 계획이 예시판을 조립한 뒤 바뀌었습니다 — --assemble-only 로 다시 조립합니다"
+    )
     assert data["shotLabel"] == "예시 화면 · 합성 샘플"
     images = data["images"]
     assert isinstance(images, dict) and len(images) >= (40 if guide == "lob" else 1)

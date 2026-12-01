@@ -264,6 +264,24 @@ def test_the_app_window_example_follows_the_plan_root_and_the_spot_page(tmp_path
     assert plain["homeShot"] is None and "page" not in plain["concepts"][0]["spots"][0]
 
 
+def test_the_board_data_carries_the_script_and_plan_it_was_assembled_from(tmp_path: Path) -> None:
+    """계획을 넘기면 데이터 `source` 에 원고 · 계획 지문이 실린다 — 판이 같아도 글 하나가 바뀌면
+    지문이 달라지고 키 차례는 지문을 바꾸지 않는다(예시판 시험이 이것으로 다시 조립을 본다)."""
+    shots = _one_step_shots(tmp_path, {"a": [20, 100, 120, 30]})
+    content = json.loads(json.dumps(SKELETON.content))
+    plan = SKELETON.plan
+
+    data, _report = core.assemble(content, shots, plan=plan)
+    reordered = json.loads(json.dumps(dict(reversed(list(content.items())))))
+    content["tasks"][1]["steps"][0]["do"] += " 더한 글"
+
+    assert data["source"] == core.source_print(SKELETON.content, plan)
+    assert core.source_print(reordered, plan) == data["source"]
+    assert core.source_print(content, plan)["content"] != data["source"]["content"]
+    assert core.source_print(content, plan)["plan"] == data["source"]["plan"]
+    assert "source" not in core.assemble(SKELETON.content, shots)[0]
+
+
 def test_frame_false_targets_get_a_box_but_do_not_widen_the_cut(tmp_path: Path) -> None:
     shots = _one_step_shots(tmp_path, {"cell": [600, 400, 80, 30], "area": [0, 0, 1440, 900]})
     assembler = core.Assembler(shots)
