@@ -1,0 +1,1219 @@
+# Purpose: 가용설비 현황 화면 값 묶음(알림·주차 추이·입력 비가동·Cut-off)과 공용 설정 저장 창구.
+
+"""가용설비 현황 화면 값 묶음 — 설비 DB 를 세션 없이 열어 지금 화면과 같은 값을 짓는다(결정 4).
+
+- **세션**: 설비 시나리오는 새 세션 기본값(최신 공식 발행 → 공식으로 볼 시나리오 최신)이다 —
+  Space 창구와 같은 입구(`space_editor.open_session`). 고른 설비 시나리오 쌍을 브라우저가 들고 싣는
+  일은 사이드바 「설비 시나리오」 줄 웨이브 몫이다(가정 — screens-equip 9-6).
+- **덩이**(지문 등록표 id): 탭마다 알림(`<화면>[@탭]/alerts` — 지금 화면이 그 탭을 그린 회차에 내는
+  상태 알림 차례 그대로), Summary › Main 의 주차 추이(제목 · 값 줄 · 자료 · 그림), Preference 의
+  입력 비가동 표 · 버전 줄 · 저장 이력. 알림 글은 지금 함수의 글을 그대로 쓰고
+  (`alerts.state_note`), 표 · 버전 줄도 지금 화면 함수(`manual_editor_frame` · `_history_frame` ·
+  `profile_version_caption`)로 짓는다 — 화면 파일(`app_pages/`)은 부르지 않는다.
+- **주차 그림**은 지금 Altair 막대(쌓기 · 가용 / 비가동)를 Plotly 막대로 다시 짓는다(설계 D3 「그림
+  엔진 하나」 권장 — 가정). 자료(`weekly.table`)는 지금 Altair 자료와 같은 긴 꼴이라 지문으로
+  견준다.
+- **쓰기 둘**(공용 설정 — 리비전 없음): Cut-off(`PUT /equipment/cutoff` — 지문 대조 ·
+  `save_process_cutoff`)와 입력 비가동(`PUT /equipment/manual-downtime` — 버전 대조 ·
+  `save_manual_downtime`). 저장소 감사 표지가 등급 벽을 세우고, 창구는 그 앞에서 같은 등급을 한 번
+  보고 거절 글을 낸다. 저장 뒤 캐시를 비운다(지금 화면과 같은 `clear_*`).
+- **입력 비가동 초안은 서버 편집본**이다(결정 7) — 편집 표 바닥(`grid_drafts.BOOK`)에 양식(공정 ×
+  달)을 얹어 번호를 주고, 칸 고침 · 되돌리기 · 버리기는 바닥 창구(`/grid-drafts/{id}/…`) 그대로다.
+  남이 저장해 버전이 바뀌면 다음에 열 때 옛 초안을 버리고 버린 칸 수를 알린다(`_settle_draft` 와
+  같은 규칙 — 회차 대신 열 때 판정).
+
+처리기는 동기 함수를 스레드 풀 일꾼 하나에서 처음부터 끝까지 돌린다(`app.py` 머리말). 무거운 모듈은
+Space 창구와 **같은 잠금**(`space_editor._IMPORT_LOCK`) 안에서 한 번 들인다 — 갓 띄운 서버의 첫
+요청들이 서로 다른 처리기에서 같은 모듈을 동시에 처음 들여 넘어지는 일을 막는다.
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+import time
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from typing import TYPE_CHECKING, Any, Final
+
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+if TYPE_CHECKING:
+    import pandas as pd
+
+    from capa_simulation.api.calc_entry import CalcSource
+    from capa_simulation.components.process_labels import ProcessLabels
+    from capa_simulation.equipment_scenario_activation import EquipmentSession
+
+VIEW: Final = "available_equipment_status"
+TITLE: Final = "가용설비 현황"
+VIEW_PATH: Final = "/views/available-equipment"
+CUTOFF_PATH: Final = "/equipment/cutoff"
+MANUAL_PATH: Final = "/equipment/manual-downtime"
+MANUAL_DRAFT_PATH: Final = "/equipment/manual-downtime/draft"
+# 탭 덩이 머리(등록표 `<화면>@<탭>/…` — 탭 이름은 아이콘을 뗀 글).
+SUMMARY: Final = f"{VIEW}@Summary"
+PREFERENCE: Final = f"{VIEW}@Preference"
+# 편집 표 바닥에 얹는 입력 비가동 표 이름(op 의 `table`).
+MANUAL_TABLE: Final = "MANUAL_DOWNTIME"
+MANUAL_ID_COLUMN: Final = "_process"
+BODY_LIMIT: Final = 1_000_000
+
+_LAZY_MODULES: Final = (
+    "pandas",
+    "capa_simulation.alerts",
+    "capa_simulation.api.calc_entry",
+    "capa_simulation.api.figures",
+    "capa_simulation.api.space_editor",
+    "capa_simulation.api.static_capa_view",
+    "capa_simulation.auth.grades",
+    "capa_simulation.components.state_alerts",
+    "capa_simulation.components.manual_downtime_tab",
+    "capa_simulation.components.profile_caption",
+    "capa_simulation.components.process_labels",
+    "capa_simulation.components.equipment_scenario_status",
+    "capa_simulation.components.equipment_scenario_management",
+    "capa_simulation.components.equipment_data_workspace",
+    "capa_simulation.components.scenario_management_tabs",
+    "capa_simulation.equipment_scenario_activation",
+    "capa_simulation.navigation",
+    "capa_simulation.persistence.equipment_cache",
+    "capa_simulation.persistence.equipment_repository",
+    "capa_simulation.services.equipment_contract",
+    "capa_simulation.services.equipment_units",
+    "capa_simulation.services.manual_downtime",
+    "capa_simulation.services.monthly_equipment_availability",
+    "capa_simulation.services.process_cutoff",
+    "capa_simulation.services.simulation_cache",
+    "capa_simulation.services.undated_equipment",
+    "capa_simulation.services.usage_basis",
+    "capa_simulation.services.edit_grid",
+    "plotly.graph_objects",
+)
+_warmed: dict[str, bool] = {"done": False}
+
+
+def warm_imports() -> None:
+    """처리기 안 무거운 모듈을 Space 창구와 같은 잠금 안에서 한 번 모두 들인다."""
+    if _warmed["done"]:
+        return
+    from capa_simulation.api import space_editor
+
+    space_editor._warm_imports()
+    with space_editor._IMPORT_LOCK:
+        if _warmed["done"]:
+            return
+        for name in _LAZY_MODULES:
+            importlib.import_module(name)
+        _warmed["done"] = True
+
+
+class ViewError(Exception):
+    """창구가 그대로 상태 코드 · 짧은 글로 내는 거절."""
+
+    def __init__(self, status: int, code: str, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
+
+
+# --------------------------------------------------------------------------- 문맥
+@dataclass
+class Opened:
+    """한 요청의 화면 재료 — 지금 화면 머리(설비 세션 · 오늘 · 조회기간 · 공정 표시명)."""
+
+    equipment_db: str
+    session: EquipmentSession
+    today: date
+    selected: tuple[int, int]
+    labels: ProcessLabels
+    source: CalcSource | None = None
+    frames: tuple[Any, Any, Any] | None = None
+    extra: dict[str, Any] = field(default_factory=dict)
+
+
+def open_view(query: Mapping[str, str]) -> Opened:
+    """설비 DB(세션 없는 기본 세션) · 시뮬레이션 DB(조회기간 · 공정 표시명)를 연다."""
+    warm_imports()
+    from capa_simulation.api import calc_entry, space_editor, static_capa_view
+    from capa_simulation.api.app import database
+
+    try:
+        sim = database()
+        ref = calc_entry.parse_source(query.get("source"))
+        try:
+            source: CalcSource | None = calc_entry.open_source(sim, ref)
+            selected = calc_entry.selected_period(source, query.get("from"), query.get("to"))
+        except calc_entry.NoRevision:
+            source = None
+            selected = calc_entry.default_period(query.get("from"), query.get("to"))
+    except calc_entry.SourceError as error:
+        raise ViewError(error.status, error.code, error.message) from error
+    try:
+        equipment_db = space_editor.equipment_database()
+        today = space_editor._requested_today(query.get("today")) or date.today()
+    except space_editor.SpaceRequestError as error:
+        raise ViewError(error.status, error.code, error.message) from error
+    session = space_editor.open_session(equipment_db)
+    return Opened(
+        equipment_db=equipment_db,
+        session=session,
+        today=today,
+        selected=selected,
+        labels=static_capa_view.process_labels(sim),
+        source=source,
+    )
+
+
+def calculation_frames(opened: Opened) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """계산 사본 — 저장본 기존보유 그대로 · 이 설비 시나리오에 일정 없는 호기와 그 비가동을 뺀
+    마스터 · 비가동(지금 화면 `calculation_drafts` 의 저장본 쪽)."""
+    if opened.frames is None:
+        from capa_simulation.services.equipment_contract import (
+            empty_downtime_schedule,
+            empty_equipment_baseline,
+            empty_equipment_master,
+        )
+
+        snapshot = opened.session.snapshot
+        if snapshot is None:
+            opened.frames = (
+                empty_equipment_baseline(),
+                empty_equipment_master(),
+                empty_downtime_schedule(),
+            )
+        else:
+            _, equipment, downtime = snapshot.calculation_frames()
+            opened.frames = (snapshot.baseline.copy(), equipment, downtime)
+    return opened.frames
+
+
+def screen_processes(opened: Opened) -> list[str]:
+    """화면 호기의 공정(설비 마스터 `공정소분류` · 기존보유 `공정`) — Cut-off 빠짐 판정 재료."""
+    from capa_simulation.services.monthly_equipment_availability import processes_in
+
+    baseline, equipment, _ = calculation_frames(opened)
+    return processes_in(equipment, baseline)
+
+
+# --------------------------------------------------------------------------- 상태 알림
+def _note(code: str, **kwargs: Any) -> dict[str, Any]:
+    """`alerts.state` 와 같은 표지(그리지 않음) — 화면 · 주소는 이 화면(가는 곳이 있으면 그곳)."""
+    from capa_simulation import alerts
+
+    goto = kwargs.pop("goto", None)
+    note = alerts.state_note(code, pageless=True, **kwargs)
+    note["page"], note["href"] = goto if goto is not None else (TITLE, VIEW)
+    return dict(note)
+
+
+def legacy_trace_note(session: EquipmentSession) -> dict[str, Any]:
+    """`equipment_scenario_status.render_legacy_trace_warning` 와 같은 `SB-19`."""
+    from capa_simulation.components.equipment_scenario_management import LEGACY_TRACE_GOTO
+    from capa_simulation.components.scenario_management_tabs import EQUIPMENT_SCENARIO_TAB_NAME
+    from capa_simulation.persistence.equipment_repository import legacy_trace_message
+
+    count = session.legacy_trace_count
+    return _note(
+        "SB-19",
+        scope=None,
+        content=count,
+        active=bool(count),
+        text=f"옛 배포 설비 리비전 {count}개 — 설비 저장이 막힘. 시나리오 관리 › 설비 시나리오",
+        full=legacy_trace_message(count) if count else None,
+        tab=EQUIPMENT_SCENARIO_TAB_NAME,
+        goto=LEGACY_TRACE_GOTO,
+    )
+
+
+def unmerged_note(session: EquipmentSession) -> dict[str, Any]:
+    """`equipment_scenario_management.report_session_notices` 의 `SB-20`."""
+    from capa_simulation.components.equipment_scenario_management import LEGACY_TRACE_GOTO
+    from capa_simulation.components.scenario_management_tabs import EQUIPMENT_SCENARIO_TAB_NAME
+
+    return _note(
+        "SB-20",
+        scope=session.scenario_id or "",
+        content=session.notice if session.unmerged else None,
+        active=session.unmerged and bool(session.notice),
+        text="옛 배포 공통 대장이 일정과 합쳐지지 않아 일정 없이 열었습니다 — 백업 복원 필요",
+        full=session.notice if session.unmerged else None,
+        tab=EQUIPMENT_SCENARIO_TAB_NAME,
+        goto=LEGACY_TRACE_GOTO,
+    )
+
+
+def unscheduled_note(session: EquipmentSession) -> dict[str, Any]:
+    """`equipment_scenario_status.report_unscheduled_units` 의 `EQ-04` — 재료는 저장본의 일정 없음
+    호기(지금 화면 `draft_unscheduled_units` 의 저장본 쪽)."""
+    from capa_simulation.components.equipment_scenario_status import unscheduled_notice
+    from capa_simulation.components.state_alerts import equipment_scope, tab_name
+    from capa_simulation.navigation import AVAILABLE_EQUIPMENT_STATUS, EQUIPMENT_MASTER_TAB
+    from capa_simulation.page_tabs_state import tab_label
+
+    snapshot = session.snapshot
+    names = sorted(snapshot.unscheduled_units) if snapshot is not None else []
+    count = len(names)
+    official = session.is_official_pair
+    head = (
+        f"공식 일정 없음 {count:,}대"
+        if official
+        else f"이 설비 시나리오에 일정이 없는 호기 {count:,}대"
+    )
+    scope = equipment_scope(session)
+    return _note(
+        "EQ-04",
+        scope=scope.scope,
+        content=names or None,
+        active=bool(names),
+        text=f"{head} — 도면 · 계산에서 빠짐 · 설비 마스터 일정 칸에 적어 저장",
+        full=unscheduled_notice(count, official=official),
+        scope_label=scope.label,
+        tab=tab_name(EQUIPMENT_MASTER_TAB),
+        goto=(tab_label(AVAILABLE_EQUIPMENT_STATUS), AVAILABLE_EQUIPMENT_STATUS.href),
+    )
+
+
+def missing_cutoff_note(processes: Sequence[str], stored: pd.DataFrame) -> dict[str, Any]:
+    """`cutoff_management.report_missing_cutoffs` 의 `EQ-12`."""
+    from capa_simulation.services.process_cutoff import missing_cutoff_processes
+
+    missing = missing_cutoff_processes(processes, stored)
+    shown = ", ".join(missing[:10]) + (" …" if len(missing) > 10 else "")
+    return _note(
+        "EQ-12",
+        scope=None,
+        content=missing or None,
+        active=bool(missing),
+        text=(
+            f"Cut-off 를 적지 않은 공정 {len(missing)}개 — 가용대수에서 빠짐 · "
+            "「가용설비 설정」 에서 행을 더하세요"
+        ),
+        full=(
+            f"설비는 있는데 Cut-off 를 적지 않은 공정 {len(missing)}개는 월별 가용대수 산출에서 "
+            f"빠집니다 — {shown}. 가용설비 현황 사이드바 「가용설비 설정」 › 공정별 Cut-off "
+            "에서 「설비 공정으로 채우기」 로 행을 더해 저장하세요."
+        ),
+    )
+
+
+def stale_note(session: EquipmentSession) -> dict[str, Any]:
+    """`equipment_master_tab.report_stale_lock` 의 `EQ-19`(그 모듈은 표 부품을 등록해 들이지
+    않는다 — 글은 `_stale_lock_message` 를 그대로 쓴다)."""
+    from capa_simulation.components.equipment_data_workspace import _stale_lock_message
+    from capa_simulation.components.literal_markdown import quoted
+    from capa_simulation.components.state_alerts import tab_name
+    from capa_simulation.navigation import EQUIPMENT_MASTER_TAB
+
+    basis = session.save_basis()
+    stale = basis is not None and basis.stale
+    latest = basis.latest_revision_no if basis is not None else None
+    return _note(
+        "EQ-19",
+        scope=(basis.equipment_scenario_id, basis.revision_no) if basis is not None else None,
+        content=latest if stale else None,
+        active=stale,
+        text=(
+            f"{quoted(basis.scenario_name)} 최신 r{latest} 있음 — 일정 칸 잠김 · 사이드바 「설비 "
+            "시나리오」 에서 최신 불러오기"
+            if stale and basis is not None
+            else None
+        ),
+        full=_stale_lock_message(basis) if stale and basis is not None else None,
+        tab=tab_name(EQUIPMENT_MASTER_TAB),
+    )
+
+
+def unit_notes(opened: Opened, equipment: pd.DataFrame) -> list[dict[str, Any]]:
+    """`equipment_explorer.report_unit_notices` 의 `EQ-20`(일정 미정) · `EQ-22`(사용기준 밖)."""
+    from capa_simulation.auth import grades
+    from capa_simulation.components.state_alerts import alert_table, equipment_scope, tab_name
+    from capa_simulation.navigation import EQUIPMENT_MASTER_TAB
+    from capa_simulation.services.equipment_contract import (
+        EQUIPMENT_ID_COLUMN,
+        USAGE_BASIS_COLUMN,
+    )
+    from capa_simulation.services.simulation_cache import (
+        get_undated_equipment,
+        get_usage_excluded_equipment,
+    )
+    from capa_simulation.services.undated_equipment import (
+        UNDATED_HELP,
+        UNDATED_KIND_COLUMN,
+        undated_equipment_mark,
+    )
+    from capa_simulation.services.usage_basis import usage_exclusion_help, usage_exclusion_mark
+
+    scope = equipment_scope(opened.session)
+    csv = grades.allowed("equipment.export")
+    tab = tab_name(EQUIPMENT_MASTER_TAB)
+    try:
+        undated = get_undated_equipment(equipment)
+    except ValueError:
+        undated = None
+    mark = None if undated is None else undated_equipment_mark(undated)
+    first = _note(
+        "EQ-20",
+        scope=scope.scope,
+        scope_label=scope.label,
+        content=None
+        if undated is None or mark is None
+        else _names(undated, EQUIPMENT_ID_COLUMN, UNDATED_KIND_COLUMN),
+        active=mark is not None,
+        text=f"{mark} — 가용대수에 세지 않음 · 설비 마스터 일정 칸",
+        full=(
+            f"{mark} — {UNDATED_HELP} Main 의 가용대수 · 호기 현황과 Static 대비 일정의 설비 일정 "
+            "기준에서 빠집니다. 설비 마스터의 반입 · Qual 일정 칸에 날짜를 적어 저장하면 셉니다."
+        ),
+        tab=tab,
+        tables=(
+            [
+                alert_table(
+                    undated.loc[:, [EQUIPMENT_ID_COLUMN, "공정소분류", UNDATED_KIND_COLUMN]],
+                    title="일정 미정 호기",
+                    file_name="undated_units.csv",
+                    csv=csv,
+                )
+            ]
+            if undated is not None and mark is not None
+            else []
+        ),
+    )
+    try:
+        excluded = get_usage_excluded_equipment(equipment)
+    except ValueError:
+        excluded = None
+    usage = None if excluded is None else usage_exclusion_mark(excluded)
+    second = _note(
+        "EQ-22",
+        scope=scope.scope,
+        scope_label=scope.label,
+        content=None
+        if excluded is None or usage is None
+        else _names(excluded, EQUIPMENT_ID_COLUMN),
+        active=usage is not None,
+        text=f"{usage} — 총 · 가용 · 비가동 대수에서 뺌",
+        full=(
+            f"{usage} — {usage_exclusion_help(totals=True)} Static 대비 일정의 설비 일정 "
+            "기준에서도 뺍니다."
+        ),
+        tab=tab,
+        tables=(
+            [
+                alert_table(
+                    excluded.loc[:, [EQUIPMENT_ID_COLUMN, "공정소분류", USAGE_BASIS_COLUMN]],
+                    title="사용기준 밖 호기",
+                    file_name="usage_excluded_units.csv",
+                    csv=csv,
+                )
+            ]
+            if excluded is not None and usage is not None
+            else []
+        ),
+    )
+    return [first, second]
+
+
+def _names(frame: pd.DataFrame, *columns: str) -> list[tuple[str, ...]]:
+    rows = frame.loc[:, list(columns)].astype("string").fillna("")
+    return sorted({tuple(str(value) for value in row) for row in rows.itertuples(index=False)})
+
+
+def common_notes(opened: Opened, stored_cutoff: pd.DataFrame) -> list[dict[str, Any]]:
+    """세 탭이 모두 내는 차례(지금 화면 머리) — SB-19 · SB-20 · EQ-04 · EQ-12."""
+    session = opened.session
+    return [
+        legacy_trace_note(session),
+        unmerged_note(session),
+        unscheduled_note(session),
+        missing_cutoff_note(screen_processes(opened), stored_cutoff),
+    ]
+
+
+# --------------------------------------------------------------------------- 표 꼴
+def _cell(value: Any, text: str | None = None) -> dict[str, Any]:
+    import pandas as pd
+
+    if value is None or (not isinstance(value, str) and pd.isna(value)):
+        return {"value": None, "text": ""}
+    if hasattr(value, "item") and not isinstance(value, str):
+        value = value.item()
+    if isinstance(value, float) and value.is_integer() and text is None:
+        return {"value": int(value), "text": f"{int(value):,}"}
+    if isinstance(value, int) and not isinstance(value, bool):
+        return {"value": value, "text": f"{value:,}" if text is None else text}
+    if isinstance(value, float):
+        return {"value": value, "text": f"{value:,}" if text is None else text}
+    if hasattr(value, "isoformat"):
+        shown = value.isoformat()[:10]
+        return {"value": shown, "text": shown if text is None else text}
+    return {"value": value, "text": str(value) if text is None else text}
+
+
+def frame_table(
+    frame: pd.DataFrame,
+    *,
+    labels: Mapping[str, str] | None = None,
+    texts: Mapping[str, Callable[[Any], str]] | None = None,
+    numeric: Sequence[str] = (),
+) -> dict[str, Any]:
+    """읽기 표 덩이(공용 `DataTable` 꼴) — 칸마다 {원래 값, 보일 글}. 칸 이름은 원본 그대로."""
+    names = [str(column) for column in frame.columns]
+    number_columns = set(numeric) | {
+        name for name, kind in zip(names, frame.dtypes, strict=True) if kind.kind in "iuf"
+    }
+    rows = []
+    for record in frame.itertuples(index=False, name=None):
+        row = []
+        for name, value in zip(names, record, strict=True):
+            maker = (texts or {}).get(name)
+            row.append(_cell(value, maker(value) if maker is not None else None))
+        rows.append(row)
+    return {
+        "columns": [
+            {
+                "name": name,
+                "label": (labels or {}).get(name, name),
+                "kind": "number" if name in number_columns else "text",
+                "align": "right" if name in number_columns else "left",
+            }
+            for name in names
+        ],
+        "rows": rows,
+        "height": "content",
+    }
+
+
+# --------------------------------------------------------------------------- Summary › Main
+QUESTIONS: Final = ("가용대수", "호기 현황", "비가동 호기", "Qual 일정", "단계 전환")
+AVAILABILITY_VIEWS: Final = ("주차별 추이", "공정별 내역")
+EXPRESSIONS: Final = ("차트", "표")
+WEEKLY_HEADING: Final = "#### 주차별 설비 현황"
+PROCESS_HEADING: Final = "#### 공정소분류별 현황"
+NO_UNITS_TEXT: Final = "조건에 맞는 설비가 없습니다."
+FILTER_COLUMNS: Final = ("공정구분", "투자구분", "공정대분류")
+PERIOD_ERROR: Final = "시작일은 종료일보다 늦을 수 없습니다."
+# 지금 Altair 막대 색(`tokens.ACCENT` · `tokens.STATUS_WARNING`)과 높이.
+WEEKLY_HEIGHT_PX: Final = 300
+
+
+def default_period(today: date) -> tuple[date, date]:
+    """`equipment_explorer.render_equipment_period` 의 처음 값 — 이달 1일 ~ 오늘 + 12주."""
+    return date(today.year, today.month, 1), today + timedelta(weeks=12)
+
+
+def _day(raw: str | None, fallback: date) -> date:
+    if not raw:
+        return fallback
+    try:
+        return date.fromisoformat(raw)
+    except ValueError as error:
+        raise ViewError(422, "bad_day", f"없는 날입니다: {raw}") from error
+
+
+def _picked(raw: str | None) -> tuple[str, ...]:
+    if not raw:
+        return ()
+    try:
+        value = json.loads(raw)
+    except ValueError as error:
+        raise ViewError(422, "bad_filter", "거름 값이 JSON 목록이 아닙니다.") from error
+    if not isinstance(value, list):
+        raise ViewError(422, "bad_filter", "거름 값이 JSON 목록이 아닙니다.")
+    return tuple(str(item) for item in value)
+
+
+def _options(frame: pd.DataFrame, column: str) -> list[str]:
+    if column not in frame.columns:
+        return []
+    return sorted(frame[column].dropna().astype(str).unique().tolist())
+
+
+def explore_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[str, Any]:
+    """Summary › Main(가용대수 — 주차별 추이 · 공정별 내역) 덩이와 조건 카드 재료."""
+    from capa_simulation.services.equipment_units import format_unit_count
+    from capa_simulation.services.simulation_cache import get_weekly_equipment_availability
+
+    baseline, equipment, downtime = calculation_frames(opened)
+    labels = opened.labels
+    first, last = default_period(opened.today)
+    start, end = _day(query.get("start"), first), _day(query.get("end"), last)
+    processes = _picked(query.get("processes"))
+    picked = {column: _picked(query.get(f"f.{column}")) for column in FILTER_COLUMNS}
+    owned = set(_options(equipment, "공정소분류")) | set(_options(baseline, "공정"))
+    process_format = labels.unique_format_func(owned)
+    card = {
+        "processes": [
+            {"value": name, "label": process_format(name)}
+            for name in sorted(owned, key=lambda process: (process_format(process), process))
+        ],
+        "filters": [
+            {
+                "column": column,
+                "options": _options(equipment, column),
+                "picked": list(picked[column]),
+            }
+            for column in FILTER_COLUMNS
+        ],
+        "period": [start.isoformat(), end.isoformat()],
+        "default_period": [first.isoformat(), last.isoformat()],
+        "picked_processes": list(processes),
+    }
+    filtered = equipment
+    for column, values in (("공정소분류", processes), *picked.items()):
+        if values and column in filtered.columns:
+            filtered = filtered.loc[filtered[column].isin(values)]
+    filtered = filtered.copy()
+    from capa_simulation.services.equipment_contract import EQUIPMENT_ID_COLUMN
+
+    filtered_downtime = downtime.loc[
+        downtime[EQUIPMENT_ID_COLUMN].isin(filtered[EQUIPMENT_ID_COLUMN])
+    ].copy()
+    filtered_baseline = (
+        baseline.loc[baseline["공정"].isin(processes)].copy() if processes else baseline
+    )
+    active = [f"{name}: {', '.join(values)}" for name, values in picked.items() if values]
+    out: dict[str, Any] = {
+        f"{SUMMARY}/card": card,
+        f"{SUMMARY}/filters": {"items": active},
+        f"{SUMMARY}/alerts.units": unit_notes(opened, equipment),
+    }
+    if start > end:
+        out[f"{SUMMARY}/error"] = {"items": [PERIOD_ERROR]}
+        return out
+    weekly = get_weekly_equipment_availability(
+        filtered_baseline, filtered, filtered_downtime, start_date=start, end_date=end
+    )
+    if weekly.empty:
+        out[f"{SUMMARY}/empty"] = {"items": [NO_UNITS_TEXT]}
+        return out
+    latest = weekly.loc[weekly["주차시작일"].eq(weekly["주차시작일"].max())]
+    available = float(latest["가용대수"].sum())
+    total = float(latest["총대수"].sum())
+    inactive = float(latest["비가동대수"].sum())
+    summary = (
+        f"마지막 주 {latest['Weeknum'].iloc[0]} · {latest['주차종료일'].max():%Y-%m-%d} 기준"
+        f"　총 {format_unit_count(total)}대 · 가용 {format_unit_count(available)}대 · 비가동 "
+        f"{format_unit_count(inactive)}대 · 가용률 {available / total if total else 0:.1%}"
+    )
+    trend = (
+        weekly.groupby(["주차시작일", "Weeknum"], as_index=False)[["가용대수", "비가동대수"]]
+        .sum()
+        .sort_values("주차시작일")
+    )
+    long = trend.melt(
+        id_vars=["주차시작일", "Weeknum"],
+        value_vars=["가용대수", "비가동대수"],
+        var_name="상태",
+        value_name="대수",
+    )
+    out[f"{SUMMARY}/weekly.heading"] = {"items": [WEEKLY_HEADING]}
+    out[f"{SUMMARY}/weekly.value"] = {"items": [summary]}
+    out[f"{SUMMARY}/weekly.table"] = _weekly_table(long)
+    out[f"{SUMMARY}/weekly.trend"] = frame_table(trend.assign(주차시작일=_iso(trend["주차시작일"])))
+    out[f"{SUMMARY}/weekly.figure"] = weekly_figure(trend, mode)
+    from capa_simulation.services.equipment_contract import STATUS_COUNT_COLUMNS
+
+    process_rows = latest.loc[
+        :,
+        [
+            "공정소분류",
+            "기존보유대수",
+            "추가설비대수",
+            "총대수",
+            "가용대수",
+            "비가동대수",
+            *STATUS_COUNT_COLUMNS.values(),
+        ],
+    ].sort_values(["비가동대수", "공정소분류"], ascending=[False, True])
+    out[f"{SUMMARY}/process.heading"] = {"items": [PROCESS_HEADING]}
+    out[f"{SUMMARY}/process.table"] = frame_table(
+        process_rows, texts={"공정소분류": lambda value: labels.label(value)}
+    )
+    return out
+
+
+def _iso(series: pd.Series) -> list[str]:
+    return [value.date().isoformat() if hasattr(value, "date") else str(value) for value in series]
+
+
+def _weekly_table(long: pd.DataFrame) -> dict[str, Any]:
+    """주차 막대 자료 — 지금 Altair 자료와 같은 긴 꼴(주차시작일 · Weeknum · 상태 · 대수)."""
+    columns = ["주차시작일", "Weeknum", "상태", "대수"]
+    rows = [
+        [
+            {"value": start, "text": start},
+            {"value": str(week), "text": str(week)},
+            {"value": str(state), "text": str(state)},
+            {"value": float(count), "text": f"{float(count):,.2f}"},
+        ]
+        for start, week, state, count in zip(
+            _iso(long["주차시작일"]), long["Weeknum"], long["상태"], long["대수"], strict=True
+        )
+    ]
+    return {
+        "columns": [
+            {"name": name, "label": name, "kind": "text", "align": "left"} for name in columns
+        ],
+        "rows": rows,
+        "height": "content",
+    }
+
+
+def weekly_figure(trend: pd.DataFrame, mode: str) -> dict[str, Any]:
+    """주차 막대 그림 — 가용 · 비가동 쌓기(지금 Altair 와 같은 색 · 범례 위 · 높이 300)."""
+    from capa_simulation.api import figures
+    from capa_simulation.design import tokens
+
+    picked = "dark" if mode == "dark" else "light"
+
+    def build() -> Any:
+        import plotly.graph_objects as go
+
+        weeks = [str(week) for week in trend["Weeknum"]]
+        figure = go.Figure()
+        for column, color in (("가용대수", tokens.ACCENT), ("비가동대수", tokens.STATUS_WARNING)):
+            figure.add_trace(
+                go.Bar(
+                    name=column,
+                    x=weeks,
+                    y=[float(value) for value in trend[column]],
+                    marker={"color": color, "cornerradius": 8},
+                    hovertemplate="%{x}<br>" + column + " %{y:,.2~f}<extra></extra>",
+                )
+            )
+        figure.update_layout(
+            barmode="stack",
+            height=WEEKLY_HEIGHT_PX,
+            margin={"l": 8, "r": 8, "t": 36, "b": 8},
+            legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "x": 0, "title": None},
+            xaxis={"type": "category", "title": None, "tickangle": 0},
+            yaxis={"title": {"text": "설비 (대)"}},
+        )
+        return figure
+
+    figure = figures.build_in_mode(picked, build)
+    return figures.figure_payload(figure, mode=picked, config={"displayModeBar": False})
+
+
+# --------------------------------------------------------------------------- Preference
+def manual_blocks(opened: Opened) -> dict[str, Any]:
+    """입력 비가동 표(저장본) · 버전 줄 · 저장 이력 — `render_manual_downtime_tab` 의 저장본 쪽."""
+    from capa_simulation.components.manual_downtime_tab import (
+        MANUAL_COLUMNS_HELP,
+        MANUAL_INTRO_HELP,
+        MANUAL_REVERT_HELP,
+        MANUAL_SAVE_HELP,
+        _history_frame,
+        manual_editor_frame,
+        manual_tab_processes,
+    )
+    from capa_simulation.components.profile_caption import profile_version_caption
+    from capa_simulation.persistence.equipment_cache import (
+        load_manual_downtime,
+        load_manual_downtime_saves,
+    )
+    from capa_simulation.services.manual_downtime import period_months
+    from capa_simulation.services.month_columns import month_label
+
+    profile = load_manual_downtime(opened.equipment_db)
+    months = period_months(*opened.selected)
+    snapshot_processes = manual_snapshot_processes(opened)
+    processes, absent = manual_tab_processes(snapshot_processes, profile)
+    frame = manual_editor_frame(profile, processes, months, opened.labels, absent=absent)
+    outside = sum(1 for _, month, _ in profile.rows if month not in set(months))
+    caption = profile_version_caption(
+        profile,
+        empty="아직 넣은 입력 비가동이 없습니다",
+        detail=f"조회기간 밖 저장 {outside}칸" if outside else None,
+    )
+    period = f"{month_label(months[0])}–{month_label(months[-1])}" if months else "없음"
+    saves = load_manual_downtime_saves(opened.equipment_db, limit=20)
+    history = _history_frame(saves)
+    table = frame_table(
+        frame.reset_index(drop=True),
+        labels={str(month): month_label(month) for month in months},
+        texts={str(month): _two_digits for month in months},
+        numeric=[str(month) for month in months],
+    )
+    return {
+        f"{PREFERENCE}/downtime.heading": {
+            "items": ["#### :material/event_busy: 월별 비가동대수(입력)"]
+        },
+        f"{PREFERENCE}/downtime.caption": {"items": [caption]},
+        f"{PREFERENCE}/downtime.table": table,
+        f"{PREFERENCE}/downtime.meta": {
+            "version": profile.version,
+            "processes": list(processes),
+            "months": list(months),
+            "help": f"{MANUAL_INTRO_HELP}\n\n지금 열: 생산월 {period}. {MANUAL_COLUMNS_HELP}",
+            "save_help": MANUAL_SAVE_HELP,
+            "revert_help": MANUAL_REVERT_HELP,
+            "locked": _manual_lock(opened),
+        },
+        f"{PREFERENCE}/history.label": {
+            "items": [f"저장 이력 {len(saves)}건" + ("(최근 20건)" if len(saves) >= 20 else "")]
+        },
+        f"{PREFERENCE}/history.table": frame_table(history),
+    }
+
+
+def _manual_lock(opened: Opened) -> str | None:
+    """가정 설비 시나리오면 잠금 까닭(공용 값 — 지금 화면 `MANUAL_DOWNTIME_LOCK_MESSAGE`)."""
+    from capa_simulation.components.equipment_scenario_status import MANUAL_DOWNTIME_LOCK_MESSAGE
+
+    return MANUAL_DOWNTIME_LOCK_MESSAGE if opened.session.is_assumption else None
+
+
+def _two_digits(value: Any) -> str:
+    from capa_simulation.api import cell_text
+
+    return cell_text.fixed_unit(value, 2, "")
+
+
+def manual_snapshot_processes(opened: Opened) -> list[str]:
+    """행 공정 — 지금 설비 시나리오 저장본의 공정(샘플 fleet 은 쓰지 않는다)."""
+    from capa_simulation.services.monthly_equipment_availability import processes_in
+
+    snapshot = opened.session.snapshot
+    if snapshot is None:
+        return []
+    snapshot_baseline, snapshot_equipment, _ = snapshot.calculation_frames()
+    return processes_in(snapshot_equipment, snapshot_baseline)
+
+
+# --------------------------------------------------------------------------- Cut-off
+CUTOFF_HEADING: Final = "#### :material/schedule: 공정별 Cut-off"
+SETTINGS_TITLE: Final = "가용설비 설정"
+
+
+def cutoff_payload(opened: Opened) -> dict[str, Any]:
+    """「가용설비 설정」 팝업 재료 — 저장된 표 · 지문 · 빠진 공정 · 잠금 · 등급."""
+    from capa_simulation.auth import grades
+    from capa_simulation.components.cutoff_management import CUTOFF_SAVE_HELP
+    from capa_simulation.components.equipment_scenario_status import PREFERENCE_LOCK_MESSAGE
+    from capa_simulation.components.equipment_settings_dialog import SETTINGS_HELP
+    from capa_simulation.persistence.equipment_cache import load_process_cutoff
+    from capa_simulation.services.process_cutoff import (
+        PROCESS_CUTOFF_EDIT_COLUMNS,
+        build_process_cutoff_template,
+        missing_cutoff_processes,
+        process_cutoff_fingerprint,
+    )
+
+    stored = load_process_cutoff(opened.equipment_db)
+    processes = screen_processes(opened)
+    shown = (
+        stored.loc[:, PROCESS_CUTOFF_EDIT_COLUMNS]
+        if not stored.empty
+        else build_process_cutoff_template(processes).loc[:, PROCESS_CUTOFF_EDIT_COLUMNS]
+    )
+    rows = [
+        {
+            "공정": str(record[0]),
+            "Cutoff일수": None if _blank(record[1]) else float(record[1]),
+            "비고": "" if _blank(record[2]) else str(record[2]),
+        }
+        for record in shown.itertuples(index=False, name=None)
+    ]
+    return {
+        "title": SETTINGS_TITLE,
+        "help": SETTINGS_HELP,
+        "heading": CUTOFF_HEADING,
+        "save_help": CUTOFF_SAVE_HELP,
+        "fill_help": (
+            "설비 마스터와 기존보유대수에 있는데 표에 없는 공정을 빈 행으로 덧붙입니다. "
+            "적어 둔 값은 그대로 둡니다."
+        ),
+        "rows": rows,
+        "fingerprint": process_cutoff_fingerprint(stored),
+        "missing": missing_cutoff_processes(processes, stored),
+        "processes": processes,
+        "locked": PREFERENCE_LOCK_MESSAGE if opened.session.is_assumption else None,
+        "can_save": grades.allowed("equipment.cutoff"),
+        "labels": {name: opened.labels.label(name) for name in processes},
+    }
+
+
+def _blank(value: Any) -> bool:
+    import pandas as pd
+
+    return value is None or (not isinstance(value, str) and bool(pd.isna(value)))
+
+
+def save_cutoff(body: Mapping[str, Any]) -> dict[str, Any]:
+    """Cut-off 를 통째로 갈아 끼운다 — 지문 대조(`expected_fingerprint`). 바뀐 것이 없으면 쓰지
+    않는다."""
+    import pandas as pd
+
+    from capa_simulation.auth import grades
+    from capa_simulation.components.cutoff_management import CUTOFF_UNCHANGED_MESSAGE
+    from capa_simulation.page_bootstrap import bootstrap_error_message
+    from capa_simulation.persistence.equipment_cache import (
+        clear_process_cutoff_cache,
+        get_equipment_repository,
+        load_process_cutoff,
+    )
+    from capa_simulation.persistence.equipment_repository import ProcessCutoffConflict
+    from capa_simulation.services.process_cutoff import (
+        PROCESS_CUTOFF_EDIT_COLUMNS,
+        prepare_process_cutoff,
+        process_cutoff_fingerprint,
+    )
+
+    warm_imports()
+    opened = open_view({})
+    if opened.session.is_assumption:
+        from capa_simulation.components.equipment_scenario_status import PREFERENCE_LOCK_MESSAGE
+
+        raise ViewError(409, "locked", PREFERENCE_LOCK_MESSAGE)
+    try:
+        grades.require("equipment.cutoff")
+    except grades.REFUSALS as error:
+        raise ViewError(403, "grade", str(error)) from error
+    raw_rows = body.get("rows")
+    expected = body.get("fingerprint")
+    if not isinstance(raw_rows, list) or not isinstance(expected, str):
+        raise ViewError(422, "bad_body", "rows · fingerprint 가 없습니다.")
+    frame = pd.DataFrame(
+        [
+            {
+                "공정": str(row.get("공정") or "").strip(),
+                "Cutoff일수": row.get("Cutoff일수"),
+                "비고": str(row.get("비고") or ""),
+            }
+            for row in raw_rows
+            if isinstance(row, Mapping)
+        ],
+        columns=PROCESS_CUTOFF_EDIT_COLUMNS,
+    )
+    stored = load_process_cutoff(opened.equipment_db)
+    try:
+        prepared = prepare_process_cutoff(frame)
+    except ValueError as error:
+        raise ViewError(422, "invalid", bootstrap_error_message(error)) from error
+    if expected == process_cutoff_fingerprint(stored) and process_cutoff_fingerprint(
+        prepared
+    ) == process_cutoff_fingerprint(stored):
+        return {"saved": False, "message": CUTOFF_UNCHANGED_MESSAGE}
+    repository = get_equipment_repository(opened.equipment_db)
+    try:
+        saved = repository.save_process_cutoff(frame, expected_fingerprint=expected)
+    except ProcessCutoffConflict as error:
+        clear_process_cutoff_cache()
+        raise ViewError(
+            409,
+            "conflict",
+            f"{bootstrap_error_message(error)} 최신 저장본으로 다시 열었으니 확인한 뒤 다시 "
+            "고치세요.",
+        ) from error
+    except grades.REFUSALS as error:
+        raise ViewError(403, "grade", str(error)) from error
+    except ValueError as error:
+        raise ViewError(422, "invalid", bootstrap_error_message(error)) from error
+    clear_process_cutoff_cache()
+    return {"saved": True, "message": f"공정별 Cut-off {len(saved):,}건을 저장했습니다."}
+
+
+# ----------------------------------------------------------------- 입력 비가동 초안 · 저장
+def _manual_format() -> Any:
+    from capa_simulation.services import edit_grid as eg
+    from capa_simulation.services.manual_downtime import MANUAL_DOWNTIME_MAX_UNITS
+
+    return eg.ValueFormat("fixed", 2, min_value=0.0, max_value=MANUAL_DOWNTIME_MAX_UNITS)
+
+
+def _open_manual_draft(query: Mapping[str, str]) -> dict[str, Any]:
+    import pandas as pd
+
+    from capa_simulation.api import grid_drafts
+    from capa_simulation.api.drafts import DraftKey
+    from capa_simulation.components.manual_downtime_tab import (
+        MANUAL_DROPPED_MESSAGE,
+        manual_editor_frame,
+        manual_tab_processes,
+    )
+    from capa_simulation.persistence.equipment_cache import load_manual_downtime
+    from capa_simulation.services import edit_grid as eg
+    from capa_simulation.services.manual_downtime import period_months
+
+    opened = open_view(query)
+    profile = load_manual_downtime(opened.equipment_db)
+    months = period_months(*opened.selected)
+    processes, absent = manual_tab_processes(manual_snapshot_processes(opened), profile)
+    frame = manual_editor_frame(profile, processes, months, opened.labels, absent=absent)
+    template = frame.reset_index(drop=True)
+    template.insert(0, MANUAL_ID_COLUMN, list(processes))
+    month_columns = tuple(str(month) for month in months)
+    spec = eg.GridSpec(
+        MANUAL_TABLE,
+        "입력 비가동",
+        ("공정",),
+        month_columns,
+        _manual_format(),
+        id_column=MANUAL_ID_COLUMN,
+    )
+    for column in month_columns:
+        template[column] = pd.to_numeric(template[column], errors="coerce").astype("float64")
+    user, tab = grid_drafts._who()
+    target = f"manual/{profile.version}/{months[0] if months else 0}-{months[-1] if months else 0}"
+    key = DraftKey(user=user, tab=tab, family="manual_downtime", target=target)
+    slot = (user, tab, MANUAL_TABLE)
+    previous_id = grid_drafts.BOOK._slots.get(slot)
+    dropped = 0
+    if previous_id is not None:
+        try:
+            previous = grid_drafts.BOOK.get(previous_id, user)
+        except grid_drafts.GridDraftError:
+            previous = None
+        if previous is not None and previous.handle.key.target != target:
+            previous_version = previous.handle.key.target.split("/")[1]
+            if previous_version != str(profile.version):
+                dropped = eg.change_counts(previous.draft)[0]
+    source = grid_drafts.TableSource(MANUAL_TABLE, "입력 비가동", None, spec.fmt, "Preference")
+
+    def build(handle: Any) -> Any:
+        return grid_drafts.GridDraft(
+            handle=handle,
+            source=source,
+            spec=spec,
+            template=template,
+            index=eg.build_index(template, spec),
+            revision_id=f"manual:{profile.version}",
+            period=opened.selected,
+            content_token=str(profile.version),
+        )
+
+    item, made = grid_drafts.BOOK.open(key, MANUAL_TABLE, build, time.time())
+    with item.lock:
+        payload = grid_drafts.state_payload(item, with_shell=True)
+    payload["created"] = made
+    payload["version"] = profile.version
+    payload["processes"] = list(processes)
+    payload["shell"]["keyCols"] = [{"name": "공정", "width": 180}]
+    payload["shell"]["texts"] = {
+        **payload["shell"]["texts"],
+        "changesLabel": "저장 전 변경",
+    }
+    payload["dropped"] = (
+        MANUAL_DROPPED_MESSAGE.format(count=dropped, hidden="", particle=_particle(dropped))
+        if dropped
+        else None
+    )
+    return payload
+
+
+def _particle(count: int) -> str:
+    from capa_simulation.services.korean_particle import object_particle
+
+    return object_particle(f"{count}개")
+
+
+def save_manual(body: Mapping[str, Any], query: Mapping[str, str]) -> dict[str, Any]:
+    """입력 비가동 저장 — 편집본(서버 초안)의 보이는 칸을 버전 대조로 갈아 쓴다."""
+    from capa_simulation.api import grid_drafts
+    from capa_simulation.auth import grades
+    from capa_simulation.components.manual_downtime_tab import (
+        MANUAL_REFUSED_DROPPED_TAIL,
+        MANUAL_SAVED_MESSAGE,
+        MANUAL_UNCHANGED_MESSAGE,
+    )
+    from capa_simulation.page_bootstrap import bootstrap_error_message
+    from capa_simulation.persistence._sql_helpers import ProfileVersionConflict
+    from capa_simulation.persistence.equipment_cache import (
+        clear_manual_downtime_cache,
+        get_equipment_repository,
+    )
+    from capa_simulation.services import edit_grid as eg
+
+    opened = open_view(query)
+    if opened.session.is_assumption:
+        raise ViewError(409, "locked", str(_manual_lock(opened)))
+    try:
+        grades.require("equipment.manual_downtime")
+    except grades.REFUSALS as error:
+        raise ViewError(403, "grade", str(error)) from error
+    draft_id = body.get("draft_id")
+    if not isinstance(draft_id, str):
+        raise ViewError(422, "bad_body", "draft_id 가 없습니다.")
+    user, _tab = grid_drafts._who()
+    try:
+        item = grid_drafts.BOOK.get(draft_id, user)
+    except grid_drafts.GridDraftError as error:
+        raise ViewError(error.status, error.code, error.message) from error
+    with item.lock:
+        if body.get("expected_rev") != item.rev:
+            raise ViewError(409, "stale", grid_drafts.STALE_NOTICE)
+        changed, _rows, errors = eg.change_counts(item.draft)
+        if errors:
+            raise ViewError(409, "bad_cells", grid_drafts.ERRORS_NOTICE.format(n=errors))
+        merged = (
+            eg.merge_into_template(item.template, item.spec, item.draft)
+            if item.draft is not None
+            else item.template
+        )
+        processes = [str(name) for name in merged[MANUAL_ID_COLUMN].tolist()]
+        months = [int(column) for column in item.spec.value_columns]
+        cells: dict[tuple[str, int], object] = {}
+        for position, process in enumerate(processes):
+            for month in months:
+                value = merged.iloc[position][str(month)]
+                cells[(process, month)] = None if _blank(value) else float(value)
+        expected = int(item.content_token)
+    repository = get_equipment_repository(opened.equipment_db)
+    try:
+        version = repository.save_manual_downtime(
+            cells,
+            processes=processes,
+            months=months,
+            expected_version=expected,
+            saved_by=str(body.get("saved_by") or ""),
+            note=str(body.get("note") or ""),
+        )
+    except ProfileVersionConflict as error:
+        clear_manual_downtime_cache()
+        message = bootstrap_error_message(error)
+        if changed:
+            message += MANUAL_REFUSED_DROPPED_TAIL.format(
+                count=changed, hidden="", particle=_particle(changed)
+            )
+        grid_drafts.BOOK.close(draft_id, user)
+        raise ViewError(409, "conflict", message) from error
+    except grades.REFUSALS as error:
+        raise ViewError(403, "grade", str(error)) from error
+    except ValueError as error:
+        raise ViewError(422, "invalid", bootstrap_error_message(error)) from error
+    if version is None:
+        return {"saved": False, "message": MANUAL_UNCHANGED_MESSAGE}
+    clear_manual_downtime_cache()
+    grid_drafts.BOOK.close(draft_id, user)
+    return {"saved": True, "message": MANUAL_SAVED_MESSAGE, "version": version}
+
+
+# --------------------------------------------------------------------------- 화면 값 묶음
+def view_blocks(opened: Opened, query: Mapping[str, str]) -> dict[str, Any]:
+    """화면 값 묶음 — 세 탭의 덩이를 한 번에(첫 그림에 요청 하나 — 갓 띄운 서버의 첫 import
+    겹침도 줄인다)."""
+    from capa_simulation.persistence.equipment_cache import load_process_cutoff
+
+    stored_cutoff = load_process_cutoff(opened.equipment_db)
+    common = common_notes(opened, stored_cutoff)
+    mode = "dark" if query.get("theme") == "dark" else "light"
+    explore = explore_blocks(opened, query, mode)
+    units = explore.pop(f"{SUMMARY}/alerts.units")
+    blocks: dict[str, Any] = {
+        f"{VIEW}/title": {"items": [TITLE]},
+        f"{VIEW}/alerts": {"items": [*common, stale_note(opened.session)]},
+        f"{SUMMARY}/alerts": {"items": [*common, *units]},
+        f"{PREFERENCE}/alerts": {"items": common},
+        f"{VIEW}/cutoff": cutoff_payload(opened),
+        **explore,
+        **manual_blocks(opened),
+    }
+    return blocks
+
+
+def _meta(opened: Opened) -> dict[str, Any]:
+    from capa_simulation.api.app import served_meta
+
+    return {
+        **served_meta(),
+        "today": opened.today.isoformat(),
+        "period": list(opened.selected),
+        "revision": None if opened.source is None else opened.source.revision_id,
+        "equipment": opened.session.label(),
+    }
+
+
+def view(query: Mapping[str, str]) -> dict[str, Any]:
+    opened = open_view(query)
+    return {"blocks": view_blocks(opened, query), "meta": _meta(opened)}
+
+
+# --------------------------------------------------------------------------- 창구
+def _reply(data: Any) -> JSONResponse:
+    from capa_simulation.api.app import envelope
+
+    return envelope(data)
+
+
+def _refuse(error: ViewError) -> JSONResponse:
+    from capa_simulation.api.app import refusal
+
+    return refusal(error.status, error.code, error.message)
+
+
+async def _body(request: Request) -> dict[str, Any]:
+    raw = await request.body()
+    if len(raw) > BODY_LIMIT:
+        raise ViewError(413, "too_large", "보낸 내용이 너무 큽니다.")
+    if not raw:
+        return {}
+    try:
+        value = json.loads(raw)
+    except ValueError as error:
+        raise ViewError(422, "bad_json", "본문이 JSON 이 아닙니다.") from error
+    if not isinstance(value, dict):
+        raise ViewError(422, "bad_json", "본문이 JSON 객체가 아닙니다.")
+    return value
+
+
+async def view_route(request: Request) -> JSONResponse:
+    """GET /views/available-equipment — 세 탭 덩이 · 조건 카드 재료 · Cut-off 팝업 재료."""
+    query = dict(request.query_params)
+    try:
+        return _reply(await run_in_threadpool(view, query))
+    except ViewError as error:
+        return _refuse(error)
+
+
+async def cutoff_route(request: Request) -> JSONResponse:
+    """GET /equipment/cutoff — 「가용설비 설정」 팝업 재료(열 때마다 최신 저장본)."""
+    query = dict(request.query_params)
+    try:
+        return _reply(await run_in_threadpool(lambda: cutoff_payload(open_view(query))))
+    except ViewError as error:
+        return _refuse(error)
+
+
+async def cutoff_save_route(request: Request) -> JSONResponse:
+    """PUT /equipment/cutoff {rows, fingerprint} — 지문 대조 저장(감사 `data_cutoff_save`)."""
+    try:
+        body = await _body(request)
+        return _reply(await run_in_threadpool(save_cutoff, body))
+    except ViewError as error:
+        return _refuse(error)
+
+
+async def manual_draft_route(request: Request) -> JSONResponse:
+    """POST /equipment/manual-downtime/draft — 입력 비가동 서버 편집본을 연다(칸 고침은 바닥
+    창구)."""
+    query = dict(request.query_params)
+    try:
+        return _reply(await run_in_threadpool(_open_manual_draft, query))
+    except ViewError as error:
+        return _refuse(error)
+
+
+async def manual_save_route(request: Request) -> JSONResponse:
+    """PUT /equipment/manual-downtime {draft_id, expected_rev, saved_by, note} — 버전 대조 저장."""
+    query = dict(request.query_params)
+    try:
+        body = await _body(request)
+        return _reply(await run_in_threadpool(save_manual, body, query))
+    except ViewError as error:
+        return _refuse(error)
+
+
+ROUTES: Final[tuple[Route, ...]] = (
+    Route(VIEW_PATH, view_route, methods=["GET"]),
+    Route(CUTOFF_PATH, cutoff_route, methods=["GET"]),
+    Route(CUTOFF_PATH, cutoff_save_route, methods=["PUT"]),
+    Route(MANUAL_DRAFT_PATH, manual_draft_route, methods=["POST"]),
+    Route(MANUAL_PATH, manual_save_route, methods=["PUT"]),
+)

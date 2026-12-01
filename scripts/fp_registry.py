@@ -47,6 +47,7 @@ APPTEST_SOURCES: Final = frozenset(
         "dialog",
         "dialog_table",
         "component",
+        "vega",
     }
     # 공정 Capa 상세(구획 머리 `#` 가 없음) — 본문 마크다운 · 지표 · 펼침 안 html · 위젯 이름표.
     | {"markdown", "metrics", "html", "keys"}

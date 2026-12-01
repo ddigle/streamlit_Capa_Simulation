@@ -2462,7 +2462,203 @@
      ]
     }
    ],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "available_equipment_status/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header)",
+     "api": {
+      "view": "available-equipment",
+      "block": "available_equipment_status/title"
+     },
+     "today": "free"
+    },
+    {
+     "id": "available_equipment_status/alerts",
+     "kind": "alerts",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "설비 마스터 탭 회차의 상태 알림 — SB-19(render_legacy_trace_warning) · SB-20(report_session_notices) · EQ-04(report_unscheduled_units) · EQ-12(report_missing_cutoffs) · EQ-19(report_stale_lock)",
+     "api": {
+      "view": "available-equipment",
+      "block": "available_equipment_status/alerts"
+     },
+     "today": "free"
+    },
+    {
+     "id": "available_equipment_status@Summary/alerts",
+     "kind": "alerts",
+     "tab": "Summary",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "Summary › Main 회차 — 머리 넷 + EQ-20 · EQ-22(equipment_explorer.report_unit_notices)",
+     "api": {
+      "view": "available-equipment",
+      "block": "available_equipment_status@Summary/alerts"
+     },
+     "today": "free"
+    },
+    {
+     "id": "available_equipment_status@Summary/weekly.heading",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "heading"
+     },
+     "producer": "equipment_explorer._availability(주차별 추이 제목)",
+     "api": {
+      "view": "available-equipment",
+      "block": "available_equipment_status@Summary/weekly.heading"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/weekly.value",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "empty"
+     },
+     "producer": "equipment_explorer._availability(마지막 주 값 글) ← simulation_cache.get_weekly_equipment_availability",
+     "api": {
+      "view": "available-equipment",
+      "block": "available_equipment_status@Summary/weekly.value"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/weekly.table",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "vega",
+      "order": 0
+     },
+     "producer": "equipment_explorer._availability(Altair 막대 자료 — 주차 × 상태 긴 꼴) ← simulation_cache.get_weekly_equipment_availability",
+     "api": {
+      "view": "available-equipment",
+      "block": "available_equipment_status@Summary/weekly.table"
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "Weeknum",
+       "상태"
+      ],
+      "index": "hidden"
+     }
+    },
+    {
+     "id": "available_equipment_status@Preference/alerts",
+     "kind": "alerts",
+     "tab": "Preference",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "Preference 회차 — 머리 넷(SB-19 · SB-20 · EQ-04 · EQ-12)",
+     "api": {
+      "view": "available-equipment",
+      "block": "available_equipment_status@Preference/alerts"
+     },
+     "today": "free"
+    },
+    {
+     "id": "available_equipment_status@Preference/downtime.heading",
+     "kind": "text",
+     "tab": "Preference",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 1,
+      "part": "heading"
+     },
+     "producer": "manual_downtime_tab._render_intro(제목)",
+     "api": {
+      "view": "available-equipment",
+      "block": "available_equipment_status@Preference/downtime.heading"
+     },
+     "today": "free"
+    },
+    {
+     "id": "available_equipment_status@Preference/downtime.caption",
+     "kind": "text",
+     "tab": "Preference",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 1,
+      "part": "empty"
+     },
+     "producer": "profile_caption.profile_version_caption ← persistence.equipment_cache.load_manual_downtime",
+     "api": {
+      "view": "available-equipment",
+      "block": "available_equipment_status@Preference/downtime.caption"
+     },
+     "today": "free"
+    },
+    {
+     "id": "available_equipment_status@Preference/downtime.table",
+     "kind": "table",
+     "tab": "Preference",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 1,
+      "part": "table"
+     },
+     "producer": "manual_downtime_tab.manual_editor_frame ← load_manual_downtime · 공정(설비 저장본) × 조회기간 달",
+     "api": {
+      "view": "available-equipment",
+      "block": "available_equipment_status@Preference/downtime.table"
+     },
+     "today": "free",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "공정"
+      ],
+      "index": "hidden"
+     }
+    },
+    {
+     "id": "available_equipment_status@Preference/history.table",
+     "kind": "table",
+     "tab": "Preference",
+     "apptest": {
+      "source": "dataframe",
+      "order": 1,
+      "count": 2
+     },
+     "producer": "manual_downtime_tab._history_frame ← load_manual_downtime_saves",
+     "api": {
+      "view": "available-equipment",
+      "block": "available_equipment_status@Preference/history.table"
+     },
+     "today": "free",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "버전"
+      ],
+      "index": "hidden"
+     }
+    }
+   ]
   },
   {
    "id": "space_status",

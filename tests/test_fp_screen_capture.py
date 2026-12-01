@@ -179,6 +179,9 @@ def sections(found: list[Leaf]) -> list[list[Leaf]]:
 
 def _table(element: Any, spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Block:
     frame = element.value
+    if spec.normalize.get("index") == "hidden":
+        # 화면이 감춘 행 이름표(`hide_index=True`)는 견주지 않는다 — 새 서버 표는 이름표가 없다.
+        frame = frame.reset_index(drop=True)
     display = None
     missing = None
     if spec.normalize.get("display"):
@@ -342,6 +345,8 @@ def resolve(
                 )
                 return fp_core.table_block(frame, key_columns=spec.key_columns, keep_values=keep)
         return None
+    if source == "vega":
+        return _vega_table(main, spec, keep)
     if source == "download":
         for item in RECORD.downloads:
             if item["key"] == where.get("key"):
@@ -494,6 +499,17 @@ def _dialog_block(
                 ]
                 items.extend([text for text in captions if text.startswith("저장 ")][:1])
     return fp_core.items_block(items, keep_values=keep)
+def _vega_table(main: list[Leaf], spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Block | None:
+    """Altair(vega-lite) 그림의 첫 자료(Arrow) — 그림 꼴이 아니라 그린 자료를 표로 견준다."""
+    from streamlit import dataframe_util
+
+    hits = [leaf for leaf in main if leaf.kind == "vega_lite_chart"]
+    order = int(spec.apptest.get("order", 0))
+    if order >= len(hits) or not hits[order].element.proto.datasets:
+        return None
+    data = hits[order].element.proto.datasets[0].data.data
+    frame = dataframe_util.convert_arrow_bytes_to_pandas_df(data)
+    return fp_core.table_block(frame, key_columns=spec.key_columns, keep_values=keep)
 
 
 def leaf_texts(found: list[Leaf]) -> list[str]:
