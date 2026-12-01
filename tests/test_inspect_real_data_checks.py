@@ -2286,7 +2286,7 @@ def test_an_old_skipped_source_line_still_checks() -> None:
     """지난 압축본(1500 · 1000)의 자리 · 꼴 없는 8-2D 줄도 `--check-summary` 가 받는다
     (수만 셈한다)."""
     assert (
-        checks.check_transcript(["8-2D 고름 2/24; 건너뜀 1; 1번째 대당 Capa 실패(ValueError) #09"])
+        checks.check_transcript(["8-2D 고름 2/7; 건너뜀 1; 1번째 대당 Capa 실패(ValueError) #52"])
         == []
     )
 
@@ -3247,7 +3247,7 @@ LOADS: Loads = {
     # +5 일 적재분 20행은 기본 창(−7~+3) 밖이고 값도 바뀌었다(판 1).
     VALID_A: {0: (100, 0), 5: (20, 1)},
     VALID_B: {0: (50, 0)},
-    # 사내 리뷰 202610081500 8-5 의 꼴 — 등록 하루 전부터 32일 동안 같은 내용을 매일 다시 적재했다.
+    # 사내 리뷰 202610081500 8-5 의 꼴 — 등록 하루 전부터 같은 내용을 매일 다시 적재한다.
     VALID_C: {offset: (40, 0) for offset in range(-1, 31)},
     INVALID: {0: (10, 0)},
 }
@@ -3439,7 +3439,7 @@ def test_bigdataquery_block_measures_windows_without_naming_codes(
     assert "| 여러 날 코드가 차지하는 행 | 전체의 96.55% |" in output
     assert "| 여러 날 코드 가운데 끝 적재일이 목록 창 끝날(오늘)인 코드 | 0 / 2 |" in output
     # 규칙을 지키는 세 코드가 표본이다. A 는 +5 일 적재분 20행을, C 는 32일 가운데 27일을 기본 창이
-    # 놓친다(84.38% = 1 − 5/32, 사내 리뷰 202610081500 8-5 와 같은 꼴).
+    # 놓친다(84.38% = 1 − 5/32).
     assert "| 기본 창(−7~+3일) 행 = 넓은 창(±30일) 행 | 1 / 3 |" in output
     assert "| 기본 창이 놓친 행 | 전체의 75.86% · 코드별 최대 84.38% |" in output
     assert "| 여러 날에 나눠 적재된 코드 | 2 / 3 |" in output
@@ -3913,8 +3913,8 @@ def test_copy_facts_count_each_direction_without_a_verdict(
 
 def test_the_in_day_conflict_cell_of_the_copy_line_sums_every_received_day() -> None:
     """요약 줄 끝 「하루 안 충돌」 은 받은 날 전부(기준 날 포함)의 합이다 — 날마다 같은 꼴로
-    충돌하면 하루 값의 날 수 배가 찍힌다(사내 2227 「1,597」 과 1430 요약 「6,388 = 1,597 × 4」).
-    앞 네 칸은 견준 날만 더한다."""
+    충돌하면 하루 값의 날 수 배가 찍힌다(사내 리뷰 2227 · 1430 요약의 꼴 — 아래는 하루 12 가
+    네 날이라 48). 앞 네 칸은 견준 날만 더한다."""
     twice = pd.concat([_day(), _day(bump=9)], ignore_index=True)
     probe = _DayProbe(dict.fromkeys(DAYS[:4], twice))
     result = checks.check_copies(
@@ -5088,15 +5088,15 @@ def test_a_dropped_or_shifted_census_line_is_caught() -> None:
 def test_the_plan_flag_line_carries_its_split_and_is_checked_by_its_sum() -> None:
     """C11 은 빈칸 · 다른표기 두 수로 나눠 센다(보드 N6 (가)). 줄의 수(키 뒤 첫 수)는 그 합이라
     머리의 `0 아님 k` · `합` 은 그대로 맞고, 나눈 두 수를 잘못 옮기면 줄 안 식이 잡는다. 나누기
-    전 꼴(`8-10 C11 205`)로 옮긴 지난 리뷰도 그대로 읽는다."""
-    scope = checks.CensusScope(picked="", revisions=57, label="")
+    전 꼴(`8-10 C11 46`)로 옮긴 지난 리뷰도 그대로 읽는다."""
+    scope = checks.CensusScope(picked="", revisions=7, label="")
     rows = [
         checks.CensusRow(key=item.key, label=item.label, basis=item.basis, unit=item.unit)
         for item in checks.CENSUS_ITEMS
     ]
-    rows[8] = replace(rows[8], count=2)
-    rows[10] = replace(rows[10], count=205, parts=(("빈칸", 200), ("다른표기", 5)))
-    assert rows[10].cells()[-1] == "행 205 = 빈칸 200 + 다른표기 5"
+    rows[8] = replace(rows[8], count=3)
+    rows[10] = replace(rows[10], count=46, parts=(("빈칸", 43), ("다른표기", 3)))
+    assert rows[10].cells()[-1] == "행 46 = 빈칸 43 + 다른표기 3"
     lines = [
         line
         for line in checks.summary_lines(checks._census_notes(scope, rows, all_revisions=False))
@@ -5104,17 +5104,17 @@ def test_the_plan_flag_line_carries_its_split_and_is_checked_by_its_sum() -> Non
     ]
 
     assert _uncoded(lines) == [
-        "- 8-10 활성 57 · 0 아님 2/12 · 합 207",
-        "- 8-10 C9 2",
-        "- 8-10 C11 205 = 빈칸 200 + 다른표기 5",
+        "- 8-10 활성 7 · 0 아님 2/12 · 합 49",
+        "- 8-10 C9 3",
+        "- 8-10 C11 46 = 빈칸 43 + 다른표기 3",
     ]
     assert checks.check_transcript(lines) == []
     # 손으로 옮기며 칸 가름 · 띄어쓰기를 바꿔도 같다.
     assert checks.check_transcript([line.replace("빈칸 ", "빈 칸 ") for line in lines]) == []
-    slipped = [lines[0], lines[1], lines[2].replace("빈칸 200", "빈칸 201")]
+    slipped = [lines[0], lines[1], lines[2].replace("빈칸 43", "빈칸 44")]
     assert any("검산 식이 서지 않는다" in problem for problem in checks.check_transcript(slipped))
     # 나누기 전 꼴은 머리와 맞대는 수 줄로 그대로 읽는다.
-    before = ["8-10 활성 57 · 0 아님 2/12 · 합 207", "8-10 C9 2", "8-10 C11 205"]
+    before = ["8-10 활성 7 · 0 아님 2/12 · 합 49", "8-10 C9 3", "8-10 C11 46"]
     assert checks.check_transcript(_coded(*before)) == []
 
 
@@ -5159,8 +5159,8 @@ def test_check_summary_reads_a_transcript_without_opening_a_database(
             [],
             [],
         ),
-        ("리비전 65 = 됨 64 + 멈춤 1+ 확보율멈춤 0 + 막힘 0", [], []),
-        ("리비전 65 = 됨 64 + 멈춤 1+ 확보율멈춤 1 + 막힘 0", ["식"], []),
+        ("리비전 9 = 됨 8 + 멈춤 1+ 확보율멈춤 0 + 막힘 0", [], []),
+        ("리비전 9 = 됨 8 + 멈춤 1+ 확보율멈춤 1 + 막힘 0", ["식"], []),
         # 마지막 항 뒤 괄호 덧말은 떼고 읽는다(T09).
         ("A 28 = 기록 28 + 미기록 0 + 안함 0 (다른 칸 2)", [], []),
         ("A 28 = 기록 27 + 미기록 0 + 안함 0 (다른 칸 1)", ["식"], []),
@@ -5174,23 +5174,22 @@ def test_check_summary_reads_a_transcript_without_opening_a_database(
         ("B 11 =+ 기록 11 + 미기록 0", [], ["읽지 못했다"]),
         # 손으로 쓴 줄의 항 하나짜리 — ` + ` 가 빠진 꼴로 수가 맞을 때만 꼴로 알린다(1800 줄 26).
         (
-            "A 바뀐 꼴 space_drawer 서랍 427 = 이 층 421 + 층 미정 6, "
-            "이 층 421 = 표 295 묶음 넘침 126",
+            "A 바뀐 꼴 space_drawer 서랍 56 = 이 층 52 + 층 미정 4, 이 층 52 = 표 40 묶음 넘침 12",
             [],
             ["빠진"],
         ),
-        ("이 층 421 = 표 295 묶음 넘침 127", [], []),
+        ("이 층 52 = 표 40 묶음 넘침 13", [], []),
         ("8장 = 202610200720 8-3 8-9", [], []),
         # 글자 없는 키로 시작하는 손 메모(T08)는 확인 코드를 요구하지 않고 꼴로 알린다.
         ("8-2 CS 빈 원천 행 0 (계획 0; 경로 0; 남은 계획 0)", [], ["메모"]),
-        ("8-1 에서 리비전 49→50", [], ["메모"]),
+        ("8-1 에서 리비전 7→8", [], ["메모"]),
         # 스크립트가 찍는 꼴은 코드가 빠지면 그대로 잡는다.
-        ("8-1 S 36/36; E 32/32; R 67; O 20", ["코드"], []),
+        ("8-1 S 5/5; E 4/4; R 9; O 2", ["코드"], []),
         ("8-2 원천 못 읽음 실패(IOException)", ["코드"], []),
-        ("8-3 29,238 = PKG 1,154 + CHIP 28,084 + ? 0; P 68; M 0", ["코드"], []),
-        ("8-4 r83; M 2,025 = 계획 418 + 확정 52 + 빈 1,555", ["코드"], []),
+        ("8-3 4,350 = PKG 1,200 + CHIP 3,150 + ? 0; P 12; M 0", ["코드"], []),
+        ("8-4 r12; M 1,340 = 계획 300 + 확정 40 + 빈 1,000", ["코드"], []),
         ("8-5 건너뜀 — 패키지 없음", ["코드"], []),
-        ("8-2W 768/1,243; 실패(ValueError)", ["코드"], []),
+        ("8-2W 610/1,050; 실패(ValueError)", ["코드"], []),
     ],
 )
 def test_hand_copy_forms_are_told_apart_from_mismatches(
@@ -5210,21 +5209,21 @@ def test_hand_copy_forms_are_told_apart_from_mismatches(
 
 
 def test_a_dropped_plus_in_a_coded_line_is_a_form_only_when_the_code_holds() -> None:
-    """확인 코드가 있는 줄의 항 사이 ` + ` 가 빠진 식(사내 리뷰 202610271800 줄 61 —
-    `확정 52 완료 0`)은 코드가 맞으면 꼴이다. 숫자를 잘못 옮긴 것은 코드와 식이 함께 잡는다."""
+    """확인 코드가 있는 줄의 항 사이 ` + ` 가 빠진 식(사내 리뷰 202610271800 줄 61 의 꼴 —
+    `확정 n 완료 0`)은 코드가 맞으면 꼴이다. 숫자를 잘못 옮긴 것은 코드와 식이 함께 잡는다."""
     printed = checks.summary_lines(
         [
-            "- 8-4 r83 · M 2,025 = 계획 418 + 확정 52 + 완료 0 + 지연 0 + 빈 1,555 + ? 0"
+            "- 8-4 r12 · M 1,340 = 계획 300 + 확정 40 + 완료 0 + 지연 0 + 빈 1,000 + ? 0"
             " · T 0 · Q 0 · D 0"
         ]
     )[2][2:]
-    copied = printed.replace(" · ", "; ").replace("확정 52 + 완료 0", "확정 52 완료 0")
+    copied = printed.replace(" · ", "; ").replace("확정 40 + 완료 0", "확정 40 완료 0")
 
     checked = checks.review_transcript([copied])
     assert checked.problems == []
     assert checked.forms == ["줄 1 — 줄 안 식: 항 사이 ` + ` 가 빠진 것으로 읽으면 수가 맞다"]
 
-    slipped = checks.review_transcript([copied.replace("확정 52", "확정 53")])
+    slipped = checks.review_transcript([copied.replace("확정 40", "확정 41")])
     assert slipped.problems == [
         "줄 1 — 확인 코드가 맞지 않는다(그 줄의 수를 다시 본다)",
         "줄 1 — 줄 안 검산 식이 서지 않는다",
@@ -5898,10 +5897,10 @@ def test_the_runbook_lists_every_block_and_its_summary_key() -> None:
 
 # ---------------------------------------------------------------------------------- 8-12 blank
 #
-# 사내 리뷰 202611041000 발견 1 — S27 r1 이 2026-11-01 고침(빠질 경로의 빈 칸) 뒤에도 `RQ_RUN_RATE
-# 빈 값 키 1,757 · 경로 15,303` 으로 멈췄고 8-10 `C9` 는 칸 2 였다. 두 수는 다른 칸을 센다 — `C9` 는
-# 붙은 경로가 모두 빠지는 칸(이제 멈추지 않는다), 키 · 경로는 남는 경로에 붙은 칸이다. 그 칸이 왜
-# 비었는지는 값 없이 꼴로 재야 사외가 가른다.
+# 사내 리뷰 202611041000 발견 1 — S27 r1 이 2026-11-01 고침(빠질 경로의 빈 칸) 뒤에도 `RQ_RUN_RATE`
+# 빈 값(키 · 경로 수는 그 리뷰 전문)으로 멈췄고 8-10 `C9` 와는 다른 수였다. 두 수는 다른 칸을
+# 센다 — `C9` 는 붙은 경로가 모두 빠지는 칸(이제 멈추지 않는다), 키 · 경로는 남는 경로에 붙은
+# 칸이다. 그 칸이 왜 비었는지는 값 없이 꼴로 재야 사외가 가른다.
 
 
 def _rate_cells(path: Path) -> pd.DataFrame:

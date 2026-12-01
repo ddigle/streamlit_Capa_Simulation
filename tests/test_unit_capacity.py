@@ -830,9 +830,10 @@ def test_a_blank_run_rate_on_routes_that_are_dropped_anyway_does_not_stop() -> N
 def test_blank_run_rates_on_live_routes_count_apart_from_those_on_routes_dropped_anyway() -> None:
     """남는 경로의 빈 칸은 그대로 멈추고, 키 · 경로에는 빠질 경로만 붙은 칸을 세지 않는다.
 
-    사내 리뷰 202611041000 발견 1 의 꼴이다 — S27 r1 은 8-10 `C9` 가 칸 2 인데 6-3 a 는 `빈 값
-    키 1,757 · 경로 15,303` 이었다. 두 수는 서로 다른 칸을 센다. 빠질 경로만 붙은 칸을 살린
-    2026-11-01 고침이 남는 경로의 칸까지 풀지는 않는다 — 그 칸을 어떻게 볼지는 업무 규칙이다.
+    사내 리뷰 202611041000 발견 1 의 꼴이다 — S27 r1 은 6-3 a 가 `빈 값` 으로 멈췄고 그 키 · 경로
+    수(그 리뷰 전문)는 8-10 `C9` 와 다른 수였다. 두 수는 서로 다른 칸을 센다. 빠질 경로만
+    붙은 칸을 살린 2026-11-01 고침이 남는 경로의 칸까지 풀지는 않는다 — 그 칸을 어떻게 볼지는
+    업무 규칙이다.
     """
     inputs = _capacity_inputs(["Process-A", "Process-B", "Process-C"])
     inputs["upeh"] = pd.concat(
