@@ -39,6 +39,7 @@ PAGE = PROJECT_ROOT / "app_pages" / "space_status.py"
 COLOR_BASIS_KEY = "space_color_basis"
 AS_OF_KEY = "space_status_as_of"
 COMPARE_KEY = "space_compare_official_v1"
+ARRIVAL_KEY = "space_arrival_dates_v1"
 
 
 @pytest.fixture
@@ -134,20 +135,29 @@ def test_fab_view_matches_the_page(fleet: Path, captured: list[dict[str, Any]]) 
 def test_as_of_basis_and_compare_follow_the_page(
     fleet: Path, captured: list[dict[str, Any]]
 ) -> None:
-    """기준일(페이더를 놓은 날) · 색 기준 투자Capa · 「공식과 견주기」 를 켠 회차도 같다."""
+    """기준일(페이더를 놓은 날) · 색 기준 투자Capa · 「공식과 견주기」 · 「반입 일정」 을 켠 회차도
+    같다."""
     floor = _floors_with_units(fleet)[0]
     released = date.today() + timedelta(days=45)
     page = _page_call(
         fleet,
         captured,
         floor=floor,
-        state={AS_OF_KEY: released, COLOR_BASIS_KEY: COLOR_BASIS_CAPA, COMPARE_KEY: True},
+        state={
+            AS_OF_KEY: released,
+            COLOR_BASIS_KEY: COLOR_BASIS_CAPA,
+            COMPARE_KEY: True,
+            ARRIVAL_KEY: True,
+        },
     )
     context = space_editor.open_context(
         str(fleet), today=None, as_of=released, basis=COLOR_BASIS_CAPA
     )
-    mine = space_editor.floor_view(context, space_editor.parse_floor(floor), compare=True)
+    mine = space_editor.floor_view(
+        context, space_editor.parse_floor(floor), compare=True, arrival=True
+    )
     assert page["data"]["asOf"] == released.isoformat()
+    assert page["data"]["arrivalDates"] is True
     assert _canonical(_island(mine)) == _canonical(page)
 
 
