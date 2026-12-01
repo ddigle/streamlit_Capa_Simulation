@@ -3,7 +3,8 @@
 // 요약 엑셀) · 「시나리오 비교 · 차이 큰 분류」 접힌 상자(덤벨). 그리는 값은 모두 서버 덩이(지문 등록표 id) 그대로다(결정 4).
 // 보는 조건은 브라우저 값(state/home.ts)이고 서버가 고친 값(새 공정 · 본 공정 · 풀린 프리셋 · 심은 비교 짝)을 받아 덮는다.
 // 「HOME 설정」 상자 · 팝업(쓰기)은 설정 갈래 몫이다 — 이 화면은 homeStore.openDialog === 'settings' 를 열어 둘 뿐이다.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions } from '../../api/types.ts'
@@ -13,7 +14,7 @@ import { appStore, useApp } from '../../state/app.ts'
 import { homeStore, useHome } from '../../state/home.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { summaryHref, useHomeView, type HomeData, type HomeView } from './api.ts'
+import { homeViewKey, summaryHref, useHomeView, type HomeData, type HomeView } from './api.ts'
 import { HomeBoard } from './HomeBoard.tsx'
 import { KeyProcessDialog, ProcessFilterDialog } from './HomeDialogs.tsx'
 import { HomeConditionFields, HomeViewCard } from './HomeSidebar.tsx'
@@ -39,11 +40,9 @@ function SummarySheet(props: { href: string; make: string; label: string }) {
   const [made, setMade] = useState<{ href: string; url: string; name: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
-  useEffect(() => {
-    return () => {
-      if (made) URL.revokeObjectURL(made.url)
-    }
-  }, [made])
+  // 받은 통의 주소는 새 통으로 바꿀 때만 걷는다 — 떠난 탭은 <Activity hidden> 으로 effect 가 정리되지만 칸(상태)은 남아, 정리에서
+  // 걷으면 돌아온 뒤 「요약 엑셀」 이 걷힌 주소를 가리킨다.
+  const held = useRef<string | null>(null)
   if (made && made.href === props.href) {
     return (
       <a className="capa-button capa-home-sheet" data-key="home_summary_xlsx" href={made.url} download={made.name}>
@@ -68,6 +67,8 @@ function SummarySheet(props: { href: string; make: string; label: string }) {
           const encoded = /filename\*=UTF-8''([^;]+)/.exec(disposition)?.[1]
           const name = encoded ? decodeURIComponent(encoded) : 'Home_Summary.xlsx'
           const url = URL.createObjectURL(await response.blob())
+          if (held.current) URL.revokeObjectURL(held.current)
+          held.current = url
           setMade({ href: props.href, url, name })
         } catch {
           setFailed(SHELL_TEXT.failed)
@@ -111,10 +112,26 @@ export default function Home() {
 
   // 서버가 고친 보는 조건을 브라우저 값에 덮고, 이번 계산의 조회 조건 줄 · 알림을 껍데기에 알린다(HOME 칸 둘은 이 화면이 패널 안
   // 화면 칸에 직접 그린다 — 껍데기 줄에서는 뺀다). 리비전을 칩으로 바꾼 뒤 첫 응답이면 그 프리셋 조회기간으로 세운다.
+  const queryClient = useQueryClient()
   useEffect(() => {
     if (!data || query.isPlaceholderData) return
-    homeStore.getState().absorb(data.resolved)
     const app = appStore.getState()
+    const held = homeStore.getState()
+    // 서버가 고친 보는 조건으로 바뀔 키에 같은 답을 먼저 심는다 — 고친 값을 되실어도 같은 화면이라(서버 시험) 첫 화면 · 칩
+    // 누름마다 같은 묶음을 두 번 받지 않는다(껍데기 상태 응답과 같은 꼴).
+    const settled = data.resolved
+    const nextSource: Source = { revision: app.revision, period: app.period ?? data.meta.period }
+    const nextView: HomeView = {
+      toggles: held.toggles,
+      basis: held.basis,
+      preset: settled.preset ?? held.preset,
+      include: settled.include ?? held.include,
+      seen: settled.seen ?? held.seen,
+      comparison: settled.comparison.length ? settled.comparison : null,
+      theme: app.theme,
+    }
+    if (app.revision === data.meta.revision) queryClient.setQueryData(homeViewKey(nextSource, nextView), data)
+    homeStore.getState().absorb(settled)
     if (data.meta.period && app.revision === data.meta.revision && app.period === null) {
       app.resolve(data.meta.revision, data.meta.period)
     }
@@ -125,7 +142,7 @@ export default function Home() {
     }
     const notes = block<{ items: AlertNote[] }>(data, 'alerts')?.items ?? []
     alertsStore.getState().ingest(notes, { title: TITLE, href: '' })
-  }, [data, query.isPlaceholderData])
+  }, [data, query.isPlaceholderData, queryClient])
 
   const conditions = block<Conditions>(data, 'conditions')
   const fields = (conditions?.rows ?? []).filter((row) => (row as unknown as { page?: boolean }).page) as unknown as PageField[]

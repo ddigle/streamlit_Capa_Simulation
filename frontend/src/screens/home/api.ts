@@ -58,9 +58,14 @@ function viewKey(source: Source, view: HomeView): unknown[] {
   ]
 }
 
+/** 화면 값 묶음 질의 키 — 받은 답을 서버가 고친 보는 조건의 키에도 심을 때 같은 꼴로 짓는다. */
+export function homeViewKey(source: Source, view: HomeView): unknown[] {
+  return ['home', 'view', ...viewKey(source, view)]
+}
+
 export function useHomeView(source: Source, view: HomeView, enabled: boolean) {
   return useQuery({
-    queryKey: ['home', 'view', ...viewKey(source, view)],
+    queryKey: homeViewKey(source, view),
     queryFn: () => getJson<HomeData>(`/views/home${homeSearch(source, view)}`),
     staleTime: RECHECK_MS,
     placeholderData: keepPreviousData,

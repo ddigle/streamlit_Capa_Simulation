@@ -1,11 +1,11 @@
 {
- "about": "HOME 점검표 처분 기록(React 판 2차 · 화면 갈래 home-view, 2026-12-02). 보기 몫(test_home_page · 칩 · 공정 필터 · 시나리오 바꿈 · 요약 엑셀 등)은 항목마다 손으로 가르고, HOME 설정 팝업(쓰기) 몫은 「다른 화면」(설정 갈래), 다른 화면 · 바깥 틀 파일은 파일 단위로 가른다. 낱말: 통과 · 부분 · 장면(표본에 없는 장면 — 같은 함수) · 장치(Streamlit 회차 · 캐시 장치 — 새 서버에 없음) · 코드 · 다른 화면 · 미확인(이 웨이브 몫 — 확인 못 함) · 미구현(이 웨이브 몫 — 짓지 않음, 실패). 근거: 브라우저(머리 없는 Chrome C01–C18) · 서버 시험(tests/test_web_home_view.py) · 지문(등록표 덩이 대조) · 엑셀 대조 · 같은 함수 · 단위 시험(home.test.ts).",
+ "about": "HOME 점검표 처분 기록(React 판 2차 · 화면 갈래 home-view, 2026-12-02). 보기 몫(test_home_page · 칩 · 공정 필터 · 시나리오 바꿈 · 요약 엑셀 등)은 항목마다 손으로 가르고, HOME 설정 팝업(쓰기) 몫은 「다른 화면」(설정 갈래), 다른 화면 · 바깥 틀 파일은 파일 단위로 가른다. 낱말: 통과 · 부분 · 장면(표본에 없는 장면 — 같은 함수) · 장치(Streamlit 회차 · 캐시 장치 — 새 서버에 없음) · 코드 · 다른 화면 · 미확인(이 웨이브 몫 — 확인 못 함) · 미구현(이 웨이브 몫 — 짓지 않음, 실패). 근거: 브라우저(머리 없는 Chrome C01–C21) · 서버 시험(tests/test_web_home_view.py) · 지문(등록표 덩이 대조) · 엑셀 대조 · 같은 함수 · 단위 시험(home.test.ts).",
  "scope": "HOME 604항목 전부",
  "summary": {
-  "다른 화면": 474,
-  "장치": 28,
-  "통과": 54,
-  "부분": 26,
+  "다른 화면": 464,
+  "부분": 29,
+  "장치": 34,
+  "통과": 55,
   "미확인": 4,
   "미구현": 5,
   "장면": 13
@@ -112,11 +112,11 @@
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "코드",
    "id": "test_app_navigation::test_a_tab_scoped_card_remembers_its_state_across_a_page_round_trip",
    "confidence": "상",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
+   "verdict": "부분",
+   "note": "부분 — 카드 펼침은 화면 값 칸(card.home — 처음 펼침) · 탭 왕복 펼침 기억은 눌러 보지 않음",
    "sentence": "HOME 에만 서는 `LOB 표시 조건` 카드는 **기억 칸**이 없으면 왕복할 때마다 기본값으로 돌아간다."
   },
   {
@@ -124,8 +124,8 @@
    "evidence": "",
    "id": "test_app_navigation::test_an_ignored_home_cell_click_reruns_the_figures_in_their_own_event_slots",
    "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
+   "verdict": "장치",
+   "note": "장치 — 프래그먼트 · 이벤트 칸(React 는 누름 처리기에서 이동 정보 없으면 아무것도 안 함)",
    "sentence": "HOME 월 그림의 무시되는 클릭(과거 실적 칸·같은 칸 다시 누르기·더블클릭)은 그림 프래그먼트(`render_home_figures`)만 다시 돌린다. 그 프래그먼트는 스타일만 든 `st.html`(구분 컬럼 폭·라벨 칸 내림·월 캔버스 폭)을 이벤트 칸에 쓴다 — 프래그먼트 회차가 전체 실행 때와 **같은 자리에 같은 내용**만 쓰는지 진짜 프래그먼트"
   },
   {
@@ -184,11 +184,11 @@
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "브라우저",
    "id": "test_app_navigation::test_opening_and_closing_a_condition_dialog_leaves_the_numbers_alone",
    "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
+   "verdict": "통과",
+   "note": "C18 — 팝업을 열고 닫아도 판정 대상 · 그림 그대로(다시 받지 않음)",
    "sentence": "같은 숫자 — 값 칸으로 팝업을 열고 닫는 것은 열림 키와 초안만 바꾼다. 활성 리비전· `content_token`·조회기간과 HOME 의 Figure·글이 열기 전과 같다. AppTest 는 여는 콜백이 물러나는 길(앱 전체 재실행)을 탄다 — 프래그먼트 회차는 페이지를 아예 다시 그리지 않는다."
   },
   {
@@ -265,11 +265,11 @@
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_app_navigation::test_the_home_main_case_chips_follow_the_real_official_check",
    "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
+   "verdict": "부분",
+   "note": "부분 — 칩 공식버전은 저장소 최신 공식버전(입장 요약 세션 값 대신) · slot_chips 그대로",
    "sentence": "실제 `app.py` 배선 — 입장 화면 요약의 공식버전 확인 → HOME 제목 줄 칩 → 사이드바 불러오기."
   },
   {
@@ -277,8 +277,8 @@
    "evidence": "",
    "id": "test_app_navigation::test_the_home_main_case_chips_read_no_database_on_a_rerun",
    "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
+   "verdict": "장치",
+   "note": "장치 — 회차 없음(요청마다 load_main_case_targets 쓰기 세대 캐시)",
    "sentence": "규칙 23 — HOME 제목 줄의 주요 Case 칩도 회차마다 DB 를 읽지 않는다."
   },
   {
@@ -287,7 +287,7 @@
    "id": "test_app_navigation::test_the_home_panel_rows_and_settings_box_stay_while_the_settings_popup_is_open",
    "confidence": "하",
    "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
+   "note": "HOME 설정 팝업(쓰기) — 설정 갈래 몫",
    "sentence": "HOME 은 탭 없이 한 화면이라(2026-11-02) 주요공정 히트맵 줄·공정 필터 줄·`LOB 표시 조건` 카드·「HOME 설정」 상자가 늘 선다 — 「HOME 설정」 팝업을 연 회차에도 그대로다."
   },
   {
@@ -376,8 +376,8 @@
    "evidence": "",
    "id": "test_app_navigation::test_the_toolbar_iframe_carries_the_second_press_guard_for_home_cell_charts",
    "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
+   "verdict": "장치",
+   "note": "장치 — 둘째 누름 거름 iframe(React 는 누름 한 번에 주소 하나)",
    "sentence": "누르면 공정 Capa 상세로 옮기는 HOME 세 월 그림의 둘째 누름 거름은 테마 버튼 iframe 에 한 번 실린다(`components/cell_press_guard.py`). 빠지면 칸 더블클릭의 둘째 누름이 떠나는 HOME 프래그먼트 회차를 청해 옮긴 화면 본문이 빈 채 남는다(2026-10-27 E2E)."
   },
   {
@@ -385,8 +385,8 @@
    "evidence": "",
    "id": "test_app_navigation::test_the_toolbar_iframe_carries_the_touch_scroll_guard_for_home_cell_charts",
    "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
+   "verdict": "장치",
+   "note": "장치 — 터치 스크롤 막이 iframe",
    "sentence": "칸 선택을 켠 그림(HOME 두 월 그림·공정 Capa 상세 결합 캔버스·가용설비 비교 시트·제약 시뮬레이션 그래프와 계산표) 위에서 시작한 터치가 화면을 스크롤하게 하는 막이는 테마 버튼 iframe 에 한 번 실린다(`components/plotly_touch_scroll.py`). 빠지면 그 그림 위 터치 스크롤이 다시 막힌다."
   },
   {
@@ -872,7 +872,7 @@
    "id": "test_dialog_host::test_close_to_app_turns_the_closing_round_into_a_whole_app_round",
    "confidence": "하",
    "verdict": "장치",
-   "note": "장치 — Streamlit 팝업 호스트(열림 칸 · 프래그먼트 회차) — React 는 화면 상태(homeStore.openDialog) 하나",
+   "note": "장치 — 팝업 호스트 닫는 회차",
    "sentence": "닫는 회차에 페이지가 할 일이 있는 팝업(HOME 설정)은 `close_to_app` 이다 — 콜백의 `st.rerun()` 이 그 상호작용을 앱 전체 회차로 바꾼다."
   },
   {
@@ -1489,11 +1489,11 @@
   },
   {
    "owner": "home",
-   "evidence": "브라우저",
+   "evidence": "브라우저 · 지문",
    "id": "test_home_main_case_chips::test_clicking_a_case_loads_it_exactly_like_the_sidebar",
    "confidence": "중",
    "verdict": "부분",
-   "note": "부분 — C13 리비전 · 머리 띠 · 칠함 바뀜, 사이드바 「…불러왔습니다」 알림은 없음",
+   "note": "부분 — C13 리비전 · 머리 띠 · 칠함 바뀜, Case2 판 지문 HOME 덩이 같음 — 불러오기 성공 사건 알림(FL-01 「…불러왔습니다」)은 없음",
    "sentence": "칩을 누르면 활성 시나리오가 그 리비전이 되고 사이드바 칸·알림·머리 띠가 함께 바뀐다."
   },
   {
@@ -2177,7 +2177,7 @@
    "id": "test_home_page::test_only_the_three_month_figures_open_the_process_detail_on_a_cell_click",
    "confidence": "중",
    "verdict": "통과",
-   "note": "누름 꼴이 월 그림 셋에만 · C10 주요공정 칸 → 공정 Capa 상세 주소",
+   "note": "누름 꼴이 월 그림 셋에만 · C10 · C21 진짜 마우스 누름(주요공정 칸 · LOB B/N 막대) → 공정 Capa 상세 주소",
    "sentence": "칸·막대를 누르면 공정 Capa 상세가 열리는 그림은 `Capa LOB 현황`(생산계획 LOB 의 B/N 막대 · B/N Top 5 막대 — 2026-10-18 사용자 요청)·`주요공정 확보율`·`상세 B/N 공정` 월 그림 셋뿐이다."
   },
   {
@@ -2609,7 +2609,7 @@
    "id": "test_home_summary_workbook::test_the_make_button_builds_on_press_and_the_download_takes_its_place",
    "confidence": "중",
    "verdict": "통과",
-   "note": "C09 두 걸음 · 파일 이름 · 칸 값 지금 앱과 같음",
+   "note": "C09 두 걸음 · 파일 이름 · C19 탭 다녀와도 내려받힘 · 칸 값 지금 앱과 같음",
    "sentence": "평소 HOME 회차는 통을 짓지 않는다 — 제목 줄 끝 칸에 첫 걸음 「요약 엑셀 만들기」 만 선다. 누른 회차에 바로 지어 같은 칸에 「요약 엑셀」(파일 이름은 조회기간 첫 달 · 끝 달, 저장 안 한 고침이면 `_unsaved`)이 서고, 같은 조건의 다음 회차는 다시 짓지 않는다. 조건이 바뀌면 (그림 조건이 그대로인 조건 줄만이어도) 다시 첫 걸음이"
   },
   {
@@ -2725,8 +2725,8 @@
    "evidence": "",
    "id": "test_page_tabs::test_a_tab_pressed_while_home_computes_moves_before_home_computes_again",
    "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
+   "verdict": "장치",
+   "note": "장치 — Streamlit 회차(빠른 재실행)",
    "sentence": "HOME 계산 중에 누른 탭은 서버가 곧바로 세운 새 회차(`runner.fastReruns`)의 맨 앞 (`st.navigation()` 바로 뒤)에서 옮긴다 — 그 회차는 HOME 본문(`get_home_simulation`)을 부르지 않는다(사내 리뷰 202610271800 발견 3). 콜백이 적은 대기 칸을 그 회차에 적어 재현한다."
   },
   {
@@ -3085,8 +3085,8 @@
    "evidence": "",
    "id": "test_process_detail_state::test_a_cell_click_in_the_home_fragment_switches_outside_the_callback",
    "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "공정 Capa 상세 갈래 몫(받는 쪽)",
+   "verdict": "장치",
+   "note": "장치 — Streamlit switch_page · 프래그먼트 콜백",
    "sentence": "Streamlit 1.63 의 `st.switch_page` 는 끝에 `st.empty()` 를 그려, 프래그먼트 콜백 안에서 부르면 「A fragment rerun was triggered with a callback that displays one or more elements」 경고를 남긴다(사내 리뷰 202610182227 — 칸을 누를 때마다 한 "
   },
   {
@@ -3109,11 +3109,11 @@
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "코드",
    "id": "test_process_detail_state::test_a_home_cell_refused_at_the_tab_limit_does_not_come_back_on_a_later_run",
    "confidence": "상",
-   "verdict": "다른 화면",
-   "note": "공정 Capa 상세 갈래 몫(받는 쪽)",
+   "verdict": "부분",
+   "note": "부분 — 칸 누름은 바깥 틀 뒤로 · 앞으로 길(탭 상한 거름 · TAB-01)을 탄다 · 상한에서 눌러 보지 않음",
    "sentence": "상한(10개)에서 거절된 HOME 칸 누름은 아무것도 남기지 않는다. 그림 선택은 값이 남는 위젯이고 브라우저는 거절된 뒤에도 그 선택을 들고 있다가 다음 조작마다 되보낸다. 상한을 본문에서 거르면 그 `st.rerun()` 이 그림을 그리기 전에 끊어 서버가 선택 값을 걷고, 탭 하나를 닫은 다음 회차에 되보낸 선택이 「바뀐 값」으로 다시 들어와 거절했던"
   },
   {

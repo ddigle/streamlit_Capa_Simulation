@@ -146,6 +146,25 @@ def test_parse_query_reads_defaults_and_refuses_other_shapes() -> None:
 
 
 # --------------------------------------------------------------------------- 창구 끝-끝
+@pytest.fixture
+def session_touches(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """`st.session_state` 에 닿은 자리(파일:줄) — 계산 창구는 빈 목록이어야 한다."""
+    import traceback
+
+    import streamlit.runtime.state.session_state_proxy as proxy
+
+    touched: list[str] = []
+    real = proxy.get_session_state
+
+    def traced() -> Any:
+        frames = [f for f in traceback.extract_stack()[:-1] if "capa_simulation" in f.filename]
+        touched.append(" / ".join(f"{Path(f.filename).name}:{f.lineno}" for f in frames[-3:]))
+        return real()
+
+    monkeypatch.setattr(proxy, "get_session_state", traced)
+    return touched
+
+
 @pytest.fixture(scope="module")
 def host(tmp_path_factory: pytest.TempPathFactory) -> Any:
     """빈 저장소 — 첫 계산 요청이 내장 시드를 공식버전으로 세운다(운영 서버 아님)."""
@@ -242,7 +261,7 @@ def test_bad_queries_are_refused_with_a_readable_reason(host: Any) -> None:
 
 
 def test_a_stop_draws_the_locked_scene_with_hm01(
-    host: Any, monkeypatch: pytest.MonkeyPatch
+    host: Any, monkeypatch: pytest.MonkeyPatch, session_touches: list[str]
 ) -> None:
     from capa_simulation.services import simulation_cache
 
@@ -263,24 +282,22 @@ def test_a_stop_draws_the_locked_scene_with_hm01(
     # 카드(토글)는 멈춘 회차에도 선다 — 오류가 시키는 조작을 하게.
     assert len(blocks["home/card.view"]["toggles"]["items"]) == 7
     assert "home/lob.months" not in blocks
+    assert _beyond_known_page_read(session_touches) == [], "멈춤 장면도 세션에 닿지 않는다"
+
+
+# 알려진 예외 하나 — 오류 · 빈 상태 알림 표지(`data_error_mark.data_error_note` → `alerts._base`)가
+# 화면 칸(`alerts.current_page`)을 세션에서 읽는다(읽기만 — Static Capa 멈춤 장면과 같은 공용
+# 길). 공용 함수를 고치는 일은 이 갈래 밖이라 남긴다(open point). 그 밖의 닿음은 없어야 한다.
+KNOWN_PAGE_READ = "alerts.py:671"
+
+
+def _beyond_known_page_read(touched: list[str]) -> list[str]:
+    return [where for where in touched if not where.endswith(KNOWN_PAGE_READ)]
 
 
 def test_the_home_routes_never_touch_the_streamlit_session(
-    host: Any, monkeypatch: pytest.MonkeyPatch
+    host: Any, session_touches: list[str]
 ) -> None:
-    import traceback
-
-    import streamlit.runtime.state.session_state_proxy as proxy
-
-    touched: list[str] = []
-    real = proxy.get_session_state
-
-    def traced() -> Any:
-        frames = [f for f in traceback.extract_stack()[:-1] if "capa_simulation" in f.filename]
-        touched.append(" / ".join(f"{Path(f.filename).name}:{f.lineno}" for f in frames[-3:]))
-        return real()
-
-    monkeypatch.setattr(proxy, "get_session_state", traced)
     for target in (
         "/api/v1/views/home",
         "/api/v1/views/home?theme=dark&advance=1&execution=1&gap=1&customer=1&edp=1&past=0",
@@ -288,11 +305,11 @@ def test_the_home_routes_never_touch_the_streamlit_session(
         "/api/v1/views/home/summary.xlsx",
     ):
         assert http(host, "GET", target).status == 200, target
-    assert touched == []
+    assert session_touches == []
 
 
 def test_no_official_is_a_scene_not_a_refusal(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, session_touches: list[str]
 ) -> None:
     monkeypatch.setattr(calc_entry, "latest_official", lambda _database: None)
     monkeypatch.setattr(calc_entry, "_ensure_bootstrapped", lambda _database: None)
@@ -311,3 +328,4 @@ def test_no_official_is_a_scene_not_a_refusal(
     fields = [row for row in blocks["home/conditions"]["rows"] if row.get("page")]
     assert fields and all(row["disabled"] for row in fields)
     assert fields[0]["value"] == blocks["home/error"]["line"]
+    assert _beyond_known_page_read(session_touches) == [], "공식버전 없음 장면도 세션에 닿지 않는다"
