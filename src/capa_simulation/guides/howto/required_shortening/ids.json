@@ -69,6 +69,7 @@
     "target:card@05_card_top",
     "target:card_badge@05_card_top",
     "target:compare_select@04_sidebar_conditions",
+    "target:csv_all@15_downloads_open",
     "target:csv_months@15_downloads_open",
     "target:csv_units@15_downloads_open",
     "target:cum_days@13_cumulative_filled",

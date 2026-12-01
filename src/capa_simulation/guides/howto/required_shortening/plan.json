@@ -360,6 +360,7 @@
       ],
       "targets": {
         "csv_units": "key:equipment_shortening_units_csv",
+        "csv_all": "key:equipment_shortening_units_all_levels_csv",
         "csv_months": "key:equipment_shortening_months_csv",
         "report_xlsx": "key:equipment_shortening_report_xlsx"
       }
