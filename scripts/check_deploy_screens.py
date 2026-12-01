@@ -1670,7 +1670,7 @@ class Screen:
     def path(self) -> str:
         """브라우저의 지금 주소 경로. `page.url` 은 Playwright 가 이동 사건으로 고쳐 두는 값이라
         `time.sleep` 으로 기다리는 동안에는 사건을 받지 못해 옛 주소에 머문다 — 링크마다 다시 누를
-        때까지 10초씩 기다렸다(사내 리뷰 202610182227, 링크마다 약 72초). 페이지에 물어 읽는다."""
+        때까지 10초씩 기다렸다(사내 리뷰 202610182227, 링크마다 수십 초). 페이지에 물어 읽는다."""
         return str(self.js(_PATH_JS))
 
     def page_tabs(self) -> list[dict[str, bool]]:
