@@ -67,8 +67,10 @@ _LAZY_MODULES: Final = (
     "pandas",
     "capa_simulation.api.app",
     "capa_simulation.api.calc_entry",
+    "capa_simulation.api.equipment_scenarios",
     "capa_simulation.api.space_draft",
     "capa_simulation.api.space_editor",
+    "capa_simulation.api.write_gate",
     "capa_simulation.auth.grades",
     "capa_simulation.auth.request_context",
     "capa_simulation.components.app_header",
@@ -291,32 +293,12 @@ def parse_day(word: str | None, *, name: str) -> date | None:
 
 # --------------------------------------------------------------------------- 세션 없는 설비 세션
 def open_session(database: str) -> EquipmentSession:
-    """새 세션 기본값(최신 공식 발행 → 공식으로 볼 시나리오 최신)의 설비 세션 — 세션 칸을 읽지도
-    쓰지도 않는다(`resolve_equipment_session` 의 선택 없는 갈래와 같은 쌍)."""
-    from capa_simulation import equipment_scenario_activation as activation
-    from capa_simulation.persistence.equipment_cache import (
-        latest_equipment_revision_id,
-        load_equipment_scenario_catalog,
-        load_merged_equipment_snapshot,
-    )
+    """요청이 실은 설비 시나리오 쌍(질의 `eq` — `equipment_scenarios.EquipmentPairGate`)의 설비
+    세션. 쌍이 없으면 새 세션 기본값(최신 공식 발행 → 공식으로 볼 시나리오 최신 —
+    `resolve_equipment_session` 의 선택 없는 갈래와 같은 쌍)이다. 세션 칸을 읽지도 쓰지도 않는다."""
+    from capa_simulation.api import equipment_scenarios
 
-    catalog = load_equipment_scenario_catalog(database)
-    selection = activation._default_selection(catalog)
-    if selection is None:
-        return activation.EquipmentSession(catalog=catalog)
-    scenario = catalog.scenario(selection[0])
-    common_id = latest_equipment_revision_id(database)
-    snapshot = (
-        load_merged_equipment_snapshot(database, common_id, selection[1])
-        if common_id is not None
-        else None
-    )
-    return activation.EquipmentSession(
-        catalog=catalog,
-        scenario=scenario,
-        schedule_revision_id=selection[1],
-        snapshot=snapshot,
-    )
+    return equipment_scenarios.open_session(database, equipment_scenarios.requested_pair())
 
 
 # --------------------------------------------------------------------------- 화면 문맥

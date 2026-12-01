@@ -374,4 +374,6 @@ def api_app() -> ASGIApp:
         *admin_diag.routes(),
         Route("/{rest:path}", not_found, methods=ALL_METHODS),
     ]
-    return ApiHeaders(Starlette(routes=routes))
+    from capa_simulation.api.equipment_scenarios import EquipmentPairGate
+
+    return ApiHeaders(EquipmentPairGate(Starlette(routes=routes)))

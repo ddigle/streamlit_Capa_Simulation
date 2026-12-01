@@ -2,6 +2,7 @@
 // 리비전 · 조회기간은 첫 껍데기 상태 응답(최신 공식버전 + 리비전 프리셋)으로 세우고, 그 뒤 모든 창구
 // 요청에 싣는다 — 서버가 30초마다 공식버전을 다시 봐도 고른 리비전은 바뀌지 않는다(spike 5-4).
 import { createStore, useStore } from 'zustand'
+import { setEquipmentPairHeader } from '../api/client.ts'
 import type { Conditions } from '../api/types.ts'
 import type { NotedConditions } from '../shell/shownConditions.ts'
 
@@ -41,7 +42,8 @@ export type AppState = {
   activate: (revision: string, period: readonly [number, number]) => void
   /** 조회기간 팝업 「적용」. */
   setPeriod: (period: readonly [number, number]) => void
-  /** 고른 설비 시나리오 쌍(결정 7 — id 둘). null 이면 새 세션 기본값(최신 공식 발행). */
+  /** 고른 설비 시나리오 쌍(결정 7 — id 둘). null 이면 새 세션 기본값(최신 공식 발행). 고르면 모든 창구 요청의 머리
+   *  X-Capa-Eq 에 실린다(api/client.ts). */
   equipment: { scenario: string; revision: string | null } | null
   setEquipment: (pair: { scenario: string; revision: string | null }) => void
   setTheme: (theme: Theme) => void
@@ -60,7 +62,11 @@ export function createAppStore() {
     equipment: null,
     activate: (revision, period) => set({ revision, period: [period[0], period[1]], resolved: true }),
     setPeriod: (period) => set({ period: [period[0], period[1]] }),
-    setEquipment: (pair) => set({ equipment: { scenario: pair.scenario, revision: pair.revision } }),
+    setEquipment: (pair) => {
+      // 모든 창구 요청이 이 쌍을 싣는다(설비 화면 · 계산 · 저장이 고른 쌍을 따른다 — 지금 앱 사이드바 쌍과 같은 몫).
+      setEquipmentPairHeader(pair)
+      set({ equipment: { scenario: pair.scenario, revision: pair.revision } })
+    },
     resolve: (revision, period) => {
       const state = get()
       const same = state.revision === revision && state.period?.[0] === period[0] && state.period?.[1] === period[1]

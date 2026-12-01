@@ -1,7 +1,7 @@
 // 시나리오 관리 · 사이드바 조건 팝업 창구 부르기(질의 키는 frontend.md 5장 꼴 — [화면, 갈래, …조건]). 읽기는 TanStack
 // Query, 쓰기는 postJson(거절 본문의 글을 ApiError 에 싣는다). 서버가 지은 글 · 표 칸을 그대로 받는다(결정 4).
 import { useQuery } from '@tanstack/react-query'
-import { API_PREFIX, ApiError, getJson, tabMark } from './client.ts'
+import { API_PREFIX, ApiError, capaHeaders, getJson } from './client.ts'
 import type { AlertNote, Blocks, Cell, Meta } from './types.ts'
 
 export type Source = { revision: string | null; period: readonly [number, number] | null }
@@ -22,7 +22,7 @@ export async function postJson<T>(path: string, body: unknown, source?: Source):
   const response = await fetch(`${API_PREFIX}${path}${source ? sourceQuery(source) : ''}`, {
     method: 'POST',
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Capa-Tab': tabMark() },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
     body: JSON.stringify(body),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
@@ -299,6 +299,22 @@ export function useEquipmentView(pair: { scenario: string; revision: string | nu
 }
 
 export type EquipmentActivation = { scenario_id: string; schedule_revision_id: string | null; label: string; notices: Notice[] }
+export type EquipmentEdits = { unsaved: boolean; discard: string; discard_help: string }
+
+/** 그 탭의 저장하지 않은 설비 편집(설비 마스터 · Space 배치)이 있나 — 「이 리비전 불러오기」 확인 칸. */
+export function useEquipmentEdits(enabled: boolean) {
+  return useQuery({
+    queryKey: ['scenario_management', 'equipment-edits'],
+    queryFn: () => getJson<EquipmentEdits>('/equipment-scenarios/edits'),
+    staleTime: 0,
+    enabled,
+  })
+}
+
+export function discardEquipmentEdits(): Promise<{ discarded: boolean }> {
+  return postJson<{ discarded: boolean }>('/equipment-scenarios/edits/discard', {})
+}
+
 export function fetchEquipmentActivation(scenario: string, revision: string | null): Promise<EquipmentActivation> {
   const query = new URLSearchParams({ scenario })
   if (revision) query.set('revision', revision)

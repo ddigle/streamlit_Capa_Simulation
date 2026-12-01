@@ -2,7 +2,7 @@
 // 화면 값(목표 · 기준 · 달 · 공정 · 진척 비교 · 차례 · 날수 · UPEH 가정)은 브라우저가 들고(결정 7) 요청마다 싣는다.
 // 빈 값은 질의에 싣지 않는다 — 서버가 새 세션 첫 화면 값(공용 조회 조건 심기)으로 채운다.
 import { useQuery } from '@tanstack/react-query'
-import { API_PREFIX, ApiError, getJson, tabMark } from '../../api/client.ts'
+import { API_PREFIX, ApiError, capaHeaders, equipmentPairParam, getJson } from '../../api/client.ts'
 import { RECHECK_MS, type Source } from '../../api/queries.ts'
 import type { AlertNote, Blocks, Conditions, Meta, TableBlock } from '../../api/types.ts'
 
@@ -188,7 +188,10 @@ export function useWeeklyFigure(theme: 'light' | 'dark', enabled: boolean, stamp
 
 /** 내려받기 주소 — 누를 때 서버가 지금 화면 값으로 짓는다. */
 export function fileHref(source: Source, ask: Ask, key: string): string {
-  return `${API_PREFIX}${VIEW_PATH}/files/${encodeURIComponent(key)}${search(askParams(source, ask))}`
+  const params = askParams(source, ask)
+  const pair = equipmentPairParam()
+  if (pair) params.set('eq_pair', pair)
+  return `${API_PREFIX}${VIEW_PATH}/files/${encodeURIComponent(key)}${search(params)}`
 }
 
 export type WriteResult = { result: string; message: string; alerts?: AlertNote[] }
@@ -213,7 +216,7 @@ export async function sendJson(
   const response = await fetch(`${API_PREFIX}${path}${query ? search(query) : ''}`, {
     method,
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Capa-Tab': tabMark() },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
     body: JSON.stringify(body ?? {}),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')

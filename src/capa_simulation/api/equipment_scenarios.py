@@ -18,12 +18,16 @@
 
 from __future__ import annotations
 
+import json
 import re
+from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any, Final
+from urllib.parse import parse_qs
 
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 if TYPE_CHECKING:
     from capa_simulation.equipment_scenario_activation import EquipmentSession
@@ -62,6 +66,77 @@ def parse_pair(raw: str | None) -> tuple[str, str | None] | None:
     if matched is None:
         raise Refused(422, "bad_pair", "설비 시나리오 꼴이 아닙니다(<시나리오>:<리비전>).")
     return matched.group("scenario"), matched.group("schedule") or None
+
+
+# 요청 하나의 고른 쌍(질의 `eq`) — `EquipmentPairGate` 가 담고 설비 창구 모두가 읽는다
+# (`space_editor.open_session`). 비면 새 세션 기본값이다.
+_CURRENT_PAIR: ContextVar[tuple[str, str | None] | None] = ContextVar(
+    "capa_equipment_pair", default=None
+)
+
+
+def requested_pair() -> tuple[str, str | None] | None:
+    """지금 요청이 실은 설비 시나리오 쌍(없으면 None — 새 세션 기본값)."""
+    return _CURRENT_PAIR.get()
+
+
+PAIR_HEADER: Final = b"x-capa-eq"
+# 머리를 싣지 못하는 내려받기 주소(`<a download>`)의 질의 이름. `eq` 는 공정 Capa 상세 들어오는 길의
+# 카드 값(`process_detail_state.EQUIPMENT_PARAM`)이 먼저 쓰는 이름이라 겹치지 않게 따로 둔다.
+PAIR_QUERY: Final = "eq_pair"
+
+
+class EquipmentPairGate:
+    """모든 창구 요청의 머리 `X-Capa-Eq`(화면이 모든 요청에 싣는다 — 없으면 내려받기 주소의 질의
+    `eq_pair`)를 읽어 요청 문맥 칸에 담는다(순수 ASGI). 지금 앱은 사이드바가 고른 쌍을 세션이
+    들고 모든 설비 화면 · Capa 계산 · 저장이 그 쌍을 따른다 — 새 판은 브라우저가 쌍을 들고(결정 7)
+    요청마다 싣는다. 꼴이 틀리면 422."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        raw = next(
+            (
+                bytes(value).decode("latin-1")
+                for key, value in scope.get("headers", [])
+                if bytes(key).lower() == PAIR_HEADER
+            ),
+            "",
+        )
+        if not raw:
+            query = parse_qs(bytes(scope.get("query_string", b"")).decode("latin-1"))
+            raw = query.get(PAIR_QUERY, [""])[0]
+        try:
+            pair = parse_pair(raw)
+        except Refused as error:
+            body = json.dumps(
+                {
+                    "data": None,
+                    "alerts": [],
+                    "versions": {},
+                    "error": error.code,
+                    "message": error.message,
+                },
+                ensure_ascii=False,
+            ).encode("utf-8")
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": error.status,
+                    "headers": [(b"content-type", b"application/json; charset=utf-8")],
+                }
+            )
+            await send({"type": "http.response.body", "body": body})
+            return
+        token = _CURRENT_PAIR.set(pair)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _CURRENT_PAIR.reset(token)
 
 
 def open_session(database: str, pair: tuple[str, str | None] | None) -> EquipmentSession:
@@ -351,8 +426,66 @@ def activation_route(request: Request) -> Response:
     )
 
 
+def _equipment_edits(user: str, tab: str) -> int:
+    """그 탭의 저장하지 않은 설비 편집 수 — 설비 마스터 편집본 바뀐 칸 · 끼운 호기와 Space 배치
+    편집본."""
+    from capa_simulation.api import equipment_drafts, space_draft
+    from capa_simulation.services.equipment_grid import change_counts
+
+    count = 0
+    item = equipment_drafts.BOOK.previous(user, tab)
+    if item is not None:
+        with item.lock:
+            count += int(change_counts(item.view).total) + len(item.state.overlay)
+    with space_draft.STORE.lock:
+        drafts = [
+            draft
+            for key, draft in space_draft.STORE._by_key.items()
+            if key[0] == user and key[1] == tab
+        ]
+    count += sum(1 for draft in drafts if draft.has_changes)
+    return count
+
+
+@_handled
+def edits_route(request: Request) -> Response:
+    """그 탭의 저장하지 않은 설비 편집이 있나 — 「이 리비전 불러오기」 의 「변경을 버리고 불러오기」
+    확인(지금 `equipment_scenario_management` DISCARD_KEY)."""
+    from capa_simulation.api import app, space_draft
+    from capa_simulation.components.equipment_scenario_management import LOAD_DISCARD_HELP
+
+    user, tab = space_draft.who()
+    count = _equipment_edits(user, tab)
+    return app.envelope(
+        {
+            "unsaved": count > 0,
+            "discard": "변경을 버리고 불러오기",
+            "discard_help": LOAD_DISCARD_HELP,
+        }
+    )
+
+
+@_handled
+def edits_discard_route(request: Request) -> Response:
+    """그 탭의 설비 편집본(설비 마스터 · Space 배치)을 버린다 — 확인한 불러오기가 쌍을 바꾸기
+    전에."""
+    from capa_simulation.api import app, equipment_drafts, space_draft
+
+    user, tab = space_draft.who()
+    item = equipment_drafts.BOOK.previous(user, tab)
+    if item is not None:
+        equipment_drafts.BOOK.close(item.handle.draft_id, user)
+    with space_draft.STORE.lock:
+        keys = [key for key in space_draft.STORE._by_key if key[0] == user and key[1] == tab]
+    for key in keys:
+        space_draft.STORE.drop(key)
+    return app.envelope({"discarded": item is not None or bool(keys)})
+
+
 def routes() -> list[Route]:
     return [
         Route("/views/scenario-management/equipment", view_route, methods=["GET"]),
         Route("/equipment-scenarios/activation", activation_route, methods=["GET"]),
+        Route("/equipment-scenarios/edits", edits_route, methods=["GET"]),
+        Route("/equipment-scenarios/edits/discard", edits_discard_route, methods=["POST"]),
     ]

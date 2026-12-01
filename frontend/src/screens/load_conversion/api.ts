@@ -1,7 +1,7 @@
 // 생산 계획 창구 손잡이 — 편집본 열기 · 화면 값 묶음 · 편집 표 · 적용 · 붙여넣기 · 가상 제품 · 리비전 저장(api/production_plan.py).
 // 질의 키는 frontend 5-2 꼴 [화면, 무엇, 인자]. 편집본 판(epoch)이 키에 들어 적용 뒤 환산이 저절로 다시 받는다.
 import { useQuery } from '@tanstack/react-query'
-import { API_PREFIX, getJson, tabMark, type Envelope } from '../../api/client.ts'
+import { API_PREFIX, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
 import type { AlertNote, Blocks, Meta } from '../../api/types.ts'
 import type { DraftState } from '../../grid/index.ts'
 
@@ -108,7 +108,7 @@ async function call<T>(method: 'POST' | 'GET', path: string, body?: unknown): Pr
   const response = await fetch(`${API_PREFIX}${path}`, {
     method,
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Capa-Tab': tabMark() },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new PlanApiError(response.status, 'not_api', String(response.status))

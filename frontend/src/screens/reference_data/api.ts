@@ -1,7 +1,7 @@
 // 기준 정보 창구 손잡이 — 화면 값 묶음(종류마다) · 편집 표 열기 · 적용 · 붙여넣기 · 양식 CSV · STEP 추가 · 삭제.
 // 질의 키는 frontend 5-2 꼴 [영역, 무엇, 인자] — 화면 값 묶음은 쓴 조건(리비전 · 조회기간 · 종류 · 공용 공정)을 싣는다.
 import { useQuery } from '@tanstack/react-query'
-import { ApiError, API_PREFIX, getJson, tabMark, type Envelope } from '../../api/client.ts'
+import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
 import { RECHECK_MS, type Source, type ViewData } from '../../api/queries.ts'
 import type { AlertNote } from '../../api/types.ts'
 import type { DraftState } from '../../grid/index.ts'
@@ -81,7 +81,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(`${API_PREFIX}${path}`, {
     method: 'POST',
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Capa-Tab': tabMark() },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
     body: JSON.stringify(body),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')

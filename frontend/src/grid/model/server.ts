@@ -1,5 +1,5 @@
 // 서버 편집본 창구 손잡이(/api/v1/grid-drafts) — 만들기 · 칸 고침 · 되돌리기 · 버리기 · 적용. 브라우저는 편집본 번호와 op 만 보낸다(결정 7).
-import { API_PREFIX, tabMark, type Envelope } from '../../api/client.ts'
+import { API_PREFIX, capaHeaders, type Envelope } from '../../api/client.ts'
 import type { Counts, OpsBody, OpsReply, Transport } from '../history/sender.ts'
 import type { DraftCells, GridShell, PatchCell } from './store.ts'
 
@@ -32,7 +32,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   const response = await fetch(`${API_PREFIX}${path}`, {
     method,
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Capa-Tab': tabMark() },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new GridServerError(response.status, 'not_api', '서버 답이 창구 꼴이 아닙니다.')

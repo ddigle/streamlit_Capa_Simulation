@@ -2,7 +2,7 @@
 // 질의 키는 [화면, 무엇, 인자](frontend 5-2). 화면 값 묶음 키에는 쓴 조건(리비전 · 조회기간 · 조회일 · 거름 · 테마)을 싣는다 —
 // 그림 색이 테마마다 구워져 오므로 테마도 키에 든다(8-3). 저장 뒤에는 이 화면 키 앞머리를 비운다(남의 화면 공용 값도 이 키다).
 import { useQuery } from '@tanstack/react-query'
-import { API_PREFIX, ApiError, getJson, tabMark, type Envelope } from '../../api/client.ts'
+import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 import type { Blocks, Meta } from '../../api/types.ts'
 
@@ -81,7 +81,7 @@ export async function send<T>(method: string, path: string, body?: unknown, quer
   const response = await fetch(`${API_PREFIX}${path}${query}`, {
     method,
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Capa-Tab': tabMark() },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')

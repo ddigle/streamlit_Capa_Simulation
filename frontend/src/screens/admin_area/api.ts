@@ -2,7 +2,7 @@
 // 질의 키는 frontend.md 5장 꼴 [화면, 갈래]. 쓰기가 되면 Admin 묶음과 계산 · 껍데기 질의를 다시 묻게 한다 —
 // 표시명 · 표시순서 · 라인 그룹 · 부하 예외는 모든 계산 화면이 읽는 공용 설정이다(설계 shell 3-6).
 import { useQuery, type QueryClient } from '@tanstack/react-query'
-import { API_PREFIX, ApiError, getJson, tabMark, type Envelope } from '../../api/client.ts'
+import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
 import type { AlertNote, Blocks } from '../../api/types.ts'
 
 export const SCREEN = 'admin_area'
@@ -50,7 +50,7 @@ export async function send(method: 'POST' | 'PUT' | 'DELETE', path: string, body
   const response = await fetch(`${API_PREFIX}${path}`, {
     method,
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Capa-Tab': tabMark() },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
     body: JSON.stringify(body ?? {}),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')

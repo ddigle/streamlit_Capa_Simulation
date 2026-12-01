@@ -1,7 +1,7 @@
 // Space 현황 화면 창구 받기 — 화면 묶음(층 목록 · 설비 찾기 · 조건 카드) · 도면 data(층 · FAB 보기 · 편집기) · 저장 안 한 배치
 // 상자 · 층 사용 편집표, 그리고 쓰기(적용 · 배치 저장 · 버리기 · 층 사용 저장). 키 꼴은 ['space', 무엇, 인자](frontend 5-2).
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { API_PREFIX, ApiError, getJson, tabMark, type Envelope } from '../../api/client.ts'
+import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
 import type { EditorAssets, EditorCall } from '../../space/bridge.ts'
 import type { FloorEntry, ToggleMeta } from '../../space/api.ts'
 
@@ -236,7 +236,7 @@ export async function sendJson<T>(method: 'POST' | 'PUT', path: string, body: un
   const response = await fetch(`${API_PREFIX}${path}`, {
     method,
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Capa-Tab': tabMark() },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
     body: JSON.stringify(body),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')

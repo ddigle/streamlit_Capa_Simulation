@@ -2,7 +2,7 @@
 // 쓰기 답은 saved · unchanged 둘이고 거절(403 등급 · 409 겹침 · 422 값)은 ApiError 의 detail 글을 그린다. 저장 뒤에는
 // 이 창구와 공용 프로필을 읽는 화면 값(HOME · Static Capa 등)을 다시 받게 한다(낡은 판정 기준이 남지 않게).
 import { useQuery, type QueryClient } from '@tanstack/react-query'
-import { API_PREFIX, ApiError, getJson, tabMark } from '../../api/client.ts'
+import { API_PREFIX, ApiError, capaHeaders, getJson } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 
 export type Toggles = { past: boolean; edp: boolean; execution: boolean }
@@ -162,7 +162,7 @@ export async function send<T = SaveAnswer>(method: 'PUT' | 'POST', path: string,
   const response = await fetch(`${API_PREFIX}${path}`, {
     method,
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Capa-Tab': tabMark() },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
     body: JSON.stringify(payload),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')

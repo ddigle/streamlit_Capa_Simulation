@@ -1,7 +1,7 @@
 // 쓰기 창구 부르기 — 같은 출처 · 탭 표지 · 같은 요청 거름 열쇠(Idempotency-Key)를 싣는다. 거절(4xx)도 봉투를 풀어
 // 돌려준다 — 쓰기 거절은 화면이 알림 · 곁 한 줄 · 적어 둔 답변으로 그려야 해서 예외로 던지지 않는다.
 // 판 머리(X-Capa-Api)가 없거나 JSON 이 아니면 「서버가 바뀌었다」 로 읽고 ApiError 를 던진다.
-import { API_PREFIX, ApiError, tabMark, type Envelope } from './client.ts'
+import { API_PREFIX, ApiError, capaHeaders, type Envelope } from './client.ts'
 
 export type WriteAnswer<T> = {
   ok: boolean
@@ -29,7 +29,7 @@ export async function sendJson<T>(
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
-      'X-Capa-Tab': tabMark(),
+      ...capaHeaders(),
       'Idempotency-Key': idempotencyKey,
     },
     body: body === undefined ? null : JSON.stringify(body),
@@ -54,7 +54,7 @@ export async function sendJson<T>(
 export async function fetchAnswer<T>(path: string): Promise<WriteAnswer<T>> {
   const response = await fetch(`${API_PREFIX}${path}`, {
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', 'X-Capa-Tab': tabMark() },
+    headers: { Accept: 'application/json', ...capaHeaders() },
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
   let parsed: (Envelope<T> & { error?: unknown; message?: unknown }) | null = null

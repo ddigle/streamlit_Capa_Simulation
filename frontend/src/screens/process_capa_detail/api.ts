@@ -1,7 +1,7 @@
 // 공정 Capa 상세 창구(api/process_detail_view.py) — 화면 값 묶음 · 경로 인자 · 내려받기 주소. 질의 키는 state.ts 의
 // viewSearch 한 곳에서 지은 글을 그대로 싣는다(테마 · 공정 · 보기 조건 · UPEH 가 모두 든다).
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { API_PREFIX, getJson } from '../../api/client.ts'
+import { API_PREFIX, equipmentPairParam, getJson } from '../../api/client.ts'
 import type { AlertNote, Conditions, Meta, TableBlock } from '../../api/types.ts'
 import type { FigurePayload } from '../../charts/types.ts'
 import { SCREEN } from './state.ts'
@@ -167,5 +167,7 @@ export function useRouteFactors(search: string, month: number | null, enabled: b
 export function fileHref(kind: 'units.csv' | 'sheet.xlsx', search: string): string {
   const params = new URLSearchParams(search)
   params.delete('theme')
+  const pair = equipmentPairParam()
+  if (pair) params.set('eq_pair', pair)
   return `${API_PREFIX}${BASE}/${kind}?${params.toString()}`
 }

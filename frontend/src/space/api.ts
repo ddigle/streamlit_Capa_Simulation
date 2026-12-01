@@ -1,6 +1,6 @@
 // Space 편집기 섬 창구 받기 — 등록 글 · 층 보기 · FAB 보기 · 편집기 · 적용(편집본 꼴만).
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { API_PREFIX, ApiError, getJson, tabMark, type Envelope } from '../api/client.ts'
+import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../api/client.ts'
 import type { EditorAssets, EditorCall } from './bridge.ts'
 
 /** 층 하나 — selectable 은 「층 바로 가기」 에 서는가(사용 층과 지금 연 층). */
@@ -86,7 +86,7 @@ export async function postApply(query: SpaceQuery, payload: unknown): Promise<Ap
   const response = await fetch(`${API_PREFIX}${base}${text ? `?${text}` : ''}`, {
     method: 'POST',
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Capa-Tab': tabMark() },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
     body: JSON.stringify(payload),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')

@@ -53,10 +53,31 @@ export function tabMark(): string {
   }
 }
 
+const EQUIPMENT_HEADER = 'X-Capa-Eq'
+let equipmentPairText: string | null = null
+
+/** 고른 설비 시나리오 쌍(결정 7 — id 둘)을 모든 창구 요청에 싣는다(서버 `EquipmentPairGate` — 꼴 「시나리오:리비전」).
+ *  null 이면 싣지 않는다 — 서버가 새 세션 기본값(최신 공식 발행)을 연다. */
+export function setEquipmentPairHeader(pair: { scenario: string; revision: string | null } | null): void {
+  equipmentPairText = pair ? `${pair.scenario}:${pair.revision ?? ''}` : null
+}
+
+/** 머리를 싣지 못하는 내려받기 주소(<a download>)에 붙일 질의 `eq_pair` 값(고른 쌍이 없으면 null). */
+export function equipmentPairParam(): string | null {
+  return equipmentPairText
+}
+
+/** 창구 요청 공통 머리 — 탭 표지 · 고른 설비 시나리오 쌍. */
+export function capaHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { [TAB_HEADER]: tabMark() }
+  if (equipmentPairText) headers[EQUIPMENT_HEADER] = equipmentPairText
+  return headers
+}
+
 export async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(`${API_PREFIX}${path}`, {
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', [TAB_HEADER]: tabMark() },
+    headers: { Accept: 'application/json', ...capaHeaders() },
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
   if (!response.ok) {
