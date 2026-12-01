@@ -14,13 +14,13 @@ describe('개발용 경로', () => {
     expect(devPageName('/_dev/chart/')).toBe('chart')
   })
 
-  it('편집 표 · 그림 두 시연이 있다', () => {
-    expect(Object.keys(DEV_PAGES).sort()).toEqual(['chart', 'grid'])
+  it('편집 표 · 그림 · HOME 설정 시연이 있다', () => {
+    expect(Object.keys(DEV_PAGES)).toEqual(expect.arrayContaining(['chart', 'grid', 'home_settings']))
   })
 
   it('모르는 이름은 시연 목록을 그린다', () => {
     render(<DevRoutes pathname="/_dev/nope" />)
     const links = screen.getByTestId('capa-dev-index').querySelectorAll('a')
-    expect([...links].map((link) => link.getAttribute('href'))).toEqual(['/_dev/grid', '/_dev/chart'])
+    expect([...links].map((link) => link.getAttribute('href'))).toEqual(Object.keys(DEV_PAGES).map((name) => `/_dev/${name}`))
   })
 })

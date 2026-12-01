@@ -474,3 +474,11 @@ def test_past_data_parses_then_saves_with_the_stored_tables(host: Any) -> None:
         "POST",
     )
     assert status == 422
+
+
+def test_the_box_part_carries_only_box_texts_without_a_calculation(host: Any) -> None:
+    response = http(host, "GET", "/api/v1/home/settings?part=box")
+    assert response.status == 200
+    data = json.loads(response.body)["data"]
+    assert data["texts"]["title"] == "HOME 설정"
+    assert set(data) == {"read_only", "texts"}

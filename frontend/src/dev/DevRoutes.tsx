@@ -20,6 +20,7 @@ export const DEV_PAGES: Readonly<Record<string, DevPage>> = {
     about: '확보율 히트맵 창구(/api/v1/figures/…)를 감싸개로 그림',
     page: lazy(() => import('./ChartDevPage.tsx')),
   },
+  home_settings: { title: 'HOME 설정', about: '「HOME 설정」 상자 · 팝업(공용 설정 다섯 탭)', page: lazy(() => import('./HomeSettingsDevPage.tsx')) },
 }
 
 export function isDevPath(pathname: string): boolean {

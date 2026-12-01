@@ -265,6 +265,7 @@ def texts() -> dict[str, Any]:
         "tabs": [_icon_label(label) for label in HOME_SETTINGS_TAB_LABELS],
         "shared_save_help": pref.SHARED_SAVE_HELP,
         "note_label": "변경 메모",
+        "grid_bad": "못 읽은 칸이 있습니다 — 수로 적거나 비웁니다.",
         "dimension": pref.DIMENSION_COLUMN,
         "threshold": {
             "title": "확보율 판정 기준",
@@ -1099,9 +1100,26 @@ def _num(value: Any) -> str:
     return "" if number is None else f"{number:.0f}"
 
 
+def box_data() -> dict[str, Any]:
+    """사이드바 상자 글만(계산 없음 — `?part=box`). 재료를 받기 전에도 상자 풍선이 선다."""
+    from capa_simulation.components import home_settings as box
+
+    return {
+        "read_only": _read_only(),
+        "texts": {
+            "title": box.SETTINGS_TITLE,
+            "box_help": box.SETTINGS_HELP,
+            "pending_help": box.PENDING_HELP,
+            "stopped_help": box.STOPPED_HELP,
+        },
+    }
+
+
 def settings_route(request: Request) -> JSONResponse:
-    """F01 — 「HOME 설정」 팝업 재료(읽기만 — 쓰지 않는다)."""
+    """F01 — 「HOME 설정」 팝업 재료(읽기만 — 쓰지 않는다). `?part=box` 면 상자 글만."""
     try:
+        if request.query_params.get("part") == "box":
+            return _envelope(box_data())
         return _envelope(settings_data(request))
     except calc_entry.SourceError as exc:
         return _refusal(exc.status, exc.code, exc.message)

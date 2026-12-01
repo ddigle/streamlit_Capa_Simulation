@@ -1,0 +1,164 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SettingsData } from './api.ts'
+import { HomeSettingsDialog } from './index.tsx'
+import { pastDraft } from './pending.ts'
+import { homeSettingsStore } from './state.ts'
+
+const MONTHS = [202601, 202602]
+
+function fixture(readOnly = false): SettingsData {
+  const caption = '공용 버전 v3 · 웹 직접 편집 · 2026-12-01 09:00'
+  return {
+    read_only: readOnly,
+    stopped: null,
+    texts: {
+      title: 'HOME 설정',
+      box_help: '상자 풍선',
+      pending_help: '대기 풍선',
+      stopped_help: '멈춤 풍선',
+      tabs: [
+        { icon: 'compare_arrows', label: '비교 · 주요 Case' },
+        { icon: 'rule', label: '판정 기준' },
+        { icon: 'edit_calendar', label: '선행 · 보정' },
+        { icon: 'summarize', label: 'Capa 요약 · 표시' },
+        { icon: 'history', label: 'Past Data' },
+      ],
+      shared_save_help: '공용 저장 풍선',
+      note_label: '변경 메모',
+      grid_bad: '못 읽은 칸',
+      dimension: '구분',
+      monthly_no_months: '달 없음',
+      threshold: { title: '확보율 판정 기준', icon: 'rule', save: '판정 기준 저장', note_placeholder: '메모', secure_label: '기본 확보 기준(%)', warning_label: '기본 경고 기준(%)', secure_help: 'a', warning_help: 'b', month_help: 'c', rows: ['확보 기준', '경고 기준'], no_months: '없음', clear_outside_help: 'd' },
+      advance_load: { title: '선행 B/O', icon: 'fast_forward', save: '선행 B/O 저장', note_placeholder: '메모', row_label: '선행 B/O' },
+      advance_shipment: { title: '선행 입고 실적', icon: 'local_shipping', save: '선행 입고 저장', note_placeholder: '메모', row_label: '선행 입고 실적' },
+      execution: { title: '확보율 보정', icon: 'exposure', save: '확보율 보정 저장', note_placeholder: '메모', columns: ['년월', '공정', '증감 확보율(%)', '비고'], no_rows: '없음', add_row: '줄 더하기', remove_row: '줄 지우기' },
+      summary: { title: 'Capa 요약', icon: 'summarize', save: 'Capa 요약 저장', placeholder: '예' },
+      top5: { title: 'B/N Top5 확보율 구간', icon: 'straighten', save: '확보율 구간 저장', min_label: '하한(%)', max_label: '상한(%)' },
+      key_process: { title: '주요공정 히트맵 프리셋', icon: 'dataset', target_label: '고칠 프리셋', new_preset: '＋ 새 프리셋', default_label: '기본 프리셋', default_help: 'e', save: '프리셋 저장', name_label: '프리셋 이름', name_placeholder: '예', name_limit: 30, processes_label: '공정', processes_placeholder: '공정을 고르세요', process_limit: 15, absent_help: 'f', make_default: '기본으로', make_default_help: 'g', make_default_locked: 'h', delete: '프리셋 삭제', delete_locked: 'i', delete_confirm: '{name} 삭제 확인' },
+      process_group: { title: '라인 그룹', icon: 'category', save: '라인 그룹 저장', note_placeholder: '메모', columns: ['공정', '라인 그룹'], absent_mark: ' · 이 화면에 없음', absent_help: 'j', no_rows: '없음' },
+      comparison: { title: '비교 시나리오', icon: 'compare_arrows', scenario_label: '비교 시나리오', revision_label: '비교 리비전', unset: '선택 안 함', no_scenarios: '없음', no_revisions: '없음' },
+      main_cases: { title: '주요 Case', icon: 'star', official_help: 'k', scenario_label: '시나리오', revision_label: '리비전', idle_revision: '시나리오를 먼저 고르세요', no_revisions: '없음', overlap_label: '같은 리비전', overlap_help: 'l' },
+      past: { title: '과거 구간', icon: 'history', save: '과거 구간 저장', note_placeholder: '메모', save_help: 'm', save_locked: 'n', paste: 'Excel 붙여넣기', read: '붙여넣기 읽기', close: '닫기', template: '양식', replace_notice: 'o', saved: '저장' },
+    },
+    inputs: { months: MONTHS, month_labels: ['26.01', '26.02'], processes: [{ value: 'DEMO_A', label: 'DEMO A' }], notices: [] },
+    threshold: { version: 3, caption, secure: 110, warning: 100, monthly: [[null, null], [120, 105]], outside: null },
+    advance_load: { version: 1, caption, values: [0, 1.5], hidden: null },
+    advance_shipment: { version: 1, caption, values: [0, 0], hidden: null },
+    execution: { version: 1, caption, rows: [] },
+    summary: { version: 3, caption, note: 'DEMO 요약' },
+    top5: { version: 2, caption, min: 50, max: 100 },
+    key_process: { version: 1, caption, presets: [{ name: 'A 그룹', processes: ['DEMO_A'] }], default: 'A 그룹', options: [{ value: 'DEMO_A', label: 'DEMO A', absent: false }], values: [{ name: 'A 그룹', text: 'DEMO A' }] },
+    process_group: { version: 0, caption, groups: ['FRONT', 'PKG'], rows: [{ process: 'DEMO_A', label: 'DEMO A', group: null, absent: false }], has_absent: false },
+    comparison: { version: 1, scenarios: [{ id: 's1', name: 'DEMO 시나리오' }], scenario_id: null, revision_id: null, revisions: [], filled: false, note: null },
+    main_cases: { version: 1, caption, official: '슬롯 1 · 공식버전: 공식 v1', scenarios: [{ id: 's1', name: 'DEMO 시나리오' }], unset: '지정 안 함', cases: [1, 2].map((n) => ({ case_no: n, head: `슬롯 ${n + 1} · Case${n}`, seen: [null, null], scenario_id: null, revision_id: null, revisions: [], filled: false, vanished: false, error: null })), overlaps: [] },
+    past: { version: 1, caption, tables: [{ name: '월별', title: '월별 Density · Wafer Total', icon: 'calendar_month', columns: ['생산계획년월', 'Density', 'Wafer Total'], caption: 'p', count: 0, rows: [] }] },
+    toggles: { past: true, edp: false, execution: false },
+    blocks: {},
+    meta: { today: '2026-12-02', period: [202601, 202602], revision: null },
+  } as SettingsData
+}
+
+function envelope(data: unknown, status = 200, extra: Record<string, unknown> = {}): Response {
+  return new Response(JSON.stringify({ data, alerts: [], versions: {}, ...extra }), {
+    status,
+    headers: { 'Content-Type': 'application/json', 'X-Capa-Api': '1' },
+  })
+}
+
+let calls: { method: string; url: string; body: unknown }[] = []
+let data = fixture()
+let answer: () => Response = () => envelope({ status: 'saved', message: 'Capa 요약을 저장했습니다.', version: 4 })
+
+beforeEach(() => {
+  calls = []
+  data = fixture()
+  answer = () => envelope({ status: 'saved', message: 'Capa 요약을 저장했습니다.', version: 4 })
+  pastDraft.clear()
+  homeSettingsStore.setState({ open: true, tab: 3, focusCase: null })
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {
+    this.removeAttribute('open')
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      calls.push({ method: init?.method ?? 'GET', url, body: init?.body ? JSON.parse(String(init.body)) : null })
+      if ((init?.method ?? 'GET') === 'GET') return Promise.resolve(envelope(data))
+      return Promise.resolve(answer())
+    }),
+  )
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+function mount() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <HomeSettingsDialog open source={{ revision: 'r1', period: [202601, 202602] }} toggles={null} />
+    </QueryClientProvider>,
+  )
+}
+
+describe('「HOME 설정」 팝업', () => {
+  it('다섯 탭을 서버 글로 세우고 고른 탭만 보인다', async () => {
+    mount()
+    await screen.findByRole('tab', { name: /Capa 요약 · 표시/ })
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.replace(/^[a-z_]+/, ''))).toEqual([
+      '비교 · 주요 Case',
+      '판정 기준',
+      '선행 · 보정',
+      'Capa 요약 · 표시',
+      'Past Data',
+    ])
+    expect(screen.getByRole('tab', { selected: true }).textContent).toContain('Capa 요약 · 표시')
+    expect(calls[0]?.url).toContain('/api/v1/home/settings?source=revision%3Ar1&from=202601&to=202602')
+  })
+
+  it('Capa 요약 저장은 고친 글과 본 version 을 보내고 누른 단추 밑에 결과 글을 둔다', async () => {
+    mount()
+    const area = await screen.findByLabelText('Capa 요약')
+    fireEvent.change(area, { target: { value: 'DEMO 새 요약' } })
+    data = { ...data, summary: { ...data.summary, version: 4, note: 'DEMO 새 요약' } }
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Capa 요약 저장/ }))
+    })
+    await waitFor(() => expect(screen.getByText('Capa 요약을 저장했습니다.')).toBeTruthy())
+    const put = calls.find((call) => call.method === 'PUT')
+    expect(put?.url).toBe('/api/v1/profiles/summary-note')
+    expect(put?.body).toEqual({ note: 'DEMO 새 요약', expected_version: 3 })
+  })
+
+  it('겹침 거절(409)은 서버 글을 알림 칸에 그린다', async () => {
+    answer = () => envelope(null, 409, { error: 'conflict', message: '다른 사용자가 먼저 Capa 요약을 저장해 이번 저장은 반영하지 않았습니다.' })
+    mount()
+    await screen.findByLabelText('Capa 요약')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Capa 요약 저장/ }))
+    })
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('다른 사용자가 먼저'))
+  })
+
+  it('등급 밖(읽기 전용)이면 저장 줄 없이 값만 선다', async () => {
+    data = fixture(true)
+    mount()
+    await screen.findByLabelText('Capa 요약')
+    expect(screen.queryByRole('button', { name: /Capa 요약 저장/ })).toBeNull()
+    expect((screen.getByLabelText('Capa 요약') as HTMLTextAreaElement).disabled).toBe(true)
+  })
+
+  it('읽어 둔 Past Data 가 있으면 Past Data 탭에 점이 선다', async () => {
+    pastDraft.put('월별', { columns: ['생산계획년월', 'Density', 'Wafer Total'], rows: [[202312, 1, 2]] })
+    mount()
+    await screen.findByRole('tab', { name: /Past Data/ })
+    expect(screen.getByLabelText('저장 안 함')).toBeTruthy()
+  })
+})
