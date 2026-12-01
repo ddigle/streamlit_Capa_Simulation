@@ -1813,6 +1813,66 @@ def test_module_cells_do_not_set_the_page_count() -> None:
     assert [label["id"] for label in plan["units"] if label["id"].startswith("m")] == ["m0"]
 
 
+def _narrow_cells_pick(width: float, height: float) -> dict[str, Any]:
+    """「고른 곳」 A4 6pt — 합성 격자 4 × 3 곁에 6 × 4칸 묶음 하나를 0.4칸 모듈 열다섯(A ~ O)으로
+    채운 층. 범위(width × height 칸)는 묶음 가운데에 두고 묶음을 온전히 감싼다."""
+    mods = [
+        {
+            "id": f"m{k}",
+            "name": f"DEMO-PBD-001{chr(65 + k)}",
+            "x": 40 + 0.4 * k,
+            "top": 30,
+            "w": 0.4,
+            "h": 4,
+            "group": "DEMO-PBD-001",
+            "flag": False,
+            "offline": False,
+        }
+        for k in range(15)
+    ]
+    group = {
+        "key": "DEMO-PBD-001",
+        "name": "DEMO-PBD-001",
+        "x": 40,
+        "top": 30,
+        "w": 6,
+        "h": 4,
+        "names": [m["name"] for m in mods],
+    }
+    return {
+        "view": {"x": 43 - width / 2, "top": 32 - height / 2, "w": width, "h": height},
+        "units": [*_grid_units(4, 3), *mods],
+        "groups": [group],
+        "columns": [],
+        "zones": [],
+        "settings": {"paper": "A4", "minPt": 6, "margin": 5, "scope": "pick"},
+        "band": [],
+    }
+
+
+def test_narrow_module_cells_merge_a_bundle_whose_main_name_fits() -> None:
+    """한 객체 문턱의 다른 반쪽(인쇄 물음 보드 답 P1) — 메인 설비명 한 줄은 묶음 폭에 최소 글자로
+    들어도 모듈 칸이 좁아 끝 글자가 칸에 최소 글자로 들지 않는 배율이면 한 객체로 그린다(범위가
+    묶음을 온전히 감싼 「고른 곳」 — 메인 설비명은 상자 안, 알약 · 끝 글자 없음). 더 크게 뽑아 끝
+    글자도 칸에 들면 나눠 그린다."""
+    main = _need(6, 4, ["DEMO-PBD-001"], 6)
+    tail = _need(0.4, 4, ["A"], 6)
+    assert main < tail
+    mid = _run({"plan": [_narrow_cells_pick(90, 50)]})["plan"][0]
+    assert main <= mid["mpu"] < tail
+    assert [bundle["key"] for bundle in mid["merged"]] == ["DEMO-PBD-001"]
+    assert mid["groups"] == [] and mid["hidden"] == []
+    lead = [label for label in mid["units"] if label["id"].startswith("m")]
+    assert [label["id"] for label in lead] == ["m0"]
+    assert "".join(lead[0]["lines"]).endswith("PBD-001")
+    near = _run({"plan": [_narrow_cells_pick(70, 40)]})["plan"][0]
+    assert near["mpu"] >= tail
+    assert near["merged"] == []
+    assert [group["name"] for group in near["groups"]] == ["DEMO-PBD-001"]
+    tails = {label["id"]: label["lines"] for label in near["units"] if label["id"].startswith("m")}
+    assert tails == {f"m{k}": [chr(65 + k)] for k in range(15)}
+
+
 def test_a_merged_bundle_that_never_fits_is_one_left_out_main_name() -> None:
     """한 객체로도 최소 글자에 들지 않는 묶음(쪽 수 상한으로도)은 메인 설비명 하나로 빠진다 — 알림
     수 · 제목 칸 이름은 모듈 수가 아니라 메인 설비 하나다."""
