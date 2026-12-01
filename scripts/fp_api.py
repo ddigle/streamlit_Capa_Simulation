@@ -369,8 +369,8 @@ def served_header(
     served_input = str(next(iter(inputs)))
     if served_input != expected_input:
         raise ContractError(
-            f"서버가 연 DB 정체 {served_input} 가 --sim · --eq 원본 정체 {expected_input} 와"
-            " 다르다 — 다른 DB 를 견주지 않는다"
+            "서버가 연 DB 와 --sim · --eq 원본이 다르다 — 다른 DB 를 견주지 않는다(서버 정체"
+            f" {served_input} · 원본 정체 {expected_input})"
         )
     seen = {meta.get("today") for meta in metas}
     if None in seen or len(seen) != 1:

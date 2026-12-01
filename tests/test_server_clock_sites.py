@@ -59,6 +59,7 @@ ALLOWED: dict[tuple[str, str, str], tuple[int, str]] = {
         "run_auto_official_update",
         "now (값)",
     ): (1, WALL),
+    ("src/capa_simulation/api/app.py", "served_meta", "today()"): (1, TODAY),
     ("src/capa_simulation/auto_update_scheduler.py", "__init__", "now (값)"): (1, WALL),
     (
         "src/capa_simulation/components/auto_official_update_tab.py",

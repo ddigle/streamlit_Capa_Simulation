@@ -118,7 +118,9 @@ def use_data_dir(folder: Path) -> None:
             " --data-dir(또는 CAPA_WEB_DATA_DIR)로 줍니다."
         )
     if not (resolved / SIMULATION_DB_NAME).is_file():
-        raise HostStartError(f"DB 폴더에 {SIMULATION_DB_NAME} 가 없습니다: {resolved}")
+        raise HostStartError(
+            f"DB 폴더에 시뮬레이션 DB 파일이 없습니다(찾은 이름 {SIMULATION_DB_NAME}): {resolved}"
+        )
     settings.DUCKDB_PATH = resolved / SIMULATION_DB_NAME
     settings.EQUIPMENT_DUCKDB_PATH = resolved / EQUIPMENT_DB_NAME
     remember_data_dir(resolved)

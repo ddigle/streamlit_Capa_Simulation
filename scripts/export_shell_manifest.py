@@ -219,7 +219,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.check:
         current = OUT_FILE.read_text(encoding="utf-8") if OUT_FILE.is_file() else ""
         if current != text:
-            print(f"껍데기 목록이 낡았다 — `{GENERATOR}` 를 돌려 함께 커밋한다.", file=sys.stderr)
+            print(f"껍데기 목록이 낡았다 — 다시 짓고 커밋한다(`{GENERATOR}`).", file=sys.stderr)
             return 1
         print("껍데기 목록 맞음")
         return 0
