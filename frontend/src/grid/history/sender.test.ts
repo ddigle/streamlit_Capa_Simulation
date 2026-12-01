@@ -30,14 +30,22 @@ class Failing implements Transport {
 afterEach(() => vi.useRealTimers())
 
 describe('보내기 장치', () => {
-  it('4xx 는 멈추고 서버 글을 보인다(1초마다 다시 보내지 않는다)', async () => {
+  it('4xx 는 멈추고 서버 글을 보인다(1초마다 다시 보내지 않는다) — 받지 않은 고침의 미리보기는 걷고 새 고침은 받지 않는다', async () => {
     vi.useFakeTimers()
     const transport = new Failing(404)
-    const sender = new OpSender(new GridStore(SHELL), transport, START)
-    sender.queue({ op: 'write', rows: ['A'], cols: ['202701'], values: [['2']] })
+    const store = new GridStore(SHELL)
+    const sender = new OpSender(store, transport, START)
+    sender.queue({ op: 'write', rows: ['A'], cols: ['202701'], values: [['2']] }, [{ r: 0, vc: 0, value: 2, bad: null }])
     await vi.advanceTimersByTimeAsync(5_000)
     expect(transport.calls).toBe(1)
-    expect(sender.snapshot()).toMatchObject({ state: 'refused', toast: '그 편집본을 찾지 못했습니다.', pending: 1 })
+    expect(sender.snapshot()).toMatchObject({ state: 'refused', toast: '그 편집본을 찾지 못했습니다.', pending: 0 })
+    // 서버에 없는 고침을 고친 칸으로 칠해 두지 않는다.
+    expect([store.value(0, 0), store.isDirty(0, 0)]).toEqual([1, false])
+    expect(sender.queue({ op: 'write', rows: ['A'], cols: ['202701'], values: [['3']] }, [{ r: 0, vc: 0, value: 3, bad: null }])).toBe(false)
+    expect(sender.undo()).toBe(false)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(transport.calls).toBe(1)
+    expect([store.value(0, 0), sender.snapshot().pending]).toEqual([1, 0])
   })
 
   it('닿지 않음 · 5xx 는 1초 뒤 다시 보낸다', async () => {
@@ -119,5 +127,42 @@ describe('보내기 장치 — 미리보기는 서버 값 위의 한 겹', () =>
     expect(store.value(1, 0)).toBe(4)
     sender.reset({ rev: 3, gen: 'g2', counts: START.counts })
     expect([store.value(1, 0), store.isDirty(1, 0)]).toEqual([2, false])
+  })
+})
+
+describe('보내기 장치 — 한 요청의 크기는 서버 상한 안', () => {
+  it('요청 하나가 걸린 동안 op 가 서버 상한(껍데기 limits.opsPerRequest)보다 많이 쌓이면 나눠 보내고 모두 차례로 ack 된다', async () => {
+    const store = new GridStore({ ...TWO, limits: { opsPerRequest: 500, bodyBytes: 2_000_000 } })
+    const transport = new Manual()
+    const sender = new OpSender(store, transport, START)
+    for (let k = 0; k < 1_201; k += 1) sender.queue({ op: 'write', rows: ['A'], cols: ['202701'], values: [[String(k)]] })
+    for (let round = 0; round < 4; round += 1) {
+      await vi.waitFor(() => expect(transport.bodies).toHaveLength(round + 1))
+      transport.release([])
+    }
+    await vi.waitFor(() => expect(sender.snapshot().pending).toBe(0))
+    expect(transport.bodies.map((body) => body.ops.length)).toEqual([1, 500, 500, 200])
+    const seqs = transport.bodies.flatMap((body) => body.ops.map((op) => op.seq))
+    expect(seqs).toEqual(Array.from({ length: 1_201 }, (_, k) => k + 1))
+    expect(sender.snapshot().state).toBe('idle')
+  })
+
+  it('본문 바이트 상한(limits.bodyBytes)도 넘지 않게 나눈다(한글은 UTF-8 바이트로 잰다)', async () => {
+    const store = new GridStore({ ...TWO, limits: { opsPerRequest: 500, bodyBytes: 4_000 } })
+    const transport = new Manual()
+    const sender = new OpSender(store, transport, START)
+    sender.queue({ op: 'undo' })
+    for (let k = 0; k < 6; k += 1) sender.queue({ op: 'write', rows: ['A'], cols: ['202701'], values: [['가'.repeat(300)]] })
+    let released = 0
+    for (;;) {
+      await vi.waitFor(() => expect(transport.bodies.length > released || !sender.snapshot().pending).toBe(true))
+      if (transport.bodies.length <= released) break
+      transport.release([])
+      released += 1
+    }
+    expect(sender.snapshot().pending).toBe(0)
+    const sizes = transport.bodies.map((body) => new TextEncoder().encode(JSON.stringify(body)).length)
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(4_000)
+    expect(transport.bodies.flatMap((body) => body.ops).length).toBe(7)
   })
 })

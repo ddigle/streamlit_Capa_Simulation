@@ -19,6 +19,8 @@ export interface GridShell {
   keyText: (string | null)[][]
   values: (number | string | null)[][]
   texts?: GridTexts
+  /** 서버 창구 상한 — 한 요청의 op 수 · 본문 바이트(서버 OPS_PER_REQUEST · BODY_LIMIT 그대로). */
+  limits?: { opsPerRequest?: number; bodyBytes?: number }
 }
 
 export interface DraftCells {

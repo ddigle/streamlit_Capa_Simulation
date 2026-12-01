@@ -281,8 +281,8 @@ def _text(value: object) -> str | None:
 
 
 def shell_payload(item: GridDraft) -> dict[str, Any]:
-    """껍데기 — 칸 정의 · 분류 칸 글 · 양식 값(줄 우선 · 빈칸 null) · 글 표. 표를 열 때 한 번만
-    받는다."""
+    """껍데기 — 칸 정의 · 분류 칸 글 · 양식 값(줄 우선 · 빈칸 null) · 글 표 · 요청 상한. 표를 열 때
+    한 번만 받는다."""
     template = item.template
     spec = item.spec
     values = [[_number(value) for value in row] for row in item.index.values.tolist()]
@@ -299,6 +299,8 @@ def shell_payload(item: GridDraft) -> dict[str, Any]:
         ],
         "values": values,
         "texts": {**grid_texts(spec, changes_label=CHANGES_LABEL), **SEND_TEXTS},
+        # 보내기 장치가 한 요청을 이 안으로 나눈다(넘으면 413 — 그 뒤 고침이 모두 막힌다).
+        "limits": {"opsPerRequest": OPS_PER_REQUEST, "bodyBytes": BODY_LIMIT},
     }
 
 

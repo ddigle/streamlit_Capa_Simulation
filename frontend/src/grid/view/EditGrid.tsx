@@ -166,7 +166,6 @@ const GridRow = memo(function GridRow(props: RowProps) {
 export function EditGrid(props: EditGridProps) {
   const { store, sender = null, label } = props
   const texts: GridTexts | null = props.texts ?? store.shell.texts ?? null
-  const readOnly = Boolean(props.readOnly) || !sender
   const rowH = props.rowHeight ?? ROW_H
   const headH = rowH
   const overscan = props.overscan ?? 8
@@ -195,6 +194,8 @@ export function EditGrid(props: EditGridProps) {
   const subscribeSender = useMemo(() => (sender ? sender.subscribe.bind(sender) : NO_SUBSCRIBE), [sender])
   const senderSnapshot = useMemo(() => (sender ? sender.snapshot.bind(sender) : NO_STATUS), [sender])
   const status = useSyncExternalStore(subscribeSender, senderSnapshot)
+  // 서버가 고침을 거절한 뒤(편집본을 잃음 등)는 읽기 전용 — 더 고쳐도 서버에 닿지 않는다(다시 열어야 한다).
+  const readOnly = Boolean(props.readOnly) || !sender || status?.state === 'refused'
 
   const widths = useMemo(
     () => defaultWidths(store.shell.keyCols, store.valueCount, props.keyWidth ?? KEY_W, props.valueWidth ?? VALUE_W),

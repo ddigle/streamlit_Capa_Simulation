@@ -354,3 +354,44 @@ def test_the_shell_carries_the_current_grid_texts(app: Any) -> None:
             json.dumps(expected)
         ), table
         assert set(shell_texts) - set(expected) == set(grid_drafts.SEND_TEXTS), table
+
+
+def test_one_request_is_capped_by_the_limits_the_shell_carries(app: Any) -> None:
+    """한 요청의 op 수 · 본문 바이트 상한 — 껍데기가 그 값을 실어 보내기 장치가 나눠 보낸다."""
+    opened = _open(app, tab="caps")
+    shell, draft_id, gen = opened["shell"], opened["draft_id"], opened["gen"]
+    assert shell["limits"] == {
+        "opsPerRequest": grid_drafts.OPS_PER_REQUEST,
+        "bodyBytes": grid_drafts.BODY_LIMIT,
+    }
+    key, month = shell["keys"][0], shell["valueCols"][0]
+    many = [_write(gen, k + 1, [key], [month], [[str(k)]]) for k in range(501)]
+    status, body = _call(
+        app,
+        "POST",
+        f"/grid-drafts/{draft_id}/ops",
+        {"mount": "m", "known_rev": 0, "ops": many},
+        tab="caps",
+    )
+    assert status == 413 and body["error"] == "too_many_ops"
+    data = _ops(app, draft_id, "m", many[:500], 0, tab="caps")
+    assert data["acks"] == {"m": 500}
+    big = "1" * (grid_drafts.BODY_LIMIT + 1)
+    status, body = _call(
+        app,
+        "POST",
+        f"/grid-drafts/{draft_id}/ops",
+        {
+            "mount": "m",
+            "known_rev": data["rev"],
+            "ops": [_write(gen, 501, [key], [month], [[big]])],
+        },
+        tab="caps",
+    )
+    assert status == 413 and body["error"] == "too_large"
+
+
+def test_someone_else_cannot_close_a_draft(app: Any) -> None:
+    opened = _open(app, tab="close")
+    assert grid_drafts.BOOK.close(opened["draft_id"], "someone-else") is False
+    assert _call(app, "GET", f"/grid-drafts/{opened['draft_id']}", tab="close")[0] == 200

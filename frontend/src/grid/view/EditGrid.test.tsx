@@ -534,3 +534,26 @@ describe('편집 표 부품 — 머리 누름 정렬(지금 egSort 와 같다)',
     expect(view.container.querySelector('.cg-status-note')?.textContent).toBe(TEXTS.sortCleared)
   })
 })
+
+describe('편집 표 부품 — 서버가 고침을 거절하면(편집본을 잃음)', () => {
+  it('읽기 전용으로 바뀌고 서버 글을 보이며, 받지 않은 고침을 고친 칸으로 남기지 않는다', async () => {
+    class Lost extends FakeServer {
+      override send(body: OpsBody): Promise<OpsReply> {
+        this.bodies.push(body)
+        return Promise.reject(Object.assign(new Error('그 편집본을 찾지 못했습니다.'), { status: 404 }))
+      }
+    }
+    const { input, server, store, view } = setup({ server: new Lost() })
+    fireEvent.input(input, { target: { value: '9' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    expect(view.getByRole('grid').getAttribute('aria-readonly')).toBe('true')
+    expect(view.container.querySelector('.cg-status-counts')?.textContent).toBe(`${TEXTS.refused} · 그 편집본을 찾지 못했습니다.`)
+    expect([store.value(0, 0), store.isDirty(0, 0)]).toEqual([0, false])
+    fireEvent.input(input, { target: { value: '8' } })
+    expect(input.className).not.toContain('is-editing')
+    fireEvent.paste(input, { clipboardData: { getData: () => '1' } })
+    await settle()
+    expect(server.bodies).toHaveLength(1)
+  })
+})

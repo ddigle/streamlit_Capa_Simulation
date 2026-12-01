@@ -3,7 +3,7 @@
 // 서버다(A5) — undo · redo 는 op 로 보내고 서버가 돌려준 칸으로 칠한다. 답이 오면 미리보기 겹을 모두 걷고 서버 값(patch · full)을
 // 칠한 뒤, 아직 ack 가 오지 않은 op 의 미리보기만 그 위에 다시 칠한다 — 서버가 버린 op(다른 세대 · 꼴 틀림 · 잠긴 줄)의
 // 미리보기는 그렇게 서버 값으로 돌아간다.
-import { boxAck, boxQueue, createBox, type Box, type GridOp } from '../core/outbox.ts'
+import { boxAck, boxQueue, createBox, type Box, type GridOp, type QueuedOp } from '../core/outbox.ts'
 import type { DraftCells, GridStore, LocalCell, PatchCell } from '../model/store.ts'
 
 export interface Counts {
@@ -48,6 +48,12 @@ export interface SenderStatus {
 // 한 번에 들 수 있는 보낼 칸 수(서버 OUTBOX_CELL_LIMIT 30,000 과 같은 뜻).
 export const OUTBOX_CELLS = 30_000
 const RETRY_MS = 1_000
+// 한 요청의 상한 — 껍데기 limits 가 없을 때만 쓰는 대비 값(서버 grid_drafts.OPS_PER_REQUEST · BODY_LIMIT).
+const FALLBACK_OPS_PER_REQUEST = 500
+const FALLBACK_BODY_BYTES = 2_000_000
+// 본문에서 op 목록 밖(mount · known_rev · 괄호)에 남겨 두는 바이트.
+const BODY_SLACK = 512
+const UTF8 = new TextEncoder()
 
 function newMount(): string {
   const random = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : String(Math.random())
@@ -62,6 +68,8 @@ export class OpSender {
   private timer: ReturnType<typeof setTimeout> | null = null
   private listeners = new Set<() => void>()
   private status: SenderStatus
+  private readonly opsPerRequest: number
+  private readonly bodyBytes: number
 
   constructor(
     private readonly store: GridStore,
@@ -69,6 +77,9 @@ export class OpSender {
     start: { rev: number; gen: string; counts: Counts },
   ) {
     this.status = { state: 'idle', pending: 0, counts: start.counts, rev: start.rev, gen: start.gen, toast: null }
+    const limits = store.shell.limits ?? {}
+    this.opsPerRequest = Math.max(Number(limits.opsPerRequest) || FALLBACK_OPS_PER_REQUEST, 1)
+    this.bodyBytes = Math.max(Number(limits.bodyBytes) || FALLBACK_BODY_BYTES, BODY_SLACK * 2)
   }
 
   snapshot(): SenderStatus {
@@ -80,8 +91,9 @@ export class OpSender {
     return () => this.listeners.delete(listener)
   }
 
-  /** op 하나를 칠하고(preview) 쌓아 보낸다. 칸 상한을 넘으면 false(아무것도 하지 않음). */
+  /** op 하나를 칠하고(preview) 쌓아 보낸다. 칸 상한을 넘거나 서버가 거절한 뒤(refused)면 false(아무것도 하지 않음). */
   queue(op: GridOp, preview: readonly LocalCell[] = []): boolean {
+    if (this.status.state === 'refused') return false
     const queued = boxQueue(this.box, { ...op, table: this.store.shell.table, gen: this.status.gen }, OUTBOX_CELLS, Date.now())
     if (!queued) return false
     if (preview.length) {
@@ -113,21 +125,39 @@ export class OpSender {
     this.set({ rev: next.rev, gen: next.gen, counts: next.counts })
   }
 
+  /** 이번 요청에 실을 op — 앞에서부터 서버 상한(op 수 · 본문 바이트) 안까지. 첫 op 하나는 늘 싣는다. */
+  private batch(): QueuedOp[] {
+    const out: QueuedOp[] = []
+    let bytes = BODY_SLACK
+    for (const op of this.box.ops) {
+      if (out.length >= this.opsPerRequest) break
+      const size = UTF8.encode(JSON.stringify(op)).length + 1
+      if (out.length && bytes + size > this.bodyBytes) break
+      out.push(op)
+      bytes += size
+    }
+    return out
+  }
+
   async flush(): Promise<void> {
-    if (this.inFlight || !this.box.ops.length) return
+    if (this.inFlight || !this.box.ops.length || this.status.state === 'refused') return
     this.inFlight = true
     this.set({ state: 'sending' })
-    const ops = this.box.ops.slice()
+    const ops = this.batch()
     let reply: OpsReply
     try {
       reply = await this.transport.send({ mount: this.mount, known_rev: this.status.rev, ops })
     } catch (error) {
       this.inFlight = false
-      // 서버가 거절한 요청(4xx — 번호를 잃음 · 너무 큼 · 꼴 틀림)은 다시 보내도 같다 — 멈추고 글을 보인다. 다음 고침이 다시 보낸다.
+      // 서버가 거절한 요청(4xx — 번호를 잃음(서버 다시 섬) · 너무 큼 · 꼴 틀림)은 다시 보내도 같다. 멈추고 서버 글을 보이며,
+      // 받지 않은 고침은 걷어 서버에 없는 값을 고친 칸으로 칠해 두지 않는다. 그 뒤 고침은 받지 않는다(표는 읽기 전용 — 다시 연다).
       const status = typeof error === 'object' && error !== null && 'status' in error ? Number((error as { status: unknown }).status) : 0
       if (status >= 400 && status < 500) {
         const message = error instanceof Error ? error.message : String(status)
-        this.set({ state: 'refused', toast: message })
+        this.box.ops = []
+        this.previews.clear()
+        this.store.clearOverlay()
+        this.set({ state: 'refused', toast: message, pending: 0 })
         return
       }
       this.set({ state: 'retrying' })
