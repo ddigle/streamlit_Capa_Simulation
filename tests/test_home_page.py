@@ -4042,7 +4042,8 @@ def test_loading_a_scenario_forgets_the_line_class_base_even_onto_one_group(
 def test_a_stopped_home_keeps_the_line_class_row_locked_in_place(tmp_path: Path) -> None:
     """계산이 멈춘 회차에도 「라인 그룹」 줄은 같은 자리에 잠긴 채 선다 — 대응이 있는 그룹 단추
     모두 잠기고 풍선이 까닭(「HOME 설정」 상자와 같은 꼴)이다. 줄이 빠지면 아래 토글이 줄 높이만큼
-    움직인다(UI-PRF-03). 이번 선택지를 모르는 회차라 칠한 단추도 없다."""
+    움직인다(UI-PRF-03). 이번 선택지를 모르는 회차라 칠한 단추도 없고, 기준값도 건드리지 않는다
+    (칠한 단추가 없다고 지우지 않는다 — 계산이 돌아오면 그 값으로 돌아갈 수 있다)."""
     from capa_simulation.persistence.cache import clear_global_process_group_cache
 
     database_path = tmp_path / "scenario.duckdb"
@@ -4052,8 +4053,12 @@ def test_a_stopped_home_keeps_the_line_class_row_locked_in_place(tmp_path: Path)
     _publish_blank_run_rate(database_path)
 
     app = AppTest.from_string(_home_script(database_path), default_timeout=300).run()
+    # 첫 회차는 공식버전을 올리며(활성화) 기준값 칸을 지우므로 그 뒤에 심고 한 번 더 그린다.
+    app.session_state[LINE_CLASS_BASE_KEY] = [options[1]]
+    app.run()
 
     assert not list(app.exception), [element.message for element in app.exception]
+    assert app.session_state[LINE_CLASS_BASE_KEY] == [options[1]]
     assert app.button(key="dashboard_bottleneck_process_dialog_open").disabled
     assert LINE_CLASS_LABEL in [str(item.value) for item in app.sidebar.caption]
     assert _line_class_states(app) == [
