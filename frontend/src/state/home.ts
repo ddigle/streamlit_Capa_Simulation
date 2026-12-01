@@ -1,0 +1,119 @@
+// HOME 보는 조건(결정 7 — 브라우저 · 이 탭) — 토글 일곱 · 제품별 비중 단위 · 볼 히트맵 프리셋 · 공정 필터 판정 대상(포함 목록 + 본 공정)
+// · 비교 짝 · 「라인 그룹」 기준값. HOME 지역 값이 아니다 — 공정 Capa 상세 · 필요 단축 일정이 토글을 읽으므로 화면 밖 저장소에 둔다.
+// 토글 키는 파이썬 세션 계약 이름 그대로다(home_state.py — 다른 화면이 같은 이름으로 읽는다).
+// 리비전이 바뀌면(칩 · 사이드바 불러오기) 토글 일곱만 기본값으로 · 판정 대상 · 본 공정 · 기준값을 비운다(scenario_activation 의
+// 「활성 시나리오 바뀜」 규칙 — 제품별 비중 단위 · 프리셋 · 비교 짝은 남는다). 「HOME 설정」 팝업 열림 · 탭은 설정 갈래가 읽는 이음매다.
+import { createStore, useStore } from 'zustand'
+import { appStore } from './app.ts'
+
+export const HOME_TOGGLE_DEFAULTS = {
+  home_show_advance: false,
+  home_show_advance_shipment: false,
+  home_show_execution: false,
+  home_show_comparison: false,
+  home_preference_plan_detail_customer: false,
+  home_preference_include_edp: false,
+  home_preference_include_past: true,
+} as const
+
+export type HomeToggleKey = keyof typeof HOME_TOGGLE_DEFAULTS
+export type HomeToggles = Record<HomeToggleKey, boolean>
+
+/** 「HOME 설정」 팝업 · 공정 필터 · 주요공정 히트맵 — 지금 앱 열림 칸(home_open_dialog) 하나처럼 한 번에 하나. */
+export type HomeDialog = 'settings' | 'process_filter' | 'key_process' | null
+
+export type HomeState = {
+  toggles: HomeToggles
+  /** 제품별 비중 단위(Wafer · PKG) — null 이면 서버 기본. */
+  basis: string | null
+  /** 볼 히트맵 프리셋 — null 이면 서버가 첫 프리셋(기본)으로 푼다. */
+  preset: string | null
+  /** 판정 대상 포함 목록(보이지 않는 공정도 든다) — null 이면 리비전 프리셋(막 불러온 세션). */
+  include: readonly string[] | null
+  /** 이 탭이 이미 본 공정 — 거기 없던 공정만 새 공정으로 포함한다. */
+  seen: readonly string[] | null
+  /** 비교 짝 [시나리오, 리비전] — null 이면 서버가 공용 프로필에서 심는다(첫 값만), [] 이면 고르지 않음. */
+  comparison: readonly string[] | null
+  /** 「라인 그룹」 기준값(눌린 단추가 없을 때 그룹을 누른 순간의 판정 대상) — 이 탭 전용. */
+  lineClassBase: readonly string[] | null
+  openDialog: HomeDialog
+  /** 「HOME 설정」 팝업의 탭(설정 갈래 몫) — 칩 「지정 안 함」 이 'cases' 로 연다. */
+  settingsTab: string | null
+  setToggle: (key: HomeToggleKey, value: boolean) => void
+  setBasis: (basis: string) => void
+  setPreset: (preset: string) => void
+  /** 서버가 고친 값(새 공정 포함 · 본 공정 · 풀린 프리셋 · 심은 비교 짝)으로 덮는다. 같으면 그대로. */
+  absorb: (resolved: HomeResolved) => void
+  applyProcesses: (include: readonly string[]) => void
+  setLineClassBase: (base: readonly string[] | null) => void
+  open: (dialog: HomeDialog, tab?: string | null) => void
+  close: () => void
+  resetForScenario: () => void
+}
+
+export type HomeResolved = {
+  include: string[] | null
+  seen: string[] | null
+  preset: string | null
+  comparison: string[]
+}
+
+function same(a: readonly string[] | null, b: readonly string[] | null): boolean {
+  if (a === b) return true
+  if (!a || !b || a.length !== b.length) return false
+  return a.every((value, index) => value === b[index])
+}
+
+export function createHomeStore() {
+  return createStore<HomeState>()((set, get) => ({
+    toggles: { ...HOME_TOGGLE_DEFAULTS },
+    basis: null,
+    preset: null,
+    include: null,
+    seen: null,
+    comparison: null,
+    lineClassBase: null,
+    openDialog: null,
+    settingsTab: null,
+    setToggle: (key, value) => {
+      if (get().toggles[key] === value) return
+      set({ toggles: { ...get().toggles, [key]: value } })
+    },
+    setBasis: (basis) => set({ basis }),
+    setPreset: (preset) => set({ preset }),
+    absorb: (resolved) => {
+      const state = get()
+      const next: Partial<HomeState> = {}
+      if (resolved.include && !same(state.include, resolved.include)) next.include = resolved.include
+      if (resolved.seen && !same(state.seen, resolved.seen)) next.seen = resolved.seen
+      if (resolved.preset !== null && state.preset !== resolved.preset) next.preset = resolved.preset
+      // 서버가 심거나 걷은 비교 짝. 빈 짝은 「없음」(null)으로 둔다 — 지금 앱은 공용 프로필이 비면 세션 칸을 두지 않아
+      // 나중에 누가 비교 대상을 정하면 그때 심는다.
+      const pair = resolved.comparison.length ? resolved.comparison : null
+      if (!same(state.comparison, pair)) next.comparison = pair
+      if (Object.keys(next).length) set(next)
+    },
+    applyProcesses: (include) => set({ include: [...include] }),
+    setLineClassBase: (base) => {
+      if (same(get().lineClassBase, base)) return
+      set({ lineClassBase: base ? [...base] : null })
+    },
+    open: (dialog, tab = null) => set({ openDialog: dialog, settingsTab: tab ?? get().settingsTab }),
+    close: () => set({ openDialog: null }),
+    resetForScenario: () =>
+      set({ toggles: { ...HOME_TOGGLE_DEFAULTS }, include: null, seen: null, lineClassBase: null }),
+  }))
+}
+
+export type HomeStore = ReturnType<typeof createHomeStore>
+
+export const homeStore = createHomeStore()
+
+export function useHome<T>(pick: (state: HomeState) => T): T {
+  return useStore(homeStore, pick)
+}
+
+// 리비전이 바뀌면(첫 세움은 빼고) 시나리오 활성화 규칙대로 되돌린다.
+appStore.subscribe((state, previous) => {
+  if (previous.resolved && state.revision !== previous.revision) homeStore.getState().resetForScenario()
+})

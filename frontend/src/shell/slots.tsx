@@ -8,10 +8,18 @@ import { Icon } from '../ui/Icon.tsx'
 
 export const CardSlotContext = createContext<HTMLElement | null>(null)
 
-export function SidebarCard(props: { screen: string; name: string; label: string; icon?: string; children: ReactNode }) {
+export function SidebarCard(props: {
+  screen: string
+  name: string
+  label: string
+  icon?: string
+  /** 처음 펼친 채 서나(지금 condition_card(default=True) — HOME 「LOB 표시 조건」). */
+  defaultOpen?: boolean
+  children: ReactNode
+}) {
   const slot = useContext(CardSlotContext)
   // 한 번 편 카드는 탭을 옮겨도 편 채다(sidebar_status 머리말) — 펼침은 화면 값 칸.
-  const [open, setOpen] = useScreenValue(props.screen, `card.${props.name}`, false)
+  const [open, setOpen] = useScreenValue(props.screen, `card.${props.name}`, props.defaultOpen ?? false)
   const bodyId = useId()
   if (!slot) return null
   return createPortal(
@@ -57,4 +65,14 @@ export function SidebarPageBox(props: { screen: string; name: string; title: str
     </section>,
     slot,
   )
+}
+
+export const PageConditionSlotContext = createContext<HTMLElement | null>(null)
+
+/** 조회 조건 패널 안 화면 칸(지금 sidebar_status.page_condition_slot — HOME 「공정 필터」 · 「주요공정 히트맵」). 시나리오 · 조회기간
+ *  줄 밑, 같은 패널 면 안에 이 화면을 볼 때만 선다(화면이 <Activity hidden> 으로 숨으면 포털도 숨는다). */
+export function SidebarPageCondition(props: { children: ReactNode }) {
+  const slot = useContext(PageConditionSlotContext)
+  if (!slot) return null
+  return createPortal(props.children, slot)
 }

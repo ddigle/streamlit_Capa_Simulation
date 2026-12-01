@@ -1129,6 +1129,9 @@ def line_class(
         "columns": LINE_CLASS_GRID_COLUMNS if len(buttons) > LINE_CLASS_ONE_ROW_MAX else None,
         "items": items,
         "stopped": options is None,
+        # 기준값을 짓고 되돌리는 재료(브라우저가 든다) — 이번 선택지 차례와 지금 판정 대상.
+        "options": list(options or ()),
+        "applied": [process for process in (options or ()) if process in applied_set],
     }
 
 
@@ -1534,7 +1537,13 @@ def blocks(
     if note.strip():
         out[f"{VIEW}/summary_note"] = {"items": [note], "label": SUMMARY_NOTE_LABEL}
     if done.applied_comparison_revision_id:
-        out[f"{VIEW}/dumbbell.label"] = {"items": [DUMBBELL_LABEL]}
+        from capa_simulation.components.plan_comparison_dumbbell import DEFAULT_TOP_N
+
+        out[f"{VIEW}/dumbbell.label"] = {
+            "items": [DUMBBELL_LABEL],
+            # 그림 밑 캡션(`render_plan_comparison_dumbbell` 의 글).
+            "caption": f"조회 기간 합계 · 차이 큰 순 최대 {DEFAULT_TOP_N}개",
+        }
     if with_figures:
         out.update(build_figures(source, done, Frames(source, done)))
     return out

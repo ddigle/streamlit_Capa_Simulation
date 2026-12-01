@@ -1,0 +1,548 @@
+/* HOME — 지금 앱 꼴(결정 9): home_rendering.dashboard_title_row_style · summary_notice_style · home_main_case_chips.pill_field_rules ·
+   process_picker 의 값을 토큰 변수로 옮긴 것. 치수(라벨 칸 · 월 칸 · 제목 띠)는 서버 덩이(home/layout)가 인라인으로 준다. */
+.capa-home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+/* ---------------------------------------------------------------- 「Capa LOB 현황」 상자 · 두 칸 그림 틀 */
+.capa-home-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 14px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--st-background-color);
+}
+.capa-home-title-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: var(--home-title-line, 24px);
+  min-height: var(--home-title-line, 24px);
+  min-width: 0;
+}
+.capa-home-title-row[data-band] {
+  height: var(--home-title-band, 58px);
+  min-height: var(--home-title-band, 58px);
+  padding: var(--home-section-gap, 24px) 0 var(--home-title-sheet-gap, 10px);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.capa-home-title-row[data-band] * {
+  min-width: 0;
+  max-width: 100%;
+}
+.capa-home-title {
+  margin: 0;
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--capa-font-family-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: var(--home-title-line, 24px);
+}
+.capa-home-title-row:not([data-band]) .capa-home-title {
+  flex: 0 1 auto;
+}
+.capa-home-title-bar {
+  display: inline-block;
+  flex: none;
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--capa-accent);
+}
+.capa-home-title-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.capa-home-title-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  font-size: 12.25px;
+  color: var(--capa-text-muted);
+  white-space: nowrap;
+  cursor: help;
+}
+.capa-home-title-row[data-band] .capa-home-title-mark {
+  max-width: none;
+  min-width: max-content;
+}
+.capa-home-title-mark-icon {
+  font-size: 14px;
+}
+.capa-status-legend {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+.capa-status-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 14px;
+  font-size: 12px;
+  color: var(--capa-text-muted);
+}
+.capa-status-legend-chip {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1px solid var(--capa-line);
+}
+.capa-home-sheet {
+  flex: none;
+  padding: 2px 10px;
+  font-size: 13px;
+  font-weight: 400;
+  min-height: 28px;
+}
+.capa-home-board {
+  display: grid;
+  min-width: 0;
+}
+.capa-home-labels,
+.capa-home-month-region {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.capa-home-scrollbar {
+  position: relative;
+  flex: none;
+  border-radius: 999px;
+  cursor: pointer;
+  touch-action: none;
+}
+.capa-home-scrollbar-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  border-radius: 999px;
+  background: var(--capa-scrollbar-thumb);
+  cursor: grab;
+}
+.capa-home-scrollbar-thumb:hover {
+  background: var(--capa-scrollbar-thumb-hover);
+}
+.capa-home-scrollbar-thumb:active {
+  background: var(--capa-scrollbar-thumb-active);
+  cursor: grabbing;
+}
+.capa-home-month-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding-bottom: 0.25rem;
+}
+.capa-home-month-scroll::-webkit-scrollbar {
+  display: none;
+}
+.capa-home-month-canvas {
+  display: flex;
+  flex-direction: column;
+}
+.capa-home-spacer {
+  flex: none;
+}
+
+/* ---------------------------------------------------------------- 접힌 상자(「Capa 요약」 · 「시나리오 비교 · 차이 큰 분류」) — st.expander 꼴 */
+.capa-home-expander {
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--st-background-color);
+}
+.capa-home-expander > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.capa-home-expander > summary::-webkit-details-marker {
+  display: none;
+}
+.capa-home-expander > summary::after {
+  content: 'expand_more';
+  margin-left: auto;
+  font-family: 'Material Symbols Rounded';
+  font-size: 20px;
+  line-height: 1;
+  color: var(--capa-text-muted);
+}
+.capa-home-expander[open] > summary::after {
+  content: 'expand_less';
+}
+.capa-home-expander-body {
+  padding: 0 14px 14px;
+}
+/* 「Capa 요약」 제목은 다른 구획 제목과 같은 꼴(20px · 700 · 강조 막대) · 꺾쇠 없음 — summary_notice_style. */
+.capa-home-summary > summary::after {
+  content: none;
+}
+.capa-home-summary .capa-home-expander-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--capa-font-family-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.capa-home-summary .capa-home-expander-label::before {
+  content: '';
+  display: inline-block;
+  flex: none;
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--capa-accent);
+}
+.capa-summary-note {
+  margin: 0;
+  font-size: 1.5em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  color: var(--capa-text);
+}
+
+/* ---------------------------------------------------------------- 「LOB 표시 조건」 카드 — 알약 줄 · 토글 · 비중 단위 */
+.capa-home-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.capa-pill-field {
+  display: grid;
+  gap: 0.3rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--capa-border);
+}
+.capa-pill-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.15rem;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  color: var(--capa-text-muted);
+  white-space: nowrap;
+}
+.capa-pill-name > span:first-child {
+  font-weight: 600;
+}
+.capa-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  row-gap: 0.35rem;
+}
+.capa-pill-row[data-columns] {
+  display: grid;
+  gap: 0.35rem;
+  grid-template-columns: repeat(auto-fill, minmax(max(3.6rem, calc((100% - 2 * 0.35rem) / 3 - 0.1px)), 1fr));
+}
+.capa-pill {
+  flex: 1 1 fit-content;
+  min-width: max-content;
+  min-height: 1.75rem;
+  padding: 0.1rem 0.35rem;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: 999px;
+  background: var(--st-secondary-background-color);
+  color: var(--capa-text);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.capa-pill-row[data-columns] .capa-pill {
+  min-width: 0;
+}
+.capa-pill:hover:not(:disabled) {
+  border-color: var(--capa-accent);
+  color: var(--capa-accent);
+}
+.capa-pill[data-kind='primary'],
+.capa-pill[data-kind='primary']:hover {
+  border-color: var(--capa-accent);
+  background: var(--capa-accent);
+  color: var(--capa-accent-text);
+}
+.capa-pill[data-dashed] {
+  border-style: dashed;
+}
+.capa-pill:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.capa-pill:focus-visible,
+.capa-segment:focus-visible,
+.capa-home-tile:focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: 1px;
+}
+.capa-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.5rem;
+  font-size: 14px;
+  cursor: pointer;
+}
+.capa-toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.capa-toggle-track {
+  position: relative;
+  flex: none;
+  width: 2rem;
+  height: 1rem;
+  border-radius: 999px;
+  background: var(--capa-border);
+  transition: background 120ms ease-out;
+}
+.capa-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(1rem - 4px);
+  height: calc(1rem - 4px);
+  border-radius: 50%;
+  background: var(--capa-surface);
+  box-shadow: 0 1px 2px var(--capa-nav-shadow);
+  transition: transform 120ms ease-out;
+}
+.capa-toggle input:checked + .capa-toggle-track {
+  background: var(--capa-accent);
+}
+.capa-toggle input:checked + .capa-toggle-track .capa-toggle-thumb {
+  transform: translateX(1rem);
+}
+.capa-toggle input:focus-visible + .capa-toggle-track {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: 2px;
+}
+.capa-toggle[data-disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.capa-segmented-field {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.capa-segmented-label {
+  padding: 0;
+  font-size: 14px;
+}
+.capa-segmented {
+  display: flex;
+  width: 100%;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-button-radius);
+  overflow: hidden;
+}
+.capa-segment {
+  flex: 1 1 0;
+  min-height: 2rem;
+  border: 0;
+  border-left: var(--capa-bar-outline-width) solid var(--capa-border);
+  background: var(--st-secondary-background-color);
+  color: var(--capa-text);
+  font-size: 14px;
+  cursor: pointer;
+}
+.capa-segment:first-child {
+  border-left: 0;
+}
+.capa-segment[data-active] {
+  background: var(--capa-nav-control-tint);
+  color: var(--capa-accent);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- 팝업 — 공정 필터 · 주요공정 히트맵 */
+.capa-home-dialog[data-size='large'] {
+  width: min(1120px, calc(100vw - 32px));
+}
+.capa-home-dialog[data-size='small'] {
+  width: min(500px, calc(100vw - 32px));
+}
+/* st.dialog 머리 — 큰 제목 · 테두리 없는 닫기(지금 팝업 꼴). */
+.capa-home-dialog .capa-dialog-head {
+  border-bottom: 0;
+  padding: 18px 24px 4px;
+}
+.capa-home-dialog .capa-dialog-head h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+.capa-home-dialog .capa-dialog-head .capa-button {
+  border: 0;
+  background: transparent;
+  font-size: 22px;
+  padding: 2px 8px;
+}
+.capa-home-dialog .capa-dialog-body {
+  padding: 0 24px 24px;
+}
+.capa-home-picker-actions .capa-button {
+  min-height: 2.5rem;
+  padding: 0.25rem 0.75rem;
+  font-size: 13px;
+  font-weight: 400;
+}
+.capa-home-dialog h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.capa-home-picker {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+}
+.capa-home-picker-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+.capa-home-help {
+  font-size: 16px;
+  color: var(--capa-text-muted);
+  cursor: help;
+}
+.capa-home-picker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.capa-home-picker-group {
+  display: grid;
+  gap: 0.25rem;
+}
+.capa-home-picker-title {
+  margin: 0;
+}
+.capa-home-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.capa-home-tile {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 168px;
+  min-height: 2.5rem;
+  padding: 4px 8px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-button-radius);
+  background: var(--st-secondary-background-color);
+  color: var(--capa-text);
+  font-size: 12.25px;
+  cursor: pointer;
+}
+.capa-home-tile[data-kind='primary'] {
+  border-color: var(--capa-accent);
+  background: var(--capa-accent);
+  color: var(--capa-accent-text);
+}
+.capa-home-tile-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.capa-home-tile-rate {
+  flex: none;
+  margin-left: 0.2em;
+  font-size: 0.65rem;
+  white-space: nowrap;
+}
+/* 풍선은 CSS :hover 로 띄운다(지금 process_picker — 다시 그려져도 열린 채 남지 않는다). */
+.capa-home-tile:hover::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  padding: 6px 8px;
+  border: 1px solid var(--capa-border);
+  border-radius: 6px;
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  box-shadow: 0 4px 12px var(--capa-nav-shadow);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  text-align: left;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.capa-home-radio {
+  display: grid;
+  gap: 0.6rem;
+  padding-top: 0.75rem;
+}
+.capa-home-radio-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+.capa-home-radio-item input {
+  margin-top: 4px;
+  accent-color: var(--capa-accent);
+}
+.capa-home-radio-text {
+  display: grid;
+  gap: 2px;
+}
+
+/* 좁은 창(폰 폭 — Streamlit 이 가로 줄을 감싸 내리는 640px 이하): 「Capa LOB 현황」 제목이 한 줄을 차지하고 범례 · 요약 엑셀이
+   다음 줄(범례 왼쪽 · 단추 오른쪽 끝)로 내려간다(지금 앱 좁은 창 모습). */
+@media (max-width: 640px) {
+  .capa-home-title-row:not([data-band]) {
+    flex-wrap: wrap;
+    height: auto;
+    row-gap: 0.75rem;
+  }
+  .capa-home-title-row:not([data-band]) .capa-home-title {
+    flex: 1 0 100%;
+  }
+  .capa-home-title-row:not([data-band]) .capa-status-legend {
+    margin-left: 0;
+  }
+  .capa-home-title-row:not([data-band]) .capa-home-sheet {
+    margin-left: auto;
+  }
+}

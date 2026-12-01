@@ -51,7 +51,11 @@ function Box(props: {
   )
 }
 
-export function ConditionPanel(props: { conditions: Conditions | undefined }) {
+export function ConditionPanel(props: {
+  conditions: Conditions | undefined
+  setPageConditionSlot?: ((element: HTMLElement | null) => void) | undefined
+}) {
+  const { setPageConditionSlot } = props
   const rows = props.conditions?.rows ?? []
   if (!rows.length) return null
   return (
@@ -80,6 +84,8 @@ export function ConditionPanel(props: { conditions: Conditions | undefined }) {
           </button>
         </div>
       ))}
+      {/* 화면 칸(HOME 「공정 필터」 · 「주요공정 히트맵」) — 지금 page_condition_slot 차례. */}
+      <div className="capa-page-conditions" ref={setPageConditionSlot} />
     </div>
   )
 }
@@ -93,6 +99,7 @@ export function Sidebar(props: {
   onGo: (key: string) => void
   setCardSlot: (element: HTMLElement | null) => void
   setPageBoxSlot?: (element: HTMLElement | null) => void
+  setPageConditionSlot?: (element: HTMLElement | null) => void
   onCollapse: () => void
 }) {
   const { manifest, active, onGo, credits, setCardSlot, setPageBoxSlot, conditions, showConditions, onCollapse } = props
@@ -169,7 +176,7 @@ export function Sidebar(props: {
             <span className="capa-section-hint">{manifest.conditions_section.hint}</span>
           </div>
         ) : null}
-        {showConditions ? <ConditionPanel conditions={conditions} /> : null}
+        {showConditions ? <ConditionPanel conditions={conditions} setPageConditionSlot={props.setPageConditionSlot} /> : null}
         {/* 화면 조작 상자(Space 「Space 도면」) — 조건 패널 바로 밑 · 카드 위(지금 page_box_key 차례). */}
         <div className="capa-sidebar-page-box" ref={setPageBoxSlot} />
         <div className="capa-sidebar-cards" ref={setCardSlot} />

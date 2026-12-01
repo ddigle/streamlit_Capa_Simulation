@@ -326,6 +326,10 @@ a {
   border-radius: var(--shell-radius);
   background: var(--capa-nav-control-tint);
 }
+/* 조건 패널 안 화면 칸(HOME 「공정 필터」 · 「주요공정 히트맵」) — 칸들이 패널 격자의 줄로 선다. */
+.capa-page-conditions {
+  display: contents;
+}
 .capa-condition {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

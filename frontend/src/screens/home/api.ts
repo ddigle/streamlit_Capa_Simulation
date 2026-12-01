@@ -1,0 +1,84 @@
+// HOME 창구 부르기 — 질의 키는 여기 한 곳에서 짓는다(빠뜨리면 낡은 결과가 조용히 보인다 — state 9-3).
+// 키 꼴은 frontend 5장: [화면, 묶음, 리비전, 조회기간, 보는 조건…]. 보는 조건이 바뀌어 다시 받는 동안 앞 그림을 그대로 둔다
+// (placeholderData — 그림 자리가 비었다 차는 깜빡임이 없게, 지금 앱 그림 캐시처럼).
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { API_PREFIX, getJson } from '../../api/client.ts'
+import type { Source, ViewData } from '../../api/queries.ts'
+import { RECHECK_MS } from '../../api/queries.ts'
+import type { HomeResolved, HomeState, HomeToggleKey } from '../../state/home.ts'
+
+/** 질의 이름 → 토글 키(api/home_view.py TOGGLE_PARAMS 와 같은 짝). */
+export const TOGGLE_PARAMS: Readonly<Record<HomeToggleKey, string>> = {
+  home_show_advance: 'advance',
+  home_show_advance_shipment: 'shipment',
+  home_show_execution: 'execution',
+  home_show_comparison: 'gap',
+  home_preference_plan_detail_customer: 'customer',
+  home_preference_include_edp: 'edp',
+  home_preference_include_past: 'past',
+}
+
+export type HomeView = Pick<HomeState, 'toggles' | 'basis' | 'preset' | 'include' | 'seen' | 'comparison'> & {
+  theme: 'light' | 'dark'
+}
+
+export type HomeData = ViewData & { resolved: HomeResolved; meta: ViewData['meta'] & { theme?: string; applied?: [number, number] | null } }
+
+export function homeSearch(source: Source, view: HomeView): string {
+  const params = new URLSearchParams()
+  if (source.revision) params.set('source', `revision:${source.revision}`)
+  if (source.period) {
+    params.set('from', String(source.period[0]))
+    params.set('to', String(source.period[1]))
+  }
+  for (const [key, name] of Object.entries(TOGGLE_PARAMS) as [HomeToggleKey, string][]) {
+    params.set(name, view.toggles[key] ? '1' : '0')
+  }
+  if (view.basis) params.set('basis', view.basis)
+  if (view.preset) params.set('preset', view.preset)
+  if (view.include) params.set('include', JSON.stringify(view.include))
+  if (view.seen) params.set('seen', JSON.stringify(view.seen))
+  if (view.comparison) params.set('cmp', JSON.stringify(view.comparison))
+  params.set('theme', view.theme)
+  const text = params.toString()
+  return text ? `?${text}` : ''
+}
+
+function viewKey(source: Source, view: HomeView): unknown[] {
+  return [
+    source.revision,
+    source.period,
+    view.toggles,
+    view.basis,
+    view.preset,
+    view.include,
+    view.seen,
+    view.comparison,
+    view.theme,
+  ]
+}
+
+export function useHomeView(source: Source, view: HomeView, enabled: boolean) {
+  return useQuery({
+    queryKey: ['home', 'view', ...viewKey(source, view)],
+    queryFn: () => getJson<HomeData>(`/views/home${homeSearch(source, view)}`),
+    staleTime: RECHECK_MS,
+    placeholderData: keepPreviousData,
+    enabled,
+  })
+}
+
+/** 공정 필터 팝업 재료 — 여는 동안만 받는다(지금 앱 「여는 회차에만」). */
+export function useProcessFilter(source: Source, view: HomeView, enabled: boolean) {
+  return useQuery({
+    queryKey: ['home', 'process-filter', ...viewKey(source, view)],
+    queryFn: () => getJson<ViewData>(`/views/home/process-filter${homeSearch(source, view)}`),
+    staleTime: RECHECK_MS,
+    enabled,
+  })
+}
+
+/** 요약 엑셀 주소 — 서버가 누를 때 짓는다(밝은 테마로 못박음). */
+export function summaryHref(source: Source, view: HomeView): string {
+  return `${API_PREFIX}/views/home/summary.xlsx${homeSearch(source, { ...view, theme: 'light' })}`
+}

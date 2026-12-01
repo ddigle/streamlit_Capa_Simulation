@@ -1,0 +1,210 @@
+// 「Capa LOB 현황」 상자 — 제목 줄(제목 · 판정 색 범례 · 요약 엑셀) + 두 칸 그림 틀(왼쪽 라벨 칸 고정 폭 · 오른쪽 월 칸 가로 스크롤 ·
+// 위에 얹은 스크롤바 · 열면 DB 계산 구간 첫 달이 왼쪽), 사이에 구획 제목 줄 셋(높이 못박음 — 한 줄이라도 빠지면 그 아래 행이 어긋난다,
+// home_rendering.dashboard_title_row_style). 치수는 서버 덩이(home/layout — home_dimensions · tokens)에서 읽는다.
+// 월 칸 그림 셋(LOB B/N · Top5 막대 · 주요공정 칸 · 상세 B/N 막대)을 누르면 그 공정 · 그 달로 공정 Capa 상세가 열린다.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { PlotlyFigure, processDetailHref, type ChartPress, type FigurePayload } from '../../charts/index.ts'
+import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
+import { Icon } from '../../ui/Icon.tsx'
+import { SCREEN, type BoardLayout, type Sections } from './types.ts'
+
+const LEGEND: readonly [string, string][] = [
+  ['var(--capa-status-secure)', '확보'],
+  ['var(--capa-status-warning)', '경고'],
+  ['var(--capa-status-shortage)', '부족'],
+]
+const SCROLL_KEY = 'board.scroll'
+
+export function SectionTitle(props: { text: string; mark?: { caption: string; help: string } | null; band?: boolean; name: string; children?: ReactNode }) {
+  return (
+    <div className="capa-home-title-row" data-band={props.band || undefined} data-key={props.name}>
+      <h2 className="capa-home-title" title={props.text}>
+        <span aria-hidden="true" className="capa-home-title-bar" />
+        <span className="capa-home-title-text">{props.text}</span>
+      </h2>
+      {props.mark ? (
+        <span className="capa-home-title-mark" title={props.mark.help}>
+          {props.mark.caption}
+          <Icon name="info" className="capa-home-title-mark-icon" />
+        </span>
+      ) : null}
+      {props.children}
+    </div>
+  )
+}
+
+/** 판정 색의 뜻(경계 숫자는 적지 않는다 — 월별 기준이 다를 수 있다). */
+export function StatusLegend() {
+  return (
+    <div className="capa-status-legend" data-key="home_status_legend">
+      {LEGEND.map(([color, label]) => (
+        <span key={label} className="capa-status-legend-item">
+          <span className="capa-status-legend-chip" style={{ background: color }} />
+          <span>{label}</span>
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/** 공정 Capa 상세로 옮긴다 — 주소를 바꾸고 바깥 틀의 뒤로 · 앞으로 처리기를 그대로 탄다(탭 상한 거름 포함).
+ *  누른 칸의 나머지 값(확보율 · 가용 · 소요 · 보정)과 그때 토글 셋은 라우터 상태로 넘긴다. */
+function openProcessDetail(press: ChartPress, toggles: Record<string, boolean>): void {
+  if (!press.link) return
+  const href = processDetailHref(press.link)
+  window.history.pushState({ homeCell: press.link, homeToggles: toggles, from: 'home' }, '', href)
+  window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
+}
+
+/** 월 칸 위에 얹은 가로 스크롤바(지금 horizontal_scrollbar — 대상 상자 scrollLeft 를 잡는 얇은 손잡이). 손잡이를 끌거나 길을 누르면
+ *  월 칸이 따라가고, 월 칸을 (터치 · 휠로) 옮기면 손잡이가 따라간다. */
+function MonthScroller(props: { layout: BoardLayout; width: number; leading: number; children: ReactNode }) {
+  const canvas = useRef<HTMLDivElement>(null)
+  const track = useRef<HTMLDivElement>(null)
+  const [thumb, setThumb] = useState({ left: 0, width: 0 })
+  const measure = useCallback(() => {
+    const box = canvas.current
+    const rail = track.current
+    if (!box || !rail) return
+    const visible = box.clientWidth
+    const total = box.scrollWidth
+    const railWidth = rail.clientWidth
+    if (total <= visible || railWidth <= 0) {
+      setThumb({ left: 0, width: 0 })
+      return
+    }
+    const width = Math.max(24, (visible / total) * railWidth)
+    const left = (box.scrollLeft / (total - visible)) * (railWidth - width)
+    setThumb((before) => (before.left === left && before.width === width ? before : { left, width }))
+  }, [])
+  // 처음 위치는 과거 칸 수 × 칸 폭(지금 initial_offset_px). 탭을 다녀오면 옮겨 둔 자리 그대로.
+  useLayoutEffect(() => {
+    if (props.width <= 0 || !canvas.current) return
+    const start = readScreenValue<number | null>(SCREEN, SCROLL_KEY, null) ?? props.leading * props.layout.month_width
+    canvas.current.scrollLeft = start
+    measure()
+  }, [props.leading, props.layout.month_width, props.width, measure])
+  useEffect(() => {
+    const box = canvas.current
+    if (!box) return
+    const observer = new ResizeObserver(() => measure())
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [measure])
+  const moveTo = (clientX: number, grab: number) => {
+    const box = canvas.current
+    const rail = track.current
+    if (!box || !rail) return
+    const room = rail.clientWidth - thumb.width
+    if (room <= 0) return
+    const ratio = Math.min(1, Math.max(0, (clientX - rail.getBoundingClientRect().left - grab) / room))
+    box.scrollLeft = ratio * (box.scrollWidth - box.clientWidth)
+  }
+  return (
+    <div className="capa-home-month-region" data-key="production_lob_month_region">
+      <div
+        ref={track}
+        className="capa-home-scrollbar"
+        data-key="production_lob_custom_scrollbar"
+        style={{ height: props.layout.scrollbar }}
+        onPointerDown={(event) => {
+          if (event.target !== event.currentTarget) return
+          moveTo(event.clientX, thumb.width / 2)
+        }}
+      >
+        {thumb.width > 0 ? (
+          <div
+            className="capa-home-scrollbar-thumb"
+            style={{ width: thumb.width, transform: `translateX(${thumb.left}px)` }}
+            onPointerDown={(event) => {
+              const grab = event.clientX - event.currentTarget.getBoundingClientRect().left
+              event.currentTarget.setPointerCapture(event.pointerId)
+              const move = (next: PointerEvent) => moveTo(next.clientX, grab)
+              const up = () => {
+                window.removeEventListener('pointermove', move)
+                window.removeEventListener('pointerup', up)
+              }
+              window.addEventListener('pointermove', move)
+              window.addEventListener('pointerup', up)
+            }}
+          />
+        ) : null}
+      </div>
+      <div
+        ref={canvas}
+        className="capa-home-month-scroll"
+        data-key="production_lob_month_scroll"
+        onScroll={(event) => {
+          writeScreenValue(SCREEN, SCROLL_KEY, event.currentTarget.scrollLeft)
+          measure()
+        }}
+      >
+        <div className="capa-home-month-canvas" style={{ width: props.width }}>
+          {props.children}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export type BoardFigures = {
+  lobLabels?: FigurePayload | undefined
+  lobMonths?: FigurePayload | undefined
+  planLabels?: FigurePayload | undefined
+  planMonths?: FigurePayload | undefined
+  keyLabels?: FigurePayload | undefined
+  keyMonths?: FigurePayload | undefined
+  bnLabels?: FigurePayload | undefined
+  bnMonths?: FigurePayload | undefined
+}
+
+export function HomeBoard(props: {
+  layout: BoardLayout
+  sections: Sections
+  monthLabels: string[]
+  leadingPast: number
+  figures: BoardFigures
+  toggles: Record<string, boolean>
+  sheet: ReactNode
+}) {
+  const { layout, sections, figures } = props
+  const width = props.monthLabels.length * layout.month_width
+  const band: CSSProperties = { height: layout.title_band }
+  const press = (event: ChartPress) => openProcessDetail(event, props.toggles)
+  // 라벨 칸은 px 로 못박고 월 칸이 나머지를 가진다(scroll_shell.split_scroll_columns_style) — 좁은 창에서도 월 칸이 가로로 스크롤한다.
+  const grid: CSSProperties = {
+    gridTemplateColumns: `${layout.label_width}px minmax(0, 1fr)`,
+    ['--home-title-line' as string]: `${layout.title_line}px`,
+    ['--home-title-band' as string]: `${layout.title_band}px`,
+    ['--home-section-gap' as string]: `${layout.section_gap}px`,
+    ['--home-title-sheet-gap' as string]: `${layout.title_sheet_gap}px`,
+  }
+  return (
+    <section className="capa-home-panel" data-key="home_dashboard_panel" style={{ gap: layout.panel_gap, ...grid }}>
+      <SectionTitle text={sections.lob} name="lob_title_row">
+        <StatusLegend />
+        {props.sheet}
+      </SectionTitle>
+      <div className="capa-home-board" style={grid}>
+        <div className="capa-home-labels" data-key="production_lob_label_canvas" style={{ paddingTop: layout.scrollbar }}>
+          <PlotlyFigure figure={figures.lobLabels ?? null} label={`${sections.lob} 라벨`} />
+          <SectionTitle text={sections.plan_detail} band name="plan_detail_title_row" />
+          <PlotlyFigure figure={figures.planLabels ?? null} label={`${sections.plan_detail} 라벨`} />
+          <SectionTitle text={sections.key_process} band name="key_process_title_row" />
+          <PlotlyFigure figure={figures.keyLabels ?? null} label={`${sections.key_process} 라벨`} />
+          <SectionTitle text={sections.bottleneck} band mark={sections.bottleneck_mark} name="bottleneck_title_row" />
+          <PlotlyFigure figure={figures.bnLabels ?? null} label={`${sections.bottleneck} 라벨`} />
+        </div>
+        <MonthScroller layout={layout} width={width} leading={props.leadingPast}>
+          <PlotlyFigure figure={figures.lobMonths ?? null} label={`${sections.lob} 월`} onPress={press} />
+          <div className="capa-home-spacer" data-key="plan_detail_title_spacer" style={band} />
+          <PlotlyFigure figure={figures.planMonths ?? null} label={`${sections.plan_detail} 월`} />
+          <div className="capa-home-spacer" data-key="key_process_title_spacer" style={band} />
+          <PlotlyFigure figure={figures.keyMonths ?? null} label={`${sections.key_process} 월`} onPress={press} />
+          <div className="capa-home-spacer" data-key="bottleneck_title_spacer" style={band} />
+          <PlotlyFigure figure={figures.bnMonths ?? null} label={`${sections.bottleneck} 월`} onPress={press} />
+        </MonthScroller>
+      </div>
+    </section>
+  )
+}

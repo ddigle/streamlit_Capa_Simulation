@@ -1,0 +1,192 @@
+// HOME 팝업 둘 — 공정 필터(판정 대상 고르기 · 「선택 공정 적용」 을 눌러야 반영 · 닫으면 초안을 버림)와 주요공정 히트맵(프리셋을 고르면
+// 곧바로 적용 · 닫힘). 지금 앱 팝업 호스트처럼 한 번에 하나(homeStore.openDialog). 여는 것만으로 HOME 을 다시 계산하지 않는다(UI-PRF-01).
+// 공정 필터 재료는 여는 동안만 받는다(api/home_view.process_filter — 구역 · 최저 확보율 · 풍선 · 자동 갱신 · 계산 밖 · 그룹 단추).
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { Source } from '../../api/queries.ts'
+import { homeStore } from '../../state/home.ts'
+import { Icon } from '../../ui/Icon.tsx'
+import { useProcessFilter, type HomeView } from './api.ts'
+import { applyDialogSelection, SCREEN, type PickerItem, type Presets, type ProcessFilter } from './types.ts'
+
+function Modal(props: { open: boolean; title: string; icon: string; size: 'large' | 'small'; name: string; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const element = dialog.current
+    if (!element) return
+    if (props.open && !element.open) element.showModal()
+    if (!props.open && element.open) element.close()
+  }, [props.open])
+  return (
+    <dialog
+      ref={dialog}
+      className="capa-dialog capa-home-dialog"
+      data-size={props.size}
+      data-key={props.name}
+      onClose={() => homeStore.getState().close()}
+    >
+      <header className="capa-dialog-head">
+        <h2>
+          <Icon name={props.icon} /> {props.title}
+        </h2>
+        <button type="button" className="capa-button" aria-label="닫기" onClick={() => homeStore.getState().close()}>
+          ×
+        </button>
+      </header>
+      <div className="capa-dialog-body">{props.open ? props.children : null}</div>
+    </dialog>
+  )
+}
+
+function tileIcon(enabled: boolean, marked: boolean): string {
+  if (enabled) return 'check'
+  return marked ? 'auto_mode' : 'remove'
+}
+
+function ProcessPicker(props: { data: ProcessFilter; onApplied: () => void }) {
+  const { data } = props
+  const [draft, setDraft] = useState<string[]>(() => [...data.included])
+  const options = new Set(data.options)
+  const selected = new Set(draft.filter((process) => options.has(process)))
+  const toggle = (process: string) =>
+    setDraft((before) => (before.includes(process) ? before.filter((item) => item !== process) : [...before, process]))
+  // 자동 갱신이 뺀 공정 가운데 지금 꺼져 있는 것(사람이 다시 켠 공정은 세지 않는다).
+  const marked = data.items.filter((item) => item.mark && !selected.has(item.process))
+  return (
+    <div className="capa-home-picker" data-key="home_process_filter_body">
+      <p className="capa-home-picker-head" title={data.help}>
+        <strong>
+          선택 {selected.size} / {data.options.length}
+        </strong>
+        <Icon name="help" className="capa-home-help" />
+      </p>
+      <div className="capa-home-picker-actions">
+        <button
+          type="button"
+          className="capa-button capa-button-primary"
+          data-key="dashboard_bottleneck_process_apply"
+          title={data.apply_help}
+          onClick={() => {
+            const next = applyDialogSelection(selected, data.options, data.applied)
+            homeStore.getState().applyProcesses(next)
+            props.onApplied()
+          }}
+        >
+          <Icon name="check" /> 선택 공정 적용
+        </button>
+        <button type="button" className="capa-button" data-key="dashboard_bottleneck_process_all_on" onClick={() => setDraft([...data.options])}>
+          <Icon name="select_all" /> 전체 ON
+        </button>
+        <button type="button" className="capa-button" data-key="dashboard_bottleneck_process_all_off" onClick={() => setDraft([])}>
+          <Icon name="deselect" /> 전체 OFF
+        </button>
+        <button type="button" className="capa-button" data-key="dashboard_bottleneck_process_restore" onClick={() => setDraft([...data.applied])}>
+          <Icon name="undo" /> 적용값 복원
+        </button>
+      </div>
+      {data.group_buttons.length ? (
+        <div className="capa-home-picker-actions">
+          {data.group_buttons.map((group, index) => (
+            <button
+              key={group.group}
+              type="button"
+              className="capa-button"
+              data-key={`dashboard_bottleneck_process_group_${index}`}
+              disabled={group.disabled}
+              title={group.help ?? undefined}
+              onClick={() => setDraft([...group.members])}
+            >
+              {group.group}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {marked.length ? (
+        <p className="capa-caption">
+          공식버전 자동 갱신이 뺀 공정 {marked.length}개 · {marked.map((item) => `${item.label} ${item.mark ?? ''}`).join(' · ')}
+        </p>
+      ) : null}
+      {data.no_shortfall ? <p className="capa-caption">{data.no_shortfall}</p> : null}
+      {data.sections.map((section) => {
+        const members = data.items.filter((item) => item.group === section.group)
+        if (!members.length) return null
+        return (
+          <div key={section.group} className="capa-home-picker-group" data-group={section.group}>
+            <p className="capa-home-picker-title">
+              <strong>
+                {section.title} · {members.length}
+              </strong>
+            </p>
+            <div className="capa-home-tiles">
+              {members.map((item: PickerItem) => {
+                const enabled = selected.has(item.process)
+                return (
+                  <button
+                    key={item.process}
+                    type="button"
+                    className="capa-home-tile"
+                    data-kind={enabled ? 'primary' : 'secondary'}
+                    data-key={`home_bn_process_tile_${item.process}`}
+                    data-tip={enabled ? item.tip_on : item.tip_off}
+                    aria-pressed={enabled}
+                    onClick={() => toggle(item.process)}
+                  >
+                    <Icon name={tileIcon(enabled, item.mark !== null)} />
+                    <span className="capa-home-tile-label">{item.label}</span>
+                    {item.rate ? <span className="capa-home-tile-rate">{item.rate}</span> : null}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export function ProcessFilterDialog(props: { open: boolean; source: Source; view: HomeView }) {
+  const query = useProcessFilter(props.source, props.view, props.open)
+  const data = query.data?.blocks[`${SCREEN}/process_filter`] as ProcessFilter | undefined
+  return (
+    <Modal open={props.open} title="공정 필터" icon="filter_alt" size="large" name="home_process_filter_dialog">
+      {data ? (
+        <ProcessPicker data={data} onApplied={() => homeStore.getState().close()} />
+      ) : query.isError ? (
+        <p className="capa-caption">공정 목록을 받지 못했습니다.</p>
+      ) : (
+        <p className="capa-caption">불러오는 중…</p>
+      )}
+    </Modal>
+  )
+}
+
+export function KeyProcessDialog(props: { open: boolean; presets: Presets | undefined }) {
+  const presets = props.presets
+  return (
+    <Modal open={props.open} title={presets?.title ?? '주요공정 히트맵'} icon="dataset" size="small" name="home_key_process_dialog">
+      {presets ? (
+        <div className="capa-home-radio" role="radiogroup" aria-label="프리셋" data-key="home_key_process_preset_pick">
+          {presets.items.map((item) => (
+            <label key={item.name} className="capa-home-radio-item">
+              <input
+                type="radio"
+                name="home_key_process_preset_pick"
+                aria-label={item.name}
+                checked={item.name === presets.applied}
+                onChange={() => {
+                  // 고르면 곧바로 적용하고 닫힌다.
+                  if (item.name !== presets.applied) homeStore.getState().setPreset(item.name)
+                  homeStore.getState().close()
+                }}
+              />
+              <span className="capa-home-radio-text">
+                <span>{item.name}</span>
+                <span className="capa-caption">{item.preview}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      ) : null}
+    </Modal>
+  )
+}
