@@ -1,6 +1,7 @@
 // 편집 표 부품 — happy-dom 위에서 칸 편집 · 한글 조합(두 사건 차례) · 붙여넣기 · 복사 · 지우기 · 채우기 · 되돌리기 · 읽기 전용 ·
 // 가상 스크롤을 본다. 실제 한글 입력기 · 실제 브라우저 그리기는 머리 없는 브라우저 확인(demo/check_browser.py)과 사람 확인 몫이다.
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { Activity } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { GridOp } from '../core/outbox.ts'
 import { OpSender, type OpsBody, type OpsReply, type Transport } from '../history/sender.ts'
@@ -274,5 +275,47 @@ describe('편집 표 부품 — 조합 중 서버 답', () => {
     await settle()
     expect(server.ops().map((op) => op.values)).toEqual([[['5.0']], [['한글']]])
     expect(active(input)).toEqual([2, 2])
+  })
+})
+
+describe('편집 표 부품 — 칸 떠남 · 화면 숨김(Activity)', () => {
+  it('칸 편집 중 표 밖으로 초점이 나가면(blur) 그 글을 확정한다', async () => {
+    const { input, server, store } = setup()
+    fireEvent.input(input, { target: { value: '42' } })
+    fireEvent.blur(input)
+    await settle()
+    expect(server.ops()).toMatchObject([{ op: 'write', values: [['42']] }])
+    expect(store.value(0, 0)).toBe(42)
+    expect(input.className).not.toContain('is-editing')
+  })
+
+  it('칸 편집 중 화면이 숨었다 보이면 숨을 때 확정하고, 보인 뒤 Enter 가 칸 값을 지우지 않는다', async () => {
+    const store = new GridStore(shell(50))
+    const server = new FakeServer()
+    const sender = new OpSender(store, server, { rev: 0, gen: 'g1', counts: { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0 } })
+    const ui = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <EditGrid store={store} sender={sender} label="데모 표" height={300} />
+      </Activity>
+    )
+    const view = render(ui('visible'))
+    const input = () => view.container.querySelector('textarea') as HTMLTextAreaElement
+    act(() => input().focus())
+    fireEvent.keyDown(input(), { key: 'ArrowDown' })
+    fireEvent.keyDown(input(), { key: 'ArrowDown' })
+    fireEvent.keyDown(input(), { key: 'ArrowRight' })
+    fireEvent.input(input(), { target: { value: '77' } })
+    view.rerender(ui('hidden'))
+    await settle()
+    expect(server.ops()).toMatchObject([{ op: 'write', rows: ['DEMO_P2\u001f양산'], cols: ['202702'], values: [['77']] }])
+    view.rerender(ui('visible'))
+    await settle()
+    expect(input().className).not.toContain('is-editing')
+    expect(active(input())).toEqual([2, 3])
+    expect(document.activeElement).toBe(input())
+    fireEvent.keyDown(input(), { key: 'Enter' })
+    await settle()
+    expect(server.ops().filter((op) => op.op === 'write')).toHaveLength(1)
+    expect(store.value(2, 1)).toBe(77)
   })
 })

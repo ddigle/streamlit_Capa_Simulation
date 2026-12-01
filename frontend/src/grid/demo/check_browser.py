@@ -296,6 +296,39 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             {"server": drafted().get((5, 0))},
         )
 
+        # 화면 숨김(Activity) 다녀오기 — 칸 편집 중 초점을 옮기지 않고 숨기면(뒤로 가기 길)
+        # 숨을 때 확정하고, 보인 뒤에는 고른 칸 · 초점이 남고 Enter 가 칸 값을 지우지 않는다
+        cell(9, vc0).click()
+        page.keyboard.type("77")
+        page.evaluate("() => window.capaGridDemoHide(true)")
+        page.wait_for_timeout(150)
+        idle()
+        hidden_state = drafted().get((9, 0))
+        page.evaluate("() => window.capaGridDemoHide(false)")
+        page.wait_for_timeout(150)
+        box = page.locator("textarea.cg-input")
+        shown = page.evaluate(
+            """() => { const t = document.querySelector('textarea.cg-input')
+              return { editing: t.className.includes('is-editing'), value: t.value,
+                focus: document.activeElement === t,
+                active: t.getAttribute('aria-activedescendant').slice(-8) } }"""
+        )
+        page.keyboard.press("Enter")
+        page.keyboard.press("Escape")
+        idle()
+        after_state = drafted().get((9, 0))
+        check(
+            "activity_hide_while_editing",
+            hidden_state == 77.0
+            and not shown["editing"]
+            and shown["value"] == " "
+            and shown["focus"]
+            and shown["active"].endswith(f"-r9-c{vc0}")
+            and after_state == 77.0
+            and cell(9, vc0).inner_text() == "77",
+            {"hidden": hidden_state, "shown": shown, "afterEnter": after_state},
+        )
+
         # 적용 — 못 읽은 칸이 있으면 멈추고, 지우면 적용된다(저장은 아님)
         page.get_by_role("button", name="변경사항 적용").click()
         page.wait_for_timeout(300)

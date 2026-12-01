@@ -1,7 +1,7 @@
 // 편집 표 시제품 시연(개발용 경로 — 화면 목록에 넣지 않는다). 주소 질의로 고른다:
 //   ?mode=server&table=RQ_UPEH|RQ_RUN_RATE — 서버 편집본(/api/v1/grid-drafts)으로 합성 DB 의 기준 정보 표 한 장을 고친다.
 //   ?mode=local&rows=1000 — 서버 없이 합성 큰 표(그리기 · 스크롤 확인). &readonly=1 이면 읽기 전용.
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { Activity, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { OpSender, type Counts } from '../history/sender.ts'
 import { applyDraft, discardDraft, draftTransport, GridServerError, openDraft } from '../model/server.ts'
 import { GridStore } from '../model/store.ts'
@@ -25,6 +25,8 @@ declare global {
   interface Window {
     // 머리 없는 브라우저 확인이 저장소 · 보내기 상태를 읽는 자리(시연 쪽만).
     capaGridDemo?: Loaded
+    // 머리 없는 브라우저 확인이 초점을 옮기지 않고 표를 숨기는(Activity — 화면 탭을 뒤로 가기로 옮긴 꼴) 손잡이(시연 쪽만).
+    capaGridDemoHide?: (hidden: boolean) => void
   }
 }
 
@@ -84,6 +86,13 @@ function DemoBody(props: { loaded: Loaded; readOnly: boolean; setReadOnly: (valu
   const subscribe = useMemo(() => sender.subscribe.bind(sender), [sender])
   const snapshot = useMemo(() => sender.snapshot.bind(sender), [sender])
   const status = useSyncExternalStore(subscribe, snapshot)
+  const [hidden, setHidden] = useState(false)
+  useEffect(() => {
+    window.capaGridDemoHide = setHidden
+    return () => {
+      delete window.capaGridDemoHide
+    }
+  }, [])
 
   const discard = useCallback(async () => {
     if (!draftId) return
@@ -133,7 +142,9 @@ function DemoBody(props: { loaded: Loaded; readOnly: boolean; setReadOnly: (valu
           판 {status.rev}
         </span>
       </div>
-      <EditGrid store={store} sender={sender} readOnly={readOnly} label={loaded.title} height={520} />
+      <Activity mode={hidden ? 'hidden' : 'visible'}>
+        <EditGrid store={store} sender={sender} readOnly={readOnly} label={loaded.title} height={520} />
+      </Activity>
     </section>
   )
 }

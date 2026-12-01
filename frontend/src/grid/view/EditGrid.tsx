@@ -211,8 +211,9 @@ export function EditGrid(props: EditGridProps) {
     node.select()
   }, [])
 
+  // 처음 · 다시 보일 때(Activity) 입력 칸을 쉬는 꼴로 — 열린 칸 편집이 있으면 그 글을 건드리지 않는다.
   useEffect(() => {
-    idle()
+    if (!editingRef.current) idle()
   }, [idle])
 
   // 입력 칸에 줄바꿈이 들지 않게 한다 — 조합을 Enter 로 끝낸 플랫폼이 줄바꿈 입력을 따로 보내도 다음 칸 편집이 열리지 않는다.
@@ -586,6 +587,28 @@ export function EditGrid(props: EditGridProps) {
   const onBlur = useCallback(() => {
     if (editingRef.current && !composing.current) finishEdit(true, false)
   }, [finishEdit])
+
+  // 화면이 숨을 때(Activity hidden — effect 정리) · 내릴 때: 열린 칸 편집은 칸 떠남과 같이 확정한다(숨은 표에서는 blur 가 오지
+  // 않는 길이 있다 — 뒤로 가기 · Alt+←). 보일 때 숨기 직전 초점이 표에 있었으면 되돌린다. 정리는 한 번만 걸게 ref 로 부른다.
+  const finishRef = useRef(finishEdit)
+  useLayoutEffect(() => {
+    finishRef.current = finishEdit
+  }, [finishEdit])
+  const focusedWhenHidden = useRef(false)
+  useLayoutEffect(() => {
+    const node = input.current
+    if (focusedWhenHidden.current) {
+      focusedWhenHidden.current = false
+      node?.focus({ preventScroll: true })
+    }
+    return () => {
+      focusedWhenHidden.current = node !== null && node.ownerDocument.activeElement === node
+      if (editingRef.current) {
+        composing.current = false
+        finishRef.current(true, false)
+      }
+    }
+  }, [])
 
   const cellAt = useCallback(
     (clientX: number, clientY: number): Cell | null => {
