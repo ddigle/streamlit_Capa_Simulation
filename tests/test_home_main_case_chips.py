@@ -662,6 +662,51 @@ def test_the_chip_style_never_cuts_a_chip_and_closes_the_field_with_a_line() -> 
     assert "visibility: hidden" not in style
 
 
+# 사본 앱 Chrome 측정(뿌리 글자 14px) — 사이드바 300px(기본) · 200px(가장 좁음)의 단추 줄 폭과
+# 「라인 그룹」 가장 긴 글 「FRONT」 단추 폭.
+DEFAULT_SIDEBAR_ROW_PX = 215.0
+NARROWEST_SIDEBAR_ROW_PX = 115.0
+FRONT_BUTTON_PX = 48.52
+
+
+def test_the_pill_grid_floor_and_gap_fit_three_in_the_default_sidebar_and_never_overflow() -> None:
+    """같은 폭 격자(`pill_field_rules(columns=)`)의 칸 바닥 폭 · 칸 사이를 수로 붙든다 — AppTest 는
+    배치를 재지 못한다. 칸 사이는 격자 gap 과 칸 폭 계산이 같은 `PILL_GRID_GAP` 하나다. 기본
+    사이드바에서는 셋과 칸 사이 둘이 한 줄에 들고, 가장 좁은 사이드바에서도 칸 하나가 줄보다
+    넓지 않아(auto-fill 은 칸 수를 줄일 뿐 바닥 폭 아래로 좁히지 않는다) 가로로 넘치지 않는다.
+    바닥 폭은 가장 긴 단추 글보다 넓어 칸 안에서도 글이 넘치지 않는다. 격자가 아니면 격자 서식이
+    없다."""
+    import re
+
+    from capa_simulation.components.home_main_case_chips import (
+        PILL_GRID_GAP,
+        PILL_GRID_MIN_TRACK,
+        pill_field_rules,
+    )
+
+    config = (Path(__file__).resolve().parents[1] / ".streamlit" / "config.toml").read_text(
+        encoding="utf-8"
+    )
+    found = re.search(r"^baseFontSize\s*=\s*([0-9.]+)", config, re.MULTILINE)
+    assert found is not None
+    root_px = float(found.group(1))
+
+    def px(rem: str) -> float:
+        assert rem.endswith("rem"), rem
+        return float(rem.removesuffix("rem")) * root_px
+
+    grid = [rule for rule in pill_field_rules("f", "r", "s", columns=3) if "display: grid" in rule]
+    assert len(grid) == 1
+    assert f".st-key-r {{ display: grid; gap: {PILL_GRID_GAP};" in grid[0]
+    assert f"minmax(max({PILL_GRID_MIN_TRACK}, calc((100% - 2 * {PILL_GRID_GAP}) / 3" in grid[0]
+    floor, gap = px(PILL_GRID_MIN_TRACK), px(PILL_GRID_GAP)
+    assert gap > 0
+    assert 3 * floor + 2 * gap <= DEFAULT_SIDEBAR_ROW_PX
+    assert floor <= NARROWEST_SIDEBAR_ROW_PX
+    assert floor > FRONT_BUTTON_PX
+    assert not [rule for rule in pill_field_rules("f", "r", "s") if "display: grid" in rule]
+
+
 @pytest.mark.parametrize("mode", ["light", "dark"])
 def test_a_painted_chip_writes_in_the_text_colour_for_the_accent_fill(
     mode: str, monkeypatch: pytest.MonkeyPatch
