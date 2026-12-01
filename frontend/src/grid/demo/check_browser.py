@@ -448,6 +448,35 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 (time.perf_counter() - t0) * 1000
             )
         page.screenshot(path=str(args.out / "grid-local-5000.png"))
+
+        # 머리 누름 정렬(지금 egSort 와 같다 — 오름 → 내림 → 풂). 합성 표 첫 값 칸은
+        # 100 + (7r mod 50) 이라 오름이면 DEMO-0 · DEMO-50 …, 내림이면 DEMO-7 이 맨 위다.
+        page.goto(f"{base}/?mode=local&rows=200")
+        page.wait_for_selector(".cg-row", timeout=30_000)
+        head = page.locator('[role=columnheader][aria-colindex="4"]')
+
+        def top_keys() -> list[str]:
+            return [
+                page.locator(
+                    f'[role=row][aria-rowindex="{r + 2}"] [role=gridcell][aria-colindex="3"]'
+                ).inner_text()
+                for r in range(2)
+            ]
+
+        head.click()
+        ascending = (head.get_attribute("aria-sort"), top_keys())
+        head.click()
+        descending = (head.get_attribute("aria-sort"), top_keys())
+        head.click()
+        cleared = (head.get_attribute("aria-sort"), top_keys())
+        check(
+            "header_sort",
+            ascending == ("ascending", ["DEMO-0", "DEMO-50"])
+            and descending[0] == "descending"
+            and descending[1][0] == "DEMO-7"
+            and cleared == (None, ["DEMO-0", "DEMO-1"]),
+            {"asc": ascending, "desc": descending, "cleared": cleared},
+        )
         m = results["measures"]
         check(
             "scroll_1000",
