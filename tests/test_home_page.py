@@ -3975,6 +3975,43 @@ def test_a_popup_apply_forgets_the_line_class_base_and_an_empty_overlap_brings_b
     clear_global_process_group_cache()
 
 
+def test_a_group_applied_in_the_popup_is_the_base_and_two_second_presses_reach_all(
+    tmp_path: Path,
+) -> None:
+    """팝업으로 한 그룹(FRONT)만 적용해 칠한 단추는 있는데 기준값은 없는 채 다른 그룹(PKG)을
+    누르면 지금 판정 대상(FRONT 집합)을 기준값으로 기억한다. PKG 를 다시 누르면 그 FRONT 집합으로
+    돌아가고 기준값은 지워진다 — 그래서 칠해진 FRONT 를 다시 누르면 전체 공정으로 빠져나온다
+    (기준값이 남으면 FRONT 가 FRONT 를 다시 적용해 갇힌다)."""
+    from capa_simulation.persistence.cache import clear_global_process_group_cache
+    from capa_simulation.services.process_group import PROCESS_GROUPS
+
+    app, options, _narrowed = _narrowed_line_class_app(tmp_path, "line_class_popup_group.duckdb")
+    app.button(key=PROCESS_DIALOG_OPEN_KEY).click().run()
+    app.button(key=f"{PROCESS_GROUP_BUTTON_PREFIX}{PROCESS_GROUPS.index('FRONT')}").click().run()
+    app.button(key="dashboard_bottleneck_process_apply").click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state[PROCESS_SELECTION_KEY] == [options[0]]
+    assert [state[1] for state in _line_class_states(app)] == ["primary", "secondary"]
+    assert LINE_CLASS_BASE_KEY not in app.session_state
+
+    app.button(key=_line_class_key("PKG")).click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state[PROCESS_SELECTION_KEY] == [options[1]]
+    assert app.session_state[LINE_CLASS_BASE_KEY] == [options[0]]
+
+    app.button(key=_line_class_key("PKG")).click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state[PROCESS_SELECTION_KEY] == [options[0]]
+    assert [state[1] for state in _line_class_states(app)] == ["primary", "secondary"]
+    assert LINE_CLASS_BASE_KEY not in app.session_state
+
+    app.button(key=_line_class_key("FRONT")).click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state[PROCESS_SELECTION_KEY] == options
+    assert [state[1] for state in _line_class_states(app)] == ["secondary", "secondary"]
+    clear_global_process_group_cache()
+
+
 def test_loading_a_scenario_forgets_the_line_class_base_even_onto_one_group(
     tmp_path: Path,
 ) -> None:
