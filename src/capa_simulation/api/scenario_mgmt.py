@@ -1349,9 +1349,11 @@ def input_check_csv_route(request: Request) -> Response:
 
 # --------------------------------------------------------------------------- 복제
 def clone_route(request: Request, body: Mapping[str, Any]) -> Response:
-    """「신규 시나리오 저장」(복제) — 원본은 요청 `source`(올라와 있는 리비전 — 서버 편집본이
-    서면 그 번호). 지금 `_render_clone` 차례: 빈 필수 칸 한 번에 → 계산 검사
-    (`revision_save_verdict`) → 저장."""
+    """「신규 시나리오 저장」(복제) — 원본은 요청 `source`(올라와 있는 리비전)에 이 탭이 그 위에
+    쥔 저장 안 한 편집본(`scenario_save.drafts_on`)을 얹은 것. 지금 `_render_clone` 차례: 빈 필수 칸
+    한 번에 → 계산 검사(`revision_save_verdict`) → 저장 → 실은 편집본 버림."""
+    from capa_simulation.api import scenario_save
+    from capa_simulation.api.production_plan import PlanError
     from capa_simulation.components.capacity_gate import revision_save_verdict
     from capa_simulation.components.literal_markdown import literal_markdown
     from capa_simulation.components.process_labels import get_process_labels
@@ -1365,7 +1367,10 @@ def clone_route(request: Request, body: Mapping[str, Any]) -> Response:
     from capa_simulation.persistence.models import ScenarioCreate
     from capa_simulation.persistence.repository import REVISION_TABLES
     from capa_simulation.services.korean_particle import object_particle
-    from capa_simulation.services.scenario_virtual_products import virtual_product_records
+    from capa_simulation.services.scenario_virtual_products import (
+        inherit_virtual_product_records,
+        virtual_product_records,
+    )
 
     source = _loaded(request)
     if source is None:
@@ -1388,7 +1393,13 @@ def clone_route(request: Request, body: Mapping[str, Any]) -> Response:
         raise Refused(422, "missing_fields", f"필수 칸이 비어 있습니다: {', '.join(missing)}")
     database = _database()
     repository = _repository()
-    active = source.active
+    # 이 탭이 그 리비전 위에 쥔 저장 안 한 편집(생산 계획 · 기준 정보)도 싣는다(지금
+    # `_current_reference_context` → `ensure_active_scenario`).
+    plan, edit = scenario_save.drafts_on(source)
+    try:
+        active = scenario_save.carried_active(source, plan, edit)
+    except PlanError as error:
+        raise Refused(error.status, error.code, error.message) from error
     reference_tables = dict(source.reference_tables)
     verdict = revision_save_verdict(
         source.reference_version,
@@ -1406,6 +1417,9 @@ def clone_route(request: Request, body: Mapping[str, Any]) -> Response:
     preset = _compatible_preset(
         replace(source.preset, start_month=period[0], end_month=period[1]), revision_source
     )
+    records = virtual_product_records(repository.list_virtual_products(source.revision_id))
+    if plan is not None and plan.virtual:
+        records = inherit_virtual_product_records(records, tuple(plan.virtual), revision_source)
     virtual = [
         {
             "product": record.product,
@@ -1413,7 +1427,7 @@ def clone_route(request: Request, body: Mapping[str, Any]) -> Response:
             "source_product": record.source_product,
             "source_stack": record.source_stack,
         }
-        for record in virtual_product_records(repository.list_virtual_products(source.revision_id))
+        for record in records
     ]
     request_create = ScenarioCreate(
         scenario_name=fields["scenario_name"],
@@ -1437,6 +1451,7 @@ def clone_route(request: Request, body: Mapping[str, Any]) -> Response:
         )
     except ValueError as error:
         raise Refused(409, "create_refused", str(error)) from error
+    scenario_save.forget_carried(plan, edit)
     _forget_rechecks()
     name = snapshot.scenario.scenario_name
     notices = [

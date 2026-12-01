@@ -1,5 +1,6 @@
 // 생산 계획 — 지금 앱 app_pages/load_conversion.py 와 같은 탭 셋(환산 · PKG PLAN · 수율)과 사이드바 「환산 조건」 카드 · 작업 줄 ·
-// 편집 표 · 붙여넣기 · 가상 제품 등록 · (사이드바 시나리오 칸 →) 신규 리비전 저장. 저장 안 한 편집본은 서버가 번호(ws) 뒤에 든다(결정 7).
+// 편집 표 · 붙여넣기 · 가상 제품 등록. 저장 안 한 편집본은 서버가 번호(ws) 뒤에 든다(결정 7). 신규 리비전 저장은 사이드바 시나리오
+// 팝업(껍데기 — 이 탭의 두 화면 편집본을 함께 싣는다, api/scenario_save.py)이 맡는다.
 // 연 적 없는 탭은 세우지 않고, 연 탭은 닫혀도 같은 자리에 남긴다(지금 plan_grid.mounted). 글은 서버 글 표(texts) 그대로다(결정 4).
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
@@ -10,8 +11,6 @@ import { SHELL_TEXT } from '../../text/shell.ts'
 import { PLAN, SCREEN, YIELD, useWorkspace, type ScreenTexts, type WsSummary } from './api.ts'
 import { ConversionTab } from './ConversionTab.tsx'
 import { GridTab } from './GridTab.tsx'
-import { useForgetOnHide } from './dialogs.tsx'
-import { RevisionSaveDialog, useScenarioFieldPress } from './RevisionSave.tsx'
 import './load_conversion.css'
 
 const TAB_IDS = ['conversion', 'plan', 'yield'] as const
@@ -25,7 +24,6 @@ export default function LoadConversion() {
   const opened = useWorkspace(revision, resolved)
   const [tab, setTab] = useScreenValue<TabId>(SCREEN, 'tab', 'conversion')
   const [mounted, setMounted] = useScreenValue<readonly TabId[]>(SCREEN, 'mounted', ['conversion'])
-  const [saveOpen, setSaveOpen] = useState(false)
   const ws = opened.data ?? null
   // 글 표는 편집본을 처음 열 때 한 번 오고, 쓰기 응답으로 편집본 칸을 고칠 때도 그대로 남긴다(onWs).
   const texts: ScreenTexts | null = opened.data?.texts ?? null
@@ -42,11 +40,6 @@ export default function LoadConversion() {
     setTab(next)
     if (!mounted.includes(next)) setMounted([...mounted, next])
   }
-
-  // 사이드바 시나리오 칸 누름 → 신규 리비전 저장 팝업(이 화면이 보일 때만 — 숨으면 effect 가 걷힌다).
-  const openSave = useCallback(() => setSaveOpen(true), [])
-  useScenarioFieldPress(openSave)
-  useForgetOnHide(() => setSaveOpen(false))
 
   // 적용 전 편집이 남은 탭에 점(지금 mark_pending_tabs) — 칸 수는 편집 표 보내기 장치가 서버 답으로 센 값.
   const [cells, setCells] = useState<Readonly<Record<string, number>>>({})
@@ -118,9 +111,6 @@ export default function LoadConversion() {
             </section>
           ))
         : null}
-      {texts && ws ? (
-        <RevisionSaveDialog open={saveOpen} ws={ws} period={period} texts={texts} onClose={() => setSaveOpen(false)} onWs={onWs} />
-      ) : null}
     </div>
   )
 }

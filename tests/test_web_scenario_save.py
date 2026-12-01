@@ -1,0 +1,253 @@
+# Purpose: 사이드바 시나리오 팝업 편집본 창구(상태 · 버리기 · 저장)와 편집본 보존을 지킨다.
+
+"""새 서버 `api.scenario_save` — 두 책(생산 계획 · 기준 정보)을 한 번에 보는 창구.
+
+- 기준 정보에서 적용한 편집과 생산 계획에서 적용한 편집이 사이드바 「새 리비전 저장」 한 번에 한
+  리비전으로 들어간다(지금 앱은 편집본이 하나다 — B2 · D3).
+- 적용 전 편집이 남으면 확인 없이 저장하지 않는다(지금 `PENDING_SAVE_REFUSAL`).
+- 다른 리비전의 저장 안 한 생산 계획 편집본은 확인 없이 버리지 않는다(409) — 「변경을 버리고
+  불러오기」 의 버리기 창구 뒤에만 연다(D2).
+- 복제는 이 탭의 저장 안 한 편집을 싣고 그 편집본을 버린다(지금 `ensure_active_scenario` — D3).
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import pytest
+from asgi_driver import http
+
+from capa_simulation import settings
+from capa_simulation.api import calc_entry, production_plan, scenario_edits
+from capa_simulation.api.host import create_host
+
+TAB = "savetab"
+
+
+@pytest.fixture(scope="module")
+def host(tmp_path_factory: pytest.TempPathFactory) -> Any:
+    from capa_simulation.api import grid_drafts
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    folder = tmp_path_factory.mktemp("savedb")
+    get_scenario_repository(str((folder / "capa_simulation.duckdb").resolve()))
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    calc_entry.forget_rechecks()
+    production_plan.clear()
+    scenario_edits.EDITS.clear()
+    grid_drafts.BOOK.clear()
+    app = create_host(tmp_path_factory.mktemp("www"), data_dir=folder)
+    yield app
+    production_plan.clear()
+    scenario_edits.EDITS.clear()
+    grid_drafts.BOOK.clear()
+    settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+    calc_entry.forget_rechecks()
+
+
+def _call(app: Any, method: str, path: str, body: Any = None, tab: str = TAB) -> tuple[int, Any]:
+    raw = b"" if body is None else json.dumps(body).encode("utf-8")
+    headers = {"content-type": "application/json", "x-capa-tab": tab}
+    response = http(app, method, "/api/v1" + path, headers=headers, body=raw)
+    return response.status, json.loads(response.body)
+
+
+def _op(state: dict[str, Any], seq: int, row: int, col: int, value: Any) -> dict[str, Any]:
+    shell = state["shell"]
+    return {
+        "seq": seq,
+        "at": float(seq),
+        "gen": state["gen"],
+        "op": "write",
+        "rows": [shell["keys"][row]],
+        "cols": [shell["valueCols"][col]],
+        "values": [[value]],
+    }
+
+
+def _first_value(shell: dict[str, Any]) -> tuple[int, int, float]:
+    for r, row in enumerate(shell["values"]):
+        for c, value in enumerate(row):
+            if isinstance(value, (int, float)) and value > 0:
+                return r, c, float(value)
+    raise AssertionError("값 칸이 없다")
+
+
+def _revision(app: Any) -> str:
+    status, body = _call(app, "GET", "/shell/status")
+    assert status == 200, body
+    return str(body["data"]["meta"]["revision"])
+
+
+def _reference_apply(app: Any, revision: str, table: str, value: float) -> dict[str, Any]:
+    source = f"revision:{revision}"
+    status, body = _call(app, "POST", "/reference-data/grids", {"table": table, "source": source})
+    assert status == 200, body
+    state = body["data"]
+    status, body = _call(
+        app,
+        "POST",
+        f"/grid-drafts/{state['draft_id']}/ops",
+        {"mount": "m1", "known_rev": state["rev"], "ops": [_op(state, 1, 0, 0, value)]},
+    )
+    assert status == 200, body
+    status, body = _call(
+        app,
+        "POST",
+        f"/reference-data/grids/{state['draft_id']}/apply",
+        {"expected_rev": body["data"]["rev"]},
+    )
+    assert status == 200 and body["data"]["applied_now"] is True, body
+    return state
+
+
+def _plan_apply(app: Any, revision: str) -> tuple[dict[str, Any], float]:
+    status, body = _call(app, "POST", "/plan/workspaces", {"source": f"revision:{revision}"})
+    assert status == 200, body
+    ws = body["data"]
+    base = f"/plan/workspaces/{ws['ws']}"
+    status, body = _call(app, "POST", f"{base}/grids/pkg", {})
+    grid = body["data"]["grid"]
+    r, c, old = _first_value(grid["shell"])
+    new = old + 7.0
+    status, body = _call(
+        app,
+        "POST",
+        f"/grid-drafts/{grid['draft_id']}/ops",
+        {"mount": "m1", "known_rev": grid["rev"], "ops": [_op(grid, 1, r, c, new)]},
+    )
+    assert status == 200, body
+    status, body = _call(
+        app,
+        "POST",
+        f"{base}/grids/pkg/apply",
+        {"draft_id": grid["draft_id"], "expected_rev": body["data"]["rev"], "expected_epoch": 0},
+    )
+    assert status == 200 and "refusal" not in body["data"], body
+    return ws, new
+
+
+def _value_column(table: str) -> str:
+    from capa_simulation.api import reference_data
+
+    return reference_data.rules()[table].value_column
+
+
+def _state(app: Any, revision: str) -> dict[str, Any]:
+    status, body = _call(app, "GET", f"/scenario-edits/state?source=revision:{revision}")
+    assert status == 200, body
+    data: dict[str, Any] = body["data"]
+    return data
+
+
+def test_one_save_writes_both_screens_edits_into_one_revision(host: Any) -> None:
+    from capa_simulation.persistence.cache import load_scenario_snapshot_for_activation
+
+    revision = _revision(host)
+    clean = _state(host, revision)
+    assert clean["unsaved"] is False and clean["pending"] == [] and clean["can_save"] is True
+    assert clean["texts"]["modes"] == ["불러오기", "새 리비전 저장"]
+
+    ref_state = _reference_apply(host, revision, "RQ_RUN_RATE", 0.42)
+    _ws, plan_value = _plan_apply(host, revision)
+    # 적용 전 편집 하나(기준 정보 표 초안)를 남긴다.
+    status, body = _call(
+        host,
+        "POST",
+        "/reference-data/grids",
+        {"table": "RQ_VITAL", "source": f"revision:{revision}"},
+    )
+    vital = body["data"]
+    _call(
+        host,
+        "POST",
+        f"/grid-drafts/{vital['draft_id']}/ops",
+        {"mount": "m1", "known_rev": vital["rev"], "ops": [_op(vital, 1, 0, 0, 0.11)]},
+    )
+    dirty = _state(host, revision)
+    assert dirty["unsaved"] is True
+    assert any(
+        name.startswith("기준 정보 · ") and name.endswith("1칸") for name in dirty["pending"]
+    )
+
+    payload = {"source": f"revision:{revision}", "name": "두 화면 저장", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload)
+    assert status == 200 and body["data"]["refusal"]["code"] == "pending", body
+    status, body = _call(
+        host, "POST", "/scenario-edits/revision", {**payload, "discard_confirmed": True}
+    )
+    assert status == 200 and body["data"]["saved"] is True, body
+    saved_id = body["data"]["revision_id"]
+
+    snapshot = load_scenario_snapshot_for_activation(settings.DUCKDB_PATH.resolve(), saved_id)
+    run_rate = snapshot.tables["RQ_RUN_RATE"]
+    month = int(ref_state["shell"]["valueCols"][0])
+    process, mass = ref_state["shell"]["keys"][0].split("\x1f")[:2]
+    hit = run_rate[
+        (run_rate["공정"].astype(str) == process)
+        & (run_rate["양산구분"].astype(str) == mass)
+        & (run_rate["생산계획년월"].astype(int) == month)
+    ]
+    assert hit[_value_column("RQ_RUN_RATE")].astype(float).round(6).tolist() == [0.42]
+    assert plan_value in set(snapshot.tables["RQ_PKG_PLAN"]["생산수량"].astype(float))
+    # 실은 편집본은 비워진다 — 새 리비전 위에는 저장할 것이 없다.
+    assert scenario_edits.EDITS.held(user="", tab=TAB) == []
+    after = _state(host, saved_id)
+    assert after["unsaved"] is False and after["pending"] == []
+
+
+def test_an_unsaved_plan_edit_is_not_dropped_silently_when_another_revision_opens(
+    host: Any,
+) -> None:
+    revision = _revision(host)
+    _plan_apply(host, revision)
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    repository = get_scenario_repository(str(settings.DUCKDB_PATH.resolve()))
+    scenario = next(item for item in repository.list_scenarios() if item.status == "ACTIVE")
+    others = [
+        item.revision_id
+        for item in repository.list_revisions(scenario.scenario_id)
+        if item.revision_id != revision
+    ]
+    assert others, "다른 리비전이 있어야 한다(앞 시험이 저장했다)"
+    other = others[0]
+    status, body = _call(host, "POST", "/plan/workspaces", {"source": f"revision:{other}"})
+    assert status == 409 and body["error"] == "unsaved_elsewhere", body
+    # 「변경을 버리고 불러오기」 — 버리기 창구 뒤에는 연다.
+    status, body = _call(host, "POST", "/scenario-edits/discard", {})
+    assert status == 200 and body["data"]["discarded"] is True
+    status, body = _call(host, "POST", "/plan/workspaces", {"source": f"revision:{other}"})
+    assert status == 200 and body["data"]["unsaved"] is False, body
+    # 다른 탭의 편집본은 이 탭의 버리기와 상관없다.
+    assert _state(host, other)["unsaved"] is False
+
+
+def test_a_clone_carries_the_tabs_unsaved_edit_and_forgets_it(host: Any) -> None:
+    from capa_simulation.persistence.cache import load_scenario_snapshot_for_activation
+
+    revision = _revision(host)
+    ref_state = _reference_apply(host, revision, "RQ_RUN_RATE", 0.77)
+    fields = {
+        "scenario_name": "편집 실은 복제",
+        "source_code": "DEMO-CARRY-01",
+        "source_name": "시험 원천",
+        "revision_name": "초기",
+        "note": "",
+    }
+    status, body = _call(host, "POST", f"/scenario-mgmt/clone?source=revision:{revision}", fields)
+    assert status == 200 and "refused" not in body["data"], body
+    snapshot = load_scenario_snapshot_for_activation(
+        settings.DUCKDB_PATH.resolve(), body["data"]["revision_id"]
+    )
+    month = int(ref_state["shell"]["valueCols"][0])
+    process, mass = ref_state["shell"]["keys"][0].split("\x1f")[:2]
+    frame = snapshot.tables["RQ_RUN_RATE"]
+    hit = frame[
+        (frame["공정"].astype(str) == process)
+        & (frame["양산구분"].astype(str) == mass)
+        & (frame["생산계획년월"].astype(int) == month)
+    ]
+    assert hit[_value_column("RQ_RUN_RATE")].astype(float).round(6).tolist() == [0.77]
+    assert scenario_edits.EDITS.held(user="", tab=TAB) == []

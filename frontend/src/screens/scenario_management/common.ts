@@ -2,6 +2,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../api/client.ts'
 import { fetchActivation, noticeAlert, type Notice, type TableData } from '../../api/scenarioMgmt.ts'
+import { discardScenarioEdits } from '../../api/scenarioEdits.ts'
 import type { Blocks, TableBlock } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore } from '../../state/app.ts'
@@ -52,11 +53,20 @@ export function goToScreen(path: string, href: string, pick?: { key: string; val
   window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
-/** 리비전 불러오기 — 서버가 막힘 · 소속을 보고(쓰기 없음) 통과하면 이 탭의 리비전 · 조회기간을 바꾼다. 실패 글을
- *  돌려준다(그 자리 곁 거부). */
-export async function loadRevision(queryClient: QueryClient, scenario: string | null, revision: string): Promise<string | null> {
+/** 미저장 편집이 있는데 확인 없이 누른 불러오기(지금 `_load_picked_revision` 의 거부 글). */
+export const DISCARD_REFUSAL = '저장하지 않은 편집이 있습니다 — 「변경을 버리고 불러오기」를 체크해야 불러옵니다.'
+
+/** 리비전 불러오기 — 서버가 막힘 · 소속을 보고(쓰기 없음) 통과하면 이 탭의 리비전 · 조회기간을 바꾼다. `discard` 면
+ *  (「변경을 버리고 불러오기」 를 체크한 누름) 서버 편집본을 먼저 버린다. 실패 글을 돌려준다(그 자리 곁 거부). */
+export async function loadRevision(
+  queryClient: QueryClient,
+  scenario: string | null,
+  revision: string,
+  discard = false,
+): Promise<string | null> {
   try {
     const done = await fetchActivation(scenario, revision)
+    if (discard) await discardScenarioEdits(queryClient)
     appStore.getState().activate(done.revision_id, done.period)
     announce(done.notices)
     await queryClient.invalidateQueries({ queryKey: [SCREEN] })

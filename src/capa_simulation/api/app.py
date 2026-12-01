@@ -333,6 +333,7 @@ def api_app() -> ASGIApp:
         home_view,
         production_plan,
         scenario_mgmt,  # 시나리오 관리 · 사이드바 조건 팝업
+        scenario_save,  # 사이드바 시나리오 팝업의 편집본 상태 · 버리기 · 저장
         shortening_view,  # 필요 단축 일정(화면 갈래)
         standard_target_view,
     )
@@ -365,6 +366,7 @@ def api_app() -> ASGIApp:
         *home_settings.routes(),
         *reference_data_view.routes(),
         *production_plan.routes(),
+        *scenario_save.routes(),
         *scenario_mgmt.routes(),
         *available_equipment_view.ROUTES,
         *equipment_drafts.ROUTES,

@@ -18,7 +18,8 @@ import { useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Caption, Dialog, Help, Notice as Place, Spinner, StButton } from '../../ui/stlike/stlike.tsx'
-import { asTable, errorText, goToScreen, loadRevision, SCREEN } from './common.ts'
+import { needsDiscard, useScenarioEdits } from '../../api/scenarioEdits.ts'
+import { asTable, DISCARD_REFUSAL, errorText, goToScreen, loadRevision, SCREEN } from './common.ts'
 import { ListGrid } from './ListGrid.tsx'
 import { rowsOf } from './ListManagement.tsx'
 
@@ -52,6 +53,7 @@ export function CheckPanel(props: { view: ScenarioView; revisions: RevisionsBloc
   const texts = view.ui.texts
   const queryClient = useQueryClient()
   const loadedRevision = useApp((state) => state.revision)
+  const edits = useScenarioEdits(loadedRevision, true)
   const [calcs, setCalcs] = useScreenValue<Calcs>(SCREEN, 'check_calcs', {})
   const [openGroups, setOpenGroups] = useScreenValue<readonly string[]>(SCREEN, 'check_open', [])
   const [, setTab] = useScreenValue<string>(SCREEN, 'tab', '')
@@ -83,7 +85,12 @@ export function CheckPanel(props: { view: ScenarioView; revisions: RevisionsBloc
     setFailure(null)
     const samePage = arrival.path.endsWith('/scenario_management.py')
     if (!samePage && picked !== loadedRevision) {
-      // 고른 리비전이 올라와 있지 않으면 먼저 불러온다(지금 「그 화면으로」 — 미저장 편집은 서버 편집본이 서면 묻는다).
+      // 고른 리비전이 올라와 있지 않으면 먼저 불러온다(지금 「그 화면으로」). 미저장 편집이 있으면 버리지 않고 거부한다 — 확인은
+      // 「상세」 칸 · 사이드바 시나리오 팝업의 「변경을 버리고 불러오기」 가 받는다.
+      if (needsDiscard(edits.data)) {
+        setFailure(DISCARD_REFUSAL)
+        return
+      }
       const failed = await loadRevision(queryClient, owner, picked)
       if (failed) {
         setFailure(failed)

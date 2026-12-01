@@ -9,7 +9,10 @@
 - **열쇠**는 (사람, 브라우저 탭, 올린 리비전)이다(`api.drafts.DraftKey` — 갈래 `scenario`). 같은
   열쇠로 다시 열면 같은 편집본을 돌려준다(새로고침 · 화면 다시 열기). 같은 사람 · 탭이 다른 리비전을
   열면 옛 편집본은 버린다 — 지금 앱이 리비전을 불러오면 편집본을 새로 짓는 것과 같다
-  (`scenario_state.reset_active_scenario`).
+  (`scenario_state.reset_active_scenario`). 다만 옛 편집본에 저장하지 않은 편집(적용 · 붙여넣기
+  대기 · 가상 제품)이 있으면 조용히 버리지 않고 409 로 거절한다 — 지금 앱은 「변경을 버리고
+  불러오기」 확인을 받아야 불러온다. 화면은 그 확인 뒤 `scenario_save` 의 버리기 창구로 먼저
+  비운다.
 - **표 갈아 끼우기**는 지금 함수 `scenario_state.replace_month_range`(월 구간만) 그대로이고, 새 내용
   토큰 · 옛 편집본 칸 걷기도 `apply_month_updates` · `apply_table_updates` 와 같은 차례다. 다만 세션
   칸(`st.session_state`)에 쓰지 않고 이 편집본에 쓴다 — 두 함수의 몸 가운데 세션에 쓰는 한 줄만 뺀
@@ -38,6 +41,11 @@ if TYPE_CHECKING:
 
 # 붙여넣기 대기 표 이름 · 그리드 초안 이름 — 지금 화면 `STAGED_NAMES` · `DRAFT_NAMES` 와 같은 글.
 STAGED_NAME: Final = "PKG PLAN 붙여넣기"
+# 다른 리비전의 저장 안 한 편집본을 쥔 탭이 확인 없이 새 리비전 편집본을 열 때.
+UNSAVED_ELSEWHERE_TEXT: Final = (
+    "저장하지 않은 생산 계획 편집이 다른 리비전에 남아 있습니다 — 사이드바 시나리오 칸에서 "
+    "「변경을 버리고 불러오기」 를 체크한 뒤 다시 불러오세요."
+)
 
 
 class WorkspaceError(Exception):
@@ -78,6 +86,20 @@ class PlanWorkspace:
         from capa_simulation.scenario_state import is_pristine_content_token
 
         return not is_pristine_content_token(self.content_token)
+
+    @property
+    def dirty(self) -> bool:
+        """버리면 사라지는 것이 있나 — 적용한 편집 · 붙여넣기 대기 · 가상 제품."""
+        return self.unsaved or self.staged is not None or bool(self.virtual)
+
+    def changed_tables(self) -> set[str]:
+        """리비전 표에서 갈아 끼운 표 이름(갈지 않은 표는 리비전 프레임 그대로다)."""
+        base_tables = self.base.active["tables"]
+        return {
+            name
+            for name, frame in self.active["tables"].items()
+            if base_tables.get(name) is not frame
+        }
 
     def summary(self) -> dict[str, Any]:
         """창구 응답의 `ws` 꼬리 — 화면이 자기가 그린 판 · 토큰과 견준다(`screens-edit.md` 1-5)."""
@@ -167,12 +189,29 @@ class WorkspaceBook:
         # (사람, 브라우저 탭) → 지금 그 탭의 편집본 번호.
         self._slots: dict[tuple[str, str], str] = {}
 
-    def open(self, user: str, tab: str, base: CalcSource, seen_latest: str | None) -> PlanWorkspace:
-        """그 리비전의 편집본 — 있으면 그것, 없으면 리비전 표 그대로 새로 짓는다."""
+    def open(
+        self,
+        user: str,
+        tab: str,
+        base: CalcSource,
+        seen_latest: str | None,
+        *,
+        discard: bool = False,
+    ) -> PlanWorkspace:
+        """그 리비전의 편집본 — 있으면 그것, 없으면 리비전 표 그대로 새로 짓는다. 그 탭이 다른
+        리비전의 저장 안 한 편집본을 쥐고 있으면 `discard` 없이는 거절한다(조용히 버리지 않는다)."""
         key = DraftKey(user=user, tab=tab, family="scenario", target=f"plan:{base.revision_id}")
         with self._lock:
-            handle = self.handles.open(key, base=base.revision_id, now=time.time())
             previous = self._slots.get((user, tab))
+            held = self._items.get(previous) if previous is not None else None
+            if (
+                held is not None
+                and held.base.revision_id != base.revision_id
+                and held.dirty
+                and not discard
+            ):
+                raise WorkspaceError(409, "unsaved_elsewhere", UNSAVED_ELSEWHERE_TEXT)
+            handle = self.handles.open(key, base=base.revision_id, now=time.time())
             if previous is not None and previous != handle.draft_id:
                 self.handles.close(previous, user=user)
                 self._items.pop(previous, None)
@@ -189,6 +228,12 @@ class WorkspaceBook:
             )
             self._items[handle.draft_id] = made
             return made
+
+    def slot_item(self, user: str, tab: str) -> PlanWorkspace | None:
+        """그 사람 · 탭이 지금 쥔 편집본(없으면 None) — 열지 않는다."""
+        with self._lock:
+            ws_id = self._slots.get((user, tab))
+            return self._items.get(ws_id) if ws_id is not None else None
 
     def get(self, ws_id: str, user: str) -> PlanWorkspace:
         handle = self.handles.get(ws_id, user=user)

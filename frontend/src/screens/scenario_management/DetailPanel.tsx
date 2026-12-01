@@ -6,7 +6,9 @@ import { useState } from 'react'
 import { postJson, type ListDraft, type Notice, type RevisionsBlock, type ScenarioView } from '../../api/scenarioMgmt.ts'
 import { Caption, Checkbox, Notice as Place, StButton } from '../../ui/stlike/stlike.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { announce, errorText, loadRevision, splitIcon } from './common.ts'
+import { needsDiscard, useScenarioEdits } from '../../api/scenarioEdits.ts'
+import { useApp } from '../../state/app.ts'
+import { announce, DISCARD_REFUSAL, errorText, loadRevision, splitIcon } from './common.ts'
 import { ListGrid } from './ListGrid.tsx'
 import { rowsOf } from './ListManagement.tsx'
 import { OfficialDialog } from './OfficialDialog.tsx'
@@ -27,6 +29,11 @@ export function DetailPanel(props: {
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [official, setOfficial] = useState<{ scenario: string; revision: string } | null>(null)
+  // 불러오는 입구 둘(이 칸 · 사이드바 시나리오 팝업)의 확인을 맞춘다 — 미저장 편집이 있으면 버린다는 체크를 받는다.
+  const loadedRevision = useApp((state) => state.revision)
+  const edits = useScenarioEdits(loadedRevision, true)
+  const gated = needsDiscard(edits.data)
+  const [discard, setDiscard] = useState(false)
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [archiveConfirm, setArchiveConfirm] = useState(false)
   const [archiveFailure, setArchiveFailure] = useState<string | null>(null)
@@ -40,9 +47,13 @@ export function DetailPanel(props: {
 
   const load = async () => {
     if (!picked) return
+    if (gated && !discard) {
+      setFailure(DISCARD_REFUSAL)
+      return
+    }
     setBusy(true)
     setFailure(null)
-    const failed = await loadRevision(queryClient, owner, picked)
+    const failed = await loadRevision(queryClient, owner, picked, gated)
     setBusy(false)
     if (failed) setFailure(failed)
     else setDraft({ ...draft, picked: null })
@@ -93,13 +104,16 @@ export function DetailPanel(props: {
                 .join(' · ')}
             </Caption>
           ) : null}
+          {gated && edits.data ? (
+            <Checkbox label={edits.data.texts.discard} checked={discard} onChange={setDiscard} name="scenario_discard_unsaved_changes" />
+          ) : null}
           <div className="smg-actions">
             <StButton
               kind="primary"
               icon="download"
-              disabled={!picked}
+              disabled={!picked || (gated && !discard)}
               busy={busy}
-              help={picked ? null : texts.revision_pick_help}
+              help={!picked ? texts.revision_pick_help : gated && !discard ? (edits.data?.texts.discard_lock ?? null) : null}
               name="scenario_card_load"
               onClick={load}
             >

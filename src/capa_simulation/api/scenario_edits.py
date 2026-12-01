@@ -8,8 +8,9 @@
 
 - **열쇠**는 (사람, 브라우저 탭, 리비전) — 손잡이는 `api.drafts.DraftHandles` 의 갈래 `scenario`
   번호다. 같은 열쇠면 같은 번호 · 같은 편집본이다(새로고침 · 탭 다시 열기). 남의 번호는 없는 것과
-  같다. 리비전을 바꿔 열면 다른 열쇠라 앞 리비전 편집본은 그대로 메모리에 남는다(지금 앱은
-  불러오기가 편집본을 버린다 — 이 판은 버리는 창구를 두지 않는다, 가정).
+  같다. 리비전을 바꿔 열면 다른 열쇠라 앞 리비전 편집본은 그대로 메모리에 남는다 — 지금 앱처럼
+  불러오기가 버리는 것은 「변경을 버리고 불러오기」 확인 뒤의 버리기 창구(`api.scenario_save`)다.
+  신규 리비전 저장은 이 편집본과 생산 계획 편집본을 한 리비전에 함께 싣는다.
 - **처음 열 때**는 리비전 표를 그대로 함께 쓴다(편집 없는 토큰 `pristine-<버전>` — 계산 칸이
   리비전과 같은 칸을 쓴다). 표를 갈면 그 표만 새 프레임이고 토큰은 새 uuid 다(지금
   `_new_content_token`).
@@ -79,6 +80,32 @@ class ScenarioEdits:
             made = ScenarioEdit(handle.draft_id, user, base, active)
             self._edits[handle.draft_id] = made
             return made
+
+    def held(self, *, user: str, tab: str) -> list[ScenarioEdit]:
+        """그 사람 · 탭이 쥔 편집본 모두(리비전마다 하나) — 열지 않는다."""
+        with self._lock:
+            edits = list(self._edits.values())
+        return [
+            edit
+            for edit in edits
+            if (handle := self.handles.get(edit.edit_id, user=user)) is not None
+            and handle.key.tab == tab
+        ]
+
+    def find(self, *, user: str, tab: str, revision_id: str) -> ScenarioEdit | None:
+        """그 사람 · 탭 · 리비전의 편집본(없으면 None) — 열지 않는다."""
+        return next(
+            (edit for edit in self.held(user=user, tab=tab) if edit.revision_id == revision_id),
+            None,
+        )
+
+    def drop(self, edit_id: str, *, user: str) -> bool:
+        """편집본을 버린다(저장 · 「변경을 버리고 불러오기」 뒤)."""
+        with self._lock:
+            if not self.handles.close(edit_id, user=user):
+                return False
+            self._edits.pop(edit_id, None)
+            return True
 
     def get(self, edit_id: str, *, user: str) -> ScenarioEdit | None:
         handle = self.handles.get(edit_id, user=user)

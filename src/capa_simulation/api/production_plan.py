@@ -40,6 +40,7 @@ from starlette.routing import Route
 
 from capa_simulation.api import plan_workspace as pw
 from capa_simulation.api import production_plan_view as view
+from capa_simulation.api import scenario_save
 from capa_simulation.api.drafts import DraftKey
 from capa_simulation.api.write_gate import grade_refusal
 
@@ -73,7 +74,16 @@ class PlanError(Exception):
 # 거부 글」 — 지금 화면도 그 자리 알림 · 알림창 글일 뿐 화면 오류가 아니다). 낡은 판 · 겹침 · 등급은
 # 4xx 그대로다.
 REFUSALS: Final = frozenset(
-    {"bad_cells", "refused", "empty_paste", "paste_refused", "pending", "verdict", "seen_missing"}
+    {
+        "bad_cells",
+        "refused",
+        "empty_paste",
+        "paste_refused",
+        "pending",
+        "verdict",
+        "seen_missing",
+        "both_changed",
+    }
 )
 
 
@@ -1031,17 +1041,22 @@ def revision_save_sync(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> dict[
         raise PlanError(403, *refused)
     with item.lock:
         _check_epoch(item, body)
+        # 같은 탭 · 같은 리비전의 기준 정보 편집본도 한 리비전에 함께 싣는다(지금 앱은 편집본이
+        # 하나다 — `scenario_save` 머리말).
+        edit = scenario_save.reference_edit(item)
         pending = view.pending_names(_pending_counts(item), item.staged is not None)
+        pending += scenario_save.reference_pending(edit)
         if pending and body.get("discard_confirmed") is not True:
             raise PlanError(409, "pending", PENDING_SAVE_REFUSAL)
         if item.seen_latest is None:
             raise PlanError(409, "seen_missing", SEEN_MISSING_MESSAGE)
+        active = scenario_save.merged_active(item, edit)
         selected = _selected(item.base, _text(body.get("from")), _text(body.get("to")))
         database = item.base.database
         try:
             verdict = revision_save_verdict(
                 item.base.reference_version,
-                item.active,  # type: ignore[arg-type]
+                active,  # type: ignore[arg-type]
                 dict(item.base.reference_tables),
                 route_exceptions=load_global_route_load_exceptions(database).declaration,
                 labels=lambda: process_labels(database),
@@ -1055,9 +1070,7 @@ def revision_save_sync(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> dict[
         if not verdict.allowed:
             raise PlanError(409, "verdict", verdict.message or "")
         revision_tables = {
-            name: item.active["tables"][name]
-            for name in REVISION_TABLES
-            if name in item.active["tables"]
+            name: active["tables"][name] for name in REVISION_TABLES if name in active["tables"]
         }
         repository = get_scenario_repository(database)
         parent = virtual_product_records(repository.list_virtual_products(item.base.revision_id))
@@ -1110,6 +1123,7 @@ def revision_save_sync(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> dict[
         # `activate_saved_revision` — 그리드 초안 · 붙여넣기 대기도 함께 비워진다).
         for table in (view.PLAN_TABLE, view.YIELD_TABLE):
             _drop_grid(item, table)
+        scenario_save.drop_reference(edit, item.key.user)
         calc_entry.forget_rechecks()
         new_base = calc_entry.open_source(
             database, calc_entry.SourceRef("revision", saved.revision.revision_id)

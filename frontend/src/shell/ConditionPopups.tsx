@@ -1,19 +1,100 @@
-// 사이드바 「조회 조건」 팝업 둘 — 시나리오 · 리비전(불러오기 구획: 머리 「올라와 있음」 줄 · 「불러오기」 · 시나리오 고르기 ·
-// 리비전 라디오와 캡션 · 「시나리오 관리에서 이름 바꾸기」)과 조회기간(달 판 · 빠른 선택 · 「적용」). 글 · 목록은 서버가
-// 짓고(결정 4), 불러오기 · 적용은 이 탭의 리비전 · 조회기간을 바꾼다(결정 7) — 화면 창구들이 새 값으로 다시 묻는다.
-// 「신규 리비전 저장」 구획은 서버 편집본이 서는 웨이브 몫이다(저장할 편집이 아직 없다).
+// 사이드바 「조회 조건」 팝업 둘 — 시나리오 · 리비전(지금 scenario_status 팝업: 구획 「불러오기 · 새 리비전 저장」, 불러오기 구획은
+// 머리 「올라와 있음」 줄 · 적용 전 편집 줄 · 「변경을 버리고 불러오기」 확인 · 「불러오기」 · 시나리오 고르기 · 리비전 라디오와 캡션 ·
+// 「시나리오 관리에서 이름 바꾸기」, 저장 구획은 이 탭의 두 화면 편집본을 한 리비전으로)과 조회기간(달 판 · 빠른 선택 · 「적용」).
+// 글 · 목록은 서버가 짓고(결정 4), 불러오기 · 저장 · 적용은 이 탭의 리비전 · 조회기간을 바꾼다(결정 7).
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError, useMe } from '../api/client.ts'
+import {
+  discardScenarioEdits,
+  forgetEditCopies,
+  needsDiscard,
+  saveScenarioRevision,
+  useScenarioEdits,
+  type SaveNotice,
+  type ScenarioEditsState,
+} from '../api/scenarioEdits.ts'
 import { fetchActivation, noticeAlert, usePeriodBounds, useScenarioPicker } from '../api/scenarioMgmt.ts'
 import { alertsStore } from '../state/alerts.ts'
 import { writeScreenValue } from '../state/screenValues.ts'
 import { appStore, useApp } from '../state/app.ts'
 import { MonthRangePicker } from '../ui/stlike/MonthRangePicker.tsx'
 import { clampRange, fromNumber, toNumber } from '../ui/stlike/monthRange.ts'
-import { Badge, Caption, Dialog, Notice, Radio, Select, StButton } from '../ui/stlike/stlike.tsx'
+import { Badge, Caption, Checkbox, Dialog, Notice, Radio, Segmented, Select, StButton, TextArea, TextInput } from '../ui/stlike/stlike.tsx'
 
 export type ConditionSlug = 'scenario' | 'period'
+
+/** 「새 리비전 저장」 구획 — 지금 `_render_revision_save`: 적용 전 편집 줄 · 버리고 저장 확인 · 새 리비전명 · 변경 메모 · 저장 단추.
+ *  저장은 이 탭의 두 화면 편집본(생산 계획 · 기준 정보)을 한 리비전으로 싣고, 그 리비전을 올린다. */
+function SaveSection(props: { state: ScenarioEditsState; onSaved: () => void }) {
+  const { state } = props
+  const texts = state.texts
+  const queryClient = useQueryClient()
+  const revision = useApp((app) => app.revision)
+  const period = useApp((app) => app.period)
+  const [name, setName] = useState('')
+  const [note, setNote] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [line, setLine] = useState<{ text: string; kind: 'info' | 'warning' | 'error' } | null>(null)
+
+  const submit = async () => {
+    if (busy) return
+    setBusy(true)
+    setLine(null)
+    try {
+      const reply = await saveScenarioRevision(revision, period, { name, note, discard_confirmed: confirmed })
+      if (reply.refusal) {
+        setLine({ text: reply.refusal.text, kind: reply.refusal.code === 'pending' ? 'warning' : 'error' })
+        return
+      }
+      if (!reply.saved) {
+        if (reply.notice) setLine({ text: reply.notice.text, kind: 'info' })
+        return
+      }
+      const notes = [reply.notice, reply.warning].filter((item): item is SaveNotice => Boolean(item))
+      alertsStore.getState().ingest(
+        notes.map((item) => noticeAlert({ kind: item.kind, text: item.text })),
+        { title: '', href: '' },
+      )
+      if (reply.revision_id) appStore.getState().resolve(reply.revision_id, period ?? [0, 0])
+      forgetEditCopies(queryClient)
+      await queryClient.invalidateQueries({ queryKey: ['scenario_management'] })
+      props.onSaved()
+    } catch (error) {
+      setLine({ text: error instanceof ApiError ? (error.detail ?? '저장하지 못했습니다.') : '저장하지 못했습니다.', kind: 'error' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="cnd-save" data-key="sidebar_revision_save">
+      {state.pending.length ? (
+        <>
+          <Caption>
+            <Badge color="orange">{texts.savePendingBadge}</Badge> {state.pending.join(', ')}
+          </Caption>
+          <Checkbox
+            label={texts.saveDiscardLabel}
+            help={texts.saveDiscardHelp}
+            checked={confirmed}
+            onChange={setConfirmed}
+            name="sidebar_save_discards_pending_edits"
+          />
+        </>
+      ) : null}
+      <TextInput label={texts.saveName} value={name} placeholder={texts.saveNamePlaceholder} onChange={setName} name="sidebar_revision_name" />
+      <TextArea label={texts.saveNote} value={note} onChange={setNote} height={80} name="sidebar_revision_note" />
+      <div className="cnd-actions">
+        <StButton kind="primary" icon={texts.saveButton.icon} busy={busy} help={texts.saveHelp} name="sidebar_revision_save_submit" onClick={submit}>
+          {texts.saveButton.label}
+        </StButton>
+      </div>
+      {line ? <Notice kind={line.kind}>{line.text}</Notice> : null}
+    </div>
+  )
+}
 
 function ScenarioPopup(props: { onClose: () => void; onManagement: (() => void) | null }) {
   const queryClient = useQueryClient()
@@ -22,16 +103,27 @@ function ScenarioPopup(props: { onClose: () => void; onManagement: (() => void) 
   const [picked, setPicked] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [mode, setMode] = useState<string | null>(null)
+  const [discard, setDiscard] = useState(false)
   const picker = useScenarioPicker({ revision, period: null }, scenario, true)
+  const edits = useScenarioEdits(revision, true)
   const data = picker.data
+  const state = edits.data
   const chosen = picked && data?.revisions.some((item) => item.id === picked) ? picked : (data?.seed ?? null)
+  // 저장하지 않은 편집이 있으면 저장 구획으로 연다(지금 open_scenario_dialog — 남기려는 사람이 먼저 할 일이 저장이다).
+  const modes = state?.can_save ? state.texts.modes : null
+  const shown = modes ? (mode && modes.includes(mode) ? mode : state?.unsaved ? modes[1] : modes[0]) : null
+  const saving = Boolean(modes && shown === modes[1])
+  const gated = needsDiscard(state)
 
   const load = async () => {
-    if (!chosen || !data) return
+    if (!chosen || !data || (gated && !discard)) return
     setBusy(true)
     setFailure(null)
     try {
       const done = await fetchActivation(data.picked, chosen)
+      // 확인한 불러오기 — 서버 편집본(두 화면)을 먼저 버린다(지금 load_saved_revision 이 활성 시나리오를 새로 짓는 것).
+      if (gated) await discardScenarioEdits(queryClient)
       appStore.getState().activate(done.revision_id, done.period)
       alertsStore.getState().ingest(done.notices.map(noticeAlert), { title: '', href: '' })
       await queryClient.invalidateQueries({ queryKey: ['scenario_management'] })
@@ -59,48 +151,66 @@ function ScenarioPopup(props: { onClose: () => void; onManagement: (() => void) 
             <Caption>{data.empty}</Caption>
           ) : (
             <>
-              <div className="cnd-actions">
-                <StButton
-                  kind="primary"
-                  icon="download"
-                  busy={busy}
-                  disabled={!chosen}
-                  help={chosen ? null : data.texts.no_revision_help}
-                  name="sidebar_load_revision"
-                  onClick={load}
-                >
-                  {data.texts.load}
-                </StButton>
-              </div>
-              {failure ? <Notice kind="error">{failure}</Notice> : null}
-              <Select
-                label={data.texts.scenario ?? '시나리오'}
-                options={data.scenarios.map((item) => ({ value: item.id, label: item.label }))}
-                value={data.picked}
-                onChange={(value) => {
-                  setScenario(value)
-                  setPicked(null)
-                }}
-                name="sidebar_scenario_select"
-              />
-              {data.no_revisions ? (
-                <Caption>{data.no_revisions}</Caption>
-              ) : (
-                <Radio
-                  label={data.texts.revision ?? '리비전'}
-                  options={data.revisions.map((item) => ({ value: item.id, label: item.label, caption: item.caption }))}
-                  value={chosen}
-                  onChange={setPicked}
-                  name="sidebar_revision_select"
-                />
-              )}
-              {props.onManagement ? (
-                <div>
-                  <StButton kind="tertiary" icon="edit" name="sidebar_rename_route" onClick={props.onManagement}>
-                    {data.texts.rename}
-                  </StButton>
-                </div>
+              {modes && shown ? (
+                <Segmented label="구획" labelHidden options={modes} value={shown} onChange={setMode} name="sidebar_scenario_dialog_mode" />
               ) : null}
+              {saving && state ? (
+                <SaveSection state={state} onSaved={props.onClose} />
+              ) : (
+                <>
+                  {state?.pending.length ? (
+                    <Caption>
+                      <Badge color="orange">{state.texts.savePendingBadge}</Badge> {state.pending.join(', ')}
+                      {state.texts.pending_notice}
+                    </Caption>
+                  ) : null}
+                  {gated && state ? (
+                    <Checkbox label={state.texts.discard} checked={discard} onChange={setDiscard} name="sidebar_discard_unsaved_changes" />
+                  ) : null}
+                  <div className="cnd-actions">
+                    <StButton
+                      kind="primary"
+                      icon="download"
+                      busy={busy}
+                      disabled={!chosen || (gated && !discard)}
+                      help={!chosen ? data.texts.no_revision_help : gated && !discard ? (state?.texts.discard_lock ?? null) : null}
+                      name="sidebar_load_revision"
+                      onClick={load}
+                    >
+                      {data.texts.load}
+                    </StButton>
+                  </div>
+                  {failure ? <Notice kind="error">{failure}</Notice> : null}
+                  <Select
+                    label={data.texts.scenario ?? '시나리오'}
+                    options={data.scenarios.map((item) => ({ value: item.id, label: item.label }))}
+                    value={data.picked}
+                    onChange={(value) => {
+                      setScenario(value)
+                      setPicked(null)
+                    }}
+                    name="sidebar_scenario_select"
+                  />
+                  {data.no_revisions ? (
+                    <Caption>{data.no_revisions}</Caption>
+                  ) : (
+                    <Radio
+                      label={data.texts.revision ?? '리비전'}
+                      options={data.revisions.map((item) => ({ value: item.id, label: item.label, caption: item.caption }))}
+                      value={chosen}
+                      onChange={setPicked}
+                      name="sidebar_revision_select"
+                    />
+                  )}
+                  {props.onManagement ? (
+                    <div>
+                      <StButton kind="tertiary" icon="edit" name="sidebar_rename_route" onClick={props.onManagement}>
+                        {data.texts.rename}
+                      </StButton>
+                    </div>
+                  ) : null}
+                </>
+              )}
             </>
           )}
         </>
