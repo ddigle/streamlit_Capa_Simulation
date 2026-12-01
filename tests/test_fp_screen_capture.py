@@ -249,12 +249,68 @@ def resolve(
         if source == "figure":
             return fp_core.figure_block(element.proto.spec)
         return _table(element, spec, keep)
+    if source == "main_texts":
+        kinds = where.get("kinds")
+        picked = [leaf for leaf in main if kinds is None or leaf.kind in kinds]
+        texts = main_texts(picked, help_text=bool(where.get("help")))
+        return fp_core.items_block(texts, keep_values=keep)
+    if source == "expanders":
+        return fp_core.items_block(expander_rows(main), keep_values=keep)
     if source == "download":
         for item in RECORD.downloads:
             if item["key"] == where.get("key"):
                 return fp_core.file_block(item["file_name"], item["data"])
         return None
     raise ValueError(f"모르는 source {source}")
+
+
+_HTML_STYLE = re.compile(r"<style[^>]*>.*?</style>", re.S)
+_HTML_TEXT = re.compile(r">([^<>]+)<")
+_MD_ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
+
+
+def html_texts(body: str) -> list[str]:
+    """html 칸의 글 마디 — 태그마다 갈라 차례대로(점선 자리의 제목 · 표지 두 줄이 한 줄로 붙지
+    않게)."""
+    if marker_notes(body):
+        return []
+    bare = _HTML_STYLE.sub("", body)
+    return [part.strip() for part in _HTML_TEXT.findall(f">{bare}<") if part.strip()]
+
+
+def main_texts(main: list[Leaf], *, help_text: bool) -> list[str]:
+    """본문(펼침 상자 밖)의 보이는 글 — 글 잎 · 화면 링크 이름 · html 글 마디, `help_text` 면 그
+    잎의 풍선 글을 곁에. 큰 제목 · 단추(Guide 등 머리 몫)는 뺀다."""
+    texts: list[str] = []
+    for leaf in main:
+        if leaf.expander is not None:
+            continue
+        kind = leaf.kind
+        if kind in TEXT_KINDS:
+            texts.append(element_text(leaf.element))
+        elif kind == "page_link":
+            texts.append(str(leaf.element.proto.label))
+        elif kind == "html":
+            texts.extend(html_texts(leaf.element.proto.body))
+        else:
+            continue
+        hint = str(getattr(getattr(leaf.element, "proto", None), "help", "") or "")
+        if help_text and hint:
+            texts.append(hint)
+    return [text for text in texts if fp_core.visible_text(text)]
+
+
+def expander_rows(main: list[Leaf]) -> list[list[str]]:
+    """본문 펼침 상자마다 [이름표, 상자 안 첫 마크다운] — 이름표는 사람 글 막음
+    (`literal_markdown`)을 푼다."""
+    rows: dict[str, list[str]] = {}
+    for leaf in main:
+        if leaf.expander is None:
+            continue
+        row = rows.setdefault(leaf.expander, [_MD_ESCAPE.sub(r"\1", leaf.expander)])
+        if len(row) == 1 and leaf.kind == "markdown":
+            row.append(element_text(leaf.element))
+    return list(rows.values())
 
 
 def leaf_texts(found: list[Leaf]) -> list[str]:
@@ -538,10 +594,18 @@ def _capture(
         app = AppTest.from_file(str(APP), default_timeout=600)
         if tab is not None:
             app.session_state[remembered_tab_key(tab[0])] = tab[1]
+        if stem in {s.id for s in registry.screens}:
+            for name, value in registry.screen(stem).session.items():
+                app.session_state[name] = value
         label = stem if tab is None else f"{stem}@{tab_label(tab[1])}"
         began = time.perf_counter()
         error = None
         try:
+            if specs[stem].url_path:
+                # 주소를 따로 단 화면(Dynamic Capa — `dynamic_capa`)은 첫 회차 전에는 파일 이름으로
+                # 찾지
+                # 못해 HOME 이 섰다(AppTest.switch_page 설명) — 한 번 돌린 뒤 옮긴다.
+                app.run()
             app.switch_page(specs[stem].path).run()
         except Exception as exc:  # noqa: BLE001 — 한 화면이 멈춰도 다음 화면은 뜬다
             error = f"{type(exc).__name__}: {str(exc)[:160]}"

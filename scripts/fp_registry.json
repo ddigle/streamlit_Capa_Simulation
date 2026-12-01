@@ -60,7 +60,38 @@
    "path": "app_pages/capa_chatbot.py",
    "title": "Capa Chatbot (구현중)",
    "tabs": [],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "capa_chatbot/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header — 「(구현중)」 꼬리는 뗀다)",
+     "api": {
+      "block": "capa_chatbot/title",
+      "path": "/api/v1/views/pending/capa_chatbot"
+     },
+     "today": "free"
+    },
+    {
+     "id": "capa_chatbot/body",
+     "kind": "items",
+     "apptest": {
+      "source": "main_texts",
+      "help": true
+     },
+     "producer": "sample_data.render_pending_source — 「샘플 데이터」 를 끈 모습(제목 · 풍선 · 「<원천> 연결 대기」 점선 자리). 자리 상자(D7)",
+     "api": {
+      "block": "capa_chatbot/body",
+      "path": "/api/v1/views/pending/capa_chatbot"
+     },
+     "today": "free"
+    }
+   ],
+   "session": {
+    "dynamic_capa_sample_data": false
+   }
   },
   {
    "id": "scenario_management",
@@ -391,7 +422,35 @@
    "path": "app_pages/execution_management.py",
    "title": "실행 관리",
    "tabs": [],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "execution_management/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header)",
+     "api": {
+      "block": "execution_management/title",
+      "view": "execution-management"
+     },
+     "today": "free"
+    },
+    {
+     "id": "execution_management/body",
+     "kind": "items",
+     "apptest": {
+      "source": "main_texts",
+      "help": true
+     },
+     "producer": "화면 글(세 영역 · 풍선 · 열기 / 지금 여기 · 이 영역의 화면 목차 · 이행 현황판 자리) ← navigation.EXECUTION_MANAGEMENT_SUBPAGES · sso_identity.unfinished_hidden",
+     "api": {
+      "block": "execution_management/body",
+      "view": "execution-management"
+     },
+     "today": "free"
+    }
+   ]
   },
   {
    "id": "process_capa_detail",
@@ -458,7 +517,38 @@
      ]
     }
    ],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "actual_efficiency/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header — 「(구현중)」 꼬리는 뗀다)",
+     "api": {
+      "block": "actual_efficiency/title",
+      "path": "/api/v1/views/pending/actual_efficiency"
+     },
+     "today": "free"
+    },
+    {
+     "id": "actual_efficiency/body",
+     "kind": "items",
+     "apptest": {
+      "source": "main_texts",
+      "help": true
+     },
+     "producer": "sample_data.render_pending_source — 「샘플 데이터」 를 끈 모습(제목 · 풍선 · 「<원천> 연결 대기」 점선 자리). 자리 상자(D7)",
+     "api": {
+      "block": "actual_efficiency/body",
+      "path": "/api/v1/views/pending/actual_efficiency"
+     },
+     "today": "free"
+    }
+   ],
+   "session": {
+    "dynamic_capa_sample_data": false
+   }
   },
   {
    "id": "actual_upeh",
@@ -474,7 +564,38 @@
      ]
     }
    ],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "actual_upeh/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header — 「(구현중)」 꼬리는 뗀다)",
+     "api": {
+      "block": "actual_upeh/title",
+      "path": "/api/v1/views/pending/actual_upeh"
+     },
+     "today": "free"
+    },
+    {
+     "id": "actual_upeh/body",
+     "kind": "items",
+     "apptest": {
+      "source": "main_texts",
+      "help": true
+     },
+     "producer": "sample_data.render_pending_source — 「샘플 데이터」 를 끈 모습(제목 · 풍선 · 「<원천> 연결 대기」 점선 자리). 자리 상자(D7)",
+     "api": {
+      "block": "actual_upeh/body",
+      "path": "/api/v1/views/pending/actual_upeh"
+     },
+     "today": "free"
+    }
+   ],
+   "session": {
+    "dynamic_capa_sample_data": false
+   }
   },
   {
    "id": "yield_actual",
@@ -490,56 +611,285 @@
      ]
     }
    ],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "yield_actual/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header — 「(구현중)」 꼬리는 뗀다)",
+     "api": {
+      "block": "yield_actual/title",
+      "path": "/api/v1/views/pending/yield_actual"
+     },
+     "today": "free"
+    },
+    {
+     "id": "yield_actual/body",
+     "kind": "items",
+     "apptest": {
+      "source": "main_texts",
+      "help": true
+     },
+     "producer": "sample_data.render_pending_source — 「샘플 데이터」 를 끈 모습(제목 · 풍선 · 「<원천> 연결 대기」 점선 자리). 자리 상자(D7)",
+     "api": {
+      "block": "yield_actual/body",
+      "path": "/api/v1/views/pending/yield_actual"
+     },
+     "today": "free"
+    }
+   ],
+   "session": {
+    "dynamic_capa_sample_data": false
+   }
   },
   {
    "id": "production_progress",
    "path": "app_pages/production_progress.py",
    "title": "생산 진도",
    "tabs": [],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "production_progress/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(module_slot.render_module_slot_page)",
+     "api": {
+      "block": "production_progress/title",
+      "path": "/api/v1/views/pending/production_progress"
+     },
+     "today": "free"
+    },
+    {
+     "id": "production_progress/body",
+     "kind": "items",
+     "apptest": {
+      "source": "main_texts"
+     },
+     "producer": "module_slot.module_slot_html — 「모듈 화면 자리 · 모듈 연결 대기」 점선 자리",
+     "api": {
+      "block": "production_progress/body",
+      "path": "/api/v1/views/pending/production_progress"
+     },
+     "today": "free"
+    }
+   ]
   },
   {
    "id": "production_sample_1",
    "path": "app_pages/production_sample_1.py",
    "title": "샘플 페이지 1",
    "tabs": [],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "production_sample_1/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(module_slot.render_module_slot_page)",
+     "api": {
+      "block": "production_sample_1/title",
+      "path": "/api/v1/views/pending/production_sample_1"
+     },
+     "today": "free"
+    },
+    {
+     "id": "production_sample_1/body",
+     "kind": "items",
+     "apptest": {
+      "source": "main_texts"
+     },
+     "producer": "module_slot.module_slot_html — 「모듈 화면 자리 · 모듈 연결 대기」 점선 자리",
+     "api": {
+      "block": "production_sample_1/body",
+      "path": "/api/v1/views/pending/production_sample_1"
+     },
+     "today": "free"
+    }
+   ]
   },
   {
    "id": "production_sample_2",
    "path": "app_pages/production_sample_2.py",
    "title": "샘플 페이지 2",
    "tabs": [],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "production_sample_2/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(module_slot.render_module_slot_page)",
+     "api": {
+      "block": "production_sample_2/title",
+      "path": "/api/v1/views/pending/production_sample_2"
+     },
+     "today": "free"
+    },
+    {
+     "id": "production_sample_2/body",
+     "kind": "items",
+     "apptest": {
+      "source": "main_texts"
+     },
+     "producer": "module_slot.module_slot_html — 「모듈 화면 자리 · 모듈 연결 대기」 점선 자리",
+     "api": {
+      "block": "production_sample_2/body",
+      "path": "/api/v1/views/pending/production_sample_2"
+     },
+     "today": "free"
+    }
+   ]
   },
   {
    "id": "production_sample_3",
    "path": "app_pages/production_sample_3.py",
    "title": "샘플 페이지 3",
    "tabs": [],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "production_sample_3/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(module_slot.render_module_slot_page)",
+     "api": {
+      "block": "production_sample_3/title",
+      "path": "/api/v1/views/pending/production_sample_3"
+     },
+     "today": "free"
+    },
+    {
+     "id": "production_sample_3/body",
+     "kind": "items",
+     "apptest": {
+      "source": "main_texts"
+     },
+     "producer": "module_slot.module_slot_html — 「모듈 화면 자리 · 모듈 연결 대기」 점선 자리",
+     "api": {
+      "block": "production_sample_3/body",
+      "path": "/api/v1/views/pending/production_sample_3"
+     },
+     "today": "free"
+    }
+   ]
   },
   {
    "id": "reference_integrity",
    "path": "app_pages/reference_integrity.py",
    "title": "Dynamic Capa",
    "tabs": [],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "reference_integrity/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header — 「(구현중)」 꼬리는 뗀다)",
+     "api": {
+      "block": "reference_integrity/title",
+      "path": "/api/v1/views/pending/reference_integrity"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_integrity/body",
+     "kind": "items",
+     "apptest": {
+      "source": "main_texts",
+      "help": true
+     },
+     "producer": "sample_data.render_pending_source — 「샘플 데이터」 를 끈 모습(제목 · 풍선 · 「<원천> 연결 대기」 점선 자리). 자리 상자(D7)",
+     "api": {
+      "block": "reference_integrity/body",
+      "path": "/api/v1/views/pending/reference_integrity"
+     },
+     "today": "free"
+    }
+   ],
+   "session": {
+    "dynamic_capa_sample_data": false
+   }
   },
   {
    "id": "wip_status",
    "path": "app_pages/wip_status.py",
    "title": "표준 대비 재공 현황 (구현중)",
    "tabs": [],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "wip_status/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header — 「(구현중)」 꼬리는 뗀다)",
+     "api": {
+      "block": "wip_status/title",
+      "path": "/api/v1/views/pending/wip_status"
+     },
+     "today": "free"
+    },
+    {
+     "id": "wip_status/body",
+     "kind": "items",
+     "apptest": {
+      "source": "main_texts",
+      "help": true
+     },
+     "producer": "sample_data.render_pending_source — 「샘플 데이터」 를 끈 모습(제목 · 풍선 · 「<원천> 연결 대기」 점선 자리). 자리 상자(D7)",
+     "api": {
+      "block": "wip_status/body",
+      "path": "/api/v1/views/pending/wip_status"
+     },
+     "today": "free"
+    }
+   ],
+   "session": {
+    "dynamic_capa_sample_data": false
+   }
   },
   {
    "id": "internal_modules",
    "path": "app_pages/internal_modules.py",
    "title": "모듈",
    "tabs": [],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "internal_modules/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header)",
+     "api": {
+      "block": "internal_modules/title",
+      "view": "internal-modules"
+     },
+     "today": "free"
+    },
+    {
+     "id": "internal_modules/body",
+     "kind": "items",
+     "apptest": {
+      "source": "main_texts",
+      "help": true
+     },
+     "producer": "navigation.module_scan · module_page_specs → 모듈 줄 · 설명 · 화면 링크 · 꺼짐/실패 수와 풍선",
+     "api": {
+      "block": "internal_modules/body",
+      "view": "internal-modules"
+     },
+     "today": "free"
+    }
+   ]
   },
   {
    "id": "admin_area",
@@ -566,7 +916,78 @@
    "path": "app_pages/voc.py",
    "title": "VOC",
    "tabs": [],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "voc/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header)",
+     "api": {
+      "block": "voc/title",
+      "view": "voc"
+     },
+     "today": "free"
+    },
+    {
+     "id": "voc/summary",
+     "kind": "items",
+     "apptest": {
+      "source": "main_texts",
+      "kinds": [
+       "caption"
+      ]
+     },
+     "producer": "persistence.repository.list_voc_posts → 화면 수 한 줄(전체 · 미답변 · 지금 보는 글)과 빈 목록 캡션 ← VOC 필터(app_pages/voc.py _filtered_posts)",
+     "api": {
+      "block": "voc/summary",
+      "view": "voc"
+     },
+     "today": "free"
+    },
+    {
+     "id": "voc/posts",
+     "kind": "items",
+     "apptest": {
+      "source": "expanders"
+     },
+     "producer": "persistence.repository.list_voc_posts · list_voc_replies → 글 상자 이름표(분류 · 제목 · 작성자 · 시각 · 답변 수)와 상태 배지 ← VOC 필터",
+     "api": {
+      "block": "voc/posts",
+      "view": "voc"
+     },
+     "today": "free"
+    },
+    {
+     "id": "voc/card.filter",
+     "kind": "items",
+     "apptest": {
+      "source": "card",
+      "label": "VOC 필터"
+     },
+     "producer": "화면 글(사이드바 「VOC 필터」 카드 — 칸 이름은 위젯이라 글 덩이에 들지 않는다)",
+     "api": {
+      "block": "voc/card.filter",
+      "view": "voc"
+     },
+     "today": "free"
+    },
+    {
+     "id": "voc/alerts",
+     "kind": "alerts",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "VOC 화면 알림(VO-01 — 글을 읽지 못함) — 보통은 없음",
+     "api": {
+      "block": "voc/alerts",
+      "view": "voc"
+     },
+     "today": "free"
+    }
+   ]
   }
  ]
 }

@@ -1,0 +1,82 @@
+/* VOC — 칸 사이 간격은 지금 Streamlit 블록 간격(1rem), 폼 줄은 분류 1 : 제목 3(지금 st.columns([1, 3])). */
+.capa-voc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--capa-block-gap);
+}
+.capa-voc-kept {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.capa-voc-kept .st-code {
+  width: 100%;
+}
+.capa-voc-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--capa-block-gap);
+  padding: calc(1rem - 1px);
+  border: 1px solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+}
+.capa-voc-form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: 1rem;
+}
+.capa-voc-beside:empty {
+  display: none;
+}
+.capa-voc-posts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.capa-voc-body {
+  font-size: var(--st-base-font-size);
+}
+.capa-voc-replies {
+  display: grid;
+  gap: 12px;
+}
+.capa-voc-replies:empty {
+  display: none;
+}
+.capa-voc-reply {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface-subtle);
+}
+.capa-voc-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--st-base-radius);
+  background: var(--capa-border);
+  color: var(--capa-text);
+}
+.capa-voc-reply-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.capa-voc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.capa-voc-filter {
+  display: grid;
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  .capa-voc-form-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

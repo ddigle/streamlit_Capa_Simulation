@@ -30,7 +30,19 @@ KINDS: Final = frozenset(
 )
 # 지금 앱(AppTest) 쪽 찾는 법 — `tests/test_fp_screen_capture.py` 가 아는 것만.
 APPTEST_SOURCES: Final = frozenset(
-    {"title", "section", "alerts", "conditions", "card", "menu", "dataframe", "figure", "download"}
+    {
+        "title",
+        "section",
+        "alerts",
+        "conditions",
+        "card",
+        "menu",
+        "dataframe",
+        "figure",
+        "download",
+        "main_texts",
+        "expanders",
+    }
 )
 SECTION_PARTS: Final = frozenset({"heading", "metrics", "table", "empty"})
 ALERT_SCOPES: Final = frozenset({"page", "shell"})
@@ -69,6 +81,9 @@ class ScreenSpec:
     title: str
     tabs: tuple[tuple[str, tuple[str, ...]], ...]
     blocks: tuple[BlockSpec, ...]
+    # 지금 앱을 그리기 전에 세션에 넣을 값(예: 「샘플 데이터」 끔 — 자리 상자 화면은 끈 모습과
+    # 견준다).
+    session: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -126,6 +141,7 @@ def parse(data: Mapping[str, Any]) -> Registry:
                 for tab in item.get("tabs", ())
             ),
             blocks=tuple(_block(block, str(item["id"])) for block in item.get("blocks", ())),
+            session=dict(item.get("session") or {}),
         )
         for item in data["screens"]
     )

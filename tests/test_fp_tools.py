@@ -66,12 +66,23 @@ def test_registry_screens_follow_the_navigation_declaration() -> None:
     ]
 
 
+# 바닥 웨이브가 채운 창구 가운데 Static Capa 밖 셋 — 웨이브가 화면을 더해도 이 셋은 저장
+# 응답에 없다.
+FLOOR_PATHS = frozenset(
+    {
+        "/api/v1/figures/calculation-result/securement-heatmap",
+        "/api/v1/shell/manifest",
+        "/api/v1/shell/status",
+    }
+)
+
+
 def test_registry_fills_static_capa_and_the_shell_first() -> None:
     registry = fp_registry.load()
     filled = {screen.id for screen in registry.screens if screen.blocks}
 
-    assert filled == {"static_capa", "calculation_result"}, (
-        "다른 화면은 그 화면을 옮기는 웨이브가 채운다(산출 결과는 그림 바닥의 히트맵 하나)"
+    assert {"static_capa", "calculation_result"} <= filled, (
+        "바닥 몫은 늘 찬다 — 다른 화면은 그 화면을 옮기는 웨이브가 채운다(산출 결과는 히트맵)"
     )
     blocks = registry.screen("static_capa").blocks
     assert {block.owner for block in blocks} == {"screen", "shell"}
@@ -80,7 +91,7 @@ def test_registry_fills_static_capa_and_the_shell_first() -> None:
     assert [(block.id, block.kind, block.today) for block in heatmap] == [
         ("calculation_result@확보율/heatmap", "figure", "free")
     ]
-    assert set(registry.api_block_ids()) == {block.id for block in [*blocks, *heatmap]}
+    assert {block.id for block in [*blocks, *heatmap]} <= set(registry.api_block_ids())
 
 
 def test_registry_problems_catch_a_broken_line() -> None:
@@ -262,11 +273,12 @@ def test_api_capture_reads_the_contract_into_the_same_digests() -> None:
             "input": "i",
         }
     }
-    assert list(done.unavailable) == [
+    assert [path for path in done.unavailable if path in FLOOR_PATHS] == [
         "/api/v1/figures/calculation-result/securement-heatmap",
         "/api/v1/shell/manifest",
         "/api/v1/shell/status",
     ], "없는 창구는 멈추지 않고 적는다"
+    assert "/api/v1/views/static-capa" not in done.unavailable
     assert set(blocks) == {
         "static_capa/title",
         "static_capa/warning.table",
@@ -364,7 +376,7 @@ def test_api_main_keeps_going_when_a_view_is_missing(
     assert fp_api.main(argv) == 0
     manifest = fp_core.load_manifest(out.read_text(encoding="utf-8"))
     assert "static_capa/warning.table" in manifest["blocks"]
-    assert list(manifest["header"]["unavailable"]) == [
+    assert [path for path in manifest["header"]["unavailable"] if path in FLOOR_PATHS] == [
         "/api/v1/figures/calculation-result/securement-heatmap",
         "/api/v1/shell/manifest",
         "/api/v1/shell/status",

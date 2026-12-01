@@ -1,0 +1,527 @@
+# Purpose: 새 서버 웨이브 A 창구가 지금 화면과 같은 글 · 규칙 · 쓰기 · 막힘을 내는지 지킨다.
+
+"""웨이브 A 창구(`api.voc_view` · `api.execution_management_view` · `api.internal_modules_view` ·
+`api.pending_view` · `api.write_gate`).
+
+- **두 벌의 그물** — 화면 파일(`app_pages/…` — import 하면 화면을 그림)의 글 · 상수 · 거르기 함수를
+  AST 로 떼어 새 서버가 옮겨 둔 글 · 판정과 맞댄다. 실적 셋 · 연결 대기 풍선은 지금 부품을 붙잡아
+  견준다.
+- **쓰기** — 빈 저장소(첫 쓰기에 스키마를 세움)에서 VOC 쓰기 넷을 끝까지 부른다: 같은 열쇠는 한 번만
+  쓰고, 거절 자리(곁 한 줄 · 지운 글 · 적어 둔 답변)와 등급 벽(답변 완료 · 지우기는 개발자만)을
+  본다.
+- **막힘** — 운영 서버의 개발자가 아니면 구현 중 화면 값을 내지 않고(403 + 멈춤 글) 실행 관리
+  목차 · 점선 자리를 걷는다. Admin 「모듈 상태」 는 Admin Area 벽이다.
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import threading
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+import pytest
+from asgi_driver import http
+
+from capa_simulation import module_registry
+from capa_simulation.api import (
+    execution_management_view,
+    internal_modules_view,
+    pending_view,
+    voc_view,
+    write_gate,
+)
+from capa_simulation.api.host import create_host
+from capa_simulation.auth import grades
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PAGES = PROJECT_ROOT / "app_pages"
+FIXTURE_MODULES = PROJECT_ROOT / "tests" / "fixtures" / "modules"
+
+
+def _tree(name: str) -> ast.Module:
+    return ast.parse((PAGES / name).read_text(encoding="utf-8"))
+
+
+def _constants(tree: ast.Module) -> dict[str, Any]:
+    """모듈 맨 위 `이름 = 글자 그대로 값` 들."""
+    found: dict[str, Any] = {}
+    for node in tree.body:
+        targets: list[ast.expr] = []
+        value: ast.expr | None = None
+        if isinstance(node, ast.Assign):
+            targets, value = list(node.targets), node.value
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets, value = [node.target], node.value
+        for target in targets:
+            if isinstance(target, ast.Name) and value is not None:
+                try:
+                    found[target.id] = ast.literal_eval(value)
+                except ValueError:
+                    continue
+    return found
+
+
+def _strings(tree: ast.Module) -> set[str]:
+    return {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+    }
+
+
+# --------------------------------------------------------------------------- 글 그물
+def test_voc_texts_are_the_page_literals() -> None:
+    tree = _tree("voc.py")
+    literals = _strings(tree)
+    for name, text in voc_view.TEXTS.items():
+        # 머리 · 배지 글은 마크다운 지시문(`#### :material/…:` · `:green-badge[…]`) 안에 있다.
+        assert any(text in literal for literal in literals), (
+            f"{name}: 「{text}」 가 화면 파일에 없다"
+        )
+    constants = _constants(tree)
+    for name in (
+        "POSTED_MESSAGE",
+        "REPLIED_MESSAGE",
+        "RESOLVED_MESSAGE",
+        "UNRESOLVED_MESSAGE",
+        "KEPT_REPLY_WHERE",
+        "REPLY_NOT_LEFT",
+    ):
+        assert getattr(voc_view, name) == constants[name]
+    assert "글을 지웠습니다." in literals
+    source = (PAGES / "voc.py").read_text(encoding="utf-8")
+    assert 'f"글과 답글 {reply_count}건을 지웠습니다."' in source
+    assert voc_view.deleted_message(3) == "글과 답글 3건을 지웠습니다."
+    assert (
+        'f"전체 {len(posts):,}건 · 미답변 {open_count:,}건 · 지금 보는 글 {len(visible):,}건"'
+        in source
+    )
+    for key, value in voc_view.LIMITS.items():
+        assert f"max_chars={value}" in source, key
+    for key, value in voc_view.HEIGHTS.items():
+        assert f"height={value}" in source, key
+
+
+class _FakeState(dict[str, Any]):
+    pass
+
+
+class _FakeSt:
+    def __init__(self, state: dict[str, Any]) -> None:
+        self.session_state = _FakeState(state)
+
+
+def _page_filter(categories: list[str], open_only: bool, keyword: str) -> Any:
+    tree = _tree("voc.py")
+    node = next(
+        item
+        for item in tree.body
+        if isinstance(item, ast.FunctionDef) and item.name == "_filtered_posts"
+    )
+    constants = _constants(tree)
+    namespace: dict[str, Any] = {
+        "pd": pd,
+        "st": _FakeSt(
+            {
+                constants["CATEGORY_FILTER_KEY"]: categories,
+                constants["OPEN_ONLY_KEY"]: open_only,
+                constants["SEARCH_KEY"]: keyword,
+            }
+        ),
+        "CATEGORY_FILTER_KEY": constants["CATEGORY_FILTER_KEY"],
+        "OPEN_ONLY_KEY": constants["OPEN_ONLY_KEY"],
+        "SEARCH_KEY": constants["SEARCH_KEY"],
+    }
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "voc.py", "exec"), namespace)
+    return namespace["_filtered_posts"]
+
+
+@pytest.mark.parametrize(
+    ("categories", "open_only", "keyword"),
+    [
+        ([], False, ""),
+        (["질문"], False, ""),
+        (["질문", "공지"], True, ""),
+        ([], True, "합성"),
+        ([], False, "B/D"),
+        ([], False, "  공정 "),
+        (["오류 신고"], False, "없는말"),
+    ],
+)
+def test_voc_filter_is_the_page_rule(categories: list[str], open_only: bool, keyword: str) -> None:
+    posts = pd.DataFrame(
+        {
+            "post_id": ["a", "b", "c", "d"],
+            "category": ["질문", "공지", "오류 신고", "질문"],
+            "title": ["Pre B/D 문의", "공지 하나", "공정 필터", "합성 질문"],
+            "body": ["본문", "공정 안내", "자동 off", None],
+            "author": ["합성 A", "합성 관리자", "합성 B", "DEMO"],
+            "resolved": [False, True, False, True],
+        }
+    )
+    expected = _page_filter(categories, open_only, keyword)(posts)
+    got = voc_view.filtered_posts(posts, categories, open_only, keyword)
+    assert list(got["post_id"]) == list(expected["post_id"])
+
+
+def test_execution_management_texts_are_the_page_constants() -> None:
+    tree = _tree("execution_management.py")
+    constants = _constants(tree)
+    areas = next(
+        node.value
+        for node in tree.body
+        if isinstance(node, ast.AnnAssign)
+        and isinstance(node.target, ast.Name)
+        and node.target.id == "AREAS"
+        and node.value is not None
+    )
+    assert isinstance(areas, ast.Tuple)
+    names = {"STATIC_CAPA": "static_capa", "EXECUTION_MANAGEMENT": "execution_management"}
+    names["DYNAMIC_CAPA"] = "reference_integrity"
+    page_areas = []
+    for item in areas.elts:
+        assert isinstance(item, ast.Tuple)
+        spec, word, line = item.elts
+        assert isinstance(spec, ast.Name)
+        page_areas.append((names[spec.id], ast.literal_eval(word), ast.literal_eval(line)))
+    assert tuple(page_areas) == execution_management_view.AREAS
+    assert execution_management_view.SUBPAGES_HEADING["help"] == constants["SUBPAGES_HELP"]
+    assert execution_management_view.DASHBOARD_SLOT == {
+        "title": constants["DASHBOARD_SLOT_TITLE"],
+        "text": constants["DASHBOARD_SLOT_TEXT"],
+        "min_height": constants["DASHBOARD_SLOT_MIN_HEIGHT"],
+    }
+    assert execution_management_view.COLUMNS_PER_ROW == constants["COLUMNS_PER_ROW"]
+    literals = _strings(tree)
+    for text in ("#### :material/account_tree: 세 영역", ":material/my_location: 지금 여기"):
+        assert text in literals
+    assert "#### :material/list_alt: 이 영역의 화면" in literals
+
+
+def test_module_texts_are_the_page_constants() -> None:
+    from capa_simulation.components import module_slot
+
+    constants = _constants(_tree("internal_modules.py"))
+    assert internal_modules_view.OFF_FAILED_HELP == constants["OFF_FAILED_HELP"]
+    assert internal_modules_view.EMPTY_TEXT in _strings(_tree("internal_modules.py"))
+    assert pending_view.MODULE_SLOT == {
+        "title": module_slot.MODULE_SLOT_TITLE,
+        "text": module_slot.MODULE_SLOT_TEXT,
+        "min_height": module_slot.MODULE_SLOT_MIN_HEIGHT,
+    }
+
+
+def _pending_call(name: str) -> dict[str, Any]:
+    """화면 파일의 `render_pending_source(…)` 인자를 맨 위 상수로 푼다."""
+    tree = _tree(name)
+    constants = _constants(tree)
+    call = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "render_pending_source"
+    )
+    values: dict[str, Any] = {"more_help": ""}
+    for keyword in call.keywords:
+        assert keyword.arg is not None
+        node = keyword.value
+        values[keyword.arg] = (
+            constants[node.id] if isinstance(node, ast.Name) else ast.literal_eval(node)
+        )
+    return values
+
+
+@pytest.mark.parametrize(
+    ("screen", "page"),
+    [
+        ("capa_chatbot", "capa_chatbot.py"),
+        ("reference_integrity", "reference_integrity.py"),
+        ("wip_status", "wip_status.py"),
+    ],
+)
+def test_pending_sources_are_the_page_calls(screen: str, page: str) -> None:
+    call = _pending_call(page)
+    subject, source, expects, more_help = pending_view._PAGE_SOURCES[screen]
+    assert (subject, source, tuple(expects), more_help) == (
+        call["subject"],
+        call["source"],
+        tuple(call["expects"]),
+        call["more_help"],
+    )
+
+
+def _captured_pending(monkeypatch: pytest.MonkeyPatch, call: dict[str, Any]) -> dict[str, str]:
+    """지금 `render_pending_source` 가 그리는 제목 풍선 · 점선 자리 글을 붙잡는다."""
+    from capa_simulation.components import sample_data
+
+    seen: dict[str, str] = {}
+
+    def markdown(body: str, help: str | None = None, **_kw: Any) -> None:
+        seen["heading"], seen["help"] = body, help or ""
+
+    def html(body: str, **_kw: Any) -> None:
+        seen["html"] = body
+
+    monkeypatch.setattr(sample_data.st, "markdown", markdown)
+    monkeypatch.setattr(sample_data.st, "html", html)
+    sample_data.render_pending_source(**call)
+    return seen
+
+
+@pytest.mark.parametrize("screen", [*pending_view.PENDING_SCREENS])
+def test_pending_payload_matches_the_current_placeholder(
+    monkeypatch: pytest.MonkeyPatch, screen: str
+) -> None:
+    from capa_simulation.components import performance_actual_screen
+    from capa_simulation.services import performance_actuals
+
+    if screen in pending_view._METRIC_SCREENS:
+        got: dict[str, Any] = {}
+        monkeypatch.setattr(
+            performance_actual_screen, "render_pending_source", lambda **kw: got.update(kw)
+        )
+        metric = getattr(performance_actuals, pending_view._METRIC_SCREENS[screen])
+        performance_actual_screen._render_pending_screen(metric)
+        call = {**got, "expects": tuple(got["expects"])}
+        assert pending_view._metric_source(screen) == (
+            call["subject"],
+            call["source"],
+            call["expects"],
+            call.get("more_help", ""),
+        )
+    else:
+        subject, source, expects, more_help = pending_view._PAGE_SOURCES[screen]
+        call = {"subject": subject, "source": source, "expects": expects, "more_help": more_help}
+    seen = _captured_pending(monkeypatch, call)
+    data = pending_view.payload(screen)
+    assert seen["heading"] == f"#### :material/pending: {data['heading']['text']}"
+    assert seen["help"] == data["heading"]["help"]
+    assert f"<strong>{data['slot']['title']}</strong>" in seen["html"]
+
+
+# --------------------------------------------------------------------------- 창구
+@pytest.fixture
+def app(tmp_path: Path) -> Any:
+    """빈 저장소(스키마만 세운 DB) — 설정 DB 자리는 시험 뒤 되돌린다."""
+    from capa_simulation import settings
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    write_gate.BOOK.clear()
+    folder = tmp_path / "webdb"
+    folder.mkdir()
+    get_scenario_repository(str((folder / "capa_simulation.duckdb").resolve()))
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    yield create_host(tmp_path / "www", data_dir=folder)
+    settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+
+
+def _get(app: Any, target: str) -> tuple[int, dict[str, Any]]:
+    response = http(app, "GET", target)
+    assert response.header("x-capa-api") == "1"
+    return response.status, json.loads(response.body)
+
+
+def _send(
+    app: Any, method: str, target: str, body: Any = None, key: str | None = None
+) -> tuple[int, dict[str, Any]]:
+    headers = {"content-type": "application/json", "x-capa-tab": "tabwavea"}
+    if key is not None:
+        headers["idempotency-key"] = key
+    payload = b"" if body is None else json.dumps(body).encode("utf-8")
+    response = http(app, method, target, headers=headers, body=payload)
+    assert response.header("x-capa-api") == "1"
+    return response.status, json.loads(response.body)
+
+
+POST = {"category": "질문", "title": "합성 제목", "body": "합성 내용", "author": "합성 작성자"}
+
+
+def test_voc_writes_end_to_end(app: Any) -> None:
+    status, body = _get(app, "/api/v1/views/voc")
+    assert status == 200
+    blocks = body["data"]["blocks"]
+    assert blocks["voc/summary"]["items"] == [
+        "전체 0건 · 미답변 0건 · 지금 보는 글 0건",
+        "아직 올라온 글이 없습니다.",
+    ]
+    assert "voc/posts" not in blocks
+    # 같은 열쇠는 한 번만 쓴다 — 둘째는 첫 답을 그대로 받는다.
+    status, first = _send(app, "POST", "/api/v1/voc/posts", POST, key="voc-post-0-aaaa")
+    status2, second = _send(app, "POST", "/api/v1/voc/posts", POST, key="voc-post-0-aaaa")
+    assert status == status2 == 200
+    assert first["data"]["notices"][0]["code"] == "FL-01"
+    assert first["data"]["notices"][0]["full"] == voc_view.POSTED_MESSAGE
+    assert second["data"]["replayed"] is True
+    assert second["data"]["post_id"] == first["data"]["post_id"]
+    post_id = first["data"]["post_id"]
+    _status, body = _get(app, "/api/v1/views/voc")
+    assert body["data"]["blocks"]["voc/summary"]["items"] == [
+        "전체 1건 · 미답변 1건 · 지금 보는 글 1건"
+    ]
+    [row] = body["data"]["posts"]
+    assert row["summary"].startswith("[질문] 합성 제목 · 합성 작성자 · ")
+    assert row["summary"].endswith(" · 답변 0")
+    # 작성자 빈칸 — 곁 한 줄 + FL-04, 다시 고쳐 보낸 같은 열쇠는 새로 본다(거절은 남기지 않는다).
+    empty = {**POST, "author": " "}
+    status, refused = _send(app, "POST", "/api/v1/voc/posts", empty, key="voc-post-1-bbbb")
+    assert status == 422 and refused["error"] == "refused"
+    assert refused["data"]["beside"] == {"kind": "error", "text": "작성자를 입력하세요."}
+    assert refused["data"]["notices"][0]["code"] == "FL-04"
+    # 답변 · 답변 완료 · 되돌리기
+    reply = {"body": "확인했습니다.", "author": "합성 답변자", "filter": {}}
+    status, answered = _send(
+        app, "POST", f"/api/v1/voc/posts/{post_id}/replies", reply, key="voc-reply-0-cccc"
+    )
+    assert status == 200 and answered["data"]["notices"][0]["full"] == voc_view.REPLIED_MESSAGE
+    status, resolved = _send(
+        app, "PATCH", f"/api/v1/voc/posts/{post_id}", {"resolved": True}, key="voc-res-0-dddd"
+    )
+    assert status == 200 and resolved["data"]["notices"][0]["full"] == voc_view.RESOLVED_MESSAGE
+    _status, body = _get(app, "/api/v1/views/voc?open_only=1")
+    assert body["data"]["blocks"]["voc/summary"]["items"] == [
+        "전체 1건 · 미답변 0건 · 지금 보는 글 0건",
+        "조건에 맞는 글이 없습니다.",
+    ]
+    _status, body = _get(app, "/api/v1/views/voc")
+    assert body["data"]["blocks"]["voc/posts"]["items"][0][1] == "답변 완료"
+    assert body["data"]["posts"][0]["replies"][0]["body"] == "확인했습니다."
+    # 지우기 — 누른 화면이 센 답글 수로 알리고, 그 사이 지운 글은 FL-03 + 적어 둔 답변.
+    status, deleted = _send(
+        app, "DELETE", f"/api/v1/voc/posts/{post_id}?reply_count=1", key="voc-del-0-eeee"
+    )
+    assert status == 200
+    assert deleted["data"]["notices"][0]["full"] == "글과 답글 1건을 지웠습니다."
+    status, again = _send(
+        app, "DELETE", f"/api/v1/voc/posts/{post_id}?reply_count=1", key="voc-del-1-ffff"
+    )
+    assert status == 409 and again["error"] == "gone"
+    from capa_simulation.services.voc_board import VOC_POST_GONE_ON_DELETE
+
+    assert again["data"]["notices"][0]["full"] == VOC_POST_GONE_ON_DELETE
+    status, late = _send(
+        app, "POST", f"/api/v1/voc/posts/{post_id}/replies", reply, key="voc-reply-1-gggg"
+    )
+    assert status == 409 and late["data"]["kept"] == "확인했습니다."
+    assert late["data"]["notices"][0]["code"] == "FL-03"
+    assert late["data"]["notices"][0]["full"].endswith(voc_view.KEPT_REPLY_WHERE)
+
+
+def test_a_reply_refused_on_a_post_the_filter_drops_goes_to_the_top(app: Any) -> None:
+    _status, first = _send(app, "POST", "/api/v1/voc/posts", POST, key="voc-post-0-hhhh")
+    post_id = first["data"]["post_id"]
+    reply = {"body": "필터 밖 답변", "author": "", "filter": {"category": ["공지"]}}
+    status, refused = _send(
+        app, "POST", f"/api/v1/voc/posts/{post_id}/replies", reply, key="voc-reply-0-iiii"
+    )
+    assert status == 422 and refused["data"]["beside"] is None
+    assert refused["data"]["kept"] == "필터 밖 답변"
+    assert refused["data"]["notices"][0]["full"].startswith(voc_view.REPLY_NOT_LEFT)
+    inside = {**reply, "filter": {"category": ["질문"]}}
+    status, beside = _send(
+        app, "POST", f"/api/v1/voc/posts/{post_id}/replies", inside, key="voc-reply-0-jjjj"
+    )
+    assert status == 422 and beside["data"]["beside"]["text"] == "작성자를 입력하세요."
+    assert beside["data"].get("kept") is None
+
+
+def test_manage_writes_are_the_developers(app: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    _status, first = _send(app, "POST", "/api/v1/voc/posts", POST, key="voc-post-0-kkkk")
+    post_id = first["data"]["post_id"]
+    monkeypatch.setattr(grades, "caller", lambda: grades.Caller(grades.VIEWER))
+    _status, view = _get(app, "/api/v1/views/voc")
+    assert view["data"]["can"] == {"post": True, "manage": False}
+    status, refused = _send(
+        app, "PATCH", f"/api/v1/voc/posts/{post_id}", {"resolved": True}, key="voc-res-0-llll"
+    )
+    assert status == 403 and refused["message"] == grades.refusal_text("voc.manage")
+    status, _ = _send(app, "DELETE", f"/api/v1/voc/posts/{post_id}", key="voc-del-0-mmmm")
+    assert status == 403
+    status, _ = _send(app, "POST", "/api/v1/voc/posts", POST, key="voc-post-1-nnnn")
+    assert status == 200
+
+
+def test_a_double_press_running_together_writes_once(app: Any) -> None:
+    book = write_gate.IdempotencyBook()
+    calls: list[int] = []
+    gate = threading.Event()
+
+    def work() -> tuple[int, Any]:
+        calls.append(1)
+        gate.wait(2)
+        return 200, {"ok": True}
+
+    results: list[tuple[int, Any, bool]] = []
+    threads = [
+        threading.Thread(target=lambda: results.append(book.run("s", "key-12345678", work)))
+        for _ in range(2)
+    ]
+    for thread in threads:
+        thread.start()
+    gate.set()
+    for thread in threads:
+        thread.join(5)
+    assert len(calls) == 1
+    assert sorted(replayed for _s, _p, replayed in results) == [False, True]
+
+
+def test_execution_management_hides_unfinished_cards_for_a_non_developer(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _status, open_body = _get(app, "/api/v1/views/execution-management")
+    data = open_body["data"]
+    assert [item["screen"] for item in data["areas"]] == [
+        "static_capa",
+        "execution_management",
+        "reference_integrity",
+    ]
+    assert len(data["subpages"]) == 8 and data["slot"] is not None
+    monkeypatch.setattr(grades, "allowed", lambda action: action != "screen.unfinished")
+    _status, closed = _get(app, "/api/v1/views/execution-management")
+    data = closed["data"]
+    assert len(data["subpages"]) == 5 and data["slot"] is None
+    dynamic = data["areas"][2]
+    assert dynamic["link"] is None and dynamic["help"]
+
+
+def test_hidden_unfinished_screens_are_refused_by_the_server(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    status, body = _get(app, "/api/v1/views/pending/capa_chatbot")
+    assert status == 200 and body["data"]["kind"] == "pending_source"
+    status, _ = _get(app, "/api/v1/views/pending/voc")
+    assert status == 404
+    monkeypatch.setattr(grades, "allowed", lambda action: action != "screen.unfinished")
+    for screen in (*pending_view.PENDING_SCREENS, *pending_view.MODULE_SLOT_SCREENS):
+        status, body = _get(app, f"/api/v1/views/pending/{screen}")
+        assert status == 403, screen
+        assert body["message"] == grades.stop_text("screen.unfinished", place="page")
+        assert body["data"]["stop"]["home"] == "HOME 으로"
+
+
+def test_module_routes_follow_the_module_scan(app: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    _status, body = _get(app, "/api/v1/shell/modules")
+    assert body["data"]["box"] is None
+    _status, body = _get(app, "/api/v1/views/internal-modules")
+    assert body["data"]["blocks"]["internal_modules/body"]["items"] == ["켜진 모듈이 없습니다."]
+    monkeypatch.setenv(module_registry.ROOT_ENV_VAR, str(FIXTURE_MODULES))
+    module_registry.clear_discovery_cache()
+    _status, body = _get(app, "/api/v1/shell/modules")
+    box = body["data"]["box"]
+    assert box["main"] == "internal_modules" and box["label"] == "현황 요약"
+    hrefs = [page["href"] for page in box["pages"]]
+    assert "mod-demo_ok-main" in hrefs
+    _status, body = _get(app, "/api/v1/views/internal-modules")
+    data = body["data"]
+    demo = next(item for item in data["modules"] if item["id"] == "demo_ok")
+    assert demo["line"] == "데모 모듈 · L0 Lab · 담당 데모 담당"
+    assert data["counts"]["help"] == internal_modules_view.OFF_FAILED_HELP
+    status, body = _get(app, "/api/v1/admin/modules")
+    assert status == 200 and body["data"]["title"].startswith("모듈 상태 · 켜짐 ")
+    assert body["data"]["columns"][0] == "모듈"
+    monkeypatch.setattr(grades, "allowed", lambda action: action != "admin.area")
+    status, body = _get(app, "/api/v1/admin/modules")
+    assert status == 403 and body["error"] == "admin_locked"

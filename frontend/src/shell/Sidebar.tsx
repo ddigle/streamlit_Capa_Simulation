@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Conditions, Manifest, ScreenDecl } from '../api/types.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { Icon } from '../ui/Icon.tsx'
+import { ModuleBox } from '../screens/internal_modules/ModuleBox.tsx'
 
 function NavLink(props: {
   screen: ScreenDecl
@@ -159,6 +160,8 @@ export function Sidebar(props: {
           </Box>
         )
       })}
+      {/* 모듈 상자 — 켜진 모듈이 있을 때만 그룹 상자 끝에 선다(지금 navigation 의 모듈 그룹). */}
+      <ModuleBox active={active} onGo={onGo} />
       <div className="capa-sidebar-conditions" data-shown={showConditions || undefined}>
         {showConditions ? (
           <div className="capa-section-title" data-key="sidebar_section_conditions">

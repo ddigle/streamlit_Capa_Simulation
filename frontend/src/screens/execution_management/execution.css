@@ -1,0 +1,13 @@
+/* 실행 관리 — 테두리 칸 안 카드 줄(지금 st.columns(gap="small")). */
+.capa-execution {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--capa-block-gap);
+}
+.capa-execution-area {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+}

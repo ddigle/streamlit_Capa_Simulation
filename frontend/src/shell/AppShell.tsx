@@ -21,11 +21,20 @@ import { Placeholder } from './Placeholder.tsx'
 import { ScreenHost } from './ScreenHost.tsx'
 import { Sidebar } from './Sidebar.tsx'
 import { CardSlotContext, PageBoxSlotContext, useCardSlot } from './slots.tsx'
+import { ModuleWindow, useModuleLabels } from '../screens/internal_modules/ModuleBox.tsx'
+import { PENDING_SCREENS } from '../screens/pending/screens.ts'
 
 // 옮긴 화면(화면 하나 = 폴더 하나 · 늦게 받음). 나머지는 자리 상자다. Space 현황은 편집기 섬(지금 editor.js 그대로)을 얹는다.
 const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
   static_capa: lazy(() => import('../screens/static_capa/index.tsx')),
   space_status: lazy(() => import('../space/index.tsx')),
+  // 웨이브 A — VOC · 실행 관리 · 모듈 색인 · 자리 상자(원천 미연결 · 모듈 화면 자리 — D7).
+  voc: lazy(() => import('../screens/voc/index.tsx')),
+  execution_management: lazy(() => import('../screens/execution_management/index.tsx')),
+  internal_modules: lazy(() => import('../screens/internal_modules/index.tsx')),
+  ...Object.fromEntries(
+    PENDING_SCREENS.map((id) => [id, lazy(() => import('../screens/pending/index.tsx').then((m) => ({ default: m.makePending(id) })))]),
+  ),
 }
 const NARROW = '(max-width: 767.98px)'
 
@@ -51,6 +60,7 @@ function Body(props: { manifest: Manifest; tabKey: string }): ReactNode {
   const decl = props.manifest.screens.find((screen) => screen.id === props.tabKey)
   const Screen = SCREENS[props.tabKey]
   if (Screen) return <Screen />
+  if (!isScreen(props.tabKey)) return <ModuleWindow address={props.tabKey} />
   return <Placeholder screen={props.tabKey} title={decl?.title ?? props.tabKey} icon={decl?.icon ?? null} />
 }
 
@@ -157,6 +167,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   )
 
   const byId = new Map(manifest.screens.map((screen) => [screen.id, screen]))
+  const moduleLabels = useModuleLabels()
   const decl = byId.get(active)
   const reads = decl ? decl.reads_scenario || decl.reads_period : false
   const own = screenConditions[active]
@@ -167,7 +178,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const views = tabs.map((key) => ({
     key,
     // 탭 이름은 「 (구현중)」 을 뗀 글 — 구현 중이라는 것은 곁 표지가 말한다(지금 탭 줄).
-    label: byId.get(key)?.tab_label ?? key,
+    label: byId.get(key)?.tab_label ?? moduleLabels.get(key) ?? key,
     // HOME 은 사이드바에는 아이콘이 없고 탭에는 집 아이콘이 선다(지금 탭 줄).
     icon: byId.get(key)?.icon ?? (key === manifest.home ? 'home' : null),
     pinned: pinned.includes(key),
