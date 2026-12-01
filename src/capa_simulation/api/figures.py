@@ -550,7 +550,7 @@ def securement_heatmap_route(request: Request) -> JSONResponse:
 
 
     """
-    from capa_simulation.api.app import envelope, refusal
+    from capa_simulation.api.app import _meta, _versions, envelope, refusal
 
     query = request.query_params
     mode = parse_mode(query.get("theme"))
@@ -573,21 +573,14 @@ def securement_heatmap_route(request: Request) -> JSONResponse:
         if done.payload is not None
         else {HEATMAP_EMPTY_BLOCK: {"items": [HEATMAP_EMPTY_TEXT]}}
     )
+    # 머리 · 판 표지는 화면 값 묶음(Static Capa 창구)과 같은 함수로 짓고, 그림 몫만 더한다.
     meta = {
-        "today": query.get("today") or None,
-        "period": list(selected),
+        **_meta(request, selected, source),
         "applied": [done.start, done.end],
-        "revision": source.revision_id,
-        "source": source.source.text,
         "theme": mode,
         "processes": list(done.processes),
     }
-    versions = {
-        "content_token": source.content_token,
-        "revision_id": source.revision_id,
-        "scenario_id": source.scenario_id,
-    }
-    return envelope({"blocks": blocks, "meta": meta}, versions=versions)
+    return envelope({"blocks": blocks, "meta": meta}, versions=_versions(source))
 
 
 def _database() -> str:

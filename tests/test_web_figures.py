@@ -314,6 +314,10 @@ def test_heatmap_route_serves_both_themes(seeded: Starlette) -> None:
         assert data["meta"]["theme"] == mode
         assert data["meta"]["today"] == "2026-11-02"
         assert len(data["meta"]["applied"]) == 2
+        # 봉투 머리 · 판 표지는 화면 값 묶음(Static Capa 창구)과 같은 꼴이다.
+        assert {"today", "period", "revision", "source"} <= set(data["meta"])
+        assert set(body["versions"]) == {"content_token", "revision_id", "scenario_id", "official"}
+        assert body["versions"]["official"] is not None
         bodies[mode] = payload
     light, dark = bodies["light"], bodies["dark"]
     assert light["layout"]["paper_bgcolor"] != dark["layout"]["paper_bgcolor"]
