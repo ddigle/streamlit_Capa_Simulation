@@ -1237,6 +1237,21 @@ def test_a_check_that_stopped_halfway_still_leaves_the_timezone_row(
     assert start_check.sync_rows(parsed) == [pull, SEOUL_ROW]
 
 
+def test_a_stopped_check_without_keys_leaves_the_timezone_row_alone(
+    box: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """키 없는 시작에서 점검이 멈춰도 받기 줄 없이 「시각대」 줄 하나다."""
+    monkeypatch.setattr(container_start, "local_utc_offset", lambda: 9 * 3600)
+    monkeypatch.setattr(container_start, "prepare_sync", _explode)
+
+    launched = _start(box, _keyless(box), ZoneRunner(box.log))
+
+    assert len(launched) == 1
+    parsed = report_contract.read_container_start_report()
+    assert parsed is not None
+    assert start_check.sync_rows(parsed) == [SEOUL_ROW]
+
+
 @pytest.mark.parametrize("managed", [False, True], ids=["keyless", "managed"])
 def test_a_broken_probe_still_leaves_the_row_and_starts_the_app(
     box: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, managed: bool
