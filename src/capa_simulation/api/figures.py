@@ -17,9 +17,10 @@
   것이다(`STREAMLIT_THEMES`). 범주 색이 넷뿐이라 다섯째부터 `"undefined"` 가 들어가는 것까지 지금
   앱과 같게 둔다(결정 9 — 모습 개선은 옮긴 뒤 따로). Streamlit 의 마지막 손질 하나(제목 굵게)는 견본
   밖이라 브라우저 감싸개 (`frontend/src/charts/prepare.ts`)가 한다.
-- **trace 종류**: 브라우저 묶음이 등록한 종류(`REGISTERED_TRACES` — `frontend/src/charts/plotly.ts`
-  와 같은 목록, 시험이 묶는다) 밖이면 짓지 않고 거절한다. plotly.js 는 등록 안 한 trace 를 오류 없이
-  산점도로 그린다.
+- **trace 종류**: 그림 바닥이 받는 종류(`REGISTERED_TRACES` — `frontend/src/charts/traces.ts` 와
+  같은 목록, 시험이 묶는다) 밖이면 짓지 않고 거절한다. 엔진(plotly.js-dist-min)은 모든 trace 를
+  그리지만, 쓰는 것만 고른 묶음으로 바꾸면 plotly.js 가 등록 안 한 trace 를 오류 없이 산점도로
+  그리므로 미리 막아 둔다.
 - **누름**: 이동에 필요한 값은 그림의 `customdata` 끝에 있다(HOME 칸 — `process_detail_state.
   HOME_CELL_LINK_FIELDS`). 응답 `chart.click` 에 그 꼴(갈래 · 칸 이름 차례)을 실어 브라우저가 끝에서
   센다.
@@ -28,6 +29,7 @@
 
 계산 · 그림 함수 import 는 함수 안에 둔다 — 그 모듈들이 아직 Streamlit 을 끌어온다(`calc_entry`
 머리말).
+
 
 """
 
@@ -53,9 +55,8 @@ if TYPE_CHECKING:
 Mode = Literal["light", "dark"]
 MODES: Final[tuple[Mode, ...]] = ("light", "dark")
 FIGURE_SCHEMA: Final = "capa-figure/1"
-# 브라우저 그림 묶음이 등록한 trace 종류(`frontend/src/charts/plotly.ts` 의 `REGISTERED_TRACES`).
-# `scatter` 는 plotly.js core 에 들어 있다. 지금 앱 셈(49e8ae8f): Scatter · Bar · Heatmap · Table ·
-# Pie · Waterfall(+ px.timeline 은 Bar).
+# 그림 바닥이 받는 trace 종류(`frontend/src/charts/traces.ts` 의 `REGISTERED_TRACES`). 지금 앱 셈
+# (49e8ae8f): Scatter · Bar · Heatmap · Table · Pie · Waterfall(+ px.timeline 은 Bar).
 REGISTERED_TRACES: Final = frozenset({"scatter", "bar", "heatmap", "pie", "waterfall", "table"})
 PLACEHOLDER: Final = re.compile(r"#0000[0-4]\d")
 
@@ -155,6 +156,7 @@ def placeholder_colors(palette: StreamlitTheme) -> dict[str, str]:
 
     범주 색이 열보다 적으면 Streamlit 프런트처럼 남는 자리에 `"undefined"` 를 쓴다(plotly.js 는 그
     `colorway` 를 버리고 기본 색 순서로 그린다 — 지금 앱 모습 그대로).
+
 
     """
     colors: dict[str, str] = {}
@@ -303,6 +305,7 @@ def streamlit_template(
     차례도 그 프런트와 같다 — 자리표시 색 바꿈 → 견본 layout 기본값 얹기 → 그림 layout 이 글자색을
     정했으면 견본 trace 기본 중 icicle(흰) · sankey(흐린 글자) 글자색 지우기.
 
+
     """
     palette = STREAMLIT_THEMES[mode]
     themed: dict[str, Any] = _replace_placeholders(
@@ -368,6 +371,7 @@ def figure_payload(
 
     `figure` 는 Figure 이거나 이미 `spec_of` 로 푼 사전이다. 견본 밖에 자리표시 색이
     남으면(Streamlit 프런트는 그것도 바꿨다) 지금 앱과 다르게 그려지므로 멈춘다.
+
 
     """
     spec = dict(figure) if isinstance(figure, Mapping) else spec_of(figure)
@@ -523,6 +527,7 @@ def securement_heatmap_route(request: Request) -> JSONResponse:
     질의: `source` · `from` · `to` · `today`(화면 값 묶음과 같다) · `theme`(light | dark) ·
     `process`(공용 공정 — 여러 번, 비우면 전체). 그릴 것이 없으면 그림 덩이 대신 빈 글 덩이를
     싣는다.
+
 
     """
     from capa_simulation.api.app import envelope, refusal

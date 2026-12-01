@@ -2,10 +2,10 @@
 
 """그림 바닥 — 서버가 짓고 브라우저는 그린다(`api.figures` · `frontend/src/charts/`).
 
-- **세 벌의 그물**: 브라우저 묶음이 등록한 trace 종류(`frontend/src/charts/traces.ts`), 못박은
-  plotly.js 판(`version.ts` — 파이썬 plotly 가 싣는 판, `package-lock.json` 에 plotly.js 가 있으면
-  그 판까지), HOME 칸 누름 칸 이름 차례(`click.ts` — `process_detail_state.HOME_CELL_LINK_FIELDS`)를
-  파일로만 읽어 견준다(Node 없는 관문에서도 돈다).
+- **세 벌의 그물**: 그림 바닥이 받는 trace 종류(`frontend/src/charts/traces.ts` · 엔진 묶음
+  `plotly.ts`), 못박은 plotly.js 판(`version.ts` — 파이썬 plotly 가 싣는 판, `package.json` ·
+  `package-lock.json` 에 엔진 꾸러미가 있으면 그 판까지), HOME 칸 누름 칸 이름 차례(`click.ts` —
+  `process_detail_state.HOME_CELL_LINK_FIELDS`)를 파일로만 읽어 견준다(Node 없는 관문에서도 돈다).
 - **Streamlit 차트 테마 값**은 `.streamlit/config.toml` 두 테마와 묶는다 — 설정을 바꾸면 여기가 걸려
   서버가 굽는 견본 값을 다시 받아 적게 한다.
 - **창구 끝-끝**은 내장 시드로 첫 공식버전을 세운 빈 저장소에서 부른다(Static Capa 창구 시험과 같은
@@ -65,25 +65,46 @@ def _streamlit_template() -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- 파일 그물
+ENGINE_PACKAGES = ("plotly.js-dist-min", "plotly.js")
+
+
+def _engine_package() -> str:
+    """엔진 묶음(`plotly.ts`)이 들이는 꾸러미 — 전체 dist-min 이거나 원본 plotly.js 의 lib 조각."""
+    bundle = (CHARTS / "plotly.ts").read_text(encoding="utf-8")
+    found = re.findall(r"from '(plotly\.js(?:-dist-min)?)(?:/lib/\w+)?'", bundle)
+    assert found and len(set(found)) == 1, f"plotly.ts 가 들이는 엔진 꾸러미: {found}"
+    return str(found[0])
+
+
 def test_registered_traces_match_the_browser_bundle() -> None:
     listed = _ts_strings(CHARTS / "traces.ts", "REGISTERED_TRACES")
     assert set(listed) == set(figures.REGISTERED_TRACES)
-    bundle = (CHARTS / "plotly.ts").read_text(encoding="utf-8")
-    registered = set(re.findall(r"from 'plotly\.js/lib/(\w+)'", bundle)) - {"core"}
-    assert registered | {"scatter"} == set(listed), "plotly.ts 가 등록하는 trace 와 목록이 다르다"
+    if _engine_package() == "plotly.js":
+        # 쓰는 trace 만 고른 묶음이면 등록한 조각이 목록과 같아야 한다(scatter 는 core 에 든다).
+        bundle = (CHARTS / "plotly.ts").read_text(encoding="utf-8")
+        registered = set(re.findall(r"from 'plotly\.js/lib/(\w+)'", bundle)) - {"core"}
+        assert registered | {"scatter"} == set(listed), (
+            "plotly.ts 가 등록하는 trace 와 목록이 다르다"
+        )
 
 
 def test_plotly_js_version_is_pinned_to_the_python_plotly() -> None:
     from plotly.offline import get_plotlyjs_version
 
+    wanted = get_plotlyjs_version()
     pinned = re.search(r"PLOTLY_JS_VERSION = '([^']+)'", (CHARTS / "version.ts").read_text("utf-8"))
-    assert pinned and pinned.group(1) == get_plotlyjs_version()
+    assert pinned and pinned.group(1) == wanted
+    package = _engine_package()
+    assert package in ENGINE_PACKAGES
+    manifest = json.loads((PROJECT_ROOT / "frontend" / "package.json").read_text("utf-8"))
+    declared = {**manifest.get("dependencies", {}), **manifest.get("devDependencies", {})}
     lock = json.loads((PROJECT_ROOT / "frontend" / "package-lock.json").read_text("utf-8"))
-    entry = lock.get("packages", {}).get("node_modules/plotly.js")
-    if entry is not None:
-        assert entry["version"] == get_plotlyjs_version(), (
-            "프런트 plotly.js 판을 파이썬과 함께 올린다"
-        )
+    for name in ENGINE_PACKAGES:
+        if name in declared:
+            assert declared[name] == wanted, f"package.json {name} — 파이썬 plotly 와 같은 판으로"
+        entry = lock.get("packages", {}).get(f"node_modules/{name}")
+        if entry is not None:
+            assert entry["version"] == wanted, f"{name} 판을 파이썬 plotly 와 함께 올린다"
 
 
 def test_click_fields_match_the_python_reader() -> None:

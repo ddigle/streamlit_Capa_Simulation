@@ -56,7 +56,7 @@ function fakeEngine() {
 function figure(theme: 'light' | 'dark', extra: Partial<FigurePayload> = {}): FigurePayload {
   return {
     data: [{ type: 'heatmap', z: [[1]] }],
-    layout: { height: 320, paper_bgcolor: theme === 'dark' ? '#131316' : '#F7F8FA' },
+    layout: { height: 320, paper_bgcolor: theme === 'dark' ? 'dark-canvas' : 'light-canvas' },
     config: { displayModeBar: false },
     chart: { schema: 'capa-figure/1', theme, traces: ['heatmap'], click: null },
     ...extra,
@@ -110,7 +110,7 @@ describe('그림 감싸개', () => {
     view.rerender(<PlotlyFigure figure={figure('dark')} label="그림" loadEngine={async () => engine} />)
     await resize(800)
     expect(engine.react).toHaveBeenCalledTimes(2)
-    expect(engine.react.mock.calls[1]![2].paper_bgcolor).toBe('#131316')
+    expect(engine.react.mock.calls[1]![2].paper_bgcolor).toBe('dark-canvas')
     await resize(0)
     view.rerender(<PlotlyFigure figure={figure('light')} label="그림" loadEngine={async () => engine} />)
     await resize(0)
