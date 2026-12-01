@@ -1,10 +1,12 @@
-# Purpose: 공용 사례 파일의 편집 표 순수 사례(`pure`)를 지금 손 JS 구획이 같은 답으로 내는지 node 로 본다.
+# Purpose: 공용 사례 파일의 편집 표 순수 사례를 지금 손 JS 구획이 같은 답으로 내는지 node 로 본다.
 
 """편집 표 순수 계산의 계약 — 지금 JS · 새 TS 가 같은 사례 파일을 읽는다(React 판 준비 7).
 
-`tests/fixtures/edit_grid_cases.json` 의 `pure` 는 사례마다 돌릴 구획(`// <이름>` 표지)과 단계(함수 · 인자 ·
+`tests/fixtures/edit_grid_cases.json` 의 `pure` 는 사례마다 돌릴 구획(`// <이름>` 표지)과 단계(함수
+· 인자 ·
 기대)를 든다. 이 시험은 지금 손 JS 자산에서 그 구획을 떼어 node 로 돌리고, 새 React 편집 표는
-`frontend/src/grid/core/cases.test.ts` 가 같은 사례를 TS 모듈로 돌린다. 인자 표지 · 결과 고르기 규칙은 두 러너가
+`frontend/src/grid/core/cases.test.ts` 가 같은 사례를 TS 모듈로 돌린다. 인자 표지 · 결과 고르기
+규칙은 두 러너가
 같다(`frontend/src/grid/core/caseRunner.ts` 머리말). 규칙을 바꾸면 사례부터 고친다.
 """
 
@@ -86,7 +88,8 @@ const __FNS = {
       return nan && (value === null || value === undefined) ? NaN : value
     }
   },
-  measure: (spec) => (text, head) => String(text).length * Number(spec.perChar) + (head ? Number(spec.head || 0) : 0),
+  measure: (spec) => (text, head) => String(text).length * Number(spec.perChar) + (head ?
+  Number(spec.head || 0) : 0),
   storage: (spec) => {
     const items = Object.assign({}, spec.items || {})
     const broken = Boolean(spec.broken)
@@ -109,7 +112,8 @@ function __decodeArg(value, vars) {
   if ('$nan' in value) return NaN
   if ('$f64' in value) return Float64Array.from(value.$f64, (x) => (x === null ? NaN : x))
   if ('$i32' in value) return Int32Array.from(value.$i32)
-  if ('$map' in value) return new Map(value.$map.map(([k, v]) => [__decodeArg(k, vars), __decodeArg(v, vars)]))
+  if ('$map' in value) return new Map(value.$map.map(([k, v]) => [__decodeArg(k, vars),
+  __decodeArg(v, vars)]))
   if ('$set' in value) return new Set(value.$set.map((item) => __decodeArg(item, vars)))
   if ('$var' in value) return vars.get(String(value.$var))
   if ('$fn' in value) {
@@ -126,7 +130,8 @@ function __normalize(value) {
     if (item === undefined) return { $undefined: true }
     if (item instanceof Map) return Array.from(item.entries())
     if (item instanceof Set) return Array.from(item)
-    if (ArrayBuffer.isView(item) && !(item instanceof DataView)) return Array.from(item, (x) => (Number.isNaN(x) ? null : x))
+    if (ArrayBuffer.isView(item) && !(item instanceof DataView)) return Array.from(item, (x) =>
+    (Number.isNaN(x) ? null : x))
     return item
   })
   return text === undefined ? null : JSON.parse(text)
@@ -138,14 +143,16 @@ for (const name of __input.names) {
   } catch (error) {}
 }
 const __out = __input.cases.map((item) => {
-  const steps = item.steps || [Object.assign({ fn: item.fn, args: item.args || [] }, 'want' in item ? { want: item.want } : {})]
+  const steps = item.steps || [Object.assign({ fn: item.fn, args: item.args || [] }, 'want' in item
+  ? { want: item.want } : {})]
   const vars = new Map()
   return steps.map((step) => {
     const args = (step.args || []).map((arg) => __decodeArg(arg, vars))
     let raw
     if (step.fn === '$get') raw = args[0]
     else {
-      if (typeof __pure[step.fn] !== 'function') throw new Error(item.name + ': 모르는 함수 ' + step.fn)
+      if (typeof __pure[step.fn] !== 'function') throw new Error(item.name + ': 모르는 함수 ' +
+      step.fn)
       raw = __pure[step.fn](...args)
     }
     if (step.as) vars.set(step.as, raw)
@@ -198,7 +205,8 @@ def test_case_names_are_unique_and_sections_are_known() -> None:
 
 
 def test_every_ported_section_has_cases() -> None:
-    """TS 로 옮긴 구획은 모두 사례가 있다(옮기지 않는 구획 — 64자 코드 · Streamlit 출납 · 회차 장치 — 는 뺀다)."""
+    """TS 로 옮긴 구획은 모두 사례가 있다(옮기지 않는 구획 — 64자 코드 · Streamlit 출납 · 회차 장치
+    — 는 뺀다)."""
     covered = {name for case in CASES for name in case["sections"]}
     ported = {
         "eg-format",

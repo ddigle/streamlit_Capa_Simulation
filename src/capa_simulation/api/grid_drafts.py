@@ -1,0 +1,599 @@
+# Purpose: 서버 편집본 위의 범용 편집 표 창구(만들기 · 칸 고침 · 되돌리기 · 버리기 · 적용)다.
+
+"""범용 편집 표의 서버 편집본 창구(결정 7 — 저장 안 한 편집본은 서버가 「편집본 번호」 뒤에 든다).
+
+React 편집 표 바닥(`frontend/src/grid/`)이 칸을 고칠 때마다 이 창구로 op 를 보낸다. 칸 고침 · 채우기
+·
+붙여넣기 · 되돌리기의 규칙은 **지금 서버 규칙 그대로**다 — op 낱말 · 다듬기 · 이력(40단계)은
+`services.edit_grid.apply_ops` 이고, 「마운트별 seq · 서버가 정본 · 응답에 ack」 규약도 지금 출납
+그대로
+(`parse_outbox` · `new_ops`)라 망이 끊겨 같은 op 가 두 번 와도 한 번만 든다. 바뀌는 것은 나르는 길
+(Streamlit 상태 값 → HTTP)과 응답 꼴(초안 전체 feed → **바뀐 칸만**, `screens-edit.md` 6-3)이다.
+
+- **손잡이**는 `api.drafts.DraftHandles` 의 갈래마다 번호 하나(`state.md` 3-1 꼴)다. 열쇠는 (사람,
+  브라우저
+  탭, 갈래 `scenario`, 대상 = 리비전 · 표 · 기간)이고 남의 번호는 없는 것과 같다(404). 같은 열쇠로
+  다시
+  만들면 같은 번호와 지금 초안을 돌려준다(새로고침 · 탭 다시 열기).
+- **알맹이**는 양식(그 리비전 · 기간의 편집표) · 색인 · 초안 · 이력 · 마운트별 seq 기억 ·
+  판(`rev`)이다.
+  메모리 한 벌 — 서버가 다시 서면 비워진다(지금 세션과 같음). 만료 · 잠금 칸은 아직 없다.
+- **적용**은 초안을 양식에 덮어(`merge_into_template`) 편집본의 표를 바꾼다 — **아직 저장은 아니다**
+  (리비전 저장은 다른 창구 몫). 업무 규칙 검사(`reference_consistency`)는 아직 걸지 않는다. 오류
+  칸이 남았거나
+  보낸 판이 낡았으면 409 로 멈춘다.
+- **표**는 시연용으로 기준 정보 두 장(UPEH · 효율)만 연다(`TABLES`). 값 형식은 지금 기준 정보 화면의
+  `GRID_FORMATS` 와 같다(시험이 맞댄다 — 그 모듈은 Streamlit 을 끌고 와 여기서 들이지 않는다).
+  표시순서
+  규칙(`RQ_DISPLAY_ORDER`)은 아직 입히지 않는다.
+
+처리기는 본문을 읽은 뒤 저장소 · 계산 일을 스레드 풀 일꾼 하나에서 처음부터 끝까지 돌린다(`app.py`
+머리말의 동기 처리기 규칙과 같은 뜻). 편집본마다 잠금 하나로 줄 세운다.
+"""
+
+from __future__ import annotations
+
+import math
+import threading
+import time
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any, Final
+
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+from capa_simulation.api.drafts import DraftHandle, DraftHandles, DraftKey
+from capa_simulation.services import edit_grid as eg
+
+if TYPE_CHECKING:
+    import pandas as pd
+
+# 한 요청이 싣는 op 수 상한(보낼 목록 상한과 같은 뜻 — 칸 수 상한은 apply_ops 가 본다).
+OPS_PER_REQUEST: Final = 500
+# 본문 바이트 상한(15,000칸 붙여넣기 op 가 약 160KB — `screens-edit.md` 6-8).
+BODY_LIMIT: Final = 2_000_000
+
+
+@dataclass(frozen=True)
+class TableSource:
+    """편집 표 하나의 양식 짓는 법 — 기준 정보 화면 `TABLE_SOURCES` 의 한 줄과 같은 뜻."""
+
+    table: str
+    title: str
+    value_column: str | None
+    fmt: eg.ValueFormat
+    # 표시순서 범위의 탭 이름(`services.display_order_scopes` 의 TAB_* 와 같은 글).
+    page_tab: str
+
+
+RUN_RATE_DIMENSIONS: Final = ("공정", "양산구분")
+TABLES: Final[Mapping[str, TableSource]] = {
+    "RQ_UPEH": TableSource("RQ_UPEH", "UPEH", None, eg.ValueFormat("sig", 6), "UPEH"),
+    "RQ_RUN_RATE": TableSource(
+        "RQ_RUN_RATE", "효율", "CAPA_RUN_RATE", eg.ValueFormat("percent", 2, max_value=1.0), "효율"
+    ),
+}
+
+
+class GridDraftError(Exception):
+    """창구가 그대로 상태 코드 · 짧은 글로 내는 거절."""
+
+    def __init__(self, status: int, code: str, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
+
+
+@dataclass
+class GridDraft:
+    """편집본 알맹이 — 손잡이 번호 뒤에 서버가 드는 것."""
+
+    handle: DraftHandle
+    source: TableSource
+    spec: eg.GridSpec
+    template: pd.DataFrame
+    index: eg.GridIndex
+    revision_id: str
+    period: tuple[int, int]
+    content_token: str
+    draft: eg.DraftState | None = None
+    history: eg.HistoryState = field(default_factory=eg.new_history)
+    seen: dict[str, int] = field(default_factory=dict)
+    rev: int = 0
+    applied: int = 0
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+
+class GridDraftBook:
+    """편집본 한 벌(메모리 — 한 프로세스 전제)."""
+
+    def __init__(self) -> None:
+        self.handles = DraftHandles()
+        self._lock = threading.Lock()
+        self._drafts: dict[str, GridDraft] = {}
+
+    def get(self, draft_id: str, user: str) -> GridDraft:
+        handle = self.handles.get(draft_id, user=user)
+        with self._lock:
+            found = self._drafts.get(draft_id) if handle is not None else None
+        if found is None:
+            raise GridDraftError(404, "draft_not_found", "그 편집본을 찾지 못했습니다.")
+        return found
+
+    def open(self, key: DraftKey, build: Any, now: float) -> tuple[GridDraft, bool]:
+        """그 열쇠의 편집본 — 있으면 그것(새로 만들지 않음), 없으면 `build(handle)` 로 짓는다."""
+        with self._lock:
+            handle = self.handles.open(key, base=key.target, now=now)
+            known = self._drafts.get(handle.draft_id)
+            if known is not None:
+                return known, False
+            made: GridDraft = build(handle)
+            self._drafts[handle.draft_id] = made
+            return made, True
+
+    def close(self, draft_id: str, user: str) -> bool:
+        with self._lock:
+            if not self.handles.close(draft_id, user=user):
+                return False
+            self._drafts.pop(draft_id, None)
+            return True
+
+    def clear(self) -> None:
+        """시험 · 다시 세움 — 모두 비운다."""
+        with self._lock:
+            self.handles = DraftHandles()
+            self._drafts.clear()
+
+
+BOOK: Final = GridDraftBook()
+
+
+# ------------------------------------------------------------------ 양식
+
+
+def _who() -> tuple[str, str]:
+    """요청 신원 칸의 (사람, 브라우저 탭). 통합인증 꺼짐 개발 길은 사람이 빈 글이다."""
+    from capa_simulation.auth import request_context
+
+    held = request_context.current()
+    user = held.identity.loginid if held is not None and held.identity is not None else ""
+    tab = (held.tab if held is not None else None) or "-"
+    return user, tab
+
+
+def _database() -> str:
+    from capa_simulation import settings
+
+    return str(settings.DUCKDB_PATH.resolve())
+
+
+def build_template(
+    source: TableSource, frame: pd.DataFrame, period: tuple[int, int]
+) -> tuple[pd.DataFrame, eg.GridSpec]:
+    """리비전 표 하나 → 편집표(분류 칸 + 월 칸)와 규격 — 기준 정보 화면 `_source_template` 와 같은
+    길."""
+    from capa_simulation.services.capacity_reference_editor import (
+        PERFORMANCE_EDITOR_DIMENSIONS,
+        build_reference_edit_table,
+    )
+    from capa_simulation.services.display_order_scopes import PAGE_REFERENCE
+    from capa_simulation.services.month_filter import filter_month_range
+
+    dimensions = _dimensions(source)
+    data = filter_month_range(frame, period[0], period[1], source.table)
+    template = build_reference_edit_table(
+        data,
+        table_name=source.table,
+        dimensions=dimensions if source.value_column is not None else PERFORMANCE_EDITOR_DIMENSIONS,
+        value_column=source.value_column,
+        display_order=None,
+        page=PAGE_REFERENCE,
+        tab=source.page_tab,
+    ).reset_index(drop=True)
+    keys = tuple(column for column in template.columns if not _is_month(column))
+    months = tuple(str(column) for column in template.columns if _is_month(column))
+    template.columns = [str(column) for column in template.columns]
+    spec = eg.GridSpec(source.table, source.title, keys, months, source.fmt)
+    return template, spec
+
+
+def _dimensions(source: TableSource) -> list[str]:
+    from capa_simulation.services.capacity_reference_editor import PERFORMANCE_EDITOR_DIMENSIONS
+
+    if source.value_column is None:
+        return list(PERFORMANCE_EDITOR_DIMENSIONS)
+    # 효율 표 분류 칸 — 기준 정보 화면 `RUN_RATE_DIMENSIONS` 와 같다(시험이 맞댄다).
+    return list(RUN_RATE_DIMENSIONS)
+
+
+def _is_month(column: object) -> bool:
+    text = str(column)
+    return len(text) == 6 and text.isdigit()
+
+
+def _open_draft(
+    table: str, source_text: str | None, start: str | None, end: str | None
+) -> tuple[GridDraft, bool]:
+    from capa_simulation.api import calc_entry
+
+    picked = TABLES.get(table)
+    if picked is None:
+        raise GridDraftError(422, "bad_table", "편집 표 이름이 아닙니다.")
+    try:
+        ref = calc_entry.parse_source(source_text)
+        if ref.kind == "draft":
+            raise GridDraftError(422, "bad_source", "편집본 위에 편집본을 열 수 없습니다.")
+        calc = calc_entry.open_source(_database(), ref)
+        period = calc_entry.selected_period(calc, start, end)
+    except calc_entry.SourceError as error:
+        raise GridDraftError(error.status, error.code, error.message) from error
+    user, tab = _who()
+    target = f"{calc.revision_id}/{table}/{period[0]}-{period[1]}"
+    key = DraftKey(user=user, tab=tab, family="scenario", target=target)
+
+    def build(handle: DraftHandle) -> GridDraft:
+        template, spec = build_template(picked, calc.active["tables"][table], period)
+        return GridDraft(
+            handle=handle,
+            source=picked,
+            spec=spec,
+            template=template,
+            index=eg.build_index(template, spec),
+            revision_id=calc.revision_id,
+            period=period,
+            content_token=calc.content_token,
+        )
+
+    return BOOK.open(key, build, time.time())
+
+
+# ------------------------------------------------------------------ 응답 꼴
+
+
+def _number(value: object) -> float | str | None:
+    if value is None:
+        return None
+    if isinstance(value, str):
+        return value
+    number = float(value)  # type: ignore[arg-type]
+    return None if math.isnan(number) else number
+
+
+def _text(value: object) -> str | None:
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return None
+    return str(value)
+
+
+def shell_payload(item: GridDraft) -> dict[str, Any]:
+    """껍데기 — 칸 정의 · 분류 칸 글 · 양식 값(줄 우선 · 빈칸 null). 표를 열 때 한 번만 받는다."""
+    template = item.template
+    spec = item.spec
+    values = [[_number(value) for value in row] for row in item.index.values.tolist()]
+    return {
+        "table": spec.table,
+        "title": spec.title,
+        "keyCols": [{"name": name} for name in spec.key_columns],
+        "valueCols": list(spec.value_columns),
+        "fmt": eg.format_payload(spec.fmt),
+        "rows": len(item.index.keys),
+        "keys": list(item.index.keys),
+        "keyText": [
+            [_text(value) for value in template[name].tolist()] for name in spec.key_columns
+        ],
+        "values": values,
+    }
+
+
+def _cells(item: GridDraft) -> dict[str, Any]:
+    """초안 칸 — [줄, 칸, 값] · 못 읽은 칸 [줄, 칸, 적은 글, 코드](양식에 없는 키 · 월은 뺀다)."""
+    cells: list[list[Any]] = []
+    bad: list[list[Any]] = []
+    draft = item.draft
+    if draft is not None:
+        for key, row_cells in draft["cells"].items():
+            row = item.index.rows.get(key)
+            for month, value in row_cells.items():
+                col = item.index.cols.get(month)
+                if row is not None and col is not None:
+                    cells.append([row, col, _number(value)])
+        for key, bad_cells in draft["bad"].items():
+            row = item.index.rows.get(key)
+            for month, (text, code) in bad_cells.items():
+                col = item.index.cols.get(month)
+                if row is not None and col is not None:
+                    bad.append([row, col, text, code])
+    return {"cells": cells, "bad": bad}
+
+
+def _counts(item: GridDraft) -> dict[str, Any]:
+    cells, rows, errors = eg.change_counts(item.draft)
+    return {
+        "cells": cells,
+        "rows": rows,
+        "errors": errors,
+        "undo": len(item.history["undo"]),
+        "redo": len(item.history["redo"]),
+    }
+
+
+def state_payload(item: GridDraft, *, with_shell: bool) -> dict[str, Any]:
+    """편집본 전체 — 처음 열 때 · 판이 어긋났을 때."""
+    payload: dict[str, Any] = {
+        "draft_id": item.handle.draft_id,
+        "rev": item.rev,
+        "gen": item.history["gen"],
+        "applied": item.applied,
+        "draft": _cells(item),
+        "counts": _counts(item),
+        "period": list(item.period),
+        "revision_id": item.revision_id,
+    }
+    if with_shell:
+        payload["shell"] = shell_payload(item)
+    return payload
+
+
+def _state_of(draft: eg.DraftState | None, key: str, month: str) -> tuple[Any, ...]:
+    if draft is None:
+        return ("none",)
+    bad_row = draft["bad"].get(key)
+    if bad_row is not None and month in bad_row:
+        text, code = bad_row[month]
+        return ("bad", text, code)
+    row = draft["cells"].get(key)
+    if row is not None and month in row:
+        return ("value", row[month])
+    return ("none",)
+
+
+def _touched(draft: eg.DraftState | None) -> set[tuple[str, str]]:
+    if draft is None:
+        return set()
+    spots = {(key, month) for key, row in draft["cells"].items() for month in row}
+    spots |= {(key, month) for key, row in draft["bad"].items() for month in row}
+    return spots
+
+
+def patch_cells(
+    index: eg.GridIndex, before: eg.DraftState | None, after: eg.DraftState | None
+) -> list[dict[str, Any]]:
+    """두 초안 사이 바뀐 칸만 — {r, c, v(보일 값 — 초안 없으면 양식 값), dirty, bad([글, 코드] |
+    null)}."""
+    out: list[dict[str, Any]] = []
+    for key, month in sorted(_touched(before) | _touched(after)):
+        old, new = _state_of(before, key, month), _state_of(after, key, month)
+        if old == new:
+            continue
+        row, col = index.rows.get(key), index.cols.get(month)
+        if row is None or col is None:
+            continue
+        if new[0] == "value":
+            out.append({"r": row, "c": col, "v": _number(new[1]), "dirty": True, "bad": None})
+        elif new[0] == "bad":
+            out.append({"r": row, "c": col, "v": None, "dirty": True, "bad": [new[1], new[2]]})
+        else:
+            template = index.template_value(row, col)
+            out.append({"r": row, "c": col, "v": _number(template), "dirty": False, "bad": None})
+    out.sort(key=lambda item: (item["r"], item["c"]))
+    return out
+
+
+# ------------------------------------------------------------------ 일
+
+
+def apply_ops(
+    item: GridDraft, mount: object, ops: Sequence[Mapping[str, Any]], known_rev: object
+) -> dict[str, Any]:
+    """op 를 반영하고 바뀐 칸만 돌려준다. 보낸 판이 서버 판과 다르면(다른 창 · 다시 세움) 전체도
+    싣는다."""
+    if not isinstance(mount, str) or not mount or len(mount) > 64:
+        raise GridDraftError(422, "bad_mount", "마운트 이름이 없습니다.")
+    if len(ops) > OPS_PER_REQUEST:
+        raise GridDraftError(413, "too_many_ops", "한 번에 보낼 수 있는 편집 수를 넘었습니다.")
+    stamped = [{**op, "table": item.spec.table} if "table" not in op else dict(op) for op in ops]
+    with item.lock:
+        stale = known_rev != item.rev
+        picked, memory = eg.new_ops({"grid": {"mount": mount, "ops": stamped}}, item.seen)
+        before = item.draft
+        result = eg.apply_ops(item.index, item.spec, item.draft, item.history, picked)
+        item.seen = memory
+        item.draft = result.draft
+        item.history = result.history
+        if result.changed:
+            item.rev += 1
+        acks = dict(result.acks)
+        acks.setdefault(mount, memory.get(mount, 0))
+        return {
+            "acks": acks,
+            "rev": item.rev,
+            "gen": item.history["gen"],
+            "patch": patch_cells(item.index, before, item.draft),
+            "full": state_payload(item, with_shell=False) if stale else None,
+            "counts": _counts(item),
+            "toasts": result.toasts,
+        }
+
+
+def discard(item: GridDraft) -> dict[str, Any]:
+    """편집 취소 — 초안 · 이력을 버리고 새 세대(gen). 그 전에 보낸 op 는 서버가 세어 버린다."""
+    with item.lock:
+        before = item.draft
+        item.draft = None
+        item.history = eg.new_history()
+        item.rev += 1
+        payload = state_payload(item, with_shell=False)
+        payload["patch"] = patch_cells(item.index, before, None)
+        return payload
+
+
+ERRORS_NOTICE: Final = "고칠 칸 {n}개 — 빨간 칸을 고치거나 비우세요"
+STALE_NOTICE: Final = "다른 곳에서 이 표를 고쳤습니다 — 표를 다시 받은 뒤 적용하세요"
+
+
+def apply_draft(item: GridDraft, expected_rev: object) -> dict[str, Any]:
+    """적용 — 초안을 양식에 덮어 편집본의 표를 바꾼다(저장 아님). 오류 칸 · 낡은 판이면 409."""
+    with item.lock:
+        if expected_rev != item.rev:
+            raise GridDraftError(409, "stale", STALE_NOTICE)
+        _cells_n, _rows_n, errors = eg.change_counts(item.draft)
+        if errors:
+            raise GridDraftError(409, "bad_cells", ERRORS_NOTICE.format(n=errors))
+        changed, _rows, _errors = eg.change_counts(item.draft)
+        if item.draft is not None:
+            item.template = eg.merge_into_template(item.template, item.spec, item.draft)
+            item.index = eg.build_index(item.template, item.spec)
+            item.applied += 1
+        item.draft = None
+        item.history = eg.new_history()
+        item.rev += 1
+        payload = state_payload(item, with_shell=True)
+        payload["applied_cells"] = changed
+        return payload
+
+
+# ------------------------------------------------------------------ 창구
+
+
+def _reply(data: Any, *, status: int = 200) -> JSONResponse:
+    from capa_simulation.api.app import envelope
+
+    return envelope(data, status=status)
+
+
+def _refuse(error: GridDraftError) -> JSONResponse:
+    from capa_simulation.api.app import refusal
+
+    return refusal(error.status, error.code, error.message)
+
+
+async def _body(request: Request) -> dict[str, Any]:
+    raw = await request.body()
+    if len(raw) > BODY_LIMIT:
+        raise GridDraftError(413, "too_large", "보낸 편집이 너무 큽니다.")
+    if not raw:
+        return {}
+    import json
+
+    try:
+        value = json.loads(raw)
+    except ValueError as error:
+        raise GridDraftError(422, "bad_json", "본문이 JSON 이 아닙니다.") from error
+    if not isinstance(value, dict):
+        raise GridDraftError(422, "bad_json", "본문이 JSON 객체가 아닙니다.")
+    return value
+
+
+async def create_route(request: Request) -> JSONResponse:
+    """POST /grid-drafts {table, source?, from?, to?} — 편집본을 열고 껍데기 · 지금 초안을 준다."""
+    try:
+        body = await _body(request)
+        item, made = await run_in_threadpool(
+            _open_draft,
+            str(body.get("table") or ""),
+            body.get("source") if isinstance(body.get("source"), str) else None,
+            body.get("from") if isinstance(body.get("from"), str) else None,
+            body.get("to") if isinstance(body.get("to"), str) else None,
+        )
+    except GridDraftError as error:
+        return _refuse(error)
+    with item.lock:
+        payload = state_payload(item, with_shell=True)
+    payload["created"] = made
+    return _reply(payload, status=201 if made else 200)
+
+
+def _found(request: Request) -> GridDraft:
+    user, _tab = _who()
+    return BOOK.get(str(request.path_params["draft_id"]), user)
+
+
+async def read_route(request: Request) -> JSONResponse:
+    """GET /grid-drafts/{id} — 편집본 전체(껍데기 포함)."""
+    try:
+        item = _found(request)
+    except GridDraftError as error:
+        return _refuse(error)
+    with item.lock:
+        return _reply(state_payload(item, with_shell=True))
+
+
+async def ops_route(request: Request) -> JSONResponse:
+    """POST /grid-drafts/{id}/ops {mount, known_rev, ops} — 칸 고침(write · fill · clear · revert ·
+    undo · redo)."""
+    try:
+        item = _found(request)
+        body = await _body(request)
+        ops = body.get("ops")
+        if not isinstance(ops, list):
+            raise GridDraftError(422, "bad_ops", "op 목록이 없습니다.")
+        data = await run_in_threadpool(
+            apply_ops, item, body.get("mount"), ops, body.get("known_rev")
+        )
+    except GridDraftError as error:
+        return _refuse(error)
+    return _reply(data)
+
+
+def _history_route(kind: str) -> Any:
+    async def route(request: Request) -> JSONResponse:
+        """되돌리기 · 다시 실행 — op 하나짜리 보냄과 같다({mount, seq, known_rev})."""
+        try:
+            item = _found(request)
+            body = await _body(request)
+            seq = body.get("seq")
+            op = {"seq": seq, "at": time.time() * 1000, "gen": item.history["gen"], "op": kind}
+            data = await run_in_threadpool(
+                apply_ops, item, body.get("mount"), [op], body.get("known_rev")
+            )
+        except GridDraftError as error:
+            return _refuse(error)
+        return _reply(data)
+
+    return route
+
+
+async def discard_route(request: Request) -> JSONResponse:
+    """POST /grid-drafts/{id}/discard — 편집 취소(초안 · 이력 버림)."""
+    try:
+        item = _found(request)
+    except GridDraftError as error:
+        return _refuse(error)
+    return _reply(await run_in_threadpool(discard, item))
+
+
+async def apply_route(request: Request) -> JSONResponse:
+    """POST /grid-drafts/{id}/apply {expected_rev} — 적용(편집본 표를 바꿈 · 저장 아님)."""
+    try:
+        item = _found(request)
+        body = await _body(request)
+        data = await run_in_threadpool(apply_draft, item, body.get("expected_rev"))
+    except GridDraftError as error:
+        return _refuse(error)
+    return _reply(data)
+
+
+async def close_route(request: Request) -> JSONResponse:
+    """DELETE /grid-drafts/{id} — 편집본을 버린다(손잡이까지)."""
+    user, _tab = _who()
+    if not BOOK.close(str(request.path_params["draft_id"]), user):
+        return _refuse(GridDraftError(404, "draft_not_found", "그 편집본을 찾지 못했습니다."))
+    return _reply({"closed": True})
+
+
+def routes() -> list[Route]:
+    """`/api/v1` 아래에 꽂는 경로 — `api_app()` 의 끝 `/{rest:path}` 보다 **앞에** 둔다."""
+    return [
+        Route("/grid-drafts", create_route, methods=["POST"]),
+        Route("/grid-drafts/{draft_id}", read_route, methods=["GET"]),
+        Route("/grid-drafts/{draft_id}", close_route, methods=["DELETE"]),
+        Route("/grid-drafts/{draft_id}/ops", ops_route, methods=["POST"]),
+        Route("/grid-drafts/{draft_id}/undo", _history_route("undo"), methods=["POST"]),
+        Route("/grid-drafts/{draft_id}/redo", _history_route("redo"), methods=["POST"]),
+        Route("/grid-drafts/{draft_id}/discard", discard_route, methods=["POST"]),
+        Route("/grid-drafts/{draft_id}/apply", apply_route, methods=["POST"]),
+    ]
