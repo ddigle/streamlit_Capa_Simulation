@@ -721,7 +721,7 @@
   background: var(--capa-surface);
   border: 1px solid var(--capa-border);
   border-radius: var(--st-base-radius, 8px);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 6px 24px var(--capa-nav-shadow);
   padding: 12px;
   display: flex;
   flex-direction: column;

@@ -63,6 +63,8 @@ ALLOWED: dict[tuple[str, str, str], tuple[int, str]] = {
     # Space 편집기 섬 창구 — 화면 app_pages/space_status.py 의 같은 자리(기준일 기본값)와
     # 까닭이 같다.
     ("src/capa_simulation/api/space_editor.py", "open_context", "today()"): (1, TODAY),
+    # 필요 단축 일정 창구 — 화면 app_pages/required_shortening.py 의 업무 오늘과 까닭이 같다.
+    ("src/capa_simulation/api/shortening_view.py", "open_view", "today()"): (1, TODAY),
     ("src/capa_simulation/auto_update_scheduler.py", "__init__", "now (값)"): (1, WALL),
     (
         "src/capa_simulation/components/auto_official_update_tab.py",
