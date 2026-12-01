@@ -324,7 +324,8 @@ def test_ctrl_or_shift_presses_add_and_drop_units_in_the_floor_viewer() -> None:
         "} else if (list.length >= 2) {"
     )
     # 「호기 정보」 창 「고른 호기」 줄도 보기에서는 마지막에 누른 하나(편집은 여럿).
-    assert "const picked = VIEW ? pickedRows(rows, ids[0]) : pickedRowsMany(rows, ids)" in JS
+    assert "const ids = sheetPickIds(pickedUnitIds(), VIEW)" in JS
+    assert "return view ? (ids || []).slice(0, 1) : ids || []" in JS
     assert "if (S.selected && ids.includes(S.selected)) return [S.selected" in JS
     assert "['Ctrl · Shift+클릭', '고르기에 더하기 · 빼기', 'vf ef eb']" in JS
     assert "['Ctrl+Enter', '고르기에 더하기 · 빼기', 'vf ef eb']" in JS
