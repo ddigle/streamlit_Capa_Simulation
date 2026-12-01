@@ -20,6 +20,7 @@ import datetime as dt
 from collections.abc import Callable, Mapping
 from typing import Any, Final
 
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
@@ -167,7 +168,8 @@ def _walled_route(work: Callable[[Mapping[str, Any]], admin_walls.Outcome]) -> C
         try:
             body = await admin_area._body(request)
             admin_area._require_open()
-            data = admin_area._walled(lambda: work(body))
+            # 허용되면 사내 DB 로그인은 하위 프로세스를 띄운다 — 스레드 풀 일꾼에서 돌린다.
+            data = await run_in_threadpool(admin_area._walled, lambda: work(body))
         except admin_area.AdminError as error:
             return admin_area._refuse(error)
         return admin_area._reply(data)

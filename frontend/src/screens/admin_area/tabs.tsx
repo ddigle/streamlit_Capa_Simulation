@@ -7,7 +7,7 @@ import { useState } from 'react'
 import type { Blocks, Cell, TableBlock } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
-import { block, fileHref, invalidateAfterWrite, send, SCREEN, type RawTable, type WriteAnswer } from './api.ts'
+import { ADMIN_KEY, block, fileHref, invalidateAfterWrite, send, SCREEN, type RawTable, type WriteAnswer } from './api.ts'
 import { Button, Dialog, flash, HeadingRow, Help, LinkButton, Notice, Popover, ToolLink } from './parts.tsx'
 import { RowEditor, useEditorRows, type EditColumn, type Row } from './RowEditor.tsx'
 
@@ -44,6 +44,9 @@ function useSaver() {
     try {
       const answer = await send(method, path, body)
       if (answer.ok && answer.data?.saved) invalidateAfterWrite(client)
+      // 남이 먼저 저장해 거절되면(409) 최신 저장본을 다시 받는다 — 그 판에서 고쳐 다시 누르면 저장된다
+      // (지금 화면이 거부 뒤 회차에 최신 저장본을 그리는 것과 같다). 쓴 메모는 화면 값 칸에 남는다.
+      if (!answer.ok && answer.status === 409) void client.invalidateQueries({ queryKey: ADMIN_KEY })
       return answer
     } finally {
       setBusy(false)

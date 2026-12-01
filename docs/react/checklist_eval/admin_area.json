@@ -2,8 +2,8 @@
  "about": "React 판 점검표 처분 기록 — Admin Area 웨이브(2026-12-02, 화면 갈래 admin). 처분은 시험 파일 · 함수 이름 규칙으로 짓고(worklog/react-trial/rs-admin/build_eval.py) 근거는 서버 시험(tests/test_web_admin_area.py) · 지문 대조(9/9) · 머리 없는 브라우저(admin_check.py) · 같은 함수다. 장면 = 시험 빌드(통합인증 · C-DEP · S3 · 모듈 없음)에서 서지 않는 자리, 장치 = Streamlit 회차 규칙.",
  "scope": "Admin Area 501항목 전부",
  "summary": {
-  "장면": 316,
-  "통과": 62,
+  "장면": 322,
+  "통과": 56,
   "부분": 10,
   "다른 화면": 93,
   "장치": 17,
@@ -1047,11 +1047,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "서버 시험",
+   "evidence": "",
    "id": "test_bdq_login_admin::test_blank_values_are_refused_without_a_login",
    "confidence": "하",
-   "verdict": "통과",
-   "note": "통과(서버 시험) — test_developer_writes_refuse_without_a_verified_developer: 실제 개발자 아니면 403 · 벽 뒤 함수 안 부름 · 거절 감사 줄",
+   "verdict": "장면",
+   "note": "장면 — managed + 키 서버의 실제 개발자(시험 빌드 밖)",
    "sentence": "(blank values are refused without a login)"
   },
   {
@@ -1074,20 +1074,20 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "서버 시험",
+   "evidence": "",
    "id": "test_bdq_login_admin::test_the_box_stands_only_for_an_administrator_on_a_managed_server_with_a_key",
    "confidence": "하",
-   "verdict": "통과",
-   "note": "통과(서버 시험) — test_developer_writes_refuse_without_a_verified_developer: 실제 개발자 아니면 403 · 벽 뒤 함수 안 부름 · 거절 감사 줄",
+   "verdict": "장면",
+   "note": "장면 — managed + 키 서버의 실제 개발자(시험 빌드 밖)",
    "sentence": "(the box stands only for an administrator on a managed server with a key)"
   },
   {
    "owner": "admin_area",
-   "evidence": "서버 시험",
+   "evidence": "",
    "id": "test_bdq_login_admin::test_the_delete_callback_refuses_without_the_confirm_check",
    "confidence": "하",
-   "verdict": "통과",
-   "note": "통과(서버 시험) — test_developer_writes_refuse_without_a_verified_developer: 실제 개발자 아니면 403 · 벽 뒤 함수 안 부름 · 거절 감사 줄",
+   "verdict": "장면",
+   "note": "장면 — managed + 키 서버의 실제 개발자(시험 빌드 밖)",
    "sentence": "잠긴 단추를 믿지 않는다 — 콜백이 확인 체크를 다시 보고, 꺼져 있으면 S3 에 지우기를 보내지 않는다."
   },
   {
@@ -1326,11 +1326,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "서버 시험",
+   "evidence": "",
    "id": "test_bdq_token_admin::test_a_refused_value_keeps_the_dialog_without_keeping_the_value",
    "confidence": "하",
-   "verdict": "통과",
-   "note": "통과(서버 시험) — test_developer_writes_refuse_without_a_verified_developer: 실제 개발자 아니면 403 · 벽 뒤 함수 안 부름 · 거절 감사 줄",
+   "verdict": "장면",
+   "note": "장면 — 사내 DB 토큰(시험 빌드 밖)",
    "sentence": "(a refused value keeps the dialog without keeping the value)"
   },
   {
@@ -3045,11 +3045,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "서버 시험",
+   "evidence": "",
    "id": "test_object_sync_admin::test_a_refused_upload_goes_to_the_alert_popup_only",
    "confidence": "중",
-   "verdict": "통과",
-   "note": "통과(서버 시험) — test_developer_writes_refuse_without_a_verified_developer: 실제 개발자 아니면 403 · 벽 뒤 함수 안 부름 · 거절 감사 줄",
+   "verdict": "장면",
+   "note": "장면 — 동기화 managed 서버(시험 빌드 밖)",
    "sentence": "거부는 그 자리에 고칠 입력이 없다 — 곁 상자 없이 알림창에만 뜬다(설계 규칙 UI-NTF-03)."
   },
   {
@@ -3117,11 +3117,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "서버 시험",
+   "evidence": "",
    "id": "test_object_sync_admin::test_an_unchecked_canon_is_for_the_admin_only",
    "confidence": "중",
-   "verdict": "통과",
-   "note": "통과(서버 시험) — test_developer_writes_refuse_without_a_verified_developer: 실제 개발자 아니면 403 · 벽 뒤 함수 안 부름 · 거절 감사 줄",
+   "verdict": "장면",
+   "note": "장면 — 동기화 managed 서버(시험 빌드 밖)",
    "sentence": "정본 점검을 못 한 서버(`SY-06`)는 일반 사용자가 할 일이 없어 관리자 몫에만 선다. 관리자가 아닌 회차도 같은 수의 표지를 쓴다(조건만 거짓)."
   },
   {

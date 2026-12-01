@@ -401,3 +401,90 @@ def _source_text(name: str) -> str:
 
     root = Path(__file__).resolve().parents[1] / "src" / "capa_simulation" / "components"
     return (root / f"{name}.py").read_text(encoding="utf-8")
+
+
+# --------------------------------------------------------------------------- 붙여넣기 · 풀린 쓰기
+def test_process_rename_paste_replaces_the_whole_profile_once_confirmed(host: Any) -> None:
+    from capa_simulation.persistence.cache import load_global_process_rename
+
+    database = str(settings.DUCKDB_PATH.resolve())
+    before = load_global_process_rename(database)
+    text = "공정\t표시명\nDEMO-PASTE-공정\tDEMO 붙임\n"
+    status, refused = _send(host, "POST", "/admin/process-rename/paste", {"text": text})
+    assert status == 422 and refused["error"] == "unconfirmed"
+    status, saved = _send(
+        host, "POST", "/admin/process-rename/paste", {"text": text, "confirmed": True}
+    )
+    assert status == 200 and saved["data"]["saved"] is True, saved
+    after = load_global_process_rename(database)
+    assert after.version == before.version + 1
+    assert after.rules["공정"].tolist() == ["DEMO-PASTE-공정"]
+    status, same = _send(
+        host, "POST", "/admin/process-rename/paste", {"text": text, "confirmed": True}
+    )
+    assert status == 200 and same["data"]["saved"] is False
+
+
+def test_display_order_paste_replaces_the_whole_profile_once_confirmed(host: Any) -> None:
+    from capa_simulation.persistence.cache import load_global_display_order
+
+    database = str(settings.DUCKDB_PATH.resolve())
+    csv_text = http(host, "GET", V + "/admin/display-order.csv").body.decode("utf-8-sig")
+    tsv = "\n".join(line.replace(",", "\t") for line in csv_text.splitlines())
+    status, refused = _send(host, "POST", "/admin/display-order/paste", {"text": tsv})
+    assert status == 422 and refused["error"] == "unconfirmed"
+    before = load_global_display_order(database).version
+    status, same = _send(
+        host, "POST", "/admin/display-order/paste", {"text": tsv, "confirmed": True}
+    )
+    assert status == 200 and same["data"]["saved"] is False, same
+    lines = tsv.splitlines()
+    status, saved = _send(
+        host,
+        "POST",
+        "/admin/display-order/paste",
+        {"text": "\n".join(lines[:-1]), "confirmed": True},
+    )
+    assert status == 200 and saved["data"]["saved"] is True, saved
+    assert load_global_display_order(database).version == before + 1
+
+
+def test_unlocked_route_exception_and_extra_process_writes_reach_the_store(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(admin_area, "production_lock_reason", lambda: None)
+    _status, body = _get(host, "/views/admin-area")
+    route = body["data"]["blocks"]["admin_area/route_exceptions"]
+    formula = route["formulas"][0]
+    pick = formula["options"][0]["value"]
+    status, saved = _send(
+        host,
+        "POST",
+        "/admin/route-exceptions",
+        {"expected_seq": route["seq"], "picks": {formula["id"]: [pick]}},
+    )
+    assert status == 200 and saved["data"]["saved"] is True, saved
+    status, moved = _send(
+        host,
+        "POST",
+        "/admin/route-exceptions",
+        {"expected_seq": route["seq"], "picks": {formula["id"]: []}},
+    )
+    assert status == 409 and moved["error"] == "moved"
+    extra = body["data"]["blocks"]["admin_area/extra_process"]
+    status, toggled = _send(
+        host, "POST", "/admin/extra-process/off", {"expected_seq": extra["seq"]}
+    )
+    # 판이 없는 저장소 — 끌 판이 없어 저장소가 거절한다(지금 화면은 단추가 잠김).
+    assert status in (200, 409), toggled
+
+
+def test_the_repository_gate_still_refuses_when_the_screen_lock_is_passed(
+    host: Any, viewer: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(admin_area, "_locked", lambda: False)
+    _status, rows = 0, [["DEMO-GATE", "막힘"]]
+    status, refused = _send(
+        host, "PUT", "/admin/process-rename", {"rows": rows, "expected_version": 999}
+    )
+    assert status == 403 and refused["error"] == "grade_denied", refused
