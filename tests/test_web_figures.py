@@ -68,6 +68,15 @@ def _streamlit_template() -> dict[str, Any]:
     return template
 
 
+@pytest.fixture(autouse=True)
+def streamlit_template_installed() -> None:
+    """지금 서버처럼 「streamlit」 견본이 plotly 기본값인 채로 — 시험 하나만 골라 돌려도 같다."""
+    import plotly.io as pio
+
+    _streamlit_template()
+    assert pio.templates.default == "streamlit"
+
+
 # --------------------------------------------------------------------------- 파일 그물
 ENGINE_PACKAGES = ("plotly.js-dist-min", "plotly.js")
 
@@ -209,6 +218,19 @@ def test_payload_refuses_unregistered_traces_and_stray_placeholders() -> None:
     stray = go.Figure(go.Bar(x=[1], y=[1], marker_color="#000036"))
     with pytest.raises(figures.FigureError, match="자리표시"):
         figures.figure_payload(stray, mode="light", config={})
+
+
+@pytest.mark.parametrize("template", ["plotly", "plotly_white", "none"])
+def test_payload_refuses_a_figure_without_the_streamlit_template(template: str) -> None:
+    """Streamlit 을 들이지 않은 계산 칸이 지은 그림(plotly 기본 견본)은 조용히 손질하지 않고
+    멈춘다."""
+    figure = go.Figure(go.Bar(x=[1], y=[1]), layout={"template": template})
+    with pytest.raises(figures.FigureError, match="streamlit"):
+        figures.figure_payload(figure, mode="light", config={})
+    spec = figures.spec_of(figure)
+    spec["layout"].pop("template", None)
+    with pytest.raises(figures.FigureError, match="streamlit"):
+        figures.figure_payload(spec, mode="dark", config={})
 
 
 @pytest.mark.parametrize("mode", figures.MODES)

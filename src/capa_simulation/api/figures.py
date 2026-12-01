@@ -190,6 +190,11 @@ PLACEHOLDER: Final = re.compile(
 )
 
 
+# 「streamlit」 견본의 범주 색 자리 — 받은 그림 견본의 colorway 가 이것이 아니면 Streamlit 이 깐
+# 견본이 아니다.
+STREAMLIT_TEMPLATE_COLORWAY: Final = tuple(f"#{index:06d}" for index in range(1, 11))
+
+
 def template_layout(palette: StreamlitTheme) -> dict[str, Any]:
     """Streamlit 프런트가 견본 layout 에 얹는 기본값(`applyStreamlitThemeTemplateLayout` 꼴)."""
     axis_title = {"font": {"color": palette.faded, "size": _SM}}
@@ -376,8 +381,9 @@ def figure_payload(
     """브라우저 그림 감싸개(`PlotlyFigure`)가 그대로 받는 꼴 — `Plotly.react` 가 읽는 `data` ·
     `layout` · `config` 에 `chart`(꼴 판 · 테마 · trace 종류 · 누름 꼴)를 더한다.
 
-    `figure` 는 Figure 이거나 이미 `spec_of` 로 푼 사전이다. 견본 밖에 자리표시 색이
-    남으면(Streamlit 프런트는 그것도 바꿨다) 지금 앱과 다르게 그려지므로 멈춘다.
+    `figure` 는 Figure 이거나 이미 `spec_of` 로 푼 사전이다. 견본이 「streamlit」 견본이 아니거나
+    견본 밖에 자리표시 색이 남으면(Streamlit 프런트는 그것도 바꿨다) 지금 앱과 다르게 그려지므로
+    멈춘다.
 
 
     """
@@ -388,6 +394,12 @@ def figure_payload(
         raise FigureError(f"브라우저 그림 묶음에 없는 trace 종류: {', '.join(unknown)}")
     layout = dict(spec.get("layout") or {})
     template = layout.pop("template", None)
+    colorway = ((template or {}).get("layout") or {}).get("colorway")
+    if tuple(colorway or ()) != STREAMLIT_TEMPLATE_COLORWAY:
+        # 그림 견본은 Streamlit 을 import 할 때 기본값이 되는 「streamlit」 견본이어야 서버 손질이
+        # 지금 앱과 같다. 계산 · 그림 모듈이 Streamlit 없이 돌게 되면 plotly 기본 견본이 조용히
+        # 깔리므로 여기서 멈춘다.
+        raise FigureError("그림 견본이 Streamlit 「streamlit」 견본(자리표시 색)이 아니다")
     outside = json.dumps([spec.get("data") or [], layout], ensure_ascii=False)
     stray = sorted(set(PLACEHOLDER.findall(outside)))
     if stray:
