@@ -1,0 +1,424 @@
+{
+  "page": "기준 정보",
+  "version": "reference_data@2026-12-01",
+  "groups": [
+    ["edit", "값을 고치려면", "표의 칸을 고쳐 계산에 넣기"],
+    ["more", "좁히거나 한꺼번에 바꾸려면", "공정 · 표 조건 · Excel 붙여넣기 · STEP"],
+    ["keep", "바꾼 값을 남기려면", "적용한 값을 리비전으로 저장"]
+  ],
+  "state_pick": [
+    {"badge": "미저장 변경", "tone": "pending", "say": "적용한 값이 지금 창에만 있어요. 창을 닫으면 사라지니 리비전으로 남깁니다.", "go": "save_revision"},
+    {"badge": "저장된 리비전", "tone": "saved", "say": "저장된 판을 보고 있어요. 칸을 고쳐 「변경사항 적용」을 누르면 다시 {{미저장 변경}}이 됩니다.", "go": "change_avail"},
+    {"badge": "공식 vN", "tone": "official", "say": "모두가 보는 공식버전이에요. 여기서 고쳐도 공식버전은 그대로이고, 고친 값은 지금 창에만 쌓입니다.", "go": "change_avail"}
+  ],
+  "tasks": [
+    {
+      "id": "change_avail",
+      "group": "edit",
+      "title": "확보율에 걸리는 가용대수 바꾸기",
+      "sub": "가용대수 표의 칸을 고치고 적용하면 HOME 확보율이 다시 계산됩니다",
+      "reach": "적용",
+      "screens": ["기준 정보"],
+      "thumb": {"state": "04_avail_edited", "targets": ["avail_cell", "ref_apply"]},
+      "steps": [
+        {
+          "id": "nav",
+          "title": "「Static Capa」 → 「기준 정보」",
+          "where": ["사이드바", "Static Capa", "기준 정보"],
+          "state": "01_ref_main",
+          "focus": [{"t": "nav_reference", "n": 1}],
+          "do": "사이드바 ((Static Capa)) 상자에서 ((기준 정보)) 를 누릅니다.",
+          "stuck": ["메뉴가 안 보인다 → 「Static Capa」 상자가 접혀 있어요. 상자 머리를 누르세요."]
+        },
+        {
+          "id": "pick",
+          "title": "「가용대수」 단추",
+          "where": ["기준 정보", "가용대수"],
+          "state": "03_avail",
+          "focus": [{"t": "sub_avail", "n": 1}, {"t": "sub_own", "kind": "no"}, {"t": "sub_lent", "kind": "no"}],
+          "do": "표 위 종류 단추 줄에서 ((가용대수)) 를 누릅니다. 공정마다 한 줄, 달마다 한 칸이에요.",
+          "stuck": ["「보유대수」 · 「대여대수」를 고치면 HOME 확보율은 그대로예요. HOME 은 「가용대수」만 읽습니다."]
+        },
+        {
+          "id": "edit_cell",
+          "title": "표의 칸을 고칩니다",
+          "where": ["기준 정보", "가용대수"],
+          "state": "04_avail_edited",
+          "focus": [{"t": "avail_cell", "n": 1}, {"t": "avail_dot", "n": 2, "kind": "see"}],
+          "do": "고칠 달의 칸을 누르고 숫자를 바로 쳐서 Enter 를 누릅니다. 예시는 Pre B/D 의 202612 칸을 2대 늘려 34.00 으로 만든 모습이에요.",
+          "ok": "고친 칸이 노랗게 바뀌고, 「가용대수」 단추 옆에 주황 점이 찍힙니다.",
+          "stuck": ["원하는 달이 없다 → 사이드바 「조회기간」 밖의 달은 표에 나오지 않아요.", "빈칸은 0 대예요. 칸을 비우면 0 이 됩니다."]
+        },
+        {
+          "id": "apply",
+          "title": "「변경사항 적용」을 누릅니다",
+          "where": ["기준 정보"],
+          "state": "04_avail_edited",
+          "focus": [{"t": "ref_apply", "n": 1}],
+          "do": "[[변경사항 적용]] 을 눌러야 산출 결과 · HOME 확보율에 들어가요. 안 누른 값은 다른 화면에 다녀와도 남지만 계산에는 들어가지 않습니다.",
+          "stuck": ["시나리오 · 조회기간을 바꾸거나 새로고침하면 적용하지 않은 편집은 사라져요."]
+        },
+        {
+          "id": "badge",
+          "title": "배지가 「미저장 변경」으로 바뀝니다",
+          "where": ["사이드바", "시나리오 칸"],
+          "state": "05_avail_applied",
+          "focus": [{"t": "sidebar_scenario", "n": 1, "kind": "see"}],
+          "do": "사이드바 시나리오 칸의 배지가 {{미저장 변경}} 이면 적용된 것입니다. 「가용대수」 단추 옆 주황 점도 사라져요.",
+          "ok": "HOME 으로 가면 LOB 가 이미 새 값으로 다시 계산되어 있어요."
+        }
+      ],
+      "end": "지금 창에서만 바뀌었습니다. 창을 닫으면 사라지니 리비전으로 남기세요.",
+      "next": ["save_revision"]
+    },
+    {
+      "id": "change_upeh",
+      "group": "edit",
+      "title": "UPEH · 효율 같은 기준값 고치기",
+      "sub": "종류 단추로 표를 고르고 칸을 고친 뒤 적용하면 대당 Capa · 소요대수가 다시 계산됩니다",
+      "reach": "적용",
+      "screens": ["기준 정보"],
+      "thumb": {"state": "02_upeh_edited", "targets": ["upeh_cell", "ref_apply"]},
+      "steps": [
+        {
+          "id": "pick",
+          "title": "고칠 표를 고릅니다",
+          "where": ["기준 정보", "UPEH"],
+          "state": "01_ref_main",
+          "focus": [{"t": "dataset_row", "n": 1}, {"t": "sub_upeh", "kind": "see"}],
+          "do": "표 위 종류 단추 줄에서 고칠 표를 누릅니다. 처음 열면 ((UPEH)) 가 골라져 있어요.",
+          "stuck": ["단추를 바꿔도 다른 표에서 고친 것은 남아 있어요. 적용하지 않은 표에는 주황 점이 찍힙니다."]
+        },
+        {
+          "id": "rows",
+          "title": "Main 줄은 UPEH, MI 줄은 ST(분)",
+          "where": ["기준 정보", "UPEH"],
+          "state": "01_ref_main",
+          "focus": [{"t": "ref_table", "n": 1, "kind": "see"}],
+          "do": "UPEH 표는 「Area」 가 「Main」 인 줄에 UPEH(시간당 처리량)를, 「MI」 인 줄에 ST(한 개를 처리하는 분)를 적습니다. 월 칸 머리에 마우스를 올리면 줄마다 적는 값이 보여요."
+        },
+        {
+          "id": "edit_cell",
+          "title": "칸을 고칩니다",
+          "where": ["기준 정보", "UPEH"],
+          "state": "02_upeh_edited",
+          "focus": [{"t": "upeh_cell", "n": 1}, {"t": "upeh_dot", "n": 2, "kind": "see"}],
+          "do": "고칠 칸을 누르고 값을 쳐서 Enter 를 누릅니다. 예시는 Main 줄의 202612 칸을 2.9 로 고친 모습이에요. Excel 에서 복사한 덩어리는 칸을 고르고 Ctrl+V 로 붙입니다.",
+          "ok": "고친 칸이 노랗게 바뀌고 「UPEH」 단추 옆에 주황 점이 찍힙니다.",
+          "stuck": [
+            "칸이 빨갛다 → 읽을 수 없는 값이에요. 효율 · 측정률은 85% 나 0.85 로 적습니다 — 85 만 적으면 빨간 칸이에요.",
+            "MI 줄의 ST 는 0 보다 커야 해요. 0 이하는 적용이 막힙니다."
+          ]
+        },
+        {
+          "id": "apply",
+          "title": "「변경사항 적용」을 누릅니다",
+          "where": ["기준 정보"],
+          "state": "02_upeh_edited",
+          "focus": [{"t": "ref_apply", "n": 1}],
+          "do": "[[변경사항 적용]] 을 누릅니다. 그 표 전체가 지금 시나리오에 들어가고 산출 결과 · HOME 이 다시 계산돼요.",
+          "ok": "사이드바 시나리오 칸의 배지가 {{미저장 변경}} 으로 바뀝니다.",
+          "stuck": [
+            "「고칠 칸 N개」 가 뜨고 멈춘다 → 빨간 칸을 고치거나 비운 뒤 다시 누르세요.",
+            "빈 달을 새로 채우면 그 달 효율 · 여유율 · 일수와 측정률 행이 있어야 해요. 없으면 어느 표의 어느 달이 비었는지 알려 줍니다."
+          ]
+        }
+      ],
+      "end": "지금 창에서만 바뀌었습니다. 창을 닫으면 사라지니 리비전으로 남기세요.",
+      "next": ["save_revision", "undo_edit"]
+    },
+    {
+      "id": "cut_days",
+      "group": "edit",
+      "title": "라인이 서는 달의 일수 줄이기",
+      "sub": "라인 점검 · 공사로 라인 전체가 서는 날은 일수 표에서 그 달 일수를 줄여 적습니다",
+      "reach": "적용",
+      "screens": ["기준 정보"],
+      "thumb": {"state": "08_days_edited", "targets": ["days_cell", "ref_apply"]},
+      "steps": [
+        {
+          "id": "pick",
+          "title": "「일수」 단추",
+          "where": ["기준 정보", "일수"],
+          "state": "07_days",
+          "focus": [{"t": "sub_days", "n": 1}],
+          "do": "종류 단추 줄에서 ((일수)) 를 누릅니다. 공정마다 한 줄, 달마다 가동일수가 한 칸이에요."
+        },
+        {
+          "id": "edit_cell",
+          "title": "그 달 칸을 줄입니다",
+          "where": ["기준 정보", "일수"],
+          "state": "08_days_edited",
+          "focus": [{"t": "days_cell", "n": 1}, {"t": "days_dot", "n": 2, "kind": "see"}],
+          "do": "라인이 서는 달의 칸을 눌러 줄인 일수를 정수로 치고 Enter 를 누릅니다. 예시는 Pre B/D 의 202612 칸을 31 에서 29 로 줄인 모습이에요.",
+          "stuck": [
+            "칸이 빨갛다 → 일수는 정수만 받아요(30.5 는 빨간 칸).",
+            "설비 한 대만 서는 일(고장 · 이설 · 개발대여)은 여기 말고 ((가용설비 현황)) 의 비가동 일정에 적습니다. 두 곳에 적으면 확보율이 두 번 깎여요."
+          ]
+        },
+        {
+          "id": "apply",
+          "title": "「변경사항 적용」을 누릅니다",
+          "where": ["기준 정보"],
+          "state": "08_days_edited",
+          "focus": [{"t": "ref_apply", "n": 1}],
+          "do": "[[변경사항 적용]] 을 누르면 그 달 대당 Capa 가 줄어든 일수로 다시 계산됩니다.",
+          "ok": "사이드바 시나리오 칸의 배지가 {{미저장 변경}} 으로 바뀝니다.",
+          "stuck": ["UPEH 경로가 쓰는 칸은 비우거나 0 이하로 할 수 없어요. 적용이 막히고 어느 달 · 공정인지 알려 줍니다."]
+        }
+      ],
+      "end": "지금 창에서만 바뀌었습니다. 창을 닫으면 사라지니 리비전으로 남기세요.",
+      "next": ["save_revision"]
+    },
+    {
+      "id": "undo_edit",
+      "group": "edit",
+      "title": "적용 전에 고친 칸 되돌리기",
+      "sub": "잘못 고친 칸은 「변경사항 적용」 전에 편집 취소로 한 번에 버립니다",
+      "reach": "보기",
+      "screens": ["기준 정보"],
+      "thumb": {"state": "04_avail_edited", "targets": ["avail_cell", "ref_cancel"]},
+      "steps": [
+        {
+          "id": "see",
+          "title": "고친 칸을 확인합니다",
+          "where": ["기준 정보"],
+          "state": "04_avail_edited",
+          "focus": [{"t": "avail_cell", "n": 1, "kind": "see"}, {"t": "avail_dot", "n": 2, "kind": "see"}, {"t": "changes_chip", "n": 3, "kind": "see"}],
+          "do": "고친 칸은 노랗고, 그 표 단추 옆에 주황 점, 머리 띠 오른쪽에 「변경」 칩이 섭니다. 표 위 도구 막대의 「적용 전」 단추를 누르면 고친 칸 목록이 열리고, ✕ 로 한 칸씩 되돌릴 수 있어요.",
+          "stuck": ["방금 친 것만 되돌리려면 Ctrl+Z 를 누릅니다."]
+        },
+        {
+          "id": "cancel",
+          "title": "「편집 취소」를 누릅니다",
+          "where": ["기준 정보"],
+          "state": "04_avail_edited",
+          "focus": [{"t": "ref_cancel", "n": 1}, {"t": "ref_apply", "kind": "no"}],
+          "do": "[[편집 취소]] 를 누르면 그 표에서 적용하지 않은 편집을 모두 버립니다. 고친 것이 있을 때만 보이는 단추예요.",
+          "ok": "노란 칸과 주황 점이 사라지고 표가 원래 값으로 돌아갑니다.",
+          "stuck": ["이미 「변경사항 적용」을 눌렀다 → 사이드바 시나리오 칸을 눌러 팝업의 「편집 되돌리기」를 씁니다. 모든 화면의 편집이 함께 버려져요."]
+        }
+      ],
+      "end": "적용하지 않은 편집만 버렸습니다. 이미 적용한 값과 리비전은 그대로예요.",
+      "next": ["change_avail"]
+    },
+    {
+      "id": "narrow",
+      "group": "more",
+      "title": "공정 · 표 조건으로 표 좁히기",
+      "sub": "큰 표를 고칠 공정 · 제품 줄만 보이게 좁힙니다 — 보기만 좁아지고 값은 그대로예요",
+      "reach": "보기",
+      "screens": ["기준 정보"],
+      "thumb": {"state": "10_table_filter", "targets": ["tc_product", "tc_reset"]},
+      "steps": [
+        {
+          "id": "open",
+          "title": "「공정」 칸을 엽니다",
+          "where": ["사이드바", "조회 조건", "공정"],
+          "state": "01_ref_main",
+          "focus": [{"t": "sidebar_process", "n": 1}],
+          "do": "사이드바 조회 조건의 [[공정]] 칸(「전체 N공정」)을 누릅니다."
+        },
+        {
+          "id": "tiles",
+          "title": "공정을 고르고 「적용」",
+          "where": ["공정"],
+          "state": "09_proc_popup",
+          "focus": [{"t": "pf_picker", "n": 1}],
+          "do": "볼 공정 타일을 눌러 켜고 ((적용)) 을 누릅니다. ((전체)) 를 누르면 거름이 풀립니다.",
+          "ok": "공정 칸 테두리가 강조색이 되고 표가 그 공정 줄만 보입니다.",
+          "stuck": ["여기서 고른 공정은 HOME · ((산출 결과)) · ((Space 현황)) 같은 다른 화면에도 함께 걸려요. 앱을 연 동안만 남고 새로고침하면 지워집니다."]
+        },
+        {
+          "id": "card",
+          "title": "「표 조건」 카드에서 더 좁힙니다",
+          "where": ["사이드바", "표 조건"],
+          "state": "10_table_filter",
+          "focus": [{"t": "tc_product", "n": 1}, {"t": "tc_reset", "n": 2, "kind": "see"}],
+          "do": "사이드바 맨 아래 [[표 조건]] 카드를 펴고 [[제품]] 같은 칸에서 고릅니다. [[필터 초기화]] 는 카드 안 칸만 지웁니다.",
+          "ok": "표 아래 줄 끝에 「필터로 N개 행 표시」 가 붙습니다.",
+          "stuck": [
+            "카드가 없다 → 「일수」 · 「보유대수」 · 「대여대수」 · 「가용대수」 표는 거를 칸이 공정뿐이라 「공정」 칸만 씁니다.",
+            "필터는 보기만 좁혀요. 「변경사항 적용」은 걸러져 안 보이는 줄까지 표 전체를 그대로 저장합니다."
+          ]
+        }
+      ],
+      "end": "보기만 바뀌었습니다. 값 · 리비전은 그대로예요.",
+      "next": ["change_upeh"]
+    },
+    {
+      "id": "paste_excel",
+      "group": "more",
+      "title": "Excel 로 표를 한꺼번에 넣기",
+      "sub": "양식을 내려받아 Excel 에서 고친 뒤 표 전체를 붙여넣으면 바로 적용됩니다",
+      "reach": "적용",
+      "screens": ["기준 정보"],
+      "thumb": {"state": "11_paste_popup", "targets": ["paste_apply", "paste_template"]},
+      "steps": [
+        {
+          "id": "open",
+          "title": "「Excel 붙여넣기」를 누릅니다",
+          "where": ["기준 정보"],
+          "state": "01_ref_main",
+          "focus": [{"t": "ref_paste", "n": 1}],
+          "do": "종류 단추로 넣을 표를 고른 뒤 표 위 [[Excel 붙여넣기]] 를 누릅니다."
+        },
+        {
+          "id": "template",
+          "title": "양식을 내려받아 Excel 에서 고칩니다",
+          "where": ["Excel 붙여넣기"],
+          "state": "11_paste_popup",
+          "focus": [{"t": "paste_template", "n": 1}],
+          "do": "[[CSV 양식 다운로드]] 로 지금 표를 받아 Excel 에서 값만 고칩니다. 줄 · 칸 구조는 바꿀 수 없어요.",
+          "stuck": [
+            "효율 · 측정률은 0 에서 1 사이로 적습니다 — 85% 는 0.85 예요.",
+            "양식의 공정 이름은 원본 공정명이에요. 화면의 표시명과 달라도 양식에 적힌 그대로 둡니다."
+          ]
+        },
+        {
+          "id": "paste",
+          "title": "머리 줄까지 붙여넣고 「붙여넣기 적용」",
+          "where": ["Excel 붙여넣기"],
+          "state": "11_paste_popup",
+          "focus": [{"t": "paste_apply", "n": 1}],
+          "do": "Excel 에서 머리 줄까지 표 전체를 복사해 창의 글 칸에 붙여넣고 [[붙여넣기 적용]] 을 누릅니다. 붙여넣기 전에는 단추가 잠겨 있어요.",
+          "ok": "창이 닫히고 바로 적용됩니다 — 「변경사항 적용」을 따로 누르지 않아요. 사이드바 배지가 {{미저장 변경}} 이 됩니다.",
+          "stuck": [
+            "범위 밖 값이 있다 → 적용이 막히고 어느 칸인지 알려 줘요. Excel 에서 고쳐 다시 붙여넣으세요.",
+            "「이 표에 적용하지 않은 편집 N칸이 있습니다」 → 붙여넣어 적용하면 그 편집은 버려져요. 남기려면 창을 닫고 먼저 「변경사항 적용」을 누르세요."
+          ]
+        }
+      ],
+      "end": "지금 창에서만 바뀌었습니다. 창을 닫으면 사라지니 리비전으로 남기세요.",
+      "next": ["save_revision"]
+    },
+    {
+      "id": "step_edit",
+      "group": "more",
+      "title": "STEP 추가 · 삭제하기",
+      "sub": "경로의 STEP 을 복제하거나 지우면 UPEH · 측정률 표의 줄도 함께 바뀝니다",
+      "reach": "적용",
+      "screens": ["기준 정보"],
+      "thumb": {"state": "13_step_dialog", "targets": ["step_new", "step_go"]},
+      "steps": [
+        {
+          "id": "view",
+          "title": "「STEP 구성」 단추",
+          "where": ["기준 정보", "STEP 구성"],
+          "state": "12_step_view",
+          "focus": [{"t": "sub_step", "n": 1}, {"t": "step_summary", "n": 2, "kind": "see"}],
+          "do": "종류 단추 줄 끝 ((STEP 구성)) 을 누르면 경로마다 달별 STEP 수 표가 섭니다. 이 표는 보기만 해요.",
+          "stuck": ["「선택한 조회기간에 편집할 공정 경로 STEP이 없습니다.」 → 사이드바 「조회기간」을 넓히면 그 기간의 STEP 이 나와요."]
+        },
+        {
+          "id": "open",
+          "title": "「STEP 추가·삭제」를 엽니다",
+          "where": ["기준 정보", "STEP 구성"],
+          "state": "12_step_view",
+          "focus": [{"t": "step_open", "n": 1}],
+          "do": "표 위 [[STEP 추가·삭제]] 를 누릅니다."
+        },
+        {
+          "id": "fill",
+          "title": "원본을 고르고 새 번호를 적습니다",
+          "where": ["STEP 추가·삭제"],
+          "state": "13_step_dialog",
+          "focus": [{"t": "step_mode", "n": 1}, {"t": "step_route", "n": 2}, {"t": "step_new", "n": 3}],
+          "do": "((STEP 추가)) 를 고르고 [[복제 원본 또는 삭제 대상 STEP]] 에서 원본을 고른 뒤 [[신규 MCP_SEQ]] · [[신규 STEP_SEQ]] 에 새 번호를 적습니다.",
+          "ok": "「함께 처리하는 수요 변형(Capa Code·Customer·CS) N개」 줄에 함께 바뀌는 수가 보입니다."
+        },
+        {
+          "id": "run",
+          "title": "「STEP 일괄 추가」를 누릅니다",
+          "where": ["STEP 추가·삭제"],
+          "state": "13_step_dialog",
+          "focus": [{"t": "step_go", "n": 1}],
+          "do": "[[STEP 일괄 추가]] 를 누르면 조회기간 안의 UPEH · Lot/WF 측정률 줄과 연결된 수요에 함께 복제됩니다.",
+          "ok": "창이 닫히고 STEP 구성 표의 STEP 수가 바뀝니다. 사이드바 배지가 {{미저장 변경}} 이 됩니다.",
+          "stuck": [
+            "창 맨 위에 「적용 안 한 편집 N개 버림」 이 보인다 → UPEH · 측정률 표의 적용하지 않은 편집이 버려져요. 남기려면 창을 닫고 그 표에서 먼저 「변경사항 적용」을 누르세요.",
+            "지우려면 ((STEP 삭제)) 를 고르고 「선택한 STEP을 조회기간의 모든 연결 수요에서 삭제합니다.」 를 체크한 뒤 [[STEP 일괄 삭제]] 를 누릅니다."
+          ]
+        }
+      ],
+      "end": "지금 창에서만 바뀌었습니다. 창을 닫으면 사라지니 리비전으로 남기세요.",
+      "next": ["save_revision"]
+    },
+    {
+      "id": "save_revision",
+      "group": "keep",
+      "title": "고친 값을 리비전으로 남기기",
+      "sub": "적용한 값을 저장소에 남깁니다 — 누구나 불러올 수 있어요",
+      "reach": "리비전",
+      "screens": ["사이드바"],
+      "thumb": {"state": "06_save_popup", "targets": ["popup_name", "popup_memo", "popup_save"]},
+      "steps": [
+        {
+          "id": "open_popup",
+          "title": "사이드바 시나리오 칸을 누릅니다",
+          "where": ["사이드바", "시나리오 · rN"],
+          "state": "05_avail_applied",
+          "focus": [{"t": "sidebar_scenario", "n": 1}],
+          "do": "배지가 {{미저장 변경}} 인 「시나리오명 · rN」 칸을 누릅니다.",
+          "ok": "「시나리오·리비전」 창이 「새 리비전 저장」 쪽으로 열립니다."
+        },
+        {
+          "id": "name_save",
+          "title": "이름과 메모를 적고 저장합니다",
+          "where": ["시나리오·리비전", "새 리비전 저장"],
+          "state": "06_save_popup",
+          "focus": [{"t": "popup_name", "n": 1}, {"t": "popup_memo", "n": 2}, {"t": "popup_save", "n": 3}],
+          "do": "[[새 리비전명]](꼭 적기) · [[변경 메모]](비워도 됨)를 적고 [[신규 리비전 저장]] 을 누릅니다.",
+          "ok": "「신규 리비전 rN을(를) 저장했습니다.」 — 사이드바 배지가 {{저장된 리비전}} 이 됩니다.",
+          "stuck": ["「적용하지 않은 편집을 버리고 저장」 이 보인다 → 어느 표에 적용하지 않은 편집이 남았어요. 창을 닫고 그 표에서 먼저 「변경사항 적용」을 누르세요."]
+        }
+      ],
+      "end": "저장소에 rN 으로 남았습니다. 다른 사람은 「불러오기」로 볼 수 있고, 모두의 기본 판으로 하려면 ((시나리오 관리)) 에서 공식버전으로 지정합니다.",
+      "next": []
+    }
+  ],
+  "concepts": [
+    {
+      "id": "read_state",
+      "title": "고친 값이 어디까지 갔는지 네 자리에서 읽습니다",
+      "sub": "고친 게 적용됐는지 · 저장됐는지",
+      "spots": [
+        {"state": "04_avail_edited", "t": "avail_dot", "name": "종류 단추 옆 주황 점", "say": "이 표에 적용하지 않은 편집이 있음 — 적용하거나 편집 취소하면 사라짐"},
+        {"state": "04_avail_edited", "t": "changes_chip", "name": "머리 「변경」 칩", "say": "적용 전 편집이 남아 있음 — 눌러 보면 어느 표인지 나옴"},
+        {"state": "05_avail_applied", "t": "sidebar_scenario", "name": "사이드바 시나리오 칸 배지", "say": "{{미저장 변경}} → {{저장된 리비전}} → {{공식 vN}}"},
+        {"state": "05_avail_applied", "t": "header_band", "name": "머리 띠", "say": "지금 시나리오 · 리비전 · 공식 상태를 한 줄로"}
+      ]
+    }
+  ],
+  "synonyms": {
+    "가용": ["change_avail"],
+    "설비대수": ["change_avail"],
+    "보유대수": ["change_avail"],
+    "확보율": ["change_avail"],
+    "UPEH": ["change_upeh"],
+    "ST": ["change_upeh"],
+    "효율": ["change_upeh"],
+    "여유율": ["change_upeh"],
+    "측정률": ["change_upeh"],
+    "빨간 칸": ["change_upeh", "cut_days"],
+    "일수": ["cut_days"],
+    "가동일": ["cut_days"],
+    "점검": ["cut_days"],
+    "공사": ["cut_days"],
+    "취소": ["undo_edit"],
+    "되돌리기": ["undo_edit"],
+    "필터": ["narrow"],
+    "공정": ["narrow"],
+    "제품": ["narrow"],
+    "엑셀": ["paste_excel"],
+    "Excel": ["paste_excel"],
+    "붙여넣기": ["paste_excel"],
+    "CSV": ["paste_excel"],
+    "STEP": ["step_edit"],
+    "MCP": ["step_edit"],
+    "복제": ["step_edit"],
+    "저장": ["save_revision"],
+    "리비전": ["save_revision"],
+    "남기기": ["save_revision"]
+  }
+}

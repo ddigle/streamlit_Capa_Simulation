@@ -1,0 +1,256 @@
+{
+  "page": "기준 정보",
+  "version": "reference_data@2026-12-01",
+  "viewport": {"width": 1440, "height": 900, "scale": 2},
+  "mask": ["named:SIDEBAR_FOOTER"],
+  "params": {
+    "upeh_area": {"type": "text", "default": "Main", "about": "UPEH 표에서 고칠 줄을 고르는 「Area」 열 글자 — 그 글자의 첫 줄을 고친다(Main 줄은 UPEH, MI 줄은 ST(분))"},
+    "upeh_month": {"type": "text", "default": "202612", "about": "UPEH 표에서 고칠 달 열 머리(YYYYMM). 사이드바 조회기간 안이어야 한다"},
+    "upeh_value": {"type": "text", "default": "2.9", "about": "그 칸에 칠 새 UPEH 값(빈 칸이 아닌 줄이어야 한다)"},
+    "edit_process": {"type": "text", "default": "Pre B/D", "about": "「가용대수」 표에서 고칠 행의 공정 이름(「공정」 열 글자)"},
+    "edit_month": {"type": "text", "default": "202612", "about": "「가용대수」 표에서 고칠 달 열 머리(YYYYMM)"},
+    "edit_delta": {"type": "int", "default": 2, "about": "그 칸에 더할 대수"},
+    "days_process": {"type": "text", "default": "Pre B/D", "about": "「일수」 표에서 고칠 행의 공정 이름(「공정」 열 글자)"},
+    "days_month": {"type": "text", "default": "202612", "about": "「일수」 표에서 고칠 달 열 머리(YYYYMM)"},
+    "days_delta": {"type": "int", "default": -2, "about": "그 칸에 더할 일수(라인이 서는 날만큼 뺀다 — 음수)"},
+    "filter_product": {"type": "text", "default": "DEMO-H12A", "about": "사이드바 「표 조건」 카드의 「제품」 칸에서 고를 제품(첫 일치)"},
+    "step_new_mcp": {"type": "text", "default": "1A", "about": "STEP 추가·삭제 팝업 「신규 MCP_SEQ」 에 적을 글(누르지 않는다)"},
+    "step_new_step": {"type": "text", "default": "S281", "about": "STEP 추가·삭제 팝업 「신규 STEP_SEQ」 에 적을 글(누르지 않는다)"},
+    "revision_name": {"type": "text", "default": "12월 Pre B/D 가용 +2", "about": "저장 팝업 「새 리비전명」 에 적을 글"},
+    "revision_memo": {"type": "text", "default": "반입 일정 앞당김 반영", "about": "저장 팝업 「변경 메모」 에 적을 글"}
+  },
+  "states": [
+    {
+      "id": "01_ref_main",
+      "page": "기준 정보",
+      "note": "기준 정보 첫 화면 — 종류 단추 「UPEH」 가 골라진 큰 표",
+      "writes": "none",
+      "ops": [{"op": "enter_app"}, {"op": "nav", "text": "기준 정보"}],
+      "targets": {
+        "nav_reference": "nav:기준 정보",
+        "dataset_row": "key:reference_dataset",
+        "sub_upeh": "button:UPEH",
+        "ref_table": "named:EGRID",
+        "ref_apply": "button:변경사항 적용",
+        "ref_paste": "button:Excel 붙여넣기",
+        "sidebar_scenario": "named:SIDEBAR_SCEN",
+        "sidebar_period": "key:condition_field_period",
+        "sidebar_process": "key:condition_field_process",
+        "table_card": "key:condition_card_reference_data",
+        "header_band": "named:HEADER_BAND"
+      }
+    },
+    {
+      "id": "02_upeh_edited",
+      "page": "기준 정보",
+      "note": "UPEH 표의 Main 줄 한 칸을 고친 직후(적용 전)",
+      "from": "01_ref_main",
+      "writes": "session",
+      "ops": [
+        {
+          "op": "egrid_edit",
+          "grid": "named:EGRID",
+          "row": {"param": "upeh_area", "default": "Main"},
+          "row_column": "Area",
+          "column": {"param": "upeh_month", "default": "202612"},
+          "value": {"param": "upeh_value", "default": "2.9"}
+        },
+        {"op": "key", "key": "Escape"}
+      ],
+      "targets": {
+        "upeh_cell": "named:EGRID_CELL",
+        "upeh_dot": "button:UPEH",
+        "ref_apply": "button:변경사항 적용",
+        "ref_cancel": "button:편집 취소",
+        "changes_chip": "named:CHANGES_CHIP",
+        "ref_table": "named:EGRID"
+      }
+    },
+    {
+      "id": "03_avail",
+      "page": "기준 정보",
+      "note": "종류 단추 「가용대수」 — 공정마다 한 줄인 설비대수 표",
+      "from": "01_ref_main",
+      "writes": "none",
+      "ops": [{"op": "click", "target": "button:가용대수"}],
+      "targets": {
+        "sub_avail": "button:가용대수",
+        "sub_own": "button:보유대수",
+        "sub_lent": "button:대여대수",
+        "ref_table": "named:EGRID",
+        "ref_apply": "button:변경사항 적용"
+      }
+    },
+    {
+      "id": "04_avail_edited",
+      "page": "기준 정보",
+      "note": "가용대수 표의 한 칸을 고친 직후(적용 전) — 주황 점 · 머리 변경 칩",
+      "from": "03_avail",
+      "writes": "session",
+      "ops": [
+        {
+          "op": "egrid_edit",
+          "grid": "named:EGRID",
+          "row": {"param": "edit_process", "default": "Pre B/D"},
+          "row_column": "공정",
+          "column": {"param": "edit_month", "default": "202612"},
+          "delta": {"param": "edit_delta", "default": 2}
+        },
+        {"op": "key", "key": "Escape"}
+      ],
+      "targets": {
+        "avail_cell": "named:EGRID_CELL",
+        "avail_dot": "button:가용대수",
+        "ref_apply": "button:변경사항 적용",
+        "ref_cancel": "button:편집 취소",
+        "changes_chip": "named:CHANGES_CHIP",
+        "ref_table": "named:EGRID"
+      }
+    },
+    {
+      "id": "05_avail_applied",
+      "page": "기준 정보",
+      "note": "「변경사항 적용」 뒤 — 사이드바 「미저장 변경」 · 머리 띠",
+      "from": "04_avail_edited",
+      "writes": "session",
+      "ops": [{"op": "click", "target": "button:변경사항 적용"}],
+      "targets": {
+        "sidebar_scenario": "named:SIDEBAR_SCEN",
+        "sidebar_badge": "named:SIDEBAR_BADGE",
+        "header_band": "named:HEADER_BAND",
+        "avail_tab": "button:가용대수"
+      }
+    },
+    {
+      "id": "06_save_popup",
+      "page": "시나리오·리비전 팝업",
+      "note": "사이드바 시나리오 칸 → 「새 리비전 저장」 구획, 이름 · 메모 입력(저장은 누르지 않는다)",
+      "from": "05_avail_applied",
+      "writes": "none",
+      "ops": [
+        {"op": "open_popup", "target": "named:SIDEBAR_SCEN", "section": "새 리비전 저장"},
+        {"op": "fill", "label": "새 리비전명", "value": {"param": "revision_name", "default": "12월 Pre B/D 가용 +2"}},
+        {"op": "fill", "label": "변경 메모", "value": {"param": "revision_memo", "default": "반입 일정 앞당김 반영"}}
+      ],
+      "targets": {
+        "popup": "named:DIALOG",
+        "popup_sections": "named:DIALOG_SECTIONS",
+        "popup_name": "named:WIDGET(새 리비전명)",
+        "popup_memo": "named:WIDGET(변경 메모)",
+        "popup_save": "button:신규 리비전 저장"
+      }
+    },
+    {
+      "id": "07_days",
+      "page": "기준 정보",
+      "note": "종류 단추 「일수」 — 공정마다 한 줄인 가동일수 표",
+      "from": "01_ref_main",
+      "writes": "none",
+      "ops": [{"op": "click", "target": "button:일수"}],
+      "targets": {
+        "sub_days": "button:일수",
+        "ref_table": "named:EGRID"
+      }
+    },
+    {
+      "id": "08_days_edited",
+      "page": "기준 정보",
+      "note": "일수 표의 한 칸을 줄인 직후(적용 전)",
+      "from": "07_days",
+      "writes": "session",
+      "ops": [
+        {
+          "op": "egrid_edit",
+          "grid": "named:EGRID",
+          "row": {"param": "days_process", "default": "Pre B/D"},
+          "row_column": "공정",
+          "column": {"param": "days_month", "default": "202612"},
+          "delta": {"param": "days_delta", "default": -2}
+        },
+        {"op": "key", "key": "Escape"}
+      ],
+      "targets": {
+        "days_cell": "named:EGRID_CELL",
+        "days_dot": "button:일수",
+        "ref_apply": "button:변경사항 적용"
+      }
+    },
+    {
+      "id": "09_proc_popup",
+      "page": "기준 정보",
+      "note": "사이드바 「공정」 칸 팝업 — 공정 타일 · 전체 · 적용",
+      "from": "01_ref_main",
+      "writes": "none",
+      "ops": [{"op": "open_popup", "target": "key:condition_field_process"}],
+      "targets": {
+        "pf_dialog": "named:DIALOG",
+        "pf_picker": "key:sidebar_process_picker"
+      }
+    },
+    {
+      "id": "10_table_filter",
+      "page": "기준 정보",
+      "note": "사이드바 「표 조건」 카드를 펴고 「제품」 하나를 고른 뒤 — 표가 그 제품 줄로 좁혀짐",
+      "from": "01_ref_main",
+      "writes": "none",
+      "ops": [
+        {"op": "click", "target": "named:EXPANDER(condition_card_reference_data)"},
+        {"op": "scroll", "target": "named:WIDGET(제품)", "block": "center"},
+        {"op": "fill", "label": "제품", "value": {"param": "filter_product", "default": "DEMO-H12A"}},
+        {"op": "key", "key": "Escape"},
+        {"op": "scroll", "target": "named:WIDGET(제품)", "block": "center"}
+      ],
+      "targets": {
+        "tc_card": "named:EXPANDER(condition_card_reference_data)",
+        "tc_product": "named:WIDGET(제품)",
+        "tc_reset": "button:필터 초기화",
+        "ref_table": "named:EGRID"
+      }
+    },
+    {
+      "id": "11_paste_popup",
+      "page": "기준 정보",
+      "note": "「Excel 붙여넣기」 팝업(UPEH) — 붙여넣기 적용 · CSV 양식 다운로드(누르지 않는다)",
+      "from": "01_ref_main",
+      "writes": "none",
+      "ops": [{"op": "open_popup", "target": "button:Excel 붙여넣기"}],
+      "targets": {
+        "paste_dialog": "named:DIALOG",
+        "paste_template": "button:CSV 양식 다운로드",
+        "paste_apply": "button:붙여넣기 적용"
+      }
+    },
+    {
+      "id": "12_step_view",
+      "page": "기준 정보",
+      "note": "종류 단추 「STEP 구성」 — 경로별 STEP 수 표와 「STEP 추가·삭제」 단추",
+      "from": "01_ref_main",
+      "writes": "none",
+      "ops": [{"op": "click", "target": "button:STEP 구성"}],
+      "targets": {
+        "sub_step": "button:STEP 구성",
+        "step_open": "key:open_capacity_step_dialog",
+        "step_summary": "named:GRID"
+      }
+    },
+    {
+      "id": "13_step_dialog",
+      "page": "기준 정보",
+      "note": "「STEP 추가·삭제」 팝업 — STEP 추가 · 원본 STEP · 새 번호 입력(일괄 추가는 누르지 않는다)",
+      "from": "12_step_view",
+      "writes": "none",
+      "ops": [
+        {"op": "open_popup", "target": "key:open_capacity_step_dialog"},
+        {"op": "fill", "label": "신규 MCP_SEQ", "value": {"param": "step_new_mcp", "default": "1A"}},
+        {"op": "fill", "label": "신규 STEP_SEQ", "value": {"param": "step_new_step", "default": "S281"}}
+      ],
+      "targets": {
+        "step_dialog": "named:DIALOG",
+        "step_mode": "key:capacity_step_mode",
+        "step_route": "named:WIDGET(복제 원본 또는 삭제 대상 STEP)",
+        "step_new": ["named:WIDGET(신규 MCP_SEQ)", "named:WIDGET(신규 STEP_SEQ)"],
+        "step_go": "button:STEP 일괄 추가"
+      }
+    }
+  ]
+}

@@ -209,7 +209,7 @@ EDITOR_VALUE_HELP: dict[str, str] = {
     "RQ_UPEH": "Main 행은 UPEH(시간당 처리량), MI 행은 ST(분) — 한 개를 처리하는 데 드는 분입니다.",
 }
 render_page_header("기준 정보")
-render_page_guide("reference_data", title="기준 정보")
+render_page_guide("reference_data", title="기준 정보", howto="reference_data")
 # 공정 표시명은 화면 표기 전용 라벨이다. 계산·저장값·왕복 CSV 는 원본 공정명을 쓴다.
 process_labels = get_process_labels()
 
