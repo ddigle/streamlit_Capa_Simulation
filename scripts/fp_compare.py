@@ -13,8 +13,11 @@
   머리로 시작하는 것만.
 - `--show-values` — 두 목록 모두 값을 실었을 때(합성 표본 판 `--keep-values`)만 다른 값을 보인다.
 - `--ignore-header` — 오늘 · 입력이 다른 두 판을 일부러 견줄 때(무엇이 그 값에 기대나 보기).
+- `--strict` — 경고 줄도 실패로 센다. 사람 검수 없이 자동 확인으로 넘기는 웨이브 관문은 이 깃발로
+  돈다(그림 꼴 · 지표 색 · 머리 아이콘 · 보이는 글 못 견줌 같은 경고가 조용히 지나가지 않게).
 
-종료 코드: 0 실패 줄 없음(정보 · 경고 줄만) · 1 실패 줄 있음 · 2 파일을 못 읽음.
+종료 코드: 0 실패 줄 없음(정보 · 경고 줄만 — `--strict` 면 정보 줄만) · 1 실패 줄 있음 · 2 파일을
+못 읽음.
 """
 
 from __future__ import annotations
@@ -41,6 +44,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--only-api", action="store_true", help="새 서버 자리가 찬 덩이만")
     parser.add_argument("--only", nargs="*", default=(), help="덩이 id 머리")
     parser.add_argument("--ignore-header", action="store_true")
+    parser.add_argument("--strict", action="store_true", help="경고 줄도 실패로 센다(웨이브 관문)")
     return parser.parse_args(argv)
 
 
@@ -49,6 +53,8 @@ def report(
     right: dict[str, object],
     findings: Sequence[fp_core.Finding],
     compared: int,
+    *,
+    strict: bool = False,
 ) -> dict[str, object]:
     by_block: dict[str, list[dict[str, str]]] = {}
     for finding in findings:
@@ -59,7 +65,8 @@ def report(
         "right": right.get("header"),
         "compared": compared,
         "severity": dict(Counter(finding.severity for finding in findings)),
-        "failed": fp_core.failed(findings),
+        "failed": fp_core.failed(findings, strict=strict),
+        "strict": strict,
         "blocks": by_block,
     }
 
@@ -96,17 +103,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     head = (
         f"견준 덩이 {compared} · 두 쪽 모두 {both} · 왼쪽 {len(left['blocks'])} · "
         f"오른쪽 {len(right['blocks'])} · 실패 {count['fail']} · 경고 {count['warn']} · "
-        f"정보 {count['info']}"
+        f"정보 {count['info']}{' · 엄격(경고도 실패)' if args.strict else ''}"
     )
     print(head)
     for finding in findings:
         print("  " + finding.line())
     if args.json is not None:
         Path(args.json).write_text(
-            json.dumps(report(left, right, findings, compared), ensure_ascii=False, indent=1),
+            json.dumps(
+                report(left, right, findings, compared, strict=bool(args.strict)),
+                ensure_ascii=False,
+                indent=1,
+            ),
             encoding="utf-8",
         )
-    return 1 if fp_core.failed(findings) else 0
+    return 1 if fp_core.failed(findings, strict=bool(args.strict)) else 0
 
 
 if __name__ == "__main__":

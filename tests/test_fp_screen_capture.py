@@ -168,10 +168,16 @@ def sections(found: list[Leaf]) -> list[list[Leaf]]:
 def _table(element: Any, spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Block:
     frame = element.value
     display = None
+    missing = None
     if spec.normalize.get("display"):
         display = fp_core.browser_display(frame, column_config(element))
+        missing = "unknown-format" if display is None else None
     block = fp_core.table_block(
-        frame, key_columns=spec.key_columns, display=display, keep_values=keep
+        frame,
+        key_columns=spec.key_columns,
+        display=display,
+        display_missing=missing,
+        keep_values=keep,
     )
     block["column_config"] = fp_core.h(element.proto.columns) if element.proto.columns else None
     return block

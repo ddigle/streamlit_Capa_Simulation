@@ -225,10 +225,18 @@ def table_payload(
         shown.append([text for _value, text in pairs])
     frame = pd.DataFrame(values, columns=names) if values else pd.DataFrame(columns=names)
     display = None
-    if spec.normalize.get("display") and all(text is not None for row in shown for text in row):
-        display = [labels, *[[str(text) for text in row] for row in shown]]
+    missing = None
+    if spec.normalize.get("display"):
+        if all(text is not None for row in shown for text in row):
+            display = [labels, *[[str(text) for text in row] for row in shown]]
+        else:
+            missing = "text-null"  # 서버가 보일 글을 비웠다 — 견주기가 실패로 낸다
     return fp_core.table_block(
-        frame, key_columns=spec.key_columns, display=display, keep_values=keep
+        frame,
+        key_columns=spec.key_columns,
+        display=display,
+        display_missing=missing,
+        keep_values=keep,
     )
 
 

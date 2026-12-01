@@ -285,6 +285,31 @@ def test_api_capture_flags_the_to_json_truncation() -> None:
     }
 
 
+def test_api_capture_marks_a_table_whose_server_text_is_null() -> None:
+    """보일 글을 하나라도 비운 표는 보이는 글 비교가 통째로 꺼지지 않고 「서버가 비움」 으로
+    적혀 실패로 나온다(D1)."""
+    registry = fp_registry.load()
+    payload = _contract_payloads(_frame())
+    payload["static_capa/warning.table"]["rows"][0][1]["text"] = None
+    blocks = fp_api.capture(
+        registry, fp_api.asgi_fetcher(_stub_app(payload)), {"today": "2026-11-02"}
+    ).blocks
+    table = blocks["static_capa/warning.table"]
+    assert "display" not in table and table["display_missing"] == "text-null"
+    good = fp_api.capture(
+        registry,
+        fp_api.asgi_fetcher(_stub_app(_contract_payloads(_frame()))),
+        {"today": "2026-11-02"},
+    ).blocks
+    found = fp_core.compare(
+        fp_core.manifest({"input": "i", "today": "d"}, good),
+        fp_core.manifest({"input": "i", "today": "d"}, blocks),
+    )
+    assert [(f.block, f.code, f.severity) for f in found] == [
+        ("static_capa/warning.table", "display-missing", "fail")
+    ]
+
+
 def test_api_capture_refuses_nan_tokens_and_broken_shapes() -> None:
     registry = fp_registry.load()
     nan_body = b'{"blocks": {"static_capa/title": {"items": [NaN]}}}'
@@ -341,6 +366,29 @@ def test_compare_cli_exit_codes_and_json_report(
     assert written["failed"] is True and list(written["blocks"]) == ["a"]
     assert "✗ a: text 다름" in capsys.readouterr().out
     assert fp_compare.main([str(left), str(tmp_path / "없음.json")]) == 2
+
+    # 경고 줄(보이는 글을 한쪽이 못 지음)만 있는 두 판 — 보통은 0, 엄격(웨이브 관문)이면 1.
+    frame = pd.DataFrame({"a": [1]})
+    warned = tmp_path / "w.json"
+    built = tmp_path / "b.json"
+    warned.write_text(
+        json.dumps(
+            fp_core.manifest(
+                header, {"t": fp_core.table_block(frame, display_missing="unknown-format")}
+            )
+        ),
+        encoding="utf-8",
+    )
+    built.write_text(
+        json.dumps(
+            fp_core.manifest(header, {"t": fp_core.table_block(frame, display=[["a"], ["1"]])})
+        ),
+        encoding="utf-8",
+    )
+    assert fp_compare.main([str(warned), str(built)]) == 0
+    assert fp_compare.main([str(warned), str(built), "--strict", "--json", str(report)]) == 1
+    written = json.loads(report.read_text(encoding="utf-8"))
+    assert written["failed"] is True and written["strict"] is True
 
 
 # ---------------------------------------------------------- 2단(지금 앱 화면) — 따로 한 프로세스

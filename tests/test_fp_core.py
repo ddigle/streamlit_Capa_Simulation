@@ -197,12 +197,40 @@ def test_browser_display_builds_header_and_cells_or_gives_up() -> None:
     assert fp_core.browser_display(frame, config) is None
 
 
-def test_display_difference_is_a_warning_not_a_failure() -> None:
+def test_display_difference_fails_and_names_the_column() -> None:
+    """값이 같아도 보이는 글(소수 자리 · 반올림 · 표시명 · 머리)이 다르면 실패다 — 화면에 보이는
+    그대로가 견줄 값이다(D1 · F1)."""
+    frame = pd.DataFrame({"a": [1], "b": [2]})
+    left = fp_core.table_block(frame, display=[["a", "b"], ["1대", "2대"]], keep_values=True)
+    right = fp_core.table_block(frame, display=[["a", "b"], ["1대", "2.0대"]], keep_values=True)
+    found = fp_core.compare(_manifest({"t": left}), _manifest({"t": right}), show_values=True)
+    assert _codes(found) == ["display", "display-values"] and fp_core.failed(found)
+    assert "다른 열 1개 ['b']" in found[0].detail and "처음 다른 줄 [1]" in found[0].detail
+    header = fp_core.table_block(frame, display=[["a", "B 다른 머리"], ["1대", "2대"]])
+    found = fp_core.compare(_manifest({"t": left}), _manifest({"t": header}))
+    assert fp_core.failed(found) and "다른 열 1개 [1]" in found[0].detail, "값 없는 판은 열 위치"
+
+
+def test_a_display_that_one_side_could_not_build_is_not_skipped_silently() -> None:
+    """서버가 보일 글을 비운 칸(text null)은 실패, 흉내가 모르는 칸 꼴 · 한쪽만 지은 것은 경고 —
+    어느 쪽도 「줄 0」 으로 지나가지 않는다(D1 · F4)."""
     frame = pd.DataFrame({"a": [1]})
-    left = fp_core.table_block(frame, display=[["a"], ["1대"]])
-    right = fp_core.table_block(frame, display=[["a"], ["1.0대"]])
-    found = fp_core.compare(_manifest({"t": left}), _manifest({"t": right}))
-    assert _codes(found) == ["display"] and not fp_core.failed(found)
+    built = fp_core.table_block(frame, display=[["a"], ["1대"]])
+    text_null = fp_core.table_block(frame, display_missing="text-null")
+    unknown = fp_core.table_block(frame, display_missing="unknown-format")
+    bare = fp_core.table_block(frame)
+
+    found = fp_core.compare(_manifest({"t": built}), _manifest({"t": text_null}))
+    assert [(f.code, f.severity) for f in found] == [("display-missing", "fail")]
+    assert "오른쪽 못 지음" in found[0].detail
+    found = fp_core.compare(_manifest({"t": unknown}), _manifest({"t": built}))
+    assert [(f.code, f.severity) for f in found] == [("display-missing", "warn")]
+    assert not fp_core.failed(found) and fp_core.failed(found, strict=True)
+    found = fp_core.compare(_manifest({"t": bare}), _manifest({"t": built}))
+    assert [(f.code, f.severity) for f in found] == [("display-missing", "warn")]
+    assert not fp_core.compare(_manifest({"t": bare}), _manifest({"t": bare}))
+    with pytest.raises(ValueError):
+        fp_core.table_block(frame, display_missing="모르는 까닭")
 
 
 def test_alerts_drop_volatile_and_page_fields_and_accept_server_text() -> None:

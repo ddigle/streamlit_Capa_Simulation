@@ -23,7 +23,7 @@
 - 표 — 열 이름 + 행 값. 행 이름표(index)는 덩이 해시에서 빼고 따로 `index` 해시(계산 결과의 이름표는
   거르기 뒤 남은 흔적이다). 해시 셋(차례대로 · 차례 무시 · 엄격)과 열마다 · 행마다 짧은 해시. 화면
   표는
-  보이는 머리 · 칸 글(`display`)을 따로 해시한다.
+  보이는 머리 · 칸 글(`display`)을 따로 해시하고 다르면 실패다(한쪽이 짓지 못했으면 그 까닭으로).
 - 그림 — 값(trace 자료 · 축 눈금 · 주석 글)과 꼴(색 · 글꼴 · 치수)을 따로. 테마 견본은 뺀다. 값만
   통과 · 실패, 꼴은 경고.
 - 알림 — 두 판이 함께 가져야 할 칸(`ALERT_FIELDS`)만. 매번 다른 칸(id · 다시 보냄)과 화면 칸은
@@ -56,6 +56,10 @@ from xml.etree import ElementTree as ET
 import numpy as np
 import pandas as pd
 
+Json = Any
+Block = dict[str, Any]
+Severity = Literal["fail", "warn", "info"]
+
 SCHEMA: Final = "fp-manifest/1"
 LOOSE_DIGITS: Final = 10  # 느슨한 비교의 유효숫자 — 부동소수 계산 차례 잡음을 덮는다.
 SHORT: Final = 16  # 덩이 요약값 길이(hex)
@@ -71,6 +75,14 @@ HEADER_MATCH_WHEN_BOTH: Final = ("period",)
 # `again`)과 화면 칸(`page` · `href` — 덩이가 이미 화면별이다)은 걷는다. 지문 칸(`fp` · `scope`)은
 # 따로 견준다 — 새 서버가 미리 지어 보내지 않을 수 있다(`api.md` 11장 권고).
 ALERT_FIELDS: Final = ("code", "kind", "level", "active", "short", "full", "scope_label", "tab")
+
+# 등록표가 보이는 글을 견주라는데(`normalize.display`) 한쪽이 짓지 못한 까닭과 그 단계. 서버가
+# 보일 글을 비워 내린 것(`text-null`)은 계약 위반이라 실패, 지금 앱 쪽 흉내가 모르는 칸
+# 꼴(`unknown-format`)은 도구의 한계라 경고다 — 둘 다 조용히 건너뛰지 않는다.
+DISPLAY_MISSING: Final[dict[str, tuple[Severity, str]]] = {
+    "text-null": ("fail", "보일 글(text)이 빈 칸이 있다"),
+    "unknown-format": ("warn", "칸 설정 꼴을 흉내 내지 못한다"),
+}
 ALERT_DIGEST_FIELDS: Final = ("fp", "scope")
 
 _NP_DTYPES: Final[dict[str, Any]] = {
@@ -85,10 +97,6 @@ _NP_DTYPES: Final[dict[str, Any]] = {
     "i8": np.int64,
     "u8": np.uint64,
 }
-
-Json = Any
-Block = dict[str, Any]
-Severity = Literal["fail", "warn", "info"]
 
 
 def h(data: bytes | str, n: int = SHORT) -> str:
@@ -231,9 +239,14 @@ def table_block(
     *,
     key_columns: Sequence[str] = (),
     display: Sequence[Sequence[str]] | None = None,
+    display_missing: str | None = None,
     keep_values: bool = False,
 ) -> Block:
-    """표 덩이. `display` 는 보이는 머리(첫 줄) + 칸 글 — 화면 표에서만 준다."""
+    """표 덩이. `display` 는 보이는 머리(첫 줄) + 칸 글 — 화면 표에서만 준다.
+
+    등록표가 보이는 글을 견주라고 했는데(`normalize.display`) 뜨는 쪽이 짓지 못했으면
+    `display_missing` 에 까닭(`DISPLAY_MISSING` 의 열쇠)을 적는다 — 견주기가 조용히 건너뛰지 않고
+    그 까닭의 단계로 낸다."""
     columns, strict_rows = table_rows(frame)
     _, loose_rows = table_rows(frame, loose=True)
     names = [h(dumps(column), NAME_SHORT) for column in columns]
@@ -260,6 +273,15 @@ def table_block(
         shown = [[canon(cell) for cell in row] for row in display]
         block["display"] = h(dumps(shown))
         block["display_rows"] = [h(dumps(row), ROW_SHORT) for row in shown]
+        width = max((len(row) for row in shown), default=0)
+        block["display_cols"] = [
+            h(dumps([row[i] if i < len(row) else None for row in shown]), ROW_SHORT)
+            for i in range(width)
+        ]
+    elif display_missing is not None:
+        if display_missing not in DISPLAY_MISSING:
+            raise ValueError(f"모르는 보이는 글 빠짐 까닭 {display_missing}")
+        block["display_missing"] = display_missing
     if keep_values:  # 합성 표본에서만 — 실패 때 값을 보이려고
         block["values"] = {"columns": columns, "rows": loose_rows}
         if display is not None:
@@ -773,22 +795,54 @@ def _column_labels(x: Block, y: Block) -> dict[str, str]:
 
 
 def _compare_display(bid: str, x: Block, y: Block, show: bool) -> list[Finding]:
-    """보이는 머리 · 칸 글 — 두 판이 모두 지었을 때만. 지금 앱 쪽은 브라우저 흉내라 경고로 둔다."""
-    if "display" not in x or "display" not in y or x["display"] == y["display"]:
+    """보이는 머리 · 칸 글. 다르면 실패다 — 화면에 보이는 것이 견줄 값이다(설계 Q2).
+
+    한쪽만 지었거나 한쪽이 짓지 못한 까닭(`display_missing`)을 적었으면 조용히 건너뛰지 않는다 —
+    서버가 보일 글을 비운 것은 실패, 흉내가 모르는 꼴 · 한쪽만 지은 것은 경고로 드러낸다."""
+    has_x, has_y = "display" in x, "display" in y
+    if not has_x or not has_y:
+        out: list[Finding] = []
+        for side, block in (("왼쪽", x), ("오른쪽", y)):
+            reason = block.get("display_missing")
+            if reason is not None:
+                severity, text = DISPLAY_MISSING.get(str(reason), ("warn", str(reason)))
+                detail = f"보이는 글 견주지 못함 — {side} 못 지음({text})"
+                out.append(Finding(bid, severity, "display-missing", detail))
+        if not out and has_x != has_y:
+            side = "왼쪽" if not has_x else "오른쪽"
+            detail = f"보이는 글 견주지 못함 — {side}에 보이는 글이 없다(한쪽만 지음)"
+            out.append(Finding(bid, "warn", "display-missing", detail))
+        return out
+    if x["display"] == y["display"]:
         return []
     rows_x, rows_y = x["display_rows"], y["display_rows"]
     positions = [i for i, (p, q) in enumerate(zip(rows_x, rows_y, strict=False)) if p != q]
+    cols_x, cols_y = x.get("display_cols") or [], y.get("display_cols") or []
+    columns = [i for i, (p, q) in enumerate(zip(cols_x, cols_y, strict=False)) if p != q]
+    if len(cols_x) != len(cols_y):
+        columns += list(range(min(len(cols_x), len(cols_y)), max(len(cols_x), len(cols_y))))
+    if not cols_x or not cols_y:
+        columns = []  # 앞 판 지문(열 요약값 없음) — 어느 열인지 모른다
+    labels: list[Any] = list(columns)
+    shown_x = x.get("values", {}).get("display") or [] if show else []
+    shown_y = y.get("values", {}).get("display") or [] if show else []
+    if shown_x and shown_y:
+        header_x, header_y = shown_x[0], shown_y[0]
+        labels = [
+            header_x[i] if i < len(header_x) else (header_y[i] if i < len(header_y) else i)
+            for i in columns
+        ]
+    where = f"다른 열 {len(columns)}개 {labels}" if columns else "다른 열 모름(열 요약값 없음)"
     detail = (
-        f"보이는 글 다름 — 줄 {len(rows_x)} / {len(rows_y)}, 처음 다른 줄 {positions[:5]}(0 = 머리)"
+        f"보이는 글 다름 — 줄 {len(rows_x)} / {len(rows_y)}, {where}, "
+        f"처음 다른 줄 {positions[:5]}(0 = 머리)"
     )
-    out = [Finding(bid, "warn", "display", detail)]
-    if show and "values" in x and "values" in y and positions:
+    out = [Finding(bid, "fail", "display", detail)]
+    if shown_x and shown_y and positions:
         i = positions[0]
-        shown_x = x["values"].get("display") or []
-        shown_y = y["values"].get("display") or []
         if i < len(shown_x) and i < len(shown_y):
             out.append(
-                Finding(bid, "warn", "display-values", f"줄 {i} — {shown_x[i]} → {shown_y[i]}")
+                Finding(bid, "fail", "display-values", f"줄 {i} — {shown_x[i]} → {shown_y[i]}")
             )
     return out
 
@@ -891,7 +945,8 @@ def _compare_block(bid: str, x: Block, y: Block, show: bool) -> list[Finding]:
     return [] if x == y else [Finding(bid, "fail", "other", "다름")]
 
 
-def failed(findings: Iterable[Finding]) -> bool:
+def failed(findings: Iterable[Finding], *, strict: bool = False) -> bool:
     """실패 줄이 하나라도 있나 — 정보 · 경고 줄(끝자리만 · 이름표만 · 그림 꼴만 · 통 바이트만)은
-    세지 않는다."""
-    return any(finding.severity == "fail" for finding in findings)
+    세지 않는다. `strict` 면 경고 줄도 센다(사람 검수 없는 웨이브 관문 — `fp_compare --strict`)."""
+    counted = ("fail", "warn") if strict else ("fail",)
+    return any(finding.severity in counted for finding in findings)
