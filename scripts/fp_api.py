@@ -288,6 +288,8 @@ def block_from_payload(spec: fp_registry.BlockSpec, payload: Any, *, keep: bool)
     if spec.kind in ("file", "csv") and isinstance(payload, Mapping) and "name" in payload:
         # 내려받기 파일 `{name, text}` — 글은 받은 그대로 UTF-8 바이트로(BOM 은 글 안에 있다).
         return fp_core.file_block(str(payload["name"]), str(payload.get("text", "")).encode())
+    if spec.kind == "value":
+        return fp_core.value_block(payload, keep_values=keep)
     items = _items(spec, payload)
     if spec.kind == "text":
         return fp_core.text_block(

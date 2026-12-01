@@ -59,6 +59,11 @@ SHELL_ALERT_PREFIXES = ("GL-",)
 # 표 컴포넌트가 브라우저와 주고받는 표지 — 세션 · 회차마다 바뀐다(같은 DB 두 번에서 관측 — 설계
 # 4-2).
 PROTOCOL_KEYS = frozenset({"base", "shell", "gen"})
+# 그리드 껍데기에서 표 본문 밖 칸(호스트 · 지문 · 글 · 팔레트 · 줄 높이 · 상한 · 후보) — 등록표
+# `component` · `body` 는 본문(`edit_grid_payload.encode_table` 꼴)만 견준다.
+SHELL_ONLY_KEYS = frozenset(
+    {"rowHeight", "headHeight", "host", "baseKey", "texts", "palette", "limits", "suggest"}
+)
 ROOTS = {0: "main", 1: "sidebar", 2: "event", 3: "bottom"}
 TEXT_KINDS = frozenset(
     {
@@ -301,6 +306,21 @@ def resolve(
         return fp_core.items_block(labels, keep_values=keep) if labels else None
     if source in ("dialog", "dialog_table"):
         return _dialog_block(spec, found, keep)
+    if source == "component":
+        hits = [item for item in RECORD.components if item["name"] == where["name"]]
+        if not hits or not isinstance(hits[-1]["data"], dict):
+            return None
+        data = hits[-1]["data"]
+        if where["part"] == "scope":
+            return (
+                fp_core.text_block([str(data["scope"])], keep_values=keep)
+                if data.get("scope")
+                else None
+            )
+        if data.get("table") is None:
+            return None
+        body = {key: value for key, value in data.items() if key not in SHELL_ONLY_KEYS}
+        return fp_core.value_block(body, keep_values=keep)
     if source == "download":
         for item in RECORD.downloads:
             if item["key"] == where.get("key"):
@@ -753,6 +773,7 @@ def _capture(
 
     def render(
         stem: str, tab: tuple[str, str] | None, opened: dict[str, Any] | None = None
+        stem: str, tab: tuple[str, str] | None, preset: str | None = None
     ) -> list[tuple[str, tuple[str, ...]]]:
         nonlocal period
         RECORD.clear()
@@ -767,6 +788,12 @@ def _capture(
         label = stem if tab is None else f"{stem}@{tab_label(tab[1])}"
         if opened:
             label = f"{label}#dialog"
+        # 등록표 `apptest.session` — 그 세션 값으로 다시 그린 화면에서만 뜨는 덩이(종류 단추 등).
+        for name, value in json.loads(preset or "{}").items():
+            app.session_state[name] = value
+        label = stem if tab is None else f"{stem}@{tab_label(tab[1])}"
+        if preset is not None:
+            label = f"{label}#{preset}"
         began = time.perf_counter()
         error = None
         try:
@@ -793,6 +820,7 @@ def _capture(
                 if spec.tab != (None if tab is None else tab_label(tab[1])):
                     continue
                 if (spec.apptest.get("source") in ("dialog", "dialog_table")) != bool(opened):
+                if _preset_of(spec) != preset:
                     continue
                 try:
                     block = resolve(spec, app, found, keep)
@@ -832,6 +860,10 @@ def _capture(
         }
         for session in sorted(sessions):
             render(stem, None, json.loads(session))
+        if stem in {s.id for s in registry.screens}:
+            presets = {_preset_of(spec) for spec in registry.screen(stem).blocks}
+            for preset in sorted(name for name in presets if name is not None):
+                render(stem, None, preset)
         if not sweep:
             continue
         for key, labels in _unique_tabs(seen):
@@ -839,6 +871,12 @@ def _capture(
                 render(stem, (key, label))
     report["seconds"] = round(time.perf_counter() - started, 2)
     return blocks, report, period
+
+
+def _preset_of(spec: fp_registry.BlockSpec) -> str | None:
+    """덩이의 세션 값 묶음(`apptest.session`)을 한 글로 — 없으면 None(기본 그림에서 뜬다)."""
+    session = spec.apptest.get("session")
+    return json.dumps(session, ensure_ascii=False, sort_keys=True) if session else None
 
 
 def _unique_tabs(

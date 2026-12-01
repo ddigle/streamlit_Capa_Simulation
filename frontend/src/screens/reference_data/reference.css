@@ -1,0 +1,273 @@
+/* 기준 정보 — 종류 단추(st.segmented_control) · 작업 줄 · 표지 · 붙여넣기 · STEP 팝업 · 「표 조건」 고르기 꼴. 값은 토큰 변수만. */
+.capa-reference {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.capa-segments {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  max-width: 100%;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-button-radius);
+  overflow: hidden;
+}
+.capa-segment {
+  position: relative;
+  padding: 5px 12px;
+  border: 0;
+  border-right: var(--capa-bar-outline-width) solid var(--capa-border);
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.capa-segment:last-child {
+  border-right: 0;
+}
+.capa-segment:hover {
+  color: var(--capa-accent);
+}
+.capa-segment[data-active] {
+  color: var(--capa-accent);
+  font-weight: 600;
+  background: var(--capa-surface-subtle);
+}
+.capa-segment:focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: -2px;
+}
+.capa-segment-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--capa-pending-mark);
+}
+
+.capa-reference-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.capa-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.capa-error-count {
+  color: var(--st-red-text-color);
+  font-weight: 600;
+}
+.capa-caption-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.capa-help-icon {
+  font-size: 15px;
+  opacity: 0.7;
+  cursor: help;
+}
+.capa-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--st-button-radius);
+  background: var(--st-red-background-color);
+  color: var(--st-red-text-color);
+  white-space: pre-wrap;
+}
+.capa-notice[data-kind='warning'] {
+  background: var(--st-orange-background-color);
+  color: var(--st-orange-text-color);
+}
+
+.capa-reference-grid {
+  min-width: 0;
+}
+.cg-status-scope {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.capa-reference-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 붙여넣기 · STEP 팝업 */
+.capa-dialog-large {
+  width: min(1100px, calc(100vw - 32px));
+}
+.capa-dialog-small {
+  width: min(560px, calc(100vw - 32px));
+}
+.capa-paste-head {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.capa-paste-head h2 {
+  flex: 0 1 auto;
+}
+.capa-paste-head .capa-action-row {
+  margin-right: auto;
+}
+.capa-paste-text {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 260px;
+  resize: vertical;
+  padding: 8px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-button-radius);
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font: 13px/1.5 var(--capa-font-family-numeric, monospace);
+}
+.capa-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.capa-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.capa-field-label {
+  font-size: 13px;
+  color: var(--capa-text);
+}
+.capa-input,
+.capa-select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-button-radius);
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font: inherit;
+}
+.capa-input:focus-visible,
+.capa-select:focus-visible,
+.capa-paste-text:focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: -1px;
+}
+.capa-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.capa-button-wide {
+  width: 100%;
+  justify-content: center;
+}
+a.capa-button {
+  color: var(--capa-text);
+}
+
+/* 「표 조건」 여러 개 고르기 */
+.capa-multipick {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+.capa-multipick-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-button-radius);
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.capa-placeholder {
+  color: var(--capa-text-muted);
+}
+.capa-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.capa-chip {
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--capa-accent);
+  color: var(--capa-accent-text);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.capa-multipick-menu {
+  position: absolute;
+  z-index: 20;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 2px;
+  padding: 6px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-button-radius);
+  background: var(--capa-surface);
+  box-shadow: 0 4px 12px var(--capa-nav-shadow);
+}
+.capa-multipick-menu ul {
+  max-height: 240px;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.capa-multipick-menu label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px;
+  cursor: pointer;
+}
+
+/* 조회 조건 「공정」 판 */
+.capa-process-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.capa-process-tile {
+  padding: 4px 10px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: 999px;
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font: inherit;
+  cursor: pointer;
+}
+.capa-process-tile[aria-pressed='true'] {
+  border-color: var(--capa-accent);
+  background: var(--capa-accent);
+  color: var(--capa-accent-text);
+}

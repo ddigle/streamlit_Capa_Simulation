@@ -44,10 +44,13 @@ from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from capa_simulation import settings
-from capa_simulation.api import (
+    )
     calc_entry,
     execution_management_view,
     figures,
+    from capa_simulation.api import (
+    from capa_simulation.api import calc_entry, figures, grid_drafts, shell_manifest, space_editor
+    from capa_simulation.api import reference_data as reference_data_view
     grid_drafts,
     internal_modules_view,
     pending_view,
@@ -55,7 +58,6 @@ from capa_simulation.api import (
     shell_manifest,
     space_editor,
     voc_view,
-)
 from capa_simulation.auth import grades, request_context, runtime
 
 API_PREFIX: Final = "/api/v1"
@@ -351,6 +353,7 @@ def api_app() -> ASGIApp:
         *shortening_view.routes(),
         *home_view.ROUTES,
         *home_settings.routes(),
+        *reference_data_view.routes(),
         Route("/{rest:path}", not_found, methods=ALL_METHODS),
     ]
     return ApiHeaders(Starlette(routes=routes))

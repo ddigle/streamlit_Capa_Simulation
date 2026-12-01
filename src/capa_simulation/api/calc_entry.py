@@ -200,7 +200,12 @@ def _latest_revision_no(database: str, scenario_id: str) -> int | None:
 def open_source(database: str, ref: SourceRef) -> CalcSource:
     """고른 대상을 계산 입력 한 벌로 연다. 열 수 없으면 `SourceError`."""
     if ref.kind == "draft":
-        # 편집본 알맹이는 편집 화면을 옮길 때 서버가 든다(`api.drafts`). 지금은 어떤 번호도 없다.
+        # 편집본 알맹이는 서버 시나리오 편집본(`api.scenario_edits` — 기준 정보 적용)이 든다.
+        from capa_simulation.api import scenario_edits
+
+        found = scenario_edits.EDITS.get(str(ref.ident), user=scenario_edits.request_who()[0])
+        if found is not None:
+            return scenario_edits.as_source(found)
         raise SourceError(404, "draft_not_found", "그 편집본을 찾지 못했습니다.")
     from capa_simulation.io.reference_cache import reference_version_for_revision
     from capa_simulation.persistence.cache import load_scenario_snapshot_for_activation

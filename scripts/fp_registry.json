@@ -862,7 +862,404 @@
    "path": "app_pages/reference_data.py",
    "title": "기준 정보",
    "tabs": [],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "reference_data/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header)",
+     "api": {
+      "view": "reference-data",
+      "block": "reference_data/title"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/alerts",
+     "kind": "alerts",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "화면 상태 · 사건 알림(ST-20 — 조회기간에 UPEH 기준정보가 없을 때)",
+     "api": {
+      "view": "reference-data",
+      "block": "reference_data/alerts"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/shell_alerts",
+     "kind": "alerts",
+     "owner": "shell",
+     "apptest": {
+      "source": "alerts",
+      "scope": "shell"
+     },
+     "producer": "app.py 껍데기 알림(GL-*)",
+     "api": {
+      "path": "/api/v1/shell/status",
+      "block": "shell/alerts"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/conditions",
+     "kind": "items",
+     "owner": "shell",
+     "apptest": {
+      "source": "conditions"
+     },
+     "producer": "sidebar_status 조회 조건 패널 ← page_bootstrap.resolve_effective_months(조회기간 ∩ UPEH 범위)",
+     "api": {
+      "view": "reference-data",
+      "block": "reference_data/conditions"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_UPEH.grid",
+     "kind": "value",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._GRID",
+      "part": "body"
+     },
+     "producer": "scenario_month_table(편집본 · 유효 기간) → get_reference_edit_table · equipment_count_to_edit_table + apply_display_order → reference_grid.build_grid_table → edit_grid_payload.encode_table(+ 짧은 머리 글)",
+     "api": {
+      "view": "reference-data",
+      "block": "reference_data/RQ_UPEH.grid"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_UPEH.scope",
+     "kind": "text",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._FEED",
+      "part": "scope"
+     },
+     "producer": "month_editor.scope_text(양식 · 월 칸)",
+     "api": {
+      "view": "reference-data",
+      "block": "reference_data/RQ_UPEH.scope"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_EQP_OWN.grid",
+     "kind": "value",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._GRID",
+      "part": "body",
+      "session": {
+       "reference_dataset": "RQ_EQP_OWN"
+      }
+     },
+     "producer": "scenario_month_table(편집본 · 유효 기간) → get_reference_edit_table · equipment_count_to_edit_table + apply_display_order → reference_grid.build_grid_table → edit_grid_payload.encode_table(+ 짧은 머리 글)",
+     "api": {
+      "path": "/api/v1/views/reference-data/RQ_EQP_OWN",
+      "block": "reference_data/RQ_EQP_OWN.grid"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_EQP_OWN.scope",
+     "kind": "text",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._FEED",
+      "part": "scope",
+      "session": {
+       "reference_dataset": "RQ_EQP_OWN"
+      }
+     },
+     "producer": "month_editor.scope_text(양식 · 월 칸)",
+     "api": {
+      "path": "/api/v1/views/reference-data/RQ_EQP_OWN",
+      "block": "reference_data/RQ_EQP_OWN.scope"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_EQP_LENT.grid",
+     "kind": "value",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._GRID",
+      "part": "body",
+      "session": {
+       "reference_dataset": "RQ_EQP_LENT"
+      }
+     },
+     "producer": "scenario_month_table(편집본 · 유효 기간) → get_reference_edit_table · equipment_count_to_edit_table + apply_display_order → reference_grid.build_grid_table → edit_grid_payload.encode_table(+ 짧은 머리 글)",
+     "api": {
+      "path": "/api/v1/views/reference-data/RQ_EQP_LENT",
+      "block": "reference_data/RQ_EQP_LENT.grid"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_EQP_LENT.scope",
+     "kind": "text",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._FEED",
+      "part": "scope",
+      "session": {
+       "reference_dataset": "RQ_EQP_LENT"
+      }
+     },
+     "producer": "month_editor.scope_text(양식 · 월 칸)",
+     "api": {
+      "path": "/api/v1/views/reference-data/RQ_EQP_LENT",
+      "block": "reference_data/RQ_EQP_LENT.scope"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_EQP_AVBL.grid",
+     "kind": "value",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._GRID",
+      "part": "body",
+      "session": {
+       "reference_dataset": "RQ_EQP_AVBL"
+      }
+     },
+     "producer": "scenario_month_table(편집본 · 유효 기간) → get_reference_edit_table · equipment_count_to_edit_table + apply_display_order → reference_grid.build_grid_table → edit_grid_payload.encode_table(+ 짧은 머리 글)",
+     "api": {
+      "path": "/api/v1/views/reference-data/RQ_EQP_AVBL",
+      "block": "reference_data/RQ_EQP_AVBL.grid"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_EQP_AVBL.scope",
+     "kind": "text",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._FEED",
+      "part": "scope",
+      "session": {
+       "reference_dataset": "RQ_EQP_AVBL"
+      }
+     },
+     "producer": "month_editor.scope_text(양식 · 월 칸)",
+     "api": {
+      "path": "/api/v1/views/reference-data/RQ_EQP_AVBL",
+      "block": "reference_data/RQ_EQP_AVBL.scope"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_RUN_RATE.grid",
+     "kind": "value",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._GRID",
+      "part": "body",
+      "session": {
+       "reference_dataset": "RQ_RUN_RATE"
+      }
+     },
+     "producer": "scenario_month_table(편집본 · 유효 기간) → get_reference_edit_table · equipment_count_to_edit_table + apply_display_order → reference_grid.build_grid_table → edit_grid_payload.encode_table(+ 짧은 머리 글)",
+     "api": {
+      "path": "/api/v1/views/reference-data/RQ_RUN_RATE",
+      "block": "reference_data/RQ_RUN_RATE.grid"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_RUN_RATE.scope",
+     "kind": "text",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._FEED",
+      "part": "scope",
+      "session": {
+       "reference_dataset": "RQ_RUN_RATE"
+      }
+     },
+     "producer": "month_editor.scope_text(양식 · 월 칸)",
+     "api": {
+      "path": "/api/v1/views/reference-data/RQ_RUN_RATE",
+      "block": "reference_data/RQ_RUN_RATE.scope"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_VITAL.grid",
+     "kind": "value",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._GRID",
+      "part": "body",
+      "session": {
+       "reference_dataset": "RQ_VITAL"
+      }
+     },
+     "producer": "scenario_month_table(편집본 · 유효 기간) → get_reference_edit_table · equipment_count_to_edit_table + apply_display_order → reference_grid.build_grid_table → edit_grid_payload.encode_table(+ 짧은 머리 글)",
+     "api": {
+      "path": "/api/v1/views/reference-data/RQ_VITAL",
+      "block": "reference_data/RQ_VITAL.grid"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_VITAL.scope",
+     "kind": "text",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._FEED",
+      "part": "scope",
+      "session": {
+       "reference_dataset": "RQ_VITAL"
+      }
+     },
+     "producer": "month_editor.scope_text(양식 · 월 칸)",
+     "api": {
+      "path": "/api/v1/views/reference-data/RQ_VITAL",
+      "block": "reference_data/RQ_VITAL.scope"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_RUN_DAY.grid",
+     "kind": "value",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._GRID",
+      "part": "body",
+      "session": {
+       "reference_dataset": "RQ_RUN_DAY"
+      }
+     },
+     "producer": "scenario_month_table(편집본 · 유효 기간) → get_reference_edit_table · equipment_count_to_edit_table + apply_display_order → reference_grid.build_grid_table → edit_grid_payload.encode_table(+ 짧은 머리 글)",
+     "api": {
+      "path": "/api/v1/views/reference-data/RQ_RUN_DAY",
+      "block": "reference_data/RQ_RUN_DAY.grid"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_RUN_DAY.scope",
+     "kind": "text",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._FEED",
+      "part": "scope",
+      "session": {
+       "reference_dataset": "RQ_RUN_DAY"
+      }
+     },
+     "producer": "month_editor.scope_text(양식 · 월 칸)",
+     "api": {
+      "path": "/api/v1/views/reference-data/RQ_RUN_DAY",
+      "block": "reference_data/RQ_RUN_DAY.scope"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_LOT_RATIO.grid",
+     "kind": "value",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._GRID",
+      "part": "body",
+      "session": {
+       "reference_dataset": "RQ_LOT_RATIO"
+      }
+     },
+     "producer": "scenario_month_table(편집본 · 유효 기간) → get_reference_edit_table · equipment_count_to_edit_table + apply_display_order → reference_grid.build_grid_table → edit_grid_payload.encode_table(+ 짧은 머리 글)",
+     "api": {
+      "path": "/api/v1/views/reference-data/RQ_LOT_RATIO",
+      "block": "reference_data/RQ_LOT_RATIO.grid"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_LOT_RATIO.scope",
+     "kind": "text",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._FEED",
+      "part": "scope",
+      "session": {
+       "reference_dataset": "RQ_LOT_RATIO"
+      }
+     },
+     "producer": "month_editor.scope_text(양식 · 월 칸)",
+     "api": {
+      "path": "/api/v1/views/reference-data/RQ_LOT_RATIO",
+      "block": "reference_data/RQ_LOT_RATIO.scope"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_WF_RATIO.grid",
+     "kind": "value",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._GRID",
+      "part": "body",
+      "session": {
+       "reference_dataset": "RQ_WF_RATIO"
+      }
+     },
+     "producer": "scenario_month_table(편집본 · 유효 기간) → get_reference_edit_table · equipment_count_to_edit_table + apply_display_order → reference_grid.build_grid_table → edit_grid_payload.encode_table(+ 짧은 머리 글)",
+     "api": {
+      "path": "/api/v1/views/reference-data/RQ_WF_RATIO",
+      "block": "reference_data/RQ_WF_RATIO.grid"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/RQ_WF_RATIO.scope",
+     "kind": "text",
+     "apptest": {
+      "source": "component",
+      "name": "edit_grid._FEED",
+      "part": "scope",
+      "session": {
+       "reference_dataset": "RQ_WF_RATIO"
+      }
+     },
+     "producer": "month_editor.scope_text(양식 · 월 칸)",
+     "api": {
+      "path": "/api/v1/views/reference-data/RQ_WF_RATIO",
+      "block": "reference_data/RQ_WF_RATIO.scope"
+     },
+     "today": "free"
+    },
+    {
+     "id": "reference_data/steps.summary",
+     "kind": "table",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "count": 1,
+      "session": {
+       "reference_dataset": "STEP"
+      }
+     },
+     "producer": "services.route_step_editor.route_step_tables(편집본 UPEH · REQB 조각) → 화면 이름 머리 · 공정 표시명(app_pages/reference_data.py _render_step_view)",
+     "api": {
+      "path": "/api/v1/views/reference-data/STEP",
+      "block": "reference_data/steps.summary"
+     },
+     "normalize": {
+      "ordered": true,
+      "index": "hidden"
+     },
+     "today": "free"
+    }
+   ]
   },
   {
    "id": "calculation_result",

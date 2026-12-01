@@ -1,0 +1,489 @@
+// 기준 정보 — 지금 앱 app_pages/reference_data.py 와 같은 꼴: 종류 단추 한 줄(편집 표 아홉 + 「STEP 구성」 · 적용 전 편집이 있는
+// 종류 옆 주황 점) → 작업 줄(「변경사항 적용」 · 「Excel 붙여넣기」 · 「편집 취소」 · 고칠 칸) → 표지(거름 밖 · 큰 표 · 측정률 빈 기간)
+// → 편집 표(바닥 EditGrid — 서버 편집본) → 상태 줄 편집 범위. 「STEP 구성」 은 요약 표와 「STEP 추가·삭제」 팝업. 사이드바에는
+// 조회 조건 「공정」 칸(공용 공정 — 누르면 고르는 판)과 「표 조건」 카드(공정 밖 거름)를 둔다. 글 · 판정은 서버 값 그대로다(결정 4).
+import { Activity, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import type { Source } from '../../api/queries.ts'
+import type { AlertNote, Conditions, TableBlock } from '../../api/types.ts'
+import { EditGrid } from '../../grid/view/EditGrid.tsx'
+import { discardDraft } from '../../grid/model/server.ts'
+import { SidebarCard } from '../../shell/slots.tsx'
+import { alertsStore } from '../../state/alerts.ts'
+import { appStore, useApp } from '../../state/app.ts'
+import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
+import { appliedProcesses, sharedProcess, useSharedProcess } from '../../state/sharedProcess.ts'
+import { SHELL_TEXT } from '../../text/shell.ts'
+import { DataTable } from '../../ui/DataTable.tsx'
+import { Icon } from '../../ui/Icon.tsx'
+import { applyReferenceGrid, errorText, SCREEN, useReferenceView, type ReferenceView, type TableInfo } from './api.ts'
+import { GridBook, type LoadedGrid } from './grids.ts'
+import { MultiPick, ProcessDialog } from './pickers.tsx'
+import { PasteDialog } from './PasteDialog.tsx'
+import { StepDialog } from './StepDialog.tsx'
+import './reference.css'
+
+const TITLE = '기준 정보'
+const STEP = 'STEP'
+const DEFAULT_DATASET = 'RQ_UPEH'
+const PROCESS_FIELD = 'sidebar_process_field'
+const KEY_SEPARATOR = '\u001f'
+const DUPLICATE_SEPARATOR = '\u001e'
+
+type Notice = { kind: 'error' | 'warning'; text: string } | null
+
+function block<T>(data: ReferenceView | undefined, name: string): T | undefined {
+  return data?.blocks[`${SCREEN}/${name}`] as T | undefined
+}
+
+function fill(text: string | undefined, values: Record<string, string | number>): string {
+  let out = text ?? ''
+  for (const [name, value] of Object.entries(values)) {
+    out = out.replace(`{${name}}`, typeof value === 'number' ? value.toLocaleString('en-US') : value)
+    out = out.replace(`{${name}:,}`, typeof value === 'number' ? value.toLocaleString('en-US') : value)
+  }
+  return out
+}
+
+/** 업무 키(분류 칸 원값을 \x1f 로 이음 · 같은 키 둘째부터 \x1e<n>) → 분류 칸 원값. */
+function keyParts(key: string): string[] {
+  return (key.split(DUPLICATE_SEPARATOR, 1)[0] ?? '').split(KEY_SEPARATOR)
+}
+
+function useBook(book: GridBook): number {
+  return useSyncExternalStore(book.subscribe, book.version)
+}
+
+/** 보일 줄 — 공용 공정(이 표에 있는 것) · 「표 조건」 카드 고른 값으로 거른 원본 줄. 거름이 없으면 null. */
+function visibleRowsOf(grid: LoadedGrid, table: TableInfo, process: readonly string[], card: Record<string, string[]>): Int32Array | null {
+  const picks: [number, Set<string>][] = []
+  if (process.length && table.dims[0] === '공정') picks.push([0, new Set(process)])
+  table.dims.forEach((column, position) => {
+    const chosen = card[column]
+    if (chosen && chosen.length) picks.push([position, new Set(chosen)])
+  })
+  if (!picks.length) return null
+  const keys = grid.store.shell.keys
+  const out: number[] = []
+  for (let r = 0; r < keys.length; r += 1) {
+    const parts = keyParts(keys[r] ?? '')
+    if (picks.every(([position, set]) => set.has(parts[position] ?? ''))) out.push(r)
+  }
+  return Int32Array.from(out)
+}
+
+/** 공용 공정 거름에 가려 안 보이는 공정 가운데 초안이 있는 수(지금 reference_grid.outside_count). */
+function outsideCount(grid: LoadedGrid, process: readonly string[]): number {
+  if (!process.length) return 0
+  const shown = new Set(process)
+  const drafted = new Set<string>()
+  const store = grid.store
+  for (let r = 0; r < store.rows; r += 1) {
+    const name = keyParts(store.rowKey(r))[0] ?? ''
+    if (shown.has(name) || drafted.has(name)) continue
+    for (let vc = 0; vc < store.valueCount; vc += 1) {
+      if (store.isDirty(r, vc)) {
+        drafted.add(name)
+        break
+      }
+    }
+  }
+  return drafted.size
+}
+
+export default function ReferenceData() {
+  const revision = useApp((state) => state.revision)
+  const period = useApp((state) => state.period)
+  const resolved = useApp((state) => state.resolved)
+  const source: Source = useMemo(() => ({ revision, period }), [revision, period])
+  const [dataset, setDataset] = useScreenValue<string>(SCREEN, 'dataset', DEFAULT_DATASET)
+  const [epoch, setEpoch] = useState(0)
+  const shared = useSharedProcess((state) => state.selected)
+  const view = useReferenceView(source, dataset, dataset === STEP ? [] : shared, epoch, resolved)
+  const data = view.data
+  // 종류를 바꾼 직후 받는 동안은 앞 종류 값이 남아 있다(placeholderData) — 표 정의는 그 종류의 것만 쓴다(앞에 받았으면 그것).
+  const fresh = data?.table && data.table.name === dataset ? data.table : null
+  const [book] = useState(() => new GridBook())
+  book.follow(source)
+  useBook(book)
+  const [notice, setNotice] = useState<Notice>(null)
+  const [pasteOpen, setPasteOpen] = useState(false)
+  const [stepOpen, setStepOpen] = useState(false)
+  const [processOpen, setProcessOpen] = useState(false)
+  const kinds = block<{ items: [string, string][] }>(data, 'kinds')?.items ?? []
+  const pending = book.pending()
+  // 표마다 마지막으로 받은 표 정의 — 숨긴 표의 그리드도 같은 꼴로 살아 있게(부품 나무가 바뀌면 다시 세워진다).
+  if (fresh) book.remember(fresh)
+  const table = dataset === STEP ? null : (fresh ?? book.info(dataset))
+  const stepData = dataset === STEP && !view.isPlaceholderData ? data?.step ?? null : null
+
+  // 조회 조건 줄(「✓ 적용 · …」 · 공정 칸)과 상태 알림을 껍데기에 알린다.
+  useEffect(() => {
+    if (!data) return
+    const conditions = block<Conditions>(data, 'conditions')
+    if (conditions) appStore.getState().noteConditions(SCREEN, conditions)
+    const notes = block<{ items: AlertNote[] }>(data, 'alerts')?.items ?? []
+    alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
+  }, [data])
+
+  // 고른 표를 연다(이미 열렸으면 그것) — 서버 편집본 번호 뒤 초안 · 이력은 서버가 든다.
+  const isTable = dataset !== STEP
+  useEffect(() => {
+    if (!resolved || !isTable || !table) return
+    void book.ensure(dataset, source, SHELL_TEXT.failed)
+  }, [book, dataset, source, resolved, isTable, table])
+
+  // 조회 조건 「공정」 칸 — 바깥 틀의 값 칸을 누르면 이 화면이 고르는 판을 연다(공용 공정 판은 바깥 틀 몫 — 그 전까지).
+  useEffect(() => {
+    if (!isTable) return
+    const onClick = (event: MouseEvent) => {
+      const target = event.target instanceof Element ? event.target.closest(`[data-key="${PROCESS_FIELD}"]`) : null
+      if (target) setProcessOpen(true)
+    }
+    document.addEventListener('click', onClick)
+    return () => document.removeEventListener('click', onClick)
+  }, [isTable])
+
+  // 종류를 바꾸면 그 자리 알림(오류 · 경고)을 걷는다 — 지금 화면도 다른 종류의 작업 줄 칸에 앞 표의 알림이 남지 않는다.
+  const pick = useCallback(
+    (next: string) => {
+      setNotice(null)
+      setDataset(next)
+    },
+    [setDataset],
+  )
+
+  const grid = isTable ? book.get(dataset) : undefined
+  const loadError = isTable ? book.error(dataset) : undefined
+  const processOptions = useMemo(() => (table?.process ?? []).map((option) => String(option.value)), [table])
+  const process = useMemo(() => appliedProcesses(shared, processOptions), [shared, processOptions])
+
+  const ingest = useCallback((notes: readonly AlertNote[] | undefined) => {
+    if (notes?.length) alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
+  }, [])
+
+  const changed = useCallback(() => setEpoch((value) => value + 1), [])
+
+  const apply = useCallback(async () => {
+    if (!grid) return
+    await grid.sender.settled()
+    const now = grid.sender.snapshot()
+    if (now.state === 'refused' || !now.counts.cells) return
+    try {
+      const state = await applyReferenceGrid(grid.draftId, now.rev)
+      if (!state.applied_now) return
+      book.applied(grid.table, state)
+      setNotice(null)
+      ingest(state.notes)
+      changed()
+    } catch (error) {
+      setNotice({ kind: 'error', text: errorText(error, SHELL_TEXT.failed) })
+    }
+  }, [grid, book, ingest, changed])
+
+  const discard = useCallback(async () => {
+    if (!grid) return
+    await grid.sender.settled()
+    try {
+      const state = await discardDraft(grid.draftId)
+      grid.store.applyPatch(state.patch ?? [])
+      grid.store.replaceDraft(state.draft)
+      grid.sender.reset(state)
+      setNotice(null)
+    } catch (error) {
+      setNotice({ kind: 'error', text: errorText(error, SHELL_TEXT.failed) })
+    }
+  }, [grid])
+
+  const counts = grid ? grid.sender.snapshot().counts : null
+  const error = block<{ code: string; line: string }>(data, 'error')
+  const ratioEmpty = block<{ items: string[]; help: string }>(data, `${dataset}.ratio_empty`)
+  const steps = block<TableBlock>(data, 'steps.summary')
+  const stepsEmpty = block<{ items: string[]; help: string }>(data, 'steps.empty')
+  const routes = block<{ items: { id: string; text: string; variants: number }[] }>(data, 'steps.routes')?.items ?? []
+
+  return (
+    <div className="capa-reference" data-testid="reference-data">
+      <h1 className="capa-sr-only">{block<{ items: string[] }>(data, 'title')?.items[0] ?? TITLE}</h1>
+      <div className="capa-segments" role="radiogroup" aria-label="기준 정보 종류" data-key="reference_dataset">
+        {kinds.map(([name, label]) => (
+          <button
+            key={name}
+            type="button"
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+            role="radio"
+            aria-checked={dataset === name}
+            className="capa-segment"
+            data-active={dataset === name || undefined}
+            data-pending={pending.has(name) || undefined}
+            data-value={name}
+            onClick={() => pick(name)}
+          >
+            {label}
+            {pending.has(name) ? <span className="capa-segment-dot" aria-hidden="true" /> : null}
+          </button>
+        ))}
+      </div>
+      {view.isError ? (
+        <div className="capa-data-error" role="alert">
+          {errorText(view.error, SHELL_TEXT.failed)}
+        </div>
+      ) : null}
+      {error ? (
+        <>
+          <span className="capa-data-error-mark" data-code={error.code} data-key="capa-data-error-mark">
+            <span className="capa-data-error-mark-icon" aria-hidden="true">
+              !
+            </span>
+            {error.code}
+          </span>
+          <p className="capa-empty-line">{error.line}</p>
+        </>
+      ) : null}
+      {isTable && table && !error ? (
+        <TableArea
+          key={dataset}
+          table={table}
+          grid={grid}
+          loadError={loadError}
+          counts={counts}
+          notice={notice}
+          process={process}
+          ratioEmpty={ratioEmpty}
+          onApply={apply}
+          onDiscard={discard}
+          onPaste={() => setPasteOpen(true)}
+        />
+      ) : null}
+      {/* 표를 바꿔도 앞 표의 그리드는 살려 둔다(보기 상태 · 스크롤이 표마다 남는다). */}
+      {!error
+        ? book.all().map((item) => (
+            <Activity key={`${item.table}:${item.mount}`} mode={isTable && item.table === dataset ? 'visible' : 'hidden'}>
+              <GridHost item={item} table={book.info(item.table)} shared={shared} />
+            </Activity>
+          ))
+        : null}
+      {!isTable && !error && stepData ? (
+        <div className="capa-reference-steps" data-key="reference_view">
+          {stepsEmpty ? (
+            <p className="capa-caption capa-caption-help" title={stepsEmpty.help}>
+              {stepsEmpty.items[0]}
+              <Icon name="help" className="capa-help-icon" />
+            </p>
+          ) : (
+            <div className="capa-action-row">
+              <button type="button" className="capa-button capa-button-primary" data-key="open_capacity_step_dialog" onClick={() => setStepOpen(true)}>
+                <Icon name="edit_road" />
+                {stepData.texts.open}
+              </button>
+            </div>
+          )}
+          {steps ? <DataTable screen={SCREEN} name="capacity_step_summary" table={steps} label={stepData.texts.title ?? ''} /> : null}
+        </div>
+      ) : null}
+      {isTable && table ? <TableConditions table={table} /> : null}
+      {pasteOpen && table ? (
+        <PasteDialog
+          table={table}
+          source={source}
+          pendingCells={counts?.cells ?? 0}
+          onClose={() => setPasteOpen(false)}
+          onDone={(notes) => {
+            setPasteOpen(false)
+            book.drop(table.name)
+            ingest(notes)
+            changed()
+          }}
+        />
+      ) : null}
+      {stepOpen && !isTable && stepData ? (
+        <StepDialog
+          texts={stepData.texts}
+          routes={routes}
+          source={source}
+          dropped={['RQ_UPEH', 'RQ_LOT_RATIO', 'RQ_WF_RATIO']
+            .map((name) => ({ name, cells: book.counts(name)?.cells ?? 0, label: kinds.find(([id]) => id === name)?.[1] ?? name }))
+            .filter((item) => item.cells > 0)}
+          onClose={() => setStepOpen(false)}
+          onDone={(reply) => {
+            setStepOpen(false)
+            for (const name of reply.dropped ?? []) book.drop(name)
+            for (const name of ['RQ_UPEH', 'RQ_LOT_RATIO', 'RQ_WF_RATIO']) book.drop(name)
+            ingest(reply.notes)
+            changed()
+          }}
+        />
+      ) : null}
+      {processOpen && isTable && table?.process ? (
+        <ProcessDialog
+          options={table.process}
+          selected={process}
+          onClose={() => setProcessOpen(false)}
+          onApply={(values) => {
+            sharedProcess.getState().set(values, TITLE)
+            setProcessOpen(false)
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function TableArea(props: {
+  table: TableInfo
+  grid: LoadedGrid | undefined
+  loadError: string | undefined
+  counts: { cells: number; errors: number } | null
+  notice: Notice
+  process: readonly string[]
+  ratioEmpty: { items: string[]; help: string } | undefined
+  onApply: () => void
+  onDiscard: () => void
+  onPaste: () => void
+}) {
+  const { table, grid, counts, notice } = props
+  const texts = table.texts
+  const pendingCells = counts?.cells ?? 0
+  const outside = grid && pendingCells ? outsideCount(grid, props.process) : 0
+  return (
+    <div className="capa-reference-actions" data-key="reference_actions">
+      {props.ratioEmpty ? (
+        <p className="capa-caption capa-caption-help" title={props.ratioEmpty.help}>
+          {props.ratioEmpty.items[0]}
+          <Icon name="help" className="capa-help-icon" />
+        </p>
+      ) : null}
+      <div className="capa-action-row" data-key="reference_action_row">
+        <button
+          type="button"
+          className="capa-button capa-button-primary"
+          data-key={`${table.editorKey}_apply`}
+          title={texts.applyHelp}
+          onClick={props.onApply}
+          disabled={!grid}
+        >
+          <Icon name="check" />
+          {texts.apply}
+        </button>
+        <button type="button" className="capa-button" data-key={`${table.editorKey}_open_paste`} onClick={props.onPaste}>
+          <Icon name="content_paste" />
+          {texts.paste}
+        </button>
+        {pendingCells ? (
+          <button type="button" className="capa-button" data-key={`${table.editorKey}_discard`} title={texts.discardHelp} onClick={props.onDiscard}>
+            <Icon name="undo" />
+            {texts.discard}
+          </button>
+        ) : null}
+        {pendingCells && counts?.errors ? <span className="capa-error-count">{fill(texts.errors, { n: counts.errors })}</span> : null}
+      </div>
+      {outside ? (
+        <p className="capa-caption capa-caption-help" title={fill(texts.outsideHelp, { n: outside })}>
+          <Icon name="filter_alt_off" />
+          {fill(texts.outside, { n: outside })}
+          <Icon name="help" className="capa-help-icon" />
+        </p>
+      ) : null}
+      {table.cap.over ? (
+        <p className="capa-caption capa-caption-help" title={texts.capHelp}>
+          <Icon name="filter_alt" />
+          {fill(texts.capHead, { shown: Math.min(table.rows, table.cap.rows), rows: table.rows, cells: table.cells })}
+          <Icon name="help" className="capa-help-icon" />
+        </p>
+      ) : null}
+      {notice ? (
+        <div className="capa-notice" data-kind={notice.kind} role="alert">
+          <Icon name={notice.kind === 'error' ? 'error' : 'warning'} />
+          <span>{notice.text}</span>
+        </div>
+      ) : null}
+      {props.loadError ? (
+        <div className="capa-notice" data-kind="error" role="alert">
+          <Icon name="error" />
+          <span>{props.loadError}</span>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function GridHost(props: { item: LoadedGrid; table: TableInfo | null; shared: readonly string[] }) {
+  const { item, table } = props
+  const process = useMemo(
+    () => appliedProcesses(props.shared, (table?.process ?? []).map((option) => String(option.value))),
+    [props.shared, table],
+  )
+  const [card, setCard] = useState<Record<string, string[]>>(() => cardValues(item.table, table))
+  // 「표 조건」 카드 고른 값은 화면 값 칸(표마다)이라 카드에서 바꾸면 여기로 온다.
+  useEffect(() => {
+    const read = () => setCard(cardValues(item.table, table))
+    window.addEventListener('capa-reference-card', read)
+    return () => window.removeEventListener('capa-reference-card', read)
+  }, [item.table, table])
+  const visible = useMemo(
+    () => (table ? capped(table, visibleRowsOf(item, table, process, card)) : null),
+    [item, table, process, card],
+  )
+  const filtered = visible !== null && visible.length !== item.store.rows
+  const scope = table?.scope ? `${table.scope}${filtered && visible ? fill(table.texts.scopeFiltered, { n: visible.length }) : ''}` : null
+  return (
+    <div className="capa-reference-grid" data-key="reference_grid_box">
+      <EditGrid store={item.store} sender={item.sender} label={table?.title ?? item.store.shell.title} height={520} visibleRows={visible} scope={scope} />
+    </div>
+  )
+}
+
+/** 큰 표 상한 — 칸이 아주 많으면 거른 줄만, 거름이 없으면 앞 줄만 싣는다(지금 _capped_rows). */
+function capped(table: TableInfo, visible: Int32Array | null): Int32Array | null {
+  if (!table.cap.over) return visible
+  const months = table.months.length || 1
+  if (visible && visible.length * months <= table.cap.cells) return visible
+  const base = visible ?? Int32Array.from({ length: table.rows }, (_value, index) => index)
+  return base.slice(0, table.cap.rows)
+}
+
+function cardKey(table: string, column: string): string {
+  return `filter.${table}.${column}`
+}
+
+function cardValues(name: string, table: TableInfo | null): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  for (const column of table?.dims ?? []) out[column] = readScreenValue<string[]>(SCREEN, cardKey(name, column), [])
+  return out
+}
+
+function TableConditions(props: { table: TableInfo }) {
+  const { table } = props
+  const [, bump] = useState(0)
+  if (!table.cardColumns.length) return null
+  const set = (column: string, values: string[]) => {
+    writeScreenValue(SCREEN, cardKey(table.name, column), values)
+    bump((value) => value + 1)
+    window.dispatchEvent(new Event('capa-reference-card'))
+  }
+  return (
+    <SidebarCard screen={SCREEN} name={SCREEN} label={table.texts.card ?? ''} icon={table.texts.cardIcon ?? 'filter_alt'}>
+      <button
+        type="button"
+        className="capa-button capa-button-wide"
+        data-key={`${table.editorKey}_filter_reset`}
+        onClick={() => {
+          for (const item of table.cardColumns) set(item.column, [])
+        }}
+      >
+        <Icon name="filter_alt_off" />
+        {table.texts.cardReset}
+      </button>
+      {table.cardColumns.map((item) => (
+        <MultiPick
+          key={item.column}
+          label={item.label}
+          options={item.options}
+          placeholder={table.texts.cardAll ?? ''}
+          selected={readScreenValue<string[]>(SCREEN, cardKey(table.name, item.column), [])}
+          onChange={(values) => set(item.column, values)}
+          dataKey={`${table.editorKey}_filter__${item.column}`}
+        />
+      ))}
+    </SidebarCard>
+  )
+}

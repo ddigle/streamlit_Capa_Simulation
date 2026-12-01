@@ -51,6 +51,13 @@ export interface EditGridProps {
   overscan?: number
   /** 글 표(서버가 준다 — 없으면 껍데기의 글 표). 문장은 서버가 짓고 이 부품은 `{n}` 만 채운다(결정 4). */
   texts?: GridTexts
+  /**
+   * 거른 보기 — 보일 원본 줄(양식 차례). 없으면 모든 줄. 거름은 보기만 좁히고(초안은 업무 키라 그대로) 좁힌 표에는 여러 줄을 붙이지
+   * 않는다(지금 그리드 selNarrowed · 글 pasteFiltered — 덩어리 줄이 보이는 줄에 차례로 들어가 다른 줄 값이 바뀐다).
+   */
+  visibleRows?: Int32Array | null
+  /** 상태 줄 맨 앞 편집 범위 글(지금 그리드 feed `scope` — 서버가 짓는다). */
+  scope?: string | null
 }
 
 // 줄 높이 — 범용 편집 그리드 30px(tokens MONTH_GRID_ROW_HEIGHT_PX). 머리 줄도 같은 높이.
@@ -204,9 +211,17 @@ export function EditGrid(props: EditGridProps) {
   const { lefts, total } = useMemo(() => columnLefts(widths), [widths])
   const frozen = useMemo(() => frozenCount(widths, store.keyCount, view.width, FROZEN_SHARE), [widths, store.keyCount, view.width])
   const frozenWidth = frozen > 0 ? (lefts[frozen - 1] ?? 0) + (widths[frozen - 1] ?? 0) : 0
-  const rows = store.rows
+  const visibleRows = props.visibleRows ?? null
+  const narrowed = visibleRows !== null
+  const rows = visibleRows ? visibleRows.length : store.rows
   const cols = store.colCount
-  const identity = useMemo(() => identityOrder(rows), [rows])
+  const identity = useMemo(() => visibleRows ?? identityOrder(store.rows), [visibleRows, store.rows])
+  // 거름이 바뀌면 정렬을 풀고(보기 줄이 바뀐다) 고른 칸이 보기 밖이면 맨 위로 — 지금 그리드도 거름을 바꾸면 보기를 다시 짓는다.
+  const [shownRows, setShownRows] = useState(visibleRows)
+  if (shownRows !== visibleRows) {
+    setShownRows(visibleRows)
+    setViewState({ sort: null, order: null })
+  }
   const order = viewState.order && viewState.order.length === rows ? viewState.order : identity
   const sort = viewState.order && viewState.order.length === rows ? viewState.sort : null
   // 보기 줄 → 원본 줄.
@@ -218,6 +233,15 @@ export function EditGrid(props: EditGridProps) {
     selRef.current = next
     setSel(next)
   }, [])
+
+  // 거른 보기가 줄어 고른 칸이 보기 밖으로 나가면 첫 줄로 옮긴다.
+  useLayoutEffect(() => {
+    const held = selRef.current
+    if (rows > 0 && (held.anchor.r >= rows || held.focus.r >= rows)) {
+      const at = { r: 0, c: held.anchor.c }
+      setSelection({ anchor: at, focus: at })
+    }
+  }, [rows, setSelection])
 
   const setEdit = useCallback((next: Editing | null) => {
     editingRef.current = next
@@ -419,7 +443,12 @@ export function EditGrid(props: EditGridProps) {
     (text: string) => {
       if (readOnly || !sender) return
       const area = rectNorm(selRef.current.anchor, selRef.current.focus)
-      const plan = planPaste(area, parseClipboard(text), rows, cols, store.keyCount)
+      const matrix = parseClipboard(text)
+      if (matrix.length > 1 && narrowed) {
+        setNote(say('pasteFiltered'))
+        return
+      }
+      const plan = planPaste(area, matrix, rows, cols, store.keyCount)
       if (!plan.cells) {
         setNote(say(plan.skipped ? 'locked' : 'clipped', plan.clipped))
         return
@@ -450,7 +479,7 @@ export function EditGrid(props: EditGridProps) {
       if (plan.clipped) parts.push(say('clipped', plan.clipped))
       setNote(parts.filter(Boolean).join(' · '))
     },
-    [readOnly, sender, rows, cols, store, preview, setSelection, say, src],
+    [readOnly, sender, rows, cols, store, preview, setSelection, say, src, narrowed],
   )
 
   const clearSelection = useCallback(() => {
@@ -519,6 +548,10 @@ export function EditGrid(props: EditGridProps) {
           return formatValue(store.value(row, vc), store.fmtOf(vc))
         }
         nextOrder = viewOrder(store.rows, [], null, next, keyOf, numeric)
+        if (visibleRows) {
+          const shown = new Set(visibleRows)
+          nextOrder = nextOrder.filter((row) => shown.has(row))
+        }
       }
       const rank = viewRank(nextOrder ?? identity, store.rows)
       const at = { r: Math.max(rank[anchorRow] ?? 0, 0), c: selRef.current.anchor.c }
@@ -527,7 +560,7 @@ export function EditGrid(props: EditGridProps) {
       ensureVisible(at)
       setNote(say(next ? (next.dir === 'asc' ? 'sortedAsc' : 'sortedDesc') : 'sortCleared'))
     },
-    [sort, src, store, identity, setSelection, ensureVisible, say],
+    [sort, src, store, identity, setSelection, ensureVisible, say, visibleRows],
   )
 
   const onKeyDown = useCallback(
@@ -947,6 +980,7 @@ export function EditGrid(props: EditGridProps) {
         </div>
       </div>
       <div className="cg-status" aria-live="polite">
+        {props.scope ? <span className="cg-status-scope">{props.scope}</span> : null}
         <span className="cg-status-summary">{summary}</span>
         <span className="cg-status-note">{activeBad ? `${activeBad.text} — ${errorText(activeBad.code, anchor.c - store.keyCount)}` : note}</span>
         <span className="cg-status-counts">{countsText}</span>

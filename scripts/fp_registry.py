@@ -46,10 +46,13 @@ APPTEST_SOURCES: Final = frozenset(
         "heading",
         "dialog",
         "dialog_table",
+        "component",
     }
     # 공정 Capa 상세(구획 머리 `#` 가 없음) — 본문 마크다운 · 지표 · 펼침 안 html · 위젯 이름표.
     | {"markdown", "metrics", "html", "keys"}
 )
+# 컴포넌트 자료에서 뜨는 몫 — 그리드 껍데기 본문(`body`) · feed 의 편집 범위 글(`scope`).
+COMPONENT_PARTS: Final = frozenset({"body", "scope"})
 SECTION_PARTS: Final = frozenset({"heading", "metrics", "table", "empty"})
 ALERT_SCOPES: Final = frozenset({"page", "shell"})
 STATES: Final = frozenset({"first"})
@@ -222,4 +225,13 @@ def _apptest_problems(block: BlockSpec) -> list[str]:
         return ["팝업 덩이에 session(열림 칸)이 없다"]
     if source == "card" and not block.apptest.get("label"):
         return ["card 는 label(카드 이름)이 있어야 한다"]
+    session = block.apptest.get("session")
+    if session is not None and not (
+        isinstance(session, Mapping) and all(isinstance(key, str) for key in session)
+    ):
+        return ["session 은 세션 칸 이름 → 값 객체여야 한다(그 값으로 화면을 다시 그려 뜬다)"]
+    if source == "component" and (
+        not block.apptest.get("name") or block.apptest.get("part") not in COMPONENT_PARTS
+    ):
+        return [f"component 는 name(기록 이름)과 part({sorted(COMPONENT_PARTS)})가 있어야 한다"]
     return []
