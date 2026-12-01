@@ -686,6 +686,11 @@
    "action": "조치 필요",
    "error": "오류"
   },
+  "tab_limit": {
+   "code": "TAB-01",
+   "level": "action",
+   "short_limit": 60
+  },
   "missing": {
    "code": "FL-02",
    "level": "info",

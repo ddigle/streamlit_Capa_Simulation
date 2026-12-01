@@ -190,6 +190,13 @@ def build() -> dict[str, Any]:
             "levels": dict(alerts.LEVEL_LABELS),
             # 없는 화면 주소로 들어와 HOME 을 연 때의 사건 알림(`missing_page` — `{path}` 는 화면이
             # 채움).
+            # 탭 상한 사건 알림(지금 탭 줄 `flash('limit')` — 코드 · 단계는 등록부, 짧은 글 길이는
+            # `alerts.SHORT_LIMIT`, 화면 칸은 지금 탭).
+            "tab_limit": {
+                "code": page_tabs.ALERT_CODES["limit"],
+                "level": alerts.spec(page_tabs.ALERT_CODES["limit"]).level,
+                "short_limit": alerts.SHORT_LIMIT,
+            },
             "missing": {
                 "code": missing_page.MISSING_CODE,
                 "level": alerts.spec(missing_page.MISSING_CODE).level,

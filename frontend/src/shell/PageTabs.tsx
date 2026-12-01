@@ -1,6 +1,7 @@
 // 화면 탭 줄 — 머리 띠 아래. 탭마다 화면 아이콘 · 이름 · 고정 단추 · 닫기(고정 탭은 없음). 고정하지 않은
 // 탭은 끌거나 Ctrl+Shift+←/→ 로 차례를 바꾼다. 탭을 옮길 때는 묻지 않는다(살려 두어 잃을 것이 없다 —
-// UI-STA-02). 상한(10)에 걸린 화면은 열지 않고 줄 끝에 한 줄을 띄운다. 글은 지금 탭 줄 글 표(page_tabs.TEXT).
+// UI-STA-02). 상한(10)에 걸린 화면은 열지 않고 알림 칸에 TAB-01 을 낸다(바깥 틀 — 지금 탭 줄 flash('limit')).
+// 글은 지금 탭 줄 글 표(page_tabs.TEXT).
 import { useState } from 'react'
 import { Icon } from '../ui/Icon.tsx'
 
@@ -12,11 +13,16 @@ export function fill(template: string, values: Record<string, string | number>):
   return template.replace(/\{(\w+)\}/g, (_whole, name: string) => String(values[name] ?? ''))
 }
 
+/** 알림창 짧은 글 — 빈칸을 하나로 접고 길면 끝을 말줄임(지금 탭 줄 shortText · alerts.SHORT_LIMIT). */
+export function shortText(value: string, limit: number): string {
+  const flat = value.split(/\s+/).filter(Boolean).join(' ')
+  return flat.length <= limit ? flat : `${flat.slice(0, limit - 1).trimEnd()}…`
+}
+
 export function PageTabs(props: {
   tabs: readonly TabView[]
   active: string
   texts: TabTexts
-  limit: { label: string; max: number } | null
   onGo: (key: string) => void
   onClose: (key: string) => void
   onPin: (key: string) => void
@@ -98,11 +104,6 @@ export function PageTabs(props: {
           </div>
         ))}
       </div>
-      {props.limit ? (
-        <output className="capa-tab-limit">
-          {fill(props.texts.limit, { label: props.limit.label, max: props.limit.max })}
-        </output>
-      ) : null}
       <div className="capa-sr-only" aria-live="polite">
         {announce}
       </div>

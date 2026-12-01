@@ -16,7 +16,7 @@ import { AlarmPanel, AlertToasts } from './AlertCenter.tsx'
 import { GuideDialog } from './GuideDialog.tsx'
 import { HeaderBand } from './HeaderBand.tsx'
 import { LoginGate } from './LoginGate.tsx'
-import { fill, PageTabs } from './PageTabs.tsx'
+import { fill, PageTabs, shortText } from './PageTabs.tsx'
 import { Placeholder } from './Placeholder.tsx'
 import { ScreenHost } from './ScreenHost.tsx'
 import { Sidebar } from './Sidebar.tsx'
@@ -26,7 +26,6 @@ import { CardSlotContext, useCardSlot } from './slots.tsx'
 const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
   static_capa: lazy(() => import('../screens/static_capa/index.tsx')),
 }
-const LIMIT_MS = 6000
 const NARROW = '(max-width: 767.98px)'
 
 function tabOf(route: Route): TabKey {
@@ -89,11 +88,21 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     alertsStore.getState().ingest(notes, { title: '', href: '' })
   }, [status.data])
 
+  // 탭 상한 — 열지 못한 화면을 알림 칸에 사건 알림 TAB-01(조치 필요)로 낸다. 화면 칸은 지금 탭(지금 탭 줄
+  // flash('limit') — 알림창이 뜨고 Alarm 에 줄이 남는다, 2026-11-03 보드 D3).
   useEffect(() => {
     if (!refused) return
-    const timer = window.setTimeout(() => store.getState().clearRefused(), LIMIT_MS)
-    return () => window.clearTimeout(timer)
-  }, [refused, store])
+    const spec = manifest.texts.tab_limit
+    const label = manifest.screens.find((screen) => screen.id === refused)?.tab_label ?? refused
+    const full = fill(manifest.texts.tabs.limit, { label, max: manifest.max_tabs })
+    const current = store.getState().active
+    const here = manifest.screens.find((screen) => screen.id === current)
+    alertsStore.getState().ingest(
+      [{ code: spec.code, kind: 'event', level: spec.level, short: shortText(full, spec.short_limit), full }],
+      { title: here?.tab_label ?? current, href: here ? here.href : current },
+    )
+    store.getState().clearRefused()
+  }, [refused, store, manifest])
 
   useEffect(() => {
     const { pathname, search, hash } = window.location
@@ -197,7 +206,6 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             tabs={views}
             active={active}
             texts={manifest.texts.tabs}
-            limit={refused ? { label: byId.get(refused)?.tab_label ?? refused, max: manifest.max_tabs } : null}
             onGo={go}
             onClose={close}
             onPin={(key) => store.getState().togglePin(key)}

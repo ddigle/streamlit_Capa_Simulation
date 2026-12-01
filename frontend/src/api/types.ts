@@ -100,6 +100,7 @@ export type Manifest = {
     alarm: Record<string, string>
     levels: Record<string, string>
     missing: { code: string; level: AlertNote['level']; short: string; full: string }
+    tab_limit: { code: string; level: AlertNote['level']; short_limit: number }
   }
   hide_unfinished: boolean
   admin_locked: boolean
