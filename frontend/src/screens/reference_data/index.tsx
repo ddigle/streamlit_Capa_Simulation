@@ -321,7 +321,8 @@ export default function ReferenceData() {
           selected={process}
           onClose={() => setProcessOpen(false)}
           onApply={(values) => {
-            sharedProcess.getState().set(values, TITLE)
+            // 지금 shared_process.apply_from_screen 규칙 — 이 화면에 없는 공용 값은 남기고, 이 화면 공정을 모두 켜면 이 화면 몫은 전체.
+            sharedProcess.getState().applyFromScreen(values, (table.process ?? []).map((option) => String(option.value)), TITLE)
             setProcessOpen(false)
           }}
         />
