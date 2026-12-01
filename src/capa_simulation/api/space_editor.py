@@ -31,6 +31,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib
 import re
 import threading
 from collections.abc import Callable, Mapping
@@ -56,6 +57,59 @@ _FLOOR_WORD: Final = re.compile(r"^C\d-\d+F$")
 _DAY: Final = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # 부품 대역 바꿔치기 잠금 — 진입 함수 넷이 모두 같은 모듈 전역 `_EDITOR` 를 부른다.
 _CAPTURE_LOCK: Final = threading.Lock()
+# 처리기 안에서 들이는 무거운 모듈. 갓 띄운 프로세스의 첫 요청들(화면은 등록 글 · 도면 data 를
+# 한꺼번에 묻는다)이 여러 일꾼 스레드에서 같은 모듈을 처음 동시에 들이면, 스레드 사이 순환 import
+# 에서 반쯤 들인 모듈(pandas · streamlit)을 받아 넘어진다(AttributeError — 재확인에서 재현).
+# 처리기는 먼저 `_warm_imports` 로 한 번은 잠금 하나 안에서 모두 들인다. 시험이 이 목록이 함수 안
+# import 를 다 덮는지 본다.
+_LAZY_MODULES: Final = (
+    "pandas",
+    "capa_simulation.settings",
+    "capa_simulation.api.app",
+    "capa_simulation.auth.grades",
+    "capa_simulation.equipment_scenario_activation",
+    "capa_simulation.page_bootstrap",
+    "capa_simulation.persistence.equipment_cache",
+    "capa_simulation.components.app_header",
+    "capa_simulation.components.date_panel",
+    "capa_simulation.components.equipment_data_workspace",
+    "capa_simulation.components.grid_shared",
+    "capa_simulation.components.space_floor_layout",
+    "capa_simulation.components.space_layout",
+    "capa_simulation.components.space_layout_editor",
+    "capa_simulation.services.equipment_contract",
+    "capa_simulation.services.equipment_units",
+    "capa_simulation.services.equipment_validation",
+    "capa_simulation.services.fab_layout",
+    "capa_simulation.services.floor_layout_mark",
+    "capa_simulation.services.floor_layout_profile",
+    "capa_simulation.services.floor_layout_stack",
+    "capa_simulation.services.floor_state",
+    "capa_simulation.services.korean_particle",
+    "capa_simulation.services.schedule_confirmation",
+    "capa_simulation.services.simulation_cache",
+    "capa_simulation.services.space_color_basis",
+    "capa_simulation.services.space_layout_edit",
+    "capa_simulation.services.space_sheet_edit",
+    "capa_simulation.services.space_unit_sheet",
+    "capa_simulation.services.space_unit_state",
+)
+_IMPORT_LOCK: Final = threading.Lock()
+_warmed = threading.Event()
+
+
+def _warm_imports() -> None:
+    """처리기 안 무거운 모듈을 한 번은 잠금 안에서 모두 들인다(그 뒤에는 바로 돌아간다)."""
+    if _warmed.is_set():
+        return
+    with _IMPORT_LOCK:
+        if _warmed.is_set():
+            return
+        for name in _LAZY_MODULES:
+            importlib.import_module(name)
+        _warmed.set()
+
+
 # 지금 화면의 부품 열쇠(`app_pages/space_status.py` — FAB 뷰어 · FAB 편집기 · 층 뷰어 · 층 편집기).
 FAB_VIEWER_KEY: Final = "space_fab_viewer"
 FAB_EDITOR_KEY: Final = "space_fab_editor"
@@ -1123,6 +1177,7 @@ def _meta(context: SpaceContext, *, scope: str, editing: bool) -> dict[str, Any]
 
 
 def _answer(handler: Callable[[Request], dict[str, Any]], request: Request) -> JSONResponse:
+    _warm_imports()
     from capa_simulation.api.app import envelope, refusal
 
     try:
@@ -1152,6 +1207,7 @@ MODULE_CACHE_CONTROL: Final = "public, max-age=31536000, immutable"
 
 def module_route(request: Request) -> Response:
     """등록 js(모듈 글) — 같은 출처 `text/javascript`. 지금 지문이 아니면 404(옛 주소)."""
+    _warm_imports()
     from starlette.responses import Response
 
     from capa_simulation.api.app import refusal
@@ -1229,6 +1285,17 @@ async def _payload(request: Request) -> Mapping[str, Any]:
     return body
 
 
+def _checked_floor_apply(request: Request, payload: Mapping[str, Any]) -> dict[str, Any]:
+    _warm_imports()
+    key = parse_floor(str(request.path_params["floor"]))
+    return check_floor_apply(_context_from(request), key, payload)
+
+
+def _checked_fab_apply(request: Request, payload: Mapping[str, Any]) -> dict[str, Any]:
+    _warm_imports()
+    return check_fab_apply(_context_from(request), payload)
+
+
 async def floor_apply_route(request: Request) -> JSONResponse:
     """층 적용 — 지금 검증만 돌려 편집본 꼴을 낸다(쓰지 않음)."""
     from starlette.concurrency import run_in_threadpool
@@ -1237,10 +1304,7 @@ async def floor_apply_route(request: Request) -> JSONResponse:
 
     try:
         payload = await _payload(request)
-        key = parse_floor(str(request.path_params["floor"]))
-        answer = await run_in_threadpool(
-            lambda: check_floor_apply(_context_from(request), key, payload)
-        )
+        answer = await run_in_threadpool(_checked_floor_apply, request, payload)
     except SpaceRequestError as error:
         return refusal(error.status, error.code, error.message)
     return envelope(answer)
@@ -1254,7 +1318,7 @@ async def fab_apply_route(request: Request) -> JSONResponse:
 
     try:
         payload = await _payload(request)
-        answer = await run_in_threadpool(lambda: check_fab_apply(_context_from(request), payload))
+        answer = await run_in_threadpool(_checked_fab_apply, request, payload)
     except SpaceRequestError as error:
         return refusal(error.status, error.code, error.message)
     return envelope(answer)

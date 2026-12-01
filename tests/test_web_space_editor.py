@@ -609,3 +609,129 @@ def test_editor_module_is_a_same_origin_script_file(fleet: Path) -> None:
     assert module.body.decode("utf-8") == registered["js"]
     stale = http(app, "GET", "/api/v1/space/editor/module/0000000000000000.js")
     assert stale.status == 404 and stale.header("cache-control") == "no-store"
+
+
+def _lazy_imports_in(source: str) -> set[str]:
+    """함수 안에서 들이는 모듈(꾸러미 말고 모듈) 가운데 capa_simulation · pandas(무거운 쪽)."""
+    import ast
+    import importlib.util
+
+    found: set[str] = set()
+    for function in ast.walk(ast.parse(source)):
+        if not isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        for node in ast.walk(function):
+            if isinstance(node, ast.ImportFrom) and node.module:
+                names = [node.module, *(f"{node.module}.{alias.name}" for alias in node.names)]
+            elif isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            else:
+                continue
+            for name in names:
+                if name != "pandas" and not name.startswith("capa_simulation."):
+                    continue
+                try:
+                    spec = importlib.util.find_spec(name)
+                except ModuleNotFoundError:
+                    spec = None
+                # 꾸러미(`from capa_simulation.components import x`)는 아래 모듈과 함께 든다.
+                if spec is not None and spec.submodule_search_locations is None:
+                    found.add(name)
+    return found
+
+
+def test_lazy_imports_are_warmed_once_before_any_handler(
+    fleet: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """처리기 안에서 들이는 무거운 모듈은 모두 `_warm_imports` 목록에 있고, 창구 경로마다 처리기가
+    먼저 그것을 부른다 — 갓 띄운 프로세스의 동시 첫 요청이 반쯤 들인 모듈로 넘어지지 않게."""
+    source = Path(space_editor.__file__).read_text(encoding="utf-8")
+    missing = _lazy_imports_in(source) - set(space_editor._LAZY_MODULES)
+    assert not missing, sorted(missing)
+    calls: list[str] = []
+    real = space_editor._warm_imports
+
+    def counted() -> None:
+        calls.append("warm")
+        real()
+
+    monkeypatch.setattr(space_editor, "_warm_imports", counted)
+    app = _api(fleet)
+    floor = _floors_with_units(fleet)[0]
+    digest = space_editor.editor_assets()["digest"]
+    for method, path in (
+        ("GET", "/space/editor/assets"),
+        ("GET", f"/space/editor/module/{digest}.js"),
+        ("GET", "/space/fab/view"),
+        ("GET", f"/space/floors/{floor}/view"),
+        ("GET", "/space/fab/editor"),
+        ("GET", f"/space/floors/{floor}/editor"),
+        ("POST", "/space/fab/apply"),
+        ("POST", f"/space/floors/{floor}/apply"),
+    ):
+        calls.clear()
+        http(app, method, f"/api/v1{path}", body=b'{"epoch": "old"}' if method == "POST" else b"")
+        assert calls, path
+
+
+COLD_START = """
+import json, sys, threading
+from pathlib import Path
+from asgi_driver import http
+from starlette.applications import Starlette
+from starlette.routing import Mount
+from capa_simulation import settings
+from capa_simulation.api import space_editor
+from capa_simulation.api.app import ApiHeaders
+
+settings.EQUIPMENT_DUCKDB_PATH = Path(sys.argv[1])
+settings.DUCKDB_PATH = Path(sys.argv[2])
+app = ApiHeaders(Starlette(routes=[Mount("/api/v1", routes=space_editor.routes())]))
+paths = ["/space/editor/assets", f"/space/floors/{sys.argv[3]}/view", "/space/fab/view"]
+out = {}
+
+def hit(path):
+    try:
+        out[path] = http(app, "GET", "/api/v1" + path).status
+    except Exception as error:
+        out[path] = type(error).__name__ + ": " + str(error)[:200]
+
+threads = [threading.Thread(target=hit, args=(path,)) for path in paths]
+for thread in threads:
+    thread.start()
+for thread in threads:
+    thread.join()
+print(json.dumps(out, ensure_ascii=False))
+"""
+
+
+def test_concurrent_first_requests_in_a_fresh_process(fleet: Path) -> None:
+    """갓 띄운 프로세스에 등록 글 · 층 보기 · FAB 보기를 한꺼번에 보내도 모두 200 이다(화면이 처음
+    여는 꼴 — 잠금 없이는 반쯤 들인 pandas · streamlit 으로 넘어지는 것을 재확인에서 봤다)."""
+    import os
+    import subprocess
+    import sys
+
+    floor = _floors_with_units(fleet)[0]
+    env = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join(
+            [
+                str(PROJECT_ROOT / "src"),
+                str(PROJECT_ROOT / "tests"),
+                os.environ.get("PYTHONPATH", ""),
+            ]
+        ),
+        "CAPA_SSO": "off",
+    }
+    done = subprocess.run(
+        [sys.executable, "-c", COLD_START, str(fleet), str(settings.DUCKDB_PATH), floor],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=600,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    answers = json.loads(done.stdout.strip().splitlines()[-1])
+    assert set(answers.values()) == {200}, answers
