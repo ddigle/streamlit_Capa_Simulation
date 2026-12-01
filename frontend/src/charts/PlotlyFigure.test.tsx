@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PlotlyFigure, type ChartPress } from './PlotlyFigure.tsx'
+import { CHART_TEXT, PlotlyFigure, type ChartPress } from './PlotlyFigure.tsx'
 import type { FigurePayload, PlotlyEngine } from './types.ts'
 
 type Observed = { callback: ResizeObserverCallback; target: Element | null }
@@ -144,6 +144,43 @@ describe('그림 감싸개', () => {
     )
     await resize(800)
     expect(screen.getByRole('alert').textContent).toContain('그림 엔진')
+  })
+
+  it('그린 뒤 그림이 없어지면(빈 덩이) 앞 그림을 걷고 기다림으로 돌아가며, 다시 오면 새로 그린다', async () => {
+    const { engine } = fakeEngine()
+    const load = async () => engine
+    const view = render(<PlotlyFigure figure={figure('light')} label="그림" loadEngine={load} />)
+    await resize(800)
+    view.rerender(<PlotlyFigure figure={null} label="그림" loadEngine={load} />)
+    await resize(800)
+    expect(engine.purge).toHaveBeenCalledTimes(1)
+    expect(view.container.querySelector('.capa-chart')?.getAttribute('data-state')).toBe('waiting')
+    view.rerender(<PlotlyFigure figure={figure('dark')} label="그림" loadEngine={load} />)
+    await resize(800)
+    expect(engine.react).toHaveBeenCalledTimes(2)
+    expect(view.container.querySelector('.capa-chart')?.getAttribute('data-state')).toBe('drawn')
+  })
+
+  it('엔진이 그림을 거절하면 오류 칸을 내고, 다음 그림이 그려지면 걷는다', async () => {
+    const { engine } = fakeEngine()
+    const draw = engine.react.getMockImplementation()!
+    engine.react.mockImplementationOnce(async () => {
+      throw new Error('bad figure')
+    })
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const load = async () => engine
+    const view = render(<PlotlyFigure figure={figure('light')} label="그림" loadEngine={load} />)
+    await resize(800)
+    await resize(800)
+    expect(engine.react).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('alert').textContent).toBe(CHART_TEXT.drawFailed)
+    expect(view.container.querySelector('.capa-chart')?.getAttribute('data-state')).toBe('error')
+    engine.react.mockImplementation(draw)
+    view.rerender(<PlotlyFigure figure={figure('dark')} label="그림" loadEngine={load} />)
+    await resize(800)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(view.container.querySelector('.capa-chart')?.getAttribute('data-state')).toBe('drawn')
+    errors.mockRestore()
   })
 
   it('누름을 넘기고 HOME 칸이면 이동 정보를 같이 읽는다', async () => {

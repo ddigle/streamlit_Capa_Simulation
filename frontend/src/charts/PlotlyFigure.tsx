@@ -16,6 +16,7 @@ import type { ChartPoint, FigurePayload, PlotlyEngine, PlotlyRoot } from './type
 export const CHART_TEXT = {
   unknownTraces: (kinds: readonly string[]) => `그림을 그릴 수 없습니다 — 그림 묶음에 없는 종류: ${kinds.join(', ')}`,
   engineFailed: '그림 엔진을 받지 못했습니다. 새로고침 뒤 다시 엽니다.',
+  drawFailed: '그림을 그리지 못했습니다. 새로고침 뒤 다시 엽니다.',
 } as const
 
 export type ChartPress = { points: ChartPoint[]; link: HomeCellLink | null }
@@ -46,6 +47,8 @@ type Run = {
   figure: FigurePayload | null
   engine: PlotlyEngine | null
   drawn: FigurePayload | null
+  /** 엔진이 거절한 그림 — 같은 그림은 다시 그리지 않는다(오류 칸이 깜빡이지 않게). 새 그림이 오면 다시 해 본다. */
+  failed: FigurePayload | null
   drawnWidth: number
   hiddenSinceDraw: boolean
   listening: boolean
@@ -58,6 +61,7 @@ function newRun(): Run {
     figure: null,
     engine: null,
     drawn: null,
+    failed: null,
     drawnWidth: 0,
     hiddenSinceDraw: false,
     listening: false,
@@ -133,12 +137,24 @@ export function PlotlyFigure(props: PlotlyFigureProps) {
 
     async function step(): Promise<void> {
       const wanted = current.figure
-      if (!session.alive || !wanted || !root) return
+      if (!session.alive || !root) return
+      if (!wanted) {
+        // 그릴 것이 없어졌다(빈 덩이) — 앞 그림을 남기지 않는다. purge 는 귀 기울이기까지 걷는다.
+        if (current.drawn && current.engine) current.engine.purge(root)
+        current.drawn = null
+        current.drawnWidth = 0
+        current.hiddenSinceDraw = false
+        current.listening = false
+        setProblem(null)
+        setState('waiting')
+        return
+      }
       if (current.width <= 0) {
         if (current.drawn) current.hiddenSinceDraw = true
         else setState('waiting')
         return
       }
+      if (current.failed === wanted) return
       const unknown = unknownTraces(wanted)
       if (unknown.length > 0) {
         setProblem(CHART_TEXT.unknownTraces(unknown))
@@ -165,7 +181,17 @@ export function PlotlyFigure(props: PlotlyFigureProps) {
       if (current.drawn !== wanted) {
         const prepared = prepareFigure(wanted, current.width)
         if (!prepared.ok) return
-        await engine.react(root, prepared.data, prepared.layout, prepared.config)
+        try {
+          await engine.react(root, prepared.data, prepared.layout, prepared.config)
+        } catch (error) {
+          console.error(error)
+          current.failed = wanted
+          if (session.alive) {
+            setProblem(CHART_TEXT.drawFailed)
+            setState('error')
+          }
+          return
+        }
         current.drawn = wanted
         current.drawnWidth = width
         // 그리는 사이에 숨었으면(붙음이 끝남) 다시 보일 때 한 번 맞추고 그때 귀를 기울인다.
