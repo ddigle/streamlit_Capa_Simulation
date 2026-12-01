@@ -773,11 +773,13 @@ def test_concurrent_first_requests_in_a_fresh_process(fleet: Path) -> None:
             ]
         ),
         "CAPA_SSO": "off",
+        "PYTHONIOENCODING": "utf-8",
     }
     done = subprocess.run(
         [sys.executable, "-c", COLD_START, str(fleet), str(settings.DUCKDB_PATH), floor],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         env=env,
         timeout=600,
         check=False,
