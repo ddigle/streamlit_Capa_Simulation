@@ -406,6 +406,17 @@ def _drop_grid(item: pw.PlanWorkspace, table: str) -> None:
         gd.BOOK.close(known.handle.draft_id, item.key.user)
 
 
+def _tables(item: pw.PlanWorkspace, period: tuple[int, int]) -> view.PlanTables:
+    """그 편집본 · 편집 기간의 양식. 붙여넣기 대기 표는 올린 기간에만 산다 — 기간이 바뀌면 행 · 달
+    구성이 맞지 않아 버린다(지금 `reset_editors_on_source_change` 가 원본 토큰이 바뀐 회차에
+    `PLAN_STAGED_KEY` 를 비우는 것과 같다)."""
+    if item.staged is not None and item.staged_period != period:
+        item.staged = None
+        item.staged_period = None
+        _drop_grid(item, view.PLAN_TABLE)
+    return view.plan_tables(item.base, item.active, period, staged=item.staged)
+
+
 def clear() -> None:
     """시험 · 다시 세움 — 편집본과 표 칸을 모두 비운다."""
     _GRID_SLOTS.clear()
@@ -506,7 +517,7 @@ def _tab_extras(item: pw.PlanWorkspace, table: str, tables: view.PlanTables) -> 
 def grid_open_sync(item: pw.PlanWorkspace, table: str, body: Mapping[str, Any]) -> dict[str, Any]:
     with item.lock:
         period = _period(item.base, _text(body.get("from")), _text(body.get("to")))
-        tables = view.plan_tables(item.base, item.active, period, staged=item.staged)
+        tables = _tables(item, period)
         if table == view.YIELD_TABLE and tables.yield_template is None:
             # 수율 표를 세울 수 없는 원천 — 이 탭만 멈춘다(멈춤 글 · ST-20). PKG PLAN 은 그대로.
             text = view.yield_stop_text(tables.yield_error)
@@ -618,7 +629,7 @@ def apply_sync(item: pw.PlanWorkspace, table: str, body: Mapping[str, Any]) -> d
     with item.lock:
         _check_epoch(item, body)
         period = _period(item.base, _text(body.get("from")), _text(body.get("to")))
-        tables = view.plan_tables(item.base, item.active, period, staged=item.staged)
+        tables = _tables(item, period)
         grid = _settled_grid(item, table, body)
         with grid.lock:
             if body.get("expected_rev") != grid.rev:
@@ -663,7 +674,7 @@ def _after_change(
     item: pw.PlanWorkspace, table: str, period: tuple[int, int], notice: dict[str, Any]
 ) -> dict[str, Any]:
     """편집본이 바뀐 뒤 — 그 표의 새 편집본(양식이 같으면 같은 초안)과 꼬리."""
-    tables = view.plan_tables(item.base, item.active, period, staged=item.staged)
+    tables = _tables(item, period)
     out: dict[str, Any] = {"notice": notice, "ws": _summary(item), "period": list(period)}
     if table == view.YIELD_TABLE and tables.yield_template is None:
         out["stopped"] = view.yield_stop_text(tables.yield_error)
@@ -699,7 +710,7 @@ def discard_sync(item: pw.PlanWorkspace, table: str, body: Mapping[str, Any]) ->
             _drop_grid(item, table)
         else:
             gd.discard(grid)
-        tables = view.plan_tables(item.base, item.active, period, staged=item.staged)
+        tables = _tables(item, period)
         return {
             "grid": _grid_state(item, table, tables),
             **_tab_extras(item, table, tables),
@@ -736,7 +747,7 @@ def paste_sync(item: pw.PlanWorkspace, table: str, body: Mapping[str, Any]) -> d
     with item.lock:
         _check_epoch(item, body)
         period = _period(item.base, _text(body.get("from")), _text(body.get("to")))
-        tables = view.plan_tables(item.base, item.active, period, staged=item.staged)
+        tables = _tables(item, period)
         try:
             if table == view.PLAN_TABLE:
                 imported = parse_reference_edit_clipboard(
@@ -797,7 +808,7 @@ def template_csv_route(request: Request) -> Response:
         table = _table(request)
         with item.lock:
             period = _period(item.base, _text(query.get("from")), _text(query.get("to")))
-            tables = view.plan_tables(item.base, item.active, period, staged=item.staged)
+            tables = _tables(item, period)
         if table == view.PLAN_TABLE:
             data = reference_edit_csv_bytes(tables.plan_source, list(PLAN_EDITOR_DIMENSIONS))
             name = f"RQ_PKG_PLAN_{period[0]}_{period[1]}.csv"
@@ -842,7 +853,7 @@ def virtual_options_sync(item: pw.PlanWorkspace, query: Mapping[str, str]) -> di
 
     with item.lock:
         period = _period(item.base, _text(query.get("from")), _text(query.get("to")))
-        tables = view.plan_tables(item.base, item.active, period, staged=item.staged)
+        tables = _tables(item, period)
         candidates = available_source_products(item.active["tables"])
         dropped = _dropped(item, tables)
         options = [
@@ -887,7 +898,7 @@ def virtual_register_sync(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> di
     with item.lock:
         _check_epoch(item, body)
         period = _period(item.base, _text(body.get("from")), _text(body.get("to")))
-        tables = view.plan_tables(item.base, item.active, period, staged=item.staged)
+        tables = _tables(item, period)
         staged_paste = item.staged is not None
         dropped_edits = [
             view.TABLE_TITLES[table] for table, cells in _pending_counts(item).items() if cells

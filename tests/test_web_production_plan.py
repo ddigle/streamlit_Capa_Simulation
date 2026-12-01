@@ -164,14 +164,13 @@ def _get(app: Any, target: str) -> tuple[int, Any]:
     return response.status, json.loads(response.body)
 
 
-def _post(app: Any, target: str, body: dict[str, Any]) -> tuple[int, Any]:
-    response = http(
-        app,
-        "POST",
-        target,
-        body=json.dumps(body).encode("utf-8"),
-        headers={"content-type": "application/json"},
-    )
+def _post(
+    app: Any, target: str, body: dict[str, Any], *, tab: str | None = None
+) -> tuple[int, Any]:
+    headers = {"content-type": "application/json"}
+    if tab is not None:
+        headers["x-capa-tab"] = tab
+    response = http(app, "POST", target, body=json.dumps(body).encode("utf-8"), headers=headers)
     return response.status, json.loads(response.body)
 
 
@@ -412,3 +411,181 @@ def test_a_row_order_change_keeps_the_grid_draft_on_its_business_key(host: Any) 
         item, view.PLAN_TABLE, dataclasses.replace(tables, plan_template=changed)
     )
     assert other is not grid and other.draft is None
+
+
+def _write(
+    app: Any, grid: dict[str, Any], r: int, c: int, text: str, seq: int, *, tab: str | None = None
+) -> int:
+    """바닥 창구로 칸 하나를 고치고 새 판을 돌려준다."""
+    op = {
+        "seq": seq,
+        "at": float(seq),
+        "gen": grid["gen"],
+        "op": "write",
+        "rows": [grid["shell"]["keys"][r]],
+        "cols": [grid["shell"]["valueCols"][c]],
+        "values": [[text]],
+    }
+    status, body = _post(
+        app,
+        f"/api/v1/grid-drafts/{grid['draft_id']}/ops",
+        {"mount": "m-yield", "known_rev": grid["rev"], "ops": [op]},
+        tab=tab,
+    )
+    assert status == 200, body
+    rev: int = body["data"]["rev"]
+    return rev
+
+
+def test_yield_apply_keeps_the_plan_draft_and_saves_into_rq_yld(host: Any) -> None:
+    """수율 칸 고침 → 적용(PKG PLAN 초안은 같은 편집본 · 같은 칸 수로 남음) → 수율 붙여넣기(바로
+    적용) → PKG PLAN 대기 표 적용 → 저장 → 저장소의 RQ_YLD 를 지금 읽기 길로."""
+    from capa_simulation.persistence.cache import load_scenario_snapshot_for_activation
+
+    tab = "yieldtab"
+    status, body = _post(host, "/api/v1/plan/workspaces", {}, tab=tab)
+    ws = body["data"]
+    base = f"/api/v1/plan/workspaces/{ws['ws']}"
+    status, body = _post(host, f"{base}/grids/pkg", {}, tab=tab)
+    plan = body["data"]["grid"]
+    r, c, _old = _first_value(plan)
+    _write(host, plan, r, c, "4321", 1, tab=tab)
+    status, body = _post(host, f"{base}/grids/yield", {}, tab=tab)
+    assert status == 200, body
+    grid = body["data"]["grid"]
+    assert grid["table"] == "RQ_YLD"
+    yr, yc, _yold = _first_value(grid)
+    rev = _write(host, grid, yr, yc, "0.5", 2, tab=tab)
+    status, body = _post(
+        host,
+        f"{base}/grids/yield/apply",
+        {"draft_id": grid["draft_id"], "expected_rev": rev, "expected_epoch": ws["epoch"]},
+        tab=tab,
+    )
+    assert status == 200, body
+    applied = body["data"]
+    assert applied["notice"]["text"].startswith("수율 편집값을 활성 시나리오에 적용했습니다.")
+    epoch = applied["ws"]["epoch"]
+    assert epoch == ws["epoch"] + 1
+    # PKG PLAN 초안은 그 표 양식이 그대로라 같은 편집본 · 같은 칸 수
+    status, body = _post(host, f"{base}/grids/pkg", {}, tab=tab)
+    again = body["data"]["grid"]
+    assert again["draft_id"] == plan["draft_id"] and again["counts"]["cells"] == 1
+    assert body["data"]["ws"]["pending_cells"] == {"RQ_PKG_PLAN": 1, "RQ_YLD": 0}
+
+    # 수율 붙여넣기 — 양식 그대로 붙여넣으면 곧바로 적용(판 +1)
+    response = http(host, "GET", f"{base}/paste/yield/template.csv", headers={"x-capa-tab": tab})
+    text = response.body.decode("utf-8-sig").replace(",", "\t")
+    status, body = _post(
+        host, f"{base}/paste/yield", {"text": text, "expected_epoch": epoch}, tab=tab
+    )
+    assert status == 200 and body["data"]["ws"]["epoch"] == epoch + 1, body
+    epoch += 1
+
+    # PKG PLAN 대기 표를 적용 — 대기 표가 원본이고 적용하면 비워진다
+    response = http(host, "GET", f"{base}/paste/pkg/template.csv", headers={"x-capa-tab": tab})
+    text = response.body.decode("utf-8-sig").replace(",", "\t")
+    status, body = _post(
+        host, f"{base}/paste/pkg", {"text": text, "expected_epoch": epoch}, tab=tab
+    )
+    staged = body["data"]["grid"]
+    assert body["data"]["ws"]["staged"] and staged["counts"]["cells"] == 0
+    status, body = _post(
+        host,
+        f"{base}/grids/pkg/apply",
+        {"draft_id": staged["draft_id"], "expected_rev": staged["rev"], "expected_epoch": epoch},
+        tab=tab,
+    )
+    assert status == 200 and not body["data"]["ws"]["staged"], body
+    epoch = body["data"]["ws"]["epoch"]
+
+    status, body = _post(
+        host,
+        f"{base}/revision",
+        {"name": "수율 시험", "expected_epoch": epoch, "discard_confirmed": True},
+        tab=tab,
+    )
+    assert status == 200 and body["data"]["saved"], body
+    snapshot = load_scenario_snapshot_for_activation(
+        str(settings.DUCKDB_PATH.resolve()), body["data"]["revision_id"]
+    )
+    yields = snapshot.tables["RQ_YLD"]
+    value_columns = [column for column in ("EDS_수율", "BE_수율") if column in yields.columns]
+    assert value_columns and (yields[value_columns] == 0.5).any().any()
+
+
+def test_a_later_save_from_another_tab_is_refused(host: Any) -> None:
+    """같은 리비전을 연 두 탭 — 먼저 저장한 뒤 다른 탭의 저장은 409(지금 ScenarioRevisionConflict —
+    R4 「나중 저장 거절」)."""
+    opened = {}
+    for tab in ("tabfirst", "tabsecond"):
+        status, body = _post(host, "/api/v1/plan/workspaces", {}, tab=tab)
+        opened[tab] = body["data"]
+    assert opened["tabfirst"]["ws"] != opened["tabsecond"]["ws"]
+    first = f"/api/v1/plan/workspaces/{opened['tabfirst']['ws']}"
+    status, body = _post(host, f"{first}/grids/pkg", {}, tab="tabfirst")
+    grid = body["data"]["grid"]
+    r, c, _old = _first_value(grid)
+    rev = _write(host, grid, r, c, "777", 1, tab="tabfirst")
+    status, body = _post(
+        host,
+        f"{first}/grids/pkg/apply",
+        {"draft_id": grid["draft_id"], "expected_rev": rev, "expected_epoch": 0},
+        tab="tabfirst",
+    )
+    status, body = _post(
+        host, f"{first}/revision", {"name": "먼저", "expected_epoch": 1}, tab="tabfirst"
+    )
+    assert status == 200 and body["data"]["saved"], body
+    second = f"/api/v1/plan/workspaces/{opened['tabsecond']['ws']}"
+    status, body = _post(
+        host, f"{second}/revision", {"name": "나중", "expected_epoch": 0}, tab="tabsecond"
+    )
+    assert status == 409 and body["error"] == "conflict"
+
+
+def test_a_viewer_edits_but_cannot_save_and_gets_no_save_tail(host: Any) -> None:
+    """열람은 고쳐 적용해 보지만(내 화면에서 계산) 저장은 서버가 403 으로 막고, 적용 알림에 「신규
+    리비전 저장」 꼬리가 없다(그 단추가 없는 등급 — 설계 규칙 UI-INP-07 예외)."""
+    from capa_simulation.auth import grades
+    from capa_simulation.components.scenario_edit_bar import REVISION_SAVE_TAIL
+
+    before = grades.caller_source()
+    grades.install_caller_source(lambda: grades.Caller(grades.VIEWER))
+    try:
+        tab = "viewertab"
+        status, body = _post(host, "/api/v1/plan/workspaces", {}, tab=tab)
+        base = f"/api/v1/plan/workspaces/{body['data']['ws']}"
+        status, body = _post(host, f"{base}/grids/pkg", {}, tab=tab)
+        grid = body["data"]["grid"]
+        r, c, _old = _first_value(grid)
+        rev = _write(host, grid, r, c, "55", 1, tab=tab)
+        status, body = _post(
+            host,
+            f"{base}/grids/pkg/apply",
+            {"draft_id": grid["draft_id"], "expected_rev": rev, "expected_epoch": 0},
+            tab=tab,
+        )
+        assert status == 200, body
+        assert REVISION_SAVE_TAIL not in body["data"]["notice"]["text"]
+        status, body = _post(host, f"{base}/revision", {"name": "x", "expected_epoch": 1}, tab=tab)
+        assert status == 403 and body["error"] == "grade"
+    finally:
+        grades.install_caller_source(before)
+
+
+def test_a_staged_paste_lives_only_in_the_period_it_was_pasted_for(host: Any) -> None:
+    """기간이 바뀌면 붙여넣기 대기 표를 버린다(행 · 달 구성이 맞지 않음 — 지금 원본 토큰 바뀜)."""
+    tab = "periodtab"
+    status, body = _post(host, "/api/v1/plan/workspaces", {}, tab=tab)
+    ws = body["data"]
+    base = f"/api/v1/plan/workspaces/{ws['ws']}"
+    response = http(host, "GET", f"{base}/paste/pkg/template.csv", headers={"x-capa-tab": tab})
+    text = response.body.decode("utf-8-sig").replace(",", "\t")
+    status, body = _post(host, f"{base}/paste/pkg", {"text": text, "expected_epoch": 0}, tab=tab)
+    assert body["data"]["ws"]["staged"]
+    period = body["data"]["period"]
+    narrower = {"from": str(period[0]), "to": str(period[0])}
+    status, body = _post(host, f"{base}/grids/pkg", narrower, tab=tab)
+    assert status == 200 and not body["data"]["ws"]["staged"]
+    assert body["data"]["grid"]["shell"]["valueCols"] == [str(period[0])]

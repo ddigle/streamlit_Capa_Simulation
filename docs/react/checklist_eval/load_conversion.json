@@ -146,20 +146,20 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "코드",
+   "evidence": "서버 시험",
    "id": "test_grade_ui_calc::test_a_viewer_still_edits_and_calculates_on_their_own_screen",
    "confidence": "상",
    "verdict": "통과",
-   "note": "편집 · 적용 창구는 등급을 보지 않는다(production_plan 머리말) — 열람 등급 브라우저 확인은 통합인증 꺼짐 개발 길이라 안 함",
+   "note": "열람 등급(판정기를 열람으로 꽂음)도 고쳐 적용한다 · 저장만 403(test_a_viewer_edits_but_cannot_save_and_gets_no_save_tail)",
    "sentence": "「그대로」 — 기준 정보 · 생산 계획을 고쳐 내 화면에서 계산해 보는 단추는 열람에게도 선다(저장 안 함 — 「신규 리비전 저장」 을 누르기 전에는 남에게 가지 않는다)."
   },
   {
    "owner": "load_conversion",
-   "evidence": "코드",
+   "evidence": "서버 시험",
    "id": "test_grade_ui_calc::test_the_apply_notice_points_to_the_revision_save_only_where_that_button_stands",
    "confidence": "상",
    "verdict": "부분",
-   "note": "꼬리는 서버가 실제 등급 scenario.revision_save 로 가른다(_revision_tail). 「이 등급으로 보기」 표시 등급은 새 서버에 아직 없다 · 열람 브라우저 확인 안 함",
+   "note": "열람 적용 알림에 꼬리 없음 · 실무자부터 있음(서버 시험 · 브라우저 개발자) — 「이 등급으로 보기」 표시 등급은 새 서버에 아직 없다",
    "sentence": "열람은 「변경사항 적용」 을 하지만 사이드바 시나리오 팝업에 「신규 리비전 저장」 단추가 없다 — 적용 알림이 없는 단추를 가리키지 않는다(실무자부터만 그 안내 꼬리, 설계 규칙 UI-INP-07 예외). 생산 계획 수율 탭에서 칸 하나를 고쳐 적용한다(기준 정보 · PKG PLAN 도 같은 꼬리 함수)."
   },
   {
@@ -317,11 +317,11 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "코드",
+   "evidence": "브라우저",
    "id": "test_load_conversion_plan_apply::test_a_yield_apply_is_one_run_and_keeps_the_plan_draft",
    "confidence": "중",
    "verdict": "통과",
-   "note": "수율 적용은 PKG PLAN 양식 지문을 바꾸지 않아 같은 편집본(초안) 그대로",
+   "note": "PKG PLAN 초안을 둔 채 수율 적용 — 알림 · PKG PLAN 탭 점 남음(서버 시험: 같은 draft_id · 1칸)",
    "sentence": "수율 적용도 누른 회차 하나이고 PKG PLAN 그리드 초안은 남는다(그 회차 머리가 이미 그 초안만 센다)."
   },
   {
@@ -335,11 +335,11 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험",
    "id": "test_load_conversion_plan_apply::test_a_yield_paste_keeps_the_locked_rows_and_does_not_count_them_as_removed",
    "confidence": "중",
    "verdict": "통과",
-   "note": "restore_locked_yield_rows · removed_yield_note(count_removed_values) 그대로",
+   "note": "양식 그대로 수율 붙여넣기가 곧바로 적용(판 +1) — restore_locked_yield_rows · removed_yield_note 그대로",
    "sentence": "붙여넣기도 편집 불가 행을 되붙인다. 양식에서 이미 빈칸인 그 달은 「지운 칸」이 아니다."
   },
   {
@@ -434,20 +434,20 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "코드",
+   "evidence": "서버 시험",
    "id": "test_load_conversion_plan_apply::test_apply_button_publishes_the_staged_plan_globally",
    "confidence": "중",
    "verdict": "통과",
-   "note": "대기 표 양식으로 적용 · 대기 비움(apply_sync)",
+   "note": "대기 표를 적용하면 대기 비움 · 편집본 판 +1(test_yield_apply_keeps_the_plan_draft_and_saves_into_rq_yld)",
    "sentence": "(apply button publishes the staged plan globally)"
   },
   {
    "owner": "load_conversion",
-   "evidence": "코드",
+   "evidence": "서버 시험",
    "id": "test_load_conversion_plan_apply::test_applying_one_table_leaves_only_the_other_tables_edit_pending",
    "confidence": "중",
    "verdict": "통과",
-   "note": "ws.pending 은 표마다 지금 초안 칸 수",
+   "note": "수율 적용 뒤 pending_cells = PKG PLAN 1 · 수율 0 · 브라우저 저장 팝업 값 줄 「PKG PLAN 1칸」",
    "sentence": "한 표를 적용한 다음 회차에 사이드바가 보는 목록은 **다른 표의 적용 전 편집** 뿐이다."
   },
   {
@@ -605,11 +605,11 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "코드",
+   "evidence": "브라우저",
    "id": "test_load_conversion_plan_apply::test_the_stack_field_follows_the_chosen_source_product",
    "confidence": "중",
    "verdict": "통과",
-   "note": "기준 제품을 바꾸면 Stack 칸이 그 제품 값으로(손으로 고친 값은 그 제품 안에서 남음)",
+   "note": "기준 제품을 DEMO-H12A · 12H 로 바꾸면 Stack 칸 12H",
    "sentence": "폼 안이던 기준 제품을 바꿔도 Stack 칸이 첫 제품 값으로 남아, 그대로 누르면 기준과 다른 Stack 으로 말없이 등록됐다. 고를 때마다 그 제품 값이 오고, 사람이 고친 값은 그대로 남는다."
   },
   {
@@ -686,11 +686,11 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "코드",
+   "evidence": "브라우저",
    "id": "test_production_plan_layout::test_registering_warns_before_it_drops_unapplied_table_edits",
    "confidence": "중",
    "verdict": "통과",
-   "note": "같은 값 줄에 표 이름 · 칸 수",
+   "note": "값 줄 「적용 안 한 편집 1개 버림 · PKG PLAN」 · 등록 단추 풍선 · 등록 알림 꼬리",
    "sentence": "가상 제품은 PKG PLAN·수율 두 표에 행을 더한다 — 표에서 고친 편집도 버려지니 먼저 말한다."
   },
   {
