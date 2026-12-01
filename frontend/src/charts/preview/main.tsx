@@ -1,8 +1,9 @@
 // 그림 바닥 견본 화면(개발용) — 창구 그림과 저장해 둔 그림(/fixtures)을 감싸개로 그려 머리 없는 브라우저 견줌 · 그리기 시간 ·
 // 묶음 크기 재기에 쓴다. 앱 묶음(frontend/index.html)에는 들지 않는다. 주소 인자: theme · width(상자 폭 px) · hidden(1 이면 숨긴 채
-// 시작) · lang · fixtures(쉼표, 「이름@폭」 이면 그 그림만 그 폭 상자) · source · from · to · today.
+// 시작) · activity(1 이면 숨김을 바깥 틀 ScreenHost 처럼 <Activity hidden> 으로 — 아니면 display:none) · lang ·
+// fixtures(쉼표, 「이름@폭」 이면 그 그림만 그 폭 상자) · source · from · to · today.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { StrictMode, useEffect, useState } from 'react'
+import { Activity, StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '../../tokens/gen/tokens.css'
 import {
@@ -28,6 +29,7 @@ const params = new URLSearchParams(window.location.search)
 const boxWidth = Number(params.get('width') ?? '0')
 const fixtureNames = (params.get('fixtures') ?? '').split(',').filter(Boolean)
 const startHidden = params.get('hidden') === '1'
+const hideWithActivity = params.get('activity') === '1'
 document.documentElement.setAttribute('data-theme', params.get('theme') === 'dark' ? 'dark' : 'light')
 // 견줌용: 지금 앱(Streamlit)의 <html lang="en"> 과 맞춘다 — 그림 글꼴 목록이 다 없으면 generic sans-serif 가 언어마다 다르다.
 if (params.get('lang')) document.documentElement.lang = params.get('lang') ?? 'ko'
@@ -91,10 +93,16 @@ function App() {
       <button type="button" data-testid="hide-toggle" onClick={() => setHidden((value) => !value)}>
         {hidden ? 'show' : 'hide'}
       </button>
-      <section data-testid="panel" style={{ display: hidden ? 'none' : 'block', width: boxWidth > 0 ? boxWidth : '100%' }}>
-        {fixtureNames.length === 0 ? <ApiHeatmap /> : fixtureNames.map((name) => <FixtureFigure key={name} name={name} />)}
-      </section>
+      {hideWithActivity ? <Activity mode={hidden ? 'hidden' : 'visible'}>{panel(false)}</Activity> : panel(hidden)}
     </main>
+  )
+}
+
+function panel(hidden: boolean) {
+  return (
+    <section data-testid="panel" style={{ display: hidden ? 'none' : 'block', width: boxWidth > 0 ? boxWidth : '100%' }}>
+      {fixtureNames.length === 0 ? <ApiHeatmap /> : fixtureNames.map((name) => <FixtureFigure key={name} name={name} />)}
+    </section>
   )
 }
 
