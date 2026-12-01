@@ -30,10 +30,11 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from capa_simulation import alerts, navigation  # noqa: E402
 from capa_simulation.components import alert_center, missing_page, page_tabs  # noqa: E402
-from capa_simulation.page_tabs_state import MAX_TABS  # noqa: E402
+from capa_simulation.page_tabs_state import MAX_TABS, tab_label  # noqa: E402
 
 OUT_FILE = PROJECT_ROOT / "src" / "capa_simulation" / "api" / "gen" / "shell_manifest.json"
 APP_FILE = PROJECT_ROOT / "app.py"
+GUIDES_DIR = PROJECT_ROOT / "src" / "capa_simulation" / "guides"
 GENERATOR = "scripts/export_shell_manifest.py"
 # 새 화면이 그리는 껍데기 글 — 지금 탭 줄(`page_tabs.TEXT`) · 알림 칸(`alert_center.TEXT`) 글 표에서
 # 쓰는 열쇠만 고른다(결정 4 — 글은 파이썬이 주인).
@@ -122,12 +123,23 @@ def _tabs(spec: navigation.PageSpec) -> dict[str, Any] | None:
     }
 
 
+def has_guide(spec: navigation.PageSpec) -> bool:
+    """머리 툴바 Guide 가 서나 — 지금 화면은 `render_page_guide` 를 부르는 화면에만 세우고(가이드가
+    없는 화면은 감춘다 — `page_guide` 머리말), 그 원문은 `guides/<화면 id>.md` 다."""
+    page = PROJECT_ROOT / spec.path
+    calls = page.is_file() and "render_page_guide(" in page.read_text(encoding="utf-8")
+    return bool(calls and (GUIDES_DIR / f"{screen_id(spec)}.md").is_file())
+
+
 def screen(spec: navigation.PageSpec) -> dict[str, Any]:
     return {
         "id": screen_id(spec),
         "href": spec.href,
         "path": "/" if spec.default else f"/{spec.href}",
         "title": spec.title,
+        # 탭 이름 — 사이드바 이름에서 「 (구현중)」 만 뗀 글(`page_tabs_state.tab_label`).
+        "tab_label": tab_label(spec),
+        "has_guide": has_guide(spec),
         "icon": icon_name(spec.icon),
         "default": spec.default,
         "reads_scenario": spec.reads_scenario,

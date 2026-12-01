@@ -121,6 +121,29 @@ def test_guide_route_serves_the_markdown_and_refuses_unknown_screens(app: Any) -
         assert http(app, "GET", target).status == 404
 
 
+def test_tab_labels_and_guide_flags_follow_the_current_tab_strip_and_page_guide(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """탭 이름은 「 (구현중)」 을 뗀 글(`page_tabs_state.tab_label` — B5), Guide 는 그 화면이
+    `render_page_guide` 를 부르고 원문이 있을 때만 선다(지금 툴바는 가이드 없는 화면에서 감춘다 —
+    B6). 잠긴 Admin Area 는 Guide 도 없다."""
+    from capa_simulation.navigation import ALL_SPECS
+    from capa_simulation.page_tabs_state import tab_label
+
+    by_id = shell_manifest.screens_by_id()
+    for spec in ALL_SPECS:
+        item = by_id[Path(spec.path).stem]
+        assert item["tab_label"] == tab_label(spec), spec.path
+        assert "(구현중)" not in item["tab_label"]
+        page = (PROJECT_ROOT / spec.path).read_text(encoding="utf-8")
+        guide = PROJECT_ROOT / "src/capa_simulation/guides" / f"{item['id']}.md"
+        assert item["has_guide"] == ("render_page_guide(" in page and guide.is_file()), spec.path
+    assert not by_id["production_progress"]["has_guide"] and by_id["static_capa"]["has_guide"]
+    monkeypatch.setattr(grades, "allowed", lambda action: False)
+    locked = {item["id"]: item for item in shell_manifest.manifest()["screens"]}
+    assert locked["admin_area"]["has_guide"] is False
+
+
 def test_guide_route_keeps_the_locked_admin_area_closed_but_serves_unfinished_screens(
     app: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

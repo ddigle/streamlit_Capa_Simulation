@@ -155,7 +155,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     : undefined)
   const views = tabs.map((key) => ({
     key,
-    label: byId.get(key)?.title ?? key,
+    // 탭 이름은 「 (구현중)」 을 뗀 글 — 구현 중이라는 것은 곁 표지가 말한다(지금 탭 줄).
+    label: byId.get(key)?.tab_label ?? key,
     // HOME 은 사이드바에는 아이콘이 없고 탭에는 집 아이콘이 선다(지금 탭 줄).
     icon: byId.get(key)?.icon ?? (key === manifest.home ? 'home' : null),
     pinned: pinned.includes(key),
@@ -185,7 +186,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
               unread,
             }}
             theme={theme}
-            guide={!active.startsWith('mod-')}
+            // 가이드가 없는 화면(생산 진도 · 샘플 · 잠긴 Admin Area · 모듈)은 Guide 를 세우지 않는다(지금 page_guide).
+            guide={decl?.has_guide ?? false}
             onGuide={() => setGuide(active)}
             onAlarm={() => setAlarmOpen((open) => !open)}
             onTheme={() => appStore.getState().setTheme(theme === 'dark' ? 'light' : 'dark')}
@@ -195,7 +197,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             tabs={views}
             active={active}
             texts={manifest.texts.tabs}
-            limit={refused ? { label: byId.get(refused)?.title ?? refused, max: manifest.max_tabs } : null}
+            limit={refused ? { label: byId.get(refused)?.tab_label ?? refused, max: manifest.max_tabs } : null}
             onGo={go}
             onClose={close}
             onPin={(key) => store.getState().togglePin(key)}

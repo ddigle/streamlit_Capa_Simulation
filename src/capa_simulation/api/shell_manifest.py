@@ -58,6 +58,13 @@ def manifest() -> dict[str, Any]:
         groups.append({"slug": group["slug"], "main": group["main"], "subpages": subpages})
     support = base["support"]
     support_pages = ([] if admin_locked else [support["admin_area"]]) + list(support["pages"])
+    screens = base["screens"]
+    if admin_locked:
+        # 잠긴 Admin Area 는 Guide 도 없다(지금 화면은 잠금 안내 뒤 멈춘다 — 창구도 403).
+        screens = [
+            {**item, "has_guide": False} if item["id"] == support["admin_area"] else item
+            for item in screens
+        ]
     return {
         "home": base["home"],
         "groups": groups,
@@ -66,7 +73,7 @@ def manifest() -> dict[str, Any]:
         "conditions_section": base["conditions_section"],
         "max_tabs": base["max_tabs"],
         "texts": base["texts"],
-        "screens": base["screens"],
+        "screens": screens,
         "hide_unfinished": hide_unfinished,
         "admin_locked": admin_locked,
     }

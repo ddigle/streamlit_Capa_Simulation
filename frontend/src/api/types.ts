@@ -74,6 +74,10 @@ export type ScreenDecl = {
   href: string
   path: string
   title: string
+  /** 탭 이름 — 사이드바 이름에서 「 (구현중)」 만 뗀 글(지금 page_tabs_state.tab_label). */
+  tab_label: string
+  /** 머리 툴바 Guide 가 서나(지금 화면은 가이드가 없는 화면에서 감춘다). */
+  has_guide: boolean
   icon: string | null
   default: boolean
   reads_scenario: boolean
