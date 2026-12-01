@@ -123,6 +123,20 @@ def test_unmounting_drops_the_outside_press_listener_and_the_print_frame() -> No
     assert "if (S.printFrame) S.printFrame.remove()" in cleanup
 
 
+def test_after_printing_the_focus_comes_back_from_the_frame_to_the_print_button() -> None:
+    """인쇄 창을 닫아 틀을 걷을 때(`afterprint`) 초점을 틀이 쥐고 있었으면 인쇄 전 자리(「레이아웃
+    인쇄」 단추)로 돌린다 — 틀과 함께 걷히면 초점이 body 로 빠져 Esc(고른 것 풀기) · 단축키가 편집기에
+    닿지 않는다. 틀이 쥐지 않았으면(사용자가 이미 다른 곳을 눌렀으면) 초점을 옮기지 않는다."""
+    section = _section()
+    run = section[section.index("  function runPrint() {") : section.index("const PRINT_FIELDS")]
+    done = run[run.index("const done = () => {") : run.index("const go = () => {")]
+    held = "const held = frame.getRootNode().activeElement === frame"
+    assert held in done
+    assert done.index(held) < done.index("frame.remove()")
+    assert "if (held) printToggle.focus({ preventScroll: true })" in done
+    assert "win.addEventListener('afterprint', () => setTimeout(done, 0))" in run
+
+
 def test_choices_are_remembered_in_this_browser_only() -> None:
     """고른 값은 이 브라우저(localStorage)에만 — 파이썬으로 보내지 않는다(React 결정 7 쪽)."""
     section = _section()

@@ -8818,8 +8818,14 @@ export default function (component) {
     const hidden = plan.hidden.length
     frame.onload = () => {
       const win = frame.contentWindow
+      // 틀을 걷을 때 인쇄 창에 준 초점(`win.focus()`)을 틀이 쥐고 있었으면 인쇄 전 자리(「레이아웃 인쇄」 단추 — `setPrintOpen`)로
+      // 돌린다 — 틀과 함께 걷히면 초점이 body 로 빠져 Esc · 단축키가 편집기에 닿지 않는다.
       const done = () => {
-        if (S.printFrame === frame) { frame.remove(); S.printFrame = null }
+        if (S.printFrame !== frame) return
+        const held = frame.getRootNode().activeElement === frame
+        frame.remove()
+        S.printFrame = null
+        if (held) printToggle.focus({ preventScroll: true })
       }
       const go = () => {
         let failed = false
