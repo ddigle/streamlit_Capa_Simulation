@@ -1,0 +1,748 @@
+/* 공정 Capa 상세 — 지금 Streamlit 위젯 꼴(tertiary 단추 · pills · segmented_control · toggle · 팝오버 · expander ·
+   캡션 풍선)과 HOME 틀 캔버스 · 근거 카드(evidence_cards_html 서식 그대로). 토큰 변수만 쓴다. */
+.pcd-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  position: relative;
+}
+.pcd-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.pcd-row-right {
+  justify-content: flex-end;
+}
+.pcd-cell {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.pcd-spacer {
+  flex: 1 1 auto;
+}
+.pcd-inline {
+  margin: 0;
+}
+
+/* ---------------------------------------------------------------- 캡션 · 풍선 · 배지 */
+.pcd-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  color: var(--capa-text-muted);
+  font-size: 12.25px;
+  line-height: 1.6;
+}
+.pcd-caption strong {
+  font-weight: 700;
+  color: var(--capa-text-muted);
+}
+.pcd-caption .material-symbols-rounded,
+.pcd-caption [data-icon] {
+  font-size: 16px;
+}
+.pcd-help {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.pcd-help-mark {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--capa-text-muted);
+  font-size: 16px;
+  cursor: help;
+  line-height: 1;
+}
+.pcd-tip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 40;
+  display: none;
+  width: max-content;
+  max-width: 320px;
+  padding: 8px 10px;
+  transform: translateX(-50%);
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: 6px;
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+  pointer-events: none;
+}
+.pcd-help:hover .pcd-tip,
+.pcd-help:focus-within .pcd-tip {
+  display: block;
+}
+.pcd-badge {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.pcd-badge[data-color='gray'] {
+  background: color-mix(in srgb, var(--st-gray-color) 16%, transparent);
+  color: var(--capa-text);
+}
+.pcd-badge[data-color='blue'] {
+  background: var(--st-blue-background-color);
+  color: var(--st-blue-text-color);
+}
+.pcd-badge[data-color='green'] {
+  background: var(--st-green-background-color);
+  color: var(--st-green-text-color);
+}
+.pcd-badge[data-color='orange'] {
+  background: var(--st-orange-background-color);
+  color: var(--st-orange-text-color);
+}
+.pcd-badge[data-color='red'] {
+  background: var(--st-red-background-color);
+  color: var(--st-red-text-color);
+}
+.pcd-badge[data-color='yellow'] {
+  background: var(--st-yellow-background-color);
+  color: var(--st-yellow-text-color);
+}
+
+/* ---------------------------------------------------------------- 머리 줄 */
+.pcd-head {
+  gap: 10px;
+}
+.pcd-head-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+}
+.pcd-step {
+  min-width: 24px;
+  justify-content: center;
+  color: var(--capa-text-muted);
+  font-size: 11px;
+}
+.pcd-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pcd-step::before {
+  content: '◀' / '';
+}
+.pcd-step-next::before {
+  content: '▶' / '';
+}
+
+/* ---------------------------------------------------------------- 단추 · 링크(Streamlit tertiary · page_link · secondary) */
+.pcd-tertiary-wrap {
+  display: inline-flex;
+}
+.pcd-tertiary,
+.pcd-page-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--st-button-radius, 8px);
+  background: transparent;
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.pcd-tertiary:hover:not(:disabled),
+.pcd-tertiary:focus-visible,
+.pcd-page-link:hover:not([aria-disabled]),
+.pcd-page-link:focus-visible {
+  color: var(--st-primary-color);
+  outline: none;
+}
+.pcd-tertiary:disabled,
+.pcd-page-link[aria-disabled] {
+  color: var(--capa-text-muted);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.pcd-page-link {
+  padding: 2px 8px;
+}
+.pcd-page-link:hover:not([aria-disabled]) {
+  background: var(--capa-nav-control-tint);
+}
+.pcd-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-button-radius, 8px);
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pcd-secondary:hover,
+.pcd-secondary:focus-visible {
+  border-color: var(--st-primary-color);
+  color: var(--st-primary-color);
+  outline: none;
+}
+
+/* ---------------------------------------------------------------- pills · segmented · toggle */
+.pcd-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pcd-pill {
+  padding: 2px 12px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: 999px;
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pcd-pill[data-on],
+.pcd-segment[data-on] {
+  border-color: var(--st-primary-color);
+  background: color-mix(in srgb, var(--st-primary-color) 10%, var(--capa-surface));
+  color: var(--st-primary-color);
+}
+.pcd-pill:focus-visible,
+.pcd-segment:focus-visible {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: 1px;
+}
+.pcd-segmented {
+  display: inline-flex;
+  flex-wrap: nowrap;
+}
+.pcd-segment {
+  padding: 2px 12px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pcd-segment + .pcd-segment {
+  margin-left: -1px;
+}
+.pcd-segment:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.pcd-segment:last-child {
+  border-radius: 0 8px 8px 0;
+}
+.pcd-segment[data-on] {
+  position: relative;
+  z-index: 1;
+}
+.pcd-toggle-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.pcd-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pcd-toggle[data-disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.pcd-toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.pcd-switch {
+  position: relative;
+  width: 32px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--capa-border-strong);
+  transition: background 120ms;
+}
+.pcd-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--capa-surface);
+  transition: transform 120ms;
+}
+.pcd-toggle input:checked + .pcd-switch {
+  background: var(--st-primary-color);
+}
+.pcd-toggle input:checked + .pcd-switch::after {
+  transform: translateX(16px);
+}
+.pcd-toggle input:focus-visible + .pcd-switch {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- 표 도구 줄 · 내려받기 메뉴 */
+.pcd-tools {
+  column-gap: 16px;
+}
+.pcd-downloads {
+  display: inline-flex;
+  margin-left: auto;
+}
+.pcd-menu {
+  position: relative;
+  display: inline-flex;
+}
+.pcd-menu-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: 6px;
+  min-width: 220px;
+  padding: 10px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.14);
+}
+.pcd-download {
+  justify-content: flex-start;
+}
+
+/* ---------------------------------------------------------------- KPI(status_metric — 값 한 단계 작게) */
+.pcd-kpi-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pcd-kpi-value {
+  font-size: 1.55rem;
+}
+/* 값 아래 회색 한 줄 — 지금 st.metric delta(색 · 화살표 끔) 자리의 둥근 회색 칩. */
+.pcd-kpi-note {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--st-gray-color) 14%, transparent);
+  color: var(--capa-text);
+  font-size: 12.25px;
+  line-height: 1.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+
+/* ---------------------------------------------------------------- 결합 캔버스(HOME 틀 — 라벨 260px · 좁은 창 150px) */
+.pcd-canvas {
+  display: grid;
+  grid-template-columns: var(--pcd-label-px, 260px) minmax(0, 1fr);
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .pcd-canvas {
+    grid-template-columns: var(--pcd-narrow-label-px, 150px) minmax(0, 1fr);
+  }
+}
+.pcd-canvas-labels {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  overflow: hidden;
+}
+.pcd-canvas-labels .js-plotly-plot .hoverlayer {
+  overflow: visible;
+}
+.pcd-canvas-months {
+  min-width: 0;
+}
+.pcd-scrollbar {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--capa-scrollbar-thumb) var(--capa-scrollbar-track);
+}
+.pcd-month-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+}
+.pcd-month-scroll::-webkit-scrollbar {
+  display: none;
+}
+.pcd-month-content {
+  position: relative;
+}
+.pcd-selected-mark {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.pcd-more {
+  gap: 16px;
+}
+
+/* ---------------------------------------------------------------- 접는 상자(st.expander) */
+.pcd-expander {
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+}
+.pcd-expander-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.pcd-expander-head:hover .pcd-expander-label,
+.pcd-expander-head:focus-visible .pcd-expander-label {
+  color: var(--st-primary-color);
+}
+.pcd-expander-label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pcd-expander-body {
+  display: grid;
+  gap: 12px;
+  padding: 0 14px 14px;
+  min-width: 0;
+}
+.pcd-expander-body .pcd-expander {
+  background: transparent;
+}
+.pcd-routes {
+  margin-top: 36px;
+}
+
+/* ---------------------------------------------------------------- 근거 카드(evidence_cards_html 서식) */
+.pcd-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px;
+}
+.pcd-card {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--capa-border);
+  border-radius: 8px;
+  background: var(--capa-surface);
+}
+.pcd-card[data-ref] {
+  border-style: dashed;
+}
+.pcd-card h5 {
+  margin: 0;
+  padding: 0;
+  color: var(--capa-text);
+  font-family: var(--capa-font-family);
+  font-size: 13px;
+  font-weight: 700;
+}
+.pcd-f {
+  color: var(--capa-text);
+  font-family: var(--capa-font-family-numeric);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.pcd-m {
+  color: var(--capa-text-muted);
+  font-family: var(--capa-font-family);
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- 사이드바 카드 안 칸 */
+.pcd-upeh {
+  display: grid;
+  gap: 8px;
+}
+.pcd-field {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.pcd-field-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+}
+.pcd-input,
+.pcd-select,
+.pcd-multiselect-box {
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: 8px;
+  background: var(--st-secondary-background-color);
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 14px;
+}
+.pcd-input:focus-visible,
+.pcd-select:focus-visible,
+.pcd-multiselect-box:focus-visible {
+  border-color: var(--st-primary-color);
+  outline: none;
+}
+.pcd-select:disabled,
+.pcd-multiselect-box:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.pcd-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.pcd-multiselect {
+  position: relative;
+}
+.pcd-multiselect-box {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding-right: 32px;
+  text-align: left;
+}
+.pcd-placeholder {
+  color: var(--capa-text-muted);
+}
+.pcd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px 0 8px;
+  border-radius: 6px;
+  background: var(--st-primary-color);
+  color: var(--capa-accent-text, #fff);
+  font-size: 12.5px;
+}
+.pcd-chip-x {
+  display: inline-grid;
+  place-items: center;
+  font-size: 14px;
+  cursor: pointer;
+}
+.pcd-options {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-height: 260px;
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: 8px;
+  background: var(--capa-surface);
+  list-style: none;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.14);
+}
+.pcd-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.pcd-options label:hover {
+  background: var(--capa-nav-control-tint);
+}
+
+/* ---------------------------------------------------------------- 공정 칸 팝업 */
+.pcd-picker {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  gap: 6px;
+  max-height: min(60vh, 420px);
+  padding: 8px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.pcd-picker-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: 8px;
+  background: var(--st-secondary-background-color);
+}
+.pcd-picker-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+.pcd-picker ul {
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.pcd-picker li button {
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.pcd-picker li button:hover,
+.pcd-picker li button:focus-visible {
+  background: var(--capa-nav-control-tint);
+  outline: none;
+}
+.pcd-picker li button[data-on] {
+  color: var(--st-primary-color);
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- 기타 */
+.pcd-closing {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+.pcd-busy {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: var(--capa-text-muted);
+}
+
+/* ---------------------------------------------------------------- fieldset · 라디오 · dialog 바탕 걷기 */
+.pcd-pills,
+.pcd-segmented {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pcd-segment {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.pcd-segment input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.pcd-segment:has(input:focus-visible) {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: 1px;
+}
+.pcd-picker {
+  inset: auto;
+  margin: 0;
+}
+.pcd-multiselect-open {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--capa-text-muted);
+  cursor: pointer;
+}
+.pcd-multiselect-open:disabled {
+  cursor: not-allowed;
+}
+.pcd-chip-x {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}

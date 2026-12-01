@@ -1,0 +1,392 @@
+// 공정 Capa 상세 — 지금 앱 app_pages/process_capa_detail.py 와 같은 차례: 머리(공정 표시명 · 배지 · ◀▶ · 제약 시뮬레이션 ·
+// HOME) · UPEH 가정 효과 줄 · 출처 띠 → KPI 넷 → 표 도구 줄(구획 칩 · 비가동 기준 · ④ 보기 · 제품별 소요대수 · 분류 ·
+// 내려받기) → 결합 월 캔버스(달 칸 누름) → 더 보기 → (설비 일정 없음 자리) → 산출 근거 → 정리 줄. 사이드바에 조회 조건
+// 패널 줄(설비 시나리오 · 공정)과 「공정 상세 조건」 카드를 꽂는다. 수 · 글 · 그림은 모두 서버 덩이 그대로다(결정 4).
+//
+// 값의 자리(결정 7 · 10-24 「열린 탭은 이어 봄」): 보기 조건(구획 · 고르기 · 펼침 · 거르기 · 근거 상자)은 화면 값 칸 —
+// 탭을 닫아도 남는다. 무엇을 열지(들어온 길 · 고른 공정)와 보는 달은 이 화면 상태 — 열린 탭에서는 살아 있고, 탭을
+// 닫았다 다시 열면 새 방문이다. UPEH 가정은 필요 단축 일정과 나눠 쓰는 앱 값이다.
+import { useEffect, useMemo, useState } from 'react'
+import { ApiError } from '../../api/client.ts'
+import type { AlertNote, Conditions } from '../../api/types.ts'
+import { useDocumentTheme, type ChartPress } from '../../charts/index.ts'
+import { hrefFor, HOME_SCREEN } from '../../router/router.ts'
+import { alertsStore } from '../../state/alerts.ts'
+import { appStore, useApp } from '../../state/app.ts'
+import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
+import { SHELL_TEXT } from '../../text/shell.ts'
+import { Icon } from '../../ui/Icon.tsx'
+import { fileHref, screenBlocks, useProcessDetail, type KpiItem, type Tools } from './api.ts'
+import { Canvas } from './Canvas.tsx'
+import { ConditionCard } from './ConditionCard.tsx'
+import { Badge, Caption, Download, ErrorMark, Help, Menu, PageLink, Pills, Segmented, TertiaryButton, Toggle } from './Controls.tsx'
+import { Evidence } from './Evidence.tsx'
+import { ProcessPicker } from './ProcessPicker.tsx'
+import './process_capa_detail.css'
+import {
+  askFromSearch,
+  DEFAULT_UPEH,
+  DEFAULT_VIEW,
+  initialScroll,
+  pressedMonth,
+  reopened,
+  SCREEN,
+  steppedMonth,
+  TITLE,
+  toggledSection,
+  UPEH_NAME,
+  UPEH_SCREEN,
+  viewSearch,
+  type Ask,
+  type Upeh,
+  type ViewState,
+} from './state.ts'
+
+/** 다른 화면으로 — 주소를 바꾸고 껍데기 뒤로 · 앞으로 귀(popstate)가 그 탭을 연다(탭 상한 거름도 껍데기가 한다). */
+function go(href: string): void {
+  window.history.pushState(null, '', href)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+}
+
+function Kpi(props: { item: KpiItem; index: number }) {
+  const { item } = props
+  return (
+    <div className="capa-metric pcd-kpi" data-tone={item.tone} data-key={`process_detail_kpi_${props.index}`}>
+      <div className="capa-metric-label pcd-kpi-label">
+        <span>{item.label}</span>
+        <Help text={item.help} />
+      </div>
+      <div className="capa-metric-value pcd-kpi-value">{item.value}</div>
+      {item.note ? <div className="pcd-kpi-note">{item.note}</div> : null}
+    </div>
+  )
+}
+
+function ToolRow(props: { tools: Tools; view: ViewState; setView: (next: ViewState) => void; search: string }) {
+  const { tools, view, setView } = props
+  const downloads = tools.downloads
+  return (
+    <div className="pcd-row pcd-tools" data-key="process_detail_tool_row">
+      <span className="pcd-caption pcd-inline">{tools.sections.caption}</span>
+      <span className="pcd-cell" data-key="process_detail_sections_row">
+        <Pills
+          label={tools.sections.caption}
+          options={tools.sections.options}
+          selected={view.opened}
+          dataKey="process_detail_sections"
+          onToggle={(section) => setView({ ...view, opened: toggledSection(view.opened, section) })}
+        />
+        <Help text={tools.sections.help} />
+      </span>
+      {tools.basis ? (
+        <span className="pcd-cell" data-key="process_detail_basis_row">
+          <Segmented
+            label={tools.basis.label}
+            options={tools.basis.options}
+            value={view.basis}
+            dataKey="process_detail_downtime_basis"
+            onChange={(basis) => setView({ ...view, basis })}
+          />
+          <Help text={tools.basis.help} />
+        </span>
+      ) : null}
+      {tools.units_view ? (
+        <span className="pcd-cell" data-key="process_detail_units_view_row">
+          <Segmented
+            label={tools.units_view.label}
+            options={tools.units_view.options}
+            value={view.unitsView}
+            dataKey="process_detail_units_view"
+            onChange={(unitsView) => setView({ ...view, unitsView })}
+          />
+          <Help text={tools.units_view.help} />
+        </span>
+      ) : null}
+      <Toggle
+        label={tools.expand.label}
+        on={view.expand}
+        disabled={tools.expand.disabled}
+        help={tools.expand.help}
+        dataKey="process_detail_expand_products"
+        onChange={(expand) => setView({ ...view, expand })}
+      />
+      {tools.split ? (
+        <span className="pcd-cell" data-key="process_detail_split_row">
+          <span className="pcd-caption pcd-inline">{tools.split.caption}</span>
+          <Segmented
+            label={tools.split.caption}
+            options={tools.split.options.map((name) => [name, name] as [string, string])}
+            value={tools.split.value}
+            dataKey="process_detail_product_split"
+            onChange={(split) => setView({ ...view, split })}
+          />
+        </span>
+      ) : null}
+      <span className="pcd-downloads" data-key="process_detail_downloads">
+        {downloads.csv ? (
+          <Menu label={downloads.menu} icon="download" dataKey="download_menu_process_detail">
+            <Download
+              label={downloads.csv.label}
+              href={fileHref('units.csv', props.search)}
+              fileName={downloads.csv.file_name}
+              dataKey="process_detail_units_csv"
+              icon="download"
+            />
+            <Download
+              label={downloads.xlsx.label}
+              href={fileHref('sheet.xlsx', props.search)}
+              fileName={downloads.xlsx.file_name}
+              dataKey="process_detail_sheet_xlsx"
+              icon="download"
+            />
+          </Menu>
+        ) : (
+          <Download
+            label={downloads.xlsx.label}
+            href={fileHref('sheet.xlsx', props.search)}
+            fileName={downloads.xlsx.file_name}
+            dataKey="process_detail_sheet_xlsx"
+            icon="download"
+          />
+        )}
+      </span>
+    </div>
+  )
+}
+
+export default function ProcessCapaDetail() {
+  const revision = useApp((state) => state.revision)
+  const period = useApp((state) => state.period)
+  const resolved = useApp((state) => state.resolved)
+  const theme = useDocumentTheme()
+  // 방문 값 — 이 화면이 살아 있는 동안(열린 탭)만. 주소 인자로 들어왔으면 그 길.
+  const [ask, setAsk] = useState<Ask | null>(() => askFromSearch(window.location.search))
+  const [applied, setApplied] = useState<string | null>(null)
+  const [month, setMonth] = useState<number | null>(null)
+  const [anchor, setAnchor] = useState<{ key: string; month: number | null }>({ key: '', month: null })
+  // 보기 조건 · 근거 상자 — 화면 값 칸(탭을 닫아도 남는다).
+  const [view, setView] = useScreenValue<ViewState>(SCREEN, 'view', DEFAULT_VIEW)
+  const [evidenceOpen, setEvidenceOpen] = useScreenValue(SCREEN, 'evidence.open', false)
+  const [upeh, setUpeh] = useScreenValue<Upeh>(UPEH_SCREEN, UPEH_NAME, DEFAULT_UPEH)
+
+  const askKey = JSON.stringify(ask)
+  const search = useMemo(
+    () => viewSearch({ revision, period }, ask, view, upeh, theme).toString(),
+    [revision, period, ask, view, upeh, theme],
+  )
+  const result = useProcessDetail(search, resolved)
+  const blocks = useMemo(() => screenBlocks(result.data), [result.data])
+  const entry = blocks.entry
+  const frame = blocks['canvas.frame']
+
+  // 새 길(들어옴 · 공정을 바꿈)의 답이 오면 그 달을 열고 가로 시작 위치를 정한다(한 번만 — 그리는 동안 고친다).
+  if (entry && !result.isPlaceholderData && applied !== askKey) {
+    setApplied(askKey)
+    setMonth(entry.month)
+    setAnchor({ key: `${entry.process}:${entry.scroll_month ?? ''}:${askKey}`, month: entry.scroll_month })
+  }
+  // 들어온 길이 가리키는 구획을 다시 편다(보기 조건은 화면 값 칸 — 바깥 저장소라 그린 뒤에 적는다).
+  const reopen = applied === askKey ? (entry?.reopen ?? null) : null
+  useEffect(() => {
+    if (!reopen) return
+    const next = reopened(view.opened, reopen)
+    if (next !== view.opened) setView({ ...view, opened: next })
+  }, [reopen, view, setView])
+
+  // 조회 조건 줄 · 알림을 껍데기에 알린다(같은 값 · 같은 지문은 껍데기가 거른다).
+  useEffect(() => {
+    if (blocks.conditions) appStore.getState().noteConditions(SCREEN, blocks.conditions as Conditions)
+    const notes: AlertNote[] = blocks.alerts?.items ?? []
+    alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
+  }, [blocks.conditions, blocks.alerts])
+
+  const months = frame?.months ?? []
+  const shownMonth = month !== null && months.includes(month) ? month : (entry?.month ?? null)
+  const evidence = shownMonth !== null ? blocks['evidence.months']?.[String(shownMonth)] : undefined
+  const header = blocks.header
+  const steps = blocks.steps
+  const links = blocks.links
+  const tools = blocks.tools
+  const card = blocks['card.condition']
+  const error = blocks.error
+
+  const pickProcess = (process: string) => setAsk({ process, ...(shownMonth !== null ? { keep: shownMonth } : {}) })
+  const stepTo = (process?: string, target?: number | null) => {
+    if (!process) return
+    setAsk({ process, ...(target !== null && target !== undefined ? { month: target } : {}) })
+  }
+  const openShortening = () => {
+    if (!entry) return
+    // 필요 단축 일정 「강조 공정」 — 그 화면이 읽는 화면 값 칸(공정 필터는 건드리지 않는다).
+    writeScreenValue('required_shortening', 'highlight', entry.process)
+    go(hrefFor('required_shortening'))
+  }
+  const onPress = (press: ChartPress) => pressedMonth(press.points, months)
+
+  return (
+    <div className="pcd-screen" data-testid="process-capa-detail">
+      <h1 className="capa-sr-only">{blocks.title?.items[0] ?? TITLE}</h1>
+      {card ? (
+        <ConditionCard
+          block={card}
+          products={view.products}
+          setProducts={(products) => setView({ ...view, products })}
+          upeh={upeh}
+          setUpeh={setUpeh}
+        />
+      ) : null}
+      {entry ? <ProcessPicker options={entry.options} current={entry.process} onPick={pickProcess} /> : null}
+      {result.isError ? (
+        <div className="capa-data-error" role="alert">
+          {(result.error instanceof ApiError ? result.error.detail : null) ?? SHELL_TEXT.failed}
+        </div>
+      ) : null}
+      {error?.mark ? <ErrorMark text={error.mark} /> : null}
+      {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
+      {blocks.empty ? <Caption text={blocks.empty.items[0] ?? ''} /> : null}
+      {header ? (
+        <div className="pcd-row pcd-head" data-key="process_detail_header">
+          <span className="pcd-head-name">
+            <strong>{header.label}</strong>
+            {header.badges.map((badge, index) => (
+              <Badge key={index} color={badge.color} text={badge.text} />
+            ))}
+          </span>
+          {steps ? (
+            <span className="pcd-steps">
+              <TertiaryButton
+                label={steps.previous.label}
+                srOnlyLabel
+                className="pcd-step"
+                dataKey="process_detail_previous_process"
+                help={steps.previous.help}
+                disabled={steps.previous.disabled}
+                onClick={() => stepTo(steps.previous.process, steps.previous.month)}
+              />
+              <Caption text={steps.position} help={steps.help} className="pcd-inline" />
+              <TertiaryButton
+                label={steps.following.label}
+                srOnlyLabel
+                className="pcd-step pcd-step-next"
+                dataKey="process_detail_next_process"
+                help={steps.following.help}
+                disabled={steps.following.disabled}
+                onClick={() => stepTo(steps.following.process, steps.following.month)}
+              />
+            </span>
+          ) : null}
+          <span className="pcd-spacer" />
+          {links ? (
+            <>
+              <PageLink
+                label={links.constraint.label}
+                icon={links.constraint.icon}
+                href={hrefFor('constraint_simulation', { process: links.constraint.process })}
+                disabled={links.constraint.disabled}
+                help={links.constraint.help}
+                onGo={go}
+              />
+              <PageLink label={links.home.label} icon={links.home.icon} href={hrefFor(HOME_SCREEN)} onGo={go} />
+            </>
+          ) : null}
+        </div>
+      ) : null}
+      {blocks.effect ? <Caption icon={blocks.effect.icon} text={blocks.effect.text} help={blocks.effect.help} dataKey="process_detail_effect" /> : null}
+      {blocks.bands?.origin ? <Caption icon={blocks.bands.origin.icon} text={blocks.bands.origin.text} dataKey="process_detail_origin_band" /> : null}
+      {blocks.bands?.card ? (
+        <div className="pcd-row" data-key="process_detail_card_band">
+          <Caption icon={blocks.bands.card.icon} text={blocks.bands.card.text} help={blocks.bands.card.help} className="pcd-inline" />
+          <TertiaryButton
+            label={blocks.bands.card.back.label}
+            icon="arrow_back"
+            help={blocks.bands.card.back.help}
+            dataKey="process_detail_back_to_shortening"
+            onClick={openShortening}
+          />
+        </div>
+      ) : null}
+      {blocks.kpis ? (
+        <div className="capa-metric-row pcd-kpis" data-key="process_detail_kpis">
+          {blocks.kpis.items.map((item, index) => (
+            <Kpi key={item.label} item={item} index={index} />
+          ))}
+        </div>
+      ) : null}
+      {tools ? <ToolRow tools={tools} view={view} setView={setView} search={search} /> : null}
+      {frame ? (
+        <Canvas
+          labels={blocks['canvas.labels'] ?? null}
+          months={blocks['canvas.months'] ?? null}
+          frame={frame}
+          month={shownMonth}
+          anchor={anchor.key}
+          anchorPx={initialScroll(months, anchor.month, frame.column_px)}
+          pressedMonth={onPress}
+          onMonth={(picked) => {
+            if (picked !== null) setMonth(picked)
+            // 칸을 누르면 접힌 산출 근거를 편다(2026-11-12 k-c5) — 축 밖 점이면 달은 그대로.
+            setEvidenceOpen(true)
+          }}
+        />
+      ) : null}
+      {tools?.more.length ? (
+        <div className="pcd-row pcd-more">
+          {tools.more.map((item) => (
+            <Toggle
+              key={item.key}
+              label={item.label}
+              on={item.on}
+              dataKey={`process_detail_${item.key}`}
+              onChange={(on) => setView(item.key === 'show_all_units' ? { ...view, showAllUnits: on } : { ...view, showAllArrows: on })}
+            />
+          ))}
+        </div>
+      ) : null}
+      {blocks.absent ? (
+        <div className="pcd-absent" data-key="process_detail_dynamic_absent">
+          {blocks.absent.mark ? <ErrorMark text={blocks.absent.mark} /> : null}
+          {blocks.absent.line ? <Caption text={blocks.absent.line} help={blocks.absent.help} /> : null}
+        </div>
+      ) : null}
+      {evidence && shownMonth !== null ? (
+        <Evidence
+          months={months}
+          month={shownMonth}
+          data={evidence}
+          search={search}
+          open={evidenceOpen}
+          setOpen={setEvidenceOpen}
+          onStep={(step) => {
+            setMonth(steppedMonth(months, shownMonth, step))
+            setEvidenceOpen(true)
+          }}
+          shorteningHelp={entry?.shortening_link_help ?? null}
+          onGo={go}
+          onShortening={openShortening}
+          onGap={() => go(hrefFor('available_equipment_status'))}
+        />
+      ) : null}
+      {blocks.closing ? (
+        <div className="pcd-closing" data-key="process_detail_closing">
+          {blocks.closing.marks.map((mark) => (
+            <Caption key={mark.text} icon={mark.icon} text={mark.text} help={mark.help} />
+          ))}
+          {blocks.closing.link ? (
+            <TertiaryButton
+              label={blocks.closing.link.label}
+              icon="arrow_forward"
+              help={blocks.closing.link.help}
+              dataKey="process_detail_open_shortening_tab"
+              onClick={openShortening}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      {result.isFetching && !result.isPending ? (
+        <span className="pcd-busy" aria-live="polite">
+          <Icon name="progress_activity" />
+        </span>
+      ) : null}
+    </div>
+  )
+}

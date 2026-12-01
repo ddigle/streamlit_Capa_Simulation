@@ -2164,19 +2164,9 @@ def route_factors(done: Done, month: int) -> dict[str, Any]:
         out["empty"] = "이 달 이 공정의 경로가 없습니다."
     else:
         labels = {"ST": "ST(분)"}
-        out[f"{VIEW}/route_factors"] = {
-            "columns": [
-                {
-                    "name": str(name),
-                    "label": labels.get(str(name), str(name)),
-                    "help": ROUTE_LOAD_BASIS_HELP if name == ROUTE_LOAD_BASIS_COLUMN else None,
-                }
-                for name in routes.columns
-            ],
-            "rows": [
-                [cell(value) for value in record] for record in routes.itertuples(index=False)
-            ],
-        }
+        out[f"{VIEW}/route_factors"] = _plain_table(
+            routes, labels=labels, helps={ROUTE_LOAD_BASIS_COLUMN: ROUTE_LOAD_BASIS_HELP}, cell=cell
+        )
     common = trace.common_factors
     parts = []
     if common.run_day is not None:
@@ -2194,13 +2184,60 @@ def route_factors(done: Done, month: int) -> dict[str, Any]:
     if not trace.excluded.empty:
         out["excluded"] = {
             "caption": f"제외 경로 {len(trace.excluded)}행(규칙상 제외 포함)",
-            "columns": [{"name": str(c), "label": str(c)} for c in trace.excluded.columns],
-            "rows": [
-                [cell(value) for value in record]
-                for record in trace.excluded.itertuples(index=False)
-            ],
+            "table": _plain_table(trace.excluded, labels={}, helps={}, cell=cell),
         }
     return out
+
+
+def _cell_text(value: Any) -> str:
+    """읽기 표 칸 글 — 빈 값은 빈 글(지금 `placeholder=""`), 실수는 넷째 자리까지(끝 0 걷음)."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return str(value)
+    if isinstance(value, float):
+        return (
+            f"{value:,.4f}".rstrip("0").rstrip(".") if not value.is_integer() else f"{value:,.0f}"
+        )
+    if isinstance(value, int):
+        return f"{value:,}"
+    return str(value)
+
+
+def _plain_table(
+    frame: pd.DataFrame,
+    *,
+    labels: Mapping[str, str],
+    helps: Mapping[str, str],
+    cell: Any,
+) -> dict[str, Any]:
+    """공용 읽기 표(`DataTable`) 꼴 — 칸마다 {원래 값, 보일 글}. 수 칸은 오른쪽."""
+    import pandas as pd
+
+    numeric = {
+        str(name)
+        for name in frame.columns
+        if pd.api.types.is_numeric_dtype(frame[name])
+        and not pd.api.types.is_bool_dtype(frame[name])
+    }
+    return {
+        "columns": [
+            {
+                "name": str(name),
+                "label": labels.get(str(name), str(name)),
+                "kind": "number" if str(name) in numeric else "text",
+                "align": "right" if str(name) in numeric else "left",
+                "width": "small",
+                "help": helps.get(str(name)),
+            }
+            for name in frame.columns
+        ],
+        "rows": [
+            [{"value": cell(value), "text": _cell_text(cell(value))} for value in record]
+            for record in frame.itertuples(index=False)
+        ],
+        "height": "content",
+    }
 
 
 def units_csv(done: Done) -> tuple[str, bytes] | None:
