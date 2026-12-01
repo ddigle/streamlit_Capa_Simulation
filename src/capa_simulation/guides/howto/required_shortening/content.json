@@ -430,7 +430,7 @@
     "차례": ["progress_board"],
     "마감": ["qual_calc"],
     "계산기": ["qual_calc"],
-    "진척": ["compare_baseline", "record_week"],
+    "진척": ["progress_board", "compare_baseline", "record_week"],
     "비교": ["compare_baseline"],
     "기준선": ["compare_baseline", "save_baseline"],
     "저장": ["save_baseline", "record_week"],
@@ -440,7 +440,7 @@
     "보고": ["download_report"],
     "엑셀": ["download_report"],
     "CSV": ["download_report"],
-    "공정": ["narrow_scope", "read_plan"],
+    "공정": ["read_plan", "progress_board", "narrow_scope"],
     "기간": ["narrow_scope"],
     "필터": ["narrow_scope"]
   }
