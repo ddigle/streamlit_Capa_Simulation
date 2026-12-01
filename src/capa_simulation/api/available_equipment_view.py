@@ -446,18 +446,22 @@ def common_notes(opened: Opened, stored_cutoff: pd.DataFrame) -> list[dict[str, 
 
 # --------------------------------------------------------------------------- 표 꼴
 def _cell(value: Any, text: str | None = None) -> dict[str, Any]:
+    """칸 하나 — 보일 글이 없으면 칸 설정 없는 `st.dataframe` 수 칸 글(`cell_text.streamlit_number`
+    — 쉼표 없는 정수 · 소수 넷째 자리 반올림 · 끝 0 뗌)이다."""
     import pandas as pd
+
+    from capa_simulation.api.cell_text import streamlit_number
 
     if value is None or (not isinstance(value, str) and pd.isna(value)):
         return {"value": None, "text": ""}
     if hasattr(value, "item") and not isinstance(value, str):
         value = value.item()
     if isinstance(value, float) and value.is_integer() and text is None:
-        return {"value": int(value), "text": f"{int(value):,}"}
+        return {"value": int(value), "text": streamlit_number(value)}
     if isinstance(value, int) and not isinstance(value, bool):
-        return {"value": value, "text": f"{value:,}" if text is None else text}
+        return {"value": value, "text": streamlit_number(value) if text is None else text}
     if isinstance(value, float):
-        return {"value": value, "text": f"{value:,}" if text is None else text}
+        return {"value": value, "text": streamlit_number(value) if text is None else text}
     if hasattr(value, "isoformat"):
         shown = value.isoformat()[:10]
         return {"value": shown, "text": shown if text is None else text}
@@ -641,9 +645,8 @@ def explore_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[
         ],
     ].sort_values(["비가동대수", "공정소분류"], ascending=[False, True])
     out[f"{SUMMARY}/process.heading"] = {"items": [PROCESS_HEADING]}
-    out[f"{SUMMARY}/process.table"] = frame_table(
-        process_rows, texts={"공정소분류": lambda value: labels.label(value)}
-    )
+    # 지금 `_table` 처럼 공정 칸은 값부터 표시명이다(차례는 원본 공정명으로 위에서 정했다).
+    out[f"{SUMMARY}/process.table"] = frame_table(labels.frame(process_rows, "공정소분류"))
     return out
 
 

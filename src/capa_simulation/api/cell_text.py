@@ -10,6 +10,9 @@
   `%d` 는 `parseInt` 라 0 쪽으로 버린다(2.9 → 「2」).
 - % 막대 칸(`percent_progress_column`)은 소수 둘째 자리 고정이다 — 저장소에 이미 있는 파이썬 쌍둥이
   `services.edit_grid.fixed_percent_text`(설계 규칙 UI-DAT-12)를 그대로 쓴다.
+- 칸 설정이 없는 수 칸은 Streamlit `formatNumber` 기본 꼴이다(`streamlit_number`) — 정수 칸은
+  자릿수 쉼표 없이, 실수 칸은 소수 넷째 자리에서 반올림하고 끝 0 을 뗀다(numbro mantissa 4 ·
+  trimMantissa — 406.33299999999997 → 「406.333」).
 - 빈 값(None · NaN)은 빈 글이다(Streamlit 이 빈칸으로 그린다). 무한대도 빈 글이다.
 """
 
@@ -57,3 +60,20 @@ def percent(value: object) -> str:
     """% 막대 칸 글(분수 → 「96.10%」). 빈 값이면 빈 글."""
     number = _number(value)
     return "" if number is None else fixed_percent_text(number, PERCENT_DIGITS)
+
+
+def streamlit_number(value: object) -> str:
+    """칸 설정 없는 `st.dataframe` 수 칸 글 — Streamlit 프런트 `formatNumber(값)` 기본 갈래.
+
+    정수 칸(걸음 1 → 소수 0자리)과 정수 값인 실수는 쉼표 없는 정수 글, 실수는 소수 넷째 자리(값이
+    1e-4 보다 작으면 그 지수만큼)에서 JS `toFixed` 로 반올림하고 끝 0 · 점을 뗀다."""
+    number = _number(value)
+    if number is None:
+        return ""
+    if number.is_integer():
+        return str(int(number))
+    digits = 4 if abs(number) >= 1e-4 else abs(int(f"{number:e}".split("e")[1]))
+    text = js_fixed(number, digits)
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return "0" if text == "-0" else text

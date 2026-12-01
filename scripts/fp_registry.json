@@ -2563,6 +2563,58 @@
      }
     },
     {
+     "id": "available_equipment_status@Summary/weekly.trend",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "session": {
+       "equipment_explorer_expression_주차별 추이": "표"
+      }
+     },
+     "producer": "equipment_explorer._availability(「표」 표현 — 주차별 합계 st.dataframe(_table(trend))) ← simulation_cache.get_weekly_equipment_availability · React 「표」 보기와 그림(weekly.figure)이 같은 trend 로 그린다",
+     "api": {
+      "view": "available-equipment",
+      "block": "available_equipment_status@Summary/weekly.trend"
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "Weeknum"
+      ],
+      "index": "hidden",
+      "display": true
+     }
+    },
+    {
+     "id": "available_equipment_status@Summary/process.table",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "session": {
+       "equipment_explorer_availability_view": "공정별 내역"
+      }
+     },
+     "producer": "equipment_explorer._availability(「공정별 내역」 보기 — 마지막 주 공정소분류 표 st.dataframe(_table(latest)))",
+     "api": {
+      "view": "available-equipment",
+      "block": "available_equipment_status@Summary/process.table"
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "공정소분류"
+      ],
+      "index": "hidden",
+      "display": true
+     }
+    },
+    {
      "id": "available_equipment_status@Preference/alerts",
      "kind": "alerts",
      "tab": "Preference",

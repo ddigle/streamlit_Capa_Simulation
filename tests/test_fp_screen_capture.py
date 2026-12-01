@@ -959,12 +959,30 @@ def _capture(
         for preset in sorted(name for name in dialogs if name is not None):
             render(stem, None, preset, dialog=True)
         presets = {
-            _preset_of(spec)
+            (_preset_of(spec), spec.tab)
             for spec in screen_specs
             if spec.apptest.get("source") not in ("dialog", "dialog_table")
         }
-        for preset in sorted(name for name in presets if name is not None):
-            render(stem, None, preset)
+        for preset, tab_name in sorted(
+            (item for item in presets if item[0] is not None),
+            key=lambda item: (item[1] or "", item[0]),
+        ):
+            if tab_name is None:
+                render(stem, None, preset)
+                continue
+            # 탭 안 덩이의 세션 판(가용설비 현황 Summary 의 「표」 표현 · 「공정별 내역」 보기) —
+            # 그 탭을 연 채 세션 값을 적고 그린다(첫 그림이 본 탭 줄에서 탭 열쇠 · 이름표를 찾는다).
+            found_tab = next(
+                (
+                    (key, label)
+                    for key, labels in _unique_tabs(seen)
+                    for label in labels
+                    if tab_label(label) == tab_name
+                ),
+                None,
+            )
+            if found_tab is not None:
+                render(stem, found_tab, preset)
         if not sweep:
             continue
         for key, labels in _unique_tabs(seen):

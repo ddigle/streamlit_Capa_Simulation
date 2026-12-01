@@ -128,6 +128,17 @@ def test_the_weekly_trend_has_its_heading_value_long_data_and_a_stacked_bar(app:
     figure = blocks["available_equipment_status@Summary/weekly.figure"]
     assert figure["layout"]["barmode"] == "stack"
     assert [trace["name"] for trace in figure["data"]] == ["가용대수", "비가동대수"]
+    # 그리는 자료 = 지문 자료(F1) — 그림 막대는 「표」 보기(weekly.trend · 지문 등록 덩이)와 같은
+    # 주 · 같은 값이다. 「표」 칸 글은 칸 설정 없는 st.dataframe 수 꼴(F2 — 긴 소수 글 없음).
+    trend = blocks["available_equipment_status@Summary/weekly.trend"]
+    names = [column["name"] for column in trend["columns"]]
+    weeks = [row[names.index("Weeknum")]["value"] for row in trend["rows"]]
+    for trace in figure["data"]:
+        assert trace["x"] == weeks
+        assert trace["y"] == [
+            float(row[names.index(trace["name"])]["value"]) for row in trend["rows"]
+        ]
+    assert all(len(cell["text"]) <= 12 for row in trend["rows"] for cell in row)
     # 거꾸로 된 기간은 결과 대신 까닭 한 줄이다(지금 화면 st.error 와 같은 글).
     upside = _blocks(app, "?start=2027-02-01&end=2027-01-01")
     assert upside["available_equipment_status@Summary/error"] == {"items": [view.PERIOD_ERROR]}

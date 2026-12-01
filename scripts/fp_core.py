@@ -343,11 +343,31 @@ def printf_cell(value: Any, pattern: str) -> str | None:
     return f"{match.group('head')}{body}{match.group('tail')}"
 
 
+def default_number_text(value: float | int) -> str:
+    """칸 설정 없는 수 칸 — Streamlit 프런트 `formatNumber(값)` 기본 갈래(numbro). 정수(정수 칸은
+    걸음 1 → 소수 0자리)는 쉼표 없이, 실수는 소수 넷째 자리(1e-4 보다 작으면 그 지수만큼)에서
+    toFixed 로 반올림하고 끝 0 을 뗀다(trimMantissa)."""
+    number = float(value)
+    if number.is_integer():
+        return str(int(number))
+    exponent = abs(int(f"{number:e}".split("e")[1]))
+    body = _js_fixed(number, 4 if abs(number) >= 1e-4 else exponent)
+    if "." in body:
+        body = body.rstrip("0").rstrip(".")
+    return "0" if body == "-0" else body
+
+
 def browser_cell_text(value: Any, config: Mapping[str, Any] | None) -> str | None:
-    """칸 설정 하나로 지은 보이는 글. 모르는 꼴이면 None."""
+    """칸 설정 하나로 지은 보이는 글. 모르는 꼴이면 None. 칸 설정이 없는 수 값은 Streamlit 기본
+    수 꼴(`default_number_text`)이다."""
     type_config = (config or {}).get("type_config") or {}
     kind = type_config.get("type")
-    if kind in (None, "text"):
+    if kind is None:
+        shown = canon(value)
+        if isinstance(shown, (int, float)) and not isinstance(shown, bool):
+            return default_number_text(shown)
+        return "" if shown is None else str(shown)
+    if kind == "text":
         shown = canon(value)
         return "" if shown is None else str(shown)
     if kind == "selectbox":
