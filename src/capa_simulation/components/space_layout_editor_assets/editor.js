@@ -2586,6 +2586,11 @@ export default function (component) {
     }
     return out
   }
+  // 「고른 호기」 탭이 보일 호기 id(고른 차례 — 앞이 기준, 마지막에 누른 것). 배치 편집은 고른 것 모두, 층 보기는 앞의 하나(호기 정보
+  // 줄 · 필요 단축 칸 `notePick` 과 같은 호기). 머리 「고른 호기 n개 · m줄」 의 n · 탭 수 · 줄은 모두 이 id 에서 센다.
+  function sheetPickIds(ids, view) {
+    return view ? (ids || []).slice(0, 1) : ids || []
+  }
   // 도면에서 강조할 호기 — 필터가 하나라도 걸렸으면 맞는 줄의 id 묶음, 아니면 null(강조 없음).
   function sheetHits(rows, columns, filters) {
     if (!sheetActive(columns, filters).length) return null
@@ -9142,8 +9147,7 @@ export default function (component) {
     })
   }
   // 고른 호기 id(고른 차례 — 마지막에 누른 것이 앞) — 보기 · 편집 모두 Ctrl · Shift+누르기로 여럿(모듈 묶음은 묶음에 하나 — 줄은
-  // 형제까지 `pickedRows` 가 붙인다). 창 「고른 호기」 줄은 편집이면 모두, 보기면 앞의 하나(마지막에 누른 것 — 호기 정보 줄 · 필요
-  // 단축 칸 `notePick` 과 같은 호기)다.
+  // 형제까지 `pickedRows` 가 붙인다). 창 「고른 호기」 탭이 이 가운데 무엇을 보이나는 `sheetPickIds`.
   function pickedUnitIds() {
     const ids = [...S.selection].filter((id) => isUnit(S.items.get(id) || {}))
     if (S.selected && ids.includes(S.selected)) return [S.selected, ...ids.filter((id) => id !== S.selected)]
@@ -9360,8 +9364,8 @@ export default function (component) {
     if (S.drag) return
     const rows = sheetRows()
     const columns = S.sheet.columns
-    const ids = pickedUnitIds()
-    const picked = VIEW ? pickedRows(rows, ids[0]) : pickedRowsMany(rows, ids)
+    const ids = sheetPickIds(pickedUnitIds(), VIEW)
+    const picked = pickedRowsMany(rows, ids)
     const active = sheetActive(columns, state.filters)
     const matched = active.length ? sheetMatch(rows, columns, state.filters) : rows
     const filterTab = state.tab === 'filter'

@@ -41,6 +41,10 @@ process.stdout.write(JSON.stringify({
   values: (input.values || []).map((c) => distinctValues(c.rows, c.index, c.type)),
   picked: (input.picked || []).map((c) => ids(pickedRows(c.rows, c.id))),
   many: (input.many || []).map((c) => ids(pickedRowsMany(c.rows, c.ids))),
+  shown: (input.shown || []).map((c) => {
+    const pick = sheetPickIds(c.ids, c.view)
+    return [pick, ids(pickedRowsMany(c.rows, pick))]
+  }),
   rowPicks: (input.rowPicks || []).map((c) => sheetRowPick(c.selection, c.id, c.keep)),
   hits: (input.hits || []).map((c) => hits(sheetHits(c.rows, c.columns, c.filters))),
   active: (input.active || []).map((c) => sheetActive(c.columns, c.filters)),
@@ -250,6 +254,40 @@ def test_many_picked_units_join_in_order_without_repeats() -> None:
         }
     )
     assert result["many"] == [["C", "A-2", "A-1", "B"], [], ["B"]]
+
+
+def test_the_viewer_picked_tab_counts_and_lists_the_same_one_unit() -> None:
+    """「고른 호기」 탭의 머리 「고른 호기 n개 · m줄」 · 탭 수 · 줄은 같은 id(`sheetPickIds`)에서
+    센다 — 층 보기는 여러 대를 골라도 앞의 하나(기준 — 마지막에 누른 것, 호기 정보 줄 · 필요 단축
+    칸과 같은 호기)라 「고른 호기 1개」, 배치 편집은 고른 것 모두다. 모듈 묶음은 그 묶음 줄 전부."""
+    rows = [
+        {"id": "A-1", "group": "A", "cells": []},
+        {"id": "A-2", "group": "A", "cells": []},
+        {"id": "B", "group": None, "cells": []},
+        {"id": "C", "group": None, "cells": []},
+    ]
+    result = _run(
+        {
+            "shown": [
+                {"rows": rows, "ids": ["C", "B"], "view": True},
+                {"rows": rows, "ids": ["A-2", "C"], "view": True},
+                {"rows": rows, "ids": ["C", "B"], "view": False},
+                {"rows": rows, "ids": [], "view": True},
+            ]
+        }
+    )
+    assert result["shown"] == [
+        [["C"], ["C"]],
+        [["A-2"], ["A-2", "A-1"]],
+        [["C", "B"], ["C", "B"]],
+        [[], []],
+    ]
+    render = JS[JS.index("  function renderSheet(fromUser) {") :]
+    render = render[: render.index("    const chipKey = ")]
+    assert "const ids = sheetPickIds(pickedUnitIds(), VIEW)" in render
+    assert "const picked = pickedRowsMany(rows, ids)" in render
+    assert "`고른 호기 ${ids.length}개 · ${picked.length}줄`" in render
+    assert render.count("const ids = ") == 1
 
 
 def test_a_row_press_in_the_picked_tab_keeps_the_picked_rows() -> None:
