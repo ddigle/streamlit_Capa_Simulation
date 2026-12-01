@@ -1635,7 +1635,8 @@ def conditions_block(done: Done) -> dict[str, Any]:
                 "slug": "equipment_scenario",
                 "name": "설비 시나리오",
                 "status": status,
-                "value": value,
+                # 껍데기 조건 줄은 글자 그대로 그린다 — 막음 역슬래시를 걷는다(items 는 지금 글).
+                "value": plain(value),
                 "icon": "precision_manufacturing",
                 "pending": False,
             }
