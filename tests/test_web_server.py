@@ -1,0 +1,297 @@
+# Purpose: 새 서버의 경로 표 · 기동 확인 · 진입 값 · 편집본 손잡이 · Streamlit 없음을 지킨다.
+
+"""새 서버(`capa_simulation.api`) 시험.
+
+포트 · 브라우저 없이 ASGI 를 직접 부른다(`asgi_driver`). 빌드 결과물은 저장소에 커밋하지 않으므로
+(시험 빌드) 시험마다 `tmp_path` 에 가짜 결과물을 둔다.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from asgi_driver import AsgiResponse, _http, http
+from child_env import narrow_child_env
+from sso_support import use_config
+
+from capa_simulation.api import host
+from capa_simulation.api.app import API_PREFIX
+from capa_simulation.api.drafts import FAMILIES, DraftHandles, DraftKey
+from capa_simulation.api.identity_gate import tab_mark
+from capa_simulation.auth import grades, request_context
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+
+import run_web_server  # noqa: E402
+
+INDEX = "<!doctype html><title>Capa</title><div id=root></div>"
+
+
+@pytest.fixture
+def www(tmp_path: Path) -> Path:
+    root = tmp_path / "release"
+    (root / "assets").mkdir(parents=True)
+    (root / "index.html").write_text(INDEX, encoding="utf-8")
+    (root / "assets" / "index-abc123.js").write_text("console.log(1)", encoding="utf-8")
+    (root / ".vite").mkdir()
+    (root / ".vite" / "manifest.json").write_text("{}", encoding="utf-8")
+    (root / "favicon.svg").write_text("<svg/>", encoding="utf-8")
+    return root
+
+
+def _get(app: object, target: str, **headers: str) -> AsgiResponse:
+    return http(app, "GET", target, headers=headers)  # type: ignore[arg-type]
+
+
+def test_health_answers_ok_without_the_stage_header(www: Path) -> None:
+    app = host.create_host(www)
+    for method in ("GET", "HEAD"):
+        response = http(app, method, host.HEALTH_PATH)
+        assert response.status == 200
+        assert response.header("x-capa-stage") is None
+    assert _get(app, host.HEALTH_PATH).text == "ok"
+
+
+def test_screen_addresses_fall_back_to_the_shell(www: Path) -> None:
+    app = host.create_host(www)
+    for target in ("/", "/static_capa", "/dynamic_capa", "/mod-demo_tool-first_page", "/home?x=1"):
+        response = _get(app, target)
+        assert response.status == 200, target
+        assert response.text == INDEX, target
+        assert response.header("cache-control") == "no-cache", target
+
+
+def test_fingerprinted_assets_are_cached_and_missing_ones_are_real_404(www: Path) -> None:
+    app = host.create_host(www)
+
+    found = _get(app, "/assets/index-abc123.js")
+    assert found.status == 200
+    assert found.header("cache-control") == host.ASSET_CACHE
+    missing = _get(app, "/assets/index-gone.js")
+    assert missing.status == 404 and missing.text != INDEX
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "/_stcore/stream",
+        "/_stcore/host-config",
+        "/auth/login",
+        "/capa/notice",
+        "/app/static/none.txt",
+        "/.vite/manifest.json",
+        "/.vite",
+        "/missing.js",
+        "/api",
+        "/api/v2/anything",
+    ],
+)
+def test_reserved_prefixes_and_files_never_fall_back_to_the_shell(www: Path, target: str) -> None:
+    response = _get(host.create_host(www), target)
+
+    assert response.status == 404, target
+    assert response.text != INDEX
+
+
+def test_every_no_fallback_prefix_is_pinned() -> None:
+    assert host.NO_FALLBACK_PREFIXES == (
+        "/_stcore/",
+        "/auth/",
+        "/capa/",
+        "/api/",
+        "/app/static/",
+        "/assets/",
+        "/.vite/",
+    )
+
+
+def test_unknown_api_paths_answer_json_404_with_api_headers(www: Path) -> None:
+    app = host.create_host(www)
+    inside = _get(app, f"{API_PREFIX}/nothing/here")
+    outside = _get(app, "/api/other")
+
+    assert inside.status == 404 and json.loads(inside.text)["error"] == "not_found"
+    assert inside.header("x-capa-api") == "1"
+    assert inside.header("cache-control") == "no-store"
+    assert outside.status == 404 and json.loads(outside.text)["error"] == "not_found"
+    post = http(app, "POST", f"{API_PREFIX}/nothing")
+    assert post.status == 404
+
+
+def test_me_reports_the_development_path_and_the_tab_mark(www: Path) -> None:
+    app = host.create_host(www)
+    response = _get(app, f"{API_PREFIX}/me", **{"x-capa-tab": "tab-a1"})
+    body = json.loads(response.text)
+
+    assert response.status == 200
+    assert response.header("x-content-type-options") == "nosniff"
+    assert set(body) == {"data", "alerts", "versions"}
+    data = body["data"]
+    assert data["signed_in"] is False and data["loginid"] is None
+    assert data["grade"] == grades.DEVELOPER and data["unrestricted"] is True
+    assert data["sso"] == "off" and data["operational"] is False
+    assert data["tab"] == "tab-a1"
+    assert request_context.current() is None
+
+
+def test_overlapping_requests_keep_their_own_tab_marks(www: Path) -> None:
+    app = host.create_host(www)
+
+    async def many() -> list[AsgiResponse]:
+        return list(
+            await asyncio.gather(
+                *(
+                    _http(app, "GET", f"{API_PREFIX}/me", {"x-capa-tab": f"tab-{i}"}, [b""])
+                    for i in range(20)
+                )
+            )
+        )
+
+    tabs = [json.loads(response.text)["data"]["tab"] for response in asyncio.run(many())]
+    assert tabs == [f"tab-{i}" for i in range(20)]
+
+
+def test_tab_marks_outside_the_shape_are_dropped() -> None:
+    assert tab_mark("abc-DEF_12") == "abc-DEF_12"
+    for raw in (None, "", "a b", "x" * 65, "탭", "a;b"):
+        assert tab_mark(raw) is None
+
+
+def test_the_judge_is_installed_when_the_host_starts(www: Path) -> None:
+    assert grades.caller_source() is None
+    host.create_host(www)
+
+    assert grades.caller_source() is request_context.api_caller
+
+
+def test_the_host_refuses_to_start_when_sso_is_on(www: Path) -> None:
+    use_config()
+
+    with pytest.raises(host.HostStartError, match="CAPA_SSO=off"):
+        host.create_host(www)
+    assert grades.caller_source() is None
+
+
+def test_a_missing_build_is_a_plain_503_not_a_crash(tmp_path: Path) -> None:
+    app = host.create_host(tmp_path / "no-build")
+
+    response = _get(app, "/static_capa")
+    assert response.status == 503
+    assert _get(app, host.HEALTH_PATH).status == 200
+    assert _get(app, f"{API_PREFIX}/me").status == 200
+
+
+def test_large_shell_responses_are_compressed(www: Path) -> None:
+    (www / "index.html").write_text(INDEX + "<!--" + "x" * 2000 + "-->", encoding="utf-8")
+    response = _get(host.create_host(www), "/", **{"accept-encoding": "gzip"})
+
+    assert response.header("content-encoding") == "gzip"
+
+
+def test_the_runner_pins_host_workers_and_access_log() -> None:
+    args = run_web_server.build_parser().parse_args(["--port", "8765"])
+    options = run_web_server.uvicorn_options(args)
+
+    assert options["host"] == "127.0.0.1"
+    assert options["port"] == 8765
+    assert options["workers"] == 1
+    assert options["access_log"] is False
+    assert options["timeout_graceful_shutdown"] > 0
+    public = run_web_server.build_parser().parse_args(["--port", "8080", "--host", "0.0.0.0"])
+    assert run_web_server.uvicorn_options(public)["host"] == "0.0.0.0"
+    with pytest.raises(SystemExit):
+        run_web_server.build_parser().parse_args([])
+
+
+def test_the_runner_stops_with_a_readable_reason_when_sso_is_on(
+    capsys: pytest.CaptureFixture[str], www: Path
+) -> None:
+    use_config()
+
+    assert run_web_server.main(["--port", "8765", "--www", str(www)]) == 2
+    assert "CAPA_SSO=off" in capsys.readouterr().err
+
+
+def test_draft_handles_are_one_per_key_and_owner_only() -> None:
+    handles = DraftHandles()
+    key = DraftKey(user="", tab="tab-1", family="scenario", target="scenario-demo")
+    first = handles.open(key, base="rev-1", now=1.0)
+    again = handles.open(key, base="rev-1", now=2.0)
+
+    assert again.draft_id == first.draft_id and again.touched_at == 2.0
+    other = handles.open(DraftKey("", "tab-2", "scenario", "scenario-demo"), base="rev-1", now=3.0)
+    assert other.draft_id != first.draft_id
+    assert handles.get(first.draft_id, user="") == again
+    assert handles.get(first.draft_id, user="someone") is None
+    assert handles.close(first.draft_id, user="someone") is False
+    assert handles.close(first.draft_id, user="") is True
+    assert handles.get(first.draft_id, user="") is None
+    assert set(FAMILIES) == {"scenario", "equipment", "extra_process", "manual_downtime", "upload"}
+    with pytest.raises(ValueError):
+        handles.open(DraftKey("", "t", "nope", "x"), base="", now=0.0)  # type: ignore[arg-type]
+
+
+_GUARD = """
+import importlib.util, pathlib, sys
+sys.path.insert(0, sys.argv[1])
+from asgi_driver import http
+from capa_simulation.api.host import create_host
+www = pathlib.Path(sys.argv[2])
+app = create_host(www)
+for method, target in [
+    ("GET", "/_stcore/health"), ("HEAD", "/_stcore/health"), ("GET", "/api/v1/me"),
+    ("GET", "/api/v1/none"), ("POST", "/api/v1/none"), ("GET", "/api/x"), ("GET", "/"),
+    ("GET", "/static_capa"), ("GET", "/assets/index-abc123.js"), ("GET", "/app/static/x"),
+    ("GET", "/.vite/manifest.json"), ("GET", "/auth/login"),
+]:
+    http(app, method, target)
+spec = importlib.util.spec_from_file_location("run_web_server", sys.argv[3])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+module.uvicorn_options(module.build_parser().parse_args(["--port", "8765"]))
+import capa_simulation.screen_links, capa_simulation.api.drafts
+loaded = sorted(name for name in sys.modules if name.split(".")[0] == "streamlit")
+print(",".join(loaded[:5]))
+raise SystemExit(1 if loaded else 0)
+"""
+
+
+def test_the_new_server_runs_every_route_without_streamlit(www: Path) -> None:
+    """앱을 세우고 경로를 모두 불러 본 뒤에도 Streamlit 이 없다(늦게 들이는 import 까지)."""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            _GUARD,
+            str(PROJECT_ROOT / "tests"),
+            str(www),
+            str(PROJECT_ROOT / "scripts" / "run_web_server.py"),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+        timeout=120,
+        env=narrow_child_env({"PYTHONPATH": str(PROJECT_ROOT / "src")}),
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_the_new_server_sources_never_import_streamlit() -> None:
+    sources = [
+        *sorted((PROJECT_ROOT / "src" / "capa_simulation" / "api").glob("*.py")),
+        PROJECT_ROOT / "src" / "capa_simulation" / "auth" / "request_context.py",
+        PROJECT_ROOT / "src" / "capa_simulation" / "screen_links.py",
+        PROJECT_ROOT / "scripts" / "run_web_server.py",
+    ]
+    for path in sources:
+        text = path.read_text(encoding="utf-8")
+        assert "import streamlit" not in text and "from streamlit" not in text, path

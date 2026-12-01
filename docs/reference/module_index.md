@@ -32,6 +32,10 @@
 - `app_pages/wip_status.py`
 - `app_pages/yield_actual.py`
 - `src/capa_simulation/alerts.py`
+- `src/capa_simulation/api/app.py`
+- `src/capa_simulation/api/drafts.py`
+- `src/capa_simulation/api/host.py`
+- `src/capa_simulation/api/identity_gate.py`
 - `src/capa_simulation/application_bootstrap.py`
 - `src/capa_simulation/audit/boot.py`
 - `src/capa_simulation/audit/chain.py`
@@ -54,6 +58,7 @@
 - `src/capa_simulation/auth/names.py`
 - `src/capa_simulation/auth/notice_poll.py`
 - `src/capa_simulation/auth/page_frame.py`
+- `src/capa_simulation/auth/request_context.py`
 - `src/capa_simulation/auth/runtime.py`
 - `src/capa_simulation/auth/server.py`
 - `src/capa_simulation/auth/tokens.py`

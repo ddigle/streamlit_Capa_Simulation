@@ -1,0 +1,174 @@
+# Purpose: 새 서버 앱을 세운다 — 상태 검사 · 창구 · 결과물 내주기 · 신원 칸 · 기동 확인.
+
+"""새 서버의 집(Streamlit 없는 Starlette 앱 하나 — 「집 A」).
+
+경로 표(새 화면 주소는 지금 주소를 뿌리에서 그대로 쓴다 — `screen_links`):
+
+- `/_stcore/health` GET · HEAD — 200 `ok`. 「살아 있음」 만 답한다(DB · 동기화 상태를 섞지 않는다).
+  이름은 Streamlit 것이지만 C-DEP 상태 검사 · 시작 임시 화면 · 화면 확인 도구가 이 주소를 묻는다.
+- `/api/v1/…` — 창구(`api.app`). 그 밖의 `/api/…` 도 JSON 404.
+- `/assets/…` — 빌드 결과물의 지문 이름 파일. 1년 캐시, 없으면 진짜 404.
+- `/app/static/…` — 저장소 `static/`(글꼴 · 가이드 예시판 — 지금 주소 그대로).
+- 그 밖의 GET(점 없는 화면 주소) — `index.html`(`no-cache`). 라우터가 주소를 푼다.
+
+**화면 껍데기로 떨어지지 않는 앞머리**(`NO_FALLBACK_PREFIXES`)는 시험이 못박는다 — Streamlit 이
+모르는 GET 에 `index.html` 200 을 내서 생긴 혼선을 되풀이하지 않는다. `/.vite/`(이름표 · 라이선스
+전문)는 웹에 내지 않는다.
+
+**기동 확인**(연결을 받기 전 — `create_host` 안):
+
+1. 통합인증이 **꺼짐**인가. 켜짐 · 막힘이면 띄우지 않는다 — 문지기가 검증한 신원을 칸에 넘기는
+   일(사전 작업 12 본판)이 아직이라, 열면 모두 「신원 없음 → 열람」 이 되거나 문지기 없이 열린다.
+2. 등급 판정기를 꽂고 꽂혔는지 단언한다(`request_context.install_api_judge`).
+
+**아직 세우지 않는 것**(지금 `capa_server.py` · 첫 접속 회차가 하는 일 — 시험 빌드는 합성 표본 ·
+통합인증 꺼짐이라 뺐다): 통합인증 기동과 문지기 · 로그인 경로 · 공지 물음, BigDataQuery 자동 로그인,
+감사 기록기 · 해석기, 정본 버킷 동기화 일꾼, 부대공정 Drive 원천, 두 DB 마이그레이션 · 공식버전
+부트스트랩, 자동 갱신 예약, 심장박동, 감사 큐 비우기, 「앱 응답까지 n초」 끝 표. 자리는
+`DEFERRED_STARTUP` 에 적어 둔다.
+
+미들웨어 차례(바깥 → 안): 압축 → (통합인증 문지기 자리) → 신원 칸.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from pathlib import Path, PurePosixPath
+from typing import Final
+
+from starlette.applications import Starlette
+from starlette.exceptions import HTTPException
+from starlette.middleware import Middleware
+from starlette.middleware.gzip import GZipMiddleware
+from starlette.requests import Request
+from starlette.responses import JSONResponse, PlainTextResponse, Response
+from starlette.routing import BaseRoute, Mount, Route
+from starlette.staticfiles import StaticFiles
+from starlette.types import Receive, Scope, Send
+
+from capa_simulation import settings
+from capa_simulation.api.app import ALL_METHODS, API_PREFIX, api_app
+from capa_simulation.api.identity_gate import RequestIdentityGate
+from capa_simulation.auth import request_context, runtime
+from capa_simulation.auth.config import SsoMode
+
+HEALTH_PATH: Final = "/_stcore/health"
+# 화면 껍데기(`index.html`)로 떨어지지 않는 앞머리 — 없는 파일 · 경로는 진짜 404 다.
+NO_FALLBACK_PREFIXES: Final = (
+    "/_stcore/",
+    "/auth/",
+    "/capa/",
+    "/api/",
+    "/app/static/",
+    "/assets/",
+    "/.vite/",
+)
+DEFAULT_WWW: Final = settings.PROJECT_ROOT / "frontend" / "release"
+STATIC_DIR: Final = settings.PROJECT_ROOT / "static"
+ASSET_CACHE: Final = "public, max-age=31536000, immutable"
+GZIP_MINIMUM_BYTES: Final = 500
+MISSING_BUILD_TEXT: Final = (
+    "새 화면 결과물이 없습니다 — frontend 에서 npm run build 뒤 다시 띄웁니다."
+)
+# 지금 진입점(`capa_server.py`) · 첫 접속 회차가 하는 일 가운데 이 판이 세우지 않는 것.
+DEFERRED_STARTUP: Final[Mapping[str, str]] = {
+    "start_sso · sso_routes · SsoGate · /capa/notice": "통합인증 꺼짐 시험 빌드 — 신원 넘기기 뒤",
+    "start_bdq_login": "BigDataQuery 없이 도는 시험 빌드",
+    "start_audit · 감사 해석기(api_actor) 꽂기": "꺼짐 기동에서는 지금도 서지 않는다",
+    "start_object_sync · install_drive_source": "S3 없이 도는 시험 빌드",
+    "마이그레이션 · 공식버전 부트스트랩": "계산 창구를 들일 때(사전 작업 15)",
+    "자동 갱신 예약": "Q16 답 뒤(사전 작업 19 — 그때까지 지금 동작을 흉내)",
+    "심장박동 · 감사 큐 비우기": "managed 서버 몫 — 서버 안 타이머로 옮길 때",
+    "note_app_ready": "시작 스크립트 입구를 둘로 고칠 때",
+}
+
+
+class HostStartError(RuntimeError):
+    """새 서버를 띄우지 않는다 — 까닭은 사람이 읽는 한 줄."""
+
+
+def _no_fallback(path: str) -> bool:
+    return any(
+        path == prefix.rstrip("/") or path.startswith(prefix) for prefix in NO_FALLBACK_PREFIXES
+    )
+
+
+class ScreenFiles(StaticFiles):
+    """빌드 결과물 내주기 — 점 없는 화면 주소는 `index.html`, 지문 자산은 오래 캐시."""
+
+    def __init__(self, directory: Path) -> None:
+        super().__init__(directory=directory, html=True, check_dir=False)
+        self.root = directory
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if not (self.root / "index.html").is_file():
+            response: Response = PlainTextResponse(MISSING_BUILD_TEXT, status_code=503)
+            await response(scope, receive, send)
+            return
+        await super().__call__(scope, receive, send)
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        request_path = str(scope["path"])
+        parts = PurePosixPath(path.replace("\\", "/")).parts
+        try:
+            response = await super().get_response(path, scope)
+        except HTTPException as error:
+            if error.status_code != 404:
+                raise
+            response = PlainTextResponse("Not Found", status_code=404)
+        if request_path.startswith("/.vite"):
+            return PlainTextResponse("Not Found", status_code=404)
+        last = parts[-1] if parts and parts[-1] != "." else ""
+        if response.status_code == 404 and not _no_fallback(request_path) and "." not in last:
+            response = await super().get_response("index.html", scope)
+        if response.status_code == 200:
+            immutable = request_path.startswith("/assets/")
+            response.headers["Cache-Control"] = ASSET_CACHE if immutable else "no-cache"
+        return response
+
+
+def health(request: Request) -> Response:
+    """「살아 있음」 만 답한다(머리 `X-Capa-Stage` 없음 — 시작 임시 화면이 이것으로 앱을 가른다)."""
+    return PlainTextResponse("ok")
+
+
+async def api_not_found(request: Request) -> JSONResponse:
+    return JSONResponse(
+        {"data": None, "alerts": [], "versions": {}, "error": "not_found"}, status_code=404
+    )
+
+
+async def plain_not_found(request: Request) -> Response:
+    return PlainTextResponse("Not Found", status_code=404)
+
+
+def _check_startable() -> None:
+    cfg = runtime.config()
+    if cfg.mode is not SsoMode.OFF:
+        raise HostStartError(
+            f"통합인증이 {cfg.mode.value} 인 설정에서는 새 서버 시험 빌드를 띄우지 않습니다 — "
+            "문지기 신원 넘기기 전이라 등급 판정이 서지 않습니다(CAPA_SSO=off 로 띄웁니다)."
+        )
+
+
+def create_host(www: Path | None = None) -> Starlette:
+    """새 서버 앱 하나. 기동 확인을 지나지 못하면 `HostStartError` 를 던진다(앱을 만들지 않는다)."""
+    _check_startable()
+    request_context.install_api_judge()
+    routes: list[BaseRoute] = [
+        Route(HEALTH_PATH, health, methods=["GET", "HEAD"]),
+        Mount(API_PREFIX, app=api_app()),
+        Route("/api/{rest:path}", api_not_found, methods=ALL_METHODS),
+        Route("/api", api_not_found, methods=ALL_METHODS),
+    ]
+    for prefix in ("/_stcore", "/auth", "/capa"):
+        routes.append(Route(prefix + "/{rest:path}", plain_not_found, methods=ALL_METHODS))
+    if STATIC_DIR.is_dir():
+        routes.append(Mount("/app/static", app=StaticFiles(directory=STATIC_DIR)))
+    routes.append(Mount("/", app=ScreenFiles(www or DEFAULT_WWW)))
+    middleware = [
+        Middleware(GZipMiddleware, minimum_size=GZIP_MINIMUM_BYTES),
+        # 통합인증 문지기(`auth.server.sso_middleware()`)가 설 자리 — 신원 칸보다 바깥.
+        Middleware(RequestIdentityGate),
+    ]
+    return Starlette(routes=routes, middleware=middleware)
