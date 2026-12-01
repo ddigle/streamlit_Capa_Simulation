@@ -4247,15 +4247,15 @@ def test_a_token_failure_is_not_asked_again(
 
 
 def test_a_failure_after_a_long_wait_is_not_asked_again(_no_retry_pause: list[float]) -> None:
-    """까닭을 말하지 않는 실패도 오래 기다린 뒤라면 시간 초과처럼 다시 묻지 않는다 — 907초를 한 번
-    더 기다리면 8-5 가 호출 제한을 넘긴다."""
+    """까닭을 말하지 않는 실패도 오래 기다린 뒤라면 시간 초과처럼 다시 묻지 않는다 — 그만큼을 한
+    번 더 기다리면 8-5 가 호출 제한을 넘긴다."""
 
     class Slow(_DayProbe):
         calls = 0
 
         def load_days(self, code: str, window: QueryWindow) -> pd.DataFrame:
             Slow.calls += 1
-            raise BigDataQueryCallError(Exception(f"Error SQL {SENTINEL}"), seconds=907.4)
+            raise BigDataQueryCallError(Exception(f"Error SQL {SENTINEL}"), seconds=600.0)
 
     window = QueryWindow(start_date=DAYS[0], end_date=DAYS[3])
     result = checks.check_copies(Slow({}), VALID_A, window, extra=False)

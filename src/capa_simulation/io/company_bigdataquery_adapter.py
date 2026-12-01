@@ -648,7 +648,7 @@ class _Flight:
 # 지금 도는 조회문마다 그 조회. 결과를 남겨 두는 캐시가 아니라 겹침만 막는다(`call_get_data`).
 _IN_FLIGHT: Final[dict[str, _Flight]] = {}
 _IN_FLIGHT_LOCK: Final = threading.Lock()
-# 같은 조회문에 합류하는 상한 — 잰 가장 긴 실패(907초, 서버 쪽 15분 제한과 맞다)를 넘겨 이만큼
+# 같은 조회문에 합류하는 상한 — 잰 가장 긴 실패(서버 쪽 분 단위 제한과 맞다)를 넘겨 이만큼
 # 돌아오지 않은 조회는 끝나기를 기대하지 않는다. 앱은 조회를 취소할 길이 없어 이 뒤로는 겹침을
 # 감수하고 새로 묻는다.
 IN_FLIGHT_JOIN_SECONDS: Final = 1200.0
@@ -903,7 +903,7 @@ _FAILURE_WORDS: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
 )
 # 조회문 거절은 초 단위로 돌아온다 — 이만큼 기다린 뒤의 실패는 문법 낱말(`_QUERY_TEXT_WORDS`)이
 # 없으면 DB 가 끝내지 못한 것으로 읽고 시간 초과의 길(다시 묻지 않음 · 기간을 줄임)로 보낸다.
-# `not found` · `does not exist` 도 여기 든다. 잰 가장 긴 성공(366일 목록 157초)의 두 배쯤이다.
+# `not found` · `does not exist` 도 여기 든다. 잰 가장 긴 성공(366일 목록)보다 넉넉히 길다.
 LONG_FAILURE_SECONDS: Final = 300.0
 LONG_FAILURE_CLUE: Final = "오래 걸림"
 # 토큰 실패의 끝 절은 자리마다 다르다 — 서버 시작 기록이 있는 C-DEP 는 토큰을 개발자가 넣고, 그

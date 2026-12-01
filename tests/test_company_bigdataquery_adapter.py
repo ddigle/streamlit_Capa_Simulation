@@ -256,37 +256,37 @@ def test_a_failure_clue_is_the_vocabulary_word_that_sorted_it(
 @pytest.mark.parametrize(
     ("error", "seconds", "kind", "clue"),
     [
-        (Error("Error executing SQL"), 907.4, adapter.QUERY_FAILURE_TIMEOUT, "오래 걸림 sql"),
-        (Error(""), 907.4, adapter.QUERY_FAILURE_TIMEOUT, "오래 걸림"),
-        (Error("Error executing SQL"), 14.1, adapter.QUERY_FAILURE_OTHER, "sql"),
+        (Error("Error executing SQL"), 600.0, adapter.QUERY_FAILURE_TIMEOUT, "오래 걸림 sql"),
+        (Error(""), 600.0, adapter.QUERY_FAILURE_TIMEOUT, "오래 걸림"),
+        (Error("Error executing SQL"), 30.0, adapter.QUERY_FAILURE_OTHER, "sql"),
         (Error("Error executing SQL"), None, adapter.QUERY_FAILURE_OTHER, "sql"),
-        (Error("Syntax error"), 907.4, adapter.QUERY_FAILURE_SQL, "syntax"),
-        (Error("Parse failure"), 907.4, adapter.QUERY_FAILURE_SQL, "parse"),
-        (Error("AnalysisException"), 907.4, adapter.QUERY_FAILURE_SQL, "analysis"),
-        (Error("Semantic error"), 907.4, adapter.QUERY_FAILURE_SQL, "semantic"),
-        (Error("Connection reset"), 907.4, adapter.QUERY_FAILURE_CONNECTION, "connect"),
+        (Error("Syntax error"), 600.0, adapter.QUERY_FAILURE_SQL, "syntax"),
+        (Error("Parse failure"), 600.0, adapter.QUERY_FAILURE_SQL, "parse"),
+        (Error("AnalysisException"), 600.0, adapter.QUERY_FAILURE_SQL, "analysis"),
+        (Error("Semantic error"), 600.0, adapter.QUERY_FAILURE_SQL, "semantic"),
+        (Error("Connection reset"), 600.0, adapter.QUERY_FAILURE_CONNECTION, "connect"),
         (
             Error("SQL error: File does not exist"),
-            907.4,
+            600.0,
             adapter.QUERY_FAILURE_TIMEOUT,
             "오래 걸림 does not exist",
         ),
-        (Error("table not found"), 907.4, adapter.QUERY_FAILURE_TIMEOUT, "오래 걸림 not found"),
+        (Error("table not found"), 600.0, adapter.QUERY_FAILURE_TIMEOUT, "오래 걸림 not found"),
         (
             Error("could not resolve"),
-            907.4,
+            600.0,
             adapter.QUERY_FAILURE_TIMEOUT,
             "오래 걸림 could not resolve",
         ),
-        (Error("unknown column"), 907.4, adapter.QUERY_FAILURE_TIMEOUT, "오래 걸림 unknown column"),
-        (Error("File does not exist"), 14.1, adapter.QUERY_FAILURE_SQL, "does not exist"),
+        (Error("unknown column"), 600.0, adapter.QUERY_FAILURE_TIMEOUT, "오래 걸림 unknown column"),
+        (Error("File does not exist"), 30.0, adapter.QUERY_FAILURE_SQL, "does not exist"),
         (Error("table not found"), None, adapter.QUERY_FAILURE_SQL, "not found"),
     ],
 )
 def test_only_a_failure_that_does_not_blame_the_query_text_becomes_a_timeout_after_a_long_wait(
     error: BaseException, seconds: float | None, kind: str, clue: str
 ) -> None:
-    """같은 조회문이 짧은 창에서 선 뒤 907초 만에 실패한 꼴 — 조회문 거절이 아니다. `File does not
+    """같은 조회문이 짧은 창에서 선 뒤 오래 기다려 실패한 꼴 — 조회문 거절이 아니다. `File does not
     exist` 는 긴 조회 중 다시 적재한 표에서도 나므로 함께 올린다. 문법 낱말과 연결은 그대로 둔다."""
     wrapped = adapter.BigDataQueryCallError(error, seconds=seconds)
 
@@ -1648,7 +1648,7 @@ def test_a_token_failure_in_webide_asks_for_a_new_login_not_a_retry() -> None:
     """토큰은 다시 해도 같다 — 네트워크 · 다시 하기가 아니다. 서버 시작 기록이 없는 자리(WebIDE ·
     사내 PC)는 사용자가 BigDataQuery 로그인을 다시 해 토큰을 새로 받는다(2026-11-12 보드 ⑤-4 (나)).
     오래 기다린 끝이어도 시간 초과로 올리지 않는다."""
-    wrapped = adapter.BigDataQueryCallError(Error("HTTP 500 invalid token"), seconds=907.4)
+    wrapped = adapter.BigDataQueryCallError(Error("HTTP 500 invalid token"), seconds=600.0)
 
     assert (wrapped.kind, wrapped.clue) == (adapter.QUERY_FAILURE_TOKEN, "invalid token")
     text = str(wrapped)
@@ -1776,7 +1776,7 @@ def test_a_full_server_queue_is_its_own_kind_and_says_try_again_later(error: Bas
         adapter.QUERY_FAILURE_BUSY,
         adapter.BUSY_CLUE,
     )
-    wrapped = adapter.BigDataQueryCallError(error, seconds=907.4)
+    wrapped = adapter.BigDataQueryCallError(error, seconds=600.0)
     text = str(wrapped)
     assert (wrapped.kind, wrapped.clue) == (adapter.QUERY_FAILURE_BUSY, adapter.BUSY_CLUE)
     assert text.startswith("BigDataQuery 조회가 실패했습니다(서버 혼잡).")
