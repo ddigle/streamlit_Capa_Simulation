@@ -25451,6 +25451,7 @@
     "src/capa_simulation/scenario_preset_state.py",
     "src/capa_simulation/scenario_registration.py",
     "src/capa_simulation/scenario_state.py",
+    "src/capa_simulation/screen_links.py",
     "src/capa_simulation/session_slot.py",
     "src/capa_simulation/settings.py",
     "src/capa_simulation/shared_process.py",
@@ -25669,7 +25670,7 @@
      "layer": "바탕",
      "module": "module_registry",
      "function": "page_url_path",
-     "sites": 1
+     "sites": 2
     },
     {
      "layer": "바탕",

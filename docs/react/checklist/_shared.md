@@ -2,7 +2,7 @@
 
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
-- 항목 342 · 화면에서 찾을 것이 있는 항목 207 · 손으로 볼 항목 70 · 찾을 것 745(화면 글 · 요소 518)
+- 항목 343 · 화면에서 찾을 것이 있는 항목 207 · 손으로 볼 항목 71 · 찾을 것 745(화면 글 · 요소 518)
 - 기계용: [`_shared.json`](_shared.json)
 
 ## 가르지 못함 · tests/test_alerts.py
@@ -985,6 +985,8 @@ st.stop()
 
 ## 공용 바탕 · tab_state
 
+- [ ] (capture screens) — `tests/test_fp_screen_capture.py::test_capture_screens`
+  - 손으로 봄(위 문장으로)
 - [ ] `persist_state="session"` 이 시나리오 전환의 기본값 쓰기를 무력화하지 않는다. — `tests/test_view_state_survives_reload.py::test_a_toggle_is_released_even_though_it_persists`
   - 손으로 봄(위 문장으로)
 - [ ] 기억이 첫 선택에 박히면 그 뒤로 어느 탭을 골라도 불러오기가 그리로 되돌린다. — `tests/test_view_state_survives_reload.py::test_switching_tabs_updates_the_memory`
