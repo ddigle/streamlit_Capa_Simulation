@@ -350,14 +350,8 @@ const DATA = /*__DATA__*/null;
     $("#demo-title").textContent = "S.PKG CAPA — " + (title || DATA.page);
   }
 
-  // ---------------------------------------------------------- 목록
+  // ---------------------------------------------------------- 찾기: 찾기 칸 글이 남기는 할 일 · 보기 낱말
   const SYN = DATA.synonyms;
-  // 찾기 칸 보기 낱말 — 찾기 낱말 차례대로, 가는 할 일이 앞 낱말과 겹치지 않는 것 셋
-  const HINT = [];
-  const hinted = new Set();
-  Object.entries(SYN).forEach(([word, ids]) => {
-    if (HINT.length < 3 && ids.length && !hinted.has(ids[0])) { hinted.add(ids[0]); HINT.push(word); }
-  });
   function matches(t, q) {
     if (!q) return true;
     q = q.trim().toLowerCase();
@@ -365,6 +359,19 @@ const DATA = /*__DATA__*/null;
     if (hay.includes(q)) return true;
     return Object.entries(SYN).some(([k, ids]) => k.toLowerCase().includes(q) && ids.includes(t.id));
   }
+  // 찾기 칸 보기 낱말 셋 — 쳤을 때 남는 할 일이 적은 낱말부터(한 할 일로 좁혀지는 것 먼저, 같으면 찾기 낱말 차례).
+  // 모든 할 일을 남기는 낱말과 앞 보기 낱말이 이미 남긴 할 일만 남기는 낱말은 건너뛴다.
+  const HINT = [];
+  const hinted = new Set();
+  Object.keys(SYN)
+    .map((word, i) => ({ word, i, ids: DATA.tasks.filter((t) => matches(t, word)).map((t) => t.id) }))
+    .filter((c) => c.ids.length && c.ids.length < DATA.tasks.length)
+    .sort((a, b) => a.ids.length - b.ids.length || a.i - b.i)
+    .forEach((c) => {
+      if (HINT.length < 3 && c.ids.some((id) => !hinted.has(id))) { c.ids.forEach((id) => hinted.add(id)); HINT.push(c.word); }
+    });
+
+  // ---------------------------------------------------------- 목록
   function card(t) {
     const b = el("button", "card");
     const th = el("div", "th");

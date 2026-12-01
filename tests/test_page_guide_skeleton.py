@@ -11,6 +11,8 @@
 - 앱 글자: 원고의 [[버튼]] · ((메뉴)) · {{배지}} · 「인용」과 계획의 표적 글자가 앱 소스에 있다.
   앱 글자를 바꾸면 여기서 깨진다 — 원고나 계획을 같은 변경에서 고친다.
 - 장부: 한 번 쓴 ID 는 사라지지 않는다(사내 덮어쓰기가 그 ID 에 붙는다). 빼려면 `retired` 로 옮긴다.
+- 틀: 찾기 칸 보기 낱말은 원고의 찾기 낱말 가운데 목록을 가장 좁히는 것이다(틀 「찾기」 구획을
+  node 로 원고 위에서 돌린다). 지도 할 일 · 저장 사다리는 틀이 HOME 문장을 박아 그려 lob 만 쓴다.
 
 일반 시험은 뼈대가 있는 가이드 폴더(`howto/<가이드>/content.json`)마다 돈다. HOME `lob` 에만
 묶인 시험(네 쓰기 등급 · 사내 1단계 18상태 · 예시 자리 · 줄 고르기 · 공식 확인 · 저장 사다리 표 ·
@@ -33,6 +35,7 @@ from typing import Any
 
 import jsonschema  # type: ignore[import-untyped]
 import pytest
+from js_runner import run_js_json
 
 from capa_simulation import settings
 
@@ -826,6 +829,53 @@ def test_stable_ids_never_disappear(guide: str) -> None:
     assert not new, "장부에 없는 새 ID 입니다(active 에 더합니다):\n" + "\n".join(new)
     assert not reused, "물러난 ID 를 다시 썼습니다:\n" + "\n".join(reused)
     assert not set(active) & set(retired)
+
+
+# 틀의 「찾기」 구획 — 다음 구획 머리 줄 앞까지.
+SEARCH_SECTION = re.compile(r"^  // -+ 찾기:[^\n]*\n(?P<body>.*?)^  // -+ ", re.S | re.M)
+
+# 원고의 할 일 · 찾기 낱말 위에서 「찾기」 구획을 돌려, 보기 낱말마다 남는 할 일과 한 할 일로
+# 좁혀지는 찾기 낱말이 있는지를 낸다.
+_HINT_RUNNER = r"""
+const fs = require("fs");
+const input = JSON.parse(fs.readFileSync(0, "utf8"));
+const out = {};
+for (const [guide, DATA] of Object.entries(input.guides)) {
+  out[guide] = new Function("DATA", input.body + `
+    const left = (w) => DATA.tasks.filter((t) => matches(t, w)).map((t) => t.id);
+    const single = Object.keys(SYN).some((w) => left(w).length === 1);
+    return { hints: HINT.map(left), single };`)(DATA);
+}
+process.stdout.write(JSON.stringify(out));
+"""
+
+
+def test_search_hints_are_the_words_that_narrow_the_list_most() -> None:
+    """찾기 칸 보기 낱말(「(예: …)」)은 쳤을 때 할 일이 가장 적게 남는 찾기 낱말부터다 — 한 할 일로
+    좁혀지는 낱말이 있으면 첫 보기가 그것이고, 어느 보기도 목록 전부를 남기지 않으며, 보기마다 앞
+    보기가 남기지 않은 할 일을 하나 이상 남긴다. 원고의 찾기 낱말 차례대로 셋을 골랐을 때
+    「공정」(7/7) · 「층」(8/9) 처럼 쳐도 목록이 거의 줄지 않는 보기가 섰다."""
+    match = SEARCH_SECTION.search((HOWTO / "template.html").read_text(encoding="utf-8"))
+    assert match, "틀에 「찾기」 구획이 없습니다"
+    guides = {
+        guide: {"tasks": _content(guide)["tasks"], "synonyms": _content(guide)["synonyms"]}
+        for guide in GUIDES
+    }
+    result = run_js_json(
+        _HINT_RUNNER,
+        what="가이드 찾기 칸 보기 낱말",
+        stdin=json.dumps({"body": match.group("body"), "guides": guides}, ensure_ascii=False),
+    )
+
+    for guide, found in result.items():
+        hints, total = found["hints"], len(guides[guide]["tasks"])
+        assert hints, guide
+        assert all(0 < len(left) < total for left in hints), (guide, hints)
+        if found["single"]:
+            assert len(hints[0]) == 1, (guide, hints)
+        for number, left in enumerate(hints):
+            before = {task for earlier in hints[:number] for task in earlier}
+            assert set(left) - before, (guide, hints)
 
 
 def test_template_has_one_data_slot_and_no_outside_references() -> None:
