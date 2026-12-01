@@ -5780,14 +5780,22 @@ export default function (component) {
     setSelection(id ? [id] : [], id)
   }
 
-  // Shift/Ctrl+클릭·Ctrl+Enter 는 고른 것에 더하거나 뺀다. 모듈 묶음은 묶음째 — 그 묶음이 골라져 있으면 뺀다.
+  // Shift/Ctrl+클릭·Ctrl+Enter 뒤의 고른 것(차례 — 앞이 기준)과 기준. selection 은 지금 고른 것(`setSelection` 이 기준을 앞에 두므로
+  // 앞일수록 최근에 누른 것), primary 는 지금 기준, bundle 은 누른 것의 묶음 id(모듈 묶음은 묶음째, 아니면 그것 하나), id 는 누른 것.
+  // 묶음이 골라져 있었으면 빼고 기준은 그대로 둔다(뺀 것이 기준이었으면 남은 것 가운데 가장 최근 — 맨 앞). 아니면 더하고 누른 것이
+  // 기준이다. {ids, primary}.
+  function toggledPick(selection, primary, bundle, id) {
+    const rest = selection.filter((one) => !bundle.includes(one))
+    if (rest.length === selection.length) return { ids: [id, ...rest], primary: id }
+    const keep = primary && rest.includes(primary) ? primary : (rest[0] ?? null)
+    return { ids: keep ? [keep, ...rest.filter((one) => one !== keep)] : rest, primary: keep }
+  }
+
+  // Shift/Ctrl+클릭·Ctrl+Enter 는 고른 것에 더하거나 뺀다(`toggledPick`). 모듈 묶음은 묶음째 — 그 묶음이 골라져 있으면 뺀다.
   function toggleSelected(item) {
-    const ids = new Set(S.selection)
     const bundle = (moduleMembers(item) || [item]).map((m) => m.id)
-    const had = bundle.some((id) => ids.has(id))
-    for (const id of bundle) ids.delete(id)
-    if (!had) ids.add(item.id)
-    setSelection([...ids], had ? null : item.id)
+    const next = toggledPick([...S.selection], S.selected, bundle, item.id)
+    setSelection(next.ids, next.primary)
   }
 
   // 키 눌림·초점을 받은 노드가 도면의 호기·요소 상자(초점을 받는 `.sle-item`)면 그 상자. 첫 그리기(`renderItems`)보다 뒤에
@@ -7401,7 +7409,8 @@ export default function (component) {
       // 문턱을 넘은 끌기는 누르기가 아니다(전체 보기에서 화면이 움직이지 않아도) — 고르지도 알리지도 않는다.
       if (drag.travelled) return
       // Ctrl · Shift+누르기는 고른 것에 더하거나 뺀다(모듈 묶음은 묶음째 — `toggleSelected`). 빈 곳은 고른 것을 그대로 둔다.
-      // 필요 단축 칸에는 늘 마지막에 누른 것 하나를 알린다(`notePick` — 뺐으면 남은 것 가운데 마지막).
+      // 필요 단축 칸에는 늘 기준 하나를 알린다(`notePick` — 마지막에 누른 것. 그것을 뺐으면 남은 것 가운데 가장 최근에 누른 것,
+      // 다른 것을 뺐으면 기준 그대로 — `toggledPick`).
       if (drag.additive && !FAB) {
         if (item) { toggleSelected(item); notePick() }
         return

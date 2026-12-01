@@ -325,6 +325,60 @@ def test_ctrl_or_shift_presses_add_and_drop_units_in_the_floor_viewer() -> None:
     assert "['Ctrl+Enter', '고르기에 더하기 · 빼기', 'vf ef eb']" in JS
 
 
+_TOGGLE_RUNNER = """
+%s
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+let selection = []
+let primary = null
+const steps = []
+for (const [id, bundle] of input.steps) {
+  if (bundle === null) { selection = [id]; primary = id }
+  else ({ ids: selection, primary } = toggledPick(selection, primary, bundle, id))
+  steps.push([selection.slice(), primary])
+}
+process.stdout.write(JSON.stringify({ steps }))
+"""
+
+
+def test_dropping_one_of_many_keeps_the_base_or_falls_to_the_latest_press() -> None:
+    """Ctrl · Shift+누르기로 하나를 빼면 기준(호기 정보 줄 · 「호기 정보」 창 · 필요 단축 칸
+    `notePick`)은 그대로다 — 뺀 것이 기준이었으면 남은 것 가운데 가장 최근에 누른 것이다(가장 먼저
+    고른 것으로 뛰지 않는다). 더하면 누른 것이 기준이다. 모듈 묶음은 묶음째 빼고 더한다. 층 보기 ·
+    배치 편집이 함께 쓰는 셈(`toggledPick`)이고 `setSelection` 이 기준을 앞에 두는 차례를 잇는다."""
+    a, b, c = "DEMO-PBD-051", "DEMO-PBD-054", "DEMO-PBD-058"
+    mods = ["DEMO-M01A", "DEMO-M01B", "DEMO-M01C"]
+    one = [[a, None]]
+    steps = [
+        *one,
+        [b, [b]],
+        [c, [c]],
+        [c, [c]],  # 기준(마지막에 누른 것)을 빼면 남은 것 가운데 가장 최근 — b
+        [c, [c]],
+        [a, [a]],  # 기준이 아닌 것을 빼면 기준 그대로 — c
+        [mods[1], mods],
+        [mods[0], mods],  # 묶음째 빼기 — 다른 모듈을 눌러도
+        [b, [b]],
+        [c, [c]],
+    ]
+    source = _TOGGLE_RUNNER % _js_decl("function toggledPick(")
+    got = _node(source, {"steps": steps})["steps"]
+    assert got == [
+        [[a], a],
+        [[b, a], b],
+        [[c, b, a], c],
+        [[b, a], b],
+        [[c, b, a], c],
+        [[c, b], c],
+        [[mods[1], c, b], mods[1]],
+        [[c, b], c],
+        [[c], c],
+        [[], None],
+    ]
+    toggle = _between("function toggleSelected(item) {", "function canvasItemOf(node) {")
+    assert "toggledPick([...S.selection], S.selected, bundle, item.id)" in toggle
+    assert "setSelection(next.ids, next.primary)" in toggle
+
+
 # ---------------------------------------------------------------- 파이썬 쪽
 
 
