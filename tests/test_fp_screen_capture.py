@@ -263,6 +263,36 @@ def resolve(
         return _month_table(spec, where, keep)
     if source == "heading":
         return fp_core.text_block(_headings(main, int(where.get("order", 0))), keep_values=keep)
+    if source == "markdown":
+        wanted = str(where.get("contains", ""))
+        texts = [
+            element_text(leaf.element)
+            for leaf in main
+            if leaf.kind == "markdown" and leaf.expander is None
+            and wanted in element_text(leaf.element)
+        ]  # fmt: skip
+        return fp_core.text_block(texts, keep_values=keep) if texts else None
+    if source == "metrics":
+        pairs = [
+            [str(leaf.element.label), str(leaf.element.value)]
+            for leaf in main
+            if leaf.kind == "metric"
+        ]
+        tones = [RECORD.tones.get(label) for label, _value in pairs]
+        return fp_core.metrics_block(pairs, tones=tones, keep_values=keep) if pairs else None
+    if source == "html":
+        head = str(where.get("expander", ""))
+        texts = [
+            str(leaf.element.proto.body)
+            for leaf in main
+            if leaf.kind == "html" and (leaf.expander or "").startswith(head)
+            and fp_core.visible_text(str(leaf.element.proto.body))
+        ]  # fmt: skip
+        return fp_core.text_block(texts, keep_values=keep) if texts else None
+    if source == "keys":
+        named = {str(getattr(leaf.element, "key", "")): leaf.element for leaf in main}
+        labels = [str(named[key].label) for key in where["keys"] if key in named]
+        return fp_core.items_block(labels, keep_values=keep) if labels else None
     if source == "download":
         for item in RECORD.downloads:
             if item["key"] == where.get("key"):

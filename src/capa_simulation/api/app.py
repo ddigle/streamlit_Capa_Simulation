@@ -51,6 +51,7 @@ from capa_simulation.api import (
     grid_drafts,
     internal_modules_view,
     pending_view,
+    process_detail_view,
     shell_manifest,
     space_editor,
     voc_view,
@@ -341,6 +342,7 @@ def api_app() -> ASGIApp:
         *pending_view.ROUTES,
         *calculation_result_view.routes(),
         *standard_target_view.routes(),
+        *process_detail_view.routes(),
         Route("/{rest:path}", not_found, methods=ALL_METHODS),
     ]
     return ApiHeaders(Starlette(routes=routes))

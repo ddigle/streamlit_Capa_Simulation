@@ -775,7 +775,170 @@
    "path": "app_pages/process_capa_detail.py",
    "title": "공정 Capa 상세",
    "tabs": [],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "process_capa_detail/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header)",
+     "api": {
+      "view": "process-capa-detail",
+      "block": "process_capa_detail/title"
+     },
+     "today": "free"
+    },
+    {
+     "id": "process_capa_detail/header",
+     "kind": "text",
+     "apptest": {
+      "source": "markdown",
+      "contains": "-badge[Static · Core Data]"
+     },
+     "producer": "공정 표시명 · 배지(Static · 설비 일정 판정 dynamic_readiness · Cut-off · UPEH 가정)",
+     "api": {
+      "view": "process-capa-detail",
+      "block": "process_capa_detail/header"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "process_capa_detail/steps",
+     "kind": "items",
+     "apptest": {
+      "source": "keys",
+      "keys": [
+       "process_detail_previous_process",
+       "process_detail_next_process"
+      ]
+     },
+     "producer": "services.process_picker.build_process_picker_summary → shortfall_order → process_detail_state.process_steps(머리 ◀▶)",
+     "api": {
+      "view": "process-capa-detail",
+      "block": "process_capa_detail/steps"
+     },
+     "today": "free"
+    },
+    {
+     "id": "process_capa_detail/kpis",
+     "kind": "metrics",
+     "apptest": {
+      "source": "metrics"
+     },
+     "producer": "services.process_capa_detail.build_process_capa_summary → process_capa_kpis · process_capa_view.prescription(설비 계획)",
+     "api": {
+      "view": "process-capa-detail",
+      "block": "process_capa_detail/kpis"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "process_capa_detail/canvas.labels",
+     "kind": "figure",
+     "apptest": {
+      "source": "figure",
+      "order": 0,
+      "count": 2
+     },
+     "producer": "components.process_capa_canvas.build_process_capa_canvas(라벨 Figure)",
+     "api": {
+      "view": "process-capa-detail",
+      "block": "process_capa_detail/canvas.labels"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "process_capa_detail/canvas.months",
+     "kind": "figure",
+     "apptest": {
+      "source": "figure",
+      "order": 1,
+      "count": 2
+     },
+     "producer": "components.process_capa_canvas.build_process_capa_canvas(월 Figure — 세대 0)",
+     "api": {
+      "view": "process-capa-detail",
+      "block": "process_capa_detail/canvas.months"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "process_capa_detail/evidence",
+     "kind": "text",
+     "apptest": {
+      "source": "html",
+      "expander": "산출 근거"
+     },
+     "producer": "components.process_capa_view.evidence_cards → evidence_cards_html(여는 달)",
+     "api": {
+      "view": "process-capa-detail",
+      "block": "process_capa_detail/evidence"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "process_capa_detail/route_factors",
+     "kind": "table",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "count": 1
+     },
+     "producer": "services.simulation_cache.get_process_month_trace → process_capa_detail.with_route_load_basis(여는 달 경로별 인자)",
+     "api": {
+      "path": "/api/v1/views/process-capa-detail/route-factors",
+      "block": "process_capa_detail/route_factors"
+     },
+     "normalize": {
+      "ordered": true,
+      "index": "hidden"
+     },
+     "today": "free"
+    },
+    {
+     "id": "process_capa_detail/alerts",
+     "kind": "alerts",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "SB-19(옛 배포 흔적) · SB-20(일정 없이 엶) · PD-02 · PD-03(넘겨받음) · PD-04(사용기준 제외) · PD-01(설비 일정 없음)",
+     "api": {
+      "view": "process-capa-detail",
+      "block": "process_capa_detail/alerts"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "process_capa_detail/conditions",
+     "kind": "items",
+     "owner": "shell",
+     "apptest": {
+      "source": "conditions"
+     },
+     "producer": "조회 조건 패널(시나리오 · 조회기간 ← 유효 기간 · 설비 시나리오 ← 새 세션 공식 · 공정)",
+     "api": {
+      "view": "process-capa-detail",
+      "block": "process_capa_detail/conditions"
+     },
+     "today": "free"
+    },
+    {
+     "id": "process_capa_detail/card.condition",
+     "kind": "items",
+     "apptest": {
+      "source": "card",
+      "label": "공정 상세 조건"
+     },
+     "producer": "UPEH 가정 묶음 · 역산(upeh_assumption.percent_to_clear_securement · percent_to_clear_target ← 설비 계획)",
+     "api": {
+      "view": "process-capa-detail",
+      "block": "process_capa_detail/card.condition"
+     },
+     "today": "depends"
+    }
+   ]
   },
   {
    "id": "required_shortening",
