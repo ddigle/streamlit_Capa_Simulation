@@ -5,7 +5,11 @@
 - **앞머리는 `/api/v1`** 이다(`API_PREFIX` — 창구 계약 틀이 이름을 다시 정하면 여기 한 곳).
   모르는 주소는 이 묶음 스스로 **JSON 404** 를 낸다 — 바깥의 화면 되돌림이 `index.html` 200 으로
   답해 화면이 「성공한 HTML」 을 받는 일이 없게.
-- **응답 봉투**는 `{data, alerts, versions}` 다. 사건 알림 글은 서버가 지어 `alerts` 에 싣는다.
+- **응답 봉투**는 `{data, alerts, versions}` 다. 맨 위 `alerts` 는 지금 비워 두고, 화면 알림(ST-01 ·
+  ST-20 · SC-01)은 서버가 지어 화면 덩이(`blocks` 의 `<화면>/alerts`)에 싣는다. 거절은 봉투에
+  평평한 `error`(코드) · `message`(사람이 읽는 글)를 더한 꼴이고 화면이 그 글을 그린다 — 설계
+  `api.md` 11-1 의 오류 객체 꼴(`{error: {code, alarm, level, text, …}}`)로 맞출지는 창구 계약
+  틀(N2)에서 정한다(가정). 공식버전 없음은 거절이 아니라 장면이다(`calc_entry.NoRevision`).
 - 모든 응답에 `Cache-Control: no-store` · `X-Content-Type-Options: nosniff` · `X-Capa-Api: 1` 을
   단다. 판 머리가 없거나 JSON 이 아니면 새 화면은 「서버가 바뀌었다」 로 읽는다(되돌린 날 Streamlit
   이 모르는 GET 에 `index.html` 을 내는 자리).
@@ -59,7 +63,8 @@ def envelope(
 
 
 def refusal(status: int, code: str, message: str) -> JSONResponse:
-    """창구 거절 — 봉투 꼴 그대로 `error` · `message` 를 더한다(화면이 그 글을 그린다)."""
+    """창구 거절 — 봉투 꼴 그대로 `error` · `message` 를 더한다(화면 `client.ts` 가 `ApiError` 에
+    실어 그 글을 그린다)."""
     return JSONResponse(
         {"data": None, "alerts": [], "versions": {}, "error": code, "message": message},
         status_code=status,
