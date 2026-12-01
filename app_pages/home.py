@@ -136,6 +136,7 @@ from capa_simulation.home_state import (
     HOME_SORT_MEMO_KEY,
     HOME_SUMMARY_SHEET_MEMO_KEY,
     HOME_TOGGLE_LABELS,
+    LINE_CLASS_BASE_KEY,
     PAST_DATA_TOGGLE_KEY,
     PLAN_DETAIL_CUSTOMER_KEY,
     PRODUCT_SHARE_BASIS_DEFAULT,
@@ -295,8 +296,8 @@ LINE_CLASS_GRID_COLUMNS = 3
 LINE_CLASS_STOPPED_HELP = "계산이 멈춰 적용할 수 없습니다 — Alarm 의 오류를 먼저 고칩니다."
 # 「라인 그룹」 기준값 — 눌린 단추가 없을 때 그룹을 누른 순간의 판정 대상(이번 선택지 안
 # 공정)이다. 칠한 단추를 다시 누르면 이 값으로 돌아간다. 이 세션 전용이라 공용 프로필 · 리비전
-# 프리셋 · 공용 공정 보내기에 싣지 않는다. 비었거나 없음을 가르는 칸이라 처음 값이 없다(`peek`).
-LINE_CLASS_BASE_KEY = "home_line_class_base"
+# 프리셋 · 공용 공정 보내기에 싣지 않고, 시나리오를 불러오면 지운다(이름은 `home_state`). 비었거나
+# 없음을 가르는 칸이라 처음 값이 없다(`peek`).
 LINE_CLASS_BASE = SessionSlot(LINE_CLASS_BASE_KEY, list)
 # HOME 요약 엑셀 내려받기 단추 key(「Capa LOB 현황」 제목 줄 오른쪽 끝 — 첫 걸음 「요약 엑셀
 # 만들기」 와 같은 칸).
@@ -331,7 +332,9 @@ def render_line_class(
     기억하고, 칠한 채 다른 그룹을 누르면 기준값은 처음 것 그대로다. 칠한 단추를 다시 누르면
     기준값을 이번 선택지와 맞대 적용하고 기준값을 지운다 — 기준값이 없거나 맞댄 것이 비면 전체
     공정(`options`)이다. 칠한 단추가 없는 회차는 기준값을 지운다(팝업으로 다른 공정을 적용했거나
-    시나리오 · 조회기간이 바뀌어 맞지 않으면 낡은 기준값으로 돌아가지 않게). 넘길 목록 · 기준값은
+    시나리오 · 조회기간이 바뀌어 맞지 않으면 낡은 기준값으로 돌아가지 않게). 시나리오 · 리비전을
+    불러오면 불러온 판정 대상이 마침 한 그룹과 같아도 활성화가 지운다(`scenario_activation` — 같은
+    시나리오의 새 리비전 저장은 둔다). 넘길 목록 · 기준값은
     그린 회차에 정한다 — 판정 대상은 이 세션의 앱 전체 회차만 바꾸고 그 회차가 줄을 다시
     그린다. 이번 선택지에 그 그룹 공정이 없으면 잠그고 팝업과 같은 까닭 풍선이다. `on_apply` 가
     없으면 계산이 멈춘 회차다 — 같은 자리에 모두 잠그고 까닭 풍선(줄이 빠지면 아래 토글이 밀린다

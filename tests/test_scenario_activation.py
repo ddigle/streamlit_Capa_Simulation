@@ -377,6 +377,53 @@ def test_the_home_sort_memo_is_released_and_has_one_owner(
     assert HOME_SORT_MEMO_KEY not in state
 
 
+@pytest.mark.parametrize(
+    ("route", "active_scenario", "released"),
+    [
+        ("load", "scenario-1", True),
+        ("clear", "scenario-1", True),
+        ("save", "scenario-other", True),
+        ("save", "scenario-1", False),
+    ],
+)
+def test_the_line_class_base_goes_only_where_the_viewed_content_changes(
+    monkeypatch: pytest.MonkeyPatch, route: str, active_scenario: str, released: bool
+) -> None:
+    """사이드바 「라인 그룹」 기준값(`LINE_CLASS_BASE_KEY`)은 토글처럼 보는 내용이 바뀌는 길 —
+    불러오기 · 활성화 해제 · 다른 시나리오의 저장 — 에서 지운다. 불러온 판정 대상이 마침 한 그룹과
+    같으면 칠한 단추가 남아 HOME 이 지우지 못하기 때문이다. 활성 시나리오의 새 리비전 저장은 보던
+    판정 대상을 그대로 적은 것이라 둔다(칠한 채 저장해도 다시 누르면 처음 누르기 전 값).
+
+    이름은 `home_state` 한 곳이다 — 페이지 스크립트는 import 할 수 없다."""
+    import capa_simulation.scenario_activation as activation
+    from capa_simulation.home_state import LINE_CLASS_BASE_KEY
+
+    page = (PROJECT_ROOT / "app_pages" / "home.py").read_text(encoding="utf-8")
+    assert f'"{LINE_CLASS_BASE_KEY}"' not in page
+    assert "SessionSlot(LINE_CLASS_BASE_KEY," in page
+    assert LINE_CLASS_BASE_KEY not in _STALE_UI_KEYS
+
+    state = _fake_session(monkeypatch)
+    state[LINE_CLASS_BASE_KEY] = ["DEMO_BEFORE_PRESS"]
+    state[activation.ACTIVE_PERSISTED_SCENARIO_ID_KEY] = active_scenario
+    monkeypatch.setattr(activation, "activate_persisted_reference_tables", lambda *a, **k: 3)
+    monkeypatch.setattr(activation, "activate_scenario_tables", lambda *a, **k: {"revision": 7})
+    monkeypatch.setattr(activation, "queue_scenario_preset", lambda preset: None)
+    monkeypatch.setattr(activation, "clear_persisted_reference_tables", lambda: None)
+    monkeypatch.setattr(activation, "clear_active_scenario", lambda: None)
+    snapshot = _label_snapshot(registered_at=None, plan_months=(202607,))
+    if route == "load":
+        activation.activate_persisted_snapshot(snapshot)
+    elif route == "clear":
+        activation.clear_persisted_scenario_activation()
+    else:
+        activation.activate_saved_revision(snapshot)
+
+    assert (LINE_CLASS_BASE_KEY not in state) is released
+    if not released:
+        assert state[LINE_CLASS_BASE_KEY] == ["DEMO_BEFORE_PRESS"]
+
+
 def test_no_key_in_the_list_is_a_fossil() -> None:
     """목록에 **아무도 만들지 않는 칸**이 남으면 최신인 척하는 화석이 된다.
 

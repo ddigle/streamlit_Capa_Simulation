@@ -3834,12 +3834,48 @@ def test_the_line_class_paints_by_the_applied_set_and_keeps_processes_outside_th
     clear_global_process_group_cache()
 
 
-def _narrowed_line_class_app(tmp_path: Path, name: str) -> tuple[AppTest, list[str], list[str]]:
+# 시나리오 불러오기 한 걸음 — 이 세션 칸에 공정 목록을 넣고 돌리면 활성 리비전을 그 판정 대상
+# 프리셋으로 바꿔 사이드바 「불러오기」 · 주요 Case 칩과 같은 활성화
+# (`activate_persisted_snapshot`)로 올린다(그 리비전을 그 선택으로 저장해 둔 꼴).
+LINE_CLASS_LOAD_KEY = "test_line_class_load_processes"
+_LINE_CLASS_LOAD_STEP = f"""
+_test_load = st.session_state.pop({LINE_CLASS_LOAD_KEY!r}, None)
+if _test_load is not None:
+    import dataclasses
+
+    from capa_simulation.persistence.cache import load_scenario_snapshot_for_activation
+    from capa_simulation.scenario_activation import (
+        activate_persisted_snapshot,
+        active_persisted_revision_id,
+    )
+
+    _snapshot = load_scenario_snapshot_for_activation(
+        str(settings.DUCKDB_PATH), active_persisted_revision_id()
+    )
+    activate_persisted_snapshot(
+        dataclasses.replace(
+            _snapshot,
+            preset=dataclasses.replace(_snapshot.preset, included_processes=tuple(_test_load)),
+        )
+    )
+"""
+
+
+def _narrowed_line_class_app(
+    tmp_path: Path, name: str, *, loading: bool = False
+) -> tuple[AppTest, list[str], list[str]]:
     """그룹 둘(FRONT · PKG — 공정 하나씩)을 나누고 판정 대상을 마지막 공정 하나 뺀 것으로 좁힌
     HOME(공식버전 자동 갱신이 끈 공정을 뺀 「n / N 공정」 꼴). 돌려주는 것은 앱 · 선택지 · 좁힌
-    판정 대상이다 — 좁힌 것은 어느 그룹과도, 전체와도 다르다."""
+    판정 대상이다 — 좁힌 것은 어느 그룹과도, 전체와도 다르다. `loading` 이면 불러오기 한 걸음
+    (`LINE_CLASS_LOAD_KEY`)을 끼운 앱이다."""
     database = tmp_path / name
-    app = _run(database)
+    script = _home_script(database)
+    if loading:
+        bootstrap = "bootstrap_latest_official_scenario(str(settings.DUCKDB_PATH))\n"
+        assert script.count(bootstrap) == 1
+        script = script.replace(bootstrap, bootstrap + _LINE_CLASS_LOAD_STEP)
+    app = AppTest.from_string(script, default_timeout=300).run()
+    assert not list(app.exception)
     options = list(app.session_state[PROCESS_SELECTION_KEY])
     assert len(options) >= 3
     _save_process_groups(database, [(options[0], "FRONT"), (options[1], "PKG")])
@@ -3936,6 +3972,33 @@ def test_a_popup_apply_forgets_the_line_class_base_and_an_empty_overlap_brings_b
     assert not app.exception, [item.message for item in app.exception]
     assert app.session_state[PROCESS_SELECTION_KEY] == options
     assert LINE_CLASS_BASE_KEY not in app.session_state
+    clear_global_process_group_cache()
+
+
+def test_loading_a_scenario_forgets_the_line_class_base_even_onto_one_group(
+    tmp_path: Path,
+) -> None:
+    """시나리오 · 리비전을 불러오면 기준값을 버린다 — 불러온 판정 대상이 마침 어느 한 그룹 공정과
+    같아 그 단추가 칠해져도, 그 단추를 다시 누르면 앞 시나리오에서 기억한 값이 아니라 전체 공정이다
+    (이 시나리오에서는 그룹을 누른 적이 없다)."""
+    from capa_simulation.persistence.cache import clear_global_process_group_cache
+
+    app, options, narrowed = _narrowed_line_class_app(
+        tmp_path, "line_class_load.duckdb", loading=True
+    )
+    app.button(key=_line_class_key("FRONT")).click().run()
+    assert app.session_state[LINE_CLASS_BASE_KEY] == narrowed
+
+    app.session_state[LINE_CLASS_LOAD_KEY] = [options[1]]
+    app.run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state[PROCESS_SELECTION_KEY] == [options[1]]
+    assert [state[1] for state in _line_class_states(app)] == ["secondary", "primary"]
+    assert LINE_CLASS_BASE_KEY not in app.session_state
+
+    app.button(key=_line_class_key("PKG")).click().run()
+    assert not app.exception, [item.message for item in app.exception]
+    assert app.session_state[PROCESS_SELECTION_KEY] == options
     clear_global_process_group_cache()
 
 

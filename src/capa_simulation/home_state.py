@@ -103,6 +103,9 @@ HOME_SETTINGS_TAB_LABELS = (*HOME_PREFERENCE_TABS, HOME_PAST_TAB)
 # (`scenario_activation._STALE_VALUE_KEYS`)가 앞 시나리오의 메모를 지운다(키에 내용 토큰이 들어
 # 낡은 값은 쓰이지 않지만 이름마다 두 벌이 메모리에 남는다).
 HOME_SORT_MEMO_KEY = "home_sort_memo"
+# 사이드바 「라인 그룹」 기준값 칸(`app_pages/home.py` 의 `LINE_CLASS_BASE`) — 같은 까닭으로 이름을
+# 여기 둔다. 보는 내용이 바뀌는 활성화(`scenario_activation._CONTENT_VALUE_KEYS`)가 지운다.
+LINE_CLASS_BASE_KEY = "home_line_class_base"
 # HOME 요약 엑셀 통을 조건 키로 몇 벌 기억하는 세션 칸(`sheet_download.remembered_bytes` — 키에 내용
 # 토큰이 들어 낡은 통은 쓰이지 않는다).
 HOME_SUMMARY_SHEET_MEMO_KEY = "home_summary_sheet_memo"

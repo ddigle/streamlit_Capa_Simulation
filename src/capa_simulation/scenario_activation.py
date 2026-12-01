@@ -15,7 +15,11 @@ import streamlit as st
 from capa_simulation.application_bootstrap import ensure_initial_scenario
 from capa_simulation.auth import runtime as sso_runtime
 from capa_simulation.components import write_guard
-from capa_simulation.home_state import HOME_SORT_MEMO_KEY, HOME_TOGGLE_DEFAULTS
+from capa_simulation.home_state import (
+    HOME_SORT_MEMO_KEY,
+    HOME_TOGGLE_DEFAULTS,
+    LINE_CLASS_BASE_KEY,
+)
 from capa_simulation.io.reference_cache import (
     HOME_FIGURE_CACHE_KEY,
     activate_persisted_reference_tables,
@@ -87,6 +91,9 @@ SEEN_LATEST_REVISION_KEY = "active_persisted_seen_latest_revision_v1"
 # 방금 보던 내용을 그대로 적은 것이라 토글의 전제가 바뀌지 않으므로 토글을 건드리지 않는다. 값
 # 칸은 저장에서도 버린다 — 리비전이 바뀌어 편집 화면의 원본 토큰이 달라지고(적용하지 않은 편집은
 # 저장·불러오기에 사라진다는 약속), Figure 캐시 칸은 새 리비전의 내용 토큰으로 다시 채워진다.
+# 토글과 같은 길에서만 지우는 값 칸도 있다(`_CONTENT_VALUE_KEYS`) — 사이드바 「라인 그룹」 기준값은
+# 그 시나리오에서 누른 그룹의 앞 판정 대상이라 불러온 판정 대상이 마침 한 그룹과 같아도 남기지 않고,
+# 새 리비전 저장은 보던 판정 대상을 그대로 적으니 둔다.
 #
 # **UPEH 가정 %**(공정 Capa 상세·필요 단축 일정이 함께 쓰는 세션 가정)도 같은 까닭으로 같은 경로에서
 # 100 을 적는다 — 새 시나리오는 있는 그대로 먼저 보여야 한다. 적용 구간(시작·끝 월)은 조회 조건이라
@@ -112,13 +119,15 @@ _STALE_VALUE_KEYS = (
     *PLAN_GRID_SESSION_KEYS,
 )
 _STALE_UI_KEYS = (*_STALE_VALUE_KEYS, *HOME_TOGGLE_DEFAULTS)
+_CONTENT_VALUE_KEYS = (LINE_CLASS_BASE_KEY,)
 
 
 def _release_stale_ui_state(*, release_toggles: bool) -> None:
     """앞 시나리오의 값이 담긴 칸은 지우고, HOME 토글과 UPEH 가정 % 에는 기본값을 **적는다.**
 
     `release_toggles=False`(활성 시나리오의 새 리비전 저장)이면 값 칸만 지우고 토글 칸은 그대로
-    둔다 — 적지도 지우지도 않으므로 브라우저가 들고 있는 값과 서버 값이 계속 같다.
+    둔다 — 적지도 지우지도 않으므로 브라우저가 들고 있는 값과 서버 값이 계속 같다. 토글 길에서만
+    지우는 값 칸(`_CONTENT_VALUE_KEYS`)도 그때는 둔다.
 
     토글 칸을 지우기(`pop`)만 하면 서버는 기본값으로 그리지만 브라우저는 그 사실을 듣지 못한다.
     Streamlit 은 위젯 값이 세션 API 로 **새로 적혔을 때만** 브라우저에 새 값을 보내는데, 지운
@@ -137,7 +146,7 @@ def _release_stale_ui_state(*, release_toggles: bool) -> None:
     새 세션의 공식버전 부트스트랩은 `navigation.run()` 앞이다. 토글이 기본값을 위젯 `value=` 로
     받지 않는 것도 이 때문이다 — `components/home_preference.render_home_view_card`.
     """
-    for key in _STALE_VALUE_KEYS:
+    for key in (*_STALE_VALUE_KEYS, *(_CONTENT_VALUE_KEYS if release_toggles else ())):
         st.session_state.pop(key, None)
     if not release_toggles:
         return
