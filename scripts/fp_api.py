@@ -46,7 +46,7 @@ import urllib.request
 from collections.abc import Awaitable, Callable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Final, cast
 
 import pandas as pd
 
@@ -347,6 +347,36 @@ class Captured:
     blocks: dict[str, fp_core.Block] = field(default_factory=dict)
     metas: dict[str, Any] = field(default_factory=dict)
     unavailable: dict[str, str] = field(default_factory=dict)
+    # 응답에 있으나 등록표에 없는 덩이 → 갈래(`data` 자료 · `meta` 화면 꼴 글 · 판 표지).
+    unregistered: dict[str, str] = field(default_factory=dict)
+
+
+# 자료 덩이로 보는 문턱 — 표(rows) · 그림(data 목록)이거나 JSON 이 이만큼 크면 자료다.
+DATA_BYTES: Final = 1500
+
+
+def payload_class(payload: Any) -> str:
+    """등록표 밖 덩이의 갈래 — 표 · 그림 · 큰 자료는 `data`, 나머지(제목 · 탭 · 글 표 · 꼴)는
+    `meta`."""
+    if isinstance(payload, Mapping):
+        if isinstance(payload.get("rows"), list) or isinstance(payload.get("data"), list):
+            return "data"
+    try:
+        size = len(json.dumps(payload, ensure_ascii=False, default=str))
+    except (TypeError, ValueError):
+        return "data"
+    return "data" if size > DATA_BYTES else "meta"
+
+
+def unregistered_header(registry: fp_registry.Registry, done: Captured) -> dict[str, list[str]]:
+    """머리 `unregistered` — 등록표 밖 자료 덩이가 조용히 빠지지 않게 갈래별로 적는다(F3).
+    `new_only`(지금 앱 짝 없음으로 적은 것)는 따로 가른다."""
+    data = sorted(name for name, kind in done.unregistered.items() if kind == "data")
+    return {
+        "data": [name for name in data if name not in registry.new_only],
+        "new_only": [name for name in data if name in registry.new_only],
+        "meta": sorted(name for name, kind in done.unregistered.items() if kind == "meta"),
+    }
 
 
 def capture(
@@ -359,9 +389,11 @@ def capture(
     """새 서버 자리가 찬 덩이. 답하지 않는 창구는 건너뛴다(그 덩이는 없음) — 받은 응답의 꼴이 틀리면
     멈춘다."""
     by_path: dict[str, list[fp_registry.BlockSpec]] = {}
+    registered: set[str] = set()
     for spec in registry.blocks():
         if spec.api:
             by_path.setdefault(view_path(registry, spec), []).append(spec)
+            registered.add(str(spec.api.get("block") or spec.id))
     done = Captured()
     for path, specs in sorted(by_path.items()):
         try:
@@ -379,6 +411,9 @@ def capture(
         if not isinstance(envelope, Mapping):
             raise ContractError(f"{path}: 응답 봉투에 blocks 객체가 없다")
         done.metas[path] = body.get("meta")
+        for name, payload in envelope.items():
+            if str(name) not in registered:
+                done.unregistered[str(name)] = payload_class(payload)
         for spec in specs:
             name = str((spec.api or {}).get("block") or spec.id)
             if name in envelope:
@@ -510,12 +545,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         "keep_values": keep,
         "views": sorted(done.metas),
         "unavailable": done.unavailable,
+        "unregistered": unregistered_header(registry, done),
     }
     Path(args.out).write_text(
         json.dumps(fp_core.manifest(header, done.blocks), ensure_ascii=False, indent=1),
         encoding="utf-8",
     )
-    counts = f"덩이 {len(done.blocks)} · 창구 {len(done.metas)} · 답 없음 {len(done.unavailable)}"
+    loose = header["unregistered"]
+    counts = (
+        f"덩이 {len(done.blocks)} · 창구 {len(done.metas)} · 답 없음 {len(done.unavailable)} · "
+        f"등록표 밖 자료 {len(loose['data'])} · 새 화면 전용 {len(loose['new_only'])} · "
+        f"꼴 {len(loose['meta'])}"
+    )
     print(f"새 서버 {counts} → {Path(args.out).name}")
     return 0
 

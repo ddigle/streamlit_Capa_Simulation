@@ -561,3 +561,35 @@ def test_the_default_number_text_matches_streamlit_and_the_server(value: float, 
     assert fp_core.default_number_text(value) == shown
     assert streamlit_number(value) == shown
     assert fp_core.browser_cell_text(value, None) == shown
+
+
+def test_unregistered_response_blocks_are_written_to_the_header() -> None:
+    """등록표 밖 응답 덩이가 조용히 빠지지 않는다(F3) — 표 · 그림 · 큰 자료는 `data`, 작은 꼴은
+    `meta`, 등록표 `new_only` 에 적은 것은 따로. 견줌은 그 자료 덩이를 정보 줄로 알린다."""
+    registry = fp_registry.parse(
+        {
+            "schema": "t",
+            "screens": [],
+            "new_only": {"s/only": "새 화면 전용"},
+        }
+    )
+    done = fp_api.Captured()
+    for name, payload in (
+        ("s/table", {"columns": [], "rows": []}),
+        ("s/figure", {"data": [], "layout": {}}),
+        ("s/big", {"items": ["가" * 2000]}),
+        ("s/tabs", {"items": ["가", "나"]}),
+        ("s/only", {"rows": []}),
+    ):
+        done.unregistered[name] = fp_api.payload_class(payload)
+    head = fp_api.unregistered_header(registry, done)
+    assert head == {
+        "data": ["s/big", "s/figure", "s/table"],
+        "new_only": ["s/only"],
+        "meta": ["s/tabs"],
+    }
+    left = fp_core.manifest({"route": "screens"}, {})
+    right = fp_core.manifest({"route": "api", "unregistered": head}, {})
+    notes = fp_core.compare(left, right)
+    assert [(note.code, note.severity) for note in notes] == [("unregistered", "info")]
+    assert "s/table" in notes[0].detail

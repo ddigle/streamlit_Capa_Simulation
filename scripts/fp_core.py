@@ -763,6 +763,17 @@ def compare(
         for side, head in (("왼쪽", head_left), ("오른쪽", head_right))
         if head.get("today_applied") is False
     ]
+    loose = (head_right.get("unregistered") or {}).get("data") or []
+    if loose:
+        # 새 서버 응답에 있으나 등록표에 없는 자료 덩이 — 견주지 않았다는 것을 알린다(F3).
+        notes.append(
+            Finding(
+                "(머리)",
+                "info",
+                "unregistered",
+                f"등록표 밖 자료 덩이 {len(loose)}개는 견주지 않았다 — " + ", ".join(loose),
+            )
+        )
     blocks_left, blocks_right = left["blocks"], right["blocks"]
     ids = sorted(set(blocks_left) | set(blocks_right))
     if only is not None:

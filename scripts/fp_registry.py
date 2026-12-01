@@ -104,6 +104,9 @@ class Registry:
     screens: tuple[ScreenSpec, ...]
     contract: Mapping[str, Any]
     calc: Mapping[str, Any]
+    # 새 서버 응답에만 있는 자료 덩이(지금 앱 짝 없음 — 새 화면 전용) → 까닭. `fp_api` 머리
+    # `unregistered` 가 이것을 「등록표 밖 자료」 와 가른다.
+    new_only: Mapping[str, str] = field(default_factory=dict)
 
     def screen(self, screen_id: str) -> ScreenSpec:
         for screen in self.screens:
@@ -162,6 +165,7 @@ def parse(data: Mapping[str, Any]) -> Registry:
         screens=screens,
         contract=dict(data.get("contract") or {}),
         calc=dict(data.get("calc") or {}),
+        new_only={str(key): str(value) for key, value in (data.get("new_only") or {}).items()},
     )
 
 
