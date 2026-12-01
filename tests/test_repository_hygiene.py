@@ -59,6 +59,9 @@ ALLOWED_TOP_LEVEL = {
     # 파이프라인이 실패했다(2026-09-23 사내 확인). 배포 세트에 반드시 실려야 한다.
     "docker/",
     "docs/",
+    # 새 화면(React) 소스 · 생성물 · 꾸러미 잠금 파일. `package.json` 을 저장소 뿌리에 두지 않으려고
+    # 한 폴더에 모은다 — 뿌리의 `package.json` 을 보고 Node 빌드를 붙이는 배포 틀이 있을 수 있다.
+    "frontend/",
     "pyproject.toml",
     "pyrightconfig.json",
     # `uv.lock` 에서 뽑은 그림자. 컨테이너가 `uv` 없이 설치할 수 있는 유일한 길이다.
