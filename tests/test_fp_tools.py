@@ -242,7 +242,10 @@ def test_api_capture_reads_the_contract_into_the_same_digests() -> None:
     blocks = done.blocks
 
     assert done.metas == {"/api/v1/views/static-capa": {"period": [202601, 202812]}}
-    assert list(done.unavailable) == ["/api/v1/shell/manifest"], "없는 창구는 멈추지 않고 적는다"
+    assert list(done.unavailable) == [
+        "/api/v1/shell/manifest",
+        "/api/v1/shell/status",
+    ], "없는 창구는 멈추지 않고 적는다"
     assert set(blocks) == {
         "static_capa/title",
         "static_capa/warning.table",
@@ -310,7 +313,10 @@ def test_api_main_keeps_going_when_a_view_is_missing(
     assert fp_api.main(argv) == 0
     manifest = fp_core.load_manifest(out.read_text(encoding="utf-8"))
     assert "static_capa/warning.table" in manifest["blocks"]
-    assert list(manifest["header"]["unavailable"]) == ["/api/v1/shell/manifest"]
+    assert list(manifest["header"]["unavailable"]) == [
+        "/api/v1/shell/manifest",
+        "/api/v1/shell/status",
+    ]
     assert manifest["header"]["period"] == [202601, 202812]
 
 

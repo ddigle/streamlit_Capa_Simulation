@@ -76,15 +76,36 @@ DEFERRED_STARTUP: Final[Mapping[str, str]] = {
     "start_bdq_login": "BigDataQuery 없이 도는 시험 빌드",
     "start_audit · 감사 해석기(api_actor) 꽂기": "꺼짐 기동에서는 지금도 서지 않는다",
     "start_object_sync · install_drive_source": "S3 없이 도는 시험 빌드",
-    "마이그레이션 · 공식버전 부트스트랩": "계산 창구를 들일 때(사전 작업 15)",
+    "마이그레이션 · 공식버전 부트스트랩": "첫 계산 요청 때 계산 입구가 한 번(`calc_entry`)",
     "자동 갱신 예약": "Q16 답 뒤(사전 작업 19 — 그때까지 지금 동작을 흉내)",
     "심장박동 · 감사 큐 비우기": "managed 서버 몫 — 서버 안 타이머로 옮길 때",
     "note_app_ready": "시작 스크립트 입구를 둘로 고칠 때",
 }
 
 
+# 새 서버가 여는 DB 폴더(그 안 `capa_simulation.duckdb` · `equipment_availability.duckdb`)를 주는
+# 환경 변수 — 지금 앱은 DB 자리가 저장소 `data/` 로 못박혀 있다(`settings.py`). 시험 빌드 · 지문
+# 대조가 합성 사본을 열게 한다.
+DATA_DIR_ENV: Final = "CAPA_WEB_DATA_DIR"
+SIMULATION_DB_NAME: Final = "capa_simulation.duckdb"
+EQUIPMENT_DB_NAME: Final = "equipment_availability.duckdb"
+
+
 class HostStartError(RuntimeError):
     """새 서버를 띄우지 않는다 — 까닭은 사람이 읽는 한 줄."""
+
+
+def use_data_dir(folder: Path) -> None:
+    """두 DB 자리를 그 폴더로 바꾼다 — 계산 입구는 부를 때의 `settings.DUCKDB_PATH` 를 읽는다.
+
+    `from capa_simulation.settings import DUCKDB_PATH` 꼴로 import 때 값을 붙드는 화면 쪽 모듈이
+    있어(`spike.md` 5-5), 새 서버 창구는 DB 경로를 드러내 넘기는 함수만 부른다.
+    """
+    resolved = folder.expanduser().resolve()
+    if not (resolved / SIMULATION_DB_NAME).is_file():
+        raise HostStartError(f"DB 폴더에 {SIMULATION_DB_NAME} 가 없습니다: {resolved}")
+    settings.DUCKDB_PATH = resolved / SIMULATION_DB_NAME
+    settings.EQUIPMENT_DUCKDB_PATH = resolved / EQUIPMENT_DB_NAME
 
 
 def _no_fallback(path: str) -> bool:
@@ -155,9 +176,13 @@ def _check_startable() -> None:
         )
 
 
-def create_host(www: Path | None = None) -> Starlette:
-    """새 서버 앱 하나. 기동 확인을 지나지 못하면 `HostStartError` 를 던진다(앱을 만들지 않는다)."""
+def create_host(www: Path | None = None, *, data_dir: Path | None = None) -> Starlette:
+    """새 서버 앱 하나. 기동 확인을 지나지 못하면 `HostStartError` 를 던진다(앱을 만들지 않는다).
+
+    `data_dir` 을 주면 두 DB 를 그 폴더에서 연다(`use_data_dir`)."""
     _check_startable()
+    if data_dir is not None:
+        use_data_dir(data_dir)
     request_context.install_api_judge()
     routes: list[BaseRoute] = [
         Route(HEALTH_PATH, health, methods=["GET", "HEAD"]),
@@ -176,3 +201,12 @@ def create_host(www: Path | None = None) -> Starlette:
         Middleware(RequestIdentityGate),
     ]
     return Starlette(routes=routes, middleware=middleware)
+
+
+def create_host_from_env() -> Starlette:
+    """환경 변수(`CAPA_WEB_DATA_DIR`)로 DB 폴더를 받는 앱 짓기 — 지문 도구 `fp_api.py --app` 이 인자
+    없이 부르는 입구다."""
+    import os
+
+    folder = os.environ.get(DATA_DIR_ENV, "").strip()
+    return create_host(data_dir=Path(folder) if folder else None)

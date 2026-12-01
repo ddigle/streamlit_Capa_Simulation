@@ -1,4 +1,4 @@
-# Purpose: 새 서버의 `/api/v1` 창구 묶음 — 응답 봉투 · 공통 머리 · 「나」 창구 · JSON 404 를 둔다.
+# Purpose: 새 서버 `/api/v1` 창구 묶음 — 봉투 · 공통 머리 · 나 · 껍데기 · Static Capa 창구.
 
 """창구 묶음(Streamlit 없는 ASGI 하위 앱).
 
@@ -11,6 +11,15 @@
   이 모르는 GET 에 `index.html` 을 내는 자리).
 - 저장소 · 계산에 닿는 처리기는 **동기 `def`** 로 짓는다 — 스레드 풀 일꾼 하나가 처음부터 끝까지
   돌아 스레드 로컬(등급 깊이 · 감사 깊이 · DB 핀)이 섞이지 않는다.
+- **화면 값 묶음**(`/views/<화면>`)과 껍데기 창구는 `data` 안에 `blocks`(지문 등록표 덩이 id → 자료)
+  ·
+  `meta`(오늘 · 고른 조회기간 · 리비전)를 싣는다. 새 화면은 이 덩이를 그리기만 하고, 지문 대조
+  (`scripts/fp_api.py`)는 같은 덩이를 지금 앱 화면과 견준다.
+- 계산 대상은 질의 `source`(빈 값 = 최신 공식버전 · `revision:<id>` · `draft:<id>`), 조회기간은
+  `from` · `to`(YYYYMM — 비우면 리비전 프리셋), 업무 「오늘」 은 `today`(지문 판 — Static Capa 는
+  오늘에 기대지 않아 머리에 적기만 한다). `versions` 에는 내용 토큰을 싣는다.
+- 계산에 닿는 창구는 계산 함수를 **처리기 안에서** 들인다 — 그 함수들이 아직 Streamlit 을 끌고 온다
+  (`calc_entry` 머리말). `/me` · 상태 검사 · 결과물은 Streamlit 없이 선다.
 """
 
 from __future__ import annotations
@@ -19,10 +28,12 @@ from typing import Any, Final
 
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from capa_simulation import settings
+from capa_simulation.api import calc_entry, shell_manifest
 from capa_simulation.auth import grades, request_context, runtime
 
 API_PREFIX: Final = "/api/v1"
@@ -34,9 +45,142 @@ API_HEADERS: Final = (
 ALL_METHODS: Final = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]
 
 
-def envelope(data: Any, *, status: int = 200) -> JSONResponse:
+def envelope(
+    data: Any, *, status: int = 200, versions: dict[str, Any] | None = None
+) -> JSONResponse:
     """창구 응답 봉투 하나."""
-    return JSONResponse({"data": data, "alerts": [], "versions": {}}, status_code=status)
+    return JSONResponse(
+        {"data": data, "alerts": [], "versions": versions or {}}, status_code=status
+    )
+
+
+def refusal(status: int, code: str, message: str) -> JSONResponse:
+    """창구 거절 — 봉투 꼴 그대로 `error` · `message` 를 더한다(화면이 그 글을 그린다)."""
+    return JSONResponse(
+        {"data": None, "alerts": [], "versions": {}, "error": code, "message": message},
+        status_code=status,
+    )
+
+
+def database() -> str:
+    """이 요청이 여는 시뮬레이션 DB — 부를 때의 `settings.DUCKDB_PATH`(`host.use_data_dir`)."""
+    return str(settings.DUCKDB_PATH.resolve())
+
+
+def _meta(request: Request, selected: tuple[int, int] | None, source: Any) -> dict[str, Any]:
+    return {
+        "today": request.query_params.get("today") or None,
+        "period": None if selected is None else list(selected),
+        "revision": None if source is None else source.revision_id,
+        "source": None if source is None else source.source.text,
+    }
+
+
+def _versions(source: Any) -> dict[str, Any]:
+    if source is None:
+        return {}
+    return {
+        "content_token": source.content_token,
+        "revision_id": source.revision_id,
+        "scenario_id": source.scenario_id,
+        "official": None if source.official is None else list(source.official),
+    }
+
+
+GUIDES_DIR: Final = settings.PROJECT_ROOT / "src" / "capa_simulation" / "guides"
+
+
+def guide_view(request: Request) -> JSONResponse:
+    """화면 Guide 원문(A12) — `guides/<화면 id>.md` 글 그대로. 그림 글로 바꾸는 일은 화면이 한다."""
+    screen = str(request.path_params["screen"])
+    known = {item["id"] for item in shell_manifest.declarations()["screens"]}
+    path = GUIDES_DIR / f"{screen}.md"
+    if screen not in known or not path.is_file():
+        return refusal(404, "no_guide", "이 화면의 Guide 가 없습니다.")
+    title = next(
+        item["title"] for item in shell_manifest.declarations()["screens"] if item["id"] == screen
+    )
+    return envelope(
+        {"screen": screen, "title": title, "markdown": path.read_text(encoding="utf-8")}
+    )
+
+
+def shell_manifest_view(request: Request) -> JSONResponse:
+    """껍데기 목록 — 사이드바 그룹 · Support · 화면 선언(Streamlit 없음)."""
+    listed = shell_manifest.manifest()
+    blocks = {"shell/menu": {"items": shell_manifest.menu_items(listed)}}
+    return envelope({**listed, "blocks": blocks, "meta": {}})
+
+
+def shell_status_view(request: Request) -> JSONResponse:
+    """껍데기 상태 — 머리 띠 · 중립 조회 조건 · 앱 정보 카드 · 껍데기 알림(GL-02)."""
+    from capa_simulation.api import shell_status
+
+    query = request.query_params
+    try:
+        ref = calc_entry.parse_source(query.get("source"))
+        source = calc_entry.open_source(database(), ref)
+        selected = calc_entry.selected_period(source, query.get("from"), query.get("to"))
+    except calc_entry.SourceError as error:
+        return refusal(error.status, error.code, error.message)
+    blocks = {"shell/alerts": {"items": [shell_status.schema_ahead_note(database())]}}
+    data = {
+        "header": shell_status.header(source),
+        "conditions": shell_status.conditions(source, selected),
+        "credits": shell_status.credits(),
+        "blocks": blocks,
+        "meta": _meta(request, selected, source),
+    }
+    return envelope(data, versions=_versions(source))
+
+
+def _static_capa(request: Request) -> tuple[Any, Any, tuple[int, int]] | JSONResponse:
+    from capa_simulation.api import static_capa_view
+
+    query = request.query_params
+    try:
+        ref = calc_entry.parse_source(query.get("source"))
+        source = calc_entry.open_source(database(), ref)
+        selected = calc_entry.selected_period(source, query.get("from"), query.get("to"))
+    except calc_entry.SourceError as error:
+        return refusal(error.status, error.code, error.message)
+    return source, static_capa_view.compute(source, selected), selected
+
+
+def static_capa_view_route(request: Request) -> JSONResponse:
+    """Static Capa 화면 값 묶음(D01)."""
+    from capa_simulation.api import static_capa_view
+
+    opened = _static_capa(request)
+    if isinstance(opened, JSONResponse):
+        return opened
+    source, done, selected = opened
+    data = {
+        "blocks": static_capa_view.blocks(source, done, selected),
+        "meta": _meta(request, selected, source),
+    }
+    return envelope(data, versions=_versions(source))
+
+
+def static_capa_csv_route(request: Request) -> Response:
+    """Static Capa 부족 표 CSV(D02) — 화면은 표시명, 파일은 원본."""
+    from capa_simulation.api import static_capa_view
+
+    section = request.query_params.get("section", "")
+    if section not in static_capa_view.SECTIONS:
+        return refusal(422, "bad_section", "표 이름이 아닙니다(warning · secure).")
+    opened = _static_capa(request)
+    if isinstance(opened, JSONResponse):
+        return opened
+    _source, done, _selected = opened
+    if done.error is not None:
+        return refusal(409, "stopped", done.error)
+    name, body = static_capa_view.shortfall_csv(done, section)
+    return Response(
+        body,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
 
 
 def me(request: Request) -> JSONResponse:
@@ -93,6 +237,11 @@ def api_app() -> ASGIApp:
     """`/api/v1` 아래에 꽂는 창구 묶음."""
     routes = [
         Route("/me", me, methods=["GET"]),
+        Route("/shell/manifest", shell_manifest_view, methods=["GET"]),
+        Route("/guides/{screen}", guide_view, methods=["GET"]),
+        Route("/shell/status", shell_status_view, methods=["GET"]),
+        Route("/views/static-capa", static_capa_view_route, methods=["GET"]),
+        Route("/views/static-capa/shortfalls.csv", static_capa_csv_route, methods=["GET"]),
         Route("/{rest:path}", not_found, methods=ALL_METHODS),
     ]
     return ApiHeaders(Starlette(routes=routes))

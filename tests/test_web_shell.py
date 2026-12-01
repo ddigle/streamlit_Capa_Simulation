@@ -1,0 +1,152 @@
+# Purpose: 새 서버 껍데기 목록 생성물 · 메뉴 · Guide 창구가 지금 선언 · 사이드바와 맞는지 지킨다.
+
+"""새 서버 껍데기(`api.shell_manifest` · `scripts/export_shell_manifest.py` · `/api/v1/guides/…`).
+
+- 생성 JSON 이 지금 선언(`navigation`) · `app.py` 라벨에서 다시 뽑은 것과 같다(낡으면 빨강 —
+  생성기를 다시 돌려 함께 커밋한다).
+- 메뉴 덩이(`shell/menu`)가 지금 `app.py` 의 `st.page_link` 차례와 같다 — 선언에서 따로 지은 기대와
+  견준다(운영 · 개발자 아님이면 구현 중 화면 · Admin Area 를 뺀다).
+- 껍데기 창구(목록 · Guide)는 Streamlit 없이 선다.
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+from asgi_driver import http
+from child_env import narrow_child_env
+
+from capa_simulation import navigation
+from capa_simulation.api import shell_manifest
+from capa_simulation.api.host import create_host
+from capa_simulation.auth import grades
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
+
+import export_shell_manifest  # noqa: E402
+
+
+def test_the_manifest_file_is_the_generators_output() -> None:
+    assert (
+        shell_manifest.MANIFEST_FILE.read_text(encoding="utf-8") == export_shell_manifest.render()
+    ), f"`{export_shell_manifest.GENERATOR}` 를 돌려 함께 커밋합니다."
+    assert export_shell_manifest.main(["--check"]) == 0
+
+
+def test_group_main_label_is_read_from_app_py() -> None:
+    tree = ast.parse((PROJECT_ROOT / "app.py").read_text(encoding="utf-8"))
+    value = next(
+        node.value.value
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and isinstance(node.targets[0], ast.Name)
+        and node.targets[0].id == "GROUP_MAIN_LABEL"
+        and isinstance(node.value, ast.Constant)
+    )
+    assert shell_manifest.declarations()["group_main_label"] == value
+
+
+def _expected_menu(*, hide_unfinished: bool, admin_locked: bool) -> list[list[str]]:
+    """지금 `app.py` 가 세우는 사이드바 링크 차례(선언에서 따로 짓는다)."""
+
+    def href(spec: navigation.PageSpec) -> str:
+        return "" if spec.default else spec.href
+
+    items = [[navigation.HOME.title, href(navigation.HOME)]]
+    for group in navigation.SIDEBAR_GROUPS:
+        if hide_unfinished and group.main.unfinished:
+            continue
+        subpages = [spec for spec in group.subpages if not (hide_unfinished and spec.unfinished)]
+        if group.subpages:
+            items.append(["현황 요약", href(group.main)])
+            items.extend([spec.title, href(spec)] for spec in subpages)
+        else:
+            items.append([group.main.title, href(group.main)])
+    if not admin_locked:
+        items.append([navigation.ADMIN_AREA.title, href(navigation.ADMIN_AREA)])
+    items.extend([spec.title, href(spec)] for spec in navigation.ADMIN_BOX_PAGES)
+    return items
+
+
+def test_the_menu_matches_the_current_sidebar_for_the_development_path() -> None:
+    listed = shell_manifest.manifest()
+    assert listed["hide_unfinished"] is False and listed["admin_locked"] is False
+    assert shell_manifest.menu_items(listed) == _expected_menu(
+        hide_unfinished=False, admin_locked=False
+    )
+
+
+def test_the_menu_drops_unfinished_screens_and_admin_for_a_viewer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(grades, "allowed", lambda action: False)
+    listed = shell_manifest.manifest()
+    assert listed["hide_unfinished"] and listed["admin_locked"]
+    assert shell_manifest.menu_items(listed) == _expected_menu(
+        hide_unfinished=True, admin_locked=True
+    )
+
+
+@pytest.fixture
+def app(tmp_path: Path) -> Any:
+    return create_host(tmp_path)
+
+
+def test_manifest_route_carries_the_menu_block(app: Any) -> None:
+    response = http(app, "GET", "/api/v1/shell/manifest")
+    assert response.status == 200 and response.header("x-capa-api") == "1"
+    data = json.loads(response.body)["data"]
+    assert data["blocks"]["shell/menu"]["items"][0] == ["HOME", ""]
+    assert data["max_tabs"] == 10
+    assert {item["id"] for item in data["screens"]} >= {"home", "static_capa", "voc"}
+
+
+def test_guide_route_serves_the_markdown_and_refuses_unknown_screens(app: Any) -> None:
+    response = http(app, "GET", "/api/v1/guides/static_capa")
+    data = json.loads(response.body)["data"]
+    assert response.status == 200
+    assert data["title"] == "Static Capa"
+    expected = (PROJECT_ROOT / "src/capa_simulation/guides/static_capa.md").read_text(
+        encoding="utf-8"
+    )
+    assert data["markdown"] == expected
+    for target in ("/api/v1/guides/nope", "/api/v1/guides/..%2Fsettings"):
+        assert http(app, "GET", target).status == 404
+
+
+_GUARD = """
+import pathlib, sys
+sys.path.insert(0, sys.argv[1])
+from asgi_driver import http
+from capa_simulation.api.host import create_host
+app = create_host(pathlib.Path(sys.argv[2]))
+for target in ["/api/v1/shell/manifest", "/api/v1/guides/static_capa", "/api/v1/me"]:
+    assert http(app, "GET", target).status == 200, target
+loaded = sorted(name for name in sys.modules if name.split(".")[0] == "streamlit")
+print(",".join(loaded[:5]))
+raise SystemExit(1 if loaded else 0)
+"""
+
+
+def test_shell_routes_run_without_streamlit(tmp_path: Path) -> None:
+    """껍데기 목록 · Guide · 나 는 Streamlit 없이 선다. 계산 창구(`/views/…` · `/shell/status`)는
+    계산 함수가 아직 Streamlit 을 끌고 온다 — 사전 작업 13(계산 칸 한 창구) 뒤에 이 목록에 더한다.
+    """
+    result = subprocess.run(
+        [sys.executable, "-c", _GUARD, str(PROJECT_ROOT / "tests"), str(tmp_path)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+        timeout=120,
+        env=narrow_child_env({"PYTHONPATH": str(PROJECT_ROOT / "src")}),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr

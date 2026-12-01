@@ -4,6 +4,7 @@
 
     PYTHONPATH=src .venv/bin/python scripts/run_web_server.py --port 8765
     PYTHONPATH=src .venv/bin/python scripts/run_web_server.py --port 8080 --host 0.0.0.0
+    PYTHONPATH=src .venv/bin/python scripts/run_web_server.py --port 8765 --data-dir <DB 폴더>
 
 uvicorn 기본값 가운데 운영에서 틀리는 셋을 여기서 못박는다(ops 위험 6).
 
@@ -30,7 +31,12 @@ from typing import Any
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from capa_simulation.api.host import DEFAULT_WWW, HostStartError, create_host  # noqa: E402
+from capa_simulation.api.host import (  # noqa: E402
+    DATA_DIR_ENV,
+    DEFAULT_WWW,
+    HostStartError,
+    create_host,
+)
 
 LOOPBACK = "127.0.0.1"
 GRACEFUL_SHUTDOWN_SECONDS = 5
@@ -46,6 +52,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--www", type=Path, default=DEFAULT_WWW, help="빌드 결과물 폴더(기본 frontend/release)"
+    )
+    parser.add_argument(
+        "--data-dir",
+        type=Path,
+        default=None,
+        help=f"두 DB 를 여는 폴더(기본 저장소 data/ — 환경 변수 {DATA_DIR_ENV} 로도 준다)",
     )
     return parser
 
@@ -64,8 +76,13 @@ def uvicorn_options(args: argparse.Namespace) -> dict[str, Any]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    import os
+
+    folder = args.data_dir or (
+        Path(os.environ[DATA_DIR_ENV]) if os.environ.get(DATA_DIR_ENV) else None
+    )
     try:
-        app = create_host(Path(args.www))
+        app = create_host(Path(args.www), data_dir=folder)
     except HostStartError as error:
         print(str(error), file=sys.stderr)
         return 2

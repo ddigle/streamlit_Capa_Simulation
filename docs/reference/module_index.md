@@ -33,9 +33,14 @@
 - `app_pages/yield_actual.py`
 - `src/capa_simulation/alerts.py`
 - `src/capa_simulation/api/app.py`
+- `src/capa_simulation/api/calc_entry.py`
+- `src/capa_simulation/api/cell_text.py`
 - `src/capa_simulation/api/drafts.py`
 - `src/capa_simulation/api/host.py`
 - `src/capa_simulation/api/identity_gate.py`
+- `src/capa_simulation/api/shell_manifest.py`
+- `src/capa_simulation/api/shell_status.py`
+- `src/capa_simulation/api/static_capa_view.py`
 - `src/capa_simulation/application_bootstrap.py`
 - `src/capa_simulation/audit/boot.py`
 - `src/capa_simulation/audit/chain.py`

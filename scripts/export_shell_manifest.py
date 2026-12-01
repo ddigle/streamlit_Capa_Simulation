@@ -1,0 +1,179 @@
+# Purpose: 화면 선언과 app.py 사이드바 라벨을 새 서버가 읽는 껍데기 목록 JSON 으로 뽑는다.
+
+"""껍데기 목록 생성기(새 서버 `/api/v1/shell/manifest` 의 원천).
+
+새 서버는 Streamlit 을 들이는 `navigation`(화면 선언)과 진입 파일 `app.py`(사이드바 라벨 · 배치)를
+import 하지 못한다. 그래서 그 선언을 이 스크립트가 JSON 으로 뽑아 `src/capa_simulation/api/gen/
+shell_manifest.json` 에 둔다(생성물 — 손대지 않음). 선언이 바뀌면 `--check` 와
+`tests/test_web_shell.py` 가 빨강이다 — 다시 돌려 함께 커밋한다.
+
+    PYTHONPATH=src python scripts/export_shell_manifest.py          # 다시 쓴다
+    PYTHONPATH=src python scripts/export_shell_manifest.py --check  # 낡았으면 1
+
+`app.py` 에서 읽는 것(대본이라 import 하지 않고 글로 읽는다): 하위가 있는 그룹 머리 줄 라벨
+`GROUP_MAIN_LABEL`(「현황 요약」) · Support 상자 이름과 아이콘.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import json
+import re
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+from capa_simulation import navigation  # noqa: E402
+from capa_simulation.page_tabs_state import MAX_TABS  # noqa: E402
+
+OUT_FILE = PROJECT_ROOT / "src" / "capa_simulation" / "api" / "gen" / "shell_manifest.json"
+APP_FILE = PROJECT_ROOT / "app.py"
+GENERATOR = "scripts/export_shell_manifest.py"
+_ICON = re.compile(r"^:material/([a-z0-9_]+):$")
+_SUPPORT = re.compile(
+    r'sidebar_expander\(\s*"(?P<label>[^"]+)",\s*key=ADMIN_BOX_KEY,\s*icon="(?P<icon>[^"]+)"'
+)
+
+
+def icon_name(icon: str | None) -> str | None:
+    """`:material/rule:` → `rule`. 이모지 등 그 밖의 꼴은 그대로."""
+    if not icon:
+        return None
+    matched = _ICON.match(icon)
+    return matched.group(1) if matched else icon
+
+
+def app_constants() -> dict[str, str]:
+    """`app.py` 의 그룹 머리 라벨 · Support 상자 이름과 아이콘(글로 읽음)."""
+    text = APP_FILE.read_text(encoding="utf-8")
+    tree = ast.parse(text)
+    found: dict[str, str] = {}
+    for node in tree.body:
+        if (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and node.targets[0].id == "GROUP_MAIN_LABEL"
+            and isinstance(node.value, ast.Constant)
+        ):
+            found["group_main_label"] = str(node.value.value)
+    support = _SUPPORT.search(text)
+    if support is None or "group_main_label" not in found:
+        raise SystemExit(
+            "app.py 에서 GROUP_MAIN_LABEL · Support 상자를 찾지 못했다 — 생성기를 고친다."
+        )
+    found["support_label"] = support.group("label")
+    found["support_icon"] = icon_name(support.group("icon")) or ""
+    return found
+
+
+def screen_id(spec: navigation.PageSpec) -> str:
+    return Path(spec.path).stem
+
+
+def _tabs(spec: navigation.PageSpec) -> dict[str, Any] | None:
+    tabs = spec.condition_tabs
+    if tabs is None:
+        return None
+    return {
+        "key": tabs.key,
+        "first": tabs.first,
+        "labels": sorted(tabs.labels),
+        "card_labels": None if tabs.card_labels is None else sorted(tabs.card_labels),
+        "period_labels": sorted(tabs.period_labels),
+        "tabs": list(tabs.tabs),
+        "sub": (
+            None
+            if tabs.sub is None
+            else {
+                "parent": tabs.sub.parent,
+                "key": tabs.sub.key,
+                "first": tabs.sub.first,
+                "tabs": list(tabs.sub.tabs),
+            }
+        ),
+    }
+
+
+def screen(spec: navigation.PageSpec) -> dict[str, Any]:
+    return {
+        "id": screen_id(spec),
+        "href": spec.href,
+        "path": "/" if spec.default else f"/{spec.href}",
+        "title": spec.title,
+        "icon": icon_name(spec.icon),
+        "default": spec.default,
+        "reads_scenario": spec.reads_scenario,
+        "reads_period": spec.reads_period,
+        "has_condition_cards": spec.has_condition_cards,
+        "condition_tabs": _tabs(spec),
+        "equipment_scenario": spec.equipment_scenario,
+        "equipment_scenario_tabs": (
+            None if spec.equipment_scenario_tabs is None else sorted(spec.equipment_scenario_tabs)
+        ),
+        "implementing": spec.implementing,
+        "unfinished": spec.unfinished,
+        "pending_source": spec.pending_source,
+        "in_progress": spec.in_progress,
+    }
+
+
+def build() -> dict[str, Any]:
+    constants = app_constants()
+    return {
+        "generator": GENERATOR,
+        "screens": [screen(spec) for spec in navigation.ALL_SPECS],
+        "home": screen_id(navigation.HOME),
+        "groups": [
+            {
+                "slug": group.slug,
+                "main": screen_id(group.main),
+                "subpages": [screen_id(spec) for spec in group.subpages],
+            }
+            for group in navigation.SIDEBAR_GROUPS
+        ],
+        "group_main_label": constants["group_main_label"],
+        "internal_modules": screen_id(navigation.INTERNAL_MODULES),
+        "support": {
+            "label": constants["support_label"],
+            "icon": constants["support_icon"],
+            "admin_area": screen_id(navigation.ADMIN_AREA),
+            "pages": [screen_id(spec) for spec in navigation.ADMIN_BOX_PAGES],
+        },
+        "conditions_section": {
+            "title": navigation.CONDITIONS_SECTION.title,
+            "hint": navigation.CONDITIONS_SECTION.hint,
+        },
+        "max_tabs": MAX_TABS,
+    }
+
+
+def render() -> str:
+    return json.dumps(build(), ensure_ascii=False, indent=1, sort_keys=False) + "\n"
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="껍데기 목록 JSON 을 뽑는다.")
+    parser.add_argument("--check", action="store_true", help="낡았으면 종료 코드 1")
+    args = parser.parse_args(argv)
+    text = render()
+    if args.check:
+        current = OUT_FILE.read_text(encoding="utf-8") if OUT_FILE.is_file() else ""
+        if current != text:
+            print(f"껍데기 목록이 낡았다 — `{GENERATOR}` 를 돌려 함께 커밋한다.", file=sys.stderr)
+            return 1
+        print("껍데기 목록 맞음")
+        return 0
+    OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    OUT_FILE.write_text(text, encoding="utf-8")
+    print(f"썼다 — {OUT_FILE.relative_to(PROJECT_ROOT).as_posix()}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -306,10 +306,16 @@ def capture(
         except ViewUnavailable as exc:
             done.unavailable[path] = str(exc)
             continue
-        envelope = response.get("blocks")
+        # 새 서버 봉투는 `{data: {blocks, meta}, alerts, versions}` 다(`api/app.py`). 맨 위에
+        # `blocks` 를 둔 꼴(앞 판 약속 · 저장 응답)도 그대로 읽는다.
+        body = response
+        data = response.get("data")
+        if "blocks" not in response and isinstance(data, Mapping) and "blocks" in data:
+            body = data
+        envelope = body.get("blocks")
         if not isinstance(envelope, Mapping):
             raise ContractError(f"{path}: 응답 봉투에 blocks 객체가 없다")
-        done.metas[path] = response.get("meta")
+        done.metas[path] = body.get("meta")
         for spec in specs:
             name = str((spec.api or {}).get("block") or spec.id)
             if name in envelope:

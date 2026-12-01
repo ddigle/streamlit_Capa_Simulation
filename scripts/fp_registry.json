@@ -8,7 +8,7 @@
   "탭 목록은 합성 검수 표본 · 오늘 2026-11-02 로 뜬 첫 화면에서 관측한 stateful_tabs 의 (키, 이름표들)이다."
  ],
  "contract": {
-  "about": "새 서버 창구 응답에서 덩이를 찾는 약속 — 가정(설계 fingerprint.md 5-3 · 아침 물음 Q2 가 · Q4 가). 서버 갈래가 꼴을 정하면 이 칸과 scripts/fp_api.py 를 함께 고친다.",
+  "about": "새 서버 창구 응답에서 덩이를 찾는 약속 — 서버 갈래(react-trial 바깥 틀)가 정한 꼴. 바꾸면 이 칸과 scripts/fp_api.py 를 함께 고친다.",
   "view_path": "/api/v1/views/{view}",
   "query": {
    "source": "revision:<리비전 id> — 비우면 최신 공식버전",
@@ -17,7 +17,7 @@
    "today": "YYYY-MM-DD — 서버가 이 날을 업무 「오늘」 로 쓴다(지문 판)"
   },
   "envelope": {
-   "blocks": "{등록표 덩이 id: 덩이 자료}",
+   "blocks": "{등록표 덩이 id: 덩이 자료} — 봉투 `data` 안(`{data: {blocks, meta}, alerts, versions}` — 새 서버 api/app.py). 맨 위에 둔 꼴도 읽는다",
    "meta": "{today, period: [시작, 끝] — 고른 조회기간(YYYYMM 정수 둘, 사이드바 값 — 유효 기간이 아니다), revision}"
   },
   "payloads": {
@@ -29,7 +29,7 @@
    "figure": "plotly.io.to_json 그대로(글이나 사전)"
   },
   "absent": "그 덩이가 이번 조건에 서지 않으면(빈 결과 상자의 표 등) blocks 에 키를 두지 않는다",
-  "path": "등록표 api.path 가 있으면 view_path 꼴 밖의 그 경로를 부른다(껍데기 manifest — screens-shell.md 의 /api/shell/manifest 에 api.md 의 /api/v1 머리를 붙인 가정). 응답 봉투는 같다",
+  "path": "등록표 api.path 가 있으면 view_path 꼴 밖의 그 경로를 부른다 — 껍데기 덩이: 메뉴 /api/v1/shell/manifest(덩이 이름 shell/menu) · 껍데기 알림 /api/v1/shell/status(shell/alerts). 응답 봉투는 같다",
   "unavailable": "창구가 200 이 아니거나 답하지 않으면 그 창구 덩이만 비우고(견주기가 「오른쪽에 없음」) 머리 unavailable 에 적는다. 200 인데 꼴이 틀리면 멈춘다"
  },
  "calc": {
@@ -263,8 +263,8 @@
      },
      "producer": "app.py 껍데기 알림(GL-*) — 스키마 앞섬 등",
      "api": {
-      "view": "static-capa",
-      "block": "static_capa/shell_alerts"
+      "path": "/api/v1/shell/status",
+      "block": "shell/alerts"
      }
     },
     {
@@ -303,7 +303,7 @@
      "producer": "navigation.SIDEBAR_GROUPS · ALL_SPECS(사이드바 화면 링크 — 화면과 무관, Static Capa 판에서 뜬다)",
      "api": {
       "path": "/api/v1/shell/manifest",
-      "block": "static_capa/menu"
+      "block": "shell/menu"
      }
     }
    ]
