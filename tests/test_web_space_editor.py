@@ -186,3 +186,81 @@ def test_routes_answer_in_the_envelope(fleet: Path) -> None:
     assert http(app, "GET", "/api/v1/space/floors/X9-9F/view").status == 422
     assert http(app, "GET", "/api/v1/space/floors/C1-1F/view?asOf=2026-13-40").status == 422
     assert http(app, "GET", "/api/v1/space/floors/C1-1F/view?basis=x").status == 422
+
+
+EDIT_MODE_KEY = "space_layout_edit_mode"
+FAB_EDIT_MODE_KEY = "space_fab_edit_mode"
+
+
+def test_floor_editor_matches_the_page_except_the_sheet_cell_editing(
+    fleet: Path, captured: list[dict[str, Any]]
+) -> None:
+    """배치 편집기(편집본 = 저장본 회차)도 같다 — 「호기 정보」 창 칸 고치기 재료(`sheetEdit`)만 이
+    판이 싣지 않는다(창 칸 확인 왕복을 짓지 않음)."""
+    floor = _floors_with_units(fleet)[0]
+    page = _page_call(fleet, captured, floor=floor, state={EDIT_MODE_KEY: True})
+    assert page["key"].startswith("space_layout_editor_")
+    context = space_editor.open_context(str(fleet), today=None, as_of=None, basis=None)
+    mine = _canonical(_island(space_editor.floor_editor(context, space_editor.parse_floor(floor))))
+    expected = _canonical(page)
+    assert expected["data"].pop("sheetEdit") is not None
+    assert mine["data"].pop("sheetEdit") is None
+    assert mine == expected
+
+
+def test_fab_editor_matches_the_page(fleet: Path, captured: list[dict[str, Any]]) -> None:
+    page = _page_call(fleet, captured, floor=None, state={FAB_EDIT_MODE_KEY: True})
+    context = space_editor.open_context(str(fleet), today=None, as_of=None, basis=None)
+    assert _canonical(_island(space_editor.fab_editor(context))) == _canonical(page)
+
+
+def test_apply_runs_the_page_checks_and_writes_nothing(fleet: Path) -> None:
+    """적용은 지금 검증만 돌려 편집본 꼴을 낸다 — 옛 epoch · 창 칸 고치기는 거절, DB 는 그대로."""
+    app = _api(fleet)
+    floor = _floors_with_units(fleet)[0]
+    before = fleet.read_bytes()
+    editor = json.loads(http(app, "GET", f"/api/v1/space/floors/{floor}/editor").body)["data"]
+    data = editor["editor"]["data"]
+    unit = next(item for item in data["items"] if item["placed"] and not item["group"])
+    change = {key: unit[key] for key in ("id", "x", "y", "w", "h")}
+    body: dict[str, Any] = {
+        "epoch": data["epoch"],
+        "cells": [],
+        "changes": [change],
+        "ghosts": [],
+        "renames": [],
+        "canvas": None,
+        "marks": None,
+        "groupLabels": [],
+        "stack": None,
+    }
+
+    def apply(payload: dict[str, Any]) -> dict[str, Any]:
+        answer = http(
+            app,
+            "POST",
+            f"/api/v1/space/floors/{floor}/apply",
+            body=json.dumps(payload).encode(),
+            headers={"content-type": "application/json"},
+        )
+        assert answer.status == 200
+        result: dict[str, Any] = json.loads(answer.body)["data"]
+        return result
+
+    accepted = apply(body)
+    assert accepted["accepted"] is True, accepted
+    assert accepted["draft"]["changes"] == 1
+    assert apply({**body, "epoch": "old"})["accepted"] is False
+    cells = [{"id": unit["id"], "col": "공정구분", "text": "PKG"}]
+    assert "칸 고치기" in apply({**body, "cells": cells})["message"]
+    fab = json.loads(http(app, "GET", "/api/v1/space/fab/editor").body)["data"]["editor"]["data"]
+    fab_answer = http(
+        app,
+        "POST",
+        "/api/v1/space/fab/apply",
+        body=json.dumps(
+            {"epoch": fab["epoch"], "changes": [], "canvas": None, "marks": None}
+        ).encode(),
+    )
+    assert json.loads(fab_answer.body)["data"]["accepted"] is True
+    assert fleet.read_bytes() == before
