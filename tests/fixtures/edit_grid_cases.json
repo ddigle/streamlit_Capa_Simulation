@@ -2682,5 +2682,11776 @@
     "text": "3"
    }
   ]
- }
+ },
+ "pure": [
+  {
+   "name": "eg-nav/move-up",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 20,
+     "c": 2
+    },
+    "ArrowUp",
+    {},
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 19,
+    "c": 2
+   }
+  },
+  {
+   "name": "eg-nav/move-down",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 20,
+     "c": 2
+    },
+    "ArrowDown",
+    {},
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 21,
+    "c": 2
+   }
+  },
+  {
+   "name": "eg-nav/move-left",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 20,
+     "c": 2
+    },
+    "ArrowLeft",
+    {},
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 20,
+    "c": 1
+   }
+  },
+  {
+   "name": "eg-nav/move-right",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 20,
+     "c": 2
+    },
+    "ArrowRight",
+    {},
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 20,
+    "c": 3
+   }
+  },
+  {
+   "name": "eg-nav/move-top-edge",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 0,
+     "c": 0
+    },
+    "ArrowUp",
+    {},
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 0,
+    "c": 0
+   }
+  },
+  {
+   "name": "eg-nav/move-right-edge",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 49,
+     "c": 9
+    },
+    "ArrowRight",
+    {},
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 49,
+    "c": 9
+   }
+  },
+  {
+   "name": "eg-nav/move-page-down",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 20,
+     "c": 2
+    },
+    "PageDown",
+    {},
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 32,
+    "c": 2
+   }
+  },
+  {
+   "name": "eg-nav/move-page-up",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 20,
+     "c": 2
+    },
+    "PageUp",
+    {},
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 8,
+    "c": 2
+   }
+  },
+  {
+   "name": "eg-nav/move-page-down-clamps",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 45,
+     "c": 2
+    },
+    "PageDown",
+    {},
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 49,
+    "c": 2
+   }
+  },
+  {
+   "name": "eg-nav/move-alt-page-down",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 20,
+     "c": 2
+    },
+    "PageDown",
+    {
+     "alt": true
+    },
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 20,
+    "c": 6
+   }
+  },
+  {
+   "name": "eg-nav/move-alt-page-up",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 20,
+     "c": 2
+    },
+    "PageUp",
+    {
+     "alt": true
+    },
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 20,
+    "c": 0
+   }
+  },
+  {
+   "name": "eg-nav/move-home",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 20,
+     "c": 2
+    },
+    "Home",
+    {},
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 20,
+    "c": 0
+   }
+  },
+  {
+   "name": "eg-nav/move-end",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 20,
+     "c": 2
+    },
+    "End",
+    {},
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 20,
+    "c": 9
+   }
+  },
+  {
+   "name": "eg-nav/move-ctrl-home",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 20,
+     "c": 2
+    },
+    "Home",
+    {
+     "ctrl": true
+    },
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 0,
+    "c": 0
+   }
+  },
+  {
+   "name": "eg-nav/move-ctrl-end",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 20,
+     "c": 2
+    },
+    "End",
+    {
+     "ctrl": true
+    },
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 49,
+    "c": 9
+   }
+  },
+  {
+   "name": "eg-nav/move-block-from-start",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 0,
+     "c": 0
+    },
+    "ArrowRight",
+    {
+     "ctrl": true
+    },
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 0,
+    "c": 2
+   }
+  },
+  {
+   "name": "eg-nav/move-block-gap",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 0,
+     "c": 2
+    },
+    "ArrowRight",
+    {
+     "ctrl": true
+    },
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 0,
+    "c": 5
+   }
+  },
+  {
+   "name": "eg-nav/move-block-run",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 0,
+     "c": 5
+    },
+    "ArrowRight",
+    {
+     "ctrl": true
+    },
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 0,
+    "c": 6
+   }
+  },
+  {
+   "name": "eg-nav/move-block-last",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 0,
+     "c": 8
+    },
+    "ArrowRight",
+    {
+     "ctrl": true
+    },
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 0,
+    "c": 9
+   }
+  },
+  {
+   "name": "eg-nav/move-block-from-blank",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 0,
+     "c": 3
+    },
+    "ArrowRight",
+    {
+     "ctrl": true
+    },
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 0,
+    "c": 5
+   }
+  },
+  {
+   "name": "eg-nav/move-block-down-full",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 5,
+     "c": 5
+    },
+    "ArrowDown",
+    {
+     "ctrl": true
+    },
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": {
+    "r": 49,
+    "c": 5
+   }
+  },
+  {
+   "name": "eg-nav/move-unknown-key",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 20,
+     "c": 2
+    },
+    "q",
+    {},
+    50,
+    10,
+    12,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,3",
+      "0,4",
+      "0,7"
+     ]
+    }
+   ],
+   "want": null
+  },
+  {
+   "name": "eg-nav/move-empty-table",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "moveCell",
+   "args": [
+    {
+     "r": 0,
+     "c": 0
+    },
+    "ArrowDown",
+    {},
+    0,
+    10,
+    12,
+    4,
+    null
+   ],
+   "want": null
+  },
+  {
+   "name": "eg-nav/tab-right",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "tabMove",
+   "args": [
+    {
+     "r": 3,
+     "c": 8
+    },
+    false,
+    10
+   ],
+   "want": {
+    "r": 3,
+    "c": 9
+   }
+  },
+  {
+   "name": "eg-nav/tab-off-end",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "tabMove",
+   "args": [
+    {
+     "r": 3,
+     "c": 9
+    },
+    false,
+    10
+   ],
+   "want": null
+  },
+  {
+   "name": "eg-nav/tab-back-off-start",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "tabMove",
+   "args": [
+    {
+     "r": 3,
+     "c": 0
+    },
+    true,
+    10
+   ],
+   "want": null
+  },
+  {
+   "name": "eg-nav/shortcut-0",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "shortcutLetter",
+   "args": [
+    "z",
+    "KeyZ"
+   ],
+   "want": "z"
+  },
+  {
+   "name": "eg-nav/shortcut-1",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "shortcutLetter",
+   "args": [
+    "Z",
+    "KeyZ"
+   ],
+   "want": "z"
+  },
+  {
+   "name": "eg-nav/shortcut-2",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "shortcutLetter",
+   "args": [
+    "ㅋ",
+    "KeyZ"
+   ],
+   "want": "z"
+  },
+  {
+   "name": "eg-nav/shortcut-3",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "shortcutLetter",
+   "args": [
+    "ㅁ",
+    "KeyA"
+   ],
+   "want": "a"
+  },
+  {
+   "name": "eg-nav/shortcut-4",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "shortcutLetter",
+   "args": [
+    "Process",
+    "KeyC"
+   ],
+   "want": "c"
+  },
+  {
+   "name": "eg-nav/shortcut-5",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "shortcutLetter",
+   "args": [
+    "z",
+    "KeyW"
+   ],
+   "want": "z"
+  },
+  {
+   "name": "eg-nav/shortcut-6",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "shortcutLetter",
+   "args": [
+    "ArrowLeft",
+    "ArrowLeft"
+   ],
+   "want": ""
+  },
+  {
+   "name": "eg-nav/shortcut-7",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "shortcutLetter",
+   "args": [
+    "ㄹ",
+    ""
+   ],
+   "want": ""
+  },
+  {
+   "name": "eg-nav/shortcut-8",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "shortcutLetter",
+   "args": [
+    null,
+    null
+   ],
+   "want": ""
+  },
+  {
+   "name": "eg-nav/shortcut-9",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "shortcutLetter",
+   "args": [
+    "5",
+    "Digit5"
+   ],
+   "want": ""
+  },
+  {
+   "name": "eg-nav/clamp",
+   "sections": [
+    "eg-nav"
+   ],
+   "fn": "clampNum",
+   "args": [
+    12,
+    0,
+    9
+   ],
+   "want": 9
+  },
+  {
+   "name": "eg-view/all",
+   "sections": [
+    "eg-view"
+   ],
+   "fn": "viewOrder",
+   "args": [
+    6,
+    [
+     {
+      "$i32": [
+       0,
+       1,
+       0,
+       2,
+       1,
+       0
+      ]
+     },
+     {
+      "$i32": [
+       0,
+       0,
+       1,
+       1,
+       0,
+       0
+      ]
+     }
+    ],
+    null,
+    null,
+    {
+     "$fn": "at",
+     "list": [
+      3,
+      null,
+      1,
+      3,
+      2,
+      null
+     ],
+     "nan": true
+    },
+    true
+   ],
+   "want": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "name": "eg-view/filter-one",
+   "sections": [
+    "eg-view"
+   ],
+   "fn": "viewOrder",
+   "args": [
+    6,
+    [
+     {
+      "$i32": [
+       0,
+       1,
+       0,
+       2,
+       1,
+       0
+      ]
+     },
+     {
+      "$i32": [
+       0,
+       0,
+       1,
+       1,
+       0,
+       0
+      ]
+     }
+    ],
+    {
+     "0": [
+      0,
+      1
+     ]
+    },
+    null,
+    {
+     "$fn": "at",
+     "list": [
+      3,
+      null,
+      1,
+      3,
+      2,
+      null
+     ],
+     "nan": true
+    },
+    true
+   ],
+   "want": [
+    0,
+    1,
+    2,
+    4,
+    5
+   ]
+  },
+  {
+   "name": "eg-view/filter-both",
+   "sections": [
+    "eg-view"
+   ],
+   "fn": "viewOrder",
+   "args": [
+    6,
+    [
+     {
+      "$i32": [
+       0,
+       1,
+       0,
+       2,
+       1,
+       0
+      ]
+     },
+     {
+      "$i32": [
+       0,
+       0,
+       1,
+       1,
+       0,
+       0
+      ]
+     }
+    ],
+    {
+     "0": [
+      0,
+      1
+     ],
+     "1": [
+      0
+     ]
+    },
+    null,
+    {
+     "$fn": "at",
+     "list": [
+      3,
+      null,
+      1,
+      3,
+      2,
+      null
+     ],
+     "nan": true
+    },
+    true
+   ],
+   "want": [
+    0,
+    1,
+    4,
+    5
+   ]
+  },
+  {
+   "name": "eg-view/sort-num-asc",
+   "sections": [
+    "eg-view"
+   ],
+   "fn": "viewOrder",
+   "args": [
+    6,
+    [
+     {
+      "$i32": [
+       0,
+       1,
+       0,
+       2,
+       1,
+       0
+      ]
+     },
+     {
+      "$i32": [
+       0,
+       0,
+       1,
+       1,
+       0,
+       0
+      ]
+     }
+    ],
+    null,
+    {
+     "col": 3,
+     "dir": "asc"
+    },
+    {
+     "$fn": "at",
+     "list": [
+      3,
+      null,
+      1,
+      3,
+      2,
+      null
+     ],
+     "nan": true
+    },
+    true
+   ],
+   "want": [
+    2,
+    4,
+    0,
+    3,
+    1,
+    5
+   ]
+  },
+  {
+   "name": "eg-view/sort-num-desc",
+   "sections": [
+    "eg-view"
+   ],
+   "fn": "viewOrder",
+   "args": [
+    6,
+    [
+     {
+      "$i32": [
+       0,
+       1,
+       0,
+       2,
+       1,
+       0
+      ]
+     },
+     {
+      "$i32": [
+       0,
+       0,
+       1,
+       1,
+       0,
+       0
+      ]
+     }
+    ],
+    null,
+    {
+     "col": 3,
+     "dir": "desc"
+    },
+    {
+     "$fn": "at",
+     "list": [
+      3,
+      null,
+      1,
+      3,
+      2,
+      null
+     ],
+     "nan": true
+    },
+    true
+   ],
+   "want": [
+    0,
+    3,
+    4,
+    2,
+    1,
+    5
+   ]
+  },
+  {
+   "name": "eg-view/sort-text-ko",
+   "sections": [
+    "eg-view"
+   ],
+   "fn": "viewOrder",
+   "args": [
+    6,
+    [
+     {
+      "$i32": [
+       0,
+       1,
+       0,
+       2,
+       1,
+       0
+      ]
+     },
+     {
+      "$i32": [
+       0,
+       0,
+       1,
+       1,
+       0,
+       0
+      ]
+     }
+    ],
+    null,
+    {
+     "col": 0,
+     "dir": "asc"
+    },
+    {
+     "$fn": "at",
+     "list": [
+      "공정10",
+      "공정2",
+      "",
+      "공정1",
+      "공정2",
+      "B"
+     ],
+     "nan": false
+    },
+    false
+   ],
+   "want": [
+    3,
+    1,
+    4,
+    0,
+    5,
+    2
+   ]
+  },
+  {
+   "name": "eg-view/sort-text-desc",
+   "sections": [
+    "eg-view"
+   ],
+   "fn": "viewOrder",
+   "args": [
+    6,
+    [
+     {
+      "$i32": [
+       0,
+       1,
+       0,
+       2,
+       1,
+       0
+      ]
+     },
+     {
+      "$i32": [
+       0,
+       0,
+       1,
+       1,
+       0,
+       0
+      ]
+     }
+    ],
+    null,
+    {
+     "col": 0,
+     "dir": "desc"
+    },
+    {
+     "$fn": "at",
+     "list": [
+      "공정10",
+      "공정2",
+      "",
+      "공정1",
+      "공정2",
+      "B"
+     ],
+     "nan": false
+    },
+    false
+   ],
+   "want": [
+    5,
+    0,
+    1,
+    4,
+    3,
+    2
+   ]
+  },
+  {
+   "name": "eg-view/rank",
+   "sections": [
+    "eg-view"
+   ],
+   "fn": "viewRank",
+   "args": [
+    {
+     "$i32": [
+      4,
+      2,
+      0
+     ]
+    },
+    6
+   ],
+   "want": [
+    2,
+    -1,
+    1,
+    -1,
+    0,
+    -1
+   ]
+  },
+  {
+   "name": "eg-view/next-sort-0",
+   "sections": [
+    "eg-view"
+   ],
+   "fn": "nextSort",
+   "args": [
+    null,
+    3
+   ],
+   "want": {
+    "col": 3,
+    "dir": "asc"
+   }
+  },
+  {
+   "name": "eg-view/next-sort-1",
+   "sections": [
+    "eg-view"
+   ],
+   "fn": "nextSort",
+   "args": [
+    {
+     "col": 3,
+     "dir": "asc"
+    },
+    3
+   ],
+   "want": {
+    "col": 3,
+    "dir": "desc"
+   }
+  },
+  {
+   "name": "eg-view/next-sort-2",
+   "sections": [
+    "eg-view"
+   ],
+   "fn": "nextSort",
+   "args": [
+    {
+     "col": 3,
+     "dir": "desc"
+    },
+    3
+   ],
+   "want": null
+  },
+  {
+   "name": "eg-view/next-sort-3",
+   "sections": [
+    "eg-view"
+   ],
+   "fn": "nextSort",
+   "args": [
+    {
+     "col": 3,
+     "dir": "asc"
+    },
+    1
+   ],
+   "want": {
+    "col": 1,
+    "dir": "asc"
+   }
+  },
+  {
+   "name": "eg-layout/frozen-upeh",
+   "sections": [
+    "eg-layout"
+   ],
+   "fn": "frozenCount",
+   "args": [
+    [
+     104,
+     104,
+     104,
+     104,
+     104,
+     104,
+     104,
+     104,
+     104,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80
+    ],
+    9,
+    1163,
+    0.45
+   ],
+   "want": 5
+  },
+  {
+   "name": "eg-layout/frozen-narrow",
+   "sections": [
+    "eg-layout"
+   ],
+   "fn": "frozenCount",
+   "args": [
+    [
+     104,
+     104,
+     104,
+     104,
+     104,
+     104,
+     104,
+     104,
+     104,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80
+    ],
+    9,
+    150,
+    0.45
+   ],
+   "want": 1
+  },
+  {
+   "name": "eg-layout/frozen-wide",
+   "sections": [
+    "eg-layout"
+   ],
+   "fn": "frozenCount",
+   "args": [
+    [
+     104,
+     104,
+     104,
+     104,
+     104,
+     104,
+     104,
+     104,
+     104,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80,
+     80
+    ],
+    9,
+    4000,
+    0.45
+   ],
+   "want": 9
+  },
+  {
+   "name": "eg-layout/frozen-first-always",
+   "sections": [
+    "eg-layout"
+   ],
+   "fn": "frozenCount",
+   "args": [
+    [
+     600,
+     104,
+     80,
+     80,
+     80,
+     80,
+     80
+    ],
+    2,
+    1000,
+    0.45
+   ],
+   "want": 1
+  },
+  {
+   "name": "eg-layout/frozen-none",
+   "sections": [
+    "eg-layout"
+   ],
+   "fn": "frozenCount",
+   "args": [
+    [
+     80,
+     80
+    ],
+    0,
+    1000,
+    0.45
+   ],
+   "want": 0
+  },
+  {
+   "name": "eg-layout/lefts",
+   "sections": [
+    "eg-layout"
+   ],
+   "fn": "columnLefts",
+   "args": [
+    [
+     104,
+     104,
+     80,
+     80
+    ]
+   ],
+   "want": {
+    "lefts": [
+     0,
+     104,
+     208,
+     288
+    ],
+    "total": 368
+   }
+  },
+  {
+   "name": "eg-layout/col-at-0",
+   "sections": [
+    "eg-layout"
+   ],
+   "fn": "colAtX",
+   "args": [
+    [
+     0,
+     104,
+     208,
+     288
+    ],
+    0
+   ],
+   "want": 0
+  },
+  {
+   "name": "eg-layout/col-at-103",
+   "sections": [
+    "eg-layout"
+   ],
+   "fn": "colAtX",
+   "args": [
+    [
+     0,
+     104,
+     208,
+     288
+    ],
+    103
+   ],
+   "want": 0
+  },
+  {
+   "name": "eg-layout/col-at-104",
+   "sections": [
+    "eg-layout"
+   ],
+   "fn": "colAtX",
+   "args": [
+    [
+     0,
+     104,
+     208,
+     288
+    ],
+    104
+   ],
+   "want": 1
+  },
+  {
+   "name": "eg-layout/col-at-300",
+   "sections": [
+    "eg-layout"
+   ],
+   "fn": "colAtX",
+   "args": [
+    [
+     0,
+     104,
+     208,
+     288
+    ],
+    300
+   ],
+   "want": 3
+  },
+  {
+   "name": "eg-layout/col-at-9999",
+   "sections": [
+    "eg-layout"
+   ],
+   "fn": "colAtX",
+   "args": [
+    [
+     0,
+     104,
+     208,
+     288
+    ],
+    9999
+   ],
+   "want": 3
+  },
+  {
+   "name": "eg-layout/default-widths",
+   "sections": [
+    "eg-layout"
+   ],
+   "fn": "defaultWidths",
+   "args": [
+    [
+     {
+      "name": "a"
+     },
+     {
+      "name": "b",
+      "width": 140
+     }
+    ],
+    3,
+    104,
+    80
+   ],
+   "want": [
+    104,
+    140,
+    80,
+    80,
+    80
+   ]
+  },
+  {
+   "name": "eg-changes/view-order-hidden-last",
+   "sections": [
+    "eg-codes",
+    "eg-changes"
+   ],
+   "fn": "changeEntries",
+   "args": [
+    {
+     "$map": [
+      [
+       4,
+       50
+      ],
+      [
+       0,
+       null
+      ],
+      [
+       8,
+       "bad"
+      ],
+      [
+       2,
+       3
+      ]
+     ]
+    },
+    {
+     "$map": [
+      [
+       8,
+       {
+        "text": "x",
+        "code": "num"
+       }
+      ],
+      [
+       6,
+       {
+        "text": "y",
+        "code": "max"
+       }
+      ]
+     ]
+    },
+    {
+     "$f64": [
+      1,
+      2,
+      null,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ]
+    },
+    3,
+    {
+     "$i32": [
+      1,
+      0,
+      -1
+     ]
+    },
+    10
+   ],
+   "want": {
+    "entries": [
+     {
+      "row": 1,
+      "col": 1,
+      "before": 5,
+      "after": 50,
+      "bad": null
+     },
+     {
+      "row": 0,
+      "col": 0,
+      "before": 1,
+      "after": null,
+      "bad": null
+     },
+     {
+      "row": 0,
+      "col": 2,
+      "before": null,
+      "after": 3,
+      "bad": null
+     },
+     {
+      "row": 2,
+      "col": 0,
+      "before": 7,
+      "after": null,
+      "bad": {
+       "text": "y",
+       "code": "max"
+      }
+     },
+     {
+      "row": 2,
+      "col": 2,
+      "before": 9,
+      "after": null,
+      "bad": {
+       "text": "x",
+       "code": "num"
+      }
+     }
+    ],
+    "total": 5
+   }
+  },
+  {
+   "name": "eg-changes/limit",
+   "sections": [
+    "eg-codes",
+    "eg-changes"
+   ],
+   "fn": "changeEntries",
+   "args": [
+    {
+     "$map": [
+      [
+       4,
+       50
+      ],
+      [
+       0,
+       null
+      ],
+      [
+       8,
+       "bad"
+      ],
+      [
+       2,
+       3
+      ]
+     ]
+    },
+    {
+     "$map": [
+      [
+       8,
+       {
+        "text": "x",
+        "code": "num"
+       }
+      ],
+      [
+       6,
+       {
+        "text": "y",
+        "code": "max"
+       }
+      ]
+     ]
+    },
+    {
+     "$f64": [
+      1,
+      2,
+      null,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ]
+    },
+    3,
+    {
+     "$i32": [
+      1,
+      0,
+      -1
+     ]
+    },
+    2
+   ],
+   "want": {
+    "entries": [
+     {
+      "row": 1,
+      "col": 1,
+      "before": 5,
+      "after": 50,
+      "bad": null
+     },
+     {
+      "row": 0,
+      "col": 0,
+      "before": 1,
+      "after": null,
+      "bad": null
+     }
+    ],
+    "total": 5
+   }
+  },
+  {
+   "name": "eg-outbox/queue-ack-stale-repeat",
+   "sections": [
+    "eg-outbox"
+   ],
+   "steps": [
+    {
+     "fn": "createBox",
+     "args": [],
+     "as": "box"
+    },
+    {
+     "fn": "boxQueue",
+     "args": [
+      {
+       "$var": "box"
+      },
+      {
+       "op": "write",
+       "table": "T",
+       "gen": "g1",
+       "rows": [
+        "a"
+       ],
+       "cols": [
+        "m"
+       ],
+       "values": [
+        [
+         "1",
+         "1",
+         "1"
+        ]
+       ]
+      },
+      10,
+      100
+     ],
+     "want": {
+      "op": "write",
+      "table": "T",
+      "gen": "g1",
+      "rows": [
+       "a"
+      ],
+      "cols": [
+       "m"
+      ],
+      "values": [
+       [
+        "1",
+        "1",
+        "1"
+       ]
+      ],
+      "seq": 1,
+      "at": 100
+     }
+    },
+    {
+     "fn": "boxQueue",
+     "args": [
+      {
+       "$var": "box"
+      },
+      {
+       "op": "write",
+       "table": "T",
+       "gen": "g1",
+       "rows": [
+        "a"
+       ],
+       "cols": [
+        "m"
+       ],
+       "values": [
+        [
+         "1",
+         "1",
+         "1",
+         "1",
+         "1"
+        ]
+       ]
+      },
+      10,
+      101
+     ],
+     "want": {
+      "op": "write",
+      "table": "T",
+      "gen": "g1",
+      "rows": [
+       "a"
+      ],
+      "cols": [
+       "m"
+      ],
+      "values": [
+       [
+        "1",
+        "1",
+        "1",
+        "1",
+        "1"
+       ]
+      ],
+      "seq": 2,
+      "at": 101
+     }
+    },
+    {
+     "fn": "boxQueue",
+     "args": [
+      {
+       "$var": "box"
+      },
+      {
+       "op": "write",
+       "table": "T",
+       "gen": "g1",
+       "rows": [
+        "a"
+       ],
+       "cols": [
+        "m"
+       ],
+       "values": [
+        [
+         "1",
+         "1",
+         "1"
+        ]
+       ]
+      },
+      10,
+      102
+     ],
+     "want": null
+    },
+    {
+     "fn": "boxQueue",
+     "args": [
+      {
+       "$var": "box"
+      },
+      {
+       "op": "clear",
+       "table": "T",
+       "gen": "g1",
+       "rows": [
+        "a"
+       ],
+       "cols": []
+      },
+      10,
+      103
+     ],
+     "want": {
+      "op": "clear",
+      "table": "T",
+      "gen": "g1",
+      "rows": [
+       "a"
+      ],
+      "cols": [],
+      "seq": 3,
+      "at": 103
+     }
+    },
+    {
+     "fn": "boxQueue",
+     "args": [
+      {
+       "$var": "box"
+      },
+      {
+       "op": "undo",
+       "table": "U",
+       "gen": "x"
+      },
+      20,
+      104
+     ],
+     "want": {
+      "op": "undo",
+      "table": "U",
+      "gen": "x",
+      "seq": 4,
+      "at": 104
+     }
+    },
+    {
+     "fn": "boxHasOp",
+     "args": [
+      {
+       "$var": "box"
+      },
+      {
+       "op": "undo",
+       "table": "U",
+       "gen": "x"
+      }
+     ],
+     "want": true
+    },
+    {
+     "fn": "boxHasOp",
+     "args": [
+      {
+       "$var": "box"
+      },
+      {
+       "op": "redo",
+       "table": "U",
+       "gen": "x"
+      }
+     ],
+     "want": false
+    },
+    {
+     "fn": "boxAck",
+     "args": [
+      {
+       "$var": "box"
+      },
+      1
+     ],
+     "want": 1
+    },
+    {
+     "fn": "boxStale",
+     "args": [
+      {
+       "$var": "box"
+      },
+      "T",
+      "g2"
+     ],
+     "want": [
+      {
+       "op": "write",
+       "table": "T",
+       "gen": "g1",
+       "rows": [
+        "a"
+       ],
+       "cols": [
+        "m"
+       ],
+       "values": [
+        [
+         "1",
+         "1",
+         "1",
+         "1",
+         "1"
+        ]
+       ],
+       "seq": 2,
+       "at": 101
+      },
+      {
+       "op": "clear",
+       "table": "T",
+       "gen": "g1",
+       "rows": [
+        "a"
+       ],
+       "cols": [],
+       "seq": 3,
+       "at": 103
+      }
+     ]
+    },
+    {
+     "fn": "boxCells",
+     "args": [
+      {
+       "$var": "box"
+      }
+     ],
+     "want": 7
+    },
+    {
+     "fn": "$get",
+     "args": [
+      {
+       "$var": "box"
+      }
+     ],
+     "want": {
+      "seq": 4,
+      "ops": [
+       {
+        "op": "write",
+        "table": "T",
+        "gen": "g1",
+        "rows": [
+         "a"
+        ],
+        "cols": [
+         "m"
+        ],
+        "values": [
+         [
+          "1",
+          "1",
+          "1",
+          "1",
+          "1"
+         ]
+        ],
+        "seq": 2,
+        "at": 101
+       },
+       {
+        "op": "clear",
+        "table": "T",
+        "gen": "g1",
+        "rows": [
+         "a"
+        ],
+        "cols": [],
+        "seq": 3,
+        "at": 103
+       },
+       {
+        "op": "undo",
+        "table": "U",
+        "gen": "x",
+        "seq": 4,
+        "at": 104
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "eg-outbox/cells-write",
+   "sections": [
+    "eg-outbox"
+   ],
+   "fn": "opCells",
+   "args": [
+    {
+     "op": "write",
+     "table": "T",
+     "gen": "g1",
+     "rows": [
+      "a"
+     ],
+     "cols": [
+      "m"
+     ],
+     "values": [
+      [
+       "1",
+       "1",
+       "1",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "want": 4
+  },
+  {
+   "name": "eg-outbox/cells-fill",
+   "sections": [
+    "eg-outbox"
+   ],
+   "fn": "opCells",
+   "args": [
+    {
+     "op": "fill",
+     "rows": [
+      "a",
+      "b"
+     ],
+     "cols": [
+      "m"
+     ]
+    }
+   ],
+   "want": 3
+  },
+  {
+   "name": "eg-outbox/cells-undo",
+   "sections": [
+    "eg-outbox"
+   ],
+   "fn": "opCells",
+   "args": [
+    {
+     "op": "undo"
+    }
+   ],
+   "want": 1
+  },
+  {
+   "name": "eg-rect/norm",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "rectNorm",
+   "args": [
+    {
+     "r": 5,
+     "c": 4
+    },
+    {
+     "r": 2,
+     "c": 1
+    }
+   ],
+   "want": {
+    "r0": 2,
+    "r1": 5,
+    "c0": 1,
+    "c1": 4
+   }
+  },
+  {
+   "name": "eg-rect/size",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "rectSize",
+   "args": [
+    {
+     "r0": 2,
+     "r1": 5,
+     "c0": 1,
+     "c1": 4
+    }
+   ],
+   "want": {
+    "h": 4,
+    "w": 4,
+    "cells": 16
+   }
+  },
+  {
+   "name": "eg-rect/has-2-1",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "rectHas",
+   "args": [
+    {
+     "r0": 2,
+     "r1": 5,
+     "c0": 1,
+     "c1": 4
+    },
+    2,
+    1
+   ],
+   "want": true
+  },
+  {
+   "name": "eg-rect/has-5-4",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "rectHas",
+   "args": [
+    {
+     "r0": 2,
+     "r1": 5,
+     "c0": 1,
+     "c1": 4
+    },
+    5,
+    4
+   ],
+   "want": true
+  },
+  {
+   "name": "eg-rect/has-6-4",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "rectHas",
+   "args": [
+    {
+     "r0": 2,
+     "r1": 5,
+     "c0": 1,
+     "c1": 4
+    },
+    6,
+    4
+   ],
+   "want": false
+  },
+  {
+   "name": "eg-rect/edges-2-1",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "rectEdges",
+   "args": [
+    {
+     "r0": 2,
+     "r1": 5,
+     "c0": 1,
+     "c1": 4
+    },
+    2,
+    1
+   ],
+   "want": 5
+  },
+  {
+   "name": "eg-rect/edges-5-4",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "rectEdges",
+   "args": [
+    {
+     "r0": 2,
+     "r1": 5,
+     "c0": 1,
+     "c1": 4
+    },
+    5,
+    4
+   ],
+   "want": 10
+  },
+  {
+   "name": "eg-rect/edges-3-2",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "rectEdges",
+   "args": [
+    {
+     "r0": 2,
+     "r1": 5,
+     "c0": 1,
+     "c1": 4
+    },
+    3,
+    2
+   ],
+   "want": 0
+  },
+  {
+   "name": "eg-rect/edges-2-4",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "rectEdges",
+   "args": [
+    {
+     "r0": 2,
+     "r1": 5,
+     "c0": 1,
+     "c1": 4
+    },
+    2,
+    4
+   ],
+   "want": 9
+  },
+  {
+   "name": "eg-rect/edges-9-9",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "rectEdges",
+   "args": [
+    {
+     "r0": 2,
+     "r1": 5,
+     "c0": 1,
+     "c1": 4
+    },
+    9,
+    9
+   ],
+   "want": 0
+  },
+  {
+   "name": "eg-rect/edges-single",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "rectEdges",
+   "args": [
+    {
+     "r0": 1,
+     "r1": 1,
+     "c0": 1,
+     "c1": 1
+    },
+    1,
+    1
+   ],
+   "want": 15
+  },
+  {
+   "name": "eg-rect/span-all",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "rectSpan",
+   "args": [
+    "all",
+    {
+     "r": 3,
+     "c": 3
+    },
+    {
+     "r": 4,
+     "c": 5
+    },
+    10,
+    8
+   ],
+   "want": {
+    "origin": {
+     "r": 0,
+     "c": 0
+    },
+    "focus": {
+     "r": 9,
+     "c": 7
+    }
+   }
+  },
+  {
+   "name": "eg-rect/span-row",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "rectSpan",
+   "args": [
+    "row",
+    {
+     "r": 4,
+     "c": 3
+    },
+    {
+     "r": 2,
+     "c": 5
+    },
+    10,
+    8
+   ],
+   "want": {
+    "origin": {
+     "r": 4,
+     "c": 0
+    },
+    "focus": {
+     "r": 2,
+     "c": 7
+    }
+   }
+  },
+  {
+   "name": "eg-rect/span-col",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "rectSpan",
+   "args": [
+    "col",
+    {
+     "r": 4,
+     "c": 3
+    },
+    {
+     "r": 2,
+     "c": 5
+    },
+    10,
+    8
+   ],
+   "want": {
+    "origin": {
+     "r": 0,
+     "c": 3
+    },
+    "focus": {
+     "r": 9,
+     "c": 5
+    }
+   }
+  },
+  {
+   "name": "eg-rect/span-empty",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "rectSpan",
+   "args": [
+    "all",
+    {
+     "r": 0,
+     "c": 0
+    },
+    {
+     "r": 0,
+     "c": 0
+    },
+    0,
+    8
+   ],
+   "want": null
+  },
+  {
+   "name": "eg-rect/span-unknown",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "rectSpan",
+   "args": [
+    "x",
+    {
+     "r": 0,
+     "c": 0
+    },
+    {
+     "r": 0,
+     "c": 0
+    },
+    3,
+    3
+   ],
+   "want": null
+  },
+  {
+   "name": "eg-rect/drag-inside",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "dragScrollStep",
+   "args": [
+    500,
+    300,
+    {
+     "left": 100,
+     "top": 50,
+     "width": 800,
+     "height": 500,
+     "headH": 32,
+     "frozenWidth": 200,
+     "scrollLeft": 300
+    },
+    true
+   ],
+   "want": {
+    "dx": 0,
+    "dy": 0
+   }
+  },
+  {
+   "name": "eg-rect/drag-below",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "dragScrollStep",
+   "args": [
+    500,
+    610,
+    {
+     "left": 100,
+     "top": 50,
+     "width": 800,
+     "height": 500,
+     "headH": 32,
+     "frozenWidth": 200,
+     "scrollLeft": 300
+    },
+    true
+   ],
+   "want": {
+    "dx": 0,
+    "dy": 34
+   }
+  },
+  {
+   "name": "eg-rect/drag-far",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "dragScrollStep",
+   "args": [
+    500,
+    5000,
+    {
+     "left": 100,
+     "top": 50,
+     "width": 800,
+     "height": 500,
+     "headH": 32,
+     "frozenWidth": 200,
+     "scrollLeft": 300
+    },
+    true
+   ],
+   "want": {
+    "dx": 0,
+    "dy": 80
+   }
+  },
+  {
+   "name": "eg-rect/drag-header",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "dragScrollStep",
+   "args": [
+    500,
+    60,
+    {
+     "left": 100,
+     "top": 50,
+     "width": 800,
+     "height": 500,
+     "headH": 32,
+     "frozenWidth": 200,
+     "scrollLeft": 300
+    },
+    true
+   ],
+   "want": {
+    "dx": 0,
+    "dy": -15
+   }
+  },
+  {
+   "name": "eg-rect/drag-above",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "dragScrollStep",
+   "args": [
+    500,
+    10,
+    {
+     "left": 100,
+     "top": 50,
+     "width": 800,
+     "height": 500,
+     "headH": 32,
+     "frozenWidth": 200,
+     "scrollLeft": 300
+    },
+    true
+   ],
+   "want": {
+    "dx": 0,
+    "dy": -40
+   }
+  },
+  {
+   "name": "eg-rect/drag-right",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "dragScrollStep",
+   "args": [
+    960,
+    300,
+    {
+     "left": 100,
+     "top": 50,
+     "width": 800,
+     "height": 500,
+     "headH": 32,
+     "frozenWidth": 200,
+     "scrollLeft": 300
+    },
+    true
+   ],
+   "want": {
+    "dx": 34,
+    "dy": 0
+   }
+  },
+  {
+   "name": "eg-rect/drag-frozen",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "dragScrollStep",
+   "args": [
+    150,
+    300,
+    {
+     "left": 100,
+     "top": 50,
+     "width": 800,
+     "height": 500,
+     "headH": 32,
+     "frozenWidth": 200,
+     "scrollLeft": 300
+    },
+    true
+   ],
+   "want": {
+    "dx": -79,
+    "dy": 0
+   }
+  },
+  {
+   "name": "eg-rect/drag-frozen-from-key",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "dragScrollStep",
+   "args": [
+    150,
+    300,
+    {
+     "left": 100,
+     "top": 50,
+     "width": 800,
+     "height": 500,
+     "headH": 32,
+     "frozenWidth": 200,
+     "scrollLeft": 300
+    },
+    false
+   ],
+   "want": {
+    "dx": 0,
+    "dy": 0
+   }
+  },
+  {
+   "name": "eg-rect/drag-frozen-at-start",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "dragScrollStep",
+   "args": [
+    150,
+    300,
+    {
+     "left": 100,
+     "top": 50,
+     "width": 800,
+     "height": 500,
+     "headH": 32,
+     "frozenWidth": 200,
+     "scrollLeft": 0
+    },
+    true
+   ],
+   "want": {
+    "dx": 0,
+    "dy": 0
+   }
+  },
+  {
+   "name": "eg-rect/drag-outside-left",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "dragScrollStep",
+   "args": [
+    40,
+    300,
+    {
+     "left": 100,
+     "top": 50,
+     "width": 800,
+     "height": 500,
+     "headH": 32,
+     "frozenWidth": 200,
+     "scrollLeft": 300
+    },
+    false
+   ],
+   "want": {
+    "dx": -34,
+    "dy": 0
+   }
+  },
+  {
+   "name": "eg-rect/drag-corner",
+   "sections": [
+    "eg-rect"
+   ],
+   "fn": "dragScrollStep",
+   "args": [
+    960,
+    600,
+    {
+     "left": 100,
+     "top": 50,
+     "width": 800,
+     "height": 500,
+     "headH": 32,
+     "frozenWidth": 200,
+     "scrollLeft": 300
+    },
+    true
+   ],
+   "want": {
+    "dx": 34,
+    "dy": 29
+   }
+  },
+  {
+   "name": "eg-clip/tsv-0",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "toTsv",
+   "args": [
+    [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "3",
+      "4"
+     ]
+    ]
+   ],
+   "want": "1\t2\r\n3\t4"
+  },
+  {
+   "name": "eg-clip/tsv-1",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "toTsv",
+   "args": [
+    [
+     [
+      "a\tb",
+      "say \"hi\"",
+      "line1\nline2"
+     ],
+     [
+      "",
+      "",
+      ""
+     ]
+    ]
+   ],
+   "want": "\"a\tb\"\t\"say \"\"hi\"\"\"\t\"line1\nline2\"\r\n\t\t"
+  },
+  {
+   "name": "eg-clip/tsv-2",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "toTsv",
+   "args": [
+    [
+     [
+      "0.9875"
+     ]
+    ]
+   ],
+   "want": "0.9875"
+  },
+  {
+   "name": "eg-clip/tsv-3",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "toTsv",
+   "args": [
+    [
+     [
+      ""
+     ]
+    ]
+   ],
+   "want": "\r\n"
+  },
+  {
+   "name": "eg-clip/tsv-4",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "toTsv",
+   "args": [
+    [
+     [
+      "1"
+     ],
+     [
+      ""
+     ]
+    ]
+   ],
+   "want": "1\r\n\r\n"
+  },
+  {
+   "name": "eg-clip/tsv-5",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "toTsv",
+   "args": [
+    [
+     [
+      "",
+      ""
+     ],
+     [
+      "",
+      "x"
+     ]
+    ]
+   ],
+   "want": "\t\r\n\tx"
+  },
+  {
+   "name": "eg-clip/tsv-6",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "toTsv",
+   "args": [
+    [
+     [
+      "\"quoted\"",
+      "end\r\n"
+     ]
+    ]
+   ],
+   "want": "\"\"\"quoted\"\"\"\t\"end\r\n\""
+  },
+  {
+   "name": "eg-clip/tsv-7",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "toTsv",
+   "args": [
+    [
+     [
+      "공정 에이",
+      "양산",
+      "0.85"
+     ]
+    ]
+   ],
+   "want": "공정 에이\t양산\t0.85"
+  },
+  {
+   "name": "eg-clip/parse-excel",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "1\t2\r\n3\t4\r\n"
+   ],
+   "want": [
+    [
+     "1",
+     "2"
+    ],
+    [
+     "3",
+     "4"
+    ]
+   ]
+  },
+  {
+   "name": "eg-clip/parse-lf",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "1\t2\n3\t4"
+   ],
+   "want": [
+    [
+     "1",
+     "2"
+    ],
+    [
+     "3",
+     "4"
+    ]
+   ]
+  },
+  {
+   "name": "eg-clip/parse-cr",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "1\t2\r3\t4\r"
+   ],
+   "want": [
+    [
+     "1",
+     "2"
+    ],
+    [
+     "3",
+     "4"
+    ]
+   ]
+  },
+  {
+   "name": "eg-clip/parse-single",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "12%"
+   ],
+   "want": [
+    [
+     "12%"
+    ]
+   ]
+  },
+  {
+   "name": "eg-clip/parse-single-newline",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "12%\r\n"
+   ],
+   "want": [
+    [
+     "12%"
+    ]
+   ]
+  },
+  {
+   "name": "eg-clip/parse-empty-cell",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "\r\n"
+   ],
+   "want": [
+    [
+     ""
+    ]
+   ]
+  },
+  {
+   "name": "eg-clip/parse-ragged",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "1\t2\t3\r\n4\r\n"
+   ],
+   "want": [
+    [
+     "1",
+     "2",
+     "3"
+    ],
+    [
+     "4"
+    ]
+   ]
+  },
+  {
+   "name": "eg-clip/parse-quoted",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "\"a\r\nb\"\t\"x\"\"y\"\r\n"
+   ],
+   "want": [
+    [
+     "a\nb",
+     "x\"y"
+    ]
+   ]
+  },
+  {
+   "name": "eg-clip/parse-not-quoted",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "\"open\t5"
+   ],
+   "want": [
+    [
+     "\"open",
+     "5"
+    ]
+   ]
+  },
+  {
+   "name": "eg-clip/parse-text-after-quote",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "\"ab\"c\t5"
+   ],
+   "want": [
+    [
+     "\"ab\"c",
+     "5"
+    ]
+   ]
+  },
+  {
+   "name": "eg-clip/parse-blank-middle",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "1\t\t3"
+   ],
+   "want": [
+    [
+     "1",
+     "",
+     "3"
+    ]
+   ]
+  },
+  {
+   "name": "eg-clip/parse-keep-one-trailing",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "1\r\n\r\n"
+   ],
+   "want": [
+    [
+     "1"
+    ],
+    [
+     ""
+    ]
+   ]
+  },
+  {
+   "name": "eg-clip/parse-tsv-back",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "\"a\tb\"\t\"say \"\"hi\"\"\"\t\"line1\nline2\"\r\n\t\t"
+   ],
+   "want": [
+    [
+     "a\tb",
+     "say \"hi\"",
+     "line1\nline2"
+    ],
+    [
+     "",
+     "",
+     ""
+    ]
+   ]
+  },
+  {
+   "name": "eg-clip/parse-null",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    null
+   ],
+   "want": [
+    [
+     ""
+    ]
+   ]
+  },
+  {
+   "name": "eg-clip/anchor-inside",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "pasteAtAnchor",
+   "args": [
+    3,
+    2,
+    [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "3",
+      "4"
+     ]
+    ],
+    10,
+    6,
+    2
+   ],
+   "want": {
+    "r0": 3,
+    "r1": 4,
+    "c0": 2,
+    "c1": 3,
+    "values": [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "3",
+      "4"
+     ]
+    ],
+    "cells": 4,
+    "clipped": 0,
+    "skipped": 0,
+    "span": {
+     "r0": 3,
+     "r1": 4,
+     "c0": 2,
+     "c1": 3
+    }
+   }
+  },
+  {
+   "name": "eg-clip/anchor-over-keys",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "pasteAtAnchor",
+   "args": [
+    0,
+    1,
+    [
+     [
+      "k",
+      "a",
+      "b"
+     ],
+     [
+      "k",
+      "c"
+     ]
+    ],
+    10,
+    6,
+    2
+   ],
+   "want": {
+    "r0": 0,
+    "r1": 1,
+    "c0": 2,
+    "c1": 3,
+    "values": [
+     [
+      "a",
+      "b"
+     ],
+     [
+      "c",
+      null
+     ]
+    ],
+    "cells": 3,
+    "clipped": 0,
+    "skipped": 2,
+    "span": {
+     "r0": 0,
+     "r1": 1,
+     "c0": 1,
+     "c1": 3
+    }
+   }
+  },
+  {
+   "name": "eg-clip/anchor-only-keys",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "pasteAtAnchor",
+   "args": [
+    0,
+    0,
+    [
+     [
+      "k",
+      "j"
+     ]
+    ],
+    10,
+    6,
+    2
+   ],
+   "want": {
+    "r0": 0,
+    "r1": 0,
+    "c0": 2,
+    "c1": 1,
+    "values": [],
+    "cells": 0,
+    "clipped": 0,
+    "skipped": 2,
+    "span": {
+     "r0": 0,
+     "r1": 0,
+     "c0": 0,
+     "c1": 1
+    }
+   }
+  },
+  {
+   "name": "eg-clip/anchor-past-end",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "pasteAtAnchor",
+   "args": [
+    9,
+    5,
+    [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "3",
+      "4"
+     ]
+    ],
+    10,
+    6,
+    2
+   ],
+   "want": {
+    "r0": 9,
+    "r1": 9,
+    "c0": 5,
+    "c1": 5,
+    "values": [
+     [
+      "1"
+     ]
+    ],
+    "cells": 1,
+    "clipped": 3,
+    "skipped": 0,
+    "span": {
+     "r0": 9,
+     "r1": 9,
+     "c0": 5,
+     "c1": 5
+    }
+   }
+  },
+  {
+   "name": "eg-clip/anchor-ragged",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "pasteAtAnchor",
+   "args": [
+    0,
+    2,
+    [
+     [
+      "1",
+      "2",
+      "3"
+     ],
+     [
+      "4"
+     ]
+    ],
+    10,
+    6,
+    2
+   ],
+   "want": {
+    "r0": 0,
+    "r1": 1,
+    "c0": 2,
+    "c1": 4,
+    "values": [
+     [
+      "1",
+      "2",
+      "3"
+     ],
+     [
+      "4",
+      null,
+      null
+     ]
+    ],
+    "cells": 4,
+    "clipped": 0,
+    "skipped": 0,
+    "span": {
+     "r0": 0,
+     "r1": 1,
+     "c0": 2,
+     "c1": 4
+    }
+   }
+  },
+  {
+   "name": "eg-clip/anchor-empty-table",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "pasteAtAnchor",
+   "args": [
+    0,
+    2,
+    [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "3",
+      "4"
+     ]
+    ],
+    0,
+    6,
+    2
+   ],
+   "want": {
+    "r0": 0,
+    "r1": -1,
+    "c0": 2,
+    "c1": 3,
+    "values": [],
+    "cells": 0,
+    "clipped": 4,
+    "skipped": 0,
+    "span": {
+     "r0": 0,
+     "r1": -1,
+     "c0": 2,
+     "c1": 3
+    }
+   }
+  },
+  {
+   "name": "eg-clip/quote-cell",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "quoteCell",
+   "args": [
+    "a\"b"
+   ],
+   "want": "\"a\"\"b\""
+  },
+  {
+   "name": "eg-clip/quote-null",
+   "sections": [
+    "eg-clip"
+   ],
+   "fn": "quoteCell",
+   "args": [
+    null
+   ],
+   "want": ""
+  },
+  {
+   "name": "eg-search/needle-0",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchNeedle",
+   "args": [
+    "  DeMo "
+   ],
+   "want": "demo"
+  },
+  {
+   "name": "eg-search/needle-1",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchNeedle",
+   "args": [
+    null
+   ],
+   "want": ""
+  },
+  {
+   "name": "eg-search/needle-2",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchNeedle",
+   "args": [
+    12
+   ],
+   "want": "12"
+  },
+  {
+   "name": "eg-search/has-0",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchHas",
+   "args": [
+    "DEMO_P01",
+    "p0"
+   ],
+   "want": true
+  },
+  {
+   "name": "eg-search/has-1",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchHas",
+   "args": [
+    "공정 영",
+    "영"
+   ],
+   "want": true
+  },
+  {
+   "name": "eg-search/has-2",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchHas",
+   "args": [
+    "",
+    ""
+   ],
+   "want": false
+  },
+  {
+   "name": "eg-search/has-3",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchHas",
+   "args": [
+    "abc",
+    ""
+   ],
+   "want": false
+  },
+  {
+   "name": "eg-search/has-4",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchHas",
+   "args": [
+    85,
+    "8"
+   ],
+   "want": true
+  },
+  {
+   "name": "eg-search/cells",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchCells",
+   "args": [
+    3,
+    4,
+    {
+     "$fn": "has",
+     "keys": [
+      "0,0",
+      "0,3",
+      "1,2",
+      "2,1"
+     ]
+    }
+   ],
+   "want": [
+    0,
+    3,
+    6,
+    9
+   ]
+  },
+  {
+   "name": "eg-search/index-3",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchIndex",
+   "args": [
+    {
+     "$i32": [
+      0,
+      3,
+      6,
+      9
+     ]
+    },
+    3
+   ],
+   "want": 1
+  },
+  {
+   "name": "eg-search/index-4",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchIndex",
+   "args": [
+    {
+     "$i32": [
+      0,
+      3,
+      6,
+      9
+     ]
+    },
+    4
+   ],
+   "want": -1
+  },
+  {
+   "name": "eg-search/index-0",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchIndex",
+   "args": [
+    {
+     "$i32": [
+      0,
+      3,
+      6,
+      9
+     ]
+    },
+    0
+   ],
+   "want": 0
+  },
+  {
+   "name": "eg-search/index-11",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchIndex",
+   "args": [
+    {
+     "$i32": [
+      0,
+      3,
+      6,
+      9
+     ]
+    },
+    11
+   ],
+   "want": -1
+  },
+  {
+   "name": "eg-search/step-0",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchStep",
+   "args": [
+    {
+     "$i32": [
+      0,
+      3,
+      6,
+      9
+     ]
+    },
+    -1,
+    1,
+    0
+   ],
+   "want": 0
+  },
+  {
+   "name": "eg-search/step-1",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchStep",
+   "args": [
+    {
+     "$i32": [
+      0,
+      3,
+      6,
+      9
+     ]
+    },
+    -1,
+    1,
+    1
+   ],
+   "want": 1
+  },
+  {
+   "name": "eg-search/step-2",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchStep",
+   "args": [
+    {
+     "$i32": [
+      0,
+      3,
+      6,
+      9
+     ]
+    },
+    -1,
+    1,
+    11
+   ],
+   "want": 0
+  },
+  {
+   "name": "eg-search/step-3",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchStep",
+   "args": [
+    {
+     "$i32": [
+      0,
+      3,
+      6,
+      9
+     ]
+    },
+    3,
+    1,
+    0
+   ],
+   "want": 0
+  },
+  {
+   "name": "eg-search/step-4",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchStep",
+   "args": [
+    {
+     "$i32": [
+      0,
+      3,
+      6,
+      9
+     ]
+    },
+    0,
+    1,
+    99
+   ],
+   "want": 1
+  },
+  {
+   "name": "eg-search/step-5",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchStep",
+   "args": [
+    {
+     "$i32": [
+      0,
+      3,
+      6,
+      9
+     ]
+    },
+    -1,
+    -1,
+    4
+   ],
+   "want": 1
+  },
+  {
+   "name": "eg-search/step-6",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchStep",
+   "args": [
+    {
+     "$i32": [
+      0,
+      3,
+      6,
+      9
+     ]
+    },
+    -1,
+    -1,
+    0
+   ],
+   "want": 3
+  },
+  {
+   "name": "eg-search/step-7",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchStep",
+   "args": [
+    {
+     "$i32": [
+      0,
+      3,
+      6,
+      9
+     ]
+    },
+    0,
+    -1,
+    0
+   ],
+   "want": 3
+  },
+  {
+   "name": "eg-search/step-8",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchStep",
+   "args": [
+    {
+     "$i32": [
+      0,
+      3,
+      6,
+      9
+     ]
+    },
+    2,
+    -1,
+    0
+   ],
+   "want": 1
+  },
+  {
+   "name": "eg-search/step-none-next",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchStep",
+   "args": [
+    {
+     "$i32": []
+    },
+    -1,
+    1,
+    0
+   ],
+   "want": -1
+  },
+  {
+   "name": "eg-search/step-none-prev",
+   "sections": [
+    "eg-search"
+   ],
+   "fn": "searchStep",
+   "args": [
+    {
+     "$i32": []
+    },
+    0,
+    -1,
+    0
+   ],
+   "want": -1
+  },
+  {
+   "name": "eg-summary/mixed",
+   "sections": [
+    "eg-format",
+    "eg-summary"
+   ],
+   "steps": [
+    {
+     "fn": "summaryStart",
+     "args": [],
+     "as": "acc"
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      0.5
+     ]
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      null
+     ]
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      "85"
+     ]
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      {
+       "$nan": true
+      }
+     ]
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      0.51
+     ]
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      ""
+     ]
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      0.52
+     ]
+    },
+    {
+     "fn": "summaryText",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      7,
+      7,
+      {
+       "kind": "percent",
+       "digits": 2
+      },
+      null
+     ],
+     "want": "개수 4 · 합계 153.00% · 평균 51.00%"
+    }
+   ]
+  },
+  {
+   "name": "eg-summary/days",
+   "sections": [
+    "eg-format",
+    "eg-summary"
+   ],
+   "steps": [
+    {
+     "fn": "summaryStart",
+     "args": [],
+     "as": "acc"
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      30
+     ]
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      31
+     ]
+    },
+    {
+     "fn": "summaryText",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      2,
+      2,
+      {
+       "kind": "fixed",
+       "digits": 0,
+       "int": true
+      },
+      null
+     ],
+     "want": "개수 2 · 합계 61 · 평균 30.5"
+    }
+   ]
+  },
+  {
+   "name": "eg-summary/days-whole",
+   "sections": [
+    "eg-format",
+    "eg-summary"
+   ],
+   "steps": [
+    {
+     "fn": "summaryStart",
+     "args": [],
+     "as": "acc"
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      30
+     ]
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      30
+     ]
+    },
+    {
+     "fn": "summaryText",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      2,
+      2,
+      {
+       "kind": "fixed",
+       "digits": 0,
+       "int": true
+      },
+      null
+     ],
+     "want": "개수 2 · 합계 60 · 평균 30"
+    }
+   ]
+  },
+  {
+   "name": "eg-summary/units",
+   "sections": [
+    "eg-format",
+    "eg-summary"
+   ],
+   "steps": [
+    {
+     "fn": "summaryStart",
+     "args": [],
+     "as": "acc"
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      1
+     ]
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      2
+     ]
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      0.5
+     ]
+    },
+    {
+     "fn": "$get",
+     "args": [
+      {
+       "$var": "acc"
+      }
+     ],
+     "want": {
+      "count": 3,
+      "nums": 3,
+      "sum": 3.5
+     }
+    },
+    {
+     "fn": "summaryText",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      3,
+      3,
+      {
+       "kind": "fixed",
+       "digits": 2
+      },
+      null
+     ],
+     "want": "개수 3 · 합계 3.50 · 평균 1.17"
+    }
+   ]
+  },
+  {
+   "name": "eg-summary/upeh",
+   "sections": [
+    "eg-format",
+    "eg-summary"
+   ],
+   "steps": [
+    {
+     "fn": "summaryStart",
+     "args": [],
+     "as": "acc"
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      1234.5
+     ]
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      100
+     ]
+    },
+    {
+     "fn": "summaryText",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      2,
+      2,
+      {
+       "kind": "sig",
+       "digits": 6
+      },
+      null
+     ],
+     "want": "개수 2 · 합계 1,334.5 · 평균 667.25"
+    }
+   ]
+  },
+  {
+   "name": "eg-summary/upeh-big",
+   "sections": [
+    "eg-format",
+    "eg-summary"
+   ],
+   "steps": [
+    {
+     "fn": "summaryStart",
+     "args": [],
+     "as": "acc"
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      123456.7
+     ]
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      900000
+     ]
+    },
+    {
+     "fn": "summaryText",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      2,
+      2,
+      {
+       "kind": "sig",
+       "digits": 6
+      },
+      null
+     ],
+     "want": "개수 2 · 합계 1,023,456.7 · 평균 511,728"
+    }
+   ]
+  },
+  {
+   "name": "eg-summary/text-only",
+   "sections": [
+    "eg-format",
+    "eg-summary"
+   ],
+   "steps": [
+    {
+     "fn": "summaryStart",
+     "args": [],
+     "as": "acc"
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      "abc"
+     ]
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      null
+     ]
+    },
+    {
+     "fn": "summaryText",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      2,
+      2,
+      {
+       "kind": "percent",
+       "digits": 2
+      },
+      null
+     ],
+     "want": "개수 1"
+    }
+   ]
+  },
+  {
+   "name": "eg-summary/keys-only",
+   "sections": [
+    "eg-format",
+    "eg-summary"
+   ],
+   "steps": [
+    {
+     "fn": "summaryStart",
+     "args": [],
+     "as": "acc"
+    },
+    {
+     "fn": "summaryText",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      6,
+      0,
+      {
+       "kind": "percent",
+       "digits": 2
+      },
+      null
+     ],
+     "want": "칸 6개"
+    }
+   ]
+  },
+  {
+   "name": "eg-summary/single",
+   "sections": [
+    "eg-format",
+    "eg-summary"
+   ],
+   "steps": [
+    {
+     "fn": "summaryStart",
+     "args": [],
+     "as": "acc"
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      0.5
+     ]
+    },
+    {
+     "fn": "summaryText",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      1,
+      1,
+      {
+       "kind": "percent",
+       "digits": 2
+      },
+      null
+     ],
+     "want": ""
+    }
+   ]
+  },
+  {
+   "name": "eg-summary/fallback",
+   "sections": [
+    "eg-format",
+    "eg-summary"
+   ],
+   "steps": [
+    {
+     "fn": "summaryStart",
+     "args": [],
+     "as": "acc"
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      2
+     ]
+    },
+    {
+     "fn": "summaryAdd",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      4
+     ]
+    },
+    {
+     "fn": "summaryText",
+     "args": [
+      {
+       "$var": "acc"
+      },
+      2,
+      2,
+      {
+       "kind": "fixed",
+       "digits": 0,
+       "int": true
+      },
+      null
+     ],
+     "want": "개수 2 · 합계 6 · 평균 3"
+    }
+   ]
+  },
+  {
+   "name": "eg-summary/texts-override",
+   "sections": [
+    "eg-format",
+    "eg-summary"
+   ],
+   "fn": "summaryText",
+   "args": [
+    {
+     "count": 2,
+     "nums": 2,
+     "sum": 3
+    },
+    2,
+    2,
+    {
+     "kind": "fixed",
+     "digits": 0,
+     "int": true
+    },
+    {
+     "summary": "n={count} s={sum} a={avg}"
+    }
+   ],
+   "want": "n=2 s=3 a=1.5"
+  },
+  {
+   "name": "eg-summary/number-sig-big",
+   "sections": [
+    "eg-format",
+    "eg-summary"
+   ],
+   "fn": "summaryNumber",
+   "args": [
+    23409039.708,
+    {
+     "kind": "sig",
+     "digits": 6
+    },
+    false
+   ],
+   "want": "23,409,039.71"
+  },
+  {
+   "name": "eg-width/fit-head-wins",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "fitWidth",
+   "args": [
+    [
+     "A",
+     "BB"
+    ],
+    {
+     "$fn": "measure",
+     "perChar": 7,
+     "head": 6
+    },
+    "202701",
+    16,
+    30,
+    40,
+    160,
+    true
+   ],
+   "want": 78
+  },
+  {
+   "name": "eg-width/fit-long-clamps",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "fitWidth",
+   "args": [
+    [
+     "DEMO_LONG_PROCESS_NAME_THAT_IS_VERY_LONG_INDEED"
+    ],
+    {
+     "$fn": "measure",
+     "perChar": 7,
+     "head": 1
+    },
+    "공정",
+    16,
+    30,
+    40,
+    160,
+    false
+   ],
+   "want": 160
+  },
+  {
+   "name": "eg-width/fit-narrow",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "fitWidth",
+   "args": [
+    [
+     ""
+    ],
+    {
+     "$fn": "measure",
+     "perChar": 7,
+     "head": 1
+    },
+    "x",
+    16,
+    30,
+    40,
+    160,
+    false
+   ],
+   "want": 40
+  },
+  {
+   "name": "eg-width/fit-numeric",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "fitWidth",
+   "args": [
+    [
+     "1",
+     "12",
+     "1,234",
+     "1,234",
+     "98.75%",
+     "100%"
+    ],
+    {
+     "$fn": "measure",
+     "perChar": 7,
+     "head": 1
+    },
+    "M",
+    16,
+    30,
+    40,
+    160,
+    true
+   ],
+   "want": 58
+  },
+  {
+   "name": "eg-width/fit-text",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "fitWidth",
+   "args": [
+    [
+     "가",
+     "1,234,567"
+    ],
+    {
+     "$fn": "measure",
+     "perChar": 7,
+     "head": 1
+    },
+    "k",
+    16,
+    30,
+    40,
+    160,
+    false
+   ],
+   "want": 79
+  },
+  {
+   "name": "eg-width/drag-0",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "dragWidth",
+   "args": [
+    80,
+    100,
+    160,
+    40,
+    480
+   ],
+   "want": 140
+  },
+  {
+   "name": "eg-width/drag-1",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "dragWidth",
+   "args": [
+    80,
+    100,
+    0,
+    40,
+    480
+   ],
+   "want": 40
+  },
+  {
+   "name": "eg-width/drag-2",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "dragWidth",
+   "args": [
+    80,
+    100,
+    900,
+    40,
+    480
+   ],
+   "want": 480
+  },
+  {
+   "name": "eg-width/drag-3",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "dragWidth",
+   "args": [
+    80,
+    100,
+    100.6,
+    40,
+    480
+   ],
+   "want": 81
+  },
+  {
+   "name": "eg-width/store-key",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "widthStoreKey",
+   "args": [
+    "reference_grid",
+    "RQ_RUN_DAY"
+   ],
+   "want": "capa-edit-grid-v1:reference_grid:RQ_RUN_DAY:widths"
+  },
+  {
+   "name": "eg-width/names",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "widthNames",
+   "args": [
+    [
+     {
+      "name": "공정"
+     },
+     {
+      "name": "구분"
+     }
+    ],
+    [
+     "202701",
+     "202702"
+    ]
+   ],
+   "want": [
+    "k:공정",
+    "k:구분",
+    "v:202701",
+    "v:202702"
+   ]
+  },
+  {
+   "name": "eg-width/storage-round-trip",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "steps": [
+    {
+     "fn": "$get",
+     "args": [
+      {
+       "$fn": "storage",
+       "items": {}
+      }
+     ],
+     "as": "store"
+    },
+    {
+     "fn": "writeWidths",
+     "args": [
+      {
+       "$var": "store"
+      },
+      "capa-edit-grid-v1:reference_grid:RQ_RUN_DAY:widths",
+      [
+       "k:공정",
+       "k:구분",
+       "v:202701",
+       "v:202702"
+      ],
+      [
+       120.4,
+       60,
+       81,
+       90
+      ]
+     ],
+     "want": true
+    },
+    {
+     "fn": "readWidths",
+     "args": [
+      {
+       "$var": "store"
+      },
+      "capa-edit-grid-v1:reference_grid:RQ_RUN_DAY:widths",
+      [
+       "k:공정",
+       "k:구분",
+       "v:202701",
+       "v:202702"
+      ],
+      [
+       104,
+       104,
+       80,
+       80
+      ],
+      40,
+      480
+     ],
+     "want": [
+      120,
+      60,
+      81,
+      90
+     ]
+    },
+    {
+     "fn": "readWidths",
+     "args": [
+      {
+       "$var": "store"
+      },
+      "capa-edit-grid-v1:reference_grid:RQ_RUN_DAY:widths",
+      [
+       "k:공정",
+       "v:202702",
+       "v:202703"
+      ],
+      [
+       104,
+       80,
+       80
+      ],
+      40,
+      480
+     ],
+     "want": [
+      120,
+      90,
+      80
+     ]
+    }
+   ]
+  },
+  {
+   "name": "eg-width/read-clamps",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "readWidths",
+   "args": [
+    {
+     "$fn": "storage",
+     "items": {
+      "other": "{\"k:\\uacf5\\uc815\": 9999, \"v:202701\": -5, \"v:202702\": \"x\"}"
+     }
+    },
+    "other",
+    [
+     "k:공정",
+     "k:구분",
+     "v:202701",
+     "v:202702"
+    ],
+    [
+     104,
+     104,
+     80,
+     80
+    ],
+    40,
+    480
+   ],
+   "want": [
+    480,
+    104,
+    80,
+    80
+   ]
+  },
+  {
+   "name": "eg-width/read-missing",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "readWidths",
+   "args": [
+    {
+     "$fn": "storage",
+     "items": {}
+    },
+    "none",
+    [
+     "k:공정",
+     "k:구분",
+     "v:202701",
+     "v:202702"
+    ],
+    [
+     1,
+     2,
+     3,
+     4
+    ],
+    40,
+    480
+   ],
+   "want": null
+  },
+  {
+   "name": "eg-width/read-broken-json",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "readWidths",
+   "args": [
+    {
+     "$fn": "storage",
+     "items": {
+      "broken": "{not json"
+     }
+    },
+    "broken",
+    [
+     "k:공정",
+     "k:구분",
+     "v:202701",
+     "v:202702"
+    ],
+    [
+     1,
+     2,
+     3,
+     4
+    ],
+    40,
+    480
+   ],
+   "want": null
+  },
+  {
+   "name": "eg-width/read-denied",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "readWidths",
+   "args": [
+    {
+     "$fn": "storage",
+     "broken": true
+    },
+    "capa-edit-grid-v1:reference_grid:RQ_RUN_DAY:widths",
+    [
+     "k:공정",
+     "k:구분",
+     "v:202701",
+     "v:202702"
+    ],
+    [
+     1,
+     2,
+     3,
+     4
+    ],
+    40,
+    480
+   ],
+   "want": null
+  },
+  {
+   "name": "eg-width/write-denied",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "writeWidths",
+   "args": [
+    {
+     "$fn": "storage",
+     "broken": true
+    },
+    "capa-edit-grid-v1:reference_grid:RQ_RUN_DAY:widths",
+    [
+     "k:공정",
+     "k:구분",
+     "v:202701",
+     "v:202702"
+    ],
+    [
+     1,
+     2,
+     3,
+     4
+    ]
+   ],
+   "want": false
+  },
+  {
+   "name": "eg-width/write-no-storage",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "writeWidths",
+   "args": [
+    null,
+    "capa-edit-grid-v1:reference_grid:RQ_RUN_DAY:widths",
+    [
+     "k:공정",
+     "k:구분",
+     "v:202701",
+     "v:202702"
+    ],
+    [
+     1,
+     2,
+     3,
+     4
+    ]
+   ],
+   "want": false
+  },
+  {
+   "name": "eg-width/read-no-storage",
+   "sections": [
+    "eg-nav",
+    "eg-width"
+   ],
+   "fn": "readWidths",
+   "args": [
+    null,
+    "capa-edit-grid-v1:reference_grid:RQ_RUN_DAY:widths",
+    [
+     "k:공정",
+     "k:구분",
+     "v:202701",
+     "v:202702"
+    ],
+    [
+     1,
+     2,
+     3,
+     4
+    ],
+    40,
+    480
+   ],
+   "want": null
+  },
+  {
+   "name": "eg-fill/handle-down",
+   "sections": [
+    "eg-fill"
+   ],
+   "fn": "fillByHandle",
+   "args": [
+    {
+     "r0": 0,
+     "r1": 1,
+     "c0": 2,
+     "c1": 3
+    },
+    {
+     "r": 4,
+     "c": 3
+    },
+    2
+   ],
+   "want": {
+    "dir": "down",
+    "rows": [
+     2,
+     3,
+     4
+    ],
+    "cols": [
+     2,
+     3
+    ],
+    "srcRows": [
+     0,
+     1
+    ],
+    "srcCols": [
+     2,
+     3
+    ],
+    "cells": 6,
+    "skipped": 0,
+    "span": {
+     "r0": 0,
+     "r1": 4,
+     "c0": 2,
+     "c1": 3
+    }
+   }
+  },
+  {
+   "name": "eg-fill/handle-up",
+   "sections": [
+    "eg-fill"
+   ],
+   "fn": "fillByHandle",
+   "args": [
+    {
+     "r0": 3,
+     "r1": 4,
+     "c0": 4,
+     "c1": 5
+    },
+    {
+     "r": 0,
+     "c": 5
+    },
+    2
+   ],
+   "want": {
+    "dir": "up",
+    "rows": [
+     2,
+     1,
+     0
+    ],
+    "cols": [
+     4,
+     5
+    ],
+    "srcRows": [
+     3,
+     4
+    ],
+    "srcCols": [
+     4,
+     5
+    ],
+    "cells": 6,
+    "skipped": 0,
+    "span": {
+     "r0": 0,
+     "r1": 4,
+     "c0": 4,
+     "c1": 5
+    }
+   }
+  },
+  {
+   "name": "eg-fill/handle-right",
+   "sections": [
+    "eg-fill"
+   ],
+   "fn": "fillByHandle",
+   "args": [
+    {
+     "r0": 1,
+     "r1": 2,
+     "c0": 2,
+     "c1": 3
+    },
+    {
+     "r": 2,
+     "c": 5
+    },
+    2
+   ],
+   "want": {
+    "dir": "right",
+    "rows": [
+     1,
+     2
+    ],
+    "cols": [
+     4,
+     5
+    ],
+    "srcRows": [
+     1,
+     2
+    ],
+    "srcCols": [
+     2,
+     3
+    ],
+    "cells": 4,
+    "skipped": 0,
+    "span": {
+     "r0": 1,
+     "r1": 2,
+     "c0": 2,
+     "c1": 5
+    }
+   }
+  },
+  {
+   "name": "eg-fill/handle-left-into-keys",
+   "sections": [
+    "eg-fill"
+   ],
+   "fn": "fillByHandle",
+   "args": [
+    {
+     "r0": 0,
+     "r1": 0,
+     "c0": 4,
+     "c1": 5
+    },
+    {
+     "r": 0,
+     "c": 1
+    },
+    2
+   ],
+   "want": {
+    "dir": "left",
+    "rows": [
+     0
+    ],
+    "cols": [
+     3,
+     2
+    ],
+    "srcRows": [
+     0
+    ],
+    "srcCols": [
+     4,
+     5
+    ],
+    "cells": 2,
+    "skipped": 1,
+    "span": {
+     "r0": 0,
+     "r1": 0,
+     "c0": 1,
+     "c1": 5
+    }
+   }
+  },
+  {
+   "name": "eg-fill/handle-left-partial-pattern",
+   "sections": [
+    "eg-fill"
+   ],
+   "fn": "fillByHandle",
+   "args": [
+    {
+     "r0": 5,
+     "r1": 5,
+     "c0": 3,
+     "c1": 5
+    },
+    {
+     "r": 5,
+     "c": 2
+    },
+    2
+   ],
+   "want": {
+    "dir": "left",
+    "rows": [
+     5
+    ],
+    "cols": [
+     2
+    ],
+    "srcRows": [
+     5
+    ],
+    "srcCols": [
+     3,
+     4,
+     5
+    ],
+    "cells": 1,
+    "skipped": 0,
+    "span": {
+     "r0": 5,
+     "r1": 5,
+     "c0": 2,
+     "c1": 5
+    }
+   }
+  },
+  {
+   "name": "eg-fill/handle-tie-goes-vertical",
+   "sections": [
+    "eg-fill"
+   ],
+   "fn": "fillByHandle",
+   "args": [
+    {
+     "r0": 2,
+     "r1": 2,
+     "c0": 3,
+     "c1": 3
+    },
+    {
+     "r": 3,
+     "c": 4
+    },
+    2
+   ],
+   "want": {
+    "dir": "down",
+    "rows": [
+     3
+    ],
+    "cols": [
+     3
+    ],
+    "srcRows": [
+     2
+    ],
+    "srcCols": [
+     3
+    ],
+    "cells": 1,
+    "skipped": 0,
+    "span": {
+     "r0": 2,
+     "r1": 3,
+     "c0": 3,
+     "c1": 3
+    }
+   }
+  },
+  {
+   "name": "eg-fill/handle-down-keys-skipped",
+   "sections": [
+    "eg-fill"
+   ],
+   "fn": "fillByHandle",
+   "args": [
+    {
+     "r0": 0,
+     "r1": 0,
+     "c0": 0,
+     "c1": 3
+    },
+    {
+     "r": 1,
+     "c": 3
+    },
+    2
+   ],
+   "want": {
+    "dir": "down",
+    "rows": [
+     1
+    ],
+    "cols": [
+     2,
+     3
+    ],
+    "srcRows": [
+     0
+    ],
+    "srcCols": [
+     2,
+     3
+    ],
+    "cells": 2,
+    "skipped": 2,
+    "span": {
+     "r0": 0,
+     "r1": 1,
+     "c0": 0,
+     "c1": 3
+    }
+   }
+  },
+  {
+   "name": "eg-fill/handle-down-repeats-blank",
+   "sections": [
+    "eg-fill"
+   ],
+   "fn": "fillByHandle",
+   "args": [
+    {
+     "r0": 0,
+     "r1": 2,
+     "c0": 4,
+     "c1": 4
+    },
+    {
+     "r": 5,
+     "c": 4
+    },
+    2
+   ],
+   "want": {
+    "dir": "down",
+    "rows": [
+     3,
+     4,
+     5
+    ],
+    "cols": [
+     4
+    ],
+    "srcRows": [
+     0,
+     1,
+     2
+    ],
+    "srcCols": [
+     4
+    ],
+    "cells": 3,
+    "skipped": 0,
+    "span": {
+     "r0": 0,
+     "r1": 5,
+     "c0": 4,
+     "c1": 4
+    }
+   }
+  },
+  {
+   "name": "eg-fill/handle-inside-does-nothing",
+   "sections": [
+    "eg-fill"
+   ],
+   "fn": "fillByHandle",
+   "args": [
+    {
+     "r0": 0,
+     "r1": 2,
+     "c0": 2,
+     "c1": 3
+    },
+    {
+     "r": 1,
+     "c": 2
+    },
+    2
+   ],
+   "want": null
+  },
+  {
+   "name": "eg-fill/ctrl-d-rows",
+   "sections": [
+    "eg-fill"
+   ],
+   "fn": "fillByKey",
+   "args": [
+    {
+     "r0": 2,
+     "r1": 4,
+     "c0": 3,
+     "c1": 4
+    },
+    "down",
+    2
+   ],
+   "want": {
+    "dir": "down",
+    "rows": [
+     3,
+     4
+    ],
+    "cols": [
+     3,
+     4
+    ],
+    "srcRows": [
+     2
+    ],
+    "srcCols": [
+     3,
+     4
+    ],
+    "cells": 4,
+    "skipped": 0,
+    "span": {
+     "r0": 2,
+     "r1": 4,
+     "c0": 3,
+     "c1": 4
+    }
+   }
+  },
+  {
+   "name": "eg-fill/ctrl-d-one-row-takes-the-row-above",
+   "sections": [
+    "eg-fill"
+   ],
+   "fn": "fillByKey",
+   "args": [
+    {
+     "r0": 1,
+     "r1": 1,
+     "c0": 2,
+     "c1": 5
+    },
+    "down",
+    2
+   ],
+   "want": {
+    "dir": "down",
+    "rows": [
+     1
+    ],
+    "cols": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "srcRows": [
+     0
+    ],
+    "srcCols": [
+     2,
+     3,
+     4,
+     5
+    ],
+    "cells": 4,
+    "skipped": 0,
+    "span": {
+     "r0": 0,
+     "r1": 1,
+     "c0": 2,
+     "c1": 5
+    }
+   }
+  },
+  {
+   "name": "eg-fill/ctrl-d-copies-a-blank",
+   "sections": [
+    "eg-fill"
+   ],
+   "fn": "fillByKey",
+   "args": [
+    {
+     "r0": 1,
+     "r1": 2,
+     "c0": 4,
+     "c1": 4
+    },
+    "down",
+    2
+   ],
+   "want": {
+    "dir": "down",
+    "rows": [
+     2
+    ],
+    "cols": [
+     4
+    ],
+    "srcRows": [
+     1
+    ],
+    "srcCols": [
+     4
+    ],
+    "cells": 1,
+    "skipped": 0,
+    "span": {
+     "r0": 1,
+     "r1": 2,
+     "c0": 4,
+     "c1": 4
+    }
+   }
+  },
+  {
+   "name": "eg-fill/ctrl-d-top-row-has-no-source",
+   "sections": [
+    "eg-fill"
+   ],
+   "fn": "fillByKey",
+   "args": [
+    {
+     "r0": 0,
+     "r1": 0,
+     "c0": 2,
+     "c1": 3
+    },
+    "down",
+    2
+   ],
+   "want": {
+    "error": "noSource"
+   }
+  },
+  {
+   "name": "eg-fill/ctrl-r-whole-rows-skip-keys",
+   "sections": [
+    "eg-fill"
+   ],
+   "fn": "fillByKey",
+   "args": [
+    {
+     "r0": 4,
+     "r1": 5,
+     "c0": 0,
+     "c1": 5
+    },
+    "right",
+    2
+   ],
+   "want": {
+    "dir": "right",
+    "rows": [
+     4,
+     5
+    ],
+    "cols": [
+     3,
+     4,
+     5
+    ],
+    "srcRows": [
+     4,
+     5
+    ],
+    "srcCols": [
+     2
+    ],
+    "cells": 6,
+    "skipped": 4,
+    "span": {
+     "r0": 4,
+     "r1": 5,
+     "c0": 2,
+     "c1": 5
+    }
+   }
+  },
+  {
+   "name": "eg-fill/ctrl-r-one-column-takes-the-left",
+   "sections": [
+    "eg-fill"
+   ],
+   "fn": "fillByKey",
+   "args": [
+    {
+     "r0": 1,
+     "r1": 2,
+     "c0": 4,
+     "c1": 4
+    },
+    "right",
+    2
+   ],
+   "want": {
+    "dir": "right",
+    "rows": [
+     1,
+     2
+    ],
+    "cols": [
+     4
+    ],
+    "srcRows": [
+     1,
+     2
+    ],
+    "srcCols": [
+     3
+    ],
+    "cells": 2,
+    "skipped": 0,
+    "span": {
+     "r0": 1,
+     "r1": 2,
+     "c0": 3,
+     "c1": 4
+    }
+   }
+  },
+  {
+   "name": "eg-fill/ctrl-r-first-value-column-has-no-source",
+   "sections": [
+    "eg-fill"
+   ],
+   "fn": "fillByKey",
+   "args": [
+    {
+     "r0": 0,
+     "r1": 0,
+     "c0": 2,
+     "c1": 2
+    },
+    "right",
+    2
+   ],
+   "want": {
+    "error": "noSource"
+   }
+  },
+  {
+   "name": "eg-fill/ctrl-r-keys-only-is-locked",
+   "sections": [
+    "eg-fill"
+   ],
+   "fn": "fillByKey",
+   "args": [
+    {
+     "r0": 0,
+     "r1": 0,
+     "c0": 0,
+     "c1": 1
+    },
+    "right",
+    2
+   ],
+   "want": {
+    "error": "locked"
+   }
+  },
+  {
+   "name": "eg-paste/one-value-fills-the-range",
+   "sections": [
+    "eg-clip",
+    "eg-paste"
+   ],
+   "fn": "planPaste",
+   "args": [
+    {
+     "r0": 1,
+     "r1": 3,
+     "c0": 3,
+     "c1": 4
+    },
+    [
+     [
+      "7"
+     ]
+    ],
+    6,
+    6,
+    2
+   ],
+   "want": {
+    "tiled": true,
+    "r0": 1,
+    "r1": 3,
+    "c0": 3,
+    "c1": 4,
+    "values": [
+     [
+      "7"
+     ]
+    ],
+    "cells": 6,
+    "valueCells": 1,
+    "clipped": 0,
+    "skipped": 0,
+    "span": {
+     "r0": 1,
+     "r1": 3,
+     "c0": 3,
+     "c1": 4
+    }
+   }
+  },
+  {
+   "name": "eg-paste/column-block-repeats-down",
+   "sections": [
+    "eg-clip",
+    "eg-paste"
+   ],
+   "fn": "planPaste",
+   "args": [
+    {
+     "r0": 0,
+     "r1": 3,
+     "c0": 2,
+     "c1": 2
+    },
+    [
+     [
+      "31"
+     ],
+     [
+      "32"
+     ]
+    ],
+    6,
+    6,
+    2
+   ],
+   "want": {
+    "tiled": true,
+    "r0": 0,
+    "r1": 3,
+    "c0": 2,
+    "c1": 2,
+    "values": [
+     [
+      "31"
+     ],
+     [
+      "32"
+     ]
+    ],
+    "cells": 4,
+    "valueCells": 2,
+    "clipped": 0,
+    "skipped": 0,
+    "span": {
+     "r0": 0,
+     "r1": 3,
+     "c0": 2,
+     "c1": 2
+    }
+   }
+  },
+  {
+   "name": "eg-paste/repeat-from-a-key-column-keeps-the-excel-phase",
+   "sections": [
+    "eg-clip",
+    "eg-paste"
+   ],
+   "fn": "planPaste",
+   "args": [
+    {
+     "r0": 0,
+     "r1": 1,
+     "c0": 1,
+     "c1": 4
+    },
+    [
+     [
+      "41",
+      "42"
+     ]
+    ],
+    6,
+    6,
+    2
+   ],
+   "want": {
+    "tiled": true,
+    "r0": 0,
+    "r1": 1,
+    "c0": 2,
+    "c1": 4,
+    "values": [
+     [
+      "42",
+      "41"
+     ]
+    ],
+    "cells": 6,
+    "valueCells": 2,
+    "clipped": 0,
+    "skipped": 2,
+    "span": {
+     "r0": 0,
+     "r1": 1,
+     "c0": 1,
+     "c1": 4
+    }
+   }
+  },
+  {
+   "name": "eg-paste/not-a-multiple-pastes-at-the-anchor",
+   "sections": [
+    "eg-clip",
+    "eg-paste"
+   ],
+   "fn": "planPaste",
+   "args": [
+    {
+     "r0": 0,
+     "r1": 2,
+     "c0": 2,
+     "c1": 4
+    },
+    [
+     [
+      "51",
+      "52"
+     ],
+     [
+      "53",
+      "54"
+     ]
+    ],
+    6,
+    6,
+    2
+   ],
+   "want": {
+    "r0": 0,
+    "r1": 1,
+    "c0": 2,
+    "c1": 3,
+    "values": [
+     [
+      "51",
+      "52"
+     ],
+     [
+      "53",
+      "54"
+     ]
+    ],
+    "cells": 4,
+    "clipped": 0,
+    "skipped": 0,
+    "span": {
+     "r0": 0,
+     "r1": 1,
+     "c0": 2,
+     "c1": 3
+    },
+    "tiled": false,
+    "valueCells": 4
+   }
+  },
+  {
+   "name": "eg-paste/anchor-clips-at-the-table-end",
+   "sections": [
+    "eg-clip",
+    "eg-paste"
+   ],
+   "fn": "planPaste",
+   "args": [
+    {
+     "r0": 5,
+     "r1": 5,
+     "c0": 5,
+     "c1": 5
+    },
+    [
+     [
+      "61",
+      "62"
+     ],
+     [
+      "63",
+      "64"
+     ]
+    ],
+    6,
+    6,
+    2
+   ],
+   "want": {
+    "r0": 5,
+    "r1": 5,
+    "c0": 5,
+    "c1": 5,
+    "values": [
+     [
+      "61"
+     ]
+    ],
+    "cells": 1,
+    "clipped": 3,
+    "skipped": 0,
+    "span": {
+     "r0": 5,
+     "r1": 5,
+     "c0": 5,
+     "c1": 5
+    },
+    "tiled": false,
+    "valueCells": 1
+   }
+  },
+  {
+   "name": "eg-paste/block-repeats-both-ways",
+   "sections": [
+    "eg-clip",
+    "eg-paste"
+   ],
+   "fn": "planPaste",
+   "args": [
+    {
+     "r0": 0,
+     "r1": 3,
+     "c0": 2,
+     "c1": 5
+    },
+    [
+     [
+      "1.5",
+      "2.5"
+     ],
+     [
+      "3.5",
+      "4.5"
+     ]
+    ],
+    6,
+    6,
+    2
+   ],
+   "want": {
+    "tiled": true,
+    "r0": 0,
+    "r1": 3,
+    "c0": 2,
+    "c1": 5,
+    "values": [
+     [
+      "1.5",
+      "2.5"
+     ],
+     [
+      "3.5",
+      "4.5"
+     ]
+    ],
+    "cells": 16,
+    "valueCells": 4,
+    "clipped": 0,
+    "skipped": 0,
+    "span": {
+     "r0": 0,
+     "r1": 3,
+     "c0": 2,
+     "c1": 5
+    }
+   }
+  },
+  {
+   "name": "eg-paste/ragged-block-keeps-the-missing-cells",
+   "sections": [
+    "eg-clip",
+    "eg-paste"
+   ],
+   "fn": "planPaste",
+   "args": [
+    {
+     "r0": 0,
+     "r1": 1,
+     "c0": 2,
+     "c1": 5
+    },
+    [
+     [
+      "8",
+      "9"
+     ],
+     [
+      "10"
+     ]
+    ],
+    6,
+    6,
+    2
+   ],
+   "want": {
+    "tiled": true,
+    "r0": 0,
+    "r1": 1,
+    "c0": 2,
+    "c1": 5,
+    "values": [
+     [
+      "8",
+      "9"
+     ],
+     [
+      "10",
+      null
+     ]
+    ],
+    "cells": 6,
+    "valueCells": 4,
+    "clipped": 0,
+    "skipped": 0,
+    "span": {
+     "r0": 0,
+     "r1": 1,
+     "c0": 2,
+     "c1": 5
+    }
+   }
+  },
+  {
+   "name": "eg-paste/keys-only-range-writes-nothing",
+   "sections": [
+    "eg-clip",
+    "eg-paste"
+   ],
+   "fn": "planPaste",
+   "args": [
+    {
+     "r0": 0,
+     "r1": 1,
+     "c0": 0,
+     "c1": 1
+    },
+    [
+     [
+      "X"
+     ]
+    ],
+    6,
+    6,
+    2
+   ],
+   "want": {
+    "tiled": true,
+    "r0": 0,
+    "r1": 1,
+    "c0": 2,
+    "c1": 1,
+    "values": [],
+    "cells": 0,
+    "valueCells": 0,
+    "clipped": 0,
+    "skipped": 4,
+    "span": {
+     "r0": 0,
+     "r1": 1,
+     "c0": 0,
+     "c1": 1
+    }
+   }
+  },
+  {
+   "name": "eg-paste/blank-clears-the-range",
+   "sections": [
+    "eg-clip",
+    "eg-paste"
+   ],
+   "fn": "planPaste",
+   "args": [
+    {
+     "r0": 4,
+     "r1": 5,
+     "c0": 4,
+     "c1": 5
+    },
+    [
+     [
+      ""
+     ]
+    ],
+    6,
+    6,
+    2
+   ],
+   "want": {
+    "tiled": true,
+    "r0": 4,
+    "r1": 5,
+    "c0": 4,
+    "c1": 5,
+    "values": [
+     [
+      ""
+     ]
+    ],
+    "cells": 4,
+    "valueCells": 1,
+    "clipped": 0,
+    "skipped": 0,
+    "span": {
+     "r0": 4,
+     "r1": 5,
+     "c0": 4,
+     "c1": 5
+    }
+   }
+  },
+  {
+   "name": "eg-kinds/row-plan-remove",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "rowPlan",
+   "args": [
+    [
+     0,
+     2
+    ],
+    [
+     "demo.a",
+     "demo.me",
+     "+1",
+     "+2"
+    ],
+    {
+     "kinds": [
+      {
+       "cols": [
+        "권한"
+       ],
+       "reason": "나 자신",
+       "remove": "나 자신은 못 지움",
+       "fresh": false
+      },
+      {
+       "cols": [],
+       "reason": null,
+       "remove": null,
+       "fresh": true
+      }
+     ],
+     "rows": [
+      -1,
+      0,
+      1,
+      1
+     ]
+    },
+    {
+     "$set": []
+    }
+   ],
+   "want": {
+    "keys": [
+     "demo.a",
+     "+1"
+    ],
+    "restore": false,
+    "why": ""
+   }
+  },
+  {
+   "name": "eg-kinds/row-plan-restore",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "rowPlan",
+   "args": [
+    [
+     0
+    ],
+    [
+     "demo.a",
+     "demo.me",
+     "+1",
+     "+2"
+    ],
+    {
+     "kinds": [
+      {
+       "cols": [
+        "권한"
+       ],
+       "reason": "나 자신",
+       "remove": "나 자신은 못 지움",
+       "fresh": false
+      },
+      {
+       "cols": [],
+       "reason": null,
+       "remove": null,
+       "fresh": true
+      }
+     ],
+     "rows": [
+      -1,
+      0,
+      1,
+      1
+     ]
+    },
+    {
+     "$set": [
+      0
+     ]
+    }
+   ],
+   "want": {
+    "keys": [
+     "demo.a"
+    ],
+    "restore": true,
+    "why": ""
+   }
+  },
+  {
+   "name": "eg-kinds/row-plan-mixed",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "rowPlan",
+   "args": [
+    [
+     0,
+     2
+    ],
+    [
+     "demo.a",
+     "demo.me",
+     "+1",
+     "+2"
+    ],
+    {
+     "kinds": [
+      {
+       "cols": [
+        "권한"
+       ],
+       "reason": "나 자신",
+       "remove": "나 자신은 못 지움",
+       "fresh": false
+      },
+      {
+       "cols": [],
+       "reason": null,
+       "remove": null,
+       "fresh": true
+      }
+     ],
+     "rows": [
+      -1,
+      0,
+      1,
+      1
+     ]
+    },
+    {
+     "$set": [
+      0
+     ]
+    }
+   ],
+   "want": {
+    "keys": [
+     "demo.a",
+     "+1"
+    ],
+    "restore": false,
+    "why": ""
+   }
+  },
+  {
+   "name": "eg-kinds/row-plan-locked",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "rowPlan",
+   "args": [
+    [
+     1
+    ],
+    [
+     "demo.a",
+     "demo.me",
+     "+1",
+     "+2"
+    ],
+    {
+     "kinds": [
+      {
+       "cols": [
+        "권한"
+       ],
+       "reason": "나 자신",
+       "remove": "나 자신은 못 지움",
+       "fresh": false
+      },
+      {
+       "cols": [],
+       "reason": null,
+       "remove": null,
+       "fresh": true
+      }
+     ],
+     "rows": [
+      -1,
+      0,
+      1,
+      1
+     ]
+    },
+    {
+     "$set": []
+    }
+   ],
+   "want": {
+    "keys": [],
+    "restore": false,
+    "why": "나 자신은 못 지움"
+   }
+  },
+  {
+   "name": "eg-kinds/row-rule-none",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "rowRule",
+   "args": [
+    null,
+    0
+   ],
+   "want": null
+  },
+  {
+   "name": "eg-kinds/row-rule-locked",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "rowRule",
+   "args": [
+    {
+     "kinds": [
+      {
+       "cols": [
+        "권한"
+       ],
+       "reason": "나 자신",
+       "remove": "나 자신은 못 지움",
+       "fresh": false
+      },
+      {
+       "cols": [],
+       "reason": null,
+       "remove": null,
+       "fresh": true
+      }
+     ],
+     "rows": [
+      -1,
+      0,
+      1,
+      1
+     ]
+    },
+    1
+   ],
+   "want": {
+    "cols": [
+     "권한"
+    ],
+    "reason": "나 자신",
+    "remove": "나 자신은 못 지움",
+    "fresh": false
+   }
+  },
+  {
+   "name": "eg-kinds/list-filter-open",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listFilter",
+   "args": [
+    [
+     {
+      "label": "A_DEMO",
+      "value": "A_DEMO"
+     },
+     {
+      "label": "DEMO_B_A",
+      "value": "DEMO_B_A"
+     },
+     {
+      "label": "C 표시",
+      "value": "demo_c"
+     },
+     {
+      "label": "X_B",
+      "value": "X_B"
+     }
+    ],
+    null
+   ],
+   "want": [
+    {
+     "label": "A_DEMO",
+     "value": "A_DEMO"
+    },
+    {
+     "label": "DEMO_B_A",
+     "value": "DEMO_B_A"
+    },
+    {
+     "label": "C 표시",
+     "value": "demo_c"
+    },
+    {
+     "label": "X_B",
+     "value": "X_B"
+    }
+   ]
+  },
+  {
+   "name": "eg-kinds/list-filter-blank",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listFilter",
+   "args": [
+    [
+     {
+      "label": "A_DEMO",
+      "value": "A_DEMO"
+     },
+     {
+      "label": "DEMO_B_A",
+      "value": "DEMO_B_A"
+     },
+     {
+      "label": "C 표시",
+      "value": "demo_c"
+     },
+     {
+      "label": "X_B",
+      "value": "X_B"
+     }
+    ],
+    "  "
+   ],
+   "want": [
+    {
+     "label": "A_DEMO",
+     "value": "A_DEMO"
+    },
+    {
+     "label": "DEMO_B_A",
+     "value": "DEMO_B_A"
+    },
+    {
+     "label": "C 표시",
+     "value": "demo_c"
+    },
+    {
+     "label": "X_B",
+     "value": "X_B"
+    }
+   ]
+  },
+  {
+   "name": "eg-kinds/list-filter-demo",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listFilter",
+   "args": [
+    [
+     {
+      "label": "A_DEMO",
+      "value": "A_DEMO"
+     },
+     {
+      "label": "DEMO_B_A",
+      "value": "DEMO_B_A"
+     },
+     {
+      "label": "C 표시",
+      "value": "demo_c"
+     },
+     {
+      "label": "X_B",
+      "value": "X_B"
+     }
+    ],
+    "demo"
+   ],
+   "want": [
+    {
+     "label": "DEMO_B_A",
+     "value": "DEMO_B_A"
+    },
+    {
+     "label": "C 표시",
+     "value": "demo_c"
+    },
+    {
+     "label": "A_DEMO",
+     "value": "A_DEMO"
+    }
+   ]
+  },
+  {
+   "name": "eg-kinds/list-filter-inner",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listFilter",
+   "args": [
+    [
+     {
+      "label": "A_DEMO",
+      "value": "A_DEMO"
+     },
+     {
+      "label": "DEMO_B_A",
+      "value": "DEMO_B_A"
+     },
+     {
+      "label": "C 표시",
+      "value": "demo_c"
+     },
+     {
+      "label": "X_B",
+      "value": "X_B"
+     }
+    ],
+    " _b "
+   ],
+   "want": [
+    {
+     "label": "DEMO_B_A",
+     "value": "DEMO_B_A"
+    },
+    {
+     "label": "X_B",
+     "value": "X_B"
+    }
+   ]
+  },
+  {
+   "name": "eg-kinds/list-filter-label",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listFilter",
+   "args": [
+    [
+     {
+      "label": "A_DEMO",
+      "value": "A_DEMO"
+     },
+     {
+      "label": "DEMO_B_A",
+      "value": "DEMO_B_A"
+     },
+     {
+      "label": "C 표시",
+      "value": "demo_c"
+     },
+     {
+      "label": "X_B",
+      "value": "X_B"
+     }
+    ],
+    "표시"
+   ],
+   "want": [
+    {
+     "label": "C 표시",
+     "value": "demo_c"
+    }
+   ]
+  },
+  {
+   "name": "eg-kinds/list-filter-none",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listFilter",
+   "args": [
+    [
+     {
+      "label": "A_DEMO",
+      "value": "A_DEMO"
+     },
+     {
+      "label": "DEMO_B_A",
+      "value": "DEMO_B_A"
+     },
+     {
+      "label": "C 표시",
+      "value": "demo_c"
+     },
+     {
+      "label": "X_B",
+      "value": "X_B"
+     }
+    ],
+    "zz"
+   ],
+   "want": []
+  },
+  {
+   "name": "eg-kinds/list-filter-mi",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listFilter",
+   "args": [
+    [
+     {
+      "label": "MIX_DEMO",
+      "value": "MIX_DEMO"
+     },
+     {
+      "label": "Main",
+      "value": "Main"
+     },
+     {
+      "label": "A_MI",
+      "value": "A_MI"
+     },
+     {
+      "label": "데모 m",
+      "value": "MI"
+     }
+    ],
+    "mi"
+   ],
+   "want": [
+    {
+     "label": "데모 m",
+     "value": "MI"
+    },
+    {
+     "label": "MIX_DEMO",
+     "value": "MIX_DEMO"
+    },
+    {
+     "label": "A_MI",
+     "value": "A_MI"
+    }
+   ]
+  },
+  {
+   "name": "eg-kinds/list-filter-folded",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listFilter",
+   "args": [
+    [
+     {
+      "label": "MIX_DEMO",
+      "value": "MIX_DEMO"
+     },
+     {
+      "label": "Main",
+      "value": "Main"
+     },
+     {
+      "label": "A_MI",
+      "value": "A_MI"
+     },
+     {
+      "label": "데모 m",
+      "value": "MI"
+     }
+    ],
+    " Mi "
+   ],
+   "want": [
+    {
+     "label": "데모 m",
+     "value": "MI"
+    },
+    {
+     "label": "MIX_DEMO",
+     "value": "MIX_DEMO"
+    },
+    {
+     "label": "A_MI",
+     "value": "A_MI"
+    }
+   ]
+  },
+  {
+   "name": "eg-kinds/list-filter-by-label",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listFilter",
+   "args": [
+    [
+     {
+      "label": "MIX_DEMO",
+      "value": "MIX_DEMO"
+     },
+     {
+      "label": "Main",
+      "value": "Main"
+     },
+     {
+      "label": "A_MI",
+      "value": "A_MI"
+     },
+     {
+      "label": "데모 m",
+      "value": "MI"
+     }
+    ],
+    "데모 m"
+   ],
+   "want": [
+    {
+     "label": "데모 m",
+     "value": "MI"
+    }
+   ]
+  },
+  {
+   "name": "eg-kinds/list-match-0",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listMatch",
+   "args": [
+    [
+     {
+      "label": "A_DEMO",
+      "value": "A_DEMO"
+     },
+     {
+      "label": "DEMO_B_A",
+      "value": "DEMO_B_A"
+     },
+     {
+      "label": "C 표시",
+      "value": "demo_c"
+     },
+     {
+      "label": "X_B",
+      "value": "X_B"
+     }
+    ],
+    " DEMO_B_A ",
+    null
+   ],
+   "want": 1
+  },
+  {
+   "name": "eg-kinds/list-match-1",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listMatch",
+   "args": [
+    [
+     {
+      "label": "A_DEMO",
+      "value": "A_DEMO"
+     },
+     {
+      "label": "DEMO_B_A",
+      "value": "DEMO_B_A"
+     },
+     {
+      "label": "C 표시",
+      "value": "demo_c"
+     },
+     {
+      "label": "X_B",
+      "value": "X_B"
+     }
+    ],
+    "demo_b_a",
+    null
+   ],
+   "want": -1
+  },
+  {
+   "name": "eg-kinds/list-match-2",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listMatch",
+   "args": [
+    [
+     {
+      "label": "A_DEMO",
+      "value": "A_DEMO"
+     },
+     {
+      "label": "DEMO_B_A",
+      "value": "DEMO_B_A"
+     },
+     {
+      "label": "C 표시",
+      "value": "demo_c"
+     },
+     {
+      "label": "X_B",
+      "value": "X_B"
+     }
+    ],
+    "C 표시",
+    null
+   ],
+   "want": 2
+  },
+  {
+   "name": "eg-kinds/list-match-3",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listMatch",
+   "args": [
+    [
+     {
+      "label": "A_DEMO",
+      "value": "A_DEMO"
+     },
+     {
+      "label": "DEMO_B_A",
+      "value": "DEMO_B_A"
+     },
+     {
+      "label": "C 표시",
+      "value": "demo_c"
+     },
+     {
+      "label": "X_B",
+      "value": "X_B"
+     }
+    ],
+    "",
+    null
+   ],
+   "want": -1
+  },
+  {
+   "name": "eg-kinds/list-match-top",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listMatch",
+   "args": [
+    [
+     {
+      "label": "데모 m",
+      "value": "MI"
+     },
+     {
+      "label": "MIX_DEMO",
+      "value": "MIX_DEMO"
+     },
+     {
+      "label": "A_MI",
+      "value": "A_MI"
+     }
+    ],
+    "mi",
+    "mi"
+   ],
+   "want": 0
+  },
+  {
+   "name": "eg-kinds/list-match-empty",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listMatch",
+   "args": [
+    [],
+    "zz",
+    "zz"
+   ],
+   "want": -1
+  },
+  {
+   "name": "eg-kinds/list-match-blank-query",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listMatch",
+   "args": [
+    [
+     {
+      "label": "A_DEMO",
+      "value": "A_DEMO"
+     },
+     {
+      "label": "DEMO_B_A",
+      "value": "DEMO_B_A"
+     },
+     {
+      "label": "C 표시",
+      "value": "demo_c"
+     },
+     {
+      "label": "X_B",
+      "value": "X_B"
+     }
+    ],
+    "",
+    ""
+   ],
+   "want": -1
+  },
+  {
+   "name": "eg-kinds/list-match-space-query",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listMatch",
+   "args": [
+    [
+     {
+      "label": "A_DEMO",
+      "value": "A_DEMO"
+     },
+     {
+      "label": "DEMO_B_A",
+      "value": "DEMO_B_A"
+     },
+     {
+      "label": "C 표시",
+      "value": "demo_c"
+     },
+     {
+      "label": "X_B",
+      "value": "X_B"
+     }
+    ],
+    "DEMO_B_A",
+    "  "
+   ],
+   "want": 1
+  },
+  {
+   "name": "eg-kinds/list-match-null-query",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "listMatch",
+   "args": [
+    [
+     {
+      "label": "A_DEMO",
+      "value": "A_DEMO"
+     },
+     {
+      "label": "DEMO_B_A",
+      "value": "DEMO_B_A"
+     },
+     {
+      "label": "C 표시",
+      "value": "demo_c"
+     },
+     {
+      "label": "X_B",
+      "value": "X_B"
+     }
+    ],
+    "X_B",
+    null
+   ],
+   "want": 3
+  },
+  {
+   "name": "eg-kinds/suggest-by-exact",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "suggestItems",
+   "args": [
+    {
+     "items": [
+      "S1",
+      [
+       "보이는 S2",
+       "S2"
+      ]
+     ],
+     "by": "참조",
+     "table": {
+      "DEMO_A": [
+       "A1",
+       [
+        "A 둘",
+        "A2"
+       ]
+      ],
+      "demo_b": [
+       "B1"
+      ]
+     }
+    },
+    " DEMO_A "
+   ],
+   "want": [
+    {
+     "label": "A1",
+     "value": "A1"
+    },
+    {
+     "label": "A 둘",
+     "value": "A2"
+    }
+   ]
+  },
+  {
+   "name": "eg-kinds/suggest-by-folded",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "suggestItems",
+   "args": [
+    {
+     "items": [
+      "S1",
+      [
+       "보이는 S2",
+       "S2"
+      ]
+     ],
+     "by": "참조",
+     "table": {
+      "DEMO_A": [
+       "A1",
+       [
+        "A 둘",
+        "A2"
+       ]
+      ],
+      "demo_b": [
+       "B1"
+      ]
+     }
+    },
+    "DEMO_B"
+   ],
+   "want": [
+    {
+     "label": "B1",
+     "value": "B1"
+    }
+   ]
+  },
+  {
+   "name": "eg-kinds/suggest-by-missing",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "suggestItems",
+   "args": [
+    {
+     "items": [
+      "S1",
+      [
+       "보이는 S2",
+       "S2"
+      ]
+     ],
+     "by": "참조",
+     "table": {
+      "DEMO_A": [
+       "A1",
+       [
+        "A 둘",
+        "A2"
+       ]
+      ],
+      "demo_b": [
+       "B1"
+      ]
+     }
+    },
+    "zz"
+   ],
+   "want": [
+    {
+     "label": "S1",
+     "value": "S1"
+    },
+    {
+     "label": "보이는 S2",
+     "value": "S2"
+    }
+   ]
+  },
+  {
+   "name": "eg-kinds/suggest-none",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "suggestItems",
+   "args": [
+    null,
+    "x"
+   ],
+   "want": []
+  },
+  {
+   "name": "eg-kinds/same-items",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "sameItems",
+   "args": [
+    [
+     {
+      "label": "A_DEMO",
+      "value": "A_DEMO"
+     },
+     {
+      "label": "DEMO_B_A",
+      "value": "DEMO_B_A"
+     },
+     {
+      "label": "C 표시",
+      "value": "demo_c"
+     },
+     {
+      "label": "X_B",
+      "value": "X_B"
+     }
+    ],
+    [
+     {
+      "label": "A_DEMO",
+      "value": "A_DEMO"
+     },
+     {
+      "label": "DEMO_B_A",
+      "value": "DEMO_B_A"
+     },
+     {
+      "label": "C 표시",
+      "value": "demo_c"
+     },
+     {
+      "label": "X_B",
+      "value": "X_B"
+     }
+    ]
+   ],
+   "want": true
+  },
+  {
+   "name": "eg-kinds/same-items-differ",
+   "sections": [
+    "eg-format",
+    "eg-kinds"
+   ],
+   "fn": "sameItems",
+   "args": [
+    [
+     {
+      "label": "A_DEMO",
+      "value": "A_DEMO"
+     },
+     {
+      "label": "DEMO_B_A",
+      "value": "DEMO_B_A"
+     },
+     {
+      "label": "C 표시",
+      "value": "demo_c"
+     },
+     {
+      "label": "X_B",
+      "value": "X_B"
+     }
+    ],
+    [
+     {
+      "label": "A_DEMO",
+      "value": "A_DEMO"
+     },
+     {
+      "label": "DEMO_B_A",
+      "value": "DEMO_B_A"
+     },
+     {
+      "label": "C 표시",
+      "value": "demo_c"
+     }
+    ]
+   ],
+   "want": false
+  },
+  {
+   "name": "grid-nav/next-0",
+   "sections": [
+    "grid-nav"
+   ],
+   "fn": "nextCell",
+   "args": [
+    3,
+    3,
+    {
+     "row": 0,
+     "col": 0
+    },
+    "right",
+    {
+     "$fn": "not",
+     "of": {
+      "$fn": "has",
+      "keys": [
+       "0,1"
+      ]
+     }
+    }
+   ],
+   "want": {
+    "row": 0,
+    "col": 2
+   }
+  },
+  {
+   "name": "grid-nav/next-1",
+   "sections": [
+    "grid-nav"
+   ],
+   "fn": "nextCell",
+   "args": [
+    3,
+    3,
+    {
+     "row": 0,
+     "col": 2
+    },
+    "right",
+    {
+     "$fn": "not",
+     "of": {
+      "$fn": "has",
+      "keys": []
+     }
+    }
+   ],
+   "want": null
+  },
+  {
+   "name": "grid-nav/next-2",
+   "sections": [
+    "grid-nav"
+   ],
+   "fn": "nextCell",
+   "args": [
+    200,
+    1,
+    {
+     "row": 0,
+     "col": 0
+    },
+    "down",
+    {
+     "$fn": "not",
+     "of": {
+      "$fn": "has",
+      "keys": [
+       "1,0",
+       "2,0",
+       "3,0",
+       "4,0",
+       "5,0",
+       "6,0",
+       "7,0",
+       "8,0",
+       "9,0",
+       "10,0",
+       "11,0",
+       "12,0",
+       "13,0",
+       "14,0",
+       "15,0",
+       "16,0",
+       "17,0",
+       "18,0",
+       "19,0",
+       "20,0",
+       "21,0",
+       "22,0",
+       "23,0",
+       "24,0",
+       "25,0",
+       "26,0",
+       "27,0",
+       "28,0",
+       "29,0",
+       "30,0",
+       "31,0",
+       "32,0",
+       "33,0",
+       "34,0",
+       "35,0",
+       "36,0",
+       "37,0",
+       "38,0",
+       "39,0",
+       "40,0",
+       "41,0",
+       "42,0",
+       "43,0",
+       "44,0",
+       "45,0",
+       "46,0",
+       "47,0",
+       "48,0",
+       "49,0",
+       "50,0",
+       "51,0",
+       "52,0",
+       "53,0",
+       "54,0",
+       "55,0",
+       "56,0",
+       "57,0",
+       "58,0",
+       "59,0",
+       "60,0",
+       "61,0",
+       "62,0",
+       "63,0",
+       "64,0",
+       "65,0",
+       "66,0",
+       "67,0",
+       "68,0",
+       "69,0",
+       "70,0",
+       "71,0",
+       "72,0",
+       "73,0",
+       "74,0",
+       "75,0",
+       "76,0",
+       "77,0",
+       "78,0",
+       "79,0",
+       "80,0",
+       "81,0",
+       "82,0",
+       "83,0",
+       "84,0",
+       "85,0",
+       "86,0",
+       "87,0",
+       "88,0",
+       "89,0",
+       "90,0",
+       "91,0",
+       "92,0",
+       "93,0",
+       "94,0",
+       "95,0",
+       "96,0",
+       "97,0",
+       "98,0",
+       "99,0",
+       "100,0",
+       "101,0",
+       "102,0",
+       "103,0",
+       "104,0",
+       "105,0",
+       "106,0",
+       "107,0",
+       "108,0",
+       "109,0",
+       "110,0",
+       "111,0",
+       "112,0",
+       "113,0",
+       "114,0",
+       "115,0",
+       "116,0",
+       "117,0",
+       "118,0",
+       "119,0",
+       "120,0",
+       "121,0",
+       "122,0",
+       "123,0",
+       "124,0",
+       "125,0",
+       "126,0",
+       "127,0",
+       "128,0",
+       "129,0",
+       "130,0",
+       "131,0",
+       "132,0",
+       "133,0",
+       "134,0",
+       "135,0",
+       "136,0",
+       "137,0",
+       "138,0",
+       "139,0",
+       "140,0",
+       "141,0",
+       "142,0",
+       "143,0",
+       "144,0",
+       "145,0",
+       "146,0",
+       "147,0",
+       "148,0",
+       "149,0"
+      ]
+     }
+    },
+    80
+   ],
+   "want": null
+  },
+  {
+   "name": "grid-nav/next-3",
+   "sections": [
+    "grid-nav"
+   ],
+   "fn": "nextCell",
+   "args": [
+    3,
+    3,
+    {
+     "row": 2,
+     "col": 1
+    },
+    "up",
+    {
+     "$fn": "not",
+     "of": {
+      "$fn": "has",
+      "keys": [
+       "1,1"
+      ]
+     }
+    }
+   ],
+   "want": {
+    "row": 0,
+    "col": 1
+   }
+  },
+  {
+   "name": "grid-nav/focus-0",
+   "sections": [
+    "grid-nav"
+   ],
+   "fn": "moveFocus",
+   "args": [
+    [
+     "s:A",
+     "s:B",
+     "s:C"
+    ],
+    [
+     0,
+     2,
+     3
+    ],
+    {
+     "id": "s:B",
+     "col": 0
+    },
+    "down"
+   ],
+   "want": {
+    "id": "s:C",
+    "col": 0
+   }
+  },
+  {
+   "name": "grid-nav/focus-1",
+   "sections": [
+    "grid-nav"
+   ],
+   "fn": "moveFocus",
+   "args": [
+    [
+     "s:A",
+     "s:B",
+     "s:C"
+    ],
+    [
+     0,
+     2,
+     3
+    ],
+    {
+     "id": "s:B",
+     "col": 0
+    },
+    "up"
+   ],
+   "want": {
+    "id": "s:A",
+    "col": 0
+   }
+  },
+  {
+   "name": "grid-nav/focus-2",
+   "sections": [
+    "grid-nav"
+   ],
+   "fn": "moveFocus",
+   "args": [
+    [
+     "s:A",
+     "s:B",
+     "s:C"
+    ],
+    [
+     0,
+     2,
+     3
+    ],
+    {
+     "id": "s:A",
+     "col": 0
+    },
+    "down"
+   ],
+   "want": {
+    "id": "s:B",
+    "col": 0
+   }
+  },
+  {
+   "name": "grid-nav/focus-3",
+   "sections": [
+    "grid-nav"
+   ],
+   "fn": "moveFocus",
+   "args": [
+    [
+     "s:A",
+     "s:B",
+     "s:C"
+    ],
+    [
+     0,
+     2,
+     3
+    ],
+    {
+     "id": "s:C",
+     "col": 3
+    },
+    "down"
+   ],
+   "want": null
+  },
+  {
+   "name": "grid-nav/focus-4",
+   "sections": [
+    "grid-nav"
+   ],
+   "fn": "moveFocus",
+   "args": [
+    [
+     "s:A",
+     "s:B",
+     "s:C"
+    ],
+    [
+     0,
+     2,
+     3
+    ],
+    {
+     "id": "s:B",
+     "col": 2
+    },
+    "right"
+   ],
+   "want": {
+    "id": "s:B",
+    "col": 3
+   }
+  },
+  {
+   "name": "grid-nav/focus-5",
+   "sections": [
+    "grid-nav"
+   ],
+   "fn": "moveFocus",
+   "args": [
+    [
+     "s:A",
+     "s:B",
+     "s:C"
+    ],
+    [
+     0,
+     2,
+     3
+    ],
+    {
+     "id": "s:Z",
+     "col": 0
+    },
+    "down"
+   ],
+   "want": null
+  },
+  {
+   "name": "grid-paste/parse-block",
+   "sections": [
+    "grid-paste"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "a\tb\tc\r\nd\te\n\n"
+   ],
+   "want": [
+    [
+     "a",
+     "b",
+     "c"
+    ],
+    [
+     "d",
+     "e"
+    ],
+    [
+     ""
+    ]
+   ]
+  },
+  {
+   "name": "grid-paste/parse-single-is-null",
+   "sections": [
+    "grid-paste"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "한 칸\n"
+   ],
+   "want": null
+  },
+  {
+   "name": "grid-paste/parse-cr-dropped",
+   "sections": [
+    "grid-paste"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "a\rb"
+   ],
+   "want": null
+  },
+  {
+   "name": "grid-paste/parse-quoted",
+   "sections": [
+    "grid-paste"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "\"줄\n바꿈\"\t\"x\"\"y\"\n"
+   ],
+   "want": [
+    [
+     "줄\n바꿈",
+     "x\"y"
+    ]
+   ]
+  },
+  {
+   "name": "grid-paste/parse-not-quoted",
+   "sections": [
+    "grid-paste"
+   ],
+   "fn": "parseClipboard",
+   "args": [
+    "\"open\t5"
+   ],
+   "want": [
+    [
+     "\"open",
+     "5"
+    ]
+   ]
+  },
+  {
+   "name": "grid-paste/plan-first",
+   "sections": [
+    "grid-paste"
+   ],
+   "fn": "planPaste",
+   "args": [
+    [
+     [
+      "a",
+      "b",
+      "c"
+     ],
+     [
+      "d",
+      "e"
+     ],
+     [
+      ""
+     ]
+    ],
+    1,
+    0,
+    [
+     "r0",
+     "r1",
+     "r2"
+    ],
+    [
+     "A",
+     "B"
+    ],
+    {
+     "$fn": "not",
+     "of": {
+      "$fn": "has",
+      "keys": [
+       "r1,B"
+      ]
+     }
+    },
+    5000
+   ],
+   "want": {
+    "ids": [
+     "r1",
+     "r2"
+    ],
+    "cols": [
+     "A",
+     "B"
+    ],
+    "rows": [
+     [
+      "a",
+      null
+     ],
+     [
+      "d",
+      "e"
+     ]
+    ],
+    "cut": 1,
+    "skipped": 2,
+    "count": 3,
+    "tooMany": false
+   }
+  },
+  {
+   "name": "grid-paste/plan-too-many",
+   "sections": [
+    "grid-paste"
+   ],
+   "fn": "planPaste",
+   "args": [
+    [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "3",
+      "4"
+     ]
+    ],
+    0,
+    0,
+    [
+     "r0",
+     "r1"
+    ],
+    [
+     "A",
+     "B"
+    ],
+    {
+     "$fn": "const",
+     "value": true
+    },
+    3
+   ],
+   "want": {
+    "ids": [
+     "r0",
+     "r1"
+    ],
+    "cols": [
+     "A",
+     "B"
+    ],
+    "rows": [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "3",
+      "4"
+     ]
+    ],
+    "cut": 0,
+    "skipped": 0,
+    "count": 4,
+    "tooMany": true
+   }
+  },
+  {
+   "name": "grid-paste/plan-from-name",
+   "sections": [
+    "grid-paste"
+   ],
+   "fn": "planPaste",
+   "args": [
+    [
+     [
+      "X",
+      "담당Z"
+     ],
+     [
+      "Y",
+      "담당Z"
+     ]
+    ],
+    0,
+    0,
+    [
+     "r0",
+     "r1"
+    ],
+    [
+     "설비명",
+     "담당자"
+    ],
+    {
+     "$fn": "not",
+     "of": {
+      "$fn": "has",
+      "keys": [
+       "r0,설비명",
+       "r1,설비명"
+      ]
+     }
+    },
+    5000
+   ],
+   "want": {
+    "ids": [
+     "r0",
+     "r1"
+    ],
+    "cols": [
+     "설비명",
+     "담당자"
+    ],
+    "rows": [
+     [
+      null,
+      "담당Z"
+     ],
+     [
+      null,
+      "담당Z"
+     ]
+    ],
+    "cut": 0,
+    "skipped": 2,
+    "count": 2,
+    "tooMany": false
+   }
+  },
+  {
+   "name": "grid-paste/rows-by-name",
+   "sections": [
+    "grid-paste"
+   ],
+   "fn": "pasteRowsByName",
+   "args": [
+    [
+     [
+      " EQ-2 ",
+      "a"
+     ],
+     [
+      "EQ-1",
+      "b"
+     ]
+    ],
+    [
+     [
+      "s:1",
+      "EQ-1"
+     ],
+     [
+      "s:2",
+      "EQ-2"
+     ]
+    ]
+   ],
+   "want": {
+    "ids": [
+     "s:2",
+     "s:1"
+    ],
+    "missing": [],
+    "twice": []
+   }
+  },
+  {
+   "name": "grid-paste/rows-by-name-missing",
+   "sections": [
+    "grid-paste"
+   ],
+   "fn": "pasteRowsByName",
+   "args": [
+    [
+     [
+      "EQ-9",
+      "a"
+     ],
+     [
+      "",
+      "b"
+     ],
+     [
+      "EQ-1",
+      "c"
+     ],
+     [
+      "EQ-1",
+      "d"
+     ]
+    ],
+    [
+     [
+      "s:1",
+      "EQ-1"
+     ],
+     [
+      "s:2",
+      "EQ-2"
+     ],
+     [
+      "s:3",
+      "EQ-2"
+     ]
+    ]
+   ],
+   "want": {
+    "ids": [
+     "s:1"
+    ],
+    "missing": [
+     "EQ-9",
+     ""
+    ],
+    "twice": [
+     "EQ-1"
+    ]
+   }
+  },
+  {
+   "name": "grid-paste/rows-by-name-dupe-visible",
+   "sections": [
+    "grid-paste"
+   ],
+   "fn": "pasteRowsByName",
+   "args": [
+    [
+     [
+      "EQ-2",
+      "a"
+     ]
+    ],
+    [
+     [
+      "s:2",
+      "EQ-2"
+     ],
+     [
+      "s:3",
+      "EQ-2"
+     ]
+    ]
+   ],
+   "want": {
+    "ids": [],
+    "missing": [
+     "EQ-2"
+    ],
+    "twice": []
+   }
+  },
+  {
+   "name": "grid-paste/refusal-missing",
+   "sections": [
+    "grid-paste"
+   ],
+   "fn": "namePasteRefusal",
+   "args": [
+    {
+     "ids": [],
+     "missing": [
+      "A",
+      "",
+      "C",
+      "D",
+      "E"
+     ],
+     "twice": []
+    }
+   ],
+   "want": "붙인 설비명 5개를 표에서 찾지 못해 붙이지 않았습니다 — A, 빈 설비명, C 외 2개 · 찾기 칸으로 불러온 뒤 다시 붙입니다"
+  },
+  {
+   "name": "grid-paste/refusal-twice",
+   "sections": [
+    "grid-paste"
+   ],
+   "fn": "namePasteRefusal",
+   "args": [
+    {
+     "ids": [],
+     "missing": [],
+     "twice": [
+      "A"
+     ]
+    }
+   ],
+   "want": "붙인 글에 같은 설비명이 두 번 있어 붙이지 않았습니다 — A"
+  },
+  {
+   "name": "grid-paste/refusal-none",
+   "sections": [
+    "grid-paste"
+   ],
+   "fn": "namePasteRefusal",
+   "args": [
+    {
+     "ids": [
+      "s:1"
+     ],
+     "missing": [],
+     "twice": []
+    }
+   ],
+   "want": ""
+  },
+  {
+   "name": "grid-match/one-word",
+   "sections": [
+    "grid-match"
+   ],
+   "fn": "matchNames",
+   "args": [
+    "wba",
+    [
+     "WBA-01",
+     "WBA-02",
+     "wba-10",
+     "DAA-05",
+     "MLD-01"
+    ]
+   ],
+   "want": {
+    "found": [
+     0,
+     1,
+     2
+    ],
+    "missing": [],
+    "list": false
+   }
+  },
+  {
+   "name": "grid-match/list",
+   "sections": [
+    "grid-match"
+   ],
+   "fn": "matchNames",
+   "args": [
+    "WBA-0, DAA-05; ABC-99",
+    [
+     "WBA-01",
+     "WBA-02",
+     "wba-10",
+     "DAA-05",
+     "MLD-01"
+    ]
+   ],
+   "want": {
+    "found": [
+     0,
+     1,
+     3
+    ],
+    "missing": [
+     "ABC-99"
+    ],
+    "list": true
+   }
+  },
+  {
+   "name": "grid-match/none",
+   "sections": [
+    "grid-match"
+   ],
+   "fn": "matchNames",
+   "args": [
+    "zzz",
+    [
+     "WBA-01",
+     "WBA-02",
+     "wba-10",
+     "DAA-05",
+     "MLD-01"
+    ]
+   ],
+   "want": {
+    "found": [],
+    "missing": [
+     "zzz"
+    ],
+    "list": false
+   }
+  },
+  {
+   "name": "grid-match/newline-list",
+   "sections": [
+    "grid-match"
+   ],
+   "fn": "matchNames",
+   "args": [
+    "WBA-01\nMLD",
+    [
+     "WBA-01",
+     "WBA-02",
+     "wba-10",
+     "DAA-05",
+     "MLD-01"
+    ]
+   ],
+   "want": {
+    "found": [
+     0,
+     4
+    ],
+    "missing": [],
+    "list": true
+   }
+  },
+  {
+   "name": "grid-match/empty",
+   "sections": [
+    "grid-match"
+   ],
+   "fn": "matchNames",
+   "args": [
+    "  ",
+    [
+     "WBA-01",
+     "WBA-02",
+     "wba-10",
+     "DAA-05",
+     "MLD-01"
+    ]
+   ],
+   "want": {
+    "found": [],
+    "missing": [],
+    "list": false
+   }
+  },
+  {
+   "name": "grid-match/split",
+   "sections": [
+    "grid-match"
+   ],
+   "fn": "splitNames",
+   "args": [
+    " a, b;c\td "
+   ],
+   "want": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "name": "grid-match/is-list-comma",
+   "sections": [
+    "grid-match"
+   ],
+   "fn": "isNameList",
+   "args": [
+    "a,"
+   ],
+   "want": true
+  },
+  {
+   "name": "grid-match/is-list-one",
+   "sections": [
+    "grid-match"
+   ],
+   "fn": "isNameList",
+   "args": [
+    "a"
+   ],
+   "want": false
+  },
+  {
+   "name": "grid-plan/days-0",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "parseDays",
+   "args": [
+    "7"
+   ],
+   "want": 7
+  },
+  {
+   "name": "grid-plan/days-1",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "parseDays",
+   "args": [
+    "−3"
+   ],
+   "want": -3
+  },
+  {
+   "name": "grid-plan/days-2",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "parseDays",
+   "args": [
+    "+2"
+   ],
+   "want": 2
+  },
+  {
+   "name": "grid-plan/days-3",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "parseDays",
+   "args": [
+    "0"
+   ],
+   "want": null
+  },
+  {
+   "name": "grid-plan/days-4",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "parseDays",
+   "args": [
+    "x"
+   ],
+   "want": null
+  },
+  {
+   "name": "grid-plan/days-5",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "parseDays",
+   "args": [
+    " -10 "
+   ],
+   "want": -10
+  },
+  {
+   "name": "grid-plan/shift-iso-0",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "shiftIso",
+   "args": [
+    "2026-02-27",
+    3
+   ],
+   "want": "2026-03-02"
+  },
+  {
+   "name": "grid-plan/shift-iso-1",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "shiftIso",
+   "args": [
+    "2026-03-01",
+    -1
+   ],
+   "want": "2026-02-28"
+  },
+  {
+   "name": "grid-plan/shift-iso-2",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "shiftIso",
+   "args": [
+    "bad",
+    1
+   ],
+   "want": null
+  },
+  {
+   "name": "grid-plan/shift-iso-3",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "shiftIso",
+   "args": [
+    "2026-13-40",
+    1
+   ],
+   "want": null
+  },
+  {
+   "name": "grid-plan/set",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "planSet",
+   "args": [
+    [
+     {
+      "id": "a",
+      "values": [
+       "2026-11-01",
+       " x ",
+       "2026-11-03"
+      ]
+     },
+     {
+      "id": "b",
+      "values": [
+       "",
+       "y",
+       "bad"
+      ]
+     },
+     {
+      "id": "c",
+      "values": [
+       "2026-11-01",
+       "x",
+       ""
+      ]
+     }
+    ],
+    1,
+    " x ",
+    {
+     "$fn": "has",
+     "keys": [
+      "c,0",
+      "c,1",
+      "c,2"
+     ]
+    }
+   ],
+   "want": 1
+  },
+  {
+   "name": "grid-plan/shift-count",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "planShift",
+   "args": [
+    [
+     {
+      "id": "a",
+      "values": [
+       "2026-11-01",
+       " x ",
+       "2026-11-03"
+      ]
+     },
+     {
+      "id": "b",
+      "values": [
+       "",
+       "y",
+       "bad"
+      ]
+     },
+     {
+      "id": "c",
+      "values": [
+       "2026-11-01",
+       "x",
+       ""
+      ]
+     }
+    ],
+    [
+     0,
+     2
+    ],
+    -3,
+    {
+     "$fn": "has",
+     "keys": [
+      "c,0",
+      "c,1",
+      "c,2"
+     ]
+    }
+   ],
+   "want": 2
+  },
+  {
+   "name": "grid-plan/shift-none",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "planShift",
+   "args": [
+    [
+     {
+      "id": "a",
+      "values": [
+       "2026-11-01",
+       " x ",
+       "2026-11-03"
+      ]
+     },
+     {
+      "id": "b",
+      "values": [
+       "",
+       "y",
+       "bad"
+      ]
+     },
+     {
+      "id": "c",
+      "values": [
+       "2026-11-01",
+       "x",
+       ""
+      ]
+     }
+    ],
+    [
+     0,
+     2
+    ],
+    null,
+    {
+     "$fn": "has",
+     "keys": [
+      "c,0",
+      "c,1",
+      "c,2"
+     ]
+    }
+   ],
+   "want": 0
+  },
+  {
+   "name": "grid-plan/locked-shift-cell",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "lockedShiftCell",
+   "args": [
+    [
+     {
+      "id": "c",
+      "values": [
+       "2026-11-01",
+       "x",
+       ""
+      ]
+     }
+    ],
+    [
+     0,
+     2
+    ],
+    {
+     "$fn": "has",
+     "keys": [
+      "c,0",
+      "c,1",
+      "c,2"
+     ]
+    }
+   ],
+   "want": [
+    {
+     "id": "c",
+     "values": [
+      "2026-11-01",
+      "x",
+      ""
+     ]
+    },
+    0
+   ]
+  },
+  {
+   "name": "grid-plan/locked-shift-cell-free",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "lockedShiftCell",
+   "args": [
+    [
+     {
+      "id": "a",
+      "values": [
+       "2026-11-01",
+       " x ",
+       "2026-11-03"
+      ]
+     },
+     {
+      "id": "b",
+      "values": [
+       "",
+       "y",
+       "bad"
+      ]
+     },
+     {
+      "id": "c",
+      "values": [
+       "2026-11-01",
+       "x",
+       ""
+      ]
+     }
+    ],
+    [
+     0,
+     2
+    ],
+    {
+     "$fn": "has",
+     "keys": [
+      "c,0",
+      "c,1",
+      "c,2"
+     ]
+    }
+   ],
+   "want": null
+  },
+  {
+   "name": "grid-plan/searchLockText- ",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "searchLockText",
+   "args": [
+    " "
+   ],
+   "want": "설비명을 치면 누를 수 있습니다"
+  },
+  {
+   "name": "grid-plan/searchLockText-a",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "searchLockText",
+   "args": [
+    "a"
+   ],
+   "want": ""
+  },
+  {
+   "name": "grid-plan/conditionLockText-True-0",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "conditionLockText",
+   "args": [
+    true,
+    0
+   ],
+   "want": "조건에 맞는 호기가 없습니다"
+  },
+  {
+   "name": "grid-plan/conditionLockText-False-0",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "conditionLockText",
+   "args": [
+    false,
+    0
+   ],
+   "want": "조건을 고르면 누를 수 있습니다"
+  },
+  {
+   "name": "grid-plan/conditionLockText-True-3",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "conditionLockText",
+   "args": [
+    true,
+    3
+   ],
+   "want": ""
+  },
+  {
+   "name": "grid-plan/loadAllLockText-5-5",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "loadAllLockText",
+   "args": [
+    5,
+    5
+   ],
+   "want": "전체를 불러왔습니다"
+  },
+  {
+   "name": "grid-plan/loadAllLockText-4-5",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "loadAllLockText",
+   "args": [
+    4,
+    5
+   ],
+   "want": ""
+  },
+  {
+   "name": "grid-plan/loadAllLockText-0-0",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "loadAllLockText",
+   "args": [
+    0,
+    0
+   ],
+   "want": ""
+  },
+  {
+   "name": "grid-plan/applyLockText-2-False-잠김",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "applyLockText",
+   "args": [
+    2,
+    false,
+    "잠김"
+   ],
+   "want": ""
+  },
+  {
+   "name": "grid-plan/applyLockText-0-False-잠김",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "applyLockText",
+   "args": [
+    0,
+    false,
+    "잠김"
+   ],
+   "want": "잠김"
+  },
+  {
+   "name": "grid-plan/applyLockText-0-True-",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "applyLockText",
+   "args": [
+    0,
+    true,
+    ""
+   ],
+   "want": "바뀔 칸이 없습니다"
+  },
+  {
+   "name": "grid-plan/applyLockText-0-False-",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "applyLockText",
+   "args": [
+    0,
+    false,
+    ""
+   ],
+   "want": "넣을 값을 고르면 누를 수 있습니다"
+  },
+  {
+   "name": "grid-plan/shiftLockText-1-3-",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "shiftLockText",
+   "args": [
+    1,
+    3,
+    ""
+   ],
+   "want": ""
+  },
+  {
+   "name": "grid-plan/shiftLockText-0-None-",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "shiftLockText",
+   "args": [
+    0,
+    null,
+    ""
+   ],
+   "want": "밀 날 수를 적으면 누를 수 있습니다"
+  },
+  {
+   "name": "grid-plan/shiftLockText-0-3-",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "shiftLockText",
+   "args": [
+    0,
+    3,
+    ""
+   ],
+   "want": "밀 일정이 있는 칸이 없습니다"
+  },
+  {
+   "name": "grid-plan/shiftLockText-0-3-잠김",
+   "sections": [
+    "grid-plan"
+   ],
+   "fn": "shiftLockText",
+   "args": [
+    0,
+    3,
+    "잠김"
+   ],
+   "want": "잠김"
+  },
+  {
+   "name": "grid-sort/order-0",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "sortOrder",
+   "args": [
+    [
+     "10",
+     "",
+     "9",
+     "100"
+    ],
+    "asc",
+    "number"
+   ],
+   "want": [
+    2,
+    0,
+    3,
+    1
+   ]
+  },
+  {
+   "name": "grid-sort/order-1",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "sortOrder",
+   "args": [
+    [
+     "10",
+     "",
+     "9",
+     "100"
+    ],
+    "desc",
+    "number"
+   ],
+   "want": [
+    3,
+    0,
+    2,
+    1
+   ]
+  },
+  {
+   "name": "grid-sort/order-2",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "sortOrder",
+   "args": [
+    [
+     "나",
+     "",
+     "가",
+     "다"
+    ],
+    "asc",
+    "text"
+   ],
+   "want": [
+    2,
+    0,
+    3,
+    1
+   ]
+  },
+  {
+   "name": "grid-sort/order-3",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "sortOrder",
+   "args": [
+    [
+     "b",
+     "a"
+    ],
+    null,
+    "text"
+   ],
+   "want": [
+    0,
+    1
+   ]
+  },
+  {
+   "name": "grid-sort/default",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "sortOrder",
+   "args": [
+    [
+     "호기 10",
+     "B-2",
+     "호기 2",
+     "A-1",
+     "B-10",
+     ""
+    ],
+    null,
+    "name",
+    [
+     "호기 10",
+     "B-2",
+     "호기 2",
+     "A-1",
+     "B-10",
+     ""
+    ]
+   ],
+   "want": [
+    3,
+    1,
+    4,
+    2,
+    0,
+    5
+   ]
+  },
+  {
+   "name": "grid-sort/date-asc",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "sortOrder",
+   "args": [
+    [
+     "2026-12-01",
+     "2026-11-01",
+     "2026-12-01",
+     "",
+     "2026-11-01",
+     ""
+    ],
+    "asc",
+    "date",
+    [
+     "호기 10",
+     "B-2",
+     "호기 2",
+     "A-1",
+     "B-10",
+     ""
+    ]
+   ],
+   "want": [
+    1,
+    4,
+    2,
+    0,
+    3,
+    5
+   ]
+  },
+  {
+   "name": "grid-sort/date-desc",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "sortOrder",
+   "args": [
+    [
+     "2026-12-01",
+     "2026-11-01",
+     "2026-12-01",
+     "",
+     "2026-11-01",
+     ""
+    ],
+    "desc",
+    "date",
+    [
+     "호기 10",
+     "B-2",
+     "호기 2",
+     "A-1",
+     "B-10",
+     ""
+    ]
+   ],
+   "want": [
+    2,
+    0,
+    1,
+    4,
+    3,
+    5
+   ]
+  },
+  {
+   "name": "grid-sort/name-desc",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "sortOrder",
+   "args": [
+    [
+     "호기 10",
+     "B-2",
+     "호기 2",
+     "A-1",
+     "B-10",
+     ""
+    ],
+    "desc",
+    "name",
+    [
+     "호기 10",
+     "B-2",
+     "호기 2",
+     "A-1",
+     "B-10",
+     ""
+    ]
+   ],
+   "want": [
+    0,
+    2,
+    4,
+    1,
+    3,
+    5
+   ]
+  },
+  {
+   "name": "grid-sort/blank-ties",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "sortOrder",
+   "args": [
+    [
+     "",
+     "x",
+     ""
+    ],
+    "desc",
+    "text",
+    [
+     "B",
+     "A",
+     "A2"
+    ]
+   ],
+   "want": [
+    1,
+    2,
+    0
+   ]
+  },
+  {
+   "name": "grid-sort/number-ties",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "sortOrder",
+   "args": [
+    [
+     "2",
+     "10",
+     "2",
+     "2"
+    ],
+    "asc",
+    "number",
+    [
+     "Q",
+     "P",
+     "P",
+     "P"
+    ]
+   ],
+   "want": [
+    2,
+    3,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "grid-sort/parity-natural",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "sortOrder",
+   "args": [
+    [
+     "EQ10",
+     "EQ2",
+     "eq3",
+     "EQ02",
+     "EQ2",
+     "호기 10",
+     "호기 2",
+     "가나-1",
+     "나-2",
+     "다-1",
+     "A-1",
+     "a-1",
+     "_X",
+     "-X",
+     "Zeta",
+     "가",
+     "12B",
+     "12A",
+     "12",
+     "12a",
+     "007",
+     "7",
+     "EQ-12D",
+     "EQ-12C",
+     "x😀",
+     "x＀",
+     "DEMO 1",
+     "DEMO-1",
+     "demo1",
+     "Demo1"
+    ],
+    null,
+    "name",
+    [
+     "EQ10",
+     "EQ2",
+     "eq3",
+     "EQ02",
+     "EQ2",
+     "호기 10",
+     "호기 2",
+     "가나-1",
+     "나-2",
+     "다-1",
+     "A-1",
+     "a-1",
+     "_X",
+     "-X",
+     "Zeta",
+     "가",
+     "12B",
+     "12A",
+     "12",
+     "12a",
+     "007",
+     "7",
+     "EQ-12D",
+     "EQ-12C",
+     "x😀",
+     "x＀",
+     "DEMO 1",
+     "DEMO-1",
+     "demo1",
+     "Demo1"
+    ]
+   ],
+   "want": [
+    20,
+    21,
+    18,
+    17,
+    19,
+    16,
+    13,
+    12,
+    10,
+    11,
+    29,
+    28,
+    26,
+    27,
+    3,
+    1,
+    4,
+    2,
+    0,
+    23,
+    22,
+    25,
+    24,
+    14,
+    15,
+    7,
+    8,
+    9,
+    6,
+    5
+   ]
+  },
+  {
+   "name": "grid-sort/next-0",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "nextSort",
+   "args": [
+    null,
+    3,
+    0
+   ],
+   "want": {
+    "col": 3,
+    "dir": "asc"
+   }
+  },
+  {
+   "name": "grid-sort/next-1",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "nextSort",
+   "args": [
+    {
+     "col": 3,
+     "dir": "asc"
+    },
+    3,
+    0
+   ],
+   "want": {
+    "col": 3,
+    "dir": "desc"
+   }
+  },
+  {
+   "name": "grid-sort/next-2",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "nextSort",
+   "args": [
+    {
+     "col": 3,
+     "dir": "desc"
+    },
+    3,
+    0
+   ],
+   "want": null
+  },
+  {
+   "name": "grid-sort/next-3",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "nextSort",
+   "args": [
+    null,
+    0,
+    0
+   ],
+   "want": {
+    "col": 0,
+    "dir": "desc"
+   }
+  },
+  {
+   "name": "grid-sort/next-4",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "nextSort",
+   "args": [
+    {
+     "col": 0,
+     "dir": "desc"
+    },
+    0,
+    0
+   ],
+   "want": null
+  },
+  {
+   "name": "grid-sort/next-5",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "nextSort",
+   "args": [
+    {
+     "col": 3,
+     "dir": "desc"
+    },
+    0,
+    0
+   ],
+   "want": null
+  },
+  {
+   "name": "grid-sort/next-6",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "nextSort",
+   "args": [
+    null,
+    2,
+    -1
+   ],
+   "want": {
+    "col": 2,
+    "dir": "asc"
+   }
+  },
+  {
+   "name": "grid-sort/capa-0",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "capaNumber",
+   "args": [
+    "322K"
+   ],
+   "want": 322000
+  },
+  {
+   "name": "grid-sort/capa-1",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "capaNumber",
+   "args": [
+    "1,005"
+   ],
+   "want": 1005
+  },
+  {
+   "name": "grid-sort/capa-2",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "capaNumber",
+   "args": [
+    "1.005K"
+   ],
+   "want": 1005
+  },
+  {
+   "name": "grid-sort/capa-3",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "capaNumber",
+   "args": [
+    " 2m "
+   ],
+   "want": 2000000
+  },
+  {
+   "name": "grid-sort/capa-4",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "capaNumber",
+   "args": [
+    "12 K"
+   ],
+   "want": 12000
+  },
+  {
+   "name": "grid-sort/capa-5",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "capaNumber",
+   "args": [
+    "abc"
+   ],
+   "want": null
+  },
+  {
+   "name": "grid-sort/capa-6",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "capaNumber",
+   "args": [
+    ""
+   ],
+   "want": null
+  },
+  {
+   "name": "grid-sort/capa-7",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "capaNumber",
+   "args": [
+    "1.5"
+   ],
+   "want": 1.5
+  },
+  {
+   "name": "grid-sort/capa-8",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "capaNumber",
+   "args": [
+    "﻿3"
+   ],
+   "want": null
+  },
+  {
+   "name": "grid-sort/capa-order",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "sortOrder",
+   "args": [
+    [
+     "322K",
+     "abc",
+     "",
+     "1,000",
+     "322,000",
+     "2M"
+    ],
+    "asc",
+    "capa",
+    [
+     "E",
+     "D",
+     "C",
+     "B",
+     "A",
+     "F"
+    ]
+   ],
+   "want": [
+    3,
+    4,
+    0,
+    5,
+    1,
+    2
+   ]
+  },
+  {
+   "name": "grid-sort/compare-0",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "compareCells",
+   "args": [
+    "a",
+    "b",
+    "text"
+   ],
+   "want": -1
+  },
+  {
+   "name": "grid-sort/compare-1",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "compareCells",
+   "args": [
+    "Model-2",
+    "Model-10",
+    "text"
+   ],
+   "want": -1
+  },
+  {
+   "name": "grid-sort/compare-2",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "compareCells",
+   "args": [
+    "2",
+    "10",
+    "number"
+   ],
+   "want": -8
+  },
+  {
+   "name": "grid-sort/compare-3",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "compareCells",
+   "args": [
+    "",
+    "x",
+    "text"
+   ],
+   "want": 1
+  },
+  {
+   "name": "grid-sort/compare-4",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "compareCells",
+   "args": [
+    "2026-01-01",
+    "2025-12-31",
+    "date"
+   ],
+   "want": 1
+  },
+  {
+   "name": "grid-choice/c1",
+   "sections": [
+    "grid-choice"
+   ],
+   "fn": "choiceOptions",
+   "args": [
+    [
+     {
+      "name": "동"
+     },
+     {
+      "name": "층"
+     }
+    ],
+    {
+     "name": "층",
+     "options": [
+      "1F",
+      "2F",
+      "3F"
+     ],
+     "blank": true,
+     "optionsBy": {
+      "동": {
+       "C1": [
+        "1F",
+        "2F"
+       ],
+       "C2": [
+        "1F",
+        "2F",
+        "3F"
+       ],
+       "C5": []
+      }
+     }
+    },
+    {
+     "$fn": "at",
+     "list": [
+      "C1",
+      ""
+     ],
+     "nan": false
+    },
+    ""
+   ],
+   "want": [
+    "1F",
+    "2F",
+    ""
+   ]
+  },
+  {
+   "name": "grid-choice/c2",
+   "sections": [
+    "grid-choice"
+   ],
+   "fn": "choiceOptions",
+   "args": [
+    [
+     {
+      "name": "동"
+     },
+     {
+      "name": "층"
+     }
+    ],
+    {
+     "name": "층",
+     "options": [
+      "1F",
+      "2F",
+      "3F"
+     ],
+     "blank": true,
+     "optionsBy": {
+      "동": {
+       "C1": [
+        "1F",
+        "2F"
+       ],
+       "C2": [
+        "1F",
+        "2F",
+        "3F"
+       ],
+       "C5": []
+      }
+     }
+    },
+    {
+     "$fn": "at",
+     "list": [
+      " C2 ",
+      ""
+     ],
+     "nan": false
+    },
+    ""
+   ],
+   "want": [
+    "1F",
+    "2F",
+    "3F",
+    ""
+   ]
+  },
+  {
+   "name": "grid-choice/keep",
+   "sections": [
+    "grid-choice"
+   ],
+   "fn": "choiceOptions",
+   "args": [
+    [
+     {
+      "name": "동"
+     },
+     {
+      "name": "층"
+     }
+    ],
+    {
+     "name": "층",
+     "options": [
+      "1F",
+      "2F",
+      "3F"
+     ],
+     "blank": true,
+     "optionsBy": {
+      "동": {
+       "C1": [
+        "1F",
+        "2F"
+       ],
+       "C2": [
+        "1F",
+        "2F",
+        "3F"
+       ],
+       "C5": []
+      }
+     }
+    },
+    {
+     "$fn": "at",
+     "list": [
+      "C1",
+      ""
+     ],
+     "nan": false
+    },
+    "3F"
+   ],
+   "want": [
+    "1F",
+    "2F",
+    "3F",
+    ""
+   ]
+  },
+  {
+   "name": "grid-choice/none",
+   "sections": [
+    "grid-choice"
+   ],
+   "fn": "choiceOptions",
+   "args": [
+    [
+     {
+      "name": "동"
+     },
+     {
+      "name": "층"
+     }
+    ],
+    {
+     "name": "층",
+     "options": [
+      "1F",
+      "2F",
+      "3F"
+     ],
+     "blank": true,
+     "optionsBy": {
+      "동": {
+       "C1": [
+        "1F",
+        "2F"
+       ],
+       "C2": [
+        "1F",
+        "2F",
+        "3F"
+       ],
+       "C5": []
+      }
+     }
+    },
+    {
+     "$fn": "at",
+     "list": [
+      "C5",
+      ""
+     ],
+     "nan": false
+    },
+    ""
+   ],
+   "want": [
+    ""
+   ]
+  },
+  {
+   "name": "grid-choice/blank",
+   "sections": [
+    "grid-choice"
+   ],
+   "fn": "choiceOptions",
+   "args": [
+    [
+     {
+      "name": "동"
+     },
+     {
+      "name": "층"
+     }
+    ],
+    {
+     "name": "층",
+     "options": [
+      "1F",
+      "2F",
+      "3F"
+     ],
+     "blank": true,
+     "optionsBy": {
+      "동": {
+       "C1": [
+        "1F",
+        "2F"
+       ],
+       "C2": [
+        "1F",
+        "2F",
+        "3F"
+       ],
+       "C5": []
+      }
+     }
+    },
+    {
+     "$fn": "at",
+     "list": [
+      "",
+      ""
+     ],
+     "nan": false
+    },
+    ""
+   ],
+   "want": [
+    "1F",
+    "2F",
+    "3F",
+    ""
+   ]
+  },
+  {
+   "name": "grid-choice/unknown",
+   "sections": [
+    "grid-choice"
+   ],
+   "fn": "choiceOptions",
+   "args": [
+    [
+     {
+      "name": "동"
+     },
+     {
+      "name": "층"
+     }
+    ],
+    {
+     "name": "층",
+     "options": [
+      "1F",
+      "2F",
+      "3F"
+     ],
+     "blank": true,
+     "optionsBy": {
+      "동": {
+       "C1": [
+        "1F",
+        "2F"
+       ],
+       "C2": [
+        "1F",
+        "2F",
+        "3F"
+       ],
+       "C5": []
+      }
+     }
+    },
+    {
+     "$fn": "at",
+     "list": [
+      "C9",
+      ""
+     ],
+     "nan": false
+    },
+    ""
+   ],
+   "want": [
+    "1F",
+    "2F",
+    "3F",
+    ""
+   ]
+  },
+  {
+   "name": "grid-choice/plain",
+   "sections": [
+    "grid-choice"
+   ],
+   "fn": "choiceOptions",
+   "args": [
+    [
+     {
+      "name": "동"
+     },
+     {
+      "name": "층"
+     }
+    ],
+    {
+     "name": "동",
+     "options": [
+      "C1",
+      "C2"
+     ],
+     "blank": false
+    },
+    {
+     "$fn": "at",
+     "list": [
+      "C1",
+      ""
+     ],
+     "nan": false
+    },
+    ""
+   ],
+   "want": [
+    "C1",
+    "C2"
+   ]
+  },
+  {
+   "name": "grid-place/popover-0",
+   "sections": [
+    "grid-place"
+   ],
+   "fn": "popoverShift",
+   "args": [
+    169,
+    374,
+    390,
+    8
+   ],
+   "want": -161
+  },
+  {
+   "name": "grid-place/popover-1",
+   "sections": [
+    "grid-place"
+   ],
+   "fn": "popoverShift",
+   "args": [
+    100,
+    300,
+    1500,
+    8
+   ],
+   "want": 0
+  },
+  {
+   "name": "grid-place/popover-2",
+   "sections": [
+    "grid-place"
+   ],
+   "fn": "popoverShift",
+   "args": [
+    1300,
+    400,
+    1500,
+    8
+   ],
+   "want": -208
+  },
+  {
+   "name": "grid-place/popover-3",
+   "sections": [
+    "grid-place"
+   ],
+   "fn": "popoverShift",
+   "args": [
+    5,
+    400,
+    300,
+    8
+   ],
+   "want": 0
+  },
+  {
+   "name": "grid-place/over-0",
+   "sections": [
+    "grid-place"
+   ],
+   "fn": "overPx",
+   "args": [
+    911,
+    781
+   ],
+   "want": 130
+  },
+  {
+   "name": "grid-place/over-1",
+   "sections": [
+    "grid-place"
+   ],
+   "fn": "overPx",
+   "args": [
+    700,
+    781
+   ],
+   "want": 0
+  },
+  {
+   "name": "grid-place/over-2",
+   "sections": [
+    "grid-place"
+   ],
+   "fn": "overPx",
+   "args": [
+    100.2,
+    100
+   ],
+   "want": 1
+  },
+  {
+   "name": "grid-place/choice-0",
+   "sections": [
+    "grid-place"
+   ],
+   "fn": "choicePlace",
+   "args": [
+    {
+     "left": 400,
+     "top": 300,
+     "bottom": 334
+    },
+    {
+     "width": 90,
+     "height": 270
+    },
+    {
+     "width": 1600,
+     "height": 1000,
+     "top": 120
+    },
+    8
+   ],
+   "want": {
+    "left": 399,
+    "top": 333,
+    "maxHeight": null,
+    "up": false
+   }
+  },
+  {
+   "name": "grid-place/choice-1",
+   "sections": [
+    "grid-place"
+   ],
+   "fn": "choicePlace",
+   "args": [
+    {
+     "left": 400,
+     "top": 850,
+     "bottom": 884
+    },
+    {
+     "width": 90,
+     "height": 270
+    },
+    {
+     "width": 1600,
+     "height": 1000,
+     "top": 120
+    },
+    8
+   ],
+   "want": {
+    "left": 399,
+    "top": 581,
+    "maxHeight": null,
+    "up": true
+   }
+  },
+  {
+   "name": "grid-place/choice-2",
+   "sections": [
+    "grid-place"
+   ],
+   "fn": "choicePlace",
+   "args": [
+    {
+     "left": 400,
+     "top": 300,
+     "bottom": 334
+    },
+    {
+     "width": 90,
+     "height": 900
+    },
+    {
+     "width": 1600,
+     "height": 1000,
+     "top": 120
+    },
+    8
+   ],
+   "want": {
+    "left": 399,
+    "top": 333,
+    "maxHeight": 659,
+    "up": false
+   }
+  },
+  {
+   "name": "grid-place/choice-3",
+   "sections": [
+    "grid-place"
+   ],
+   "fn": "choicePlace",
+   "args": [
+    {
+     "left": 1550,
+     "top": 300,
+     "bottom": 334
+    },
+    {
+     "width": 90,
+     "height": 100
+    },
+    {
+     "width": 1600,
+     "height": 1000,
+     "top": 120
+    },
+    8
+   ],
+   "want": {
+    "left": 1502,
+    "top": 333,
+    "maxHeight": null,
+    "up": false
+   }
+  },
+  {
+   "name": "grid-place/list-scroll-0",
+   "sections": [
+    "grid-place"
+   ],
+   "fn": "listScroll",
+   "args": [
+    0,
+    4,
+    24,
+    171,
+    4
+   ],
+   "want": 0
+  },
+  {
+   "name": "grid-place/list-scroll-1",
+   "sections": [
+    "grid-place"
+   ],
+   "fn": "listScroll",
+   "args": [
+    0,
+    186,
+    24,
+    171,
+    4
+   ],
+   "want": 43
+  },
+  {
+   "name": "grid-place/list-scroll-2",
+   "sections": [
+    "grid-place"
+   ],
+   "fn": "listScroll",
+   "args": [
+    58,
+    108,
+    24,
+    171,
+    4
+   ],
+   "want": 58
+  },
+  {
+   "name": "grid-place/list-scroll-3",
+   "sections": [
+    "grid-place"
+   ],
+   "fn": "listScroll",
+   "args": [
+    58,
+    30,
+    24,
+    171,
+    4
+   ],
+   "want": 26
+  },
+  {
+   "name": "list-move/before-a-None",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "a",
+    null
+   ],
+   "want": [
+    "b",
+    "c",
+    "d",
+    "a"
+   ]
+  },
+  {
+   "name": "list-move/before-a-a",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "a",
+    "a"
+   ],
+   "want": [
+    "b",
+    "c",
+    "d",
+    "a"
+   ]
+  },
+  {
+   "name": "list-move/before-a-b",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "a",
+    "b"
+   ],
+   "want": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/before-a-c",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "a",
+    "c"
+   ],
+   "want": [
+    "b",
+    "a",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/before-a-d",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "a",
+    "d"
+   ],
+   "want": [
+    "b",
+    "c",
+    "a",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/before-a-z",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "a",
+    "z"
+   ],
+   "want": [
+    "b",
+    "c",
+    "d",
+    "a"
+   ]
+  },
+  {
+   "name": "list-move/before-b-None",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "b",
+    null
+   ],
+   "want": [
+    "a",
+    "c",
+    "d",
+    "b"
+   ]
+  },
+  {
+   "name": "list-move/before-b-a",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "b",
+    "a"
+   ],
+   "want": [
+    "b",
+    "a",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/before-b-b",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "b",
+    "b"
+   ],
+   "want": [
+    "a",
+    "c",
+    "d",
+    "b"
+   ]
+  },
+  {
+   "name": "list-move/before-b-c",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "b",
+    "c"
+   ],
+   "want": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/before-b-d",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "b",
+    "d"
+   ],
+   "want": [
+    "a",
+    "c",
+    "b",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/before-b-z",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "b",
+    "z"
+   ],
+   "want": [
+    "a",
+    "c",
+    "d",
+    "b"
+   ]
+  },
+  {
+   "name": "list-move/before-c-None",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "c",
+    null
+   ],
+   "want": [
+    "a",
+    "b",
+    "d",
+    "c"
+   ]
+  },
+  {
+   "name": "list-move/before-c-a",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "c",
+    "a"
+   ],
+   "want": [
+    "c",
+    "a",
+    "b",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/before-c-b",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "c",
+    "b"
+   ],
+   "want": [
+    "a",
+    "c",
+    "b",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/before-c-c",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "c",
+    "c"
+   ],
+   "want": [
+    "a",
+    "b",
+    "d",
+    "c"
+   ]
+  },
+  {
+   "name": "list-move/before-c-d",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "c",
+    "d"
+   ],
+   "want": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/before-c-z",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "c",
+    "z"
+   ],
+   "want": [
+    "a",
+    "b",
+    "d",
+    "c"
+   ]
+  },
+  {
+   "name": "list-move/before-d-None",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "d",
+    null
+   ],
+   "want": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/before-d-a",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "d",
+    "a"
+   ],
+   "want": [
+    "d",
+    "a",
+    "b",
+    "c"
+   ]
+  },
+  {
+   "name": "list-move/before-d-b",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "d",
+    "b"
+   ],
+   "want": [
+    "a",
+    "d",
+    "b",
+    "c"
+   ]
+  },
+  {
+   "name": "list-move/before-d-c",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "d",
+    "c"
+   ],
+   "want": [
+    "a",
+    "b",
+    "d",
+    "c"
+   ]
+  },
+  {
+   "name": "list-move/before-d-d",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "d",
+    "d"
+   ],
+   "want": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/before-d-z",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "d",
+    "z"
+   ],
+   "want": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/before-z-None",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "z",
+    null
+   ],
+   "want": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/before-z-a",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "z",
+    "a"
+   ],
+   "want": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/before-z-b",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "z",
+    "b"
+   ],
+   "want": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/before-z-c",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "z",
+    "c"
+   ],
+   "want": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/before-z-d",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "z",
+    "d"
+   ],
+   "want": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/before-z-z",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "moveBefore",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "z",
+    "z"
+   ],
+   "want": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "name": "list-move/apply",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "applyMoves",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    [
+     {
+      "id": "d",
+      "before": "a"
+     },
+     {
+      "id": "a",
+      "before": null
+     }
+    ]
+   ],
+   "want": [
+    "d",
+    "b",
+    "c",
+    "a"
+   ]
+  },
+  {
+   "name": "list-move/place-0",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "beforeForPlace",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "c",
+    1
+   ],
+   "want": "a"
+  },
+  {
+   "name": "list-move/place-1",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "beforeForPlace",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "c",
+    3
+   ],
+   "want": "d"
+  },
+  {
+   "name": "list-move/place-2",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "beforeForPlace",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "a",
+    2
+   ],
+   "want": "c"
+  },
+  {
+   "name": "list-move/place-3",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "beforeForPlace",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "a",
+    99
+   ],
+   "want": null
+  },
+  {
+   "name": "list-move/place-4",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "beforeForPlace",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "b",
+    0
+   ],
+   "want": "a"
+  },
+  {
+   "name": "list-move/step-0",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "beforeForStep",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "a",
+    -1
+   ],
+   "want": {
+    "$undefined": true
+   }
+  },
+  {
+   "name": "list-move/step-1",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "beforeForStep",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "a",
+    1
+   ],
+   "want": "c"
+  },
+  {
+   "name": "list-move/step-2",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "beforeForStep",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "c",
+    1
+   ],
+   "want": null
+  },
+  {
+   "name": "list-move/step-3",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "beforeForStep",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "d",
+    1
+   ],
+   "want": {
+    "$undefined": true
+   }
+  },
+  {
+   "name": "list-move/step-4",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "beforeForStep",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "b",
+    -1
+   ],
+   "want": "a"
+  },
+  {
+   "name": "list-move/step-5",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "beforeForStep",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "a",
+    null
+   ],
+   "want": {
+    "$undefined": true
+   }
+  },
+  {
+   "name": "list-move/step-6",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "beforeForStep",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "c",
+    null
+   ],
+   "want": "a"
+  },
+  {
+   "name": "list-move/step-7",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "beforeForStep",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "z",
+    1
+   ],
+   "want": {
+    "$undefined": true
+   }
+  },
+  {
+   "name": "list-move/slot-0",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "slotFromY",
+   "args": [
+    0,
+    100,
+    34,
+    4
+   ],
+   "want": 0
+  },
+  {
+   "name": "list-move/slot-1",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "slotFromY",
+   "args": [
+    116,
+    100,
+    34,
+    4
+   ],
+   "want": 0
+  },
+  {
+   "name": "list-move/slot-2",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "slotFromY",
+   "args": [
+    134,
+    100,
+    34,
+    4
+   ],
+   "want": 1
+  },
+  {
+   "name": "list-move/slot-3",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "slotFromY",
+   "args": [
+    999,
+    100,
+    34,
+    4
+   ],
+   "want": 4
+  },
+  {
+   "name": "list-move/slot-before-0",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "beforeForSlot",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "c",
+    0
+   ],
+   "want": "a"
+  },
+  {
+   "name": "list-move/slot-before-1",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "beforeForSlot",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "c",
+    2
+   ],
+   "want": "d"
+  },
+  {
+   "name": "list-move/slot-before-2",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "beforeForSlot",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "c",
+    3
+   ],
+   "want": "d"
+  },
+  {
+   "name": "list-move/slot-before-3",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "beforeForSlot",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "c",
+    4
+   ],
+   "want": null
+  },
+  {
+   "name": "list-move/parse-0",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "parsePlace",
+   "args": [
+    "3"
+   ],
+   "want": 3
+  },
+  {
+   "name": "list-move/parse-1",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "parsePlace",
+   "args": [
+    " 12 "
+   ],
+   "want": 12
+  },
+  {
+   "name": "list-move/parse-2",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "parsePlace",
+   "args": [
+    ""
+   ],
+   "want": null
+  },
+  {
+   "name": "list-move/parse-3",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "parsePlace",
+   "args": [
+    "x"
+   ],
+   "want": null
+  },
+  {
+   "name": "list-move/parse-4",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "parsePlace",
+   "args": [
+    "1.5"
+   ],
+   "want": null
+  },
+  {
+   "name": "list-move/parse-5",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "parsePlace",
+   "args": [
+    "-1"
+   ],
+   "want": null
+  },
+  {
+   "name": "list-move/parse-6",
+   "sections": [
+    "list-move"
+   ],
+   "fn": "parsePlace",
+   "args": [
+    null
+   ],
+   "want": null
+  },
+  {
+   "name": "list-ime/composing-0",
+   "sections": [
+    "list-ime"
+   ],
+   "fn": "composingKey",
+   "args": [
+    {
+     "isComposing": true
+    }
+   ],
+   "want": true
+  },
+  {
+   "name": "list-ime/composing-1",
+   "sections": [
+    "list-ime"
+   ],
+   "fn": "composingKey",
+   "args": [
+    {
+     "keyCode": 229
+    }
+   ],
+   "want": true
+  },
+  {
+   "name": "list-ime/composing-2",
+   "sections": [
+    "list-ime"
+   ],
+   "fn": "composingKey",
+   "args": [
+    {
+     "keyCode": 13
+    }
+   ],
+   "want": false
+  },
+  {
+   "name": "list-ime/remembers-enter-0",
+   "sections": [
+    "list-ime"
+   ],
+   "fn": "remembersEnter",
+   "args": [
+    {
+     "isComposing": true,
+     "code": "Enter"
+    }
+   ],
+   "want": true
+  },
+  {
+   "name": "list-ime/remembers-enter-1",
+   "sections": [
+    "list-ime"
+   ],
+   "fn": "remembersEnter",
+   "args": [
+    {
+     "isComposing": true,
+     "code": "KeyA"
+    }
+   ],
+   "want": false
+  },
+  {
+   "name": "list-ime/remembers-enter-2",
+   "sections": [
+    "list-ime"
+   ],
+   "fn": "remembersEnter",
+   "args": [
+    {
+     "code": "Enter"
+    }
+   ],
+   "want": false
+  },
+  {
+   "name": "list-ime/remembers-enter-3",
+   "sections": [
+    "list-ime"
+   ],
+   "fn": "remembersEnter",
+   "args": [
+    {
+     "keyCode": 229,
+     "key": "Enter"
+    }
+   ],
+   "want": true
+  },
+  {
+   "name": "list-ime/typed-0",
+   "sections": [
+    "list-ime"
+   ],
+   "fn": "typedStart",
+   "args": [
+    "a",
+    false,
+    false,
+    false
+   ],
+   "want": {
+    "text": "a"
+   }
+  },
+  {
+   "name": "list-ime/typed-1",
+   "sections": [
+    "list-ime"
+   ],
+   "fn": "typedStart",
+   "args": [
+    "가",
+    false,
+    false,
+    false
+   ],
+   "want": {
+    "text": "가"
+   }
+  },
+  {
+   "name": "list-ime/typed-2",
+   "sections": [
+    "list-ime"
+   ],
+   "fn": "typedStart",
+   "args": [
+    "ㅎ",
+    false,
+    false,
+    false
+   ],
+   "want": {
+    "select": true
+   }
+  },
+  {
+   "name": "list-ime/typed-3",
+   "sections": [
+    "list-ime"
+   ],
+   "fn": "typedStart",
+   "args": [
+    "Process",
+    false,
+    false,
+    false
+   ],
+   "want": {
+    "select": true
+   }
+  },
+  {
+   "name": "list-ime/typed-4",
+   "sections": [
+    "list-ime"
+   ],
+   "fn": "typedStart",
+   "args": [
+    "Enter",
+    false,
+    false,
+    false
+   ],
+   "want": null
+  },
+  {
+   "name": "list-ime/typed-5",
+   "sections": [
+    "list-ime"
+   ],
+   "fn": "typedStart",
+   "args": [
+    " ",
+    false,
+    false,
+    false
+   ],
+   "want": null
+  },
+  {
+   "name": "list-ime/typed-6",
+   "sections": [
+    "list-ime"
+   ],
+   "fn": "typedStart",
+   "args": [
+    "a",
+    true,
+    false,
+    false
+   ],
+   "want": null
+  },
+  {
+   "name": "list-ime/typed-7",
+   "sections": [
+    "list-ime"
+   ],
+   "fn": "typedStart",
+   "args": [
+    "a",
+    false,
+    false,
+    true
+   ],
+   "want": null
+  },
+  {
+   "name": "list-gate/repaint-0",
+   "sections": [
+    "list-gate"
+   ],
+   "fn": "canRepaint",
+   "args": [
+    {
+     "edit": null,
+     "drag": null,
+     "pressing": false
+    }
+   ],
+   "want": true
+  },
+  {
+   "name": "list-gate/repaint-1",
+   "sections": [
+    "list-gate"
+   ],
+   "fn": "canRepaint",
+   "args": [
+    {
+     "edit": {},
+     "drag": null,
+     "pressing": false
+    }
+   ],
+   "want": false
+  },
+  {
+   "name": "list-gate/repaint-2",
+   "sections": [
+    "list-gate"
+   ],
+   "fn": "canRepaint",
+   "args": [
+    {
+     "edit": null,
+     "drag": null,
+     "pressing": true
+    }
+   ],
+   "want": false
+  }
+ ]
 }
