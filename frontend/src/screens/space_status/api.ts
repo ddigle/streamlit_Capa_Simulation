@@ -9,6 +9,8 @@ export type SpaceTarget = { scope: 'fab' } | { scope: 'floor'; floor: string }
 
 /** 도면 · 화면 묶음이 함께 쓰는 보기 조건. */
 export type SpaceConditions = {
+  /** 문서 테마 — 편집기 팔레트 · 범례 · 상자 색은 서버가 굽는다(그림 창구와 같은 `theme` 질의). */
+  theme?: 'light' | 'dark' | undefined
   asOf: string | null
   basis: string | null
   off: readonly string[]
@@ -144,6 +146,7 @@ export type SaveAnswer = { saved: boolean; message: string }
 
 function conditionParams(conditions: SpaceConditions): URLSearchParams {
   const params = new URLSearchParams()
+  if (conditions.theme === 'dark') params.set('theme', 'dark')
   if (conditions.asOf) params.set('asOf', conditions.asOf)
   if (conditions.basis) params.set('basis', conditions.basis)
   for (const group of conditions.off) params.append('off', group)

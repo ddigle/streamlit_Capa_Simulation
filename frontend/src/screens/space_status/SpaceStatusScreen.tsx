@@ -6,6 +6,7 @@
 // 쓰기 결과 글은 알림 칸(알림창 · Alarm)으로, 저장 거절 · 층 사용 충돌은 그 자리 알림 상자로 낸다(지금 화면과 같다).
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useDocumentTheme } from '../../charts/theme.ts'
 import type { IslandEvent, ModuleLoader } from '../../space/bridge.ts'
 import { SpaceIsland } from '../../space/SpaceIsland.tsx'
 import { useScreenValue } from '../../state/screenValues.ts'
@@ -88,6 +89,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const floorPending = floorEditing && floorDraft !== null
+  const theme = useDocumentTheme()
   // 주소 낱말 `?floor=` 를 연 층에 맞춘다 — 탭을 옮겼다 돌아오면(<Activity> 가 효과를 다시 돌린다) 껍데기가 화면 path 만
   // 적은 주소에 연 층을 다시 단다(새로고침 · 즐겨찾기로 그 층이 열린다 — 지금 화면 FLOOR_PARAM).
   useEffect(() => {
@@ -96,6 +98,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
 
   const query: DrawingQuery = useMemo(
     () => ({
+      theme,
       target,
       mode: editing ? 'edit' : 'view',
       asOf,
@@ -106,7 +109,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       arrival: arrival && !editing && target.scope === 'floor',
       openConfirm: floorPending,
     }),
-    [target, editing, asOf, basis, off, compare, arrival, floorPending],
+    [theme, target, editing, asOf, basis, off, compare, arrival, floorPending],
   )
   const focusQuery = focus && target.scope === 'floor' && focus.floor === target.floor && !editing ? focus : null
   const assets = useEditorAssets()
@@ -115,7 +118,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const call = drawing.data?.editor
   const epoch = typeof call?.data['epoch'] === 'string' ? call.data['epoch'] : null
   const canEdit = meta?.toggles.edit.visible !== false
-  const view = useScreenView({ asOf, basis, off, compare: compare && !editing, arrival: false }, true)
+  const view = useScreenView({ theme, asOf, basis, off, compare: compare && !editing, arrival: false }, true)
   const screen = view.data?.screen
   const summary = useDraftSummary(canEdit && Boolean(meta))
   const floorEditor = useFloorStateEditor(floorEditing && target.scope === 'fab')

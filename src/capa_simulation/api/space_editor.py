@@ -81,6 +81,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.components.space_floor_list",
     "capa_simulation.components.space_layout",
     "capa_simulation.components.space_layout_editor",
+    "capa_simulation.design.theme",
     "capa_simulation.services.equipment_contract",
     "capa_simulation.services.equipment_units",
     "capa_simulation.services.equipment_validation",
@@ -1408,11 +1409,16 @@ def _meta(
 
 
 def _answer(handler: Callable[[Request], dict[str, Any]], request: Request) -> JSONResponse:
+    """창구 공통 — 질의 `theme=light|dark` 로 이 스레드의 테마를 못박고(편집기 팔레트 · 범례 색은
+    서버가 굽는다 — 그림 창구와 같은 `pinned_mode`) 거절은 상태 코드 · 짧은 글로 낸다."""
     _warm_imports()
     from capa_simulation.api.app import envelope, refusal
+    from capa_simulation.design.theme import pinned_mode
 
+    mode = "dark" if request.query_params.get("theme") == "dark" else "light"
     try:
-        return envelope(handler(request))
+        with pinned_mode(mode):
+            return envelope(handler(request))
     except SpaceRequestError as error:
         return refusal(error.status, error.code, error.message)
 
