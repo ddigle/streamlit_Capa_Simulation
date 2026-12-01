@@ -36,6 +36,7 @@ const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
   ...Object.fromEntries(
     PENDING_SCREENS.map((id) => [id, lazy(() => import('../screens/pending/index.tsx').then((m) => ({ default: m.makePending(id) })))]),
   ),
+  standard_target_capa: lazy(() => import('../screens/standard_target_capa/index.tsx')),
 }
 const NARROW = '(max-width: 767.98px)'
 

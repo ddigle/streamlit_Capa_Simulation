@@ -645,7 +645,95 @@
    "path": "app_pages/standard_target_capa.py",
    "title": "표준 목표",
    "tabs": [],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "standard_target_capa/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header)",
+     "api": {
+      "view": "standard-target",
+      "block": "standard_target_capa/title"
+     },
+     "today": "free"
+    },
+    {
+     "id": "standard_target_capa/conditions",
+     "kind": "items",
+     "owner": "shell",
+     "apptest": {
+      "source": "conditions"
+     },
+     "producer": "sidebar_status 조회 조건 패널(시나리오 · 조회기간 줄과 그 표지) ← page_bootstrap.resolve_effective_months(RQ_UPEH)",
+     "api": {
+      "view": "standard-target",
+      "block": "standard_target_capa/conditions"
+     },
+     "today": "free"
+    },
+    {
+     "id": "standard_target_capa/card",
+     "kind": "items",
+     "apptest": {
+      "source": "card",
+      "label": "표준 목표 조건"
+     },
+     "producer": "조건 카드 글(공정 필터 공용 기본값 배지 · 복원 단추) ← 리비전 프리셋 standard_target_processes · simulation_cache.get_standard_target_summary",
+     "api": {
+      "view": "standard-target",
+      "block": "standard_target_capa/card"
+     },
+     "today": "free"
+    },
+    {
+     "id": "standard_target_capa/exceptions",
+     "kind": "table",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "count": 1
+     },
+     "producer": "예외 처리 공정 표(STANDARD_TARGET_DUMMY_EXCLUDED_PROCESSES · 표시명)",
+     "api": {
+      "view": "standard-target",
+      "block": "standard_target_capa/exceptions"
+     },
+     "normalize": {
+      "display": true
+     },
+     "today": "free"
+    },
+    {
+     "id": "standard_target_capa/weekly.csv",
+     "kind": "csv",
+     "apptest": {
+      "source": "download",
+      "key": "download_standard_target_result"
+     },
+     "producer": "simulation_cache.get_standard_target_weekly_result → standard_target_capacity.weekly_standard_target_to_wide → 표시순서(표준 목표 · 목표 Capa) → hierarchical_monthly_table.build_hierarchical_monthly_export",
+     "api": {
+      "view": "standard-target",
+      "block": "standard_target_capa/weekly.csv"
+     },
+     "today": "free"
+    },
+    {
+     "id": "standard_target_capa/alerts",
+     "kind": "alerts",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "app_pages/standard_target_capa.report_missing_availability(ST-17) · 조회일 맞춤 사건(FL-03) · render_data_error(ST-20)",
+     "api": {
+      "view": "standard-target",
+      "block": "standard_target_capa/alerts"
+     },
+     "today": "free"
+    }
+   ]
   },
   {
    "id": "execution_management",

@@ -1,0 +1,146 @@
+// 표준 목표 결과 상자 본문 — 주차 표(제목 줄 · CSV · 표시 범위 · 표) · 빈 결과 한 줄 · 로직 분석(지표 · 식 세 줄 · 비중 ·
+// 기여 표) · 「데이터 Error」 마크. 수 · 글은 모두 서버 덩이 그대로다(결정 4).
+import type { TableBlock } from '../../api/types.ts'
+import { useScreenValue } from '../../state/screenValues.ts'
+import { DataTable } from '../../ui/DataTable.tsx'
+import { Icon } from '../../ui/Icon.tsx'
+import { SCREEN, type Body, type ErrorBlock, type MetricItem, type SmallTable, type Texts } from './api.ts'
+import { WeekTable } from './WeekTable.tsx'
+import { Expander } from './widgets.tsx'
+
+export function asTable(table: SmallTable): TableBlock {
+  return {
+    columns: table.columns.map((column) => ({
+      name: column.name,
+      label: column.label,
+      kind: column.kind ?? 'text',
+      align: column.align ?? 'left',
+      ...(column.help ? { help: column.help } : {}),
+    })),
+    rows: table.rows,
+    height: table.height ?? 'content',
+  }
+}
+
+export function ErrorMark(props: { error: ErrorBlock }) {
+  if (props.error.line) return <p className="capa-empty-line">{props.error.line}</p>
+  return (
+    // 자리에는 마크만 — 글은 ST-20 알림(알림창 · Alarm)으로만 간다(지금 data_error_mark).
+    <span className="capa-data-error-mark" data-code={props.error.code} data-key="capa-data-error-mark">
+      <span className="capa-data-error-mark-icon" aria-hidden="true">
+        !
+      </span>
+      {props.error.mark}
+    </span>
+  )
+}
+
+/** 서버 글의 `…` 를 글자 표지로(지금 st.caption 마크다운과 같은 꼴). */
+export function inlineCode(text: string) {
+  return text.split('`').map((part, index) =>
+    index % 2 === 1 ? (
+      <code key={index} className="stc-inline-code">
+        {part}
+      </code>
+    ) : (
+      part
+    ),
+  )
+}
+
+function Metric(props: { item: MetricItem }) {
+  return (
+    <div className="stc-metric" data-testid="stc-metric">
+      <div className="stc-metric-label">{props.item.label}</div>
+      <div className="stc-metric-value">{props.item.value}</div>
+    </div>
+  )
+}
+
+export function WeeklyBody(props: {
+  body: Extract<Body, { kind: 'weekly' }>
+  csvHref: string
+  texts: Texts
+  onPage: (page: number) => void
+}) {
+  const { body } = props
+  const [missingOpen, setMissingOpen] = useScreenValue(SCREEN, 'missing.open', false)
+  return (
+    <>
+      {body.missing ? (
+        // 알림에 싣기에 큰 누락 목록만 결과 상자 안 펼침에 남는다(지금 「누락 공정·주차 확인」).
+        <Expander label={props.texts.missing_title} open={missingOpen} onToggle={setMissingOpen} testId="stc-missing">
+          <DataTable screen={SCREEN} name="missing" table={asTable(body.missing)} label={props.texts.missing_title} />
+        </Expander>
+      ) : null}
+      <div className="stc-heading-row" data-testid="stc-weekly-heading">
+        <h3 className="stc-subheader">{body.heading}</h3>
+        <a className="stc-button stc-button-row" href={props.csvHref} download={body.csv.name} data-testid="stc-weekly-csv">
+          <Icon name="download" />
+          <span>{props.texts.csv}</span>
+        </a>
+        {body.table.page ? (
+          <div className="stc-select stc-page-select">
+            <select
+              aria-label="표시 범위"
+              value={body.table.page.index}
+              onChange={(event) => props.onPage(Number(event.target.value))}
+            >
+              {body.table.page.options.map((option, index) => (
+                <option key={option} value={index}>
+                  {option}
+                </option>
+              ))}
+            </select>
+            <Icon name="expand_more" className="stc-select-chevron" />
+          </div>
+        ) : null}
+      </div>
+      {body.table.empty ? (
+        <p className="stc-caption">{body.table.empty}</p>
+      ) : (
+        <WeekTable screen={SCREEN} name="weekly" table={body.table} label={body.heading} />
+      )}
+    </>
+  )
+}
+
+export function LogicBody(props: { body: Extract<Body, { kind: 'logic' }> }) {
+  const { body } = props
+  const result = body.result
+  return (
+    <div className="stc-logic" data-testid="stc-logic">
+      <h3 className="stc-subheader">{body.heading}</h3>
+      {body.empty ? <p className="stc-caption">{body.empty}</p> : null}
+      {body.error ? <ErrorMark error={body.error} /> : null}
+      {result ? (
+        <>
+          <h4 className="stc-h4">{result.heading}</h4>
+          {result.metrics.map((row, index) => (
+            <div key={index} className="stc-metric-grid">
+              {row.map((item) => (
+                <Metric key={item.label} item={item} />
+              ))}
+            </div>
+          ))}
+          <pre className="stc-code" data-testid="stc-formula">
+            <code>{result.formula}</code>
+          </pre>
+          <div className="stc-metric-row">
+            {result.share.map((item) => (
+              <Metric key={item.label} item={item} />
+            ))}
+          </div>
+          <h4 className="stc-h4">{result.contribution_heading}</h4>
+          <p className="stc-caption">{inlineCode(result.contribution_caption)}</p>
+          <DataTable
+            screen={SCREEN}
+            name="contribution"
+            table={asTable(result.contribution)}
+            label={result.contribution_heading}
+          />
+        </>
+      ) : null}
+    </div>
+  )
+}

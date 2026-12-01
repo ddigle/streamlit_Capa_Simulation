@@ -1,0 +1,769 @@
+/* 표준 목표 — 지금 앱 Streamlit 위젯 꼴(전환 단추 줄 28px · 단추 · 토글 · 고르기 · 여러 고르기 칩 · 날짜 칸 · 펼침 · 팝업 ·
+   지표 · 코드 블록)과 주차 표(분류 칸 붙박음 · 줄무늬 · 묶음 경계). 토큰 변수만 쓴다(밝게 · 어둡게 같은 규칙). */
+
+.stc-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--capa-block-gap);
+}
+
+/* ---------------------------------------------------------------- 결과 상자(st.container(border=True)) */
+.stc-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--capa-block-gap);
+  min-width: 0;
+  padding: 16px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+}
+.stc-output-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+/* 작업 단추 칸 — 줄지 않는 한 덩이로 줄 오른쪽 끝, 모자라면 통째로 다음 줄 오른쪽 끝(UI-ACC-02). */
+.stc-action-row {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* ---------------------------------------------------------------- 전환 단추 줄(segmented_control) */
+.stc-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.stc-segment {
+  min-height: 28px;
+  padding: 0 12px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  background: var(--st-secondary-background-color);
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.stc-segment + .stc-segment {
+  margin-left: -1px;
+}
+.stc-segment:first-child {
+  border-radius: var(--st-button-radius) 0 0 var(--st-button-radius);
+}
+.stc-segment:last-child {
+  border-radius: 0 var(--st-button-radius) var(--st-button-radius) 0;
+}
+.stc-segment:hover {
+  color: var(--capa-accent);
+  border-color: var(--capa-accent);
+  position: relative;
+}
+.stc-segment[data-selected] {
+  position: relative;
+  z-index: 1;
+  border-color: var(--capa-accent);
+  background: var(--capa-nav-control-tint);
+  color: var(--capa-accent);
+}
+.stc-segment:focus-visible,
+.stc-button:focus-visible,
+.stc-help-mark:focus-visible,
+.stc-reason:focus-visible,
+.stc-expander-head:focus-visible,
+.stc-date-field:focus-visible,
+.stc-multi-open:focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: 1px;
+}
+
+/* ---------------------------------------------------------------- 단추(st.button · download_button) */
+.stc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 35px;
+  padding: 0 12px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-button-radius);
+  background: var(--st-secondary-background-color);
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.stc-button:hover:not(:disabled) {
+  border-color: var(--capa-accent);
+  color: var(--capa-accent);
+}
+.stc-button-primary {
+  border-color: var(--capa-accent);
+  background: var(--capa-accent);
+  color: var(--capa-accent-text);
+}
+.stc-button-primary:hover:not(:disabled) {
+  color: var(--capa-accent-text);
+  filter: brightness(1.06);
+}
+.stc-button:disabled {
+  border-color: var(--capa-border);
+  background: transparent;
+  color: var(--capa-text-muted);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+/* 줄 단추 — 곁 전환 단추(28px)와 같은 높이(UI-CON-01). */
+.stc-button-row {
+  min-height: 28px;
+  height: 28px;
+  padding-block: 0;
+}
+.stc-button-stretch {
+  width: 100%;
+}
+
+/* ---------------------------------------------------------------- 풍선(help) · 잠근 단추 까닭 */
+.stc-help,
+.stc-reason {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.stc-help-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--capa-text-muted);
+  cursor: help;
+}
+.stc-help-mark .capa-icon {
+  font-size: 16px;
+}
+.stc-help-bubble {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 50%;
+  width: max-content;
+  max-width: min(320px, 70vw);
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--capa-text);
+  color: var(--capa-surface);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: normal;
+  transform: translateX(-50%);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 120ms;
+  pointer-events: none;
+}
+.stc-help:hover .stc-help-bubble,
+.stc-help:focus-within .stc-help-bubble,
+.stc-reason:hover .stc-help-bubble,
+.stc-reason:focus .stc-help-bubble,
+.stc-reason:focus-within .stc-help-bubble {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* ---------------------------------------------------------------- 카드 안 칸(조건 카드) */
+.stc-card {
+  display: grid;
+  gap: 12px;
+  padding-top: 4px;
+}
+.stc-field {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.stc-field-label {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
+  color: var(--capa-text);
+}
+.stc-field[data-disabled] .stc-field-label {
+  color: var(--capa-text-muted);
+}
+.stc-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.stc-select select {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 36px 0 12px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--st-sidebar-secondary-background-color);
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 14px;
+  appearance: none;
+  cursor: pointer;
+}
+.stc-select select[data-empty] {
+  color: var(--capa-text-muted);
+}
+.stc-select select:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.stc-select select:focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: -1px;
+}
+.stc-select-chevron {
+  position: absolute;
+  right: 10px;
+  color: var(--capa-text-muted);
+  pointer-events: none;
+}
+.stc-page-select {
+  width: 180px;
+}
+.stc-page-select select {
+  min-height: 28px;
+  height: 28px;
+  background: var(--st-secondary-background-color);
+}
+
+/* 여러 고르기 — 칸 안 칩은 강조색 면 + 강조 면 위 글자(accent_button_style). */
+.stc-multi {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 4px 6px 4px 8px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--st-sidebar-secondary-background-color);
+}
+.stc-multi[data-open] {
+  border-color: var(--capa-accent);
+}
+.stc-chips {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.stc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 1px 2px 1px 8px;
+  border-radius: 6px;
+  background: var(--capa-accent);
+  color: var(--capa-accent-text);
+  font-size: 13px;
+}
+.stc-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stc-chip-remove,
+.stc-multi-clear {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.stc-chip-remove .capa-icon,
+.stc-multi-clear .capa-icon {
+  font-size: 15px;
+}
+.stc-multi-clear {
+  color: var(--capa-text-muted);
+}
+.stc-multi-open {
+  flex: 1;
+  min-width: 40px;
+  min-height: 28px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--capa-text-muted);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.stc-multi-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 22px;
+}
+.stc-multi-tools .stc-select-chevron {
+  right: 6px;
+}
+.stc-placeholder {
+  color: var(--capa-text-muted);
+}
+.stc-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 300px;
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+  box-shadow: 0 6px 18px var(--capa-nav-shadow);
+  list-style: none;
+}
+.stc-menu button {
+  width: 100%;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.stc-menu button:hover,
+.stc-menu button:focus-visible {
+  background: var(--capa-nav-control-tint);
+  outline: none;
+}
+.stc-menu-empty {
+  padding: 6px 12px;
+  color: var(--capa-text-muted);
+  font-size: 14px;
+}
+
+/* 토글(st.toggle) */
+.stc-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.stc-toggle input,
+.stc-checkbox input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.stc-toggle-track {
+  position: relative;
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--capa-bar-track);
+  transition: background 120ms;
+}
+.stc-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--capa-surface);
+  box-shadow: 0 1px 2px var(--capa-nav-shadow);
+  transition: left 120ms;
+}
+.stc-toggle input:checked + .stc-toggle-track {
+  background: var(--capa-accent);
+}
+.stc-toggle input:checked + .stc-toggle-track .stc-toggle-thumb {
+  left: 16px;
+}
+.stc-toggle input:focus-visible + .stc-toggle-track,
+.stc-checkbox input:focus-visible + .stc-checkbox-box {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: 2px;
+}
+
+/* 체크(st.checkbox) */
+.stc-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.stc-checkbox-box {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border-strong);
+  border-radius: 4px;
+  color: transparent;
+}
+.stc-checkbox-box .capa-icon {
+  font-size: 15px;
+}
+.stc-checkbox input:checked + .stc-checkbox-box {
+  border-color: var(--capa-accent);
+  background: var(--capa-accent);
+  color: var(--capa-accent-text);
+}
+
+/* 날짜 범위 칸 — 값 칸 하나 + 판(<dialog>) */
+.stc-date-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--st-sidebar-secondary-background-color);
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.stc-date-field .capa-icon {
+  color: var(--capa-text-muted);
+}
+.stc-date-panel {
+  width: min(320px, calc(100vw - 32px));
+  padding: 16px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-sidebar-base-radius);
+  background: var(--capa-surface);
+  color: var(--capa-text);
+}
+.stc-date-panel::backdrop {
+  background: var(--capa-nav-shadow);
+}
+.stc-date-panel-head {
+  margin-bottom: 12px;
+  font-weight: 700;
+}
+.stc-date-inputs {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px 12px;
+}
+.stc-date-inputs input {
+  min-height: 36px;
+  padding: 0 8px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--st-secondary-background-color);
+  color: var(--capa-text);
+  font: inherit;
+  color-scheme: light dark;
+}
+.stc-date-panel-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* ---------------------------------------------------------------- 글 */
+.stc-caption {
+  margin: 0;
+  color: var(--capa-text-muted);
+  font-size: 14px;
+}
+.stc-badge-line {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.stc-badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.stc-badge[data-color='green'] {
+  background: var(--st-green-background-color);
+  color: var(--st-green-text-color);
+}
+.stc-badge[data-color='orange'] {
+  background: var(--st-orange-background-color);
+  color: var(--st-orange-text-color);
+}
+.stc-subheader {
+  margin: 0;
+  font-family: var(--st-heading-font);
+  font-size: var(--st-heading-font-sizes-2);
+  font-weight: var(--st-heading-font-weights-2);
+}
+.stc-h4 {
+  margin: 4px 0 0;
+  font-size: var(--st-heading-font-sizes-3);
+  font-weight: var(--st-heading-font-weights-3);
+}
+.stc-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 35px;
+}
+.stc-inline-code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--capa-surface-subtle);
+  color: var(--capa-accent);
+  font-size: 0.92em;
+}
+.stc-code {
+  margin: 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface-subtle);
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  font-family: 'Source Code Pro', ui-monospace, Consolas, monospace;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+/* ---------------------------------------------------------------- 지표(st.metric(border=True)) */
+.stc-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.stc-metric-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.stc-metric {
+  min-width: 0;
+  padding: 14px 16px 12px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+}
+.stc-metric-row .stc-metric {
+  flex: 0 1 auto;
+}
+.stc-metric-label {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stc-metric-value {
+  margin-top: 4px;
+  font-size: 36px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+@media (max-width: 767.98px) {
+  .stc-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stc-metric-value {
+    font-size: 28px;
+  }
+}
+
+/* ---------------------------------------------------------------- 펼침(st.expander) */
+.stc-expander {
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+}
+.stc-expander-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.stc-expander-head:hover {
+  color: var(--capa-accent);
+}
+.stc-expander-body {
+  padding: 4px 14px 14px;
+}
+.stc-expander-body .capa-table {
+  margin-top: 30px;
+}
+.capa-th-help {
+  display: inline-grid;
+  place-items: center;
+  color: var(--capa-text-muted);
+  cursor: help;
+}
+.capa-th-help .capa-icon {
+  font-size: 14px;
+}
+
+/* ---------------------------------------------------------------- 팝업(st.dialog — 큰 창 · 작은 창) */
+.stc-dialog {
+  width: min(900px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  padding: 0;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-sidebar-base-radius);
+  background: var(--capa-surface);
+  color: var(--capa-text);
+}
+.stc-dialog[data-size='small'] {
+  width: min(500px, calc(100vw - 32px));
+}
+.stc-dialog::backdrop {
+  background: var(--capa-nav-shadow);
+}
+.stc-dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px 8px;
+}
+.stc-dialog-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--st-heading-font-sizes-2);
+  font-weight: var(--st-heading-font-weights-2);
+}
+.stc-dialog-close {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--capa-text-muted);
+  cursor: pointer;
+}
+.stc-dialog-close:hover {
+  background: var(--capa-nav-control-tint);
+}
+.stc-dialog-body {
+  display: grid;
+  gap: 12px;
+  padding: 8px 20px 20px;
+}
+.stc-dialog-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+.stc-paste-text {
+  width: 100%;
+  min-height: 320px;
+  padding: 10px 12px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--st-secondary-background-color);
+  color: var(--capa-text);
+  font-family: 'Source Code Pro', ui-monospace, Consolas, monospace;
+  font-size: 13px;
+  resize: vertical;
+}
+
+/* ---------------------------------------------------------------- 주차 표(지금 Plotly 표 쌍과 같은 치수 · 면) */
+.stc-week {
+  max-width: 100%;
+  overflow-x: auto;
+  border: var(--capa-outer-border-width) solid var(--capa-border-strong);
+  background: var(--capa-chart-canvas);
+}
+.stc-week table {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--capa-text);
+}
+.stc-week thead th {
+  height: var(--capa-table-header-height);
+  padding: 0 6px;
+  background: var(--capa-header-background);
+  border-bottom: var(--capa-outer-border-width) solid var(--capa-border-strong);
+  border-right: var(--capa-grid-line-width) solid var(--capa-border);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+.stc-week tbody th,
+.stc-week tbody td {
+  height: var(--capa-table-row-height);
+  padding: 0 6px;
+  border-right: var(--capa-grid-line-width) solid var(--capa-border);
+  font-weight: 400;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stc-week-frozen {
+  position: sticky;
+  z-index: 1;
+}
+.stc-week thead .stc-week-frozen {
+  z-index: 2;
+}
+.stc-week .stc-week-frozen[data-last] {
+  border-right: var(--capa-outer-border-width) solid var(--capa-border-strong);
+}
+.stc-week tbody tr[data-group='even'] th {
+  background: var(--capa-surface-classification);
+}
+.stc-week tbody tr[data-group='odd'] th {
+  background: var(--capa-surface-classification-group);
+}
+.stc-week tbody tr[data-group='even'] td {
+  background: var(--capa-surface);
+}
+.stc-week tbody tr[data-group='odd'] td {
+  background: var(--capa-surface-subtle);
+}
+/* 좁은 창 — 분류 칸이 본문을 다 덮지 않게 붙박음을 풀고 표 전체가 가로로 민다(지금 표는 분류 칸을 바닥 폭까지 줄인다). */
+@media (max-width: 767.98px) {
+  .stc-week-frozen {
+    position: static;
+  }
+}

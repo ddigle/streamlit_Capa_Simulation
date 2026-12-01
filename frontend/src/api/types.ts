@@ -9,6 +9,8 @@ export type Column = {
   kind: string
   align: 'left' | 'right'
   width?: 'small' | 'medium' | 'large'
+  /** 칸 머리 풍선(숨은 데이터 안내 — UI-TXT-04). */
+  help?: string
 }
 
 export type TableBlock = {

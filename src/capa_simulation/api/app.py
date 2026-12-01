@@ -321,6 +321,7 @@ class ApiHeaders:
 def api_app() -> ASGIApp:
     """`/api/v1` 아래에 꽂는 창구 묶음."""
     from capa_simulation.api import calculation_result_view
+    from capa_simulation.api import standard_target_view
 
     routes = [
         Route("/me", me, methods=["GET"]),
@@ -339,6 +340,7 @@ def api_app() -> ASGIApp:
         *internal_modules_view.ROUTES,
         *pending_view.ROUTES,
         *calculation_result_view.routes(),
+        *standard_target_view.routes(),
         Route("/{rest:path}", not_found, methods=ALL_METHODS),
     ]
     return ApiHeaders(Starlette(routes=routes))

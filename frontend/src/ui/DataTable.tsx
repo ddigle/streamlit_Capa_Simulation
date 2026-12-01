@@ -153,6 +153,11 @@ export function DataTable(props: {
                   >
                     <button type="button" className="capa-th" onClick={() => setSort(nextSort(sort, index))}>
                       <span>{column.label}</span>
+                      {column.help ? (
+                        <span className="capa-th-help" title={column.help} data-help={column.help}>
+                          <Icon name="help" />
+                        </span>
+                      ) : null}
                       {active ? <Icon name={active === 'asc' ? 'arrow_upward' : 'arrow_downward'} /> : null}
                     </button>
                   </th>

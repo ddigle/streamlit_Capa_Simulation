@@ -283,6 +283,7 @@ def test_api_capture_reads_the_contract_into_the_same_digests() -> None:
         "/api/v1/figures/calculation-result/securement-heatmap",
         "/api/v1/shell/manifest",
         "/api/v1/shell/status",
+        "/api/v1/views/standard-target",
     ], "없는 창구는 멈추지 않고 적는다"
     assert "/api/v1/views/static-capa" not in done.unavailable
     assert set(blocks) == {
@@ -386,6 +387,7 @@ def test_api_main_keeps_going_when_a_view_is_missing(
         "/api/v1/figures/calculation-result/securement-heatmap",
         "/api/v1/shell/manifest",
         "/api/v1/shell/status",
+        "/api/v1/views/standard-target",
     ]
     assert manifest["header"]["period"] == [202601, 202812]
     assert manifest["header"]["input"] == meta["input"]
