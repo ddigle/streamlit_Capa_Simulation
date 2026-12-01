@@ -1,0 +1,1941 @@
+{
+ "about": "React 판 점검표 처분 기록 — HOME 설정 갈래(rs-home-settings, 2026-12-02). home.json 604 항목 가운데 「HOME 설정」 팝업 · 공용 설정 시험(파일 13개 전부 + home_page · grade_ui_calc · page_tabs · process_field 에서 설정 낱말로 고른 것)만 처분한다. 갈래 뜻: 통과(근거로 확인) · 부분 · 실패 · 장치(Streamlit 장치 — React 에 같은 장치가 없어 해당 없음) · 가정(Q9 등 권장안으로 바꾼 동작) · 다른 화면(HOME 보기 갈래) · 코드(지었으나 따로 확인 안 함).",
+ "scope": "HOME 설정 몫 214항목(home.json 604 가운데)",
+ "summary": {
+  "통과": 28,
+  "코드": 44,
+  "가정": 11,
+  "장치": 90,
+  "부분": 2,
+  "다른 화면": 38,
+  "실패": 1
+ },
+ "rows": [
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_advance_shipment::test_the_editor_saves_the_visible_months_and_shows_them_again",
+   "confidence": "하",
+   "verdict": "통과",
+   "note": "보이는 달만 저장 · 다시 읽음",
+   "sentence": "(the editor saves the visible months and shows them again)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_advance_shipment::test_the_row_name_column_fits_the_longest_name_of_both_editors",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "`구분` 칸이 두 상자(선행 B/O·선행 입고 실적)의 가장 긴 행 이름을 다 보인다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_comparison_profile_writeback::test_a_comparison_callback_builds_the_database_instance_once",
+   "confidence": "하",
+   "verdict": "가정",
+   "note": "Q9 가 — 비교 리비전 메우기를 읽기에서 뺌(시나리오 고르면 첫 리비전과 함께 저장)",
+   "sentence": "콜백은 `app.py` 의 실행 핀 밖(스크립트 본문 전)에서 돈다. 유효성 확인·프로필 읽기·쓰기가 연결마다 인스턴스를 새로 만들지 않게 콜백이 스스로 핀을 잡는다 — 「읽기 N + 핀 1」."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_comparison_profile_writeback::test_a_different_scenario_with_a_blank_revision_is_left_alone",
+   "confidence": "하",
+   "verdict": "가정",
+   "note": "Q9 가 — 비교 리비전 메우기를 읽기에서 뺌(시나리오 고르면 첫 리비전과 함께 저장)",
+   "sentence": "메우는 것은 **같은 시나리오**의 빈 리비전뿐이다. 남의 시나리오는 채워 주지 않는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_comparison_profile_writeback::test_a_label_sent_back_instead_of_an_id_is_not_written",
+   "confidence": "하",
+   "verdict": "가정",
+   "note": "Q9 가 — 비교 리비전 메우기를 읽기에서 뺌(시나리오 고르면 첫 리비전과 함께 저장)",
+   "sentence": "브라우저가 되보낸 **라벨 글자**는 시나리오·리비전 id 가 아니다. 프로필에 쓰지 않는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_comparison_profile_writeback::test_a_rename_in_another_session_keeps_the_comparison_choice",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "값은 id · 글은 서버가 회마다 짓는 이름",
+   "sentence": "다른 세션이 비교 시나리오의 이름을 바꿔도 이 세션의 선택(GAP 비교)은 그대로 남는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_comparison_profile_writeback::test_a_revision_from_another_scenario_is_replaced",
+   "confidence": "하",
+   "verdict": "가정",
+   "note": "Q9 가 — 비교 리비전 메우기를 읽기에서 뺌(시나리오 고르면 첫 리비전과 함께 저장)",
+   "sentence": "시나리오만 바꾸면 **남의 리비전이 짝지어 저장된다.** 그 짝을 여기서 바로잡는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_comparison_profile_writeback::test_a_revision_renamed_in_another_session_stays_the_comparison_revision",
+   "confidence": "하",
+   "verdict": "가정",
+   "note": "Q9 가 — 비교 리비전 메우기를 읽기에서 뺌(시나리오 고르면 첫 리비전과 함께 저장)",
+   "sentence": "다른 세션이 고른 비교 리비전의 이름을 바꿔도 HOME 이 견주는 리비전은 그대로다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_comparison_profile_writeback::test_a_valid_revision_of_the_same_scenario_is_left_alone",
+   "confidence": "하",
+   "verdict": "가정",
+   "note": "Q9 가 — 비교 리비전 메우기를 읽기에서 뺌(시나리오 고르면 첫 리비전과 함께 저장)",
+   "sentence": "남이 고른 것이 **그 시나리오의 멀쩡한 리비전**이면 손대지 않는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_comparison_profile_writeback::test_an_untouched_default_does_not_claim_an_empty_profile",
+   "confidence": "하",
+   "verdict": "가정",
+   "note": "Q9 가 — 비교 리비전 메우기를 읽기에서 뺌(시나리오 고르면 첫 리비전과 함께 저장)",
+   "sentence": "아무도 고르지 않은 상태에서 위젯 기본값이 공용 프로필을 차지하면 안 된다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_comparison_profile_writeback::test_another_users_choice_is_not_overwritten",
+   "confidence": "하",
+   "verdict": "가정",
+   "note": "Q9 가 — 비교 리비전 메우기를 읽기에서 뺌(시나리오 고르면 첫 리비전과 함께 저장)",
+   "sentence": "프로필이 이미 완전하면 이쪽 세션 값과 달라도 손대지 않는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_comparison_profile_writeback::test_choosing_a_scenario_is_saved_even_when_the_profile_already_points_there",
+   "confidence": "하",
+   "verdict": "통과",
+   "note": "고른 시나리오 + 첫 리비전 저장",
+   "sentence": "공용 프로필이 이미 그 시나리오(다른 리비전)를 가리켜도, 고른 시나리오는 화면 그대로 저장된다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_comparison_profile_writeback::test_the_comparison_labels_do_not_follow_the_active_revision",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "선택지 글 = 시나리오 이름 · 리비전 글만, 활성 표지는 밑 값 줄",
+   "sentence": "선택지 라벨은 어느 리비전이 활성이든 같다. 활성 표시는 상자 아래 캡션이 맡는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_comparison_profile_writeback::test_the_missing_revision_is_filled_in",
+   "confidence": "하",
+   "verdict": "가정",
+   "note": "Q9 가 — 비교 리비전 메우기를 읽기에서 뺌(시나리오 고르면 첫 리비전과 함께 저장)",
+   "sentence": "`on_change` 가 남긴 `(S1, None)` 을 화면에 그려진 리비전으로 완성한다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_comparison_profile_writeback::test_the_same_choice_is_not_written_to_the_profile_again",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 짝이면 unchanged — save_comparison",
+   "sentence": "프로필과 같은 짝이면 쓰지 않는다. 바뀐 짝은 한 번 쓴다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_dialog_host::test_a_picker_passes_the_value_to_the_dialog_and_an_idle_marker_fills_the_closed_slot",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 팝업 호스트 · 프래그먼트 회차 — React 는 모달 · 컴포넌트 상태로 대신",
+   "sentence": "인자를 싣는 열림 값(튜플)은 고르는 함수가 팝업 인자로 묶는다. 닫힌 갈래의 자리를 다른 표지가 채워야 하면 `idle` 이 그 한 자리를 쓴다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_dialog_host::test_a_sidebar_box_opener_takes_no_arguments",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 팝업 호스트 · 프래그먼트 회차 — React 는 모달 · 컴포넌트 상태로 대신",
+   "sentence": "인자를 따로 받지 못하는 자리(사이드바 설정 상자)는 `opener` 를 넘긴다 — 같은 호스트 회차다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_dialog_host::test_applying_inside_the_dialog_reruns_the_whole_app",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 팝업 호스트 · 프래그먼트 회차 — React 는 모달 · 컴포넌트 상태로 대신",
+   "sentence": "원본을 바꾸는 동작은 팝업 본문이 열림 칸을 지우고 앱 전체를 다시 돌린다(`finish`)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_dialog_host::test_close_to_app_turns_the_closing_round_into_a_whole_app_round",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 팝업 호스트 · 프래그먼트 회차 — React 는 모달 · 컴포넌트 상태로 대신",
+   "sentence": "닫는 회차에 페이지가 할 일이 있는 팝업(HOME 설정)은 `close_to_app` 이다 — 콜백의 `st.rerun()` 이 그 상호작용을 앱 전체 회차로 바꾼다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_dialog_host::test_dismissing_drops_the_dialog_inputs_so_a_reopened_dialog_starts_fresh",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 팝업 호스트 · 프래그먼트 회차 — React 는 모달 · 컴포넌트 상태로 대신",
+   "sentence": "닫기(`on_dismiss`)는 호스트만 돌아 Streamlit 이 팝업 프래그먼트의 위젯을 거두지 않는다 — 닫기가 `render(widget_keys=)` 로 받은 그 팝업의 입력 위젯 값을 지운다(지키는 것 5). 앱 전체 회차 없이 다시 열어도 서버 판정이 기본값을 그린 화면과 "
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_dialog_host::test_finishing_drops_the_dialog_inputs_too",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 팝업 호스트 · 프래그먼트 회차 — React 는 모달 · 컴포넌트 상태로 대신",
+   "sentence": "`finish` 도 닫기를 거쳐 열림 칸과 함께 입력 위젯 값 · 그 key 칸을 지운다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_dialog_host::test_opening_and_closing_run_only_the_host",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 팝업 호스트 · 프래그먼트 회차 — React 는 모달 · 컴포넌트 상태로 대신",
+   "sentence": "여는 콜백은 콜백만 도는 회차와 호스트만 도는 회차를 부른다 — 페이지는 다시 돌지 않는다. 팝업은 호스트 자리 하나에 서고, 닫기(`on_dismiss`)도 호스트만 돌아 같은 자리를 빈 스타일로 되돌린다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_dialog_host::test_opening_over_a_value_already_in_the_slot_reruns_the_whole_app",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 팝업 호스트 · 프래그먼트 회차 — React 는 모달 · 컴포넌트 상태로 대신",
+   "sentence": "이 열림 칸에 이미 값이 있었으면(같은 칸을 쓰는 다른 팝업) 그 팝업을 걷는 앱 전체 회차다. 다른 열림 칸은 비운다 — 한 실행에 팝업은 하나다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_dialog_host::test_the_host_leaves_a_value_it_does_not_know_and_writes_its_idle_slot",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 팝업 호스트 · 프래그먼트 회차 — React 는 모달 · 컴포넌트 상태로 대신",
+   "sentence": "같은 칸을 쓰되 호스트 밖에서 그리는 팝업의 값은 지우지 않는다 — 호스트는 빈 자리만 쓴다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_dialog_host::test_the_host_writes_one_idle_slot_before_the_page_rule",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 팝업 호스트 · 프래그먼트 회차 — React 는 모달 · 컴포넌트 상태로 대신",
+   "sentence": "닫힌 갈래의 호스트는 이벤트 칸에 빈 스타일 한 자리를 쓰고, 페이지의 이벤트 요소는 그 뒤에 선다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_dialog_host::test_without_a_finished_app_run_the_opener_falls_back_to_the_whole_app",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 팝업 호스트 · 프래그먼트 회차 — React 는 모달 · 컴포넌트 상태로 대신",
+   "sentence": "직전 앱 전체 회차가 끝나지 않았으면(실행 표지 없음) 호스트만 돌리지 않고 앱 전체로 물러난다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_execution_capacity::test_a_double_press_after_a_newer_save_keeps_the_refusal",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "B 가 먼저 저장한 뒤 A 가 옛 화면에서 「확보율 보정 저장」을 빠르게 두 번 누른다 (2026-10-26 E2E). 첫 누름의 거부가 출발점을 지워 둘째 누름이 최신 version 으로 대조를 지났고, 옛 표로 B 의 저장을 덮은 채 성공만 남았다. 거부 직후의 둘째 누름은 저장하지"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_execution_capacity::test_a_double_press_of_the_execution_save_reports_the_save_not_a_conflict",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "「확보율 보정 저장」 빠른 두 번 누름 — 둘째 누름이 남은 편집 시작 version 으로 와도 방금 한 제 저장을 「다른 사용자가 먼저 저장」이라 알리지 않는다(2026-10-26 E2E)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_execution_capacity::test_a_single_press_after_a_held_double_press_saves_the_execution_capacity",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "남의 저장 뒤 옛 화면 두 번 누름이 둘 다 거부된 다음, 최신 화면을 보고 한 번 누른 저장은 저장된다 — 둘째 누름이 거부 뒤 회차를 끊고 거부 표지에 걸려 끝나도 그 회차가 그린 최신 version 을 본 값으로 적는다(판정 기준과 같은 2026-10-26 E2E). 끊긴 회차는 "
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_execution_capacity::test_the_execution_editor_refuses_to_overwrite_a_newer_save",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "옛 version 저장 409(같은 처리기) — 이 편집기 장면은 따로 재현 안 함",
+   "sentence": "화면: A 가 편집기를 연 뒤 B 가 저장했다. A 의 저장은 막히고 B 의 저장본이 남는다. 그 회차가 그린 최신 저장본에서 고쳐 다시 누르면 저장된다 — 고치지 않고 누르면 대조는 지나지만 바뀐 것이 없어 새 버전을 만들지 않는다(2026-11-01 개선 I5 넓힘)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_key_process_fragment::test_an_unchanged_preset_save_reruns_the_whole_app_like_a_save",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "바뀐 것 없음 — 지금 화면의 같은 판정 함수 · 글(요약 · 판정 기준만 브라우저로 봄)",
+   "sentence": "고치지 않고 누른 「프리셋 저장」(「바뀐 것이 없습니다」)도 저장처럼 앱 전체 회차로 바뀐다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_key_process_fragment::test_card_operations_rerun_only_the_card_and_saving_reruns_the_whole_app",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 팝업 호스트 · 프래그먼트 회차 — React 는 모달 · 컴포넌트 상태로 대신",
+   "sentence": "진짜 프래그먼트 회차로 본다 — 카드 조작은 카드만, 저장·삭제 뒤에는 앱 전체가 새 프로필로 돈다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_home_key_process_fragment::test_deleting_a_preset_in_a_fragment_rerun_keeps_one_saved_meanwhile",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "서버가 공용 프로필을 다시 읽어 고칠 프리셋만 갈아 끼우고 다시 읽은 version 으로 씀",
+   "sentence": "(deleting a preset in a fragment rerun keeps one saved meanwhile)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_home_key_process_fragment::test_promoting_a_preset_in_a_fragment_rerun_keeps_one_saved_meanwhile",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "서버가 공용 프로필을 다시 읽어 고칠 프리셋만 갈아 끼우고 다시 읽은 version 으로 씀",
+   "sentence": "(promoting a preset in a fragment rerun keeps one saved meanwhile)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_home_key_process_fragment::test_saving_the_form_in_a_fragment_rerun_keeps_one_saved_meanwhile",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "서버가 공용 프로필을 다시 읽어 고칠 프리셋만 갈아 끼우고 다시 읽은 version 으로 씀",
+   "sentence": "(saving the form in a fragment rerun keeps one saved meanwhile)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_main_cases_picker::test_a_blank_revision_is_filled_with_the_first_one_once",
+   "confidence": "중",
+   "verdict": "가정",
+   "note": "Q9 가 — 첫 리비전을 보이기만, 쓰기는 사람이 고를 때 짝으로",
+   "sentence": "리비전 칸이 빈 짝(스크립트 등)은 상자가 서는 첫 리비전으로 메운다 — 한 번만 쓴다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_main_cases_picker::test_a_hidden_preference_tab_neither_reads_nor_writes",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "HOME 은 숨은 탭 본문도 회차마다 돈다 — 숨은 상자는 DB 를 읽지도 쓰지도 않는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_main_cases_picker::test_a_notice_left_by_a_closed_popup_goes_to_the_alert_popup",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "팝업 안 칸이 꺼내기 전에 닫혀도 거절이 잠자지 않는다 — 닫힌 회차의 호스트가 알림창으로 넘기고, 곁 칸이 없어 그리지는 않으며, 다음에 팝업을 열 때 때 지난 알림으로 뜨지 않는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_main_cases_picker::test_a_refused_pick_sent_back_by_the_browser_is_not_saved",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "거절 회차가 상자를 되돌려도 브라우저는 새 값을 받기 전까지 거절된 값을 들고 있다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_main_cases_picker::test_a_refused_revision_pick_sent_back_by_the_browser_is_not_saved",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "같은 시나리오 안의 리비전 상자도 거절된 값이 되돌아와 남의 고름을 덮지 않는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_main_cases_picker::test_a_removed_scenario_leaves_the_box_unset",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "목록 밖 시나리오는 「지정 안 함」 으로 보임",
+   "sentence": "영구 삭제는 저장소가 그 Case 를 비우고 화면이 캐시를 비운다 — 다음 회차 상자는 비어 있다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_main_cases_picker::test_a_rename_in_another_session_keeps_the_choice",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "값은 id · 글은 서버가 회마다 짓는 이름",
+   "sentence": "다른 세션이 시나리오·리비전 이름을 바꿔도 지정은 그대로이고 상자는 새 글자를 보인다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_main_cases_picker::test_a_save_failure_notice_waits_for_the_visible_tab",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "콜백이 남긴 알림은 숨은 회차가 꺼내 버리지 않는다 — Preference 가 보이는 회차에 선다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_main_cases_picker::test_a_scenario_named_like_the_unset_choice_can_still_be_unset",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "서버가 unset_choice_label 로 글을 피하고 값은 id(__unset__) 라 시나리오와 갈림",
+   "sentence": "시나리오 이름이 「지정 안 함」 이어도 그 Case 를 비울 수 있고 그 시나리오도 고를 수 있다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_home_main_cases_picker::test_a_stale_revision_pick_does_not_replace_another_sessions_revision",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "화면이 그린 짝으로 대조 — 남의 고름이면 409",
+   "sentence": "같은 시나리오 안의 겹친 리비전 고르기도 남의 고름을 덮지 않는다 — 시나리오만 보던 대조의 구멍이다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_home_main_cases_picker::test_a_stale_revision_pick_does_not_undo_another_sessions_scenario_choice",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "화면이 그린 짝으로 대조 — 남의 고름이면 409",
+   "sentence": "낡은 화면의 리비전 고르기는 남이 방금 바꾼 같은 Case 의 시나리오를 되돌리지 않는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_home_main_cases_picker::test_a_stale_scenario_pick_does_not_replace_another_sessions_choice",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "화면이 그린 짝으로 대조 — 남의 고름이면 409 · 그 Case 칸 안 알림",
+   "sentence": "낡은 화면의 시나리오 고르기는 남이 방금 고른 같은 Case 를 덮지 않고, 진 쪽이 그것을 안다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_home_main_cases_picker::test_a_stale_unset_does_not_clear_another_sessions_choice",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "「지정 안 함」 도 짝 대조 — 남의 고름이면 409",
+   "sentence": "낡은 화면의 「지정 안 함」 도 고름이다 — 남이 방금 고른 지정을 지우지 않는다. 지금 짝이 본 짝 그대로면 평소처럼 비운다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_main_cases_picker::test_a_vanished_scenario_left_in_the_profile_is_cleared_once_with_a_notice",
+   "confidence": "중",
+   "verdict": "가정",
+   "note": "Q9 가 — 읽기가 쓰지 않아 사라진 시나리오 비우기 · 알림을 하지 않는다(보이기만 「지정 안 함」)",
+   "sentence": "보관·삭제 밖의 길로 남은 사라진 시나리오는 상자가 그릴 수 없다 — 비우고 한 번 알린다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_main_cases_picker::test_an_old_value_sent_back_after_another_sessions_pick_is_not_saved",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "고름이 없어도 같다 — 남의 지정을 처음 보이는 회차 뒤의 옛 값은 아무도 고르지 않은 값이다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_main_cases_picker::test_an_unset_case_shows_the_unset_words_not_the_english_placeholder",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "비운 Case 상자 글 = 서버 unset 글(「지정 안 함」) — 영문 자리표시 없음",
+   "sentence": "비운 Case 의 시나리오 상자는 「지정 안 함」 이다 — 영문 「Choose an option」 이 아니다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "코드",
+   "id": "test_home_main_cases_picker::test_an_unset_chip_focus_flashes_that_case_once_on_the_visible_tab",
+   "confidence": "중",
+   "verdict": "부분",
+   "note": "openHomeSettings(탭, Case) 가 그 칸을 1.4초 강조 — 칩은 HOME 보기 갈래 몫이라 끝-끝 미확인",
+   "sentence": "미지정 칩이 적은 Case(`focus_main_case`)는 상자가 **보이는** 첫 회차에 그 칸만 한 번 강조하고 다음 회차에는 걷는다(2026-11-04 사용자 검수 home-u03). 숨은 회차는 꺼내지 않는다 — 탭을 연 회차가 강조한다. 머리 줄은 강조가 없는 회차에도 같은"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_home_main_cases_picker::test_another_cases_save_and_a_rename_do_not_stop_a_stale_pick",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "짝 대조는 그 Case 만 — 다른 Case 저장은 막지 않음",
+   "sentence": "다른 Case 를 고른 저장 · 이름 바꾸기는 그 Case 의 짝을 바꾸지 않아 막지 않고, 다른 Case 는 그대로 옮겨 적는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_main_cases_picker::test_another_sessions_choice_shows_on_the_next_run",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "팝업을 열 때마다 공용 프로필을 다시 받음(staleTime 0)",
+   "sentence": "공용 지정이라 남이 바꾼 값이 다음 회차 상자에 그대로 보인다(이쪽 세션 값으로 안 되쓴다)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_home_main_cases_picker::test_another_sessions_same_pair_is_not_taken_for_this_sessions_save",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "제 저장 판정 없이 짝 대조만",
+   "sentence": "짝은 되돌아올 수 있는 값이다 — 이 세션이 지난번에 저장한 짝과 지금 짝이 같아도 남이 놓은 것일 수 있다. 화면이 그린 짝과 다르면 거절한다(창을 끄고 대조만 본다)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_home_main_cases_picker::test_choosing_saves_the_pair_and_a_new_session_reopens_it",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "시나리오 고르면 첫 리비전과 짝 저장(test_web_home_settings)",
+   "sentence": "시나리오를 고르면 첫 리비전과 짝으로 한 번 저장되고, 리비전을 고르면 그 리비전으로 바뀐다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_main_cases_picker::test_labels_sent_back_instead_of_ids_are_not_written",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "브라우저가 되보낸 **라벨 글자**는 id 가 아니다 — 콜백은 쓰지 않고 상자는 프로필 값이다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_main_cases_picker::test_overlaps_are_saved_and_named_under_the_boxes",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "겹침 줄 = main_case_overlap_notes 그대로(「같은 리비전」 + 풍선)",
+   "sentence": "Case1·Case2 가 같은 짝이어도, Case 가 공식버전과 같은 리비전이어도 저장하고 알리기만 한다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_main_cases_picker::test_own_picks_in_a_row_are_not_held",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "제 고름은 상자가 옮겨진 것이 아니다 — 시나리오 고름이 리비전 상자까지 옮겨도 잇단 고름은 모두 저장한다(「지정 안 함」 도 같다)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_main_cases_picker::test_the_hold_stays_on_the_case_whose_box_moved",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "상자가 옮겨진 Case 만 막는다 — 같은 회차의 다른 Case 고름은 저장한다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_home_main_cases_picker::test_two_picks_on_an_empty_case_do_not_overwrite_silently",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "짝 대조(expected_pair) — 진 쪽 409",
+   "sentence": "비어 있던 Case 를 둘이 함께 고르면 먼저 고른 쪽이 남고 나중 쪽이 안다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_home_main_cases_picker::test_unset_clears_both_cells_of_that_case_only",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "「지정 안 함」 = (None, None) — 짝 대조",
+   "sentence": "(unset clears both cells of that case only)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_a_comparison_scenario_removed_elsewhere_leaves_the_session_and_locks_gap",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "다른 곳(시나리오 관리)에서 비교 시나리오를 보관·영구 삭제하면 HOME 의 다음 회차가 세션의 비교 짝을 걷고 「GAP」 을 잠근다 — 「HOME 설정」 팝업을 열지 않아도."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "브라우저",
+   "id": "test_home_page::test_a_past_data_paste_waiting_to_be_saved_marks_the_settings_box_and_its_tab",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "대기 — 상자 주황 띠(_pending) · Past Data 탭 점 · 저장 뒤 걷힘(browse_settings)",
+   "sentence": "읽어 두고 저장하지 않은 과거 구간이 있으면 사이드바 「HOME 설정」 상자 왼쪽에 주황 띠(key 끝 `_pending`)가, 팝업 안 `Past Data` 탭 이름 옆에 점이 찍힌다. 팝업을 닫아도 남는다(대기는 세션 칸이다). 저장하면 둘 다 사라진다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_a_past_month_takes_the_securement_adjustment_like_a_calculated_month",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "과거 구간 달도 확보율 보정을 받는다 — HOME 은 과거 확보율 행을 합친 **뒤**에 보정을 얹는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_a_preset_absent_from_this_screen_says_so_instead_of_asking_to_choose",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "프리셋의 공정이 이 화면에 하나도 없으면 격자는 「고르세요」가 아니라 없다고 말한다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_a_preset_name_with_markdown_marks_reads_literally_everywhere",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "지어 두었으나 따로 확인하지 않음",
+   "sentence": "프리셋 이름 「P~1~2 *k*」 의 물결표·별표가 사이드바 `주요공정 히트맵` 칸·팝업 라디오·같은 이름 거부 오류에서 마크다운(지움선·기울임)으로 그려졌다(2026-10-26 E2E — 칸이 `P<del>1</del>2 <em>k</em> · 1공정`). 세 자리 모두 글자 그대로 "
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_a_process_group_button_leaves_processes_outside_this_period_as_they_were",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "그룹 단추는 이번 선택지(조회기간) 안 그 그룹 공정만 남긴다. 이번 기간에 보이지 않는 공정은 그룹에 들었든 아니든 지금 상태 그대로다 — 켜져 있던 것은 켜진 채(리비전 프리셋에 실린다), 꺼져 있던 그룹 공정은 꺼진 채다(`apply_dialog_selection`). 공용 공정 "
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_a_second_press_goes_back_to_the_selection_before_the_first_line_class_press",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "칠한 「라인 그룹」 단추를 다시 누르면 전체가 아니라 처음 그룹을 누르기 직전 판정 대상으로 돌아간다 — 공정 몇을 끈 「n / N 공정」 에서 그룹을 눌렀다 다시 누르면 정확히 그 n 개다(공용 공정 값도 그 n 개). 칠한 채 다른 그룹으로 옮겨도 기준값은 처음 것 그대로라 옮긴 단"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_a_stopped_home_keeps_both_page_rows_locked_in_the_panel",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "계산이 멈춰도 패널의 공정 필터 · 주요공정 히트맵 줄은 잠긴 채 선다 — 한 줄이라도 빠지면 그 아래 상자가 줄 높이만큼 움직인다(UI-PRF-03). 잠긴 「HOME 설정」 풍선은 오류 글이 있는 Alarm 을 가리킨다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_a_stopped_home_keeps_the_line_class_row_locked_in_place",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "계산이 멈춘 회차에도 「라인 그룹」 줄은 같은 자리에 잠긴 채 선다 — 대응이 있는 그룹 단추 모두 잠기고 풍선이 까닭(「HOME 설정」 상자와 같은 꼴)이다. 줄이 빠지면 아래 토글이 줄 높이만큼 움직인다(UI-PRF-03). 이번 선택지를 모르는 회차라 칠한 단추도 없고, 기준값도 "
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_advance_scales_the_plan_and_rate_but_leaves_capacity_alone",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "선행은 물량을 앞으로 옮긴 것이라 Capa 가 움직이면 안 된다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_an_unreadable_process_group_profile_only_leaves_the_group_row_out",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "그룹 대응을 읽지 못하면 그룹 줄이 서지 않을 뿐이다 — 팝업은 멈추지 않고 오류 표지도 없다 (계산 밖 보기 보조, DB 를 못 읽으면 HOME 본문이 먼저 알린다). 사이드바 「라인 그룹」 줄도 같다 — 앱 전체 회차의 읽기가 실패하면 줄째 빠지고 HOME 은 그대로 선다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_comparison_gap_is_written_under_the_value",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "비교 GAP 은 값 아래에 붙는다. 선행 GAP(위)과 자리를 나눠 함께 켤 수 있어야 한다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_home_has_no_tab_bar_and_starts_with_the_dashboard",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "HOME 은 탭 없이 Main 한 화면이다(2026-11-02 사용자 요청 — 전에는 Main·Preference·Past Data 세 탭). 탭 줄이 없어 화면 탭 줄 바로 밑에서 Summary 가 시작하고, 차트는 첫 회차부터 그린다. 공용 설정 팝업 안의 탭 다섯은 팝업을 열었을 "
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "브라우저",
+   "id": "test_home_page::test_past_data_paste_opens_inside_its_table_box_in_the_settings_popup",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "붙여넣기 칸이 그 표 상자 안에 펴지고 「닫기」 로 걷힘",
+   "sentence": "붙여넣기 칸은 그 표 상자 안에 펴진다 — Past Data 는 이미 「HOME 설정」 팝업 안이라 팝업을 또 열 수 없다(Streamlit 은 팝업 안 팝업을 막는다). 「닫기」 로 걷고, 팝업은 그대로 열려 있다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_past_months_join_the_month_axis_while_the_toggle_is_on",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "기본은 켬이다. 넣어 둔 과거 구간이 조회 범위 안이면 월 축에 그대로 붙는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험 · 브라우저",
+   "id": "test_home_page::test_presets_are_made_renamed_promoted_and_deleted_from_preference",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "만들기 · 이름 바꾸기 · 기본으로 · 삭제 · 기본 겹침 거절(test_web_home_settings) · 새 프리셋 브라우저 저장(개수 +1)",
+   "sentence": "「HOME 설정」 팝업 Preference 의 「주요공정 히트맵 프리셋」 — 만들기·이름 바꾸기·기본으로·삭제."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_renaming_the_viewed_preset_from_preference_carries_the_view_on_return",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "보던 프리셋의 이름을 「HOME 설정」 팝업 Preference 에서 두 번 바꾸고 팝업을 닫으면 첫 화면부터 새 이름이다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "지문",
+   "id": "test_home_page::test_the_advance_shipment_editor_offers_past_months_too",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "달 = HOME 월 축(Past Data 포함 기본 켬) — threshold/advance 표 덩이 같음",
+   "sentence": "선행 입고 실적은 실적이라 지난 달에 넣는다 — 편집기 칸은 LOB 월 축의 과거 달까지 연다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_the_advance_shipment_toggle_writes_notes_in_the_density_cells",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "「선행 입고」 를 켜면 선행 입고 실적이 Density 칸 오른쪽 끝, 값과 같은 높이에 적힌다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_the_dashboard_stays_drawn_behind_the_settings_popup",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "뒤 그림은 HOME 보기 갈래",
+   "sentence": "「HOME 설정」 팝업은 대시보드 위에 뜬다 — 연 회차에도 여덟 Figure 를 같은 차례로 그린다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_the_line_class_row_applies_one_process_group_at_once",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "사이드바 「LOB 표시 조건」 카드의 주요 Case 칩 바로 밑에 「라인 그룹」 줄이 선다(2026-12-01 사용자 요청) — 대응이 있는 그룹만 그룹 목록 차례로, 대응이 0행이면 줄째 없다. 이번 선택지에 그 그룹 공정이 없으면 팝업처럼 잠그고 같은 까닭 풍선이다(UI-INP-07"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "브라우저(그림)",
+   "id": "test_home_page::test_the_notice_display_tab_repeats_no_words_and_keeps_no_empty_gaps",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "Capa 요약 · 표시 — 버전 줄 하나 · 칸 이름 숨김(스크린숏 07)",
+   "sentence": "HOME 설정 「Capa 요약 · 표시」(2026-11-09 사용자 검수 g18 「중간중간 중복되는 문구(공지)나 여백이 있는데 최적화해」 — 그때 이름 「공지 · 표시」). Capa 요약 버전 줄에 옛 「공지 중 · 내림」 꼬리가 없고 글 칸 이름 「Capa 요약」 은 숨는다 — 상자"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_the_past_toggle_round_trip_takes_each_remembered_merge",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "Past Data 를 끄고 켜는 두 키(과거 프로필 version 0 · 저장 version)를 둘 다 기억한다 — 오가는 회차가 합치기를 다시 하지 않고, 켠 회차는 과거 달을, 끈 회차는 계산 구간만 그린다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_the_preset_dialog_closes_when_every_preset_was_deleted_meanwhile",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "팝업을 여는 사이 프리셋이 모두 지워졌으면 고를 것이 없다 — 팝업을 닫고 앱 전체를 다시 돌려 칸이 「프리셋 없음」 으로 잠긴다(빈 라디오 팝업을 세우지 않는다)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_the_preset_dialog_lists_presets_saved_after_home_last_ran",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "주요공정 히트맵 팝업은 열 때 공용 프리셋을 다시 읽는다(`dialog_host` 「쓰는 쪽이 지키는 것」 1)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_the_process_filter_reads_the_shared_process_groups_when_it_opens",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "공정 필터 팝업은 여는 회차에 공용 라인 그룹 대응을 읽어 작업 줄 아래 그룹 단추 줄을 세운다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_the_sidebar_picks_a_key_process_preset_and_the_heatmap_follows",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "주요공정 히트맵은 사이드바 `주요공정 히트맵` 줄에서 고른 프리셋의 공정을 그린다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_the_two_display_toggles_are_part_of_the_figure_cache_key",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "EDP 포함 여부와 선행 반영 여부는 그림을 바꾼다. 캐시 키에 없으면 옛 그림이 남는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_the_unapplied_month_notice_is_a_state_alert_not_a_box",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "선행 B/O 를 적용하지 못한 달은 제목 줄 밑에 상자를 세우지 않고 상태 알림(`HM-04`)으로 낸다 — 달이 바뀔 때만 알림창에 뜨고 Alarm 에 남는다(2026-11-03 결정 보드 D2 (나)). 달이 없어진 회차는 「없음」 표지(해소)다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_page::test_the_value_never_moves_or_shrinks_when_gaps_are_switched_on",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "선행·GAP 을 어떻게 켜도 원 데이터의 크기와 자리는 그대로여야 한다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_settings_kept_figures::test_a_comparison_picked_in_the_popup_is_drawn_when_it_closes",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "비교 시나리오를 팝업 Preference 에서 고르면 열린 동안은 만들지 않고, 닫는 회차가 GAP·덤벨을 그린다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_settings_kept_figures::test_a_month_axis_change_under_the_popup_keeps_figures_and_axis_together",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "팝업이 열린 동안 월 축이 바뀌어도(Past Data 저장으로 과거 달이 붙는 등) 뒤의 그림과 가로 스크롤 시작 칸은 팝업을 열기 전 그림의 축을 함께 쓴다 — 그림만 옛것이고 축이 새것이면 칸이 어긋난다. 닫는 회차에 새 축으로 함께 바뀐다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_settings_kept_figures::test_a_save_in_the_popup_builds_nothing_and_closing_draws_it",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "Top5 저장은 팝업이 열린 동안 그림을 만들지 않고 팝업을 열기 전 그림을 그대로 보낸다. 팝업을 닫는 회차가 새 구간으로 한 번 만든다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_settings_kept_figures::test_profiles_saved_elsewhere_and_unsaved_edits_reach_the_dashboard_on_close",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "팝업이 열린 동안 바뀐 것(다른 세션이 저장한 판정 기준·과거 구간, 이 세션의 미저장 편집)이 팝업을 닫은 회차의 그림에 들어간다. 다시 만드는 묶음은 의존 표와 같다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_settings_kept_figures::test_several_saves_in_the_popup_build_once_when_it_closes",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "저장을 세 번 해도 팝업이 열린 동안에는 만들지 않고, 닫을 때 마지막 값으로 한 번 만든다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_home_settings_kept_figures::test_the_loading_bar_takes_the_same_steps_whether_the_popup_is_open_or_not",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "입장 화면이 `HOME_LOADING_STAGES` 퍼센트를 읽는다. 팝업이 열린 회차도(그 전 그림을 그대로 쓰는 회차까지) 같은 단계를 지난다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_page_tabs::test_a_manual_downtime_draft_marks_the_equipment_tab_and_the_change_chip_from_any_page",
+   "confidence": "상",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "가용설비 현황 Preference 「입력 비가동」 초안은 세션 칸이라 화면을 옮겨도 남지만 새로고침 · 테마 전환에는 사라진다(2026-11-19 사용자 요청). 어느 화면에서나 가용설비 현황 탭에 점, 머리 변경 칩 「저장 안 함」 에 Preference 탭을 가리키는 한 줄이 선다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_past_data::test_a_failed_past_save_keeps_the_typed_note_and_the_draft",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "실패면 대기 · 메모를 지우지 않음(onDone 은 saved 때만)",
+   "sentence": "저장이 오류로 끝난 회차는 적은 메모와 읽어 둔 표를 지우지 않는다 — 다시 누르면 그대로 실린다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_past_data::test_a_paste_the_dialog_cannot_read_queues_nothing_so_save_cannot_wipe_the_table",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "못 읽는 붙여넣기 422 — 대기에 들지 않음",
+   "sentence": "못 읽는 붙여넣기는 붙여넣기 칸에 행 예시와 함께 오류로 남고 대기에 들어가지 않는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_past_data::test_a_saved_past_note_is_not_carried_into_the_next_save",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "저장 성공이면 메모 칸 비움",
+   "sentence": "저장에 성공하면 변경 메모 칸이 빈다 — 다시 적지 않은 메모가 다음 붙여넣기 저장의 기록에 실렸다(2026-11-08 점검 u3-02). 메모 없는 저장의 기록은 기본 출처다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_past_data::test_the_paste_box_says_its_rules_by_alert_and_stands_the_template_in_its_action_row",
+   "confidence": "중",
+   "verdict": "실패",
+   "note": "양식 내려받기(CSV)를 짓지 않았다 · 규칙 글은 칸 밑 캡션(알림창 아님)",
+   "sentence": "칸을 펴면 되돌릴 수 없는 덮어쓰기와 그 표의 규칙은 알림창이 말하고(칸 안 글 · 풍선 없음), 양식 내려받기는 칸의 작업 줄에 선다. 칸을 걷으면 양식도 걷힌다(2026-11-05 검수 static-37)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_preference_profile_conflicts::test_a_changed_process_label_still_restores_the_saved_processes",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "공정 칸 key 에는 보이는 글자도 든다 — key 가 붙은 multiselect 는 위젯 id 에 선택지 글자가 들지 않아, 빼 두면 공정 목록이 바뀐 회차(이 화면에 없는 공정이 생김)에 고르던 값이 저장본 대신 남는다. key 가 없던 때처럼 저장본으로 다시 선다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_preference_profile_conflicts::test_a_double_press_after_another_session_saved_keeps_the_refusal",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "B 가 먼저 저장한 뒤 A 가 옛 화면에서 저장을 빠르게 두 번 누른다(판정 기준과 같은 꼴 — `tests/test_threshold_editor.py`)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_preference_profile_conflicts::test_a_double_press_reports_the_save_not_a_conflict",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "판정 기준과 같은 흉내다 — 누른 화면의 위젯 값과 끊긴 회차가 남긴 편집 시작 version 을 되살려 한 번 더 보낸다(`tests/test_threshold_editor.py`)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_preference_profile_conflicts::test_a_preset_renamed_by_someone_else_is_not_saved_over_another_preset",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "고칠 프리셋의 이름이 바뀌면 「고칠 프리셋」 이 맨 앞 프리셋으로 넘어간다 — 그 회차의 제출을 쓰면 맨 앞 프리셋을 그대로 다시 쓰고 「저장했습니다」 를 띄웠다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_preference_profile_conflicts::test_a_preset_save_from_a_stale_screen_is_rejected",
+   "confidence": "하",
+   "verdict": "통과",
+   "note": "고칠 프리셋이 바뀌었으면 거절(_stale_key_process_target 그대로)",
+   "sentence": "(a preset save from a stale screen is rejected)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_preference_profile_conflicts::test_a_save_on_a_fresh_screen_still_saves",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "새 화면에서 고친 세 저장은 저장한다. 앞 저장의 성공 알림은 느린 둘째 누름의 창 안 회차에 다시 서므로(write_guard.held_notice) 창은 시험이 0 으로 정한다 — 저장마다 그 알림 하나만 본다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_preference_profile_conflicts::test_a_summary_save_from_a_stale_screen_is_rejected_not_reported_as_saved",
+   "confidence": "하",
+   "verdict": "통과",
+   "note": "옛 version 409 · 저장본 그대로(test_summary_saves_then_reports_unchanged_then_refuses_a_stale_form)",
+   "sentence": "(a summary save from a stale screen is rejected not reported as saved)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_preference_profile_conflicts::test_a_top5_band_save_from_a_stale_screen_is_rejected",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "(a top5 band save from a stale screen is rejected)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_preference_profile_conflicts::test_after_a_refused_preset_save_name_and_processes_show_the_latest_save",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "남의 저장에 거부된 뒤 이름·공정 두 칸이 **둘 다** 고칠 프리셋의 최신 저장본이다(Top5 구간과 같은 꼴, 2026-11-01 결정 N7-preset). 칸에 key 가 없으면 위젯 id 가 값을 따라 남이 바꾼 칸만 새로 섰다 — 공정만 바뀌면 이름 칸에 이 화면이 친 이름이,"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_preference_profile_conflicts::test_after_a_refused_top5_save_both_boxes_show_the_latest_save",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "남의 저장에 거부된 뒤 두 칸이 **둘 다** 최신 저장본이다 — 남이 바꾼 칸만 새로 서고 안 바꾼 칸은 이 화면이 친 값이 남아 아무도 정하지 않은 구간(하한 80 · 상한 180)이 섞여 보였고, 다시 누르면 그대로 저장됐다(2026-10-27 표적 E2E)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_preference_profile_conflicts::test_another_preset_changed_meanwhile_still_lets_this_preset_save",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "다른 프리셋을 남이 고친 것은 거부하지 않는다 — 다시 읽은 묶음에 이 프리셋만 갈아 끼운다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_preference_profile_conflicts::test_make_default_after_another_preset_changed_keeps_working",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "기본이 그대로면(다른 프리셋의 공정만 바뀐 저장) 「기본으로」 는 지금처럼 쓴다 — 다시 읽은 묶음에 고칠 프리셋만 맨 앞으로 옮긴다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_preference_profile_conflicts::test_make_default_after_someone_else_changed_the_default_is_rejected",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "지어 두었으나 따로 확인하지 않음",
+   "sentence": "화면이 본 기본과 지금 기본이 다르면 「기본으로」 를 거절한다(2026-11-08 사용자 답 U2 — 묶음에 하나뿐인 값이라 이 값만 본다). 고칠 프리셋(셋째)은 그대로라 고칠 프리셋 대조로는 지나던 길이다 — 전에는 남이 방금 정한 기본을 말없이 덮고 「기본 프리셋으로 옮겼습니다」 "
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_preference_profile_conflicts::test_make_default_on_a_stale_screen_is_rejected",
+   "confidence": "하",
+   "verdict": "통과",
+   "note": "기본 프리셋이 바뀐 뒤의 「기본으로」 409",
+   "sentence": "(make default on a stale screen is rejected)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_preference_profile_conflicts::test_switching_the_preset_to_edit_still_shows_each_saved_preset",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "두 칸의 key 는 고칠 프리셋 저장본을 따른다 — 다른 프리셋으로 옮기면 그 프리셋의 저장본이 서고, 돌아오면 친 값이 아니라 저장본이다(key 가 없던 때와 같다)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_a_double_press_after_another_session_saved_keeps_the_refusal",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "B 가 먼저 저장한 뒤 A 가 옛 화면에서 「판정 기준 저장」을 빠르게 두 번 누른다 (2026-10-26 E2E)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_a_double_press_of_save_reports_the_save_not_a_conflict",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "「판정 기준 저장」을 사람 더블클릭 간격으로 두 번 누르면 성공 하나만 알린다(2026-10-26 E2E)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_a_double_press_that_cut_the_first_run_still_empties_the_note",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "둘째 누름이 첫 저장의 뒷정리를 끊으면 칸을 비울 표지가 없다 — 제 저장임을 알아본 둘째 회차가 칸을 비운다. AppTest 는 두 요청을 겹칠 수 없어 누른 화면의 위젯 값과 끊긴 회차가 남긴 본 version 을 되살려 한 번 더 보낸다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_a_held_second_press_keeps_the_note_on_months_outside_the_view",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "남의 저장에 거부된 누름의 둘째 누름(거부를 다시 알리고 쓰지 않는다 — write_guard)도 다시 돌지 않는 회차다 — 그 남의 저장이 든 조회기간 밖 월별 기준 표지가 거부와 함께 그대로 선다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_a_hidden_month_that_blocks_a_new_default_can_be_cleared",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "지어 두었으나 따로 확인하지 않음",
+   "sentence": "(a hidden month that blocks a new default can be cleared)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_a_month_edit_refused_by_another_sessions_save_does_not_come_back_on_the_next_press",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "남의 저장에 거부된 뒤 표는 최신 저장본으로 다시 서고, 다시 누르면 옛 편집을 쓰지 않는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_a_month_edit_sent_with_the_press_still_reaches_the_version_check",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "남이 먼저 저장한 뒤의 제출 회차는 표가 새 저장본으로 서지만 대조 값이 옛 version 이라 저장소가 거부한다 — 「바뀐 것이 없습니다」 나 조용한 저장이 되지 않는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_a_press_refused_by_another_sessions_save_keeps_the_hidden_month_note_and_the_latest_cells",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "HOME 보기(본문 · 사이드바 칸 · 그림) 갈래 몫",
+   "sentence": "남의 저장에 거부된 누름 — 거부 뒤 회차와 그 누름의 둘째 누름(held) 회차 모두 조회기간 밖 월별 기준 줄이 거부 옆에 서고, 기본 두 칸과 월별 표는 남의 최신 저장본으로 선다. 숨은 달 안내 (거부 · held 회차도 그림)와 칸 key 의 저장본 version(옛 칸의 친 "
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_a_refused_save_keeps_the_note_on_months_outside_the_view",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "검증 오류(범위 밖 · 거꾸로 짝)로 거부한 회차도 쓰지 않아 다시 돌지 않는다 — 누르지 않은 회차와 같은 화면이게 조회기간 밖 월별 기준 표지가 오류와 함께 그대로 선다. 원인이 보이는 칸(기본 1095 · 26.02 경고 130)이라 오류 글은 숨은 달을 말하지 않는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_a_refused_save_keeps_the_typed_note",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "거절된 저장(범위 밖 값 · 남의 저장)은 적은 메모를 지우지 않는다 — 까닭을 고쳐 다시 누르면 그 메모가 실린다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_a_reversed_month_is_rejected_with_its_name",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "지어 두었으나 따로 확인하지 않음",
+   "sentence": "(a reversed month is rejected with its name)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_a_save_after_another_session_saved_is_rejected",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "(a save after another session saved is rejected)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_a_save_without_changes_keeps_the_note_on_months_outside_the_view",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "「바뀐 것이 없습니다」 회차는 쓰지 않아 다시 돌지 않는다 — 누르지 않은 회차와 같은 화면이게 조회기간 밖 월별 기준 표지(지우기 칸)도 그대로 선다(개선 I5)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "브라우저",
+   "id": "test_threshold_editor::test_a_save_without_changes_makes_no_new_version",
+   "confidence": "하",
+   "verdict": "통과",
+   "note": "「판정 기준 저장」 다시 — 바뀐 것이 없습니다",
+   "sentence": "바꾼 것 없는 「판정 기준 저장」 은 새 버전을 만들지 않고 「바뀐 것이 없습니다」 를 알린다(2026-11-01 개선 I5 — E2E #41: v2→v3→v4). 칸이 정수 퍼센트를 오가는 것(1.12 → 112 → 112 ÷ 100)은 바뀐 것이 아니다. 변경 메모만 적은 저장도 같"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_a_saved_note_leaves_the_field_so_the_next_save_does_not_repeat_it",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "저장에 성공하면 변경 메모 칸이 빈다 — 다시 적지 않은 메모가 값만 고친 다음 저장의 기록에 실렸다(2026-11-08 점검 u3-02)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_a_second_press_with_another_note_keeps_the_note_it_did_not_save",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "앞 회차가 끝나기 전에 온 다른 메모의 둘째 누름은 제 저장으로 판정되어 쓰이지 않는다 — 그 메모까지 비우면 흔적 없이 사라진다. 첫 누름의 메모일 때만 비운다(2026-11-08 리뷰)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_a_single_press_after_a_held_double_press_saves_from_the_latest_version",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "남의 저장 뒤 옛 화면에서 두 번 누르면 둘 다 거부된다. 그 뒤 최신 화면을 보고 새 값을 적어 한 번 누른 저장은 저장된다(2026-10-26 E2E)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_a_slow_second_press_of_save_repeats_the_success",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "느린 두 번 누름(둘째 누름이 첫 저장 뒤 새로 그린 칸에 닿는다 — 같은 값이라 바뀐 것이 없다)은 「바뀐 것이 없습니다」 로 방금 성공을 덮지 않는다(write_guard.held_notice 창 안)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "지문",
+   "id": "test_threshold_editor::test_a_stored_half_step_threshold_opens_as_its_whole_percent_and_saves_as_it",
+   "confidence": "하",
+   "verdict": "부분",
+   "note": "칸 값 = home_preference._cell_percent 그대로(지문 같음) — 반 칸 저장본 장면은 따로 재현 안 함",
+   "sentence": "옛 관례로 반 칸 낮춰 저장한 1.095·0.995·1.195 는 칸에 110·100·120 으로 서고, 다른 칸을 고쳐 저장하면 손대지 않은 칸도 정수 % 의 T/100 으로 저장된다(2026-11-01 사용자 결정 — 판정은 그대로다). 아무것도 고치지 않은 저장은 같은 기준이라 쓰"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "서버 시험",
+   "id": "test_threshold_editor::test_a_threshold_outside_the_range_is_refused_naming_the_cell_and_the_range",
+   "confidence": "하",
+   "verdict": "통과",
+   "note": "1095 칸 422 + 그 칸 글",
+   "sentence": "판정 기준 값이 50 ~ 300% 밖이면 저장하지 않고 저장 단추 아래에 어느 칸(달 · 항목 · 값)인지와 받는 범위를 적는다(2026-11-01 사용자 결정 「제약 확보율처럼 50 ~ 300% 밖은 저장을 막음」 — 1095 같은 오타가 그대로 저장됐다). 저장소의 헤더 versio"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_an_official_preset_with_a_zero_threshold_still_opens_the_editor",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "지어 두었으나 따로 확인하지 않음",
+   "sentence": "(an official preset with a zero threshold still opens the editor)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_an_out_of_range_month_outside_the_view_points_to_the_clear_box",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "조회기간 밖 달 범위 밖 — _reject_out_of_range 그대로(고칠 길 글) · 장면 재현 안 함",
+   "sentence": "조회기간 밖 달에 범위 밖 옛 저장본(2026-11-01 E2E 의 1095% 오타)이 남아 있으면 그 달을 적고 고칠 길(조회기간 넓히기 · 「조회기간 밖 월별 기준 지우기」)까지 적어 거부한다. 지우기를 체크하면 저장된다. 읽기 · 판정은 막지 않는다 — 옛 저장본은 그대로 그려진다"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_an_unsaved_profile_shows_the_default_it_falls_back_to",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "(an unsaved profile shows the default it falls back to)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_an_unsent_month_edit_is_dropped_when_another_session_saves_meanwhile",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "탭을 오가는 회차(제출 아님)가 남의 저장을 그리면 이 화면의 보내지 않은 월별 편집은 버려진다 — 본 version 만 최신으로 올라간 채 옛 편집이 남아 남의 월별 기준을 거부 없이 덮었다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_both_default_fields_stand_from_the_latest_save_together",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "남이 기본 확보만 바꿔 저장하면 이 화면의 두 칸이 함께 최신 저장본으로 선다 — key 없는 칸은 값이 바뀐 칸만 새로 서서 남의 확보 값과 이 화면이 친 경고 값이 섞인 채 저장됐다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_month_cells_are_float_even_when_no_month_is_filled",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "두 줄 모두 빈 달도 float64 칸이다 — Arrow null 칸이면 남의 저장으로 첫 값이 들어온 회차에 키 있는 fixed 편집표의 데이터 서명이 바뀌어 폼 안의 보내지 않은 편집이 사라진다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_month_cells_take_a_decimal_point_and_save_the_rounded_whole_percent",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "월별 표 칸은 소수점을 받고 사사오입한 정수 % 로 보인다(2026-11-01 E2E). 칸의 `step` 이 1 이면 Glide 숫자 편집기가 소수점 키를 버려(소수 자리 0) 「109.5」 를 친 칸이 1095 가 되어 아무 경고 없이 1095% 로 저장됐다. 저장은 사사오입 정수 "
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "지문",
+   "id": "test_threshold_editor::test_months_outside_the_view_survive_a_save",
+   "confidence": "하",
+   "verdict": "통과",
+   "note": "새 앱 저장 뒤 지금 앱이 읽은 판정 기준 = 월별 예외 3 → 4개월(조회기간 밖 29.06 남음) · 지문 26/26",
+   "sentence": "(months outside the view survive a save)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_saving_writes_the_defaults_and_only_the_months_that_were_filled",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "지어 두었으나 따로 확인하지 않음",
+   "sentence": "(saving writes the defaults and only the months that were filled)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_the_default_fields_take_a_decimal_point_and_save_the_rounded_whole_percent",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "기본 확보 · 경고 칸도 월별 칸처럼 소수를 받아 사사오입한 정수 % 로 읽는다(2026-11-01 사용자 결정 — 109.5 → 110, 99.5 → 100). 정수 숫자 칸(`%d`)은 브라우저가 친 글을 `parseInt` 로, 서버가 `int()` 로 읽어 109.5 를 말없이 "
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_the_editor_renders_a_zero_default_and_rejects_saving_it",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "지어 두었으나 따로 확인하지 않음",
+   "sentence": "(the editor renders a zero default and rejects saving it)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_the_first_save_of_an_unsaved_profile_writes_the_values_it_shows",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "저장본이 없으면(v0 — 보이는 값은 공식버전 프리셋·코드 기본값) 고치지 않은 저장도 그 값을 공용 기준으로 고정한다 — 바꾼 것 없는 저장 판정(개선 I5)은 저장본이 있을 때만이다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_the_range_ends_are_saved",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "300 과 50 은 범위 안이다(양 끝 포함). 49.5 는 사사오입한 정수 50 으로 읽어 든다 — 범위도 저장할 정수 % 로 견준다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_typed_decimals_that_round_to_the_saved_values_are_unchanged_and_the_range_still_refuses",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "바뀐 것 없음 — 지금 화면의 같은 판정 함수 · 글(요약 · 판정 기준만 브라우저로 봄)",
+   "sentence": "소수 칸 사사오입(2026-11-01 밤 답 ③)과 바꾼 것 없는 저장(개선 I5) · 범위 거부(답 ②)가 한 편집기에서 함께 선다. 저장본 112 · 100 · 26.02 확보 120 에 111.6 · 100.4 · 119.5 를 치면 저장할 정수 % 가 그대로라 쓰지 않고 「바뀐 "
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_typed_default_values_survive_reruns_of_the_same_saved_version",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "같은 저장본 안에서는 친 값이 회차를 넘어 남는다 — key 가 바뀌는 것은 저장본이 바뀔 때뿐이다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_threshold_editor::test_unsaved_default_fields_follow_a_new_official_preset_together",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "저장본이 없는 v0 의 두 칸은 최신 공식버전 프리셋 값이다 — 공식버전이 바뀌어 그 값이 바뀌면 두 칸이 함께 새 값으로 선다(version 만 key 에 두면 v0 에 머문 칸이 옛 프리셋을 들고 있었다)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_top5_band::test_the_unsaved_band_caption_picks_the_particle_after_the_percent",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "저장 이력이 없을 때 Preference 캡션이 「기본값 50%~200% 을 씁니다」 였다(2026-10-26 E2E). `%` 는 퍼센트로 읽어 받침이 없으므로 「200%를」 이다 — 조사는 `korean_particle` 이 고른다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_cutoff_save_without_changes_writes_nothing",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "가용설비 현황 Cut-off(그 화면 갈래)",
+   "sentence": "(a cutoff save without changes writes nothing)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_display_order_save_without_changes_makes_no_new_version",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "Admin 공용 표시순서(그 화면 갈래)",
+   "sentence": "고친 칸 없이 누른 「공용 표시순서 저장」 은 새 버전 없이 저장 줄 바로 아래 칸에 「바뀐 것이 없습니다」 를 띄운다. 변경 메모만 적어도 같고, 칸을 고치면 평소대로 저장한다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_double_press_of_the_execution_save_that_cut_the_first_run_still_empties_the_note",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "둘째 누름이 첫 저장의 뒷정리를 끊으면 칸을 비울 표지가 없다 — 제 저장임을 알아본 둘째 회차가 칸을 비운다. AppTest 는 두 요청을 겹칠 수 없어 누른 화면의 위젯 값과 끊긴 회차가 남긴 본 version 을 되살려 한 번 더 보낸다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_failed_monthly_amount_save_keeps_the_note_on_months_outside_the_view",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "저장이 오류(`BOOTSTRAP_ERRORS` — DB 잠김 · 디스크 등)로 끝난 회차도 쓰지 않아 다시 돌지 않는다 — 누르지 않은 회차와 같은 화면이게 조회기간 밖 저장분 표지가 오류와 함께 그대로 선다(판정 기준과 같다). 오류 글은 숨은 달을 말하지 않는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_failed_monthly_amount_save_keeps_the_typed_memo",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "저장이 오류로 끝난 회차는 적은 메모를 지우지 않는다 — 다시 누르면 그 메모가 실린다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_key_process_preset_save_without_changes_makes_no_new_version",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "고칠 프리셋의 이름·공정 그대로 누른 「프리셋 저장」 은 새 버전 없이 「바뀐 것이 없습니다」 다. 공정 차례만 바꿔도 바뀐 것이다(고른 차례가 행 순서) — 저장한다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "브라우저",
+   "id": "test_unchanged_profile_saves::test_a_new_preset_is_never_an_unchanged_save",
+   "confidence": "하",
+   "verdict": "통과",
+   "note": "「＋ 새 프리셋」 저장 — 개수 3 → 4",
+   "sentence": "「＋ 새 프리셋」 은 늘 새로 넣는 저장이라 견주지 않는다 — 저장본 없는 v0 의 첫 프리셋도 쓴다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_refused_execution_save_keeps_the_typed_note",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "남의 저장에 거부된 저장은 적은 메모를 지우지 않는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_saved_display_order_note_is_not_carried_into_the_next_save",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "Admin 공용 표시순서(그 화면 갈래)",
+   "sentence": "저장에 성공하면 변경 메모 칸이 빈다 — 다시 적지 않은 메모가 값만 고친 다음 저장의 기록에 실렸다(2026-11-08 점검 u3-m2). 바꾼 것 없는 저장은 쓰지 않아 칸을 지킨다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_saved_execution_note_is_not_carried_into_the_next_save",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "저장에 성공하면 변경 메모 칸이 빈다 — 다시 적지 않은 메모가 값만 고친 다음 저장의 기록에 실렸다(2026-11-08 점검 u3-02). 바꾼 것 없는 저장은 쓰지 않아 칸을 지킨다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_saved_monthly_amount_note_is_not_carried_into_the_next_save",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "저장에 성공하면 변경 메모 칸이 빈다 — 다시 적지 않은 메모가 값만 고친 다음 저장의 기록에 실렸다(2026-11-08 점검 u3-02). 바꾼 것 없는 저장은 쓰지 않아 칸을 지킨다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_second_press_of_the_execution_save_keeps_the_note_it_did_not_save",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "앞 회차가 끝나기 전에 온 다른 메모의 둘째 누름은 제 저장으로 판정되어 쓰이지 않는다 — 그 메모는 칸에 남긴다(판정 기준과 같은 꼴)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_slow_second_press_empties_only_the_note_the_first_press_wrote",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "버전 대조가 없는 저장의 둘째 누름은 첫 회차의 뒤따름을 밀어내고 「바뀐 것 없음」 으로 끝나 회차가 다시 돌지 않는다 — 첫 누름이 쓴 메모면 칸을 비우고, 다른 메모면 남긴다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_slow_second_press_of_a_preset_save_repeats_the_success",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "고친 프리셋 저장의 느린 두 번 누름은 새로 그린 저장본과 같아 바뀐 것이 없지만, 창 안이라 방금 성공(이름 있는 알림)을 그대로 둔다(write_guard.held_notice)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_slow_second_press_of_the_advance_load_repeats_the_success",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "느린 두 번 누름은 「바뀐 것이 없습니다」 로 방금 성공을 덮지 않는다 (write_guard.held_notice)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_slow_second_press_of_the_cutoff_save_repeats_the_success",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "가용설비 현황 Cut-off(그 화면 갈래)",
+   "sentence": "새로 그린 같은 표에 닿은 둘째 누름 — 창 안이면 쓰지 않고 방금 성공을 다시 낸다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_slow_second_press_of_the_display_order_save_repeats_the_success",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "Admin 공용 표시순서(그 화면 갈래)",
+   "sentence": "느린 두 번 누름(둘째 누름이 첫 저장 뒤 새로 그린 표에 닿는다 — 같은 표라 바뀐 것이 없다)은 「바뀐 것이 없습니다」 로 방금 성공을 덮지 않는다(write_guard.held_notice 창 안)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_slow_second_press_of_the_execution_save_repeats_the_success",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "느린 두 번 누름은 「바뀐 것이 없습니다」 로 방금 성공을 덮지 않는다 (write_guard.held_notice)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_slow_second_press_of_the_summary_note_repeats_the_success",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "느린 두 번 누름(둘째 누름이 누른 화면의 글을 한 번 더 보낸다)은 새로 그린 저장본과 같아 바뀐 것이 없지만, 창 안이라 방금 성공을 그대로 둔다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_slow_second_press_of_the_top5_band_repeats_the_success",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "느린 두 번 누름(둘째 누름이 누른 화면의 구간을 한 번 더 보낸다)은 새로 그린 저장본과 같아 바뀐 것이 없지만, 창 안이라 방금 성공을 그대로 둔다(write_guard.held_notice — Capa 요약과 같다)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "브라우저 · 서버 시험",
+   "id": "test_unchanged_profile_saves::test_a_summary_note_save_without_changes_makes_no_new_version",
+   "confidence": "하",
+   "verdict": "통과",
+   "note": "Capa 요약 그대로 — 바뀐 것이 없습니다",
+   "sentence": "지금 Capa 요약 그대로 누른 「Capa 요약 저장」 은 새 버전 없이 「바뀐 것이 없습니다」 다. 글을 고치면 저장한다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_a_top5_band_save_without_changes_makes_no_new_version",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "지금 구간 그대로 누른 「확보율 구간 저장」 은 새 버전 없이 「바뀐 것이 없습니다」 다 — 퍼센트 칸을 오간 끝자리(0.7 → 70.0 → 0.7000…01)는 바뀐 것이 아니다. 하한을 고치면 저장한다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_an_advance_load_save_without_changes_makes_no_new_version",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "보이는 달의 값 그대로 누른 「선행 B/O 저장」 은 새 버전 없이 「바뀐 것이 없습니다」 를 띄우고, 조회기간 밖 저장분 표지도 누르지 않은 회차처럼 선다. 메모만 적어도 같고, 칸을 고치면 저장한다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_an_advance_shipment_save_without_changes_makes_no_new_version",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "선행 입고 실적도 선행 B/O 와 같은 규칙이다 — 그대로 누르면 새 버전 없이 「바뀐 것이 없습니다」, 칸을 고치면 저장한다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_an_execution_capacity_save_without_changes_makes_no_new_version",
+   "confidence": "하",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "고친 칸 없이 누른 「확보율 보정 저장」 은 새 버전 없이 「바뀐 것이 없습니다」 를 띄우고, 누르지 않은 회차가 그리던 짝 없는 행 안내도 그대로 선다. 메모만 적어도 같고, 칸을 고치면 저장한다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_an_old_screen_still_reaches_the_cutoff_conflict",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "가용설비 현황 Cut-off(그 화면 갈래)",
+   "sentence": "남의 저장 뒤 옛 화면의 누름은 견주지 않는다 — 「바뀐 것이 없습니다」 가 충돌을 덮지 않는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_an_unchanged_preset_save_right_after_a_promotion_still_says_so",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "바뀐 것 없음 — 지금 화면의 같은 판정 함수 · 글(요약 · 판정 기준만 브라우저로 봄)",
+   "sentence": "「기본으로」·「삭제」 는 프리셋 저장과 같은 알림 칸에 적는다. 그 직후(느린 둘째 누름의 창 안) 고치지 않고 누른 「프리셋 저장」 은 방금 저장의 둘째 누름이 아니다 — 「기본으로」 알림을 다시 그리지 않고 「바뀐 것이 없습니다」 를 세운다(2026-11-01 리뷰 — 칸 이름만 보"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_unchanged_profile_saves::test_the_first_save_of_an_unsaved_profile_still_writes",
+   "confidence": "하",
+   "verdict": "코드",
+   "note": "같은 저장 길(지금 화면 함수 · 저장소 메서드)로 지었으나 이 항목의 장면은 따로 재현하지 않음",
+   "sentence": "저장본이 없으면(v0) 고치지 않은 첫 저장도 쓴다 — 판정 기준·Proc Rename(개선 I5)과 같은 규칙."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_a_cutoff_draft_without_a_base_starts_from_the_stored_table",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "가용설비 현황 Cut-off(그 화면 갈래)",
+   "sentence": "Cut-off 는 「지문 없는 옛 세션(초안만 있음)은 지금 저장본을 출발점」 으로 일부러 정했다 — 본 값이 없다고 저장을 거부하지 않는다(다른 자리는 「다시 불러와」). 출발점은 초안을 세우는 자리가 `write_guard.remember_seen` 으로 적는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_a_double_press_of_a_cleaning_publish_moves_like_the_first_press",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "공식과 같아진 차이만 남은 최신 rN 의 「공식으로 지정」 은 정리 리비전 rN+1 을 발행하고 리비전 상자·세션을 그리로 옮긴다. 더블클릭의 첫 회차가 발행 직후(옮기기 전 첫 세션 칸 접근에서) 끊기면 둘째 회차는 옛 r2 를 고른 채 「최신이 아닌 리비전은 정리해 발행하지 않습니다"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_a_double_press_of_the_auto_update_settings_saves_once_and_says_saved",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "첫 누름이 저장한 직후 끊기면 둘째 누름의 대조가 저장 전 version 이라 저장소가 거부했고, 자동 갱신 설정은 제 저장 판정이 없어 「다른 사용자가 먼저 저장」 을 알렸다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_a_double_press_of_the_display_order_save_cut_in_its_cleanup_says_saved",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "(a double press of the display order save cut in its cleanup says saved)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_a_double_press_of_the_equipment_revision_save_saves_once_and_says_saved",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "설비 마스터 「리비전 저장」 더블클릭 — 둘째 누름이 편집본을 비우기 전의 출발점으로 다시 저장해 「다른 사용자가 먼저 공통 대장 r2를 저장해 저장하지 않았습니다」 가 남았다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_a_double_press_of_the_layout_clear_moves_like_the_first_press",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "「배치 차이 모두 지우기」 더블클릭 — 첫 회차가 새 리비전(r3)을 쓰고 옮기기 전에 끊기면 둘째 회차에는 지울 차이가 없어 단추가 서지 않아 둘째 누름이 버려지고, 세션·리비전 상자가 옛 r2 에 남았다. 다음 회차가 표지를 보고 잇는다(위 발행과 같은 꼴)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_a_double_press_of_the_official_release_publishes_once_and_says_published",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "「공식버전으로 지정」 더블클릭 — 둘째 누름의 회차가 「지금 공식」 을 그 회차에 다시 읽어 넘기면 대조를 지나 공식이 하나 더 섰고, 팝업이 보인 번호를 넘기면 제 지정을 「다른 사람이 먼저 지정」 으로 알렸다. 팝업이 지정 단추를 누르지 않은 회차에 보인 번호(본 값)로 대조하고 제"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_a_double_press_of_the_process_group_save_that_cut_the_first_run_empties_the_note",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "HOME 라인 그룹 — 첫 누름이 저장한 직후 끊겨 메모 칸을 비울 표지를 남기지 못해도, 제 저장임을 알아본 둘째 누름이 그 메모(첫 누름 글)를 비운다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_a_double_press_of_the_process_group_save_writes_once_and_says_saved",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "HOME 라인 그룹 — 첫 누름이 저장한 직후 끊겨도 둘째 누름은 다시 쓰지 않고 제 저장으로 알아 성공만 남긴다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_a_double_press_of_the_process_rename_save_cut_in_its_cleanup_says_saved",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "(a double press of the process rename save cut in its cleanup says saved)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_a_double_press_of_the_revision_name_save_renames_once_and_says_saved",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "「변경 저장」 더블클릭 — 둘째 누름의 콜백이 첫 누름이 지우기 전의 초안을 들고 와 같은 바꿈을 다시 보내 「다른 사용자가 먼저 이름을 바꿨습니다(지금: 새 이름)」 이 남았다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_a_double_press_of_the_threshold_save_cut_in_its_cleanup_says_saved",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "판정 기준도 같은 꼴이다(뒷정리 = 입장 화면 확인 비우기). 브라우저에서는 재현하지 못했지만 끊기는 자리가 같다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_a_refusal_carried_into_the_second_press_is_drawn_once",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "(a refusal carried into the second press is drawn once)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_a_refusal_is_drawn_once_on_the_next_run",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "거부 회차가 담은 알림은 다음 회차에 한 번만 꺼낸다(`queue_refusal`·`take_refusal`)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_a_refused_settings_save_draws_the_latest_and_the_next_press_saves",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "거부 회차는 본 값을 올리지 않고 앱을 다시 돌린다 — 다음 회차가 최신을 그리며 적으므로 새 화면을 보고 다시 누른 저장은 지난다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_a_slow_double_press_of_the_auto_update_settings_repeats_the_success",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "느린 더블클릭(0.4초 — 둘째 누름이 첫 저장 뒤 새로 그린 화면에 닿는다)은 같은 값이라 「바뀐 것이 없습니다」 가 방금 성공 알림을 덮었다(브라우저 확인 2026-10-26). 창 안이면 방금 성공을 다시 알린다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_an_old_popup_double_press_after_another_release_keeps_the_refusal",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "(an old popup double press after another release keeps the refusal)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_an_old_screen_double_press_after_another_cutoff_save_keeps_the_refusal",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "Cut-off — A 가 설정 팝업을 연 뒤 B 가 저장했다. A 가 칸을 고쳐 「Cut-off 저장」 을 0.5초 간격으로 두 번 누르면 첫 누름은 거부되고 그 회차가 초안·출발점을 최신으로 다시 세운다(초안을 세우는 자리). 둘째 누름은 고친 칸 없이 그 출발점으로 대조를 지나 같은"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_an_old_screen_double_press_after_another_equipment_save_keeps_the_refusal",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "(an old screen double press after another equipment save keeps the refusal)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_an_old_screen_double_press_after_another_execution_save_keeps_the_refusal",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "확보율 보정 — 위와 같은 꼴(「확보율 보정 저장」)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_an_old_screen_double_press_after_another_process_group_save_keeps_the_refusal",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "HOME 라인 그룹 — 위와 같은 꼴(「라인 그룹 저장」)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_an_old_screen_double_press_after_another_process_rename_keeps_the_refusal",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "Proc Rename 직접 편집 — 위와 같은 꼴(「공용 공정 표시명 저장」)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_an_old_screen_double_press_after_another_rename_keeps_the_refusal",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "(an old screen double press after another rename keeps the refusal)"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_an_old_screen_double_press_after_another_save_keeps_the_refusal",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "3회차 꼴 — 남이 먼저 저장한 뒤 옛 화면에서 「설정 저장」 을 두 번 누른다. 첫 누름의 회차가 편집 시작 version 을 그 회차가 그린 최신으로 올려(「결과가 무엇이든」), 거부를 적기 전에 끊기면 둘째 누름이 옛 입력으로 대조를 지나 남의 저장을 덮었다. 충돌·제출 회차는 본"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_an_old_screen_double_press_after_another_threshold_save_keeps_the_refusal",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "빠른 두 번 누름 표지 — React 는 저장 중 · 새 저장본을 받을 때까지 단추를 쥐어 둘째 누름이 가지 않는다",
+   "sentence": "판정 기준 — 남이 먼저 저장한 뒤 옛 화면의 「판정 기준 저장」 두 번. 첫 회차는 거부를 적기 전에 끊기고 창도 없으니 둘째 누름은 본 값 대조로만 거절된다. 제출 회차가 본 version 을 그 회차가 그린 최신으로 올리면 둘째 누름이 대조를 지나 남의 저장을 덮는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_another_floor_save_right_after_mine_is_not_taken_for_mine",
+   "confidence": "중",
+   "verdict": "다른 화면",
+   "note": "Space 층 사용 설정(그 화면 갈래)",
+   "sentence": "층 사용 설정도 같다 — 짝의 저장된 version 은 쓰기가 돌려준 값이다(남의 저장 version 이 아니다)."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_another_save_right_after_mine_is_not_taken_for_my_equipment_save",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "제 저장 짝의 「저장된 값」 을 쓰기 뒤 저장소에서 다시 읽으면, 그 사이(수 ms) 남이 저장했을 때 남의 값이 짝에 들어가 옛 화면 둘째 누름의 충돌 `(본 값, 남의 값)` 이 짝과 같아졌다 — 「다른 사용자가 먼저」 대신 성공을 알리고 세션을 남의 리비전으로 옮겼다(2026-10"
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_another_save_right_after_mine_leaves_the_window_press_on_my_own_result",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "같은 경합에서 창(`TRAILING_PRESS_SECONDS`) 안의 둘째 누름은 출발점이 같아 `write_guard.save_once` 가 첫 누름의 결과(제 리비전)를 돌려준다 — 저장소에 다시 가지 않고, 남의 리비전을 제 저장으로 알리지도 않는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_seen_returns_no_fallback_and_own_save_needs_the_exact_pair",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "본 값은 대체값 없이 돌려준다(없으면 None). 제 저장은 (본 값, 저장된 값) 짝이 정확히 같을 때만 — int·str·tuple 어느 토큰이든 같다. 옛 이름은 별칭이다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_streamlit_session_state_is_the_store_of_seen_values",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "본 값 칸은 그 이름의 세션 칸이다 — 옛 세션 칸 이름(`SETTINGS_BASE_VERSION_KEY` 등)을 그대로 쓰므로 배포 전에 열린 창도 같은 칸을 읽는다."
+  },
+  {
+   "owner": "home_settings",
+   "evidence": "",
+   "id": "test_write_guard_cas::test_the_own_publish_branch_follows_the_cleaning_revision_and_names_it",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "Streamlit 위젯 key · 회차 · 두 번 누름 표지 — React 는 저장 중 단추 쥠 · 새 저장본 받은 뒤 풀기로 대신",
+   "sentence": "제 발행 갈래 — 정리 리비전(r3)으로 발행했으면 첫 누름처럼 리비전 상자·세션을 r3 으로 옮기고 「정리한 r3」 을 알린다. 예전에는 「「셋업 실무」 r2.」 로 알리고 옮기지 않았다(2026-10-26 리뷰)."
+  }
+ ]
+}
