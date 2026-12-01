@@ -1,7 +1,8 @@
-// 편집 표 바닥 — 보내기 장치. 고침은 표에 곧바로 칠하고(미리보기) op 를 보낼 목록에 쌓아 보낸다. 표마다 보내는 요청은 하나만이고,
-// 그 사이 쌓인 op 는 답이 오면 한 번에 간다(시간 기다림 없음 — screens-edit.md 6-4 권고). 되돌리기 이력의 정본은 서버다(A5) —
-// undo · redo 는 op 로 보내고 서버가 돌려준 칸으로 칠한다. 답의 ack 까지의 미리보기는 지우고 서버 값으로 덧칠하며, 아직 ack 가
-// 오지 않은 op 의 미리보기는 그 위에 다시 칠한다.
+// 편집 표 바닥 — 보내기 장치. 고침은 표에 곧바로 칠하고(미리보기 겹) op 를 보낼 목록에 쌓아 보낸다. 표마다 보내는 요청은
+// 하나만이고, 그 사이 쌓인 op 는 답이 오면 한 번에 간다(시간 기다림 없음 — screens-edit.md 6-4 권고). 되돌리기 이력의 정본은
+// 서버다(A5) — undo · redo 는 op 로 보내고 서버가 돌려준 칸으로 칠한다. 답이 오면 미리보기 겹을 모두 걷고 서버 값(patch · full)을
+// 칠한 뒤, 아직 ack 가 오지 않은 op 의 미리보기만 그 위에 다시 칠한다 — 서버가 버린 op(다른 세대 · 꼴 틀림 · 잠긴 줄)의
+// 미리보기는 그렇게 서버 값으로 돌아간다.
 import { boxAck, boxQueue, createBox, type Box, type GridOp } from '../core/outbox.ts'
 import type { DraftCells, GridStore, LocalCell, PatchCell } from '../model/store.ts'
 
@@ -108,6 +109,7 @@ export class OpSender {
   /** 편집 취소 · 적용 뒤 — 서버가 새 세대 · 판을 주면 그것으로 맞춘다(보낼 목록의 옛 op 는 서버가 세어 버린다). */
   reset(next: { rev: number; gen: string; counts: Counts }): void {
     this.previews.clear()
+    this.store.clearOverlay()
     this.set({ rev: next.rev, gen: next.gen, counts: next.counts })
   }
 
@@ -147,6 +149,7 @@ export class OpSender {
     const acked = reply.acks[this.mount] ?? 0
     boxAck(this.box, acked)
     for (const seq of Array.from(this.previews.keys())) if (seq <= acked) this.previews.delete(seq)
+    this.store.clearOverlay()
     if (reply.full) this.store.replaceDraft(reply.full.draft)
     if (reply.patch.length) this.store.applyPatch(reply.patch)
     // 아직 답을 못 받은 op 의 미리보기는 서버 값 위에 다시 칠한다.

@@ -52,3 +52,72 @@ describe('보내기 장치', () => {
     }
   })
 })
+
+// 답을 손으로 놓아 주는 서버 — 보낸 본문을 쥐고, release(답)이 그 요청에 답한다.
+class Manual implements Transport {
+  bodies: OpsBody[] = []
+  private waiting: ((reply: OpsReply) => void)[] = []
+
+  send(body: OpsBody): Promise<OpsReply> {
+    this.bodies.push(body)
+    return new Promise<OpsReply>((resolve) => this.waiting.push(resolve))
+  }
+
+  release(patch: OpsReply['patch'], counts: Partial<OpsReply['counts']> = {}): void {
+    const body = this.bodies[this.bodies.length - this.waiting.length]
+    const last = body?.ops[body.ops.length - 1]
+    this.waiting.shift()?.({
+      acks: { [body?.mount ?? '']: last ? Number(last.seq) : 0 },
+      rev: this.bodies.length,
+      gen: 'g1',
+      patch,
+      full: null,
+      counts: { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0, ...counts },
+      toasts: [],
+    })
+  }
+}
+
+const TWO = { ...SHELL, rows: 2, keys: ['A', 'B'], keyText: [['A', 'B']], values: [[1], [2]] }
+
+describe('보내기 장치 — 미리보기는 서버 값 위의 한 겹', () => {
+  it('서버가 버린 op(바뀐 칸 없음)의 미리보기는 답이 오면 걷혀 서버 값이 보인다', async () => {
+    const store = new GridStore(TWO)
+    const transport = new Manual()
+    const sender = new OpSender(store, transport, START)
+    sender.queue({ op: 'write', rows: ['A'], cols: ['202701'], values: [['9']] }, [{ r: 0, vc: 0, value: 9, bad: null }])
+    expect([store.value(0, 0), store.isDirty(0, 0)]).toEqual([9, true])
+    transport.release([])
+    await vi.waitFor(() => expect(sender.snapshot().pending).toBe(0))
+    expect([store.value(0, 0), store.isDirty(0, 0)]).toEqual([1, false])
+  })
+
+  it('ack 뒤에도 아직 답을 못 받은 op 의 미리보기는 서버 값 위에 다시 칠한다', async () => {
+    const store = new GridStore(TWO)
+    const transport = new Manual()
+    const sender = new OpSender(store, transport, START)
+    sender.queue({ op: 'write', rows: ['A'], cols: ['202701'], values: [['5']] }, [{ r: 0, vc: 0, value: 5, bad: null }])
+    sender.queue({ op: 'write', rows: ['A'], cols: ['202701'], values: [['7']] }, [{ r: 0, vc: 0, value: 7, bad: null }])
+    sender.queue({ op: 'write', rows: ['B'], cols: ['202701'], values: [['8']] }, [{ r: 1, vc: 0, value: 8, bad: null }])
+    expect(transport.bodies.map((body) => body.ops.length)).toEqual([1])
+    transport.release([{ r: 0, c: 0, v: 5, dirty: true, bad: null }], { cells: 1 })
+    await vi.waitFor(() => expect(transport.bodies).toHaveLength(2))
+    // 첫 op 의 답(A=5)이 왔어도 아직 가는 중인 A=7 · B=8 이 보인다.
+    expect([store.value(0, 0), store.value(1, 0)]).toEqual([7, 8])
+    transport.release([
+      { r: 0, c: 0, v: 7, dirty: true, bad: null },
+      { r: 1, c: 0, v: 8, dirty: true, bad: null },
+    ])
+    await vi.waitFor(() => expect(sender.snapshot().pending).toBe(0))
+    expect([store.value(0, 0), store.value(1, 0), store.isDirty(1, 0)]).toEqual([7, 8, true])
+  })
+
+  it('편집 취소 · 적용 뒤 맞춤(reset)은 남은 미리보기를 걷는다', () => {
+    const store = new GridStore(TWO)
+    const sender = new OpSender(store, new Manual(), START)
+    sender.queue({ op: 'write', rows: ['B'], cols: ['202701'], values: [['4']] }, [{ r: 1, vc: 0, value: 4, bad: null }])
+    expect(store.value(1, 0)).toBe(4)
+    sender.reset({ rev: 3, gen: 'g2', counts: START.counts })
+    expect([store.value(1, 0), store.isDirty(1, 0)]).toEqual([2, false])
+  })
+})

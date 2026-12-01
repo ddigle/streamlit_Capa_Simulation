@@ -5,6 +5,7 @@ import { Activity } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { GridOp } from '../core/outbox.ts'
 import { OpSender, type OpsBody, type OpsReply, type Transport } from '../history/sender.ts'
+import { LocalTransport } from '../demo/localTransport.ts'
 import { GridStore, type GridShell } from '../model/store.ts'
 import { EditGrid } from './EditGrid.tsx'
 
@@ -49,19 +50,27 @@ function shell(rows: number, months = 4): GridShell {
   }
 }
 
+// 서버 흉내 — 보낸 본문을 쥐고, 껍데기를 받으면 시연용 흉내(write · clear · undo · redo)로 바뀐 칸을 돌려준다(미리보기 겹은
+// 답이 오면 걷히므로 답이 칸을 칠해야 값이 남는다).
 class FakeServer implements Transport {
   bodies: OpsBody[] = []
   rev = 0
+  private local: LocalTransport | null = null
+
+  useShell(table: GridShell): void {
+    this.local = new LocalTransport(table)
+  }
 
   async send(body: OpsBody): Promise<OpsReply> {
     this.bodies.push(body)
     this.rev += 1
     const last = body.ops[body.ops.length - 1]
+    const echoed = this.local ? await this.local.send(body) : null
     return {
       acks: { [body.mount]: last ? Number(last.seq) : 0 },
       rev: this.rev,
       gen: 'g1',
-      patch: [],
+      patch: echoed ? echoed.patch : [],
       full: null,
       counts: { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0 },
       toasts: [],
@@ -91,6 +100,7 @@ class HeldServer extends FakeServer {
 function setup(options: { rows?: number; readOnly?: boolean; server?: FakeServer } = {}) {
   const store = new GridStore(shell(options.rows ?? 20))
   const server = options.server ?? new FakeServer()
+  server.useShell(store.shell)
   const sender = new OpSender(store, server, { rev: 0, gen: 'g1', counts: { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0 } })
   const view = render(<EditGrid store={store} sender={sender} readOnly={options.readOnly ?? false} label="데모 표" height={300} />)
   const input = view.container.querySelector('textarea') as HTMLTextAreaElement
@@ -340,6 +350,7 @@ describe('편집 표 부품 — 칸 떠남 · 화면 숨김(Activity)', () => {
   it('칸 편집 중 화면이 숨었다 보이면 숨을 때 확정하고, 보인 뒤 Enter 가 칸 값을 지우지 않는다', async () => {
     const store = new GridStore(shell(50))
     const server = new FakeServer()
+    server.useShell(store.shell)
     const sender = new OpSender(store, server, { rev: 0, gen: 'g1', counts: { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0 } })
     const ui = (mode: 'visible' | 'hidden') => (
       <Activity mode={mode}>
@@ -496,6 +507,7 @@ describe('편집 표 부품 — 머리 누름 정렬(지금 egSort 와 같다)',
   it('머리를 누르면 오름 → 내림 → 풂으로 줄을 정렬하고(빈칸은 끝) 지금 칸은 같은 원본 줄을 따라간다', async () => {
     const store = new GridStore(sortedShell())
     const server = new FakeServer()
+    server.useShell(store.shell)
     const sender = new OpSender(store, server, { rev: 0, gen: 'g1', counts: { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0 } })
     const view = render(<EditGrid store={store} sender={sender} label="데모 표" height={300} />)
     const input = view.container.querySelector('textarea') as HTMLTextAreaElement

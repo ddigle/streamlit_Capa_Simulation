@@ -1,5 +1,7 @@
-// 편집 표 바닥 — 표 저장소. 양식 값(서버 껍데기) · 초안 칸 · 못 읽은 칸을 들고 줄 단위로 구독하게 한다(useSyncExternalStore —
-// 칸 하나 고침이 표 전체를 다시 그리지 않게, frontend 설계 7-3). 칸 번호 = 줄 × 값 칸 수 + 값 칸.
+// 편집 표 바닥 — 표 저장소. 양식 값(서버 껍데기) · 서버 초안 칸 · 못 읽은 칸 · 미리보기 겹을 들고 줄 단위로 구독하게 한다
+// (useSyncExternalStore — 칸 하나 고침이 표 전체를 다시 그리지 않게, frontend 설계 7-3). 칸 번호 = 줄 × 값 칸 수 + 값 칸.
+// 보이는 값은 미리보기 → 서버 초안 → 양식 차례다(지금 egCellState 와 같다). 서버 초안 겹은 서버 답(patch · full)만 고치므로
+// 서버가 버리거나 받지 않은 op 의 미리보기는 겹을 걷으면 서버 값으로 돌아간다.
 import type { BadCell } from '../core/changes.ts'
 import { editText, formatValue, type CellValue, type Fmt } from '../core/format.ts'
 
@@ -43,6 +45,10 @@ export interface LocalCell {
 
 type Listener = () => void
 
+function sameValue(a: CellValue, b: CellValue): boolean {
+  return a === b || (a === null && b === null)
+}
+
 export class GridStore {
   shell: GridShell
   readonly keyCount: number
@@ -52,6 +58,8 @@ export class GridStore {
   private template: CellValue[]
   private draft = new Map<number, CellValue>()
   private badCells = new Map<number, BadCell>()
+  // 미리보기 겹 — 보내고 아직 답을 못 받은 op 가 칠한 칸.
+  private overlay = new Map<number, { value: CellValue; bad: BadCell | null }>()
   private versions: Uint32Array
   private rowListeners = new Map<number, Set<Listener>>()
   private allListeners = new Set<Listener>()
@@ -74,6 +82,7 @@ export class GridStore {
     this.template = shell.values.flat()
     this.draft.clear()
     this.badCells.clear()
+    this.overlay.clear()
     if (this.versions.length < shell.rows) this.versions = new Uint32Array(shell.rows)
     this.touchAll()
   }
@@ -90,20 +99,33 @@ export class GridStore {
     return this.template[this.cellIndex(r, vc)] ?? null
   }
 
-  /** 지금 보일 값(초안 ∪ 양식). 못 읽은 칸이면 null. */
+  /** 지금 보일 값(미리보기 ∪ 초안 ∪ 양식). 못 읽은 칸이면 null. */
   value(r: number, vc: number): CellValue {
+    return this.valueAt(this.cellIndex(r, vc))
+  }
+
+  isDirty(r: number, vc: number): boolean {
+    return this.dirtyAt(this.cellIndex(r, vc))
+  }
+
+  badOf(r: number, vc: number): BadCell | null {
     const cell = this.cellIndex(r, vc)
+    const local = this.overlay.get(cell)
+    if (local) return local.bad
+    return this.badCells.get(cell) ?? null
+  }
+
+  private valueAt(cell: number): CellValue {
+    const local = this.overlay.get(cell)
+    if (local) return local.bad ? null : local.value
     if (this.badCells.has(cell)) return null
     return this.draft.has(cell) ? (this.draft.get(cell) ?? null) : (this.template[cell] ?? null)
   }
 
-  isDirty(r: number, vc: number): boolean {
-    const cell = this.cellIndex(r, vc)
+  private dirtyAt(cell: number): boolean {
+    const local = this.overlay.get(cell)
+    if (local) return Boolean(local.bad) || !sameValue(local.value, this.template[cell] ?? null)
     return this.draft.has(cell) || this.badCells.has(cell)
-  }
-
-  badOf(r: number, vc: number): BadCell | null {
-    return this.badCells.get(this.cellIndex(r, vc)) ?? null
   }
 
   keyText(r: number, c: number): string {
@@ -142,30 +164,38 @@ export class GridStore {
     return !this.badOf(r, vc) && this.value(r, vc) === null
   }
 
+  /** 미리보기까지 친 적용 전 칸 수 · 줄 수 · 못 읽은 칸 수. */
   counts(): { cells: number; rows: number; errors: number } {
+    const spots = new Set<number>([...this.draft.keys(), ...this.badCells.keys(), ...this.overlay.keys()])
     const rows = new Set<number>()
-    for (const cell of this.draft.keys()) rows.add(Math.floor(cell / this.valueCount))
-    for (const cell of this.badCells.keys()) rows.add(Math.floor(cell / this.valueCount))
-    let cells = this.draft.size
-    for (const cell of this.badCells.keys()) if (!this.draft.has(cell)) cells += 1
-    return { cells, rows: rows.size, errors: this.badCells.size }
+    let cells = 0
+    let errors = 0
+    for (const cell of spots) {
+      if (!this.dirtyAt(cell)) continue
+      cells += 1
+      rows.add(Math.floor(cell / this.valueCount))
+      const local = this.overlay.get(cell)
+      if (local ? local.bad : this.badCells.has(cell)) errors += 1
+    }
+    return { cells, rows: rows.size, errors }
   }
 
-  /** 화면 미리보기 — 양식과 같은 값이면 초안에서 뺀다(서버 _state_of 와 같은 뜻). */
+  /** 화면 미리보기 — 서버 답 전에 칠하는 겹. 양식과 같은 값이면 고치지 않은 칸으로 보인다(서버 _state_of 와 같은 뜻). */
   paintLocal(cells: readonly LocalCell[]): void {
     const touched = new Set<number>()
     for (const item of cells) {
-      const cell = this.cellIndex(item.r, item.vc)
-      if (item.bad) {
-        this.badCells.set(cell, item.bad)
-        this.draft.delete(cell)
-      } else {
-        this.badCells.delete(cell)
-        if (item.value === this.template[cell] || (item.value === null && this.template[cell] === null)) this.draft.delete(cell)
-        else this.draft.set(cell, item.value)
-      }
+      this.overlay.set(this.cellIndex(item.r, item.vc), { value: item.bad ? null : item.value, bad: item.bad })
       touched.add(item.r)
     }
+    this.touchRows(touched)
+  }
+
+  /** 미리보기 겹을 걷는다 — 그 칸은 서버 초안 · 양식 값으로 돌아간다(서버 답 뒤 · 편집 취소 · 거절 뒤). */
+  clearOverlay(): void {
+    if (!this.overlay.size) return
+    const touched = new Set<number>()
+    for (const cell of this.overlay.keys()) touched.add(Math.floor(cell / this.valueCount))
+    this.overlay.clear()
     this.touchRows(touched)
   }
 
