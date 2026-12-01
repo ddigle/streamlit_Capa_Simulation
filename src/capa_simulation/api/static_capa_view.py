@@ -471,6 +471,45 @@ def blocks(source: CalcSource, done: Computed, selected: tuple[int, int]) -> dic
     return out
 
 
+def no_revision_blocks(database: str, selected: tuple[int, int]) -> dict[str, Any]:
+    """불러온 리비전이 없는 장면(공식버전 없음) — 지금 화면과 같은 차례 · 같은 글(결정 9).
+
+    화면 파일은 판정 기준을 먼저 읽어 카드를 꽂고(못 읽으면 ST-20 으로 멈춤 — `compute` 와 같다),
+    `load_page_context` 가 `NoActiveRevision` 으로 멈추면 카드는 기간 없이(0, 0), 자리에는 빈 상태
+    회색 줄(「공식버전 없음」 등 — `empty_state`), 알림은 `data_error_note` 가 고른 상태 알림
+    `SC-01` 이다. 조건 줄은 「올라온 리비전 없음」 · 조회기간은 고른 값 그대로(「선택 · …」)."""
+    from capa_simulation.api.shell_status import conditions
+    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.io.reference_cache import NO_OFFICIAL_MESSAGE, NoActiveRevision
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
+    from capa_simulation.persistence.cache import load_global_securement_threshold
+    from capa_simulation.services.securement_threshold import securement_threshold_caption
+
+    labels = process_labels(database)
+    out: dict[str, Any] = {f"{VIEW}/title": {"items": [TITLE]}}
+    out[f"{VIEW}/conditions"] = conditions(None, selected, period=("selected", *selected))
+    try:
+        thresholds = load_global_securement_threshold(database).thresholds
+    except BOOTSTRAP_ERRORS as exc:
+        message = bootstrap_error_message(exc)
+        stopped = Computed(0, 0, None, None, None, None, (), labels, message, "threshold")
+        out[f"{VIEW}/error"] = _error_block(stopped)
+        out[f"{VIEW}/alerts"] = {"items": [dict(data_error_note(message, code=ERROR_CODE))]}
+        return out
+    caption = securement_threshold_caption(
+        thresholds, start_month=0, end_month=0, with_warning=True
+    )
+    out[f"{VIEW}/card.threshold"] = {
+        "items": [THRESHOLD_CARD_LABEL, caption],
+        "icon": THRESHOLD_CARD_ICON,
+    }
+    message = bootstrap_error_message(NoActiveRevision(NO_OFFICIAL_MESSAGE), labels=labels)
+    stopped = Computed(0, 0, thresholds, None, None, None, (), labels, message, "no_revision")
+    out[f"{VIEW}/error"] = _error_block(stopped)
+    out[f"{VIEW}/alerts"] = {"items": [dict(data_error_note(message, code=ERROR_CODE))]}
+    return out
+
+
 def _error_block(done: Computed) -> dict[str, Any]:
     """자리에는 「데이터 Error」 마크(빈 상태 글이면 회색 한 줄)만 서고 글은 ST-20 알림으로만
     간다(`data_error_mark.place_html` 과 같다)."""

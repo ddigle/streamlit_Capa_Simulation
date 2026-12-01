@@ -3,6 +3,7 @@
 // 「판정 기준」 카드를 꽂고, 조회기간 「✓ 적용」 표지와 ST-01 상태 알림을 껍데기에 알린다. 그리는 값은 모두
 // 서버 덩이(지문 등록표 id) 그대로다(결정 4) — 화면은 수 · 글을 짓지 않는다.
 import { useEffect } from 'react'
+import { ApiError } from '../../api/client.ts'
 import { staticCapaCsvHref, useStaticCapa, type Source, type ViewData } from '../../api/queries.ts'
 import type { AlertNote, Conditions, Metric, TableBlock } from '../../api/types.ts'
 import { SidebarCard } from '../../shell/slots.tsx'
@@ -70,8 +71,9 @@ function ResultBox(props: { data: ViewData; section: (typeof SECTIONS)[number]; 
 export default function StaticCapa() {
   const revision = useApp((state) => state.revision)
   const period = useApp((state) => state.period)
+  const resolved = useApp((state) => state.resolved)
   const source: Source = { revision, period }
-  const view = useStaticCapa(source, revision !== null)
+  const view = useStaticCapa(source, resolved)
   const data = view.data
 
   // 화면이 계산에 쓴 조회 조건 줄(「✓ 적용 · …」)과 상태 알림을 껍데기에 알린다. 숨었다 다시 보이면
@@ -94,7 +96,11 @@ export default function StaticCapa() {
           <p className="capa-caption">{card.items[1]}</p>
         </SidebarCard>
       ) : null}
-      {view.isError ? <div className="capa-data-error" role="alert">{SHELL_TEXT.failed}</div> : null}
+      {view.isError ? (
+        <div className="capa-data-error" role="alert">
+          {(view.error instanceof ApiError ? view.error.detail : null) ?? SHELL_TEXT.failed}
+        </div>
+      ) : null}
       {error?.mark ? (
         // 자리에는 마크만 — 글은 ST-20 알림(알림창 · Alarm)으로만 간다(지금 data_error_mark).
         <span className="capa-data-error-mark" data-code={error.code} data-key="capa-data-error-mark">

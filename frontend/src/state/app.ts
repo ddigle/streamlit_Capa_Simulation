@@ -28,11 +28,13 @@ function readEntered(): boolean {
 export type AppState = {
   revision: string | null
   period: readonly [number, number] | null
+  /** 첫 껍데기 상태 응답으로 리비전 · 조회기간을 세웠나 — 공식버전이 없으면 리비전은 null 인 채 참. */
+  resolved: boolean
   theme: Theme
   entered: boolean
   /** 화면이 그 계산에 쓴 조회 조건 줄(조회기간 「✓ 적용 · …」 표지가 화면 계산 결과라서). */
   screenConditions: Readonly<Record<string, Conditions>>
-  resolve: (revision: string, period: readonly [number, number]) => void
+  resolve: (revision: string | null, period: readonly [number, number]) => void
   setTheme: (theme: Theme) => void
   enter: () => void
   noteConditions: (screen: string, conditions: Conditions) => void
@@ -42,13 +44,15 @@ export function createAppStore() {
   return createStore<AppState>()((set, get) => ({
     revision: null,
     period: null,
+    resolved: false,
     theme: readTheme(),
     entered: readEntered(),
     screenConditions: {},
     resolve: (revision, period) => {
       const state = get()
-      if (state.revision === revision && state.period?.[0] === period[0] && state.period?.[1] === period[1]) return
-      set({ revision, period: [period[0], period[1]] })
+      const same = state.revision === revision && state.period?.[0] === period[0] && state.period?.[1] === period[1]
+      if (same && state.resolved) return
+      set({ revision, period: [period[0], period[1]], resolved: true })
     },
     setTheme: (theme) => {
       try {

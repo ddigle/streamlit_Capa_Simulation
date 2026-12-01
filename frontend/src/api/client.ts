@@ -11,11 +11,29 @@ export type Envelope<T> = { data: T; alerts: unknown[]; versions: Record<string,
 export class ApiError extends Error {
   readonly status: number
   readonly kind: 'http' | 'not-api'
+  /** 창구 거절 본문의 코드 · 사람이 읽는 글(봉투 꼴 `{error, message}` — 없으면 null). */
+  readonly code: string | null
+  readonly detail: string | null
 
-  constructor(status: number, kind: 'http' | 'not-api') {
+  constructor(status: number, kind: 'http' | 'not-api', code: string | null = null, detail: string | null = null) {
     super(`${kind}:${status}`)
     this.status = status
     this.kind = kind
+    this.code = code
+    this.detail = detail
+  }
+}
+
+/** 거절 본문({data: null, error, message})을 읽는다 — JSON 이 아니거나 꼴이 다르면 둘 다 null. */
+async function refusalOf(response: Response): Promise<{ code: string | null; detail: string | null }> {
+  try {
+    const body = (await response.json()) as { error?: unknown; message?: unknown }
+    return {
+      code: typeof body.error === 'string' ? body.error : null,
+      detail: typeof body.message === 'string' ? body.message : null,
+    }
+  } catch {
+    return { code: null, detail: null }
   }
 }
 
@@ -41,7 +59,10 @@ export async function getJson<T>(path: string): Promise<T> {
     headers: { Accept: 'application/json', [TAB_HEADER]: tabMark() },
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
-  if (!response.ok) throw new ApiError(response.status, 'http')
+  if (!response.ok) {
+    const { code, detail } = await refusalOf(response)
+    throw new ApiError(response.status, 'http', code, detail)
+  }
   const body = (await response.json()) as Envelope<T>
   return body.data
 }

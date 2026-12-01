@@ -63,6 +63,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const refused = useShell(store, (state) => state.refused)
   const revision = useApp((state) => state.revision)
   const period = useApp((state) => state.period)
+  const resolved = useApp((state) => state.resolved)
   const theme = useApp((state) => state.theme)
   const screenConditions = useApp((state) => state.screenConditions)
   const status = useShellStatus({ revision, period })
@@ -74,13 +75,14 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const [sidebar, setSidebar] = useState<'auto' | 'open' | 'closed'>('auto')
 
   // 첫 상태 응답(최신 공식버전 + 리비전 프리셋)으로 이 탭의 리비전 · 조회기간을 세운다. 같은 답을 새 키에도
-  // 심어 두어 다시 묻지 않는다.
+  // 심어 두어 다시 묻지 않는다. 공식버전이 없으면(「올라온 리비전 없음」) 리비전은 null 인 채 세운다 —
+  // 화면은 그 장면(빈 상태 회색 줄 · SC-01)을 서버에서 받아 그린다.
   useEffect(() => {
     const data = status.data
-    if (!data || revision !== null || !data.meta.revision || !data.meta.period) return
+    if (!data || resolved || !data.meta.period) return
     queryClient.setQueryData(['shell', 'status', data.meta.revision, data.meta.period], data)
     appStore.getState().resolve(data.meta.revision, data.meta.period)
-  }, [status.data, revision, queryClient])
+  }, [status.data, resolved, queryClient])
 
   useEffect(() => {
     const notes = (status.data?.blocks['shell/alerts'] as { items: AlertNote[] } | undefined)?.items ?? []

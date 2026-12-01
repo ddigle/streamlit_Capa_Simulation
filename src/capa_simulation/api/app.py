@@ -157,10 +157,16 @@ def shell_status_view(request: Request) -> JSONResponse:
     from capa_simulation.api import shell_status
 
     query = request.query_params
+    source: calc_entry.CalcSource | None
     try:
         ref = calc_entry.parse_source(query.get("source"))
-        source = calc_entry.open_source(database(), ref)
-        selected = calc_entry.selected_period(source, query.get("from"), query.get("to"))
+        try:
+            source = calc_entry.open_source(database(), ref)
+            selected = calc_entry.selected_period(source, query.get("from"), query.get("to"))
+        except calc_entry.NoRevision:
+            # 공식버전 없음 — 거절이 아니라 「올라온 리비전 없음」 머리 띠 · 조건 줄(지금 화면).
+            source = None
+            selected = calc_entry.default_period(query.get("from"), query.get("to"))
     except calc_entry.SourceError as error:
         return refusal(error.status, error.code, error.message)
     blocks = {"shell/alerts": {"items": [shell_status.schema_ahead_note(database())]}}
@@ -174,13 +180,25 @@ def shell_status_view(request: Request) -> JSONResponse:
     return envelope(data, versions=_versions(source))
 
 
-def _static_capa(request: Request) -> tuple[Any, Any, tuple[int, int]] | JSONResponse:
+class _NoRevisionScene:
+    """공식버전이 없어 불러온 리비전이 없는 요청 — 고른(또는 기본) 조회기간을 든다."""
+
+    def __init__(self, selected: tuple[int, int]) -> None:
+        self.selected = selected
+
+
+def _static_capa(
+    request: Request,
+) -> tuple[Any, Any, tuple[int, int]] | _NoRevisionScene | JSONResponse:
     from capa_simulation.api import static_capa_view
 
     query = request.query_params
     try:
         ref = calc_entry.parse_source(query.get("source"))
-        source = calc_entry.open_source(database(), ref)
+        try:
+            source = calc_entry.open_source(database(), ref)
+        except calc_entry.NoRevision:
+            return _NoRevisionScene(calc_entry.default_period(query.get("from"), query.get("to")))
         selected = calc_entry.selected_period(source, query.get("from"), query.get("to"))
     except calc_entry.SourceError as error:
         return refusal(error.status, error.code, error.message)
@@ -188,12 +206,19 @@ def _static_capa(request: Request) -> tuple[Any, Any, tuple[int, int]] | JSONRes
 
 
 def static_capa_view_route(request: Request) -> JSONResponse:
-    """Static Capa 화면 값 묶음(D01)."""
+    """Static Capa 화면 값 묶음(D01). 공식버전이 없으면 거절이 아니라 200 과 함께 그 장면 덩이
+    (빈 상태 회색 줄 · `SC-01` · 「올라온 리비전 없음」 — 결정 9)."""
     from capa_simulation.api import static_capa_view
 
     opened = _static_capa(request)
     if isinstance(opened, JSONResponse):
         return opened
+    if isinstance(opened, _NoRevisionScene):
+        data = {
+            "blocks": static_capa_view.no_revision_blocks(database(), opened.selected),
+            "meta": _meta(request, opened.selected, None),
+        }
+        return envelope(data)
     source, done, selected = opened
     data = {
         "blocks": static_capa_view.blocks(source, done, selected),
@@ -212,6 +237,8 @@ def static_capa_csv_route(request: Request) -> Response:
     opened = _static_capa(request)
     if isinstance(opened, JSONResponse):
         return opened
+    if isinstance(opened, _NoRevisionScene):
+        return refusal(409, "no_official", "공식버전이 없어 표가 없습니다.")
     _source, done, _selected = opened
     if done.error is not None:
         return refusal(409, "stopped", done.error)

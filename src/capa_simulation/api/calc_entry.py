@@ -55,6 +55,16 @@ class SourceError(Exception):
         self.message = message
 
 
+class NoRevision(SourceError):
+    """최신 공식버전을 고르라는데 공식버전이 없다 — 거절이 아니라 「불러온 리비전 없음」 장면이다.
+
+    지금 화면은 이 때 빈 상태 회색 줄 · 상태 알림 `SC-01` · 조건 줄 「올라온 리비전 없음」 을
+    보인다(결정 9). 창구는 이 예외를 받아 200 과 함께 그 장면 덩이를 낸다."""
+
+    def __init__(self) -> None:
+        super().__init__(404, "no_official", "공식버전이 없습니다.")
+
+
 @dataclass(frozen=True)
 class SourceRef:
     """요청이 고른 계산 대상 — 최신 공식(`official`) · 저장된 리비전 · 서버 편집본."""
@@ -201,7 +211,7 @@ def open_source(database: str, ref: SourceRef) -> CalcSource:
     official = latest_official(database)
     if ref.kind == "official":
         if official is None:
-            raise SourceError(404, "no_official", "공식버전이 없습니다.")
+            raise NoRevision()
         revision_id = official[0]
     else:
         revision_id = str(ref.ident)
@@ -274,6 +284,17 @@ def selected_period(source: CalcSource, start: str | None, end: str | None) -> t
         format_month(chosen_start), format_month(chosen_end), format_month(low), format_month(high)
     )
     return int(clamped[0].replace("-", "")), int(clamped[1].replace("-", ""))
+
+
+def default_period(start: str | None, end: str | None) -> tuple[int, int]:
+    """불러온 리비전이 없을 때의 조회기간 — 요청 값이 있으면 그것, 없으면 앱 기본 범위(지금
+    `period_field.current_month_range` 의 기본값)."""
+    from capa_simulation.settings import MONTH_SELECTION_END, MONTH_SELECTION_START
+
+    return (
+        _month(start) if start else int(MONTH_SELECTION_START),
+        _month(end) if end else int(MONTH_SELECTION_END),
+    )
 
 
 def _month(text: str) -> int:

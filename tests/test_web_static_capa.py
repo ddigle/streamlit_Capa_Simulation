@@ -602,3 +602,59 @@ def test_the_calculation_routes_never_touch_the_streamlit_session(
         )
         assert item.file_name == (name or "Capa_Load_Exclusions_x.csv")
     assert touched == []
+
+
+def test_no_official_is_a_scene_not_a_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """공식버전이 없는 저장소 — 거절(404)이 아니라 지금 화면과 같은 장면이다(D4 · 결정 9): 카드는
+    기간 없이, 자리에는 빈 상태 회색 줄, 알림은 상태 알림 SC-01, 조건 줄 「올라온 리비전 없음」."""
+    from capa_simulation import scenario_activation
+    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.page_bootstrap import empty_state, no_revision_message
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    folder = tmp_path / "db"
+    folder.mkdir()
+    get_scenario_repository(str((folder / "capa_simulation.duckdb").resolve()))
+    monkeypatch.setattr(scenario_activation, "builtin_seed_allowed", lambda: False)
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    calc_entry.forget_rechecks()
+    try:
+        app = create_host(tmp_path / "www", data_dir=folder)
+        status, body = _json(app, "/api/v1/shell/status")
+        assert status == 200, body
+        rows = body["data"]["conditions"]["rows"]
+        assert rows[0]["value"] == "올라온 리비전 없음" and rows[0]["status"] is None
+        assert body["data"]["header"] == shell_status.header(None)
+        assert body["data"]["meta"]["revision"] is None
+
+        status, body = _json(app, "/api/v1/views/static-capa")
+        assert status == 200, body
+        blocks = body["data"]["blocks"]
+        message = no_revision_message()
+        state = empty_state(message)
+        assert state is not None and state.missing is not None
+        error = blocks["static_capa/error"]
+        assert (error["mark"], error["line"], error["code"]) == (None, state.line, "ST-20")
+        [note] = blocks["static_capa/alerts"]["items"]
+        expected = data_error_note(message, code="ST-20")
+        assert note["code"] == "SC-01"
+        for field in ("code", "kind", "level", "short", "full", "active"):
+            assert note.get(field) == expected.get(field), field
+        assert blocks["static_capa/card.threshold"]["items"][0] == "판정 기준"
+        rows = blocks["static_capa/conditions"]["rows"]
+        assert rows[0]["value"] == "올라온 리비전 없음"
+        assert rows[1]["status"]["text"].startswith("선택 · ")
+        assert "static_capa/warning.metrics" not in blocks
+        csv_status, csv_body = _json(
+            app, "/api/v1/views/static-capa/shortfalls.csv?section=warning"
+        )
+        assert (csv_status, csv_body["error"]) == (409, "no_official")
+    finally:
+        settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+        calc_entry.forget_rechecks()
+    source = PAGE.read_text(encoding="utf-8")
+    # 화면 파일 차례 — 판정 기준 카드를 꽂은 뒤 load_page_context 가 멈추면 기간 없는 카드 · ST-20.
+    assert source.index("with condition_card(") < source.index("context = load_page_context()")
+    assert "securement_threshold_caption(thresholds, start_month=0, end_month=0" in source
