@@ -403,3 +403,140 @@ def test_the_calculation_result_routes_never_touch_the_streamlit_session(
     ):
         assert http(host, "GET", target).status == 200, target
     assert touched == []
+
+
+def _trace_session(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Streamlit 세션 칸에 닿은 자리(파일:줄) — 빈 목록이면 닿지 않았다(D5)."""
+    import traceback
+
+    import streamlit.runtime.state.session_state_proxy as proxy
+
+    touched: list[str] = []
+    real = proxy.get_session_state
+
+    def traced() -> Any:
+        frames = [f for f in traceback.extract_stack()[:-1] if "capa_simulation" in f.filename]
+        touched.append(" / ".join(f"{Path(f.filename).name}:{f.lineno}" for f in frames[-3:]))
+        return real()
+
+    monkeypatch.setattr(proxy, "get_session_state", traced)
+    return touched
+
+
+def test_a_calculation_stop_marks_all_three_tabs_and_sends_one_st20(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """요약 캐시(시나리오 계산)가 멈추면 세 탭 모두 같은 마크 · 잠긴 공정 줄 · ST-20 하나이고
+    조회기간 표지는 「계산 멈춤」 이다(지금 화면 `except BOOTSTRAP_ERRORS` 갈래). 파일은 409."""
+    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.page_bootstrap import STOPPED_FIELD_VALUE, bootstrap_error_message
+    from capa_simulation.services import simulation_cache
+
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise ValueError("시험용 계산 멈춤")
+
+    message = bootstrap_error_message(ValueError("시험용 계산 멈춤"))
+    expected = data_error_note(message, code="ST-20")  # 견줄 표지 — 세션 그물을 걸기 전에 짓는다
+    touched = _trace_session(monkeypatch)
+    monkeypatch.setattr(simulation_cache, "get_scenario_result_summary", broken)
+    for tab, label in view.TAB_SLUGS.items():
+        status, body = _json(host, f"{BASE}/{tab}")
+        assert status == 200, (tab, body)
+        blocks = body["data"]["blocks"]
+        assert blocks["calculation_result/error"]["message"] == message
+        assert blocks["calculation_result/error"]["mark"] == "데이터 Error"
+        [note] = blocks[f"calculation_result@{label}/alerts"]["items"]
+        for field in ("code", "kind", "level", "short", "full"):
+            assert note.get(field) == expected.get(field), field
+        rows = blocks["calculation_result/conditions"]["rows"]
+        assert rows[1]["status"]["text"] == "계산 멈춤"
+        assert (rows[2]["value"], rows[2]["disabled"]) == (STOPPED_FIELD_VALUE, True)
+        assert not any(name.endswith("/table") for name in blocks)
+        assert http(host, "GET", f"{BASE}/{tab}.csv").status == 409
+    assert touched == []
+
+
+def test_a_required_table_stop_stays_in_its_own_tab(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """소요대수 월 표만 멈추면 그 탭에만 마크 · ST-20(탭 이름) · 잠긴 공정 줄 — 다른 탭은 그대로."""
+    from capa_simulation.page_bootstrap import STOPPED_FIELD_VALUE
+    from capa_simulation.services import simulation_cache
+
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise KeyError("시험용 표시순서 충돌")
+
+    touched = _trace_session(monkeypatch)
+    monkeypatch.setattr(simulation_cache, "get_required_month_table", broken)
+    _status, body = _json(host, f"{BASE}/required")
+    blocks = body["data"]["blocks"]
+    assert blocks["calculation_result@소요대수/error"]["mark"] == "데이터 Error"
+    assert "calculation_result/error" not in blocks
+    [note] = blocks["calculation_result@소요대수/alerts"]["items"]
+    assert note["code"] == "ST-20" and note.get("tab") == "소요대수"
+    assert blocks["calculation_result/conditions"]["rows"][2]["value"] == STOPPED_FIELD_VALUE
+    _status, body = _json(host, f"{BASE}/unit-capacity")
+    assert "calculation_result@대당 Capa/table" in body["data"]["blocks"]
+    assert http(host, "GET", f"{BASE}/required.csv").status == 409
+    assert touched == []
+
+
+def test_no_official_is_a_scene_on_every_tab(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """공식버전이 없는 저장소 — 거절이 아니라 빈 상태 회색 줄 · SC-01 · 잠긴 공정 줄(지금 화면)."""
+    from capa_simulation import scenario_activation
+    from capa_simulation.page_bootstrap import empty_state, no_revision_message
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    folder = tmp_path / "db"
+    folder.mkdir()
+    get_scenario_repository(str((folder / "capa_simulation.duckdb").resolve()))
+    monkeypatch.setattr(scenario_activation, "builtin_seed_allowed", lambda: False)
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    calc_entry.forget_rechecks()
+    try:
+        app = create_host(tmp_path / "www", data_dir=folder)
+        touched = _trace_session(monkeypatch)
+        state = empty_state(no_revision_message())
+        assert state is not None
+        for tab, label in view.TAB_SLUGS.items():
+            status, body = _json(app, f"{BASE}/{tab}")
+            assert status == 200, body
+            blocks = body["data"]["blocks"]
+            error = blocks["calculation_result/error"]
+            assert (error["mark"], error["line"]) == (None, state.line)
+            [note] = blocks[f"calculation_result@{label}/alerts"]["items"]
+            assert note["code"] == "SC-01"
+            rows = blocks["calculation_result/conditions"]["rows"]
+            assert rows[0]["value"] == "올라온 리비전 없음"
+            assert rows[-1]["value"] == state.line and rows[-1]["disabled"] is True
+            assert http(app, "GET", f"{BASE}/{tab}.csv").status == 409
+        assert touched == []
+    finally:
+        settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+        calc_entry.forget_rechecks()
+
+
+def test_a_securement_table_stop_keeps_the_process_row_locked(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """확보율 표가 멈춘 회차 — 그 탭에만 마크 · ST-20 이고 공정 줄은 잠긴 「계산 멈춤」 으로 자리를
+    지킨다(지금 화면 `render_stopped_process_field` — 검수 보드 p-stop-row)."""
+    from capa_simulation.page_bootstrap import STOPPED_FIELD_VALUE
+    from capa_simulation.services import simulation_cache
+
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise ValueError("시험용 확보율 오류")
+
+    touched = _trace_session(monkeypatch)
+    monkeypatch.setattr(simulation_cache, "get_scenario_securement_rate", broken)
+    _status, body = _json(host, f"{BASE}/securement")
+    blocks = body["data"]["blocks"]
+    assert blocks["calculation_result@확보율/error"]["mark"] == "데이터 Error"
+    [note] = blocks["calculation_result@확보율/alerts"]["items"]
+    assert note["code"] == "ST-20" and note.get("tab") == "확보율"
+    row = blocks["calculation_result/conditions"]["rows"][2]
+    assert (row["value"], row["disabled"]) == (STOPPED_FIELD_VALUE, True)
+    assert "calculation_result@확보율/heatmap.box" not in blocks
+    assert touched == []
