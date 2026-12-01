@@ -373,7 +373,7 @@ def open_context(
             409, "no_fleet", "설비 마스터 저장본이 없습니다(샘플 fleet 은 이 판에서 그리지 않음)."
         )
     _, equipment, downtime = snapshot.calculation_frames()
-    day = today or date.today()
+    day = today or _business_today()
     bounds = as_of_range(day)
     chosen_day = clamp_as_of(as_of, day)
     all_status = get_space_equipment_status(equipment, downtime, as_of=chosen_day)
@@ -1291,6 +1291,13 @@ def equipment_database() -> str:
 # 켠다. 꺼져 있으면(운영) 질의 `today` 는 버리고 서버 오늘을 쓴다 — 지금 앱에는 「오늘」 을 바꾸는
 # 길이 없다.
 TODAY_QUERY_ENV: Final = "CAPA_WEB_TODAY_QUERY"
+
+
+def _business_today() -> date:
+    """요청의 업무 오늘(`app.business_today` — 응답 머리와 같은 값)."""
+    from capa_simulation.api.app import business_today
+
+    return business_today()
 
 
 def _requested_today(raw: str | None) -> date | None:

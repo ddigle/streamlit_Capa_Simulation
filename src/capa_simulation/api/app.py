@@ -35,6 +35,7 @@
 from __future__ import annotations
 
 import datetime
+from contextvars import ContextVar
 from typing import Any, Final
 
 from starlette.applications import Starlette
@@ -100,11 +101,44 @@ def remember_data_dir(folder: Any) -> None:
     _SERVED["data_dir"] = None if folder is None else str(folder)
 
 
-def served_meta() -> dict[str, Any]:
-    """모든 화면 값 · 껍데기 응답의 공통 머리 — 서버가 본 업무 오늘 · 연 DB 정체.
+# 요청 하나의 업무 「오늘」 — `RequestDay` 가 요청이 들어올 때 한 번 읽어 담는다(R3 ㄷ · 결정 6).
+# 계산 창구 · 응답 머리(`served_meta`)가 모두 이 칸을 읽어, 같은 요청 안에서 머리의 오늘과 계산에
+# 쓴 오늘이 자정 무렵 갈리지 않는다.
+_TODAY: ContextVar[datetime.date | None] = ContextVar("capa_business_today", default=None)
 
-    오늘은 `datetime.date.today()` 를 부를 때 읽는다(지문 도구가 같은 프로세스에서 얼리면 그 날)."""
-    return {"today": datetime.date.today().isoformat(), "input": _SERVED["input"]}
+
+def _wall_today() -> datetime.date:
+    """서버 벽시계의 오늘 — 이 모듈의 한 자리(지문 도구가 같은 프로세스에서 얼리면 그 날)."""
+    return datetime.date.today()
+
+
+def business_today() -> datetime.date:
+    """지금 요청의 업무 오늘(요청 밖 · 일감 스레드는 그 순간의 벽시계)."""
+    held = _TODAY.get()
+    return held if held is not None else _wall_today()
+
+
+class RequestDay:
+    """요청이 들어올 때 업무 오늘을 한 번 읽어 요청 문맥 칸에 담는다(순수 ASGI)."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        token = _TODAY.set(_wall_today())
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _TODAY.reset(token)
+
+
+def served_meta() -> dict[str, Any]:
+    """모든 화면 값 · 껍데기 응답의 공통 머리 — 서버가 본 업무 오늘(`business_today` — 계산과 같은
+    값) · 연 DB 정체."""
+    return {"today": business_today().isoformat(), "input": _SERVED["input"]}
 
 
 def database() -> str:
@@ -378,4 +412,4 @@ def api_app() -> ASGIApp:
     ]
     from capa_simulation.api.equipment_scenarios import EquipmentPairGate
 
-    return ApiHeaders(EquipmentPairGate(Starlette(routes=routes)))
+    return ApiHeaders(RequestDay(EquipmentPairGate(Starlette(routes=routes))))

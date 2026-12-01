@@ -357,7 +357,9 @@ def open_view(query: Mapping[str, str], ask: Ask | None = None) -> Opened:
 
     warm_imports()
     ask = ask or parse_ask(query)
-    today = ask.today or date.today()
+    from capa_simulation.api.app import business_today
+
+    today = ask.today or business_today()
     equipment_db = equipment_database()
     source, selected_period = open_source(query)
     opened = Opened(

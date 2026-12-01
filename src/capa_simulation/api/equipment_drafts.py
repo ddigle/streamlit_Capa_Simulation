@@ -300,7 +300,7 @@ def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
     view.warm_imports()
     try:
         database = space_editor.equipment_database()
-        today = space_editor._requested_today(query.get("today")) or date.today()
+        today = space_editor._requested_today(query.get("today")) or space_editor._business_today()
     except space_editor.SpaceRequestError as error:
         raise DraftError(error.status, error.code, error.message) from error
     session = space_editor.open_session(database)

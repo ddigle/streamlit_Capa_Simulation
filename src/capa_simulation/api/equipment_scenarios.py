@@ -184,10 +184,10 @@ def _cell(value: Any, text: str | None = None) -> dict[str, Any]:
     if hasattr(value, "item"):
         value = value.item()
     if text is None and isinstance(value, float):
-        from capa_simulation.api.cell_text import streamlit_number
+        from capa_simulation.api.cell_text import dataframe_default_number
 
         # 칸 설정 없는 `st.dataframe` 실수 칸 글(소수 넷째 자리 · 끝 0 뗌).
-        text = streamlit_number(value)
+        text = dataframe_default_number(value)
     return {"value": value, "text": text if text is not None else str(value)}
 
 

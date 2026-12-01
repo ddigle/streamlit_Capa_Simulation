@@ -555,11 +555,11 @@ def test_saved_responses_are_named_by_the_whole_path(tmp_path: Path) -> None:
 )
 def test_the_default_number_text_matches_streamlit_and_the_server(value: float, shown: str) -> None:
     """칸 설정 없는 수 칸 글 — 지금 앱 쪽 흉내(`fp_core.default_number_text`)와 새 서버
-    (`cell_text.streamlit_number`)가 Streamlit `formatNumber` 기본 갈래와 같은 글을 짓는다(F2)."""
-    from capa_simulation.api.cell_text import streamlit_number
+    (`cell_text.dataframe_default_number`)가 Streamlit `formatNumber` 기본 갈래와 같은 글(F2)."""
+    from capa_simulation.api.cell_text import dataframe_default_number
 
     assert fp_core.default_number_text(value) == shown
-    assert streamlit_number(value) == shown
+    assert dataframe_default_number(value) == shown
     assert fp_core.browser_cell_text(value, None) == shown
 
 

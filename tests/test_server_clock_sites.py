@@ -59,20 +59,9 @@ ALLOWED: dict[tuple[str, str, str], tuple[int, str]] = {
         "run_auto_official_update",
         "now (값)",
     ): (1, WALL),
-    ("src/capa_simulation/api/app.py", "served_meta", "today()"): (1, TODAY),
-    # Space 편집기 섬 창구 — 화면 app_pages/space_status.py 의 같은 자리(기준일 기본값)와
-    # 까닭이 같다.
-    ("src/capa_simulation/api/space_editor.py", "open_context", "today()"): (1, TODAY),
-    # 필요 단축 일정 창구 — 화면 app_pages/required_shortening.py 의 업무 오늘과 까닭이 같다.
-    ("src/capa_simulation/api/shortening_view.py", "open_view", "today()"): (1, TODAY),
-    # 가용설비 현황 · 설비 마스터 편집본 창구 — 질의 today 가 없을 때의 기준일 기본값(화면
-    # app_pages/available_equipment_status.py 의 업무 오늘 · Space 편집기 창구와 까닭이 같다).
-    ("src/capa_simulation/api/available_equipment_view.py", "open_view", "today()"): (1, TODAY),
-    ("src/capa_simulation/api/equipment_drafts.py", "open_draft", "today()"): (1, TODAY),
-    # 사이드바 조회기간 팝업 창구 — 「이번 달」(지금 components/period_field.py 의 업무 오늘).
-    ("src/capa_simulation/api/condition_popups.py", "period_bounds_route", "today()"): (1, TODAY),
-    # 제약 시뮬레이션 창구 — 화면 app_pages/constraint_simulation.py 의 업무 오늘과 까닭이 같다.
-    ("src/capa_simulation/api/constraint_simulation_view.py", "compute", "today()"): (1, TODAY),
+    # 새 서버의 업무 오늘 한 자리 — 요청이 들어올 때 한 번 읽어 계산 창구 · 응답 머리가 함께
+    # 쓴다(`api/app.py` `RequestDay` · `business_today` — R3 ㄷ). 화면 app_pages/ 와 까닭이 같다.
+    ("src/capa_simulation/api/app.py", "_wall_today", "today()"): (1, TODAY),
     ("src/capa_simulation/auto_update_scheduler.py", "__init__", "now (값)"): (1, WALL),
     (
         "src/capa_simulation/components/auto_official_update_tab.py",

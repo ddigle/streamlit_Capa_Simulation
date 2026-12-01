@@ -459,7 +459,9 @@ def compute(
     out = built.blocks
     out[f"{VIEW}/title"] = {"items": [TITLE]}
     labels = load_process_labels(database)
-    today = date.today()
+    from capa_simulation.api.app import business_today
+
+    today = business_today()
     built.resolved["today"] = today.isoformat()
 
     # ---- 공통 진입(`process_page_inputs` 와 같은 차례)

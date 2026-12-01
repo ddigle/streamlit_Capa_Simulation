@@ -167,13 +167,12 @@ def period_bounds(source: Any) -> tuple[int, int]:
 @_handled
 def period_bounds_route(request: Request) -> Response:
     """`GET /shell/period-bounds?source=` — 달 판의 고를 수 있는 범위 · 이번 달(빠른 선택 기준)."""
-    import datetime
 
     from capa_simulation.api import app
     from capa_simulation.components.period_field import PERIOD_FIELD_LABEL
 
     low, high = period_bounds(_loaded(request))
-    today = datetime.date.today()
+    today = app.business_today()
     return app.envelope(
         {
             "title": PERIOD_FIELD_LABEL,

@@ -73,9 +73,12 @@ def test_every_equipment_route_opens_the_requested_pair(monkeypatch: pytest.Monk
 def test_the_served_api_carries_the_gate() -> None:
     from capa_simulation.api.app import api_app
 
-    app = api_app()
-    inner = getattr(app, "app", None)
-    assert isinstance(inner, equipment_scenarios.EquipmentPairGate)
+    layer: Any = api_app()
+    seen = []
+    while layer is not None and len(seen) < 6:
+        seen.append(type(layer).__name__)
+        layer = getattr(layer, "app", None)
+    assert "EquipmentPairGate" in seen, seen
 
 
 def test_the_header_tail_names_the_requested_pair(monkeypatch: pytest.MonkeyPatch) -> None:
