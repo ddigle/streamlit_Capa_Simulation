@@ -395,3 +395,37 @@ def test_someone_else_cannot_close_a_draft(app: Any) -> None:
     opened = _open(app, tab="close")
     assert grid_drafts.BOOK.close(opened["draft_id"], "someone-else") is False
     assert _call(app, "GET", f"/grid-drafts/{opened['draft_id']}", tab="close")[0] == 200
+
+
+def test_a_new_period_drops_the_old_draft_of_that_table_in_the_same_tab(app: Any) -> None:
+    """원본(리비전 · 조회기간)이 바뀌면 그 표의 옛 편집본을 버린다 — 지금 앱이 원본 토큰이
+    바뀌면 초안을 버리는 것과 같다(`reset_editors_on_source_change`). 돌아와도 옛 편집본이
+    되살아나지 않고, 한 탭 · 한 표의 편집본은 늘 하나다. 다른 표 · 다른 탭의 편집본은 그대로다."""
+    first = _open(app, tab="period")
+    other_table = _open(app, table="RQ_RUN_RATE", tab="period")
+    other_tab = _open(app, tab="period-b")
+    gen, key, month = first["gen"], first["shell"]["keys"][0], first["shell"]["valueCols"][0]
+    _ops(app, first["draft_id"], "m", [_write(gen, 1, [key], [month], [["9"]])], 0, tab="period")
+    start = str(first["period"][0])
+    status, body = _call(
+        app, "POST", "/grid-drafts", {"table": "RQ_UPEH", "from": start, "to": start}, tab="period"
+    )
+    assert status == 201 and body["data"]["period"] == [first["period"][0]] * 2
+    narrowed = body["data"]
+    assert narrowed["draft_id"] != first["draft_id"]
+    assert _call(app, "GET", f"/grid-drafts/{first['draft_id']}", tab="period")[0] == 404
+    back = _open(app, tab="period")
+    assert back["created"] is True and back["draft_id"] not in (
+        first["draft_id"],
+        narrowed["draft_id"],
+    ), "돌아오면 새 편집본 — 옛 초안이 되살아나지 않는다"
+    assert back["counts"]["cells"] == 0
+    assert _call(app, "GET", f"/grid-drafts/{narrowed['draft_id']}", tab="period")[0] == 404
+    for kept, tab in ((other_table, "period"), (other_tab, "period-b")):
+        assert _call(app, "GET", f"/grid-drafts/{kept['draft_id']}", tab=tab)[0] == 200
+    mine = [
+        item
+        for item in grid_drafts.BOOK._drafts.values()
+        if item.handle.key.tab == "period" and item.source.table == "RQ_UPEH"
+    ]
+    assert len(mine) == 1

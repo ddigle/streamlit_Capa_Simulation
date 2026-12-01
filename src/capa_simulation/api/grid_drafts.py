@@ -10,11 +10,13 @@ React 편집 표 바닥(`frontend/src/grid/`)이 칸을 고칠 때마다 이 창
 (`parse_outbox` · `new_ops`)라 망이 끊겨 같은 op 가 두 번 와도 한 번만 든다. 바뀌는 것은 나르는 길
 (Streamlit 상태 값 → HTTP)과 응답 꼴(초안 전체 feed → **바뀐 칸만**, `screens-edit.md` 6-3)이다.
 
-- **손잡이**는 `api.drafts.DraftHandles` 의 갈래마다 번호 하나(`state.md` 3-1 꼴)다. 열쇠는 (사람,
-  브라우저
-  탭, 갈래 `scenario`, 대상 = 리비전 · 표 · 기간)이고 남의 번호는 없는 것과 같다(404). 같은 열쇠로
-  다시
-  만들면 같은 번호와 지금 초안을 돌려준다(새로고침 · 탭 다시 열기).
+- **손잡이**는 `api.drafts.DraftHandles` 의 번호다. 열쇠는 (사람, 브라우저 탭, 갈래
+  `scenario`, 대상 = 리비전 · 표 · 기간)이라 **표 · 기간마다 번호가 따로**다(편집본 단위 —
+  시나리오 편집본 하나 아래 표마다 칸으로 묶을지는 웨이브 C 첫머리에 정한다). 남의 번호는 없는
+  것과 같다(404). 같은 열쇠로 다시 만들면 같은 번호와 지금 초안을 돌려준다(새로고침 · 탭 다시
+  열기). 같은 사람 · 탭 · 표를 다른 리비전 · 기간으로 열면 그 표의 옛 편집본은 버린다 — 지금
+  앱이 원본 토큰이 바뀌면 초안을 버리는 것과 같고(`reset_editors_on_source_change`), 한 탭 · 한
+  표의 편집본은 늘 하나다.
 - **알맹이**는 양식(그 리비전 · 기간의 편집표) · 색인 · 초안 · 이력 · 마운트별 seq 기억 ·
   판(`rev`)이다.
   메모리 한 벌 — 서버가 다시 서면 비워진다(지금 세션과 같음). 만료 · 잠금 칸은 아직 없다.
@@ -126,6 +128,8 @@ class GridDraftBook:
         self.handles = DraftHandles()
         self._lock = threading.Lock()
         self._drafts: dict[str, GridDraft] = {}
+        # (사람, 브라우저 탭, 표) → 지금 그 표의 편집본 번호 — 원본이 바뀐 옛 편집본을 버릴 때 쓴다.
+        self._slots: dict[tuple[str, str, str], str] = {}
 
     def get(self, draft_id: str, user: str) -> GridDraft:
         handle = self.handles.get(draft_id, user=user)
@@ -135,10 +139,17 @@ class GridDraftBook:
             raise GridDraftError(404, "draft_not_found", "그 편집본을 찾지 못했습니다.")
         return found
 
-    def open(self, key: DraftKey, build: Any, now: float) -> tuple[GridDraft, bool]:
-        """그 열쇠의 편집본 — 있으면 그것(새로 만들지 않음), 없으면 `build(handle)` 로 짓는다."""
+    def open(self, key: DraftKey, table: str, build: Any, now: float) -> tuple[GridDraft, bool]:
+        """그 열쇠의 편집본 — 있으면 그것(새로 만들지 않음), 없으면 `build(handle)` 로 짓는다. 같은
+        사람 · 탭 · 표의 다른 원본(리비전 · 기간) 편집본이 있으면 버린다."""
+        slot = (key.user, key.tab, table)
         with self._lock:
             handle = self.handles.open(key, base=key.target, now=now)
+            previous = self._slots.get(slot)
+            if previous is not None and previous != handle.draft_id:
+                self.handles.close(previous, user=key.user)
+                self._drafts.pop(previous, None)
+            self._slots[slot] = handle.draft_id
             known = self._drafts.get(handle.draft_id)
             if known is not None:
                 return known, False
@@ -151,6 +162,9 @@ class GridDraftBook:
             if not self.handles.close(draft_id, user=user):
                 return False
             self._drafts.pop(draft_id, None)
+            for slot, known in list(self._slots.items()):
+                if known == draft_id:
+                    del self._slots[slot]
             return True
 
     def clear(self) -> None:
@@ -158,6 +172,7 @@ class GridDraftBook:
         with self._lock:
             self.handles = DraftHandles()
             self._drafts.clear()
+            self._slots.clear()
 
 
 BOOK: Final = GridDraftBook()
@@ -259,7 +274,7 @@ def _open_draft(
             content_token=calc.content_token,
         )
 
-    return BOOK.open(key, build, time.time())
+    return BOOK.open(key, table, build, time.time())
 
 
 # ------------------------------------------------------------------ 응답 꼴
