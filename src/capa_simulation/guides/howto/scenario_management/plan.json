@@ -1,0 +1,534 @@
+{
+  "page": "시나리오 관리",
+  "version": "scenario_management@2026-12-01",
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "scale": 2
+  },
+  "mask": [
+    "named:SIDEBAR_FOOTER",
+    "key:equipment_scenario_revision_tools_v1",
+    "key:equipment_scenario_manage_revision_v1"
+  ],
+  "params": {
+    "open_scenario": {
+      "type": "text",
+      "default": "26년 10월 정기 Capa 검토",
+      "about": "목록에서 줄을 눌러 열 시나리오 이름 — 올라와 있지 않은 시나리오. 불러오기 · 공식 지정이 그 최신 리비전에 한다"
+    },
+    "revision_name": {
+      "type": "text",
+      "default": "12월 가용 보정",
+      "about": "사이드바 시나리오 창 「새 리비전명」에 적을 글(저장은 누르지 않는다)"
+    },
+    "revision_memo": {
+      "type": "text",
+      "default": "반입 일정 앞당김 반영",
+      "about": "사이드바 시나리오 창 「변경 메모」에 적을 글"
+    },
+    "clone_name": {
+      "type": "text",
+      "default": "Case · 12월 증설 검토",
+      "about": "복제 폼 「시나리오명」에 적을 글 — 목록 · 보관함에 없는 이름(저장은 누르지 않는다)"
+    },
+    "clone_code": {
+      "type": "text",
+      "default": "DEMO-SIM-2650",
+      "about": "복제 폼 「원천 시뮬레이션 코드」에 적을 글"
+    },
+    "clone_source": {
+      "type": "text",
+      "default": "DEMO PSM W48 정기",
+      "about": "복제 폼 「원천 시뮬레이션명」에 적을 글"
+    },
+    "clone_memo": {
+      "type": "text",
+      "default": "11월 정기에서 갈라 증설안 검토",
+      "about": "복제 폼 「메모」에 적을 글"
+    },
+    "shift_years": {
+      "type": "int",
+      "default": 1,
+      "about": "연도 Shift 「이동할 연수」에 넣을 수(0 이 아니어야 저장 폼이 선다)"
+    },
+    "eqp_scenario": {
+      "type": "text",
+      "default": "반입 지연 대비안",
+      "about": "설비 시나리오 탭 「설비 시나리오」 상자에서 고를 이름 — 공식이 아니고 배치 차이가 없는 시나리오"
+    },
+    "eqp_by": {
+      "type": "text",
+      "default": "DEMO 설비담당",
+      "about": "설비 공식 지정 「지정자(선택)」에 적을 글"
+    },
+    "eqp_memo": {
+      "type": "text",
+      "default": "반입 지연 대비 일정으로 운영",
+      "about": "설비 공식 지정 「공식 지정 메모(선택)」에 적을 글"
+    },
+    "official_name": {
+      "type": "text",
+      "default": "10월 정기 수율 보정안",
+      "about": "Capa 공식 지정 팝업 「공식버전명」에 적을 글(미리 채운 값을 지우고 쓴다)"
+    },
+    "official_memo": {
+      "type": "text",
+      "default": "수율 보정 가지를 공식으로",
+      "about": "Capa 공식 지정 팝업 「공식 지정 메모」에 적을 글"
+    }
+  },
+  "states": [
+    {
+      "id": "01_scen_main",
+      "page": "시나리오 관리",
+      "note": "시나리오 관리 첫 화면 — Capa 시나리오 탭 · 목록 관리, 올라와 있는 시나리오가 열린 채",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "enter_app"
+        },
+        {
+          "op": "nav",
+          "text": "시나리오 관리"
+        }
+      ],
+      "targets": {
+        "nav_scen": "nav:시나리오 관리",
+        "tab_capa": "tab:Capa 시나리오",
+        "tab_eqp": "tab:설비 시나리오",
+        "work_mode": "key:scenario_page_mode",
+        "list_table": "named:LIST_TABLE",
+        "head_latest": "named:LIST_HEAD(최신)",
+        "head_official": "named:LIST_HEAD(공식버전)",
+        "revs": "named:LIST_REVISIONS",
+        "side_tabs": "key:scenario_list_side_v1",
+        "side_check": "button:점검",
+        "btn_load": "button:선택한 리비전 불러오기",
+        "btn_official": "button:공식으로 지정…",
+        "sidebar_scen": "named:SIDEBAR_SCEN",
+        "sidebar_badge": "named:SIDEBAR_BADGE",
+        "header_band": "named:HEADER_BAND"
+      }
+    },
+    {
+      "id": "02_check",
+      "page": "시나리오 관리",
+      "note": "오른쪽 칸 「점검」 — 올라와 있는 리비전을 전체 기간으로 센 묶음 줄",
+      "from": "01_scen_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:점검"
+        },
+        {
+          "op": "wait_idle",
+          "seconds": 90
+        }
+      ],
+      "targets": {
+        "side_check": "button:점검",
+        "check_groups": "key:input_check_groups"
+      }
+    },
+    {
+      "id": "03_check_rows",
+      "page": "시나리오 관리",
+      "note": "점검 묶음 「부하량에서 빠진 계획」 의 「행 보기」 를 눌러 앞 몇 행을 펼친 것",
+      "from": "02_check",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "key:input_check_rows_plans"
+        },
+        {
+          "op": "scroll",
+          "target": "key:input_check_group_plans",
+          "block": "start",
+          "offset": -24
+        }
+      ],
+      "targets": {
+        "plans_group": "key:input_check_group_plans",
+        "rows_btn": "key:input_check_rows_plans",
+        "go_btn": "key:input_check_go_plans"
+      }
+    },
+    {
+      "id": "04_list_open",
+      "page": "시나리오 관리",
+      "note": "다른 시나리오 줄을 눌러 연 것 — 오른쪽 「상세」 칸이 그 시나리오의 리비전 표 · 작업 줄",
+      "from": "01_scen_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "list_open",
+          "row": {
+            "param": "open_scenario",
+            "default": "26년 10월 정기 Capa 검토"
+          }
+        }
+      ],
+      "targets": {
+        "open_row": "named:LIST_OPEN_ROW",
+        "revs": "named:LIST_REVISIONS",
+        "btn_load": "button:선택한 리비전 불러오기",
+        "btn_official": "button:공식으로 지정…",
+        "list_table": "named:LIST_TABLE"
+      }
+    },
+    {
+      "id": "05_loaded",
+      "page": "시나리오 관리",
+      "note": "연 시나리오의 「선택한 리비전 불러오기」 를 누른 뒤 — 사이드바 시나리오 칸 · 머리 띠가 그 리비전",
+      "from": "04_list_open",
+      "writes": "session",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:선택한 리비전 불러오기"
+        },
+        {
+          "op": "wait_idle",
+          "seconds": 60
+        }
+      ],
+      "targets": {
+        "sidebar_scen": "named:SIDEBAR_SCEN",
+        "sidebar_badge": "named:SIDEBAR_BADGE",
+        "header_band": "named:HEADER_BAND",
+        "revs": "named:LIST_REVISIONS"
+      }
+    },
+    {
+      "id": "06_save_popup",
+      "page": "시나리오·리비전 팝업",
+      "note": "사이드바 시나리오 칸 → 「새 리비전 저장」 구획, 이름 · 메모 입력(저장은 누르지 않는다)",
+      "from": "01_scen_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "open_popup",
+          "target": "named:SIDEBAR_SCEN",
+          "section": "새 리비전 저장"
+        },
+        {
+          "op": "fill",
+          "label": "새 리비전명",
+          "value": {
+            "param": "revision_name",
+            "default": "12월 가용 보정"
+          }
+        },
+        {
+          "op": "fill",
+          "label": "변경 메모",
+          "value": {
+            "param": "revision_memo",
+            "default": "반입 일정 앞당김 반영"
+          }
+        }
+      ],
+      "targets": {
+        "popup": "named:DIALOG",
+        "popup_sections": "named:DIALOG_SECTIONS",
+        "popup_name": "named:WIDGET(새 리비전명)",
+        "popup_memo": "named:WIDGET(변경 메모)",
+        "popup_save": "button:신규 리비전 저장"
+      }
+    },
+    {
+      "id": "07_clone_form",
+      "page": "시나리오 관리",
+      "note": "「복제」 폼 — 이름 · 원천 코드 · 원천명 · 메모까지 적은 것(저장은 누르지 않는다)",
+      "from": "01_scen_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:복제"
+        },
+        {
+          "op": "fill",
+          "label": "시나리오명",
+          "value": {
+            "param": "clone_name",
+            "default": "Case · 12월 증설 검토"
+          }
+        },
+        {
+          "op": "fill",
+          "label": "원천 시뮬레이션 코드",
+          "value": {
+            "param": "clone_code",
+            "default": "DEMO-SIM-2650"
+          }
+        },
+        {
+          "op": "fill",
+          "label": "원천 시뮬레이션명",
+          "value": {
+            "param": "clone_source",
+            "default": "DEMO PSM W48 정기"
+          }
+        },
+        {
+          "op": "fill",
+          "label": "메모",
+          "value": {
+            "param": "clone_memo",
+            "default": "11월 정기에서 갈라 증설안 검토"
+          }
+        }
+      ],
+      "targets": {
+        "mode_clone": "button:복제",
+        "clone_target": "text:복제 대상",
+        "clone_name": "named:WIDGET(시나리오명)",
+        "clone_code": "named:WIDGET(원천 시뮬레이션 코드)",
+        "clone_source": "named:WIDGET(원천 시뮬레이션명)",
+        "clone_rev": "named:WIDGET(초기 리비전명)",
+        "clone_memo": "named:WIDGET(메모)",
+        "clone_save": "button:신규 시나리오 저장"
+      }
+    },
+    {
+      "id": "08_shift_pick",
+      "page": "시나리오 관리",
+      "note": "「연도 Shift」 — 맨 위 시나리오 상자에서 첫 시나리오를 고르고 이동할 연수를 넣은 것",
+      "from": "07_clone_form",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:연도 Shift"
+        },
+        {
+          "op": "click",
+          "target": "key:shift_source_scenario"
+        },
+        {
+          "op": "key",
+          "key": "Enter"
+        },
+        {
+          "op": "fill",
+          "label": "이동할 연수",
+          "value": {
+            "param": "shift_years",
+            "default": 1
+          },
+          "clear": true
+        }
+      ],
+      "targets": {
+        "mode_shift": "button:연도 Shift",
+        "shift_source": "key:shift_source_scenario",
+        "shift_years": "named:WIDGET(이동할 연수)",
+        "shift_after": "text:이동 후 월 범위",
+        "shift_compare": "text:12개 월표 전후 비교"
+      }
+    },
+    {
+      "id": "09_shift_save",
+      "page": "시나리오 관리",
+      "note": "연도 Shift 아래 저장 폼 — 새 시나리오 이름이 미리 채워진 채(저장은 누르지 않는다)",
+      "from": "08_shift_pick",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "scroll",
+          "target": "named:FORM_OF(새 시나리오 이름)",
+          "block": "center"
+        }
+      ],
+      "targets": {
+        "shift_name": "named:WIDGET(새 시나리오 이름)",
+        "shift_note": "named:WIDGET(추가 메모)",
+        "shift_save": "button:새 시나리오로 저장"
+      }
+    },
+    {
+      "id": "10_eqp_main",
+      "page": "시나리오 관리",
+      "note": "설비 시나리오 탭 — 시나리오 표 · 시나리오 상자 · 작업 줄(리비전 표 · 리비전 상자는 저장 시각이 들어 가린다)",
+      "from": "01_scen_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "tab",
+          "text": "설비 시나리오",
+          "scope": "main"
+        }
+      ],
+      "targets": {
+        "tab_eqp": "tab:설비 시나리오",
+        "eqp_table": "named:GRID",
+        "eqp_scen": "named:WIDGET(설비 시나리오)",
+        "eqp_publish": "button:공식으로 지정"
+      }
+    },
+    {
+      "id": "11_eqp_pick",
+      "page": "시나리오 관리",
+      "note": "설비 시나리오 상자에서 공식이 아닌 시나리오를 고른 것 — 리비전 상자는 그 최신",
+      "from": "10_eqp_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "fill",
+          "label": "설비 시나리오",
+          "value": {
+            "param": "eqp_scenario",
+            "default": "반입 지연 대비안"
+          }
+        }
+      ],
+      "targets": {
+        "eqp_scen": "named:WIDGET(설비 시나리오)",
+        "eqp_publish": "button:공식으로 지정",
+        "eqp_table": "named:GRID"
+      }
+    },
+    {
+      "id": "12_eqp_publish_open",
+      "page": "시나리오 관리",
+      "note": "「공식으로 지정」 팝오버 — 지금 공식 → 새 공식 줄, 지정자 · 메모까지 적은 것(지정은 누르지 않는다)",
+      "from": "11_eqp_pick",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:공식으로 지정"
+        },
+        {
+          "op": "fill",
+          "label": "지정자(선택)",
+          "value": {
+            "param": "eqp_by",
+            "default": "DEMO 설비담당"
+          }
+        },
+        {
+          "op": "fill",
+          "label": "공식 지정 메모(선택)",
+          "value": {
+            "param": "eqp_memo",
+            "default": "반입 지연 대비 일정으로 운영"
+          }
+        }
+      ],
+      "targets": {
+        "pub_line": "text:지금 공식 v",
+        "pub_by": "named:WIDGET(지정자(선택))",
+        "pub_note": "named:WIDGET(공식 지정 메모(선택))",
+        "pub_go": "key:equipment_scenario_manage_publish_v1"
+      }
+    },
+    {
+      "id": "13_eqp_published",
+      "page": "시나리오 관리",
+      "note": "설비 시나리오를 공식으로 지정한 뒤 — 시나리오 표 상태 칸이 새 공식",
+      "from": "12_eqp_publish_open",
+      "writes": "db",
+      "ops": [
+        {
+          "op": "click",
+          "target": "key:equipment_scenario_manage_publish_v1"
+        },
+        {
+          "op": "wait_idle",
+          "seconds": 90
+        },
+        {
+          "op": "key",
+          "key": "Escape"
+        },
+        {
+          "op": "scroll",
+          "to": "top"
+        }
+      ],
+      "targets": {
+        "eqp_table": "named:GRID",
+        "eqp_scen": "named:WIDGET(설비 시나리오)"
+      }
+    },
+    {
+      "id": "14_official_dialog",
+      "page": "시나리오 관리",
+      "note": "불러온 시나리오에서 「공식으로 지정…」 → 「공식버전 지정」 확인 팝업 — 이름 · 메모 입력(지정은 누르지 않는다)",
+      "from": "05_loaded",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:공식으로 지정…"
+        },
+        {
+          "op": "click",
+          "target": "named:WIDGET(가상 제품이 포함된 것을 확인했습니다)",
+          "optional": true
+        },
+        {
+          "op": "fill",
+          "label": "공식버전명",
+          "value": {
+            "param": "official_name",
+            "default": "10월 정기 수율 보정안"
+          },
+          "clear": true
+        },
+        {
+          "op": "fill",
+          "label": "공식 지정 메모",
+          "value": {
+            "param": "official_memo",
+            "default": "수율 보정 가지를 공식으로"
+          }
+        },
+        {
+          "op": "scroll",
+          "target": "named:FORM_OF(공식버전명)",
+          "block": "center"
+        }
+      ],
+      "targets": {
+        "off_dialog": "named:DIALOG",
+        "off_name": "named:WIDGET(공식버전명)",
+        "off_memo": "named:WIDGET(공식 지정 메모)",
+        "off_confirm": "button:선택 리비전을 공식버전으로 지정"
+      }
+    },
+    {
+      "id": "15_official_done",
+      "page": "시나리오 관리",
+      "note": "리비전을 공식으로 지정한 뒤 — 목록 표 「공식버전」 칸 · 사이드바 배지",
+      "from": "14_official_dialog",
+      "writes": "db",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:선택 리비전을 공식버전으로 지정"
+        },
+        {
+          "op": "wait_idle",
+          "seconds": 180
+        },
+        {
+          "op": "scroll",
+          "to": "top"
+        }
+      ],
+      "targets": {
+        "official_cell": "named:LIST_OPEN_CELL(공식버전)",
+        "list_table": "named:LIST_TABLE",
+        "sidebar_scen": "named:SIDEBAR_SCEN",
+        "sidebar_badge": "named:SIDEBAR_BADGE",
+        "header_band": "named:HEADER_BAND"
+      }
+    }
+  ]
+}

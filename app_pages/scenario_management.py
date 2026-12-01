@@ -35,7 +35,7 @@ from capa_simulation.persistence.cache import get_scenario_repository
 from capa_simulation.settings import DUCKDB_PATH
 
 render_page_header("시나리오 관리")
-render_page_guide("scenario_management", title="시나리오 관리")
+render_page_guide("scenario_management", title="시나리오 관리", howto="scenario_management")
 
 try:
     database_path = str(DUCKDB_PATH.resolve())
