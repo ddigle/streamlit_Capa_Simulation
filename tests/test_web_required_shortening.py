@@ -9,7 +9,8 @@
   없어 이 시험이 그 몫을 맡는다.
 - **보인 계획 = 얼린 계획** — 화면을 그린 뒤 남의 Cut-off 저장이 끼면 그 화면의 지문으로 보낸
   기준선 · 「이번 주 값 넣기」 는 409 로 거절되고 아무것도 쓰이지 않는다. 새 지문으로 보내면 서버가
-  다시 세운 계획을 얼리고, 얼린 호기 표는 그 계획 그대로다.
+  다시 세운 계획(오늘 · 조회 달 · 기준 · 출처)을 얼린다. 호기 표가 칸마다 같은지는 이 시드 표본에서
+  비므로 풍부한 합성 표본 탐침(worklog `probe_freeze.py`)이 본다.
 - 누적 기록 · 최종 목표의 겹친 저장 대조 · 등급 벽(403)과 첫 화면 심기(공용 조회 조건)도 본다.
 
 DB 는 빈 시뮬레이션 저장소(첫 계산 요청이 내장 합성 시드를 세운다)와 합성 데모 fleet 을 저장본
@@ -393,12 +394,16 @@ def test_a_baseline_freezes_the_plan_it_was_shown_and_refuses_a_changed_one(host
     assert [summary.name for summary in listed] == ["A"]
     from capa_simulation.persistence.equipment_cache import load_shortening_baseline
 
-    saved = load_shortening_baseline(database, listed[0].baseline_id)
+    # 얼린 것은 다시 세운(= 화면이 받은 지문의) 계획 — 오늘 · 조회 달 · 기준 · 출처가 그 계획 것.
+    # 이 시드 표본은 모자란 달이 없어 호기 표가 비므로, 호기 표 칸마다 같은지는 풍부한 합성 표본에서
+    # 따로 본다(worklog probe_freeze.py — 다섯 목표 8 · 12 · 21 · 46 · 150행 같음).
+    saved = load_shortening_baseline(database, listed[0].baseline_id).summary
     opened = shortening_view.open_view({"today": TODAY.isoformat()})
-    for level in (0.9, 1.0, 1.1, 1.2, 1.3):
-        frozen = saved.units_at(level)
-        planned = opened.plan.at(level).units
-        assert sorted(frozen["호기"].astype(str)) == sorted(planned["호기"].astype(str)), level
+    assert saved.plan_today == opened.plan.today == TODAY
+    assert (saved.start_month, saved.end_month) == (opened.months[0], opened.months[-1])
+    assert saved.schedule_basis == opened.plan.basis
+    assert saved.scenario_content_token == opened.source.content_token
+    assert saved.saved_by == "DEMO"
     status, body = _send(
         host, "POST", f"/api/v1/shortening/baselines?{DAY}", {"name": "A", "token": fresh}
     )
