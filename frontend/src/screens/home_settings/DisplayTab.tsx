@@ -127,7 +127,7 @@ function KeyProcessEditor(props: { data: SettingsData; profile: KeyProcess }) {
   const NEW = String(t.new_preset)
   // 고칠 프리셋 고름은 화면 값 칸 — 저장 뒤 새 저장본으로 편집기가 다시 서도 저장한 프리셋을 고른 채다(지금 _queue_selection).
   const [target, setTarget] = useScreenValue<string>('home', 'settings.key_process.target', names[0] ?? NEW)
-  const chosen = names.includes(target) ? target : (names[0] ?? NEW)
+  const chosen = target === NEW || names.includes(target) ? target : (names[0] ?? NEW)
   const readOnly = props.data.read_only
   if (readOnly) {
     return (

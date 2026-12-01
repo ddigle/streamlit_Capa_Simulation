@@ -248,11 +248,12 @@ export function useSaver(name: string, fallback = '저장하지 못했습니다'
       setBusy(true)
       try {
         const answer = await send(method, path, payload)
+        // 새 저장본(version)을 받을 때까지 단추를 쥔다 — 받기 전에 다시 누르면 옛 version 으로 대조해 겹침이 된다(지금 앱은 저장 뒤
+        // 앱 전체 회차가 새 저장본으로 다시 선다). 결과 글 · 뒤처리(`onDone` — 고칠 프리셋 옮기기 · 대기 비우기)는 새 저장본과 함께
+        // 선다(지금 flash 가 다시 선 회차에 함께 그려지는 것과 같다).
+        if (answer.status === 'saved') await afterSave(client)
         if (answer.message) setNotice({ kind: answer.status === 'saved' ? 'success' : 'info', text: answer.message })
         else setNotice(null)
-        // 새 저장본(version)을 받을 때까지 단추를 쥔다 — 받기 전에 다시 누르면 옛 version 으로 대조해 겹침이 된다(지금 앱은 저장 뒤
-        // 앱 전체 회차가 새 저장본으로 다시 선다). 뒤처리(`onDone` — 고칠 프리셋 옮기기 · 대기 비우기)는 새 저장본을 받은 뒤에 한다.
-        if (answer.status === 'saved') await afterSave(client)
         onDone?.(answer)
         return answer
       } catch (error) {

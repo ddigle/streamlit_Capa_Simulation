@@ -137,6 +137,23 @@ describe('「HOME 설정」 팝업', () => {
     expect(put?.body).toEqual({ note: 'DEMO 새 요약', expected_version: 3 })
   })
 
+  it('「＋ 새 프리셋」 을 고르면 빈 칸으로 서고 저장은 새 프리셋(target 없음)으로 간다', async () => {
+    answer = () => envelope({ status: 'saved', message: '프리셋 「B 그룹」을 저장했습니다.', version: 2, target: 'B 그룹' })
+    mount()
+    const target = (await screen.findByLabelText('고칠 프리셋')) as HTMLSelectElement
+    fireEvent.change(target, { target: { value: '＋ 새 프리셋' } })
+    const name = screen.getByLabelText('프리셋 이름') as HTMLInputElement
+    expect(target.value).toBe('＋ 새 프리셋')
+    expect(name.value).toBe('')
+    fireEvent.change(name, { target: { value: 'B 그룹' } })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /프리셋 저장/ }))
+    })
+    const put = calls.find((call) => call.method === 'PUT')
+    expect(put?.url).toBe('/api/v1/profiles/key-process-presets')
+    expect(put?.body).toMatchObject({ action: 'save', target: null, name: 'B 그룹', seen: { version: 1, target: '＋ 새 프리셋' } })
+  })
+
   it('겹침 거절(409)은 서버 글을 알림 칸에 그린다', async () => {
     answer = () => envelope(null, 409, { error: 'conflict', message: '다른 사용자가 먼저 Capa 요약을 저장해 이번 저장은 반영하지 않았습니다.' })
     mount()

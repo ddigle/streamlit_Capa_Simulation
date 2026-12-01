@@ -44,6 +44,8 @@ APPTEST_SOURCES: Final = frozenset(
         "expanders",
         "month_table",
         "heading",
+        "dialog",
+        "dialog_table",
     }
     # 공정 Capa 상세(구획 머리 `#` 가 없음) — 본문 마크다운 · 지표 · 펼침 안 html · 위젯 이름표.
     | {"markdown", "metrics", "html", "keys"}
@@ -214,6 +216,10 @@ def _apptest_problems(block: BlockSpec) -> list[str]:
         return out
     if source == "alerts" and block.apptest.get("scope") not in ALERT_SCOPES:
         return ["alerts scope 는 page · shell 가운데 하나"]
+    if source in ("dialog", "dialog_table") and not block.apptest.get("heading"):
+        return ["팝업 덩이에 heading(구획 제목 글)이 없다"]
+    if source in ("dialog", "dialog_table") and not isinstance(block.apptest.get("session"), dict):
+        return ["팝업 덩이에 session(열림 칸)이 없다"]
     if source == "card" and not block.apptest.get("label"):
         return ["card 는 label(카드 이름)이 있어야 한다"]
     return []

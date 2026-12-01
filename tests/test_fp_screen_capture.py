@@ -299,6 +299,8 @@ def resolve(
         named = {str(getattr(leaf.element, "key", "")): leaf.element for leaf in main}
         labels = [str(named[key].label) for key in where["keys"] if key in named]
         return fp_core.items_block(labels, keep_values=keep) if labels else None
+    if source in ("dialog", "dialog_table"):
+        return _dialog_block(spec, found, keep)
     if source == "download":
         for item in RECORD.downloads:
             if item["key"] == where.get("key"):
@@ -390,6 +392,67 @@ def _headings(main: list[Leaf], order: int) -> list[str]:
             texts.append(element_text(after.element))
         found.append(texts)
     return found[order] if order < len(found) else []
+def dialog_sections(found: list[Leaf]) -> dict[str, list[Leaf]]:
+    """팝업(어느 뿌리든) 안을 구획 제목(`####` 마크다운)마다 — 제목의 보이는 글 → 그 뒤 잎들(다음
+    제목 앞까지). 같은 제목이 둘이면 앞의 것."""
+    out: dict[str, list[Leaf]] = {}
+    current: list[Leaf] | None = None
+    for leaf in found:
+        if leaf.kind == "markdown" and element_text(leaf.element).lstrip().startswith("####"):
+            title = fp_core.visible_text(element_text(leaf.element))
+            current = out.setdefault(title, []) if title not in out else None
+            continue
+        if current is not None:
+            current.append(leaf)
+    return out
+
+
+def _dialog_block(
+    spec: fp_registry.BlockSpec, found: list[Leaf], keep: bool
+) -> fp_core.Block | None:
+    """「HOME 설정」 같은 팝업 안 상자 하나 — 등록표 `apptest.heading`(구획 제목 글)의 잎에서 `take`
+    차례로 값을 모은다(새 서버는 같은 차례의 항목 덩이를 낸다)."""
+    where = spec.apptest
+    sections = dialog_sections(found)
+    part = sections.get(str(where["heading"]))
+    if part is None:
+        return None
+    if where["source"] == "dialog_table":
+        frames = [leaf for leaf in part if leaf.kind == "dataframe"]
+        return _table(frames[0].element, spec, keep) if frames else None
+    items: list[str] = []
+    for take in where.get("take", []):
+        if take == "caption":
+            captions = [element_text(leaf.element) for leaf in part if leaf.kind == "caption"]
+            items.extend(captions[:1])
+        elif take == "text_area":
+            areas = [leaf for leaf in part if leaf.kind == "text_area"]
+            items.extend(str(leaf.element.value) for leaf in areas[:1])
+        elif take == "numbers":
+            items.extend(
+                f"{float(leaf.element.value):.0f}" for leaf in part if leaf.kind == "number_input"
+            )
+        elif take == "options_but_last":
+            boxes = [leaf for leaf in part if leaf.kind == "selectbox"]
+            items.extend(str(option) for option in list(boxes[0].element.options)[:-1] if boxes)
+        elif take == "line":
+            wanted = str(where.get("contains", ""))
+            # 굵게(`**…**`)는 보이는 글이 아니다 — 화면은 별표 없이 굵은 글로 그린다.
+            lines = [
+                fp_core.visible_text(element_text(leaf.element)).replace("**", "")
+                for leaf in part
+                if leaf.kind == "markdown"
+            ]
+            items.extend([line for line in lines if wanted in line][:1])
+        elif take == "saved_counts":
+            for title in where.get("tables", []):
+                captions = [
+                    fp_core.visible_text(element_text(leaf.element))
+                    for leaf in sections.get(str(title), [])
+                    if leaf.kind == "caption"
+                ]
+                items.extend([text for text in captions if text.startswith("저장 ")][:1])
+    return fp_core.items_block(items, keep_values=keep)
 
 
 def leaf_texts(found: list[Leaf]) -> list[str]:
@@ -688,7 +751,9 @@ def _capture(
     period: list[int] | None = None
     specs = {Path(spec.path).stem: spec for spec in ALL_SPECS}
 
-    def render(stem: str, tab: tuple[str, str] | None) -> list[tuple[str, tuple[str, ...]]]:
+    def render(
+        stem: str, tab: tuple[str, str] | None, opened: dict[str, Any] | None = None
+    ) -> list[tuple[str, tuple[str, ...]]]:
         nonlocal period
         RECORD.clear()
         # 화면마다 새 AppTest(새 세션) — 화면 탭 상한(10)과 앞 화면의 세션 값을 피한다. 캐시는
@@ -700,6 +765,8 @@ def _capture(
             for name, value in registry.screen(stem).session.items():
                 app.session_state[name] = value
         label = stem if tab is None else f"{stem}@{tab_label(tab[1])}"
+        if opened:
+            label = f"{label}#dialog"
         began = time.perf_counter()
         error = None
         try:
@@ -709,6 +776,12 @@ def _capture(
                 # 못해 HOME 이 섰다(AppTest.switch_page 설명) — 한 번 돌린 뒤 옮긴다.
                 app.run()
             app.switch_page(specs[stem].path).run()
+            if opened:
+                # 팝업 판 — 첫 회차(화면을 옮기는 회차는 다른 화면의 열림 칸을 비운다) 뒤 등록표
+                # `apptest.session` 의 칸(열림 칸 등)을 적고 한 번 더 그려 팝업 안 덩이만 뜬다.
+                for name, value in opened.items():
+                    app.session_state[name] = value
+                app.run()
         except Exception as exc:  # noqa: BLE001 — 한 화면이 멈춰도 다음 화면은 뜬다
             error = f"{type(exc).__name__}: {str(exc)[:160]}"
         seconds = time.perf_counter() - began
@@ -718,6 +791,8 @@ def _capture(
             screen = registry.screen(stem) if stem in {s.id for s in registry.screens} else None
             for spec in () if screen is None else screen.blocks:
                 if spec.tab != (None if tab is None else tab_label(tab[1])):
+                    continue
+                if (spec.apptest.get("source") in ("dialog", "dialog_table")) != bool(opened):
                     continue
                 try:
                     block = resolve(spec, app, found, keep)
@@ -747,6 +822,16 @@ def _capture(
 
     for stem in wanted_screens(registry, raw):
         seen = render(stem, None)
+        screen_specs = (
+            registry.screen(stem).blocks if stem in {s.id for s in registry.screens} else ()
+        )
+        sessions = {
+            json.dumps(spec.apptest.get("session") or {}, sort_keys=True)
+            for spec in screen_specs
+            if spec.apptest.get("source") in ("dialog", "dialog_table")
+        }
+        for session in sorted(sessions):
+            render(stem, None, json.loads(session))
         if not sweep:
             continue
         for key, labels in _unique_tabs(seen):

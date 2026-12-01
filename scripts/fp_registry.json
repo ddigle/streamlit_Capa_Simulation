@@ -27,7 +27,7 @@
    "items": "{items: [글 또는 [글, …], …]}",
    "alerts": "{items: [{code, kind, level, active, short(또는 text), full, scope_label, tab, tables, fp, scope}]} — 그 화면이 이번 조건에서 내는 상태 · 사건 알림 전부(조건이 없어 active=false 인 상태 알림도). 덩이는 알림이 없어도 둔다(빈 목록)",
    "figure": "plotly.io.to_json 그대로(글이나 사전)",
-  "file": "{file_name, base64} — 내려받기 바이트 그대로(갈래 csv · xlsx · zip · file — fp_core.file_block)"
+   "file": "{file_name, base64} — 내려받기 바이트 그대로(갈래 csv · xlsx · zip · file — fp_core.file_block)"
   },
   "absent": "그 덩이가 이번 조건에 서지 않으면(빈 결과 상자의 표 등) blocks 에 키를 두지 않는다",
   "path": "등록표 api.path 가 있으면 view_path 꼴 밖의 그 경로를 부른다 — 껍데기 덩이: 메뉴 /api/v1/shell/manifest(덩이 이름 shell/menu) · 껍데기 알림 /api/v1/shell/status(shell/alerts). 응답 봉투는 같다",
@@ -262,6 +262,281 @@
      "api": {
       "path": "/api/v1/shell/manifest",
       "block": "shell/menu"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/settings.summary",
+     "kind": "items",
+     "apptest": {
+      "source": "dialog",
+      "session": {
+       "home_open_dialog": "settings"
+      },
+      "heading": "Capa 요약",
+      "take": [
+       "caption",
+       "text_area"
+      ]
+     },
+     "producer": "persistence.cache.load_global_summary_note → 「HOME 설정」 Capa 요약 상자(버전 줄 · 글 칸)",
+     "api": {
+      "path": "/api/v1/home/settings",
+      "block": "home/settings.summary"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/settings.top5",
+     "kind": "items",
+     "apptest": {
+      "source": "dialog",
+      "session": {
+       "home_open_dialog": "settings"
+      },
+      "heading": "B/N Top5 확보율 구간",
+      "take": [
+       "caption",
+       "numbers"
+      ]
+     },
+     "producer": "persistence.cache.load_global_top5_band → Top5 구간 상자(버전 줄 · 하한 · 상한)",
+     "api": {
+      "path": "/api/v1/home/settings",
+      "block": "home/settings.top5"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/settings.threshold",
+     "kind": "items",
+     "apptest": {
+      "source": "dialog",
+      "session": {
+       "home_open_dialog": "settings"
+      },
+      "heading": "확보율 판정 기준",
+      "take": [
+       "caption",
+       "numbers"
+      ]
+     },
+     "producer": "persistence.cache.load_global_securement_threshold → 판정 기준 상자(버전 줄 · 기본 확보 · 경고)",
+     "api": {
+      "path": "/api/v1/home/settings",
+      "block": "home/settings.threshold"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/settings.threshold.table",
+     "kind": "table",
+     "apptest": {
+      "source": "dialog_table",
+      "session": {
+       "home_open_dialog": "settings"
+      },
+      "heading": "확보율 판정 기준"
+     },
+     "producer": "load_global_securement_threshold → home_preference._cell_percent(HOME 달 — 계산 재료 HomeSettingsInputs)",
+     "api": {
+      "path": "/api/v1/home/settings",
+      "block": "home/settings.threshold.table"
+     },
+     "normalize": {
+      "ordered": true,
+      "index": "hidden"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/settings.advance_load",
+     "kind": "items",
+     "apptest": {
+      "source": "dialog",
+      "session": {
+       "home_open_dialog": "settings"
+      },
+      "heading": "선행 B/O",
+      "take": [
+       "caption"
+      ]
+     },
+     "producer": "persistence.cache.load_global_advance_load → 선행 B/O 상자 버전 줄",
+     "api": {
+      "path": "/api/v1/home/settings",
+      "block": "home/settings.advance_load"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/settings.advance_load.table",
+     "kind": "table",
+     "apptest": {
+      "source": "dialog_table",
+      "session": {
+       "home_open_dialog": "settings"
+      },
+      "heading": "선행 B/O"
+     },
+     "producer": "load_global_advance_load → services.monthly_amount.amounts_by_month(HOME 달)",
+     "api": {
+      "path": "/api/v1/home/settings",
+      "block": "home/settings.advance_load.table"
+     },
+     "normalize": {
+      "ordered": true,
+      "index": "hidden"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/settings.advance_shipment",
+     "kind": "items",
+     "apptest": {
+      "source": "dialog",
+      "session": {
+       "home_open_dialog": "settings"
+      },
+      "heading": "선행 입고 실적",
+      "take": [
+       "caption"
+      ]
+     },
+     "producer": "persistence.cache.load_global_advance_shipment → 선행 입고 실적 상자 버전 줄",
+     "api": {
+      "path": "/api/v1/home/settings",
+      "block": "home/settings.advance_shipment"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/settings.advance_shipment.table",
+     "kind": "table",
+     "apptest": {
+      "source": "dialog_table",
+      "session": {
+       "home_open_dialog": "settings"
+      },
+      "heading": "선행 입고 실적"
+     },
+     "producer": "load_global_advance_shipment → services.advance_shipment.advance_shipment_by_month(HOME 달)",
+     "api": {
+      "path": "/api/v1/home/settings",
+      "block": "home/settings.advance_shipment.table"
+     },
+     "normalize": {
+      "ordered": true,
+      "index": "hidden"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/settings.execution",
+     "kind": "items",
+     "apptest": {
+      "source": "dialog",
+      "session": {
+       "home_open_dialog": "settings"
+      },
+      "heading": "확보율 보정",
+      "take": [
+       "caption"
+      ]
+     },
+     "producer": "persistence.cache.load_global_execution_capacity → 확보율 보정 상자 버전 줄",
+     "api": {
+      "path": "/api/v1/home/settings",
+      "block": "home/settings.execution"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/settings.key_process",
+     "kind": "items",
+     "apptest": {
+      "source": "dialog",
+      "session": {
+       "home_open_dialog": "settings"
+      },
+      "heading": "주요공정 히트맵 프리셋",
+      "take": [
+       "caption",
+       "options_but_last"
+      ]
+     },
+     "producer": "persistence.cache.load_global_key_process → 프리셋 상자(버전 줄 · 고칠 프리셋 선택지에서 「＋ 새 프리셋」 뺌)",
+     "api": {
+      "path": "/api/v1/home/settings",
+      "block": "home/settings.key_process"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/settings.process_group",
+     "kind": "items",
+     "apptest": {
+      "source": "dialog",
+      "session": {
+       "home_open_dialog": "settings"
+      },
+      "heading": "라인 그룹",
+      "take": [
+       "caption"
+      ]
+     },
+     "producer": "persistence.cache.load_global_process_group → 라인 그룹 카드 버전 줄",
+     "api": {
+      "path": "/api/v1/home/settings",
+      "block": "home/settings.process_group"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/settings.main_cases",
+     "kind": "items",
+     "apptest": {
+      "source": "dialog",
+      "session": {
+       "home_open_dialog": "settings"
+      },
+      "heading": "주요 Case",
+      "take": [
+       "caption",
+       "line"
+      ],
+      "contains": "슬롯 1 · 공식버전"
+     },
+     "producer": "persistence.cache.load_global_main_cases · latest_official_release → 주요 Case 상자(버전 줄 · 슬롯 1 공식버전 줄)",
+     "api": {
+      "path": "/api/v1/home/settings",
+      "block": "home/settings.main_cases"
+     },
+     "today": "free"
+    },
+    {
+     "id": "home/settings.past",
+     "kind": "items",
+     "apptest": {
+      "source": "dialog",
+      "session": {
+       "home_open_dialog": "settings"
+      },
+      "heading": "과거 구간",
+      "take": [
+       "caption",
+       "saved_counts"
+      ],
+      "tables": [
+       "월별 Density · Wafer Total",
+       "계획 세부수량",
+       "공정별 확보율"
+      ]
+     },
+     "producer": "persistence.cache.load_global_past_data → Past Data 탭(버전 줄 · 세 표 저장 행 수)",
+     "api": {
+      "path": "/api/v1/home/settings",
+      "block": "home/settings.past"
      },
      "today": "free"
     }
