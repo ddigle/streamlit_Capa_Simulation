@@ -23,7 +23,7 @@ import {
 } from 'react'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { parseClipboard, toTsv } from '../core/clip.ts'
-import { fillByKey } from '../core/fill.ts'
+import { fillByHandle, fillByKey, type FillPlan } from '../core/fill.ts'
 import { formatValue, parseInput } from '../core/format.ts'
 import { colAtX, columnLefts, defaultWidths, frozenCount } from '../core/layout.ts'
 import { composingKey, remembersEnter } from '../core/list/ime.ts'
@@ -193,6 +193,9 @@ export function EditGrid(props: EditGridProps) {
   const enterAfterComposition = useRef(false)
   const swallowEnterUntil = useRef(0)
   const drag = useRef<{ id: number } | null>(null)
+  // 채우기 손잡이 끌기 — 고른 범위 오른쪽 아래 모서리를 끌어 한 방향으로 되풀이(지금 그리드 eg_fill 손잡이, fillByHandle).
+  const fillDrag = useRef<{ id: number; src: Rect } | null>(null)
+  const [fillPreview, setFillPreview] = useState<Rect | null>(null)
 
   const storeVersion = useSyncExternalStore(
     useCallback((listener: () => void) => store.subscribe(listener), [store]),
@@ -495,15 +498,9 @@ export function EditGrid(props: EditGridProps) {
     if (sender.queue({ op: 'clear', rows: picked.rows, cols: picked.cols }, cells)) setNote(say('cleared', picked.rows.length * picked.cols.length))
   }, [readOnly, sender, valueCells, preview, store, say, src])
 
-  const fill = useCallback(
-    (axis: 'down' | 'right') => {
-      if (readOnly || !sender) return
-      const area = rectNorm(selRef.current.anchor, selRef.current.focus)
-      const plan = fillByKey(area, axis, store.keyCount)
-      if ('error' in plan) {
-        setNote(say(plan.error === 'noSource' ? 'fillNoSource' : 'locked'))
-        return
-      }
+  const sendFill = useCallback(
+    (plan: FillPlan): boolean => {
+      if (readOnly || !sender) return false
       const key = (r: number) => store.rowKey(src(r))
       const col = (c: number) => store.colName(c - store.keyCount)
       const sent = sender.queue({
@@ -514,8 +511,23 @@ export function EditGrid(props: EditGridProps) {
         dir: plan.dir,
       })
       if (sent) setNote([say('filled', plan.cells), plan.skipped ? say('pasteSkipped', plan.skipped) : ''].filter(Boolean).join(' · '))
+      return sent
     },
     [readOnly, sender, store, say, src],
+  )
+
+  const fill = useCallback(
+    (axis: 'down' | 'right') => {
+      if (readOnly || !sender) return
+      const area = rectNorm(selRef.current.anchor, selRef.current.focus)
+      const plan = fillByKey(area, axis, store.keyCount)
+      if ('error' in plan) {
+        setNote(say(plan.error === 'noSource' ? 'fillNoSource' : 'locked'))
+        return
+      }
+      sendFill(plan)
+    },
+    [readOnly, sender, store, say, sendFill],
   )
 
   // 되돌리기 · 다시 실행 — 서버 이력이 정본. 할 것이 없으면(서버 수가 0 이고 보내지 않은 고침도 없으면) 보내지 않고 알린다
@@ -774,6 +786,15 @@ export function EditGrid(props: EditGridProps) {
       event.preventDefault()
       if (editingRef.current) finishEdit(true, false)
       focusInput()
+      if (target.classList.contains('cg-fill-handle') && !readOnly) {
+        fillDrag.current = { id: event.pointerId, src: rectNorm(selRef.current.anchor, selRef.current.focus) }
+        try {
+          scroller.current?.setPointerCapture(event.pointerId)
+        } catch {
+          // 흉내 환경 — 끌기만 안 된다.
+        }
+        return
+      }
       const head = target.closest('[role="columnheader"]')
       if (head) {
         sortBy(Number(head.getAttribute('aria-colindex')) - 1)
@@ -793,23 +814,49 @@ export function EditGrid(props: EditGridProps) {
         // 흉내 환경 · 이미 놓은 손가락 — 끌기만 안 된다.
       }
     },
-    [rows, cellAt, focusInput, finishEdit, sortBy, moveTo],
+    [rows, cellAt, focusInput, finishEdit, sortBy, moveTo, readOnly],
   )
 
   const onPointerMove = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
+      const filling = fillDrag.current
+      if (filling && filling.id === event.pointerId) {
+        const cell = cellAt(event.clientX, event.clientY)
+        if (!cell || cell.r < 0) return
+        const plan = fillByHandle(filling.src, cell, store.keyCount)
+        setFillPreview(plan && !('error' in plan) ? plan.span : null)
+        return
+      }
       if (!drag.current || drag.current.id !== event.pointerId) return
       const cell = cellAt(event.clientX, event.clientY)
       if (!cell || cell.r < 0) return
       const focus = selRef.current.focus
       if (focus.r !== cell.r || focus.c !== cell.c) setSelection({ anchor: selRef.current.anchor, focus: cell })
     },
-    [cellAt, setSelection],
+    [cellAt, setSelection, store],
   )
 
-  const onPointerUp = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-    if (drag.current?.id === event.pointerId) drag.current = null
-  }, [])
+  const onPointerUp = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      const filling = fillDrag.current
+      if (filling && filling.id === event.pointerId) {
+        fillDrag.current = null
+        setFillPreview(null)
+        const cell = cellAt(event.clientX, event.clientY)
+        if (!cell || cell.r < 0 || event.type === 'pointercancel') return
+        const plan = fillByHandle(filling.src, cell, store.keyCount)
+        if (!plan) return
+        if ('error' in plan) {
+          setNote(say(plan.error === 'noSource' ? 'fillNoSource' : 'locked'))
+          return
+        }
+        if (sendFill(plan)) setSelection({ anchor: { r: plan.span.r0, c: plan.span.c0 }, focus: { r: plan.span.r1, c: plan.span.c1 } })
+        return
+      }
+      if (drag.current?.id === event.pointerId) drag.current = null
+    },
+    [cellAt, store, say, sendFill, setSelection],
+  )
 
   // 두 번 누름 = 그 칸 편집(지금 값). 분류 칸 · 머리는 아무것도 하지 않는다(지금 egOnDoubleClick 과 같다).
   const onDoubleClick = useCallback(
@@ -888,6 +935,18 @@ export function EditGrid(props: EditGridProps) {
   }, [cols, store, frozen, selC0, selC1, widths, lefts, sort, sortHint])
 
   const editLeft = anchor.c < frozen ? scroll.left + (lefts[anchor.c] ?? 0) : (lefts[anchor.c] ?? 0)
+  // 채우기 손잡이 — 고른 범위에 값 칸이 있고 고칠 수 있을 때만, 범위 오른쪽 아래 모서리.
+  const showHandle = !readOnly && !editing && rows > 0 && selC1 >= store.keyCount
+  const edgeLeft = (c: number) => (c < frozen ? scroll.left : 0) + (lefts[c] ?? 0) + (widths[c] ?? 0)
+  const handleStyle = { left: edgeLeft(selC1) - 4, top: headH + (selR1 + 1) * rowH - 4 }
+  const previewStyle = fillPreview
+    ? {
+        left: (fillPreview.c0 < frozen ? scroll.left : 0) + (lefts[fillPreview.c0] ?? 0),
+        top: headH + fillPreview.r0 * rowH,
+        width: edgeLeft(fillPreview.c1) - ((fillPreview.c0 < frozen ? scroll.left : 0) + (lefts[fillPreview.c0] ?? 0)),
+        height: (fillPreview.r1 - fillPreview.r0 + 1) * rowH,
+      }
+    : null
   const editorStyle = {
     left: editLeft,
     top: headH + anchor.r * rowH,
@@ -957,6 +1016,8 @@ export function EditGrid(props: EditGridProps) {
             {heads}
           </div>
           {rowElements}
+          {previewStyle ? <div className="cg-fill-preview" style={previewStyle} aria-hidden="true" /> : null}
+          {showHandle ? <div className="cg-fill-handle" style={handleStyle} aria-hidden="true" data-testid="cg-fill-handle" /> : null}
           <textarea
             ref={input}
             className={editing ? 'cg-input is-editing' : 'cg-input'}
