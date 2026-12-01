@@ -262,10 +262,14 @@ def parse_floor(word: str | None) -> FloorKey:
 
 def parse_day(word: str | None, *, name: str) -> date | None:
     """`YYYY-MM-DD` 또는 빈 값(None)."""
+    from capa_simulation.services.korean_particle import with_topic_particle
+
     if word is None or word == "":
         return None
     if not _DAY.match(word):
-        raise SpaceRequestError(422, f"bad_{name}", f"{name} 는 YYYY-MM-DD 입니다.")
+        raise SpaceRequestError(
+            422, f"bad_{name}", f"{with_topic_particle(name)} YYYY-MM-DD 입니다."
+        )
     try:
         return date.fromisoformat(word)
     except ValueError as error:
