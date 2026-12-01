@@ -19,6 +19,7 @@ export function PasteDialog(props: {
   table: TableInfo
   source: Source
   pendingCells: number
+  editId: string | null
   onClose: () => void
   onDone: (notes: AlertNote[]) => void
 }) {
@@ -74,7 +75,7 @@ export function PasteDialog(props: {
               {texts['paste.apply']}
             </button>
           </span>
-          <a className="capa-button" href={templateHref(table.name, props.source)} download data-key={`${table.editorKey}_csv_download`}>
+          <a className="capa-button" href={templateHref(table.name, props.source, props.editId)} download data-key={`${table.editorKey}_csv_download`}>
             <Icon name="download" />
             {texts.csvTemplate ?? texts['paste.template']}
           </a>

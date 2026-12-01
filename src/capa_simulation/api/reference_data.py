@@ -355,8 +355,13 @@ def _effective(
     return (start, end), None
 
 
-def open_context(source_text: str | None, start: str | None, end: str | None) -> Context:
-    """질의(계산 대상 · 조회기간)로 문맥을 연다. 공식버전이 없으면 `calc_entry.NoRevision`."""
+def open_context(
+    source_text: str | None, start: str | None, end: str | None, edit_id: str | None = None
+) -> Context:
+    """질의(계산 대상 · 조회기간)로 문맥을 연다. 공식버전이 없으면 `calc_entry.NoRevision`.
+
+    편집본은 (사람, 탭 머리, 리비전) 열쇠로 연다. 탭 머리를 싣지 못하는 요청(`<a download>` 양식
+    CSV)은 화면이 받은 편집본 번호(`edit_id`)를 싣는다 — 그 사람의 그 리비전 편집본이면 그것이다."""
     from capa_simulation.api import calc_entry
 
     ref = calc_entry.parse_source(source_text)
@@ -365,6 +370,9 @@ def open_context(source_text: str | None, start: str | None, end: str | None) ->
     base = calc_entry.open_source(_database(), ref)
     selected = calc_entry.selected_period(base, start, end)
     user, tab = _who()
+    named = scenario_edits.EDITS.get(edit_id, user=user) if edit_id else None
+    if named is not None and named.revision_id == base.revision_id:
+        return _context_of(base, named, selected)
     edit = scenario_edits.EDITS.open(base, user=user, tab=tab)
     return _context_of(base, edit, selected)
 
@@ -656,7 +664,9 @@ def _error_note(message: str) -> dict[str, Any]:
     return note
 
 
-def process_row(ctx: Context, frame: pd.DataFrame, picked: Sequence[str]) -> dict[str, Any]:
+def process_row(
+    ctx: Context, frame: pd.DataFrame, picked: Sequence[str], origin: str | None = None
+) -> dict[str, Any]:
     """조회 조건 패널 「공정」 칸 한 줄(지금 `process_field.render_process_filter` 의 값 칸) — 걸린
     것이    없으면 「전체 N공정」, 걸렸으면 「<첫 공정> 외 n개」(첫 공정은 표시순서상 첫 공정)."""
     from capa_simulation.components.process_field import (
@@ -680,7 +690,8 @@ def process_row(ctx: Context, frame: pd.DataFrame, picked: Sequence[str]) -> dic
     else:
         value = first_and_rest([text(choice) for choice in hits])
     gone = bool(wanted) and not hits
-    status = origin_status(SCREEN) if hits else None
+    # 출처는 다른 화면에서 온 값이 이 화면에 걸렸을 때만(`shared_process.origin_for`).
+    status = origin_status(origin) if hits and origin and origin != SCREEN else None
     return {
         "slug": FIELD_SLUG,
         "name": FIELD_LABEL,
@@ -706,7 +717,9 @@ def _with_process(conditions: dict[str, Any], row: dict[str, Any]) -> dict[str, 
     return {**conditions, "rows": rows, "items": items}
 
 
-def view_blocks(ctx: Context, dataset: str, process: Sequence[str] = ()) -> dict[str, Any]:
+def view_blocks(
+    ctx: Context, dataset: str, process: Sequence[str] = (), origin: str | None = None
+) -> dict[str, Any]:
     """화면 덩이(등록표 id → 자료). 서지 않는 덩이는 키를 두지 않는다. `process` 는 브라우저가 든
     공용 공정 값(조회 조건 「공정」 칸 글)이다."""
     out: dict[str, Any] = {f"{VIEW}/title": {"items": [TITLE]}}
@@ -725,7 +738,7 @@ def view_blocks(ctx: Context, dataset: str, process: Sequence[str] = ()) -> dict
         out.update(step_blocks(ctx))
         return out
     frame = template(ctx, dataset)
-    out[f"{VIEW}/conditions"] = _with_process(conditions, process_row(ctx, frame, process))
+    out[f"{VIEW}/conditions"] = _with_process(conditions, process_row(ctx, frame, process, origin))
     spec = grid_spec(dataset, frame)
     out[f"{VIEW}/{dataset}.grid"] = grid_body(ctx, dataset, frame)
     scope = scope_text(frame, spec.value_columns)
@@ -1148,14 +1161,19 @@ def paste(
 
 
 def template_csv(
-    table: str, source_text: str | None, start: str | None, end: str | None
+    table: str,
+    source_text: str | None,
+    start: str | None,
+    end: str | None,
+    edit_id: str | None = None,
 ) -> tuple[str, bytes]:
-    """양식 CSV(전체 표 — 화면은 표시명이어도 파일은 원본)."""
+    """양식 CSV(전체 표 — 화면은 표시명이어도 파일은 원본). 탭 머리 없이 오는 내려받기라 편집본
+    번호(`edit`)로 그 편집본을 고른다."""
     from capa_simulation.services.reference_csv import reference_edit_csv_bytes
 
     if table not in EDIT_TABLES:
         raise ReferenceError(422, "bad_table", "편집 표 이름이 아닙니다.")
-    ctx = open_context(source_text, start, end)
+    ctx = open_context(source_text, start, end, edit_id)
     if ctx.effective is None:
         raise ReferenceError(409, "no_period", ctx.error or EMPTY_UPEH_MESSAGE)
     frame = template(ctx, table)
@@ -1278,7 +1296,7 @@ def _view(request: Request, dataset: str) -> JSONResponse:
         return _reply({"blocks": blocks, "meta": meta, "table": None})
     except calc_entry.SourceError as error:
         return _refuse(error.status, error.code, error.message)
-    blocks = view_blocks(ctx, dataset, query.getlist("process"))
+    blocks = view_blocks(ctx, dataset, query.getlist("process"), query.get("origin"))
     table = None
     if dataset != STEP_VIEW and ctx.effective is not None:
         table = table_info(ctx, dataset, template(ctx, dataset))
@@ -1402,6 +1420,7 @@ async def template_csv_route(request: Request) -> Response:
             query.get("source"),
             query.get("from"),
             query.get("to"),
+            query.get("edit"),
         )
     except ReferenceError as error:
         return _refuse(error.status, error.code, error.message)

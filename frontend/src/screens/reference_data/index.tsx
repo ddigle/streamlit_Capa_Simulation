@@ -98,7 +98,8 @@ export default function ReferenceData() {
   const [dataset, setDataset] = useScreenValue<string>(SCREEN, 'dataset', DEFAULT_DATASET)
   const [epoch, setEpoch] = useState(0)
   const shared = useSharedProcess((state) => state.selected)
-  const view = useReferenceView(source, dataset, dataset === STEP ? [] : shared, epoch, resolved)
+  const origin = useSharedProcess((state) => state.origin)
+  const view = useReferenceView(source, dataset, dataset === STEP ? [] : shared, origin, epoch, resolved)
   const data = view.data
   // 종류를 바꾼 직후 받는 동안은 앞 종류 값이 남아 있다(placeholderData) — 표 정의는 그 종류의 것만 쓴다(앞에 받았으면 그것).
   const fresh = data?.table && data.table.name === dataset ? data.table : null
@@ -286,6 +287,7 @@ export default function ReferenceData() {
           table={table}
           source={source}
           pendingCells={counts?.cells ?? 0}
+          editId={data?.edit?.edit_id ?? null}
           onClose={() => setPasteOpen(false)}
           onDone={(notes) => {
             setPasteOpen(false)

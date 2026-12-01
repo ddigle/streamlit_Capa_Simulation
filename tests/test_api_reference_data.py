@@ -181,7 +181,10 @@ def test_the_process_field_names_the_first_picked_process(app: Any) -> None:
     status, body = _call(app, "GET", f"/views/reference-data/RQ_RUN_DAY?{query}")
     row = body["data"]["blocks"]["reference_data/conditions"]["rows"][-1]
     assert status == 200 and row["value"] == f"{options[0]['text']} 외 1개", row
-    assert row["accent"] is True and row["status"]["text"] == "기준 정보 에서"
+    assert row["accent"] is True and row["status"] is None, "이 화면이 보낸 값은 출처를 달지 않는다"
+    status, body = _call(app, "GET", f"/views/reference-data/RQ_RUN_DAY?{query}&origin=HOME")
+    row = body["data"]["blocks"]["reference_data/conditions"]["rows"][-1]
+    assert row["status"]["text"] == "HOME 에서"
 
 
 def test_a_cell_edit_applies_to_the_server_edit_copy_not_the_revision(app: Any) -> None:
@@ -270,6 +273,16 @@ def test_paste_round_trips_the_template_csv(app: Any) -> None:
     assert body["data"]["shell"]["values"][0][0] == 7
     status, body = _call(app, "POST", "/reference-data/paste/RQ_EQP_OWN", {"text": "  "})
     assert status == 422 and body["message"] == reference_data.PASTE_EMPTY
+    # 탭 머리 없는 내려받기(`<a download>`)도 편집본 번호로 적용한 편집본의 양식을 받는다.
+    _status, view = _call(app, "GET", "/views/reference-data/RQ_EQP_OWN")
+    edit_id = view["data"]["edit"]["edit_id"]
+    plain = http(app, "GET", f"/api/v1/reference-data/template/RQ_EQP_OWN.csv?edit={edit_id}")
+    again = list(csv.reader(io.StringIO(plain.body.decode("utf-8-sig"))))
+    assert plain.status == 200 and float(again[1][1]) == 7
+    blind = http(app, "GET", "/api/v1/reference-data/template/RQ_EQP_OWN.csv")
+    assert float(list(csv.reader(io.StringIO(blind.body.decode("utf-8-sig"))))[1][1]) != 7, (
+        "번호도 탭 머리도 없으면 다른 (편집 없는) 편집본이다"
+    )
 
 
 def test_step_clone_changes_upeh_and_drops_its_draft(app: Any) -> None:

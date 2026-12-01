@@ -54,12 +54,20 @@ export function viewKey(source: Source, dataset: string, process: readonly strin
 }
 
 /** 화면 값 묶음 — epoch 는 이 화면이 편집본을 바꾼 수(적용 · 붙여넣기 · STEP 뒤 다시 받는다). */
-export function useReferenceView(source: Source, dataset: string, process: readonly string[], epoch: number, enabled: boolean) {
+export function useReferenceView(
+  source: Source,
+  dataset: string,
+  process: readonly string[],
+  origin: string | null,
+  epoch: number,
+  enabled: boolean,
+) {
   return useQuery({
-    queryKey: viewKey(source, dataset, process, epoch),
+    queryKey: [...viewKey(source, dataset, process, epoch), origin],
     queryFn: () => {
       const params = sourceParams(source)
       for (const value of process) params.append('process', value)
+      if (process.length && origin) params.set('origin', origin)
       const text = params.toString()
       return getJson<ReferenceView>(`/views/reference-data/${encodeURIComponent(dataset)}${text ? `?${text}` : ''}`)
     },
@@ -106,8 +114,11 @@ export function changeStep(
 }
 
 /** 양식 CSV 주소 — 서버가 누를 때 짓는다(화면은 표시명이어도 파일은 원본 · 전체 표). */
-export function templateHref(table: string, source: Source): string {
-  const text = sourceParams(source).toString()
+export function templateHref(table: string, source: Source, editId: string | null): string {
+  const params = sourceParams(source)
+  // <a download> 는 탭 머리(X-Capa-Tab)를 싣지 못한다 — 서버가 이 탭 편집본을 고르도록 번호를 싣는다.
+  if (editId) params.set('edit', editId)
+  const text = params.toString()
   return `${API_PREFIX}/reference-data/template/${encodeURIComponent(table)}.csv${text ? `?${text}` : ''}`
 }
 
