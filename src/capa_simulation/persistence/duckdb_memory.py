@@ -116,7 +116,7 @@ def memory_limit_config(setting: MemoryLimitSetting) -> dict[str, str]:
 
 @dataclass(frozen=True)
 class MemorySample:
-    """DB 하나의 회차 끝 표본 모음 — 바이트 수와, DuckDB 가 알려 준 한도 글(예 `819.1 MiB`)."""
+    """DB 하나의 회차 끝 표본 모음 — 바이트 수와, DuckDB 가 알려 준 한도 글(예 `512.0 MiB`)."""
 
     last_bytes: int
     peak_bytes: int
