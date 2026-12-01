@@ -83,8 +83,8 @@ img{display:block;max-width:100%}
 .badge.official{color:var(--official);background:var(--official-bg)}
 .badge.shared{color:var(--shared);background:var(--shared-bg)}
 .badge.eqp{color:var(--eqp);background:var(--eqp-bg)}
-.pick .badge{cursor:pointer;border-color:var(--border)}
-.pick .badge.sel{outline:2px solid var(--accent);outline-offset:1px}
+.pick .chips .badge{cursor:pointer;border-color:var(--border)}
+.pick .chips .badge.sel{outline:2px solid var(--accent);outline-offset:1px}
 
 .reach{font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 7px;border:1px solid var(--border);color:var(--muted);white-space:nowrap}
 .reach.적용{color:var(--pending);border-color:currentColor}
@@ -395,10 +395,10 @@ const DATA = /*__DATA__*/null;
     DATA.statePick.forEach((sp) => {
       const c = el("button", "badge " + sp.tone, esc(sp.badge));
       c.onclick = () => {
-        p.querySelectorAll(".badge").forEach((x) => x.classList.toggle("sel", x === c));
+        p.querySelectorAll(".chips .badge").forEach((x) => x.classList.toggle("sel", x === c));
         const a = $(".ans", p);
         a.classList.add("on");
-        $("p", a).textContent = sp.say;
+        $("p", a).innerHTML = rich(sp.say);
         $("button", a).textContent = "→ " + TASK[sp.go].title;
         $("button", a).onclick = () => open(sp.go);
       };
