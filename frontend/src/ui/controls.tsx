@@ -7,29 +7,36 @@ import { Icon } from './Icon.tsx'
 import { Markdown } from './Markdown.tsx'
 import './controls.css'
 
-/** 풍선(help=) — 물음표 아이콘. 올리거나 초점을 주면 Markdown 글이 뜬다. */
+/** 풍선(help=) — 물음표 아이콘. 올리거나 초점을 주면 Markdown 글이 뜬다. 풍선은 창에 고정한 자리로 띄워 화면 칸의
+ *  스크롤 경계에 잘리지 않게 하고, 창 가장자리 안으로 당긴다(지금 Streamlit 풍선처럼). */
 export function Help(props: { text: string | null | undefined; label?: string | undefined }) {
-  const [open, setOpen] = useState(false)
+  const [place, setPlace] = useState<{ top: number; left: number } | null>(null)
   const id = useId()
   if (!props.text) return null
+  const show = (target: HTMLElement) => {
+    const rect = target.getBoundingClientRect()
+    const width = Math.min(400, window.innerWidth - 32)
+    const left = Math.max(16, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 16))
+    setPlace({ top: rect.bottom + 6, left })
+  }
   return (
     <button
       type="button"
       className="st-help"
       aria-label={props.label ?? '도움말'}
-      aria-describedby={open ? id : undefined}
+      aria-describedby={place ? id : undefined}
       data-help=""
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-      onFocus={() => setOpen(true)}
-      onBlur={() => setOpen(false)}
+      onMouseEnter={(event) => show(event.currentTarget)}
+      onMouseLeave={() => setPlace(null)}
+      onFocus={(event) => show(event.currentTarget)}
+      onBlur={() => setPlace(null)}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') setOpen(false)
+        if (event.key === 'Escape') setPlace(null)
       }}
     >
       <Icon name="help" />
-      {open ? (
-        <span className="st-help-bubble" role="tooltip" id={id}>
+      {place ? (
+        <span className="st-help-bubble" role="tooltip" id={id} style={{ top: place.top, left: place.left }}>
           <Markdown text={props.text} />
         </span>
       ) : null}

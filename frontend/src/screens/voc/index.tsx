@@ -101,6 +101,7 @@ function NewPost(props: { view: VocView; author: string; setAuthor: (value: stri
   const [busy, setBusy] = useState(false)
   const storageKey = view.draft.storage_key
   const restored = useRef(false)
+  const lastPosted = useRef(0)
 
   // 초안 보관 — 쓰는 동안 이 브라우저 탭에 적고, 빈 폼으로 다시 열리면(새로고침) 되살려 VO-02 를 알린다.
   useEffect(() => {
@@ -132,12 +133,16 @@ function NewPost(props: { view: VocView; author: string; setAuthor: (value: stri
 
   const submit = () =>
     once('post', async () => {
+      // 느린 두 번 누름의 꼬리 — 방금 비운 폼의 빈 제출은 거절하지 않고 버린다(성공 알림이 그대로 남는다 —
+      // 지금 write_guard.just_written 창).
+      if (!title.trim() && !body.trim() && Date.now() - lastPosted.current < view.trailing_press_ms) return
       const payload = { category, title, body, author }
       setBusy(true)
       try {
         const answer = await postVoc(payload, writeKey('post', generation, payload))
         notify(answer.data.notices)
         if (answer.ok) {
+          lastPosted.current = Date.now()
           setTitle('')
           setBody('')
           setBeside(null)
@@ -226,6 +231,7 @@ function PostBox(props: {
   const [beside, setBeside] = useScreenValue<Beside>(SCREEN, `beside.${post.id}`, null)
   const [busy, setBusy] = useState<string | null>(null)
   const lastResolved = useRef(0)
+  const lastReplied = useRef(0)
 
   const after = async (answer: WriteAnswer<WriteResult>, onOk: () => void) => {
     notify(answer.data.notices)
@@ -253,6 +259,8 @@ function PostBox(props: {
 
   const submitReply = () =>
     run('reply', async () => {
+      // 느린 두 번 누름의 꼬리 — 방금 비운 답변 칸의 빈 제출은 버린다(「답변 내용을 입력하세요.」 를 남기지 않는다).
+      if (!reply.trim() && Date.now() - lastReplied.current < view.trailing_press_ms) return
       const payload = {
         body: reply,
         author,
@@ -260,6 +268,7 @@ function PostBox(props: {
       }
       const answer = await replyVoc(post.id, payload, writeKey(`reply-${post.id}`, replyGeneration, { body: reply, author }))
       await after(answer, () => {
+        lastReplied.current = Date.now()
         setReply('')
         setReplyGeneration(replyGeneration + 1)
       })
