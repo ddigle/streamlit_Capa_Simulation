@@ -120,6 +120,50 @@ def test_plotly_js_version_is_pinned_to_the_python_plotly() -> None:
             assert entry["version"] == wanted, f"{name} 판을 파이썬 plotly 와 함께 올린다"
 
 
+PLOTLY_NOTICES = CHARTS / "plotly-notices.txt"
+ENGINE_FILE = PROJECT_ROOT / "frontend" / "node_modules" / "plotly.js-dist-min" / "plotly.min.js"
+
+
+def _legal_comments(script: str) -> list[str]:
+    """엔진 파일의 법적 주석 — 머리 배너(`/** … */`)와 `/*! … */` 전부, 파일 속 차례."""
+    banner = re.match(r"/\*\*[\s\S]*?\*/", script)
+    return ([banner.group(0)] if banner else []) + re.findall(r"/\*![\s\S]*?\*/", script)
+
+
+def test_engine_bundled_notices_are_kept_beside_the_engine() -> None:
+    """dist-min 이 안에 묶은 꾸러미의 고지는 Vite 빌드가 지우므로 `plotly-notices.txt` 로 따로
+    싣는다(라이선스 목록 bundled_files 가 가리킨다). 엔진 꾸러미가 깔려 있으면(Node 있는 개발 PC)
+    그 파일의 법적 주석 · LICENSE 가 모두 고지에 있는지까지 본다."""
+    from plotly.offline import get_plotlyjs_version
+
+    assert _engine_package() == "plotly.js-dist-min", "고른 묶음으로 바꾸면 고지 꼴을 다시 정한다"
+    version = get_plotlyjs_version()
+    text = PLOTLY_NOTICES.read_text(encoding="utf-8")
+    assert text.splitlines()[0].startswith(f"plotly.js-dist-min {version} ")
+    bundled = re.search(r"/\*! Bundled license information:([\s\S]*?)\n\*/", text)
+    assert bundled, "엔진의 「Bundled license information」 주석이 고지에 없다"
+    entries = re.findall(
+        r"^((?:@[^/\s]+/)?[^/\s]+)/\S*:\n  \(\*([\s\S]*?)\*\)", bundled.group(1), re.M
+    )
+    assert entries
+    bsd = sorted({name for name, body in entries if "BSD" in body})
+    assert bsd == ["ieee754", "maplibre-gl"]
+    for name in bsd:
+        heading = re.search(
+            rf"^==== \d+\. {re.escape(name)} \S+ — .*\(BSD-3-Clause\) ====$", text, re.M
+        )
+        assert heading, f"{name}: BSD-3-Clause 전문이 고지에 없다"
+        section = text[heading.end() :].split("\n==== ", 1)[0]
+        assert "Redistribution and use in source and binary forms" in section, name
+    if ENGINE_FILE.is_file():
+        script = ENGINE_FILE.read_text(encoding="utf-8")
+        assert f"plotly.js v{version}" in script[:200]
+        missing = [comment[:60] for comment in _legal_comments(script) if comment not in text]
+        assert missing == [], "엔진 파일의 법적 주석이 고지에 없다 — 고지를 다시 짓는다"
+        license_text = (ENGINE_FILE.parent / "LICENSE").read_text(encoding="utf-8").rstrip("\n")
+        assert license_text in text
+
+
 def test_click_fields_match_the_python_reader() -> None:
     from capa_simulation.process_detail_state import HOME_CELL_LINK_FIELDS
 
