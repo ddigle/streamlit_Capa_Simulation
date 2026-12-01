@@ -212,3 +212,26 @@ describe('편집 표 부품', () => {
     expect(server.bodies.map((body) => body.ops.map((op) => op.seq))).toEqual([[1], [2, 3]])
   })
 })
+
+describe('편집 표 부품 — 키보드로 표 빠져나가기 · 잠긴 칸 조합', () => {
+  it('줄 끝에서 Tab 은 막지 않는다(초점이 표 밖으로)', () => {
+    const { input } = setup()
+    fireEvent.keyDown(input, { key: 'End' })
+    const event = fireEvent.keyDown(input, { key: 'Tab' })
+    expect(event).toBe(true)
+    fireEvent.keyDown(input, { key: 'Home' })
+    expect(fireEvent.keyDown(input, { key: 'Tab' })).toBe(false)
+  })
+
+  it('분류 칸에서 조합을 시작하면 편집을 열지 않고 조합이 끝난 뒤 입력 칸을 비운다', async () => {
+    const { input, server } = setup()
+    fireEvent.keyDown(input, { key: 'Home' })
+    fireEvent.compositionStart(input, { data: '' })
+    fireEvent.input(input, { target: { value: '한' }, isComposing: true })
+    expect(input.className).not.toContain('is-editing')
+    fireEvent.compositionEnd(input, { data: '한' })
+    await settle()
+    expect(input.value).toBe(' ')
+    expect(server.ops()).toEqual([])
+  })
+})

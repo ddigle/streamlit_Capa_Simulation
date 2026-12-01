@@ -1,7 +1,7 @@
 // 편집 표 시제품 시연(개발용 경로 — 화면 목록에 넣지 않는다). 주소 질의로 고른다:
 //   ?mode=server&table=RQ_UPEH|RQ_RUN_RATE — 서버 편집본(/api/v1/grid-drafts)으로 합성 DB 의 기준 정보 표 한 장을 고친다.
 //   ?mode=local&rows=1000 — 서버 없이 합성 큰 표(그리기 · 스크롤 확인). &readonly=1 이면 읽기 전용.
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { OpSender, type Counts } from '../history/sender.ts'
 import { applyDraft, discardDraft, draftTransport, GridServerError, openDraft } from '../model/server.ts'
 import { GridStore } from '../model/store.ts'
@@ -81,7 +81,9 @@ export function GridDemo() {
 function DemoBody(props: { loaded: Loaded; readOnly: boolean; setReadOnly: (value: boolean) => void; onMessage: (text: string) => void }) {
   const { loaded, readOnly, setReadOnly, onMessage } = props
   const { store, sender, draftId } = loaded
-  const status = useSyncExternalStore(sender.subscribe.bind(sender), sender.snapshot.bind(sender))
+  const subscribe = useMemo(() => sender.subscribe.bind(sender), [sender])
+  const snapshot = useMemo(() => sender.snapshot.bind(sender), [sender])
+  const status = useSyncExternalStore(subscribe, snapshot)
 
   const discard = useCallback(async () => {
     if (!draftId) return

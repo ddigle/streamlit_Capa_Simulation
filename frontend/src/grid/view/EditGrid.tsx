@@ -164,10 +164,9 @@ export function EditGrid(props: EditGridProps) {
     useCallback((listener: () => void) => store.subscribe(listener), [store]),
     () => store.version(),
   )
-  const status = useSyncExternalStore(
-    sender ? sender.subscribe.bind(sender) : NO_SUBSCRIBE,
-    sender ? sender.snapshot.bind(sender) : NO_STATUS,
-  )
+  const subscribeSender = useMemo(() => (sender ? sender.subscribe.bind(sender) : NO_SUBSCRIBE), [sender])
+  const senderSnapshot = useMemo(() => (sender ? sender.snapshot.bind(sender) : NO_STATUS), [sender])
+  const status = useSyncExternalStore(subscribeSender, senderSnapshot)
 
   const widths = useMemo(
     () => defaultWidths(store.shell.keyCols, store.valueCount, props.keyWidth ?? KEY_W, props.valueWidth ?? VALUE_W),
@@ -273,7 +272,8 @@ export function EditGrid(props: EditGridProps) {
       const at = selRef.current.anchor
       if (at.c < store.keyCount) {
         setNote('분류 칸은 고칠 수 없습니다')
-        idle()
+        // 조합 중에는 입력 칸 글을 건드리지 않는다(조합이 끝나면 비운다).
+        if (!composing.current) idle()
         return false
       }
       const node = input.current
@@ -468,7 +468,16 @@ export function EditGrid(props: EditGridProps) {
         if (span) setSelection({ anchor: span.origin, focus: span.focus })
         return
       }
-      if (key === 'Tab' || key === 'Enter') {
+      if (key === 'Tab') {
+        // 줄 끝 · 첫 칸에서는 막지 않는다 — 초점이 표 밖으로 나간다(키보드만 쓰는 사람이 표를 빠져나갈 길).
+        const next = tabMove(selRef.current.anchor, event.shiftKey, cols)
+        if (next) {
+          event.preventDefault()
+          moveTo(next, false)
+        }
+        return
+      }
+      if (key === 'Enter') {
         event.preventDefault()
         step(key, event.shiftKey)
         return
@@ -521,7 +530,7 @@ export function EditGrid(props: EditGridProps) {
 
   const onCompositionEnd = useCallback(() => {
     composing.current = false
-    if (readOnly) {
+    if (readOnly || !editingRef.current) {
       idle()
       return
     }
