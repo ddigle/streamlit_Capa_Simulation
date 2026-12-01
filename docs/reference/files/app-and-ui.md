@@ -1415,9 +1415,8 @@
     꼬리표와 배지가 서로 비키지는 않는다. FAB 블록 풍선은 단축 줄(`short`) 뒤에 견주기 줄(`layout`)이다.
   - HTML·CSS·JS 는 `space_layout_editor_assets/` 파일이고 모듈을 읽을 때 한 번 등록한다(`_EDITOR` — AppTest 는 JS 를
     못 돌려 `tests/conftest.py` 가 말 없는 대역을 깐다).
-  - **레이아웃 인쇄**(층 보기 도구 줄 `sle-print-toggle` · 판 `.sle-print`): 셈은 순수 `print_fit.js`(기본값 표 `PRINT_SETTINGS`,
-    편집기 앞에 이음 `_EDITOR_JS`), 편집기가 재료와 화면 SVG 로 쪽을 지어 숨은 iframe 에서 인쇄한다. data `print`
-    (`_print_payload`), 알림 `printNote`(`print_note_text`).
+  - **레이아웃 인쇄**(층 보기 도구 줄 `sle-print-toggle` · 판 `.sle-print`): 셈은 순수 `print_fit.js`(`PRINT_SETTINGS` 표, `_EDITOR_JS`
+    에서 편집기 앞), 쪽은 화면 SVG 로 지어 숨은 iframe 에서 인쇄. data `print`(`_print_payload`) · 알림 `printNote`(`print_note_text`).
   - 편집기 단추 서식(`.sle button:where(…) { display: inline-flex }`)은 브라우저의 `[hidden]` 기본 규칙보다 세다 — JS 가
     `hidden` 을 다는 단추마다 그 단추의 `[hidden] { display: none }` 규칙을 둔다(`tests/test_space_layout_editor_assets.py` 가
     머리에서 쥔 단추를 모두 본다). 「호기 정보」 창 「CSV」 는 설비 화면 내려받기 등급 밖이면 파이썬이 `sheet.csvHidden` 을 싣고
@@ -1429,10 +1428,11 @@
     `.sle-drawer-close` class 는 그대로)은 층 편집에만 있다. 칸 상자는 `position: absolute; inset: 0` 이라 내용이 줄 높이를
     늘리지 않고 머리 아래가 굴러간다. 폭 한계·저장값·칸막이 키·무대 몫·고정 높이·놓기 판정은 순수 구획 `// <side-panels>`
     (`panelBounds`·`clampPanel`·`storedPanels`·`splitKey`·`fitPanels`·`dragLimit`·`lockHeight`·`lockTop`·`insideRect` —
-    `tests/test_space_editor_panels_js.py` 가 node 로 돌린다 — 칸 폭 한계는 `panelBounds`, 두 칸을 다 넓히면 마지막에 끈 칸부터
-    줄인다). 칸막이(`role=separator`)는 끌기·두 번 누르기 = 기본 폭·←/→(Shift 64)·Home·End·Enter 접기이고 키는 도면
+    `tests/test_space_editor_panels_js.py` 가 node 로 돌린다). 칸 폭: 편집 칸 기본 clamp(220, 편집기 폭 × 0.18, 300)·최소 200·
+    최대 min(480, × 0.4), 층 보기 범례 칸 기본 200·최소 160·최대 min(360, × 0.3), 무대 최소 360(두 칸을 다 넓히면 마지막에 끈
+    칸부터 줄인다). 칸막이(`role=separator`)는 끌기·두 번 누르기 = 기본 폭·←/→(Shift 64)·Home·End·Enter 접기이고 키는 도면
     단축키로 새지 않는다(설비 마스터 오른쪽 칸 칸막이와 같은 꼴). 접으면 칸 자리가 0 이 되어 도면이 넓어지고 접힌 단추
-    (`.sle-side-strip`)가 무대 가장자리 8px 안쪽 위에 뜬다(검수 eqp-side-01 — 설비 마스터 `.ess-rail` 과 같은 생김, `tests/test_fold_button_look.py`). 폭·접힘은 `capa.space.panels.v1`(범위·모드별
+    (`.sle-side-strip`)가 무대 가장자리 8px 안쪽 위에 뜬다(왼쪽 칸은 왼쪽, 오른쪽 칸은 오른쪽 — 검수 eqp-side-01, 옛 미배치 서랍 단추 꼴: `.sle button` 27px · 13px 600 · 모서리 8px · 테두리 BORDER · 면 SURFACE · 그림자 없음, 화살표 없음 — 설비 마스터 `.ess-rail` 과 같은 생김이고 `tests/test_fold_button_look.py` 가 맞댄다). 폭·접힘은 `capa.space.panels.v1`(범위·모드별
     — `floor.edit`·`floor.view`·`fab.edit`), 묶음 접힘은 `capa.space.sections.v1` 에만 둔다(파이썬·epoch 밖 — 9장 「브라우저
     전용 보기 상태」). 편집기 폭 900px(`NARROW_PX`) 아래에서는 두 칸이 무대 위 겹침 서랍(한 번에 하나, 처음엔 접힌 단추)이고 옛 서랍
     동작(`trayReserve`·`revealFromTray`·서랍 밖으로 끌면 비침)은 그 꼴에서만 돈다. 미배치 칸이 360px 이상이면 칩이 두 열(CSS
@@ -1589,8 +1589,8 @@
     - 서랍 Shift 범위(`pickChip`): 기준 칩(마지막으로 그냥·Ctrl 로 누른 칩, `S.trayAnchor`)부터 누른 칩까지 지금 보이는
       차례, Ctrl+Shift 는 더하기, 묶음 칩은 한 칸.
   - **키보드**(2026-10-26 E2E — 마우스 없이는 호기 하나를 고르거나 칩을 놓을 길이 없었다). 호기 상자(편집·층 보기)와 편집의
-    도면 요소는 Tab 자리(`tabindex`·`role=button`·`aria-pressed`)이고 Enter·Space 가 누르기다(`host.onkeydown` — 그것
-    하나, Ctrl·Shift 는 `toggleSelected`(층 보기는 호기만), 층 보기는 `notePick` 도). 서랍 칩은 이름(`sle-chip-name`)이 단추라
+    도면 요소는 Tab 자리(`tabindex`·`role=button`·`aria-pressed`)이고 Enter·Space 가 누르기다(`host.onkeydown` — 편집은
+    그것 하나, Ctrl·Shift 는 `toggleSelected`(층 보기는 호기만); 층 보기는 `select` + `notePick`). 서랍 칩은 이름(`sle-chip-name`)이 단추라
     「×」 와 나란하다 — Enter 는 보이는 도면 가운데(서랍 몫 `trayReserve` 를 뺀)에 놓고 초점을 놓은 호기로(`placeChipByKey`),
     Space 는 `pickChip`. 초점 테는 화면 px 로 띄운 rect(`sle-focus-ring`, `FOCUS_GAP_PX`)다 — SVG 안의 outline 은 배율로
     커진다. `renderItems` 는 그리기 전 초점(`focusSpot`)을 같은 id 의 새 노드로 돌려주고(`restoreFocus`), 칩이 사라졌으면
@@ -1755,10 +1755,10 @@
       서식은 sessionStorage `capa.space.formatClip.v1`(층·FAB 공용) + 페이지 안 쪽지 `window.__capaSpaceFormat` 이고 회차마다
       `S.formatClip` 으로 한 번 읽는다 — 파이썬으로 보내지 않는다.
   - **층 상세 보기 둘**(2026-10-23 사용자 요청 3·8, 보기 전용 층 뷰어만 — FAB·배치 편집기는 그대로).
-    - 호기 누르기: 끌지 않고 누른 뒤·Esc 뒤 `notePick` 이 기준 호기(아니면 null)를 트리거 `pick`
+    - 호기 누르기: 끌지 않고 누른 뒤·Esc 뒤 `notePick` 이 기준 호기(호기가 아니면 null)를 트리거 `pick`
       (`{epoch, id}`)으로 보낸다 — 같은 값은 다시 보내지 않고, data `pickToServer`(필요 단축 보기를 켠 동안만 참 — 사양 D11)가
       거짓이면 보내지 않는다. 파이썬 `_dispatch_pick` 이 epoch 를 대조해 `on_pick` 을 부른다. `data.picked`(파이썬이 쥔 값)가
-      바뀐 회차에 `syncPick` 이 고르기를 맞추고(고른 것 안이면 기준만) 새로 선 도면은 다시 고른다. 보내지 않는 동안은 파이썬 값을 잊고, 다시
+      바뀐 회차에 `syncPick` 이 도면의 고르기를 맞추고(고른 것 안이면 기준만) 새로 선 도면은 다시 고른다. 보내지 않는 동안은 파이썬 값을 잊고, 다시
       보내기 시작한 회차에 이미 고른 호기를 한 번 보낸다(`queueMicrotask` 뒤로).
       문턱(3px)을 넘은 끌기(`drag.travelled` — 전체 보기에서 화면이 움직이지 않아도)는 누르기가 아니다.
     - 겹친 반입 예정 숨기기: 기준일에 반입 전인 호기가 그날 보이는(반입했고 안 빠진) 다른 호기와 넓이가 0 보다 크게
