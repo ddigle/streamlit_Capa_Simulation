@@ -614,6 +614,7 @@ def floor_view(
         legend=legend,
         pending_save=False,
         sheet={**sheet, "csv": dict(sheet_csv)},
+        # 필요 단축 보기 · 설비 찾기 맞춤이 없는 판 — 편집기는 pick · focusHidden 을 보내지 않는다.
         pick_to_server=False,
         arrival_dates=arrival,
         focus=None,
