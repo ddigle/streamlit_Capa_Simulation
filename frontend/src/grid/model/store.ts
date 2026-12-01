@@ -3,6 +3,9 @@
 import type { BadCell } from '../core/changes.ts'
 import { editText, formatValue, type CellValue, type Fmt } from '../core/format.ts'
 
+/** 그리드 글 표 — 서버가 짓는다(결정 4 — 지금 그리드 글 표 `services/edit_grid_texts.texts` + 보내기 상태 글). 브라우저는 `{n}` 만 채운다. */
+export type GridTexts = Readonly<Record<string, unknown>>
+
 export interface GridShell {
   table: string
   title: string
@@ -13,6 +16,7 @@ export interface GridShell {
   keys: string[]
   keyText: (string | null)[][]
   values: (number | string | null)[][]
+  texts?: GridTexts
 }
 
 export interface DraftCells {

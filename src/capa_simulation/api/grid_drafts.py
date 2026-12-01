@@ -47,6 +47,7 @@ from starlette.routing import Route
 
 from capa_simulation.api.drafts import DraftHandle, DraftHandles, DraftKey
 from capa_simulation.services import edit_grid as eg
+from capa_simulation.services.edit_grid_texts import texts as grid_texts
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -70,6 +71,16 @@ class TableSource:
 
 
 RUN_RATE_DIMENSIONS: Final = ("공정", "양산구분")
+# 변경 목록 이름 — 기준 정보 화면 `reference_grid.CHANGES_LABEL` 과 같다(시험이 맞댄다).
+CHANGES_LABEL: Final = "적용 전 변경"
+# 새 편집 표만의 글(지금 그리드에는 없는 보내기 상태 · 고칠 칸 수). 그 밖의 칸 글은 지금 그리드
+# 글 표 그대로(`edit_grid_texts.texts`) — 문장은 서버가 짓고 브라우저는 `{n}` 만 채운다(결정 4).
+SEND_TEXTS: Final[Mapping[str, str]] = {
+    "sending": "보내는 중",
+    "retrying": "서버에 닿지 않아 다시 보내는 중",
+    "refused": "서버가 고침을 받지 않아 읽기 전용으로 바꿨습니다 — 표를 다시 여세요",
+    "errorCount": "고칠 칸 {n}",
+}
 TABLES: Final[Mapping[str, TableSource]] = {
     "RQ_UPEH": TableSource("RQ_UPEH", "UPEH", None, eg.ValueFormat("sig", 6), "UPEH"),
     "RQ_RUN_RATE": TableSource(
@@ -270,7 +281,8 @@ def _text(value: object) -> str | None:
 
 
 def shell_payload(item: GridDraft) -> dict[str, Any]:
-    """껍데기 — 칸 정의 · 분류 칸 글 · 양식 값(줄 우선 · 빈칸 null). 표를 열 때 한 번만 받는다."""
+    """껍데기 — 칸 정의 · 분류 칸 글 · 양식 값(줄 우선 · 빈칸 null) · 글 표. 표를 열 때 한 번만
+    받는다."""
     template = item.template
     spec = item.spec
     values = [[_number(value) for value in row] for row in item.index.values.tolist()]
@@ -286,6 +298,7 @@ def shell_payload(item: GridDraft) -> dict[str, Any]:
             [_text(value) for value in template[name].tolist()] for name in spec.key_columns
         ],
         "values": values,
+        "texts": {**grid_texts(spec, changes_label=CHANGES_LABEL), **SEND_TEXTS},
     }
 
 

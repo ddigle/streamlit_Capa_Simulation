@@ -31,7 +31,7 @@ import { planPaste } from '../core/paste.ts'
 import { rectNorm, rectSpan, rectSize, type Rect } from '../core/rect.ts'
 import { summaryAdd, summaryStart, summaryText, type SummaryTexts } from '../core/summary.ts'
 import type { OpSender, SenderStatus } from '../history/sender.ts'
-import type { GridStore, LocalCell } from '../model/store.ts'
+import type { GridStore, GridTexts, LocalCell } from '../model/store.ts'
 import './grid.css'
 
 export interface EditGridProps {
@@ -47,8 +47,8 @@ export interface EditGridProps {
   /** 스크롤 창 높이(px). */
   height?: number
   overscan?: number
-  /** 상태 줄 글 틀(서버가 준다 — 없으면 지금 기본 틀). */
-  texts?: SummaryTexts
+  /** 글 표(서버가 준다 — 없으면 껍데기의 글 표). 문장은 서버가 짓고 이 부품은 `{n}` 만 채운다(결정 4). */
+  texts?: GridTexts
 }
 
 // 줄 높이 — 범용 편집 그리드 30px(tokens MONTH_GRID_ROW_HEIGHT_PX). 머리 줄도 같은 높이.
@@ -56,7 +56,7 @@ const ROW_H = TOKENS.constants.MONTH_GRID_ROW_HEIGHT_PX
 const KEY_W = 104
 const VALUE_W = 80
 const FROZEN_SHARE = 0.45
-// 한 번에 붙일 수 있는 값 칸(서버 PASTE_CELL_LIMIT 과 같다).
+// 한 번에 붙일 수 있는 값 칸(서버 PASTE_CELL_LIMIT 과 같다 — 거절 글은 서버 글 표 pasteLimit).
 const PASTE_LIMIT = 15_000
 // 요약을 셀 칸 상한(넘으면 칸 수만).
 const SUMMARY_LIMIT = 200_000
@@ -79,6 +79,10 @@ interface Selection {
 }
 
 const NO_STATUS = (): SenderStatus | null => null
+
+function countText(n: number): string {
+  return Number(n).toLocaleString('ko-KR')
+}
 const NO_SUBSCRIBE = () => () => {}
 
 interface RowProps {
@@ -140,7 +144,8 @@ const GridRow = memo(function GridRow(props: RowProps) {
 })
 
 export function EditGrid(props: EditGridProps) {
-  const { store, sender = null, label, texts } = props
+  const { store, sender = null, label } = props
+  const texts: GridTexts | null = props.texts ?? store.shell.texts ?? null
   const readOnly = Boolean(props.readOnly) || !sender
   const rowH = props.rowHeight ?? ROW_H
   const headH = rowH
@@ -189,6 +194,27 @@ export function EditGrid(props: EditGridProps) {
     editingRef.current = next
     setEditing(next)
   }, [])
+
+  // 글 표의 글 — 없는 글은 빈 글. n 을 주면 `{n}` 을 천 단위 수로 채운다(지금 그리드 selText 와 같다).
+  const say = useCallback(
+    (name: string, n?: number): string => {
+      const value = texts ? texts[name] : undefined
+      const text = typeof value === 'string' ? value : ''
+      return n === undefined ? text : text.replace('{n}', countText(n))
+    },
+    [texts],
+  )
+
+  // 못 읽은 칸의 까닭 — 칸마다 다른 글(colErrors[값 칸])이 표 글(errors)보다 먼저(지금 egErrorText 와 같다).
+  const errorText = useCallback(
+    (code: string, vc: number): string => {
+      const own = ((texts?.colErrors ?? {}) as Record<string, Record<string, unknown> | undefined>)[String(vc)] ?? {}
+      const errors = (texts?.errors ?? {}) as Record<string, unknown>
+      const picked = own[code] ?? errors[code]
+      return typeof picked === 'string' ? picked : code
+    },
+    [texts],
+  )
 
   // 창 크기 — 숨긴 동안(0)은 마지막 값을 쓴다(0 크기로 줄을 내리지 않게).
   useLayoutEffect(() => {
@@ -284,7 +310,7 @@ export function EditGrid(props: EditGridProps) {
       if (readOnly) return false
       const at = selRef.current.anchor
       if (at.c < store.keyCount) {
-        setNote('분류 칸은 고칠 수 없습니다')
+        setNote(say('locked'))
         // 조합 중에는 입력 칸 글을 건드리지 않는다(조합이 끝나면 비운다).
         if (!composing.current) idle()
         return false
@@ -299,7 +325,7 @@ export function EditGrid(props: EditGridProps) {
       ensureVisible(at)
       return true
     },
-    [readOnly, store, idle, setEdit, ensureVisible],
+    [readOnly, store, idle, setEdit, ensureVisible, say],
   )
 
   const finishEdit = useCallback(
@@ -315,15 +341,20 @@ export function EditGrid(props: EditGridProps) {
       if (all) {
         const area = rectNorm(selRef.current.anchor, selRef.current.focus)
         const picked = valueCells(area)
+        if (!picked.cols.length) {
+          setNote(say('locked'))
+          return
+        }
         const cells: LocalCell[] = []
         for (let r = area.r0; r <= area.r1; r += 1) for (let c = picked.c0; c <= area.c1; c += 1) cells.push(preview(r, c - store.keyCount, text))
-        if (!picked.cols.length) return
-        sender.queue({ op: 'write', rows: picked.rows, cols: picked.cols, values: [[text]] }, cells)
+        if (!sender.queue({ op: 'write', rows: picked.rows, cols: picked.cols, values: [[text]] }, cells)) return
+        const skipped = picked.rows.length * (area.c1 - area.c0 + 1 - picked.cols.length)
+        setNote([say('filledAll', picked.rows.length * picked.cols.length), skipped ? say('pasteSkipped', skipped) : ''].filter(Boolean).join(' · '))
         return
       }
       sender.queue({ op: 'write', rows: [store.rowKey(current.r)], cols: [store.colName(vc)], values: [[text]] }, [preview(current.r, vc, text)])
     },
-    [sender, store, idle, setEdit, valueCells, preview],
+    [sender, store, idle, setEdit, valueCells, preview, say],
   )
 
   const step = useCallback(
@@ -356,12 +387,12 @@ export function EditGrid(props: EditGridProps) {
       if (readOnly || !sender) return
       const area = rectNorm(selRef.current.anchor, selRef.current.focus)
       const plan = planPaste(area, parseClipboard(text), rows, cols, store.keyCount)
-      if (plan.valueCells > PASTE_LIMIT) {
-        setNote(`한 번에 ${PASTE_LIMIT.toLocaleString('ko-KR')}칸까지 붙여 넣습니다`)
+      if (!plan.cells) {
+        setNote(say(plan.skipped ? 'locked' : 'clipped', plan.clipped))
         return
       }
-      if (!plan.values.length || plan.c0 > plan.c1) {
-        setNote(plan.skipped ? '분류 칸에는 붙여 넣지 않습니다' : '')
+      if (plan.valueCells > PASTE_LIMIT) {
+        setNote(say('pasteLimit'))
         return
       }
       const rowsList: string[] = []
@@ -378,25 +409,29 @@ export function EditGrid(props: EditGridProps) {
           cells.push(preview(plan.r0 + i, plan.c0 + j - store.keyCount, value))
         }
       }
-      sender.queue({ op: 'write', rows: rowsList, cols: colsList, values: plan.values }, cells)
-      setSelection({ anchor: { r: plan.span.r0, c: plan.span.c0 }, focus: { r: plan.span.r1, c: plan.span.c1 } })
-      const parts = [`${plan.cells.toLocaleString('ko-KR')}칸 붙여넣음`]
-      if (plan.skipped) parts.push(`분류 칸 ${plan.skipped}칸은 건너뜀`)
-      if (plan.clipped) parts.push(`표 밖 ${plan.clipped}칸은 버림`)
-      setNote(parts.join(' · '))
+      if (!sender.queue({ op: 'write', rows: rowsList, cols: colsList, values: plan.values }, cells)) return
+      if (!plan.tiled) setSelection({ anchor: { r: plan.span.r0, c: plan.span.c0 }, focus: { r: plan.span.r1, c: plan.span.c1 } })
+      const parts = [say('pasted', plan.cells)]
+      if (plan.tiled) parts.push(say('pasteTiled'))
+      if (plan.skipped) parts.push(say('pasteSkipped', plan.skipped))
+      if (plan.clipped) parts.push(say('clipped', plan.clipped))
+      setNote(parts.filter(Boolean).join(' · '))
     },
-    [readOnly, sender, rows, cols, store, preview, setSelection],
+    [readOnly, sender, rows, cols, store, preview, setSelection, say],
   )
 
   const clearSelection = useCallback(() => {
     if (readOnly || !sender) return
     const area = rectNorm(selRef.current.anchor, selRef.current.focus)
     const picked = valueCells(area)
-    if (!picked.cols.length) return
+    if (!picked.cols.length) {
+      setNote(say('locked'))
+      return
+    }
     const cells: LocalCell[] = []
     for (let r = area.r0; r <= area.r1; r += 1) for (let c = picked.c0; c <= area.c1; c += 1) cells.push(preview(r, c - store.keyCount, ''))
-    sender.queue({ op: 'clear', rows: picked.rows, cols: picked.cols }, cells)
-  }, [readOnly, sender, valueCells, preview, store])
+    if (sender.queue({ op: 'clear', rows: picked.rows, cols: picked.cols }, cells)) setNote(say('cleared', picked.rows.length * picked.cols.length))
+  }, [readOnly, sender, valueCells, preview, store, say])
 
   const fill = useCallback(
     (axis: 'down' | 'right') => {
@@ -404,20 +439,21 @@ export function EditGrid(props: EditGridProps) {
       const area = rectNorm(selRef.current.anchor, selRef.current.focus)
       const plan = fillByKey(area, axis, store.keyCount)
       if ('error' in plan) {
-        setNote(plan.error === 'locked' ? '분류 칸은 채우지 않습니다' : '채울 원본 칸이 없습니다')
+        setNote(say(plan.error === 'noSource' ? 'fillNoSource' : 'locked'))
         return
       }
       const key = (r: number) => store.rowKey(r)
       const col = (c: number) => store.colName(c - store.keyCount)
-      sender.queue({
+      const sent = sender.queue({
         op: 'fill',
         rows: plan.rows.map(key),
         cols: plan.cols.map(col),
         src: { rows: plan.srcRows.map(key), cols: plan.srcCols.map(col) },
         dir: plan.dir,
       })
+      if (sent) setNote([say('filled', plan.cells), plan.skipped ? say('pasteSkipped', plan.skipped) : ''].filter(Boolean).join(' · '))
     },
-    [readOnly, sender, store],
+    [readOnly, sender, store, say],
   )
 
   const onKeyDown = useCallback(
@@ -474,6 +510,11 @@ export function EditGrid(props: EditGridProps) {
         fill(letter === 'd' ? 'down' : 'right')
         return
       }
+      if (letter === 'x' && !event.altKey && !event.shiftKey) {
+        event.preventDefault()
+        setNote(say('cut'))
+        return
+      }
       if (letter === 'c' || letter === 'v' || letter === 'x') return
       if (key === ' ' && (event.shiftKey || ctrl)) {
         event.preventDefault()
@@ -523,7 +564,7 @@ export function EditGrid(props: EditGridProps) {
         moveTo(next, event.shiftKey)
       }
     },
-    [finishEdit, step, rows, cols, moveTo, readOnly, sender, setSelection, fill, startEdit, clearSelection, view.height, headH, rowH, store],
+    [finishEdit, step, rows, cols, moveTo, readOnly, sender, setSelection, fill, startEdit, clearSelection, view.height, headH, rowH, store, say],
   )
 
   const onInput = useCallback(() => {
@@ -560,19 +601,19 @@ export function EditGrid(props: EditGridProps) {
       if (editingRef.current) return
       event.preventDefault()
       event.clipboardData.setData('text/plain', copyText())
-      setNote('복사함')
+      setNote(say('copied', rectSize(rectNorm(selRef.current.anchor, selRef.current.focus)).cells))
     },
-    [copyText],
+    [copyText, say],
   )
 
+  // 잘라내기는 없다 — 복사하지 않고 까닭만 알린다(지금 그리드 selOnCut 과 같다).
   const onCut = useCallback(
     (event: ReactClipboardEvent<HTMLTextAreaElement>) => {
       if (editingRef.current) return
       event.preventDefault()
-      event.clipboardData.setData('text/plain', copyText())
-      setNote('잘라내기는 복사만 합니다 — 값을 지우려면 Delete')
+      setNote(say('cut'))
     },
-    [copyText],
+    [say],
   )
 
   const onPaste = useCallback(
@@ -741,7 +782,7 @@ export function EditGrid(props: EditGridProps) {
     if (size.cells <= 1) return ''
     const c0 = Math.max(area.c0, store.keyCount)
     const valueCount = Math.max(area.c1 - c0 + 1, 0) * size.h
-    if (size.cells > SUMMARY_LIMIT) return `칸 ${size.cells.toLocaleString('ko-KR')}개`
+    if (size.cells > SUMMARY_LIMIT) return say('summaryCells', size.cells)
     const acc = summaryStart()
     for (let r = area.r0; r <= area.r1; r += 1) {
       for (let c = c0; c <= area.c1; c += 1) {
@@ -749,14 +790,22 @@ export function EditGrid(props: EditGridProps) {
         summaryAdd(acc, bad ? bad.text : store.value(r, c - store.keyCount))
       }
     }
-    return summaryText(acc, size.cells, valueCount, store.fmtOf(0), texts)
+    return summaryText(acc, size.cells, valueCount, store.fmtOf(0), texts as SummaryTexts)
     // 칸 값이 바뀌면(storeVersion) 다시 센다 — 저장소는 같은 객체라 판 수로 알린다.
     // oxlint-disable-next-line react/memo-dependencies
-  }, [selR0, selR1, selC0, selC1, store, texts, storeVersion])
+  }, [selR0, selR1, selC0, selC1, store, texts, storeVersion, say])
 
   const counts = status?.counts ?? store.counts()
-  const sendWord = status ? { idle: '', sending: '보내는 중', retrying: '서버에 닿지 않아 다시 보내는 중', refused: '서버가 받지 않음' }[status.state] : ''
+  const sendWord = status && status.state !== 'idle' ? say(status.state) : ''
   const activeBad = anchor.c >= store.keyCount ? store.badOf(anchor.r, anchor.c - store.keyCount) : null
+  const countsText = [
+    counts.cells ? `${say('changesButton')} (${countText(counts.cells)})` : '',
+    counts.errors ? say('errorCount', counts.errors) : '',
+    sendWord,
+    status?.toast ?? '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   return (
     <div className={readOnly ? 'cg-root is-readonly' : 'cg-root'}>
@@ -810,13 +859,8 @@ export function EditGrid(props: EditGridProps) {
       </div>
       <div className="cg-status" aria-live="polite">
         <span className="cg-status-summary">{summary}</span>
-        <span className="cg-status-note">{activeBad ? `못 읽은 값: ${activeBad.text}` : note}</span>
-        <span className="cg-status-counts">
-          {counts.cells ? `적용 전 ${counts.cells.toLocaleString('ko-KR')}칸` : ''}
-          {counts.errors ? ` · 고칠 칸 ${counts.errors}` : ''}
-          {sendWord ? ` · ${sendWord}` : ''}
-          {status?.toast ? ` · ${status.toast}` : ''}
-        </span>
+        <span className="cg-status-note">{activeBad ? `${activeBad.text} — ${errorText(activeBad.code, anchor.c - store.keyCount)}` : note}</span>
+        <span className="cg-status-counts">{countsText}</span>
       </div>
     </div>
   )

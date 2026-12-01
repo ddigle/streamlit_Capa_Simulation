@@ -8,6 +8,31 @@ import { OpSender, type OpsBody, type OpsReply, type Transport } from '../histor
 import { GridStore, type GridShell } from '../model/store.ts'
 import { EditGrid } from './EditGrid.tsx'
 
+// 서버 글 표(`services/edit_grid_texts.texts` + 보내기 상태 글)의 일부 — 부품은 글을 짓지 않고 `{n}` 만 채운다.
+const TEXTS = {
+  locked: '분류 칸은 고칠 수 없습니다',
+  copied: '{n}칸 복사함 — 붙여넣을 칸에서 Ctrl+V',
+  cut: '잘라내기는 없습니다 — 복사(Ctrl+C) 뒤 Delete 로 지우세요',
+  cleared: '{n}칸 비움',
+  pasted: '{n}칸 붙여넣음',
+  pasteSkipped: '분류 칸 {n}칸은 건너뛰었습니다',
+  clipped: '표 끝을 넘은 {n}칸은 버렸습니다',
+  filled: '{n}칸 채움',
+  fillNoSource: '채울 원본이 없습니다 — 두 줄(칸) 이상 고르거나, 바로 위(Ctrl+D)·왼쪽(Ctrl+R)에 값 칸이 있어야 합니다',
+  changesButton: '적용 전',
+  errorCount: '고칠 칸 {n}',
+  errors: { num: '숫자가 아닙니다' },
+  undone: '되돌림',
+  redone: '다시 실행함',
+  undoEmpty: '되돌릴 편집이 없습니다',
+  redoEmpty: '다시 실행할 편집이 없습니다',
+  sortHint: '눌러서 정렬',
+  sortedAsc: '오름차순 정렬',
+  sortedDesc: '내림차순 정렬',
+  sortCleared: '정렬 풂',
+  refused: '서버가 고침을 받지 않아 읽기 전용으로 바꿨습니다 — 표를 다시 여세요',
+}
+
 function shell(rows: number, months = 4): GridShell {
   const valueCols = Array.from({ length: months }, (_, k) => String(202701 + k))
   return {
@@ -20,6 +45,7 @@ function shell(rows: number, months = 4): GridShell {
     keys: Array.from({ length: rows }, (_, r) => `DEMO_P${r}\u001f양산`),
     keyText: [Array.from({ length: rows }, (_, r) => `DEMO_P${r}`), Array.from({ length: rows }, () => '양산')],
     values: Array.from({ length: rows }, (_row, r) => valueCols.map((_col, c) => r * 10 + c)),
+    texts: TEXTS,
   }
 }
 
@@ -317,5 +343,53 @@ describe('편집 표 부품 — 칸 떠남 · 화면 숨김(Activity)', () => {
     await settle()
     expect(server.ops().filter((op) => op.op === 'write')).toHaveLength(1)
     expect(store.value(2, 1)).toBe(77)
+  })
+})
+
+describe('편집 표 부품 — 글은 서버 글 표에서(결정 4)', () => {
+  const note = (view: ReturnType<typeof render>) => view.container.querySelector('.cg-status-note')?.textContent ?? ''
+
+  it('복사 · 비움 · 붙여넣기 · 채우기 알림은 서버 글 틀에 칸 수만 채운다', async () => {
+    const { input, view } = setup()
+    fireEvent.keyDown(input, { key: 'ArrowDown', shiftKey: true })
+    fireEvent.copy(input, { clipboardData: { setData: () => undefined } })
+    expect(note(view)).toBe('2칸 복사함 — 붙여넣을 칸에서 Ctrl+V')
+    fireEvent.keyDown(input, { key: 'Delete' })
+    expect(note(view)).toBe('2칸 비움')
+    fireEvent.keyDown(input, { key: 'ArrowLeft' })
+    fireEvent.paste(input, { clipboardData: { getData: () => '1\t2' } })
+    expect(note(view)).toBe('1칸 붙여넣음 · 분류 칸 1칸은 건너뛰었습니다')
+    fireEvent.keyDown(input, { key: 'Home', ctrlKey: true })
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    fireEvent.keyDown(input, { key: 'd', code: 'KeyD', ctrlKey: true })
+    expect(note(view)).toContain('채울 원본이 없습니다')
+    await settle()
+  })
+
+  it('잘라내기는 복사하지 않고 서버 글로 까닭만 알린다', () => {
+    const { input, view } = setup()
+    let set: string | null = null
+    fireEvent.cut(input, { clipboardData: { setData: (_type: string, text: string) => (set = text) } })
+    expect(set).toBeNull()
+    expect(note(view)).toBe(TEXTS.cut)
+    const pressed = fireEvent.keyDown(input, { key: 'x', code: 'KeyX', ctrlKey: true })
+    expect(pressed).toBe(false)
+    expect(note(view)).toBe(TEXTS.cut)
+  })
+
+  it('못 읽은 칸의 까닭과 적용 전 칸 수도 서버 글이다', async () => {
+    class Counting extends FakeServer {
+      override async send(body: OpsBody): Promise<OpsReply> {
+        return { ...(await super.send(body)), counts: { cells: 1, rows: 1, errors: 1, undo: 1, redo: 0 } }
+      }
+    }
+    const { input, view } = setup({ server: new Counting() })
+    fireEvent.input(input, { target: { value: 'abc' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    await settle()
+    expect(note(view)).toBe('abc — 숫자가 아닙니다')
+    expect(view.container.querySelector('.cg-status-counts')?.textContent).toBe('적용 전 (1) · 고칠 칸 1')
   })
 })

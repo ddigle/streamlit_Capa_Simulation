@@ -336,3 +336,21 @@ def test_formats_and_dimensions_match_the_reference_screen() -> None:
         and node.targets[0].id == "RUN_RATE_DIMENSIONS"
     )
     assert tuple(ast.literal_eval(literal)) == grid_drafts.RUN_RATE_DIMENSIONS
+
+
+def test_the_shell_carries_the_current_grid_texts(app: Any) -> None:
+    """글은 서버가 짓는다(결정 4) — 껍데기 글 표는 지금 기준 정보 그리드 글 표 그대로에 보내기
+    상태 글만 더한다."""
+    from capa_simulation.components import edit_grid
+    from capa_simulation.components.reference_grid import CHANGES_LABEL
+
+    assert grid_drafts.CHANGES_LABEL == CHANGES_LABEL
+    for table in grid_drafts.TABLES:
+        opened = _open(app, table=table, tab="texts")
+        item = grid_drafts.BOOK.get(opened["draft_id"], "")
+        expected = edit_grid.texts(item.spec, changes_label=CHANGES_LABEL)
+        shell_texts = opened["shell"]["texts"]
+        assert {k: v for k, v in shell_texts.items() if k in expected} == json.loads(
+            json.dumps(expected)
+        ), table
+        assert set(shell_texts) - set(expected) == set(grid_drafts.SEND_TEXTS), table
