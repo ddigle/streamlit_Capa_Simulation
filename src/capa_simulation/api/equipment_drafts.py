@@ -275,10 +275,13 @@ def full_payload(item: EquipmentDraft, *, notice: str | None = None) -> dict[str
     from capa_simulation.services.equipment_grid import changes_data, grid_data, loader_data
 
     loaded = item.state.loaded
+    from capa_simulation.auth import grades
+
     return {
         "draft_id": item.handle.draft_id,
         "rev": item.rev,
         "base": item.context.base,
+        "editable": grades.allowed("equipment.downtime"),
         "session": item.session.label(),
         "grid": grid_data(item.view, loaded),
         "loader": loader_data(item.view, loaded),
@@ -373,10 +376,15 @@ def load(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
 
 def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """op 를 얹고 바뀐 줄만 돌려준다(옮김 지도 · 끼운 형제 · 결과 글 · 수 포함)."""
+    from capa_simulation.auth import grades
     from capa_simulation.services.equipment_grid import apply_ops, changes_data, loader_data
 
     if len(ops) > OPS_PER_REQUEST:
         raise DraftError(413, "too_many_ops", "한 번에 보낼 수 있는 편집 수를 넘었습니다.")
+    if not grades.allowed("equipment.downtime"):
+        # 지금 화면 받기 콜백의 등급 밖 op 버림(`_within_grade` — 길 줄이기)과 같은 뜻. 쓰기 벽은
+        # 저장이다.
+        raise DraftError(403, "grade", "이 등급에서는 설비 마스터를 고칠 수 없습니다.")
     with item.lock:
         stamped = [{**op, "base": op.get("base", item.context.base)} for op in ops]
         before = _rows_by_id(item.view, item.state.loaded)

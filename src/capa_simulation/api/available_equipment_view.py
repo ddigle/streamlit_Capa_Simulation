@@ -95,6 +95,10 @@ _LAZY_MODULES: Final = (
     "capa_simulation.services.undated_equipment",
     "capa_simulation.services.usage_basis",
     "capa_simulation.services.edit_grid",
+    "capa_simulation.services.equipment_grid",
+    "capa_simulation.services.equipment_validation",
+    "capa_simulation.services.floor_state",
+    "capa_simulation.services.space_layout_edit",
     "plotly.graph_objects",
 )
 _warmed: dict[str, bool] = {"done": False}
@@ -862,6 +866,19 @@ def _missing_text(missing: Sequence[str]) -> str | None:
     )
 
 
+def screen_grades() -> dict[str, bool]:
+    """이 사람이 이 화면에서 고칠 수 있는 것(화면 판정 — 길 줄이기). 벽은 저장 창구 · 저장소가
+    다시 본다. 열람 등급이면 표는 모든 칸이 잠기고 저장 줄이 서지 않는다(지금 화면과 같다)."""
+    from capa_simulation.auth import grades
+
+    return {
+        "master": grades.allowed("equipment.downtime"),
+        "manual_downtime": grades.allowed("equipment.manual_downtime"),
+        "cutoff": grades.allowed("equipment.cutoff"),
+        "export": grades.allowed("equipment.export"),
+    }
+
+
 def screen_texts() -> dict[str, str]:
     """화면 글 가운데 지금 앱 상수인 긴 글(풍선 · 안내) — 글은 서버가 낸다(결정 4)."""
     from capa_simulation.components.equipment_explorer import MAIN_ROW_HELP
@@ -1145,6 +1162,7 @@ def view_blocks(opened: Opened, query: Mapping[str, str]) -> dict[str, Any]:
         f"{PREFERENCE}/alerts": {"items": common},
         f"{VIEW}/cutoff": cutoff_payload(opened),
         f"{VIEW}/texts": screen_texts(),
+        f"{VIEW}/grades": screen_grades(),
         **explore,
         **manual_blocks(opened),
     }

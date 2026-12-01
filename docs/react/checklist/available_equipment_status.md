@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/available_equipment_status.py` · 주소 `available_equipment_status`
-- 항목 465(확신 상 54 · 중 253 · 하 158) · 화면에서 찾을 것이 있는 항목 320 · 손으로 볼 항목 96 · 찾을 것 1052(화면 글 · 요소 852)
+- 항목 466(확신 상 55 · 중 253 · 하 158) · 화면에서 찾을 것이 있는 항목 320 · 손으로 볼 항목 97 · 찾을 것 1052(화면 글 · 요소 852)
 - 기계용: [`available_equipment_status.json`](available_equipment_status.json)
 
 ## UI-ACC-02 · 좁은 폭에서는 줄이고 · 합치고 · 쌓는다
@@ -1372,6 +1372,11 @@
   - 같음 화면 값 `equipment_workspace_selection_v1` = `{DOWNTIME_TARGET: frozenset({('EQ-201', '고장', '2026-08-10')}), BASELINE_TARGET: frozenset({('EQ-01', '양산')})}`
   - 같음 화면 값 `equipment_workspace_pending_delete_v1` = `(DOWNTIME_TARGET, frozenset({('EQ-201', '고장', '2026-08-10')}))`
   - 안 보임 화면 값 `equipment_workspace_last_removed_v1`
+
+### tests/test_web_available_equipment.py
+
+- [ ] 같은 DB · 같은 날 — 지금 화면이 표 부품(`equipment_master_grid._GRID`)에 넘기는 칸 정의 · 칸 묶음 · 잠금 · 불러오기 재료와 새 서버 편집본 응답이 같다(줄은 둘 다 아직 비었다). — `tests/test_web_available_equipment.py::test_the_master_grid_and_loader_match_what_the_screen_gives_its_grid` · 확신 상
+  - 손으로 봄(위 문장으로)
 
 ## 확신 하 — 파일 단위 언급 · 조각 import 로만 이은 시험(손 보정 거리)
 

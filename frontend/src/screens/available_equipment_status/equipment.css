@@ -109,8 +109,14 @@
 }
 .eq-help {
   display: inline-flex;
+  padding: 2px;
+  border: 0;
+  background: transparent;
   color: var(--capa-text-muted);
   cursor: help;
+}
+.eq-help:focus-visible {
+  outline: 2px solid var(--capa-accent);
 }
 .eq-field-label {
   font-size: 13px;

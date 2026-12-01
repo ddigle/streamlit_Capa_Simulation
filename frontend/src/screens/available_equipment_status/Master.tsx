@@ -47,6 +47,7 @@ type GridPayload = {
   newRowsLocked: boolean
   deleteLock: string | null
   scenario: { name: string; official: boolean }
+  limits?: { pasteCells?: number; outboxCells?: number }
 }
 
 type LoaderPayload = { names: string[]; processes: [string, number][]; total: number; loadedCount: number; limit: number }
@@ -63,6 +64,7 @@ type ChangesPayload = {
 type Summary = { cells: number; new: number; deleted: number; errors: number; total: number; undo: number; overlay: number }
 
 type DraftPayload = {
+  editable?: boolean
   draft_id: string
   rev: number
   base: string
@@ -121,6 +123,7 @@ const T = {
   nothing: '저장할 변경이 없습니다.',
   failed: '서버에 닿지 않았습니다 — 잠시 뒤 다시 합니다.',
   pending: '다음 판에서 옮깁니다 — 연결 대기',
+  pasteLimit: (limit: number) => `한 번에 붙일 수 있는 칸은 ${limit.toLocaleString()}칸입니다 — 나눠 붙여넣으세요.`,
 } as const
 
 function lockOf(row: MasterRow, col: number, grid: GridPayload): string | null {
@@ -333,7 +336,18 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
                     </select>
                   </label>
                 </div>
-                {rows.length ? <MasterGrid grid={grid} rows={rows} columns={shown} onOps={sendOps} /> : <p className="capa-caption">{T.empty}</p>}
+                {rows.length ? (
+                  <MasterGrid
+                    grid={grid}
+                    rows={rows}
+                    columns={shown}
+                    onOps={sendOps}
+                    readOnly={draft?.editable === false}
+                    onRefuse={(text) => setFlash({ kind: 'warning', text })}
+                  />
+                ) : (
+                  <p className="capa-caption">{T.empty}</p>
+                )}
               </>
             ) : null}
           </div>
@@ -424,8 +438,15 @@ function focusOnMount(element: HTMLInputElement | HTMLSelectElement | null): voi
 }
 
 /** 39칸 표 — 줄 가상 스크롤(줄 높이 고정) · 설비명 칸 고정 · 칸 고르기 · Enter/두 번 눌러 편집 · 붙여넣기 · Ctrl+Z. */
-function MasterGrid(props: { grid: GridPayload; rows: MasterRow[]; columns: number[]; onOps: (ops: Record<string, unknown>[]) => unknown }) {
-  const { grid, rows, columns, onOps } = props
+function MasterGrid(props: {
+  grid: GridPayload
+  rows: MasterRow[]
+  columns: number[]
+  onOps: (ops: Record<string, unknown>[]) => unknown
+  readOnly: boolean
+  onRefuse: (text: string) => void
+}) {
+  const { grid, rows, columns, onOps, readOnly, onRefuse } = props
   const [scroll, setScroll] = useState(0)
   const [cursor, setCursor] = useState<{ r: number; c: number }>({ r: 0, c: 0 })
   const [editing, setEditing] = useState<string | null>(null)
@@ -434,6 +455,15 @@ function MasterGrid(props: { grid: GridPayload; rows: MasterRow[]; columns: numb
   const end = Math.min(rows.length, start + VIEW_ROWS + 8)
   const width = (col: number) => WIDTHS[grid.columns[col]?.width ?? 'text'] ?? 120
   const nameCol = grid.columns.findIndex((column) => column.kind === 'name')
+  const buildingCol = grid.columns.findIndex((column) => column.name === '동')
+  // 잠긴 칸 — 열람 등급은 모든 칸이 잠긴다(지금 화면 열람 모습).
+  const locked = (row: MasterRow, col: number) => (readOnly ? 'grade' : lockOf(row, col, grid))
+  // 고르기 칸 선택지 — 층은 그 줄의 동으로 좁힌다(optionsBy — 지금 grid.js choiceOptions).
+  const choices = (row: MasterRow, column: MasterColumn | undefined): string[] => {
+    const by = column?.optionsBy?.['동']
+    const building = buildingCol >= 0 ? (row.values[buildingCol] ?? '') : ''
+    return (by && building && by[building]) || column?.options || []
+  }
 
   const commit = (row: MasterRow, col: number, text: string) => {
     setEditing(null)
@@ -468,20 +498,26 @@ function MasterGrid(props: { grid: GridPayload; rows: MasterRow[]; columns: numb
     if (!row) return
     if (event.key === 'Enter' || event.key === 'F2') {
       event.preventDefault()
-      if (!lockOf(row, cursor.c, grid)) setEditing(`${row.id}:${cursor.c}`)
+      if (!locked(row, cursor.c)) setEditing(`${row.id}:${cursor.c}`)
       return
     }
     if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault()
-      if (!lockOf(row, cursor.c, grid)) commit(row, cursor.c, '')
+      if (!locked(row, cursor.c)) commit(row, cursor.c, '')
     }
   }
 
   const onPaste = (event: React.ClipboardEvent<HTMLDivElement>) => {
-    if (editing !== null) return
+    if (editing !== null || readOnly) return
     const matrix = parseClipboard(event.clipboardData.getData('text/plain'))
     if (!matrix.length) return
     event.preventDefault()
+    const limit = grid.limits?.pasteCells ?? 5000
+    const cells = matrix.reduce((sum, line) => sum + line.length, 0)
+    if (cells > limit) {
+      onRefuse(T.pasteLimit(limit))
+      return
+    }
     const at = columns.indexOf(cursor.c)
     const cols = columns.slice(at, at + (matrix[0]?.length ?? 0)).map((col) => grid.columns[col]?.name ?? '')
     const ids = rows.slice(cursor.r, cursor.r + matrix.length).map((row) => row.id)
@@ -523,14 +559,14 @@ function MasterGrid(props: { grid: GridPayload; rows: MasterRow[]; columns: numb
                 <tr key={row.id} data-tag={row.tag} data-row={row.id}>
                   {columns.map((col) => {
                     const key = String(col)
-                    const lock = lockOf(row, col, grid)
+                    const lock = locked(row, col)
                     const error = row.errors?.[key]
                     const warn = row.warns?.[key]
                     const changed = row.changed?.[key]
                     const active = cursor.r === r && cursor.c === col
                     const id = `${row.id}:${col}`
                     const column = grid.columns[col]
-                    const title = error ?? warn ?? (lock ? grid.lockReasons[lock] : changed !== undefined ? `저장본: ${changed || '(빈칸)'}` : undefined)
+                    const title = error ?? warn ?? (lock ? (grid.lockReasons[lock] ?? undefined) : changed !== undefined ? `저장본: ${changed || '(빈칸)'}` : undefined)
                     return (
                       <td
                         key={col}
@@ -555,7 +591,7 @@ function MasterGrid(props: { grid: GridPayload; rows: MasterRow[]; columns: numb
                               onKeyDown={(event) => event.key === 'Escape' && setEditing(null)}
                             >
                               {column.blank ? <option value="" aria-label="(빈칸)" /> : null}
-                              {(column.options ?? []).map((option) => (
+                              {choices(row, column).map((option) => (
                                 <option key={option} value={option}>
                                   {option}
                                 </option>

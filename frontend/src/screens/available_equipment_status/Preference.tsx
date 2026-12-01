@@ -107,11 +107,13 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
   }, [loaded])
 
   const locked = meta?.locked ?? null
+  // 열람 등급은 읽기 표(지금 화면 — 저장 줄 없이 값만). 벽은 저장 창구다.
+  const editable = block<Record<string, boolean>>(data, `${SCREEN}/grades`)?.manual_downtime ?? true
   const parts = headingParts(heading)
   return (
     <div className="eq-preference" data-testid="equipment-preference">
       <HeadingValue title={parts.text} icon={parts.icon} value={caption} help={meta?.help ?? null} />
-      {locked ? (
+      {!editable ? null : locked ? (
         <p className="capa-caption" title={locked}>
           {locked}
         </p>
@@ -153,7 +155,7 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
         </output>
       ) : null}
       {loaded ? (
-        <EditGrid store={loaded.store} sender={loaded.sender} readOnly={Boolean(locked)} label={parts.text} height={420} keyWidth={200} valueWidth={76} />
+        <EditGrid store={loaded.store} sender={loaded.sender} readOnly={Boolean(locked) || !editable} label={parts.text} height={420} keyWidth={200} valueWidth={76} />
       ) : null}
       <details className="eq-history" data-key="equipment_manual_downtime_history">
         <summary>{historyLabel}</summary>

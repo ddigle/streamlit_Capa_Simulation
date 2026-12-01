@@ -11,6 +11,8 @@ import { headingParts } from './controls.tsx'
 import { TEXT } from './text.ts'
 
 type Flash = { kind: 'success' | 'info' | 'warning' | 'error'; text: string }
+/** 고치는 줄 — 일수는 적는 동안의 글(「21.」)을 그대로 쥐고 수는 따로 읽는다. */
+type EditRow = CutoffRow & { text?: string }
 
 function parseDays(text: string): number | null {
   const value = text.trim().replace(/,/g, '')
@@ -24,13 +26,13 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
   const queryClient = useQueryClient()
   const cutoff = useCutoff(props.open)
   // 고친 표(null = 손대지 않음 — 저장본 그대로 보인다). 처음 고칠 때 그때 본 지문을 붙든다(저장 대조 재료).
-  const [edited, setEdited] = useState<CutoffRow[] | null>(null)
+  const [edited, setEdited] = useState<EditRow[] | null>(null)
   const [base, setBase] = useState<string>('')
   const [flash, setFlash] = useState<Flash | null>(null)
   const [busy, setBusy] = useState(false)
   const data = cutoff.data
-  const rows: CutoffRow[] | null = edited ?? (data ? data.rows : null)
-  const setRows = (next: CutoffRow[] | null) => {
+  const rows: EditRow[] | null = edited ?? (data ? data.rows : null)
+  const setRows = (next: EditRow[] | null) => {
     if (next !== null && edited === null && data) setBase(data.fingerprint)
     setEdited(next)
   }
@@ -52,7 +54,7 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
   const editable = Boolean(data && !data.locked && data.can_save)
   const heading = headingParts(data?.heading ?? '')
 
-  const update = (index: number, patch: Partial<CutoffRow>) => {
+  const update = (index: number, patch: Partial<EditRow>) => {
     setRows((rows ?? []).map((row, position) => (position === index ? { ...row, ...patch } : row)))
   }
 
@@ -72,7 +74,8 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
     if (!rows || busy) return
     setBusy(true)
     try {
-      const answer = await saveCutoff(rows, edited === null && data ? data.fingerprint : base)
+      const plain = rows.map(({ text: _text, ...row }) => row)
+      const answer = await saveCutoff(plain, edited === null && data ? data.fingerprint : base)
       setFlash({ kind: answer.saved ? 'success' : 'info', text: answer.message })
       await queryClient.invalidateQueries({ queryKey: [SCREEN] })
       if (answer.saved) setRows(null)
@@ -160,8 +163,8 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
                       <input
                         aria-label={`${TEXT.cutoffColumns[1]} ${index + 1}`}
                         inputMode="decimal"
-                        value={row.Cutoff일수 === null || Number.isNaN(row.Cutoff일수) ? '' : String(row.Cutoff일수)}
-                        onChange={(event) => update(index, { Cutoff일수: parseDays(event.currentTarget.value) })}
+                        value={row.text ?? (row.Cutoff일수 === null || Number.isNaN(row.Cutoff일수) ? '' : String(row.Cutoff일수))}
+                        onChange={(event) => update(index, { text: event.currentTarget.value, Cutoff일수: parseDays(event.currentTarget.value) })}
                       />
                     ) : row.Cutoff일수 === null ? (
                       ''
