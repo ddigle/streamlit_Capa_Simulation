@@ -206,7 +206,9 @@ def _render_first_data_checklist(counts: tuple[int, int, int]) -> None:
 
 
 render_page_header("가용설비 현황")
-render_page_guide("available_equipment_status", title="가용설비 현황")
+render_page_guide(
+    "available_equipment_status", title="가용설비 현황", howto="available_equipment_status"
+)
 # 저장 알림·버림 알림은 **늘 서 있는 한 칸** 안에 그린다. 알림이 생기거나 사라질 때 아래 탭
 # 묶음의 자리가 한 칸 밀리면, `st.rerun()` 으로 끊긴 저장 회차와 그다음 회차 사이에서 key 가
 # 있는 탭 묶음이 옛 자리에 회색 사본으로 남아 다른 페이지까지 따라왔다(2026-10-05 E2E — 두
