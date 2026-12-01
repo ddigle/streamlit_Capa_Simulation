@@ -42,6 +42,18 @@ COMPARE_KEY = "space_compare_official_v1"
 ARRIVAL_KEY = "space_arrival_dates_v1"
 
 
+@pytest.fixture(autouse=True)
+def _served_data_dir(tmp_path: Path) -> Any:
+    """창구는 기동 때 DB 폴더를 받은 서버에서만 DB 를 연다(`app.database()` — 결정 1). 이 파일의
+    시험은 경로를 `settings` 에 직접 잡으므로 「폴더를 받았다」 표지만 세우고 끝에 되돌린다."""
+    from capa_simulation.api import app
+
+    before = app._SERVED["data_dir"]
+    app.remember_data_dir(tmp_path)
+    yield
+    app._SERVED["data_dir"] = before
+
+
 def _saved_fleet(
     database: Path, master: pd.DataFrame, *, inactive: dict[tuple[str, str], str] | None = None
 ) -> Path:
@@ -367,6 +379,19 @@ def test_routes_answer_in_the_envelope(fleet: Path) -> None:
     assert http(app, "GET", "/api/v1/space/floors/X9-9F/view").status == 422
     assert http(app, "GET", "/api/v1/space/floors/C1-1F/view?asOf=2026-13-40").status == 422
     assert http(app, "GET", "/api/v1/space/floors/C1-1F/view?basis=x").status == 422
+
+
+def test_routes_refuse_without_a_served_data_dir(fleet: Path) -> None:
+    """DB 폴더 없이 뜬 서버면 층 · FAB 보기는 503 으로 거절한다 — 저장소 `data/` 로 떨어지지 않는다
+    (다른 창구의 `app.database()` 와 같다, 결정 1)."""
+    from capa_simulation.api import app as api
+
+    app = _api(fleet)
+    api.remember_data_dir(None)
+    floor = _floors_with_units(fleet)[0]
+    view = http(app, "GET", f"/api/v1/space/floors/{floor}/view")
+    assert view.status == 503 and json.loads(view.body)["error"] == "no_data_dir"
+    assert http(app, "GET", "/api/v1/space/fab/view").status == 503
 
 
 EDIT_MODE_KEY = "space_layout_edit_mode"
@@ -732,10 +757,11 @@ from starlette.applications import Starlette
 from starlette.routing import Mount
 from capa_simulation import settings
 from capa_simulation.api import space_editor
-from capa_simulation.api.app import ApiHeaders
+from capa_simulation.api.app import ApiHeaders, remember_data_dir
 
 settings.EQUIPMENT_DUCKDB_PATH = Path(sys.argv[1])
 settings.DUCKDB_PATH = Path(sys.argv[2])
+remember_data_dir(Path(sys.argv[1]).parent)
 app = ApiHeaders(Starlette(routes=[Mount("/api/v1", routes=space_editor.routes())]))
 paths = ["/space/editor/assets", f"/space/floors/{sys.argv[3]}/view", "/space/fab/view"]
 out = {}

@@ -192,9 +192,11 @@ def _who() -> tuple[str, str]:
 
 
 def _database() -> str:
-    from capa_simulation import settings
+    """이 요청이 여는 시뮬레이션 DB — 다른 창구와 같은 `app.database()`(DB 폴더 없이 뜬 서버면
+    `SourceError(503)` — 지금 앱의 `data/` 로 떨어지지 않는다, 결정 1)."""
+    from capa_simulation.api.app import database
 
-    return str(settings.DUCKDB_PATH.resolve())
+    return database()
 
 
 def build_template(

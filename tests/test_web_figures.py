@@ -343,18 +343,36 @@ def _get(app: Starlette, target: str) -> tuple[int, dict[str, Any], bytes]:
 
 
 def test_heatmap_route_serves_both_themes(seeded: Starlette) -> None:
+    import datetime as real_dt
+
+    import fp_today
+
     from capa_simulation.components.plotly_layout import hover_chart_config
 
+    # 서버는 질의 today 를 쓰지 않고 제가 본 업무 오늘을 meta.today 에 적는다(D3) — 같은 프로세스에서
+    # 그 날을 얼려 머리가 그 날임을 본다(지문 도구 `fp_api --app` 판과 같은 길).
+    restore = fp_today.freeze(real_dt.date(2026, 11, 2))
+    try:
+        bodies = _both_themes(seeded, hover_chart_config())
+    finally:
+        restore()
+    light, dark = bodies["light"], bodies["dark"]
+    assert light["layout"]["paper_bgcolor"] != dark["layout"]["paper_bgcolor"]
+    assert light["layout"]["template"] != dark["layout"]["template"]
+    assert fp_core.figure_block(light)["data"] == fp_core.figure_block(dark)["data"]
+
+
+def _both_themes(app: Starlette, config: dict[str, Any]) -> dict[str, Any]:
     bodies = {}
     for mode in figures.MODES:
-        status, body, raw = _get(seeded, f"{figures_path()}?theme={mode}&today=2026-11-02")
+        status, body, raw = _get(app, f"{figures_path()}?theme={mode}")
         assert status == 200, body
         assert not figures.PLACEHOLDER.search(raw.decode("utf-8"))
         data = body["data"]
         payload = data["blocks"][figures.HEATMAP_BLOCK]
         assert payload["chart"]["traces"] == ["heatmap"]
         assert payload["chart"]["theme"] == mode
-        assert payload["config"] == hover_chart_config()
+        assert payload["config"] == config
         assert data["meta"]["theme"] == mode
         assert data["meta"]["today"] == "2026-11-02"
         assert len(data["meta"]["applied"]) == 2
@@ -363,10 +381,7 @@ def test_heatmap_route_serves_both_themes(seeded: Starlette) -> None:
         assert set(body["versions"]) == {"content_token", "revision_id", "scenario_id", "official"}
         assert body["versions"]["official"] is not None
         bodies[mode] = payload
-    light, dark = bodies["light"], bodies["dark"]
-    assert light["layout"]["paper_bgcolor"] != dark["layout"]["paper_bgcolor"]
-    assert light["layout"]["template"] != dark["layout"]["template"]
-    assert fp_core.figure_block(light)["data"] == fp_core.figure_block(dark)["data"]
+    return bodies
 
 
 def test_heatmap_route_narrows_to_the_shared_process(seeded: Starlette) -> None:
@@ -422,6 +437,8 @@ HEATMAP_REGISTRY_BLOCK: dict[str, Any] = {
         "components.securement_heatmap.build_securement_heatmap"
     ),
     "api": {"path": figures_path(), "block": figures.HEATMAP_BLOCK},
+    # 업무 오늘에 기대지 않는다 — 히트맵 짓기 · 확보율 계산에 오늘이 들지 않는다(등록표와 같다).
+    "today": "free",
 }
 
 

@@ -66,6 +66,7 @@ _LAZY_MODULES: Final = (
     "pandas",
     "capa_simulation.settings",
     "capa_simulation.api.app",
+    "capa_simulation.api.calc_entry",
     "capa_simulation.auth.grades",
     "capa_simulation.equipment_scenario_activation",
     "capa_simulation.page_bootstrap",
@@ -1134,9 +1135,18 @@ def _refused(message: str) -> dict[str, Any]:
 
 # --------------------------------------------------------------------------- 창구
 def equipment_database() -> str:
-    """이 요청이 여는 설비 DB — 부를 때의 `settings.EQUIPMENT_DUCKDB_PATH`(`host.use_data_dir`)."""
-    from capa_simulation import settings
+    """이 요청이 여는 설비 DB — 부를 때의 `settings.EQUIPMENT_DUCKDB_PATH`(`host.use_data_dir`).
 
+    기동 때 DB 폴더를 받지 않았으면 다른 창구처럼 503 으로 거절한다(`app.database()` — 지금 앱의
+    `data/` 로 떨어지지 않는다, 결정 1)."""
+    from capa_simulation import settings
+    from capa_simulation.api import calc_entry
+    from capa_simulation.api.app import database
+
+    try:
+        database()
+    except calc_entry.SourceError as error:
+        raise SpaceRequestError(error.status, error.code, error.message) from error
     return str(settings.EQUIPMENT_DUCKDB_PATH.resolve())
 
 
