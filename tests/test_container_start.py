@@ -329,7 +329,7 @@ def test_no_child_process_gets_the_two_secrets(place: Path) -> None:
 
     _main(place, ALL_ENVIRONMENT, runner)
 
-    assert len(runner.envs) == 4, "확인 · 사내 pip · 의존성 pip · 다시 확인"
+    assert len(runner.envs) == 5, "시각대 탐침 · 확인 · 사내 pip · 의존성 pip · 다시 확인"
     for env in runner.envs:
         assert report_contract.ARTIFACTORY_TOKEN_ENV not in env
         assert report_contract.BDQ_TOKEN_ENV not in env

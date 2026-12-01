@@ -301,7 +301,7 @@ def login_rows(report: ContainerStartReport) -> list[tuple[str, str, str]]:
 
 
 def sync_rows(report: ContainerStartReport) -> list[tuple[str, str, str]]:
-    """표에 더하는 동기화 줄. 옛 파일 · 동기화가 없는 서버는 빈 목록이다."""
+    """표에 더하는 동기화 줄. 옛 파일은 빈 목록이다 — 키 없는 서버는 시각대 줄 하나다."""
     if report.sync is None:
         return []
     steps = report.sync.steps

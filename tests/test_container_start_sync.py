@@ -283,7 +283,8 @@ def test_the_stage_follows_the_steps_of_a_pulling_server(box: SimpleNamespace) -
 
 
 def test_a_local_server_does_as_before_apart_from_the_stage(box: SimpleNamespace) -> None:
-    """키도 모드도 없으면 프로필 · 점검 · 받기를 건너뛴다. 설치 240초는 임시 응답이 덮는다."""
+    """키도 모드도 없으면 프로필 · 점검 · 받기를 건너뛰고 시각대 줄만 남긴다. 설치 240초는 임시
+    응답이 덮는다."""
     environ = {"HOME": str(box.home), "PATH": "/usr/bin"}
     runner = Runner(box.log)
 
@@ -292,7 +293,10 @@ def test_a_local_server_does_as_before_apart_from_the_stage(box: SimpleNamespace
     assert len(launched) == 1
     assert box.log == ["임시 응답", "설치 확인", "닫기", "앱"]
     assert not (box.home / ".aws").exists()
-    assert "sync" not in _report()
+    sync = _sync()
+    assert list(sync) == ["steps"]
+    steps = sync["steps"]
+    assert isinstance(steps, dict) and list(steps) == [report_contract.SYNC_STEP_TIMEZONE]
     assert box.stages[0].shown == [("begin", False), ("step", container_stage.STEP_INSTALL)]
 
 
@@ -1136,6 +1140,123 @@ def test_the_timezone_row_rides_the_report_the_title_and_ad01(
     assert report_contract.report_verdict(alone) == verdict
 
 
+class ZoneRunner(Runner):
+    """DuckDB 탐침 답에 시각대 이름 줄(`Asia/Seoul`)을 더하는 대역."""
+
+    def __call__(
+        self, args: Sequence[str], *, timeout: float, env: Mapping[str, str]
+    ) -> subprocess.CompletedProcess[str]:
+        answer = super().__call__(args, timeout=timeout, env=env)
+        if args[0] != "aws" and not _is_boot_pull(args):
+            if container_start._DUCKDB_PROBE_MARKER in answer.stdout:
+                answer.stdout += "capa-duckdb-zone Asia/Seoul\n"
+        return answer
+
+
+class BrokenProbeRunner(Runner):
+    """DuckDB 탐침이 `duckdb_defaults` 가 잡지 않는 예외로 깨지는 대역."""
+
+    def __call__(
+        self, args: Sequence[str], *, timeout: float, env: Mapping[str, str]
+    ) -> subprocess.CompletedProcess[str]:
+        if args[0] != "aws" and not _is_boot_pull(args):
+            if container_start._DUCKDB_PROBE_MARKER in args[2]:
+                self.calls.append(list(args))
+                raise RuntimeError("탐침이 깨짐")
+        return super().__call__(args, timeout=timeout, env=env)
+
+
+def _keyless(box: SimpleNamespace) -> dict[str, str]:
+    """S3 키도 `managed` 도 없는 시작."""
+    return {"HOME": str(box.home), "PATH": "/usr/bin"}
+
+
+def _explode(*_args: object, **_kwargs: object) -> dict[str, object]:
+    raise RuntimeError("점검이 깨짐")
+
+
+SEOUL_ROW = ("시각대", "정상", "UTC+9 · DuckDB Asia/Seoul")
+
+
+@pytest.mark.parametrize(
+    ("offset", "row"),
+    [(9 * 3600, SEOUL_ROW), (0, ("시각대", "실패", "UTC+0 — UTC+9 아님 · DuckDB Asia/Seoul"))],
+)
+def test_a_start_without_keys_still_leaves_the_timezone_row(
+    box: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    offset: int,
+    row: tuple[str, str, str],
+) -> None:
+    """S3 키도 `managed` 도 없는 시작에도 점검 단계와 같은 「시각대」 줄 하나가 선다 — 다른
+    동기화 줄 · 사실 줄은 그대로 없고, 판정은 그 줄 몫만 더한다(UTC+9 이 아니면 「실패 있음」 ·
+    `AD-01`)."""
+    monkeypatch.setattr(container_start, "local_utc_offset", lambda: offset)
+
+    launched = _start(box, _keyless(box), ZoneRunner(box.log))
+
+    assert len(launched) == 1
+    assert box.log == ["임시 응답", "설치 확인", "닫기", "앱"]
+    label, status, reason = row
+    assert _sync() == {
+        "steps": {
+            report_contract.SYNC_STEP_TIMEZONE: {
+                "status": {"정상": "ok", "실패": "failed"}[status],
+                "reason": reason,
+            }
+        },
+        "duckdb_timezone": "Asia/Seoul",
+    }
+    assert f"시각대 — {status}: {reason}" in capsys.readouterr().out
+    parsed = report_contract.read_container_start_report()
+    assert parsed is not None
+    assert start_check.sync_rows(parsed) == [row]
+    assert start_check.sync_fact_lines(parsed, "2026-11-07T00:01:40Z") == []
+    assert ((label, reason) in start_check.failed_start_steps(parsed)) is (status == "실패")
+    without = report_contract.report_verdict(replace(parsed, sync=None))
+    expected = "실패 있음" if status == "실패" else without
+    assert report_contract.report_verdict(parsed) == expected
+
+
+@pytest.mark.parametrize("managed", [True, False], ids=["managed", "keys-only"])
+def test_a_check_that_stopped_halfway_still_leaves_the_timezone_row(
+    box: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, managed: bool
+) -> None:
+    """점검이 도중에 멈춰 받기로 넘어간 시작에도 같은 「시각대」 줄이 선다 — 받기 줄은 그대로다."""
+    monkeypatch.setattr(container_start, "local_utc_offset", lambda: 9 * 3600)
+    monkeypatch.setattr(container_start, "prepare_sync", _explode)
+    environ = _managed(box) if managed else _environ(box)
+
+    launched = _start(box, environ, ZoneRunner(box.log, [_boot(DOWNLOADED)] if managed else []))
+
+    assert len(launched) == 1
+    parsed = report_contract.read_container_start_report()
+    assert parsed is not None
+    pull = ("DB 받기", "정상", "세대 7 · 받음") if managed else ("DB 받기", "건너뜀", "받기 전")
+    assert start_check.sync_rows(parsed) == [pull, SEOUL_ROW]
+
+
+@pytest.mark.parametrize("managed", [False, True], ids=["keyless", "managed"])
+def test_a_broken_probe_still_leaves_the_row_and_starts_the_app(
+    box: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, managed: bool
+) -> None:
+    """탐침이 예상하지 못한 예외로 깨져도 줄은 이름 「모름」 으로 서고 앱은 뜬다 — `managed` 는 그
+    예외로 점검이 멈춰 받기로 넘어간 길이다."""
+    monkeypatch.setattr(container_start, "local_utc_offset", lambda: 9 * 3600)
+    environ = _managed(box) if managed else _keyless(box)
+    runner = BrokenProbeRunner(box.log, [_boot(DOWNLOADED)] if managed else [])
+
+    launched = _start(box, environ, runner)
+
+    assert len(launched) == 1
+    parsed = report_contract.read_container_start_report()
+    assert parsed is not None
+    row = ("시각대", "정상", "UTC+9 · DuckDB 모름")
+    pull = [("DB 받기", "정상", "세대 7 · 받음")] if managed else []
+    assert start_check.sync_rows(parsed) == [*pull, row]
+
+
 @pytest.mark.parametrize(
     ("files", "memory", "cpu"),
     [
@@ -1272,8 +1393,10 @@ def test_lines_with_nothing_to_show_are_left_out() -> None:
 
 
 def test_an_old_report_has_no_sync_and_no_new_lines(box: SimpleNamespace) -> None:
+    """옛 판 시작 스크립트가 키 없이 쓴 결과 파일(동기화 칸 없음) — 시각대 줄도 서지 않는다."""
     _start(box, {"HOME": str(box.home)}, Runner(box.log))
-    parsed = report_contract.read_container_start_report()
+    old = {name: value for name, value in _report().items() if name != "sync"}
+    parsed = report_contract.parse_report(old)
 
     assert parsed is not None and parsed.sync is None
     assert start_check.sync_rows(parsed) == []

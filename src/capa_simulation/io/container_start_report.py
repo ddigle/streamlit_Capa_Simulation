@@ -13,10 +13,11 @@ CD 서버는 시작 명령을 바꿀 수 없고 셸에 들어갈 수도 없다. 
 앞 두 글자만 남긴다(`mask_account`). 이 모듈은 표준 라이브러리와 `settings` 만 읽는다 — 시작
 스크립트가 앱 의존성을 불러오기 전에 쓰기 때문이다.
 
-**동기화 칸**(`sync`)은 S3 키 · `managed` 가 있는 서버에만 있다 — aws 판 · ECS 연결 · 버킷 목록 ·
-DB 받기 · 시각대(UTC 오프셋 판정 · DuckDB 시각대 이름)와 재서 남긴 수(디스크 · pod · cgroup · 다운
-시간). 값은 갈래와 수뿐이고 주소 · 버킷 · 키가 없어 리뷰 압축본에 옮길 수 있다. 꼴은 더하기만
-했다 — 옛 파일은 그 칸이 없어 `None` 이다(시각대 줄도 없으면 서지 않는다).
+**동기화 칸**(`sync`)은 aws 판 · ECS 연결 · 버킷 목록 · DB 받기 · 시각대(UTC 오프셋 판정 · DuckDB
+시각대 이름)와 재서 남긴 수(디스크 · pod · cgroup · 다운 시간)다 — S3 키도 `managed` 도 없는 시작과
+점검이 도중에 멈춘 시작에도 시각대 줄은 있다. 값은 갈래와 수뿐이고 주소 · 버킷 · 키가 없어 리뷰
+압축본에 옮길 수 있다. 꼴은 더하기만 했다 — 옛 파일은 그 칸이 없어 `None` 이다(시각대 줄도 서지
+않는다).
 
 **자동 로그인 칸**(`bdq_login`)은 BigDataQuery 자동 로그인 단계의 결과다 — 갈래 낱말 · 까닭 코드 ·
 키 꼴 검사 · 남은 분 · 하위 프로세스 진단(`ChildDiag` — 종료 코드 · 시그널 · 걸린 초 · 닿은 단계 ·
@@ -729,7 +730,7 @@ class ContainerStartReport:
     # 시작 때 통합인증 환경변수(`auth.names.SSO_ENVIRONMENT`)가 있었는지 — 이름 → 있음. 값은 없다.
     # 옛 꼴 파일에는 없어 `None` 이다.
     sso_environment: Mapping[str, bool] | None = None
-    # 동기화 칸. S3 키도 `managed` 도 없는 서버 · 옛 꼴 파일에는 없어 `None` 이다.
+    # 동기화 칸. 옛 꼴 파일에는 없어 `None` 이다(키 없는 서버는 시각대 줄 하나).
     sync: SyncStart | None = None
     # BigDataQuery 자동 로그인 칸. 옛 꼴 파일 · 도중에 멈춘 시작 점검에는 없어 `None` 이다.
     bdq_login: LoginStart | None = None
