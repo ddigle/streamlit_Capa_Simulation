@@ -557,3 +557,15 @@ describe('편집 표 부품 — 서버가 고침을 거절하면(편집본을 �
     expect(server.bodies).toHaveLength(1)
   })
 })
+
+describe('편집 표 부품 — 입력 칸에 줄바꿈이 들지 않는다', () => {
+  it('조합을 Enter 로 끝낸 플랫폼이 보내는 줄바꿈 입력(insertLineBreak · insertParagraph)을 막는다', () => {
+    const { input } = setup()
+    for (const inputType of ['insertLineBreak', 'insertParagraph']) {
+      const event = new InputEvent('beforeinput', { inputType, bubbles: true, cancelable: true })
+      expect(input.dispatchEvent(event)).toBe(false)
+    }
+    const text = new InputEvent('beforeinput', { inputType: 'insertText', data: '1', bubbles: true, cancelable: true })
+    expect(input.dispatchEvent(text)).toBe(true)
+  })
+})

@@ -12391,6 +12391,19 @@
    "want": 1
   },
   {
+   "name": "grid-sort/compare-5",
+   "sections": [
+    "grid-sort"
+   ],
+   "fn": "compareCells",
+   "args": [
+    "a",
+    "B",
+    "date"
+   ],
+   "want": -1
+  },
+  {
    "name": "grid-choice/c1",
    "sections": [
     "grid-choice"
