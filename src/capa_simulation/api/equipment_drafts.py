@@ -41,6 +41,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from capa_simulation.api.drafts import DraftHandle, DraftHandles, DraftKey
+from capa_simulation.api.write_gate import refusal_parts
 
 if TYPE_CHECKING:
     from capa_simulation.equipment_scenario_activation import EquipmentSession
@@ -456,7 +457,7 @@ def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
     try:
         grades.require_all(["equipment.downtime"])
     except grades.REFUSALS as error:
-        raise DraftError(403, "grade", str(error)) from error
+        raise DraftError(403, *refusal_parts(error)) from error
     with item.lock:
         state = item.state
         frames = state.frames
@@ -509,7 +510,7 @@ def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
             clear_equipment_snapshot_cache()
             raise DraftError(409, "conflict", bootstrap_error_message(error)) from error
         except grades.REFUSALS as error:
-            raise DraftError(403, "grade", str(error)) from error
+            raise DraftError(403, *refusal_parts(error)) from error
         except ValueError as error:
             raise DraftError(422, "invalid", bootstrap_error_message(error)) from error
         clear_equipment_snapshot_cache()

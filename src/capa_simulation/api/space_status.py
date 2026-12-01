@@ -639,6 +639,7 @@ async def _write(
 
     from capa_simulation.api.app import envelope, refusal
     from capa_simulation.api.space_editor import SpaceRequestError, _warm_imports
+    from capa_simulation.api.write_gate import refusal_parts
     from capa_simulation.auth import grades
 
     def run(body: Mapping[str, Any]) -> Any:
@@ -651,7 +652,7 @@ async def _write(
     except SpaceRequestError as error:
         return refusal(error.status, error.code, error.message)
     except grades.REFUSALS as error:
-        return refusal(403, "grade", str(error))
+        return refusal(403, *refusal_parts(error))
     return envelope(answer)
 
 

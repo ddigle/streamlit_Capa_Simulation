@@ -430,3 +430,19 @@ def test_the_master_grid_and_loader_match_what_the_screen_gives_its_grid(
     assert opened["grid"]["rows"] == table["rows"] == []
     for name in ("names", "ids", "processes", "conditions", "total", "limit", "newRowsLocked"):
         assert opened["loader"][name] == loader[name], name
+
+
+def test_a_viewer_cutoff_save_is_refused_with_the_grade_text(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """등급 밑 Cut-off 저장 — 403 과 지금 refusal_text 글(튜플 repr 이 아님)."""
+    from capa_simulation.auth import grades
+
+    _status, body = _call(app, "GET", "/equipment/cutoff")
+    data = body["data"]
+    monkeypatch.setattr(grades, "caller", lambda: grades.Caller(grades.VIEWER))
+    status, refused = _call(
+        app, "PUT", "/equipment/cutoff", {"rows": data["rows"], "fingerprint": data["fingerprint"]}
+    )
+    assert status == 403 and refused["error"] == "grade", refused
+    assert refused["message"] == grades.refusal_text("equipment.cutoff")

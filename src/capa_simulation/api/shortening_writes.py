@@ -53,9 +53,7 @@ def _grade(action: str) -> None:
     from capa_simulation.auth import grades
 
     if not grades.allowed(action):
-        raise WriteRefused(
-            403, "grade", f"{grades.GRADE_LABELS[grades.need_of(action)]} 등급부터 할 수 있습니다."
-        )
+        raise WriteRefused(403, "grade", grades.refusal_text(action))
 
 
 async def _body(request: Request) -> Mapping[str, Any]:

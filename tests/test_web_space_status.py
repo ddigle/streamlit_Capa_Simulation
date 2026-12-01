@@ -467,6 +467,15 @@ def test_save_needs_the_grade(clean_fleet: Path, monkeypatch: pytest.MonkeyPatch
         raise grades.GradeDenied("equipment.downtime", "실무자", "열람")
 
     monkeypatch.setattr(grades, "require_all", refuse)
-    status, _ = _send(app, "POST", "/space/draft/save", {"note": ""})
-    assert status == 403
+    answer = http(
+        app,
+        "POST",
+        "/api/v1/space/draft/save",
+        body=json.dumps({"note": ""}).encode(),
+        headers={"content-type": "application/json"},
+    )
+    assert answer.status == 403
+    refused = json.loads(answer.body)
+    # 튜플 repr(「('equipment.downtime', …)」)이 아니라 지금 refusal_text 글.
+    assert refused["message"] == grades.refusal_text("equipment.downtime"), refused
     assert clean_fleet.read_bytes() == before

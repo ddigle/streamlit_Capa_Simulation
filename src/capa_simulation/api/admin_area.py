@@ -41,6 +41,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from capa_simulation.api import admin_walls, calc_entry, cell_text
+from capa_simulation.api.write_gate import refusal_parts
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -1361,8 +1362,10 @@ def _write_route(work: Callable[[str, Mapping[str, Any]], dict[str, Any]]) -> Ca
             return _refuse(error)
         except calc_entry.SourceError as error:
             return _refuse(AdminError(error.status, error.code, error.message))
-        except grades.GradeDenied as error:
-            return _refuse(AdminError(403, "grade_denied", str(error)))
+        except grades.REFUSALS as error:
+            _code, message = refusal_parts(error)
+            code = "signed_out" if isinstance(error, grades.SignInEnded) else "grade_denied"
+            return _refuse(AdminError(403, code, message))
         return _reply(data)
 
     return route

@@ -42,6 +42,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+from capa_simulation.api.write_gate import refusal_parts
+
 if TYPE_CHECKING:
     import pandas as pd
 
@@ -922,7 +924,7 @@ def save_cutoff(body: Mapping[str, Any]) -> dict[str, Any]:
     try:
         grades.require("equipment.cutoff")
     except grades.REFUSALS as error:
-        raise ViewError(403, "grade", str(error)) from error
+        raise ViewError(403, *refusal_parts(error)) from error
     raw_rows = body.get("rows")
     expected = body.get("fingerprint")
     if not isinstance(raw_rows, list) or not isinstance(expected, str):
@@ -960,7 +962,7 @@ def save_cutoff(body: Mapping[str, Any]) -> dict[str, Any]:
             "고치세요.",
         ) from error
     except grades.REFUSALS as error:
-        raise ViewError(403, "grade", str(error)) from error
+        raise ViewError(403, *refusal_parts(error)) from error
     except ValueError as error:
         raise ViewError(422, "invalid", bootstrap_error_message(error)) from error
     clear_process_cutoff_cache()
@@ -1086,7 +1088,7 @@ def save_manual(body: Mapping[str, Any], query: Mapping[str, str]) -> dict[str, 
     try:
         grades.require("equipment.manual_downtime")
     except grades.REFUSALS as error:
-        raise ViewError(403, "grade", str(error)) from error
+        raise ViewError(403, *refusal_parts(error)) from error
     draft_id = body.get("draft_id")
     if not isinstance(draft_id, str):
         raise ViewError(422, "bad_body", "draft_id 가 없습니다.")
@@ -1134,7 +1136,7 @@ def save_manual(body: Mapping[str, Any], query: Mapping[str, str]) -> dict[str, 
         grid_drafts.BOOK.close(draft_id, user)
         raise ViewError(409, "conflict", message) from error
     except grades.REFUSALS as error:
-        raise ViewError(403, "grade", str(error)) from error
+        raise ViewError(403, *refusal_parts(error)) from error
     except ValueError as error:
         raise ViewError(422, "invalid", bootstrap_error_message(error)) from error
     if version is None:

@@ -475,6 +475,8 @@ def test_writes_stop_at_the_grade_wall(host: Any, monkeypatch: pytest.MonkeyPatc
         host, "POST", f"/api/v1/shortening/baselines?{DAY}", {"name": "B", "token": token}
     )
     assert status == 403 and body["error"] == "grade"
+    # 거절 글은 지금 refusal_text 꼴(「실무자부터 기준선을 남기거나 지울 수 있습니다」).
+    assert body["message"] == grades.refusal_text("shortening.baseline")
     week = _blocks(host)["required_shortening/cumulative"]["thisWeek"]
     status, _body = _send(
         host, "PUT", f"/api/v1/shortening/cumulative/weeks/{week}?{DAY}", {"days": 3}

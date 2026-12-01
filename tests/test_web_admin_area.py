@@ -488,3 +488,4 @@ def test_the_repository_gate_still_refuses_when_the_screen_lock_is_passed(
         host, "PUT", "/admin/process-rename", {"rows": rows, "expected_version": 999}
     )
     assert status == 403 and refused["error"] == "grade_denied", refused
+    assert not refused["message"].startswith("(") and refused["message"].endswith("수 있습니다")

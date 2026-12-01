@@ -124,7 +124,8 @@ def _loaded(request: Request) -> Any:
 
 
 def _handled(handler: Any) -> Any:
-    """처리기 감싸기 — 거절 · 등급 벽 거절(403) · 계산 입구 오류 · 저장소 준비 오류를 봉투 거절로."""
+    """처리기 감싸기 — 거절 · 등급 벽 거절(403) · 계산 입구 오류 · 저장소 준비 오류를 봉투
+    거절로."""
 
     def run(request: Request) -> Response:
         from capa_simulation.api import calc_entry
