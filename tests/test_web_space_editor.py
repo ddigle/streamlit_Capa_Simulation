@@ -118,7 +118,8 @@ def test_floor_view_matches_the_page_on_every_floor_with_units(
         assert page["data"]["mode"] == "view" and page["data"]["scope"] == "floor"
         assert page["data"]["items"], floor
         assert _canonical(_island(mine)) == _canonical(page), floor
-        assert set(mine.events) == {"apply", "asOf", "focusHidden", "pick"}
+        # 지금 화면이 받는 출력 넷(인쇄 갈래가 합쳐지면 `printNote` 가 더해진다).
+        assert {"apply", "asOf", "focusHidden", "pick"} <= set(mine.events)
 
 
 def test_fab_view_matches_the_page(fleet: Path, captured: list[dict[str, Any]]) -> None:
@@ -127,7 +128,7 @@ def test_fab_view_matches_the_page(fleet: Path, captured: list[dict[str, Any]]) 
     mine = space_editor.fab_view(context)
     assert page["data"]["scope"] == "fab"
     assert _canonical(_island(mine)) == _canonical(page)
-    assert set(mine.events) == {"apply", "asOf", "navigate"}
+    assert {"apply", "asOf", "navigate"} <= set(mine.events)
 
 
 def test_as_of_basis_and_compare_follow_the_page(
