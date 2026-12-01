@@ -299,7 +299,7 @@ render_page_header("공정 Capa 상세")
 # 블록이라 계산 동안 앞 회차 줄이 남는다(AGENTS 9장). 빈 블록은 그려지지 않으므로 border·height 를
 # 주지 않는다.
 header_marks = st.container()
-render_page_guide("process_capa_detail", title="공정 Capa 상세")
+render_page_guide("process_capa_detail", title="공정 Capa 상세", howto="process_capa_detail")
 # 설비 DB 경고(이 코드보다 새 스키마·옛 배포 흔적) 자리. 설비 시나리오는 아래 설비 일정 구획에서
 # 읽으므로 그 뒤에 채운다 — 맨 위에 서야 한다.
 equipment_notices = st.container()
