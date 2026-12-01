@@ -229,7 +229,7 @@
         {"op": "nav", "text": "HOME"},
         {"op": "scroll", "target": "key:bottleneck_detail_labels", "block": "end"}
       ],
-      "targets": {"detail_bn": "named:DETAIL_BN", "bn_cell": "named:BN_CELL"}
+      "targets": {"detail_bn": "named:DETAIL_BN", "bn_cell": "named:BN_CELL", "bn_title": "text:상세 B/N 공정"}
     },
     {
       "id": "16_home_drill",

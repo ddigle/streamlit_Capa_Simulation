@@ -52,6 +52,7 @@
     "target:back_home@01_detail_main",
     "target:back_home@16_home_drill",
     "target:bn_cell@15_home_lower",
+    "target:bn_title@15_home_lower",
     "target:closing_link@11_units_shortening",
     "target:constraint_link@01_detail_main",
     "target:csv_btn@14_download_menu",
