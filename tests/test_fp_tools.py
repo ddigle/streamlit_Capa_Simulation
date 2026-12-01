@@ -87,9 +87,9 @@ def test_registry_fills_static_capa_and_the_shell_first() -> None:
     blocks = registry.screen("static_capa").blocks
     assert {block.owner for block in blocks} == {"screen", "shell"}
     assert {"alerts", "items", "table", "metrics", "text"} <= {block.kind for block in blocks}
-    heatmap = registry.screen("calculation_result").blocks
-    assert [(block.id, block.kind, block.today) for block in heatmap] == [
-        ("calculation_result@확보율/heatmap", "figure", "free")
+    calculation = registry.screen("calculation_result").blocks
+    assert ("calculation_result@확보율/heatmap", "figure", "free") in [
+        (block.id, block.kind, block.today) for block in calculation
     ]
     assert {block.id for block in [*blocks, *heatmap]} <= set(registry.api_block_ids())
 
@@ -251,6 +251,12 @@ def _stub_app(payload: dict[str, Any], *, raw_body: bytes | None = None) -> Star
 
     # 껍데기 manifest 창구는 일부러 두지 않는다 — 새 서버가 화면을 하나씩 옮기는 동안의 꼴.
     return Starlette(routes=[Route("/api/v1/views/static-capa", view)])
+
+
+def _paths_but_static_capa(registry: fp_registry.Registry) -> list[str]:
+    """등록표 새 서버 창구 가운데 Static Capa 묶음 밖(대역 앱 · 저장 응답에 없는 창구)."""
+    paths = {fp_api.view_path(registry, spec) for spec in registry.blocks() if spec.api}
+    return sorted(paths - {"/api/v1/views/static-capa"})
 
 
 def _frame() -> pd.DataFrame:

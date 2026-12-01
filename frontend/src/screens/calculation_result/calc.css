@@ -565,3 +565,13 @@
     width: 140px;
   }
 }
+
+/* 표 제목 줄 곁 「표시 범위」 칸 — 줄 높이(35px)를 밀지 않는다(지금 table_heading_row · test_table_toolbar). */
+.calc-heading .calc-field {
+  margin: 0;
+}
+.calc-heading .calc-select select {
+  min-height: 32px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
