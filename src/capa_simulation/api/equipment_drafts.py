@@ -1,0 +1,640 @@
+# Purpose: 설비 마스터 서버 편집본 창구(열기·불러오기·칸 op·버리기·리비전 저장)를 낸다.
+
+"""설비 마스터 서버 편집본(결정 7 — 저장 안 한 편집본은 서버가 번호 뒤에 든다).
+
+지금 앱의 설비 마스터 탭은 편집본 세 표(기존 보유대수 · 설비 마스터 · 비가동 일정)를 세션 칸에 두고
+표 컴포넌트의 출납 op 를 `services.equipment_grid.apply_ops` 로 얹는다. 새 서버는 같은 서비스 함수를
+그대로 부르고, 세션 칸 대신 **편집본 번호**(`api.drafts.DraftHandles`) 뒤에 `GridState` 를 든다.
+
+- **열기**(`POST /equipment/drafts`): 세션 없는 기본 설비 세션(Space 창구와 같은 `open_session`)의
+  저장본 한 벌로 편집본을 세운다. 열쇠는 (사람, 브라우저 탭, 「equipment」, 설비 시나리오 쌍 토큰)
+  이라 같은 열쇠면 같은 번호 · 같은 편집본이다. 남이 저장해 토큰이 바뀌면 다시 열 때 옛 편집본을
+  버리고 새 저장본에서 다시 세우며, 버린 고침 수와 까닭을 싣는다(지금 `ensure_equipment_drafts` 의
+  「남의 저장이면 다시 세움」 — 가정 배치 다시 얹기 · 이름 따라가기는 아직 없다, 가정).
+- **표 모양**은 `build_grid_view` → `grid_data` · `loader_data` · `changes_data` 그대로다(칸 정의 ·
+  잠금 · 바뀐 칸 · 오류 표지가 지금 표와 같다). 칸 결과(오류 · 경고)는 저장과 같은 인자로
+  `equipment_master_issues` 를 돌린다. 일정 확인 표지(`alerts`) · 표 단위 오류 줄은 아직 싣지
+  않는다(가정 — open_points).
+- **op**(`POST /equipment/drafts/{id}/ops`): `apply_ops` 의 op 낱말(cell · paste · set · shift ·
+  delete · restore · revert · official · add · undo) 그대로 받고, 응답은 **바뀐 줄만**(줄 payload ·
+  사라진 줄 · 옮김 지도 · 결과 글 · 수)이다(screens-equip 2-1 ⑨ — 칸마다 표 전체를 받지 않는다).
+- **저장**(`POST /equipment/drafts/{id}/save`): 지금 `save_equipment_buffer` 의 「남길 벽」 차례 —
+  등급(`equipment.downtime`) → 못 읽은 칸 → 예시 행 → 모듈 묶음 바둑판 → 낡은 세션 → 저장소
+  `save_equipment`(출발 리비전 · 공식 번호 · 배치 역할 대조, 감사 `data_equipment_save`). 두 번
+  누름 거르기 · 이음 표지는 없다(요청 하나가 한 번 저장한다). FAB · 층 값 대기분은 이 화면에 없다.
+  저장 뒤 캐시를 비우고 새 저장본으로 편집본을 다시 세운다.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import date
+from typing import TYPE_CHECKING, Any, Final
+
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+from capa_simulation.api.drafts import DraftHandle, DraftHandles, DraftKey
+
+if TYPE_CHECKING:
+    from capa_simulation.equipment_scenario_activation import EquipmentSession
+    from capa_simulation.services.equipment_grid import GridContext, GridState, GridView
+
+BODY_LIMIT: Final = 2_000_000
+OPS_PER_REQUEST: Final = 500
+REBUILT_NOTICE: Final = (
+    "다른 사용자가 설비 데이터를 저장해 편집본을 새 저장본({token})으로 다시 세웠습니다 — 저장하지 "
+    "않은 고침 {count}칸을 버렸습니다."
+)
+NO_SNAPSHOT: Final = "저장된 설비 데이터가 없어 설비 마스터 편집본을 세우지 않았습니다."
+OVERLAY_REFUSAL: Final = (
+    "설비 마스터 표에 못 읽은 값 {count:,}칸이 남아 있어 저장하지 않았습니다 — 고치거나 되돌리세요."
+)
+EXAMPLE_REFUSAL: Final = (
+    "기존 보유대수에 지우지 않은 예시 행이 {count}건 남아 있습니다. 실제 값으로 고치거나 지운 뒤 "
+    "저장하세요."
+)
+
+
+class DraftError(Exception):
+    """창구가 그대로 상태 코드 · 짧은 글로 내는 거절."""
+
+    def __init__(self, status: int, code: str, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
+
+
+@dataclass
+class EquipmentDraft:
+    """편집본 알맹이 — 번호 뒤에 서버가 드는 것."""
+
+    handle: DraftHandle
+    database: str
+    session: EquipmentSession
+    context: GridContext
+    state: GridState
+    view: GridView
+    today: date
+    floor_canvases: dict[Any, Any]
+    rev: int = 0
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+
+class EquipmentDraftBook:
+    """편집본 한 벌(메모리 — 한 프로세스 전제)."""
+
+    def __init__(self) -> None:
+        self.handles = DraftHandles()
+        self._lock = threading.Lock()
+        self._drafts: dict[str, EquipmentDraft] = {}
+        self._slots: dict[tuple[str, str], str] = {}
+
+    def get(self, draft_id: str, user: str) -> EquipmentDraft:
+        handle = self.handles.get(draft_id, user=user)
+        with self._lock:
+            found = self._drafts.get(draft_id) if handle is not None else None
+        if found is None:
+            raise DraftError(404, "draft_not_found", "그 편집본을 찾지 못했습니다.")
+        return found
+
+    def previous(self, user: str, tab: str) -> EquipmentDraft | None:
+        with self._lock:
+            known = self._slots.get((user, tab))
+            return self._drafts.get(known) if known is not None else None
+
+    def open(self, key: DraftKey, build: Any, now: float) -> tuple[EquipmentDraft, bool]:
+        slot = (key.user, key.tab)
+        with self._lock:
+            handle = self.handles.open(key, base=key.target, now=now)
+            before = self._slots.get(slot)
+            if before is not None and before != handle.draft_id:
+                self.handles.close(before, user=key.user)
+                self._drafts.pop(before, None)
+            self._slots[slot] = handle.draft_id
+            known = self._drafts.get(handle.draft_id)
+            if known is not None:
+                return known, False
+            made: EquipmentDraft = build(handle)
+            self._drafts[handle.draft_id] = made
+            return made, True
+
+    def close(self, draft_id: str, user: str) -> bool:
+        with self._lock:
+            if not self.handles.close(draft_id, user=user):
+                return False
+            self._drafts.pop(draft_id, None)
+            for slot, known in list(self._slots.items()):
+                if known == draft_id:
+                    del self._slots[slot]
+            return True
+
+    def clear(self) -> None:
+        with self._lock:
+            self.handles = DraftHandles()
+            self._drafts.clear()
+            self._slots.clear()
+
+
+BOOK: Final = EquipmentDraftBook()
+
+
+def _who() -> tuple[str, str]:
+    from capa_simulation.api import grid_drafts
+
+    return grid_drafts._who()
+
+
+# --------------------------------------------------------------------------- 세우기
+def _context(database: str, session: EquipmentSession, today: date) -> tuple[Any, dict[Any, Any]]:
+    """`equipment_master_tab.grid_context` 와 같은 표 조건(배치 판정은 찍힌 역할 없이)."""
+    from capa_simulation.components.equipment_data_workspace import (
+        _official_places_by_name,
+        _stale_lock_message,
+        official_layout_cells,
+        stale_delete_lock,
+    )
+    from capa_simulation.equipment_scenario_activation import UNMERGED_LOCK_REASON, space_edit_mode
+    from capa_simulation.persistence.equipment_cache import (
+        load_floor_layout_canvases,
+        load_floor_states,
+        load_official_equipment_snapshot,
+    )
+    from capa_simulation.services.equipment_grid import GridContext
+    from capa_simulation.services.floor_state import floors_by_building, master_location_options
+
+    snapshot = session.snapshot
+    assert snapshot is not None
+    basis = session.save_basis()
+    stale = basis is not None and basis.stale
+    stale_lock: str | None = None
+    if stale and basis is not None:
+        stale_lock = _stale_lock_message(basis)
+    elif session.unmerged:
+        stale_lock = session.notice or UNMERGED_LOCK_REASON
+    layout_mode = space_edit_mode(session, stamped_role=None)
+    floor_states = load_floor_states(database)
+    floor_canvases = dict(load_floor_layout_canvases(database))
+    location = master_location_options(floor_states, snapshot.equipment)
+    official = load_official_equipment_snapshot(database) if session.is_assumption else None
+    context = GridContext(
+        base=f"{snapshot.token}#1",
+        scenario_name=basis.scenario_name if basis is not None else None,
+        official=basis is None or basis.official_scenario,
+        stale_lock=stale_lock,
+        delete_lock=stale_delete_lock(basis) if stale and basis is not None else None,
+        layout_lock=(
+            layout_mode.master_tab_lock_reason if layout_mode.layout == "locked" else None
+        ),
+        new_rows_locked=stale or session.unmerged,
+        location_options=(tuple(location[0]), tuple(location[1])) if location else None,
+        floors_by_building=floors_by_building(floor_states),
+        official_places=(
+            _official_places_by_name(snapshot) if layout_mode.layout == "overlay" else {}
+        ),
+        official_cells=(
+            official_layout_cells(snapshot, official) if layout_mode.layout == "overlay" else {}
+        ),
+        floor_canvases=floor_canvases,
+        today=today,
+    )
+    return context, floor_canvases
+
+
+def build_view(state: GridState, context: GridContext, canvases: Any, today: date) -> GridView:
+    """표 모양 — 칸 결과는 저장과 같은 인자(캔버스 · 오늘)로 돌린다."""
+    from capa_simulation.services.equipment_grid import GridSource, build_grid_view
+    from capa_simulation.services.equipment_validation import equipment_master_issues
+
+    try:
+        issues = equipment_master_issues(state.frames[1], floor_canvases=canvases, today=today)
+    except ValueError:
+        issues = ()
+    source = GridSource(
+        frames=state.frames,
+        saved=state.saved,
+        renames=state.renames,
+        overlay=state.overlay,
+        issues=issues,
+    )
+    return build_grid_view(source, context)
+
+
+def _fresh(database: str, session: EquipmentSession, today: date, handle: DraftHandle) -> Any:
+    from capa_simulation.services.equipment_grid import GridState
+
+    snapshot = session.snapshot
+    if snapshot is None:
+        raise DraftError(409, "no_snapshot", NO_SNAPSHOT)
+    frames = (snapshot.baseline.copy(), snapshot.equipment.copy(), snapshot.downtime.copy())
+    saved = (snapshot.baseline.copy(), snapshot.equipment.copy(), snapshot.downtime.copy())
+    context, canvases = _context(database, session, today)
+    state = GridState(frames=frames, saved=saved)
+    return EquipmentDraft(
+        handle=handle,
+        database=database,
+        session=session,
+        context=context,
+        state=state,
+        view=build_view(state, context, canvases, today),
+        today=today,
+        floor_canvases=canvases,
+    )
+
+
+def _counts(view: GridView) -> dict[str, int]:
+    from capa_simulation.services.equipment_grid import change_counts
+
+    counts = change_counts(view)
+    return {
+        "cells": counts.cells,
+        "new": counts.new,
+        "deleted": counts.deleted,
+        "errors": counts.errors,
+        "total": counts.total,
+        "undo": 0,
+    }
+
+
+def _summary(item: EquipmentDraft) -> dict[str, Any]:
+    counts = _counts(item.view)
+    counts["undo"] = len(item.state.undo)
+    counts["overlay"] = len(item.state.overlay)
+    return counts
+
+
+def full_payload(item: EquipmentDraft, *, notice: str | None = None) -> dict[str, Any]:
+    """편집본 전체 — 열 때 · 버린 뒤 · 저장 뒤."""
+    from capa_simulation.services.equipment_grid import changes_data, grid_data, loader_data
+
+    loaded = item.state.loaded
+    return {
+        "draft_id": item.handle.draft_id,
+        "rev": item.rev,
+        "base": item.context.base,
+        "session": item.session.label(),
+        "grid": grid_data(item.view, loaded),
+        "loader": loader_data(item.view, loaded),
+        "changes": changes_data(item.view),
+        "summary": _summary(item),
+        "notice": notice,
+    }
+
+
+def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
+    from capa_simulation.api import available_equipment_view as view
+    from capa_simulation.api import space_editor
+    from capa_simulation.services.equipment_grid import change_counts
+
+    view.warm_imports()
+    try:
+        database = space_editor.equipment_database()
+        today = space_editor._requested_today(query.get("today")) or date.today()
+    except space_editor.SpaceRequestError as error:
+        raise DraftError(error.status, error.code, error.message) from error
+    session = space_editor.open_session(database)
+    if session.snapshot is None:
+        raise DraftError(409, "no_snapshot", NO_SNAPSHOT)
+    user, tab = _who()
+    token = session.snapshot.token
+    key = DraftKey(user=user, tab=tab, family="equipment", target=token)
+    previous = BOOK.previous(user, tab)
+    dropped = 0
+    if previous is not None and previous.handle.key.target != token:
+        dropped = change_counts(previous.view).total + len(previous.state.overlay)
+
+    def build(handle: DraftHandle) -> EquipmentDraft:
+        made: EquipmentDraft = _fresh(database, session, today, handle)
+        return made
+
+    item, made = BOOK.open(key, build, time.time())
+    notice = None
+    if dropped:
+        revision = session.revision_no
+        notice = REBUILT_NOTICE.format(
+            token=f"r{revision}" if revision is not None else token[:8], count=dropped
+        )
+    with item.lock:
+        payload = full_payload(item, notice=notice)
+    payload["created"] = made
+    return payload
+
+
+# --------------------------------------------------------------------------- 불러오기 · op
+def _rows_by_id(view: GridView, loaded: Sequence[str]) -> dict[str, Any]:
+    from capa_simulation.services.equipment_grid import grid_data
+
+    return {row["id"]: row for row in grid_data(view, loaded)["rows"]}
+
+
+def load(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
+    """불러오기 — 설비명 목록 · 공정소분류 · 전체 · 비우기. 새로 든 호기는 위로(지금 `load_ids`)."""
+    from dataclasses import replace
+
+    from capa_simulation.services.equipment_contract import EQUIPMENT_ID_COLUMN
+    from capa_simulation.services.equipment_grid import COLUMN_INDEX, all_load_ids, load_ids
+
+    with item.lock:
+        view = item.view
+        state = item.state
+        if body.get("clear"):
+            loaded: tuple[str, ...] = ()
+            result = {"added": 0, "already": 0, "cut": 0}
+        else:
+            if body.get("all"):
+                ids = all_load_ids(state.frames[1], view.index)
+            else:
+                names = {str(name).strip() for name in body.get("names") or [] if str(name).strip()}
+                processes = {str(name) for name in body.get("processes") or []}
+                position = COLUMN_INDEX["공정소분류"]
+                ids = [
+                    row_id
+                    for row_id in view.index.live
+                    if view.names[row_id] in names
+                    or (processes and view.values[row_id][position] in processes)
+                ]
+            outcome = load_ids(state.loaded, ids)
+            loaded = outcome.loaded
+            result = {"added": outcome.added, "already": outcome.already, "cut": outcome.cut}
+        item.state = replace(state, loaded=loaded)
+        item.rev += 1
+        payload = full_payload(item)
+        payload["loaded_result"] = result
+        payload["column"] = EQUIPMENT_ID_COLUMN
+        return payload
+
+
+def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """op 를 얹고 바뀐 줄만 돌려준다(옮김 지도 · 끼운 형제 · 결과 글 · 수 포함)."""
+    from capa_simulation.services.equipment_grid import apply_ops, changes_data, loader_data
+
+    if len(ops) > OPS_PER_REQUEST:
+        raise DraftError(413, "too_many_ops", "한 번에 보낼 수 있는 편집 수를 넘었습니다.")
+    with item.lock:
+        stamped = [{**op, "base": op.get("base", item.context.base)} for op in ops]
+        before = _rows_by_id(item.view, item.state.loaded)
+        result = apply_ops(item.state, stamped, item.context)
+        item.state = result.state
+        if result.changed:
+            item.view = build_view(item.state, item.context, item.floor_canvases, item.today)
+            item.rev += 1
+        after = _rows_by_id(item.view, item.state.loaded)
+        changed = [row for row_id, row in after.items() if before.get(row_id) != row]
+        gone = [row_id for row_id in before if row_id not in after]
+        return {
+            "rev": item.rev,
+            "base": item.context.base,
+            "rows": changed,
+            "gone": gone,
+            "order": list(after),
+            "moved": dict(result.moved),
+            "inserted": list(result.inserted),
+            "added": [list(pair) for pair in result.added],
+            "toast": result.toast,
+            "dropped": result.dropped,
+            "refused": result.refused,
+            "summary": _summary(item),
+            "changes": changes_data(item.view),
+            "loader": loader_data(item.view, item.state.loaded) if result.changed else None,
+        }
+
+
+def discard(item: EquipmentDraft) -> dict[str, Any]:
+    """모두 버리기 — 저장본에서 다시 세운다(불러온 목록은 지킨다)."""
+    from dataclasses import replace
+
+    with item.lock:
+        loaded = item.state.loaded
+        fresh = _fresh(item.database, item.session, item.today, item.handle)
+        item.state = replace(fresh.state, loaded=loaded)
+        item.view = build_view(item.state, item.context, item.floor_canvases, item.today)
+        item.rev += 1
+        return full_payload(item)
+
+
+# --------------------------------------------------------------------------- 저장
+def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
+    """리비전 저장 — 지금 `save_equipment_buffer` 의 남길 벽 차례 그대로."""
+    from capa_simulation.auth import grades
+    from capa_simulation.components.equipment_data_workspace import (
+        _example_baseline_rows,
+        layout_edits,
+        save_result_message,
+        stale_save_reasons,
+    )
+    from capa_simulation.page_bootstrap import bootstrap_error_message
+    from capa_simulation.persistence.equipment_cache import (
+        clear_equipment_snapshot_cache,
+        clear_floor_layout_cache,
+        get_equipment_repository,
+    )
+    from capa_simulation.persistence.equipment_repository import (
+        EquipmentRevisionConflict,
+        EquipmentSaveRequest,
+    )
+    from capa_simulation.services.equipment_grid import grid_index, prune_overlay
+    from capa_simulation.services.space_layout_edit import (
+        module_layout_message,
+        module_layout_violations,
+    )
+
+    try:
+        grades.require_all(["equipment.downtime"])
+    except grades.REFUSALS as error:
+        raise DraftError(403, "grade", str(error)) from error
+    with item.lock:
+        state = item.state
+        frames = state.frames
+        session = item.session
+        basis = session.save_basis()
+        snapshot = session.snapshot
+        if basis is None or snapshot is None:
+            raise DraftError(
+                409, "no_scenario", "설비 시나리오가 없어 설비 마스터를 저장하지 않았습니다."
+            )
+        index = grid_index(frames[1], state.saved[1], state.renames.units)
+        overlay = prune_overlay(state.overlay, index)
+        if overlay:
+            raise DraftError(409, "overlay", OVERLAY_REFUSAL.format(count=len(overlay)))
+        leftovers = _example_baseline_rows(frames[0])
+        if not leftovers.empty:
+            raise DraftError(409, "examples", EXAMPLE_REFUSAL.format(count=len(leftovers)))
+        violations = module_layout_violations(
+            state.saved[1], frames[1], renames=state.renames.units, approved={}
+        )
+        if violations:
+            raise DraftError(409, "module_layout", module_layout_message(violations))
+        if basis.stale:
+            lines = stale_save_reasons(frames[1], state.saved[1], state.renames.units, in_tab=False)
+            if lines:
+                raise DraftError(409, "stale", " ".join(lines))
+        role: str | None = None
+        if layout_edits(frames[1], state.saved[1], state.renames.units):
+            role = "overlay" if not basis.official_scenario else "official"
+        request = EquipmentSaveRequest(
+            baseline=frames[0],
+            equipment=frames[1],
+            downtime=frames[2],
+            equipment_scenario_id=basis.equipment_scenario_id,
+            base_common_revision_id=snapshot.revision.revision_id,
+            base_schedule_revision_id=(
+                snapshot.schedule.schedule_revision_id if snapshot.schedule is not None else None
+            ),
+            renames=dict(state.renames.units),
+            group_renames=dict(state.renames.groups),
+            note=str(body.get("note") or ""),
+            saved_by=str(body.get("saved_by") or "") or None,
+            expected_release_no=basis.release_no,
+            expected_layout_role=role,
+        )
+        repository = get_equipment_repository(item.database)
+        try:
+            result = repository.save_equipment(request)
+        except EquipmentRevisionConflict as error:
+            clear_equipment_snapshot_cache()
+            raise DraftError(409, "conflict", bootstrap_error_message(error)) from error
+        except grades.REFUSALS as error:
+            raise DraftError(403, "grade", str(error)) from error
+        except ValueError as error:
+            raise DraftError(422, "invalid", bootstrap_error_message(error)) from error
+        clear_equipment_snapshot_cache()
+        clear_floor_layout_cache()
+        wrote = (
+            result.wrote_revision or result.floor_values_written or result.release_no is not None
+        )
+        if not wrote:
+            from capa_simulation.components.equipment_data_workspace import NOTHING_SAVED_MESSAGE
+
+            return {"saved": False, "message": NOTHING_SAVED_MESSAGE}
+        message = save_result_message(result, scenario_name=basis.scenario_name)
+    # 새 저장본으로 편집본을 다시 세운다(불러온 목록은 저장 뒤 id 지도로 옮긴다).
+    from dataclasses import replace
+
+    from capa_simulation.services.equipment_grid import move_ids, save_id_map
+
+    loaded = move_ids(item.state.loaded, save_id_map(item.view.index, frames[1]))
+    user, _tab = _who()
+    BOOK.close(item.handle.draft_id, user)
+    reopened = open_draft({})
+    again = BOOK.get(reopened["draft_id"], user)
+    with again.lock:
+        keep = set(again.view.index.live) | set(again.view.index.deleted)
+        again.state = replace(again.state, loaded=tuple(row for row in loaded if row in keep))
+        reopened = full_payload(again)
+    return {"saved": True, "message": message, "draft": reopened}
+
+
+# --------------------------------------------------------------------------- 창구
+def _reply(data: Any, status: int = 200) -> JSONResponse:
+    from capa_simulation.api.app import envelope
+
+    return envelope(data, status=status)
+
+
+def _refuse(error: DraftError) -> JSONResponse:
+    from capa_simulation.api.app import refusal
+
+    return refusal(error.status, error.code, error.message)
+
+
+async def _body(request: Request) -> dict[str, Any]:
+    raw = await request.body()
+    if len(raw) > BODY_LIMIT:
+        raise DraftError(413, "too_large", "보낸 편집이 너무 큽니다.")
+    if not raw:
+        return {}
+    try:
+        value = json.loads(raw)
+    except ValueError as error:
+        raise DraftError(422, "bad_json", "본문이 JSON 이 아닙니다.") from error
+    if not isinstance(value, dict):
+        raise DraftError(422, "bad_json", "본문이 JSON 객체가 아닙니다.")
+    return value
+
+
+def _found(request: Request) -> EquipmentDraft:
+    user, _tab = _who()
+    return BOOK.get(str(request.path_params["draft_id"]), user)
+
+
+async def open_route(request: Request) -> JSONResponse:
+    """POST /equipment/drafts — 편집본을 연다(같은 사람 · 탭 · 저장본이면 같은 번호)."""
+    query = dict(request.query_params)
+    try:
+        return _reply(await run_in_threadpool(open_draft, query))
+    except DraftError as error:
+        return _refuse(error)
+
+
+async def read_route(request: Request) -> JSONResponse:
+    """GET /equipment/drafts/{id} — 편집본 전체."""
+    try:
+        item = _found(request)
+    except DraftError as error:
+        return _refuse(error)
+
+    def read() -> dict[str, Any]:
+        with item.lock:
+            return full_payload(item)
+
+    return _reply(await run_in_threadpool(read))
+
+
+async def load_route(request: Request) -> JSONResponse:
+    """POST /equipment/drafts/{id}/load {names? · processes? · all? · clear?} — 불러온 목록."""
+    try:
+        item = _found(request)
+        body = await _body(request)
+        return _reply(await run_in_threadpool(load, item, body))
+    except DraftError as error:
+        return _refuse(error)
+
+
+async def ops_route(request: Request) -> JSONResponse:
+    """POST /equipment/drafts/{id}/ops {ops} — 칸 op(지금 apply_ops 낱말 그대로)."""
+    try:
+        item = _found(request)
+        body = await _body(request)
+        ops = body.get("ops")
+        if not isinstance(ops, list) or not all(isinstance(op, dict) for op in ops):
+            raise DraftError(422, "bad_ops", "op 목록이 없습니다.")
+        return _reply(await run_in_threadpool(apply, item, ops))
+    except DraftError as error:
+        return _refuse(error)
+
+
+async def discard_route(request: Request) -> JSONResponse:
+    """POST /equipment/drafts/{id}/discard — 모두 버리기."""
+    try:
+        item = _found(request)
+        return _reply(await run_in_threadpool(discard, item))
+    except DraftError as error:
+        return _refuse(error)
+
+
+async def save_route(request: Request) -> JSONResponse:
+    """POST /equipment/drafts/{id}/save {note, saved_by} — 리비전 저장(감사
+    `data_equipment_save`)."""
+    try:
+        item = _found(request)
+        body = await _body(request)
+        return _reply(await run_in_threadpool(save, item, body))
+    except DraftError as error:
+        return _refuse(error)
+
+
+ROUTES: Final[tuple[Route, ...]] = (
+    Route("/equipment/drafts", open_route, methods=["POST"]),
+    Route("/equipment/drafts/{draft_id}", read_route, methods=["GET"]),
+    Route("/equipment/drafts/{draft_id}/load", load_route, methods=["POST"]),
+    Route("/equipment/drafts/{draft_id}/ops", ops_route, methods=["POST"]),
+    Route("/equipment/drafts/{draft_id}/discard", discard_route, methods=["POST"]),
+    Route("/equipment/drafts/{draft_id}/save", save_route, methods=["POST"]),
+)

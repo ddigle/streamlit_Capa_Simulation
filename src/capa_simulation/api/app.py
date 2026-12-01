@@ -330,7 +330,7 @@ def api_app() -> ASGIApp:
     from capa_simulation.api import production_plan
     from capa_simulation.api import reference_data as reference_data_view
     from capa_simulation.api import scenario_mgmt  # 시나리오 관리 · 사이드바 조건 팝업
-    from capa_simulation.api import available_equipment_view
+    from capa_simulation.api import available_equipment_view, equipment_drafts
 
     routes = [
         Route("/me", me, methods=["GET"]),
@@ -359,6 +359,7 @@ def api_app() -> ASGIApp:
         *production_plan.routes(),
         *scenario_mgmt.routes(),
         *available_equipment_view.ROUTES,
+        *equipment_drafts.ROUTES,
         Route("/{rest:path}", not_found, methods=ALL_METHODS),
     ]
     return ApiHeaders(Starlette(routes=routes))

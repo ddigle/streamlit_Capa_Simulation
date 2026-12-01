@@ -1,0 +1,399 @@
+# Purpose: 가용설비 현황 새 서버 창구(화면 값·Cut-off·입력 비가동·설비 마스터 편집본)를 지킨다.
+
+"""새 서버 가용설비 현황 창구(`api.available_equipment_view`).
+
+DB 는 합성 데모 fleet(`equipment_samples` — 오늘 기준)을 저장본 하나로 세운 사본이다. 쓰기는 지금
+화면이 부르는 같은 저장소 함수를 지나므로, 저장 뒤 저장소를 다시 읽어 지금 앱이 읽을 값과 같은지
+본다(지금 앱은 같은 `load_*` 캐시 경계로 읽는다).
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+import pytest
+from asgi_driver import http
+from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.routing import Mount
+from test_web_space_editor import _saved_fleet
+
+from capa_simulation import settings
+from capa_simulation.api import available_equipment_view as view
+from capa_simulation.api import grid_drafts
+from capa_simulation.api.identity_gate import RequestIdentityGate
+from capa_simulation.persistence.equipment_cache import (
+    clear_equipment_repository,
+    clear_manual_downtime_cache,
+    clear_process_cutoff_cache,
+)
+from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
+from capa_simulation.services.equipment_samples import sample_equipment_master
+
+
+@pytest.fixture
+def app(tmp_path: Path) -> Any:
+    from capa_simulation.api import app as api_app
+
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH, api_app._SERVED["data_dir"])
+    database = _saved_fleet(
+        tmp_path / "equipment.duckdb", sample_equipment_master(anchor_date=date.today())
+    )
+    repository = DuckDBEquipmentRepository(database)
+    # Cut-off 는 공정 하나만 — 나머지 공정은 「Cut-off 를 적지 않은 공정」(EQ-12) 이다.
+    repository.save_process_cutoff(
+        pd.DataFrame({"공정": ["Mold"], "Cutoff일수": [12.0], "비고": ["DEMO 기준"]})
+    )
+    api_app.remember_data_dir(tmp_path)
+    clear_process_cutoff_cache()
+    clear_manual_downtime_cache()
+    grid_drafts.BOOK.clear()
+    routes = [*view.ROUTES, *grid_drafts.routes()]
+    yield Starlette(
+        routes=[Mount("/api/v1", app=Starlette(routes=routes))],
+        middleware=[Middleware(RequestIdentityGate)],
+    )
+    settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH, api_app._SERVED["data_dir"] = before
+    clear_equipment_repository()
+    clear_process_cutoff_cache()
+    clear_manual_downtime_cache()
+    grid_drafts.BOOK.clear()
+
+
+def _call(app: Any, method: str, path: str, body: Any = None) -> tuple[int, dict[str, Any]]:
+    raw = b"" if body is None else json.dumps(body).encode("utf-8")
+    headers = {"content-type": "application/json", "x-capa-tab": "tabA"}
+    response = http(app, method, "/api/v1" + path, headers=headers, body=raw)
+    return response.status, json.loads(response.body)
+
+
+def _blocks(app: Any, query: str = "") -> dict[str, Any]:
+    status, body = _call(app, "GET", f"/views/available-equipment{query}")
+    assert status == 200, body
+    blocks: dict[str, Any] = body["data"]["blocks"]
+    return blocks
+
+
+def _codes(block: dict[str, Any]) -> list[str]:
+    return [str(note["code"]) for note in block["items"]]
+
+
+def test_the_view_gives_each_tab_its_alerts_in_the_screen_order(app: Any) -> None:
+    blocks = _blocks(app)
+    assert blocks["available_equipment_status/title"] == {"items": ["가용설비 현황"]}
+    assert _codes(blocks["available_equipment_status/alerts"]) == [
+        "SB-19",
+        "SB-20",
+        "EQ-04",
+        "EQ-12",
+        "EQ-19",
+    ]
+    assert _codes(blocks["available_equipment_status@Summary/alerts"]) == [
+        "SB-19",
+        "SB-20",
+        "EQ-04",
+        "EQ-12",
+        "EQ-20",
+        "EQ-22",
+    ]
+    assert _codes(blocks["available_equipment_status@Preference/alerts"]) == [
+        "SB-19",
+        "SB-20",
+        "EQ-04",
+        "EQ-12",
+    ]
+    missing = blocks["available_equipment_status/alerts"]["items"][3]
+    assert missing["active"] is True and "Cut-off 를 적지 않은 공정" in missing["short"]
+    assert missing["page"] == "가용설비 현황" and missing["href"] == "available_equipment_status"
+
+
+def test_the_weekly_trend_has_its_heading_value_long_data_and_a_stacked_bar(app: Any) -> None:
+    blocks = _blocks(app)
+    table = blocks["available_equipment_status@Summary/weekly.table"]
+    assert [column["name"] for column in table["columns"]] == [
+        "주차시작일",
+        "Weeknum",
+        "상태",
+        "대수",
+    ]
+    states = {row[2]["value"] for row in table["rows"]}
+    assert states == {"가용대수", "비가동대수"}
+    assert blocks["available_equipment_status@Summary/weekly.value"]["items"][0].startswith(
+        "마지막 주 "
+    )
+    figure = blocks["available_equipment_status@Summary/weekly.figure"]
+    assert figure["layout"]["barmode"] == "stack"
+    assert [trace["name"] for trace in figure["data"]] == ["가용대수", "비가동대수"]
+    # 거꾸로 된 기간은 결과 대신 까닭 한 줄이다(지금 화면 st.error 와 같은 글).
+    upside = _blocks(app, "?start=2027-02-01&end=2027-01-01")
+    assert upside["available_equipment_status@Summary/error"] == {"items": [view.PERIOD_ERROR]}
+
+
+def test_a_filter_narrows_the_weekly_count(app: Any) -> None:
+    whole = _blocks(app)["available_equipment_status@Summary/weekly.table"]["rows"]
+    card = _blocks(app)["available_equipment_status@Summary/card"]
+    first = card["processes"][0]["value"]
+    narrowed = _blocks(app, f"?processes={json.dumps([first])}")
+    rows = narrowed["available_equipment_status@Summary/weekly.table"]["rows"]
+    assert sum(row[3]["value"] for row in rows) < sum(row[3]["value"] for row in whole)
+
+
+def test_cutoff_saves_against_the_fingerprint_and_refuses_a_stale_one(app: Any) -> None:
+    status, body = _call(app, "GET", "/equipment/cutoff")
+    assert status == 200, body
+    data = body["data"]
+    assert [row["공정"] for row in data["rows"]] == ["Mold"]
+    assert data["missing"], "화면 호기 가운데 Cut-off 를 적지 않은 공정이 있다"
+    rows = [*data["rows"], {"공정": data["missing"][0], "Cutoff일수": 7.5, "비고": "새 행"}]
+    status, body = _call(
+        app, "PUT", "/equipment/cutoff", {"rows": rows, "fingerprint": data["fingerprint"]}
+    )
+    assert status == 200 and body["data"]["saved"] is True, body
+    stored = DuckDBEquipmentRepository(settings.EQUIPMENT_DUCKDB_PATH).load_process_cutoff()
+    assert sorted(stored["공정"]) == sorted(["Mold", data["missing"][0]])
+    # 옛 지문으로 다시 쓰면 남의 저장을 덮지 않고 거절한다.
+    status, body = _call(
+        app, "PUT", "/equipment/cutoff", {"rows": rows, "fingerprint": data["fingerprint"]}
+    )
+    assert status == 409 and body["error"] == "conflict", body
+    # 같은 표를 지금 지문으로 다시 보내면 쓰지 않는다.
+    _status, fresh = _call(app, "GET", "/equipment/cutoff")
+    status, body = _call(
+        app,
+        "PUT",
+        "/equipment/cutoff",
+        {"rows": fresh["data"]["rows"], "fingerprint": fresh["data"]["fingerprint"]},
+    )
+    assert status == 200 and body["data"]["saved"] is False, body
+
+
+def _open_manual(app: Any) -> dict[str, Any]:
+    status, body = _call(app, "POST", "/equipment/manual-downtime/draft")
+    assert status == 200, body
+    data: dict[str, Any] = body["data"]
+    return data
+
+
+def _write(app: Any, draft: dict[str, Any], key: str, month: str, value: float) -> dict[str, Any]:
+    op = {
+        "seq": 1,
+        "at": 1,
+        "gen": draft["gen"],
+        "op": "write",
+        "table": view.MANUAL_TABLE,
+        "rows": [key],
+        "cols": [month],
+        "values": [[value]],
+    }
+    status, body = _call(
+        app,
+        "POST",
+        f"/grid-drafts/{draft['draft_id']}/ops",
+        {"mount": "m-test", "known_rev": draft["rev"], "ops": [op]},
+    )
+    assert status == 200, body
+    data: dict[str, Any] = body["data"]
+    return data
+
+
+def test_the_manual_downtime_draft_lives_on_the_server_and_saves_with_the_version(
+    app: Any,
+) -> None:
+    draft = _open_manual(app)
+    shell = draft["shell"]
+    assert shell["table"] == view.MANUAL_TABLE and shell["keyCols"][0]["name"] == "공정"
+    assert draft["version"] == 0 and draft["dropped"] is None
+    key, month = shell["keys"][0], shell["valueCols"][0]
+    reply = _write(app, draft, key, month, 1.5)
+    assert reply["counts"]["cells"] == 1 and reply["patch"][0]["v"] == 1.5
+    # 같은 사람 · 탭이 다시 열면 같은 번호 · 같은 초안이다(새로고침 — 결정 7).
+    again = _open_manual(app)
+    assert again["draft_id"] == draft["draft_id"] and again["draft"]["cells"] == [[0, 0, 1.5]]
+    status, body = _call(
+        app,
+        "PUT",
+        "/equipment/manual-downtime",
+        {
+            "draft_id": draft["draft_id"],
+            "expected_rev": reply["rev"],
+            "saved_by": "DEMO",
+            "note": "",
+        },
+    )
+    assert status == 200 and body["data"]["saved"] is True, body
+    profile = DuckDBEquipmentRepository(settings.EQUIPMENT_DUCKDB_PATH).load_manual_downtime()
+    assert profile.version == 1 and profile.cells == {(key, int(month)): 1.5}
+    clear_manual_downtime_cache()
+    table = _blocks(app)["available_equipment_status@Preference/downtime.table"]
+    assert table["rows"][0][1] == {"value": 1.5, "text": "1.50"}
+
+
+def test_someone_elses_save_drops_the_draft_and_says_how_many_cells(app: Any) -> None:
+    draft = _open_manual(app)
+    key, month = draft["shell"]["keys"][0], draft["shell"]["valueCols"][0]
+    reply = _write(app, draft, key, month, 2.0)
+    other = draft["shell"]["keys"][1]
+    DuckDBEquipmentRepository(settings.EQUIPMENT_DUCKDB_PATH).save_manual_downtime(
+        {(other, int(month)): 3.0},
+        processes=[other],
+        months=[int(month)],
+        expected_version=0,
+        saved_by="남",
+    )
+    clear_manual_downtime_cache()
+    status, body = _call(
+        app,
+        "PUT",
+        "/equipment/manual-downtime",
+        {"draft_id": draft["draft_id"], "expected_rev": reply["rev"], "saved_by": "", "note": ""},
+    )
+    assert status == 409 and "1개를 버렸습니다" in body["message"], body
+    reopened = _open_manual(app)
+    assert reopened["version"] == 1 and reopened["draft"]["cells"] == []
+
+
+# --------------------------------------------------------------------------- 설비 마스터 편집본
+@pytest.fixture
+def master_app(app: Any) -> Any:
+    from capa_simulation.api import equipment_drafts
+    from capa_simulation.services.equipment_samples import (
+        sample_downtime_schedule,
+        sample_equipment_baseline,
+    )
+
+    # 기존 보유대수 예시 행(손대지 않은 합성 행)은 저장 벽이 막는다 — 값을 바꾼 저장본으로
+    # 다시 세운다.
+    baseline = sample_equipment_baseline()
+    baseline["기존보유대수"] = baseline["기존보유대수"] + 1
+    DuckDBEquipmentRepository(settings.EQUIPMENT_DUCKDB_PATH).save_snapshot(
+        baseline,
+        sample_equipment_master(anchor_date=date.today()),
+        sample_downtime_schedule(anchor_date=date.today()),
+    )
+    clear_equipment_repository()
+    equipment_drafts.BOOK.clear()
+    routes = [*equipment_drafts.ROUTES]
+    yield Starlette(
+        routes=[Mount("/api/v1", app=Starlette(routes=routes))],
+        middleware=[Middleware(RequestIdentityGate)],
+    )
+    equipment_drafts.BOOK.clear()
+
+
+def _master_open(app: Any) -> dict[str, Any]:
+    status, body = _call(app, "POST", "/equipment/drafts")
+    assert status == 200, body
+    data: dict[str, Any] = body["data"]
+    return data
+
+
+def test_the_master_draft_loads_edits_undoes_and_saves_a_revision(master_app: Any) -> None:
+    opened = _master_open(master_app)
+    assert opened["grid"]["counts"]["loaded"] == 0 and opened["grid"]["counts"]["total"] > 0
+    assert opened["summary"]["total"] == 0
+    names = opened["loader"]["names"][:2]
+    status, body = _call(
+        master_app, "POST", f"/equipment/drafts/{opened['draft_id']}/load", {"names": names}
+    )
+    assert status == 200, body
+    grid = body["data"]["grid"]
+    assert [row["id"] for row in grid["rows"]] == [f"s:{name}" for name in reversed(names)] or {
+        row["id"] for row in grid["rows"]
+    } == {f"s:{name}" for name in names}
+    row_id = grid["rows"][0]["id"]
+    memo = "DEMO 메모 고침"
+    ops = [{"op": "cell", "base": grid["base"], "id": row_id, "col": "시나리오 메모", "text": memo}]
+    status, body = _call(
+        master_app, "POST", f"/equipment/drafts/{opened['draft_id']}/ops", {"ops": ops}
+    )
+    assert status == 200, body
+    reply = body["data"]
+    assert reply["summary"]["cells"] == 1 and [row["id"] for row in reply["rows"]] == [row_id]
+    assert reply["changes"]["counts"]["cells"] == 1
+    # 한 단계 되돌리기 — 저장 전 변경이 0 으로 돌아간다.
+    status, body = _call(
+        master_app,
+        "POST",
+        f"/equipment/drafts/{opened['draft_id']}/ops",
+        {"ops": [{"op": "undo", "base": grid["base"]}]},
+    )
+    assert status == 200 and body["data"]["summary"]["cells"] == 0, body
+    status, body = _call(
+        master_app, "POST", f"/equipment/drafts/{opened['draft_id']}/ops", {"ops": ops}
+    )
+    assert status == 200, body
+    status, body = _call(
+        master_app,
+        "POST",
+        f"/equipment/drafts/{opened['draft_id']}/save",
+        {"note": "DEMO 저장", "saved_by": "DEMO"},
+    )
+    assert status == 200 and body["data"]["saved"] is True, body
+    assert "설비 데이터를 저장했습니다" in body["data"]["message"]
+    reopened = body["data"]["draft"]
+    assert reopened["draft_id"] != opened["draft_id"] and reopened["summary"]["total"] == 0
+    assert row_id in {row["id"] for row in reopened["grid"]["rows"]}, "불러온 목록을 지킨다"
+    # 지금 앱이 여는 같은 저장소 · 같은 입구로 다시 읽으면 고친 메모가 든 새 일정 리비전이다.
+    from capa_simulation.api import space_editor
+
+    clear_equipment_repository()
+    session = space_editor.open_session(str(settings.EQUIPMENT_DUCKDB_PATH))
+    assert session.snapshot is not None
+    master = session.snapshot.equipment.set_index("설비명")
+    assert master.loc[row_id.removeprefix("s:"), "시나리오 메모"] == memo
+
+
+def test_a_stale_draft_save_is_refused_after_someone_elses_save(master_app: Any) -> None:
+    opened = _master_open(master_app)
+    name = opened["loader"]["names"][0]
+    _call(master_app, "POST", f"/equipment/drafts/{opened['draft_id']}/load", {"names": [name]})
+    ops = [
+        {
+            "op": "cell",
+            "base": opened["base"],
+            "id": f"s:{name}",
+            "col": "시나리오 메모",
+            "text": "A",
+        }
+    ]
+    _call(master_app, "POST", f"/equipment/drafts/{opened['draft_id']}/ops", {"ops": ops})
+    # 같은 사람 다른 탭이 먼저 저장한다(다른 편집본).
+    other = http(
+        master_app,
+        "POST",
+        "/api/v1/equipment/drafts",
+        headers={"content-type": "application/json", "x-capa-tab": "tabB"},
+        body=b"",
+    )
+    other_data = json.loads(other.body)["data"]
+    http(
+        master_app,
+        "POST",
+        f"/api/v1/equipment/drafts/{other_data['draft_id']}/load",
+        headers={"content-type": "application/json", "x-capa-tab": "tabB"},
+        body=json.dumps({"names": [name]}).encode(),
+    )
+    http(
+        master_app,
+        "POST",
+        f"/api/v1/equipment/drafts/{other_data['draft_id']}/ops",
+        headers={"content-type": "application/json", "x-capa-tab": "tabB"},
+        body=json.dumps({"ops": [{**ops[0], "base": other_data["base"], "text": "B"}]}).encode(),
+    )
+    saved = http(
+        master_app,
+        "POST",
+        f"/api/v1/equipment/drafts/{other_data['draft_id']}/save",
+        headers={"content-type": "application/json", "x-capa-tab": "tabB"},
+        body=b"{}",
+    )
+    assert saved.status == 200, saved.body
+    status, body = _call(master_app, "POST", f"/equipment/drafts/{opened['draft_id']}/save", {})
+    assert status == 409 and body["error"] == "conflict", body
+    # 다시 열면 새 저장본에서 다시 세우고 버린 고침 수를 알린다.
+    again = _master_open(master_app)
+    assert again["notice"] and "1칸" in again["notice"]

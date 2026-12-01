@@ -78,6 +78,9 @@ _LAZY_MODULES: Final = (
     "capa_simulation.components.equipment_scenario_status",
     "capa_simulation.components.equipment_scenario_management",
     "capa_simulation.components.equipment_data_workspace",
+    "capa_simulation.components.equipment_explorer",
+    "capa_simulation.components.cutoff_management",
+    "capa_simulation.components.equipment_settings_dialog",
     "capa_simulation.components.scenario_management_tabs",
     "capa_simulation.equipment_scenario_activation",
     "capa_simulation.navigation",
@@ -837,7 +840,27 @@ def cutoff_payload(opened: Opened) -> dict[str, Any]:
         "locked": PREFERENCE_LOCK_MESSAGE if opened.session.is_assumption else None,
         "can_save": grades.allowed("equipment.cutoff"),
         "labels": {name: opened.labels.label(name) for name in processes},
+        "missing_text": _missing_text(missing_cutoff_processes(processes, stored)),
     }
+
+
+def _missing_text(missing: Sequence[str]) -> str | None:
+    """팝업 안 「Cut-off 를 적지 않은 공정」 자리 글(`cutoff_management._render_missing_cutoffs` 의
+    글 — 굵게 표지 없이 평문)."""
+    if not missing:
+        return None
+    return (
+        f"설비는 있는데 Cut-off 를 적지 않은 공정 {len(missing)}개는 월별 가용대수 산출에서 "
+        f"빠집니다 — {', '.join(missing[:10])}" + (" …" if len(missing) > 10 else "")
+    )
+
+
+def screen_texts() -> dict[str, str]:
+    """화면 글 가운데 지금 앱 상수인 긴 글(풍선 · 안내) — 글은 서버가 낸다(결정 4)."""
+    from capa_simulation.components.equipment_explorer import MAIN_ROW_HELP
+    from capa_simulation.components.manual_downtime_tab import NOTE_PLACEHOLDER
+
+    return {"main_row_help": MAIN_ROW_HELP, "note_placeholder": NOTE_PLACEHOLDER}
 
 
 def _blank(value: Any) -> bool:
@@ -1112,6 +1135,7 @@ def view_blocks(opened: Opened, query: Mapping[str, str]) -> dict[str, Any]:
         f"{SUMMARY}/alerts": {"items": [*common, *units]},
         f"{PREFERENCE}/alerts": {"items": common},
         f"{VIEW}/cutoff": cutoff_payload(opened),
+        f"{VIEW}/texts": screen_texts(),
         **explore,
         **manual_blocks(opened),
     }
