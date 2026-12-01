@@ -268,7 +268,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             levels={manifest.texts.levels}
             texts={alarmTexts}
           />
-          <AlertToasts levels={manifest.texts.levels} />
+          <AlertToasts levels={manifest.texts.levels} popups={manifest.popups} />
           <GuideDialog screen={guide} onClose={() => setGuide(null)} />
           </PageConditionSlotContext.Provider>
           <ConditionPopups open={condition} activeScreen={active} onClose={() => setCondition(null)} onGo={go} />

@@ -653,6 +653,15 @@
   "hint": "이 화면에 적용"
  },
  "max_tabs": 10,
+ "popups": {
+  "ms": {
+   "info": 8000,
+   "check": 15000,
+   "action": 15000,
+   "error": 15000
+  },
+  "limit": 3
+ },
  "texts": {
   "tabs": {
    "nav": "열린 화면",

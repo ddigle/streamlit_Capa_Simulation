@@ -184,6 +184,11 @@ def build() -> dict[str, Any]:
             "hint": navigation.CONDITIONS_SECTION.hint,
         },
         "max_tabs": MAX_TABS,
+        # 알림창(지금 alert_center — 단계마다 떠 있는 시간 · 한꺼번에 서는 칸 수).
+        "popups": {
+            "ms": {level: alerts.POPUP_SECONDS[level] * 1000 for level in alerts.LEVELS},
+            "limit": alerts.POPUP_LIMIT,
+        },
         "texts": {
             "tabs": {key: page_tabs.TEXT[key] for key in TAB_TEXT_KEYS},
             "alarm": {key: alert_center.TEXT[key] for key in ALARM_TEXT_KEYS},

@@ -98,6 +98,8 @@ export type Manifest = {
   support: { label: string; icon: string; pages: string[] }
   conditions_section: { title: string; hint: string }
   max_tabs: number
+  /** 알림창 규칙(지금 alerts.POPUP_SECONDS · POPUP_LIMIT) — 단계마다 떠 있는 시간(ms) · 한꺼번에 서는 칸 수. */
+  popups?: { ms: Record<string, number>; limit: number }
   screens: ScreenDecl[]
   texts: {
     tabs: Record<'nav' | 'close' | 'pin' | 'limit' | 'moved' | 'wip', string>
