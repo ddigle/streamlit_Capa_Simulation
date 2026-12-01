@@ -352,3 +352,52 @@ def test_a_saved_edit_copy_reads_the_same_in_the_current_app(app: Any) -> None:
         {"table": "RQ_VITAL", "source": f"revision:{saved.revision.revision_id}"},
     )
     assert body["data"]["shell"]["values"][0][0] == 0.37
+
+
+def test_applying_one_table_keeps_another_tables_draft_and_a_rule_refusal_keeps_its_own(
+    app: Any,
+) -> None:
+    """한 표의 적용은 다른 표의 적용하지 않은 편집을 버리지 않고, 업무 규칙 거부는 문장으로 막고
+    초안을 남긴다(일수 칸을 비우면 UPEH 경로가 쓰는 칸이라 막힌다)."""
+    _status, body = _call(app, "POST", "/reference-data/grids", {"table": "RQ_RUN_DAY"})
+    day = body["data"]
+    blank = {
+        "seq": 1,
+        "at": 1,
+        "gen": day["gen"],
+        "op": "clear",
+        "rows": [day["shell"]["keys"][0]],
+        "cols": [day["shell"]["valueCols"][0]],
+    }
+    _status, body = _call(
+        app,
+        "POST",
+        f"/grid-drafts/{day['draft_id']}/ops",
+        {"mount": "m-day", "known_rev": day["rev"], "ops": [blank]},
+    )
+    day_rev = body["data"]["rev"]
+    assert body["data"]["counts"]["cells"] == 1
+    _status, body = _call(app, "POST", "/reference-data/grids", {"table": "RQ_RUN_RATE"})
+    rate = body["data"]
+    op = _write(rate["gen"], 1, rate["shell"]["keys"][0], rate["shell"]["valueCols"][0], 0.55)
+    _status, body = _call(
+        app,
+        "POST",
+        f"/grid-drafts/{rate['draft_id']}/ops",
+        {"mount": "m-rate", "known_rev": rate["rev"], "ops": [op]},
+    )
+    status, body = _call(
+        app,
+        "POST",
+        f"/reference-data/grids/{rate['draft_id']}/apply",
+        {"expected_rev": body["data"]["rev"]},
+    )
+    assert status == 200 and body["data"]["applied_now"] is True
+    _status, body = _call(app, "GET", f"/grid-drafts/{day['draft_id']}")
+    assert body["data"]["counts"]["cells"] == 1, "다른 표 초안은 남는다"
+    status, body = _call(
+        app, "POST", f"/reference-data/grids/{day['draft_id']}/apply", {"expected_rev": day_rev}
+    )
+    assert status == 409 and body["error"] == "refused" and "일수" in body["message"]
+    _status, body = _call(app, "GET", f"/grid-drafts/{day['draft_id']}")
+    assert body["data"]["counts"]["cells"] == 1, "거부된 초안은 남는다"
