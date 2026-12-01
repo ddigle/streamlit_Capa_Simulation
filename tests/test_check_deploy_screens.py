@@ -1597,7 +1597,7 @@ def test_moving_between_pages_reads_the_path_from_the_page_not_the_stale_url(
     monkeypatch: pytest.MonkeyPatch, start: str, target: str, go: Any
 ) -> None:
     """옛 `page.url` 로 도착을 보면 링크마다 10초씩 기다려 다시 눌렀다(사내 리뷰 202610182227 —
-    링크마다 약 72초). 한 번 누르고, 기다림은 회차가 끝났는지 보는 몫뿐이다."""
+    링크마다 수십 초). 한 번 누르고, 기다림은 회차가 끝났는지 보는 몫뿐이다."""
     slept: list[float] = []
     monkeypatch.setattr(time, "sleep", slept.append)
     page = _StaleUrlPage(start, target)
