@@ -149,6 +149,8 @@ describe('편집 표 부품', () => {
     expect(ops).toHaveLength(1)
     expect(ops[0]).toMatchObject({ op: 'write', values: [['한글']] })
     expect(active(input)).toEqual([1, 2])
+    // 뒤따른 Enter 는 걸러진다 — 고른 칸 Enter(편집 열기)로 읽히지 않는다.
+    expect(input.className).not.toContain('is-editing')
   })
 
   it('한글 — 조합이 먼저 끝나고 조합 아닌 Enter 가 오는 차례도 한 번만 확정한다', async () => {
@@ -209,11 +211,31 @@ describe('편집 표 부품', () => {
   })
 
   it('Ctrl+Z · Ctrl+Y(한글 자판의 Ctrl+ㅋ 도)는 서버 이력에 되돌리기 · 다시 실행을 보낸다', async () => {
-    const { input, server } = setup()
+    class History extends FakeServer {
+      undo = 0
+      redo = 0
+      override async send(body: OpsBody): Promise<OpsReply> {
+        for (const op of body.ops) {
+          if (op.op === 'undo') [this.undo, this.redo] = [this.undo - 1, this.redo + 1]
+          else if (op.op === 'redo') [this.undo, this.redo] = [this.undo + 1, this.redo - 1]
+          else [this.undo, this.redo] = [this.undo + 1, 0]
+        }
+        return { ...(await super.send(body)), counts: { cells: 1, rows: 1, errors: 0, undo: this.undo, redo: this.redo } }
+      }
+    }
+    const { input, server } = setup({ server: new History() })
+    fireEvent.input(input, { target: { value: '7' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
     fireEvent.keyDown(input, { key: 'ㅋ', code: 'KeyZ', ctrlKey: true })
+    await settle()
     fireEvent.keyDown(input, { key: 'y', code: 'KeyY', ctrlKey: true })
     await settle()
-    expect(server.ops().map((op) => op.op)).toEqual(['undo', 'redo'])
+    fireEvent.keyDown(input, { key: 'z', code: 'KeyZ', ctrlKey: true })
+    await settle()
+    fireEvent.keyDown(input, { key: 'Z', code: 'KeyZ', ctrlKey: true, shiftKey: true })
+    await settle()
+    expect(server.ops().map((op) => op.op)).toEqual(['write', 'undo', 'redo', 'undo', 'redo'])
   })
 
   it('분류 칸은 고칠 수 없고 칸 오류는 칸에 남는다', async () => {
@@ -391,5 +413,112 @@ describe('편집 표 부품 — 글은 서버 글 표에서(결정 4)', () => {
     await settle()
     expect(note(view)).toBe('abc — 숫자가 아닙니다')
     expect(view.container.querySelector('.cg-status-counts')?.textContent).toBe('적용 전 (1) · 고칠 칸 1')
+  })
+})
+
+describe('편집 표 부품 — 지금 그리드와 같은 키 · 누름(결정 9)', () => {
+  const note = (view: ReturnType<typeof render>) => view.container.querySelector('.cg-status-note')?.textContent ?? ''
+  const editing = (input: HTMLTextAreaElement) => input.className.includes('is-editing')
+
+  it('고른 칸에서 Enter 는 지금 값으로 편집을 열고, 고치지 않은 채 Enter · 칸 떠남 · Ctrl+Enter(한 칸)는 보내지 않는다', async () => {
+    const { input, server } = setup()
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(editing(input)).toBe(true)
+    expect(input.value).toBe('10')
+    expect(active(input)).toEqual([1, 2])
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(editing(input)).toBe(false)
+    expect(active(input)).toEqual([2, 2])
+    fireEvent.keyDown(input, { key: 'F2' })
+    fireEvent.blur(input)
+    fireEvent.keyDown(input, { key: 'F2' })
+    fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true })
+    await settle()
+    expect(server.ops()).toEqual([])
+    fireEvent.keyDown(input, { key: 'F2' })
+    fireEvent.input(input, { target: { value: '21' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    expect(server.ops()).toMatchObject([{ op: 'write', rows: ['DEMO_P2\u001f양산'], values: [['21']] }])
+  })
+
+  it('입력 중 Shift+화살표는 확정하지 않고 편집기 안 글을 고른다', async () => {
+    const { input, server } = setup()
+    fireEvent.input(input, { target: { value: '12' } })
+    fireEvent.keyDown(input, { key: 'ArrowRight', shiftKey: true })
+    expect(editing(input)).toBe(true)
+    expect(active(input)).toEqual([0, 2])
+    fireEvent.keyDown(input, { key: 'ArrowRight' })
+    await settle()
+    expect(server.ops()).toMatchObject([{ op: 'write', values: [['12']] }])
+    expect(active(input)).toEqual([0, 3])
+  })
+
+  it('되돌릴 · 다시 실행할 것이 없으면 보내지 않고 서버 글로 알린다', async () => {
+    const { input, server, view } = setup()
+    fireEvent.keyDown(input, { key: 'z', code: 'KeyZ', ctrlKey: true })
+    expect(note(view)).toBe(TEXTS.undoEmpty)
+    fireEvent.keyDown(input, { key: 'y', code: 'KeyY', ctrlKey: true })
+    expect(note(view)).toBe(TEXTS.redoEmpty)
+    await settle()
+    expect(server.ops()).toEqual([])
+  })
+
+  it('분류 칸을 두 번 눌러도 편집을 열지 않는다', () => {
+    const { input, view } = setup()
+    const scroller = view.container.querySelector('.cg-scroll') as HTMLElement
+    fireEvent.doubleClick(scroller, { clientX: 5, clientY: 45 })
+    expect(editing(input)).toBe(false)
+    expect(note(view)).toBe('')
+  })
+})
+
+describe('편집 표 부품 — 머리 누름 정렬(지금 egSort 와 같다)', () => {
+  function sortedShell(): GridShell {
+    const base = shell(4, 2)
+    // 첫 값 칸: 30 · 10 · 빈칸 · 20 — 오름차순이면 1 · 3 · 0 · 2(빈칸은 끝).
+    base.values = [
+      [30, 0],
+      [10, 1],
+      [null, 2],
+      [20, 3],
+    ]
+    return base
+  }
+  const head = (view: ReturnType<typeof render>, c: number) => view.container.querySelectorAll('[role="columnheader"]')[c] as HTMLElement
+  const firstKeys = (view: ReturnType<typeof render>) =>
+    Array.from(view.container.querySelectorAll('[role="row"][aria-rowindex]'))
+      .filter((row) => row.getAttribute('aria-rowindex') !== '1')
+      .sort((a, b) => Number(a.getAttribute('aria-rowindex')) - Number(b.getAttribute('aria-rowindex')))
+      .map((row) => row.querySelector('[role="gridcell"]')?.textContent)
+
+  it('머리를 누르면 오름 → 내림 → 풂으로 줄을 정렬하고(빈칸은 끝) 지금 칸은 같은 원본 줄을 따라간다', async () => {
+    const store = new GridStore(sortedShell())
+    const server = new FakeServer()
+    const sender = new OpSender(store, server, { rev: 0, gen: 'g1', counts: { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0 } })
+    const view = render(<EditGrid store={store} sender={sender} label="데모 표" height={300} />)
+    const input = view.container.querySelector('textarea') as HTMLTextAreaElement
+    act(() => input.focus())
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.pointerDown(head(view, 2), { button: 0, pointerId: 1 })
+    expect(firstKeys(view)).toEqual(['DEMO_P1', 'DEMO_P3', 'DEMO_P0', 'DEMO_P2'])
+    expect(head(view, 2).getAttribute('aria-sort')).toBe('ascending')
+    expect(view.container.querySelector('.cg-status-note')?.textContent).toBe(TEXTS.sortedAsc)
+    expect(active(input)).toEqual([0, 2])
+    // 정렬된 보기에서 고친 칸은 그 원본 줄 열쇠로 간다.
+    fireEvent.input(input, { target: { value: '11' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    expect(server.ops()).toMatchObject([{ op: 'write', rows: ['DEMO_P1\u001f양산'], cols: ['202701'], values: [['11']] }])
+    expect(store.value(1, 0)).toBe(11)
+    expect(firstKeys(view)).toEqual(['DEMO_P1', 'DEMO_P3', 'DEMO_P0', 'DEMO_P2'])
+    fireEvent.pointerDown(head(view, 2), { button: 0, pointerId: 1 })
+    expect(firstKeys(view)).toEqual(['DEMO_P0', 'DEMO_P3', 'DEMO_P1', 'DEMO_P2'])
+    expect(head(view, 2).getAttribute('aria-sort')).toBe('descending')
+    fireEvent.pointerDown(head(view, 2), { button: 0, pointerId: 1 })
+    expect(firstKeys(view)).toEqual(['DEMO_P0', 'DEMO_P1', 'DEMO_P2', 'DEMO_P3'])
+    expect(head(view, 2).getAttribute('aria-sort')).toBeNull()
+    expect(view.container.querySelector('.cg-status-note')?.textContent).toBe(TEXTS.sortCleared)
   })
 })

@@ -92,6 +92,11 @@ export class OpSender {
     return true
   }
 
+  /** 아직 서버 답을 못 받은 칸 고침(되돌리기 · 다시 실행 밖)이 있는가 — 되돌릴 것이 있는지 가를 때 쓴다(지금 egHistory 와 같다). */
+  hasPendingEdits(): boolean {
+    return this.box.ops.some((op) => op.op !== 'undo' && op.op !== 'redo')
+  }
+
   undo(): boolean {
     return this.queue({ op: 'undo' })
   }

@@ -60,6 +60,17 @@
   cursor: pointer;
 }
 
+/* 정렬 표지 — 지금 그리드 .eg-sort 와 같은 꼴. */
+.cg-head-label,
+.cg-sort {
+  pointer-events: none;
+}
+
+.cg-sort {
+  margin-left: 4px;
+  font-size: 10px;
+}
+
 .cg-num {
   text-align: right;
   font-family: var(--capa-font-family-numeric);

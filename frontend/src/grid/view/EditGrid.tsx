@@ -18,18 +18,20 @@ import {
   useSyncExternalStore,
   type ClipboardEvent as ReactClipboardEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { parseClipboard, toTsv } from '../core/clip.ts'
 import { fillByKey } from '../core/fill.ts'
-import { parseInput } from '../core/format.ts'
+import { formatValue, parseInput } from '../core/format.ts'
 import { colAtX, columnLefts, defaultWidths, frozenCount } from '../core/layout.ts'
 import { composingKey, remembersEnter } from '../core/list/ime.ts'
 import { moveCell, shortcutLetter, tabMove, type Cell } from '../core/nav.ts'
 import { planPaste } from '../core/paste.ts'
 import { rectNorm, rectSpan, rectSize, type Rect } from '../core/rect.ts'
 import { summaryAdd, summaryStart, summaryText, type SummaryTexts } from '../core/summary.ts'
+import { nextSort, viewOrder, viewRank, type SortState } from '../core/view.ts'
 import type { OpSender, SenderStatus } from '../history/sender.ts'
 import type { GridStore, GridTexts, LocalCell } from '../model/store.ts'
 import './grid.css'
@@ -64,6 +66,8 @@ const SUMMARY_LIMIT = 200_000
 const TRAILING_ENTER_MS = 80
 // 쉬는 동안 입력 칸에 넣어 두는 고른 글자 — 글쇠 · 조합이 이것을 덮어쓴다(복사 사건이 서게 비우지 않는다).
 const IDLE_TEXT = ' '
+// 값이 글인 형식(파이썬 `TEXT_KINDS`) — 정렬 때 수가 아니라 한국어 자연 차례로 견준다.
+const TEXT_KINDS: readonly string[] = ['text', 'suggest']
 
 type EditMode = 'enter' | 'edit'
 
@@ -78,6 +82,19 @@ interface Selection {
   focus: Cell
 }
 
+// 보기(정렬) — 고른 칸 · 범위는 보기 줄이고, 저장소 · op 열쇠 · 미리보기는 원본 줄(order[보기 줄])이다. 정렬은 머리를 누른
+// 때의 값으로 한 번 짓고 고침마다 다시 짓지 않는다(지금 egRebuildView 와 같다 — 고친 줄이 튀지 않게).
+interface ViewState {
+  sort: SortState | null
+  order: Int32Array | null
+}
+
+function identityOrder(rows: number): Int32Array {
+  const order = new Int32Array(rows)
+  for (let r = 0; r < rows; r += 1) order[r] = r
+  return order
+}
+
 const NO_STATUS = (): SenderStatus | null => null
 
 function countText(n: number): string {
@@ -87,7 +104,10 @@ const NO_SUBSCRIBE = () => () => {}
 
 interface RowProps {
   store: GridStore
+  /** 보기 줄(자리 · 접근성 번호). */
   r: number
+  /** 원본 줄(저장소 칸). */
+  src: number
   rowH: number
   headH: number
   widths: readonly number[]
@@ -101,15 +121,15 @@ interface RowProps {
 }
 
 const GridRow = memo(function GridRow(props: RowProps) {
-  const { store, r, rowH, headH, widths, lefts, frozen, total, selC0, selC1, activeC, gridId } = props
-  const subscribe = useCallback((listener: () => void) => store.subscribeRow(r, listener), [store, r])
-  useSyncExternalStore(subscribe, () => store.rowVersion(r))
+  const { store, r, src, rowH, headH, widths, lefts, frozen, total, selC0, selC1, activeC, gridId } = props
+  const subscribe = useCallback((listener: () => void) => store.subscribeRow(src, listener), [store, src])
+  useSyncExternalStore(subscribe, () => store.rowVersion(src))
   const cells = []
   for (let c = 0; c < store.colCount; c += 1) {
     const isKey = c < store.keyCount
     const vc = c - store.keyCount
-    const bad = isKey ? null : store.badOf(r, vc)
-    const dirty = !isKey && store.isDirty(r, vc)
+    const bad = isKey ? null : store.badOf(src, vc)
+    const dirty = !isKey && store.isDirty(src, vc)
     const selected = c >= selC0 && c <= selC1
     let className = isKey ? 'cg-cell cg-key' : 'cg-cell cg-num'
     if (c < frozen) className += ' cg-frozen'
@@ -131,7 +151,7 @@ const GridRow = memo(function GridRow(props: RowProps) {
         className={className}
         style={style}
       >
-        {store.displayText(r, c)}
+        {store.displayText(src, c)}
       </div>,
     )
   }
@@ -158,7 +178,10 @@ export function EditGrid(props: EditGridProps) {
   const [sel, setSel] = useState<Selection>({ anchor: { r: 0, c: store.keyCount }, focus: { r: 0, c: store.keyCount } })
   const [editing, setEditing] = useState<Editing | null>(null)
   const [note, setNote] = useState('')
+  const [viewState, setViewState] = useState<ViewState>({ sort: null, order: null })
   const editingRef = useRef<Editing | null>(null)
+  // 칸 편집을 열 때의 글 — 확정 때 같으면 보내지 않는다(지금 commitEdit 의 edit.original).
+  const originalRef = useRef('')
   const selRef = useRef(sel)
   const composing = useRef(false)
   const enterAfterComposition = useRef(false)
@@ -182,6 +205,11 @@ export function EditGrid(props: EditGridProps) {
   const frozenWidth = frozen > 0 ? (lefts[frozen - 1] ?? 0) + (widths[frozen - 1] ?? 0) : 0
   const rows = store.rows
   const cols = store.colCount
+  const identity = useMemo(() => identityOrder(rows), [rows])
+  const order = viewState.order && viewState.order.length === rows ? viewState.order : identity
+  const sort = viewState.order && viewState.order.length === rows ? viewState.sort : null
+  // 보기 줄 → 원본 줄.
+  const src = useCallback((r: number) => order[r] ?? r, [order])
   const rect = rectNorm(sel.anchor, sel.focus)
   const { r0: selR0, r1: selR1, c0: selC0, c1: selC1 } = rect
 
@@ -290,11 +318,11 @@ export function EditGrid(props: EditGridProps) {
       const c0 = Math.max(area.c0, store.keyCount)
       const rowsList: string[] = []
       const colsList: string[] = []
-      for (let r = area.r0; r <= area.r1; r += 1) rowsList.push(store.rowKey(r))
+      for (let r = area.r0; r <= area.r1; r += 1) rowsList.push(store.rowKey(src(r)))
       for (let c = c0; c <= area.c1; c += 1) colsList.push(store.colName(c - store.keyCount))
       return { c0, rows: rowsList, cols: colsList }
     },
-    [store],
+    [store, src],
   )
 
   const preview = useCallback(
@@ -316,8 +344,9 @@ export function EditGrid(props: EditGridProps) {
         return false
       }
       const node = input.current
+      originalRef.current = store.rawText(src(at.r), at.c)
       if (node && seed !== 'keep') {
-        node.value = seed === 'value' ? store.rawText(at.r, at.c) : ''
+        node.value = seed === 'value' ? originalRef.current : ''
         node.setSelectionRange(node.value.length, node.value.length)
       }
       setNote('')
@@ -325,7 +354,7 @@ export function EditGrid(props: EditGridProps) {
       ensureVisible(at)
       return true
     },
-    [readOnly, store, idle, setEdit, ensureVisible, say],
+    [readOnly, store, idle, setEdit, ensureVisible, say, src],
   )
 
   const finishEdit = useCallback(
@@ -340,21 +369,24 @@ export function EditGrid(props: EditGridProps) {
       const vc = current.c - store.keyCount
       if (all) {
         const area = rectNorm(selRef.current.anchor, selRef.current.focus)
+        if (area.r0 === area.r1 && area.c0 === area.c1 && text === originalRef.current) return
         const picked = valueCells(area)
         if (!picked.cols.length) {
           setNote(say('locked'))
           return
         }
         const cells: LocalCell[] = []
-        for (let r = area.r0; r <= area.r1; r += 1) for (let c = picked.c0; c <= area.c1; c += 1) cells.push(preview(r, c - store.keyCount, text))
+        for (let r = area.r0; r <= area.r1; r += 1) for (let c = picked.c0; c <= area.c1; c += 1) cells.push(preview(src(r), c - store.keyCount, text))
         if (!sender.queue({ op: 'write', rows: picked.rows, cols: picked.cols, values: [[text]] }, cells)) return
         const skipped = picked.rows.length * (area.c1 - area.c0 + 1 - picked.cols.length)
         setNote([say('filledAll', picked.rows.length * picked.cols.length), skipped ? say('pasteSkipped', skipped) : ''].filter(Boolean).join(' · '))
         return
       }
-      sender.queue({ op: 'write', rows: [store.rowKey(current.r)], cols: [store.colName(vc)], values: [[text]] }, [preview(current.r, vc, text)])
+      if (text === originalRef.current) return
+      const row = src(current.r)
+      sender.queue({ op: 'write', rows: [store.rowKey(row)], cols: [store.colName(vc)], values: [[text]] }, [preview(row, vc, text)])
     },
-    [sender, store, idle, setEdit, valueCells, preview, say],
+    [sender, store, idle, setEdit, valueCells, preview, say, src],
   )
 
   const step = useCallback(
@@ -376,11 +408,11 @@ export function EditGrid(props: EditGridProps) {
     const matrix: string[][] = []
     for (let r = area.r0; r <= area.r1; r += 1) {
       const line: string[] = []
-      for (let c = area.c0; c <= area.c1; c += 1) line.push(store.rawText(r, c))
+      for (let c = area.c0; c <= area.c1; c += 1) line.push(store.rawText(src(r), c))
       matrix.push(line)
     }
     return toTsv(matrix)
-  }, [store])
+  }, [store, src])
 
   const pasteText = useCallback(
     (text: string) => {
@@ -396,7 +428,7 @@ export function EditGrid(props: EditGridProps) {
         return
       }
       const rowsList: string[] = []
-      for (let r = plan.r0; r <= plan.r1; r += 1) rowsList.push(store.rowKey(r))
+      for (let r = plan.r0; r <= plan.r1; r += 1) rowsList.push(store.rowKey(src(r)))
       const colsList: string[] = []
       for (let c = plan.c0; c <= plan.c1; c += 1) colsList.push(store.colName(c - store.keyCount))
       const cells: LocalCell[] = []
@@ -406,7 +438,7 @@ export function EditGrid(props: EditGridProps) {
         for (let j = 0; j <= plan.c1 - plan.c0; j += 1) {
           const value = plan.values[i % h]?.[j % Math.max(w, 1)]
           if (value === null || value === undefined) continue
-          cells.push(preview(plan.r0 + i, plan.c0 + j - store.keyCount, value))
+          cells.push(preview(src(plan.r0 + i), plan.c0 + j - store.keyCount, value))
         }
       }
       if (!sender.queue({ op: 'write', rows: rowsList, cols: colsList, values: plan.values }, cells)) return
@@ -417,7 +449,7 @@ export function EditGrid(props: EditGridProps) {
       if (plan.clipped) parts.push(say('clipped', plan.clipped))
       setNote(parts.filter(Boolean).join(' · '))
     },
-    [readOnly, sender, rows, cols, store, preview, setSelection, say],
+    [readOnly, sender, rows, cols, store, preview, setSelection, say, src],
   )
 
   const clearSelection = useCallback(() => {
@@ -429,9 +461,9 @@ export function EditGrid(props: EditGridProps) {
       return
     }
     const cells: LocalCell[] = []
-    for (let r = area.r0; r <= area.r1; r += 1) for (let c = picked.c0; c <= area.c1; c += 1) cells.push(preview(r, c - store.keyCount, ''))
+    for (let r = area.r0; r <= area.r1; r += 1) for (let c = picked.c0; c <= area.c1; c += 1) cells.push(preview(src(r), c - store.keyCount, ''))
     if (sender.queue({ op: 'clear', rows: picked.rows, cols: picked.cols }, cells)) setNote(say('cleared', picked.rows.length * picked.cols.length))
-  }, [readOnly, sender, valueCells, preview, store, say])
+  }, [readOnly, sender, valueCells, preview, store, say, src])
 
   const fill = useCallback(
     (axis: 'down' | 'right') => {
@@ -442,7 +474,7 @@ export function EditGrid(props: EditGridProps) {
         setNote(say(plan.error === 'noSource' ? 'fillNoSource' : 'locked'))
         return
       }
-      const key = (r: number) => store.rowKey(r)
+      const key = (r: number) => store.rowKey(src(r))
       const col = (c: number) => store.colName(c - store.keyCount)
       const sent = sender.queue({
         op: 'fill',
@@ -453,7 +485,48 @@ export function EditGrid(props: EditGridProps) {
       })
       if (sent) setNote([say('filled', plan.cells), plan.skipped ? say('pasteSkipped', plan.skipped) : ''].filter(Boolean).join(' · '))
     },
-    [readOnly, sender, store, say],
+    [readOnly, sender, store, say, src],
+  )
+
+  // 되돌리기 · 다시 실행 — 서버 이력이 정본. 할 것이 없으면(서버 수가 0 이고 보내지 않은 고침도 없으면) 보내지 않고 알린다
+  // (지금 egHistory 와 같다).
+  const history = useCallback(
+    (name: 'undo' | 'redo') => {
+      if (readOnly || !sender) return
+      const counts = sender.snapshot().counts
+      if (!counts[name] && !(name === 'undo' && sender.hasPendingEdits())) {
+        setNote(say(name === 'undo' ? 'undoEmpty' : 'redoEmpty'))
+        return
+      }
+      if (name === 'undo' ? sender.undo() : sender.redo()) setNote(say(name === 'undo' ? 'undone' : 'redone'))
+    },
+    [readOnly, sender, say],
+  )
+
+  // 머리 누름 = 정렬(오름 → 내림 → 풂, 보기만). 지금 칸은 같은 원본 줄을 따라간다(지금 egSort 와 같다).
+  const sortBy = useCallback(
+    (c: number) => {
+      const next = nextSort(sort, c)
+      const anchorRow = src(selRef.current.anchor.r)
+      let nextOrder: Int32Array | null = null
+      if (next) {
+        const vc = next.col - store.keyCount
+        const numeric = vc >= 0 && !TEXT_KINDS.includes(store.fmtOf(vc).kind)
+        const keyOf = (row: number): unknown => {
+          if (vc < 0) return store.keyText(row, next.col)
+          if (numeric) return store.badOf(row, vc) ? Number.NaN : (store.value(row, vc) ?? Number.NaN)
+          return formatValue(store.value(row, vc), store.fmtOf(vc))
+        }
+        nextOrder = viewOrder(store.rows, [], null, next, keyOf, numeric)
+      }
+      const rank = viewRank(nextOrder ?? identity, store.rows)
+      const at = { r: Math.max(rank[anchorRow] ?? 0, 0), c: selRef.current.anchor.c }
+      setViewState({ sort: next, order: nextOrder })
+      setSelection({ anchor: at, focus: at })
+      ensureVisible(at)
+      setNote(say(next ? (next.dir === 'asc' ? 'sortedAsc' : 'sortedDesc') : 'sortCleared'))
+    },
+    [sort, src, store, identity, setSelection, ensureVisible, say],
   )
 
   const onKeyDown = useCallback(
@@ -478,7 +551,7 @@ export function EditGrid(props: EditGridProps) {
         } else if (key === 'Escape') {
           event.preventDefault()
           finishEdit(false, false)
-        } else if (current.mode === 'enter' && key.startsWith('Arrow')) {
+        } else if (current.mode === 'enter' && key.startsWith('Arrow') && !event.shiftKey) {
           event.preventDefault()
           finishEdit(true, false)
           const next = moveCell(selRef.current.anchor, key, {}, rows, cols, 1, 1)
@@ -491,12 +564,9 @@ export function EditGrid(props: EditGridProps) {
         return
       }
       const letter = ctrl ? shortcutLetter(key, event.code) : ''
-      if (letter === 'z' || letter === 'y') {
+      if ((letter === 'z' || letter === 'y') && !event.altKey) {
         event.preventDefault()
-        if (!readOnly && sender) {
-          if (letter === 'z') sender.undo()
-          else sender.redo()
-        }
+        history(letter === 'y' || event.shiftKey ? 'redo' : 'undo')
         return
       }
       if (letter === 'a') {
@@ -531,12 +601,7 @@ export function EditGrid(props: EditGridProps) {
         }
         return
       }
-      if (key === 'Enter') {
-        event.preventDefault()
-        step(key, event.shiftKey)
-        return
-      }
-      if (key === 'F2') {
+      if (key === 'Enter' || key === 'F2') {
         event.preventDefault()
         startEdit('edit', 'value')
         return
@@ -558,13 +623,13 @@ export function EditGrid(props: EditGridProps) {
       }
       const page = Math.max(Math.floor((view.height - headH) / rowH), 1)
       const from = event.shiftKey ? selRef.current.focus : selRef.current.anchor
-      const next = moveCell(from, key, { ctrl, alt: event.altKey }, rows, cols, page, 4, (r, c) => store.isBlank(r, c))
+      const next = moveCell(from, key, { ctrl, alt: event.altKey }, rows, cols, page, 4, (r, c) => store.isBlank(src(r), c))
       if (next) {
         event.preventDefault()
         moveTo(next, event.shiftKey)
       }
     },
-    [finishEdit, step, rows, cols, moveTo, readOnly, sender, setSelection, fill, startEdit, clearSelection, view.height, headH, rowH, store, say],
+    [finishEdit, step, rows, cols, moveTo, setSelection, fill, startEdit, clearSelection, view.height, headH, rowH, store, say, history, src],
   )
 
   const onInput = useCallback(() => {
@@ -674,12 +739,16 @@ export function EditGrid(props: EditGridProps) {
       if (target === input.current && editingRef.current) return
       event.preventDefault()
       if (editingRef.current) finishEdit(true, false)
-      const cell = cellAt(event.clientX, event.clientY)
       focusInput()
+      const head = target.closest('[role="columnheader"]')
+      if (head) {
+        sortBy(Number(head.getAttribute('aria-colindex')) - 1)
+        return
+      }
+      const cell = cellAt(event.clientX, event.clientY)
       if (!cell) return
       if (cell.r < 0) {
-        const span = rectSpan('col', { r: 0, c: cell.c }, { r: 0, c: cell.c }, rows, cols)
-        if (span) setSelection({ anchor: span.origin, focus: span.focus })
+        sortBy(cell.c)
         return
       }
       moveTo(cell, event.shiftKey)
@@ -690,7 +759,7 @@ export function EditGrid(props: EditGridProps) {
         // 흉내 환경 · 이미 놓은 손가락 — 끌기만 안 된다.
       }
     },
-    [rows, cols, cellAt, focusInput, finishEdit, setSelection, moveTo],
+    [rows, cellAt, focusInput, finishEdit, sortBy, moveTo],
   )
 
   const onPointerMove = useCallback(
@@ -708,9 +777,16 @@ export function EditGrid(props: EditGridProps) {
     if (drag.current?.id === event.pointerId) drag.current = null
   }, [])
 
-  const onDoubleClick = useCallback(() => {
-    startEdit('edit', 'value')
-  }, [startEdit])
+  // 두 번 누름 = 그 칸 편집(지금 값). 분류 칸 · 머리는 아무것도 하지 않는다(지금 egOnDoubleClick 과 같다).
+  const onDoubleClick = useCallback(
+    (event: ReactMouseEvent<HTMLDivElement>) => {
+      const cell = cellAt(event.clientX, event.clientY)
+      if (!cell || cell.r < 0 || cell.c < store.keyCount) return
+      moveTo(cell, false)
+      startEdit('edit', 'value')
+    },
+    [cellAt, store, moveTo, startEdit],
+  )
 
   const frame = useRef(0)
   const onScroll = useCallback(() => {
@@ -734,6 +810,7 @@ export function EditGrid(props: EditGridProps) {
         key={r}
         store={store}
         r={r}
+        src={src(r)}
         rowH={rowH}
         headH={headH}
         widths={widths}
@@ -748,6 +825,7 @@ export function EditGrid(props: EditGridProps) {
     )
   }
 
+  const sortHint = say('sortHint')
   const heads = useMemo(() => {
     const out = []
     for (let c = 0; c < cols; c += 1) {
@@ -755,15 +833,25 @@ export function EditGrid(props: EditGridProps) {
       let className = c < store.keyCount ? 'cg-head-cell cg-key' : 'cg-head-cell cg-num'
       if (c < frozen) className += ' cg-frozen'
       if (c >= selC0 && c <= selC1) className += ' is-sel'
+      const sorted = sort && sort.col === c ? sort.dir : null
       out.push(
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
-        <div key={c} role="columnheader" aria-colindex={c + 1} className={className} style={c < frozen ? { width: widths[c], left: lefts[c] } : { width: widths[c] }}>
-          {name}
+        <div
+          key={c}
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+          role="columnheader"
+          aria-colindex={c + 1}
+          aria-sort={sorted ? (sorted === 'asc' ? 'ascending' : 'descending') : undefined}
+          title={sortHint || undefined}
+          className={className}
+          style={c < frozen ? { width: widths[c], left: lefts[c] } : { width: widths[c] }}
+        >
+          <span className="cg-head-label">{name}</span>
+          {sorted ? <span className="cg-sort">{sorted === 'asc' ? '▲' : '▼'}</span> : null}
         </div>,
       )
     }
     return out
-  }, [cols, store, frozen, selC0, selC1, widths, lefts])
+  }, [cols, store, frozen, selC0, selC1, widths, lefts, sort, sortHint])
 
   const editLeft = anchor.c < frozen ? scroll.left + (lefts[anchor.c] ?? 0) : (lefts[anchor.c] ?? 0)
   const editorStyle = {
@@ -773,7 +861,7 @@ export function EditGrid(props: EditGridProps) {
     height: rowH,
   }
   const activeName = anchor.c < store.keyCount ? (store.shell.keyCols[anchor.c]?.name ?? '') : store.colName(anchor.c - store.keyCount)
-  const activeRowName = store.keyCount ? store.keyText(anchor.r, 0) : String(anchor.r + 1)
+  const activeRowName = store.keyCount ? store.keyText(src(anchor.r), 0) : String(anchor.r + 1)
 
   const summary = useMemo(() => {
     void storeVersion
@@ -786,18 +874,18 @@ export function EditGrid(props: EditGridProps) {
     const acc = summaryStart()
     for (let r = area.r0; r <= area.r1; r += 1) {
       for (let c = c0; c <= area.c1; c += 1) {
-        const bad = store.badOf(r, c - store.keyCount)
-        summaryAdd(acc, bad ? bad.text : store.value(r, c - store.keyCount))
+        const bad = store.badOf(src(r), c - store.keyCount)
+        summaryAdd(acc, bad ? bad.text : store.value(src(r), c - store.keyCount))
       }
     }
     return summaryText(acc, size.cells, valueCount, store.fmtOf(0), texts as SummaryTexts)
     // 칸 값이 바뀌면(storeVersion) 다시 센다 — 저장소는 같은 객체라 판 수로 알린다.
     // oxlint-disable-next-line react/memo-dependencies
-  }, [selR0, selR1, selC0, selC1, store, texts, storeVersion, say])
+  }, [selR0, selR1, selC0, selC1, store, texts, storeVersion, say, src])
 
   const counts = status?.counts ?? store.counts()
   const sendWord = status && status.state !== 'idle' ? say(status.state) : ''
-  const activeBad = anchor.c >= store.keyCount ? store.badOf(anchor.r, anchor.c - store.keyCount) : null
+  const activeBad = anchor.c >= store.keyCount ? store.badOf(src(anchor.r), anchor.c - store.keyCount) : null
   const countsText = [
     counts.cells ? `${say('changesButton')} (${countText(counts.cells)})` : '',
     counts.errors ? say('errorCount', counts.errors) : '',
