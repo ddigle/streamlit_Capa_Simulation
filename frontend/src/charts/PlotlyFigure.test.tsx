@@ -1,0 +1,173 @@
+import { act, cleanup, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PlotlyFigure, type ChartPress } from './PlotlyFigure.tsx'
+import type { FigurePayload, PlotlyEngine } from './types.ts'
+
+type Observed = { callback: ResizeObserverCallback; target: Element | null }
+const observers: Observed[] = []
+
+class FakeResizeObserver {
+  private readonly item: Observed
+  constructor(callback: ResizeObserverCallback) {
+    this.item = { callback, target: null }
+    observers.push(this.item)
+  }
+  observe(target: Element) {
+    this.item.target = target
+  }
+  unobserve() {}
+  disconnect() {
+    this.item.target = null
+  }
+}
+
+/** 상자 폭이 바뀐 것처럼 관찰자를 부른다(0 = 숨은 탭). */
+async function resize(width: number) {
+  await act(async () => {
+    for (const item of observers) {
+      if (!item.target) continue
+      const entry = { contentRect: { width, height: 300 }, target: item.target } as unknown as ResizeObserverEntry
+      item.callback([entry], {} as ResizeObserver)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+}
+
+type Layout = Record<string, unknown>
+
+function fakeEngine() {
+  const handlers: Record<string, (event: unknown) => void> = {}
+  const engine = {
+    version: '3.7.0',
+    react: vi.fn<(root: HTMLElement & { on?: unknown }, data: unknown, layout: Layout) => Promise<void>>(
+      async (root) => {
+        root.on = (name: string, handler: (event: unknown) => void) => {
+          handlers[name] = handler
+        }
+      },
+    ),
+    relayout: vi.fn<(root: HTMLElement, update: Layout) => Promise<void>>(async () => undefined),
+    purge: vi.fn<(root: HTMLElement) => void>(),
+    Plots: { resize: vi.fn<(root: HTMLElement) => Promise<void>>(async () => undefined) },
+  }
+  return { engine: engine as unknown as PlotlyEngine & typeof engine, handlers }
+}
+
+function figure(theme: 'light' | 'dark', extra: Partial<FigurePayload> = {}): FigurePayload {
+  return {
+    data: [{ type: 'heatmap', z: [[1]] }],
+    layout: { height: 320, paper_bgcolor: theme === 'dark' ? '#131316' : '#F7F8FA' },
+    config: { displayModeBar: false },
+    chart: { schema: 'capa-figure/1', theme, traces: ['heatmap'], click: null },
+    ...extra,
+  }
+}
+
+beforeEach(() => {
+  observers.length = 0
+  vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('그림 감싸개', () => {
+  it('숨은 상자(폭 0)에서는 엔진도 받지 않고, 보이면 상자 폭으로 그린다', async () => {
+    const { engine } = fakeEngine()
+    const load = vi.fn<() => Promise<PlotlyEngine>>(async () => engine)
+    const view = render(<PlotlyFigure figure={figure('light')} label="확보율 히트맵" loadEngine={load} />)
+    await resize(0)
+    expect(load).not.toHaveBeenCalled()
+    expect(view.container.querySelector('.capa-chart')?.getAttribute('data-state')).toBe('waiting')
+    await resize(900)
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(engine.react).toHaveBeenCalledTimes(1)
+    const layout = engine.react.mock.calls[0]![2]
+    expect(layout.width).toBe(900)
+    expect(layout.height).toBe(320)
+    expect(screen.getByRole('figure', { name: '확보율 히트맵' })).toBeTruthy()
+    expect(view.container.querySelector('.capa-chart')?.getAttribute('data-state')).toBe('drawn')
+  })
+
+  it('폭이 바뀌면 다시 짓지 않고 폭만 고치고, 숨었다 같은 폭으로 보이면 한 번 다시 맞춘다', async () => {
+    const { engine } = fakeEngine()
+    render(<PlotlyFigure figure={figure('light')} label="그림" loadEngine={async () => engine} />)
+    await resize(900)
+    await resize(700)
+    expect(engine.react).toHaveBeenCalledTimes(1)
+    expect(engine.relayout).toHaveBeenCalledWith(expect.anything(), { width: 700 })
+    await resize(0)
+    await resize(700)
+    expect(engine.Plots.resize).toHaveBeenCalledTimes(1)
+    expect(engine.react).toHaveBeenCalledTimes(1)
+  })
+
+  it('테마가 바뀐 그림이 오면 다시 그리고, 숨은 동안 온 그림은 보일 때 그린다', async () => {
+    const { engine } = fakeEngine()
+    const view = render(<PlotlyFigure figure={figure('light')} label="그림" loadEngine={async () => engine} />)
+    await resize(800)
+    view.rerender(<PlotlyFigure figure={figure('dark')} label="그림" loadEngine={async () => engine} />)
+    await resize(800)
+    expect(engine.react).toHaveBeenCalledTimes(2)
+    expect(engine.react.mock.calls[1]![2].paper_bgcolor).toBe('#131316')
+    await resize(0)
+    view.rerender(<PlotlyFigure figure={figure('light')} label="그림" loadEngine={async () => engine} />)
+    await resize(0)
+    expect(engine.react).toHaveBeenCalledTimes(2)
+    await resize(800)
+    expect(engine.react).toHaveBeenCalledTimes(3)
+  })
+
+  it('등록 밖 trace 는 오류 칸으로 알리고 엔진을 받지 않는다', async () => {
+    const { engine } = fakeEngine()
+    const load = vi.fn<() => Promise<PlotlyEngine>>(async () => engine)
+    render(<PlotlyFigure figure={figure('light', { data: [{ type: 'sunburst' }] })} label="그림" loadEngine={load} />)
+    await resize(800)
+    expect(screen.getByRole('alert').textContent).toContain('sunburst')
+    expect(load).not.toHaveBeenCalled()
+  })
+
+  it('엔진을 못 받으면 오류 칸', async () => {
+    render(
+      <PlotlyFigure
+        figure={figure('light')}
+        label="그림"
+        loadEngine={async () => {
+          throw new Error('offline')
+        }}
+      />,
+    )
+    await resize(800)
+    expect(screen.getByRole('alert').textContent).toContain('그림 엔진')
+  })
+
+  it('누름을 넘기고 HOME 칸이면 이동 정보를 같이 읽는다', async () => {
+    const { engine, handlers } = fakeEngine()
+    const presses: ChartPress[] = []
+    const click = { kind: 'home_cell', fields: [], from: 'customdata-tail' as const }
+    render(
+      <PlotlyFigure
+        figure={figure('light', { chart: { schema: 's', theme: 'light', traces: ['bar'], click }, data: [{ type: 'bar' }] })}
+        label="그림"
+        loadEngine={async () => engine}
+        onPress={(press) => presses.push(press)}
+      />,
+    )
+    await resize(800)
+    handlers.plotly_click?.({
+      points: [{ curveNumber: 2, pointNumber: 5, x: '27.03', y: 1, customdata: ['hover', 'Mold', 202703, 1, 1, 1, 1, 0] }],
+    })
+    expect(presses).toHaveLength(1)
+    expect(presses[0]!.points[0]).toMatchObject({ curveNumber: 2, pointNumber: 5, x: '27.03' })
+    expect(presses[0]!.link).toMatchObject({ process: 'Mold', month: 202703 })
+  })
+
+  it('떠나면 엔진 그림을 걷는다', async () => {
+    const { engine } = fakeEngine()
+    const view = render(<PlotlyFigure figure={figure('light')} label="그림" loadEngine={async () => engine} />)
+    await resize(800)
+    view.unmount()
+    expect(engine.purge).toHaveBeenCalledTimes(1)
+  })
+})

@@ -1,0 +1,20 @@
+/* 그림 감싸개 — 자리(높이)를 그림이 오기 전에 잡아 두어 엔진이 늦게 와도 화면이 흔들리지 않게 한다. 색은 토큰 변수만 쓴다. */
+.capa-chart {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+}
+
+.capa-chart-plot {
+  width: 100%;
+}
+
+.capa-chart-problem {
+  border: 1px solid var(--capa-border);
+  border-left: 3px solid var(--capa-alert-error);
+  border-radius: 8px;
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  padding: var(--capa-block-gap) calc(var(--capa-block-gap) * 1.5);
+}
