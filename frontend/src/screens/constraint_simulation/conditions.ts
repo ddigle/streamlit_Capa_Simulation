@@ -22,6 +22,18 @@ export type Conditions = {
   readonly proportional?: boolean
   /** 그래프 · 계산표 칸을 눌러 고른 달(누르기 전에는 비움 — 서버가 영향 시작 달을 고른다). */
   readonly month?: number
+  /** 모드 「제약 영향 | 개조 일정」(비우면 제약 영향). 공정 · 기준 확보율은 두 모드가 나눈다. */
+  readonly mode?: 'constraint' | 'schedule'
+  readonly sUnits?: number
+  readonly sDays?: number
+  /** 동시 개조 상한 — 'none' 은 「없음」. */
+  readonly sConcurrent?: number | 'none'
+  /** 시작 · 기한 달(0 = 내일 · 없음). */
+  readonly sStart?: number
+  readonly sDeadline?: number
+  readonly sAligned?: boolean
+  readonly sMargin?: number
+  readonly sObjective?: 'earliest' | 'even'
 }
 
 export const EMPTY_CONDITIONS: Conditions = { held: {} }
@@ -54,6 +66,15 @@ export function conditionSearch(source: Source, conditions: Conditions, theme: s
   set('new_since', conditions.newSince)
   set('proportional', conditions.proportional)
   set('month', conditions.month)
+  set('mode', conditions.mode)
+  set('s_units', conditions.sUnits)
+  set('s_days', conditions.sDays)
+  set('s_concurrent', conditions.sConcurrent)
+  set('s_start', conditions.sStart)
+  set('s_deadline', conditions.sDeadline)
+  set('s_aligned', conditions.sAligned)
+  set('s_margin', conditions.sMargin)
+  set('s_objective', conditions.sObjective)
   const held = process ? conditions.held[process] : undefined
   if (held) for (const unit of held) params.append('held', unit)
   return params.toString()

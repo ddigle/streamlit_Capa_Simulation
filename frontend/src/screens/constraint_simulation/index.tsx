@@ -54,7 +54,7 @@ type Card = {
   label: string
   icon: string
   stopped?: string
-  mode?: { label: string; options: Option<string>[]; help: string; value: string; locked: Record<string, string> }
+  mode?: { label: string; options: Option<string>[]; help: string; value: string }
   product?: { label: string; help: string; options: string[]; value: string | null; disabled: boolean }
   product_mark?: string
   period?: {
@@ -89,7 +89,17 @@ type Card = {
   new_since?: { label: string; value: string; disabled: boolean; help: string }
   cutoff?: { text: string; help: string }
   proportional?: { label: string; help: string; value: boolean }
+  s_units?: { label: string; help: string; value: number; min: number; max: number }
+  s_days?: Preset
+  s_concurrent?: Preset
+  s_start?: { label: string; help: string; options: Option<number>[]; value: number }
+  s_deadline?: { label: string; help: string; options: Option<number>[]; value: number }
+  s_aligned?: { label: string; help: string; value: boolean }
+  s_margin?: Preset
+  s_objective?: { label: string; help: string; options: Option<string>[]; value: string; disabled: boolean }
 }
+type ScheduleList = { title: string; help: string; lines: string[]; empty: string | null }
+type Shortfall = { title: string; lines: string[] }
 type Kpi = { label: string; value: string; note: string | null; tone: string; help: string | null; key: string }
 type Frame = { title: string; help: string; min_width: number }
 type SheetFrame = {
@@ -247,6 +257,8 @@ export default function ConstraintSimulation() {
   const error = block<{ code: string; mark: string | null; line: string | null }>(data, 'error')
   const empty = block<{ items: string[]; help?: string }>(data, 'empty')
   const note = block<{ items: string[] }>(data, 'note')
+  const shortfall = block<Shortfall>(data, 'schedule.shortfall')
+  const scheduleList = block<ScheduleList>(data, 'schedule.list')
 
   return (
     <div className="capa-constraint-simulation cs-screen" data-testid="constraint-simulation">
@@ -289,6 +301,20 @@ export default function ConstraintSimulation() {
           ))}
         </div>
       ) : null}
+      {shortfall ? (
+        <section className="cs-box" data-key="constraint_sim_sched_shortfall">
+          <p className="cs-box-title">
+            <InlineMarkdown text={shortfall.title} />
+          </p>
+          <ul className="cs-lines">
+            {shortfall.lines.map((line) => (
+              <li key={line}>
+                <InlineMarkdown text={line} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {chartFrame ? (
         <Box name="constraint_sim_chart_card" title={chartFrame.title} help={chartFrame.help}>
           <div className="cs-chart-scroll">
@@ -309,6 +335,16 @@ export default function ConstraintSimulation() {
         </Box>
       ) : null}
       {short ? <ShortMonths short={short} /> : null}
+      {scheduleList ? (
+        <Box name="constraint_sim_sched_list" title={scheduleList.title} help={scheduleList.help}>
+          {scheduleList.empty ? <Caption text={scheduleList.empty} /> : null}
+          {scheduleList.lines.map((line) => (
+            <p key={line} className="cs-batch">
+              <InlineMarkdown text={line} />
+            </p>
+          ))}
+        </Box>
+      ) : null}
     </div>
   )
 }
@@ -360,10 +396,10 @@ function ConditionCard(props: {
           help={card.mode.help}
           options={card.mode.options}
           value={card.mode.value}
-          locked={card.mode.locked}
-          onChange={() => {}}
+          onChange={(value) => update({ mode: value === 'schedule' ? 'schedule' : undefined })}
         />
       ) : null}
+      {card.s_units ? <ScheduleCard card={card} update={update} /> : null}
       {card.product ? (
         <>
           <Caption text="**대상**" />
@@ -551,3 +587,100 @@ function ProcessRow(props: { meta: Resolved | undefined; row: PanelRow | undefin
   )
 }
 
+
+/** 「개조 일정」 모드 카드 나머지(지금 modification_schedule_view._render_conditions 차례) — 이 세션만 · 개조 · 일정 · 기준 ·
+ *  Cut-off. 기준 확보율은 제약 영향 모드와 한 값이다. */
+function ScheduleCard(props: { card: Card; update: (patch: Patch) => void }) {
+  const { card, update } = props
+  return (
+    <>
+      {card.session ? <Caption text={card.session.text} help={card.session.help} /> : null}
+      <Caption text="**개조**" />
+      {card.s_units ? (
+        <NumberField
+          name="constraint_sim_sched_units"
+          label={card.s_units.label}
+          help={card.s_units.help}
+          value={card.s_units.value}
+          min={card.s_units.min}
+          max={card.s_units.max}
+          step={1}
+          onCommit={(value) => update({ sUnits: Math.round(value) })}
+        />
+      ) : null}
+      {card.s_days ? (
+        <PresetNumber name="constraint_sim_sched_days" field={card.s_days} onChange={(value) => update({ sDays: value ?? undefined })} />
+      ) : null}
+      {card.s_concurrent ? (
+        <PresetNumber
+          name="constraint_sim_sched_concurrent"
+          field={card.s_concurrent}
+          onChange={(value) => update({ sConcurrent: value === null ? 'none' : value })}
+        />
+      ) : null}
+      <Caption text="**일정**" />
+      {card.s_start ? (
+        <SelectField
+          name="constraint_sim_sched_start"
+          label={card.s_start.label}
+          help={card.s_start.help}
+          options={card.s_start.options}
+          value={card.s_start.value}
+          onChange={(value) => update({ sStart: value })}
+        />
+      ) : null}
+      {card.s_deadline ? (
+        <SelectField
+          name="constraint_sim_sched_deadline"
+          label={card.s_deadline.label}
+          help={card.s_deadline.help}
+          options={card.s_deadline.options}
+          value={card.s_deadline.value}
+          onChange={(value) => update({ sDeadline: value })}
+        />
+      ) : null}
+      {card.s_aligned ? (
+        <Toggle
+          name="constraint_sim_sched_aligned"
+          label={card.s_aligned.label}
+          help={card.s_aligned.help}
+          value={card.s_aligned.value}
+          onChange={(value) => update({ sAligned: value })}
+        />
+      ) : null}
+      <Caption text="**기준**" />
+      {card.general ? (
+        <PresetNumber
+          name="constraint_sim_general"
+          field={card.general}
+          onChange={(value) => update({ general: value === null ? 'home' : value })}
+        />
+      ) : null}
+      {card.home_caption ? <Caption text={card.home_caption} /> : null}
+      {card.s_margin ? (
+        <PresetNumber name="constraint_sim_sched_margin" field={card.s_margin} onChange={(value) => update({ sMargin: value ?? undefined })} />
+      ) : null}
+      {card.s_objective ? (
+        <div className="cs-field" data-key="constraint_sim_sched_objective">
+          <div className="cs-label">
+            <span>{card.s_objective.label}</span>
+            <Help text={card.s_objective.help} />
+          </div>
+          <Segmented
+            name="constraint_sim_sched_objective_switch"
+            label={card.s_objective.label}
+            options={card.s_objective.options}
+            value={card.s_objective.value}
+            locked={
+              card.s_objective.disabled
+                ? Object.fromEntries(card.s_objective.options.map((option) => [option.value, '기한을 고르면 씁니다.']))
+                : undefined
+            }
+            onChange={(value) => update({ sObjective: value === 'even' ? 'even' : 'earliest' })}
+          />
+        </div>
+      ) : null}
+      {card.cutoff ? <Caption text={card.cutoff.text} help={card.cutoff.help} /> : null}
+    </>
+  )
+}

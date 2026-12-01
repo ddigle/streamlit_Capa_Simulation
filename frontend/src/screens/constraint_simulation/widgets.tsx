@@ -108,7 +108,7 @@ export function Segmented(props: {
   help?: string | null | undefined
   options: readonly Option<string>[]
   value: string
-  locked?: Readonly<Record<string, string>>
+  locked?: Readonly<Record<string, string>> | undefined
   onChange: (value: string) => void
 }) {
   return (
@@ -177,7 +177,10 @@ export function NumberField(props: {
   label: string
   labelHidden?: boolean | undefined
   help?: string | null | undefined
-  value: number
+  value: number | null
+  /** 값이 없을 때(「없음」) 빈 칸에 보일 글 — +/− 는 `fallback` 에서 시작한다. */
+  placeholder?: string | undefined
+  fallback?: number | undefined
   min: number
   max: number
   step: number
@@ -186,7 +189,8 @@ export function NumberField(props: {
   onCommit: (value: number) => void
 }) {
   const id = useId()
-  const shown = props.value.toFixed(props.digits ?? 0)
+  const shown = props.value === null ? '' : props.value.toFixed(props.digits ?? 0)
+  const base = props.value ?? props.fallback ?? props.min
   const [draft, setDraft] = useState<string | null>(null)
   const commit = (text: string) => {
     setDraft(null)
@@ -203,6 +207,7 @@ export function NumberField(props: {
           id={id}
           inputMode="decimal"
           value={draft ?? shown}
+          placeholder={props.placeholder}
           disabled={props.disabled}
           onChange={(event) => setDraft(event.currentTarget.value)}
           onBlur={(event) => commit(event.currentTarget.value)}
@@ -214,16 +219,16 @@ export function NumberField(props: {
         <button
           type="button"
           aria-label="줄이기"
-          disabled={props.disabled || props.value - props.step < props.min}
-          onClick={() => props.onCommit(Math.max(props.min, props.value - props.step))}
+          disabled={props.disabled || base - props.step < props.min}
+          onClick={() => props.onCommit(Math.max(props.min, base - props.step))}
         >
           <Icon name="remove" />
         </button>
         <button
           type="button"
           aria-label="늘리기"
-          disabled={props.disabled || props.value + props.step > props.max}
-          onClick={() => props.onCommit(Math.min(props.max, props.value + props.step))}
+          disabled={props.disabled || base + props.step > props.max}
+          onClick={() => props.onCommit(Math.min(props.max, props.value === null ? base : base + props.step))}
         >
           <Icon name="add" />
         </button>
@@ -243,6 +248,8 @@ export function PresetNumber(props: {
     help: string | null
     tone: 'warning' | 'accent'
     none_label: string | null
+    none_placeholder?: string
+    digits?: number
     presets: (number | null)[]
     value: number | null
     fallback: number
@@ -253,7 +260,7 @@ export function PresetNumber(props: {
   onChange: (value: number | null) => void
 }) {
   const { field } = props
-  const label = (preset: number | null) => (preset === null ? field.none_label ?? '' : `${preset}${field.unit}`)
+  const label = (preset: number | null) => (preset === null ? (field.none_label ?? '') : `${preset}${field.unit}`)
   return (
     <div className="cs-field" data-key={props.name}>
       <div className="cs-label">
@@ -280,12 +287,19 @@ export function PresetNumber(props: {
           name={`${props.name}_input`}
           label={field.input_label}
           labelHidden
-          value={field.value ?? field.fallback}
+          value={field.value ?? (field.none_placeholder ? null : field.fallback)}
+          placeholder={field.none_placeholder}
+          fallback={field.fallback}
           min={field.min}
           max={field.max}
           step={field.step}
+          digits={field.digits}
           disabled={field.disabled}
-          onCommit={(value) => props.onChange(Math.floor(value + 0.5))}
+          onCommit={(value) => {
+            // 칸이 보이는 자리까지 반 올림(정수 칸 109.5 → 110, 소수 첫째 칸 112.25 → 112.3).
+            const scale = 10 ** (field.digits ?? 0)
+            props.onChange(Math.floor(value * scale + 0.5) / scale)
+          }}
         />
         <span className="cs-caption cs-unit-caption">{field.unit} 직접 입력</span>
       </div>

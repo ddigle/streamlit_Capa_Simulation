@@ -590,3 +590,16 @@
 .cs-unit-caption {
   flex: none;
 }
+
+/* ---------------------------------------------------------------- 개조 일정 — 대안 · 차수 */
+.cs-lines {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.cs-batch {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
