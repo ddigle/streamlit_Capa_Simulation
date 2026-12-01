@@ -1,0 +1,108 @@
+// 제약 시뮬레이션 조건 — 브라우저가 든다(결정 7 · 「이 세션만」 — 저장소 · 주소에 남기지 않고 화면 값 칸(메모리)에만).
+// 빠진 칸은 서버가 지금 화면의 기본값 규칙으로 채워 meta.resolved 로 되돌려 준다 — 화면은 사용자가 고친 칸만 보낸다
+// (기간은 고친 뒤에만 · 고른 달은 누른 뒤에만). 보유 호기 고름은 공정마다 따로 기억한다(지금 constraint_sim_held_units).
+
+export type General = number | 'home'
+
+export type Conditions = {
+  readonly process?: string
+  readonly product?: string
+  /** 사용자가 고친 제약 기간(고치기 전에는 비움 — 서버가 그 제품의 첫 소요 달 ~ 마지막 달을 따라간다). */
+  readonly start?: number
+  readonly end?: number
+  readonly target?: number
+  readonly general?: General
+  readonly modify?: boolean
+  readonly modDays?: number
+  /** 공정 → 고른 보유 호기(고른 차례). */
+  readonly held: Readonly<Record<string, readonly string[]>>
+  readonly owned?: number
+  readonly newUnits?: boolean
+  readonly newSince?: string
+  readonly proportional?: boolean
+  /** 그래프 · 계산표 칸을 눌러 고른 달(누르기 전에는 비움 — 서버가 영향 시작 달을 고른다). */
+  readonly month?: number
+}
+
+export const EMPTY_CONDITIONS: Conditions = { held: {} }
+
+export type Source = { revision: string | null; period: readonly [number, number] | null }
+
+/** 창구 질의 — 빠진 칸은 싣지 않는다. 차례가 같아야 질의 키가 같다(키는 이 글로 짓는다). */
+export function conditionSearch(source: Source, conditions: Conditions, theme: string, process: string | null): string {
+  const params = new URLSearchParams()
+  if (source.revision) params.set('source', `revision:${source.revision}`)
+  if (source.period) {
+    params.set('from', String(source.period[0]))
+    params.set('to', String(source.period[1]))
+  }
+  params.set('theme', theme)
+  const set = (name: string, value: string | number | boolean | undefined) => {
+    if (value === undefined) return
+    params.set(name, typeof value === 'boolean' ? (value ? '1' : '0') : String(value))
+  }
+  set('process', conditions.process)
+  set('product', conditions.product)
+  set('start', conditions.start)
+  set('end', conditions.end)
+  set('target', conditions.target)
+  set('general', conditions.general)
+  set('modify', conditions.modify)
+  set('mod_days', conditions.modDays)
+  set('owned', conditions.owned)
+  set('new_units', conditions.newUnits)
+  set('new_since', conditions.newSince)
+  set('proportional', conditions.proportional)
+  set('month', conditions.month)
+  const held = process ? conditions.held[process] : undefined
+  if (held) for (const unit of held) params.append('held', unit)
+  return params.toString()
+}
+
+/** 「제약 시작」 을 고름 — 시작을 끝 뒤로 고르면 끝이 따라온다(지금 follow_period_start). 고친 표지가 선다. */
+export function pickStart(conditions: Conditions, start: number, currentEnd: number): Conditions {
+  return { ...conditions, start, end: start > currentEnd ? start : currentEnd }
+}
+
+/** 「제약 끝」 을 고름 — 끝을 시작 앞으로 고르면 시작이 따라온다(지금 follow_period_end). */
+export function pickEnd(conditions: Conditions, end: number, currentStart: number): Conditions {
+  return { ...conditions, end, start: end < currentStart ? end : currentStart }
+}
+
+/** 공정마다의 보유 호기 고름을 바꾼다 — 다른 공정의 고름은 그대로다. */
+export function pickHeld(conditions: Conditions, process: string, units: readonly string[]): Conditions {
+  return { ...conditions, held: { ...conditions.held, [process]: [...units] } }
+}
+
+/** 누른 달 — 보이는 달 밖으로 나가 서버가 「누른 달 아님」 으로 돌려주면 걷는다(지금 settle_selected_month). */
+export function settleMonth(conditions: Conditions, picked: boolean): Conditions {
+  if (conditions.month === undefined || picked) return conditions
+  const { month: _dropped, ...rest } = conditions
+  return rest
+}
+
+/** 확보율 · 기간 칸 숫자 — 반 올림(108.5 → 109, 지금 preset_number_field 의 정수 칸). */
+export function halfUp(value: number): number {
+  return Math.floor(value + 0.5)
+}
+
+/** 그림 점의 달 — customdata 첫 칸(지금 chart_point_month · canvas_point 와 같은 자리). 달이 아니면 null. */
+export function pointMonth(customdata: unknown): number | null {
+  if (!Array.isArray(customdata) || customdata.length === 0) return null
+  const month = customdata[0]
+  if (typeof month !== 'number' || !Number.isInteger(month)) return null
+  const part = month % 100
+  return month >= 100_001 && part >= 1 && part <= 12 ? month : null
+}
+
+export type Patch = { [K in keyof Conditions]?: Conditions[K] | undefined }
+
+/** 칸 몇을 바꾼다 — undefined 는 「보내지 않음(서버 기본값을 따라감)」 이라 칸을 지운다. */
+export function applyPatch(conditions: Conditions, patch: Patch): Conditions {
+  const next: Record<string, unknown> = { ...conditions }
+  for (const [name, value] of Object.entries(patch)) {
+    if (value === undefined) delete next[name]
+    else next[name] = value
+  }
+  return next as Conditions
+}

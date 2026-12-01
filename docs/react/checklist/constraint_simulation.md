@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/constraint_simulation.py` · 주소 `constraint_simulation`
-- 항목 106(확신 상 4 · 중 80 · 하 22) · 화면에서 찾을 것이 있는 항목 92 · 손으로 볼 항목 9 · 찾을 것 360(화면 글 · 요소 304)
+- 항목 107(확신 상 5 · 중 80 · 하 22) · 화면에서 찾을 것이 있는 항목 92 · 손으로 볼 항목 10 · 찾을 것 360(화면 글 · 요소 304)
 - 기계용: [`constraint_simulation.json`](constraint_simulation.json)
 
 ## UI-ACC-02 · 좁은 폭에서는 줄이고 · 합치고 · 쌓는다
@@ -467,6 +467,11 @@
   - 같음 「설비 일정이 서야 엽니다 — 설비 없음」 — help
 - [ ] 머리 「이 공정 제약 시뮬레이션」 — 주소 인자는 원본 공정명(+ 테마)뿐, 설비 일정이 서므로 켜져 있다. — `tests/test_process_capa_detail_page.py::test_the_header_links_this_process_to_the_constraint_simulation` · 확신 중
   - 같음 「이 공정 제약 시뮬레이션」 — label
+
+### tests/test_web_constraint_simulation.py
+
+- [ ] (conditions match the page) — `tests/test_web_constraint_simulation.py::test_conditions_match_the_page` · 확신 상
+  - 손으로 봄(위 문장으로)
 
 ## 확신 하 — 파일 단위 언급 · 조각 import 로만 이은 시험(손 보정 거리)
 

@@ -1,0 +1,546 @@
+// 제약 시뮬레이션 — 지금 앱 app_pages/constraint_simulation.py 의 「제약 영향」 모드와 같은 모습 · 동작(결정 9):
+// 사이드바 「제약 시뮬레이션 조건」 카드(처음 펼침 — 모드 전환 · 대상 · 이 세션만 · 확보율 · 개조 · Cut-off · 견주기),
+// 본문 요약 넷 → 월별 확보율 그래프(칸 클릭) → 월별 계산표(라벨 + 달 캔버스, 칸 클릭) → 가용이 모자란 달.
+// 조건은 이 탭 메모리에만 두고(결정 7 — 저장하지 않음) 요청마다 질의로 보낸다. 수 · 글 · 그림은 모두 서버 덩이다(결정 4).
+// 고른 달은 두 그림이 함께 짚는다 — 누르면 그 달로 다시 받는다(달 짚기가 그림에 구워짐).
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useContext, useEffect, useMemo, useRef } from 'react'
+import { createPortal } from 'react-dom'
+import { ApiError, getJson } from '../../api/client.ts'
+import type { AlertNote, Conditions as ShellConditions } from '../../api/types.ts'
+import { PlotlyFigure, useDocumentTheme, type ChartPress, type FigurePayload } from '../../charts/index.ts'
+import { PageBoxSlotContext, SidebarCard } from '../../shell/slots.tsx'
+import { alertsStore } from '../../state/alerts.ts'
+import { appStore, useApp } from '../../state/app.ts'
+import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
+import { SHELL_TEXT } from '../../text/shell.ts'
+import { Icon } from '../../ui/Icon.tsx'
+import {
+  EMPTY_CONDITIONS,
+  conditionSearch,
+  pickEnd,
+  pickHeld,
+  pickStart,
+  pointMonth,
+  settleMonth,
+  applyPatch,
+  type Conditions,
+  type Patch,
+} from './conditions.ts'
+import './constraint.css'
+import {
+  Box,
+  Caption,
+  DateField,
+  Help,
+  InlineMarkdown,
+  MultiSelect,
+  NumberField,
+  PresetNumber,
+  Segmented,
+  SelectField,
+  Toggle,
+} from './widgets.tsx'
+
+const SCREEN = 'constraint_simulation'
+const TITLE = '제약 시뮬레이션'
+const CARD = 'constraint_simulation'
+const PATH = '/views/constraint-simulation'
+
+type Option<T> = { value: T; text: string }
+type Preset = Parameters<typeof PresetNumber>[0]['field']
+type Card = {
+  items: string[]
+  label: string
+  icon: string
+  stopped?: string
+  mode?: { label: string; options: Option<string>[]; help: string; value: string; locked: Record<string, string> }
+  product?: { label: string; help: string; options: string[]; value: string | null; disabled: boolean }
+  product_mark?: string
+  period?: {
+    start_label: string
+    end_label: string
+    options: Option<number>[]
+    start: number | null
+    end: number | null
+    edited: boolean
+    disabled: boolean
+    moved?: string
+  }
+  session?: { text: string; help: string }
+  target?: Preset
+  general?: Preset
+  home_caption?: string
+  modify?: { label: string; help: string; value: boolean }
+  mod_days?: Preset
+  held?: {
+    label: string
+    options: Option<string>[]
+    value: string[]
+    disabled: boolean
+    placeholder: string
+    help: string
+    caption?: string
+    dropped?: string
+    idle?: boolean
+  }
+  owned?: { label: string; help: string; value: number; min: number; max: number; disabled: boolean }
+  new_units?: { label: string; help: string; value: boolean; disabled: boolean; caption?: string }
+  new_since?: { label: string; value: string; disabled: boolean; help: string }
+  cutoff?: { text: string; help: string }
+  proportional?: { label: string; help: string; value: boolean }
+}
+type Kpi = { label: string; value: string; note: string | null; tone: string; help: string | null; key: string }
+type Frame = { title: string; help: string; min_width: number }
+type SheetFrame = {
+  title: string
+  help: string
+  label_width: number
+  narrow_label_width: number
+  narrow_max: number
+  month_width: number
+  visible_months: number
+  months: number[]
+  height: number
+}
+type Short = { title: string; help: string; line: string | null; months: string[]; overdrawn: string[] }
+type Resolved = {
+  process: string | null
+  processes: Option<string>[]
+  product: string | null
+  start: number | null
+  end: number | null
+  month?: number
+  month_picked?: boolean
+  held?: string[]
+}
+type View = { blocks: Record<string, unknown>; meta: { resolved?: Resolved; today: string } }
+
+function block<T>(view: View | undefined, name: string): T | undefined {
+  return view?.blocks[`${SCREEN}/${name}`] as T | undefined
+}
+
+// 카드는 처음 펼친 채 선다(모드 전환이 그 안 — 지금 condition_card(default=True)). 한 번 접으면 그 값을 따른다.
+if (readScreenValue<boolean | undefined>(SCREEN, `card.${CARD}`, undefined) === undefined) {
+  writeScreenValue(SCREEN, `card.${CARD}`, true)
+}
+
+function useConstraintView(search: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [SCREEN, 'view', search],
+    queryFn: () => getJson<View>(`${PATH}?${search}`),
+    enabled,
+    staleTime: 30_000,
+    // 조건 · 달을 바꾸는 동안 앞 결과를 두어 그림 상자가 비지 않게(빈 상자로 깜빡이지 않게).
+    placeholderData: keepPreviousData,
+  })
+}
+
+function Metric(props: { item: Kpi }) {
+  const { item } = props
+  return (
+    <div className="capa-metric cs-metric" data-tone={item.tone} data-key={item.key}>
+      <div className="capa-metric-label cs-metric-label">
+        <span>{item.label}</span>
+        <Help text={item.help} />
+      </div>
+      <div className="capa-metric-value">{item.value}</div>
+      {item.note ? <div className="cs-metric-note">{item.note}</div> : null}
+    </div>
+  )
+}
+
+function SheetCanvas(props: {
+  frame: SheetFrame
+  labels: FigurePayload | null
+  months: FigurePayload | null
+  onPress: (press: ChartPress) => void
+}) {
+  const { frame } = props
+  const scroll = useRef<HTMLDivElement>(null)
+  const bar = useRef<HTMLDivElement>(null)
+  const width = frame.months.length * frame.month_width
+  // 위 가로 스크롤바와 달 칸 상자를 맞물린다(지금 horizontal_scrollbar — 상자 자체 막대는 숨김).
+  const sync = (from: HTMLDivElement | null, to: HTMLDivElement | null) => {
+    if (from && to && to.scrollLeft !== from.scrollLeft) to.scrollLeft = from.scrollLeft
+  }
+  return (
+    <div
+      className="cs-sheet"
+      style={
+        {
+          '--cs-label-width': `${frame.label_width}px`,
+          '--cs-label-width-narrow': `${frame.narrow_label_width}px`,
+          '--cs-month-region': `${frame.visible_months * frame.month_width}px`,
+        } as React.CSSProperties
+      }
+    >
+      <div className="cs-sheet-labels">
+        <PlotlyFigure figure={props.labels} label={`${frame.title} 라벨`} />
+      </div>
+      <div className="cs-sheet-months">
+        <div className="cs-sheet-bar" ref={bar} onScroll={() => sync(bar.current, scroll.current)}>
+          <div style={{ width }} />
+        </div>
+        <div className="cs-sheet-scroll" ref={scroll} onScroll={() => sync(scroll.current, bar.current)}>
+          <div style={{ width }}>
+            <PlotlyFigure figure={props.months} label={frame.title} onPress={props.onPress} />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function ConstraintSimulation() {
+  const revision = useApp((state) => state.revision)
+  const period = useApp((state) => state.period)
+  const resolved = useApp((state) => state.resolved)
+  const theme = useDocumentTheme()
+  const [conditions, setConditions] = useScreenValue<Conditions>(SCREEN, 'conditions', EMPTY_CONDITIONS)
+  // 보유 호기 고름은 공정마다 — 질의에는 지금 공정 몫만 싣는다. 공정은 서버가 정한 값(되받은 값)을 쓴다.
+  const [lastProcess, setLastProcess] = useScreenValue<string | null>(SCREEN, 'resolved.process', null)
+  const process = conditions.process ?? lastProcess
+  const search = useMemo(
+    () => conditionSearch({ revision, period }, conditions, theme, process),
+    [revision, period, conditions, theme, process],
+  )
+  const view = useConstraintView(search, resolved)
+  const data = view.data
+  const meta = data?.meta.resolved
+
+  useEffect(() => {
+    if (!data) return
+    const shell = block<ShellConditions>(data, 'conditions')
+    // 공정 줄은 이 화면이 고르기로 그린다(ProcessRow) — 껍데기 패널 줄은 아직 누를 수 없다.
+    if (shell) {
+      const rows = shell.rows.filter((row) => (row.slug as string) !== 'process')
+      appStore.getState().noteConditions(SCREEN, { ...shell, rows })
+    }
+    const notes = block<{ items: AlertNote[] }>(data, 'alerts')?.items ?? []
+    alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
+    if (meta?.process && meta.process !== lastProcess) setLastProcess(meta.process)
+    // 누른 달이 보이는 달 밖으로 나가면 걷는다 — 다시 영향 시작 달을 따른다.
+    if (conditions.month !== undefined && meta && !meta.month_picked) setConditions(settleMonth(conditions, false))
+  }, [data, meta, lastProcess, setLastProcess, conditions, setConditions])
+
+  const card = block<Card>(data, 'card')
+  const update = (patch: Patch) => setConditions(applyPatch(conditions, patch))
+  const pressMonth = (press: ChartPress) => {
+    const month = press.points.map((point) => pointMonth(point.customdata)).find((value) => value !== null)
+    if (month !== undefined && month !== null && month !== conditions.month) update({ month })
+  }
+
+  const kpis = block<{ items: Kpi[] }>(data, 'kpis')?.items ?? []
+  const chart = block<FigurePayload>(data, 'chart') ?? null
+  const chartFrame = block<Frame>(data, 'chart.frame')
+  const sheetFrame = block<SheetFrame>(data, 'sheet.frame')
+  const short = block<Short>(data, 'short')
+  const header = block<{ items: string[] }>(data, 'header')
+  const error = block<{ code: string; mark: string | null; line: string | null }>(data, 'error')
+  const empty = block<{ items: string[]; help?: string }>(data, 'empty')
+  const note = block<{ items: string[] }>(data, 'note')
+
+  return (
+    <div className="capa-constraint-simulation cs-screen" data-testid="constraint-simulation">
+      <h1 className="cs-title">{block<{ items: string[] }>(data, 'title')?.items[0] ?? TITLE}</h1>
+      {card ? (
+        <ConditionCard
+          card={card}
+          meta={meta}
+          conditions={conditions}
+          update={update}
+          set={setConditions}
+          processRow={block<ShellConditions>(data, 'conditions')?.rows.find((row) => (row.slug as string) === 'process')}
+        />
+      ) : null}
+      {view.isError ? (
+        <div className="capa-data-error" role="alert">
+          {(view.error instanceof ApiError ? view.error.detail : null) ?? SHELL_TEXT.failed}
+        </div>
+      ) : null}
+      {header?.items[0] ? (
+        <p className="cs-header-line">
+          <InlineMarkdown text={header.items[0]} />
+        </p>
+      ) : null}
+      {error?.mark ? (
+        <span className="capa-data-error-mark" data-code={error.code} data-key="capa-data-error-mark">
+          <span className="capa-data-error-mark-icon" aria-hidden="true">
+            !
+          </span>
+          {error.mark}
+        </span>
+      ) : null}
+      {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
+      {empty ? <Caption text={empty.items[0] ?? ''} help={empty.help ?? null} className="cs-empty" /> : null}
+      {note ? <Caption text={note.items[0] ?? ''} className="cs-empty" /> : null}
+      {kpis.length ? (
+        <div className="capa-metric-row cs-kpis" data-key="constraint_sim_kpis">
+          {kpis.map((item) => (
+            <Metric key={item.label} item={item} />
+          ))}
+        </div>
+      ) : null}
+      {chartFrame ? (
+        <Box name="constraint_sim_chart_card" title={chartFrame.title} help={chartFrame.help}>
+          <div className="cs-chart-scroll">
+            <div style={{ minWidth: chartFrame.min_width }}>
+              <PlotlyFigure figure={chart} label={chartFrame.title} onPress={pressMonth} />
+            </div>
+          </div>
+        </Box>
+      ) : null}
+      {sheetFrame ? (
+        <Box name="constraint_sim_sheet_card" title={sheetFrame.title} help={sheetFrame.help}>
+          <SheetCanvas
+            frame={sheetFrame}
+            labels={block<FigurePayload>(data, 'sheet.labels') ?? null}
+            months={block<FigurePayload>(data, 'sheet.months') ?? null}
+            onPress={pressMonth}
+          />
+        </Box>
+      ) : null}
+      {short ? <ShortMonths short={short} /> : null}
+    </div>
+  )
+}
+
+function ShortMonths(props: { short: Short }) {
+  const { short } = props
+  const [open, setOpen] = useScreenValue(SCREEN, 'short.open', false)
+  return (
+    <Box name="constraint_sim_short" title={short.title} help={short.help}>
+      {short.line ? <Caption text={short.line} /> : null}
+      {short.months.length ? (
+        <details className="cs-expander" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+          <summary>달마다 보기</summary>
+          {short.months.map((line) => (
+            <Caption key={line} text={line} />
+          ))}
+        </details>
+      ) : null}
+      {short.overdrawn.map((line) => (
+        <Caption key={line} text={`:material/warning: ${line}`} />
+      ))}
+    </Box>
+  )
+}
+
+function ConditionCard(props: {
+  card: Card
+  meta: Resolved | undefined
+  conditions: Conditions
+  update: (patch: Patch) => void
+  set: (next: Conditions) => void
+  processRow: PanelRow | undefined
+}) {
+  const { card, meta, conditions, update } = props
+  const process = meta?.process ?? null
+  return (
+    <>
+    <ProcessRow
+      meta={meta}
+      row={props.processRow}
+      onChange={(value) => update({ process: value, product: undefined, month: undefined })}
+    />
+    <SidebarCard screen={SCREEN} name={CARD} label={card.label} icon={card.icon}>
+      {card.stopped ? <Caption text={card.stopped} /> : null}
+      {card.mode ? (
+        <Segmented
+          name="constraint_sim_mode"
+          label={card.mode.label}
+          help={card.mode.help}
+          options={card.mode.options}
+          value={card.mode.value}
+          locked={card.mode.locked}
+          onChange={() => {}}
+        />
+      ) : null}
+      {card.product ? (
+        <>
+          <Caption text="**대상**" />
+          <SelectField
+            name="constraint_sim_product"
+            label={card.product.label}
+            help={card.product.help}
+            options={card.product.options.map((value) => ({ value, text: value }))}
+            value={card.product.value}
+            disabled={card.product.disabled}
+            onChange={(value) => update({ product: value, month: undefined })}
+          />
+          {card.product_mark ? <Caption text={card.product_mark} /> : null}
+        </>
+      ) : null}
+      {card.period ? (
+        <>
+          <div className="cs-two">
+            <SelectField
+              name="constraint_sim_period_start"
+              label={card.period.start_label}
+              options={card.period.options}
+              value={card.period.start}
+              disabled={card.period.disabled}
+              onChange={(value) => props.set(pickStart(conditions, value, card.period?.end ?? value))}
+            />
+            <SelectField
+              name="constraint_sim_period_end"
+              label={card.period.end_label}
+              options={card.period.options}
+              value={card.period.end}
+              disabled={card.period.disabled}
+              onChange={(value) => props.set(pickEnd(conditions, value, card.period?.start ?? value))}
+            />
+          </div>
+          {card.period.moved ? <Caption text={card.period.moved} /> : null}
+        </>
+      ) : null}
+      {card.session ? <Caption text={card.session.text} help={card.session.help} /> : null}
+      {card.target ? (
+        <>
+          <Caption text="**확보율**" />
+          <PresetNumber
+            name="constraint_sim_target"
+            field={card.target}
+            onChange={(value) => update({ target: value ?? undefined })}
+          />
+        </>
+      ) : null}
+      {card.general ? (
+        <PresetNumber
+          name="constraint_sim_general"
+          field={card.general}
+          onChange={(value) => update({ general: value === null ? 'home' : value })}
+        />
+      ) : null}
+      {card.home_caption ? <Caption text={card.home_caption} /> : null}
+      {card.modify ? (
+        <>
+          <Caption text="**개조**" />
+          <Toggle
+            name="constraint_sim_modify"
+            label={card.modify.label}
+            help={card.modify.help}
+            value={card.modify.value}
+            onChange={(value) => update({ modify: value })}
+          />
+        </>
+      ) : null}
+      {card.mod_days ? (
+        <PresetNumber
+          name="constraint_sim_mod_days"
+          field={card.mod_days}
+          onChange={(value) => update({ modDays: value ?? undefined })}
+        />
+      ) : null}
+      {card.held ? (
+        <>
+          <MultiSelect
+            name="constraint_sim_held_units"
+            label={card.held.label}
+            help={card.held.help}
+            options={card.held.options}
+            value={card.held.value}
+            placeholder={card.held.placeholder}
+            disabled={card.held.disabled}
+            onChange={(units) => {
+              if (process) props.set(pickHeld(conditions, process, units))
+            }}
+          />
+          {card.held.caption ? <Caption text={card.held.caption} /> : null}
+          {card.held.dropped ? <Caption text={card.held.dropped} /> : null}
+        </>
+      ) : null}
+      {card.owned ? (
+        <NumberField
+          name="constraint_sim_owned_units"
+          label={card.owned.label}
+          help={card.owned.help}
+          value={card.owned.value}
+          min={card.owned.min}
+          max={card.owned.max}
+          step={1}
+          disabled={card.owned.disabled}
+          onCommit={(value) => update({ owned: Math.round(value) })}
+        />
+      ) : null}
+      {card.new_units ? (
+        <Toggle
+          name="constraint_sim_new_units"
+          label={card.new_units.label}
+          help={card.new_units.help}
+          value={card.new_units.value}
+          disabled={card.new_units.disabled}
+          onChange={(value) => update({ newUnits: value })}
+        />
+      ) : null}
+      {card.new_since ? (
+        <DateField
+          name="constraint_sim_new_since"
+          label={card.new_since.label}
+          help={card.new_since.help}
+          value={card.new_since.value}
+          disabled={card.new_since.disabled}
+          onChange={(value) => update({ newSince: value })}
+        />
+      ) : null}
+      {card.new_units?.caption ? <Caption text={card.new_units.caption} /> : null}
+      {card.cutoff ? <Caption text={card.cutoff.text} help={card.cutoff.help} /> : null}
+      {card.proportional ? (
+        <>
+          <Caption text="**견주기**" />
+          <Toggle
+            name="constraint_sim_proportional"
+            label={card.proportional.label}
+            help={card.proportional.help}
+            value={card.proportional.value}
+            onChange={(value) => update({ proportional: value })}
+          />
+        </>
+      ) : null}
+    </SidebarCard>
+    </>
+  )
+}
+
+type PanelRow = { name: string; value: string; icon?: string; disabled?: boolean }
+
+/** 조회 조건 패널 끝 「공정」 줄(지금 process_field — 하나 고름). 껍데기 패널 줄은 아직 누를 수 없어 같은 꼴의 줄을
+ *  패널 바로 밑 화면 조작 칸에 고르기로 세운다 — 공용 공정 칸이 껍데기에 서면 걷는다. */
+function ProcessRow(props: { meta: Resolved | undefined; row: PanelRow | undefined; onChange: (value: string) => void }) {
+  const slot = useContext(PageBoxSlotContext)
+  if (!slot || !props.row) return null
+  const options = props.meta?.processes ?? []
+  const index = options.findIndex((option) => option.value === props.meta?.process)
+  return createPortal(
+    <div className="capa-conditions cs-process-row" data-key="constraint_sim_process">
+      <div className="capa-condition" data-slug="process">
+        <div className="capa-condition-name">
+          <span>{props.row.name}</span>
+        </div>
+        <label className="capa-condition-field cs-process-field" data-key="sidebar_process_field">
+          <Icon name={props.row.icon ?? 'filter_alt'} />
+          <select
+            aria-label={props.row.name}
+            value={index < 0 ? '' : String(index)}
+            disabled={props.row.disabled || !options.length}
+            onChange={(event) => {
+              const picked = options[Number(event.currentTarget.value)]
+              if (picked) props.onChange(picked.value)
+            }}
+          >
+            {index < 0 ? <option value="">{props.row.value}</option> : null}
+            {options.map((option, optionIndex) => (
+              <option key={option.value} value={String(optionIndex)}>
+                {option.text}
+              </option>
+            ))}
+          </select>
+          <Icon name="unfold_more" className="capa-condition-chevron" />
+        </label>
+      </div>
+    </div>,
+    slot,
+  )
+}
+

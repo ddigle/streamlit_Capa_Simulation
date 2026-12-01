@@ -1,0 +1,592 @@
+/* 제약 시뮬레이션 — 조건 카드 입력 부품(지금 앱 Streamlit 위젯 꼴) · 본문 상자 · 계산표 틀. 토큰 변수만 쓴다. */
+
+/* ---------------------------------------------------------------- 머리 · 글 */
+.cs-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.cs-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--capa-block-gap);
+}
+.cs-header-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.cs-caption {
+  margin: 0;
+  color: var(--capa-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.cs-caption strong {
+  color: var(--capa-text-muted);
+  font-weight: 700;
+}
+.cs-inline-icon {
+  margin-right: 2px;
+  font-size: 15px;
+  vertical-align: -3px;
+}
+.cs-badge {
+  margin-left: 4px;
+}
+.capa-badge[data-color='blue'] {
+  background: var(--st-blue-background-color);
+  color: var(--st-blue-color);
+}
+.capa-badge[data-color='green'] {
+  background: var(--st-green-background-color);
+  color: var(--st-green-color);
+}
+
+/* ---------------------------------------------------------------- ⓘ 풍선 */
+.cs-help {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--capa-text-muted);
+  cursor: help;
+  outline: none;
+  vertical-align: middle;
+}
+.cs-help .capa-icon {
+  font-size: 16px;
+}
+.cs-help::after,
+.cs-segment[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: -8px;
+  display: none;
+  width: max-content;
+  max-width: min(320px, 70vw);
+  padding: 8px 10px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: 6px;
+  background: var(--capa-surface);
+  box-shadow: 0 6px 18px var(--capa-nav-shadow);
+  color: var(--capa-text);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: left;
+  white-space: pre-line;
+}
+.capa-card .cs-help::after {
+  right: -8px;
+  left: auto;
+}
+.cs-help:hover::after,
+.cs-help:focus-visible::after,
+.cs-segment[data-tip]:hover::after,
+.cs-segment[data-tip]:focus-visible::after {
+  display: block;
+}
+.cs-help:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--capa-accent);
+}
+
+/* ---------------------------------------------------------------- 입력 칸(사이드바 카드) */
+.cs-field {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+}
+.cs-label {
+  display: flex;
+  align-items: center;
+  min-height: 20px;
+  font-size: 14px;
+  color: var(--capa-text);
+}
+.cs-select,
+.cs-number,
+.cs-date,
+.cs-multi-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  border: var(--capa-bar-outline-width) solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+  color: var(--capa-text);
+}
+.cs-select:focus-within,
+.cs-number:focus-within,
+.cs-date:focus-within,
+.cs-multi-box:focus-within {
+  border-color: var(--capa-accent);
+}
+.cs-select[data-disabled],
+.cs-number[data-disabled],
+.cs-date[data-disabled],
+.cs-multi[data-disabled] .cs-multi-box {
+  opacity: 0.55;
+}
+.cs-select select {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 34px 0 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  appearance: none;
+  cursor: pointer;
+}
+.cs-select select:focus {
+  outline: none;
+}
+.cs-select-chevron {
+  position: absolute;
+  right: 8px;
+  color: var(--capa-text-muted);
+  pointer-events: none;
+}
+.cs-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.cs-number input,
+.cs-date input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+.cs-number input:focus,
+.cs-date input:focus {
+  outline: none;
+}
+.cs-number button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 38px;
+  border: 0;
+  border-left: var(--capa-bar-outline-width) solid var(--st-border-color);
+  background: transparent;
+  color: var(--capa-text);
+  cursor: pointer;
+}
+.cs-number button:hover:not(:disabled) {
+  background: var(--capa-nav-control-tint);
+  color: var(--capa-accent);
+}
+.cs-number button:disabled {
+  color: var(--capa-text-muted);
+  cursor: not-allowed;
+}
+.cs-number button .capa-icon {
+  font-size: 18px;
+}
+.cs-date input {
+  color-scheme: light;
+}
+:root[data-theme='dark'] .cs-date input {
+  color-scheme: dark;
+}
+.cs-number-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cs-number-row .cs-field {
+  flex: 1;
+  margin: 0;
+}
+.cs-unit-caption {
+  white-space: nowrap;
+}
+
+/* 버튼 줄(pills) — 켜진 버튼은 앱 강조색, 제약 확보율은 주의 색 면(지금 _tone_style). */
+.cs-pills,
+.cs-segmented {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cs-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cs-pill {
+  min-height: 30px;
+  padding: 0 11px;
+  border: var(--capa-bar-outline-width) solid var(--st-border-color);
+  border-radius: 999px;
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.cs-pill:hover:not(:disabled) {
+  border-color: var(--capa-accent);
+  color: var(--capa-accent);
+}
+.cs-pill[aria-pressed='true'] {
+  border-color: var(--capa-accent);
+  background: var(--capa-nav-control-tint);
+  color: var(--capa-accent);
+}
+.cs-pills[data-tone='warning'] .cs-pill[aria-pressed='true'] {
+  border-color: var(--capa-status-warning);
+  background: var(--capa-status-warning);
+  color: var(--capa-text);
+}
+.cs-pill:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.cs-pill:focus-visible,
+.cs-segment:focus-visible,
+.cs-toggle:focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: 1px;
+}
+
+/* 모드 전환(segmented_control) */
+.cs-segmented-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 8px;
+}
+.cs-segmented {
+  display: inline-flex;
+}
+.cs-segment {
+  position: relative;
+  min-height: 32px;
+  padding: 0 12px;
+  border: var(--capa-bar-outline-width) solid var(--st-border-color);
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.cs-segment + .cs-segment {
+  margin-left: -1px;
+}
+.cs-segment:first-child {
+  border-radius: var(--st-base-radius) 0 0 var(--st-base-radius);
+}
+.cs-segment:last-child {
+  border-radius: 0 var(--st-base-radius) var(--st-base-radius) 0;
+}
+.cs-segment[aria-pressed='true'] {
+  z-index: 1;
+  border-color: var(--capa-accent);
+  background: var(--capa-nav-control-tint);
+  color: var(--capa-accent);
+}
+.cs-segment[aria-disabled='true'] {
+  color: var(--capa-text-muted);
+  cursor: not-allowed;
+}
+
+/* 토글 */
+.cs-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 14px;
+}
+.cs-toggle-row[data-disabled] {
+  opacity: 0.55;
+}
+.cs-toggle {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--capa-border-strong);
+  cursor: pointer;
+}
+.cs-toggle[aria-checked='true'] {
+  background: var(--capa-accent);
+}
+.cs-toggle:disabled {
+  cursor: not-allowed;
+}
+.cs-toggle-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--capa-surface);
+  transition: left 0.15s;
+}
+.cs-toggle[aria-checked='true'] .cs-toggle-knob {
+  left: 16px;
+}
+.cs-toggle-label {
+  cursor: pointer;
+}
+
+/* 여럿 고름 */
+.cs-multi {
+  position: relative;
+}
+.cs-multi-box {
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 32px 4px 6px;
+}
+.cs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 2px 4px 2px 8px;
+  border-radius: 6px;
+  background: var(--capa-nav-control-tint);
+  color: var(--capa-accent);
+  font-size: 12.5px;
+}
+.cs-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-chip button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.cs-chip .capa-icon {
+  font-size: 14px;
+}
+.cs-multi-input {
+  flex: 1;
+  min-width: 60px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 14px;
+}
+.cs-multi-input:focus {
+  outline: none;
+}
+.cs-multi-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  max-height: 240px;
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+  box-shadow: 0 8px 24px var(--capa-nav-shadow);
+  list-style: none;
+}
+.cs-multi-list button {
+  width: 100%;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.cs-multi-list button:hover,
+.cs-multi-list button:focus-visible {
+  background: var(--capa-nav-control-tint);
+}
+.cs-multi-empty {
+  padding: 6px 12px;
+  color: var(--capa-text-muted);
+  font-size: 13px;
+}
+
+/* ---------------------------------------------------------------- 본문 */
+.cs-empty {
+  font-size: 14px;
+}
+.cs-kpis .capa-metric[data-tone='good'] {
+  border-left: 4px solid var(--capa-accent);
+}
+.cs-metric-label {
+  display: flex;
+  align-items: center;
+}
+.cs-metric-note {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--capa-surface-classification);
+  color: var(--capa-text-muted);
+  font-size: var(--capa-delta-font-size);
+  white-space: nowrap;
+}
+.cs-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 16px;
+  border: var(--capa-bar-outline-width) solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+}
+.cs-box-title {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 400;
+}
+.cs-chart-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.cs-expander {
+  border: var(--capa-bar-outline-width) solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+  padding: 8px 12px;
+}
+.cs-expander summary {
+  cursor: pointer;
+  font-size: 14px;
+}
+
+/* 월별 계산표 — 라벨 칸(넓은 창 260px · 좁은 창 150px) + 달 칸(위 가로 스크롤바 · 아래 캔버스). */
+.cs-sheet {
+  display: grid;
+  grid-template-columns: var(--cs-label-width) minmax(0, var(--cs-month-region));
+  align-items: start;
+}
+@media (max-width: 640px) {
+  .cs-sheet {
+    grid-template-columns: var(--cs-label-width-narrow) minmax(0, 1fr);
+  }
+}
+.cs-sheet-labels {
+  min-width: 0;
+  padding-top: var(--capa-scrollbar-height);
+  overflow: hidden;
+}
+.cs-sheet-months {
+  min-width: 0;
+}
+.cs-sheet-bar {
+  height: var(--capa-scrollbar-height);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.cs-sheet-bar > div {
+  height: 1px;
+}
+.cs-sheet-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 0.25rem;
+  scrollbar-width: none;
+}
+.cs-sheet-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---------------------------------------------------------------- 「공정」 줄(조회 조건 패널 끝과 같은 꼴) */
+.cs-process-row {
+  margin-top: calc(-8px - var(--shell-radius));
+  padding-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.cs-process-field {
+  position: relative;
+  cursor: pointer;
+}
+.cs-process-field select {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--capa-text);
+  font: inherit;
+  appearance: none;
+  cursor: pointer;
+}
+.cs-process-field select:focus {
+  outline: none;
+}
+.cs-process-field:focus-within {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: 1px;
+}
+
+/* ---------------------------------------------------------------- 사이드바 폭 안에 머문다(내용 폭으로 카드가 넓어지지 않게) */
+[data-key='condition_card_constraint_simulation'] .capa-card-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cs-field,
+.cs-two > *,
+.cs-number-row > *,
+.cs-select,
+.cs-number,
+.cs-date,
+.cs-multi,
+.cs-multi-box {
+  min-width: 0;
+}
+.cs-select select,
+.cs-number input,
+.cs-date input {
+  width: 100%;
+  min-width: 0;
+}
+.cs-number-row .cs-number {
+  max-width: 100%;
+}
+.cs-unit-caption {
+  flex: none;
+}

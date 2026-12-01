@@ -38,6 +38,7 @@ const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
   ),
   standard_target_capa: lazy(() => import('../screens/standard_target_capa/index.tsx')),
   process_capa_detail: lazy(() => import('../screens/process_capa_detail/index.tsx')),
+  constraint_simulation: lazy(() => import('../screens/constraint_simulation/index.tsx')),
 }
 const NARROW = '(max-width: 767.98px)'
 
