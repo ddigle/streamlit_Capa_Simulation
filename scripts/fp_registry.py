@@ -165,8 +165,8 @@ def problems(registry: Registry) -> list[str]:
             if block.tab is not None and block.tab not in labels:
                 found.append(f"{where}: 탭 {block.tab} 이 그 화면 탭 목록에 없다")
             found.extend(f"{where}: {text}" for text in _apptest_problems(block))
-            if block.api is not None and not block.api.get("view"):
-                found.append(f"{where}: api 자리에 view 가 없다")
+            if block.api is not None and not (block.api.get("view") or block.api.get("path")):
+                found.append(f"{where}: api 자리에 view · path 가 없다")
     return found
 
 

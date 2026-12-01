@@ -28,7 +28,9 @@
    "alerts": "{items: [{code, kind, level, active, short(또는 text), full, scope_label, tab, tables, fp, scope}]} — 그 화면이 이번 조건에서 내는 상태 · 사건 알림 전부(조건이 없어 active=false 인 상태 알림도). 덩이는 알림이 없어도 둔다(빈 목록)",
    "figure": "plotly.io.to_json 그대로(글이나 사전)"
   },
-  "absent": "그 덩이가 이번 조건에 서지 않으면(빈 결과 상자의 표 등) blocks 에 키를 두지 않는다"
+  "absent": "그 덩이가 이번 조건에 서지 않으면(빈 결과 상자의 표 등) blocks 에 키를 두지 않는다",
+  "path": "등록표 api.path 가 있으면 view_path 꼴 밖의 그 경로를 부른다(껍데기 manifest — screens-shell.md 의 /api/shell/manifest 에 api.md 의 /api/v1 머리를 붙인 가정). 응답 봉투는 같다",
+  "unavailable": "창구가 200 이 아니거나 답하지 않으면 그 창구 덩이만 비우고(견주기가 「오른쪽에 없음」) 머리 unavailable 에 적는다. 200 인데 꼴이 틀리면 멈춘다"
  },
  "calc": {
   "about": "1단(계산 결과) 덩이 — 화면과 무관하게 리비전마다 뜬다(scripts/fp_service.py). 시나리오 · 리비전은 이름 대신 차례(S01r1).",
@@ -300,7 +302,7 @@
      },
      "producer": "navigation.SIDEBAR_GROUPS · ALL_SPECS(사이드바 화면 링크 — 화면과 무관, Static Capa 판에서 뜬다)",
      "api": {
-      "view": "shell-manifest",
+      "path": "/api/v1/shell/manifest",
       "block": "static_capa/menu"
      }
     }

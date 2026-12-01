@@ -33,9 +33,11 @@ import importlib
 import inspect
 import json
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Awaitable, Callable, Mapping, MutableMapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
 
@@ -59,7 +61,14 @@ Fetch = Callable[[str, Mapping[str, str]], Mapping[str, Any]]
 
 
 class ContractError(ValueError):
-    """응답이 약속한 꼴이 아니다 — 어느 덩이 · 무엇이 어긋났나."""
+    """응답이 약속한 꼴이 아니다 — 어느 덩이 · 무엇이 어긋났나. 받은 200 응답의 꼴이 틀리면
+    멈춘다."""
+
+
+class ViewUnavailable(ContractError):
+    """창구가 아직 없거나 답하지 않는다(200 아님 · 연결 안 됨 · 저장 응답 없음) — 멈추지 않고 그
+    창구의 덩이만 비운다. 새 서버가 화면을 하나씩 옮기는 동안 견주기가 「오른쪽에 없음」 으로
+    알린다."""
 
 
 # --------------------------------------------------------------------------- 부르기
@@ -119,8 +128,13 @@ def http_fetcher(base_url: str) -> Fetch:
     def fetch(path: str, query: Mapping[str, str]) -> Mapping[str, Any]:
         url = f"{base_url.rstrip('/')}{path}?{urllib.parse.urlencode(query)}"
         request = urllib.request.Request(url, headers={"Accept": "application/json"})
-        with opener.open(request, timeout=600) as response:
-            return _json_body(path, int(response.status), response.read())
+        try:
+            with opener.open(request, timeout=600) as response:
+                return _json_body(path, int(response.status), response.read())
+        except urllib.error.HTTPError as exc:
+            raise ViewUnavailable(f"{path}: HTTP {exc.code}") from exc
+        except OSError as exc:  # 연결 거절 · 시간 넘김(URLError 는 OSError 의 하위)
+            raise ViewUnavailable(f"{path}: {type(exc).__name__}") from exc
 
     return fetch
 
@@ -128,7 +142,10 @@ def http_fetcher(base_url: str) -> Fetch:
 def file_fetcher(folder: Path) -> Fetch:
     def fetch(path: str, query: Mapping[str, str]) -> Mapping[str, Any]:
         view = path.rstrip("/").rsplit("/", 1)[-1]
-        data = json.loads((folder / f"{view}.json").read_text(encoding="utf-8"))
+        saved = folder / f"{view}.json"
+        if not saved.is_file():
+            raise ViewUnavailable(f"{saved.name} 없음")
+        data = json.loads(saved.read_text(encoding="utf-8"))
         if not isinstance(data, Mapping):
             raise ContractError(f"{view}.json 이 JSON 객체가 아니다")
         return data
@@ -138,7 +155,7 @@ def file_fetcher(folder: Path) -> Fetch:
 
 def _json_body(path: str, status: int, body: bytes) -> Mapping[str, Any]:
     if status != 200:
-        raise ContractError(f"{path}: HTTP {status}")
+        raise ViewUnavailable(f"{path}: HTTP {status}")
     data = json.loads(
         body.decode("utf-8")
     )  # 표준 JSON — NaN 토큰이면 여기서 멈추지 않으므로 아래에서 본다
@@ -251,32 +268,53 @@ def block_from_payload(spec: fp_registry.BlockSpec, payload: Any, *, keep: bool)
     raise ContractError(f"{spec.id}: 이 도구가 아직 모르는 갈래 {spec.kind}")
 
 
+def view_path(registry: fp_registry.Registry, spec: fp_registry.BlockSpec) -> str:
+    """덩이를 내리는 창구 경로 — 등록표 `api.path` 가 있으면 그것, 없으면 약속의 `view_path` 꼴."""
+    api = spec.api or {}
+    if api.get("path"):
+        return str(api["path"])
+    path_form = str(registry.contract.get("view_path", "/api/v1/views/{view}"))
+    return path_form.format(view=api["view"])
+
+
+@dataclass
+class Captured:
+    """새 서버 쪽 한 판 — 덩이 · 창구마다 응답 머리(meta) · 답하지 않은 창구와 까닭."""
+
+    blocks: dict[str, fp_core.Block] = field(default_factory=dict)
+    metas: dict[str, Any] = field(default_factory=dict)
+    unavailable: dict[str, str] = field(default_factory=dict)
+
+
 def capture(
     registry: fp_registry.Registry,
     fetch: Fetch,
     query: Mapping[str, str],
     *,
     keep: bool = False,
-) -> tuple[dict[str, fp_core.Block], dict[str, Any]]:
-    """새 서버 자리가 찬 덩이 — (덩이, 응답 머리 meta 들)."""
-    path_form = str(registry.contract.get("view_path", "/api/v1/views/{view}"))
-    by_view: dict[str, list[fp_registry.BlockSpec]] = {}
+) -> Captured:
+    """새 서버 자리가 찬 덩이. 답하지 않는 창구는 건너뛴다(그 덩이는 없음) — 받은 응답의 꼴이 틀리면
+    멈춘다."""
+    by_path: dict[str, list[fp_registry.BlockSpec]] = {}
     for spec in registry.blocks():
         if spec.api:
-            by_view.setdefault(str(spec.api["view"]), []).append(spec)
-    blocks: dict[str, fp_core.Block] = {}
-    metas: dict[str, Any] = {}
-    for view, specs in sorted(by_view.items()):
-        response = fetch(path_form.format(view=view), query)
+            by_path.setdefault(view_path(registry, spec), []).append(spec)
+    done = Captured()
+    for path, specs in sorted(by_path.items()):
+        try:
+            response = fetch(path, query)
+        except ViewUnavailable as exc:
+            done.unavailable[path] = str(exc)
+            continue
         envelope = response.get("blocks")
         if not isinstance(envelope, Mapping):
-            raise ContractError(f"{view}: 응답 봉투에 blocks 객체가 없다")
-        metas[view] = response.get("meta")
+            raise ContractError(f"{path}: 응답 봉투에 blocks 객체가 없다")
+        done.metas[path] = response.get("meta")
         for spec in specs:
             name = str((spec.api or {}).get("block") or spec.id)
             if name in envelope:
-                blocks[spec.id] = block_from_payload(spec, envelope[name], keep=keep)
-    return blocks, metas
+                done.blocks[spec.id] = block_from_payload(spec, envelope[name], keep=keep)
+    return done
 
 
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -324,31 +362,37 @@ def main(argv: Sequence[str] | None = None) -> int:
         if value
     }
     try:
-        blocks, metas = capture(registry, fetch, query, keep=keep)
+        done = capture(registry, fetch, query, keep=keep)
     except ContractError as exc:
         print(f"멈춤 — 응답이 약속한 꼴이 아니다: {exc}", file=sys.stderr)
         return 1
+    for reason in sorted(done.unavailable.values()):
+        print(f"창구 답 없음 — {reason}(그 덩이는 「오른쪽에 없음」 으로 나온다)", file=sys.stderr)
     period = next(
         (
-            meta.get("period")
-            for meta in metas.values()
+            meta["period"]
+            for meta in done.metas.values()
             if isinstance(meta, Mapping) and meta.get("period")
         ),
         None,
     )
     header = {
         "route": "api",
+        # 입력 · 오늘은 이 도구에 준 값이다 — 서버가 그 사본 · 그 날을 썼는지는 서버 갈래가 지킨다.
         "input": fp_service.input_identity(Path(args.sim), Path(args.eq)),
         "today": str(args.today),
         **({"period": [int(part) for part in period]} if period else {}),
         "registry": registry.schema,
         "keep_values": keep,
-        "views": sorted(metas),
+        "views": sorted(done.metas),
+        "unavailable": done.unavailable,
     }
     Path(args.out).write_text(
-        json.dumps(fp_core.manifest(header, blocks), ensure_ascii=False, indent=1), encoding="utf-8"
+        json.dumps(fp_core.manifest(header, done.blocks), ensure_ascii=False, indent=1),
+        encoding="utf-8",
     )
-    print(f"새 서버 덩이 {len(blocks)} · 창구 {len(metas)} → {Path(args.out).name}")
+    counts = f"덩이 {len(done.blocks)} · 창구 {len(done.metas)} · 답 없음 {len(done.unavailable)}"
+    print(f"새 서버 {counts} → {Path(args.out).name}")
     return 0
 
 

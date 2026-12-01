@@ -200,7 +200,7 @@ def test_service_main_writes_a_manifest_without_values(
 
 
 # --------------------------------------------------------------------------- 새 서버 쪽
-def _contract_payloads(frame: pd.DataFrame, *, dumps_frame: bool = True) -> dict[str, Any]:
+def _contract_payloads(frame: pd.DataFrame) -> dict[str, Any]:
     columns = [{"name": "년월", "label": "년월"}, {"name": "소요대수", "label": "소요대수"}]
     rows = [
         [{"value": int(month), "text": f"{int(month) // 100 % 100}.{int(month) % 100:02d}"},
@@ -224,12 +224,8 @@ def _stub_app(payload: dict[str, Any], *, raw_body: bytes | None = None) -> Star
         assert request.query_params.get("today") == "2026-11-02"
         return JSONResponse({"blocks": payload, "meta": {"period": [202601, 202812]}})
 
-    return Starlette(
-        routes=[
-            Route("/api/v1/views/static-capa", view),
-            Route("/api/v1/views/shell-manifest", view),
-        ]
-    )
+    # 껍데기 manifest 창구는 일부러 두지 않는다 — 새 서버가 화면을 하나씩 옮기는 동안의 꼴.
+    return Starlette(routes=[Route("/api/v1/views/static-capa", view)])
 
 
 def _frame() -> pd.DataFrame:
@@ -242,9 +238,11 @@ def test_api_capture_reads_the_contract_into_the_same_digests() -> None:
     registry = fp_registry.load()
     frame = _frame()
     fetch = fp_api.asgi_fetcher(_stub_app(_contract_payloads(frame)))
-    blocks, metas = fp_api.capture(registry, fetch, {"today": "2026-11-02"})
+    done = fp_api.capture(registry, fetch, {"today": "2026-11-02"})
+    blocks = done.blocks
 
-    assert metas["static-capa"] == {"period": [202601, 202812]}
+    assert done.metas == {"/api/v1/views/static-capa": {"period": [202601, 202812]}}
+    assert list(done.unavailable) == ["/api/v1/shell/manifest"], "없는 창구는 멈추지 않고 적는다"
     assert set(blocks) == {
         "static_capa/title",
         "static_capa/warning.table",
@@ -264,16 +262,16 @@ def test_api_capture_reads_the_contract_into_the_same_digests() -> None:
 def test_api_capture_flags_the_to_json_truncation() -> None:
     registry = fp_registry.load()
     frame = _frame()
-    good, _ = fp_api.capture(
+    good = fp_api.capture(
         registry, fp_api.asgi_fetcher(_stub_app(_contract_payloads(frame))), {"today": "2026-11-02"}
-    )
+    ).blocks
     cut = json.loads(frame.to_json(orient="split"))  # 기본 double_precision=10
     truncated = pd.DataFrame(cut["data"], columns=cut["columns"])
-    bad, _ = fp_api.capture(
+    bad = fp_api.capture(
         registry,
         fp_api.asgi_fetcher(_stub_app(_contract_payloads(truncated))),
         {"today": "2026-11-02"},
-    )
+    ).blocks
 
     found = fp_core.compare(
         fp_core.manifest({"input": "i", "today": "d"}, good),
@@ -294,6 +292,26 @@ def test_api_capture_refuses_nan_tokens_and_broken_shapes() -> None:
         fp_api.capture(registry, fp_api.asgi_fetcher(_stub_app(broken)), {"today": "2026-11-02"})
     with pytest.raises(fp_api.ContractError, match="blocks"):
         fp_api.capture(registry, fp_api.asgi_fetcher(_stub_app({}, raw_body=b"{}")), {})
+
+
+def test_api_main_keeps_going_when_a_view_is_missing(
+    seed_copy: tuple[Path, Path], tmp_path: Path
+) -> None:
+    """저장해 둔 응답에 껍데기 창구가 없어도 Static Capa 덩이는 뜨고, 머리에 답 없는 창구가
+    남는다."""
+    sim, eq = seed_copy
+    saved = tmp_path / "responses"
+    saved.mkdir()
+    body = {"blocks": _contract_payloads(_frame()), "meta": {"period": [202601, 202812]}}
+    (saved / "static-capa.json").write_text(json.dumps(body), encoding="utf-8")
+    out = tmp_path / "api.json"
+    argv = ["--responses", str(saved), "--sim", str(sim), "--eq", str(eq), "--out", str(out)]
+
+    assert fp_api.main(argv) == 0
+    manifest = fp_core.load_manifest(out.read_text(encoding="utf-8"))
+    assert "static_capa/warning.table" in manifest["blocks"]
+    assert list(manifest["header"]["unavailable"]) == ["/api/v1/shell/manifest"]
+    assert manifest["header"]["period"] == [202601, 202812]
 
 
 # --------------------------------------------------------------------------- 견주기 CLI
@@ -341,3 +359,24 @@ def test_screen_capture_runs_on_the_seed_copy(seed_copy: tuple[Path, Path], tmp_
         "static_capa/warning.heading",
     } <= present
     assert present <= set(fp_registry.load().api_block_ids()), "지문 목록에는 등록표 id 만"
+
+
+def test_screen_capture_stops_when_the_registry_count_is_off(
+    seed_copy: tuple[Path, Path], tmp_path: Path
+) -> None:
+    """등록표가 적은 구획 수가 화면과 다르면 「위치 어긋남」 으로 멈춘다 — 표가 하나 더 서면 뒤
+    번호가 밀린다."""
+    sim, eq = seed_copy
+    data = json.loads(fp_registry.REGISTRY_PATH.read_text(encoding="utf-8"))
+    screen = next(item for item in data["screens"] if item["id"] == "static_capa")
+    for block in screen["blocks"]:
+        if block["apptest"].get("source") == "section":
+            block["apptest"]["count"] = 3
+    registry = tmp_path / "registry.json"
+    registry.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    out = tmp_path / "screens.json"
+    argv = ["--sim", str(sim), "--eq", str(eq), "--work", str(tmp_path / "w"), "--out", str(out)]
+
+    assert fp_screens.main([*argv, "--registry", str(registry)]) != 0
+    report = json.loads(out.with_suffix(".report.json").read_text(encoding="utf-8"))
+    assert "위치 어긋남" in str(report["pages"]["static_capa"]["error"])
