@@ -42,22 +42,91 @@ COMPARE_KEY = "space_compare_official_v1"
 ARRIVAL_KEY = "space_arrival_dates_v1"
 
 
-@pytest.fixture
-def fleet(tmp_path: Path) -> Path:
-    """합성 데모 fleet 을 저장본 하나로 세운 설비 DB(오늘 기준)."""
+def _saved_fleet(
+    database: Path, master: pd.DataFrame, *, inactive: dict[tuple[str, str], str] | None = None
+) -> Path:
+    """설비 마스터 하나를 저장본으로 세우고(비활성 층이 있으면 층 사용 상태도) 두 DB 경로를
+    잡는다."""
     today = date.today()
-    database = tmp_path / "space_island.duckdb"
     repository = DuckDBEquipmentRepository(database)
     repository.initialize()
     repository.save_snapshot(
-        sample_equipment_baseline(),
-        sample_equipment_master(anchor_date=today),
-        sample_downtime_schedule(anchor_date=today),
+        sample_equipment_baseline(), master, sample_downtime_schedule(anchor_date=today)
     )
+    if inactive:
+        repository.save_floor_states(inactive, expected_version=None, source="test")
     clear_equipment_repository()
     settings.EQUIPMENT_DUCKDB_PATH = database
     settings.DUCKDB_PATH = database.with_name(f"{database.stem}_simulation.duckdb")
     return database
+
+
+@pytest.fixture
+def fleet(tmp_path: Path) -> Path:
+    """합성 데모 fleet 을 저장본 하나로 세운 설비 DB(오늘 기준)."""
+    return _saved_fleet(
+        tmp_path / "space_island.duckdb", sample_equipment_master(anchor_date=date.today())
+    )
+
+
+# 가장자리 표본 — 합성 데모 fleet 에 화면 짜맞춤 갈래가 갈리는 자리를 얹는다(값은 모두 합성).
+EDGE_INACTIVE_FLOOR = ("C4", "2F")
+EDGE_MODULE_PARENT = "DEMO-EDGE-MAIN"
+_MODULE_SHARED_COLUMNS = (
+    "Area Code",
+    "공정대분류",
+    "공정소분류",
+    "Maker",
+    "Model",
+    "공정구분",
+    "투자Capa",
+    "투자구분",
+    "사용기준",
+)
+
+
+def _edge_master() -> pd.DataFrame:
+    """합성 데모 fleet + 가장자리: 층 미정 미배치(동만 있음) · 같은 층 미배치 · 레이아웃표시 N
+    (레이아웃 제외) · 모듈 묶음(Main 설비 하나에 넷 — 설비지분 0.25) · 미확인(반입 일정 지남 ·
+    실적 없음 · 계획)."""
+    master = sample_equipment_master(anchor_date=date.today())
+    located = master["X좌표"].notna()
+
+    def copy_of(where: pd.Series, name: str, **values: object) -> dict[str, object]:
+        row: dict[str, object] = master.loc[master.index[where][0]].to_dict()
+        return {**row, "설비명": name, "X좌표": None, "Y좌표": None, **values}
+
+    c1 = master["동"].eq("C1") & located
+    c2_2f = master["동"].eq("C2") & master["층"].eq("2F") & located
+    extra = pd.DataFrame(
+        [
+            copy_of(c1, "DEMO-EDGE-U1", 층=None),
+            copy_of(c2_2f, "DEMO-EDGE-U2"),
+            copy_of(c1, "DEMO-EDGE-X1", 동=None, 층=None, 레이아웃표시="N"),
+        ]
+    ).astype(master.dtypes.to_dict())
+    edge = pd.concat([master, extra], ignore_index=True)
+    modules = list(edge.index[edge["동"].eq("C2") & edge["층"].eq("3F")])[:4]
+    edge.loc[modules, "Main 설비"] = EDGE_MODULE_PARENT
+    for column in _MODULE_SHARED_COLUMNS:
+        edge.loc[modules, column] = edge.loc[modules[0], column]
+    overdue = edge.index[
+        edge["반입일정"].lt(pd.Timestamp(date.today()))
+        & edge["반입실적"].isna()
+        & edge["Qual상태"].ne("완료")
+        & edge["X좌표"].notna()
+        & ~edge.index.isin(modules)
+    ]
+    edge.loc[overdue[:1], "반입상태"] = "계획"
+    return edge
+
+
+@pytest.fixture
+def edge_fleet(tmp_path: Path) -> Path:
+    """가장자리 표본 + 호기가 있는 비활성 층 하나."""
+    return _saved_fleet(
+        tmp_path / "space_edge.duckdb", _edge_master(), inactive={EDGE_INACTIVE_FLOOR: "UNUSED"}
+    )
 
 
 @pytest.fixture
@@ -308,3 +377,165 @@ def test_island_inherits_the_streamlit_variables_from_the_tokens() -> None:
     assert "--st-secondary-background-color: #FFFFFF;" in light
     assert "--st-font:" not in tokens
     assert '--st-font: "Source Sans", sans-serif;' in own
+
+
+def _edge_context(database: Path) -> space_editor.SpaceContext:
+    return space_editor.open_context(str(database), today=None, as_of=None, basis=None)
+
+
+def test_edge_fleet_views_match_the_page(edge_fleet: Path, captured: list[dict[str, Any]]) -> None:
+    """가장자리 표본(비활성 층 · 층 미정 · 동·층 미정 · 레이아웃 제외 · 모듈 지분 · 미확인)에서도 층
+    보기 · FAB 보기가 지금 화면과 통째로 같다 — 표본이 그 갈래를 실제로 드는지 먼저 본다."""
+    from capa_simulation.services.fab_layout import FLOOR_KEYS, floor_param
+
+    context = _edge_context(edge_fleet)
+    floors = _floors_with_units(edge_fleet)
+    inactive = floor_param(EDGE_INACTIVE_FLOOR)
+    assert inactive in floors and EDGE_INACTIVE_FLOOR in context.floor_states.inactive
+    assert not context.rows["excluded"].empty and not context.rows["unplaced"].empty
+    fab = space_editor.fab_view(context)
+    assert "동·층 미정" in fab.data["summary"] and "비활성 층 9대" in fab.data["summary"]
+    assert fab.data["unconfirmed"] > 0
+    c1 = space_editor.floor_view(context, ("C1", "1F"))
+    assert "층 미정 미배치" in c1.data["summary"]
+    modules = space_editor.floor_view(context, ("C2", "3F"))
+    assert any(item["share"] < 1 for item in modules.data["items"])
+    empty = next(
+        floor_param(key)
+        for key in FLOOR_KEYS
+        if floor_param(key) not in floors and key not in context.floor_states.inactive
+    )
+    for floor in [*floors, empty]:
+        captured.clear()
+        page = _page_call(edge_fleet, captured, floor=floor)
+        assert page["key"].startswith("space_layout_viewer_"), (floor, page["key"])
+        mine = space_editor.floor_view(_edge_context(edge_fleet), space_editor.parse_floor(floor))
+        assert _canonical(_island(mine)) == _canonical(page), floor
+    captured.clear()
+    page = _page_call(edge_fleet, captured, floor=None)
+    assert _canonical(_island(space_editor.fab_view(_edge_context(edge_fleet)))) == _canonical(page)
+
+
+def test_edge_fleet_editors_match_the_page(
+    edge_fleet: Path, captured: list[dict[str, Any]]
+) -> None:
+    """가장자리 표본의 층 편집기(비활성 층 포함 — 층 고르기 목록에 그 층을 남긴다) · FAB 편집기도
+    같다."""
+    from capa_simulation.services.fab_layout import floor_param
+
+    inactive = floor_param(EDGE_INACTIVE_FLOOR)
+    for floor in _floors_with_units(edge_fleet):
+        captured.clear()
+        page = _page_call(edge_fleet, captured, floor=floor, state={EDIT_MODE_KEY: True})
+        assert page["key"].startswith("space_layout_editor_"), (floor, page["key"])
+        context = _edge_context(edge_fleet)
+        mine = _canonical(
+            _island(space_editor.floor_editor(context, space_editor.parse_floor(floor)))
+        )
+        expected = _canonical(page)
+        expected["data"].pop("sheetEdit")
+        mine["data"].pop("sheetEdit")
+        assert mine == expected, floor
+        if floor == inactive:
+            assert "C4 2F" in mine["data"]["floors"]
+    captured.clear()
+    page = _page_call(edge_fleet, captured, floor=None, state={FAB_EDIT_MODE_KEY: True})
+    mine = _canonical(_island(space_editor.fab_editor(_edge_context(edge_fleet))))
+    assert mine == _canonical(page)
+
+
+def test_as_of_outside_the_range_is_clamped_like_the_page(
+    fleet: Path, captured: list[dict[str, Any]]
+) -> None:
+    """범위 밖 기준일은 지금 화면처럼 끝날로 당긴다(창구 질의 · 화면 세션 값 모두)."""
+    floor = _floors_with_units(fleet)[0]
+    far = date.today() + timedelta(days=3 * 366)
+    page = _page_call(fleet, captured, floor=floor, state={AS_OF_KEY: far})
+    context = space_editor.open_context(str(fleet), today=None, as_of=far, basis=None)
+    assert context.as_of == context.as_of_bounds[1] < far
+    mine = space_editor.floor_view(context, space_editor.parse_floor(floor))
+    assert _canonical(_island(mine)) == _canonical(page)
+    app = _api(fleet)
+    meta = json.loads(
+        http(app, "GET", f"/api/v1/space/floors/{floor}/view?asOf={far.isoformat()}").body
+    )["data"]["meta"]
+    assert meta["asOf"] == meta["asOfRange"][1]
+
+
+def test_fab_apply_refuses_a_canvas_the_drawn_layout_does_not_fit(fleet: Path) -> None:
+    """요소를 모두 지우면 기본 배치를 그린다 — 그 배치가 들지 않는 작은 캔버스는 지금 검증
+    (`require_fab_layout_fits`)대로 거절한다."""
+    app = _api(fleet)
+    fab = json.loads(http(app, "GET", "/api/v1/space/fab/editor").body)["data"]["editor"]["data"]
+    answer = json.loads(
+        http(
+            app,
+            "POST",
+            "/api/v1/space/fab/apply",
+            body=json.dumps(
+                {
+                    "epoch": fab["epoch"],
+                    "changes": [],
+                    "canvas": {"width": 20, "height": 20},
+                    "marks": [],
+                }
+            ).encode(),
+        ).body
+    )["data"]
+    assert answer["accepted"] is False
+    assert "FAB 캔버스 20 × 20 밖" in answer["message"]
+
+
+def test_new_unit_lock_refuses_created_units(fleet: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """새 호기 잠금(`edit_mode.new_units` 거짓)이면 새 호기를 넣는 적용을 그 까닭으로 거절한다 —
+    잠금이 없으면 같은 적용을 받는다."""
+    from dataclasses import replace
+
+    app = _api(fleet)
+    floor = _floors_with_units(fleet)[0]
+    data = json.loads(http(app, "GET", f"/api/v1/space/floors/{floor}/editor").body)["data"][
+        "editor"
+    ]["data"]
+    process = data["newUnit"]["processes"][0]
+    body = {
+        "epoch": data["epoch"],
+        "cells": [],
+        "changes": [
+            {
+                "id": "DEMO-EDGE-NEW",
+                "created": {"process": process, "existing": True},
+                "placed": False,
+                "w": 10,
+                "h": 10,
+            }
+        ],
+        "ghosts": [],
+        "renames": [],
+        "canvas": None,
+        "marks": None,
+        "groupLabels": [],
+        "stack": None,
+    }
+
+    def apply() -> dict[str, Any]:
+        answer = http(
+            app,
+            "POST",
+            f"/api/v1/space/floors/{floor}/apply",
+            body=json.dumps(body).encode(),
+            headers={"content-type": "application/json"},
+        )
+        result: dict[str, Any] = json.loads(answer.body)["data"]
+        return result
+
+    assert apply()["draft"]["created"] == ["DEMO-EDGE-NEW"]
+    real = space_editor._edit_mode
+    monkeypatch.setattr(
+        space_editor,
+        "_edit_mode",
+        lambda context: replace(
+            real(context), new_units=False, new_unit_reason="새 호기 잠금 시험"
+        ),
+    )
+    refused = apply()
+    assert refused["accepted"] is False and "새 호기 잠금 시험" in refused["message"]
