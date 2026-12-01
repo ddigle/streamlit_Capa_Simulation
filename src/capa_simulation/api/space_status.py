@@ -51,6 +51,10 @@ BASIS_HELP: Final = (
     "— "
     "켠 동안 사이드바에 시나리오·조회기간 줄이 섭니다."
 )
+# 이 판이 아직 싣지 않는 색 기준 — 라디오에는 서되 꺼진 칸이고 풍선이 까닭이다(assumptions).
+SHORTENING_LOCK: Final = (
+    "시험 빌드는 「필요 단축」 보기(필요 단축 일정과 같은 계획 계산)를 아직 싣지 않습니다."
+)
 CAPA_EMPTY: Final = ("투자Capa 값 없음", "숫자로 읽히는 투자Capa 값이 없어 모든 상자가 회색입니다.")
 COMPARE_COLUMN: Final = "공식과 다름"
 COMPARE_COLUMN_HELP: Final = (
@@ -166,6 +170,7 @@ def search_targets(context: SpaceContext) -> dict[str, Any]:
     도면에 서지 않은 까닭 한 마디(`_search_miss`)."""
     import pandas as pd
 
+    from capa_simulation.api.space_draft import plain_text
     from capa_simulation.components.literal_markdown import quoted
     from capa_simulation.components.space_layout import (
         SEARCH_EXCLUDED,
@@ -205,7 +210,7 @@ def search_targets(context: SpaceContext) -> dict[str, Any]:
                 if target.group is not None and target.lead is not None
                 else ""
             )
-            message = f"{quoted(name)} {where} · {why}{tail}"
+            message = plain_text(f"{quoted(name)} {where} · {why}{tail}")
         out[name] = {
             "floor": floor_param(target.floor),
             "place": target.place,
@@ -219,7 +224,11 @@ def search_targets(context: SpaceContext) -> dict[str, Any]:
 def card(context: SpaceContext) -> dict[str, Any]:
     """「Space 조건」 카드 — 색 기준 라디오(세 기준) · 그 기준의 그룹 체크(색 견본) · 투자Capa
     값 없음 한 마디."""
-    from capa_simulation.services.space_color_basis import COLOR_BASES, color_basis_groups
+    from capa_simulation.services.space_color_basis import (
+        COLOR_BASES,
+        COLOR_BASIS_SHORTENING,
+        color_basis_groups,
+    )
 
     choice = context.choice
     groups = color_basis_groups(choice.basis, choice.capa)
@@ -228,6 +237,7 @@ def card(context: SpaceContext) -> dict[str, Any]:
         "label": BASIS_LABEL,
         "help": BASIS_HELP,
         "options": list(COLOR_BASES),
+        "locked": {COLOR_BASIS_SHORTENING: SHORTENING_LOCK},
         "value": choice.basis,
         "groups": [
             {"name": group, "on": group in choice.enabled, "fill": fills.get(group)}
@@ -474,6 +484,7 @@ def _floor_draft(raw: object) -> dict[FloorKey, str]:
 def save_floor_states(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
     """층 사용 저장 — 지금 `space_floor_list._save` · `_confirm_save` · `_write` 와 같은 차례(등급 →
     사유 검증 → 호기 남은 층 끄기 확인 → 버전 대조 쓰기)."""
+    from capa_simulation.api.space_draft import plain_text
     from capa_simulation.api.space_editor import SpaceRequestError, _edit_mode
     from capa_simulation.auth import grades
     from capa_simulation.components import space_floor_list as sfl
@@ -518,8 +529,8 @@ def save_floor_states(context: SpaceContext, body: Mapping[str, Any]) -> dict[st
             "saved": False,
             "confirm": {
                 "floors": [list(item) for item in risky],
-                "line": sfl._risky_line(risky),
-                "overlays": sfl._overlay_lines(database, risky),
+                "line": plain_text(sfl._risky_line(risky)),
+                "overlays": [plain_text(line) for line in sfl._overlay_lines(database, risky)],
                 "help": sfl._CONFIRM_HELP,
             },
         }
@@ -531,7 +542,7 @@ def save_floor_states(context: SpaceContext, body: Mapping[str, Any]) -> dict[st
         return {
             "saved": False,
             "kind": "warning",
-            "message": (
+            "message": plain_text(
                 f"{bootstrap_error_message(error)} 편집표를 최신 저장본으로 다시 세웠습니다 — 다시 "
                 "고친 뒤 저장하세요."
             ),
@@ -548,7 +559,11 @@ def save_floor_states(context: SpaceContext, body: Mapping[str, Any]) -> dict[st
         return {"saved": False, "kind": "info", "message": "바뀐 층이 없습니다."}
     clear_floor_state_cache()
     states: FloorStates = load_floor_states(database)
-    return {"saved": True, "message": sfl._saved_message(draft), "version": states.version}
+    return {
+        "saved": True,
+        "message": plain_text(sfl._saved_message(draft)),
+        "version": states.version,
+    }
 
 
 def _unit_counts(context: SpaceContext) -> dict[FloorKey, int]:
@@ -657,7 +672,7 @@ def draft_route(request: Request) -> JSONResponse:
 
 
 def _save(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
-    from capa_simulation.api.space_draft import SaveRefused, open_draft, save
+    from capa_simulation.api.space_draft import SaveRefused, open_draft, plain_text, save
     from capa_simulation.page_bootstrap import bootstrap_error_message
 
     opened = open_draft(context, create=False)
@@ -677,10 +692,13 @@ def _save(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
             saved_by.strip() or None if isinstance(saved_by, str) else None,
         )
     except SaveRefused as error:
-        return {"saved": False, "message": f"저장하지 못했습니다: {error}"}
+        return {"saved": False, "message": plain_text(f"저장하지 못했습니다: {error}")}
     except ValueError as error:
-        return {"saved": False, "message": f"저장하지 못했습니다: {bootstrap_error_message(error)}"}
-    return {"saved": True, "message": message}
+        return {
+            "saved": False,
+            "message": plain_text(f"저장하지 못했습니다: {bootstrap_error_message(error)}"),
+        }
+    return {"saved": True, "message": plain_text(message)}
 
 
 async def draft_save_route(request: Request) -> JSONResponse:

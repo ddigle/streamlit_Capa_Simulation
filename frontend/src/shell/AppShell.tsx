@@ -47,6 +47,7 @@ const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
   load_conversion: lazy(() => import('../screens/load_conversion/index.tsx')),
   scenario_management: lazy(() => import('../screens/scenario_management/index.tsx')),
   available_equipment_status: lazy(() => import('../screens/available_equipment_status/index.tsx')),
+  space_status: lazy(() => import('../screens/space_status/index.tsx')),
 }
 const NARROW = '(max-width: 767.98px)'
 

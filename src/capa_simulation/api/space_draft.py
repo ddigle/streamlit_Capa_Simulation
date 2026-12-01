@@ -26,6 +26,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 import uuid
@@ -476,6 +477,15 @@ DISCARD_FAB_HELP: Final = "설비·층 배치 편집은 두고 S.PKG FAB 전체 
 NOTE_PLACEHOLDER_EXAMPLE: Final = "C1 1F 반입구 앞 정리"
 
 
+_MARKDOWN_ESCAPE: Final = re.compile(r"\\([\\`*_{}\[\]()#+\-.!~|<>])")
+
+
+def plain_text(text: str) -> str:
+    """마크다운 자리 글(지금 화면 알림 · 성공 글 — `literal_markdown` · `quoted` 가 막은 글)을
+    알림 칸이 그대로 그리는 맨 글로 — 막은 역빗금만 걷는다(새 알림 칸은 마크다운을 안 그린다)."""
+    return _MARKDOWN_ESCAPE.sub(r"\1", text)
+
+
 def plain(value: Any) -> Any:
     """표 칸 하나를 JSON 값으로 — 빈 값은 None, numpy 수는 파이썬 수, 날짜는 ISO 글."""
     import math
@@ -513,7 +523,11 @@ def summary(context: SpaceContext, draft: SpaceDraft | None, *, editable: bool) 
     바뀐 호기 · 이름 바꿈 · 잠금."""
     import pandas as pd
 
-    from capa_simulation.components.saved_note import note_placeholder
+    from capa_simulation.components.equipment_save_fields import (
+        SAVED_BY_LABEL,
+        SAVED_BY_PLACEHOLDER,
+    )
+    from capa_simulation.components.saved_note import NOTE_LABEL, note_placeholder
     from capa_simulation.services.equipment_bulk_delete import BASELINE_TARGET, DOWNTIME_TARGET
     from capa_simulation.services.space_layout_edit import (
         downtime_with_renames,
@@ -532,6 +546,9 @@ def summary(context: SpaceContext, draft: SpaceDraft | None, *, editable: bool) 
             "discardHelp": IDLE_DISCARD_HELP,
         },
         "notePlaceholder": note_placeholder(NOTE_PLACEHOLDER_EXAMPLE),
+        "noteLabel": NOTE_LABEL,
+        "savedByLabel": SAVED_BY_LABEL,
+        "savedByPlaceholder": SAVED_BY_PLACEHOLDER,
         "draftId": draft.draft_id if draft is not None else None,
         "generation": draft.generation if draft is not None else 0,
     }

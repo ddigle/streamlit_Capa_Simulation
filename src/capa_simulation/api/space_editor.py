@@ -544,6 +544,7 @@ def floor_view(
     compare: bool = False,
     arrival: bool = False,
     pending_save: bool = False,
+    focus: Mapping[str, str] | None = None,
 ) -> EditorCall:
     """층 상세 **뷰어** data(진입 **V**) — 화면 층 보기 회차와 같은 재료로
     `render_space_layout_viewer` 를 부른다."""
@@ -635,10 +636,11 @@ def floor_view(
         legend=legend,
         pending_save=pending_save,
         sheet={**sheet, "csv": dict(sheet_csv)},
-        # 필요 단축 보기 · 설비 찾기 맞춤이 없는 판 — 편집기는 pick · focusHidden 을 보내지 않는다.
+        # 필요 단축 보기가 없는 판 — 편집기는 pick 을 보내지 않는다. 「설비 찾기」 맞춤(`focus`)은
+        # 그 층을 연 첫 보기에 한 번 간다(화면 `_take_unit_focus` 와 같은 {id, token}).
         pick_to_server=False,
         arrival_dates=arrival,
-        focus=None,
+        focus=dict(focus) if focus else None,
         on_focus_hidden=_ignore,
         **_print_arguments(render_space_layout_viewer, context),
     )
@@ -1479,9 +1481,46 @@ def _open_confirm(request: Request) -> str:
     return FLOOR_OPEN_CONFIRM
 
 
+# 지금 화면 글(`app_pages/space_status.py` `INACTIVE_FLOOR_HELP` · `_search_hidden`).
+INACTIVE_FLOOR_HELP: Final = (
+    "FAB 도면·층 바로 가기·「다른 층으로 보내기」에서 빠집니다. 호기는 그대로이고 FAB 전체 층 목록 "
+    "표의 「사용 편집」에서 다시 켭니다."
+)
+
+
+def _floor_notes(context: SpaceContext, key: FloorKey) -> dict[str, Any]:
+    """층 상세 머리 재료 — 비활성 층 배너(표지 · 사유 · 풍선)와 「설비 찾기」 맞춤이 숨은 날의 안내
+    낱말(`_search_hidden` — 알림창 한 마디)."""
+    from capa_simulation.services.fab_layout import floor_label
+    from capa_simulation.services.floor_state import inactive_label
+
+    reason = context.floor_states.reason_of(key)
+    return {
+        "inactive": (
+            {"mark": "비활성 층", "reason": inactive_label(reason), "help": INACTIVE_FLOOR_HELP}
+            if reason is not None
+            else None
+        ),
+        "focusHidden": {
+            "where": f"{floor_label(key)} · {context.as_of.isoformat()}에",
+            "covered": "겹쳐 숨긴 반입 예정",
+            "hidden": "도면에 보이지 않음",
+        },
+    }
+
+
+def _focus(request: Request) -> dict[str, str] | None:
+    """질의 `focus` · `focusToken` — 「설비 찾기」 로 연 층의 맞춤 대상(한 번)."""
+    unit = request.query_params.get("focus")
+    token = request.query_params.get("focusToken")
+    if not unit or not token or len(unit) > 200 or len(token) > 64:
+        return None
+    return {"id": unit, "token": token}
+
+
 def floor_view_route(request: Request) -> JSONResponse:
-    """층 상세 보기 data — 질의 `asOf` · `basis` · `off`(끈 그룹) · `compare=1` · `arrival=1`(스위치
-    판은 `today` 도)."""
+    """층 상세 보기 data — 질의 `asOf` · `basis` · `off`(끈 그룹) · `compare=1` · `arrival=1` ·
+    `focus` · `focusToken`(스위치 판은 `today` 도)."""
 
     def handle(request: Request) -> dict[str, Any]:
         key = parse_floor(str(request.path_params["floor"]))
@@ -1494,9 +1533,13 @@ def floor_view_route(request: Request) -> JSONResponse:
             compare=query.get("compare") == "1",
             arrival=query.get("arrival") == "1",
             pending_save=draft is not None and draft.has_changes(),
+            focus=_focus(request),
         )
         meta = _meta(context, scope="floor", editing=False, floor=key)
-        return {"editor": call.payload(), "meta": {**meta, **_draft_meta(draft, rebuilt)}}
+        return {
+            "editor": call.payload(),
+            "meta": {**meta, **_draft_meta(draft, rebuilt), **_floor_notes(context, key)},
+        }
 
     return _answer(handle, request)
 
@@ -1528,7 +1571,10 @@ def floor_editor_route(request: Request) -> JSONResponse:
         draft, rebuilt = _opened(context, create=False)
         call = floor_editor(context, key, draft)
         meta = _meta(context, scope="floor", editing=True, floor=key)
-        return {"editor": call.payload(), "meta": {**meta, **_draft_meta(draft, rebuilt)}}
+        return {
+            "editor": call.payload(),
+            "meta": {**meta, **_draft_meta(draft, rebuilt), **_floor_notes(context, key)},
+        }
 
     return _answer(handle, request)
 
