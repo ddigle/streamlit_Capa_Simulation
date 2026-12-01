@@ -1,0 +1,4 @@
+# 꾸러미 · 빌드 결과물 · 타입 검사 캐시 — 커밋하지 않는다(결과물 커밋은 배포에 싣는 날 정한다).
+node_modules/
+release/
+*.tsbuildinfo

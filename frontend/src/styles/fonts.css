@@ -1,0 +1,18 @@
+/* 제목 · 큰 숫자 글꼴(Archivo 부분 글꼴 — SIL OFL 1.1, 고지는 assets/fonts/OFL.txt). 지금 앱 값 그대로:
+   font-display swap · ASCII 만(U+20-7E — 한글은 본문 글꼴로 떨어진다). 바깥 글꼴 서버는 쓰지 않는다. */
+@font-face {
+  font-family: CapaDisplay;
+  src: url('../assets/fonts/archivo-700.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+20-7E;
+}
+@font-face {
+  font-family: CapaDisplay;
+  src: url('../assets/fonts/archivo-800.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+20-7E;
+}

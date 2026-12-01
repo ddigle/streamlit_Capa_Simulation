@@ -1,0 +1,133 @@
+# Purpose: 새 화면 꾸러미 잠금 파일에서 라이선스 목록을 뽑고 허용 목록 밖이면 멈춘다(Node 없이).
+
+"""새 화면 꾸러미 라이선스 목록(반입 첨부 · 허용 목록 그물).
+
+원천은 `frontend/package-lock.json`(잠금 파일 v3 — 꾸러미마다 `license` 칸이 있다)과 저장소에 든
+글꼴이다. 생성물 `frontend/third-party/licenses.json` 은
+
+- `runtime` — 결과물에 들 수 있는 꾸러미(`dev` 가 아닌 항목). 허용: `RUNTIME_ALLOWED`.
+- `dev` — 개발 도구(결과물에 안 듦). 허용: `RUNTIME_ALLOWED` + MPL-2.0(CSS 처리기 lightningcss).
+- `bundled_files` — 꾸러미가 아닌데 결과물에 드는 파일(Archivo 글꼴 — SIL OFL 1.1). Vite 의
+  `build.license` 는 npm 꾸러미만 모으므로 여기 따로 적는다.
+
+결과물에 실제로 묶인 꾸러미의 라이선스 전문은 빌드가 `frontend/release/.vite/license.md` 로 낸다.
+라이선스 원문 파일이 빈 꾸러미(지금 목록에는 없다 — 그림 엔진을 들이면 생긴다)는 그 전문에 이름만
+남으므로 들일 때 따로 본다.
+
+사용:
+
+    .venv/bin/python scripts/export_frontend_licenses.py          # 목록을 쓴다(허용 밖이면 실패)
+    .venv/bin/python scripts/export_frontend_licenses.py --check  # 다르거나 허용 밖이면 실패
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any, Final
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+FRONTEND = PROJECT_ROOT / "frontend"
+LOCK_FILE = FRONTEND / "package-lock.json"
+OUT_FILE = FRONTEND / "third-party" / "licenses.json"
+GENERATOR = "scripts/export_frontend_licenses.py"
+
+RUNTIME_ALLOWED: Final = frozenset(
+    {"MIT", "Apache-2.0", "ISC", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "Zlib"}
+)
+DEV_ALLOWED: Final = RUNTIME_ALLOWED | {"MPL-2.0"}
+BUNDLED_FILES: Final = (
+    {
+        "path": "frontend/src/assets/fonts/archivo-700.woff2",
+        "name": "Archivo (부분 글꼴 700)",
+        "license": "OFL-1.1",
+        "notice": "frontend/src/assets/fonts/OFL.txt",
+    },
+    {
+        "path": "frontend/src/assets/fonts/archivo-800.woff2",
+        "name": "Archivo (부분 글꼴 800)",
+        "license": "OFL-1.1",
+        "notice": "frontend/src/assets/fonts/OFL.txt",
+    },
+)
+
+
+def _name(key: str) -> str:
+    return key.rsplit("node_modules/", 1)[-1]
+
+
+def allowed(expression: str, permitted: frozenset[str]) -> bool:
+    """SPDX 식 하나가 허용 목록 안인가 — `A OR B` 는 하나만 맞아도 된다(`AND` 는 받지 않음)."""
+    text = expression.strip().removeprefix("(").removesuffix(")")
+    if " AND " in text or not text:
+        return False
+    return any(part.strip() in permitted for part in text.split(" OR "))
+
+
+def collect(lock: Mapping[str, Any]) -> dict[str, Any]:
+    if lock.get("lockfileVersion") != 3:
+        raise ValueError("package-lock.json 이 v3 이 아닙니다")
+    runtime: list[dict[str, str]] = []
+    dev: list[dict[str, str]] = []
+    for key, entry in sorted(lock["packages"].items()):
+        if not key:
+            continue
+        row = {
+            "name": _name(key),
+            "version": str(entry.get("version", "")),
+            "license": str(entry.get("license", "")),
+        }
+        (dev if entry.get("dev") else runtime).append(row)
+    return {
+        "_generated": f"생성물 — 손대지 않음 · 짓는 곳 {GENERATOR} · 원천 package-lock.json",
+        "runtime": runtime,
+        "dev": dev,
+        "bundled_files": list(BUNDLED_FILES),
+    }
+
+
+def refusals(listing: Mapping[str, Any]) -> list[str]:
+    """허용 목록 밖 항목(사람이 읽는 줄)."""
+    bad = [
+        f"runtime {row['name']}@{row['version']} {row['license'] or '(라이선스 없음)'}"
+        for row in listing["runtime"]
+        if not allowed(row["license"], RUNTIME_ALLOWED)
+    ]
+    bad += [
+        f"dev {row['name']}@{row['version']} {row['license'] or '(라이선스 없음)'}"
+        for row in listing["dev"]
+        if not allowed(row["license"], DEV_ALLOWED)
+    ]
+    return bad
+
+
+def render() -> str:
+    lock = json.loads(LOCK_FILE.read_text(encoding="utf-8"))
+    return json.dumps(collect(lock), ensure_ascii=False, indent=2) + "\n"
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="새 화면 라이선스 목록을 쓰거나 검사한다.")
+    parser.add_argument("--check", action="store_true", help="쓰지 않고 다르면 실패한다")
+    args = parser.parse_args(argv)
+    text = render()
+    bad = refusals(json.loads(text))
+    if bad:
+        print("허용 목록 밖 라이선스:\n" + "\n".join(bad))
+        return 1
+    current = OUT_FILE.read_text(encoding="utf-8") if OUT_FILE.is_file() else None
+    if args.check:
+        if current != text:
+            print(f"잠금 파일과 다름: {OUT_FILE.name} — 이 스크립트를 돌려 함께 커밋합니다.")
+            return 1
+        return 0
+    OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    OUT_FILE.write_text(text, encoding="utf-8", newline="\n")
+    print(f"{OUT_FILE.relative_to(PROJECT_ROOT).as_posix()} (바뀜 {int(current != text)})")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

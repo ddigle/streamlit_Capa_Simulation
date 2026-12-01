@@ -1,0 +1,144 @@
+/* 바깥 틀 — 색 · 서체 · 치수는 tokens.css(파이썬 토큰에서 뽑은 변수)만 쓴다. 색 글자 리터럴을 두지 않는다(UI-ACC-01). */
+:root {
+  /* 토큰이 아직 없는 틀 치수 — 지금 Streamlit 사이드바 폭 · 탭 줄 높이를 옮겨 적은 자리(토큰으로 올릴 후보). */
+  --shell-sidebar-width: 300px;
+  --shell-tabs-height: 2.25rem;
+  --shell-pad-y: 4px;
+  --shell-pad-x: 10px;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--capa-surface-page);
+  color: var(--capa-text);
+  font-family: var(--capa-font-family);
+  font-size: var(--st-base-font-size);
+  font-weight: var(--st-base-font-weight);
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+
+.capa-shell {
+  display: grid;
+  grid-template-columns: var(--shell-sidebar-width) minmax(0, 1fr);
+  height: 100%;
+}
+
+.capa-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+  padding: var(--capa-section-gap) var(--capa-section-title-sheet-gap);
+  background: var(--st-sidebar-background-color);
+  color: var(--st-sidebar-text-color);
+  border-right: var(--capa-bar-outline-width) solid var(--st-sidebar-border-color);
+}
+.capa-nav-home,
+.capa-nav-item {
+  text-align: left;
+  border: 0;
+  background: transparent;
+  border-radius: var(--st-sidebar-base-radius);
+  padding: var(--shell-pad-y) var(--shell-pad-x);
+  cursor: pointer;
+}
+.capa-nav-home {
+  margin-bottom: var(--capa-section-title-sheet-gap);
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  font-weight: 700;
+}
+.capa-nav-home[aria-current='page'],
+.capa-nav-item[aria-current='page'] {
+  background: var(--capa-nav-control-tint);
+  color: var(--capa-accent);
+  box-shadow: 0 0 0 2px var(--capa-nav-active-ring);
+}
+
+.capa-shell-main {
+  display: grid;
+  grid-template-rows: var(--capa-header-band) var(--shell-tabs-height) minmax(0, 1fr);
+  min-width: 0;
+  height: 100%;
+}
+.capa-header-band {
+  background: var(--capa-header-bar);
+  border-bottom: var(--capa-bar-outline-width) solid var(--capa-border);
+}
+.capa-page-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 0 var(--capa-section-gap);
+  border-bottom: var(--capa-bar-outline-width) solid var(--capa-border);
+  overflow-x: auto;
+}
+.capa-page-tab {
+  display: flex;
+  align-items: center;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-bottom: 0;
+  border-radius: var(--st-base-radius) var(--st-base-radius) 0 0;
+  background: var(--capa-surface-subtle);
+}
+.capa-page-tab-label,
+.capa-page-tab-close {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: var(--shell-pad-y) var(--shell-pad-x);
+  white-space: nowrap;
+}
+.capa-page-tab-close {
+  color: var(--capa-text-muted);
+}
+.capa-page-tab[data-active] {
+  background: var(--capa-surface);
+  box-shadow: inset 0 2px 0 var(--capa-accent);
+}
+
+/* 화면 칸 — 화면마다 제 스크롤(숨겼다 보일 때 스크롤 자리를 화면이 되돌릴 수 있게). */
+.capa-shell-body {
+  position: relative;
+  min-height: 0;
+}
+.capa-screen {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: var(--capa-main-top-padding) var(--capa-section-gap);
+}
+.capa-screen-error {
+  border-left: var(--capa-outer-border-width) solid var(--capa-alert-error);
+  padding: var(--capa-section-title-sheet-gap);
+  color: var(--capa-text);
+}
+
+/* 인쇄 — 사이드바 · 머리 띠 · 탭 줄을 빼고 지금 화면만(지금 앱 app_header 인쇄 규칙과 같은 뜻). */
+@media print {
+  .capa-sidebar,
+  .capa-header-band,
+  .capa-page-tabs {
+    display: none;
+  }
+  .capa-shell {
+    display: block;
+  }
+  .capa-screen {
+    position: static;
+    overflow: visible;
+  }
+  @page {
+    margin: 10mm;
+  }
+}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/app/static/icons/capa_mark.svg" />
+    <title>S.PKG CAPA AX Management</title>
+    <script>
+      // 첫 그림 전에 테마를 단다 — 지금 앱 키(capa-theme, 값 Light · Dark)를 그대로 읽는다. 비었거나 그 밖이면 밝게.
+      ;(function () {
+        try {
+          var chosen = window.localStorage.getItem('capa-theme')
+          document.documentElement.setAttribute('data-theme', chosen === 'Dark' ? 'dark' : 'light')
+        } catch (error) {
+          document.documentElement.setAttribute('data-theme', 'light')
+        }
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
