@@ -517,20 +517,33 @@ a {
 }
 .capa-page-tab-list {
   display: flex;
+  flex: 1 1 auto;
   align-items: flex-end;
   gap: 4px;
   min-width: 0;
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
 }
+/* 칸은 지금 탭 줄과 같은 폭 규칙 — 줄어들되 최소 5.5rem · 최대 15rem, 이름은 말줄임(page_tabs.css .capa-tabs-item).
+   지금 탭 · 고정 탭은 줄지 않는다(제 폭 — 줄면 이름부터 잘린다). 탭이 넘치면 줄이 옆으로 굴러 지금 탭을 보이게 둔다. */
 .capa-page-tab {
+  position: relative;
   display: flex;
+  flex: 0 1 auto;
   align-items: center;
+  min-width: 5.5rem;
+  max-width: 15rem;
   border: var(--capa-bar-outline-width) solid transparent;
   border-bottom: 0;
   border-radius: var(--st-base-radius) var(--st-base-radius) 0 0;
   background: transparent;
   color: var(--capa-text-muted);
   font-size: 12.5px;
+}
+.capa-page-tab[data-active],
+.capa-page-tab[data-pinned] {
+  flex-shrink: 0;
 }
 .capa-page-tab[data-active] {
   background: var(--capa-surface);
@@ -555,10 +568,24 @@ a {
   white-space: nowrap;
 }
 .capa-page-tab-label {
+  flex: 1 1 auto;
+  min-width: 0;
   padding-left: 10px;
+  color: inherit;
+  font: inherit;
+}
+.capa-page-tab-name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.capa-page-tab-label > :not(.capa-page-tab-name) {
+  flex: none;
 }
 .capa-page-tab-pin,
 .capa-page-tab-close {
+  flex: none;
   color: var(--capa-text-muted);
   padding: 7px 4px;
 }
@@ -567,6 +594,45 @@ a {
 }
 .capa-page-tab-close {
   padding-right: 8px;
+}
+/* 지금 탭이 아닌 고정 안 한 탭의 핀은 가리킬 때만 이름 위에 겹쳐 보이고, × 는 가리키거나 초점이 들 때만 보이며 칸이
+   최소 폭으로 줄면 그때만 자리를 잡는다 — 평소에는 그 자리를 이름에 내준다(지금 탭 줄과 같다). */
+.capa-page-tab:not([data-pinned]):not([data-active]) .capa-page-tab-pin {
+  position: absolute;
+  right: 1.75rem;
+  background: var(--capa-surface-page);
+  opacity: 0;
+  pointer-events: none;
+}
+.capa-page-tab:not([data-pinned]):not([data-active]):hover .capa-page-tab-pin,
+.capa-page-tab:not([data-pinned]):not([data-active]):focus-within .capa-page-tab-pin {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  .capa-page-tab:not([data-pinned]):not([data-active]) .capa-page-tab-close {
+    flex: 0 1000000 1.5rem;
+    min-width: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .capa-page-tab:not([data-pinned]):not([data-active]):hover .capa-page-tab-close,
+  .capa-page-tab:not([data-pinned]):not([data-active]):focus-within .capa-page-tab-close {
+    flex: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (hover: none) {
+  .capa-page-tab:not([data-pinned]):not([data-active]) .capa-page-tab-pin {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .capa-page-tab[data-active]:not([data-pinned]) .capa-page-tab-pin {
+    display: none;
+  }
 }
 .capa-wip {
   padding: 0 5px;

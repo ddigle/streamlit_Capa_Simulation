@@ -2,7 +2,7 @@
 // 탭은 끌거나 Ctrl+Shift+←/→ 로 차례를 바꾼다. 탭을 옮길 때는 묻지 않는다(살려 두어 잃을 것이 없다 —
 // UI-STA-02). 상한(10)에 걸린 화면은 열지 않고 알림 칸에 TAB-01 을 낸다(바깥 틀 — 지금 탭 줄 flash('limit')).
 // 글은 지금 탭 줄 글 표(page_tabs.TEXT).
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../ui/Icon.tsx'
 
 export type TabView = { key: string; label: string; icon: string | null; pinned: boolean; implementing: boolean }
@@ -19,6 +19,16 @@ export function shortText(value: string, limit: number): string {
   return flat.length <= limit ? flat : `${flat.slice(0, limit - 1).trimEnd()}…`
 }
 
+/** 가장자리 흐림 폭(지금 탭 줄 EDGE_PX — 2rem). */
+export const EDGE_PX = 32
+
+/** 지금 탭이 보이게 할 가로 위치 — 보이면 그대로, 왼쪽 · 오른쪽으로 벗어나면 가장자리 폭만큼 들인다(지금 revealScroll). */
+export function revealScroll(left: number, right: number, scrollLeft: number, clientWidth: number, edge = EDGE_PX): number {
+  if (left < scrollLeft + edge) return Math.max(0, left - edge)
+  if (right > scrollLeft + clientWidth - edge) return right - clientWidth + edge
+  return scrollLeft
+}
+
 export function PageTabs(props: {
   tabs: readonly TabView[]
   active: string
@@ -30,6 +40,26 @@ export function PageTabs(props: {
 }) {
   const [dragging, setDragging] = useState<string | null>(null)
   const [announce, setAnnounce] = useState('')
+  const list = useRef<HTMLDivElement>(null)
+
+  // 지금 탭이 늘 보이게 목록의 가로 위치만 맞춘다(scrollIntoView 는 본문 세로 스크롤까지 움직인다) — 탭을 옮길 때와
+  // 목록 폭이 바뀔 때(창 · 사이드바). 지금 탭 줄 S.reveal 과 같다.
+  useEffect(() => {
+    const element = list.current
+    if (!element || !props.tabs.some((tab) => tab.key === props.active)) return
+    const reveal = () => {
+      const item = element.querySelector<HTMLElement>(`[data-tab="${CSS.escape(props.active)}"]`)
+      if (!item) return
+      const left = item.offsetLeft - element.offsetLeft
+      const next = revealScroll(left, left + item.offsetWidth, element.scrollLeft, element.clientWidth)
+      if (next !== element.scrollLeft) element.scrollLeft = next
+    }
+    reveal()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(reveal)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [props.active, props.tabs])
 
   const moved = (label: string, target: number | null) => {
     if (target !== null) setAnnounce(fill(props.texts.moved, { label, index: target + 1 }))
@@ -37,7 +67,7 @@ export function PageTabs(props: {
 
   return (
     <div className="capa-page-tabs" data-testid="capa-shell-tabs">
-      <div role="tablist" aria-label={props.texts.nav} className="capa-page-tab-list">
+      <div role="tablist" aria-label={props.texts.nav} className="capa-page-tab-list" ref={list}>
         {props.tabs.map((tab, index) => (
           <div
             key={tab.key}
@@ -79,7 +109,9 @@ export function PageTabs(props: {
               }}
             >
               <Icon name={tab.icon} />
-              <span>{tab.label}</span>
+              <span className="capa-page-tab-name" title={tab.label}>
+                {tab.label}
+              </span>
               {tab.implementing ? <span className="capa-wip">{props.texts.wip}</span> : null}
             </button>
             <button
