@@ -275,6 +275,34 @@ def test_a_display_that_one_side_could_not_build_is_not_skipped_silently() -> No
         fp_core.table_block(frame, display_missing="모르는 까닭")
 
 
+def test_heading_icon_badge_color_and_metric_tone_are_a_shape_warning() -> None:
+    """보이는 글에서 걷는 아이콘 · 배지 색, 지표 카드 상태색은 `style` 해시로 따로 — 다르면 꼴
+    경고(웨이브 관문 `--strict` 는 실패)다. 서버처럼 꼴을 칸으로 내린 쪽은 같은 모양을 준다(D2)."""
+    markup = "#### :material/priority_high: 경고 기준 미달 :red-badge[집중 관리]"
+    assert fp_core.markup_style([markup]) == [["priority_high"], ["red-badge"]]
+    left = fp_core.text_block([markup])
+    same = fp_core.text_block(
+        ["경고 기준 미달 집중 관리"], style=[["priority_high"], ["red-badge"]]
+    )
+    gray = fp_core.text_block(
+        ["경고 기준 미달 집중 관리"], style=[["priority_high"], ["gray-badge"]]
+    )
+    assert left == same
+    found = fp_core.compare(_manifest({"h": left}), _manifest({"h": gray}))
+    assert [(f.code, f.severity) for f in found] == [("text-style", "warn")]
+
+    pairs = [["미달 공정", "7개"], ["월 최대", "3대"]]
+    toned = fp_core.metrics_block(pairs, tones=["attention", None], keep_values=True)
+    plain = fp_core.metrics_block(pairs, keep_values=True)
+    assert fp_core.metrics_block(pairs, tones=["neutral", "neutral"]) == fp_core.metrics_block(
+        pairs
+    )
+    found = fp_core.compare(_manifest({"m": toned}), _manifest({"m": plain}), show_values=True)
+    assert [(f.code, f.severity) for f in found] == [("metrics-style", "warn")]
+    assert "['attention', 'neutral'] → ['neutral', 'neutral']" in found[0].detail
+    assert fp_core.failed(found, strict=True) and not fp_core.failed(found)
+
+
 def test_alerts_drop_volatile_and_page_fields_and_accept_server_text() -> None:
     shown = {
         "id": "a1",

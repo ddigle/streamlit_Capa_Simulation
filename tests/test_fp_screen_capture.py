@@ -86,11 +86,14 @@ class Recorded:
     downloads: list[dict[str, Any]] = field(default_factory=list)
     components: list[dict[str, Any]] = field(default_factory=list)
     tabs: list[tuple[str, tuple[str, ...]]] = field(default_factory=list)
+    # 상태색 카드(`status_metric.render_status_metric`)의 이름표 → tone. 맨 `st.metric` 은 평상.
+    tones: dict[str, str] = field(default_factory=dict)
 
     def clear(self) -> None:
         self.downloads.clear()
         self.components.clear()
         self.tabs.clear()
+        self.tones.clear()
 
 
 RECORD = Recorded()
@@ -208,7 +211,8 @@ def resolve(
                 for leaf in part
                 if leaf.kind == "metric"
             ]
-            return fp_core.metrics_block(pairs, keep_values=keep) if pairs else None
+            tones = [RECORD.tones.get(label) for label, _value in pairs]
+            return fp_core.metrics_block(pairs, tones=tones, keep_values=keep) if pairs else None
         if wanted == "table":
             frames = [leaf for leaf in part if leaf.kind == "dataframe"]
             return _table(frames[0].element, spec, keep) if frames else None
@@ -344,7 +348,8 @@ def raw_blocks(label: str, found: list[Leaf]) -> dict[str, fp_core.Block]:
 
 # --------------------------------------------------------------------------- 받아 적기 · 대역
 def install_recorders(monkeypatch: pytest.MonkeyPatch) -> None:
-    """내려받기 바이트(proto 에 없음) · v2 컴포넌트 자료 · stateful 탭 부름을 받아 적는다."""
+    """내려받기 바이트(proto 에 없음) · v2 컴포넌트 자료 · stateful 탭 부름 · 상태색 카드 tone 을
+    받아 적는다."""
     original = DeltaGenerator.download_button
 
     def record(self: DeltaGenerator, label: str, data: Any, *args: Any, **kwargs: Any) -> Any:
@@ -395,6 +400,21 @@ def install_recorders(monkeypatch: pytest.MonkeyPatch) -> None:
     for name, module in list(sys.modules.items()):
         if name.startswith("capa_simulation") and getattr(module, "stateful_tabs", None) is tabs:
             monkeypatch.setattr(module, "stateful_tabs", recording_tabs)
+
+    import capa_simulation.components.status_metric as status_metric
+
+    metric = status_metric.render_status_metric
+
+    def recording_metric(label: str, value: str, **kwargs: Any) -> Any:
+        RECORD.tones[str(label)] = str(kwargs.get("tone") or "neutral")
+        return metric(label, value, **kwargs)
+
+    monkeypatch.setattr(status_metric, "render_status_metric", recording_metric)
+    for name, module in list(sys.modules.items()):
+        if name.startswith("capa_simulation") and getattr(module, "render_status_metric", None) is (
+            metric
+        ):
+            monkeypatch.setattr(module, "render_status_metric", recording_metric)
 
 
 def _component_recorder(stub: Callable[..., Any], name: str) -> Callable[..., Any]:

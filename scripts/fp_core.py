@@ -198,6 +198,19 @@ _DIRECTIVE: Final = re.compile(r":[a-z]+(?:-[a-z]+)?\[([^\]]*)\]")
 _HEADING: Final = re.compile(r"^#{1,6}\s+", re.M)
 
 
+_DIRECTIVE_NAME: Final = re.compile(r":([a-z]+(?:-[a-z]+)?)\[")
+
+
+def markup_style(texts: Iterable[str]) -> list[list[str]]:
+    """보이는 글에서 걷는 꼴 — 아이콘 이름(`:material/…:`)과 색 지시문 이름(`:red-badge[…]`)."""
+    icons: list[str] = []
+    directives: list[str] = []
+    for text in texts:
+        icons.extend(match[len(":material/") : -1] for match in _MATERIAL_ICON.findall(str(text)))
+        directives.extend(_DIRECTIVE_NAME.findall(_MATERIAL_ICON.sub(" ", str(text))))
+    return [icons, directives]
+
+
 def visible_text(markup: str) -> str:
     """html · Streamlit 마크다운 글에서 보이는 글만 — 태그 · 아이콘 지시문 · 머리 표지를 걷고 빈칸을
     하나로."""
@@ -427,31 +440,51 @@ def figure_block(spec: str | Mapping[str, Any]) -> Block:
 
 # --------------------------------------------------------------------------- 글 · 지표 · 항목 ·
 # 알림 · 값
-def text_block(texts: Iterable[str], *, keep_values: bool = False) -> Block:
-    """글 덩이 — 보이는 글만, 빈 글은 뺀다. 차례가 뜻이 있다."""
-    items = [text for text in (visible_text(str(raw)) for raw in texts) if text]
+def text_block(
+    texts: Iterable[str], *, style: Sequence[Any] | None = None, keep_values: bool = False
+) -> Block:
+    """글 덩이 — 보이는 글만, 빈 글은 뺀다. 차례가 뜻이 있다.
+
+    걷어 낸 꼴(아이콘 · 배지 색 — `markup_style`)은 `style` 해시로 따로 싣는다. 새 서버처럼 꼴을
+    글 밖 칸으로 내리면 부르는 쪽이 `style` 을 같은 꼴(`[아이콘들, 지시문들]`)로 준다."""
+    raw = [str(text) for text in texts]
+    items = [text for text in (visible_text(text) for text in raw) if text]
+    shape = canon(list(style)) if style is not None else markup_style(raw)
     block: Block = {
         "kind": "text",
         "n": len(items),
         "digest": h(dumps(items)),
         "item_digests": [h(text, ROW_SHORT) for text in items],
+        "style": h(dumps(shape)),
     }
     if keep_values:
         block["values"] = items
+        block["style_values"] = shape
     return block
 
 
-def metrics_block(pairs: Iterable[Sequence[str]], *, keep_values: bool = False) -> Block:
-    """지표 덩이 — (이름, 값[, 곁 글]) 차례. 이름 · 값은 보이는 글로 다듬는다."""
+def metrics_block(
+    pairs: Iterable[Sequence[str]],
+    *,
+    tones: Sequence[str | None] | None = None,
+    keep_values: bool = False,
+) -> Block:
+    """지표 덩이 — (이름, 값[, 곁 글]) 차례. 이름 · 값은 보이는 글로 다듬는다.
+
+    카드 상태색(`status_metric` 의 tone — 없으면 평상 `neutral`)은 `style` 해시로 따로 싣는다."""
     items = [[visible_text(str(part)) for part in pair] for pair in pairs]
+    given = list(tones or [])
+    shape = [str(given[i]) if i < len(given) and given[i] else "neutral" for i in range(len(items))]
     block: Block = {
         "kind": "metrics",
         "n": len(items),
         "digest": h(dumps(items)),
         "item_digests": [h(dumps(item), ROW_SHORT) for item in items],
+        "style": h(dumps(shape)),
     }
     if keep_values:
         block["values"] = items
+        block["style_values"] = shape
     return block
 
 
@@ -936,6 +969,13 @@ def _compare_listlike(bid: str, x: Block, y: Block, show: bool) -> list[Finding]
         fx, fy = x.get("fp_digest"), y.get("fp_digest")
         if fx and fy and fx != fy:
             out.append(Finding(bid, "warn", "alert-fp", "알림 지문(fp · scope)만 다름"))
+    sx, sy = x.get("style"), y.get("style")
+    if sx and sy and sx != sy:
+        what = "지표 상태색(tone)" if kind == "metrics" else "꼴(아이콘 · 배지 색)"
+        detail = f"{what} 다름 — 경고"
+        if show and "style_values" in x and "style_values" in y:
+            detail += f" — {x['style_values']} → {y['style_values']}"
+        out.append(Finding(bid, "warn", f"{kind}-style", detail))
     return out
 
 

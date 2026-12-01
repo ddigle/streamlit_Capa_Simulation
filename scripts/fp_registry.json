@@ -22,8 +22,8 @@
   },
   "payloads": {
    "table": "{columns: [{name: 내부 열 이름(Core_Data 계약), label: 보이는 머리}], rows: [[칸, …]]} — 칸은 {value: 원래 수, text: 보일 글} 또는 낱값. 등록표 api.columns 의 {열: \"text\"} 는 그 열의 지금 앱 값이 보일 글(예 년월 \"26.11\")이라 text 를 값으로 쓴다는 뜻",
-   "metrics": "{items: [{label, value[, note]}]}",
-   "text": "{items: [글, …]} 또는 글 하나",
+   "metrics": "{items: [{label, value[, note, tone]}]} — tone(critical · attention · good · neutral, 없으면 neutral)은 지문 style 해시로 따로 견준다(꼴 경고)",
+   "text": "{items: [글, …][, icon, badge: {text, color}]} 또는 글 하나 — icon · badge.color 는 지금 앱 마크다운의 :material/…: · :<색>-badge[…] 와 같은 꼴로 style 해시에 든다(꼴 경고)",
    "items": "{items: [글 또는 [글, …], …]}",
    "alerts": "{items: [{code, kind, level, active, short(또는 text), full, scope_label, tab, tables, fp, scope}]} — 그 화면이 이번 조건에서 내는 상태 · 사건 알림 전부(조건이 없어 active=false 인 상태 알림도). 덩이는 알림이 없어도 둔다(빈 목록)",
    "figure": "plotly.io.to_json 그대로(글이나 사전)"

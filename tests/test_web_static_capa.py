@@ -127,6 +127,52 @@ def test_screen_texts_and_headings_match_the_page_file() -> None:
     assert f'empty_message="{static_capa_view.EMPTY_DEMAND_MESSAGE}"' in source
 
 
+def _page_metric_cards() -> list[tuple[str, ast.expr | None]]:
+    """화면 파일의 지표 카드 차례 — (이름표, tone 식). 맨 `st.metric` 은 tone 이 없다(평상)."""
+    cards: list[tuple[int, str, ast.expr | None]] = []
+    for node in ast.walk(_page_tree()):
+        if not isinstance(node, ast.Call) or not node.args:
+            continue
+        func = node.func
+        name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")
+        if name not in ("render_status_metric", "metric"):
+            continue
+        label = node.args[0]
+        assert isinstance(label, ast.Constant), ast.unparse(node)
+        tone = next((kw.value for kw in node.keywords if kw.arg == "tone"), None)
+        cards.append((node.lineno, str(label.value), tone))
+    return [(label, tone) for _line, label, tone in sorted(cards, key=lambda card: card[0])]
+
+
+@pytest.mark.parametrize("rows", [0, 1, 3])
+def test_metric_tones_follow_the_page_file_and_status_metric(rows: int) -> None:
+    """지표 카드 상태색(tone)은 새 서버에 다시 지은 규칙이다 — 화면 파일의 tone 식을 같은 표로
+    풀어 서버 값과 견주고, `_shortage_tone` 은 `status_metric.shortage_tone` 과 묶는다(D2)."""
+    from capa_simulation.components.status_metric import shortage_tone
+
+    for count in (0, 1, 7):
+        assert static_capa_view._shortage_tone(count) == shortage_tone(count)
+    frame = _shortfalls().iloc[:rows]
+    cards = dict(_page_metric_cards())
+    namespace = {
+        "warning_shortfalls": frame,
+        "secure_shortfalls": frame,
+        "shortage_tone": shortage_tone,
+        "len": len,
+        "int": int,
+    }
+    served = static_capa_view.warning_metrics(frame) + static_capa_view.secure_metrics(frame)
+    assert [item["label"] for item in served] == [label for label, _tone in _page_metric_cards()]
+    for item in served:
+        expression = cards[item["label"]]
+        expected = (
+            None
+            if expression is None
+            else eval(compile(ast.Expression(expression), str(PAGE), "eval"), {}, namespace)
+        )
+        assert item.get("tone") == expected, item["label"]
+
+
 def test_uncounted_demand_note_matches_the_current_alert(monkeypatch: pytest.MonkeyPatch) -> None:
     from capa_simulation.components import required_exclusion_notice as notice
     from capa_simulation.components.state_alerts import AlertScope

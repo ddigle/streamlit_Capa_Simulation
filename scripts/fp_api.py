@@ -249,6 +249,18 @@ def _items(spec: fp_registry.BlockSpec, payload: Any) -> list[Any]:
     return items
 
 
+def _text_style(payload: Any) -> list[list[str]] | None:
+    """글 덩이가 꼴을 글 밖 칸(`icon` · `badge.color`)으로 내렸으면 지금 앱 마크다운에서 걷는
+    꼴(`fp_core.markup_style` — `[아이콘들, 지시문들]`)과 같은 모양으로. 칸이 없으면 None(글에서
+    걷음)."""
+    if not isinstance(payload, Mapping) or not ({"icon", "badge"} & set(payload)):
+        return None
+    badge = payload.get("badge")
+    color = badge.get("color") if isinstance(badge, Mapping) else None
+    icons = [str(payload["icon"])] if payload.get("icon") else []
+    return [icons, [f"{color}-badge"] if color else []]
+
+
 def block_from_payload(spec: fp_registry.BlockSpec, payload: Any, *, keep: bool) -> fp_core.Block:
     if spec.kind == "table":
         if not isinstance(payload, Mapping):
@@ -258,7 +270,9 @@ def block_from_payload(spec: fp_registry.BlockSpec, payload: Any, *, keep: bool)
         return fp_core.figure_block(payload)
     items = _items(spec, payload)
     if spec.kind == "text":
-        return fp_core.text_block([str(item) for item in items], keep_values=keep)
+        return fp_core.text_block(
+            [str(item) for item in items], style=_text_style(payload), keep_values=keep
+        )
     if spec.kind == "items":
         return fp_core.items_block(items, keep_values=keep)
     if spec.kind == "metrics":
@@ -268,7 +282,8 @@ def block_from_payload(spec: fp_registry.BlockSpec, payload: Any, *, keep: bool)
             else item
             for item in items
         ]
-        return fp_core.metrics_block(pairs, keep_values=keep)
+        tones = [item.get("tone") if isinstance(item, Mapping) else None for item in items]
+        return fp_core.metrics_block(pairs, tones=tones, keep_values=keep)
     if spec.kind == "alerts":
         return fp_core.alerts_block(
             [item for item in items if isinstance(item, Mapping)], keep_values=keep
