@@ -178,6 +178,7 @@ export function EditGrid(props: EditGridProps) {
   const rows = store.rows
   const cols = store.colCount
   const rect = rectNorm(sel.anchor, sel.focus)
+  const { r0: selR0, r1: selR1, c0: selC0, c1: selC1 } = rect
 
   const setSelection = useCallback((next: Selection) => {
     selRef.current = next
@@ -672,19 +673,22 @@ export function EditGrid(props: EditGridProps) {
     )
   }
 
-  const heads = []
-  for (let c = 0; c < cols; c += 1) {
-    const name = c < store.keyCount ? (store.shell.keyCols[c]?.name ?? '') : store.colName(c - store.keyCount)
-    let className = c < store.keyCount ? 'cg-head-cell cg-key' : 'cg-head-cell cg-num'
-    if (c < frozen) className += ' cg-frozen'
-    if (c >= rect.c0 && c <= rect.c1) className += ' is-sel'
-    heads.push(
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
-      <div key={c} role="columnheader" aria-colindex={c + 1} className={className} style={c < frozen ? { width: widths[c], left: lefts[c] } : { width: widths[c] }}>
-        {name}
-      </div>,
-    )
-  }
+  const heads = useMemo(() => {
+    const out = []
+    for (let c = 0; c < cols; c += 1) {
+      const name = c < store.keyCount ? (store.shell.keyCols[c]?.name ?? '') : store.colName(c - store.keyCount)
+      let className = c < store.keyCount ? 'cg-head-cell cg-key' : 'cg-head-cell cg-num'
+      if (c < frozen) className += ' cg-frozen'
+      if (c >= selC0 && c <= selC1) className += ' is-sel'
+      out.push(
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+        <div key={c} role="columnheader" aria-colindex={c + 1} className={className} style={c < frozen ? { width: widths[c], left: lefts[c] } : { width: widths[c] }}>
+          {name}
+        </div>,
+      )
+    }
+    return out
+  }, [cols, store, frozen, selC0, selC1, widths, lefts])
 
   const editLeft = anchor.c < frozen ? scroll.left + (lefts[anchor.c] ?? 0) : (lefts[anchor.c] ?? 0)
   const editorStyle = {
@@ -696,7 +700,6 @@ export function EditGrid(props: EditGridProps) {
   const activeName = anchor.c < store.keyCount ? (store.shell.keyCols[anchor.c]?.name ?? '') : store.colName(anchor.c - store.keyCount)
   const activeRowName = store.keyCount ? store.keyText(anchor.r, 0) : String(anchor.r + 1)
 
-  const { r0: selR0, r1: selR1, c0: selC0, c1: selC1 } = rect
   const summary = useMemo(() => {
     void storeVersion
     const area = { r0: selR0, r1: selR1, c0: selC0, c1: selC1 }
