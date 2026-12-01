@@ -279,8 +279,8 @@ def test_ctrl_or_shift_presses_add_and_drop_units_in_the_floor_viewer() -> None:
     배치 편집과 같은 손짓, 모듈 묶음은 묶음째 `toggleSelected`). 빈 곳 Ctrl+누르기는 고른 것을
     그대로 둔다. 키보드는 초점 둔 호기의 Ctrl · Shift+Enter · Space. 필요 단축 칸(`notePick`)에는 늘
     마지막에 누른 것 하나를 보내고(지금 꼴 — id 하나), 그 값이 돌아온 회차(`syncPick`)는 고른 것
-    안의 호기면 여러 대 고르기를 풀지 않는다. 호기 정보 줄도 마지막에 누른 것이고, Esc 는 모두
-    푼다."""
+    안의 호기면 여러 대 고르기를 풀지 않는다. 호기 정보 줄 · 「호기 정보」 창 줄도 마지막에 누른
+    것이고, Esc 는 모두 푼다."""
     down = _between(
         "    if (VIEW) {\n      // 보기 전용: 끌면 화면 이동",
         "      svg.setPointerCapture(event.pointerId)",
@@ -318,6 +318,9 @@ def test_ctrl_or_shift_presses_add_and_drop_units_in_the_floor_viewer() -> None:
     assert box.index("} else if (VIEW && chosen.length >= 2) {") < box.index(
         "} else if (list.length >= 2) {"
     )
+    # 「호기 정보」 창 「고른 호기」 줄도 보기에서는 마지막에 누른 하나(편집은 여럿).
+    assert "const picked = VIEW ? pickedRows(rows, ids[0]) : pickedRowsMany(rows, ids)" in JS
+    assert "if (S.selected && ids.includes(S.selected)) return [S.selected" in JS
     assert "['Ctrl · Shift+클릭', '고르기에 더하기 · 빼기', 'vf ef eb']" in JS
     assert "['Ctrl+Enter', '고르기에 더하기 · 빼기', 'vf ef eb']" in JS
 

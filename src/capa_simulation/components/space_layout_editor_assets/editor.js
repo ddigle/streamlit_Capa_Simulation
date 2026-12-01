@@ -9129,8 +9129,9 @@ export default function (component) {
       return { ...row, cells }
     })
   }
-  // 고른 호기 id(고른 차례 — 마지막에 누른 것이 첫 줄) — 보기 · 편집 모두 Ctrl · Shift+누르기로 여럿(모듈 묶음은 묶음에 하나 — 줄은
-  // 형제까지 `pickedRows` 가 붙인다).
+  // 고른 호기 id(고른 차례 — 마지막에 누른 것이 앞) — 보기 · 편집 모두 Ctrl · Shift+누르기로 여럿(모듈 묶음은 묶음에 하나 — 줄은
+  // 형제까지 `pickedRows` 가 붙인다). 창 「고른 호기」 줄은 편집이면 모두, 보기면 앞의 하나(마지막에 누른 것 — 호기 정보 줄 · 필요
+  // 단축 칸 `notePick` 과 같은 호기)다.
   function pickedUnitIds() {
     const ids = [...S.selection].filter((id) => isUnit(S.items.get(id) || {}))
     if (S.selected && ids.includes(S.selected)) return [S.selected, ...ids.filter((id) => id !== S.selected)]
