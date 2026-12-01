@@ -58,6 +58,11 @@ def test_health_answers_ok_without_the_stage_header(www: Path) -> None:
     assert _get(app, host.HEALTH_PATH).text == "ok"
 
 
+def test_health_is_answered_on_the_event_loop() -> None:
+    """스레드 풀이 찼어도 상태 검사가 밀리지 않는다 — 메모리만 보는 처리기라 `async def` 다."""
+    assert asyncio.iscoroutinefunction(host.health)
+
+
 def test_screen_addresses_fall_back_to_the_shell(www: Path) -> None:
     app = host.create_host(www)
     for target in ("/", "/static_capa", "/dynamic_capa", "/mod-demo_tool-first_page", "/home?x=1"):

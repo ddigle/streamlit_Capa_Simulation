@@ -127,8 +127,12 @@ class ScreenFiles(StaticFiles):
         return response
 
 
-def health(request: Request) -> Response:
-    """「살아 있음」 만 답한다(머리 `X-Capa-Stage` 없음 — 시작 임시 화면이 이것으로 앱을 가른다)."""
+async def health(request: Request) -> Response:
+    """「살아 있음」 만 답한다(머리 `X-Capa-Stage` 없음 — 시작 임시 화면이 이것으로 앱을 가른다).
+
+    메모리만 보므로 이벤트 루프에서 바로 답한다 — 스레드 풀이 긴 요청으로 찼어도 상태 검사가 밀리지
+    않게(`async def` 는 메모리만 보는 처리기에만).
+    """
     return PlainTextResponse("ok")
 
 
