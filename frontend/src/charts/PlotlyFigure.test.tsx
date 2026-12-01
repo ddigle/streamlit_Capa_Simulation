@@ -123,6 +123,21 @@ describe('그림 감싸개', () => {
     expect(engine.react).toHaveBeenCalledTimes(3)
   })
 
+  it('그림이 폭을 정했으면(가로 스크롤 그림) 그림 상자도 그 폭이고 상자 폭과 상관없이 그 폭으로 그린다', async () => {
+    const { engine } = fakeEngine()
+    const wide = figure('light', { layout: { height: 300, width: 3900 } })
+    const view = render(<PlotlyFigure figure={wide} label="HOME 월 그림" loadEngine={async () => engine} />)
+    await resize(800)
+    const plot = view.container.querySelector<HTMLElement>('.capa-chart-plot')
+    expect(plot?.style.width).toBe('3900px')
+    expect(plot?.style.maxWidth).toBe('')
+    expect(engine.react.mock.calls[0]![2].width).toBe(3900)
+    await resize(600)
+    expect(engine.relayout).not.toHaveBeenCalled()
+    view.rerender(<PlotlyFigure figure={figure('light')} label="HOME 월 그림" loadEngine={async () => engine} />)
+    expect(view.container.querySelector<HTMLElement>('.capa-chart-plot')?.style.width).toBe('')
+  })
+
   it('등록 밖 trace 는 오류 칸으로 알리고 엔진을 받지 않는다', async () => {
     const { engine } = fakeEngine()
     const load = vi.fn<() => Promise<PlotlyEngine>>(async () => engine)
