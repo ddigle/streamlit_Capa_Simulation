@@ -785,3 +785,21 @@ def test_concurrent_first_requests_in_a_fresh_process(fleet: Path) -> None:
     assert done.returncode == 0, done.stderr[-2000:]
     answers = json.loads(done.stdout.strip().splitlines()[-1])
     assert set(answers.values()) == {200}, answers
+
+
+def test_operational_routes_ignore_the_today_query(
+    fleet: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """운영 창구는 질의 `today` 로 업무 「오늘」 을 바꾸지 않는다(지금 앱에 없는 길) — 지문 · 시험
+    스위치(`CAPA_WEB_TODAY_QUERY=1`)를 켠 판에서만 받는다."""
+    app = _api(fleet)
+    floor = _floors_with_units(fleet)[0]
+    past = date.today() - timedelta(days=400)
+    path = f"/api/v1/space/floors/{floor}/view?today={past.isoformat()}"
+    monkeypatch.delenv(space_editor.TODAY_QUERY_ENV, raising=False)
+    meta = json.loads(http(app, "GET", path).body)["data"]["meta"]
+    assert meta["today"] == date.today().isoformat()
+    monkeypatch.setenv(space_editor.TODAY_QUERY_ENV, "1")
+    meta = json.loads(http(app, "GET", path).body)["data"]["meta"]
+    assert meta["today"] == past.isoformat()
+    assert http(app, "GET", "/api/v1/space/fab/view?today=2026-02-30").status == 422

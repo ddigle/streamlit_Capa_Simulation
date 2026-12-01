@@ -1136,11 +1136,26 @@ def equipment_database() -> str:
     return str(settings.EQUIPMENT_DUCKDB_PATH.resolve())
 
 
+# 질의 `today` 로 업무 「오늘」 을 바꾸는 스위치 — 지문 대조(같은 날로 두 판을 견줌) · 시험 판에서만
+# 켠다. 꺼져 있으면(운영) 질의 `today` 는 버리고 서버 오늘을 쓴다 — 지금 앱에는 「오늘」 을 바꾸는
+# 길이 없다.
+TODAY_QUERY_ENV: Final = "CAPA_WEB_TODAY_QUERY"
+
+
+def _requested_today(raw: str | None) -> date | None:
+    """질의 `today` — 스위치(`CAPA_WEB_TODAY_QUERY=1`)가 켜졌을 때만 받는다."""
+    import os
+
+    if os.environ.get(TODAY_QUERY_ENV, "").strip() != "1":
+        return None
+    return parse_day(raw, name="today")
+
+
 def _context_from(request: Request) -> SpaceContext:
     query = request.query_params
     return open_context(
         equipment_database(),
-        today=parse_day(query.get("today"), name="today"),
+        today=_requested_today(query.get("today")),
         as_of=parse_day(query.get("asOf"), name="asOf"),
         basis=query.get("basis") or None,
     )
@@ -1280,7 +1295,8 @@ def module_route(request: Request) -> Response:
 
 
 def floor_view_route(request: Request) -> JSONResponse:
-    """층 상세 보기 data — 질의 `asOf` · `today` · `basis` · `compare=1` · `arrival=1`."""
+    """층 상세 보기 data — 질의 `asOf` · `basis` · `compare=1` · `arrival=1`(스위치 판은
+    `today` 도)."""
 
     def handle(request: Request) -> dict[str, Any]:
         key = parse_floor(str(request.path_params["floor"]))
@@ -1296,7 +1312,7 @@ def floor_view_route(request: Request) -> JSONResponse:
 
 
 def fab_view_route(request: Request) -> JSONResponse:
-    """FAB 전체 보기 data — 질의 `asOf` · `today` · `compare=1`."""
+    """FAB 전체 보기 data — 질의 `asOf` · `compare=1`(· 스위치 판 `today`)."""
 
     def handle(request: Request) -> dict[str, Any]:
         context = _context_from(request)
@@ -1307,7 +1323,7 @@ def fab_view_route(request: Request) -> JSONResponse:
 
 
 def floor_editor_route(request: Request) -> JSONResponse:
-    """층 배치 편집기 data — 질의 `asOf` · `today` · `basis`."""
+    """층 배치 편집기 data — 질의 `asOf` · `basis`(· 스위치 판 `today`)."""
 
     def handle(request: Request) -> dict[str, Any]:
         key = parse_floor(str(request.path_params["floor"]))
@@ -1402,6 +1418,7 @@ __all__ = [
     "FAB_VIEWER_KEY",
     "EditorCall",
     "SpaceContext",
+    "TODAY_QUERY_ENV",
     "SpaceRequestError",
     "check_fab_apply",
     "check_floor_apply",
