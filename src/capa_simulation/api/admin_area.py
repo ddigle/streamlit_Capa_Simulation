@@ -1273,8 +1273,16 @@ def blocks(database: str) -> dict[str, Any]:
             available = []
     labels = process_labels(database)
     shared = shared_alerts()
+    from capa_simulation import alerts
+
     out: dict[str, Any] = {
         f"{VIEW}/title": {"items": [TITLE]},
+        # 동작 결과 알림(flash) 코드 — 성공 · 안내 · 경고 · 실패가 알림창 · Alarm 으로 간다(지금
+        # `flash.queue_flash` 와 같은 등록부 코드).
+        f"{VIEW}/flash": {
+            kind: {"code": code, "level": alerts.spec(code).level}
+            for kind, code in alerts.FLASH_CODES.items()
+        },
         f"{VIEW}/tabs": {"items": [_tab_item(label) for label in tab_labels()]},
     }
     rename = process_rename_blocks(database, available)

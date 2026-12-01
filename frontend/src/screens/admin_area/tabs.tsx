@@ -1,0 +1,660 @@
+// Admin Area 안쪽 탭 몸 — 지금 화면 조각(process_rename_management · display_order_management · source_quality ·
+// extra_process_admin · process_group_editor · route_load_exception_admin · notice_admin)과 같은 차례 · 글.
+// 그리는 값 · 글은 서버 덩이 그대로다(결정 4). 쓰기는 창구로 보내고, 결과는 알림창(성공) · 저장 줄 아래 칸
+// (거부 · 바뀐 것 없음)에 낸다. 고친 값 · 고른 범위 · 쓰다 만 글은 화면 값 칸이라 탭을 다녀와도 남는다.
+import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import type { Blocks, Cell, TableBlock } from '../../api/types.ts'
+import { useScreenValue } from '../../state/screenValues.ts'
+import { DataTable } from '../../ui/DataTable.tsx'
+import { block, fileHref, invalidateAfterWrite, send, SCREEN, type RawTable, type WriteAnswer } from './api.ts'
+import { Button, Dialog, flash, HeadingRow, Help, LinkButton, Notice, Popover, ToolLink } from './parts.tsx'
+import { RowEditor, useEditorRows, type EditColumn, type Row } from './RowEditor.tsx'
+
+const B = (name: string) => `${SCREEN}/${name}`
+
+/** 서버 표(낱값 · {value, text}) → 공용 읽기 표 꼴. 글은 서버가 준 것, 낱값은 그대로 글로. */
+export function toTable(raw: RawTable, height: TableBlock['height'] = 'content'): TableBlock {
+  const rows: Cell[][] = raw.rows.map((row) =>
+    row.map((cell) =>
+      cell !== null && typeof cell === 'object'
+        ? { value: cell.value, text: cell.text }
+        : { value: cell, text: cell === null ? '' : String(cell) },
+    ),
+  )
+  const columns = raw.columns.map((column, index) => {
+    const numeric = rows.length > 0 && rows.every((row) => typeof row[index]?.value === 'number' || row[index]?.value === null)
+    return { name: column.name, label: column.label, kind: numeric ? 'number' : 'text', align: numeric ? ('right' as const) : ('left' as const) }
+  })
+  return { columns, rows, height }
+}
+
+function rawRows(raw: RawTable | undefined): Row[] {
+  return (raw?.rows ?? []).map((row) => row.map((cell) => (cell !== null && typeof cell === 'object' ? cell.value : cell)))
+}
+
+type SaveState = { kind: 'error' | 'info' | 'warning'; text: string } | null
+
+function useSaver() {
+  const client = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const run = async (method: 'POST' | 'PUT', path: string, body: unknown): Promise<WriteAnswer | null> => {
+    if (busy) return null
+    setBusy(true)
+    try {
+      const answer = await send(method, path, body)
+      if (answer.ok && answer.data?.saved) invalidateAfterWrite(client)
+      return answer
+    } finally {
+      setBusy(false)
+    }
+  }
+  return { busy, run }
+}
+
+type Paste = { title: string; text_label: string; apply: string; opening: string; confirm: string }
+
+function PasteDialog(props: { paste: Paste; template: string; templateName: string; path: string; name: string; onClose: () => void }) {
+  const [text, setText] = useScreenValue(SCREEN, `${props.name}.paste.text`, '')
+  const [confirmed, setConfirmed] = useState(false)
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const saver = useSaver()
+  const apply = async () => {
+    const answer = await saver.run('POST', props.path, { text, confirmed })
+    if (!answer) return
+    if (!answer.ok) {
+      setRefusal(answer.message)
+      return
+    }
+    if (answer.data?.saved) {
+      flash(answer.message)
+      setText('')
+      props.onClose()
+    } else setRefusal(answer.message)
+  }
+  return (
+    <Dialog title={props.paste.title} onClose={props.onClose} wide>
+      <Notice kind="info" icon="info">
+        {props.paste.opening}
+      </Notice>
+      <div className="adm-row">
+        <LinkButton label="양식 CSV" icon="download" href={props.template} name={`${props.name}_template`} />
+      </div>
+      <textarea
+        className="adm-textarea"
+        aria-label={props.paste.text_label}
+        placeholder={props.paste.text_label}
+        rows={8}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
+      <label className="adm-check">
+        <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
+        <span>{props.paste.confirm}</span>
+      </label>
+      {refusal ? (
+        <Notice kind="error" icon="error">
+          {refusal}
+        </Notice>
+      ) : null}
+      <div className="adm-row">
+        <Button label={props.paste.apply} icon="content_paste" kind="primary" disabled={saver.busy} onClick={apply} />
+      </div>
+    </Dialog>
+  )
+}
+
+// ---------------------------------------------------------------- Proc Rename
+type RenameHeading = {
+  title: string
+  caption: string
+  version: number
+  mark: { text: string; help: string } | null
+  available: string | null
+  csv: string
+  save: string
+  placeholder: string
+  paste: Paste
+}
+
+export function ProcessRenameTab(props: { blocks: Blocks }) {
+  const heading = block<RenameHeading>(props.blocks, B('process_rename.heading'))
+  const table = block<RawTable>(props.blocks, B('process_rename.table'))
+  const available = block<RawTable>(props.blocks, B('process_rename.available'))
+  const initial = rawRows(table)
+  const editor = useEditorRows(SCREEN, 'process_rename', heading?.version ?? 0, initial)
+  const [note, setNote] = useScreenValue(SCREEN, 'process_rename.note', '')
+  const [status, setStatus] = useState<SaveState>(null)
+  const [pasting, setPasting] = useScreenValue(SCREEN, 'process_rename.pasting', false)
+  const saver = useSaver()
+  if (!heading || !table) return null
+  const csv = fileHref('/admin/process-rename.csv')
+  const save = async () => {
+    const answer = await saver.run('PUT', '/admin/process-rename', {
+      rows: editor.rows,
+      note,
+      expected_version: heading.version,
+    })
+    if (!answer) return
+    if (!answer.ok) setStatus({ kind: 'error', text: answer.message })
+    else if (answer.data?.saved) {
+      setStatus(null)
+      flash(answer.message)
+      setNote('')
+      editor.reset()
+    } else setStatus({ kind: 'info', text: answer.message })
+  }
+  const columns: EditColumn[] = [
+    { name: '공정', label: table.columns[0]?.label ?? '공정', kind: 'text' },
+    { name: '표시명', label: table.columns[1]?.label ?? '표시명', kind: 'text' },
+  ]
+  return (
+    <div className="adm-tab-body" data-key="admin_area_process_rename">
+      <HeadingRow
+        name="admin_area_process_rename_heading_row"
+        title={heading.title}
+        caption={heading.caption}
+        mark={heading.mark}
+        tools={
+          <>
+            {heading.available && available ? (
+              <Popover label={heading.available} icon="list" name="admin_area_process_rename_available_popover">
+                <DataTable screen={SCREEN} name="process_rename_available" table={toTable(available, 240)} label="보유 공정" />
+              </Popover>
+            ) : null}
+            <ToolLink href={csv} label="CSV 내려받기" icon="download" name="admin_area_process_rename_download" />
+            <Button label="Excel 붙여넣기" icon="content_paste" name="admin_area_process_rename_open_paste" onClick={() => setPasting(true)} />
+          </>
+        }
+      />
+      {status?.kind === 'error' ? (
+        <Notice kind="error" icon="error">
+          {status.text}
+        </Notice>
+      ) : null}
+      <SaveRow label={heading.save} busy={saver.busy} note={note} setNote={setNote} placeholder={heading.placeholder} onSave={save} name="admin_area_process_rename_save_row" />
+      {status && status.kind !== 'error' ? (
+        <Notice kind="info" icon="info">
+          {status.text}
+        </Notice>
+      ) : null}
+      <RowEditor
+        name="admin_area_process_rename_editor"
+        label="공정 표시명"
+        columns={columns}
+        rows={editor.rows}
+        onChange={editor.set}
+        dynamic
+        height={420}
+      />
+      {pasting ? (
+        <PasteDialog
+          paste={heading.paste}
+          template={csv}
+          templateName={heading.csv}
+          path="/admin/process-rename/paste"
+          name="process_rename"
+          onClose={() => setPasting(false)}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function SaveRow(props: {
+  label: string
+  busy: boolean
+  note: string
+  setNote: (value: string) => void
+  placeholder: string
+  onSave: () => void
+  name: string
+  help?: string
+  tools?: React.ReactNode
+}) {
+  return (
+    <form
+      className="adm-save-row"
+      data-key={props.name}
+      onSubmit={(event) => {
+        event.preventDefault()
+        props.onSave()
+      }}
+    >
+      <Button label={props.label} icon="save" kind="primary" type="submit" disabled={props.busy} help={props.help} />
+      <input
+        className="adm-input adm-note"
+        aria-label="변경 메모"
+        placeholder={props.placeholder}
+        value={props.note}
+        onChange={(event) => props.setNote(event.target.value)}
+      />
+      {props.tools ? <div className="adm-save-tools">{props.tools}</div> : null}
+    </form>
+  )
+}
+
+// ---------------------------------------------------------------- 표시순서 관리
+type OrderRules = RawTable & {
+  scopes: { page: string; tabs: string[] }[]
+  choices: Record<string, string[]>
+  numbers: string[]
+}
+type OrderHeading = { title: string; caption: string; help: string; version: number; csv: string; save: string; placeholder: string; paste: Paste }
+
+export function DisplayOrderTab(props: { blocks: Blocks }) {
+  const rules = block<OrderRules>(props.blocks, B('display_order.rules'))
+  const heading = block<OrderHeading>(props.blocks, B('display_order.heading'))
+  const first = rules?.scopes[0]
+  const [page, setPage] = useScreenValue(SCREEN, 'display_order.page', first?.page ?? '')
+  const scope = rules?.scopes.find((item) => item.page === page) ?? first
+  const [tabPick, setTab] = useScreenValue(SCREEN, `display_order.tab.${scope?.page ?? ''}`, scope?.tabs[0] ?? '')
+  const tab = scope?.tabs.includes(tabPick) ? tabPick : (scope?.tabs[0] ?? '')
+  const initial = (rules?.rows ?? []).filter((row) => row[0] === scope?.page && row[1] === tab).map((row) => row.slice(2) as Row)
+  const editor = useEditorRows(SCREEN, `display_order.${scope?.page ?? ''}.${tab}`, heading?.version ?? 0, initial)
+  const [note, setNote] = useScreenValue(SCREEN, 'display_order.note', '')
+  const [status, setStatus] = useState<{ kind: 'error' | 'info'; text: string; warnings?: string[] } | null>(null)
+  const [pasting, setPasting] = useScreenValue(SCREEN, 'display_order.pasting', false)
+  const saver = useSaver()
+  if (!rules || !heading || !scope) return null
+  const csv = fileHref('/admin/display-order.csv')
+  const save = async () => {
+    const answer = await saver.run('PUT', '/admin/display-order', {
+      page: scope.page,
+      tab,
+      rows: editor.rows,
+      note,
+      expected_version: heading.version,
+    })
+    if (!answer) return
+    const warnings = (answer.data?.warnings as string[] | undefined) ?? []
+    if (!answer.ok) setStatus({ kind: 'error', text: answer.message })
+    else if (answer.data?.saved) {
+      flash(answer.message)
+      setNote('')
+      editor.reset()
+      setStatus(warnings.length ? { kind: 'info', text: '', warnings } : null)
+    } else setStatus({ kind: 'info', text: answer.message, warnings })
+  }
+  const columns: EditColumn[] = rules.columns.slice(2).map((column) => ({
+    name: column.name,
+    label: column.label,
+    kind: rules.numbers.includes(column.name) ? 'number' : rules.choices[column.name] ? 'select' : 'text',
+    options: rules.choices[column.name],
+    required: Boolean(rules.choices[column.name]),
+  }))
+  return (
+    <div className="adm-tab-body" data-key="admin_area_display_order">
+      <div className="adm-heading-row" data-key="display_order_heading_row">
+        <div className="adm-heading-box">
+          <h4 className="adm-heading">
+            {heading.title}
+            <Help text={heading.help} />
+          </h4>
+          <span className="adm-caption adm-version">{heading.caption}</span>
+        </div>
+        <div className="adm-heading-tools">
+          <select className="adm-select" aria-label="페이지 구분" value={scope.page} onChange={(event) => setPage(event.target.value)}>
+            {rules.scopes.map((item) => (
+              <option key={item.page} value={item.page}>
+                {item.page}
+              </option>
+            ))}
+          </select>
+          <select className="adm-select" aria-label="탭 구분" value={tab} onChange={(event) => setTab(event.target.value)}>
+            {scope.tabs.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      {status?.kind === 'error' ? (
+        <Notice kind="error" icon="error">
+          {status.text}
+        </Notice>
+      ) : null}
+      <SaveRow
+        label={heading.save}
+        busy={saver.busy}
+        note={note}
+        setNote={setNote}
+        placeholder={heading.placeholder}
+        onSave={save}
+        name="display_order_save_row"
+        tools={
+          <>
+            <ToolLink href={csv} label="CSV 내려받기" icon="download" name="display_order_download" />
+            <Button label="Excel 붙여넣기" icon="content_paste" name="display_order_open_paste" onClick={() => setPasting(true)} />
+          </>
+        }
+      />
+      {status && status.kind === 'info' && status.text ? (
+        <Notice kind="info" icon="info">
+          {status.text}
+        </Notice>
+      ) : null}
+      {(status?.warnings ?? []).map((text) => (
+        <Notice key={text} kind="warning" icon="help">
+          {text}
+        </Notice>
+      ))}
+      <RowEditor
+        name={`display_order_editor::${scope.page}::${tab}`}
+        label="표시순서"
+        columns={columns}
+        rows={editor.rows}
+        onChange={editor.set}
+        dynamic
+        height={460}
+      />
+      {pasting ? (
+        <PasteDialog paste={heading.paste} template={csv} templateName={heading.csv} path="/admin/display-order/paste" name="display_order" onClose={() => setPasting(false)} />
+      ) : null}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- 원천 품질
+export function SourceQualityTab(props: { blocks: Blocks }) {
+  const key = `${SCREEN}@원천 품질/source_quality`
+  const table = block<RawTable>(props.blocks, `${key}.table`)
+  const caption = block<{ items: string[]; grade_help?: string; full_rows?: number }>(props.blocks, `${key}.caption`)
+  const items = caption?.items ?? []
+  if (!table) {
+    return (
+      <div className="adm-tab-body" data-key="admin_area_source_quality">
+        {items.map((text) => (
+          <p key={text} className="adm-caption">
+            {text}
+          </p>
+        ))}
+      </div>
+    )
+  }
+  const rows = table.rows.length
+  const shaped = toTable(table, rows <= (caption?.full_rows ?? 16) ? 'content' : 560)
+  shaped.bar = { column: '결측률', min: 0, max: 1, tone: 'warning' }
+  return (
+    <div className="adm-tab-body" data-key="admin_area_source_quality">
+      <p className="adm-caption">{items[0]}</p>
+      <DataTable screen={SCREEN} name="source_quality" table={shaped} label="원천 품질" />
+      <p className="adm-caption">
+        <strong>{(items[1] ?? '').split(' · ')[0]}</strong>
+        {items[1]?.includes(' · ') ? ` · ${items[1].split(' · ').slice(1).join(' · ')}` : ''}
+      </p>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- 부대공정
+type ExtraBlock = {
+  status: string
+  lock: string | null
+  seq: number
+  toggle: { action: 'off' | 'resume'; label: string; icon: string; disabled: boolean; help: string }
+  download: { label: string; help: string; file: string }
+  entry: { label: string; icon: string; disabled: boolean; help: string }
+}
+
+export function ExtraProcessTab(props: { blocks: Blocks }) {
+  const extra = block<ExtraBlock>(props.blocks, B('extra_process'))
+  const history = block<RawTable>(props.blocks, B('extra_process.history'))
+  const saver = useSaver()
+  if (!extra) return null
+  const toggle = async () => {
+    const answer = await saver.run('POST', `/admin/extra-process/${extra.toggle.action}`, { expected_seq: extra.seq })
+    if (answer) flash(answer.message, answer.ok ? 'success' : 'error')
+  }
+  return (
+    <div className="adm-tab-body" data-key="admin_area_extra_process">
+      <p className="adm-caption">{extra.status}</p>
+      <div className="adm-row">
+        <Button label={extra.entry.label} icon={extra.entry.icon} disabled={extra.entry.disabled} help={extra.entry.help} name="extra_process_open" />
+        <LinkButton label={extra.download.label} icon="download" href={fileHref('/admin/extra-process/template.zip')} help={extra.download.help} name="extra_process_download" />
+        <Button label={extra.toggle.label} icon={extra.toggle.icon} disabled={extra.toggle.disabled || saver.busy} help={extra.toggle.help} onClick={toggle} name="extra_process_toggle" />
+      </div>
+      {history ? <DataTable screen={SCREEN} name="extra_process_history" table={toTable(history)} label="부대공정 판 이력" /> : null}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- 라인 그룹
+type GroupHeading = {
+  title: string
+  caption: string
+  version: number
+  save: string
+  save_help: string
+  placeholder: string
+  read_only: boolean
+  options: string[]
+  absent_help: string
+  empty: string | null
+  texts?: string[]
+}
+
+export function ProcessGroupTab(props: { blocks: Blocks }) {
+  const heading = block<GroupHeading>(props.blocks, B('process_group.heading'))
+  const table = block<RawTable>(props.blocks, B('process_group.table'))
+  const editor = useEditorRows(SCREEN, 'process_group', heading?.version ?? 0, rawRows(table))
+  const [note, setNote] = useScreenValue(SCREEN, 'process_group.note', '')
+  const [status, setStatus] = useState<SaveState>(null)
+  const saver = useSaver()
+  if (!heading) return null
+  const save = async () => {
+    const answer = await saver.run('PUT', '/admin/process-group', { rows: editor.rows, note, expected_version: heading.version })
+    if (!answer) return
+    if (!answer.ok) setStatus({ kind: 'error', text: answer.message })
+    else if (answer.data?.saved) {
+      setStatus(null)
+      flash(answer.message)
+      setNote('')
+      editor.reset()
+    } else setStatus({ kind: 'info', text: answer.message })
+  }
+  const absent = (heading.texts ?? []).some((text) => text.endsWith(' · 보유 공정 밖'))
+  const columns: EditColumn[] = [
+    { name: '공정', label: '공정', kind: 'text', readOnly: true, texts: heading.texts, help: absent ? heading.absent_help : null },
+    { name: '공정그룹', label: table?.columns[1]?.label ?? '라인 그룹', kind: 'select', options: heading.options },
+  ]
+  return (
+    <div className="adm-tab-body" data-key="admin_area_process_group">
+      <HeadingRow name="home_process_group" title={heading.title} caption={heading.caption} />
+      {heading.empty ? <p className="adm-caption">{heading.empty}</p> : null}
+      {table ? (
+        <>
+          {heading.read_only ? null : (
+            <SaveRow
+              label={heading.save}
+              busy={saver.busy}
+              note={note}
+              setNote={setNote}
+              placeholder={heading.placeholder}
+              onSave={save}
+              name="home_process_group_save_row"
+              help={heading.save_help}
+            />
+          )}
+          {status ? (
+            <Notice kind={status.kind === 'error' ? 'error' : 'info'} icon={status.kind === 'error' ? 'error' : 'info'}>
+              {status.text}
+            </Notice>
+          ) : null}
+          <RowEditor name="home_process_group_editor" label="라인 그룹" columns={columns} rows={editor.rows} onChange={editor.set} readOnly={heading.read_only} />
+        </>
+      ) : null}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- 부하 예외
+type RouteBlock = {
+  status: string
+  seq: number
+  lock: string | null
+  pick_help: string
+  save: string
+  save_help: string
+  formulas: { id: string; label: string; options: { value: string; text: string }[]; picked: string[] }[]
+}
+
+export function RouteExceptionsTab(props: { blocks: Blocks }) {
+  const route = block<RouteBlock>(props.blocks, B('route_exceptions'))
+  const history = block<RawTable>(props.blocks, B('route_exceptions.history'))
+  const [picks, setPicks] = useScreenValue<{ seq: number; picks: Record<string, string[]> } | null>(SCREEN, 'route_exceptions.picks', null)
+  const saver = useSaver()
+  if (!route) return null
+  const held = picks && picks.seq === route.seq ? picks.picks : Object.fromEntries(route.formulas.map((item) => [item.id, item.picked]))
+  const locked = route.lock !== null
+  const save = async () => {
+    const answer = await saver.run('POST', '/admin/route-exceptions', { picks: held, expected_seq: route.seq })
+    if (!answer) return
+    flash(answer.message, answer.ok ? (answer.data?.saved ? 'success' : 'info') : 'error')
+    if (answer.ok) setPicks(null)
+  }
+  return (
+    <div className="adm-tab-body" data-key="admin_area_route_exceptions">
+      <p className="adm-caption">{route.status}</p>
+      {route.formulas.map((formula) => (
+        <fieldset key={formula.id} className="adm-multi" disabled={locked} title={route.lock ?? route.pick_help}>
+          <legend>
+            {formula.label}
+            <Help text={route.lock ?? route.pick_help} />
+          </legend>
+          <select
+            multiple
+            className="adm-select adm-select-multi"
+            aria-label={formula.label}
+            value={held[formula.id] ?? []}
+            onChange={(event) =>
+              setPicks({
+                seq: route.seq,
+                picks: { ...held, [formula.id]: Array.from(event.target.selectedOptions, (option) => option.value) },
+              })
+            }
+          >
+            {formula.options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.text}
+              </option>
+            ))}
+          </select>
+        </fieldset>
+      ))}
+      <div className="adm-row">
+        <Button label={route.save} icon="save" disabled={locked || saver.busy} help={route.lock ?? route.save_help} onClick={save} name="admin_route_exception_save" />
+      </div>
+      {history ? <DataTable screen={SCREEN} name="route_exceptions_history" table={toTable(history)} label="부하 예외 판 이력" /> : null}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- 공지
+type NoticeBlock = {
+  standing: { id: string; text: string; stamp: string } | null
+  default_until: string
+  limit: number
+  step_minutes: number
+  text_label: string
+  until_label: string
+  send: string
+  withdraw: string
+  confirm_title: string
+  cancel: string
+}
+type Pending = { text: string; until: string; expected: string; confirm: string }
+
+export function NoticeTab(props: { blocks: Blocks }) {
+  const notice = block<NoticeBlock>(props.blocks, B('notice'))
+  const [text, setText] = useScreenValue(SCREEN, 'notice.text', '')
+  const [until, setUntil] = useScreenValue<string | null>(SCREEN, 'notice.until', null)
+  const [pending, setPending] = useState<Pending | null>(null)
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const saver = useSaver()
+  const client = useQueryClient()
+  if (!notice) return null
+  const clock = until ?? notice.default_until
+  const open = async () => {
+    const answer = await saver.run('POST', '/admin/notice/check', { text, until: clock })
+    if (!answer) return
+    if (!answer.ok) {
+      if (answer.status === 422) setRefusal(answer.message)
+      else flash(answer.message, 'error')
+      return
+    }
+    setRefusal(null)
+    setPending(answer.data as unknown as Pending)
+  }
+  const submit = async () => {
+    if (!pending) return
+    const answer = await saver.run('POST', '/admin/notice', pending)
+    setPending(null)
+    if (!answer) return
+    flash(answer.message, answer.ok ? 'success' : 'warning')
+    if (answer.ok) {
+      setText('')
+      setUntil(null)
+    }
+    invalidateAfterWrite(client)
+  }
+  const withdraw = async (id: string) => {
+    const answer = await saver.run('POST', '/admin/notice/withdraw', { id })
+    if (!answer) return
+    flash(answer.message, answer.ok ? 'success' : 'warning')
+    invalidateAfterWrite(client)
+  }
+  return (
+    <div className="adm-tab-body" data-key="admin_area_notice">
+      {notice.standing ? (
+        <div className="adm-card" data-key="notice_admin_card">
+          <p className="adm-notice-text">{notice.standing.text}</p>
+          <div className="adm-row">
+            <span className="adm-caption">{notice.standing.stamp}</span>
+            <Button label={notice.withdraw} icon="notifications_off" name="notice_admin_withdraw" onClick={() => withdraw(notice.standing!.id)} />
+          </div>
+        </div>
+      ) : null}
+      <textarea
+        className="adm-textarea"
+        aria-label={notice.text_label}
+        placeholder={notice.text_label}
+        maxLength={notice.limit}
+        rows={3}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
+      <div className="adm-counter adm-caption">
+        {text.length}/{notice.limit}
+      </div>
+      <div className="adm-row adm-row-bottom">
+        <label className="adm-field">
+          <span>{notice.until_label}</span>
+          <input
+            className="adm-input adm-time"
+            type="time"
+            step={notice.step_minutes * 60}
+            value={clock}
+            onChange={(event) => setUntil(event.target.value || null)}
+          />
+        </label>
+        <Button label={notice.send} icon="campaign" name="notice_admin_send" disabled={saver.busy} onClick={open} />
+      </div>
+      {refusal ? (
+        <Notice kind="error" icon="block">
+          {refusal}
+        </Notice>
+      ) : null}
+      {pending ? (
+        <Dialog title={notice.confirm_title} onClose={() => setPending(null)}>
+          <p className="adm-caption">{pending.confirm}</p>
+          <div className="adm-row">
+            <Button label={notice.send} icon="campaign" kind="primary" name="notice_admin_confirm" onClick={submit} />
+            <Button label={notice.cancel} name="notice_admin_cancel" onClick={() => setPending(null)} />
+          </div>
+        </Dialog>
+      ) : null}
+    </div>
+  )
+}
