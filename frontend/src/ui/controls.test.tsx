@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Checkbox, Expander, MultiSelect, SearchInput, Toggle } from './controls.tsx'
+import { Checkbox, Expander, MultiSelect, SearchInput, TextArea, Toggle } from './controls.tsx'
 
 afterEach(() => cleanup())
 
@@ -68,5 +68,23 @@ describe('입력 부품', () => {
     expect(checked).toHaveBeenCalledWith(true)
     expect(opened).toHaveBeenCalledWith(true)
     expect(view.getByText('안').closest('[hidden]')).not.toBeNull()
+  })
+
+  it('글 칸 글자 수 — 초점이 있을 때만 보인다(지금 st.text_area)', () => {
+    const view = render(<TextArea label="내용" value="가나" onChange={() => {}} maxLength={4000} dataKey="voc_body" />)
+    expect(view.container.querySelector('.st-count')).toBeNull()
+    fireEvent.focus(view.container.querySelector('textarea')!)
+    expect(view.container.querySelector('.st-count')?.textContent).toBe('2/4000')
+    fireEvent.blur(view.container.querySelector('textarea')!)
+    expect(view.container.querySelector('.st-count')).toBeNull()
+  })
+
+  it('펼침 상자 — 접힌 본문은 hidden(접힌 채 그린다)', () => {
+    const view = render(
+      <Expander label="글" open={false} onToggle={() => {}}>
+        <p>본문</p>
+      </Expander>,
+    )
+    expect(view.container.querySelector('.st-expander-body')?.hasAttribute('hidden')).toBe(true)
   })
 })

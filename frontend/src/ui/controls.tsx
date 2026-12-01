@@ -141,6 +141,8 @@ export function TextArea(props: {
   dataKey?: string | undefined
 }) {
   const id = useId()
+  // 글자 수(「12/4000」)는 지금 st.text_area 처럼 칸에 초점이 있을 때만 보인다.
+  const [focused, setFocused] = useState(false)
   return (
     <div className="st-widget" data-key={props.dataKey}>
       <Label label={props.label} help={props.help} htmlFor={id} />
@@ -152,8 +154,10 @@ export function TextArea(props: {
         maxLength={props.maxLength}
         style={props.height ? { height: props.height } : undefined}
         onChange={(event) => props.onChange(event.currentTarget.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
       />
-      {props.maxLength ? (
+      {props.maxLength && focused ? (
         <span className="st-count" aria-hidden="true">
           {props.value.length}/{props.maxLength}
         </span>

@@ -292,6 +292,10 @@
   gap: var(--capa-block-gap);
   padding: 0 16px 16px;
 }
+/* 접힌 상자 — 위 display 가 hidden 의 기본 꼴을 덮지 않게(지금 st.expander 는 접힌 채 본문을 보이지 않는다). */
+.st-expander-body[hidden] {
+  display: none;
+}
 .st-divider {
   margin: 0;
   border: 0;
