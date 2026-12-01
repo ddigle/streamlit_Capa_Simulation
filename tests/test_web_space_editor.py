@@ -43,6 +43,16 @@ ARRIVAL_KEY = "space_arrival_dates_v1"
 
 
 @pytest.fixture(autouse=True)
+def _fresh_drafts() -> Any:
+    """서버 편집본은 프로세스 메모리 한 벌이다 — 시험마다 비운다."""
+    from capa_simulation.api.space_draft import STORE
+
+    STORE.clear()
+    yield
+    STORE.clear()
+
+
+@pytest.fixture(autouse=True)
 def _served_data_dir(tmp_path: Path) -> Any:
     """창구는 기동 때 DB 폴더를 받은 서버에서만 DB 를 연다(`app.database()` — 결정 1). 이 파일의
     시험은 경로를 `settings` 에 직접 잡으므로 「폴더를 받았다」 표지만 세우고 끝에 되돌린다."""
@@ -420,8 +430,9 @@ def test_fab_editor_matches_the_page(fleet: Path, captured: list[dict[str, Any]]
     assert _canonical(_island(space_editor.fab_editor(context))) == _canonical(page)
 
 
-def test_apply_runs_the_page_checks_and_writes_nothing(fleet: Path) -> None:
-    """적용은 지금 검증만 돌려 편집본 꼴을 낸다 — 옛 epoch · 창 칸 고치기는 거절, DB 는 그대로."""
+def test_apply_runs_the_page_checks_into_the_server_draft_and_writes_no_db(fleet: Path) -> None:
+    """적용은 지금 검증을 돌려 서버 편집본에 얹는다(편집본 세대가 올라 편집기 epoch 가 바뀐다) —
+    옛 epoch · 창 칸 고치기는 거절, DB 는 그대로(저장은 「배치 저장」 몫)."""
     app = _api(fleet)
     floor = _floors_with_units(fleet)[0]
     before = fleet.read_bytes()
@@ -455,10 +466,15 @@ def test_apply_runs_the_page_checks_and_writes_nothing(fleet: Path) -> None:
 
     accepted = apply(body)
     assert accepted["accepted"] is True, accepted
-    assert accepted["draft"]["changes"] == 1
+    assert accepted["draft"]["changes"] == 1 and accepted["generation"] == 2
     assert apply({**body, "epoch": "old"})["accepted"] is False
+    # 받은 적용 뒤의 편집기는 새 세대 epoch 로 선다 — 앞 epoch 는 「다시 서는 사이」 로 거절한다.
+    assert apply(body)["accepted"] is False
+    again = json.loads(http(app, "GET", f"/api/v1/space/floors/{floor}/editor").body)["data"]
+    fresh = again["editor"]["data"]["epoch"]
+    assert fresh != data["epoch"] and again["meta"]["generation"] == 2
     cells = [{"id": unit["id"], "col": "공정구분", "text": "PKG"}]
-    assert "칸 고치기" in apply({**body, "cells": cells})["message"]
+    assert "칸 고치기" in apply({**body, "epoch": fresh, "cells": cells})["message"]
     fab = json.loads(http(app, "GET", "/api/v1/space/fab/editor").body)["data"]["editor"]["data"]
     fab_answer = http(
         app,
@@ -655,12 +671,16 @@ def test_new_unit_lock_refuses_created_units(fleet: Path, monkeypatch: pytest.Mo
         return result
 
     assert apply()["draft"]["created"] == ["DEMO-EDGE-NEW"]
+    # 받은 적용은 서버 편집본에 얹혀 세대가 오른다 — 같은 epoch 로 다시 보내려면 편집본을 비운다.
+    from capa_simulation.api.space_draft import STORE
+
+    STORE.clear()
     real = space_editor._edit_mode
     monkeypatch.setattr(
         space_editor,
         "_edit_mode",
-        lambda context: replace(
-            real(context), new_units=False, new_unit_reason="새 호기 잠금 시험"
+        lambda context, draft=None: replace(
+            real(context, draft), new_units=False, new_unit_reason="새 호기 잠금 시험"
         ),
     )
     refused = apply()

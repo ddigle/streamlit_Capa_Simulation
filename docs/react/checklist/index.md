@@ -24,7 +24,7 @@
 | `required_shortening` | 필요 단축 일정 | 124 | 4 | 80 | 40 | 85 | 27 | [required_shortening.md](required_shortening.md) · [required_shortening.json](required_shortening.json) |
 | `constraint_simulation` | 제약 시뮬레이션 | 108 | 4 | 82 | 22 | 93 | 10 | [constraint_simulation.md](constraint_simulation.md) · [constraint_simulation.json](constraint_simulation.json) |
 | `available_equipment_status` | 가용설비 현황 | 465 | 54 | 253 | 158 | 320 | 96 | [available_equipment_status.md](available_equipment_status.md) · [available_equipment_status.json](available_equipment_status.json) |
-| `space_status` | Space 현황 | 442 | 40 | 193 | 209 | 306 | 82 | [space_status.md](space_status.md) · [space_status.json](space_status.json) |
+| `space_status` | Space 현황 | 447 | 40 | 198 | 209 | 311 | 82 | [space_status.md](space_status.md) · [space_status.json](space_status.json) |
 | `actual_efficiency` | 효율 실적 (구현중) | 14 | 3 | 0 | 11 | 7 | 7 | [actual_efficiency.md](actual_efficiency.md) · [actual_efficiency.json](actual_efficiency.json) |
 | `actual_upeh` | UPEH 실적 (구현중) | 13 | 2 | 0 | 11 | 7 | 6 | [actual_upeh.md](actual_upeh.md) · [actual_upeh.json](actual_upeh.json) |
 | `yield_actual` | 수율 실적 (구현중) | 12 | 1 | 0 | 11 | 7 | 5 | [yield_actual.md](yield_actual.md) · [yield_actual.json](yield_actual.json) |

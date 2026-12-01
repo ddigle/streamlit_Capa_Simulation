@@ -46,6 +46,7 @@ if TYPE_CHECKING:
     from starlette.responses import JSONResponse, Response
     from starlette.routing import Route
 
+    from capa_simulation.api.space_draft import SpaceDraft
     from capa_simulation.components.space_layout import ColorChoice
     from capa_simulation.equipment_scenario_activation import EquipmentSession
     from capa_simulation.persistence.equipment_repository import EquipmentSnapshot
@@ -67,6 +68,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.settings",
     "capa_simulation.api.app",
     "capa_simulation.api.calc_entry",
+    "capa_simulation.api.space_draft",
     "capa_simulation.auth.grades",
     "capa_simulation.equipment_scenario_activation",
     "capa_simulation.page_bootstrap",
@@ -76,6 +78,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.components.equipment_data_workspace",
     "capa_simulation.components.grid_shared",
     "capa_simulation.components.space_floor_layout",
+    "capa_simulation.components.space_floor_list",
     "capa_simulation.components.space_layout",
     "capa_simulation.components.space_layout_editor",
     "capa_simulation.services.equipment_contract",
@@ -328,8 +331,11 @@ class SpaceContext:
     rows: dict[str, Any] = field(default_factory=dict)
 
 
-def _choice(basis: str | None, all_status: pd.DataFrame) -> ColorChoice:
-    """색 기준 하나(그룹은 모두 켬 — 체크 처음 값). 「필요 단축」 은 이 판에서 받지 않는다."""
+def _choice(
+    basis: str | None, all_status: pd.DataFrame, off: frozenset[str] = frozenset()
+) -> ColorChoice:
+    """색 기준 하나 — 그룹은 `off` 에 든 것만 끈다(체크 처음 값은 모두 켬). 「필요 단축」 은
+    이 판에서 받지 않는다."""
     from capa_simulation.components.space_layout import ColorChoice
     from capa_simulation.services.equipment_contract import INVESTMENT_CAPA_COLUMN
     from capa_simulation.services.space_color_basis import (
@@ -349,11 +355,16 @@ def _choice(basis: str | None, all_status: pd.DataFrame) -> ColorChoice:
         else ()
     )
     groups = color_basis_groups(chosen, capa)
-    return ColorChoice(chosen, capa, frozenset(groups))
+    return ColorChoice(chosen, capa, frozenset(group for group in groups if group not in off))
 
 
 def open_context(
-    database: str, *, today: date | None, as_of: date | None, basis: str | None
+    database: str,
+    *,
+    today: date | None,
+    as_of: date | None,
+    basis: str | None,
+    off_groups: frozenset[str] = frozenset(),
 ) -> SpaceContext:
     """요청 하나의 재료 — 세션 · 저장본 · 기준일 · 색 기준 · 층 행 가르기(`_space_rows` 와 같은
     규칙)."""
@@ -386,7 +397,7 @@ def open_context(
         today=day,
         as_of=chosen_day,
         as_of_bounds=bounds,
-        choice=_choice(basis, all_status),
+        choice=_choice(basis, all_status, off_groups),
         all_status=all_status,
     )
     context.rows = _space_rows(all_status)
@@ -527,7 +538,12 @@ def _floor_canvas(context: SpaceContext, key: FloorKey) -> tuple[float, float]:
 
 
 def floor_view(
-    context: SpaceContext, key: FloorKey, *, compare: bool = False, arrival: bool = False
+    context: SpaceContext,
+    key: FloorKey,
+    *,
+    compare: bool = False,
+    arrival: bool = False,
+    pending_save: bool = False,
 ) -> EditorCall:
     """층 상세 **뷰어** data(진입 **V**) — 화면 층 보기 회차와 같은 재료로
     `render_space_layout_viewer` 를 부른다."""
@@ -617,7 +633,7 @@ def floor_view(
         badges=None,
         as_of_pinned=None,
         legend=legend,
-        pending_save=False,
+        pending_save=pending_save,
         sheet={**sheet, "csv": dict(sheet_csv)},
         # 필요 단축 보기 · 설비 찾기 맞춤이 없는 판 — 편집기는 pick · focusHidden 을 보내지 않는다.
         pick_to_server=False,
@@ -755,8 +771,16 @@ def _unconfirmed(context: SpaceContext) -> int:
     return int(confirmation_counts(issues, processes=None)[UNCONFIRMED])
 
 
-def fab_view(context: SpaceContext, *, compare: bool = False) -> EditorCall:
-    """FAB 전체 **뷰어** data(진입 **FV**)."""
+def fab_view(
+    context: SpaceContext,
+    *,
+    compare: bool = False,
+    pending_save: bool = False,
+    open_confirm: str = "",
+) -> EditorCall:
+    """FAB 전체 **뷰어** data(진입 **FV**). 보기는 저장본이다(저장 안 한 FAB 편집은 편집기와 저장
+    안 한 배치 상자가 말한다). `open_confirm` 은 층 사용 편집 초안이 있을 때 블록을 열기 전에 묻는
+    글이다(`floor_open_confirm`)."""
     from capa_simulation.components.space_layout_editor import render_fab_layout_viewer
 
     parts = _fab_parts(context, compare=compare and compare_lock(context, editing=False) is None)
@@ -774,29 +798,62 @@ def fab_view(context: SpaceContext, *, compare: bool = False) -> EditorCall:
         as_of_range=context.as_of_bounds,
         unconfirmed=_unconfirmed(context),
         on_as_of=_ignore,
-        pending_save=False,
-        open_confirm="",
+        pending_save=pending_save,
+        open_confirm=open_confirm,
     )
 
 
-def fab_editor(context: SpaceContext) -> EditorCall:
-    """FAB 전체 **편집기** data(진입 **FE**) — 공식 설비 시나리오에서만 연다(G5)."""
+def _fab_drawing(
+    context: SpaceContext, draft: SpaceDraft | None
+) -> tuple[tuple[float, float], tuple[Any, ...], tuple[float, float], tuple[Any, ...], Any]:
+    """FAB 편집기가 그리는 (캔버스, 요소) — 대기분, 없으면 저장본(요소가 없으면 기본 배치) — 과 그
+    저장본, 저장 때 대조할 본 값(실제 저장 행 — 캔버스 행이 없으면 None, 요소 지문)."""
+    from capa_simulation.persistence.equipment_cache import load_fab_layout
+    from capa_simulation.services.fab_layout import effective_fab_layout, fab_marks_fingerprint
+
+    profile, stored = load_fab_layout(context.database)
+    stored_canvas, stored_marks = effective_fab_layout(profile, stored)
+    pending = draft.fab if draft is not None else None
+    canvas = pending.canvas if pending is not None and pending.canvas else stored_canvas
+    marks = pending.marks if pending is not None and pending.marks is not None else stored_marks
+    base = (profile.canvas_size if profile is not None else None, fab_marks_fingerprint(stored))
+    return canvas, tuple(marks), stored_canvas, tuple(stored_marks), base
+
+
+def _fab_edit_epoch(canvas: Any, marks: Any, stored_canvas: Any, stored_marks: Any) -> str:
+    from capa_simulation.services.fab_layout import fab_layout_fingerprint
+
+    return "|".join(
+        (
+            "fab-edit",
+            fab_layout_fingerprint(canvas, marks),
+            fab_layout_fingerprint(stored_canvas, stored_marks),
+        )
+    )
+
+
+def fab_editor(
+    context: SpaceContext, draft: SpaceDraft | None = None, *, open_confirm: str = ""
+) -> EditorCall:
+    """FAB 전체 **편집기** data(진입 **FE**) — 공식 설비 시나리오에서만 연다(G5). 서버 편집본의
+    FAB 대기분이 있으면 그것을 그린다."""
     from capa_simulation.components.space_layout_editor import render_fab_layout_editor
 
-    edit_mode = _edit_mode(context)
+    edit_mode = _edit_mode(context, draft)
     if not edit_mode.fab:
         raise SpaceRequestError(409, "fab_locked", "FAB 배치는 공식 설비 시나리오에서만 고칩니다.")
     parts = _fab_parts(context, compare=False)
+    canvas, marks, stored_canvas, stored_marks, _base = _fab_drawing(context, draft)
     return _captured(
         render_fab_layout_editor,
         key=FAB_EDITOR_KEY,
-        epoch="|".join(("fab-edit", parts["epoch_parts"][0], parts["epoch_parts"][0])),
-        canvas=parts["canvas"],
-        marks=parts["marks"],
+        epoch=_fab_edit_epoch(canvas, marks, stored_canvas, stored_marks),
+        canvas=canvas,
+        marks=marks,
         link_stats=parts["stats"],
         on_open=_ignore,
-        pending_save=False,
-        open_confirm="",
+        pending_save=draft is not None and draft.has_changes(),
+        open_confirm=open_confirm,
     )
 
 
@@ -809,16 +866,18 @@ def _can_edit_layout() -> bool:
     return grades.at_least(grades.caller().grade, grades.need_of("equipment.save"))
 
 
-def _edit_mode(context: SpaceContext) -> Any:
-    """편집 잠금(`space_edit_mode`) — 찍힌 역할 없음 · 등급은 서버 판정(`equipment.save`)."""
+def _edit_mode(context: SpaceContext, draft: SpaceDraft | None = None) -> Any:
+    """편집 잠금(`space_edit_mode`) — 찍힌 역할은 서버 편집본의 것(없으면 None) · 등급은 서버
+    판정(`equipment.save`)."""
     from capa_simulation.equipment_scenario_activation import space_edit_mode
 
-    return space_edit_mode(context.session, stamped_role=None, can_edit=_can_edit_layout())
+    stamped = draft.role if draft is not None else None
+    return space_edit_mode(context.session, stamped_role=stamped, can_edit=_can_edit_layout())
 
 
 @dataclass(frozen=True)
 class FloorEditInputs:
-    """층 편집기 한 회차의 재료 — 적용 검증이 같은 값을 다시 쓴다."""
+    """층 편집기 한 회차의 재료 — 적용 검증 · 반영이 같은 값을 다시 쓴다."""
 
     key: FloorKey
     frames: tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]
@@ -832,11 +891,20 @@ class FloorEditInputs:
     sheet: dict[str, Any]
     edit_mode: Any
     epoch: str
+    # 반영(서버 편집본) 재료 — 저장값 · 받은 차례(겹친 순서로 줄 세우기 전).
+    received: Any = None
+    stored_canvas: tuple[float, float] | None = None
+    stored_marks: tuple[Any, ...] = ()
+    stored_labels: dict[str, str] = field(default_factory=dict)
+    stored_stack: Any = None
+    stored_stack_keys: Any = None
 
 
-def floor_edit_inputs(context: SpaceContext, key: FloorKey) -> FloorEditInputs:
-    """층 편집기 재료 — 화면 `_render_layout_editor` 가 편집본이 빈 회차(편집본 = 저장본)에
-    짓는 값."""
+def floor_edit_inputs(
+    context: SpaceContext, key: FloorKey, draft: SpaceDraft | None = None
+) -> FloorEditInputs:
+    """층 편집기 재료 — 화면 `_render_layout_editor` 와 같은 값. 서버 편집본이 있으면 그 세 표 ·
+    층 대기분 · 이름 바꿈 위에서 짓는다(없으면 편집본 = 저장본)."""
     from dataclasses import replace
 
     from capa_simulation.components.equipment_data_workspace import revision_token
@@ -853,7 +921,11 @@ def floor_edit_inputs(context: SpaceContext, key: FloorKey) -> FloorEditInputs:
     )
     from capa_simulation.services.floor_layout_stack import ordered_items
     from capa_simulation.services.simulation_cache import get_space_equipment_status
-    from capa_simulation.services.space_layout_edit import editor_inputs, new_unit_options
+    from capa_simulation.services.space_layout_edit import (
+        editor_inputs,
+        new_unit_options,
+        unsaved_unit_ids,
+    )
     from capa_simulation.services.space_unit_sheet import (
         PLACE_PLACED,
         PLACE_UNPLACED,
@@ -862,23 +934,36 @@ def floor_edit_inputs(context: SpaceContext, key: FloorKey) -> FloorEditInputs:
     )
     from capa_simulation.services.space_unit_state import unit_boundaries
 
-    edit_mode = _edit_mode(context)
+    edit_mode = _edit_mode(context, draft)
     if not edit_mode.layout_editable:
         raise SpaceRequestError(
             409, "layout_locked", edit_mode.master_tab_lock_reason or "배치를 고칠 수 없습니다."
         )
     snapshot = context.snapshot
-    frames = (snapshot.baseline, snapshot.equipment, snapshot.downtime)
-    canvases = dict(context.floor_canvases)
+    saved_frames = (snapshot.baseline, snapshot.equipment, snapshot.downtime)
+    frames = draft.frames if draft is not None else saved_frames
+    renames = draft.pending_renames() if draft is not None else None
+    canvases = {**context.floor_canvases, **(draft.canvases if draft is not None else {})}
     canvas = canvases.get(key, (DEFAULT_CANVAS_WIDTH, DEFAULT_CANVAS_HEIGHT))
-    marks, labels = effective_floor_layout(context.database, key, context.session)
-    stack = floor_stack_by_name(official_floor_stack(context.database, key), context.session, {})
+    stored_marks, stored_labels = effective_floor_layout(context.database, key, context.session)
+    marks = draft.marks.get(key, stored_marks) if draft is not None else stored_marks
+    labels = draft.labels.get(key, stored_labels) if draft is not None else stored_labels
+    stored_stack_keys = official_floor_stack(context.database, key)
+    stored_stack = floor_stack_by_name(
+        stored_stack_keys, context.session, renames.units if renames is not None else {}
+    )
+    stack = draft.stacks.get(key, stored_stack) if draft is not None else stored_stack
     status = get_space_equipment_status(frames[1], frames[2], as_of=context.as_of)
+    new_ids, arrived_ids = (
+        unsaved_unit_ids(snapshot.equipment, frames[1], key, renames)
+        if draft is not None and draft.frames_changed()
+        else (set(), set())
+    )
     received = editor_inputs(
         status,
         floor=key,
-        new_ids=set(),
-        arrived_ids=set(),
+        new_ids=new_ids,
+        arrived_ids=arrived_ids,
         appearance=lambda rows: unit_appearance(
             rows, unit_boundaries(rows, frames[2], today=context.today), choice=context.choice
         ),
@@ -899,8 +984,8 @@ def floor_edit_inputs(context: SpaceContext, key: FloorKey) -> FloorEditInputs:
             building,
             floor,
             revision_token(snapshot),
-            # 편집본 세대 — 새 세션이 편집본을 처음 세울 때 1 이다(적용 · 저장마다 오름).
-            "1",
+            # 편집본 세대 — 새 편집본은 1 이다(적용마다 오름 — 지금 화면 세대와 같은 뜻).
+            str(draft.generation if draft is not None else 1),
             f"{canvas[0]:g}x{canvas[1]:g}",
             floor_layout_fingerprint(marks, labels, stack),
             roster,
@@ -938,11 +1023,19 @@ def floor_edit_inputs(context: SpaceContext, key: FloorKey) -> FloorEditInputs:
         sheet={**sheet, "csv": dict(sheet_csv)},
         edit_mode=edit_mode,
         epoch=epoch,
+        received=received,
+        stored_canvas=context.floor_canvases.get(key),
+        stored_marks=tuple(stored_marks),
+        stored_labels=dict(stored_labels),
+        stored_stack=stored_stack,
+        stored_stack_keys=stored_stack_keys,
     )
 
 
-def floor_editor(context: SpaceContext, key: FloorKey) -> EditorCall:
-    """층 배치 **편집기** data(진입 **E**) — 편집본이 빈 회차의 재료. 「호기 정보」 창 칸 고치기
+def floor_editor(
+    context: SpaceContext, key: FloorKey, draft: SpaceDraft | None = None
+) -> EditorCall:
+    """층 배치 **편집기** data(진입 **E**) — 서버 편집본 위의 재료. 「호기 정보」 창 칸 고치기
     재료(`sheetEdit`)는 싣지 않는다(이 판은 창 칸 확인 왕복을 짓지 않음 — 창은 읽기만)."""
     from capa_simulation.components.space_layout import space_legend_entries
     from capa_simulation.components.space_layout_editor import render_space_layout_editor
@@ -951,7 +1044,7 @@ def floor_editor(context: SpaceContext, key: FloorKey) -> EditorCall:
     from capa_simulation.services.floor_layout_stack import raised_ids
     from capa_simulation.services.floor_state import selectable_floor_keys
 
-    made = floor_edit_inputs(context, key)
+    made = floor_edit_inputs(context, key, draft)
     mode = made.edit_mode
     return _captured(
         render_space_layout_editor,
@@ -977,7 +1070,7 @@ def floor_editor(context: SpaceContext, key: FloorKey) -> EditorCall:
         order_lock=None if mode.order else ORDER_LOCK_REASON,
         raised=raised_ids(made.stack, made.marks),
         legend={"entries": space_legend_entries(None, choice=context.choice), "asOf": ""},
-        pending_save=False,
+        pending_save=draft is not None and draft.has_changes(),
         sheet=made.sheet,
         sheet_edit=None,
         sheet_refused=None,
@@ -988,11 +1081,15 @@ def floor_editor(context: SpaceContext, key: FloorKey) -> EditorCall:
 
 
 def check_floor_apply(
-    context: SpaceContext, key: FloorKey, payload: Mapping[str, Any]
+    context: SpaceContext,
+    key: FloorKey,
+    payload: Mapping[str, Any],
+    draft: SpaceDraft | None = None,
 ) -> dict[str, Any]:
     """층 적용값을 지금 검증(`parse_editor_apply` → 잠금 → `apply_layout_edits` → 이름 바꿈 →
-    설비 마스터 준비 → 캔버스 안)으로만 돌려 **편집본 꼴**을 낸다. 편집본 · 대기분 · DB 어디에도
-    쓰지 않는다. 옛 epoch 는 거절한다(화면의 「다시 서는 사이에 누른 적용」 과 같은 판정)."""
+    설비 마스터 준비 → 캔버스 안)으로 돌리고, 서버 편집본(`draft`)이 있으면 지금 화면 적용 뒤의
+    반영과 같은 규칙으로 얹는다(없으면 검증만 — 어디에도 쓰지 않는다). 옛 epoch 는 거절한다(화면의
+    「다시 서는 사이에 누른 적용」 과 같은 판정)."""
     from capa_simulation.equipment_scenario_activation import CANVAS_LOCK_REASON, ORDER_LOCK_REASON
     from capa_simulation.page_bootstrap import bootstrap_error_message
     from capa_simulation.persistence.equipment_cache import load_layout_overlay_extent
@@ -1017,7 +1114,7 @@ def check_floor_apply(
     )
     from capa_simulation.services.space_sheet_edit import sheet_ids_of
 
-    made = floor_edit_inputs(context, key)
+    made = floor_edit_inputs(context, key, draft)
     if payload.get("epoch") != made.epoch:
         return _refused("편집기가 새 값으로 다시 서는 사이에 누른 적용이라 반영하지 않았습니다.")
     mode = made.edit_mode
@@ -1034,7 +1131,12 @@ def check_floor_apply(
             editor_groups={str(item["group"]) for item in made.inputs.items if item.get("group")},
             editor_items=made.inputs.items,
             editor_ghosts=made.inputs.ghosts,
-            reserved=reserved_names(master_frame, master_frame, made.frames[2], None),
+            reserved=reserved_names(
+                context.snapshot.equipment,
+                master_frame,
+                made.frames[2],
+                draft.pending_renames() if draft is not None else None,
+            ),
             sheet_ids=sheet_ids_of(made.sheet),
             current_marks=made.marks,
         )
@@ -1069,7 +1171,7 @@ def check_floor_apply(
         next_labels = next_group_labels(made.group_labels, applied, sizes)
     except ValueError as error:
         return _refused(f"적용하지 못했습니다: {bootstrap_error_message(error)}")
-    draft = {
+    shape = {
         "floor": floor_label(key),
         "changes": len(applied.changes),
         "hiddenMoves": len(applied.hidden_moves),
@@ -1083,18 +1185,40 @@ def check_floor_apply(
         "groupLabels": next_labels if next_labels != made.group_labels else None,
         "stack": applied.stack is not None,
     }
+    if draft is None:
+        return {
+            "accepted": True,
+            "message": (
+                f"{floor_label(key)} 배치를 편집본 꼴로 받았습니다 — 시험 빌드라 저장하지 않습니다."
+            ),
+            "draft": shape,
+        }
+    from capa_simulation.api.space_draft import stage_floor_apply
+
+    message = stage_floor_apply(
+        context,
+        draft,
+        made,
+        applied,
+        master=master,
+        downtime=downtime,
+        next_labels=next_labels,
+        sizes=sizes,
+    )
     return {
         "accepted": True,
-        "message": (
-            f"{floor_label(key)} 배치를 편집본 꼴로 받았습니다 — 시험 빌드라 저장하지 않습니다."
-        ),
-        "draft": draft,
+        "message": message,
+        "draft": shape,
+        "draftId": draft.draft_id,
+        "generation": draft.generation,
     }
 
 
-def check_fab_apply(context: SpaceContext, payload: Mapping[str, Any]) -> dict[str, Any]:
-    """FAB 적용값을 지금 검증(`parse_fab_editor_apply` → 요소 · 캔버스 맞춤)으로만 돌린다
-    (쓰지 않음)."""
+def check_fab_apply(
+    context: SpaceContext, payload: Mapping[str, Any], draft: SpaceDraft | None = None
+) -> dict[str, Any]:
+    """FAB 적용값을 지금 검증(`parse_fab_editor_apply` → 요소 · 캔버스 맞춤)으로 돌리고, 서버
+    편집본이 있으면 FAB 대기분에 얹는다(없으면 검증만)."""
     from capa_simulation.page_bootstrap import bootstrap_error_message
     from capa_simulation.services.fab_layout import (
         parse_fab_editor_apply,
@@ -1102,13 +1226,14 @@ def check_fab_apply(context: SpaceContext, payload: Mapping[str, Any]) -> dict[s
         require_fab_layout_fits,
     )
 
-    if not _edit_mode(context).fab:
+    if not _edit_mode(context, draft).fab:
         return _refused("FAB 배치는 공식 설비 시나리오에서만 고칩니다.")
-    parts = _fab_parts(context, compare=False)
-    epoch = "|".join(("fab-edit", parts["epoch_parts"][0], parts["epoch_parts"][0]))
-    if payload.get("epoch") != epoch:
-        return _refused("그 사이 FAB 도면이 바뀌어 방금 누른 적용은 반영하지 않았습니다.")
-    canvas, marks = parts["canvas"], parts["marks"]
+    canvas, marks, stored_canvas, stored_marks, base = _fab_drawing(context, draft)
+    if payload.get("epoch") != _fab_edit_epoch(canvas, marks, stored_canvas, stored_marks):
+        return _refused(
+            "그 사이 FAB 도면이 바뀌어(예: 다른 화면에서 저장) 편집기를 새 값으로 다시 "
+            "불러왔습니다. 방금 누른 적용은 반영하지 않았으니 다시 고친 뒤 적용하세요."
+        )
     try:
         applied = parse_fab_editor_apply(payload, canvas)
         next_canvas = applied.canvas or canvas
@@ -1118,14 +1243,33 @@ def check_fab_apply(context: SpaceContext, payload: Mapping[str, Any]) -> dict[s
         require_fab_layout_fits(next_canvas, next_marks)
     except ValueError as error:
         return _refused(f"적용하지 못했습니다: {bootstrap_error_message(error)}")
+    shape = {
+        "floor": "FAB",
+        "canvas": list(applied.canvas) if applied.canvas is not None else None,
+        "marks": len(applied.marks) if applied.marks is not None else None,
+    }
+    if draft is None:
+        return {
+            "accepted": True,
+            "message": "FAB 배치를 편집본 꼴로 받았습니다 — 시험 빌드라 저장하지 않습니다.",
+            "draft": shape,
+        }
+    from capa_simulation.api.space_draft import stage_fab_apply
+
+    message = stage_fab_apply(
+        draft,
+        next_canvas=tuple(next_canvas),
+        next_marks=tuple(next_marks),
+        stored_canvas=tuple(stored_canvas),
+        stored_marks=stored_marks,
+        base=base,
+    )
     return {
         "accepted": True,
-        "message": "FAB 배치를 편집본 꼴로 받았습니다 — 시험 빌드라 저장하지 않습니다.",
-        "draft": {
-            "floor": "FAB",
-            "canvas": list(applied.canvas) if applied.canvas is not None else None,
-            "marks": len(applied.marks) if applied.marks is not None else None,
-        },
+        "message": message,
+        "draft": shape,
+        "draftId": draft.draft_id,
+        "generation": draft.generation,
     }
 
 
@@ -1172,6 +1316,7 @@ def _context_from(request: Request) -> SpaceContext:
         today=_requested_today(query.get("today")),
         as_of=parse_day(query.get("asOf"), name="asOf"),
         basis=query.get("basis") or None,
+        off_groups=frozenset(word for word in query.getlist("off") if word),
     )
 
 
@@ -1308,54 +1453,95 @@ def module_route(request: Request) -> Response:
     )
 
 
+def _opened(context: SpaceContext, *, create: bool) -> tuple[SpaceDraft | None, str | None]:
+    """이 요청의 서버 편집본과, 남의 저장으로 버린 편집이 있었으면 그 알림 글."""
+    from capa_simulation.api.space_draft import REBUILT_MESSAGE, open_draft
+
+    opened = open_draft(context, create=create)
+    return opened.draft, (REBUILT_MESSAGE if opened.rebuilt else None)
+
+
+def _draft_meta(draft: SpaceDraft | None, rebuilt: str | None) -> dict[str, Any]:
+    return {
+        "pending": draft is not None and draft.has_changes(),
+        "draftId": draft.draft_id if draft is not None else None,
+        "generation": draft.generation if draft is not None else 0,
+        "rebuilt": rebuilt,
+    }
+
+
+def _open_confirm(request: Request) -> str:
+    """층 사용 편집 초안을 든 화면(질의 `openConfirm=1`)이면 블록을 열기 전에 묻는 글."""
+    if request.query_params.get("openConfirm") != "1":
+        return ""
+    from capa_simulation.components.space_floor_list import FLOOR_OPEN_CONFIRM
+
+    return FLOOR_OPEN_CONFIRM
+
+
 def floor_view_route(request: Request) -> JSONResponse:
-    """층 상세 보기 data — 질의 `asOf` · `basis` · `compare=1` · `arrival=1`(스위치 판은
-    `today` 도)."""
+    """층 상세 보기 data — 질의 `asOf` · `basis` · `off`(끈 그룹) · `compare=1` · `arrival=1`(스위치
+    판은 `today` 도)."""
 
     def handle(request: Request) -> dict[str, Any]:
         key = parse_floor(str(request.path_params["floor"]))
         context = _context_from(request)
+        draft, rebuilt = _opened(context, create=False)
         query = request.query_params
         call = floor_view(
-            context, key, compare=query.get("compare") == "1", arrival=query.get("arrival") == "1"
+            context,
+            key,
+            compare=query.get("compare") == "1",
+            arrival=query.get("arrival") == "1",
+            pending_save=draft is not None and draft.has_changes(),
         )
         meta = _meta(context, scope="floor", editing=False, floor=key)
-        return {"editor": call.payload(), "meta": meta}
+        return {"editor": call.payload(), "meta": {**meta, **_draft_meta(draft, rebuilt)}}
 
     return _answer(handle, request)
 
 
 def fab_view_route(request: Request) -> JSONResponse:
-    """FAB 전체 보기 data — 질의 `asOf` · `compare=1`(· 스위치 판 `today`)."""
+    """FAB 전체 보기 data — 질의 `asOf` · `compare=1` · `openConfirm=1`(· 스위치 판 `today`)."""
 
     def handle(request: Request) -> dict[str, Any]:
         context = _context_from(request)
-        call = fab_view(context, compare=request.query_params.get("compare") == "1")
-        return {"editor": call.payload(), "meta": _meta(context, scope="fab", editing=False)}
+        draft, rebuilt = _opened(context, create=False)
+        call = fab_view(
+            context,
+            compare=request.query_params.get("compare") == "1",
+            pending_save=draft is not None and draft.has_changes(),
+            open_confirm=_open_confirm(request),
+        )
+        meta = _meta(context, scope="fab", editing=False)
+        return {"editor": call.payload(), "meta": {**meta, **_draft_meta(draft, rebuilt)}}
 
     return _answer(handle, request)
 
 
 def floor_editor_route(request: Request) -> JSONResponse:
-    """층 배치 편집기 data — 질의 `asOf` · `basis`(· 스위치 판 `today`)."""
+    """층 배치 편집기 data — 서버 편집본 위(질의 `asOf` · `basis` · `off` · 스위치 판 `today`)."""
 
     def handle(request: Request) -> dict[str, Any]:
         key = parse_floor(str(request.path_params["floor"]))
         context = _context_from(request)
-        call = floor_editor(context, key)
+        draft, rebuilt = _opened(context, create=False)
+        call = floor_editor(context, key, draft)
         meta = _meta(context, scope="floor", editing=True, floor=key)
-        return {"editor": call.payload(), "meta": meta}
+        return {"editor": call.payload(), "meta": {**meta, **_draft_meta(draft, rebuilt)}}
 
     return _answer(handle, request)
 
 
 def fab_editor_route(request: Request) -> JSONResponse:
-    """FAB 전체 편집기 data."""
+    """FAB 전체 편집기 data — 서버 편집본의 FAB 대기분 위."""
 
     def handle(request: Request) -> dict[str, Any]:
         context = _context_from(request)
-        call = fab_editor(context)
-        return {"editor": call.payload(), "meta": _meta(context, scope="fab", editing=True)}
+        draft, rebuilt = _opened(context, create=False)
+        call = fab_editor(context, draft, open_confirm=_open_confirm(request))
+        meta = _meta(context, scope="fab", editing=True)
+        return {"editor": call.payload(), "meta": {**meta, **_draft_meta(draft, rebuilt)}}
 
     return _answer(handle, request)
 
@@ -1375,16 +1561,20 @@ async def _payload(request: Request) -> Mapping[str, Any]:
 def _checked_floor_apply(request: Request, payload: Mapping[str, Any]) -> dict[str, Any]:
     _warm_imports()
     key = parse_floor(str(request.path_params["floor"]))
-    return check_floor_apply(_context_from(request), key, payload)
+    context = _context_from(request)
+    draft, rebuilt = _opened(context, create=True)
+    return {**check_floor_apply(context, key, payload, draft), "rebuilt": rebuilt}
 
 
 def _checked_fab_apply(request: Request, payload: Mapping[str, Any]) -> dict[str, Any]:
     _warm_imports()
-    return check_fab_apply(_context_from(request), payload)
+    context = _context_from(request)
+    draft, rebuilt = _opened(context, create=True)
+    return {**check_fab_apply(context, payload, draft), "rebuilt": rebuilt}
 
 
 async def floor_apply_route(request: Request) -> JSONResponse:
-    """층 적용 — 지금 검증만 돌려 편집본 꼴을 낸다(쓰지 않음)."""
+    """층 적용 — 지금 검증을 돌려 서버 편집본에 얹는다(DB 에는 쓰지 않음 — 저장은 「배치 저장」)."""
     from starlette.concurrency import run_in_threadpool
 
     from capa_simulation.api.app import envelope, refusal
@@ -1398,7 +1588,7 @@ async def floor_apply_route(request: Request) -> JSONResponse:
 
 
 async def fab_apply_route(request: Request) -> JSONResponse:
-    """FAB 적용 — 지금 검증만(쓰지 않음)."""
+    """FAB 적용 — 지금 검증을 돌려 서버 편집본의 FAB 대기분에 얹는다(DB 에는 쓰지 않음)."""
     from starlette.concurrency import run_in_threadpool
 
     from capa_simulation.api.app import envelope, refusal

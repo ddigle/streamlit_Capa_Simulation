@@ -2665,7 +2665,150 @@
    "path": "app_pages/space_status.py",
    "title": "Space 현황",
    "tabs": [],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "space_status/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header)",
+     "api": {
+      "path": "/api/v1/views/space-status",
+      "block": "space_status/title"
+     },
+     "today": "free"
+    },
+    {
+     "id": "space_status/fab.viewer",
+     "kind": "value",
+     "apptest": {
+      "source": "component",
+      "key": "space_fab_viewer"
+     },
+     "producer": "components.space_layout_editor.render_fab_layout_viewer ← space_layout.floor_placements · floor_block_stats · fab_layout.effective_fab_layout · schedule_confirmation(미확인) — 부품 data 통째(팔레트 · epoch 포함)",
+     "api": {
+      "path": "/api/v1/views/space-status",
+      "block": "space_status/fab.viewer"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "space_status/floors.active",
+     "kind": "table",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0
+     },
+     "producer": "components.space_floor_list._table_rows(사용 층) ← space_layout.floor_placements",
+     "api": {
+      "path": "/api/v1/views/space-status",
+      "block": "space_status/floors.active"
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "동",
+       "층"
+      ],
+      "index": "hidden"
+     }
+    },
+    {
+     "id": "space_status/floors.inactive",
+     "kind": "table",
+     "apptest": {
+      "source": "dataframe",
+      "order": 1
+     },
+     "producer": "components.space_floor_list._table_rows(비활성 층 — 접힌 「비활성 층 n개」) ← floor_placements · floor_state",
+     "api": {
+      "path": "/api/v1/views/space-status",
+      "block": "space_status/floors.inactive"
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "동",
+       "층"
+      ],
+      "index": "hidden"
+     }
+    },
+    {
+     "id": "space_status/exited",
+     "kind": "text",
+     "apptest": {
+      "source": "texts",
+      "area": "main",
+      "contains": "반출/이설 마침"
+     },
+     "producer": "화면 글(FAB 아래 「반출/이설 마침 n대 제외」) ← 기준일 상태 표 LAYOUT_EXITED",
+     "api": {
+      "path": "/api/v1/views/space-status",
+      "block": "space_status/exited"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "space_status/box",
+     "kind": "items",
+     "apptest": {
+      "source": "widgets",
+      "area": "sidebar",
+      "keys": [
+       "space_status_fab_breadcrumb",
+       "space_status_floor_jump_fab",
+       "space_status_unit_search",
+       "space_fab_edit_mode",
+       "space_compare_official_v1",
+       "space_compare_official_locked_v1",
+       "space_arrival_dates_v1",
+       "space_arrival_dates_locked_v1"
+      ]
+     },
+     "producer": "사이드바 「Space 도면」 상자 위젯(이름 · 값 · 잠김 · 풍선 · 선택지) — 층 바로 가기 selectable_floor_keys · 설비 찾기 unit_search_targets · 잠금 space_edit_mode · compare_lock",
+     "api": {
+      "path": "/api/v1/views/space-status",
+      "block": "space_status/box"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "space_status/card",
+     "kind": "items",
+     "apptest": {
+      "source": "widgets",
+      "area": "sidebar",
+      "expander": "Space 조건"
+     },
+     "producer": "「Space 조건」 카드 위젯(색 기준 라디오 · 그룹 체크) ← space_color_basis.color_basis_groups",
+     "api": {
+      "path": "/api/v1/views/space-status",
+      "block": "space_status/card"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "space_status/floors.toggle",
+     "kind": "items",
+     "apptest": {
+      "source": "widgets",
+      "area": "main",
+      "keys": [
+       "space_floor_state_edit"
+      ]
+     },
+     "producer": "층 목록 머리 「사용 편집」 토글(잠김 · 풍선) ← space_edit_mode.floor_state",
+     "api": {
+      "path": "/api/v1/views/space-status",
+      "block": "space_status/floors.toggle"
+     },
+     "today": "free"
+    }
+   ]
   },
   {
    "id": "actual_efficiency",

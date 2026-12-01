@@ -48,6 +48,8 @@ APPTEST_SOURCES: Final = frozenset(
         "dialog_table",
         "component",
         "vega",
+        "widgets",
+        "texts",
     }
     # 공정 Capa 상세(구획 머리 `#` 가 없음) — 본문 마크다운 · 지표 · 펼침 안 html · 위젯 이름표.
     | {"markdown", "metrics", "html", "keys"}
@@ -232,16 +234,22 @@ def _apptest_problems(block: BlockSpec) -> list[str]:
     ):
         return ["session 은 세션 칸 이름 → 값 객체여야 한다(그 값으로 화면을 다시 그려 뜬다)"]
     # component — 기준 정보는 name · part(그리드 껍데기 본문 · 편집 범위), 생산 계획은 name · key(마운트
-    # key), 시나리오 관리는 name · columns(행 칸 이름 목록).
+    # key), 시나리오 관리는 name · columns(행 칸 이름 목록), Space 현황은 key(v2 부품 열쇠)만.
     if source == "component" and not (
-        block.apptest.get("name")
-        and (
-            block.apptest.get("part") in COMPONENT_PARTS
-            or block.apptest.get("key")
-            or isinstance(block.apptest.get("columns"), list)
+        block.apptest.get("key")
+        or (
+            block.apptest.get("name")
+            and (
+                block.apptest.get("part") in COMPONENT_PARTS
+                or isinstance(block.apptest.get("columns"), list)
+            )
         )
     ):
         return [
-            f"component 는 name 과 part({sorted(COMPONENT_PARTS)}) · key · columns 가운데 하나가 있어야 한다"
+            f"component 는 key, 또는 name 과 part({sorted(COMPONENT_PARTS)}) · columns 가 있어야 한다"
         ]
+    if source == "widgets" and not (block.apptest.get("keys") or block.apptest.get("expander")):
+        return ["widgets 는 keys(위젯 key 목록) 또는 expander(카드 이름)가 있어야 한다"]
+    if source == "texts" and not block.apptest.get("contains"):
+        return ["texts 는 contains(찾을 글 조각)가 있어야 한다"]
     return []

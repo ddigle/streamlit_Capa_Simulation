@@ -32,7 +32,7 @@ import shutil
 import sys
 import time
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
@@ -347,6 +347,24 @@ def resolve(
         return None
     if source == "vega":
         return _vega_table(main, spec, keep)
+    if source == "component":
+        for item in reversed(RECORD.components):
+            if item["key"] == where["key"] and isinstance(item["data"], dict):
+                data = {k: v for k, v in item["data"].items() if k not in PROTOCOL_KEYS}
+                return fp_core.value_block(data, keep_values=keep)
+        return None
+    if source == "widgets":
+        return widget_block(where, found, keep)
+    if source == "texts":
+        area = str(where.get("area", "main"))
+        hits = [
+            element_text(leaf.element)
+            for leaf in found
+            if leaf.area == area
+            and leaf.kind in TEXT_KINDS
+            and str(where["contains"]) in element_text(leaf.element)
+        ]
+        return fp_core.text_block(hits, keep_values=keep)
     if source == "download":
         for item in RECORD.downloads:
             if item["key"] == where.get("key"):
@@ -510,6 +528,39 @@ def _vega_table(main: list[Leaf], spec: fp_registry.BlockSpec, keep: bool) -> fp
     data = hits[order].element.proto.datasets[0].data.data
     frame = dataframe_util.convert_arrow_bytes_to_pandas_df(data)
     return fp_core.table_block(frame, key_columns=spec.key_columns, keep_values=keep)
+WIDGET_KINDS = frozenset(
+    {"button", "toggle", "checkbox", "radio", "selectbox", "multiselect", "text_input"}
+)
+
+
+def widget_row(leaf: Leaf) -> list[str]:
+    """위젯 한 줄 — [갈래, 이름표, 값, 꺼짐, 풍선, 선택지…](새 서버 `api.space_status._widget_row`
+    와 같은 꼴)."""
+    element = leaf.element
+    proto = getattr(element, "proto", None)
+    value = getattr(element, "value", None) if leaf.kind != "button" else False
+    options = [str(option) for option in getattr(element, "options", None) or ()]
+    return [
+        leaf.kind,
+        str(getattr(element, "label", "")),
+        str(value),
+        str(bool(getattr(proto, "disabled", False))),
+        str(getattr(proto, "help", "") or ""),
+        *options,
+    ]
+
+
+def widget_block(where: Mapping[str, Any], found: list[Leaf], keep: bool) -> fp_core.Block | None:
+    """위젯 줄 묶음 — `keys`(위젯 key, 그 차례 · 없는 key 는 건너뜀) 또는 `expander`(카드 이름 —
+    그 안 위젯 전부, 나온 차례)."""
+    area = str(where.get("area", "sidebar"))
+    widgets = [leaf for leaf in found if leaf.area == area and leaf.kind in WIDGET_KINDS]
+    if "keys" in where:
+        by_key = {str(getattr(leaf.element, "key", "")): leaf for leaf in widgets}
+        rows = [widget_row(by_key[key]) for key in where["keys"] if key in by_key]
+    else:
+        rows = [widget_row(leaf) for leaf in widgets if leaf.expander == where["expander"]]
+    return fp_core.items_block(rows, keep_values=keep) if rows else None
 
 
 def leaf_texts(found: list[Leaf]) -> list[str]:

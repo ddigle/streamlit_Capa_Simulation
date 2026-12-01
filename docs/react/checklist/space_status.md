@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 442(확신 상 40 · 중 193 · 하 209) · 화면에서 찾을 것이 있는 항목 306 · 손으로 볼 항목 82 · 찾을 것 1102(화면 글 · 요소 808)
+- 항목 447(확신 상 40 · 중 198 · 하 209) · 화면에서 찾을 것이 있는 항목 311 · 손으로 볼 항목 82 · 찾을 것 1117(화면 글 · 요소 821)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -1105,6 +1105,29 @@
   - 같음 「floor」 — scope · data
 - [ ] 「공식과 견주기」 · 「반입 일정」 의 잠김 · 풍선이 지금 화면 토글과 같다 — 공식 세션은 견주기를 잠그고, 반입 일정은 FAB 전체 · 층 배치 편집 중에 잠근다. — `tests/test_web_space_editor.py::test_toggle_locks_follow_the_page` · 확신 중
   - 손으로 봄(위 문장으로)
+
+### tests/test_web_space_status.py
+
+- [ ] FAB 적용(캔버스 넓힘) → 상자 「S.PKG FAB 전체 배치」 → 저장 — 설비 리비전 없이 FAB 만 쓴다. 지금 화면 FAB 뷰어가 넓힌 캔버스를 그린다. — `tests/test_web_space_status.py::test_fab_apply_then_save_writes_the_fab_layout` · 확신 중
+  - 같음 「S.PKG FAB 전체 배치」 차례 — parts
+  - 앞이 같음 「S.PKG FAB 전체 배치를 저장했습니다」 — message
+- [ ] 빈 층을 끄면 확인 없이 저장되고(감사 · 버전 +1), 호기 남은 층을 끄면 먼저 확인을 돌려준다 — 확인 목록을 실어 다시 보내면 저장된다. 지금 화면은 저장한 층을 비활성 표에서 읽는다. — `tests/test_web_space_status.py::test_floor_state_save_is_what_the_page_reads` · 확신 중
+  - 앞이 같음 「층 사용 설정을 저장했습니다 — 비활성 1개」 — message · version · floor · rows · units
+  - 같음 「warning」 — kind · version · floor · rows · units
+  - 보임 「점검 중」
+- [ ] 층 적용 → 저장 안 한 배치 상자(호기 배치 1건) → 「배치 저장」 → 새 리비전. 지금 화면의 층 보기가 옮긴 자리를 그린다. — `tests/test_web_space_status.py::test_layout_apply_then_save_writes_a_revision_the_page_reads` · 확신 중
+  - 앞이 같음 「… … 배치를 편집본에 적용했습니다.」 (틀) — message · located
+  - 같음 「호기 배치 1건」 차례 — parts
+  - 같음 「바뀐 호기 1건」
+  - 앞이 같음 「space_layout_viewer_」 — key · located
+- [ ] FAB 전체 첫 회차 — 층 목록 두 표 · 설비 찾기 · 층 바로 가기 · 카드가 지금 화면과 같다. — `tests/test_web_space_status.py::test_screen_view_matches_the_page_fab_round` · 확신 중
+  - 같음 「비활성 층 1개」 — screen
+- [ ] 「설비 찾기」 로 고른 설비마다 열 층 · 맞출 호기 · 안내 한 마디가 지금 화면 콜백과 같다 — 도면 밖 호기(미배치 · 레이아웃 제외)는 그 층을 열고 까닭 한 마디를 낸다. — `tests/test_web_space_status.py::test_search_targets_open_the_floor_the_page_opens` · 확신 중
+  - 같음 「C2-2F」 — floor · targets · search · screen
+  - 같음 「unplaced」 — place · targets · search · screen
+  - 보임 「미배치(좌표 없음)」 — message · targets · search · screen
+  - 같음 화면 값 `space_status_selected_building` = `C2`
+  - 같음 화면 값 `space_status_selected_floor` = `2F`
 
 ### tests/test_widget_generation.py
 

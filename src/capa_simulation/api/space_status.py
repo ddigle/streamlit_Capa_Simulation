@@ -1,0 +1,739 @@
+# Purpose: Space 현황 화면 창구 — 화면 묶음 · 층 사용 저장 · 편집본 저장 · 버리기를 낸다.
+
+"""Space 현황 화면 창구(웨이브 D — 편집기 섬 바닥 위의 화면 전체).
+
+지금 화면(`app_pages/space_status.py`)이 회차마다 짓는 값을 **같은 서비스 · 저장소 함수**로 짓는다
+(화면 파일은 import 하면 화면을 그려 부르지 않는다 — 짜맞춤만 옮겨 적고 시험이 AppTest 화면과
+견준다). 편집기 data(층 · FAB 보기 · 편집)와 적용은 `api.space_editor`, 서버 편집본은
+`api.space_draft` 몫이다.
+
+- `GET /views/space-status` — FAB 전체 화면 묶음: 지문 덩이(`blocks` — 등록표
+  `scripts/fp_registry.json` 의 `space_status/*`) · 화면 재료(`screen` — 층 목록 두 표 ·
+  「설비 찾기」 후보와 자리 · 「Space 조건」 카드 · 「Space 도면」 상자 칸 · 반출/이설 한 마디) ·
+  `meta`(오늘 · 입력 정체 — 지문 대조).
+- `GET /space/floor-states` · `PUT /space/floor-states` — 층 사용 편집표 재료와 저장(버전 대조 ·
+  호기 남은 층 끄기 확인 · 감사 `data_floor_state_save`).
+- `GET /space/draft` · `POST /space/draft/save` · `POST /space/draft/discard` — 저장 안 한 배치
+  상자(건수 · 풍선 · 바뀐 호기 · 이름 바꿈)와 「배치 저장」 · 「버리기」.
+
+**시험 빌드의 가정**(반환 assumptions): 설비 시나리오는 새 세션 기본값(공식 최신) · 공정 필터 없음 ·
+색 기준 「필요 단축」 없음 · 샘플 fleet 화면 없음(설비 저장본이 없으면 409) — 바닥(`space_editor`)과
+같다. 층 사용 편집 초안은 화면이 살아 있어 브라우저가 든다(지금은 위젯 밖 세션 칸).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Final
+
+if TYPE_CHECKING:
+    import pandas as pd
+    from starlette.requests import Request
+    from starlette.responses import JSONResponse
+    from starlette.routing import Route
+
+    from capa_simulation.api.space_editor import SpaceContext
+    from capa_simulation.services.floor_layout_profile import FloorKey
+
+SCREEN: Final = "space_status"
+TITLE: Final = "Space 현황"
+# 지금 화면 글(`app_pages/space_status.py` · `components/space_floor_list.py`) — 화면 파일은 import
+# 하면 화면을 그려 옮겨 적는다(시험이 AppTest 화면 위젯의 이름 · 풍선과 견준다).
+UNIT_SEARCH_LABEL: Final = "설비 찾기"
+FAB_BUTTON_LABEL: Final = "FAB 전체"
+FAB_BUTTON_HELP: Final = "S.PKG FAB 전체 배치로 돌아갑니다."
+BASIS_LABEL: Final = "색 기준"
+BASIS_HELP: Final = (
+    "도면 상자를 무엇으로 칠할지 고릅니다. 체크한 그룹만 그 색이고 나머지는 "
+    "회색입니다. 보관(검정)·지연(빨강)은 체크와 상관없이 칠합니다(필요 단축에서는 "
+    "칠하지 않습니다). 「필요 단축」 은 필요 단축 일정과 같은 계산 · 이 화면의 설비 "
+    "시나리오 · 오늘 기준으로 Qual 을 당길 호기를 단축 일수 구간 색과 배지로 보입니다 "
+    "— "
+    "켠 동안 사이드바에 시나리오·조회기간 줄이 섭니다."
+)
+CAPA_EMPTY: Final = ("투자Capa 값 없음", "숫자로 읽히는 투자Capa 값이 없어 모든 상자가 회색입니다.")
+COMPARE_COLUMN: Final = "공식과 다름"
+COMPARE_COLUMN_HELP: Final = (
+    "이 층에서 나갔거나 들어왔거나 이 층 안에서 옮긴, 공식과 자리가 다른 설비 수입니다(Main 설비로 "
+    "묶은 모듈은 합쳐 1대, 이 설비 시나리오에 일정이 없는 호기는 세지 않음)."
+)
+FLOOR_EDIT_LABEL: Final = "사용 편집"
+FLOOR_LIST_LABEL: Final = "층 목록"
+
+
+# --------------------------------------------------------------------------- 층 목록
+def _canvas_text(context: SpaceContext, key: FloorKey) -> str:
+    """층 목록 「캔버스」 칸 — 화면 `_canvas_text` 와 같은 꼴."""
+    from capa_simulation.services.floor_layout_profile import (
+        DEFAULT_CANVAS_HEIGHT,
+        DEFAULT_CANVAS_WIDTH,
+    )
+
+    width, height = context.floor_canvases.get(key, (DEFAULT_CANVAS_WIDTH, DEFAULT_CANVAS_HEIGHT))
+    return f"{width:g} × {height:g}"
+
+
+def placements(context: SpaceContext) -> tuple[Any, ...]:
+    """층마다 배치 · 미배치 · 점유율(`floor_placements` — FAB 블록 · 층 목록이 같은 값)."""
+    from capa_simulation.components.space_layout import floor_placements
+    from capa_simulation.services.floor_layout_profile import (
+        DEFAULT_CANVAS_HEIGHT,
+        DEFAULT_CANVAS_WIDTH,
+    )
+
+    rows = context.rows
+
+    def canvas_of(key: FloorKey) -> tuple[float, float]:
+        return context.floor_canvases.get(key, (DEFAULT_CANVAS_WIDTH, DEFAULT_CANVAS_HEIGHT))
+
+    return floor_placements(rows["counted"], rows["unplaced"], rows["located"], canvas_of)
+
+
+def floor_tables(context: SpaceContext, *, compare: bool) -> dict[str, pd.DataFrame]:
+    """층 목록 두 표(사용 층 · 비활성 층) — `space_floor_list._table_rows` 와 같은 행 · 칸. 「공식과
+    견주기」 를 켜면 두 표에 「공식과 다름」 칸이 붙는다."""
+    from capa_simulation.api.space_editor import compare_lock
+    from capa_simulation.components.space_floor_layout import floor_unit_differences
+    from capa_simulation.components.space_floor_list import FloorListColumn, _table_rows
+    from capa_simulation.services.equipment_contract import EQUIPMENT_ID_COLUMN
+
+    placed = placements(context)
+    extra: tuple[Any, ...] = ()
+    if compare and compare_lock(context, editing=False) is None:
+        shown = set(context.rows["space"][EQUIPMENT_ID_COLUMN].dropna().astype(str))
+        differences = floor_unit_differences(context.session, shown=shown)
+        extra = (
+            FloorListColumn(
+                COMPARE_COLUMN,
+                {placement.key: differences.get(placement.key, 0) for placement in placed},
+            ),
+        )
+
+    def text(key: FloorKey) -> str:
+        return _canvas_text(context, key)
+
+    return {
+        "active": _table_rows(
+            placed, text, context.floor_states, inactive=False, extra_columns=extra
+        ),
+        "inactive": _table_rows(
+            placed, text, context.floor_states, inactive=True, extra_columns=extra
+        ),
+    }
+
+
+def _column_meta(name: str) -> dict[str, Any]:
+    """층 목록 칸 하나의 꼴 · 풍선(`space_floor_list._TABLE_COLUMNS` 과 같은 뜻)."""
+    from capa_simulation.components import space_floor_list as sfl
+
+    helps = {
+        "사용": sfl._USE_HELP,
+        "배치대수": sfl._PLACED_HELP,
+        "미배치대수": sfl._UNPLACED_HELP,
+        "점유율": sfl._OCCUPANCY_HELP,
+        COMPARE_COLUMN: COMPARE_COLUMN_HELP,
+    }
+    kinds = {
+        "사용": "checkbox",
+        "배치대수": "number",
+        "미배치대수": "number",
+        "점유율": "percent",
+        COMPARE_COLUMN: "number",
+    }
+    return {"name": name, "kind": kinds.get(name, "text"), "help": helps.get(name)}
+
+
+def _table_payload(frame: pd.DataFrame) -> dict[str, Any]:
+    """표 자료 — 지문 대조 꼴(`{columns: [{name}], rows: [[칸…]]}`)에 화면이 쓰는 칸 꼴 · 층 낱말을
+    더한다."""
+    from capa_simulation.api.space_draft import plain
+    from capa_simulation.services.fab_layout import floor_param
+
+    columns = [str(column) for column in frame.columns]
+    return {
+        "columns": [_column_meta(name) for name in columns],
+        "rows": [[plain(value) for value in row] for row in frame.itertuples(index=False)],
+        "floors": [
+            floor_param((str(building), str(floor)))
+            for building, floor in zip(frame.get("동", []), frame.get("층", []), strict=False)
+        ],
+    }
+
+
+# --------------------------------------------------------------------------- 설비 찾기
+def search_targets(context: SpaceContext) -> dict[str, Any]:
+    """「설비 찾기」 후보(`_search_targets` 와 같은 표) → 설비명마다 열 층 · 자리 · 맞출 호기 ·
+    도면에 서지 않은 까닭 한 마디(`_search_miss`)."""
+    import pandas as pd
+
+    from capa_simulation.components.literal_markdown import quoted
+    from capa_simulation.components.space_layout import (
+        SEARCH_EXCLUDED,
+        SEARCH_EXITED,
+        SEARCH_PLACED,
+        SEARCH_UNPLACED,
+        unit_search_targets,
+    )
+    from capa_simulation.services.fab_layout import floor_label, floor_param
+
+    rows = context.rows
+    counted, located, exited = rows["counted"], rows["located"], rows["exited"]
+    hidden_modules = counted.loc[~counted.index.isin(located.index) & ~exited.loc[counted.index]]
+    hidden_wanted = hidden_modules["레이아웃표시"].eq("Y").fillna(False).astype(bool)
+    found = unit_search_targets(
+        placed=located,
+        unplaced=pd.concat([rows["unplaced"], hidden_modules.loc[hidden_wanted]]),
+        excluded=pd.concat([rows["excluded"], hidden_modules.loc[~hidden_wanted]]),
+        exited=rows["space"].loc[exited],
+    )
+    day = context.as_of.isoformat()
+    out: dict[str, Any] = {}
+    for name, target in found.items():
+        message = None
+        if target.place != SEARCH_PLACED:
+            where = floor_label(target.floor)
+            if target.place == SEARCH_UNPLACED:
+                why = "미배치(좌표 없음)"
+            elif target.place == SEARCH_EXCLUDED:
+                why = "레이아웃 제외"
+            elif target.place == SEARCH_EXITED:
+                why = f"{day}에 반출/이설 마침"
+            else:
+                why = "도면에 없음"
+            tail = (
+                f" · 묶음으로 맞춤(Main 설비 {quoted(target.group)})"
+                if target.group is not None and target.lead is not None
+                else ""
+            )
+            message = f"{quoted(name)} {where} · {why}{tail}"
+        out[name] = {
+            "floor": floor_param(target.floor),
+            "place": target.place,
+            "focus": name if target.place == SEARCH_PLACED else target.lead,
+            "message": message,
+        }
+    return out
+
+
+# --------------------------------------------------------------------------- 조건 카드 · 도면 상자
+def card(context: SpaceContext) -> dict[str, Any]:
+    """「Space 조건」 카드 — 색 기준 라디오(세 기준) · 그 기준의 그룹 체크(색 견본) · 투자Capa
+    값 없음 한 마디."""
+    from capa_simulation.services.space_color_basis import COLOR_BASES, color_basis_groups
+
+    choice = context.choice
+    groups = color_basis_groups(choice.basis, choice.capa)
+    fills = {style.label: style.fill for style in choice.styles()}
+    return {
+        "label": BASIS_LABEL,
+        "help": BASIS_HELP,
+        "options": list(COLOR_BASES),
+        "value": choice.basis,
+        "groups": [
+            {"name": group, "on": group in choice.enabled, "fill": fills.get(group)}
+            for group in groups
+        ],
+        "capaEmpty": (
+            {"text": CAPA_EMPTY[0], "help": CAPA_EMPTY[1]}
+            if choice.basis == "투자Capa" and not groups
+            else None
+        ),
+    }
+
+
+def floor_state_lock(context: SpaceContext) -> dict[str, Any]:
+    """층 목록 머리 「사용 편집」 토글 — 저장 등급이 아니면 세우지 않고(`visible` 거짓), 공식 설비
+    시나리오가 아니면 끈 채 잠근다(풍선이 까닭)."""
+    from capa_simulation.api.space_editor import _can_edit_layout, _edit_mode
+    from capa_simulation.components import space_floor_list as sfl
+    from capa_simulation.equipment_scenario_activation import FLOOR_STATE_LOCK_REASON
+
+    editable = bool(_edit_mode(context).floor_state)
+    return {
+        "label": FLOOR_EDIT_LABEL,
+        "visible": _can_edit_layout(),
+        "lock": None if editable else FLOOR_STATE_LOCK_REASON,
+        "help": sfl._TOGGLE_HELP,
+    }
+
+
+def exited_note(context: SpaceContext) -> dict[str, Any] | None:
+    """FAB 아래 「반출/이설 마침 n대 제외」 한 마디(+ 풍선) — 없으면 None."""
+    from capa_simulation.components.space_layout import equipment_unit_total
+    from capa_simulation.services.equipment_units import format_unit_count
+
+    rows = context.rows
+    count = equipment_unit_total(rows["space"].loc[rows["exited"]])
+    if count <= 0:
+        return None
+    return {
+        "icon": "logout",
+        "text": f"반출/이설 마침 {format_unit_count(count)}대 제외",
+        "help": (
+            f"기준일 {context.as_of.isoformat()}에 반출/이설(없으면 정지)을 마친 호기는 공간에 "
+            "없어 배치·미배치·레이아웃 제외 어디에도 세지 않습니다."
+        ),
+    }
+
+
+# --------------------------------------------------------------------------- 지문 덩이
+def _widget_row(
+    kind: str, label: str, value: object, disabled: bool, help_text: str | None, *options: str
+) -> list[str]:
+    """위젯 한 줄 — 지문 대조 「widgets」 갈래(`tests/test_fp_screen_capture.py`)와 같은 꼴."""
+    return [kind, label, str(value), str(bool(disabled)), help_text or "", *options]
+
+
+def blocks(
+    context: SpaceContext,
+    *,
+    compare: bool,
+    tables: Mapping[str, pd.DataFrame],
+    targets: Mapping[str, Any],
+    pending: bool,
+) -> dict[str, Any]:
+    """지문 덩이(등록표 `space_status/*` 의 `api.block`) — 지금 화면이 FAB 전체 첫 회차에 그린 것과
+    같은 자리 · 같은 값."""
+    from capa_simulation.api import space_editor
+    from capa_simulation.services.fab_layout import floor_label
+    from capa_simulation.services.floor_state import selectable_floor_keys
+
+    call = space_editor.fab_view(context, compare=compare, pending_save=pending)
+    viewer = {k: v for k, v in call.data.items() if k not in {"base", "shell", "gen"}}
+    toggles = space_editor._toggles(context, scope="fab", editing=False)
+    box: list[list[str]] = [
+        _widget_row("button", FAB_BUTTON_LABEL, False, False, FAB_BUTTON_HELP),
+        _widget_row(
+            "selectbox",
+            space_editor.FLOOR_JUMP_LABEL,
+            None,
+            False,
+            None,
+            *[floor_label(key) for key in selectable_floor_keys(context.floor_states, keep=None)],
+        ),
+        _widget_row("selectbox", UNIT_SEARCH_LABEL, None, not targets, None, *targets),
+    ]
+    edit = toggles["edit"]
+    if edit["visible"]:
+        box.append(
+            _widget_row(
+                "toggle",
+                edit["label"],
+                False,
+                edit["lock"] is not None,
+                edit["lock"] or edit["help"],
+            )
+        )
+    for name in ("compare", "arrival"):
+        item = toggles[name]
+        box.append(
+            _widget_row(
+                "toggle",
+                item["label"],
+                False,
+                item["lock"] is not None,
+                item["lock"] or item["help"],
+            )
+        )
+    made = card(context)
+    groups = [
+        _widget_row("checkbox", group["name"].replace("~", "\\~"), group["on"], False, None)
+        for group in made["groups"]
+    ]
+    exited = exited_note(context)
+    floor_toggle = floor_state_lock(context)
+    return {
+        "space_status/title": [TITLE],
+        "space_status/fab.viewer": viewer,
+        "space_status/floors.active": _table_payload(tables["active"]),
+        "space_status/floors.inactive": (
+            _table_payload(tables["inactive"]) if not tables["inactive"].empty else None
+        ),
+        "space_status/exited": [f":material/{exited['icon']}: {exited['text']}"] if exited else [],
+        "space_status/box": box,
+        "space_status/floors.toggle": (
+            [
+                _widget_row(
+                    "toggle",
+                    floor_toggle["label"],
+                    False,
+                    floor_toggle["lock"] is not None,
+                    floor_toggle["lock"] or floor_toggle["help"],
+                )
+            ]
+            if floor_toggle["visible"]
+            else None
+        ),
+        "space_status/card": [
+            _widget_row("radio", BASIS_LABEL, made["value"], False, BASIS_HELP, *made["options"]),
+            *groups,
+        ],
+    }
+
+
+def screen_view(context: SpaceContext, *, compare: bool, pending: bool) -> dict[str, Any]:
+    """화면 묶음 — 지문 덩이 + 화면 재료."""
+    from capa_simulation.components import space_floor_list as sfl
+
+    tables = floor_tables(context, compare=compare)
+    targets = search_targets(context)
+    made = blocks(context, compare=compare, tables=tables, targets=targets, pending=pending)
+    inactive = tables["inactive"]
+    return {
+        "blocks": {key: value for key, value in made.items() if value is not None},
+        "screen": {
+            "floorList": {
+                "label": FLOOR_LIST_LABEL,
+                "help": f"{sfl._LIST_HELP} {sfl._INACTIVE_HELP}",
+                "toggle": floor_state_lock(context),
+                "active": _table_payload(tables["active"]),
+                "inactive": _table_payload(inactive) if not inactive.empty else None,
+                "inactiveLabel": f"비활성 층 {len(inactive)}개" if not inactive.empty else None,
+            },
+            "search": {"label": UNIT_SEARCH_LABEL, "targets": targets},
+            "card": card(context),
+            "fabButton": {"label": FAB_BUTTON_LABEL, "help": FAB_BUTTON_HELP},
+            "exited": exited_note(context),
+        },
+    }
+
+
+# --------------------------------------------------------------------------- 층 사용 편집
+def floor_state_editor(context: SpaceContext) -> dict[str, Any]:
+    """층 사용 편집표 재료 — 30줄(동 · 층 · 사용 · 사유 · 호기 · 배치대수 · 미배치대수), 저장본
+    version, 동 머리(사용 · 사용 안 함 · 생산라인 아님), 칸 풍선. 호기는 오늘 기준 층마다 설비 대수
+    (`floor_unit_counts` — 끄기 확인의 n)."""
+    from capa_simulation.components import space_floor_list as sfl
+    from capa_simulation.services.equipment_contract import VALID_BUILDINGS
+    from capa_simulation.services.fab_layout import FLOOR_KEYS, floor_param
+    from capa_simulation.services.floor_state import (
+        ACTIVE_STATE,
+        FLOOR_REASON_LABELS,
+        FLOOR_REASON_MAX_CHARS,
+        floor_unit_counts,
+        reason_cell_text,
+    )
+    from capa_simulation.services.simulation_cache import get_space_equipment_status
+
+    today_status = get_space_equipment_status(
+        context.equipment, context.downtime, as_of=context.today
+    )
+    counts = floor_unit_counts(today_status)
+    placed = {placement.key: placement for placement in placements(context)}
+    inactive = context.floor_states.inactive
+    return {
+        "version": context.floor_states.version,
+        "rows": [
+            {
+                "floor": floor_param(key),
+                "동": key[0],
+                "층": key[1],
+                "use": key not in inactive,
+                "reason": reason_cell_text(inactive[key]) if key in inactive else None,
+                "units": int(counts.get(key, 0)),
+                "placed": placed[key].placed if key in placed else 0.0,
+                "unplaced": placed[key].unplaced if key in placed else 0.0,
+            }
+            for key in FLOOR_KEYS
+        ],
+        "reasonMax": FLOOR_REASON_MAX_CHARS,
+        "buildings": list(VALID_BUILDINGS),
+        "bulk": [{"value": ACTIVE_STATE, "label": "사용"}]
+        + [{"value": code, "label": label} for code, label in FLOOR_REASON_LABELS.items()],
+        "help": {
+            "save": sfl._SAVE_HELP,
+            "use": sfl._USE_HELP,
+            "reason": sfl._REASON_HELP,
+            "units": sfl._UNITS_HELP,
+            "placed": sfl._PLACED_HELP,
+            "unplaced": sfl._UNPLACED_HELP,
+            "confirm": sfl._CONFIRM_HELP,
+        },
+        "openConfirm": sfl.FLOOR_OPEN_CONFIRM,
+        "openDiscardLabel": sfl.FLOOR_OPEN_DISCARD_LABEL,
+    }
+
+
+def _floor_draft(raw: object) -> dict[FloorKey, str]:
+    """요청의 초안 `{층 낱말: 사유}` → (동, 층) → 사유. 층이 아니면 거절(422)."""
+    from capa_simulation.api.space_editor import SpaceRequestError, parse_floor
+
+    if not isinstance(raw, Mapping):
+        raise SpaceRequestError(422, "bad_floors", "floors 는 {층 낱말: 사유} 객체입니다.")
+    draft: dict[FloorKey, str] = {}
+    for word, reason in raw.items():
+        key = parse_floor(str(word))
+        if reason is None:
+            continue
+        if not isinstance(reason, str):
+            raise SpaceRequestError(422, "bad_reason", "사유는 글입니다.")
+        draft[key] = reason
+    return draft
+
+
+def save_floor_states(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
+    """층 사용 저장 — 지금 `space_floor_list._save` · `_confirm_save` · `_write` 와 같은 차례(등급 →
+    사유 검증 → 호기 남은 층 끄기 확인 → 버전 대조 쓰기)."""
+    from capa_simulation.api.space_editor import SpaceRequestError, _edit_mode
+    from capa_simulation.auth import grades
+    from capa_simulation.components import space_floor_list as sfl
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
+    from capa_simulation.persistence._sql_helpers import ProfileVersionConflict
+    from capa_simulation.persistence.equipment_cache import (
+        clear_floor_state_cache,
+        get_equipment_repository,
+        load_floor_states,
+    )
+    from capa_simulation.services.fab_layout import floor_label
+    from capa_simulation.services.floor_state import FloorStates, prepare_floor_states
+
+    grades.require("equipment.save")
+    if not _edit_mode(context).floor_state:
+        raise SpaceRequestError(409, "floor_state_locked", floor_state_lock(context)["lock"] or "")
+    draft = _floor_draft(body.get("floors"))
+    expected = body.get("expectedVersion")
+    if not isinstance(expected, int):
+        raise SpaceRequestError(422, "bad_version", "expectedVersion 은 정수입니다.")
+    database = context.database
+    try:
+        prepare_floor_states(draft)
+    except ValueError as error:
+        return {
+            "saved": False,
+            "kind": "error",
+            "message": f"층 사용 설정을 저장하지 못했습니다: {bootstrap_error_message(error)}",
+        }
+    counts = {floor_label(row_key): int(count) for row_key, count in _unit_counts(context).items()}
+    base = (expected, context.floor_states.rows)
+    risky = sfl._risky(draft, base, counts, database)
+    confirmed = body.get("confirmed")
+    shown = (
+        tuple((str(item[0]), int(item[1])) for item in confirmed)
+        if isinstance(confirmed, Sequence) and not isinstance(confirmed, str)
+        else None
+    )
+    stored_version = context.floor_states.version
+    if risky and risky != shown and stored_version == expected:
+        return {
+            "saved": False,
+            "confirm": {
+                "floors": [list(item) for item in risky],
+                "line": sfl._risky_line(risky),
+                "overlays": sfl._overlay_lines(database, risky),
+                "help": sfl._CONFIRM_HELP,
+            },
+        }
+    repository = get_equipment_repository(database)
+    try:
+        stored = repository.save_floor_states(draft, expected_version=expected, source=sfl.SOURCE)
+    except ProfileVersionConflict as error:
+        clear_floor_state_cache()
+        return {
+            "saved": False,
+            "kind": "warning",
+            "message": (
+                f"{bootstrap_error_message(error)} 편집표를 최신 저장본으로 다시 세웠습니다 — 다시 "
+                "고친 뒤 저장하세요."
+            ),
+            "restart": True,
+        }
+    except BOOTSTRAP_ERRORS as error:
+        return {
+            "saved": False,
+            "kind": "error",
+            "message": "층 사용 설정을 저장하지 못했습니다: "
+            + bootstrap_error_message(error, database_paths=(database,)),
+        }
+    if stored is None:
+        return {"saved": False, "kind": "info", "message": "바뀐 층이 없습니다."}
+    clear_floor_state_cache()
+    states: FloorStates = load_floor_states(database)
+    return {"saved": True, "message": sfl._saved_message(draft), "version": states.version}
+
+
+def _unit_counts(context: SpaceContext) -> dict[FloorKey, int]:
+    from capa_simulation.services.floor_state import floor_unit_counts
+    from capa_simulation.services.simulation_cache import get_space_equipment_status
+
+    return floor_unit_counts(
+        get_space_equipment_status(context.equipment, context.downtime, as_of=context.today)
+    )
+
+
+# --------------------------------------------------------------------------- 창구
+def _context(request: Request) -> SpaceContext:
+    from capa_simulation.api.space_editor import _context_from
+
+    return _context_from(request)
+
+
+def _answer(handler: Callable[[Request], dict[str, Any]], request: Request) -> JSONResponse:
+    from capa_simulation.api.space_editor import _answer as answer
+
+    return answer(handler, request)
+
+
+def view_route(request: Request) -> JSONResponse:
+    """FAB 전체 화면 묶음 — 질의 `asOf` · `basis` · `off` · `compare=1`(· 스위치 판 `today`)."""
+    from capa_simulation.api.app import served_meta
+    from capa_simulation.api.space_draft import open_draft
+
+    def handle(request: Request) -> dict[str, Any]:
+        context = _context(request)
+        opened = open_draft(context, create=False)
+        pending = opened.draft is not None and opened.draft.has_changes()
+        made = screen_view(
+            context, compare=request.query_params.get("compare") == "1", pending=pending
+        )
+        return {
+            **made,
+            "meta": {
+                **served_meta(),
+                "today": context.today.isoformat(),
+                "asOf": context.as_of.isoformat(),
+                "basis": context.choice.basis,
+            },
+        }
+
+    return _answer(handle, request)
+
+
+def floor_states_route(request: Request) -> JSONResponse:
+    """층 사용 편집표 재료."""
+
+    def handle(request: Request) -> dict[str, Any]:
+        return floor_state_editor(_context(request))
+
+    return _answer(handle, request)
+
+
+async def _body(request: Request) -> Mapping[str, Any]:
+    from capa_simulation.api.space_editor import _payload
+
+    return await _payload(request)
+
+
+async def _write(request: Request, work: Callable[[SpaceContext, Mapping[str, Any]], Any]) -> Any:
+    """쓰기 창구 공통 — 본문 · 문맥 · 등급 거절(403) · 거절 글을 봉투로."""
+    from starlette.concurrency import run_in_threadpool
+
+    from capa_simulation.api.app import envelope, refusal
+    from capa_simulation.api.space_editor import SpaceRequestError, _warm_imports
+    from capa_simulation.auth import grades
+
+    def run(body: Mapping[str, Any]) -> Any:
+        _warm_imports()
+        return work(_context(request), body)
+
+    try:
+        body = await _body(request)
+        answer = await run_in_threadpool(run, body)
+    except SpaceRequestError as error:
+        return refusal(error.status, error.code, error.message)
+    except grades.REFUSALS as error:
+        return refusal(403, "grade", str(error))
+    return envelope(answer)
+
+
+async def floor_states_save_route(request: Request) -> JSONResponse:
+    """층 사용 저장 — 본문 `{floors: {층 낱말: 사유}, expectedVersion, confirmed?}`."""
+    return await _write(request, save_floor_states)
+
+
+def _summary(context: SpaceContext) -> dict[str, Any]:
+    from capa_simulation.api.space_draft import REBUILT_MESSAGE, open_draft, summary
+    from capa_simulation.api.space_editor import _edit_mode
+
+    opened = open_draft(context, create=False)
+    made = summary(
+        context, opened.draft, editable=bool(_edit_mode(context, opened.draft).layout_editable)
+    )
+    return {**made, "rebuilt": REBUILT_MESSAGE if opened.rebuilt else None}
+
+
+def draft_route(request: Request) -> JSONResponse:
+    """저장 안 한 배치 상자 재료."""
+    return _answer(lambda request: _summary(_context(request)), request)
+
+
+def _save(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
+    from capa_simulation.api.space_draft import SaveRefused, open_draft, save
+    from capa_simulation.page_bootstrap import bootstrap_error_message
+
+    opened = open_draft(context, create=False)
+    if opened.draft is None or not opened.draft.has_changes():
+        return {
+            "saved": False,
+            "message": "저장할 배치 변경이 없습니다.",
+            "summary": _summary(context),
+        }
+    note = body.get("note")
+    saved_by = body.get("savedBy")
+    try:
+        message = save(
+            context,
+            opened.draft,
+            note.strip() if isinstance(note, str) else "",
+            saved_by.strip() or None if isinstance(saved_by, str) else None,
+        )
+    except SaveRefused as error:
+        return {"saved": False, "message": f"저장하지 못했습니다: {error}"}
+    except ValueError as error:
+        return {"saved": False, "message": f"저장하지 못했습니다: {bootstrap_error_message(error)}"}
+    return {"saved": True, "message": message}
+
+
+async def draft_save_route(request: Request) -> JSONResponse:
+    """「배치 저장」 — 본문 `{note, savedBy}`."""
+    return await _write(request, _save)
+
+
+def _discard(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
+    from capa_simulation.api.space_draft import discard
+
+    scope = body.get("scope")
+    if scope not in ("all", "fab", "layout"):
+        from capa_simulation.api.space_editor import SpaceRequestError
+
+        raise SpaceRequestError(422, "bad_scope", "scope 는 all · fab · layout 입니다.")
+    left = discard(context, str(scope))
+    message = None
+    if scope == "layout":
+        message = (
+            "배치 변경만 버렸습니다 — 설비 마스터의 다른 편집과 이름 바꿈은 남아 있습니다."
+            if left is not None and left.frames_changed()
+            else "배치 변경만 버렸습니다 — 저장 안 한 설비 편집은 이제 없습니다."
+        )
+    return {"message": message}
+
+
+async def draft_discard_route(request: Request) -> JSONResponse:
+    """「버리기」 — 본문 `{scope: all | fab | layout}`."""
+    return await _write(request, _discard)
+
+
+def routes() -> list[Route]:
+    """`/api/v1` 묶음에 꽂을 경로."""
+    from starlette.routing import Route
+
+    return [
+        Route("/views/space-status", view_route, methods=["GET"]),
+        Route("/space/floor-states", floor_states_route, methods=["GET"]),
+        Route("/space/floor-states", floor_states_save_route, methods=["PUT"]),
+        Route("/space/draft", draft_route, methods=["GET"]),
+        Route("/space/draft/save", draft_save_route, methods=["POST"]),
+        Route("/space/draft/discard", draft_discard_route, methods=["POST"]),
+    ]
+
+
+__all__ = [
+    "SCREEN",
+    "blocks",
+    "card",
+    "floor_state_editor",
+    "floor_tables",
+    "routes",
+    "save_floor_states",
+    "screen_view",
+    "search_targets",
+]

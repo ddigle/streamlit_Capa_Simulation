@@ -331,6 +331,7 @@ def api_app() -> ASGIApp:
     from capa_simulation.api import reference_data as reference_data_view
     from capa_simulation.api import scenario_mgmt  # 시나리오 관리 · 사이드바 조건 팝업
     from capa_simulation.api import available_equipment_view, equipment_drafts
+    from capa_simulation.api import space_status as space_status_view
 
     routes = [
         Route("/me", me, methods=["GET"]),
@@ -342,6 +343,7 @@ def api_app() -> ASGIApp:
         # 바닥 셋 — 편집 표(서버 편집본) · Space 편집기 섬 · 그림. 모르는 주소 404 보다 앞에 둔다.
         *grid_drafts.routes(),
         *space_editor.routes(),
+        *space_status_view.routes(),
         *figures.ROUTES,
         # 웨이브 A — VOC · 실행 관리 · 모듈 · 자리 상자.
         *voc_view.ROUTES,
