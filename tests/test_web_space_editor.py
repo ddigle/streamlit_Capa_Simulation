@@ -145,13 +145,14 @@ def _canonical(value: object) -> Any:
     return json.loads(json.dumps(value, sort_keys=True, ensure_ascii=False, default=str))
 
 
-def _page_call(
+def _page_run(
     database: Path,
     calls: list[dict[str, Any]],
     *,
     floor: str | None,
     state: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+) -> tuple[AppTest, dict[str, Any]]:
+    """지금 화면 한 회차 — 앱(위젯을 읽는다)과 부품에 마지막으로 넘긴 key · data."""
     app = AppTest.from_string(_page_script(PAGE, database), default_timeout=120)
     if floor is not None:
         app.query_params["floor"] = floor
@@ -161,7 +162,17 @@ def _page_call(
     assert not app.exception, [item.message for item in app.exception]
     assert calls, "화면이 부품을 부르지 않았다"
     last: dict[str, Any] = calls[-1]
-    return last
+    return app, last
+
+
+def _page_call(
+    database: Path,
+    calls: list[dict[str, Any]],
+    *,
+    floor: str | None,
+    state: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    return _page_run(database, calls, floor=floor, state=state)[1]
 
 
 def _island(call: space_editor.EditorCall) -> dict[str, Any]:
@@ -201,11 +212,12 @@ def test_fab_view_matches_the_page(fleet: Path, captured: list[dict[str, Any]]) 
     assert {"apply", "asOf", "navigate"} <= set(mine.events)
 
 
-def test_as_of_basis_and_compare_follow_the_page(
+def test_as_of_basis_and_arrival_follow_the_page(
     fleet: Path, captured: list[dict[str, Any]]
 ) -> None:
-    """기준일(페이더를 놓은 날) · 색 기준 투자Capa · 「공식과 견주기」 · 「반입 일정」 을 켠 회차도
-    같다."""
+    """기준일(페이더를 놓은 날) · 색 기준 투자Capa · 「반입 일정」 을 켠 회차도 같다. 「공식과
+    견주기」 는 이 판(늘 공식 세션 — 공식 배치에는 견줄 것이 없다)에서 화면 · 창구 모두 잠겨 켜 둔
+    세션 값 · 질의를 줘도 견줌 칸이 빈다(견줌 data 자체의 견줌이 아니다 — 잠김은 아래 토글 시험)."""
     floor = _floors_with_units(fleet)[0]
     released = date.today() + timedelta(days=45)
     page = _page_call(
@@ -227,7 +239,46 @@ def test_as_of_basis_and_compare_follow_the_page(
     )
     assert page["data"]["asOf"] == released.isoformat()
     assert page["data"]["arrivalDates"] is True
+    assert page["data"]["compare"] is None and mine.data["compare"] is None
     assert _canonical(_island(mine)) == _canonical(page)
+
+
+def _page_toggles(app: AppTest) -> dict[str, dict[str, Any]]:
+    """화면 토글(이름 → 꺼짐 · 풍선)."""
+    return {
+        toggle.label: {"disabled": bool(toggle.disabled), "help": toggle.help}
+        for toggle in app.toggle
+    }
+
+
+def _island_toggles(meta: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """창구 meta 의 토글을 화면 토글 꼴로 — 잠기면 꺼진 칸이고 풍선이 까닭이다."""
+    return {
+        item["label"]: {"disabled": item["lock"] is not None, "help": item["lock"] or item["help"]}
+        for item in meta["toggles"].values()
+    }
+
+
+def test_toggle_locks_follow_the_page(fleet: Path, captured: list[dict[str, Any]]) -> None:
+    """「공식과 견주기」 · 「반입 일정」 의 잠김 · 풍선이 지금 화면 토글과 같다 — 공식 세션은
+    견주기를 잠그고, 반입 일정은 FAB 전체 · 층 배치 편집 중에 잠근다."""
+    app = _api(fleet)
+    floor = _floors_with_units(fleet)[0]
+    cases = (
+        (floor, {COMPARE_KEY: True, ARRIVAL_KEY: True}, f"/space/floors/{floor}/view"),
+        (None, {COMPARE_KEY: True, ARRIVAL_KEY: True}, "/space/fab/view"),
+        (floor, {EDIT_MODE_KEY: True, ARRIVAL_KEY: True}, f"/space/floors/{floor}/editor"),
+        (None, {FAB_EDIT_MODE_KEY: True}, "/space/fab/editor"),
+    )
+    for page_floor, state, path in cases:
+        captured.clear()
+        page_app, _ = _page_run(fleet, captured, floor=page_floor, state=state)
+        page = _page_toggles(page_app)
+        meta = json.loads(http(app, "GET", f"/api/v1{path}").body)["data"]["meta"]
+        for label, item in _island_toggles(meta).items():
+            assert page[label] == item, (path, label)
+    official = space_editor.open_context(str(fleet), today=None, as_of=None, basis=None)
+    assert space_editor.compare_lock(official, editing=False) is not None
 
 
 def test_assets_are_the_registered_component_text() -> None:

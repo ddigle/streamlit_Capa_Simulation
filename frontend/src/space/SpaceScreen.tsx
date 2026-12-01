@@ -7,7 +7,15 @@
 // 그 밖의 이름도 onIslandEvent 로 그대로 넘긴다(이름을 가리지 않는다). 조건 칸(층 · 보기/편집 · 색 기준 · 견주기 · 반입 일정)은
 // 지금 앱의 사이드바 「Space 조건」 카드 · 「Space 도면」 상자 몫이다 — 껍데기에 사이드바 카드 자리가 서면 그리로 옮긴다.
 import { useCallback, useMemo, useState } from 'react'
-import { postApply, useEditorAssets, useSpaceView, type ApplyAnswer, type SpaceQuery, type SpaceTarget } from './api.ts'
+import {
+  postApply,
+  useEditorAssets,
+  useSpaceView,
+  type ApplyAnswer,
+  type SpaceQuery,
+  type SpaceTarget,
+  type ToggleMeta,
+} from './api.ts'
 import type { IslandEvent, ModuleLoader } from './bridge.ts'
 import { SpaceIsland } from './SpaceIsland.tsx'
 
@@ -34,6 +42,30 @@ function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 }
 
+/** 잠길 수 있는 토글 — 잠기면 끈 채 꺼진 칸이고 풍선(title)이 까닭이다. 켜 둔 값은 그대로 쥐어 잠김이 풀리면 돌아온다
+ *  (지금 화면: 잠긴 회차에는 다른 key 의 꺼진 토글을 세우고 세션 값은 그대로 둔다). */
+function LockableToggle(props: {
+  item: ToggleMeta
+  checked: boolean
+  onChange: (value: boolean) => void
+  testId: string
+}) {
+  const { item } = props
+  const locked = item.lock !== null
+  return (
+    <label title={item.lock ?? item.help}>
+      <input
+        type="checkbox"
+        data-testid={props.testId}
+        checked={locked ? false : props.checked}
+        disabled={locked}
+        onChange={(change) => props.onChange(change.currentTarget.checked)}
+      />
+      <span>{item.label}</span>
+    </label>
+  )
+}
+
 export function SpaceScreen(props: SpaceScreenProps) {
   const { onFloorChange, onNotice, onIslandEvent, onDraft } = props
   const [target, setTarget] = useState<SpaceTarget>(() =>
@@ -45,8 +77,17 @@ export function SpaceScreen(props: SpaceScreenProps) {
   const [compare, setCompare] = useState(false)
   const [arrival, setArrival] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
+  // 잠긴 토글의 값은 쥔 채 보내지 않는다 — 반입 일정은 층 보기에서만, 견주기는 편집 중이 아닐 때만(서버 잠김과 같은 규칙.
+  // 공식 세션의 견주기 잠김은 칸이 꺼져 켤 수 없다).
   const query: SpaceQuery = useMemo(
-    () => ({ target, mode, asOf, basis, compare, arrival }),
+    () => ({
+      target,
+      mode,
+      asOf,
+      basis,
+      compare: compare && mode === 'view',
+      arrival: arrival && mode === 'view' && target.scope === 'floor',
+    }),
     [target, mode, asOf, basis, compare, arrival],
   )
   const assets = useEditorAssets()
@@ -152,14 +193,22 @@ export function SpaceScreen(props: SpaceScreenProps) {
             ))}
           </select>
         </label>
-        <label>
-          <input type="checkbox" checked={compare} onChange={(change) => setCompare(change.currentTarget.checked)} />
-          <span>공식과 견주기</span>
-        </label>
-        <label>
-          <input type="checkbox" checked={arrival} onChange={(change) => setArrival(change.currentTarget.checked)} />
-          <span>반입 일정</span>
-        </label>
+        {meta && (
+          <>
+            <LockableToggle
+              item={meta.toggles.compare}
+              checked={compare}
+              onChange={setCompare}
+              testId="capa-space-compare"
+            />
+            <LockableToggle
+              item={meta.toggles.arrival}
+              checked={arrival}
+              onChange={setArrival}
+              testId="capa-space-arrival"
+            />
+          </>
+        )}
       </div>
       {view.isError && (
         <div className="capa-space-island-error" role="alert">

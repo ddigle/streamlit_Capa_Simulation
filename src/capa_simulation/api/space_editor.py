@@ -59,6 +59,20 @@ _CAPTURE_LOCK: Final = threading.Lock()
 # 지금 화면의 부품 열쇠(`app_pages/space_status.py` — FAB 뷰어 · FAB 편집기 · 층 뷰어 · 층 편집기).
 FAB_VIEWER_KEY: Final = "space_fab_viewer"
 FAB_EDITOR_KEY: Final = "space_fab_editor"
+# 지금 화면 도면 상자의 「공식과 견주기」 · 「반입 일정」 토글 글(`app_pages/space_status.py` —
+# 화면 파일은 import 하면 화면을 그려 옮겨 적는다. 시험이 화면 토글의 이름 · 풍선 · 잠김과
+# 견준다).
+COMPARE_LABEL: Final = "공식과 견주기"
+COMPARE_HELP: Final = (
+    "옮긴 호기의 공식 자리를 점선으로 그립니다 — 같은 층 안에서 옮겼으면 가는 선으로 잇고, 다른 "
+    "층으로 보냈거나 다른 층에서 왔으면 꼬리표를 답니다. FAB 전체에서는 층 목록에 「공식과 다름」 "
+    "칸과 층 블록 풍선 한 줄이 섭니다. 도면 요소·Main 설비명 위치 차이는 가정 배치 알림(알림창 · "
+    "Alarm)의 수로만 봅니다."
+)
+ARRIVAL_LABEL: Final = "반입 일정"
+ARRIVAL_HELP: Final = "층 도면의 반입 전 호기에 반입 일정을 씁니다."
+ARRIVAL_EDIT_LOCK: Final = "배치 편집 중에는 쓰지 않습니다."
+ARRIVAL_FAB_LOCK: Final = "층 도면에서 씁니다."
 
 
 class SpaceRequestError(Exception):
@@ -513,7 +527,7 @@ def floor_view(
                 shown=set(space[EQUIPMENT_ID_COLUMN].dropna().astype(str)),
                 inactive=frozenset(context.floor_states.inactive),
             )
-            if compare
+            if compare and compare_lock(context, editing=False) is None
             else None
         ),
         badges=None,
@@ -660,7 +674,7 @@ def fab_view(context: SpaceContext, *, compare: bool = False) -> EditorCall:
     """FAB 전체 **뷰어** data(진입 **FV**)."""
     from capa_simulation.components.space_layout_editor import render_fab_layout_viewer
 
-    parts = _fab_parts(context, compare=compare)
+    parts = _fab_parts(context, compare=compare and compare_lock(context, editing=False) is None)
     return _captured(
         render_fab_layout_viewer,
         key=FAB_VIEWER_KEY,
@@ -1057,7 +1071,36 @@ def _floors_meta(context: SpaceContext) -> list[dict[str, Any]]:
     ]
 
 
-def _meta(context: SpaceContext) -> dict[str, Any]:
+def compare_lock(context: SpaceContext, *, editing: bool) -> str | None:
+    """「공식과 견주기」 를 켤 수 없는 까닭(켤 수 있으면 None) — 화면 `_compare_lock_reason` 과 같은
+    차례(샘플 fleet 갈래는 이 판에 없다 — 409 `no_fleet`)."""
+    session = context.session
+    if session.unmerged or session.snapshot is None:
+        return "일정 없이 연 세션이라 공식과 견줄 배치가 없습니다."
+    if not session.snapshot.layout_official_places:
+        if session.is_assumption:
+            return "이 설비 시나리오의 호기 배치는 공식과 같습니다."
+        return "공식 배치를 보는 중입니다 — 가정 설비 시나리오를 고르면 공식과 견줍니다."
+    if editing:
+        return "배치 편집 중에는 견주지 않습니다 — 편집을 끄면 다시 켤 수 있습니다."
+    return None
+
+
+def _toggles(context: SpaceContext, *, scope: str, editing: bool) -> dict[str, Any]:
+    """도면 상자 토글 둘의 이름 · 풍선 · 잠김 까닭 — 잠긴 토글은 끈 채 꺼진 칸으로 서고 풍선이
+    까닭이다(화면과 같음). 층 배치 편집 중이면 견주기 · 반입 일정 모두 잠근다."""
+    arrival_lock = ARRIVAL_FAB_LOCK if scope == "fab" else ARRIVAL_EDIT_LOCK if editing else None
+    return {
+        "compare": {
+            "label": COMPARE_LABEL,
+            "help": COMPARE_HELP,
+            "lock": compare_lock(context, editing=scope == "floor" and editing),
+        },
+        "arrival": {"label": ARRIVAL_LABEL, "help": ARRIVAL_HELP, "lock": arrival_lock},
+    }
+
+
+def _meta(context: SpaceContext, *, scope: str, editing: bool) -> dict[str, Any]:
     return {
         "today": context.today.isoformat(),
         "asOf": context.as_of.isoformat(),
@@ -1065,6 +1108,7 @@ def _meta(context: SpaceContext) -> dict[str, Any]:
         "basis": context.choice.basis,
         "scenario": context.session.label(),
         "floors": _floors_meta(context),
+        "toggles": _toggles(context, scope=scope, editing=editing),
     }
 
 
@@ -1092,7 +1136,7 @@ def floor_view_route(request: Request) -> JSONResponse:
         call = floor_view(
             context, key, compare=query.get("compare") == "1", arrival=query.get("arrival") == "1"
         )
-        return {"editor": call.payload(), "meta": _meta(context)}
+        return {"editor": call.payload(), "meta": _meta(context, scope="floor", editing=False)}
 
     return _answer(handle, request)
 
@@ -1103,7 +1147,7 @@ def fab_view_route(request: Request) -> JSONResponse:
     def handle(request: Request) -> dict[str, Any]:
         context = _context_from(request)
         call = fab_view(context, compare=request.query_params.get("compare") == "1")
-        return {"editor": call.payload(), "meta": _meta(context)}
+        return {"editor": call.payload(), "meta": _meta(context, scope="fab", editing=False)}
 
     return _answer(handle, request)
 
@@ -1114,7 +1158,8 @@ def floor_editor_route(request: Request) -> JSONResponse:
     def handle(request: Request) -> dict[str, Any]:
         key = parse_floor(str(request.path_params["floor"]))
         context = _context_from(request)
-        return {"editor": floor_editor(context, key).payload(), "meta": _meta(context)}
+        call = floor_editor(context, key)
+        return {"editor": call.payload(), "meta": _meta(context, scope="floor", editing=True)}
 
     return _answer(handle, request)
 
@@ -1124,7 +1169,8 @@ def fab_editor_route(request: Request) -> JSONResponse:
 
     def handle(request: Request) -> dict[str, Any]:
         context = _context_from(request)
-        return {"editor": fab_editor(context).payload(), "meta": _meta(context)}
+        call = fab_editor(context)
+        return {"editor": call.payload(), "meta": _meta(context, scope="fab", editing=True)}
 
     return _answer(handle, request)
 
@@ -1195,6 +1241,7 @@ __all__ = [
     "SpaceRequestError",
     "check_fab_apply",
     "check_floor_apply",
+    "compare_lock",
     "editor_assets",
     "fab_editor",
     "fab_view",

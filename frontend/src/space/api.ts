@@ -5,6 +5,9 @@ import type { EditorAssets, EditorCall } from './bridge.ts'
 
 export type FloorEntry = { label: string; param: string; inactive: boolean }
 
+/** 도면 상자 토글 하나 — 잠기면(lock) 끈 채 꺼진 칸이고 풍선이 까닭이다(지금 화면과 같음). */
+export type ToggleMeta = { label: string; help: string; lock: string | null }
+
 export type SpaceMeta = {
   today: string
   asOf: string
@@ -12,6 +15,7 @@ export type SpaceMeta = {
   basis: string
   scenario: Record<string, unknown>
   floors: FloorEntry[]
+  toggles: { compare: ToggleMeta; arrival: ToggleMeta }
 }
 
 export type SpaceView = { editor: EditorCall; meta: SpaceMeta }

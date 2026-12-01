@@ -10,10 +10,25 @@ const FLOORS = [
   { label: 'C1 3F', param: 'C1-3F', inactive: true },
 ]
 
+const COMPARE_LOCK = '공식 배치를 보는 중입니다 — 가정 설비 시나리오를 고르면 공식과 견줍니다.'
+const ARRIVAL_HELP = '층 도면의 반입 전 호기에 반입 일정을 씁니다.'
+
 function view(key: string, epoch: string, asOf: string) {
+  const fab = key.startsWith('space_fab')
   return {
     editor: { key, data: { epoch, asOf, mode: 'view' }, events: ['asOf', 'navigate'] },
-    meta: { today: '2026-12-02', asOf, asOfRange: ['2025-12-02', '2027-12-02'], basis: '공정구분', scenario: {}, floors: FLOORS },
+    meta: {
+      today: '2026-12-02',
+      asOf,
+      asOfRange: ['2025-12-02', '2027-12-02'],
+      basis: '공정구분',
+      scenario: {},
+      floors: FLOORS,
+      toggles: {
+        compare: { label: '공식과 견주기', help: '옮긴 호기의 공식 자리', lock: COMPARE_LOCK },
+        arrival: { label: '반입 일정', help: ARRIVAL_HELP, lock: fab ? '층 도면에서 씁니다.' : null },
+      },
+    },
   }
 }
 
@@ -95,6 +110,18 @@ describe('SpaceScreen', () => {
     await waitFor(() => expect(calls.at(-1)?.data['asOf']).toBe('2026-12-20'))
     expect(requested.some((line) => line.includes('/space/floors/C1-1F/view?asOf=2026-12-20'))).toBe(true)
     expect(calls.at(-1)?.parentElement).toBe(first?.parentElement)
+  })
+
+  it('잠긴 토글은 끈 채 꺼진 칸이고 풍선이 까닭이다 — 풀린 토글은 풍선이 설명이다', async () => {
+    const { calls, screen } = setup('C1-1F')
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_viewer_C1_1F'))
+    const compare = screen.getByTestId('capa-space-compare') as HTMLInputElement
+    const arrival = screen.getByTestId('capa-space-arrival') as HTMLInputElement
+    expect(compare.disabled).toBe(true)
+    expect(compare.checked).toBe(false)
+    expect(compare.closest('label')?.getAttribute('title')).toBe(COMPARE_LOCK)
+    expect(arrival.disabled).toBe(false)
+    expect(arrival.closest('label')?.getAttribute('title')).toBe(ARRIVAL_HELP)
   })
 
   it('apply 는 적용 창구로 보내고 그 답을 알린다', async () => {
