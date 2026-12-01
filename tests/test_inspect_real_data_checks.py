@@ -3247,8 +3247,9 @@ LOADS: Loads = {
     # +5 일 적재분 20행은 기본 창(−7~+3) 밖이고 값도 바뀌었다(판 1).
     VALID_A: {0: (100, 0), 5: (20, 1)},
     VALID_B: {0: (50, 0)},
-    # 사내 리뷰 202610081500 8-5 의 꼴 — 등록 하루 전부터 같은 내용을 매일 다시 적재한다.
-    VALID_C: {offset: (40, 0) for offset in range(-1, 31)},
+    # 사내 리뷰 202610081500 8-5 의 꼴 — 등록 며칠 전부터 같은 내용을 매일 다시 적재한다(날 수는
+    # 합성).
+    VALID_C: {offset: (40, 0) for offset in range(-3, 31)},
     INVALID: {0: (10, 0)},
 }
 
@@ -3421,7 +3422,7 @@ def test_bigdataquery_block_measures_windows_without_naming_codes(
     assert "- `reg_date` dtype `object` · 빈 값 0 / 4" in output
     assert "`9999-99-99 99:99:99` 4" in output
     assert "코드 4개 중 1개 (빈 값 0 · 가운데 공백 1" in output
-    # 전 코드 적재일 — 1일(B)·2일(A)·32일(C), 규칙 위반 코드는 수로만.
+    # 전 코드 적재일 — 1일(B)·2일(A)·34일(C), 규칙 위반 코드는 수로만.
     assert re.search(
         r"\| 조회\(목록 창 366일 전체를 GROUP BY 한 번, 사외에서 돌려 보지 못한 SQL\) \| "
         r"성공 · [\d.]+초 \|",
@@ -3432,16 +3433,16 @@ def test_bigdataquery_block_measures_windows_without_naming_codes(
         "적재일을 읽지 못함 0) |"
     ) in output
     assert "| 적재일 1일 · 2–5일 · 6일 이상 | 1 · 1 · 1 |" in output
-    assert "| 적재일 폭 — 여러 날 코드 | 중앙 19 · p95 30.7 · 최대 32 |" in output
+    assert "| 적재일 폭 — 여러 날 코드 | 중앙 20 · p95 32.6 · 최대 34 |" in output
     assert (
         "| 여러 날 코드의 적재일 수 ÷ 폭(1 이면 하루도 빠짐없이 적재) | 중앙 0.6667 · 최소 0.3333 |"
     ) in output
-    assert "| 여러 날 코드가 차지하는 행 | 전체의 96.55% |" in output
+    assert "| 여러 날 코드가 차지하는 행 | 전체의 96.73% |" in output
     assert "| 여러 날 코드 가운데 끝 적재일이 목록 창 끝날(오늘)인 코드 | 0 / 2 |" in output
-    # 규칙을 지키는 세 코드가 표본이다. A 는 +5 일 적재분 20행을, C 는 32일 가운데 27일을 기본 창이
-    # 놓친다(84.38% = 1 − 5/32).
+    # 규칙을 지키는 세 코드가 표본이다. A 는 +5 일 적재분 20행을, C 는 34일 가운데 27일을 기본 창이
+    # 놓친다(79.41% = 1 − 7/34).
     assert "| 기본 창(−7~+3일) 행 = 넓은 창(±30일) 행 | 1 / 3 |" in output
-    assert "| 기본 창이 놓친 행 | 전체의 75.86% · 코드별 최대 84.38% |" in output
+    assert "| 기본 창이 놓친 행 | 전체의 71.90% · 코드별 최대 79.41% |" in output
     assert "| 여러 날에 나눠 적재된 코드 | 2 / 3 |" in output
     assert "| 기본 창(−7~+3일) 밖 적재일이 있는 코드 | 2 / 3 |" in output
     assert "| 끝 적재일 − 끝 원천 등록일(일) | 최소 0 · 최대 30 |" in output
@@ -3450,12 +3451,12 @@ def test_bigdataquery_block_measures_windows_without_naming_codes(
     # 다르다.
     assert "**여러 날 적재 — 날마다 무엇이 같고 다른가**" in output
     assert (
-        "- 코드 1 · 표본 — 적재일 32일 · 날별 행 최소 · 중앙 · 최대 40 · 40 · 40 · "
+        "- 코드 1 · 표본 — 적재일 34일 · 날별 행 최소 · 중앙 · 최대 40 · 40 · 40 · "
         "기준 날 = 끝 적재일"
     ) in output
-    assert "| 첫 적재일 (1/32) | 40 | 40 | 4 | 40 | 0 · 0 | 0 · 0 | 0 | 0 | 0 |" in output
-    assert "| 가운데 (16/32) | 40 |" in output and "| 끝 앞날 (31/32) | 40 |" in output
-    assert "| 기준 날 (32/32) | 40 | 40 | 4 | 40 | - | - | - | - | 0 |" in output
+    assert "| 첫 적재일 (1/34) | 40 | 40 | 4 | 40 | 0 · 0 | 0 · 0 | 0 | 0 | 0 |" in output
+    assert "| 가운데 (17/34) | 40 |" in output and "| 끝 앞날 (33/34) | 40 |" in output
+    assert "| 기준 날 (34/34) | 40 | 40 | 4 | 40 | - | - | - | - | 0 |" in output
     assert "- 코드 2 · 표본 — 적재일 2일 · 날별 행 최소 · 중앙 · 최대 20 · 60 · 100" in output
     assert "| 첫 적재일 (1/2) | 100 | 100 | 4 | 100 | 0 · 80 | 0 · 0 | 20 | 0 | 0 |" in output
     assert "여러 날 코드 더함" not in output
@@ -3466,8 +3467,8 @@ def test_bigdataquery_block_measures_windows_without_naming_codes(
     assert re.match(r"- 8-5L 31일 2행 [\d.]+초 · 366일 4행 [\d.]+초 · 위반 1/4$", summary[0])
     assert summary[1:] == [
         "- 8-5D 3 = 1 + 1 + 1",
-        "- 8-5S 1/3 · 75.86%",
-        "- 8-5C1 표본 32일 · 3 · 0 · 0 · 0 · 0 · 0",
+        "- 8-5S 1/3 · 71.90%",
+        "- 8-5C1 표본 34일 · 3 · 0 · 0 · 0 · 0 · 0",
         "- 8-5C2 표본 2일 · 1 · 80 · 0 · 20 · 0 · 0",
     ]
     assert checks.check_transcript(_summary(output)) == []
@@ -3488,8 +3489,8 @@ def test_multi_day_codes_outside_the_sample_fill_the_copy_check(
     _assert_no_leak(output)
     assert "| 표본 | 1 코드 (" in output
     assert "- 코드 1 · 표본 — 적재일 2일" in output
-    # 더한 코드의 창은 등록일 ±30 이 아니라 전 코드 조회의 첫·끝 적재일이다 — 32일을 다 센다.
-    assert "- 코드 2 · 여러 날 코드 더함 — 적재일 32일" in output
+    # 더한 코드의 창은 등록일 ±30 이 아니라 전 코드 조회의 첫·끝 적재일이다 — 34일을 다 센다.
+    assert "- 코드 2 · 여러 날 코드 더함 — 적재일 34일" in output
 
 
 def test_bigdataquery_failures_are_named_by_kind_only(
@@ -5016,7 +5017,7 @@ def test_a_check_code_catches_a_one_digit_slip_and_a_swap() -> None:
         "8-1 S 35/35 · E 23/23 · R 12 · O 3",
         "8-2R 100.00% · 0.01% · 0",
         "8-4 r6 · M 1,020 = 계획 700 + 확정 300 + 완료 0 + 지연 0 + 빈 20 + ? 0 · T 0 · Q 0 · D 0",
-        "8-5C1 표본 32일 · 3 · 0 · 0 · 0 · 0 · 0",
+        "8-5C1 표본 34일 · 3 · 0 · 0 · 0 · 0 · 0",
     ]
     for line in lines:
         code = checks.summary_code(line)
@@ -5306,7 +5307,7 @@ def _sample_compressed_review() -> list[str]:
                 "- 8-1 S 35/35 · E 23/23 · R 12 · O 3",
                 "- 8-2W 0/12 · 0.00% · -",
                 "- 8-2B 3 = K·CHIP·BUFFER 1 + K·PKG·(PKG) 1 + P·CHIP·? 1 · U 1",
-                "- 8-5C1 표본 32일 · 3 · 0 · 0 · 0 · 0 · 0",
+                "- 8-5C1 표본 34일 · 3 · 0 · 0 · 0 · 0 · 0",
                 "- 8-10 활성 5 · 0 아님 2/12 · 합 7",
                 "- 8-10 C1 3",
                 "- 8-10 C8 4",
