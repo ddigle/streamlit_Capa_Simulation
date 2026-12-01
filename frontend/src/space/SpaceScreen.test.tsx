@@ -195,6 +195,36 @@ describe('SpaceScreen', () => {
     expect(screen.getByTestId('slot-card').querySelector('[data-testid=capa-space-basis]')).not.toBeNull()
   })
 
+  it('색 기준 · 반입 일정 칸은 질의로 간다 — 반입 일정은 층 보기에서만 싣는다', async () => {
+    const { calls, screen } = setup('C1-1F')
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_viewer_C1_1F'))
+    const basis = screen.getByTestId('capa-space-basis') as HTMLSelectElement
+    act(() => {
+      basis.value = '투자Capa'
+      basis.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await waitFor(() =>
+      expect(requested.some((line) => line.includes(`basis=${encodeURIComponent('투자Capa')}`))).toBe(true),
+    )
+    act(() => (screen.getByTestId('capa-space-arrival') as HTMLInputElement).click())
+    await waitFor(() =>
+      expect(requested.some((line) => /\/space\/floors\/C1-1F\/view\?.*arrival=1/.test(line))).toBe(true),
+    )
+    act(() => (screen.getByTestId('capa-space-edit') as HTMLInputElement).click())
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_editor_C1_1F'))
+    expect(requested.filter((line) => line.includes('/editor')).every((line) => !line.includes('arrival='))).toBe(true)
+  })
+
+  it('pick 은 그린 epoch 의 것만 쥔다', async () => {
+    const { calls, screen } = setup('C1-1F')
+    await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_viewer_C1_1F'))
+    const host = screen.getByTestId('capa-space-screen')
+    act(() => calls.at(-1)?.setTriggerValue('pick', { epoch: 'old', id: 'DEMO-1' }))
+    expect(host.dataset['picked']).toBeUndefined()
+    act(() => calls.at(-1)?.setTriggerValue('pick', { epoch: 'viewer|C1-1F', id: 'DEMO-2' }))
+    expect(host.dataset['picked']).toBe('DEMO-2')
+  })
+
   it('apply 는 적용 창구로 보내고 그 답을 알린다', async () => {
     const { calls, notices } = setup('C1-1F')
     await waitFor(() => expect(calls.at(-1)?.key).toBe('space_layout_viewer_C1_1F'))

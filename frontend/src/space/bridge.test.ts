@@ -119,6 +119,17 @@ describe('IslandBridge', () => {
     expect(seen).toHaveLength(3)
   })
 
+  it('상태 값 둘은 한 묶음에 합쳐진다(앞 값을 지우지 않는다)', async () => {
+    const { calls, module } = recorder()
+    const seen: IslandEvent[] = []
+    const bridge = new IslandBridge('k', (event) => seen.push(event))
+    await bridge.run(module, mountShell(document.createElement('div'), ASSETS), { epoch: 'e1' })
+    calls[0]?.setStateValue('asOf', '2026-12-10')
+    calls[0]?.setStateValue('zoom', 1.5)
+    expect(bridge.stateValue).toEqual({ asOf: '2026-12-10', zoom: 1.5 })
+    expect(seen.at(-1)).toEqual({ kind: 'state', name: 'zoom', value: 1.5, state: { asOf: '2026-12-10', zoom: 1.5 } })
+  })
+
   it('기다리는 사이에 내리면 방금 돌려받은 정리 함수를 곧바로 부른다', async () => {
     const cleanup = vi.fn<() => void>()
     let release: (value: () => void) => void = () => undefined
