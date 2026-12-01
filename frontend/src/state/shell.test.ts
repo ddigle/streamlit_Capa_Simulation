@@ -3,6 +3,20 @@ import { HOME_SCREEN } from '../router/router.ts'
 import { createShellStore, MAX_TABS } from './shell.ts'
 
 describe('화면 탭 규칙', () => {
+  // 지금 앱 page_tabs_state.closed 와 같은 표 — (탭들, 지금 탭, 닫을 탭) → 옮겨 갈 탭.
+  it.each([
+    [['a', 'b', 'c'], 'b', 'b', 'c'],
+    [['a', 'b', 'c'], 'c', 'c', 'b'],
+    [['a', 'b', 'c'], 'a', 'a', 'b'],
+    [['a', 'b', 'c'], 'a', 'b', 'a'],
+  ])('지금 탭을 닫으면 오른쪽 이웃, 없으면 왼쪽 이웃 — %j 지금 %s 닫기 %s → %s', (opened, active, closing, expected) => {
+    const store = createShellStore(HOME_SCREEN)
+    for (const key of opened) store.getState().open(key)
+    store.getState().open(active)
+    store.getState().close(closing)
+    expect(store.getState().active).toBe(expected)
+  })
+
   it('HOME 은 고정으로 시작하고 닫히지 않는다', () => {
     const store = createShellStore('static_capa')
     expect(store.getState().tabs).toEqual([HOME_SCREEN, 'static_capa'])

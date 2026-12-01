@@ -18,7 +18,7 @@ export type ShellState = {
   refused: TabKey | null
   /** 열거나 고른다. 상한에 걸려 못 열면 거짓(목록은 그대로 두고 refused 만 적음). */
   open: (key: TabKey) => boolean
-  /** 닫는다. 고정 탭 · 마지막 탭은 닫지 않는다. 지금 탭을 닫으면 이웃 탭이 지금 탭이 된다. */
+  /** 닫는다. 고정 탭 · 마지막 탭은 닫지 않는다. 지금 탭을 닫으면 오른쪽(없으면 왼쪽) 이웃이 지금 탭. */
   close: (key: TabKey) => void
   togglePin: (key: TabKey) => void
   /** 고정하지 않은 탭을 보이는 차례 `index`(0부터)로 옮긴다 — 고정 묶음 안으로는 못 간다. */
@@ -67,7 +67,8 @@ export function createShellStore(first: TabKey) {
       const index = state.tabs.indexOf(key)
       if (index < 0 || state.pinned.includes(key) || state.tabs.length <= 1) return
       const tabs = state.tabs.filter((item) => item !== key)
-      const active = state.active === key ? (tabs[Math.max(0, index - 1)] ?? HOME_SCREEN) : state.active
+      // 지금 탭을 닫으면 오른쪽 이웃, 없으면 왼쪽 이웃(지금 앱 page_tabs_state.closed — rest[min(index, len-1)]).
+      const active = state.active === key ? (tabs[Math.min(index, tabs.length - 1)] ?? HOME_SCREEN) : state.active
       set({ tabs, active })
     },
     togglePin: (key) => {
