@@ -276,8 +276,9 @@ def test_a_plain_click_in_the_floor_viewer_sends_the_picked_unit() -> None:
 
 def test_ctrl_or_shift_presses_add_and_drop_units_in_the_floor_viewer() -> None:
     """층 상세 보기에서도 Ctrl · Shift(Mac ⌘)+누르기로 여러 대를 고른다(인쇄 물음 보드 답 P6 (나) —
-    배치 편집과 같은 손짓, 모듈 묶음은 묶음째 `toggleSelected`). 빈 곳 Ctrl+누르기는 고른 것을
-    그대로 둔다. 키보드는 초점 둔 호기의 Ctrl · Shift+Enter · Space. 필요 단축 칸(`notePick`)에는 늘
+    배치 편집과 같은 손짓, 모듈 묶음은 묶음째 `toggleSelected`). 빈 곳 · 도면 요소(기둥 · 영역 테)
+    Ctrl+누르기는 고른 것을 그대로 두고, 앞서 그냥 눌러 고른 요소는 호기를 더할 때 걷는다 — 고른
+    것은 호기뿐이다. 키보드는 초점 둔 호기의 Ctrl · Shift+Enter · Space. 필요 단축 칸(`notePick`)에는 늘
     마지막에 누른 것 하나를 보내고(지금 꼴 — id 하나), 그 값이 돌아온 회차(`syncPick`)는 고른 것
     안의 호기면 여러 대 고르기를 풀지 않는다. 호기 정보 줄 · 「호기 정보」 창 줄도 마지막에 누른
     것이고, Esc 는 모두 푼다."""
@@ -290,7 +291,8 @@ def test_ctrl_or_shift_presses_add_and_drop_units_in_the_floor_viewer() -> None:
         "if (drag.mode === 'view') {\n      svg.classList.remove", "if (drag.mode === 'marquee')"
     )
     branch = up[up.index("if (drag.additive && !FAB) {") :]
-    assert branch.index("if (item) { toggleSelected(item); notePick() }") < branch.index("return")
+    unit_only = "if (item && isUnit(item)) { toggleSelected(item); notePick() }"
+    assert branch.index(unit_only) < branch.index("return")
     assert up.index("if (drag.travelled) return") < up.index("if (drag.additive && !FAB) {")
     assert up.index("if (drag.additive && !FAB) {") < up.index("select(drag.id)")
     keys = _between("host.onkeydown = (event) => {", "if (event.key === 'Escape' && S.drag)")
@@ -300,7 +302,10 @@ def test_ctrl_or_shift_presses_add_and_drop_units_in_the_floor_viewer() -> None:
     assert view.index(add) < view.index(
         "if (event.ctrlKey || event.metaKey || event.altKey) return"
     )
-    assert "if (item) { toggleSelected(item); notePick() }" in view
+    assert unit_only in view
+    assert "if (item) { toggleSelected(item)" not in JS
+    toggle = _between("function toggleSelected(item) {", "function canvasItemOf(node) {")
+    assert "[...S.selection].filter((id) => !VIEW || isUnit(S.items.get(id) || {}))" in toggle
     assert "else if (event.key === 'Escape') { select(null); notePick() }" in view
     sync = _between("function syncPick() {", "syncPick()\n")
     assert "if (!S.selection.has(picked)) select(picked)" in sync
@@ -375,7 +380,7 @@ def test_dropping_one_of_many_keeps_the_base_or_falls_to_the_latest_press() -> N
         [[], None],
     ]
     toggle = _between("function toggleSelected(item) {", "function canvasItemOf(node) {")
-    assert "toggledPick([...S.selection], S.selected, bundle, item.id)" in toggle
+    assert "toggledPick(from, S.selected, bundle, item.id)" in toggle
     assert "setSelection(next.ids, next.primary)" in toggle
 
 
