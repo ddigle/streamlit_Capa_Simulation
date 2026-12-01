@@ -3216,7 +3216,161 @@
      ]
     }
    ],
-   "blocks": []
+   "blocks": [
+    {
+     "id": "admin_area/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header)",
+     "api": {
+      "view": "admin-area",
+      "block": "admin_area/title"
+     },
+     "today": "free"
+    },
+    {
+     "id": "admin_area/alerts",
+     "kind": "alerts",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "sso_status.render_off_in_production_alert(AD-02) · 화면 알림(AD-03 · AD-06 · MO-01) — 첫 탭(Proc Rename) 회차",
+     "api": {
+      "view": "admin-area",
+      "block": "admin_area/alerts"
+     },
+     "today": "free"
+    },
+    {
+     "id": "admin_area/process_rename.available",
+     "kind": "table",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "count": 4
+     },
+     "producer": "활성 리비전 RQ_MODULE 공정(원본 · 이름 차례) → Proc Rename 「보유 공정 n개」 팝오버 표",
+     "api": {
+      "view": "admin-area",
+      "block": "admin_area/process_rename.available"
+     },
+     "today": "free",
+     "normalize": {
+      "ordered": true,
+      "index": "hidden"
+     }
+    },
+    {
+     "id": "admin_area/process_rename.table",
+     "kind": "table",
+     "apptest": {
+      "source": "dataframe",
+      "order": 1,
+      "count": 4
+     },
+     "producer": "persistence.cache.load_global_process_rename → services.process_rename.prepare_process_rename_rules → 직접 편집 표",
+     "api": {
+      "view": "admin-area",
+      "block": "admin_area/process_rename.table"
+     },
+     "today": "free",
+     "normalize": {
+      "ordered": true,
+      "index": "hidden"
+     }
+    },
+    {
+     "id": "admin_area/display_order.table",
+     "kind": "table",
+     "apptest": {
+      "source": "dataframe",
+      "order": 2,
+      "count": 4
+     },
+     "producer": "persistence.cache.load_global_display_order → services.display_order.validate_display_order → 첫 범위(페이지 · 탭) 직접 편집 표",
+     "api": {
+      "view": "admin-area",
+      "block": "admin_area/display_order.table"
+     },
+     "today": "free",
+     "normalize": {
+      "ordered": true,
+      "index": "hidden"
+     }
+    },
+    {
+     "id": "admin_area/process_group.table",
+     "kind": "table",
+     "apptest": {
+      "source": "dataframe",
+      "order": 3,
+      "count": 4
+     },
+     "producer": "persistence.cache.load_global_process_group → services.process_group.process_group_editor_frame(공용 표시순서 차례 공정) → 라인 그룹 직접 편집 표",
+     "api": {
+      "view": "admin-area",
+      "block": "admin_area/process_group.table"
+     },
+     "today": "free",
+     "normalize": {
+      "ordered": true,
+      "index": "hidden"
+     }
+    },
+    {
+     "id": "admin_area@표시순서 관리/alerts",
+     "kind": "alerts",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "표시순서 관리 탭이 열린 회차의 화면 알림(AD-05 더함)",
+     "api": {
+      "view": "admin-area",
+      "block": "admin_area@표시순서 관리/alerts"
+     },
+     "today": "free",
+     "tab": "표시순서 관리"
+    },
+    {
+     "id": "admin_area@원천 품질/source_quality.table",
+     "kind": "table",
+     "apptest": {
+      "source": "dataframe",
+      "order": 3,
+      "count": 5
+     },
+     "producer": "repository.load_source_profile · load_source_row_count(활성 시나리오) → components.source_quality.build_source_quality_table",
+     "api": {
+      "view": "admin-area",
+      "block": "admin_area@원천 품질/source_quality.table"
+     },
+     "today": "free",
+     "tab": "원천 품질",
+     "normalize": {
+      "ordered": true,
+      "index": "hidden"
+     }
+    },
+    {
+     "id": "admin_area@부대공정/alerts",
+     "kind": "alerts",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "부대공정 탭이 열린 회차의 화면 알림(EP-02 ~ EP-06 더함)",
+     "api": {
+      "view": "admin-area",
+      "block": "admin_area@부대공정/alerts"
+     },
+     "today": "free",
+     "tab": "부대공정"
+    }
+   ]
   },
   {
    "id": "voc",

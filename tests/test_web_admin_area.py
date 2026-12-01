@@ -1,0 +1,403 @@
+# Purpose: 새 서버 Admin Area 창구의 덩이 · 쓰기 · 내려받기 · 등급 벽(R3 ㄱ)과 화면 글 묶음을 본다.
+
+"""새 서버 Admin Area 창구(`api.admin_area` · `api.admin_diag` · `api.admin_walls`).
+
+- 창구는 내장 시드로 첫 공식버전을 스스로 세운 빈 저장소에서 끝까지 부른다.
+- 쓰기는 지금 화면이 부르는 같은 저장소 함수다 — 판 대조 · 바뀐 것 없음 · 판 모름(422)을 본다.
+- 벽: 화면 등급으로 Admin 을 못 여는 사람은 읽기까지 403 이고, 공지는 운영 서버의 실제 개발자가
+  아니면 · 사내 DB 계정 · 토큰 · 동기화 올리기는 실제 개발자가 아니면 거절하고 쓰지 않으며 거절 감사
+  줄을 남긴다(이 시험 빌드는 운영 기동을 하지 않아 브라우저로는 볼 수 없는 자리다).
+- 서버가 다시 지은 글은 지금 화면 조각의 같은 글과 묶는다(두 벌의 그물).
+"""
+
+from __future__ import annotations
+
+import json
+import types
+from datetime import time
+from typing import Any
+
+import pytest
+from asgi_driver import http
+
+from capa_simulation import notice_board, settings
+from capa_simulation.api import admin_area, admin_walls, calc_entry
+from capa_simulation.api.host import create_host
+from capa_simulation.auth import grades, request_context
+from capa_simulation.auth.config import SsoMode
+
+V = "/api/v1"
+
+
+@pytest.fixture(scope="module")
+def host(tmp_path_factory: pytest.TempPathFactory) -> Any:
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    folder = tmp_path_factory.mktemp("admindb")
+    get_scenario_repository(str((folder / "capa_simulation.duckdb").resolve()))
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    calc_entry.forget_rechecks()
+    app = create_host(tmp_path_factory.mktemp("www"), data_dir=folder)
+    yield app
+    settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+    calc_entry.forget_rechecks()
+
+
+def _get(app: Any, target: str) -> tuple[int, dict[str, Any]]:
+    response = http(app, "GET", V + target)
+    return response.status, json.loads(response.body)
+
+
+def _send(app: Any, method: str, target: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    response = http(
+        app,
+        method,
+        V + target,
+        headers={"content-type": "application/json"},
+        body=json.dumps(body).encode("utf-8"),
+    )
+    return response.status, json.loads(response.body)
+
+
+@pytest.fixture
+def viewer() -> Any:
+    """화면 등급이 열람인 요청(통합인증 켜짐의 개발자 아닌 사람과 같은 판정)."""
+    grades.install_caller_source(lambda: grades.Caller(grades.VIEWER))
+    yield
+    request_context.install_api_judge()
+
+
+@pytest.fixture
+def audit_lines(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any]]]:
+    lines: list[tuple[str, dict[str, Any]]] = []
+
+    def record(ev: str, **kwargs: Any) -> None:
+        lines.append((ev, kwargs))
+
+    monkeypatch.setattr(admin_walls.audit_recorder, "record", record)
+    return lines
+
+
+@pytest.fixture
+def operational(monkeypatch: pytest.MonkeyPatch) -> None:
+    """운영 서버(통합인증 꺼짐 — 신원 없음)로 판정하게 한다."""
+    fake = types.SimpleNamespace(operational=True, mode=SsoMode.OFF)
+    monkeypatch.setattr(admin_walls.runtime, "config", lambda: fake)
+
+
+# --------------------------------------------------------------------------- 덩이
+def test_the_view_serves_every_admin_block(host: Any) -> None:
+    status, body = _get(host, "/views/admin-area")
+    assert status == 200
+    blocks = body["data"]["blocks"]
+    for name in (
+        "admin_area/title",
+        "admin_area/tabs",
+        "admin_area/alerts",
+        "admin_area/process_rename.available",
+        "admin_area/process_rename.table",
+        "admin_area/process_rename.heading",
+        "admin_area/display_order.table",
+        "admin_area/display_order.rules",
+        "admin_area/display_order.heading",
+        "admin_area/process_group.table",
+        "admin_area/process_group.heading",
+        "admin_area@원천 품질/source_quality.caption",
+        "admin_area/extra_process",
+        "admin_area/route_exceptions",
+        "admin_area/notice",
+        "admin_area@표시순서 관리/alerts",
+        "admin_area@부대공정/alerts",
+    ):
+        assert name in blocks, name
+    assert blocks["admin_area/title"] == {"items": ["Admin Area"]}
+    labels = [item["label"] for item in blocks["admin_area/tabs"]["items"]]
+    assert labels == [
+        "Proc Rename",
+        "표시순서 관리",
+        "원천 품질",
+        "부대공정",
+        "라인 그룹",
+        "부하 예외",
+        "공지",
+    ]
+    codes = [note["code"] for note in blocks["admin_area/alerts"]["items"]]
+    assert codes == ["AD-02", "AD-03", "MO-01", "AD-06"]
+    # 개발 PC 는 C-DEP 가 아니라 부대공정 · 부하 예외 쓰기가 잠긴다(지금 화면과 같은 까닭 글).
+    from capa_simulation.components.sso_identity import NOT_PRODUCTION_REASON
+
+    assert blocks["admin_area/extra_process"]["lock"] == NOT_PRODUCTION_REASON
+    assert blocks["admin_area/route_exceptions"]["lock"] == NOT_PRODUCTION_REASON
+    assert body["data"]["meta"]["today"]
+
+
+def test_the_diag_view_hides_every_section_off_the_production_server(host: Any) -> None:
+    status, body = _get(host, "/admin/diag")
+    assert status == 200
+    diag = body["data"]["blocks"]["admin_area/diag"]
+    assert {name: part["visible"] for name, part in diag.items()} == {
+        "audit": False,
+        "bdq": False,
+        "sync": False,
+        "modules": False,
+    }
+    status, _body = _get(host, "/admin/audit")
+    assert status == 403
+
+
+# --------------------------------------------------------------------------- 내려받기
+def test_downloads_are_the_service_bytes(host: Any) -> None:
+    from capa_simulation.persistence.cache import (
+        load_global_display_order,
+        load_global_process_rename,
+    )
+    from capa_simulation.services.display_order_csv import display_order_to_csv
+    from capa_simulation.services.display_order_editor import validate_display_order
+    from capa_simulation.services.extra_process_pack import template_zip
+    from capa_simulation.services.process_rename import process_rename_to_csv
+
+    database = str(settings.DUCKDB_PATH.resolve())
+    rename = load_global_process_rename(database)
+    response = http(host, "GET", V + "/admin/process-rename.csv")
+    assert response.status == 200
+    assert response.body == process_rename_to_csv(rename.rules)
+    assert f"PROC_RENAME_v{rename.version}.csv" in (response.header("content-disposition") or "")
+    order = load_global_display_order(database)
+    response = http(host, "GET", V + "/admin/display-order.csv")
+    assert response.body == display_order_to_csv(
+        validate_display_order(order.rules, allow_value_clashes=True), allow_value_clashes=True
+    )
+    response = http(host, "GET", V + "/admin/extra-process/template.zip")
+    assert response.status == 200
+    assert response.body == template_zip()
+
+
+# --------------------------------------------------------------------------- 쓰기
+def test_process_rename_save_checks_the_version_and_skips_unchanged(host: Any) -> None:
+    _status, body = _get(host, "/views/admin-area")
+    blocks = body["data"]["blocks"]
+    version = blocks["admin_area/process_rename.heading"]["version"]
+    rows = blocks["admin_area/process_rename.table"]["rows"]
+    status, refused = _send(host, "PUT", "/admin/process-rename", {"rows": rows})
+    assert status == 422 and refused["error"] == "expected_missing"
+    new_rows = [*rows, ["DEMO-ADMIN-공정", "DEMO 표시"]]
+    status, saved = _send(
+        host,
+        "PUT",
+        "/admin/process-rename",
+        {"rows": new_rows, "note": "시험", "expected_version": version},
+    )
+    assert status == 200 and saved["data"]["saved"] is True
+    after = saved["data"]["version"]
+    assert after == version + 1
+    status, same = _send(
+        host, "PUT", "/admin/process-rename", {"rows": new_rows, "expected_version": after}
+    )
+    assert status == 200 and same["data"]["saved"] is False
+    from capa_simulation.components.process_rename_management import (
+        PROCESS_RENAME_UNCHANGED_MESSAGE,
+    )
+
+    assert same["data"]["message"] == PROCESS_RENAME_UNCHANGED_MESSAGE
+    status, stale = _send(
+        host, "PUT", "/admin/process-rename", {"rows": rows, "expected_version": version}
+    )
+    assert status == 409 and stale["error"] == "version_conflict"
+    _status, body = _get(host, "/views/admin-area")
+    table = body["data"]["blocks"]["admin_area/process_rename.table"]["rows"]
+    assert ["DEMO-ADMIN-공정", "DEMO 표시"] in table
+
+
+def test_process_group_and_display_order_saves_reach_the_store(host: Any) -> None:
+    _status, body = _get(host, "/views/admin-area")
+    blocks = body["data"]["blocks"]
+    group = blocks["admin_area/process_group.table"]["rows"]
+    heading = blocks["admin_area/process_group.heading"]
+    option = heading["options"][0]
+    changed = [[group[0][0], option], *group[1:]]
+    status, saved = _send(
+        host,
+        "PUT",
+        "/admin/process-group",
+        {"rows": changed, "expected_version": heading["version"]},
+    )
+    assert status == 200 and saved["data"]["saved"] is True
+    rules = blocks["admin_area/display_order.rules"]
+    scope = rules["scopes"][0]
+    page, tab = scope["page"], scope["tabs"][0]
+    first = [row[2:] for row in rules["rows"] if row[0] == page and row[1] == tab]
+    version = blocks["admin_area/display_order.heading"]["version"]
+    status, same = _send(
+        host,
+        "PUT",
+        "/admin/display-order",
+        {"page": page, "tab": tab, "rows": first, "expected_version": version},
+    )
+    assert status == 200 and same["data"]["saved"] is False
+    status, saved = _send(
+        host,
+        "PUT",
+        "/admin/display-order",
+        {"page": page, "tab": tab, "rows": first[1:], "expected_version": version},
+    )
+    assert status == 200 and saved["data"]["saved"] is True, saved
+    _status, body = _get(host, "/views/admin-area")
+    assert body["data"]["blocks"]["admin_area/display_order.heading"]["version"] == version + 1
+
+
+def test_locked_writes_never_reach_the_store(host: Any) -> None:
+    status, body = _send(host, "POST", "/admin/route-exceptions", {"expected_seq": 0, "picks": {}})
+    assert status == 403 and body["error"] == "locked"
+    status, body = _send(host, "POST", "/admin/extra-process/off", {"expected_seq": 0})
+    assert status == 403 and body["error"] == "locked"
+
+
+# --------------------------------------------------------------------------- 등급 벽
+def test_admin_area_refuses_reads_and_writes_below_developer(host: Any, viewer: None) -> None:
+    for target in (
+        "/views/admin-area",
+        "/admin/process-rename.csv",
+        "/admin/display-order.csv",
+        "/admin/extra-process/template.zip",
+        "/admin/diag",
+    ):
+        response = http(host, "GET", V + target)
+        assert response.status == 403, target
+        assert json.loads(response.body)["error"] == "admin_locked"
+    status, body = _send(host, "PUT", "/admin/process-rename", {"rows": [], "expected_version": 1})
+    assert status == 403 and body["error"] == "admin_locked"
+
+
+def test_notice_wall_refuses_on_the_production_server_and_writes_nothing(
+    operational: None, audit_lines: list[tuple[str, dict[str, Any]]]
+) -> None:
+    notice_board.reset()
+    until = notice_board.default_until().isoformat()
+    with pytest.raises(admin_walls.WallRefused) as caught:
+        admin_walls.send_notice("DEMO 공지", until, "")
+    assert caught.value.message == admin_walls.NOTICE_NOT_ADMIN
+    assert notice_board.current() is None
+    assert audit_lines == [
+        (admin_walls.AUDIT_NOTICE_SEND, {"out": "denied", "det": {"result": "not_admin"}})
+    ]
+    with pytest.raises(admin_walls.WallRefused):
+        admin_walls.withdraw_notice("x")
+    assert audit_lines[-1][0] == admin_walls.AUDIT_NOTICE_WITHDRAW
+    assert audit_lines[-1][1]["out"] == "denied"
+    with pytest.raises(admin_walls.WallRefused):
+        admin_walls.check_notice("DEMO", time(23, 50))
+
+
+def test_notice_send_and_withdraw_off_the_production_server(
+    host: Any, audit_lines: list[tuple[str, dict[str, Any]]]
+) -> None:
+    notice_board.reset()
+    clock = notice_board.default_until().strftime("%H:%M")
+    status, checked = _send(host, "POST", "/admin/notice/check", {"text": "DEMO", "until": clock})
+    assert status == 200, checked
+    held = checked["data"]
+    assert held["confirm"].startswith("끝 ")
+    status, sent = _send(
+        host,
+        "POST",
+        "/admin/notice",
+        {"text": held["text"], "until": held["until"], "expected": held["expected"]},
+    )
+    assert status == 200 and sent["data"]["saved"] is True
+    standing = notice_board.current()
+    assert standing is not None and standing.text == "DEMO"
+    _status, body = _get(host, "/views/admin-area")
+    assert body["data"]["blocks"]["admin_area/notice"]["standing"]["id"] == standing.id
+    status, gone = _send(host, "POST", "/admin/notice/withdraw", {"id": standing.id})
+    assert status == 200 and gone["data"]["message"] == admin_walls.NOTICE_WITHDRAWN
+    assert notice_board.current() is None
+    assert [line[0] for line in audit_lines] == [
+        admin_walls.AUDIT_NOTICE_SEND,
+        admin_walls.AUDIT_NOTICE_WITHDRAW,
+    ]
+    status, empty = _send(host, "POST", "/admin/notice/check", {"text": " ", "until": clock})
+    assert status == 422
+
+
+@pytest.mark.parametrize(
+    ("target", "method", "body", "event"),
+    [
+        ("/admin/sync/upload", "POST", {}, admin_walls.AUDIT_SYNC_PUSH),
+        ("/admin/bdq-login", "PUT", {"account": "a", "password": "b"}, admin_walls.AUDIT_BDQ_SET),
+        ("/admin/bdq-login", "DELETE", {}, admin_walls.AUDIT_BDQ_DELETE),
+        ("/admin/bdq-login/token", "PUT", {"token": "x" * 64}, admin_walls.AUDIT_TOKEN_SET),
+    ],
+)
+def test_developer_writes_refuse_without_a_verified_developer(
+    host: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    audit_lines: list[tuple[str, dict[str, Any]]],
+    target: str,
+    method: str,
+    body: dict[str, Any],
+    event: str,
+) -> None:
+    from capa_simulation import object_sync_worker
+    from capa_simulation.io import bdq_login, bdq_token
+
+    def boom(*_args: Any, **_kwargs: Any) -> Any:
+        raise AssertionError("벽 뒤 함수가 불렸다")
+
+    monkeypatch.setattr(bdq_login, "login_from_form", boom)
+    monkeypatch.setattr(bdq_login, "forget_login", boom)
+    monkeypatch.setattr(bdq_token, "install_token", boom)
+    monkeypatch.setattr(object_sync_worker, "running_worker", boom)
+    status, refused = _send(host, method, target, body)
+    assert status == 403 and refused["error"] == "not_admin"
+    assert audit_lines == [(event, {"out": "denied", "det": {"result": "not_admin"}})]
+
+
+# --------------------------------------------------------------------------- 글 묶음
+def test_texts_match_the_screen_components() -> None:
+    from datetime import datetime, timedelta
+
+    from capa_simulation.components import notice_admin
+
+    assert admin_walls.NOTICE_NOT_ADMIN == notice_admin.NOT_ADMIN_MESSAGE
+    assert admin_walls.NOTICE_SENT == notice_admin.SENT_MESSAGE
+    assert admin_walls.NOTICE_WITHDRAWN == notice_admin.WITHDRAWN_MESSAGE
+    assert admin_walls.NOTICE_CHANGED == notice_admin.CHANGED_MESSAGE
+    assert admin_walls.NOTICE_ENDED == notice_admin.ENDED_MESSAGE
+    assert admin_walls.NOTICE_GONE == notice_admin.GONE_MESSAGE
+    assert admin_walls.NOTICE_ALREADY_GONE == notice_admin.ALREADY_GONE_MESSAGE
+    assert admin_walls.AUDIT_NOTICE_SEND == notice_admin.AUDIT_SEND
+    assert admin_walls.AUDIT_NOTICE_WITHDRAW == notice_admin.AUDIT_WITHDRAW
+    now = notice_board.now_kst()
+    for until in (now + timedelta(hours=1), now + timedelta(hours=20)):
+        for replaces in (True, False):
+            assert admin_walls.confirm_line(
+                until, replaces=replaces, now=now
+            ) == notice_admin.confirm_line(until, replaces=replaces, now=now)
+    assert isinstance(now, datetime)
+    from capa_simulation.components import (
+        bdq_login_admin,
+        bdq_token_admin,
+        display_order_management,
+        object_sync_status,
+    )
+
+    assert admin_walls.AUDIT_BDQ_SET == bdq_login_admin.AUDIT_SET
+    assert admin_walls.AUDIT_BDQ_DELETE == bdq_login_admin.AUDIT_DELETE
+    assert bdq_token_admin.NOT_ADMIN_MESSAGE and object_sync_status.NOT_ADMIN_MESSAGE
+    assert admin_area.screen_paste_opening() in _source(display_order_management)
+    assert admin_area.SOURCE_QUALITY_ALL_GOOD.format(n="{len(table):,}") in _source_text(
+        "source_quality"
+    )
+
+
+def _source(module: Any) -> str:
+    import inspect
+
+    return inspect.getsource(module)
+
+
+def _source_text(name: str) -> str:
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "src" / "capa_simulation" / "components"
+    return (root / f"{name}.py").read_text(encoding="utf-8")

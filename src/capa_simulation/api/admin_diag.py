@@ -1,0 +1,207 @@
+# Purpose: Admin Area 진단 창구(접속 기록 · DB 동기화 · 사내 DB 계정 · 모듈 상태 읽기와 벽
+# 친 쓰기)다.
+
+"""Admin 진단 몫(`GET /api/v1/admin/diag` · `/admin/audit` · 벽 친 쓰기 넷).
+
+지금 화면은 이 자리들을 조건이 맞을 때만 그린다 — 동기화 펼침은 `managed` 서버, 사내 DB 계정
+펼침은 `managed` + 키 서버의 실제 개발자, 모듈 상태 팝오버는 모듈 기록이 있을 때, 접속 · 작업 기록
+탭은 감사 기록이 켜진 서버의 실제 개발자. 그 밖(개발 PC · 이 시험 빌드)에서는 아무것도 그리지
+않는다.
+창구는 같은 판정으로 `visible` 을 싣고, 보이지 않는 자리의 값은 싣지 않는다(숨김만으로는 GET 이
+막히지 않는다 — 설계 `api.md` 5-3).
+
+쓰기(동기화 「지금 올리기」 · 계정 넣기 · 지우기 · 토큰 넣기)의 벽과 감사 줄은 `admin_walls` 가
+진다 — 개발 PC 에서도 닫히는 실제 개발자 판정이다.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from collections.abc import Callable, Mapping
+from typing import Any, Final
+
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+from capa_simulation.api import admin_area, admin_walls
+
+VIEW: Final = "admin_area"
+# 접속 · 작업 기록 한 번에 싣는 줄 상한(새것 먼저) — 기록이 커도 응답이 커지지 않게.
+AUDIT_ROW_LIMIT: Final = 2_000
+AUDIT_LOCKED: Final = "접속 · 작업 기록은 감사 기록이 켜진 서버의 개발자만 봅니다"
+
+
+def _plain_table(frame: Any) -> dict[str, Any]:
+    columns = [str(name) for name in frame.columns]
+    return {
+        "columns": [{"name": name, "label": name} for name in columns],
+        "rows": [
+            [admin_area._plain(value) for value in row] for row in frame.itertuples(index=False)
+        ],
+    }
+
+
+def bdq_section() -> dict[str, Any]:
+    """사내 DB 자동 로그인 펼침 — `bdq_login_admin.form_visible` 과 같은 판정."""
+    from capa_simulation.io import bdq_login_store as login_store
+
+    try:
+        available = login_store.availability() is None
+    except Exception:  # 설정을 읽다 깨져도 Admin Area 는 선다 — 펼침만 없다(지금 화면과 같다)
+        available = False
+    if not (available and admin_walls.real_developer()):
+        return {"visible": False}
+    from capa_simulation.components import bdq_login_admin as screen
+    from capa_simulation.io import bdq_login
+
+    try:
+        status = bdq_login.status()
+    except Exception:  # 상태를 못 읽으면 줄만 「모름」 — 지금 `_read_status` 와 같은 물러섬
+        status = None
+    return {
+        "visible": True,
+        "status": screen.status_line(status),
+        "last": screen.last_line(status),
+        "diag": screen.diag_line(status),
+    }
+
+
+def sync_section() -> dict[str, Any]:
+    """DB 동기화 펼침 — `managed` 서버에만. 「지금 올리기」 는 실제 개발자에게만."""
+    from capa_simulation import sync_boot
+
+    if not sync_boot.is_managed():
+        return {"visible": False}
+    import time
+
+    from capa_simulation.components import object_sync_status as screen
+
+    status, health = screen.current_health()
+    return {
+        "visible": True,
+        "title": screen.panel_title(health),
+        "lines": screen.status_lines(status, health, now=time.time()),
+        "upload": admin_walls.real_developer(),
+    }
+
+
+def modules_section() -> dict[str, Any]:
+    """모듈 상태 팝오버 — 모듈 기록이 있거나 뿌리를 못 읽었을 때만(사외 · `off` 는 없음)."""
+    from capa_simulation.navigation import module_scan
+
+    scan = module_scan()
+    if not scan.records and not scan.root_error:
+        return {"visible": False}
+    from capa_simulation.components import module_status as screen
+
+    table = screen.build_status_table(scan) if scan.records else None
+    return {
+        "visible": True,
+        "title": screen.status_title(scan),
+        "root_error": scan.root_error or None,
+        "table": None if table is None else _plain_table(table),
+        "environment": screen.environment_caption(scan),
+    }
+
+
+def audit_visible() -> bool:
+    """접속 · 작업 기록 탭이 서나 — `viewer_can_audit` 와 같은 판정(미리 보기는 아직 없음)."""
+    from capa_simulation.audit import recorder as audit_recorder
+
+    return audit_recorder.enabled() and admin_walls.real_developer()
+
+
+def diag_view(request: Request) -> JSONResponse:
+    """GET /admin/diag — 진단 자리 넷의 보임 · 값."""
+    from capa_simulation.api.app import envelope, refusal
+
+    if admin_area._locked():
+        return refusal(403, "admin_locked", admin_area._admin_only_text())
+    data = {
+        "blocks": {
+            f"{VIEW}/diag": {
+                "audit": {"visible": audit_visible()},
+                "bdq": bdq_section(),
+                "sync": sync_section(),
+                "modules": modules_section(),
+            }
+        }
+    }
+    return envelope(data)
+
+
+def audit_view(request: Request) -> JSONResponse:
+    """GET /admin/audit?from=YYYY-MM-DD&to=YYYY-MM-DD — 기간의 기록 줄(새것 먼저, 상한)."""
+    from capa_simulation.api.app import envelope, refusal
+
+    if admin_area._locked() or not audit_visible():
+        return refusal(403, "not_admin", AUDIT_LOCKED)
+    from capa_simulation.audit import read, spool
+    from capa_simulation.components import audit_log_view as screen
+
+    today = read.kst_today()
+    try:
+        start = dt.date.fromisoformat(request.query_params.get("from") or today.isoformat())
+        end = dt.date.fromisoformat(request.query_params.get("to") or today.isoformat())
+    except ValueError:
+        return refusal(422, "bad_range", "기간을 읽지 못했습니다(YYYY-MM-DD).")
+    lines = read.load_lines(spool.root(), start, end)
+    names = screen.people_names(lines)
+    table = screen.record_table(lines[-AUDIT_ROW_LIMIT:], names)
+    return envelope(
+        {
+            "blocks": {
+                f"{VIEW}/audit": {
+                    **_plain_table(table),
+                    "summary": _plain_table(screen.summary_table(lines, start, end)),
+                    "range": screen.range_text(len(lines), start, end),
+                }
+            }
+        }
+    )
+
+
+def _walled_route(work: Callable[[Mapping[str, Any]], admin_walls.Outcome]) -> Callable[..., Any]:
+    async def route(request: Request) -> JSONResponse:
+        try:
+            body = await admin_area._body(request)
+            admin_area._require_open()
+            data = admin_area._walled(lambda: work(body))
+        except admin_area.AdminError as error:
+            return admin_area._refuse(error)
+        return admin_area._reply(data)
+
+    return route
+
+
+def routes() -> list[Route]:
+    """`api/app.py` 가 꽂는 진단 창구들."""
+    return [
+        Route("/admin/diag", diag_view, methods=["GET"]),
+        Route("/admin/audit", audit_view, methods=["GET"]),
+        Route(
+            "/admin/sync/upload",
+            _walled_route(lambda _body: admin_walls.request_sync_upload()),
+            methods=["POST"],
+        ),
+        Route(
+            "/admin/bdq-login",
+            _walled_route(
+                lambda body: admin_walls.save_bdq_login(
+                    str(body.get("account") or ""), str(body.get("password") or "")
+                )
+            ),
+            methods=["PUT"],
+        ),
+        Route(
+            "/admin/bdq-login",
+            _walled_route(lambda _body: admin_walls.forget_bdq_login()),
+            methods=["DELETE"],
+        ),
+        Route(
+            "/admin/bdq-login/token",
+            _walled_route(lambda body: admin_walls.install_bdq_token(str(body.get("token") or ""))),
+            methods=["PUT"],
+        ),
+    ]

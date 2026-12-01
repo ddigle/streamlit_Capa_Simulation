@@ -332,6 +332,7 @@ def api_app() -> ASGIApp:
     from capa_simulation.api import scenario_mgmt  # 시나리오 관리 · 사이드바 조건 팝업
     from capa_simulation.api import available_equipment_view, equipment_drafts
     from capa_simulation.api import space_status as space_status_view
+    from capa_simulation.api import admin_area, admin_diag  # Admin Area 창구(화면 갈래)
 
     routes = [
         Route("/me", me, methods=["GET"]),
@@ -362,6 +363,8 @@ def api_app() -> ASGIApp:
         *scenario_mgmt.routes(),
         *available_equipment_view.ROUTES,
         *equipment_drafts.ROUTES,
+        *admin_area.routes(),
+        *admin_diag.routes(),
         Route("/{rest:path}", not_found, methods=ALL_METHODS),
     ]
     return ApiHeaders(Starlette(routes=routes))
