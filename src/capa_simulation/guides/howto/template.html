@@ -140,8 +140,9 @@ img{display:block;max-width:100%}
 .box.do{animation:pulse 1.6s ease-in-out infinite}
 .box.see{border-style:dashed;border-width:2.5px;box-shadow:none}
 .box.no{border:2.5px dashed var(--no);box-shadow:none;background:rgba(156,163,175,.12)}
-.box .n{position:absolute;left:-13px;top:-13px;min-width:24px;height:24px;border-radius:12px;background:var(--mark);color:#fff;font:800 13px/24px system-ui,sans-serif;text-align:center;padding:0 6px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
-.box.no .n{background:var(--no)}
+/* 번호 표지는 상자 왼쪽 위 모서리 바깥 — 상자 위 칸 이름 · 상자 안 글을 덮지 않게. 그림 끝에 붙은 상자는 그림 안으로 밀어 넣는다 */
+.shot>.n{position:absolute;min-width:24px;height:24px;border-radius:12px;background:var(--mark);color:#fff;font:800 13px/24px system-ui,sans-serif;text-align:center;padding:0 6px;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none}
+.shot>.n.no{background:var(--no)}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 3px var(--mark-soft)}50%{box-shadow:0 0 0 9px rgba(37,99,235,0)}}
 @media (prefers-reduced-motion:reduce){.box.do{animation:none}}
 .step .bd{padding:12px 14px 14px}
@@ -294,8 +295,13 @@ const DATA = /*__DATA__*/null;
     (boxes || []).forEach((b) => {
       const d = el("div", "box " + (b.kind || "do"));
       d.style.cssText = "left:" + b.x + "%;top:" + b.y + "%;width:" + b.w + "%;height:" + b.h + "%";
-      if (b.n != null || b.kind === "no") d.appendChild(el("span", "n", b.kind === "no" ? "✕" : esc(b.n)));
       s.appendChild(d);
+    });
+    (boxes || []).forEach((b) => {
+      if (b.n == null && b.kind !== "no") return;
+      const n = el("span", b.kind === "no" ? "n no" : "n", b.kind === "no" ? "✕" : esc(b.n));
+      n.style.cssText = "left:max(0px,calc(" + b.x + "% - 27px));top:max(0px,calc(" + b.y + "% - 27px))";
+      s.appendChild(n);
     });
     if (opts.ring) s.classList.add("shotring");
     return s;
