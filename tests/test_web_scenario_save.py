@@ -251,3 +251,62 @@ def test_a_clone_carries_the_tabs_unsaved_edit_and_forgets_it(host: Any) -> None
     ]
     assert hit[_value_column("RQ_RUN_RATE")].astype(float).round(6).tolist() == [0.77]
     assert scenario_edits.EDITS.held(user="", tab=TAB) == []
+
+
+def test_both_screens_changing_one_table_is_refused_with_the_way_out(host: Any) -> None:
+    """가상 제품 등록(생산 계획 — 제품 행이 있는 표마다 행을 더함)과 기준 정보 편집이 같은 표를
+    고치면 어느 쪽도 조용히 버리지 않고 저장하지 않는다 — 글은 실제 나갈 길(「변경을 버리고
+    불러오기」)을 말하고, 편집본은 그대로 남는다."""
+    from capa_simulation.api import plan_workspace, scenario_save
+
+    revision = _revision(host)
+    tab = "overlaptab"
+    status, body = _call(host, "POST", "/plan/workspaces", {"source": f"revision:{revision}"}, tab)
+    base = f"/plan/workspaces/{body['data']['ws']}"
+    status, body = _call(host, "GET", f"{base}/virtual-product", None, tab)
+    option = body["data"]["options"][0]
+    status, body = _call(
+        host,
+        "POST",
+        f"{base}/virtual-product",
+        {
+            "source_product": option["product"],
+            "source_stack": option["stack"],
+            "product": "DEMO_VP_OVERLAP",
+            "stack": option["stack"],
+            "expected_epoch": 0,
+        },
+        tab,
+    )
+    assert status == 200 and "refusal" not in body["data"], body
+    plan = plan_workspace.BOOK.slot_item("", tab)
+    assert plan is not None
+    from capa_simulation.api import reference_data
+
+    shared = sorted(plan.changed_tables() & set(reference_data.rules()))
+    assert shared, "가상 제품이 기준 정보 편집 표에도 행을 더한다"
+    source = f"revision:{revision}"
+    status, body = _call(
+        host, "POST", "/reference-data/grids", {"table": shared[0], "source": source}, tab
+    )
+    state = body["data"]
+    _call(
+        host,
+        "POST",
+        f"/grid-drafts/{state['draft_id']}/ops",
+        {"mount": "m1", "known_rev": state["rev"], "ops": [_op(state, 1, 0, 0, 0.5)]},
+        tab,
+    )
+    status, body = _call(host, "GET", f"/grid-drafts/{state['draft_id']}", None, tab)
+    rev = body["data"]["rev"] if status == 200 else state["rev"] + 1
+    status, body = _call(
+        host, "POST", f"/reference-data/grids/{state['draft_id']}/apply", {"expected_rev": rev}, tab
+    )
+    assert status == 200 and body["data"]["applied_now"] is True, body
+    status, body = _call(
+        host, "POST", "/scenario-edits/revision", {"source": source, "name": "겹침"}, tab
+    )
+    refusal = body["data"]["refusal"]
+    assert refusal["code"] == "both_changed", body
+    assert shared[0] in refusal["text"] and "변경을 버리고 불러오기" in refusal["text"]
+    assert scenario_save.reference_edit(plan) is not None and plan.dirty
