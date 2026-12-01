@@ -397,3 +397,36 @@ def test_a_stale_draft_save_is_refused_after_someone_elses_save(master_app: Any)
     # 다시 열면 새 저장본에서 다시 세우고 버린 고침 수를 알린다.
     again = _master_open(master_app)
     assert again["notice"] and "1칸" in again["notice"]
+
+
+def test_the_master_grid_and_loader_match_what_the_screen_gives_its_grid(
+    master_app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """같은 DB · 같은 날 — 지금 화면이 표 부품(`equipment_master_grid._GRID`)에 넘기는 칸 정의 ·
+    칸 묶음 · 잠금 · 불러오기 재료와 새 서버 편집본 응답이 같다(줄은 둘 다 아직 비었다)."""
+    from streamlit.testing.v1 import AppTest
+    from test_equipment_pages import PROJECT_ROOT, _page_script
+
+    from capa_simulation.components import equipment_master_grid
+
+    calls: list[dict[str, Any]] = []
+    original = equipment_master_grid._GRID
+
+    def record(*args: Any, **kwargs: Any) -> Any:
+        calls.append({"key": kwargs.get("key"), "data": kwargs.get("data")})
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(equipment_master_grid, "_GRID", record)
+    page = PROJECT_ROOT / "app_pages" / "available_equipment_status.py"
+    app = AppTest.from_string(
+        _page_script(page, settings.EQUIPMENT_DUCKDB_PATH), default_timeout=120
+    ).run()
+    assert not app.exception, [item.message for item in app.exception]
+    screen = {call["key"]: call["data"] for call in calls}
+    table, loader = screen["equipment_grid_table"], screen["equipment_grid_loader"]
+    opened = _master_open(master_app)
+    for name in ("columns", "colSets", "lockSets", "lockReasons", "scenario", "newRowsLocked"):
+        assert opened["grid"][name] == table[name], name
+    assert opened["grid"]["rows"] == table["rows"] == []
+    for name in ("names", "ids", "processes", "conditions", "total", "limit", "newRowsLocked"):
+        assert opened["loader"][name] == loader[name], name
