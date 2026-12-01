@@ -1,6 +1,6 @@
 {
   "page": "Capa LOB Summary",
-  "version": "lob@2026-11-08",
+  "version": "lob@2026-12-01",
   "viewport": {"width": 1440, "height": 900, "scale": 2},
   "mask": ["named:SIDEBAR_FOOTER"],
   "params": {
@@ -9,8 +9,8 @@
     "edit_delta": {"type": "int", "default": 2, "about": "그 칸에 더할 대수"},
     "revision_name": {"type": "text", "default": "12월 Pre B/D 가용 +2", "about": "저장 팝업 「새 리비전명」에 적을 글"},
     "revision_memo": {"type": "text", "default": "반입 일정 앞당김 반영", "about": "저장 팝업 「변경 메모」에 적을 글"},
-    "official_scenario": {"type": "text", "default": "26년 10월 정기 Capa 검토", "about": "시나리오 관리 목록에서 줄을 눌러 열 시나리오 이름(보통 활성 시나리오)"},
-    "official_name": {"type": "text", "default": "10월 공식안(12월 가용 반영)", "about": "공식 지정 폼 「공식버전명」에 적을 글(미리 채운 값을 지우고 쓴다)"},
+    "official_scenario": {"type": "text", "default": "26년 11월 정기 Capa 검토", "about": "시나리오 관리 목록에서 줄을 눌러 열 시나리오 이름(보통 활성 시나리오)"},
+    "official_name": {"type": "text", "default": "11월 공식안(12월 가용 반영)", "about": "공식 지정 폼 「공식버전명」에 적을 글(미리 채운 값을 지우고 쓴다)"},
     "official_memo": {"type": "text", "default": "12월 Pre B/D 가용 +2 반영", "about": "공식 지정 폼 「공식 지정 메모」에 적을 글"},
     "compare_scenario": {
       "type": "text",
@@ -280,13 +280,13 @@
         {"op": "nav", "text": "시나리오 관리"},
         {"op": "tab", "text": "Capa 시나리오", "scope": "main"},
         {"op": "click", "target": "button:목록 관리"},
-        {"op": "list_open", "row": {"param": "official_scenario", "default": "26년 10월 정기 Capa 검토"}},
+        {"op": "list_open", "row": {"param": "official_scenario", "default": "26년 11월 정기 Capa 검토"}},
         {"op": "click", "target": "button:공식으로 지정…"},
         {"op": "click", "target": "named:WIDGET(가상 제품이 포함된 것을 확인했습니다)", "optional": true},
         {
           "op": "fill",
           "label": "공식버전명",
-          "value": {"param": "official_name", "default": "10월 공식안(12월 가용 반영)"},
+          "value": {"param": "official_name", "default": "11월 공식안(12월 가용 반영)"},
           "clear": true
         },
         {"op": "fill", "label": "공식 지정 메모", "value": {"param": "official_memo", "default": "12월 Pre B/D 가용 +2 반영"}},
@@ -326,7 +326,7 @@
       "from": "15_scenmgmt_list",
       "writes": "none",
       "ops": [
-        {"op": "list_open", "row": {"param": "official_scenario", "default": "26년 10월 정기 Capa 검토"}},
+        {"op": "list_open", "row": {"param": "official_scenario", "default": "26년 11월 정기 Capa 검토"}},
         {"op": "scroll", "target": "button:공식으로 지정…", "block": "center"}
       ],
       "targets": {
@@ -349,7 +349,7 @@
         {
           "op": "fill",
           "label": "공식버전명",
-          "value": {"param": "official_name", "default": "10월 공식안(12월 가용 반영)"},
+          "value": {"param": "official_name", "default": "11월 공식안(12월 가용 반영)"},
           "clear": true
         },
         {"op": "fill", "label": "공식 지정 메모", "value": {"param": "official_memo", "default": "12월 Pre B/D 가용 +2 반영"}},
