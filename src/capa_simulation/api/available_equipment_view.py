@@ -694,7 +694,14 @@ def weekly_figure(trend: pd.DataFrame, mode: str) -> dict[str, Any]:
             barmode="stack",
             height=WEEKLY_HEIGHT_PX,
             margin={"l": 8, "r": 8, "t": 36, "b": 8},
-            legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "x": 0, "title": None},
+            legend={
+                "orientation": "h",
+                "yanchor": "bottom",
+                "y": 1.02,
+                "x": 0,
+                "title": None,
+                "traceorder": "normal",
+            },
             xaxis={"type": "category", "title": None, "tickangle": 0},
             yaxis={"title": {"text": "설비 (대)"}},
         )
@@ -964,6 +971,7 @@ def _open_manual_draft(query: Mapping[str, str]) -> dict[str, Any]:
     from capa_simulation.persistence.equipment_cache import load_manual_downtime
     from capa_simulation.services import edit_grid as eg
     from capa_simulation.services.manual_downtime import period_months
+    from capa_simulation.services.month_columns import month_label
 
     opened = open_view(query)
     profile = load_manual_downtime(opened.equipment_db)
@@ -1019,6 +1027,7 @@ def _open_manual_draft(query: Mapping[str, str]) -> dict[str, Any]:
     payload["version"] = profile.version
     payload["processes"] = list(processes)
     payload["shell"]["keyCols"] = [{"name": "공정", "width": 180}]
+    payload["shell"]["valueLabels"] = [month_label(month) for month in months]
     payload["shell"]["texts"] = {
         **payload["shell"]["texts"],
         "changesLabel": "저장 전 변경",

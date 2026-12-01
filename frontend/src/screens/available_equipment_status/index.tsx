@@ -1,0 +1,111 @@
+// 가용설비 현황 — 지금 app_pages/available_equipment_status.py 의 바깥 탭 셋(설비 마스터 · Summary · Preference)과 Summary 안쪽 탭
+// 둘(Main · Static 대비 일정). 사이드바에는 「가용설비 설정」 상자(Cut-off 팝업)와 Summary 를 볼 때 「설비 조회 조건」 카드를 꽂는다.
+// 그리는 값은 모두 서버 덩이(세 탭 한 번에 — /views/available-equipment)이고, 고른 탭 · 조건은 화면 값 칸이라 탭을 다녀와도
+// 남는다. 한 번 연 탭은 숨겨도 살려 둔다(<Activity hidden> — 편집 표 · 그림 상태가 남음). 상태 알림은 지금 화면처럼 그 탭이 낸
+// 차례를 껍데기 알림창 · Alarm 에 넘긴다. 저장 안 한 편집이 있는 탭은 이름 옆에 점.
+import { Activity, useCallback, useEffect, useMemo, useState } from 'react'
+import { ApiError } from '../../api/client.ts'
+import type { Source } from '../../api/queries.ts'
+import type { AlertNote } from '../../api/types.ts'
+import { useDocumentTheme } from '../../charts/theme.ts'
+import { alertsStore } from '../../state/alerts.ts'
+import { useApp } from '../../state/app.ts'
+import { useScreenValue } from '../../state/screenValues.ts'
+import { block, SCREEN, useEquipmentView, type CutoffPayload, type ExploreQuery } from './api.ts'
+import { ScreenTabs, SettingsBox } from './controls.tsx'
+import { CutoffDialog } from './CutoffDialog.tsx'
+import { Master } from './Master.tsx'
+import { Preference } from './Preference.tsx'
+import { SummaryConditions, SummaryMain } from './Summary.tsx'
+import { SUMMARY_TABS, TABS, TEXT, TITLE, type SummaryTabId, type TabId } from './text.ts'
+import './equipment.css'
+
+const EMPTY_EXPLORE: ExploreQuery = { start: null, end: null, processes: [], filters: {} }
+const ALERT_BLOCK: Record<TabId, string> = {
+  master: `${SCREEN}/alerts`,
+  summary: `${SCREEN}@Summary/alerts`,
+  preference: `${SCREEN}@Preference/alerts`,
+}
+
+export default function AvailableEquipmentStatus() {
+  const revision = useApp((state) => state.revision)
+  const period = useApp((state) => state.period)
+  const resolved = useApp((state) => state.resolved)
+  const theme = useDocumentTheme()
+  const source: Source = useMemo(() => ({ revision, period }), [revision, period])
+  const [tab, setTabValue] = useScreenValue<TabId>(SCREEN, 'tab', 'master')
+  const [summaryTab, setSummaryTab] = useScreenValue<SummaryTabId>(SCREEN, 'summaryTab', 'main')
+  const [explore, setExplore] = useScreenValue<ExploreQuery>(SCREEN, 'explore', EMPTY_EXPLORE)
+  const [seen, setSeen] = useState<ReadonlySet<TabId>>(() => new Set([tab]))
+  const [dialog, setDialog] = useState(false)
+  const [dirty, setDirty] = useState<Record<TabId, boolean>>({ master: false, summary: false, preference: false })
+  const view = useEquipmentView(source, explore, theme, resolved)
+  const data = view.data
+
+  // 한 번 연 탭은 살려 둔다 — 고를 때 「본 탭」 에 더한다.
+  const setTab = useCallback(
+    (next: TabId) => {
+      setTabValue(next)
+      setSeen((current) => (current.has(next) ? current : new Set([...current, next])))
+    },
+    [setTabValue],
+  )
+
+  // 그 탭이 그린 회차의 상태 알림(지금 화면 차례) — 같은 지문은 껍데기가 걸러 알림창이 다시 뜨지 않는다.
+  useEffect(() => {
+    const notes = block<{ items: AlertNote[] }>(data, ALERT_BLOCK[tab])?.items ?? []
+    alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
+  }, [data, tab])
+
+  const markDirty = useCallback(
+    (which: TabId) => (value: boolean) => setDirty((current) => (current[which] === value ? current : { ...current, [which]: value })),
+    [],
+  )
+  const onMasterDirty = useMemo(() => markDirty('master'), [markDirty])
+  const onPreferenceDirty = useMemo(() => markDirty('preference'), [markDirty])
+  const dots = useMemo(() => new Set(TABS.map((item) => item.id).filter((id) => dirty[id])), [dirty])
+  const cutoff = block<CutoffPayload>(data, `${SCREEN}/cutoff`)
+
+  return (
+    <div className="eq-screen" data-testid="available-equipment-status">
+      <h1 className="capa-sr-only">{block<{ items: string[] }>(data, `${SCREEN}/title`)?.items[0] ?? TITLE}</h1>
+      <SettingsBox label={cutoff?.title ?? TEXT.settings} help={cutoff?.help ?? ''} onOpen={() => setDialog(true)} disabled={!cutoff} />
+      {tab === 'summary' && summaryTab === 'main' ? <SummaryConditions data={data} explore={explore} setExplore={setExplore} /> : null}
+      <CutoffDialog open={dialog} onClose={() => setDialog(false)} />
+      {view.isError ? (
+        <div className="capa-data-error" role="alert">
+          {(view.error instanceof ApiError ? view.error.detail : null) ?? TEXT.failed}
+        </div>
+      ) : null}
+      <ScreenTabs items={TABS} value={tab} onChange={setTab} label={TITLE} dots={dots} testId="equipment_active_tab" />
+      <div className="eq-tab-body">
+        {seen.has('master') ? (
+          <Activity mode={tab === 'master' ? 'visible' : 'hidden'}>
+            <Master data={data} onDirty={onMasterDirty} />
+          </Activity>
+        ) : null}
+        {seen.has('summary') ? (
+          <Activity mode={tab === 'summary' ? 'visible' : 'hidden'}>
+            <ScreenTabs
+              items={SUMMARY_TABS}
+              value={summaryTab}
+              onChange={setSummaryTab}
+              label="Summary"
+              testId="equipment_summary_tab"
+            />
+            {summaryTab === 'main' ? (
+              <SummaryMain data={data} loading={view.isFetching} theme={theme} />
+            ) : (
+              <div className="eq-wait">{TEXT.gapNotYet}</div>
+            )}
+          </Activity>
+        ) : null}
+        {seen.has('preference') ? (
+          <Activity mode={tab === 'preference' ? 'visible' : 'hidden'}>
+            <Preference data={data} source={source} onDirty={onPreferenceDirty} />
+          </Activity>
+        ) : null}
+      </div>
+    </div>
+  )
+}

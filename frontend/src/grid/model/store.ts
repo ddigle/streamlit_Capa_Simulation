@@ -14,6 +14,8 @@ export interface GridShell {
   /** label 은 머리 글(없으면 name — 지금 그리드 eg_core egHead 와 같다). */
   keyCols: { name: string; label?: string; width?: number }[]
   valueCols: string[]
+  /** 값 칸 머리에 보일 이름(없으면 칸 이름 — 예 입력 비가동 「26.01」). */
+  valueLabels?: string[]
   fmt: Fmt
   rows: number
   keys: string[]

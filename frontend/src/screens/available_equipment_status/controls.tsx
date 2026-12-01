@@ -1,0 +1,212 @@
+// 가용설비 현황 조작 부품 — 지금 Streamlit 위젯 꼴을 입힌 탭(stateful_tabs) · 고르기 줄(segmented_control) · 고르기(selectbox) ·
+// 여럿 고르기(multiselect) · 사이드바 설정 상자(settings_box). 화면 글은 부르는 쪽이 준다.
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { PageBoxSlotContext } from '../../shell/slots.tsx'
+import { Icon } from '../../ui/Icon.tsx'
+
+export type TabItem<T extends string> = { id: T; label: string; icon: string }
+
+/** 화면 안 탭 줄(st.tabs 꼴 — 아이콘 + 이름, 고른 탭 밑줄). 저장 안 한 편집이 있으면 이름 옆 점. */
+export function ScreenTabs<T extends string>(props: {
+  items: readonly TabItem<T>[]
+  value: T
+  onChange: (value: T) => void
+  label: string
+  dots?: ReadonlySet<T>
+  testId: string
+}) {
+  return (
+    <div className="eq-tabs" role="tablist" aria-label={props.label} data-testid={props.testId}>
+      {props.items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          role="tab"
+          aria-selected={props.value === item.id}
+          className="eq-tab"
+          data-tab={item.id}
+          onClick={() => props.onChange(item.id)}
+        >
+          <Icon name={item.icon} />
+          <span>{item.label}</span>
+          {props.dots?.has(item.id) ? <span className="eq-tab-dot" aria-label="저장하지 않은 편집" /> : null}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** 고르기 줄(st.segmented_control — 반드시 하나). */
+export function Segmented(props: {
+  options: readonly string[]
+  value: string
+  onChange: (value: string) => void
+  label: string
+  disabled?: ReadonlySet<string>
+  testId: string
+}) {
+  return (
+    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 단추 묶음(st.segmented_control)의 접근성 이름
+    <div className="eq-segmented" role="group" aria-label={props.label} data-testid={props.testId}>
+      {props.options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={props.value === option}
+          className="eq-segment"
+          onClick={() => props.onChange(option)}
+          data-pending={props.disabled?.has(option) || undefined}
+        >
+          {option}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** 고르기(st.selectbox — 라벨 줄 없이 접근성 이름만). */
+export function Select(props: {
+  options: readonly string[]
+  value: string
+  onChange: (value: string) => void
+  label: string
+  testId: string
+}) {
+  return (
+    <select
+      className="eq-select"
+      aria-label={props.label}
+      value={props.value}
+      data-testid={props.testId}
+      onChange={(event) => props.onChange(event.currentTarget.value)}
+    >
+      {props.options.map((option) => (
+        <option key={option} value={option}>
+          {option}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+export type Choice = { value: string; label: string }
+
+/** 여럿 고르기(st.multiselect — 고른 값은 알약, 펼치면 찾기 + 체크 목록). 비면 placeholder. */
+export function MultiSelect(props: {
+  label: string
+  options: readonly Choice[]
+  value: readonly string[]
+  onChange: (value: string[]) => void
+  placeholder: string
+  testId: string
+}) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const box = useRef<HTMLDivElement>(null)
+  const listId = useId()
+  useEffect(() => {
+    if (!open) return
+    const close = (event: MouseEvent) => {
+      if (box.current && !box.current.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+  const labelOf = new Map(props.options.map((option) => [option.value, option.label]))
+  const wanted = query.trim().toLocaleLowerCase('ko')
+  const shown = props.options.filter((option) => !wanted || option.label.toLocaleLowerCase('ko').includes(wanted))
+  const toggle = (value: string) => {
+    props.onChange(props.value.includes(value) ? props.value.filter((item) => item !== value) : [...props.value, value])
+  }
+  return (
+    <div className="eq-multi" ref={box} data-testid={props.testId}>
+      <span className="eq-field-label">{props.label}</span>
+      <button
+        type="button"
+        className="eq-multi-field"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpen(!open)}
+      >
+        {props.value.length ? (
+          props.value.map((value) => (
+            <span key={value} className="eq-chip">
+              {labelOf.get(value) ?? value}
+            </span>
+          ))
+        ) : (
+          <span className="eq-placeholder">{props.placeholder}</span>
+        )}
+        <Icon name="expand_more" className="eq-multi-chevron" />
+      </button>
+      {open ? (
+        <div className="eq-multi-pop" id={listId} aria-label={props.label}>
+          <input
+            className="eq-multi-search"
+            value={query}
+            placeholder={props.placeholder}
+            aria-label={props.label}
+            onChange={(event) => setQuery(event.currentTarget.value)}
+          />
+          {props.value.length ? (
+            <button type="button" className="eq-multi-clear" onClick={() => props.onChange([])}>
+              ×
+            </button>
+          ) : null}
+          <div className="eq-multi-list">
+            {shown.map((option) => (
+              <label key={option.value} className="eq-multi-option">
+                <input type="checkbox" checked={props.value.includes(option.value)} onChange={() => toggle(option.value)} />
+                <span>{option.label}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/** 사이드바 「… 설정」 상자 — 상자 자체가 전폭 단추라 누르면 팝업(지금 settings_box). 조회 조건 패널 밑 · 카드 위. */
+export function SettingsBox(props: { label: string; help: string; onOpen: () => void; disabled?: boolean; children?: ReactNode }) {
+  const slot = useContext(PageBoxSlotContext)
+  if (!slot) return null
+  return createPortal(
+    <button
+      type="button"
+      className="eq-settings-box"
+      data-key="equipment_settings_open_v1"
+      title={props.help}
+      disabled={props.disabled}
+      onClick={props.onOpen}
+    >
+      <Icon name="settings" />
+      <span className="eq-settings-label">{props.label}</span>
+      <span className="eq-settings-mark" aria-hidden="true">
+        ⇕
+      </span>
+    </button>,
+    slot,
+  )
+}
+
+/** 결과 제목 줄 — 제목(h4)과 오른쪽 끝 작은 값 글(render_heading_value). 자리가 모자라면 값 글이 다음 줄 오른쪽으로 내려간다. */
+export function HeadingValue(props: { title: string; value?: string | null; icon?: string | null; help?: string | null }) {
+  return (
+    <div className="eq-heading-row">
+      <h4 className="eq-heading" title={props.help ?? undefined}>
+        {props.icon ? <Icon name={props.icon} /> : null}
+        <span>{props.title}</span>
+      </h4>
+      {props.value ? <span className="eq-heading-value">{props.value}</span> : null}
+    </div>
+  )
+}
+
+/** 마크다운 제목 글(「#### :material/x: 이름」)을 아이콘 · 글로 가른다. */
+export function headingParts(markdown: string): { icon: string | null; text: string } {
+  const body = markdown.replace(/^#+\s*/, '')
+  const match = /^:material\/([a-z_]+):\s*(.*)$/.exec(body)
+  return match ? { icon: match[1] ?? null, text: match[2] ?? '' } : { icon: null, text: body }
+}
