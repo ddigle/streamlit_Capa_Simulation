@@ -5791,10 +5791,12 @@ export default function (component) {
     return { ids: keep ? [keep, ...rest.filter((one) => one !== keep)] : rest, primary: keep }
   }
 
-  // Shift/Ctrl+클릭·Ctrl+Enter 는 고른 것에 더하거나 뺀다(`toggledPick`). 모듈 묶음은 묶음째 — 그 묶음이 골라져 있으면 뺀다.
+  // Shift/Ctrl+클릭·Ctrl+Enter 는 고른 것에 더하거나 뺀다(`toggledPick`). 모듈 묶음은 묶음째 — 그 묶음이 골라져 있으면 뺀다. 층
+  // 보기는 호기끼리만 여럿 고른다 — 그냥 눌러 고른 도면 요소(기둥 · 영역 테 …)는 고른 것에서 먼저 걷는다.
   function toggleSelected(item) {
     const bundle = (moduleMembers(item) || [item]).map((m) => m.id)
-    const next = toggledPick([...S.selection], S.selected, bundle, item.id)
+    const from = [...S.selection].filter((id) => !VIEW || isUnit(S.items.get(id) || {}))
+    const next = toggledPick(from, S.selected, bundle, item.id)
     setSelection(next.ids, next.primary)
   }
 
@@ -7408,11 +7410,12 @@ export default function (component) {
       }
       // 문턱을 넘은 끌기는 누르기가 아니다(전체 보기에서 화면이 움직이지 않아도) — 고르지도 알리지도 않는다.
       if (drag.travelled) return
-      // Ctrl · Shift+누르기는 고른 것에 더하거나 뺀다(모듈 묶음은 묶음째 — `toggleSelected`). 빈 곳은 고른 것을 그대로 둔다.
+      // Ctrl · Shift+누르기는 고른 호기에 더하거나 뺀다(모듈 묶음은 묶음째 — `toggleSelected`). 빈 곳 · 도면 요소(기둥 · 영역 테
+      // …)는 고른 것을 그대로 둔다 — 층 바닥은 대개 영역 안이라 호기를 살짝 빗겨 눌러도 요소가 끼어 고른 곳이 커지지 않게.
       // 필요 단축 칸에는 늘 기준 하나를 알린다(`notePick` — 마지막에 누른 것. 그것을 뺐으면 남은 것 가운데 가장 최근에 누른 것,
       // 다른 것을 뺐으면 기준 그대로 — `toggledPick`).
       if (drag.additive && !FAB) {
-        if (item) { toggleSelected(item); notePick() }
+        if (item && isUnit(item)) { toggleSelected(item); notePick() }
         return
       }
       select(drag.id)
@@ -7554,12 +7557,12 @@ export default function (component) {
     if (event.key === 'Escape' && S.tipFor && !tipBox.hidden) { event.preventDefault(); hideTip(); return }
     if (VIEW) {
       // 보기 전용 단축키: 확대·축소·전체 보기, 방향키 화면 이동, Esc 선택 풀기. 고치는 키는 없다. 층 보기의 호기에 초점이 있으면
-      // Ctrl(⌘)·Shift+Enter·Space 가 Ctrl · Shift+누르기와 같다 — 고른 것에 더하거나 뺀다.
+      // Ctrl(⌘)·Shift+Enter·Space 가 Ctrl · Shift+누르기와 같다 — 고른 것에 더하거나 뺀다(도면 요소에서는 고른 것을 그대로 둔다).
       const addNode = FAB || event.altKey ? null : canvasItemOf(event.target)
       if (addNode && (event.key === 'Enter' || event.key === ' ') && (event.ctrlKey || event.metaKey || event.shiftKey)) {
         event.preventDefault()
         const item = S.items.get(addNode.dataset.id)
-        if (item) { toggleSelected(item); notePick() }
+        if (item && isUnit(item)) { toggleSelected(item); notePick() }
         return
       }
       if (event.ctrlKey || event.metaKey || event.altKey) return
