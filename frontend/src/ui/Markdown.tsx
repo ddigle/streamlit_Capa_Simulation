@@ -41,7 +41,8 @@ export function Markdown(props: { text: string }) {
         }
         if (block.kind === 'table') {
           return (
-            <table key={index}>
+            <div key={index} className="capa-markdown-table">
+            <table>
               <thead>
                 <tr>
                   {block.head.map((cell, cellIndex) => (
@@ -63,6 +64,7 @@ export function Markdown(props: { text: string }) {
                 ))}
               </tbody>
             </table>
+            </div>
           )
         }
         return (

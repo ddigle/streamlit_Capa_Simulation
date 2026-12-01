@@ -632,6 +632,12 @@
    "check": "확인 필요",
    "action": "조치 필요",
    "error": "오류"
+  },
+  "missing": {
+   "code": "FL-02",
+   "level": "info",
+   "short": "없는 화면 주소 — HOME 을 열었습니다",
+   "full": "없는 화면 주소(/{path})로 들어와 HOME 을 열었습니다."
   }
  }
 }

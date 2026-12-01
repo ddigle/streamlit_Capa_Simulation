@@ -33,6 +33,8 @@ export type AlertTable = {
 }
 
 export type AlertNote = {
+  /** 사건 알림 id — 같은 id 는 이 탭에서 한 번만 띄운다(화면 오류 page-… 등). */
+  id?: string
   code: string
   kind: 'event' | 'state'
   level: 'info' | 'check' | 'action' | 'error'
@@ -94,6 +96,7 @@ export type Manifest = {
     tabs: Record<'nav' | 'close' | 'pin' | 'limit' | 'moved' | 'wip', string>
     alarm: Record<string, string>
     levels: Record<string, string>
+    missing: { code: string; level: AlertNote['level']; short: string; full: string }
   }
   hide_unfinished: boolean
   admin_locked: boolean

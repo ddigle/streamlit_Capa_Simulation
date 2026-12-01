@@ -96,6 +96,23 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   useEffect(() => {
     const { pathname, search, hash } = window.location
     const route = parseLocation(pathname, search)
+    if (route.kind === 'unknown') {
+      // 없는 화면 주소 — HOME 을 열고 사건 알림 한 번(지금 앱 missing_page — 같은 주소는 이 탭에서 한 번).
+      const missing = manifest.texts.missing
+      alertsStore.getState().ingest(
+        [
+          {
+            code: missing.code,
+            kind: 'event',
+            level: missing.level,
+            short: missing.short.replace('{path}', route.address),
+            full: missing.full.replace('{path}', route.address),
+            scope: `missing:${route.address}`,
+          },
+        ],
+        { title: '', href: '' },
+      )
+    }
     const cleaned = route.kind === 'unknown' ? '/' : `${pathname}${cleanSearch(search)}${hash}`
     if (cleaned !== `${pathname}${search}${hash}`) window.history.replaceState(null, '', cleaned)
     const onPop = () => {
@@ -104,7 +121,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
-  }, [store])
+  }, [store, manifest])
 
   const go = useCallback(
     (key: TabKey) => {

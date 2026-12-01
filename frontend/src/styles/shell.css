@@ -794,9 +794,13 @@ a {
 .capa-markdown {
   line-height: 1.65;
 }
+.capa-markdown-table {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 8px 0;
+}
 .capa-markdown table {
   border-collapse: collapse;
-  margin: 8px 0;
 }
 .capa-markdown th,
 .capa-markdown td {

@@ -29,7 +29,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from capa_simulation import alerts, navigation  # noqa: E402
-from capa_simulation.components import alert_center, page_tabs  # noqa: E402
+from capa_simulation.components import alert_center, missing_page, page_tabs  # noqa: E402
 from capa_simulation.page_tabs_state import MAX_TABS  # noqa: E402
 
 OUT_FILE = PROJECT_ROOT / "src" / "capa_simulation" / "api" / "gen" / "shell_manifest.json"
@@ -175,6 +175,13 @@ def build() -> dict[str, Any]:
             "tabs": {key: page_tabs.TEXT[key] for key in TAB_TEXT_KEYS},
             "alarm": {key: alert_center.TEXT[key] for key in ALARM_TEXT_KEYS},
             "levels": dict(alerts.LEVEL_LABELS),
+            # 없는 화면 주소로 들어와 HOME 을 연 때의 사건 알림(`missing_page` — `{path}` 는 화면이 채움).
+            "missing": {
+                "code": missing_page.MISSING_CODE,
+                "level": alerts.spec(missing_page.MISSING_CODE).level,
+                "short": missing_page.missing_text("{path}")[0],
+                "full": missing_page.missing_text("{path}")[1],
+            },
         },
     }
 

@@ -109,6 +109,12 @@ export function createAlertsStore(storage = true) {
           }
           continue
         }
+        // 같은 사건 표지(scope)는 이 탭에서 한 번만(없는 주소 알림 — 지금 앱 TOLD 칸과 같은 뜻).
+        const told = note.id ? `id:${note.id}` : note.scope ? key : null
+        if (told) {
+          if (seen[told]) continue
+          seen[told] = 'told'
+        }
         const id = newId(now)
         rows.push({
           id,

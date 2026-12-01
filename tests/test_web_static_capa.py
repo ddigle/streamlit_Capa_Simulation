@@ -348,3 +348,73 @@ def test_shell_status_draws_the_header_and_neutral_conditions(host: Any) -> None
     notes = data["blocks"]["shell/alerts"]["items"]
     assert [note["code"] for note in notes] == ["GL-02"]
     assert notes[0]["active"] is False
+
+
+def test_empty_result_boxes_say_so_in_one_plain_line(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """두 결과 상자가 비면 표 덩이 대신 「…이 없습니다」 평문 한 줄 덩이가 선다(AMB-02 (가))."""
+    from capa_simulation.services import securement_rate
+
+    def emptied(rate: pd.DataFrame, **kwargs: Any) -> tuple[pd.DataFrame, pd.DataFrame]:
+        warning, secure = original(rate, **kwargs)
+        return warning.iloc[0:0], secure.iloc[0:0]
+
+    original = securement_rate.build_securement_shortfall_tables
+    monkeypatch.setattr(securement_rate, "build_securement_shortfall_tables", emptied)
+    status, body = _json(host, "/api/v1/views/static-capa")
+    blocks = body["data"]["blocks"]
+    assert status == 200
+    assert blocks["static_capa/warning.empty"] == {"items": [static_capa_view.WARNING_EMPTY_TEXT]}
+    assert blocks["static_capa/secure.empty"] == {"items": [static_capa_view.SECURE_EMPTY_TEXT]}
+    assert "static_capa/warning.table" not in blocks and "static_capa/secure.table" not in blocks
+    assert blocks["static_capa/warning.metrics"]["items"][0] == {
+        "label": "미달 공정·월",
+        "value": "0건",
+        "tone": "neutral",
+    }
+
+
+@pytest.mark.parametrize(
+    ("capacity_fails", "status_icon", "status_text"),
+    [
+        pytest.param(False, "check_circle", "적용 · ", id="확보율 단계 오류는 적용을 둠"),
+        pytest.param(True, "block", "계산 멈춤", id="계산 자체가 멈추면 계산 멈춤"),
+    ],
+)
+def test_a_stop_follows_the_page_flow_and_sends_st20(
+    host: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    capacity_fails: bool,
+    status_icon: str,
+    status_text: str,
+) -> None:
+    """화면 파일과 같은 멈춤 갈래 — 오류 덩이 · ST-20 사건 알림 · 조회기간 표지."""
+    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.page_bootstrap import bootstrap_error_message
+    from capa_simulation.services import simulation_cache
+
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise ValueError("시험용 확보율 오류")
+
+    def capacity(*_args: Any, **_kwargs: Any) -> bool:
+        if capacity_fails:
+            raise ValueError("시험용 계산 멈춤")
+        return True
+
+    monkeypatch.setattr(simulation_cache, "get_scenario_securement_rate", broken)
+    monkeypatch.setattr(simulation_cache, "check_scenario_capacity", capacity)
+    status, body = _json(host, "/api/v1/views/static-capa")
+    blocks = body["data"]["blocks"]
+    assert status == 200
+    message = bootstrap_error_message(
+        ValueError("시험용 계산 멈춤" if capacity_fails else "시험용 확보율 오류")
+    )
+    assert blocks["static_capa/error"]["message"] == message
+    [note] = blocks["static_capa/alerts"]["items"]
+    expected = data_error_note(message, code="ST-20")
+    for field in ("code", "kind", "level", "short", "full", "id"):
+        assert note.get(field) == expected.get(field), field
+    period = blocks["static_capa/conditions"]["rows"][1]["status"]
+    assert period["icon"] == status_icon and period["text"].startswith(status_text)
+    assert "static_capa/warning.table" not in blocks

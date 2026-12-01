@@ -304,11 +304,23 @@ class Computed:
     labels: Any
     error: str | None = None
     stage: str | None = None
+    alert: dict[str, Any] | None = None
 
 
 def compute(source: CalcSource, selected: tuple[int, int]) -> Computed:
-    """지금 화면과 같은 차례로 계산한다. 멈추면 `error` 에 글(화면은 ST-20 오류 칸으로 그린다)."""
-    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
+    """지금 화면과 같은 차례로 계산한다. 멈추면 `error` 에 글 · `alert` 에 ST-20 사건 알림.
+
+    멈춤 갈래도 화면 파일과 같다 — 조회기간에 소요대수가 없으면 「데이터 없음」, 대당 Capa ·
+    소요대수 계산 자체가 멈추면(`check_scenario_capacity` 의 ValueError) 「계산 멈춤」, 계산은
+    섰는데 확보율 · 요약 단계에서 난 오류면 「✓ 적용」 을 그대로 둔다. 알림 글은 지금 함수
+    (`calculation_stop_notice` · `bootstrap_error_message` · `data_error_note`)가 짓는다.
+    """
+    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.page_bootstrap import (
+        BOOTSTRAP_ERRORS,
+        bootstrap_error_message,
+        calculation_stop_notice,
+    )
     from capa_simulation.persistence.cache import (
         load_global_route_load_exceptions,
         load_global_securement_threshold,
@@ -319,6 +331,7 @@ def compute(source: CalcSource, selected: tuple[int, int]) -> Computed:
     from capa_simulation.services.required_equipment import count_required_exclusions
     from capa_simulation.services.securement_rate import build_securement_shortfall_tables
     from capa_simulation.services.simulation_cache import (
+        check_scenario_capacity,
         get_prepared_display_order,
         get_scenario_result_summary,
         get_scenario_securement_rate,
@@ -330,28 +343,40 @@ def compute(source: CalcSource, selected: tuple[int, int]) -> Computed:
     thresholds = load_global_securement_threshold(database).thresholds
     active = source.active
     tables = active["tables"]
-    source_start, source_end = available_month_range(tables["RQ_REQB"], "RQ_REQB")
-    start, end = max(selected[0], source_start), min(selected[1], source_end)
-    if start > end:
-        message = (
-            f"{EMPTY_DEMAND_MESSAGE} (데이터 범위 {month_label(source_start)}–"
-            f"{month_label(source_end)})"
-        )
-        return Computed(0, 0, thresholds, None, None, None, (), labels, message, "unavailable")
+    references = dict(source.reference_tables)
+    stage = "unavailable"
+    start = end = 0
     try:
+        source_start, source_end = available_month_range(tables["RQ_REQB"], "RQ_REQB")
+        start, end = max(selected[0], source_start), min(selected[1], source_end)
+        if start > end:
+            raise ValueError(
+                f"{EMPTY_DEMAND_MESSAGE} (데이터 범위 {month_label(source_start)}–"
+                f"{month_label(source_end)})"
+            )
+        stage = "applied"
         route = load_global_route_load_exceptions(database)
         key = scenario_cache_key(
             source.reference_version, active, start, end, route_exceptions=route.declaration
         )
-        rate = get_scenario_securement_rate(
-            key,
-            _scenario_tables=tables,
-            _reference_tables=dict(source.reference_tables),
-            _available_equipment=scenario_month_table(active, "RQ_EQP_AVBL", start, end),  # type: ignore[arg-type]
-        )
+        try:
+            rate = get_scenario_securement_rate(
+                key,
+                _scenario_tables=tables,
+                _reference_tables=references,
+                _available_equipment=scenario_month_table(active, "RQ_EQP_AVBL", start, end),  # type: ignore[arg-type]
+            )
+        except BOOTSTRAP_ERRORS:
+            # 계산 자체가 멈춘 것이면 그 오류를 「계산 멈춤」 과 함께, 아니면 이 오류를 그대로.
+            try:
+                check_scenario_capacity(key, _scenario_tables=tables, _reference_tables=references)
+            except ValueError:
+                stage = "stopped"
+                raise
+            raise
         warning, secure = build_securement_shortfall_tables(rate, thresholds=thresholds)
         summary = get_scenario_result_summary(
-            key, _scenario_tables=tables, _reference_tables=dict(source.reference_tables)
+            key, _scenario_tables=tables, _reference_tables=references
         )
         counts = count_required_exclusions(
             summary.load_exclusions, summary.unrouted_loads, summary.required_exclusions
@@ -366,8 +391,19 @@ def compute(source: CalcSource, selected: tuple[int, int]) -> Computed:
             file_suffix=f"{start}_{end}",
         )
     except BOOTSTRAP_ERRORS as exc:
-        message = bootstrap_error_message(exc, labels=labels)
-        return Computed(0, 0, thresholds, None, None, None, (), labels, message, "stopped")
+        stop = calculation_stop_notice(exc, labels=labels)
+        message = bootstrap_error_message(exc, labels=labels) if stop is None else stop.message
+        note = data_error_note(
+            message,
+            code=ERROR_CODE,
+            text=None if stop is None else stop.text,
+            goto=None if stop is None else stop.goto,
+        )
+        if "page" not in note or not note.get("page"):
+            note["page"], note["href"] = TITLE, VIEW
+        return Computed(
+            start, end, thresholds, None, None, None, (), labels, message, stage, dict(note)
+        )
     return Computed(start, end, thresholds, warning, secure, counts, tuple(lists), labels)
 
 
@@ -377,13 +413,15 @@ def blocks(source: CalcSource, done: Computed, selected: tuple[int, int]) -> dic
     from capa_simulation.services.securement_threshold import securement_threshold_caption
 
     out: dict[str, Any] = {f"{VIEW}/title": {"items": [TITLE]}}
-    if done.error is None:
+    if done.error is None or done.stage == "applied":
         period = ("applied", done.start, done.end)
     else:
-        period = ("unavailable" if done.stage == "unavailable" else "stopped", *selected)
+        period = (done.stage or "stopped", *selected)
     out[f"{VIEW}/conditions"] = conditions(source, selected, period=period)  # type: ignore[arg-type]
+    # 멈춘 날의 카드는 지금 화면처럼 기간 없이(0, 0 — 월별 예외를 세지 않음) 기준 값만.
+    caption_start, caption_end = (done.start, done.end) if done.error is None else (0, 0)
     caption = securement_threshold_caption(
-        done.thresholds, start_month=done.start, end_month=done.end, with_warning=True
+        done.thresholds, start_month=caption_start, end_month=caption_end, with_warning=True
     )
     out[f"{VIEW}/card.threshold"] = {
         "items": [THRESHOLD_CARD_LABEL, caption],
@@ -391,7 +429,7 @@ def blocks(source: CalcSource, done: Computed, selected: tuple[int, int]) -> dic
     }
     if done.error is not None:
         out[f"{VIEW}/error"] = {"code": ERROR_CODE, "message": done.error, "stage": done.stage}
-        out[f"{VIEW}/alerts"] = {"items": []}
+        out[f"{VIEW}/alerts"] = {"items": [done.alert] if done.alert else []}
         return out
     assert done.warning is not None and done.secure is not None
     label_of = done.labels.format_func()
