@@ -10,6 +10,10 @@
   서버가 굽는 견본 값을 다시 받아 적게 한다.
 - **창구 끝-끝**은 내장 시드로 첫 공식버전을 세운 빈 저장소에서 부른다(Static Capa 창구 시험과 같은
   길).
+- **지금 화면과 같은 히트맵**(기본 관문): 내장 시드의 확보율 공정 차례를 내림차순으로 바꾼
+  저장소에서 지문 도구(`fp_screens` — AppTest, 따로 한 프로세스)가 뜬 산출 결과 화면 히트맵과 창구
+  응답의 지문을 견준다. 등록표에 히트맵 덩이가 없으면 사본에 더해 쓴다(`HEATMAP_REGISTRY_BLOCK`).
+- **견본 값**은 지금 앱 브라우저에서 받아 적은 고정 사본(`fixtures/web_figures/`)과 견준다.
 - **지금 앱과 같은 그림**(환경 값 `FIGURE_PARITY_SIM_DB` · `FIGURE_PARITY_EQ_DB` 가 있을 때만 — 합성
   DB 원본, 여기서 다시 복사해 쓴다): AppTest 로 지금 앱 산출 결과 확보율 탭을 테마 둘로 그려
   `proto.spec` 과 새 창구 응답을 견준다 — 견본 밖 JSON 이 꾸린 배열을 풀어 통째로 같고, 견본은
@@ -332,6 +336,122 @@ def test_heatmap_route_refuses_with_a_readable_reason(
 
 def figures_path() -> str:
     return f"/api/v1{figures.HEATMAP_PATH}"
+
+
+# --------------------------------------------------- 지금 화면과 같은 히트맵 — 기본 관문(내장 시드)
+# 지문 등록표(`scripts/fp_registry.json`) 산출 결과 화면에 더할 덩이 — 통합 단계가 이 줄 그대로
+# 등록표에 넣는다. 그 전에는 시험이 등록표 사본에 더해 쓴다.
+HEATMAP_REGISTRY_BLOCK: dict[str, Any] = {
+    "id": figures.HEATMAP_BLOCK,
+    "kind": "figure",
+    "tab": "확보율",
+    "apptest": {"source": "figure", "order": 2, "count": 3},
+    "producer": (
+        "services.simulation_cache.get_scenario_securement_rate → securement_rate_to_month_table "
+        "→ 표시순서(산출 결과 · 확보율) → 공용 공정 거름 → "
+        "components.securement_heatmap.build_securement_heatmap"
+    ),
+    "api": {"path": figures_path(), "block": figures.HEATMAP_BLOCK},
+}
+
+
+def _registry_with_heatmap(folder: Path) -> Path:
+    import fp_registry
+
+    data = json.loads(fp_registry.REGISTRY_PATH.read_text(encoding="utf-8"))
+    screen = next(item for item in data["screens"] if item["id"] == "calculation_result")
+    if not any(block["id"] == figures.HEATMAP_BLOCK for block in screen["blocks"]):
+        screen["blocks"].append(HEATMAP_REGISTRY_BLOCK)
+    path = folder / "registry.json"
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+@pytest.fixture(scope="module")
+def reordered_seed(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
+    """내장 시드 + 산출 결과 · 확보율 공정 차례를 내림차순으로 바꾼 저장소(저장소 밖 임시 자리).
+
+    내장 시드의 표시순서는 공정 오름차순이라 받은 차례와 같다 — 그대로 두면 창구가 표시순서를
+    빠뜨려도 행 차례가 같아 아무것도 잡지 못한다.
+    """
+    from capa_simulation.application_bootstrap import ensure_initial_scenario
+    from capa_simulation.audit.recorder import as_system
+    from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
+    from capa_simulation.persistence.repository import DuckDBScenarioRepository
+    from capa_simulation.services.builtin_seed import load_builtin_display_order
+    from capa_simulation.services.display_order_scopes import PAGE_CALCULATION, TAB_SECUREMENT
+
+    folder = tmp_path_factory.mktemp("fig_reordered")
+    sim, eq = folder / "capa_simulation.duckdb", folder / "equipment_availability.duckdb"
+    scenario = DuckDBScenarioRepository(sim)
+    scenario.initialize()
+    ensure_initial_scenario(scenario)
+    DuckDBEquipmentRepository(eq).initialize()
+    with as_system("system:test"):
+        rules = scenario.initialize_global_display_order(load_builtin_display_order).rules.copy()
+    scope = (
+        (rules["페이지 구분"] == PAGE_CALCULATION)
+        & (rules["탭 구분"] == TAB_SECUREMENT)
+        & (rules["분류컬럼"] == "공정")
+    )
+    assert int(scope.sum()) == 1
+    rules.loc[scope, "정렬방식"] = "내림차순"
+    with as_system("system:test"):
+        scenario.replace_global_display_order(rules, source="그림 시험 — 확보율 공정 내림차순")
+    return sim, eq
+
+
+def test_heatmap_route_equals_the_current_screen_on_the_seed(
+    reordered_seed: tuple[Path, Path], tmp_path: Path
+) -> None:
+    """지금 앱 산출 결과 화면(AppTest — 지문 도구 `fp_screens`, 따로 한 프로세스)이 그린 히트맵과 새
+    창구 응답의 지문(값 · 꼴)이 같다. 환경 값 없이 기본 관문에서 돈다 — 표시순서 · 공용 공정 거름 ·
+    빈 글 같은 생산 경로를 화면 쪽 코드와 견준다."""
+    import fp_api
+    import fp_registry
+    import fp_screens
+    import fp_service
+
+    sim, eq = reordered_seed
+    api_dir = tmp_path / "api"
+    api_dir.mkdir()
+    for path in (sim, eq):
+        shutil.copy2(path, api_dir / path.name)
+    registry_path = _registry_with_heatmap(tmp_path)
+    screen_out = tmp_path / "screen.json"
+    argv = ["--sim", str(sim), "--eq", str(eq), "--work", str(tmp_path / "w")]
+    argv += ["--out", str(screen_out), "--pages", "calculation_result", "--tabs"]
+    assert fp_screens.main([*argv, "--registry", str(registry_path)]) == 0
+    screen = fp_core.load_manifest(screen_out.read_text(encoding="utf-8"))
+    assert figures.HEATMAP_BLOCK in screen["blocks"]
+
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    use_data_dir(api_dir)
+    calc_entry.forget_rechecks()
+    try:
+        period = screen["header"]["period"]
+        query = {"today": screen["header"]["today"], "from": str(period[0]), "to": str(period[1])}
+        done = fp_api.capture(
+            fp_registry.load(registry_path), fp_api.asgi_fetcher(_figure_app()), query
+        )
+        _status, body, _raw = _get(
+            _figure_app(), f"{figures_path()}?from={period[0]}&to={period[1]}"
+        )
+    finally:
+        settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+        calc_entry.forget_rechecks()
+    header = {
+        "input": fp_service.input_identity(api_dir / sim.name, api_dir / eq.name),
+        "today": query["today"],
+        "period": period,
+    }
+    found = fp_core.compare(
+        screen, fp_core.manifest(header, done.blocks), only=[figures.HEATMAP_BLOCK]
+    )
+    assert [finding.line() for finding in found if finding.severity == "fail"] == []
+    # 이 견줌이 표시순서를 본다는 근거 — 행이 받은 차례(오름차순)가 아니라 내림차순이다.
+    rows = body["data"]["blocks"][figures.HEATMAP_BLOCK]["data"][0]["y"]
+    assert len(rows) > 1 and rows == sorted(rows, reverse=True)
 
 
 # --------------------------------------------------------------------------- 지금 앱과 같은 그림
