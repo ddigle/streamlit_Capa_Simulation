@@ -51,7 +51,8 @@ export function DataTable(props: {
 
   // 찾은 칸으로 옮긴다 — 표 안 세로 위치만(줄 높이 고정) 맞춰 그 줄이 보이게 한다.
   const go = (step: 1 | -1) => {
-    const next = stepHit(hit, hits.length, step)
+    // 아직 옮기지 않았으면 첫 찾은 칸이 지금 칸이다(밝혀 보인다) — 거기서 한 칸 옮긴다.
+    const next = stepHit(hit < 0 && hits.length ? 0 : hit, hits.length, step)
     setHit(next)
     const target = hits[next]
     const element = scroller.current
