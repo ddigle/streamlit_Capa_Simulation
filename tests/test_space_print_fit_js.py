@@ -1626,3 +1626,126 @@ def test_the_print_document_owns_its_page_size_and_a_zero_page_margin() -> None:
     assert "@page { size: 420mm 297mm; margin: 0; }" in css
     assert "print-color-adjust: exact" in css
     assert "break-after: page" in css
+
+
+# ---------------------------------------------------------------------------- 보드 「안」 임시 칸
+
+_ALT_TABLE = "안: Object.freeze({ P1: false, P2: false, P3: false, P4: false, P5: false })"
+
+
+def _alt_plan(body: dict[str, Any], alt: str | None) -> dict[str, Any]:
+    """보드 「안」 칸 하나를 글로 true 로 바꾼 셈으로 짠다(사본 앱의 보드 그림과 같은 바꾸기)."""
+    js = PRINT_JS
+    if alt:
+        js = PRINT_JS.replace(_ALT_TABLE, _ALT_TABLE.replace(f"{alt}: false", f"{alt}: true"))
+        assert js != PRINT_JS
+    plan: dict[str, Any] = run_js_json(
+        _RUNNER % js, what="레이아웃 인쇄 셈(보드 안)", stdin=json.dumps({"plan": [body]})
+    )["plan"][0]
+    return plan
+
+
+def test_the_board_alternatives_are_off_so_the_print_is_unchanged() -> None:
+    """인쇄 물음 보드(P1 ~ P5)의 「다른 안」 칸은 모두 꺼져 있다 — 지금 동작 그대로이고 위
+    시험이 모두 그 동작을 본다. 보드 그림은 사본 앱에서 칸 하나를 켜 뽑는다(답이 오면 표를
+    걷는다)."""
+    assert _ALT_TABLE in PRINT_JS
+    settings = _run({"settings": [None]})["settings"][0]
+    assert settings["안"] == {"P1": False, "P2": False, "P3": False, "P4": False, "P5": False}
+
+
+def test_board_alternative_p1_keeps_unit_names_where_they_are() -> None:
+    """P1 「다른 안」 — 알약 자리 때문에 설비명을 비키지 않는다(지금은 묶음 곁 설비명을 제
+    상자 안에서 비킨다). 알약은 설비명과 겹치지 않는 더 바깥 빈 곳에 선다."""
+    body = {**_c2_floor(), "settings": {"paper": "A4", "margin": 5}}
+    still = {label["id"]: label["y"] for label in _alt_plan({**body, "groups": []}, None)["units"]}
+    now = _alt_plan(body, None)
+    alt = _alt_plan(body, "P1")
+
+    def moved(plan: dict[str, Any]) -> list[str]:
+        return [u["id"] for u in plan["units"] if abs(u["y"] - still[u["id"]]) > 1e-9]
+
+    assert moved(now) and not moved(alt)
+    names = _name_boxes(alt)
+    for group in alt["groups"]:
+        assert sum(_area(_pill_box(group), box) for box in names) <= 1e-9, group["name"]
+
+
+def test_board_alternative_p2_keeps_the_pill_inside_its_zone() -> None:
+    """P2 「다른 안」 — 알약을 묶음이 든 영역 테 안에 둔다(표지는 피하지 않는다). 지금은
+    「!」 표지를 피하느라 M01 알약이 TC Bonding 테(오른쪽 124.5칸)를 넘는다."""
+    body = {**_c2_floor(), "settings": {"paper": "A4", "margin": 5}}
+    right = 4 + 120.5
+
+    def pill(plan: dict[str, Any]) -> dict[str, float]:
+        return next(_pill_box(g) for g in plan["groups"] if g["key"].endswith("M01"))
+
+    now = pill(_alt_plan(body, None))
+    alt = pill(_alt_plan(body, "P2"))
+    assert now["x"] + now["w"] > right + 1e-6
+    assert 4 - 1e-9 <= alt["x"] and alt["x"] + alt["w"] <= right + 1e-9
+
+
+def test_board_alternative_p3_writes_zone_tags_at_the_table_size() -> None:
+    """P3 「다른 안」 — 영역 이름표를 늘 표의 영역 글자(8pt)로. 지금은 그 판의 가장 작은
+    설비명 pt."""
+    body = {**_c2_floor(), "settings": {"paper": "A4", "margin": 5}}
+    now = _alt_plan(body, None)
+    alt = _alt_plan(body, "P3")
+    smallest = min(label["pt"] for label in now["units"])
+    assert {zone["pt"] for zone in now["zones"]} == {max(smallest, now["minPt"])} != {8}
+    assert {zone["pt"] for zone in alt["zones"]} == {8}
+
+
+def test_board_alternative_p4_lets_an_edge_unit_set_the_page_count() -> None:
+    """P4 「다른 안」 — 층 전체에서 캔버스 끝에 걸친 호기도 그 안 몫으로 쪽 수를 정한다(지금은
+    쪽 수를 늘리지 않고 이름이 안 들면 빠진 설비명으로 알린다). 「고른 곳」 은 그대로 `cut`."""
+    units = _grid_units(8, 6)
+    edge = {**units[0], "id": "edge", "name": "DEMO-LGR-999", "x": 100 - 1.5, "top": 20}
+    body = {
+        "view": {"x": 0, "top": 0, "w": 100, "h": 60},
+        "units": [*units, edge],
+        "groups": [],
+        "columns": [],
+        "zones": [],
+        "settings": {"paper": "A4", "scope": "floor"},
+        "band": [],
+    }
+    now = _alt_plan(body, None)
+    alt = _alt_plan(body, "P4")
+    assert len(now["pages"]) == 1 and now["hidden"] == ["edge"]
+    assert len(alt["pages"]) > 1 and alt["hidden"] == []
+    assert "edge" in [label["id"] for label in alt["units"]]
+    picked = _alt_plan({**body, "settings": {"paper": "A4", "scope": "pick"}}, "P4")
+    assert len(picked["pages"]) == 1 and picked["cut"] == ["edge"]
+
+
+def test_board_alternative_p5_drops_the_badge_strip_from_the_name_room() -> None:
+    """P5 「다른 안」 — 표지 몫을 이름 자리에서 빼지 않는다(표지는 그대로 서고 이름은 상자 가운데).
+    표지 몫 때문에 여러 장이 되던 납작한 상자(지금 동작 — 위 시험)가 한 장이 된다."""
+    unit = {
+        "id": "u1",
+        "name": "LGR-01",
+        "x": 10,
+        "top": 10,
+        "w": 10,
+        "h": 2,
+        "group": None,
+        "flag": True,
+        "offline": False,
+    }
+    body = {
+        "view": {"x": 0, "top": 0, "w": 160, "h": 100},
+        "units": [unit],
+        "groups": [],
+        "columns": [],
+        "zones": [],
+        "settings": {"paper": "A4", "minPt": 7, "margin": 5, "scope": "floor"},
+        "band": [{"text": "C1 2F 레이아웃", "pt": 11, "weight": 700, "row": 0}],
+    }
+    now = _alt_plan(body, None)
+    alt = _alt_plan(body, "P5")
+    assert now["cols"] * now["rows"] > 1
+    assert (alt["cols"], alt["rows"]) == (1, 1)
+    assert alt["badges"]["u1"]["flag"] is not None
+    assert alt["units"][0]["y"] == 10 + 2 / 2

@@ -56,6 +56,14 @@ const PRINT_SETTINGS = Object.freeze({
   badgeMm: 1.1,
   // 「고른 곳」 둘레(칸).
   pickPad: 3,
+  // 인쇄 물음 보드(2026-12-01) 「다른 안」 임시 칸 — 모두 false 가 지금 동작이다. 보드 그림은 사본 앱에서 칸 하나를 true 로 바꿔
+  // 뽑는다. 사용자 답이 오면 고른 쪽만 남기고 이 표를 걷는다.
+  //   P1 Main 설비명 알약 자리에서 설비명을 비키지 않는다 — 묶음 위 · 아래 · 옆, 없으면 더 바깥 빈 곳(없으면 가장 덜 겹치는 곳)
+  //   P2 알약을 묶음이 든 영역 테 안에 둔다 — 「!」 · 운영 비가동 표지를 덮더라도
+  //   P3 영역 이름표 글자를 늘 `zonePt`(설비명 크기를 따르지 않음)
+  //   P4 층 전체에서 캔버스 끝에 걸친 호기도 쪽 수를 정한다(캔버스 안 몫에 이름이 들게)
+  //   P5 「!」 · 운영 비가동 표지 몫을 이름 자리에서 빼지 않는다 — 표지는 그 크기 그대로 이름 위 모서리에 겹칠 수 있다
+  안: Object.freeze({ P1: false, P2: false, P3: false, P4: false, P5: false }),
 })
 
 // 1pt = 25.4 / 72 mm.
@@ -380,45 +388,51 @@ function printGroupSpot(group, pill, gap, labels, fixed, bounds, clear) {
   // 범위 안으로 — 가로는 밀고, 세로는 범위 안 몫으로 좁힌다(위 끝 묶음의 위 갈래는 안쪽 위 띠가 된다).
   const yLo = bounds.top + half.h
   const yHi = bounds.top + bounds.h - half.h
-  const spots = sides.map((side) => ({
+  const toSpot = (side) => ({
     want: side.want,
     lo: Math.max(side.lo, yLo),
     hi: Math.min(side.hi, yHi),
     xs: side.xs.map((x) => printInside(x, bounds.x, bounds.w, pill.w)),
-  }))
+  })
+  const spots = sides.map(toSpot)
   const all = [...labels, ...fixed]
   const rectAt = (x, y) => ({ x: x - half.w, y: y - half.h, w: pill.w, h: pill.h })
-  for (const side of spots) {
-    for (const soft of [false, true]) {
-      let best = null
-      for (const x of side.xs) {
-        const y = printFreeY(x - half.w, x + half.w, pill.h, side.lo, side.hi, side.want, all, clear, soft)
-        if (y === null) continue
-        const cost = Math.abs(y - side.want) + Math.abs(x - side.xs[0])
-        if (!best || cost < best.cost - 1e-9) best = { x, y, cost }
-      }
-      if (!best) continue
-      const moves = []
-      if (soft) {
-        // 알약과 (틈까지) 겹치는 설비명을 가까운 쪽으로 제 틈 안에서 비킨다.
-        const top = best.y - half.h - clear
-        const end = best.y + half.h + clear
-        labels.forEach((label, index) => {
-          if (!(label.x < best.x + half.w + clear && best.x - half.w - clear < label.x + label.w)) return
-          if (!(label.y < end && top < label.y + label.h)) return
-          const dy = label.y + label.h / 2 < best.y ? -Math.min(label.y + label.h - top, label.up || 0) : Math.min(end - label.y, label.down || 0)
-          if (dy) moves.push({ index, dy })
-        })
-      }
-      const moved = labels.map((label, index) => {
-        const move = moves.find((m) => m.index === index)
-        return move ? { ...label, y: label.y + move.dy } : label
-      })
-      const overlap = printOverlapSum(rectAt(best.x, best.y), [...moved, ...fixed])
-      // 비킨 설비명이 앞서 놓은 알약 · 표지에 닿거나 비키고도 알약과 겹치면 이 갈래는 쓰지 않는다(앞선 알약의 겹침 0 을 지킨다).
-      if (soft && (overlap > 1e-9 || moves.some((move) => printOverlapSum(moved[move.index], fixed) > 1e-9))) continue
-      return { x: best.x, y: best.y, overlap, moves }
+  // 갈래마다 비키지 않고 → 비켜 본 뒤 다음 갈래. 보드 「안」 P1 은 설비명을 비키지 않는다 — 네 갈래 → 넓힌 갈래(위 · 아래 · 옆 세로
+  // 범위를 알약 높이 3배씩 더 바깥까지)에서 빈 곳, 없으면 가장 덜 겹치는 곳.
+  const far = pill.h * 3
+  const wide = sides.map((side, k) => toSpot({ ...side, lo: k === 1 ? side.lo : side.lo - far, hi: k === 0 ? side.hi : side.hi + far }))
+  const tries = PRINT_SETTINGS.안.P1
+    ? [...spots, ...wide].map((side) => [side, false])
+    : spots.flatMap((side) => [false, true].map((soft) => [side, soft]))
+  for (const [side, soft] of tries) {
+    let best = null
+    for (const x of side.xs) {
+      const y = printFreeY(x - half.w, x + half.w, pill.h, side.lo, side.hi, side.want, all, clear, soft)
+      if (y === null) continue
+      const cost = Math.abs(y - side.want) + Math.abs(x - side.xs[0])
+      if (!best || cost < best.cost - 1e-9) best = { x, y, cost }
     }
+    if (!best) continue
+    const moves = []
+    if (soft) {
+      // 알약과 (틈까지) 겹치는 설비명을 가까운 쪽으로 제 틈 안에서 비킨다.
+      const top = best.y - half.h - clear
+      const end = best.y + half.h + clear
+      labels.forEach((label, index) => {
+        if (!(label.x < best.x + half.w + clear && best.x - half.w - clear < label.x + label.w)) return
+        if (!(label.y < end && top < label.y + label.h)) return
+        const dy = label.y + label.h / 2 < best.y ? -Math.min(label.y + label.h - top, label.up || 0) : Math.min(end - label.y, label.down || 0)
+        if (dy) moves.push({ index, dy })
+      })
+    }
+    const moved = labels.map((label, index) => {
+      const move = moves.find((m) => m.index === index)
+      return move ? { ...label, y: label.y + move.dy } : label
+    })
+    const overlap = printOverlapSum(rectAt(best.x, best.y), [...moved, ...fixed])
+    // 비킨 설비명이 앞서 놓은 알약 · 표지에 닿거나 비키고도 알약과 겹치면 이 갈래는 쓰지 않는다(앞선 알약의 겹침 0 을 지킨다).
+    if (soft && (overlap > 1e-9 || moves.some((move) => printOverlapSum(moved[move.index], fixed) > 1e-9))) continue
+    return { x: best.x, y: best.y, overlap, moves }
   }
   // 빈 곳이 없다 — 갈래마다 몇 자리를 재 가장 덜 겹치는 곳(같으면 앞 차례).
   let least = null
@@ -647,6 +661,20 @@ function printRecolor(value, map) {
   return hex && map && Object.hasOwn(map, hex) ? map[hex] : value
 }
 
+// 묶음 group {x, top, w, h} 의 가운데가 든 영역(zones [{x, top, w, h}])과 찍을 범위 view 가 겹친 몫 {x, top, w, h} — 든 영역이 없으면
+// null(보드 「안」 P2 의 알약 범위).
+function printZoneOf(group, zones, view) {
+  const cx = group.x + group.w / 2
+  const cy = group.top + group.h / 2
+  const zone = zones.find((z) => cx >= z.x && cx <= z.x + z.w && cy >= z.top && cy <= z.top + z.h)
+  if (!zone) return null
+  const x0 = Math.max(zone.x, view.x)
+  const t0 = Math.max(zone.top, view.top)
+  const w = Math.min(zone.x + zone.w, view.x + view.w) - x0
+  const h = Math.min(zone.top + zone.h, view.top + view.h) - t0
+  return w > 0 && h > 0 ? { x: x0, top: t0, w, h } : null
+}
+
 // 인쇄 짜기 — 도면 재료 · 고른 값 · 글자 폭에서 쪽 · 1칸 · 이름표 자리를 낸다.
 // input = {
 //   view: {x, top, w, h}                       찍을 범위(칸)
@@ -709,17 +737,29 @@ function printPlan(input) {
   let bandRoom = sheet.landscape ? single[1] : single[0]
   // 여러 장은 두 방향 모두 나눠 본다 — 한 장에 넓적한 범위도 세로 용지 두 장이 가로 넉 장보다 적을 수 있다.
   const tiled = [portrait, wide].map((sheetOf) => ({ sheet: sheetOf, band: roomOf(sheetOf, true) }))
-  const reserveMm = (unit) => (unit.flag || unit.offline ? PRINT_SETTINGS.badgeMm : 0)
+  // 표지 몫(보드 「안」 P5 면 빼지 않는다).
+  const reserveMm = (unit) => (!PRINT_SETTINGS.안.P5 && (unit.flag || unit.offline) ? PRINT_SETTINGS.badgeMm : 0)
   // 한 장 → 모자라면 여러 장. 쪽 수 상한으로도 닿지 못하는 호기(가장 작은 상자 하나)는 쪽 수를 정하지 않는다 — 그 호기만 숨김
   // 수로 알리고 나머지가 서는 가장 적은 쪽을 고른다(상자 하나 때문에 층 전체가 상한 쪽 수가 되지 않게). 범위 끝에 걸린 곁 호기도
   // 쪽 수를 정하지 않는다(범위 안 몫에 들면 쓴다).
   const fit = printFitMpu(view, sheet.w, sheet.h, margin, bandRoom.height)
   const reach = Math.max(...tiled.map((option) => printSplit(view, Infinity, option.sheet, margin, option.band.height).mpu))
+  // 범위 안 몫(칸) — 범위 끝에 걸린 호기는 그 몫에 이름을 쓴다.
+  const insideOf = (box) => {
+    const x0 = Math.max(box.x, view.x)
+    const t0 = Math.max(box.top, view.top)
+    const w = Math.max(Math.min(box.x + box.w, view.x + view.w) - x0, 0)
+    return { x: x0, top: t0, w, h: Math.max(Math.min(box.top + box.h, view.top + view.h) - t0, 0) }
+  }
+  // 보드 「안」 P4 — 층 전체에서는 캔버스 끝에 걸친 호기도 그 안 몫으로 쪽 수를 정한다.
+  const edgeSets = PRINT_SETTINGS.안.P4 && set.scope === 'floor'
   let need = 0
   for (const unit of units) {
-    if (!whole(unit)) continue
+    if (!whole(unit) && !edgeSets) continue
+    const box = whole(unit) ? unit : insideOf(unit)
+    if (!(box.w > 0) || !(box.h > 0)) continue
     const options = tries.get(unit.id)
-    const own = Math.min(...options.map((option) => printNeedMpu(unit, reserveMm(unit), option.lines, minPt, em)))
+    const own = Math.min(...options.map((option) => printNeedMpu(box, reserveMm(unit), option.lines, minPt, em)))
     if (own <= reach + 1e-9) need = Math.max(need, own)
   }
   let split = { cols: 1, rows: 1, mpu: fit }
@@ -755,16 +795,11 @@ function printPlan(input) {
   for (const unit of units) {
     const badge = printBadge(unit, mpu)
     if (badge) badges[unit.id] = badge
-    const reserve = badge ? badge.reserve : 0
+    const reserve = badge && !PRINT_SETTINGS.안.P5 ? badge.reserve : 0
     // 이름 자리 — 상자 안 표지 몫 아래. 범위 끝에 걸린 곁 호기는 그 가운데 범위 안 몫이다(범위 밖은 자른다 — 이름이 잘리지 않게).
     let spot = { x: unit.x, top: unit.top + reserve, w: unit.w, h: Math.max(unit.h - reserve, 0) }
     const cutBy = !whole(unit)
-    if (cutBy) {
-      const x0 = Math.max(spot.x, view.x)
-      const t0 = Math.max(spot.top, view.top)
-      const w = Math.max(Math.min(spot.x + spot.w, view.x + view.w) - x0, 0)
-      spot = { x: x0, top: t0, w, h: Math.max(Math.min(spot.top + spot.h, view.top + view.h) - t0, 0) }
-    }
+    if (cutBy) spot = insideOf(spot)
     const room = { w: spot.w, h: spot.h }
     let chosen = null
     for (const option of tries.get(unit.id)) {
@@ -803,8 +838,10 @@ function printPlan(input) {
     const labels = placed.map((label) => ({
       ...label.box, up: label.box.y - label.room.top, down: label.room.top + label.room.h - (label.box.y + label.box.h),
     }))
-    const fixed = [...badgeBoxes, ...groups.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))]
-    const spot = printGroupSpot(group, { w, h }, size * 0.25, labels, fixed, view, size * 0.2)
+    // 보드 「안」 P2 — 묶음이 든 영역 테 안(찍을 범위와 겹친 몫)에 두고, 표지는 피하지 않는다.
+    const home = PRINT_SETTINGS.안.P2 ? printZoneOf(group, input.zones || [], view) : null
+    const fixed = [...(home ? [] : badgeBoxes), ...groups.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))]
+    const spot = printGroupSpot(group, { w, h }, size * 0.25, labels, fixed, home || view, size * 0.2)
     for (const move of spot.moves) {
       const label = placed[move.index]
       label.y += move.dy
@@ -816,7 +853,10 @@ function printPlan(input) {
   // 그 값)와 같다 — 고정 크기면 작은 최소 글자 판에서 상대적으로 커져 설비명을 덮는다. 자리는 설비명 · 알약 · 표지를 덮지 않는 곳
   // (`printZoneSpot` — 고른 정렬의 위 변 안쪽 → 위 변 바로 바깥 → 다른 모서리).
   const named = placed.map((label) => label.pt)
-  const zonePt = Math.max(minPt, named.length ? Math.min(PRINT_SETTINGS.zonePt, ...named) : PRINT_SETTINGS.zonePt)
+  // 보드 「안」 P3 — 늘 표의 영역 글자.
+  const zonePt = PRINT_SETTINGS.안.P3
+    ? Math.max(minPt, PRINT_SETTINGS.zonePt)
+    : Math.max(minPt, named.length ? Math.min(PRINT_SETTINGS.zonePt, ...named) : PRINT_SETTINGS.zonePt)
   const pillBoxes = groups.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))
   const unitBoxes = units.map((unit) => ({ x: unit.x, y: unit.top, w: unit.w, h: unit.h }))
   const zones = []
