@@ -9,6 +9,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { saveCutoff, SCREEN, useCutoff, type CutoffRow } from './api.ts'
 import { headingParts } from './controls.tsx'
 import { TEXT } from './text.ts'
+import { invalidateSharedData } from '../../api/queries.ts'
 
 type Flash = { kind: 'success' | 'info' | 'warning' | 'error'; text: string }
 /** 고치는 줄 — 일수는 적는 동안의 글(「21.」)을 그대로 쥐고 수는 따로 읽는다. */
@@ -77,7 +78,8 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
       const plain = rows.map(({ text: _text, ...row }) => row)
       const answer = await saveCutoff(plain, edited === null && data ? data.fingerprint : base)
       setFlash({ kind: answer.saved ? 'success' : 'info', text: answer.message })
-      await queryClient.invalidateQueries({ queryKey: [SCREEN] })
+      // Cut-off 은 필요 단축 일정 · 공정 Capa 상세도 읽는다 — 저장했으면 모두 다시 받게.
+      await (answer.saved ? invalidateSharedData(queryClient) : queryClient.invalidateQueries({ queryKey: [SCREEN] }))
       if (answer.saved) setRows(null)
     } catch (error) {
       const text = error instanceof ApiError ? (error.detail ?? TEXT.failed) : TEXT.failed

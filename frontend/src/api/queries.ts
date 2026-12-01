@@ -1,7 +1,7 @@
 // 창구 부르기 — 질의 키는 여기 한 곳에서 짓는다(빠뜨리면 낡은 결과가 조용히 보인다 — state 9-3).
 // 화면 값 묶음은 「쓴 조건(리비전 · 조회기간)」 을 키에 싣고, 숨긴 화면이 돌아올 때 다시 묻지 않게
 // staleTime 을 지금 앱의 30초 확인 주기와 같게 둔다(<Activity> 가 effect 를 걷어 돌아오면 다시 구독한다).
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { getJson } from './client.ts'
 import type { Blocks, Conditions, Manifest, Meta } from './types.ts'
 
@@ -69,5 +69,19 @@ export function useGuide(screen: string | null) {
     queryFn: () => getJson<Guide>(`/guides/${screen ?? ''}`),
     staleTime: Infinity,
     enabled: screen !== null,
+  })
+}
+
+/** 여러 화면이 함께 읽는 저장본(공용 판정 기준 · 설비 저장본 · Admin 공용 값)을 쓴 뒤 — 계산 화면 · 껍데기 상태를 모두 낡게
+ *  한다(목록 · 나 · Guide 는 그대로). 살려 둔 화면은 30초 문턱 안에 돌아와도 다시 받는다(지금 앱은 저장 뒤 캐시를 비워 다음
+ *  회차가 새 값을 읽는다). */
+export function invalidateSharedData(client: QueryClient): Promise<void> {
+  return client.invalidateQueries({
+    predicate: (cached) => {
+      const head = cached.queryKey[0]
+      if (head === 'me' || head === 'guide') return false
+      if (head === 'shell') return cached.queryKey[1] === 'status'
+      return true
+    },
   })
 }

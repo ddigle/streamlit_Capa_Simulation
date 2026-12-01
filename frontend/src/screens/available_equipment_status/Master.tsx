@@ -13,6 +13,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { SCREEN, send, type ViewData } from './api.ts'
 import { MultiSelect, Segmented } from './controls.tsx'
 import { TITLE } from './text.ts'
+import { invalidateSharedData } from '../../api/queries.ts'
 
 export type MasterColumn = {
   name: string
@@ -261,7 +262,8 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       if (answer.saved && answer.draft) {
         adopt(answer.draft)
         setNote('')
-        await queryClient.invalidateQueries({ queryKey: [SCREEN] })
+        // 설비 저장본은 Space · 공정 Capa 상세 · 제약 시뮬레이션 · 필요 단축도 읽는다 — 모두 다시 받게.
+        await invalidateSharedData(queryClient)
       }
     } catch (error) {
       setFlash({ kind: 'warning', text: error instanceof ApiError ? (error.detail ?? T.failed) : T.failed })

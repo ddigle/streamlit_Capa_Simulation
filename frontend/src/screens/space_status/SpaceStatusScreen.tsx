@@ -28,6 +28,7 @@ import {
 import { changedCount, FloorList, savedDraft, type FloorDraft } from './FloorList.tsx'
 import { UnsavedPanel } from './UnsavedPanel.tsx'
 import { StButton, StCaption, StCheckbox, StNotice, StPopover, StRadio, StSelect, StToggle } from './widgets.tsx'
+import { invalidateSharedData } from '../../api/queries.ts'
 
 const SCREEN = 'space_status'
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -197,6 +198,8 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           notify('success', 'SP-SAVE', answer.message)
           // 저장에 성공하면 메모 칸을 비운다(지금 화면은 메모 칸 key 의 세대를 올린다). 저장자는 남는다.
           setNote('')
+          // 설비 저장본을 읽는 다른 화면(가용설비 현황 · 공정 Capa 상세 · 제약 시뮬 · 필요 단축)도 다시 받게.
+          void invalidateSharedData(queries)
         } else setSaveError(answer.message)
         await refresh()
       } catch (error) {
@@ -205,7 +208,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         setBusy(false)
       }
     },
-    [notify, refresh, setNote],
+    [notify, queries, refresh, setNote],
   )
 
   const discard = useCallback(

@@ -4,6 +4,7 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, getJson } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
+import { invalidateSharedData } from '../../api/queries.ts'
 
 export type Toggles = { past: boolean; edp: boolean; execution: boolean }
 
@@ -183,11 +184,9 @@ export async function send<T = SaveAnswer>(method: 'PUT' | 'POST', path: string,
   return body.data as T
 }
 
-/** 저장 뒤 — 팝업 재료와 공용 프로필을 읽는 화면 값을 다시 받게 한다. */
+/** 저장 뒤 — 공용 판정 기준을 읽는 화면 모두(HOME · Static Capa · 산출 결과 확보율 · 그림 …)를 다시 받게 한다. */
 export async function afterSave(client: QueryClient): Promise<void> {
-  void client.invalidateQueries({ queryKey: ['static_capa'] })
-  void client.invalidateQueries({ queryKey: ['figure'] })
-  await client.invalidateQueries({ queryKey: ['home'] })
+  await invalidateSharedData(client)
 }
 
 export function refusalText(error: unknown, fallback: string): string {

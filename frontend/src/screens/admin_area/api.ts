@@ -4,6 +4,7 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
 import type { AlertNote, Blocks } from '../../api/types.ts'
+import { invalidateSharedData } from '../../api/queries.ts'
 
 export const SCREEN = 'admin_area'
 export const ADMIN_KEY = [SCREEN, 'view'] as const
@@ -62,16 +63,9 @@ export async function send(method: 'POST' | 'PUT' | 'DELETE', path: string, body
   return { ok: true, status: response.status, message: String(data.message ?? ''), data }
 }
 
-/** 공용 설정을 바꾼 뒤 — Admin 묶음 · 계산 화면 · 껍데기 상태를 낡게 한다(목록 · 나 · Guide 는 그대로). */
+/** 공용 설정을 바꾼 뒤 — Admin 묶음 · 계산 화면 · 껍데기 상태를 낡게 한다(목록 · 나 · Guide 는 그대로 — api/queries.ts). */
 export function invalidateAfterWrite(client: QueryClient): void {
-  void client.invalidateQueries({
-    predicate: (query) => {
-      const head = query.queryKey[0]
-      if (head === 'me' || head === 'guide') return false
-      if (head === 'shell') return query.queryKey[1] === 'status'
-      return true
-    },
-  })
+  void invalidateSharedData(client)
 }
 
 export function block<T>(blocks: Blocks | undefined, name: string): T | undefined {
