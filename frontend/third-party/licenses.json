@@ -719,13 +719,22 @@
       "path": "frontend/src/assets/fonts/archivo-700.woff2",
       "name": "Archivo (부분 글꼴 700)",
       "license": "OFL-1.1",
-      "notice": "frontend/src/assets/fonts/OFL.txt"
+      "notice": "frontend/src/assets/fonts/OFL.txt",
+      "source": "저장소 static/fonts/archivo-700.woff2 사본(지금 앱 글꼴)"
     },
     {
       "path": "frontend/src/assets/fonts/archivo-800.woff2",
       "name": "Archivo (부분 글꼴 800)",
       "license": "OFL-1.1",
-      "notice": "frontend/src/assets/fonts/OFL.txt"
+      "notice": "frontend/src/assets/fonts/OFL.txt",
+      "source": "저장소 static/fonts/archivo-800.woff2 사본(지금 앱 글꼴)"
+    },
+    {
+      "path": "frontend/src/assets/fonts/material-symbols-rounded.woff2",
+      "name": "Material Symbols Rounded (아이콘 글꼴)",
+      "license": "Apache-2.0",
+      "notice": "frontend/src/assets/fonts/MaterialSymbols-LICENSE.txt",
+      "source": "streamlit 1.63.0 꾸러미 static/static/media/MaterialSymbols-Rounded.Bc71WqoX.woff2 사본"
     }
   ]
 }

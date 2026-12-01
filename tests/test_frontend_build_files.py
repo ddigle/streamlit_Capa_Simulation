@@ -144,3 +144,28 @@ def test_hand_written_styles_use_tokens_not_color_literals() -> None:
     ]
 
     assert not found, "색 글자 리터럴:\n" + "\n".join(found)
+
+
+def test_every_non_code_asset_is_a_listed_bundled_file_or_its_notice() -> None:
+    """결과물에 드는 꾸러미 밖 파일(글꼴 등)은 모두 라이선스 목록(`BUNDLED_FILES`)에 있고, 고지
+    파일이 있으며, 빌드가 그 고지를 결과물 고지 파일에 붙인다 — 새 파일이 들어오면 그물이
+    운다(D7)."""
+    listed = {item["path"] for item in licenses.BUNDLED_FILES}
+    notices = {item["notice"] for item in licenses.BUNDLED_FILES}
+    code = {".ts", ".tsx", ".css"}
+    found = {
+        path.relative_to(PROJECT_ROOT).as_posix()
+        for path in licenses.ASSETS_DIR.rglob("*")
+        if path.is_file() and path.suffix not in code
+    }
+    assert found - notices == listed, "목록에 없는 결과물 파일 또는 없는 파일"
+    for item in licenses.BUNDLED_FILES:
+        assert (PROJECT_ROOT / item["notice"]).is_file(), item
+        assert item["license"] in licenses.RUNTIME_ALLOWED | {"OFL-1.1"}, item
+    config = (PROJECT_ROOT / "frontend" / "vite.config.ts").read_text(encoding="utf-8")
+    assert "capa-bundled-notices" in config and "bundled_files" in config
+    built = PROJECT_ROOT / "frontend" / "release" / ".vite" / "license.md"
+    if built.is_file():
+        text = built.read_text(encoding="utf-8")
+        for item in licenses.BUNDLED_FILES:
+            assert f"파일: {item['path']}" in text, item["path"]

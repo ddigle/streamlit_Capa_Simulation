@@ -7,8 +7,9 @@
 
 - `runtime` — 결과물에 들 수 있는 꾸러미(`dev` 가 아닌 항목). 허용: `RUNTIME_ALLOWED`.
 - `dev` — 개발 도구(결과물에 안 듦). 허용: `RUNTIME_ALLOWED` + MPL-2.0(CSS 처리기 lightningcss).
-- `bundled_files` — 꾸러미가 아닌데 결과물에 드는 파일(Archivo 글꼴 — SIL OFL 1.1). Vite 의
-  `build.license` 는 npm 꾸러미만 모으므로 여기 따로 적는다.
+- `bundled_files` — 꾸러미가 아닌데 결과물에 드는 파일(Archivo 글꼴 — SIL OFL 1.1, Material Symbols
+  Rounded — Apache-2.0). Vite 의 `build.license` 는 npm 꾸러미만 모으므로 여기 따로 적고, 빌드가 그
+  고지 전문을 결과물 고지 파일 끝에 붙인다(`vite.config.ts` 의 capa-bundled-notices).
 
 결과물에 실제로 묶인 꾸러미의 라이선스 전문은 빌드가 `frontend/release/.vite/license.md` 로 낸다.
 라이선스 원문 파일이 빈 꾸러미(지금 목록에는 없다 — 그림 엔진을 들이면 생긴다)는 그 전문에 이름만
@@ -44,14 +45,30 @@ BUNDLED_FILES: Final = (
         "name": "Archivo (부분 글꼴 700)",
         "license": "OFL-1.1",
         "notice": "frontend/src/assets/fonts/OFL.txt",
+        "source": "저장소 static/fonts/archivo-700.woff2 사본(지금 앱 글꼴)",
     },
     {
         "path": "frontend/src/assets/fonts/archivo-800.woff2",
         "name": "Archivo (부분 글꼴 800)",
         "license": "OFL-1.1",
         "notice": "frontend/src/assets/fonts/OFL.txt",
+        "source": "저장소 static/fonts/archivo-800.woff2 사본(지금 앱 글꼴)",
+    },
+    {
+        "path": "frontend/src/assets/fonts/material-symbols-rounded.woff2",
+        "name": "Material Symbols Rounded (아이콘 글꼴)",
+        "license": "Apache-2.0",
+        "notice": "frontend/src/assets/fonts/MaterialSymbols-LICENSE.txt",
+        "source": (
+            "streamlit 1.63.0 꾸러미 static/static/media/"
+            "MaterialSymbols-Rounded.Bc71WqoX.woff2 사본"
+        ),
     },
 )
+# 결과물에 드는 꾸러미 밖 파일이 놓이는 자리 — 여기 든 코드 아닌 파일은 모두 위 목록이나 고지
+# 파일이어야 한다(시험이 지킨다). 빌드는 위 목록의 고지를 결과물 고지 파일에 붙인다
+# (`frontend/vite.config.ts` 의 capa-bundled-notices).
+ASSETS_DIR = FRONTEND / "src" / "assets"
 
 
 def _name(key: str) -> str:
