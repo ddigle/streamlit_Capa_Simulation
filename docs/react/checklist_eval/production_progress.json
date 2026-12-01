@@ -39,7 +39,7 @@
    "id": "test_production_progress_page::test_the_slot_colours_follow_the_theme_tokens",
    "confidence": "중",
    "verdict": "통과",
-   "note": "점선 · 면 · 글 색은 토큰 변수(어두운 테마 사진)",
+   "note": "점선 · 면 · 글 색은 토큰 변수 — 샘플 페이지 3 어두운 테마 사진(slot-dark)에서 테마를 따른다",
    "sentence": "자리 테두리 · 면 · 글 색은 그 회차 테마의 토큰이다 — 색 글자를 적지 않는다."
   }
  ]
