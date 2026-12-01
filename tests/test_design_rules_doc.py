@@ -4057,20 +4057,31 @@ def test_the_layout_print_first_cut_is_a_ui_acc_04_exception_in_v1_51() -> None:
     """v1.51 — 12-01 요청 「Space 레이아웃만 인쇄」 첫 판(결정 보드 권장안을 임시 기본값으로 —
     사용자 답 대기)이 UI-ACC-04 에 인쇄 예외를 더했다: 종이에는 숨기지 않고 최소 pt 이상으로 꼴을
     바꾸며 빠진 이름은 알림창. 규칙 글에 「답 대기」 를 두지 않고(답은 결정 기록 몫), 그물에 인쇄 셈
-    시험이 선다."""
+    시험이 선다. 같은 판에서 답(결정 보드 B2 · 인쇄 물음 보드 P1 · P4)을 받아 예외(줄인 배율의 모듈
+    묶음은 한 객체 · 빠진 이름은 알림창 · 제목 칸)와 지금 값(A4 6 · A3 7pt)을 고쳐 썼다."""
     document = _text()
     assert "판 v1.51" in document.split("\n## 1. ")[0]
     rule = {rule.id: rule for rule in _rules()}["UI-ACC-04"]
     exception = rule.fields["예외"][0]
     assert "레이아웃 인쇄(2026-12-01 첫 판)" in exception
-    assert "숨기지 않고" in exception and "알림창" in exception
+    assert "숨기지 않고" in exception and "알림창 · 제목 칸" in exception
+    assert "줄인 배율의 모듈 묶음은 한 객체" in exception
     assert "tests/test_space_print_fit_js.py" in rule.fields["그물"][0]
-    # 7pt 는 보드 권장안을 둔 임시 기본값이라 검수 전이고, 예외 근거는 사용자 원문(12-01 요청)이다.
-    assert "인쇄 최소 7pt(검수 전" in rule.fields["지금 값"][0]
+    # 최소 글자는 보드 답 B2(A4 6pt · A3 7pt)를 받아 「검수 전」 을 걷었고, 예외 근거는 사용자
+    # 원문(12-01 요청)이다.
+    assert "인쇄 최소 A4 6 · A3 7pt(" in rule.fields["지금 값"][0]
+    assert "인쇄 최소 7pt(검수 전" not in rule.fields["지금 값"][0]
     assert "12-01 요청 「폰트가 모두 보여야하고」" in rule.fields["근거"][0]
     history = _chapter(document, 8)
     v151 = history[history.index("- **v1.51 — 2026-12-01.**") :]
-    for phrase in ("UI-ACC-04", "사용자 답 대기", "PRC-08", "규칙 83", "MUST 48"):
+    for phrase in (
+        "UI-ACC-04",
+        "사용자 답 대기",
+        "PRC-08",
+        "규칙 83",
+        "MUST 48",
+        "인쇄 물음 보드 P1 ~ P6",
+    ):
         assert phrase in v151, phrase
 
 
