@@ -2,13 +2,14 @@
 //
 // 등록 때 `editor.js` 앞에 이어 붙어 한 ES 모듈이 된다(`space_layout_editor._EDITOR`) — 맨 위 이름은 모두 `print` · `PRINT_` 로
 // 시작하고 `import` · `export` 를 쓰지 않는다. 도면 재료를 받아 「1칸이 종이에서 몇 mm 인가 · 설비명을 어떤 꼴(한 줄 · 두 줄 · 공통
-// 앞글자 뗌)로 몇 pt 에 쓰나 · 몇 장으로 나누나 · Main 설비명 알약 · 영역 꼬리표 · 기둥 이름을 어디로 비키나 · 제목 칸을 어떻게
-// 놓나」 를 평범한 자료로 돌려준다. 「고른 곳」 범위는 편집기 「고른 곳 보기」 와 한 셈이다(`printFocusView`).
+// 앞글자 뗌)로 몇 pt 에 쓰나 · 몇 장으로 나누나 · 모듈 묶음을 나눠 그리나 메인 설비 한 객체로 그리나 · Main 설비명 알약 · 영역
+// 꼬리표 · 기둥 이름을 어디로 비키나 · 제목 칸을 어떻게 놓나(빠진 설비명 칸 포함)」 를 평범한 자료로 돌려준다. 「고른 곳」 범위는
+// 편집기 「고른 곳 보기」 와 한 셈이다(`printFocusView`).
 // 글자 폭은 `em(text, weight)`(글자 크기 1 일 때의 폭)로 받는다 — 인쇄 때 브라우저가 실제 글꼴로 재어 넘기고, node 시험은 어림을
 // 넘긴다. 좌표는 도면 단위(칸)이고 위가 0 이다(`svgTop` 뒤 — y 아래로). 종이 쪽 값은 mm · pt 다.
 // `tests/test_space_print_fit_js.py` 가 이 파일 전체를 node 로 돌린다. React 로 옮길 때 이 몫은 그대로 들고 간다.
 
-// 기본값 · 고를 값(2026-12-01 요청 첫 판 — 결정 보드 권장안을 임시 기본값으로 둔 표). 값을 바꾸면 이 표 한 곳을 고친다. 용지는
+// 기본값 · 고를 값(2026-12-01 요청 — 결정 보드 답 B1 ~ B8 · 인쇄 물음 보드 답의 값). 값을 바꾸면 이 표 한 곳을 고친다. 용지는
 // 세로 기준 mm 이고 방향은 도면 모양에 맞춰 저절로 고른다(`printOrient`). 최소 글자 기본은 용지마다다(용지 칸 `minPt` — A4 6pt ·
 // A3 7pt, 칸이 없는 더 큰 용지는 `minPt`). 용지를 고르면 최소 글자가 그 용지 값으로 돌아가고, 그 뒤 고른 최소 글자는 기억한다.
 const PRINT_SETTINGS = Object.freeze({
@@ -56,14 +57,8 @@ const PRINT_SETTINGS = Object.freeze({
   badgeMm: 1.1,
   // 「고른 곳」 둘레(칸).
   pickPad: 3,
-  // 인쇄 물음 보드(2026-12-01) 「다른 안」 임시 칸 — 모두 false 가 지금 동작이다. 보드 그림은 사본 앱에서 칸 하나를 true 로 바꿔
-  // 뽑는다. 사용자 답이 오면 고른 쪽만 남기고 이 표를 걷는다.
-  //   P1 Main 설비명 알약 자리에서 설비명을 비키지 않는다 — 묶음 위 · 아래 · 옆, 없으면 더 바깥 빈 곳(없으면 가장 덜 겹치는 곳)
-  //   P2 알약을 묶음이 든 영역 테 안에 둔다 — 「!」 · 운영 비가동 표지를 덮더라도
-  //   P3 영역 이름표 글자를 늘 `zonePt`(설비명 크기를 따르지 않음)
-  //   P4 층 전체에서 캔버스 끝에 걸친 호기도 쪽 수를 정한다(캔버스 안 몫에 이름이 들게)
-  //   P5 「!」 · 운영 비가동 표지 몫을 이름 자리에서 빼지 않는다 — 표지는 그 크기 그대로 이름 위 모서리에 겹칠 수 있다
-  안: Object.freeze({ P1: false, P2: false, P3: false, P4: false, P5: false }),
+  // 제목 칸 「이름 빠짐」 칸에 적을 설비명 수 상한 — 더 빠지면 「외 n」(띠에 안 들면 더 적게, 적어도 하나).
+  missingMax: 3,
 })
 
 // 1pt = 25.4 / 72 mm.
@@ -397,13 +392,8 @@ function printGroupSpot(group, pill, gap, labels, fixed, bounds, clear) {
   const spots = sides.map(toSpot)
   const all = [...labels, ...fixed]
   const rectAt = (x, y) => ({ x: x - half.w, y: y - half.h, w: pill.w, h: pill.h })
-  // 갈래마다 비키지 않고 → 비켜 본 뒤 다음 갈래. 보드 「안」 P1 은 설비명을 비키지 않는다 — 네 갈래 → 넓힌 갈래(위 · 아래 · 옆 세로
-  // 범위를 알약 높이 3배씩 더 바깥까지)에서 빈 곳, 없으면 가장 덜 겹치는 곳.
-  const far = pill.h * 3
-  const wide = sides.map((side, k) => toSpot({ ...side, lo: k === 1 ? side.lo : side.lo - far, hi: k === 0 ? side.hi : side.hi + far }))
-  const tries = PRINT_SETTINGS.안.P1
-    ? [...spots, ...wide].map((side) => [side, false])
-    : spots.flatMap((side) => [false, true].map((soft) => [side, soft]))
+  // 갈래마다 비키지 않고 → 비켜 본 뒤 다음 갈래.
+  const tries = spots.flatMap((side) => [false, true].map((soft) => [side, soft]))
   for (const [side, soft] of tries) {
     let best = null
     for (const x of side.xs) {
@@ -547,9 +537,18 @@ const PRINT_WIDEST = Object.freeze({ mm: '00.00' })
 // 종이에 싣지 않는 화면 표지의 범례 칸 모양(`look`) — 「필요 단축」 배지의 임박 테는 배지째 종이에 싣지 않는다.
 const PRINT_SCREEN_ONLY_LOOKS = Object.freeze(['imminent'])
 
+// 제목 칸 「이름 빠짐」 칸 재료 — 빠진 설비명 names 가운데 앞 count 개(종이가 뗀 공통 앞글자 prefix 는 떼고 쓴다)와 나머지 수.
+// {n, names, more}.
+function printMissing(names, prefix, count) {
+  const cut = (name) => (prefix && name.startsWith(prefix) && name.length > prefix.length ? name.slice(prefix.length) : name)
+  const shown = names.slice(0, Math.max(count, 0)).map((name) => cut(String(name)))
+  return { n: names.length, names: shown, more: names.length - shown.length }
+}
+
 // 제목 칸 칸 — 낱말 words(파이썬 `print.words` — 여기서는 `{…}` 자리에 값만 끼운다)와 범례 칸 entries(화면 범례 칸 — `look` ·
-// `fill` 견본 재료)로 짓는다. values = {asOf, today, mm, page, pages, prefix, assumption}: 값이 빈 칸은 싣지 않고, 쪽 글은 여러
-// 장일 때만, 가정 배치 표지는 굵게(strong). 종이에 없는 표지의 범례 칸(`PRINT_SCREEN_ONLY_LOOKS`)은 뺀다.
+// `fill` 견본 재료)로 짓는다. values = {asOf, today, mm, page, pages, prefix, assumption, missing}: 값이 빈 칸은 싣지 않고, 쪽 글은
+// 여러 장일 때만, 가정 배치 표지와 빠진 설비명 칸(missing — `printMissing`, 「이름 빠짐 n — A · B 외 k」)은 굵게(strong). 종이에
+// 없는 표지의 범례 칸(`PRINT_SCREEN_ONLY_LOOKS`)은 뺀다.
 // [{text, pt, weight, row, strong?, swatch? {look, fill}}].
 function printTitleCells(words, values, entries) {
   const said = words || {}
@@ -562,6 +561,12 @@ function printTitleCells(words, values, entries) {
   add(printWords(said.scale, { mm: values.mm }))
   if (values.pages > 1) add(printWords(said.page, { n: values.page, N: values.pages }))
   if (values.prefix) add(printWords(said.prefix, { prefix: values.prefix }))
+  const missing = values.missing
+  if (missing && missing.n > 0) {
+    const listed = missing.names.join(' · ')
+    const names = missing.more > 0 ? printWords(said.missingMore, { names: listed, n: missing.more }) : listed
+    add(printWords(said.missing, { n: missing.n, names }), { weight: 700, strong: true })
+  }
   for (const entry of entries || []) {
     const look = String(entry.look || '')
     if (PRINT_SCREEN_ONLY_LOOKS.includes(look)) continue
@@ -661,20 +666,6 @@ function printRecolor(value, map) {
   return hex && map && Object.hasOwn(map, hex) ? map[hex] : value
 }
 
-// 묶음 group {x, top, w, h} 의 가운데가 든 영역(zones [{x, top, w, h}])과 찍을 범위 view 가 겹친 몫 {x, top, w, h} — 든 영역이 없으면
-// null(보드 「안」 P2 의 알약 범위).
-function printZoneOf(group, zones, view) {
-  const cx = group.x + group.w / 2
-  const cy = group.top + group.h / 2
-  const zone = zones.find((z) => cx >= z.x && cx <= z.x + z.w && cy >= z.top && cy <= z.top + z.h)
-  if (!zone) return null
-  const x0 = Math.max(zone.x, view.x)
-  const t0 = Math.max(zone.top, view.top)
-  const w = Math.min(zone.x + zone.w, view.x + view.w) - x0
-  const h = Math.min(zone.top + zone.h, view.top + view.h) - t0
-  return w > 0 && h > 0 ? { x: x0, top: t0, w, h } : null
-}
-
 // 인쇄 짜기 — 도면 재료 · 고른 값 · 글자 폭에서 쪽 · 1칸 · 이름표 자리를 낸다.
 // input = {
 //   view: {x, top, w, h}                       찍을 범위(칸)
@@ -691,11 +682,52 @@ function printZoneOf(group, zones, view) {
 // }
 // 돌려줌: {sheet {w, h, landscape, id}, view, margin, minPt(이 짜기가 지킨 최소 글자 — 요소 이름표 · 알림도 이 값), mpu, cols, rows,
 // pages [{index, col, row, window, map}], band {height, top, text, mini} (`printBandRoom` — 쪽마다 `printBandPage` 가 놓는다), units
-// [{id, lines, pt, x, y}], hidden [id](빠진 설비명 — 알림),
+// [{id, lines, pt, x, y}], hidden [id](빠진 설비명 — 알림), missing(제목 칸 「이름 빠짐」 칸 재료 `printMissing` | null),
 // cut [id](「고른 곳」 범위 끝에 걸려 범위 안 몫에 이름이 안 드는 곁 호기 — 고른 범위가 자른 것이라 알리지 않는다. 층 전체는
-// 캔버스 끝에 걸린 호기도 hidden), prefix, groups [{key, name, pt, x, y, w, h, overlap}], zones [{id, label, pt, x, y, w, h, spot,
-// overlap}](x · y 는 왼쪽 위), columns [{id, label, pt, x, y, w, h, spot, overlap, outside}], badges {id: printBadge}}.
+// 캔버스 끝에 걸린 호기도 hidden), prefix, groups [{key, name, pt, x, y, w, h, overlap}](나눠 그린 묶음의 Main 설비명 알약),
+// merged [{key, name, lead, ids, x, top, w, h}](메인 설비 한 객체로 그린 묶음 — 설비명 · 표지는 lead 이름으로 units · badges ·
+// hidden 에), zones [{id, label, pt, x, y, w, h, spot, overlap}](x · y 는 왼쪽 위), columns [{id, label, pt, x, y, w, h, spot,
+// overlap, outside}], badges {id: printBadge}}.
+//
+// 빠진 설비명이 있으면 제목 칸에 「이름 빠짐 n — 이름 …」 칸을 단다(2026-12-02 인쇄 물음 보드 답 P4 (다) — 쪽 수는 그대로). 먼저 짠
+// 띠 높이 안에 드는 가장 많은 이름(`missingMax` 까지, 적어도 하나)을 적고, 하나도 안 들면 그 칸을 넣어 띠를 다시 재 한 번 더 짠다.
 function printPlan(input) {
+  const finish = ({ bandPrefix, hiddenNames, ...plan }, missing) => ({ ...plan, missing })
+  const first = printLayout(input, null)
+  if (!first.hiddenNames.length) return finish(first, null)
+  const most = Math.min(PRINT_SETTINGS.missingMax, first.hiddenNames.length)
+  const title = input.title
+  if (!title) return finish(first, printMissing(first.hiddenNames, first.prefix, most))
+  const fitted = (layout) => {
+    const top = Math.min(PRINT_SETTINGS.missingMax, layout.hiddenNames.length)
+    for (let count = top; count >= 1; count -= 1) {
+      const missing = printMissing(layout.hiddenNames, layout.prefix, count)
+      const cells = printTitleCells(title.words, {
+        ...(title.values || {}), mm: PRINT_WIDEST.mm, page: PRINT_SETTINGS.maxSheets, pages: PRINT_SETTINGS.maxSheets,
+        prefix: layout.bandPrefix, missing,
+      }, title.entries)
+      const room = printBandRoom(cells, layout.sheet.w, layout.margin, layout.view, layout.pages.length > 1, input.em)
+      if (room.height <= layout.band.height + 1e-9) return missing
+    }
+    return null
+  }
+  const kept = fitted(first)
+  if (kept) return finish(first, kept)
+  const again = printLayout(input, printMissing(first.hiddenNames, '', most))
+  if (!again.hiddenNames.length) return finish(again, null)
+  return finish(again, fitted(again) || printMissing(again.hiddenNames, again.prefix, 1))
+}
+
+// 한 번 짜기(`printPlan` 의 몸) — missing 은 띠 높이를 잴 때 넣을 「이름 빠짐」 칸(없으면 null). 돌려줌은 `printPlan` 의 것에 띠를
+// 잰 공통 앞글자(bandPrefix)와 빠진 설비명 이름(hiddenNames — hidden 차례)을 더한 것.
+//
+// 모듈 묶음(2026-12-02 인쇄 물음 보드 답 P1 — 「스케일을 축소한 경우엔 모듈로 나누지말고 메인설비 기준으로 한 객체로」)은 쪽 수 ·
+// 1칸을 메인 설비 한 객체(묶음 범위 상자 · 메인 설비명 · 모듈 「!」 · 운영 비가동을 합침 — 이름 꼴은 설비명과 같은 차례)로 정한다 —
+// 모듈 칸이 쪽 수를 늘리지 않는다. 1칸이 정해진 뒤 묶음마다, 메인 설비명이 한 줄로 최소 글자에 묶음 범위 안에 들고 모듈 칸 글자도
+// 최소 글자에 각 칸 안에 드는 배율이면 모듈을 나눠 그리고(칸마다 끝 글자 + Main 설비명 알약 — 크게 뽑는 「고른 곳」), 아니면 한
+// 객체로 그린다(층 전체 A4 · A3 — 알약이 없어 알약 자리 때문에 설비명을 미는 일이 없다). 메인 설비명 한 줄이 묶음 폭에 안 드는
+// 배율에서 알약은 묶음보다 넓어 곁 설비명 · 영역 테를 넘는다.
+function printLayout(input, missing) {
   const set = printChoice(input.settings)
   const em = input.em
   const view = input.view
@@ -722,11 +754,30 @@ function printPlan(input) {
   for (const names of byGroup.values()) Object.assign(tails, printModuleTails(names))
   const prefix = printCommonPrefix(units.filter((unit) => !unit.group).map((unit) => unit.name))
   const tries = new Map(units.map((unit) => [unit.id, printLabelTries(unit.name, prefix, unit.group ? tails[unit.name] : '', em)]))
+  // 메인 설비 한 객체 — 범위에 모듈이 걸린 묶음마다. 이름 · 표지 자리는 첫 모듈(lead) 이름으로 싣는다(그 상자의 글자 색 · 꼴을 쓴다).
+  const bundles = []
+  for (const group of input.groups || []) {
+    if (!inView(group)) continue
+    const mods = units.filter((unit) => unit.group === group.key)
+    if (!mods.length) continue
+    const name = String(group.name)
+    bundles.push({
+      key: group.key,
+      mods,
+      box: {
+        id: mods[0].id, name, x: group.x, top: group.top, w: group.w, h: group.h,
+        flag: mods.some((unit) => unit.flag), offline: mods.some((unit) => unit.offline),
+      },
+      tries: printLabelTries(name, prefix, '', em),
+    })
+  }
+  const bundleOf = new Map()
+  for (const bundle of bundles) for (const unit of bundle.mods) bundleOf.set(unit.id, bundle)
   // 제목 칸 높이는 1칸을 정하기 전에 방향마다 잰다(그 방향 용지 폭에 늘어놓은 줄 수 — 여러 장이면 작은 지도 몫을 뺀 폭).
   const title = input.title
   const bandCells = title
     ? printTitleCells(title.words, {
-      ...(title.values || {}), mm: PRINT_WIDEST.mm, page: PRINT_SETTINGS.maxSheets, pages: PRINT_SETTINGS.maxSheets, prefix,
+      ...(title.values || {}), mm: PRINT_WIDEST.mm, page: PRINT_SETTINGS.maxSheets, pages: PRINT_SETTINGS.maxSheets, prefix, missing,
     }, title.entries)
     : input.band || []
   const portrait = { w: paper.w, h: paper.h, landscape: false, id: paper.id }
@@ -737,11 +788,11 @@ function printPlan(input) {
   let bandRoom = sheet.landscape ? single[1] : single[0]
   // 여러 장은 두 방향 모두 나눠 본다 — 한 장에 넓적한 범위도 세로 용지 두 장이 가로 넉 장보다 적을 수 있다.
   const tiled = [portrait, wide].map((sheetOf) => ({ sheet: sheetOf, band: roomOf(sheetOf, true) }))
-  // 표지 몫(보드 「안」 P5 면 빼지 않는다).
-  const reserveMm = (unit) => (!PRINT_SETTINGS.안.P5 && (unit.flag || unit.offline) ? PRINT_SETTINGS.badgeMm : 0)
+  // 표지 몫 — 「!」 · 운영 비가동 표지를 단 상자는 이름 자리에서 표지 반지름을 뺀다.
+  const reserveMm = (unit) => (unit.flag || unit.offline ? PRINT_SETTINGS.badgeMm : 0)
   // 한 장 → 모자라면 여러 장. 쪽 수 상한으로도 닿지 못하는 호기(가장 작은 상자 하나)는 쪽 수를 정하지 않는다 — 그 호기만 숨김
   // 수로 알리고 나머지가 서는 가장 적은 쪽을 고른다(상자 하나 때문에 층 전체가 상한 쪽 수가 되지 않게). 범위 끝에 걸린 곁 호기도
-  // 쪽 수를 정하지 않는다(범위 안 몫에 들면 쓴다).
+  // 쪽 수를 정하지 않는다(범위 안 몫에 들면 쓴다). 모듈 묶음은 메인 설비 한 객체로 센다(모듈 칸은 세지 않는다).
   const fit = printFitMpu(view, sheet.w, sheet.h, margin, bandRoom.height)
   const reach = Math.max(...tiled.map((option) => printSplit(view, Infinity, option.sheet, margin, option.band.height).mpu))
   // 범위 안 몫(칸) — 범위 끝에 걸린 호기는 그 몫에 이름을 쓴다.
@@ -751,15 +802,15 @@ function printPlan(input) {
     const w = Math.max(Math.min(box.x + box.w, view.x + view.w) - x0, 0)
     return { x: x0, top: t0, w, h: Math.max(Math.min(box.top + box.h, view.top + view.h) - t0, 0) }
   }
-  // 보드 「안」 P4 — 층 전체에서는 캔버스 끝에 걸친 호기도 그 안 몫으로 쪽 수를 정한다.
-  const edgeSets = PRINT_SETTINGS.안.P4 && set.scope === 'floor'
+  const needOf = (box, options) => Math.min(...options.map((option) => printNeedMpu(box, reserveMm(box), option.lines, minPt, em)))
+  const sizing = [
+    ...units.filter((unit) => !bundleOf.has(unit.id)).map((unit) => [unit, tries.get(unit.id)]),
+    ...bundles.map((bundle) => [bundle.box, bundle.tries]),
+  ]
   let need = 0
-  for (const unit of units) {
-    if (!whole(unit) && !edgeSets) continue
-    const box = whole(unit) ? unit : insideOf(unit)
-    if (!(box.w > 0) || !(box.h > 0)) continue
-    const options = tries.get(unit.id)
-    const own = Math.min(...options.map((option) => printNeedMpu(box, reserveMm(unit), option.lines, minPt, em)))
+  for (const [box, options] of sizing) {
+    if (!whole(box)) continue
+    const own = needOf(box, options)
     if (own <= reach + 1e-9) need = Math.max(need, own)
   }
   let split = { cols: 1, rows: 1, mpu: fit }
@@ -786,28 +837,50 @@ function printPlan(input) {
   const mpu = split.mpu
   const pages = printWindows(view, split, sheet, margin, band)
   const unitPt = (pt) => (pt * PRINT_PT_MM) / mpu
+  // 묶음을 나눠 그릴 배율인가 — 메인 설비명 한 줄이 묶음 범위에, 모듈 칸 글자가 각 칸에 최소 글자로 드는가(범위가 자른 것과
+  // 상관없이 상자 전체로 — 배율만 본다).
+  const merged = new Set()
+  for (const bundle of bundles) {
+    const own = Math.max(
+      printNeedMpu(bundle.box, 0, [bundle.box.name], minPt, em),
+      ...bundle.mods.map((unit) => needOf(unit, tries.get(unit.id))),
+    )
+    if (mpu < own - 1e-9) merged.add(bundle.key)
+  }
+  // 이름을 쓸 것 — 호기 차례대로, 한 객체로 그리는 묶음은 첫 모듈 자리에 그 객체 하나.
+  const named = []
+  for (const unit of units) {
+    const bundle = bundleOf.get(unit.id)
+    if (!bundle || !merged.has(bundle.key)) named.push([unit, tries.get(unit.id)])
+    else if (bundle.mods[0] === unit) named.push([bundle.box, bundle.tries])
+  }
   // 설비명.
   const placed = []
   const hidden = []
+  const hiddenNames = []
   const cut = []
   const badges = {}
   let prefixUsed = false
-  for (const unit of units) {
+  for (const [unit, options] of named) {
     const badge = printBadge(unit, mpu)
     if (badge) badges[unit.id] = badge
-    const reserve = badge && !PRINT_SETTINGS.안.P5 ? badge.reserve : 0
+    const reserve = badge ? badge.reserve : 0
     // 이름 자리 — 상자 안 표지 몫 아래. 범위 끝에 걸린 곁 호기는 그 가운데 범위 안 몫이다(범위 밖은 자른다 — 이름이 잘리지 않게).
     let spot = { x: unit.x, top: unit.top + reserve, w: unit.w, h: Math.max(unit.h - reserve, 0) }
     const cutBy = !whole(unit)
     if (cutBy) spot = insideOf(spot)
     const room = { w: spot.w, h: spot.h }
     let chosen = null
-    for (const option of tries.get(unit.id)) {
+    for (const option of options) {
       const pt = printLabelPt(room, option.lines, mpu, em, PRINT_SETTINGS.unitMaxPt)
       if (pt >= minPt - 1e-9) { chosen = { ...option, pt }; break }
     }
     // 층 전체 범위는 캔버스 그대로라 거기 걸린 호기(받은 좌표가 캔버스 밖까지)는 고른 범위가 자른 것이 아니다 — 빠진 설비명으로 알린다.
-    if (!chosen) { (cutBy && set.scope === 'pick' ? cut : hidden).push(unit.id); continue }
+    if (!chosen) {
+      if (cutBy && set.scope === 'pick') cut.push(unit.id)
+      else { hidden.push(unit.id); hiddenNames.push(String(unit.name)) }
+      continue
+    }
     if (chosen.kind === 'prefix') prefixUsed = true
     const size = unitPt(chosen.pt)
     const wide = Math.max(...chosen.lines.map((line) => em(line, 600))) * size
@@ -818,10 +891,11 @@ function printPlan(input) {
       id: unit.id, lines: chosen.lines, pt: chosen.pt, x: cx, y: cy, box: { x: cx - wide / 2, y: cy - tall / 2, w: wide, h: tall }, room: spot,
     })
   }
-  // Main 설비명 — 흰 알약으로 묶음마다 한 번. 설비명 위에 그리므로 설비명과 겹치지 않는 묶음 둘레 자리에 둔다(`printGroupSpot` — 묶음
-  // 위 → 아래 → 테 밖 옆, 모자라면 설비명을 제 상자 안 틈만큼 비킴). 앞서 놓은 알약 · 「!」 · 운영 비가동 표지(상자 위 변에 반쯤 걸쳐
-  // 줄 사이 틈으로 나온다 — 알약이 덮으면 표지가 사라진다)도 피한다. 이름과 둘 틈(알약 글자의 0.2 배)은 설비명 자리 높이(줄 간격)보다
-  // 브라우저 글꼴 칸이 위아래로 더 큰 몫(글자의 0.13 배 남짓)을 덮는다 — 알약 테가 글자에 닿지 않게.
+  // Main 설비명 — 나눠 그린 묶음마다 흰 알약 한 번. 설비명 위에 그리므로 설비명과 겹치지 않는 묶음 둘레 자리에 둔다(`printGroupSpot`
+  // — 묶음 위 → 아래 → 테 밖 옆, 모자라면 설비명을 제 상자 안 틈만큼 비킴). 앞서 놓은 알약 · 「!」 · 운영 비가동 표지(상자 위 변에
+  // 반쯤 걸쳐 줄 사이 틈으로 나온다 — 알약이 덮으면 표지가 사라진다)도 피한다(영역 테 밖으로 나가더라도 — 보드 답 P2 (가)). 이름과
+  // 둘 틈(알약 글자의 0.2 배)은 설비명 자리 높이(줄 간격)보다 브라우저 글꼴 칸이 위아래로 더 큰 몫(글자의 0.13 배 남짓)을 덮는다 —
+  // 알약 테가 글자에 닿지 않게.
   const badgeBoxes = []
   for (const badge of Object.values(badges)) {
     for (const mark of [badge.flag, badge.offline]) {
@@ -831,17 +905,15 @@ function printPlan(input) {
   const groupPt = Math.min(Math.max(PRINT_SETTINGS.groupPt, minPt), PRINT_SETTINGS.unitMaxPt)
   const groups = []
   for (const group of input.groups || []) {
-    if (!inView(group)) continue
+    if (!inView(group) || merged.has(group.key)) continue
     const size = unitPt(groupPt)
     const w = em(group.name, 800) * size + size * 0.9
     const h = size * 1.5
     const labels = placed.map((label) => ({
       ...label.box, up: label.box.y - label.room.top, down: label.room.top + label.room.h - (label.box.y + label.box.h),
     }))
-    // 보드 「안」 P2 — 묶음이 든 영역 테 안(찍을 범위와 겹친 몫)에 두고, 표지는 피하지 않는다.
-    const home = PRINT_SETTINGS.안.P2 ? printZoneOf(group, input.zones || [], view) : null
-    const fixed = [...(home ? [] : badgeBoxes), ...groups.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))]
-    const spot = printGroupSpot(group, { w, h }, size * 0.25, labels, fixed, home || view, size * 0.2)
+    const fixed = [...badgeBoxes, ...groups.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))]
+    const spot = printGroupSpot(group, { w, h }, size * 0.25, labels, fixed, view, size * 0.2)
     for (const move of spot.moves) {
       const label = placed[move.index]
       label.y += move.dy
@@ -849,14 +921,9 @@ function printPlan(input) {
     }
     groups.push({ key: group.key, name: group.name, pt: groupPt, x: spot.x, y: spot.y, w, h, overlap: spot.overlap })
   }
-  // 영역 이름표(꼬리표) — 글자는 최소 글자 이상에서 설비명 크기(이 판의 가장 작은 설비명 pt — 표 `zonePt` 가 상한, 설비명이 없으면
-  // 그 값)와 같다 — 고정 크기면 작은 최소 글자 판에서 상대적으로 커져 설비명을 덮는다. 자리는 설비명 · 알약 · 표지를 덮지 않는 곳
-  // (`printZoneSpot` — 고른 정렬의 위 변 안쪽 → 위 변 바로 바깥 → 다른 모서리).
-  const named = placed.map((label) => label.pt)
-  // 보드 「안」 P3 — 늘 표의 영역 글자.
-  const zonePt = PRINT_SETTINGS.안.P3
-    ? Math.max(minPt, PRINT_SETTINGS.zonePt)
-    : Math.max(minPt, named.length ? Math.min(PRINT_SETTINGS.zonePt, ...named) : PRINT_SETTINGS.zonePt)
+  // 영역 이름표(꼬리표) — 글자는 늘 표의 영역 글자 `zonePt`(보드 답 P3 (나) — 최소 글자 · 설비명 크기와 상관없이). 자리는 설비명 ·
+  // 알약 · 표지를 덮지 않는 곳(`printZoneSpot` — 고른 정렬의 위 변 안쪽 → 위 변 바로 바깥 → 다른 모서리).
+  const zonePt = PRINT_SETTINGS.zonePt
   const pillBoxes = groups.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))
   const unitBoxes = units.map((unit) => ({ x: unit.x, y: unit.top, w: unit.w, h: unit.h }))
   const zones = []
@@ -902,9 +969,15 @@ function printPlan(input) {
     cut,
     prefix: prefixUsed ? prefix : '',
     groups,
+    merged: bundles.filter((bundle) => merged.has(bundle.key)).map((bundle) => ({
+      key: bundle.key, name: bundle.box.name, lead: bundle.box.id, ids: bundle.mods.map((unit) => unit.id),
+      x: bundle.box.x, top: bundle.box.top, w: bundle.box.w, h: bundle.box.h,
+    })),
     zones,
     columns,
     badges,
+    bandPrefix: prefix,
+    hiddenNames,
   }
 }
 

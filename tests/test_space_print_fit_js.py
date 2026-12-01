@@ -48,6 +48,7 @@ const run = {
   tries: ([name, prefix, tail]) => printLabelTries(name, prefix, tail, em),
   title: ([words, values, entries]) => printTitleCells(words, values, entries),
   pick: ([list, canvas, base, edge, cap]) => printPickView(list, canvas, base, edge, cap),
+  missing: ([names, prefix, count]) => printMissing(names, prefix, count),
   caption: ([caption, w, h, bounds]) => printCaptionInside(caption, w, h, bounds),
   groupSpot: ([group, pill, gap, labels, fixed, bounds, clear]) =>
     printGroupSpot(group, pill, gap, labels, fixed, bounds, clear),
@@ -61,6 +62,7 @@ const run = {
         page: page.index + 1,
         pages: plan.pages.length,
         prefix: plan.prefix,
+        missing: plan.missing,
       }, body.title.entries)
       : body.band)
     return { plan, pages: plan.pages.map((page) => printBandPage(plan, cellsOf(page), page, em)) }
@@ -127,8 +129,10 @@ def _plan(units: list[dict[str, Any]], **settings: Any) -> dict[str, Any]:
 
 
 def test_the_first_cut_defaults_are_the_board_recommendations_in_one_table() -> None:
-    """기본값(결정 보드 권장안 · 사용자 답)은 표 한 곳에 있다. 바꾸면 이 시험도 바뀐다. 최소
-    글자 기본은 용지마다다 — A4 6pt · A3 7pt(2026-12-01 보드 답 B2), 칸이 없는 더 큰 용지는 7pt."""
+    """기본값(결정 보드 답 · 인쇄 물음 보드 답)은 표 한 곳에 있다. 바꾸면 이 시험도 바뀐다. 최소
+    글자 기본은 용지마다다 — A4 6pt · A3 7pt(2026-12-01 보드 답 B2), 칸이 없는 더 큰 용지는 7pt.
+    영역 이름표는 늘 8pt(인쇄 물음 보드 답 P3) — 고를 최소 글자 어느 것보다 작지 않다. 「다른 안」
+    임시 칸은 답을 받아 걷었다."""
     settings = _run({"settings": [None]})["settings"][0]
     assert [paper["id"] for paper in settings["papers"]] == ["A4", "A3"]
     assert [paper["minPt"] for paper in settings["papers"]] == [6, 7]
@@ -140,6 +144,9 @@ def test_the_first_cut_defaults_are_the_board_recommendations_in_one_table() -> 
     assert settings["scopes"] == ["floor", "pick"]
     assert settings["scope"] == "floor"
     assert settings["maxSheets"] >= 2
+    assert settings["zonePt"] == 8 and settings["zonePt"] >= max(settings["minPts"])
+    assert settings["missingMax"] == 3
+    assert "안" not in settings and "PRINT_SETTINGS.안" not in PRINT_JS
 
 
 def test_stored_choices_outside_the_table_fall_back_to_the_defaults() -> None:
@@ -534,6 +541,26 @@ def _c2_floor() -> dict[str, Any]:
     }
 
 
+def _split_view(floor: dict[str, Any], key: str, paper: str, min_pt: int) -> dict[str, Any]:
+    """C2 묶음 key 둘레를 크게 뽑는 「고른 곳」 범위의 짜기 재료 — 메인 설비명 한 줄이 묶음 폭에
+    드는 배율(모듈을 나눠 그림)이다. 범위는 묶음 가운데에 두고 캔버스 안으로 민다(A4 72 × 44칸 ·
+    A3 100 × 60칸)."""
+    group = next(g for g in floor["groups"] if g["key"] == key)
+    w, h = (72.0, 44.0) if paper == "A4" else (100.0, 60.0)
+    cx, cy = group["x"] + group["w"] / 2, group["top"] + group["h"] / 2
+    view = {
+        "x": min(max(cx - w / 2, 0.0), 200 - w),
+        "top": min(max(cy - h / 2, 0.0), 120 - h),
+        "w": w,
+        "h": h,
+    }
+    return {
+        **floor,
+        "view": view,
+        "settings": {"paper": paper, "minPt": min_pt, "margin": 5, "scope": "pick"},
+    }
+
+
 def _pill_box(group: dict[str, float]) -> dict[str, float]:
     return {
         "x": group["x"] - group["w"] / 2,
@@ -543,32 +570,42 @@ def _pill_box(group: dict[str, float]) -> dict[str, float]:
     }
 
 
+@pytest.mark.parametrize("key", ["DEMO-TCB-M01", "DEMO-TCB-M02"])
 @pytest.mark.parametrize(
     ("paper", "min_pt"), [("A3", 7), ("A4", 7), ("A4", 8)], ids=["A3-7pt", "A4-7pt", "A4-8pt"]
 )
-def test_the_main_name_pill_covers_no_unit_name_on_the_c2_floor(paper: str, min_pt: int) -> None:
-    """Main 설비명 알약(흰 불투명 — 설비명 위에 그린다)은 설비명과 겹치지 않는 자리에 선다 — 사본
-    앱 C2 2F PDF 에서 알약이 바로 위 줄 설비명(M02 위 「!」 호기 둘째 줄 25%)을 덮던 세 판(A3 7pt ·
-    A4 7pt · A4 8pt). 묶음 위 빈 자리가 모자라면 설비명을 제 상자 안 틈만큼 비킨다 — 비킨
-    설비명도 제 상자 안이다. 알약은 찍을 범위 안이고, 기둥 이름도 알약을 덮지 않는다."""
-    body = {**_c2_floor(), "settings": {"paper": paper, "minPt": min_pt, "margin": 5}}
+def test_the_main_name_pill_covers_no_unit_name_on_the_c2_floor(
+    paper: str, min_pt: int, key: str
+) -> None:
+    """모듈을 나눠 그리는 배율(묶음 둘레를 크게 뽑는 「고른 곳」)의 Main 설비명 알약(흰 불투명 —
+    설비명 위에 그린다)은 설비명과 겹치지 않는 자리에 선다 — 사본 앱 C2 2F PDF 에서 알약이 바로
+    위 줄 설비명(M02 위 「!」 호기 둘째 줄 25%)을 덮던 판(A3 7pt · A4 7pt · A4 8pt)의 묶음 둘레.
+    묶음 위 빈 자리가 모자라면 설비명을 제 상자 안 틈만큼 비킨다 — 비킨 설비명도 제 상자 안이다.
+    알약은 찍을 범위 안이고, 기둥 이름도 알약을 덮지 않는다."""
+    body = _split_view(_c2_floor(), key, paper, min_pt)
     plan = _run({"plan": [body]})["plan"][0]
-    assert plan["hidden"] == []
-    pills = [_pill_box(group) for group in plan["groups"]]
-    assert len(pills) == 2
+    assert plan["hidden"] == [] and plan["merged"] == []
+    (group,) = plan["groups"]
+    assert group["key"] == key
+    assert sorted(
+        "".join(label["lines"]) for label in plan["units"] if label["id"].startswith(key)
+    ) == ["A", "B", "C"]
+    pill = _pill_box(group)
     names = _name_boxes(plan)
-    for pill, group in zip(pills, plan["groups"], strict=True):
-        assert sum(_area(pill, name) for name in names) <= 1e-9, group["name"]
-        assert group["overlap"] <= 1e-9
-        # 위아래 설비명과는 틈을 둔다 — 셈의 설비명 자리(줄 간격 높이)보다 브라우저 글꼴 칸이
-        # 위아래로 글자의 0.13 배 남짓 커서, 맞닿게 두면 종이에서 알약 테가 글자 칸에 닿는다.
-        size = group["h"] / 1.5
-        for name in names:
-            if name["x"] < pill["x"] + pill["w"] and pill["x"] < name["x"] + name["w"]:
-                gap = max(name["y"] - (pill["y"] + pill["h"]), pill["y"] - (name["y"] + name["h"]))
-                assert gap >= 0.15 * size - 1e-9, group["name"]
-        assert pill["x"] >= -1e-9 and pill["x"] + pill["w"] <= 200 + 1e-9
-        assert pill["y"] >= -1e-9 and pill["y"] + pill["h"] <= 120 + 1e-9
+    assert sum(_area(pill, name) for name in names) <= 1e-9
+    assert group["overlap"] <= 1e-9
+    # 위아래 설비명과는 틈을 둔다 — 셈의 설비명 자리(줄 간격 높이)보다 브라우저 글꼴 칸이
+    # 위아래로 글자의 0.13 배 남짓 커서, 맞닿게 두면 종이에서 알약 테가 글자 칸에 닿는다.
+    size = group["h"] / 1.5
+    for name in names:
+        if name["x"] < pill["x"] + pill["w"] and pill["x"] < name["x"] + name["w"]:
+            gap = max(name["y"] - (pill["y"] + pill["h"]), pill["y"] - (name["y"] + name["h"]))
+            assert gap >= 0.15 * size - 1e-9
+    view = body["view"]
+    assert view["x"] - 1e-9 <= pill["x"] and pill["x"] + pill["w"] <= view["x"] + view["w"] + 1e-9
+    assert (
+        view["top"] - 1e-9 <= pill["y"] and pill["y"] + pill["h"] <= view["top"] + view["h"] + 1e-9
+    )
     units = {unit["id"]: unit for unit in body["units"]}
     for label, box in zip(plan["units"], names, strict=True):
         unit = units[label["id"]]
@@ -582,7 +619,7 @@ def test_the_main_name_pill_covers_no_unit_name_on_the_c2_floor(paper: str, min_
             "w": column["w"],
             "h": column["h"],
         }
-        assert sum(_area(rect, pill) for pill in pills) <= 1e-9, column["label"]
+        assert _area(rect, pill) <= 1e-9, column["label"]
 
 
 def _badge_boxes(plan: dict[str, Any]) -> list[dict[str, float]]:
@@ -608,31 +645,37 @@ def test_the_main_name_pill_and_zone_tags_cover_no_badge(
     """알약 · 영역 꼬리표(흰 불투명 — 표지 위에 그린다)는 「!」 · 운영 비가동 표지도 덮지 않는다 —
     표지는 상자 위 변에 반쯤 걸쳐 줄 사이 틈으로 나오므로, 묶음 위 틈에 선 알약이 같은 줄 곁
     호기(C2 의 063)의 「!」 를 깎고, 위가 막혀 아래로 간 알약은 아래 줄 호기의 「!」 를 통째로
-    덮었다. 묶음 둘레 줄의 곁 호기에 「!」 를 단 판도 설비명 · 표지 모두 겹침 0 이다."""
+    덮었다. 표지를 살리느라 알약이 영역 테 밖으로 나가는 것은 그대로다(인쇄 물음 보드 답 P2 (가)).
+    묶음 둘레 줄의 곁 호기에 「!」 를 단 판도 설비명 · 표지 모두 겹침 0 이다. 꼬리표는 층
+    전체(묶음은 한 객체), 알약은 묶음마다 모듈을 나눠 그리는 「고른 곳」 배율에서 본다."""
     floor = _c2_floor()
     for unit in floor["units"]:
         if unit["id"].removeprefix("DEMO-TCB-") in flagged:
             unit["flag"] = True
     body = {**floor, "settings": {"paper": paper, "minPt": min_pt, "margin": 5}}
     plan = _run({"plan": [body]})["plan"][0]
-    assert plan["hidden"] == []
+    assert plan["hidden"] == [] and plan["groups"] == []
     badges = _badge_boxes(plan)
     assert len(badges) == 9 + len(flagged)
-    names = _name_boxes(plan)
-    for group in plan["groups"]:
-        pill = _pill_box(group)
-        assert sum(_area(pill, badge) for badge in badges) <= 1e-9, group["name"]
-        assert sum(_area(pill, name) for name in names) <= 1e-9, group["name"]
-        assert group["overlap"] <= 1e-9
     for zone in plan["zones"]:
         tag = {"x": zone["x"], "y": zone["y"], "w": zone["w"], "h": zone["h"]}
         assert sum(_area(tag, badge) for badge in badges) <= 1e-9, zone["label"]
         assert zone["overlap"] <= 1e-9
+    for group in floor["groups"]:
+        near = _run({"plan": [_split_view(floor, group["key"], paper, min_pt)]})["plan"][0]
+        (pilled,) = near["groups"]
+        pill = _pill_box(pilled)
+        marks = _badge_boxes(near)
+        assert marks, group["key"]
+        assert sum(_area(pill, badge) for badge in marks) <= 1e-9, group["key"]
+        assert sum(_area(pill, name) for name in _name_boxes(near)) <= 1e-9, group["key"]
+        assert pilled["overlap"] <= 1e-9
 
 
 def test_a_pill_with_room_above_stays_centred_above_and_one_with_no_room_steps_outside() -> None:
-    """빈 묶음 위는 화면 자리(위 변 바로 바깥 · 가운데) 그대로다. 위 · 아래가 모두 막히고 설비명을
-    비킬 틈도 없으면 테 밖 옆(왼쪽 · 오른쪽)으로 간다."""
+    """빈 묶음 위는 화면 자리(위 변 바로 바깥 · 가운데) 그대로다(모듈을 나눠 그리는 「고른 곳」
+    배율). 위 · 아래가 모두 막히고 설비명을 비킬 틈도 없으면 테 밖 옆(왼쪽 · 오른쪽)으로 간다
+    (`printGroupSpot`)."""
 
     def unit(
         uid: str, name: str, x: float, top: float, w: float, h: float, group: Any
@@ -654,30 +697,38 @@ def test_a_pill_with_room_above_stays_centred_above_and_one_with_no_room_steps_o
     ]
     group = {"key": "G", "name": "DEMO-PBD-001", "x": 40, "top": 40, "w": 6, "h": 2}
     body = {
-        "view": {"x": 0, "top": 0, "w": 160, "h": 100},
+        "view": {"x": 20, "top": 27, "w": 46, "h": 28},
         "units": mods,
         "groups": [group],
         "columns": [],
         "zones": [],
-        "settings": {"paper": "A3"},
+        "settings": {"paper": "A3", "scope": "pick"},
         "band": [],
     }
-    (free,) = _run({"plan": [body]})["plan"][0]["groups"]
+    plan = _run({"plan": [body]})["plan"][0]
+    assert plan["merged"] == []
+    (free,) = plan["groups"]
     assert free["x"] == pytest.approx(43)
     assert free["y"] + free["h"] / 2 < 40
-    # 바로 위 · 아래에 이름이 꽉 찬 납작한 상자 — 틈이 없어 위 · 아래 어디에 서도 덮는다.
-    walls = [
-        unit("up", "DEMO-WALL-UP-0000000000", 20, 38.4, 46, 1.6, None),
-        unit("dn", "DEMO-WALL-DN-0000000000", 20, 42, 46, 1.6, None),
+    # 바로 위 · 아래에 이름이 꽉 찬 납작한 상자(비킬 틈 없음)와 묶음 안 모듈 이름 — 위 · 아래
+    # 어디에 서도 덮는다.
+    labels = [
+        {"x": 20, "y": 38.4, "w": 46, "h": 1.6, "up": 0, "down": 0},
+        {"x": 20, "y": 42, "w": 46, "h": 1.6, "up": 0, "down": 0},
+        {"x": 40, "y": 40.2, "w": 6, "h": 1.6, "up": 0, "down": 0},
     ]
-    (side,) = _run({"plan": [{**body, "units": mods + walls}]})["plan"][0]["groups"]
-    assert side["overlap"] <= 1e-9
-    assert side["x"] + side["w"] / 2 <= 40 + 1e-9 or side["x"] - side["w"] / 2 >= 46 - 1e-9
+    bounds = {"x": 0, "top": 0, "w": 160, "h": 100}
+    (side,) = _run({"groupSpot": [[group, {"w": 8, "h": 1.2}, 0.25, labels, [], bounds, 0.2]]})[
+        "groupSpot"
+    ]
+    assert side["overlap"] <= 1e-9 and side["moves"] == []
+    assert side["x"] + 4 <= 40 + 1e-9 or side["x"] - 4 >= 46 - 1e-9
 
 
 def test_pills_of_neighbouring_groups_do_not_cover_each_other() -> None:
-    """붙어 선 두 묶음(사이 2칸 — 알약이 묶음보다 넓다)의 알약은 서로 덮지 않는다 — 뒤 알약은 앞
-    알약을 비키는 것(`fixed`)으로 보고 가로로 비킨다."""
+    """붙어 선 두 묶음(사이 0.5칸 — 모듈을 나눠 그리는 문턱 바로 위 배율에서 알약이 두 묶음 가운데
+    사이보다 넓다)의 알약은 서로 덮지 않는다 — 뒤 알약은 앞 알약을 비키는 것(`fixed`)으로 보고
+    가로로 비킨다."""
 
     def unit(uid: str, x: float, key: str) -> dict[str, Any]:
         return {
@@ -694,13 +745,13 @@ def test_pills_of_neighbouring_groups_do_not_cover_each_other() -> None:
 
     units: list[dict[str, Any]] = []
     groups: list[dict[str, Any]] = []
-    for n, x in [(1, 40), (2, 48)]:
+    for n, x in [(1, 40), (2, 46.5)]:
         key = f"DEMO-PBD-00{n}"
         units += [unit(f"{key}{tail}", x + 3 * k, key) for k, tail in enumerate("AB")]
         names = [f"{key}{tail}" for tail in "AB"]
         groups.append({"key": key, "name": key, "x": x, "top": 40, "w": 6, "h": 2, "names": names})
     body = {
-        "view": {"x": 0, "top": 0, "w": 160, "h": 100},
+        "view": {"x": 0, "top": 0, "w": 124, "h": 80},
         "units": units,
         "groups": groups,
         "columns": [],
@@ -708,8 +759,10 @@ def test_pills_of_neighbouring_groups_do_not_cover_each_other() -> None:
         "settings": {"paper": "A3"},
         "band": [],
     }
-    first, second = _run({"plan": [body]})["plan"][0]["groups"]
-    assert first["w"] > 8
+    plan = _run({"plan": [body]})["plan"][0]
+    assert plan["merged"] == []
+    first, second = plan["groups"]
+    assert first["w"] > 6.5
     assert _area(_pill_box(first), _pill_box(second)) == 0
     assert first["overlap"] == 0 and second["overlap"] == 0
 
@@ -749,24 +802,22 @@ def test_a_moved_unit_name_does_not_land_on_an_earlier_pill() -> None:
     [("A3", 7), ("A4", 7), ("A4", 8), ("A4", 6)],
     ids=["A3-7pt", "A4-7pt", "A4-8pt", "A4-6pt"],
 )
-def test_zone_tags_cover_no_unit_name_and_take_the_name_size(paper: str, min_pt: int) -> None:
+def test_zone_tags_cover_no_unit_name_and_stay_at_eight_points(paper: str, min_pt: int) -> None:
     """영역 꼬리표는 설비명 상자와 겹치지 않는 자리(영역 테 위 · 빈 모서리)에 선다 — 사본 앱 PDF
-    에서 꼬리표가 영역 첫 설비명 윗줄을 덮던 판들(7pt 12 ~ 27%, 6pt 24 ~ 34%). 글자는 최소 글자
-    이상에서 설비명 크기(가장 작은 설비명 pt, 표의 영역 글자가 상한)와 같다 — 8pt 고정이면 6pt
-    판에서 상대적으로 커져 더 덮었다. 꼬리표는 찍을 범위 안이고 알약 · 기둥 이름과도 겹치지
-    않는다."""
+    에서 꼬리표가 영역 첫 설비명 윗줄을 덮던 판들(7pt 12 ~ 27%, 6pt 24 ~ 34%). 글자는 최소 글자 ·
+    설비명 크기와 상관없이 늘 8pt 다(인쇄 물음 보드 답 P3 (나)) — 6pt 판에서도 자리 비키기로
+    설비명을 덮지 않는다. 꼬리표는 찍을 범위 안이고 알약 · 기둥 이름과도 겹치지 않는다."""
     body = {**_c2_floor(), "settings": {"paper": paper, "minPt": min_pt, "margin": 5}}
     plan = _run({"plan": [body]})["plan"][0]
     assert plan["hidden"] == []
     names = _name_boxes(plan)
     pills = [_pill_box(group) for group in plan["groups"]]
-    smallest = min(label["pt"] for label in plan["units"])
     assert len(plan["zones"]) == 2
     for zone in plan["zones"]:
         tag = {"x": zone["x"], "y": zone["y"], "w": zone["w"], "h": zone["h"]}
         assert sum(_area(tag, box) for box in names + pills) <= 1e-9, zone["label"]
         assert zone["overlap"] <= 1e-9
-        assert zone["pt"] == max(min_pt, min(8, smallest))
+        assert zone["pt"] == 8
         assert tag["x"] >= -1e-9 and tag["x"] + tag["w"] <= 200 + 1e-9
         assert tag["y"] >= -1e-9 and tag["y"] + tag["h"] <= 120 + 1e-9
     for column in plan["columns"]:
@@ -1628,124 +1679,315 @@ def test_the_print_document_owns_its_page_size_and_a_zero_page_margin() -> None:
     assert "break-after: page" in css
 
 
-# ---------------------------------------------------------------------------- 보드 「안」 임시 칸
-
-_ALT_TABLE = "안: Object.freeze({ P1: false, P2: false, P3: false, P4: false, P5: false })"
+# ------------------------------------------------------------------- 모듈 묶음 — 한 객체 · 나눔
 
 
-def _alt_plan(body: dict[str, Any], alt: str | None) -> dict[str, Any]:
-    """보드 「안」 칸 하나를 글로 true 로 바꾼 셈으로 짠다(사본 앱의 보드 그림과 같은 바꾸기)."""
-    js = PRINT_JS
-    if alt:
-        js = PRINT_JS.replace(_ALT_TABLE, _ALT_TABLE.replace(f"{alt}: false", f"{alt}: true"))
-        assert js != PRINT_JS
-    plan: dict[str, Any] = run_js_json(
-        _RUNNER % js, what="레이아웃 인쇄 셈(보드 안)", stdin=json.dumps({"plan": [body]})
-    )["plan"][0]
-    return plan
+def _need(box_w: float, box_h: float, lines: list[str], pt: float) -> float:
+    """줄들이 pt 로 상자(칸) 안에 서려면 1칸이 몇 mm 여야 하나 — 순수 셈 `printNeedMpu`(표지 몫
+    없음)와 같은 꼴."""
+    mm = 25.4 / 72
+    wide = max(_em(line, 600) for line in lines)
+    return max(wide * pt * mm / (box_w * 0.92), len(lines) * 1.18 * pt * mm / 0.86 / box_h)
 
 
-def test_the_board_alternatives_are_off_so_the_print_is_unchanged() -> None:
-    """인쇄 물음 보드(P1 ~ P5)의 「다른 안」 칸은 모두 꺼져 있다 — 지금 동작 그대로이고 위
-    시험이 모두 그 동작을 본다. 보드 그림은 사본 앱에서 칸 하나를 켜 뽑는다(답이 오면 표를
-    걷는다)."""
-    assert _ALT_TABLE in PRINT_JS
-    settings = _run({"settings": [None]})["settings"][0]
-    assert settings["안"] == {"P1": False, "P2": False, "P3": False, "P4": False, "P5": False}
+@pytest.mark.parametrize(("paper", "min_pt"), [("A4", 6), ("A3", 7)], ids=["A4-6pt", "A3-7pt"])
+def test_a_reduced_floor_draws_each_module_bundle_as_one_main_unit(paper: str, min_pt: int) -> None:
+    """줄인 배율(층 전체 A4 · A3)에서는 묶음을 모듈로 나누지 않고 메인 설비 한 객체로 그린다(인쇄
+    물음 보드 답 P1 — 「스케일을 축소한 경우엔 모듈로 나누지말고 메인설비 기준으로 한 객체로」) —
+    묶음 범위 상자 하나에 메인 설비명을 최소 글자 이상으로 쓰고, 모듈 칸 끝 글자 · 따로 붙는 알약이
+    없다. 그래서 알약 자리 때문에 설비명을 미는 일도 없다(설비명은 모두 제 상자 안). 이 배율에서
+    모듈 칸 끝 글자는 칸에 들지만 메인 설비명 한 줄이 묶음 폭에 들지 않는다 — 한 객체를 정하는
+    것은 메인 설비명 쪽이다. 모듈의 「!」 는 한 객체에 서고, 그 몫만큼 이름 자리를 내린다."""
+    floor = _c2_floor()
+    for unit in floor["units"]:
+        if unit["id"] == "DEMO-TCB-M01C":
+            unit["flag"] = True
+    body = {**floor, "settings": {"paper": paper, "minPt": min_pt, "margin": 5}}
+    plan = _run({"plan": [body]})["plan"][0]
+    assert plan["hidden"] == [] and plan["missing"] is None
+    assert plan["groups"] == []
+    merged = {bundle["key"]: bundle for bundle in plan["merged"]}
+    assert sorted(merged) == ["DEMO-TCB-M01", "DEMO-TCB-M02"]
+    labels = {label["id"]: label for label in plan["units"]}
+    for key, bundle in merged.items():
+        assert bundle["lead"] == f"{key}A" and bundle["ids"] == [f"{key}{t}" for t in "ABC"]
+        assert f"{key}B" not in labels and f"{key}C" not in labels
+        lead = labels[bundle["lead"]]
+        assert "".join(lead["lines"]).endswith(key.removeprefix("DEMO-TCB-"))
+        assert lead["pt"] >= min_pt
+        group = next(g for g in floor["groups"] if g["key"] == key)
+        assert (bundle["x"], bundle["top"], bundle["w"], bundle["h"]) == (
+            group["x"],
+            group["top"],
+            group["w"],
+            group["h"],
+        )
+        # 이 배율 — 끝 글자는 칸(가장 작은 칸)에 들고, 메인 설비명 한 줄은 묶음 폭에 들지 않는다.
+        cells = [u for u in floor["units"] if u["group"] == key]
+        assert max(_need(u["w"], u["h"], ["A"], min_pt) for u in cells) <= plan["mpu"]
+        assert _need(group["w"], group["h"], [key], min_pt) > plan["mpu"]
+    assert not [label for label in plan["units"] if label["lines"] in (["A"], ["B"], ["C"])]
+    # 모듈 「!」 는 한 객체(첫 모듈 이름)에 서고 모듈 자리에는 없다.
+    assert plan["badges"]["DEMO-TCB-M01A"]["flag"] is not None
+    assert "DEMO-TCB-M01C" not in plan["badges"]
+    # 설비명 밀림 0 — 모든 이름이 제 상자(한 객체는 묶음 범위) 안, 표지 몫 아래.
+    boxes = {unit["id"]: unit for unit in floor["units"] if not unit["group"]} | {
+        bundle["lead"]: {k: bundle[k] for k in ("x", "top", "w", "h")} for bundle in plan["merged"]
+    }
+    reserve = 1.1 / plan["mpu"]
+    for label, name in zip(plan["units"], _name_boxes(plan), strict=True):
+        own = boxes[label["id"]]
+        assert name["x"] >= own["x"] - 1e-9 and name["x"] + name["w"] <= own["x"] + own["w"] + 1e-9
+        assert name["y"] >= own["top"] - 1e-9
+        assert name["y"] + name["h"] <= own["top"] + own["h"] + 1e-9
+    m01 = labels["DEMO-TCB-M01A"]
+    assert m01["y"] == pytest.approx(25.5 + reserve + (4 - reserve) / 2)
 
 
-def test_board_alternative_p1_keeps_unit_names_where_they_are() -> None:
-    """P1 「다른 안」 — 알약 자리 때문에 설비명을 비키지 않는다(지금은 묶음 곁 설비명을 제
-    상자 안에서 비킨다). 알약은 설비명과 겹치지 않는 더 바깥 빈 곳에 선다."""
-    body = {**_c2_floor(), "settings": {"paper": "A4", "margin": 5}}
-    still = {label["id"]: label["y"] for label in _alt_plan({**body, "groups": []}, None)["units"]}
-    now = _alt_plan(body, None)
-    alt = _alt_plan(body, "P1")
-
-    def moved(plan: dict[str, Any]) -> list[str]:
-        return [u["id"] for u in plan["units"] if abs(u["y"] - still[u["id"]]) > 1e-9]
-
-    assert moved(now) and not moved(alt)
-    names = _name_boxes(alt)
-    for group in alt["groups"]:
-        assert sum(_area(_pill_box(group), box) for box in names) <= 1e-9, group["name"]
-
-
-def test_board_alternative_p2_keeps_the_pill_inside_its_zone() -> None:
-    """P2 「다른 안」 — 알약을 묶음이 든 영역 테 안에 둔다(표지는 피하지 않는다). 지금은
-    「!」 표지를 피하느라 M01 알약이 TC Bonding 테(오른쪽 124.5칸)를 넘는다."""
-    body = {**_c2_floor(), "settings": {"paper": "A4", "margin": 5}}
-    right = 4 + 120.5
-
-    def pill(plan: dict[str, Any]) -> dict[str, float]:
-        return next(_pill_box(g) for g in plan["groups"] if g["key"].endswith("M01"))
-
-    now = pill(_alt_plan(body, None))
-    alt = pill(_alt_plan(body, "P2"))
-    assert now["x"] + now["w"] > right + 1e-6
-    assert 4 - 1e-9 <= alt["x"] and alt["x"] + alt["w"] <= right + 1e-9
+def test_a_large_pick_splits_the_bundle_into_module_cells_with_the_main_name_pill() -> None:
+    """크게 뽑는 「고른 곳」(묶음 M01 둘레 — A4 1칸이 4mm 남짓)은 메인 설비명 한 줄이 묶음 폭에
+    최소 글자로 들고 모듈 칸 끝 글자도 칸에 든다 — 모듈을 나눠 칸마다 끝 글자, Main 설비명은 알약
+    하나(그때 「!」 를 살리는 규칙 — P2)로 그린다. 같은 묶음을 층 전체 A4 로 뽑으면 한 객체다."""
+    floor = _c2_floor()
+    near = _run({"plan": [_split_view(floor, "DEMO-TCB-M01", "A4", 6)]})["plan"][0]
+    assert near["merged"] == []
+    assert [group["name"] for group in near["groups"]] == ["DEMO-TCB-M01"]
+    tails = {
+        label["id"]: label["lines"]
+        for label in near["units"]
+        if label["id"].startswith("DEMO-TCB-M01")
+    }
+    assert tails == {
+        "DEMO-TCB-M01A": ["A"],
+        "DEMO-TCB-M01B": ["B"],
+        "DEMO-TCB-M01C": ["C"],
+    }
+    assert _need(6, 4, ["DEMO-TCB-M01"], 6) <= near["mpu"]
+    whole = _run({"plan": [{**floor, "settings": {"paper": "A4", "margin": 5}}]})["plan"][0]
+    assert [bundle["key"] for bundle in whole["merged"]] == ["DEMO-TCB-M01", "DEMO-TCB-M02"]
+    assert near["mpu"] > whole["mpu"]
 
 
-def test_board_alternative_p3_writes_zone_tags_at_the_table_size() -> None:
-    """P3 「다른 안」 — 영역 이름표를 늘 표의 영역 글자(8pt)로. 지금은 그 판의 가장 작은
-    설비명 pt."""
-    body = {**_c2_floor(), "settings": {"paper": "A4", "margin": 5}}
-    now = _alt_plan(body, None)
-    alt = _alt_plan(body, "P3")
-    smallest = min(label["pt"] for label in now["units"])
-    assert {zone["pt"] for zone in now["zones"]} == {max(smallest, now["minPt"])} != {8}
-    assert {zone["pt"] for zone in alt["zones"]} == {8}
-
-
-def test_board_alternative_p4_lets_an_edge_unit_set_the_page_count() -> None:
-    """P4 「다른 안」 — 층 전체에서 캔버스 끝에 걸친 호기도 그 안 몫으로 쪽 수를 정한다(지금은
-    쪽 수를 늘리지 않고 이름이 안 들면 빠진 설비명으로 알린다). 「고른 곳」 은 그대로 `cut`."""
+def test_module_cells_do_not_set_the_page_count() -> None:
+    """쪽 수 · 1칸은 묶음을 메인 설비 한 객체로 보고 정한다 — 칸이 좁아(0.5칸) 끝 글자가 최소 글자로
+    들지 않는 묶음 하나가 층 전체를 여러 장으로 늘리지 않는다. 그 배율에서 그 묶음은 한 객체다."""
     units = _grid_units(8, 6)
-    edge = {**units[0], "id": "edge", "name": "DEMO-LGR-999", "x": 100 - 1.5, "top": 20}
+    mods = [
+        {
+            "id": f"m{k}",
+            "name": f"DEMO-PBD-001{tail}",
+            "x": 70 + 0.5 * k,
+            "top": 40,
+            "w": 0.5,
+            "h": 4,
+            "group": "DEMO-PBD-001",
+            "flag": False,
+            "offline": False,
+        }
+        for k, tail in enumerate("ABCDEFGHIJKL")
+    ]
+    group = {
+        "key": "DEMO-PBD-001",
+        "name": "DEMO-PBD-001",
+        "x": 70,
+        "top": 40,
+        "w": 6,
+        "h": 4,
+        "names": [m["name"] for m in mods],
+    }
     body = {
         "view": {"x": 0, "top": 0, "w": 100, "h": 60},
-        "units": [*units, edge],
-        "groups": [],
+        "units": [*units, *mods],
+        "groups": [group],
+        "columns": [],
+        "zones": [],
+        "settings": {"paper": "A4", "minPt": 8, "scope": "floor"},
+        "band": [],
+    }
+    plan = _run({"plan": [body]})["plan"][0]
+    alone = _run({"plan": [{**body, "units": units, "groups": []}]})["plan"][0]
+    assert len(plan["pages"]) == len(alone["pages"]) == 1
+    assert _need(0.5, 4, ["A"], 8) > plan["mpu"]
+    assert [bundle["key"] for bundle in plan["merged"]] == ["DEMO-PBD-001"]
+    assert plan["hidden"] == []
+    assert [label["id"] for label in plan["units"] if label["id"].startswith("m")] == ["m0"]
+
+
+def test_a_merged_bundle_that_never_fits_is_one_left_out_main_name() -> None:
+    """한 객체로도 최소 글자에 들지 않는 묶음(쪽 수 상한으로도)은 메인 설비명 하나로 빠진다 — 알림
+    수 · 제목 칸 이름은 모듈 수가 아니라 메인 설비 하나다."""
+    units = _grid_units(4, 3)
+    mods = [
+        {
+            "id": f"m{k}",
+            "name": f"DEMO-PBD-009{tail}",
+            "x": 60 + 0.25 * k,
+            "top": 40,
+            "w": 0.25,
+            "h": 0.3,
+            "group": "DEMO-PBD-009",
+            "flag": False,
+            "offline": False,
+        }
+        for k, tail in enumerate("AB")
+    ]
+    group = {"key": "DEMO-PBD-009", "name": "DEMO-PBD-009", "x": 60, "top": 40, "w": 0.5, "h": 0.3}
+    body = {
+        "view": {"x": 0, "top": 0, "w": 100, "h": 60},
+        "units": [*units, *mods],
+        "groups": [group],
         "columns": [],
         "zones": [],
         "settings": {"paper": "A4", "scope": "floor"},
         "band": [],
     }
-    now = _alt_plan(body, None)
-    alt = _alt_plan(body, "P4")
-    assert len(now["pages"]) == 1 and now["hidden"] == ["edge"]
-    assert len(alt["pages"]) > 1 and alt["hidden"] == []
-    assert "edge" in [label["id"] for label in alt["units"]]
-    picked = _alt_plan({**body, "settings": {"paper": "A4", "scope": "pick"}}, "P4")
-    assert len(picked["pages"]) == 1 and picked["cut"] == ["edge"]
+    plan = _run({"plan": [body]})["plan"][0]
+    assert plan["hidden"] == ["m0"]
+    assert plan["missing"] == {"n": 1, "names": ["DEMO-PBD-009"], "more": 0}
+    assert [bundle["key"] for bundle in plan["merged"]] == ["DEMO-PBD-009"]
 
 
-def test_board_alternative_p5_drops_the_badge_strip_from_the_name_room() -> None:
-    """P5 「다른 안」 — 표지 몫을 이름 자리에서 빼지 않는다(표지는 그대로 서고 이름은 상자 가운데).
-    표지 몫 때문에 여러 장이 되던 납작한 상자(지금 동작 — 위 시험)가 한 장이 된다."""
-    unit = {
-        "id": "u1",
-        "name": "LGR-01",
-        "x": 10,
-        "top": 10,
-        "w": 10,
-        "h": 2,
-        "group": None,
-        "flag": True,
-        "offline": False,
-    }
-    body = {
-        "view": {"x": 0, "top": 0, "w": 160, "h": 100},
-        "units": [unit],
+# ---------------------------------------------------------------------------- 빠진 설비명 — 제목 칸
+
+
+def _missing_body(edges: int) -> dict[str, Any]:
+    """층 전체 A4 — 합성 격자 8 × 6 과 캔버스 오른쪽 끝(100칸)에 반쯤 걸친 호기 edges 대(이름이
+    캔버스 안 몫에 들지 않아 빠짐). 제목 칸은 파이썬 낱말(`PRINT_WORDS`) 그대로."""
+    units = _grid_units(8, 6)
+    for k in range(edges):
+        units.append(
+            {
+                **units[0],
+                "id": f"edge{k}",
+                "name": f"DEMO-LGR-9{k:02d}",
+                "x": 98.5,
+                "top": 2 + 6 * k,
+            }
+        )
+    words = {**space_layout_editor.PRINT_WORDS, "title": "C1 2F 레이아웃", "scenario": ""}
+    entries = [{"label": text, "look": "fill", "fill": "#AABBCC"} for text in _LEGEND]
+    return {
+        "view": {"x": 0, "top": 0, "w": 100, "h": 60},
+        "units": units,
         "groups": [],
         "columns": [],
         "zones": [],
-        "settings": {"paper": "A4", "minPt": 7, "margin": 5, "scope": "floor"},
-        "band": [{"text": "C1 2F 레이아웃", "pt": 11, "weight": 700, "row": 0}],
+        "settings": {"paper": "A4", "scope": "floor"},
+        "title": {
+            "words": words,
+            "entries": entries,
+            "values": {"asOf": "2026-12-01", "today": "2026-12-02", "assumption": False},
+        },
     }
-    now = _alt_plan(body, None)
-    alt = _alt_plan(body, "P5")
-    assert now["cols"] * now["rows"] > 1
-    assert (alt["cols"], alt["rows"]) == (1, 1)
-    assert alt["badges"]["u1"]["flag"] is not None
-    assert alt["units"][0]["y"] == 10 + 2 / 2
+
+
+def test_a_left_out_name_is_written_in_the_title_strip_on_the_same_single_sheet() -> None:
+    """빠진 설비명은 알림창만이 아니라 종이 제목 칸에도 적는다 — 「이름 빠짐 1 — DEMO-LGR-900」
+    (인쇄 물음 보드 답 P4 (다)). 쪽 수 · 1칸 · 띠 높이는 빠진 호기가 없을 때와 같다(1장 그대로 —
+    띠의 남는 자리에 든다). 칸은 굵게, 띠 안에 든다."""
+    without = _run({"planBand": [_missing_body(0)]})["planBand"][0]
+    out = _run({"planBand": [_missing_body(1)]})["planBand"][0]
+    plan = out["plan"]
+    assert plan["hidden"] == ["edge0"] and len(plan["pages"]) == 1
+    assert plan["missing"] == {"n": 1, "names": ["DEMO-LGR-900"], "more": 0}
+    assert plan["mpu"] == pytest.approx(without["plan"]["mpu"])
+    assert plan["band"]["height"] == pytest.approx(without["plan"]["band"]["height"])
+    (page,) = out["pages"]
+    (cell,) = [item for item in page["items"] if item["text"].startswith("이름 빠짐")]
+    assert cell["text"] == "이름 빠짐 1 — DEMO-LGR-900"
+    assert cell["weight"] == 700 and cell["strong"] is True and cell["row"] == 0
+    for item in page["items"]:
+        assert item["y"] + item["pt"] * 25.4 / 72 * 1.35 / 2 <= plan["band"]["height"] + 1e-6
+        assert item["x"] + item["w"] <= plan["band"]["text"] + 1e-6
+    assert without["plan"]["missing"] is None
+    assert not [i for i in without["pages"][0]["items"] if i["text"].startswith("이름 빠짐")]
+
+
+def test_many_left_out_names_list_the_first_three_and_count_the_rest() -> None:
+    """빠진 설비명이 많으면 앞 세 개(`missingMax`)와 「외 n」 — 칸은 띠 안에 든다."""
+    out = _run({"planBand": [_missing_body(5)]})["planBand"][0]
+    plan = out["plan"]
+    assert plan["hidden"] == [f"edge{k}" for k in range(5)]
+    assert plan["missing"] == {
+        "n": 5,
+        "names": ["DEMO-LGR-900", "DEMO-LGR-901", "DEMO-LGR-902"],
+        "more": 2,
+    }
+    texts = [item["text"] for item in out["pages"][0]["items"]]
+    assert "이름 빠짐 5 — DEMO-LGR-900 · DEMO-LGR-901 · DEMO-LGR-902 외 2" in texts
+    for item in out["pages"][0]["items"]:
+        assert item["y"] + item["pt"] * 25.4 / 72 * 1.35 / 2 <= plan["band"]["height"] + 1e-6
+
+
+def test_missing_name_cells_fill_python_words_and_drop_the_printed_prefix() -> None:
+    """「이름 빠짐」 칸 글은 파이썬 낱말(`missing` · `missingMore`)의 자리에 값만 끼운 것이다(React
+    결정 4) — 종이가 공통 앞글자를 떼었으면 빠진 이름도 뗀다(「PBD-014」). 칸은 첫 줄 끝(뗀 앞글자
+    칸 뒤, 범례 앞)이다."""
+    words = dict(space_layout_editor.PRINT_WORDS)
+    assert "{n}" in words["missing"] and "{names}" in words["missing"]
+    assert "{names}" in words["missingMore"] and "{n}" in words["missingMore"]
+    one, many, nothing = _run(
+        {
+            "missing": [
+                [["DEMO-PBD-014"], "DEMO-", 3],
+                [["A1", "B2", "C3", "D4"], "", 3],
+                [[], "", 3],
+            ]
+        }
+    )["missing"]
+    assert one == {"n": 1, "names": ["PBD-014"], "more": 0}
+    assert many == {"n": 4, "names": ["A1", "B2", "C3"], "more": 1}
+    assert nothing == {"n": 0, "names": [], "more": 0}
+    values = {"mm": "1.79", "pages": 1, "prefix": "DEMO-"}
+    entries = [{"label": "PKG 5대", "look": "fill", "fill": "#AABBCC"}]
+    first, second, empty = _run(
+        {
+            "title": [
+                [words, {**values, "missing": one}, entries],
+                [words, {**values, "missing": many}, entries],
+                [words, {**values, "missing": nothing}, entries],
+            ]
+        }
+    )["title"]
+    texts = [cell["text"] for cell in first]
+    assert texts[-2:] == ["이름 빠짐 1 — PBD-014", "PKG 5대"]
+    assert texts[-3] == "설비명 앞 「DEMO-」 생략"
+    assert [cell["text"] for cell in second][-2] == "이름 빠짐 4 — A1 · B2 · C3 외 1"
+    assert not [cell for cell in empty if cell["text"].startswith("이름 빠짐")]
+
+
+@pytest.mark.parametrize(
+    ("edges", "legend", "scenario", "outcome"),
+    [
+        (5, 60, "가" * 60, "fewer"),
+        (3, 40, "설비 시나리오 · 가정 · 증설안 r3 (2026-11-30) " * 3, "taller"),
+    ],
+    ids=["fewer-names", "taller-strip"],
+)
+def test_the_missing_cell_fits_the_strip_with_fewer_names_or_one_more_line(
+    edges: int, legend: int, scenario: str, outcome: str
+) -> None:
+    """띠의 남는 자리가 모자라면 이름 수를 줄여 「외 n」 으로 넣고(적어도 하나), 하나도 안 들면 그
+    칸을 넣어 띠를 다시 재 한 번 더 짠다 — 어느 쪽이든 칸은 띠 안에 들고 A3 한 장은 그대로다.
+    표본: 범례 칸이 많고 설비 시나리오 글이 긴 A3 층 전체."""
+    body = _missing_body(edges)
+    body["settings"]["paper"] = "A3"
+    body["title"]["entries"] = [
+        {"label": f"{_LEGEND[k % len(_LEGEND)]} {k}", "look": "fill", "fill": "#AABBCC"}
+        for k in range(legend)
+    ]
+    body["title"]["words"] = {**body["title"]["words"], "scenario": scenario}
+    alone = {**body, "units": [u for u in body["units"] if not u["id"].startswith("edge")]}
+    out, base = _run({"planBand": [body, alone]})["planBand"]
+    plan = out["plan"]
+    assert len(plan["pages"]) == len(base["plan"]["pages"]) == 1
+    assert plan["missing"]["n"] == edges
+    if outcome == "fewer":
+        assert plan["missing"]["names"] == ["DEMO-LGR-900"] and plan["missing"]["more"] == edges - 1
+        assert plan["band"]["height"] == pytest.approx(base["plan"]["band"]["height"])
+    else:
+        assert plan["band"]["height"] > base["plan"]["band"]["height"] + 1
+    texts = [item["text"] for item in out["pages"][0]["items"]]
+    assert [text for text in texts if text.startswith(f"이름 빠짐 {edges} — DEMO-LGR-900")]
+    for item in out["pages"][0]["items"]:
+        assert item["y"] + item["pt"] * 25.4 / 72 * 1.35 / 2 <= plan["band"]["height"] + 1e-6
