@@ -27,7 +27,8 @@
 8. **정리 줄**(설비 일정이 설 때만) — 값 표지, 필요 단축 일정 화면 링크(그 화면 카드에서 온 방문 —
    도착 「← 필요 단축 일정」 이 같은 길 — 만 빼고 늘, 일정 부족 달이 있는 공정에도 — 2026-11-10 답
    Q2-8 · `shortening_link_needed`).
-9. **Guide**(`guides/process_capa_detail.md`) — 헤더의 Guide 단추.
+9. **Guide** — 헤더의 Guide 단추가 따라하기 가이드(`guides/howto/process_capa_detail/`) 옆
+   창을 열고, 글 Guide(`guides/process_capa_detail.md`)는 그 창의 「설정 사전」 이다.
 
 입력은 이 화면이 직접 모은다.
 
