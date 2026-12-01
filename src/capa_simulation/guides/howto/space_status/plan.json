@@ -1,0 +1,426 @@
+{
+  "page": "Space 현황",
+  "version": "space_status@2026-12-01",
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "scale": 2
+  },
+  "mask": [
+    "named:SIDEBAR_FOOTER"
+  ],
+  "params": {
+    "assumption_scenario": {
+      "type": "text",
+      "default": "셋업 가속안",
+      "about": "사이드바 설비 시나리오 팝업 「설비 시나리오」 칸에서 고를 가정 설비 시나리오 이름(앞부분만 적어도 첫 일치를 고른다)"
+    }
+  },
+  "states": [
+    {
+      "id": "01_space_main",
+      "page": "Space 현황",
+      "note": "Space 현황 첫 화면 — S.PKG FAB 전체 배치와 사이드바 「Space 도면」 상자",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "enter_app"
+        },
+        {
+          "op": "nav",
+          "text": "Space 현황"
+        }
+      ],
+      "targets": {
+        "space_box": "key:sidebar_page_box_space",
+        "fab_stage": "key:space_fab_stage",
+        "fab_edit": "key:space_fab_edit_mode",
+        "unit_search": "key:space_status_unit_search",
+        "floor_jump": "key:space_status_floor_jump_fab"
+      }
+    },
+    {
+      "id": "02_space_floor_list",
+      "page": "Space 현황",
+      "note": "FAB 전체 도면 아래 「층 목록」 표와 머리의 「사용 편집」 스위치",
+      "from": "01_space_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "scroll",
+          "target": "key:space_floor_list_head",
+          "block": "start"
+        }
+      ],
+      "targets": {
+        "floor_table": "key:space_status_floor_table",
+        "use_edit": "key:space_floor_state_edit"
+      }
+    },
+    {
+      "id": "03_space_use_edit",
+      "page": "Space 현황",
+      "note": "「사용 편집」 을 켠 층 사용 편집표(고치지 않고 저장도 누르지 않는다)",
+      "from": "02_space_floor_list",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "key:space_floor_state_edit"
+        },
+        {
+          "op": "scroll",
+          "target": "key:space_floor_list_head",
+          "block": "start"
+        }
+      ],
+      "targets": {
+        "use_edit": "key:space_floor_state_edit",
+        "use_buildings": "key:space_floor_state_buildings",
+        "use_grid": "named:GRID",
+        "use_save": "named:KEY_BUTTON(space_floor_state_save)",
+        "use_revert": "named:KEY_BUTTON(space_floor_state_revert)"
+      }
+    },
+    {
+      "id": "04_space_fab_edit",
+      "page": "Space 현황",
+      "note": "FAB 전체에서 「배치 편집」 을 켠 FAB 편집기와 저장 상자(적용 · 저장은 누르지 않는다)",
+      "from": "01_space_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "key:space_fab_edit_mode"
+        },
+        {
+          "op": "wait_idle",
+          "seconds": 20
+        }
+      ],
+      "targets": {
+        "fab_stage": "key:space_fab_stage",
+        "fab_edit": "key:space_fab_edit_mode",
+        "save_panel": "key:space_unsaved_layout_panel",
+        "layout_save": "named:KEY_BUTTON(space_layout_save)"
+      }
+    },
+    {
+      "id": "05_space_search_open",
+      "page": "Space 현황",
+      "note": "사이드바 「설비 찾기」 칸을 눌러 설비명 목록을 편 모습",
+      "from": "01_space_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "key:space_status_unit_search"
+        }
+      ],
+      "targets": {
+        "unit_search": "key:space_status_unit_search"
+      }
+    },
+    {
+      "id": "06_space_search_pick",
+      "page": "Space 현황",
+      "note": "목록 첫 설비를 골라 그 층이 열린 모습(첫 설비는 미배치라 층만 열린다)",
+      "from": "05_space_search_open",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "key",
+          "key": "Enter"
+        },
+        {
+          "op": "wait_idle",
+          "seconds": 20
+        }
+      ],
+      "targets": {
+        "place_row": "key:space_box_place_row",
+        "floor_stage": "key:space_floor_stage"
+      }
+    },
+    {
+      "id": "07_space_jump_open",
+      "page": "Space 현황",
+      "note": "사이드바 「층 바로 가기」 칸을 눌러 층 목록을 편 모습",
+      "from": "01_space_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "key:space_status_floor_jump_fab"
+        }
+      ],
+      "targets": {
+        "floor_jump": "key:space_status_floor_jump_fab",
+        "floor_option": "text:C1 2F"
+      }
+    },
+    {
+      "id": "08_space_floor",
+      "page": "Space 현황",
+      "note": "C1 2F 층 상세 — 기준일 페이더 · 범례 · 도면, 사이드바 상자의 스위치",
+      "from": "07_space_jump_open",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "text:C1 2F"
+        },
+        {
+          "op": "wait_idle",
+          "seconds": 20
+        }
+      ],
+      "targets": {
+        "floor_stage": "key:space_floor_stage",
+        "place_row": "key:space_box_place_row",
+        "fab_button": "key:space_status_fab_breadcrumb",
+        "layout_edit": "key:space_layout_edit_mode",
+        "space_box": "key:sidebar_page_box_space"
+      }
+    },
+    {
+      "id": "09_space_color",
+      "page": "Space 현황",
+      "note": "사이드바 「Space 조건」 카드를 펼친 모습 — 색 기준 · 그룹 체크",
+      "from": "08_space_floor",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "named:EXPANDER(condition_card_space)"
+        },
+        {
+          "op": "scroll",
+          "target": "named:EXPANDER(condition_card_space)",
+          "block": "center"
+        }
+      ],
+      "targets": {
+        "space_card": "named:EXPANDER(condition_card_space)"
+      }
+    },
+    {
+      "id": "10_space_capa",
+      "page": "Space 현황",
+      "note": "색 기준 「투자Capa」 — 그룹 체크와 청록 단계로 칠한 도면",
+      "from": "09_space_color",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:투자Capa"
+        },
+        {
+          "op": "wait_idle",
+          "seconds": 20
+        }
+      ],
+      "targets": {
+        "color_radio": "named:WIDGET(색 기준)",
+        "color_groups": "key:space_color_groups",
+        "floor_stage": "key:space_floor_stage"
+      }
+    },
+    {
+      "id": "11_space_short",
+      "page": "Space 현황",
+      "note": "색 기준 「필요 단축」 — 단축 구간 색 · 배지, 사이드바 목표 확보율 줄",
+      "from": "10_space_capa",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:필요 단축"
+        },
+        {
+          "op": "wait_idle",
+          "seconds": 90
+        }
+      ],
+      "targets": {
+        "level": "key:condition_field_space_target",
+        "floor_stage": "key:space_floor_stage"
+      }
+    },
+    {
+      "id": "12_space_level_popup",
+      "page": "Space 현황",
+      "note": "사이드바 「목표 확보율」 칸을 눌러 연 팝업(고르지 않는다)",
+      "from": "11_space_short",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "open_popup",
+          "target": "key:condition_field_space_target"
+        }
+      ],
+      "targets": {
+        "level_dialog": "named:DIALOG"
+      }
+    },
+    {
+      "id": "13_space_short_lower",
+      "page": "Space 현황",
+      "note": "필요 단축 보기의 도면 아래 칸 — 이 층 요약 · 공정 칩 · 단축할 호기 표",
+      "from": "12_space_level_popup",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "key",
+          "key": "Escape"
+        },
+        {
+          "op": "scroll",
+          "target": "key:space_shortening_slot",
+          "block": "start"
+        }
+      ],
+      "targets": {
+        "short_panel": "key:space_shortening_slot"
+      }
+    },
+    {
+      "id": "14_space_arrival",
+      "page": "Space 현황",
+      "note": "사이드바 「반입 일정」 을 켠 층 도면 — 반입 전 호기에 반입 일정",
+      "from": "08_space_floor",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "key:space_arrival_dates_v1"
+        }
+      ],
+      "targets": {
+        "arrival": "key:space_arrival_dates_v1",
+        "floor_stage": "key:space_floor_stage"
+      }
+    },
+    {
+      "id": "15_space_edit",
+      "page": "Space 현황",
+      "note": "층에서 「배치 편집」 을 켠 편집기와 저장 상자(옮기기 · 적용 · 저장은 하지 않는다)",
+      "from": "14_space_arrival",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "key:space_layout_edit_mode"
+        },
+        {
+          "op": "wait_idle",
+          "seconds": 20
+        }
+      ],
+      "targets": {
+        "floor_stage": "key:space_floor_stage",
+        "layout_edit": "key:space_layout_edit_mode",
+        "save_panel": "key:space_unsaved_layout_panel",
+        "layout_details": "button:변경 내용",
+        "layout_save": "named:KEY_BUTTON(space_layout_save)"
+      }
+    },
+    {
+      "id": "16_space_assume_popup",
+      "page": "설비 시나리오 팝업",
+      "note": "사이드바 설비 시나리오 칸 → 팝업에서 가정 설비 시나리오를 고른 모습(불러오기 전)",
+      "from": "01_space_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "open_popup",
+          "target": "key:condition_field_equipment_scenario"
+        },
+        {
+          "op": "fill",
+          "label": "설비 시나리오",
+          "value": {
+            "param": "assumption_scenario",
+            "default": "셋업 가속안"
+          }
+        }
+      ],
+      "targets": {
+        "scen_select": "named:WIDGET(설비 시나리오)",
+        "scen_load": "button:불러오기"
+      }
+    },
+    {
+      "id": "17_space_assume_loaded",
+      "page": "Space 현황",
+      "note": "가정 설비 시나리오를 불러온 FAB 전체 — 설비 시나리오 칸 「가정 배치」, 견주기 스위치가 풀림",
+      "from": "16_space_assume_popup",
+      "writes": "session",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:불러오기"
+        },
+        {
+          "op": "wait_idle",
+          "seconds": 30
+        }
+      ],
+      "targets": {
+        "equipment_field": "key:condition_field_equipment_scenario",
+        "switch_official": "key:space_switch_to_official"
+      }
+    },
+    {
+      "id": "18_space_assume_floor",
+      "page": "Space 현황",
+      "note": "가정 배치에서 옮긴 호기가 들어온 C2 3F 층",
+      "from": "17_space_assume_loaded",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "key:space_status_floor_jump_fab"
+        },
+        {
+          "op": "scroll",
+          "target": "text:C2 3F",
+          "block": "center"
+        },
+        {
+          "op": "click",
+          "target": "text:C2 3F"
+        },
+        {
+          "op": "wait_idle",
+          "seconds": 20
+        }
+      ],
+      "targets": {
+        "place_row": "key:space_box_place_row",
+        "floor_stage": "key:space_floor_stage"
+      }
+    },
+    {
+      "id": "19_space_compare",
+      "page": "Space 현황",
+      "note": "「공식과 견주기」 를 켠 C2 3F — 옮긴 호기의 공식 자리 표시",
+      "from": "18_space_assume_floor",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "key:space_compare_official_v1"
+        },
+        {
+          "op": "wait_idle",
+          "seconds": 20
+        }
+      ],
+      "targets": {
+        "compare": "key:space_compare_official_v1",
+        "floor_stage": "key:space_floor_stage"
+      }
+    }
+  ]
+}

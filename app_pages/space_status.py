@@ -820,7 +820,7 @@ else:
 # 본문 머리에는 적용 이력 줄을 두지 않는다 — 배치도가 쓸 자리다
 # (2026-10-01 사용자 결정). 사이드바 메뉴 이름은 그대로다.
 render_page_header("Space 현황", show_status=False)
-render_page_guide("space_status", title="Space 현황")
+render_page_guide("space_status", title="Space 현황", howto="space_status")
 # 저장 알림·버림 알림은 늘 서 있는 한 칸 안에 그린다 — 알림이 생기고 사라질 때 아래 key 있는
 # 묶음의 자리가 밀리면 `st.rerun()` 으로 끊긴 회차의 사본이 남는다(가용설비 현황과 같은 까닭).
 notices = st.container()
