@@ -107,6 +107,11 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         page = context.new_page()
         errors: list[str] = []
         failed: list[str] = []
+        posts: list[str] = []
+        page.on(
+            "request",
+            lambda request: posts.append(request.url) if request.method == "POST" else None,
+        )
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on(
             "response",
@@ -353,6 +358,37 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 "refused": refused,
                 "value": applied["shell"]["values"][0][0],
                 "applied": applied["applied"],
+            },
+        )
+
+        # 「변경사항 적용」 은 늘 켜 둔다(UI-INP-07) — 칸 편집기를 연 채 누르면 그 고침까지
+        # 서버에 닿은 뒤 적용하고, 고친 칸이 없는 누름은 아무것도 보내지 않는다
+        apply_button = page.get_by_role("button", name="변경사항 적용")
+        cell(2, vc0).click()
+        page.keyboard.type("55")
+        enabled_while_editing = apply_button.is_enabled()
+        apply_button.click()
+        after_editing = server_state()
+        for _ in range(100):
+            if after_editing["applied"] >= 2:
+                break
+            page.wait_for_timeout(200)
+            after_editing = server_state()
+        applies_before = sum(1 for item in posts if item.endswith("/apply"))
+        apply_button.click()
+        page.wait_for_timeout(400)
+        applies_after = sum(1 for item in posts if item.endswith("/apply"))
+        check(
+            "apply_while_editing",
+            enabled_while_editing
+            and after_editing["shell"]["values"][2][0] == 55.0
+            and after_editing["applied"] == 2
+            and applies_after == applies_before,
+            {
+                "enabledWhileEditing": enabled_while_editing,
+                "value": after_editing["shell"]["values"][2][0],
+                "applied": after_editing["applied"],
+                "noChangeClickSentApply": applies_after - applies_before,
             },
         )
         page.screenshot(path=str(args.out / "grid-server.png"))

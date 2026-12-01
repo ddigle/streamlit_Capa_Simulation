@@ -166,3 +166,26 @@ describe('보내기 장치 — 한 요청의 크기는 서버 상한 안', () =>
     expect(transport.bodies.flatMap((body) => body.ops).length).toBe(7)
   })
 })
+
+describe('보내기 장치 — 다 보낸 뒤 판정(settled)', () => {
+  it('보내는 중이면 답이 와 목록이 빈 뒤 풀리고, 거절 뒤에는 곧바로 풀린다', async () => {
+    const store = new GridStore(TWO)
+    const transport = new Manual()
+    const sender = new OpSender(store, transport, START)
+    await sender.settled()
+    sender.queue({ op: 'write', rows: ['A'], cols: ['202701'], values: [['5']] }, [{ r: 0, vc: 0, value: 5, bad: null }])
+    sender.queue({ op: 'write', rows: ['B'], cols: ['202701'], values: [['6']] }, [{ r: 1, vc: 0, value: 6, bad: null }])
+    let done = false
+    const waiting = sender.settled().then(() => (done = true))
+    transport.release([{ r: 0, c: 0, v: 5, dirty: true, bad: null }], { cells: 1 })
+    await vi.waitFor(() => expect(transport.bodies).toHaveLength(2))
+    expect(done).toBe(false)
+    transport.release([{ r: 1, c: 0, v: 6, dirty: true, bad: null }], { cells: 2 })
+    await waiting
+    expect(sender.snapshot().counts.cells).toBe(2)
+    const refused = new OpSender(new GridStore(TWO), new Failing(404), START)
+    refused.queue({ op: 'undo' })
+    await refused.settled()
+    expect(refused.snapshot().state).toBe('refused')
+  })
+})

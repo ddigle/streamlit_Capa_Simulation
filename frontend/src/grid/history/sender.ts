@@ -110,6 +110,20 @@ export class OpSender {
     return this.box.ops.some((op) => op.op !== 'undo' && op.op !== 'redo')
   }
 
+  /** 보낼 목록이 비고 가는 요청이 없을 때(또는 서버가 거절한 뒤) 풀린다 — 「변경사항 적용」 이 누른 때의 고침까지 서버에 닿은
+   * 뒤 판정하게(UI-INP-07 — 편집기를 연 채 · Enter 직후 누름도 버리지 않는다). 닿지 않아 다시 보내는 동안은 기다린다. */
+  settled(): Promise<void> {
+    const done = () => this.status.state === 'refused' || (!this.inFlight && !this.box.ops.length)
+    if (done()) return Promise.resolve()
+    return new Promise((resolve) => {
+      const off = this.subscribe(() => {
+        if (!done()) return
+        off()
+        resolve()
+      })
+    })
+  }
+
   undo(): boolean {
     return this.queue({ op: 'undo' })
   }

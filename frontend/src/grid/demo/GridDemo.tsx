@@ -94,8 +94,13 @@ function DemoBody(props: { loaded: Loaded; readOnly: boolean; setReadOnly: (valu
     }
   }, [])
 
+  // 두 단추는 누른 때의 고침(편집기를 연 채 · Enter 직후)이 서버에 닿은 뒤 판정한다(UI-INP-07 — 잠긴 단추에 닿아 누름이 버려지지
+  // 않게 늘 켜 둔다). 고친 칸이 없으면 아무것도 하지 않는다(알리지도 않는다).
   const discard = useCallback(async () => {
     if (!draftId) return
+    await sender.settled()
+    const now = sender.snapshot()
+    if (now.state === 'refused' || !now.counts.cells) return
     try {
       const state = await discardDraft(draftId)
       store.applyPatch(state.patch ?? [])
@@ -108,8 +113,11 @@ function DemoBody(props: { loaded: Loaded; readOnly: boolean; setReadOnly: (valu
 
   const apply = useCallback(async () => {
     if (!draftId) return
+    await sender.settled()
+    const now = sender.snapshot()
+    if (now.state === 'refused' || !now.counts.cells) return
     try {
-      const state = await applyDraft(draftId, sender.snapshot().rev)
+      const state = await applyDraft(draftId, now.rev)
       if (state.shell) store.replaceShell(state.shell)
       sender.reset(state)
       onMessage(`${state.applied_cells ?? 0}칸을 편집본에 적용했습니다 — 저장은 아직입니다`)
@@ -118,7 +126,7 @@ function DemoBody(props: { loaded: Loaded; readOnly: boolean; setReadOnly: (valu
     }
   }, [draftId, store, sender, onMessage])
 
-  const busy = status.pending > 0
+  const editable = !readOnly && Boolean(draftId) && status.state !== 'refused'
   return (
     <section aria-label={loaded.title}>
       <p className="cg-demo-title">{loaded.title}</p>
@@ -129,12 +137,14 @@ function DemoBody(props: { loaded: Loaded; readOnly: boolean; setReadOnly: (valu
         <button type="button" onClick={() => sender.redo()} disabled={readOnly || !status.counts.redo}>
           다시 실행
         </button>
-        <button type="button" onClick={() => void discard()} disabled={readOnly || !draftId || busy || !status.counts.cells}>
-          편집 취소
-        </button>
-        <button type="button" onClick={() => void apply()} disabled={readOnly || !draftId || busy || !status.counts.cells}>
+        <button type="button" onClick={() => void apply()} disabled={!editable}>
           변경사항 적용
         </button>
+        {status.counts.cells || status.pending ? (
+          <button type="button" onClick={() => void discard()} disabled={!editable}>
+            편집 취소
+          </button>
+        ) : null}
         <label>
           <input type="checkbox" checked={readOnly} onChange={(event) => setReadOnly(event.target.checked)} /> 읽기 전용
         </label>
