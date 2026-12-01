@@ -1,0 +1,46 @@
+{
+ "about": "React 판 점검표 처분 기록 — 웨이브 A(2026-12-02). 처분: 통과(시험 · 브라우저 · 지문) · 코드(코드를 읽어 확인) · 부분 · 실패(아직 없음) · 해당 없음(D7 자리 상자 — 합성 샘플 보기는 옮기지 않음) · 다른 화면(그 갈래 몫) · 장치(Streamlit 회차 장치). 짓는 곳 worklog/react-trial/rs-wave-a/make_checklist_eval.py.",
+ "scope": "생산 진도 점검표 4항목 전부",
+ "summary": {
+  "코드": 1,
+  "통과": 3
+ },
+ "rows": [
+  {
+   "owner": "production_progress",
+   "evidence": "",
+   "id": "test_app_navigation::test_a_screen_that_reads_no_common_condition_shows_none",
+   "confidence": "상",
+   "verdict": "코드",
+   "note": "선언 reads_* 거짓 — 바깥 틀이 조회 조건 구역을 세우지 않는다",
+   "sentence": "(a screen that reads no common condition shows none)"
+  },
+  {
+   "owner": "production_progress",
+   "evidence": "지문 대조(같은 합성 DB · 같은 오늘) · 브라우저(browse_wave_a.py)",
+   "id": "test_production_progress_page::test_each_page_draws_one_module_slot_without_opening_any_database",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "넷 모두 점선 하나 · DB 안 엶",
+   "sentence": "(each page draws one module slot without opening any database)"
+  },
+  {
+   "owner": "production_progress",
+   "evidence": "지문 대조(같은 합성 DB · 같은 오늘)",
+   "id": "test_production_progress_page::test_the_sample_pages_look_exactly_like_the_head_but_for_the_name",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "몸 덩이 넷 같음",
+   "sentence": "샘플 셋은 머리 화면 「이대로」 다(prog-02) — 제목을 뺀 머리말 · 자리가 넷 모두 같다."
+  },
+  {
+   "owner": "production_progress",
+   "evidence": "브라우저(browse_wave_a.py)",
+   "id": "test_production_progress_page::test_the_slot_colours_follow_the_theme_tokens",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "점선 · 면 · 글 색은 토큰 변수(어두운 테마 사진)",
+   "sentence": "자리 테두리 · 면 · 글 색은 그 회차 테마의 토큰이다 — 색 글자를 적지 않는다."
+  }
+ ]
+}

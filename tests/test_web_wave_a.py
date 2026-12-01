@@ -402,6 +402,20 @@ def test_voc_writes_end_to_end(app: Any) -> None:
     from capa_simulation.services.voc_board import VOC_POST_GONE_ON_DELETE
 
     assert again["data"]["notices"][0]["full"] == VOC_POST_GONE_ON_DELETE
+    status, gone = _send(
+        app, "PATCH", f"/api/v1/voc/posts/{post_id}", {"resolved": False}, key="voc-res-1-gone"
+    )
+    assert status == 409 and gone["data"]["notices"][0]["code"] == "FL-03"
+    assert gone["data"]["notices"][0]["full"].startswith("그 사이 지운 글입니다")
+    # 지운 글 · 입력 거절(작성자 빈칸)이 겹쳐도 「그 사이 지운 글」 이다(저장소는 입력을 먼저 본다).
+    status, both = _send(
+        app,
+        "POST",
+        f"/api/v1/voc/posts/{post_id}/replies",
+        {**reply, "author": ""},
+        key="voc-reply-1-both",
+    )
+    assert status == 409 and both["data"]["kept"] == "확인했습니다."
     status, late = _send(
         app, "POST", f"/api/v1/voc/posts/{post_id}/replies", reply, key="voc-reply-1-gggg"
     )

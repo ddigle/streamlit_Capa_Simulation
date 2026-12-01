@@ -1,0 +1,137 @@
+{
+ "about": "React 판 점검표 처분 기록 — 웨이브 A(2026-12-02). 처분: 통과(시험 · 브라우저 · 지문) · 코드(코드를 읽어 확인) · 부분 · 실패(아직 없음) · 해당 없음(D7 자리 상자 — 합성 샘플 보기는 옮기지 않음) · 다른 화면(그 갈래 몫) · 장치(Streamlit 회차 장치). 짓는 곳 worklog/react-trial/rs-wave-a/make_checklist_eval.py.",
+ "scope": "효율 실적 (구현중) 점검표 14항목 전부",
+ "summary": {
+  "해당 없음": 12,
+  "부분": 1,
+  "통과": 1
+ },
+ "rows": [
+  {
+   "owner": "actual_efficiency",
+   "evidence": "",
+   "id": "test_app_navigation::test_a_deferred_panel_screen_stands_heading_panel_then_its_card",
+   "confidence": "상",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "공통 줄 없이 카드를 세우는 구현 중 화면은 `has_condition_cards` 를 선언하지 않는다 — 제목은 「샘플 데이터」 줄이 미룬 패널을 열 때 함께 선다. 그 줄이 카드보다 먼저라는 차례에 기대므로 카드"
+  },
+  {
+   "owner": "actual_efficiency",
+   "evidence": "",
+   "id": "test_app_navigation::test_the_shared_sample_switch_stays_on_across_sample_pages",
+   "confidence": "상",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "「샘플 데이터」 스위치는 샘플 화면 전체가 나눠 쓴다. 두 번째 화면에서도 켜진 채다."
+  },
+  {
+   "owner": "actual_efficiency",
+   "evidence": "",
+   "id": "test_performance_actual_tabs::test_closed_summary_and_action_tabs_draw_nothing",
+   "confidence": "하",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "(closed summary and action tabs draw nothing)"
+  },
+  {
+   "owner": "actual_efficiency",
+   "evidence": "",
+   "id": "test_performance_actual_tabs::test_opening_a_tab_draws_it_in_that_run",
+   "confidence": "하",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "(opening a tab draws it in that run)"
+  },
+  {
+   "owner": "actual_efficiency",
+   "evidence": "",
+   "id": "test_performance_actual_tabs::test_reading_notes_are_tooltips_not_lines_in_the_open_tab",
+   "confidence": "하",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "구획을 읽는 법(Gap · 순위 · 점수 셈)은 구획 제목 풍선이다 — 열린 탭 자리에는 설명 캡션이 없다 (설계 규칙 UI-TXT-01 · UI-TXT-02, 합성 데모라 빈 결과 줄도 서지 않는다). 요약 탭의 "
+  },
+  {
+   "owner": "actual_efficiency",
+   "evidence": "",
+   "id": "test_performance_actual_tabs::test_the_detail_conditions_stand_in_the_sidebar_card_while_the_tab_is_open",
+   "confidence": "하",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "상세 분석의 조회 조건(분석 기간 · 공정 · 제품)은 사이드바 「효율 실적 조건」 카드이고 그 탭이 열린 회차에만 선다(2026-11-09 보드 T8 — 구현 중 화면도 지금 사이드바로, 설계 규칙 UI-LAY-0"
+  },
+  {
+   "owner": "actual_efficiency",
+   "evidence": "지문 대조(같은 합성 DB · 같은 오늘)",
+   "id": "test_performance_actual_tabs::test_the_head_has_no_badge_line_on_either_side_of_the_switch",
+   "confidence": "상",
+   "verdict": "부분",
+   "note": "머리 배지 줄 없음 · 끈 쪽 「… 연결 대기」 같음 — 「샘플 데이터」 줄은 옮기지 않음(D7)",
+   "sentence": "머리에는 배지 줄(「구현중 · 인터랙티브 프로토타입 · … 미연결」)이 없다 — 구현 중 표지는 화면 탭 이름 곁, 합성 샘플 표지는 머리 띠다(2026-11-09 보드 T8, 본문 상단 문구 · 여백 최소화). 큰"
+  },
+  {
+   "owner": "actual_efficiency",
+   "evidence": "",
+   "id": "test_performance_actual_tabs::test_the_metric_meaning_is_the_tooltip_of_the_actual_card",
+   "confidence": "하",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "지표의 뜻(무엇을 재는가 · 기준이 어디서 오는가)은 머리 캡션이 아니라 실적 칸 풍선이다."
+  },
+  {
+   "owner": "actual_efficiency",
+   "evidence": "",
+   "id": "test_performance_actual_tabs::test_the_open_action_tab_shows_the_priority_table",
+   "confidence": "하",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "(the open action tab shows the priority table)"
+  },
+  {
+   "owner": "actual_efficiency",
+   "evidence": "",
+   "id": "test_performance_actual_tabs::test_the_open_summary_shows_the_same_numbers",
+   "confidence": "하",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "(the open summary shows the same numbers)"
+  },
+  {
+   "owner": "actual_efficiency",
+   "evidence": "지문 대조(같은 합성 DB · 같은 오늘) · 브라우저(browse_wave_a.py)",
+   "id": "test_performance_actual_tabs::test_the_pending_screen_keeps_what_it_will_calculate_in_the_title_tooltip",
+   "confidence": "하",
+   "verdict": "통과",
+   "note": "자리는 제목 + 연결 대기 한 줄, 계산할 것은 제목 풍선",
+   "sentence": "샘플을 끄면 「연결되면 계산할 것」 네 줄은 제목 풍선이다 — 자리에는 제목과 연결 대기 표지 한 줄뿐이다(설계 규칙 UI-LAY-10 · UI-TXT-01, 사용자 답 desc-blocks)."
+  },
+  {
+   "owner": "actual_efficiency",
+   "evidence": "",
+   "id": "test_performance_actual_tabs::test_the_priority_table_is_built_once_and_only_for_an_open_tab_that_uses_it",
+   "confidence": "하",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "(the priority table is built once and only for an open tab that uses it)"
+  },
+  {
+   "owner": "actual_efficiency",
+   "evidence": "",
+   "id": "test_performance_actual_tabs::test_the_sample_switch_is_a_sidebar_row_with_its_meaning_in_the_name_tooltip",
+   "confidence": "하",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "「샘플 데이터」 는 사이드바 조회 조건 패널 줄(이름 + 스위치)이고 뜻 · 「실적 아님」 은 이름 풍선이다 — 본문에는 스위치 상자도 「합성 샘플 실적 아님」 표지도 없다(2026-11-09 보드 T8 — 합성 샘"
+  },
+  {
+   "owner": "actual_efficiency",
+   "evidence": "",
+   "id": "test_performance_actual_tabs::test_the_summary_verdict_is_the_tooltip_of_the_needs_action_card",
+   "confidence": "하",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "요약 결론(가장 시급한 공정)은 칸 위 캡션이 아니라 「개선 필요 공정」 칸 풍선이다 — 본문 상단 문구 최소화(2026-11-09 보드 T8). 공정 이름 바로 뒤에 조사를 붙이지 않는다 — 라틴 이름이 「이(가)"
+  }
+ ]
+}

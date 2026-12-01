@@ -1,0 +1,93 @@
+{
+ "about": "React 판 점검표 처분 기록 — 웨이브 A(2026-12-02). 처분: 통과(시험 · 브라우저 · 지문) · 코드(코드를 읽어 확인) · 부분 · 실패(아직 없음) · 해당 없음(D7 자리 상자 — 합성 샘플 보기는 옮기지 않음) · 다른 화면(그 갈래 몫) · 장치(Streamlit 회차 장치). 짓는 곳 worklog/react-trial/rs-wave-a/make_checklist_eval.py.",
+ "scope": "표준 대비 재공 현황 (구현중) 점검표 9항목 전부",
+ "summary": {
+  "통과": 1,
+  "다른 화면": 1,
+  "해당 없음": 6,
+  "부분": 1
+ },
+ "rows": [
+  {
+   "owner": "wip_status",
+   "evidence": "서버 시험(tests/test_web_wave_a.py) · 부품 시험(vitest)",
+   "id": "test_grade_ui_core::test_an_unfinished_screen_opened_by_address_stops_like_the_admin_area",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "서버 403 + 「개발자만 여는 화면입니다」 + 「HOME 으로」",
+   "sentence": "숨긴 화면을 주소 · 탭 · 알림으로 열면 본문 대신 Admin Area 와 같은 멈춤이다(「개발자만 여는 화면입니다」 + 「HOME 으로」 — UI-CON-03). 화면 파일이 돌지 않아 「샘플 데이터」 스위치가 "
+  },
+  {
+   "owner": "wip_status",
+   "evidence": "",
+   "id": "test_page_tabs::test_a_tab_label_drops_only_the_implementing_suffix",
+   "confidence": "상",
+   "verdict": "다른 화면",
+   "note": "그 화면 · 바깥 틀 갈래 몫(이 화면 웨이브 밖)",
+   "sentence": "탭 이름은 「(구현중)」 을 떼고, 그 말은 이름 곁 「구현중」 표지 + 풍선이 한다(2026-11-09 보드 T8 (가) — 본문 머리에는 배지 줄을 두지 않는다). 풍선은 선언의 원천 이름이고, 샘플을 켠 동안만"
+  },
+  {
+   "owner": "wip_status",
+   "evidence": "",
+   "id": "test_sample_switch_default::test_a_turned_switch_keeps_its_value_across_screens_on_the_operational_server",
+   "confidence": "상",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "운영 서버에서도 한 번 켜면 그 세션 동안 켜짐이다 — 재공 현황에서 켠 값이 Dynamic Capa 의 패널 줄과 가용설비 현황의 본문 스위치로 넘어가고, 다시 끈 값도 넘어간다(같은 공유 키 — UI-STA-03"
+  },
+  {
+   "owner": "wip_status",
+   "evidence": "",
+   "id": "test_wip_grid_figure_memo::test_the_page_leaves_the_remembered_figure_as_built",
+   "confidence": "하",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "화면은 기억한 Figure 를 그리기만 한다. 실제 격자로 두 번 그린 뒤에도 메모의 Figure 는 같은 객체이고 그 입력으로 새로 만든 것과 JSON 이 같다 — 받은 쪽이 고치면 다음 회차가 낡은 그림을 다시 "
+  },
+  {
+   "owner": "wip_status",
+   "evidence": "",
+   "id": "test_wip_status_page::test_an_empty_equipment_db_stops_with_the_mark_and_the_alarm_opens_the_target",
+   "confidence": "중",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "설비 DB 가 비면 입력 표가 없는 이 화면에 \"입력 표에 행이 없습니다\" 오류가 떴다. 채울 입력이 빠진 멈춤은 「데이터 Error」 마크다 — 자리에 노란 상자 · 「표준 목표 열기」 링크가 없고 글은 알림이며,"
+  },
+  {
+   "owner": "wip_status",
+   "evidence": "",
+   "id": "test_wip_status_page::test_both_calculation_keys_fold_the_declaration_read_once_this_run",
+   "confidence": "중",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "표준 대비 재공은 `PageContext` 를 쓰지 않아 회차에 한 번 부하 예외 선언 판을 읽고, 경로 선택지 · 주차 표준 두 계산 키가 그 한 판으로 접힌다 — 두 키의 둘째 칸이 같은 계산 토큰이다(AGENT"
+  },
+  {
+   "owner": "wip_status",
+   "evidence": "지문 대조(같은 합성 DB · 같은 오늘)",
+   "id": "test_wip_status_page::test_the_head_has_no_badge_line_on_either_side_of_the_switch",
+   "confidence": "중",
+   "verdict": "부분",
+   "note": "머리 배지 줄 없음 · 끈 쪽 「… 연결 대기」 같음 — 「샘플 데이터」 줄은 옮기지 않음(D7)",
+   "sentence": "머리에는 배지 줄(「구현중 · 인터랙티브 프로토타입 · … 미연결」)이 없다 — 구현 중 표지는 화면 탭 이름 곁, 합성 샘플 표지는 머리 띠다(2026-11-09 보드 T8). 「샘플 데이터」 는 사이드바 줄이고 "
+  },
+  {
+   "owner": "wip_status",
+   "evidence": "",
+   "id": "test_wip_status_page::test_wip_status_page_renders_filtered_step_product_grid",
+   "confidence": "중",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "(wip status page renders filtered step product grid)"
+  },
+  {
+   "owner": "wip_status",
+   "evidence": "",
+   "id": "test_wip_status_page::test_wip_status_page_without_a_choice_stops_on_one_plain_line",
+   "confidence": "중",
+   "verdict": "해당 없음",
+   "note": "D7 자리 상자 — 「샘플 데이터」 를 켠 합성 보기는 옮기지 않는다(끈 모습만)",
+   "sentence": "공정이나 제품을 다 비우면 그릴 것이 없어 멈춘다 — 파란 안내 상자 · 하는 법 없이 회색 평문 한 줄이다(설계 규칙 UI-TXT-04)."
+  }
+ ]
+}

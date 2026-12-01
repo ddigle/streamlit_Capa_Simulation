@@ -1,0 +1,57 @@
+{
+ "about": "React 판 점검표 처분 기록 — 웨이브 A(2026-12-02). 처분: 통과(시험 · 브라우저 · 지문) · 코드(코드를 읽어 확인) · 부분 · 실패(아직 없음) · 해당 없음(D7 자리 상자 — 합성 샘플 보기는 옮기지 않음) · 다른 화면(그 갈래 몫) · 장치(Streamlit 회차 장치). 짓는 곳 worklog/react-trial/rs-wave-a/make_checklist_eval.py.",
+ "scope": "모듈 점검표 5항목 전부",
+ "summary": {
+  "해당 없음": 1,
+  "부분": 1,
+  "통과": 2,
+  "코드": 1
+ },
+ "rows": [
+  {
+   "owner": "internal_modules",
+   "evidence": "",
+   "id": "test_grade_ui_modules::test_a_low_grade_uploads_and_queries_from_a_module_and_the_work_log_names_them",
+   "confidence": "중",
+   "verdict": "해당 없음",
+   "note": "모듈 화면 창 자체는 이번 판에 자리 상자(R1)",
+   "sentence": "열람 · 실무자도 모듈 안에서 올리고 조회한다 — 등급 판정(`grades.require`)이 한 번도 서지 않고, 작업 기록에는 그 사람 · 그 등급 · 대상 모듈 · 결과 낱말과 크기만 남는다(파일 이름 · 값 "
+  },
+  {
+   "owner": "internal_modules",
+   "evidence": "서버 시험(tests/test_web_wave_a.py)",
+   "id": "test_grade_ui_modules::test_every_grade_opens_the_module_index_and_the_module_page_alike",
+   "confidence": "중",
+   "verdict": "부분",
+   "note": "색인은 등급과 무관하게 선다 — 모듈 화면은 자리 상자",
+   "sentence": "실제 `app.py` 로 색인 화면과 견본 모듈 화면을 연다 — 등급 넷 모두 멈춤 글 없이 같은 단추가 선다(모듈은 열람부터 · 모듈 멈춤은 없다 — 2차 정한 것)."
+  },
+  {
+   "owner": "internal_modules",
+   "evidence": "서버 시험(tests/test_web_wave_a.py) · 브라우저(browse_wave_a.py)",
+   "id": "test_internal_modules_page::test_the_index_lists_switched_on_modules_and_counts_the_rest",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "모듈 견본 — 줄 · 설명 · 링크 · 꺼짐/실패 수 · 풍선",
+   "sentence": "단독 실행(내비게이션 없음)에서도 선다 — 링크는 `render_page_link` 가 글로 물러선다 (`st.page_link` 였으면 `StreamlitPageNotFoundError` 로 화면 전체가 죽는다)."
+  },
+  {
+   "owner": "internal_modules",
+   "evidence": "지문 대조(같은 합성 DB · 같은 오늘) · 브라우저(browse_wave_a.py)",
+   "id": "test_internal_modules_page::test_without_modules_the_index_says_so_in_one_line",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "",
+   "sentence": "(without modules the index says so in one line)"
+  },
+  {
+   "owner": "internal_modules",
+   "evidence": "",
+   "id": "test_page_header_description::test_a_page_that_had_no_guide_now_opens_one_and_keeps_its_header_bare",
+   "confidence": "상",
+   "verdict": "코드",
+   "note": "머리 설명 줄 없음 · Guide 는 바깥 틀 머리 단추(has_guide)",
+   "sentence": "DB 없이 서는 모듈 색인으로 본다 — 머리 설명 줄이 없고 Guide 단추가 그 말을 연다."
+  }
+ ]
+}
