@@ -349,8 +349,8 @@ def test_heatmap_route_serves_both_themes(seeded: Starlette) -> None:
 
     from capa_simulation.components.plotly_layout import hover_chart_config
 
-    # 서버는 질의 today 를 쓰지 않고 제가 본 업무 오늘을 meta.today 에 적는다(D3) — 같은 프로세스에서
-    # 그 날을 얼려 머리가 그 날임을 본다(지문 도구 `fp_api --app` 판과 같은 길).
+    # 서버는 질의 today 를 쓰지 않고 제가 본 업무 오늘을 meta.today 에 적는다(D3) — 같은
+    # 프로세스에서 그 날을 얼려 머리가 그 날임을 본다(지문 도구 `fp_api --app` 판과 같은 길).
     restore = fp_today.freeze(real_dt.date(2026, 11, 2))
     try:
         bodies = _both_themes(seeded, hover_chart_config())
@@ -363,7 +363,7 @@ def test_heatmap_route_serves_both_themes(seeded: Starlette) -> None:
 
 
 def _both_themes(app: Starlette, config: dict[str, Any]) -> dict[str, Any]:
-    bodies = {}
+    bodies: dict[str, Any] = {}
     for mode in figures.MODES:
         status, body, raw = _get(app, f"{figures_path()}?theme={mode}")
         assert status == 200, body

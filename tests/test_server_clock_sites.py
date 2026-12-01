@@ -60,7 +60,8 @@ ALLOWED: dict[tuple[str, str, str], tuple[int, str]] = {
         "now (값)",
     ): (1, WALL),
     ("src/capa_simulation/api/app.py", "served_meta", "today()"): (1, TODAY),
-    # Space 편집기 섬 창구 — 화면 app_pages/space_status.py 의 같은 자리(기준일 기본값)와 까닭이 같다.
+    # Space 편집기 섬 창구 — 화면 app_pages/space_status.py 의 같은 자리(기준일 기본값)와
+    # 까닭이 같다.
     ("src/capa_simulation/api/space_editor.py", "open_context", "today()"): (1, TODAY),
     ("src/capa_simulation/auto_update_scheduler.py", "__init__", "now (값)"): (1, WALL),
     (

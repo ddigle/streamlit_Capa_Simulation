@@ -57,7 +57,7 @@ from capa_simulation.api.app import (
     remember_input,
 )
 from capa_simulation.api.identity_gate import RequestIdentityGate
-from capa_simulation.auth import request_context, runtime
+from capa_simulation.auth import grades, request_context, runtime
 from capa_simulation.auth.config import SsoMode
 
 HEALTH_PATH: Final = "/_stcore/health"
@@ -214,7 +214,8 @@ def _check_startable() -> None:
         # 뜻) — 시험 빌드는 신원 넘기기 본판 전까지 운영 설정으로 띄우지 않는다.
         raise HostStartError(
             "운영 설정(APP_ENV)에서는 새 서버 시험 빌드를 띄우지 않습니다 — 통합인증 꺼짐이라 모두 "
-            "관리자로 판정되고 문지기가 없습니다(개발 설정으로 띄웁니다)."
+            f"{grades.GRADE_LABELS[grades.MANAGER]} 등급으로 판정되고 문지기가 없습니다"
+            "(개발 설정으로 띄웁니다)."
         )
 
 
