@@ -162,7 +162,7 @@ def test_scattered_targets_are_cut_one_by_one_and_stacked(tmp_path: Path) -> Non
 
 def test_stacked_form_fields_wider_than_the_split_stay_on_one_piece(tmp_path: Path) -> None:
     """위아래로 붙은 넓은 폼 칸을 표적마다 자르면 장이 겹쳐 쌓인다 — 한 장으로 묶고 폭만 줄인다."""
-    rects = {
+    rects: dict[str, list[float]] = {
         "name": [330, 200, 1080, 60],
         "code": [330, 275, 1080, 60],
         "memo": [330, 350, 1080, 90],
