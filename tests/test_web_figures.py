@@ -131,6 +131,30 @@ def test_streamlit_theme_values_follow_config_toml() -> None:
     assert figures.STREAMLIT_HEADING_FONT.startswith(config["theme"]["headingFont"])
 
 
+TEMPLATE_CAPTURE = (
+    PROJECT_ROOT / "tests" / "fixtures" / "web_figures" / "streamlit_chart_template.json"
+)
+
+
+def test_baked_template_equals_the_browser_capture_of_the_current_app() -> None:
+    """서버가 굽는 견본 값 전부(격자 · 흐린 글자 · 범례 · 연속 · 발산 · 증감 색, 글꼴, 글자 크기,
+    간격)를 지금 앱 브라우저가 Plotly 에 넘긴 견본(머리 없는 Chrome 으로 받아 적은 고정 사본)과
+    견준다 — `streamlit_template` 를 두 번 부르는 견줌이 아니다."""
+    import streamlit
+
+    capture = json.loads(TEMPLATE_CAPTURE.read_text(encoding="utf-8"))
+    assert streamlit.__version__ == capture["streamlit"], (
+        "Streamlit 판이 바뀌었다 — 지금 앱 브라우저 견본을 다시 받아 적고 STREAMLIT_THEMES 를 맞춤"
+    )
+    from plotly.offline import get_plotlyjs_version
+
+    assert get_plotlyjs_version() == capture["plotly_js"]
+    raw = _streamlit_template()
+    for mode in figures.MODES:
+        baked = figures.streamlit_template(raw, mode, font_color_set=capture["font_color_set"])
+        assert json.loads(json.dumps(baked)) == capture[mode], mode
+
+
 # --------------------------------------------------------------------------- 견본 · 응답 꼴
 @pytest.mark.parametrize("mode", figures.MODES)
 def test_template_leaves_no_placeholder_and_adds_axis_defaults(mode: figures.Mode) -> None:

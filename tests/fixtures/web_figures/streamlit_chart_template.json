@@ -1,0 +1,1248 @@
+{
+ "_source": "지금 앱 브라우저가 Plotly 에 넘긴 그림 견본(gd.layout.template) — Streamlit 1.63.0 프런트가 .streamlit/config.toml 두 테마로 손질한 것을 머리 없는 Chrome 으로 받아 적었다(합성 표본, 산출 결과 확보율 히트맵 — 그림 layout 이 글자색을 정함). 손으로 고치지 않는다. Streamlit 판을 올리면 지금 앱을 띄워 다시 받아 적는다.",
+ "streamlit": "1.63.0",
+ "plotly_js": "3.7.0",
+ "font_color_set": true,
+ "light": {
+  "data": {
+   "candlestick": [
+    {
+     "decreasing": {
+      "line": {
+       "color": "#ff2b2b"
+      }
+     },
+     "increasing": {
+      "line": {
+       "color": "#29b09d"
+      }
+     },
+     "type": "candlestick"
+    }
+   ],
+   "contourcarpet": [
+    {
+     "colorscale": [
+      [
+       0,
+       "#e4f5ff"
+      ],
+      [
+       0.1111111111111111,
+       "#c7ebff"
+      ],
+      [
+       0.2222222222222222,
+       "#a6dcff"
+      ],
+      [
+       0.3333333333333333,
+       "#83c9ff"
+      ],
+      [
+       0.4444444444444444,
+       "#60b4ff"
+      ],
+      [
+       0.5555555555555556,
+       "#3d9df3"
+      ],
+      [
+       0.6666666666666666,
+       "#1c83e1"
+      ],
+      [
+       0.7777777777777778,
+       "#0068c9"
+      ],
+      [
+       0.8888888888888888,
+       "#0054a3"
+      ],
+      [
+       1,
+       "#004280"
+      ]
+     ],
+     "type": "contourcarpet"
+    }
+   ],
+   "contour": [
+    {
+     "colorscale": [
+      [
+       0,
+       "#e4f5ff"
+      ],
+      [
+       0.1111111111111111,
+       "#c7ebff"
+      ],
+      [
+       0.2222222222222222,
+       "#a6dcff"
+      ],
+      [
+       0.3333333333333333,
+       "#83c9ff"
+      ],
+      [
+       0.4444444444444444,
+       "#60b4ff"
+      ],
+      [
+       0.5555555555555556,
+       "#3d9df3"
+      ],
+      [
+       0.6666666666666666,
+       "#1c83e1"
+      ],
+      [
+       0.7777777777777778,
+       "#0068c9"
+      ],
+      [
+       0.8888888888888888,
+       "#0054a3"
+      ],
+      [
+       1,
+       "#004280"
+      ]
+     ],
+     "type": "contour"
+    }
+   ],
+   "heatmap": [
+    {
+     "colorscale": [
+      [
+       0,
+       "#e4f5ff"
+      ],
+      [
+       0.1111111111111111,
+       "#c7ebff"
+      ],
+      [
+       0.2222222222222222,
+       "#a6dcff"
+      ],
+      [
+       0.3333333333333333,
+       "#83c9ff"
+      ],
+      [
+       0.4444444444444444,
+       "#60b4ff"
+      ],
+      [
+       0.5555555555555556,
+       "#3d9df3"
+      ],
+      [
+       0.6666666666666666,
+       "#1c83e1"
+      ],
+      [
+       0.7777777777777778,
+       "#0068c9"
+      ],
+      [
+       0.8888888888888888,
+       "#0054a3"
+      ],
+      [
+       1,
+       "#004280"
+      ]
+     ],
+     "type": "heatmap"
+    }
+   ],
+   "histogram2d": [
+    {
+     "colorscale": [
+      [
+       0,
+       "#e4f5ff"
+      ],
+      [
+       0.1111111111111111,
+       "#c7ebff"
+      ],
+      [
+       0.2222222222222222,
+       "#a6dcff"
+      ],
+      [
+       0.3333333333333333,
+       "#83c9ff"
+      ],
+      [
+       0.4444444444444444,
+       "#60b4ff"
+      ],
+      [
+       0.5555555555555556,
+       "#3d9df3"
+      ],
+      [
+       0.6666666666666666,
+       "#1c83e1"
+      ],
+      [
+       0.7777777777777778,
+       "#0068c9"
+      ],
+      [
+       0.8888888888888888,
+       "#0054a3"
+      ],
+      [
+       1,
+       "#004280"
+      ]
+     ],
+     "type": "histogram2d"
+    }
+   ],
+   "icicle": [
+    {
+     "type": "icicle"
+    }
+   ],
+   "sankey": [
+    {
+     "type": "sankey"
+    }
+   ],
+   "scatter": [
+    {
+     "marker": {
+      "line": {
+       "width": 0
+      }
+     },
+     "type": "scatter"
+    }
+   ],
+   "table": [
+    {
+     "cells": {
+      "fill": {
+       "color": "#F7F8FA"
+      },
+      "font": {
+       "color": "#262730"
+      },
+      "line": {
+       "color": "rgba(24, 24, 27, 0.1)"
+      }
+     },
+     "header": {
+      "fill": {
+       "color": "rgba(251, 252, 253, 1)"
+      },
+      "font": {
+       "color": "#808495"
+      },
+      "line": {
+       "color": "rgba(24, 24, 27, 0.1)"
+      }
+     },
+     "type": "table"
+    }
+   ],
+   "waterfall": [
+    {
+     "connector": {
+      "line": {
+       "color": "#808495",
+       "width": 2
+      }
+     },
+     "decreasing": {
+      "marker": {
+       "color": "#ff2b2b"
+      }
+     },
+     "increasing": {
+      "marker": {
+       "color": "#29b09d"
+      }
+     },
+     "totals": {
+      "marker": {
+       "color": "#0068c9"
+      }
+     },
+     "type": "waterfall"
+    }
+   ]
+  },
+  "layout": {
+   "coloraxis": {
+    "colorscale": [
+     [
+      0,
+      "#e4f5ff"
+     ],
+     [
+      0.1111111111111111,
+      "#c7ebff"
+     ],
+     [
+      0.2222222222222222,
+      "#a6dcff"
+     ],
+     [
+      0.3333333333333333,
+      "#83c9ff"
+     ],
+     [
+      0.4444444444444444,
+      "#60b4ff"
+     ],
+     [
+      0.5555555555555556,
+      "#3d9df3"
+     ],
+     [
+      0.6666666666666666,
+      "#1c83e1"
+     ],
+     [
+      0.7777777777777778,
+      "#0068c9"
+     ],
+     [
+      0.8888888888888888,
+      "#0054a3"
+     ],
+     [
+      1,
+      "#004280"
+     ]
+    ],
+    "colorbar": {
+     "thickness": 16,
+     "xpad": 21,
+     "ticklabelposition": "outside",
+     "outlinecolor": "transparent",
+     "outlinewidth": 8,
+     "len": 0.75,
+     "y": 0.5745,
+     "title": {
+      "font": {
+       "color": "#808495",
+       "size": 12.25
+      }
+     },
+     "tickfont": {
+      "color": "#808495",
+      "size": 10.5
+     }
+    }
+   },
+   "colorscale": {
+    "diverging": [
+     [
+      0,
+      "#7d353b"
+     ],
+     [
+      0.1111111111111111,
+      "#bd4043"
+     ],
+     [
+      0.2222222222222222,
+      "#ff4b4b"
+     ],
+     [
+      0.3333333333333333,
+      "#ff8c8c"
+     ],
+     [
+      0.4444444444444444,
+      "#ffc7c7"
+     ],
+     [
+      0.5555555555555556,
+      "#a6dcff"
+     ],
+     [
+      0.6666666666666666,
+      "#60b4ff"
+     ],
+     [
+      0.7777777777777778,
+      "#1c83e1"
+     ],
+     [
+      0.8888888888888888,
+      "#0054a3"
+     ],
+     [
+      1,
+      "#004280"
+     ]
+    ],
+    "sequential": [
+     [
+      0,
+      "#e4f5ff"
+     ],
+     [
+      0.1111111111111111,
+      "#c7ebff"
+     ],
+     [
+      0.2222222222222222,
+      "#a6dcff"
+     ],
+     [
+      0.3333333333333333,
+      "#83c9ff"
+     ],
+     [
+      0.4444444444444444,
+      "#60b4ff"
+     ],
+     [
+      0.5555555555555556,
+      "#3d9df3"
+     ],
+     [
+      0.6666666666666666,
+      "#1c83e1"
+     ],
+     [
+      0.7777777777777778,
+      "#0068c9"
+     ],
+     [
+      0.8888888888888888,
+      "#0054a3"
+     ],
+     [
+      1,
+      "#004280"
+     ]
+    ],
+    "sequentialminus": [
+     [
+      0,
+      "#e4f5ff"
+     ],
+     [
+      0.1111111111111111,
+      "#c7ebff"
+     ],
+     [
+      0.2222222222222222,
+      "#a6dcff"
+     ],
+     [
+      0.3333333333333333,
+      "#83c9ff"
+     ],
+     [
+      0.4444444444444444,
+      "#60b4ff"
+     ],
+     [
+      0.5555555555555556,
+      "#3d9df3"
+     ],
+     [
+      0.6666666666666666,
+      "#1c83e1"
+     ],
+     [
+      0.7777777777777778,
+      "#0068c9"
+     ],
+     [
+      0.8888888888888888,
+      "#0054a3"
+     ],
+     [
+      1,
+      "#004280"
+     ]
+    ]
+   },
+   "colorway": [
+    "#3F3F46",
+    "#71717A",
+    "#A1A1AA",
+    "#D4D4D8",
+    "undefined",
+    "undefined",
+    "undefined",
+    "undefined",
+    "undefined",
+    "undefined"
+   ],
+   "font": {
+    "color": "#808495",
+    "family": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+    "size": 10.5,
+    "weight": 400
+   },
+   "title": {
+    "color": "#18181B",
+    "subtitleColor": "#18181B",
+    "font": {
+     "family": "Noto Sans KR, Malgun Gothic, 'Apple SD Gothic Neo', sans-serif, \"Source Sans\", sans-serif",
+     "size": 14,
+     "color": "#18181B"
+    },
+    "pad": {
+     "l": 3.5
+    },
+    "xanchor": "left",
+    "x": 0
+   },
+   "legend": {
+    "title": {
+     "font": {
+      "size": 10.5,
+      "color": "#808495"
+     },
+     "side": "top"
+    },
+    "valign": "top",
+    "bordercolor": "transparent",
+    "borderwidth": 0,
+    "font": {
+     "size": 10.5,
+     "color": "#262730"
+    }
+   },
+   "paper_bgcolor": "#F7F8FA",
+   "plot_bgcolor": "#F7F8FA",
+   "yaxis": {
+    "ticklabelposition": "outside",
+    "zerolinecolor": "#e6eaf1",
+    "title": {
+     "font": {
+      "color": "#808495",
+      "size": 12.25
+     },
+     "standoff": 21
+    },
+    "tickcolor": "#e6eaf1",
+    "tickfont": {
+     "color": "#808495",
+     "size": 10.5
+    },
+    "gridcolor": "#e6eaf1",
+    "minor": {
+     "gridcolor": "#e6eaf1"
+    },
+    "automargin": true
+   },
+   "xaxis": {
+    "zerolinecolor": "#e6eaf1",
+    "gridcolor": "#e6eaf1",
+    "showgrid": false,
+    "tickfont": {
+     "color": "#808495",
+     "size": 10.5
+    },
+    "tickcolor": "#e6eaf1",
+    "title": {
+     "font": {
+      "color": "#808495",
+      "size": 12.25
+     },
+     "standoff": 17.5
+    },
+    "minor": {
+     "gridcolor": "#e6eaf1"
+    },
+    "zeroline": false,
+    "automargin": true,
+    "rangeselector": {
+     "bgcolor": "#F7F8FA",
+     "bordercolor": "#e6eaf1",
+     "borderwidth": 1,
+     "x": 0
+    }
+   },
+   "margin": {
+    "pad": 7,
+    "r": 0,
+    "l": 0
+   },
+   "hoverlabel": {
+    "bgcolor": "#F7F8FA",
+    "bordercolor": "#DDE0E5",
+    "font": {
+     "color": "#808495",
+     "family": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+     "size": 10.5
+    }
+   },
+   "ternary": {
+    "gridcolor": "#808495",
+    "bgcolor": "#F7F8FA",
+    "title": {
+     "font": {
+      "family": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+      "size": 12.25
+     }
+    },
+    "color": "#808495",
+    "aaxis": {
+     "gridcolor": "#808495",
+     "linecolor": "#808495",
+     "tickfont": {
+      "family": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+      "size": 10.5
+     }
+    },
+    "baxis": {
+     "linecolor": "#808495",
+     "gridcolor": "#808495",
+     "tickfont": {
+      "family": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+      "size": 10.5
+     }
+    },
+    "caxis": {
+     "linecolor": "#808495",
+     "gridcolor": "#808495",
+     "tickfont": {
+      "family": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+      "size": 10.5
+     }
+    }
+   }
+  }
+ },
+ "dark": {
+  "data": {
+   "candlestick": [
+    {
+     "decreasing": {
+      "line": {
+       "color": "#ffabab"
+      }
+     },
+     "increasing": {
+      "line": {
+       "color": "#7defa1"
+      }
+     },
+     "type": "candlestick"
+    }
+   ],
+   "contourcarpet": [
+    {
+     "colorscale": [
+      [
+       0,
+       "#004280"
+      ],
+      [
+       0.1111111111111111,
+       "#0054a3"
+      ],
+      [
+       0.2222222222222222,
+       "#0068c9"
+      ],
+      [
+       0.3333333333333333,
+       "#1c83e1"
+      ],
+      [
+       0.4444444444444444,
+       "#3d9df3"
+      ],
+      [
+       0.5555555555555556,
+       "#60b4ff"
+      ],
+      [
+       0.6666666666666666,
+       "#83c9ff"
+      ],
+      [
+       0.7777777777777778,
+       "#a6dcff"
+      ],
+      [
+       0.8888888888888888,
+       "#c7ebff"
+      ],
+      [
+       1,
+       "#e4f5ff"
+      ]
+     ],
+     "type": "contourcarpet"
+    }
+   ],
+   "contour": [
+    {
+     "colorscale": [
+      [
+       0,
+       "#004280"
+      ],
+      [
+       0.1111111111111111,
+       "#0054a3"
+      ],
+      [
+       0.2222222222222222,
+       "#0068c9"
+      ],
+      [
+       0.3333333333333333,
+       "#1c83e1"
+      ],
+      [
+       0.4444444444444444,
+       "#3d9df3"
+      ],
+      [
+       0.5555555555555556,
+       "#60b4ff"
+      ],
+      [
+       0.6666666666666666,
+       "#83c9ff"
+      ],
+      [
+       0.7777777777777778,
+       "#a6dcff"
+      ],
+      [
+       0.8888888888888888,
+       "#c7ebff"
+      ],
+      [
+       1,
+       "#e4f5ff"
+      ]
+     ],
+     "type": "contour"
+    }
+   ],
+   "heatmap": [
+    {
+     "colorscale": [
+      [
+       0,
+       "#004280"
+      ],
+      [
+       0.1111111111111111,
+       "#0054a3"
+      ],
+      [
+       0.2222222222222222,
+       "#0068c9"
+      ],
+      [
+       0.3333333333333333,
+       "#1c83e1"
+      ],
+      [
+       0.4444444444444444,
+       "#3d9df3"
+      ],
+      [
+       0.5555555555555556,
+       "#60b4ff"
+      ],
+      [
+       0.6666666666666666,
+       "#83c9ff"
+      ],
+      [
+       0.7777777777777778,
+       "#a6dcff"
+      ],
+      [
+       0.8888888888888888,
+       "#c7ebff"
+      ],
+      [
+       1,
+       "#e4f5ff"
+      ]
+     ],
+     "type": "heatmap"
+    }
+   ],
+   "histogram2d": [
+    {
+     "colorscale": [
+      [
+       0,
+       "#004280"
+      ],
+      [
+       0.1111111111111111,
+       "#0054a3"
+      ],
+      [
+       0.2222222222222222,
+       "#0068c9"
+      ],
+      [
+       0.3333333333333333,
+       "#1c83e1"
+      ],
+      [
+       0.4444444444444444,
+       "#3d9df3"
+      ],
+      [
+       0.5555555555555556,
+       "#60b4ff"
+      ],
+      [
+       0.6666666666666666,
+       "#83c9ff"
+      ],
+      [
+       0.7777777777777778,
+       "#a6dcff"
+      ],
+      [
+       0.8888888888888888,
+       "#c7ebff"
+      ],
+      [
+       1,
+       "#e4f5ff"
+      ]
+     ],
+     "type": "histogram2d"
+    }
+   ],
+   "icicle": [
+    {
+     "type": "icicle"
+    }
+   ],
+   "sankey": [
+    {
+     "type": "sankey"
+    }
+   ],
+   "scatter": [
+    {
+     "marker": {
+      "line": {
+       "width": 0
+      }
+     },
+     "type": "scatter"
+    }
+   ],
+   "table": [
+    {
+     "cells": {
+      "fill": {
+       "color": "#131316"
+      },
+      "font": {
+       "color": "#fafafa"
+      },
+      "line": {
+       "color": "rgba(233, 233, 236, 0.1)"
+      }
+     },
+     "header": {
+      "fill": {
+       "color": "rgba(24, 24, 28, 1)"
+      },
+      "font": {
+       "color": "#e6eaf1"
+      },
+      "line": {
+       "color": "rgba(233, 233, 236, 0.1)"
+      }
+     },
+     "type": "table"
+    }
+   ],
+   "waterfall": [
+    {
+     "connector": {
+      "line": {
+       "color": "#e6eaf1",
+       "width": 2
+      }
+     },
+     "decreasing": {
+      "marker": {
+       "color": "#ffabab"
+      }
+     },
+     "increasing": {
+      "marker": {
+       "color": "#7defa1"
+      }
+     },
+     "totals": {
+      "marker": {
+       "color": "#83c9ff"
+      }
+     },
+     "type": "waterfall"
+    }
+   ]
+  },
+  "layout": {
+   "coloraxis": {
+    "colorscale": [
+     [
+      0,
+      "#004280"
+     ],
+     [
+      0.1111111111111111,
+      "#0054a3"
+     ],
+     [
+      0.2222222222222222,
+      "#0068c9"
+     ],
+     [
+      0.3333333333333333,
+      "#1c83e1"
+     ],
+     [
+      0.4444444444444444,
+      "#3d9df3"
+     ],
+     [
+      0.5555555555555556,
+      "#60b4ff"
+     ],
+     [
+      0.6666666666666666,
+      "#83c9ff"
+     ],
+     [
+      0.7777777777777778,
+      "#a6dcff"
+     ],
+     [
+      0.8888888888888888,
+      "#c7ebff"
+     ],
+     [
+      1,
+      "#e4f5ff"
+     ]
+    ],
+    "colorbar": {
+     "thickness": 16,
+     "xpad": 21,
+     "ticklabelposition": "outside",
+     "outlinecolor": "transparent",
+     "outlinewidth": 8,
+     "len": 0.75,
+     "y": 0.5745,
+     "title": {
+      "font": {
+       "color": "#e6eaf1",
+       "size": 12.25
+      }
+     },
+     "tickfont": {
+      "color": "#e6eaf1",
+      "size": 10.5
+     }
+    }
+   },
+   "colorscale": {
+    "diverging": [
+     [
+      0,
+      "#7d353b"
+     ],
+     [
+      0.1111111111111111,
+      "#bd4043"
+     ],
+     [
+      0.2222222222222222,
+      "#ff4b4b"
+     ],
+     [
+      0.3333333333333333,
+      "#ff8c8c"
+     ],
+     [
+      0.4444444444444444,
+      "#ffc7c7"
+     ],
+     [
+      0.5555555555555556,
+      "#a6dcff"
+     ],
+     [
+      0.6666666666666666,
+      "#60b4ff"
+     ],
+     [
+      0.7777777777777778,
+      "#1c83e1"
+     ],
+     [
+      0.8888888888888888,
+      "#0054a3"
+     ],
+     [
+      1,
+      "#004280"
+     ]
+    ],
+    "sequential": [
+     [
+      0,
+      "#004280"
+     ],
+     [
+      0.1111111111111111,
+      "#0054a3"
+     ],
+     [
+      0.2222222222222222,
+      "#0068c9"
+     ],
+     [
+      0.3333333333333333,
+      "#1c83e1"
+     ],
+     [
+      0.4444444444444444,
+      "#3d9df3"
+     ],
+     [
+      0.5555555555555556,
+      "#60b4ff"
+     ],
+     [
+      0.6666666666666666,
+      "#83c9ff"
+     ],
+     [
+      0.7777777777777778,
+      "#a6dcff"
+     ],
+     [
+      0.8888888888888888,
+      "#c7ebff"
+     ],
+     [
+      1,
+      "#e4f5ff"
+     ]
+    ],
+    "sequentialminus": [
+     [
+      0,
+      "#004280"
+     ],
+     [
+      0.1111111111111111,
+      "#0054a3"
+     ],
+     [
+      0.2222222222222222,
+      "#0068c9"
+     ],
+     [
+      0.3333333333333333,
+      "#1c83e1"
+     ],
+     [
+      0.4444444444444444,
+      "#3d9df3"
+     ],
+     [
+      0.5555555555555556,
+      "#60b4ff"
+     ],
+     [
+      0.6666666666666666,
+      "#83c9ff"
+     ],
+     [
+      0.7777777777777778,
+      "#a6dcff"
+     ],
+     [
+      0.8888888888888888,
+      "#c7ebff"
+     ],
+     [
+      1,
+      "#e4f5ff"
+     ]
+    ]
+   },
+   "colorway": [
+    "#D4D4D8",
+    "#A1A1AA",
+    "#71717A",
+    "#52525B",
+    "undefined",
+    "undefined",
+    "undefined",
+    "undefined",
+    "undefined",
+    "undefined"
+   ],
+   "font": {
+    "color": "#e6eaf1",
+    "family": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+    "size": 10.5,
+    "weight": 400
+   },
+   "title": {
+    "color": "#E9E9EC",
+    "subtitleColor": "#E9E9EC",
+    "font": {
+     "family": "Noto Sans KR, Malgun Gothic, 'Apple SD Gothic Neo', sans-serif, \"Source Sans\", sans-serif",
+     "size": 14,
+     "color": "#E9E9EC"
+    },
+    "pad": {
+     "l": 3.5
+    },
+    "xanchor": "left",
+    "x": 0
+   },
+   "legend": {
+    "title": {
+     "font": {
+      "size": 10.5,
+      "color": "#e6eaf1"
+     },
+     "side": "top"
+    },
+    "valign": "top",
+    "bordercolor": "transparent",
+    "borderwidth": 0,
+    "font": {
+     "size": 10.5,
+     "color": "#fafafa"
+    }
+   },
+   "paper_bgcolor": "#131316",
+   "plot_bgcolor": "#131316",
+   "yaxis": {
+    "ticklabelposition": "outside",
+    "zerolinecolor": "#31333F",
+    "title": {
+     "font": {
+      "color": "#e6eaf1",
+      "size": 12.25
+     },
+     "standoff": 21
+    },
+    "tickcolor": "#31333F",
+    "tickfont": {
+     "color": "#e6eaf1",
+     "size": 10.5
+    },
+    "gridcolor": "#31333F",
+    "minor": {
+     "gridcolor": "#31333F"
+    },
+    "automargin": true
+   },
+   "xaxis": {
+    "zerolinecolor": "#31333F",
+    "gridcolor": "#31333F",
+    "showgrid": false,
+    "tickfont": {
+     "color": "#e6eaf1",
+     "size": 10.5
+    },
+    "tickcolor": "#31333F",
+    "title": {
+     "font": {
+      "color": "#e6eaf1",
+      "size": 12.25
+     },
+     "standoff": 17.5
+    },
+    "minor": {
+     "gridcolor": "#31333F"
+    },
+    "zeroline": false,
+    "automargin": true,
+    "rangeselector": {
+     "bgcolor": "#131316",
+     "bordercolor": "#31333F",
+     "borderwidth": 1,
+     "x": 0
+    }
+   },
+   "margin": {
+    "pad": 7,
+    "r": 0,
+    "l": 0
+   },
+   "hoverlabel": {
+    "bgcolor": "#131316",
+    "bordercolor": "#35353E",
+    "font": {
+     "color": "#e6eaf1",
+     "family": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+     "size": 10.5
+    }
+   },
+   "ternary": {
+    "gridcolor": "#e6eaf1",
+    "bgcolor": "#131316",
+    "title": {
+     "font": {
+      "family": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+      "size": 12.25
+     }
+    },
+    "color": "#e6eaf1",
+    "aaxis": {
+     "gridcolor": "#e6eaf1",
+     "linecolor": "#e6eaf1",
+     "tickfont": {
+      "family": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+      "size": 10.5
+     }
+    },
+    "baxis": {
+     "linecolor": "#e6eaf1",
+     "gridcolor": "#e6eaf1",
+     "tickfont": {
+      "family": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+      "size": 10.5
+     }
+    },
+    "caxis": {
+     "linecolor": "#e6eaf1",
+     "gridcolor": "#e6eaf1",
+     "tickfont": {
+      "family": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+      "size": 10.5
+     }
+    }
+   }
+  }
+ }
+}
