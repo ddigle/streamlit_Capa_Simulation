@@ -275,3 +275,36 @@ def test_apply_runs_the_page_checks_and_writes_nothing(fleet: Path) -> None:
     )
     assert json.loads(fab_answer.body)["data"]["accepted"] is True
     assert fleet.read_bytes() == before
+
+
+ISLAND_CSS = PROJECT_ROOT / "frontend" / "src" / "space" / "island.css"
+TOKENS_CSS = PROJECT_ROOT / "frontend" / "src" / "tokens" / "gen" / "tokens.css"
+# 토큰이 :root(밝은 · 어두운 테마)에 지금 앱 값 그대로 두는 Streamlit 변수 — 섬은 물려받기만 한다.
+INHERITED_ST_VARIABLES = (
+    "--st-background-color",
+    "--st-secondary-background-color",
+    "--st-text-color",
+    "--st-border-color",
+    "--st-primary-color",
+    "--st-base-radius",
+)
+
+
+def _css_block(css: str, selector: str) -> str:
+    start = css.index(selector + " {")
+    return css[start : css.index("}", start)]
+
+
+def test_island_inherits_the_streamlit_variables_from_the_tokens() -> None:
+    """섬 칸은 날짜 칸 조각이 읽는 `--st-*` 를 덮지 않는다 — 덮으면 팝업 바탕 · 둘째 바탕이 지금
+    앱(`#F7F8FA` · `#FFFFFF`)과 달라진다(결정 9). 토큰에 없는 `--st-font` 만 지금 앱 값으로 둔다."""
+    tokens = TOKENS_CSS.read_text(encoding="utf-8")
+    light = _css_block(tokens, ':root,\n:root[data-theme="light"]')
+    own = _css_block(ISLAND_CSS.read_text(encoding="utf-8"), ".capa-space-island")
+    for name in INHERITED_ST_VARIABLES:
+        assert f"{name}:" in light, name
+        assert f"{name}:" not in own, name
+    assert "--st-background-color: #F7F8FA;" in light
+    assert "--st-secondary-background-color: #FFFFFF;" in light
+    assert "--st-font:" not in tokens
+    assert '--st-font: "Source Sans", sans-serif;' in own
