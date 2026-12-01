@@ -5089,15 +5089,15 @@ def test_a_dropped_or_shifted_census_line_is_caught() -> None:
 def test_the_plan_flag_line_carries_its_split_and_is_checked_by_its_sum() -> None:
     """C11 은 빈칸 · 다른표기 두 수로 나눠 센다(보드 N6 (가)). 줄의 수(키 뒤 첫 수)는 그 합이라
     머리의 `0 아님 k` · `합` 은 그대로 맞고, 나눈 두 수를 잘못 옮기면 줄 안 식이 잡는다. 나누기
-    전 꼴(`8-10 C11 46`)로 옮긴 지난 리뷰도 그대로 읽는다."""
+    전 꼴(`8-10 C11 318`)로 옮긴 지난 리뷰도 그대로 읽는다."""
     scope = checks.CensusScope(picked="", revisions=7, label="")
     rows = [
         checks.CensusRow(key=item.key, label=item.label, basis=item.basis, unit=item.unit)
         for item in checks.CENSUS_ITEMS
     ]
     rows[8] = replace(rows[8], count=3)
-    rows[10] = replace(rows[10], count=46, parts=(("빈칸", 43), ("다른표기", 3)))
-    assert rows[10].cells()[-1] == "행 46 = 빈칸 43 + 다른표기 3"
+    rows[10] = replace(rows[10], count=318, parts=(("빈칸", 311), ("다른표기", 7)))
+    assert rows[10].cells()[-1] == "행 318 = 빈칸 311 + 다른표기 7"
     lines = [
         line
         for line in checks.summary_lines(checks._census_notes(scope, rows, all_revisions=False))
@@ -5105,17 +5105,17 @@ def test_the_plan_flag_line_carries_its_split_and_is_checked_by_its_sum() -> Non
     ]
 
     assert _uncoded(lines) == [
-        "- 8-10 활성 7 · 0 아님 2/12 · 합 49",
+        "- 8-10 활성 7 · 0 아님 2/12 · 합 321",
         "- 8-10 C9 3",
-        "- 8-10 C11 46 = 빈칸 43 + 다른표기 3",
+        "- 8-10 C11 318 = 빈칸 311 + 다른표기 7",
     ]
     assert checks.check_transcript(lines) == []
     # 손으로 옮기며 칸 가름 · 띄어쓰기를 바꿔도 같다.
     assert checks.check_transcript([line.replace("빈칸 ", "빈 칸 ") for line in lines]) == []
-    slipped = [lines[0], lines[1], lines[2].replace("빈칸 43", "빈칸 44")]
+    slipped = [lines[0], lines[1], lines[2].replace("빈칸 311", "빈칸 312")]
     assert any("검산 식이 서지 않는다" in problem for problem in checks.check_transcript(slipped))
     # 나누기 전 꼴은 머리와 맞대는 수 줄로 그대로 읽는다.
-    before = ["8-10 활성 7 · 0 아님 2/12 · 합 49", "8-10 C9 3", "8-10 C11 46"]
+    before = ["8-10 활성 7 · 0 아님 2/12 · 합 321", "8-10 C9 3", "8-10 C11 318"]
     assert checks.check_transcript(_coded(*before)) == []
 
 
@@ -5160,8 +5160,8 @@ def test_check_summary_reads_a_transcript_without_opening_a_database(
             [],
             [],
         ),
-        ("리비전 9 = 됨 8 + 멈춤 1+ 확보율멈춤 0 + 막힘 0", [], []),
-        ("리비전 9 = 됨 8 + 멈춤 1+ 확보율멈춤 1 + 막힘 0", ["식"], []),
+        ("리비전 73 = 됨 72 + 멈춤 1+ 확보율멈춤 0 + 막힘 0", [], []),
+        ("리비전 73 = 됨 72 + 멈춤 1+ 확보율멈춤 1 + 막힘 0", ["식"], []),
         # 마지막 항 뒤 괄호 덧말은 떼고 읽는다(T09).
         ("A 28 = 기록 28 + 미기록 0 + 안함 0 (다른 칸 2)", [], []),
         ("A 28 = 기록 27 + 미기록 0 + 안함 0 (다른 칸 1)", ["식"], []),
@@ -5175,11 +5175,12 @@ def test_check_summary_reads_a_transcript_without_opening_a_database(
         ("B 11 =+ 기록 11 + 미기록 0", [], ["읽지 못했다"]),
         # 손으로 쓴 줄의 항 하나짜리 — ` + ` 가 빠진 꼴로 수가 맞을 때만 꼴로 알린다(1800 줄 26).
         (
-            "A 바뀐 꼴 space_drawer 서랍 56 = 이 층 52 + 층 미정 4, 이 층 52 = 표 40 묶음 넘침 12",
+            "A 바뀐 꼴 space_drawer 서랍 495 = 이 층 486 + 층 미정 9, "
+            "이 층 486 = 표 342 묶음 넘침 144",
             [],
             ["빠진"],
         ),
-        ("이 층 52 = 표 40 묶음 넘침 13", [], []),
+        ("이 층 486 = 표 342 묶음 넘침 145", [], []),
         ("8장 = 202610200720 8-3 8-9", [], []),
         # 글자 없는 키로 시작하는 손 메모(T08)는 확인 코드를 요구하지 않고 꼴로 알린다.
         ("8-2 CS 빈 원천 행 0 (계획 0; 경로 0; 남은 계획 0)", [], ["메모"]),
@@ -5188,7 +5189,7 @@ def test_check_summary_reads_a_transcript_without_opening_a_database(
         ("8-1 S 5/5; E 4/4; R 9; O 2", ["코드"], []),
         ("8-2 원천 못 읽음 실패(IOException)", ["코드"], []),
         ("8-3 4,350 = PKG 1,200 + CHIP 3,150 + ? 0; P 12; M 0", ["코드"], []),
-        ("8-4 r12; M 1,340 = 계획 300 + 확정 40 + 빈 1,000", ["코드"], []),
+        ("8-4 r12; M 2,190 = 계획 640 + 확정 70 + 빈 1,480", ["코드"], []),
         ("8-5 건너뜀 — 패키지 없음", ["코드"], []),
         ("8-2W 610/1,050; 실패(ValueError)", ["코드"], []),
     ],
@@ -5214,17 +5215,17 @@ def test_a_dropped_plus_in_a_coded_line_is_a_form_only_when_the_code_holds() -> 
     `확정 n 완료 0`)은 코드가 맞으면 꼴이다. 숫자를 잘못 옮긴 것은 코드와 식이 함께 잡는다."""
     printed = checks.summary_lines(
         [
-            "- 8-4 r12 · M 1,340 = 계획 300 + 확정 40 + 완료 0 + 지연 0 + 빈 1,000 + ? 0"
+            "- 8-4 r12 · M 2,190 = 계획 640 + 확정 70 + 완료 0 + 지연 0 + 빈 1,480 + ? 0"
             " · T 0 · Q 0 · D 0"
         ]
     )[2][2:]
-    copied = printed.replace(" · ", "; ").replace("확정 40 + 완료 0", "확정 40 완료 0")
+    copied = printed.replace(" · ", "; ").replace("확정 70 + 완료 0", "확정 70 완료 0")
 
     checked = checks.review_transcript([copied])
     assert checked.problems == []
     assert checked.forms == ["줄 1 — 줄 안 식: 항 사이 ` + ` 가 빠진 것으로 읽으면 수가 맞다"]
 
-    slipped = checks.review_transcript([copied.replace("확정 40", "확정 41")])
+    slipped = checks.review_transcript([copied.replace("확정 70", "확정 71")])
     assert slipped.problems == [
         "줄 1 — 확인 코드가 맞지 않는다(그 줄의 수를 다시 본다)",
         "줄 1 — 줄 안 검산 식이 서지 않는다",
