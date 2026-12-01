@@ -10,8 +10,9 @@ C-DEP 의 CD 는 시작 명령을 바꿀 수 없고(CI/CD 단추 → 통과하�
 
 **차례** — ① 임시 응답(`container_stage.py` — 맨 앞, 앱 포트에서 상태 검사에 답한다) ② AWS 프로필
 ③ 점검(aws 판 · ECS 연결 · 버킷 목록 · 디스크 · pod · cgroup · 시각대) ④ 설치 · 자동 로그인 · 토큰 ·
-요청자 계정 ⑤ 두 DB 받기 ⑥ 소켓을 닫고 앱이 된다. S3 키도 `managed` 도 없으면 ② ③ ⑤ 를 건너뛰고,
-키만 있으면 ② ③ 까지 돌고 앱은 빈 디스크로 뜬다(첫 CI/CD 로 aws 판 · 연결을 보는 판).
+요청자 계정 ⑤ 두 DB 받기 ⑥ 소켓을 닫고 앱이 된다. S3 키도 `managed` 도 없으면 ② ③ ⑤ 를 건너뛰고
+(③ 의 시각대 줄만 남긴다 — 점검이 도중에 멈춰도 그 줄은 선다), 키만 있으면 ② ③ 까지 돌고 앱은 빈
+디스크로 뜬다(첫 CI/CD 로 aws 판 · 연결을 보는 판).
 
 0. 설치 — `bigdataquery` 가 없고 `CAPA_ARTIFACTORY_USER`·`CAPA_ARTIFACTORY_TOKEN`·
    `CAPA_COMPANY_INDEX_URL` 이 있으면 pip 를 두 번 부른다. 판·인덱스는 `requirements-company.txt` 가
@@ -1264,6 +1265,28 @@ def timezone_step(offset: int | None, zone: str | None) -> StepResult:
     return StepResult(STATUS_OK, f"{offset_text(offset)} · {duckdb}")
 
 
+def timezone_sync(
+    environ: Mapping[str, str], *, runner: Runner, echo: Callable[[str], None]
+) -> dict[str, object]:
+    """「시각대」 줄 하나만 든 `sync` 칸 — S3 키도 `managed` 도 없는 시작과 점검이 도중에 멈춘
+    시작의 몫이다. 탐침 · 글 · 판정은 점검 단계와 같고 다른 줄 · 사실 칸은 싣지 않는다. 멈춘 점검
+    뒤에도 돌므로 어떤 `Exception` 도 올리지 않는다 — 탐침이 깨지면 이름 「모름」, 까닭에는 예외
+    종류 이름만 둔다(가리개 없이 돈다)."""
+    try:
+        found = duckdb_defaults(runner, child_environment(environ)).get("duckdb_timezone")
+    except Exception:
+        found = None
+    zone = found if isinstance(found, str) else None
+    try:
+        result = timezone_step(local_utc_offset(), zone)
+    except Exception as error:
+        result = StepResult(STATUS_FAILED, f"예상하지 못한 실패({type(error).__name__})")
+    label = SYNC_STEP_LABELS[SYNC_STEP_TIMEZONE]
+    echo(f"{label} — {STATUS_LABELS[result.status]}: {result.reason}")
+    cell: dict[str, object] = {"steps": {SYNC_STEP_TIMEZONE: result.as_json()}}
+    return cell if zone is None else {**cell, "duckdb_timezone": zone}
+
+
 def prepare_sync(
     environ: Mapping[str, str],
     plan: SyncPlan,
@@ -1272,13 +1295,14 @@ def prepare_sync(
     started_at_utc: str,
     sleep: Callable[[float], None],
     echo: Callable[[str], None],
-) -> dict[str, object] | None:
-    """② 프로필 ③ 점검. 결과 파일의 `sync` 칸을 만든다. 할 일이 없으면 `None`.
+) -> dict[str, object]:
+    """② 프로필 ③ 점검. 결과 파일의 `sync` 칸을 만든다. 점검할 일이 없으면 「시각대」 줄 하나만
+    든 칸이다(`timezone_sync`).
 
     실패는 그 줄의 실패로만 적는다 — 판정은 뒤의 받기가 한다. 여기서 앱을 막지 않는다.
     """
     if not plan.checks:
-        return None
+        return timezone_sync(environ, runner=runner, echo=echo)
     redactor = Redactor.from_environ(environ)
     storage = plan.storage
     steps = {SYNC_STEP_PROFILE: _guarded(lambda: aws_profile_step(environ, storage), redactor)}
@@ -1470,10 +1494,16 @@ def boot_pull_once(runner: Runner, env: Mapping[str, str]) -> BootPull:
     return pulled
 
 
-def fallback_sync(started_at_utc: str) -> dict[str, object]:
-    """점검이 도중에 멈췄을 때의 칸 — 받기는 이어서 돈다."""
+def fallback_sync(started_at_utc: str, measured: Mapping[str, object]) -> dict[str, object]:
+    """점검이 도중에 멈췄을 때의 칸 — 받기는 이어서 돈다. 「시각대」 줄은 따로 잰 칸
+    (`timezone_sync`)에서 잇는다."""
+    steps = measured.get("steps")
     return {
-        "steps": {SYNC_STEP_PULL: StepResult(STATUS_SKIPPED, "받기 전").as_json()},
+        **measured,
+        "steps": {
+            SYNC_STEP_PULL: StepResult(STATUS_SKIPPED, "받기 전").as_json(),
+            **(steps if isinstance(steps, dict) else {}),
+        },
         "started_at_utc": started_at_utc,
     }
 
@@ -1653,14 +1683,15 @@ def _prepare_sync(
     runner: Runner,
     started_at_utc: str,
     sleep: Callable[[float], None],
-) -> dict[str, object] | None:
+) -> dict[str, object]:
     try:
         return prepare_sync(
             environ, plan, runner=runner, started_at_utc=started_at_utc, sleep=sleep, echo=_echo
         )
     except Exception as error:
         _echo(f"동기화 점검이 도중에 멈춤 — {type(error).__name__}")
-        return fallback_sync(started_at_utc) if plan.checks else None
+        measured = timezone_sync(environ, runner=runner, echo=_echo)
+        return fallback_sync(started_at_utc, measured) if plan.checks else measured
 
 
 def main(
@@ -1700,7 +1731,7 @@ def main(
             pulled, attempts = pull_until_ready(
                 env, runner=runner, stage=stage, sleep=sleep, echo=_echo
             )
-            finished = finish_sync(sync or fallback_sync(started_at_utc), pulled, attempts)
+            finished = finish_sync(sync, pulled, attempts)
             record_report({**report, "sync": finished}, None)
         stage.close()
         command = app_command(str(args.port))

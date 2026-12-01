@@ -153,7 +153,8 @@ def test_without_a_key_the_start_is_the_walked_one(
     empty_out = capsys.readouterr().out
 
     assert spawned == []
-    assert set(real) == WALKED_KEYS | {"bdq_login"}
+    # `sync` 는 키 없는 시작에도 남는 「시각대」 줄 하나다(`container_start.timezone_sync`).
+    assert set(real) == WALKED_KEYS | {"bdq_login", "sync"}
     assert _cell(real) == {
         "status": "off",
         "reason": store.REASON_NOT_MANAGED,
