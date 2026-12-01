@@ -127,6 +127,7 @@
         "evidence_cards": "key:process_detail_evidence",
         "month_steps": ["key:process_detail_previous_month", "key:process_detail_next_month"],
         "invest_badge": "text:투자 검토 대상",
+        "next_label": "text:다음 화면",
         "next_owned": "named:MAIN_LINK(이 달 보유로도 부족 — 산출 결과)",
         "next_schedule": "key:process_detail_evidence_open_shortening",
         "route_box": "key:process_detail_route_factors"
