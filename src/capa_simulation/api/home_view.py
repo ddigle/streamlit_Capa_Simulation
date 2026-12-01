@@ -299,7 +299,6 @@ def compute(source: calc_entry.CalcSource, selected: tuple[int, int], q: HomeQue
         BOOTSTRAP_ERRORS,
         bootstrap_error_message,
         calculation_stop_notice,
-        route_exceptions_of,
     )
     from capa_simulation.persistence.cache import (
         load_global_advance_load,
@@ -308,6 +307,7 @@ def compute(source: calc_entry.CalcSource, selected: tuple[int, int], q: HomeQue
         load_global_key_process,
         load_global_past_data,
         load_global_process_group,
+        load_global_route_load_exceptions,
         load_global_securement_threshold,
         load_global_summary_note,
         load_global_top5_band,
@@ -422,7 +422,9 @@ def compute(source: calc_entry.CalcSource, selected: tuple[int, int], q: HomeQue
         else:
             done.period_state = "applied"
         done.values.update(effective_start=effective_start, effective_end=effective_end)
-        route_exceptions = route_exceptions_of(database)
+        # 부하 예외 선언 판 — 공용 프로필(`page_bootstrap.route_exceptions_of` 의 읽기만. 세션에
+        # 적어 두는 편집본 칸 걷기 몫은 세션이 없는 서버에 없다).
+        route_exceptions = load_global_route_load_exceptions(database)
         home_simulation_cache_key = build_home_simulation_cache_key(
             reference_version=reference_version,
             scenario_token=active["content_token"],
@@ -1351,6 +1353,8 @@ def alerts(source: calc_entry.CalcSource, done: HomeComputed) -> list[dict[str, 
         scope_label=whole["label"],
         tab=_table_to_open(assumptions.counts),
         goto=(tab_label(REFERENCE_DATA), REFERENCE_DATA.href),
+        # 세션을 읽지 않는다(화면 · 주소는 goto · `_paged` 가 단다).
+        pageless=True,
     )
     months = list(done.unapplied_advance_months)
     viewed = _scope(source, (done.effective_start, done.effective_end))
@@ -1366,6 +1370,7 @@ def alerts(source: calc_entry.CalcSource, done: HomeComputed) -> list[dict[str, 
             "기존 계획 그대로 그립니다. 선행 B/O 는 「HOME 설정」 → 선행 · 보정 탭에서 고칩니다."
         ),
         scope_label=viewed["label"],
+        pageless=True,
     )
     return [_paged(hm02), _paged(hm04)]
 
