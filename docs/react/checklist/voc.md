@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/voc.py` · 주소 `voc`
-- 항목 61(확신 상 3 · 중 33 · 하 25) · 화면에서 찾을 것이 있는 항목 39 · 손으로 볼 항목 12 · 찾을 것 136(화면 글 · 요소 104)
+- 항목 61(확신 상 3 · 중 33 · 하 25) · 화면에서 찾을 것이 있는 항목 39 · 손으로 볼 항목 12 · 찾을 것 136(화면 글 · 요소 100)
 - 기계용: [`voc.json`](voc.json)
 
 ## UI-DAT-11 · 상태 표지는 일어난 것만 · 서로 어긋나지 않게
@@ -142,12 +142,12 @@
   - 같음 「」 text_area `voc_post_body` — value · text_area
 - [ ] 「글 올리기」를 0.15~0.3초 간격으로 두 번 누르면 둘째 누름이 방금 비운 새 폼에 닿는다 (2026-10-26 E2E). 한 건만 올라가지만 성공 알림 대신 「제목을 입력하세요.」가 남았다. 쓰기 직후 (`TRAILING_PRESS_SECONDS`) 의 **빈** 제출은 그 꼬리로 보고 성공을 다시 알린다. 창이 지난 빈 제출은 그대로 거절한다. AppTest 의 두 회차 사이 시간이 들쭉날쭉해 창은 시험이 정한다. — `tests/test_voc_page.py::test_a_slow_second_press_on_the_cleared_post_form_keeps_the_success` · 확신 중 · 파일 단위 규칙 UI-INP-05, UI-STA-05
   - 보임 「글을 올렸습니다.」 — value
-  - 같음 「글을 올렸습니다.」 차례 — value
-  - 같음 「제목을 입력하세요.」 차례 — value · error
+  - 같음 「글을 올렸습니다.」 차례 (조건부) — value
+  - 같음 「제목을 입력하세요.」 차례 (조건부) — value · error
 - [ ] 「답변 남기기」도 같다 — 느린 두 번 누름의 빈 제출이 「답변 내용을 입력하세요.」를 남기지 않는다. — `tests/test_voc_page.py::test_a_slow_second_press_on_the_cleared_reply_form_keeps_the_success` · 확신 중 · 파일 단위 규칙 UI-INP-05, UI-STA-05
   - 보임 「답변을 남겼습니다.」 — value
-  - 같음 「답변을 남겼습니다.」 차례 — value
-  - 같음 「답변 내용을 입력하세요.」 차례 — value · error
+  - 같음 「답변을 남겼습니다.」 차례 (조건부) — value
+  - 같음 「답변 내용을 입력하세요.」 차례 (조건부) — value · error
 - [ ] 「글 올리기」를 거의 동시에(0.05초 안) 두 번 누르면 둘째 누름이 아직 옛 화면의 폼에 닿는다 (2026-10-26 E2E). 지나간 세대라 쓰지 않고 끝나는데, 앞 회차가 꺼내 그린 「글을 올렸습니다.」를 그 회차가 지워 한 건 올라갔는데 알림이 남지 않았다. 쓰기 직후의 그 누름은 성공을 다시 알린다. 창이 지난 옛 화면의 누름은 알리지 않는다. AppTest 는 누른 화면의 위젯 값을 붙잡아 한 번 더 보낸다. — `tests/test_voc_page.py::test_a_very_fast_second_press_on_the_old_post_form_keeps_the_success` · 확신 중 · 파일 단위 규칙 UI-INP-05, UI-STA-05
   - 보임 「글을 올렸습니다.」 — value
   - 같음 「」 text_input `voc_post_title` — value · text_input

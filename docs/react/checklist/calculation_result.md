@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/calculation_result.py` · 주소 `calculation_result`
-- 항목 130(확신 상 4 · 중 31 · 하 95) · 화면에서 찾을 것이 있는 항목 86 · 손으로 볼 항목 30 · 찾을 것 315(화면 글 · 요소 235)
+- 항목 130(확신 상 4 · 중 31 · 하 95) · 화면에서 찾을 것이 있는 항목 85 · 손으로 볼 항목 30 · 찾을 것 311(화면 글 · 요소 230)
 - 기계용: [`calculation_result.json`](calculation_result.json)
 
 ## UI-NTF-05 · 문제는 숨기지 않는다 — 자리를 옮길 뿐
@@ -22,8 +22,8 @@
 
 - [ ] 세 탭에 마크가 서는 계산 멈춤 — 빈 칸이면 짧은 글 · 「그 화면으로」 가 기준 정보로 가고, 그 밖의 멈춤은 이 화면에 남는다(`calculation_stop_notice`, 설계 규칙 UI-NTF-08). — `tests/test_calculation_result_tabs.py::test_a_blank_stop_sends_the_alarm_to_the_reference_screen` · 확신 중 · 규칙 UI-NTF-08
   - 같음 「ST-20」 — code · alert · keep
-  - 다름 「기준 정보」 — page · alert · keep
-  - 안 보임 「RQ_RUN_RATE」 (소스 조각) — full · alert · keep
+  - 다름 「기준 정보」 (조건부) — page · alert · keep
+  - 안 보임 「RQ_RUN_RATE」 (소스 조각) (조건부) — full · alert · keep
 
 ## UI-TXT-01 · 설명 문장을 늘 띄워 두지 않는다
 
@@ -273,8 +273,8 @@
   - 같음 「Capa_Unit_Capacity_Exclusions_202608_202608.csv」 — file
   - 안 보임 「download_unit_capacity_exclusions_csv」 (소스 조각)
 - [ ] 편집 표마다 붙여넣기 팝업이 열리고, 경로 표(UPEH·측정률)는 그리드 분류 칸 끝이 STEP·MCP 다. — `tests/test_reference_data_page.py::test_capacity_editors_show_route_keys_without_exceptions` · 확신 하
-  - 같음 「STEP_SEQ · MCP_SEQ」 차례 — name
-  - 안 보임 「STEP_SEQ」 (소스 조각) — name
+  - 같음 「STEP_SEQ · MCP_SEQ」 차례 (조건부) — name
+  - 안 보임 「STEP_SEQ」 (소스 조각) (조건부) — name
 - [ ] 제외 목록(Alarm 줄의 표)은 값이 원본이고 화면 표시명은 따로 싣는다 — CSV 는 원본이다. — `tests/test_reference_data_page.py::test_capacity_exclusion_table_shows_the_display_name_while_its_csv_keeps_the_original` · 확신 하
   - 손으로 봄(위 문장으로)
 - [ ] 붙여넣기도 격자와 같은 규칙을 탄다 — 막힌 까닭은 알림창으로 간다(창 안에 글을 두지 않는다). — `tests/test_reference_data_page.py::test_clearing_a_run_day_cell_by_paste_is_blocked_the_same_way` · 확신 하
@@ -446,7 +446,6 @@
   - 손으로 봄(위 문장으로)
 - [ ] 누른 회차에 함께 닿은 고름이 그린 리비전과 다르면 아무것도 하지 않고 단추 곁에 알린다. — `tests/test_scenario_input_check.py::test_a_press_after_another_pick_does_nothing` · 확신 하
   - 같음 화면 값 `active_persisted_revision_id` = `base`
-  - 안 보임 화면 값 `page_tabs_queued_switch`
 - [ ] 누른 줄의 리비전 — 목록이 다른 시나리오를 「상세」 칸에 연 채여도 누른 회차에 「점검」 칸을 열고(탭 길 마지막 칸은 콜백이 연다) 그 시나리오 · 리비전을 고른다(최신도 올라와 있는 것도 아닌 리비전이어도 고름 씨앗이 덮지 않는다). 「점검」 칸이 서지 않는 회차에 남은 대상은 꺼내지 않고(다음 앱 전체 회차 앞에서 알림 칸이 버린다 — `test_alert_center`), 한 번 쓴 뒤에는 사용자가 고른 줄이 이긴다. — `tests/test_scenario_input_check.py::test_a_pressed_target_is_picked_when_the_check_side_shows` · 확신 하
   - 같음 화면 값 `scenario_list_check_target` = `(scenario_id, target)`
   - 안 보임 화면 값 `scenario_list_check_target`
@@ -459,8 +458,8 @@
   - 앞이 같음 「됨 · 확인 」
   - 같음 「check」
   - 같음 「됨 · done」 차례
-  - 보임 「행 보기」 — label · button
-  - 보임 「그 화면으로」 — label · button
+  - 보임 「행 보기」 (조건부) — label · button
+  - 보임 「그 화면으로」 (조건부) — label · button
 - [ ] 「계산」 칸 글은 그 글을 센 부하 예외 선언 판에서만 산다 — 선언은 리비전 없이 셈을 바꾸므로 (2026-11-22 답 Q3 (가)) 선언을 저장하면(공용 프로필 비우기 뒤) 센 글을 모두 버리고 고른 리비전부터 새 판으로 다시 센다. 고르지 않은 리비전은 다시 「—」 다. — `tests/test_scenario_input_check.py::test_a_saved_route_exception_declaration_drops_the_counted_labels` · 확신 하
   - 같음 「— · none」 차례
 - [ ] 경고를 낸 뒤 보관 · 삭제된 시나리오의 경고 줄을 누르면 조용히 버린다 — 연 시나리오 · 고름은 그대로다(Alarm 줄은 이 탭 저장소에 남아 그 사이 시나리오가 사라질 수 있다). — `tests/test_scenario_input_check.py::test_a_warning_target_for_a_gone_scenario_is_dropped` · 확신 하
@@ -470,10 +469,8 @@
 - [ ] 올라와 있는 리비전의 「그 화면으로」 — 불러오지 않고 도착 탭을 기억 칸에 적고 옮김을 대기한다(옮기는 것은 `app.py`). 풍선이 없다. — `tests/test_scenario_input_check.py::test_go_on_the_loaded_revision_remembers_the_tab_and_queues_the_switch` · 확신 하
   - 같음 「고른 리비전을 불러온 뒤 엽니다.」 — help · button
   - 같음 화면 값 `page_tabs_queued_switch` = `CALCULATION_RESULT.path`
-  - 같음 「」 — help · button
 - [ ] 미저장 편집이 있으면 불러오지 않고 사이드바 시나리오 팝업이 그 리비전으로 묻는다 — 옮기지 않는다. — `tests/test_scenario_input_check.py::test_go_over_unsaved_edits_asks_in_the_sidebar_popup` · 확신 하
   - 같음 화면 값 `active_persisted_revision_id` = `base`
-  - 안 보임 화면 값 `page_tabs_queued_switch`
 - [ ] 「점검」 을 보며 다른 시나리오 줄을 열어도 칸이 남는다(결정 16) — 그 시나리오의 리비전을 이어 센다. — `tests/test_scenario_input_check.py::test_opening_another_row_keeps_the_check_panel` · 확신 하
   - 같음 「점검」 segmented_control `SIDE_KEY` — value · segmented_control
   - 같음 「됨」
@@ -497,7 +494,6 @@
 - [ ] 「등록 때 뺀 원천 행」 의 「그 화면으로」 는 같은 화면 DB 등록 탭이다 — 탭만 바꾸고 불러오지 않는다. — `tests/test_scenario_input_check.py::test_the_db_registration_group_switches_the_tab_on_this_page` · 확신 하
   - 같음 화면 값 `scenario_management_tabs` = `:material/cloud_download: DB 등록`
   - 같음 화면 값 `active_persisted_revision_id` = `base`
-  - 안 보임 화면 값 `page_tabs_queued_switch`
 - [ ] 경고 줄이 들고 갈 대상 — 쓴 리비전을 알면 그 리비전, 모르면(빠른 둘째 누름이 이어받은 회차 따위) None 이라 갈 곳만 남는다. 어느 쪽이든 세션에는 아무것도 적지 않는다 — 누를 때만 알림 칸이 적는다(2026-11-11 다음 배포 물음 보드 F4 뒤 (a)). — `tests/test_scenario_input_check.py::test_the_goto_target_rides_on_the_row_only_when_the_revision_is_known` · 확신 하
   - 같음 화면 값 `known` = `{'kind': CHECK_TARGET_KIND, 'scenario': 'S', 'revision': 'R'}`
   - 같음 화면 값 `unknown` = `None`
@@ -531,6 +527,6 @@
   - 같음 「download_menu_download_unit_capacity_csv」
   - 앞이 같음 「download_menu_」
   - 안 보임 「SHEET_CSV_STYLE」 (소스 조각)
-  - 안 보임 「min-height: 28px; height: 28px」 (소스 조각)
+  - 안 보임 「min-height: 28px; height: 28px」 (소스 조각) (조건부)
 - [ ] (the pair refuses a menu key outside the prefix) — `tests/test_table_toolbar.py::test_the_pair_refuses_a_menu_key_outside_the_prefix` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-LAY-03
   - 보임 「download_menu_」 (소스 조각) — exception

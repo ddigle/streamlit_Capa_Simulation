@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/available_equipment_status.py` · 주소 `available_equipment_status`
-- 항목 465(확신 상 54 · 중 253 · 하 158) · 화면에서 찾을 것이 있는 항목 323 · 손으로 볼 항목 96 · 찾을 것 1057(화면 글 · 요소 869)
+- 항목 465(확신 상 54 · 중 253 · 하 158) · 화면에서 찾을 것이 있는 항목 320 · 손으로 볼 항목 96 · 찾을 것 1052(화면 글 · 요소 852)
 - 기계용: [`available_equipment_status.json`](available_equipment_status.json)
 
 ## UI-ACC-02 · 좁은 폭에서는 줄이고 · 합치고 · 쌓는다
@@ -560,8 +560,6 @@
 - [ ] 공식 세션의 「엑셀·CSV로 한꺼번에」 붙여넣기가 배치 칸을 바꾸면 미리보기 주의에 공식 배치가 바뀐다고 적는다(가정 세션의 「가정 배치 n대」 짝 — `test_equipment_master_tab_scenarios`). — `tests/test_equipment_assumption_rawdata.py::test_an_official_import_warns_it_moves_the_official_layout` · 확신 중
   - 보임 「공식 배치 1칸(호기 1대 — EQ\-01)이 바뀝니다」 — session_state
 - [ ] (removing a unit only this scenario schedules names no other scenario) — `tests/test_equipment_assumption_rawdata.py::test_removing_a_unit_only_this_scenario_schedules_names_no_other_scenario` · 확신 중
-  - 보임 「지운 호기 1대 」
-  - 보임 「지운 호기 1대.」
   - 안 보임 「일정도 빠짐」
 - [ ] (the locked paste check takes new units and unchanged layout cells) — `tests/test_equipment_assumption_rawdata.py::test_the_locked_paste_check_takes_new_units_and_unchanged_layout_cells` · 확신 중
   - 보임 「붙여넣기가 새 호기 1대(EQ\-NEW)에 자리(동·층·X좌표·Y좌표)를 넣습니다」
@@ -1126,8 +1124,6 @@
 - [ ] 「여기서 새 시나리오」 는 최신이 아닌 리비전에서도 된다 — 새 시나리오 r1 은 그 리비전의 일정이고 그 뒤 공통 대장에 든 호기는 일정 없음이다(값 줄이 수를 적는다). — `tests/test_equipment_scenario_screens.py::test_the_tab_starts_a_new_scenario_from_an_old_revision` · 확신 중
   - 보임 「새 설비 시나리오 r1 · 일정 없음 1대(r1 뒤에 든 호기 1대)」
   - 보임 「「운영 일정」 r1에서 설비 시나리오 「r1 가지」 r1을 만들었습니다」
-  - 안 보임 「함께 옮겼습니다」
-  - 안 보임 「r1 가지」
 
 ### tests/test_equipment_scenario_session.py
 
@@ -1151,20 +1147,20 @@
   - 보임 「불러왔습니다」 — session_state
 - [ ] 낡은 세션의 설비 마스터 탭 — 표 data 가 시나리오 일곱 칸을 잠그고(`stale`) 새 행·저장본 호기 지우기를 막으며 맨 위에 그 알림이 선다. 비가동 일정 작은 편집표는 통째로 잠기고 「선택 행 삭제」 가 꺼진다 — 기존 보유대수는 공통이라 그대로 지운다. 칸 머리 풍선 첫 마디가 어느 쪽인지 말한다. — `tests/test_equipment_scenario_session.py::test_a_stale_session_locks_the_schedule_cells_and_row_adds_but_not_common_cells` · 확신 중
   - 안 보임 「가 더 새롭습니다」 — value · warning
-  - 보임 「최신 r2를 불러온 뒤 지우세요」
-  - 보임 「가 더 새롭습니다」 — help · caption
-  - 안 보임 「가 더 새롭습니다」 — help · caption
+  - 보임 「최신 r2를 불러온 뒤 지우세요」 (조건부)
+  - 보임 「가 더 새롭습니다」 (조건부) — help · caption
+  - 안 보임 「가 더 새롭습니다」 (조건부) — help · caption
   - 앞이 같음 「시나리오 — 「운영 일정」 에만 저장」 — help · name · columns
   - 앞이 같음 「공통 — 모든 설비 시나리오에 같은 값」 — help · name · columns
   - 앞이 같음 「공통 — 공식 일정 기준」 — help · name · columns
-  - 보임 「최신 r2를 불러온 뒤 지우세요」 — help · downtime
+  - 보임 「최신 r2를 불러온 뒤 지우세요」 (조건부) — help · downtime
 - [ ] (an own schedule save moves the selection and a common save keeps it) — `tests/test_equipment_scenario_session.py::test_an_own_schedule_save_moves_the_selection_and_a_common_save_keeps_it` · 확신 중
   - 같음 화면 값 `revisions` = `revisions`
   - 같음 화면 값 `reopened` = `[None, None, None]`
-  - 보임 「「운영 일정」 r2」 — message · session_state
-  - 보임 「공식 v2」 — message · session_state
-  - 보임 「공통 대장 r2」 — message · session_state
-  - 안 보임 「「운영 일정」」 — message · session_state
+  - 보임 「「운영 일정」 r2」 (조건부) — message · session_state
+  - 보임 「공식 v2」 (조건부) — message · session_state
+  - 보임 「공통 대장 r2」 (조건부) — message · session_state
+  - 안 보임 「「운영 일정」」 (조건부) — message · session_state
 - [ ] 가정 설비 시나리오 세션의 Space 는 그 시나리오의 배치 차이를 고친다(LY4 — 1단계 「공식 발행 쌍에서만」 잠금을 걷었다). — `tests/test_equipment_scenario_session.py::test_another_scenario_is_an_assumption_and_edits_its_own_layout` · 확신 중
   - 같음 「셋업 실무」 — name
   - 같음 「overlay」 — space
@@ -1627,7 +1623,6 @@
   - 앞이 같음 「EQ-09를 표 맨 위에 넣었습니다」
   - 같음 화면 값 `equipment_new_unit_draft_v1` = `kept`
   - 같음 「」 — values · draft
-  - 안 보임 「이미 있는」 — errors
 - [ ] (a sent draft is checked by the save rules) — `tests/test_equipment_master_tab_new_unit.py::test_a_sent_draft_is_checked_by_the_save_rules` · 확신 하
   - 같음 「이미 있는 호기입니다: eq-01(EQ-01)」 — errors
   - 같음 「eq-01」 — values · draft
@@ -1789,9 +1784,9 @@
 - [ ] (the cutoff save and csv stand from the manager) — `tests/test_grade_ui_equip.py::test_the_cutoff_save_and_csv_stand_from_the_manager` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
   - 손으로 봄(위 문장으로)
 - [ ] (the data menu items follow the grade) — `tests/test_grade_ui_equip.py::test_the_data_menu_items_follow_the_grade` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
-  - 안 보임 「엑셀·CSV」
-  - 보임 「엑셀·CSV」
-  - 보임 「비가동 일정」 — download_button
+  - 안 보임 「엑셀·CSV」 (조건부)
+  - 보임 「엑셀·CSV」 (조건부)
+  - 보임 「비가동 일정」 (조건부) — download_button
 - [ ] (the equipment scenario buttons follow the grade) — `tests/test_grade_ui_equip.py::test_the_equipment_scenario_buttons_follow_the_grade` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
   - 보임 「이 리비전 불러오기」
 - [ ] (the gap sheet download menu stands from the manager) — `tests/test_grade_ui_equip.py::test_the_gap_sheet_download_menu_stands_from_the_manager` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
@@ -1801,7 +1796,7 @@
 - [ ] (the master grid is locked below the save grade) — `tests/test_grade_ui_equip.py::test_the_master_grid_is_locked_below_the_save_grade` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
   - 손으로 봄(위 문장으로)
 - [ ] (the save section and small editors follow the grade) — `tests/test_grade_ui_equip.py::test_the_save_section_and_small_editors_follow_the_grade` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
-  - 안 보임 「선택」 — columns
+  - 안 보임 「선택」 (조건부) — columns
 - [ ] (the sidebar save mode stands from the editor) — `tests/test_grade_ui_equip.py::test_the_sidebar_save_mode_stands_from_the_editor` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
   - 손으로 봄(위 문장으로)
 - [ ] (the unit sheet csv stands from the manager) — `tests/test_grade_ui_equip.py::test_the_unit_sheet_csv_stands_from_the_manager` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05

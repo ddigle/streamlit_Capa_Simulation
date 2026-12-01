@@ -451,8 +451,12 @@ class CheckReader:
         self.module = module
         self.checks: list[dict[str, object]] = []
         self.hints: dict[str, list[str]] = {}
+        # `if` · `else` · `except` 안이면 0 보다 크다 — 그 자리의 찾을 것은 늘 서는 조건이 아니다.
+        self.conditional = 0
 
     def add(self, check: dict[str, object]) -> None:
+        if self.conditional:
+            check["conditional"] = True
         if check not in self.checks:
             self.checks.append(check)
 
@@ -599,6 +603,10 @@ class CheckReader:
 
     def expression(self, node: ast.AST, negated: bool, env: dict[str, tuple[str, ...]]) -> None:
         if isinstance(node, ast.BoolOp):
+            # 「A 또는 B」 · 「A 와 B 가 둘 다는 아님」 은 어느 한쪽만 서도 맞다 — 둘 다를 찾을
+            # 것으로 두지 않는다.
+            if isinstance(node.op, ast.Or) != negated:
+                return
             for value in node.values:
                 self.expression(value, negated, env)
         elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
@@ -684,16 +692,18 @@ class CheckReader:
             elif isinstance(statement, (ast.With, ast.AsyncWith)):
                 self.body(statement.body, env)
             elif isinstance(statement, ast.If):
+                self.conditional += 1
                 self.body(statement.body, env)
                 self.body(statement.orelse, env)
+                self.conditional -= 1
             elif isinstance(statement, ast.Try):
-                for block in (
-                    statement.body,
-                    *(h.body for h in statement.handlers),
-                    statement.orelse,
-                    statement.finalbody,
-                ):
-                    self.body(block, env)
+                self.body(statement.body, env)
+                self.conditional += 1
+                for handler in statement.handlers:
+                    self.body(handler.body, env)
+                self.conditional -= 1
+                self.body(statement.orelse, env)
+                self.body(statement.finalbody, env)
 
 
 def read_checks(resolver: Resolver, module: Module, func: Func) -> list[dict[str, object]]:
@@ -965,6 +975,7 @@ def _check_md(check: dict[str, object]) -> str:
     if "state" in find:
         parts.append(f"화면 값 `{find['state']}`")
     tail = f" = `{check['value']}`" if "value" in check else ""
+    tail += " (조건부)" if check.get("conditional") else ""
     where = check.get("where")
     place = f" — {' · '.join(str(w) for w in where)}" if isinstance(where, list) and where else ""
     return f"{expect} {' '.join(parts)}{tail}{place}"
@@ -986,7 +997,12 @@ def _item_md(item: Item, screen: str) -> list[str]:
 def _on_screen(check: dict[str, object]) -> bool:
     """화면에서 찾을 수 있는 것인가 — 글 · 요소(소스 조각 · 화면 값 · 손으로 봄은 아님)."""
     find = check["find"]
-    return isinstance(find, dict) and "state" not in find and not find.get("code")
+    return (
+        isinstance(find, dict)
+        and "state" not in find
+        and not find.get("code")
+        and not check.get("conditional")
+    )
 
 
 def _counts(items: list[Item], screen: str) -> dict[str, int]:
@@ -1161,6 +1177,8 @@ def render_index(
         "screens": len(ex.screens),
         "items": len(items),
         "attributed": sum(1 for i in items if i.pages),
+        "attributed_sure": sum(1 for i in items if set(i.pages.values()) & {"상", "중"}),
+        "attributed_low_only": sum(1 for i in items if i.pages and set(i.pages.values()) == {"하"}),
         "shared": sum(1 for i in items if not i.pages),
         "with_checks": counted["with_checks"],
         "with_screen_checks": counted["with_screen_checks"],
@@ -1192,6 +1210,9 @@ def render_index(
             ),
             "items[].checks[].where": "지금 앱에서 찾던 자리 실마리(AppTest 요소 · 자리 · 이름)",
             "items[].checks[].value": "equals · count 의 기대 값",
+            "items[].checks[].conditional": (
+                "true 면 시험의 if · except 안 — 늘 서는 조건이 아니라 화면에서 찾을 것에 세지 않음"
+            ),
         },
         "screens": rows,
         "rules": rules,
@@ -1206,12 +1227,15 @@ def render_index(
         " 모았다. React 로 옮긴 화면의 끝 조건(머리 없는 브라우저 확인 · 검수)으로 쓴다."
         " 판정 문장이 몸통, 설계 규칙 id 는 묶음 머리다.",
         f"- **범위.** AppTest 에 닿는 `test_` 함수 전부 {totals['items']}개 — 규칙 id 가 달린 것"
-        f"({totals['with_rule_id']}개)만이 아니다. 화면에 붙인 것 {totals['attributed']}개 ·"
-        f" 공용 부품 · 껍데기 묶음 {totals['shared']}개.",
+        f"({totals['with_rule_id']}개)만이 아니다. 화면에 붙인 것 {totals['attributed']}개"
+        f"(확신 상 · 중이 하나라도 있는 것 {totals['attributed_sure']} · 하뿐인 것"
+        f" {totals['attributed_low_only']} — 하는 손 보정 거리) · 공용 부품 · 껍데기 묶음"
+        f" {totals['shared']}개. 여러 화면에 붙은 항목은 화면마다 한 번씩 실린다.",
         f"- **찾을 것.** `assert` 에서 읽은 찾을 글 · 요소 · 기대 {totals['checks']}개 — 그 가운데"
         f" 화면에서 찾을 글 · 요소 {totals['screen_checks']}개(나머지는 지금 앱 세션 칸 · 소스"
-        f" 조각). 화면에서 찾을 것이 있는 항목 {totals['with_screen_checks']}개 · 손으로(문장으로)"
-        f" 볼 항목 {totals['manual']}개. 읽지 못한 것은 지어내지 않고 `manual` 로 둔다.",
+        f" 조각 · 시험의 if · except 안 조건부). 화면에서 찾을 것이 있는 항목"
+        f" {totals['with_screen_checks']}개 · 손으로(문장으로) 볼 항목 {totals['manual']}개."
+        " 읽지 못한 것은 지어내지 않고 `manual` 로 둔다.",
         "- **꼴.** 화면마다 `<화면 id>.json`(기계용 — 머리 없는 브라우저 확인이 읽음) ·"
         " `<화면 id>.md`(사람용). 칸 뜻은 `index.json` 의 `fields`. 줄 번호 · 펼친 수 · 날짜는"
         " 싣지 않는다.",

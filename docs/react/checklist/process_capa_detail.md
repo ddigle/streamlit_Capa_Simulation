@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/process_capa_detail.py` · 주소 `process_capa_detail`
-- 항목 189(확신 상 16 · 중 97 · 하 76) · 화면에서 찾을 것이 있는 항목 122 · 손으로 볼 항목 45 · 찾을 것 545(화면 글 · 요소 448)
+- 항목 189(확신 상 16 · 중 97 · 하 76) · 화면에서 찾을 것이 있는 항목 122 · 손으로 볼 항목 45 · 찾을 것 541(화면 글 · 요소 440)
 - 기계용: [`process_capa_detail.json`](process_capa_detail.json)
 
 ## UI-CON-01 · 새로 넣는 단추는 이웃과 같은 꼴(일체감)
@@ -206,8 +206,6 @@
   - 같음 「기존보유 · 전체 · EQ-1」 차례
   - 같음 「—」 — placeholder · dataframe
   - 안 보임 「공정」 — columns
-  - 보임 「화살표로 보기」 — label · page_link
-  - 보임 「비가동 일정 · 화살표」 — value · caption
   - 보임 「보유 7.00 + 대여 −1.00 = 6.00 · 기준정보 가용 6.00」 — value · markdown
   - 보임 「RQ_EQP_OWN」 — value · caption
   - 보임 「GAP 가용 = 설비 일정 4.50 − Static 6.00 = −1.50」 — value · markdown
@@ -249,8 +247,6 @@
   - 같음 「기존보유 · 전체 · EQ-1」 차례
   - 같음 「—」 — placeholder · dataframe
   - 안 보임 「공정」 — columns
-  - 보임 「화살표로 보기」 — label · page_link
-  - 보임 「비가동 일정 · 화살표」 — value · caption
   - 보임 「보유 7.00 + 대여 −1.00 = 6.00 · 기준정보 가용 6.00」 — value · markdown
   - 보임 「RQ_EQP_OWN」 — value · caption
   - 보임 「GAP 가용 = 설비 일정 4.50 − Static 6.00 = −1.50」 — value · markdown
@@ -297,7 +293,7 @@
 - [ ] (missing input is explained before any result) — `tests/test_availability_gap_panel.py::test_missing_input_is_explained_before_any_result` · 확신 중 · 규칙 UI-TXT-04
   - 안 보임 dataframe — dataframe
   - 안 보임 info — info
-  - 보임 「먼저 적어야」 — help · caption · value
+  - 보임 「먼저 적어야」 (조건부) — help · caption · value
 
 ## UI-TXT-07 · 같은 정보를 거듭 그리지 않는다
 
@@ -688,8 +684,8 @@
   - 안 보임 「칸에서 열었습니다」 — value · info
 - [ ] 「투자 검토 대상」 표지와 산출 결과 링크는 근거 패널이 그 달 원인이 보유로도 부족일 때 단다 (단독 실행은 갈 페이지가 없어 글자로 물러선다) — KPI 아래에는 원인별 줄이 없다(2026-11-10 보드 c2-picked). 기간 전체의 원인별 달 수는 KPI 「부족 원인」 이다. — `tests/test_process_capa_detail_page.py::test_the_investment_mark_stands_in_the_evidence_panel_of_an_owned_shortfall_month` · 확신 중
   - 안 보임 「개월 — 산출 결과」 — value · caption
-  - 같음 「:red-badge[투자 검토 대상]」 — value · markdown
-  - 같음 「사이드바에서 이 달 보유로도 부족 — 산출 결과」 차례 — value · caption
+  - 같음 「:red-badge[투자 검토 대상]」 (조건부) — value · markdown
+  - 같음 「사이드바에서 이 달 보유로도 부족 — 산출 결과」 차례 (조건부) — value · caption
 - [ ] (the page identity lives in the guide not in the header) — `tests/test_process_capa_detail_page.py::test_the_page_identity_lives_in_the_guide_not_in_the_header` · 확신 중
   - 손으로 봄(위 문장으로)
 - [ ] (the product filter lists the process products and folds the rest) — `tests/test_process_capa_detail_page.py::test_the_product_filter_lists_the_process_products_and_folds_the_rest` · 확신 중
@@ -964,8 +960,8 @@
   - 손으로 봄(위 문장으로)
 - [ ] 경로별 인자 표는 선언 공정일 때만 「부하량 근거」 칸을 더한다 — 자리 글은 늘리지 않는다 (설명은 칸 머리 풍선 · Guide). — `tests/test_process_capa_view.py::test_the_route_table_shows_the_load_basis_only_for_a_declared_process` · 확신 하
   - 안 보임 caption — caption
-  - 같음 「부하량 근거」 — columns · value · dataframe
-  - 같음 「Buffer Wafer × Core 구분_Chip · 」 차례 — value · dataframe
+  - 같음 「부하량 근거」 (조건부) — columns · value · dataframe
+  - 같음 「Buffer Wafer × Core 구분_Chip · 」 차례 (조건부) — value · dataframe
 - [ ] 지난 달(오늘이 든 생산월 앞)은 단축으로 바꿀 수 없다 — KPI 「일정」 은 그 달을 세지 않는다. — `tests/test_process_capa_view.py::test_the_schedule_cause_skips_months_before_today` · 확신 하
   - 손으로 봄(위 문장으로)
 - [ ] (the sections seed all open and keep only known ids) — `tests/test_process_capa_view.py::test_the_sections_seed_all_open_and_keep_only_known_ids` · 확신 하
@@ -998,8 +994,6 @@
   - 같음 「④ 단축 근거 (설비 일정 · 목표 110%)」 — title
   - 앞이 같음 「목표 」
   - 보임 「 × 109.5%」
-  - 보임 「=」 (소스 조각)
-  - 보임 「≈」
   - 보임 「구간 」
   - 보임 「바닥 」
   - 보임 「→ 단축 후 」

@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/admin_area.py` · 주소 `admin_area`
-- 항목 501(확신 상 16 · 중 170 · 하 315) · 화면에서 찾을 것이 있는 항목 365 · 손으로 볼 항목 112 · 찾을 것 1214(화면 글 · 요소 1075)
+- 항목 501(확신 상 16 · 중 170 · 하 315) · 화면에서 찾을 것이 있는 항목 358 · 손으로 볼 항목 113 · 찾을 것 1213(화면 글 · 요소 1046)
 - 기계용: [`admin_area.json`](admin_area.json)
 
 ## UI-ACC-02 · 좁은 폭에서는 줄이고 · 합치고 · 쌓는다
@@ -451,8 +451,8 @@
 ### tests/test_audit_log_view.py
 
 - [ ] (a late piece raises ad 13 for viewers only) — `tests/test_audit_log_view.py::test_a_late_piece_raises_ad_13_for_viewers_only` · 확신 상
-  - 보임 「1개」 — short
-  - 같음 「14일보다 늦게 온 기록 조각이 1개 있습니다. 고치려 하지 않고 날짜를 월 점검 기록(앱 밖)에 적은 뒤 저장소 관리자 · 보안 담당에 알립니다.」 — full
+  - 보임 「1개」 (조건부) — short
+  - 같음 「14일보다 늦게 온 기록 조각이 1개 있습니다. 고치려 하지 않고 날짜를 월 점검 기록(앱 밖)에 적은 뒤 저장소 관리자 · 보안 담당에 알립니다.」 (조건부) — full
 - [ ] (an on server writes both codes every call and raises them for viewers) — `tests/test_audit_log_view.py::test_an_on_server_writes_both_codes_every_call_and_raises_them_for_viewers` · 확신 상
   - 손으로 봄(위 문장으로)
 
@@ -533,7 +533,7 @@
 - [ ] 걷기 물음 1 — 「버리고 닫기」 뒤에도 편집기 판 상자가 남아 버린 초안의 판을 「새 판 적용」 으로 넣을 수 있었다. 작성을 닫으면(고친 것 없는 「작성 닫기」 도) 받은 판 자리의 편집기 판을 걷는다. — `tests/test_extra_process_editor_screen.py::test_closing_the_editor_takes_back_the_pack_it_made` · 확신 중
   - 안 보임 「admin_extra_process_apply」 — button
 - [ ] 닫힌 탭은 그리지 않는다 — 그 회차에 온 op 는 inbox 에 남고 다시 연 회차가 반영한다. — `tests/test_extra_process_editor_screen.py::test_edits_sent_while_the_tab_is_closed_are_absorbed_when_it_opens` · 확신 중
-  - 안 보임 화면 값 `admin_extra_editor_inbox`
+  - 손으로 봄(위 문장으로)
 - [ ] G3 — 공정이 있으면 그리드가 화면 높이를 채워 받은 판 상자가 첫 화면 밖에 선다. 「만들기」 결과를 알림창 한 줄로도 낸다 — 새 판이면 그 번호, 거절이면 거절 수(거절 표는 받은 판 상자 — 곁에는 그리지 않는다). — `tests/test_extra_process_editor_screen.py::test_making_a_pack_says_its_result_in_the_alarm_too` · 확신 중
   - 안 보임 error — error
   - 안 보임 warning — warning
@@ -570,19 +570,19 @@
 - [ ] (off the operational server the admin area opens without a preview) — `tests/test_grade_ui_core.py::test_off_the_operational_server_the_admin_area_opens_without_a_preview` · 확신 중 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-INP-08, UI-LAY-11, UI-LAY-12, UI-LAY-13, UI-NTF-03, UI-TXT-05
   - 안 보임 「이 등급으로 보기」
 - [ ] (only the developer opens the admin area) — `tests/test_grade_ui_core.py::test_only_the_developer_opens_the_admin_area` · 확신 중 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-INP-08, UI-LAY-11, UI-LAY-12, UI-LAY-13, UI-NTF-03, UI-TXT-05
-  - 보임 「접속 명단」
-  - 보임 「이 등급으로 보기」
-  - 같음 「개발자만 여는 화면입니다」
-  - 안 보임 tabs — tabs · main
-  - 안 보임 「이 등급으로 보기」
+  - 보임 「접속 명단」 (조건부)
+  - 보임 「이 등급으로 보기」 (조건부)
+  - 같음 「개발자만 여는 화면입니다」 (조건부)
+  - 안 보임 tabs (조건부) — tabs · main
+  - 안 보임 「이 등급으로 보기」 (조건부)
 - [ ] (stop unless rewrites a hidden tab once) — `tests/test_grade_ui_core.py::test_stop_unless_rewrites_a_hidden_tab_once` · 확신 중 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-INP-08, UI-LAY-11, UI-LAY-12, UI-LAY-13, UI-NTF-03, UI-TXT-05
   - 같음 「실무자부터 여는 탭입니다」 차례 — value · warning
   - 같음 화면 값 `demo_tabs` = `첫 탭`
 - [ ] (stop unless stops an out of grade page) — `tests/test_grade_ui_core.py::test_stop_unless_stops_an_out_of_grade_page` · 확신 중 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-INP-08, UI-LAY-11, UI-LAY-12, UI-LAY-13, UI-NTF-03, UI-TXT-05
-  - 보임 「after」 (소스 조각)
-  - 안 보임 warning — warning
-  - 같음 「개발자만 여는 화면입니다」 차례 — value · warning
-  - 안 보임 「after」 (소스 조각)
+  - 보임 「after」 (소스 조각) (조건부)
+  - 안 보임 warning (조건부) — warning
+  - 같음 「개발자만 여는 화면입니다」 차례 (조건부) — value · warning
+  - 안 보임 「after」 (소스 조각) (조건부)
 - [ ] 접속 명단은 범용 편집 그리드의 줄 규칙 표다(2026-11-18 구현 확인 보드 「고칠 것」) — 등급은 고르기 칸(열람 · 실무자 · 관리자 · 개발자), 나 자신 · 환경변수 개발자 줄은 등급 칸 · 줄 지우기가 잠기고, 옛 「사람 고르기」 · 「등급 바꾸기」 · 「추가」 창 · 「지우기」 는 없다. — `tests/test_grade_ui_core.py::test_the_access_list_is_one_edit_grid_with_four_grades_and_locked_own_rows` · 확신 중 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-INP-08, UI-LAY-11, UI-LAY-12, UI-LAY-13, UI-NTF-03, UI-TXT-05
   - 같음 「열람 · 실무자 · 관리자 · 개발자」 차례 — options · fmts
   - 같음 「DEMO 이대리 · DEMO 팀」 차례
@@ -709,17 +709,17 @@
 - [ ] 정본 점검을 못 한 서버(`SY-06`)는 일반 사용자가 할 일이 없어 관리자 몫에만 선다. 관리자가 아닌 회차도 같은 수의 표지를 쓴다(조건만 거짓). — `tests/test_object_sync_admin.py::test_an_unchecked_canon_is_for_the_admin_only` · 확신 중
   - 수 code = `6` — alert · code
 - [ ] `SY-02` · `SY-03` 짧은 글은 일반 사용자에게 「— 개발자에게 알려 주세요」 이고, 관리자 몫은 갈래 · 런북 · 「그 화면으로」 Admin 「DB 동기화」 다. 일꾼이 서지 않은 서버의 관리자 전문에는 CI/CD 를 누르면 저장이 사라진다는 한 줄이 붙는다(카드 p2-sync). — `tests/test_object_sync_admin.py::test_an_upload_that_cannot_reach_the_canon_asks_the_user_to_tell_the_admin` · 확신 중
-  - 같음 「저장이 정본에 올라가지 못함 — 동기화 일꾼이 돌지 않음」 — short
-  - 끝이 같음 「일꾼이 돌지 않음 — CI/CD 를 누르면 이 서버의 저장은 사라짐.」 — full
-  - 같음 「admin_area」 — href
-  - 같음 「저장이 정본에 올라가지 못함 — 개발자에게 알려 주세요」 — short
-  - 안 보임 「Admin」 (소스 조각) — full
-  - 안 보임 「CI/CD」 — full
-  - 다름 「admin_area」 — href
-  - 같음 「올리기가 멈춤 — 원격이 갈라짐」 — short
-  - 보임 「런북」 — full
-  - 같음 「올리기가 멈춤 — 개발자에게 알려 주세요」 — short
-  - 안 보임 「런북」 — full
+  - 같음 「저장이 정본에 올라가지 못함 — 동기화 일꾼이 돌지 않음」 (조건부) — short
+  - 끝이 같음 「일꾼이 돌지 않음 — CI/CD 를 누르면 이 서버의 저장은 사라짐.」 (조건부) — full
+  - 같음 「admin_area」 (조건부) — href
+  - 같음 「저장이 정본에 올라가지 못함 — 개발자에게 알려 주세요」 (조건부) — short
+  - 안 보임 「Admin」 (소스 조각) (조건부) — full
+  - 안 보임 「CI/CD」 (조건부) — full
+  - 다름 「admin_area」 (조건부) — href
+  - 같음 「올리기가 멈춤 — 원격이 갈라짐」 (조건부) — short
+  - 보임 「런북」 (조건부) — full
+  - 같음 「올리기가 멈춤 — 개발자에게 알려 주세요」 (조건부) — short
+  - 안 보임 「런북」 (조건부) — full
 - [ ] (lines carry labels and numbers only) — `tests/test_object_sync_admin.py::test_lines_carry_labels_and_numbers_only` · 확신 중
   - 보임 「**세대** · 12」
   - 보임 「59.9 MiB」
@@ -1516,7 +1516,7 @@ ERROR: No matching」 (소스 조각)
   - 끝이 같음 「판 없음」
   - 같음 「적용한 부대공정 판이 없습니다」 — help · button
 - [ ] 개발자 회차는 넘은 값과 「그 화면으로」 Admin 「서버 시작 점검」, 다른 회차는 글 없는 해소다. — `tests/test_load_diagnostic.py::test_a_crossed_threshold_is_told_to_the_developer` · 확신 하
-  - 안 보임 「느린 쪽」
+  - 안 보임 「느린 쪽」 (조건부)
   - 같음 「admin_area」 — href
   - 같음 「start_check」 — kind · target
   - 같음 「check」
@@ -1608,8 +1608,8 @@ ERROR: No matching」 (소스 조각)
 - [ ] 개발 PC · WebIDE 는 기록기가 꺼져 있다 — 보내도 아무 줄도 없다. — `tests/test_notice_admin.py::test_the_development_server_keeps_no_audit_line` · 확신 하
   - 손으로 봄(위 문장으로)
 - [ ] 팝업을 연 뒤 관리자 등급을 잃은 사람의 「보내기」 는 보내지 않는다 — 팝업 안의 누름은 페이지 앞머리 잠금을 지나지 않으므로 그 순간 다시 판정한다(붙여넣기 팝업과 같은 꼴). 아직 관리자면 그대로 보낸다(빈 시험이 아님). — `tests/test_notice_admin.py::test_the_send_is_judged_again_at_the_moment_on_the_operational_server` · 확신 하
-  - 같음 「개발자만 공지를 보내고 거둘 수 있습니다」 차례 — value · button
-  - 같음 「운영 공지」 — text
+  - 같음 「개발자만 공지를 보내고 거둘 수 있습니다」 차례 (조건부) — value · button
+  - 같음 「운영 공지」 (조건부) — text
 - [ ] 개발 실행(운영 아님) — 글을 넣고 「보내기」 → 확인 팝업 「공지 보내기」 의 값 한 줄 `끝 18:20` → 팝업 「보내기」 가 쥔 값 그대로 보낸다. 결과는 알림창(성공은 알림창으로만)이고 서 있는 공지 카드가 서며 글 상자 · 끝 시각은 비워져 새 기본값으로 선다. — `tests/test_notice_admin.py::test_the_tab_sends_through_the_confirm_popup_and_shows_the_standing_card` · 확신 하
   - 안 보임 text — text
   - 다름 「notice_admin_withdraw」 — button
@@ -1624,7 +1624,7 @@ ERROR: No matching」 (소스 조각)
   - 같음 「거두기」 button `notice_admin_withdraw` — label · button
   - 같음 「」 text_area `notice_admin_text` — value · text_area · button
 - [ ] (the withdraw is judged again at the moment) — `tests/test_notice_admin.py::test_the_withdraw_is_judged_again_at_the_moment` · 확신 하
-  - 같음 「개발자만 공지를 보내고 거둘 수 있습니다」 차례 — value · button
+  - 같음 「개발자만 공지를 보내고 거둘 수 있습니다」 차례 (조건부) — value · button
 - [ ] (withdraw takes the standing notice and tells it) — `tests/test_notice_admin.py::test_withdraw_takes_the_standing_notice_and_tells_it` · 확신 하
   - 같음 「공지 거둠」 차례 — value · button
   - 안 보임 text — text · button
@@ -1633,9 +1633,9 @@ ERROR: No matching」 (소스 조각)
   - 같음 「HOME · 」 차례 — page · href
 - [ ] 처리한 실패는 멈춤으로 끝난다 — 정상으로 돌아오면 Streamlit 이 끝까지 돈 회차로 보고 오류 자리 아래에서 이번에 그리지 못한 위젯의 미저장 값을 지웠다(감싸기 없이 예외가 밖으로 나가던 꼴은 남겼다). 카드 · 프래그먼트 실패 둘 다 실패한 회차 뒤에도 그 값이 세션에 그대로다. — `tests/test_page_failure_card.py::test_a_failed_run_keeps_unsaved_widget_values_below_it` · 확신 하
   - 같음 화면 값 `demo_draft` = `저장 전 초안`
-  - 수 error = `1` — error
-  - 같음 「DEMO 프래그먼트」 차례 — exception
-  - 안 보임 error — error
+  - 수 error = `1` (조건부) — error
+  - 같음 「DEMO 프래그먼트」 차례 (조건부) — exception
+  - 안 보임 error (조건부) — error
 - [ ] 관리자 몫 판정이 예외를 내도 카드는 서고 접힌 진단만 없다 — 판이 마지막 자리다(앱 안 멈춤 판 셋이 같은 물러섬). — `tests/test_page_failure_card.py::test_a_failing_admin_check_leaves_the_card_without_the_fold` · 확신 하
   - 같음 「이 화면에 오류가 났습니다 — 다른 화면은 그대로 쓸 수 있습니다」 차례 — value · error
   - 안 보임 「DEMO 값 없음」 — value · caption
@@ -1750,9 +1750,9 @@ ERROR: No matching」 (소스 조각)
 - [ ] 한 번이라도 다시 발급했거나 건너뛰었으면(둘 다 출처 · 머리 검사를 지났다) 길은 열렸다 — 한 사람의 다른 주소 접속 같은 잡음으로 세우지 않는다. 로그인 없음(401)은 끝난 세션이라 이 알림의 일이 아니다. — `tests/test_sso_refresh_alert.py::test_no_alert_once_a_renewal_went_through_or_nothing_was_refused` · 확신 하
   - 손으로 봄(위 문장으로)
 - [ ] (only an admin sees refusals without any renewal) — `tests/test_sso_refresh_alert.py::test_only_an_admin_sees_refusals_without_any_renewal` · 확신 하
-  - 안 보임 「CAPA_PUBLIC_URL」 (소스 조각) — short · full
-  - 안 보임 「X-Capa-Sso-Refresh」 — short · full
-  - 안 보임 「로그인 갱신이 거절됨 — 접속 주소 · 앞단 머리 확인」 — short · full
+  - 안 보임 「CAPA_PUBLIC_URL」 (소스 조각) (조건부) — short · full
+  - 안 보임 「X-Capa-Sso-Refresh」 (조건부) — short · full
+  - 안 보임 「로그인 갱신이 거절됨 — 접속 주소 · 앞단 머리 확인」 (조건부) — short · full
   - 같음 「로그인 갱신이 거절됨 — 접속 주소 · 앞단 머리 확인」 — short
   - 보임 「처음 로그인 6시간 뒤 끊깁니다」 — full
   - 보임 「CAPA_PUBLIC_URL」 (소스 조각) — full
@@ -1881,7 +1881,7 @@ ERROR: No matching」 (소스 조각)
 - [ ] (an open tab stops when the renewal ran out too) — `tests/test_sso_streamlit.py::test_an_open_tab_stops_when_the_renewal_ran_out_too` · 확신 하
   - 같음 「통합인증 로그인 시간이 끝났습니다(오래 쓰지 않았거나 로그인 최대 시간이 지났습니다). 다시 로그인하면 이 탭에서 저장하지 않은 편집은 사라집니다.」 차례 — value · warning
 - [ ] 멈춤은 `app.py` 가 껍데기 스타일을 보내기 전이다 — 멈춤 화면 셋이 스스로 ⋮ 메뉴 · Deploy 감춤을 보내고, 앞 회차의 툴바 iframe 이 남긴 Guide · Print · 테마(눌러도 아무 일도 하지 않는다)를 감춘다. 알림 칸이 세운 변경 칩 · Alarm 은 듣개가 살아 판이 열리므로 감추지 않는다 — 새로고침하면 비는 이 세션의 변경 목록을 볼 마지막 자리다. 정상 회차는 그 감춤을 보내지 않는다(요소 순번 그대로). — `tests/test_sso_streamlit.py::test_every_stop_screen_hides_the_framework_menu_and_the_dead_toolbar` · 확신 하 · 규칙 UI-LAY-05
-  - 같음 「끝까지 돌았다」 차례
+  - 같음 「끝까지 돌았다」 차례 (조건부)
   - 보임 「#capa-brand-label」 (소스 조각)
   - 안 보임 「capa-changes-chip」
   - 안 보임 「capa-alarm-button」

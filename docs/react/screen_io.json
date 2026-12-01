@@ -1209,7 +1209,7 @@
     },
     {
      "layer": "저장소",
-     "module": "persistence.equipment_repository.DuckDBEquipmentRepository",
+     "module": "persistence.equipment_repository.DuckDBEquipmentRepository|persistence.repository.DuckDBScenarioRepository",
      "function": "list_revisions",
      "sites": 7
     },
@@ -3683,12 +3683,6 @@
     {
      "layer": "저장소",
      "module": "persistence.equipment_repository.DuckDBEquipmentRepository",
-     "function": "list_revisions",
-     "sites": 5
-    },
-    {
-     "layer": "저장소",
-     "module": "persistence.equipment_repository.DuckDBEquipmentRepository",
      "function": "load_scenario_catalog",
      "sites": 2
     },
@@ -3703,6 +3697,12 @@
      "module": "persistence.equipment_repository.DuckDBEquipmentRepository",
      "function": "schedule_revision_summary",
      "sites": 1
+    },
+    {
+     "layer": "저장소",
+     "module": "persistence.equipment_repository.DuckDBEquipmentRepository|persistence.repository.DuckDBScenarioRepository",
+     "function": "list_revisions",
+     "sites": 5
     },
     {
      "layer": "저장소",
@@ -24255,7 +24255,7 @@
     },
     {
      "layer": "저장소",
-     "module": "persistence.equipment_repository.DuckDBEquipmentRepository",
+     "module": "persistence.equipment_repository.DuckDBEquipmentRepository|persistence.repository.DuckDBScenarioRepository",
      "function": "list_revisions",
      "sites": 2
     },
@@ -26441,13 +26441,13 @@
     },
     {
      "layer": "저장소",
-     "module": "persistence.equipment_repository.DuckDBEquipmentRepository",
+     "module": "persistence.equipment_repository.DuckDBEquipmentRepository|persistence.repository.DuckDBScenarioRepository",
      "function": "export_checkpoint_copy",
      "sites": 1
     },
     {
      "layer": "저장소",
-     "module": "persistence.equipment_repository.DuckDBEquipmentRepository",
+     "module": "persistence.equipment_repository.DuckDBEquipmentRepository|persistence.repository.DuckDBScenarioRepository",
      "function": "list_revisions",
      "sites": 2
     },
@@ -27621,7 +27621,7 @@
     "persistence.equipment_cache.load_equipment_scenario_catalog",
     "persistence.equipment_cache.load_merged_equipment_snapshot",
     "persistence.equipment_cache.load_official_equipment_snapshot",
-    "persistence.equipment_repository.DuckDBEquipmentRepository.export_checkpoint_copy",
+    "persistence.equipment_repository.DuckDBEquipmentRepository|persistence.repository.DuckDBScenarioRepository.export_checkpoint_copy",
     "persistence.repository.DuckDBScenarioRepository.abandon_running_auto_official_update_runs",
     "persistence.repository.DuckDBScenarioRepository.claim_auto_official_update_run",
     "persistence.repository.DuckDBScenarioRepository.list_auto_official_update_exclusions",

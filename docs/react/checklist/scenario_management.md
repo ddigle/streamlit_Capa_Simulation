@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/scenario_management.py` · 주소 `scenario_management`
-- 항목 417(확신 상 24 · 중 96 · 하 297) · 화면에서 찾을 것이 있는 항목 296 · 손으로 볼 항목 86 · 찾을 것 1059(화면 글 · 요소 895)
+- 항목 417(확신 상 24 · 중 96 · 하 297) · 화면에서 찾을 것이 있는 항목 294 · 손으로 볼 항목 87 · 찾을 것 1050(화면 글 · 요소 874)
 - 기계용: [`scenario_management.json`](scenario_management.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -287,8 +287,6 @@
 - [ ] 「여기서 새 시나리오」 는 최신이 아닌 리비전에서도 된다 — 새 시나리오 r1 은 그 리비전의 일정이고 그 뒤 공통 대장에 든 호기는 일정 없음이다(값 줄이 수를 적는다). — `tests/test_equipment_scenario_screens.py::test_the_tab_starts_a_new_scenario_from_an_old_revision` · 확신 중
   - 보임 「새 설비 시나리오 r1 · 일정 없음 1대(r1 뒤에 든 호기 1대)」
   - 보임 「「운영 일정」 r1에서 설비 시나리오 「r1 가지」 r1을 만들었습니다」
-  - 안 보임 「함께 옮겼습니다」
-  - 안 보임 「r1 가지」
 - [ ] 설비 DB 를 여는 것은 「설비 시나리오」 탭이 열린 회차뿐이다(AGENTS 5장 9) — 다른 세 탭을 보는 회차에는 연결을 하나도 만들지 않는다. 탭 넷을 다 그려도 설비 본문은 `tab.open` 으로 건너뛴다. — `tests/test_equipment_scenario_screens.py::test_the_tabs_outside_the_equipment_tab_never_connect_to_the_equipment_db` · 확신 상
   - 보임 「설비 시나리오」 — columns · value · dataframe
 
@@ -376,7 +374,7 @@
   - 손으로 봄(위 문장으로)
 - [ ] 「신규 시나리오 저장」 을 느리게 두 번 누르면 둘째 누름이 저장 뒤 새로 선 빈 폼에 닿는다 — 한 건만 저장됐는데 방금 성공 자리에 「필수 칸이 비어 있습니다」 가 섰다(위젯 세대 한 길 후속 ③, VOC 의 `just_written` 꼴). 쓰기 직후(`TRAILING_PRESS_SECONDS`)의 손대지 않은 빈 폼 제출은 그 꼬리로 보고 거절을 세우지 않는다 — 첫 저장의 성공 표지는 맨 위 칸이 같은 id 로 다시 보낸다. 창이 지난 빈 제출과 저장한 적 없는 빈 제출은 그대로 거절한다. AppTest 회차 사이 시간이 들쭉날쭉해 창은 시험이 정한다 — 성공 표지를 다시 보내는 창(`alerts.RESEND_SECONDS`)도 같다. — `tests/test_scenario_management_page.py::test_a_slow_second_press_on_the_cleared_clone_form_keeps_the_success` · 확신 중
   - 보임 「복제 A를 저장했습니다」 — value
-  - 보임 「복제 A를 저장했습니다」 — full · alert · flash
+  - 보임 「복제 A를 저장했습니다」 (조건부) — full · alert · flash
 - [ ] 옮기기는 그린 저장 차례의 지문을 들고 온다 — 다르면 그 op 만 거절하고 알린다. 저장 사이에 고친 것은 반영하지 않고 수를 세어 알린다(사라지는 고침을 말없이 버리지 않는다). — `tests/test_scenario_management_page.py::test_a_stale_move_is_refused_alone_and_an_old_generation_edit_is_told` · 확신 중
   - 보임 「목록 차례가 바뀌어」 — value
   - 보임 「저장 사이에 고친 1건」 — value
@@ -722,19 +720,19 @@
   - 같음 「CUSTOM 원천 표 환경변수를 쓸 수 없어 DB 조회 · 저장이 막힘」 — full
   - 안 보임 「채울 자리」 — full
 - [ ] 개발자가 아닌 회차(운영 서버의 관리자 · 실무자)의 조회 · 저장 실패 곁 오류는 갈래와 할 일만 싣는다 — 원문 · 서버 시작 점검 · 환경변수 이름은 개발자 몫이고(`admin_view.diagnostic_message`), 할 일의 「아래 원문을 개발자에게」 는 「개발자에게」 다. 준비 실패(CUSTOM 원천 표 변수 없음)는 「개발자에게 알려 주세요」 한 문장이다. 자리는 그대로 단추 곁 오류 하나다(설계 규칙 UI-NTF-03). — `tests/test_bigdataquery_registration.py::test_a_non_developer_sees_the_failure_without_the_original_or_server_steps` · 확신 하 · 규칙 UI-NTF-03
-  - 같음 화면 값 `bigdataquery_catalog_result` = `직전 목록`
-  - 안 보임 화면 값 `bigdataquery_registration_flash`
+  - 같음 화면 값 `bigdataquery_catalog_result` = `직전 목록` (조건부)
+  - 안 보임 화면 값 `bigdataquery_registration_flash` (조건부)
   - 안 보임 「아래 원문을 개발자에게」
   - 안 보임 「
 
 」 (소스 조각)
   - 안 보임 「Error executing」
   - 안 보임 「Read timed out」
-  - 같음 「이 서버에서 BigDataQuery 를 쓸 준비가 되지 않았습니다 — 개발자에게 알려 주세요.」
-  - 앞이 같음 「BigDataQuery 조회가 실패했습니다(그 밖).」
-  - 끝이 같음 「같은 실패가 이어지면 개발자에게 알려 주세요.」
-  - 앞이 같음 「CUSTOM 원천 표 조회에서 멈췄습니다.」
-  - 보임 「BigDataQuery 조회가 실패했습니다(시간 초과).」
+  - 같음 「이 서버에서 BigDataQuery 를 쓸 준비가 되지 않았습니다 — 개발자에게 알려 주세요.」 (조건부)
+  - 앞이 같음 「BigDataQuery 조회가 실패했습니다(그 밖).」 (조건부)
+  - 끝이 같음 「같은 실패가 이어지면 개발자에게 알려 주세요.」 (조건부)
+  - 앞이 같음 「CUSTOM 원천 표 조회에서 멈췄습니다.」 (조건부)
+  - 보임 「BigDataQuery 조회가 실패했습니다(시간 초과).」 (조건부)
 - [ ] 사내 패키지의 `Error` 는 화면이 잡는 예외 튜플 밖이다 — 감싸지 않으면 목록 조회가 traceback 으로 멈췄다(사내 리뷰 202610200720 요청 2). 안내와 다시 할 길을 내고 직전 목록은 둔다. — `tests/test_bigdataquery_registration.py::test_a_package_failure_in_the_catalog_query_says_what_to_do_and_keeps_the_list` · 확신 하
   - 보임 「시간 초과」 — value
   - 보임 「다시」 — value
@@ -757,9 +755,9 @@
   - 같음 화면 값 `bigdataquery_form_detail_start` = `date(2026, 8, 26)`
   - 같음 화면 값 `bigdataquery_form_detail_end` = `date(2026, 9, 20)`
 - [ ] 목록에서 고른 뒤 코드 칸만 고쳐 적으면 앞 코드의 등록일 창으로 오류 없이 조회됐다. — `tests/test_bigdataquery_registration.py::test_a_picked_window_is_not_reused_silently_for_another_code` · 확신 하
-  - 다름 화면 값 `__window__` = `None`
-  - 보임 「다른 코드」 — value · error
-  - 같음 화면 값 `__window__` = `None`
+  - 다름 화면 값 `__window__` = `None` (조건부)
+  - 보임 「다른 코드」 (조건부) — value · error
+  - 같음 화면 값 `__window__` = `None` (조건부)
 - [ ] 계획 행만 있는 원천은 알림 없이 등록되고 불러와야 계산 화면이 내부 표 이름 글로 멈췄다 (2026-11-08 사용자 결정 U3). 등록은 그대로 하고 성공 알림 뒤 「계산 멈춤」 경고를 알림창 · Alarm 에 낸다 — 무엇이 비었는지(화면 이름)와 어디서 고칠지(원천)를 말한다. — `tests/test_bigdataquery_registration.py::test_a_plan_only_registration_still_saves_and_says_the_calculation_will_stop` · 확신 하
   - 보임 「올렸습니다」 — session_state
   - 같음 「warning」 — session_state
@@ -946,9 +944,9 @@ _render_oversized_conflict_download()
 - [ ] 저장 뒤 회차에 성공 알림과 CS 빈 행 경고가 알림창에 차례로 뜨고(경고는 `FL-03` — 저장은 끝났고 고칠 입력이 없어 단추 밑에 그리지 않는다, 설계 규칙 UI-NTF-03 · AMB-05 (나)), 한 번만 보낸다. — `tests/test_bigdataquery_registration.py::test_the_dropped_row_warning_follows_the_saved_notice_in_the_alert_popup` · 확신 하 · 규칙 UI-NTF-02, UI-NTF-03, UI-TXT-08
   - 안 보임 「BigDataQuery 설정」 — value · caption
   - 안 보임 warning — warning
-  - 보임 「bigdataquery 패키지가 없어」 — full
-  - 안 보임 「패키지 없음」 — value · caption
-  - 안 보임 「bigdataquery 패키지가 없어」 — value · caption
+  - 보임 「bigdataquery 패키지가 없어」 (조건부) — full
+  - 안 보임 「패키지 없음」 (조건부) — value · caption
+  - 안 보임 「bigdataquery 패키지가 없어」 (조건부) — value · caption
   - 안 보임 화면 값 `bigdataquery_registration_drop_flash`
 - [ ] 화면 저장은 세션 없는 등록 경로(`scenario_registration`)를 지나도 예전과 같은 것을 남긴다. — `tests/test_bigdataquery_registration.py::test_the_form_saves_through_the_session_free_registration_path` · 확신 하
   - 같음 화면 값 `__window__` = `2026-10-05 ~ 2026-10-15`
@@ -1234,7 +1232,7 @@ _render_oversized_conflict_download()
 - [ ] (an unsaved edit tails the download name) — `tests/test_grade_ui_calc.py::test_an_unsaved_edit_tails_the_download_name` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
   - 손으로 봄(위 문장으로)
 - [ ] (home settings are values only below the manager) — `tests/test_grade_ui_calc.py::test_home_settings_are_values_only_below_the_manager` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
-  - 보임 「DEMO 핵심」 — value · markdown
+  - 손으로 봄(위 문장으로)
 - [ ] 같은 창이 관리자 화면에서 열람 화면으로 다시 그려진다(「이 등급으로 보기」 꼴) — 같은 key 의 편집표 · 칸이 잠기고(줄 더하기 없음) 저장 단추가 걷혀도 오류 없이 선다. 다시 관리자로 돌아와도 그렇다. — `tests/test_grade_ui_calc.py::test_home_settings_redrawn_from_manager_to_viewer_in_one_session_stay_whole` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
   - 손으로 봄(위 문장으로)
 - [ ] (off the operational server the calc screens are as before) — `tests/test_grade_ui_calc.py::test_off_the_operational_server_the_calc_screens_are_as_before` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
@@ -1242,8 +1240,8 @@ _render_oversized_conflict_download()
 - [ ] (scenario management shows each grade its buttons and tabs) — `tests/test_grade_ui_calc.py::test_scenario_management_shows_each_grade_its_buttons_and_tabs` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
   - 같음 「:material/database: Capa 시나리오 · :material/account_tree: 설비 시나리오」 차례 — label · tabs · main
   - 보임 「선택한 리비전 불러오기」
-  - 보임 「시뮬레이션명 키워드」 — label · text_input
-  - 보임 「새 리비전 저장」 — options · segmented_control
+  - 보임 「시뮬레이션명 키워드」 (조건부) — label · text_input
+  - 보임 「새 리비전 저장」 (조건부) — options · segmented_control
   - 보임 「보관본」 — label · selectbox
 - [ ] (the baseline save popover is from the editor) — `tests/test_grade_ui_calc.py::test_the_baseline_save_popover_is_from_the_editor` · 확신 하 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-NTF-03, UI-NTF-05, UI-NTF-09, UI-STA-04, UI-STA-05
   - 손으로 봄(위 문장으로)
@@ -1315,7 +1313,7 @@ _render_oversized_conflict_download()
   - 같음 「ARCHIVED」 — status
 - [ ] 겹쳐 온 둘째 누름의 회차는 첫 쓰기 전 목록(고른 보관본이 아직 있다)을 그리고 같은 보관본에 다시 쓰러 간다. 저장소에 가면 날 KeyError(따옴표째 글)가 서고 그 회차는 처리한 보관본을 보관함에 그대로 보였다 — 같은 보관본의 둘째 누름은 저장소에 가지 않고 첫 쓰기의 성공을 알린다. — `tests/test_scenario_archive_double_press.py::test_an_overlapping_second_press_drawn_before_the_first_write_reports_the_first` · 확신 하
   - 안 보임 「찾을 수 없습니다」 — error
-  - 같음 「ARCHIVED · ARCHIVED」 차례
+  - 같음 「ARCHIVED · ARCHIVED」 차례 (조건부)
 - [ ] 두 세션이 같은 보관본을 골랐고 다른 세션이 먼저 되돌렸다 — 이 세션의 「되돌리기」 는 다른 보관본을 되돌리지 않고 이미 빠졌다고 알린다. — `tests/test_scenario_archive_double_press.py::test_restoring_an_archive_restored_elsewhere_writes_nothing_and_says_so` · 확신 하 · 규칙 UI-NTF-03
   - 안 보임 「고른 보관본이 그 사이 보관함에서 빠져 아무것도 바꾸지 않았습니다 — 목록으로 되돌렸거나 영구 삭제했습니다. 지금 고른 보관본을 확인한 뒤 다시 누르세요.」 — warning
   - 안 보임 「되돌렸습니다」
@@ -1331,7 +1329,6 @@ _render_oversized_conflict_download()
   - 손으로 봄(위 문장으로)
 - [ ] 누른 회차에 함께 닿은 고름이 그린 리비전과 다르면 아무것도 하지 않고 단추 곁에 알린다. — `tests/test_scenario_input_check.py::test_a_press_after_another_pick_does_nothing` · 확신 하
   - 같음 화면 값 `active_persisted_revision_id` = `base`
-  - 안 보임 화면 값 `page_tabs_queued_switch`
 - [ ] 누른 줄의 리비전 — 목록이 다른 시나리오를 「상세」 칸에 연 채여도 누른 회차에 「점검」 칸을 열고(탭 길 마지막 칸은 콜백이 연다) 그 시나리오 · 리비전을 고른다(최신도 올라와 있는 것도 아닌 리비전이어도 고름 씨앗이 덮지 않는다). 「점검」 칸이 서지 않는 회차에 남은 대상은 꺼내지 않고(다음 앱 전체 회차 앞에서 알림 칸이 버린다 — `test_alert_center`), 한 번 쓴 뒤에는 사용자가 고른 줄이 이긴다. — `tests/test_scenario_input_check.py::test_a_pressed_target_is_picked_when_the_check_side_shows` · 확신 하
   - 같음 화면 값 `scenario_list_check_target` = `(scenario_id, target)`
   - 안 보임 화면 값 `scenario_list_check_target`
@@ -1344,8 +1341,8 @@ _render_oversized_conflict_download()
   - 앞이 같음 「됨 · 확인 」
   - 같음 「check」
   - 같음 「됨 · done」 차례
-  - 보임 「행 보기」 — label · button
-  - 보임 「그 화면으로」 — label · button
+  - 보임 「행 보기」 (조건부) — label · button
+  - 보임 「그 화면으로」 (조건부) — label · button
 - [ ] 「계산」 칸 글은 그 글을 센 부하 예외 선언 판에서만 산다 — 선언은 리비전 없이 셈을 바꾸므로 (2026-11-22 답 Q3 (가)) 선언을 저장하면(공용 프로필 비우기 뒤) 센 글을 모두 버리고 고른 리비전부터 새 판으로 다시 센다. 고르지 않은 리비전은 다시 「—」 다. — `tests/test_scenario_input_check.py::test_a_saved_route_exception_declaration_drops_the_counted_labels` · 확신 하
   - 같음 「— · none」 차례
 - [ ] 경고를 낸 뒤 보관 · 삭제된 시나리오의 경고 줄을 누르면 조용히 버린다 — 연 시나리오 · 고름은 그대로다(Alarm 줄은 이 탭 저장소에 남아 그 사이 시나리오가 사라질 수 있다). — `tests/test_scenario_input_check.py::test_a_warning_target_for_a_gone_scenario_is_dropped` · 확신 하
@@ -1355,10 +1352,8 @@ _render_oversized_conflict_download()
 - [ ] 올라와 있는 리비전의 「그 화면으로」 — 불러오지 않고 도착 탭을 기억 칸에 적고 옮김을 대기한다(옮기는 것은 `app.py`). 풍선이 없다. — `tests/test_scenario_input_check.py::test_go_on_the_loaded_revision_remembers_the_tab_and_queues_the_switch` · 확신 하
   - 같음 「고른 리비전을 불러온 뒤 엽니다.」 — help · button
   - 같음 화면 값 `page_tabs_queued_switch` = `CALCULATION_RESULT.path`
-  - 같음 「」 — help · button
 - [ ] 미저장 편집이 있으면 불러오지 않고 사이드바 시나리오 팝업이 그 리비전으로 묻는다 — 옮기지 않는다. — `tests/test_scenario_input_check.py::test_go_over_unsaved_edits_asks_in_the_sidebar_popup` · 확신 하
   - 같음 화면 값 `active_persisted_revision_id` = `base`
-  - 안 보임 화면 값 `page_tabs_queued_switch`
 - [ ] 「점검」 을 보며 다른 시나리오 줄을 열어도 칸이 남는다(결정 16) — 그 시나리오의 리비전을 이어 센다. — `tests/test_scenario_input_check.py::test_opening_another_row_keeps_the_check_panel` · 확신 하
   - 같음 「점검」 segmented_control `SIDE_KEY` — value · segmented_control
   - 같음 「됨」
@@ -1382,7 +1377,6 @@ _render_oversized_conflict_download()
 - [ ] 「등록 때 뺀 원천 행」 의 「그 화면으로」 는 같은 화면 DB 등록 탭이다 — 탭만 바꾸고 불러오지 않는다. — `tests/test_scenario_input_check.py::test_the_db_registration_group_switches_the_tab_on_this_page` · 확신 하
   - 같음 화면 값 `scenario_management_tabs` = `:material/cloud_download: DB 등록`
   - 같음 화면 값 `active_persisted_revision_id` = `base`
-  - 안 보임 화면 값 `page_tabs_queued_switch`
 - [ ] 경고 줄이 들고 갈 대상 — 쓴 리비전을 알면 그 리비전, 모르면(빠른 둘째 누름이 이어받은 회차 따위) None 이라 갈 곳만 남는다. 어느 쪽이든 세션에는 아무것도 적지 않는다 — 누를 때만 알림 칸이 적는다(2026-11-11 다음 배포 물음 보드 F4 뒤 (a)). — `tests/test_scenario_input_check.py::test_the_goto_target_rides_on_the_row_only_when_the_revision_is_known` · 확신 하
   - 같음 화면 값 `known` = `{'kind': CHECK_TARGET_KIND, 'scenario': 'S', 'revision': 'R'}`
   - 같음 화면 값 `unknown` = `None`
@@ -1632,8 +1626,6 @@ _render_oversized_conflict_download()
   - 같음 「같은 이름의 시나리오가 이미 있습니다. 이름을 바꿔 저장하세요.」 차례 — value · error
   - 같음 「필수 칸이 비어 있습니다: 원천 시뮬레이션명, 저장할 시나리오명」 차례 — value · error
   - 같음 「원천 등록시점은 YYYY-MM-DD HH:MM:SS 형식이어야 합니다.」 차례 — value · error
-  - 보임 「원천 코드는 불변」
-  - 보임 「다른 원천 데이터」
   - 보임 「상세 조회 기간이나 파일을 바꿔」
   - 같음 화면 값 `__held__` = `1`
   - 수 dataframe = `1` — dataframe

@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/static_capa.py` · 주소 `static_capa`
-- 항목 21(확신 상 2 · 중 9 · 하 10) · 화면에서 찾을 것이 있는 항목 19 · 손으로 볼 항목 2 · 찾을 것 64(화면 글 · 요소 60)
+- 항목 21(확신 상 2 · 중 9 · 하 10) · 화면에서 찾을 것이 있는 항목 18 · 손으로 볼 항목 2 · 찾을 것 64(화면 글 · 요소 58)
 - 기계용: [`static_capa.json`](static_capa.json)
 
 ## UI-DAT-10 · 화면은 표시명, 파일은 원본
@@ -108,8 +108,8 @@
 - [ ] 붙여넣기 칸에는 글 · 칸 풍선이 없고, 되돌릴 수 없는 덮어쓰기와 그 표에 넣을 것(단위 · 받지 않는 글자)은 칸을 편 회차의 알림이다(UI-NTF-09, 2026-11-05 검수 static-37). — `tests/test_place_text_lines.py::test_the_past_data_paste_box_says_its_table_rules_by_alert` · 확신 하 · 규칙 UI-NTF-09
   - 보임 「통째로 바뀝니다」 — value
 - [ ] 모든 공정이 정상이면 개선과제 구획은 평문 한 줄이고, 요약 결론은 「개선 필요 공정 0개」 칸 값이라 칸 위 캡션이 없다(본문 상단 문구 최소화 — 2026-11-09 보드 T8). — `tests/test_place_text_lines.py::test_the_performance_screen_says_no_process_in_one_plain_line` · 확신 하 · 파일 단위 규칙 UI-NTF-01, UI-TXT-01, UI-TXT-02, UI-TXT-04
-  - 같음 「0개」 — value · metric · tabs · label
-  - 안 보임 「가장 시급한 공정」 — help · metric · tabs · label
+  - 같음 「0개」 (조건부) — value · metric · tabs · label
+  - 안 보임 「가장 시급한 공정」 (조건부) — help · metric · tabs · label
 - [ ] 모든 컬럼이 정상이면 점검 결론은 평문 한 줄이다(초록 상자 없음). — `tests/test_place_text_lines.py::test_the_source_quality_verdict_is_one_plain_line` · 확신 하 · 규칙 UI-TXT-01
   - 안 보임 success — success
   - 안 보임 warning — warning

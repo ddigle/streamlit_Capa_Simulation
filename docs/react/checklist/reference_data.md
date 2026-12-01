@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/reference_data.py` · 주소 `reference_data`
-- 항목 216(확신 상 5 · 중 115 · 하 96) · 화면에서 찾을 것이 있는 항목 153 · 손으로 볼 항목 44 · 찾을 것 499(화면 글 · 요소 360)
+- 항목 216(확신 상 5 · 중 115 · 하 96) · 화면에서 찾을 것이 있는 항목 152 · 손으로 볼 항목 44 · 찾을 것 498(화면 글 · 요소 357)
 - 기계용: [`reference_data.json`](reference_data.json)
 
 ## UI-CON-02 · 한 개념 한 이름 — 바꾸면 한 번에
@@ -154,8 +154,8 @@
   - 같음 「Capa_Unit_Capacity_Exclusions_202608_202608.csv」 — file
   - 안 보임 「download_unit_capacity_exclusions_csv」 (소스 조각)
 - [ ] 편집 표마다 붙여넣기 팝업이 열리고, 경로 표(UPEH·측정률)는 그리드 분류 칸 끝이 STEP·MCP 다. — `tests/test_reference_data_page.py::test_capacity_editors_show_route_keys_without_exceptions` · 확신 중
-  - 같음 「STEP_SEQ · MCP_SEQ」 차례 — name
-  - 안 보임 「STEP_SEQ」 (소스 조각) — name
+  - 같음 「STEP_SEQ · MCP_SEQ」 차례 (조건부) — name
+  - 안 보임 「STEP_SEQ」 (소스 조각) (조건부) — name
 - [ ] 제외 목록(Alarm 줄의 표)은 값이 원본이고 화면 표시명은 따로 싣는다 — CSV 는 원본이다. — `tests/test_reference_data_page.py::test_capacity_exclusion_table_shows_the_display_name_while_its_csv_keeps_the_original` · 확신 중
   - 손으로 봄(위 문장으로)
 - [ ] 붙여넣기도 격자와 같은 규칙을 탄다 — 막힌 까닭은 알림창으로 간다(창 안에 글을 두지 않는다). — `tests/test_reference_data_page.py::test_clearing_a_run_day_cell_by_paste_is_blocked_the_same_way` · 확신 중
@@ -518,8 +518,8 @@
 
 - [ ] 세 탭에 마크가 서는 계산 멈춤 — 빈 칸이면 짧은 글 · 「그 화면으로」 가 기준 정보로 가고, 그 밖의 멈춤은 이 화면에 남는다(`calculation_stop_notice`, 설계 규칙 UI-NTF-08). — `tests/test_calculation_result_tabs.py::test_a_blank_stop_sends_the_alarm_to_the_reference_screen` · 확신 하 · 규칙 UI-NTF-08
   - 같음 「ST-20」 — code · alert · keep
-  - 다름 「기준 정보」 — page · alert · keep
-  - 안 보임 「RQ_RUN_RATE」 (소스 조각) — full · alert · keep
+  - 다름 「기준 정보」 (조건부) — page · alert · keep
+  - 안 보임 「RQ_RUN_RATE」 (소스 조각) (조건부) — full · alert · keep
 - [ ] 표 하나의 오류(표시순서 규칙 충돌 등)는 그 표의 탭에만 뜬다. 다른 탭은 그대로 쓴다. — `tests/test_calculation_result_tabs.py::test_a_month_table_error_stays_in_its_own_tab` · 확신 하 · 파일 단위 규칙 UI-TXT-04
   - 안 보임 error — error
   - 같음 「RQ_DISPLAY_ORDER의 컬럼 정렬 규칙이 충돌합니다: ['공정']」 차례
@@ -765,7 +765,6 @@
   - 같음 「RQ_UPEH · RQ_EQP_OWN · RQ_EQP_LENT · RQ_EQP_AVBL · RQ_RUN_RATE · RQ_VITAL · RQ_RUN_DAY · RQ_LOT_RATIO · RQ_WF_RATIO · STEP」 차례
   - 같음 「RQ_UPEH」 — table
 - [ ] 고친 직후(300ms 출납 묶음 안) 「편집 취소」 — 누름의 focusout 이 보낸 op 는 일부러 버린 편집이다. 초안은 비고(변경 칩도 서지 않는다) 「표가 바뀌기 전에 보낸 편집 … 다시 고쳐 주세요」 토스트는 서지 않는다(2026-11-03 리뷰). — `tests/test_reference_grid_page.py::test_discarding_right_after_an_edit_drops_the_batched_op_without_a_retry_toast` · 확신 하 · 파일 단위 규칙 UI-DAT-11
-  - 안 보임 「다시 고쳐」 — text · toast
   - 안 보임 「기준 정보 · 일수」 — value · markdown · sidebar
 - [ ] 편집 표 아홉이 모두 같은 그리드 마운트에 실린다 — 종류를 바꾸면 그 표를 싣고(다시 마운트하지 않는다), 표마다 고친 초안은 다른 표를 고르고 돌아와도 제 표에 남는다. 그 표의 작업 줄(적용 단추 key)이 서고, 초안이 있는 표의 단추에 점이 찍힌다. — `tests/test_reference_grid_page.py::test_every_edit_table_rides_the_one_grid_and_keeps_its_own_draft` · 확신 하 · 파일 단위 규칙 UI-DAT-11
   - 보임 「…_apply」 (틀) — button

@@ -113,6 +113,9 @@ def test_the_demo_page_says_hello() -> None:
     assert app.button(key="demo_go")
     for word in WORDS:
         assert word in app.sidebar.markdown[0].value
+    if app.sidebar.markdown:
+        assert "조건 글" in app.sidebar.markdown[0].value
+    assert "갈래 하나" in app.markdown[0].value or "갈래 둘" in app.markdown[0].value
 
 
 def test_a_plain_helper_is_not_a_screen_test() -> None:
@@ -159,7 +162,14 @@ def test_the_generator_writes_then_check_passes_and_an_edited_test_fails(tmp_pat
         {"find": {"element": "button", "key": "demo_go"}, "expect": "present"},
         {"find": {"text": "하나"}, "expect": "present", "where": ["value", "markdown", "sidebar"]},
         {"find": {"text": "둘"}, "expect": "present", "where": ["value", "markdown", "sidebar"]},
+        {
+            "find": {"text": "조건 글"},
+            "expect": "present",
+            "where": ["value", "markdown", "sidebar"],
+            "conditional": True,
+        },
     ]
+    assert page["counts"]["screen_checks"] == 5
     markdown = (tmp_path / OUT_DIR / "demo_page.md").read_text(encoding="utf-8")
     assert "## UI-TXT-01 · 설명 문장을 늘 띄워 두지 않는다" in markdown
     assert "> 판단: 지우면 무엇을 못 하나?" in markdown

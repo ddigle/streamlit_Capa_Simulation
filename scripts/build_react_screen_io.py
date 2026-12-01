@@ -410,12 +410,24 @@ class CallIndex:
                         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                             continue
                         if not node.name.startswith("_"):
-                            self.methods.setdefault(
+                            self._merge_method(
                                 node.name,
                                 Callee(
                                     f"{dotted}.{cls.name}", "저장소", self._write_of(node, head)
                                 ),
                             )
+
+    def _merge_method(self, name: str, callee: Callee) -> None:
+        """저장소 메서드는 받는 쪽을 풀지 않고 이름으로 잇는다 — 두 저장소에 같은 이름이 있으면
+        모듈 · 표지를 `A|B` 로 함께 적는다(어느 DB 인지 모름을 숨기지 않게)."""
+        known = self.methods.get(name)
+        if known is None:
+            self.methods[name] = callee
+            return
+        guards = [g for g in (known.write, callee.write) if g]
+        self.methods[name] = Callee(
+            f"{known.module}|{callee.module}", known.layer, "|".join(dict.fromkeys(guards))
+        )
 
     @staticmethod
     def _write_of(node: ast.FunctionDef | ast.AsyncFunctionDef, head: str) -> str:
@@ -785,7 +797,10 @@ INTRO = (
     " 화면 쪽 바탕 모듈(`src/capa_simulation/*.py`) 함수 — 바탕 함수는 서버가 부르려면 Streamlit"
     " 없는 곳으로 떼야 할 후보다.",
     "- **쓰기.** 저장소 벽 · 감사 표지(`audited(사건)` · `gated(동작)`)가 붙은 메서드, 표지 없이"
-    " 이름이 저장 동사인 저장소 · 인증 · 입출력 함수(「이름으로 짐작」).",
+    " 이름이 저장 동사인 저장소 · 인증 · 감사 · 입출력 함수(「이름으로 짐작」). 저장소 메서드는"
+    " 받는 객체를 풀지 않고 메서드 이름으로 잇는다 — 두 저장소(시나리오 · 설비)에 같은 이름이"
+    " 있으면"
+    " `A|B` 로 둘 다 적는다.",
     "- **기억.** `.session_state` 자리와 `SessionSlot` 선언의 키를 넷으로 가름 — S 서버 편집본 ·"
     " B 브라우저 화면 값(BU 주소 · BT 메모리 + sessionStorage · BF 폼 초안 · BQ 계산 입력 ·"
     " BL localStorage) · R id 로 다시 지음 · X 없어질 것. 가름 표는"

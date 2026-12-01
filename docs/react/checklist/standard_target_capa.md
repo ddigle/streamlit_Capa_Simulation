@@ -925,7 +925,7 @@ finally:
   - 같음 「download_menu_download_unit_capacity_csv」
   - 앞이 같음 「download_menu_」
   - 안 보임 「SHEET_CSV_STYLE」 (소스 조각)
-  - 안 보임 「min-height: 28px; height: 28px」 (소스 조각)
+  - 안 보임 「min-height: 28px; height: 28px」 (소스 조각) (조건부)
 - [ ] (the pair refuses a menu key outside the prefix) — `tests/test_table_toolbar.py::test_the_pair_refuses_a_menu_key_outside_the_prefix` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-LAY-03
   - 보임 「download_menu_」 (소스 조각) — exception
 - [ ] 설비 DB 가 비면 입력 표가 없는 이 화면에 "입력 표에 행이 없습니다" 오류가 떴다. 채울 입력이 빠진 멈춤은 「데이터 Error」 마크다 — 자리에 노란 상자 · 「표준 목표 열기」 링크가 없고 글은 알림이며, 그 줄의 「그 화면으로」 가 표준 목표를 연다. — `tests/test_wip_status_page.py::test_an_empty_equipment_db_stops_with_the_mark_and_the_alarm_opens_the_target` · 확신 하

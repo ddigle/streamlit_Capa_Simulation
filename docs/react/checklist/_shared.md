@@ -2,7 +2,7 @@
 
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
-- 항목 342 · 화면에서 찾을 것이 있는 항목 209 · 손으로 볼 항목 70 · 찾을 것 745(화면 글 · 요소 522)
+- 항목 342 · 화면에서 찾을 것이 있는 항목 207 · 손으로 볼 항목 70 · 찾을 것 745(화면 글 · 요소 518)
 - 기계용: [`_shared.json`](_shared.json)
 
 ## 가르지 못함 · tests/test_alerts.py
@@ -700,8 +700,8 @@ st.stop()
 ## 공용 바탕 · data_error_mark
 
 - [ ] 빈 디스크로 뜬 운영 서버 — 어느 화면도 예외 · 「데이터 Error」 마크 없이 서고, 리비전으로 본문을 그리는 화면은 회색 「공식버전 없음」 한 줄이다. 어느 화면을 열어도 시드 시나리오 · 공식이 생기지 않는다. 알림은 어느 화면이 내도 공식버전 없음 `SC-01` 의 「시나리오 없음」 갈래 한 줄이고 (목록 관리에서 고를 시나리오가 없다) 「그 화면으로」 는 시나리오 관리 › DB 등록이다 — 시나리오 관리 탭이 내는 것과 같은 줄이다(2026-11-14 물음 보드 seed (nopub)). — `tests/test_application_bootstrap.py::test_every_screen_of_an_empty_operational_server_stands_without_a_seed`
-  - 보임 「capa-empty-state」 — body · html
-  - 보임 「공식버전 없음」 — body · html
+  - 보임 「capa-empty-state」 (조건부) — body · html
+  - 보임 「공식버전 없음」 (조건부) — body · html
 - [ ] (streamlit session activates seed on first start) — `tests/test_application_bootstrap.py::test_streamlit_session_activates_seed_on_first_start`
   - 같음 「`True`」 — value · markdown
 
@@ -882,7 +882,7 @@ st.stop()
   - 같음 「Space 도면에서 연 공정」
   - 같음 화면 값 `test_highlight` = `ShorteningHighlight('DEMO_A', 'space')`
 - [ ] 접는 보드는 인자로만 켠다(필요 단축 일정 — 그림 메모 g03 「접고 펼 수 있게, 기본은 접힘」). 켜면 테 두른 칸 대신 처음 접힌 기억 상자이고 제목 줄 · 읽는 법 풍선이 따로 서지 않는다. 끄면 지금 꼴(테 두른 칸 + 제목 풍선) 그대로다. 접혀 있어도 상자 안 칸은 돌아 카드 차례가 같다. — `tests/test_shortening_board.py::test_the_board_folds_only_when_asked_and_keeps_the_same_order`
-  - 수 status = `1` — status · label
+  - 수 status = `1` (조건부) — status · label
   - 같음 화면 값 `board_order` = `['DEMO_A', 'DEMO_B']`
   - 같음 「카드 차례」 selectbox `BOARD_ORDER_KEY` — label · selectbox
 - [ ] 신규(추가N) 줄의 단축일수·담당자 없는 칸은 「None」 글자가 아니라 「—」 다(이행 지연 표와 같다). — `tests/test_shortening_board.py::test_the_imminent_table_draws_empty_cells_as_a_dash_like_the_delayed_table`
@@ -1238,7 +1238,7 @@ st.stop()
   - 손으로 봄(위 문장으로)
 - [ ] 끝까지 돈 실행 뒤 값 칸만 누르면 호스트 프래그먼트만 다시 돈다. 그 순간 열림 키·초안은 이미 적혀 있고 다른 팝업 칸은 비어 있다(한 실행에 팝업 하나) — 콜백의 마지막 줄이라는 뜻이다. — `tests/test_condition_dialog_host.py::test_the_opener_reruns_only_the_dialog_host_after_doing_all_its_work` · 파일 단위 규칙 UI-LAY-02
   - 같음 화면 값 `complete` = `True`
-  - 같음 「불러오기」 — mode
+  - 같음 「불러오기」 (조건부) — mode
 - [ ] (a body refusal is one notice without an error card and does not loop) — `tests/test_grade_wall.py::test_a_body_refusal_is_one_notice_without_an_error_card_and_does_not_loop`
   - 안 보임 error — error
   - 같음 화면 값 `runs` = `2`

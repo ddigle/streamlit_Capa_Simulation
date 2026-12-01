@@ -6,12 +6,14 @@
   "screens": 26,
   "items": 3124,
   "attributed": 2782,
+  "attributed_sure": 1677,
+  "attributed_low_only": 1105,
   "shared": 342,
-  "with_checks": 2516,
-  "with_screen_checks": 2218,
-  "manual": 608,
-  "checks": 7760,
-  "screen_checks": 6191,
+  "with_checks": 2514,
+  "with_screen_checks": 2201,
+  "manual": 610,
+  "checks": 7744,
+  "screen_checks": 6092,
   "with_rule_id": 348,
   "rules": 75,
   "rules_without_item": 26
@@ -25,7 +27,8 @@
   "items[].checks[].find": "찾을 것 — text · texts(차례) · element(+key) · state(지금 앱 세션 칸 — 새 화면에서는 화면 값) · pattern(…는 못 푼 칸) · code(화면 글이 아닌 소스 · 스타일 조각이나 열쇠 이름); null 이면 문장으로 봄",
   "items[].checks[].expect": "present · absent · equals · not_equals · startswith · endswith · count · manual",
   "items[].checks[].where": "지금 앱에서 찾던 자리 실마리(AppTest 요소 · 자리 · 이름)",
-  "items[].checks[].value": "equals · count 의 기대 값"
+  "items[].checks[].value": "equals · count 의 기대 값",
+  "items[].checks[].conditional": "true 면 시험의 if · except 안 — 늘 서는 조건이 아니라 화면에서 찾을 것에 세지 않음"
  },
  "screens": [
   {
@@ -37,11 +40,11 @@
    "high": 24,
    "middle": 246,
    "low": 334,
-   "with_checks": 463,
-   "with_screen_checks": 385,
-   "manual": 141,
-   "checks": 1271,
-   "screen_checks": 871
+   "with_checks": 462,
+   "with_screen_checks": 384,
+   "manual": 142,
+   "checks": 1273,
+   "screen_checks": 855
   },
   {
    "screen": "capa_chatbot",
@@ -67,11 +70,11 @@
    "high": 24,
    "middle": 96,
    "low": 297,
-   "with_checks": 331,
-   "with_screen_checks": 296,
-   "manual": 86,
-   "checks": 1059,
-   "screen_checks": 895
+   "with_checks": 330,
+   "with_screen_checks": 294,
+   "manual": 87,
+   "checks": 1050,
+   "screen_checks": 874
   },
   {
    "screen": "static_capa",
@@ -83,10 +86,10 @@
    "middle": 9,
    "low": 10,
    "with_checks": 19,
-   "with_screen_checks": 19,
+   "with_screen_checks": 18,
    "manual": 2,
    "checks": 64,
-   "screen_checks": 60
+   "screen_checks": 58
   },
   {
    "screen": "load_conversion",
@@ -98,10 +101,10 @@
    "middle": 61,
    "low": 94,
    "with_checks": 130,
-   "with_screen_checks": 107,
+   "with_screen_checks": 106,
    "manual": 31,
-   "checks": 380,
-   "screen_checks": 289
+   "checks": 376,
+   "screen_checks": 285
   },
   {
    "screen": "reference_data",
@@ -113,10 +116,10 @@
    "middle": 115,
    "low": 96,
    "with_checks": 172,
-   "with_screen_checks": 153,
+   "with_screen_checks": 152,
    "manual": 44,
-   "checks": 499,
-   "screen_checks": 360
+   "checks": 498,
+   "screen_checks": 357
   },
   {
    "screen": "standard_target_capa",
@@ -143,10 +146,10 @@
    "middle": 31,
    "low": 95,
    "with_checks": 100,
-   "with_screen_checks": 86,
+   "with_screen_checks": 85,
    "manual": 30,
-   "checks": 315,
-   "screen_checks": 235
+   "checks": 311,
+   "screen_checks": 230
   },
   {
    "screen": "execution_management",
@@ -175,8 +178,8 @@
    "with_checks": 144,
    "with_screen_checks": 122,
    "manual": 45,
-   "checks": 545,
-   "screen_checks": 448
+   "checks": 541,
+   "screen_checks": 440
   },
   {
    "screen": "required_shortening",
@@ -218,10 +221,10 @@
    "middle": 253,
    "low": 158,
    "with_checks": 369,
-   "with_screen_checks": 323,
+   "with_screen_checks": 320,
    "manual": 96,
-   "checks": 1057,
-   "screen_checks": 869
+   "checks": 1052,
+   "screen_checks": 852
   },
   {
    "screen": "space_status",
@@ -233,10 +236,10 @@
    "middle": 182,
    "low": 209,
    "with_checks": 354,
-   "with_screen_checks": 303,
+   "with_screen_checks": 300,
    "manual": 77,
-   "checks": 1092,
-   "screen_checks": 804
+   "checks": 1089,
+   "screen_checks": 797
   },
   {
    "screen": "actual_efficiency",
@@ -353,10 +356,10 @@
    "middle": 21,
    "low": 14,
    "with_checks": 29,
-   "with_screen_checks": 25,
+   "with_screen_checks": 24,
    "manual": 13,
    "checks": 78,
-   "screen_checks": 70
+   "screen_checks": 68
   },
   {
    "screen": "wip_status",
@@ -397,11 +400,11 @@
    "high": 16,
    "middle": 170,
    "low": 315,
-   "with_checks": 389,
-   "with_screen_checks": 365,
-   "manual": 112,
-   "checks": 1214,
-   "screen_checks": 1075
+   "with_checks": 388,
+   "with_screen_checks": 358,
+   "manual": 113,
+   "checks": 1213,
+   "screen_checks": 1046
   },
   {
    "screen": "voc",
@@ -416,7 +419,7 @@
    "with_screen_checks": 39,
    "manual": 12,
    "checks": 136,
-   "screen_checks": 104
+   "screen_checks": 100
   },
   {
    "screen": "_shared",
@@ -428,10 +431,10 @@
    "middle": 0,
    "low": 0,
    "with_checks": 272,
-   "with_screen_checks": 209,
+   "with_screen_checks": 207,
    "manual": 70,
    "checks": 745,
-   "screen_checks": 522
+   "screen_checks": 518
   }
  ],
  "rules": [

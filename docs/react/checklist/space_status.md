@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 431(확신 상 40 · 중 182 · 하 209) · 화면에서 찾을 것이 있는 항목 303 · 손으로 볼 항목 77 · 찾을 것 1092(화면 글 · 요소 804)
+- 항목 431(확신 상 40 · 중 182 · 하 209) · 화면에서 찾을 것이 있는 항목 300 · 손으로 볼 항목 77 · 찾을 것 1089(화면 글 · 요소 797)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -654,14 +654,12 @@
   - 같음 화면 값 `equipment_workspace_buffer_generation_v1` = `generation`
   - 보임 「다시 서는 사이」 — value
 - [ ] (a stack naming a unit outside the editor is refused) — `tests/test_space_layout_editor_page.py::test_a_stack_naming_a_unit_outside_the_editor_is_refused` · 확신 중
-  - 안 보임 화면 값 `equipment_pending_floor_stacks_v1`
   - 보임 「적용하지 못했습니다」 — value
   - 보임 「이 편집기에 없는 호기의 순서」 — value
 - [ ] 호기끼리 순서와 호기 위로 올린 영역(설비 0034 — 2026-11-12 보드 7-2 의 2단)은 적용 → 대기분 → 「배치 저장」 한 번에 공식 층 현행값으로 남고, 편집기 · 보기는 그 차례로 호기를 보내고 올린 영역에 `raised` 를 단다. 리비전은 만들지 않는다. — `tests/test_space_layout_editor_page.py::test_a_unit_order_and_a_raised_zone_are_staged_saved_and_drawn_in_that_order` · 확신 중
   - 같음 「EQ-01 · EQ-02」 차례 — id · items
   - 보임 「겹친 순서 1개 층」 — value · markdown
   - 같음 「EQ-02 · EQ-01」 차례 — id · markdown · items
-  - 안 보임 화면 값 `equipment_pending_floor_stacks_v1`
   - 같음 「view」 — mode
 - [ ] 창에서 모듈 한 줄의 같이 바뀌는 칸을 고치면 숨은 모듈(레이아웃표시 N)까지 같이 바뀐다(답 3-5 — 편집기의 놓기 적용은 숨은 모듈을 N 그대로 둔다). — `tests/test_space_layout_editor_page.py::test_a_window_cell_on_a_module_follows_its_siblings_on_apply` · 확신 중
   - 같음 「N」 — session_state
@@ -858,10 +856,11 @@
   - 같음 화면 값 `test_marks` = `dirty`
   - 같음 화면 값 `scenario_id` = `setup if assumption else OPERATIONS`
   - 같음 화면 값 `test_leave` = ``
-  - 같음 화면 값 `space_floor_state_edit` = `False`
-  - 안 보임 화면 값 `space_floor_state_editing_v1`
-  - 같음 화면 값 `test_marks` = `{}`
-  - 같음 화면 값 `space_floor_state_editing_v1` = `True`
+  - 같음 화면 값 `space_floor_state_edit` = `False` (조건부)
+  - 안 보임 화면 값 `space_floor_state_editing_v1` (조건부)
+  - 같음 화면 값 `test_marks` = `{}` (조건부)
+  - 같음 화면 값 `space_floor_state_editing_v1` = `True` (조건부)
+  - 같음 화면 값 `test_marks` = `dirty` (조건부)
 - [ ] 적용해 둔 배치 변경이 있는 채 그 시나리오에 남의 일정 저장이 들어왔다(빨리 감기) — 저장 안 한 배치 상자 캡션과 바로 아래 ▸▸ 줄이 같은 빨리 감기 글을 두 번 적지 않는다(한 화면에 한 번 — E2E r3, 잠금 까닭과 같은 꼴). — `tests/test_space_layout_overlay_page.py::test_the_fast_forward_line_is_written_once_beside_an_unsaved_layout` · 확신 중
   - 보임 「의 새 리비전(가정 배치)으로 저장합니다」
   - 안 보임 「더 새롭지만 배치는 같습니다」
@@ -1008,8 +1007,8 @@
 - [ ] 콜백이 고르기 칸을 비운다 — FAB 에 돌아와 같은 설비를 다시 골라도 새 토큰으로 다시 맞춘다. 모듈은 제 설비명으로 찾는다(브라우저가 묶음째 맞춘다). — `tests/test_space_unit_search.py::test_the_same_name_again_moves_again_with_a_new_token` · 확신 중
   - 같음 「MOD-1B」 차례 — id
 - [ ] 색 기준 「필요 단축」 이면 연 층은 오늘로 선다 — FAB 배치 편집 중(필요 단축이 쉬어 FAB 은 세션 기준일)에 찾아도 후보의 자리 · 알림 날은 연 층이 그릴 날이다. 맞춤은 그 도면이 그 날 그리는 호기에만 실리고, 그 날 빠진 호기는 그 날로 알린다(세션 기준일은 반출일 너머). — `tests/test_space_unit_search.py::test_the_search_judges_a_unit_on_the_day_the_opened_floor_draws` · 확신 중
-  - 보임 「반출/이설」 — value
-  - 안 보임 화면 값 `space_status_picked_unit`
+  - 보임 「반출/이설」 (조건부) — value
+  - 안 보임 화면 값 `space_status_picked_unit` (조건부)
 - [ ] FAB 전체에만 — 자리 줄 바로 밑, 배치 편집 토글 위 한 줄. 라벨은 접고 자리 글이 「설비 찾기」 이며 값은 비어 선다. 선택지는 층이 정해진 설비명(층 미정 FLOAT-01 은 없다)이고 층 · 상태를 붙이지 않는다. 층 상세에는 서지 않는다. — `tests/test_space_unit_search.py::test_the_search_stands_only_on_the_fab_right_under_the_place_row` · 확신 중
   - 같음 「설비 찾기」 — placeholder · selectbox
   - 같음 「EQ-01 · EQ-02 · MOD-1A · MOD-1B · MOD-1C · N-01 · OUT-01 · TRAY-01 · UP-01」 차례 — options · selectbox
@@ -1199,7 +1198,6 @@
   - 앞이 같음 「EQ-09를 표 맨 위에 넣었습니다」
   - 같음 화면 값 `equipment_new_unit_draft_v1` = `kept`
   - 같음 「」 — values · draft
-  - 안 보임 「이미 있는」 — errors
 - [ ] (a sent draft is checked by the save rules) — `tests/test_equipment_master_tab_new_unit.py::test_a_sent_draft_is_checked_by_the_save_rules` · 확신 하
   - 같음 「이미 있는 호기입니다: eq-01(EQ-01)」 — errors
   - 같음 「eq-01」 — values · draft
@@ -1386,9 +1384,9 @@
 - [ ] (the cutoff save and csv stand from the manager) — `tests/test_grade_ui_equip.py::test_the_cutoff_save_and_csv_stand_from_the_manager` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
   - 손으로 봄(위 문장으로)
 - [ ] (the data menu items follow the grade) — `tests/test_grade_ui_equip.py::test_the_data_menu_items_follow_the_grade` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
-  - 안 보임 「엑셀·CSV」
-  - 보임 「엑셀·CSV」
-  - 보임 「비가동 일정」 — download_button
+  - 안 보임 「엑셀·CSV」 (조건부)
+  - 보임 「엑셀·CSV」 (조건부)
+  - 보임 「비가동 일정」 (조건부) — download_button
 - [ ] (the equipment scenario buttons follow the grade) — `tests/test_grade_ui_equip.py::test_the_equipment_scenario_buttons_follow_the_grade` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
   - 보임 「이 리비전 불러오기」
 - [ ] (the gap sheet download menu stands from the manager) — `tests/test_grade_ui_equip.py::test_the_gap_sheet_download_menu_stands_from_the_manager` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
@@ -1398,7 +1396,7 @@
 - [ ] (the master grid is locked below the save grade) — `tests/test_grade_ui_equip.py::test_the_master_grid_is_locked_below_the_save_grade` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
   - 손으로 봄(위 문장으로)
 - [ ] (the save section and small editors follow the grade) — `tests/test_grade_ui_equip.py::test_the_save_section_and_small_editors_follow_the_grade` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
-  - 안 보임 「선택」 — columns
+  - 안 보임 「선택」 (조건부) — columns
 - [ ] (the sidebar save mode stands from the editor) — `tests/test_grade_ui_equip.py::test_the_sidebar_save_mode_stands_from_the_editor` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
   - 손으로 봄(위 문장으로)
 - [ ] (the unit sheet csv stands from the manager) — `tests/test_grade_ui_equip.py::test_the_unit_sheet_csv_stands_from_the_manager` · 확신 하 · 파일 단위 규칙 UI-INP-07, UI-LAY-12, UI-NTF-03, UI-NTF-05, UI-STA-05
@@ -1479,7 +1477,7 @@
   - 같음 「C2 · 사용 5/6」 — label · segmented_control
   - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 3F': 'NOT_LINE'}`
 - [ ] 남이 C1 을 「생산라인 아님」 으로 저장하고, 옛 화면에서 C1 동 머리를 「사용 안 함」 으로 바꾼 저장 누름이 빠르게 두 번 간다(2026-10-26 E2E 5회차). 남이 「저장」 전에 저장했으면 끄기 확인을 건너뛰고 「저장」 누름이 곧장 거부되고(I73), 확인을 띄운 뒤에 저장했으면 「끄고 저장」 누름이 거부된다. 둘째 누름은 옛 화면의 위젯 값을 그대로 보낸다 — 동 머리 값(내 옛 변경)이 거부 회차가 올린 새 세대로 다시 얹히고, 거부 알림은 둘째 회차가 다시 그리며 사라져, 다음 저장이 남의 저장을 말없이 덮었다. 거부는 남고 초안은 최신 그대로다. — `tests/test_space_floor_state_page.py::test_a_fast_second_press_after_another_save_keeps_the_refusal_and_the_latest_draft` · 확신 하 · 파일 단위 규칙 UI-STA-02, UI-STA-05
-  - 같음 「호기 남은 층 C1 1F · 공식 배치 호기 3대」 차례
+  - 같음 「호기 남은 층 C1 1F · 공식 배치 호기 3대」 차례 (조건부)
   - 같음 화면 값 `space_floor_state_draft_v1` = `{f'C1 {floor}': 'NOT_LINE' for (_, floor) in _C1}`
   - 보임 「바뀐 층 0개」 — value · caption
   - 보임 「바뀐 층이 없습니다」 — value
@@ -1639,7 +1637,6 @@
   - 손으로 봄(위 문장으로)
 - [ ] 층 배치 편집 중에는 견주지 않는다 — 켠 견주기는 다른 key 의 끈 채 잠근 토글로 바뀌고 편집기에는 재료를 보내지 않는다. 편집을 끄면 켠 값 그대로 돌아와 다시 견준다(검토 L11 — 잠근 토글이 켠 값을 덮지 않는다). — `tests/test_space_layout_compare.py::test_editing_locks_the_compare_toggle_and_keeps_the_value_for_afterwards` · 확신 하
   - 보임 「배치 편집 중에는 견주지 않습니다」 — help · toggle
-  - 안 보임 「compare」 (소스 조각)
   - 다름 「view」 — mode
 - [ ] 토글은 FAB·층 공통 사이드바 「Space 도면」 상자에 선다(2026-11-03 — 옛 경로 줄 `space_path` 를 옮겼다) — 층을 오가도 같은 자리다. — `tests/test_space_layout_compare.py::test_the_compare_toggle_is_in_the_sidebar_box_on_both_views` · 확신 하
   - 같음 「공식과 견주기」 toggle `space_compare_official_v1` — label · toggle
