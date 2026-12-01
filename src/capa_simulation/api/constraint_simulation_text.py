@@ -87,8 +87,6 @@ def mode_field() -> dict[str, Any]:
         "label": "시뮬레이션 모드",
         "options": [{"value": mode, "text": MODE_LABELS[mode]} for mode in MODES],
         "help": MODE_SWITCH_HELP,
-        # 「개조 일정」 모드는 이 판에 없다 — 잠그고 까닭은 풍선이다(설계 규칙 UI-INP-07).
-        "locked": {"schedule": "개조 일정 모드는 React 판 다음 웨이브에 옮깁니다."},
     }
 
 

@@ -24,7 +24,8 @@
   로 짓는다(`static_capa_view.period_scope` 와 같은 길).
 - **요약 넷**은 지금 컴포넌트(`constraint_simulation_view.render_constraint_kpis`)를 그대로 부르고,
   그 안의 카드 그리기만 이 스레드에서 받아 적는다(`_kpi_items`) — 글 갈래를 두 벌 두지 않는다.
-- **「개조 일정」 모드**는 이 판에 없다(화면은 전환을 잠근다 — 다음 웨이브 몫).
+- **「개조 일정」 모드**(질의 `mode=schedule`)는 모드 분기 앞 알림까지 같이 지은 뒤
+  `constraint_schedule_view.schedule_branch` 가 카드 나머지 · 계획 · 계산 · 본문을 짓는다.
 
 계산 · 그림 함수 import 는 함수 안에 둔다(`calc_entry` 머리말 — 그 모듈들이 Streamlit 을 끌어온다).
 """
@@ -88,6 +89,8 @@ class Asked:
     proportional: bool | None = None
     month: int | None = None
     upeh: int | None = None
+    mode: str = "constraint"
+    schedule: Any = None
 
 
 def _text(query: Mapping[str, str], name: str) -> str | None:
@@ -148,7 +151,18 @@ def parse(query: Any) -> Asked:
             raise RequestError("bad_new_since", f"없는 날입니다: {since_raw}") from error
     owned = _number(query, "owned")
     upeh = _number(query, "upeh")
+    mode = _text(query, "mode") or "constraint"
+    if mode not in ("constraint", "schedule"):
+        raise RequestError("bad_mode", "mode 는 constraint · schedule 입니다.")
+    from capa_simulation.api.constraint_schedule_view import ScheduleRequestError, parse_schedule
+
+    try:
+        schedule = parse_schedule(query)
+    except ScheduleRequestError as error:
+        raise RequestError(error.code, error.message) from error
     return Asked(
+        mode=mode,
+        schedule=schedule,
         process=_text(query, "process"),
         product=_text(query, "product"),
         start=_month(query, "start"),
@@ -184,12 +198,10 @@ _KPI_LOCAL = threading.local()
 _KPI_LOCK = threading.Lock()
 
 
-def _install_kpi_recorder() -> None:
-    """요약 넷 컴포넌트의 카드 그리기를 스레드 칸으로 갈라 받는다 — 받아 적는 스레드가 아니면 원래
-    함수 그대로다(지금 화면 · 시험의 AppTest 회차는 그대로 그린다). 누가 그 이름을 다시 바꿔
-    끼웠으면(시험의 monkeypatch 되돌림) 다시 건다."""
-    import capa_simulation.components.constraint_simulation_view as view
-
+def _install_kpi_recorder(view: Any) -> None:
+    """요약 넷 컴포넌트 모듈(`view`)의 카드 그리기를 스레드 칸으로 갈라 받는다 — 받아 적는 스레드가
+    아니면 원래 함수 그대로다(지금 화면 · 시험의 AppTest 회차는 그대로 그린다). 누가 그 이름을 다시
+    바꿔 끼웠으면(시험의 monkeypatch 되돌림) 다시 건다."""
     with _KPI_LOCK:
         if getattr(view.render_status_metric, "_capa_recorder", False):
             return
@@ -221,21 +233,26 @@ def _install_kpi_recorder() -> None:
             yield
 
         metric._capa_recorder = True  # type: ignore[attr-defined]
-        view.render_status_metric = metric  # type: ignore[assignment]
-        view.metric_row = row  # type: ignore[assignment]
+        view.render_status_metric = metric
+        view.metric_row = row
+
+
+def kpi_items(view: Any, render: str, *args: Any) -> list[dict[str, Any]]:
+    """`view.<render>(*args)` 가 그리는 요약 카드를 받아 적는다(이름 · 값 · 회색 줄 · 상태색)."""
+    _install_kpi_recorder(view)
+    sink: list[dict[str, Any]] = []
+    _KPI_LOCAL.sink = sink
+    try:
+        getattr(view, render)(*args)
+    finally:
+        _KPI_LOCAL.sink = None
+    return sink
 
 
 def _kpi_items(result: Any, labels: Any) -> list[dict[str, Any]]:
     from capa_simulation.components import constraint_simulation_view as view
 
-    _install_kpi_recorder()
-    sink: list[dict[str, Any]] = []
-    _KPI_LOCAL.sink = sink
-    try:
-        view.render_constraint_kpis(result, labels)
-    finally:
-        _KPI_LOCAL.sink = None
-    return sink
+    return kpi_items(view, "render_constraint_kpis", result, labels)
 
 
 # --------------------------------------------------------------------------- 입력 묶기
@@ -906,6 +923,42 @@ def _after_entry(built: Built, **kw: Any) -> Built:  # noqa: C901, PLR0912, PLR0
         )
         return _page_note(made, page=EQUIPMENT_SCREEN)
 
+    # ---- 「개조 일정」 모드 — 카드 나머지 · 계획 · 계산 · 본문을 그 모듈이 짓는다(제약 영향 갈래는
+    # 서지 않는다 — 지금 화면도 모드 분기 뒤 멈춘다).
+    if asked.mode == "schedule":
+        from capa_simulation.api.constraint_schedule_view import schedule_branch
+        from capa_simulation.api.constraint_simulation_text import mode_field as schedule_mode
+        from capa_simulation.services.constraint_simulation import GENERAL_INPUT_RANGE as RANGE
+
+        shared_general: float | None = None
+        if not asked.general_home and asked.general is not None:
+            bounds = (round(RANGE[0] * 100), round(RANGE[1] * 100))
+            shared_general = float(half_up(_in_range("general", float(asked.general), bounds)))
+        built.resolved["mode"] = "schedule"
+        return schedule_branch(
+            built,
+            asked=asked.schedule,
+            general_value=shared_general,
+            card={
+                "label": CARD_LABEL,
+                "icon": CARD_ICON,
+                "mode": {**schedule_mode(), "value": "schedule"},
+            },
+            captions=[],
+            page_inputs=page_inputs,
+            plan_source=plan_source,
+            process=process,
+            process_label="" if process is None else labels.label(process),
+            months=months,
+            thresholds=thresholds,
+            today=today,
+            cutoff=cutoff,
+            manual_note=manual_note,
+            finish=_finish,
+            view_name=VIEW,
+            theme=kw["mode_theme"],
+        )
+
     # ---- 카드 — 대상
     card: dict[str, Any] = {"label": CARD_LABEL, "icon": CARD_ICON}
     captions: list[str] = ["**대상**"]
@@ -1097,6 +1150,7 @@ def _after_entry(built: Built, **kw: Any) -> Built:  # noqa: C901, PLR0912, PLR0
     card["proportional"] = {**PROPORTIONAL_FIELD, "value": proportional}
     built.resolved.update(
         {
+            "mode": "constraint",
             "product": product,
             "start": None if period is None else period[0],
             "end": None if period is None else period[1],
@@ -1635,8 +1689,8 @@ def view_route(request: Request) -> JSONResponse:
 def compute_view(
     source: CalcSource, selected: tuple[int, int], asked: Asked, *, theme: str
 ) -> Built:
-    """창구 · 시험이 함께 부르는 입구(모드는 이 판에 「제약 영향」 하나)."""
-    built = compute(source, selected, asked, mode="constraint", theme=theme)
+    """창구 · 시험이 함께 부르는 입구 — 모드(제약 영향 · 개조 일정)는 질의 `mode`."""
+    built = compute(source, selected, asked, mode=asked.mode, theme=theme)
     return built
 
 

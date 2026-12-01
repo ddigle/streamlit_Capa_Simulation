@@ -177,6 +177,60 @@ CASES: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
 }
 
 
+SCHEDULE = "constraint_sim_mode"
+CASES.update(
+    {
+        "개조 일정 — 기본": ({SCHEDULE: "schedule"}, {"mode": "schedule"}),
+        "개조 일정 — 기한 · 가장 고르게 · 상한 2 · 여유 2.5 · 6대": (
+            {
+                SCHEDULE: "schedule",
+                "constraint_sim_sched_deadline": 202706,
+                "constraint_sim_sched_objective": "even",
+                "constraint_sim_sched_concurrent": 2,
+                "constraint_sim_sched_margin": 2.5,
+                "constraint_sim_sched_units": 6,
+            },
+            {
+                "mode": "schedule",
+                "s_deadline": "202706",
+                "s_objective": "even",
+                "s_concurrent": "2",
+                "s_margin": "2.5",
+                "s_units": "6",
+            },
+        ),
+        "개조 일정 — 달 맞춤 · 시작 달 · 다른 공정 · 기준 105": (
+            {
+                SCHEDULE: "schedule",
+                "constraint_sim_sched_aligned": True,
+                "constraint_sim_sched_start": 202702,
+                "constraint_sim_process": "Post Mold Cure",
+                "constraint_sim_general": 105.0,
+            },
+            {
+                "mode": "schedule",
+                "s_aligned": "1",
+                "s_start": "202702",
+                "process": "Post Mold Cure",
+                "general": "105",
+            },
+        ),
+        "개조 일정 — 못 맞춤(40대 · 기한 27.03)": (
+            {
+                SCHEDULE: "schedule",
+                "constraint_sim_sched_units": 40,
+                "constraint_sim_sched_deadline": 202703,
+            },
+            {"mode": "schedule", "s_units": "40", "s_deadline": "202703"},
+        ),
+        "개조 일정 — 설비 일정 없음": (
+            {SCHEDULE: "schedule", "constraint_sim_process": "Shipping Inspection"},
+            {"mode": "schedule", "process": "Shipping Inspection"},
+        ),
+    }
+)
+
+
 @pytest.fixture(scope="module")
 def sample() -> tuple[Path, Path]:
     sim, eq = os.environ.get("FP_SIM_DB"), os.environ.get("FP_EQ_DB")
