@@ -1,24 +1,67 @@
-import { describe, expect, it, vi } from 'vitest'
-import { IslandBridge, mountShell, type ComponentArgs, type EditorAssets, type IslandEvent } from './bridge.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  IslandBridge,
+  mountShell,
+  sameOriginLoader,
+  type ComponentArgs,
+  type EditorAssets,
+  type IslandEvent,
+} from './bridge.ts'
 
 const ASSETS: EditorAssets = {
   html: '<div class="sle"><span class="sle-title"></span></div>',
   css: '.sle{display:block}',
-  js: 'export default function () {}',
   digest: 'abc123',
+  module: '/space/editor/module/abc123.js',
 }
 
+afterEach(() => vi.unstubAllGlobals())
+
 describe('mountShell', () => {
-  it('세운 그림자 뿌리 안에 html 조각과 style 을 한 번만 넣는다', () => {
+  it('세운 그림자 뿌리 안에 html 조각을 한 번만 넣고 css 는 만든 서식표로 단다(<style> 없음 — CSP style-src)', () => {
     const host = document.createElement('div')
     const root = mountShell(host, ASSETS)
     expect(host.shadowRoot).toBe(root)
     expect(root.querySelector('.sle')).not.toBeNull()
-    expect(root.querySelector('style')?.textContent).toBe(ASSETS.css)
+    expect(root.querySelector('style')).toBeNull()
+    expect(root.adoptedStyleSheets).toHaveLength(1)
     const again = mountShell(host, ASSETS)
     expect(again).toBe(root)
     expect(root.querySelectorAll('.sle')).toHaveLength(1)
+    expect(root.adoptedStyleSheets).toHaveLength(1)
+  })
+
+  it('만든 서식표를 못 쓰는 브라우저는 <style> 하나로 단다', () => {
+    vi.stubGlobal('CSSStyleSheet', undefined)
+    const host = document.createElement('div')
+    const root = mountShell(host, ASSETS)
+    expect(root.querySelector('style')?.textContent).toBe(ASSETS.css)
+    mountShell(host, ASSETS)
     expect(root.querySelectorAll('style')).toHaveLength(1)
+  })
+})
+
+describe('sameOriginLoader', () => {
+  it('등록 js 는 같은 출처 주소(지문)로 부르고 Blob 주소를 짓지 않는다 — 지문마다 한 번', async () => {
+    const blob = vi.spyOn(URL, 'createObjectURL')
+    const fake = { default: () => undefined }
+    const importer = vi.fn<(url: string) => Promise<unknown>>(() => Promise.resolve(fake))
+    const load = sameOriginLoader(importer)
+    expect(await load(ASSETS)).toBe(fake)
+    expect(await load(ASSETS)).toBe(fake)
+    expect(importer.mock.calls).toEqual([['/api/v1/space/editor/module/abc123.js']])
+    expect(blob).not.toHaveBeenCalled()
+    blob.mockRestore()
+  })
+
+  it('기본 내보내기가 함수가 아니면 거절하고 다음 부름에 다시 받는다', async () => {
+    const importer = vi
+      .fn<(url: string) => Promise<unknown>>(() => Promise.resolve({ default: () => undefined }))
+      .mockResolvedValueOnce({})
+    const load = sameOriginLoader(importer)
+    await expect(load(ASSETS)).rejects.toThrow('default export')
+    await expect(load(ASSETS)).resolves.toHaveProperty('default')
+    expect(importer).toHaveBeenCalledTimes(2)
   })
 })
 

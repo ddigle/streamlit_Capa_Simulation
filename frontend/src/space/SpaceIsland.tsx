@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   IslandBridge,
-  loadBlobModule,
+  loadEditorModule,
   mountShell,
   type EditorAssets,
   type EditorData,
@@ -20,13 +20,13 @@ export type SpaceIslandProps = {
   assets: EditorAssets
   data: EditorData
   onEvent: (event: IslandEvent) => void
-  /** 시험 · 다른 실행 환경이 모듈 부르기를 바꾼다(기본: Blob 주소 모듈). */
+  /** 시험 · 다른 실행 환경이 모듈 부르기를 바꾼다(기본: 같은 출처 파일 모듈). */
   loadModule?: ModuleLoader
 }
 
 export function SpaceIsland(props: SpaceIslandProps) {
   const { islandKey, assets, data, onEvent } = props
-  const loadModule = props.loadModule ?? loadBlobModule
+  const loadModule = props.loadModule ?? loadEditorModule
   const hostRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<ShadowRoot | null>(null)
   const [bridge] = useState(() => new IslandBridge(islandKey))

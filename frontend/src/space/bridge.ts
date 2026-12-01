@@ -1,10 +1,16 @@
 // Streamlit 부품 다리 흉내(최소) — 지금 Space 편집기(editor.js)를 다시 짓지 않고 그대로 얹는다.
 // Streamlit 1.63 Components v2 가 하는 일과 같은 차례다: 칸에 그림자 뿌리를 달고(isolate_styles), 그 안에 html 조각 하나와
-// <style> 하나를 둔 묶음 칸을 넣는다. js 는 Blob 주소 모듈로 불러 기본 내보내기를 data 가 바뀔 때마다 같은 그림자 뿌리로 다시
-// 부른다. 정리 함수는 마지막 실행이 돌려준 것 하나만 쥐고 칸을 내릴 때만 부른다(데이터가 바뀌어 다시 부를 때는 부르지 않는다).
+// 등록 css 를 둔 묶음 칸을 넣는다. js 모듈을 불러 기본 내보내기를 data 가 바뀔 때마다 같은 그림자 뿌리로 다시 부른다. 정리
+// 함수는 마지막 실행이 돌려준 것 하나만 쥐고 칸을 내릴 때만 부른다(데이터가 바뀌어 다시 부를 때는 부르지 않는다).
 // setStateValue 는 상태 값 묶음에 합쳐 알리고, setTriggerValue 는 이름 · 값 하나를 알린다(이름을 가리지 않고 그대로 넘긴다).
+//
+// 두 군데만 Streamlit 과 다르게 싣는다 — 화면 묶음 머리 권고 `Content-Security-Policy: default-src 'self'`(창구 설계 12장)
+// 아래에서도 서게: js 는 Blob 주소 대신 같은 출처 파일(창구가 지문 붙은 주소로 냄)로 부르고, css 는 <style> 대신 만든
+// 서식표(adoptedStyleSheets — 지원하지 않는 브라우저만 <style>)로 단다. 편집기가 받는 것(뿌리 · data · 콜백)은 같다.
+import { API_PREFIX } from '../api/client.ts'
 
-export type EditorAssets = { html: string; css: string; js: string; digest: string }
+/** 창구 등록 글 — html · css · 지문 · 모듈 주소(`/api/v1` 아래, 지문이 들어 있다). */
+export type EditorAssets = { html: string; css: string; digest: string; module: string }
 
 export type EditorData = Record<string, unknown>
 
@@ -33,24 +39,50 @@ export type ModuleLoader = (assets: EditorAssets) => Promise<EditorModule>
 /** Streamlit 이 이 부품을 등록한 이름 — sourceURL · name 칸에 그대로 쓴다. */
 export const COMPONENT_NAME = 'capa_space_layout_editor'
 
-const moduleCache = new Map<string, Promise<EditorModule>>()
+/** 등록 js 의 같은 출처 주소. */
+export function moduleUrl(assets: EditorAssets): string {
+  return `${API_PREFIX}${assets.module}`
+}
 
-/** 등록 js 를 Blob 주소 모듈로 불러온다(지문마다 한 번). Streamlit 과 같이 끝에 sourceURL 을 단다. */
-export const loadBlobModule: ModuleLoader = (assets) => {
-  const known = moduleCache.get(assets.digest)
-  if (known) return known
-  const source = `${assets.js}\n//# sourceURL=st-bidi-${COMPONENT_NAME}-${assets.digest}.js`
-  const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
-  const loading = import(/* @vite-ignore */ url).then((loaded: unknown) => {
-    const candidate = loaded as Partial<EditorModule> | null
-    if (!candidate || typeof candidate.default !== 'function') {
-      throw new Error('JS module does not have a default export function.')
-    }
-    return candidate as EditorModule
-  })
-  moduleCache.set(assets.digest, loading)
-  loading.catch(() => moduleCache.delete(assets.digest))
-  return loading
+/** 모듈 하나를 부르는 길 — 기본은 브라우저 동적 import(시험이 바꾼다). */
+export type ModuleImporter = (url: string) => Promise<unknown>
+
+const browserImport: ModuleImporter = (url) => import(/* @vite-ignore */ url)
+
+/** 같은 출처 주소의 등록 js 를 모듈로 불러오는 길을 짓는다(지문마다 한 번 — 실패하면 다음에 다시). */
+export function sameOriginLoader(importer: ModuleImporter = browserImport): ModuleLoader {
+  const cache = new Map<string, Promise<EditorModule>>()
+  return (assets) => {
+    const known = cache.get(assets.digest)
+    if (known) return known
+    const loading = importer(moduleUrl(assets)).then((loaded: unknown) => {
+      const candidate = loaded as Partial<EditorModule> | null
+      if (!candidate || typeof candidate.default !== 'function') {
+        throw new Error('JS module does not have a default export function.')
+      }
+      return candidate as EditorModule
+    })
+    cache.set(assets.digest, loading)
+    loading.catch(() => cache.delete(assets.digest))
+    return loading
+  }
+}
+
+/** 기본 모듈 부르기 — 같은 출처 파일. */
+export const loadEditorModule: ModuleLoader = sameOriginLoader()
+
+/** 그림자 뿌리에 등록 css 를 단다 — 만든 서식표(CSP style-src 'self' 아래에서도 선다), 못 쓰면 <style>. */
+function adoptCss(root: ShadowRoot, shell: HTMLElement, css: string): void {
+  const Sheet = typeof CSSStyleSheet === 'function' ? CSSStyleSheet : null
+  if (Sheet && 'replaceSync' in Sheet.prototype && Array.isArray(root.adoptedStyleSheets)) {
+    const sheet = new Sheet()
+    sheet.replaceSync(css)
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]
+    return
+  }
+  const style = document.createElement('style')
+  style.textContent = css
+  shell.appendChild(style)
 }
 
 /** 칸에 그림자 뿌리 · html · css 를 한 번 세운다. 이미 섰으면(같은 칸에 다시 부름) 그대로 쓴다. */
@@ -66,9 +98,7 @@ export function mountShell(host: HTMLElement, assets: EditorAssets): ShadowRoot 
     body.innerHTML = assets.html
   }
   shell.appendChild(body)
-  const style = document.createElement('style')
-  style.textContent = assets.css
-  shell.appendChild(style)
+  adoptCss(root, shell, assets.css)
   root.appendChild(shell)
   return root
 }

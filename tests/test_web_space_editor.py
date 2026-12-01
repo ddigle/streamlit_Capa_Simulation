@@ -313,7 +313,7 @@ def test_routes_answer_in_the_envelope(fleet: Path) -> None:
     assert body["data"]["meta"]["floors"][0]["param"] == "C1-1F"
     assert http(app, "GET", "/api/v1/space/fab/view").status == 200
     assets = json.loads(http(app, "GET", "/api/v1/space/editor/assets").body)["data"]
-    assert set(assets) == {"html", "css", "js", "digest"}
+    assert set(assets) == {"html", "css", "digest", "module"}
     assert http(app, "GET", "/api/v1/space/floors/X9-9F/view").status == 422
     assert http(app, "GET", "/api/v1/space/floors/C1-1F/view?asOf=2026-13-40").status == 422
     assert http(app, "GET", "/api/v1/space/floors/C1-1F/view?basis=x").status == 422
@@ -590,3 +590,22 @@ def test_new_unit_lock_refuses_created_units(fleet: Path, monkeypatch: pytest.Mo
     )
     refused = apply()
     assert refused["accepted"] is False and "새 호기 잠금 시험" in refused["message"]
+
+
+def test_editor_module_is_a_same_origin_script_file(fleet: Path) -> None:
+    """등록 js 는 같은 출처 파일(지문 붙은 주소)로 낸다 — 화면 묶음 머리 권고
+    `Content-Security-Policy: default-src 'self'` 에서도 `import()` 가 서고(Blob 주소는 'self' 가
+    아니다), 등록 글 응답에는 js 를 싣지 않는다. 지문이 다르면 404."""
+    app = _api(fleet)
+    assets = json.loads(http(app, "GET", "/api/v1/space/editor/assets").body)["data"]
+    registered = space_editor.editor_assets()
+    assert assets["module"] == f"/space/editor/module/{registered['digest']}.js"
+    assert assets["digest"] == registered["digest"]
+    module = http(app, "GET", f"/api/v1{assets['module']}")
+    assert module.status == 200
+    assert module.header("content-type") == "text/javascript; charset=utf-8"
+    assert module.header("x-content-type-options") == "nosniff"
+    assert "immutable" in (module.header("cache-control") or "")
+    assert module.body.decode("utf-8") == registered["js"]
+    stale = http(app, "GET", "/api/v1/space/editor/module/0000000000000000.js")
+    assert stale.status == 404 and stale.header("cache-control") == "no-store"

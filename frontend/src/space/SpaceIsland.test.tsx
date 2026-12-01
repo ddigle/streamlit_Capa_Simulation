@@ -7,8 +7,8 @@ import { SpaceIsland } from './SpaceIsland.tsx'
 const ASSETS: EditorAssets = {
   html: '<div class="sle"></div>',
   css: '.sle{display:block}',
-  js: '',
   digest: 'd1',
+  module: '/space/editor/module/d1.js',
 }
 
 function fakeEditor() {

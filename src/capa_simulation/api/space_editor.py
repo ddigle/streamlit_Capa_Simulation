@@ -42,7 +42,7 @@ from typing import TYPE_CHECKING, Any, Final
 if TYPE_CHECKING:
     import pandas as pd
     from starlette.requests import Request
-    from starlette.responses import JSONResponse
+    from starlette.responses import JSONResponse, Response
     from starlette.routing import Route
 
     from capa_simulation.components.space_layout import ColorChoice
@@ -116,6 +116,16 @@ def editor_assets() -> dict[str, str]:
     )
     digest = hashlib.sha256("\0".join((html, css, js)).encode("utf-8")).hexdigest()[:16]
     return {"html": html, "css": css, "js": js, "digest": digest}
+
+
+def module_path(digest: str) -> str:
+    """등록 js 를 내는 같은 출처 주소(`/api/v1` 아래) — 지문이 주소에 들어 판이 바뀌면 주소도
+    바뀐다.
+
+    Streamlit 은 등록 js 를 Blob 주소 모듈로 부르지만, 새 화면은 같은 출처 파일로 부른다 — 화면
+    묶음 머리 권고(`Content-Security-Policy: default-src 'self'` — 창구 설계 12장)에서 `blob:` 은
+    'self' 가 아니라 `import()` 가 막힌다."""
+    return f"/space/editor/module/{digest}.js"
 
 
 # --------------------------------------------------------------------------- 부품 대역
@@ -1122,8 +1132,40 @@ def _answer(handler: Callable[[Request], dict[str, Any]], request: Request) -> J
 
 
 def assets_route(request: Request) -> JSONResponse:
-    """부품 등록 글 — html · css · js(모듈 글) · 지문."""
-    return _answer(lambda _request: editor_assets(), request)
+    """부품 등록 글 — html · css · 지문 · 모듈 주소(js 글은 그 주소가 낸다)."""
+
+    def handle(_request: Request) -> dict[str, Any]:
+        assets = editor_assets()
+        return {
+            "html": assets["html"],
+            "css": assets["css"],
+            "digest": assets["digest"],
+            "module": module_path(assets["digest"]),
+        }
+
+    return _answer(handle, request)
+
+
+# 지문 붙은 주소의 글은 바뀌지 않는다 — 브라우저가 오래 쥔다(창구 기본 `no-store` 대신).
+MODULE_CACHE_CONTROL: Final = "public, max-age=31536000, immutable"
+
+
+def module_route(request: Request) -> Response:
+    """등록 js(모듈 글) — 같은 출처 `text/javascript`. 지금 지문이 아니면 404(옛 주소)."""
+    from starlette.responses import Response
+
+    from capa_simulation.api.app import refusal
+
+    assets = editor_assets()
+    if str(request.path_params["digest"]) != assets["digest"]:
+        return refusal(
+            404, "stale_module", "지금 판의 편집기 모듈이 아닙니다 — 화면을 새로 엽니다."
+        )
+    return Response(
+        assets["js"],
+        media_type="text/javascript; charset=utf-8",
+        headers={"Cache-Control": MODULE_CACHE_CONTROL},
+    )
 
 
 def floor_view_route(request: Request) -> JSONResponse:
@@ -1224,6 +1266,7 @@ def routes() -> list[Route]:
 
     return [
         Route("/space/editor/assets", assets_route, methods=["GET"]),
+        Route("/space/editor/module/{digest}.js", module_route, methods=["GET"]),
         Route("/space/fab/view", fab_view_route, methods=["GET"]),
         Route("/space/floors/{floor}/view", floor_view_route, methods=["GET"]),
         Route("/space/fab/editor", fab_editor_route, methods=["GET"]),
@@ -1248,6 +1291,7 @@ __all__ = [
     "floor_edit_inputs",
     "floor_editor",
     "floor_view",
+    "module_path",
     "open_context",
     "open_session",
     "parse_day",

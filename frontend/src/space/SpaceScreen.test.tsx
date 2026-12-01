@@ -48,7 +48,7 @@ beforeEach(() => {
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       requested.push(`${init?.method ?? 'GET'} ${url}`)
-      if (url.endsWith('/space/editor/assets')) return Promise.resolve(envelope({ html: '<div class="sle"></div>', css: '', js: '', digest: 'd' }))
+      if (url.endsWith('/space/editor/assets')) return Promise.resolve(envelope({ html: '<div class="sle"></div>', css: '', digest: 'd', module: '/space/editor/module/d.js' }))
       if (url.includes('/space/fab/view')) return Promise.resolve(envelope(view('space_fab_viewer', 'fab|1', '2026-12-02')))
       const floor = /\/space\/floors\/([^/]+)\/view(?:\?asOf=([0-9-]+))?/.exec(url)
       if (floor) {
