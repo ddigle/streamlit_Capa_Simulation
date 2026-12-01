@@ -466,9 +466,12 @@ def test_records_and_the_goal_check_what_was_seen(host: Any) -> None:
 
 
 def test_writes_stop_at_the_grade_wall(host: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from capa_simulation.audit import recorder
     from capa_simulation.auth import grades
     from capa_simulation.persistence.equipment_cache import load_shortening_progress_log
 
+    events: list[str] = []
+    monkeypatch.setattr(recorder, "record", lambda ev, **_kw: events.append(ev))
     token = _blocks(host)["required_shortening/save"]["token"]
     monkeypatch.setattr(grades, "caller", lambda: grades.Caller(grades.VIEWER))
     status, body = _send(
@@ -482,6 +485,8 @@ def test_writes_stop_at_the_grade_wall(host: Any, monkeypatch: pytest.MonkeyPatc
         host, "PUT", f"/api/v1/shortening/cumulative/weeks/{week}?{DAY}", {"days": 3}
     )
     assert status == 403
+    # 창구 앞 거절도 거절 한 번 = 감사 한 줄(D6).
+    assert events == ["authz_fail_grade", "authz_fail_grade"]
     database = str(settings.EQUIPMENT_DUCKDB_PATH.resolve())
     assert load_shortening_progress_log(database).entries == ()
     viewer = _blocks(host)

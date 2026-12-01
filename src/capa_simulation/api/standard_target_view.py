@@ -42,6 +42,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from capa_simulation.api import calc_entry
+from capa_simulation.api.write_gate import grade_refusal
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -1412,8 +1413,9 @@ def save_availability(opened: Opened, text: str, key: str) -> dict[str, Any]:
     )
     from capa_simulation.settings import EQUIPMENT_DUCKDB_PATH
 
-    if not grades.allowed(PASTE_ACTION):
-        raise ViewError(403, "grade", grades.refusal_text(PASTE_ACTION))
+    refused = grade_refusal(PASTE_ACTION)
+    if refused is not None:
+        raise ViewError(403, *refused)
     if not text.strip():
         return _refused(PASTE_EMPTY_TEXT)
     fingerprint = hashlib.sha256(f"save\x1f{text}".encode()).hexdigest()
@@ -1457,8 +1459,9 @@ def clear_availability(opened: Opened, key: str, confirmed: bool) -> dict[str, A
     )
     from capa_simulation.settings import EQUIPMENT_DUCKDB_PATH
 
-    if not grades.allowed(PASTE_ACTION):
-        raise ViewError(403, "grade", grades.refusal_text(PASTE_ACTION))
+    refused = grade_refusal(PASTE_ACTION)
+    if refused is not None:
+        raise ViewError(403, *refused)
     if not confirmed:
         raise ViewError(422, "not_confirmed", CLEAR_CONFIRM_HELP)
     fingerprint = "clear"

@@ -41,7 +41,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from capa_simulation.api import admin_walls, calc_entry, cell_text
-from capa_simulation.api.write_gate import refusal_parts
+from capa_simulation.api.write_gate import grade_refusal, refusal_parts
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -95,6 +95,20 @@ def _admin_only_text() -> str:
 def _require_open() -> None:
     if _locked():
         raise AdminError(403, "admin_locked", _admin_only_text())
+
+
+def _require_open_write() -> None:
+    """쓰기 창구 앞 잠금 — 읽기와 같은 거절이되 감사 한 줄(`grade_refusal`)을 남긴다(거절 한 번 =
+    감사 한 줄 — 새 판은 창구를 바로 부를 수 있다)."""
+    if not _locked():
+        return
+    refused = grade_refusal("admin.area")
+    if refused is None:
+        return
+    code, message = refused
+    if code == "signed_out":
+        raise AdminError(403, code, message)
+    raise AdminError(403, "admin_locked", _admin_only_text())
 
 
 def _note(note: Any, *, tab: str = "") -> dict[str, Any]:
@@ -1355,7 +1369,7 @@ def _write_route(work: Callable[[str, Mapping[str, Any]], dict[str, Any]]) -> Ca
 
         try:
             body = await _body(request)
-            _require_open()
+            _require_open_write()
             database = _database()
             data = await run_in_threadpool(work, database, body)
         except AdminError as error:

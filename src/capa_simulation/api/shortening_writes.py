@@ -6,8 +6,9 @@
 `shortening_cumulative._save_record` · `_delete_record` · `_save_goal`,
 `required_shortening_panel._save_month_range` · `_save_processes`)이 부르는 **같은 저장소 함수**를
 부른다(결정 1 — 지금 화면에 다시 잇지 않는다). 등급은 서버가 본다 — 창구가 먼저
-`grades.allowed` 로 걸러 403(거절이 감사에 남지 않게 — 지금 화면이 단추를 숨기는 것과 같은 몫),
-저장소의 벽(`@audited`)이 마지막으로 막는다. 쓴 뒤에는 지금 콜백이 비우는 캐시를 같이 비운다.
+`write_gate.grade_refusal` 로 걸러 403(새 판은 누구나 창구를 바로 부를 수 있어 거절 한 번 =
+감사 한 줄 — `audit/work.py`), 저장소의 벽(`@audited`)이 마지막으로 막는다. 쓴 뒤에는 지금
+콜백이 비우는 캐시를 같이 비운다.
 
 **「보인 계획 = 얼린 계획」**(설계 `screens-calc.md` 6장 ⑧) — 기준선 저장과 「이번 주 값 넣기」 로
 남기는
@@ -50,10 +51,12 @@ class WriteRefused(Exception):
 
 
 def _grade(action: str) -> None:
-    from capa_simulation.auth import grades
+    """창구 앞 등급 판정 — 거절은 감사 한 줄(`grade_refusal`)과 403 거절 글."""
+    from capa_simulation.api.write_gate import grade_refusal
 
-    if not grades.allowed(action):
-        raise WriteRefused(403, "grade", grades.refusal_text(action))
+    refused = grade_refusal(action)
+    if refused is not None:
+        raise WriteRefused(403, *refused)
 
 
 async def _body(request: Request) -> Mapping[str, Any]:

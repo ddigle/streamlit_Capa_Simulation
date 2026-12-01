@@ -568,8 +568,20 @@ def test_a_viewer_edits_but_cannot_save_and_gets_no_save_tail(host: Any) -> None
         )
         assert status == 200, body
         assert REVISION_SAVE_TAIL not in body["data"]["notice"]["text"]
-        status, body = _post(host, f"{base}/revision", {"name": "x", "expected_epoch": 1}, tab=tab)
+        from capa_simulation.audit import recorder
+
+        events: list[str] = []
+        held_record = recorder.record
+        recorder.record = lambda ev, **_kw: events.append(ev)  # type: ignore[assignment]
+        try:
+            status, body = _post(
+                host, f"{base}/revision", {"name": "x", "expected_epoch": 1}, tab=tab
+            )
+        finally:
+            recorder.record = held_record  # type: ignore[assignment]
         assert status == 403 and body["error"] == "grade"
+        assert body["message"] == grades.refusal_text("scenario.revision_save")
+        assert events == ["authz_fail_grade"]
     finally:
         grades.install_caller_source(before)
 

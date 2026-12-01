@@ -41,6 +41,7 @@ from starlette.routing import Route
 from capa_simulation.api import plan_workspace as pw
 from capa_simulation.api import production_plan_view as view
 from capa_simulation.api.drafts import DraftKey
+from capa_simulation.api.write_gate import grade_refusal
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -1001,7 +1002,6 @@ def revision_save_sync(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> dict[
     """「신규 리비전 저장」 — 지금 `_render_revision_save` 의 저장 몫과 같은 판정 · 대조 · 글."""
     from capa_simulation.api import calc_entry
     from capa_simulation.api.static_capa_view import process_labels
-    from capa_simulation.auth import grades
     from capa_simulation.components.capacity_gate import revision_save_verdict
     from capa_simulation.components.scenario_management import virtual_product_save_notice
     from capa_simulation.components.scenario_status import (
@@ -1026,8 +1026,9 @@ def revision_save_sync(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> dict[
         virtual_product_records,
     )
 
-    if not grades.allowed("scenario.revision_save"):
-        raise PlanError(403, "grade", "새 리비전을 저장할 수 있는 등급이 아닙니다.")
+    refused = grade_refusal("scenario.revision_save")
+    if refused is not None:
+        raise PlanError(403, *refused)
     with item.lock:
         _check_epoch(item, body)
         pending = view.pending_names(_pending_counts(item), item.staged is not None)

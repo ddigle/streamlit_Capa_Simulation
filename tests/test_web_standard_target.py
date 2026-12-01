@@ -397,9 +397,16 @@ def test_the_route_walks_empty_paste_table_and_clear(host: Any) -> None:
     assert _saved().empty
 
 
-def test_writes_are_refused_below_the_manager_grade(host: Any) -> None:
+def test_writes_are_refused_below_the_manager_grade(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from capa_simulation.audit import recorder
     from capa_simulation.auth import grades, request_context
 
+    events: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        recorder, "record", lambda ev, **kw: events.append((ev, kw["det"]["action"]))
+    )
     before = grades.caller_source()
     grades.install_caller_source(lambda: grades.Caller(grades.VIEWER))
     try:
@@ -419,6 +426,8 @@ def test_writes_are_refused_below_the_manager_grade(host: Any) -> None:
                 body=b"" if payload is None else json.dumps(payload).encode(),
             )
             assert response.status == 403, target
+        # 쓰기 둘(붙여넣기 적용 · 초기화)만 감사 한 줄씩 — 창 열기 · 양식은 읽기라 남기지 않는다.
+        assert [ev for ev, _action in events] == ["authz_fail_grade", "authz_fail_grade"]
     finally:
         grades.install_caller_source(before or request_context.api_caller)
 

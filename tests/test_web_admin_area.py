@@ -253,7 +253,13 @@ def test_locked_writes_never_reach_the_store(host: Any) -> None:
 
 
 # --------------------------------------------------------------------------- 등급 벽
-def test_admin_area_refuses_reads_and_writes_below_developer(host: Any, viewer: None) -> None:
+def test_admin_area_refuses_reads_and_writes_below_developer(
+    host: Any, viewer: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from capa_simulation.audit import recorder
+
+    events: list[str] = []
+    monkeypatch.setattr(recorder, "record", lambda ev, **_kw: events.append(ev))
     for target in (
         "/views/admin-area",
         "/admin/process-rename.csv",
@@ -264,8 +270,11 @@ def test_admin_area_refuses_reads_and_writes_below_developer(host: Any, viewer: 
         response = http(host, "GET", V + target)
         assert response.status == 403, target
         assert json.loads(response.body)["error"] == "admin_locked"
+    assert events == [], "읽기 거절은 감사에 남기지 않는다"
     status, body = _send(host, "PUT", "/admin/process-rename", {"rows": [], "expected_version": 1})
     assert status == 403 and body["error"] == "admin_locked"
+    # 쓰기 거절 한 번 = 감사 한 줄(새 판은 창구를 바로 부를 수 있다 — D6).
+    assert events == ["authz_fail_grade"]
 
 
 def test_notice_wall_refuses_on_the_production_server_and_writes_nothing(
