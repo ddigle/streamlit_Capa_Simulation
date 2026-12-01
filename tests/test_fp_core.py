@@ -197,6 +197,48 @@ def test_browser_display_builds_header_and_cells_or_gives_up() -> None:
     assert fp_core.browser_display(frame, config) is None
 
 
+def test_a_row_moving_between_tables_is_told_by_its_key_not_by_shifted_positions() -> None:
+    """한 행이 표에서 빠지면 열쇠(년월 · 공정)로 맞춰 「열쇠 1 빠짐」 만 말한다 — 밀린 뒤 행들
+    때문에 모든 열 · 모든 자리가 다르다고 하지 않고, 바뀌지 않은 행끼리 짝짓지 않는다(F2)."""
+    full = pd.DataFrame(
+        {
+            "년월": ["26.11", "26.12", "27.01", "27.02"],
+            "공정": ["DEMO_A", "DEMO_B", "DEMO_A", "DEMO_C"],
+            "확보율": [0.9, 0.8, 0.95, 0.7],
+        }
+    )
+    keys = ("년월", "공정")
+    left = fp_core.table_block(full, key_columns=keys, keep_values=True)
+    right = fp_core.table_block(
+        full.drop(index=1).reset_index(drop=True), key_columns=keys, keep_values=True
+    )
+    found = fp_core.compare(_manifest({"t": left}), _manifest({"t": right}), show_values=True)
+    codes = _codes(found)
+    assert "column-values" not in codes and "first-rows" not in codes
+    keyed = next(f for f in found if f.code == "keyed-rows")
+    assert "빠진 열쇠 1 · 새 열쇠 0 · 같은 열쇠에서 바뀐 행 0" in keyed.detail
+    assert [f.detail for f in found if f.code == "keyed-keys"] == ["열쇠 빠짐 1 — [26.12 · DEMO_B]"]
+
+    changed = full.copy()
+    changed.loc[2, "확보율"] = 0.5
+    found = fp_core.compare(
+        _manifest({"t": left}),
+        _manifest({"t": fp_core.table_block(changed, key_columns=keys, keep_values=True)}),
+        show_values=True,
+    )
+    assert "다른 열 1개 ['확보율']" in next(f.detail for f in found if f.code == "column-values")
+    assert [f.detail for f in found if f.code == "keyed-values"] == [
+        "[27.01 · DEMO_A] — 확보율: 0.95 → 0.5"
+    ]
+    # 열쇠가 겹치면 자리 견줌으로 물러선다.
+    twice = pd.concat([full, full.iloc[[0]]], ignore_index=True)
+    found = fp_core.compare(
+        _manifest({"t": fp_core.table_block(twice, key_columns=keys)}),
+        _manifest({"t": fp_core.table_block(full, key_columns=keys)}),
+    )
+    assert "keyed-rows" not in _codes(found) and "rows" in _codes(found)
+
+
 def test_display_difference_fails_and_names_the_column() -> None:
     """값이 같아도 보이는 글(소수 자리 · 반올림 · 표시명 · 머리)이 다르면 실패다 — 화면에 보이는
     그대로가 견줄 값이다(D1 · F1)."""

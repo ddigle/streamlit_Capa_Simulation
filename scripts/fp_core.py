@@ -269,6 +269,7 @@ def table_block(
     if key_columns:
         wanted = [columns.index(canon(key)) for key in key_columns if canon(key) in columns]
         block["row_keys"] = [h(dumps([row[i] for i in wanted]), ROW_SHORT) for row in loose_rows]
+        block["key_index"] = wanted  # 열쇠 열 자리 — 값을 실은 판이 열쇠 값을 보이려고
     if display is not None:
         shown = [[canon(cell) for cell in row] for row in display]
         block["display"] = h(dumps(shown))
@@ -751,11 +752,17 @@ def _compare_table(bid: str, x: Block, y: Block, show: bool) -> list[Finding]:
         return out
     if x["n_rows"] != y["n_rows"]:
         out.append(Finding(bid, "fail", "n-rows", f"행 수 {x['n_rows']} → {y['n_rows']}"))
+    keyed = _keyed_rows(x, y)
     diff_cols = [c for c, d in x["col_digests"].items() if y["col_digests"].get(c) not in (None, d)]
-    if diff_cols:
+    if diff_cols and (keyed is None or keyed.aligned):
+        # 열 요약값은 자리로 견준다 — 행이 넣기 · 빼기로 밀렸으면 모든 열이 다르다고 나오므로 열쇠
+        # 집합이 같고 차례도 같을 때만 낸다(아니면 아래 열쇠 줄이 말한다).
         names = _column_labels(x, y) if show else {}
         label = [names.get(c, c) for c in diff_cols]
         out.append(Finding(bid, "fail", "column-values", f"다른 열 {len(diff_cols)}개 {label}"))
+    if keyed is not None:
+        out.extend(_keyed_findings(bid, x, y, keyed, show))
+        return out
     count_x: Counter[str] = Counter(x["row_digests"])
     count_y: Counter[str] = Counter(y["row_digests"])
     only_x, only_y = sum((count_x - count_y).values()), sum((count_y - count_x).values())
@@ -783,6 +790,65 @@ def _compare_table(bid: str, x: Block, y: Block, show: bool) -> list[Finding]:
                     ]
                     text = " · ".join(f"{c}: {p} → {q}" for c, p, q in cells[:4])
                     out.append(Finding(bid, "fail", "row-values", f"행 {i} — {text}"))
+    return out
+
+
+@dataclass(frozen=True)
+class _Keyed:
+    """열쇠(등록표 `key_columns`)로 맞춘 두 표 — 빠진 열쇠 · 새 열쇠 · 같은 열쇠에서 바뀐 행."""
+
+    gone: list[str]
+    new: list[str]
+    changed: list[str]
+    aligned: bool  # 열쇠 집합 · 차례가 같다(자리 견줌이 뜻이 있다)
+
+
+def _keyed_rows(x: Block, y: Block) -> _Keyed | None:
+    """두 덩이 모두 열쇠가 있고 겹치지 않으면 열쇠로 맞춘다. 아니면 None(자리 견줌으로 물러선다)."""
+    keys_x, keys_y = x.get("row_keys"), y.get("row_keys")
+    if not keys_x or not keys_y:
+        return None
+    if len(set(keys_x)) != len(keys_x) or len(set(keys_y)) != len(keys_y):
+        return None
+    if len(keys_x) != len(x["row_digests"]) or len(keys_y) != len(y["row_digests"]):
+        return None
+    row_x = dict(zip(keys_x, x["row_digests"], strict=True))
+    row_y = dict(zip(keys_y, y["row_digests"], strict=True))
+    gone = [key for key in keys_x if key not in row_y]
+    new = [key for key in keys_y if key not in row_x]
+    changed = [key for key in keys_x if key in row_y and row_x[key] != row_y[key]]
+    return _Keyed(gone, new, changed, aligned=list(keys_x) == list(keys_y))
+
+
+def _keyed_findings(bid: str, x: Block, y: Block, keyed: _Keyed, show: bool) -> list[Finding]:
+    detail = (
+        f"열쇠로 맞춤 — 빠진 열쇠 {len(keyed.gone)} · 새 열쇠 {len(keyed.new)} · "
+        f"같은 열쇠에서 바뀐 행 {len(keyed.changed)}"
+    )
+    out = [Finding(bid, "fail", "keyed-rows", detail)]
+    if not (show and "values" in x and "values" in y):
+        return out
+    cols = x["values"]["columns"]
+    index = x.get("key_index") or []
+    by_x = dict(zip(x["row_keys"], x["values"]["rows"], strict=False))
+    by_y = dict(zip(y["row_keys"], y["values"]["rows"], strict=False))
+
+    def key_text(row: Sequence[Any]) -> str:
+        return " · ".join(str(row[i]) for i in index if i < len(row)) or "?"
+
+    for key in keyed.changed[:3]:
+        r1, r2 = by_x[key], by_y[key]
+        cells = [
+            (cols[j], r1[j], r2[j])
+            for j in range(min(len(r1), len(r2), len(cols)))
+            if r1[j] != r2[j]
+        ]
+        text = " · ".join(f"{c}: {p} → {q}" for c, p, q in cells[:4])
+        out.append(Finding(bid, "fail", "keyed-values", f"[{key_text(r1)}] — {text}"))
+    for label, keys, rows in (("빠짐", keyed.gone, by_x), ("새로", keyed.new, by_y)):
+        if keys:
+            shown = ", ".join(f"[{key_text(rows[key])}]" for key in keys[:3])
+            out.append(Finding(bid, "fail", "keyed-keys", f"열쇠 {label} {len(keys)} — {shown}"))
     return out
 
 
