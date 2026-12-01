@@ -393,6 +393,236 @@
    ],
    "blocks": [
     {
+     "id": "calculation_result/title",
+     "kind": "text",
+     "apptest": {
+      "source": "title"
+     },
+     "producer": "화면 머리(render_page_header)",
+     "api": {
+      "view": "calculation-result/unit-capacity",
+      "block": "calculation_result/title"
+     },
+     "today": "free"
+    },
+    {
+     "id": "calculation_result/conditions",
+     "kind": "items",
+     "owner": "shell",
+     "apptest": {
+      "source": "conditions"
+     },
+     "producer": "sidebar_status 조회 조건 패널(시나리오 · 조회기간 · 공용 공정 줄) ← page_bootstrap.resolve_effective_months · process_field.render_process_filter",
+     "api": {
+      "view": "calculation-result/unit-capacity",
+      "block": "calculation_result/conditions"
+     },
+     "today": "free"
+    },
+    {
+     "id": "calculation_result@대당 Capa/card",
+     "kind": "items",
+     "apptest": {
+      "source": "card",
+      "label": "표 조건"
+     },
+     "producer": "sidebar_status.table_card(표시 방식 · 집계 수준 — 보이는 글은 카드 이름)",
+     "api": {
+      "view": "calculation-result/unit-capacity",
+      "block": "calculation_result@대당 Capa/card"
+     },
+     "today": "free"
+    },
+    {
+     "id": "calculation_result@대당 Capa/heading",
+     "kind": "text",
+     "apptest": {
+      "source": "heading",
+      "order": 0
+     },
+     "producer": "table_toolbar.render_table_heading(제목 · 계산 밖 표지 ← simulation_cache.get_unimplemented_basis_processes → outside_calculation_mark)",
+     "api": {
+      "view": "calculation-result/unit-capacity",
+      "block": "calculation_result@대당 Capa/heading"
+     },
+     "today": "free"
+    },
+    {
+     "id": "calculation_result@대당 Capa/table",
+     "kind": "table",
+     "apptest": {
+      "source": "month_table",
+      "key": "unit_capacity_monthly_table"
+     },
+     "producer": "services.simulation_cache.get_effective_process_capacity_table(공정별 · 집계 수준) · get_step_unit_capacity_table(STEP별) → 표시순서(산출 결과 · 대당 Capa) → 공용 공정 거름 → hierarchical_monthly_table(보이는 표 — api.month_table.visible_month_table)",
+     "api": {
+      "view": "calculation-result/unit-capacity",
+      "block": "calculation_result@대당 Capa/table"
+     },
+     "normalize": {
+      "ordered": true,
+      "display": true
+     },
+     "today": "free"
+    },
+    {
+     "id": "calculation_result@대당 Capa/alerts",
+     "kind": "alerts",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "capacity_assumption_notice.render_capacity_assumption_notice(HM-02) · required_exclusion_notice.alert_capacity_exclusions(ST-14) ← simulation_cache.get_scenario_result_summary",
+     "api": {
+      "view": "calculation-result/unit-capacity",
+      "block": "calculation_result@대당 Capa/alerts"
+     },
+     "today": "free"
+    },
+    {
+     "id": "calculation_result@소요대수/conditions",
+     "kind": "items",
+     "owner": "shell",
+     "tab": "소요대수",
+     "apptest": {
+      "source": "conditions"
+     },
+     "producer": "조회 조건 패널(공용 공정 줄은 column_filter.render_column_filter_controls 의 shared_screen)",
+     "api": {
+      "view": "calculation-result/required",
+      "block": "calculation_result/conditions"
+     },
+     "today": "free"
+    },
+    {
+     "id": "calculation_result@소요대수/card",
+     "kind": "items",
+     "tab": "소요대수",
+     "apptest": {
+      "source": "card",
+      "label": "표 조건"
+     },
+     "producer": "sidebar_status.table_card(상세 토글 · 필터 초기화 · 분류 칸 거름)",
+     "api": {
+      "view": "calculation-result/required",
+      "block": "calculation_result@소요대수/card"
+     },
+     "today": "free"
+    },
+    {
+     "id": "calculation_result@소요대수/heading",
+     "kind": "text",
+     "tab": "소요대수",
+     "apptest": {
+      "source": "heading",
+      "order": 0
+     },
+     "producer": "table_toolbar.table_heading_row(소요대수 · 계산 밖 표지)",
+     "api": {
+      "view": "calculation-result/required",
+      "block": "calculation_result@소요대수/heading"
+     },
+     "today": "free"
+    },
+    {
+     "id": "calculation_result@소요대수/table",
+     "kind": "table",
+     "tab": "소요대수",
+     "apptest": {
+      "source": "month_table",
+      "key": "required_equipment_summary_table"
+     },
+     "producer": "services.simulation_cache.get_required_month_table → 상세 끔이면 (Area_Name, 공정) 합 → 표 조건 거름 · 공용 공정 → hierarchical_monthly_table",
+     "api": {
+      "view": "calculation-result/required",
+      "block": "calculation_result@소요대수/table"
+     },
+     "normalize": {
+      "ordered": true,
+      "display": true
+     },
+     "today": "free"
+    },
+    {
+     "id": "calculation_result@소요대수/alerts",
+     "kind": "alerts",
+     "tab": "소요대수",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "required_exclusion_notice.alert_required_exclusions(ST-15 · ST-21 · ST-22) · alert_uncounted_demand(ST-01) ← get_scenario_result_summary",
+     "api": {
+      "view": "calculation-result/required",
+      "block": "calculation_result@소요대수/alerts"
+     },
+     "today": "free"
+    },
+    {
+     "id": "calculation_result@확보율/conditions",
+     "kind": "items",
+     "owner": "shell",
+     "tab": "확보율",
+     "apptest": {
+      "source": "conditions"
+     },
+     "producer": "조회 조건 패널(공용 공정 줄은 column_filter.render_shared_process_filter)",
+     "api": {
+      "view": "calculation-result/securement",
+      "block": "calculation_result/conditions"
+     },
+     "today": "free"
+    },
+    {
+     "id": "calculation_result@확보율/heading",
+     "kind": "text",
+     "tab": "확보율",
+     "apptest": {
+      "source": "heading",
+      "order": 0
+     },
+     "producer": "table_toolbar.render_table_heading(확보율 · 계산 밖 표지)",
+     "api": {
+      "view": "calculation-result/securement",
+      "block": "calculation_result@확보율/heading"
+     },
+     "today": "free"
+    },
+    {
+     "id": "calculation_result@확보율/table",
+     "kind": "table",
+     "tab": "확보율",
+     "apptest": {
+      "source": "month_table",
+      "key": "securement_rate_monthly_table"
+     },
+     "producer": "services.simulation_cache.get_scenario_securement_rate → securement_rate_to_month_table → 표시순서(산출 결과 · 확보율) → 공용 공정 거름 → hierarchical_monthly_table(백분율)",
+     "api": {
+      "view": "calculation-result/securement",
+      "block": "calculation_result@확보율/table"
+     },
+     "normalize": {
+      "ordered": true,
+      "display": true
+     },
+     "today": "free"
+    },
+    {
+     "id": "calculation_result@확보율/alerts",
+     "kind": "alerts",
+     "tab": "확보율",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "(정상 회차에는 화면 알림 없음 — 표 멈춤이면 ST-20)",
+     "api": {
+      "view": "calculation-result/securement",
+      "block": "calculation_result@확보율/alerts"
+     },
+     "today": "free"
+    },
+    {
      "id": "calculation_result@확보율/heatmap",
      "kind": "figure",
      "tab": "확보율",

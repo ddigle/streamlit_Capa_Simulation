@@ -55,6 +55,7 @@ from capa_simulation.api import (
     space_editor,
     voc_view,
 )
+from capa_simulation.api import calculation_result_view
 from capa_simulation.auth import grades, request_context, runtime
 
 API_PREFIX: Final = "/api/v1"
@@ -336,6 +337,7 @@ def api_app() -> ASGIApp:
         *execution_management_view.ROUTES,
         *internal_modules_view.ROUTES,
         *pending_view.ROUTES,
+        *calculation_result_view.routes(),
         Route("/{rest:path}", not_found, methods=ALL_METHODS),
     ]
     return ApiHeaders(Starlette(routes=routes))

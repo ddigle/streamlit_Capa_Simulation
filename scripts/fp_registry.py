@@ -42,6 +42,8 @@ APPTEST_SOURCES: Final = frozenset(
         "download",
         "main_texts",
         "expanders",
+        "month_table",
+        "heading",
     }
 )
 SECTION_PARTS: Final = frozenset({"heading", "metrics", "table", "empty"})

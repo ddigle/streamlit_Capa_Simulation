@@ -88,12 +88,15 @@ class Recorded:
     tabs: list[tuple[str, tuple[str, ...]]] = field(default_factory=list)
     # 상태색 카드(`status_metric.render_status_metric`)의 이름표 → tone. 맨 `st.metric` 은 평상.
     tones: dict[str, str] = field(default_factory=dict)
+    # 계층 월 표(`render_hierarchical_monthly_table`)에 넘긴 프레임 · 인자 — 등록표 `month_table`.
+    month_tables: list[dict[str, Any]] = field(default_factory=list)
 
     def clear(self) -> None:
         self.downloads.clear()
         self.components.clear()
         self.tabs.clear()
         self.tones.clear()
+        self.month_tables.clear()
 
 
 RECORD = Recorded()
@@ -256,6 +259,10 @@ def resolve(
         return fp_core.items_block(texts, keep_values=keep)
     if source == "expanders":
         return fp_core.items_block(expander_rows(main), keep_values=keep)
+    if source == "month_table":
+        return _month_table(spec, where, keep)
+    if source == "heading":
+        return fp_core.text_block(_headings(main, int(where.get("order", 0))), keep_values=keep)
     if source == "download":
         for item in RECORD.downloads:
             if item["key"] == where.get("key"):
@@ -311,6 +318,42 @@ def expander_rows(main: list[Leaf]) -> list[list[str]]:
         if len(row) == 1 and leaf.kind == "markdown":
             row.append(element_text(leaf.element))
     return list(rows.values())
+def _month_table(
+    spec: fp_registry.BlockSpec, where: Any, keep: bool
+) -> fp_core.Block | None:
+    """계층 월 표 — 화면이 표에 넘긴 프레임으로 새 서버와 같은 보이는 표 함수를 불러 같은 꼴로."""
+    import fp_api
+
+    from capa_simulation.api.month_table import visible_month_table
+
+    for item in RECORD.month_tables:
+        if item["key"] != where.get("key"):
+            continue
+        payload = visible_month_table(
+            item["data"],
+            classification_columns=item["classification_columns"],
+            column_labels=item["column_labels"],
+            decimal_places=item["decimal_places"],
+            value_format=item["value_format"],
+            value_labels=item["value_labels"],
+            page_size=item["page_size"],
+        )
+        return None if "empty" in payload else fp_api.table_payload(spec, payload, keep)
+    return None
+
+
+def _headings(main: list[Leaf], order: int) -> list[str]:
+    """표 제목 줄(`table_toolbar.table_heading_row`) — `order` 째 제목과 곁 부가 설명(캡션)."""
+    found: list[list[str]] = []
+    for index, leaf in enumerate(main):
+        if leaf.kind != "subheader":
+            continue
+        texts = [element_text(leaf.element)]
+        after = main[index + 1] if index + 1 < len(main) else None
+        if after is not None and after.kind == "caption":
+            texts.append(element_text(after.element))
+        found.append(texts)
+    return found[order] if order < len(found) else []
 
 
 def leaf_texts(found: list[Leaf]) -> list[str]:
@@ -456,6 +499,29 @@ def install_recorders(monkeypatch: pytest.MonkeyPatch) -> None:
     for name, module in list(sys.modules.items()):
         if name.startswith("capa_simulation") and getattr(module, "stateful_tabs", None) is tabs:
             monkeypatch.setattr(module, "stateful_tabs", recording_tabs)
+
+    import capa_simulation.components.hierarchical_monthly_table as hierarchical_monthly_table
+
+    month_table = hierarchical_monthly_table.render_hierarchical_monthly_table
+
+    def recording_month_table(data: Any, **kwargs: Any) -> Any:
+        RECORD.month_tables.append(
+            {
+                "key": kwargs.get("key"),
+                "data": data.copy(),
+                "classification_columns": list(kwargs["classification_columns"]),
+                "column_labels": dict(kwargs["column_labels"]),
+                "decimal_places": kwargs["decimal_places"],
+                "value_format": kwargs.get("value_format", "number"),
+                "value_labels": kwargs.get("value_labels"),
+                "page_size": kwargs.get("page_size"),
+            }
+        )
+        return month_table(data, **kwargs)
+
+    monkeypatch.setattr(
+        hierarchical_monthly_table, "render_hierarchical_monthly_table", recording_month_table
+    )
 
     import capa_simulation.components.status_metric as status_metric
 
