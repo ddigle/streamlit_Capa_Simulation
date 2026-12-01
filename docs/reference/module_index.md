@@ -32,8 +32,10 @@
 - `app_pages/wip_status.py`
 - `app_pages/yield_actual.py`
 - `src/capa_simulation/alerts.py`
+- `src/capa_simulation/api/alert_capture.py`
 - `src/capa_simulation/api/app.py`
 - `src/capa_simulation/api/calc_entry.py`
+- `src/capa_simulation/api/calculation_result_view.py`
 - `src/capa_simulation/api/cell_text.py`
 - `src/capa_simulation/api/drafts.py`
 - `src/capa_simulation/api/execution_management_view.py`
@@ -42,10 +44,13 @@
 - `src/capa_simulation/api/host.py`
 - `src/capa_simulation/api/identity_gate.py`
 - `src/capa_simulation/api/internal_modules_view.py`
+- `src/capa_simulation/api/month_table.py`
 - `src/capa_simulation/api/pending_view.py`
+- `src/capa_simulation/api/process_detail_view.py`
 - `src/capa_simulation/api/shell_manifest.py`
 - `src/capa_simulation/api/shell_status.py`
 - `src/capa_simulation/api/space_editor.py`
+- `src/capa_simulation/api/standard_target_view.py`
 - `src/capa_simulation/api/static_capa_view.py`
 - `src/capa_simulation/api/voc_view.py`
 - `src/capa_simulation/api/write_gate.py`
