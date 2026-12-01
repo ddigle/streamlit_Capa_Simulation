@@ -13,6 +13,14 @@ function boundaryWidth(column: number): number {
   return Math.max(1, OUTER_PX - column * 0.16)
 }
 
+function boundary(column: number): CSSProperties {
+  return {
+    borderTopWidth: `${Number(boundaryWidth(column).toFixed(2))}px`,
+    borderTopStyle: 'solid',
+    borderTopColor: 'var(--capa-border-strong)',
+  }
+}
+
 export function WeekTable(props: { screen: string; name: string; table: WeekTablePayload; label: string }) {
   const { table } = props
   const scroller = useRef<HTMLDivElement>(null)
@@ -76,10 +84,8 @@ export function WeekTable(props: { screen: string; name: string; table: WeekTabl
             return (
               <tr key={rowIndex} data-group={odd ? 'odd' : 'even'}>
                 {row.cells.map((cell, index) => {
-                  const style: CSSProperties = { left: lefts[index] }
-                  if (line !== null && index >= line) {
-                    style.borderTop = `${boundaryWidth(line)}px solid var(--capa-border-strong)`
-                  }
+                  const style: CSSProperties =
+                    line !== null && index >= line ? { left: lefts[index], ...boundary(line) } : { left: lefts[index] }
                   return (
                     <th
                       key={table.columns[index]?.name ?? index}
@@ -95,11 +101,7 @@ export function WeekTable(props: { screen: string; name: string; table: WeekTabl
                 {row.values.map((value, index) => (
                   <td
                     key={table.weeks[index]?.name ?? index}
-                    style={
-                      line !== null
-                        ? { borderTop: `${boundaryWidth(line)}px solid var(--capa-border-strong)` }
-                        : undefined
-                    }
+                    style={line !== null ? boundary(line) : undefined}
                   >
                     {value}
                   </td>

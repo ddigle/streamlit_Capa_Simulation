@@ -274,7 +274,8 @@ export function DateRange(props: {
         }}
       >
         <Icon name="calendar_month" />
-        <span>{`${shortDay(props.start)} → ${shortDay(props.end)}`}</span>
+        <span className="stc-date-text">{`${shortDay(props.start)} → ${shortDay(props.end)}`}</span>
+        <Icon name="unfold_more" className="stc-date-chevron" />
       </button>
       <dialog ref={panel} className="stc-date-panel" aria-label={props.label} onClose={() => setOpen(false)}>
         <div className="stc-date-panel-head">{props.label}</div>
@@ -337,8 +338,8 @@ export function Expander(props: {
         aria-controls={bodyId}
         onClick={() => props.onToggle(!props.open)}
       >
+        <Icon name={props.open ? 'expand_more' : 'chevron_right'} />
         <span>{props.label}</span>
-        <Icon name={props.open ? 'expand_less' : 'expand_more'} />
       </button>
       <div className="stc-expander-body" id={bodyId} hidden={!props.open}>
         {props.open ? props.children : null}

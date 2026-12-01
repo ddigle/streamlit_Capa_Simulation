@@ -1,6 +1,13 @@
 /* 표준 목표 — 지금 앱 Streamlit 위젯 꼴(전환 단추 줄 28px · 단추 · 토글 · 고르기 · 여러 고르기 칩 · 날짜 칸 · 펼침 · 팝업 ·
    지표 · 코드 블록)과 주차 표(분류 칸 붙박음 · 줄무늬 · 묶음 경계). 토큰 변수만 쓴다(밝게 · 어둡게 같은 규칙). */
 
+.stc-screen,
+.stc-card,
+.stc-dialog,
+.stc-date-panel {
+  /* Streamlit 위젯 글 크기(theme fontSizes.sm = 기본 글 × 0.875) — 단추 · 전환 · 칸 이름표 · 칸 글 · 칩. */
+  --stc-sm: calc(var(--st-base-font-size) * 0.875);
+}
 .stc-screen {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -48,7 +55,7 @@
   background: var(--st-secondary-background-color);
   color: var(--capa-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--stc-sm);
   cursor: pointer;
 }
 .stc-segment + .stc-segment {
@@ -96,7 +103,7 @@
   background: var(--st-secondary-background-color);
   color: var(--capa-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--stc-sm);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -196,8 +203,9 @@
 .stc-field-label {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 2px;
-  font-size: 14px;
+  font-size: var(--stc-sm);
   color: var(--capa-text);
 }
 .stc-field[data-disabled] .stc-field-label {
@@ -217,7 +225,7 @@
   background: var(--st-sidebar-secondary-background-color);
   color: var(--capa-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--stc-sm);
   appearance: none;
   cursor: pointer;
 }
@@ -253,7 +261,7 @@
   display: flex;
   align-items: center;
   min-height: 40px;
-  padding: 4px 6px 4px 8px;
+  padding: 4px 4px 4px 6px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
   background: var(--st-sidebar-secondary-background-color);
@@ -274,11 +282,11 @@
   align-items: center;
   gap: 2px;
   max-width: 100%;
-  padding: 1px 2px 1px 8px;
+  padding: 1px 0 1px 6px;
   border-radius: 6px;
   background: var(--capa-accent);
   color: var(--capa-accent-text);
-  font-size: 13px;
+  font-size: 12px;
 }
 .stc-chip-text {
   overflow: hidden;
@@ -289,8 +297,8 @@
 .stc-multi-clear {
   display: inline-grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   padding: 0;
   border: 0;
   border-radius: 4px;
@@ -307,22 +315,22 @@
 }
 .stc-multi-open {
   flex: 1;
-  min-width: 40px;
+  min-width: 24px;
   min-height: 28px;
   padding: 0 4px;
   border: 0;
   background: transparent;
   color: var(--capa-text-muted);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--stc-sm);
   text-align: left;
   cursor: pointer;
 }
 .stc-multi-tools {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding-right: 22px;
+  gap: 0;
+  padding-right: 16px;
 }
 .stc-multi-tools .stc-select-chevron {
   right: 6px;
@@ -353,7 +361,7 @@
   background: transparent;
   color: var(--capa-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--stc-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -365,7 +373,7 @@
 .stc-menu-empty {
   padding: 6px 12px;
   color: var(--capa-text-muted);
-  font-size: 14px;
+  font-size: var(--stc-sm);
 }
 
 /* 토글(st.toggle) */
@@ -373,7 +381,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: var(--stc-sm);
   cursor: pointer;
 }
 .stc-toggle input,
@@ -385,28 +393,36 @@
 }
 .stc-toggle-track {
   position: relative;
+  box-sizing: border-box;
   width: 32px;
   height: 18px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border-strong);
   border-radius: 9px;
-  background: var(--capa-bar-track);
+  background: var(--capa-surface);
   transition: background 120ms;
 }
 .stc-toggle-thumb {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  background: var(--capa-surface);
-  box-shadow: 0 1px 2px var(--capa-nav-shadow);
+  background: var(--capa-border-strong);
   transition: left 120ms;
 }
 .stc-toggle input:checked + .stc-toggle-track {
+  border-color: var(--capa-accent);
   background: var(--capa-accent);
 }
 .stc-toggle input:checked + .stc-toggle-track .stc-toggle-thumb {
+  background: var(--capa-surface);
+}
+.stc-toggle input:checked + .stc-toggle-track .stc-toggle-thumb {
   left: 16px;
+}
+.stc-date-field > .capa-icon:first-child {
+  color: var(--capa-accent);
 }
 .stc-toggle input:focus-visible + .stc-toggle-track,
 .stc-checkbox input:focus-visible + .stc-checkbox-box {
@@ -419,7 +435,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: var(--stc-sm);
   cursor: pointer;
 }
 .stc-checkbox-box {
@@ -445,6 +461,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  font-weight: 600;
   min-height: 40px;
   padding: 0 12px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
@@ -452,7 +469,7 @@
   background: var(--st-sidebar-secondary-background-color);
   color: var(--capa-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--stc-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -501,25 +518,24 @@
 .stc-caption {
   margin: 0;
   color: var(--capa-text-muted);
-  font-size: 14px;
+  font-size: var(--stc-sm);
 }
 .stc-badge-line {
-  font-size: 13px;
   line-height: 1.6;
 }
 .stc-badge {
-  padding: 1px 6px;
+  padding: 0 4px;
   border-radius: 4px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: inherit;
+  font-weight: 400;
 }
 .stc-badge[data-color='green'] {
   background: var(--st-green-background-color);
-  color: var(--st-green-text-color);
+  color: var(--st-green-color);
 }
 .stc-badge[data-color='orange'] {
   background: var(--st-orange-background-color);
-  color: var(--st-orange-text-color);
+  color: var(--st-orange-color);
 }
 .stc-subheader {
   margin: 0;
@@ -607,7 +623,8 @@
 .stc-expander-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 8px;
   width: 100%;
   min-height: 42px;
   padding: 0 14px;
@@ -615,7 +632,7 @@
   background: transparent;
   color: var(--capa-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--stc-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -766,4 +783,10 @@
   .stc-week-frozen {
     position: static;
   }
+}
+.stc-date-text {
+  flex: 1;
+}
+.stc-date-field .stc-date-chevron {
+  font-size: 18px;
 }

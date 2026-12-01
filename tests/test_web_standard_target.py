@@ -370,6 +370,15 @@ def test_the_route_walks_empty_paste_table_and_clear(host: Any) -> None:
     status, again = _json(host, save, "POST", {"text": pasted, "key": "k2"})
     assert again["data"] == saved["data"]
     assert float(_saved()["가용대수"].iloc[0]) == 9.0
+    # 양식은 누르는 순간의 저장값을 싣는다(그 사이 남이 저장한 9 대 — 옛 양식으로 덮지 않게).
+    template = http(host, "GET", f"{BASE}/template.csv{query}")
+    rows = list(csv.reader(io.StringIO(template.body.decode("utf-8-sig"))))
+    assert rows[1][:2] == first[:2] and float(rows[1][-1]) == 9.0
+    # 끊긴 첫 붙여넣기 뒤 같은 열쇠로 다른 표를 붙여 누른 적용은 새로 쓴다.
+    other = "\n".join(["\t".join(header), "\t".join([*first[:-1], "5"])])
+    status, fresh = _json(host, save, "POST", {"text": other, "key": "k2"})
+    assert status == 200 and fresh["data"]["note"]["id"] != saved["data"]["note"]["id"]
+    assert float(_saved()["가용대수"].iloc[0]) == 5.0
     # 표 · CSV — 저장값이 선다
     status, after = _json(host, f"{BASE}{query}")
     assert after["data"]["view"]["body"]["kind"] in ("weekly", "empty")
@@ -445,3 +454,47 @@ def test_the_routes_never_touch_the_streamlit_session(
     status, _body = _json(host, f"{BASE}/availability", "POST", {"text": "", "key": "s"})
     assert status == 422
     assert touched == []
+
+
+def test_saved_settings_outside_the_options_fall_back(host: Any) -> None:
+    """옛 표시 항목(「일 최대 투입 가능량」) · 모르는 분류 수준 · 없는 공정은 기본값으로 — 화면이
+    죽지 않는다(지금 화면의 세션 값 되돌림과 같다)."""
+    query = (
+        f"?metric={quote('일 최대 투입 가능량')}&level=X&processes={quote(json.dumps(['없는']))}"
+    )
+    status, body = _json(host, f"{BASE}{query}")
+    assert status == 200
+    shown = body["data"]["view"]
+    assert shown["output"]["value"] == "일 표준 가능량"
+    assert shown["level"]["value"] == "제품정보"
+    assert shown["filter"]["selected"] == []
+
+
+def test_a_calculation_stop_is_the_page_stop(host: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """계산이 멈추면 지금 화면과 같은 글 · 같은 ST-20 알림(calculation_stop_notice →
+    data_error_note)이고 조회 조건 줄은 「계산 멈춤」 이다. 카드는 조회일까지만 선다."""
+    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.page_bootstrap import bootstrap_error_message
+    from capa_simulation.services import simulation_cache
+
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise ValueError("시험용 표준 목표 계산 오류")
+
+    monkeypatch.setattr(simulation_cache, "get_standard_target_summary", broken)
+    status, body = _json(host, f"{BASE}?start=2001-01-01&end=2001-01-02")
+    assert status == 200
+    blocks = body["data"]["blocks"]
+    message = bootstrap_error_message(ValueError("시험용 표준 목표 계산 오류"))
+    assert blocks["standard_target_capa/error"]["message"] == message
+    notes = blocks["standard_target_capa/alerts"]["items"]
+    # 맞춤 알림(FL-03)은 멈춘 회차에도 함께 나간다 — 세션에 남지 않는다.
+    assert [note["code"] for note in notes] == ["FL-03", "ST-20"]
+    expected = data_error_note(message, code="ST-20")
+    for field in ("code", "kind", "level", "short", "full"):
+        assert notes[1].get(field) == expected.get(field), field
+    assert blocks["standard_target_capa/card"] == {"items": ["표준 목표 조건"]}
+    period = blocks["standard_target_capa/conditions"]["rows"][1]["status"]
+    assert "멈춤" in period["text"]
+    assert body["data"]["view"]["body"] == {"kind": "error"}
+    source = PAGE.read_text(encoding="utf-8")
+    assert "calculation_stop_notice(exc, labels=process_labels)" in source

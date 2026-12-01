@@ -1,0 +1,553 @@
+{
+ "about": "React 판 점검표 처분 기록 — 표준 목표 웨이브(2026-12-02). 항목마다 처분(verdict) · 근거(evidence) · 짧은 글(note). 근거: 브라우저 = worklog react-trial/std-target/browse_std_target.py(새 앱 머리 없는 Chrome), 갈래 대조 = variants_test.py(지금 앱 AppTest) ↔ variants_api.py(새 서버) 13갈래, 서버 시험 = tests/test_web_standard_target.py, 같은 함수 = 지금 화면과 같은 서비스 · 저장소 함수 + 지문 덩이 같음.",
+ "scope": "표준 목표 60항목 전부",
+ "summary": {
+  "다른 화면": 17,
+  "통과": 35,
+  "부분": 1,
+  "장치": 4,
+  "장면": 3
+ },
+ "rows": [
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_area_b_alerts::test_a_part_unset_wip_keeps_no_link_and_the_alarm_opens_the_target",
+   "confidence": "상",
+   "verdict": "다른 화면",
+   "note": "재공 현황(WIP) 화면 알림이 표준 목표를 가리키는 일 — 재공 현황 웨이브 몫",
+   "sentence": "일부 주차만 비어 화면을 그리는 자리도 멈춘 자리(`WIP-01`)와 같은 원칙이다 — 자리에 「표준 목표에서 주차별 가용설비 입력」 링크가 없고(네비게이션 없는 시험에서 링크가 물러서는 캡션 글도 없다), 길은 그 Alarm 줄의 「그 화면으로」 다. 줄의 화면 칸 · 주소가 재공 현황이 아니라 표준 목표다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_area_b_alerts::test_a_wip_baseline_alert_resolves_on_the_same_row_target",
+   "confidence": "상",
+   "verdict": "다른 화면",
+   "note": "재공 현황 기준선 알림 해소 — 재공 현황 웨이브 몫",
+   "sentence": "빈 칸이 없는 회차도 같은 코드로 부르고(해소) 줄의 화면 칸 · 주소는 그대로 표준 목표다 — 해소 표지가 줄을 재공 현황으로 돌려 놓지 않는다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "갈래 대조",
+   "id": "test_e2e_boundary_week::test_the_page_keeps_the_week_that_holds_the_requested_start_date",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "귀속 달 슬라이스는 같은 함수(build_iso_week_calendar → 귀속 달 min/max). 조회일 좁힘 갈래(26.12.01–27.01.31) CSV 바이트가 지금 앱과 같음(variants_api · 브라우저)",
+   "sentence": "조회 시작일 2026-02-01 이 든 26-W05 는 1월 귀속이다. 그래도 결과표에 나와야 한다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "갈래 대조",
+   "id": "test_e2e_boundary_week::test_the_page_logic_analysis_runs_on_a_month_boundary_week",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "화면이 제시한 일곱 칸을 차례로 고르면 결과 — 26-W46 · TC Bonding … 갈래에서 식 세 줄 · 지표 열이 지금 앱과 같음(브라우저 · variants_api)",
+   "sentence": "화면이 스스로 제시한 선택지를 다 고르면 결과가 나와야 한다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "서버 시험",
+   "id": "test_grade_ui_calc::test_standard_target_paste_and_clear_are_the_managers",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "서버가 target.availability 를 먼저 본다 — 열람이면 화면 값 actions.shown=false · 쓰기 · 창 열기 · 양식 403(test_writes_are_refused_below_the_manager_grade). 시험 빌드는 제한 없음이라 단추가 선다(브라우저)",
+   "sentence": "(standard target paste and clear are the managers)"
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "서버 시험",
+   "id": "test_standard_target_capa_page::test_a_blank_stop_sends_the_alarm_to_the_reference_screen",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "calculation_stop_notice → data_error_note 같은 길 · 같은 글(test_a_calculation_stop_is_the_page_stop). 빈 칸 합성 장면의 「그 화면으로」 누름은 브라우저로 안 봄",
+   "sentence": "빈 칸 때문에 멈춘 계산은 짧은 글이 채울 표를 말하고 「그 화면으로」 가 기준 정보를 연다 — 같은 `except` 가 받는 다른 오류는 이 화면에 머문다(설계 규칙 UI-NTF-08, 공용 판정 `calculation_stop_notice`)."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "서버 시험",
+   "id": "test_standard_target_capa_page::test_a_date_chosen_while_narrowed_stays_when_the_period_widens",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "구조 — 브라우저가 고른 조회일을 그대로 들고 서버가 요청마다 맞춘다(넓히면 고른 값 그대로). 맞춤 규칙은 test_dates_are_fitted_like_the_page 가 화면 함수와 견줌",
+   "sentence": "맞춘 뒤 사용자가 조회일을 고르면 그 값이 사용자 값이다 — 넓혀도 옛 값으로 돌아가지 않는다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_standard_target_capa_page::test_a_saved_availability_the_dialog_cannot_read_refuses_instead_of_an_old_template",
+   "confidence": "중",
+   "verdict": "부분",
+   "note": "창 열기 창구가 저장값을 다시 읽고 못 읽으면 창을 세우지 않고 FL-04(코드 — paste_form). 설비 DB 잠김 장면은 시험 · 브라우저로 안 봄",
+   "sentence": "팝업 본문이 저장값을 다시 읽지 못하면(설비 DB 잠김 등) 옛 값으로 양식을 만들지 않는다 — 알림창으로 거절하고 글 칸 · 양식을 세우지 않는다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_standard_target_capa_page::test_a_second_press_of_the_closed_clear_dialog_does_not_rerun_its_body",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "닫힌 팝업 프래그먼트 회차(Streamlit 1.63) — 새 화면은 바쁨 잠금 + 멱등 키로 같은 누름을 한 번 쓴다",
+   "sentence": "「입력 초기화」 를 사람 속도(0.15~0.3초)로 두 번 누르면 앱 전체가 흰 화면이 됐다(2026-10-27 E2E — 「Cannot set a node at a delta path」)."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "브라우저",
+   "id": "test_standard_target_capa_page::test_an_empty_availability_stops_only_the_views_that_multiply_by_it",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "비운 뒤: 일 표준 가능량은 빈 결과 한 줄, 대당 일 Capa 표 · 로직 분석 칸은 선다, 「입력 초기화」 잠김 + 「지울 저장값이 없습니다.」 풍선(browse clear). 지금 앱이 같은 DB 를 읽어도 같은 빈 줄(variants_test)",
+   "sentence": "저장된 주차별 가용설비가 0건이면 가용대수를 곱하는 「일 표준 가능량」·「가용대수」만 빈 결과 한 줄로 멈춘다(평문 — 넣는 곳은 Guide, 설계 규칙 UI-TXT-01 · 04). 「대당 일 Capa」 는 가용대수 이전 단계라 표가 서고, 「로직 분석」 은 고르는 칸과 근거(가용대수 빈칸)를 보인다 — 한 줄만 넣었을 때와 같은 화면이다. 지울 저장값이"
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "브라우저",
+   "id": "test_standard_target_capa_page::test_applying_the_paste_reruns_the_whole_page",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "적용 → 창 닫힘 · FL-01 · 이 화면 결과를 다시 물어 표가 새 값(27-W13 AVI)으로 선다(browse paste)",
+   "sentence": "붙여넣기 적용은 원본(설비 DB)을 바꾼다 — 팝업 회차 뒤 앱 전체 회차가 돌아 결과 상자가 새 값으로 다시 그려지고 팝업은 닫힌다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "브라우저",
+   "id": "test_standard_target_capa_page::test_availability_paste_keeps_blank_cells_and_says_so_before_applying",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "창을 열면 PA-01(빈칸 그대로 · 「0 대」 · 되돌릴 수 없음 — 서버 글), 빈칸 행은 같은 파서(parse_weekly_availability_clipboard)가 뺀다",
+   "sentence": "창을 연 회차에 빈칸이 「그대로 둠」이라는 것과 되돌릴 수 없다는 것을 알림창으로 알리고 (설계 규칙 UI-NTF-09 — 창 안에는 글 · 칸 풍선이 없다, 2026-11-05 검수 static-37), 빈칸 행은 저장소로 넘기지 않는다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "서버 시험",
+   "id": "test_standard_target_capa_page::test_calculation_block_failure_is_reported_on_the_page",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "서비스 예외 글이 ST-20 알림 전문 그대로(test_a_calculation_stop_is_the_page_stop)",
+   "sentence": "계산 블록은 다른 페이지와 같은 예외 튜플로 받는다. 서비스 예외 문구는 그대로 보인다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "브라우저",
+   "id": "test_standard_target_capa_page::test_clearing_the_availability_asks_first",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "확인 체크 전 「입력 초기화」 잠김 + 까닭, 창을 열면 PA-01 「모든 공정·모든 주차 … 필터·기간 밖」(browse clear). 서버도 confirmed 없이 422",
+   "sentence": "입력 초기화는 되돌릴 수 없다. 팝업에서 확인해야 버튼이 눌린다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "브라우저",
+   "id": "test_standard_target_capa_page::test_clicking_the_selected_output_item_again_keeps_it_selected",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "고른 항목을 다시 눌러도 그대로(브라우저 · 부품 시험 Segmented)",
+   "sentence": "선택된 표시 항목을 다시 눌러도 선택이 비지 않는다 — 선택 표시와 본문이 늘 같은 항목이다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "서버 시험",
+   "id": "test_standard_target_capa_page::test_dates_fitted_to_a_narrowed_period_come_back_when_it_widens",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "구조 — 원래 값은 브라우저가 들고 넓히면 그 값으로 돌아오며 맞춘 값이 같으면 다시 알리지 않는다(맞춤 알림 id = 맞추기 전 · 뒤 값 지문). fit 갈래 FL-03 이 지금 앱과 같음",
+   "sentence": "두 칸이 한꺼번에 기간 밖이면 한쪽 끝 하나로 몰려 한 날이 된다. 맞춤으로 바뀐 값은 기간을 넓힐 때 돌아온다 — 돌아오는 일은 사용자가 고른 값이라 다시 알리지 않는다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "브라우저",
+   "id": "test_standard_target_capa_page::test_dismissing_the_paste_dialog_drops_its_text_so_reopening_announces_again",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "닫기(X) 뒤 다시 열면 글 칸 빔 · PA-01 다시(browse paste)",
+   "sentence": "닫기(X · 바깥 · Esc)는 호스트만 돌아 Streamlit 이 팝업의 글 칸 값을 거두지 않는다 — 호스트가 그 값을 지운다(`render(widget_keys=)`). 남기면 앱 전체 회차 없이 다시 연 창에서 여는 알림 PA-01 이 뜨지 않는다(`paste_form.announce_on_open` 은 글 칸 값이 없을 때 방금 열린 것으로 본다)"
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_standard_target_capa_page::test_exception_process_notice_shows_the_display_name",
+   "confidence": "중",
+   "verdict": "장면",
+   "note": "표시명 입힘은 labels.label 같은 함수 — 합성 표본에 Pre B/D 표시명이 없어 화면으로는 안 봄",
+   "sentence": "`예외 처리 공정` 안내는 CSV 출구가 없는 순수 표시 상수 표다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "같은 함수",
+   "id": "test_standard_target_capa_page::test_exception_process_notice_stays_original_without_a_rename_profile",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "표시명 없는 Pre B/D 원본 그대로 — 예외 표 덩이 지문이 지금 앱과 같음",
+   "sentence": "(exception process notice stays original without a rename profile)"
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "브라우저",
+   "id": "test_standard_target_capa_page::test_exception_rows_are_shown_even_when_the_availability_is_empty",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "빈 가용설비에서도 「예외 처리 공정」 표(browse clear)",
+   "sentence": "가용대수가 비어 결과 계산 전에 멈추는 회차에도 `예외 처리 공정` 표가 선다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "서버 시험",
+   "id": "test_standard_target_capa_page::test_logic_analysis_formula_marks_an_unmatched_line_approximate",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "「100.00 ÷ 0.00 ≈」 — 화면 파일 함수와 같은 글(test_the_logic_formula_is_the_page_formula)",
+   "sentence": "여섯째 자리까지 더 적어도 다시 셈할 수 없는 줄(소요대수 0.0000003 → 「0.00」)은 처음 자리로 적고 등호를 「≈」 로 둔다(9장 「화면 숫자는 검산되어야 한다」) — 맞는 줄은 그대로 「=」 다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "서버 시험",
+   "id": "test_standard_target_capa_page::test_logic_analysis_formula_recomputes_to_the_written_results",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "적힌 인수로 다시 셈하는 자릿수 — 화면 함수와 같은 글, 브라우저 식 세 줄이 지금 앱과 같음",
+   "sentence": "식에 적힌 인수로 다시 셈하면 적힌 결과가 나온다 — 소요대수 1.49386 을 1.49 로, 대당 일 Capa 를 둘째 자리로 깎아 적어 「54,698.63 ÷ 1.49 = 36,615.63」·「1,181.15 × 40.0 = 47,245.98」 처럼 어긋났다(2026-10-26 E2E). 결과는 위 카드 값 그대로고, 맞는 인수(RUN_DAY 31.0)"
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "브라우저",
+   "id": "test_standard_target_capa_page::test_logic_analysis_selections_survive_switching_the_output_item",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "다른 표시 항목을 보다 돌아와도 일곱 칸 유지(browse view)",
+   "sentence": "로직 분석은 다른 표시 항목을 보는 동안 그려지지 않는다. 돌아왔을 때 7단계 선택을 처음부터 다시 고르지 않게 선택이 남아야 한다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "브라우저",
+   "id": "test_standard_target_capa_page::test_missing_availability_is_a_state_alert_not_a_box",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "ST-17 은 Alarm 줄(화면 칸 표준 목표) · 자리에 경고 상자 없음, 알림 덩이 지문 같음 · 곱하지 않는 지표면 해소(browse)",
+   "sentence": "가용대수가 없어 빈칸인 공정·주차 건수는 자리에 경고 상자로 그리지 않고 상태 알림(`ST-17`)으로 낸다 — 목록은 그 줄의 표다. 가용대수를 곱하지 않는 지표로 바꾸면 「없음」 표지(해소)다. 범위는 활성 리비전 내용과 조회일이다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "같은 함수",
+   "id": "test_standard_target_capa_page::test_missing_availability_table_shows_the_display_name_with_a_source_notice",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "ST-17 표(원본 · 공정 칸 머리 풍선 · CSV 이름) — 알림 덩이 지문(표 칸 해시 포함) 같음",
+   "sentence": "누락 목록은 상태 알림 `ST-17` 줄의 표다(2026-11-05 사용자 요청(검수표)) — 화면은 표시명, CSV 는 양식에 그대로 쓸 원본이고, 붙여넣을 원본이 어디 있는지는 공정 칸 머리 풍선이 알린다 — 본문 접힘 · 길 안내 글은 없다(설계 규칙 UI-TXT-03 · 04 「숨은 데이터 안내는 칸 머리 표지 + 풍선」)."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_standard_target_capa_page::test_missing_availability_table_without_display_names_has_no_source_notice",
+   "confidence": "중",
+   "verdict": "장면",
+   "note": "합성 표본은 공정 표시명 프로필이 있어 「표시명 없음」 장면이 아님",
+   "sentence": "표시명이 없으면 표의 공정이 곧 원본이라 공정 칸 풍선을 달지 않는다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_standard_target_capa_page::test_opening_and_closing_the_paste_dialog_runs_only_its_host",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "팝업 호스트 프래그먼트(여닫기에 페이지 회차 없음) — 새 화면은 여닫기가 브라우저 안이고 창 열기 창구만 묻는다",
+   "sentence": "「가용설비 붙여넣기」 를 여닫아도 페이지를 다시 계산하지 않는다 — 여는 콜백 뒤 호스트 (`standard_target_dialog_host`)만 돌고 닫기도 호스트만 돈다(2026-11-08 사용자 결정 U5, 설계 규칙 UI-PRF-01). 팝업은 호스트가 앱 전체 회차에 잡아 둔 이벤트 칸 한 자리에 서고 그 자리로 돌아간다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "갈래 대조",
+   "id": "test_standard_target_capa_page::test_saved_view_date_outside_the_current_period_is_clamped_with_a_notice",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "범위 밖 조회일은 맞추고 FL-03 사건 알림(자리 글 없음) — fit 갈래 알림 · 날짜가 지금 앱과 같음",
+   "sentence": "조회기간을 바꾼 뒤 과거 리비전을 열어도 페이지가 죽지 않고 범위 안으로 맞춘다. 맞춘 일은 사건 알림이다 — 조회일 칸이 접힌 카드라 본문에 글을 두면 결과 상자가 그 회차에만 밀린다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "서버 시험",
+   "id": "test_standard_target_capa_page::test_saved_view_dates_in_reverse_order_are_corrected",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "거꾸로 된 날은 끝을 시작에 맞추고 알림 글(test_dates_are_fitted_like_the_page)",
+   "sentence": "(saved view dates in reverse order are corrected)"
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "서버 시험",
+   "id": "test_standard_target_capa_page::test_saved_view_settings_outside_the_current_options_fall_back",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "옛 표시 항목 · 모르는 분류 수준 · 없는 공정은 기본값(test_saved_settings_outside_the_options_fall_back)",
+   "sentence": "옵션 문자열이 바뀌어도 저장된 값 때문에 위젯 생성이 실패하지 않는다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "갈래 대조",
+   "id": "test_standard_target_capa_page::test_standard_target_page_analyzes_one_selected_process_week",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "고르는 칸 차례 · 잠긴 칸 까닭 · 빈 결과 한 줄 · 결과(logic_empty · logic_full 갈래 같음, 브라우저)",
+   "sentence": "(standard target page analyzes one selected process week)"
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "브라우저",
+   "id": "test_standard_target_capa_page::test_standard_target_page_renders_weeknum_plotly_table",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "주차 표(분류 4 + 주차 22) · 카드 「공정 필터」 · 「PKG 기준」(browse view)",
+   "sentence": "(standard target page renders weeknum plotly table)"
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "갈래 대조",
+   "id": "test_standard_target_capa_page::test_standard_target_page_toggles_pkg_equivalent_output",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "PKG 기준 → 「(PKG Kea)」 머리 · CSV 바이트 지금 앱과 같음(브라우저 · pkg 갈래)",
+   "sentence": "(standard target page toggles pkg equivalent output)"
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "서버 시험",
+   "id": "test_standard_target_capa_page::test_the_clamp_notice_goes_out_on_the_round_a_calculation_stop_cuts_short",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "맞춤 알림은 계산 전에 싣고 멈춘 회차에도 함께 낸다(test_a_calculation_stop_is_the_page_stop — FL-03 · ST-20)",
+   "sentence": "맞춘 회차가 계산 멈춤으로 끊겨도 알림은 그 회차에 나간다 — 세션에 남으면 기간을 바꾼 뒤 정상 회차가 지나간 기간을 적은 글을 꺼내 맞춘 일이 없는 회차에 거짓 알림이 된다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_standard_target_capa_page::test_the_clear_dialog_still_opens_with_a_page_round",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "초기화 창을 페이지 회차가 부르는 Streamlit 규칙 — 새 화면은 브라우저 안 팝업",
+   "sentence": "「입력 초기화」 는 같은 열림 칸을 쓰되 페이지가 부른다 — 여는 회차는 앱 전체이고, 호스트는 그 값을 지우지 않고 빈 자리만 쓴다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "서버 시험",
+   "id": "test_standard_target_capa_page::test_the_contribution_table_is_as_tall_as_its_rows",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "기여 표 높이 — 15줄 이하 content · 넘으면 520px(서버 덩이 height, 화면 DataTable 이 그대로)",
+   "sentence": "줄당 35px 셈은 그려지는 줄보다 커 10행 표 아래에 값 없는 빈 줄이 1칸 넘게 섰다(샘플 관측). 줄이 상한에 들면 내용 높이로 그린다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "브라우저",
+   "id": "test_standard_target_capa_page::test_the_excluded_row_count_is_the_process_column_tip",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "제외 행 수는 공정 칸 머리 풍선 「현재 조회범위 제외 행: 58」(browse view) · 예외 표 지문 같음",
+   "sentence": "지금 조회범위에서 뺀 행 수는 `예외 처리 공정` 표의 칸이 아니라 공정 칸 머리 풍선이다(2026-11-08 사용자 답 d8 — 조건의 내역을 칸에 늘 두지 않는다, 설계 규칙 UI-TXT-04)."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_standard_target_capa_page::test_the_missing_availability_notice_does_not_move_the_weekly_table",
+   "confidence": "중",
+   "verdict": "장면",
+   "note": "알림에 싣기에 큰(2,000행 넘는) 누락 목록 장면이 표본에 없음 — 펼침은 결과 상자 안 표 머리 앞(코드)",
+   "sentence": "누락 목록이 알림에 싣기에 크면(`alerts.TABLE_ROW_LIMIT`) 본문 「누락 공정·주차 확인」 펼침이 남는다 — 가용대수를 곱하는 지표에서만 생긴다. 생겼다 사라져도 결과 상자의 주차 표 머리(바로 뒤가 표)는 같은 자리다 — 밀리면 표의 가로 스크롤 컴포넌트가 다시 마운트되어 스크롤 위치를 잃는다. 그때 표의 공정 칸 머리 풍선이 원본 공정"
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "서버 시험",
+   "id": "test_standard_target_capa_page::test_the_paste_template_carries_what_another_session_saved_after_the_page_round",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "양식은 누르는 순간 서버가 저장값을 다시 읽는다 — 그 사이 다른 길로 저장한 9 대가 양식에 실림(test_the_route_walks_empty_paste_table_and_clear)",
+   "sentence": "호스트만 도는 여는 회차에도 양식은 지금 저장값을 싣는다 — 페이지가 마지막 앱 전체 회차에 읽은 값이 아니라 팝업 본문이 다시 읽는다(`components/dialog_host.py` 쓰는 쪽이 지키는 것 1). 옛 값을 실으면 「고칠 칸만 고치고 양식을 통째로 되붙인다」 는 이 창의 쓰는 법대로 쓸 때 그 사이 남이 저장한 값을 알림 없이 덮는다(리비전"
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "브라우저",
+   "id": "test_standard_target_capa_page::test_weekly_availability_template_carries_saved_counts_and_blanks_the_rest",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "양식에 저장값 · 저장값 없는 AVI 27-W10~13 은 빈칸(browse paste)",
+   "sentence": "창의 양식은 저장된 가용대수를 싣고, 저장값이 없는 공정·주차는 빈칸이다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "같은 함수",
+   "id": "test_standard_target_capa_page::test_weekly_availability_template_keeps_the_original_process_name",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "양식은 같은 함수(get_weekly_availability_template_csv) — 원본 공정명",
+   "sentence": "양식 CSV 는 그대로 되붙는 왕복이다. 표시명이 새면 파서가 공정을 찾지 못한다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_standard_target_weekly_cache::test_one_edited_row_outside_the_hash_sample_reaches_the_weekly_table",
+   "confidence": "중",
+   "verdict": "장치",
+   "note": "편집본 한 줄 편집이 캐시 키에 닿는 일 — 새 서버는 같은 키 함수(내용 토큰)를 쓰고 편집본은 편집 화면 웨이브 몫",
+   "sentence": "(one edited row outside the hash sample reaches the weekly table)"
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_table_toolbar::test_the_heading_caption_carries_its_balloon_only_when_given",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "표 제목 줄 부가 설명 풍선 — 이 화면 제목 줄에는 부가 설명이 없음",
+   "sentence": "부가 설명 글의 풍선(`caption_help`)은 준 줄에만 선다 — 부가 설명이 없으면 풍선도 서지 않는다(자리 글은 값 · 표지만이고 그 뜻은 풍선 — 설계 규칙 UI-TXT-04)."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "브라우저",
+   "id": "test_table_toolbar::test_the_heading_row_is_one_height_whatever_stands_beside",
+   "confidence": "하",
+   "verdict": "통과",
+   "note": "표 제목 줄 35px 한 높이(제목 · CSV 단추 · 표시 범위 칸) — 그림",
+   "sentence": "표 제목 줄(`table_heading_row`)은 곁에 맨 CSV 단추(35px) · 「내려받기 ▾」 메뉴(28px) · 「표시 범위」 칸 무엇이 서든 35px 하나다 — 산출 결과 탭을 오가거나 소요대수 「상세」 를 켜고 끌 때 표 윗선이 그대로다(2026-11-11 다음 배포 물음 보드 C9 뒤 (나)). 높이는 줄 key 접두어로 걸고 서식은 메뉴 "
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_table_toolbar::test_the_menu_holds_many_csvs_then_the_excel_slot",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "내려받기 메뉴(필요 단축 일정 등)",
+   "sentence": "「내려받기 ▾」 메뉴 하나에 CSV 여럿(넘긴 차례) → 엑셀 칸(필요 단축 일정 CSV 줄 — CSV 셋 · 진척 비교 CSV 와 「진척 보고」, 2026-11-29 사용자 답). 기본 높이 메뉴(`compact=False` — 이웃이 기본 높이 팝오버인 줄, 설계 규칙 UI-CON-01)도 같은 꼴이고 CSV 가 없으면 엑셀 칸만 선다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_table_toolbar::test_the_menu_key_follows_its_height",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "내려받기 메뉴 높이 key",
+   "sentence": "28px 메뉴(`compact`)는 접두어로 시작하는 key 만, 기본 높이 메뉴는 접두어가 든 key 를 받지 않는다 — 높이 서식(`DOWNLOAD_MENU_STYLE`)이 key 글자로 걸리기 때문이다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_table_toolbar::test_the_pair_is_one_download_menu_on_the_callers_row",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "내려받기 한 쌍(공정 Capa 상세 등)",
+   "sentence": "한 쌍의 꼴 — 부르는 쪽 줄에 「내려받기 ▾」 메뉴 하나, 그 안에 CSV 단추 → 「시트 엑셀」 칸 (2026-11-10 답 Q2-7). 시트를 나중에 채워도(공정 Capa 상세 — 제품 행 표를 받은 뒤) 같은 자리 · 꼴이고, CSV 가 없으면 묶을 것이 없어 메뉴 없이 엑셀 칸만 줄에 선다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_table_toolbar::test_the_pair_menu_height_is_one_value_from_the_pair_helper",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "내려받기 한 쌍 높이",
+   "sentence": "줄에 선 「내려받기 ▾」 메뉴(또는 CSV 가 없어 메뉴 없이 선 「시트 엑셀」 칸)의 높이는 네 자리(공정 Capa 상세 · 산출 결과 · Static 대비 일정 · 호기 목록) 모두 28px 하나다 — 높이는 `render_download_pair` 가 메뉴 · 칸에 다는 key 접두어로 걸고, 서식은 `app.py` 가 매 회차 보내는 앱 전체 서식에"
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_table_toolbar::test_the_pair_refuses_a_menu_key_outside_the_prefix",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "내려받기 메뉴 key 접두어",
+   "sentence": "(the pair refuses a menu key outside the prefix)"
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_wip_status_page::test_an_empty_equipment_db_stops_with_the_mark_and_the_alarm_opens_the_target",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "재공 현황 빈 설비 DB 멈춤",
+   "sentence": "설비 DB 가 비면 입력 표가 없는 이 화면에 \"입력 표에 행이 없습니다\" 오류가 떴다. 채울 입력이 빠진 멈춤은 「데이터 Error」 마크다 — 자리에 노란 상자 · 「표준 목표 열기」 링크가 없고 글은 알림이며, 그 줄의 「그 화면으로」 가 표준 목표를 연다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "서버 시험",
+   "id": "test_write_entry_points::test_a_different_paste_after_an_interrupted_one_saves_it",
+   "confidence": "하",
+   "verdict": "통과",
+   "note": "같은 열쇠라도 다른 표면 새로 쓴다(멱등 칸 지문 = 글) — test_the_route_walks_empty_paste_table_and_clear",
+   "sentence": "표준 목표 「붙여넣기 적용」 — 끊긴 첫 붙여넣기 뒤 다른 표를 붙여 누른 적용이 쓰이지 않고 성공만 떴다(저장값은 첫 표 그대로)."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_write_entry_points::test_a_differently_named_baseline_after_an_interrupted_one_saves_it",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "기준선 저장(필요 단축 일정)",
+   "sentence": "「기준선 저장」(콜백) — 끊긴 첫 저장 뒤 다른 이름으로 누른 저장이 쓰이지 않고 첫 기준선 이름으로 성공이 떴다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_write_entry_points::test_a_differently_named_sidebar_save_after_an_interrupted_one_writes",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "사이드바 리비전 저장",
+   "sentence": "사이드바 「신규 리비전 저장」 — 첫 저장 뒤 끊긴 세션에서 다른 이름으로 누른 저장이 쓰이지 않고 「신규 리비전 r2를 저장했습니다」 와 첫 저장 스냅샷 활성화로 끝났다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_write_entry_points::test_a_same_named_sidebar_save_of_new_edits_after_an_interrupted_one_writes",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "사이드바 리비전 저장",
+   "sentence": "같은 이름이라도 그 사이 편집을 적용했으면(편집본 토큰이 바뀜) 새 저장이다 — 옛 스냅샷을 활성화하면 적용한 편집이 말없이 사라졌다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_write_entry_points::test_a_second_press_of_a_derived_save_creates_once",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "파생 새 시나리오 저장",
+   "sentence": "파생 「새 시나리오로 저장」(연도 Shift) — 옛 코드는 둘째 회차가 같은 이름으로 거절됐다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_write_entry_points::test_a_second_press_of_an_equipment_scenario_branch_creates_once",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "설비 시나리오 만들기",
+   "sentence": "설비 시나리오 「새 시나리오 만들기」 — 옛 코드는 둘째 회차가 같은 이름으로 거절됐다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "서버 시험",
+   "id": "test_write_entry_points::test_a_second_press_of_the_availability_paste_saves_once",
+   "confidence": "하",
+   "verdict": "통과",
+   "note": "같은 열쇠 · 같은 글 두 번 = 한 번 쓰기(같은 답, 그 사이 남의 값을 덮지 않음 — 서버 시험 · 브라우저)",
+   "sentence": "표준 목표 「붙여넣기 적용」 — 옛 코드는 둘째 회차가 같은 표를 한 번 더 썼다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_write_entry_points::test_a_second_press_of_the_baseline_save_saves_once",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "기준선 저장",
+   "sentence": "「기준선 저장」(콜백) — 옛 코드는 둘째 회차가 같은 이름으로 거절돼 성공 대신 거절이 섰다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_write_entry_points::test_a_second_press_of_the_sidebar_revision_save_saves_once",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "사이드바 리비전 저장",
+   "sentence": "사이드바 「신규 리비전 저장」(스피너 몇 초) — 옛 코드는 같은 리비전을 두 건 남겼다."
+  },
+  {
+   "owner": "standard_target_capa",
+   "evidence": "",
+   "id": "test_write_entry_points::test_a_sidebar_save_whose_activation_fails_says_it_saved_and_reloads_on_the_next_press",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "사이드바 리비전 저장",
+   "sentence": "쓴 뒤 활성화가 실패하면 「저장하지 못했습니다」 가 아니라 저장했다고 알린다(리비전은 이미 DB 에 있다). 같은 입력으로 다시 누르면 다시 쓰지 않고 든 결과로 불러오기만 다시 한다."
+  }
+ ]
+}
