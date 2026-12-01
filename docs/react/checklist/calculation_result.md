@@ -210,6 +210,7 @@
 - [ ] 같은 전체 회차에 두 번 불러도 값 칸은 하나다(같은 key 의 위젯이 둘이면 멈춘다). — `tests/test_process_field.py::test_the_field_is_drawn_once_per_run` · 확신 하 · 파일 단위 규칙 UI-LAY-02
   - 손으로 봄(위 문장으로)
 - [ ] (the picker remembers this screens options and visible texts) — `tests/test_process_field.py::test_the_picker_remembers_this_screens_options_and_visible_texts` · 확신 하 · 파일 단위 규칙 UI-LAY-02
+  - 손으로 봄 — 못 푼 기대 `process_field.MULTI`(코어 글을 풀지 못함)
   - 같음 「산출 결과」 — session_state
   - 같음 「WF · Mold · Underfill」 차례 — options · session_state
   - 같음 「Mold (WF) · Mold · Underfill」 차례 — session_state
@@ -443,7 +444,7 @@
   - 다름 「— · none」 차례
   - 안 보임 「계산 멈춤」
 - [ ] Capa 시나리오 탭이 닫힌 회차에도 그 본문은 그린다 — 그 회차의 「점검」 칸은 세지 않는다. — `tests/test_scenario_input_check.py::test_a_hidden_tab_draws_the_table_without_counting` · 확신 하
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `CHECKS_KEY`(코어 글을 풀지 못함)
 - [ ] 누른 회차에 함께 닿은 고름이 그린 리비전과 다르면 아무것도 하지 않고 단추 곁에 알린다. — `tests/test_scenario_input_check.py::test_a_press_after_another_pick_does_nothing` · 확신 하
   - 같음 화면 값 `active_persisted_revision_id` = `base`
 - [ ] 누른 줄의 리비전 — 목록이 다른 시나리오를 「상세」 칸에 연 채여도 누른 회차에 「점검」 칸을 열고(탭 길 마지막 칸은 콜백이 연다) 그 시나리오 · 리비전을 고른다(최신도 올라와 있는 것도 아닌 리비전이어도 고름 씨앗이 덮지 않는다). 「점검」 칸이 서지 않는 회차에 남은 대상은 꺼내지 않고(다음 앱 전체 회차 앞에서 알림 칸이 버린다 — `test_alert_center`), 한 번 쓴 뒤에는 사용자가 고른 줄이 이긴다. — `tests/test_scenario_input_check.py::test_a_pressed_target_is_picked_when_the_check_side_shows` · 확신 하
@@ -452,6 +453,7 @@
   - 같음 화면 값 `active_persisted_revision_id` = `base`
   - 앞이 같음 「됨 · 확인 」
 - [ ] 점검을 읽지 못하면 「데이터 Error」 마크(`SC-02`)이고 리비전 표는 남는다 — 다른 리비전을 고를 수 있다. — `tests/test_scenario_input_check.py::test_a_read_failure_is_the_data_error_mark_and_the_table_stays` · 확신 하
+  - 손으로 봄 — 못 푼 기대 `CHECKS_KEY`(코어 글을 풀지 못함)
   - 안 보임 「계산 멈춤」
 - [ ] 고르지 않은 리비전은 「—」 이고, 고르면 그 회차에 「됨 · 확인 n」 이 선다. 다른 리비전으로 옮겨도 이 세션에서 센 글은 남는다(시안 ga-stop). — `tests/test_scenario_input_check.py::test_a_revision_turns_from_dash_to_its_count_when_picked_and_keeps_it` · 확신 하
   - 같음 「— · none」 차례
@@ -486,6 +488,7 @@
   - 같음 「input_check_wide」 — session_state
 - [ ] 오른쪽 칸은 다섯이고 「점검」 은 「상세」 다음이다. 「상세」 칸에서 리비전을 골라도 세지 않고 (UI-PRF-01), 「점검」 칸이 열린 회차에 고른 리비전 하나만 센다. — `tests/test_scenario_input_check.py::test_the_check_panel_is_the_second_of_five_and_counts_only_when_open` · 확신 하 · 규칙 UI-PRF-01
   - 같음 「상세 · 점검 · 저장 전 변경 · 공식 이력 · 보관함」 차례
+  - 손으로 봄 — 못 푼 기대 `CHECKS_KEY`(코어 글을 풀지 못함)
   - 같음 「checks」 — mode
   - 같음 「됨 · done」 차례
   - 앞이 같음 「r」
@@ -513,6 +516,8 @@
 - [ ] 부가 설명 글의 풍선(`caption_help`)은 준 줄에만 선다 — 부가 설명이 없으면 풍선도 서지 않는다(자리 글은 값 · 표지만이고 그 뜻은 풍선 — 설계 규칙 UI-TXT-04). — `tests/test_table_toolbar.py::test_the_heading_caption_carries_its_balloon_only_when_given` · 확신 하 · 규칙 UI-TXT-04
   - 손으로 봄(위 문장으로)
 - [ ] 표 제목 줄(`table_heading_row`)은 곁에 맨 CSV 단추(35px) · 「내려받기 ▾」 메뉴(28px) · 「표시 범위」 칸 무엇이 서든 35px 하나다 — 산출 결과 탭을 오가거나 소요대수 「상세」 를 켜고 끌 때 표 윗선이 그대로다(2026-11-11 다음 배포 물음 보드 C9 뒤 (나)). 높이는 줄 key 접두어로 걸고 서식은 메뉴 높이와 같은 앱 전체 서식 한 `st.html` 에 한 번 싣는다. 메뉴는 28px 그대로다. — `tests/test_table_toolbar.py::test_the_heading_row_is_one_height_whatever_stands_beside` · 확신 하 · 규칙 UI-PRF-03
+  - 손으로 봄 — 못 푼 기대 `TABLE_HEADING_ROW_HEIGHT_PX`(코어 글을 풀지 못함)
+  - 손으로 봄 — 못 푼 기대 `DOWNLOAD_MENU_HEIGHT_PX`(코어 글을 풀지 못함)
   - 같음 「<style>[class*="st-key-table_heading_row_"] { min-height: …px; }</style>」 (틀) (소스 조각)
   - 안 보임 「st-key-download_menu_」
 - [ ] 「내려받기 ▾」 메뉴 하나에 CSV 여럿(넘긴 차례) → 엑셀 칸(필요 단축 일정 CSV 줄 — CSV 셋 · 진척 비교 CSV 와 「진척 보고」, 2026-11-29 사용자 답). 기본 높이 메뉴(`compact=False` — 이웃이 기본 높이 팝오버인 줄, 설계 규칙 UI-CON-01)도 같은 꼴이고 CSV 가 없으면 엑셀 칸만 선다. — `tests/test_table_toolbar.py::test_the_menu_holds_many_csvs_then_the_excel_slot` · 확신 하 · 규칙 UI-CON-01
@@ -522,6 +527,7 @@
 - [ ] 한 쌍의 꼴 — 부르는 쪽 줄에 「내려받기 ▾」 메뉴 하나, 그 안에 CSV 단추 → 「시트 엑셀」 칸 (2026-11-10 답 Q2-7). 시트를 나중에 채워도(공정 Capa 상세 — 제품 행 표를 받은 뒤) 같은 자리 · 꼴이고, CSV 가 없으면 묶을 것이 없어 메뉴 없이 엑셀 칸만 줄에 선다. — `tests/test_table_toolbar.py::test_the_pair_is_one_download_menu_on_the_callers_row` · 확신 하 · 규칙 UI-LAY-11
   - 손으로 봄(위 문장으로)
 - [ ] 줄에 선 「내려받기 ▾」 메뉴(또는 CSV 가 없어 메뉴 없이 선 「시트 엑셀」 칸)의 높이는 네 자리(공정 Capa 상세 · 산출 결과 · Static 대비 일정 · 호기 목록) 모두 28px 하나다 — 높이는 `render_download_pair` 가 메뉴 · 칸에 다는 key 접두어로 걸고, 서식은 `app.py` 가 매 회차 보내는 앱 전체 서식에 한 번 싣는다(2026-11-11 남은 물음 보드 C9). 부르는 자리는 제 높이 서식을 두지 않는다. — `tests/test_table_toolbar.py::test_the_pair_menu_height_is_one_value_from_the_pair_helper` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-LAY-03
+  - 손으로 봄 — 못 푼 기대 `DOWNLOAD_MENU_HEIGHT_PX`(코어 글을 풀지 못함)
   - 앞이 같음 「<style>[class*="st-key-download_menu_"] button」 (소스 조각)
   - 보임 「height: …px;」 (틀) (소스 조각)
   - 같음 「download_menu_download_unit_capacity_csv」

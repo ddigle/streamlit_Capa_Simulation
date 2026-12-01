@@ -206,6 +206,7 @@
   - 같음 「load_conversion」 — href
   - 같음 「」 — href
   - 같음 「page_tabs_strip」 — key
+  - 손으로 봄 — 못 푼 기대 `MAX_TABS`(코어 글을 풀지 못함)
   - 같음 「HOME」 — pages
   - 같음 「생산 계획」 — load_conversion · pages
 - [ ] 테마 단추의 「저장 안 함」 확인도 탭 점과 같은 판정이다 — 전에 빠져 있던 두 초안이 든다. — `tests/test_page_tabs.py::test_past_data_and_scenario_table_drafts_mark_their_tabs_and_the_theme_button` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03

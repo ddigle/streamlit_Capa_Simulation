@@ -1019,7 +1019,7 @@ st.stop()
 - [ ] 구역 안 「Excel 붙여넣기」 — 여는 콜백이 호스트만 다시 돌리고(`rerun_fragment_if_alone` — `[[구역], [호스트]]`), 그러지 못하면(직전 앱 전체 회차가 끝나지 않음 · 다른 위젯도 바뀜 등) 열림 칸이 바뀐 머리 표지가 콜백 끝에서 앱 전체로 올린다(`[[구역], []]`). 어느 길이든 팝업이 선다. AppTest 는 판정(`fragment_rerun_is_safe`)을 넘지 못해 호스트 길은 판정을 대역으로 연다. — `tests/test_grid_scopes.py::test_the_reference_paste_popup_opens_from_inside_the_scope`
   - 손으로 봄(위 문장으로)
 - [ ] 끄개(`CAPA_EDITOR_SCOPES=off`)면 생산 계획 · 기준 정보 그리드는 구역을 세우지 않는다 — 초안이 서는 첫 칸도, 초안이 그대로인 둘째 칸도 앱 전체 회차 하나(`[[]]`)이고 그 회차의 feed 가 ack 를 싣는다. 묶음 쉼은 지난 판 값(`grid_shared.ORDINARY_SEND_MS`)이다. — `tests/test_grid_scopes.py::test_with_scopes_off_a_grid_edit_runs_the_whole_app`
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `grid_shared.ORDINARY_SEND_MS`(코어 글을 풀지 못함)
 
 ## 껍데기 · audit_actor
 
@@ -1305,7 +1305,8 @@ st.stop()
 - [ ] 그룹 상자는 **페이지가 바뀐 회차에만** 규칙대로 되돌리고, 그 안에서는 사용자 뜻대로 둔다. — `tests/test_app_navigation.py::test_group_boxes_follow_the_page_only_when_the_page_changes` · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
   - 손으로 봄(위 문장으로)
 - [ ] 하위가 없는 그룹도 **상자에는 들어가되 펼침 장치는 갖지 않는다.** — `tests/test_app_navigation.py::test_groups_without_subpages_are_boxed_but_not_expandable` · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `CAPA_CHATBOT.title`(코어 글을 풀지 못함)
+  - 손으로 봄 — 못 푼 기대 `SCENARIO_MANAGEMENT.title`(코어 글을 풀지 못함)
 - [ ] 그룹 상자는 **지금 보고 있는 페이지가 든 것 하나만** 펴진다. — `tests/test_app_navigation.py::test_only_the_group_holding_the_current_page_is_expanded` · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
   - 손으로 봄(위 문장으로)
 - [ ] `Support` 상자와 앱 정보 카드는 화면마다 사이드바 최상위의 **같은 순번**이다. — `tests/test_app_navigation.py::test_support_and_the_credits_card_keep_one_sidebar_slot_on_every_screen` · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03

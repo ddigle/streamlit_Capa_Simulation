@@ -73,6 +73,7 @@
   - 보임 「HBM·EDP」
   - 앞이 같음 「사용기준 HBM·EDP 밖 」 — short
   - 끝이 같음 「대 제외」 — short
+  - 손으로 봄 — 못 푼 기대 `AVAILABLE_EQUIPMENT_STATUS.href`(코어 글을 풀지 못함)
   - 안 보임 「tab」 (소스 조각)
 
 ## UI-NTF-03 · 동작 결과는 알림창 하나로
@@ -122,6 +123,7 @@
 - [ ] 기준선 없이 「기준선 대비 악화 먼저」 를 고르면 실제로 쓴 차례(표시순서)를 값 한 마디로 적고 까닭은 풍선이다. 기한 임박 표의 「신규」 뜻은 `구분` 칸 머리 풍선이다 — 표 밑 설명 줄이 아니다(설계 규칙 UI-TXT-01 · UI-TXT-02). — `tests/test_required_shortening_tab.py::test_a_worsened_first_order_without_a_baseline_says_the_order_it_used` · 확신 중 · 규칙 UI-TXT-01, UI-TXT-02
   - 같음 「:material/sort: 지금 표시순서」 — value · caption · selectbox
   - 같음 「「기준선 대비 악화 먼저」 는 「진척 비교」 에서 기준선을 골랐을 때 씁니다.」 — help · caption · selectbox · value
+  - 손으로 봄 — 못 푼 기대 `IMMINENT_KIND_HELP`(코어 글을 풀지 못함)
   - 안 보임 「추가 호기입니다」 — selectbox
 - [ ] 2026-11-20 사용자 요청 — 요약 카드 넷은 라벨 · 값만이고(회색 설명 줄 없음) 공정 카드의 호기 줄 위 범례 글도 없다. 걷은 뜻은 Guide 「단축 계획」 의 「KPI 네 칸의 뜻」 · 「호기 줄 표지」 가 말한다(설계 규칙 UI-TXT-01 · UI-TXT-02). 흐린 ○ 표지는 그대로다. 호기가 없는 카드의 빈 글 위에도 범례가 붙지 않는다. — `tests/test_required_shortening_tab.py::test_the_summary_notes_and_the_unit_legend_left_the_screen_for_the_guide` · 확신 중 · 규칙 UI-TXT-01, UI-TXT-02
   - 안 보임 「class="shk-kpi-note"」 (소스 조각)
@@ -155,6 +157,7 @@
   - 보임 「HBM·EDP」
   - 앞이 같음 「사용기준 HBM·EDP 밖 」 — short
   - 끝이 같음 「대 제외」 — short
+  - 손으로 봄 — 못 푼 기대 `AVAILABLE_EQUIPMENT_STATUS.href`(코어 글을 풀지 못함)
   - 안 보임 「tab」 (소스 조각)
 
 ## UI-TXT-02 · 걷은 말의 갈 곳은 넷
@@ -167,6 +170,7 @@
 - [ ] 기준선 없이 「기준선 대비 악화 먼저」 를 고르면 실제로 쓴 차례(표시순서)를 값 한 마디로 적고 까닭은 풍선이다. 기한 임박 표의 「신규」 뜻은 `구분` 칸 머리 풍선이다 — 표 밑 설명 줄이 아니다(설계 규칙 UI-TXT-01 · UI-TXT-02). — `tests/test_required_shortening_tab.py::test_a_worsened_first_order_without_a_baseline_says_the_order_it_used` · 확신 중 · 규칙 UI-TXT-01, UI-TXT-02
   - 같음 「:material/sort: 지금 표시순서」 — value · caption · selectbox
   - 같음 「「기준선 대비 악화 먼저」 는 「진척 비교」 에서 기준선을 골랐을 때 씁니다.」 — help · caption · selectbox · value
+  - 손으로 봄 — 못 푼 기대 `IMMINENT_KIND_HELP`(코어 글을 풀지 못함)
   - 안 보임 「추가 호기입니다」 — selectbox
 - [ ] 2026-11-20 사용자 요청 — 요약 카드 넷은 라벨 · 값만이고(회색 설명 줄 없음) 공정 카드의 호기 줄 위 범례 글도 없다. 걷은 뜻은 Guide 「단축 계획」 의 「KPI 네 칸의 뜻」 · 「호기 줄 표지」 가 말한다(설계 규칙 UI-TXT-01 · UI-TXT-02). 흐린 ○ 표지는 그대로다. 호기가 없는 카드의 빈 글 위에도 범례가 붙지 않는다. — `tests/test_required_shortening_tab.py::test_the_summary_notes_and_the_unit_legend_left_the_screen_for_the_guide` · 확신 중 · 규칙 UI-TXT-01, UI-TXT-02
   - 안 보임 「class="shk-kpi-note"」 (소스 조각)
@@ -219,6 +223,7 @@
   - 보임 「HBM·EDP」
   - 앞이 같음 「사용기준 HBM·EDP 밖 」 — short
   - 끝이 같음 「대 제외」 — short
+  - 손으로 봄 — 못 푼 기대 `AVAILABLE_EQUIPMENT_STATUS.href`(코어 글을 풀지 못함)
   - 안 보임 「tab」 (소스 조각)
 
 ## 규칙 id 없음 — 시험 파일별
@@ -305,12 +310,13 @@
 - [ ] 목표 칸에 `step` 을 주지 않는다 — Streamlit 1.63 편집표는 `step` 의 소수 자릿수에서 값을 잘라 저장한다(19.3456 → 19.34, 원본은 그대로 계산). `format` 도 없어 적은 값이 그대로 보인다. — `tests/test_qual_deadline_calculator.py::test_the_target_column_keeps_every_decimal` · 확신 중 · 파일 단위 규칙 UI-LAY-12
   - 같음 「19.35 · 부족 1.35대」 차례 — value · dataframe
 - [ ] 원본처럼 좁으면 위아래로 — 두 칸을 담은 줄의 폭으로 가른다(사이드바가 본문 폭을 바꾼다). 가르는 폭은 입력 칸 · 틈 · 결과 칸의 가장 좁은 폭의 합이고, 900px 창(사이드바 열림, 줄 565px)은 쌓이고 1600px 창(줄 1265px)은 나란히 선다. — `tests/test_qual_deadline_calculator.py::test_the_two_boxes_stack_when_the_row_cannot_hold_both` · 확신 중 · 파일 단위 규칙 UI-LAY-12
+  - 손으로 봄 — 못 푼 기대 `calculator._STACK_BELOW_PX`(코어 글을 풀지 못함)
   - 보임 「.st-key-… { container: capa-qualcalc / inline-size; }」 (틀) (소스 조각)
   - 보임 「@container capa-qualcalc (width < …px)」 (틀) (소스 조각)
   - 보임 「[data-testid="stLayoutWrapper"]:has(> .st-key-…)」 (틀) (소스 조각)
   - 보임 「flex: 0 0 …px」 (틀) (소스 조각)
 - [ ] 호기별 표 칸마다 폭이 있고 `메모` 칸이 원본 메모 한 가지를 다 담는다(폭을 주지 않으면 머리 글 폭에 고른 몫만 붙어 1600px 창에서 90px 안팎으로 잘렸다). 결과 칸이 옆에 설 때의 가장 좁은 폭은 이 표를 가로 넘김 없이 담는 폭이다. — `tests/test_qual_deadline_calculator.py::test_the_unit_table_gives_the_memo_room_and_fits_the_side_by_side_results_box` · 확신 중 · 파일 단위 규칙 UI-LAY-12
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `calculator._RESULTS_MIN_PX`(코어 글을 풀지 못함)
 
 ### tests/test_required_shortening_tab.py
 
@@ -540,6 +546,7 @@
 - [ ] R5·D12 — 켠 동안 계획을 못 읽은 회차는 고정 줄이 실려 뷰어가 모든 호기의 지연·보관 면을 끈다. 범례도 채우기 칸(그 밖·지연·보관)을 싣지 않고 테·덧표시만이다 — 도면에 없는 빨강·검정 견본을 세우지 않는다(리뷰: C1 1F 「지연 1대」). 공정구분이면 그 칸이 그대로 선다(대조). — `tests/test_space_shortening_layer_page.py::test_a_stopped_layer_legend_shows_no_fill_swatches_the_drawing_does_not_paint` · 확신 하
   - 같음 「필요 단축은 오늘 기준 — 색 기준을 바꾸면 페이더로 돌아갑니다」
 - [ ] Space 「필요 단축」 보기의 목표 팝업도 필요 단축 일정과 **같은 부품**이라 직접 입력 칸이 선다(2026-11-11 사용자 고칠 것 Q2-26 — 부품을 가르지 않아 넓게 입힘). 다섯 밖 값(175%)을 넣으면 곧바로 닫히며 그 목표로 도면 · 요약을 그리고(계획은 필요 단축 일정과 같은 키 · 같은 길로 그 값 하나를 더한다), 범위 밖은 칸 밑 거부 한 줄이다. 「도면에서 보기」 주소의 `target` 도 같은 범위로 받는다. — `tests/test_space_shortening_layer_page.py::test_a_target_typed_in_the_space_picker_paints_that_target_with_the_same_part` · 확신 하
+  - 손으로 봄 — 못 푼 기대 `LEVEL_ENTRY_KEY`(코어 글을 풀지 못함)
   - 같음 화면 값 `space_shortening_level_v1` = `1.1`
   - 같음 화면 값 `space_shortening_level_v1` = `1.75`
   - 보임 「목표 175%」

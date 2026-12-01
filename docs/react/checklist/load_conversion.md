@@ -562,7 +562,7 @@
   - 다름 「— · none」 차례
   - 안 보임 「계산 멈춤」
 - [ ] Capa 시나리오 탭이 닫힌 회차에도 그 본문은 그린다 — 그 회차의 「점검」 칸은 세지 않는다. — `tests/test_scenario_input_check.py::test_a_hidden_tab_draws_the_table_without_counting` · 확신 하
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `CHECKS_KEY`(코어 글을 풀지 못함)
 - [ ] 누른 회차에 함께 닿은 고름이 그린 리비전과 다르면 아무것도 하지 않고 단추 곁에 알린다. — `tests/test_scenario_input_check.py::test_a_press_after_another_pick_does_nothing` · 확신 하
   - 같음 화면 값 `active_persisted_revision_id` = `base`
 - [ ] 누른 줄의 리비전 — 목록이 다른 시나리오를 「상세」 칸에 연 채여도 누른 회차에 「점검」 칸을 열고(탭 길 마지막 칸은 콜백이 연다) 그 시나리오 · 리비전을 고른다(최신도 올라와 있는 것도 아닌 리비전이어도 고름 씨앗이 덮지 않는다). 「점검」 칸이 서지 않는 회차에 남은 대상은 꺼내지 않고(다음 앱 전체 회차 앞에서 알림 칸이 버린다 — `test_alert_center`), 한 번 쓴 뒤에는 사용자가 고른 줄이 이긴다. — `tests/test_scenario_input_check.py::test_a_pressed_target_is_picked_when_the_check_side_shows` · 확신 하
@@ -571,6 +571,7 @@
   - 같음 화면 값 `active_persisted_revision_id` = `base`
   - 앞이 같음 「됨 · 확인 」
 - [ ] 점검을 읽지 못하면 「데이터 Error」 마크(`SC-02`)이고 리비전 표는 남는다 — 다른 리비전을 고를 수 있다. — `tests/test_scenario_input_check.py::test_a_read_failure_is_the_data_error_mark_and_the_table_stays` · 확신 하
+  - 손으로 봄 — 못 푼 기대 `CHECKS_KEY`(코어 글을 풀지 못함)
   - 안 보임 「계산 멈춤」
 - [ ] 고르지 않은 리비전은 「—」 이고, 고르면 그 회차에 「됨 · 확인 n」 이 선다. 다른 리비전으로 옮겨도 이 세션에서 센 글은 남는다(시안 ga-stop). — `tests/test_scenario_input_check.py::test_a_revision_turns_from_dash_to_its_count_when_picked_and_keeps_it` · 확신 하
   - 같음 「— · none」 차례
@@ -605,6 +606,7 @@
   - 같음 「input_check_wide」 — session_state
 - [ ] 오른쪽 칸은 다섯이고 「점검」 은 「상세」 다음이다. 「상세」 칸에서 리비전을 골라도 세지 않고 (UI-PRF-01), 「점검」 칸이 열린 회차에 고른 리비전 하나만 센다. — `tests/test_scenario_input_check.py::test_the_check_panel_is_the_second_of_five_and_counts_only_when_open` · 확신 하 · 규칙 UI-PRF-01
   - 같음 「상세 · 점검 · 저장 전 변경 · 공식 이력 · 보관함」 차례
+  - 손으로 봄 — 못 푼 기대 `CHECKS_KEY`(코어 글을 풀지 못함)
   - 같음 「checks」 — mode
   - 같음 「됨 · done」 차례
   - 앞이 같음 「r」

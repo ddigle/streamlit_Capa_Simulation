@@ -33,6 +33,7 @@
   - 안 보임 「보관합니다」 — label · checkbox
   - 보임 「보관할 수 없습니다」 — help · button · label
   - 보임 「보관합니다」 — label · checkbox
+  - 손으로 봄 — 못 푼 기대 `ARCHIVE_LOCK_HELP`(코어 글을 풀지 못함)
   - 보임 「새 리비전 저장·공식버전 지정이 막힙니다」 — help · button · label
   - 안 보임 「보관하면」 — value
   - 같음 「보관하면 목록에서 숨겨지고 새 리비전 저장·공식버전 지정이 막힙니다. HOME 「비교 · 주요 Case」 로 고른 시나리오면 그 지정이 함께 비워지고 다시 꺼내도 돌아오지 않습니다.」 — help · button · label
@@ -142,6 +143,7 @@
   - 안 보임 「보관합니다」 — label · checkbox
   - 보임 「보관할 수 없습니다」 — help · button · label
   - 보임 「보관합니다」 — label · checkbox
+  - 손으로 봄 — 못 푼 기대 `ARCHIVE_LOCK_HELP`(코어 글을 풀지 못함)
   - 보임 「새 리비전 저장·공식버전 지정이 막힙니다」 — help · button · label
   - 안 보임 「보관하면」 — value
   - 같음 「보관하면 목록에서 숨겨지고 새 리비전 저장·공식버전 지정이 막힙니다. HOME 「비교 · 주요 Case」 로 고른 시나리오면 그 지정이 함께 비워지고 다시 꺼내도 돌아오지 않습니다.」 — help · button · label
@@ -425,6 +427,7 @@
   - 보임 「빠진 수요 복제를 저장했습니다」 — value
   - 안 보임 「소요대수에 들지 않은 수요」 — value · warning
   - 같음 「FL-03 · check」 차례 — code · level
+  - 손으로 봄 — 못 푼 기대 `REQUIRED_TAB_GOTO`(코어 글을 풀지 못함)
   - 안 보임 화면 값 `scenario_list_check_target`
 - [ ] 「모두 버리기」 는 확인 팝오버를 지나 고침 · 순서를 비우고 세대를 올린다 — 연 시나리오는 남는다. 옛 화면에 닿은 둘째 누름은 세대가 달라 아무 일도 없다. 그 뒤 온 옛 세대 고침은 세어 알린다. — `tests/test_scenario_management_page.py::test_discard_all_clears_the_edits_keeps_the_open_row_and_raises_the_generation` · 확신 중
   - 같음 「모두 버리기 확인」 button `scenario_list_discard_confirm_v1` — label · button
@@ -457,6 +460,7 @@
   - 안 보임 「부하량에서 빠진 계획」 — value · warning
   - 보임 「부하량에서 빠진 계획」 — value
   - 같음 「FL-03 · check」 차례 — code · level
+  - 손으로 봄 — 못 푼 기대 `REQUIRED_TAB_GOTO`(코어 글을 풀지 못함)
   - 안 보임 화면 값 `scenario_list_check_target`
 - [ ] 가상 제품이 없는 리비전은 전과 같다 — 경고·확인 체크 없이 버튼이 바로 열린다. — `tests/test_scenario_management_page.py::test_official_release_without_virtual_products_asks_nothing` · 확신 중
   - 앞이 같음 「**v…** · 」 (틀) — value · markdown
@@ -813,6 +817,7 @@
   - 안 보임 「
 
 」 (소스 조각) — full
+  - 손으로 봄 — 못 푼 기대 `adapter.CUSTOM_TABLE_MISSING`(코어 글을 풀지 못함)
 - [ ] 변수가 없으면 상태 알림 `AD-04` 가 서고 전문에 그 변수 이름과 채울 자리가 든다 — 자리에는 아무것도 그리지 않는다(설계 규칙 UI-NTF-02 · UI-TXT-08). 전문은 조회 SQL → CUSTOM 원천 표 → 패키지 차례이고 짧은 글은 그 가운데 앞선 하나다(알림창 한 줄 안 — `alerts.SHORT_LIMIT`). — `tests/test_bigdataquery_registration.py::test_ad04_names_the_missing_custom_table_variable` · 확신 하 · 규칙 UI-NTF-02, UI-TXT-08
   - 안 보임 error — error
   - 안 보임 warning — warning
@@ -883,6 +888,7 @@ _render_oversized_conflict_download()
   - 보임 「DB 조회 후 시나리오 저장」 — label · button
 - [ ] (catalog list is drawn with a fixed height for scrolling) — `tests/test_bigdataquery_registration.py::test_catalog_list_is_drawn_with_a_fixed_height_for_scrolling` · 확신 하
   - 보임 「시뮬레이션 코드」 — value · dataframe
+  - 손으로 봄 — 못 푼 기대 `registration.CATALOG_LIST_HEIGHT_PX`(코어 글을 풀지 못함)
 - [ ] 글자 칸이 다 차고 기간만 비면 기간 글 하나다 — 채우는 규칙은 칸 풍선이 말하므로 거듭하지 않는다. — `tests/test_bigdataquery_registration.py::test_only_a_blank_period_says_the_short_period_refusal` · 확신 하
   - 같음 「상세 조회 기간을 지정하거나 「원천 DB 등록시점」을 적으세요.」 차례 — value · error
 - [ ] 고른 코드의 원천 등록일 7일 전 ~ 3일 뒤로 두 칸을 채운다(2026-09-29 사용자 결정 A+B). — `tests/test_bigdataquery_registration.py::test_picking_a_code_fills_the_detail_window_around_its_registration_date` · 확신 하
@@ -984,6 +990,7 @@ _render_oversized_conflict_download()
   - 같음 「시뮬레이션명 · 코드 · PLAN 의 부분 일치로 목록을 좁힙니다(공백은 AND). 행이 많으면 표 조작이 느릴 수 있어 검색어로 좁힙니다.」 — help · text_input
 - [ ] 설비 CSV 칸은 `server.maxUploadSize`(앱 전체 상한)를 물려받지 않고 50MB 로 막는다. — `tests/test_equipment_csv_upload_limit.py::test_the_equipment_csv_upload_box_has_its_own_limit_below_the_server_limit` · 확신 하
   - 같음 「또는 CSV 파일 업로드」 차례 — label · file_uploader
+  - 손으로 봄 — 못 푼 기대 `CSV_UPLOAD_LIMIT_MB`(코어 글을 풀지 못함)
 - [ ] 리비전 상자가 전부를 실으면(결정 A4) 선택지가 세션이 드는 지난 이름 상한(256)보다 많다. 빠른 두 번 누름의 둘째 회차는 브라우저가 이름을 바꾸기 전 글자를 보내는데, 상한이 지금 글자까지 지워 번호 큰 최근 리비전의 옛 글자를 잊으면 고름이 기본값으로 튀고 그 회차 누름이 엉뚱한 리비전에 걸린다 — 지금 글자는 늘 든다. — `tests/test_equipment_revision_list_limit.py::test_a_renamed_recent_choice_survives_a_box_longer_than_the_name_memory` · 확신 하
   - 같음 「rev-…|False」 (틀) — value · markdown
 - [ ] 설비 마스터 탭 저장 이력 — 표와 「조회 리비전」 상자도 전부 싣는다(머리 한 줄에 한도 글이 붙지 않는다). — `tests/test_equipment_revision_list_limit.py::test_the_save_history_holds_every_revision` · 확신 하
@@ -1187,7 +1194,7 @@ _render_oversized_conflict_download()
   - 앞이 같음 「새 리비전 r3 · 비가동 」
   - 보임 「기존 리비전 · 공통 대장 · 다른 설비 시나리오는 그대로입니다」 — help · button
 - [ ] 리비전 표 「출처」 칸은 내용 폭을 따르지 않고 가장 긴 값 「배치 차이 정리」 가 드는 폭을 받는다 — 1600 에서도 「배치 차이 정」 으로 잘렸다(캔버스 표라 그림으로 잰 값). — `tests/test_equipment_scenario_section_layout.py::test_the_origin_column_fits_its_longest_word` · 확신 하
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `REVISION_ORIGIN_COLUMN_WIDTH`(코어 글을 풀지 못함)
 - [ ] 이름 바로 뒤에 조사를 붙이지 않는다 — 라틴 글자로 끝나는 이름(「가정 P」)도 「(으)로」 같은 겸용 조사 없이 읽힌다(E2E r2 #83). — `tests/test_equipment_scenario_section_layout.py::test_the_rename_notice_puts_no_particle_right_after_the_new_name` · 확신 하
   - 보임 「설비 시나리오 이름을 바꿨습니다 — 새 이름 「…」.」 (틀)
   - 같음 「운영 일정」
@@ -1326,7 +1333,7 @@ _render_oversized_conflict_download()
   - 다름 「— · none」 차례
   - 안 보임 「계산 멈춤」
 - [ ] Capa 시나리오 탭이 닫힌 회차에도 그 본문은 그린다 — 그 회차의 「점검」 칸은 세지 않는다. — `tests/test_scenario_input_check.py::test_a_hidden_tab_draws_the_table_without_counting` · 확신 하
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `CHECKS_KEY`(코어 글을 풀지 못함)
 - [ ] 누른 회차에 함께 닿은 고름이 그린 리비전과 다르면 아무것도 하지 않고 단추 곁에 알린다. — `tests/test_scenario_input_check.py::test_a_press_after_another_pick_does_nothing` · 확신 하
   - 같음 화면 값 `active_persisted_revision_id` = `base`
 - [ ] 누른 줄의 리비전 — 목록이 다른 시나리오를 「상세」 칸에 연 채여도 누른 회차에 「점검」 칸을 열고(탭 길 마지막 칸은 콜백이 연다) 그 시나리오 · 리비전을 고른다(최신도 올라와 있는 것도 아닌 리비전이어도 고름 씨앗이 덮지 않는다). 「점검」 칸이 서지 않는 회차에 남은 대상은 꺼내지 않고(다음 앱 전체 회차 앞에서 알림 칸이 버린다 — `test_alert_center`), 한 번 쓴 뒤에는 사용자가 고른 줄이 이긴다. — `tests/test_scenario_input_check.py::test_a_pressed_target_is_picked_when_the_check_side_shows` · 확신 하
@@ -1335,6 +1342,7 @@ _render_oversized_conflict_download()
   - 같음 화면 값 `active_persisted_revision_id` = `base`
   - 앞이 같음 「됨 · 확인 」
 - [ ] 점검을 읽지 못하면 「데이터 Error」 마크(`SC-02`)이고 리비전 표는 남는다 — 다른 리비전을 고를 수 있다. — `tests/test_scenario_input_check.py::test_a_read_failure_is_the_data_error_mark_and_the_table_stays` · 확신 하
+  - 손으로 봄 — 못 푼 기대 `CHECKS_KEY`(코어 글을 풀지 못함)
   - 안 보임 「계산 멈춤」
 - [ ] 고르지 않은 리비전은 「—」 이고, 고르면 그 회차에 「됨 · 확인 n」 이 선다. 다른 리비전으로 옮겨도 이 세션에서 센 글은 남는다(시안 ga-stop). — `tests/test_scenario_input_check.py::test_a_revision_turns_from_dash_to_its_count_when_picked_and_keeps_it` · 확신 하
   - 같음 「— · none」 차례
@@ -1369,6 +1377,7 @@ _render_oversized_conflict_download()
   - 같음 「input_check_wide」 — session_state
 - [ ] 오른쪽 칸은 다섯이고 「점검」 은 「상세」 다음이다. 「상세」 칸에서 리비전을 골라도 세지 않고 (UI-PRF-01), 「점검」 칸이 열린 회차에 고른 리비전 하나만 센다. — `tests/test_scenario_input_check.py::test_the_check_panel_is_the_second_of_five_and_counts_only_when_open` · 확신 하 · 규칙 UI-PRF-01
   - 같음 「상세 · 점검 · 저장 전 변경 · 공식 이력 · 보관함」 차례
+  - 손으로 봄 — 못 푼 기대 `CHECKS_KEY`(코어 글을 풀지 못함)
   - 같음 「checks」 — mode
   - 같음 「됨 · done」 차례
   - 앞이 같음 「r」
@@ -1621,7 +1630,7 @@ _render_oversized_conflict_download()
 - [ ] CUSTOM 원천 표 환경변수 · 조회 SQL · bigdataquery 패키지가 모두 없어도 CSV 길은 열린다 — DB 저장 단추는 잠기고 `AD-04` 는 그대로 서지만, CSV 저장은 파일 CUSTOM 으로 시나리오를 올린다. — `tests/test_source_csv_registration.py::test_csv_save_is_open_without_custom_table_sql_or_package` · 확신 하
   - 손으로 봄(위 문장으로)
 - [ ] CUSTOM 원천 끄개를 내려도 CSV 저장은 파일 CUSTOM 을 그대로 쓴다 — `custom_check` None 은 「대조 없음」 이지 끔이 아니라 `SC-06` · 「CUSTOM 원천 붙이지 않음」 메모 조각이 서지 않는다. — `tests/test_source_csv_registration.py::test_csv_save_under_the_custom_source_switch_off_has_no_sc06_or_off_memo` · 확신 하
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `SWITCHED_OFF_MEMO`(코어 글을 풀지 못함)
 - [ ] 저장하지 못한 까닭은 단추 아래 결과 칸에 서고 아무것도 저장하지 않는다 — 같은 이름 · 빈 필수 칸(한 번에) · 등록시점 꼴 · 같은 코드의 다른 원천(원천 코드 불변 — 파일로 다시 받는 길도 말함). — `tests/test_source_csv_registration.py::test_same_name_blank_fields_bad_time_and_changed_source_stop_in_the_result_slot` · 확신 하
   - 같음 「같은 이름의 시나리오가 이미 있습니다. 이름을 바꿔 저장하세요.」 차례 — value · error
   - 같음 「필수 칸이 비어 있습니다: 원천 시뮬레이션명, 저장할 시나리오명」 차례 — value · error
@@ -1651,6 +1660,7 @@ _render_oversized_conflict_download()
 - [ ] 파일 id 가 같으면 다시 흘려 읽지 않는다(설계 규칙 UI-PRF-01) — 탭 본문은 회차마다 돈다. — `tests/test_source_csv_registration.py::test_the_same_file_is_read_once_across_reruns` · 확신 하 · 규칙 UI-PRF-01
   - 손으로 봄(위 문장으로)
 - [ ] 올림 칸은 서버 상한을 물려받지 않고 칸 고유 상한 50MB 로 막는다 — 칸 안내 「50MB per file」 과 브라우저가 올리기 전에 막는 크기가 이 값이다. 라벨은 접어 접근성 이름으로만 남는다. — `tests/test_source_csv_registration.py::test_the_source_csv_uploader_has_its_own_limit` · 확신 하
+  - 손으로 봄 — 못 푼 기대 `route.SOURCE_CSV_UPLOAD_LIMIT_MB`(코어 글을 풀지 못함)
   - 같음 「원천 CSV」 — label
   - 같음 「.csv」 차례
 - [ ] 올리면 목록 한 행(코드 하나 — 첫 행이 골라짐)과 등록 칸 처음 값이 서고, 저장하면 DB 등록과 같은 저장 길로 시나리오가 선다. 원천 유형은 `CSV_CORE_DATA_UPLOAD`, 메모 꼬리는 파일 이름과 CUSTOM 파일 값 종류 수이고, 성공 알림은 DB 등록과 같은 글이다. 저장하면 올림 칸이 비고 업로드 관리자가 쥔 바이트도 지운다. 합성 시드 — 샘플 관측. — `tests/test_source_csv_registration.py::test_uploading_a_csv_fills_the_form_and_saves_a_csv_scenario` · 확신 하

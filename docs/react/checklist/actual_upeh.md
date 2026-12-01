@@ -29,13 +29,14 @@
 - [ ] 상세 분석의 조회 조건(분석 기간 · 공정 · 제품)은 사이드바 「효율 실적 조건」 카드이고 그 탭이 열린 회차에만 선다(2026-11-09 보드 T8 — 구현 중 화면도 지금 사이드바로, 설계 규칙 UI-LAY-02). 카드가 없는 회차를 지나도 고른 값은 남는다(`persist_state`). — `tests/test_performance_actual_tabs.py::test_the_detail_conditions_stand_in_the_sidebar_card_while_the_tab_is_open` · 확신 하 · 규칙 UI-LAY-02
   - 같음 「분석 기간 · 공정 · 제품」 차례 — label
 - [ ] 지표의 뜻(무엇을 재는가 · 기준이 어디서 오는가)은 머리 캡션이 아니라 실적 칸 풍선이다. — `tests/test_performance_actual_tabs.py::test_the_metric_meaning_is_the_tooltip_of_the_actual_card` · 확신 하
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `EFFICIENCY_METRIC.description`(코어 글을 풀지 못함)
 - [ ] (the open action tab shows the priority table) — `tests/test_performance_actual_tabs.py::test_the_open_action_tab_shows_the_priority_table` · 확신 하
   - 손으로 봄(위 문장으로)
 - [ ] (the open summary shows the same numbers) — `tests/test_performance_actual_tabs.py::test_the_open_summary_shows_the_same_numbers` · 확신 하
   - 같음 「…개」 (틀) — label · value · metric
 - [ ] 샘플을 끄면 「연결되면 계산할 것」 네 줄은 제목 풍선이다 — 자리에는 제목과 연결 대기 표지 한 줄뿐이다(설계 규칙 UI-LAY-10 · UI-TXT-01, 사용자 답 desc-blocks). — `tests/test_performance_actual_tabs.py::test_the_pending_screen_keeps_what_it_will_calculate_in_the_title_tooltip` · 확신 하 · 규칙 UI-LAY-10, UI-TXT-01
   - 보임 「연결되면 계산할 것」 — help · markdown · value
+  - 손으로 봄 — 못 푼 기대 `EFFICIENCY_METRIC.gap_formula`(코어 글을 풀지 못함)
   - 보임 「<strong>… 연결 대기</strong>」 (틀) — body · html
 - [ ] (the priority table is built once and only for an open tab that uses it) — `tests/test_performance_actual_tabs.py::test_the_priority_table_is_built_once_and_only_for_an_open_tab_that_uses_it` · 확신 하
   - 손으로 봄(위 문장으로)

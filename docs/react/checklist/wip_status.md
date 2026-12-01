@@ -174,6 +174,7 @@
 
 - [ ] 탭 이름은 「(구현중)」 을 떼고, 그 말은 이름 곁 「구현중」 표지 + 풍선이 한다(2026-11-09 보드 T8 (가) — 본문 머리에는 배지 줄을 두지 않는다). 풍선은 선언의 원천 이름이고, 샘플을 켠 동안만 「합성 샘플로 미리 봄」 을 붙인다. — `tests/test_page_tabs.py::test_a_tab_label_drops_only_the_implementing_suffix` · 확신 상 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
   - 같음 「표준 대비 재공 현황」 — label
+  - 손으로 봄 — 못 푼 기대 `WIP_STATUS.title`(코어 글을 풀지 못함)
   - 같음 「구현 중 — 재공 실적 DB 미연결 · 화면은 합성 샘플로 미리 봄」 — wip
   - 같음 「」 — wip
   - 같음 「구현 중 — 재공 실적 DB 미연결」 — wip

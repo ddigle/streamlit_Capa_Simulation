@@ -235,6 +235,8 @@ def read_module(path: Path, helper_names: set[str]) -> Module:
         elif isinstance(node, ast.AnnAssign) and node.value is not None:
             targets, value = [node.target], node.value
         literal = _literal(value) if value is not None else None
+        if literal is None and isinstance(value, ast.Name):
+            literal = consts.get(value.id)  # 별칭(`ALIAS = BASE`)은 한 단계 따라간다
         for target in targets:
             if isinstance(target, ast.Name) and literal is not None:
                 consts[target.id] = literal
@@ -329,6 +331,8 @@ class Resolver:
                         elif isinstance(node, ast.AnnAssign) and node.value is not None:
                             targets, value = [node.target], node.value
                         literal = _literal(value) if value is not None else None
+                        if literal is None and isinstance(value, ast.Name):
+                            literal = consts.get(value.id)  # 별칭은 한 단계 따라간다
                         for target in targets:
                             if isinstance(target, ast.Name) and literal is not None:
                                 consts[target.id] = literal
@@ -501,6 +505,20 @@ class CheckReader:
                 check["where"] = where
             self.add(check)
 
+    def core_name(self, node: ast.AST) -> bool:
+        """코어(`capa_simulation`)에서 들인 이름(또는 그 속성)인가 — 글자로 풀려 했던 기대."""
+        if isinstance(node, ast.Name):
+            return node.id in self.module.capa_imports
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+            return node.value.id in self.module.capa_imports
+        return False
+
+    def unresolved(self, node: ast.AST) -> None:
+        """풀지 못한 기대 — 조용히 빼지 않고 「손으로 볼 것」 줄로 남겨 부분 포착임을 드러낸다."""
+        self.add(
+            {"find": None, "expect": "manual", "note": "못 푼 기대", "source": ast.unparse(node)}
+        )
+
     def compare(self, node: ast.Compare, negated: bool, env: dict[str, tuple[str, ...]]) -> None:
         if len(node.ops) != 1:
             return
@@ -526,6 +544,8 @@ class CheckReader:
                     negated,
                     env,
                 )
+            elif self.core_name(left):
+                self.unresolved(left)
             return
         if not isinstance(op, (ast.Eq, ast.NotEq, ast.Is, ast.IsNot)):
             return
@@ -575,6 +595,10 @@ class CheckReader:
                 if not isinstance(other, ast.Constant):
                     self.text_checks(texts, other, expect, env)
                     return
+        for value in (right, left):
+            if self.core_name(value) and not self.resolver.text(self.module, value, env):
+                self.unresolved(value)
+                return
 
     def state(
         self,
@@ -960,6 +984,8 @@ def _check_md(check: dict[str, object]) -> str:
     find = check["find"]
     expect = EXPECT_KO[str(check["expect"])]
     if find is None:
+        if check.get("note"):
+            return f"{expect} — {check['note']} `{check.get('source', '')}`(코어 글을 풀지 못함)"
         return f"{expect}(위 문장으로)"
     assert isinstance(find, dict)
     parts: list[str] = []

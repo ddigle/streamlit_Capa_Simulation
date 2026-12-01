@@ -501,6 +501,7 @@
   - 같음 「check」 — level
   - 같음 「UPEH 가정 110% 미적용(공식 소요) — 공정 Capa 상세」 — short
   - 앞이 같음 「제약 시뮬레이션 — UPEH 가정 110% 미적용」 — full
+  - 손으로 봄 — 못 푼 기대 `UPEH_SCREEN`(코어 글을 풀지 못함)
   - 같음 「schedule」 button_group `constraint_sim_mode` — value · button_group
   - 보임 「UPEH 가정 미적용 · 입력 비가동 알림도 제약 영향 모드와 같습니다」
   - 안 보임 「머리 줄 표지」
@@ -588,6 +589,7 @@
   - 끝이 같음 「%」
   - 보임 「 · 확보율 」
 - [ ] (the units help says which units to count) — `tests/test_modification_schedule_page.py::test_the_units_help_says_which_units_to_count` · 확신 하
+  - 손으로 봄 — 못 푼 기대 `UNITS_HELP`(코어 글을 풀지 못함)
   - 보임 「아직 개조하지 않은」 — help · number_input
   - 보임 「개조된 채 들어오는 신규」 — help · number_input
 - [ ] 동시 상한 「없음」 이면 칸이 빈다 — 4를 치면 상한 4대가 정본이 되고, 대수를 늘려도 그대로다 (칸이 개조 대수를 보이던 때는 같은 값을 쳐도 콜백이 돌지 않아 상한이 조용히 사라졌다). — `tests/test_modification_schedule_page.py::test_typing_the_shown_concurrency_value_keeps_the_cap` · 확신 하

@@ -191,3 +191,65 @@ def test_a_vanished_hand_table_component_stops_the_generator(tmp_path: Path) -> 
     (tmp_path / "src/capa_simulation/components" / f"{SHELL_ADD[0]}.py").unlink()
     with pytest.raises(SystemExit, match=SHELL_ADD[0]):
         main(["--check"], root=tmp_path)
+
+
+def test_an_alias_is_followed_and_an_unresolved_core_text_is_not_dropped(tmp_path: Path) -> None:
+    """코어 별칭 상수(`ALIAS = BASE`)는 한 단계 따라가 그 글을 찾을 것으로 두고(그 글이 바뀌면
+    --check 가 운다), 끝내 풀지 못한 코어 이름은 조용히 빼지 않고 「못 푼 기대」 손으로 볼 줄로
+    남긴다(D8)."""
+    _demo_tree(tmp_path)
+    (tmp_path / "src/capa_simulation/texts.py").write_text(
+        '# Purpose: 합성.\nBASE = "원래 안내"\nALIAS = BASE\nMADE = "".join(["지은", "글"])\n',
+        encoding="utf-8",
+    )
+    test = tmp_path / "tests/test_demo_page.py"
+    source = DEMO_TEST.replace(
+        "from streamlit.testing.v1 import AppTest",
+        "from streamlit.testing.v1 import AppTest\n\nfrom capa_simulation.texts import ALIAS, MADE",
+    ).replace(
+        '    assert app.button(key="demo_go")',
+        "    assert ALIAS in app.markdown[1].value\n    assert MADE in app.markdown[2].value\n"
+        '    assert app.button(key="demo_go")',
+    )
+    test.write_text(source, encoding="utf-8")
+    assert main([], root=tmp_path) == 0
+    page = json.loads((tmp_path / OUT_DIR / "demo_page.json").read_text(encoding="utf-8"))
+    checks = page["items"][0]["checks"]
+    assert {"find": {"text": "원래 안내"}, "expect": "present", "where": ["value", "markdown"]} in (
+        checks
+    )
+    assert {"find": None, "expect": "manual", "note": "못 푼 기대", "source": "MADE"} in checks
+    markdown = (tmp_path / OUT_DIR / "demo_page.md").read_text(encoding="utf-8")
+    assert "못 푼 기대 `MADE`" in markdown
+    (tmp_path / "src/capa_simulation/texts.py").write_text(
+        '# Purpose: 합성.\nBASE = "바뀐 안내"\nALIAS = BASE\nMADE = "".join(["지은", "글"])\n',
+        encoding="utf-8",
+    )
+    assert main(["--check"], root=tmp_path) == 1
+
+
+def test_every_disposition_row_points_at_a_current_checklist_item() -> None:
+    """점검표 처분 기록(`docs/react/checklist_eval/`)의 항목 id 는 지금 점검표에 있어야 한다 —
+    시험이 바뀌거나 사라지면 처분이 지킨 적 없는 항목을 가리키는 것이 드러난다(D8). 처분 합계도
+    맞는다."""
+    eval_dir = ROOT / "docs" / "react" / "checklist_eval"
+    pages = {
+        path.stem: json.loads(path.read_text(encoding="utf-8"))
+        for path in (ROOT / OUT_DIR).glob("*.json")
+        if path.stem not in ("index",)
+    }
+    known = {
+        item["id"].removeprefix("tests/").replace(".py::", "::")
+        for page in pages.values()
+        for item in page.get("items", [])
+    }
+    files = sorted(eval_dir.glob("*.json"))
+    assert files, "처분 기록이 없다"
+    for path in files:
+        record = json.loads(path.read_text(encoding="utf-8"))
+        missing = [row["id"] for row in record["rows"] if row["id"] not in known]
+        assert not missing, (path.name, missing[:5])
+        counted: dict[str, int] = {}
+        for row in record["rows"]:
+            counted[row["verdict"]] = counted.get(row["verdict"], 0) + 1
+        assert counted == record["summary"], path.name

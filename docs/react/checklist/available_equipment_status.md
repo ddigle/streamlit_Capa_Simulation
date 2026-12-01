@@ -767,7 +767,7 @@
 - [ ] 표 고르기 · 오른쪽 칸을 바꾸는 누름은 구역 회차 하나다 — 구역이 이벤트 칸에 쓰는 자리는 앱 전체 회차와 같다. 작은 편집표에 적용하지 않은 편집이 생기거나 걷히면(탭 점 · 떠나기 확인) 편집표 콜백 끝에서 올라간다 — 구역 본문은 돌지 않고 올라간 앱 전체 회차가 편집표를 한 번 그린다(AGENTS 9장 R8 — 편집표는 떠나기 명부 밖이다). — `tests/test_equipment_master_scope_runs.py::test_switching_the_table_or_the_side_stays_in_the_scope` · 확신 중
   - 손으로 봄(위 문장으로)
 - [ ] 끄개(`CAPA_EDITOR_SCOPES=off`)면 탭 ① 은 구역을 세우지 않는다 — 미저장이 서는 첫 칸도 미저장 표시가 그대로인 다음 칸도 앱 전체 회차 하나(`[[]]`)이고 그 회차의 feed 가 ack 를 싣는다. 묶음 쉼은 지난 판 값(`grid_shared.ORDINARY_SEND_MS`)이다. — `tests/test_equipment_master_scope_runs.py::test_with_scopes_off_a_cell_edit_runs_the_whole_app` · 확신 중
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `grid_shared.ORDINARY_SEND_MS`(코어 글을 풀지 못함)
 
 ### tests/test_equipment_master_tab.py
 
@@ -824,6 +824,7 @@
 - [ ] 메뉴 「엑셀·CSV」 의 「엑셀·CSV로 한꺼번에」 는 같은 팝업을 열고 메뉴는 팝업 뒤에 남지 않는다 — 세대 꼬리 key 로 닫힌 채 다시 선다(여닫힘을 받으면 메뉴를 열 때마다 회차가 돈다). 닫힌 뒤 초점을 메뉴 단추로 돌리도록 불러오기 data 가 그 길을 말한다. 다른 길로 열면 그 표지가 걷힌다. — `tests/test_equipment_master_tab.py::test_the_data_menu_opens_the_import_dialog_and_closes_itself` · 확신 중
   - 같음 「엑셀·CSV」
   - 같음 「equipment_master_data_menu_v1__g0」 차례
+  - 손으로 봄 — 못 푼 기대 `emg.TOOLS_KEY`(코어 글을 풀지 못함)
   - 같음 화면 값 `equipment_master_data_menu_generation_v1` = `1`
   - 같음 「equipment_master_data_menu_v1__g1」 차례
 - [ ] (the first data goes through the import dialog and one revision save) — `tests/test_equipment_master_tab.py::test_the_first_data_goes_through_the_import_dialog_and_one_revision_save` · 확신 중
@@ -1020,6 +1021,7 @@
   - 보임 「설비 DB 를 읽지 못해」 — help · button
 - [ ] 「가용설비 설정」 은 사이드바 상자다(2026-11-03 사용자 지시 — 설정 단추는 사이드바 상자로). — `tests/test_equipment_pages.py::test_the_settings_box_stands_in_the_sidebar_above_the_card_on_every_tab` · 확신 상 · 파일 단위 규칙 UI-DAT-11, UI-DAT-12, UI-LAY-01
   - 같음 「가용설비 설정」
+  - 손으로 봄 — 못 푼 기대 `SETTINGS_BOX_KEY`(코어 글을 풀지 못함)
   - 안 보임 「equipment_settings_open_v1」 — button · main
   - 같음 「가용설비 설정」 — label · button · sidebar
   - 보임 「공정별 Cut-off」 — help · button · sidebar
@@ -1165,7 +1167,7 @@
   - 같음 「셋업 실무」 — name
   - 같음 「overlay」 — space
 - [ ] 설비 데이터를 읽지 않던 Qual 마감 계산기 탭은 필요 단축 일정 팝업으로 옮겼다(2026-10-24) — 가용설비 현황에는 줄을 빼는 탭이 없다. — `tests/test_equipment_scenario_session.py::test_every_equipment_tab_has_the_equipment_row` · 확신 상
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `AVAILABLE_EQUIPMENT_STATUS.equipment_scenario_tabs`(코어 글을 풀지 못함)
 - [ ] 남이 내 시나리오에 일정을 저장하면 세션은 고른 리비전 그대로다(고정) — 「최신 r2 있음」. — `tests/test_equipment_scenario_session.py::test_someone_elses_save_into_my_scenario_keeps_my_pin_and_marks_it_stale` · 확신 중
   - 같음 「overlay」 — space
 - [ ] (switching with unsaved edits needs the discard check and keeps the fab) — `tests/test_equipment_scenario_session.py::test_switching_with_unsaved_edits_needs_the_discard_check_and_keeps_the_fab` · 확신 중
@@ -1211,8 +1213,10 @@
   - 안 보임 「position: fixed」 (소스 조각)
 - [ ] 테두리 하나의 편집기 영역(`FRAME_KEY`) 안에 key 가로 칸(접지 않음, 간격 없음)이 서고 그 안 왼쪽·오른쪽 key 칸이다 — 표 구획에 따로 테두리가 없어 오른쪽 칸이 영역 안 서브페이지로 보인다. 오른쪽 칸은 칸막이 마운트 → 「오른쪽 칸」 고르기 → 본문 칸 차례다. 고른 칸(호기 상세·새 호기· 저장 전 변경 + 저장 구획·저장 이력)은 모두 본문 칸 안이다 — 본문 칸이 높이 상한 안에서 스크롤하고 칸막이·고르기는 그 위에 남는다(명세 15-3). — `tests/test_equipment_side_panel.py::test_the_right_column_holds_the_splitter_then_the_choice_then_one_body` · 확신 중 · 파일 단위 규칙 UI-LAY-09
   - 같음 「NONE」
+  - 손으로 봄 — 못 푼 기대 `emg.SIDE_CHOICE_KEY`(코어 글을 풀지 못함)
   - 보임 「test_place_equipment_grid_table」 (소스 조각)
   - 보임 「equipment_master_save_v1」 (소스 조각)
+  - 손으로 봄 — 못 푼 기대 `emg.SPLITTER_KEY`(코어 글을 풀지 못함)
 - [ ] 칸막이 data — 떠 있는 단추에 쓸 지금 칸 이름, 한계(CSS 와 같은 수), 줄·오른쪽 칸 key, 화면 탭 줄 선택자. 표에서 설비명을 누르거나(`open`) 첫 화면 「+ 새 호기」(`new`)로 오른쪽 칸을 연 회차에만 `reveal` 이 오른다 — 접혀 있으면 편다(누른 것이 보이게). 다시 그리기·고르기 바꿈은 올리지 않는다. — `tests/test_equipment_side_panel.py::test_the_splitter_names_the_open_panel_and_unfolds_when_the_table_opens_one` · 확신 중 · 파일 단위 규칙 UI-LAY-09
   - 같음 「호기 상세」 — label
   - 같음 「.st-key-page_tabs_strip」 (소스 조각) — cover
@@ -1470,6 +1474,7 @@
 - [ ] 칸 누름은 시트 프래그먼트만 돈다. 그 회차의 그림·근거 카드는 같은 선택의 앱 전체 회차와 같고, 이벤트 칸에는 늘 스타일만 든 `st.html` 셋 — 앱 전체 회차의 그 프래그먼트와 같은 자리 — 만 쓴다. — `tests/test_availability_sheet_panel.py::test_a_clicked_cell_reruns_only_the_sheet_with_the_full_run_output` · 확신 하
   - 손으로 봄(위 문장으로)
 - [ ] 호기 필터(조건 카드)는 앱 전체 회차다. 필터 중 시트의 칸 누름도 프래그먼트 회차이고 이벤트 칸 수가 같다. Static·GAP 칸은 「—」 이고 설비 일정 기준 칸은 걸린 호기만이다. — `tests/test_availability_sheet_panel.py::test_a_unit_filter_is_a_full_run_and_writes_the_same_event_slots` · 확신 하
+  - 손으로 봄 — 못 푼 기대 `tokens.TEXT_MUTED`(코어 글을 풀지 못함)
   - 같음 「EQ-1 · EQ-3」 차례 — value · dataframe
   - 보임 「호기 필터 중에는」 — value · caption
 - [ ] 같은 칸 다시 누르기 = 닫기(닫기 단추 없음). 빈 선택도 닫는다. 닫은 뒤 같은 칸은 한 번에 다시 열린다. 머리·축 밖의 점은 무시한다. 세대는 누를 때마다 오른다. — `tests/test_availability_sheet_panel.py::test_clicking_the_same_cell_again_closes_it_and_one_click_reopens_it` · 확신 하
@@ -1589,6 +1594,7 @@
   - 안 보임 「상태 이름으로 고르지」 — value · caption
   - 같음 화면 값 `equipment_explorer_as_of` = `date(2026, 10, 11)`
 - [ ] 「볼 내용」 다섯 단추 줄은 한 줄(nowrap)이라 390px 창에서 「단계 전환」 이 화면 밖으로 잘렸다 (E2E) — 그 칸(`st-key-` + `QUESTION_KEY`)의 단추 줄을 접는 스타일을 함께 그린다. — `tests/test_equipment_explorer.py::test_the_question_buttons_wrap_instead_of_running_off_a_narrow_window` · 확신 하
+  - 손으로 봄 — 못 푼 기대 `QUESTION_WRAP_STYLE`(코어 글을 풀지 못함)
   - 보임 「.st-key-equipment_explorer_question 」 (소스 조각)
   - 보임 「flex-wrap: wrap」 (소스 조각)
 - [ ] 볼 내용 · 보기 · 표현은 라벨 줄을 걷는다 — 라벨은 접근성 이름으로 남고(2026-11-09 상단 띠 재고 · 사용자 보드 T6) 세 칸의 뜻은 줄 끝 빈 캡션의 풍선 하나가 말한다(1.63 은 라벨을 숨기면 위젯 풍선도 숨긴다). 풍선은 `표현` 이 있는 보기(프래그먼트가 줄 끝에 쓴다)에도 없는 보기에도 하나다. — `tests/test_equipment_explorer.py::test_the_question_view_and_expression_switches_have_no_label_row` · 확신 하
@@ -1836,6 +1842,7 @@
   - 같음 「load_conversion」 — href
   - 같음 「」 — href
   - 같음 「page_tabs_strip」 — key
+  - 손으로 봄 — 못 푼 기대 `MAX_TABS`(코어 글을 풀지 못함)
   - 같음 「HOME」 — pages
   - 같음 「생산 계획」 — load_conversion · pages
 - [ ] 테마 단추의 「저장 안 함」 확인도 탭 점과 같은 판정이다 — 전에 빠져 있던 두 초안이 든다. — `tests/test_page_tabs.py::test_past_data_and_scenario_table_drafts_mark_their_tabs_and_the_theme_button` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
@@ -1866,6 +1873,7 @@
   - 같음 「산출 근거 · … · …」 (틀)
   - 안 보임 「산출 근거 ·」 — value · markdown
   - 안 보임 「④ 단축 근거」
+  - 손으로 봄 — 못 푼 기대 `AVAILABLE_EQUIPMENT_STATUS.href`(코어 글을 풀지 못함)
   - 앞이 같음 「공정 Capa 상세 — 」 — full
   - 보임 「설비 마스터가 없습니다」 — full
   - 안 보임 「설비 마스터가 없습니다」 — value · caption
@@ -1892,4 +1900,5 @@
   - 보임 「HBM·EDP」
   - 앞이 같음 「사용기준 HBM·EDP 밖 」 — short
   - 끝이 같음 「대 제외」 — short
+  - 손으로 봄 — 못 푼 기대 `AVAILABLE_EQUIPMENT_STATUS.href`(코어 글을 풀지 못함)
   - 안 보임 「tab」 (소스 조각)

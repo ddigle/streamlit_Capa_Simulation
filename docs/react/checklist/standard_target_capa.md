@@ -911,6 +911,8 @@ finally:
 - [ ] 부가 설명 글의 풍선(`caption_help`)은 준 줄에만 선다 — 부가 설명이 없으면 풍선도 서지 않는다(자리 글은 값 · 표지만이고 그 뜻은 풍선 — 설계 규칙 UI-TXT-04). — `tests/test_table_toolbar.py::test_the_heading_caption_carries_its_balloon_only_when_given` · 확신 하 · 규칙 UI-TXT-04
   - 손으로 봄(위 문장으로)
 - [ ] 표 제목 줄(`table_heading_row`)은 곁에 맨 CSV 단추(35px) · 「내려받기 ▾」 메뉴(28px) · 「표시 범위」 칸 무엇이 서든 35px 하나다 — 산출 결과 탭을 오가거나 소요대수 「상세」 를 켜고 끌 때 표 윗선이 그대로다(2026-11-11 다음 배포 물음 보드 C9 뒤 (나)). 높이는 줄 key 접두어로 걸고 서식은 메뉴 높이와 같은 앱 전체 서식 한 `st.html` 에 한 번 싣는다. 메뉴는 28px 그대로다. — `tests/test_table_toolbar.py::test_the_heading_row_is_one_height_whatever_stands_beside` · 확신 하 · 규칙 UI-PRF-03
+  - 손으로 봄 — 못 푼 기대 `TABLE_HEADING_ROW_HEIGHT_PX`(코어 글을 풀지 못함)
+  - 손으로 봄 — 못 푼 기대 `DOWNLOAD_MENU_HEIGHT_PX`(코어 글을 풀지 못함)
   - 같음 「<style>[class*="st-key-table_heading_row_"] { min-height: …px; }</style>」 (틀) (소스 조각)
   - 안 보임 「st-key-download_menu_」
 - [ ] 「내려받기 ▾」 메뉴 하나에 CSV 여럿(넘긴 차례) → 엑셀 칸(필요 단축 일정 CSV 줄 — CSV 셋 · 진척 비교 CSV 와 「진척 보고」, 2026-11-29 사용자 답). 기본 높이 메뉴(`compact=False` — 이웃이 기본 높이 팝오버인 줄, 설계 규칙 UI-CON-01)도 같은 꼴이고 CSV 가 없으면 엑셀 칸만 선다. — `tests/test_table_toolbar.py::test_the_menu_holds_many_csvs_then_the_excel_slot` · 확신 하 · 규칙 UI-CON-01
@@ -920,6 +922,7 @@ finally:
 - [ ] 한 쌍의 꼴 — 부르는 쪽 줄에 「내려받기 ▾」 메뉴 하나, 그 안에 CSV 단추 → 「시트 엑셀」 칸 (2026-11-10 답 Q2-7). 시트를 나중에 채워도(공정 Capa 상세 — 제품 행 표를 받은 뒤) 같은 자리 · 꼴이고, CSV 가 없으면 묶을 것이 없어 메뉴 없이 엑셀 칸만 줄에 선다. — `tests/test_table_toolbar.py::test_the_pair_is_one_download_menu_on_the_callers_row` · 확신 하 · 규칙 UI-LAY-11
   - 손으로 봄(위 문장으로)
 - [ ] 줄에 선 「내려받기 ▾」 메뉴(또는 CSV 가 없어 메뉴 없이 선 「시트 엑셀」 칸)의 높이는 네 자리(공정 Capa 상세 · 산출 결과 · Static 대비 일정 · 호기 목록) 모두 28px 하나다 — 높이는 `render_download_pair` 가 메뉴 · 칸에 다는 key 접두어로 걸고, 서식은 `app.py` 가 매 회차 보내는 앱 전체 서식에 한 번 싣는다(2026-11-11 남은 물음 보드 C9). 부르는 자리는 제 높이 서식을 두지 않는다. — `tests/test_table_toolbar.py::test_the_pair_menu_height_is_one_value_from_the_pair_helper` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-LAY-03
+  - 손으로 봄 — 못 푼 기대 `DOWNLOAD_MENU_HEIGHT_PX`(코어 글을 풀지 못함)
   - 앞이 같음 「<style>[class*="st-key-download_menu_"] button」 (소스 조각)
   - 보임 「height: …px;」 (틀) (소스 조각)
   - 같음 「download_menu_download_unit_capacity_csv」

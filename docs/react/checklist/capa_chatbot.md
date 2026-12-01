@@ -14,6 +14,7 @@
   - 같음 「Gap (%)」 (소스 조각) (조건부) — label · columns
   - 안 보임 「단위」 — columns · value · dataframe
   - 안 보임 「%」 — value · dataframe
+  - 손으로 봄 — 못 푼 기대 `TABLE_PERCENT_DIGITS`(코어 글을 풀지 못함)
 
 ## UI-TXT-01 · 설명 문장을 늘 띄워 두지 않는다
 

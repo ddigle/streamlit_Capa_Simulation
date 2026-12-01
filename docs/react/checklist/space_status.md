@@ -133,7 +133,7 @@
 > 판단: 이 조작 뒤 서버가 다시 계산해야 할 값이 있나? 팝업이면 다시 연 창의 서버 판정(여는 알림 · 확인 체크 잠금)이 처음 연 때와 같고, 팝업이 채운 공용 저장값이 남의 저장을 덮지 않나?
 
 - [ ] Space 화면 팝업(필요 단축 보기의 목표 확보율)을 여닫아도 페이지를 다시 계산하지 않는다 — 값 칸의 여는 콜백 뒤 호스트(`space_dialog_host`)만 돌고 닫기(X · 바깥 · Esc)도 호스트만 돈다(2026-11-08 사용자 결정 U5, 설계 규칙 UI-PRF-01). 닫으면 라디오 값을 지워 다시 열면 지금 목표로 선다. — `tests/test_space_sidebar_box.py::test_opening_and_closing_the_target_dialog_runs_only_the_space_host` · 확신 중 · 규칙 UI-PRF-01
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `LEVEL_FIELD_KEY`(코어 글을 풀지 못함)
 
 ## UI-PRF-03 · 틀 · 자리 · 스크롤은 흔들리지 않는다
 
@@ -294,6 +294,7 @@
 - [ ] 팝업 라디오만 최근 50개 — 넘으면 라디오 아래 한 줄이 전체 수와 더 옛 리비전을 고르는 자리(시나리오 관리 › 설비 시나리오)를 적는다. 화면 확인 스크립트는 그 줄의 「최근 n개 · 전체 N개」 를 읽는다. — `tests/test_equipment_revision_list_limit.py::test_the_popup_keeps_the_recent_fifty_and_points_to_the_section` · 확신 중
   - 수 radio = `4` — options · radio
   - 안 보임 「전체」
+  - 손으로 봄 — 못 푼 기대 `SCHEDULE_REVISION_LIST_LIMIT`(코어 글을 풀지 못함)
   - 보임 「최근 …개 · 전체 …개 — 더 옛 …개는 시나리오 관리 › 설비 시나리오에서 고릅니다.」 (틀)
 
 ### tests/test_equipment_scenario_screens.py
@@ -640,6 +641,7 @@
   - 같음 「EQ-02 · NEW-2 · EQ-01」 차례 — session_state
   - 같음 「EQ-02 · NEW-2 · EQ-01」 차례 — id · items
 - [ ] 판정이 오지 않으면 브라우저가 같은 요청을 한 번 다시 보낸다. 같은 편집기 · epoch · 마운트에서 이미 받은 seq(다시 보낸 요청)와 그보다 앞 seq(늦게 온 옛 요청)는 판정하지 않는다 — 판정 · 알림이 그대로다(`_dispatch_sheet_check`). 다시 선 편집기(새 마운트)는 seq 가 처음부터 다시 올라도 받고, 앞 마운트의 판정을 「이미 알린 칸」 으로 쓰지 않는다. 판정은 요청의 마운트를 실어 돌려준다. 묶음 쉼은 파이썬 상수 하나가 data 로 넘긴다. — `tests/test_space_layout_editor_page.py::test_a_resent_or_older_check_from_the_same_mount_is_dropped_by_seq` · 확신 중
+  - 손으로 봄 — 못 푼 기대 `space_layout_editor.SHEET_SEND_MS`(코어 글을 풀지 못함)
   - 같음 「m1」 — mount
   - 앞이 같음 「EQ-01 반입일정 2026-08-01 — 」 — short
   - 같음 「m2」 — mount
@@ -1426,6 +1428,7 @@
   - 같음 「load_conversion」 — href
   - 같음 「」 — href
   - 같음 「page_tabs_strip」 — key
+  - 손으로 봄 — 못 푼 기대 `MAX_TABS`(코어 글을 풀지 못함)
   - 같음 「HOME」 — pages
   - 같음 「생산 계획」 — load_conversion · pages
 - [ ] 테마 단추의 「저장 안 함」 확인도 탭 점과 같은 판정이다 — 전에 빠져 있던 두 초안이 든다. — `tests/test_page_tabs.py::test_past_data_and_scenario_table_drafts_mark_their_tabs_and_the_theme_button` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
@@ -1450,6 +1453,7 @@
 - [ ] 같은 전체 회차에 두 번 불러도 값 칸은 하나다(같은 key 의 위젯이 둘이면 멈춘다). — `tests/test_process_field.py::test_the_field_is_drawn_once_per_run` · 확신 하 · 파일 단위 규칙 UI-LAY-02
   - 손으로 봄(위 문장으로)
 - [ ] (the picker remembers this screens options and visible texts) — `tests/test_process_field.py::test_the_picker_remembers_this_screens_options_and_visible_texts` · 확신 하 · 파일 단위 규칙 UI-LAY-02
+  - 손으로 봄 — 못 푼 기대 `process_field.MULTI`(코어 글을 풀지 못함)
   - 같음 「산출 결과」 — session_state
   - 같음 「WF · Mold · Underfill」 차례 — options · session_state
   - 같음 「Mold (WF) · Mold · Underfill」 차례 — session_state
@@ -1587,6 +1591,7 @@
 - [ ] 층 사용 편집 초안이 있는 동안 사이드바 `층 바로 가기` 는 팝오버 안 「변경을 버리고 열기」 체크 뒤에만 고른다(같은 화면 「공식으로 바꾸기」 팝오버와 같은 꼴) — 체크 전에는 고르기 칸이 잠겨 초안이 그대로다. 잃을 것이 없으면(편집만 켬) 지금처럼 바로 고르는 칸이고 FAB 도면의 확인 글도 비었다(설계 규칙 UI-STA-02). — `tests/test_space_floor_state_page.py::test_the_jump_asks_in_a_popover_only_while_a_floor_draft_is_pending` · 확신 하 · 규칙 UI-STA-02
   - 같음 「」
   - 같음 「변경을 버리고 열기」 — label · checkbox
+  - 손으로 봄 — 못 푼 기대 `FLOOR_OPEN_CONFIRM`(코어 글을 풀지 못함)
   - 보임 「Space 현황 · 층 사용 편집」
   - 보임 「{target}」 (소스 조각)
   - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 2F': 'UNUSED'}`
@@ -1675,6 +1680,7 @@
 - [ ] R5·D12 — 켠 동안 계획을 못 읽은 회차는 고정 줄이 실려 뷰어가 모든 호기의 지연·보관 면을 끈다. 범례도 채우기 칸(그 밖·지연·보관)을 싣지 않고 테·덧표시만이다 — 도면에 없는 빨강·검정 견본을 세우지 않는다(리뷰: C1 1F 「지연 1대」). 공정구분이면 그 칸이 그대로 선다(대조). — `tests/test_space_shortening_layer_page.py::test_a_stopped_layer_legend_shows_no_fill_swatches_the_drawing_does_not_paint` · 확신 하
   - 같음 「필요 단축은 오늘 기준 — 색 기준을 바꾸면 페이더로 돌아갑니다」
 - [ ] Space 「필요 단축」 보기의 목표 팝업도 필요 단축 일정과 **같은 부품**이라 직접 입력 칸이 선다(2026-11-11 사용자 고칠 것 Q2-26 — 부품을 가르지 않아 넓게 입힘). 다섯 밖 값(175%)을 넣으면 곧바로 닫히며 그 목표로 도면 · 요약을 그리고(계획은 필요 단축 일정과 같은 키 · 같은 길로 그 값 하나를 더한다), 범위 밖은 칸 밑 거부 한 줄이다. 「도면에서 보기」 주소의 `target` 도 같은 범위로 받는다. — `tests/test_space_shortening_layer_page.py::test_a_target_typed_in_the_space_picker_paints_that_target_with_the_same_part` · 확신 하
+  - 손으로 봄 — 못 푼 기대 `LEVEL_ENTRY_KEY`(코어 글을 풀지 못함)
   - 같음 화면 값 `space_shortening_level_v1` = `1.1`
   - 같음 화면 값 `space_shortening_level_v1` = `1.75`
   - 보임 「목표 175%」

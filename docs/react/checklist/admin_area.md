@@ -36,6 +36,7 @@
   - 같음 「DEMO-라인 그룹 목록 밖 · 보유 공정 밖」
   - 같음 「「보유 공정 밖」 공정은 이 시나리오의 보유 공정에 없는 공정입니다. 공용 설정이라 저장해도 그대로 남고, 그 공정에 확보율이 있는 시나리오 · 조회기간에서는 HOME 공정 필터의 그룹 단추에 듭니다. 빼려면 라인 그룹 칸을 비웁니다.」 — help
   - 보임 「#### 직접 편집」 — value · markdown
+  - 손으로 봄 — 못 푼 기대 `PROCESS_GROUP_TITLE`(코어 글을 풀지 못함)
   - 같음 「모든 사용자가 함께 쓰는 공용 설정으로 저장합니다. HOME 설정 「Capa 요약 · 표시」 탭의 「라인 그룹」 과 같은 값입니다.」 — help
 
 ## UI-CON-04 · 같은 꼴은 공용 부품 하나
@@ -76,7 +77,7 @@
 > 판단: 이 조작은 지금만 못 하나(→ 잠금 + 까닭), 이 화면에 아예 없나(→ 숨김)? 잠근 단추가 서버가 판정해야 하는 단추인가? 꺼진 단추의 까닭 풍선을 마우스와 키보드로 열 수 있나? 등급 때문에 못 하는 것인가(→ 숨김 — 예외), 그 자리가 값을 보이던 곳인가(→ 값만)?
 
 - [ ] C-3 — C-DEP 밖(쓰기 잠금)이면 진입이 잠기고 풍선이 까닭이다. 작성 중에 잠기면 「판 만들기」 도 잠긴다(UI-INP-07). — `tests/test_extra_process_editor_screen.py::test_the_entry_and_the_make_button_are_locked_off_the_production_server` · 확신 중 · 규칙 UI-INP-07
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `NOT_PRODUCTION_REASON`(코어 글을 풀지 못함)
 - [ ] 화면을 그릴 때 열렸어도 누른 회차에 잠금을 다시 판정한다 — 그 사이 잠겼으면 쓰지 않고 그 까닭을 알림창에 알린다(UI-INP-07). — `tests/test_route_load_exception_admin.py::test_a_press_after_the_lock_closed_writes_nothing` · 확신 중 · 규칙 UI-INP-07
   - 같음 「DEMO-누른 회차에 잠김」 차례
 
@@ -92,6 +93,7 @@
   - 같음 「바뀐 것이 없습니다 — 표가 지금 공용 표시명 그대로라 새 버전을 만들지 않았습니다.」 차례 — value
   - 같음 「v3|SAW>절단;MOLD>몰드」 — value · text
 - [ ] 「판 만들기」 팝오버의 메모 칸은 「판 메모 · 예: …」 안내 글로 이름을 말하고 단추는 「만들기」 다. 팝오버가 표 위 작업 줄에 서는 자리(UI-LAY-03)는 브라우저로만 본다(AppTest 는 배치를 재지 않는다). — `tests/test_extra_process_editor_screen.py::test_the_make_form_names_its_memo_and_button` · 확신 중 · 규칙 UI-LAY-03
+  - 손으로 봄 — 못 푼 기대 `editor.MEMO_PLACEHOLDER`(코어 글을 풀지 못함)
   - 앞이 같음 「판 메모 · 예: 」 — placeholder · text_input
   - 같음 「만들기」 — label · button
 
@@ -110,6 +112,7 @@
 > 판단: 이 칸이 비어 있을 때 무엇이 들어올 자리인지 보이나?
 
 - [ ] 빈 시작(판 없음 — 주 길): 진입 → 새 줄에 이름 · 참조공정 → STEP · MCP 양식(조합 하나) → 달 값 → 판 만들기 → 받은 판 상자 → 적용. — `tests/test_extra_process_editor_screen.py::test_an_empty_start_adds_a_process_makes_a_pack_and_applies_it` · 확신 중 · 규칙 UI-LAY-10, UI-TXT-08
+  - 손으로 봄 — 못 푼 기대 `access_list_grid.FRESH_ROWS`(코어 글을 풀지 못함)
   - 같음 「공정」
   - 안 보임 「옮김」
   - 같음 「고른 공정을 지웁니다 — 「판 만들기」 · 「새 판 적용」 을 눌러야 판에서 빠집니다」 — texts
@@ -146,17 +149,20 @@
 > 판단: 도착한 사용자가 첫 클릭을 어디에 할지 찾아야 하나?
 
 - [ ] `AD-01` 의 「그 화면으로」 는 다른 화면에서 눌러도 Admin Area 의 「서버 시작 점검」 펼침까지 연다(설계 규칙 UI-NAV-01 — 「접속 명단」 `AD-19` 와 같은 길). 줄이 대상을 들고 가고, 알림 칸이 그 화면에 닿은 뒤 보낸 대상을 받는 쪽이 펼침을 편다. — `tests/test_admin_area_page.py::test_the_start_check_alert_opens_its_box_from_another_screen` · 확신 상 · 규칙 UI-NAV-01
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `ADMIN_AREA.href`(코어 글을 풀지 못함)
 - [ ] `AD-12` 전문은 「DB 동기화 칸을 보고 「지금 올리기」 를 누릅니다」 다 — 그 펼침이 서는 서버(`managed`)에서는 「그 화면으로」 가 다른 화면에서 눌려도 그 펼침까지 연다(설계 규칙 UI-NAV-01). 펼침이 없는 서버(「동기화 아님」)는 기록 탭 그대로다 (`test_an_on_server_writes_both_codes_every_call_and_raises_them_for_viewers`). — `tests/test_audit_log_view.py::test_the_keeping_alert_opens_the_db_sync_box_its_text_names` · 확신 상 · 규칙 UI-NAV-01
+  - 손으로 봄 — 못 푼 기대 `ADMIN_AREA.href`(코어 글을 풀지 못함)
   - 안 보임 「tab」 (소스 조각)
 - [ ] 관리자 몫 `SY-02` · `SY-03` 의 「그 화면으로」 는 다른 화면에서 눌러도 Admin 「DB 동기화」 펼침까지 연다(설계 규칙 UI-NAV-01 — 전문이 「Admin 「DB 동기화」 를 보세요」 다). 관리자가 아닌 회차에는 「그 화면으로」 도 대상도 없다. — `tests/test_object_sync_admin.py::test_the_upload_alerts_open_the_db_sync_box_from_another_screen` · 확신 중 · 규칙 UI-NAV-01
   - 같음 「admin_area」 — href
   - 같음 「object_sync」 — kind · target
+  - 손으로 봄 — 못 푼 기대 `object_sync_status.open_sync_panel`(코어 글을 풀지 못함)
   - 안 보임 「target」 (소스 조각)
   - 다름 「admin_area」 — href
 - [ ] 못 읽음 `AD-08`(「「접속 명단」 의 「다시 읽기」」) · 환경변수 첫 버전 `AD-09`(「「접속 명단」 에서 첫 저장」)의 「그 화면으로」 는 다른 화면에서 눌러도 그 펼침까지 연다 — 새 등록 `AD-19` 와 같은 받는 쪽(설계 규칙 UI-NAV-01). — `tests/test_sso_access_s3.py::test_the_list_alerts_open_the_access_list_box_from_another_screen` · 확신 중 · 규칙 UI-NAV-01
   - 같음 「admin_area」 — href
   - 같음 「access_list」 — kind · target
+  - 손으로 봄 — 못 푼 기대 `access_list_admin.open_access_list`(코어 글을 풀지 못함)
 
 ## UI-NTF-03 · 동작 결과는 알림창 하나로
 
@@ -269,6 +275,7 @@
   - 같음 「DEMO-라인 그룹 목록 밖 · 보유 공정 밖」
   - 같음 「「보유 공정 밖」 공정은 이 시나리오의 보유 공정에 없는 공정입니다. 공용 설정이라 저장해도 그대로 남고, 그 공정에 확보율이 있는 시나리오 · 조회기간에서는 HOME 공정 필터의 그룹 단추에 듭니다. 빼려면 라인 그룹 칸을 비웁니다.」 — help
   - 보임 「#### 직접 편집」 — value · markdown
+  - 손으로 봄 — 못 푼 기대 `PROCESS_GROUP_TITLE`(코어 글을 풀지 못함)
   - 같음 「모든 사용자가 함께 쓰는 공용 설정으로 저장합니다. HOME 설정 「Capa 요약 · 표시」 탭의 「라인 그룹」 과 같은 값입니다.」 — help
 
 ## UI-TXT-08 · 해당이 없으면 아무것도 그리지 않는다
@@ -276,6 +283,7 @@
 > 판단: 문제가 없는 날 이 자리는 비는가? 이 목록은 조건의 내역인가, 사람이 처리할 대상 · 기록 · 결과인가?
 
 - [ ] 빈 시작(판 없음 — 주 길): 진입 → 새 줄에 이름 · 참조공정 → STEP · MCP 양식(조합 하나) → 달 값 → 판 만들기 → 받은 판 상자 → 적용. — `tests/test_extra_process_editor_screen.py::test_an_empty_start_adds_a_process_makes_a_pack_and_applies_it` · 확신 중 · 규칙 UI-LAY-10, UI-TXT-08
+  - 손으로 봄 — 못 푼 기대 `access_list_grid.FRESH_ROWS`(코어 글을 풀지 못함)
   - 같음 「공정」
   - 안 보임 「옮김」
   - 같음 「고른 공정을 지웁니다 — 「판 만들기」 · 「새 판 적용」 을 눌러야 판에서 빠집니다」 — texts
@@ -516,6 +524,7 @@
 - [ ] C12 — 펼친 판의 참조공정이 이번 후보 밖이어도 칸 양식은 그 글이고(목록에는 없음) STEP · MCP 도 펼친 값이다. 다른 칸을 고친 판에 그 참조 · 조합이 그대로 든다. — `tests/test_extra_process_editor_screen.py::test_an_opened_reference_outside_the_candidates_stays_in_its_cell_and_the_pack` · 확신 중
   - 안 보임 화면 값 `참조공정`
 - [ ] 규칙 Q4 — 받아 둔 판이 있을 때 고친 것 없이 「만들기」 를 누르면 「바뀐 것 없음」 과 함께 그 판이 비워진다. 비운 판이 있을 때만 알림 글이 그 말을 붙인다. — `tests/test_extra_process_editor_screen.py::test_an_untouched_make_says_it_cleared_the_held_pack` · 확신 중
+  - 손으로 봄 — 못 푼 기대 `editor.UNCHANGED_CLEARED`(코어 글을 풀지 못함)
   - 보임 「바뀐 것 없음 — 펼친 판과 같은 판입니다」
 - [ ] 경로를 줄여 판에 들지 않게 된 칸 입력은 지우지 않고(경로를 다시 넓히면 산다) 값 줄 「판에 안 든 칸 입력 n」 으로 센다. — `tests/test_extra_process_editor_screen.py::test_cells_left_outside_the_route_are_counted_on_the_value_line` · 확신 중
   - 손으로 봄(위 문장으로)
@@ -563,6 +572,7 @@
   - 같음 「viewer」
   - 같음 「개발자만 접속 명단을 고칠 수 있습니다」 — session_state
 - [ ] 배포 날 모두가 열람이다 — 새 DB 의 첫 회차(첫 데이터 · 표시순서 첫 판은 앱 자신의 쓰기)가 벽에 걸려 서는 일이 없다. 판정기는 `app.py` 맨 앞이 꽂는다. 화면 본문의 거절은 시험에서 감싸기를 걷어 예외로 드러난다(conftest). — `tests/test_grade_ui_core.py::test_a_viewer_first_run_of_the_real_app_stands_on_a_fresh_database` · 확신 중 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-INP-08, UI-LAY-11, UI-LAY-12, UI-LAY-13, UI-NTF-03, UI-TXT-05
+  - 손으로 봄 — 못 푼 기대 `sso_identity.real_caller`(코어 글을 풀지 못함)
   - 안 보임 「Admin Area」 — label · page_link · sidebar
   - 보임 「 · 열람 · 」 — value · caption · sidebar
 - [ ] 운영 아님(개발 `app.py` · 사내 WebIDE · 사내 PC · 시험)은 지금처럼 열 화면이 모두 사이드바에 서고 본문이 돈다. 화면 탭 상한(10)에 걸리지 않게 다섯씩 따로 연다. — `tests/test_grade_ui_core.py::test_off_the_operational_server_every_unfinished_screen_stands` · 확신 중 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-INP-08, UI-LAY-11, UI-LAY-12, UI-LAY-13, UI-NTF-03, UI-TXT-05
@@ -586,6 +596,8 @@
 - [ ] 접속 명단은 범용 편집 그리드의 줄 규칙 표다(2026-11-18 구현 확인 보드 「고칠 것」) — 등급은 고르기 칸(열람 · 실무자 · 관리자 · 개발자), 나 자신 · 환경변수 개발자 줄은 등급 칸 · 줄 지우기가 잠기고, 옛 「사람 고르기」 · 「등급 바꾸기」 · 「추가」 창 · 「지우기」 는 없다. — `tests/test_grade_ui_core.py::test_the_access_list_is_one_edit_grid_with_four_grades_and_locked_own_rows` · 확신 중 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-INP-08, UI-LAY-11, UI-LAY-12, UI-LAY-13, UI-NTF-03, UI-TXT-05
   - 같음 「열람 · 실무자 · 관리자 · 개발자」 차례 — options · fmts
   - 같음 「DEMO 이대리 · DEMO 팀」 차례
+  - 손으로 봄 — 못 푼 기대 `access_list_grid.SELF`(코어 글을 풀지 못함)
+  - 손으로 봄 — 못 푼 기대 `access_list_grid.LISTED`(코어 글을 풀지 못함)
   - 보임 「개발자 1(환경변수 1)」 — value · caption
   - 같음 「바뀐 것 전부(등급 바꿈 · 넣기 · 줄 지우기)를 S3 에 저장합니다 — 뺀 사람의 열린 탭은 다음 조작에 닫힙니다.」 — help · button
 - [ ] (the preview shows the chosen grade screen and ends from the card) — `tests/test_grade_ui_core.py::test_the_preview_shows_the_chosen_grade_screen_and_ends_from_the_card` · 확신 중 · 파일 단위 규칙 UI-CON-03, UI-INP-07, UI-INP-08, UI-LAY-11, UI-LAY-12, UI-LAY-13, UI-NTF-03, UI-TXT-05
@@ -806,6 +818,7 @@
   - 같음 「Admin Area · admin_area」 차례 — page · href
 - [ ] (the goto receiver opens the access list box) — `tests/test_sso_access_s3.py::test_the_goto_receiver_opens_the_access_list_box` · 확신 중
   - 같음 「True」 차례 — value · text
+  - 손으로 봄 — 못 푼 기대 `access_list_admin.open_access_list`(코어 글을 풀지 못함)
 - [ ] 네 알림(명단 셋 + 등급 파일 `AD-25`)은 앱 정보 카드 한 곳에서만 낸다 — 「통합인증 점검」 이 또 내면 Admin 회차에 같은 알림이 둘이다. 카드는 S3 명단을 쓰는 서버의 회차마다 이벤트 칸 네 자리로 늘 같다(개발자든 아니든 · 조건이 있든 없든 — 회차마다 자리 수가 달라지면 안 된다). 켜진 서버라 로그인 갱신 거절 알림(`AD-21`) 한 자리가 늘 함께 선다. — `tests/test_sso_access_s3.py::test_the_list_alerts_leave_the_status_box_and_hold_four_event_slots` · 확신 중
   - 손으로 봄(위 문장으로)
 - [ ] 「다시 읽기」 자리가 없는 사람에게 그 단추를 가리키는 조치 알림을 내지 않는다. — `tests/test_sso_access_s3.py::test_the_read_alert_goes_only_to_those_who_can_act` · 확신 중
@@ -853,6 +866,7 @@
   - 보임 「인증 거절(HTTP 403 · AccessDenied)」
   - 보임 「명단은 그대로입니다」
   - 안 보임 error — error
+  - 손으로 봄 — 못 푼 기대 `IdentityProblem.DENIED`(코어 글을 풀지 못함)
 - [ ] 고친 칸이 없던 표에서 등급을 고르자마자(편집이 서버에 닿기 전) 누른 「저장」 — 그리드는 그 편집을 누름의 click 보다 먼저 보내고 누름은 그 출납 값을 함께 싣고 온다. 단추가 늘 켜져 있어 그 누름이 버려지지 않고, 콜백이 출납을 먼저 받아 같은 누름 하나로 그 편집까지 저장한다(잠긴 단추였을 때는 합성 표본 브라우저에서 0 · 0.1초 누름이 버려지고 「저장 전 (1)」 이 남았다). — `tests/test_access_list_grid.py::test_a_first_edit_that_arrives_with_the_press_is_saved` · 확신 하 · 규칙 UI-INP-07
   - 같음 「editor」
   - 보임 「등급 1명」
@@ -891,6 +905,7 @@
   - 같음 「개발자만 접속 명단을 고칠 수 있습니다」 — session_state
 - [ ] (an empty list still offers new rows) — `tests/test_access_list_grid.py::test_an_empty_list_still_offers_new_rows` · 확신 하 · 파일 단위 규칙 UI-CON-02, UI-INP-07, UI-LAY-03, UI-LAY-11, UI-NTF-03
   - 같음 「새 1」
+  - 손으로 봄 — 못 푼 기대 `access_list_grid.FRESH_ROWS`(코어 글을 풀지 못함)
 - [ ] (many grades change at once by filling down) — `tests/test_access_list_grid.py::test_many_grades_change_at_once_by_filling_down` · 확신 하 · 파일 단위 규칙 UI-CON-02, UI-INP-07, UI-LAY-03, UI-LAY-11, UI-NTF-03
   - 보임 「등급 3명」
 - [ ] (new rows add people with their grade and hand written profile) — `tests/test_access_list_grid.py::test_new_rows_add_people_with_their_grade_and_hand_written_profile` · 확신 하 · 파일 단위 규칙 UI-CON-02, UI-INP-07, UI-LAY-03, UI-LAY-11, UI-NTF-03
@@ -900,6 +915,8 @@
   - 같음 「manager」
   - 앞이 같음 「접속 명단을 저장했습니다 — 넣음 2명 · 버전 」
 - [ ] (own and environment rows are locked in the grid and on the server) — `tests/test_access_list_grid.py::test_own_and_environment_rows_are_locked_in_the_grid_and_on_the_server` · 확신 하 · 파일 단위 규칙 UI-CON-02, UI-INP-07, UI-LAY-03, UI-LAY-11, UI-NTF-03
+  - 손으로 봄 — 못 푼 기대 `access_list_grid.SELF`(코어 글을 풀지 못함)
+  - 손으로 봄 — 못 푼 기대 `access_list_grid.ENV`(코어 글을 풀지 못함)
   - 같음 「나 자신의 줄은 고치거나 지울 수 없습니다」 — remove · kinds · locks
   - 같음 「환경변수로 정한 개발자의 줄은 고치거나 지울 수 없습니다」 — remove · kinds · locks
   - 보임 「잠긴 칸 2칸은 건너뛰었습니다」 — text · toast
@@ -913,6 +930,7 @@
 - [ ] 「저장」 한 번 — 빼기(명단) → 등급 바꿈(등급 파일) → 넣기(명단 → 등급 파일) 차례다. — `tests/test_access_list_grid.py::test_removing_regrading_and_adding_write_in_the_narrowing_order` · 확신 하 · 파일 단위 규칙 UI-CON-02, UI-INP-07, UI-LAY-03, UI-LAY-11, UI-NTF-03
   - 같음 「manager」
   - 같음 「editor」
+  - 손으로 봄 — 못 푼 기대 `IdentityProblem.DENIED`(코어 글을 풀지 못함)
   - 보임 「뺌 1명 · 등급 1명 · 넣음 1명」
 - [ ] 표 위 작업 줄은 한 줄이다(UI-LAY-11) — 저장 · (고친 것이 있으면 편집 취소) · 다시 읽기, 끝에 버전 값. 그 뒤 형제 칸이 그리드 칸이고 그 뒤가 접힌 「최근 등록 · 빼기」 다. — `tests/test_access_list_grid.py::test_the_actions_stand_in_one_row_above_the_grid` · 확신 하 · 규칙 UI-LAY-11
   - 같음 「admin_area_access_actions · admin_area_access_grid_box」 차례
@@ -954,6 +972,7 @@
   - 같음 화면 값 `seen` = `None`
   - 같음 화면 값 `side` = `None`
   - 같음 화면 값 `seen` = `('S', revision)`
+  - 손으로 봄 — 못 푼 기대 `alert_center._on_goto`(코어 글을 풀지 못함)
 - [ ] 공식버전이 없는 저장소로 띄운 `app.py` — HOME 은 공식버전 없음 `SC-01` 하나를 내고(HOME 코드의 사건 알림 없음) 알림 칸은 해소 표지를 싣지 않는다. 같은 세션에서 공식버전이 서고 요약이 다시 확인하면 알림 칸이 해소 표지를 싣는다. — `tests/test_alert_center.py::test_a_store_without_an_official_raises_one_alert_from_home_and_no_resolution` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13
   - 손으로 봄(위 문장으로)
 - [ ] 판 「모든 화면에서 해제」 트리거의 콜백은 공용 값을 지운다 — 다음 data 에 칩이 없다. — `tests/test_alert_center.py::test_clearing_from_the_chip_panel_empties_the_shared_value_and_the_chip` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13
@@ -970,7 +989,9 @@
 - [ ] 새로고침 · 테마 전환은 같은 프로세스의 새 세션이다 — 회차와 세션이 달라도 표지 · 알림이 같아 JS 가 재시작으로 읽지 않는다. — `tests/test_alert_center.py::test_the_boot_mark_is_the_same_in_every_run_and_session_of_this_process` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13
   - 손으로 봄(위 문장으로)
 - [ ] 재연결 회차(2차 보드 R1 (가))는 회차가 도는 것이 목적이다 — 콜백은 상태를 건드리지 않는다. — `tests/test_alert_center.py::test_the_component_declares_the_reconnect_trigger_with_a_callback_that_does_nothing` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `alert_center._reconnected`(코어 글을 풀지 못함)
+  - 손으로 봄 — 못 푼 기대 `alert_center._clear_process`(코어 글을 풀지 못함)
+  - 손으로 봄 — 못 푼 기대 `alert_center._on_goto`(코어 글을 풀지 못함)
 - [ ] 세션마다 한 번 정한다 — 회차가 달라도 그대로라 data 약속이 깨지지 않고, 새 세션은 달라 JS 가 세션이 바뀐 것을 안다. — `tests/test_alert_center.py::test_the_session_mark_stays_in_a_session_and_differs_between_sessions` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13
   - 손으로 봄(위 문장으로)
 - [ ] (a closed auto update tab sends no scheduler alert) — `tests/test_area_b_alerts.py::test_a_closed_auto_update_tab_sends_no_scheduler_alert` · 확신 하 · 파일 단위 규칙 UI-NTF-02, UI-NTF-08
@@ -1020,6 +1041,8 @@
   - 같음 「등급 전 개발자 · 등급 실무자 · 판 5(그대로)」 — value
   - 같음 「demo.admin」 — value
   - 같음 「ODjEMVcn」 — value
+  - 손으로 봄 — 못 푼 기대 `view.DETAIL_WIDTH_PX`(코어 글을 풀지 못함)
+  - 손으로 봄 — 못 푼 기대 `view.SESSION_WIDTH_PX`(코어 글을 풀지 못함)
 - [ ] (a failed login saves nothing and keeps what was there) — `tests/test_bdq_login_admin.py::test_a_failed_login_saves_nothing_and_keeps_what_was_there` · 확신 하
   - 같음 「로그인 실패 — 저장 안 함」 차례 — value · error
   - 같음 「로그인 실패 — 저장 안 함」 차례 — value
@@ -1059,6 +1082,7 @@
   - 같음 「계정과 비밀번호를 모두 넣으세요」 차례 — value · error
 - [ ] (deleting needs the confirm check and then removes the login) — `tests/test_bdq_login_admin.py::test_deleting_needs_the_confirm_check_and_then_removes_the_login` · 확신 하
   - 같음 「확인 체크를 켜면 누를 수 있습니다.」 — help · button
+  - 손으로 봄 — 못 푼 기대 `bdq_login_admin.DELETE_HELP`(코어 글을 풀지 못함)
   - 같음 「demo_env_user」
   - 같음 「BigDataQuery 자동 로그인 계정을 지웠습니다」 차례 — value · button · checkbox
   - 같음 「**상태** · 없음」 — button · checkbox
@@ -1074,6 +1098,7 @@
 - [ ] 잠긴 단추를 믿지 않는다 — 콜백이 확인 체크를 다시 보고, 꺼져 있으면 S3 에 지우기를 보내지 않는다. — `tests/test_bdq_login_admin.py::test_the_delete_callback_refuses_without_the_confirm_check` · 확신 하
   - 손으로 봄(위 문장으로)
 - [ ] 운영 앱은 기동 때 키를 쥐고 환경에서 뺀다(`take_secret_key`) — 펼침 · 넣기 · 저장이 쥔 키를 본다. — `tests/test_bdq_login_admin.py::test_the_form_works_after_the_app_took_the_key_out_of_the_environment` · 확신 하
+  - 손으로 봄 — 못 푼 기대 `login_store.SECRET_KEY_ENV`(코어 글을 풀지 못함)
   - 같음 「ok」 — state
 - [ ] (the goto target opens the box) — `tests/test_bdq_login_admin.py::test_the_goto_target_opens_the_box` · 확신 하
   - 손으로 봄(위 문장으로)
@@ -1114,8 +1139,10 @@
   - 보임 「다시 시도하지 않습니다」 — full
   - 안 보임 「`」 — full
 - [ ] 저장된 계정이 있는데(정상 · 멈춤) 조회가 토큰 갈래로 실패 — 조회 중 다시 로그인이 풀지 못했으므로(멈춤 · 쉬는 중 · 그 문구 밖의 토큰 낱말), 첫 할 일은 Admin 「BDQ 자동 로그인」 에서 다시 넣기(곧바로 새 토큰)다. 「토큰 넣기」 는 그 뒤 또는이다. — `tests/test_bdq_login_alerts.py::test_a_token_failure_with_a_stored_account_points_at_entering_it_again` · 확신 하
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `bdq_token_admin.RELOGIN_FIX`(코어 글을 풀지 못함)
+  - 손으로 봄 — 못 푼 기대 `bdq_token_admin.INSTALL_FIX`(코어 글을 풀지 못함)
 - [ ] `managed` + 키인데 저장된 계정이 없으면 조회 토큰 실패(`AD-10`)의 할 일은 Admin Area 「BDQ 자동 로그인」 에 계정 넣기다. 키가 없으면 지금처럼 「토큰 넣기」 다. — `tests/test_bdq_login_alerts.py::test_a_token_failure_without_a_stored_account_points_at_the_entry` · 확신 하
+  - 손으로 봄 — 못 푼 기대 `bdq_token_admin.AUTO_LOGIN_FIX`(코어 글을 풀지 못함)
   - 안 보임 「「토큰 넣기」」 — full
   - 안 보임 「`」 — full
   - 보임 「「토큰 넣기」 로 새 토큰을 넣으면」 — full
@@ -1161,6 +1188,7 @@
   - 안 보임 「10」 — value · error
   - 안 보임 「FAKE-short」 — session_state
 - [ ] (an administrator puts a token and nothing of it stays in the session) — `tests/test_bdq_token_admin.py::test_an_administrator_puts_a_token_and_nothing_of_it_stays_in_the_session` · 확신 하
+  - 손으로 봄 — 못 푼 기대 `bdq_token_admin.OPEN_HELP`(코어 글을 풀지 못함)
   - 안 보임 화면 값 `admin_area_bdq_token_input`
   - 보임 「파일 · 수정」 — value · caption
   - 보임 「만료 모름」 — value · caption
@@ -1199,9 +1227,9 @@
   - 보임 「PID 424242」 — value · markdown · code
   - 보임 「/srv/demo-secret/capa_simulation.duckdb」 — value · markdown · code
 - [ ] 이미 올라온 세션의 회차는 저장소를 열지 않는다 — 이어짐을 끊지 않아, 이 탭이 도는 동안 다른 탭이 같은 잠김으로 거듭 막혀도 최근 사건에 줄이 쌓이지 않는다. — `tests/test_boot_stop.py::test_a_rerun_of_a_loaded_session_does_not_end_the_run` · 확신 하
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `boot_stop.HELD_LINE`(코어 글을 풀지 못함)
 - [ ] 공식버전이 없는 저장소(빈 운영 서버 · 발행 전 저장소)도 연 회차가 이어짐을 끊는다 — 부트스트랩이 공식을 올리지 못해 거짓을 돌려줘도 저장소는 열렸다. 끊지 않으면 몇 시간 뒤 같은 잠김이 다시 나도 최근 사건에 새 줄이 남지 않는다. — `tests/test_boot_stop.py::test_opening_a_store_without_an_official_also_ends_the_run` · 확신 하
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `boot_stop.HELD_LINE`(코어 글을 풀지 못함)
 - [ ] 관리자 몫이 아닌 회차(운영인데 통합인증 꺼짐 · 켜진 운영 서버의 일반 사용자)에는 접힌 진단이 없고 참고 줄 끝의 오류 종류 이름만 있다 — 프로세스 번호 · 서버 파일 경로 · 개발 PC 조치 · 원문이 어느 칸에도 없다(카드 p1-boot · 보드 d12 (가)). — `tests/test_boot_stop.py::test_someone_outside_the_admin_audience_sees_only_the_kind_name` · 확신 하
   - 끝이 같음 「 · IOException」 — value · caption
   - 같음 「다시 시도」 차례 — label · caption · button
@@ -1216,6 +1244,7 @@
   - 손으로 봄(위 문장으로)
 - [ ] 진짜 `app.py` — 첫 회차는 멈춤 판(머리 띠 아래), 「다시 시도」 를 누르면 다시 열어 HOME 이 선다(부트스트랩은 실패한 회차에 「해 봤다」 표지를 세우지 않는다). — `tests/test_boot_stop.py::test_the_real_app_stops_on_the_panel_and_retries_into_home` · 확신 하
   - 안 보임 「Capa LOB Summary」 — value · title
+  - 손으로 봄 — 못 푼 기대 `boot_stop.HELD_LINE`(코어 글을 풀지 못함)
   - 보임 「Capa LOB Summary」 — value · title · button
 - [ ] 없거나 꼴이 틀리면 줄이 「실패」 이고 제목이 「실패 있음」, 개발자 알림 `AD-01` 의 짧은 글이 그 줄 이름이다(「그 화면으로」 Admin Area). 지문은 (판정, 실패 단계 이름들)이라 까닭 글이 바뀌어도 다시 뜨지 않는다. 값은 표 · 복사 글 · 알림 어디에도 없다. — `tests/test_custom_table_setting.py::test_a_missing_or_malformed_variable_fails_the_row_and_raises_ad01_without_the_value` · 확신 하
   - 같음 「서버 시작 점검 · 실패 있음」
@@ -1394,6 +1423,7 @@ ERROR: No matching」 (소스 조각)
   - 앞이 같음 「부대공정 · 꺼짐 · 마지막 판 1」
 - [ ] (off the production server every writing button is locked) — `tests/test_extra_process_admin.py::test_off_the_production_server_every_writing_button_is_locked` · 확신 하 · 파일 단위 규칙 UI-DAT-12
   - 같음 「부대공정 · 판 없음」
+  - 손으로 봄 — 못 푼 기대 `NOT_PRODUCTION_REASON`(코어 글을 풀지 못함)
 - [ ] S3 Drive 에 사람이 놓은 새 파일(`EP-02`)을 같은 세션이 가져와 적용하면 그 회차에 알림이 걷히고 상태 줄도 그 파일 낱말로 바뀐다(2026-11-19 E2E e3-D2 — HEAD 를 5분 띄워 보는 메모가 가져오기 · 적용 뒤에도 「새 파일」 을 이어 적용 뒤 5분 동안 「가져오지 않은 파일」 이 남았다). — `tests/test_extra_process_admin.py::test_the_new_file_alert_clears_once_that_file_is_imported_and_applied` · 확신 하 · 파일 단위 규칙 UI-DAT-12
   - 보임 「가짜 적용 전 판 1」
   - 같음 「"사람-1"」
@@ -1486,7 +1516,7 @@ ERROR: No matching」 (소스 조각)
   - 보임 「놓는 중입니다」 — value
   - 보임 「가짜 S3 놓는 중」
 - [ ] (off the production server the revision button is locked) — `tests/test_extra_process_revision_admin.py::test_off_the_production_server_the_revision_button_is_locked` · 확신 하
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `NOT_PRODUCTION_REASON`(코어 글을 풀지 못함)
 - [ ] 끈 동안 「새 판」 을 내려받은 여섯 그대로 놓아 가져오면 「다시 켜기」 판정이고, 적용하면 그 「다시 켜기」 줄이 놓인 파일의 ETag 를 들어 S3 Drive 에 있는 것으로 본다 — 판 어긋남 `EP-06` 이 풀리고 다시 가져와도 「바뀐 것 없음」 이다(검토 extra-1). 단추로 다시 켜면 파일이 없어 그대로 선다. — `tests/test_extra_process_revision_admin.py::test_resuming_with_the_placed_new_version_file_clears_the_drift` · 확신 하
   - 같음 「RESUME」
   - 같음 「"사람이-놓은-판2"」
@@ -1697,6 +1727,7 @@ ERROR: No matching」 (소스 조각)
   - 같음 「load_conversion」 — href
   - 같음 「」 — href
   - 같음 「page_tabs_strip」 — key
+  - 손으로 봄 — 못 푼 기대 `MAX_TABS`(코어 글을 풀지 못함)
   - 같음 「HOME」 — pages
   - 같음 「생산 계획」 — load_conversion · pages
 - [ ] 테마 단추의 「저장 안 함」 확인도 탭 점과 같은 판정이다 — 전에 빠져 있던 두 초안이 든다. — `tests/test_page_tabs.py::test_past_data_and_scenario_table_drafts_mark_their_tabs_and_the_theme_button` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
@@ -1772,6 +1803,7 @@ ERROR: No matching」 (소스 조각)
 - [ ] 운영인데 client id 가 없으면 「누구나 들어온다」 — 상태 알림(`AD-02` — 알림창 · Alarm)이고 펼침 안에는 까닭 캡션이 선다(2026-11-03 D2). 나머지 값의 문제를 미리 보인다. — `tests/test_sso_status.py::test_off_in_production_warns_and_lists_what_would_block` · 확신 하 · 규칙 UI-TXT-01
   - 같음 「통합인증 점검 · 꺼짐(운영)」 차례
   - 안 보임 warning — warning
+  - 손으로 봄 — 못 푼 기대 `sso_status.OFF_IN_PRODUCTION_HELP`(코어 글을 풀지 못함)
   - 안 보임 「포털 승인 메일」 — value · caption
   - 보임 「포털 승인 메일」 — full
   - 보임 「**켜면 막힐 문제** · 」
@@ -1818,10 +1850,12 @@ ERROR: No matching」 (소스 조각)
   - 끝이 같음 「출처·머리 거절 1 · 꼴 거절 1」
   - 보임 「`CAPA_PUBLIC_URL`」
   - 보임 「재시작」
+  - 손으로 봄 — 못 푼 기대 `sso_status.REFRESH_HELP`(코어 글을 풀지 못함)
 - [ ] (the status shows audit events and anonymous failures apart) — `tests/test_sso_status.py::test_the_status_shows_audit_events_and_anonymous_failures_apart` · 확신 하
   - 같음 「login_ok · config」 차례 — value · dataframe
   - 수 caption = `1` — value · caption
   - 보임 「누계 60」 — value · caption
+  - 손으로 봄 — 못 푼 기대 `sso_status.ANONYMOUS_EVENT_LIMIT`(코어 글을 풀지 못함)
 - [ ] 켜짐: 사실 줄에 유지 시간(마지막 사용 뒤 · 최대), 그 아래 갱신 결과 누계 한 줄. — `tests/test_sso_status.py::test_the_status_shows_how_long_a_login_lasts_and_the_refresh_counts` · 확신 하
   - 보임 「**로그인 유지** · 마지막 사용 뒤 4시간 · 최대 10시간 · 세션 쿠키 이름 」
   - 같음 「**로그인 갱신(기동 뒤 누계)** · 다시 발급 3 · 건너뜀 2 · 로그인 없음 1 · 출처·머리 거절 0 · 꼴 거절 0」 차례
@@ -1829,6 +1863,7 @@ ERROR: No matching」 (소스 조각)
   - 안 보임 「refresh」 — value · dataframe
 - [ ] 감사 기록이 켜진 서버는 사람 단위 사건 표(최근 사건 · 명단 밖 로그인)를 「접속 · 작업 기록」 탭이 보인다 — 점검 펼침에는 그 둘의 누계 줄과 리뷰용 「복사」 만 남는다(설계 AU19). 로그인 전 실패 표는 그대로 그린다 — 감사 줄에는 그 실패가 한 시간 건수뿐이라 겹치지 않고, 실패 화면의 진단 번호를 맞추는 자리다(보드 decided-login 5). 복사 글은 그대로 표까지. — `tests/test_sso_status.py::test_with_the_audit_log_on_the_status_keeps_the_pre_login_failure_table` · 확신 하
   - 수 dataframe = `2` — dataframe
+  - 손으로 봄 — 못 푼 기대 `sso_status.ANONYMOUS_EVENT_LIMIT`(코어 글을 풀지 못함)
   - 안 보임 「login_ok」 — value · dataframe
   - 수 caption = `1` — value · caption
   - 보임 「최근 사건(새것 먼저)」
@@ -1873,6 +1908,7 @@ ERROR: No matching」 (소스 조각)
 - [ ] 켜진 설정인데 `streamlit run app.py` 로 떴으면(문지기 표지 없음) 쿠키가 맞아도 멈춘다. 그 쿠키가 관리자(`LOGINID`)면 접힌 진단이 선다 — 관리자 몫 한 판정(`admin_view`). — `tests/test_sso_streamlit.py::test_an_enabled_setting_without_the_gate_stops` · 확신 하
   - 같음 「지금은 앱을 열 수 없습니다(서버 시작 설정)」 차례 — value · error
   - 같음 「개발자용 진단」 — label
+  - 손으로 봄 — 못 푼 기대 `sso_identity.NO_GATE_DIAGNOSTIC`(코어 글을 풀지 못함)
 - [ ] 열린 탭의 쿠키는 핸드셰이크 때 것이다 — 그 뒤 갱신 경로가 늘린 끝(갱신 표)까지 산다. — `tests/test_sso_streamlit.py::test_an_open_tab_keeps_working_past_the_handshake_token_when_renewed` · 확신 하
   - 안 보임 warning — warning
   - 같음 「끝까지 돌았다」 차례
@@ -1882,6 +1918,10 @@ ERROR: No matching」 (소스 조각)
   - 같음 「통합인증 로그인 시간이 끝났습니다(오래 쓰지 않았거나 로그인 최대 시간이 지났습니다). 다시 로그인하면 이 탭에서 저장하지 않은 편집은 사라집니다.」 차례 — value · warning
 - [ ] 멈춤은 `app.py` 가 껍데기 스타일을 보내기 전이다 — 멈춤 화면 셋이 스스로 ⋮ 메뉴 · Deploy 감춤을 보내고, 앞 회차의 툴바 iframe 이 남긴 Guide · Print · 테마(눌러도 아무 일도 하지 않는다)를 감춘다. 알림 칸이 세운 변경 칩 · Alarm 은 듣개가 살아 판이 열리므로 감추지 않는다 — 새로고침하면 비는 이 세션의 변경 목록을 볼 마지막 자리다. 정상 회차는 그 감춤을 보내지 않는다(요소 순번 그대로). — `tests/test_sso_streamlit.py::test_every_stop_screen_hides_the_framework_menu_and_the_dead_toolbar` · 확신 하 · 규칙 UI-LAY-05
   - 같음 「끝까지 돌았다」 차례 (조건부)
+  - 손으로 봄 — 못 푼 기대 `sso_identity._STOP_TOOLBAR_STYLE`(코어 글을 풀지 못함)
+  - 손으로 봄 — 못 푼 기대 `SHELL_STYLE`(코어 글을 풀지 못함)
+  - 손으로 봄 — 못 푼 기대 `SHELL_STYLE`(코어 글을 풀지 못함)
+  - 손으로 봄 — 못 푼 기대 `sso_identity._STOP_TOOLBAR_STYLE`(코어 글을 풀지 못함)
   - 보임 「#capa-brand-label」 (소스 조각)
   - 안 보임 「capa-changes-chip」
   - 안 보임 「capa-alarm-button」
@@ -1898,6 +1938,7 @@ ERROR: No matching」 (소스 조각)
 - [ ] 문지기 없이 뜬 앱(카드 p2-config) — 누구나 읽는 경고 한 줄(실행 명령 · 환경변수 이름 없음) · 문의 캡션 · 참고 줄. 지금까지의 글(까닭 · 실행 명령 · 설정 문제 이름 · 안내 문서)은 앱 안 판의 접힌 「개발자용 진단」(`diagnostic_copy.ADMIN_DIAGNOSTIC_LABEL`)에 있고 다시 열어도 같아 주 단추가 없다. 접힌 진단이 서는 관리자 몫 회차 — 운영이 아닌 막힌 서버(누구나)에서 본다. — `tests/test_sso_streamlit.py::test_the_gate_less_stop_says_little_and_folds_the_admin_text` · 확신 하
   - 같음 「지금은 앱을 열 수 없습니다(서버 시작 설정)」 — value
   - 같음 「개발자용 진단」 — label
+  - 손으로 봄 — 못 푼 기대 `sso_identity.NO_GATE_DIAGNOSTIC`(코어 글을 풀지 못함)
   - 보임 「`ADFS_ISSUER`」 — value · caption
   - 같음 「안내 문서 `docs/sso_setup.md`」 — value · caption
   - 같음 「문의 help@example.com」
@@ -1950,7 +1991,7 @@ ERROR: No matching」 (소스 조각)
   - 안 보임 「`」 — full
   - 보임 「CD 환경변수 CAPA_BDQ_TOKEN 값으로 돌아가니」 — full
 - [ ] 통합인증이 꺼진 C-DEP 에는 신원이 없어 관리자도 없다 — 관리자 쿠키가 남아 있어도 서지 않는다. — `tests/test_token_failure_alert.py::test_nobody_gets_the_alert_with_sso_off` · 확신 하
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `SsoMode.ON`(코어 글을 풀지 못함)
 - [ ] 토큰은 공용 계정 하나라 고칠 사람이 관리자다 — 다른 사람의 회차는 해소로 부른다(이벤트 칸 한 자리는 같다). — `tests/test_token_failure_alert.py::test_someone_who_is_not_an_administrator_gets_the_same_slot_without_the_alert` · 확신 하
   - 손으로 봄(위 문장으로)
 - [ ] `app.py` 가 회차마다 부른다 — HOME 첫 화면에서도 관리자 Alarm 에 선다. — `tests/test_token_failure_alert.py::test_the_app_raises_the_alert_on_every_screen_of_a_cd_server` · 확신 하

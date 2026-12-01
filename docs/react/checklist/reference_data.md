@@ -411,6 +411,7 @@
   - 같음 화면 값 `test_saved_revision_name` = `빠진 수요 저장안`
   - 안 보임 「소요대수에 들지 않은 수요」 — value · warning
   - 같음 「FL-03 · check」 차례 — code · level
+  - 손으로 봄 — 못 푼 기대 `REQUIRED_TAB_GOTO`(코어 글을 풀지 못함)
   - 안 보임 화면 값 `scenario_list_check_target`
 - [ ] 편집이 계산을 깨뜨렸으면 저장하지 않고 그 이유를 그 자리(팝업 안)에서 말한다. — `tests/test_scenario_sidebar.py::test_a_save_the_gate_refuses_writes_nothing` · 확신 중
   - 안 보임 화면 값 `test_saved_revision_name`

@@ -226,6 +226,7 @@
 
 - [ ] 「상세 B/N 공정」 제목 줄 오른쪽 끝에 「계산 밖 n공정」 표지가 서고 풍선이 까닭과 공정 표시명 · 빠진 소요기준을 말한다(2026-11-24 사용자 Q5 (가) — B/N 순위가 그 공정 없이 정해지는 자리). 목록은 산출 결과 표 제목 줄 · 공정 필터 단추와 같은 칸이고 경고 알림이 아니다. 표지는 그 제목 줄의 자식이라 두 칸의 짝 줄 차례 · 월 칸 빈 줄 높이는 그대로이고, 다른 두 제목 줄에는 서지 않는다. 공식버전을 새로 발행하므로 모듈 공용 DB 가 아니라 새 DB 다. — `tests/test_home_page.py::test_the_bottleneck_title_row_carries_the_outside_calculation_mark` · 확신 중 · 규칙 UI-TXT-04
   - 같음 「bottleneck_title_row · bottleneck_detail_labels」 차례
+  - 손으로 봄 — 못 푼 기대 `DASHBOARD_TITLE_BAND_PX`(코어 글을 풀지 못함)
   - 안 보임 「계산 밖」 — short · full · alert
 - [ ] Process-A 를 고친 뒤 다른 화면에서 공정을 Process-B 로 바꾸면 고친 줄이 표에서 안 보이지만 「변경사항 적용」 에는 들어간다 — 놀라지 않게 작업 줄 아래 「거름 밖 n개」 표지(값) + 풍선을 단다. 보이는 줄의 편집 · 공정을 고르지 않은 표에는 서지 않는다. 적용하면 안 보이던 편집도 들어가고 걸러진 줄은 그대로 남는다. — `tests/test_reference_grid_page.py::test_a_draft_the_shared_process_hides_is_marked_and_still_applied` · 확신 중 · 규칙 UI-TXT-04
   - 같음 「Process-B」 차례
@@ -645,9 +646,12 @@
 - [ ] 증감 글자는 자리마다 다르면 안 된다. 같은 뜻의 표기가 크기로 갈리면 위계로 읽힌다. — `tests/test_home_page.py::test_every_gap_uses_one_font_size` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
   - 손으로 봄(위 문장으로)
 - [ ] 네 구획의 제목→시트와 구획 사이가 각각 한 값이다 — 위치를 정하는 모든 몫을 모아 셈한다. — `tests/test_home_page.py::test_every_section_title_sits_the_same_gap_above_its_sheet` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
+  - 손으로 봄 — 못 푼 기대 `DASHBOARD_PANEL_TITLE_GAP_PX`(코어 글을 풀지 못함)
   - 보임 「height: …px;」 (틀) (소스 조각)
   - 보임 「box-sizing: border-box;」 (소스 조각)
   - 같음 「padding: …px 0 …px;」 (틀) (소스 조각)
+  - 손으로 봄 — 못 푼 기대 `DASHBOARD_TITLE_LINE_PX`(코어 글을 풀지 못함)
+  - 손으로 봄 — 못 푼 기대 `tokens.SECTION_TITLE_SHEET_GAP_PX`(코어 글을 풀지 못함)
 - [ ] HOME 은 탭 없이 Main 한 화면이다(2026-11-02 사용자 요청 — 전에는 Main·Preference·Past Data 세 탭). 탭 줄이 없어 화면 탭 줄 바로 밑에서 Summary 가 시작하고, 차트는 첫 회차부터 그린다. 공용 설정 팝업 안의 탭 다섯은 팝업을 열었을 때만 선다. — `tests/test_home_page.py::test_home_has_no_tab_bar_and_starts_with_the_dashboard` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
   - 같음 화면 값 `spy_traces` = `[0, 2, 1, 1, 16, 2, 3, 4]`
   - 같음 「:material/compare_arrows: 비교 · 주요 Case · :material/rule: 판정 기준 · :material/edit_calendar: 선행 · 보정 · :material/summarize: Capa 요약 · 표시 · :material/history: Past Data」 차례 — label · tabs
@@ -746,7 +750,7 @@
 - [ ] 상세 B/N 월 Figure 의 hover 는 `staticPlot` 을 빼 둔 것이 유일한 근거다. — `tests/test_home_page.py::test_the_bottleneck_detail_chart_keeps_hover_on` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
   - 안 보임 「staticPlot」 (소스 조각) — bottleneck_detail_months · spy_configs · session_state
 - [ ] `생산계획 LOB`·`B/N Top 5` 도 `Density (억Gb)` 와 같은 구분 칸의 행 이름이다. — `tests/test_home_page.py::test_the_chart_rows_share_the_table_rows_label_color` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `tokens.TEXT`(코어 글을 풀지 못함)
 - [ ] 「HOME 설정」 팝업은 대시보드 위에 뜬다 — 연 회차에도 여덟 Figure 를 같은 차례로 그린다. — `tests/test_home_page.py::test_the_dashboard_stays_drawn_behind_the_settings_popup` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
   - 같음 화면 값 `spy_traces` = `[0, 2, 1, 1, 16, 2, 3, 4]`
 - [ ] HOME 구분 컬럼은 `DASHBOARD_LABEL_COLUMN_WIDTH_PX` 로 못박히고 계획 세부수량 분류 칸 그림은 제 폭을 싣지 않는다. 부품을 가른 제품이 있는 공식버전도 같은 폭이다(그림 보드 4 답 q7-shared-col (나) — `tests/test_plan_detail_figures.py` 가 두 부품 견본으로 본다). — `tests/test_home_page.py::test_the_label_column_keeps_its_pinned_width` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
@@ -798,7 +802,7 @@
   - 보임 「DEMO_Wafer_Inspect」 (소스 조각) — spy_figures · session_state
   - 안 보임 「DEMO_Chip_Attach」 (소스 조각) — spy_figures · session_state
 - [ ] 빈 컨테이너는 높이를 주지 않으면 Streamlit 이 아예 그리지 않는다. — `tests/test_home_page.py::test_the_title_spacers_keep_their_pinned_height` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
-  - 손으로 봄(위 문장으로)
+  - 손으로 봄 — 못 푼 기대 `DASHBOARD_TITLE_BAND_PX`(코어 글을 풀지 못함)
 - [ ] 왼쪽 라벨 칸과 오른쪽 월 칸은 자식 수·차례가 같아야 행이 맞는다. — `tests/test_home_page.py::test_the_two_columns_keep_paired_children` · 확신 중 · 파일 단위 규칙 UI-CON-05, UI-LAY-01
   - 같음 「production_lob_labels · plan_detail_title_row · production_detail_labels · key_process_title_row · key_process_heatmap_labels · bottleneck_title_row · bottleneck_detail_labels」 차례
   - 같음 「production_lob_months · plan_detail_title_spacer · production_detail_months · key_process_title_spacer · key_process_heatmap_months · bottleneck_title_spacer · bottleneck_detail_months」 차례
@@ -955,6 +959,7 @@ HB 접합 은 이 화면에 없음」 (소스 조각) — title · tab
   - 같음 「몰드 · Underfill」 — help
   - 같음 「공정 · HOME 에서」 차례
 - [ ] 2026-11-09 보드 C2 (가) — 공정 하나만 보는 화면도 사이드바 공정 칸에서 사용자가 직접 고른 공정은 공용 값을 그 하나로 바꾼다(출처 = 그 화면). 그 화면은 같은 공정을 다시 「따라 열지」 않고 값 칸이 강조된다(출처 글은 자기 화면이라 없다). — `tests/test_process_field.py::test_a_single_screen_sends_the_process_picked_in_its_field` · 확신 중 · 파일 단위 규칙 UI-LAY-02
+  - 손으로 봄 — 못 푼 기대 `process_field.SINGLE`(코어 글을 풀지 못함)
   - 같음 「WF」 차례 — selected · calls
   - 같음 화면 값 `test_detail_process` = `Underfill`
   - 같음 「Underfill」 차례
@@ -1214,6 +1219,7 @@ HB 접합 은 이 화면에 없음」 (소스 조각) — title · tab
   - 같음 「선행 입고 실적」 — value · dataframe
   - 보임 「v2」 — value · caption
 - [ ] `구분` 칸이 두 상자(선행 B/O·선행 입고 실적)의 가장 긴 행 이름을 다 보인다. — `tests/test_advance_shipment.py::test_the_row_name_column_fits_the_longest_name_of_both_editors` · 확신 하
+  - 손으로 봄 — 못 푼 기대 `home_preference._MONTHLY_AMOUNT_LABEL_WIDTH_PX`(코어 글을 풀지 못함)
   - 안 보임 「width」 — columns · dataframe
 - [ ] 카드를 그리기 전에 멈춘 회차에는 제목 아래 상자가 하나도 없어 CSS 가 제목을 감춘다. — `tests/test_app_navigation.py::test_a_card_only_screen_that_stops_before_its_card_leaves_the_heading_alone` · 확신 하 · 파일 단위 규칙 UI-DAT-11, UI-LAY-01, UI-LAY-02, UI-STA-03
   - 보임 「VOC 게시판을 읽지 못함」
@@ -1364,6 +1370,7 @@ HB 접합 은 이 화면에 없음」 (소스 조각) — title · tab
   - 같음 「warning · :material/warning:」 차례 — alert · button
   - 앞이 같음 「소요대수에 들지 않은 수요가 있습니다(시나리오 전체 기간) — 」 — alert · button
   - 같음 「FL-03」 차례 — code · button
+  - 손으로 봄 — 못 푼 기대 `REQUIRED_TAB_GOTO`(코어 글을 풀지 못함)
   - 안 보임 화면 값 `scenario_list_check_target`
   - 안 보임 warning — warning · button
   - 보임 「생산수량이 비어 계획 없음으로 본 계획 1건」 — alert · button
@@ -1391,6 +1398,8 @@ HB 접합 은 이 화면에 없음」 (소스 조각) — title · tab
   - 같음 「warning」 — alert
   - 앞이 같음 「소요대수에 들지 않은 수요가 있습니다」 — alert
 - [ ] 「⚠ 소요대수 밖 수요」 · 「W44 코드」 처럼 짧은 값까지 칸에서 잘렸다 — 두 칸에 폭을 준다. 사유는 긴 칸이라 폭을 주지 않고 잘린 채 두고, 그 칸 머리 풍선이 무엇이 적히는지와 잘린 글을 읽는 길을 말한다(작은 결정 d9 — 「풍선에 맡긴다」 의 풍선. 표 칸마다 풍선은 달 수 없다). — `tests/test_auto_official_update_tab.py::test_the_short_run_columns_get_a_width_and_the_reason_stays_cut` · 확신 하
+  - 손으로 봄 — 못 푼 기대 `RUN_WARNING_WIDTH_PX`(코어 글을 풀지 못함)
+  - 손으로 봄 — 못 푼 기대 `RUN_RECEIVED_WIDTH_PX`(코어 글을 풀지 못함)
   - 안 보임 「width」 — columns · dataframe · value
   - 같음 「회차가 그 결과로 끝난 까닭입니다 — 지정한 공식 번호 · 주차 · 받은 코드, 건너뛰거나 지정하지 않은 까닭, 그 뒤에 이어 적힌 대조 · 경고(CUSTOM 원천 대조 · 업무 키 충돌 · 소요대수에 들지 않은 수요 · CS 빈 행 · 대당 Capa 계산 멈춤과 푸는 길). 잘린 글은 이 칸 머리의 오른쪽 끝을 끌어 넓히거나 표 오른쪽 위 도구로 크게 보고 내려받아 읽습니다.」 — help · columns · dataframe · value
 - [ ] 공식버전명은 사람이 지은 글이다 — 「현재 공식버전」 줄(마크다운)에서 「W43~공식~확정안」 의 가운데가 지움선이 되지 않는다(2026-10-26 리뷰 — 바로 위 두 줄은 막고 이 줄만 날로 실었다). — `tests/test_auto_official_update_tab.py::test_the_status_line_blocks_the_tildes_of_the_official_release_name` · 확신 하
@@ -1575,6 +1584,7 @@ HB 접합 은 이 화면에 없음」 (소스 조각) — title · tab
   - 같음 「load_conversion」 — href
   - 같음 「」 — href
   - 같음 「page_tabs_strip」 — key
+  - 손으로 봄 — 못 푼 기대 `MAX_TABS`(코어 글을 풀지 못함)
   - 같음 「HOME」 — pages
   - 같음 「생산 계획」 — load_conversion · pages
 - [ ] 테마 단추의 「저장 안 함」 확인도 탭 점과 같은 판정이다 — 전에 빠져 있던 두 초안이 든다. — `tests/test_page_tabs.py::test_past_data_and_scenario_table_drafts_mark_their_tabs_and_the_theme_button` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
@@ -1987,6 +1997,7 @@ HB 접합 은 이 화면에 없음」 (소스 조각) — title · tab
 - [ ] 층 사용 편집 초안이 있는 동안 사이드바 `층 바로 가기` 는 팝오버 안 「변경을 버리고 열기」 체크 뒤에만 고른다(같은 화면 「공식으로 바꾸기」 팝오버와 같은 꼴) — 체크 전에는 고르기 칸이 잠겨 초안이 그대로다. 잃을 것이 없으면(편집만 켬) 지금처럼 바로 고르는 칸이고 FAB 도면의 확인 글도 비었다(설계 규칙 UI-STA-02). — `tests/test_space_floor_state_page.py::test_the_jump_asks_in_a_popover_only_while_a_floor_draft_is_pending` · 확신 하 · 규칙 UI-STA-02
   - 같음 「」
   - 같음 「변경을 버리고 열기」 — label · checkbox
+  - 손으로 봄 — 못 푼 기대 `FLOOR_OPEN_CONFIRM`(코어 글을 풀지 못함)
   - 보임 「Space 현황 · 층 사용 편집」
   - 보임 「{target}」 (소스 조각)
   - 같음 화면 값 `space_floor_state_draft_v1` = `{'C2 2F': 'UNUSED'}`
@@ -2036,6 +2047,8 @@ HB 접합 은 이 화면에 없음」 (소스 조각) — title · tab
 - [ ] 부가 설명 글의 풍선(`caption_help`)은 준 줄에만 선다 — 부가 설명이 없으면 풍선도 서지 않는다(자리 글은 값 · 표지만이고 그 뜻은 풍선 — 설계 규칙 UI-TXT-04). — `tests/test_table_toolbar.py::test_the_heading_caption_carries_its_balloon_only_when_given` · 확신 하 · 규칙 UI-TXT-04
   - 손으로 봄(위 문장으로)
 - [ ] 표 제목 줄(`table_heading_row`)은 곁에 맨 CSV 단추(35px) · 「내려받기 ▾」 메뉴(28px) · 「표시 범위」 칸 무엇이 서든 35px 하나다 — 산출 결과 탭을 오가거나 소요대수 「상세」 를 켜고 끌 때 표 윗선이 그대로다(2026-11-11 다음 배포 물음 보드 C9 뒤 (나)). 높이는 줄 key 접두어로 걸고 서식은 메뉴 높이와 같은 앱 전체 서식 한 `st.html` 에 한 번 싣는다. 메뉴는 28px 그대로다. — `tests/test_table_toolbar.py::test_the_heading_row_is_one_height_whatever_stands_beside` · 확신 하 · 규칙 UI-PRF-03
+  - 손으로 봄 — 못 푼 기대 `TABLE_HEADING_ROW_HEIGHT_PX`(코어 글을 풀지 못함)
+  - 손으로 봄 — 못 푼 기대 `DOWNLOAD_MENU_HEIGHT_PX`(코어 글을 풀지 못함)
   - 같음 「<style>[class*="st-key-table_heading_row_"] { min-height: …px; }</style>」 (틀) (소스 조각)
   - 안 보임 「st-key-download_menu_」
 - [ ] 「내려받기 ▾」 메뉴 하나에 CSV 여럿(넘긴 차례) → 엑셀 칸(필요 단축 일정 CSV 줄 — CSV 셋 · 진척 비교 CSV 와 「진척 보고」, 2026-11-29 사용자 답). 기본 높이 메뉴(`compact=False` — 이웃이 기본 높이 팝오버인 줄, 설계 규칙 UI-CON-01)도 같은 꼴이고 CSV 가 없으면 엑셀 칸만 선다. — `tests/test_table_toolbar.py::test_the_menu_holds_many_csvs_then_the_excel_slot` · 확신 하 · 규칙 UI-CON-01
@@ -2045,6 +2058,7 @@ HB 접합 은 이 화면에 없음」 (소스 조각) — title · tab
 - [ ] 한 쌍의 꼴 — 부르는 쪽 줄에 「내려받기 ▾」 메뉴 하나, 그 안에 CSV 단추 → 「시트 엑셀」 칸 (2026-11-10 답 Q2-7). 시트를 나중에 채워도(공정 Capa 상세 — 제품 행 표를 받은 뒤) 같은 자리 · 꼴이고, CSV 가 없으면 묶을 것이 없어 메뉴 없이 엑셀 칸만 줄에 선다. — `tests/test_table_toolbar.py::test_the_pair_is_one_download_menu_on_the_callers_row` · 확신 하 · 규칙 UI-LAY-11
   - 손으로 봄(위 문장으로)
 - [ ] 줄에 선 「내려받기 ▾」 메뉴(또는 CSV 가 없어 메뉴 없이 선 「시트 엑셀」 칸)의 높이는 네 자리(공정 Capa 상세 · 산출 결과 · Static 대비 일정 · 호기 목록) 모두 28px 하나다 — 높이는 `render_download_pair` 가 메뉴 · 칸에 다는 key 접두어로 걸고, 서식은 `app.py` 가 매 회차 보내는 앱 전체 서식에 한 번 싣는다(2026-11-11 남은 물음 보드 C9). 부르는 자리는 제 높이 서식을 두지 않는다. — `tests/test_table_toolbar.py::test_the_pair_menu_height_is_one_value_from_the_pair_helper` · 확신 하 · 파일 단위 규칙 UI-CON-04, UI-LAY-03
+  - 손으로 봄 — 못 푼 기대 `DOWNLOAD_MENU_HEIGHT_PX`(코어 글을 풀지 못함)
   - 앞이 같음 「<style>[class*="st-key-download_menu_"] button」 (소스 조각)
   - 보임 「height: …px;」 (틀) (소스 조각)
   - 같음 「download_menu_download_unit_capacity_csv」

@@ -15,6 +15,7 @@
   - 같음 「Process-A · Process-B · Process-A」 차례 — value · dataframe · main · columns
   - 같음 「progress」 — type · type_config · columns · dataframe · main · value
   - 같음 「percent」 — format · type_config · columns · dataframe · main · value
+  - 손으로 봄 — 못 푼 기대 `PERCENT_STEP`(코어 글을 풀지 못함)
   - 같음 「Process-A」 차례 — value · dataframe · main · columns
 
 ## UI-NTF-01 · 알림은 한 꼴 · 한 길

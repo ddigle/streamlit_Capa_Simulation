@@ -59,6 +59,7 @@
   - 같음 「내려받기」 — label
   - 같음 「process_detail_units_csv · process_detail_sheet_xlsx」 차례
   - 같음 「이 공정 단축 일정 CSV · 시트 엑셀」 차례 — label
+  - 손으로 봄 — 못 푼 기대 `DOWNLOAD_STYLE`(코어 글을 풀지 못함)
 
 ## UI-LAY-10 · 빈 자리도 먼저 세운다
 
@@ -148,6 +149,7 @@
   - 같음 「산출 근거 · … · …」 (틀)
   - 안 보임 「산출 근거 ·」 — value · markdown
   - 안 보임 「④ 단축 근거」
+  - 손으로 봄 — 못 푼 기대 `AVAILABLE_EQUIPMENT_STATUS.href`(코어 글을 풀지 못함)
   - 앞이 같음 「공정 Capa 상세 — 」 — full
   - 보임 「설비 마스터가 없습니다」 — full
   - 안 보임 「설비 마스터가 없습니다」 — value · caption
@@ -173,6 +175,7 @@
   - 같음 「산출 근거 · … · …」 (틀)
   - 안 보임 「산출 근거 ·」 — value · markdown
   - 안 보임 「④ 단축 근거」
+  - 손으로 봄 — 못 푼 기대 `AVAILABLE_EQUIPMENT_STATUS.href`(코어 글을 풀지 못함)
   - 앞이 같음 「공정 Capa 상세 — 」 — full
   - 보임 「설비 마스터가 없습니다」 — full
   - 안 보임 「설비 마스터가 없습니다」 — value · caption
@@ -289,6 +292,7 @@
   - 안 보임 「GAP 을 내지 않습니다」 — value · caption
   - 보임 「.st-key-equipment_gap_row_end)」 (소스 조각)
   - 보임 「flex: 1 1 fit-content」 (소스 조각)
+  - 손으로 봄 — 못 푼 기대 `ROW_END_STYLE`(코어 글을 풀지 못함)
   - 보임 「기준정보(Static)에 없는 공정이라 맞대지 않습니다」 — value · caption
 - [ ] (missing input is explained before any result) — `tests/test_availability_gap_panel.py::test_missing_input_is_explained_before_any_result` · 확신 중 · 규칙 UI-TXT-04
   - 안 보임 dataframe — dataframe
@@ -334,6 +338,7 @@
   - 같음 「산출 근거 · … · …」 (틀)
   - 안 보임 「산출 근거 ·」 — value · markdown
   - 안 보임 「④ 단축 근거」
+  - 손으로 봄 — 못 푼 기대 `AVAILABLE_EQUIPMENT_STATUS.href`(코어 글을 풀지 못함)
   - 앞이 같음 「공정 Capa 상세 — 」 — full
   - 보임 「설비 마스터가 없습니다」 — full
   - 안 보임 「설비 마스터가 없습니다」 — value · caption
@@ -887,6 +892,7 @@
   - 같음 「load_conversion」 — href
   - 같음 「」 — href
   - 같음 「page_tabs_strip」 — key
+  - 손으로 봄 — 못 푼 기대 `MAX_TABS`(코어 글을 풀지 못함)
   - 같음 「HOME」 — pages
   - 같음 「생산 계획」 — load_conversion · pages
 - [ ] 테마 단추의 「저장 안 함」 확인도 탭 점과 같은 판정이다 — 전에 빠져 있던 두 초안이 든다. — `tests/test_page_tabs.py::test_past_data_and_scenario_table_drafts_mark_their_tabs_and_the_theme_button` · 확신 하 · 파일 단위 규칙 UI-LAY-02, UI-LAY-04, UI-LAY-13, UI-NAV-01, UI-PRF-01, UI-STA-02, UI-STA-03
@@ -923,12 +929,14 @@
   - 안 보임 caption — caption
   - 같음 「AVI — 설비 일정 없음: Cut-off 미기재」 — short
   - 앞이 같음 「공정 Capa 상세 · AVI — 가용설비 현황의 공정별 Cut-off」 — full
+  - 손으로 봄 — 못 푼 기대 `EQUIPMENT_SCREEN`(코어 글을 풀지 못함)
 - [ ] (contributing units list the shortened and new units of that month) — `tests/test_process_capa_view.py::test_contributing_units_list_the_shortened_and_new_units_of_that_month` · 확신 하
   - 같음 「→ EQ-23 27.02.26→27.02.08 (−18일, +1.60) · → 추가1 신규 필요 Qual 27.02.10 (+0.50)」 차례
   - 끝이 같음 「· 반입 전」
   - 같음 「→ EQ-23 27.02.26→27.02.08 (−18일, +0.40)」 차례
 - [ ] 저장본 없음은 공정마다 다른 일이 아니라 설비 DB 전체의 일이다 — 글에 공정을 넣으면 고를 때마다 Alarm 줄이 는다. id · 코드 · 짧은 글이 같아야 알림창 한 번, 줄 하나다(UI-NTF-07). — `tests/test_process_capa_view.py::test_no_snapshot_is_one_alert_whichever_process_is_open` · 확신 하 · 규칙 UI-NTF-07
   - 앞이 같음 「공정 Capa 상세 — 설비 DB 에 저장된 설비 마스터가 없습니다.」 — full
+  - 손으로 봄 — 못 푼 기대 `EQUIPMENT_SCREEN`(코어 글을 풀지 못함)
 - [ ] (the canvas is remembered a few times in the session) — `tests/test_process_capa_view.py::test_the_canvas_is_remembered_a_few_times_in_the_session` · 확신 하
   - 같음 화면 값 `same` = `True`
   - 같음 화면 값 `kept` = `CANVAS_MEMO_LIMIT`
