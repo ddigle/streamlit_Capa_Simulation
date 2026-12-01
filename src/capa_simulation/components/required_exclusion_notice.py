@@ -480,7 +480,8 @@ def alert_required_exclusions(
     고칠 것이 없는데 고치러 가거나 다른 표를 고치러 간다. 소요대수 탭이 열린 회차마다 셋 다
     부른다. 목록도 사유로 갈라 각 줄의 표로 싣고(표 행 수가 그 알림 건수다) 만든 목록을 돌려준다 —
     큰 것은 화면이 본문에 남긴다(`render_oversized_lists`). `memo` 는 `required_exclusions` 내용을
-    정하는 키다(주면 알림 표를 기억한다)."""
+    정하는 키다(주면 알림 표를 기억한다). `unsaved` 를 주면 목록 파일 이름 고침 꼬리를 세션 대신 그
+    값으로 정한다(세션 없는 새 서버 — `plan_exclusion_lists` 와 같다)."""
     if required_exclusions.empty or "제외사유" not in required_exclusions.columns:
         uncounted_pkg = pd.Series(False, index=required_exclusions.index)
         basis_missing = pd.Series(False, index=required_exclusions.index)
@@ -498,6 +499,7 @@ def alert_required_exclusions(
             display_order=display_order,
             labels=labels,
             memo=memo,
+            unsaved=unsaved,
         )
         if not capacity_missing.empty
         else None
@@ -542,6 +544,7 @@ def alert_required_exclusions(
             display_order=display_order,
             labels=labels,
             memo=memo,
+            unsaved=unsaved,
         )
         if not pkg_rows.empty
         else None
@@ -579,6 +582,7 @@ def alert_required_exclusions(
             display_order=display_order,
             labels=labels,
             memo=memo,
+            unsaved=unsaved,
         )
         if not basis_rows.empty
         else None

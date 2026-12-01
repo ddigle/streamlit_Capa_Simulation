@@ -1,4 +1,4 @@
-# Purpose: 계층 월 표(분류 칸 붙박음 + 달 칸)의 보이는 표 덩이를 지금 Plotly 표와 같은 글 · 폭으로 짓는다.
+# Purpose: 계층 월 표의 보이는 표 덩이를 지금 Plotly 표와 같은 글 · 폭으로 짓는다.
 
 """계층 월 표의 「보이는 표」(설계 `screens-calc.md` 3장 ⑧ · 8장, 준비 16 · 18).
 
@@ -14,7 +14,8 @@
   가는 선(지금 `_add_table_grid`).
 - 「표시 범위」 쪽 나누기 = 지금 표의 `page_size`(줄이 넘을 때만 선다) · 그 글.
 
-칸은 `{value, text}` 다 — `value` 는 원래 값(분류는 원본 이름, 달은 수 또는 null), `text` 는 보일 글.
+칸은 `{value, text}` 다 — `value` 는 원래 값(분류는 원본 이름, 달은 수 또는 null), `text` 는
+보일 글.
 지문 대조는 지금 앱이 표에 넘긴 프레임으로 같은 함수를 불러 같은 꼴을 지어 견준다
 (`tests/test_fp_screen_capture.py` 의 `month_table` 갈래).
 
@@ -129,7 +130,9 @@ def visible_month_table(
     columns = [
         {"name": str(column), "label": column_labels.get(column, column), "kind": "class"}
         for column in classes
-    ] + [{"name": str(month), "label": month_label(str(month)), "kind": "month"} for month in months]
+    ] + [
+        {"name": str(month), "label": month_label(str(month)), "kind": "month"} for month in months
+    ]
     return {
         "columns": columns,
         "rows": rows,

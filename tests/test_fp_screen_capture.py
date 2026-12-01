@@ -318,9 +318,9 @@ def expander_rows(main: list[Leaf]) -> list[list[str]]:
         if len(row) == 1 and leaf.kind == "markdown":
             row.append(element_text(leaf.element))
     return list(rows.values())
-def _month_table(
-    spec: fp_registry.BlockSpec, where: Any, keep: bool
-) -> fp_core.Block | None:
+
+
+def _month_table(spec: fp_registry.BlockSpec, where: Any, keep: bool) -> fp_core.Block | None:
     """계층 월 표 — 화면이 표에 넘긴 프레임으로 새 서버와 같은 보이는 표 함수를 불러 같은 꼴로."""
     import fp_api
 

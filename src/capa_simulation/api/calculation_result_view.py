@@ -87,6 +87,21 @@ PROCESS_COLUMN: Final = "공정"
 FILTER_RESET_LABEL: Final = "필터 초기화"
 DETAIL_LABEL: Final = "상세"
 HEATMAP_LABEL: Final = "히트맵"
+# 「표시 범위」 칸 이름(지금 표 `render_hierarchical_monthly_table` — 이름은 숨김) · 여러 고름
+# 「전체」 자리 글(`render_column_filter_controls`) · Streamlit 1.63 여러 고름의 모두 고름 줄.
+PAGE_LABEL: Final = "표시 범위"
+FILTER_PLACEHOLDER: Final = "전체"
+SELECT_ALL_LABEL: Final = "Select all"
+# 공용 공정 팝업 · 판의 글(`components/process_field_assets/process_field.html` · `.js` 와 같다 —
+# 시험이 묶는다).
+PICKER_TEXTS: Final[dict[str, str]] = {
+    "search": "찾기",
+    "search_label": "공정 찾기",
+    "all": "전체",
+    "apply": "적용",
+    "none": "찾는 공정이 없습니다",
+    "count": "선택 {n} / {total}",
+}
 CSV_MIME: Final = "text/csv"
 XLSX_MIME: Final = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -336,6 +351,7 @@ def process_row(
         return {
             "slug": "process",
             "name": FIELD_LABEL,
+            "screen": SCREEN,
             "status": None,
             "value": stopped,
             "markdown": stopped,
@@ -356,6 +372,7 @@ def process_row(
     return {
         "slug": "process",
         "name": FIELD_LABEL,
+        "screen": SCREEN,
         "status": None if status is None else {"text": status},
         "value": plain,
         "markdown": markdown,
@@ -403,13 +420,40 @@ def conditions_block(ctx: Context, process: dict[str, Any] | None) -> dict[str, 
     return out
 
 
-def _common(ctx: Context, tab: str, process: dict[str, Any] | None) -> dict[str, Any]:
-    out: dict[str, Any] = {f"{VIEW}/title": {"items": [TITLE]}}
-    out[f"{VIEW}/tabs"] = {
+def texts_block() -> dict[str, Any]:
+    """화면 부품 글(단추 · 칸 이름) — 지금 화면 조각의 상수 그대로(결정 4 — 글은 파이썬)."""
+    from capa_simulation.components.process_field import FIELD_LABEL
+    from capa_simulation.components.table_toolbar import (
+        CSV_DOWNLOAD_LABEL,
+        DOWNLOAD_MENU_LABEL,
+        SHEET_XLSX_LABEL,
+    )
+
+    return {
+        "download": DOWNLOAD_MENU_LABEL,
+        "csv": CSV_DOWNLOAD_LABEL,
+        "sheet": SHEET_XLSX_LABEL,
+        "page": PAGE_LABEL,
+        "placeholder": FILTER_PLACEHOLDER,
+        "select_all": SELECT_ALL_LABEL,
+        "heatmap": HEATMAP_LABEL,
+        "picker": {"title": FIELD_LABEL, "icon": "filter_alt", **PICKER_TEXTS},
+    }
+
+
+def _tabs_block(tab: str) -> dict[str, Any]:
+    return {
         "items": [label for _icon, label in TABS],
         "icons": [icon for icon, _label in TABS],
+        "slugs": list(TAB_SLUGS),
         "open": tab,
     }
+
+
+def _common(ctx: Context, tab: str, process: dict[str, Any] | None) -> dict[str, Any]:
+    out: dict[str, Any] = {f"{VIEW}/title": {"items": [TITLE]}}
+    out[f"{VIEW}/tabs"] = _tabs_block(tab)
+    out[f"{VIEW}/texts"] = texts_block()
     out[f"{VIEW}/conditions"] = conditions_block(ctx, process)
     if ctx.outside is not None:
         out[f"{VIEW}/outside"] = {
@@ -455,11 +499,8 @@ def no_revision_blocks(database: str, selected: tuple[int, int], tab: str) -> di
     labels = process_labels(database)
     message = bootstrap_error_message(NoActiveRevision(NO_OFFICIAL_MESSAGE), labels=labels)
     out: dict[str, Any] = {f"{VIEW}/title": {"items": [TITLE]}}
-    out[f"{VIEW}/tabs"] = {
-        "items": [label for _icon, label in TABS],
-        "icons": [icon for icon, _label in TABS],
-        "open": tab,
-    }
+    out[f"{VIEW}/tabs"] = _tabs_block(tab)
+    out[f"{VIEW}/texts"] = texts_block()
     row = process_row((), (), labels, stopped=stopped_field_value(message))
     block = conditions(None, selected, period=("selected", *selected))
     block["rows"].append(row)
@@ -615,11 +656,13 @@ def parse_level(label: str | None) -> str | None:
     return next((level for level, text in CAPACITY_LEVEL_LABELS.items() if text == wanted), None)
 
 
-def unit_capacity(ctx: Context, *, view: str, level_label: str, shared: Sequence[str]) -> UnitCapacity:
+def unit_capacity(
+    ctx: Context, *, view: str, level_label: str, shared: Sequence[str]
+) -> UnitCapacity:
     """대당 Capa 표 — 지금 화면 `open_tab is unit_capacity_tab` 갈래와 같은 차례."""
+    from capa_simulation.components.sheet_download import process_filter_text
     from capa_simulation.services.display_order import apply_display_order, reorder_display_columns
     from capa_simulation.services.display_order_scopes import PAGE_CALCULATION, TAB_UNIT_CAPACITY
-    from capa_simulation.components.sheet_download import process_filter_text
     from capa_simulation.services.simulation_cache import (
         get_effective_process_capacity_table,
         get_step_unit_capacity_table,
@@ -658,7 +701,9 @@ def unit_capacity(ctx: Context, *, view: str, level_label: str, shared: Sequence
                 for column in ["공정", "소요기준", *WEIGHTED_CAPACITY_HIERARCHY[1:]]
                 if column in table.columns
             ]
-            table = apply_display_order(table, ctx.display_order, PAGE_CALCULATION, TAB_UNIT_CAPACITY)
+            table = apply_display_order(
+                table, ctx.display_order, PAGE_CALCULATION, TAB_UNIT_CAPACITY
+            )
             table, classes = reorder_display_columns(
                 table, classes, ctx.display_order, PAGE_CALCULATION, TAB_UNIT_CAPACITY
             )
@@ -764,7 +809,9 @@ def _list_block(
         "file": name,
         "tab": tab,
         "index": index,
-        "columns": [{"name": column, "label": column, "kind": "text", "align": "left"} for column in columns],
+        "columns": [
+            {"name": column, "label": column, "kind": "text", "align": "left"} for column in columns
+        ],
         "rows": rows,
         "height": "content" if len(rows) <= 16 else 560,
     }
@@ -811,7 +858,10 @@ def unit_capacity_blocks(
     out[f"{VIEW}@{tab}/heading"] = _heading(
         done.title,
         ctx,
-        {"csv": file_name(ctx.source, f"{done.file_stem}.csv"), "xlsx": file_name(ctx.source, f"{done.file_stem}.xlsx")},
+        {
+            "csv": file_name(ctx.source, f"{done.file_stem}.csv"),
+            "xlsx": file_name(ctx.source, f"{done.file_stem}.xlsx"),
+        },
     )
     _put_table(out, tab, _month_block(done.table, done.classes, ctx.labels, decimals=0))
     return out
@@ -888,7 +938,8 @@ class Required:
 
 
 class TabStopped(Exception):
-    """열린 탭의 표가 멈췄다(그 탭에만 마크 · ST-20) — 지금 화면의 탭 안 `except BOOTSTRAP_ERRORS`."""
+    """열린 탭의 표가 멈췄다(그 탭에만 마크 · ST-20) — 지금 화면의 탭 안
+    `except BOOTSTRAP_ERRORS`."""
 
     def __init__(self, message: str) -> None:
         super().__init__(message)
@@ -904,9 +955,9 @@ def required(
 ) -> Required:
     """소요대수 표 — 지금 화면 `open_tab is required_tab` 갈래와 같은 차례."""
     from capa_simulation.components.monthly_table_base import COLUMN_LABELS
+    from capa_simulation.components.sheet_download import process_filter_text
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
     from capa_simulation.services.display_order_scopes import PAGE_CALCULATION, TAB_REQUIRED
-    from capa_simulation.components.sheet_download import process_filter_text
     from capa_simulation.services.required_equipment import RESULT_DIMENSIONS
     from capa_simulation.services.simulation_cache import get_required_month_table
 
@@ -951,7 +1002,9 @@ def required(
         if labels_of:
             from capa_simulation.components.process_labels import ProcessLabels
 
-            text: Callable[[object], str] = ProcessLabels(labels=labels_of).unique_format_func(options)
+            text: Callable[[object], str] = ProcessLabels(labels=labels_of).unique_format_func(
+                options
+            )
         else:
             text = str
         cards.append(
@@ -1095,7 +1148,10 @@ def required_blocks(
     out[f"{VIEW}@{tab}/heading"] = _heading(
         "소요대수",
         ctx,
-        {"csv": file_name(ctx.source, f"{done.file_stem}.csv"), "xlsx": file_name(ctx.source, f"{done.file_stem}.xlsx")},
+        {
+            "csv": file_name(ctx.source, f"{done.file_stem}.csv"),
+            "xlsx": file_name(ctx.source, f"{done.file_stem}.xlsx"),
+        },
     )
     _put_table(
         out,
@@ -1344,7 +1400,9 @@ def calculation_result_route(request: Any) -> Any:
     name = str(request.path_params["name"])
     tab, _, kind = name.partition(".")
     if tab not in TAB_SLUGS or (kind and kind not in FILE_KINDS):
-        return refusal(404, "not_found", "산출 결과 탭이 아닙니다(unit-capacity · required · securement).")
+        return refusal(
+            404, "not_found", "산출 결과 탭이 아닙니다(unit-capacity · required · securement)."
+        )
     try:
         query = parse_query(request.query_params)
     except ValueError as error:
@@ -1377,7 +1435,7 @@ def calculation_result_route(request: Any) -> Any:
                 # 이름에 한글(집계 수준 「공정」 등)이 들 수 있어 RFC 5987 꼴을 함께 싣는다 — 머리는
                 # latin-1 이라 맨 이름은 한글을 `_` 로 바꾼 꼴이다.
                 "Content-Disposition": (
-                    f"attachment; filename=\"{_ascii_name(made.name)}\"; "
+                    f'attachment; filename="{_ascii_name(made.name)}"; '
                     f"filename*=UTF-8''{quote(made.name)}"
                 )
             },
@@ -1385,7 +1443,9 @@ def calculation_result_route(request: Any) -> Any:
     blocks = tab_blocks(ctx, tab, query)
     meta = {
         **_meta(request, selected, source),
-        "applied": None if ctx.error is not None and ctx.stage != "applied" else [ctx.start, ctx.end],
+        "applied": None
+        if ctx.error is not None and ctx.stage != "applied"
+        else [ctx.start, ctx.end],
         "tab": TAB_SLUGS[tab],
     }
     return envelope({"blocks": json_safe(blocks), "meta": meta}, versions=_versions(source))

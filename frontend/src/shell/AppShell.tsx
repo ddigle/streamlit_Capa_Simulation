@@ -27,6 +27,7 @@ import { PENDING_SCREENS } from '../screens/pending/screens.ts'
 // 옮긴 화면(화면 하나 = 폴더 하나 · 늦게 받음). 나머지는 자리 상자다. Space 현황은 편집기 섬(지금 editor.js 그대로)을 얹는다.
 const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
   static_capa: lazy(() => import('../screens/static_capa/index.tsx')),
+  calculation_result: lazy(() => import('../screens/calculation_result/index.tsx')),
   space_status: lazy(() => import('../space/index.tsx')),
   // 웨이브 A — VOC · 실행 관리 · 모듈 색인 · 자리 상자(원천 미연결 · 모듈 화면 자리 — D7).
   voc: lazy(() => import('../screens/voc/index.tsx')),

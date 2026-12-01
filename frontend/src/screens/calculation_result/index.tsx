@@ -1,0 +1,358 @@
+// 산출 결과 — 지금 앱 app_pages/calculation_result.py 와 같은 꼴: 안쪽 탭 셋(대당 Capa · 소요대수 · 확보율), 사이드바 「표 조건」
+// 카드 하나를 열린 탭이 채우고(대당 Capa: 표시 방식 · 집계 수준 / 소요대수: 상세 · 필터 초기화 · 분류 칸 거름 / 확보율: 카드 없음),
+// 조회 조건 패널의 공용 공정 칸이 세 탭에 걸린다. 탭 본문은 표 제목 줄(제목 · 「계산 밖 n공정」 표지 + 풍선 · 「내려받기 ▾」) →
+// 계층 월 표, 소요대수 상세는 「표시 범위」 60줄씩, 확보율은 접힌 「히트맵」. 알림(HM-02 · ST-14 · ST-15 · ST-21 · ST-22 · ST-01 ·
+// ST-20)은 서버가 지어 덩이로 내리고 화면은 알림 칸에 넘기기만 한다. 그리는 값 · 글은 모두 서버 덩이(지문 등록표 id)다(결정 4).
+import { useEffect, useState } from 'react'
+import { ApiError } from '../../api/client.ts'
+import type { Source } from '../../api/queries.ts'
+import type { AlertNote, Conditions, TableBlock } from '../../api/types.ts'
+import { FIGURE_ROUTES, PlotlyFigure, figureBlock, useFigureBundle } from '../../charts/index.ts'
+import { SidebarCard } from '../../shell/slots.tsx'
+import { alertsStore } from '../../state/alerts.ts'
+import { appStore, useApp } from '../../state/app.ts'
+import { useScreenValue } from '../../state/screenValues.ts'
+import { sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
+import { SHELL_TEXT } from '../../text/shell.ts'
+import { DataTable } from '../../ui/DataTable.tsx'
+import { Icon } from '../../ui/Icon.tsx'
+import { tabFileHref, useCalculationTab, type TabConditions, type TabSlug } from './api.ts'
+import './calc.css'
+import {
+  DownloadButton,
+  DownloadMenu,
+  Expander,
+  HelpTip,
+  InnerTabs,
+  MultiSelect,
+  Segmented,
+  SelectBox,
+  Toggle,
+  WideButton,
+} from './controls.tsx'
+import { MonthTable, type MonthTableBlock } from './MonthTable.tsx'
+import { ProcessPicker, type PickerTexts } from './ProcessPicker.tsx'
+
+const SCREEN = 'calculation_result'
+const CARD = 'calculation_result'
+const TITLE = '산출 결과'
+
+type Blocks = Record<string, unknown>
+type Texts = {
+  download: string
+  csv: string
+  sheet: string
+  page: string
+  placeholder: string
+  select_all: string
+  heatmap: string
+  picker: PickerTexts
+}
+type TabsBlock = { items: string[]; icons: string[]; slugs: TabSlug[]; open: string }
+type Heading = { title: string; caption?: string; help?: string; files: { csv: string; xlsx?: string } }
+type ErrorBlock = { code: string; mark: string | null; line: string | null }
+type ProcessRow = Conditions['rows'][number] & {
+  screen?: string
+  disabled?: boolean
+  options?: string[]
+  texts?: string[]
+  selected?: string[]
+}
+type UnitCard = {
+  items: string[]
+  icon: string
+  view: { label: string; options: string[]; value: string; help: string }
+  level: { label: string; options: string[]; value: string; disabled: boolean; help: string | null }
+}
+type RequiredCard = {
+  items: string[]
+  icon: string
+  detail: { label: string; value: boolean }
+  reset: string
+  filters: { column: string; label: string; options: string[]; texts: string[]; selected: string[] }[]
+}
+type ListBlock = TableBlock & { title: string; file: string; tab: string; index: number }
+
+function pick<T>(blocks: Blocks | undefined, name: string): T | undefined {
+  return blocks?.[`${SCREEN}${name.startsWith('@') ? '' : '/'}${name}`] as T | undefined
+}
+
+function ErrorMark(props: { error: ErrorBlock }) {
+  return (
+    <>
+      {props.error.mark ? (
+        // 자리에는 마크만 — 글은 ST-20 알림(알림창 · Alarm)으로만 간다(지금 data_error_mark).
+        <span className="capa-data-error-mark" data-code={props.error.code} data-key="capa-data-error-mark">
+          <span className="capa-data-error-mark-icon" aria-hidden="true">
+            !
+          </span>
+          {props.error.mark}
+        </span>
+      ) : null}
+      {props.error.line ? <p className="capa-empty-line">{props.error.line}</p> : null}
+    </>
+  )
+}
+
+function HeadingRow(props: {
+  heading: Heading
+  texts: Texts
+  tab: TabSlug
+  source: Source
+  conditions: TabConditions
+  page?: MonthTableBlock['page'] | undefined
+  onPage?: ((index: number) => void) | undefined
+}) {
+  const { heading, texts, tab, source, conditions } = props
+  const csv = { label: texts.csv, href: tabFileHref(source, tab, conditions, 'csv'), file: heading.files.csv }
+  return (
+    <div className="calc-heading" data-key={`table_heading_row_${tab}`}>
+      <h3 className="calc-heading-title">{heading.title}</h3>
+      {heading.caption ? (
+        <span className="calc-heading-caption" data-key="outside_calculation_mark">
+          {heading.caption}
+          <HelpTip text={heading.help} />
+        </span>
+      ) : null}
+      {heading.files.xlsx ? (
+        <DownloadMenu
+          name={`download_menu_${tab}`}
+          label={texts.download}
+          items={[csv, { label: texts.sheet, href: tabFileHref(source, tab, conditions, 'xlsx'), file: heading.files.xlsx }]}
+        />
+      ) : (
+        <DownloadButton name={`download_${tab}_csv`} label={csv.label} href={csv.href} file={csv.file} />
+      )}
+      {props.page && props.onPage ? (
+        <SelectBox
+          name="required_equipment_detail_table_page"
+          label={texts.page}
+          collapsed
+          width={180}
+          options={props.page.options.map((_, index) => String(index))}
+          texts={props.page.options}
+          value={String(props.page.index)}
+          onPick={(value) => props.onPage?.(Number(value))}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function Lists(props: { lists: ListBlock[] | undefined }) {
+  const [open, setOpen] = useScreenValue<Record<string, boolean>>(SCREEN, 'lists.open', {})
+  return (
+    <>
+      {(props.lists ?? []).map((list) => {
+        const key = `${list.tab}.${list.index}`
+        return (
+          <Expander
+            key={key}
+            name={`exclusion_list_${key}`}
+            label={list.title}
+            open={open[key] ?? false}
+            onToggle={(value) => setOpen({ ...open, [key]: value })}
+          >
+            <DataTable screen={SCREEN} name={`list_${key}`} table={list} label={list.title} />
+          </Expander>
+        )
+      })}
+    </>
+  )
+}
+
+function Heatmap(props: { source: Source; processes: string[]; label: string; open: boolean }) {
+  const route = FIGURE_ROUTES.securementHeatmap
+  const bundle = useFigureBundle(
+    route.path,
+    {
+      source: props.source.revision ? `revision:${props.source.revision}` : undefined,
+      from: props.source.period ? String(props.source.period[0]) : undefined,
+      to: props.source.period ? String(props.source.period[1]) : undefined,
+      process: props.processes,
+    },
+    { enabled: props.open },
+  )
+  const figure = figureBlock(bundle.data, route.block)
+  const empty = (bundle.data?.blocks[route.empty] as { items: string[] } | undefined)?.items[0]
+  if (bundle.error) {
+    return (
+      <p className="capa-empty-line" role="alert">
+        {(bundle.error instanceof ApiError ? bundle.error.detail : null) ?? SHELL_TEXT.failed}
+      </p>
+    )
+  }
+  if (figure) return <PlotlyFigure figure={figure} label={props.label} />
+  return empty ? <p className="capa-empty-line">{empty}</p> : null
+}
+
+export default function CalculationResult() {
+  const revision = useApp((state) => state.revision)
+  const period = useApp((state) => state.period)
+  const resolved = useApp((state) => state.resolved)
+  const source: Source = { revision, period }
+  const [tab, setTab] = useScreenValue<TabSlug>(SCREEN, 'tab', 'unit-capacity')
+  const [view, setView] = useScreenValue(SCREEN, 'view', '')
+  const [level, setLevel] = useScreenValue(SCREEN, 'level', '')
+  const [detail, setDetail] = useScreenValue(SCREEN, 'detail', false)
+  const [filters, setFilters] = useScreenValue<Record<string, string[]>>(SCREEN, 'filters', {})
+  const [page, setPage] = useScreenValue(SCREEN, 'page', 0)
+  const [heatmapOpen, setHeatmapOpen] = useScreenValue(SCREEN, 'heatmap.open', false)
+  const [picking, setPicking] = useState(false)
+  const shared = useSharedProcess((state) => state.values)
+  const origin = useSharedProcess((state) => state.origin)
+  const conditions: TabConditions = { process: shared, origin, view, level, detail, filters, page }
+  const query = useCalculationTab(source, tab, conditions, resolved)
+  const data = query.data
+  const blocks = data?.blocks
+  const tabs = pick<TabsBlock>(blocks, 'tabs')
+  const label = tabs ? (tabs.items[tabs.slugs.indexOf(tab)] ?? tabs.open) : ''
+  const at = (name: string) => `@${label}/${name}`
+  const texts = pick<Texts>(blocks, 'texts')
+  const conditionsBlock = pick<Conditions>(blocks, 'conditions')
+  const processRow = conditionsBlock?.rows.find((row) => (row.slug as string) === 'process') as ProcessRow | undefined
+
+  // 화면이 계산에 쓴 조회 조건 줄(「✓ 적용」 · 공용 공정 줄)과 그 탭의 상태 알림을 껍데기에 알린다 — 같은 값 · 같은
+  // 지문은 껍데기가 걸러 알림창이 다시 뜨지 않는다.
+  useEffect(() => {
+    if (!blocks || !label) return
+    const block = blocks[`${SCREEN}/conditions`] as Conditions | undefined
+    if (block) appStore.getState().noteConditions(SCREEN, block)
+    const notes = (blocks[`${SCREEN}@${label}/alerts`] as { items: AlertNote[] } | undefined)?.items ?? []
+    alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
+  }, [blocks, label])
+
+  // 조회 조건 패널의 「공정」 칸(껍데기가 그린 단추)을 누르면 이 화면이 판을 띄운다 — 이 화면이 보일 때만 귀 기울인다
+  // (숨으면 <Activity> 가 effect 를 걷는다).
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const target = (event.target as Element | null)?.closest?.('[data-key="sidebar_process_field"]')
+      if (!target) return
+      event.preventDefault()
+      setPicking(true)
+    }
+    document.addEventListener('click', onClick)
+    return () => document.removeEventListener('click', onClick)
+  }, [])
+
+  const error = pick<ErrorBlock>(blocks, 'error') ?? pick<ErrorBlock>(blocks, at('error'))
+  const heading = pick<Heading>(blocks, at('heading'))
+  const table = pick<MonthTableBlock>(blocks, at('table'))
+  const tableEmpty = pick<{ items: string[] }>(blocks, at('table.empty'))?.items[0]
+  const stepEmpty = pick<{ items: string[] }>(blocks, at('empty'))?.items[0]
+  const lists = pick<{ items: ListBlock[] }>(blocks, at('lists'))?.items
+  const unitCard = tab === 'unit-capacity' ? pick<UnitCard>(blocks, at('card')) : undefined
+  const requiredCard = tab === 'required' ? pick<RequiredCard>(blocks, at('card')) : undefined
+  const heatmapBox = pick<{ items: string[]; processes: string[] }>(blocks, at('heatmap.box'))
+  const card = unitCard ?? requiredCard
+  const title = pick<{ items: string[] }>(blocks, 'title')?.items[0] ?? TITLE
+
+  return (
+    <div className="calc-screen" data-testid="calculation-result" data-tab={tab}>
+      <h1 className="capa-sr-only">{title}</h1>
+      {tabs ? (
+        <InnerTabs
+          tabs={tabs.items.map((item, index) => ({ label: item, icon: tabs.icons[index] ?? '' }))}
+          active={label}
+          onPick={(picked) => setTab(tabs.slugs[tabs.items.indexOf(picked)] ?? 'unit-capacity')}
+        />
+      ) : null}
+      {card ? (
+        <SidebarCard screen={SCREEN} name={CARD} label={card.items[0] ?? ''} icon={card.icon}>
+          {unitCard ? (
+            <>
+              <Segmented
+                name="unit_capacity_view_mode"
+                label={unitCard.view.label}
+                help={unitCard.view.help}
+                options={unitCard.view.options}
+                value={unitCard.view.value}
+                onPick={setView}
+              />
+              <SelectBox
+                name="unit_capacity_detail_level"
+                label={unitCard.level.label}
+                options={unitCard.level.options}
+                value={unitCard.level.value}
+                disabled={unitCard.level.disabled}
+                help={unitCard.level.help}
+                onPick={setLevel}
+              />
+            </>
+          ) : null}
+          {requiredCard && texts ? (
+            <>
+              <Toggle
+                name="required_equipment_detail"
+                label={requiredCard.detail.label}
+                value={requiredCard.detail.value}
+                onChange={setDetail}
+              />
+              {requiredCard.filters.length ? (
+                <WideButton name="required_equipment_filter_reset" label={requiredCard.reset} icon="filter_alt_off" onClick={() => setFilters({})} />
+              ) : null}
+              {requiredCard.filters.map((filter) => (
+                <MultiSelect
+                  key={filter.column}
+                  name={`required_equipment_filter_${filter.column}`}
+                  label={filter.label}
+                  options={filter.options}
+                  texts={filter.texts}
+                  value={filter.selected}
+                  placeholder={texts.placeholder}
+                  selectAll={texts.select_all}
+                  onChange={(values) => setFilters({ ...filters, [filter.column]: values })}
+                />
+              ))}
+            </>
+          ) : null}
+        </SidebarCard>
+      ) : null}
+      {picking && texts && processRow && !processRow.disabled ? (
+        <ProcessPicker
+          texts={texts.picker}
+          options={processRow.options ?? []}
+          labels={processRow.texts ?? []}
+          selected={processRow.selected ?? []}
+          onApply={(chosen) =>
+            sharedProcessStore.getState().applyFromScreen(chosen, processRow.options ?? [], processRow.screen ?? title)
+          }
+          onClose={() => setPicking(false)}
+        />
+      ) : null}
+      {query.isError ? (
+        <div className="capa-data-error" role="alert">
+          {(query.error instanceof ApiError ? query.error.detail : null) ?? SHELL_TEXT.failed}
+        </div>
+      ) : null}
+      <section className="calc-body" role="tabpanel" aria-label={label} data-busy={query.isFetching || undefined}>
+        {error ? <ErrorMark error={error} /> : null}
+        <Lists lists={lists} />
+        {stepEmpty ? <p className="capa-empty-line">{stepEmpty}</p> : null}
+        {heading && texts ? (
+          <HeadingRow
+            heading={heading}
+            texts={texts}
+            tab={tab}
+            source={source}
+            conditions={conditions}
+            page={tab === 'required' ? table?.page : undefined}
+            onPage={setPage}
+          />
+        ) : null}
+        {table ? <MonthTable screen={SCREEN} name={`${tab}_monthly_table`} table={table} /> : null}
+        {tableEmpty ? <p className="capa-empty-line">{tableEmpty}</p> : null}
+        {heatmapBox && texts ? (
+          <Expander name="securement_heatmap_expander" label={texts.heatmap} open={heatmapOpen} onToggle={setHeatmapOpen}>
+            <Heatmap source={source} processes={heatmapBox.processes} label={heatmapBox.items[0] ?? ''} open={heatmapOpen} />
+          </Expander>
+        ) : null}
+      </section>
+      {query.isPending && resolved ? (
+        <output className="calc-loading" aria-live="polite">
+          <Icon name="progress_activity" />
+        </output>
+      ) : null}
+    </div>
+  )
+}
