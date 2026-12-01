@@ -1,0 +1,437 @@
+{
+  "page": "가용설비 현황",
+  "version": "available_equipment_status@2026-12-01",
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "scale": 2
+  },
+  "mask": [
+    "named:SIDEBAR_FOOTER",
+    "text:공용 버전",
+    "text:마지막 주"
+  ],
+  "params": {
+    "cutoff_process": {
+      "type": "text",
+      "default": "Shipping Inspection",
+      "about": "「가용설비 설정」 팝업에서 「설비 공정으로 채우기」 로 더한 빈 행의 공정 이름(「공정」 열 글자)"
+    },
+    "cutoff_days": {
+      "type": "int",
+      "default": 10,
+      "about": "그 행 「Cutoff일수」 칸에 적을 일수"
+    },
+    "pref_process": {
+      "type": "text",
+      "default": "Mold",
+      "about": "Preference 「월별 비가동대수(입력)」 표에서 고칠 행의 공정 이름(「공정」 열 글자)"
+    },
+    "pref_month": {
+      "type": "text",
+      "default": "26.12",
+      "about": "고칠 달 — 그 표의 달 열 머리(YY.MM). 사이드바 조회기간 안이어야 한다"
+    },
+    "pref_units": {
+      "type": "int",
+      "default": 1,
+      "about": "그 칸에 적을 비가동대수"
+    },
+    "downtime_unit": {
+      "type": "text",
+      "default": "DEMO-TCB-004",
+      "about": "설비 마스터 탭 「비가동 일정」 표에서 고칠 줄의 설비명(「설비명」 열 글자)"
+    },
+    "downtime_reason": {
+      "type": "text",
+      "default": "정기 PM(부품 교체)",
+      "about": "그 줄 「상세사유」 칸에 적을 글"
+    }
+  },
+  "states": [
+    {
+      "id": "01_avail_main",
+      "page": "가용설비 현황",
+      "note": "가용설비 현황 첫 화면 — 설비 마스터 탭(불러온 호기 없음)",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "enter_app"
+        },
+        {
+          "op": "nav",
+          "text": "가용설비 현황"
+        }
+      ],
+      "targets": {
+        "page_title": "named:PAGE_TITLE",
+        "header_band": "named:HEADER_BAND",
+        "nav_link": "nav:가용설비 현황",
+        "tab_master": "tab:설비 마스터",
+        "tab_summary": "tab:Summary",
+        "tab_pref": "tab:Preference",
+        "eq_scen": "key:sidebar_equipment_scenario_field",
+        "settings_box": "key:equipment_settings_open_v1",
+        "table_pick": "key:equipment_master_table_v1",
+        "loader": "key:equipment_grid_loader",
+        "left_pane": "key:equipment_master_left",
+        "side_pick": "key:equipment_master_side_v1",
+        "side_body": "key:equipment_master_side_body",
+        "data_menu": "button:엑셀·CSV",
+        "frame": "key:equipment_master_frame"
+      }
+    },
+    {
+      "id": "02_summary_main",
+      "page": "가용설비 현황",
+      "note": "Summary › Main — 볼 내용 「가용대수」 · 주차별 추이 차트, 사이드바 공정 칸 · 설비 조회 조건 카드",
+      "from": "01_avail_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "tab",
+          "text": "Summary",
+          "scope": "main"
+        },
+        {
+          "op": "scroll",
+          "target": "named:EXPANDER(condition_card_equipment)",
+          "block": "end"
+        }
+      ],
+      "targets": {
+        "tab_summary": "tab:Summary",
+        "tab_main": "tab:Main",
+        "tab_gap": "tab:Static 대비 일정",
+        "question": "key:equipment_explorer_question",
+        "view_pick": "key:equipment_explorer_availability_view",
+        "weekly_box": "named:HEAD_BOX(주차별 설비 현황)",
+        "proc_field": "key:condition_field_process",
+        "eq_card": "named:EXPANDER(condition_card_equipment)"
+      }
+    },
+    {
+      "id": "03_gap_compare",
+      "page": "가용설비 현황",
+      "note": "Summary › Static 대비 일정 — 조회 결과 「가용대수 비교」 그림, 사이드바 시나리오 · 조회기간 줄",
+      "from": "02_summary_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "tab",
+          "text": "Static 대비 일정",
+          "scope": "main"
+        },
+        {
+          "op": "wait_idle",
+          "seconds": 90
+        }
+      ],
+      "targets": {
+        "tab_gap": "tab:Static 대비 일정",
+        "result_view": "key:equipment_gap_result_view_v1",
+        "gap_chart": [
+          "key:equipment_gap_switch_row",
+          "text:가용대수 (설비 일정은 환산)"
+        ],
+        "scen_field": "key:condition_field_scenario",
+        "period_field": "key:condition_field_period"
+      }
+    },
+    {
+      "id": "04_gap_sheet",
+      "page": "가용설비 현황",
+      "note": "Static 대비 일정 › 조회 결과 「분류별 내역」 — 9행 시트",
+      "from": "03_gap_compare",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:분류별 내역"
+        },
+        {
+          "op": "wait_idle",
+          "seconds": 90
+        }
+      ],
+      "targets": {
+        "result_view": "key:equipment_gap_result_view_v1",
+        "detail_mode": "key:equipment_gap_detail_mode_v2",
+        "gap_sheet": [
+          "key:equipment_gap_sheet_label_canvas",
+          "key:equipment_gap_sheet_month_region"
+        ],
+        "sheet_menu": "key:download_menu_equipment_gap_sheet"
+      }
+    },
+    {
+      "id": "05_pref_main",
+      "page": "가용설비 현황",
+      "note": "Preference 탭 — 월별 비가동대수(입력) 표",
+      "from": "04_gap_sheet",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "tab",
+          "text": "Preference",
+          "scope": "main"
+        }
+      ],
+      "targets": {
+        "tab_pref": "tab:Preference",
+        "pref_grid": "named:GRID",
+        "pref_save": "button:입력 비가동 저장",
+        "pref_revert": "button:되돌리기",
+        "pref_saved_by": "key:equipment_manual_downtime_saved_by",
+        "pref_note": "key:equipment_manual_downtime_note",
+        "pref_history": "named:EXPANDER(equipment_manual_downtime_history)"
+      }
+    },
+    {
+      "id": "06_pref_edited",
+      "page": "가용설비 현황",
+      "note": "입력 비가동 표의 한 칸에 대수를 적은 직후(저장은 누르지 않는다)",
+      "from": "05_pref_main",
+      "writes": "session",
+      "ops": [
+        {
+          "op": "grid_edit",
+          "grid": "named:GRID",
+          "row": {
+            "param": "pref_process",
+            "default": "Mold"
+          },
+          "row_column": "공정",
+          "column": {
+            "param": "pref_month",
+            "default": "26.12"
+          },
+          "value": {
+            "param": "pref_units",
+            "default": 1
+          }
+        }
+      ],
+      "targets": {
+        "pref_grid": "named:GRID",
+        "pref_cell": "named:EDIT_CELL",
+        "pref_save": "button:입력 비가동 저장",
+        "tab_pref": "tab:Preference",
+        "changes_chip": "named:CHANGES_CHIP",
+        "pref_revert": "button:되돌리기"
+      }
+    },
+    {
+      "id": "07_new_unit",
+      "page": "가용설비 현황",
+      "note": "설비 마스터 탭 오른쪽 칸 「새 호기」",
+      "from": "01_avail_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:새 호기"
+        }
+      ],
+      "targets": {
+        "side_new": "button:새 호기",
+        "side_detail": "button:호기 상세",
+        "side_body": "key:equipment_master_side_body",
+        "data_menu": "button:엑셀·CSV"
+      }
+    },
+    {
+      "id": "08_import_dialog",
+      "page": "가용설비 현황",
+      "note": "메뉴 「엑셀·CSV」 → 「엑셀·CSV로 한꺼번에」 팝업(붙여넣지 않는다)",
+      "from": "07_new_unit",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:엑셀·CSV"
+        },
+        {
+          "op": "click",
+          "target": "button:엑셀·CSV로 한꺼번에"
+        }
+      ],
+      "targets": {
+        "dialog": "named:DIALOG",
+        "import_target": "named:WIDGET(등록할 표)",
+        "import_paste": "named:WIDGET(Excel 표 붙여넣기)",
+        "import_preview": "button:변경 미리보기",
+        "import_apply": "button:편집본에 넣기"
+      }
+    },
+    {
+      "id": "09_cutoff_popup",
+      "page": "가용설비 현황",
+      "note": "사이드바 「가용설비 설정」 → 공정별 Cut-off 팝업",
+      "from": "08_import_dialog",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "key",
+          "key": "Escape"
+        },
+        {
+          "op": "open_popup",
+          "target": "key:equipment_settings_open_v1"
+        }
+      ],
+      "targets": {
+        "dialog": "named:DIALOG",
+        "cutoff_warn": "text:Cut-off 를 적지 않은 공정",
+        "cutoff_save": "button:Cut-off 저장",
+        "cutoff_fill": "button:설비 공정으로 채우기",
+        "cutoff_grid": "named:GRID"
+      }
+    },
+    {
+      "id": "10_cutoff_filled",
+      "page": "가용설비 현황",
+      "note": "「설비 공정으로 채우기」 로 빈 행을 더하고 Cutoff일수를 적은 직후(저장은 누르지 않는다)",
+      "from": "09_cutoff_popup",
+      "writes": "session",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:설비 공정으로 채우기"
+        },
+        {
+          "op": "grid_edit",
+          "grid": "named:GRID",
+          "row": {
+            "param": "cutoff_process",
+            "default": "Shipping Inspection"
+          },
+          "row_column": "공정",
+          "column": "Cutoff일수",
+          "value": {
+            "param": "cutoff_days",
+            "default": 10
+          }
+        }
+      ],
+      "targets": {
+        "cutoff_grid": "named:GRID",
+        "cutoff_cell": "named:EDIT_ROW",
+        "cutoff_fill": "button:설비 공정으로 채우기",
+        "cutoff_save": "button:Cut-off 저장"
+      }
+    },
+    {
+      "id": "11_downtime_table",
+      "page": "가용설비 현황",
+      "note": "설비 마스터 탭 표 고르기 「비가동 일정」",
+      "from": "01_avail_main",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:비가동 일정"
+        }
+      ],
+      "targets": {
+        "table_pick": "key:equipment_master_table_v1",
+        "downtime_pick": "button:비가동 일정",
+        "downtime_grid": "named:GRID",
+        "downtime_apply": "button:편집본에 적용"
+      }
+    },
+    {
+      "id": "12_downtime_edited",
+      "page": "가용설비 현황",
+      "note": "비가동 일정 표의 상세사유 칸을 고친 직후(적용 전)",
+      "from": "11_downtime_table",
+      "writes": "session",
+      "ops": [
+        {
+          "op": "grid_edit",
+          "grid": "named:GRID",
+          "row": {
+            "param": "downtime_unit",
+            "default": "DEMO-TCB-004"
+          },
+          "row_column": "설비명",
+          "column": "상세사유",
+          "value": {
+            "param": "downtime_reason",
+            "default": "정기 PM(부품 교체)"
+          }
+        }
+      ],
+      "targets": {
+        "downtime_grid": "named:GRID",
+        "downtime_cell": "named:EDIT_CELL",
+        "downtime_apply": "button:편집본에 적용",
+        "tab_master": "tab:설비 마스터"
+      }
+    },
+    {
+      "id": "13_downtime_applied",
+      "page": "가용설비 현황",
+      "note": "「편집본에 적용」 뒤 — 사이드바 설비 시나리오 줄 「미저장 변경」 · 맨 위 「저장 전 변경 n건」",
+      "from": "12_downtime_edited",
+      "writes": "session",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:편집본에 적용"
+        }
+      ],
+      "targets": {
+        "eq_scen": "key:sidebar_equipment_scenario_field",
+        "tab_master": "tab:설비 마스터",
+        "pending_badge": "text:저장 전 변경",
+        "header_band": "named:HEADER_BAND",
+        "downtime_grid": "named:GRID"
+      }
+    },
+    {
+      "id": "14_changes_panel",
+      "page": "가용설비 현황",
+      "note": "오른쪽 칸 「저장 전 변경」 — 수 넷 · 다른 것 한 줄 · 저장 구획(저장은 누르지 않는다)",
+      "from": "13_downtime_applied",
+      "writes": "none",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:저장 전 변경"
+        }
+      ],
+      "targets": {
+        "side_changes": "button:저장 전 변경",
+        "side_body": "key:equipment_master_side_body",
+        "save_note": "key:equipment_workspace_note_v1",
+        "save_btn": "button:리비전 저장",
+        "undo_btn": "button:한 단계 되돌리기",
+        "discard_btn": "button:모두 버리기"
+      }
+    },
+    {
+      "id": "15_saved",
+      "page": "가용설비 현황",
+      "note": "「리비전 저장」 뒤 — 사이드바 설비 시나리오 줄 · 머리 띠가 새 리비전을 단다",
+      "from": "14_changes_panel",
+      "writes": "db",
+      "ops": [
+        {
+          "op": "click",
+          "target": "button:리비전 저장"
+        },
+        {
+          "op": "wait_idle",
+          "seconds": 120
+        }
+      ],
+      "targets": {
+        "eq_scen": "key:sidebar_equipment_scenario_field",
+        "header_band": "named:HEADER_BAND",
+        "side_body": "key:equipment_master_side_body",
+        "save_btn": "button:리비전 저장"
+      }
+    }
+  ]
+}

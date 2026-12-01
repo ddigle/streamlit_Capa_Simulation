@@ -1,0 +1,41 @@
+{
+ "version": "available_equipment_status@2026-12-01",
+ "mode": "example",
+ "viewport": [
+  1440,
+  900
+ ],
+ "scale": 2.0,
+ "states": [
+  {
+   "id": "15_saved",
+   "file": "15_saved.webp",
+   "targets": {
+    "eq_scen": [
+     38.3,
+     716.3,
+     223.4,
+     31.5
+    ],
+    "header_band": [
+     321.0,
+     10.3,
+     501.0,
+     30.8
+    ],
+    "side_body": [
+     1062.5,
+     249.5,
+     356.0,
+     333.7
+    ],
+    "save_btn": [
+     1062.5,
+     548.2,
+     102.8,
+     35.0
+    ]
+   }
+  }
+ ]
+}
