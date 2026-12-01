@@ -216,6 +216,7 @@
 .shk-grid {
   display: grid;
   font-size: 13px;
+  line-height: 1.6;
   font-variant-numeric: tabular-nums;
 }
 .shk-grid > div {
@@ -546,7 +547,7 @@
   gap: 4px;
   color: var(--capa-text);
   text-decoration: none;
-  font-size: 14px;
+  font-size: 13px;
   padding: 2px 0;
 }
 .shk-link:hover {
@@ -563,7 +564,7 @@
 }
 .shk-basis {
   margin-left: auto;
-  font-size: 14px;
+  font-size: 12.8px;
   color: var(--capa-text-muted);
   white-space: nowrap;
 }
@@ -689,6 +690,13 @@
   gap: 4px;
   font-size: 14px;
   color: var(--capa-text-muted);
+}
+
+/* 작업 줄 · 팝오버 단추는 지금 st.popover · st.button 처럼 보통 굵기다. */
+.shk-toolbar .capa-button,
+.shk-popover > .capa-button,
+.shk-cum-line > .capa-button {
+  font-weight: 400;
 }
 
 /* 팝오버 — 지금 st.popover 꼴(테 두른 단추 + 밑으로 펴지는 판). */
