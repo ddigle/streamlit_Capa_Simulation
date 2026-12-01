@@ -1,0 +1,55 @@
+/* Space 편집기 섬의 칸. 편집기 색은 회차마다 data.palette 로 받아 편집기가 --sle-* 로 단다(그대로).
+   Streamlit 이 부품 바깥 칸에 깔아 주던 테마 변수(--st-*) 일곱 가지는 등록 css(날짜 칸 조각)가 읽는다 —
+   새 토큰(--capa-*)으로 잇는 별명 한 묶음만 여기 둔다(frontend 설계 9-3). 그림자 뿌리 안으로 상속된다. */
+.capa-space-island {
+  --st-background-color: var(--capa-surface);
+  --st-secondary-background-color: var(--capa-surface-subtle);
+  --st-text-color: var(--capa-text);
+  --st-border-color: var(--capa-border);
+  --st-primary-color: var(--capa-accent);
+  --st-font: var(--capa-font-family);
+  --st-base-radius: 8px;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  color: var(--capa-text);
+  font-family: var(--capa-font-family);
+}
+
+.capa-space-island-host {
+  display: block;
+  width: 100%;
+}
+
+.capa-space-island-error {
+  margin-top: 0.5rem;
+  color: var(--capa-alert-error);
+  font-size: 0.875rem;
+}
+
+.capa-space-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.capa-space-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.875rem;
+  font-size: 0.875rem;
+  color: var(--capa-text);
+}
+
+.capa-space-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.capa-space-controls button[aria-pressed='true'] {
+  border-color: var(--capa-accent);
+  color: var(--capa-accent);
+}

@@ -1,0 +1,89 @@
+// Space 편집기 섬 창구 받기 — 등록 글 · 층 보기 · FAB 보기 · 편집기 · 적용(편집본 꼴만).
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { API_PREFIX, ApiError, getJson, tabMark, type Envelope } from '../api/client.ts'
+import type { EditorAssets, EditorCall } from './bridge.ts'
+
+export type FloorEntry = { label: string; param: string; inactive: boolean }
+
+export type SpaceMeta = {
+  today: string
+  asOf: string
+  asOfRange: [string, string]
+  basis: string
+  scenario: Record<string, unknown>
+  floors: FloorEntry[]
+}
+
+export type SpaceView = { editor: EditorCall; meta: SpaceMeta }
+
+export type SpaceTarget = { scope: 'fab' } | { scope: 'floor'; floor: string }
+
+export type SpaceQuery = {
+  target: SpaceTarget
+  mode: 'view' | 'edit'
+  asOf: string | null
+  basis: string | null
+  compare: boolean
+  arrival: boolean
+}
+
+export function viewPath(query: SpaceQuery): string {
+  const params = new URLSearchParams()
+  if (query.asOf) params.set('asOf', query.asOf)
+  if (query.basis) params.set('basis', query.basis)
+  if (query.compare) params.set('compare', '1')
+  if (query.arrival) params.set('arrival', '1')
+  const tail = query.mode === 'edit' ? 'editor' : 'view'
+  const base =
+    query.target.scope === 'fab'
+      ? `/space/fab/${tail}`
+      : `/space/floors/${encodeURIComponent(query.target.floor)}/${tail}`
+  const text = params.toString()
+  return text ? `${base}?${text}` : base
+}
+
+export function useEditorAssets() {
+  return useQuery({
+    queryKey: ['space', 'assets'],
+    queryFn: () => getJson<EditorAssets>('/space/editor/assets'),
+    staleTime: Infinity,
+  })
+}
+
+export function useSpaceView(query: SpaceQuery) {
+  return useQuery({
+    queryKey: ['space', 'view', viewPath(query)],
+    queryFn: () => getJson<SpaceView>(viewPath(query)),
+    // 기준일 · 색 기준만 바뀐 다시 묻기 동안 앞 data 를 쥔다 — 섬을 내리지 않고 같은 epoch 로 바뀐 것만 다시 칠한다.
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  })
+}
+
+export type ApplyAnswer = {
+  accepted: boolean
+  message: string
+  draft: Record<string, unknown> | null
+}
+
+/** 적용 — 지금 검증만 돌려 편집본 꼴을 받는다(서버는 아무 데도 쓰지 않는다). */
+export async function postApply(query: SpaceQuery, payload: unknown): Promise<ApplyAnswer> {
+  const base =
+    query.target.scope === 'fab'
+      ? '/space/fab/apply'
+      : `/space/floors/${encodeURIComponent(query.target.floor)}/apply`
+  const params = new URLSearchParams()
+  if (query.asOf) params.set('asOf', query.asOf)
+  if (query.basis) params.set('basis', query.basis)
+  const text = params.toString()
+  const response = await fetch(`${API_PREFIX}${base}${text ? `?${text}` : ''}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Capa-Tab': tabMark() },
+    body: JSON.stringify(payload),
+  })
+  if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
+  const body = (await response.json()) as Envelope<ApplyAnswer> & { message?: string }
+  if (!response.ok) return { accepted: false, message: body.message ?? `HTTP ${response.status}`, draft: null }
+  return body.data
+}
