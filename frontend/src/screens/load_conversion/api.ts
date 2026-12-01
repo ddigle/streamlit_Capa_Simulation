@@ -81,7 +81,7 @@ export type Refusal = { code: string; text: string }
 
 export type GridReply = {
   refusal?: Refusal
-  grid?: DraftState & { table: TableId }
+  grid?: DraftState & { table: TableId; stamp?: string }
   stopped?: string
   alerts?: AlertNote[]
   staged?: boolean

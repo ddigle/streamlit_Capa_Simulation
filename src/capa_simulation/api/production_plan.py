@@ -445,7 +445,7 @@ def _grid_draft(item: pw.PlanWorkspace, table: str, tables: view.PlanTables) -> 
     if template is None:
         raise PlanError(409, "yield_stopped", view.yield_stop_text(tables.yield_error))
     spec = view.grid_spec(table, template)
-    digest = view.template_digest(template)
+    digest = view.template_digest(template, ordered=False)
     period = (tables.start, tables.end)
     key = DraftKey(
         user=item.key.user,
@@ -467,7 +467,13 @@ def _grid_draft(item: pw.PlanWorkspace, table: str, tables: view.PlanTables) -> 
             content_token=item.content_token,
         )
 
-    grid, _made = gd.BOOK.open(key, _slot(table), build, time.time())
+    grid, made = gd.BOOK.open(key, _slot(table), build, time.time())
+    if not made and view.template_digest(grid.template) != view.template_digest(template):
+        # 줄 차례만 바뀐 양식(표시순서) — 초안 · 이력은 업무 키라 두고 양식 · 색인만 새 차례로.
+        with grid.lock:
+            grid.template = template
+            grid.index = build_index(template, spec)
+            grid.rev += 1
     _GRID_SLOTS[(item.ws_id, table)] = grid
     return grid
 
@@ -480,6 +486,8 @@ def _grid_state(item: pw.PlanWorkspace, table: str, tables: view.PlanTables) -> 
         state = gd.state_payload(grid, with_shell=True)
     state["shell"]["keyCols"] = view.key_columns(grid.spec)
     state["table"] = table
+    # 양식 차례 지문 — 같은 편집본 번호에서 이 값이 바뀌면 화면이 껍데기를 갈아 끼운다.
+    state["stamp"] = view.template_digest(grid.template)
     return state
 
 

@@ -249,13 +249,28 @@ def grid_body(template: pd.DataFrame, spec: GridSpec) -> tuple[dict[str, Any], G
     return body, index
 
 
-def template_digest(template: pd.DataFrame | None) -> str:
-    """그리드 양식 내용 지문 — 같으면 초안이 같은 칸에 붙는다(지금 `_grid_template_digest`)."""
+def template_digest(template: pd.DataFrame | None, *, ordered: bool = True) -> str:
+    """그리드 양식 내용 지문 — 같으면 초안이 같은 칸에 붙는다(지금 `_grid_template_digest`).
+
+    `ordered=False` 는 줄 차례를 뺀 지문이다 — 표시순서만 바뀐 양식에도 초안은 업무 키라 제 칸에
+    붙는다(지금 `order_free_keys` — 줄 차례만 바뀐 회차에는 초안을 남긴다)."""
     if template is None:
         return "-"
     from capa_simulation.services.simulation_cache import frame_digest
 
-    return frame_digest(template)[:16]
+    frame = template
+    if not ordered:
+        keys = [str(column) for column in template.columns if not _is_month(column)]
+        try:
+            frame = template.sort_values(keys, kind="stable").reset_index(drop=True)
+        except TypeError:
+            frame = template
+    return frame_digest(frame)[:16]
+
+
+def _is_month(column: object) -> bool:
+    text = str(column)
+    return len(text) == 6 and text.isdigit()
 
 
 # --------------------------------------------------------------------------- 알림

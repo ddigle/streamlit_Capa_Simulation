@@ -26,7 +26,7 @@ import {
 } from './api.ts'
 import { PasteDialog, useForgetOnHide, VirtualProductDialog } from './dialogs.tsx'
 
-type Loaded = { store: GridStore; sender: OpSender; draftId: string }
+type Loaded = { store: GridStore; sender: OpSender; draftId: string; stamp: string }
 
 const GRID_HEIGHT = 500
 const LEVELS: Readonly<Record<Notice['kind'], AlertNote['level']>> = { success: 'info', info: 'info', warning: 'check', error: 'error' }
@@ -45,16 +45,24 @@ export function flashAlert(notice: Notice, title: string): void {
   alertsStore.getState().ingest([note], { title, href: SCREEN })
 }
 
-function adopt(previous: Loaded | null, state: DraftState): Loaded | null {
+function adopt(previous: Loaded | null, state: DraftState & { stamp?: string }): Loaded | null {
   if (!state.shell) return previous
+  const stamp = state.stamp ?? ''
   if (previous && previous.draftId === state.draft_id) {
-    // 같은 편집본(양식이 같음) — 보내지 않은 고침 · 미리보기를 지킨다. 판만 맞춘다.
-    return previous
+    if (previous.stamp === stamp) {
+      // 같은 편집본(양식이 같음) — 보내지 않은 고침 · 미리보기를 지킨다.
+      return previous
+    }
+    // 줄 차례만 바뀐 양식(표시순서) — 초안은 업무 키라 그대로, 껍데기만 새 차례로 갈아 끼운다.
+    previous.store.replaceShell(state.shell)
+    previous.store.replaceDraft(state.draft)
+    previous.sender.reset(state)
+    return { ...previous, stamp }
   }
   const store = new GridStore(state.shell)
   store.replaceDraft(state.draft)
   const sender = new OpSender(store, draftTransport(state.draft_id), { rev: state.rev, gen: state.gen, counts: state.counts })
-  return { store, sender, draftId: state.draft_id }
+  return { store, sender, draftId: state.draft_id, stamp }
 }
 
 export function GridTab(props: {

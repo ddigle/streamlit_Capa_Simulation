@@ -379,3 +379,36 @@ def test_the_api_capture_reads_value_and_file_blocks() -> None:
     assert fp_api.block_from_payload(csv, payload, keep=False) == fp_core.file_block("x.csv", data)
     with pytest.raises(fp_api.ContractError):
         fp_api.block_from_payload(csv, {"name": "x.csv"}, keep=False)
+
+
+def test_a_row_order_change_keeps_the_grid_draft_on_its_business_key(host: Any) -> None:
+    """표시순서만 바뀐 양식(줄 차례)에도 초안은 업무 키라 남고 양식만 새 차례가 된다(지금
+    `order_free_keys`). 내용이 바뀐 양식이면 새 편집본이다."""
+    import dataclasses
+
+    from capa_simulation.api import grid_drafts
+
+    status, body = _post(host, "/api/v1/plan/workspaces", {"source": ""})
+    item = plan_workspace.BOOK.get(body["data"]["ws"], "")
+    period = production_plan._period(item.base, None, None)
+    tables = view.plan_tables(item.base, item.active, period, staged=item.staged)
+    grid = production_plan._grid_draft(item, view.PLAN_TABLE, tables)
+    key = grid.index.keys[0]
+    month = grid.spec.value_columns[0]
+    op = {"seq": 99, "at": 1.0, "gen": grid.history["gen"], "op": "write"}
+    grid_drafts.apply_ops(
+        grid, "m9", [{**op, "rows": [key], "cols": [month], "values": [["77"]]}], grid.rev
+    )
+    drafted = grid.draft
+    flipped = dataclasses.replace(
+        tables, plan_template=tables.plan_template.iloc[::-1].reset_index(drop=True)
+    )
+    again = production_plan._grid_draft(item, view.PLAN_TABLE, flipped)
+    assert again is grid and again.draft == drafted
+    assert again.template.iloc[0].tolist() == tables.plan_template.iloc[-1].tolist()
+    changed = tables.plan_template.copy()
+    changed.iloc[0, -1] = 999.0
+    other = production_plan._grid_draft(
+        item, view.PLAN_TABLE, dataclasses.replace(tables, plan_template=changed)
+    )
+    assert other is not grid and other.draft is None
