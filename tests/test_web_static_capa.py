@@ -531,3 +531,74 @@ def test_a_threshold_read_failure_stops_like_the_page_with_st20(
     assert "static_capa/warning.metrics" not in blocks
     source = PAGE.read_text(encoding="utf-8")
     assert 'render_data_error(bootstrap_error_message(exc), code="ST-20")' in source
+
+
+def test_the_calculation_routes_never_touch_the_streamlit_session(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """계산 창구는 계산 함수 때문에 Streamlit 을 라이브러리로 들이지만 세션 칸은 읽지도 쓰지도
+    않는다 — 실행 문맥 없는 서버에서 `st.session_state` 는 모든 요청 · 사람이 함께 쓰는 프로세스
+    하나의 모의 칸이라, 한 번이라도 닿으면 사람 사이로 샌다(D5 — 준비 13 전까지의 그물)."""
+    import traceback
+
+    import streamlit.runtime.state.session_state_proxy as proxy
+
+    touched: list[str] = []
+    real = proxy.get_session_state
+
+    def traced() -> Any:
+        frames = [f for f in traceback.extract_stack()[:-1] if "capa_simulation" in f.filename]
+        touched.append(" / ".join(f"{Path(f.filename).name}:{f.lineno}" for f in frames[-3:]))
+        return real()
+
+    monkeypatch.setattr(proxy, "get_session_state", traced)
+    # 내장 시드에는 계획 제외가 없어 목록(파일 이름 고침 꼬리를 짓는 길)이 서지 않는다 — 한 줄
+    # 넣는다.
+    from capa_simulation.services import simulation_cache
+
+    summary = simulation_cache.get_scenario_result_summary
+
+    def with_exclusion(*args: Any, **kwargs: Any) -> Any:
+        row = {"생산계획년월": 202612, "제품정보": "DEMO-P", "Stack": "1", "CUSTOM": "DEMO"}
+        frame = pd.DataFrame([{**row, "WF 구분": "DEMO", "누락 기준정보": "RQ_YIELD"}])
+        return summary(*args, **kwargs)._replace(load_exclusions=frame)
+
+    monkeypatch.setattr(simulation_cache, "get_scenario_result_summary", with_exclusion)
+    _status, body = _json(host, "/api/v1/views/static-capa")
+    [note] = body["data"]["blocks"]["static_capa/alerts"]["items"]
+    assert note["active"] and note.get("tables"), "목록이 선 판으로 본다"
+    for target in (
+        "/api/v1/shell/status",
+        "/api/v1/views/static-capa",
+        "/api/v1/views/static-capa/shortfalls.csv?section=warning",
+        "/api/v1/views/static-capa/shortfalls.csv?section=secure",
+    ):
+        assert http(host, "GET", target).status == 200, target
+    assert touched == []
+    # 편집본처럼 저장 판이 아닌 계산 대상이면 서버가 꼬리를 정해 넘긴다(세션 칸 없이).
+    from capa_simulation.components.process_labels import ProcessLabels
+    from capa_simulation.components.required_exclusion_notice import plan_exclusion_lists
+
+    rows = pd.DataFrame(
+        [
+            {
+                "생산계획년월": 202612,
+                "제품정보": "DEMO-P",
+                "Stack": "1",
+                "CUSTOM": "DEMO",
+                "WF 구분": "DEMO",
+                "누락 기준정보": "RQ_YIELD",
+            }
+        ]
+    )
+    for unsaved, name in ((True, "Capa_Load_Exclusions_x_unsaved.csv"), (False, None)):
+        [item] = plan_exclusion_lists(
+            rows,
+            None,
+            display_order=None,
+            labels=ProcessLabels(),
+            file_suffix="x",
+            unsaved=unsaved,
+        )
+        assert item.file_name == (name or "Capa_Load_Exclusions_x.csv")
+    assert touched == []

@@ -321,7 +321,7 @@ def compute(source: CalcSource, selected: tuple[int, int]) -> Computed:
         load_global_route_load_exceptions,
         load_global_securement_threshold,
     )
-    from capa_simulation.scenario_state import scenario_month_table
+    from capa_simulation.scenario_state import is_pristine_content_token, scenario_month_table
     from capa_simulation.services.month_columns import month_label
     from capa_simulation.services.month_filter import available_month_range
     from capa_simulation.services.required_equipment import count_required_exclusions
@@ -394,6 +394,9 @@ def compute(source: CalcSource, selected: tuple[int, int]) -> Computed:
             display_order=get_prepared_display_order(source.reference_tables["RQ_DISPLAY_ORDER"]),
             labels=labels,
             file_suffix=f"{start}_{end}",
+            # 고침 꼬리는 세션 칸이 아니라 계산 대상으로 — 저장된 리비전 그대로면 꼬리 없음, 편집본
+            # (내용 토큰이 저장 판이 아님)이면 `_unsaved`(세션 칸은 프로세스 공용 모의 칸이다 — D5).
+            unsaved=not is_pristine_content_token(source.content_token),
         )
     except BOOTSTRAP_ERRORS as exc:
         stop = calculation_stop_notice(exc, labels=labels)

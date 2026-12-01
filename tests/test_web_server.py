@@ -293,8 +293,10 @@ raise SystemExit(1 if loaded else 0)
 """
 
 
-def test_the_new_server_runs_every_route_without_streamlit(www: Path) -> None:
-    """앱을 세우고 경로를 모두 불러 본 뒤에도 Streamlit 이 없다(늦게 들이는 import 까지)."""
+def test_the_shell_routes_run_without_streamlit(www: Path) -> None:
+    """앱을 세우고 껍데기 경로(계산에 닿지 않는 것 — 상태 검사 · 나 · 없는 경로 · 결과물)를 불러 본
+    뒤에도 Streamlit 이 없다. 계산 창구는 Streamlit 을 라이브러리로 들이고(준비 13 전), 세션 칸을
+    건드리지 않는 것은 `test_web_static_capa` 의 그물이 지킨다."""
     result = subprocess.run(
         [
             sys.executable,

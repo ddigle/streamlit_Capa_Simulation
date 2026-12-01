@@ -59,7 +59,7 @@ import pandas as pd
 import streamlit as st
 
 from capa_simulation import alerts
-from capa_simulation.components.edit_file_tail import edited_file_name
+from capa_simulation.components.edit_file_tail import edited_file_name, with_unsaved_tail
 from capa_simulation.components.exclusion_table import exclusion_export, render_exclusion_table
 from capa_simulation.components.process_labels import ProcessLabels
 from capa_simulation.components.scenario_list_state import (
@@ -254,11 +254,15 @@ def _exclusion_list(
     labels: ProcessLabels,
     column_help: Mapping[str, str] | None = None,
     memo: Hashable | None = None,
+    unsaved: bool | None = None,
 ) -> ExclusionList:
     helps = column_help or {}
     # 저장하지 않은 고침이 있으면 파일 이름에 고침 꼬리(`edit_file_tail`) — 본문 펼침 · Alarm 표가
-    # 같은 이름을 쓴다.
-    file_name = edited_file_name(file_name)
+    # 같은 이름을 쓴다. 세션이 없는 부르는 쪽(새 서버)은 `unsaved` 로 정해 넘긴다.
+    if unsaved is None:
+        file_name = edited_file_name(file_name)
+    elif unsaved:
+        file_name = with_unsaved_tail(file_name)
     return ExclusionList(
         title,
         frame,
@@ -296,6 +300,7 @@ def plan_exclusion_lists(
     labels: ProcessLabels,
     file_suffix: str,
     memo: Hashable | None = None,
+    unsaved: bool | None = None,
 ) -> tuple[ExclusionList, ...]:
     """계획 쪽 목록 둘(있는 것만) — 부하량에서 빠진 계획, 경로에 닿지 않은 계획 부하. 표는
     `alert_uncounted_demand(lists=…)` 가 싣는다. 입력은 프레임 또는 없음이다(결과 `attrs` 에서 꺼낸
@@ -309,6 +314,7 @@ def plan_exclusion_lists(
     않는다 — 실으면 늘 있는 목록이 되어 정작 고칠 행이 묻힌다.
 
     `memo` 는 두 목록 내용을 정하는 키다(주면 알림 표를 기억한다 — `remembered_alert_table`).
+    `unsaved` 를 주면 파일 이름 고침 꼬리를 세션 대신 그 값으로 정한다(세션 없는 새 서버).
     """
     lists: list[ExclusionList] = []
     if isinstance(load_exclusions, pd.DataFrame) and not load_exclusions.empty:
@@ -323,6 +329,7 @@ def plan_exclusion_lists(
                 labels=labels,
                 column_help={LOAD_EXCLUSION_REASON_COLUMN: LOAD_EXCLUSION_HELP},
                 memo=memo,
+                unsaved=unsaved,
             )
         )
     if isinstance(unrouted_loads, pd.DataFrame):
@@ -339,6 +346,7 @@ def plan_exclusion_lists(
                     labels=labels,
                     column_help={UNROUTED_REASON_COLUMN: UNROUTED_HELP},
                     memo=memo,
+                    unsaved=unsaved,
                 )
             )
     return tuple(lists)
@@ -464,6 +472,7 @@ def alert_required_exclusions(
     labels: ProcessLabels,
     file_suffix: str,
     memo: Hashable | None = None,
+    unsaved: bool | None = None,
 ) -> tuple[ExclusionList, ...]:
     """소요대수 산출에서 뺀 경로 — 대당 Capa 가 없는 것(`ST-15`, 대당 Capa 기준정보를 고칠 일),
     PKG 의 Buffer 밖 행(`ST-21`, 규칙대로 세지 않은 것 — 고칠 것이 없다), 부하 예외 바탕이 없는
