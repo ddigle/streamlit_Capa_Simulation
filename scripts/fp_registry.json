@@ -711,7 +711,8 @@
       "ordered": true,
       "key_columns": [
        "설비 시나리오"
-      ]
+      ],
+      "display": true
      },
      "today": "free"
     },
@@ -1592,7 +1593,8 @@
      },
      "normalize": {
       "ordered": true,
-      "index": "hidden"
+      "index": "hidden",
+      "display": true
      },
      "today": "free"
     }
@@ -2113,7 +2115,8 @@
      },
      "normalize": {
       "ordered": true,
-      "index": "hidden"
+      "index": "hidden",
+      "display": true
      },
      "today": "free"
     },
@@ -2684,7 +2687,8 @@
       "key_columns": [
        "공정"
       ],
-      "index": "hidden"
+      "index": "hidden",
+      "display": true
      }
     },
     {
@@ -2707,7 +2711,8 @@
       "key_columns": [
        "버전"
       ],
-      "index": "hidden"
+      "index": "hidden",
+      "display": true
      }
     }
    ]
