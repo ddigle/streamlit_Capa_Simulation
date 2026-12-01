@@ -31,6 +31,7 @@ const out = {}
 const run = {
   settings: () => PRINT_SETTINGS,
   choice: (raw) => printChoice(raw),
+  paperMinPt: (id) => printPaperMinPt(id),
   orient: ([view, paper, margin, band]) => printOrient(view, printPaper(paper), margin, band),
   fit: ([view, w, h, margin, band]) => printFitMpu(view, w, h, margin, band),
   split: (name) => printSplitTwo(name, em),
@@ -126,10 +127,11 @@ def _plan(units: list[dict[str, Any]], **settings: Any) -> dict[str, Any]:
 
 
 def test_the_first_cut_defaults_are_the_board_recommendations_in_one_table() -> None:
-    """임시 기본값(결정 보드 권장안 — 사용자 답 대기)은 표 한 곳에 있다. 바꾸면 이 시험도
-    바뀐다."""
+    """기본값(결정 보드 권장안 · 사용자 답)은 표 한 곳에 있다. 바꾸면 이 시험도 바뀐다. 최소
+    글자 기본은 용지마다다 — A4 6pt · A3 7pt(2026-12-01 보드 답 B2), 칸이 없는 더 큰 용지는 7pt."""
     settings = _run({"settings": [None]})["settings"][0]
     assert [paper["id"] for paper in settings["papers"]] == ["A4", "A3"]
+    assert [paper["minPt"] for paper in settings["papers"]] == [6, 7]
     assert settings["paper"] == "A4"
     assert settings["minPts"] == [6, 7, 8]
     assert settings["minPt"] == 7
@@ -148,14 +150,46 @@ def test_stored_choices_outside_the_table_fall_back_to_the_defaults() -> None:
                 {"paper": "A0", "minPt": 5, "margin": 3, "scope": "fab"},
                 {"paper": "A3", "minPt": 8, "margin": 0, "scope": "pick"},
                 "junk",
+                {"paper": "A3"},
+                {"paper": "A4", "minPt": 7},
             ]
         }
     )["choice"]
-    default = {"paper": "A4", "minPt": 7, "margin": 5, "scope": "floor"}
+    default = {"paper": "A4", "minPt": 6, "margin": 5, "scope": "floor"}
     assert out[0] == default
     assert out[1] == default
     assert out[2] == {"paper": "A3", "minPt": 8, "margin": 0, "scope": "pick"}
     assert out[3] == default
+    # 최소 글자가 없거나 망가지면 그 용지 값, 고른 값이 있으면 그대로(용지를 고를 때 편집기가 용지
+    # 값으로 되돌린다 — `test_space_layout_print`).
+    assert out[4] == {"paper": "A3", "minPt": 7, "margin": 5, "scope": "floor"}
+    assert out[5] == {"paper": "A4", "minPt": 7, "margin": 5, "scope": "floor"}
+
+
+def test_the_minimum_letter_follows_the_paper_and_bigger_papers_keep_seven() -> None:
+    """용지별 최소 글자(B2 — A4 6pt · A3 과 더 큰 용지 7pt). 용지 칸에 값이 없는 용지(A2 를 더한
+    판)는 표의 `minPt` 7 이고, 짜기는 지킨 최소 글자를 돌려준다(요소 이름표 · 알림이 같은 값을
+    쓴다)."""
+    out = _run({"paperMinPt": ["A4", "A3", "B5"]})["paperMinPt"]
+    assert out == [6, 7, 6]
+    bigger = PRINT_JS.replace(
+        "    Object.freeze({ id: 'A3', w: 297, h: 420, minPt: 7 }),\n",
+        "    Object.freeze({ id: 'A3', w: 297, h: 420, minPt: 7 }),\n"
+        "    Object.freeze({ id: 'A2', w: 420, h: 594 }),\n",
+    )
+    assert bigger != PRINT_JS
+    wider: list[int] = run_js_json(
+        _RUNNER % bigger,
+        what="레이아웃 인쇄 셈(A2 더한 판)",
+        stdin=json.dumps({"paperMinPt": ["A2"]}),
+    )["paperMinPt"]
+    assert wider == [7]
+    units = _grid_units(4, 3)
+    plans = [_plan(units, paper=paper, minPt=None) for paper in ("A4", "A3")] + [
+        _plan(units, paper="A4", minPt=8)
+    ]
+    assert [plan["minPt"] for plan in plans] == [6, 7, 8]
+    assert all(label["pt"] >= plan["minPt"] for plan in plans for label in plan["units"])
 
 
 # ------------------------------------------------------------------------------- 용지 · 1칸

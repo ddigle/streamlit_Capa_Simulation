@@ -8690,7 +8690,7 @@ export default function (component) {
       labels.append(text)
     }
     // 그 밖 요소 이름표.
-    for (const caption of printCaptions(plan.view, plan.mpu, S.printChoice.minPt, em)) {
+    for (const caption of printCaptions(plan.view, plan.mpu, plan.minPt, em)) {
       const text = el('text', { class: 'sle-mark-text', x: caption.x, y: caption.y, 'font-size': caption.size, 'text-anchor': caption.anchor, 'dominant-baseline': 'central' })
       if (caption.ink) text.style.fill = caption.ink
       text.textContent = caption.text
@@ -8775,7 +8775,7 @@ export default function (component) {
           failed = true
           done()
         }
-        if (failed || hidden) sendPrintNote(failed ? { failed: true } : { hidden, minPt: choice.minPt })
+        if (failed || hidden) sendPrintNote(failed ? { failed: true } : { hidden, minPt: plan.minPt })
       }
       const fonts = win && win.document && win.document.fonts
       if (fonts && fonts.ready) fonts.ready.then(go, go)
@@ -8784,7 +8784,8 @@ export default function (component) {
     frame.srcdoc = doc
     host.append(frame)
   }
-  // 설정 판 — 칸마다 고를 단추(용지 단추에는 그 용지로 찍을 쪽 수가 값으로 붙는다). 고른 호기가 없으면 「고른 곳」 은 잠근다.
+  // 설정 판 — 칸마다 고를 단추(용지 단추에는 그 용지로 찍을 쪽 수가 값으로 붙는다 — 고르지 않은 용지는 고르면 돌아갈 그 용지의
+  // 최소 글자로 센다). 용지를 고르면 최소 글자가 그 용지 값(`printPaperMinPt`)으로 돌아간다. 고른 호기가 없으면 「고른 곳」 은 잠근다.
   const PRINT_FIELDS = [
     ['paper', PRINT_SETTINGS.papers.map((paper) => paper.id)],
     ['minPt', PRINT_SETTINGS.minPts],
@@ -8808,7 +8809,7 @@ export default function (component) {
       try {
         material = material || printMaterial()
         em = em || printEm()
-        const plan = printPlanFor({ ...choice, paper }, material, em)
+        const plan = printPlanFor(paper === choice.paper ? choice : { ...choice, paper, minPt: printPaperMinPt(paper) }, material, em)
         return plan ? plan.pages.length : 0
       } catch (error) {
         return 0
@@ -8827,7 +8828,7 @@ export default function (component) {
         button.textContent = printValueWord(field, value, field === 'paper' ? pagesOf(value) : 0)
         button.dataset.pick = `${field}|${value}`
         button.onclick = () => {
-          S.printChoice = printChoice({ ...S.printChoice, [field]: value })
+          S.printChoice = printChoice({ ...S.printChoice, [field]: value, ...(field === 'paper' ? { minPt: printPaperMinPt(value) } : {}) })
           rememberPrint()
           // 단추를 다시 세우므로 누른 단추에 초점을 돌려준다(키보드로 고르는 차례가 끊기지 않게).
           S.printFocus = button.dataset.pick
