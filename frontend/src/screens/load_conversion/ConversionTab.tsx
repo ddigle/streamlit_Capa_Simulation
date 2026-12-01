@@ -4,10 +4,11 @@
 import { useEffect } from 'react'
 import type { AlertNote, Conditions } from '../../api/types.ts'
 import { PlotlyFigure } from '../../charts/PlotlyFigure.tsx'
+import { useDocumentTheme } from '../../charts/theme.ts'
 import type { FigurePayload } from '../../charts/types.ts'
 import { SidebarCard } from '../../shell/slots.tsx'
 import { alertsStore } from '../../state/alerts.ts'
-import { appStore, useApp } from '../../state/app.ts'
+import { appStore } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { Icon } from '../../ui/Icon.tsx'
@@ -34,7 +35,8 @@ function block<T>(blocks: Record<string, unknown> | undefined, name: string): T 
 
 export function ConversionTab(props: { ws: WsSummary; period: Period; texts: ScreenTexts; visible: boolean }) {
   const { ws, period, texts, visible } = props
-  const theme = useApp((state) => state.theme)
+  // 그림 색은 서버가 굽는다 — 테마는 <html data-theme>(그림 바닥과 같은 값)이 키에 든다.
+  const theme = useDocumentTheme()
   const [basis, setBasis] = useScreenValue(SCREEN, 'basis', 'PKG')
   const [aggregation, setAggregation] = useScreenValue(SCREEN, 'aggregation', 'total')
   const [detail, setDetail] = useScreenValue(SCREEN, 'detail', false)

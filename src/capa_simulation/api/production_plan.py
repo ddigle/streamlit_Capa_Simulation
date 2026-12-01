@@ -943,6 +943,24 @@ async def virtual_register_route(request: Request) -> JSONResponse:
     return _reply(data)
 
 
+def uncounted_sync(item: pw.PlanWorkspace) -> dict[str, Any]:
+    with item.lock:
+        base, active = item.base, dict(item.active)
+    note = view.uncounted_demand_note(base, active)
+    return {"alerts": [] if note is None else [note]}
+
+
+async def uncounted_route(request: Request) -> JSONResponse:
+    """GET …/uncounted-demand — PKG PLAN 적용 뒤 소요대수에 들지 않은 수요(ST-04). 적용 응답을 먼저
+    주고 화면이 따로 부른다(시나리오 전체 기간 계산 — 지금도 그리드를 그린 뒤 센다)."""
+    try:
+        item = _workspace(request)
+        data = await run_in_threadpool(uncounted_sync, item)
+    except Exception as error:  # noqa: BLE001
+        return _guarded(error)
+    return _reply(data)
+
+
 # --------------------------------------------------------------------------- 리비전 저장
 def _preset(item: pw.PlanWorkspace, selected: tuple[int, int], tables: Mapping[str, Any]) -> Any:
     """새 리비전 프리셋 — 불러온 리비전 프리셋 + 고른 조회기간(공정 필터는 저장할 `RQ_REQB` 공정만 —
@@ -1121,4 +1139,5 @@ def routes() -> list[Route]:
         Route(base + "/virtual-product", virtual_options_route, methods=["GET"]),
         Route(base + "/virtual-product", virtual_register_route, methods=["POST"]),
         Route(base + "/revision", revision_save_route, methods=["POST"]),
+        Route(base + "/uncounted-demand", uncounted_route, methods=["GET"]),
     ]

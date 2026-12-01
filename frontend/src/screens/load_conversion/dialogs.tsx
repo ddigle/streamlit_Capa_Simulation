@@ -17,6 +17,25 @@ import {
 } from './api.ts'
 import { flashAlert } from './GridTab.tsx'
 
+/** 화면이 숨었다 다시 보이면(<Activity> — effect 정리 뒤 다시 섬) `forget` 을 부른다 — 닫지 않고 떠난 팝업이 돌아와
+ *  저절로 뜨지 않게(지금 forget_page_dialogs). 처음 섬의 두 번 부름(StrictMode)에는 팝업이 아직 없다. */
+export function useForgetOnHide(forget: () => void): void {
+  const hidden = useRef(false)
+  const latest = useRef(forget)
+  useEffect(() => {
+    latest.current = forget
+  })
+  useEffect(() => {
+    if (hidden.current) {
+      hidden.current = false
+      latest.current()
+    }
+    return () => {
+      hidden.current = true
+    }
+  }, [])
+}
+
 export function Modal(props: {
   title: string
   size: 'medium' | 'large'

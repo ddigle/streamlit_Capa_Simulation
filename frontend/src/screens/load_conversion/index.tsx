@@ -10,6 +10,7 @@ import { SHELL_TEXT } from '../../text/shell.ts'
 import { PLAN, SCREEN, YIELD, useWorkspace, type ScreenTexts, type WsSummary } from './api.ts'
 import { ConversionTab } from './ConversionTab.tsx'
 import { GridTab } from './GridTab.tsx'
+import { useForgetOnHide } from './dialogs.tsx'
 import { RevisionSaveDialog, useScenarioFieldPress } from './RevisionSave.tsx'
 import './load_conversion.css'
 
@@ -45,6 +46,7 @@ export default function LoadConversion() {
   // 사이드바 시나리오 칸 누름 → 신규 리비전 저장 팝업(이 화면이 보일 때만 — 숨으면 effect 가 걷힌다).
   const openSave = useCallback(() => setSaveOpen(true), [])
   useScenarioFieldPress(openSave)
+  useForgetOnHide(() => setSaveOpen(false))
 
   // 적용 전 편집이 남은 탭에 점(지금 mark_pending_tabs) — 칸 수는 편집 표 보내기 장치가 서버 답으로 센 값.
   const [cells, setCells] = useState<Readonly<Record<string, number>>>({})

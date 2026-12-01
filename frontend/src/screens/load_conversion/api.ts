@@ -55,6 +55,7 @@ export type ScreenTexts = {
   card: string
   excludedCsv: string
   lockedCsv: string
+  counting: string
 }
 
 export type WsSummary = {
@@ -222,4 +223,9 @@ export function saveRevision(
   period: Period,
 ): Promise<SaveReply> {
   return call<SaveReply>('POST', `/plan/workspaces/${ws}/revision`, { ...body, ...periodBody(period) })
+}
+
+/** PKG PLAN 적용 뒤 소요대수에 들지 않은 수요(ST-04) — 적용 응답 뒤 따로 부른다(시나리오 전체 기간 계산). */
+export function uncountedDemand(ws: string): Promise<{ alerts: AlertNote[] }> {
+  return call<{ alerts: AlertNote[] }>('GET', `/plan/workspaces/${ws}/uncounted-demand`)
 }

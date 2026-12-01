@@ -857,4 +857,91 @@ def screen_texts() -> dict[str, Any]:
         "card": CONDITION_CARD_LABEL,
         "excludedCsv": EXCLUDED_PLAN_CSV_LABEL,
         "lockedCsv": LOCKED_YIELD_CSV_LABEL,
+        "counting": "적용한 계획의 소요대수 반영을 확인하는 중입니다...",
     }
+
+
+def uncounted_demand_note(base: CalcSource, active: Mapping[str, Any]) -> dict[str, Any] | None:
+    """PKG PLAN 적용 뒤 소요대수에 들지 않은 수요 — 화면 파일 `_render_uncounted_demand_after_apply`
+    와 같은 셈(시나리오 전체 기간 `get_full_capacity_outcome` — 같은 캐시 칸이라 HOME · 산출 결과를
+    데운다)과 같은 알림 `ST-04`(`alert_uncounted_demand` 의 몸을 `state_note` 로 — 안 그림). 계산이
+    멈추면 그 오류는 계산 화면들이 말하므로 None 이다."""
+    from capa_simulation import alerts
+    from capa_simulation.api.static_capa_view import process_labels
+    from capa_simulation.components.required_exclusion_notice import (
+        FULL_SCOPE,
+        REQUIRED_LIST_NOTE_ON_PAGE,
+        REQUIRED_LIST_NOTE_THIS_ROW,
+        REQUIRED_LIST_PLACE,
+        plan_exclusion_lists,
+        plan_side_counts,
+        required_exclusion_message,
+    )
+    from capa_simulation.components.state_alerts import ALARM_ROW_PLACE, FULL_PERIOD_LABEL
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+    from capa_simulation.persistence.cache import load_global_route_load_exceptions
+    from capa_simulation.scenario_state import is_pristine_content_token
+    from capa_simulation.services.required_equipment import (
+        REQUIRED_LOAD_EXCLUSIONS_ATTR,
+        UNROUTED_LOADS_ATTR,
+        required_exclusion_counts,
+    )
+    from capa_simulation.services.simulation_cache import (
+        full_scenario_cache_key,
+        get_full_capacity_outcome,
+        get_prepared_display_order,
+    )
+
+    token = str(active["content_token"])
+    try:
+        declaration = load_global_route_load_exceptions(base.database).declaration
+        outcome = get_full_capacity_outcome(
+            full_scenario_cache_key(base.reference_version, token, route_exceptions=declaration),
+            _scenario_tables=active["tables"],
+            _reference_tables=dict(base.reference_tables),
+        )
+    except BOOTSTRAP_ERRORS:
+        return None
+    if outcome.error is not None or outcome.required_equipment is None:
+        return None
+    required = outcome.required_equipment
+    lists = plan_exclusion_lists(
+        required.attrs.get(REQUIRED_LOAD_EXCLUSIONS_ATTR),
+        required.attrs.get(UNROUTED_LOADS_ATTR),
+        display_order=get_prepared_display_order(base.reference_tables["RQ_DISPLAY_ORDER"]),
+        labels=process_labels(base.database),
+        file_suffix="Full_Period",
+        unsaved=not is_pristine_content_token(token),
+    )
+    plan = plan_side_counts(required_exclusion_counts(required))
+    carried = bool(lists) and all(item.table is not None for item in lists)
+    message = required_exclusion_message(
+        plan,
+        scope=FULL_SCOPE,
+        list_note=REQUIRED_LIST_NOTE_THIS_ROW if carried else REQUIRED_LIST_NOTE_ON_PAGE,
+    )
+    total = plan.excluded_plans + plan.blank_plans + plan.unrouted_loads
+    place = ALARM_ROW_PLACE if carried else REQUIRED_LIST_PLACE
+    parts = [f"{base.scenario_name} · r{base.revision_no}"]
+    if not is_pristine_content_token(token):
+        from capa_simulation.components.state_alerts import UNSAVED_LABEL
+
+        parts.append(UNSAVED_LABEL)
+    parts.append(FULL_PERIOD_LABEL)
+    note = alerts.state_note(
+        "ST-04",
+        scope={"token": token},
+        content=[plan.excluded_plans, plan.blank_plans, plan.unrouted_loads, plan.excluded_routes],
+        active=bool(message),
+        text=(
+            f"소요대수에 안 든 계획 수요 {total:,}건({FULL_SCOPE}) — 목록: {place}"
+            if message
+            else None
+        ),
+        full=alerts.plain_text(message) if message else None,
+        scope_label=" · ".join(parts),
+        tab=PKG_PLAN_TAB_NAME,
+        tables=[item.table for item in lists],
+        pageless=True,
+    )
+    return _page(note)

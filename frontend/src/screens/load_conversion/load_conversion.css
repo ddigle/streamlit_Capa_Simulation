@@ -408,3 +408,18 @@
     flex-basis: 45% !important;
   }
 }
+
+/* st.spinner — 적용 뒤 소요대수 셈 동안 알림 칸에 */
+.capa-st-spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--capa-border);
+  border-top-color: var(--st-primary-color);
+  border-radius: 999px;
+  animation: capa-st-spin 0.8s linear infinite;
+}
+@keyframes capa-st-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

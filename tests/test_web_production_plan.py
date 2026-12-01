@@ -286,6 +286,11 @@ def test_edit_apply_refuse_paste_register_and_save_end_to_end(host: Any) -> None
     assert applied["ws"]["epoch"] == 1 and applied["ws"]["unsaved"]
     assert applied["grid"]["shell"]["values"][r][c] == 123
 
+    # 적용 뒤 소요대수에 들지 않은 수요(ST-04 — 시나리오 전체 기간)는 따로 부른다
+    status, body = _get(host, f"{base}/uncounted-demand")
+    assert status == 200
+    assert [note["code"] for note in body["data"]["alerts"]] in ([], ["ST-04"])
+
     # 낡은 판으로 누른 적용은 409
     status, body = _post(
         host,

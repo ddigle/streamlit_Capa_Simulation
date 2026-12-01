@@ -22,8 +22,9 @@ import {
   type ScreenTexts,
   type TableId,
   type WsSummary,
+  uncountedDemand,
 } from './api.ts'
-import { PasteDialog, VirtualProductDialog } from './dialogs.tsx'
+import { PasteDialog, useForgetOnHide, VirtualProductDialog } from './dialogs.tsx'
 
 type Loaded = { store: GridStore; sender: OpSender; draftId: string }
 
@@ -73,6 +74,7 @@ export function GridTab(props: {
   const [dialog, setDialog] = useState<'paste' | 'virtual' | null>(null)
   const [menu, setMenu] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [counting, setCounting] = useState(false)
   const seen = useRef<string | null>(null)
 
   const take = useCallback(
@@ -111,6 +113,16 @@ export function GridTab(props: {
     }
   }, [visible, stamp, ws.ws, table, period, take])
 
+  // 화면 · 탭이 숨으면 열린 팝업을 잊는다 — 닫지 않고 떠난 팝업이 돌아와 저절로 뜨지 않게(지금 forget_page_dialogs).
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect
+    if (!visible) setDialog(null)
+  }, [visible])
+  useForgetOnHide(() => {
+    setDialog(null)
+    setMenu(false)
+  })
+
   const sender = loaded?.sender ?? null
   const subscribe = useMemo(() => (sender ? sender.subscribe.bind(sender) : () => () => {}), [sender])
   const snapshot = useMemo(() => (sender ? sender.snapshot.bind(sender) : () => null), [sender])
@@ -147,12 +159,20 @@ export function GridTab(props: {
       }
       take(reply)
       setNotice(reply.notice ?? null)
+      if (table === PLAN) {
+        // 소요대수에 들지 않은 수요 — 적용 알림 칸에 셈 표시만 두고 결과는 알림창으로(ST-04 — 자리에는 그리지 않음).
+        setCounting(true)
+        uncountedDemand(ws.ws)
+          .then((done) => alertsStore.getState().ingest(done.alerts, { title: texts.title, href: SCREEN }))
+          .catch(() => undefined)
+          .finally(() => setCounting(false))
+      }
     } catch (error) {
       fail(error)
     } finally {
       setBusy(false)
     }
-  }, [loaded, busy, ws.ws, ws.epoch, table, period, take, fail, onWs])
+  }, [loaded, busy, ws.ws, ws.epoch, table, period, take, fail, onWs, texts.title])
 
   const discard = useCallback(async () => {
     if (!loaded || busy) return
@@ -274,6 +294,7 @@ export function GridTab(props: {
             <span>{notice.text}</span>
           </div>
         ) : null}
+        {counting ? <output className="capa-st-spinner" aria-label={texts.counting} /> : null}
       </div>
       <div className="capa-plan-grid-box" data-key={`${prefix}_grid_box`}>
         {loaded ? <EditGrid store={loaded.store} sender={loaded.sender} label={table === PLAN ? texts.tabs[1]?.[1] ?? '' : texts.tabs[2]?.[1] ?? ''} height={GRID_HEIGHT} /> : null}
