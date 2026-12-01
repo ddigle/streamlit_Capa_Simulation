@@ -8,7 +8,7 @@ import type { Blocks, Cell, TableBlock } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { ADMIN_KEY, block, fileHref, invalidateAfterWrite, send, SCREEN, type RawTable, type WriteAnswer } from './api.ts'
-import { Button, Dialog, flash, HeadingRow, Help, LinkButton, Notice, Popover, ToolLink } from './parts.tsx'
+import { Button, Dialog, flash, HeadingRow, Help, LinkButton, Notice, Popover } from './parts.tsx'
 import { RowEditor, useEditorRows, type EditColumn, type Row } from './RowEditor.tsx'
 
 const B = (name: string) => `${SCREEN}/${name}`
@@ -165,7 +165,7 @@ export function ProcessRenameTab(props: { blocks: Blocks }) {
                 <DataTable screen={SCREEN} name="process_rename_available" table={toTable(available, 240)} label="보유 공정" />
               </Popover>
             ) : null}
-            <ToolLink href={csv} label="CSV 내려받기" icon="download" name="admin_area_process_rename_download" />
+            <LinkButton href={csv} label="CSV 다운로드" icon="download" name="admin_area_process_rename_download" />
             <Button label="Excel 붙여넣기" icon="content_paste" name="admin_area_process_rename_open_paste" onClick={() => setPasting(true)} />
           </>
         }
@@ -328,7 +328,7 @@ export function DisplayOrderTab(props: { blocks: Blocks }) {
         name="display_order_save_row"
         tools={
           <>
-            <ToolLink href={csv} label="CSV 내려받기" icon="download" name="display_order_download" />
+            <LinkButton href={csv} label="CSV 다운로드" icon="download" name="display_order_download" />
             <Button label="Excel 붙여넣기" icon="content_paste" name="display_order_open_paste" onClick={() => setPasting(true)} />
           </>
         }
@@ -573,6 +573,7 @@ export function NoticeTab(props: { blocks: Blocks }) {
   const notice = block<NoticeBlock>(props.blocks, B('notice'))
   const [text, setText] = useScreenValue(SCREEN, 'notice.text', '')
   const [until, setUntil] = useScreenValue<string | null>(SCREEN, 'notice.until', null)
+  const [typing, setTyping] = useState(false)
   const [pending, setPending] = useState<Pending | null>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
   const saver = useSaver()
@@ -627,10 +628,15 @@ export function NoticeTab(props: { blocks: Blocks }) {
         rows={3}
         value={text}
         onChange={(event) => setText(event.target.value)}
+        onFocus={() => setTyping(true)}
+        onBlur={() => setTyping(false)}
       />
-      <div className="adm-counter adm-caption">
-        {text.length}/{notice.limit}
-      </div>
+      {/* 글자 수는 지금 st.text_area 처럼 칸에 초점이 있을 때만. */}
+      {typing ? (
+        <div className="adm-counter adm-caption">
+          {text.length}/{notice.limit}
+        </div>
+      ) : null}
       <div className="adm-row adm-row-bottom">
         <label className="adm-field">
           <span>{notice.until_label}</span>

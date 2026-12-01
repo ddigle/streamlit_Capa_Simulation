@@ -54,14 +54,6 @@ export function Help(props: { text: string | null | undefined }) {
 }
 
 /** 표 위 작은 표 도구 단추(지금 table_toolbar 의 CSV 내려받기 아이콘 단추). */
-export function ToolLink(props: { href: string; label: string; icon: string; name?: string }) {
-  return (
-    <a className="adm-tool" href={props.href} aria-label={props.label} title={props.label} data-key={props.name} download>
-      <Icon name={props.icon} />
-    </a>
-  )
-}
-
 export function Popover(props: { label: string; icon?: string; name: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
