@@ -11,6 +11,7 @@ import { cleanSearch, HOME_SCREEN, parseLocation, screenOf, type Route } from '.
 import { alertsStore, useAlerts } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
 import { conditionClaimed } from '../state/conditionClaims.ts'
+import { shownConditions } from './shownConditions.ts'
 import { createShellStore, useShell, type ShellStore, type TabKey } from '../state/shell.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { AlarmPanel, AlertToasts } from './AlertCenter.tsx'
@@ -185,11 +186,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const moduleLabels = useModuleLabels()
   const decl = byId.get(active)
   const reads = decl ? decl.reads_scenario || decl.reads_period : false
-  const own = screenConditions[active]
-  const base = status.data?.conditions
-  const conditions = own ?? (base && decl
-    ? { ...base, rows: base.rows.filter((row) => (row.slug === 'scenario' ? decl.reads_scenario : decl.reads_period)) }
-    : undefined)
+  const conditions = shownConditions(screenConditions[active], status.data?.conditions, decl, revision, period)
   const views = tabs.map((key) => ({
     key,
     // 탭 이름은 「 (구현중)」 을 뗀 글 — 구현 중이라는 것은 곁 표지가 말한다(지금 탭 줄).

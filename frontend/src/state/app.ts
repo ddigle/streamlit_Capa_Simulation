@@ -3,6 +3,7 @@
 // 요청에 싣는다 — 서버가 30초마다 공식버전을 다시 봐도 고른 리비전은 바뀌지 않는다(spike 5-4).
 import { createStore, useStore } from 'zustand'
 import type { Conditions } from '../api/types.ts'
+import type { NotedConditions } from '../shell/shownConditions.ts'
 
 export type Theme = 'light' | 'dark'
 
@@ -32,8 +33,9 @@ export type AppState = {
   resolved: boolean
   theme: Theme
   entered: boolean
-  /** 화면이 그 계산에 쓴 조회 조건 줄(조회기간 「✓ 적용 · …」 표지가 화면 계산 결과라서). */
-  screenConditions: Readonly<Record<string, Conditions>>
+  /** 화면이 그 계산에 쓴 조회 조건 줄(조회기간 「✓ 적용 · …」 표지가 화면 계산 결과라서) — 알린 때의 리비전 · 조회기간과 함께
+   *  든다(바뀐 뒤 다시 알리지 않은 숨은 탭의 줄을 사이드바가 쓰지 않게 — shell/shownConditions.ts). */
+  screenConditions: Readonly<Record<string, NotedConditions>>
   resolve: (revision: string | null, period: readonly [number, number]) => void
   /** 리비전 불러오기 — 고른 리비전과 그 프리셋 조회기간으로 바꾼다(지금 활성화 + 프리셋 적용). */
   activate: (revision: string, period: readonly [number, number]) => void
@@ -83,9 +85,11 @@ export function createAppStore() {
       set({ entered: true })
     },
     noteConditions: (screen, conditions) => {
-      const held = get().screenConditions[screen]
-      if (held && JSON.stringify(held) === JSON.stringify(conditions)) return
-      set({ screenConditions: { ...get().screenConditions, [screen]: conditions } })
+      const state = get()
+      const noted: NotedConditions = { conditions, revision: state.revision, period: state.period }
+      const held = state.screenConditions[screen]
+      if (held && JSON.stringify(held) === JSON.stringify(noted)) return
+      set({ screenConditions: { ...state.screenConditions, [screen]: noted } })
     },
   }))
 }
