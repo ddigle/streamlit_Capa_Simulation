@@ -533,6 +533,19 @@ def test_every_task_link_points_at_an_existing_task_or_group(guide: str) -> None
     assert set(links) <= task_ids, sorted(set(links) - task_ids)
 
 
+@pytest.mark.parametrize("guide", [guide for guide in GUIDES if guide != "lob"])
+def test_only_lob_uses_the_map_task_and_the_save_ladder(guide: str) -> None:
+    """지도 할 일(`kind: map`)과 저장 사다리 개념(`rows`)은 틀이 HOME 문장(「LOB 의 줄 이름을…」 ·
+    「HOME 설정 › 판정 기준…」 · 「「확정」은 두 번…」)을 박아 그린다 — 다른 가이드가 쓰면 그 화면과
+    맞지 않는 글이 선다. 새 가이드는 단계 할 일과 `spots` 개념만 쓴다."""
+    content = _content(guide)
+    maps = [task["id"] for task in content["tasks"] if "kind" in task or "map" in task]
+    ladders = [concept["id"] for concept in content["concepts"] if "rows" in concept]
+
+    assert not maps, f"지도 할 일은 HOME(lob) 전용입니다: {maps}"
+    assert not ladders, f"저장 사다리 개념은 HOME(lob) 전용입니다: {ladders}"
+
+
 @pytest.mark.parametrize("guide", GUIDES)
 def test_state_writes_use_only_the_four_grades(guide: str) -> None:
     grades = [state["writes"] for state in _plan(guide)["states"]]

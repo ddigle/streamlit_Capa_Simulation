@@ -11,7 +11,8 @@
   누른다.
 - 자리 위생: 사내 자리(`static/guides/local/` · `review/guide/`)는 추적하지 않고 무시되며,
   추적하는 가이드 HTML 은 `static/guides/howto/` 아래 뼈대 이름으로만 있다. 뼈대마다 화면 하나가
-  `howto=` 로 그 가이드를 열고, 예시판은 가이드마다 단계 그림 · 앱 창 예시 첫 그림을 싣는다.
+  `howto=` 로 그 가이드를 열고(모듈 이름을 붙인 호출도), 예시판은 가이드마다 단계 그림 · 앱 창
+  예시 첫 그림을 싣고 가리키는 그림이 모두 `images` 에 있다.
 - md 글 위생: 탭 이름을 일괄로 바꿀 때 떨어져 남은 조사(「… 탭 와」)가 Guide·문서에 없고, 같은
   낱말이 두 곳을 가리키는 자리(가용설비 현황 `Summary` 탭과 입장 화면 Summary)에 가르는 한 줄이
   있고, 범위 글의 물결표(「100~140%」)가 지움선 짝이 되지 않게 `\\~` 로 막혀 있다.
@@ -233,6 +234,38 @@ def _board_data(html: str) -> dict[str, object]:
     return data
 
 
+def _missing_pictures(data: dict[str, object]) -> list[str]:
+    """예시판 데이터가 가리키는 그림(`src` — 단계 장 · 썸네일 · 화면 전체 · 앱 창 예시 첫 그림 ·
+    개념 칸) 가운데 `images` 에 없는 것. 틀은 없는 그림을 빈 칸으로 그린다."""
+    images = data["images"]
+    assert isinstance(images, dict)
+    found: list[str] = []
+
+    def walk(value: object) -> None:
+        if isinstance(value, dict):
+            if isinstance(value.get("src"), str) and value["src"] not in images:
+                found.append(value["src"])
+            for item in value.values():
+                walk(item)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
+
+    walk({key: value for key, value in data.items() if key != "images"})
+    return found
+
+
+def test_the_picture_check_finds_a_step_or_home_picture_left_out_of_images() -> None:
+    pieces = [{"crop": {"src": "crop:a"}}, {"crop": {"src": "crop:b"}}]
+    data: dict[str, object] = {
+        "images": {"crop:a": "data:image/webp;base64,AA=="},
+        "homeShot": {"src": "full:gone"},
+        "tasks": [{"steps": [{"crops": pieces}]}],
+    }
+
+    assert _missing_pictures(data) == ["full:gone", "crop:b"]
+
+
 def _identity_hits(text: str) -> list[str]:
     """실 담당 조직 · 옛 문의처에서 나오는 조각(이름 · 회사)이 글에 있으면 그 이름표.
 
@@ -273,6 +306,7 @@ def test_the_committed_example_board_is_one_synthetic_self_contained_file(guide:
     ]
     assert not blank, f"그림 없는 단계: {blank}"
     assert data["homeShot"], "앱 창 예시 첫 그림이 비었습니다 — 계획 뿌리 상태로 조립합니다"
+    assert not _missing_pictures(data), f"images 에 없는 그림: {_missing_pictures(data)}"
     assert all(str(uri).startswith("data:image/webp;base64,") for uri in images.values())
     # 외부 참조 0.
     assert not re.findall(r"""(?:src|href)\s*=\s*["']?\s*(?:https?:)?//""", html)
@@ -312,20 +346,49 @@ def test_the_committed_example_shots_cover_the_states_internal_runs_skip(guide: 
     )
 
 
+def _howto_names(source: str, where: str) -> list[str]:
+    """`render_page_guide(..., howto="<가이드>")` 호출의 가이드 이름 — 함수 이름으로 부르든 모듈
+    이름을 붙여 부르든(`page_guide.render_page_guide(...)`) 같다."""
+    names: list[str] = []
+    for node in ast.walk(ast.parse(source, filename=where)):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        called = (
+            func.id
+            if isinstance(func, ast.Name)
+            else func.attr
+            if isinstance(func, ast.Attribute)
+            else ""
+        )
+        if called != "render_page_guide":
+            continue
+        for keyword in node.keywords:
+            if keyword.arg == "howto":
+                assert isinstance(keyword.value, ast.Constant), f"{where}: howto 는 상수"
+                names.append(str(keyword.value.value))
+    return names
+
+
 def _howto_calls() -> dict[str, list[str]]:
     """화면 파일의 `render_page_guide(..., howto="<가이드>")` — 가이드 → 그 호출을 둔 파일들."""
     calls: dict[str, list[str]] = {}
     for path in sorted((PROJECT_ROOT / "app_pages").glob("*.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        for node in ast.walk(tree):
-            name = getattr(node, "func", None)
-            if not isinstance(node, ast.Call) or getattr(name, "id", "") != "render_page_guide":
-                continue
-            for keyword in node.keywords:
-                if keyword.arg == "howto":
-                    assert isinstance(keyword.value, ast.Constant), f"{path.name}: howto 는 상수"
-                    calls.setdefault(str(keyword.value.value), []).append(path.name)
+        for name in _howto_names(path.read_text(encoding="utf-8"), path.name):
+            calls.setdefault(name, []).append(path.name)
     return calls
+
+
+def test_the_wiring_check_sees_a_plain_and_a_module_qualified_call() -> None:
+    source = (
+        "from capa_simulation.components import page_guide\n"
+        "from capa_simulation.components.page_guide import render_page_guide\n"
+        'render_page_guide("a", title="A", howto="one")\n'
+        'page_guide.render_page_guide("b", title="B", howto="two")\n'
+        'render_page_guide("c", title="C")\n'
+    )
+
+    assert _howto_names(source, "page.py") == ["one", "two"]
 
 
 def test_every_skeleton_is_wired_to_exactly_one_page_and_back() -> None:
