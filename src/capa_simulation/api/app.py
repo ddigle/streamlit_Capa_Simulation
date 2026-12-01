@@ -55,7 +55,6 @@ from capa_simulation.api import (
     space_editor,
     voc_view,
 )
-from capa_simulation.api import calculation_result_view
 from capa_simulation.auth import grades, request_context, runtime
 
 API_PREFIX: Final = "/api/v1"
@@ -321,6 +320,8 @@ class ApiHeaders:
 
 def api_app() -> ASGIApp:
     """`/api/v1` 아래에 꽂는 창구 묶음."""
+    from capa_simulation.api import calculation_result_view
+
     routes = [
         Route("/me", me, methods=["GET"]),
         Route("/shell/manifest", shell_manifest_view, methods=["GET"]),
