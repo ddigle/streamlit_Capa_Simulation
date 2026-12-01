@@ -1,0 +1,214 @@
+// 편집 표 부품 — happy-dom 위에서 칸 편집 · 한글 조합(두 사건 차례) · 붙여넣기 · 복사 · 지우기 · 채우기 · 되돌리기 · 읽기 전용 ·
+// 가상 스크롤을 본다. 실제 한글 입력기 · 실제 브라우저 그리기는 머리 없는 브라우저 확인(demo/check_browser.py)과 사람 확인 몫이다.
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { GridOp } from '../core/outbox.ts'
+import { OpSender, type OpsBody, type OpsReply, type Transport } from '../history/sender.ts'
+import { GridStore, type GridShell } from '../model/store.ts'
+import { EditGrid } from './EditGrid.tsx'
+
+function shell(rows: number, months = 4): GridShell {
+  const valueCols = Array.from({ length: months }, (_, k) => String(202701 + k))
+  return {
+    table: 'RQ_DEMO',
+    title: '데모',
+    keyCols: [{ name: '공정' }, { name: '구분' }],
+    valueCols,
+    fmt: { kind: 'sig', digits: 6, int: false, min: 0, max: null, blankZero: false },
+    rows,
+    keys: Array.from({ length: rows }, (_, r) => `DEMO_P${r}\u001f양산`),
+    keyText: [Array.from({ length: rows }, (_, r) => `DEMO_P${r}`), Array.from({ length: rows }, () => '양산')],
+    values: Array.from({ length: rows }, (_row, r) => valueCols.map((_col, c) => r * 10 + c)),
+  }
+}
+
+class FakeServer implements Transport {
+  bodies: OpsBody[] = []
+  rev = 0
+
+  async send(body: OpsBody): Promise<OpsReply> {
+    this.bodies.push(body)
+    this.rev += 1
+    const last = body.ops[body.ops.length - 1]
+    return {
+      acks: { [body.mount]: last ? Number(last.seq) : 0 },
+      rev: this.rev,
+      gen: 'g1',
+      patch: [],
+      full: null,
+      counts: { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0 },
+      toasts: [],
+    }
+  }
+
+  ops(): GridOp[] {
+    return this.bodies.flatMap((body) => body.ops)
+  }
+}
+
+function setup(options: { rows?: number; readOnly?: boolean } = {}) {
+  const store = new GridStore(shell(options.rows ?? 20))
+  const server = new FakeServer()
+  const sender = new OpSender(store, server, { rev: 0, gen: 'g1', counts: { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0 } })
+  const view = render(<EditGrid store={store} sender={sender} readOnly={options.readOnly ?? false} label="데모 표" height={300} />)
+  const input = view.container.querySelector('textarea') as HTMLTextAreaElement
+  act(() => input.focus())
+  return { store, server, sender, view, input }
+}
+
+async function settle() {
+  await act(async () => {
+    for (let k = 0; k < 5; k += 1) await Promise.resolve()
+  })
+}
+
+const active = (input: HTMLTextAreaElement) => /-r(\d+)-c(\d+)$/.exec(input.getAttribute('aria-activedescendant') ?? '')?.slice(1).map(Number)
+
+afterEach(() => cleanup())
+
+describe('편집 표 부품', () => {
+  it('수천 줄이어도 보이는 줄만 그린다(줄 가상 스크롤)', () => {
+    const { view } = setup({ rows: 5000 })
+    const grid = view.getByRole('grid')
+    expect(grid.getAttribute('aria-rowcount')).toBe('5001')
+    expect(grid.getAttribute('aria-colcount')).toBe('6')
+    const drawn = view.container.querySelectorAll('[role="row"]').length
+    expect(drawn).toBeLessThan(60)
+    expect(drawn).toBeGreaterThan(5)
+  })
+
+  it('글쇠를 치면 숨은 입력 칸이 그대로 편집기가 되고 Enter 에 한 번 보낸 뒤 아래 칸으로 간다', async () => {
+    const { input, server, store } = setup()
+    expect(active(input)).toEqual([0, 2])
+    fireEvent.input(input, { target: { value: '1,234.5' } })
+    expect(input.className).toContain('is-editing')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    expect(server.ops()).toMatchObject([{ op: 'write', rows: ['DEMO_P0\u001f양산'], cols: ['202701'], values: [['1,234.5']], table: 'RQ_DEMO', gen: 'g1' }])
+    expect(store.value(0, 0)).toBe(1234.5)
+    expect(store.isDirty(0, 0)).toBe(true)
+    expect(active(input)).toEqual([1, 2])
+    expect(input.className).not.toContain('is-editing')
+  })
+
+  it('한글 — 조합 중 Enter 는 기억했다가 조합 끝에 한 번 확정하고, 뒤따른 Enter 는 두 번 옮기지 않는다', async () => {
+    const { input, server } = setup()
+    fireEvent.compositionStart(input, { data: '' })
+    expect(input.className).toContain('is-editing')
+    fireEvent.input(input, { target: { value: 'ㅎ' }, isComposing: true })
+    fireEvent.input(input, { target: { value: '한' }, isComposing: true })
+    fireEvent.input(input, { target: { value: '한글' }, isComposing: true })
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    expect(server.ops()).toEqual([])
+    fireEvent.compositionEnd(input, { data: '한글' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    const ops = server.ops()
+    expect(ops).toHaveLength(1)
+    expect(ops[0]).toMatchObject({ op: 'write', values: [['한글']] })
+    expect(active(input)).toEqual([1, 2])
+  })
+
+  it('한글 — 조합이 먼저 끝나고 조합 아닌 Enter 가 오는 차례도 한 번만 확정한다', async () => {
+    const { input, server } = setup()
+    fireEvent.compositionStart(input, { data: '' })
+    fireEvent.input(input, { target: { value: '한글' }, isComposing: true })
+    fireEvent.compositionEnd(input, { data: '한글' })
+    expect(server.ops()).toEqual([])
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    expect(server.ops()).toHaveLength(1)
+    expect(server.ops()[0]).toMatchObject({ values: [['한글']] })
+    expect(active(input)).toEqual([1, 2])
+  })
+
+  it('한글 — 조합 중 Esc · 화살표는 칸 동작이 아니다', async () => {
+    const { input, server } = setup()
+    fireEvent.compositionStart(input, { data: '' })
+    fireEvent.input(input, { target: { value: '한' }, isComposing: true })
+    fireEvent.keyDown(input, { key: 'Escape', isComposing: true })
+    fireEvent.keyDown(input, { key: 'ArrowDown', isComposing: true })
+    expect(input.className).toContain('is-editing')
+    expect(active(input)).toEqual([0, 2])
+    fireEvent.compositionEnd(input, { data: '한' })
+    fireEvent.keyDown(input, { key: 'Escape' })
+    await settle()
+    expect(server.ops()).toEqual([])
+    expect(input.className).not.toContain('is-editing')
+  })
+
+  it('엑셀 여러 칸 붙여넣기 — 기준 칸부터 펴서 한 op 로 보내고 먼저 칠한다', async () => {
+    const { input, server, store } = setup()
+    fireEvent.paste(input, { clipboardData: { getData: () => '1\t2\r\n3\t4\r\n' } })
+    await settle()
+    expect(server.ops()).toMatchObject([{ op: 'write', rows: ['DEMO_P0\u001f양산', 'DEMO_P1\u001f양산'], cols: ['202701', '202702'], values: [['1', '2'], ['3', '4']] }])
+    expect([store.value(0, 0), store.value(0, 1), store.value(1, 0), store.value(1, 1)]).toEqual([1, 2, 3, 4])
+  })
+
+  it('고른 범위를 엑셀 TSV 로 복사한다(수 칸은 원값, 분류 칸은 표시 글)', () => {
+    const { input } = setup()
+    fireEvent.keyDown(input, { key: 'ArrowLeft' })
+    fireEvent.keyDown(input, { key: 'ArrowRight', shiftKey: true })
+    fireEvent.keyDown(input, { key: 'ArrowDown', shiftKey: true })
+    let copied = ''
+    fireEvent.copy(input, { clipboardData: { setData: (_type: string, text: string) => (copied = text) } })
+    expect(copied).toBe('양산\t0\r\n양산\t10')
+  })
+
+  it('Delete 는 고른 값 칸을 비우고 Ctrl+D 는 서버가 채우게 fill op 를 보낸다', async () => {
+    const { input, server } = setup()
+    fireEvent.keyDown(input, { key: 'ArrowDown', shiftKey: true })
+    fireEvent.keyDown(input, { key: 'Delete' })
+    fireEvent.keyDown(input, { key: 'd', code: 'KeyD', ctrlKey: true })
+    await settle()
+    const ops = server.ops()
+    expect(ops[0]).toMatchObject({ op: 'clear', rows: ['DEMO_P0\u001f양산', 'DEMO_P1\u001f양산'], cols: ['202701'] })
+    expect(ops[1]).toMatchObject({ op: 'fill', rows: ['DEMO_P1\u001f양산'], cols: ['202701'], src: { rows: ['DEMO_P0\u001f양산'], cols: ['202701'] }, dir: 'down' })
+  })
+
+  it('Ctrl+Z · Ctrl+Y(한글 자판의 Ctrl+ㅋ 도)는 서버 이력에 되돌리기 · 다시 실행을 보낸다', async () => {
+    const { input, server } = setup()
+    fireEvent.keyDown(input, { key: 'ㅋ', code: 'KeyZ', ctrlKey: true })
+    fireEvent.keyDown(input, { key: 'y', code: 'KeyY', ctrlKey: true })
+    await settle()
+    expect(server.ops().map((op) => op.op)).toEqual(['undo', 'redo'])
+  })
+
+  it('분류 칸은 고칠 수 없고 칸 오류는 칸에 남는다', async () => {
+    const { input, server, store, view } = setup()
+    fireEvent.keyDown(input, { key: 'Home' })
+    fireEvent.input(input, { target: { value: 'x' } })
+    expect(input.className).not.toContain('is-editing')
+    expect(view.container.textContent).toContain('분류 칸은 고칠 수 없습니다')
+    fireEvent.keyDown(input, { key: 'End' })
+    fireEvent.input(input, { target: { value: 'abc' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    expect(server.ops()).toHaveLength(1)
+    expect(store.badOf(0, 3)).toEqual({ text: 'abc', code: 'num' })
+  })
+
+  it('읽기 전용 — 고르기 · 이동 · 복사는 되고 편집 · 붙여넣기 · 되돌리기는 보내지 않는다', async () => {
+    const { input, server, view } = setup({ readOnly: true })
+    expect(view.getByRole('grid').getAttribute('aria-readonly')).toBe('true')
+    fireEvent.input(input, { target: { value: '9' } })
+    expect(input.className).not.toContain('is-editing')
+    fireEvent.paste(input, { clipboardData: { getData: () => '1\t2' } })
+    fireEvent.keyDown(input, { key: 'z', code: 'KeyZ', ctrlKey: true })
+    fireEvent.keyDown(input, { key: 'Delete' })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    await settle()
+    expect(server.ops()).toEqual([])
+    expect(active(input)).toEqual([1, 2])
+  })
+
+  it('보내는 동안 쌓인 고침은 답이 오면 한 번에 간다(표마다 요청 하나)', async () => {
+    const { input, server } = setup()
+    for (const value of ['1', '2', '3']) {
+      fireEvent.input(input, { target: { value } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+    }
+    await settle()
+    expect(server.bodies.map((body) => body.ops.map((op) => op.seq))).toEqual([[1], [2, 3]])
+  })
+})

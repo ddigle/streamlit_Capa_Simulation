@@ -1,0 +1,777 @@
+// 편집 표 바닥 — 범용 편집 표 부품(frontend 설계 7장). 줄 가상 스크롤(줄 높이 고정 · 창 높이만 잼) · 고정 칸 · 칸 · 범위 고르기 ·
+// 키보드 이동 · 칸 편집기 · 한글 입력 · 엑셀 TSV 복사 · 여러 칸 붙여넣기 · 지우기 · 채우기(Ctrl+D/R) · 되돌리기(Ctrl+Z/Y — 서버가
+// 정본) · 읽기 전용 · 상태 줄 요약.
+//
+// 한글(12장): 표가 초점을 가진 동안 숨은 입력 칸(<textarea>) 하나가 늘 초점을 쥐고 지금 칸 자리에 붙어 있다. 쉬는 동안 그 칸에는
+// 고른 빈 글자 하나가 들어 있어, 글쇠를 치거나 조합이 시작되면 그 글자를 덮어쓰며 같은 칸이 그대로 편집기가 된다 — 조합이 이 칸
+// 안에서 시작하므로 첫 자모부터 끊기지 않는다. 편집기는 제어하지 않는 입력(ref)이라 조합 중 React 가 값을 다시 쓰지 않고, 확정
+// 때만 읽는다. 조합 중 keydown(isComposing · 229)은 칸 동작으로 쓰지 않고, 조합 중 Enter 는 기억했다가 조합이 끝난 뒤 한 번 확정한다.
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ClipboardEvent as ReactClipboardEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
+import { TOKENS } from '../../tokens/gen/tokens.ts'
+import { parseClipboard, toTsv } from '../core/clip.ts'
+import { fillByKey } from '../core/fill.ts'
+import { parseInput } from '../core/format.ts'
+import { colAtX, columnLefts, defaultWidths, frozenCount } from '../core/layout.ts'
+import { composingKey, remembersEnter } from '../core/list/ime.ts'
+import { moveCell, shortcutLetter, tabMove, type Cell } from '../core/nav.ts'
+import { planPaste } from '../core/paste.ts'
+import { rectNorm, rectSpan, rectSize, type Rect } from '../core/rect.ts'
+import { summaryAdd, summaryStart, summaryText, type SummaryTexts } from '../core/summary.ts'
+import type { OpSender, SenderStatus } from '../history/sender.ts'
+import type { GridStore, LocalCell } from '../model/store.ts'
+import './grid.css'
+
+export interface EditGridProps {
+  store: GridStore
+  /** 보내기 장치 — 없으면 읽기 전용과 같다. */
+  sender?: OpSender | null
+  readOnly?: boolean
+  /** 표 이름(접근성 이름). */
+  label: string
+  rowHeight?: number
+  keyWidth?: number
+  valueWidth?: number
+  /** 스크롤 창 높이(px). */
+  height?: number
+  overscan?: number
+  /** 상태 줄 글 틀(서버가 준다 — 없으면 지금 기본 틀). */
+  texts?: SummaryTexts
+}
+
+// 줄 높이 — 범용 편집 그리드 30px(tokens MONTH_GRID_ROW_HEIGHT_PX). 머리 줄도 같은 높이.
+const ROW_H = TOKENS.constants.MONTH_GRID_ROW_HEIGHT_PX
+const KEY_W = 104
+const VALUE_W = 80
+const FROZEN_SHARE = 0.45
+// 한 번에 붙일 수 있는 값 칸(서버 PASTE_CELL_LIMIT 과 같다).
+const PASTE_LIMIT = 15_000
+// 요약을 셀 칸 상한(넘으면 칸 수만).
+const SUMMARY_LIMIT = 200_000
+// 조합을 Enter 로 끝낸 뒤 따라오는 조합 아닌 Enter 를 한 번 거르는 시간(ms) — 두 번 옮기지 않게.
+const TRAILING_ENTER_MS = 80
+// 쉬는 동안 입력 칸에 넣어 두는 고른 글자 — 글쇠 · 조합이 이것을 덮어쓴다(복사 사건이 서게 비우지 않는다).
+const IDLE_TEXT = ' '
+
+type EditMode = 'enter' | 'edit'
+
+interface Editing {
+  r: number
+  c: number
+  mode: EditMode
+}
+
+interface Selection {
+  anchor: Cell
+  focus: Cell
+}
+
+const NO_STATUS = (): SenderStatus | null => null
+const NO_SUBSCRIBE = () => () => {}
+
+interface RowProps {
+  store: GridStore
+  r: number
+  rowH: number
+  headH: number
+  widths: readonly number[]
+  lefts: readonly number[]
+  frozen: number
+  total: number
+  selC0: number
+  selC1: number
+  activeC: number
+  gridId: string
+}
+
+const GridRow = memo(function GridRow(props: RowProps) {
+  const { store, r, rowH, headH, widths, lefts, frozen, total, selC0, selC1, activeC, gridId } = props
+  const subscribe = useCallback((listener: () => void) => store.subscribeRow(r, listener), [store, r])
+  useSyncExternalStore(subscribe, () => store.rowVersion(r))
+  const cells = []
+  for (let c = 0; c < store.colCount; c += 1) {
+    const isKey = c < store.keyCount
+    const vc = c - store.keyCount
+    const bad = isKey ? null : store.badOf(r, vc)
+    const dirty = !isKey && store.isDirty(r, vc)
+    const selected = c >= selC0 && c <= selC1
+    let className = isKey ? 'cg-cell cg-key' : 'cg-cell cg-num'
+    if (c < frozen) className += ' cg-frozen'
+    if (dirty) className += ' is-dirty'
+    if (bad) className += ' is-bad'
+    if (selected) className += ' is-sel'
+    if (c === activeC) className += ' is-active'
+    const style = c < frozen ? { width: widths[c], left: lefts[c] } : { width: widths[c] }
+    cells.push(
+      // 가상 스크롤 표라 <table> 대신 ARIA grid 꼴(div + role)을 쓴다 — 보이는 줄만 그리고 aria-rowindex 로 자리를 알린다.
+      <div
+        key={c}
+        id={`${gridId}-r${r}-c${c}`}
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+        role="gridcell"
+        aria-colindex={c + 1}
+        aria-selected={selected}
+        aria-invalid={bad ? true : undefined}
+        className={className}
+        style={style}
+      >
+        {store.displayText(r, c)}
+      </div>,
+    )
+  }
+  return (
+    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+    <div role="row" aria-rowindex={r + 2} className="cg-row" style={{ top: headH + r * rowH, height: rowH, width: total }}>
+      {cells}
+    </div>
+  )
+})
+
+export function EditGrid(props: EditGridProps) {
+  const { store, sender = null, label, texts } = props
+  const readOnly = Boolean(props.readOnly) || !sender
+  const rowH = props.rowHeight ?? ROW_H
+  const headH = rowH
+  const overscan = props.overscan ?? 8
+  const gridId = useId().replace(/:/g, '')
+  const scroller = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const [scroll, setScroll] = useState({ top: 0, left: 0 })
+  const [view, setView] = useState({ width: 1000, height: props.height ?? 480 })
+  const [sel, setSel] = useState<Selection>({ anchor: { r: 0, c: store.keyCount }, focus: { r: 0, c: store.keyCount } })
+  const [editing, setEditing] = useState<Editing | null>(null)
+  const [note, setNote] = useState('')
+  const editingRef = useRef<Editing | null>(null)
+  const selRef = useRef(sel)
+  const composing = useRef(false)
+  const enterAfterComposition = useRef(false)
+  const swallowEnterUntil = useRef(0)
+  const drag = useRef<{ id: number } | null>(null)
+
+  const storeVersion = useSyncExternalStore(
+    useCallback((listener: () => void) => store.subscribe(listener), [store]),
+    () => store.version(),
+  )
+  const status = useSyncExternalStore(
+    sender ? sender.subscribe.bind(sender) : NO_SUBSCRIBE,
+    sender ? sender.snapshot.bind(sender) : NO_STATUS,
+  )
+
+  const widths = useMemo(
+    () => defaultWidths(store.shell.keyCols, store.valueCount, props.keyWidth ?? KEY_W, props.valueWidth ?? VALUE_W),
+    [store, props.keyWidth, props.valueWidth],
+  )
+  const { lefts, total } = useMemo(() => columnLefts(widths), [widths])
+  const frozen = useMemo(() => frozenCount(widths, store.keyCount, view.width, FROZEN_SHARE), [widths, store.keyCount, view.width])
+  const frozenWidth = frozen > 0 ? (lefts[frozen - 1] ?? 0) + (widths[frozen - 1] ?? 0) : 0
+  const rows = store.rows
+  const cols = store.colCount
+  const rect = rectNorm(sel.anchor, sel.focus)
+
+  const setSelection = useCallback((next: Selection) => {
+    selRef.current = next
+    setSel(next)
+  }, [])
+
+  const setEdit = useCallback((next: Editing | null) => {
+    editingRef.current = next
+    setEditing(next)
+  }, [])
+
+  // 창 크기 — 숨긴 동안(0)은 마지막 값을 쓴다(0 크기로 줄을 내리지 않게).
+  useLayoutEffect(() => {
+    const node = scroller.current
+    if (!node) return
+    const measure = () => {
+      if (node.clientHeight > 0 && node.clientWidth > 0) setView({ width: node.clientWidth, height: node.clientHeight })
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  const idle = useCallback(() => {
+    const node = input.current
+    if (!node) return
+    node.value = IDLE_TEXT
+    node.select()
+  }, [])
+
+  useEffect(() => {
+    idle()
+  }, [idle])
+
+  const focusInput = useCallback(() => {
+    input.current?.focus({ preventScroll: true })
+  }, [])
+
+  const ensureVisible = useCallback(
+    (cell: Cell) => {
+      const node = scroller.current
+      if (!node) return
+      const bodyH = Math.max(view.height - headH, rowH)
+      const top = cell.r * rowH
+      if (top < node.scrollTop) node.scrollTop = top
+      else if (top + rowH > node.scrollTop + bodyH) node.scrollTop = top + rowH - bodyH
+      if (cell.c >= frozen) {
+        const left = lefts[cell.c] ?? 0
+        const right = left + (widths[cell.c] ?? 0)
+        if (left < node.scrollLeft + frozenWidth) node.scrollLeft = Math.max(left - frozenWidth, 0)
+        else if (right > node.scrollLeft + view.width) node.scrollLeft = right - view.width
+      }
+    },
+    [view, headH, rowH, frozen, lefts, widths, frozenWidth],
+  )
+
+  const moveTo = useCallback(
+    (cell: Cell, extend: boolean) => {
+      const current = selRef.current
+      const next = extend ? { anchor: current.anchor, focus: cell } : { anchor: cell, focus: cell }
+      setSelection(next)
+      ensureVisible(cell)
+    },
+    [setSelection, ensureVisible],
+  )
+
+  const valueCells = useCallback(
+    (area: Rect) => {
+      const c0 = Math.max(area.c0, store.keyCount)
+      const rowsList: string[] = []
+      const colsList: string[] = []
+      for (let r = area.r0; r <= area.r1; r += 1) rowsList.push(store.rowKey(r))
+      for (let c = c0; c <= area.c1; c += 1) colsList.push(store.colName(c - store.keyCount))
+      return { c0, rows: rowsList, cols: colsList }
+    },
+    [store],
+  )
+
+  const preview = useCallback(
+    (r: number, vc: number, text: string): LocalCell => {
+      const parsed = parseInput(text, store.fmtOf(vc), store.templateValue(r, vc))
+      return parsed.error ? { r, vc, value: null, bad: { text: parsed.text ?? text, code: parsed.error } } : { r, vc, value: parsed.value, bad: null }
+    },
+    [store],
+  )
+
+  const startEdit = useCallback(
+    (mode: EditMode, seed: 'keep' | 'value' | 'empty') => {
+      if (readOnly) return false
+      const at = selRef.current.anchor
+      if (at.c < store.keyCount) {
+        setNote('분류 칸은 고칠 수 없습니다')
+        idle()
+        return false
+      }
+      const node = input.current
+      if (node && seed !== 'keep') {
+        node.value = seed === 'value' ? store.rawText(at.r, at.c) : ''
+        node.setSelectionRange(node.value.length, node.value.length)
+      }
+      setNote('')
+      setEdit({ r: at.r, c: at.c, mode })
+      ensureVisible(at)
+      return true
+    },
+    [readOnly, store, idle, setEdit, ensureVisible],
+  )
+
+  const finishEdit = useCallback(
+    (commit: boolean, all: boolean) => {
+      const current = editingRef.current
+      const node = input.current
+      if (!current || !node) return
+      const text = node.value
+      setEdit(null)
+      idle()
+      if (!commit || !sender) return
+      const vc = current.c - store.keyCount
+      if (all) {
+        const area = rectNorm(selRef.current.anchor, selRef.current.focus)
+        const picked = valueCells(area)
+        const cells: LocalCell[] = []
+        for (let r = area.r0; r <= area.r1; r += 1) for (let c = picked.c0; c <= area.c1; c += 1) cells.push(preview(r, c - store.keyCount, text))
+        if (!picked.cols.length) return
+        sender.queue({ op: 'write', rows: picked.rows, cols: picked.cols, values: [[text]] }, cells)
+        return
+      }
+      sender.queue({ op: 'write', rows: [store.rowKey(current.r)], cols: [store.colName(vc)], values: [[text]] }, [preview(current.r, vc, text)])
+    },
+    [sender, store, idle, setEdit, valueCells, preview],
+  )
+
+  const step = useCallback(
+    (key: string, shift: boolean) => {
+      const at = selRef.current.anchor
+      if (key === 'Tab') {
+        const next = tabMove(at, shift, cols)
+        if (next) moveTo(next, false)
+        return
+      }
+      const next = moveCell(at, shift ? 'ArrowUp' : 'ArrowDown', {}, rows, cols, 1, 1)
+      if (next) moveTo(next, false)
+    },
+    [cols, rows, moveTo],
+  )
+
+  const copyText = useCallback(() => {
+    const area = rectNorm(selRef.current.anchor, selRef.current.focus)
+    const matrix: string[][] = []
+    for (let r = area.r0; r <= area.r1; r += 1) {
+      const line: string[] = []
+      for (let c = area.c0; c <= area.c1; c += 1) line.push(store.rawText(r, c))
+      matrix.push(line)
+    }
+    return toTsv(matrix)
+  }, [store])
+
+  const pasteText = useCallback(
+    (text: string) => {
+      if (readOnly || !sender) return
+      const area = rectNorm(selRef.current.anchor, selRef.current.focus)
+      const plan = planPaste(area, parseClipboard(text), rows, cols, store.keyCount)
+      if (plan.valueCells > PASTE_LIMIT) {
+        setNote(`한 번에 ${PASTE_LIMIT.toLocaleString('ko-KR')}칸까지 붙여 넣습니다`)
+        return
+      }
+      if (!plan.values.length || plan.c0 > plan.c1) {
+        setNote(plan.skipped ? '분류 칸에는 붙여 넣지 않습니다' : '')
+        return
+      }
+      const rowsList: string[] = []
+      for (let r = plan.r0; r <= plan.r1; r += 1) rowsList.push(store.rowKey(r))
+      const colsList: string[] = []
+      for (let c = plan.c0; c <= plan.c1; c += 1) colsList.push(store.colName(c - store.keyCount))
+      const cells: LocalCell[] = []
+      const h = plan.values.length
+      const w = plan.values[0]?.length ?? 0
+      for (let i = 0; i <= plan.r1 - plan.r0; i += 1) {
+        for (let j = 0; j <= plan.c1 - plan.c0; j += 1) {
+          const value = plan.values[i % h]?.[j % Math.max(w, 1)]
+          if (value === null || value === undefined) continue
+          cells.push(preview(plan.r0 + i, plan.c0 + j - store.keyCount, value))
+        }
+      }
+      sender.queue({ op: 'write', rows: rowsList, cols: colsList, values: plan.values }, cells)
+      setSelection({ anchor: { r: plan.span.r0, c: plan.span.c0 }, focus: { r: plan.span.r1, c: plan.span.c1 } })
+      const parts = [`${plan.cells.toLocaleString('ko-KR')}칸 붙여넣음`]
+      if (plan.skipped) parts.push(`분류 칸 ${plan.skipped}칸은 건너뜀`)
+      if (plan.clipped) parts.push(`표 밖 ${plan.clipped}칸은 버림`)
+      setNote(parts.join(' · '))
+    },
+    [readOnly, sender, rows, cols, store, preview, setSelection],
+  )
+
+  const clearSelection = useCallback(() => {
+    if (readOnly || !sender) return
+    const area = rectNorm(selRef.current.anchor, selRef.current.focus)
+    const picked = valueCells(area)
+    if (!picked.cols.length) return
+    const cells: LocalCell[] = []
+    for (let r = area.r0; r <= area.r1; r += 1) for (let c = picked.c0; c <= area.c1; c += 1) cells.push(preview(r, c - store.keyCount, ''))
+    sender.queue({ op: 'clear', rows: picked.rows, cols: picked.cols }, cells)
+  }, [readOnly, sender, valueCells, preview, store])
+
+  const fill = useCallback(
+    (axis: 'down' | 'right') => {
+      if (readOnly || !sender) return
+      const area = rectNorm(selRef.current.anchor, selRef.current.focus)
+      const plan = fillByKey(area, axis, store.keyCount)
+      if ('error' in plan) {
+        setNote(plan.error === 'locked' ? '분류 칸은 채우지 않습니다' : '채울 원본 칸이 없습니다')
+        return
+      }
+      const key = (r: number) => store.rowKey(r)
+      const col = (c: number) => store.colName(c - store.keyCount)
+      sender.queue({
+        op: 'fill',
+        rows: plan.rows.map(key),
+        cols: plan.cols.map(col),
+        src: { rows: plan.srcRows.map(key), cols: plan.srcCols.map(col) },
+        dir: plan.dir,
+      })
+    },
+    [readOnly, sender, store],
+  )
+
+  const onKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+      const native = event.nativeEvent
+      if (composingKey(native)) {
+        if (editingRef.current && remembersEnter(native)) enterAfterComposition.current = true
+        return
+      }
+      const key = event.key
+      const ctrl = event.ctrlKey || event.metaKey
+      const current = editingRef.current
+      if (current) {
+        if (key === 'Enter') {
+          event.preventDefault()
+          finishEdit(true, ctrl)
+          if (!ctrl) step('Enter', event.shiftKey)
+        } else if (key === 'Tab') {
+          event.preventDefault()
+          finishEdit(true, false)
+          step('Tab', event.shiftKey)
+        } else if (key === 'Escape') {
+          event.preventDefault()
+          finishEdit(false, false)
+        } else if (current.mode === 'enter' && key.startsWith('Arrow')) {
+          event.preventDefault()
+          finishEdit(true, false)
+          const next = moveCell(selRef.current.anchor, key, {}, rows, cols, 1, 1)
+          if (next) moveTo(next, false)
+        }
+        return
+      }
+      if (key === 'Enter' && performance.now() < swallowEnterUntil.current) {
+        event.preventDefault()
+        return
+      }
+      const letter = ctrl ? shortcutLetter(key, event.code) : ''
+      if (letter === 'z' || letter === 'y') {
+        event.preventDefault()
+        if (!readOnly && sender) {
+          if (letter === 'z') sender.undo()
+          else sender.redo()
+        }
+        return
+      }
+      if (letter === 'a') {
+        event.preventDefault()
+        const span = rectSpan('all', selRef.current.anchor, selRef.current.focus, rows, cols)
+        if (span) setSelection({ anchor: span.origin, focus: span.focus })
+        return
+      }
+      if (letter === 'd' || letter === 'r') {
+        event.preventDefault()
+        fill(letter === 'd' ? 'down' : 'right')
+        return
+      }
+      if (letter === 'c' || letter === 'v' || letter === 'x') return
+      if (key === ' ' && (event.shiftKey || ctrl)) {
+        event.preventDefault()
+        const span = rectSpan(event.shiftKey ? 'row' : 'col', selRef.current.anchor, selRef.current.focus, rows, cols)
+        if (span) setSelection({ anchor: span.origin, focus: span.focus })
+        return
+      }
+      if (key === 'Tab' || key === 'Enter') {
+        event.preventDefault()
+        step(key, event.shiftKey)
+        return
+      }
+      if (key === 'F2') {
+        event.preventDefault()
+        startEdit('edit', 'value')
+        return
+      }
+      if (key === 'Delete') {
+        event.preventDefault()
+        clearSelection()
+        return
+      }
+      if (key === 'Backspace') {
+        event.preventDefault()
+        startEdit('enter', 'empty')
+        return
+      }
+      if (key === 'Escape') {
+        event.preventDefault()
+        setSelection({ anchor: selRef.current.anchor, focus: selRef.current.anchor })
+        return
+      }
+      const page = Math.max(Math.floor((view.height - headH) / rowH), 1)
+      const from = event.shiftKey ? selRef.current.focus : selRef.current.anchor
+      const next = moveCell(from, key, { ctrl, alt: event.altKey }, rows, cols, page, 4, (r, c) => store.isBlank(r, c))
+      if (next) {
+        event.preventDefault()
+        moveTo(next, event.shiftKey)
+      }
+    },
+    [finishEdit, step, rows, cols, moveTo, readOnly, sender, setSelection, fill, startEdit, clearSelection, view.height, headH, rowH, store],
+  )
+
+  const onInput = useCallback(() => {
+    if (editingRef.current || composing.current) return
+    if (readOnly) {
+      idle()
+      return
+    }
+    startEdit('enter', 'keep')
+  }, [readOnly, idle, startEdit])
+
+  const onCompositionStart = useCallback(() => {
+    composing.current = true
+    enterAfterComposition.current = false
+    if (!editingRef.current && !readOnly) startEdit('enter', 'keep')
+  }, [readOnly, startEdit])
+
+  const onCompositionEnd = useCallback(() => {
+    composing.current = false
+    if (readOnly) {
+      idle()
+      return
+    }
+    if (enterAfterComposition.current && editingRef.current) {
+      enterAfterComposition.current = false
+      finishEdit(true, false)
+      step('Enter', false)
+      swallowEnterUntil.current = performance.now() + TRAILING_ENTER_MS
+    }
+  }, [readOnly, idle, finishEdit, step])
+
+  const onCopy = useCallback(
+    (event: ReactClipboardEvent<HTMLTextAreaElement>) => {
+      if (editingRef.current) return
+      event.preventDefault()
+      event.clipboardData.setData('text/plain', copyText())
+      setNote('복사함')
+    },
+    [copyText],
+  )
+
+  const onCut = useCallback(
+    (event: ReactClipboardEvent<HTMLTextAreaElement>) => {
+      if (editingRef.current) return
+      event.preventDefault()
+      event.clipboardData.setData('text/plain', copyText())
+      setNote('잘라내기는 복사만 합니다 — 값을 지우려면 Delete')
+    },
+    [copyText],
+  )
+
+  const onPaste = useCallback(
+    (event: ReactClipboardEvent<HTMLTextAreaElement>) => {
+      if (editingRef.current) return
+      event.preventDefault()
+      pasteText(event.clipboardData.getData('text/plain'))
+    },
+    [pasteText],
+  )
+
+  const onBlur = useCallback(() => {
+    if (editingRef.current && !composing.current) finishEdit(true, false)
+  }, [finishEdit])
+
+  const cellAt = useCallback(
+    (clientX: number, clientY: number): Cell | null => {
+      const node = scroller.current
+      if (!node) return null
+      const box = node.getBoundingClientRect()
+      const x = clientX - box.left
+      const y = clientY - box.top
+      const r = Math.floor((y + node.scrollTop - headH) / rowH)
+      const absolute = x < frozenWidth ? x : x + node.scrollLeft
+      const c = colAtX(lefts, absolute)
+      if (y < headH) return { r: -1, c: Math.min(Math.max(c, 0), cols - 1) }
+      return { r: Math.min(Math.max(r, 0), rows - 1), c: Math.min(Math.max(c, 0), cols - 1) }
+    },
+    [headH, rowH, frozenWidth, lefts, cols, rows],
+  )
+
+  const onPointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (event.button !== 0 || rows <= 0) return
+      const target = event.target as HTMLElement
+      if (target === input.current && editingRef.current) return
+      event.preventDefault()
+      if (editingRef.current) finishEdit(true, false)
+      const cell = cellAt(event.clientX, event.clientY)
+      focusInput()
+      if (!cell) return
+      if (cell.r < 0) {
+        const span = rectSpan('col', { r: 0, c: cell.c }, { r: 0, c: cell.c }, rows, cols)
+        if (span) setSelection({ anchor: span.origin, focus: span.focus })
+        return
+      }
+      moveTo(cell, event.shiftKey)
+      drag.current = { id: event.pointerId }
+      try {
+        scroller.current?.setPointerCapture(event.pointerId)
+      } catch {
+        // 흉내 환경 · 이미 놓은 손가락 — 끌기만 안 된다.
+      }
+    },
+    [rows, cols, cellAt, focusInput, finishEdit, setSelection, moveTo],
+  )
+
+  const onPointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (!drag.current || drag.current.id !== event.pointerId) return
+      const cell = cellAt(event.clientX, event.clientY)
+      if (!cell || cell.r < 0) return
+      const focus = selRef.current.focus
+      if (focus.r !== cell.r || focus.c !== cell.c) setSelection({ anchor: selRef.current.anchor, focus: cell })
+    },
+    [cellAt, setSelection],
+  )
+
+  const onPointerUp = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (drag.current?.id === event.pointerId) drag.current = null
+  }, [])
+
+  const onDoubleClick = useCallback(() => {
+    startEdit('edit', 'value')
+  }, [startEdit])
+
+  const frame = useRef(0)
+  const onScroll = useCallback(() => {
+    if (frame.current) return
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0
+      const node = scroller.current
+      if (node) setScroll({ top: node.scrollTop, left: node.scrollLeft })
+    })
+  }, [])
+  useEffect(() => () => cancelAnimationFrame(frame.current), [])
+
+  const first = Math.max(Math.floor(scroll.top / rowH) - overscan, 0)
+  const last = Math.min(Math.ceil((scroll.top + view.height) / rowH) + overscan, rows - 1)
+  const anchor = sel.anchor
+  const rowElements = []
+  for (let r = first; r <= last; r += 1) {
+    const inRange = r >= rect.r0 && r <= rect.r1
+    rowElements.push(
+      <GridRow
+        key={r}
+        store={store}
+        r={r}
+        rowH={rowH}
+        headH={headH}
+        widths={widths}
+        lefts={lefts}
+        frozen={frozen}
+        total={total}
+        selC0={inRange ? rect.c0 : -1}
+        selC1={inRange ? rect.c1 : -2}
+        activeC={r === anchor.r ? anchor.c : -1}
+        gridId={gridId}
+      />,
+    )
+  }
+
+  const heads = []
+  for (let c = 0; c < cols; c += 1) {
+    const name = c < store.keyCount ? (store.shell.keyCols[c]?.name ?? '') : store.colName(c - store.keyCount)
+    let className = c < store.keyCount ? 'cg-head-cell cg-key' : 'cg-head-cell cg-num'
+    if (c < frozen) className += ' cg-frozen'
+    if (c >= rect.c0 && c <= rect.c1) className += ' is-sel'
+    heads.push(
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+      <div key={c} role="columnheader" aria-colindex={c + 1} className={className} style={c < frozen ? { width: widths[c], left: lefts[c] } : { width: widths[c] }}>
+        {name}
+      </div>,
+    )
+  }
+
+  const editLeft = anchor.c < frozen ? scroll.left + (lefts[anchor.c] ?? 0) : (lefts[anchor.c] ?? 0)
+  const editorStyle = {
+    left: editLeft,
+    top: headH + anchor.r * rowH,
+    width: Math.max(widths[anchor.c] ?? VALUE_W, editing ? 120 : 0),
+    height: rowH,
+  }
+  const activeName = anchor.c < store.keyCount ? (store.shell.keyCols[anchor.c]?.name ?? '') : store.colName(anchor.c - store.keyCount)
+  const activeRowName = store.keyCount ? store.keyText(anchor.r, 0) : String(anchor.r + 1)
+
+  const { r0: selR0, r1: selR1, c0: selC0, c1: selC1 } = rect
+  const summary = useMemo(() => {
+    void storeVersion
+    const area = { r0: selR0, r1: selR1, c0: selC0, c1: selC1 }
+    const size = rectSize(area)
+    if (size.cells <= 1) return ''
+    const c0 = Math.max(area.c0, store.keyCount)
+    const valueCount = Math.max(area.c1 - c0 + 1, 0) * size.h
+    if (size.cells > SUMMARY_LIMIT) return `칸 ${size.cells.toLocaleString('ko-KR')}개`
+    const acc = summaryStart()
+    for (let r = area.r0; r <= area.r1; r += 1) {
+      for (let c = c0; c <= area.c1; c += 1) {
+        const bad = store.badOf(r, c - store.keyCount)
+        summaryAdd(acc, bad ? bad.text : store.value(r, c - store.keyCount))
+      }
+    }
+    return summaryText(acc, size.cells, valueCount, store.fmtOf(0), texts)
+    // 칸 값이 바뀌면(storeVersion) 다시 센다 — 저장소는 같은 객체라 판 수로 알린다.
+    // oxlint-disable-next-line react/memo-dependencies
+  }, [selR0, selR1, selC0, selC1, store, texts, storeVersion])
+
+  const counts = status?.counts ?? store.counts()
+  const sendWord = status ? { idle: '', sending: '보내는 중', retrying: '서버에 닿지 않아 다시 보내는 중' }[status.state] : ''
+  const activeBad = anchor.c >= store.keyCount ? store.badOf(anchor.r, anchor.c - store.keyCount) : null
+
+  return (
+    <div className={readOnly ? 'cg-root is-readonly' : 'cg-root'}>
+      <div
+        ref={scroller}
+        className="cg-scroll"
+        style={{ height: props.height ?? 480 }}
+        onScroll={onScroll}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onDoubleClick={onDoubleClick}
+      >
+        <div
+          className="cg-sizer"
+          role="grid"
+          aria-label={label}
+          aria-rowcount={rows + 1}
+          aria-colcount={cols}
+          aria-readonly={readOnly}
+          aria-multiselectable
+          style={{ width: total, height: headH + rows * rowH }}
+        >
+          {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role */}
+          <div role="row" aria-rowindex={1} className="cg-head" style={{ height: headH, width: total }}>
+            {heads}
+          </div>
+          {rowElements}
+          <textarea
+            ref={input}
+            className={editing ? 'cg-input is-editing' : 'cg-input'}
+            style={editorStyle}
+            aria-label={`${label} — ${activeRowName} · ${activeName}`}
+            aria-activedescendant={`${gridId}-r${anchor.r}-c${anchor.c}`}
+            aria-readonly={readOnly}
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            rows={1}
+            onKeyDown={onKeyDown}
+            onInput={onInput}
+            onCompositionStart={onCompositionStart}
+            onCompositionEnd={onCompositionEnd}
+            onCopy={onCopy}
+            onCut={onCut}
+            onPaste={onPaste}
+            onBlur={onBlur}
+          />
+        </div>
+      </div>
+      <div className="cg-status" aria-live="polite">
+        <span className="cg-status-summary">{summary}</span>
+        <span className="cg-status-note">{activeBad ? `못 읽은 값: ${activeBad.text}` : note}</span>
+        <span className="cg-status-counts">
+          {counts.cells ? `적용 전 ${counts.cells.toLocaleString('ko-KR')}칸` : ''}
+          {counts.errors ? ` · 고칠 칸 ${counts.errors}` : ''}
+          {sendWord ? ` · ${sendWord}` : ''}
+          {status?.toast ? ` · ${status.toast}` : ''}
+        </span>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,238 @@
+// 편집 표 바닥 — 표 저장소. 양식 값(서버 껍데기) · 초안 칸 · 못 읽은 칸을 들고 줄 단위로 구독하게 한다(useSyncExternalStore —
+// 칸 하나 고침이 표 전체를 다시 그리지 않게, frontend 설계 7-3). 칸 번호 = 줄 × 값 칸 수 + 값 칸.
+import type { BadCell } from '../core/changes.ts'
+import { editText, formatValue, type CellValue, type Fmt } from '../core/format.ts'
+
+export interface GridShell {
+  table: string
+  title: string
+  keyCols: { name: string; width?: number }[]
+  valueCols: string[]
+  fmt: Fmt
+  rows: number
+  keys: string[]
+  keyText: (string | null)[][]
+  values: (number | string | null)[][]
+}
+
+export interface DraftCells {
+  cells: [number, number, CellValue][]
+  bad: [number, number, string, string][]
+}
+
+/** 서버 답의 바뀐 칸 — v 는 보일 값(초안이 없으면 양식 값). */
+export interface PatchCell {
+  r: number
+  c: number
+  v: CellValue
+  dirty: boolean
+  bad: [string, string] | null
+}
+
+/** 화면이 먼저 칠하는 칸(서버 답 전 미리보기). */
+export interface LocalCell {
+  r: number
+  vc: number
+  value: CellValue
+  bad: BadCell | null
+}
+
+type Listener = () => void
+
+export class GridStore {
+  shell: GridShell
+  readonly keyCount: number
+  readonly valueCount: number
+  readonly colCount: number
+  rows: number
+  private template: CellValue[]
+  private draft = new Map<number, CellValue>()
+  private badCells = new Map<number, BadCell>()
+  private versions: Uint32Array
+  private rowListeners = new Map<number, Set<Listener>>()
+  private allListeners = new Set<Listener>()
+  private stamp = 0
+
+  constructor(shell: GridShell) {
+    this.shell = shell
+    this.keyCount = shell.keyCols.length
+    this.valueCount = shell.valueCols.length
+    this.colCount = this.keyCount + this.valueCount
+    this.rows = shell.rows
+    this.template = shell.values.flat()
+    this.versions = new Uint32Array(Math.max(shell.rows, 1))
+  }
+
+  /** 적용 뒤 — 양식을 갈아 끼우고 초안을 비운다(줄 · 칸 꼴은 같다는 전제). */
+  replaceShell(shell: GridShell): void {
+    this.shell = shell
+    this.rows = shell.rows
+    this.template = shell.values.flat()
+    this.draft.clear()
+    this.badCells.clear()
+    if (this.versions.length < shell.rows) this.versions = new Uint32Array(shell.rows)
+    this.touchAll()
+  }
+
+  fmtOf(_vc: number): Fmt {
+    return this.shell.fmt
+  }
+
+  cellIndex(r: number, vc: number): number {
+    return r * this.valueCount + vc
+  }
+
+  templateValue(r: number, vc: number): CellValue {
+    return this.template[this.cellIndex(r, vc)] ?? null
+  }
+
+  /** 지금 보일 값(초안 ∪ 양식). 못 읽은 칸이면 null. */
+  value(r: number, vc: number): CellValue {
+    const cell = this.cellIndex(r, vc)
+    if (this.badCells.has(cell)) return null
+    return this.draft.has(cell) ? (this.draft.get(cell) ?? null) : (this.template[cell] ?? null)
+  }
+
+  isDirty(r: number, vc: number): boolean {
+    const cell = this.cellIndex(r, vc)
+    return this.draft.has(cell) || this.badCells.has(cell)
+  }
+
+  badOf(r: number, vc: number): BadCell | null {
+    return this.badCells.get(this.cellIndex(r, vc)) ?? null
+  }
+
+  keyText(r: number, c: number): string {
+    return this.shell.keyText[c]?.[r] ?? ''
+  }
+
+  rowKey(r: number): string {
+    return this.shell.keys[r] ?? ''
+  }
+
+  colName(vc: number): string {
+    return this.shell.valueCols[vc] ?? ''
+  }
+
+  /** 보이는 글(c 는 열쇠 칸 포함 전체 칸 번호). 못 읽은 칸은 적은 글 그대로. */
+  displayText(r: number, c: number): string {
+    if (c < this.keyCount) return this.keyText(r, c)
+    const vc = c - this.keyCount
+    const bad = this.badOf(r, vc)
+    if (bad) return bad.text
+    return formatValue(this.value(r, vc), this.fmtOf(vc))
+  }
+
+  /** 칸 편집기 · 복사의 글 — 수 칸은 원값, 분류 칸은 표시 글. */
+  rawText(r: number, c: number): string {
+    if (c < this.keyCount) return this.keyText(r, c)
+    const vc = c - this.keyCount
+    const bad = this.badOf(r, vc)
+    if (bad) return bad.text
+    return editText(this.value(r, vc), this.fmtOf(vc))
+  }
+
+  isBlank(r: number, c: number): boolean {
+    if (c < this.keyCount) return this.keyText(r, c) === ''
+    const vc = c - this.keyCount
+    return !this.badOf(r, vc) && this.value(r, vc) === null
+  }
+
+  counts(): { cells: number; rows: number; errors: number } {
+    const rows = new Set<number>()
+    for (const cell of this.draft.keys()) rows.add(Math.floor(cell / this.valueCount))
+    for (const cell of this.badCells.keys()) rows.add(Math.floor(cell / this.valueCount))
+    let cells = this.draft.size
+    for (const cell of this.badCells.keys()) if (!this.draft.has(cell)) cells += 1
+    return { cells, rows: rows.size, errors: this.badCells.size }
+  }
+
+  /** 화면 미리보기 — 양식과 같은 값이면 초안에서 뺀다(서버 _state_of 와 같은 뜻). */
+  paintLocal(cells: readonly LocalCell[]): void {
+    const touched = new Set<number>()
+    for (const item of cells) {
+      const cell = this.cellIndex(item.r, item.vc)
+      if (item.bad) {
+        this.badCells.set(cell, item.bad)
+        this.draft.delete(cell)
+      } else {
+        this.badCells.delete(cell)
+        if (item.value === this.template[cell] || (item.value === null && this.template[cell] === null)) this.draft.delete(cell)
+        else this.draft.set(cell, item.value)
+      }
+      touched.add(item.r)
+    }
+    this.touchRows(touched)
+  }
+
+  /** 서버 답의 바뀐 칸을 덧칠한다(c 는 값 칸 번호). */
+  applyPatch(patch: readonly PatchCell[]): void {
+    const touched = new Set<number>()
+    for (const item of patch) {
+      const cell = this.cellIndex(item.r, item.c)
+      if (item.bad) {
+        this.badCells.set(cell, { text: item.bad[0], code: item.bad[1] })
+        this.draft.delete(cell)
+      } else if (item.dirty) {
+        this.badCells.delete(cell)
+        this.draft.set(cell, item.v)
+      } else {
+        this.badCells.delete(cell)
+        this.draft.delete(cell)
+      }
+      touched.add(item.r)
+    }
+    this.touchRows(touched)
+  }
+
+  /** 서버 전체 초안으로 갈아 끼운다(판이 어긋났을 때). */
+  replaceDraft(draft: DraftCells): void {
+    this.draft.clear()
+    this.badCells.clear()
+    for (const [r, c, v] of draft.cells) this.draft.set(this.cellIndex(r, c), v)
+    for (const [r, c, text, code] of draft.bad) this.badCells.set(this.cellIndex(r, c), { text, code })
+    this.touchAll()
+  }
+
+  rowVersion(r: number): number {
+    return this.versions[r] ?? 0
+  }
+
+  version(): number {
+    return this.stamp
+  }
+
+  subscribeRow(r: number, listener: Listener): () => void {
+    let set = this.rowListeners.get(r)
+    if (!set) {
+      set = new Set()
+      this.rowListeners.set(r, set)
+    }
+    set.add(listener)
+    return () => {
+      set.delete(listener)
+      if (!set.size) this.rowListeners.delete(r)
+    }
+  }
+
+  subscribe(listener: Listener): () => void {
+    this.allListeners.add(listener)
+    return () => this.allListeners.delete(listener)
+  }
+
+  private touchRows(rows: Iterable<number>): void {
+    this.stamp += 1
+    for (const r of rows) {
+      if (r < this.versions.length) this.versions[r] = (this.versions[r] ?? 0) + 1
+      for (const listener of this.rowListeners.get(r) ?? []) listener()
+    }
+    for (const listener of this.allListeners) listener()
+  }
+
+  private touchAll(): void {
+    this.stamp += 1
+    for (let r = 0; r < this.versions.length; r += 1) this.versions[r] = (this.versions[r] ?? 0) + 1
+    for (const set of this.rowListeners.values()) for (const listener of set) listener()
+    for (const listener of this.allListeners) listener()
+  }
+}
