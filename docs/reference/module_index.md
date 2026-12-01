@@ -333,6 +333,7 @@
 - `src/capa_simulation/scenario_preset_state.py`
 - `src/capa_simulation/scenario_registration.py`
 - `src/capa_simulation/scenario_state.py`
+- `src/capa_simulation/screen_links.py`
 - `src/capa_simulation/services/access_list_plan.py`
 - `src/capa_simulation/services/advance_load.py`
 - `src/capa_simulation/services/advance_shipment.py`
