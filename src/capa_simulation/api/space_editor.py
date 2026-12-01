@@ -525,7 +525,25 @@ def floor_view(
         arrival_dates=arrival,
         focus=None,
         on_focus_hidden=_ignore,
+        **_print_arguments(render_space_layout_viewer, context),
     )
+
+
+def _print_arguments(render: Callable[..., Any], context: SpaceContext) -> dict[str, Any]:
+    """「레이아웃 인쇄」 인자 — 뷰어 진입 함수가 받을 때만(인쇄 갈래가 합쳐진 판) 지금 화면과 같은
+    값(제목 칸 설비 시나리오 글 · 가정 배치 표지)을 넘긴다. 받지 않는 판에서는 빈 dict."""
+    import inspect
+
+    from capa_simulation.components.app_header import equipment_header_suffix
+
+    accepted = inspect.signature(render).parameters
+    if "print_scenario" not in accepted:
+        return {}
+    return {
+        "print_scenario": equipment_header_suffix(context.session.label()),
+        "print_assumption": context.session.is_assumption,
+        "on_print_note": _ignore,
+    }
 
 
 def _floor_table_columns() -> Any:
