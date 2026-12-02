@@ -359,7 +359,12 @@ def table_block(
 # 확실한 꼴만 — 글 · 고름(값 → 이름표) · printf(`%d` · `%.Nf` + 꼬리 글) · 진행 막대 percent. 모르는
 # 꼴은 None 을 돌려 그 표의 보이는 글을 짓지 않는다(지어 낸 글로 거짓 통과 · 거짓 실패를 만들지
 # 않게).
-_PRINTF: Final = re.compile(r"^(?P<head>[^%]*)%(?P<prec>\.\d+)?(?P<conv>[dfis])(?P<tail>[^%]*)$")
+_PRINTF: Final = re.compile(
+    r"^(?P<head>[^%]*)%(?P<group>[,_])?(?P<prec>\.\d+)?(?P<conv>[dfis])(?P<tail>[^%]*)$"
+)
+# Streamlit 날짜 · 시각 칸 꼴(moment) 낱말 → strftime. 이 밖의 낱말이 든 꼴은 흉내 내지 않는다.
+_MOMENT: Final = re.compile(r"YYYY|MM|DD|HH|mm|ss|[A-Za-z]")
+_MOMENT_TOKENS: Final = {"YYYY": "%Y", "MM": "%m", "DD": "%d", "HH": "%H", "mm": "%M", "ss": "%S"}
 
 
 def _js_fixed(value: float, digits: int) -> str:
@@ -387,7 +392,34 @@ def printf_cell(value: Any, pattern: str) -> str | None:
         body = _js_fixed(float(number), int(prec[1:]) if prec else 6)
     else:
         body = str(number)
+    group = match.group("group")
+    if group and conv in ("d", "i", "f"):
+        # Streamlit 의 sprintf-js 는 `,` · `_` 깃발로 정수 몫을 세 자리마다 끊는다(부호 ·
+        # 소수 몫 뺌).
+        sign = body[0] if body[:1] in "+-" and body[:1] else ""
+        whole, dot, frac = body[len(sign) :].partition(".")
+        whole = re.sub(r"\B(?=(\d{3})+(?!\d))", group, whole)
+        body = f"{sign}{whole}{dot}{frac}"
     return f"{match.group('head')}{body}{match.group('tail')}"
+
+
+def moment_cell(value: Any, pattern: str) -> str | None:
+    """Streamlit 날짜 · 시각 칸의 moment 꼴 하나(YYYY · MM · DD · HH · mm · ss 만). 모르는 낱말이
+    든 꼴이면 None. 빈 값은 빈 글이다."""
+    tokens = _MOMENT.findall(pattern)
+    if any(token not in _MOMENT_TOKENS for token in tokens):
+        return None
+    if value is None or value is pd.NaT or (isinstance(value, float) and math.isnan(value)):
+        return ""
+    try:
+        stamp = pd.Timestamp(value)
+    except (TypeError, ValueError):
+        return None
+    if stamp is pd.NaT:
+        return ""
+    if stamp.tzinfo is not None:
+        stamp = stamp.tz_convert("UTC").tz_localize(None)
+    return _MOMENT.sub(lambda match: stamp.strftime(_MOMENT_TOKENS[match.group(0)]), pattern)
 
 
 def default_number_text(value: float | int) -> str:
@@ -429,6 +461,9 @@ def browser_cell_text(value: Any, config: Mapping[str, Any] | None) -> str | Non
     if kind == "number":
         fmt = type_config.get("format")
         return printf_cell(value, str(fmt)) if isinstance(fmt, str) else None
+    if kind in ("datetime", "date"):
+        fmt = type_config.get("format")
+        return moment_cell(value, str(fmt)) if isinstance(fmt, str) else None
     if kind == "progress" and type_config.get("format") == "percent":
         number = canon(value)
         if number is None:

@@ -807,7 +807,8 @@
       "ordered": true,
       "key_columns": [
        "리비전"
-      ]
+      ],
+      "display": true
      },
      "today": "free"
     }
@@ -3309,7 +3310,8 @@
       "key_columns": [
        "리비전"
       ],
-      "index": "hidden"
+      "index": "hidden",
+      "display": true
      }
     },
     {
@@ -3333,7 +3335,8 @@
       "key_columns": [
        "공통"
       ],
-      "index": "hidden"
+      "index": "hidden",
+      "display": true
      }
     },
     {
@@ -4160,13 +4163,15 @@
      "producer": "repository.load_source_profile · load_source_row_count(활성 시나리오) → components.source_quality.build_source_quality_table",
      "api": {
       "view": "admin-area",
-      "block": "admin_area@원천 품질/source_quality.table"
+      "block": "admin_area@원천 품질/source_quality.table",
+      "text": "js_string"
      },
      "today": "free",
      "tab": "원천 품질",
      "normalize": {
       "ordered": true,
-      "index": "hidden"
+      "index": "hidden",
+      "display": true
      }
     },
     {

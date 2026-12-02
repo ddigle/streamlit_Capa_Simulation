@@ -186,6 +186,22 @@ def test_browser_cell_text_follows_the_column_config() -> None:
     )
 
 
+def test_browser_cell_text_groups_thousands_and_formats_datetimes() -> None:
+    """F3 — 보이는 글 견주기를 켠 표의 칸 꼴: Streamlit sprintf-js 의 세 자리 끊음 깃발(`%,d`)과
+    날짜 · 시각 칸 moment 꼴(YYYY-MM-DD HH:mm). 모르는 moment 낱말은 흉내 내지 않는다."""
+    grouped = {"type_config": {"type": "number", "format": "%,d"}}
+    assert fp_core.browser_cell_text(16050, grouped) == "16,050"
+    assert fp_core.browser_cell_text(641, grouped) == "641"
+    assert fp_core.printf_cell(-1234.5, "%,.2f") == "-1,234.50"
+    stamp = {"type_config": {"type": "datetime", "format": "YYYY-MM-DD HH:mm"}}
+    assert fp_core.browser_cell_text(pd.Timestamp("2026-12-01 22:19:41"), stamp) == (
+        "2026-12-01 22:19"
+    )
+    assert fp_core.browser_cell_text(None, stamp) == ""
+    unknown = {"type_config": {"type": "datetime", "format": "MMM D, YYYY"}}
+    assert fp_core.browser_cell_text(pd.Timestamp("2026-12-01"), unknown) is None
+
+
 def test_browser_display_builds_header_and_cells_or_gives_up() -> None:
     frame = pd.DataFrame({"년월": ["26.11"], "가용대수": [9.0]})
     config: dict[str, Any] = {
