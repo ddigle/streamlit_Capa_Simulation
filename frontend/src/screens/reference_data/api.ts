@@ -2,6 +2,7 @@
 // 질의 키는 frontend 5-2 꼴 [영역, 무엇, 인자] — 화면 값 묶음은 쓴 조건(리비전 · 조회기간 · 종류 · 공용 공정)을 싣는다.
 import { useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
+import { draftTicket, noteDraftHeader } from '../../state/draftSource.ts'
 import { RECHECK_MS, type Source, type ViewData } from '../../api/queries.ts'
 import type { AlertNote } from '../../api/types.ts'
 import type { DraftState } from '../../grid/index.ts'
@@ -78,6 +79,7 @@ export function useReferenceView(
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
+  const ticket = draftTicket()
   const response = await fetch(`${API_PREFIX}${path}`, {
     method: 'POST',
     credentials: 'same-origin',
@@ -85,6 +87,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
+  noteDraftHeader(response, ticket)
   const payload = (await response.json()) as Envelope<T> & { error?: string; message?: string }
   if (!response.ok) throw new ApiError(response.status, 'http', payload.error ?? null, payload.message ?? null)
   return payload.data

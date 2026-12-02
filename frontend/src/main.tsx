@@ -10,10 +10,13 @@ import './styles/screens.css'
 import { settleTabMark } from './api/client.ts'
 import { DevRoutes, isDevPath } from './dev/DevRoutes.tsx'
 import { AppShell } from './shell/AppShell.tsx'
+import { watchDraftSource } from './state/draftSource.ts'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 })
+// 탭 편집본 표지(저장 전 적용 편집)가 바뀌면 계산 질의를 낡힌다 — 지금 앱처럼 HOME 등이 편집본으로 다시 계산한다.
+watchDraftSource(queryClient)
 
 const container = document.getElementById('root')
 // 첫 요청 전에 탭 표지를 가른다(브라우저 「탭 복제」 가 sessionStorage 를 베껴 같은 편집본 열쇠를 쥐지 않게 — api/client.ts).

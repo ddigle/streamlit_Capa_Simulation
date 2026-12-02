@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, equipmentPairParam, getJson } from '../../api/client.ts'
 import { RECHECK_MS, type Source } from '../../api/queries.ts'
 import type { AlertNote, Blocks, Conditions, Meta, TableBlock } from '../../api/types.ts'
+import { sourceText } from '../../state/draftSource.ts'
 
 export const VIEW_PATH = '/views/required-shortening'
 
@@ -34,7 +35,7 @@ export const FIRST_ASK: Ask = {
 
 export function askParams(source: Source, ask: Ask): URLSearchParams {
   const params = new URLSearchParams()
-  if (source.revision) params.set('source', `revision:${source.revision}`)
+  if (source.revision) params.set('source', sourceText(source.revision))
   if (source.period) {
     params.set('from', String(source.period[0]))
     params.set('to', String(source.period[1]))

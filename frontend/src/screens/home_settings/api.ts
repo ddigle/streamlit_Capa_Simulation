@@ -5,6 +5,7 @@ import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, getJson } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 import { invalidateSharedData } from '../../api/queries.ts'
+import { sourceText } from '../../state/draftSource.ts'
 
 export type Toggles = { past: boolean; edp: boolean; execution: boolean }
 
@@ -118,7 +119,7 @@ export type SaveAnswer = { status: 'saved' | 'unchanged'; message: string; versi
 
 function query(source: Source, toggles: Toggles | null): string {
   const params = new URLSearchParams()
-  if (source.revision) params.set('source', `revision:${source.revision}`)
+  if (source.revision) params.set('source', sourceText(source.revision))
   if (source.period) {
     params.set('from', String(source.period[0]))
     params.set('to', String(source.period[1]))

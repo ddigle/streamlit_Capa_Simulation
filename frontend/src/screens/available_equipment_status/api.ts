@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 import type { Blocks, Meta } from '../../api/types.ts'
+import { sourceText } from '../../state/draftSource.ts'
 
 export const SCREEN = 'available_equipment_status'
 export const RECHECK_MS = 30_000
@@ -20,7 +21,7 @@ export type ViewData = { blocks: Blocks; meta: Meta & { equipment?: Record<strin
 
 function search(source: Source, explore: ExploreQuery, theme: string): string {
   const params = new URLSearchParams()
-  if (source.revision) params.set('source', `revision:${source.revision}`)
+  if (source.revision) params.set('source', sourceText(source.revision))
   if (source.period) {
     params.set('from', String(source.period[0]))
     params.set('to', String(source.period[1]))
@@ -98,7 +99,7 @@ export function saveCutoff(rows: CutoffRow[], fingerprint: string): Promise<Save
 
 export function periodQuery(source: Source): string {
   const params = new URLSearchParams()
-  if (source.revision) params.set('source', `revision:${source.revision}`)
+  if (source.revision) params.set('source', sourceText(source.revision))
   if (source.period) {
     params.set('from', String(source.period[0]))
     params.set('to', String(source.period[1]))

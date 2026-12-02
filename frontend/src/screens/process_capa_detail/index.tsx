@@ -41,6 +41,7 @@ import {
   type Upeh,
   type ViewState,
 } from './state.ts'
+import { useDraftMarkText } from '../../state/draftSource.ts'
 
 /** 지금 주소(경로 + 질의) — 뒤로 · 앞으로 · 다른 화면의 링크(go)가 바꾼다. 숨은 동안은 듣지 않고 다시 보일 때 견준다. */
 function subscribeAddress(notify: () => void): () => void {
@@ -199,9 +200,11 @@ export default function ProcessCapaDetail() {
   const [upeh, setUpeh] = useScreenValue<Upeh>(UPEH_SCREEN, UPEH_NAME, DEFAULT_UPEH)
 
   const askKey = JSON.stringify(ask)
+  // 탭 편집본 표지(저장 전 적용 편집)가 바뀌면 계산 대상(draft · revision)을 다시 고른다.
+  const draft = useDraftMarkText()
   const search = useMemo(
     () => viewSearch({ revision, period }, ask, view, upeh, theme).toString(),
-    [revision, period, ask, view, upeh, theme],
+    [revision, period, ask, view, upeh, theme, draft],
   )
   const result = useProcessDetail(search, resolved)
   const blocks = useMemo(() => screenBlocks(result.data), [result.data])

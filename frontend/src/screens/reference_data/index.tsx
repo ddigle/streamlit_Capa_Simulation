@@ -2,7 +2,7 @@
 // 종류 옆 주황 점) → 작업 줄(「변경사항 적용」 · 「Excel 붙여넣기」 · 「편집 취소」 · 고칠 칸) → 표지(거름 밖 · 큰 표 · 측정률 빈 기간)
 // → 편집 표(바닥 EditGrid — 서버 편집본) → 상태 줄 편집 범위. 「STEP 구성」 은 요약 표와 「STEP 추가·삭제」 팝업. 사이드바에는
 // 조회 조건 「공정」 칸(공용 공정 — 누르면 고르는 판)과 「표 조건」 카드(공정 밖 거름)를 둔다. 글 · 판정은 서버 값 그대로다(결정 4).
-import { Activity, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { Activity, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions, TableBlock } from '../../api/types.ts'
 import { EditGrid } from '../../grid/view/EditGrid.tsx'
@@ -105,7 +105,12 @@ export default function ReferenceData() {
   const fresh = data?.table && data.table.name === dataset ? data.table : null
   const [book] = useState(() => new GridBook())
   const editsGen = useApp((state) => state.editsGen)
-  book.follow(source, editsGen)
+  // 다른 화면(생산 계획)의 적용이 이 탭 편집본을 바꾼 횟수 — 열린 편집 표를 다시 연다(서버가 양식이 바뀐 표의 초안만 버리고 알린다 —
+  // 지금 _grid_survivors). 제 쓰기(적용 · 붙여넣기 · STEP)로 바뀐 것은 세지 않는다.
+  const [otherGen, setOtherGen] = useState(0)
+  const knownToken = useRef<string | null>(null)
+  const ownWrite = useRef(false)
+  book.follow(source, `${editsGen}.${otherGen}`)
   useBook(book)
   const [notice, setNotice] = useState<Notice>(null)
   const [pasteOpen, setPasteOpen] = useState(false)
@@ -127,11 +132,21 @@ export default function ReferenceData() {
     alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
   }, [data])
 
+  // 편집본 내용 토큰이 제 쓰기 없이 바뀌었으면 다른 화면의 적용이다.
+  const token = view.isPlaceholderData ? null : (data?.edit?.content_token ?? null)
+  useEffect(() => {
+    if (token === null) return
+    // oxlint-disable-next-line react/set-state-in-effect
+    if (knownToken.current !== null && knownToken.current !== token && !ownWrite.current) setOtherGen((value) => value + 1)
+    knownToken.current = token
+    ownWrite.current = false
+  }, [token])
+
   // 고른 표를 연다(이미 열렸으면 그것) — 서버 편집본 번호 뒤 초안 · 이력은 서버가 든다.
   const isTable = dataset !== STEP
   useEffect(() => {
     if (!resolved || !isTable || !table) return
-    void book.ensure(dataset, source, SHELL_TEXT.failed)
+    void book.ensure(dataset, source, SHELL_TEXT.failed, (notes) => alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN }))
   }, [book, dataset, source, resolved, isTable, table])
 
   // 조회 조건 「공정」 칸 — 바깥 틀의 값 칸을 누르면 이 화면이 고르는 판을 연다(공용 공정 판은 바깥 틀 몫 — 그 전까지).
@@ -163,7 +178,10 @@ export default function ReferenceData() {
     if (notes?.length) alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
   }, [])
 
-  const changed = useCallback(() => setEpoch((value) => value + 1), [])
+  const changed = useCallback(() => {
+    ownWrite.current = true
+    setEpoch((value) => value + 1)
+  }, [])
 
   const apply = useCallback(async () => {
     if (!grid) return
@@ -172,7 +190,14 @@ export default function ReferenceData() {
     if (now.state === 'refused' || !now.counts.cells) return
     try {
       const state = await applyReferenceGrid(grid.draftId, now.rev)
-      if (!state.applied_now) return
+      if (!state.applied_now) {
+        // 다른 화면의 적용이 이 표 양식을 바꿔 서버가 초안을 버리고 새 양식으로 다시 지었다 — 그 표를 갈아 끼우고 알린다.
+        if (state.notes?.length) {
+          book.applied(grid.table, state)
+          ingest(state.notes)
+        }
+        return
+      }
       book.applied(grid.table, state)
       setNotice(null)
       ingest(state.notes)

@@ -6,6 +6,7 @@ import { API_PREFIX, getJson } from '../../api/client.ts'
 import type { Source, ViewData } from '../../api/queries.ts'
 import { RECHECK_MS } from '../../api/queries.ts'
 import type { HomeResolved, HomeState, HomeToggleKey } from '../../state/home.ts'
+import { sourceText } from '../../state/draftSource.ts'
 
 /** 질의 이름 → 토글 키(api/home_view.py TOGGLE_PARAMS 와 같은 짝). */
 export const TOGGLE_PARAMS: Readonly<Record<HomeToggleKey, string>> = {
@@ -26,7 +27,7 @@ export type HomeData = ViewData & { resolved: HomeResolved; meta: ViewData['meta
 
 export function homeSearch(source: Source, view: HomeView): string {
   const params = new URLSearchParams()
-  if (source.revision) params.set('source', `revision:${source.revision}`)
+  if (source.revision) params.set('source', sourceText(source.revision))
   if (source.period) {
     params.set('from', String(source.period[0]))
     params.set('to', String(source.period[1]))

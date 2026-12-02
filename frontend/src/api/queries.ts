@@ -4,6 +4,7 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { getJson } from './client.ts'
 import type { Blocks, ConditionRow, Conditions, Manifest, Meta } from './types.ts'
+import { sourceText } from '../state/draftSource.ts'
 
 export const RECHECK_MS = 30_000
 
@@ -11,7 +12,7 @@ export type Source = { revision: string | null; period: readonly [number, number
 
 function query(source: Source, extra?: Record<string, string>): string {
   const params = new URLSearchParams()
-  if (source.revision) params.set('source', `revision:${source.revision}`)
+  if (source.revision) params.set('source', sourceText(source.revision))
   if (source.period) {
     params.set('from', String(source.period[0]))
     params.set('to', String(source.period[1]))

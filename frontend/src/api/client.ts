@@ -1,6 +1,7 @@
 // 창구 받기 감싸개 — 같은 출처 · 쿠키는 브라우저가 싣는다. 응답 봉투 {data, alerts, versions} 를 푼다.
 // 판 머리(X-Capa-Api)가 없거나 JSON 이 아니면 「서버가 바뀌었다」 로 읽는다(되돌린 날 모르는 GET 에 HTML 200 이 오는 자리).
 import { useQuery } from '@tanstack/react-query'
+import { draftTicket, forgetDraft, noteDraftHeader } from '../state/draftSource.ts'
 
 export const API_PREFIX = '/api/v1'
 const TAB_KEY = 'capa-tab-id'
@@ -115,13 +116,17 @@ export function capaHeaders(): Record<string, string> {
 }
 
 export async function getJson<T>(path: string): Promise<T> {
+  const ticket = draftTicket()
   const response = await fetch(`${API_PREFIX}${path}`, {
     credentials: 'same-origin',
     headers: { Accept: 'application/json', ...capaHeaders() },
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
+  noteDraftHeader(response, ticket)
   if (!response.ok) {
     const { code, detail } = await refusalOf(response)
+    // 서버가 그 편집본 번호를 모른다(다시 섬 · 버림) — 표지를 비워 저장된 리비전으로 다시 묻는다.
+    if (code === 'draft_not_found') forgetDraft()
     throw new ApiError(response.status, 'http', code, detail)
   }
   const body = (await response.json()) as Envelope<T>

@@ -2,6 +2,7 @@
 // 창구 질의는 이 파일 한 곳에서 짓는다(키 빠뜨림 방지 — state 9-3). 보는 달은 질의에 넣지 않는다 — 근거 카드는
 // 모든 달 몫이 한 응답에 오고, 지금 보는 달 표지는 그림 밖 덧칠이다(지금 앱 selected_month_style 과 같은 까닭).
 import type { Theme } from '../../charts/types.ts'
+import { sourceText } from '../../state/draftSource.ts'
 
 export const SCREEN = 'process_capa_detail'
 export const TITLE = '공정 Capa 상세'
@@ -88,7 +89,7 @@ export function clampPercent(value: number): number {
 /** 창구 질의 — 조회기간(`from` · `to`) · 리비전 · 테마 · 무엇을 열지 · 보기 조건 · UPEH 가정. */
 export function viewSearch(source: Source, ask: Ask | null, view: ViewState, upeh: Upeh, theme: Theme): URLSearchParams {
   const params = new URLSearchParams()
-  if (source.revision) params.set('source', `revision:${source.revision}`)
+  if (source.revision) params.set('source', sourceText(source.revision))
   if (source.period) {
     params.set('from', String(source.period[0]))
     params.set('to', String(source.period[1]))

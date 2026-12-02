@@ -41,6 +41,7 @@ import {
   SelectField,
   Toggle,
 } from './widgets.tsx'
+import { useDraftMarkText } from '../../state/draftSource.ts'
 
 const SCREEN = 'constraint_simulation'
 const TITLE = '제약 시뮬레이션'
@@ -215,9 +216,11 @@ export default function ConstraintSimulation() {
   // 보유 호기 고름은 공정마다 — 질의에는 지금 공정 몫만 싣는다. 공정은 서버가 정한 값(되받은 값)을 쓴다.
   const [lastProcess, setLastProcess] = useScreenValue<string | null>(SCREEN, 'resolved.process', null)
   const process = conditions.process ?? lastProcess
+  // 탭 편집본 표지(저장 전 적용 편집)가 바뀌면 계산 대상(draft · revision)을 다시 고른다.
+  const draft = useDraftMarkText()
   const search = useMemo(
     () => conditionSearch({ revision, period }, conditions, theme, process),
-    [revision, period, conditions, theme, process],
+    [revision, period, conditions, theme, process, draft],
   )
   const view = useConstraintView(search, resolved)
   const data = view.data

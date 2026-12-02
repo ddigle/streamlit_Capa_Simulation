@@ -32,6 +32,7 @@ import {
 } from './controls.tsx'
 import { MonthTable, type MonthTableBlock } from './MonthTable.tsx'
 import { ProcessPicker, type PickerTexts } from './ProcessPicker.tsx'
+import { sourceText, useDraftMarkText } from '../../state/draftSource.ts'
 
 const SCREEN = 'calculation_result'
 const CARD = 'calculation_result'
@@ -163,10 +164,12 @@ function Lists(props: { lists: ListBlock[] | undefined }) {
 
 function Heatmap(props: { source: Source; processes: string[]; label: string; open: boolean }) {
   const route = FIGURE_ROUTES.securementHeatmap
+  // 탭 편집본 표지가 바뀌면 다시 그려 계산 대상(draft · revision)을 다시 고른다.
+  useDraftMarkText()
   const bundle = useFigureBundle(
     route.path,
     {
-      source: props.source.revision ? `revision:${props.source.revision}` : undefined,
+      source: props.source.revision ? sourceText(props.source.revision) : undefined,
       from: props.source.period ? String(props.source.period[0]) : undefined,
       to: props.source.period ? String(props.source.period[1]) : undefined,
       process: props.processes,

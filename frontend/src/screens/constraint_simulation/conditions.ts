@@ -1,6 +1,7 @@
 // 제약 시뮬레이션 조건 — 브라우저가 든다(결정 7 · 「이 세션만」 — 저장소 · 주소에 남기지 않고 화면 값 칸(메모리)에만).
 // 빠진 칸은 서버가 지금 화면의 기본값 규칙으로 채워 meta.resolved 로 되돌려 준다 — 화면은 사용자가 고친 칸만 보낸다
 // (기간은 고친 뒤에만 · 고른 달은 누른 뒤에만). 보유 호기 고름은 공정마다 따로 기억한다(지금 constraint_sim_held_units).
+import { sourceText } from '../../state/draftSource.ts'
 
 export type General = number | 'home'
 
@@ -43,7 +44,7 @@ export type Source = { revision: string | null; period: readonly [number, number
 /** 창구 질의 — 빠진 칸은 싣지 않는다. 차례가 같아야 질의 키가 같다(키는 이 글로 짓는다). */
 export function conditionSearch(source: Source, conditions: Conditions, theme: string, process: string | null): string {
   const params = new URLSearchParams()
-  if (source.revision) params.set('source', `revision:${source.revision}`)
+  if (source.revision) params.set('source', sourceText(source.revision))
   if (source.period) {
     params.set('from', String(source.period[0]))
     params.set('to', String(source.period[1]))

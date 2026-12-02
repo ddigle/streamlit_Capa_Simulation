@@ -6,6 +6,7 @@ import { draftTransport } from '../../grid/model/server.ts'
 import { GridStore, type GridShell } from '../../grid/model/store.ts'
 import { openReferenceGrid, type ReferenceDraft, type TableInfo } from './api.ts'
 import type { Source } from '../../api/queries.ts'
+import type { AlertNote } from '../../api/types.ts'
 
 export interface LoadedGrid {
   table: string
@@ -66,7 +67,7 @@ export class GridBook {
   }
 
   /** 고른 리비전 · 조회기간이 바뀌거나 서버 편집본을 버렸으면(`generation` — 같은 리비전 「변경을 버리고 불러오기」) 모두 버린다. */
-  follow(source: Source, generation = 0): void {
+  follow(source: Source, generation: number | string = 0): void {
     const key = `${source.revision ?? ''}|${source.period?.join('-') ?? ''}|${generation}`
     if (key === this.sourceKey) return
     this.sourceKey = key
@@ -112,8 +113,8 @@ export class GridBook {
     this.touch()
   }
 
-  /** 그 표를 연다(이미 열렸거나 여는 중이면 그것). */
-  ensure(table: string, source: Source, failed: string): Promise<LoadedGrid | null> {
+  /** 그 표를 연다(이미 열렸거나 여는 중이면 그것). 서버가 다시 지으며 버린 초안 알림(notes)은 `onNotes` 로 넘긴다. */
+  ensure(table: string, source: Source, failed: string, onNotes?: (notes: AlertNote[]) => void): Promise<LoadedGrid | null> {
     const known = this.grids.get(table)
     if (known) return Promise.resolve(known)
     const busy = this.loading.get(table)
@@ -122,6 +123,7 @@ export class GridBook {
     const made = openReferenceGrid(table, source)
       .then((state) => {
         if (key !== this.sourceKey) return null
+        if (state.notes?.length) onNotes?.(state.notes)
         const grid = loadedFrom(table, state)
         if (grid) this.hold(grid)
         return grid

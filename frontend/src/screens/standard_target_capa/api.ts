@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, getJson } from '../../api/client.ts'
 import { RECHECK_MS, type Source, type ViewData } from '../../api/queries.ts'
 import type { AlertNote, Cell } from '../../api/types.ts'
+import { sourceText } from '../../state/draftSource.ts'
 
 export const SCREEN = 'standard_target_capa'
 const BASE = '/views/standard-target'
@@ -165,7 +166,7 @@ export function conditionParams(values: Conditions): Record<string, string> {
 
 export function queryText(source: Source, extra: Record<string, string>): string {
   const params = new URLSearchParams()
-  if (source.revision) params.set('source', `revision:${source.revision}`)
+  if (source.revision) params.set('source', sourceText(source.revision))
   if (source.period) {
     params.set('from', String(source.period[0]))
     params.set('to', String(source.period[1]))

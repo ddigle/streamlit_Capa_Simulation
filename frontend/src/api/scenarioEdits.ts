@@ -2,6 +2,7 @@
 // 「변경을 버리고 불러오기」 의 버리기, 「새 리비전 저장」(두 화면 편집을 한 리비전에). 글은 서버가 짓는다(결정 4).
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { appStore } from '../state/app.ts'
+import { draftTicket, noteDraftHeader } from '../state/draftSource.ts'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from './client.ts'
 
 export type ScenarioEditsState = {
@@ -55,6 +56,7 @@ export function needsDiscard(state: ScenarioEditsState | undefined): boolean {
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
+  const ticket = draftTicket()
   const response = await fetch(`${API_PREFIX}${path}`, {
     method: 'POST',
     credentials: 'same-origin',
@@ -62,6 +64,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
+  noteDraftHeader(response, ticket)
   const parsed = (await response.json().catch(() => null)) as (Envelope<T> & { error?: string; message?: string }) | null
   if (!response.ok || !parsed) throw new ApiError(response.status, 'http', parsed?.error ?? null, parsed?.message ?? null)
   return parsed.data

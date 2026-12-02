@@ -2,6 +2,7 @@
 // 질의 키는 frontend 5-2 꼴 [화면, 무엇, 인자]. 편집본 판(epoch)이 키에 들어 적용 뒤 환산이 저절로 다시 받는다.
 import { useQuery } from '@tanstack/react-query'
 import { API_PREFIX, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
+import { draftTicket, noteDraftHeader } from '../../state/draftSource.ts'
 import type { AlertNote, Blocks, Meta } from '../../api/types.ts'
 import type { DraftState } from '../../grid/index.ts'
 
@@ -105,6 +106,7 @@ export class PlanApiError extends Error {
 }
 
 async function call<T>(method: 'POST' | 'GET', path: string, body?: unknown): Promise<T> {
+  const ticket = draftTicket()
   const response = await fetch(`${API_PREFIX}${path}`, {
     method,
     credentials: 'same-origin',
@@ -112,6 +114,7 @@ async function call<T>(method: 'POST' | 'GET', path: string, body?: unknown): Pr
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new PlanApiError(response.status, 'not_api', String(response.status))
+  noteDraftHeader(response, ticket)
   const payload = (await response.json()) as Envelope<T> & { error?: string; message?: string }
   if (!response.ok) throw new PlanApiError(response.status, payload.error ?? 'http', payload.message ?? String(response.status))
   return payload.data

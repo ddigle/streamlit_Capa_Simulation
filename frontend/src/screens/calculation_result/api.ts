@@ -3,6 +3,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, getJson } from '../../api/client.ts'
 import { RECHECK_MS, type Source, type ViewData } from '../../api/queries.ts'
+import { sourceText } from '../../state/draftSource.ts'
 
 export type TabSlug = 'unit-capacity' | 'required' | 'securement'
 
@@ -20,7 +21,7 @@ export type TabConditions = {
 /** 그 탭이 실제로 쓰는 조건만 남긴다 — 다른 탭 조건이 바뀌어도 이 탭 키는 그대로(다시 묻지 않음). */
 export function tabParams(source: Source, tab: TabSlug, conditions: TabConditions, file = false): URLSearchParams {
   const params = new URLSearchParams()
-  if (source.revision) params.set('source', `revision:${source.revision}`)
+  if (source.revision) params.set('source', sourceText(source.revision))
   if (source.period) {
     params.set('from', String(source.period[0]))
     params.set('to', String(source.period[1]))
