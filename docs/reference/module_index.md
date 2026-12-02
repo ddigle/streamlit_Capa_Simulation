@@ -49,6 +49,7 @@
 - `src/capa_simulation/api/draft_mark.py`
 - `src/capa_simulation/api/drafts.py`
 - `src/capa_simulation/api/equipment_drafts.py`
+- `src/capa_simulation/api/equipment_loader.py`
 - `src/capa_simulation/api/equipment_scenario_tools.py`
 - `src/capa_simulation/api/equipment_scenarios.py`
 - `src/capa_simulation/api/equipment_tables.py`

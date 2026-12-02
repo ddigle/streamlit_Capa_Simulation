@@ -180,6 +180,16 @@ describe('Loader', () => {
     expect(screen.queryByTestId('equipment_loader_empty')).toBeNull()
   })
 
+  it('표에서 줄을 고른 동안은 찾기 줄 · 메뉴를 숨기는 표지가 선다(값 줄은 남는다)', () => {
+    const props = { loader: payload({ loaded: ['s:DA-01'], loadedCount: 1 }), ready: true, onLoad: vi.fn<(body: LoadBody) => void>(), onClear: vi.fn<() => void>(), onImport: vi.fn<() => void>(), onNew: vi.fn<() => void>(), menu: null }
+    const { rerender } = render(<Loader {...props} />)
+    const root = screen.getByTestId('equipment_grid_loader')
+    expect(root.hasAttribute('data-selecting')).toBe(false)
+    rerender(<Loader {...props} selecting />)
+    expect(root.getAttribute('data-selecting')).toBe('true')
+    expect(screen.getByTestId('equipment_loader_info').textContent).toContain('불러온 호기 1대')
+  })
+
   it('불러온 호기가 없으면 점선 빈 상자 — 일정 확인 · 전체 불러오기, 저장된 데이터가 없으면 엑셀·CSV · 새 호기', () => {
     const first = draw({ alertIds: [] })
     const box = screen.getByTestId('equipment_loader_empty')

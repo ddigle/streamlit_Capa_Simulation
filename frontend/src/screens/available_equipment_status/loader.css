@@ -36,6 +36,11 @@
   padding-top: 42px;
   padding-right: 0;
 }
+/* 표에서 줄을 고른 동안(지금 html[data-emg-sel] · --emd-sel-hide) — 찾기 줄 · 메뉴는 자리를 지킨 채 숨는다(값 줄은 남음). */
+.eql[data-selecting] .eql-bar,
+.eql[data-selecting] .eql-tools {
+  visibility: hidden;
+}
 .eql-picks {
   display: flex;
   flex-wrap: wrap;

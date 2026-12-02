@@ -110,6 +110,8 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   const [tableDirty, setTableDirty] = useState(false)
   const [tableEpoch, setTableEpoch] = useState(0)
   const [importOpen, setImportOpen] = useState(false)
+  // 표에서 줄을 고른 동안 — 불러오기 줄 · 메뉴를 숨기고 고른 줄 띠가 그 자리에 선다(지금 html[data-emg-sel]).
+  const [selecting, setSelecting] = useState(false)
   const flushTable = useRef<(() => Unapplied | null) | null>(null)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
 
@@ -385,6 +387,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
         <Loader
           loader={loader}
           ready={Boolean(draft)}
+          selecting={selecting}
           onLoad={(body: LoadBody) => void load(body)}
           onClear={() => void load({ clear: true })}
           onImport={() => setImportOpen(true)}
@@ -402,6 +405,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
             onOpen={openDetail}
             onUnload={(ids) => void load({ unload: ids })}
             onRefuse={(text) => flash(text, 'warning')}
+            onSelecting={setSelecting}
           />
         ) : null}
       </>

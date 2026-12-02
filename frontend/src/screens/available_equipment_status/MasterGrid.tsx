@@ -3,7 +3,7 @@
 // 머리를 누르면 정렬(설비명 자연 차례가 처음 차례 — grid/core/equip/sort.ts), 고른 줄이 있으면 불러오기 줄 자리에 띠
 // 「선택 n대 · 값 넣기 ▾ · 일정 밀기 ▾ · 선택 n대 지우기 · 선택 풀기」(grid/core/equip/plan.ts 판정). 칸 고침 · 붙여넣기 ·
 // 한꺼번에 고치기 · 지우기 · 되살리기는 지금 op 낱말 그대로 서버 편집본에 보낸다(결정 7). 줄은 가상 스크롤(줄 높이 고정).
-import { useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type UIEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type UIEvent } from 'react'
 import { choiceOptions } from '../../grid/core/equip/choice.ts'
 import { parseClipboard, planPaste } from '../../grid/core/equip/paste.ts'
 import {
@@ -76,8 +76,10 @@ export function MasterGrid(props: {
   onOpen: (id: string) => void
   onUnload: (ids: string[]) => void
   onRefuse: (text: string) => void
+  /** 고른 줄이 생기고 사라질 때 — 그동안 불러오기 줄 · 메뉴는 숨고 띠가 그 자리에 선다(지금 html[data-emg-sel]). */
+  onSelecting?: (on: boolean) => void
 }) {
-  const { grid, rows, onOps, readOnly, onRefuse } = props
+  const { grid, rows, onOps, readOnly, onRefuse, onSelecting } = props
   const columns = grid.columns
   const [colSet, setColSetState] = useState<string>(() => readColSet() ?? '')
   const [sort, setSort] = useState<ColSort | null>(null)
@@ -107,6 +109,11 @@ export function MasterGrid(props: {
   }, [rows, sort, columns, nameCol])
   const live = useMemo(() => ordered.filter((row) => row.tag !== 'deleted'), [ordered])
   const picked = useMemo(() => live.filter((row) => selected.has(row.id)), [live, selected])
+  const selecting = picked.length > 0
+  useEffect(() => {
+    onSelecting?.(selecting)
+  }, [selecting, onSelecting])
+  useEffect(() => () => onSelecting?.(false), [onSelecting])
   const start = Math.max(0, Math.floor(scroll / ROW_PX) - 4)
   const end = Math.min(ordered.length, start + VIEW_ROWS + 8)
   const width = (col: number) => WIDTHS[columns[col]?.width ?? 'text'] ?? 120

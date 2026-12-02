@@ -410,6 +410,8 @@ function Conditions(props: { model: LoaderModel; onLoad: (body: LoadBody) => voi
 export function Loader(props: {
   loader: LoaderPayload | null
   ready: boolean
+  /** 표에서 줄을 고른 동안 — 찾기 줄 · 메뉴는 자리를 지킨 채 숨고(값 줄은 남음) 고른 줄 띠가 그 위에 선다. */
+  selecting?: boolean
   onLoad: (body: LoadBody) => void
   onClear: () => void
   onImport: () => void
@@ -488,7 +490,7 @@ export function Loader(props: {
   }
 
   return (
-    <div className="eql" ref={root} data-lb={fit || undefined} data-testid="equipment_grid_loader">
+    <div className="eql" ref={root} data-lb={fit || undefined} data-selecting={props.selecting || undefined} data-testid="equipment_grid_loader">
       <div className="eql-bar">
         <SearchBox model={model} loaded={loaded} onLoad={load} disabled={off} />
         {/* 단추 셋은 한 덩이로 줄을 바꾼다 — 낱개로 바뀌면 찾기 칸 곁에 하나둘 남아 입력 칸을 누른다. */}

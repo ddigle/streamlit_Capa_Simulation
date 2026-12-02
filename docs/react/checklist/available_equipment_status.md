@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/available_equipment_status.py` · 주소 `available_equipment_status`
-- 항목 471(확신 상 55 · 중 258 · 하 158) · 화면에서 찾을 것이 있는 항목 323 · 손으로 볼 항목 99 · 찾을 것 1056(화면 글 · 요소 856)
+- 항목 471(확신 상 55 · 중 258 · 하 158) · 화면에서 찾을 것이 있는 항목 323 · 손으로 볼 항목 99 · 찾을 것 1057(화면 글 · 요소 857)
 - 기계용: [`available_equipment_status.json`](available_equipment_status.json)
 
 ## UI-ACC-02 · 좁은 폭에서는 줄이고 · 합치고 · 쌓는다
@@ -1382,6 +1382,7 @@
 
 - [ ] 남이 그 시나리오에 저장해 낡은 세션(고른 옛 리비전) — 불러오기 재료의 새 호기 잠금이 서고(첫 화면 「+ 새 호기」 가 꺼진다) 「새 호기」 칸은 「… 더 새롭습니다」 까닭으로 잠긴다(지금 `test_a_stale_session_locks_the_panel_and_the_loader_button` 과 같은 표본). — `tests/test_web_equipment_loader.py::test_a_stale_session_locks_new_rows_on_the_loader_and_the_new_unit_panel` · 확신 중
   - 보임 「더 새롭습니다」 — locked · draft_id
+  - 안 보임 「EQ-09」 — names · loader · draft_id
 - [ ] 가정 설비 시나리오의 「일정 확인」 은 공식 일정 기준이다(4-1·4-10) — 그 시나리오 일정을 모두 뒤로 미뤄도 공식 일정에서 미확인인 호기가 불러오기 줄 수에 든다(지금 탭과 같은 호기). — `tests/test_web_equipment_loader.py::test_an_assumption_counts_alerts_by_the_official_schedule` · 확신 중
   - 손으로 봄(위 문장으로)
 - [ ] 불러옴 · 목록 비움 결과 글(알림창) · 못 찾은 설비명 줄이 지금 탭과 같다 — 이미 목록에 있으면 안내, 못 찾은 설비명은 설비명 갈래에서만 남고 다음 불러오기 · 비우기가 걷는다. — `tests/test_web_equipment_loader.py::test_load_clear_and_missing_names_say_what_the_tab_says` · 확신 중

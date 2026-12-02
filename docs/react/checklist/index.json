@@ -12,8 +12,8 @@
   "with_checks": 2531,
   "with_screen_checks": 2218,
   "manual": 623,
-  "checks": 7783,
-  "screen_checks": 6127,
+  "checks": 7784,
+  "screen_checks": 6128,
   "with_rule_id": 349,
   "rules": 75,
   "rules_without_item": 26
@@ -223,8 +223,8 @@
    "with_checks": 372,
    "with_screen_checks": 323,
    "manual": 99,
-   "checks": 1056,
-   "screen_checks": 856
+   "checks": 1057,
+   "screen_checks": 857
   },
   {
    "screen": "space_status",

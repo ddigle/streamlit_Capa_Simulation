@@ -339,6 +339,13 @@ def test_a_stale_session_locks_new_rows_on_the_loader_and_the_new_unit_panel(
         eq=eq,
     )
     assert panel["locked"] and "더 새롭습니다" in panel["locked"]
+    # 「호기 추가」 도 막힌다 — 편집본에 들지 않는다(지금 탭과 같은 판정).
+    draft = eg.blank_draft({"설비명": "EQ-09", "공정소분류": "Process-A"})
+    op = {"op": "add", "base": opened["base"], "draftSeq": 0, "draft": draft}
+    added = _ok(app, "POST", f"/equipment/drafts/{opened['draft_id']}/ops", {"ops": [op]}, eq=eq)
+    assert added["added"] == [] and added["refused"]
+    after = _ok(app, "GET", f"/equipment/drafts/{opened['draft_id']}", eq=eq)
+    assert "EQ-09" not in after["loader"]["names"]
 
 
 # --------------------------------------------------------------------------- 불러오기

@@ -2052,7 +2052,7 @@
    "id": "test_equipment_master_tab_new_unit::test_a_stale_session_locks_the_panel_and_the_loader_button",
    "confidence": "하",
    "verdict": "통과",
-   "note": "통과(서버 시험) — 4차 aeq-loader: 남의 저장으로 낡은 세션(옛 리비전 쌍) — 불러오기 재료 newRowsLocked(첫 화면 「+ 새 호기」 꺼짐)가 지금 탭과 같고 「새 호기」 칸 잠금 글에 「더 새롭습니다」(tests/test_web_equipment_loader.py::test_a_stale_session_locks_new_rows_on_the_loader_and_the_new_unit_panel)",
+   "note": "통과(서버 시험) — 4차 aeq-loader: 남의 저장으로 낡은 세션(옛 리비전 쌍) — 불러오기 재료 newRowsLocked(첫 화면 「+ 새 호기」 꺼짐)가 지금 탭과 같고 「새 호기」 칸 잠금 글에 「더 새롭습니다」 · 「호기 추가」 op 는 막혀 편집본에 들지 않는다(tests/test_web_equipment_loader.py::test_a_stale_session_locks_new_rows_on_the_loader_and_the_new_unit_panel)",
    "sentence": "(a stale session locks the panel and the loader button)"
   },
   {
