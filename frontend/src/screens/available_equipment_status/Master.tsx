@@ -106,6 +106,9 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   const [selecting, setSelecting] = useState(false)
   const flushTable = useRef<(() => Unapplied | null) | null>(null)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
+  // 「한 단계 되돌리기」 · Ctrl+Z 누름 하나에 한 단계 — 앞 누름의 답이 오기 전에 온 누름은 같은 누름으로 보고 버린다(지금
+  // 더블클릭이 옛 화면의 같은 누름 세대를 실어 되돌리지도 알리지도 않는 것과 같다). 답이 온 뒤 누르면 한 단계 더 되돌린다.
+  const undoing = useRef(false)
 
   const adopt = useCallback((payload: Opened) => {
     setDraft(payload)
@@ -259,7 +262,8 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   // 「한 단계 되돌리기」 — 표 단계가 없으면 그 아래 일괄 삭제를 되살리고, 비가동 일정 적용 전 편집은 서버가 필요할 때 먼저
   // 넣는다(지금 _undo_step · defer_grid_undo · restore_bulk_deletion). 같은 줄(queue)로 보낸다.
   const undo = useCallback(() => {
-    if (!draft) return
+    if (!draft || undoing.current) return
+    undoing.current = true
     const unapplied = flushTable.current?.() ?? null
     const run = queue.current.then(async () => {
       try {
@@ -269,6 +273,8 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
         flash(failure(error), staleTable(error) ? 'warning' : 'error')
         // 적용 전 편집이 나온 표가 그 사이 바뀌었다 — 표를 다시 읽는다.
         if (staleTable(error)) setTableEpoch((value) => value + 1)
+      } finally {
+        undoing.current = false
       }
     })
     queue.current = run
