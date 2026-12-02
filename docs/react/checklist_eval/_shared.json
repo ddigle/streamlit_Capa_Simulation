@@ -6,9 +6,9 @@
   "확인 안 함": 15,
   "장치": 99,
   "코드": 57,
-  "미구현": 51,
-  "통과": 13,
-  "부분": 13,
+  "미구현": 37,
+  "통과": 25,
+  "부분": 15,
   "다른 화면": 6
  },
  "rows": [
@@ -248,20 +248,20 @@
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_a_group_edit_in_the_master_tab_brings_its_siblings_in_and_says_one_line) · 브라우저(worklog w4-shared-rest/out/group2.json) · 읽어 보기(worklog w4-shared-rest/out/readback1.json)",
    "id": "test_equipment_grid_group_writes::test_a_group_edit_in_the_master_tab_brings_its_siblings_in_and_says_one_line",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 3차 aeq 두 갈래를 합친 트리에서 다시 보지 않았다(묶음 칸 함께 고치기 브라우저 장면 미확인)(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — 모듈 한 줄 담당자 고침이 형제를 함께 바꿔 고친 줄 아래에 끼우고(order · inserted 한 번) 알림 한 줄 「… 묶음 n줄 담당자 …」, 고칠 것 없이 리비전 저장. 합성 표본 DEMO-TCB-M02 셋을 브라우저로 고쳐 저장하고 지금 저장소로 다시 읽어 셋 모두 같은 값(표는 설비명 자연 차례로 그림 — 지금 grid.js 와 같음)",
    "sentence": "설비 마스터 탭에서 모듈 한 줄(G1-B)의 담당자를 바꾸면 형제 셋이 함께 바뀌어 고친 줄 바로 아래에 끼어 오고(그 회차 표 data 에 `inserted` 가 한 번 실린다), 알림창 한 줄이 「GRP-1 묶음 4줄 담당자 담당B」 다. 저장 전 고칠 것이 없어 「리비전 저장」 이"
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_a_split_group_blocks_the_save_until_one_of_its_cells_is_put_again)",
    "id": "test_equipment_grid_group_writes::test_a_split_group_blocks_the_save_until_one_of_its_cells_is_put_again",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 3차 aeq 두 갈래를 합친 트리에서 다시 보지 않았다(묶음 칸 함께 고치기 브라우저 장면 미확인)(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — 담당자가 갈린 옛 저장본 묶음은 「저장하기 전에 고칠 것」 에 「같은 Main 설비의 모듈 행은 담당자 칸이 같아야 합니다」, 저장 누름은 쓰지 않음(saved False · 오류 n개를 고쳐야 저장됩니다). 한 줄에 그 값을 다시 넣으면 형제가 맞춰져 새 리비전",
    "sentence": "담당자가 갈린 묶음(옛 저장본 꼴 — 저장소에 바로 넣음)은 「리비전 저장」 을 막고 「저장 전 변경」 고칠 것에 그 묶음 줄을 낸다. 묶음 한 줄에 그 줄 값을 다시 넣기만 해도 형제가 맞춰져 저장된다(2026-11-12 사용자 답 3-3 · 설계 G4)."
   },
   {
@@ -374,11 +374,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_a_partial_paste_is_previewed_and_saved_leaving_the_other_columns_alone) · 브라우저(worklog w4-shared-rest/out/group2.json paste_move)",
    "id": "test_equipment_partial_paste::test_a_partial_paste_is_previewed_and_saved_leaving_the_other_columns_alone",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 3차 aeq-downtime 「엑셀·CSV로 한꺼번에」 는 비가동 일정 · 기존 보유대수 넣기 — 설비 마스터 부분 붙여넣기 장면은 다시 보지 않았다(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — 「설비명 + 설비이력」 붙여넣기 미리보기(변경컬럼 설비이력 둘 · 「붙여넣은 열 1개(설비이력)만 바꿉니다」) → 편집본에 넣기 → 리비전 저장, 새 리비전의 나머지 열은 저장본과 같다(지금 저장소로 다시 읽음). 브라우저는 설비 마스터 붙여넣기 → 미리보기 → 넣기 길을 합성 표본에서 탐",
    "sentence": "저장본 위에 「설비명 + 설비이력」만 붙여넣고 저장하면, 새 리비전의 나머지 열은 저장본과 같다 — 이 기능의 합격선이다."
   },
   {
@@ -1508,11 +1508,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "코드(api/scenario_save.py — 프리셋 캡처 없음)",
+   "evidence": "브라우저(worklog w4-shared-rest/out/scenes3.json preset) · 읽어 보기(worklog w4-shared-rest/out/readback1.json) · 서버 시험(tests/test_web_scenario_save.py::test_the_standard_target_six_fields_ride_into_the_saved_preset)",
    "id": "test_scenario_preset_state::test_current_view_settings_are_captured_for_next_revision_only",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 표준 목표 여섯 칸 말고 화면 조회 · 집계 설정 프리셋을 싣고 되살리는 길은 아직 없다(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — 표준 목표 상세 · 분류 수준(WF 구분) · 표시 항목(가용대수)을 바꾸고 새 리비전(r4)을 저장하면 그 프리셋에 실린다(지금 저장소로 다시 읽음). 조회 설정은 브라우저 화면 값이라 계산 대상(리비전 · 편집본 번호)을 바꾸지 않는다",
    "sentence": "세션에서 바꾼 조회·집계 설정은 다음 리비전을 저장할 때 캡처된다(불변조건 12)."
   },
   {
@@ -1526,47 +1526,47 @@
   },
   {
    "owner": "_shared",
-   "evidence": "코드(api/scenario_save.py — 프리셋 캡처 없음)",
+   "evidence": "서버 시험(tests/test_web_shared_preset.py::test_a_csv_registration_activates_every_month_and_process_and_clears_the_target_view)",
    "id": "test_scenario_preset_state::test_new_dataset_preset_activates_every_month_and_process",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 표준 목표 여섯 칸 말고 화면 조회 · 집계 설정 프리셋을 싣고 되살리는 길은 아직 없다(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — CSV 등록 새 리비전 프리셋은 원천 전 기간 · RQ_REQB 전 공정이다(세션 값을 따르지 않음 — full_data_scenario_preset, 지금 저장소로 다시 읽음)",
    "sentence": "(new dataset preset activates every month and process)"
   },
   {
    "owner": "_shared",
-   "evidence": "코드(api/scenario_save.py — 프리셋 캡처 없음)",
+   "evidence": "서버 시험(tests/test_web_shared_preset.py::test_a_csv_registration_activates_every_month_and_process_and_clears_the_target_view)",
    "id": "test_scenario_preset_state::test_new_dataset_preset_clears_standard_target_view_settings",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 표준 목표 여섯 칸 말고 화면 조회 · 집계 설정 프리셋을 싣고 되살리는 길은 아직 없다(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — CSV 등록 새 리비전 프리셋의 표준 목표 칸은 비움(조회일 없음 · 상세 끔 · 기본 분류 수준 · 기본 표시 항목)",
    "sentence": "(new dataset preset clears standard target view settings)"
   },
   {
    "owner": "_shared",
-   "evidence": "코드(api/scenario_save.py — 프리셋 캡처 없음)",
+   "evidence": "브라우저(worklog w4-shared-rest/out/scenes3.json preset — period_after_load · after_load)",
    "id": "test_scenario_preset_state::test_pending_preset_is_applied_before_shared_widgets",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 표준 목표 여섯 칸 말고 화면 조회 · 집계 설정 프리셋을 싣고 되살리는 길은 아직 없다(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — 리비전을 부르면 조회기간 · 공정 필터 · 표준 목표 공정이 그 리비전 프리셋에서 다시 선다(r1 을 부르니 조회기간 26.11 → 28.12 · 표준 목표 기본값). 판정 기준 두 값은 새 앱에 칸이 없어 프리셋 그대로 실려 간다(지금도 칸 없음)",
    "sentence": "(pending preset is applied before shared widgets)"
   },
   {
    "owner": "_shared",
-   "evidence": "코드(api/scenario_save.py — 프리셋 캡처 없음)",
+   "evidence": "브라우저(worklog w4-shared-rest/out/scenes3.json preset — after_save) · 읽어 보기(worklog w4-shared-rest/out/readback1.json)",
    "id": "test_scenario_preset_state::test_pending_preset_restores_standard_target_view_settings",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 표준 목표 여섯 칸 말고 화면 조회 · 집계 설정 프리셋을 싣고 되살리는 길은 아직 없다(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — 저장한 r4 로 올라오면 표준 목표 칸이 r4 프리셋 값(상세 켬 · WF 구분 · 가용대수 · 조회일)으로 선다",
    "sentence": "(pending preset restores standard target view settings)"
   },
   {
    "owner": "_shared",
-   "evidence": "코드(api/scenario_save.py — 프리셋 캡처 없음)",
+   "evidence": "브라우저(worklog w4-shared-rest/out/scenes3.json preset — after_load) · 읽어 보기(worklog w4-shared-rest/out/readback1.json — r1 조회일 없음)",
    "id": "test_scenario_preset_state::test_pending_preset_without_saved_dates_clears_the_session_dates",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 표준 목표 여섯 칸 말고 화면 조회 · 집계 설정 프리셋을 싣고 되살리는 길은 아직 없다(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — 날짜를 저장하지 않은 r1 을 부르니 표준 목표 조회일이 조회기간에서 다시 뽑은 기본값(26.11.01 → 28.12.31)이다(앞 리비전 날짜가 남지 않음)",
    "sentence": "날짜를 저장하지 않은 리비전은 페이지가 조회기간에서 기본값을 다시 뽑게 둔다."
   },
   {
@@ -2210,38 +2210,38 @@
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_a_paste_that_moves_one_module_is_refused_on_save_and_undone_in_one_step) · 브라우저(worklog w4-shared-rest/out/group2.json) · 읽어 보기(worklog w4-shared-rest/out/readback1.json)",
    "id": "test_space_module_group_save::test_a_paste_that_moves_one_module_is_flagged_after_putting_and_refused_on_save",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 3차 통합 트리에서 다시 보지 않았다(설비 마스터 저장의 module_layout 거절은 있으나 이 장면 확인 안 함)(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — 모듈 하나를 옮긴 붙여넣기는 넣은 뒤 고칠 것(어느 묶음인지)이 되고 「리비전 저장」 이 막힌다. 한 단계 되돌리기(「되돌림: 엑셀·CSV 넣기」)로 거둔 뒤 옛 묶음만 고친 편집은 저장된다(합성 표본 DEMO-TCB-M02A X 12.5 → 30 → 고칠 것 · 막힘 → 되돌림 → 공통 대장 r4, 좌표 그대로)",
    "sentence": "붙여넣기(설비명과 바꿀 열만)로 모듈 하나를 옮기면 넣은 뒤 「저장 전 변경」 고칠 것이 되고 「리비전 저장」 이 막힌다. 한 단계 되돌리기로 넣기를 거둔 뒤 안 바뀐 옛 묶음만 있는 붙여넣기는 저장된다. 담당자는 묶음이 저장 때 같아야 하는 칸이고(2026-11-12 답 3-3) 「엑"
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_the_master_tab_refuses_a_module_edit_and_takes_a_whole_group_move) · 브라우저(worklog w4-shared-rest/out/group2.json save_refused)",
    "id": "test_space_module_group_save::test_the_master_tab_refuses_a_module_edit_and_takes_a_whole_group_move",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 3차 통합 트리에서 다시 보지 않았다(설비 마스터 저장의 module_layout 거절은 있으나 이 장면 확인 안 함)(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — 모듈 묶음 좌표 칸 잠금 까닭은 「배치 편집기에서」(MODULE_LOCK_REASON). 모듈 하나를 옮긴 편집본은 「저장하기 전에 고칠 것」 끝 줄(module_layout_message — 4차에 편집본 표 단위 줄로 더함)과 「오류 n개를 고쳐야 저장됩니다」 로 막혀 리비전이 생기지 않고, 묶음째 옮기면 저장(55 · 65 · 55 · 65)",
    "sentence": "설비 마스터 탭: 모듈 하나를 옮긴 편집본은 「저장 전 변경」 고칠 것(어느 묶음인지)으로 저장 전에 알리고 「리비전 저장」 을 막아 리비전이 생기지 않는다. 묶음째 옮긴 편집본은 저장된다. 표의 모듈 묶음 좌표·크기 칸은 잠겨 그 까닭이 「배치 편집기에서」 다(D9)."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_the_space_save_takes_an_editor_result_even_where_the_rawdata_rule_would_not) · 코드(api/space_draft.save — 편집본 frames 는 저장본에서 섬)",
    "id": "test_space_module_group_save::test_the_space_save_refuses_a_rawdata_module_edit_left_in_the_draft",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 3차 통합 트리에서 다시 보지 않았다(설비 마스터 저장의 module_layout 거절은 있으나 이 장면 확인 안 함)(3차 통합 다시 처분)",
+   "verdict": "부분",
+   "note": "부분 — Space 배치 저장도 같은 판정(module_layout_violations · 편집기 적용 묶음 승인)을 지나고 편집기 결과는 받는다(서버 시험). 다만 새 앱은 설비 마스터 편집본과 Space 편집본이 둘로 갈려 RawData 에서 고친 모듈 좌표가 Space 저장에 실리는 길이 없어 이 거부 장면이 서지 않는다(test_equipment_shared_drafts 와 같은 남은 몫 — 한 편집본으로 합칠지)",
    "sentence": "Space 배치 저장도 편집본 전체를 저장하므로 RawData 에서 모듈 하나만 옮긴 저장 안 한 편집이 남아 있으면 같은 문구로 거부한다. 배치 편집기에서 그 묶음을 옮겨 다시 놓으면 저장된다."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_the_space_save_takes_an_editor_result_even_where_the_rawdata_rule_would_not)",
    "id": "test_space_module_group_save::test_the_space_save_takes_an_editor_result_even_where_the_rawdata_rule_would_not",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 3차 통합 트리에서 다시 보지 않았다(설비 마스터 저장의 module_layout 거절은 있으나 이 장면 확인 안 함)(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — 숨은 모듈이 든 묶음을 다른 층으로 보낸 편집기 적용(moveTo C2 2F)은 배치 저장이 새 리비전을 쓰고 숨은 모듈 좌표는 빈 채(편집기 결과 승인 — space_draft.module_layouts)",
    "sentence": "Space 배치 저장: 숨은 모듈(레이아웃표시 N)이 있는 묶음을 다른 층으로 보낸 적용은 숨은 모듈의 좌표가 비어 RawData 규칙으로는 바둑판이 아니지만 편집기 결과(적용 뒤 모양)라 저장된다."
   },
   {
@@ -2264,11 +2264,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_a_screen_failure_is_recorded_with_a_reference_and_the_stop_panel_words) · vitest(frontend/src/shell/StopPanel.test.tsx) · 브라우저(worklog w4-shared-rest/out/stop3.json · stop3n.json — VOC 응답을 깨뜨림, 390 어둠)",
    "id": "test_stop_panel::test_every_stop_panel_stands_in_one_order",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 화면 멈춤 판의 React 꼴은 아직 없다(3차 통합 다시 처분)",
+   "verdict": "부분",
+   "note": "부분 — 한 화면 오류 판은 경고 띠 → 주 단추 「다시 시도」 → 문의 줄 → 참고 줄(참고 <참고 번호 8자> · UTC 분 · 오류 종류 — page_failures 기록과 같은 번호) → 접힌 「개발자용 진단」 차례로 선다(4차 StopPanel · 창구 shell/screen-failure, 다시 시도는 그 화면 질의를 비우고 다시 그림). 앱 시작 실패 판은 새 앱에 없다(DB 를 못 열면 화면마다 데이터 오류 줄 · 껍데기를 못 받으면 「불러오지 못했습니다」 한 줄), 접속 멈춤 · 계정 바뀜 판은 통합인증 몫이라 시험 빌드 밖",
    "sentence": "띠 → 주 단추 하나 → 문의 줄 → 참고 줄 → 접힌 진단(관리자 몫일 때) — 판마다 같은 차례이고 참고 줄은 「참고 <사유 낱말> · <UTC 분>」(+ 오류 종류) 한 꼴이다. 한 화면 오류의 사유 낱말 자리는 참고 번호(8자 — 관리자 알림 `AD-22` · 서버 로그와 같은 "
   },
   {

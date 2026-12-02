@@ -240,11 +240,22 @@ def _context(database: str, session: EquipmentSession, today: date) -> tuple[Any
 def table_extras(state: GridState) -> tuple[tuple[str, ...], str]:
     """표 단위 오류 줄과 「저장 전 변경」 의 다른 것 한 줄 — 지금 `_frame_errors` · `_others`
     (`equipment_master_tab`)의 편집본 세 표 몫(기존 보유대수 · 비가동 일정 정규화 · 예시 행 · 두
-    표 바뀐 행 수)을 같은 함수로 낸다. 층 배치 · FAB 대기분 · 모듈 묶음 바둑판 · 낡은 세션 줄은 이
-    편집본에 없다."""
+    표 바뀐 행 수)을 같은 함수로 낸다. 모듈 묶음 바둑판 줄도 지금 `_table_errors` 처럼 고칠 것 끝에
+    싣는다(같은 판정 `module_layout_violations` — 이 편집본에는 배치 편집기 적용이 없어 승인 묶음
+    없음). 층 배치 · FAB 대기분 · 낡은 세션 줄은 이 편집본에 없다."""
     from capa_simulation.api.equipment_tables import others_line, table_errors
+    from capa_simulation.services.space_layout_edit import (
+        module_layout_message,
+        module_layout_violations,
+    )
 
-    return table_errors(state.frames), others_line(state.frames, state.saved)
+    errors = table_errors(state.frames)
+    violations = module_layout_violations(
+        state.saved[1], state.frames[1], renames=state.renames.units, approved={}
+    )
+    if violations:
+        errors = (*errors, module_layout_message(violations))
+    return errors, others_line(state.frames, state.saved)
 
 
 def build_view(

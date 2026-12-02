@@ -3,8 +3,8 @@
  "scope": "기준 정보 216항목 전부",
  "summary": {
   "다른 화면": 90,
-  "부분": 6,
-  "통과": 71,
+  "부분": 4,
+  "통과": 73,
   "장치": 41,
   "코드": 8
  },
@@ -1343,11 +1343,11 @@
   },
   {
    "owner": "reference_data",
-   "evidence": "브라우저",
+   "evidence": "브라우저(worklog w4-shared-rest/out/scenes1.json chips — chip_on_home · marks_on_home)",
    "id": "test_reference_grid_page::test_a_grid_draft_stays_when_leaving_and_shows_on_every_page",
    "confidence": "상",
-   "verdict": "부분",
-   "note": "초안은 탭을 다녀와도 남음(keep_alive_tab) · 다른 화면 머리 칩 · 탭 점은 바깥 틀 몫",
+   "verdict": "통과",
+   "note": "통과 — 편집 표 칸을 고친(적용 전) 채 HOME 으로 옮겨도 머리 칩 「변경 1 · 기준 정보 적용 전」 · 기준 정보 탭 점(풍선 「적용 전 편집: 기준 정보 · UPEH」)이 남고, 화면 탭을 옮길 때 묻지 않는다",
    "sentence": "그리드 초안은 세션 칸이라 화면을 떠나도 남는다 — 다른 화면의 변경 칩 · 판과 화면 탭 점에 「기준 정보 · 일수」 가 서고, 떠날 때 묻지 않는다."
   },
   {
@@ -1640,11 +1640,11 @@
   },
   {
    "owner": "reference_data",
-   "evidence": "코드",
+   "evidence": "브라우저(worklog w4-shared-rest/out/scenes1.json chips — chip_after_undo · marks_after_undo)",
    "id": "test_reference_grid_page::test_undo_back_to_no_edit_drops_the_chip_and_tab_marks_in_that_run",
    "confidence": "하",
-   "verdict": "부분",
-   "note": "종류 단추 점은 칸 수 0 이면 사라짐 · 머리 칩은 바깥 틀 몫",
+   "verdict": "통과",
+   "note": "통과 — Ctrl+Z 로 마지막 편집을 되돌려 0칸이 되면 그 자리에서 머리 칩 · 기준 정보 탭 점 · 떠나기 확인이 사라진다",
    "sentence": "Ctrl+Z 로 마지막 편집을 되돌려 초안이 0칸이 되면 그 회차에 변경 칩·화면 탭 점이 사라진다. `app.py` 는 그 표지를 페이지(반영)보다 **먼저** 그리므로, 반영이 초안을 비운 회차는 한 번 다시 돈다 — 전에는 다음 조작까지 표지가 남았다(2026-11-03 마지막 검토 C1). 다시 도는 것은 한 번뿐이고 보통 편집 회차는 다시 돌지 않"
   },
   {
