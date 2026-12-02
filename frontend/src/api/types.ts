@@ -9,6 +9,8 @@ export type Column = {
   kind: string
   align: 'left' | 'right'
   width?: 'small' | 'medium' | 'large'
+  /** 칸 폭(px) — 지금 앱 column_config 의 수 폭(있으면 width 보다 먼저). */
+  px?: number
   /** 칸 머리 풍선(숨은 데이터 안내 — UI-TXT-04). */
   help?: string
 }
@@ -33,6 +35,10 @@ export type AlertTable = {
   csv?: boolean
 }
 
+/** 「그 화면으로」 가 그 화면에 닿았을 때 그 화면 값 칸 `goto_target` 에 적는 대상 — 줄이 들고 다니고 누를 때만 간다(지금
+ *  alerts.GotoTarget — kind 는 받는 쪽 이름, 예 check = 시나리오 관리 「점검」 칸의 리비전). */
+export type GotoTarget = { kind: string; scenario: string; revision: string }
+
 export type AlertNote = {
   /** 사건 알림 id — 같은 id 는 이 탭에서 한 번만 띄운다(화면 오류 page-… 등). */
   id?: string
@@ -44,13 +50,13 @@ export type AlertNote = {
   page?: string
   href?: string
   tab?: string
-  /** 「그 화면으로」 가 그 화면에 닿은 뒤 넘길 대상(지금 alerts.GotoTarget — 종류 · 시나리오 · 리비전). */
-  target?: unknown
   scope?: string
   scope_label?: string
   fp?: string
   active?: boolean
   tables?: AlertTable[]
+  /** 「그 화면으로」 가 그 화면에 닿은 뒤 넘길 대상(지금 alerts.GotoTarget — 종류 · 시나리오 · 리비전). */
+  target?: GotoTarget
 }
 
 export type ConditionRow = {

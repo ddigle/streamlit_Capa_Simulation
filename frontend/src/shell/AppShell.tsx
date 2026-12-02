@@ -29,6 +29,7 @@ import {
 import { topicParticle } from '../text/particle.ts'
 import { writeScreenValue } from '../state/screenValues.ts'
 import { headerLines } from './headerLines.ts'
+import { useLatestRecheck } from './latestRecheck.ts'
 import { shownConditions } from './shownConditions.ts'
 import { createShellStore, useShell, type ShellStore, type TabKey } from '../state/shell.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
@@ -165,6 +166,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const status = useShellStatus({ revision, period })
   const changes = useChanges()
   const shared = useSharedProcess((state) => state)
+  useLatestRecheck(status.dataUpdatedAt, status.isFetching)
   const unread = useAlerts((state) => state.rows.filter((row) => !row.read).length)
   const [alarmOpen, setAlarmOpen] = useState(false)
   const [guide, setGuide] = useState<string | null>(null)
@@ -421,9 +423,10 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
           <AlarmPanel
             open={alarmOpen}
             onClose={() => setAlarmOpen(false)}
-            // 「그 화면으로」 — 줄의 화면 주소(href)를 지금 앱 주소 그대로 탭 길로 열고, 줄이 든 안쪽 탭 · 대상까지 잇는다.
-            onGo={(href, tab, target) => {
-              goWithTab(href, tab, target)
+            // 「그 화면으로」 — 줄의 화면 주소(href)를 지금 앱 주소 그대로 탭 길로 열고, 줄이 든 안쪽 탭 · 대상까지 잇는다(대상은
+            // 길 끝에서 그 화면 값 칸 goto_target 에 — 받는 화면이 한 번 쓰고 비운다, 지금 alert_center `_on_goto`).
+            onGo={(href, row) => {
+              goWithTab(href, row?.tab ?? '', row?.target ?? null)
               setAlarmOpen(false)
             }}
             levels={manifest.texts.levels}

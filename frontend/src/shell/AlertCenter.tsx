@@ -62,7 +62,7 @@ function Row(props: {
   row: AlarmRow
   levels: Record<string, string>
   texts: Record<string, string>
-  onGo: (href: string, tab: string, target: unknown) => void
+  onGo: (href: string, row?: AlarmRow) => void
 }) {
   const { row } = props
   // 줄의 화면 칸 — 화면 안 탭이 있으면 「화면 › 탭」(지금 pageLabel).
@@ -87,7 +87,7 @@ function Row(props: {
       </div>
       {row.full !== row.short ? <p className="capa-alarm-full">{row.full}</p> : null}
       {row.href ? (
-        <button type="button" className="capa-button capa-alarm-go" data-key="alert_center_go" onClick={() => props.onGo(row.href, row.tab ?? '', row.target ?? null)}>
+        <button type="button" className="capa-button capa-alarm-go" data-key="alert_center_go" onClick={() => props.onGo(row.href, row)}>
           {props.texts.go}
         </button>
       ) : null}
@@ -164,7 +164,7 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
 export function AlarmPanel(props: {
   open: boolean
   onClose: () => void
-  onGo: (href: string, tab: string, target: unknown) => void
+  onGo: (href: string, row?: AlarmRow) => void
   levels: Record<string, string>
   texts: Record<string, string>
 }) {

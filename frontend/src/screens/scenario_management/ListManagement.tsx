@@ -124,6 +124,7 @@ export function ListManagement(props: {
             selected={opened}
             readonly={!canEdit}
             movable
+            tools
             keysHelp={canEdit ? KEYS_HELP : KEYS_HELP_READONLY}
             onSelect={(id) => setDraft({ ...draft, opened: id, picked: null })}
             onRename={(id, text, shown) => rename('scenarios', id, text, shown)}

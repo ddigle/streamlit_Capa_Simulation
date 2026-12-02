@@ -5,23 +5,30 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 import {
+  CHECK_TARGET_KIND,
   EMPTY_DRAFT,
   useCloneCaption,
   useListView,
+  type ListBlock,
   type ListDraft,
   type ScenarioView,
 } from '../../api/scenarioMgmt.ts'
+import type { GotoTarget } from '../../api/types.ts'
 import { useApp } from '../../state/app.ts'
-import { useScreenValue } from '../../state/screenValues.ts'
+import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { Badge, Caption, Segmented } from '../../ui/stlike/stlike.tsx'
 import { ClonePanel } from './ClonePanel.tsx'
-import { announce, SCREEN } from './common.ts'
+import { announce, block, SCREEN, splitIcon } from './common.ts'
 import { ListManagement } from './ListManagement.tsx'
 import { ShiftPanel } from './ShiftPanel.tsx'
 
 const LIST_MODE = '목록 관리'
 const CLONE_MODE = '복제'
 const SHIFT_MODE = '연도 Shift'
+const SIDE_CHECK = '점검'
+
+/** 「그 화면으로」 가 적어 둔 대상(알림 줄이 든 시나리오 · 리비전 + 누른 때). */
+export type GotoArrival = GotoTarget & { at: number }
 
 function sameDraft(a: ListDraft, b: ListDraft): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
@@ -53,6 +60,28 @@ export function CapaTab(props: { view: ScenarioView }) {
       setDraft(data.draft)
     }
   }, [listed.data, listed.isPlaceholderData, draft, setDraft, queryClient, revision, version])
+
+  // 경고 줄 「그 화면으로」 의 대상 — 이 탭 · 목록 관리 · 「점검」 칸을 열고 그 시나리오 · 리비전을 고른다(지금 alert_center
+  // `_on_goto` → `queue_check_target` → `_aim_at_check_target`). 한 번 쓰고 비운다 — 같은 줄을 다시 누르면 다시, 손으로 연
+  // 「점검」 칸은 고름을 옮기지 않는다. 그 사이 보관 · 삭제된 시나리오면 조용히 버린다(연 시나리오 · 고름은 그대로).
+  const [arrival, setArrival] = useScreenValue<GotoArrival | null>(SCREEN, 'goto_target', null)
+  useEffect(() => {
+    if (!arrival || arrival.kind !== CHECK_TARGET_KIND) return
+    const capa = view.ui.tabs.find((text) => splitIcon(text).label === 'Capa 시나리오')
+    if (capa) writeScreenValue(SCREEN, 'tab', capa)
+    if (!listMode) {
+      setMode(LIST_MODE)
+      return
+    }
+    const data = listed.data
+    if (!data || listed.isPlaceholderData) return
+    setArrival(null)
+    writeScreenValue(SCREEN, 'side', SIDE_CHECK)
+    writeScreenValue(SCREEN, 'side_collapsed', false)
+    const ids = block<ListBlock>(data.blocks, 'list')?.ids ?? []
+    if (!ids.includes(arrival.scenario)) return
+    setDraft({ ...draft, opened: arrival.scenario, picked: arrival.revision })
+  }, [arrival, setArrival, listMode, setMode, listed.data, listed.isPlaceholderData, draft, setDraft, view.ui.tabs])
 
   const pending = listed.data?.pending ?? view.pending
   const refresh = useMemo(

@@ -169,6 +169,12 @@ def state(source_text: str | None) -> dict[str, Any]:
             "pending_notice": (
                 " 의 적용하지 않은 편집은 저장에 들어가지 않고, 저장·불러오기를 하면 사라집니다."
             ),
+            # 「편집 되돌리기」 — 저장하지 않은 편집이 있을 때만 불러오기 곁에 선다(지금 scenario_status 팝업).
+            "reset": "편집 되돌리기",
+            "reset_help": (
+                "저장하지 않은 모든 화면의 편집을 버리고 올라와 있는 리비전으로 되돌립니다."
+            ),
+            "reset_done": "저장하지 않은 편집을 버렸습니다.",
             **{key: value for key, value in texts.items() if key.startswith("save")},
         },
     }

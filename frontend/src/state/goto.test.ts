@@ -1,9 +1,11 @@
 // 「그 화면으로」 안쪽 탭 — 바깥부터 한 칸씩 이름이 맞는 탭 단추를 누르고, 이미 고른 칸은 누르지 않으며, 길 끝에서 대상을 남긴다.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { gotoStore, gotoTarget, settleStep, tabMatches, tabStep, takeGotoTarget } from './goto.ts'
+import { GOTO_TARGET, gotoStore, gotoTarget, settleStep, tabMatches, tabStep, takeGotoTarget } from './goto.ts'
+import { readScreenValue, writeScreenValue } from './screenValues.ts'
 
 afterEach(() => {
-  gotoStore.setState({ pending: null, targets: {} })
+  gotoStore.setState({ pending: null })
+  writeScreenValue('available_equipment_status', GOTO_TARGET, null)
   document.body.replaceChildren()
 })
 
@@ -37,6 +39,8 @@ describe('탭 길', () => {
     expect(settleStep(outer)).toBe('wait')
     const inner = tabs(['표', '일정'], '일정')
     expect(settleStep(inner)).toBe('done')
+    // 대상은 그 화면 값 칸 하나로 간다(시나리오 관리 「점검」 칸이 화면 값으로 받는 것과 같은 칸).
+    expect(readScreenValue<{ kind: string } | null>('available_equipment_status', GOTO_TARGET, null)?.kind).toBe('k')
     expect(takeGotoTarget('available_equipment_status', 'other')).toBeNull()
     expect(takeGotoTarget('available_equipment_status', 'k')).toEqual({ kind: 'k', scenario: 's', revision: 'r' })
     expect(takeGotoTarget('available_equipment_status', 'k')).toBeNull()

@@ -859,8 +859,15 @@ def activation_route(request: Request) -> Response:
 # --------------------------------------------------------------------------- 공식 이력 · 보관함
 @_handled
 def history_route(request: Request) -> Response:
-    """「공식 이력」 칸 — 최근 20건(지금 `_render_official_history` 의 칸 · 시각 꼴)."""
-    from capa_simulation.components.scenario_management import HISTORY_LIMIT
+    """「공식 이력」 칸 — 최근 20건(지금 `_render_official_history` 의 칸 · 시각 꼴 · 칸 폭 — 폭을 정하지 않은
+    공식버전명 칸은 남는 폭을 쓴다)."""
+    from capa_simulation.components.scenario_management import (
+        HISTORY_LIMIT,
+        HISTORY_REVISION_WIDTH_PX,
+        HISTORY_SCENARIO_WIDTH_PX,
+        HISTORY_TIME_WIDTH_PX,
+        HISTORY_VERSION_WIDTH_PX,
+    )
 
     releases = _repository().list_official_releases()[:HISTORY_LIMIT]
     rows = [
@@ -874,6 +881,14 @@ def history_route(request: Request) -> Response:
         for release in releases
     ]
     table = _table(rows, HISTORY_COLUMNS)
+    widths = (
+        HISTORY_VERSION_WIDTH_PX,
+        HISTORY_SCENARIO_WIDTH_PX,
+        HISTORY_REVISION_WIDTH_PX,
+        HISTORY_TIME_WIDTH_PX,
+    )
+    for column, width in zip(table["columns"], widths, strict=False):
+        column["px"] = width
     for row, release in zip(table["rows"], releases, strict=True):
         row[3]["value"] = release.published_at.isoformat()
     return _envelope({"blocks": {f"{VIEW}/history": {**table, "height": "content"}}})
@@ -1708,7 +1723,20 @@ def shift_save_route(request: Request, body: Mapping[str, Any]) -> Response:
     saved_name = made.scenario.scenario_name
     notices = [_notice("success", _plain(derived_saved_message(saved_name)))]
     if verdict.message:
-        notices.append(_notice("warning", _plain(verdict.message)))
+        from capa_simulation.components.required_exclusion_notice import REQUIRED_TAB_GOTO
+
+        # 소요대수에 들지 않은 수요는 새 시나리오의 리비전을 고른 목록 관리 「점검」 칸으로 간다(지금
+        # scenario_transform — 파생 저장 검사는 지금 그 경고를 내지 않지만 길은 같다).
+        notices.append(
+            _notice(
+                "warning",
+                _plain(verdict.message),
+                goto=list(REQUIRED_TAB_GOTO) if verdict.exclusion else None,
+                target=[made.scenario.scenario_id, made.revision.revision_id]
+                if verdict.exclusion
+                else None,
+            )
+        )
     return _envelope(
         {
             "scenario_id": made.scenario.scenario_id,

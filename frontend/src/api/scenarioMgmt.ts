@@ -38,9 +38,19 @@ export async function postJson<T>(path: string, body: unknown, source?: Source):
   return parsed.data
 }
 
-export type Notice = { kind: 'success' | 'info' | 'warning' | 'error'; text: string; place?: 'beside'; goto?: string[] | null; target?: string[] | null }
+export type Notice = {
+  kind: 'success' | 'info' | 'warning' | 'error'
+  text: string
+  place?: 'beside'
+  goto?: string[] | null
+  target?: string[] | null
+  /** 등록부 코드(없으면 갈래 코드 FL-01 ~ 04) — 예 등록 뒤 업무 키 충돌 SC-04. */
+  code?: string
+  /** Alarm 줄에서 펼쳐 볼 표(지금 queue_flash tables). */
+  tables?: AlertNote['tables']
+}
 
-export type TableData = { columns: { name: string; label: string }[]; rows: Cell[][] }
+export type TableData = { columns: { name: string; label: string; px?: number }[]; rows: Cell[][] }
 
 export type ListBlock = TableData & {
   ids: string[]
@@ -356,8 +366,19 @@ export function usePeriodBounds(source: Source, enabled: boolean) {
 const LEVEL: Record<Notice['kind'], AlertNote['level']> = { success: 'info', info: 'info', warning: 'check', error: 'error' }
 const CODE: Record<Notice['kind'], string> = { success: 'FL-01', info: 'FL-02', warning: 'FL-03', error: 'FL-04' }
 
-/** 동작 결과 한 줄 → 알림창 사건 알림(FL-01 ~ 04 — 지금 queue_flash 의 코드). 짧은 글은 앞 60자. */
+/** 동작 결과 한 줄 → 알림창 사건 알림(FL-01 ~ 04 — 지금 queue_flash 의 코드). 짧은 글은 앞 60자. 탭 길(goto — 탭 이름 ·
+ *  화면 주소 · 안쪽 탭 길)이 있으면 그 화면이 「그 화면으로」 의 주소이고, 대상(target — 시나리오 · 리비전)은 줄이 들고 다니다
+ *  누를 때 그 화면 「점검」 칸으로 간다(지금 queue_flash goto · target). */
 export function noticeAlert(notice: Notice): AlertNote {
   const short = notice.text.length > 60 ? `${notice.text.slice(0, 59)}…` : notice.text
-  return { code: CODE[notice.kind], kind: 'event', level: LEVEL[notice.kind], short: short.split('\n')[0] ?? short, full: notice.text }
+  const note: AlertNote = { code: notice.code ?? CODE[notice.kind], kind: 'event', level: LEVEL[notice.kind], short: short.split('\n')[0] ?? short, full: notice.text }
+  if (notice.tables?.length) note.tables = notice.tables
+  const href = notice.goto?.[1]
+  if (href) note.href = href
+  const [scenario, revision] = notice.target ?? []
+  if (href && scenario && revision) note.target = { kind: CHECK_TARGET_KIND, scenario, revision }
+  return note
 }
+
+/** 경고 줄 대상의 받는 쪽 이름 — 시나리오 관리 목록 관리 「점검」 칸(지금 scenario_list_state.CHECK_TARGET_KIND). */
+export const CHECK_TARGET_KIND = 'check'

@@ -37,7 +37,14 @@ export function asTable(data: TableData & { height?: TableBlock['height'] }, hei
   return {
     columns: data.columns.map((column) => {
       const numeric = data.rows.length > 0 && data.rows.every((row) => typeof row[data.columns.indexOf(column)]?.value === 'number')
-      return { name: column.name, label: column.label, kind: numeric ? 'number' : 'text', align: numeric ? 'right' : 'left', width: 'medium' }
+      return {
+        name: column.name,
+        label: column.label,
+        kind: numeric ? 'number' : 'text',
+        align: numeric ? 'right' : 'left',
+        width: 'medium',
+        ...(column.px ? { px: column.px } : {}),
+      }
     }),
     rows: data.rows,
     height: data.height ?? height,

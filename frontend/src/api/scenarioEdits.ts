@@ -23,10 +23,14 @@ export type ScenarioEditsState = {
     savePendingBadge: string
     saveDiscardLabel: string
     saveDiscardHelp: string
+    /** 「편집 되돌리기」 단추 글 · 풍선 · 끝낸 알림(저장하지 않은 편집이 있을 때만). */
+    reset?: string
+    reset_help?: string
+    reset_done?: string
   }
 }
 
-export type SaveNotice = { text: string; kind: 'success' | 'info' | 'warning' | 'error'; icon?: string }
+export type SaveNotice = { text: string; kind: 'success' | 'info' | 'warning' | 'error'; icon?: string; goto?: string[] | null; target?: string[] | null }
 
 export type SaveReply = {
   /** 저장한 리비전 위에 서버가 새로 연 생산 계획 편집본 꼬리(글 표 없음). */

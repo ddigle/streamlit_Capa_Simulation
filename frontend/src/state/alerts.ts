@@ -2,7 +2,7 @@
 // 상태 알림은 지문(코드 + 범위 + 내용)이 바뀔 때만 띄우고, 조건이 사라지면 그 줄에 「해소」 를 단다. 줄은
 // 이 브라우저 탭(sessionStorage)에 200줄 · 12시간까지 남는다(UI-STA-04 지금 값).
 import { createStore, useStore } from 'zustand'
-import type { AlertNote } from '../api/types.ts'
+import type { AlertNote, GotoTarget } from '../api/types.ts'
 
 export const LOG_LIMIT = 200
 export const LOG_HOURS = 12
@@ -22,8 +22,8 @@ export type AlarmRow = {
   href: string
   /** 그 화면 안 탭(「그 화면으로」 가 그 탭까지 연다 — 탭 안 탭은 「바깥 › 안」). */
   tab: string
-  /** 「그 화면으로」 가 닿은 뒤 넘길 대상(지금 alerts.GotoTarget). */
-  target: unknown
+  /** 「그 화면으로」 가 닿은 뒤 그 화면에 넘길 대상(지금 alerts.GotoTarget — 줄이 들고 다닌다). 없으면 null. */
+  target: GotoTarget | null
   tables: NonNullable<AlertNote['tables']>
   key: string
   at: number

@@ -54,7 +54,7 @@ function SaveSection(props: { state: ScenarioEditsState; onSaved: () => void }) 
       }
       const notes = [reply.notice, reply.warning].filter((item): item is SaveNotice => Boolean(item))
       alertsStore.getState().ingest(
-        notes.map((item) => noticeAlert({ kind: item.kind, text: item.text })),
+        notes.map((item) => noticeAlert({ kind: item.kind, text: item.text, goto: item.goto ?? null, target: item.target ?? null })),
         { title: '', href: '' },
       )
       if (reply.revision_id) {
@@ -124,6 +124,25 @@ function ScenarioPopup(props: { onClose: () => void; onManagement: (() => void) 
   const saving = Boolean(modes && shown === modes[1])
   const gated = needsDiscard(state)
 
+  // 「편집 되돌리기」 — 그 탭의 저장하지 않은 편집(두 화면)을 버리고 올라와 있는 리비전 그대로 둔다(지금 scenario_status
+  // `discard_unsaved_scenario_changes` → 「저장하지 않은 편집을 버렸습니다.」 · 팝업 닫기).
+  const reset = async () => {
+    if (!state) return
+    setBusy(true)
+    setFailure(null)
+    try {
+      await discardScenarioEdits(queryClient)
+      if (state.texts.reset_done) {
+        alertsStore.getState().ingest([noticeAlert({ kind: 'success', text: state.texts.reset_done })], { title: '', href: '' })
+      }
+      props.onClose()
+    } catch (error) {
+      setFailure(error instanceof ApiError ? (error.detail ?? '되돌리지 못했습니다.') : '되돌리지 못했습니다.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const load = async () => {
     if (!chosen || !data || (gated && !discard)) return
     setBusy(true)
@@ -187,6 +206,11 @@ function ScenarioPopup(props: { onClose: () => void; onManagement: (() => void) 
                     >
                       {data.texts.load}
                     </StButton>
+                    {state?.unsaved && state.texts.reset ? (
+                      <StButton icon="restart_alt" busy={busy} help={state.texts.reset_help ?? null} name="sidebar_reset_active_scenario" onClick={reset}>
+                        {state.texts.reset}
+                      </StButton>
+                    ) : null}
                   </div>
                   {failure ? <Notice kind="error">{failure}</Notice> : null}
                   <Select

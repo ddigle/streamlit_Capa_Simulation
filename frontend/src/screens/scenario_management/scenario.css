@@ -284,14 +284,91 @@
   color: var(--st-text-color);
   font: inherit;
 }
-.smg-grid-help {
-  position: absolute;
-  top: -26px;
-  right: 0;
+/* 표 위 작업 줄(지금 list.css .sgl-tools · cells.css .emg-btn.is-small) — 값만 보는 등급에도 빈 줄로 선다. */
+.smg-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  margin-bottom: 12px;
 }
-.smg-grid-help .stl-tip {
-  right: 0;
-  left: auto;
+.smg-tool-slot {
+  display: inline-flex;
+  border-radius: 6px;
+}
+.smg-tool-slot:focus-visible {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: 2px;
+}
+.smg-tool {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--capa-border-strong);
+  border-radius: 6px;
+  background: var(--st-background-color);
+  color: var(--st-text-color);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.smg-tool:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--st-text-color) 4%, transparent);
+}
+.smg-tool:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.smg-tool:focus-visible {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: -2px;
+}
+/* 표 밑 줄(지금 cells.css .emg-foot · .emg-legend · .emg-swatch) — 「⌨ 키보드 조작」 표지 · 알림 · 범례. */
+.smg-grid-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.smg-keys {
+  color: var(--capa-text-muted);
+  cursor: help;
+}
+.smg-grid-note {
+  color: var(--capa-grid-error-line);
+}
+.smg-grid-note:empty {
+  display: none;
+}
+.smg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.smg-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  border: 1px solid var(--capa-border-strong);
+  border-radius: 2px;
+  vertical-align: -2px;
+}
+.smg-swatch[data-kind='changed'] {
+  background: var(--capa-grid-changed-fill);
+  border-color: var(--capa-grid-changed-mark);
+}
+.smg-swatch[data-kind='error'] {
+  background: var(--capa-grid-error-fill);
+  border-color: var(--capa-grid-error-line);
 }
 .smg-calc-chip {
   padding: 1px 6px;
@@ -317,18 +394,43 @@
 }
 
 /* ---------------------------------------------------------------- 상세 칸 · 보관 칸 */
+/* 리비전 표 아래 제목 · 원천 코드 · 최근 수정 · 값 줄(지금 list.css .sgl-title · .sgl-sub · .sgl-values). */
 .smg-rev-head {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  margin-top: -2px;
 }
 .smg-rev-title {
-  font-size: 15px;
+  margin: 0;
+  font-size: 14px;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
-.smg-value-line {
-  min-height: 1.2em;
+.smg-rev-sub {
+  margin: 2px 0 0;
+  color: var(--capa-text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.smg-rev-values {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 4px 8px;
+  margin: 8px 0 0;
+  font-size: 12.5px;
+}
+.smg-rev-values dt {
+  color: var(--capa-text-muted);
+}
+.smg-rev-values dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.smg-rev-values dd[data-memo] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 .smg-archive-box,
 .smg-delete {

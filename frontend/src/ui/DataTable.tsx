@@ -13,6 +13,8 @@ const ROW_PX = 31 // 지금 Streamlit 표 줄 높이(샘플 관측 약 31px — 
 const HEADER_PX = 35
 // Streamlit 칸 폭 기준(small 75 · medium 200 · large 400px) — 표 폭을 이 비로 나눠 채운다.
 const WIDTH_PX = { small: 75, medium: 200, large: 400 } as const
+/** 칸 기준 폭 — 수 폭(px)이 있으면 그것, 없으면 Streamlit 칸 갈래 폭. */
+const columnPx = (column: TableBlock['columns'][number]): number => column.px ?? WIDTH_PX[column.width ?? 'small']
 const SEARCH_LABEL = '찾기'
 const PREV_LABEL = '앞 찾은 칸'
 const NEXT_LABEL = '다음 찾은 칸'
@@ -64,7 +66,7 @@ export function DataTable(props: {
   }
 
   // 표 최소 폭 = Streamlit 칸 기준 폭의 합 — 좁은 창에서는 표 안에서 가로로 민다(지금 표와 같다).
-  const minWidth = table.columns.reduce((sum, item) => sum + WIDTH_PX[item.width ?? 'small'], 0)
+  const minWidth = table.columns.reduce((sum, item) => sum + columnPx(item), 0)
   const barIndex = table.bar ? table.columns.findIndex((column) => column.name === table.bar?.column) : -1
   const style: CSSProperties = maxHeight ? { maxHeight } : {}
 
@@ -136,7 +138,7 @@ export function DataTable(props: {
             {table.columns.map((column) => (
               <col
                 key={column.name}
-                style={{ width: `${((WIDTH_PX[column.width ?? 'small'] / minWidth) * 100).toFixed(3)}%` }}
+                style={{ width: `${((columnPx(column) / minWidth) * 100).toFixed(3)}%` }}
               />
             ))}
           </colgroup>

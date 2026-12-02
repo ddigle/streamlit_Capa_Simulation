@@ -1,9 +1,10 @@
-// 「상세」 칸 — 리비전 표(제목 · 원천 코드 · 최근 수정 · r · 리비전명 · 상태, 고른 줄의 값 줄 — 메모 · 만든 때 · 부모)
-// · 「선택한 리비전 불러오기」 · 「공식으로 지정…」(관리자부터) · 결과 칸 · 「보관…」 → 보관 칸(확인 체크 · 「보관 실행」,
+// 「상세」 칸 — 리비전 표(r · 리비전명 · 상태) 아래 제목 · 원천 코드 · 최근 수정과 고른 줄의 값 줄(메모 · 저장일 · 부모 —
+// 지금 list.js revisions 마운트 차례: 표가 맨 위라 왼쪽 시나리오 표 머리와 윗선이 같다) · 「선택한 리비전 불러오기」 · 「공식으로 지정…」(관리자부터) · 결과 칸 · 「보관…」 → 보관 칸(확인 체크 · 「보관 실행」,
 // 최신 공식이면 잠금 · 까닭 풍선). 쓰는 차례로 짠다 — 불러오기가 먼저, 보관은 아래(UI-LAY-06).
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { postJson, type ListDraft, type Notice, type RevisionsBlock, type ScenarioView } from '../../api/scenarioMgmt.ts'
+import type { Cell } from '../../api/types.ts'
 import { Caption, Checkbox, Notice as Place, StButton } from '../../ui/stlike/stlike.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { needsDiscard, useScenarioEdits } from '../../api/scenarioEdits.ts'
@@ -75,10 +76,6 @@ export function DetailPanel(props: {
 
   return (
     <div className="smg-detail" data-key="scenario_detail">
-      <div className="smg-rev-head">
-        <div className="smg-rev-title">{revisions.title}</div>
-        <Caption>{revisions.sub}</Caption>
-      </div>
       {revisions.ids.length ? (
         <>
           <ListGrid
@@ -97,13 +94,7 @@ export function DetailPanel(props: {
             onSelect={(id) => setDraft({ ...draft, opened: owner, picked: id })}
             onRename={props.onRename}
           />
-          {pickedRow ? (
-            <Caption className="smg-value-line">
-              {[pickedRow.memo?.text, pickedRow.created?.text, pickedRow.parent?.text ? `부모 ${pickedRow.parent.text}` : '']
-                .filter(Boolean)
-                .join(' · ')}
-            </Caption>
-          ) : null}
+          <RevisionHead title={revisions.title} sub={revisions.sub} picked={pickedRow} />
           {gated && edits.data ? (
             <Checkbox label={edits.data.texts.discard} checked={discard} onChange={setDiscard} name="scenario_discard_unsaved_changes" />
           ) : null}
@@ -134,7 +125,10 @@ export function DetailPanel(props: {
           {failure ? <Place kind="error">{failure}</Place> : null}
         </>
       ) : (
-        <Caption>{texts.no_revisions}</Caption>
+        <>
+          <RevisionHead title={revisions.title} sub={revisions.sub} picked={undefined} />
+          <Caption>{texts.no_revisions}</Caption>
+        </>
       )}
       {view.ui.can.archive ? (
         <>
@@ -176,6 +170,33 @@ export function DetailPanel(props: {
         </>
       ) : null}
       <OfficialDialog target={official} texts={texts} onClose={() => setOfficial(null)} onDone={props.refresh} />
+    </div>
+  )
+}
+
+/** 리비전 표 아래 제목 · 원천 코드 · 최근 수정 · 고른 리비전의 값 줄(지금 list.js `paintRevisionHead` — 메모 · 저장일 · 부모,
+ *  고른 줄이 없으면 값 칸은 비고 고른 줄의 빈 값은 「없음」. 메모는 세 줄까지 보이고 전부는 풍선). */
+function RevisionHead(props: { title: string; sub: string; picked: Record<string, Cell | undefined> | undefined }) {
+  const { picked } = props
+  const values: [string, string | undefined][] = [
+    ['메모', picked?.memo?.text],
+    ['저장일', picked?.created?.text],
+    ['부모', picked?.parent?.text],
+  ]
+  return (
+    <div className="smg-rev-head" data-key="scenario_revision_head">
+      <h4 className="smg-rev-title">{props.title}</h4>
+      <p className="smg-rev-sub">{props.sub}</p>
+      <dl className="smg-rev-values">
+        {values.map(([label, value]) => (
+          <Fragment key={label}>
+            <dt>{label}</dt>
+            <dd data-memo={label === '메모' && value ? true : undefined} title={label === '메모' && value ? value : undefined}>
+              {value || (picked ? '없음' : '')}
+            </dd>
+          </Fragment>
+        ))}
+      </dl>
     </div>
   )
 }
