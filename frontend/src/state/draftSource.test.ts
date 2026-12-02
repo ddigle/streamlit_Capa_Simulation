@@ -58,4 +58,24 @@ describe('탭 편집본 표지', () => {
     expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual([false, false, false, true, true])
     stop()
   })
+
+  it('생산 계획 편집본 열기 · 사라진 편집본 번호 질의는 표지가 바뀌어도 다시 받지 않고, 같은 편집본의 새 판이면 다시 받는다', async () => {
+    const client = new QueryClient()
+    const keys = [
+      ['load_conversion', 'ws', 'r1'],
+      ['load_conversion', 'conversion', 'd1', 1],
+      ['load_conversion', 'conversion', 'd0', 1],
+    ]
+    for (const key of keys) client.setQueryData(key, { ok: true })
+    const stop = watchDraftSource(client)
+    noteDraftHeader(reply('d1.2.r1'), draftTicket())
+    await Promise.resolve()
+    expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual([false, true, false])
+    // 저장 · 버리기로 편집본이 사라지면(「-」) 그 번호 질의도 두고, 화면이 새 번호로 다시 연다.
+    client.setQueryData(keys[1] ?? [], { ok: true })
+    noteDraftHeader(reply('-'), draftTicket())
+    await Promise.resolve()
+    expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual([false, false, false])
+    stop()
+  })
 })

@@ -636,7 +636,13 @@ def capture(
             by_path.setdefault((view_path(registry, spec), asked), []).append(spec)
             registered.add(str(spec.api.get("block") or spec.id))
     done = Captured()
-    for (base, asked), specs in sorted(by_path.items()):
+
+    # 같은 창구는 덧 질의 없는 판을 먼저 부른다(창구 · 덧 질의 차례 — 판마다 같다).
+    def call_order(item: tuple[tuple[str, str], Any]) -> tuple[str, bool, str]:
+        (base, asked), _specs = item
+        return base, asked != "{}", asked
+
+    for (base, asked), specs in sorted(by_path.items(), key=call_order):
         extra = json.loads(asked)
         path = asked_path(base, extra)
         try:

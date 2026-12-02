@@ -78,7 +78,17 @@ export function useDraftMarkText(): string {
   return useStore(draftStore, (state) => (state.mark ? `${state.mark.id}.${state.mark.epoch}` : ''))
 }
 
-/** 표지가 바뀌면 계산 질의를 모두 낡힌다(나 · Guide · 화면 목록 말고). 보이는 화면은 곧바로, 숨은 화면은 돌아올 때 다시 받는다. */
+/** 생산 계획 화면 질의 가운데 표지가 바뀌어도 다시 받지 않는 것 — 편집본 열기(`ws` — 다시 받으면 그 리비전 편집본을 서버에
+ *  다시 열어, 저장 · 버리기 뒤에는 이 탭이 새로 쥔 편집본을 버리게 한다)와 사라진 편집본 번호를 키에 든 질의(저장 · 버리기 뒤
+ *  그 번호로 물으면 404 — 화면이 새 번호로 다시 연다, forgetEditCopies). 같은 편집본의 새 판(적용)이면 다시 받는다. */
+function keepsPlanQuery(key: readonly unknown[], mark: DraftMark | null): boolean {
+  if (key[0] !== 'load_conversion') return false
+  if (key[1] === 'ws') return true
+  return typeof key[2] === 'string' && (mark === null || mark.id !== key[2])
+}
+
+/** 표지가 바뀌면 계산 질의를 모두 낡힌다(나 · Guide · 화면 목록 · 생산 계획 편집본 질의 말고). 보이는 화면은 곧바로, 숨은 화면은 돌아올
+ *  때 다시 받는다. */
 export function watchDraftSource(client: QueryClient): () => void {
   return draftStore.subscribe((state, previous) => {
     if (sameMark(state.mark, previous.mark)) return
@@ -86,6 +96,7 @@ export function watchDraftSource(client: QueryClient): () => void {
       predicate: (cached) => {
         const head = cached.queryKey[0]
         if (head === 'me' || head === 'guide') return false
+        if (keepsPlanQuery(cached.queryKey, state.mark)) return false
         return !(head === 'shell' && cached.queryKey[1] === 'manifest')
       },
     })
