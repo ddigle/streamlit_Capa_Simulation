@@ -25694,6 +25694,12 @@
     },
     {
      "layer": "바탕",
+     "module": "module_window",
+     "function": "root_page_links",
+     "sites": 1
+    },
+    {
+     "layer": "바탕",
      "module": "navigation",
      "function": "module_page_specs",
      "sites": 1
