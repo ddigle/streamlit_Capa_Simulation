@@ -192,6 +192,11 @@ def _table(element: Any, spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Blo
         key_columns=spec.key_columns,
         display=display,
         display_missing=missing,
+        # 머리 꼴(이름표 · 칸 갈래 · 열 풍선 · 고름 선택지 — F4 · F5)은 보이는 글 견주기 없는 표도
+        # 싣는다.
+        header=fp_core.browser_header(
+            frame, column_config(element), editable=bool(element.proto.editing_mode)
+        ),
         keep_values=keep,
     )
     block["column_config"] = fp_core.h(element.proto.columns) if element.proto.columns else None
@@ -289,13 +294,28 @@ def resolve(
         return fp_core.text_block(texts, keep_values=keep) if texts else None
     if source == "html":
         head = str(where.get("expander", ""))
+        # `contains` — 보이는 글에 그 조각이 든 html 만(한 화면에 여러 html 이 설 때 — 필요 단축
+        # LOB · 카드).
+        wanted = str(where.get("contains", ""))
         texts = [
             str(leaf.element.proto.body)
             for leaf in main
             if leaf.kind == "html" and (leaf.expander or "").startswith(head)
             and fp_core.visible_text(str(leaf.element.proto.body))
+            and wanted in fp_core.visible_text(str(leaf.element.proto.body))
         ]  # fmt: skip
         return fp_core.text_block(texts, keep_values=keep) if texts else None
+    if source == "options":
+        # 고르기 상자 하나의 선택지 — 보이는 글(`format_func` 를 입힌 글), 어느 뿌리든 key 로.
+        boxes = [
+            leaf.element
+            for leaf in found
+            if leaf.kind in ("selectbox", "multiselect", "radio")
+            and str(getattr(leaf.element, "key", "")) == str(where["key"])
+        ]
+        if not boxes:
+            return None
+        return fp_core.items_block([str(option) for option in boxes[0].options], keep_values=keep)
     if source == "keys":
         named = {str(getattr(leaf.element, "key", "")): leaf.element for leaf in main}
         labels = [str(named[key].label) for key in where["keys"] if key in named]
@@ -318,6 +338,16 @@ def resolve(
             and str(where["contains"]) in element_text(leaf.element)
         ]
         return fp_core.text_block(hits, keep_values=keep)
+    if source == "downloads":
+        # 내려받기 단추의 파일 이름(그린 차례 — `contains` 가 든 것만)을 한 줄로 — 새 서버 머리
+        # 덩이의 `files` 이름과 맞댄다(F5).
+        wanted = str(where.get("contains", ""))
+        names = [
+            str(item["file_name"] or "")
+            for item in RECORD.downloads
+            if wanted in str(item["file_name"] or "")
+        ]
+        return fp_core.text_block([" ".join(names)], keep_values=keep) if names else None
     if source == "download":
         for item in RECORD.downloads:
             if item["key"] == where.get("key"):
@@ -533,6 +563,10 @@ def _vega_table(main: list[Leaf], spec: fp_registry.BlockSpec, keep: bool) -> fp
         return None
     data = hits[order].element.proto.datasets[0].data.data
     frame = dataframe_util.convert_arrow_bytes_to_pandas_df(data)
+    if spec.apptest.get("columns"):
+        # 그림이 쓰는 칸만(새 서버 그림 trace 의 x · 계열 · y 와 맞댈 때 — 등록표
+        # `apptest.columns`).
+        frame = frame.loc[:, [str(name) for name in spec.apptest["columns"]]]
     return fp_core.table_block(frame, key_columns=spec.key_columns, keep_values=keep)
 
 
@@ -916,7 +950,7 @@ def _capture(
             for spec in () if screen is None else screen.blocks:
                 if spec.tab != (None if tab is None else tab_label(tab[1])):
                     continue
-                if (spec.apptest.get("source") in ("dialog", "dialog_table")) != dialog:
+                if _in_dialog(spec) != dialog:
                     continue
                 if _preset_of(spec) != preset:
                     continue
@@ -951,18 +985,10 @@ def _capture(
         screen_specs = (
             registry.screen(stem).blocks if stem in {s.id for s in registry.screens} else ()
         )
-        dialogs = {
-            _preset_of(spec)
-            for spec in screen_specs
-            if spec.apptest.get("source") in ("dialog", "dialog_table")
-        }
+        dialogs = {_preset_of(spec) for spec in screen_specs if _in_dialog(spec)}
         for preset in sorted(name for name in dialogs if name is not None):
             render(stem, None, preset, dialog=True)
-        presets = {
-            (_preset_of(spec), spec.tab)
-            for spec in screen_specs
-            if spec.apptest.get("source") not in ("dialog", "dialog_table")
-        }
+        presets = {(_preset_of(spec), spec.tab) for spec in screen_specs if not _in_dialog(spec)}
         for preset, tab_name in sorted(
             (item for item in presets if item[0] is not None),
             key=lambda item: (item[1] or "", item[0]),
@@ -990,6 +1016,13 @@ def _capture(
                 render(stem, (key, label))
     report["seconds"] = round(time.perf_counter() - started, 2)
     return blocks, report, period
+
+
+def _in_dialog(spec: fp_registry.BlockSpec) -> bool:
+    """팝업 안 덩이 — 팝업 source 이거나 `apptest.dialog` 가 참(팝업 안 고르기 상자 선택지 등)."""
+    return spec.apptest.get("source") in ("dialog", "dialog_table") or bool(
+        spec.apptest.get("dialog")
+    )
 
 
 def _preset_of(spec: fp_registry.BlockSpec) -> str | None:

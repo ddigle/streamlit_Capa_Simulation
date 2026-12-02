@@ -247,12 +247,52 @@ def index_digest(frame: pd.DataFrame) -> str | None:
     return h(dumps([[canon(name) for name in index.names], [canon(v) for v in index.tolist()]]))
 
 
+# 칸 갈래(F4) — 두 판이 쓰는 이름이 다르다(지금 앱 `column_config` 의 type · 새 서버 칸의 kind).
+# 보는 것은 화면이 그 칸을 무엇으로 그리나(수 · 글 · 체크) 하나다.
+_NUMBER_KINDS: Final = frozenset({"number", "progress", "integer", "fixed1", "percent", "month"})
+
+
+def kind_class(kind: str | None, values: Sequence[Any] = ()) -> str:
+    """칸 갈래 이름 → 수(number) · 체크(checkbox) · 글(text). 날짜 칸은 두 판 모두 보이는 글로
+    그려 글로 본다. 갈래가 없으면 값으로 — 빈 값 빼고 모두 참 거짓이면 체크, 모두 수면 수(Streamlit
+    칸 설정 없는 칸 · React 표가 하는 그대로). 값이 하나도 없는 열은 갈래를 견주지 않는다(빈 칸은
+    수 · 글이 같아 보인다 — 빈 글 "")."""
+    present = [canon(value) for value in values]
+    present = [value for value in present if value is not None and value != ""]
+    if values is not None and len(values) and not present:
+        return ""
+    if kind:
+        if kind in _NUMBER_KINDS:
+            return "number"
+        return "checkbox" if kind == "checkbox" else "text"
+    if present and all(isinstance(value, bool) for value in present):
+        return "checkbox"
+    if present and all(
+        isinstance(value, (int, float)) and not isinstance(value, bool) for value in present
+    ):
+        return "number"
+    return "text"
+
+
+def column_shape(
+    label: Any, kind: str, help_text: Any = None, options: Sequence[Any] = ()
+) -> list[Any]:
+    """보이는 열 하나의 머리 꼴 — 이름표 · 칸 갈래 · 열 풍선 · 고름 선택지(F4 · F5)."""
+    return [
+        visible_text(str(label)),
+        kind,
+        visible_text(str(help_text or "")),
+        [visible_text(str(option)) for option in options],
+    ]
+
+
 def table_block(
     frame: pd.DataFrame,
     *,
     key_columns: Sequence[str] = (),
     display: Sequence[Sequence[str]] | None = None,
     display_missing: str | None = None,
+    header: Sequence[Sequence[Any]] | None = None,
     keep_values: bool = False,
 ) -> Block:
     """표 덩이. `display` 는 보이는 머리(첫 줄) + 칸 글 — 화면 표에서만 준다.
@@ -296,10 +336,17 @@ def table_block(
         if display_missing not in DISPLAY_MISSING:
             raise ValueError(f"모르는 보이는 글 빠짐 까닭 {display_missing}")
         block["display_missing"] = display_missing
+    if header is not None:
+        # 머리 꼴(이름표 · 칸 갈래 · 풍선 · 고름 선택지) — 보이는 글 견주기가 없는 표도 이것은 본다.
+        shaped = [canon(list(column)) for column in header]
+        block["header"] = h(dumps(shaped))
+        block["header_cols"] = [h(dumps(column), ROW_SHORT) for column in shaped]
     if keep_values:  # 합성 표본에서만 — 실패 때 값을 보이려고
         block["values"] = {"columns": columns, "rows": loose_rows}
         if display is not None:
             block["values"]["display"] = [list(row) for row in display]
+        if header is not None:
+            block["values"]["header"] = [list(column) for column in header]
     return block
 
 
@@ -415,6 +462,36 @@ def browser_display(
             row.append(text)
         rows.append(row)
     return [header, *rows]
+
+
+def browser_header(
+    frame: pd.DataFrame, column_config: Mapping[str, Any], *, editable: bool = False
+) -> list[list[Any]]:
+    """화면 표의 보이는 열마다 머리 꼴(`column_shape`) — 숨긴 칸 빼고, 칸 설정의 이름표 · type ·
+    풍선 · 고름 선택지(이름표). 칸 설정이 없는 칸은 값으로 갈래를 짓는다(`kind_class`). 고름
+    선택지는 고칠 수 있는 칸(편집 표 · 잠기지 않은 칸)에서만 보인다 — 읽기 표의 고름 칸은 값을
+    이름표로 바꿔 보일 뿐이다."""
+    out: list[list[Any]] = []
+    for column in frame.columns:
+        config = column_config.get(str(column)) or {}
+        if config.get("hidden"):
+            continue
+        type_config = config.get("type_config") or {}
+        options = [
+            option.get("label", option.get("value")) if isinstance(option, Mapping) else option
+            for option in type_config.get("options") or []
+        ]
+        if not editable or config.get("disabled"):
+            options = []
+        out.append(
+            column_shape(
+                config.get("label") or column,
+                kind_class(type_config.get("type"), frame[column].tolist()),
+                config.get("help"),
+                options,
+            )
+        )
+    return out
 
 
 # --------------------------------------------------------------------------- 그림(Plotly)
@@ -794,8 +871,33 @@ def compare(
     return found
 
 
+def _compare_header(bid: str, x: Block, y: Block, show: bool) -> list[Finding]:
+    """머리 꼴(이름표 · 칸 갈래 · 열 풍선 · 고름 선택지). 다르면 꼴 경고 — 엄격 판에서는 실패로
+    센다.
+    한쪽만 지었으면(앞 판 지문 · Altair 자료처럼 칸 설정이 없는 표) 견주지 않는다."""
+    if "header" not in x or "header" not in y or x["header"] == y["header"]:
+        return []
+    cols_x, cols_y = x.get("header_cols") or [], y.get("header_cols") or []
+    columns = [i for i, (p, q) in enumerate(zip(cols_x, cols_y, strict=False)) if p != q]
+    if len(cols_x) != len(cols_y):
+        columns += list(range(min(len(cols_x), len(cols_y)), max(len(cols_x), len(cols_y))))
+    detail = (
+        f"머리 꼴 다름(이름표 · 칸 갈래 · 열 풍선 · 고름 선택지) — 열 {len(cols_x)} / "
+        f"{len(cols_y)}, 다른 자리 {columns[:6]}"
+    )
+    out = [Finding(bid, "warn", "header", detail)]
+    shown_x = x.get("values", {}).get("header") if show else None
+    shown_y = y.get("values", {}).get("header") if show else None
+    if shown_x and shown_y and columns:
+        i = columns[0]
+        left = shown_x[i] if i < len(shown_x) else None
+        right = shown_y[i] if i < len(shown_y) else None
+        out.append(Finding(bid, "warn", "header-values", f"열 {i} — {left} → {right}"))
+    return out
+
+
 def _compare_table(bid: str, x: Block, y: Block, show: bool) -> list[Finding]:
-    out: list[Finding] = []
+    out: list[Finding] = _compare_header(bid, x, y, show)
     if x["loose"] == y["loose"]:
         if x["strict"] != y["strict"]:
             out.append(Finding(bid, "info", "float-tail", "같음(부동소수 끝자리만 다름)"))

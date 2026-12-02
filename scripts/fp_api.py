@@ -207,11 +207,24 @@ def load_app(target: str) -> Asgi:
 
 
 # --------------------------------------------------------------------------- 덩이 자료 → 지문
-def _cell(cell: Any, *, use_text: bool) -> tuple[Any, Any]:
+def js_string(value: Any) -> str:
+    """React 표가 글 없는 칸을 보일 때의 글 — JS `String(값)`(빈 값은 빈 글, 정수꼴 실수는 정수,
+    참 거짓은 true · false). Admin 표 바꿈(`admin_area/tabs.tsx toTable`)이 이 꼴이다."""
+    shown = fp_core.canon(value)
+    if shown is None:
+        return ""
+    if isinstance(shown, bool):
+        return "true" if shown else "false"
+    if isinstance(shown, float):
+        return repr(shown)
+    return str(shown)
+
+
+def _cell(cell: Any, *, use_text: bool, raw_text: bool = False) -> tuple[Any, Any]:
     if isinstance(cell, Mapping):
         value = cell.get("text") if use_text else cell.get("value", cell.get("sort"))
         return value, cell.get("text")
-    return cell, None
+    return cell, js_string(cell) if raw_text else None
 
 
 def table_payload(
@@ -229,6 +242,8 @@ def table_payload(
     text_columns = {
         name for name, field in ((spec.api or {}).get("columns") or {}).items() if field == "text"
     }
+    # `api.text: "js_string"` — 서버가 글 없이 내린 칸을 React 가 `String(값)` 으로 보이는 표.
+    raw_text = (spec.api or {}).get("text") == "js_string"
     values: list[list[Any]] = []
     shown: list[list[Any]] = []
     for row in rows:
@@ -236,12 +251,41 @@ def table_payload(
         if len(cells) != len(names):
             raise ContractError(f"{spec.id}: 행 칸 수 {len(cells)} ≠ 열 수 {len(names)}")
         pairs = [
-            _cell(cell, use_text=name in text_columns)
+            _cell(cell, use_text=name in text_columns, raw_text=raw_text)
             for name, cell in zip(names, cells, strict=True)
         ]
         values.append([value for value, _text in pairs])
         shown.append([text for _value, text in pairs])
     frame = pd.DataFrame(values, columns=names) if values else pd.DataFrame(columns=names)
+    # 머리 꼴(F4 · F5) — 이름표 · 칸 갈래(kind, 없으면 값으로) · 열 풍선 · 고름 선택지(글). 표
+    # 자료가 열 밖에 둔 고름 선택지(`choices` — 열 이름 → 선택지)도 그 열의 선택지로 읽는다.
+    choices = payload.get("choices") if isinstance(payload.get("choices"), Mapping) else {}
+    columns = [
+        {**column, "options": choices[column["name"]]}
+        if isinstance(column, Mapping)
+        and not column.get("options")
+        and isinstance(choices.get(column.get("name")), list)
+        else column
+        for column in columns
+    ]
+    header = [
+        fp_core.column_shape(
+            label,
+            fp_core.kind_class(
+                str(column["kind"]) if isinstance(column, Mapping) and column.get("kind") else None,
+                [row[index] for row in values],
+            ),
+            column.get("help") if isinstance(column, Mapping) else None,
+            [
+                option.get("text", option.get("label", option.get("value")))
+                if isinstance(option, Mapping)
+                else option
+                for option in (column.get("options") or [] if isinstance(column, Mapping) else [])
+            ],
+        )
+        for index, (column, label) in enumerate(zip(columns, labels, strict=True))
+        if not (isinstance(column, Mapping) and column.get("hidden"))
+    ]
     display = None
     missing = None
     if spec.normalize.get("display"):
@@ -254,6 +298,7 @@ def table_payload(
         key_columns=spec.key_columns,
         display=display,
         display_missing=missing,
+        header=header,
         keep_values=keep,
     )
 
@@ -291,6 +336,179 @@ def file_payload(spec: fp_registry.BlockSpec, payload: Any) -> fp_core.Block:
     if isinstance(payload.get("text"), str):
         return fp_core.file_block(name, str(payload["text"]).encode())
     raise ContractError(f"{spec.id}: 파일 자료에 base64 · text 가 없다")
+
+
+# --------------------------------------------------------------------------- 응답 자리 → 덩이 꼴
+# React 가 그리는 자료는 화면 상태 덩이(여러 칸이 든 사전) 안에 있기도 하다. 등록표 `api` 칸으로 그
+# 자리를 지금 앱 덩이와 같은 꼴로 바꾼다 — 지문에만 쓰는 덩이를 따로 짓지 않고 화면이 읽는 자료를
+# 그대로 맞대려고(F1 · F3). 차례: pick → item_field → records → filter · drop → figure_long → join.
+_ABSENT: Final = object()
+
+
+def _step(value: Any, step: Any) -> Any:
+    """한 걸음 — 사전이면 열쇠(`#n` 은 n 번째 열쇠), 목록이면 차례(정수 · `#n`). 없으면
+    `_ABSENT`."""
+    text = str(step)
+    if isinstance(value, Mapping):
+        if text.startswith("#") and text[1:].isdigit():
+            keys = list(value)
+            index = int(text[1:])
+            return value[keys[index]] if index < len(keys) else _ABSENT
+        return value.get(text, _ABSENT)
+    if isinstance(value, list):
+        index = int(text[1:]) if text.startswith("#") else int(text)
+        return value[index] if 0 <= index < len(value) else _ABSENT
+    return _ABSENT
+
+
+def _cell_value(cell: Any) -> Any:
+    return cell.get("value") if isinstance(cell, Mapping) else cell
+
+
+def _flat_texts(value: Any, skip: frozenset[str] = frozenset()) -> list[str]:
+    """글 · 수 · 목록 · 사전(값 차례)을 글 목록으로 편다 — 빈 값과 `skip` 열쇠(꼴 표지 — 상태 색
+    이름 등 화면에 글로 서지 않는 칸)는 뺀다."""
+    if value is None or isinstance(value, bool):
+        return []
+    if isinstance(value, str):
+        return [value] if value else []
+    if isinstance(value, (int, float)):
+        return [str(value)]
+    if isinstance(value, Mapping):
+        return [
+            text
+            for key, item in value.items()
+            if str(key) not in skip
+            for text in _flat_texts(item, skip)
+        ]
+    if isinstance(value, list):
+        return [text for item in value for text in _flat_texts(item, skip)]
+    return [str(value)]
+
+
+def _at(item: Any, path: str) -> Any:
+    value = item
+    for step in path.split("."):
+        value = _step(value, step)
+        if value is _ABSENT:
+            break
+    return value
+
+
+def _joined(item: Any, fields: Sequence[Any], skip: frozenset[str] = frozenset()) -> str:
+    """고른 칸을 차례대로 편 글. `=글` 은 그 글 그대로(React 가 박아 둔 머리 글 등), 사전
+    `{each: 자리, fields?: […], sep?: 글}` 은 그 목록의 항목마다 편 글을 `sep`(React 가 항목 사이에
+    두는 글 — 없으면 빈칸)으로 잇는다."""
+    parts: list[str] = []
+    for field_path in fields:
+        if isinstance(field_path, Mapping):
+            listed = _at(item, str(field_path["each"]))
+            if listed is _ABSENT or not isinstance(listed, list):
+                continue
+            inner = field_path.get("fields")
+            texts = [
+                _joined(element, list(inner), skip)
+                if inner
+                else " ".join(_flat_texts(element, skip))
+                for element in listed
+            ]
+            parts.append(f" {field_path.get('sep', '')} ".join(texts))
+            continue
+        text = str(field_path)
+        if text.startswith("="):
+            parts.append(text[1:])
+            continue
+        value = _at(item, text)
+        if value is not _ABSENT:
+            parts.extend(_flat_texts(value, skip))
+    return " ".join(part for part in parts if part)
+
+
+def _filtered(spec: fp_registry.BlockSpec, payload: Any, api: Mapping[str, Any]) -> Any:
+    if not isinstance(payload, Mapping) or not isinstance(payload.get("columns"), list):
+        raise ContractError(f"{spec.id}: filter · drop 은 표 자료(columns · rows)에만 쓴다")
+    columns = list(payload["columns"])
+    names = [str(c["name"]) if isinstance(c, Mapping) else str(c) for c in columns]
+    rows = list(payload.get("rows") or [])
+    wanted = {str(name): value for name, value in (api.get("filter") or {}).items()}
+    for name in wanted:
+        if name not in names:
+            raise ContractError(f"{spec.id}: filter 열 {name} 이 표에 없다")
+    if wanted:
+        rows = [
+            row
+            for row in rows
+            if all(
+                _cell_value(row.get(name) if isinstance(row, Mapping) else row[names.index(name)])
+                == value
+                for name, value in wanted.items()
+            )
+        ]
+    dropped = {str(name) for name in api.get("drop") or ()}
+    keep = [i for i, name in enumerate(names) if name not in dropped]
+    return {
+        **payload,
+        "columns": [columns[i] for i in keep],
+        "rows": [row if isinstance(row, Mapping) else [row[i] for i in keep] for row in rows],
+    }
+
+
+def _figure_long(spec: fp_registry.BlockSpec, payload: Any, shape: Mapping[str, Any]) -> Any:
+    """그림 trace 마다 (x, 계열 이름, y) 줄 — 지금 앱 Altair 자료(긴 꼴)와 맞댄다."""
+    if not isinstance(payload, Mapping) or not isinstance(payload.get("data"), list):
+        raise ContractError(f"{spec.id}: figure_long 은 그림 자료(data 목록)에만 쓴다")
+    rows: list[list[Any]] = []
+    for trace in payload["data"]:
+        if not isinstance(trace, Mapping):
+            continue
+        xs, ys = trace.get("x") or [], trace.get("y") or []
+        xs = fp_core.decode_bdata(xs) if isinstance(xs, Mapping) else list(xs)
+        ys = fp_core.decode_bdata(ys) if isinstance(ys, Mapping) else list(ys)
+        rows.extend([x, trace.get("name"), y] for x, y in zip(xs, ys, strict=True))
+    names = [str(shape["x"]), str(shape["series"]), str(shape["y"])]
+    return {"columns": [{"name": name, "label": name} for name in names], "rows": rows}
+
+
+def shape_payload(spec: fp_registry.BlockSpec, payload: Any) -> Any:
+    """등록표 `api` 칸대로 응답 덩이 자료를 덩이 꼴로 — `pick` 자리가 없으면 None(그 조건에 서지
+    않는 덩이)."""
+    api = spec.api or {}
+    for step in api.get("pick") or ():
+        payload = _step(payload, step)
+        if payload is _ABSENT:
+            return None
+    if "item_field" in api:
+        payload = {"items": [_joined(item, [api["item_field"]]) for item in _items(spec, payload)]}
+    if "records" in api:
+        names = [str(name) for name in api["records"]]
+        rows = payload.get("rows") if isinstance(payload, Mapping) else None
+        if not isinstance(rows, list):
+            raise ContractError(f"{spec.id}: records 는 rows(사전 목록)가 있어야 한다")
+        # 열 풍선은 자료의 `column_help`(열 이름 → 글)에서 — React 편집 표 머리가 쓰는 자리.
+        helps = payload.get("column_help")
+        helps = helps if isinstance(helps, Mapping) else {}
+        payload = {
+            "columns": [
+                {"name": name, "label": name, **({"help": helps[name]} if helps.get(name) else {})}
+                for name in names
+            ],
+            "rows": rows,
+        }
+    if "filter" in api or "drop" in api:
+        payload = _filtered(spec, payload, api)
+    if "figure_long" in api:
+        payload = _figure_long(spec, payload, api["figure_long"])
+    if "join" in api:
+        join = api["join"]
+        listed = _step(payload, join["list"]) if join.get("list") else payload
+        if listed is _ABSENT:
+            return None
+        listed = listed if isinstance(listed, list) else [listed]
+        fields = list(join["fields"])
+        skip = frozenset(str(key) for key in join.get("skip") or ())
+        texts = [_joined(item, fields, skip) for item in listed]
+        payload = {"items": texts if join.get("each") else [" ".join(texts)]}
+    return payload
 
 
 def block_from_payload(spec: fp_registry.BlockSpec, payload: Any, *, keep: bool) -> fp_core.Block:
@@ -370,11 +588,14 @@ def payload_class(payload: Any) -> str:
 
 def unregistered_header(registry: fp_registry.Registry, done: Captured) -> dict[str, list[str]]:
     """머리 `unregistered` — 등록표 밖 자료 덩이가 조용히 빠지지 않게 갈래별로 적는다(F3).
-    `new_only`(지금 앱 짝 없음으로 적은 것)는 따로 가른다."""
+    `new_only`(지금 앱 짝 없음으로 적은 것) · `covered`(안의 자료를 다른 덩이 · 시험이 지키는 것)는
+    따로 가른다."""
     data = sorted(name for name, kind in done.unregistered.items() if kind == "data")
+    accounted = set(registry.new_only) | set(registry.covered)
     return {
-        "data": [name for name in data if name not in registry.new_only],
+        "data": [name for name in data if name not in accounted],
         "new_only": [name for name in data if name in registry.new_only],
+        "covered": [name for name in data if name in registry.covered],
         "meta": sorted(name for name, kind in done.unregistered.items() if kind == "meta"),
     }
 
@@ -417,7 +638,9 @@ def capture(
         for spec in specs:
             name = str((spec.api or {}).get("block") or spec.id)
             if name in envelope:
-                done.blocks[spec.id] = block_from_payload(spec, envelope[name], keep=keep)
+                shaped = shape_payload(spec, envelope[name])
+                if shaped is not None:
+                    done.blocks[spec.id] = block_from_payload(spec, shaped, keep=keep)
     return done
 
 
@@ -555,7 +778,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     counts = (
         f"덩이 {len(done.blocks)} · 창구 {len(done.metas)} · 답 없음 {len(done.unavailable)} · "
         f"등록표 밖 자료 {len(loose['data'])} · 새 화면 전용 {len(loose['new_only'])} · "
-        f"꼴 {len(loose['meta'])}"
+        f"다른 곳이 지킴 {len(loose['covered'])} · 꼴 {len(loose['meta'])}"
     )
     print(f"새 서버 {counts} → {Path(args.out).name}")
     return 0

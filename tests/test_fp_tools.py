@@ -285,7 +285,12 @@ def test_api_capture_reads_the_contract_into_the_same_digests() -> None:
         key_columns=spec.key_columns,
         display=[["년월", "소요대수"], ["26.11", "0.0대"], ["26.12", "19.2대"]],
     )
-    assert blocks["static_capa/warning.table"] == expected, "년월은 등록표대로 보일 글을 값으로"
+    got = blocks["static_capa/warning.table"]
+    # 머리 꼴(F4 · F5)은 따로 본다(`test_header_shape_compares_label_kind_help_and_editable_…`).
+    assert {key: value for key, value in got.items() if not key.startswith("header")} == expected, (
+        "년월은 등록표대로 보일 글을 값으로"
+    )
+    assert len(got["header_cols"]) == 2
     assert blocks["static_capa/warning.metrics"] == fp_core.metrics_block([["미달 공정·월", "2건"]])
 
 
@@ -586,6 +591,7 @@ def test_unregistered_response_blocks_are_written_to_the_header() -> None:
     assert head == {
         "data": ["s/big", "s/figure", "s/table"],
         "new_only": ["s/only"],
+        "covered": [],
         "meta": ["s/tabs"],
     }
     left = fp_core.manifest({"route": "screens"}, {})
@@ -593,3 +599,87 @@ def test_unregistered_response_blocks_are_written_to_the_header() -> None:
     notes = fp_core.compare(left, right)
     assert [(note.code, note.severity) for note in notes] == [("unregistered", "info")]
     assert "s/table" in notes[0].detail
+
+
+def _spec(api: dict[str, Any], kind: str = "table") -> fp_registry.BlockSpec:
+    return fp_registry.BlockSpec(
+        id="s/x", kind=kind, screen="s", owner="screen", state="first", apptest={},
+        producer="", api={"view": "v", **api},
+    )  # fmt: skip
+
+
+def test_shape_payload_reads_the_part_the_screen_draws() -> None:
+    """등록표 `api` 칸이 화면 상태 덩이 안 React 가 그리는 자리를 덩이 꼴로 바꾼다(F3) — pick(없는
+    자리면 None) · item_field · records(+ column_help) · filter · drop · figure_long · join."""
+    shape = fp_api.shape_payload
+    month = {"202611": {"cards": [{"title": "① 소요", "formula": "식", "notes": ["가", "나"]}]}}
+    joined = {"list": "cards", "fields": ["title", "formula", "notes"]}
+    assert shape(_spec({"pick": ["202611"], "join": joined}, "text"), month) == {
+        "items": ["① 소요 식 가 나"]
+    }
+    assert shape(_spec({"pick": ["#0"], "join": joined}, "text"), month) == {
+        "items": ["① 소요 식 가 나"]
+    }
+    assert shape(_spec({"pick": ["202612"], "join": joined}, "text"), month) is None
+    assert shape(_spec({"item_field": "text"}, "items"), {"items": [{"id": 1, "text": "A"}]}) == {
+        "items": ["A"]
+    }
+    cutoff = {"rows": [{"공정": "Mold", "Cutoff일수": 7.0}], "column_help": {"Cutoff일수": "풍선"}}
+    table = shape(_spec({"records": ["공정", "Cutoff일수"]}), cutoff)
+    assert table["columns"] == [
+        {"name": "공정", "label": "공정"},
+        {"name": "Cutoff일수", "label": "Cutoff일수", "help": "풍선"},
+    ]
+    rules = {
+        "columns": [{"name": "페이지", "label": "페이지"}, {"name": "값", "label": "값"}],
+        "rows": [["A", 1], ["B", 2], ["A", 3]],
+    }
+    picked = shape(_spec({"filter": {"페이지": "A"}, "drop": ["페이지"]}), rules)
+    assert picked["columns"] == [{"name": "값", "label": "값"}]
+    assert picked["rows"] == [[1], [3]]
+    figure = {"data": [{"name": "가용", "x": ["W1", "W2"], "y": [1.5, 2]}]}
+    long = shape(_spec({"figure_long": {"x": "주", "series": "상태", "y": "대수"}}), figure)
+    assert long["rows"] == [["W1", "가용", 1.5], ["W2", "가용", 2]]
+    lob = {"title": "LOB", "months": ["26.11"], "rows": [{"label": "확보율", "cells": [
+        {"chip": {"text": "108%", "status": "warning"}, "name": "Mold"}]}]}  # fmt: skip
+    lob_join = {"fields": ["title", "=월", "months", "rows"], "skip": ["status"]}
+    assert shape(_spec({"join": lob_join}, "text"), lob) == {
+        "items": ["LOB 월 26.11 확보율 108% Mold"]
+    }
+    unit = {
+        "items": [{"name": "U1", "dates": [["현재", "27.09"], ["단축", "27.08"]], "kind": "cut"}]
+    }
+    dates = {"list": "items", "each": True, "skip": ["kind"],
+             "fields": ["name", {"each": "dates", "sep": "→"}]}  # fmt: skip
+    shaped = shape(_spec({"join": dates}, "text"), unit)
+    assert shaped == {"items": ["U1 현재 27.09 → 단축 27.08"]}
+
+
+def test_header_shape_compares_label_kind_help_and_editable_options() -> None:
+    """머리 꼴(F4 · F5) — 지금 앱 칸 설정과 새 서버 칸 설명을 같은 꼴로 짓고, 풍선 · 칸 갈래가
+    다르면 꼴 경고다. 읽기 표 · 잠긴 칸의 고름 선택지는 보이지 않아 뺀다. 빈 열은 갈래를 견주지
+    않는다."""
+    frame = pd.DataFrame({"공정": ["a"], "값": [1.5], "빈": [None]})
+    config = {
+        "공정": {"type_config": {"type": "selectbox", "options": [{"value": "a", "label": "A"}]}},
+        "값": {"type_config": {"type": "number", "format": "%.1f"}, "help": "풍선"},
+        "빈": {"type_config": {"type": "number"}},
+    }
+    read_only = fp_core.browser_header(frame, config)
+    assert read_only == [["공정", "text", "", []], ["값", "number", "풍선", []], ["빈", "", "", []]]
+    assert fp_core.browser_header(frame, config, editable=True)[0] == ["공정", "text", "", ["A"]]
+    left = fp_core.table_block(frame, header=read_only, keep_values=True)
+    same = fp_core.table_block(frame, header=read_only, keep_values=True)
+    assert fp_core._compare_table("t", left, same, True) == []
+    other = [read_only[0], ["값", "text", "", []], read_only[2]]
+    changed = fp_core.table_block(frame, header=other, keep_values=True)
+    found = fp_core._compare_table("t", left, changed, True)
+    assert [(item.code, item.severity) for item in found] == [
+        ("header", "warn"),
+        ("header-values", "warn"),
+    ]
+    assert fp_core.failed(found, strict=True) and not fp_core.failed(found)
+    assert fp_core.kind_class("percent", [0.5]) == "number"
+    assert fp_core.kind_class(None, [True, None]) == "checkbox"
+    assert fp_core.kind_class("date", ["2026-11-02"]) == "text"
+    assert fp_api.js_string(2.0) == "2" and fp_api.js_string(None) == ""

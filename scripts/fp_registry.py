@@ -53,6 +53,15 @@ APPTEST_SOURCES: Final = frozenset(
     }
     # 공정 Capa 상세(구획 머리 `#` 가 없음) — 본문 마크다운 · 지표 · 펼침 안 html · 위젯 이름표.
     | {"markdown", "metrics", "html", "keys"}
+    # 고르기 상자 하나의 선택지 글(위젯 key 로 찾음 — 보이는 이름표 `format_func` 를 입힌 글) ·
+    # 내려받기 단추 파일 이름(그린 차례).
+    | {"options", "downloads"}
+)
+# 새 서버 응답 덩이 안에서 React 가 그리는 자리를 지금 앱 덩이 꼴로 바꾸는 칸
+# (`fp_api.shape_payload`).
+API_SHAPES: Final = frozenset(
+    {"view", "path", "block", "columns", "pick", "item_field", "records", "filter", "drop"}
+    | {"figure_long", "join", "text"}
 )
 # 컴포넌트 자료에서 뜨는 몫 — 그리드 껍데기 본문(`body`) · feed 의 편집 범위 글(`scope`).
 COMPONENT_PARTS: Final = frozenset({"body", "scope"})
@@ -107,6 +116,9 @@ class Registry:
     # 새 서버 응답에만 있는 자료 덩이(지금 앱 짝 없음 — 새 화면 전용) → 까닭. `fp_api` 머리
     # `unregistered` 가 이것을 「등록표 밖 자료」 와 가른다.
     new_only: Mapping[str, str] = field(default_factory=dict)
+    # 지금 앱 짝은 있으나 이 덩이 통째로는 뜨지 않는 자료 덩이 → 지키는 곳(그 안 자료를 맞대는 다른
+    # 등록 덩이 · 서버 시험). 머리 `unregistered` 가 「등록표 밖 자료」 와 따로 적는다.
+    covered: Mapping[str, str] = field(default_factory=dict)
 
     def screen(self, screen_id: str) -> ScreenSpec:
         for screen in self.screens:
@@ -166,6 +178,7 @@ def parse(data: Mapping[str, Any]) -> Registry:
         contract=dict(data.get("contract") or {}),
         calc=dict(data.get("calc") or {}),
         new_only={str(key): str(value) for key, value in (data.get("new_only") or {}).items()},
+        covered={str(key): str(value) for key, value in (data.get("covered") or {}).items()},
     )
 
 
@@ -203,6 +216,8 @@ def problems(registry: Registry) -> list[str]:
             found.extend(f"{where}: {text}" for text in _apptest_problems(block))
             if block.api is not None and not (block.api.get("view") or block.api.get("path")):
                 found.append(f"{where}: api 자리에 view · path 가 없다")
+            if block.api is not None and set(block.api) - API_SHAPES:
+                found.append(f"{where}: 모르는 api 칸 {sorted(set(block.api) - API_SHAPES)}")
             if block.api is not None and block.today not in TODAY_KINDS:
                 found.append(
                     f"{where}: 새 서버 자리가 찬 덩이는 today({' · '.join(sorted(TODAY_KINDS))})를"
@@ -257,4 +272,6 @@ def _apptest_problems(block: BlockSpec) -> list[str]:
         return ["widgets 는 keys(위젯 key 목록) 또는 expander(카드 이름)가 있어야 한다"]
     if source == "texts" and not block.apptest.get("contains"):
         return ["texts 는 contains(찾을 글 조각)가 있어야 한다"]
+    if source == "options" and not block.apptest.get("key"):
+        return ["options 는 key(고르기 상자 위젯 key)가 있어야 한다"]
     return []

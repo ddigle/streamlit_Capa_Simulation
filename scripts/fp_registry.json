@@ -32,7 +32,9 @@
   "absent": "그 덩이가 이번 조건에 서지 않으면(빈 결과 상자의 표 등) blocks 에 키를 두지 않는다",
   "path": "등록표 api.path 가 있으면 view_path 꼴 밖의 그 경로를 부른다 — 껍데기 덩이: 메뉴 /api/v1/shell/manifest(덩이 이름 shell/menu) · 껍데기 알림 /api/v1/shell/status(shell/alerts). 응답 봉투는 같다",
   "unavailable": "창구가 200 이 아니거나 답하지 않으면 그 창구 덩이만 비우고(견주기가 「오른쪽에 없음」) 머리 unavailable 에 적는다. 200 인데 꼴이 틀리면 멈춘다",
-  "today": "덩이마다 today 를 밝힌다 — free(업무 오늘에 기대지 않음 — 날을 옮긴 지금 앱 판과 견줘 0 이었다) · depends(기댐). 서버가 본 오늘(meta.today)이 견줄 날과 다르면 fp_api 는 depends 덩이를 뜨지 않는다(머리 unavailable). meta.input 이 없거나 --sim · --eq 원본 정체와 다르면 멈춘다"
+  "today": "덩이마다 today 를 밝힌다 — free(업무 오늘에 기대지 않음 — 날을 옮긴 지금 앱 판과 견줘 0 이었다) · depends(기댐). 서버가 본 오늘(meta.today)이 견줄 날과 다르면 fp_api 는 depends 덩이를 뜨지 않는다(머리 unavailable). meta.input 이 없거나 --sim · --eq 원본 정체와 다르면 멈춘다",
+  "shape": "등록표 api 칸으로 응답 덩이 안 자리를 덩이 꼴로 바꾼다(scripts/fp_api.shape_payload — React 가 그리는 화면 상태 자료를 지문에만 쓰는 덩이 없이 맞대려고). pick: 걸음 목록(사전 열쇠 · 목록 차례, #n 은 n 번째 — 자리가 없으면 그 덩이는 서지 않음) · item_field: items 의 칸 하나를 글로 · records: rows(사전 목록)를 그 열 차례의 표로 · filter · drop: 표 줄 거르기(열 → 값) · 열 빼기 · figure_long: 그림 trace 마다 (x, 계열 이름, y) 긴 표 · join: {list?, each?, fields, skip?} — 고른 칸을 편 글(=글 은 React 가 박은 글 그대로, {each, fields?, sep?} 는 항목마다 sep 으로 이음, skip 은 상태 색 이름 · 풍선처럼 글로 서지 않는 열쇠)",
+  "unregistered": "등록표 밖 응답 덩이는 fp_api 머리 unregistered 에 적는다 — data(자료 · 짝 없음, 견줌이 정보 줄로 알림) · new_only(지금 앱 짝 없음 — 새 화면 전용, 등록표 new_only 에 까닭) · covered(지금 앱 짝은 있으나 통째로는 뜨지 않음 — 등록표 covered 에 지키는 곳) · meta(화면 꼴 글)"
  },
  "calc": {
   "about": "1단(계산 결과) 덩이 — 화면과 무관하게 리비전마다 뜬다(scripts/fp_service.py). 시나리오 · 리비전은 이름 대신 차례(S01r1).",
@@ -1597,6 +1599,26 @@
       "display": true
      },
      "today": "free"
+    },
+    {
+     "id": "reference_data/steps.routes",
+     "kind": "items",
+     "apptest": {
+      "source": "options",
+      "key": "capacity_step_route",
+      "dialog": true,
+      "session": {
+       "reference_dataset": "STEP",
+       "reference_data_open_dialog": "step"
+      }
+     },
+     "producer": "「STEP 추가·삭제」 팝업 복제 원본 · 삭제 대상 고르기 상자 선택지(app_pages/reference_data._step_route_choices) ↔ React 경로 목록 steps.routes 글",
+     "api": {
+      "path": "/api/v1/views/reference-data/STEP",
+      "block": "reference_data/steps.routes",
+      "item_field": "text"
+     },
+     "today": "free"
     }
    ]
   },
@@ -1860,6 +1882,77 @@
       "block": "calculation_result@확보율/heatmap"
      },
      "today": "free"
+    },
+    {
+     "id": "calculation_result@대당 Capa/files",
+     "kind": "text",
+     "apptest": {
+      "source": "downloads",
+      "contains": "Capa_Effective_Process_Capacity"
+     },
+     "producer": "표 제목 줄 내려받기 단추 파일 이름(table_toolbar — CSV · 엑셀, 조회기간이 든 이름) ↔ React 머리 덩이 files(csv · xlsx)",
+     "api": {
+      "view": "calculation-result/unit-capacity",
+      "block": "calculation_result@대당 Capa/heading",
+      "pick": [
+       "files"
+      ],
+      "join": {
+       "fields": [
+        "csv",
+        "xlsx"
+       ]
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "calculation_result@소요대수/files",
+     "kind": "text",
+     "tab": "소요대수",
+     "apptest": {
+      "source": "downloads",
+      "contains": "Capa_Required_Equipment"
+     },
+     "producer": "표 제목 줄 내려받기 단추 파일 이름(CSV · 엑셀) ↔ React 머리 덩이 files",
+     "api": {
+      "view": "calculation-result/required",
+      "block": "calculation_result@소요대수/heading",
+      "pick": [
+       "files"
+      ],
+      "join": {
+       "fields": [
+        "csv",
+        "xlsx"
+       ]
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "calculation_result@확보율/files",
+     "kind": "text",
+     "tab": "확보율",
+     "apptest": {
+      "source": "downloads",
+      "contains": "Capa_Securement_Rate"
+     },
+     "producer": "표 제목 줄 내려받기 단추 파일 이름(CSV) ↔ React 머리 덩이 files",
+     "api": {
+      "view": "calculation-result/securement",
+      "block": "calculation_result@확보율/heading",
+      "pick": [
+       "files"
+      ],
+      "join": {
+       "fields": [
+        "csv",
+        "xlsx"
+       ]
+      }
+     },
+     "today": "depends"
     }
    ]
   },
@@ -2161,6 +2254,62 @@
       "block": "process_capa_detail/card.condition"
      },
      "today": "depends"
+    },
+    {
+     "id": "process_capa_detail/evidence.cards",
+     "kind": "text",
+     "apptest": {
+      "source": "html",
+      "expander": "산출 근거",
+      "session": {
+       "process_detail_month": 202611
+      }
+     },
+     "producer": "React 산출 근거 카드(api/process_detail_view evidence_months — 그 달 cards 의 제목 · 식 · 곁 글) ↔ 지금 펼침 안 카드 html(components.process_capa_view.evidence_cards_html, 세션 process_detail_month)",
+     "api": {
+      "view": "process-capa-detail",
+      "block": "process_capa_detail/evidence.months",
+      "pick": [
+       "202611"
+      ],
+      "join": {
+       "list": "cards",
+       "fields": [
+        "title",
+        "formula",
+        "notes"
+       ]
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "process_capa_detail/evidence.cards.next",
+     "kind": "text",
+     "apptest": {
+      "source": "html",
+      "expander": "산출 근거",
+      "session": {
+       "process_detail_month": 202612
+      }
+     },
+     "producer": "같은 카드의 다음 달(지금 화면 세션 process_detail_month — 다음 달 단추) ↔ React evidence.months 그 달",
+     "api": {
+      "view": "process-capa-detail",
+      "block": "process_capa_detail/evidence.months",
+      "pick": [
+       "202612"
+      ],
+      "join": {
+       "list": "cards",
+       "fields": [
+        "title",
+        "formula",
+        "notes"
+       ]
+      }
+     },
+     "today": "depends"
     }
    ]
   },
@@ -2324,6 +2473,92 @@
       "block": "required_shortening/download.report_xlsx"
      },
      "today": "depends"
+    },
+    {
+     "id": "required_shortening/lob",
+     "kind": "text",
+     "apptest": {
+      "source": "html",
+      "contains": "계획 · LOB 요약"
+     },
+     "producer": "계획 · LOB 요약 html(required_shortening_panel._lob_markup) ↔ React lob 자료(제목 · 머리 「월」 · 달 · 줄 이름 · 칸 글 — 상태 색 이름 뺌)",
+     "api": {
+      "view": "required-shortening",
+      "block": "required_shortening/lob",
+      "join": {
+       "fields": [
+        "title",
+        "=월",
+        "months",
+        "rows"
+       ],
+       "skip": [
+        "status"
+       ]
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "required_shortening/cards",
+     "kind": "text",
+     "apptest": {
+      "source": "html",
+      "contains": "Cut-off"
+     },
+     "producer": "공정 카드 html(required_shortening_panel._card_markup — 공정마다 한 장) ↔ React cards 자료(이름 · Cut-off · 배지 · 달 · 줄 칸 글 · 호기 축 · 호기 줄 이름 · 날짜(→ 로 이음) · 결과 — 상태 색 이름 · 풍선 · 자리 수 뺌)",
+     "api": {
+      "view": "required-shortening",
+      "block": "required_shortening/cards",
+      "join": {
+       "list": "items",
+       "each": true,
+       "fields": [
+        "name",
+        "cutoff",
+        "badge",
+        "months",
+        "rows",
+        "units.axis",
+        {
+         "each": "units.rows",
+         "fields": [
+          "name",
+          {
+           "each": "dates",
+           "sep": "→"
+          },
+          "result"
+         ]
+        },
+        "units.empty"
+       ],
+       "skip": [
+        "status",
+        "title",
+        "left"
+       ]
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "required_shortening/card.months",
+     "kind": "items",
+     "apptest": {
+      "source": "options",
+      "key": "equipment_shortening_start_month_v1"
+     },
+     "producer": "조건 카드 시작 월 고르기 상자 선택지(required_shortening_panel — shortening_source.SHORTENING_START_KEY) ↔ React card.values.monthOptions 글",
+     "api": {
+      "view": "required-shortening",
+      "block": "required_shortening/card.values",
+      "pick": [
+       "monthOptions"
+      ],
+      "item_field": "label"
+     },
+     "today": "depends"
     }
    ]
   },
@@ -2441,6 +2676,24 @@
       "block": "constraint_simulation/alerts"
      },
      "today": "depends"
+    },
+    {
+     "id": "constraint_simulation/card.products",
+     "kind": "items",
+     "apptest": {
+      "source": "options",
+      "key": "constraint_sim_product"
+     },
+     "producer": "조건 카드 「제약 제품」 고르기 상자 선택지(app_pages/constraint_simulation — CONSTRAINT_PRODUCT_KEY) ↔ React card.product.options",
+     "api": {
+      "view": "constraint-simulation",
+      "block": "constraint_simulation/card",
+      "pick": [
+       "product",
+       "options"
+      ]
+     },
+     "today": "free"
     }
    ]
   },
@@ -2713,6 +2966,68 @@
       ],
       "index": "hidden",
       "display": true
+     }
+    },
+    {
+     "id": "available_equipment_status/cutoff",
+     "kind": "table",
+     "apptest": {
+      "source": "dialog_table",
+      "session": {
+       "available_equipment_open_dialog": "settings"
+      },
+      "heading": "공정별 Cut-off"
+     },
+     "producer": "「가용설비 설정」 팝업 공정별 Cut-off 편집 표(components.cutoff_management.render_cutoff_management ← persistence.equipment_cache.load_process_cutoff) ↔ React 팝업 자료 cutoff.rows",
+     "api": {
+      "view": "available-equipment",
+      "block": "available_equipment_status/cutoff",
+      "records": [
+       "공정",
+       "Cutoff일수",
+       "비고"
+      ]
+     },
+     "today": "free",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "공정"
+      ],
+      "index": "hidden"
+     }
+    },
+    {
+     "id": "available_equipment_status@Summary/weekly.figure",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "vega",
+      "order": 0,
+      "columns": [
+       "Weeknum",
+       "상태",
+       "대수"
+      ]
+     },
+     "producer": "React 주차별 막대 그림(api/available_equipment_view weekly_figure — trace 마다 x 주차 · y 대수) ↔ 지금 Altair 막대 자료(equipment_explorer._availability 긴 꼴)",
+     "api": {
+      "view": "available-equipment",
+      "block": "available_equipment_status@Summary/weekly.figure",
+      "figure_long": {
+       "x": "Weeknum",
+       "series": "상태",
+       "y": "대수"
+      }
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "Weeknum",
+       "상태"
+      ],
+      "index": "hidden"
      }
     }
    ]
@@ -3312,12 +3627,14 @@
      "producer": "활성 리비전 RQ_MODULE 공정(원본 · 이름 차례) → Proc Rename 「보유 공정 n개」 팝오버 표",
      "api": {
       "view": "admin-area",
-      "block": "admin_area/process_rename.available"
+      "block": "admin_area/process_rename.available",
+      "text": "js_string"
      },
      "today": "free",
      "normalize": {
       "ordered": true,
-      "index": "hidden"
+      "index": "hidden",
+      "display": true
      }
     },
     {
@@ -3332,25 +3649,6 @@
      "api": {
       "view": "admin-area",
       "block": "admin_area/process_rename.table"
-     },
-     "today": "free",
-     "normalize": {
-      "ordered": true,
-      "index": "hidden"
-     }
-    },
-    {
-     "id": "admin_area/display_order.table",
-     "kind": "table",
-     "apptest": {
-      "source": "dataframe",
-      "order": 2,
-      "count": 4
-     },
-     "producer": "persistence.cache.load_global_display_order → services.display_order.validate_display_order → 첫 범위(페이지 · 탭) 직접 편집 표",
-     "api": {
-      "view": "admin-area",
-      "block": "admin_area/display_order.table"
      },
      "today": "free",
      "normalize": {
@@ -3426,6 +3724,72 @@
      },
      "today": "free",
      "tab": "부대공정"
+    },
+    {
+     "id": "admin_area/display_order.rules",
+     "kind": "table",
+     "apptest": {
+      "source": "dataframe",
+      "order": 2,
+      "count": 4
+     },
+     "producer": "React 표시순서 편집 자료(api/admin_area display_order.rules — 모든 범위 줄) 가운데 첫 범위(기준 정보 · Lot측정률) ↔ 지금 화면 첫 범위 직접 편집 표(components.display_order_management)",
+     "api": {
+      "view": "admin-area",
+      "block": "admin_area/display_order.rules",
+      "filter": {
+       "페이지 구분": "기준 정보",
+       "탭 구분": "Lot측정률"
+      },
+      "drop": [
+       "페이지 구분",
+       "탭 구분"
+      ]
+     },
+     "today": "free",
+     "normalize": {
+      "ordered": true,
+      "index": "hidden"
+     }
+    },
+    {
+     "id": "admin_area@부하 예외/route_exceptions.options",
+     "kind": "items",
+     "tab": "부하 예외",
+     "apptest": {
+      "source": "options",
+      "key": "admin_route_exception_pick__buffer_x_core_chip"
+     },
+     "producer": "「부하 예외」 탭 산식 고르기 상자 선택지(components.route_load_exception_admin — 원본 공정 · 표시명 글) ↔ React route_exceptions.formulas 첫 산식 options 글",
+     "api": {
+      "view": "admin-area",
+      "block": "admin_area/route_exceptions",
+      "pick": [
+       "formulas",
+       "#0",
+       "options"
+      ],
+      "item_field": "text"
+     },
+     "today": "free"
+    },
+    {
+     "id": "admin_area@부하 예외/route_exceptions.status",
+     "kind": "text",
+     "tab": "부하 예외",
+     "apptest": {
+      "source": "texts",
+      "contains": "부하 예외 ·"
+     },
+     "producer": "「부하 예외」 탭 상태 줄(route_load_exception_admin.status_line — 판 · 공정 수 · 저장 시각) ↔ React route_exceptions.status",
+     "api": {
+      "view": "admin-area",
+      "block": "admin_area/route_exceptions",
+      "pick": [
+       "status"
+      ]
+     },
+     "today": "free"
     }
    ]
   },
@@ -3507,5 +3871,10 @@
     }
    ]
   }
- ]
+ ],
+ "covered": {
+  "available_equipment_status@Summary/card": "Summary 사이드바 카드 자료(공정 선택지 · 필터 · 기간). 지금 앱 공정 고르기는 공용 공정 팝업(components.process_field.render_process_filter — 위젯이 아니라 팝업 문맥 글)이라 AppTest 지문 뜨기 밖이다. 공정 표시명은 같은 표시명 규칙으로 짓는 process.table(공정별 내역 — 보이는 글 견줌)이, 공정으로 좁히기는 서버 시험 test_web_available_equipment::test_a_filter_narrows_the_weekly_count 가 본다",
+  "required_shortening/board": "표 둘은 board.table · board.imminent 로 등록했다(서버가 같은 객체를 싣는다 — shortening_view board_view). 남은 칸은 보드 제목 · 카드 차례 고르기 글 · 기한 임박 문턱(30 · 365)과 상자 이름(「기한 임박 n대 — …」 — 지금 앱은 펼침 이름표라 지문 뜨기 밖)이고 브라우저 점검(rs-shortening browse_check imminent)이 본다",
+  "required_shortening/cumulative": "누적 진척 띠 · 설정 팝업 자료. 합성 표본은 기록이 없어 띠는 React 가 박은 글(기록 없음 · 최종 목표 미지정 — parts.test.tsx)뿐이고, 기록 · 목표 쓰기와 다시 읽기는 서버 시험(test_web_required_shortening::test_records_and_the_goal_check_what_was_seen)과 브라우저 점검(browse_check — 654일 · 26-W26 목표 저장 뒤 띠)이 지킨다"
+ }
 }
