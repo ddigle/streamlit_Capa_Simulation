@@ -1449,7 +1449,11 @@ def check_fab_apply(
 
 
 def _refused(message: str) -> dict[str, Any]:
-    return {"accepted": False, "message": message, "draft": None}
+    """적용 거절 답 — 글은 맨 글로(지금 화면은 마크다운으로 그려 막은 역빗금 「10\\~400」 이 보이지
+    않는다 — 새 알림 칸은 마크다운을 안 그린다)."""
+    from capa_simulation.api.space_draft import plain_text
+
+    return {"accepted": False, "message": plain_text(message), "draft": None}
 
 
 def overlay_canvas_message(canvas: tuple[float, float], names: Sequence[str]) -> str:

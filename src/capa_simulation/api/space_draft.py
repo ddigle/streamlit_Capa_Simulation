@@ -52,9 +52,10 @@ Frames = tuple["pd.DataFrame", "pd.DataFrame", "pd.DataFrame"]
 # import 하면 화면을 그려 옮겨 적는다.
 FAB_SAVED_MESSAGE: Final = "S.PKG FAB 전체 배치를 저장했습니다. 설비 리비전과 무관한 현행값입니다."
 NOTHING_SAVED_MESSAGE: Final = "바뀐 내용이 없어 저장하지 않았습니다."
+# 지금 글은 단추 이름을 코드 글자(백틱)로 그린다 — 새 알림 칸은 마크다운을 안 그려 「…」 로 감싼다.
 FAB_DISCARD_HINT: Final = (
-    " FAB 대기분만 버리려면 Space 현황의 `저장 안 한 배치 변경` › `버리기` › "
-    "`FAB 배치만 버리기` 를 누르세요."
+    " FAB 대기분만 버리려면 Space 현황의 「저장 안 한 배치 변경」 › 「버리기」 › "
+    "「FAB 배치만 버리기」 를 누르세요."
 )
 REBUILT_MESSAGE: Final = (
     "다른 사용자가 설비 데이터를 저장해 저장하지 않은 배치 편집을 버렸습니다 — 최신 저장본으로 "

@@ -682,3 +682,24 @@ def test_a_fab_refused_save_that_wrote_equipment_keeps_only_the_fab_draft(world:
     space = _tab_call(app, "GET", "/space/draft", tab=mine)[1]["data"]
     assert space["rebuilt"] is None and space["rebuiltShort"] is None, space
     assert space["pending"] is True and space["parts"] == ["S.PKG FAB 전체 배치"], space
+
+
+def test_space_refusals_are_plain_text_without_markdown_escapes(world: Any) -> None:
+    """D8 — Space 알림 칸은 마크다운을 그리지 않으므로 거절 글에 막기 글자가 남지 않는다: FAB 적용
+    거절 「캔버스 폭은 10~400 …」 에 역빗금이 없고, FAB 거절 안내는 단추 이름을 백틱 대신 「…」 로
+    감싼다(지금 화면은 마크다운으로 그려 「10~400」 과 코드 글자로 보인다)."""
+    app, _repository = world
+    status, opened = _tab_call(app, "GET", "/space/fab/editor")
+    editor = opened["data"]["editor"]["data"]
+    body = {"epoch": editor["epoch"], "canvas": {"width": 5, "height": 100}, "marks": None}
+    status, refused = _tab_call(app, "POST", "/space/fab/apply", body)
+    message = refused["data"]["message"]
+    assert status == 200 and refused["data"]["accepted"] is False, refused
+    assert "10~400" in message and "\\" not in message, message
+    mine, theirs = TAB, "t-eqtools-0003"
+    _fab_canvas(app, 120, tab=mine)
+    _fab_canvas(app, 130, tab=theirs)
+    assert _tab_call(app, "POST", "/space/draft/save", {"note": ""}, tab=theirs)[0] == 200
+    status, answer = _tab_call(app, "POST", "/space/draft/save", {"note": ""}, tab=mine)
+    text = answer["data"]["message"]
+    assert "「FAB 배치만 버리기」" in text and "`" not in text, text
