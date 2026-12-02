@@ -263,11 +263,12 @@ def shell_modules_route(request: Request) -> JSONResponse:
 
 
 def admin_modules_route(request: Request) -> JSONResponse:
-    """J21 — Admin Area 벽(`admin.area`)을 지나야 낸다."""
+    """J21 — Admin Area 벽(`admin.area`)을 지나야 낸다(막히면 감사 한 줄 — `read_gate`)."""
+    from capa_simulation.api import read_gate
     from capa_simulation.api.app import envelope, refusal
     from capa_simulation.auth import grades
 
-    if not grades.allowed("admin.area"):
+    if read_gate.refused("admin.area"):
         return refusal(403, "admin_locked", grades.stop_text("admin.area", place="page"))
     return envelope(admin_status())
 

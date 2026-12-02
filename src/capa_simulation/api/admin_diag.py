@@ -25,7 +25,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from capa_simulation.api import admin_area, admin_walls
+from capa_simulation.api import admin_area, admin_walls, read_gate
 
 VIEW: Final = "admin_area"
 # 접속 · 작업 기록 한 번에 싣는 줄 상한(새것 먼저) — 기록이 커도 응답이 커지지 않게.
@@ -123,7 +123,7 @@ def diag_view(request: Request) -> JSONResponse:
     """GET /admin/diag — 진단 자리 넷의 보임 · 값."""
     from capa_simulation.api.app import envelope, refusal
 
-    if admin_area._locked():
+    if read_gate.refused("admin.area"):
         return refusal(403, "admin_locked", admin_area._admin_only_text())
     data = {
         "blocks": {
@@ -142,7 +142,9 @@ def audit_view(request: Request) -> JSONResponse:
     """GET /admin/audit?from=YYYY-MM-DD&to=YYYY-MM-DD — 기간의 기록 줄(새것 먼저, 상한)."""
     from capa_simulation.api.app import envelope, refusal
 
-    if admin_area._locked() or not audit_visible():
+    # 잠긴 Admin(등급)만 막힌 읽기 감사 한 줄이다 — 기록기가 꺼졌거나 실제 개발자가 아닌 것은 등급
+    # 거절이 아니라 탭이 서지 않는 자리다(`audit_visible`).
+    if read_gate.refused("admin.area") or not audit_visible():
         return refusal(403, "not_admin", AUDIT_LOCKED)
     from capa_simulation.audit import read, spool
     from capa_simulation.components import audit_log_view as screen

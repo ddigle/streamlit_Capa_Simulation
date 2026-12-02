@@ -9,7 +9,8 @@
 
 - **잠금**: 화면 등급으로 `admin.area`(개발자 몫)를 할 수 없으면 모든 창구가 403 `admin_locked`
   다 — 지금 화면의 잠금(`sso_identity.admin_area_locked`)과 같은 판정이고, 숨김만으로는 GET 이
-  막히지 않으므로 읽기에도 건다(설계 `api.md` 5-3). 「이 등급으로 보기」 동안도 잠긴다(화면
+  막히지 않으므로 읽기에도 건다(설계 `api.md` 5-3). 막힌 읽기도 쓰기처럼 감사 한 줄을 남긴다
+  (`read_gate` — 끝 검토 R6, 줄은 실제 등급으로만 본다). 「이 등급으로 보기」 동안도 잠긴다(화면
   판정이 보는 등급을 따른다 — 끄는 자리는 앱 정보 카드의 「끝내기」).
 - **쓰기**는 지금 화면이 부르는 같은 저장소 함수다(결정 1 — 지금 화면에 다시 잇지 않음). 저장소
   표지(`@audited` · `grades.gated`)가 두 번째 벽이다. 편집을 시작한 판(`expected_version`)은 꼭 받고
@@ -41,7 +42,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
-from capa_simulation.api import admin_walls, calc_entry, cell_text
+from capa_simulation.api import admin_walls, calc_entry, cell_text, read_gate
 from capa_simulation.api.write_gate import grade_refusal, refusal_parts
 
 if TYPE_CHECKING:
@@ -95,7 +96,8 @@ def _admin_only_text() -> str:
 
 
 def _require_open() -> None:
-    if _locked():
+    """읽기 창구 앞 잠금 — 막히면 감사 한 줄(`read_gate` — 쓰기 거절과 같은 줄)과 403."""
+    if read_gate.refused("admin.area"):
         raise AdminError(403, "admin_locked", _admin_only_text())
 
 

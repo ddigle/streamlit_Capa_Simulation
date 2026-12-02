@@ -12,7 +12,7 @@
 - **숨김 규칙은 서버도 막는다.** 운영 서버의 개발자가 아니면(`screen.unfinished` 를 못 하면) 구현 중
   화면(`PageSpec.unfinished` — 위 열 화면 모두)의 값을 내지 않고 403 과 멈춤 글(「개발자만 여는
   화면입니다」 + 「HOME 으로」 — 지금 `grade_ui.stop_unless`)을 낸다. 사이드바에서 빼는 것만으로는
-  주소 · 탭 · 알림으로 연 길을 막지 못한다.
+  주소 · 탭 · 알림으로 연 길을 막지 못한다. 막힌 읽기는 감사 한 줄이다(`read_gate`).
 
 글은 지금 화면 파일 · 부품의 글자 그대로를 옮겨 둔 것이다 — 화면 파일(`app_pages/…`)은 import 하면
 화면을 그리므로 글을 옮겼고, 시험(`tests/test_web_wave_a.py`)이 원문과 맞댄다. 실적 셋은 지금
@@ -127,12 +127,12 @@ def pending_tooltip(source: str, expects: tuple[str, ...], more_help: str) -> st
 
 
 def hidden(screen: str) -> bool:
-    """이 요청에 숨긴 구현 중 화면인가 — 지금 `app.py` 의 `locked` 와 같은 판정."""
-    from capa_simulation.api import shell_manifest
-    from capa_simulation.auth import grades
+    """이 요청에 숨긴 구현 중 화면인가 — 지금 `app.py` 의 `locked` 와 같은 판정. 숨겼으면 막힌 읽기
+    감사 한 줄을 남긴다(`read_gate` — 끝 검토 R6)."""
+    from capa_simulation.api import read_gate, shell_manifest
 
     spec = shell_manifest.screens_by_id().get(screen)
-    return bool(spec and spec["unfinished"]) and not grades.allowed("screen.unfinished")
+    return bool(spec and spec["unfinished"]) and read_gate.refused("screen.unfinished")
 
 
 def stop_payload(screen: str) -> dict[str, Any]:

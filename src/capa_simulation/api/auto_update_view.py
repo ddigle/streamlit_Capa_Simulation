@@ -68,11 +68,12 @@ def _wall_clock() -> datetime:
 
 
 def _gate_view() -> Response | None:
-    """탭을 볼 수 있는 등급(관리자부터)이 아니면 403 봉투 — 읽기 거절이라 감사 줄은 남기지 않는다(D6
-    — 지금 탭은 그 등급에게 숨는다)."""
+    """탭을 볼 수 있는 등급(관리자부터)이 아니면 403 봉투 — 막힌 읽기도 감사 한 줄(`read_gate` — 끝
+    검토 R6. 지금 탭은 그 등급에게 숨으므로 주소 · 기억된 값으로 부른 때만 선다)."""
+    from capa_simulation.api import read_gate
     from capa_simulation.auth import grades
 
-    if grades.allowed("auto_update.view"):
+    if not read_gate.refused("auto_update.view"):
         return None
     return _refusal(403, "grade", grades.refusal_text("auto_update.view"))
 

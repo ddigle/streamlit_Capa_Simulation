@@ -269,11 +269,12 @@ def test_admin_area_refuses_reads_and_writes_below_developer(
         response = http(host, "GET", V + target)
         assert response.status == 403, target
         assert json.loads(response.body)["error"] == "admin_locked"
-    assert events == [], "읽기 거절은 감사에 남기지 않는다"
+    # 막힌 읽기도 거절 한 번 = 감사 한 줄(끝 검토 R6 — 쓰기 거절과 같은 사건).
+    assert events == ["authz_fail_grade"] * 5
     status, body = _send(host, "PUT", "/admin/process-rename", {"rows": [], "expected_version": 1})
     assert status == 403 and body["error"] == "admin_locked"
     # 쓰기 거절 한 번 = 감사 한 줄(새 판은 창구를 바로 부를 수 있다 — D6).
-    assert events == ["authz_fail_grade"]
+    assert events == ["authz_fail_grade"] * 6
 
 
 def test_walled_admin_writes_below_developer_leave_one_audit_line_each(

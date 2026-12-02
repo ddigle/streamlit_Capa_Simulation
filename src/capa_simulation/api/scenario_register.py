@@ -281,12 +281,12 @@ def tab_texts(config: Mapping[str, Any]) -> dict[str, Any]:
 
 @_handled
 def tab_route(request: Request) -> Response:
-    """「DB 등록」 탭 값 — 실무자부터(지금 탭이 숨는 등급이면 403). 읽기 거절은 감사 줄을 남기지
-    않는다(D6)."""
-    from capa_simulation.api import app
+    """「DB 등록」 탭 값 — 실무자부터(지금 탭이 숨는 등급이면 403). 막힌 읽기도 감사 한 줄을
+    남긴다(`read_gate` — 끝 검토 R6)."""
+    from capa_simulation.api import app, read_gate
     from capa_simulation.auth import grades
 
-    if not grades.allowed("scenario.db_register"):
+    if read_gate.refused("scenario.db_register"):
         return _refusal(403, "grade", grades.refusal_text("scenario.db_register"))
     repository = _repository()
     config = configuration()

@@ -426,8 +426,9 @@ def test_writes_are_refused_below_the_manager_grade(
                 body=b"" if payload is None else json.dumps(payload).encode(),
             )
             assert response.status == 403, target
-        # 쓰기 둘(붙여넣기 적용 · 초기화)만 감사 한 줄씩 — 창 열기 · 양식은 읽기라 남기지 않는다.
-        assert [ev for ev, _action in events] == ["authz_fail_grade", "authz_fail_grade"]
+        # 거절 한 번 = 감사 한 줄 — 쓰기 둘(붙여넣기 적용 · 초기화)에 막힌 읽기 둘(창 열기 · 양식 —
+        # 끝 검토 R6)도 같은 사건 · 같은 동작이다.
+        assert events == [("authz_fail_grade", "target.availability")] * 4
     finally:
         grades.install_caller_source(before or request_context.api_caller)
 

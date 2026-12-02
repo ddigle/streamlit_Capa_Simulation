@@ -73,6 +73,7 @@
 - `src/capa_simulation/api/production_plan.py`
 - `src/capa_simulation/api/production_plan_view.py`
 - `src/capa_simulation/api/qual_deadline_tool.py`
+- `src/capa_simulation/api/read_gate.py`
 - `src/capa_simulation/api/reference_data.py`
 - `src/capa_simulation/api/scenario_edits.py`
 - `src/capa_simulation/api/scenario_mgmt.py`

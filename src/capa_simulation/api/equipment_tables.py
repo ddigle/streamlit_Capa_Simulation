@@ -1205,7 +1205,10 @@ async def template_route(request: Request) -> Response:
     if target is None:
         return _refuse(TableError(404, "not_found", BAD_TARGET))
     await run_in_threadpool(warm_imports)
-    if not _allowed(_action_of(target)):
+    from capa_simulation.api import read_gate
+
+    if read_gate.refused(_action_of(target)):
+        # 막힌 읽기도 감사 한 줄(끝 검토 R6) — 응답은 앞 판 그대로.
         from capa_simulation.auth import grades
 
         return _refuse(TableError(403, "grade", grades.refusal_text(_action_of(target))))

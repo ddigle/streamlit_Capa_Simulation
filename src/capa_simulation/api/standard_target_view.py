@@ -41,7 +41,7 @@ from typing import TYPE_CHECKING, Any, Final
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
-from capa_simulation.api import calc_entry
+from capa_simulation.api import calc_entry, read_gate
 from capa_simulation.api.write_gate import grade_refusal
 
 if TYPE_CHECKING:
@@ -1492,7 +1492,7 @@ def paste_form(opened: Opened) -> dict[str, Any]:
     from capa_simulation.persistence.equipment_cache import load_standard_target_availability
     from capa_simulation.settings import EQUIPMENT_DUCKDB_PATH
 
-    if not grades.allowed(PASTE_ACTION):
+    if read_gate.refused(PASTE_ACTION):
         raise ViewError(403, "grade", grades.refusal_text(PASTE_ACTION))
     try:
         load_standard_target_availability(opened.equipment_database)
@@ -1624,7 +1624,7 @@ def template_csv_route(request: Request) -> Response:
     from capa_simulation.auth import grades
 
     try:
-        if not grades.allowed(PASTE_ACTION):
+        if read_gate.refused(PASTE_ACTION):
             raise ViewError(403, "grade", grades.refusal_text(PASTE_ACTION))
         params = parse_params(request.query_params)
         source, selected = _open(request, params)
@@ -1720,7 +1720,7 @@ def clear_form_route(request: Request) -> JSONResponse:
     from capa_simulation.api.app import refusal
     from capa_simulation.auth import grades
 
-    if not grades.allowed(PASTE_ACTION):
+    if read_gate.refused(PASTE_ACTION):
         return refusal(403, "grade", grades.refusal_text(PASTE_ACTION))
     return _write_answer(clear_form())
 

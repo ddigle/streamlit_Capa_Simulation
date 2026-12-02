@@ -188,7 +188,10 @@ def guide_view(request: Request) -> JSONResponse:
     if screen not in known or not path.is_file():
         return refusal(404, "no_guide", "이 화면의 Guide 가 없습니다.")
     admin = shell_manifest.declarations()["support"]["admin_area"]
-    if screen == admin and not grades.allowed("admin.area"):
+    # 잠긴 Admin 의 Guide 는 막힌 읽기 — 감사 한 줄(`read_gate` — 끝 검토 R6).
+    from capa_simulation.api import read_gate
+
+    if screen == admin and read_gate.refused("admin.area"):
         return refusal(403, "admin_locked", "개발자만 여는 화면입니다.")
     title = next(
         item["title"] for item in shell_manifest.declarations()["screens"] if item["id"] == screen
