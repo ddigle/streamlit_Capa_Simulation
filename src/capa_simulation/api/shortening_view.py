@@ -70,7 +70,7 @@ UNITS_CSV: Final = "equipment_shortening_units_csv"
 ALL_LEVELS_CSV: Final = "equipment_shortening_units_all_levels_csv"
 MONTHS_CSV: Final = "equipment_shortening_months_csv"
 REPORT_XLSX: Final = "equipment_shortening_report_xlsx"
-# 진척 비교를 고른 질의만 — 지금 `progress_csv_file` 의 key(`shortening_progress_panel._PROGRESS_CSV_KEY`).
+# 진척 비교를 고른 질의만 — 지금 `progress_csv_file` 의 key(패널 `_PROGRESS_CSV_KEY`).
 PROGRESS_CSV: Final = "equipment_shortening_progress_csv"
 FILE_KEYS: Final = (UNITS_CSV, ALL_LEVELS_CSV, MONTHS_CSV, PROGRESS_CSV, REPORT_XLSX)
 FILE_BLOCKS: Final[Mapping[str, str]] = {
@@ -156,8 +156,10 @@ def _month(raw: str | None, name: str) -> int | None:
 def parse_ask(query: Mapping[str, str]) -> Ask:
     """질의를 읽는다. 꼴 밖이면 422 — 범위 밖 목표는 받는 범위 거부와 같은 글이다."""
     from capa_simulation.components.shortening_board import (
-        HIGHLIGHT_FROM_DETAIL,
         _HIGHLIGHT_BADGES as HIGHLIGHT_SOURCES,
+    )
+    from capa_simulation.components.shortening_board import (
+        HIGHLIGHT_FROM_DETAIL,
     )
     from capa_simulation.components.target_level_field import read_level_entry
     from capa_simulation.services.static_qual_schedule import BASES
@@ -194,7 +196,7 @@ def parse_ask(query: Mapping[str, str]) -> Ask:
     if upeh_raw:
         if not upeh_raw.lstrip("-").isdigit():
             raise ViewRequestError(422, "bad_upeh", "UPEH 가정 꼴이 아닙니다.")
-        # 지금 칸(`_settle_percent`)과 같다 — 범위 밖 값은 가까운 끝으로(공정 Capa 상세 창구와 같다).
+        # 지금 칸(`_settle_percent`)과 같다 — 범위 밖 값은 가까운 끝으로(공정 Capa 상세와 같다).
         upeh = clamp_percent(int(upeh_raw))
     highlight_from = (query.get("highlight_from") or "").strip() or HIGHLIGHT_FROM_DETAIL
     if highlight_from not in HIGHLIGHT_SOURCES:
@@ -257,7 +259,7 @@ class Opened:
     upeh: int = 100
     upeh_from: int | None = None
     upeh_to: int | None = None
-    # UPEH 가정 칸 — 선택지(조회기간 가운데 이번 달 이후)와 다진 구간(지금 `render_upeh_assumption_controls`).
+    # UPEH 가정 칸 — 선택지(조회기간 가운데 이번 달 이후)와 다진 구간(지금 UPEH 칸 규칙).
     upeh_options: tuple[int, ...] = ()
     upeh_raw: tuple[int, int] | None = None
     assumption: Any = None
@@ -504,8 +506,9 @@ def open_view(query: Mapping[str, str], ask: Ask | None = None) -> Opened:
 
 
 def settle_assumption(opened: Opened, context: Any) -> None:
-    """UPEH 가정 칸 값을 다진다 — 지금 `render_upeh_assumption_controls` 와 같은 규칙(선택지는 사이드바
-    조회기간 가운데 이번 달 이후 · 선택지 밖 달은 끝 달로 · 시작이 끝보다 늦으면 바꿔 읽음). 이 화면은
+    """UPEH 가정 칸 값을 다진다 — 지금 `render_upeh_assumption_controls` 와 같은 규칙(선택지는
+    사이드바 조회기간 가운데 이번 달 이후 · 선택지 밖 달은 끝 달로 · 시작이 끝보다 늦으면 바꿔
+    읽음). 이 화면은
     가정을 계획에 걸지 않는다 — 기준선 저장 거절(`baseline_refusal`)만 이 값을 본다."""
     from capa_simulation.components.upeh_assumption_controls import assumption_month_options
     from capa_simulation.services.upeh_assumption import UpehAssumption
@@ -1284,7 +1287,8 @@ def highlight_badge_text(ask: Ask) -> str | None:
 
 
 def highlight_notice(opened: Opened, ask: Ask) -> dict[str, Any] | None:
-    """강조 카드 위 한 줄 — 지금 `render_highlight_notice` 와 같은 글(맞대지 못한 공정 · 공용 설정 밖)과
+    """강조 카드 위 한 줄 — 지금 `render_highlight_notice` 와 같은 글(맞대지 못한 공정 · 공용 설정
+    밖)과
     「강조 끄기」. 강조가 없으면 None."""
     from capa_simulation.services.korean_particle import topic_particle
 
@@ -1394,7 +1398,7 @@ def board(
             if order_name == ORDER_WORSENED_FIRST and not compared
             else None
         ),
-        # 줄 → 원본 공정(보드 줄을 누르면 그 공정을 강조 — 지금 `_pick_board_row`). 표 「공정」 칸은 표시명.
+        # 줄 → 원본 공정(보드 줄을 누르면 그 공정을 강조 — 지금 `_pick_board_row`). 표 칸은 표시명.
         "rowProcesses": [[opened.labels.label(p), str(p)] for p in order],
         "dueDays": due,
         "dueMax": DUE_DAYS_MAX,
@@ -1415,12 +1419,15 @@ def board(
             ),
             "kindHelp": IMMINENT_KIND_HELP,
         },
-        "delayed": delayed_view(opened, delayed) if compared else {"text": f"이행 지연 {_EMPTY}", "help": DELAYED_HELP},
+        "delayed": delayed_view(opened, delayed)
+        if compared
+        else {"text": f"이행 지연 {_EMPTY}", "help": DELAYED_HELP},
     }
 
 
 def delayed_view(opened: Opened, delayed: Any) -> dict[str, Any]:
-    """이행 지연 상자(진척 비교) — 지금 `_render_delayed` 의 제목 · 빈 줄 · 표 꼴(날짜 글 · 빈 칸 「—」)."""
+    """이행 지연 상자(진척 비교) — 지금 `_render_delayed` 의 제목 · 빈 줄 · 표 꼴(날짜 글 · 빈 칸
+    「—」)."""
     import pandas as pd
 
     frame = delayed if delayed is not None else pd.DataFrame()
@@ -1539,9 +1546,11 @@ FILE_LABELS: Final[Mapping[str, str]] = {
 
 
 def file_bytes(opened: Opened, key: str, ask: Ask | None = None) -> tuple[str, bytes] | None:
-    """내려받기 한 벌 — 지금 화면 단추와 같은 함수로(CSV 셋 · 진척 비교 CSV · 진척 보고). 진척 비교를
+    """내려받기 한 벌 — 지금 화면 단추와 같은 함수로(CSV 셋 · 진척 비교 CSV · 진척 보고). 진척
+    비교를
     고른 질의(`ask.compare`)면 지금 `_render_progress` 처럼 기준선의 기준으로 견준 계획의 CSV 셋에
-    「진척 비교 CSV」 를 더하고 「진척 보고」 에 진척 비교 · 이행 지연 시트를 싣는다. 못 지으면 None."""
+    「진척 비교 CSV」 를 더하고 「진척 보고」 에 진척 비교 · 이행 지연 시트를 싣는다. 못 지으면
+    None."""
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
     from capa_simulation.services import simulation_cache
 
@@ -1819,7 +1828,8 @@ def fill(total: dict[str, Any] | None, this_week: Any) -> dict[str, Any]:
 def baseline_refusal(opened: Opened) -> str | None:
     """기준선 · 넣기를 막을 까닭 — 화면 `_baseline_refusal` · 패널 `_save_context` 와 같은 차례(샘플
     fleet → 공식 발행 쌍 아님 → UPEH 가정 켜짐). 저장된 리비전을 여는 새 서버에는 미저장 시나리오
-    편집이 없다. UPEH 가정은 걸 구간이 있을 때만 든다(지금 `_save_context` 의 `assumption.active`)."""
+    편집이 없다. UPEH 가정은 걸 구간이 있을 때만 든다(지금 `_save_context` 의
+    `assumption.active`)."""
     from capa_simulation.components.equipment_scenario_status import baseline_equipment_refusal
 
     if opened.no_units:
@@ -1830,7 +1840,8 @@ def baseline_refusal(opened: Opened) -> str | None:
     refusal = baseline_equipment_refusal(opened.session)
     if refusal is None and opened.assumption is not None and opened.assumption.active:
         refusal = (
-            f"UPEH 가정 {opened.assumption.percent}% 가 켜져 있어 기준선을 저장하지 않습니다 — 조건 카드의 "
+            f"UPEH 가정 {opened.assumption.percent}% 가 켜져 있어 기준선을 저장하지 않습니다 — "
+            "조건 카드의 "
             "「UPEH 가정」을 100% 로 되돌린 뒤 저장하세요. 기준선·진척 비교는 늘 공식 계획입니다."
         )
     return refusal
@@ -1914,8 +1925,9 @@ def baselines(opened: Opened, ask: Ask) -> dict[str, Any]:
 
 def gone_baseline_note(name: str) -> dict[str, Any]:
     """`RS-06` — 보던 기준선이 목록에서 사라져(다른 사용자나 다른 탭에서 지움) 진척 비교를 껐다(지금
-    `_report_gone_baseline` 과 같은 글). 화면이 비교 칸을 「비교 안 함」 으로 돌리고 알림창에 보낸다.
-    이름은 화면이 보던 선택지 이름(질의 `compare_name`)이다 — 지운 기준선은 서버가 더 읽을 수 없다."""
+    `_report_gone_baseline` 과 같은 글). 화면이 비교 칸을 「비교 안 함」 으로 돌리고 알림창에
+    보낸다. 이름은 화면이 보던 선택지 이름(질의 `compare_name`)이다 — 지운 기준선은 서버가 더
+    읽을 수 없다."""
     from capa_simulation import alerts
     from capa_simulation.components.shortening_progress_panel import (
         BASELINE_GONE_ALERT,
@@ -2277,8 +2289,9 @@ def progress_branch(
     *,
     total: dict[str, Any] | None,
 ) -> bool:
-    """진척 비교 갈래(지금 `_render_body` 의 `compared is not None`) — 그렸으면 참. 기준선을 못 읽었으면
-    데이터 Error 마크와 알림만 싣고 거짓(일반 보기로 이어 그린다 — 지금 `load_selected_baseline`)."""
+    """진척 비교 갈래(지금 `_render_body` 의 `compared is not None`) — 그렸으면 참. 기준선을 못
+    읽었으면 데이터 Error 마크와 알림만 싣고 거짓(일반 보기로 이어 그린다 — 지금
+    `load_selected_baseline`)."""
     from capa_simulation.api import shortening_progress_view as progress
     from capa_simulation.components.equipment_scenario_status import shortening_equipment_basis
     from capa_simulation.components.required_shortening_panel import (
@@ -2346,10 +2359,16 @@ def progress_branch(
         for key in (UNITS_CSV, ALL_LEVELS_CSV, MONTHS_CSV)
     ]
     items.append(
-        {"key": progress.PROGRESS_CSV, "label": progress.PROGRESS_CSV_LABEL, "fileName": progress_name}
+        {
+            "key": progress.PROGRESS_CSV,
+            "label": progress.PROGRESS_CSV_LABEL,
+            "fileName": progress_name,
+        }
     )
     if REPORT_XLSX in names:
-        items.append({"key": REPORT_XLSX, "label": FILE_LABELS[REPORT_XLSX], "fileName": names[REPORT_XLSX]})
+        items.append(
+            {"key": REPORT_XLSX, "label": FILE_LABELS[REPORT_XLSX], "fileName": names[REPORT_XLSX]}
+        )
     out[f"{VIEW}/downloads"] = {"label": "내려받기", "items": items}
     return True
 

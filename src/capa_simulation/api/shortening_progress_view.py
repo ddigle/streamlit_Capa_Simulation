@@ -1,10 +1,12 @@
-# Purpose: 필요 단축 일정 진척 비교(기준선을 고른 화면)의 요약 · 범위 주의 · 보드 · 두 줄 카드 · 내려받기 값을 짓는다.
+# Purpose: 필요 단축 일정 진척 비교 화면의 요약 · 범위 주의 · 보드 · 두 줄 카드 · 파일 값을 짓는다.
 
-"""진척 비교 창구 몫 — 지금 `required_shortening_panel._render_body` 의 비교 갈래와 `_render_progress`.
+"""진척 비교 창구 몫 — 지금 `required_shortening_panel._render_body` 비교 갈래 ·
+`_render_progress`.
 
 기준선을 고르면 지금 화면은 KPI · LOB · 일반 카드 대신 진척 비교 요약(합계 과거 → 현재 · 호기 변동 ·
-기준선) → 내려받기 줄(CSV 셋 + 「진척 비교 CSV」 + 「진척 보고」 에 진척 비교 · 이행 지연 시트) → 범위
-주의 한 줄 → 공정 진척 보드(「기준선 대비」 · 「이행 지연」 칸과 이행 지연 상자) → 공정 카드(호기마다
+기준선) → 내려받기 줄(CSV 셋 + 「진척 비교 CSV」 + 「진척 보고」 에 진척 비교 · 이행 지연
+시트) → 범위 주의 한 줄 → 공정 진척 보드(「기준선 대비」 · 「이행 지연」 칸과 이행 지연 상자) →
+공정 카드(호기마다
 과거 · 현재 두 줄) → 지금 범위 밖 공정(접은 상자)을 그린다. 계산은 지금 함수 그대로다 — 짝짓기
 `simulation_cache.shortening_progress`, 카드 목록 · 달 축 `shortening_progress_panel.progress_view`,
 범위 주의 `scope_note`, 이행 지연 `shortening_watch.delayed_units`, CSV
@@ -13,9 +15,9 @@
 - **같은 기준으로 견준다**(보드 답 Q14 (가)) — 기준선의 현재 일정 기준이 조건 카드 전환과 다르면 그
   기준의 계획(`Opened.plan_for`)과 견주고, 이 보기의 숫자 · CSV · 「기준선 저장」 이 얼릴 계획도 그
   계획이다(`shown_keyed`). 「이번 주 값 넣기」 의 화면 합계는 전환 쪽 그대로다.
-- **보일 값은 서버가 짓는다**(결정 4) — 요약 · 카드 · 호기 줄은 HTML 이 아니라 구조 값(글 · 색 갈래 이름 ·
-  자리 백분율)이다. 글은 패널 마크업 함수의 조각(`_badge` · `_movement` · `_detail` · `_change_text` ·
-  `_withheld_help` …)을 그대로 불러 짓고, 색은 그 조각이 고른 토큰을 갈래 이름(accent · increase ·
+- **보일 값은 서버가 짓는다**(결정 4) — 요약 · 카드 · 호기 줄은 HTML 이 아니라 구조 값(글 · 색
+  갈래 이름 · 자리 백분율)이다. 글은 패널 마크업 함수의 조각(`_badge` · `_movement` · `_detail` ·
+  `_change_text` · `_withheld_help` …)을 그대로 불러 짓고, 색은 그 조각이 고른 토큰을 갈래 이름(accent · increase ·
   muted · text)으로 바꿔 싣는다 — 테마를 바꿔도 다시 묻지 않는다.
 - 「진척 보고」 시트 머리 조건 줄(`_report_heading`)은 지금 함수가 세션(시나리오 줄 · 미저장 편집)을
   읽어 그 꼴을 서버 재료로 다시 짓는다 — 시나리오 줄은 머리 띠 위 줄(`shell_status.header`)이고,
@@ -62,8 +64,7 @@ def compared_plan(opened: Opened, compare_id: str) -> Compared | None:
     except BOOTSTRAP_ERRORS as exc:
         return Compared(
             error=(
-                "기준선을 읽지 못해 진척 비교를 하지 않았습니다 — "
-                + bootstrap_error_message(exc)
+                "기준선을 읽지 못해 진척 비교를 하지 않았습니다 — " + bootstrap_error_message(exc)
             )
         )
     if not baseline.has_level(opened.level):
@@ -206,7 +207,9 @@ def summary(view: Any, baseline: Any, *, level: float, current_basis: str | None
 
 
 # --------------------------------------------------------------------------- 카드
-def _lane(need: date | None, secure: date | None, axis: Any, *, virtual: bool, past: bool, tone: str) -> dict[str, Any] | None:
+def _lane(
+    need: date | None, secure: date | None, axis: Any, *, virtual: bool, past: bool, tone: str
+) -> dict[str, Any] | None:
     """`_lane` 의 값 — 과거는 가는 선 · 빈 원, 현재는 굵은 선 · 찬 원, 가상 · 남는 호기는 ◌ 하나."""
     from capa_simulation.components.shortening_timeline import timeline_position
 
@@ -226,7 +229,9 @@ def _lane(need: date | None, secure: date | None, axis: Any, *, virtual: bool, p
     }
 
 
-def _lane_text(need: date, secure: date | None, days: int | None, *, virtual: bool, today: date) -> dict[str, str]:
+def _lane_text(
+    need: date, secure: date | None, days: int | None, *, virtual: bool, today: date
+) -> dict[str, str]:
     """`_lane_text` 의 값 — 앞 글과 굵은 끝 말(「신규」 · 「남는 호기」 · 「−N일」)."""
     from capa_simulation.components.shortening_progress_panel import _SPARE
     from capa_simulation.components.shortening_timeline import month_day
@@ -241,7 +246,9 @@ def _lane_text(need: date, secure: date | None, days: int | None, *, virtual: bo
     }
 
 
-def _unit(row: Mapping[str, Any], axis: Any, today: date, *, late: bool, manager: str | None) -> dict[str, Any]:
+def _unit(
+    row: Mapping[str, Any], axis: Any, today: date, *, late: bool, manager: str | None
+) -> dict[str, Any]:
     """`_unit_markup` 의 값 — 호기 하나의 두 줄."""
     from capa_simulation.components.shortening_progress_panel import (
         _DELAYED,
@@ -289,7 +296,10 @@ def _unit(row: Mapping[str, Any], axis: Any, today: date, *, late: bool, manager
         )
         now_text: dict[str, Any] = {"text": gone, "bold": None, "tone": _tone(badge_color)}
     else:
-        now_text = {**_lane_text(now_need, now_secure, now_days, virtual=virtual, today=today), "tone": None}
+        now_text = {
+            **_lane_text(now_need, now_secure, now_days, virtual=virtual, today=today),
+            "tone": None,
+        }
     past_text = (
         {"text": "—", "bold": None}
         if past_need is None
@@ -326,8 +336,16 @@ def _unit(row: Mapping[str, Any], axis: Any, today: date, *, late: bool, manager
     }
 
 
-def units(rows: Any, months: Sequence[int], *, today: date, delayed: frozenset[str] = frozenset(), managers: Mapping[str, str] | None = None) -> dict[str, Any]:
-    """`_units_markup` 의 값 — 같은 달 축(화면의 모든 카드가 함께 쓴다) · 격자선 · 오늘 · 호기 두 줄."""
+def units(
+    rows: Any,
+    months: Sequence[int],
+    *,
+    today: date,
+    delayed: frozenset[str] = frozenset(),
+    managers: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """`_units_markup` 의 값 — 같은 달 축(화면의 모든 카드가 함께 쓴다) · 격자선 · 오늘 · 호기
+    두 줄."""
     from capa_simulation.components.shortening_timeline import timeline_axis, timeline_position
     from capa_simulation.services.month_columns import month_label
 
@@ -344,7 +362,10 @@ def units(rows: Any, months: Sequence[int], *, today: date, delayed: frozenset[s
     today_left = round(timeline_position(today, axis), 3) if axis[0] <= today < axis[1] else None
     step = max(1, -(-len(months) // _MAX_AXIS_LABELS))
     labels = [
-        {"text": month_label(m), "left": round(timeline_position(date(m // 100, m % 100, 1), axis), 3)}
+        {
+            "text": month_label(m),
+            "left": round(timeline_position(date(m // 100, m % 100, 1), axis), 3),
+        }
         for m in list(months)[::step]
     ]
     out = [
@@ -372,7 +393,8 @@ def card(
     managers: Mapping[str, str] | None = None,
     highlight: str | None = None,
 ) -> dict[str, Any]:
-    """`progress_card_markup` 의 값 — 머리 합계 과거 → 현재 · 증감(뺀 몫은 풍선) · 지연 표지 · 호기 두 줄."""
+    """`progress_card_markup` 의 값 — 머리 합계 과거 → 현재 · 증감(뺀 몫은 풍선) · 지연 표지 ·
+    호기 두 줄."""
     from capa_simulation.components.shortening_progress_panel import (
         _DELAYED,
         _change_text,
@@ -424,8 +446,9 @@ def report_heading(
     equipment_label: str | None,
     caution: Any,
 ) -> tuple[tuple[str, str], ...]:
-    """`_report_heading` 과 같은 줄 — 시나리오 줄은 머리 띠 위 줄(새 서버 `shell_status.header`)이고,
-    조건 표지는 저장된 리비전 · 저장본 설비라 서지 않는다(샘플 fleet 이면 진척 비교가 서지 않는다)."""
+    """`_report_heading` 과 같은 줄 — 시나리오 줄은 머리 띠 위 줄(새 서버
+    `shell_status.header`)이고, 조건 표지는 저장된 리비전 · 저장본 설비라 서지 않는다(샘플
+    fleet 이면 진척 비교가 서지 않는다)."""
     from capa_simulation.api.shell_status import header
     from capa_simulation.components.required_shortening_panel import _REPORT_NAMES_MAX
     from capa_simulation.components.shortening_progress_panel import SCOPE_NOTE_TITLE
@@ -475,8 +498,16 @@ class ProgressBuilt:
     blocks: dict[str, Any]
 
 
-def build(opened: Opened, ask: Ask, chosen: Compared, *, equipment_label: str | None, highlight_badge: str | None) -> ProgressBuilt:
-    """`_render_progress` 의 값 — 요약 · 범위 주의 · 보드 · 카드 · 지금 범위 밖 카드 · 진척 보고 재료."""
+def build(
+    opened: Opened,
+    ask: Ask,
+    chosen: Compared,
+    *,
+    equipment_label: str | None,
+    highlight_badge: str | None,
+) -> ProgressBuilt:
+    """`_render_progress` 의 값 — 요약 · 범위 주의 · 보드 · 카드 · 지금 범위 밖 카드 · 진척
+    보고 재료."""
     import pandas as pd
 
     from capa_simulation.api.shortening_view import board, highlight_notice
@@ -604,8 +635,8 @@ def _attach_links(
     equipment: Any,
     equipment_label: str | None,
 ) -> None:
-    """카드 밑 「공정 Capa 상세에서 근거 보기」 · 「도면에서 보기」 — 일반 보기와 같은 링크(견준 계획의
-    목표 · 달 · 층). 샘플 fleet 이면 숨긴다(진척 비교는 그때 서지 않는다)."""
+    """카드 밑 「공정 Capa 상세에서 근거 보기」 · 「도면에서 보기」 — 일반 보기와 같은 링크(견준
+    계획의 목표 · 달 · 층). 샘플 fleet 이면 숨긴다(진척 비교는 그때 서지 않는다)."""
     from capa_simulation.components.shortening_board import detail_link_params, space_link_params
     from capa_simulation.services.shortening_watch import detail_numbers
     from capa_simulation.services.space_shortening_layer import shortening_space_floors
@@ -636,7 +667,8 @@ def _attach_links(
 
 
 def progress_csv(built: ProgressBuilt, opened: Opened) -> tuple[str, bytes]:
-    """「진척 비교 CSV」 — 지금 `progress_csv_file` 와 같은 바이트 · 이름(저장 안 한 고침 꼬리 없음)."""
+    """「진척 비교 CSV」 — 지금 `progress_csv_file` 와 같은 바이트 · 이름(저장 안 한 고침 꼬리
+    없음)."""
     from capa_simulation.services import simulation_cache
     from capa_simulation.services.required_shortening import level_percent
 

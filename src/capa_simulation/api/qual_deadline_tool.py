@@ -1,4 +1,4 @@
-# Purpose: 필요 단축 일정 「Qual 마감 계산기」 팝업의 입력을 받아 마감 · 월 점검 결과와 보일 글을 짓는다.
+# Purpose: 「Qual 마감 계산기」 팝업 입력으로 호기 마감 · 월 점검 결과와 보일 글을 짓는다.
 
 """Qual 마감 계산기 창구(설계 `api-catalog.md` E25 — 순수 계산, 쓰기 없음).
 
@@ -11,12 +11,12 @@
 - `GET /views/required-shortening/qual-deadline` — 처음 여는 세션의 예시 입력(오늘은 업무 오늘)과
   그 결과. 지문 대조(`scripts/fp_api.py`)도 이 덩이를 뜬다(지금 앱은 팝업을 연 판).
 - `POST /tools/qual-deadline` — `{"state": 입력, "action": "compute" | "paste" | "reset" | "clear",
-  "text": 붙여넣기 글}`. `paste` 는 지금 「표에 넣기」 와 같은 규칙(`parse_pasted_months`)으로 1월부터
-  갈고 원본 토스트 글을 `notice` 로 싣는다(넣은 줄이 없으면 info — 거절이 아니다). `reset` · `clear`
+  "text": 붙여넣기 글}`. `paste` 는 지금 「표에 넣기」 와 같은 규칙(`parse_pasted_months`)으로
+  1월부터 갈고 원본 토스트 글을 `notice` 로 싣는다(넣은 줄이 없으면 info — 거절이 아니다). `reset` · `clear`
   는 지금 「예시로 되돌리기」 · 「모두 비우기」 와 같은 값을 돌려준다.
 
-칸 범위는 지금 위젯과 같다 — Cut-off 0 ~ 365, 연도 2000 ~ 2100, 오늘 2000-01-01 ~ 2100-12-31. 범위 밖
-값은 받지 않는다(지금 칸이 확정하지 않는 값 — 화면이 앞 값으로 되돌린다).
+칸 범위는 지금 위젯과 같다 — Cut-off 0 ~ 365, 연도 2000 ~ 2100, 오늘 2000-01-01 ~ 2100-12-31.
+범위 밖 값은 받지 않는다(지금 칸이 확정하지 않는 값 — 화면이 앞 값으로 되돌린다).
 """
 
 from __future__ import annotations
@@ -96,7 +96,9 @@ def _number(raw: Any, name: str) -> float | None:
     if raw is None or raw == "":
         return None
     if isinstance(raw, bool) or not isinstance(raw, int | float):
-        raise ToolRequestError(422, f"bad_{name}", f"{FIELDS[name]['label']} 칸 값이 수가 아닙니다.")
+        raise ToolRequestError(
+            422, f"bad_{name}", f"{FIELDS[name]['label']} 칸 값이 수가 아닙니다."
+        )
     return float(raw)
 
 
@@ -135,9 +137,7 @@ def parse_state(raw: Any) -> Any:
             raise ToolRequestError(422, "bad_months", "달 입력은 객체입니다.")
         units = row.get("units")
         months.append(
-            QualMonthInput(
-                parse_number(row.get("target")), units if isinstance(units, str) else ""
-            )
+            QualMonthInput(parse_number(row.get("target")), units if isinstance(units, str) else "")
         )
     return QualDeadlineInput(
         cutoff_days=cutoff, year=year, base_units=base, today=today, months=tuple(months)
@@ -166,7 +166,9 @@ def state_of(inputs: Any) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- 결과
-def _table(columns: Sequence[str], rows: list[tuple[str, ...]], helps: Mapping[str, str]) -> dict[str, Any]:
+def _table(
+    columns: Sequence[str], rows: list[tuple[str, ...]], helps: Mapping[str, str]
+) -> dict[str, Any]:
     return {
         "columns": [
             {
@@ -205,7 +207,11 @@ def result_blocks(inputs: Any, example_today: date) -> dict[str, Any]:
     return {
         f"{VIEW_PREFIX}.kpis": {
             "items": [
-                {"label": "마감 낸 호기", "value": f"{kpis.unit_count}대", "help": KPI_HELP["units"]},
+                {
+                    "label": "마감 낸 호기",
+                    "value": f"{kpis.unit_count}대",
+                    "help": KPI_HELP["units"],
+                },
                 {
                     "label": "가장 이른 마감",
                     "value": format_short_day(earliest) if earliest else "—",
@@ -252,11 +258,21 @@ def fixed_texts() -> dict[str, Any]:
     return {
         "intro": INTRO_TEXT,
         "fields": {name: dict(value) for name, value in FIELDS.items()},
-        "paste": {"title": "엑셀에서 한 번에 붙여넣기", "label": "엑셀 붙여넣기 칸", "help": PASTE_HINT, "apply": "표에 넣기"},
+        "paste": {
+            "title": "엑셀에서 한 번에 붙여넣기",
+            "label": "엑셀 붙여넣기 칸",
+            "help": PASTE_HINT,
+            "apply": "표에 넣기",
+        },
         "reset": "예시로 되돌리기",
         "clear": "모두 비우기",
         "exampleBadge": "지금 값은 예시입니다",
-        "headings": {"inputs": "입력", "results": "결과", "units": "호기별 Qual 마감", "checks": "월 점검"},
+        "headings": {
+            "inputs": "입력",
+            "results": "결과",
+            "units": "호기별 Qual 마감",
+            "checks": "월 점검",
+        },
         "limits": {
             "cutoff": [0, MAX_CUTOFF_DAYS],
             "year": [MIN_YEAR, MAX_YEAR],
@@ -295,7 +311,7 @@ def run(payload: Mapping[str, Any], example_today: date) -> dict[str, Any]:
     if action == "clear":
         return answer(cleared_input(inputs), example_today)
     if action == "paste":
-        # 지금 `_apply_pasted_months` — 1월부터 붙여 넣은 줄 수만큼 달을 갈고 그 뒤 달은 그대로 둔다.
+        # 지금 `_apply_pasted_months` — 1월부터 붙여 넣은 줄 수만큼 갈고 그 뒤 달은 둔다.
         pasted = parse_pasted_months(str(payload.get("text") or ""))
         merged = list(inputs.months) + [QualMonthInput()] * (MONTHS_PER_YEAR - len(inputs.months))
         for row, month in enumerate(pasted.months):

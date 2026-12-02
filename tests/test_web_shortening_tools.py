@@ -1,9 +1,10 @@
-# Purpose: 새 서버 필요 단축 일정 Qual 마감 계산기 · UPEH 가정 칸 · 강조 공정 덩이가 지금 화면과 같은 글을 내는지 본다.
+# Purpose: 새 서버 필요 단축 일정 계산기 · UPEH 칸 · 강조 · 진척 비교가 지금 화면과 같은지 본다.
 
 """필요 단축 일정 3차 몫(`api/qual_deadline_tool.py` · `api/shortening_view.py`).
 
 - **Qual 마감 계산기** — 창구는 지금 팝업이 부르는 서비스 함수(`compute_qual_deadlines` ·
-  `unit_table_rows` · `check_table_rows` · `parse_pasted_months` · `example_input` · `cleared_input`)로
+  `unit_table_rows` · `check_table_rows` · `parse_pasted_months` · `example_input` ·
+  `cleared_input`)로
   짓는다. 예시 결과 표는 지문 대조(`qual.units` · `qual.checks`)가 지금 앱 팝업과 맞대고, 여기서는
   붙여넣기 · 되돌리기 · 비우기 · 범위 밖 칸 · 소수 목표가 지금 칸 규칙과 같은지 본다.
 - **UPEH 가정** — 이 화면 숫자에는 걸지 않는다(계획 지문 · CSV 그대로). 켜면 조건 카드 「이 화면
@@ -18,12 +19,16 @@ DB · 업무 「오늘」 은 `test_web_required_shortening` 의 시험 서버�
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from datetime import date
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+import pytest
+import test_web_required_shortening as base
 from asgi_driver import http
-from test_web_required_shortening import DAY, VIEW, _blocks, _get, host  # noqa: F401 — 시험 서버
+from test_web_required_shortening import DAY, VIEW, _blocks, _get
 
 from capa_simulation.api import qual_deadline_tool
 from capa_simulation.components.upeh_assumption_controls import NOT_APPLIED_HELP, NOT_APPLIED_MARK
@@ -37,6 +42,12 @@ from capa_simulation.services.qual_deadline import (
 )
 
 TOOL = "/api/v1/tools/qual-deadline"
+
+
+@pytest.fixture
+def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
+    """`test_web_required_shortening` 의 시험 서버 그대로(같은 DB · 업무 「오늘」 스위치)."""
+    yield from base.host._get_wrapped_function()(tmp_path, monkeypatch)
 
 
 def _post(app: Any, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
@@ -186,7 +197,9 @@ def test_the_upeh_assumption_marks_the_card_and_refuses_a_baseline_but_keeps_the
         assert field["swapped"] == "UPEH 적용 시작이 끝보다 늦어 바꿔 읽었습니다."
     assert "UPEH 가정 150%" in assumed["required_shortening/save"]["refusal"]
     # 이 화면 숫자는 늘 공식 계획 — 지문 · KPI 가 같다.
-    assert assumed["required_shortening/save"]["token"] == plain["required_shortening/save"]["token"]
+    assert (
+        assumed["required_shortening/save"]["token"] == plain["required_shortening/save"]["token"]
+    )
     assert assumed.get("required_shortening/kpis") == plain.get("required_shortening/kpis")
     items = assumed["required_shortening/card.conditions"]["items"]
     assert NOT_APPLIED_MARK in items and "100% 로" in items
@@ -310,19 +323,22 @@ def test_a_baseline_deleted_elsewhere_turns_the_comparison_off_with_an_event(hos
 
 
 def test_saving_while_comparing_on_another_basis_freezes_the_shown_plan(host: Any) -> None:
+    from capa_simulation import settings
     from capa_simulation.api import shortening_view
     from capa_simulation.persistence.equipment_cache import (
         load_shortening_baseline,
         load_shortening_baselines,
     )
-    from capa_simulation import settings
 
     master_basis = quote("설비 마스터")
     baseline_id = _save_baseline(host, "기준선 M", f"basis={master_basis}")
     # 전환은 Static 인데 기준선은 설비 마스터 — 진척 비교는 그 기준의 계획을 보이고 그것을 얼린다.
     blocks = _blocks(host, f"compare={baseline_id}")
     summary = blocks["required_shortening/progress.summary"]
-    assert summary["reference"]["lines"][-1] == "현재 일정 기준 설비 마스터 — 이 기준으로 견줌(전환은 Static)"
+    assert (
+        summary["reference"]["lines"][-1]
+        == "현재 일정 기준 설비 마스터 — 이 기준으로 견줌(전환은 Static)"
+    )
     token = blocks["required_shortening/save"]["token"]
     opened = shortening_view.open_view({"today": DAY.split("=")[1], "basis": "설비 마스터"})
     assert token == shortening_view.plan_token(opened.keyed)
@@ -336,4 +352,7 @@ def test_saving_while_comparing_on_another_basis_freezes_the_shown_plan(host: An
     assert response.status == 200, response.body[:300]
     database = str(settings.EQUIPMENT_DUCKDB_PATH.resolve())
     saved = next(s for s in load_shortening_baselines(database) if s.name == "기준선 N")
-    assert load_shortening_baseline(database, saved.baseline_id).summary.schedule_basis == "설비 마스터"
+    assert (
+        load_shortening_baseline(database, saved.baseline_id).summary.schedule_basis
+        == "설비 마스터"
+    )
