@@ -337,11 +337,12 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       const kind: FlashKind = answer.saved ? 'success' : (answer.kind ?? 'info')
       setResult({ kind, text: answer.message })
       flash(answer.message, kind)
-      // 저장하지 않은 답이 새 편집본을 싣는 때 — 이 누름이 남의 저장을 처음 알아채 다시 연 표(버림 알림)이거나, FAB 만 썼다.
+      // 저장하지 않은 답이 새 편집본을 싣는 때 — 이 누름이 남의 저장을 처음 알아채 다시 연 표(버림 알림)이거나, FAB 만 썼다. 어느
+      // 쪽이든 저장본이 바뀌었다 — 껍데기 설비 줄(공식 vN) · 다른 화면도 다시 받게 한다(지금 앱은 그 회차에 사이드바를 새로 그린다).
       if (!answer.saved && !answer.equipmentSaved && answer.draft) {
         adopt(answer.draft)
         setTableEpoch((value) => value + 1)
-        if (kind === 'success') void invalidateSharedData(queryClient)
+        void invalidateSharedData(queryClient)
       }
       // FAB 만 거부되고 설비 쪽은 썼다 — 표 · 쌍 · 다른 화면은 저장에 성공한 것과 같다(Space 「배치 저장」 과 같은 길).
       if ((answer.saved || answer.equipmentSaved) && answer.draft) {
