@@ -90,6 +90,8 @@ export function RowEditor(props: {
                 </th> : null}
               {columns.map((column) => (
                 <th key={column.name} scope="col" title={column.help ?? undefined}>
+                  {/* 고칠 수 있는 칸 머리의 연필 표지(지금 st.data_editor 머리). */}
+                  {column.readOnly || props.readOnly ? null : <Icon name="edit" className="adm-editor-pen" />}
                   {column.label}
                   {column.help ? <Icon name="help" className="adm-editor-help" /> : null}
                 </th>
@@ -129,7 +131,8 @@ export function RowEditor(props: {
                           value={text}
                           onChange={(event) => edit(r, c, event.target.value)}
                         >
-                          {column.required ? null : <option value="">(비움)</option>}
+                          {/* 빈 값은 빈 칸으로 보인다(지금 고르기 칸 — 「(비움)」 같은 글이 없다). */}
+                          {column.required ? null : <option value="" aria-label="(비움)" />}
                           {(column.options ?? []).map((option) => (
                             <option key={option} value={option}>
                               {option}
