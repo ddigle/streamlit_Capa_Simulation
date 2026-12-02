@@ -315,7 +315,9 @@ def _replace_baseline(item: EquipmentDraft, frame: pd.DataFrame) -> str | None:
     frames = item.state.frames
     had_undo = bool(item.state.undo)
     item.state = replace(item.state, frames=(frame, frames[1], frames[2]), undo=())
-    item.view = build_view(item.state, item.context, item.floor_canvases, item.today)
+    item.view = build_view(
+        item.state, item.context, item.floor_canvases, item.today, official=item.official
+    )
     item.rev += 1
     return GRID_UNDO_CLEARED if had_undo else None
 

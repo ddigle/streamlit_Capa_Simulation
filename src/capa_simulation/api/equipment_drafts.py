@@ -14,7 +14,9 @@
 - **표 모양**은 `build_grid_view` → `grid_data` · `loader_data` · `changes_data` 그대로다(칸 정의 ·
   잠금 · 바뀐 칸 · 오류 표지가 지금 표와 같다). 칸 결과(오류 · 경고)는 저장과 같은 인자로
   `equipment_master_issues` 를 돌린다. 표 단위 오류 줄 · 다른 표 한 줄은 편집본 세 표 몫만
-  싣는다(`table_extras`). 일정 확인 표지(`alerts`)는 아직 싣지 않는다(가정 — open_points).
+  싣는다(`table_extras`). 일정 확인 표지(`alerts`)는 지금 `_alerts` 와 같은 판정이다(가정 설비
+  시나리오면 공식 일정 기준 — `equipment_loader.confirmation_alerts`). 불러오기 줄 재료 · 불러오기는
+  `api.equipment_loader` 몫이다.
 - **op**(`POST /equipment/drafts/{id}/ops`): `apply_ops` 의 op 낱말(cell · paste · set · shift ·
   delete · restore · revert · official · add · undo) 그대로 받고, 응답은 **바뀐 줄만**(줄 payload ·
   사라진 줄 · 옮김 지도 · 결과 글 · 수)이다(screens-equip 2-1 ⑨ — 칸마다 표 전체를 받지 않는다).
@@ -108,6 +110,10 @@ class EquipmentDraft:
     # 「새 호기」 초안 번호 — `GridState.draft_seq` 는 `apply_ops` 가 돌려준 상태에 실리지 않아 여기
     # 들고 op 마다 얹는다(지금 화면은 세션 초안 번호 — `_new_draft`).
     draft_seq: int = 0
+    # 일정 확인이 볼 공식 스냅샷(가정 설비 시나리오만 — 지금 페이지 `official_snapshot`).
+    official: Any = None
+    # 못 찾은 설비명(설비명 불러오기만, 다음 불러오기 · 목록 비우기까지 — 지금 `MISSING_KEY`).
+    missing: tuple[str, ...] = ()
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
@@ -241,8 +247,12 @@ def table_extras(state: GridState) -> tuple[tuple[str, ...], str]:
     return table_errors(state.frames), others_line(state.frames, state.saved)
 
 
-def build_view(state: GridState, context: GridContext, canvases: Any, today: date) -> GridView:
-    """표 모양 — 칸 결과는 저장과 같은 인자(캔버스 · 오늘)로 돌린다."""
+def build_view(
+    state: GridState, context: GridContext, canvases: Any, today: date, *, official: Any = None
+) -> GridView:
+    """표 모양 — 칸 결과는 저장과 같은 인자(캔버스 · 오늘)로 돌린다. 일정 확인 표지는 편집본
+    설비 마스터와 오늘로(`official` — 가정 설비 시나리오면 공식 스냅샷) 다시 본다."""
+    from capa_simulation.api.equipment_loader import confirmation_alerts
     from capa_simulation.services.equipment_grid import GridSource, build_grid_view
     from capa_simulation.services.equipment_validation import equipment_master_issues
 
@@ -257,6 +267,7 @@ def build_view(state: GridState, context: GridContext, canvases: Any, today: dat
         renames=state.renames,
         overlay=state.overlay,
         issues=issues,
+        alerts=confirmation_alerts(state.frames[1], official, state.renames.units, today),
         table_errors=table_errors,
         others=others,
     )
@@ -279,7 +290,9 @@ def follow_today(item: EquipmentDraft) -> None:
         return
     item.today = today
     item.context = replace(item.context, today=today)
-    item.view = build_view(item.state, item.context, item.floor_canvases, today)
+    item.view = build_view(
+        item.state, item.context, item.floor_canvases, today, official=item.official
+    )
 
 
 def _fresh(database: str, session: EquipmentSession, today: date, handle: DraftHandle) -> Any:
@@ -290,17 +303,21 @@ def _fresh(database: str, session: EquipmentSession, today: date, handle: DraftH
         raise DraftError(409, "no_snapshot", NO_SNAPSHOT)
     frames = (snapshot.baseline.copy(), snapshot.equipment.copy(), snapshot.downtime.copy())
     saved = (snapshot.baseline.copy(), snapshot.equipment.copy(), snapshot.downtime.copy())
+    from capa_simulation.api.equipment_loader import confirmation_official
+
     context, canvases = _context(database, session, today)
     state = GridState(frames=frames, saved=saved)
+    official = confirmation_official(database, session)
     return EquipmentDraft(
         handle=handle,
         database=database,
         session=session,
         context=context,
         state=state,
-        view=build_view(state, context, canvases, today),
+        view=build_view(state, context, canvases, today, official=official),
         today=today,
         floor_canvases=canvases,
+        official=official,
     )
 
 
@@ -338,7 +355,8 @@ def unsaved_count(item: EquipmentDraft) -> int:
 
 def full_payload(item: EquipmentDraft, *, notice: str | None = None) -> dict[str, Any]:
     """편집본 전체 — 열 때 · 버린 뒤 · 저장 뒤."""
-    from capa_simulation.services.equipment_grid import changes_data, grid_data, loader_data
+    from capa_simulation.api.equipment_loader import loader_payload
+    from capa_simulation.services.equipment_grid import changes_data, grid_data
 
     follow_today(item)
     loaded = item.state.loaded
@@ -353,7 +371,7 @@ def full_payload(item: EquipmentDraft, *, notice: str | None = None) -> dict[str
         "downtimeEditable": grades.allowed("equipment.downtime"),
         "session": item.session.label(),
         "grid": grid_data(item.view, loaded),
-        "loader": loader_data(item.view, loaded),
+        "loader": loader_payload(item),
         "changes": changes_data(item.view),
         "summary": _summary(item),
         "notice": notice,
@@ -432,84 +450,16 @@ def _rows_by_id(view: GridView, loaded: Sequence[str]) -> dict[str, Any]:
 
 
 def load(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
-    """불러오기 — 설비명 목록 · 공정소분류 · id(「저장 전 변경」 에서 연 호기) · 전체 · 비우기 ·
-    빼기. 새로 든 호기는 위로(지금 `load_ids`). 결과 글은 지금 `_on_load` · `_on_clear` 글
-    그대로(알림창)."""
-    from dataclasses import replace
+    """불러오기 — 지금 표 트리거 `load` 꼴 그대로(`equipment_loader.load`)."""
+    from capa_simulation.api import equipment_loader
 
-    from capa_simulation.services.equipment_contract import EQUIPMENT_ID_COLUMN
-    from capa_simulation.services.equipment_grid import (
-        COLUMN_INDEX,
-        GRID_ROW_LIMIT,
-        all_load_ids,
-        load_ids,
-    )
-
-    with item.lock:
-        view = item.view
-        state = item.state
-        message: dict[str, str] | None = None
-        if body.get("clear"):
-            loaded: tuple[str, ...] = ()
-            result = {"added": 0, "already": 0, "cut": 0}
-            message = {"kind": "info", "text": "목록을 비웠습니다 — 고친 내용은 그대로 남습니다"}
-        elif isinstance(body.get("unload"), list):
-            drop = {str(row_id) for row_id in body["unload"]}
-            loaded = tuple(row_id for row_id in state.loaded if row_id not in drop)
-            result = {"added": 0, "already": 0, "cut": 0}
-        else:
-            known = set(view.index.live) | set(view.index.deleted)
-            kind = "names"
-            if body.get("all"):
-                ids = all_load_ids(state.frames[1], view.index)
-                kind = "all"
-            elif isinstance(body.get("ids"), list):
-                ids = [str(row_id) for row_id in body["ids"] if str(row_id) in known]
-                kind = "ids"
-            else:
-                names = {str(name).strip() for name in body.get("names") or [] if str(name).strip()}
-                processes = {str(name) for name in body.get("processes") or []}
-                position = COLUMN_INDEX["공정소분류"]
-                ids = [
-                    row_id
-                    for row_id in view.index.live
-                    if view.names[row_id] in names
-                    or (processes and view.values[row_id][position] in processes)
-                ]
-            outcome = load_ids(state.loaded, ids)
-            loaded = outcome.loaded
-            result = {"added": outcome.added, "already": outcome.already, "cut": outcome.cut}
-            if kind != "ids":
-                label = str(body.get("label") or "") or ("전체" if kind == "all" else "")
-                text = (
-                    f"{label} — {outcome.added:,}대를 새로 불러왔습니다"
-                    if label
-                    else f"{outcome.added:,}대를 새로 불러왔습니다"
-                )
-                if outcome.already:
-                    text += f"({outcome.already:,}대는 이미 목록에 있음)"
-                if outcome.cut or (kind == "all" and len(view.index.live) > GRID_ROW_LIMIT):
-                    message = {
-                        "kind": "warning",
-                        "text": (
-                            f"앞 {GRID_ROW_LIMIT:,}대만 불러왔습니다 — 공정·설비명으로 좁혀 "
-                            "불러오세요"
-                        ),
-                    }
-                else:
-                    message = {"kind": "success" if outcome.added else "info", "text": text}
-        item.state = replace(state, loaded=loaded)
-        item.rev += 1
-        payload = full_payload(item)
-        payload["loaded_result"] = result
-        payload["result"] = message
-        payload["column"] = EQUIPMENT_ID_COLUMN
-        return payload
+    return equipment_loader.load(item, body)
 
 
 def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """op 를 얹고 바뀐 줄만 돌려준다(옮김 지도 · 끼운 형제 · 결과 글 · 수 포함)."""
-    from capa_simulation.services.equipment_grid import apply_ops, changes_data, loader_data
+    from capa_simulation.api.equipment_loader import loader_payload
+    from capa_simulation.services.equipment_grid import apply_ops, changes_data
 
     if len(ops) > OPS_PER_REQUEST:
         raise DraftError(413, "too_many_ops", "한 번에 보낼 수 있는 편집 수를 넘었습니다.")
@@ -542,7 +492,9 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
                 if texts is not None:
                     kept = {"seq": item.draft_seq, "values": kept_draft(texts)}
         if result.changed:
-            item.view = build_view(item.state, item.context, item.floor_canvases, item.today)
+            item.view = build_view(
+                item.state, item.context, item.floor_canvases, item.today, official=item.official
+            )
             item.rev += 1
         after = _rows_by_id(item.view, item.state.loaded)
         changed = [row for row_id, row in after.items() if before.get(row_id) != row]
@@ -580,7 +532,7 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
             "refused": result.refused,
             "summary": _summary(item),
             "changes": changes_data(item.view),
-            "loader": loader_data(item.view, item.state.loaded) if result.changed else None,
+            "loader": loader_payload(item) if result.changed else None,
             # 딸린 비가동 행이 바뀌었다(이름 바꿈 · 호기 지움 · 되돌리기) — 화면이 비가동 일정 작은
             # 편집표를 다시 읽는다(지금 `frames_changed` — 그 표의 편집표만 버린다).
             "tableChanged": bool(result.frames_changed[2]),
@@ -596,7 +548,9 @@ def discard(item: EquipmentDraft) -> dict[str, Any]:
         loaded = item.state.loaded
         fresh = _fresh(item.database, item.session, item.today, item.handle)
         item.state = replace(fresh.state, loaded=loaded)
-        item.view = build_view(item.state, item.context, item.floor_canvases, item.today)
+        item.view = build_view(
+            item.state, item.context, item.floor_canvases, item.today, official=item.official
+        )
         item.rev += 1
         return full_payload(item)
 
@@ -805,7 +759,8 @@ async def read_route(request: Request) -> JSONResponse:
 
 
 async def load_route(request: Request) -> JSONResponse:
-    """POST /equipment/drafts/{id}/load {names? · processes? · all? · clear?} — 불러온 목록."""
+    """POST /equipment/drafts/{id}/load {kind · ids · missing · label | ids | unload | clear} —
+    불러온 목록."""
     try:
         item = _found(request)
         body = await _body(request)

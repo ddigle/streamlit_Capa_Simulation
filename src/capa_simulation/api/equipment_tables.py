@@ -485,7 +485,9 @@ def _rebuild(
     if undo is not None:
         state = replace(state, undo=undo)
     item.state = state
-    item.view = build_view(item.state, item.context, item.floor_canvases, item.today)
+    item.view = build_view(
+        item.state, item.context, item.floor_canvases, item.today, official=item.official
+    )
     item.rev += 1
 
 
@@ -601,8 +603,9 @@ def undo(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
     """「한 단계 되돌리기」 — 지금 `_undo_step`. 응답은 편집본 op 창구와 같은 꼴(바뀐 줄만) + 비가동
     표 다시 읽기 표지."""
     from capa_simulation.api import equipment_drafts
+    from capa_simulation.api.equipment_loader import loader_payload
     from capa_simulation.services.equipment_bulk_delete import restore_rows
-    from capa_simulation.services.equipment_grid import changes_data, loader_data, undo_step_tables
+    from capa_simulation.services.equipment_grid import changes_data, undo_step_tables
 
     base = str(body.get("base") or item.context.base)
     has_rows = "rows" in body
@@ -628,7 +631,7 @@ def undo(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
                 "notices": notices,
                 "tableChanged": True,
                 "changes": changes_data(item.view),
-                "loader": loader_data(item.view, item.state.loaded),
+                "loader": loader_payload(item),
             }
         touches = bool(steps) and undo_step_tables(steps[-1])[2]
         applied = False

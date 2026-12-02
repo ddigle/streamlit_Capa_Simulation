@@ -439,7 +439,20 @@ def test_the_master_grid_and_loader_match_what_the_screen_gives_its_grid(
     for name in ("columns", "colSets", "lockSets", "lockReasons", "scenario", "newRowsLocked"):
         assert opened["grid"][name] == table[name], name
     assert opened["grid"]["rows"] == table["rows"] == []
-    for name in ("names", "ids", "processes", "conditions", "total", "limit", "newRowsLocked"):
+    for name in (
+        "names",
+        "ids",
+        "processes",
+        "conditions",
+        "alertIds",
+        "missing",
+        "loadedCount",
+        "total",
+        "limit",
+        "firstData",
+        "newEnabled",
+        "newRowsLocked",
+    ):
         assert opened["loader"][name] == loader[name], name
 
 

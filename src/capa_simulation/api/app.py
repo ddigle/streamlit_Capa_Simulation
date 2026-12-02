@@ -367,6 +367,7 @@ def api_app() -> ASGIApp:
         calculation_result_view,
         constraint_simulation_view,
         equipment_drafts,
+        equipment_loader,  # 설비 마스터 불러오기 줄 재료(읽기 — 지문 덩이)
         equipment_scenario_tools,
         equipment_tables,  # 설비 마스터 비가동 일정 작은 편집표 · 엑셀·CSV 넣기 · 양식
         equipment_units,  # 설비 마스터 오른쪽 칸 · 기존 보유대수 작은 편집표
@@ -414,6 +415,7 @@ def api_app() -> ASGIApp:
         *scenario_mgmt.routes(),
         *available_equipment_view.ROUTES,
         *equipment_drafts.ROUTES,
+        *equipment_loader.ROUTES,
         *equipment_units.ROUTES,
         *equipment_tables.ROUTES,
         *admin_area.routes(),

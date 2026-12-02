@@ -3341,6 +3341,34 @@
      }
     },
     {
+     "id": "available_equipment_status/master.loader",
+     "kind": "value",
+     "apptest": {
+      "source": "component",
+      "name": "equipment_master_grid._GRID",
+      "key": "equipment_grid_loader",
+      "pick": [
+       "names",
+       "ids",
+       "processes",
+       "conditions",
+       "alertIds",
+       "total",
+       "limit",
+       "loadedCount",
+       "firstData",
+       "newEnabled",
+       "newRowsLocked"
+      ]
+     },
+     "producer": "설비 마스터 불러오기 줄 재료 — equipment_grid.loader_data(설비명 · 행 id · 공정 대수 · 조건 칸 번호 · 「일정 확인 n대」 호기(equipment_master_tab._alerts ↔ api.equipment_loader.confirmation_alerts) · 전체 · 첫 데이터 · 새 호기) ← 편집본 저장본 · 오늘(base · 불러온 목록 · 못 찾은 설비명 · 팝업 닫힘 수 · 메뉴 key 는 뺌)",
+     "api": {
+      "path": "/api/v1/equipment/loader",
+      "block": "available_equipment_status/master.loader"
+     },
+     "today": "depends"
+    },
+    {
      "id": "available_equipment_status/history.revisions",
      "kind": "table",
      "apptest": {
