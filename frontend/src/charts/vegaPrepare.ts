@@ -1,5 +1,5 @@
-// Altair 그림 명세의 브라우저 쪽 손질 — Streamlit 1.63 ArrowVegaLiteChart(useVegaElementPreprocessor)가 vega-embed 에 넘기기 전에
-// 하는 일 그대로: 0 이하 폭 · 높이 지우기 → 테마 설정을 명세 설정 밑에 깔기(배열은 통째로 바꿈) → 제목 길이 한도 → 폭 맞춤이면 폭을
+// Purpose: Altair 그림 명세의 브라우저 쪽 손질 — Streamlit 1.63 ArrowVegaLiteChart(useVegaElementPreprocessor)가 vega-embed 에 넘기기 전에 하는 일 그대로.
+// 0 이하 폭 · 높이 지우기 → 테마 설정을 명세 설정 밑에 깔기(배열은 통째로 바꿈) → 제목 길이 한도 → 폭 맞춤이면 폭을
 // 그림 칸 폭으로(세로로 쌓은 단순 그림은 칸마다) → 아래 여백이 없으면 20. 이름 붙은 색(Streamlit 색 이름)을 테마 색으로 바꾸는
 // 일은 하지 않는다 — 서버 그림은 색을 값으로 싣는다.
 import type { VegaPayload, VegaSpec } from './vegaTypes.ts'

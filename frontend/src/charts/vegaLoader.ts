@@ -1,4 +1,5 @@
-// Altair 그림 엔진을 늦게 받는다 — 그림이 처음 그려질 때 import() 한 번(첫 화면 묶음에 싣지 않는다). 판이 못박은 판과 다르면 멈춘다.
+// Purpose: Altair 그림 엔진을 늦게 받는다 — 그림이 처음 그려질 때 import() 한 번(첫 화면 묶음에 싣지 않는다).
+// 판이 못박은 판과 다르면 멈춘다.
 import type { VegaEngine } from './vegaTypes.ts'
 
 // 지금 앱(Streamlit 1.63.0 프런트 묶음)이 싣는 판 — 같은 판이어야 같은 명세가 같은 그림이 된다(package.json 정확한 판과 같다).

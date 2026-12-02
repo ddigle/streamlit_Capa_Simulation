@@ -1,4 +1,4 @@
-// 서버 편집본 수명 화면 몫 — 버린 기록은 id 로 한 번만 받아 편집본 번호를 쥔 질의를 버리고, 이어 쓴 설비 쌍은 쌍이 없을 때만 든다.
+// Purpose: 서버 편집본 수명 화면 몫 — 버린 기록은 id 로 한 번만 받아 편집본 번호를 쥔 질의를 버리고, 이어 쓴 설비 쌍은 쌍이 없을 때만 든다.
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { capaHeaders, setEquipmentPairHeader } from '../api/client.ts'

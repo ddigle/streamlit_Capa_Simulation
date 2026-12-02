@@ -1,4 +1,4 @@
-// 「이 등급으로 보기」 — 이 탭 값 · 요청 머리 · 팝오버 「보기」 · 카드 「끝내기」 · 탭 복제(R4 — 지금 access_list_admin · app_credits).
+// Purpose: 「이 등급으로 보기」 — 이 탭 값 · 요청 머리 · 팝오버 「보기」 · 카드 「끝내기」 · 탭 복제(R4 — 지금 access_list_admin · app_credits).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import type { ReactNode } from 'react'

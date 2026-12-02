@@ -1,4 +1,4 @@
-// 모듈 화면 창(R1) — 창 주소 · 화면 바꾸기 메시지 · 창 안에서 옮겨 간 화면 따라가기 · 알림 표지 다리 · 꺼진 모듈 주소 알림.
+// Purpose: 모듈 화면 창(R1) — 창 주소 · 화면 바꾸기 메시지 · 창 안에서 옮겨 간 화면 따라가기 · 알림 표지 다리 · 꺼진 모듈 주소 알림.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

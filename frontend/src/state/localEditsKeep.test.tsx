@@ -1,5 +1,4 @@
-// 적용 전 편집 표지는 화면이 숨어도(<Activity hidden>) 남고, 화면을 정말 내려놓을 때만 걷힌다 — 화면 탭 점 · 칩 · × 확인이 숨은
-// 탭에서도 선다(R8).
+// Purpose: 적용 전 편집 표지는 화면이 숨어도(<Activity hidden>) 남고, 화면을 정말 내려놓을 때만 걷힌다 — 화면 탭 점 · 칩 · × 확인이 숨은 탭에서도 선다(R8).
 import { render } from '@testing-library/react'
 import { Activity, useEffect, useRef } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'

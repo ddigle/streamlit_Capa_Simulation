@@ -1,5 +1,5 @@
-// 서버 Altair 그림 꼴(api/vega_charts.py altair_payload) — 지금 앱 그림 칸과 같은 Vega-Lite 명세 · 자료(이름 → 행) · 그 테마의
-// Streamlit 그림 설정 · 표지. 감싸개(VegaFigure)는 Streamlit 브라우저 쪽 손질(폭 · 아래 여백 · 설정 깔기)만 하고 그린다.
+// Purpose: 서버 Altair 그림 꼴(api/vega_charts.py altair_payload) — 지금 앱 그림 칸과 같은 Vega-Lite 명세 · 자료(이름 → 행) · 그 테마의 Streamlit 그림 설정 · 표지.
+// 감싸개(VegaFigure)는 Streamlit 브라우저 쪽 손질(폭 · 아래 여백 · 설정 깔기)만 하고 그린다.
 import type { Theme } from './types.ts'
 
 export type VegaSpec = Record<string, unknown> & {

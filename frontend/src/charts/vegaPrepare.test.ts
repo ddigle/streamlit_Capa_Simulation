@@ -1,3 +1,4 @@
+// Purpose: 시험 — Altair 그림 명세 손질(지금 Streamlit 브라우저 쪽과 같은 차례).
 import { describe, expect, it } from 'vitest'
 import { mergeConfig, prepareVegaSpec, vegaHeight } from './vegaPrepare.ts'
 import type { VegaPayload } from './vegaTypes.ts'

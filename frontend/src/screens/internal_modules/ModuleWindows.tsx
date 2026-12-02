@@ -1,4 +1,4 @@
-// 모듈 화면 창(R1 — 모듈 화면만 새 앱 안 창) — 새 서버 /m 아래 Streamlit 손님(module_window_page.py)을 창(iframe)으로 띄운다.
+// Purpose: 모듈 화면 창(R1 — 모듈 화면만 새 앱 안 창) — 새 서버 /m 아래 Streamlit 손님(module_window_page.py)을 창(iframe)으로 띄운다.
 // 모듈마다 창 하나(L44 권장): 같은 모듈의 화면 탭 여럿이 한 창을 나눠 쓰고, 탭을 고르면 창 안 화면만 바꾼다(부모 메시지
 // REQUEST_PAGE_CHANGE — 서버가 host-config 를 이 출처 하나로 좁혀 둔다). 세션이 하나라 모듈 화면끼리 ctx.key 칸을 지금처럼 나눈다.
 // 창은 탭 칸(ScreenHost) 밖 한 자리에 모듈 id 로 두고 보임만 바꾼다 — 창을 옮기면 다시 읽혀 세션이 사라진다. 탭을 떠나도

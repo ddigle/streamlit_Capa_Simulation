@@ -1,4 +1,4 @@
-// 설비 편집본이 같은 탭의 다른 요청으로 새 저장본에서 다시 섰을 때(409 draft_moved) — 창구 부름이 설비 마스터에 다시 열라는 신호를 낸다.
+// Purpose: 설비 편집본이 같은 탭의 다른 요청으로 새 저장본에서 다시 섰을 때(409 draft_moved) — 창구 부름이 설비 마스터에 다시 열라는 신호를 낸다.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/client.ts'
 import { DRAFT_MOVED_EVENT, send } from './api.ts'

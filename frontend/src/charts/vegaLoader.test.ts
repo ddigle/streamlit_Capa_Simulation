@@ -1,3 +1,4 @@
+// Purpose: 시험 — Altair 그림 엔진 받기.
 import { describe, expect, it, vi } from 'vitest'
 import { createVegaLoader, VEGA_VERSIONS, VegaVersionError, type VegaImport } from './vegaLoader.ts'
 import type { VegaEngine } from './vegaTypes.ts'

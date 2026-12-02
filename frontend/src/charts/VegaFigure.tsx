@@ -1,5 +1,5 @@
-// Altair 그림 감싸개 — 서버가 지은 Vega-Lite 그림(api/vega_charts.py — 지금 앱 그림 칸과 같은 명세 · 자료 · 테마 설정)을 vega-embed 로
-// 그리기만 한다(결정 4 · 2026-12-02 끝 검토 R7 (가)). 하는 일은 넷 — 지금 Streamlit ArrowVegaLiteChart 와 같은 차례다:
+// Purpose: Altair 그림 감싸개 — 서버가 지은 Vega-Lite 그림(api/vega_charts.py — 지금 앱 그림 칸과 같은 명세 · 자료 · 테마 설정)을 vega-embed 로 그리기만 한다(결정 4 · 2026-12-02 끝 검토 R7 (가)).
+// 하는 일은 넷 — 지금 Streamlit ArrowVegaLiteChart 와 같은 차례다:
 // ① 엔진을 처음 그릴 때 늦게 받기(vegaLoader.ts) ② 그림 칸 폭으로 그리기(width="stretch" — 명세 손질은 vegaPrepare.ts, 폭이 바뀌면
 // 다시 그리지 않고 view.width 로 맞춤 — 그리기 전에 그림 글꼴을 받아 둠) ③ 자료는 그린 뒤 이름마다 넣고 한 번 돌려 크기를 맞춤
 // ④ 숨은 상자(폭 0)에서는 그리지 않고 보일 때 그리거나 한 번 다시 맞추기. 테마를 바꾸면 서버가 새 그림(색 · 설정)을 주고 감싸개는

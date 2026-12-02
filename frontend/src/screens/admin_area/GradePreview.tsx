@@ -1,5 +1,5 @@
-// 「이 등급으로 보기」 팝오버 — 지금 access_list_admin.render_grade_preview: 운영 + 통합인증 켜짐의 실제 개발자에게만 안쪽 탭 줄
-// 오른쪽 끝(모듈 상태 단추가 있으면 그 왼쪽)에 선다. 안은 라벨을 접은 라디오(열람 · 실무자 · 관리자 — 처음 값 열람)와 primary
+// Purpose: 「이 등급으로 보기」 팝오버 — 지금 access_list_admin.render_grade_preview: 운영 + 통합인증 켜짐의 실제 개발자에게만 안쪽 탭 줄 오른쪽 끝(모듈 상태 단추가 있으면 그 왼쪽)에 선다.
+// 안은 라벨을 접은 라디오(열람 · 실무자 · 관리자 — 처음 값 열람)와 primary
 // 「보기」. 누르면 이 탭만 고른 등급의 화면으로 다시 그린다(저장은 실제 등급 — 서버가 본다). 보는 동안 Admin Area 는 스스로
 // 잠기고, 끄는 자리는 앱 정보 카드의 「끝내기」 다. 자격 · 글은 서버(/me)가 준다.
 import { useQueryClient } from '@tanstack/react-query'
