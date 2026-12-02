@@ -21,13 +21,18 @@ uvicorn 기본값 가운데 운영에서 틀리는 셋을 여기서 못박는다
 
 끝날 때 열린 연결을 기다리는 시간도 짧게 준다(기본은 끝없이 기다림). 포트는 꼭 준다 — 8501 ~ 8519
 는 사람이 쓰는 앱 자리다.
+
+기동 때 스레드 풀 상한(anyio 기본 limiter)을 `THREAD_TOKENS` 로 정한다(`thread_limit` 수명
+훅) — 모듈 창 손님(Streamlit)이 처음 뜰 때 세우는 값과 같아 그 뒤 바뀌지 않는다(코어 창구의 동시
+처리 폭이 모듈 창을 연 일에 기대지 않음).
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +48,18 @@ from capa_simulation.api.host import (  # noqa: E402
 
 LOOPBACK = "127.0.0.1"
 GRACEFUL_SHUTDOWN_SECONDS = 5
+# 스레드 풀 상한 — 지금 Streamlit 앱 서버의 값(`starlette_server_config`
+# `.ANYIO_STATIC_FILE_THREAD_TOKENS` — 시험이 맞댄다). 손님이 같은 값을 세워 기동 뒤 바뀌지 않는다.
+THREAD_TOKENS = 28
+
+
+@asynccontextmanager
+async def thread_limit(_app: Any) -> AsyncIterator[None]:
+    """기동 때 한 번 — 이 이벤트 루프의 스레드 풀 상한을 `THREAD_TOKENS` 로 정한다."""
+    from anyio import to_thread
+
+    to_thread.current_default_thread_limiter().total_tokens = THREAD_TOKENS
+    yield
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -95,6 +112,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             data_dir=folder,
             input_identity=bool(args.input_identity),
             require_data_dir=True,
+            lifespan=thread_limit,
         )
     except HostStartError as error:
         print(str(error), file=sys.stderr)

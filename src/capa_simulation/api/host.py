@@ -28,10 +28,11 @@
    계산 입구가 한 번 한다(`calc_entry`).
 3. 등급 판정기를 꽂고 꽂혔는지 단언한다(`request_context.install_api_judge`).
 
-**기동 때(이벤트 루프 — `lifespan`)**: 스레드 풀 상한(anyio 기본 limiter — Starlette 동기 처리기 ·
-`run_in_threadpool` 이 함께 쓴다)을 `THREAD_TOKENS` 하나로 정한다. 모듈 창 손님(Streamlit)이 처음
-뜰 때 그 값을 제 값으로 바꾸므로, 처음부터 같은 값으로 두어 코어 창구의 동시 처리 폭이 「누가 모듈
-창을 열었는가」 에 기대지 않게 한다.
+**기동 때(이벤트 루프 — `lifespan`)**: 부르는 쪽이 준 수명 훅을 건다. 진입 스크립트
+(`scripts/run_web_server.py`)는 그 훅으로 스레드 풀 상한(anyio 기본 limiter — Starlette 동기
+처리기 · `run_in_threadpool` 이 함께 쓴다)을 지금 Streamlit 앱 서버 값 하나로 정한다 — 모듈 창
+손님이 처음 뜰 때 세우는 값과 같아, 코어 창구의 동시 처리 폭이 「누가 모듈 창을 열었는가」 에 기대지
+않는다(코어는 anyio 를 직접 들이지 않는다 — 직접 의존이 아님).
 
 **아직 세우지 않는 것**(지금 `capa_server.py` · 첫 접속 회차가 하는 일 — 시험 빌드는 합성 표본 ·
 통합인증 꺼짐이라 뺐다): 통합인증 기동과 문지기 · 로그인 경로 · 공지 물음, BigDataQuery 자동 로그인,
@@ -44,8 +45,8 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import AsyncIterator, Mapping
-from contextlib import asynccontextmanager
+from collections.abc import Callable, Mapping
+from contextlib import AbstractAsyncContextManager
 from pathlib import Path, PurePosixPath
 from typing import Final
 
@@ -107,9 +108,6 @@ DEFERRED_STARTUP: Final[Mapping[str, str]] = {
 # 환경 변수 — 지금 앱은 DB 자리가 저장소 `data/` 로 못박혀 있다(`settings.py`). 시험 빌드 · 지문
 # 대조가 합성 사본을 열게 한다.
 DATA_DIR_ENV: Final = "CAPA_WEB_DATA_DIR"
-# 스레드 풀 상한 — 지금 Streamlit 앱 서버의 값(`starlette_server_config`
-# `.ANYIO_STATIC_FILE_THREAD_TOKENS` — 시험이 맞댄다)과 같다. Streamlit 을 들이지 않고 적는다.
-THREAD_TOKENS: Final = 28
 SIMULATION_DB_NAME: Final = "capa_simulation.duckdb"
 EQUIPMENT_DB_NAME: Final = "equipment_availability.duckdb"
 
@@ -318,26 +316,13 @@ def _check_startable() -> None:
         )
 
 
-def set_thread_tokens() -> None:
-    """이 이벤트 루프의 스레드 풀 상한을 `THREAD_TOKENS` 로 둔다(기동 · 손님 첫 요청 뒤)."""
-    from anyio import to_thread
-
-    to_thread.current_default_thread_limiter().total_tokens = THREAD_TOKENS
-
-
-@asynccontextmanager
-async def lifespan(_app: Starlette) -> AsyncIterator[None]:
-    """기동 때 한 번 — 스레드 풀 상한을 정한다."""
-    set_thread_tokens()
-    yield
-
-
 def create_host(
     www: Path | None = None,
     *,
     data_dir: Path | None = None,
     input_identity: bool = False,
     require_data_dir: bool = False,
+    lifespan: Callable[[Starlette], AbstractAsyncContextManager[None]] | None = None,
 ) -> Starlette:
     """새 서버 앱 하나. 기동 확인을 지나지 못하면 `HostStartError` 를 던진다(앱을 만들지 않는다).
 
@@ -346,7 +331,7 @@ def create_host(
     주지 않으면 DB 에 닿는 창구는 503 으로 거절한다(저장소 `data/` 로 떨어지지 않는다). 진입
     스크립트 · 지문 입구는 `require_data_dir` 로 폴더 없는 기동 자체를 막는다. `input_identity` 면
     첫 연결 전에 두 DB 의 바이트 정체를 재어 응답 `meta.input` 에 싣는다 — 지문 판만(큰 DB 를
-    읽는다)."""
+    읽는다). `lifespan` 은 기동 · 끝 훅(진입 스크립트의 스레드 풀 상한)이다."""
     _check_startable()
     identity: str | None = None
     if data_dir is not None:
