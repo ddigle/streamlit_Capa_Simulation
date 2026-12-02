@@ -52,6 +52,11 @@ export interface EditGridProps {
   valueWidth?: number
   /** 스크롤 창 높이(px). */
   height?: number
+  /**
+   * 높이를 화면 아래 끝까지 맞춘다 — 지금 그리드 egLayout(창 높이 − 표 위 끝 − 상태 줄 − 아래 여백 24px, 최소 360px). 켜면 `height`
+   * 는 재기 전 첫 값이다. 전체 화면(도구 막대 대화 상자)에서는 쓰지 않는다.
+   */
+  fitHeight?: boolean
   overscan?: number
   /** 글 표(서버가 준다 — 없으면 껍데기의 글 표). 문장은 서버가 짓고 이 부품은 `{n}` 만 채운다(결정 4). */
   texts?: GridTexts
@@ -69,6 +74,10 @@ export interface EditGridProps {
   /** 칸 폭 저장 열쇠의 호스트 이름(표마다 브라우저 저장 — 지금 widthStoreKey). 없으면 표 이름. */
   widthHost?: string
 }
+
+// 화면 끝까지 맞춘 높이의 아래 여백 · 최소 높이 — 지금 그리드 EG_BOTTOM_GAP · EG_MIN_HEIGHT.
+const FIT_BOTTOM_GAP = 24
+const FIT_MIN_HEIGHT = 360
 
 // 줄 높이 — 범용 편집 그리드 30px(tokens MONTH_GRID_ROW_HEIGHT_PX). 머리 줄도 같은 높이.
 const ROW_H = TOKENS.constants.MONTH_GRID_ROW_HEIGHT_PX
@@ -293,6 +302,26 @@ export function EditGrid(props: EditGridProps) {
     },
     [texts],
   )
+
+  // 화면 아래 끝까지 맞춘 높이(fitHeight) — 표 위 끝은 스크롤 칸이 맨 위일 때의 자리(지금 egLayout 과 같은 셈).
+  const statusRef = useRef<HTMLDivElement>(null)
+  const [fitH, setFitH] = useState<number | null>(null)
+  const fitOn = Boolean(props.fitHeight)
+  useLayoutEffect(() => {
+    const node = scroller.current
+    if (!fitOn || !node || typeof window === 'undefined') return
+    const fit = () => {
+      let parent = node.parentElement
+      while (parent && !(parent.scrollHeight > parent.clientHeight && /(auto|scroll)/.test(getComputedStyle(parent).overflowY))) parent = parent.parentElement
+      const top = node.getBoundingClientRect().top + (parent ? parent.scrollTop : window.scrollY)
+      const statusH = statusRef.current?.offsetHeight || 24
+      const next = Math.max(Math.round(window.innerHeight - top - statusH - FIT_BOTTOM_GAP), FIT_MIN_HEIGHT)
+      setFitH((held) => (held === next ? held : next))
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [fitOn])
 
   // 창 크기 — 숨긴 동안(0)은 마지막 값을 쓴다(0 크기로 줄을 내리지 않게).
   useLayoutEffect(() => {
@@ -1290,6 +1319,11 @@ export function EditGrid(props: EditGridProps) {
     // oxlint-disable-next-line react/memo-dependencies
   }, [selR0, selR1, selC0, selC1, store, texts, storeVersion, say, src])
 
+  // 상태 줄 왼쪽 — 「표 › 분류 · 월」(지금 egWhere). 보일 줄이 없으면 빈 글.
+  const where =
+    rows > 0
+      ? `${props.label} › ${rowLabel(src(Math.min(anchor.r, rows - 1)))}${anchor.c >= store.keyCount ? ` · ${store.colName(anchor.c - store.keyCount)}` : ''}`
+      : ''
   const counts = status?.counts ?? store.counts()
   const sendWord = status && status.state !== 'idle' ? say(status.state) : ''
   const activeBad = anchor.c >= store.keyCount ? store.badOf(src(anchor.r), anchor.c - store.keyCount) : null
@@ -1349,7 +1383,7 @@ export function EditGrid(props: EditGridProps) {
         <div
           ref={scroller}
           className="cg-scroll"
-          style={{ height: props.height ?? 480 }}
+          style={{ height: (fitOn && !full ? fitH : null) ?? props.height ?? 480 }}
           onScroll={onScroll}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -1417,10 +1451,18 @@ export function EditGrid(props: EditGridProps) {
           </div>
         ) : null}
       </div>
-      <div className="cg-status" aria-live="polite">
-        {props.scope ? <span className="cg-status-scope">{props.scope}</span> : null}
-        <span className="cg-status-summary">{summary}</span>
+      <div ref={statusRef} className="cg-status" aria-live="polite">
+        {/* 지금 그리드 상태 줄 차례 — 고른 칸 자리(표 › 분류 · 월) · 알림 · 요약 · 편집 범위(좁으면 범위 글이 먼저 준다). */}
+        <span className="cg-status-where" title={where}>
+          {where}
+        </span>
         <span className="cg-status-note">{activeBad ? `${activeBad.text} — ${errorText(activeBad.code, anchor.c - store.keyCount)}` : note}</span>
+        <span className="cg-status-summary">{summary}</span>
+        {props.scope ? (
+          <span className="cg-status-scope" title={props.scope}>
+            {props.scope}
+          </span>
+        ) : null}
         <span className="cg-status-counts">{countsText}</span>
       </div>
     </div>

@@ -485,6 +485,7 @@ function GridHost(props: { item: LoadedGrid; table: TableInfo | null; shared: re
         sender={item.sender}
         label={table?.title ?? item.store.shell.title}
         height={520}
+        fitHeight
         visibleRows={visible}
         scope={scope}
         toolbar

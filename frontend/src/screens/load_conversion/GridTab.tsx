@@ -309,6 +309,7 @@ export function GridTab(props: {
             sender={loaded.sender}
             label={table === PLAN ? texts.tabs[1]?.[1] ?? '' : texts.tabs[2]?.[1] ?? ''}
             height={GRID_HEIGHT}
+            fitHeight
             toolbar
             widthHost={GRID_HOSTS[table]}
           />

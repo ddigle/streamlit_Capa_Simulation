@@ -154,6 +154,23 @@
   margin-left: auto;
 }
 
+/* 고른 칸 자리 — 지금 그리드 .eg-where(남는 폭을 다 쓰고 말줄임) · 편집 범위는 .eg-scope(좁으면 먼저 준다). */
+.cg-status-where {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cg-status-scope {
+  flex: 0 100000 auto;
+  min-width: 0;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .cg-root.is-readonly .cg-cell.is-active {
   box-shadow: inset 0 0 0 2px var(--capa-border-strong);
 }
