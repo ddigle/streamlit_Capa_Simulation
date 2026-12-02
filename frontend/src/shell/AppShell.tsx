@@ -373,7 +373,9 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
                 if (!equipmentLocked(conditions)) setCondition('equipment')
                 return
               }
-              if (slug !== 'process' && !conditionClaimed(slug)) setCondition(slug)
+              // 공정 칸 · Space 목표 확보율 칸은 화면이 듣는다(그 화면 판 · 팝업).
+              if (slug === 'process' || slug === 'space_target') return
+              if (!conditionClaimed(slug)) setCondition(slug)
             }}
           />
           <div className="capa-shell-main">

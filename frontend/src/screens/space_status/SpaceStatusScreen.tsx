@@ -5,19 +5,26 @@
 //   apply → 서버 편집본에 얹는다(새 epoch 로 편집기가 다시 선다) · focusHidden → 알림 · pick → 쥔다(이 판에서는 오지 않음) ·
 //   printNote(층 보기 「레이아웃 인쇄」 — 빠진 설비명 · 인쇄 실패) → 그린 epoch 값만 서버가 지은 글로 알림(지금 `_print_note`).
 // 쓰기 결과 글은 알림 칸(알림창 · Alarm)으로, 저장 거절 · 층 사용 충돌은 그 자리 알림 상자로 낸다(지금 화면과 같다).
+// 색 기준 「필요 단축」(지금 space_shortening_view): 카드에 현재 일정 기준 전환 · 흐리게 · 기준 달 줄, 조회 조건 패널에 목표 확보율
+// 줄(누르면 필요 단축 일정과 같은 팝업), FAB 아래 요약 · 추가 호기, 층 아래 칸(칩 · 누른 호기 · 목록). 배치 편집 중에는 쉰다.
+// 필요 단축 일정 「도면에서 보기」 주소(?layer=short&floor=&proc=&target=)는 받는 즉시 색 기준 · 목표 · 칩 · 층을 적고 걷는다.
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useDocumentTheme } from '../../charts/theme.ts'
 import { postPrintNote } from '../../space/api.ts'
 import type { IslandEvent, ModuleLoader } from '../../space/bridge.ts'
 import { SpaceIsland } from '../../space/SpaceIsland.tsx'
+import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
-import { useShellStatus } from '../../api/queries.ts'
 import { ProcessPicker } from '../calculation_result/ProcessPicker.tsx'
 // 공용 공정 판 꼴(calc- 접두 규칙만 — 다른 화면에 닿지 않는다).
 import '../calculation_result/calc.css'
+import { LevelDialog } from '../required_shortening/dialogs.tsx'
+import { FIRST_ASK, type Ask as ShorteningAsk } from '../required_shortening/api.ts'
+import '../required_shortening/shortening.css'
+import { FabLayerSummary, FloorLayerPanel, LayerCard, LayerStopMark, RestNote } from './LayerParts.tsx'
 import {
   applyPath,
   refusalText,
@@ -29,7 +36,9 @@ import {
   useScreenView,
   type ApplyAnswer,
   type DrawingQuery,
+  type FloorLayerQuery,
   type FloorStateAnswer,
+  type LayerQuery,
   type SaveAnswer,
   type SpaceTarget,
 } from './api.ts'
@@ -40,11 +49,20 @@ import { invalidateSharedData } from '../../api/queries.ts'
 import { noteEquipmentEdits } from '../../api/equipmentScenario.ts'
 
 const SCREEN = 'space_status'
+const SHORTENING_SCREEN = 'required_shortening'
+const PAGE_TITLE = 'Space 현황'
 // 색 기준 「필요 단축」(지금 space_color_basis.SPACE_SHORTENING_BASIS) — 공통 줄을 읽는 보기.
 const SHORTENING_BASIS = '필요 단축'
+// 조회 조건 패널의 목표 확보율 줄(지금 target_level_field slug space_target).
+const LEVEL_SLUG = 'space_target'
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 export type SpaceNotice = { kind: 'info' | 'warning' | 'error' | 'success'; code: string; text: string }
+
+/** 필요 단축 일정 「도면에서 보기」 로 온 주소 하나(`nonce` 가 바뀔 때마다 한 번 받는다). */
+export type LayerLink = { nonce: number; floor: string | null; process: string | null; target: number | null }
+
+type ChipHeld = { value: string | null; level: number | null }
 
 export type SpaceStatusProps = {
   initialFloor?: string | null
@@ -53,6 +71,12 @@ export type SpaceStatusProps = {
   loadModule?: ModuleLoader
   /** 조건 칸을 놓을 자리 — 껍데기가 「Space 도면」 상자 · 「Space 조건」 카드(사이드바 포털)에 꽂는다. */
   placeControls?: (parts: { box: ReactNode; conditions: ReactNode }) => ReactNode
+  /** 필요 단축 일정 「도면에서 보기」 도착(입구가 주소에서 읽어 넘긴다). */
+  link?: LayerLink | null
+  /** 받은 도착 주소를 걷는다(층 낱말만 남긴다). */
+  onLinkTaken?: (floor: string | null) => void
+  /** 다른 화면 열기(「필요 단축 일정에서 이 공정 보기」). */
+  onOpenScreen?: (path: string, params: Record<string, string>) => void
 }
 
 /** 「C1 3F」 → 「C1-3F」(주소 낱말). */
@@ -96,6 +120,32 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   useEffect(() => {
     appStore.getState().noteCommonRows(SCREEN, { scenario: readsCommon, period: readsCommon })
   }, [readsCommon])
+  const revision = useApp((state) => state.revision)
+  const period = useApp((state) => state.period)
+  // 현재 일정 기준 · 시작 · 끝 월 · 기한 임박 날수는 필요 단축 일정 화면 값 칸(같은 계획 키 — 지금 같은 세션 칸).
+  const [shorteningAsk, setShorteningAsk] = useScreenValue<ShorteningAsk>(SHORTENING_SCREEN, 'ask', FIRST_ASK)
+  // 목표는 Space 칸 — 비면 필요 단축 일정 목표를 따른다(지금 LEVEL_FIELD seed_keys), 그것도 없으면 서버 첫 값(110%).
+  const [spaceLevel, setSpaceLevel] = useScreenValue<number | null>(SCREEN, 'layer.level', null)
+  const [dim, setDim] = useScreenValue(SCREEN, 'layer.dim', true)
+  const [chips, setChips] = useScreenValue<Readonly<Record<string, ChipHeld>>>(SCREEN, 'layer.chips', {})
+  // 누른 호기(지금 SPACE_PICKED_KEY — 층마다 하나) · 이번에 눌렀나(지금 take_unit_pick).
+  const [picked, setPicked] = useScreenValue<{ floor: string; unit: string | null; now: boolean } | null>(SCREEN, 'layer.picked', null)
+  const [levelOpen, setLevelOpen] = useState(false)
+  const level = spaceLevel ?? shorteningAsk.level
+  const layer: LayerQuery | null = useMemo(
+    () =>
+      readsCommon
+        ? {
+            level,
+            basis: shorteningAsk.basis,
+            start: shorteningAsk.start,
+            end: shorteningAsk.end,
+            due: shorteningAsk.due,
+            dim,
+          }
+        : null,
+    [readsCommon, level, shorteningAsk.basis, shorteningAsk.start, shorteningAsk.end, shorteningAsk.due, dim],
+  )
   const [off, setOff] = useScreenValue<readonly string[]>(SCREEN, `off.${basis ?? ''}`, [])
   const [compare, setCompare] = useScreenValue(SCREEN, 'compare', false)
   const [arrival, setArrival] = useScreenValue(SCREEN, 'arrival', false)
@@ -124,6 +174,13 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     onFloorChange?.(target.scope === 'floor' ? target.floor : null)
   }, [onFloorChange, target])
 
+  const floorLayer: FloorLayerQuery | null = useMemo(() => {
+    if (target.scope !== 'floor' || !layer) return null
+    const held = chips[target.floor]
+    const mine = picked && picked.floor === target.floor ? picked : null
+    return { chip: held?.value ?? null, chipLevel: held?.level ?? null, picked: mine?.unit ?? null, pickedNow: mine?.now ?? false }
+  }, [target, layer, chips, picked])
+
   const query: DrawingQuery = useMemo(
     () => ({
       theme,
@@ -138,8 +195,13 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       openConfirm: floorPending,
       processes,
       origin: processOrigin,
+      revision,
+      period,
+      // 배치 편집 중에는 필요 단축 보기가 쉰다 — 편집기 요청에 그 값을 싣지 않는다(바꿔도 편집기를 다시 묻지 않게).
+      layer: editing ? null : layer,
+      floorLayer: editing ? null : floorLayer,
     }),
-    [theme, target, editing, asOf, basis, off, compare, arrival, floorPending, processes, processOrigin],
+    [theme, target, editing, asOf, basis, off, compare, arrival, floorPending, processes, processOrigin, revision, period, layer, floorLayer],
   )
   const focusQuery = focus && target.scope === 'floor' && focus.floor === target.floor && !editing ? focus : null
   const assets = useEditorAssets()
@@ -149,24 +211,57 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const epoch = typeof call?.data['epoch'] === 'string' ? call.data['epoch'] : null
   const canEdit = meta?.toggles.edit.visible !== false
   const view = useScreenView(
-    { theme, asOf, basis, off, compare: compare && !editing, arrival: false, processes, origin: processOrigin },
+    { theme, asOf, basis, off, compare: compare && !editing, arrival: false, processes, origin: processOrigin, revision, period, layer, editing },
     true,
   )
   const screen = view.data?.screen
+  const screenLayer = readsCommon ? (screen?.layer ?? null) : null
+  const floorLayerMeta = target.scope === 'floor' && !editing ? (meta?.layer ?? null) : null
+
+  // 조회 조건 줄을 껍데기에 알린다 — 공통 줄(시나리오 · 조회기간 — 서버가 껍데기 줄 그대로) 뒤에 공용 공정 줄(B7), 필요 단축을
+  // 고른 동안 그 뒤에 목표 확보율 줄(설비 시나리오 줄은 껍데기가 공통 줄 뒤 · 공정 줄 앞에 끼운다 — 지금 패널 차례). 같은 값은
+  // 껍데기가 거른다. 앞 조건의 자리 채움 응답으로는 알리지 않는다.
   const processRow = view.data?.process
-  // 조회 조건 패널에 공용 공정 줄을 알린다 — 공통 줄(시나리오 · 조회기간)은 껍데기 상태 줄 그대로, 그 뒤에 공정 줄(설비 시나리오
-  // 줄은 껍데기가 공통 줄 뒤 · 공정 줄 앞에 끼운다 — 지금 패널 차례).
-  const revision = useApp((state) => state.revision)
-  const period = useApp((state) => state.period)
-  const shell = useShellStatus({ revision, period })
-  const baseConditions = shell.data?.conditions
   useEffect(() => {
-    if (!processRow || !baseConditions) return
-    appStore.getState().noteConditions(SCREEN, {
-      ...baseConditions,
-      rows: [...baseConditions.rows.filter((row) => row.slug === 'scenario' || row.slug === 'period'), processRow],
-    })
-  }, [processRow, baseConditions])
+    if (!screen?.conditions || view.isPlaceholderData) return
+    const base = screen.conditions
+    const level = base.rows.filter((row) => row.slug === LEVEL_SLUG)
+    const rows = [...base.rows.filter((row) => row.slug !== LEVEL_SLUG), ...(processRow ? [processRow] : []), ...level]
+    const items = rows.flatMap((row) => [row.name, ...(row.status ? [row.status.text] : []), row.value])
+    appStore.getState().noteConditions(SCREEN, { ...base, items, rows })
+  }, [screen, view.isPlaceholderData, processRow])
+  // 상태 알림 — 같은 지문은 껍데기가 거른다.
+  useEffect(() => {
+    if (!screen || view.isPlaceholderData) return
+    if (screen.alerts?.length) alertsStore.getState().ingest(screen.alerts, { title: PAGE_TITLE, href: SCREEN })
+  }, [screen, view.isPlaceholderData])
+
+  // 층 칸 — 서버가 칩을 풀었으면(목표를 바꿔 「단축 없음」 · 칩 밖 공정 호기를 누름) 칩 칸을 비우고, 칩을 본 목표를 지금
+  // 목표로 적는다(지금 release_process_chip). 누른 호기가 이 층에 없으면 푼다. 「이번에 누름」 표지는 한 번만 싣는다.
+  useEffect(() => {
+    if (!floorLayerMeta || target.scope !== 'floor' || drawing.isPlaceholderData) return
+    const floor = target.floor
+    const held = chips[floor]
+    const shownLevel = screenLayer?.level.value ?? null
+    if (floorLayerMeta.released && held?.value) setChips({ ...chips, [floor]: { value: null, level: null } })
+    else if (held?.value && shownLevel !== null && held.level !== shownLevel) setChips({ ...chips, [floor]: { value: held.value, level: shownLevel } })
+    if (picked && picked.floor === floor) {
+      if (picked.unit !== null && floorLayerMeta.picked === null) setPicked(null)
+      else if (picked.now) setPicked({ ...picked, now: false })
+    }
+  }, [floorLayerMeta, target, drawing.isPlaceholderData, chips, setChips, picked, setPicked, screenLayer])
+
+  // 조회 조건 패널의 목표 확보율 값 칸 — 누르면 이 화면 팝업(보기가 쉬는 배치 편집 중에는 열지 않는다).
+  const resting = screenLayer?.resting ?? false
+  useEffect(() => {
+    if (!readsCommon) return
+    const onClick = (event: MouseEvent) => {
+      const clicked = event.target as HTMLElement | null
+      if (clicked?.closest(`[data-slug="${LEVEL_SLUG}"] .capa-condition-field`) && !resting) setLevelOpen(true)
+    }
+    document.addEventListener('click', onClick)
+    return () => document.removeEventListener('click', onClick)
+  }, [readsCommon, resting])
   // 조회 조건 패널의 「공정」 칸(껍데기가 그린 단추)을 누르면 이 화면이 공용 공정 판을 띄운다 — 보일 때만 귀 기울인다.
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
@@ -223,6 +318,13 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     (event: IslandEvent) => {
       if (event.kind === 'state') {
         if (event.name === 'asOf' && typeof event.value === 'string' && DAY.test(event.value)) setAsOf(event.value)
+        if (event.name === 'pick' && target.scope === 'floor') {
+          // 층 상세에서 누른 호기(필요 단축 칸이 선 동안만 온다 — pickToServer). 옛 epoch 값은 버린다(지금 `_dispatch_pick`).
+          const pick = record(event.value)
+          if (!pick || pick['epoch'] !== epoch) return
+          const id = typeof pick['id'] === 'string' && pick['id'].trim() ? pick['id'].trim() : null
+          setPicked({ floor: target.floor, unit: id, now: id !== null })
+        }
         return
       }
       const value = record(event.value)
@@ -249,7 +351,38 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         void apply(event.value)
       }
     },
-    [apply, epoch, meta, notify, openTarget, target],
+    [apply, epoch, meta, notify, openTarget, setPicked, target],
+  )
+
+  // 필요 단축 일정 「도면에서 보기」 도착 — 색 기준 = 필요 단축, 목표 = target(받을 수 있는 값만), 그 층의 칩 = proc, 누른
+  // 호기 비움, 층 · FAB 배치 편집 끔. 층이 비활성 층이거나 없으면 FAB 전체로 연다. 받은 뒤 주소 인자를 걷는다(지금
+  // consume_layer_link).
+  const takenLink = useRef<number | null>(null)
+  const { link, onLinkTaken } = props
+  useEffect(() => {
+    if (!link || takenLink.current === link.nonce) return
+    takenLink.current = link.nonce
+    setBasis(SHORTENING_BASIS)
+    if (link.target !== null) setSpaceLevel(link.target)
+    setPicked(null)
+    setFloorEdit(false)
+    setFabEdit(false)
+    const entry = link.floor ? meta?.floors.find((floor) => floor.param === link.floor) : undefined
+    const floor = link.floor && !entry?.inactive ? link.floor : null
+    if (floor && link.process) setChips({ ...chips, [floor]: { value: link.process, level: null } })
+    setTarget(floor ? { scope: 'floor', floor } : { scope: 'fab' })
+    setFocus(null)
+    onLinkTaken?.(floor)
+  }, [link, onLinkTaken, meta, chips, setChips, setBasis, setSpaceLevel, setPicked])
+
+  const openBoard = useCallback(
+    (process: string, chosen: number) => {
+      // 「필요 단축 일정에서 이 공정 보기」 — 그 화면 목표를 같은 목표로 적고 강조 공정을 주소에 실어 연다(공정 필터 · 공용
+      // 조회 조건은 바꾸지 않는다 — 지금 switch_to_queued_shortening).
+      setShorteningAsk({ ...shorteningAsk, level: chosen })
+      props.onOpenScreen?.('/required_shortening', { highlight: process, from: 'space' })
+    },
+    [props, setShorteningAsk, shorteningAsk],
   )
 
   const [, setNote] = useScreenValue(SCREEN, 'unsaved.note', '')
@@ -427,6 +560,13 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         testId="capa-space-basis"
       />
       {card.capaEmpty ? <StCaption text={card.capaEmpty.text} help={card.capaEmpty.help} /> : null}
+      {readsCommon && screenLayer ? (
+        <LayerCard
+          layer={screenLayer}
+          onBasis={(value) => setShorteningAsk({ ...shorteningAsk, basis: value })}
+          onDim={setDim}
+        />
+      ) : null}
       <div className="capa-space-row capa-space-groups">
         {card.groups.map((group) => (
           <StCheckbox
@@ -479,6 +619,13 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       {panel}
       {saveError ? <StNotice kind="error" text={saveError} testId="capa-space-save-error" /> : null}
       {meta?.rebuilt ? <StNotice kind="warning" text={meta.rebuilt} /> : null}
+      {readsCommon && screenLayer ? (
+        <div className="capa-space-layer-toolbar" data-testid="capa-space-layer-toolbar">
+          {target.scope === 'fab' && screenLayer.stop ? <LayerStopMark stop={screenLayer.stop} /> : null}
+          {floorLayerMeta?.stop ? <LayerStopMark stop={floorLayerMeta.stop} /> : null}
+          {target.scope === 'fab' && editing && screenLayer.restNote ? <RestNote note={screenLayer.restNote} /> : null}
+        </div>
+      ) : null}
       {target.scope === 'floor' && meta?.inactive ? (
         <StCaption icon="block" text={`${meta.inactive.mark} · ${meta.inactive.reason}`} help={meta.inactive.help} testId="capa-space-inactive" />
       ) : null}
@@ -495,6 +642,15 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           data={call.data}
           onEvent={onEvent}
           {...(props.loadModule ? { loadModule: props.loadModule } : {})}
+        />
+      ) : null}
+      {target.scope === 'fab' && screenLayer && !editing ? <FabLayerSummary layer={screenLayer} /> : null}
+      {target.scope === 'floor' && floorLayerMeta?.panel ? (
+        <FloorLayerPanel
+          panel={floorLayerMeta.panel}
+          onChip={(value) => setChips({ ...chips, [target.floor]: { value, level: value ? (screenLayer?.level.value ?? null) : null } })}
+          onPick={(unit) => setPicked({ floor: target.floor, unit, now: true })}
+          onOpenBoard={openBoard}
         />
       ) : null}
       {target.scope === 'fab' && screen ? (
@@ -521,6 +677,17 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
             saving={busy}
           />
         </>
+      ) : null}
+      {readsCommon && screenLayer ? (
+        <LevelDialog
+          open={levelOpen}
+          field={screenLayer.level}
+          onClose={() => setLevelOpen(false)}
+          onPick={(value) => {
+            setLevelOpen(false)
+            setSpaceLevel(value)
+          }}
+        />
       ) : null}
     </div>
   )

@@ -2,11 +2,26 @@
 // 상자 · 층 사용 편집표, 그리고 쓰기(적용 · 배치 저장 · 버리기 · 층 사용 저장). 키 꼴은 ['space', 무엇, 인자](frontend 5-2).
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
-import type { ConditionRow } from '../../api/types.ts'
+import type { AlertNote, ConditionRow, Conditions } from '../../api/types.ts'
+import { sourceText } from '../../state/draftSource.ts'
 import type { EditorAssets, EditorCall } from '../../space/bridge.ts'
 import type { FloorEntry, ToggleMeta } from '../../space/api.ts'
 
 export type SpaceTarget = { scope: 'fab' } | { scope: 'floor'; floor: string }
+
+/** 색 기준 「필요 단축」 보기 값(지금 세션 칸 — 결정 7 로 브라우저가 든다). 현재 일정 기준 · 시작 · 끝 월 · 기한 임박 날수는
+ *  필요 단축 일정 화면 값과 같은 칸이고(두 화면이 같은 계획 키), 목표 · 흐리게는 Space 칸이다. */
+export type LayerQuery = {
+  level: number | null
+  basis: string | null
+  start: number | null
+  end: number | null
+  due: number | null
+  dim: boolean
+}
+
+/** 층 상세의 필요 단축 칸 값 — 공정 칩(칩을 고른 목표) · 누른 호기(이번에 눌렀나). */
+export type FloorLayerQuery = { chip: string | null; chipLevel: number | null; picked: string | null; pickedNow: boolean }
 
 /** 도면 · 화면 묶음이 함께 쓰는 보기 조건. */
 export type SpaceConditions = {
@@ -20,13 +35,47 @@ export type SpaceConditions = {
   /** 공용 공정 값(B7 — 이 화면 선택지에 있는 것만 서버가 건다)과 그 값을 보낸 화면 이름(「… 에서」). */
   processes?: readonly string[] | undefined
   origin?: string | undefined
+  /** 고른 시나리오 리비전 · 조회기간 — 조회 조건 줄과 필요 단축 계획이 쓴다. */
+  revision?: string | null | undefined
+  period?: readonly [number, number] | null | undefined
+  layer?: LayerQuery | null | undefined
+  /** 배치 편집 중인가 — 필요 단축 보기가 쉰다(화면 묶음의 카드 칸 · 목표 줄 잠김). */
+  editing?: boolean | undefined
 }
 
 export type DrawingQuery = SpaceConditions & {
   target: SpaceTarget
   mode: 'view' | 'edit'
   openConfirm: boolean
+  floorLayer?: FloorLayerQuery | null | undefined
 }
+
+export type TableData = { columns: string[]; rows: unknown[][] }
+
+export type PickedView = {
+  name: string
+  none?: string
+  facts?: string[]
+  main?: string
+  tag?: { text: string; tone: 'red' | 'orange' | 'gray' }
+  qual?: { from: string | null; to: string }
+  lines?: string[]
+  open?: { label: string; help: string; process: string; level: number }
+}
+
+export type FloorPanel = {
+  key: string
+  head: { icon: string; text: string; help: string | null }
+  chips: { label: string; help: string; options: { value: string; text: string }[]; value: string | null }
+  picked: PickedView | null
+  empty: string | null
+  rows: { title: string; table: TableData; pick: string[] } | null
+  loose: { title: string; help: string; table: TableData } | null
+}
+
+export type LayerStop = { kind: 'info'; text: string } | { kind: 'error'; text: string; goto: { title: string; href: string } | null }
+
+export type FloorLayerMeta = { panel: FloorPanel | null; released: boolean; picked: string | null; stop: LayerStop | null }
 
 export type DrawingMeta = {
   today: string
@@ -42,6 +91,33 @@ export type DrawingMeta = {
   rebuilt: string | null
   inactive?: { mark: string; reason: string; help: string } | null
   focusHidden?: { where: string; covered: string; hidden: string }
+  layer?: FloorLayerMeta | null
+}
+
+export type LevelFieldData = {
+  label: string
+  value: number
+  text: string
+  options: { value: number; text: string }[]
+  preset: number | null
+  entryLabel: string
+  entry: number
+  resting: boolean
+  restHelp: string
+}
+
+export type ScreenLayer = {
+  card: {
+    switch: { label: string; options: string[]; value: string; help: string }
+    dim: { label: string; value: boolean }
+    line: { icon: string; text: string; help: string } | null
+  }
+  level: LevelFieldData
+  summary: { icon: string; text: string; help: string } | null
+  virtuals: { label: string; table: TableData } | null
+  stop: LayerStop | null
+  resting: boolean
+  restNote: { icon: string; text: string; help: string } | null
 }
 
 export type Drawing = { editor: EditorCall; meta: DrawingMeta }
@@ -74,6 +150,9 @@ export type ScreenData = {
   }
   fabButton: { label: string; help: string }
   exited: { icon: string; text: string; help: string } | null
+  layer?: ScreenLayer | null
+  conditions?: Conditions
+  alerts?: AlertNote[]
 }
 
 /** 조회 조건 패널의 공용 공정 줄(서버 `space_editor.process_condition` — 지금 render_process_filter 글). */
@@ -174,6 +253,22 @@ function conditionParams(conditions: SpaceConditions): URLSearchParams {
   for (const group of conditions.off) params.append('off', group)
   for (const value of conditions.processes ?? []) params.append('process', value)
   if (conditions.processes?.length && conditions.origin) params.set('origin', conditions.origin)
+  if (conditions.revision) params.set('source', sourceText(conditions.revision))
+  if (conditions.period) {
+    params.set('from', String(conditions.period[0]))
+    params.set('to', String(conditions.period[1]))
+  }
+  const layer = conditions.layer
+  if (layer) {
+    // 필요 단축 일정 질의와 같은 꼴(목표는 정수 %) — 현재 일정 기준은 색 기준 `basis` 와 갈라 `sbasis` 다.
+    if (layer.level !== null) params.set('level', String(Math.round(layer.level * 100)))
+    if (layer.basis) params.set('sbasis', layer.basis)
+    if (layer.start !== null) params.set('start', String(layer.start))
+    if (layer.end !== null) params.set('end', String(layer.end))
+    if (layer.due !== null) params.set('due', String(layer.due))
+    if (!layer.dim) params.set('dim', '0')
+  }
+  if (conditions.editing) params.set('editing', '1')
   return params
 }
 
@@ -192,6 +287,13 @@ export function drawingPath(query: DrawingQuery, focus: Focus = null): string {
   if (focus && query.target.scope === 'floor' && query.mode === 'view') {
     params.set('focus', focus.id)
     params.set('focusToken', focus.token)
+  }
+  const floorLayer = query.floorLayer
+  if (floorLayer && query.layer && query.target.scope === 'floor' && query.mode === 'view') {
+    if (floorLayer.chip) params.set('chip', floorLayer.chip)
+    if (floorLayer.chip && floorLayer.chipLevel !== null) params.set('chipLevel', String(Math.round(floorLayer.chipLevel * 100)))
+    if (floorLayer.picked) params.set('picked', floorLayer.picked)
+    if (floorLayer.pickedNow) params.set('pickedNow', '1')
   }
   const tail = query.mode === 'edit' ? 'editor' : 'view'
   const base =

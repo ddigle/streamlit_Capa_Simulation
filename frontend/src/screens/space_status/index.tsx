@@ -1,12 +1,13 @@
 // Space 현황 화면 입구(늦게 받는 조각) — 주소의 `?floor=` 로 처음 층을 열고, 층을 바꾸면 주소 낱말 `floor` 만 고친다.
 // 조건 칸은 지금 앱 자리 그대로 사이드바에 꽂는다 — 「Space 도면」 상자(조회 조건 패널 밑 · 카드 위)와 「Space 조건」 카드.
-// 쓰기 결과 · 섬 알림은 알림 칸(알림창 · Alarm)으로 보낸다.
-import { useCallback, type ReactNode } from 'react'
+// 쓰기 결과 · 섬 알림은 알림 칸(알림창 · Alarm)으로 보낸다. 필요 단축 일정 「도면에서 보기」 주소(?layer=short&floor=&proc=&target=)는
+// 처음 열 때와 주소가 바뀔 때(popstate) 읽어 화면에 넘기고, 화면이 받으면 그 인자를 걷는다(층 낱말만 남김).
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import './space_status.css'
 import { hrefFor } from '../../router/router.ts'
 import { SidebarCard, SidebarPageBox } from '../../shell/slots.tsx'
 import { alertsStore } from '../../state/alerts.ts'
-import { SpaceStatusScreen, type SpaceNotice } from './SpaceStatusScreen.tsx'
+import { SpaceStatusScreen, type LayerLink, type SpaceNotice } from './SpaceStatusScreen.tsx'
 
 const SCREEN = 'space_status'
 const FLOOR_PARAM = 'floor'
@@ -16,9 +17,29 @@ const CARD_LABEL = 'Space 조건'
 const PAGE_TITLE = 'Space 현황'
 const LEVELS = { info: 'info', success: 'info', warning: 'check', error: 'error' } as const
 
+const LINK_PARAMS = ['layer', 'proc', 'target'] as const
+
 function firstFloor(): string | null {
   const word = new URLSearchParams(window.location.search).get(FLOOR_PARAM)
   return word && /^C\d-\d+F$/.test(word) ? word : null
+}
+
+/** 주소의 「도면에서 보기」 인자 — 이 화면 주소이고 layer=short 일 때만. 목표는 비율(1.1) · %(110) 모두 받는다(범위 밖은 버림). */
+function readLink(nonce: number): LayerLink | null {
+  if (window.location.pathname !== hrefFor(SCREEN)) return null
+  const params = new URLSearchParams(window.location.search)
+  if (params.get('layer') !== 'short') return null
+  const raw = Number(params.get('target') ?? '')
+  const ratio = Number.isFinite(raw) && raw > 0 ? (raw > 5 ? raw / 100 : raw) : null
+  const target = ratio !== null && ratio >= 0.5 && ratio <= 3 ? Math.round(ratio * 10000) / 10000 : null
+  const process = (params.get('proc') ?? '').trim()
+  return { nonce, floor: firstFloor(), process: process || null, target }
+}
+
+function openScreen(path: string, params: Record<string, string>): void {
+  const query = new URLSearchParams(params).toString()
+  window.history.pushState(null, '', query ? `${path}?${query}` : path)
+  window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
 function notify(notice: SpaceNotice): void {
@@ -42,6 +63,25 @@ function placeControls(parts: { box: ReactNode; conditions: ReactNode }): ReactN
 }
 
 export default function SpaceStatus() {
+  const [link, setLink] = useState<LayerLink | null>(() => readLink(1))
+  useEffect(() => {
+    let nonce = 1
+    const onPop = () => {
+      nonce += 1
+      const next = readLink(nonce)
+      if (next) setLink(next)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+  const onLinkTaken = useCallback((floor: string | null) => {
+    const url = new URL(window.location.href)
+    if (url.pathname !== hrefFor(SCREEN)) return
+    for (const name of LINK_PARAMS) url.searchParams.delete(name)
+    if (floor) url.searchParams.set(FLOOR_PARAM, floor)
+    else url.searchParams.delete(FLOOR_PARAM)
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+  }, [])
   const onFloorChange = useCallback((floor: string | null) => {
     // 이 화면이 지금 탭일 때만 주소를 고친다(숨은 탭이 남의 주소를 고치지 않게). 다른 인자(layer · proc · target)는 둔다.
     const url = new URL(window.location.href)
@@ -52,7 +92,15 @@ export default function SpaceStatus() {
   }, [])
   return (
     <div className="st-widgets">
-      <SpaceStatusScreen initialFloor={firstFloor()} onFloorChange={onFloorChange} onNotice={notify} placeControls={placeControls} />
+      <SpaceStatusScreen
+        initialFloor={firstFloor()}
+        onFloorChange={onFloorChange}
+        onNotice={notify}
+        placeControls={placeControls}
+        link={link}
+        onLinkTaken={onLinkTaken}
+        onOpenScreen={openScreen}
+      />
     </div>
   )
 }

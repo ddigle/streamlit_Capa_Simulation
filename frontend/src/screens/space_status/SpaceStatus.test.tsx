@@ -6,7 +6,7 @@ import { screenValues } from '../../state/screenValues.ts'
 import type { FloorStateEditor } from './api.ts'
 import { buildingState, cellText, changedCount, savedDraft } from './FloorList.tsx'
 import { fuzzyFilter, hasMatch } from './fuzzy.ts'
-import { SpaceStatusScreen, type SpaceNotice } from './SpaceStatusScreen.tsx'
+import { SpaceStatusScreen, type LayerLink, type SpaceNotice } from './SpaceStatusScreen.tsx'
 
 const FLOORS = [
   { label: 'C1 1F', param: 'C1-1F', inactive: false, selectable: true },
@@ -70,7 +70,7 @@ const SCREEN_VIEW = {
       label: '색 기준',
       help: '도면 상자를 무엇으로 칠할지',
       options: ['공정구분', '투자Capa', '필요 단축'],
-      locked: { '필요 단축': '시험 빌드는 아직' },
+      locked: {},
       value: '공정구분',
       groups: [
         { name: 'PKG', on: true, fill: 'var(--capa-pkg-fill)' },
@@ -81,6 +81,56 @@ const SCREEN_VIEW = {
     fabButton: { label: 'FAB 전체', help: 'FAB 전체 배치로' },
     exited: { icon: 'logout', text: '반출/이설 마침 2대 제외', help: '기준일' },
   },
+}
+
+const SHORT = '필요 단축'
+const LAYER = {
+  card: {
+    switch: { label: '현재 일정 기준', options: ['Static', '설비 마스터'], value: 'Static', help: '현재 일정을 무엇으로' },
+    dim: { label: '단축 없는 호기 흐리게', value: true },
+    line: { icon: 'grid_view', text: '2026-12~2027-11', help: '필요 단축 · 설비 시나리오 「운영 일정」 기준' },
+  },
+  level: {
+    label: '목표 확보율',
+    value: 1.1,
+    text: '110%',
+    options: [1.0, 1.1, 1.2].map((value) => ({ value, text: `${Math.round(value * 100)}%` })),
+    preset: 1.1,
+    entryLabel: '% (50 ~ 300)',
+    entry: 110,
+    resting: false,
+    restHelp: '배치 편집 중에는',
+  },
+  summary: { icon: 'event_upcoming', text: '목표 110% · 단축 16대(도면 16 · 자리 없음 0) · 최대 −194일 · 기한 지남 0 · 추가 호기 6대', help: '추가N 은' },
+  virtuals: { label: '도면에 자리가 없는 추가 호기 1대', table: { columns: ['공정', '이름', '필요 Qual', '대상 월'], rows: [['Mold', '추가1', '2027-04-25', '2027-05']] } },
+  stop: null,
+  resting: false,
+  restNote: null,
+}
+const CONDITIONS = {
+  items: [],
+  rows: [
+    { slug: 'scenario', name: '시나리오 · r3', status: null, value: '정기 검토 · r3', icon: 'layers', pending: false },
+    { slug: 'space_target', name: '목표 확보율', status: null, value: '110%', icon: 'flag', pending: false },
+  ],
+  selected: [202601, 202812],
+}
+const PANEL = {
+  key: 'C1_2F',
+  head: { icon: 'event_upcoming', text: '이 층 · 목표 110% · 단축 6대 · 최대 −55일', help: null },
+  chips: {
+    label: '이 층 공정',
+    help: '고르면 다른 공정의 호기',
+    options: [
+      { value: 'Pre B/D', text: 'Pre B/D · 6대 최대 −55일' },
+      { value: 'Wafer Grinding', text: 'Wafer Grinding · 단축 없음' },
+    ],
+    value: null,
+  },
+  picked: null,
+  empty: null,
+  rows: { title: '이 층에서 단축할 호기', table: { columns: ['호기', '공정', '단축(일)'], rows: [['DEMO-PBD-035', 'Pre B/D', 24]] }, pick: ['DEMO-PBD-035'] },
+  loose: null,
 }
 
 const PRINT_WHERE = 'C1 2F 레이아웃 인쇄'
@@ -121,7 +171,12 @@ beforeEach(() => {
       if (init?.body) bodies[url.split('?')[0] ?? url] = JSON.parse(String(init.body))
       if (url.endsWith('/space/editor/assets'))
         return Promise.resolve(envelope({ html: '<div></div>', css: '', digest: 'd', module: '/m.js' }))
-      if (url.includes('/views/space-status')) return Promise.resolve(envelope(SCREEN_VIEW))
+      if (url.includes('/views/space-status')) {
+        const short = new URL(url, 'http://x').searchParams.get('basis') === SHORT
+        return Promise.resolve(
+          envelope(short ? { ...SCREEN_VIEW, screen: { ...SCREEN_VIEW.screen, card: { ...SCREEN_VIEW.screen.card, value: SHORT, groups: [] }, layer: LAYER, conditions: CONDITIONS, alerts: [] } } : SCREEN_VIEW),
+        )
+      }
       if (url.includes('/space/draft/save')) return Promise.resolve(envelope({ saved: true, message: '설비 데이터를 저장했습니다 — 공통 대장 r4.' }))
       if (url.includes('/space/draft')) {
         return Promise.resolve(
@@ -136,7 +191,9 @@ beforeEach(() => {
       const floor = /\/space\/floors\/([^/?]+)\/(view|editor)/.exec(url)
       if (floor) {
         const kind = floor[2] === 'editor' ? 'editor' : 'viewer'
-        return Promise.resolve(envelope(drawing(`space_layout_${kind}_${floor[1]}`, `${kind}|${floor[1]}|${pending ? 2 : 1}`)))
+        const made = drawing(`space_layout_${kind}_${floor[1]}`, `${kind}|${floor[1]}|${pending ? 2 : 1}`)
+        const short = new URL(url, 'http://x').searchParams.get('basis') === SHORT && kind === 'viewer'
+        return Promise.resolve(envelope(short ? { ...made, meta: { ...made.meta, layer: { panel: PANEL, released: false, picked: null, stop: null } } } : made))
       }
       if (url.includes('/apply')) {
         pending = true
@@ -184,11 +241,13 @@ const EDITOR: FloorStateEditor = {
   openDiscardLabel: '변경을 버리고 열기',
 }
 
-function setup(initialFloor: string | null = null) {
+function setup(initialFloor: string | null = null, link: LayerLink | null = null) {
   const calls: ComponentArgs[] = []
   const module: EditorModule = { default: (component) => void calls.push(component) }
   const notices: SpaceNotice[] = []
   const floors: (string | null)[] = []
+  const taken: (string | null)[] = []
+  const opened: { path: string; params: Record<string, string> }[] = []
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
     <QueryClientProvider client={client}>
@@ -197,23 +256,61 @@ function setup(initialFloor: string | null = null) {
         onFloorChange={(floor) => floors.push(floor)}
         onNotice={(notice) => notices.push(notice)}
         loadModule={() => Promise.resolve(module)}
+        link={link}
+        onLinkTaken={(floor) => taken.push(floor)}
+        onOpenScreen={(path, params) => opened.push({ path, params })}
       />
     </QueryClientProvider>,
   )
-  return { view, calls, notices, floors }
+  return { view, calls, notices, floors, taken, opened }
 }
 
 describe('Space 현황 화면', () => {
-  it('FAB 전체에 층 목록 · 반출/이설 · 설비 찾기 · 색 기준이 서고, 「필요 단축」 은 까닭 풍선과 함께 꺼진다', async () => {
+  it('FAB 전체에 층 목록 · 반출/이설 · 설비 찾기 · 색 기준이 서고, 「필요 단축」 도 고를 수 있다', async () => {
     const { view } = setup()
     await waitFor(() => expect(view.getByTestId('capa-space-floor-table')).toBeTruthy())
     const rows = view.getByTestId('capa-space-floor-table').querySelectorAll('tbody tr')
     expect(rows).toHaveLength(2)
     expect(rows[0]?.textContent).toContain('11.10%')
     expect(view.getByTestId('capa-space-exited').textContent).toContain('반출/이설 마침 2대 제외')
-    const shortening = view.getByTestId('capa-space-basis').querySelector('[data-disabled]')
-    expect(shortening?.getAttribute('title')).toBe('시험 빌드는 아직')
+    expect(view.getByTestId('capa-space-basis').querySelector('[data-disabled]')).toBeNull()
     expect(view.getByTestId('capa-space-fab').className).toContain('st-button-primary')
+  })
+
+  it('「필요 단축」 을 고르면 카드에 현재 일정 기준 · 흐리게 · 기준 달 줄, FAB 아래 요약 · 추가 호기가 서고 그 값을 실어 다시 받는다', async () => {
+    const { view } = setup()
+    await waitFor(() => expect(view.getByTestId('capa-space-basis')).toBeTruthy())
+    fireEvent.click(view.getByLabelText(SHORT))
+    await waitFor(() => expect(view.getByTestId('capa-space-layer-summary')).toBeTruthy())
+    expect(view.getByTestId('capa-space-layer-summary').textContent).toContain('단축 16대')
+    expect(view.getByTestId('capa-space-layer-line').textContent).toContain('2026-12~2027-11')
+    expect(view.queryByTestId('capa-space-group-PKG')).toBeNull()
+    fireEvent.click(view.getByText('설비 마스터'))
+    await waitFor(() => expect(requested.some((line) => line.includes('sbasis=') && line.includes('/views/space-status'))).toBe(true))
+    await waitFor(() => expect(view.getByTestId('capa-space-layer-dim')).toBeTruthy())
+    fireEvent.click(view.getByTestId('capa-space-layer-dim'))
+    await waitFor(() => expect(requested.some((line) => line.includes('dim=0') && line.includes('/space/fab/view'))).toBe(true))
+    fireEvent.click(view.getByText('도면에 자리가 없는 추가 호기 1대'))
+    await waitFor(() => expect(view.getByText('추가1')).toBeTruthy())
+  })
+
+  it('층 칸 — 칩을 고르면 그 공정을 싣고, 목록 줄을 누르면 그 호기를 이번 누름으로 싣는다', async () => {
+    screenValues.getState().set('space_status::basis', SHORT)
+    const { view } = setup('C1-2F')
+    await waitFor(() => expect(view.getByTestId('capa-space-layer-panel')).toBeTruthy())
+    expect(view.getByTestId('capa-space-layer-panel').textContent).toContain('이 층 · 목표 110% · 단축 6대')
+    fireEvent.click(view.getByText('Pre B/D · 6대 최대 −55일'))
+    await waitFor(() => expect(requested.some((line) => line.includes('chip=Pre+B%2FD') && line.includes('chipLevel=110'))).toBe(true))
+    fireEvent.click(view.getByTestId('capa-space-layer-rows').querySelector('tbody tr') as Element)
+    await waitFor(() => expect(requested.some((line) => line.includes('picked=DEMO-PBD-035') && line.includes('pickedNow=1'))).toBe(true))
+  })
+
+  it('필요 단축 일정 「도면에서 보기」 도착 — 색 기준 · 목표 · 칩 · 층을 한 번 적고 주소 인자를 걷는다', async () => {
+    const { taken } = setup(null, { nonce: 1, floor: 'C1-2F', process: 'Pre B/D', target: 1.2 })
+    await waitFor(() =>
+      expect(requested.some((line) => line.includes('/space/floors/C1-2F/view') && line.includes('level=120') && line.includes('chip=Pre+B%2FD'))).toBe(true),
+    )
+    expect(taken).toEqual(['C1-2F'])
   })
 
   it('층 목록 행을 누르면 그 층을 열고 주소 낱말을 고친다 · 비활성 층 펼침에서도 연다', async () => {

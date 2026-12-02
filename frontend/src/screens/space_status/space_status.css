@@ -606,3 +606,123 @@
     width: auto !important;
   }
 }
+
+/* ------------------------------------------------------------------ 색 기준 「필요 단축」 보기 칸 */
+.st-widgets .capa-space-segmented-row {
+  align-items: center;
+  gap: 6px;
+}
+.st-widgets .st-pills-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.st-widgets .st-pill {
+  min-height: 28px;
+  padding: 1.75px 10.5px;
+  border: 1px solid var(--st-border-color);
+  border-radius: 999px;
+  background: var(--st-background-color);
+  color: inherit;
+  font: inherit;
+  font-size: var(--st-widget-font);
+  cursor: pointer;
+}
+.st-widgets .st-pill:hover {
+  border-color: var(--st-primary-color);
+  color: var(--st-primary-color);
+}
+.st-widgets .st-pill[aria-pressed='true'] {
+  border-color: var(--st-primary-color);
+  background: color-mix(in srgb, var(--st-primary-color) 14%, var(--st-background-color));
+  color: var(--st-primary-color);
+}
+.st-widgets .st-pill:focus-visible {
+  box-shadow: 0 0 0 2.8px color-mix(in srgb, var(--st-primary-color) 50%, transparent);
+  outline: none;
+}
+.st-widgets .capa-space-layer-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.st-widgets .capa-space-layer-toolbar:empty {
+  display: none;
+}
+.st-widgets .capa-space-layer-fab {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.st-widgets .capa-space-layer-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10.5px;
+  padding: 10.5px 14px;
+  border: 1px solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+}
+.st-widgets .capa-space-layer-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.st-widgets .capa-space-layer-strong {
+  margin: 0;
+  font-weight: 600;
+}
+.st-widgets .capa-space-layer-picked {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10.5px 14px;
+  border: 1px solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+}
+.st-widgets .capa-space-layer-picked p {
+  margin: 0;
+}
+.st-widgets .capa-space-layer-main {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+.st-widgets .capa-space-layer-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.st-widgets .capa-space-layer-tag {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 0.875rem;
+  font-weight: 400;
+  vertical-align: middle;
+}
+.st-widgets .capa-space-layer-tag[data-tone='red'] {
+  background: var(--st-red-background-color);
+  color: var(--st-red-text-color);
+}
+.st-widgets .capa-space-layer-tag[data-tone='orange'] {
+  background: var(--st-orange-background-color);
+  color: var(--st-orange-text-color);
+}
+.st-widgets .capa-space-layer-tag[data-tone='gray'] {
+  background: color-mix(in srgb, var(--st-gray-color) 16%, var(--st-background-color));
+  color: var(--st-gray-color);
+}
+.st-widgets .capa-space-layer-table tbody tr[tabindex] {
+  cursor: pointer;
+}
+.st-widgets .capa-space-layer-table tbody tr[tabindex]:hover td,
+.st-widgets .capa-space-layer-table tbody tr[tabindex]:focus-visible td {
+  background: color-mix(in srgb, var(--st-primary-color) 6%, var(--st-background-color));
+}
