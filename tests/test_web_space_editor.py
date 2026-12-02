@@ -221,8 +221,8 @@ def test_floor_view_matches_the_page_on_every_floor_with_units(
         assert page["data"]["mode"] == "view" and page["data"]["scope"] == "floor"
         assert page["data"]["items"], floor
         assert _canonical(_island(mine)) == _canonical(page), floor
-        # 지금 화면이 받는 출력 넷(인쇄 갈래가 합쳐지면 `printNote` 가 더해진다).
-        assert {"apply", "asOf", "focusHidden", "pick"} <= set(mine.events)
+        # 지금 화면이 받는 출력 다섯(레이아웃 인쇄의 빠진 설비명 · 실패 알림 `printNote` 까지).
+        assert {"apply", "asOf", "focusHidden", "pick", "printNote"} <= set(mine.events)
 
 
 def test_fab_view_matches_the_page(fleet: Path, captured: list[dict[str, Any]]) -> None:
@@ -361,6 +361,11 @@ def test_assets_are_the_registered_component_text() -> None:
     assert 'class="sle' in assets["html"]
     assert assets["js"].count("export default function") == 1
     assert "capa-leaving" in assets["js"]
+    # 레이아웃 인쇄의 맞추는 셈(`print_fit.js`)이 편집기 앞에 이어진, 부품이 등록한 js 그대로다.
+    assert assets["js"] == space_layout_editor._EDITOR_JS
+    assert assets["js"].index("function printChoice(") < assets["js"].index(
+        "export default function"
+    )
     assert len(assets["digest"]) == 16
 
 
@@ -389,6 +394,51 @@ def test_routes_answer_in_the_envelope(fleet: Path) -> None:
     assert http(app, "GET", "/api/v1/space/floors/X9-9F/view").status == 422
     assert http(app, "GET", "/api/v1/space/floors/C1-1F/view?asOf=2026-13-40").status == 422
     assert http(app, "GET", "/api/v1/space/floors/C1-1F/view?basis=x").status == 422
+
+
+def test_print_note_route_answers_the_page_alarm_text(fleet: Path) -> None:
+    """층 보기 「레이아웃 인쇄」 알림 창구 — 빠진 설비명은 안내(FL-02), 인쇄 문서를 짓지 못함은
+    오류(FL-04)이고 글은 지금 화면 콜백이 쓰는 `print_note_text` 그대로다. 알릴 것이 없는 값은 글 ·
+    코드가 None, 객체가 아닌 값 · 모르는 층은 422."""
+    app = _api(fleet)
+    floor = _floors_with_units(fleet)[0]
+    key = space_editor.parse_floor(floor)
+
+    def note(body: bytes) -> tuple[int, Any]:
+        answer = http(
+            app,
+            "POST",
+            f"/api/v1/space/floors/{floor}/print-note",
+            body=body,
+            headers={"content-type": "application/json"},
+        )
+        return answer.status, json.loads(answer.body)
+
+    hidden = {"epoch": "e1", "hidden": 2, "minPt": 6}
+    status, body = note(json.dumps(hidden).encode())
+    assert status == 200
+    assert body["data"] == {
+        "text": space_layout_editor.print_note_text(key, hidden),
+        "kind": "info",
+        "code": "FL-02",
+    }
+    assert "설비명 2개를 빼고 찍었습니다(최소 6pt)" in body["data"]["text"]
+    status, body = note(json.dumps({"epoch": "e1", "failed": True}).encode())
+    assert status == 200 and body["data"]["kind"] == "error" and body["data"]["code"] == "FL-04"
+    assert body["data"]["text"].endswith("인쇄 문서를 만들지 못했습니다 — 다시 눌러 봅니다")
+    status, body = note(json.dumps({"epoch": "e1", "hidden": 0}).encode())
+    assert status == 200 and body["data"] == {"text": None, "kind": "info", "code": None}
+    status, body = note(b"[1]")
+    assert status == 422 and body["message"] == "인쇄 알림값은 객체입니다."
+    assert note(b"{")[0] == 422
+    bad = http(
+        app,
+        "POST",
+        "/api/v1/space/floors/X9-9F/print-note",
+        body=json.dumps(hidden).encode(),
+        headers={"content-type": "application/json"},
+    )
+    assert bad.status == 422
 
 
 def test_routes_refuse_without_a_served_data_dir(fleet: Path) -> None:

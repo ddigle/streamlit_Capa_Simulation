@@ -1,4 +1,4 @@
-// Space 편집기 섬 창구 받기 — 등록 글 · 층 보기 · FAB 보기 · 편집기 · 적용(편집본 꼴만).
+// Space 편집기 섬 창구 받기 — 등록 글 · 층 보기 · FAB 보기 · 편집기 · 적용(편집본 꼴만) · 레이아웃 인쇄 알림 글.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../api/client.ts'
 import type { EditorAssets, EditorCall } from './bridge.ts'
@@ -92,5 +92,24 @@ export async function postApply(query: SpaceQuery, payload: unknown): Promise<Ap
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
   const body = (await response.json()) as Envelope<ApplyAnswer> & { message?: string }
   if (!response.ok) return { accepted: false, message: body.message ?? `HTTP ${response.status}`, draft: null }
+  return body.data
+}
+
+/** 「레이아웃 인쇄」 알림 — 글 · 종류 · 알림 코드는 서버가 짓는다(지금 화면 `print_note_text` · `queue_flash` 종류별 기본).
+ *  알릴 것이 없으면 글 · 코드가 null. */
+export type PrintNoteAnswer = { text: string | null; kind: 'info' | 'error'; code: string | null }
+
+/** 편집기가 보낸 `printNote` 값(빠진 설비명 수 · 최소 글자, 또는 인쇄 문서 실패)을 그대로 보내 알림 글을 받는다(쓰기 없음).
+ *  옛 epoch 값은 부르는 화면이 먼저 버린다(지금 `_dispatch_print_note`). */
+export async function postPrintNote(floor: string, value: unknown): Promise<PrintNoteAnswer> {
+  const response = await fetch(`${API_PREFIX}/space/floors/${encodeURIComponent(floor)}/print-note`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
+    body: JSON.stringify(value),
+  })
+  if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
+  const body = (await response.json()) as Envelope<PrintNoteAnswer> & { error?: string; message?: string }
+  if (!response.ok) throw new ApiError(response.status, 'http', body.error ?? null, body.message ?? null)
   return body.data
 }

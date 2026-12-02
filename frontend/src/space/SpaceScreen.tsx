@@ -4,7 +4,7 @@
 //   pick(트리거)       → 고른 호기를 쥔다(서버로 보내지 않는다). **이 판에서는 오지 않는다** — 창구가 pickToServer 를 끄고
 //                        (필요 단축 보기 몫) 편집기는 그때만 보낸다. 받는 길은 프런트 시험이 지킨다
 //   focusHidden(트리거) → 알림(onNotice). **이 판에서는 오지 않는다** — 설비 찾기 맞춤(focus)이 없다
-//   printNote(트리거)  → 알림(onNotice) — 인쇄 갈래가 합쳐진 판에서 온다
+//   printNote(트리거)  → 층 보기 「레이아웃 인쇄」 의 빠진 설비명 · 실패 — 그린 epoch 값만 서버가 지은 글로 알림(onNotice)
 //   apply(트리거)      → 적용 창구(지금 검증만 — 편집본 꼴을 받아 쥔다, 쓰지 않음)
 // 그 밖의 이름도 onIslandEvent 로 그대로 넘긴다(이름을 가리지 않는다). 조건 칸은 지금 앱의 사이드바 「Space 도면」 상자(자리 줄 ·
 // 배치 편집 · 견주기 · 반입 일정)와 「Space 조건」 카드(색 기준) 몫이다 — 껍데기가 placeControls 로 그 자리에 꽂는다(없으면
@@ -12,6 +12,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import {
   postApply,
+  postPrintNote,
   useEditorAssets,
   useSpaceView,
   type ApplyAnswer,
@@ -136,7 +137,13 @@ export function SpaceScreen(props: SpaceScreenProps) {
         if (!value || value['epoch'] !== epoch) return
         onNotice?.({ kind: 'info', code: 'space-focus-hidden', text: String(value['id'] ?? '') })
       } else if (event.name === 'printNote') {
-        onNotice?.({ kind: 'warning', code: 'space-print', text: JSON.stringify(event.value) })
+        if (!value || value['epoch'] !== epoch || target.scope !== 'floor') return
+        postPrintNote(target.floor, value).then(
+          (answer) => {
+            if (answer.text && answer.code) onNotice?.({ kind: answer.kind, code: answer.code, text: answer.text })
+          },
+          (error: unknown) => onNotice?.({ kind: 'error', code: 'FL-04', text: String(error) }),
+        )
       } else if (event.name === 'apply') {
         postApply(query, event.value).then(
           (answer) => {
@@ -147,7 +154,7 @@ export function SpaceScreen(props: SpaceScreenProps) {
         )
       }
     },
-    [epoch, meta, onDraft, onIslandEvent, onNotice, openTarget, query],
+    [epoch, meta, onDraft, onIslandEvent, onNotice, openTarget, query, target],
   )
 
   const floors = meta?.floors ?? []

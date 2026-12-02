@@ -2,11 +2,13 @@
 // 배치 편집 · 공식과 견주기 · 반입 일정)와 「Space 조건」 카드(색 기준 · 그룹), 본문(저장 안 한 배치 상자 · 도면 · 반출/이설 한 마디 ·
 // 층 목록과 층 사용 편집). 섬 이벤트는 지금 화면 콜백과 같은 뜻으로 받는다:
 //   asOf → 기준일을 바꿔 다시 묻는다 · navigate → 그 층을 연다(비활성 층은 열지 않음, 층 사용 초안을 버리고 열기면 버림) ·
-//   apply → 서버 편집본에 얹는다(새 epoch 로 편집기가 다시 선다) · focusHidden → 알림 · pick → 쥔다(이 판에서는 오지 않음).
+//   apply → 서버 편집본에 얹는다(새 epoch 로 편집기가 다시 선다) · focusHidden → 알림 · pick → 쥔다(이 판에서는 오지 않음) ·
+//   printNote(층 보기 「레이아웃 인쇄」 — 빠진 설비명 · 인쇄 실패) → 그린 epoch 값만 서버가 지은 글로 알림(지금 `_print_note`).
 // 쓰기 결과 글은 알림 칸(알림창 · Alarm)으로, 저장 거절 · 층 사용 충돌은 그 자리 알림 상자로 낸다(지금 화면과 같다).
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useDocumentTheme } from '../../charts/theme.ts'
+import { postPrintNote } from '../../space/api.ts'
 import type { IslandEvent, ModuleLoader } from '../../space/bridge.ts'
 import { SpaceIsland } from '../../space/SpaceIsland.tsx'
 import { appStore } from '../../state/app.ts'
@@ -189,11 +191,20 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         if (!value || value['epoch'] !== epoch || !meta?.focusHidden) return
         const why = value['covered'] === true ? meta.focusHidden.covered : meta.focusHidden.hidden
         notify('info', 'SP-FOCUS', `「${String(value['id'] ?? '')}」 ${meta.focusHidden.where} ${why}`)
+      } else if (event.name === 'printNote') {
+        // 층 보기 「레이아웃 인쇄」 — 그린 epoch 와 다른 값은 버린다(지금 `_dispatch_print_note`). 글 · 종류 · 코드는 서버가 짓는다.
+        if (!value || value['epoch'] !== epoch || target.scope !== 'floor') return
+        postPrintNote(target.floor, value).then(
+          (answer) => {
+            if (answer.text && answer.code) notify(answer.kind, answer.code, answer.text)
+          },
+          (error: unknown) => notify('error', 'FL-04', refusalText(error)),
+        )
       } else if (event.name === 'apply') {
         void apply(event.value)
       }
     },
-    [apply, epoch, meta, notify, openTarget],
+    [apply, epoch, meta, notify, openTarget, target],
   )
 
   const [, setNote] = useScreenValue(SCREEN, 'unsaved.note', '')

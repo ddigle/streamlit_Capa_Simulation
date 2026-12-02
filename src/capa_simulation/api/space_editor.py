@@ -6,8 +6,8 @@
 짓지 않고** 그대로 얹는다. 이 모듈이 내는 것은 둘이다.
 
 - **등록 글**(`editor_assets`) — Streamlit 이 부품을 등록할 때 넘기는 html · css · js 와 같은 글
-  (날짜 칸 조각 · 떠나기 신호 조각을 잇는 차례 그대로). 인쇄 갈래처럼 모듈이 합친 js 상수
-  (`_EDITOR_JS`)를 들면 그것을 쓴다 — 합쳐진 날 섬이 따라온다.
+  (날짜 칸 조각 · 떠나기 신호 조각 · 레이아웃 인쇄 맞추는 셈을 잇는 차례 그대로 — 모듈이 합친 js
+  상수 `_EDITOR_JS`).
 - **data**(`floor_view` · `fab_view` · `floor_editor` · `fab_editor`) — 지금 화면이 회차마다 부품에
   넘기는 dict 와 같은 꼴. 재료는 화면 파일(`app_pages/space_status.py`)이 부르는 같은 함수(집계 ·
   경계 날짜 · 범례 · 요약 · 호기 정보 창 · 도면 요소)로 짓고, 마지막 dict 는 **진입 함수 자체**
@@ -65,6 +65,7 @@ _CAPTURE_LOCK: Final = threading.Lock()
 # import 를 다 덮는지 본다(이 파일 · 화면 창구 `space_status` · 편집본 `space_draft` 셋 모두).
 _LAZY_MODULES: Final = (
     "pandas",
+    "capa_simulation.alerts",
     "capa_simulation.api.app",
     "capa_simulation.api.calc_entry",
     "capa_simulation.api.equipment_scenarios",
@@ -174,13 +175,8 @@ def editor_assets() -> dict[str, str]:
     """부품 등록 글(html · css · js) — `space_layout_editor` 가 부품 등록
     (`st.components.v2.component`)에 넘기는 것과 같은 차례로 잇는다. `digest` 는 세 글의 지문
     (브라우저 모듈 캐시 열쇠)."""
-    from capa_simulation.components import grid_shared
     from capa_simulation.components import space_layout_editor as sle
-    from capa_simulation.components.date_panel import (
-        DATE_PANEL_CSS,
-        DATE_PANEL_HTML,
-        DATE_PANEL_MOUNT_JS,
-    )
+    from capa_simulation.components.date_panel import DATE_PANEL_CSS, DATE_PANEL_HTML
 
     folder: Path = sle._ASSETS
     html = (
@@ -189,15 +185,8 @@ def editor_assets() -> dict[str, str]:
         .replace(sle.DATE_PANEL_SLOT, DATE_PANEL_HTML)
     )
     css = DATE_PANEL_CSS + (folder / "editor.css").read_text(encoding="utf-8")
-    joined = getattr(sle, "_EDITOR_JS", None)
-    js = (
-        joined
-        if isinstance(joined, str)
-        else grid_shared.leave_js()
-        + "\n"
-        + DATE_PANEL_MOUNT_JS
-        + (folder / "editor.js").read_text(encoding="utf-8")
-    )
+    # 모듈이 합친 js 상수 그대로(떠나기 조각 · 날짜 칸 · 인쇄 맞추는 셈 `print_fit.js` · 편집기).
+    js = sle._EDITOR_JS
     digest = hashlib.sha256("\0".join((html, css, js)).encode("utf-8")).hexdigest()[:16]
     return {"html": html, "css": css, "js": js, "digest": digest}
 
@@ -230,7 +219,7 @@ def _captured(render: Callable[..., Any], **kwargs: Any) -> EditorCall:
     되돌린다).
 
     이벤트 이름은 `on_<이름>_change` 콜백에서 떼어 낸다(지금 화면이 받는 출력 — `navigate` ·
-    `pick` · `apply` · `sheetCheck` · `asOf` · `focusHidden`)."""
+    `pick` · `apply` · `sheetCheck` · `asOf` · `focusHidden` · `printNote`)."""
     from capa_simulation.components import space_layout_editor as sle
 
     seen: list[EditorCall] = []
@@ -633,20 +622,16 @@ def floor_view(
         arrival_dates=arrival,
         focus=dict(focus) if focus else None,
         on_focus_hidden=_ignore,
-        **_print_arguments(render_space_layout_viewer, context),
+        **_print_arguments(context),
     )
 
 
-def _print_arguments(render: Callable[..., Any], context: SpaceContext) -> dict[str, Any]:
-    """「레이아웃 인쇄」 인자 — 뷰어 진입 함수가 받을 때만(인쇄 갈래가 합쳐진 판) 지금 화면과 같은
-    값(제목 칸 설비 시나리오 글 · 가정 배치 표지)을 넘긴다. 받지 않는 판에서는 빈 dict."""
-    import inspect
-
+def _print_arguments(context: SpaceContext) -> dict[str, Any]:
+    """「레이아웃 인쇄」 인자 — 지금 화면과 같은 값(제목 칸 설비 시나리오 글 — 머리 띠 꼬리와 같은
+    글 · 가정 배치 표지). 빠진 설비명 · 실패 알림(`printNote`)은 섬이 창구
+    `POST …/print-note`(`print_note`)로 보낸다."""
     from capa_simulation.components.app_header import equipment_header_suffix
 
-    accepted = inspect.signature(render).parameters
-    if "print_scenario" not in accepted:
-        return {}
     return {
         "print_scenario": equipment_header_suffix(context.session.label()),
         "print_assumption": context.session.is_assumption,
@@ -1597,16 +1582,53 @@ def fab_editor_route(request: Request) -> JSONResponse:
     return _answer(handle, request)
 
 
-async def _payload(request: Request) -> Mapping[str, Any]:
+async def _payload(request: Request, *, name: str = "적용값") -> Mapping[str, Any]:
     import json
 
     try:
         body = json.loads(await request.body() or b"null")
     except ValueError as error:
-        raise SpaceRequestError(422, "bad_json", "적용값이 JSON 이 아닙니다.") from error
+        raise SpaceRequestError(422, "bad_json", f"{name}이 JSON 이 아닙니다.") from error
     if not isinstance(body, Mapping):
-        raise SpaceRequestError(422, "bad_apply", "적용값은 객체입니다.")
+        raise SpaceRequestError(422, "bad_apply", f"{name}은 객체입니다.")
     return body
+
+
+def print_note(key: FloorKey, payload: Mapping[str, Any]) -> dict[str, Any]:
+    """「레이아웃 인쇄」 알림 — 편집기가 보낸 `printNote`(``{"epoch", "hidden", "minPt"}`` ·
+    ``{"epoch", "failed"}``)를 지금 화면 콜백(`_print_note`)과 같은 글(`print_note_text`) · 종류
+    (인쇄 문서를 짓지 못했으면 오류, 그 밖은 안내) · 알림 코드(`queue_flash` 의 종류별 기본
+    `alerts.FLASH_CODES`)로 낸다. 알릴 것이 없는 값은 글 · 코드가 None 이다. 옛 epoch 값 버리기
+    (`_dispatch_print_note`)는 그린 epoch 를 쥔 브라우저가 맡는다."""
+    from capa_simulation import alerts
+    from capa_simulation.components.space_layout_editor import print_note_text
+
+    text = print_note_text(key, payload)
+    kind: Literal["error", "info"] = "error" if payload.get("failed") is True else "info"
+    return {
+        "text": text,
+        "kind": kind,
+        "code": alerts.FLASH_CODES[kind] if text else None,
+    }
+
+
+def _floor_print_note(request: Request, payload: Mapping[str, Any]) -> dict[str, Any]:
+    _warm_imports()
+    return print_note(parse_floor(str(request.path_params["floor"])), payload)
+
+
+async def floor_print_note_route(request: Request) -> JSONResponse:
+    """층 보기 「레이아웃 인쇄」 알림 글 — 쓰기 없음(지금 화면도 알림창 · Alarm 한 마디뿐이다)."""
+    from starlette.concurrency import run_in_threadpool
+
+    from capa_simulation.api.app import envelope, refusal
+
+    try:
+        payload = await _payload(request, name="인쇄 알림값")
+        answer = await run_in_threadpool(_floor_print_note, request, payload)
+    except SpaceRequestError as error:
+        return refusal(error.status, error.code, error.message)
+    return envelope(answer)
 
 
 def _checked_floor_apply(request: Request, payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -1665,6 +1687,7 @@ def routes() -> list[Route]:
         Route("/space/floors/{floor}/editor", floor_editor_route, methods=["GET"]),
         Route("/space/fab/apply", fab_apply_route, methods=["POST"]),
         Route("/space/floors/{floor}/apply", floor_apply_route, methods=["POST"]),
+        Route("/space/floors/{floor}/print-note", floor_print_note_route, methods=["POST"]),
     ]
 
 
@@ -1689,5 +1712,6 @@ __all__ = [
     "open_session",
     "parse_day",
     "parse_floor",
+    "print_note",
     "routes",
 ]

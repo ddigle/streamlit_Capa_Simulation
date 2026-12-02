@@ -83,6 +83,7 @@ const SCREEN_VIEW = {
   },
 }
 
+const PRINT_WHERE = 'C1 2F 레이아웃 인쇄'
 let pending = false
 let requested: string[] = []
 let bodies: Record<string, unknown> = {}
@@ -143,6 +144,17 @@ beforeEach(() => {
       }
       if (url.includes('/space/floor-states') && method === 'GET') return Promise.resolve(envelope(EDITOR))
       if (url.includes('/space/floor-states')) return Promise.resolve(envelope({ saved: true, message: '층 사용 설정을 저장했습니다 — 비활성 2개', version: 2 }))
+      if (url.includes('/print-note')) {
+        const sent = JSON.parse(String(init?.body)) as { hidden?: number; failed?: boolean }
+        if (sent.failed) return Promise.resolve(envelope({ text: `${PRINT_WHERE} · 인쇄 문서를 만들지 못했습니다 — 다시 눌러 봅니다`, kind: 'error', code: 'FL-04' }))
+        return Promise.resolve(
+          envelope(
+            sent.hidden
+              ? { text: `${PRINT_WHERE} · 최소 글자로 들어가지 않은 설비명 ${sent.hidden}개를 빼고 찍었습니다(최소 6pt)`, kind: 'info', code: 'FL-02' }
+              : { text: null, kind: 'info', code: null },
+          ),
+        )
+      }
       return Promise.resolve(envelope(null, 404))
     }),
   )
@@ -245,6 +257,35 @@ describe('Space 현황 화면', () => {
     fireEvent.click(view.getByTestId('capa-space-save'))
     await waitFor(() => expect(notices.some((notice) => notice.code === 'SP-SAVE')).toBe(true))
     expect(bodies['/api/v1/space/draft/save']).toEqual({ note: '', savedBy: '' })
+  })
+
+  it('층 보기 「레이아웃 인쇄」 알림 — 그린 epoch 값만 보내 서버가 지은 글로 알리고, 옛 epoch · 알릴 것 없는 값은 알리지 않는다', async () => {
+    const { calls, notices } = setup('C1-2F')
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    const viewer = calls.at(-1)
+    const printed = () => notices.filter((notice) => notice.text.startsWith(PRINT_WHERE))
+    await act(async () => {
+      viewer?.setTriggerValue('printNote', { epoch: 'viewer|C1-1F|1', hidden: 3, minPt: 6 })
+      viewer?.setTriggerValue('printNote', { epoch: 'viewer|C1-2F|1', hidden: 0, minPt: 6 })
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(requested.filter((line) => line.includes('/print-note'))).toHaveLength(1))
+    expect(requested.find((line) => line.includes('/print-note'))).toContain('POST /api/v1/space/floors/C1-2F/print-note')
+    expect(printed()).toHaveLength(0)
+    await act(async () => {
+      viewer?.setTriggerValue('printNote', { epoch: 'viewer|C1-2F|1', hidden: 2, minPt: 6 })
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(printed()).toHaveLength(1))
+    expect(bodies['/api/v1/space/floors/C1-2F/print-note']).toEqual({ epoch: 'viewer|C1-2F|1', hidden: 2, minPt: 6 })
+    expect(printed()[0]).toMatchObject({ kind: 'info', code: 'FL-02' })
+    expect(printed()[0]?.text).toContain('설비명 2개를 빼고 찍었습니다(최소 6pt)')
+    await act(async () => {
+      viewer?.setTriggerValue('printNote', { epoch: 'viewer|C1-2F|1', failed: true })
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(printed()).toHaveLength(2))
+    expect(printed()[1]).toMatchObject({ kind: 'error', code: 'FL-04' })
   })
 
   it('층 사용 편집 — 체크를 끄면 바뀐 층 수가 오르고 저장은 초안 · 출발 version 을 싣는다', async () => {
