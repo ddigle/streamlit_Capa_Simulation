@@ -1188,10 +1188,24 @@ _COMPARERS: Final[dict[str, Callable[[str, Block, Block, bool], list[Finding]]]]
 }
 
 
+def _compare_file_name(bid: str, x: Block, y: Block) -> list[Finding]:
+    """내려받기 파일 이름 — 두 쪽 모두 이름 지문(`name_digest`)을 지었으면 견준다. 이름에는 날짜 ·
+    리비전 · 주차 꼬리가 실려 사람이 보는 값이다(F2 — 꼴별 견줌이 이름을 보지 않았다)."""
+    nx, ny = x.get("name_digest"), y.get("name_digest")
+    if nx is None or ny is None or nx == ny:
+        return []
+    return [Finding(bid, "fail", "file-name", "내려받기 파일 이름 다름")]
+
+
 def _compare_block(bid: str, x: Block, y: Block, show: bool) -> list[Finding]:
+    named = _compare_file_name(bid, x, y)
     comparer = _COMPARERS.get(str(x["kind"]))
     if comparer is not None:
-        return comparer(bid, x, y, show)
+        return named + comparer(bid, x, y, show)
+    if named:
+        rest = {key: value for key, value in x.items() if key != "name_digest"}
+        same = rest == {key: value for key, value in y.items() if key != "name_digest"}
+        return named if same else [*named, Finding(bid, "fail", "other", "다름")]
     return [] if x == y else [Finding(bid, "fail", "other", "다름")]
 
 

@@ -344,6 +344,34 @@ def test_files_are_told_apart_by_their_bytes() -> None:
     assert fp_core.file_block("x", lambda: b"")["deferred"] is True
 
 
+def test_a_download_with_the_same_bytes_but_another_name_fails() -> None:
+    """F2 — 내려받기 파일 이름(`name_digest`)도 견준다. 바이트가 같아도 이름이 다르면(날짜 ·
+    리비전 · 주차 꼬리) 실패다 — CSV · 엑셀 · zip · 그 밖 파일 모두."""
+    import io
+    import zipfile
+
+    csv_bytes = "﻿년월,값\n26.11,1\n".encode()
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("a.txt", "DEMO")
+    pairs = [
+        ("Capa_Conversion_PKG_202611.csv", "Capa_Conversion_PKG_302611.csv", csv_bytes),
+        ("묶음_r3.zip", "묶음_r4.zip", buffer.getvalue()),
+        ("x_26-W45.bin", "x_36-W45.bin", b"\x00\x01"),
+    ]
+    for left, right, data in pairs:
+        same = fp_core.compare(
+            _manifest({"f": fp_core.file_block(left, data)}),
+            _manifest({"f": fp_core.file_block(left, data)}),
+        )
+        assert not same, left
+        found = fp_core.compare(
+            _manifest({"f": fp_core.file_block(left, data)}),
+            _manifest({"f": fp_core.file_block(right, data)}),
+        )
+        assert [item.code for item in found if item.severity == "fail"] == ["file-name"], left
+
+
 def test_load_manifest_refuses_other_shapes() -> None:
     with pytest.raises(ValueError):
         fp_core.load_manifest(json.dumps({"schema": "다른 것"}))
