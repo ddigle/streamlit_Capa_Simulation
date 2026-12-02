@@ -2747,7 +2747,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(tests/test_web_space_overlay.py::test_a_common_save_by_someone_else_reapplies_like_the_page — 지금 화면 AppTest 와 같은 합성 저장소 두 벌에서 견줌) · 브라우저(w4-space-rest browse_check)",
+   "evidence": "서버 시험(tests/test_web_space_overlay.py::test_a_common_save_by_someone_else_reapplies_like_the_page — 지금 화면 AppTest 와 같은 합성 저장소 두 벌에서 견줌) · 브라우저(w4-space-rest browse_check — 주소로 다시 열기 b11 · 살려 둔 탭 안 FAB → 층 b10, 콘솔 오류 0)",
    "id": "test_space_layout_overlay_page::test_a_common_save_by_someone_else_reapplies_the_assumption_layout_edits",
    "confidence": "중",
    "verdict": "통과",
@@ -2774,7 +2774,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(tests/test_web_space_overlay.py::test_a_locked_layout_change_is_dropped_and_the_latest_loaded_in_one_step — 지금 화면 AppTest 와 같은 합성 저장소 두 벌에서 견줌) · vitest(SpaceStatus.test.tsx 「잠긴 쌍의 배치 변경」) · 브라우저(w4-space-rest browse_check)",
+   "evidence": "서버 시험(tests/test_web_space_overlay.py::test_a_locked_layout_change_is_dropped_and_the_latest_loaded_in_one_step — 지금 화면 AppTest 와 같은 합성 저장소 두 벌에서 견줌) · vitest(SpaceStatus.test.tsx 「잠긴 쌍의 배치 변경」) · 브라우저(w4-space-rest browse_check — 주소로 다시 열기 b11 · 살려 둔 탭 안 FAB → 층 b10, 콘솔 오류 0)",
    "id": "test_space_layout_overlay_page::test_a_locked_layout_change_is_dropped_and_the_latest_loaded_in_one_step",
    "confidence": "중",
    "verdict": "통과",
@@ -3584,7 +3584,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "브라우저(w4-space-rest browse_check)",
+   "evidence": "브라우저(w4-space-rest browse_check — 주소로 다시 열기 b11 · 살려 둔 탭 안 FAB → 층 b10, 콘솔 오류 0)",
    "id": "test_space_sidebar_box::test_the_space_box_stands_under_the_panel_and_above_the_card_on_fab_and_floor",
    "confidence": "상",
    "verdict": "통과",
