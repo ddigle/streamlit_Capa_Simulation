@@ -7,8 +7,8 @@
   "장치": 99,
   "코드": 57,
   "미구현": 37,
-  "통과": 25,
-  "부분": 15,
+  "통과": 33,
+  "부분": 7,
   "다른 화면": 6
  },
  "rows": [
@@ -743,20 +743,20 @@
   },
   {
    "owner": "_shared",
-   "evidence": "vitest(screens/calculation_result/calculation_result.test.tsx)",
+   "evidence": "브라우저(worklog w4-shared-rest/out/pager5.json — steps · after_reset, 합성 표본 소요대수 상세)",
    "id": "test_hierarchical_monthly_table::test_a_new_row_count_keeps_the_picked_range_with_the_new_total",
    "confidence": null,
-   "verdict": "부분",
-   "note": "부분 — 산출 결과 표 「표시 범위」 칸은 React 에 있다. 브라우저 옛 글 · 늦은 회차 되적기 갈래는 장치(Streamlit 위젯)",
+   "verdict": "통과",
+   "note": "통과 — 고른 차례는 행 수가 바뀌어도 같은 차례 · 새 전체 행 수 글로 선다(416행에서 고른 뒤 거름으로 105행 → 끝 범위로 자른 차례 1, 거름을 풀면 그 차례 그대로 「61–120행 / 416행」). 4차에 서버가 자른 차례를 칸 값(화면 값 page)에도 적게 했다 — 전에는 거름을 풀면 옛 차례가 되살았다",
    "sentence": "값 글에 전체 행 수가 들어 행 수가 바뀌면 브라우저가 쥔 옛 글이 새 보기에 없다. 고른 차례 그대로 칸 값을 적어 새 글이 함께 간다 — 적지 않으면 옛 행 수가 칸에 남고, 첫 범위로 적으면 필터 한 번에 고른 범위를 잃는다."
   },
   {
    "owner": "_shared",
-   "evidence": "vitest(screens/calculation_result/calculation_result.test.tsx)",
+   "evidence": "브라우저(worklog w4-shared-rest/out/pager5.json — picked · steps)",
    "id": "test_hierarchical_monthly_table::test_a_range_past_the_new_end_falls_to_the_last_range",
    "confidence": null,
-   "verdict": "부분",
-   "note": "부분 — 산출 결과 표 「표시 범위」 칸은 React 에 있다. 브라우저 옛 글 · 늦은 회차 되적기 갈래는 장치(Streamlit 위젯)",
+   "verdict": "통과",
+   "note": "통과 — 행이 줄어 고른 차례(121–180행 / 416행)가 없어지면 끝 범위(61–105행 / 105행)로 잘리고 칸 값과 그린 행이 함께 맞는다",
    "sentence": "행이 줄어 고른 차례가 없어지면 끝 범위로 자른다 — 칸 값과 그려지는 행이 함께 맞는다."
   },
   {
@@ -770,29 +770,29 @@
   },
   {
    "owner": "_shared",
-   "evidence": "vitest(screens/calculation_result/calculation_result.test.tsx)",
+   "evidence": "브라우저(worklog w4-shared-rest/out/pager5.json — before_detail · top_before · top_detail)",
    "id": "test_hierarchical_monthly_table::test_the_row_pager_does_not_move_the_table",
    "confidence": null,
-   "verdict": "부분",
-   "note": "부분 — 산출 결과 표 「표시 범위」 칸은 React 에 있다. 브라우저 옛 글 · 늦은 회차 되적기 갈래는 장치(Streamlit 위젯)",
+   "verdict": "통과",
+   "note": "통과 — 「표시 범위」 칸은 행이 60줄을 넘을 때(소요대수 상세)만 서고, 서도 표 자리가 같다(표 윗변 216.4px 그대로)",
    "sentence": "「표시 범위」 칸은 행이 `page_size` 를 넘을 때만 생긴다. 생겨도 표의 자리는 같아야 한다 — 밀리면 가로 스크롤 컴포넌트가 다시 마운트되어 스크롤 위치를 잃는다."
   },
   {
    "owner": "_shared",
-   "evidence": "vitest(screens/calculation_result/calculation_result.test.tsx)",
+   "evidence": "브라우저(worklog w4-shared-rest/out/pager5.json — after_trip)",
    "id": "test_hierarchical_monthly_table::test_the_row_pager_keeps_the_picked_range_on_the_key_it_always_had",
    "confidence": null,
-   "verdict": "부분",
-   "note": "부분 — 산출 결과 표 「표시 범위」 칸은 React 에 있다. 브라우저 옛 글 · 늦은 회차 되적기 갈래는 장치(Streamlit 위젯)",
+   "verdict": "통과",
+   "note": "통과 — 고른 차례는 화면 값 칸(page)에 남아 다른 화면을 다녀와도 같은 칸 값이다",
    "sentence": "칸을 옮겨도 고른 값은 표 key 에 붙은 같은 칸에 남는다."
   },
   {
    "owner": "_shared",
-   "evidence": "vitest(screens/calculation_result/calculation_result.test.tsx)",
+   "evidence": "브라우저(worklog w4-shared-rest/out/pager5.json — detail.in_heading · label_hidden · captions_between)",
    "id": "test_hierarchical_monthly_table::test_the_row_pager_stands_on_the_heading_row",
    "confidence": null,
-   "verdict": "부분",
-   "note": "부분 — 산출 결과 표 「표시 범위」 칸은 React 에 있다. 브라우저 옛 글 · 늦은 회차 되적기 갈래는 장치(Streamlit 위젯)",
+   "verdict": "통과",
+   "note": "통과 — 칸은 제목 줄 CSV 곁(table_heading_row_required 안)이고 라벨은 접고 쪽수 캡션이 없다. 전체 행 수는 값 글(「1–60행 / 416행」)이 든다",
    "sentence": "표 위에 줄을 더 세우지 않는다 — 칸은 제목 줄 CSV 곁이고, 라벨은 접고 쪽수 캡션도 없다. 전체 행 수는 값 글이 든다."
   },
   {
@@ -1931,11 +1931,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "서버 시험(tests/test_web_required_shortening.py) · 브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes)",
+   "evidence": "브라우저(worklog w4-shared-rest/out/cum3.json) · 읽어 보기(worklog w4-shared-rest/out/readback-cum3.json)",
    "id": "test_shortening_cumulative_page::test_a_filled_save_keeps_the_screen_table_and_the_weeks_chart_tags_the_change",
    "confidence": null,
    "verdict": "부분",
-   "note": "부분 — 누적 진척 팝업 · 띠 · 기록 · 목표 저장과 겹침 대조는 선다. 이 항목의 세부 장면은 따로 보지 않았다",
+   "note": "부분 — 「이번 주 값 넣기」 저장은 그 화면 스냅숏을 기록과 함께 남긴다(저장소 스냅숏 26-W49 · 진척 보고 넣기 화면 합계 654 · Static · 목표 110%). 앞 주도 넣기로 남겨 「주차별」 그림에 그 주 까닭 꼬리표가 서는 장면은 브라우저로 보지 않았다",
    "sentence": "「이번 주 값 넣기」 로 저장하면 그 화면 호기 표가 기록과 함께 남고(설비 0037 — 합은 넣은 화면 합계, 범위 · 기준은 그 화면), 앞 주도 넣기 근거가 있으면 「주차별」 그림에 그 주 까닭 꼬리표가 선다(2026-11-20 · 21 보드 답 중간-1). 기록을 지우면 스냅숏도"
   },
   {
@@ -1994,38 +1994,38 @@
   },
   {
    "owner": "_shared",
-   "evidence": "서버 시험(tests/test_web_required_shortening.py) · 브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes)",
+   "evidence": "브라우저(worklog w4-shared-rest/out/cum3.json — after_goal · weeks_open · weeks_after_trip) · 읽어 보기(worklog w4-shared-rest/out/readback-cum3.json)",
    "id": "test_shortening_cumulative_page::test_records_draw_the_latest_days_change_and_what_is_left_to_the_goal",
    "confidence": null,
-   "verdict": "부분",
-   "note": "부분 — 누적 진척 팝업 · 띠 · 기록 · 목표 저장과 겹침 대조는 선다. 이 항목의 세부 장면은 따로 보지 않았다",
+   "verdict": "통과",
+   "note": "통과 — 띠는 기록 기준 마지막 기록 · 그 앞 기록 대비(▲ +504일) · 첫 기록 → 최종 목표 막대와 남은 일수(594일)이고, 「주차별」 을 누르면 띠 아래 꺾은선 + 목표선이 펼쳐져 다른 화면을 다녀와도 남는다(합성 표본 · 지금 저장소로 다시 읽음)",
    "sentence": "값은 기록 기준 — 마지막 기록 · 그 앞 기록 대비(늘면 ▲ 와 +) · 첫 기록 → 목표 막대와 남은 일수. 「주차별」 을 누르면 띠 아래에 꺾은선 + 목표선이 펼쳐지고 앱 전체가 다시 돌아도 남는다."
   },
   {
    "owner": "_shared",
-   "evidence": "서버 시험(tests/test_web_required_shortening.py) · 브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes)",
+   "evidence": "브라우저(worklog w4-shared-rest/out/cum3.json — after_goal · report · after_goal_clear) · 읽어 보기(worklog w4-shared-rest/out/readback-cum3.json)",
    "id": "test_shortening_cumulative_page::test_the_goal_is_saved_and_cleared_from_the_popup",
    "confidence": null,
-   "verdict": "부분",
-   "note": "부분 — 누적 진척 팝업 · 띠 · 기록 · 목표 저장과 겹침 대조는 선다. 이 항목의 세부 장면은 따로 보지 않았다",
+   "verdict": "통과",
+   "note": "통과 — 「누적 진척 설정」 팝업에서 최종 목표(60일 · 28-W48)를 저장하면 띠 · 진척 보고에 서고, 「목표 지우기」 로 「최종 목표 미지정」 이 된다(저장소 goal 없음 · version 2)",
    "sentence": "(the goal is saved and cleared from the popup)"
   },
   {
    "owner": "_shared",
-   "evidence": "서버 시험(tests/test_web_required_shortening.py) · 브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes)",
+   "evidence": "브라우저(worklog w4-shared-rest/out/cum3.json — report_start · report)",
    "id": "test_shortening_cumulative_page::test_the_progress_report_holds_the_stored_weeks_and_adds_the_comparison_when_chosen",
    "confidence": null,
    "verdict": "부분",
-   "note": "부분 — 누적 진척 팝업 · 띠 · 기록 · 목표 저장과 겹침 대조는 선다. 이 항목의 세부 장면은 따로 보지 않았다",
+   "note": "부분 — 진척 보고는 남긴 기록 · 넣기 스냅숏으로 「누적 진척」 · 「지난 주 대비」 시트를 짓는다(받는 날과 상관없음 · 파일 이름 required_shortening_report_26-W49.xlsx). 기준선을 골라 진척 비교 · 이행 지연 시트가 더 서는 장면은 브라우저로 보지 않았다",
    "sentence": "「내려받기 ▾」 의 「진척 보고」(2026-11-29 사용자 답) — 누적 진척 · 지난 주 대비는 남긴 기록 · 넣기 스냅숏이고(이번 주 넣기 · 앞 주 넣기 → 두 주를 견줌), 기준선을 고르면 진척 비교 · 이행 지연이 더 서고 그 머리에 화면 조건 줄이 선다. 파일 이름은 받은 "
   },
   {
    "owner": "_shared",
-   "evidence": "서버 시험(tests/test_web_required_shortening.py) · 브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes)",
+   "evidence": "브라우저(worklog w4-shared-rest/out/cum3.json — report_start · report_hand · report)",
    "id": "test_shortening_cumulative_page::test_the_report_this_week_line_follows_a_hand_save_then_a_filled_save",
    "confidence": null,
-   "verdict": "부분",
-   "note": "부분 — 누적 진척 팝업 · 띠 · 기록 · 목표 저장과 겹침 대조는 선다. 이 항목의 세부 장면은 따로 보지 않았다",
+   "verdict": "통과",
+   "note": "통과 — 진척 보고 「누적 진척」 이번 주 줄: 기록 전에는 단축 필요일수 · 기록 칸이 비고, 손으로 200 을 저장하면 200 · 「손으로 적음」, 「이번 주 값 넣기」 로 저장하면 화면 합계 654 · 「넣기」 · 넣기 화면 합계 · 목표 확보율 · 현재 일정 기준 · 공정 범위 · 조회 달",
    "sentence": "같은 세션에서 기록이 바뀌면 통을 다시 짓는다(기억 키에 기록 · 스냅숏) — 「누적 진척」 이번 주 줄을 칸으로 본다: 기록 전에는 단축 필요일수 · 기록 칸이 비고, 손으로 적어 저장하면 그 수와 「손으로 적음」, 「이번 주 값 넣기」 로 저장하면 화면 합계와 「넣기」 · 넣기 화면"
   },
   {

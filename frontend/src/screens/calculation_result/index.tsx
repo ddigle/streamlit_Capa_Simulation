@@ -244,6 +244,14 @@ export default function CalculationResult() {
   const error = pick<ErrorBlock>(blocks, 'error') ?? pick<ErrorBlock>(blocks, at('error'))
   const heading = pick<Heading>(blocks, at('heading'))
   const table = pick<MonthTableBlock>(blocks, at('table'))
+  // 「표시 범위」 — 행이 줄어 고른 차례가 없어지면 서버가 끝 범위로 자른다. 자른 차례를 칸 값에도 적는다(지금
+  // render_hierarchical_monthly_table — 칸 값과 그린 행이 함께 맞고, 거름을 풀어 행이 다시 늘어도 옛 차례가 되살지 않는다).
+  // 서버가 그린 차례가 바뀔 때만 맞춘다 — 고르기는 page 를 먼저 바꾸고 서버가 같은 차례로 답한다.
+  const shownPage = tab === 'required' ? table?.page?.index : undefined
+  useEffect(() => {
+    if (shownPage !== undefined && shownPage !== page) setPage(shownPage)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownPage])
   const tableEmpty = pick<{ items: string[] }>(blocks, at('table.empty'))?.items[0]
   const stepEmpty = pick<{ items: string[] }>(blocks, at('empty'))?.items[0]
   const lists = pick<{ items: ListBlock[] }>(blocks, at('lists'))?.items
