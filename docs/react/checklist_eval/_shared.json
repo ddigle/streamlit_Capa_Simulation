@@ -5,9 +5,9 @@
   "해당 없음": 22,
   "확인 안 함": 15,
   "장치": 99,
-  "코드": 40,
-  "미구현": 70,
-  "통과": 11,
+  "코드": 57,
+  "미구현": 52,
+  "통과": 12,
   "부분": 13,
   "다른 화면": 6
  },
@@ -144,7 +144,7 @@
    "id": "test_column_filter::test_a_table_filtered_only_by_process_keeps_no_card_controls",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 「표 보기」 카드 필터 · 필터 초기화(표 도구 막대 — 3차 entry-tools 갈래). 표시명 겹침 가름은 같은 함수(unique_format_func)",
+   "note": "미구현 — 3차 entry-tools 가 표 도구 막대(찾기 · 되돌리기 · 칸 폭 · 적용 전 서랍 · 전체 화면)를 지었으나 「표 보기」 카드 필터 · 필터 초기화는 아직 없다(3차 통합 다시 처분)",
    "sentence": "(a table filtered only by process keeps no card controls)"
   },
   {
@@ -153,7 +153,7 @@
    "id": "test_column_filter::test_the_process_column_becomes_the_shared_field_only_when_asked",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 「표 보기」 카드 필터 · 필터 초기화(표 도구 막대 — 3차 entry-tools 갈래). 표시명 겹침 가름은 같은 함수(unique_format_func)",
+   "note": "미구현 — 3차 entry-tools 가 표 도구 막대(찾기 · 되돌리기 · 칸 폭 · 적용 전 서랍 · 전체 화면)를 지었으나 「표 보기」 카드 필터 · 필터 초기화는 아직 없다(3차 통합 다시 처분)",
    "sentence": "`shared_screen` 을 주면 `공정` 은 카드 상자가 아니라 조회 조건의 공용 공정 칸이고 공용 값으로 거른다(2026-11-08 사용자 답 P1). 다른 칸은 카드 그대로, 「필터 초기화」 는 카드 칸만 지운다."
   },
   {
@@ -162,7 +162,7 @@
    "id": "test_column_filter::test_the_reset_button_says_why_only_while_it_is_locked",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 「표 보기」 카드 필터 · 필터 초기화(표 도구 막대 — 3차 entry-tools 갈래). 표시명 겹침 가름은 같은 함수(unique_format_func)",
+   "note": "미구현 — 3차 entry-tools 가 표 도구 막대(찾기 · 되돌리기 · 칸 폭 · 적용 전 서랍 · 전체 화면)를 지었으나 「표 보기」 카드 필터 · 필터 초기화는 아직 없다(3차 통합 다시 처분)",
    "sentence": "잠긴 동안만 까닭 풍선이 선다 — 풀린 단추에 까닭을 달지 않는다(설계 규칙 UI-INP-07)."
   },
   {
@@ -252,7 +252,7 @@
    "id": "test_equipment_grid_group_writes::test_a_group_edit_in_the_master_tab_brings_its_siblings_in_and_says_one_line",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 설비 마스터 묶음 칸 함께 고치기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "note": "미구현 — 3차 aeq 두 갈래를 합친 트리에서 다시 보지 않았다(묶음 칸 함께 고치기 브라우저 장면 미확인)(3차 통합 다시 처분)",
    "sentence": "설비 마스터 탭에서 모듈 한 줄(G1-B)의 담당자를 바꾸면 형제 셋이 함께 바뀌어 고친 줄 바로 아래에 끼어 오고(그 회차 표 data 에 `inserted` 가 한 번 실린다), 알림창 한 줄이 「GRP-1 묶음 4줄 담당자 담당B」 다. 저장 전 고칠 것이 없어 「리비전 저장」 이"
   },
   {
@@ -261,7 +261,7 @@
    "id": "test_equipment_grid_group_writes::test_a_split_group_blocks_the_save_until_one_of_its_cells_is_put_again",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 설비 마스터 묶음 칸 함께 고치기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "note": "미구현 — 3차 aeq 두 갈래를 합친 트리에서 다시 보지 않았다(묶음 칸 함께 고치기 브라우저 장면 미확인)(3차 통합 다시 처분)",
    "sentence": "담당자가 갈린 묶음(옛 저장본 꼴 — 저장소에 바로 넣음)은 「리비전 저장」 을 막고 「저장 전 변경」 고칠 것에 그 묶음 줄을 낸다. 묶음 한 줄에 그 줄 값을 다시 넣기만 해도 형제가 맞춰져 저장된다(2026-11-12 사용자 답 3-3 · 설계 G4)."
   },
   {
@@ -378,7 +378,7 @@
    "id": "test_equipment_partial_paste::test_a_partial_paste_is_previewed_and_saved_leaving_the_other_columns_alone",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 설비 마스터 부분 붙여넣기(엑셀 · CSV 팝업). 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "note": "미구현 — 3차 aeq-downtime 「엑셀·CSV로 한꺼번에」 는 비가동 일정 · 기존 보유대수 넣기 — 설비 마스터 부분 붙여넣기 장면은 다시 보지 않았다(3차 통합 다시 처분)",
    "sentence": "저장본 위에 「설비명 + 설비이력」만 붙여넣고 저장하면, 새 리비전의 나머지 열은 저장본과 같다 — 이 기능의 합격선이다."
   },
   {
@@ -441,7 +441,7 @@
    "id": "test_equipment_shared_drafts::test_a_layout_staged_before_the_first_seeding_survives",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 설비 편집본과 Space 배치 대기의 함께 쓰기 · 다시 심기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "note": "미구현 — 설비 마스터 편집본과 Space 배치 대기를 한 저장에 싣는 길은 아직 없다(3차 eq-scenario open — 설비 마스터 저장이 Space 편집본 미저장을 보지 않음)(3차 통합 다시 처분)",
    "sentence": "(a layout staged before the first seeding survives)"
   },
   {
@@ -450,7 +450,7 @@
    "id": "test_equipment_shared_drafts::test_a_space_save_without_master_changes_makes_no_revision",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 설비 편집본과 Space 배치 대기의 함께 쓰기 · 다시 심기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "note": "미구현 — 설비 마스터 편집본과 Space 배치 대기를 한 저장에 싣는 길은 아직 없다(3차 eq-scenario open — 설비 마스터 저장이 Space 편집본 미저장을 보지 않음)(3차 통합 다시 처분)",
    "sentence": "(a space save without master changes makes no revision)"
   },
   {
@@ -459,7 +459,7 @@
    "id": "test_equipment_shared_drafts::test_an_edit_made_in_space_first_survives_when_rawdata_seeds_later",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 설비 편집본과 Space 배치 대기의 함께 쓰기 · 다시 심기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "note": "미구현 — 설비 마스터 편집본과 Space 배치 대기를 한 저장에 싣는 길은 아직 없다(3차 eq-scenario open — 설비 마스터 저장이 Space 편집본 미저장을 보지 않음)(3차 통합 다시 처분)",
    "sentence": "(an edit made in space first survives when rawdata seeds later)"
   },
   {
@@ -468,7 +468,7 @@
    "id": "test_equipment_shared_drafts::test_calculation_drafts_leave_out_the_units_unscheduled_in_this_scenario",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 설비 편집본과 Space 배치 대기의 함께 쓰기 · 다시 심기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "note": "미구현 — 설비 마스터 편집본과 Space 배치 대기를 한 저장에 싣는 길은 아직 없다(3차 eq-scenario open — 설비 마스터 저장이 Space 편집본 미저장을 보지 않음)(3차 통합 다시 처분)",
    "sentence": "함께 넣기를 끄고 「운영 일정」 에 넣은 새 호기는 「셋업 실무」 에서 일정 없음이다(F4). 편집용 사본(39칸)에는 남고, 계산 사본(`calculation_drafts`)에서는 그 호기와 그 비가동이 빠진다."
   },
   {
@@ -477,7 +477,7 @@
    "id": "test_equipment_shared_drafts::test_rawdata_save_carries_the_canvas_space_enlarged",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 설비 편집본과 Space 배치 대기의 함께 쓰기 · 다시 심기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "note": "미구현 — 설비 마스터 편집본과 Space 배치 대기를 한 저장에 싣는 길은 아직 없다(3차 eq-scenario open — 설비 마스터 저장이 Space 편집본 미저장을 보지 않음)(3차 통합 다시 처분)",
    "sentence": "(rawdata save carries the canvas space enlarged)"
   },
   {
@@ -486,7 +486,7 @@
    "id": "test_equipment_shared_drafts::test_someone_elses_save_discards_pending_layouts_and_says_so",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 설비 편집본과 Space 배치 대기의 함께 쓰기 · 다시 심기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "note": "미구현 — 설비 마스터 편집본과 Space 배치 대기를 한 저장에 싣는 길은 아직 없다(3차 eq-scenario open — 설비 마스터 저장이 Space 편집본 미저장을 보지 않음)(3차 통합 다시 처분)",
    "sentence": "(someone elses save discards pending layouts and says so)"
   },
   {
@@ -495,7 +495,7 @@
    "id": "test_equipment_shared_drafts::test_the_run_that_reseeds_after_someone_elses_save_is_flagged_once",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 설비 편집본과 Space 배치 대기의 함께 쓰기 · 다시 심기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "note": "미구현 — 설비 마스터 편집본과 Space 배치 대기를 한 저장에 싣는 길은 아직 없다(3차 eq-scenario open — 설비 마스터 저장이 Space 편집본 미저장을 보지 않음)(3차 통합 다시 처분)",
    "sentence": "(the run that reseeds after someone elses save is flagged once)"
   },
   {
@@ -1175,11 +1175,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "3차 screen-gaps — Admin 탭을 읽지 못하면 그 탭 안 「데이터 Error」 마크 · AD-07(admin_area tab_errors · admin_area/index.tsx). 같은 판의 브라우저 근거는 admin_area 처분 test_admin_area_page::test_a_process_group_read_failure_marks_only_the_opened_tab",
    "id": "test_process_group_editor::test_a_read_failure_is_a_data_error_mark_on_the_card",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — Admin 탭 안 「데이터 Error」 마크(AD-07 — 3차 screen-gaps 갈래)",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분",
    "sentence": "(a read failure is a data error mark on the card)"
   },
   {
@@ -1499,11 +1499,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "코드(api/scenario_save.py — 프리셋 캡처 없음)",
+   "evidence": "3차 screen-gaps(B04) — 사이드바 「새 리비전 저장」 이 그 탭의 표준 목표 여섯 칸을 새 리비전 프리셋에 싣는다(서버 시험 tests/test_web_scenario_save.py::test_the_standard_target_six_fields_ride_into_the_saved_preset — 지금 앱 load_revision().preset 로 읽음)",
    "id": "test_scenario_preset_state::test_current_standard_target_filter_is_captured_for_next_revision",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 리비전 저장 때 화면 조회 · 집계 설정 프리셋을 싣고 불러올 때 되살리는 길이 새 서버 시나리오 저장에 없다(편집본 원천 · 시나리오 저장 몫)",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "통과 — 3차 통합 다시 처분",
    "sentence": "(current standard target filter is captured for next revision)"
   },
   {
@@ -1512,7 +1512,7 @@
    "id": "test_scenario_preset_state::test_current_view_settings_are_captured_for_next_revision_only",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 리비전 저장 때 화면 조회 · 집계 설정 프리셋을 싣고 불러올 때 되살리는 길이 새 서버 시나리오 저장에 없다(편집본 원천 · 시나리오 저장 몫)",
+   "note": "미구현 — 표준 목표 여섯 칸 말고 화면 조회 · 집계 설정 프리셋을 싣고 되살리는 길은 아직 없다(3차 통합 다시 처분)",
    "sentence": "세션에서 바꾼 조회·집계 설정은 다음 리비전을 저장할 때 캡처된다(불변조건 12)."
   },
   {
@@ -1521,7 +1521,7 @@
    "id": "test_scenario_preset_state::test_hidden_processes_are_saved_and_unknown_ones_dropped",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 리비전 저장 때 화면 조회 · 집계 설정 프리셋을 싣고 불러올 때 되살리는 길이 새 서버 시나리오 저장에 없다(편집본 원천 · 시나리오 저장 몫)",
+   "note": "미구현 — 표준 목표 여섯 칸 말고 화면 조회 · 집계 설정 프리셋을 싣고 되살리는 길은 아직 없다(3차 통합 다시 처분)",
    "sentence": "HOME 조회기간 밖이라 보이지 않던 포함 공정도 프리셋에 실린다. `RQ_REQB` 밖 공정은 뺀다."
   },
   {
@@ -1530,7 +1530,7 @@
    "id": "test_scenario_preset_state::test_new_dataset_preset_activates_every_month_and_process",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 리비전 저장 때 화면 조회 · 집계 설정 프리셋을 싣고 불러올 때 되살리는 길이 새 서버 시나리오 저장에 없다(편집본 원천 · 시나리오 저장 몫)",
+   "note": "미구현 — 표준 목표 여섯 칸 말고 화면 조회 · 집계 설정 프리셋을 싣고 되살리는 길은 아직 없다(3차 통합 다시 처분)",
    "sentence": "(new dataset preset activates every month and process)"
   },
   {
@@ -1539,7 +1539,7 @@
    "id": "test_scenario_preset_state::test_new_dataset_preset_clears_standard_target_view_settings",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 리비전 저장 때 화면 조회 · 집계 설정 프리셋을 싣고 불러올 때 되살리는 길이 새 서버 시나리오 저장에 없다(편집본 원천 · 시나리오 저장 몫)",
+   "note": "미구현 — 표준 목표 여섯 칸 말고 화면 조회 · 집계 설정 프리셋을 싣고 되살리는 길은 아직 없다(3차 통합 다시 처분)",
    "sentence": "(new dataset preset clears standard target view settings)"
   },
   {
@@ -1548,7 +1548,7 @@
    "id": "test_scenario_preset_state::test_pending_preset_is_applied_before_shared_widgets",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 리비전 저장 때 화면 조회 · 집계 설정 프리셋을 싣고 불러올 때 되살리는 길이 새 서버 시나리오 저장에 없다(편집본 원천 · 시나리오 저장 몫)",
+   "note": "미구현 — 표준 목표 여섯 칸 말고 화면 조회 · 집계 설정 프리셋을 싣고 되살리는 길은 아직 없다(3차 통합 다시 처분)",
    "sentence": "(pending preset is applied before shared widgets)"
   },
   {
@@ -1557,7 +1557,7 @@
    "id": "test_scenario_preset_state::test_pending_preset_restores_standard_target_view_settings",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 리비전 저장 때 화면 조회 · 집계 설정 프리셋을 싣고 불러올 때 되살리는 길이 새 서버 시나리오 저장에 없다(편집본 원천 · 시나리오 저장 몫)",
+   "note": "미구현 — 표준 목표 여섯 칸 말고 화면 조회 · 집계 설정 프리셋을 싣고 되살리는 길은 아직 없다(3차 통합 다시 처분)",
    "sentence": "(pending preset restores standard target view settings)"
   },
   {
@@ -1566,7 +1566,7 @@
    "id": "test_scenario_preset_state::test_pending_preset_without_saved_dates_clears_the_session_dates",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 리비전 저장 때 화면 조회 · 집계 설정 프리셋을 싣고 불러올 때 되살리는 길이 새 서버 시나리오 저장에 없다(편집본 원천 · 시나리오 저장 몫)",
+   "note": "미구현 — 표준 목표 여섯 칸 말고 화면 조회 · 집계 설정 프리셋을 싣고 되살리는 길은 아직 없다(3차 통합 다시 처분)",
    "sentence": "날짜를 저장하지 않은 리비전은 페이지가 조회기간에서 기본값을 다시 뽑게 둔다."
   },
   {
@@ -1670,146 +1670,146 @@
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "3차 shell 갈래가 지은 공용 공정 값 저장소(frontend/src/state/sharedProcess.ts — publishFromHome · applyFromScreen · followSingle · pickSingle · noteDrawn · screenMark · 출처 이름)가 같은 장면을 vitest(state/sharedProcess.test.ts 「값 규칙(지금 tests/test_shared_process.py 와 같은 장면)」 · 「하나 따라감」 · 「화면 표지」)로 지킨다",
    "id": "test_shared_process::test_a_followed_process_stops_counting_once_the_value_moves_away",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(바깥 틀 공용 공정)",
    "sentence": "(a followed process stops counting once the value moves away)"
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "3차 shell 갈래가 지은 공용 공정 값 저장소(frontend/src/state/sharedProcess.ts — publishFromHome · applyFromScreen · followSingle · pickSingle · noteDrawn · screenMark · 출처 이름)가 같은 장면을 vitest(state/sharedProcess.test.ts 「값 규칙(지금 tests/test_shared_process.py 와 같은 장면)」 · 「하나 따라감」 · 「화면 표지」)로 지킨다",
    "id": "test_shared_process::test_a_pick_on_a_single_screen_sends_that_one_process_and_counts_as_followed",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(바깥 틀 공용 공정)",
    "sentence": "C2 (가) — 하나 고름 화면의 사이드바 칸 팝업에서 고른 공정은 공용 값을 그 하나로 바꾼다(출처 = 그 화면). 그 화면은 이 값을 본 것 · 따라 연 것으로 쳐 다시 「따라 열지」 않고, 다른 하나 고름 화면은 그 공정을 따라 연다."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "3차 shell 갈래가 지은 공용 공정 값 저장소(frontend/src/state/sharedProcess.ts — publishFromHome · applyFromScreen · followSingle · pickSingle · noteDrawn · screenMark · 출처 이름)가 같은 장면을 vitest(state/sharedProcess.test.ts 「값 규칙(지금 tests/test_shared_process.py 와 같은 장면)」 · 「하나 따라감」 · 「화면 표지」)로 지킨다",
    "id": "test_shared_process::test_a_screen_reads_only_its_own_processes_and_keeps_the_others",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(바깥 틀 공용 공정)",
    "sentence": "(a screen reads only its own processes and keeps the others)"
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "3차 shell 갈래가 지은 공용 공정 값 저장소(frontend/src/state/sharedProcess.ts — publishFromHome · applyFromScreen · followSingle · pickSingle · noteDrawn · screenMark · 출처 이름)가 같은 장면을 vitest(state/sharedProcess.test.ts 「값 규칙(지금 tests/test_shared_process.py 와 같은 장면)」 · 「하나 따라감」 · 「화면 표지」)로 지킨다",
    "id": "test_shared_process::test_a_single_screen_follows_once_and_only_when_the_value_is_one_process",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(바깥 틀 공용 공정)",
    "sentence": "P2-2 — 값이 바뀐 뒤 처음 그리는 회차에 공용 값이 하나이고 목록에 있으면 그 공정을 연다. 값이 여럿이면(이 화면에 걸리는 것이 하나뿐이어도) 보던 공정을 둔다."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "3차 shell 갈래가 지은 공용 공정 값 저장소(frontend/src/state/sharedProcess.ts — publishFromHome · applyFromScreen · followSingle · pickSingle · noteDrawn · screenMark · 출처 이름)가 같은 장면을 vitest(state/sharedProcess.test.ts 「값 규칙(지금 tests/test_shared_process.py 와 같은 장면)」 · 「하나 따라감」 · 「화면 표지」)로 지킨다",
    "id": "test_shared_process::test_a_single_value_missing_from_the_list_opens_once_the_list_brings_it_back",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(바깥 틀 공용 공정)",
    "sentence": "하나인데 목록에 없으면(리비전을 바꿔 사라진 공정) 본 것으로 치지 않는다 — 돌아오면 그때 연다."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "3차 shell 갈래가 지은 공용 공정 값 저장소(frontend/src/state/sharedProcess.ts — publishFromHome · applyFromScreen · followSingle · pickSingle · noteDrawn · screenMark · 출처 이름)가 같은 장면을 vitest(state/sharedProcess.test.ts 「값 규칙(지금 tests/test_shared_process.py 와 같은 장면)」 · 「하나 따라감」 · 「화면 표지」)로 지킨다",
    "id": "test_shared_process::test_an_entered_route_wins_and_the_value_counts_as_seen",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(바깥 틀 공용 공정)",
    "sentence": "HOME 그림 칸 · 카드 링크 · 주소로 들어온 회차에는 따르지 않고, 다음 회차에도 덮지 않는다."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "3차 shell 갈래가 지은 공용 공정 값 저장소(frontend/src/state/sharedProcess.ts — publishFromHome · applyFromScreen · followSingle · pickSingle · noteDrawn · screenMark · 출처 이름)가 같은 장면을 vitest(state/sharedProcess.test.ts 「값 규칙(지금 tests/test_shared_process.py 와 같은 장면)」 · 「하나 따라감」 · 「화면 표지」)로 지킨다",
    "id": "test_shared_process::test_applying_on_a_screen_keeps_the_values_that_screen_could_not_touch",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(바깥 틀 공용 공정)",
    "sentence": "(applying on a screen keeps the values that screen could not touch)"
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "3차 shell 갈래가 지은 공용 공정 값 저장소(frontend/src/state/sharedProcess.ts — publishFromHome · applyFromScreen · followSingle · pickSingle · noteDrawn · screenMark · 출처 이름)가 같은 장면을 vitest(state/sharedProcess.test.ts 「값 규칙(지금 tests/test_shared_process.py 와 같은 장면)」 · 「하나 따라감」 · 「화면 표지」)로 지킨다",
    "id": "test_shared_process::test_clear_empties_the_value_and_its_origin",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(바깥 틀 공용 공정)",
    "sentence": "(clear empties the value and its origin)"
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "3차 shell 갈래가 지은 공용 공정 값 저장소(frontend/src/state/sharedProcess.ts — publishFromHome · applyFromScreen · followSingle · pickSingle · noteDrawn · screenMark · 출처 이름)가 같은 장면을 vitest(state/sharedProcess.test.ts 「값 규칙(지금 tests/test_shared_process.py 와 같은 장면)」 · 「하나 따라감」 · 「화면 표지」)로 지킨다",
    "id": "test_shared_process::test_drafts_hidden_by_the_shared_value_are_counted",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(바깥 틀 공용 공정)",
    "sentence": "기준 정보 「거름 밖 n개」 의 셈 — 걸린 값이 없으면 0 이다."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "3차 shell 갈래가 지은 공용 공정 값 저장소(frontend/src/state/sharedProcess.ts — publishFromHome · applyFromScreen · followSingle · pickSingle · noteDrawn · screenMark · 출처 이름)가 같은 장면을 vitest(state/sharedProcess.test.ts 「값 규칙(지금 tests/test_shared_process.py 와 같은 장면)」 · 「하나 따라감」 · 「화면 표지」)로 지킨다",
    "id": "test_shared_process::test_entered_routes_default_and_followed_processes_are_not_sent",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(바깥 틀 공용 공정)",
    "sentence": "들어온 길 · 기본 공정 · 따라 연 공정은 보내지 않는다 — `follow_single` 은 값을 바꾸지 않고, 칸을 그리는 것(`note_drawn`)도 값을 바꾸지 않는다."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "3차 shell 갈래가 지은 공용 공정 값 저장소(frontend/src/state/sharedProcess.ts — publishFromHome · applyFromScreen · followSingle · pickSingle · noteDrawn · screenMark · 출처 이름)가 같은 장면을 vitest(state/sharedProcess.test.ts 「값 규칙(지금 tests/test_shared_process.py 와 같은 장면)」 · 「하나 따라감」 · 「화면 표지」)로 지킨다",
    "id": "test_shared_process::test_home_sends_only_what_it_narrowed_and_clears_when_everything_is_on",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(바깥 틀 공용 공정)",
    "sentence": "P2-1 — HOME 「선택 공정 적용」 은 이번 선택지 안에서 켠 공정만 복사한다. 모두 켰으면 지운다."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "3차 shell 갈래가 지은 공용 공정 값 저장소(frontend/src/state/sharedProcess.ts — publishFromHome · applyFromScreen · followSingle · pickSingle · noteDrawn · screenMark · 출처 이름)가 같은 장면을 vitest(state/sharedProcess.test.ts 「값 규칙(지금 tests/test_shared_process.py 와 같은 장면)」 · 「하나 따라감」 · 「화면 표지」)로 지킨다",
    "id": "test_shared_process::test_labels_ride_along_and_fall_back_to_the_original_name",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(바깥 틀 공용 공정)",
    "sentence": "보내는 화면이 준 보이는 글자는 머리 칩이 읽는다. 주지 않은 값은 앞서 받은 글자를 잇고, 그것도 없으면 원본이다. HOME 「적용」 도 글자를 싣는다."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "3차 shell 갈래가 지은 공용 공정 값 저장소(frontend/src/state/sharedProcess.ts — publishFromHome · applyFromScreen · followSingle · pickSingle · noteDrawn · screenMark · 출처 이름)가 같은 장면을 vitest(state/sharedProcess.test.ts 「값 규칙(지금 tests/test_shared_process.py 와 같은 장면)」 · 「하나 따라감」 · 「화면 표지」)로 지킨다",
    "id": "test_shared_process::test_publish_keeps_original_names_in_order_and_bumps_the_version_only_on_change",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(바깥 틀 공용 공정)",
    "sentence": "(publish keeps original names in order and bumps the version only on change)"
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "3차 shell 갈래가 지은 공용 공정 값 저장소(frontend/src/state/sharedProcess.ts — publishFromHome · applyFromScreen · followSingle · pickSingle · noteDrawn · screenMark · 출처 이름)가 같은 장면을 vitest(state/sharedProcess.test.ts 「값 규칙(지금 tests/test_shared_process.py 와 같은 장면)」 · 「하나 따라감」 · 「화면 표지」)로 지킨다",
    "id": "test_shared_process::test_the_origin_is_named_only_on_other_screens",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(바깥 틀 공용 공정)",
    "sentence": "(the origin is named only on other screens)"
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "3차 shell 갈래가 지은 공용 공정 값 저장소(frontend/src/state/sharedProcess.ts — publishFromHome · applyFromScreen · followSingle · pickSingle · noteDrawn · screenMark · 출처 이름)가 같은 장면을 vitest(state/sharedProcess.test.ts 「값 규칙(지금 tests/test_shared_process.py 와 같은 장면)」 · 「하나 따라감」 · 「화면 표지」)로 지킨다",
    "id": "test_shared_process::test_the_screen_mark_guesses_until_drawn_then_reads_the_last_drawn_options",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(바깥 틀 공용 공정)",
    "sentence": "화면 탭 표지 · 머리 칩의 근거 — 그리기 전은 「모두 있음」 짐작(청록), 그린 뒤에는 그 선택지에 없는 공정(주황)이다. 하나 따라감은 값이 하나일 때만 따른다."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "3차 shell 갈래가 지은 공용 공정 값 저장소(frontend/src/state/sharedProcess.ts — publishFromHome · applyFromScreen · followSingle · pickSingle · noteDrawn · screenMark · 출처 이름)가 같은 장면을 vitest(state/sharedProcess.test.ts 「값 규칙(지금 tests/test_shared_process.py 와 같은 장면)」 · 「하나 따라감」 · 「화면 표지」)로 지킨다",
    "id": "test_shared_process::test_turning_every_process_on_a_screen_is_the_same_as_choosing_none",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(바깥 틀 공용 공정)",
    "sentence": "모두 켜고 「적용」 하면 이 화면 몫은 전체다 — HOME 「적용」 처럼 모두 켠 목록을 값으로 남기지 않는다(남으면 리비전을 바꿔 새로 들어온 공정이 따라가는 화면마다 걸러진다). 이 화면에 없는 값은 그대로 남는다."
   },
   {
@@ -2214,7 +2214,7 @@
    "id": "test_space_module_group_save::test_a_paste_that_moves_one_module_is_flagged_after_putting_and_refused_on_save",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 설비 마스터 모듈 묶음 저장 규칙. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "note": "미구현 — 3차 통합 트리에서 다시 보지 않았다(설비 마스터 저장의 module_layout 거절은 있으나 이 장면 확인 안 함)(3차 통합 다시 처분)",
    "sentence": "붙여넣기(설비명과 바꿀 열만)로 모듈 하나를 옮기면 넣은 뒤 「저장 전 변경」 고칠 것이 되고 「리비전 저장」 이 막힌다. 한 단계 되돌리기로 넣기를 거둔 뒤 안 바뀐 옛 묶음만 있는 붙여넣기는 저장된다. 담당자는 묶음이 저장 때 같아야 하는 칸이고(2026-11-12 답 3-3) 「엑"
   },
   {
@@ -2223,7 +2223,7 @@
    "id": "test_space_module_group_save::test_the_master_tab_refuses_a_module_edit_and_takes_a_whole_group_move",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 설비 마스터 모듈 묶음 저장 규칙. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "note": "미구현 — 3차 통합 트리에서 다시 보지 않았다(설비 마스터 저장의 module_layout 거절은 있으나 이 장면 확인 안 함)(3차 통합 다시 처분)",
    "sentence": "설비 마스터 탭: 모듈 하나를 옮긴 편집본은 「저장 전 변경」 고칠 것(어느 묶음인지)으로 저장 전에 알리고 「리비전 저장」 을 막아 리비전이 생기지 않는다. 묶음째 옮긴 편집본은 저장된다. 표의 모듈 묶음 좌표·크기 칸은 잠겨 그 까닭이 「배치 편집기에서」 다(D9)."
   },
   {
@@ -2232,7 +2232,7 @@
    "id": "test_space_module_group_save::test_the_space_save_refuses_a_rawdata_module_edit_left_in_the_draft",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 설비 마스터 모듈 묶음 저장 규칙. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "note": "미구현 — 3차 통합 트리에서 다시 보지 않았다(설비 마스터 저장의 module_layout 거절은 있으나 이 장면 확인 안 함)(3차 통합 다시 처분)",
    "sentence": "Space 배치 저장도 편집본 전체를 저장하므로 RawData 에서 모듈 하나만 옮긴 저장 안 한 편집이 남아 있으면 같은 문구로 거부한다. 배치 편집기에서 그 묶음을 옮겨 다시 놓으면 저장된다."
   },
   {
@@ -2241,7 +2241,7 @@
    "id": "test_space_module_group_save::test_the_space_save_takes_an_editor_result_even_where_the_rawdata_rule_would_not",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 설비 마스터 모듈 묶음 저장 규칙. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "note": "미구현 — 3차 통합 트리에서 다시 보지 않았다(설비 마스터 저장의 module_layout 거절은 있으나 이 장면 확인 안 함)(3차 통합 다시 처분)",
    "sentence": "Space 배치 저장: 숨은 모듈(레이아웃표시 N)이 있는 묶음을 다른 층으로 보낸 적용은 숨은 모듈의 좌표가 비어 RawData 규칙으로는 바둑판이 아니지만 편집기 결과(적용 뒤 모양)라 저장된다."
   },
   {
@@ -2268,7 +2268,7 @@
    "id": "test_stop_panel::test_every_stop_panel_stands_in_one_order",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 화면 멈춤 판(띠 → 주 단추 → 문의 · 참고 줄 → 접힌 진단)의 React 꼴이 없다(화면별 오류 줄 · 데이터 Error 마크만)",
+   "note": "미구현 — 화면 멈춤 판의 React 꼴은 아직 없다(3차 통합 다시 처분)",
    "sentence": "띠 → 주 단추 하나 → 문의 줄 → 참고 줄 → 접힌 진단(관리자 몫일 때) — 판마다 같은 차례이고 참고 줄은 「참고 <사유 낱말> · <UTC 분>」(+ 오류 종류) 한 꼴이다. 한 화면 오류의 사유 낱말 자리는 참고 번호(8자 — 관리자 알림 `AD-22` · 서버 로그와 같은 "
   },
   {
@@ -2304,7 +2304,7 @@
    "id": "test_table_view_controls::test_a_preset_filter_on_a_column_over_the_option_limit_still_filters",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 「표 보기 ▾」 팝오버 · 필터 표지 · 잠김 풍선(표 도구 막대 — 3차 entry-tools 갈래)",
+   "note": "미구현 — 3차 entry-tools 표 도구 막대에 「표 보기 ▾」 팝오버 · 필터 표지 · 잠김 풍선은 아직 없다(3차 통합 다시 처분)",
    "sentence": "선택지가 상한(`MAX_FILTER_OPTIONS`)을 넘는 칸은 다중선택을 세우지 않는다 — 그래도 다른 자리가 적어 둔 값(「비가동 일정 표에서 고치기」 의 설비명)은 그 값만으로 세워 거른다(리뷰 rs-b1y — 전에는 조용히 빠져 전체 표가 섰다). 지우면 칸이 사라진다."
   },
   {
@@ -2322,7 +2322,7 @@
    "id": "test_table_view_controls::test_the_filter_mark_follows_the_applied_view_when_the_caller_passes_it",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 「표 보기 ▾」 팝오버 · 필터 표지 · 잠김 풍선(표 도구 막대 — 3차 entry-tools 갈래)",
+   "note": "미구현 — 3차 entry-tools 표 도구 막대에 「표 보기 ▾」 팝오버 · 필터 표지 · 잠김 풍선은 아직 없다(3차 통합 다시 처분)",
    "sentence": "고름과 적용이 갈리는 부르는 쪽(폼 밖 작은 편집표)은 편집표에 건 보기의 `filtered` 를 넘긴다 — 표지 · 잠김 풍선은 그것을 따르고, 고르기만 한 필터로 잠겼다고 말하지 않는다(UI-DAT-11)."
   },
   {
@@ -2331,7 +2331,7 @@
    "id": "test_table_view_controls::test_the_view_settings_are_a_popover_that_marks_a_filtered_table",
    "confidence": null,
    "verdict": "미구현",
-   "note": "미구현 — 「표 보기 ▾」 팝오버 · 필터 표지 · 잠김 풍선(표 도구 막대 — 3차 entry-tools 갈래)",
+   "note": "미구현 — 3차 entry-tools 표 도구 막대에 「표 보기 ▾」 팝오버 · 필터 표지 · 잠김 풍선은 아직 없다(3차 통합 다시 처분)",
    "sentence": "보기 설정은 접힘 줄이 아니라 「표 보기 ▾」 팝오버다(2026-11-09 사용자 보드 T5 — 부르는 쪽이 표 작업 줄 끝에 세운다). 필터가 걸린 동안은 단추 글 끝 표지 「필터」 와 풍선이 행 추가 · 삭제 잠김을 말하고, 표 위 · 아래에 설명 줄을 세우지 않는다(설계 규칙 UI"
   },
   {
