@@ -111,6 +111,21 @@ describe('GapMain', () => {
   })
 })
 
+describe('GapMain 조회일 거꾸로', () => {
+  it('시작이 끝보다 늦으면 Main 과 같은 거절 글 한 칸(경고 칸)만 선다', () => {
+    render(
+      <GapMain
+        data={data({ [`${G}.period_error`]: { items: ['시작일은 종료일보다 늦을 수 없습니다.'] } })}
+        picks={GAP_EMPTY}
+        setPicks={vi.fn<(next: GapPicks) => void>()}
+        loading={false}
+        search=""
+      />,
+    )
+    expect(screen.getByRole('alert').textContent).toBe('시작일은 종료일보다 늦을 수 없습니다.')
+  })
+})
+
 describe('GapConditions', () => {
   function withSlot(node: React.ReactNode) {
     const slot = document.createElement('div')

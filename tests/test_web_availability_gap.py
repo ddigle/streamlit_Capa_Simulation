@@ -1,8 +1,9 @@
-# Purpose: 가용설비 현황 › Summary › 「Static 대비 일정」 새 서버 창구(그림 · 시트 · 근거 카드 · 호기 목록 · 교차검증 · 내려받기)를 지킨다.
+# Purpose: 가용설비 현황 「Static 대비 일정」 새 서버 창구 덩이와 내려받기를 지킨다.
 
 """새 서버 「Static 대비 일정」 창구(`api.availability_gap_view`).
 
-시뮬레이션 DB 는 빈 저장소 — 첫 계산 요청이 내장 시드를 공식버전으로 세운다(운영 서버 아님). 설비 DB 는
+시뮬레이션 DB 는 빈 저장소 — 첫 계산 요청이 내장 시드를 공식버전으로 세운다(운영 서버 아님).
+설비 DB 는
 합성 데모 fleet(`equipment_samples` — 오늘 기준)을 저장본 하나로 세우고, Cut-off 는 설비 공정 모두 ·
 입력 비가동은 조회 달의 한 칸이다. 값은 지금 패널이 부르는 같은 캐시 함수에서 나오므로 여기서는
 덩이 꼴 · 갈래(조회 결과 · 표시 · 호기 필터 · 고른 칸)와 지금 화면 글을 본다 — 지금 앱과 값의 같음은
@@ -63,9 +64,12 @@ def folder(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     calc_entry.forget_rechecks()
     use_data_dir(root)
     today = date.today()
-    # 합성 fleet 의 공정을 내장 시드 기준정보(Static)의 공정 이름으로 옮긴다 — 두 쪽이 맞아야 GAP 이 선다.
+    # 합성 fleet 의 공정을 내장 시드 기준정보(Static)의 공정 이름으로 옮긴다 — 두 쪽이 맞아야
+    # GAP 이 선다.
     master = sample_equipment_master(anchor_date=today)
-    master["공정소분류"] = master["공정소분류"].map(lambda name: SEED_PROCESSES.get(str(name), SEED_REST))
+    master["공정소분류"] = master["공정소분류"].map(
+        lambda name: SEED_PROCESSES.get(str(name), SEED_REST)
+    )
     baseline = sample_equipment_baseline()
     baseline = baseline.loc[baseline["공정"].isin(list(SEED_PROCESSES))].copy()
     baseline["공정"] = baseline["공정"].map(SEED_PROCESSES)
@@ -74,7 +78,13 @@ def folder(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     repository.save_snapshot(baseline, master, sample_downtime_schedule(anchor_date=today))
     processes = sorted({str(name) for name in master["공정소분류"].dropna()})
     repository.save_process_cutoff(
-        pd.DataFrame({"공정": processes, "Cutoff일수": [5.0] * len(processes), "비고": ["DEMO"] * len(processes)})
+        pd.DataFrame(
+            {
+                "공정": processes,
+                "Cutoff일수": [5.0] * len(processes),
+                "비고": ["DEMO"] * len(processes),
+            }
+        )
     )
     month = _month_of(today)
     # 첫 공정 이달에 크게 넣는다 — 그 달 가용만큼만 빠지고 넘친 몫은 풍선이 말한다.
@@ -135,7 +145,8 @@ def test_the_comparison_figure_and_the_alerts_follow_the_tab_order(app: Starlett
         "EQ-23",
     ]
     notes = {note["code"]: note for note in blocks[f"{G}.alerts"]["items"]}
-    # 입력 비가동 칸이 조회 달에 있다 — 설비 일정 기준 가용에서 뺀다(EQ-23, 고칠 자리는 Preference 탭).
+    # 입력 비가동 칸이 조회 달에 있다 — 설비 일정 기준 가용에서 뺀다(EQ-23, 고칠 자리는
+    # Preference 탭).
     assert notes["EQ-23"]["active"] is True and notes["EQ-23"]["tab"] == "Preference"
     assert "입력 비가동 반영(1칸" in notes["EQ-23"]["short"]
     assert notes["EQ-08"]["active"] is False
@@ -161,10 +172,14 @@ def test_the_sheet_draws_a_canvas_pair_and_an_empty_evidence_slot(app: Starlette
     assert blocks[f"{G}.evidence"]["label"] == "근거"
     row = blocks[f"{G}.row"]
     assert row["detail"] == "시트" and row["files"]["xlsx"].startswith("Static_대비_일정_시트_")
-    assert row["help"].endswith("호기 목록은 호기별 기여를 상태 분류(셋업 진행중 · 입고 예정 · 보관 …)로 봅니다.")
+    assert row["help"].endswith(
+        "호기 목록은 호기별 기여를 상태 분류(셋업 진행중 · 입고 예정 · 보관 …)로 봅니다."
+    )
     # 호기 필터 카드 — 컬럼만 고르게 하고 값 칸은 고른 컬럼만.
     units = blocks[f"{G}.card"]["units"]
-    assert units["label"] == "호기 필터" and "공정구분" in units["columns"] and units["values"] == []
+    assert (
+        units["label"] == "호기 필터" and "공정구분" in units["columns"] and units["values"] == []
+    )
 
 
 def test_a_clicked_schedule_cell_shows_the_input_line_and_says_the_overflow(app: Starlette) -> None:
@@ -197,14 +212,18 @@ def test_a_clicked_schedule_cell_shows_the_input_line_and_says_the_overflow(app:
 def test_static_and_gap_cells_show_their_own_cards(app: Starlette) -> None:
     frame = _get(app, {"result": "분류별 내역"})[f"{G}.sheet.frame"]
     month = frame["months"][0]
-    static = _get(app, {"result": "분류별 내역", "cell": f"{frame['fingerprint']}|{month}|static:owned"})
+    static = _get(
+        app, {"result": "분류별 내역", "cell": f"{frame['fingerprint']}|{month}|static:owned"}
+    )
     parts = static[f"{G}.evidence"]["parts"]
     kinds = [part["kind"] for part in parts]
     assert kinds[0] in {"formula", "line"}
     if kinds[0] == "formula":
         assert parts[0]["text"].startswith("보유 ")
         assert any(part.get("text", "").startswith("출처 · RQ_EQP_OWN") for part in parts)
-    gap_card = _get(app, {"result": "분류별 내역", "cell": f"{frame['fingerprint']}|{month}|gap:available"})
+    gap_card = _get(
+        app, {"result": "분류별 내역", "cell": f"{frame['fingerprint']}|{month}|gap:available"}
+    )
     first = gap_card[f"{G}.evidence"]["parts"][0]
     if first["kind"] == "formula":
         assert first["text"].startswith("GAP 가용 = 설비 일정 ")
@@ -219,14 +238,19 @@ def test_a_unit_filter_marks_the_row_and_blanks_static(app: Starlette) -> None:
     picked_card = _get(app, {"result": "분류별 내역", "ucols": json.dumps([column])})
     options = picked_card[f"{G}.card"]["units"]["values"][0]["options"]
     assert options, "공정구분 값이 있어야 한다"
-    query = {"result": "분류별 내역", "ucols": json.dumps([column]), f"u.{column}": json.dumps(options[:1])}
+    query = {
+        "result": "분류별 내역",
+        "ucols": json.dumps([column]),
+        f"u.{column}": json.dumps(options[:1]),
+    }
     filtered = _get(app, query)
     marks = filtered[f"{G}.row"]["marks"]
     mark = next(item for item in marks if item["text"] == "호기 필터")
     assert mark["icon"] == "filter_alt"
     assert mark["help"].startswith(f"{column}: {options[0]} — 호기 ")
     assert mark["help"].endswith(
-        "기존보유 · 입력 비가동은 호기 속성이 없어 빠지고, Static · GAP 은 공정 단위 기준정보라 맞대지 않습니다(—)."
+        "기존보유 · 입력 비가동은 호기 속성이 없어 빠지고, Static · GAP 은 공정 단위 기준정보라 "
+        "맞대지 않습니다(—)."
     )
     if f"{G}.sheet.frame" in filtered:
         fingerprint = filtered[f"{G}.sheet.frame"]["fingerprint"]
@@ -238,8 +262,12 @@ def test_a_unit_filter_marks_the_row_and_blanks_static(app: Starlette) -> None:
 def test_the_unit_list_says_the_input_is_not_in_the_list(app: Starlette) -> None:
     blocks = _get(app, {"result": "분류별 내역", "detail": "호기 목록"})
     marks = blocks[f"{G}.row"]["marks"]
-    assert {"text": "입력 비가동 · 이 목록에 없음", "icon": "event_busy"}.items() <= marks[-1].items()
-    assert marks[-1]["help"].startswith("입력 비가동(가용설비 현황 › Preference)은 호기에 잇지 않은")
+    assert {"text": "입력 비가동 · 이 목록에 없음", "icon": "event_busy"}.items() <= marks[
+        -1
+    ].items()
+    assert marks[-1]["help"].startswith(
+        "입력 비가동(가용설비 현황 › Preference)은 호기에 잇지 않은"
+    )
     assert "반영" not in marks[-1]["text"]
     table = blocks[f"{G}.units"]
     assert [column["name"] for column in table["columns"]][:3] == ["월", "공정", "분류"]
@@ -261,7 +289,11 @@ def test_the_cross_check_names_the_months_in_the_row_help(app: Starlette) -> Non
 
 
 def test_the_sheet_files_are_the_screen_sheet(app: Starlette) -> None:
-    csv = http(app, "GET", "/api/v1/views/available-equipment/gap/sheet.csv?" + urlencode({"result": "분류별 내역"}))
+    csv = http(
+        app,
+        "GET",
+        "/api/v1/views/available-equipment/gap/sheet.csv?" + urlencode({"result": "분류별 내역"}),
+    )
     assert csv.status == 200
     table = pd.read_csv(io.BytesIO(csv.body), encoding="utf-8-sig")
     assert list(table.columns[:3]) == ["공정", "그룹", "항목"] and len(table) == 9
@@ -292,21 +324,44 @@ def test_no_cutoff_stops_with_one_grey_line(tmp_path: Path) -> None:
             middleware=[Middleware(RequestIdentityGate)],
         )
         blocks = _get(local)
-        # 저장본이 없다 — 호기 없음 표지(값 한 마디 + 풍선)가 본문 머리에 선다(샘플 스위치는 없다 — AE11).
+        # 저장본이 없다 — 호기 없음 표지(값 한 마디 + 풍선)가 본문 머리에 선다(샘플 스위치는
+        # 없다 — AE11).
         assert blocks[f"{G}.mark"]["text"] == "조회할 호기 없음"
-        assert blocks[f"{G}.mark"]["help"].startswith("가용설비 현황 「설비 마스터」 탭에서 호기를 입력하거나")
+        assert blocks[f"{G}.mark"]["help"].startswith(
+            "가용설비 현황 「설비 마스터」 탭에서 호기를 입력하거나"
+        )
         line = blocks[f"{G}.lines"]["items"][0]
         assert line["text"] == "공정별 Cut-off 가 없습니다."
         assert line["help"].startswith("공정별 Cut-off 를 먼저 적어야")
         assert f"{G}.row" not in blocks and f"{G}.figure" not in blocks
-        # 같은 빈 설비 DB 의 Preference — 넣을 칸이 없다(공정 없음): 표 · 저장 줄 대신 평문 한 줄과 풍선.
-        from capa_simulation.api import available_equipment_view
+        # 같은 빈 설비 DB 의 Preference — 넣을 칸이 없다(공정 없음): 표 · 저장 줄 대신 평문 한
+        # 줄과 풍선.
+        from capa_simulation.api import available_equipment_view, grid_drafts
 
         meta = available_equipment_view.view({})["blocks"][
             "available_equipment_status@Preference/downtime.meta"
         ]
         assert meta["no_cells"]["text"] == "넣을 칸이 없습니다."
         assert meta["no_cells"]["help"]
+        # 그 화면도 편집본은 열린다(남은 초안 「되돌리기」 의 바탕) — 줄이 없는 표.
+        drafts = Starlette(
+            routes=[
+                Mount(
+                    "/api/v1",
+                    app=Starlette(routes=[*available_equipment_view.ROUTES, *grid_drafts.routes()]),
+                )
+            ],
+            middleware=[Middleware(RequestIdentityGate)],
+        )
+        opened = http(
+            drafts,
+            "POST",
+            "/api/v1/equipment/manual-downtime/draft",
+            headers={"x-capa-tab": "tabA", "content-type": "application/json"},
+            body=b"{}",
+        )
+        assert opened.status == 200, opened.body
+        grid_drafts.BOOK.clear()
     finally:
         settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
         calc_entry.forget_rechecks()
@@ -335,8 +390,9 @@ def _ask(**changes: Any) -> gap.Asked:
 
 
 def test_unit_filter_values_skip_blanks_and_an_empty_pick_filters_nothing() -> None:
-    """빈 값은 선택지에 없고(앞뒤 공백 뗌), 값이 하나도 없는 컬럼은 컬럼 선택지에도 없다. 값을 고르지 않은
-    컬럼은 거르지 않는다. 고른 이름은 글자 그대로(물결표 · 별표) 풍선 글에 실린다 — 새 화면은 글자로만 넣는다."""
+    """빈 값은 선택지에 없고(앞뒤 공백 뗌), 값이 하나도 없는 컬럼은 컬럼 선택지에도 없다. 값을
+    고르지 않은 컬럼은 거르지 않는다. 고른 이름은 글자 그대로(물결표 · 별표) 풍선 글에 실린다 —
+    새 화면은 글자로만 넣는다."""
     units = pd.DataFrame(
         {
             "설비명": ["EQ-1", "EQ-2", "EQ-3", "EQ-4", "EQ-5"],
@@ -345,7 +401,9 @@ def test_unit_filter_values_skip_blanks_and_an_empty_pick_filters_nothing() -> N
             "Model": [None, " ", None, "", None],
         }
     )
-    card, chosen, applied, heading = gap._unit_filters(units, {"P1"}, _ask(unit_columns=("공정구분", "Model")))
+    card, chosen, applied, heading = gap._unit_filters(
+        units, {"P1"}, _ask(unit_columns=("공정구분", "Model"))
+    )
     assert "Model" not in card["columns"] and card["chosen"] == ["공정구분"]
     assert card["values"] == [{"column": "공정구분", "options": ["L*A*X", "L~A~X"], "picked": []}]
     assert chosen is None and applied == [] and heading is None
@@ -358,3 +416,59 @@ def test_unit_filter_values_skip_blanks_and_an_empty_pick_filters_nothing() -> N
     assert chosen == {"EQ-1", "EQ-2"}
     assert applied == ["공정구분: L~A~X, L*A*X"]
     assert heading == "공정구분: L~A~X · L*A*X"
+
+
+def test_a_static_failure_stays_in_the_tab_and_draws_the_schedule_only(
+    app: Starlette, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Static(시뮬레이션 DB)을 못 읽어도 이 탭 안에서만 알린다 — 200 · EQ-08 · 설비 일정 기준만
+    든 시트,
+    확보율 교차검증은 「데이터 Error」 마크 + EQ-09 사건 알림(지금 페이지 갈래)."""
+    from capa_simulation.api import shortening_view
+
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise ValueError("DEMO 기준정보를 읽지 못했습니다")
+
+    monkeypatch.setattr(shortening_view, "page_context", broken)
+    total = _get(app, {"result": "분류별 내역"})
+    notes = {note["code"]: note for note in total[f"{G}.alerts"]["items"]}
+    assert notes["EQ-08"]["active"] is True
+    assert "DEMO 기준정보를 읽지 못했습니다" in notes["EQ-08"]["full"]
+    # 전체 합계는 한쪽 공정을 빼므로(모든 공정이 설비 쪽에만) 그릴 값이 없다 — 지금 패널과 같다.
+    assert total[f"{G}.lines"]["items"] == [{"text": "표시할 값이 없습니다."}]
+    # 공정을 고르면 설비 일정 기준만 든 시트가 서고 줄 끝 표지가 까닭을 말한다.
+    blocks = _get(app, {"result": "분류별 내역", "process": "DEMO_Chip_Attach"})
+    assert f"{G}.sheet.frame" in blocks and f"{G}.error" not in blocks
+    mark = blocks[f"{G}.row"]["marks"][0]
+    assert mark["text"] == "한쪽 공정 · GAP 없음"
+    assert mark["help"].startswith(
+        "Static 을 읽지 못해 「DEMO_Chip_Attach」 공정의 GAP 을 내지 않습니다."
+    )
+    check = _get(app, {"result": "확보율 교차검증"})
+    assert check[f"{G}.error"] == {"code": "EQ-09", "mark": "데이터 Error"}
+    errors = [note for note in check[f"{G}.alerts"]["items"] if note["code"] == "EQ-09"]
+    assert errors and "소요대수를 읽지 못해 확보율을 맞댈 수 없습니다." in errors[0]["full"]
+
+
+def test_a_start_after_the_end_answers_without_months(app: Starlette) -> None:
+    """조회일 시작이 끝보다 늦으면(새 화면은 시작 · 끝 칸이 둘) Main 과 같은 거절 글로 멈춘다 —
+    500 이 아니다."""
+    blocks = _get(app, {"start": "2027-03-01", "end": "2026-12-01"})
+    assert blocks[f"{G}.period_error"] == {"items": ["시작일은 종료일보다 늦을 수 없습니다."]}
+    assert f"{G}.row" not in blocks and f"{G}.error" not in blocks
+
+
+def test_the_files_refuse_below_the_export_grade(
+    app: Starlette, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """내려받기는 설비 화면 내려받기 등급(관리자부터)만 — 창구 앞 등급 판정의 거절 글(403)."""
+    from capa_simulation.auth import grades
+
+    monkeypatch.setattr(grades, "caller", lambda: grades.Caller(grades.VIEWER))
+    response = http(app, "GET", "/api/v1/views/available-equipment/gap/sheet.csv")
+    body = json.loads(response.body)
+    assert response.status == 403
+    assert body["error"] == "grade" and body["message"] == grades.refusal_text("equipment.export")
+    # 화면 덩이는 그대로 서되 내려받기 파일 이름 칸이 없다(메뉴를 그리지 않음).
+    blocks = _get(app, {"result": "분류별 내역"})
+    assert "files" not in blocks[f"{G}.row"]

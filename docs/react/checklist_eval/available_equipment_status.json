@@ -3660,7 +3660,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 tests/test_web_availability_gap.py::test_no_cutoff_stops_with_one_grey_line(Preference downtime.meta no_cells)",
+   "evidence": "서버 시험 tests/test_web_availability_gap.py::test_no_cutoff_stops_with_one_grey_line(Preference downtime.meta no_cells · 빈 설비 DB 편집본 열림 200) · frontend preference.test.tsx — 평문 한 줄과 풍선만",
    "id": "test_manual_downtime_tab::test_a_screen_without_cells_offers_to_drop_a_leftover_draft",
    "confidence": "중",
    "verdict": "통과",

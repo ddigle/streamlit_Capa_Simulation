@@ -786,8 +786,8 @@ def manual_blocks(opened: Opened) -> dict[str, Any]:
             "save_help": MANUAL_SAVE_HELP,
             "revert_help": MANUAL_REVERT_HELP,
             "locked": _manual_lock(opened),
-            # 넣을 칸이 없는 화면(공정 없는 설비 시나리오 · 달 없음) — 표 · 저장 줄 · 이력 없이 평문 한 줄과
-            # 풍선(지금 `render_manual_downtime_tab` 의 「넣을 칸이 없습니다.」 갈래).
+            # 넣을 칸이 없는 화면(공정 없는 설비 시나리오 · 달 없음) — 표 · 저장 줄 · 이력
+            # 없이 평문 한 줄과 풍선(지금 `render_manual_downtime_tab` 의 그 갈래).
             "no_cells": (
                 {"text": MANUAL_NO_CELLS_TEXT, "help": MANUAL_NO_CELLS_HELP}
                 if not processes or not months

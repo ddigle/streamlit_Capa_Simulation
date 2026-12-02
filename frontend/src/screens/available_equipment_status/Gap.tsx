@@ -362,6 +362,7 @@ export function GapMain(props: GapProps & { loading: boolean; search: string }) 
   const mark = block<Mark>(data, `${G}.mark`)
   const lines = block<{ items: Line[] }>(data, `${G}.lines`)?.items ?? []
   const error = block<{ code: string; mark: string }>(data, `${G}.error`)
+  const periodError = block<{ items: string[] }>(data, `${G}.period_error`)?.items[0]
   const row = block<Row>(data, `${G}.row`)
   const figure = block<FigurePayload>(data, `${G}.figure`) ?? null
   const frame = block<Frame>(data, `${G}.sheet.frame`)
@@ -382,6 +383,11 @@ export function GapMain(props: GapProps & { loading: boolean; search: string }) 
   return (
     <div className="eqg" data-testid="equipment-gap-main" aria-busy={props.loading || undefined}>
       {mark ? <Caption text={mark.text} help={mark.help} dataKey="equipment_gap_no_units" /> : null}
+      {periodError ? (
+        <div className="eq-error" role="alert">
+          {periodError}
+        </div>
+      ) : null}
       {row ? (
         <div className="eqg-row" data-key="equipment_gap_switch_row">
           <div className="eqg-group">

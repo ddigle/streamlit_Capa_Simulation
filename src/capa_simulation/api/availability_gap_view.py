@@ -1,24 +1,30 @@
-# Purpose: 가용설비 현황 › Summary › 「Static 대비 일정」 탭 덩이(그림 · 9행 시트 · 근거 카드 · 호기 목록 · 확보율 교차검증)와 시트 내려받기 창구.
+# Purpose: 가용설비 현황 「Static 대비 일정」 탭의 덩이 · 시트 내려받기 창구를 낸다.
 
-"""「Static 대비 일정」 탭 — 지금 `availability_gap_panel.render_availability_gap_panel` 과 페이지의 그
-탭 몫(`app_pages/available_equipment_status.py` — Static · 소요대수 · 구간 · 환산비)을 세션 없이 한
-요청에서 짓는다(결정 4 — 그림 · 글은 서버가 짓는다).
+"""「Static 대비 일정」 탭 — 지금 `availability_gap_panel.render_availability_gap_panel` 과
+페이지의 그 탭 몫(`app_pages/available_equipment_status.py` — Static · 소요대수 · 구간 · 환산비)을
+세션 없이 한 요청에서 짓는다(결정 4 — 그림 · 글은 서버가 짓는다). 덩이는 그림 · 9행 시트 · 근거
+카드 · 호기 목록 · 확보율 교차검증이다.
 
-- **창구 하나**(`GET /views/available-equipment/gap`) — 세 탭 값 묶음(`/views/available-equipment`)과
-  따로 둔다. 이 탭만 시뮬레이션 DB(Static 세 표 · 소요대수)를 읽고, 그 실패는 이 탭 안에서만
-  알린다(지금 페이지와 같은 갈래 — Static 을 못 읽어도 설비 일정 기준만으로 200).
-- **고른 값**(조회 결과 · 표시 · 공정 · 호기 필터 · 분류 · 고른 칸)은 화면 값 칸이 들고 질의에 싣는다.
+- **창구 하나**(`GET /views/available-equipment/gap`) — 세 탭 값 묶음
+  (`/views/available-equipment`)과 따로 둔다. 이 탭만 시뮬레이션 DB(Static 세 표 · 소요대수)를
+  읽고, 그 실패는 이 탭 안에서만 알린다(지금 페이지와 같은 갈래 — Static 을 못 읽어도 설비 일정
+  기준만으로 200).
+- **고른 값**(조회 결과 · 표시 · 공정 · 호기 필터 · 분류 · 고른 칸)은 화면 값 칸이 들고 질의에
+  싣는다.
   고른 칸은 범위 지문과 함께 온다 — 지금 범위의 것이 아니면 버린다(`open_sheet_cell` 과 같다). 그림
   세대(`GAP_SHEET_GENERATION_KEY`)는 없어진다 — 칸 누름은 이 창구를 다시 불러 새 그림을 받는다.
 - **계산**은 지금 패널이 부르는 같은 캐시 함수(`simulation_cache.get_availability_*` ·
   `get_securement_cross_check` · `get_monthly_equipment_contributions`)와 그림 · 캔버스 · 엑셀 짓기
-  (`availability_gap_figure` · `availability_sheet_canvas` · `availability_sheet_workbook`)다. 패널의
+  (`availability_gap_figure` · `availability_sheet_canvas` · `availability_sheet_workbook`)다.
+  패널의
   순수 글 함수 · 상수는 그대로 들여 쓴다. 세션을 읽는 함수(`_sheet_heading` · `scenario_line` ·
   `remembered_equipment_suffix` · `viewer_can`)는 부르지 않고 요청 값으로 다시 짓는다.
-- **설비 표**는 Main 과 같은 계산 사본(`available_equipment_view.calculation_frames` — 저장본 쪽)이다.
+- **설비 표**는 Main 과 같은 계산 사본(`available_equipment_view.calculation_frames` — 저장본
+  쪽)이다.
 - **상태 알림**은 지금 회차 차례 — 머리 넷(SB-19 · SB-20 · EQ-04 · EQ-12) → EQ-07 → EQ-08 → EQ-06 →
   EQ-20 · EQ-22 → EQ-23, 그리고 그리지 못한 자리의 EQ-09 사건 알림.
-- **내려받기**(시트 CSV · 시트 엑셀 · 호기 목록 CSV · 엑셀)는 설비 화면 내려받기 등급(관리자부터)만 —
+- **내려받기**(시트 CSV · 시트 엑셀 · 호기 목록 CSV · 엑셀)는 설비 화면 내려받기 등급(관리자
+  부터)만 —
   지금은 메뉴를 그리지 않는 것으로 막고, 창구는 같은 등급을 다시 본다.
 """
 
@@ -30,7 +36,7 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
@@ -38,6 +44,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from capa_simulation.api.available_equipment_view import (
+    PERIOD_ERROR,
     SUMMARY,
     TITLE,
     VIEW,
@@ -69,12 +76,16 @@ FILE_NAMES: Final = ("sheet.csv", "sheet.xlsx", "units.csv", "units.xlsx")
 NO_CUTOFF_LINE: Final = "공정별 Cut-off 가 없습니다."
 NO_MONTHS_LINE: Final = "조회기간에 월이 없습니다."
 NOTHING_LINE: Final = "표시할 값이 없습니다."
-EMPTY_SCHEDULE_LINE: Final = "설비 마스터와 기존보유대수가 모두 비어 있어 설비 일정 기준이 0 입니다."
+EMPTY_SCHEDULE_LINE: Final = (
+    "설비 마스터와 기존보유대수가 모두 비어 있어 설비 일정 기준이 0 입니다."
+)
 NO_FILTERED_UNITS_LINE: Final = "호기 필터에 든 호기가 조회기간에 더할 대수가 없습니다."
 NO_UNIT_ROWS_LINE: Final = "표시할 호기가 없습니다."
 EVIDENCE_LABEL: Final = "근거"
 EVIDENCE_EMPTY_LINE: Final = "고른 칸이 없습니다."
-STATIC_SOURCE_LINE: Final = "출처 · RQ_EQP_OWN · RQ_EQP_LENT · RQ_EQP_AVBL — 세션 활성 시나리오의 저장 리비전"
+STATIC_SOURCE_LINE: Final = (
+    "출처 · RQ_EQP_OWN · RQ_EQP_LENT · RQ_EQP_AVBL — 세션 활성 시나리오의 저장 리비전"
+)
 STATIC_MISMATCH_LINE: Final = (
     "⚠ 기준정보 가용이 보유 + 대여와 다릅니다 — 기준 정보 화면에서 세 표를 따로 고친 달입니다."
 )
@@ -227,7 +238,8 @@ def _no_units(opened: Opened) -> bool:
 
 
 def _static_source(opened: Opened) -> dict[str, Any]:
-    """Static 세 표 · 소요대수 로더 · 그 키 · 빈 소요대수 글 · 실패 글 — 지금 페이지 그 탭의 `try`."""
+    """Static 세 표 · 소요대수 로더 · 그 키 · 빈 소요대수 글 · 실패 글 — 지금 페이지 그 탭의
+    `try`."""
     from functools import partial
 
     from capa_simulation import settings
@@ -296,7 +308,7 @@ def _error_note(message: str, *, text: str | None = None, tab: str = "") -> dict
     """`render_data_error(..., code="EQ-09")` 의 사건 알림 표지(자리에는 마크만)."""
     from capa_simulation.components.data_error_mark import data_error_note
 
-    note = dict(data_error_note(message, code="EQ-09", tab=tab, text=text))  # type: ignore[arg-type]
+    note = dict(data_error_note(message, code="EQ-09", tab=tab, text=text))
     if not note.get("page"):
         note["page"], note["href"] = TITLE, VIEW
     return note
@@ -362,7 +374,9 @@ def _static_note(opened: Opened, error: str | None, full: str | None) -> dict[st
     )
 
 
-def _unmatched_notes(opened: Opened, dynamic_only: list[str], static_only: list[str]) -> list[dict[str, Any]]:
+def _unmatched_notes(
+    opened: Opened, dynamic_only: list[str], static_only: list[str]
+) -> list[dict[str, Any]]:
     """`availability_gap_panel._report_unmatched`(EQ-06)를 그대로 불러 표지만 받는다."""
     from capa_simulation.api.alert_capture import captured
     from capa_simulation.components.availability_gap_panel import _report_unmatched
@@ -370,12 +384,18 @@ def _unmatched_notes(opened: Opened, dynamic_only: list[str], static_only: list[
 
     with captured(TITLE, VIEW) as bucket:
         _report_unmatched(
-            dynamic_only, static_only, opened.labels, equipment_scope(opened.session), tab=GAP_TAB_PATH
+            dynamic_only,
+            static_only,
+            opened.labels,
+            equipment_scope(opened.session),
+            tab=GAP_TAB_PATH,
         )
     return list(bucket)
 
 
-def _manual_note(cells: Sequence[tuple[str, int, float]], months: Sequence[int], opened: Opened) -> dict[str, Any]:
+def _manual_note(
+    cells: Sequence[tuple[str, int, float]], months: Sequence[int], opened: Opened
+) -> dict[str, Any]:
     """`availability_gap_panel._report_manual_cells`(EQ-23) — 표 CSV 는 내려받기 등급만(세션 대신
     요청의 등급)."""
     import pandas as pd
@@ -402,7 +422,9 @@ def _manual_note(cells: Sequence[tuple[str, int, float]], months: Sequence[int],
         "EQ-23",
         scope={"months": [first, last]},
         scope_label=(
-            f"{month_label(first)}–{month_label(last)}" if first is not None and last is not None else ""
+            f"{month_label(first)}–{month_label(last)}"
+            if first is not None and last is not None
+            else ""
         ),
         content=[list(cell) for cell in kept] or None,
         active=bool(kept),
@@ -536,7 +558,9 @@ def _per_process_digits(frame: pd.DataFrame) -> dict[str, int]:
     return {str(column): 3 for column in frame.columns if column != "공정"}
 
 
-def _evidence(sheet: Sheet, cell: tuple[int, str] | None, opened: Opened, months: Sequence[int]) -> dict[str, Any]:
+def _evidence(
+    sheet: Sheet, cell: tuple[int, str] | None, opened: Opened, months: Sequence[int]
+) -> dict[str, Any]:
     """패널 `_render_evidence` — 빈 자리 · 머리 · 식 줄 · 표 · 참고 줄 · 상세 링크."""
     from capa_simulation.components.availability_gap_panel import (
         _UNIT_DIGITS,
@@ -574,7 +598,9 @@ def _evidence(sheet: Sheet, cell: tuple[int, str] | None, opened: Opened, months
     month, row = cell
     view = sheet.view
     out: dict[str, Any] = {
-        "heading": f"{month_label(month)} · {ROW_GROUPS[row]} {ROW_ITEMS[row]} · {sheet.process_label}",
+        "heading": (
+            f"{month_label(month)} · {ROW_GROUPS[row]} {ROW_ITEMS[row]} · {sheet.process_label}"
+        ),
         "parts": [],
     }
     parts: list[dict[str, Any]] = out["parts"]
@@ -590,7 +616,9 @@ def _evidence(sheet: Sheet, cell: tuple[int, str] | None, opened: Opened, months
 
         bundle = _Bundle(sheet)
         frame = _per_process(bundle, month, rows, sort_by=sort_by, gap=gap)  # type: ignore[arg-type]
-        parts.append({"kind": "table", "table": _table(frame, opened.labels, _per_process_digits(frame))})
+        parts.append(
+            {"kind": "table", "table": _table(frame, opened.labels, _per_process_digits(frame))}
+        )
 
     if row in STATIC_ROWS:
         parts.append({"kind": "formula", "text": plain(_static_sum_line(view, month))})
@@ -622,8 +650,8 @@ def _evidence(sheet: Sheet, cell: tuple[int, str] | None, opened: Opened, months
         reading = [SCHEDULE_READING_HELP]
         if round(entered, 9) > 0 and target != ROW_SCHEDULE_OWNED:
             over = (
-                f" 넣은 {manual_units_text(entered)}대 가운데 그 달 가용만큼만 뺐습니다(가용은 0 에서 "
-                "멈춤)."
+                f" 넣은 {manual_units_text(entered)}대 가운데 그 달 가용만큼만 "
+                "뺐습니다(가용은 0 에서 멈춤)."
                 if round(entered - removed, 9) > 0
                 else ""
             )
@@ -646,7 +674,9 @@ def _evidence(sheet: Sheet, cell: tuple[int, str] | None, opened: Opened, months
         import pandas as pd
 
         shown = _schedule_lines(
-            pd.concat([lines, manual_lines], ignore_index=True) if not manual_lines.empty else lines,
+            pd.concat([lines, manual_lines], ignore_index=True)
+            if not manual_lines.empty
+            else lines,
             target,
             with_process=sheet.process is None,
         )
@@ -655,7 +685,11 @@ def _evidence(sheet: Sheet, cell: tuple[int, str] | None, opened: Opened, months
                 {
                     "kind": "caption",
                     "text": "이 칸에 기여한 호기가 없습니다."
-                    + (" 이 달에는 가용을 깎은 비가동이 없습니다." if target == ROW_SCHEDULE_LENT else ""),
+                    + (
+                        " 이 달에는 가용을 깎은 비가동이 없습니다."
+                        if target == ROW_SCHEDULE_LENT
+                        else ""
+                    ),
                 }
             )
         else:
@@ -672,7 +706,9 @@ def _evidence(sheet: Sheet, cell: tuple[int, str] | None, opened: Opened, months
                 }
             )
         if not with_formula:
-            parts.append({"kind": "caption", "icon": "info", "text": "읽는 법", "help": reading_help})
+            parts.append(
+                {"kind": "caption", "icon": "info", "text": "읽는 법", "help": reading_help}
+            )
         if sheet.process is not None:
             parts.append(
                 {
@@ -686,12 +722,17 @@ def _evidence(sheet: Sheet, cell: tuple[int, str] | None, opened: Opened, months
 
     if row in GAP_ROWS:
         pair_schedule, pair_static = GAP_PAIRS[row]
-        parts.append({"kind": "formula", "text": plain(_gap_line(view, month, row)), "help": GAP_SIGN_HELP})
+        parts.append(
+            {"kind": "formula", "text": plain(_gap_line(view, month, row)), "help": GAP_SIGN_HELP}
+        )
         per_process([pair_schedule, pair_static], sort_by=row, gap=row)
         parts.append(
             {
                 "kind": "caption",
-                "text": f"아래는 짝 칸 「{GROUP_TITLES['sched']} {ROW_ITEMS[pair_schedule]}」의 호기입니다.",
+                "text": (
+                    f"아래는 짝 칸 「{GROUP_TITLES['sched']} {ROW_ITEMS[pair_schedule]}」의 "
+                    "호기입니다."
+                ),
             }
         )
         schedule(pair_schedule, with_formula=False)
@@ -713,8 +754,9 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
     """지금 페이지 그 탭 + `render_availability_gap_panel` 의 차례로 덩이를 짓는다."""
     import pandas as pd
 
+    from capa_simulation import settings
     from capa_simulation.api import figures
-    from capa_simulation.api.alert_capture import captured
+    from capa_simulation.auth import grades
     from capa_simulation.components.availability_gap_figure import build_availability_gap_figure
     from capa_simulation.components.availability_gap_panel import (
         DETAIL_MODE_HELP,
@@ -742,8 +784,10 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
     from capa_simulation.components.sample_data import NO_UNITS_HELP, NO_UNITS_MARK
     from capa_simulation.design import tokens
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
-    from capa_simulation.persistence.equipment_cache import load_manual_downtime, load_process_cutoff
-    from capa_simulation import settings
+    from capa_simulation.persistence.equipment_cache import (
+        load_manual_downtime,
+        load_process_cutoff,
+    )
     from capa_simulation.services.availability_sheet import (
         REASON_STATIC_UNREADABLE,
         REASON_UNIT_FILTER,
@@ -753,7 +797,6 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
     from capa_simulation.services.equipment_contract import EQUIPMENT_ID_COLUMN
     from capa_simulation.services.manual_downtime import manual_downtime_key
     from capa_simulation.services.monthly_equipment_availability import (
-        CATEGORIES,
         processes_in,
         span_date_range,
     )
@@ -765,14 +808,11 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
         get_availability_comparison,
         get_availability_sheet,
         get_equipment_lifecycle_spans,
-        get_securement_cross_check,
-        securement_cross_check_cache_key,
     )
-    from capa_simulation.auth import grades
 
     gap = Gap()
     ask = asked(opened, query)
-    picked = "dark" if mode == "dark" else "light"
+    picked: Literal["light", "dark"] = "dark" if mode == "dark" else "light"
     can_export = grades.allowed("equipment.export")
     baseline, equipment, downtime = calculation_frames(opened)
     stored_cutoff = load_process_cutoff(opened.equipment_db)
@@ -785,12 +825,19 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
     if _no_units(opened):
         gap.blocks[f"{GAP}.mark"] = {"text": NO_UNITS_MARK, "help": NO_UNITS_HELP}
 
+    if ask.start > ask.end:
+        # 새 화면의 조회일은 시작 · 끝 칸 둘이라 거꾸로 고를 수 있다(지금 범위 칸은 거꾸로
+        # 서지 않는다) — Main 과 같은 거절 글로 멈춘다(구간 · 비교를 짓지 않는다).
+        gap.blocks[f"{GAP}.period_error"] = {"items": [PERIOD_ERROR]}
+        return gap
     manual_error: str | None = None
     try:
         manual = load_manual_downtime(opened.equipment_db)
     except BOOTSTRAP_ERRORS as exc:
         manual = None
-        manual_error = bootstrap_error_message(exc, database_paths=(settings.EQUIPMENT_DUCKDB_PATH,))
+        manual_error = bootstrap_error_message(
+            exc, database_paths=(settings.EQUIPMENT_DUCKDB_PATH,)
+        )
     static_source = _static_source(opened)
 
     months = months_between(ask.start, ask.end)
@@ -811,7 +858,9 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
             _downtime=downtime,
         )
     except ValueError as exc:
-        _error_block(gap, markdown_safe_tildes(exc), text="GAP 을 그리지 못했습니다", tab=GAP_TAB_PATH)
+        _error_block(
+            gap, markdown_safe_tildes(exc), text="GAP 을 그리지 못했습니다", tab=GAP_TAB_PATH
+        )
         return gap
 
     free_downtime = downtime.iloc[0:0]
@@ -847,11 +896,7 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
         return gap
 
     required = span_date_range(months, cutoff)
-    late = (
-        (required[0], span_start)
-        if required is not None and required[0] < span_start
-        else None
-    )
+    late = (required[0], span_start) if required is not None and required[0] < span_start else None
     gap.notes.append(_late_start_note(opened, late))
     static_available = static_source["available"]
     static = pd.DataFrame() if static_available is None else static_available
@@ -894,7 +939,17 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
     process = None if selected == ALL_PROCESSES else selected
 
     if ask.result == RESULT_VIEWS[2]:
-        checked = _cross_check(gap, opened, monthly, static, static_source, process, manual_cells, comparison_key, manual)
+        checked = _cross_check(
+            gap,
+            opened,
+            monthly,
+            static,
+            static_source,
+            process,
+            manual_cells,
+            comparison_key,
+            manual,
+        )
         row["help"] = _cross_check_help(checked)
         return gap
 
@@ -919,7 +974,11 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
             None
             if free_spans is None
             else dynamic_monthly_cache_key(
-                spans=free_spans, baseline=baseline, cutoff=cutoff, months=months, conversion_ratios=ratios
+                spans=free_spans,
+                baseline=baseline,
+                cutoff=cutoff,
+                months=months,
+                conversion_ratios=ratios,
             )
         )
         key = availability_sheet_cache_key(
@@ -951,7 +1010,9 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
         bare, _ = sheet_for(None)
         figure = figures.build_in_mode(
             picked,
-            lambda: build_availability_gap_figure(sheet_view(bare, processes=scope, static_blocked=static_blocked)),
+            lambda: build_availability_gap_figure(
+                sheet_view(bare, processes=scope, static_blocked=static_blocked)
+            ),
         )
         gap.blocks[f"{GAP}.figure"] = figures.figure_payload(
             figure, mode=picked, config=_chart_config(hover_chart_config(), can_export)
@@ -961,7 +1022,9 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
     row["detail"] = ask.detail
     row["help"] = f"{RESULT_VIEW_HELP}\n\n{DETAIL_MODE_HELP}"
     if one_sided is not None:
-        row["marks"].append({"text": "한쪽 공정 · GAP 없음", "help": plain(f"{one_sided} 있는 쪽 값만 보입니다.")})
+        row["marks"].append(
+            {"text": "한쪽 공정 · GAP 없음", "help": plain(f"{one_sided} 있는 쪽 값만 보입니다.")}
+        )
     unit_card, chosen_units, applied, filter_text = _unit_filters(equipment, scope, ask)
     card["units"] = unit_card
     if chosen_units is not None:
@@ -976,14 +1039,22 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
         )
     if ask.detail == DETAIL_MODES[1]:
         if any(name in scope for name, _, _ in manual_cells):
-            row["marks"].append({"text": "입력 비가동 · 이 목록에 없음", "icon": "event_busy", "help": MANUAL_LIST_HELP})
-        contributions = _scoped_contributions(monthly_key, spans, baseline, cutoff, ratios, scope, chosen_units)
-        if contributions.empty:
+            row["marks"].append(
+                {
+                    "text": "입력 비가동 · 이 목록에 없음",
+                    "icon": "event_busy",
+                    "help": MANUAL_LIST_HELP,
+                }
+            )
+        unit_rows = _scoped_contributions(
+            monthly_key, spans, baseline, cutoff, ratios, scope, chosen_units
+        )
+        if unit_rows.empty:
             _line(gap, NO_UNIT_ROWS_LINE)
             return gap
         from capa_simulation.components.availability_gap_panel import _CATEGORY_NAMES, _UNIT_DIGITS
 
-        present = [name for name in _CATEGORY_NAMES if name in set(contributions["분류"].astype(str))]
+        present = [name for name in _CATEGORY_NAMES if name in set(unit_rows["분류"].astype(str))]
         chosen = [name for name in ask.categories if name in present]
         card["categories"] = {
             "label": CATEGORY_LABEL,
@@ -992,7 +1063,7 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
             "options": present,
             "picked": chosen,
         }
-        rows = contributions.loc[contributions["분류"].isin(chosen)] if chosen else contributions
+        rows = unit_rows.loc[unit_rows["분류"].isin(chosen)] if chosen else unit_rows
         table = _unit_table(rows, with_month=True)
         months_in = sorted(int(month) for month in rows["생산계획년월"].unique())
         stamp = f"{months_in[0]}_{months_in[-1]}" if months_in else "empty"
@@ -1003,9 +1074,9 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
         gap.units = UnitList(table=table, shown=labels.frame(table), stamp=stamp, heading=heading)
         unit_block = _table(table, labels, _UNIT_DIGITS)
         for line in unit_block["rows"]:
-            for cell in line:
-                if cell["value"] is None:
-                    cell["text"] = ""
+            for item in line:
+                if item["value"] is None:
+                    item["text"] = ""
         gap.blocks[f"{GAP}.units"] = unit_block
         if can_export:
             gap.blocks[f"{GAP}.units.files"] = {
@@ -1031,8 +1102,12 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
 
     def contributions() -> tuple[pd.DataFrame, pd.DataFrame]:
         return (
-            _scoped_contributions(monthly_key, spans, baseline, cutoff, ratios, scope, chosen_units),
-            _scoped_contributions(free_key, free_spans, baseline, cutoff, ratios, scope, chosen_units),
+            _scoped_contributions(
+                monthly_key, spans, baseline, cutoff, ratios, scope, chosen_units
+            ),
+            _scoped_contributions(
+                free_key, free_spans, baseline, cutoff, ratios, scope, chosen_units
+            ),
         )
 
     fingerprint = _digest((process, tuple(months), sheet_digest))
@@ -1096,8 +1171,7 @@ def build(opened: Opened, query: Mapping[str, str], mode: str) -> Gap:  # noqa: 
         "scrollbar_px": tokens.SCROLLBAR_HEIGHT_PX,
         "cell": None if cell is None else [cell[0], cell[1]],
     }
-    with captured(TITLE, VIEW):
-        gap.blocks[f"{GAP}.evidence"] = _evidence(sheet, cell, opened, view.months)
+    gap.blocks[f"{GAP}.evidence"] = _evidence(sheet, cell, opened, view.months)
     return gap
 
 
@@ -1242,12 +1316,15 @@ def sheet_csv(sheet: Sheet) -> bytes:
 
 def gap_file(query: Mapping[str, str], name: str) -> tuple[str, bytes, str]:
     """시트 · 호기 목록 내려받기 — 내려받기 등급만(지금 메뉴를 그리지 않는 등급 밖은 403)."""
-    from capa_simulation.auth import grades
+    from capa_simulation.api.write_gate import grade_refusal
 
     if name not in FILE_NAMES:
         raise ViewError(404, "not_found", "없는 파일입니다.")
-    if not grades.allowed("equipment.export"):
-        raise ViewError(403, "grade", "설비 화면 내려받기 등급이 아닙니다.")
+    # 지금 화면은 메뉴를 그리지 않는 것으로만 막는다(길 줄이기). 창구는 바로 부를 수 있어
+    # 같은 등급을 한 번 더 보고, 막힌 읽기도 감사 한 줄을 남긴다(12-02 끝 검토 R6).
+    refused = grade_refusal("equipment.export")
+    if refused is not None:
+        raise ViewError(403, *refused)
     opened = open_view(query)
     if name.startswith("sheet."):
         query = {**query, "result": RESULT_VIEWS[1], "detail": DETAIL_MODES[0]}
@@ -1295,7 +1372,9 @@ def gap_file(query: Mapping[str, str], name: str) -> tuple[str, bytes, str]:
 
     request_units = UnitListWorkbookRequest(
         table=units.shown,
-        digits={column: _UNIT_DIGITS[column] for column in units.table.columns if column in _UNIT_DIGITS},
+        digits={
+            column: _UNIT_DIGITS[column] for column in units.table.columns if column in _UNIT_DIGITS
+        },
         heading=units.heading,
     )
     return f"일정기준_가용대수_호기목록_{units.stamp}.xlsx", unit_list_workbook(request_units), xlsx
@@ -1314,7 +1393,8 @@ async def gap_route(request: Request) -> JSONResponse:
 
 
 async def gap_file_route(request: Request) -> Response:
-    """GET /views/available-equipment/gap/{sheet,units}.{csv,xlsx} — 같은 질의의 시트 · 호기 목록."""
+    """GET /views/available-equipment/gap/{sheet,units}.{csv,xlsx} — 같은 질의의 시트 ·
+    호기 목록."""
     from urllib.parse import quote
 
     from capa_simulation.api.available_equipment_view import _refuse
