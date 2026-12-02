@@ -73,16 +73,19 @@ FLOOR = "C1-1F"
 
 @pytest.fixture(autouse=True)
 def _fresh(tmp_path: Path) -> Any:
-    """편집본(프로세스 메모리) · 캐시를 시험마다 비우고 「DB 폴더를 받은 서버」 표지를 세운다."""
+    """편집본(Space · 설비 마스터 — 프로세스 메모리) · 캐시를 시험마다 비우고 「DB 폴더를 받은
+    서버」 표지를 세운다."""
     from capa_simulation.api import app
 
     STORE.clear()
+    equipment_drafts.BOOK.clear()
     clear_equipment_repository()
     before = app._SERVED["data_dir"]
     app.remember_data_dir(tmp_path)
     yield
     app._SERVED["data_dir"] = before
     STORE.clear()
+    equipment_drafts.BOOK.clear()
     clear_equipment_repository()
 
 
