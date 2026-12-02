@@ -150,8 +150,8 @@ def clear() -> None:
 
 
 # --------------------------------------------------------------------------- 편집본 장부 맞댐
-# 갈래마다 장부의 겉(번호 · 판)만 읽는다. 설비 마스터 · Space 편집본이 하나로 합쳐지면(R2) 이 칸들만
-# 그 장부로 바꾼다.
+# 갈래마다 장부의 겉(번호 · 판)만 읽는다. 설비 편집은 그 탭 설비 편집본 하나(R2 — `space_draft`)와
+# 그 위 설비 마스터 표 모양(`equipment_drafts` — 번호 · 판)이다.
 def _grid_drafts(user: str, tab: str) -> list[Any]:
     from capa_simulation.api import grid_drafts
 
@@ -163,15 +163,11 @@ def _grid_drafts(user: str, tab: str) -> list[Any]:
         ]
 
 
-def _space_drafts(user: str, tab: str) -> list[tuple[Any, Any]]:
+def _space_draft(user: str, tab: str) -> Any:
+    """그 탭 설비 편집본(다시 세우지 않고 본다)."""
     from capa_simulation.api import space_draft
 
-    with space_draft.STORE.lock:
-        return [
-            (key, draft)
-            for key, draft in space_draft.STORE._by_key.items()
-            if key[0] == user and key[1] == tab
-        ]
+    return space_draft.peek(user, tab)
 
 
 def _master(user: str, tab: str) -> Any:
@@ -191,7 +187,7 @@ def _signature(user: str, tab: str) -> dict[str, Any]:
     held = _scenario(user, tab)
     grids = _grid_drafts(user, tab)
     master = _master(user, tab)
-    spaces = _space_drafts(user, tab)
+    space = _space_draft(user, tab)
     scenario = (
         None
         if held is None
@@ -210,12 +206,16 @@ def _signature(user: str, tab: str) -> dict[str, Any]:
     return {
         "scenario": (scenario, grid_marks("scenario")),
         "equipment": (
-            None if master is None else (master.handle.draft_id, master.rev, id(master.state)),
-            tuple(
-                sorted(
-                    (str(key[2]), draft.draft_id, draft.generation, id(draft.frames), id(draft.fab))
-                    for key, draft in spaces
-                )
+            None if master is None else (master.handle.draft_id, master.rev),
+            None
+            if space is None
+            else (
+                space.draft_id,
+                space.generation,
+                id(space.frames),
+                id(space.fab),
+                len(space.overlay),
+                space.floor_values_pending(),
             ),
         ),
         "manual_downtime": grid_marks("manual_downtime"),
@@ -244,20 +244,17 @@ def holders() -> set[Key]:
     with equipment_drafts.BOOK._lock:
         found.update(equipment_drafts.BOOK._slots)
     with space_draft.STORE.lock:
-        found.update((key[0], key[1]) for key in space_draft.STORE._by_key)
+        found.update(space_draft.STORE._by_key)
     return found
 
 
 def _equipment_work(user: str, tab: str) -> bool:
-    """저장 안 한 설비 편집 — 설비 마스터 머리 수 · 못 읽은 칸, Space 배치 · 층 값 · FAB 대기분."""
-    from capa_simulation.api import equipment_drafts
+    """저장 안 한 설비 편집 — 그 탭 설비 편집본 하나의 셈(설비 마스터 칸 고침 · 다른 두 표 · 못 읽은
+    칸 · Space 배치 · 층 값)과 FAB 대기분(`space_draft.unsaved_state` — 다시 세우지 않고 본다)."""
+    from capa_simulation.api import space_draft
 
-    master = _master(user, tab)
-    if master is not None:
-        with master.lock:
-            if equipment_drafts.unsaved_count(master) > 0:
-                return True
-    return any(draft.has_changes() for _key, draft in _space_drafts(user, tab))
+    count, fab = space_draft.unsaved_state(user, tab)
+    return count > 0 or fab
 
 
 def losses(user: str, tab: str) -> tuple[str, ...]:
@@ -310,8 +307,7 @@ def drop_tab(user: str, tab: str) -> None:
         equipment_drafts.BOOK.close(master.handle.draft_id, user)
         with equipment_tables._LANES_LOCK:
             equipment_tables._LANES.pop(master.handle.draft_id, None)
-    for key, _draft in _space_drafts(user, tab):
-        space_draft.STORE.drop(key)
+    space_draft.reset(user, tab, keep_fab=False)
 
 
 # --------------------------------------------------------------------------- 시계 · 버림
