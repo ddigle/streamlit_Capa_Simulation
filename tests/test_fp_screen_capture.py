@@ -429,17 +429,21 @@ def _component_block(spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Block |
                 return fp_core.table_block(frame, key_columns=spec.key_columns, keep_values=keep)
         return None
     if "items" in where:
-        # 부품 data 의 목록 칸(`items`) 줄마다 고른 칸(`fields`) — 공용 공정 팝업 판 선택지(원본 ·
-        # 보이는 이름표).
+        # 부품 data 의 목록 칸(`items`) 줄마다 고른 칸(`fields`, `join` 이면 빈칸으로 이은 글 한 줄)
+        # — 공용 공정 팝업 판 선택지(원본 · 보이는 이름표). `fields` 가 없으면 낱값 목록(고른 공정).
         for item in reversed(RECORD.components):
             if item["name"] == where["name"] and item["key"] == where.get("key"):
                 data = item["data"] if isinstance(item["data"], dict) else {}
                 listed = data.get(str(where["items"])) or []
-                rows = [
-                    [str(row.get(name, "")) for name in where.get("fields", ())]
+                if not where.get("fields"):
+                    return fp_core.items_block([str(row) for row in listed], keep_values=keep)
+                rows: list[Any] = [
+                    [str(row.get(name, "")) for name in where["fields"]]
                     for row in listed
                     if isinstance(row, dict)
                 ]
+                if where.get("join"):
+                    rows = [" ".join(part for part in row if part) for row in rows]
                 return fp_core.items_block(rows, keep_values=keep)
         return None
     if "name" in where:
@@ -703,12 +707,12 @@ def _help_of(found: list[Leaf], head: str, area: Any, prefix: bool = False) -> s
 PICK_KINDS = frozenset(
     {
         "selectbox", "radio", "multiselect", "number_input", "toggle", "checkbox", "text_input",
-        "text_area", "date_input", "button",
+        "text_area", "date_input", "button", "button_group",
     }
 )  # fmt: skip
 
 
-def pick_shown(leaf: Leaf) -> str:
+def pick_shown(leaf: Leaf, hidden: frozenset[str] = frozenset()) -> str:
     """위젯 하나가 지금 보이는 값 — 고르기는 화면이 입힌 이름표(세션 값으로 선 회차는 proto
     `raw_value`, 아니면 기본 차례의 선택지), 여러 개 고르기는 이름표를 「 | 」 로, 수 · 토글 ·
     글 · 날짜는 `fp_core.shown_value`, 단추는 빈 글(이름표가 값이다)."""
@@ -724,6 +728,15 @@ def pick_shown(leaf: Leaf) -> str:
         if getattr(proto, "set_value", False):
             return " | ".join(str(value) for value in proto.raw_values)
         return " | ".join(options[i] for i in proto.default if 0 <= i < len(options))
+    if leaf.kind == "button_group":
+        # 알약 · 단추 묶음 — 켜진 단추 이름표(세션 값이면 raw_values, 아니면 기본 차례). CSS 로
+        # 숨긴 단추(`hidden` — 맞춤 값 표지)는 보이지 않으니 뺀다.
+        labels = [str(getattr(option, "content", option)) for option in proto.options]
+        if getattr(proto, "set_value", False):
+            lit = [str(value) for value in proto.raw_values]
+        else:
+            lit = [labels[i] for i in proto.default if 0 <= i < len(labels)]
+        return " | ".join(text for text in lit if text not in hidden)
     if leaf.kind == "button":
         return ""
     return fp_core.shown_value(getattr(element, "value", None))
@@ -734,6 +747,7 @@ def pick_rows(where: Mapping[str, Any], found: list[Leaf]) -> list[list[str]]:
     잠김]. 위젯 줄(`widgets`)과 달리 고르기 상자는 화면이 입힌 이름표로 값을 싣고 수 칸 · 날짜도
     읽는다(새 서버 화면 상태 칸과 같은 꼴 — `fp_api` 의 `picks`)."""
     area = where.get("area")
+    hidden = frozenset(str(text) for text in where.get("hidden") or ())
     by_key = {
         str(getattr(leaf.element, "key", "")): leaf
         for leaf in found
@@ -741,8 +755,8 @@ def pick_rows(where: Mapping[str, Any], found: list[Leaf]) -> list[list[str]]:
     }
     return [
         [
-            str(getattr(by_key[key].element, "label", "")),
-            pick_shown(by_key[key]),
+            str(getattr(by_key[key].element, "label", "") or by_key[key].element.proto.label),
+            pick_shown(by_key[key], hidden),
             str(bool(getattr(by_key[key].element.proto, "disabled", False))),
         ]
         for key in where["keys"]

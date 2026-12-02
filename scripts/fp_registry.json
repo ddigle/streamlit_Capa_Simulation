@@ -637,10 +637,11 @@
        "home_show_comparison",
        "home_preference_plan_detail_customer",
        "home_preference_include_edp",
-       "home_preference_include_past"
+       "home_preference_include_past",
+       "home_product_share_basis"
       ]
      },
-     "producer": "「LOB 표시 조건」 카드 토글 일곱(이름표 · 켜짐 · 잠김 — home_preference) ↔ React card.view toggles.items(F7 — 카드 덩이 home/card.view 는 글 · 단추 이름표만 견줌)",
+     "producer": "「LOB 표시 조건」 카드 토글 일곱 · 제품별 비중 단위(이름표 · 켜짐/고른 단추 · 잠김 — home_preference) ↔ React card.view toggles.items · toggles.basis(F7 — 카드 덩이 home/card.view 는 글 · 단추 이름표만 견줌)",
      "api": {
       "view": "home",
       "block": "home/card.view",
@@ -679,6 +680,10 @@
         "label": "toggles.items.6.label",
         "value": "toggles.items.6.value",
         "disabled": "toggles.items.6.disabled"
+       },
+       {
+        "label": "toggles.basis.label",
+        "value": "toggles.basis.value"
        }
       ]
      },
@@ -3269,6 +3274,68 @@
       }
      },
      "today": "depends"
+    },
+    {
+     "id": "process_capa_detail/tools.picks",
+     "kind": "items",
+     "apptest": {
+      "source": "picks",
+      "area": "main",
+      "keys": [
+       "process_detail_sections",
+       "process_detail_downtime_basis",
+       "process_detail_units_view",
+       "process_detail_expand_products"
+      ]
+     },
+     "producer": "표 도구 줄 고른 값(구획 칩 · 비가동 기준 · ④ 단축 보기 · 제품별 소요대수 — _render_tool_row, 켜진 단추 이름표) ↔ React tools.sections opened(이름표) · basis · units_view · expand(F7). 설비 일정이 서지 않는 공정은 두 고르기가 없어(서버 null) 그 줄이 빠진다. 견주지 않는 칸: 풍선 help(고정 글 — 꼴), split(분류 고르기 — 제품별 소요대수를 켠 회차에만), more(넓은 창에서 접힌 단추 — 틀)",
+     "api": {
+      "view": "process-capa-detail",
+      "block": "process_capa_detail/tools",
+      "picks": [
+       {
+        "label": "sections.caption",
+        "value": "sections.opened",
+        "options": "sections.options"
+       },
+       {
+        "label": "basis.label",
+        "value": "basis.value",
+        "options": "basis.options"
+       },
+       {
+        "label": "units_view.label",
+        "value": "units_view.value",
+        "options": "units_view.options"
+       },
+       {
+        "label": "expand.label",
+        "value": "expand.on",
+        "disabled": "expand.disabled"
+       }
+      ]
+     },
+     "today": "free"
+    },
+    {
+     "id": "process_capa_detail/tools.files",
+     "kind": "text",
+     "apptest": {
+      "source": "downloads",
+      "contains": "process_capa_detail"
+     },
+     "producer": "표 도구 줄 내려받기 파일 이름(이 공정 단축 일정 CSV · 시트 엑셀 — detail_file_names, 그린 차례) ↔ React tools.downloads csv · xlsx file_name",
+     "api": {
+      "view": "process-capa-detail",
+      "block": "process_capa_detail/tools",
+      "join": {
+       "fields": [
+        "downloads.csv.file_name",
+        "downloads.xlsx.file_name"
+       ]
+      }
+     },
+     "today": "free"
     }
    ]
   },
@@ -3766,6 +3833,7 @@
       "source": "picks",
       "area": "sidebar",
       "keys": [
+       "equipment_shortening_basis_v1",
        "equipment_shortening_start_month_v1",
        "equipment_shortening_end_month_v1",
        "upeh_assumption_percent",
@@ -3773,11 +3841,15 @@
        "upeh_assumption_end_month"
       ]
      },
-     "producer": "조건 카드 고른 값(시작 · 끝 월 · UPEH 가정 % · 적용 시작 · 끝 — 이름표 · 보이는 값 · 잠김) ↔ React card.values start · end(monthOptions 이름표) · upeh.percent · upeh.start · end(F7 — 적용 달 두 칸은 React 처럼 percent 100 이면 잠김). 이름표는 React 가 박은 글이라 =글",
+     "producer": "조건 카드 고른 값(현재 일정 기준 단추 · 시작 · 끝 월 · UPEH 가정 % · 적용 시작 · 끝 — 이름표 · 보이는 값 · 잠김) ↔ React card.values basis · start · end(monthOptions 이름표) · upeh.percent · upeh.start · end(F7 — 적용 달 두 칸은 React 처럼 percent 100 이면 잠김). 이름표는 React 가 박은 글이라 =글",
      "api": {
       "view": "required-shortening",
       "block": "required_shortening/card.values",
       "picks": [
+       {
+        "label": "=현재 일정 기준",
+        "value": "basis"
+       },
        {
         "label": "=시작 월",
         "value": "start",
@@ -3815,6 +3887,54 @@
       ]
      },
      "today": "depends"
+    },
+    {
+     "id": "required_shortening/card.processes",
+     "kind": "items",
+     "apptest": {
+      "source": "component",
+      "name": "process_field._PROCESS_PICKER",
+      "key": "equipment_shortening_process_board",
+      "items": "options",
+      "fields": [
+       "value",
+       "label"
+      ],
+      "join": true
+     },
+     "producer": "조건 카드 공정 판 선택지(required_shortening_panel → process_field.mount_process_board data.options — 원본 · 보이는 이름표, 표시순서) ↔ React card.values.processes(F7)",
+     "api": {
+      "view": "required-shortening",
+      "block": "required_shortening/card.values",
+      "join": {
+       "list": "processes",
+       "each": true,
+       "fields": [
+        "value",
+        "label"
+       ]
+      }
+     },
+     "today": "free"
+    },
+    {
+     "id": "required_shortening/card.selected",
+     "kind": "items",
+     "apptest": {
+      "source": "component",
+      "name": "process_field._PROCESS_PICKER",
+      "key": "equipment_shortening_process_board",
+      "items": "selected"
+     },
+     "producer": "조건 카드 공정 판의 고른 공정(공용 설정 — 비우면 목표 미달 공정 전체) ↔ React card.values.selected(F7)",
+     "api": {
+      "view": "required-shortening",
+      "block": "required_shortening/card.values",
+      "pick": [
+       "selected"
+      ]
+     },
+     "today": "free"
     }
    ]
   },
@@ -4134,10 +4254,16 @@
        "constraint_sim_held_units_input",
        "constraint_sim_owned_units",
        "constraint_sim_new_units",
-       "constraint_sim_proportional"
+       "constraint_sim_proportional",
+       "constraint_sim_target_pills",
+       "constraint_sim_general_pills",
+       "constraint_sim_mod_days_pills"
+      ],
+      "hidden": [
+       "맞춤"
       ]
      },
-     "producer": "「제약 영향」 조건 카드 고른 값(제약 제품 · 제약 시작 · 끝 · 제약 확보율 · 기준 확보율 직접 입력 · 개조 필요 · 개조 기간 · 보유 제약 호기 · 목록에 없는 보유 · 신규 설비는 개조 없이 · 비중 배분 비교 — 이름표 · 보이는 값 · 잠김) ↔ React card 의 같은 칸(수 칸은 value ?? fallback — React 가 「HOME 기준」 일 때 빈 칸 대신 fallback 을 보임, F7). 견주지 않는 칸: 알약 줄(button_group — 같은 값을 짝 수 칸이 견줌), new_since(지금 앱은 「신규 설비는 개조 없이」 를 켠 회차에만 그림)",
+     "producer": "「제약 영향」 조건 카드 고른 값(제약 제품 · 제약 시작 · 끝 · 제약 확보율 · 기준 확보율 직접 입력 · 개조 필요 · 개조 기간 · 보유 제약 호기 · 목록에 없는 보유 · 신규 설비는 개조 없이 · 비중 배분 비교 — 이름표 · 보이는 값 · 잠김) ↔ React card 의 같은 칸(수 칸은 value ?? fallback — React 가 「HOME 기준」 일 때 빈 칸 대신 fallback 을 보임, F7). 알약 줄(제약 확보율 · 기준 확보율 · 개조 기간)은 켜진 단추 글(React PresetField — 프리셋이면 「값+단위」, 「HOME 기준」, 맞춤 값이면 켜진 단추 없음 · 지금 앱 숨은 「맞춤」 단추는 보이지 않아 뺌). 견주지 않는 칸: mode(모드 단추 — 세션 값), new_since(지금 앱은 「신규 설비는 개조 없이」 를 켠 회차에만 그림)",
      "api": {
       "view": "constraint-simulation",
       "block": "constraint_simulation/card",
@@ -4198,6 +4324,19 @@
        {
         "label": "proportional.label",
         "value": "proportional.value"
+       },
+       {
+        "label": "target.label",
+        "preset": "target"
+       },
+       {
+        "label": "general.label",
+        "preset": "general"
+       },
+       {
+        "label": "mod_days.label",
+        "preset": "mod_days",
+        "disabled": "mod_days.disabled"
        }
       ]
      },
@@ -4220,10 +4359,18 @@
        "constraint_sim_sched_deadline",
        "constraint_sim_sched_aligned",
        "constraint_sim_general_input",
-       "constraint_sim_sched_margin_input"
+       "constraint_sim_sched_margin_input",
+       "constraint_sim_sched_days_pills",
+       "constraint_sim_sched_concurrent_pills",
+       "constraint_sim_general_pills",
+       "constraint_sim_sched_margin_pills",
+       "constraint_sim_sched_objective"
+      ],
+      "hidden": [
+       "맞춤"
       ]
      },
-     "producer": "「개조 일정」 조건 카드 고른 값(개조 대수 · 개조 기간 · 동시 개조 상한 · 시작 · 기한 · 달 맞춤 창 · 기준 확보율 · 안전 여유 — 이름표 · 보이는 값 · 잠김) ↔ React card 의 s_* · general 칸(F7). 모드 값은 세션에 심어 연 판이라 견주지 않는다(mode.value). 동시 개조 상한은 none_placeholder 가 있어 빈 값이면 빈 칸",
+     "producer": "「개조 일정」 조건 카드 고른 값(개조 대수 · 개조 기간 · 동시 개조 상한 · 시작 · 기한 · 달 맞춤 창 · 기준 확보율 · 안전 여유 — 이름표 · 보이는 값 · 잠김) ↔ React card 의 s_* · general 칸 · 알약 줄 켜진 단추 글 · 목적 단추(F7). 모드 값은 세션에 심어 연 판이라 견주지 않는다(mode.value). 동시 개조 상한은 none_placeholder 가 있어 빈 값이면 빈 칸",
      "api": {
       "path": "/api/v1/views/constraint-simulation/schedule",
       "block": "constraint_simulation/card",
@@ -4264,6 +4411,28 @@
         "label": "s_margin.input_label",
         "value": "s_margin.value",
         "fallback": "s_margin.fallback"
+       },
+       {
+        "label": "s_days.label",
+        "preset": "s_days"
+       },
+       {
+        "label": "s_concurrent.label",
+        "preset": "s_concurrent"
+       },
+       {
+        "label": "general.label",
+        "preset": "general"
+       },
+       {
+        "label": "s_margin.label",
+        "preset": "s_margin"
+       },
+       {
+        "label": "s_objective.label",
+        "value": "s_objective.value",
+        "options": "s_objective.options",
+        "disabled": "s_objective.disabled"
        }
       ]
      },
@@ -6323,7 +6492,6 @@
   "process_capa_detail/canvas.frame": "그림 틀 — 달 축(canvas.months 덩이가 견줌) · 높이 치수",
   "process_capa_detail/closing": "맺음 링크 글(고정)",
   "process_capa_detail/links": "다른 화면 링크 단추 글 · 아이콘",
-  "process_capa_detail/tools": "구획 고르기 이름표 · 풍선(고정 글)",
   "reference_data/kinds": "표 갈래 이름표(테이블 이름 → 화면 이름, 고정)",
   "required_shortening/highlight": "강조 공정 — 첫 화면은 없음",
   "required_shortening/qual.example": "Qual 계산기 예시 행 여부(참 · 거짓)",

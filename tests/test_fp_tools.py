@@ -784,6 +784,16 @@ def test_fields_picks_and_column_texts_shapes() -> None:
             ["UPEH 시작", "26.11", "True"],
         ]
     }
+    pills = {
+        "general": {"label": "기준", "presets": [None, 100, 110], "none_label": "HOME 기준",
+                    "unit": "%", "value": None},
+        "days": {"label": "기간", "presets": [15, 30], "unit": "일", "value": 30.0},
+        "odd": {"label": "여유", "presets": [0, 1], "unit": "%", "value": 2.5},
+    }  # fmt: skip
+    preset_picks = [{"label": f"{name}.label", "preset": name} for name in pills]
+    assert shape(_spec({"picks": preset_picks}, "items"), pills) == {
+        "items": [["기준", "HOME 기준", "False"], ["기간", "30일", "False"], ["여유", "", "False"]]
+    }
     table = {"columns": [{"name": "공정", "label": "공정"}, {"name": "그룹", "label": "그룹"}],
              "rows": [["A", None], ["B", "PKG"]]}  # fmt: skip
     envelope = {"s/heading": {"texts": ["가 (A)", "B"]}}

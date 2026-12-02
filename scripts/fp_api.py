@@ -533,7 +533,22 @@ def _picks(spec: fp_registry.BlockSpec, payload: Any, entries: Any) -> dict[str,
             # React 수 칸이 빈 값일 때 보이는 값(`value ?? fallback` — 제약 시뮬레이션 기준 확보율).
             spare = _at(payload, str(entry["fallback"]))
             value = None if spare is _ABSENT else spare
-        if entry.get("options"):
+        if entry.get("preset"):
+            # 버튼 + 직접 입력 칸의 버튼 줄(React PresetField) — 켜진 버튼 글: 값이 프리셋에 있으면
+            # `${프리셋}${unit}`(None 은 none_label), 맞춤 값이면 켜진 버튼 없음(빈 글).
+            field = _at(payload, str(entry["preset"]))
+            field = field if isinstance(field, Mapping) else {}
+            picked = field.get("value")
+            hits = [
+                p for p in field.get("presets") or [] if fp_core.canon(p) == fp_core.canon(picked)
+            ]
+            if not hits:
+                shown = ""
+            elif hits[0] is None:
+                shown = str(field.get("none_label") or "")
+            else:
+                shown = f"{js_string(hits[0])}{field.get('unit') or ''}"
+        elif entry.get("options"):
             options = _at(payload, str(entry["options"]))
             if isinstance(value, list):
                 shown = " | ".join(_option_text(item, options, entry) for item in value)
