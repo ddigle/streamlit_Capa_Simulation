@@ -378,3 +378,23 @@ def test_the_popup_save_refuses_without_a_draft(world: Any) -> None:
     status, answer = _post(app, "/equipment-scenarios/save", {"note": ""})
     assert status == 200
     assert answer["data"]["refused"]["message"] == "저장할 설비 편집본이 없습니다."
+
+
+def test_a_stale_popup_save_offers_loading_the_latest_beside_the_warning(world: Any) -> None:
+    """옛 리비전 쌍(r1)을 든 탭이 설비 마스터 편집본을 세운 뒤 팝업 「저장」 — 낡음 경고와 「최신 r2
+    불러오기(변경 버림)」 가 선다(지금 `_render_save`)."""
+    app, repository = world
+    first = _revision_id(repository, 1)
+    pair = f"{OPERATIONS}:{first}"
+    status, opened = _post(app, "/equipment/drafts", {}, eq=pair)
+    assert status == 200, opened
+    popup = _get(app, "/equipment-scenarios/popup?screen=available_equipment_status", eq=pair)
+    save = popup["save"]
+    assert save["empty"] is None
+    assert save["stale"] == (
+        "지금 보는 r1은 최신(r2)이 아니라 일정이 바뀐 저장은 거부됩니다 — 공통 칸만 저장됩니다."
+    )
+    assert save["load_latest"]["label"] == "최신 r2 불러오기(변경 버림)"
+    assert save["load_latest"]["schedule_revision_id"] == _revision_id(repository, 2)
+    assert save["has_changes"] is False
+    assert save["help"].startswith("저장할 변경이 없습니다. ")

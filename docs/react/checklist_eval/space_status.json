@@ -2,12 +2,12 @@
  "about": "React 판 점검표 처분 기록 — Space 현황 웨이브(2026-12-02). 처분 기준은 Static Capa 기록과 같다. 「확인 안 함」 은 판정 문장만 있는 항목 가운데 이 판에서 손으로 보지 않은 것이다.",
  "scope": "Space 현황 448항목 전부(점검표 space_status.json)",
  "summary": {
-  "다른 화면": 200,
+  "다른 화면": 198,
   "실패": 93,
-  "통과": 45,
+  "부분": 15,
+  "통과": 47,
   "코드": 43,
   "장치": 17,
-  "부분": 15,
   "장면": 26,
   "확인 안 함": 9
  },
@@ -131,11 +131,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "worklog w3-eq-scenario/browse_eq.py b3 · nd2 C(머리 띠 꼬리 「미저장 변경」)",
    "id": "test_app_navigation::test_the_header_marks_unsaved_edits",
    "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "껍데기(사이드바 · 조건 패널 · 머리 띠) 몫",
+   "verdict": "부분",
+   "note": "3차 eq-scenario — 머리 띠 설비 꼬리는 서나 머리 변경 칩은 바깥 틀 몫",
    "sentence": "미저장 판정은 사이드바 시나리오 줄의 「미저장 변경」과 같은 함수다(`has_unsaved_scenario_changes`)."
   },
   {
@@ -1442,11 +1442,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "tests/test_web_space_process_row.py · worklog w3-eq-scenario/browse_eq.py b3 · nd2 D(전체 24공정)",
    "id": "test_process_field::test_without_a_shared_value_the_field_reads_all_and_nothing_is_marked",
    "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "조회 조건 패널 공용 공정 칸(껍데기) 몫",
+   "verdict": "통과",
+   "note": "3차 eq-scenario",
    "sentence": "(without a shared value the field reads all and nothing is marked)"
   },
   {
@@ -3575,11 +3575,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "화면 글",
+   "evidence": "tests/test_web_space_process_row.py · worklog w3-eq-scenario/browse_eq.py b3 · nd2 D",
    "id": "test_space_sidebar_box::test_the_process_field_follows_the_shared_value_and_marks_a_missing_name",
    "confidence": "상",
-   "verdict": "부분",
-   "note": "찾을 글 가운데 일부만 섰다: HOME 에서",
+   "verdict": "통과",
+   "note": "3차 eq-scenario — 공용 공정 줄(B7) — 값 · 「HOME 에서」 · 빈 깔때기",
    "sentence": "공정소분류는 조회 조건 패널의 공용 공정 칸이다(2026-11-08 사용자 답 P1) — 카드 안 칩 칸이 없고, 다른 화면(HOME)에서 고른 공정을 따라가 이름 줄에 「HOME 에서」 가 선다. 글자는 원본 공정소분류다(2026-10-24 D10 · D11). 본문 위 칩은 없다(2026-11-09 보드 C1 (라) — 머리 띠 칩 · 탭 표지). 이 "
   },
   {

@@ -135,7 +135,7 @@ def _text(body: Mapping[str, Any], name: str) -> str:
     if value is None:
         return ""
     if not isinstance(value, str):
-        raise Refused(422, f"bad_{name}", f"{name} 는 글이어야 합니다.")
+        raise Refused(422, f"bad_{name}", f"글이 아닌 값을 받았습니다: {name}")
     return value
 
 
