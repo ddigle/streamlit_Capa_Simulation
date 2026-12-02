@@ -609,18 +609,23 @@ def capture(
 ) -> Captured:
     """새 서버 자리가 찬 덩이. 답하지 않는 창구는 건너뛴다(그 덩이는 없음) — 받은 응답의 꼴이 틀리면
     멈춘다."""
-    by_path: dict[str, list[fp_registry.BlockSpec]] = {}
+    # 창구 · 덧 질의(등록표 `api.query` — 그 덩이가 서는 조건, 지금 앱 쪽 `apptest.session` 의 짝)
+    # 마다 한 번 부른다.
+    by_path: dict[tuple[str, tuple[tuple[str, str], ...]], list[fp_registry.BlockSpec]] = {}
     registered: set[str] = set()
     for spec in registry.blocks():
         if spec.api:
-            by_path.setdefault(view_path(registry, spec), []).append(spec)
+            extra = tuple(
+                sorted((str(k), str(v)) for k, v in (spec.api.get("query") or {}).items())
+            )
+            by_path.setdefault((view_path(registry, spec), extra), []).append(spec)
             registered.add(str(spec.api.get("block") or spec.id))
     done = Captured()
-    for path, specs in sorted(by_path.items()):
+    for (path, extra), specs in sorted(by_path.items()):
         try:
-            response = fetch(path, query)
+            response = fetch(path, {**query, **dict(extra)})
         except ViewUnavailable as exc:
-            done.unavailable[path] = str(exc)
+            done.unavailable[path] = f"{exc}" if not extra else f"{exc}(질의 {dict(extra)})"
             continue
         # 새 서버 봉투는 `{data: {blocks, meta}, alerts, versions}` 다(`api/app.py`). 맨 위에
         # `blocks` 를 둔 꼴(앞 판 약속 · 저장 응답)도 그대로 읽는다.

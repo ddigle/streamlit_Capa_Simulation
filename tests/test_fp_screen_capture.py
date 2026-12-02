@@ -1019,9 +1019,13 @@ def _capture(
 
 
 def _in_dialog(spec: fp_registry.BlockSpec) -> bool:
-    """팝업 안 덩이 — 팝업 source 이거나 `apptest.dialog` 가 참(팝업 안 고르기 상자 선택지 등)."""
-    return spec.apptest.get("source") in ("dialog", "dialog_table") or bool(
-        spec.apptest.get("dialog")
+    """첫 회차 뒤에 세션 값을 적고 한 번 더 그려 뜨는 덩이 — 팝업 source, `apptest.dialog`(팝업 안
+    고르기 상자 선택지 등), `apptest.after_first_run`(화면이 첫 회차에 제 기본값으로 덮는 위젯 칸 —
+    HOME GAP 토글)."""
+    return (
+        spec.apptest.get("source") in ("dialog", "dialog_table")
+        or bool(spec.apptest.get("dialog"))
+        or bool(spec.apptest.get("after_first_run"))
     )
 
 

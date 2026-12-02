@@ -683,3 +683,38 @@ def test_header_shape_compares_label_kind_help_and_editable_options() -> None:
     assert fp_core.kind_class(None, [True, None]) == "checkbox"
     assert fp_core.kind_class("date", ["2026-11-02"]) == "text"
     assert fp_api.js_string(2.0) == "2" and fp_api.js_string(None) == ""
+
+
+def test_a_block_with_its_own_query_is_fetched_with_it() -> None:
+    """등록표 `api.query`(그 덩이가 서는 조건 — 지금 앱 `apptest.session` 의 짝, HOME GAP 덤벨)는
+    같은 창구라도 덧 질의를 실은 요청 한 번으로 따로 뜬다."""
+    registry = fp_registry.parse(
+        {
+            "schema": fp_registry.SCHEMA,
+            "screens": [
+                {
+                    "id": "s",
+                    "path": "s.py",
+                    "title": "S",
+                    "blocks": [
+                        {"id": "s/a", "kind": "text", "apptest": {"source": "title"},
+                         "api": {"view": "v", "block": "s/a"}, "today": "free"},
+                        {"id": "s/b", "kind": "text", "apptest": {"source": "title"},
+                         "api": {"view": "v", "block": "s/b", "query": {"gap": "1"}},
+                         "today": "free"},
+                    ],
+                }
+            ],
+        }
+    )  # fmt: skip
+    asked: list[dict[str, str]] = []
+
+    def fetch(path: str, query: Any) -> dict[str, Any]:
+        asked.append(dict(query))
+        gap = query.get("gap") == "1"
+        blocks = {"s/a": {"items": ["기본"]}, **({"s/b": {"items": ["GAP"]}} if gap else {})}
+        return {"data": {"blocks": blocks, "meta": {}}}
+
+    done = fp_api.capture(registry, fetch, {"today": "2026-11-02"})
+    assert asked == [{"today": "2026-11-02"}, {"today": "2026-11-02", "gap": "1"}]
+    assert set(done.blocks) == {"s/a", "s/b"}

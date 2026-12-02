@@ -61,7 +61,7 @@ APPTEST_SOURCES: Final = frozenset(
 # (`fp_api.shape_payload`).
 API_SHAPES: Final = frozenset(
     {"view", "path", "block", "columns", "pick", "item_field", "records", "filter", "drop"}
-    | {"figure_long", "join", "text"}
+    | {"figure_long", "join", "text", "query"}
 )
 # 컴포넌트 자료에서 뜨는 몫 — 그리드 껍데기 본문(`body`) · feed 의 편집 범위 글(`scope`).
 COMPONENT_PARTS: Final = frozenset({"body", "scope"})

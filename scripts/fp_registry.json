@@ -187,12 +187,19 @@
      "kind": "figure",
      "apptest": {
       "source": "figure",
-      "order": 8
+      "order": 8,
+      "session": {
+       "home_show_comparison": true
+      },
+      "after_first_run": true
      },
-     "producer": "components.plan_comparison_dumbbell.plan_comparison_figure ← plan_comparison_rows(GAP 이 실제로 붙었을 때만 — 접힌 상자 「시나리오 비교 · 차이 큰 분류」)",
+     "producer": "components.plan_comparison_dumbbell.plan_comparison_figure ← plan_comparison_rows(GAP 이 실제로 붙었을 때만 — 접힌 상자 「시나리오 비교 · 차이 큰 분류」). GAP 토글을 켠 판(지금 앱 세션 home_show_comparison · 새 서버 질의 gap=1)으로 뜬다 — 비교 대상은 공용 프로필",
      "api": {
       "view": "home",
-      "block": "home/dumbbell"
+      "block": "home/dumbbell",
+      "query": {
+       "gap": "1"
+      }
      },
      "today": "free"
     },
