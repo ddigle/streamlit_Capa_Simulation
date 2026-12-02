@@ -62,6 +62,12 @@ TITLE: Final = "필요 단축 일정"
 CARD_LABEL: Final = "필요 단축 일정 조건"
 CARD_ICON: Final = "tune"
 NO_UNITS_LINE: Final = "등록된 호기가 없습니다."
+# 저장하지 않은 시나리오 편집으로 기준선 · 넣기를 막는 글 — 지금 `_save_context` 의 글 그대로(시험이
+# 원문과 맞댄다).
+UNSAVED_SCENARIO_REFUSAL: Final = (
+    "저장하지 않은 시나리오 편집이 있어 기준선을 저장하지 않습니다 — 사이드바에서 "
+    "시나리오를 저장하거나 편집을 되돌린 뒤 다시 누르세요."
+)
 STOP_CODE: Final = "RS-01"
 # 질의 `today` 를 받는 스위치 — Space 편집기 창구와 같은 환경 값(지문 · 시험 판에서만 켠다).
 TODAY_QUERY_ENV: Final = "CAPA_WEB_TODAY_QUERY"
@@ -1520,8 +1526,26 @@ def table_payload(
 
 
 # --------------------------------------------------------------------------- 내려받기
+def scenario_unsaved(opened: Opened) -> bool:
+    """계산 대상이 적용한 편집이 있는 탭 편집본(`draft:<번호>`)인가 — 지금
+    `has_unsaved_scenario_changes`(저장하지 않은 기준 정보 · 생산 계획 고침). 내려받기 이름 꼬리
+    `_unsaved` · 「진척 보고」 조건 표지 · 기준선 · 넣기 거절이 함께 읽는다."""
+    from capa_simulation.scenario_state import is_pristine_content_token
+
+    source = opened.source
+    return source is not None and not is_pristine_content_token(source.content_token)
+
+
+def edited_name(opened: Opened, name: str) -> str:
+    """`edit_file_tail.edited_file_name` 과 같다 — 고침 꼬리는 세션 대신 계산 대상(편집본이면)."""
+    from capa_simulation.components.edit_file_tail import with_unsaved_tail
+
+    return with_unsaved_tail(name) if scenario_unsaved(opened) else name
+
+
 def file_names(opened: Opened) -> dict[str, str]:
-    """내려받기 이름 — 지금 화면과 같은 꼴(저장 안 한 고침이 없어 꼬리 없음)."""
+    """내려받기 이름 — 지금 화면과 같은 꼴(저장하지 않은 기준 정보 · 생산 계획 고침이 있으면 꼬리
+    `_unsaved` — 지금 `edited_file_name`)."""
     from capa_simulation.components.shortening_report_workbook import report_file_name
     from capa_simulation.services.required_shortening import level_percent
     from capa_simulation.services.shortening_progress_log import ProgressWeek
@@ -1536,7 +1560,7 @@ def file_names(opened: Opened) -> dict[str, str]:
     }
     if opened.plan is not None:
         names[REPORT_XLSX] = report_file_name(ProgressWeek.of(opened.plan.today))
-    return names
+    return {key: edited_name(opened, name) for key, name in names.items()}
 
 
 FILE_LABELS: Final[Mapping[str, str]] = {
@@ -1829,9 +1853,10 @@ def fill(total: dict[str, Any] | None, this_week: Any) -> dict[str, Any]:
 # --------------------------------------------------------------------------- 기준선
 def baseline_refusal(opened: Opened) -> str | None:
     """기준선 · 넣기를 막을 까닭 — 화면 `_baseline_refusal` · 패널 `_save_context` 와 같은 차례(샘플
-    fleet → 공식 발행 쌍 아님 → UPEH 가정 켜짐). 저장된 리비전을 여는 새 서버에는 미저장 시나리오
-    편집이 없다. UPEH 가정은 걸 구간이 있을 때만 든다(지금 `_save_context` 의
-    `assumption.active`)."""
+    fleet → 공식 발행 쌍 아님 → UPEH 가정 켜짐 → 저장하지 않은 시나리오 편집). 계산 화면이 탭
+    편집본(`draft:<번호>`)으로 돌므로 그 편집이 있으면 지금처럼 거절한다 — 기준선은 모두가 보는 고칠
+    수 없는 기록인데 그 편집은 이 탭에만 있다. UPEH 가정은 걸 구간이 있을 때만 든다(지금
+    `_save_context` 의 `assumption.active`)."""
     from capa_simulation.components.equipment_scenario_status import baseline_equipment_refusal
 
     if opened.no_units:
@@ -1846,6 +1871,8 @@ def baseline_refusal(opened: Opened) -> str | None:
             "조건 카드의 "
             "「UPEH 가정」을 100% 로 되돌린 뒤 저장하세요. 기준선·진척 비교는 늘 공식 계획입니다."
         )
+    if refusal is None and scenario_unsaved(opened):
+        refusal = UNSAVED_SCENARIO_REFUSAL
     return refusal
 
 
@@ -2434,6 +2461,29 @@ def view_route(request: Request) -> JSONResponse | Response:
     return _answer(build)
 
 
+def _download_tab(request: Request) -> Any:
+    """내려받기 요청의 신원 칸 — 화면의 `<a download>` 는 탭 머리(`X-Capa-Tab`)를 싣지 못해 탭
+    표지를 질의 `tab` 으로 싣는다. 머리가 없고 질의 표지가 꼴에 맞으면 그 탭을 칸에 담는다(사람은
+    그대로 — 탭 표지는 신원이 아니라 편집본 열쇠다). 「진척 보고」 조건 표지가 이 탭의 설비 편집본을
+    보고, 계산 대상 편집본도 머리를 실은 요청처럼 그 탭 것만 읽는다."""
+    from contextlib import nullcontext
+
+    from capa_simulation.api.identity_gate import tab_mark
+    from capa_simulation.auth import request_context
+
+    held = request_context.current()
+    asked = tab_mark(request.query_params.get("tab"))
+    if asked is None or (held is not None and held.tab):
+        return nullcontext()
+    return request_context.bound(
+        request_context.RequestIdentity(
+            identity=None if held is None else held.identity,
+            tab=asked,
+            renewals=False if held is None else held.renewals,
+        )
+    )
+
+
 def file_route(request: Request) -> JSONResponse | Response:
     """내려받기 한 벌(CSV · 진척 보고) — 누를 때 서버가 짓는다."""
     from capa_simulation.api.app import refusal
@@ -2443,8 +2493,9 @@ def file_route(request: Request) -> JSONResponse | Response:
         if key not in FILE_KEYS:
             return refusal(404, "no_file", "그 내려받기가 없습니다.")
         ask = parse_ask(request.query_params)
-        opened = open_view(request.query_params, ask)
-        made = file_bytes(opened, key, ask)
+        with _download_tab(request):
+            opened = open_view(request.query_params, ask)
+            made = file_bytes(opened, key, ask)
         if made is None:
             return refusal(409, "no_plan", "계획이 서지 않아 파일이 없습니다.")
         name, data = made

@@ -1317,11 +1317,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "코드",
+   "evidence": "코드(shortening_view.baseline_refusal) · 서버 시험(tests/test_web_shortening_unsaved_report.py)",
    "id": "test_shortening_progress_tab::test_an_unsaved_equipment_edit_does_not_block_saving_a_baseline",
    "confidence": null,
    "verdict": "코드",
-   "note": "서버 거절은 샘플 · 공식 쌍 · UPEH 만(설비 편집본은 보지 않음)",
+   "note": "코드 — 기준선 저장 · 「이번 주 값 넣기」 거절은 샘플 · 공식 쌍 · UPEH 가정 · 저장하지 않은 시나리오 편집(탭 편집본 — 끝 검토 R10, 지금 _save_context)이고 설비 편집본은 보지 않는다 — 계획은 설비 저장본 사본으로 다시 세운다",
    "sentence": "RawData 제출·Space 배치 대기는 편집본(buffer)에만 쌓이고 계산은 저장본 사본만 읽는다 — 화면의 계획이 그대로이니 기준선 저장도 막지 않는다(막으면 원치 않는 공용 리비전을 강요한다)."
   },
   {

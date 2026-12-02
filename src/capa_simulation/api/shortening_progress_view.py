@@ -21,7 +21,9 @@
   이름(accent · increase · muted · text)으로 바꿔 싣는다 — 테마를 바꿔도 다시 묻지 않는다.
 - 「진척 보고」 시트 머리 조건 줄(`_report_heading`)은 지금 함수가 세션(시나리오 줄 · 미저장 편집)을
   읽어 그 꼴을 서버 재료로 다시 짓는다 — 시나리오 줄은 머리 띠 위 줄(`shell_status.header`)이고,
-  저장된 리비전을 여는 새 서버에는 미저장 편집 표지가 없다.
+  「조건 표지」 는 이 탭의 설비 편집본(저장하지 않은 설비 편집)과 계산 대상 편집본(저장하지 않은
+  기준 정보 · 생산 계획 고침)으로 선다(2026-11-29 결정 · 끝 검토 R10). 「진척 비교 CSV」 이름도 그
+  고침이면 꼬리 `_unsaved` 다.
 """
 
 from __future__ import annotations
@@ -447,10 +449,18 @@ def report_heading(
     caution: Any,
 ) -> tuple[tuple[str, str], ...]:
     """`_report_heading` 과 같은 줄 — 시나리오 줄은 머리 띠 위 줄(새 서버
-    `shell_status.header`)이고, 조건 표지는 저장된 리비전 · 저장본 설비라 서지 않는다(샘플
-    fleet 이면 진척 비교가 서지 않는다)."""
+    `shell_status.header`)이고, 조건 표지는 지금 차례 그대로 저장하지 않은 설비 편집(이 탭의 설비
+    마스터 · Space 편집본 — 계산은 늘 설비 저장본이라 숫자는 그대로) → 저장하지 않은 기준 정보 ·
+    생산 계획 고침(계산 대상이 탭 편집본)이다. 설비 합성 샘플 표지는 서지 않는다 — 호기가 없는 설비
+    DB 는 진척 비교가 서지 않는다(`Opened.no_units`)."""
+    from capa_simulation.api.equipment_scenario_tools import unsaved_edits
     from capa_simulation.api.shell_status import header
-    from capa_simulation.components.required_shortening_panel import _REPORT_NAMES_MAX
+    from capa_simulation.api.shortening_view import scenario_unsaved
+    from capa_simulation.components.required_shortening_panel import (
+        _REPORT_NAMES_MAX,
+        UNSAVED_EQUIPMENT_MARK,
+        UNSAVED_SCENARIO_MARK,
+    )
     from capa_simulation.components.shortening_progress_panel import SCOPE_NOTE_TITLE
     from capa_simulation.services.month_columns import month_label
     from capa_simulation.services.required_shortening import level_percent
@@ -476,6 +486,10 @@ def report_heading(
         f"{month_label(baseline.end_month)}"
     )
     assert opened.source is not None
+    flags = [
+        *([UNSAVED_EQUIPMENT_MARK] if unsaved_edits() > 0 else []),
+        *([UNSAVED_SCENARIO_MARK] if scenario_unsaved(opened) else []),
+    ]
     return (
         ("목표 확보율", f"{level_percent(level)}%"),
         ("현재 일정 기준", compared),
@@ -485,6 +499,7 @@ def report_heading(
         ("시나리오", header(opened.source)["top"] or "—"),
         ("조회 달", span),
         ("설비 시나리오", equipment_label or "—"),
+        *([("조건 표지", " · ".join(flags))] if flags else []),
     )
 
 
@@ -667,8 +682,9 @@ def _attach_links(
 
 
 def progress_csv(built: ProgressBuilt, opened: Opened) -> tuple[str, bytes]:
-    """「진척 비교 CSV」 — 지금 `progress_csv_file` 와 같은 바이트 · 이름(저장 안 한 고침 꼬리
-    없음)."""
+    """「진척 비교 CSV」 — 지금 `progress_csv_file` 와 같은 바이트 · 이름(저장하지 않은 기준 정보 ·
+    생산 계획 고침이면 꼬리 `_unsaved` — 지금 `edited_file_name`)."""
+    from capa_simulation.api.shortening_view import edited_name
     from capa_simulation.services import simulation_cache
     from capa_simulation.services.required_shortening import level_percent
 
@@ -685,4 +701,4 @@ def progress_csv(built: ProgressBuilt, opened: Opened) -> tuple[str, bytes]:
         f"required_shortening_progress_{level_percent(level)}pct_"
         f"{baseline.saved_at:%Y%m%d}_vs_{built.keyed.plan.today:%Y%m%d}.csv"
     )
-    return name, data
+    return edited_name(opened, name), data
