@@ -159,6 +159,29 @@ def _follow(
     )
 
 
+def follow_after_save(scenario_id: str | None) -> dict[str, str] | None:
+    """제 설비 저장 뒤 — 이 탭이 그 시나리오의 옛 리비전을 쌍으로 들고 있으면 새 최신으로 옮길 쌍.
+
+    지금 앱은 저장한 세션이 새 리비전으로 옮겨 간다(`save_equipment_buffer` 뒤 세션 쌍). 새 판은
+    쌍을 브라우저가 들므로(결정 7) 옮길 쌍을 돌려주고 화면이 바꾼다. 쌍을 싣지 않은 탭(새 세션
+    기본값)이나 다른 시나리오를 든 탭은 None."""
+    from capa_simulation.api import equipment_scenarios
+    from capa_simulation.persistence.equipment_cache import (
+        clear_equipment_scenario_cache,
+        load_equipment_scenario_catalog,
+    )
+
+    pair = equipment_scenarios.requested_pair()
+    if not scenario_id or pair is None or pair[0] != scenario_id:
+        return None
+    clear_equipment_scenario_cache()
+    scenario = load_equipment_scenario_catalog(_database()).scenario(scenario_id)
+    latest = scenario.latest_schedule_revision_id if scenario is not None else None
+    if latest is None or latest == pair[1]:
+        return None
+    return {"scenario_id": scenario_id, "schedule_revision_id": latest}
+
+
 def _written(
     notices: list[dict[str, Any]],
     *,
@@ -1147,6 +1170,7 @@ def popup_save(body: Mapping[str, Any]) -> dict[str, Any]:
         "saved": True,
         "notices": [_notice("success", str(result.get("message") or ""))],
         "draft_id": (result.get("draft") or {}).get("draft_id"),
+        "follow": result.get("follow"),
     }
 
 

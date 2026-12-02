@@ -9,6 +9,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
+import { followPair } from '../../api/equipmentScenario.ts'
 import { invalidateSharedData } from '../../api/queries.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
@@ -282,7 +283,13 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     setBusy(true)
     await queue.current
     try {
-      const answer = await send<{ saved: boolean; message: string; kind?: FlashKind; draft?: Opened }>('POST', `/equipment/drafts/${draft.draft_id}/save`, {
+      const answer = await send<{
+        saved: boolean
+        message: string
+        kind?: FlashKind
+        draft?: Opened
+        follow?: { scenario_id: string; schedule_revision_id: string } | null
+      }>('POST', `/equipment/drafts/${draft.draft_id}/save`, {
         note,
         saved_by: savedBy,
       })
@@ -304,6 +311,11 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
         // 한 번 그린 뒤에 낡힌다(닫힌 옛 편집본 번호의 상세 · 작은 편집표 질의를 다시 부르지 않게).
         await new Promise((resolve) => setTimeout(resolve, 0))
         await invalidateSharedData(queryClient)
+        // 쌍을 든 탭은 저장한 새 리비전으로 옮긴다(지금 앱 — 저장한 세션이 새 리비전으로). 결과 글은 위 flash 가 알림창에 남겼다 —
+        // 쌍이 바뀌면 이 표는 새 쌍으로 다시 선다.
+        if (answer.follow) followPair(queryClient, answer.follow)
+        // 쌍을 든 탭은 저장한 새 리비전으로 옮긴다(지금 앱 — 저장한 세션이 새 리비전으로, 3차 eq-scenario).
+        if (answer.follow) appStore.getState().setEquipment({ scenario: answer.follow.scenario_id, revision: answer.follow.schedule_revision_id })
       }
     } catch (error) {
       const text = failure(error)

@@ -140,6 +140,7 @@ def equipment_row(session: Any | None = None) -> dict[str, Any] | None:
     요청 쌍(없으면 새 세션 기본값)의 세션으로 짓고, 설비 시나리오를 읽는 화면만 시나리오 · 조회기간
     줄 뒤에 세운다(지금 패널 차례). 편집 미저장 배지는 이 판에 없다(설비 편집본은 화면이 든다).
     설비 DB 를 못 읽으면 None."""
+    from capa_simulation.alerts import plain_text
     from capa_simulation.components.equipment_scenario_status import (
         EQUIPMENT_SCENARIO_FIELD_ICON,
         EQUIPMENT_SCENARIO_FIELD_LABEL,
@@ -154,7 +155,8 @@ def equipment_row(session: Any | None = None) -> dict[str, Any] | None:
         "slug": "equipment",
         "name": EQUIPMENT_SCENARIO_FIELD_LABEL,
         "status": _badge(equipment_status_badge(session, unsaved=False)),
-        "value": equipment_field_label(session),
+        # 지금 값 칸은 마크다운이라 이름을 막아 둔다 — 새 화면은 평문으로 그린다.
+        "value": plain_text(equipment_field_label(session)),
         "icon": _icon_text(EQUIPMENT_SCENARIO_FIELD_ICON + " ").get("icon"),
         "pending": False,
     }

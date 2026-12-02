@@ -126,6 +126,9 @@ function SaveSection(props: { data: EquipmentPopupData; onClose: () => void }) {
         return
       }
       alertsStore.getState().ingest(outcome.reply.notices.map(noticeAlert), { title: '', href: '' })
+      // 쌍을 든 탭은 저장한 새 리비전으로 옮긴다(지금 앱 — 저장한 세션이 새 리비전으로).
+      const follow = outcome.reply.follow
+      if (follow) appStore.getState().setEquipment({ scenario: follow.scenario_id, revision: follow.schedule_revision_id })
       appStore.getState().bumpEdits()
       noteEquipmentEdits(queryClient)
       invalidateSharedData(queryClient)
@@ -150,7 +153,7 @@ function SaveSection(props: { data: EquipmentPopupData; onClose: () => void }) {
   }
 
   return (
-    <div className="cnd-save" data-key="sidebar_equipment_save">
+    <div className="cnd-save" data-key="sidebar_equipment_save_section">
       {save.stale ? (
         <Notice kind="warning" icon="lock_clock">
           {save.stale}

@@ -678,7 +678,11 @@ def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
         keep = set(again.view.index.live) | set(again.view.index.deleted)
         again.state = replace(again.state, loaded=tuple(row for row in loaded if row in keep))
         reopened = full_payload(again)
-    return {"saved": True, "message": message, "draft": reopened}
+    # 쌍을 든 탭은 새 최신으로 옮긴다(지금 앱 — 저장한 세션이 새 리비전으로, 3차 eq-scenario).
+    from capa_simulation.api.equipment_scenario_tools import follow_after_save
+
+    follow = follow_after_save(basis.equipment_scenario_id)
+    return {"saved": True, "message": message, "draft": reopened, "follow": follow}
 
 
 # --------------------------------------------------------------------------- 창구

@@ -16,6 +16,8 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { useShellStatus } from '../../api/queries.ts'
 import { ProcessPicker } from '../calculation_result/ProcessPicker.tsx'
+// 공용 공정 판 꼴(calc- 접두 규칙만 — 다른 화면에 닿지 않는다).
+import '../calculation_result/calc.css'
 import {
   applyPath,
   refusalText,
