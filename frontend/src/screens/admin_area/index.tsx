@@ -4,6 +4,7 @@
 // 탭 몸은 한 번 연 뒤 숨겨 둔다(편집 중 값 · 스크롤이 남는다). 알림은 지금처럼 열린 탭의 것만 껍데기에 알린다.
 import { useEffect, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
+import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
@@ -27,6 +28,19 @@ const HOME_LABEL = 'HOME 으로'
 const LOG_TAB = '접속 · 작업 기록'
 
 type TabItem = { label: string; icon: string }
+/** 그 탭을 읽지 못한 표지(서버 tab_errors — AD-07): 탭 안 「데이터 Error」 마크 · 열린 탭에서만 내는 알림. */
+type TabFailure = { code: string; mark: string; message: string; note: AlertNote }
+
+function DataErrorMark(props: { failure: TabFailure }) {
+  return (
+    <span className="capa-data-error-mark" data-code={props.failure.code} data-key="capa-data-error-mark">
+      <span className="capa-data-error-mark-icon" aria-hidden="true">
+        !
+      </span>
+      {props.failure.mark}
+    </span>
+  )
+}
 
 function alertBlockFor(tab: string): string {
   if (tab === 'Proc Rename') return `${SCREEN}/alerts`
@@ -176,6 +190,7 @@ export default function AdminArea() {
   const active = tabs.some((item) => item.label === picked) ? picked : (tabs[0]?.label ?? picked)
   const [seen, setSeen] = useScreenValue<string[]>(SCREEN, 'tabs.seen', [])
   useFlashCodes(block(blocks, `${SCREEN}/flash`))
+  const failures = block<Record<string, TabFailure>>(blocks, `${SCREEN}/tab_errors`) ?? {}
 
   useEffect(() => {
     if (!seen.includes(active)) setSeen([...seen, active])
@@ -187,7 +202,9 @@ export default function AdminArea() {
     if (!blocks) return
     const name = alertBlockFor(active)
     const notes = name ? alertsOf(blocks, name) : alertsOf(blocks, `${SCREEN}/alerts`).filter((note) => note.code !== 'AD-06')
-    alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
+    // 읽지 못한 탭은 열린 회차에만 그 탭 알림(AD-07)을 낸다 — 닫힌 탭은 알리지 않는다(지금 render_data_error 가 열린 탭 몸에서만).
+    const failed = (block<Record<string, TabFailure>>(blocks, `${SCREEN}/tab_errors`) ?? {})[active]
+    alertsStore.getState().ingest(failed ? [...notes, failed.note] : notes, { title: TITLE, href: SCREEN })
   }, [blocks, active])
 
   if (locked) {
@@ -200,6 +217,8 @@ export default function AdminArea() {
   }
   const body = (label: string) => {
     if (!blocks) return null
+    const failure = failures[label]
+    if (failure) return <DataErrorMark failure={failure} />
     switch (label) {
       case 'Proc Rename':
         return <ProcessRenameTab blocks={blocks} />

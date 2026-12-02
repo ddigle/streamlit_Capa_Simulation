@@ -1269,12 +1269,70 @@ def _tab_item(raw: str) -> dict[str, str]:
     return {"label": raw[found.end() :], "icon": found.group("icon")}
 
 
-def blocks(database: str) -> dict[str, Any]:
-    """화면 값 묶음 전부(탭 안 덩이 포함) — 한 요청에 싣는다(원천 품질 · 부대공정은 가볍다)."""
-    from capa_simulation.api.static_capa_view import process_labels
-    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+# 탭마다 읽지 못한 때의 「데이터 Error」 마크 알림 짧은 글(지금 탭 몸이 render_data_error 에 넘기는 text) ·
+# 「그 화면으로」 가 그 탭을 여는가(지금 Proc Rename · 표시순서 관리는 tab 을 넘기지 않는다).
+TAB_FAILURES: Final = {
+    "Proc Rename": ("공정 표시명을 읽지 못했습니다", False),
+    "표시순서 관리": ("표시순서를 읽지 못했습니다", False),
+    "원천 품질": ("원천 품질을 읽지 못했습니다", True),
+    "부대공정": ("부대공정 판을 읽지 못했습니다", True),
+    "라인 그룹": ("라인 그룹을 읽지 못했습니다", True),
+    "부하 예외": ("부하 예외 선언을 읽지 못했습니다", True),
+}
+# DB 를 못 열어 멈추는 회차(지금 화면 `get_scenario_repository` 실패) — DB 를 쓰는 탭 모두 같은 글.
+DATABASE_FAILURE_TEXT: Final = "Admin Area 를 준비하지 못했습니다(시뮬레이션 DB)"
 
-    source = _open_source()
+
+def tab_failure(label: str, message: str, *, text: str, with_tab: bool) -> dict[str, Any]:
+    """그 탭을 읽지 못한 표지 — 탭 안 「데이터 Error」 마크(`MARK_LABEL`)와 Admin 코드 `AD-07` 사건 알림(지금
+    `render_data_error(code="AD-07")`). 화면은 열린 탭의 것만 마크를 세우고 알린다(닫힌 탭은 그 회차에 알리지
+    않는다 — UI-NTF-08)."""
+    from capa_simulation.components.data_error_mark import MARK_LABEL, data_error_note
+    from capa_simulation.components.state_alerts import tab_name
+
+    name = tab_name(label) if with_tab else ""
+    note = _note(data_error_note(message, code="AD-07", tab=name, text=text), tab=name)
+    return {"code": "AD-07", "mark": MARK_LABEL, "message": message, "note": note}
+
+
+def blocks(database: str) -> dict[str, Any]:
+    """화면 값 묶음 전부(탭 안 덩이 포함) — 한 요청에 싣는다(원천 품질 · 부대공정은 가볍다). 탭을 읽지 못하면
+    그 탭 덩이 대신 `tab_errors` 에 그 탭 표지(AD-07)를 싣는다 — 다른 탭 · 공지는 그대로 선다."""
+    from capa_simulation.api.static_capa_view import process_labels
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    head = _head_blocks()
+    try:
+        get_scenario_repository(database)
+    except BOOTSTRAP_ERRORS as exc:
+        message = bootstrap_error_message(exc)
+        return {
+            **head,
+            **notice_block(),
+            f"{VIEW}/tab_errors": {
+                label: tab_failure(label, message, text=DATABASE_FAILURE_TEXT, with_tab=True)
+                for label in TAB_FAILURES
+            },
+            f"{VIEW}/alerts": {"items": []},
+        }
+    failures: dict[str, Any] = {}
+
+    def guarded(label: str, build: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+        try:
+            return build()
+        except BOOTSTRAP_ERRORS as exc:
+            text, with_tab = TAB_FAILURES[label]
+            failures[label] = tab_failure(
+                label, bootstrap_error_message(exc), text=text, with_tab=with_tab
+            )
+            return {}
+
+    try:
+        source = _open_source()
+    except BOOTSTRAP_ERRORS:
+        # 공정 목록은 안내 · 편집 보조일 뿐이라 활성 리비전을 못 읽어도 탭을 멈추지 않는다(지금 화면과 같다).
+        source = None
     available: list[str] = []
     if source is not None:
         try:
@@ -1290,9 +1348,38 @@ def blocks(database: str) -> dict[str, Any]:
             available = []
     labels = process_labels(database)
     shared = shared_alerts()
+
+    out: dict[str, Any] = dict(head)
+    rename = guarded("Proc Rename", lambda: process_rename_blocks(database, available))
+    order = guarded("표시순서 관리", lambda: display_order_blocks(database))
+    extra = guarded("부대공정", lambda: extra_process_blocks(database))
+    ad06, ad05, ep = rename.pop("_ad06", None), order.pop("_ad05", None), extra.pop("_ep", [])
+    out.update(rename)
+    out.update(order)
+    out.update(guarded("원천 품질", lambda: source_quality_blocks(database, source)))
+    out.update(extra)
+    out.update(
+        guarded(
+            "라인 그룹",
+            lambda: process_group_blocks(database, group_processes(source, available)),
+        )
+    )
+    out.update(guarded("부하 예외", lambda: route_exception_blocks(database, source, labels)))
+    out.update(notice_block())
+    if failures:
+        out[f"{VIEW}/tab_errors"] = failures
+    # 알림 덩이 — 지금 화면은 열린 탭의 알림만 그 회차에 낸다(닫힌 탭은 `open_tab_name` 이 None).
+    out[f"{VIEW}/alerts"] = {"items": [*shared, *([ad06] if ad06 is not None else [])]}
+    out[f"{VIEW}@표시순서 관리/alerts"] = {"items": [*shared, *([ad05] if ad05 is not None else [])]}
+    out[f"{VIEW}@부대공정/alerts"] = {"items": [*shared, *ep]}
+    return out
+
+
+def _head_blocks() -> dict[str, Any]:
+    """제목 · 동작 결과 알림 코드 · 탭 줄 — DB 를 못 열어도 선다."""
     from capa_simulation import alerts
 
-    out: dict[str, Any] = {
+    return {
         f"{VIEW}/title": {"items": [TITLE]},
         # 동작 결과 알림(flash) 코드 — 성공 · 안내 · 경고 · 실패가 알림창 · Alarm 으로 간다(지금
         # `flash.queue_flash` 와 같은 등록부 코드).
@@ -1302,22 +1389,6 @@ def blocks(database: str) -> dict[str, Any]:
         },
         f"{VIEW}/tabs": {"items": [_tab_item(label) for label in tab_labels()]},
     }
-    rename = process_rename_blocks(database, available)
-    order = display_order_blocks(database)
-    extra = extra_process_blocks(database)
-    ad06, ad05, ep = rename.pop("_ad06"), order.pop("_ad05"), extra.pop("_ep")
-    out.update(rename)
-    out.update(order)
-    out.update(source_quality_blocks(database, source))
-    out.update(extra)
-    out.update(process_group_blocks(database, group_processes(source, available)))
-    out.update(route_exception_blocks(database, source, labels))
-    out.update(notice_block())
-    # 알림 덩이 — 지금 화면은 열린 탭의 알림만 그 회차에 낸다(닫힌 탭은 `open_tab_name` 이 None).
-    out[f"{VIEW}/alerts"] = {"items": [*shared, ad06]}
-    out[f"{VIEW}@표시순서 관리/alerts"] = {"items": [*shared, ad05]}
-    out[f"{VIEW}@부대공정/alerts"] = {"items": [*shared, *ep]}
-    return out
 
 
 # --------------------------------------------------------------------------- 창구
