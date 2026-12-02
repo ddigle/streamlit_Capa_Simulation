@@ -327,6 +327,7 @@ export function DowntimeTable(props: {
               ) : null}
               {payload.columns.map((column) => (
                 <th key={column.name} scope="col" data-pinned={column.pinned || undefined} data-required={column.required || undefined}>
+                  {locked ? null : <Icon name="edit" className="eq-dt-pen" />}
                   {column.name}
                 </th>
               ))}

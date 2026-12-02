@@ -134,21 +134,45 @@ function NumberField(props: {
     if (props.max !== undefined && parsed > props.max) return
     if (parsed !== props.value) props.onChange(parsed)
   }
+  // 한 걸음 — 정수 칸 1, 소수 칸은 보이는 자리(digits)의 끝자리(지금 number_input 의 step). 범위 밖은 끝에 멈춘다.
+  const step = props.integer ? 1 : props.digits !== undefined ? 10 ** -props.digits : 1
+  const stepBy = (direction: 1 | -1) => {
+    const base = props.value ?? props.min ?? 0
+    const raw = props.value === null ? base : base + direction * step
+    const rounded = props.digits !== undefined ? Number(raw.toFixed(props.digits)) : raw
+    const bounded = Math.min(props.max ?? Infinity, Math.max(props.min ?? -Infinity, rounded))
+    setTyping(null)
+    if (bounded !== props.value) props.onChange(bounded)
+  }
   return (
     <label className="shk-field" data-key={props.dataKey}>
       <span className="shk-field-label">
         {props.label} <Help text={props.help} />
       </span>
-      <input
-        className="shk-input"
-        inputMode="decimal"
-        value={typing ?? shown}
-        onChange={(event) => setTyping(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') commit()
-        }}
-      />
+      {/* 지금 st.number_input 꼴 — 칸 오른쪽에 지우기(값이 있을 때) · 내리기 · 올리기 단추. */}
+      <span className="qcalc-number">
+        <input
+          className="shk-input"
+          inputMode="decimal"
+          value={typing ?? shown}
+          onChange={(event) => setTyping(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') commit()
+          }}
+        />
+        {props.value !== null ? (
+          <button type="button" className="qcalc-number-clear" aria-label={`${props.label} 지우기`} onClick={() => props.onChange(null)}>
+            <Icon name="close" />
+          </button>
+        ) : null}
+        <button type="button" className="stl-number-step" aria-label={`${props.label} 줄이기`} onClick={() => stepBy(-1)}>
+          <Icon name="remove" />
+        </button>
+        <button type="button" className="stl-number-step" aria-label={`${props.label} 늘리기`} onClick={() => stepBy(1)}>
+          <Icon name="add" />
+        </button>
+      </span>
     </label>
   )
 }

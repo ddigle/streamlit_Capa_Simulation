@@ -215,10 +215,12 @@ export function Baseline(props: {
           <thead>
             <tr>
               {!readOnly ? <th className="eqm-check-cell">선택</th> : null}
-              <th>공정</th>
-              <th>분류</th>
-              <th>기존 보유대수</th>
-              <th>비고</th>
+              {(['공정', '분류', '기존 보유대수', '비고'] as const).map((name) => (
+                <th key={name}>
+                  {readOnly ? null : <Icon name="edit" className="eq-dt-pen" />}
+                  {name}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -244,7 +246,13 @@ export function Baseline(props: {
                   const value = row[at]
                   const text = at === 2 ? countText(value as number | null) : String(value ?? '')
                   return (
-                    <td key={at} data-locked={readOnly ? 'grade' : undefined} title={readOnly ?? undefined} onClick={() => (!readOnly ? setEditing(id) : undefined)}>
+                    <td
+                      key={at}
+                      data-locked={readOnly ? 'grade' : undefined}
+                      data-align={at === 2 ? 'right' : undefined}
+                      title={readOnly ?? undefined}
+                      onClick={() => (!readOnly ? setEditing(id) : undefined)}
+                    >
                       {editing === id ? (
                         <input
                           // oxlint-disable-next-line jsx-a11y/no-autofocus -- 칸을 연 그 칸에 초점(편집표 칸 열기)

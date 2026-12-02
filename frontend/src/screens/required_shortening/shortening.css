@@ -1424,3 +1424,33 @@
 .shk-board-pick tbody tr:hover td {
   background: var(--capa-surface-subtle);
 }
+
+/* Qual 계산기 수 칸 — 지금 st.number_input 꼴(칸 + 지우기 · 내리기 · 올리기). 단추 꼴은 공용 .stl-number-step. */
+.qcalc-number {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.qcalc-number .shk-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-right: 28px;
+  border-radius: var(--st-base-radius) 0 0 var(--st-base-radius);
+}
+.qcalc-number .stl-number-step {
+  flex: 0 0 32px;
+  width: 32px;
+}
+.qcalc-number-clear {
+  position: absolute;
+  top: 50%;
+  right: 70px;
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--capa-text-muted);
+  font-size: 16px;
+  transform: translateY(-50%);
+  cursor: pointer;
+}

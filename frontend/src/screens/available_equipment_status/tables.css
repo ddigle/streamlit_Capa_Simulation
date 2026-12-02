@@ -189,3 +189,26 @@
   gap: 0.5rem;
   padding: 0.4rem 0.25rem;
 }
+
+/* 지금 편집표 꼴 — 고르기 칸은 누르기 전에는 펼침 표지 없이 값만, 수 칸은 오른쪽 맞춤, 고칠 수 있는 칸 머리 연필 표지(B6). */
+.eq-dt-table select {
+  appearance: none;
+  cursor: pointer;
+}
+.eq-dt-table select:hover,
+.eq-dt-table select:focus {
+  appearance: auto;
+}
+.eq-dt-table td[data-align='right'],
+.eq-dt-table td[data-align='right'] input {
+  text-align: right;
+}
+.eq-dt-pen {
+  margin-right: 4px;
+  font-size: 13px;
+  vertical-align: -2px;
+}
+.eqm-small-table td[data-align='right'],
+.eqm-small-table td[data-align='right'] input {
+  text-align: right;
+}
