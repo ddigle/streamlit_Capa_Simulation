@@ -3,9 +3,9 @@
  "scope": "_shared 343 가운데 static_capa 처분 기록(owner _shared)이 다룬 67 밖의 276 항목",
  "summary": {
   "해당 없음": 22,
-  "확인 안 함": 14,
-  "장치": 96,
-  "코드": 44,
+  "확인 안 함": 15,
+  "장치": 99,
+  "코드": 40,
   "미구현": 70,
   "통과": 11,
   "부분": 13,
@@ -617,11 +617,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "코드(api 계산 창구는 읽기만)",
+   "evidence": "",
    "id": "test_grade_ui_calc::test_a_viewer_draws_every_calc_page_without_a_refusal",
    "confidence": null,
-   "verdict": "코드",
-   "note": "코드 — 새 서버 계산 창구는 첫 회차 자동 쓰기(비교 · 주요 Case 메우기 · 표시순서 첫 판)를 하지 않아 열람 등급에서 벽에 걸릴 쓰기가 없다",
+   "verdict": "확인 안 함",
+   "note": "확인 안 함 — 열람 등급으로 계산 화면 전부를 걸어 보지 않았다(새 서버 읽기 창구의 첫 회차 자동 쓰기 유무를 이번 판에 따로 훑지 않음)",
    "sentence": "배포 날 모두가 열람이다 — 첫 회차의 자동 쓰기(비교 · 주요 Case 메우기 · 사라진 지정 비우기 · 표시순서 첫 판)가 벽에 걸려 서는 화면이 없다."
   },
   {
@@ -806,11 +806,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "같은 함수(korean_particle)",
+   "evidence": "같은 함수(api/home_settings — object_particle)",
    "id": "test_key_process_preset_messages::test_preset_actions_pick_the_object_particle_by_the_name",
    "confidence": null,
    "verdict": "코드",
-   "note": "코드 — 프리셋 알림 글은 새 서버가 같은 글 함수로 짓는다",
+   "note": "코드 — 프리셋 알림 글은 새 서버가 같은 조사 함수로 짓는다",
    "sentence": "(preset actions pick the object particle by the name)"
   },
   {
@@ -819,7 +819,7 @@
    "id": "test_key_process_tilde_names::test_the_delete_check_and_the_notices_keep_the_tildes",
    "confidence": null,
    "verdict": "코드",
-   "note": "코드 — React 는 글을 마크다운으로 풀지 않는다(텍스트 노드) — 물결표 · 대괄호 · 별표가 적은 글자 그대로 선다",
+   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(마크다운은 Guide · 풍선의 굵게 · 코드만 — ui/markdown.ts, 지움선 없음) — 물결표 · 대괄호가 적은 글자 그대로 선다",
    "sentence": "(the delete check and the notices keep the tildes)"
   },
   {
@@ -828,7 +828,7 @@
    "id": "test_key_process_tilde_names::test_the_sidebar_field_caption_and_dialog_keep_the_tildes",
    "confidence": null,
    "verdict": "코드",
-   "note": "코드 — React 는 글을 마크다운으로 풀지 않는다(텍스트 노드) — 물결표 · 대괄호 · 별표가 적은 글자 그대로 선다",
+   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(마크다운은 Guide · 풍선의 굵게 · 코드만 — ui/markdown.ts, 지움선 없음) — 물결표 · 대괄호가 적은 글자 그대로 선다",
    "sentence": "(the sidebar field caption and dialog keep the tildes)"
   },
   {
@@ -837,12 +837,12 @@
    "id": "test_literal_markdown::test_a_badge_label_shows_brackets_without_a_backslash",
    "confidence": null,
    "verdict": "코드",
-   "note": "코드 — React 는 글을 마크다운으로 풀지 않는다(텍스트 노드) — 물결표 · 대괄호 · 별표가 적은 글자 그대로 선다",
+   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(마크다운은 Guide · 풍선의 굵게 · 코드만 — ui/markdown.ts, 지움선 없음) — 물결표 · 대괄호가 적은 글자 그대로 선다",
    "sentence": "`st.badge` 는 라벨의 `[`·`]` 를 스스로 막는다 — `literal_markdown` 으로 감싸면 `\\[` 가 한 번 더 막혀 「설비 시나리오 · \\[가정\\] 10월 증설안」 으로 역슬래시가 보였다(2026-10-26 E2E). 다른 구두점은 그대로 막는다(`*증설*` 이"
   },
   {
    "owner": "_shared",
-   "evidence": "같은 함수(api/constraint_simulation_view · process_detail_view)",
+   "evidence": "같은 함수(api/constraint_simulation_view CS-05 · manual_downtime_note, api/process_detail_view manual_effect_band)",
    "id": "test_manual_downtime_pages::test_a_screen_without_a_process_closes_the_entered_downtime_alert",
    "confidence": null,
    "verdict": "코드",
@@ -851,7 +851,7 @@
   },
   {
    "owner": "_shared",
-   "evidence": "같은 함수(api/constraint_simulation_view · process_detail_view)",
+   "evidence": "같은 함수(api/constraint_simulation_view CS-05 · manual_downtime_note, api/process_detail_view manual_effect_band)",
    "id": "test_manual_downtime_pages::test_a_stopped_constraint_screen_closes_the_entered_downtime_alert",
    "confidence": null,
    "verdict": "코드",
@@ -860,7 +860,7 @@
   },
   {
    "owner": "_shared",
-   "evidence": "같은 함수(api/constraint_simulation_view · process_detail_view)",
+   "evidence": "같은 함수(api/constraint_simulation_view CS-05 · manual_downtime_note, api/process_detail_view manual_effect_band)",
    "id": "test_manual_downtime_pages::test_process_capa_detail_draws_the_entered_row_and_names_it",
    "confidence": null,
    "verdict": "코드",
@@ -869,7 +869,7 @@
   },
   {
    "owner": "_shared",
-   "evidence": "같은 함수(api/constraint_simulation_view · process_detail_view)",
+   "evidence": "같은 함수(api/constraint_simulation_view CS-05 · manual_downtime_note, api/process_detail_view manual_effect_band)",
    "id": "test_manual_downtime_pages::test_process_capa_detail_points_to_the_downtime_section_when_there_are_no_units",
    "confidence": null,
    "verdict": "코드",
@@ -878,7 +878,7 @@
   },
   {
    "owner": "_shared",
-   "evidence": "같은 함수(api/constraint_simulation_view · process_detail_view)",
+   "evidence": "같은 함수(api/constraint_simulation_view CS-05 · manual_downtime_note, api/process_detail_view manual_effect_band)",
    "id": "test_manual_downtime_pages::test_the_schedule_mode_raises_the_same_entered_downtime_alert",
    "confidence": null,
    "verdict": "코드",
@@ -1373,29 +1373,29 @@
   },
   {
    "owner": "_shared",
-   "evidence": "같은 함수",
+   "evidence": "",
    "id": "test_reference_cache::test_activated_duckdb_snapshot_is_the_only_effective_reference",
    "confidence": null,
-   "verdict": "코드",
-   "note": "코드 — 새 서버 계산 원천(api/calc_entry)이 같은 활성 스냅숏 로더(persistence.cache)를 부른다",
+   "verdict": "장치",
+   "note": "장치 — 세션에 활성화한 스냅숏만 유효 기준정보(io.reference_cache). 새 서버는 요청마다 고른 리비전 스냅숏을 읽는다(api/calc_entry — load_scenario_snapshot_for_activation)",
    "sentence": "(activated duckdb snapshot is the only effective reference)"
   },
   {
    "owner": "_shared",
-   "evidence": "같은 함수",
+   "evidence": "",
    "id": "test_reference_cache::test_both_reads_without_an_activated_snapshot_raise_the_no_active_revision_kind",
    "confidence": null,
-   "verdict": "코드",
-   "note": "코드 — 새 서버 계산 원천(api/calc_entry)이 같은 활성 스냅숏 로더(persistence.cache)를 부른다",
+   "verdict": "장치",
+   "note": "장치 — 세션에 활성화한 스냅숏만 유효 기준정보(io.reference_cache). 새 서버는 요청마다 고른 리비전 스냅숏을 읽는다(api/calc_entry — load_scenario_snapshot_for_activation)",
    "sentence": "불러온 리비전이 없다는 것을 종류로 알린다 — 오류를 글로 바꾸는 쪽 (`page_bootstrap.bootstrap_error_message`)이 보관본만 남은 저장소를 갈라 낸다. 계산 화면들이 잡는 `RuntimeError` 그대로다."
   },
   {
    "owner": "_shared",
-   "evidence": "같은 함수",
+   "evidence": "",
    "id": "test_reference_cache::test_reference_cache_requires_an_activated_duckdb_snapshot",
    "confidence": null,
-   "verdict": "코드",
-   "note": "코드 — 새 서버 계산 원천(api/calc_entry)이 같은 활성 스냅숏 로더(persistence.cache)를 부른다",
+   "verdict": "장치",
+   "note": "장치 — 세션에 활성화한 스냅숏만 유효 기준정보(io.reference_cache). 새 서버는 요청마다 고른 리비전 스냅숏을 읽는다(api/calc_entry — load_scenario_snapshot_for_activation)",
    "sentence": "(reference cache requires an activated duckdb snapshot)"
   },
   {
@@ -2088,7 +2088,7 @@
    "id": "test_shortening_progress_tab::test_a_baseline_name_with_tildes_reads_as_written_in_the_notices_and_the_delete_caption",
    "confidence": null,
    "verdict": "코드",
-   "note": "코드 — React 는 글을 마크다운으로 풀지 않는다(텍스트 노드) — 물결표 · 대괄호 · 별표가 적은 글자 그대로 선다",
+   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(마크다운은 Guide · 풍선의 굵게 · 코드만 — ui/markdown.ts, 지움선 없음) — 물결표 · 대괄호가 적은 글자 그대로 선다",
    "sentence": "기준선 이름은 사람이 적은 글이다 — 저장 알림·같은 이름 거절·「기준선 지우기」 확인 글·지움 알림은 마크다운(결과 알림 원문·캡션)이라 「10/01~10/07 기준~A」 의 물결표 짝이 지움선이 되지 않게 막는다(E2E 2026-10-26). 진척 비교 선택 상자 라벨은 글자 그대로"
   },
   {
@@ -2358,7 +2358,7 @@
    "id": "test_tilde_names_pages::test_tilde_names_are_blocked_in_an_assumption_equipment_session",
    "confidence": null,
    "verdict": "코드",
-   "note": "코드 — React 는 글을 마크다운으로 풀지 않는다(텍스트 노드) — 물결표 · 대괄호 · 별표가 적은 글자 그대로 선다",
+   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(마크다운은 Guide · 풍선의 굵게 · 코드만 — ui/markdown.ts, 지움선 없음) — 물결표 · 대괄호가 적은 글자 그대로 선다",
    "sentence": "가정 설비 시나리오 세션 — 설비 화면 머리 알림·잠금 글·Space 머리 줄이 그 이름을 싣는다."
   },
   {
@@ -2367,7 +2367,7 @@
    "id": "test_tilde_names_pages::test_tilde_names_are_blocked_on_every_markdown_element_of_the_main_screens",
    "confidence": null,
    "verdict": "코드",
-   "note": "코드 — React 는 글을 마크다운으로 풀지 않는다(텍스트 노드) — 물결표 · 대괄호 · 별표가 적은 글자 그대로 선다",
+   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(마크다운은 Guide · 풍선의 굵게 · 코드만 — ui/markdown.ts, 지움선 없음) — 물결표 · 대괄호가 적은 글자 그대로 선다",
    "sentence": "(tilde names are blocked on every markdown element of the main screens)"
   },
   {
@@ -2390,7 +2390,7 @@
   },
   {
    "owner": "_shared",
-   "evidence": "코드(frontend process_capa_detail UPEH % 칸)",
+   "evidence": "코드(frontend process_capa_detail/ConditionCard clampPercent)",
    "id": "test_upeh_assumption_controls::test_a_percent_outside_the_range_is_clamped_and_shown_in_the_box",
    "confidence": null,
    "verdict": "코드",
