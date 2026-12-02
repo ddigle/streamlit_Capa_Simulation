@@ -2960,6 +2960,50 @@
       "block": "constraint_simulation/alerts"
      },
      "today": "depends"
+    },
+    {
+     "id": "constraint_simulation/schedule.start_options",
+     "kind": "items",
+     "apptest": {
+      "source": "options",
+      "key": "constraint_sim_sched_start",
+      "session": {
+       "constraint_sim_mode": "schedule"
+      }
+     },
+     "producer": "「개조 일정」 조건 카드 「시작」 고르기 상자 선택지(modification_schedule_view.start_options · _start_label — 「내일(오늘+1)부터」 가 「오늘」 에 기댐) ↔ React card.s_start.options 글",
+     "api": {
+      "path": "/api/v1/views/constraint-simulation/schedule",
+      "block": "constraint_simulation/card",
+      "pick": [
+       "s_start",
+       "options"
+      ],
+      "item_field": "text"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "constraint_simulation/schedule.deadline_options",
+     "kind": "items",
+     "apptest": {
+      "source": "options",
+      "key": "constraint_sim_sched_deadline",
+      "session": {
+       "constraint_sim_mode": "schedule"
+      }
+     },
+     "producer": "「개조 일정」 조건 카드 「기한」 고르기 상자 선택지(modification_schedule_view.deadline_options · _deadline_label) ↔ React card.s_deadline.options 글",
+     "api": {
+      "path": "/api/v1/views/constraint-simulation/schedule",
+      "block": "constraint_simulation/card",
+      "pick": [
+       "s_deadline",
+       "options"
+      ],
+      "item_field": "text"
+     },
+     "today": "depends"
     }
    ]
   },
