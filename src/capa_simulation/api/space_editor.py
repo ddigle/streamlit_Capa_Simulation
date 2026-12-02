@@ -1035,11 +1035,12 @@ def fab_editor(
 
 # --------------------------------------------------------------------------- 층 배치 편집
 def _can_edit_layout() -> bool:
-    """설비 · Space 저장 등급(`equipment.save`)인가 — 서버 판정. 아니면 「배치 편집」 을 세우지
+    """설비 · Space 저장 등급(`equipment.save`)인가 — 서버의 화면 판정(지금
+    `viewer_can("equipment.save")` — 「이 등급으로 보기」 를 따른다). 아니면 「배치 편집」 을 세우지
     않는다(화면 `can_edit_layout` — 잠김 표지 없이 숨김)."""
     from capa_simulation.auth import grades
 
-    return grades.at_least(grades.caller().grade, grades.need_of("equipment.save"))
+    return grades.allowed("equipment.save")
 
 
 def _edit_mode(context: SpaceContext, draft: SpaceDraft | None = None) -> Any:

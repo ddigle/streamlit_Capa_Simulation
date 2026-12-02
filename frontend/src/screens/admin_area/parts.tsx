@@ -54,7 +54,15 @@ export function Help(props: { text: string | null | undefined }) {
 }
 
 /** 표 위 작은 표 도구 단추(지금 table_toolbar 의 CSV 내려받기 아이콘 단추). */
-export function Popover(props: { label: string; icon?: string; name: string; children: ReactNode; wide?: boolean }) {
+export function Popover(props: {
+  label: string
+  icon?: string
+  name: string
+  children: ReactNode
+  wide?: boolean
+  /** 단추 풍선(지금 st.popover(help=)) — 비면 없음. */
+  help?: string | undefined
+}) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
   const id = useId()
@@ -81,6 +89,7 @@ export function Popover(props: { label: string; icon?: string; name: string; chi
         data-kind="secondary"
         aria-expanded={open}
         aria-controls={id}
+        title={props.help}
         onClick={() => setOpen(!open)}
       >
         {props.icon ? <Icon name={props.icon} /> : null}

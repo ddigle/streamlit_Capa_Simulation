@@ -503,6 +503,14 @@ a.capa-button {
   line-height: 1.45;
   color: var(--capa-text-muted);
 }
+/* 셋째 줄(통합인증 켜짐)의 로그아웃 — 누를 수 있는 곳이라 강조색 + 밑줄(지금 sidebar_style 의 카드 링크 · UI-ACC-03). */
+.capa-credits a {
+  color: var(--capa-accent);
+  text-decoration: underline;
+}
+.capa-credits [data-key='sidebar_app_credits_sso'] {
+  overflow-wrap: anywhere;
+}
 
 /* ---------------------------------------------------------------- 머리 띠 */
 .capa-header-band {

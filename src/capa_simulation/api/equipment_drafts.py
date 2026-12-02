@@ -51,7 +51,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from capa_simulation.api.drafts import DraftHandle, DraftHandles, DraftKey
-from capa_simulation.api.write_gate import grade_refusal, idempotent, refusal_parts
+from capa_simulation.api.write_gate import idempotent, refusal_parts, screen_refusal
 
 if TYPE_CHECKING:
     from capa_simulation.api.space_draft import SpaceDraft
@@ -678,7 +678,8 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
         # 버린 op 가 있을 때만 거절 한 번(감사 한 줄)이고, 되돌리기만 남으면 그것은 얹는다.
         kept = [op for op in ops if op.get("op") == "undo"]
         if len(kept) < len(ops):
-            refused = grade_refusal(MASTER_ACTION)
+            # 「이 등급으로 보기」 로만 막혔으면 감사 없이 보는 등급의 글(`screen_refusal`).
+            refused = screen_refusal(MASTER_ACTION)
             if refused is not None and not kept:
                 raise DraftError(403, *refused)
         ops = kept

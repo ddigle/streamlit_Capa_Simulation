@@ -333,6 +333,33 @@
   right: 0;
   z-index: 2;
 }
+/* 「이 등급으로 보기」 단추 칸 — 탭 줄 오른쪽 끝(모듈 상태 단추가 있으면 그 왼쪽 19rem), 탭 줄 오른쪽을 10rem 더 비운다(지금
+   access_list_admin._preview_style · PREVIEW_TAB_RESERVE_REM · rem 14px). 단추는 2rem 높이 · 위아래 0.125rem. */
+.adm-tabs-box[data-preview] > .adm-tabs {
+  padding-right: 140px;
+}
+.adm-tabs-box[data-preview][data-tools] > .adm-tabs {
+  padding-right: 406px;
+}
+.adm-tabs-preview {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+}
+.adm-tabs-preview[data-beside] {
+  right: 266px;
+}
+.adm-tabs-preview .adm-popover > .adm-button {
+  min-height: 28px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+.adm-preview {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
 .adm-tab-panel[hidden] {
   display: none;
 }

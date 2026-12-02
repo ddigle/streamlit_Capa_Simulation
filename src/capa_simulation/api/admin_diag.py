@@ -107,10 +107,16 @@ def modules_section() -> dict[str, Any]:
 
 
 def audit_visible() -> bool:
-    """접속 · 작업 기록 탭이 서나 — `viewer_can_audit` 와 같은 판정(미리 보기는 아직 없음)."""
+    """접속 · 작업 기록 탭이 서나 — `viewer_can_audit` 와 같은 판정(감사 기록이 켜진 서버의 실제
+    개발자이고 「이 등급으로 보기」 중이 아니다)."""
     from capa_simulation.audit import recorder as audit_recorder
+    from capa_simulation.auth import request_context
 
-    return audit_recorder.enabled() and admin_walls.real_developer()
+    return (
+        audit_recorder.enabled()
+        and admin_walls.real_developer()
+        and request_context.preview_grade() is None
+    )
 
 
 def diag_view(request: Request) -> JSONResponse:

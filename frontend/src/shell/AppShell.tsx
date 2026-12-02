@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useStore } from 'zustand'
 import { useMe } from '../api/client.ts'
+import { useGradePreview } from '../state/gradePreview.ts'
 import { useManifest, useShellStatus } from '../api/queries.ts'
 import type { AlertNote, ConditionRow, Conditions, Manifest } from '../api/types.ts'
 import type { ScreenId } from '../router/links.gen.ts'
@@ -373,6 +374,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             conditions={conditions}
             showConditions={reads || (!stopped && (decl?.has_condition_cards ?? false))}
             credits={status.data?.credits}
+            creditsSso={status.data?.credits_sso}
             onGo={go}
             setCardSlot={setCardSlot}
             setPageBoxSlot={setPageBoxSlot}
@@ -467,6 +469,9 @@ export function AppShell(props: { store?: ShellStore }) {
   const me = useMe()
   const entered = useApp((state) => state.entered)
   const manifest = useManifest()
+  // 「이 등급으로 보기」 를 켜고 끄면 바깥 틀을 새로 세운다 — 화면마다 쥔 등급 재료(편집본 여닫이 · 잠금)를 보는 등급으로 다시
+  // 받는다(지금 앱의 앱 전체 회차). 탭 · 화면 값 · 서버 편집본은 그대로다.
+  const preview = useGradePreview()
   if (!entered) return <LoginGate me={me.data} onEnter={() => appStore.getState().enter()} />
   // 입장 화면 섬 — 들어간 첫 그림부터 덮개를 걸고, 첫 화면 창구 받기가 끝나면(앱 뿌리 표지) 단추를 켠다.
   const intro = (
@@ -488,7 +493,7 @@ export function AppShell(props: { store?: ShellStore }) {
   return (
     <>
       {intro}
-      <Shell manifest={manifest.data} store={store} />
+      <Shell key={preview ?? 'real'} manifest={manifest.data} store={store} />
     </>
   )
 }

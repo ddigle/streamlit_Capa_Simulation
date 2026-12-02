@@ -9,7 +9,8 @@
 
 - **잠금**: 화면 등급으로 `admin.area`(개발자 몫)를 할 수 없으면 모든 창구가 403 `admin_locked`
   다 — 지금 화면의 잠금(`sso_identity.admin_area_locked`)과 같은 판정이고, 숨김만으로는 GET 이
-  막히지 않으므로 읽기에도 건다(설계 `api.md` 5-3). 「이 등급으로 보기」 는 아직 없다(S15 몫).
+  막히지 않으므로 읽기에도 건다(설계 `api.md` 5-3). 「이 등급으로 보기」 동안도 잠긴다(화면
+  판정이 보는 등급을 따른다 — 끄는 자리는 앱 정보 카드의 「끝내기」).
 - **쓰기**는 지금 화면이 부르는 같은 저장소 함수다(결정 1 — 지금 화면에 다시 잇지 않음). 저장소
   표지(`@audited` · `grades.gated`)가 두 번째 벽이다. 편집을 시작한 판(`expected_version`)은 꼭 받고
   지금 판으로 메우지 않는다(`write_guard` 와 같은 뜻 — 없으면 422). 바뀐 것 없는 저장은 새 판을
@@ -80,7 +81,8 @@ def _database() -> str:
 
 
 def _locked() -> bool:
-    """화면 등급으로 Admin Area 를 열 수 없나 — 지금 `admin_area_locked` 와 같다(미리 보기 없음)."""
+    """화면 등급으로 Admin Area 를 열 수 없나 — 지금 `admin_area_locked` 와 같다(미리 보기 동안
+    잠김)."""
     from capa_simulation.auth import grades
 
     return not grades.allowed("admin.area")

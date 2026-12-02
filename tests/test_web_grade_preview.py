@@ -1,0 +1,372 @@
+# Purpose: 새 서버 「이 등급으로 보기」 의 자격 · 화면 판정 · 실제 등급 벽 · 나 · 카드 줄을 본다.
+
+"""새 서버 「이 등급으로 보기」(R4 — 지금 앱처럼).
+
+지금 앱(`sso_identity.preview_grade` · `screen_grade` · `viewer_can` · `real_caller`)과 같은 두 층을
+본다.
+
+- **화면 판정은 보는 등급** — 운영 + 통합인증 켜짐의 실제 개발자가 머리(`X-Capa-Preview-Grade`)로
+  실은 등급(열람 · 실무자 · 관리자)을 `grades.allowed`(화면 고르기 · 숨김 · 등급 밖 누름 버림)가
+  따른다. 사이드바 목록에서 Admin Area · 구현 중 화면이 빠지고 Admin Area 는 잠긴다. 자격이 없으면
+  (개발자 아님 · 운영 아님 · 꺼짐) 머리를 실어도 없는 것이다 — 늘 낮추기만 한다.
+- **쓰는 순간의 벽은 실제 등급** — `grades.require` 는 미리 보기를 보지 않는다(「저장은 내 실제
+  등급」). 미리 보기로만 막힌 누름은 감사 줄 없이 보는 등급의 글로 거절한다(지금
+  `refuse_out_of_grade`).
+
+이 시험 빌드는 통합인증 켜짐 · 운영 설정으로 뜨지 않으므로(`host._check_startable`) 기동 뒤
+설정을 켜짐 운영으로 바꾸고, 문지기가 넘길 신원 자리(`identity_gate.gate_identity`)를 바꿔 끼운다.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from asgi_driver import http
+from sso_support import LOGINID, OTHER_LOGINID, use_config
+from test_web_equipment_tables import app  # noqa: F401 — 합성 fleet 사본의 설비 편집본 창구 앱
+
+from capa_simulation import settings
+from capa_simulation.api import calc_entry, grade_preview, identity_gate, write_gate
+from capa_simulation.api.host import create_host
+from capa_simulation.audit import recorder
+from capa_simulation.auth import grades, request_context, runtime
+from capa_simulation.auth.identity import Identity
+
+V = "/api/v1"
+PREVIEW = identity_gate.PREVIEW_HEADER
+
+
+def _identity(loginid: str) -> Identity:
+    now = int(time.time())
+    return Identity(
+        loginid=loginid,
+        name="개발 사용자",
+        dept="개발부서",
+        iat=now - 10,
+        exp=now + 3_600,
+        jti="jti-demo",
+        sid="sid-demo",
+        auth_time=now - 10,
+    )
+
+
+@pytest.fixture(autouse=True)
+def _judges() -> Iterator[None]:
+    runtime.reset()
+    request_context.install_api_judge()
+    yield
+    runtime.reset()
+    request_context.install_api_judge()
+
+
+@pytest.fixture(scope="module")
+def host(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Any]:
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    folder = tmp_path_factory.mktemp("previewdb")
+    get_scenario_repository(str((folder / "capa_simulation.duckdb").resolve()))
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    calc_entry.forget_rechecks()
+    runtime.reset()
+    built = create_host(tmp_path_factory.mktemp("www"), data_dir=folder)
+    yield built
+    settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+    calc_entry.forget_rechecks()
+
+
+@pytest.fixture
+def signed_in(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
+    """기동 뒤 운영 + 통합인증 켜짐으로 바꾸고 문지기가 넘길 신원을 고른다(기본 실제 개발자)."""
+    who = [LOGINID]
+    use_config()
+    monkeypatch.setattr(identity_gate, "gate_identity", lambda scope: _identity(who[0]))
+    yield who
+
+
+def _get(served: Any, target: str, preview: str | None = None) -> tuple[int, dict[str, Any]]:
+    headers = {"x-capa-tab": "tab-preview"}
+    if preview is not None:
+        headers[PREVIEW] = preview
+    response = http(served, "GET", V + target, headers=headers)
+    return response.status, json.loads(response.body)
+
+
+# --------------------------------------------------------------------------- 판정(칸 단위)
+def test_only_a_real_developer_on_the_operational_sso_server_previews() -> None:
+    """자격은 지금 `preview_available` — 운영 + 켜짐의 실제 개발자. 개발 PC 는 제한이 없어 서지
+    않는다."""
+    developer = request_context.RequestIdentity(_identity(LOGINID), preview=grades.EDITOR)
+    with request_context.bound(developer):
+        assert not request_context.preview_available()
+        assert request_context.preview_grade() is None
+        assert grades.screen_caller().unrestricted, "개발 PC 는 제한 없음 그대로"
+    use_config()
+    with request_context.bound(developer):
+        assert request_context.preview_available()
+        assert request_context.preview_grade() == grades.EDITOR
+        assert grades.screen_caller() == grades.Caller(grades.EDITOR)
+        assert grades.caller() == grades.Caller(grades.DEVELOPER), "실제 등급은 그대로"
+    other = request_context.RequestIdentity(_identity(OTHER_LOGINID), preview=grades.MANAGER)
+    with request_context.bound(other):
+        assert not request_context.preview_available()
+        assert request_context.preview_grade() is None
+        assert grades.screen_caller() == grades.Caller(grades.VIEWER), "머리로 올라가지 않는다"
+
+
+def test_the_header_keeps_only_the_three_lower_grades() -> None:
+    assert identity_gate.preview_mark(" editor ") == grades.EDITOR
+    for raw in (None, "", "developer", "admin", "EDITOR", "viewer;x"):
+        assert identity_gate.preview_mark(raw) is None, raw
+    assert request_context.PREVIEW_GRADES == (grades.VIEWER, grades.EDITOR, grades.MANAGER)
+
+
+def test_the_screen_judge_follows_the_preview_but_the_wall_stays_real(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """미리 보기 동안 화면 판정(`allowed`)은 보는 등급, 쓰는 순간의 벽(`require`)은 실제 등급이다.
+    미리 보기로만 막힌 누름은 감사 줄 없이 보는 등급의 글로 거절하고(`screen_refusal`), 실제로도
+    모자란 사람의 막힌 누름은 감사 한 줄이다(지금 `refuse_out_of_grade`)."""
+    lines: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(recorder, "record", lambda ev, **kw: lines.append((ev, kw)))
+    use_config()
+    previewing = request_context.RequestIdentity(_identity(LOGINID), preview=grades.VIEWER)
+    with request_context.bound(previewing):
+        assert not grades.allowed("equipment.save")
+        assert not grades.allowed("admin.area")
+        assert grades.allowed("voc.post")
+        grades.require("equipment.save")
+        grades.require("admin.area")
+        assert write_gate.grade_refusal("equipment.save") is None
+        assert write_gate.screen_refusal("equipment.save") == (
+            "grade",
+            grades.refusal_text("equipment.save"),
+        )
+    assert lines == [], "막힌 사람이 없다 — 감사 줄 없음"
+    with request_context.bound(request_context.RequestIdentity(_identity(OTHER_LOGINID))):
+        assert write_gate.screen_refusal("equipment.save") == (
+            "grade",
+            grades.refusal_text("equipment.save"),
+        )
+    assert [event for event, _ in lines] == ["authz_fail_grade"]
+    assert lines[0][1]["det"] == {"action": "equipment.save", "need": "manager", "have": "viewer"}
+
+
+def test_installing_the_judges_installs_the_screen_judge_too() -> None:
+    request_context.install_api_judge()
+    assert grades.caller_source() is request_context.api_caller
+    assert grades.screen_source() is request_context.api_screen_caller
+
+
+def test_without_a_screen_judge_allowed_is_the_real_grade() -> None:
+    """지금 앱은 화면 판정기를 꽂지 않는다 — `allowed` 는 실제 등급 그대로다."""
+    grades.install_screen_source(None)
+    grades.install_caller_source(lambda: grades.Caller(grades.EDITOR))
+    assert grades.allowed("scenario.revision_save") and not grades.allowed("official.publish")
+
+
+def test_a_falling_screen_judge_reads_as_viewer() -> None:
+    def broken() -> grades.Caller:
+        raise RuntimeError("화면 판정기 넘어짐")
+
+    grades.install_screen_source(broken)
+    assert grades.screen_caller() == grades.Caller(grades.VIEWER)
+    assert not grades.allowed("voc.manage")
+
+
+# --------------------------------------------------------------------------- 창구
+def test_me_carries_the_preview_material_only_for_a_real_developer(
+    host: Any, signed_in: list[str]
+) -> None:
+    status, body = _get(host, "/me", preview=grades.EDITOR)
+    data = body["data"]
+    assert status == 200
+    assert data["grade"] == grades.DEVELOPER, "실제 등급"
+    assert data["screen_grade"] == grades.EDITOR and data["screen_grade_label"] == "실무자"
+    assert data["real_developer"] is True
+    preview = data["preview"]
+    assert preview["available"] is True and preview["grade"] == grades.EDITOR
+    assert [item["label"] for item in preview["options"]] == ["열람", "실무자", "관리자"]
+    assert preview["texts"] == grade_preview.preview_texts()
+
+    status, body = _get(host, "/me")
+    assert body["data"]["screen_grade"] == grades.DEVELOPER
+    assert body["data"]["preview"]["grade"] is None
+
+    signed_in[0] = OTHER_LOGINID
+    status, body = _get(host, "/me", preview=grades.MANAGER)
+    data = body["data"]
+    assert data["grade"] == grades.VIEWER and data["screen_grade"] == grades.VIEWER
+    assert data["preview"]["available"] is False and data["preview"]["grade"] is None
+
+
+def test_me_off_the_operational_server_has_no_preview(host: Any) -> None:
+    """개발 PC(이 시험 빌드)는 제한이 없어 「이 등급으로 보기」 가 서지 않는다 — 머리를 실어도."""
+    status, body = _get(host, "/me", preview=grades.VIEWER)
+    data = body["data"]
+    assert status == 200 and data["unrestricted"] is True
+    assert data["screen_grade"] == grades.DEVELOPER
+    assert data["preview"]["available"] is False and data["preview"]["grade"] is None
+
+
+def test_the_menu_drops_admin_and_unfinished_screens_while_previewing(
+    host: Any, signed_in: list[str]
+) -> None:
+    """지금 `test_a_preview_hides_the_unfinished_screens_too` — 보는 등급의 사이드바(구현 중 화면 ·
+    Admin Area 가 빠짐), 머리를 거두면(끝내기) 다시 선다."""
+    _status, body = _get(host, "/shell/manifest")
+    assert body["data"]["admin_locked"] is False and body["data"]["hide_unfinished"] is False
+    for grade in request_context.PREVIEW_GRADES:
+        _status, body = _get(host, "/shell/manifest", preview=grade)
+        data = body["data"]
+        assert data["admin_locked"] is True and data["hide_unfinished"] is True, grade
+        labels = [item[0] for item in data["blocks"]["shell/menu"]["items"]]
+        assert "Admin Area" not in labels
+    _status, body = _get(host, "/shell/manifest")
+    assert body["data"]["admin_locked"] is False
+
+
+def test_the_admin_area_locks_itself_while_previewing(host: Any, signed_in: list[str]) -> None:
+    """지금 `test_the_preview_shows_the_chosen_grade_screen_and_ends_from_the_card` — 보는 동안
+    Admin Area 는 스스로 잠긴다(화면 · Guide · 진단 모두 403 「개발자만 여는 화면입니다」)."""
+    status, _body = _get(host, "/admin/diag")
+    assert status == 200
+    for target in ("/views/admin-area", "/admin/diag", "/guides/admin_area"):
+        status, body = _get(host, target, preview=grades.MANAGER)
+        assert status == 403 and body["error"] == "admin_locked", target
+    status, body = _get(host, "/views/admin-area", preview=grades.MANAGER)
+    assert body["message"] == "개발자만 여는 화면입니다"
+
+
+def test_the_audit_tab_hides_while_previewing(
+    signed_in: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """접속 · 작업 기록은 감사 기록이 켜진 서버의 실제 개발자이고 미리 보기 중이 아닐 때만(지금
+    `viewer_can_audit`)."""
+    from capa_simulation.api import admin_diag
+
+    monkeypatch.setattr(recorder, "enabled", lambda: True)
+    with request_context.bound(request_context.RequestIdentity(_identity(LOGINID))):
+        assert admin_diag.audit_visible()
+    previewing = request_context.RequestIdentity(_identity(LOGINID), preview=grades.MANAGER)
+    with request_context.bound(previewing):
+        assert not admin_diag.audit_visible()
+
+
+def test_the_card_line_marks_the_preview_and_offers_the_end(
+    host: Any, signed_in: list[str]
+) -> None:
+    """앱 정보 카드 셋째 줄 — 미리 보기 동안 「실무자 화면으로 보는 중」 과 「끝내기」, 끝내면
+    개발자는 표지 없음(지금 `card_grade_mark` · `render_app_credits`)."""
+    status, body = _get(host, "/shell/status", preview=grades.EDITOR)
+    assert status == 200, body
+    line = body["data"]["credits_sso"]
+    assert line["parts"] == ["개발 사용자", "개발부서", "실무자 화면으로 보는 중"]
+    assert line["end"] == "끝내기"
+    assert line["logout"]["label"] == "로그아웃"
+    assert line["logout"]["href"].endswith("/auth/sso/logout")
+    assert line["suffix"] is None
+    assert len(body["data"]["credits"]) == 2
+
+    _status, body = _get(host, "/shell/status")
+    line = body["data"]["credits_sso"]
+    assert line["parts"] == ["개발 사용자", "개발부서"] and line["end"] is None
+
+    signed_in[0] = OTHER_LOGINID
+    _status, body = _get(host, "/shell/status", preview=grades.MANAGER)
+    line = body["data"]["credits_sso"]
+    assert line["parts"] == ["개발 사용자", "개발부서", "열람"] and line["end"] is None
+
+
+def test_the_card_line_is_absent_off_sso(host: Any) -> None:
+    status, body = _get(host, "/shell/status", preview=grades.EDITOR)
+    assert status == 200 and body["data"]["credits_sso"] is None
+
+
+def test_the_card_line_warns_near_the_end_like_the_current_card(signed_in: list[str]) -> None:
+    held = request_context.RequestIdentity(_identity(LOGINID))
+    cfg = runtime.config()
+    with request_context.bound(held):
+        start = held.identity.auth_time if held.identity else 0
+        near = start + cfg.session_max_seconds - 5 * 60
+        line = grade_preview.card_line(now=near)
+    assert line is not None and line["suffix"] is not None
+    assert line["suffix"].startswith(" · 로그인")
+
+
+def test_screen_texts_and_the_diagnostic_fold_follow_the_preview(signed_in: list[str]) -> None:
+    """화면 판정을 쓰는 서버 글도 보는 등급을 따른다 — 적용 알림의 「신규 리비전 저장」 꼬리(지금
+    `with_revision_save_tail` — `viewer_can`)와 멈춤 판 「개발자용 진단」(지금
+    `developer_notes_visible` — 「진단 글은 미리 보기를 따른다」)."""
+    from capa_simulation.api import production_plan, stop_panel_view
+    from capa_simulation.components.scenario_edit_bar import REVISION_SAVE_TAIL
+
+    with request_context.bound(request_context.RequestIdentity(_identity(LOGINID))):
+        assert production_plan._revision_tail("적용했습니다.").endswith(REVISION_SAVE_TAIL)
+        assert stop_panel_view.fold_visible()
+    previewing = request_context.RequestIdentity(_identity(LOGINID), preview=grades.VIEWER)
+    with request_context.bound(previewing):
+        assert production_plan._revision_tail("적용했습니다.") == "적용했습니다."
+        assert not stop_panel_view.fold_visible()
+    editing = request_context.RequestIdentity(_identity(LOGINID), preview=grades.EDITOR)
+    with request_context.bound(editing):
+        assert production_plan._revision_tail("적용했습니다.").endswith(REVISION_SAVE_TAIL)
+
+
+def test_a_master_op_refused_only_by_the_preview_leaves_no_audit_line(
+    app: Any,  # noqa: F811 — 들인 픽스처
+    signed_in: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """지금 `test_a_grid_edit_refused_only_by_the_preview_leaves_no_audit_line` — 「이 등급으로
+    보기」 로만 막힌 설비 마스터 표 누름(실제 등급은 개발자)은 보는 등급의 거절 글(403)이고 감사
+    줄이 없다. 「한 단계 되돌리기」 만 보낸 것은 받는다. 미리 보기를 끄면 같은 누름이 얹힌다."""
+    events: list[str] = []
+    monkeypatch.setattr(recorder, "record", lambda ev, **kw: events.append(ev))
+
+    def call(path: str, body: Any, preview: str | None) -> tuple[int, dict[str, Any]]:
+        headers = {"content-type": "application/json", "x-capa-tab": "tabPreview"}
+        if preview is not None:
+            headers[PREVIEW] = preview
+        raw = b"" if body is None else json.dumps(body).encode("utf-8")
+        response = http(app, "POST", V + path, headers=headers, body=raw)
+        return response.status, json.loads(response.body)
+
+    status, opened = call("/equipment/drafts", None, None)
+    assert status == 200, opened
+    draft = opened["data"]
+    path = f"/equipment/drafts/{draft['draft_id']}/ops"
+    cell = [{"op": "cell", "base": draft["base"], "id": "s:없음", "col": "비고", "text": "A"}]
+    for grade in (grades.EDITOR, grades.VIEWER):
+        status, body = call(path, {"ops": cell}, grade)
+        assert status == 403 and body["error"] == "grade", body
+        assert body["message"] == grades.refusal_text("equipment.save")
+        status, body = call(path, {"ops": [{"op": "undo", "base": draft["base"]}]}, grade)
+        assert status == 200, body
+    assert events == [], "막힌 사람이 없다 — 감사 줄 없음"
+    status, body = call(path, {"ops": cell}, None)
+    assert status == 200, body
+
+
+# --------------------------------------------------------------------------- 글 묶기
+def test_the_texts_are_the_current_screen_texts() -> None:
+    """서버가 다시 지은 글은 지금 화면 조각의 같은 글과 묶는다(두 벌의 그물)."""
+    from capa_simulation.components import access_list_admin, sso_identity
+
+    assert grade_preview.PREVIEW_LABEL == access_list_admin.PREVIEW_LABEL
+    assert grade_preview.PREVIEW_HELP == access_list_admin.PREVIEW_HELP
+    assert grade_preview.PREVIEW_START_LABEL == access_list_admin.PREVIEW_START_LABEL
+    assert grade_preview.PREVIEW_MARK == sso_identity.PREVIEW_MARK
+    assert grade_preview.PREVIEW_END_LABEL == sso_identity.PREVIEW_END_LABEL
+    assert grade_preview.CARD_GRADES == sso_identity.CARD_GRADES
+    assert grade_preview.LOGOUT_LABEL == sso_identity.LOGOUT_LABEL
+    assert grade_preview.EXPIRY_WARNING_SECONDS == sso_identity.EXPIRY_WARNING_SECONDS
+    assert grade_preview.CAP_WARNING_SUFFIX == sso_identity.CAP_WARNING_SUFFIX
+    assert grade_preview.IDLE_WARNING_SUFFIX == sso_identity.IDLE_WARNING_SUFFIX
+    assert request_context.PREVIEW_GRADES == sso_identity.PREVIEW_GRADES
+    source = Path(access_list_admin.__file__).read_text(encoding="utf-8")
+    assert 'icon=":material/visibility:"' in source

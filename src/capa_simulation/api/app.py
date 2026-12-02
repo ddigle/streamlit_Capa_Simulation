@@ -207,7 +207,7 @@ def shell_manifest_view(request: Request) -> JSONResponse:
 
 def shell_status_view(request: Request) -> JSONResponse:
     """껍데기 상태 — 머리 띠 · 중립 조회 조건 · 앱 정보 카드 · 껍데기 알림(GL-02)."""
-    from capa_simulation.api import scenario_save, shell_status
+    from capa_simulation.api import grade_preview, scenario_save, shell_status
 
     query = request.query_params
     source: calc_entry.CalcSource | None
@@ -241,6 +241,8 @@ def shell_status_view(request: Request) -> JSONResponse:
         "conditions": shell_status.conditions(source, selected),
         "credits": shell_status.credits(),
         "drafts": drafts,
+        # 앱 정보 카드 셋째 줄(통합인증 켜짐 — 「이 등급으로 보기」 표지 · 끝내기 포함).
+        "credits_sso": grade_preview.card_line(),
         "blocks": blocks,
         "meta": _meta(request, selected, source),
     }
@@ -318,7 +320,10 @@ def static_capa_csv_route(request: Request) -> Response:
 
 
 def me(request: Request) -> JSONResponse:
-    """「나」 — 신원 · 실제 등급 · 통합인증 모드(화면은 이 값으로 단추를 잠글 뿐, 벽은 서버다)."""
+    """「나」 — 신원 · 실제 등급 · 화면 등급(「이 등급으로 보기」 를 따른다) · 통합인증 모드(화면은
+    이 값으로 단추를 잠글 뿐, 벽은 서버다)."""
+    from capa_simulation.api import grade_preview
+
     cfg = runtime.config()
     caller = grades.caller()
     held = request_context.current()
@@ -336,6 +341,7 @@ def me(request: Request) -> JSONResponse:
             "sso": cfg.mode.value,
             "operational": cfg.operational,
             "tab": held.tab if held is not None else None,
+            **grade_preview.me_fields(),
         }
     )
 

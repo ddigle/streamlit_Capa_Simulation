@@ -294,7 +294,8 @@ function PeriodPopup(props: { onClose: () => void }) {
 
 export function ConditionPopups(props: { open: ConditionSlug | null; activeScreen: string; onClose: () => void; onGo: (screen: string) => void }) {
   const me = useMe()
-  const canRename = me.data ? me.data.grade !== 'viewer' : false
+  // 화면 판정 — 「이 등급으로 보기」 를 따르는 화면 등급(지금 viewer_can). 옛 서버 답(screen_grade 없음)은 실제 등급.
+  const canRename = me.data ? (me.data.screen_grade ?? me.data.grade) !== 'viewer' : false
   if (props.open === 'scenario') {
     // 이름 바꾸는 곳(시나리오 관리)으로 가는 단추 — 그 화면에서 연 팝업이거나 이름을 바꿀 수 없는 등급이면 없다.
     const onManagement =

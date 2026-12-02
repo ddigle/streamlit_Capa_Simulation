@@ -4,8 +4,8 @@
  "summary": {
   "다른 화면": 87,
   "장치": 2,
-  "통과": 69,
-  "부분": 3
+  "통과": 70,
+  "부분": 2
  },
  "rows": [
   {
@@ -157,8 +157,8 @@
    "evidence": "서버 시험",
    "id": "test_grade_ui_calc::test_the_apply_notice_points_to_the_revision_save_only_where_that_button_stands",
    "confidence": "상",
-   "verdict": "부분",
-   "note": "열람 적용 알림에 꼬리 없음 · 실무자부터 있음(서버 시험 · 브라우저 개발자) — 「이 등급으로 보기」 표시 등급은 새 서버에 아직 없다",
+   "verdict": "통과",
+   "note": "열람 적용 알림에 꼬리 없음 · 실무자부터 있음(서버 시험 · 브라우저 개발자) — 「이 등급으로 보기」 표시 등급도 따름(R4 — _revision_tail 이 화면 판정 grades.allowed, tests/test_web_grade_preview.py)",
    "sentence": "열람은 「변경사항 적용」 을 하지만 사이드바 시나리오 팝업에 「신규 리비전 저장」 단추가 없다 — 적용 알림이 없는 단추를 가리키지 않는다(실무자부터만 그 안내 꼬리, 설계 규칙 UI-INP-07 예외). 생산 계획 수율 탭에서 칸 하나를 고쳐 적용한다(기준 정보 · PKG PLAN 도 같은 꼬리 함수)."
   },
   {

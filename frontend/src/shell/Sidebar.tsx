@@ -1,8 +1,12 @@
 // 사이드바 — 앱 이름 · HOME · 그룹 상자(지금 화면이 든 그룹만 펴고 같은 화면 안에서는 사용자가 여닫은
 // 대로) · 「조회 조건」 구역(조건 패널 + 화면 카드 칸) · Support 상자 · 앱 정보 카드. 차례 · 라벨은 서버
 // 껍데기 목록(navigation · app.py 선언에서 뽑음)을 그대로 그린다.
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { CreditLine } from '../api/queries.ts'
 import type { ConditionRow, Conditions, Manifest, ScreenDecl } from '../api/types.ts'
+import { endPreview } from '../state/gradePreview.ts'
+import { StButton } from '../ui/stlike/stlike.tsx'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { Help } from '../ui/controls.tsx'
 import { Icon } from '../ui/Icon.tsx'
@@ -102,12 +106,47 @@ export function ConditionPanel(props: {
   )
 }
 
+/** 로그아웃 주소에 지금 화면 경로를 싣는다(지금 sso_identity.logout_url — `/` 면 싣지 않는다 · 로그아웃 화면이 다시 정화). */
+function logoutHref(base: string): string {
+  const back = `${window.location.pathname}${window.location.search}`
+  return back === '/' ? base : `${base}?${new URLSearchParams({ next: back }).toString()}`
+}
+
+/** 「끝내기」 — 「이 등급으로 보기」 를 끝내고 실제 등급의 화면으로 돌아온다(지금 카드 칸 안 tertiary 단추 grade_preview_end). */
+function PreviewEnd(props: { label: string }) {
+  const client = useQueryClient()
+  return (
+    <StButton kind="tertiary" name="grade_preview_end" onClick={() => endPreview(client)}>
+      {props.label}
+    </StButton>
+  )
+}
+
+/** 앱 정보 카드 셋째 줄(통합인증 켜짐) — 「이름 · 부서 · (등급 표지) · 로그아웃」 + 남은 시간 꼬리. 사람 글은 글로만 그린다. */
+export function CreditSsoLine(props: { line: CreditLine }) {
+  const { line } = props
+  return (
+    <>
+      <div data-key="sidebar_app_credits_sso">
+        {line.parts.map((part) => `${part} · `).join('')}
+        <a href={logoutHref(line.logout.href)} target="_self">
+          {line.logout.label}
+        </a>
+        {line.suffix ?? ''}
+      </div>
+      {line.end ? <PreviewEnd label={line.end} /> : null}
+    </>
+  )
+}
+
 export function Sidebar(props: {
   manifest: Manifest
   active: string
   conditions: Conditions | undefined
   showConditions: boolean
   credits: string[] | undefined
+  /** 앱 정보 카드 셋째 줄 — 통합인증 켜짐에 신원이 있을 때만. */
+  creditsSso?: CreditLine | null | undefined
   onGo: (key: string) => void
   setCardSlot: (element: HTMLElement | null) => void
   setPageBoxSlot?: (element: HTMLElement | null) => void
@@ -220,6 +259,7 @@ export function Sidebar(props: {
           {(credits ?? []).map((line) => (
             <div key={line}>{line}</div>
           ))}
+          {props.creditsSso ? <CreditSsoLine line={props.creditsSso} /> : null}
         </footer>
       </div>
     </nav>

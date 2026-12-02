@@ -5,7 +5,7 @@
 //   window.__capaTeaser — 티저 칸({available, html}) · __capaTeaserRequest — 티저 본문 달라기 · __capaSummaryRefresh — 요약 다시 받기
 // Streamlit 이 주던 신호 넷은 바깥 틀이 같은 이름의 자리로 세운다(AppShell — [data-testid="stApp"] 의 data-test-script-state ·
 // 앱 바탕색, #root inert). 모듈은 같은 출처 파일(창구가 지문 붙은 주소로 냄)로 부른다 — CSP 'self' 에서 blob 모듈이 막혀서.
-import { API_PREFIX, getJson } from '../../api/client.ts'
+import { API_PREFIX, capaHeaders, getJson } from '../../api/client.ts'
 
 export type IntroLabel = {
   id: string
@@ -69,7 +69,8 @@ export function fetchSummary(): Promise<SummaryReply> {
 /** 티저 본문(text/html) — 없거나 막히면 null. */
 export async function fetchTeaser(): Promise<string | null> {
   try {
-    const response = await fetch(`${API_PREFIX}/intro/teaser`, { credentials: 'same-origin' })
+    // 공통 머리(「이 등급으로 보기」 포함) — 티저는 구현 중 화면 몫이라 보는 등급을 따른다(지금 intro_summary.teaser_payload).
+    const response = await fetch(`${API_PREFIX}/intro/teaser`, { credentials: 'same-origin', headers: capaHeaders() })
     if (!response.ok || response.headers.get('X-Capa-Api') !== '1') return null
     return await response.text()
   } catch {

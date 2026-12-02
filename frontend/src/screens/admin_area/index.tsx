@@ -3,7 +3,7 @@
 // → 탭 일곱(+ 감사 기록이 켜진 서버의 개발자에게 「접속 · 작업 기록」). 열린 탭은 화면 값 칸이라 다녀와도 그대로이고,
 // 탭 몸은 한 번 연 뒤 숨겨 둔다(편집 중 값 · 스크롤이 남는다). 알림은 지금처럼 열린 탭의 것만 껍데기에 알린다.
 import { useEffect, useState } from 'react'
-import { ApiError } from '../../api/client.ts'
+import { ApiError, useMe } from '../../api/client.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
@@ -12,6 +12,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import './admin.css'
 import { alertsOf, block, SCREEN, send, useAdminDiag, useAdminView, type RawTable, type Section } from './api.ts'
 import { useAdminModules, type InlinePart } from '../internal_modules/api.ts'
+import { GradePreviewPopover } from './GradePreview.tsx'
 import { Button, DiagnosticCopy, flash, Help, Notice, Popover, useFlashCodes } from './parts.tsx'
 import {
   DisplayOrderTab,
@@ -224,6 +225,9 @@ export default function AdminArea() {
   const [seen, setSeen] = useScreenValue<string[]>(SCREEN, 'tabs.seen', [])
   useFlashCodes(block(blocks, `${SCREEN}/flash`))
   const failures = block<Record<string, TabFailure>>(blocks, `${SCREEN}/tab_errors`) ?? {}
+  // 「이 등급으로 보기」 — 운영 + 통합인증 켜짐의 실제 개발자에게만(서버 /me 자격). 개발 PC · 이 시험 빌드는 서지 않는다.
+  const preview = useMe().data?.preview
+  const previewShown = Boolean(preview?.available)
 
   useEffect(() => {
     if (!seen.includes(active)) setSeen([...seen, active])
@@ -284,12 +288,23 @@ export default function AdminArea() {
       {sections?.bdq.visible ? <BdqPanel section={sections.bdq} /> : null}
       {sections?.sync.visible ? <SyncPanel section={sections.sync} /> : null}
       {tabs.length ? (
-        <div className="adm-tabs-box" data-key="admin_area_tabs_box" data-tools={sections?.modules.visible || undefined}>
+        <div
+          className="adm-tabs-box"
+          data-key="admin_area_tabs_box"
+          data-tools={sections?.modules.visible || undefined}
+          data-preview={previewShown || undefined}
+        >
           {/* 모듈 상태 단추는 탭 줄(가로 굴림 칸) 밖 같은 높이 오른쪽 끝에 얹는다 — 굴림 칸 안이면 펼친 몸이 잘린다(지금
               module_status.tools_style 의 절대 위치 · 탭 줄 오른쪽 비움과 같은 꼴). */}
           {sections?.modules.visible ? (
             <span className="adm-tabs-tools">
               <ModulesPopover section={sections.modules} />
+            </span>
+          ) : null}
+          {/* 「이 등급으로 보기」 — 같은 줄 오른쪽 끝, 모듈 상태 단추가 있으면 그 왼쪽(지금 _preview_style). */}
+          {preview && previewShown ? (
+            <span className="adm-tabs-preview" data-beside={sections?.modules.visible || undefined}>
+              <GradePreviewPopover preview={preview} />
             </span>
           ) : null}
           <div className="adm-tabs" role="tablist" aria-label="Admin Area 탭">

@@ -2,6 +2,7 @@
 // 판 머리(X-Capa-Api)가 없거나 JSON 이 아니면 「서버가 바뀌었다」 로 읽는다(되돌린 날 모르는 GET 에 HTML 200 이 오는 자리).
 import { useQuery } from '@tanstack/react-query'
 import { draftTicket, forgetDraft, noteDraftHeader } from '../state/draftSource.ts'
+import { forgetPreview, PREVIEW_HEADER, previewGrade, type PreviewGrade } from '../state/gradePreview.ts'
 
 export const API_PREFIX = '/api/v1'
 const TAB_KEY = 'capa-tab-id'
@@ -83,6 +84,8 @@ export function settleTabMark(waitMs = 150): Promise<void> {
     window.setTimeout(() => {
       if (taken) {
         held = freshMark()
+        // 「이 등급으로 보기」 는 이 창만 — 복제한 탭은 새 창이라 베껴 온 값을 버린다(지금 앱은 새 세션).
+        forgetPreview()
         try {
           window.sessionStorage.setItem(TAB_KEY, held)
         } catch {
@@ -108,10 +111,12 @@ export function equipmentPairParam(): string | null {
   return equipmentPairText
 }
 
-/** 창구 요청 공통 머리 — 탭 표지 · 고른 설비 시나리오 쌍. */
+/** 창구 요청 공통 머리 — 탭 표지 · 고른 설비 시나리오 쌍 · 「이 등급으로 보기」 등급(서버가 실제 개발자일 때만 화면 판정에 쓴다). */
 export function capaHeaders(): Record<string, string> {
   const headers: Record<string, string> = { [TAB_HEADER]: tabMark() }
   if (equipmentPairText) headers[EQUIPMENT_HEADER] = equipmentPairText
+  const preview = previewGrade()
+  if (preview) headers[PREVIEW_HEADER] = preview
   return headers
 }
 
@@ -133,13 +138,30 @@ export async function getJson<T>(path: string): Promise<T> {
   return body.data
 }
 
+export type Grade = 'viewer' | 'editor' | 'manager' | 'developer'
+
+/** 「이 등급으로 보기」 재료 — available 이 거짓이면(운영 아님 · 꺼짐 · 실제 개발자 아님) 팝오버가 서지 않는다. grade 는 서버가
+ *  이 요청에서 따른 등급(자격이 없으면 머리를 실어도 null). 글은 서버가 짓는다(지금 access_list_admin 글). */
+export type MePreview = {
+  available: boolean
+  grade: PreviewGrade | null
+  options: { value: PreviewGrade; label: string }[]
+  texts: { label: string; icon: string; help: string; start: string; end: string }
+}
+
 export type Me = {
   signed_in: boolean
   loginid: string | null
   name: string | null
   dept: string | null
-  grade: 'viewer' | 'editor' | 'manager' | 'developer'
+  /** 실제 등급(쓰는 순간의 벽). */
+  grade: Grade
   grade_label: string
+  /** 화면 등급 — 「이 등급으로 보기」 를 따른다(화면 판정 — 지금 viewer_can). */
+  screen_grade?: Grade
+  screen_grade_label?: string
+  real_developer?: boolean
+  preview?: MePreview
   unrestricted: boolean
   sign_in_ended: string | null
   sso: 'off' | 'on' | 'broken'

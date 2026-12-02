@@ -2,9 +2,9 @@
  "about": "React 판 점검표 처분 기록 — 웨이브 A(2026-12-02). 처분: 통과(시험 · 브라우저 · 지문) · 코드(코드를 읽어 확인) · 부분 · 실패(아직 없음) · 해당 없음(D7 자리 상자 — 합성 샘플 보기는 옮기지 않음) · 다른 화면(그 갈래 몫) · 장치(Streamlit 회차 장치). 짓는 곳 worklog/react-trial/rs-wave-a/make_checklist_eval.py.",
  "scope": "실행 관리 점검표 10항목 전부",
  "summary": {
-  "통과": 4,
+  "통과": 5,
   "코드": 1,
-  "다른 화면": 2,
+  "다른 화면": 1,
   "부분": 1,
   "장치": 2
  },
@@ -47,11 +47,11 @@
   },
   {
    "owner": "execution_management",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_grade_preview.py) · worklog react-trial/w5-grade-preview/tools/preview_check.py(운영 + 통합인증 켜짐 합성 개발자 — 시험 도구, 넓은 창 · 390 · 어둠)",
    "id": "test_grade_ui_core::test_a_preview_hides_the_unfinished_screens_too",
    "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "그 화면 · 바깥 틀 갈래 몫(이 화면 웨이브 밖)",
+   "verdict": "통과",
+   "note": "통과(R4 — 서버 시험 · 머리 없는 Chrome) — 보는 등급의 사이드바(구현 중 화면 · Admin Area 빠짐 · 실행 관리 상자는 다 지은 화면만), 카드 「끝내기」 뒤 다시 선다",
    "sentence": "「이 등급으로 보기」 동안은 보는 등급의 사이드바다 — 구현 중 화면이 빠지고, 앱 정보 카드 「끝내기」 로 돌아오면 다시 선다."
   },
   {

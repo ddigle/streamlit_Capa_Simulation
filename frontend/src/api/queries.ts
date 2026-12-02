@@ -44,6 +44,16 @@ export type ShellStatus = ViewData & {
   credits: string[]
   /** 이 탭 서버 편집본 수명 몫 — 오래 고치지 않아 버린 기록 · 새로고침 뒤 이어 쓴 설비 쌍(api/draft_life.py · state/draftExpiry.ts). */
   drafts?: ShellDrafts
+  /** 앱 정보 카드 셋째 줄 — 통합인증 켜짐에 신원이 있을 때만(「이름 · 부서 · 표지 · 로그아웃」, 「이 등급으로 보기」 동안 끝내기). */
+  credits_sso?: CreditLine | null
+}
+
+export type CreditLine = {
+  parts: string[]
+  logout: { label: string; href: string }
+  suffix: string | null
+  /** 「이 등급으로 보기」 동안만 서는 「끝내기」 글(서버가 따른 미리 보기가 없으면 null). */
+  end: string | null
 }
 
 export function useShellStatus(source: Source) {

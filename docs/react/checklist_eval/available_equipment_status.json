@@ -3,10 +3,10 @@
  "scope": "가용설비 현황 471항목 전부(_shared 는 다른 갈래 몫)",
  "summary": {
   "다른 화면": 92,
-  "통과": 64,
+  "통과": 65,
   "실패": 60,
   "장치": 91,
-  "손으로": 44,
+  "손으로": 43,
   "장면": 97,
   "부분": 16,
   "코드": 7
@@ -671,11 +671,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_grade_preview.py)",
    "id": "test_downtime_wall::test_a_grid_edit_refused_only_by_the_preview_leaves_no_audit_line",
    "confidence": "중",
-   "verdict": "손으로",
-   "note": "손으로 — 찾을 것이 문장뿐(사람이 볼 몫)",
+   "verdict": "통과",
+   "note": "통과(R4 — 서버 시험) — 미리 보기로만 막힌 설비 마스터 op 는 403 · 보는 등급 글(equipment.save refusal_text) · 감사 줄 없음(write_gate.screen_refusal — 지금 refuse_out_of_grade), undo 만은 받음, 끄면 얹힘",
    "sentence": "「이 등급으로 보기」 로만 막힌 누름(실제 등급은 개발자)은 보는 등급으로 알리되 감사 줄은 남기지 않는다 — 막힌 사람이 없다."
   },
   {

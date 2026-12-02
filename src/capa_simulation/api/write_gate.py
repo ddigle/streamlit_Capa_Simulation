@@ -295,3 +295,19 @@ def grade_refusal(action: str) -> tuple[str, str] | None:
     except grades.REFUSALS as error:
         return refusal_parts(error)
     return None
+
+
+def screen_refusal(action: str) -> tuple[str, str] | None:
+    """화면 등급 밖 누름의 거절 — 지금 `equipment_data_workspace.refuse_out_of_grade` 와 같은 뜻.
+
+    실제 등급으로도 모자라면 `grade_refusal`(감사 한 줄 — 저장 벽까지 가지 않은 막힌 누름)이고,
+    「이 등급으로 보기」 로만 막혔으면(실제 등급은 지남) 감사 없이 보는 등급의 같은 글이다 — 막힌
+    사람이 없다. 화면 등급으로 할 수 있으면 None."""
+    from capa_simulation.auth import grades
+
+    refused = grade_refusal(action)
+    if refused is not None:
+        return refused
+    if grades.allowed(action):
+        return None
+    return "grade", grades.refusal_text(action)
