@@ -26,6 +26,9 @@
 
 **나누기는 다 만든 ZIP 에 한 걸음 더 하는 일이다**(`--split <ZIP>`). 메일 한 통에 붙지 않는
 ZIP 을 바이트째 `<stamp>.zip.001` · `.002` … 로 자르고 ZIP 전체 · 조각마다 sha256 을 찍는다.
+곁에 두 통 공통 메일 본문 파일 `<stamp>.zip.mail.txt`(사내 합치기 두 줄 · 끝 줄 ZIP sha256 —
+CRLF)도 쓴다 — 사용자가 메모장에서 열어 메일 본문에 통째로 붙여, 긴 합치기 줄을 터미널 화면에서
+복사하다 줄바꿈에 끊기지 않게 한다.
 ZIP · 송장 · 태그는 건드리지 않고 git · 런북도 보지 않는다 — 확인을 마치고 태그까지 단 ZIP 은
 다시 만들 수 없으므로(같은 stamp 태그에서 멈추고, 다시 만들면 `built_at` 이 바뀌어 바이트가
 달라진다) 그 ZIP 을 그대로 자른다. 사내는 조각을 한 줄로 이어(`cmd /c copy /b`) 원래 ZIP 으로
@@ -470,10 +473,12 @@ def runbook_screen_count_mismatch() -> bool:
 
 
 # 메일 조각. 이름은 `<ZIP 이름>.001` 꼴 — 사내 Windows 에서 이름 차례대로
-# `cmd /c copy /b` 로 잇는다.
+# `cmd /c copy /b` 로 잇는다. 본문 파일은 `<ZIP 이름>.mail.txt` — 서피스 메모장에서 그대로
+# 열리게 CRLF.
 DEFAULT_PARTS = 2
 PIECE_DIGITS = 3
 MAX_PARTS = 10**PIECE_DIGITS - 1
+MAIL_BODY_SUFFIX = ".mail.txt"
 _READ_CHUNK = 1 << 20
 
 
@@ -500,6 +505,30 @@ def combine_line(zip_name: str, parts: int) -> str:
     return f"cmd /c copy /y /b {'+'.join(piece_names(zip_name, parts))} {zip_name}"
 
 
+def merge_lines(zip_name: str, parts: int) -> list[str]:
+    """사내 PowerShell 창에 붙일 두 줄 — 잇기 · 이은 ZIP 해시.
+
+    찍는 `사내` 줄과 메일 본문 파일이 이 한 곳에서 온다.
+    """
+    return [combine_line(zip_name, parts), f"(Get-FileHash {zip_name}).Hash"]
+
+
+def mail_body_path(archive: Path) -> Path:
+    """두 통 공통 메일 본문 파일 — ZIP 곁 `<ZIP 이름>.mail.txt`."""
+    return archive.with_name(archive.name + MAIL_BODY_SUFFIX)
+
+
+def mail_body(zip_name: str, parts: int, whole_sha256: str) -> bytes:
+    """메일 본문 파일의 바이트 — 사내 합치기 두 줄과 끝 줄 ZIP 전체 sha256, 줄마다 CRLF(메모장).
+
+    빌더가 아는 것만 싣는다 — 지난 본문 한 줄 · 주소는 사용자가 메일에서 그 위에 쓴다. 글자는
+    ASCII 뿐이라 메모장 인코딩을 타지 않는다.
+    """
+    return "".join(f"{line}\r\n" for line in [*merge_lines(zip_name, parts), whole_sha256]).encode(
+        "ascii"
+    )
+
+
 def sha256_of(paths: Sequence[Path]) -> str:
     """파일들을 차례대로 이은 바이트의 sha256(16진 소문자 — `sha256sum` 꼴)."""
     digest = hashlib.sha256()
@@ -511,17 +540,19 @@ def sha256_of(paths: Sequence[Path]) -> str:
 
 
 def leftover_pieces(archive: Path) -> list[Path]:
-    """같은 ZIP 의 지난 조각. 남은 채 나누면 새 두 조각 곁에 옛 `.003` 이 섞여 사내가 셋을
-    잇는다.
+    """같은 ZIP 의 지난 조각과 본문 파일. 남은 채 나누면 새 두 조각 곁에 옛 `.003` 이 섞여
+    사내가 셋을 잇고, 옛 본문 파일은 옛 조각 수의 합치기 줄을 싣는다.
     """
     pattern = f"{archive.name}.{'[0-9]' * PIECE_DIGITS}"
-    return sorted(archive.parent.glob(pattern))
+    body = mail_body_path(archive)
+    return sorted([*archive.parent.glob(pattern), *([body] if body.exists() else [])])
 
 
 def split_archive(archive: Path, parts: int = DEFAULT_PARTS) -> list[Path]:
     """다 만든 ZIP 을 `parts` 조각으로 바이트째 나눠 ZIP 곁에 쓰고 조각 경로를 돌려준다.
 
-    ZIP 은 읽기만 한다. 쓴 조각을 차례대로 다시 읽어 이은 해시가 ZIP 해시와 같아야 끝난다.
+    ZIP 은 읽기만 한다. 쓴 조각을 차례대로 다시 읽어 이은 해시가 ZIP 해시와 같아야 그 곁에 메일 본문
+    파일(`mail_body_path`)을 쓰고 끝난다.
     """
     if not archive.is_file():
         raise SplitProblem(f"ZIP 이 없습니다: {archive}")
@@ -555,16 +586,21 @@ def split_archive(archive: Path, parts: int = DEFAULT_PARTS) -> list[Path]:
                         raise SplitProblem(f"ZIP 을 읽다가 끝이 먼저 왔습니다: {piece.name}")
                     target.write(chunk)
                     left -= len(chunk)
-    if sha256_of(pieces) != sha256_of([archive]):
+    whole = sha256_of([archive])
+    if sha256_of(pieces) != whole:
         raise SplitProblem(
             "조각을 이은 해시가 ZIP 과 다릅니다 — 조각을 지우고 다시 나눕니다: "
             + ", ".join(piece.name for piece in pieces)
         )
+    with mail_body_path(archive).open("xb") as target:
+        target.write(mail_body(archive.name, parts, whole))
     return pieces
 
 
 def split_main(archive: Path, parts: int) -> int:
-    """`--split` — 조각을 쓰고, 보고 · 메일 · 사내 합치기에 옮길 줄을 찍는다."""
+    """`--split` — 조각과 메일 본문 파일을 쓰고, 보고에 옮길 크기 · 해시와 사내 합치기 줄을
+    찍는다.
+    """
     try:
         pieces = split_archive(archive, parts)
     except (SplitProblem, OSError) as problem:
@@ -577,8 +613,9 @@ def split_main(archive: Path, parts: int) -> int:
             f"sha256 {sha256_of([piece])}"
         )
     print(f"이음  조각 {len(pieces)}개를 이름 차례대로 이은 sha256 = ZIP sha256 (확인함)")
-    print(f"사내  {combine_line(archive.name, len(pieces))}")
-    print(f"사내  (Get-FileHash {archive.name}).Hash")
+    for line in merge_lines(archive.name, len(pieces)):
+        print(f"사내  {line}")
+    print(f"본문  {mail_body_path(archive)} (두 통 공통 — 위 사내 두 줄 · 끝 줄 ZIP sha256, CRLF)")
     return 0
 
 
@@ -614,7 +651,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=None,
         metavar="ZIP",
         help=(
-            "다 만든 ZIP 을 메일 조각(`<ZIP>.001` …)으로 나누고 sha256 을 찍는다. "
+            "다 만든 ZIP 을 메일 조각(`<ZIP>.001` …)으로 나누고 sha256 을 찍으며, 두 통 공통 "
+            "메일 본문 파일 `<ZIP>.mail.txt` 를 곁에 쓴다. "
             "ZIP 을 만들지 않고 git · 런북도 보지 않는다."
         ),
     )
