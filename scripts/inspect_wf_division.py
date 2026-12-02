@@ -291,7 +291,7 @@ def _run(args: argparse.Namespace) -> int:
     print("`TOP` 이 남아 있으면 대소문자 때문에 건너뛴 행이다. 두 숫자를 리뷰 문서에 적는다.")
     print("PKG 절 — PKG 소요대수는 BUFFER 행에만 붙는다. EDP-TSV 줄에 BUFFER 가 아닌 값이")
     print("있으면 그 행은 제외 목록으로 간다. PKG 절 출력을 그대로 리뷰 문서에 옮긴다.")
-    print("**여기서 고치지 않는다.** 재이관은 사외가 후속 마이그레이션으로 만든다.")
+    print("**여기서 고치지 않는다.** 재이관은 정본 개발 에이전트가 후속 마이그레이션으로 만든다.")
     return 0
 
 

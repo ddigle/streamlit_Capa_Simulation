@@ -197,7 +197,7 @@ REPAIRED_IN_PLACE: Final = (FAILURE_CORRUPT, FAILURE_FORKED)
 # 경우별 할 일 한 줄(접힌 「개발자용 진단」).
 HUMAN_ACTIONS: Final[Mapping[str, str]] = {
     FAILURE_CONFIG: "C-DEP 환경변수 표를 고친 뒤 CI/CD",
-    FAILURE_CLI_MISSING: "이미지 문제 — 사외에 요청",
+    FAILURE_CLI_MISSING: "이미지 문제 — 정본 개발 에이전트에게 요청",
     FAILURE_DENIED: "S3 키 · 권한 확인(키 둘을 함께 다시 발급했는지)",
     FAILURE_NO_BUCKET: "버킷 이름 확인(CAPA_S3_BUCKET)",
     FAILURE_DISK_FULL: "C-DEP 담당에게 컨테이너 디스크 늘리기 요청",

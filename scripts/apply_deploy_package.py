@@ -386,7 +386,10 @@ def describe_reconcile(report: Mapping[str, Sequence[str]], *, applied: bool) ->
         lines.append(
             "     (1) 사내에서만 쓰는 것이니 그대로 둔다 → `.gitignore` 에 넣을지 함께 정한다"
         )
-        lines.append("     (2) 사외에도 있어야 하는 것이다 → 리뷰 문서에 적어 사외가 추가하게 한다")
+        lines.append(
+            "     (2) 사외에도 있어야 하는 것이다 → 리뷰 문서에 적어 정본 개발 에이전트가 "
+            "추가하게 한다"
+        )
         lines.append("     (3) 옛 배포의 잔해다 → 지운다")
         lines.append("   판단이 서지 않으면 (1)로 두고 리뷰 문서에 남기는 편이 안전합니다.")
 

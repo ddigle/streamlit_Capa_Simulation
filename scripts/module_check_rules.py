@@ -1078,7 +1078,7 @@ def _check_package(node: ast.AST, top: str, context: _FileContext) -> None:
             "error",
             node,
             f"`import {top}` — 이 서버에 설치되지 않은 이름입니다"
-            "(담당자 → 앱 관리자(개발자) → 사외 요청)",
+            "(담당자 → 앱 관리자(개발자) → 정본 개발 에이전트에게 요청(리뷰의 요청 칸))",
         )
         return
     names = [normalize_name(name) for name in distributions]
@@ -1102,7 +1102,7 @@ def _check_package(node: ast.AST, top: str, context: _FileContext) -> None:
             "error",
             node,
             f"`import {top}` — requirements.txt 에 없습니다"
-            "(담당자 → 앱 관리자(개발자) → 사외 요청)",
+            "(담당자 → 앱 관리자(개발자) → 정본 개발 에이전트에게 요청(리뷰의 요청 칸))",
         )
         return
     verdicts = [(requirement, marker_on_linux(requirement.marker)) for requirement in pinned]
@@ -1129,8 +1129,8 @@ def _check_package(node: ast.AST, top: str, context: _FileContext) -> None:
         "M09",
         "warning",
         node,
-        f"`import {top}` — 직접 의존 아님(코어가 끌어온 의존이라 빠질 수 있다) — 사외 요청으로 "
-        "올린다",
+        f"`import {top}` — 직접 의존 아님(코어가 끌어온 의존이라 빠질 수 있다) — "
+        "정본 개발 에이전트에게 요청(리뷰의 요청 칸)으로 올린다",
     )
 
 

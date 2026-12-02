@@ -263,7 +263,8 @@ def measure(data_dir: Path, *, percent: int, today: date) -> dict[str, object]:
         "verdict": (
             f"{LIMIT_SECONDS:g}초 이하 — 1 단위 곧바로 반영 그대로"
             if assumed_total <= LIMIT_SECONDS
-            else f"{LIMIT_SECONDS:g}초 넘음 — % 입력을 「적용」 단추 폼으로 바꾼다(사외에 알린다)"
+            else f"{LIMIT_SECONDS:g}초 넘음 — % 입력을 「적용」 단추 폼으로 바꾼다"
+            "(정본 개발 에이전트에게 알린다)"
         ),
     }
 

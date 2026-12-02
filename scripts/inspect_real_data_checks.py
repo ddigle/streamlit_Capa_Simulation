@@ -5213,8 +5213,9 @@ def iter_census(session: Session, *, all_revisions: bool = False) -> Iterator[li
             objects_line,
             "- 읽는 법 — `걸림 / 봄` 은 그 꼴이 하나라도 있는 리비전(또는 데이터셋 · 설비 "
             "리비전) 수 / 본 수, `수` 는 그 꼴의 칸 · 키 · 행 · 달 · 묶음 수다(설비명 묶음만 최신 "
-            "리비전의 수). 수는 결정의 근거일 뿐이다 — **0 이어도 결정을 닫지 않는다.** 사외가 "
-            "사용자에게 「지금대로」 로 닫을지 묻는다. 결정 6 · 9 는 옛 리비전이 대상이라 "
+            "리비전의 수). 수는 결정의 근거일 뿐이다 — **0 이어도 결정을 닫지 않는다.** "
+            "정본 개발 에이전트가 사용자에게 「지금대로」 로 닫을지 묻는다. 결정 6 · 9 는 옛 "
+            "리비전이 대상이라 "
             "`--census-all-revisions` 로 센 0 만 근거가 된다. 에이전트는 판정하지 않고 수만 "
             "옮긴다.",
             f"- 걸린 시간 {time.perf_counter() - started:.1f}초",
@@ -7239,7 +7240,7 @@ def _copy_parts(
         f"{max_codes}개(코드는 찍지 않는다)를, 기준 날·끝 앞날·첫 적재일·그 사이에서 최대 "
         f"{days}일을 "
         "앱과 같은 상세 SQL 로 하루씩 다시 받아 기준 날과 견준다. **판정은 내리지 않는다 — 수만 "
-        "옮기고 사외가 정한다**(칸 뜻은 런북 8-5)."
+        "옮기고 정본 개발 에이전트가 정한다**(칸 뜻은 런북 8-5)."
     )
     if max_codes <= 0 or max_days <= 0:
         notes.append(_note("8-5C", "껐다"))
@@ -7506,8 +7507,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=",".join(DEFAULT_CHECKS),
         help=(
             f"돌릴 블록을 쉼표로({', '.join(CHECKS)}). 기본은 BigDataQuery 를 뺀 일곱 — 런북은"
-            " bdq 를 부르지 않는다(꼭 필요하면 사외가 사용자에게 먼저 요청하고 사용자가 직접"
-            " 돌린다)"
+            " bdq 를 부르지 않는다(꼭 필요하면 정본 개발 에이전트가 사용자에게 먼저 요청하고"
+            " 사용자가 직접 돌린다)"
         ),
     )
     parser.add_argument("--database", type=Path, default=DUCKDB_PATH, help="시뮬레이션 DuckDB")
@@ -7578,7 +7579,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         default=None,
         metavar="파일",
         help="DB 를 열지 않고, 손으로 옮겨 적은 전송용 요약 줄의 확인 코드·줄 안 검산·"
-        "8-10 · 8-12 줄 수만 다시 셈한다(사외가 받은 리뷰 압축본에 돌린다 — 런북 8-6)",
+        "8-10 · 8-12 줄 수만 다시 셈한다(정본 개발 에이전트가 받은 리뷰 압축본에 돌린다 — "
+        "런북 8-6)",
     )
     parser.add_argument("--today", type=date.fromisoformat, default=None, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)

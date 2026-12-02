@@ -286,7 +286,10 @@ def main() -> int:
     finally:
         connection.close()
 
-    print("네 항목을 그대로 리뷰 문서에 옮긴다. 이 결과를 보고 사외가 재이관 SQL 을 쓴다.")
+    print(
+        "네 항목을 그대로 리뷰 문서에 옮긴다. 이 결과를 보고 정본 개발 에이전트가 재이관 "
+        "SQL 을 쓴다."
+    )
     print("**여기서 고치지 않는다** — 리비전은 append-only 이고, 되돌릴 수 없는 변경이다.")
     return 0
 
