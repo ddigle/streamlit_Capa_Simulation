@@ -192,10 +192,13 @@ def test_the_view_serves_registry_blocks_from_a_seeded_store(host: Any) -> None:
     blocks = data["blocks"]
     registry = json.loads((PROJECT_ROOT / "scripts" / "fp_registry.json").read_text())
     screen = next(item for item in registry["screens"] if item["id"] == "home")
+    # 덤벨은 GAP 질의 판에만, Capa 요약 글은 공용 요약 글을 저장한 store 에만 선다(내장 시드는
+    # 없음).
+    conditional = {"home/dumbbell", "home/summary_note"}
     wanted = {
         block["api"]["block"]
         for block in screen["blocks"]
-        if block.get("api", {}).get("view") == "home" and block["id"] != "home/dumbbell"
+        if block.get("api", {}).get("view") == "home" and block["id"] not in conditional
     }
     assert wanted <= set(blocks), wanted - set(blocks)
     assert blocks["home/title"] == {"items": ["Capa LOB Summary"]}
