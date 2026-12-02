@@ -3,8 +3,10 @@
 // 그리는 값은 모두 서버 덩이(세 탭 한 번에 — /views/available-equipment)이고, 고른 탭 · 조건은 화면 값 칸이라 탭을 다녀와도
 // 남는다. 한 번 연 탭은 숨겨도 살려 둔다(<Activity hidden> — 편집 표 · 그림 상태가 남음). 상태 알림은 지금 화면처럼 그 탭이 낸
 // 차례를 껍데기 알림창 · Alarm 에 넘긴다. 저장 안 한 편집이 있는 탭은 이름 옆에 점.
+import { useQueryClient } from '@tanstack/react-query'
 import { Activity, useCallback, useEffect, useMemo, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
+import { noteEquipmentEdits } from '../../api/equipmentScenario.ts'
 import type { Source } from '../../api/queries.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { useDocumentTheme } from '../../charts/theme.ts'
@@ -73,6 +75,12 @@ export default function AvailableEquipmentStatus() {
     [],
   )
   const onMasterDirty = useMemo(() => markDirty('master'), [markDirty])
+  // 설비 마스터 편집본이 미저장 ↔ 저장됨으로 바뀌면 사이드바 설비 시나리오 줄 배지 · 머리 띠 꼬리를 다시 묻는다(3차 eq-scenario).
+  const queryClient = useQueryClient()
+  const masterDirty = dirty.master
+  useEffect(() => {
+    if (masterDirty !== undefined) noteEquipmentEdits(queryClient)
+  }, [masterDirty, queryClient])
   const onPreferenceDirty = useMemo(() => markDirty('preference'), [markDirty])
   const dots = useMemo(() => new Set(TABS.map((item) => item.id).filter((id) => dirty[id])), [dirty])
   const cutoff = block<CutoffPayload>(data, `${SCREEN}/cutoff`)

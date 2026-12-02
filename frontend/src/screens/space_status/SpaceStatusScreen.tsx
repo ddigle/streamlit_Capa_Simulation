@@ -32,6 +32,7 @@ import { changedCount, FloorList, savedDraft, type FloorDraft } from './FloorLis
 import { UnsavedPanel } from './UnsavedPanel.tsx'
 import { StButton, StCaption, StCheckbox, StNotice, StPopover, StRadio, StSelect, StToggle } from './widgets.tsx'
 import { invalidateSharedData } from '../../api/queries.ts'
+import { noteEquipmentEdits } from '../../api/equipmentScenario.ts'
 
 const SCREEN = 'space_status'
 // 색 기준 「필요 단축」(지금 space_color_basis.SPACE_SHORTENING_BASIS) — 공통 줄을 읽는 보기.
@@ -139,6 +140,11 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const view = useScreenView({ theme, asOf, basis, off, compare: compare && !editing, arrival: false }, true)
   const screen = view.data?.screen
   const summary = useDraftSummary(canEdit && Boolean(meta))
+  // 배치 편집본이 미저장 ↔ 저장됨으로 바뀌면 사이드바 설비 시나리오 줄 배지 · 머리 띠 꼬리를 다시 묻는다(3차 eq-scenario).
+  const draftPending = summary.data?.pending
+  useEffect(() => {
+    if (draftPending !== undefined) noteEquipmentEdits(queries)
+  }, [draftPending, queries])
 
   const notify = useCallback((kind: SpaceNotice['kind'], code: string, text: string) => onNotice?.({ kind, code, text }), [onNotice])
   const refresh = useCallback(() => queries.invalidateQueries({ queryKey: ['space'], refetchType: 'active' }), [queries])

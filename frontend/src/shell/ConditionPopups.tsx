@@ -21,8 +21,9 @@ import { appStore, useApp } from '../state/app.ts'
 import { MonthRangePicker } from '../ui/stlike/MonthRangePicker.tsx'
 import { clampRange, fromNumber, toNumber } from '../ui/stlike/monthRange.ts'
 import { Badge, Caption, Checkbox, Dialog, Notice, Radio, Segmented, Select, StButton, TextArea, TextInput } from '../ui/stlike/stlike.tsx'
+import { EquipmentPopup } from './EquipmentPopup.tsx'
 
-export type ConditionSlug = 'scenario' | 'period'
+export type ConditionSlug = 'scenario' | 'period' | 'equipment'
 
 /** 「새 리비전 저장」 구획 — 지금 `_render_revision_save`: 적용 전 편집 줄 · 버리고 저장 확인 · 새 리비전명 · 변경 메모 · 저장 단추.
  *  저장은 이 탭의 두 화면 편집본(생산 계획 · 기준 정보)을 한 리비전으로 싣고, 그 리비전을 올린다. */
@@ -293,6 +294,7 @@ export function ConditionPopups(props: { open: ConditionSlug | null; activeScree
     return <ScenarioPopup onClose={props.onClose} onManagement={onManagement} />
   }
   if (props.open === 'period') return <PeriodPopup onClose={props.onClose} />
+  if (props.open === 'equipment') return <EquipmentPopup activeScreen={props.activeScreen} onClose={props.onClose} />
   return null
 }
 

@@ -1,0 +1,205 @@
+// 설비 시나리오 쓰기 · 사이드바 설비 시나리오 팝업 · 미저장 표지 창구 부르기(서버 api/equipment_scenario_tools.py).
+// 확인 글 · 값 줄 · 풍선 · 잠금 까닭은 서버가 짓고(결정 4), 쓰기는 그 확인 글을 정한 값(token)을 돌려보낸다 — 그 사이 바뀌면
+// 서버가 쓰지 않고 「확인한 뒤 … 바뀌어」 글로 거절한다. 쓰기마다 누름 하나에 Idempotency-Key 하나(같은 누름 거름).
+import { useQuery, type QueryClient } from '@tanstack/react-query'
+import { ApiError, getJson } from './client.ts'
+import type { Notice } from './scenarioMgmt.ts'
+import { newIdempotencyKey, sendJson } from './write.ts'
+
+export type Pair = { scenario: string; revision: string | null } | null
+export type IconLine = { icon?: string; text: string }
+
+export type LegacyLocked = { kind: 'legacy'; mark: IconLine; button: string; icon: string; help: string }
+export type ErrorTool = { kind: 'error'; text: string }
+
+export type RestoreTool =
+  | { kind: 'latest'; captions: string[] }
+  | { kind: 'nothing'; captions: string[] }
+  | LegacyLocked
+  | ErrorTool
+  | {
+      kind: 'ready'
+      value_line: string
+      confirm: string
+      help: string
+      help_locked: string
+      token: string
+      fields: { name: string; name_placeholder: string; name_max: number; note: string; saved_by: string }
+      button: string
+    }
+
+export type BranchTool =
+  | ErrorTool
+  | { kind: 'ready'; value_line: string; help: string; fields: { name: string; name_placeholder: string; created_by: string }; button: string }
+
+export type PublishToken = { revision: string; release_no: number; latest: string | null; latest_no: number | null }
+export type PublishTool =
+  | ErrorTool
+  | {
+      kind: 'ready'
+      lines: IconLine[]
+      disabled: boolean
+      help: string
+      token: PublishToken
+      fields: { released_by: string; note: string }
+      button: string
+    }
+
+export type ClearToken = { scenario: string; latest: string | null; latest_no: number | null }
+export type ClearTool =
+  | LegacyLocked
+  | {
+      kind: 'ready'
+      value_line: string
+      confirm: string
+      help: string
+      help_locked: string
+      token: ClearToken
+      fields: { note: string; saved_by: string }
+      button: string
+    }
+
+export type LegacyToken = { count: number; trace_no: number; dropped: number }
+export type LegacyTool =
+  | { kind: 'view'; line: IconLine }
+  | { kind: 'error'; line: IconLine; text: string }
+  | { kind: 'blocked'; line: IconLine; mark: IconLine; button: string; help: string }
+  | { kind: 'ready'; line: IconLine; confirm: string; button: string; help: string; help_locked: string; token: LegacyToken }
+
+export type EquipmentTools = {
+  can_change: boolean
+  can_publish: boolean
+  legacy: LegacyTool | null
+  scenario: {
+    id: string
+    name: string
+    latest: string | null
+    latest_no: number | null
+    clear: ClearTool | null
+    clearable: boolean
+  } | null
+  revision: {
+    id: string
+    no: number
+    name: string
+    name_help: string
+    name_max: number
+    restore: RestoreTool | null
+    branch: BranchTool | null
+    publish: PublishTool | null
+  } | null
+  texts: Record<string, string>
+}
+
+function pairText(pair: Pair): string | null {
+  return pair ? `${pair.scenario}:${pair.revision ?? ''}` : null
+}
+
+export function useEquipmentTools(pair: Pair, scenario: string | null, revision: string | null, enabled: boolean, version: number) {
+  return useQuery({
+    queryKey: ['scenario_management', 'equipment-tools', pairText(pair), scenario, revision, version],
+    queryFn: () => {
+      const params = new URLSearchParams()
+      if (scenario) params.set('scenario', scenario)
+      if (revision) params.set('revision', revision)
+      return getJson<EquipmentTools>(`/equipment-scenarios/tools?${params.toString()}`)
+    },
+    enabled: enabled && Boolean(scenario),
+    staleTime: 0,
+  })
+}
+
+export type WriteReply = {
+  notices: Notice[]
+  follow: { scenario_id: string; schedule_revision_id: string } | null
+  pick_revision: string | null
+  gone?: boolean
+  name?: string
+  created?: string
+}
+
+export type WriteOutcome = { ok: true; reply: WriteReply } | { ok: false; message: string; code: string | null }
+
+/** 쓰기 하나 — 고칠 수 있는 거절(200 + refused)과 4xx 봉투 거절을 모두 { ok: false, message } 로 돌려준다. */
+export async function sendEquipmentWrite(path: string, body: unknown, key: string = newIdempotencyKey()): Promise<WriteOutcome> {
+  try {
+    const answer = await sendJson<WriteReply & { refused?: { code: string; message: string; status: number } }>('POST', path, body, key)
+    if (!answer.ok) return { ok: false, message: answer.message ?? '요청이 실패했습니다.', code: answer.code }
+    if (answer.data.refused) return { ok: false, message: answer.data.refused.message, code: answer.data.refused.code }
+    return { ok: true, reply: answer.data }
+  } catch (error) {
+    return { ok: false, message: error instanceof ApiError ? (error.detail ?? '요청이 실패했습니다.') : '요청이 실패했습니다.', code: null }
+  }
+}
+
+// --------------------------------------------------------------------------- 사이드바 팝업 · 미저장 표지
+export type PopupRevision = { id: string; label: string; caption: string }
+export type EquipmentPopupData = {
+  title: string
+  icon: string
+  empty: string | null
+  head: { text: string; badge: { text: string; color: string } | null } | null
+  modes: string[]
+  open_mode: string
+  unsaved: boolean
+  load?: {
+    scenarios: { id: string; label: string }[]
+    picked: string
+    revisions: PopupRevision[]
+    seed: string | null
+    count_line: string | null
+    no_revisions: string | null
+    discard: string | null
+    discard_help: string | null
+    no_revisions_help: string | null
+    texts: { scenario: string; revision: string; load: string }
+  }
+  save?: {
+    empty: string | null
+    stale: string | null
+    refusal: string | null
+    load_latest: { label: string; scenario_id: string; schedule_revision_id: string; help: string } | null
+    button: string
+    has_changes: boolean
+    help: string
+    note_placeholder: string
+    saved_by_placeholder: string
+  }
+}
+
+export function useEquipmentPopup(pair: Pair, scenario: string | null, screen: string, version: number) {
+  return useQuery({
+    queryKey: ['equipment', 'popup', pairText(pair), scenario, screen, version],
+    queryFn: () => {
+      const params = new URLSearchParams({ screen })
+      if (scenario) params.set('scenario', scenario)
+      return getJson<EquipmentPopupData>(`/equipment-scenarios/popup?${params.toString()}`)
+    },
+    staleTime: 0,
+  })
+}
+
+export type EquipmentUnsaved = {
+  unsaved: boolean
+  count: number
+  badge: { text: string; color: string } | null
+  suffix: string | null
+  locked_mark: string
+}
+
+export const UNSAVED_KEY = ['equipment', 'unsaved'] as const
+
+/** 그 탭의 설비 편집 미저장 표지 — 설비 시나리오 줄을 세우는 화면에서만 묻는다. 편집 · 버리기 · 저장 뒤 `noteEquipmentEdits` 가 낡힌다. */
+export function useEquipmentUnsaved(pair: Pair, enabled: boolean) {
+  return useQuery({
+    queryKey: [...UNSAVED_KEY, pairText(pair)],
+    queryFn: () => getJson<EquipmentUnsaved>('/equipment-scenarios/unsaved'),
+    enabled,
+    staleTime: 30_000,
+  })
+}
+
+/** 설비 편집본(설비 마스터 · Space 배치)이 미저장 ↔ 저장됨으로 바뀐 때 — 사이드바 줄 배지 · 머리 띠 꼬리를 다시 묻게 한다. */
+export function noteEquipmentEdits(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: [...UNSAVED_KEY] })
+}

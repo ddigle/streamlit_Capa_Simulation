@@ -27,9 +27,10 @@ import {
   type SharedProcessState,
 } from '../state/sharedProcess.ts'
 import { topicParticle } from '../text/particle.ts'
-import { writeScreenValue } from '../state/screenValues.ts'
 import { headerLines } from './headerLines.ts'
 import { useLatestRecheck } from './latestRecheck.ts'
+import { withEquipmentUnsaved } from './equipmentUnsaved.ts'
+import { useEquipmentUnsaved } from '../api/equipmentScenario.ts'
 import { shownConditions } from './shownConditions.ts'
 import { createShellStore, useShell, type ShellStore, type TabKey } from '../state/shell.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
@@ -73,8 +74,6 @@ const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
 }
 const NARROW = '(max-width: 767.98px)'
 
-// 시나리오 관리 「설비 시나리오」 탭 값(지금 scenario_management_tabs.EQUIPMENT_SCENARIO_TAB — 서버 탭 목록 글 그대로).
-const EQUIPMENT_TAB = ':material/account_tree: 설비 시나리오'
 
 function tabOf(route: Route): TabKey {
   if (route.kind === 'screen') return route.screen
@@ -303,7 +302,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   // (지금 test_an_unfinished_screen_opened_by_address_stops_like_the_admin_area — 서버 창구도 403).
   const stopped = Boolean(manifest.hide_unfinished && decl?.unfinished)
   const reads = decl && !stopped ? decl.reads_scenario || decl.reads_period : false
-  const rawConditions = shownConditions(
+  const shown = shownConditions(
     screenConditions[active],
     status.data?.conditions,
     decl,
@@ -312,6 +311,14 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     status.data?.equipment_row,
     screenCommon[active],
   )
+  // 설비 편집 미저장 표지 — 설비 시나리오 줄 배지 「미저장 변경」 · 머리 띠 꼬리(지금 render_equipment_scenario_row).
+  const equipmentPair = useApp((state) => state.equipment)
+  const unsaved = useEquipmentUnsaved(equipmentPair, Boolean(decl?.equipment_scenario))
+  const {
+    conditions: rawConditions,
+    suffix: equipmentSuffix,
+    locked: equipmentLocked,
+  } = withEquipmentUnsaved(shown, status.data?.equipment ?? null, unsaved.data)
   const fromText = manifest.texts.process_tab?.from ?? '{origin} 에서'
   const conditions = decorateProcessRow(rawConditions, active, shared, fromText)
   const tabProc = (key: string) => tabProcOf(markOf(shared, key), shared, manifest.texts.process_tab)
@@ -361,11 +368,9 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             // 공정 칸 누름은 화면이 듣는다(공용 공정 판 — 산출 결과 · 기준 정보 · 공정 Capa 상세). 껍데기 팝업은 시나리오 · 조회기간
             // — 보이는 화면이 그 칸을 맡았으면(생산 계획의 신규 리비전 저장) 열지 않는다.
             onOpenCondition={(slug) => {
-              // 설비 시나리오 칸 — 이 판의 설비 시나리오 불러오기 자리(시나리오 관리 「설비 시나리오」 탭)를 연다(가정 — 지금 앱의
-              // 설비 시나리오 팝업 불러오기 · 저장 구획은 다음 판).
+              // 설비 시나리오 칸 — 사이드바 설비 시나리오 팝업(불러오기 · 저장). 잠근 꼴(값 칸 끝 「(고정)」)은 열지 않는다.
               if (slug === 'equipment' || slug === 'equipment_scenario') {
-                writeScreenValue('scenario_management', 'tab', EQUIPMENT_TAB)
-                go(tabOf(parseLocation('/scenario_management', '')))
+                if (!equipmentLocked(conditions)) setCondition('equipment')
                 return
               }
               if (slug !== 'process' && !conditionClaimed(slug)) setCondition(slug)
@@ -373,7 +378,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
           />
           <div className="capa-shell-main">
             <HeaderBand
-              lines={headerLines(status.data?.header, decl?.equipment_scenario ? status.data?.equipment : null)}
+              lines={headerLines(status.data?.header, decl?.equipment_scenario ? equipmentSuffix : null)}
               alarm={{
                 label: alarmTexts.alarm ?? 'Alarm',
                 aria: fill(alarmTexts.alarm_aria ?? '', { n: unread }),

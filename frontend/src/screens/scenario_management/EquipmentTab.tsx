@@ -2,10 +2,13 @@
 // 시나리오」 고르기 · 리비전 표 · 수 줄 · 「리비전」 고르기 · 「이 리비전 불러오기」 팝오버. 고른 쌍은 이 탭의 브라우저 값
 // (결정 7 — id 둘)이고, 불러오기는 서버가 합쳐지는지 본 뒤 바꾼다 — 바꾼 쌍은 모든 창구 요청에 실려(api/client.ts) 설비 화면 ·
 // 계산 · 저장이 그 쌍을 따른다. 저장하지 않은 설비 편집이 있으면 「변경을 버리고 불러오기」 확인을 받는다. 설비 시나리오 쓰기
-// 여섯은 다음 웨이브 몫이다.
+// 여섯(이름 · 배치 차이 지우기 · 되돌리기 · 새 시나리오 · 리비전명 · 공식 지정)과 옛 배포 흔적 이어 쓰기는 EquipmentWrites —
+// 쓰기 뒤 리비전 상자를 새 리비전에 두고, 이 탭이 그 시나리오를 보고 있고 미저장 편집이 없으면 쌍도 옮긴다(서버 follow).
+// 거절은 탭 맨 위 칸과 알림창에 선다(지금 `_refused`).
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { discardEquipmentEdits, fetchEquipmentActivation, useEquipmentEdits, useEquipmentView } from '../../api/scenarioMgmt.ts'
+import { useEquipmentTools, type WriteOutcome } from '../../api/equipmentScenario.ts'
+import { discardEquipmentEdits, fetchEquipmentActivation, noticeAlert, useEquipmentEdits, useEquipmentView } from '../../api/scenarioMgmt.ts'
 import type { AlertNote, TableBlock } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
@@ -13,6 +16,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Caption, Checkbox, Notice as Place, Popover, Select, StButton } from '../../ui/stlike/stlike.tsx'
 import { announce, errorText, SCREEN, TITLE } from './common.ts'
+import { LegacyTrace, RevisionWrites, ScenarioWrites } from './EquipmentWrites.tsx'
 
 const VIEW = 'scenario_management@설비 시나리오'
 // 쌍을 바꿔도 다시 받지 않는 질의(신원 · 화면 표 · 가이드).
@@ -26,12 +30,46 @@ export function EquipmentTab(props: { active: boolean }) {
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [discard, setDiscard] = useState(false)
+  const [refused, setRefused] = useState<string | null>(null)
   const queryClient = useQueryClient()
   const view = useEquipmentView(pair, picked, true, version)
   const edits = useEquipmentEdits(props.active)
   const gated = Boolean(edits.data?.unsaved)
   const data = view.data
   const texts = data?.texts ?? {}
+  const revisionItemsNow = data?.revisions ?? []
+  const revisionNow =
+    revisionPick && revisionItemsNow.some((item) => item.id === revisionPick) ? revisionPick : (data?.revision_default ?? null)
+  const tools = useEquipmentTools(pair, data?.picked ?? null, revisionNow, props.active && Boolean(data), version)
+
+  // 쓰기 뒤 — 알림창(성공 · 경고)과, 그 시나리오를 보던 탭의 쌍 옮기기, 리비전 상자를 새 리비전에. 거절은 탭 맨 위 칸 + 알림창.
+  // 결과가 무엇이든 팝오버를 닫고 다시 받는다(지금 _written · _refused — 세대를 올려 칸을 새로 세운다).
+  const onWriteDone = (outcome: WriteOutcome, close: () => void): string | null => {
+    if (!outcome.ok) {
+      setRefused(outcome.message)
+      alertsStore.getState().ingest([noticeAlert({ kind: 'error', text: outcome.message })], { title: TITLE, href: SCREEN })
+      close()
+      setVersion((before) => before + 1)
+      return null
+    }
+    const { reply } = outcome
+    const beside = reply.notices.filter((item) => item.place === 'beside')
+    if (beside.length && beside.length === reply.notices.length) return beside.map((item) => item.text).join(' ')
+    setRefused(null)
+    announce(reply.notices)
+    if (reply.pick_revision) setRevisionPick(reply.pick_revision)
+    if (reply.follow) {
+      appStore.getState().setEquipment({ scenario: reply.follow.scenario_id, revision: reply.follow.schedule_revision_id })
+      void queryClient.invalidateQueries({ predicate: (query) => !STABLE_KEYS.has(String(query.queryKey[0])) })
+    } else {
+      // 설비 시나리오 목록 · 공식 발행이 바뀌었다 — 그 목록을 읽는 다른 화면 값도 다시 받게(머리 띠 · 설비 시나리오 줄).
+      void queryClient.invalidateQueries({ queryKey: ['shell'] })
+      void queryClient.invalidateQueries({ queryKey: ['equipment'] })
+    }
+    close()
+    setVersion((before) => before + 1)
+    return null
+  }
 
   useEffect(() => {
     if (!data || !props.active) return
@@ -76,8 +114,12 @@ export function EquipmentTab(props: { active: boolean }) {
     }
   }
 
+  const toolData = tools.data && tools.data.scenario?.id === chosenScenario ? tools.data : undefined
+
   return (
     <div className="smg-equipment" data-key="equipment_scenario_tab">
+      {refused ? <Place kind="error">{refused}</Place> : null}
+      <LegacyTrace key={`legacy-${version}`} tool={tools.data?.legacy ?? null} onDone={onWriteDone} />
       {scenarios ? <DataTable screen={SCREEN} name="equipment_scenarios" table={scenarios} label="설비 시나리오" /> : null}
       <div className="smg-actions smg-bottom">
         <Select
@@ -90,6 +132,7 @@ export function EquipmentTab(props: { active: boolean }) {
           }}
           name="equipment_scenario_manage_scenario"
         />
+        {toolData ? <ScenarioWrites tools={toolData} generation={version} onDone={onWriteDone} /> : null}
       </div>
       {revisions ? (
         <>
@@ -126,6 +169,9 @@ export function EquipmentTab(props: { active: boolean }) {
                 </>
               )}
             </Popover>
+            {toolData && toolData.revision?.id === chosenRevision ? (
+              <RevisionWrites tools={toolData} generation={version} onDone={onWriteDone} />
+            ) : null}
           </div>
         </>
       ) : data.empty_revisions ? (
