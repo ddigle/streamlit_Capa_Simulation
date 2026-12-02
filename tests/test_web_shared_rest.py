@@ -466,3 +466,229 @@ def test_the_stop_panel_folds_away_the_diagnostic_outside_the_developer_and_with
 
     assert data["fold"] is None and data["contact"] is None
     assert data["reference"].endswith(" · bXb")
+
+
+def _floor_apply(app: Any, body: dict[str, Any]) -> dict[str, Any]:
+    data = _space_get(app, "/space/floors/C1-1F/editor")["editor"]["data"]
+    payload = {"epoch": data["epoch"], "cells": [], "changes": [], "ghosts": [], **body}
+    status, applied = _space_send(app, "/space/floors/C1-1F/apply", payload)
+    assert status == 200 and applied["accepted"] is True, applied
+    return applied
+
+
+def test_a_space_save_without_master_changes_makes_no_revision(
+    tmp_path: Path, restore: Any
+) -> None:
+    """지금 `test_a_space_save_without_master_changes_makes_no_revision` — 호기 자리를 바꾸지 않고
+    캔버스 · 도면 요소만 넓힌 배치를 저장하면 새 리비전 없이 층 값만 쓴다(「새 리비전 없이」)."""
+    from test_space_layout_edit import _master as floor_master
+
+    app, database = _space_api(tmp_path, floor_master())
+    _floor_apply(
+        app,
+        {
+            "canvas": {"width": 130, "height": 60},
+            "marks": [{"id": "MK-1", "kind": "column", "x": 1, "y": 1, "w": 1.5, "h": 1.5}],
+        },
+    )
+    status, saved = _space_send(app, "/space/draft/save", {"note": "", "savedBy": "DEMO"})
+    assert status == 200 and saved["saved"] is True, saved
+    assert "새 리비전 없이" in saved["message"], saved["message"]
+
+    repository = DuckDBEquipmentRepository(database)
+    assert len(repository.list_revisions()) == 1
+    assert repository.load_floor_layout_canvases()[("C1", "1F")] == (130.0, 60.0)
+    assert [mark.mark_id for mark in repository.load_floor_layout_marks("C1", "1F")] == ["MK-1"]
+
+
+def test_a_layout_staged_on_a_fresh_draft_survives_its_first_seeding(
+    tmp_path: Path, restore: Any
+) -> None:
+    """지금 `test_a_layout_staged_before_the_first_seeding_survives` — 편집본이 서기 전에 대기시킨
+    층 값을 처음 세우기가 지우면 안 된다. 새 서버는 적용 요청이 편집본을 꺼내거나 세운 뒤 싣는다 —
+    빈 편집본 책에서 첫 쓰기가 적용이어도 그 캔버스가 대기분으로 남는다."""
+    from test_space_layout_edit import _master as floor_master
+
+    from capa_simulation.api.space_draft import STORE
+
+    app, _database = _space_api(tmp_path, floor_master())
+    STORE.clear()
+    _floor_apply(app, {"canvas": {"width": 130, "height": 60}, "marks": None})
+    summary = _space_get(app, "/space/draft")
+    assert summary["pending"] is True, summary
+    assert any("캔버스" in part for part in summary["parts"]), summary["parts"]
+
+
+def test_calculation_frames_leave_out_the_units_unscheduled_in_the_requested_scenario(
+    tmp_path: Path, restore: Any
+) -> None:
+    """지금 `test_calculation_drafts_leave_out_the_units_unscheduled_in_this_scenario` — 함께 넣기를
+    끄고 「운영 일정」 에 넣은 새 호기는 「셋업 실무」 에서 일정 없음이다(F4). 그 쌍(X-Capa-Eq)으로
+    연 설비 마스터 편집본(39칸)에는 남고, 새 서버가 계산에 넘기는 사본
+    (`available_equipment_view.calculation_frames` 가 부르는 `snapshot.calculation_frames`)에서는
+    그 호기와 그 비가동이 빠진다. 공식 쌍에서는 계산 사본에도 든다."""
+    from starlette.requests import Request
+    from starlette.responses import JSONResponse
+    from starlette.routing import Route
+    from test_equipment_shared_drafts import _seeded
+
+    from capa_simulation.api import space_editor
+    from capa_simulation.api.equipment_scenarios import EquipmentPairGate
+    from capa_simulation.persistence.equipment_repository import EquipmentSaveRequest
+
+    database = tmp_path / "equipment.duckdb"
+    _seeded(database)
+    repository = DuckDBEquipmentRepository(database)
+    release = repository.latest_equipment_release()
+    assert release is not None
+    repository.clone_equipment_scenario(
+        release.schedule_revision_id, name="셋업 실무", created_by=None
+    )
+    session = repository.load_official_snapshot()
+    assert session is not None and session.schedule is not None
+    records = session.equipment.to_dict("records")
+    new_unit = {**records[0], "설비명": "EQ-NEW", "X좌표": 80.0}
+    equipment = pd.DataFrame([*records, new_unit], columns=session.equipment.columns)
+    downtime = pd.concat(
+        [
+            session.downtime,
+            pd.DataFrame(
+                {
+                    "설비명": ["EQ-NEW"],
+                    "비가동유형": ["고장"],
+                    "시작일": [pd.Timestamp("2026-09-01")],
+                    "종료일": [pd.Timestamp("2026-09-03")],
+                    "상세사유": [None],
+                    "비고": [None],
+                }
+            ),
+        ],
+        ignore_index=True,
+    )
+    repository.save_equipment(
+        EquipmentSaveRequest(
+            baseline=session.baseline,
+            equipment=equipment,
+            downtime=downtime,
+            equipment_scenario_id="operations",
+            base_common_revision_id=session.revision.revision_id,
+            base_schedule_revision_id=session.schedule.schedule_revision_id,
+            propagate_new_units=False,
+        )
+    )
+    setup = next(
+        item for item in repository.list_equipment_scenarios() if item.scenario_name == "셋업 실무"
+    )
+    _host(tmp_path, database)
+
+    def calc(_request: Request) -> JSONResponse:
+        opened = space_editor.open_session(str(database))
+        assert opened.snapshot is not None
+        _, frame, stops = opened.snapshot.calculation_frames()
+        return JSONResponse(
+            {
+                "units": sorted(frame["설비명"]),
+                "downtime": sorted(set(stops["설비명"])),
+                "unscheduled": sorted(opened.snapshot.unscheduled_units),
+            }
+        )
+
+    routes = [Route("/calc", calc), *equipment_drafts.ROUTES]
+    app = EquipmentPairGate(Starlette(routes=[Mount("/api/v1", app=Starlette(routes=routes))]))
+    middle = Middleware(RequestIdentityGate)
+    app = middle.cls(app, *middle.args, **middle.kwargs)
+    pair = {"x-capa-eq": f"{setup.equipment_scenario_id}:"}
+
+    seen = json.loads(http(app, "GET", "/api/v1/calc", headers=pair).body)
+    assert seen["unscheduled"] == ["EQ-NEW"]
+    assert "EQ-NEW" not in seen["units"] and "EQ-NEW" not in seen["downtime"]
+    opened = http(
+        app,
+        "POST",
+        "/api/v1/equipment/drafts",
+        headers={**pair, "content-type": "application/json", "x-capa-tab": "tabA"},
+        body=b"",
+    )
+    assert opened.status == 200, opened.body
+    assert "EQ-NEW" in json.loads(opened.body)["data"]["loader"]["names"]
+    official = json.loads(http(app, "GET", "/api/v1/calc").body)
+    assert "EQ-NEW" in official["units"] and official["unscheduled"] == []
+
+
+def test_a_space_save_carries_the_enlarged_canvas_and_the_unit_placed_in_it_at_once(
+    tmp_path: Path, restore: Any
+) -> None:
+    """지금 `test_rawdata_save_carries_the_canvas_space_enlarged` 의 Space 쪽 — 캔버스를 넓히고 그
+    넓힌 자리(110)에 호기를 옮긴 적용은 「배치 저장」 한 번이 넓힌 캔버스 · 도면 요소와 호기 자리를
+    함께 쓴다(저장된 캔버스 100 으로 검증하면 막힐 자리). 설비 마스터 저장이 Space 대기분을 싣는
+    길은 새 앱에 없다(편집본이 둘)."""
+    from test_space_layout_edit import _master as floor_master
+
+    app, database = _space_api(tmp_path, floor_master())
+    data = _space_get(app, "/space/floors/C1-1F/editor")["editor"]["data"]
+    unit = next(item for item in data["items"] if item["id"] == "EQ-01")
+    _floor_apply(
+        app,
+        {
+            "canvas": {"width": 130, "height": 60},
+            "marks": [{"id": "MK-1", "kind": "column", "x": 1, "y": 1, "w": 1.5, "h": 1.5}],
+            "changes": [
+                {
+                    "id": "EQ-01",
+                    "placed": True,
+                    "x": 110,
+                    "y": unit["y"],
+                    "w": unit["w"],
+                    "h": unit["h"],
+                }
+            ],
+        },
+    )
+    status, saved = _space_send(app, "/space/draft/save", {"note": "", "savedBy": "DEMO"})
+    assert status == 200 and saved["saved"] is True, saved
+    assert "도면 요소" in saved["message"], saved["message"]
+
+    repository = DuckDBEquipmentRepository(database)
+    assert len(repository.list_revisions()) == 2
+    assert repository.load_floor_layout_canvases()[("C1", "1F")] == (130.0, 60.0)
+    master = repository.load_snapshot(str(repository.latest_revision_id())).equipment
+    assert float(master.set_index("설비명").loc["EQ-01", "X좌표"]) == 110.0
+
+
+def test_a_space_edit_made_first_survives_when_the_master_draft_opens(
+    tmp_path: Path, restore: Any
+) -> None:
+    """지금 `test_an_edit_made_in_space_first_survives_when_rawdata_seeds_later` 의 남는 몫 — Space
+    에서 먼저 옮긴 호기 배치는 뒤에 설비 마스터 편집본을 열어도 버려지지 않는다. 다만 새 앱은 두
+    편집본이 갈려 설비 마스터 표에는 그 옮긴 자리가 보이지 않는다(지금은 한 버퍼라 보인다)."""
+    from test_space_layout_edit import _master as floor_master
+
+    app, database = _space_api(tmp_path, floor_master())
+    data = _space_get(app, "/space/floors/C1-1F/editor")["editor"]["data"]
+    unit = next(item for item in data["items"] if item["id"] == "EQ-01")
+    _floor_apply(
+        app,
+        {
+            "changes": [
+                {
+                    "id": "EQ-01",
+                    "placed": True,
+                    "x": 55,
+                    "y": unit["y"],
+                    "w": unit["w"],
+                    "h": unit["h"],
+                }
+            ]
+        },
+    )
+    master_app = _host(tmp_path, database)
+    opened = http(
+        master_app,
+        "POST",
+        "/api/v1/equipment/drafts",
+        headers={"content-type": "application/json"},
+        body=b"",
+    )
+    assert opened.status == 200, opened.body
+    summary = _space_get(app, "/space/draft")
+    assert summary["pending"] is True and summary["parts"] == ["호기 배치 1건"], summary

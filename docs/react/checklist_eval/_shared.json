@@ -6,9 +6,9 @@
   "확인 안 함": 15,
   "장치": 99,
   "코드": 57,
-  "미구현": 37,
-  "통과": 33,
-  "부분": 7,
+  "미구현": 32,
+  "통과": 36,
+  "부분": 9,
   "다른 화면": 6
  },
  "rows": [
@@ -437,47 +437,47 @@
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_a_layout_staged_on_a_fresh_draft_survives_its_first_seeding)",
    "id": "test_equipment_shared_drafts::test_a_layout_staged_before_the_first_seeding_survives",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 설비 마스터 편집본과 Space 배치 대기를 한 저장에 싣는 길은 아직 없다(3차 eq-scenario open — 설비 마스터 저장이 Space 편집본 미저장을 보지 않음)(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — 새 서버는 읽기 창구가 Space 편집본을 세우지 않고(create=False) 적용 요청이 편집본을 세운 뒤 그 위에 싣는다. 빈 편집본 책에서 첫 쓰기가 캔버스 적용이어도 그 값이 대기분으로 남는다(지금 「콜백이 편집본 세우기보다 먼저 돈 대기분」 과 같은 뜻)",
    "sentence": "(a layout staged before the first seeding survives)"
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_a_space_save_without_master_changes_makes_no_revision)",
    "id": "test_equipment_shared_drafts::test_a_space_save_without_master_changes_makes_no_revision",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 설비 마스터 편집본과 Space 배치 대기를 한 저장에 싣는 길은 아직 없다(3차 eq-scenario open — 설비 마스터 저장이 Space 편집본 미저장을 보지 않음)(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — 호기 자리를 바꾸지 않고 캔버스 · 도면 요소만 넓힌 Space 배치 저장은 「새 리비전 없이」 층 값만 쓴다(리비전 수 그대로 · 캔버스 130×60 · 도면 요소 MK-1 — 지금 저장소로 다시 읽음)",
    "sentence": "(a space save without master changes makes no revision)"
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_a_space_edit_made_first_survives_when_the_master_draft_opens)",
    "id": "test_equipment_shared_drafts::test_an_edit_made_in_space_first_survives_when_rawdata_seeds_later",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 설비 마스터 편집본과 Space 배치 대기를 한 저장에 싣는 길은 아직 없다(3차 eq-scenario open — 설비 마스터 저장이 Space 편집본 미저장을 보지 않음)(3차 통합 다시 처분)",
+   "verdict": "부분",
+   "note": "부분 — Space 에서 먼저 옮긴 호기 배치는 뒤에 설비 마스터 편집본을 열어도 버려지지 않는다(Space 편집본 「호기 배치 1건」 그대로). 다만 두 편집본이 갈려 설비 마스터 표에는 Space 가 옮긴 자리가 보이지 않는다(지금은 한 버퍼라 X좌표 55 가 표에 선다)",
    "sentence": "(an edit made in space first survives when rawdata seeds later)"
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_calculation_frames_leave_out_the_units_unscheduled_in_the_requested_scenario)",
    "id": "test_equipment_shared_drafts::test_calculation_drafts_leave_out_the_units_unscheduled_in_this_scenario",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 설비 마스터 편집본과 Space 배치 대기를 한 저장에 싣는 길은 아직 없다(3차 eq-scenario open — 설비 마스터 저장이 Space 편집본 미저장을 보지 않음)(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — 「셋업 실무」 쌍(X-Capa-Eq)으로 연 설비 마스터 편집본(39칸)에는 일정 없는 새 호기가 남고, 새 서버가 계산에 넘기는 사본(snapshot.calculation_frames — available_equipment_view.calculation_frames · Space 층이 부름)에서는 그 호기와 비가동이 빠진다. 공식 쌍 계산 사본에는 든다",
    "sentence": "함께 넣기를 끄고 「운영 일정」 에 넣은 새 호기는 「셋업 실무」 에서 일정 없음이다(F4). 편집용 사본(39칸)에는 남고, 계산 사본(`calculation_drafts`)에서는 그 호기와 그 비가동이 빠진다."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_a_space_save_carries_the_enlarged_canvas_and_the_unit_placed_in_it_at_once)",
    "id": "test_equipment_shared_drafts::test_rawdata_save_carries_the_canvas_space_enlarged",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 설비 마스터 편집본과 Space 배치 대기를 한 저장에 싣는 길은 아직 없다(3차 eq-scenario open — 설비 마스터 저장이 Space 편집본 미저장을 보지 않음)(3차 통합 다시 처분)",
+   "verdict": "부분",
+   "note": "부분 — Space 「배치 저장」 한 번은 넓힌 캔버스 · 도면 요소와 그 넓힌 자리(110)에 옮긴 호기를 함께 쓴다(서버 시험). 새 앱은 설비 마스터 편집본과 Space 편집본이 둘로 갈려 설비 마스터 「리비전 저장」 이 Space 대기분(캔버스 · 도면 요소 · 겹친 순서)을 싣는 길이 없다 — 한 편집본으로 합칠지는 남은 몫",
    "sentence": "(rawdata save carries the canvas space enlarged)"
   },
   {
