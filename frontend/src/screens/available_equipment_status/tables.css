@@ -169,3 +169,23 @@
 .eq-loader[hidden] {
   display: none;
 }
+
+/* 올리기 칸 — 지금 st.file_uploader 꼴(구름 표지 · 끌어 놓기 글 · 상한 · 「Browse files」) */
+.eq-upload-input {
+  display: none;
+}
+.eq-upload-icon {
+  font-size: 2rem;
+  color: var(--capa-text-muted);
+}
+.eq-upload-words {
+  display: grid;
+  flex: 1 1 10rem;
+  gap: 0.15rem;
+}
+.eq-upload-file {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.25rem;
+}

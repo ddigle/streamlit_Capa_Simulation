@@ -15,6 +15,7 @@ import {
   fileBase64,
   importContext,
   previewImport,
+  tableSlug,
   templateHref,
   type ImportContext,
   type ImportInput,
@@ -30,6 +31,11 @@ const T = {
   failed: '서버에 닿지 않았습니다 — 잠시 뒤 다시 합니다.',
   tooBig: (limit: number) => `CSV 파일은 ${limit}MB 까지 올립니다.`,
   remove: '올린 파일 빼기',
+  // 지금 st.file_uploader 의 글(Streamlit 이 그 꼴로 그린다).
+  drop: 'Drag and drop file here',
+  limit: (mb: number) => `Limit ${mb}MB per file • CSV`,
+  browse: 'Browse files',
+  size: (bytes: number) => (bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)}KB` : `${(bytes / 1024 / 1024).toFixed(1)}MB`),
 } as const
 
 function tell(notes: readonly AlertNote[] | undefined): void {
@@ -113,6 +119,16 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
   const texts = context?.texts
   const locked = review === null
   const limit = texts?.csvLimitMb ?? 50
+  // 올린 파일 — 상한을 넘으면 받지 않는다(지금 max_upload_size). 비우면 입력 칸도 비운다.
+  const choose = (chosen: File | null) => {
+    if (chosen && chosen.size > limit * 1024 * 1024) {
+      tellError(T.tooBig(limit))
+      chosen = null
+    }
+    setFile(chosen)
+    setReview(null)
+    if (!chosen && fileInput.current) fileInput.current.value = ''
+  }
   return (
     <Dialog title={texts?.title ?? '엑셀·CSV로 한꺼번에'} icon="upload_file" width="large" open={open} onClose={close} name="equipment_import_dialog">
       <div className="eq-import">
@@ -132,7 +148,7 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
           </StButton>
           <span className="eq-dt-spacer" />
           {target ? (
-            <a className="stl-button stl-button-secondary" href={templateHref(target)} download data-key={`equipment_import_template_${target}`}>
+            <a className="stl-button stl-button-secondary" href={templateHref(target)} download data-key={`equipment_import_template_${tableSlug(target)}`}>
               <Icon name="download" />
               <span>{texts?.templateLabel ?? 'CSV 양식 다운로드'}</span>
             </a>
@@ -159,38 +175,42 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
             <label className="stl-label" htmlFor="equipment_import_upload_v1">
               {T.upload}
             </label>
-            <div className="eq-upload-box">
+            <div
+              className="eq-upload-box"
+              data-key="equipment_import_upload_v1"
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => {
+                event.preventDefault()
+                choose(event.dataTransfer.files[0] ?? null)
+              }}
+            >
               <input
                 id="equipment_import_upload_v1"
                 ref={fileInput}
+                className="eq-upload-input"
                 type="file"
                 accept=".csv,text/csv"
-                onChange={(event) => {
-                  const chosen = event.currentTarget.files?.[0] ?? null
-                  if (chosen && chosen.size > limit * 1024 * 1024) {
-                    tellError(T.tooBig(limit))
-                    event.currentTarget.value = ''
-                    setFile(null)
-                    return
-                  }
-                  setFile(chosen)
-                }}
+                onChange={(event) => choose(event.currentTarget.files?.[0] ?? null)}
               />
-              <span className="capa-caption">{`${limit}MB · CSV`}</span>
-              {file ? (
-                <button
-                  type="button"
-                  className="eq-icon-button"
-                  aria-label={T.remove}
-                  onClick={() => {
-                    setFile(null)
-                    if (fileInput.current) fileInput.current.value = ''
-                  }}
-                >
+              <Icon name="cloud_upload" className="eq-upload-icon" />
+              <span className="eq-upload-words">
+                <span>{T.drop}</span>
+                <span className="capa-caption">{T.limit(limit)}</span>
+              </span>
+              <StButton onClick={() => fileInput.current?.click()} name="equipment_import_browse_v1">
+                {T.browse}
+              </StButton>
+            </div>
+            {file ? (
+              <div className="eq-upload-file">
+                <Icon name="description" />
+                <span>{file.name}</span>
+                <span className="capa-caption">{T.size(file.size)}</span>
+                <button type="button" className="eq-icon-button" aria-label={T.remove} onClick={() => choose(null)}>
                   <Icon name="close" />
                 </button>
-              ) : null}
-            </div>
+              </div>
+            ) : null}
           </div>
         </div>
         {review ? (

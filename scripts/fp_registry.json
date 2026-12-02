@@ -3119,6 +3119,90 @@
       ],
       "index": "hidden"
      }
+    },
+    {
+     "id": "available_equipment_status/master.template_csv",
+     "kind": "csv",
+     "apptest": {
+      "source": "download",
+      "key": "equipment_master_template_download_v3"
+     },
+     "producer": "설비 마스터 양식 — services.equipment_csv.equipment_csv_template(메뉴 「엑셀·CSV」 · 설비 저장 등급)",
+     "api": {
+      "path": "/api/v1/equipment/files",
+      "block": "available_equipment_status/master.template_csv"
+     },
+     "today": "free"
+    },
+    {
+     "id": "available_equipment_status/baseline.template_csv",
+     "kind": "csv",
+     "apptest": {
+      "source": "download",
+      "key": "equipment_baseline_template_download_v3"
+     },
+     "producer": "기존 보유대수 양식 — services.equipment_csv.baseline_csv_template(메뉴 「엑셀·CSV」 · 설비 저장 등급)",
+     "api": {
+      "path": "/api/v1/equipment/files",
+      "block": "available_equipment_status/baseline.template_csv"
+     },
+     "today": "free"
+    },
+    {
+     "id": "available_equipment_status/downtime.template_csv",
+     "kind": "csv",
+     "apptest": {
+      "source": "download",
+      "key": "equipment_downtime_template_download_v3"
+     },
+     "producer": "비가동 일정 양식 — services.equipment_csv.downtime_csv_template(메뉴 「엑셀·CSV」 · 비가동 등급)",
+     "api": {
+      "path": "/api/v1/equipment/files",
+      "block": "available_equipment_status/downtime.template_csv"
+     },
+     "today": "free"
+    },
+    {
+     "id": "available_equipment_status/master.current_csv",
+     "kind": "csv",
+     "apptest": {
+      "source": "download",
+      "key": "equipment_master_current_download_v1"
+     },
+     "producer": "설비 마스터 현재 데이터 — equipment_data_workspace._render_current_data_downloads ← load_equipment_csv_payloads · equipment_csv_bytes(편집본이 저장본과 같으면 저장 리비전 바이트) · current_data_file_name(오늘 날짜)",
+     "api": {
+      "path": "/api/v1/equipment/files",
+      "block": "available_equipment_status/master.current_csv"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status/baseline.current_csv",
+     "kind": "csv",
+     "apptest": {
+      "source": "download",
+      "key": "equipment_baseline_current_download_v1"
+     },
+     "producer": "기존 보유대수 현재 데이터 — _render_current_data_downloads ← load_equipment_csv_payloads · baseline_csv_bytes · current_data_file_name",
+     "api": {
+      "path": "/api/v1/equipment/files",
+      "block": "available_equipment_status/baseline.current_csv"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status/downtime.current_csv",
+     "kind": "csv",
+     "apptest": {
+      "source": "download",
+      "key": "equipment_downtime_current_download_v1"
+     },
+     "producer": "비가동 일정 현재 데이터 — _render_current_data_downloads ← load_equipment_csv_payloads · downtime_csv_bytes · current_data_file_name",
+     "api": {
+      "path": "/api/v1/equipment/files",
+      "block": "available_equipment_status/downtime.current_csv"
+     },
+     "today": "depends"
     }
    ]
   },

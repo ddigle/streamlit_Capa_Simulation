@@ -803,6 +803,13 @@ def _basis_words(snapshot: Any, scenario_name: str | None) -> str:
     return f"{head}{name} · 공통 대장 r{snapshot.revision.revision_no}"
 
 
+def _files_meta(today: date) -> dict[str, Any]:
+    """응답 공통 머리(서버가 본 업무 오늘 · 연 DB 정체 — 지문 도구가 견줄 날 · 원본을 맞춘다)."""
+    from capa_simulation.api.app import served_meta
+
+    return {**served_meta(), "today": today.isoformat(), "period": None, "revision": None}
+
+
 def files_payload(database: str, session: Any, frames: Frames | None, today: date) -> dict[str, Any]:
     """메뉴 「엑셀·CSV」 한 벌 — 양식 셋 · 현재 데이터 셋(바이트 · 파일 이름 · 이름표)과 캡션. 지금
     `_render_data_menu` · `_render_current_data_downloads` 와 같은 바이트 · 이름 · 등급 갈림."""
@@ -872,7 +879,7 @@ def files_payload(database: str, session: Any, frames: Frames | None, today: dat
         items.append({"kind": "current", "target": target, "label": f"{target} 현재 데이터 · {rows:,}행", "block": name, "file_name": file_name})
     return {
         "blocks": blocks,
-        "meta": {"today": today.isoformat()},
+        "meta": _files_meta(today),
         "menu": {
             "visible": visible,
             "label": DATA_MENU_LABEL,

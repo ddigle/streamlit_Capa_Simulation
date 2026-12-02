@@ -101,9 +101,14 @@ export function readFiles(draftId: string | null): Promise<FilesPayload> {
 
 const TEMPLATE_SLUGS: Record<string, string> = { '설비 마스터': 'master', '기존 보유대수': 'baseline', '비가동 일정': 'downtime' }
 
+/** 표 이름의 주소 낱말(master · baseline · downtime). */
+export function tableSlug(target: string): string {
+  return TEMPLATE_SLUGS[target] ?? 'downtime'
+}
+
 /** 고른 표의 양식 주소(<a download> — 머리 없이도 서는 읽기 창구). */
 export function templateHref(target: string): string {
-  return `${API_PREFIX}/equipment/templates/${TEMPLATE_SLUGS[target] ?? 'downtime'}`
+  return `${API_PREFIX}/equipment/templates/${tableSlug(target)}`
 }
 
 /** base64 덩이를 파일로 내려받는다(지금 st.download_button — 화면 상태를 바꾸지 않는다). */

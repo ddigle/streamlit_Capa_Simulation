@@ -125,7 +125,7 @@ def test_the_downtime_table_carries_the_saved_schedule_and_the_editor_columns(ap
     assert table["rows"][0][0] == first["설비명"]
     assert table["rows"][0][2] == pd.Timestamp(first["시작일"]).strftime("%Y-%m-%d")
     assert table["readOnly"] is None and table["stale"] is False
-    assert data["summary"]["total"] == 0
+    assert data["summary"]["pending"] == 0
 
 
 def test_an_unchanged_apply_keeps_the_draft_clean(app: Any) -> None:
@@ -134,7 +134,7 @@ def test_an_unchanged_apply_keeps_the_draft_clean(app: Any) -> None:
     table = _ok(app, "GET", path)["table"]
     reply = _ok(app, "PUT", path, {"rows": _rows(table)})
     assert reply["changed"] is False and reply["rev"] == table["rev"]
-    assert reply["summary"]["total"] == 0 and reply["changes"]["others"] == ""
+    assert reply["summary"]["pending"] == 0 and reply["changes"]["others"] == ""
 
 
 def test_a_downtime_edit_counts_as_a_change_and_saves_a_revision_the_app_reads(app: Any) -> None:
@@ -146,7 +146,7 @@ def test_a_downtime_edit_counts_as_a_change_and_saves_a_revision_the_app_reads(a
     reply = _ok(app, "PUT", path, {"rows": rows})
     assert reply["changed"] is True
     # 머리 「저장 전 변경」 은 다른 표 한 줄을 하나로 센다(지금 탭 pending) — 「리비전 저장」 이 선다.
-    assert reply["summary"]["total"] == 1
+    assert reply["summary"]["pending"] == 1 and reply["summary"]["total"] == 0
     assert reply["changes"]["others"] == "비가동 일정 1행 바뀜 — 함께 저장됩니다"
     saved = _ok(
         app,
@@ -157,7 +157,7 @@ def test_a_downtime_edit_counts_as_a_change_and_saves_a_revision_the_app_reads(a
     assert saved["saved"] is True, saved
     downtime = _snapshot_downtime()
     assert downtime.iloc[0]["상세사유"] == "DEMO 사유 고침"
-    assert saved["draft"]["summary"]["total"] == 0
+    assert saved["draft"]["summary"]["pending"] == 0
 
 
 def test_a_new_row_and_a_date_round_trip_through_the_save(app: Any) -> None:
@@ -188,8 +188,10 @@ def test_a_duplicated_key_is_a_fix_first_line_and_the_save_refuses_it(app: Any) 
         line.startswith("비가동 일정 — 설비명·비가동유형·시작일이 중복되었습니다") for line in lines
     ), lines
     assert reply["changes"]["counts"]["errors"] >= 1
-    status, body = _call(app, "POST", f"/equipment/drafts/{draft['draft_id']}/save", {})
-    assert status == 422 and "중복" in body["message"], body
+    # 저장 앞 판정(지금 `_save_revision` 첫 벽)은 거절 아닌 답 — 200 · saved False · kind error.
+    refused = _ok(app, "POST", f"/equipment/drafts/{draft['draft_id']}/save", {})
+    assert refused["saved"] is False and refused["kind"] == "error", refused
+    assert refused["message"].startswith("오류 1개를 고쳐야 저장됩니다"), refused
 
 
 def test_a_bad_date_is_refused_with_the_column_name(app: Any) -> None:
@@ -220,7 +222,7 @@ def test_bulk_delete_then_one_step_undo_restores_the_rows(app: Any) -> None:
     assert undone["toast"] == "방금 지운 행을 편집본에 되살렸습니다." and undone["tableChanged"]
     again = _ok(app, "GET", path)["table"]
     assert again["rows"] == table["rows"], "지우기 전 자리로 되돌아온다"
-    assert undone["summary"]["total"] == 0
+    assert undone["summary"]["pending"] == 0
     empty = _ok(app, "POST", f"/equipment/drafts/{draft_id}/undo", {"base": draft["base"]})
     assert empty["toast"] == "되돌릴 고침이 없습니다"
 
@@ -229,7 +231,7 @@ def test_nothing_chosen_deletes_nothing(app: Any) -> None:
     draft = _open(app)
     path = f"/equipment/drafts/{draft['draft_id']}/tables/downtime"
     reply = _ok(app, "POST", f"{path}/delete", {"keys": []})
-    assert reply["deleted"] == 0 and reply["summary"]["total"] == 0
+    assert reply["deleted"] == 0 and reply["summary"]["pending"] == 0
     assert _texts(reply["notices"]) == [equipment_tables.NOTHING_CHOSEN]
 
 
@@ -303,7 +305,7 @@ def test_the_import_preview_is_the_screen_review_and_apply_puts_it_in_the_draft(
     assert applied["message"] == (
         "붙여넣기로 1행을 편집본에 넣었습니다 — 「저장 전 변경」 에서 확인하고 리비전을 저장하세요"
     )
-    assert applied["draft"]["summary"]["total"] == 1
+    assert applied["draft"]["summary"]["pending"] == 1
     after = _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]
     assert len(after["rows"]) == len(table["rows"]) + 1
     # 통째 단계 하나 — 「한 단계 되돌리기」 가 넣기 전으로 돌린다.
@@ -519,3 +521,26 @@ def test_templates_and_current_data_are_the_screen_bytes(app: Any) -> None:
     edited = _ok(app, "GET", f"/equipment/files?draft={draft['draft_id']}")
     assert edited["menu"]["caption"].endswith(" · 저장하지 않은 변경 포함")
     assert "_edited" in edited["blocks"]["available_equipment_status/downtime.current_csv"]["file_name"]
+
+
+def test_undo_of_a_unit_delete_keeps_an_unapplied_downtime_edit(app: Any) -> None:
+    """지금 `defer_grid_undo` — 맨 위 표 단계(호기 지움 — 딸린 비가동도 뺌)가 비가동 일정을 바꾸면 적용 전
+    편집을 먼저 넣고(줄 자리가 그대로라 되돌리기를 지킴) 되돌린다. 되살린 줄과 고친 칸이 함께 남는다."""
+    draft = _open(app)
+    draft_id = draft["draft_id"]
+    path = f"/equipment/drafts/{draft_id}/tables/downtime"
+    table = _ok(app, "GET", path)["table"]
+    first, last = table["rows"][0][0], table["rows"][-1][0]
+    assert first != last
+    _ok(app, "POST", f"/equipment/drafts/{draft_id}/load", {"names": [last]})
+    op = {"op": "delete", "base": draft["base"], "ids": [f"s:{last}"]}
+    _ok(app, "POST", f"/equipment/drafts/{draft_id}/ops", {"ops": [op]})
+    current = _ok(app, "GET", path)["table"]
+    assert last not in {row[0] for row in current["rows"]}
+    rows = _rows(current)
+    rows[0]["cells"][4] = "점검"
+    undone = _ok(app, "POST", f"/equipment/drafts/{draft_id}/undo", {"base": draft["base"], "rows": rows})
+    assert str(undone["toast"]).startswith("되돌림:") and undone["tableChanged"] is True
+    after = _ok(app, "GET", path)["table"]
+    assert last in {row[0] for row in after["rows"]}
+    assert after["rows"][0][4] == "점검" and after["rows"][0][0] == first

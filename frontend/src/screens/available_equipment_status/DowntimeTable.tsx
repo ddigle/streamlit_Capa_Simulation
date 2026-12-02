@@ -35,6 +35,8 @@ const T = {
   all: '전체',
   failed: '서버에 닿지 않았습니다 — 잠시 뒤 다시 합니다.',
   blank: '(빈칸)',
+  // 날짜 칸은 지금 DateColumn 꼴(YYYY-MM-DD)로 적고 보인다 — 브라우저 날짜 칸은 그 언어 꼴로 보여 쓰지 않는다.
+  datePlaceholder: 'YYYY-MM-DD',
 } as const
 const FILTER_COLUMNS = ['설비명', '비가동유형'] as const
 const KEY_COLUMNS = [0, 1, 2] as const
@@ -92,8 +94,9 @@ export function DowntimeTable(props: {
   const [requested, setRequested] = useState<Filters>({})
   const [pending, setPending] = useState<string[][] | null>(null)
   const [busy, setBusy] = useState(false)
-  // 마지막으로 읽은 편집본 바뀜 횟수 — 표 밖(되돌리기 · 버리기 · 저장 · 넣기)에서 바뀌면 다시 읽는다.
-  const [, setSeenEpoch] = useState(epoch)
+  // 마지막으로 읽은 (편집본 번호, 바뀜 횟수) — 표 밖(되돌리기 · 버리기 · 저장 · 넣기)에서 바뀌면 다시 읽는다. 숨겼다 다시
+  // 보일 때(<Activity> 가 효과를 다시 돌림)는 같은 값이라 읽지 않는다 — 적용 전 편집이 탭을 다녀와도 남는다.
+  const seen = useRef<string | null>(null)
   const alive = useRef(true)
 
   const adopt = useCallback(
@@ -108,13 +111,15 @@ export function DowntimeTable(props: {
 
   useEffect(() => {
     alive.current = true
+    const mark = `${draftId}#${epoch}`
+    if (seen.current === mark) return
     readDowntime(draftId)
       .then((reply) => {
         if (!alive.current) return
+        seen.current = mark
         setPayload(reply.table)
         setRows(rowsOf(reply.table))
         setPending(null)
-        setSeenEpoch(epoch)
       })
       .catch((error: unknown) => {
         if (alive.current) tellText('error', 'FL-04', failText(error))
@@ -126,7 +131,6 @@ export function DowntimeTable(props: {
 
   const dirty = !sameRows(rows, payload)
   useEffect(() => onDirty(dirty), [dirty, onDirty])
-  useEffect(() => () => onDirty(false), [onDirty])
 
   const columns = useMemo(() => payload?.columns.map((column) => column.name) ?? [], [payload])
   const sent = useCallback((): SentRow[] => {
@@ -336,7 +340,8 @@ export function DowntimeTable(props: {
                         ) : (
                           <input
                             aria-label={label}
-                            type={column.kind === 'date' ? 'date' : 'text'}
+                            placeholder={column.kind === 'date' ? T.datePlaceholder : undefined}
+                            inputMode={column.kind === 'date' ? 'numeric' : undefined}
                             value={value}
                             onChange={(event) => update(row.id, index, event.currentTarget.value)}
                           />
