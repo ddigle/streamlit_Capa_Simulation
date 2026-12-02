@@ -735,6 +735,13 @@
       "source": "저장소 static/fonts/archivo-800.woff2 사본(지금 앱 글꼴)"
     },
     {
+      "path": "frontend/src/assets/fonts/source-sans-vf-upright.woff2",
+      "name": "Source Sans 3 (본문 글꼴 3.052 가변 · 바로 선 꼴)",
+      "license": "OFL-1.1",
+      "notice": "frontend/src/assets/fonts/SourceSans-OFL.txt",
+      "source": "streamlit 1.63.0 꾸러미 static/static/media/SourceSansVF-Upright.ttf.BsWL4Kly.woff2 사본 · 고지는 adobe-fonts/source-sans LICENSE.md"
+    },
+    {
       "path": "frontend/src/assets/fonts/material-symbols-rounded.woff2",
       "name": "Material Symbols Rounded (아이콘 글꼴)",
       "license": "Apache-2.0",

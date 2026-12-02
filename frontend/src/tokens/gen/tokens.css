@@ -1,4 +1,4 @@
-/* 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 95db04581d51d2f9 */
+/* 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 baa5980c71ceb583 */
 :root {
   --capa-bar-corner-radius-medium: 5px;
   --capa-bar-corner-radius-narrow: 3px;
@@ -58,6 +58,20 @@
   --capa-table-month-scroll-threshold: 8;
   --capa-table-row-height: 27px;
   --capa-transparent: rgba(0, 0, 0, 0);
+  --st-font: "Source Sans", sans-serif;
+  --st-font-sizes-two-sm: 0.75rem;
+  --st-font-sizes-sm: 0.875rem;
+  --st-font-sizes-md: 1rem;
+  --st-font-sizes-md-lg: 1.125rem;
+  --st-font-sizes-lg: 1.25rem;
+  --st-font-sizes-xl: 1.5rem;
+  --st-font-sizes-three-xl: 2.25rem;
+  --capa-type-condition-title-size: 0.8rem;
+  --capa-type-nav-home-size: 1.38rem;
+  --capa-type-toolbar-font-size: 13px;
+  --capa-type-table-progress-font-size: 11px;
+  --capa-type-heading-one-weight: 800;
+  --capa-type-heading-weight: 700;
 }
 :root,
 :root[data-theme="light"] {

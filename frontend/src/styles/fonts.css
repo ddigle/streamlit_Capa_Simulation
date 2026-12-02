@@ -16,6 +16,16 @@
   font-display: swap;
   unicode-range: U+20-7E;
 }
+/* 본문 글꼴(--st-font) — 지금 앱(Streamlit 1.63 꾸러미)이 싣는 Source Sans 3 가변 글꼴(바로 선 꼴) 과 같은 파일
+   (Adobe, SIL OFL 1.1 — 고지는 assets/fonts/SourceSans-OFL.txt). 선언도 지금 꾸러미 CSS 그대로(굵기 100–900 ·
+   font-display 없음). 한글은 이 파일에 없어 --st-font 의 sans-serif 로 떨어진다. 기울인 꼴 파일은 새 화면이 쓰지
+   않아(기울임 글 없음) 싣지 않는다. */
+@font-face {
+  font-family: 'Source Sans';
+  src: url('../assets/fonts/source-sans-vf-upright.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+}
 /* 아이콘 글꼴 — 지금 앱(Streamlit 1.63 꾸러미)이 싣는 Material Symbols Rounded 와 같은 파일(Google,
    Apache License 2.0 — 고지는 assets/fonts/MaterialSymbols-LICENSE.txt). 쓰는 아이콘만 고르는 일은 나중 몫. */
 @font-face {

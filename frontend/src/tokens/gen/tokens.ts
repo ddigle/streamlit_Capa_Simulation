@@ -1,4 +1,4 @@
-// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 95db04581d51d2f9
+// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 baa5980c71ceb583
 export const TOKENS = {
   "palettes": {
     "light": {
@@ -566,6 +566,24 @@ export const TOKENS = {
       "yellow": "#F8DABF",
       "red": "#FDBBC5"
     }
+  },
+  "streamlitType": {
+    "font": "\"Source Sans\", sans-serif",
+    "fontSizesTwoSm": "0.75rem",
+    "fontSizesSm": "0.875rem",
+    "fontSizesMd": "1rem",
+    "fontSizesMdLg": "1.125rem",
+    "fontSizesLg": "1.25rem",
+    "fontSizesXl": "1.5rem",
+    "fontSizesThreeXl": "2.25rem"
+  },
+  "appType": {
+    "conditionTitleSize": "0.8rem",
+    "navHomeSize": "1.38rem",
+    "toolbarFontSize": "13px",
+    "tableProgressFontSize": "11px",
+    "headingOneWeight": "800",
+    "headingWeight": "700"
   }
 } as const
 

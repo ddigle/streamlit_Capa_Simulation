@@ -7,8 +7,8 @@
 
 - `runtime` — 결과물에 들 수 있는 꾸러미(`dev` 가 아닌 항목). 허용: `RUNTIME_ALLOWED`.
 - `dev` — 개발 도구(결과물에 안 듦). 허용: `RUNTIME_ALLOWED` + MPL-2.0(CSS 처리기 lightningcss).
-- `bundled_files` — 꾸러미가 아닌데 결과물에 드는 파일(Archivo 글꼴 — SIL OFL 1.1, Material Symbols
-  Rounded — Apache-2.0)과 꾸러미 한 파일 안에 묶여 잠금 파일에 안 보이는 꾸러미(그림 엔진
+- `bundled_files` — 꾸러미가 아닌데 결과물에 드는 파일(Archivo · Source Sans 3 글꼴 — SIL OFL 1.1, Material
+  Symbols Rounded — Apache-2.0)과 꾸러미 한 파일 안에 묶여 잠금 파일에 안 보이는 꾸러미(그림 엔진
   plotly.js-dist-min 이 묶은 것 — 고지 `frontend/src/charts/plotly-notices.txt`). Vite 의
   `build.license` 는 npm 꾸러미만 모으고 엔진 조각의 법적 주석은 지우므로 여기 따로 적고, 빌드가 그
   고지 전문을 결과물 고지 파일 끝에 붙인다(`vite.config.ts` 의 capa-bundled-notices). 묶인 꾸러미
@@ -54,6 +54,16 @@ BUNDLED_FILES: Final = (
         "license": "OFL-1.1",
         "notice": "frontend/src/assets/fonts/OFL.txt",
         "source": "저장소 static/fonts/archivo-800.woff2 사본(지금 앱 글꼴)",
+    },
+    {
+        "path": "frontend/src/assets/fonts/source-sans-vf-upright.woff2",
+        "name": "Source Sans 3 (본문 글꼴 3.052 가변 · 바로 선 꼴)",
+        "license": "OFL-1.1",
+        "notice": "frontend/src/assets/fonts/SourceSans-OFL.txt",
+        "source": (
+            "streamlit 1.63.0 꾸러미 static/static/media/"
+            "SourceSansVF-Upright.ttf.BsWL4Kly.woff2 사본 · 고지는 adobe-fonts/source-sans LICENSE.md"
+        ),
     },
     {
         "path": "frontend/src/assets/fonts/material-symbols-rounded.woff2",

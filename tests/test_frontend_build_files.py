@@ -128,6 +128,20 @@ def test_the_font_copies_are_byte_identical_to_the_app_fonts() -> None:
         assert copy.read_bytes() == original.read_bytes(), name
 
 
+def test_the_body_font_copy_is_the_streamlit_package_file() -> None:
+    """본문 글꼴(--st-font)은 지금 앱이 싣는 Streamlit 꾸러미의 Source Sans 파일과 같은 바이트다 — 꾸러미를
+    올려 파일이 바뀌면 사본도 같이 바꾼다(두 앱 글자 폭이 갈라지지 않게)."""
+    import streamlit
+
+    media = Path(streamlit.__file__).parent / "static" / "static" / "media"
+    originals = sorted(media.glob("SourceSansVF-Upright.ttf.*.woff2"))
+    assert len(originals) == 1, originals
+    copy = FRONTEND / "src" / "assets" / "fonts" / "source-sans-vf-upright.woff2"
+    assert copy.read_bytes() == originals[0].read_bytes()
+    listed = {row["path"] for row in licenses.BUNDLED_FILES}
+    assert "frontend/src/assets/fonts/source-sans-vf-upright.woff2" in listed
+
+
 def test_hand_written_styles_use_tokens_not_color_literals() -> None:
     """손으로 쓴 CSS · TSX 에는 색 글자를 두지 않는다 — 색은 `tokens.css` 변수만(UI-ACC-01)."""
     hand_written = [

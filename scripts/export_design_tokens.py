@@ -117,6 +117,40 @@ BADGE_SHIFT: Mapping[str, float] = {"light": -0.15, "dark": 0.15}
 # 단위를 붙이는 설정 키 — Streamlit 이 px 로 읽는 맨 수.
 CONFIG_PX_KEYS = frozenset({"baseFontSize"})
 
+# 글꼴 · 글자 크기(R1 — 지금 앱 값으로 한 번에). 두 원천(`tokens.py` · `config.toml`)에 없는 값만 둔다.
+# 뿌리 글자는 설정 `baseFontSize`(`--st-base-font-size`, 14px)이고 rem 은 모두 그 위에서 잰다.
+#
+# - `streamlitType` — Streamlit 1.63 이 스스로 정하는 값. `font` 는 설정 `[theme] font` 를 적지 않았을 때의
+#   본문 글꼴(웹글꼴 Source Sans — 꾸러미가 싣는 파일, 한글은 그 뒤 `sans-serif` 로 떨어진다), `fontSizes*` 는
+#   테마 글자 크기 단계(위젯 이름 · 마크다운 · 캡션 · 단추 · 탭 · 지표 이름 · 표 칸 · 표 머리가 `sm`, 지표 값이
+#   `threeXl`). → `--st-font` · `--st-font-sizes-sm` …
+# - `appType` — 지금 앱 CSS 에 박힌 값(사이드바 `components/sidebar_style.py` · 머리 띠 툴바
+#   `alert_center_assets/alert_center.css` · 서체 `components/typography.py` · 표 진행 막대 glide range-cell).
+#   → `--capa-type-…`
+STREAMLIT_TYPE: Mapping[str, str] = {
+    "font": '"Source Sans", sans-serif',
+    "fontSizesTwoSm": "0.75rem",
+    "fontSizesSm": "0.875rem",
+    "fontSizesMd": "1rem",
+    "fontSizesMdLg": "1.125rem",
+    "fontSizesLg": "1.25rem",
+    "fontSizesXl": "1.5rem",
+    "fontSizesThreeXl": "2.25rem",
+}
+APP_TYPE: Mapping[str, str] = {
+    # 사이드바 — 「조회 조건」 0.8rem/700 · HOME 1.38rem/700(상자 머리 1rem/700 · 조건 이름 · 앱 정보 0.75rem 은
+    # Streamlit 단계 md · twoSm 그대로).
+    "conditionTitleSize": "0.8rem",
+    "navHomeSize": "1.38rem",
+    # 머리 띠 툴바 단추(Guide · Alarm · Print · 테마) — 13px · 600 · 줄 높이 1.
+    "toolbarFontSize": "13px",
+    # 표 진행 막대 칸 글 — glide range-cell 이 표 글 크기(sm 12.25px)의 0.9 를 유효 숫자 셋으로 자른 값.
+    "tableProgressFontSize": "11px",
+    # 서체 — 화면 제목(h1) 800, 소제목(h2 ~ h4) · 지표 값 · 큰 숫자 700, 모두 제목 글꼴(Archivo 부분 글꼴).
+    "headingOneWeight": "800",
+    "headingWeight": "700",
+}
+
 
 # ------------------------------------------------------------------ 설정 읽개
 
@@ -295,6 +329,8 @@ def collect() -> dict[str, Any]:
         "constants": constants,
         "streamlit": {slot: streamlit[slot] for _path, slot, _prefix in THEME_TABLES},
         "badgeInk": badge_ink,
+        "streamlitType": dict(STREAMLIT_TYPE),
+        "appType": dict(APP_TYPE),
     }
 
 
@@ -367,6 +403,10 @@ def css_sections(payload: Mapping[str, Any]) -> dict[str, list[tuple[str, str]]]
         unit = _constant_unit(name)
         stem = name.removesuffix(f"_{unit.upper()}") if unit else name
         constants.extend(css_pairs("capa", stem, value, unit))
+    for name, value in payload["streamlitType"].items():
+        constants.extend(css_pairs("st", name, value))
+    for name, value in payload["appType"].items():
+        constants.extend(css_pairs("capa-type", name, value))
     modes: dict[str, list[tuple[str, str]]] = {}
     for mode, sidebar in (("light", "sidebar"), ("dark", "darkSidebar")):
         pairs: list[tuple[str, str]] = []
