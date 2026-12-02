@@ -129,7 +129,8 @@ def test_the_font_copies_are_byte_identical_to_the_app_fonts() -> None:
 
 
 def test_the_body_font_copy_is_the_streamlit_package_file() -> None:
-    """본문 글꼴(--st-font)은 지금 앱이 싣는 Streamlit 꾸러미의 Source Sans 파일과 같은 바이트다 — 꾸러미를
+    """본문 글꼴(--st-font)은 지금 앱이 싣는 Streamlit 꾸러미의 Source Sans 파일과 같은 바이트다 —
+    꾸러미를
     올려 파일이 바뀌면 사본도 같이 바꾼다(두 앱 글자 폭이 갈라지지 않게)."""
     import streamlit
 

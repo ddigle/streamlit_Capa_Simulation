@@ -395,9 +395,11 @@ def test_load_manifest_refuses_other_shapes() -> None:
 
 
 def test_exact_binary_halves_round_away_from_zero_on_both_sides() -> None:
-    """F8 — 합성 표본에는 정확히 반에 걸린 보이는 값이 없어, 새 서버 표 글 반올림(`cell_text.js_fixed`
+    """F8 — 합성 표본에는 정확히 반에 걸린 보이는 값이 없어, 새 서버 표 글
+    반올림(`cell_text.js_fixed`
     — JS toFixed)과 지문 쪽 흉내(`fp_core.printf_cell` — sprintf-js)가 짝수 반올림으로 갈려도 지문이
-    짚지 못했다. 이진으로 정확히 반인 값(32.25 · 0.125 · 2.5)을 두 쪽이 같은 글(0 에서 먼 쪽)로 내는지
+    짚지 못했다. 이진으로 정확히 반인 값(32.25 · 0.125 · 2.5)을 두 쪽이 같은 글(0 에서 먼 쪽)로
+    내는지
     여기서 붙든다 — 파이썬 `%` 서식은 짝수 쪽(「0.12」)이라 그대로 쓰면 다르다."""
     from capa_simulation.api import cell_text
 
@@ -405,4 +407,4 @@ def test_exact_binary_halves_round_away_from_zero_on_both_sides() -> None:
     for value, digits, unit, shown in pairs:
         assert fp_core.printf_cell(value, f"%.{digits}f{unit}") == shown
         assert cell_text.fixed_unit(value, digits, unit) == shown
-    assert "%.2f" % 0.125 == "0.12"
+    assert "%.2f" % 0.125 == "0.12"  # noqa: UP031 — printf 꼴 반올림 자체를 본다

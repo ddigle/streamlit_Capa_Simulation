@@ -1,4 +1,5 @@
-# Purpose: React 가용설비 불러오기 줄 글 표(Loader.tsx LT)가 지금 표 컴포넌트(grid.js) 글과 같은지 맞댄다.
+# Purpose: React 가용설비 불러오기 줄 글 표(Loader.tsx LT)가 지금 표 컴포넌트(grid.js) 글과 같은지
+# 맞댄다.
 
 """가용설비 설비 마스터 불러오기 줄(`frontend/.../Loader.tsx` 의 `LT`)은 지금 표 컴포넌트
 (`equipment_master_grid_assets/grid.js`)의 글을 손으로 옮긴 글 표다(결정 4 의 예외 — 가정 B3 에
@@ -15,9 +16,7 @@ LOADER = ROOT / "frontend" / "src" / "screens" / "available_equipment_status" / 
 GRID_JS = (
     ROOT / "src" / "capa_simulation" / "components" / "equipment_master_grid_assets" / "grid.js"
 )
-ENTRY = re.compile(
-    r"^\s*(\w+):\s*(?:'((?:[^'\\]|\\.)*)'|\([^)]*\)\s*=>\s*`([^`]*)`)", re.MULTILINE
-)
+ENTRY = re.compile(r"^\s*(\w+):\s*(?:'((?:[^'\\]|\\.)*)'|\([^)]*\)\s*=>\s*`([^`]*)`)", re.MULTILINE)
 
 
 def _text_table() -> dict[str, list[str]]:
@@ -40,9 +39,8 @@ def test_every_loader_text_is_the_current_grid_text() -> None:
     assert len(table) >= 30 and {"placeholder", "alertsTip", "firstTip", "matchAll"} <= set(table)
     grid = GRID_JS.read_text(encoding="utf-8")
     missing = {
-        key: part
-        for key, parts in table.items()
-        for part in parts
-        if part.strip() not in grid
+        key: part for key, parts in table.items() for part in parts if part.strip() not in grid
     }
-    assert not missing, f"grid.js 에 없는 불러오기 줄 글(지금 글이 바뀌었으면 Loader.tsx 도): {missing}"
+    assert not missing, (
+        f"grid.js 에 없는 불러오기 줄 글(지금 글이 바뀌었으면 Loader.tsx 도): {missing}"
+    )

@@ -1,20 +1,27 @@
-# Purpose: Guide 원문(마크다운)을 지금 앱 st.markdown 과 같은 풀이의 글 나무로 바꿔 화면이 그리기만 하게 한다.
+# Purpose: Guide 원문(마크다운)을 지금 앱 st.markdown 과 같은 풀이의 글 나무로 바꿔 화면이 그리기만
+# 하게 한다.
 
 """Guide 글 나무(L50 권장 — 서버가 보기 좋은 글로 바꿔 내린다).
 
-지금 앱은 Guide 원문(`guides/<화면>.md`)을 `st.markdown` 으로 그린다 — 브라우저의 CommonMark + GFM 풀이다.
-새 서버는 같은 풀이 규칙으로 원문을 **글 나무**로 바꿔 내리고, 화면은 정해 둔 태그만 그린다(HTML 글을
+지금 앱은 Guide 원문(`guides/<화면>.md`)을 `st.markdown` 으로 그린다 — 브라우저의 CommonMark + GFM
+풀이다.
+새 서버는 같은 풀이 규칙으로 원문을 **글 나무**로 바꿔 내리고, 화면은 정해 둔 태그만 그린다(HTML
+글을
 내리지 않는다 — 화면이 innerHTML 을 쓰지 않는다). 원문은 요청마다 다시 읽는다 — 지금처럼 글만 고치면
 다음 Guide 부터 바뀐다(배포 없이).
 
-마디는 글자(`str`) 또는 `{"tag": 태그, "children": [...]}` 이고, 번호 목록은 `start`(1 이 아닐 때), 표
+마디는 글자(`str`) 또는 `{"tag": 태그, "children": [...]}` 이고, 번호 목록은 `start`(1 이 아닐 때),
+표
 칸은 `align`(정렬 줄이 정했을 때)을 더 단다. 태그는 `TAGS` 뿐이다.
 
 풀이 범위 — Guide 원문이 쓰는 꼴만(`unsupported` 가 원문 전부를 훑어 모르는 꼴을 시험에서 막는다):
 
-- 블록: ATX 머리(`#` ~ `######`) · 문단(줄바꿈은 그대로 — 브라우저가 빈칸으로 보인다) · 글머리표 · 번호
-  목록(겹침 · 이어 쓰는 줄 · 게으른 이어짐 · 느슨한 목록은 칸마다 문단) · GFM 표(정렬 줄) · 들여 쓴 코드(4칸).
-- 줄 안: 코드(백틱) · 역슬래시 풀기 · 굵게 · 기울임(`*` · `_` — CommonMark 둘레 규칙과 「셋의 배수」 규칙) ·
+- 블록: ATX 머리(`#` ~ `######`) · 문단(줄바꿈은 그대로 — 브라우저가 빈칸으로 보인다) · 글머리표 ·
+번호
+  목록(겹침 · 이어 쓰는 줄 · 게으른 이어짐 · 느슨한 목록은 칸마다 문단) · GFM 표(정렬 줄) · 들여 쓴
+  코드(4칸).
+- 줄 안: 코드(백틱) · 역슬래시 풀기 · 굵게 · 기울임(`*` · `_` — CommonMark 둘레 규칙과 「셋의 배수」
+규칙) ·
   지움선(`~` · `~~` — GFM).
 - 없는 것: 링크 · 그림 · 인용 · 펜스 코드 · HTML · 밑줄 머리(setext) · 가로줄 · 줄 끝 강제 줄바꿈.
 """
@@ -42,14 +49,18 @@ _ITEM: Final = re.compile(r"^( {0,3})([-*+]|\d{1,9}[.)])(?=[ \t]|$)")
 _DELIMITER_CELL: Final = re.compile(r"^:?-+:?$")
 _ASCII_PUNCTUATION: Final = frozenset("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~")
 
-# 원문에 있으면 이 풀이가 지금 화면과 다르게 그릴 꼴(`unsupported`) — 링크 · 그림 · 인용 · 펜스 코드 ·
+# 원문에 있으면 이 풀이가 지금 화면과 다르게 그릴 꼴(`unsupported`) — 링크 · 그림 · 인용 · 펜스 코드
+# ·
 # HTML 태그 · 가로줄(밑줄 머리 포함) · 줄 끝 강제 줄바꿈.
 _UNSUPPORTED: Final = (
     ("링크 · 그림", re.compile(r"!?\[[^\]]*\]\([^)]*\)")),
     ("인용", re.compile(r"^ {0,3}>")),
     ("펜스 코드", re.compile(r"^ {0,3}(```|~~~)")),
     ("HTML", re.compile(r"</?[A-Za-z][A-Za-z0-9-]*(?:\s[^>]*)?/?>")),
-    ("가로줄 · 밑줄 머리", re.compile(r"^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}|=+)[ \t]*$")),
+    (
+        "가로줄 · 밑줄 머리",
+        re.compile(r"^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}|=+)[ \t]*$"),
+    ),
     ("강제 줄바꿈", re.compile(r"(?:  |\\)$")),
 )
 
@@ -174,7 +185,8 @@ def _merge(nodes: list[Node]) -> list[Node]:
 
 
 def inline(text: str) -> list[Node]:
-    """줄 안 풀이 — CommonMark 「강조 처리」 를 그대로 따른다(가장 가까운 여는 표지를 찾아 감싼다)."""
+    """줄 안 풀이 — CommonMark 「강조 처리」 를 그대로 따른다(가장 가까운 여는 표지를 찾아
+    감싼다)."""
     nodes, delims = _scan(text)
     # 마디 목록은 감쌀 때 줄어드므로 표지 자리를 마디 자체(표지 글 조각 상자)로 다시 잡는다.
     slots: list[list[Node]] = [[node] for node in nodes]
@@ -242,7 +254,8 @@ def _finish(nodes: list[Node]) -> list[Node]:
 
 
 def _item_start(line: str) -> tuple[str, int, int | None, int] | None:
-    """목록 칸 첫 줄이면 (표지 꼴, 내용 들여쓰기, 번호, 표지 들여쓰기). 표지 꼴은 글머리 글자 또는 번호 끝
+    """목록 칸 첫 줄이면 (표지 꼴, 내용 들여쓰기, 번호, 표지 들여쓰기). 표지 꼴은 글머리 글자 또는
+    번호 끝
     글자(`.` · `)`) — 꼴이 바뀌면 새 목록이다."""
     matched = _ITEM.match(line)
     if matched is None:
@@ -326,9 +339,7 @@ def _table(lines: list[str], index: int, aligns: list[str]) -> tuple[dict[str, A
 
     def row(line: str, tag: str) -> dict[str, Any]:
         cells = (_cells(line) + [""] * width)[:width]
-        return _el(
-            "tr", [_el(tag, inline(cell), align=align[at]) for at, cell in enumerate(cells)]
-        )
+        return _el("tr", [_el(tag, inline(cell), align=align[at]) for at, cell in enumerate(cells)])
 
     head = _el("thead", [row(lines[index], "th")])
     body: list[Node] = []
@@ -537,7 +548,8 @@ def _parse(lines: list[str]) -> tuple[list[Node], str | None]:
 
 
 def _list_tail(listed: dict[str, Any], lines: list[str], index: int) -> str | None:
-    """목록이 끝 블록이면 그 마지막 칸이 문단으로 끝났을 때만 게으른 이어짐을 받는다(빈 줄로 끝났으면 아님)."""
+    """목록이 끝 블록이면 그 마지막 칸이 문단으로 끝났을 때만 게으른 이어짐을 받는다(빈 줄로
+    끝났으면 아님)."""
     if index > 0 and _blank(lines[index - 1]):
         return None
     last = listed["children"][-1] if listed["children"] else None
@@ -546,8 +558,10 @@ def _list_tail(listed: dict[str, Any], lines: list[str], index: int) -> str | No
     tail = last["children"][-1]
     if isinstance(tail, dict) and tail.get("tag") in ("ul", "ol"):
         return _list_tail(tail, lines, index)
-    if isinstance(tail, dict) and tail.get("tag") in ("table", "pre") or (
-        isinstance(tail, dict) and str(tail.get("tag", "")).startswith("h")
+    if (
+        isinstance(tail, dict)
+        and tail.get("tag") in ("table", "pre")
+        or (isinstance(tail, dict) and str(tail.get("tag", "")).startswith("h"))
     ):
         return None
     return "p"

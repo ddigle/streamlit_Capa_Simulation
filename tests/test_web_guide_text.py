@@ -2,8 +2,10 @@
 
 """Guide 글 나무(`api.guide_text` — L50 권장: 서버가 바꿔 내리고 화면은 그리기만).
 
-지금 화면은 원문을 `st.markdown`(CommonMark + GFM)으로 그린다. 이 시험은 그 풀이에서 Guide 원문이 기대는
-꼴(겹친 목록 · 번호 목록 · 느슨한 목록 · 게으른 이어짐 · 표 정렬 · 코드 · 역슬래시 · 한글 곁 굵게)을 못박고,
+지금 화면은 원문을 `st.markdown`(CommonMark + GFM)으로 그린다. 이 시험은 그 풀이에서 Guide 원문이
+기대는
+꼴(겹친 목록 · 번호 목록 · 느슨한 목록 · 게으른 이어짐 · 표 정렬 · 코드 · 역슬래시 · 한글 곁 굵게)을
+못박고,
 원문 전부가 이 풀이가 아는 꼴만 쓰는지 훑는다. 두 앱의 Guide 대화상자 DOM 을 견준 기록은 갈래 기록에
 있다(스물두 원문 모두 같음 — 브라우저 판).
 """
@@ -82,7 +84,11 @@ def test_a_lazy_line_continues_the_item_paragraph() -> None:
 def test_tables_carry_alignment_and_escaped_pipes() -> None:
     tree = guide_tree("| 이름 | 값 |\n|:--|--:|\n| `a\\|b` | **2** |\n")
     head, body = tree[0]["children"]
-    assert head["children"][0]["children"][0] == {"tag": "th", "children": ["이름"], "align": "left"}
+    assert head["children"][0]["children"][0] == {
+        "tag": "th",
+        "children": ["이름"],
+        "align": "left",
+    }
     assert body["children"][0]["children"] == [
         {"tag": "td", "children": [{"tag": "code", "children": ["a|b"]}], "align": "left"},
         {"tag": "td", "children": [{"tag": "strong", "children": ["2"]}], "align": "right"},
@@ -104,7 +110,8 @@ def test_inline_follows_the_commonmark_flanking_rules() -> None:
 
 @pytest.mark.parametrize("path", GUIDES, ids=lambda path: path.stem)
 def test_every_guide_uses_only_what_the_converter_draws_like_the_current_screen(path: Path) -> None:
-    """원문에 링크 · 인용 · 펜스 코드 · HTML · 가로줄 · 강제 줄바꿈이 생기면 이 풀이를 넓혀야 한다(지금
+    """원문에 링크 · 인용 · 펜스 코드 · HTML · 가로줄 · 강제 줄바꿈이 생기면 이 풀이를 넓혀야
+    한다(지금
     화면과 다르게 그리게 된다). 나무는 정해 둔 태그만 쓴다."""
     text = path.read_text(encoding="utf-8")
     assert unsupported(text) == []
@@ -114,7 +121,8 @@ def test_every_guide_uses_only_what_the_converter_draws_like_the_current_screen(
 
 
 def test_the_screen_renderer_draws_exactly_the_server_tags() -> None:
-    """화면 그리기(`ui/GuideTree.tsx`)가 받는 태그 목록이 서버 나무의 태그와 같다 — 한쪽만 늘면 그 마디를
+    """화면 그리기(`ui/GuideTree.tsx`)가 받는 태그 목록이 서버 나무의 태그와 같다 — 한쪽만 늘면 그
+    마디를
     버리거나 그리지 못한다."""
     source = RENDERER.read_text(encoding="utf-8")
     listed = re.search(r"GUIDE_TAGS = new Set\(\[(.*?)\]\)", source, re.S)

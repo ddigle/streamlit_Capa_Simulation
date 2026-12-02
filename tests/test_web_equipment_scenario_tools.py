@@ -530,8 +530,9 @@ def test_equipment_scenario_tables_size_unset_columns_to_their_text(world: Any) 
     assert by_name["배치"]["width"] == "medium"
     auto = [column for column in revisions if column["name"] not in ("출처", "배치")]
     assert auto and all(44 <= column["px"] <= 438 and "width" not in column for column in auto)
-    # 글 폭 어림은 공용 표 글꼴(12.25px Source Sans)로 잰 글자 폭 + 칸 안 여백 14 — 저장시각 「YYYY-MM-DD HH:MM」
-    # 열여섯 글자는 지금 표처럼 100 ~ 120px 안팎(넉넉한 어림 144px 이 11칸 표를 밀었다 — 4차).
+    # 글 폭 어림은 공용 표 글꼴(12.25px Source Sans)로 잰 글자 폭 + 칸 안 여백 14 — 저장시각
+    # 「YYYY-MM-DD HH:MM」 열여섯 글자는 지금 표처럼 100 ~ 120px 안팎(넉넉한 어림 144px 이 11칸 표를
+    # 밀었다 — 4차).
     assert 100 <= by_name["저장시각"]["px"] <= 125
     scenarios = data["blocks"]["scenario_management@설비 시나리오/scenarios"]["columns"]
     assert all("px" in column for column in scenarios)

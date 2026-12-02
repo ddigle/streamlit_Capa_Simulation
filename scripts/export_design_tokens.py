@@ -2,7 +2,8 @@
 
 """색 · 글꼴 · 간격 값 뽑기(결정 5 — 파이썬이 주인).
 
-원천은 둘이고, 두 원천에 없는 글꼴 · 글자 크기 값 두 묶음(`STREAMLIT_TYPE` · `APP_TYPE` — 아래 상수의 주석에 출처)을
+원천은 둘이고, 두 원천에 없는 글꼴 · 글자 크기 값 두 묶음(`STREAMLIT_TYPE` · `APP_TYPE` — 아래
+상수의 주석에 출처)을
 이 파일에 둔다.
 
 - `src/capa_simulation/design/tokens.py` — 두 팔레트(`_PALETTES` 의 `light` · `dark`)와 테마 무관
@@ -30,7 +31,8 @@
 - `tokens.ts` — 같은 값을 열쇠 그대로(그림 감싸개 · 캔버스가 JS 로 읽을 때).
 - `tokens.json` — 원값(시험 · 문서용).
 
-글꼴 · 글자 크기 두 묶음은 `:root` 테마 무관 칸에 `--st-font` · `--st-font-sizes-*`(Streamlit 이 스스로 정하는 값)와
+글꼴 · 글자 크기 두 묶음은 `:root` 테마 무관 칸에 `--st-font` · `--st-font-sizes-*`(Streamlit 이
+스스로 정하는 값)와
 `--capa-type-*`(지금 앱 CSS 에 박힌 값)로 나간다.
 
 머리 줄의 지문은 원천 파일 바이트가 아니라 **뽑은 값**의 sha256 이다 — 주석만 고쳐도, 줄 끝이
@@ -121,15 +123,20 @@ BADGE_SHIFT: Mapping[str, float] = {"light": -0.15, "dark": 0.15}
 # 단위를 붙이는 설정 키 — Streamlit 이 px 로 읽는 맨 수.
 CONFIG_PX_KEYS = frozenset({"baseFontSize"})
 
-# 글꼴 · 글자 크기(R1 — 지금 앱 값으로 한 번에). 두 원천(`tokens.py` · `config.toml`)에 없는 값만 둔다.
+# 글꼴 · 글자 크기(R1 — 지금 앱 값으로 한 번에). 두 원천(`tokens.py` · `config.toml`)에 없는 값만
+# 둔다.
 # 뿌리 글자는 설정 `baseFontSize`(`--st-base-font-size`, 14px)이고 rem 은 모두 그 위에서 잰다.
 #
-# - `streamlitType` — Streamlit 1.63 이 스스로 정하는 값. `font` 는 설정 `[theme] font` 를 적지 않았을 때의
-#   본문 글꼴(웹글꼴 Source Sans — 꾸러미가 싣는 파일, 한글은 그 뒤 `sans-serif` 로 떨어진다), `fontSizes*` 는
-#   테마 글자 크기 단계(위젯 이름 · 마크다운 · 캡션 · 단추 · 탭 · 지표 이름 · 표 칸 · 표 머리가 `sm`, 지표 값이
+# - `streamlitType` — Streamlit 1.63 이 스스로 정하는 값. `font` 는 설정 `[theme] font` 를 적지
+# 않았을 때의
+#   본문 글꼴(웹글꼴 Source Sans — 꾸러미가 싣는 파일, 한글은 그 뒤 `sans-serif` 로 떨어진다),
+# `fontSizes*` 는
+#   테마 글자 크기 단계(위젯 이름 · 마크다운 · 캡션 · 단추 · 탭 · 지표 이름 · 표 칸 · 표 머리가
+# `sm`, 지표 값이
 #   `threeXl`). → `--st-font` · `--st-font-sizes-sm` …
 # - `appType` — 지금 앱 CSS 에 박힌 값(사이드바 `components/sidebar_style.py` · 머리 띠 툴바
-#   `alert_center_assets/alert_center.css` · 서체 `components/typography.py` · 표 진행 막대 glide range-cell).
+#   `alert_center_assets/alert_center.css` · 서체 `components/typography.py` · 표 진행 막대 glide
+# range-cell).
 #   → `--capa-type-…`
 STREAMLIT_TYPE: Mapping[str, str] = {
     "font": '"Source Sans", sans-serif',
@@ -142,15 +149,18 @@ STREAMLIT_TYPE: Mapping[str, str] = {
     "fontSizesThreeXl": "2.25rem",
 }
 APP_TYPE: Mapping[str, str] = {
-    # 사이드바 — 「조회 조건」 0.8rem/700 · HOME 1.38rem/700(상자 머리 1rem/700 · 조건 이름 · 앱 정보 0.75rem 은
+    # 사이드바 — 「조회 조건」 0.8rem/700 · HOME 1.38rem/700(상자 머리 1rem/700 · 조건 이름 · 앱
+    # 정보 0.75rem 은
     # Streamlit 단계 md · twoSm 그대로).
     "conditionTitleSize": "0.8rem",
     "navHomeSize": "1.38rem",
     # 머리 띠 툴바 단추(Guide · Alarm · Print · 테마) — 13px · 600 · 줄 높이 1.
     "toolbarFontSize": "13px",
-    # 표 진행 막대 칸 글 — glide range-cell 이 표 글 크기(sm 12.25px)의 0.9 를 유효 숫자 셋으로 자른 값.
+    # 표 진행 막대 칸 글 — glide range-cell 이 표 글 크기(sm 12.25px)의 0.9 를 유효 숫자 셋으로 자른
+    # 값.
     "tableProgressFontSize": "11px",
-    # 서체 — 화면 제목(h1) 800, 소제목(h2 ~ h4) · 지표 값 · 큰 숫자 700, 모두 제목 글꼴(Archivo 부분 글꼴).
+    # 서체 — 화면 제목(h1) 800, 소제목(h2 ~ h4) · 지표 값 · 큰 숫자 700, 모두 제목 글꼴(Archivo 부분
+    # 글꼴).
     "headingOneWeight": "800",
     "headingWeight": "700",
 }

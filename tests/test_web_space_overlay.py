@@ -276,7 +276,9 @@ def test_a_save_that_first_meets_a_common_save_is_refused_like_the_page(
     _apply_eq02(app, editor_calls)
     _common_save(page_repo, EQ_02=("설비이력", "남의 공통 편집"))
     app.button(key="space_layout_save").click().run()
-    page_errors = [str(item.value) for item in app.error if "저장하지 않았습니다" in str(item.value)]
+    page_errors = [
+        str(item.value) for item in app.error if "저장하지 않았습니다" in str(item.value)
+    ]
     assert len(page_errors) == 1 and "다시 열었습니다" in page_errors[0], page_errors
     page_notice = _page_notice(app, "다시 얹었습니다")
 
@@ -290,7 +292,9 @@ def test_a_save_that_first_meets_a_common_save_is_refused_like_the_page(
     assert status == 200 and refused["saved"] is False, refused
     assert refused["message"] == plain_text(page_errors[0])
     assert refused["rebuilt"] == plain_text(page_notice)
-    assert refused["rebuiltShort"] == "다른 사용자가 공통 대장 r2를 저장해 내 설비 편집을 버렸습니다"
+    assert refused["rebuiltShort"] == (
+        "다른 사용자가 공통 대장 r2를 저장해 내 설비 편집을 버렸습니다"
+    )
     assert refused["summary"]["pending"] is True
     assert api_repo.latest_revision_id() == common_before
     assert _scenario(api_repo, api_setup).latest_layout_unit_count == layouts_before

@@ -193,12 +193,17 @@ def _cell(value: Any, text: str | None = None) -> dict[str, Any]:
     return {"value": value, "text": text if text is not None else str(value)}
 
 
-# 칸 폭을 정하지 않은 칸의 글 폭 어림(px) — 지금 `st.dataframe`(glide)은 그런 칸을 머리 · 칸 글 폭 + 칸 안
+# 칸 폭을 정하지 않은 칸의 글 폭 어림(px) — 지금 `st.dataframe`(glide)은 그런 칸을 머리 · 칸 글 폭 +
+# 칸 안
 # 여백(좌우 0.5rem = 7)으로 잡고 최소 3.125rem(44) · 자동 최대 31.25rem(438)에 가둔다. 새 표
-# (`DataTable` — 공용 표 글꼴 토큰 R1: 12.25px 「Source Sans」 · 한글은 sans-serif)에서 잰 글자 폭(머리 없는
-# Chrome): 한글 11.27, 그 밖 넓은 글자(— · ① 등) 12.25 이하, 숫자 6.09 · 소문자 6 안팎, 대문자 7.5 안팎,
-# 빈칸 2.45, 그 밖 문장 부호 3.8 이하. 여백은 glide 와 같은 칸 안 여백 14(칸 선은 그 안). 4차 판 12.5px
-# 「Noto Sans KR」 값 그대로면 11칸 리비전 표가 93px 밀렸다 — 지금 표는 같은 표가 꼭 맞는다(자동 칸 합 791 +
+# (`DataTable` — 공용 표 글꼴 토큰 R1: 12.25px 「Source Sans」 · 한글은 sans-serif)에서 잰 글자
+# 폭(머리 없는
+# Chrome): 한글 11.27, 그 밖 넓은 글자(— · ① 등) 12.25 이하, 숫자 6.09 · 소문자 6 안팎, 대문자 7.5
+# 안팎,
+# 빈칸 2.45, 그 밖 문장 부호 3.8 이하. 여백은 glide 와 같은 칸 안 여백 14(칸 선은 그 안). 4차 판
+# 12.5px
+# 「Noto Sans KR」 값 그대로면 11칸 리비전 표가 93px 밀렸다 — 지금 표는 같은 표가 꼭 맞는다(자동 칸
+# 합 791 +
 # 출처 112 + 배치 200 = 1103, 합성 표본).
 _HANGUL_PX: Final = 11.3
 _WIDE_CHAR_PX: Final = 12.25

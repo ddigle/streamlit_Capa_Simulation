@@ -7,7 +7,8 @@
 
 - `runtime` — 결과물에 들 수 있는 꾸러미(`dev` 가 아닌 항목). 허용: `RUNTIME_ALLOWED`.
 - `dev` — 개발 도구(결과물에 안 듦). 허용: `RUNTIME_ALLOWED` + MPL-2.0(CSS 처리기 lightningcss).
-- `bundled_files` — 꾸러미가 아닌데 결과물에 드는 파일(Archivo · Source Sans 3 글꼴 — SIL OFL 1.1, Material
+- `bundled_files` — 꾸러미가 아닌데 결과물에 드는 파일(Archivo · Source Sans 3 글꼴 — SIL OFL 1.1,
+Material
   Symbols Rounded — Apache-2.0)과 꾸러미 한 파일 안에 묶여 잠금 파일에 안 보이는 꾸러미(그림 엔진
   plotly.js-dist-min 이 묶은 것 — 고지 `frontend/src/charts/plotly-notices.txt`, Altair 그림 엔진의
   vega-embed · d3-delaunay 가 묶은 것 — 고지 `frontend/src/charts/vega-notices.txt`). Vite 의
@@ -66,7 +67,8 @@ BUNDLED_FILES: Final = (
         "notice": "frontend/src/assets/fonts/SourceSans-OFL.txt",
         "source": (
             "streamlit 1.63.0 꾸러미 static/static/media/"
-            "SourceSansVF-Upright.ttf.BsWL4Kly.woff2 사본 · 고지는 adobe-fonts/source-sans LICENSE.md"
+            "SourceSansVF-Upright.ttf.BsWL4Kly.woff2 사본 · "
+            "고지는 adobe-fonts/source-sans LICENSE.md"
         ),
     },
     {

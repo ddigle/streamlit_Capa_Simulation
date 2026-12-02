@@ -178,8 +178,10 @@ GUIDES_DIR: Final = settings.PROJECT_ROOT / "src" / "capa_simulation" / "guides"
 
 
 def guide_view(request: Request) -> JSONResponse:
-    """화면 Guide(A12) — `guides/<화면 id>.md` 원문을 서버가 글 나무로 바꿔 낸다(`guide_text` — L50 권장,
-    지금 `st.markdown` 과 같은 풀이). 화면은 그 나무를 그리기만 한다. 원문은 요청마다 읽는다(글만 고치면
+    """화면 Guide(A12) — `guides/<화면 id>.md` 원문을 서버가 글 나무로 바꿔 낸다(`guide_text` — L50
+    권장,
+    지금 `st.markdown` 과 같은 풀이). 화면은 그 나무를 그리기만 한다. 원문은 요청마다 읽는다(글만
+    고치면
     다음 Guide 부터 바뀐다).
 
     잠긴 Admin Area 의 Guide 는 내지 않는다 — 지금 화면은 잠금 안내 뒤 멈춰 Guide 를 그리지

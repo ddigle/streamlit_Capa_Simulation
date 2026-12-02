@@ -21,8 +21,10 @@
    일(사전 작업 12 본판)이 아직이라, 열면 모두 「신원 없음 → 열람」 이 되거나 문지기 없이 열린다.
    꺼짐이어도 **운영 설정**(`APP_ENV`)이면 띄우지 않는다 — 모두 관리자 판정에 문지기도 없다.
 2. DB 폴더를 받았으면 **두 DB 마이그레이션**을 건다(`migrate_databases`) — 지금 앱은 저장소를 처음
-   열 때(첫 접속 회차 · 설비 화면)다. 실패하면 띄우지 않고 지금 앱 시작 실패 판의 경고 한 줄을 까닭으로
-   낸다. 첫 시나리오 올리기(빈 저장소의 내장 시드 · 공식버전)는 여기서 하지 않는다 — 화면이 처음 물을 때
+   열 때(첫 접속 회차 · 설비 화면)다. 실패하면 띄우지 않고 지금 앱 시작 실패 판의 경고 한 줄을
+   까닭으로
+   낸다. 첫 시나리오 올리기(빈 저장소의 내장 시드 · 공식버전)는 여기서 하지 않는다 — 화면이 처음
+   물을 때
    계산 입구가 한 번 한다(`calc_entry`).
 3. 등급 판정기를 꽂고 꽂혔는지 단언한다(`request_context.install_api_judge`).
 
@@ -103,7 +105,8 @@ SIMULATION_DB_NAME: Final = "capa_simulation.duckdb"
 EQUIPMENT_DB_NAME: Final = "equipment_availability.duckdb"
 
 
-# 시작 때 마이그레이션이 멈춘 까닭 한 줄 — 지금 앱 시작 실패 판(`components/boot_stop.py` 의 `HELD_LINE` ·
+# 시작 때 마이그레이션이 멈춘 까닭 한 줄 — 지금 앱 시작 실패 판(`components/boot_stop.py` 의
+# `HELD_LINE` ·
 # `UPDATE_LINE`)과 같은 글이다(시험이 맞댄다). 그 판은 Streamlit 을 들이므로 여기서 부르지 않는다.
 START_LOCKED_LINE: Final = "지금은 데이터를 열 수 없습니다 — 개발자에게 알려 주세요"
 START_UPDATE_LINE: Final = "앱 업데이트를 마치지 못했습니다 — 개발자가 고칠 때까지 열 수 없습니다"
@@ -146,9 +149,11 @@ def use_data_dir(folder: Path) -> None:
 
 
 def _migration_stop_line(exc: BaseException) -> str:
-    """마이그레이션 실패 → 경고 한 줄. 판 올리기 실패(`MigrationFailed`)는 다시 해도 같아 「앱 업데이트를
+    """마이그레이션 실패 → 경고 한 줄. 판 올리기 실패(`MigrationFailed`)는 다시 해도 같아 「앱
+    업데이트를
     마치지 못했습니다」, 그 밖(다른 프로세스가 쥔 잠김 · 열기 · 쓰기 실패)은 「지금은 데이터를 열 수
-    없습니다」 다 — 지금 판의 갈래와 같은 글(시작 거절에는 「다시 시도」 가 없어 까닭 낱말은 원문이 말한다)."""
+    없습니다」 다 — 지금 판의 갈래와 같은 글(시작 거절에는 「다시 시도」 가 없어 까닭 낱말은 원문이
+    말한다)."""
     from capa_simulation.persistence._migration_core import MigrationFailed
 
     return START_UPDATE_LINE if isinstance(exc, MigrationFailed) else START_LOCKED_LINE
@@ -158,8 +163,10 @@ def migrate_databases(simulation: Path, equipment: Path) -> tuple[tuple[int, ...
     """두 DB 의 마이그레이션을 서버 시작 때 한 번 건다 — 적용한 번호(시뮬레이션, 설비)를 돌려준다.
 
     지금 앱과 같은 저장소 함수(`initialize()`)를 그대로 부른다. 뒤 요청이 여는 캐시 저장소
-    (`persistence.cache.get_scenario_repository` 등)가 다시 불러도 적용할 것이 없다. 공용 표시순서 첫 판은
-    마이그레이션이 아니라 그 캐시 저장소가 처음 설 때 그대로 쓴다. 설비 DB 파일이 없으면 지금 앱이 설비
+    (`persistence.cache.get_scenario_repository` 등)가 다시 불러도 적용할 것이 없다. 공용 표시순서
+    첫 판은
+    마이그레이션이 아니라 그 캐시 저장소가 처음 설 때 그대로 쓴다. 설비 DB 파일이 없으면 지금 앱이
+    설비
     화면을 처음 열 때처럼 새로 만든다. 앱 자신의 쓰기라 사람 등급으로 막지 않는다(`as_system`).
     실패하면 `HostStartError`(띄우지 않음 — 까닭은 지금 앱 시작 실패 판의 경고 한 줄 + 원문).
     """
@@ -175,7 +182,8 @@ def migrate_databases(simulation: Path, equipment: Path) -> tuple[tuple[int, ...
         from capa_simulation.persistence._migration_core import MigrationFailed
 
         # 원문은 판 올리기 실패가 감싼 DuckDB 오류면 그것(지금 판 `boot_stop._source` 와 같은 고름).
-        source = error.__cause__ if isinstance(error, MigrationFailed) and error.__cause__ else error
+        cause = error.__cause__
+        source = cause if isinstance(error, MigrationFailed) and cause is not None else error
         original = " ".join(str(source).split())[:START_ORIGINAL_LIMIT]
         kind = type(source).__name__
         raise HostStartError(
@@ -319,7 +327,8 @@ def create_host(
     _check_startable()
     identity: str | None = None
     if data_dir is not None:
-        # 폴더 확인 · 입력 정체 · 마이그레이션을 전역 값을 바꾸기 **앞**에 한다 — 멈추면 아무것도 바뀌지 않는다.
+        # 폴더 확인 · 입력 정체 · 마이그레이션을 전역 값을 바꾸기 **앞**에 한다 — 멈추면 아무것도
+        # 바뀌지 않는다.
         # 입력 정체는 마이그레이션 앞 바이트다(지문 도구가 지금 앱 쪽과 같은 입력을 쟀는지 맞댄다).
         simulation, equipment = data_paths(data_dir)
         identity = database_identity(simulation, equipment) if input_identity else None
