@@ -817,14 +817,17 @@ async def floor_states_save_route(request: Request) -> JSONResponse:
 
 
 def _summary(context: SpaceContext) -> dict[str, Any]:
-    from capa_simulation.api.space_draft import REBUILT_MESSAGE, open_draft, summary
+    from capa_simulation.api.space_draft import open_draft, summary
     from capa_simulation.api.space_editor import _edit_mode
 
     opened = open_draft(context, create=False)
-    made = summary(
-        context, opened.draft, editable=bool(_edit_mode(context, opened.draft).layout_editable)
-    )
-    return {**made, "rebuilt": REBUILT_MESSAGE if opened.rebuilt else None}
+    mode = _edit_mode(context, opened.draft)
+    made = summary(context, opened.draft, editable=bool(mode.layout_editable), mode=mode)
+    return {
+        **made,
+        "rebuilt": opened.note if opened.rebuilt else None,
+        "rebuiltShort": opened.short if opened.rebuilt else None,
+    }
 
 
 def draft_route(request: Request) -> JSONResponse:
@@ -868,26 +871,65 @@ async def draft_save_route(request: Request) -> JSONResponse:
 
 
 def _discard(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
-    from capa_simulation.api.space_draft import discard
+    """버리기 — `all` · `fab` · `layout`(배치 변경만), 그리고 `layout_latest`(「배치 변경 버리고
+    최신 rM 불러오기」 — 지금 `_discard_layout_and_load_latest`). 마지막은 배치 변경만 버린 뒤 남은
+    설비 편집이 없을 때만 옮길 쌍(`load`)을 돌려준다 — 화면이 설비 시나리오 활성화 길로 그 쌍을
+    싣는다(편집본째 버리는 확인한 불러오기를 부르지 않아 FAB 대기분은 남는다). 남았으면 불러오지
+    않고 지금 화면 글로 까닭을 말한다."""
+    from capa_simulation.api.space_draft import (
+        LAYOUT_ONLY_EMPTY,
+        LAYOUT_ONLY_LEFT,
+        _latest_load,
+        discard,
+        equipment_master_edits,
+        who,
+    )
+    from capa_simulation.services.korean_particle import with_object_particle
 
     scope = body.get("scope")
-    if scope not in ("all", "fab", "layout"):
+    if scope not in ("all", "fab", "layout", "layout_latest"):
         from capa_simulation.api.space_editor import SpaceRequestError
 
-        raise SpaceRequestError(422, "bad_scope", "scope 는 all · fab · layout 입니다.")
-    left = discard(context, str(scope))
+        raise SpaceRequestError(
+            422, "bad_scope", "scope 는 all · fab · layout · layout_latest 입니다."
+        )
+    left = discard(context, "layout" if scope == "layout_latest" else str(scope))
     message = None
     if scope == "layout":
         message = (
-            "배치 변경만 버렸습니다 — 설비 마스터의 다른 편집과 이름 바꿈은 남아 있습니다."
-            if left is not None and left.frames_changed()
-            else "배치 변경만 버렸습니다 — 저장 안 한 설비 편집은 이제 없습니다."
+            LAYOUT_ONLY_LEFT if left is not None and left.frames_changed() else LAYOUT_ONLY_EMPTY
         )
-    return {"message": message}
+    if scope != "layout_latest":
+        return {"message": message}
+    user, tab = who()
+    latest = _latest_load(context)
+    revision = f"r{latest['no']}" if latest is not None else "최신"
+    remaining = (left is not None and left.frames_changed()) or bool(
+        equipment_master_edits(user, tab)
+    )
+    if remaining or latest is None:
+        return {
+            "message": (
+                "배치 변경만 버렸습니다 — 설비 마스터의 다른 편집이 남아 있어 최신 "
+                f"{with_object_particle(revision)} 불러오지 않았습니다. 사이드바 「최신 {revision} "
+                "불러오기」 에서 변경을 버리고 불러오세요."
+            ),
+            "load": None,
+        }
+    return {
+        "message": None,
+        "load": {
+            "target": latest["target"],
+            "done": (
+                f"배치 변경을 버리고 최신 {with_object_particle(revision)} 불러왔습니다 — 배치 "
+                "편집을 할 수 있습니다."
+            ),
+        },
+    }
 
 
 async def draft_discard_route(request: Request) -> JSONResponse:
-    """「버리기」 — 본문 `{scope: all | fab | layout}`."""
+    """「버리기」 — 본문 `{scope: all | fab | layout | layout_latest}`."""
     return await _write(request, _discard)
 
 

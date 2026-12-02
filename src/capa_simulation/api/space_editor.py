@@ -37,7 +37,7 @@ import hashlib
 import importlib
 import re
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -74,6 +74,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.api.app",
     "capa_simulation.api.calc_entry",
     "capa_simulation.api.calculation_result_view",
+    "capa_simulation.api.equipment_drafts",
     "capa_simulation.api.equipment_scenarios",
     "capa_simulation.api.shell_status",
     "capa_simulation.api.shortening_view",
@@ -119,6 +120,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.services.floor_layout_stack",
     "capa_simulation.services.floor_state",
     "capa_simulation.services.korean_particle",
+    "capa_simulation.services.layout_overlay",
     "capa_simulation.services.month_columns",
     "capa_simulation.services.required_shortening",
     "capa_simulation.services.schedule_confirmation",
@@ -1325,7 +1327,7 @@ def check_floor_apply(
                 applied.canvas
             )
             if behind:
-                raise ValueError("다른 가정 설비 시나리오의 배치가 그 캔버스 밖에 남습니다.")
+                raise ValueError(overlay_canvas_message(applied.canvas, behind))
         next_canvases = {**made.canvases, **({key: applied.canvas} if applied.canvas else {})}
         master = apply_layout_edits(
             master_frame,
@@ -1447,6 +1449,17 @@ def check_fab_apply(
 
 def _refused(message: str) -> dict[str, Any]:
     return {"accepted": False, "message": message, "draft": None}
+
+
+def overlay_canvas_message(canvas: tuple[float, float], names: Sequence[str]) -> str:
+    """적용이 보낸 캔버스가 다른 가정 설비 시나리오의 이 층 배치 차이보다 작을 때의 거부 글 — 지금
+    화면 `_overlay_canvas_message` 와 같은 글(이름은 맨 글 「…」 — 새 알림 칸은 마크다운을 안
+    그린다)."""
+    shown = " · ".join(f"「{name}」" for name in names)
+    return (
+        f"캔버스 {canvas[0]:g} × {canvas[1]:g} 밖에 가정 설비 시나리오 {shown} 배치가 남습니다 — "
+        "그 배치보다 작게 줄이지 않습니다."
+    )
 
 
 # --------------------------------------------------------------------------- 창구
@@ -1722,11 +1735,17 @@ def module_route(request: Request) -> Response:
 
 
 def _opened(context: SpaceContext, *, create: bool) -> tuple[SpaceDraft | None, str | None]:
-    """이 요청의 서버 편집본과, 남의 저장으로 버린 편집이 있었으면 그 알림 글."""
-    from capa_simulation.api.space_draft import REBUILT_MESSAGE, open_draft
+    """이 요청의 서버 편집본과, 남의 저장으로 버린 편집이 있었으면 그 알림 글(지금 버림 알림
+    `discarded_notice` 와 같은 글 — 가정 배치 다시 얹기 수 · 빠진 호기 · 버린 이름 바꿈)."""
+    from capa_simulation.api.space_draft import open_draft
 
     opened = open_draft(context, create=create)
-    return opened.draft, (REBUILT_MESSAGE if opened.rebuilt else None)
+    return opened.draft, (opened.note if opened.rebuilt else None)
+
+
+def _rebuilt_short(draft: SpaceDraft | None, rebuilt: str | None) -> str | None:
+    """버림 알림의 알림창 짧은 글(지금 `EQ-05` text) — 알림이 있을 때만."""
+    return draft.rebuilt_short if draft is not None and rebuilt is not None else None
 
 
 def _draft_meta(draft: SpaceDraft | None, rebuilt: str | None) -> dict[str, Any]:
@@ -1735,6 +1754,7 @@ def _draft_meta(draft: SpaceDraft | None, rebuilt: str | None) -> dict[str, Any]
         "draftId": draft.draft_id if draft is not None else None,
         "generation": draft.generation if draft is not None else 0,
         "rebuilt": rebuilt,
+        "rebuiltShort": _rebuilt_short(draft, rebuilt),
     }
 
 
@@ -1942,14 +1962,20 @@ def _checked_floor_apply(request: Request, payload: Mapping[str, Any]) -> dict[s
     key = parse_floor(str(request.path_params["floor"]))
     context = _context_from(request, editing=True)
     draft, rebuilt = _opened(context, create=True)
-    return {**check_floor_apply(context, key, payload, draft), "rebuilt": rebuilt}
+    short = _rebuilt_short(draft, rebuilt)
+    return {
+        **check_floor_apply(context, key, payload, draft),
+        "rebuilt": rebuilt,
+        "rebuiltShort": short,
+    }
 
 
 def _checked_fab_apply(request: Request, payload: Mapping[str, Any]) -> dict[str, Any]:
     _warm_imports()
     context = _context_from(request, editing=True)
     draft, rebuilt = _opened(context, create=True)
-    return {**check_fab_apply(context, payload, draft), "rebuilt": rebuilt}
+    short = _rebuilt_short(draft, rebuilt)
+    return {**check_fab_apply(context, payload, draft), "rebuilt": rebuilt, "rebuiltShort": short}
 
 
 async def floor_apply_route(request: Request) -> JSONResponse:

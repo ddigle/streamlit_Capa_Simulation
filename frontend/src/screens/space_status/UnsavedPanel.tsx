@@ -39,7 +39,7 @@ export function UnsavedPanel(props: {
   reserve: boolean
   saving: boolean
   onSave: (note: string, savedBy: string) => void
-  onDiscard: (scope: 'all' | 'fab' | 'layout') => void
+  onDiscard: (scope: 'all' | 'fab' | 'layout' | 'layout_latest') => void
 }) {
   const { summary } = props
   const [note, setNote] = useScreenValue(SCREEN, 'unsaved.note', '')
@@ -132,9 +132,30 @@ export function UnsavedPanel(props: {
         </StPopover>
       </div>
       {summary.layoutLocked ? (
-        <div className="capa-space-row">
-          <StButton label="배치 변경만 버리기" icon="layers_clear" onClick={() => props.onDiscard('layout')} />
-        </div>
+        <>
+          {summary.lockedMark ? (
+            <StCaption icon={summary.lockedMark.icon} text={summary.lockedMark.text} help={summary.lockedMark.help} testId="capa-space-save-locked" />
+          ) : null}
+          <div className="capa-space-row">
+            <StButton
+              label="배치 변경만 버리기"
+              icon="layers_clear"
+              help={summary.discardLayoutHelp}
+              onClick={() => props.onDiscard('layout')}
+              testId="capa-space-discard-layout"
+            />
+            {summary.loadLatest ? (
+              <StButton
+                label={summary.loadLatest.label}
+                icon="swap_horiz"
+                help={summary.loadLatest.help}
+                disabled={props.saving}
+                onClick={() => props.onDiscard('layout_latest')}
+                testId="capa-space-discard-load-latest"
+              />
+            ) : null}
+          </div>
+        </>
       ) : null}
     </div>
   )

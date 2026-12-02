@@ -89,6 +89,7 @@ export type DrawingMeta = {
   draftId: string | null
   generation: number
   rebuilt: string | null
+  rebuiltShort?: string | null
   inactive?: { mark: string; reason: string; help: string } | null
   focusHidden?: { where: string; covered: string; hidden: string }
   layer?: FloorLayerMeta | null
@@ -213,6 +214,18 @@ export type DraftSummary = {
   changesLabel?: string | null
   names?: TableRows | null
   namesLabel?: string | null
+  /** 층 배치 편집이 잠긴 회차에 남은 배치 변경 — 「배치 저장 잠김」 표지(까닭은 풍선) · 「배치 변경만 버리기」 풍선. */
+  lockedMark?: { icon: string; text: string; help: string }
+  discardLayoutHelp?: string
+  /** 남이 그 시나리오에 다른 배치를 저장한 잠금이고 버릴 것이 배치 변경뿐일 때의 한 단계 「배치 변경 버리고 최신 rM 불러오기」. */
+  loadLatest?: { label: string; help: string; target: { scenario: string; revision: string | null } }
+  rebuiltShort?: string | null
+}
+
+/** 「버리기」 답 — `layout_latest` 는 남은 설비 편집이 없을 때만 옮길 쌍(`load`)을 싣는다. */
+export type DiscardAnswer = {
+  message: string | null
+  load?: { target: { scenario: string; revision: string | null }; done: string } | null
 }
 
 export type FloorStateRow = {
@@ -253,6 +266,7 @@ export type ApplyAnswer = {
   draftId?: string
   generation?: number
   rebuilt?: string | null
+  rebuiltShort?: string | null
 }
 
 export type SaveAnswer = { saved: boolean; message: string }

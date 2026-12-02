@@ -9,8 +9,10 @@
 - **열쇠** = (사람, 브라우저 탭, 설비 시나리오) — 일정 리비전은 편집본이 든 출발점이다.
   번호(`draft_id`)를 알아도 남의 것은 꺼내지 못한다(사람을 견준다).
 - **남이 저장하면 다시 세운다** — 편집본을 꺼낼 때마다 세션 저장본 토큰(`revision_token`)을 견주고
-  다르면 버리고 새로 세운다. 버린 편집이 있었으면 응답이 그 까닭을 싣는다(지금 `EQ-05` 와 같은
-  뜻 · 시험 빌드는 가정 배치 다시 얹기를 하지 않는다 — assumptions).
+  다르면 버리고 새로 세운다. 가정 역할로 찍힌 배치 편집은 남의 **공통** 저장(토큰의 일정 쪽
+  그대로)이면 배치 일곱 칸을 새 저장본 위에 다시 얹는다(지금 `ensure_equipment_drafts` 의
+  `reapply_layout_edits` 갈래 — 설계 9장). 버린 편집이 있었으면 응답이 지금 버림 알림
+  (`discarded_notice` — `EQ-05`)과 같은 글을 싣는다.
 - **적용**(`stage_floor` · `stage_fab`)은 지금 화면 적용 뒤의 반영(`replace_equipment_buffer` ·
   `stage_floor_*` · `stage_editor_module_layouts` · `stage_unit_renames` · `stamp_layout_role` ·
   `stage_fab_layout`)과 같은 규칙이다 — 저장값과 같아진 층 값은 대기분에서 빼고, 층마다 첫 대기분이
@@ -58,6 +60,9 @@ REBUILT_MESSAGE: Final = (
     "다른 사용자가 설비 데이터를 저장해 저장하지 않은 배치 편집을 버렸습니다 — 최신 저장본으로 "
     "다시 세웠습니다."
 )
+# 지금 화면 사건 알림 `EQ-05` 의 짧은 글(`ensure_equipment_drafts` — 「다른 사용자가 {number}을
+# 저장해 내 설비 편집을 버렸습니다」).
+REBUILT_SHORT: Final = "다른 사용자가 {number} 저장해 내 설비 편집을 버렸습니다"
 
 
 @dataclass
@@ -97,9 +102,14 @@ class SpaceDraft:
     fab: FabPending | None = None
     generation: int = 1
     touched_at: float = 0.0
+    # 편집본이 나온 저장본의 (설비명, 호기 키) — 남의 공통 저장 뒤 가정 배치를 다시 얹을 때 호기를
+    # 잇는 재료(지금 `DRAFT_UNIT_KEYS_KEY`).
+    unit_keys: tuple[tuple[str, str], ...] = ()
     # 남의 저장으로 버린 편집이 있었으면 그 알림 — 다음 적용 · 버리기 · 저장까지 모든 응답이
-    # 싣는다(동시 첫 요청 가운데 하나만 알아채고 나머지가 묻어 버리지 않게).
+    # 싣는다(동시 첫 요청 가운데 하나만 알아채고 나머지가 묻어 버리지 않게). `rebuilt_short` 는
+    # 알림창 짧은 글(지금 `EQ-05` 의 text).
     rebuilt_note: str | None = None
+    rebuilt_short: str | None = None
 
     # ------------------------------------------------------------------ 읽기
     def pending_renames(self) -> PendingRenames:
@@ -146,6 +156,7 @@ class SpaceDraft:
         self.generation += 1
         self.touched_at = time.time()
         self.rebuilt_note = None
+        self.rebuilt_short = None
 
 
 class SpaceDraftStore:
@@ -200,10 +211,19 @@ def _key_of(context: SpaceContext, user: str, tab: str) -> tuple[str, str, str]:
 
 @dataclass(frozen=True)
 class Opened:
-    """편집본을 연 결과 — 남의 저장으로 버린 편집이 있었으면 `rebuilt` 이 참이다."""
+    """편집본을 연 결과 — 남의 저장으로 버린 편집이 있었으면 `rebuilt` 이 참이고 `note` 가 그
+    알림(지금 `discarded_notice` 와 같은 글 · 맨 글)이다."""
 
     draft: SpaceDraft | None
     rebuilt: bool = False
+
+    @property
+    def note(self) -> str | None:
+        return self.draft.rebuilt_note if self.draft is not None else None
+
+    @property
+    def short(self) -> str | None:
+        return self.draft.rebuilt_short if self.draft is not None else None
 
 
 def _fresh(context: SpaceContext, user: str, tab: str) -> SpaceDraft:
@@ -228,12 +248,127 @@ def _fresh(context: SpaceContext, user: str, tab: str) -> SpaceDraft:
         saved=(snapshot.baseline, snapshot.equipment, snapshot.downtime),
         frames=frames,
         touched_at=time.time(),
+        unit_keys=tuple((str(name), str(key)) for name, key in snapshot.unit_key_pairs),
     )
 
 
+@dataclass(frozen=True)
+class _Reapply:
+    """남의 공통 저장으로 편집본을 다시 세우기 **전**에 든 다시 얹기 재료(지금
+    `_ReapplyMaterial`)."""
+
+    old_saved: pd.DataFrame
+    buffer: pd.DataFrame
+    origins: Mapping[str, str]
+    old_keys: Mapping[str, str]
+    approved: Mapping[str, ModuleLayout]
+
+
+def _token_schedule(token: str) -> str:
+    """쌍 토큰의 일정 쪽(지금 `_token_parts(...)[1]` — 옛 꼴 · 빈 저장소는 「-」)."""
+    return token.partition("|")[2] or "-"
+
+
+def _overlay_edit_count(held: SpaceDraft) -> int:
+    """가정 역할로 찍힌 배치 편집의 호기 수(지금 `_stamped_overlay_edits`)."""
+    from capa_simulation.components.equipment_data_workspace import layout_edits
+
+    if held.role != "overlay":
+        return 0
+    return len(layout_edits(held.frames[1], held.saved[1], held.pending_renames().units).unit_names)
+
+
+def _reapply_of(held: SpaceDraft, token: str) -> _Reapply | None:
+    """다시 얹기 재료 — 가정 역할로 찍힌 배치 편집이 있고 토큰의 일정 쪽이 그대로(남의 **공통**
+    저장)일 때만(지금 `_reapply_material`). 그 밖이면 None(지금처럼 버린다)."""
+    from capa_simulation.components.equipment_data_workspace import layout_lock_origins
+
+    if held.role != "overlay" or _token_schedule(held.token) != _token_schedule(token):
+        return None
+    if not held.unit_keys:
+        return None
+    saved = held.saved[1]
+    return _Reapply(
+        old_saved=saved.copy(),
+        buffer=held.frames[1].copy(),
+        origins=layout_lock_origins(held.frames[1], saved, held.pending_renames().units),
+        old_keys=dict(held.unit_keys),
+        approved=dict(held.module_layouts),
+    )
+
+
+def _live_rename_count(held: SpaceDraft) -> int:
+    """저장 안 한 이름 바꿈 수(지금 `_live_rename_count` — 설비명 · Main 설비 바꿈마다 한 건)."""
+    from capa_simulation.services.space_layout_edit import live_renames
+
+    pending = held.renames
+    if not pending:
+        return 0
+    live = live_renames(pending, held.saved[1], held.frames[1])
+    return len(live.units) + len(live.groups)
+
+
+def _rebuild(context: SpaceContext, held: SpaceDraft, user: str, tab: str) -> SpaceDraft | None:
+    """남의 저장으로 토큰이 바뀐 편집본을 새 저장본 위에 다시 세운다(지금 `ensure_equipment_drafts`
+    의 토큰 바뀜 갈래). 가정 배치 편집은 남의 공통 저장이면 다시 얹고 찍힌 역할을 남긴다. FAB
+    대기분은 설비 리비전과 무관한 따로 쓰기라 남긴다. 버린 편집이 있었으면 지금 버림 알림과 같은
+    글을 든다. 남길 것이 없으면 None(편집본을 세우지 않음)."""
+    from capa_simulation.components.equipment_data_workspace import (
+        _replaced_by_words,
+        discarded_notice,
+        revision_token,
+    )
+    from capa_simulation.services.korean_particle import object_particle
+    from capa_simulation.services.layout_overlay import reapply_layout_edits
+
+    snapshot = context.snapshot
+    token = revision_token(snapshot)
+    lost = held.frames_changed() or held.floor_values_pending()
+    overlay_dropped = _overlay_edit_count(held) if lost else 0
+    material = _reapply_of(held, token) if lost else None
+    renames_dropped = _live_rename_count(held) if material is not None else 0
+    reapplied = (
+        reapply_layout_edits(
+            material.old_saved,
+            material.buffer,
+            snapshot.equipment,
+            origins=material.origins,
+            old_keys=material.old_keys,
+            new_names={str(key): str(name) for name, key in snapshot.unit_key_pairs},
+            approved=material.approved,
+        )
+        if material is not None
+        else None
+    )
+    if held.fab is None and not lost:
+        return None
+    fresh = _fresh(context, user, tab)
+    fresh.fab = held.fab
+    if reapplied is not None and reapplied.reapplied:
+        # 다시 얹은 편집은 저장 안 한 편집이다 — 찍힌 역할 · 편집기 묶음 모양 승인(다시 얹은 결과
+        # 에서도 그 모양인 묶음만 새 이름으로)을 남긴다.
+        fresh.frames = (fresh.frames[0], reapplied.equipment, fresh.frames[2])
+        fresh.module_layouts = dict(reapplied.approved)
+        fresh.role = "overlay"
+        fresh.generation += 1
+    if lost:
+        number = _replaced_by_words(held.token, snapshot)
+        fresh.rebuilt_note = plain_text(
+            discarded_notice(
+                number,
+                overlay_dropped=overlay_dropped,
+                reapplied=reapplied,
+                renames_dropped=renames_dropped,
+            )
+        )
+        fresh.rebuilt_short = REBUILT_SHORT.format(number=f"{number}{object_particle(number)}")
+    return fresh
+
+
 def open_draft(context: SpaceContext, *, create: bool) -> Opened:
-    """이 요청 사람 · 탭 · 설비 쌍의 편집본. 저장본 토큰이 바뀌었으면(남이 저장) 버리고 새로 세운다
-    — 버린 것에 편집이 있었으면 `rebuilt`. `create` 가 거짓이면 없는 편집본을 세우지 않는다."""
+    """이 요청 사람 · 탭 · 설비 쌍의 편집본. 저장본 토큰이 바뀌었으면(남이 저장) 새 저장본 위에
+    다시 세운다(`_rebuild` — 가정 배치 편집은 남의 공통 저장이면 다시 얹는다) — 버린 것에 편집이
+    있었으면 `rebuilt`. `create` 가 거짓이면 없는 편집본을 세우지 않는다."""
     from capa_simulation.components.equipment_data_workspace import revision_token
 
     user, tab = who()
@@ -241,16 +376,9 @@ def open_draft(context: SpaceContext, *, create: bool) -> Opened:
     with STORE.lock:
         held = STORE.peek(key)
         if held is not None and held.token != revision_token(context.snapshot):
-            lost = held.frames_changed() or held.floor_values_pending()
-            fab = held.fab
             STORE.drop(key)
-            held = None
-            if fab is not None or lost:
-                # 새 저장본 위 편집본 — FAB 대기분은 설비 리비전과 무관한 따로 쓰기라 남기고,
-                # 버린 편집이 있었으면 그 알림을 든다.
-                held = _fresh(context, user, tab)
-                held.fab = fab
-                held.rebuilt_note = REBUILT_MESSAGE if lost else None
+            held = _rebuild(context, held, user, tab)
+            if held is not None:
                 STORE.put(key, held)
         if held is None and create:
             held = _fresh(context, user, tab)
@@ -295,6 +423,12 @@ def discard(context: SpaceContext, scope: str) -> SpaceDraft | None:
 
 
 # --------------------------------------------------------------------------- 적용 반영
+def scenario_place(draft: SpaceDraft) -> str:
+    """가정 배치가 저장될 곳 — 설비 시나리오 이름 「셋업 실무」(지금 `_scenario_place` — 새
+    리비전이라 rN 을 적지 않는다. 맨 글이라 막기 글자 없이 「…」 만)."""
+    return f"「{draft.scenario_name}」" if draft.scenario_name else "이 설비 시나리오"
+
+
 def stage_floor_apply(
     context: SpaceContext,
     draft: SpaceDraft,
@@ -414,8 +548,7 @@ def stage_floor_apply(
         if target in sent_to and target in inactive
     )
     overlay_note = (
-        f" 저장하면 설비 시나리오 「{draft.scenario_name}」의 가정 배치로 들어가고 공식 배치는 "
-        "바뀌지 않습니다."
+        f" 저장하면 {scenario_place(draft)}의 가정 배치로 들어가고 공식 배치는 바뀌지 않습니다."
         if draft.layout_role == "overlay" and moved_layout
         else ""
     )
@@ -479,6 +612,23 @@ DISCARD_ALL_HELP: Final = (
     "저장 안 한 편집과 FAB 전체 배치도 함께 버려집니다."
 )
 DISCARD_FAB_HELP: Final = "설비·층 배치 편집은 두고 S.PKG FAB 전체 배치 대기분만 버립니다."
+# 지금 화면 글(`_render_unsaved_layout_panel` 의 잠긴 회차 · `_discard_layout_only` ·
+# `_discard_layout_and_load_latest`).
+LOCKED_SAVE_MARK: Final = "배치 저장 잠김"
+LOCKED_SAVE_HELP: Final = "배치 편집이 잠겨 이 배치 변경은 저장하지 않습니다 — "
+LOCKED_SAVE_FALLBACK: Final = "최신을 불러온 뒤 다시 고칩니다."
+DISCARD_LAYOUT_HELP: Final = (
+    "호기 자리·크기·레이아웃표시와 층 도면 요소·Main 설비명 위치·캔버스 변경만 버립니다. 설비 "
+    "마스터의 다른 편집과 이름 바꿈, FAB 전체 배치는 남습니다."
+)
+ONE_STEP_LOAD_HELP: Final = (
+    "이 배치 변경을 버리고 곧바로 그 시나리오의 최신 리비전을 불러옵니다 — 배치 편집을 다시 할 수 "
+    "있습니다. 저장하지 않은 S.PKG FAB 전체 배치는 남습니다."
+)
+LAYOUT_ONLY_LEFT: Final = (
+    "배치 변경만 버렸습니다 — 설비 마스터의 다른 편집과 이름 바꿈은 남아 있습니다."
+)
+LAYOUT_ONLY_EMPTY: Final = "배치 변경만 버렸습니다 — 저장 안 한 설비 편집은 이제 없습니다."
 NOTE_PLACEHOLDER_EXAMPLE: Final = "C1 1F 반입구 앞 정리"
 
 
@@ -524,9 +674,50 @@ def rows_of(frame: pd.DataFrame) -> dict[str, Any]:
     }
 
 
-def summary(context: SpaceContext, draft: SpaceDraft | None, *, editable: bool) -> dict[str, Any]:
+def equipment_master_edits(user: str, tab: str) -> int:
+    """그 탭 설비 마스터 편집본(가용설비 현황 — `equipment_drafts`)의 저장하지 않은 편집 수. 지금
+    앱은 두 화면이 편집본 하나를 함께 들어 「설비 마스터 다른 편집」 으로 세지만, 새 판은 따로
+    들므로 불러오기가 함께 버릴 편집을 여기서 센다."""
+    from capa_simulation.api import equipment_drafts
+
+    item = equipment_drafts.BOOK.previous(user, tab)
+    if item is None:
+        return 0
+    with item.lock:
+        return int(equipment_drafts.unsaved_count(item))
+
+
+def _latest_load(context: SpaceContext) -> dict[str, Any] | None:
+    """잠금 줄 「최신 rM 불러오기」 가 옮길 쌍과 번호(그 시나리오 최신 일정 리비전)."""
+    session = context.session
+    scenario = session.scenario
+    if (
+        scenario is None
+        or session.latest_revision_no is None
+        or scenario.latest_schedule_revision_id is None
+    ):
+        return None
+    return {
+        "no": int(session.latest_revision_no),
+        "target": {
+            "scenario": scenario.equipment_scenario_id,
+            "revision": scenario.latest_schedule_revision_id,
+        },
+    }
+
+
+def summary(
+    context: SpaceContext,
+    draft: SpaceDraft | None,
+    *,
+    editable: bool,
+    mode: Any = None,
+) -> dict[str, Any]:
     """저장 안 한 배치 상자 재료(`_render_unsaved_layout_panel` 과 같은 셈) — 건수 조각 · 풍선 ·
-    바뀐 호기 · 이름 바꿈 · 잠금."""
+    바뀐 호기 · 이름 바꿈 · 잠금. 층 배치 편집이 잠긴 회차에 남은 배치 변경이면 「배치 저장 잠김」
+    표지 · 「배치 변경만 버리기」 풍선, 그리고 남이 그 시나리오에 다른 배치를 저장한 잠금(`mode`
+    의 `lock_action == "latest"`)이고 버릴 것이 배치 변경뿐이면 한 단계 「배치 변경 버리고 최신 rM
+    불러오기」(지금 개선 I72)를 싣는다."""
     import pandas as pd
 
     from capa_simulation.components.equipment_save_fields import (
@@ -601,13 +792,16 @@ def summary(context: SpaceContext, draft: SpaceDraft | None, *, editable: bool) 
     if side_tables:
         parts.append(f"{'·'.join(side_tables)} 표 편집")
     save_place = ""
-    if draft.layout_role == "overlay" and not fab_only_layout:
+    # 어디로 저장되나 — 지금 화면은 편집 잠금 판정의 배치 역할(`edit_mode.layout`)로 가른다(잠긴
+    # 회차에는 저장 자리를 말하지 않는다). 판정을 받지 못한 부름은 세션 역할로.
+    layout_mode = getattr(mode, "layout", None) if mode is not None else draft.layout_role
+    if layout_mode == "overlay" and not fab_only_layout:
         renamed_to_common = (
             "이름 바꿈은 공통 대장에 저장합니다(어느 설비 시나리오에서나 같은 호기의 이름). "
         )
         layout_changed = not changes.empty or draft.floor_values_pending()
         save_place = (
-            f"설비 시나리오 「{draft.scenario_name}」의 새 리비전(가정 배치)으로 저장합니다 — "
+            f"{scenario_place(draft)}의 새 리비전(가정 배치)으로 저장합니다 — "
             "공식 배치는 바뀌지 않습니다. " + (renamed_to_common if not names.empty else "")
             if layout_changed
             else renamed_to_common
@@ -633,8 +827,32 @@ def summary(context: SpaceContext, draft: SpaceDraft | None, *, editable: bool) 
     )
     layout_locked = not editable and bool(not changes.empty or draft.floor_values_pending())
     fab_only = fab_only_layout and not others and not side_tables
+    locked: dict[str, Any] = {}
+    if layout_locked:
+        reason = getattr(mode, "lock_reason", None)
+        locked["lockedMark"] = {
+            "icon": "lock",
+            "text": LOCKED_SAVE_MARK,
+            "help": LOCKED_SAVE_HELP + (plain_text(reason) if reason else LOCKED_SAVE_FALLBACK),
+        }
+        locked["discardLayoutHelp"] = DISCARD_LAYOUT_HELP
+        latest = _latest_load(context)
+        if (
+            getattr(mode, "lock_action", None) == "latest"
+            and latest is not None
+            and names.empty
+            and not others
+            and not side_tables
+            and not equipment_master_edits(draft.user, draft.tab)
+        ):
+            locked["loadLatest"] = {
+                "label": f"배치 변경 버리고 최신 r{latest['no']} 불러오기",
+                "help": ONE_STEP_LOAD_HELP,
+                "target": latest["target"],
+            }
     return {
         **idle,
+        **locked,
         "pending": True,
         "parts": parts,
         "title": "저장 안 한 배치 변경",

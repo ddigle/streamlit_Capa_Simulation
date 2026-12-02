@@ -139,6 +139,8 @@ let pending = false
 let stale = false
 let requested: string[] = []
 let bodies: Record<string, unknown> = {}
+// 남이 그 시나리오에 다른 배치를 저장해 잠긴 쌍 위에 저장 안 한 배치 변경을 든 편집본(한 단계 불러오기 장면).
+let lockedDraft = false
 
 function envelope(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data, alerts: [], versions: {} }), {
@@ -162,6 +164,7 @@ const IDLE = {
 beforeEach(() => {
   pending = false
   stale = false
+  lockedDraft = false
   requested = []
   bodies = {}
   screenValues.setState({ values: {} })
@@ -184,6 +187,35 @@ beforeEach(() => {
         )
       }
       if (url.includes('/space/draft/save')) return Promise.resolve(envelope({ saved: true, message: '설비 데이터를 저장했습니다 — 공통 대장 r4.' }))
+      if (url.includes('/space/draft/discard')) {
+        const scope = (JSON.parse(String(init?.body)) as { scope: string }).scope
+        lockedDraft = false
+        return Promise.resolve(
+          envelope(
+            scope === 'layout_latest'
+              ? { message: null, load: { target: { scenario: 'S1', revision: 'R3' }, done: '배치 변경을 버리고 최신 r3을 불러왔습니다 — 배치 편집을 할 수 있습니다.' } }
+              : { message: '배치 변경만 버렸습니다 — 저장 안 한 설비 편집은 이제 없습니다.' },
+          ),
+        )
+      }
+      if (url.includes('/space/draft') && lockedDraft) {
+        return Promise.resolve(
+          envelope({
+            ...IDLE,
+            pending: true,
+            title: '저장 안 한 배치 변경',
+            parts: ['호기 배치 1건'],
+            fabOnly: false,
+            saveHelp: '배치 편집이 잠겨 저장하지 않습니다 — 「배치 변경만 버리기」 를 쓰세요.',
+            saveDisabled: true,
+            layoutLocked: true,
+            discardAllHelp: '버림',
+            lockedMark: { icon: 'lock', text: '배치 저장 잠김', help: '배치 편집이 잠겨 이 배치 변경은 저장하지 않습니다 — r3에 다른 배치가 저장됐습니다' },
+            discardLayoutHelp: '배치 변경만 버립니다.',
+            loadLatest: { label: '배치 변경 버리고 최신 r3 불러오기', help: '곧바로 최신을 불러옵니다.', target: { scenario: 'S1', revision: 'R3' } },
+          }),
+        )
+      }
       if (url.includes('/space/draft')) {
         return Promise.resolve(
           envelope(
@@ -330,6 +362,22 @@ describe('Space 현황 화면', () => {
     fireEvent.click(view.getByTestId('capa-space-load-latest'))
     await waitFor(() => expect(notices.some((notice) => notice.code === 'SP-SWITCH' && notice.kind === 'success')).toBe(true))
     expect(requested.some((line) => line.includes('/equipment-scenarios/activation?scenario=S1&revision=R3'))).toBe(true)
+    expect(appStore.getState().equipment).toEqual({ scenario: 'S1', revision: 'R3' })
+  })
+
+  it('잠긴 쌍의 배치 변경 — 「배치 저장 잠김」 표지 · 「배치 변경 버리고 최신 r3 불러오기」 한 번으로 배치 변경만 버리고 그 쌍을 싣는다(편집본째 버리지 않음)', async () => {
+    stale = true
+    lockedDraft = true
+    appStore.getState().setEquipment({ scenario: 'S1', revision: 'R2' })
+    const { view, notices } = setup('C1-2F')
+    await waitFor(() => expect(view.getByTestId('capa-space-save-locked').textContent).toContain('배치 저장 잠김'))
+    expect((view.getByTestId('capa-space-save') as HTMLButtonElement).disabled).toBe(true)
+    expect(view.getByTestId('capa-space-discard-layout')).toBeTruthy()
+    fireEvent.click(view.getByTestId('capa-space-discard-load-latest'))
+    await waitFor(() => expect(notices.some((notice) => notice.code === 'SP-SWITCH' && notice.text.startsWith('배치 변경을 버리고 최신 r3'))).toBe(true))
+    expect(bodies['/api/v1/space/draft/discard']).toEqual({ scope: 'layout_latest' })
+    expect(requested.some((line) => line.includes('/equipment-scenarios/activation?scenario=S1&revision=R3'))).toBe(true)
+    expect(requested.some((line) => line.includes('/equipment-scenarios/edits/discard'))).toBe(false)
     expect(appStore.getState().equipment).toEqual({ scenario: 'S1', revision: 'R3' })
   })
 

@@ -36,6 +36,7 @@ import {
   useFloorStateEditor,
   useScreenView,
   type ApplyAnswer,
+  type DiscardAnswer,
   type DrawingQuery,
   type FloorLayerQuery,
   type FloorStateAnswer,
@@ -48,6 +49,7 @@ import { UnsavedPanel } from './UnsavedPanel.tsx'
 import { StButton, StCaption, StCheckbox, StNotice, StPopover, StRadio, StSelect, StToggle } from './widgets.tsx'
 import { invalidateSharedData } from '../../api/queries.ts'
 import { noteEquipmentEdits } from '../../api/equipmentScenario.ts'
+import { fetchEquipmentActivation } from '../../api/scenarioMgmt.ts'
 
 const SCREEN = 'space_status'
 const SHORTENING_SCREEN = 'required_shortening'
@@ -57,8 +59,11 @@ const SHORTENING_BASIS = '필요 단축'
 // 조회 조건 패널의 목표 확보율 줄(지금 target_level_field slug space_target).
 const LEVEL_SLUG = 'space_target'
 const DAY = /^\d{4}-\d{2}-\d{2}$/
+// 설비 시나리오를 옮긴 뒤 다시 받지 않는 질의(세션 줄 「최신 rM 불러오기」 와 같다).
+const STABLE_QUERY_KEYS = new Set(['me', 'guide'])
 
-export type SpaceNotice = { kind: 'info' | 'warning' | 'error' | 'success'; code: string; text: string }
+/** 알림 하나 — `short` 는 알림창 짧은 글(없으면 `text`), `text` 는 Alarm 전문. */
+export type SpaceNotice = { kind: 'info' | 'warning' | 'error' | 'success'; code: string; text: string; short?: string }
 
 /** 필요 단축 일정 「도면에서 보기」 로 온 주소 하나(`nonce` 가 바뀔 때마다 한 번 받는다). */
 export type LayerLink = { nonce: number; floor: string | null; process: string | null; target: number | null }
@@ -283,7 +288,11 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     if (draftPending !== undefined) noteEquipmentEdits(queries)
   }, [draftPending, queries])
 
-  const notify = useCallback((kind: SpaceNotice['kind'], code: string, text: string) => onNotice?.({ kind, code, text }), [onNotice])
+  const notify = useCallback(
+    (kind: SpaceNotice['kind'], code: string, text: string, short?: string | null) =>
+      onNotice?.(short ? { kind, code, text, short } : { kind, code, text }),
+    [onNotice],
+  )
   const refresh = useCallback(() => queries.invalidateQueries({ queryKey: ['space'], refetchType: 'active' }), [queries])
 
   const forgetFloorDraft = useCallback(() => {
@@ -307,7 +316,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     async (payload: unknown) => {
       try {
         const answer = await sendJson<ApplyAnswer>('POST', applyPath(query), payload)
-        if (answer.rebuilt) notify('warning', 'EQ-05', answer.rebuilt)
+        if (answer.rebuilt) notify('warning', 'EQ-05', answer.rebuilt, answer.rebuiltShort)
         notify(answer.accepted ? 'success' : 'error', answer.accepted ? 'FL-01' : 'FL-04', answer.message)
         if (answer.accepted) await refresh()
       } catch (error) {
@@ -414,17 +423,33 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   )
 
   const discard = useCallback(
-    async (scope: 'all' | 'fab' | 'layout') => {
+    async (scope: 'all' | 'fab' | 'layout' | 'layout_latest') => {
       setSaveError(null)
       try {
-        const answer = await sendJson<{ message: string | null }>('POST', '/space/draft/discard', { scope })
+        const answer = await sendJson<DiscardAnswer>('POST', '/space/draft/discard', { scope })
         if (answer.message) notify('success', 'SP-DISCARD', answer.message)
+        const load = answer.load
+        if (load) {
+          // 「배치 변경 버리고 최신 rM 불러오기」 — 버린 뒤 남은 설비 편집이 없을 때만 서버가 쌍을 준다. 옮기기는 세션 줄과 같은
+          // 설비 시나리오 활성화 길이고, 편집본째 버리는 확인한 불러오기는 부르지 않는다(FAB 대기분은 남는다 — 지금 화면).
+          setBusy(true)
+          try {
+            const done = await fetchEquipmentActivation(load.target.scenario, load.target.revision)
+            appStore.getState().setEquipment({ scenario: done.scenario_id, revision: done.schedule_revision_id })
+            await queries.invalidateQueries({ predicate: (held) => !STABLE_QUERY_KEYS.has(String(held.queryKey[0])) })
+            notify('success', 'SP-SWITCH', load.done)
+          } catch (error) {
+            notify('error', 'SP-SWITCH', `설비 시나리오를 바꾸지 못했습니다: ${error instanceof Error ? error.message : String(error)}`)
+          } finally {
+            setBusy(false)
+          }
+        }
         await refresh()
       } catch (error) {
         notify('error', 'SP-DISCARD', refusalText(error))
       }
     },
-    [notify, refresh],
+    [notify, queries, refresh],
   )
 
   const saveFloorStates = useCallback(
@@ -629,7 +654,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       ) : null}
       {panel}
       {saveError ? <StNotice kind="error" text={saveError} testId="capa-space-save-error" /> : null}
-      {meta?.rebuilt ? <StNotice kind="warning" text={meta.rebuilt} /> : null}
+      {meta?.rebuilt ? <StNotice kind="warning" text={meta.rebuilt} testId="capa-space-rebuilt" /> : null}
       {readsCommon && screenLayer ? (
         <div className="capa-space-layer-toolbar" data-testid="capa-space-layer-toolbar">
           {target.scope === 'fab' && screenLayer.stop ? <LayerStopMark stop={screenLayer.stop} /> : null}
