@@ -3893,7 +3893,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 서버 시험(tests/test_web_shell_changes.py — 지금 change_summary.session_changes · page_unsaved_marks 를 대역 세션으로 돌려 같은 글 · 차례)",
+   "evidence": "브라우저(w3-shell/shell_check.py 57/57 — 1440 · 390/어둠 · 1440 어둠 · 1024/800/640 · 403 회차) · 서버 시험(tests/test_web_shell_changes.py — 지금 change_summary.session_changes · page_unsaved_marks 를 대역 세션으로 돌려 같은 글 · 차례)",
    "id": "test_page_tabs::test_a_kept_voc_reply_marks_the_voc_tab_and_the_theme_button",
    "confidence": "상",
    "verdict": "통과",

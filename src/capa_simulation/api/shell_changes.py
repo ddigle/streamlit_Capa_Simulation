@@ -1,25 +1,25 @@
-# Purpose: 껍데기 변경 칩 · 화면 탭 점 · 떠나기 확인이 읽는 「이 탭의 변경」 목록을 서버가 든 편집본과 브라우저가 실은 값으로 짓는다.
+# Purpose: 변경 칩 · 탭 점 · 떠나기 확인이 읽는 「이 탭의 변경」 목록을 편집본과 실은 값으로 짓는다.
 
-"""이 탭의 변경(`GET /api/v1/shell/changes`) — 지금 앱 머리 변경 칩(`change_summary.session_changes`)과
-화면 탭 주황 점(`page_tabs.page_unsaved_marks`)의 새 판.
+"""이 탭의 변경(`GET /api/v1/shell/changes`) — 지금 앱 머리 변경
+칩(`change_summary.session_changes`)과 화면 탭 주황 점(`page_tabs.page_unsaved_marks`)의 새 판.
 
 지금 앱은 둘 다 세션 칸만 읽는다. 새 판은 편집본을 서버가 사람 · 브라우저 탭마다 들고(결정 7),
 브라우저만 아는 값 몇 가지는 브라우저가 질의로 싣는다. 그래서 이 창구는 그 둘을 모아 같은 글 · 같은
 차례의 목록을 짓는다(결정 4 — 문장은 서버가 짓는다).
 
-- **서버가 든 것** — 생산 계획 편집본(`plan_workspace` — 적용 후 저장 안 함 · 바닥 편집 표 적용 전 칸 ·
-  붙여넣기 대기), 기준 정보 편집본(`scenario_edits` — 적용 후 저장 안 함 · 편집 표 적용 전 칸), 설비
-  마스터 편집본(`equipment_drafts`), Space 편집본(`space_draft` — 설비 버퍼 · 층 값 대기 · FAB 배치
-  대기), 요청이 실은 설비 시나리오 쌍(`X-Capa-Eq` — 공식이 아닌 가정).
+- **서버가 든 것** — 생산 계획 편집본(`plan_workspace` — 적용 후 저장 안 함 · 바닥 편집 표 적용 전
+  칸 · 붙여넣기 대기), 기준 정보 편집본(`scenario_edits` — 적용 후 저장 안 함 · 편집 표 적용 전 칸),
+  설비 마스터 편집본(`equipment_drafts`), Space 편집본(`space_draft` — 설비 버퍼 · 층 값 대기 · FAB
+  배치 대기), 요청이 실은 설비 시나리오 쌍(`X-Capa-Eq` — 공식이 아닌 가정).
 - **브라우저가 싣는 것**(질의) — `kept`(VOC 적어 둔 답변 수 — 탭 저장소), `upeh`(UPEH 가정 % — 화면
   값 칸).
-- **넣지 않는 것** — 「화면을 떠나면 사라짐」 묶음은 새 판에 없다(탭을 살려 두어 화면을 떠나도 편집이
-  남는다 — 편집 표 적용 전 칸도 서버 편집본이라 「저장 안 함」 이다). 새 앱에 아직 없는 초안(입력 비가동 ·
-  부대공정 작성 · Past Data · 시나리오 목록 표 · Space 층 사용 편집)은 그 화면을 옮길 때 여기 한 줄을
-  더한다.
+- **넣지 않는 것** — 「화면을 떠나면 사라짐」 묶음은 새 판에 없다(탭을 살려 두어 화면을 떠나도
+  편집이 남는다 — 편집 표 적용 전 칸도 서버 편집본이라 「저장 안 함」 이다). 새 앱에 아직 없는
+  초안(입력 비가동 · 부대공정 작성 · Past Data · 시나리오 목록 표 · Space 층 사용 편집)은 그 화면을
+  옮길 때 여기 한 줄을 더한다.
 
-글 · 차례는 `change_summary` · `page_tabs` 와 같다 — 같은지는 `tests/test_web_shell_changes.py` 가 지금
-앱 함수를 대역 세션으로 돌려 견준다.
+글 · 차례는 `change_summary` · `page_tabs` 와 같다 — 같은지는 `tests/test_web_shell_changes.py` 가
+지금 앱 함수를 대역 세션으로 돌려 견준다.
 """
 
 from __future__ import annotations
@@ -51,8 +51,8 @@ PROCESS_DETAIL: Final = "process_capa_detail"
 
 @dataclass(frozen=True)
 class PageDrafts:
-    """화면 하나의 적용 전 편집 — 지금 `scenario_edit_bar.PageEdits` 의 표 초안 · 붙여넣기 대기 몫(이름은
-    「제목 · 이름」)."""
+    """화면 하나의 적용 전 편집 — 지금 `scenario_edit_bar.PageEdits` 의 표 초안 · 붙여넣기 대기
+    몫(이름은 「제목 · 이름」)."""
 
     screen: str
     title: str
@@ -112,18 +112,22 @@ def change_items(facts: Facts) -> list[dict[str, Any]]:
     keep: list[dict[str, Any]] = []
     if facts.scenario_revision is not None:
         revision = f" · r{facts.scenario_revision}" if facts.scenario_revision else ""
-        keep.append(item(KEEP, None, "시나리오", f"적용 후 저장 안 함{revision}", "시나리오 미저장"))
-    if facts.equipment_unsaved:
-        keep.append(item(KEEP, EQUIPMENT, "가용설비 · Space", "설비 편집 저장 안 함", "설비 미저장"))
-    if facts.fab_pending:
         keep.append(
-            item(KEEP, SPACE, title(SPACE, SPACE), "FAB 배치 저장 안 함", "설비 미저장")
+            item(KEEP, None, "시나리오", f"적용 후 저장 안 함{revision}", "시나리오 미저장")
         )
+    if facts.equipment_unsaved:
+        keep.append(
+            item(KEEP, EQUIPMENT, "가용설비 · Space", "설비 편집 저장 안 함", "설비 미저장")
+        )
+    if facts.fab_pending:
+        keep.append(item(KEEP, SPACE, title(SPACE, SPACE), "FAB 배치 저장 안 함", "설비 미저장"))
     for page in facts.pages:
         name = title(page.screen, page.title)
         if page.drafts:
             keep.append(
-                item(KEEP, page.screen, name, _edits_text(page.title, page.drafts), f"{name} 적용 전")
+                item(
+                    KEEP, page.screen, name, _edits_text(page.title, page.drafts), f"{name} 적용 전"
+                )
             )
         if page.staged:
             keep.append(item(KEEP, page.screen, name, "올린 붙여넣기 적용 대기", "붙여넣기 대기"))
@@ -159,7 +163,8 @@ def change_items(facts: Facts) -> list[dict[str, Any]]:
 
 
 def tab_marks(facts: Facts) -> dict[str, str]:
-    """점을 찍을 화면(화면 id → 풍선 꼬리 글) — 지금 `page_tabs.page_unsaved_marks` 와 같은 글 · 차례.
+    """점을 찍을 화면(화면 id → 풍선 꼬리 글) — 지금 `page_tabs.page_unsaved_marks` 와 같은
+    글 · 차례.
     풍선 전체는 「<화면 제목> — <꼬리>」 다(화면이 붙인다)."""
     marks: dict[str, list[str]] = {}
 
@@ -257,9 +262,9 @@ def _equipment_facts(user: str, tab: str) -> tuple[bool, bool]:
 
 
 def _equipment_assumption() -> Mapping[str, Any] | None:
-    """요청이 실은 설비 시나리오 쌍이 공식이 아니면 그 라벨(지금 `remembered_equipment_label` 의 가정
-    조건 — 공식 시나리오도 아니고 합치지 않은 쌍도 아님). 쌍을 싣지 않은 요청(새 세션 기본값 = 공식
-    발행)은 열지 않는다."""
+    """요청이 실은 설비 시나리오 쌍이 공식이 아니면 그 라벨(지금 `remembered_equipment_label` 의
+    가정 조건 — 공식 시나리오도 아니고 합치지 않은 쌍도 아님). 쌍을 싣지 않은 요청(새 세션 기본값 =
+    공식 발행)은 열지 않는다."""
     from capa_simulation.api import shell_status
     from capa_simulation.api.equipment_scenarios import requested_pair
 

@@ -87,7 +87,8 @@ _SUPPORT = re.compile(
 
 
 def wip_title(spec: navigation.PageSpec) -> str:
-    """구현 중 화면 탭의 「구현중」 표지 풍선 — 샘플을 끈 쪽 글(`page_tabs.WIP_TITLE` · `WIP_SOURCE`)."""
+    """구현 중 화면 탭의 「구현중」 표지 풍선 — 샘플을 끈 쪽 글(`page_tabs.WIP_TITLE` ·
+    `WIP_SOURCE`)."""
     if not spec.implementing:
         return ""
     if spec.pending_source is None:
@@ -186,7 +187,8 @@ def screen(spec: navigation.PageSpec) -> dict[str, Any]:
         "unfinished": spec.unfinished,
         "pending_source": spec.pending_source,
         "in_progress": spec.in_progress,
-        # 「구현중」 표지 풍선(`page_tabs.wip_title` — 새 앱은 「샘플 데이터」 를 끈 모습이라 샘플 꼬리 없음, D7).
+        # 「구현중」 표지 풍선(`page_tabs.wip_title` — 새 앱은 「샘플 데이터」 를 끈 모습이라 샘플
+        # 꼬리 없음, D7).
         "wip_title": wip_title(spec),
     }
 
@@ -229,7 +231,8 @@ def build() -> dict[str, Any]:
             "levels": dict(alerts.LEVEL_LABELS),
             # 변경 칩 판 묶음(차례 · 머리 글 — `change_summary.GROUPS`).
             "change_groups": [[group, label] for group, label in change_summary.GROUPS],
-            # 화면 탭 깔때기 표지 풍선(`process_field.tab_title` 의 글 — 조사는 화면이 끝소리로 고른다).
+            # 화면 탭 깔때기 표지 풍선(`process_field.tab_title` 의 글 — 조사는 화면이 끝소리로
+            # 고른다).
             "process_tab": {
                 "title": process_field.TAB_TITLE,
                 "from": process_field.FROM_TEXT,

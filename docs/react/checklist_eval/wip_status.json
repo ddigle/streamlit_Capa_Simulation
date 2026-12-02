@@ -18,7 +18,7 @@
   },
   {
    "owner": "wip_status",
-   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
+   "evidence": "브라우저(w3-shell/shell_check.py 57/57 — 1440 · 390/어둠 · 1440 어둠 · 1024/800/640 · 403 회차) · 부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_page_tabs::test_a_tab_label_drops_only_the_implementing_suffix",
    "confidence": "상",
    "verdict": "통과",

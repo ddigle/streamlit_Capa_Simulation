@@ -1,9 +1,9 @@
-# Purpose: 새 서버 「이 탭의 변경」 창구가 지금 앱 변경 칩 · 화면 탭 점과 같은 글 · 차례를 짓는지 지킨다.
+# Purpose: 「이 탭의 변경」 창구가 지금 앱 변경 칩 · 탭 점과 같은 글 · 차례를 짓는지 지킨다.
 
 """새 서버 변경 목록(`api.shell_changes`).
 
-- 같은 재료면 판 줄(`change_summary.session_changes`)과 탭 점(`page_tabs.page_unsaved_marks`)이 지금 앱과
-  같다 — 지금 앱 함수가 읽는 세션 판정 함수를 대역으로 바꿔 같은 재료를 먹이고 견준다.
+- 같은 재료면 판 줄(`change_summary.session_changes`)과 탭 점(`page_tabs.page_unsaved_marks`)이 지금
+  앱과 같다 — 지금 앱 함수가 읽는 세션 판정 함수를 대역으로 바꿔 같은 재료를 먹이고 견준다.
 - 창구는 사람 · 탭이 쥔 서버 편집본이 없으면 빈 목록이고, 브라우저가 실은 값(적어 둔 답변 · UPEH
   가정)만으로도 줄을 세운다.
 """
@@ -51,6 +51,7 @@ def _patch_current(monkeypatch: pytest.MonkeyPatch, facts: shell_changes.Facts) 
     """지금 앱 두 함수가 읽는 세션 판정을 같은 재료로 바꾼다."""
     from capa_simulation.components import change_summary, page_tabs
     from capa_simulation.components.scenario_edit_bar import PageEdits
+    from capa_simulation.upeh_assumption_state import UPEH_ASSUMPTION_PERCENT_KEY
 
     pages = {
         f"{page.screen}.py": PageEdits(page.title, (), page.staged, page.drafts)
@@ -61,9 +62,9 @@ def _patch_current(monkeypatch: pytest.MonkeyPatch, facts: shell_changes.Facts) 
         SimpleNamespace(revision_no=facts.scenario_revision) if facts.scenario_revision else None
     )
     remembered = None if facts.equipment_label is None else dict(facts.equipment_label)
-    session = {}
+    session: dict[str, Any] = {}
     if facts.upeh_percent is not None:
-        session[change_summary.UPEH_ASSUMPTION_PERCENT_KEY] = facts.upeh_percent
+        session[UPEH_ASSUMPTION_PERCENT_KEY] = facts.upeh_percent
     for module in (change_summary, page_tabs):
         monkeypatch.setattr(module, "pending_edit_pages", lambda _page: pages)
         monkeypatch.setattr(module, "has_unsaved_equipment_edits", lambda: facts.equipment_unsaved)
@@ -85,7 +86,7 @@ def _patch_current(monkeypatch: pytest.MonkeyPatch, facts: shell_changes.Facts) 
     monkeypatch.setattr(change_summary, "st", SimpleNamespace(session_state=session))
 
 
-CASES = {
+CASES: dict[str, dict[str, Any]] = {
     "empty": {},
     "voc": {"kept": 1203},
     "everything": {
@@ -116,7 +117,9 @@ def test_items_and_marks_match_the_current_chip_and_tab_strip(
     assert [dict(item) for item in current] == built
 
     by_path = {spec.path: Path(spec.path).stem for spec in runtime_specs()}
-    current_marks = {by_path[path]: note for path, note in page_tabs.page_unsaved_marks("home.py").items()}
+    current_marks = {
+        by_path[path]: note for path, note in page_tabs.page_unsaved_marks("home.py").items()
+    }
     assert current_marks == shell_changes.tab_marks(facts)
     assert shell_changes.payload(facts)["leave"] is any(
         item["group"] != "assume" for item in current
@@ -144,3 +147,53 @@ def test_the_route_lists_browser_facts_without_server_drafts(app: Any) -> None:
 def test_bad_browser_numbers_are_ignored(app: Any) -> None:
     response = http(app, "GET", "/api/v1/shell/changes?kept=abc&upeh=")
     assert json.loads(response.body)["data"]["items"] == []
+
+
+@pytest.fixture(scope="module")
+def plan_host(tmp_path_factory: pytest.TempPathFactory) -> Any:
+    """빈 저장소 — 첫 계산 요청이 내장 시드를 공식버전으로 세운다(생산 계획 창구 시험과 같은
+    꼴)."""
+    from capa_simulation import settings
+    from capa_simulation.api import calc_entry, production_plan
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    folder = tmp_path_factory.mktemp("changesdb")
+    get_scenario_repository(str((folder / "capa_simulation.duckdb").resolve()))
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    calc_entry.forget_rechecks()
+    production_plan.clear()
+    app = create_host(tmp_path_factory.mktemp("www"), data_dir=folder)
+    yield app
+    production_plan.clear()
+    settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+    calc_entry.forget_rechecks()
+
+
+def test_a_staged_paste_in_the_plan_workspace_marks_only_that_tab(plan_host: Any) -> None:
+    """서버 생산 계획 편집본에 붙여넣기 대기가 서면 그 탭의 변경 목록에 탭 점 · 판 줄이 선다 — 다른
+    탭은 빈 목록이다(편집본 열쇠는 사람 · 탭)."""
+    tab = "changestab"
+    headers = {"content-type": "application/json", "x-capa-tab": tab}
+
+    def post(target: str, body: dict[str, Any]) -> Any:
+        response = http(
+            plan_host, "POST", target, body=json.dumps(body).encode("utf-8"), headers=headers
+        )
+        return json.loads(response.body)
+
+    ws = post("/api/v1/plan/workspaces", {})["data"]
+    base = f"/api/v1/plan/workspaces/{ws['ws']}"
+    template = http(plan_host, "GET", f"{base}/paste/pkg/template.csv", headers={"x-capa-tab": tab})
+    text = template.body.decode("utf-8-sig").replace(",", "\t")
+    staged = post(f"{base}/paste/pkg", {"text": text, "expected_epoch": 0})
+    assert staged["data"]["ws"]["staged"], staged
+
+    mine = http(plan_host, "GET", "/api/v1/shell/changes", headers={"x-capa-tab": tab})
+    data = json.loads(mine.body)["data"]
+    assert data["marks"] == {"load_conversion": "적용 전 편집: 생산 계획 · PKG PLAN 붙여넣기"}
+    assert [(item["page"], item["text"], item["top"]) for item in data["items"]] == [
+        ("생산 계획", "올린 붙여넣기 적용 대기", "붙여넣기 대기")
+    ]
+    assert data["leave"] is True
+    other = http(plan_host, "GET", "/api/v1/shell/changes", headers={"x-capa-tab": "othertab"})
+    assert json.loads(other.body)["data"] == {"items": [], "marks": {}, "leave": False}

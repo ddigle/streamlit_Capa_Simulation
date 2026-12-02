@@ -2680,7 +2680,7 @@
   },
   {
    "owner": "home",
-   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 서버 시험(tests/test_web_shell_changes.py — 지금 change_summary.session_changes · page_unsaved_marks 를 대역 세션으로 돌려 같은 글 · 차례)",
+   "evidence": "브라우저(w3-shell/shell_check.py 57/57 — 1440 · 390/어둠 · 1440 어둠 · 1024/800/640 · 403 회차) · 서버 시험(tests/test_web_shell_changes.py — 지금 change_summary.session_changes · page_unsaved_marks 를 대역 세션으로 돌려 같은 글 · 차례)",
    "id": "test_page_tabs::test_a_kept_voc_reply_marks_the_voc_tab_and_the_change_chip_from_any_page",
    "confidence": "상",
    "verdict": "통과",
@@ -2690,7 +2690,7 @@
   },
   {
    "owner": "home",
-   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 서버 시험(tests/test_web_shell_changes.py — 지금 change_summary.session_changes · page_unsaved_marks 를 대역 세션으로 돌려 같은 글 · 차례)",
+   "evidence": "브라우저(w3-shell/shell_check.py 57/57 — 1440 · 390/어둠 · 1440 어둠 · 1024/800/640 · 403 회차) · 서버 시험(tests/test_web_shell_changes.py — 지금 change_summary.session_changes · page_unsaved_marks 를 대역 세션으로 돌려 같은 글 · 차례)",
    "id": "test_page_tabs::test_a_kept_voc_reply_marks_the_voc_tab_and_the_theme_button",
    "confidence": "상",
    "verdict": "통과",
@@ -2768,7 +2768,7 @@
   },
   {
    "owner": "home",
-   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 걷기(w3-shell walk 1440 · 390/어둠 · 모듈 — 다시 그려짐 0 · 콘솔 오류 0)",
+   "evidence": "브라우저(w3-shell/shell_check.py 57/57 — 1440 · 390/어둠 · 1440 어둠 · 1024/800/640 · 403 회차) · 걷기(w3-shell walk 1440 · 390/어둠 · 모듈 — 다시 그려짐 0 · 콘솔 오류 0)",
    "id": "test_page_tabs::test_editor_edits_mark_only_the_current_tab_and_ask_before_leaving",
    "confidence": "상",
    "verdict": "해당 없음",
@@ -3371,7 +3371,7 @@
   },
   {
    "owner": "home",
-   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch) · 브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠)",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch) · 브라우저(w3-shell/shell_check.py 57/57 — 1440 · 390/어둠 · 1440 어둠 · 1024/800/640 · 403 회차)",
    "id": "test_process_field::test_a_process_this_screen_lacks_shows_everything_and_the_mark_names_it",
    "confidence": "상",
    "verdict": "통과",
@@ -3381,7 +3381,7 @@
   },
   {
    "owner": "home",
-   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
+   "evidence": "브라우저(w3-shell/shell_check.py 57/57 — 1440 · 390/어둠 · 1440 어둠 · 1024/800/640 · 403 회차) · 부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_process_field::test_a_shared_value_from_another_screen_narrows_marks_and_names_its_origin",
    "confidence": "상",
    "verdict": "통과",
@@ -3391,7 +3391,7 @@
   },
   {
    "owner": "home",
-   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
+   "evidence": "브라우저(w3-shell/shell_check.py 57/57 — 1440 · 390/어둠 · 1440 어둠 · 1024/800/640 · 403 회차) · 부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_process_field::test_a_single_screen_sends_the_process_picked_in_its_field",
    "confidence": "상",
    "verdict": "통과",
@@ -3401,7 +3401,7 @@
   },
   {
    "owner": "home",
-   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
+   "evidence": "브라우저(w3-shell/shell_check.py 57/57 — 1440 · 390/어둠 · 1440 어둠 · 1024/800/640 · 403 회차) · 부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_process_field::test_a_value_chosen_on_this_screen_carries_no_origin",
    "confidence": "상",
    "verdict": "통과",
@@ -3411,7 +3411,7 @@
   },
   {
    "owner": "home",
-   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch) · 브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠)",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch) · 브라우저(w3-shell/shell_check.py 57/57 — 1440 · 390/어둠 · 1440 어둠 · 1024/800/640 · 403 회차)",
    "id": "test_process_field::test_a_value_this_screen_lacks_reads_the_display_name_without_a_hidden_mark",
    "confidence": "상",
    "verdict": "통과",

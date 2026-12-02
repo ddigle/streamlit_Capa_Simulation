@@ -640,7 +640,7 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "서버 시험(tests/test_web_shell_changes.py — 지금 change_summary.session_changes · page_unsaved_marks 를 대역 세션으로 돌려 같은 글 · 차례) · 같은 길(기준 정보 편집 표 대기 → 탭 점 · 칩) 브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠)",
+   "evidence": "서버 시험(tests/test_web_shell_changes.py — 지금 change_summary.session_changes · page_unsaved_marks 를 대역 세션으로 돌려 같은 글 · 차례) · 창구 끝-끝(test_a_staged_paste_in_the_plan_workspace_marks_only_that_tab — 편집본 열기 · 붙여넣기 → GET /shell/changes) · 같은 길(기준 정보 편집 표 대기 → 탭 점 · 칩) 브라우저(w3-shell/shell_check.py 57/57 — 1440 · 390/어둠 · 1440 어둠 · 1024/800/640 · 403 회차)",
    "id": "test_page_tabs::test_a_staged_paste_marks_the_production_plan_tab_from_any_page",
    "confidence": "상",
    "verdict": "통과",

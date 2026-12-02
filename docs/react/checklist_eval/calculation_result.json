@@ -282,7 +282,7 @@
   },
   {
    "owner": "calculation_result",
-   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
+   "evidence": "브라우저(w3-shell/shell_check.py 57/57 — 1440 · 390/어둠 · 1440 어둠 · 1024/800/640 · 403 회차) · 부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_page_tabs::test_screens_that_follow_the_shared_process_carry_a_funnel_mark",
    "confidence": "상",
    "verdict": "통과",
@@ -311,7 +311,7 @@
   },
   {
    "owner": "calculation_result",
-   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch) · 브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠)",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch) · 브라우저(w3-shell/shell_check.py 57/57 — 1440 · 390/어둠 · 1440 어둠 · 1024/800/640 · 403 회차)",
    "id": "test_process_field::test_a_display_name_clashing_with_another_process_reads_like_the_field",
    "confidence": "중",
    "verdict": "통과",
@@ -331,7 +331,7 @@
   },
   {
    "owner": "calculation_result",
-   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch) · 브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠)",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch) · 브라우저(w3-shell/shell_check.py 57/57 — 1440 · 390/어둠 · 1440 어둠 · 1024/800/640 · 403 회차)",
    "id": "test_process_field::test_a_value_this_screen_lacks_reads_the_display_name_without_a_hidden_mark",
    "confidence": "상",
    "verdict": "통과",
