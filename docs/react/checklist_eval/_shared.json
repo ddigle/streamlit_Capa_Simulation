@@ -1,0 +1,2500 @@
+{
+ "about": "React 판 점검표 처분 기록 — _shared(공용 부품 · 껍데기, 화면에 못 붙인 시험) 가운데 앞 판이 처분하지 않은 항목. 항목 id 는 「<시험 파일 이름>::<시험 함수>」. 처분은 지금 머리(3차 quality 갈래)의 React · 새 서버 코드 · 시험 · 브라우저 기록 기준이고, 3차 다른 갈래가 짓는 몫(shell · shortening · aeq · entry-tools · screen-gaps)은 미구현으로 두고 까닭에 갈래를 적는다 — 통합 뒤 다시 처분한다.",
+ "scope": "_shared 343 가운데 static_capa 처분 기록(owner _shared)이 다룬 67 밖의 276 항목",
+ "summary": {
+  "해당 없음": 22,
+  "확인 안 함": 14,
+  "장치": 96,
+  "코드": 44,
+  "미구현": 70,
+  "통과": 11,
+  "부분": 13,
+  "다른 화면": 6
+ },
+ "rows": [
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_admin_alert_resolved_markers::test_resolved_admin_alerts_carry_no_admin_text_for_users_and_anonymous",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 통합인증 신원(사용자 · 익명) 갈래 — 시험 빌드는 통합인증 없이",
+   "sentence": "(resolved admin alerts carry no admin text for users and anonymous)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_application_bootstrap::test_every_screen_of_an_empty_operational_server_stands_without_a_seed",
+   "confidence": null,
+   "verdict": "확인 안 함",
+   "note": "확인 안 함 — 빈 디스크 운영 서버 판(시드 없음 · 공식버전 없음 한 줄)을 새 서버로 띄워 보지 않았다",
+   "sentence": "빈 디스크로 뜬 운영 서버 — 어느 화면도 예외 · 「데이터 Error」 마크 없이 서고, 리비전으로 본문을 그리는 화면은 회색 「공식버전 없음」 한 줄이다. 어느 화면을 열어도 시드 시나리오 · 공식이 생기지 않는다. 알림은 어느 화면이 내도 공식버전 없음 `SC-01` 의 「시나리오"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_application_bootstrap::test_streamlit_session_activates_seed_on_first_start",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 세션 첫 시작 부트스트랩. 새 서버는 기동 확인(host)이 DB 폴더를 연다",
+   "sentence": "(streamlit session activates seed on first start)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_application_bootstrap::test_the_app_on_an_empty_operational_server_names_no_seed_in_the_header",
+   "confidence": null,
+   "verdict": "확인 안 함",
+   "note": "확인 안 함 — 빈 디스크 운영 서버 판(시드 없음 · 공식버전 없음 한 줄)을 새 서버로 띄워 보지 않았다",
+   "sentence": "`app.py` 를 운영 꼴(통합인증 꺼짐 · `APP_ENV` 운영)로 빈 디스크에 띄운 HOME — 머리 띠에 내장 시드 이름 · 「공식 v1」 이 없고 본문은 회색 「공식버전 없음」 한 줄이다. 같은 디스크를 개발 꼴로 띄우면 지금처럼 시드가 공식 v1 로 선다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_application_bootstrap::test_the_session_bootstrap_seeds_only_off_the_operational_server",
+   "confidence": null,
+   "verdict": "확인 안 함",
+   "note": "확인 안 함 — 빈 디스크 운영 서버 판(시드 없음 · 공식버전 없음 한 줄)을 새 서버로 띄워 보지 않았다",
+   "sentence": "첫 세션의 부트스트랩이 시드를 올리는가는 운영 서버 판정(Admin Area 잠금과 같은 뿌리) 하나로 갈린다 — 개발 `app.py` · 사내 PC 는 지금처럼 시드로 시작한다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_audit_access_events::test_the_session_line_is_once_per_session_and_work_takes_the_cookie_actor",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 통합인증 쿠키 신원의 세션 감사 줄 — 시험 빌드는 통합인증 없이(쓰기 감사는 write_gate grade_refusal 이 남김)",
+   "sentence": "(the session line is once per session and work takes the cookie actor)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_baseline_double_submit::test_a_saved_form_comes_back_as_a_new_popover_and_a_refused_one_does_not",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 기준선 폼 두 번 제출 창(Streamlit 폼 회차). React 는 진행 중 단추 잠금",
+   "sentence": "(a saved form comes back as a new popover and a refused one does not)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_baseline_double_submit::test_a_second_press_of_a_finished_delete_neither_writes_nor_notifies",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 기준선 폼 두 번 제출 창(Streamlit 폼 회차). React 는 진행 중 단추 잠금",
+   "sentence": "옛 화면은 그 기준선을 고른 비교 칸 값·체크한 확인 칸을 함께 보낸다 — 그래도 거른다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_baseline_double_submit::test_a_second_submit_of_the_saved_form_neither_saves_nor_overrides_the_notice",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 기준선 폼 두 번 제출 창(Streamlit 폼 회차). React 는 진행 중 단추 잠금",
+   "sentence": "(a second submit of the saved form neither saves nor overrides the notice)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/shortening_writes.delete_baseline — unchanged 「이미 지워진 기준선」)",
+   "id": "test_baseline_double_submit::test_deleting_a_baseline_another_session_deleted_warns_and_reruns_the_whole_app",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 남이 먼저 지운 기준선은 쓰지 않고 알리고 목록을 다시 읽는다",
+   "sentence": "다른 세션이 먼저 지운 기준선을 지우면 쓰지 않고 경고만 알린다. 「진척 비교」 상자가 조건 카드(앱 전체 회차)라 그 목록을 다시 세우도록 앱 전체 회차로 바뀐다(그림 메모 g03 뒤)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(ProcessLabels.unique_format_func)",
+   "id": "test_column_filter::test_a_colliding_display_name_is_split_and_filters_the_chosen_process",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 겹친 표시명은 「표시명 (원본)」 으로 가른다",
+   "sentence": "DA2 의 표시명이 원본 DA 와 같다 — 「DA (DA2)」 로 갈라 보이고 그 글자를 고르면 DA2 다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_column_filter::test_a_filter_that_keeps_every_row_returns_the_table_with_its_range_index",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 편집표 인덱스 꼴 = 위젯 신원(Streamlit)",
+   "sentence": "모든 값을 고르면(「Select all」 로 다 담은 중간 상태) 원본 표 그대로다. `.loc` 로 거르면 `RangeIndex` 가 일반 `Index` 로 바뀌어 숨은 인덱스 열이 더 실리고, 편집표는 인덱스 꼴이 위젯 신원이라 새 위젯으로 서서 표 전체를 다시 보냈다. 하나라도 빼"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_column_filter::test_a_held_filter_keeps_its_value_when_its_text_changes",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 브라우저가 쥔 옛 글자 되적기(Streamlit 위젯)",
+   "sentence": "DA 가 없을 때 「DA」(= DA2)를 고른 뒤 DA 가 생기면 글자가 「DA (DA2)」 로 바뀐다 — 매 회차 다시 적지 않으면 브라우저가 옛 글자 「DA」 로 원본 DA 를 되살렸다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_column_filter::test_a_held_filter_survives_when_every_display_name_is_removed",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 브라우저가 쥔 옛 글자 되적기(Streamlit 위젯)",
+   "sentence": "Admin 이 표시명을 모두 지우면 그 회차에 이 칸은 표시명이 없는 칸이 된다 — 그래도 잡은 값을 다시 적어야 브라우저의 옛 글자 「가공」 이 걷혀 선택이 빠지지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_column_filter::test_a_table_filtered_only_by_process_keeps_no_card_controls",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 「표 보기」 카드 필터 · 필터 초기화(표 도구 막대 — 3차 entry-tools 갈래). 표시명 겹침 가름은 같은 함수(unique_format_func)",
+   "sentence": "(a table filtered only by process keeps no card controls)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_column_filter::test_the_process_column_becomes_the_shared_field_only_when_asked",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 「표 보기」 카드 필터 · 필터 초기화(표 도구 막대 — 3차 entry-tools 갈래). 표시명 겹침 가름은 같은 함수(unique_format_func)",
+   "sentence": "`shared_screen` 을 주면 `공정` 은 카드 상자가 아니라 조회 조건의 공용 공정 칸이고 공용 값으로 거른다(2026-11-08 사용자 답 P1). 다른 칸은 카드 그대로, 「필터 초기화」 는 카드 칸만 지운다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_column_filter::test_the_reset_button_says_why_only_while_it_is_locked",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 「표 보기」 카드 필터 · 필터 초기화(표 도구 막대 — 3차 entry-tools 갈래). 표시명 겹침 가름은 같은 함수(unique_format_func)",
+   "sentence": "잠긴 동안만 까닭 풍선이 선다 — 풀린 단추에 까닭을 달지 않는다(설계 규칙 UI-INP-07)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(ProcessLabels)",
+   "id": "test_column_filter::test_without_display_names_the_filter_keeps_its_texts_and_order",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 표시명이 없으면 원본 글자 · 차례",
+   "sentence": "표시명이 없으면 글자·차례가 예전 그대로다(데이터 차례)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_edit_grid_component::test_an_error_stays_in_its_cell_and_reaches_the_feed",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit v2 편집 그리드 부품의 feed · outbox · 세대(ack). React 편집 표는 서버 편집본 창구 op · 응답(tests/test_web_production_plan.py · test_grid_* · frontend grid/core)",
+   "sentence": "(an error stays in its cell and reaches the feed)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_edit_grid_component::test_an_op_from_an_old_generation_is_dropped_and_told",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit v2 편집 그리드 부품의 feed · outbox · 세대(ack). React 편집 표는 서버 편집본 창구 op · 응답(tests/test_web_production_plan.py · test_grid_* · frontend grid/core)",
+   "sentence": "(an op from an old generation is dropped and told)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_edit_grid_component::test_an_outbox_edit_lands_in_the_draft_and_comes_back_with_its_ack",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit v2 편집 그리드 부품의 feed · outbox · 세대(ack). React 편집 표는 서버 편집본 창구 op · 응답(tests/test_web_production_plan.py · test_grid_* · frontend grid/core)",
+   "sentence": "(an outbox edit lands in the draft and comes back with its ack)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_edit_grid_component::test_applying_merges_the_draft_and_starts_a_new_generation",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit v2 편집 그리드 부품의 feed · outbox · 세대(ack). React 편집 표는 서버 편집본 창구 op · 응답(tests/test_web_production_plan.py · test_grid_* · frontend grid/core)",
+   "sentence": "(applying merges the draft and starts a new generation)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_edit_grid_component::test_switching_tables_keeps_the_mount_and_each_tables_draft",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit v2 편집 그리드 부품의 feed · outbox · 세대(ack). React 편집 표는 서버 편집본 창구 op · 응답(tests/test_web_production_plan.py · test_grid_* · frontend grid/core)",
+   "sentence": "표를 바꿔도 그리드 key·자리가 같고(다시 마운트되지 않는다) 표마다 초안이 남는다. 지금 그리지 않는 표의 op 도 op 의 `table` 로 그 표 초안에 쓴다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_edit_grid_component::test_the_callback_only_queues_and_the_body_applies",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit v2 편집 그리드 부품의 feed · outbox · 세대(ack). React 편집 표는 서버 편집본 창구 op · 응답(tests/test_web_production_plan.py · test_grid_* · frontend grid/core)",
+   "sentence": "콜백은 inbox 에 쌓기만 하고(무거운 일 없음) 반영은 본문 — 대역은 그리는 자리에서 콜백을 부르므로 그 회차의 feed 에는 아직 없고 다음 회차에 실린다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_edit_grid_component::test_the_feed_and_the_grid_mount_in_a_fixed_order_with_fixed_keys",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit v2 편집 그리드 부품의 feed · outbox · 세대(ack). React 편집 표는 서버 편집본 창구 op · 응답(tests/test_web_production_plan.py · test_grid_* · frontend grid/core)",
+   "sentence": "(the feed and the grid mount in a fixed order with fixed keys)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_edit_grid_component::test_undo_and_redo_travel_through_the_outbox",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit v2 편집 그리드 부품의 feed · outbox · 세대(ack). React 편집 표는 서버 편집본 창구 op · 응답(tests/test_web_production_plan.py · test_grid_* · frontend grid/core)",
+   "sentence": "(undo and redo travel through the outbox)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_grid_group_writes::test_a_group_edit_in_the_master_tab_brings_its_siblings_in_and_says_one_line",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 설비 마스터 묶음 칸 함께 고치기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "sentence": "설비 마스터 탭에서 모듈 한 줄(G1-B)의 담당자를 바꾸면 형제 셋이 함께 바뀌어 고친 줄 바로 아래에 끼어 오고(그 회차 표 data 에 `inserted` 가 한 번 실린다), 알림창 한 줄이 「GRP-1 묶음 4줄 담당자 담당B」 다. 저장 전 고칠 것이 없어 「리비전 저장」 이"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_grid_group_writes::test_a_split_group_blocks_the_save_until_one_of_its_cells_is_put_again",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 설비 마스터 묶음 칸 함께 고치기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "sentence": "담당자가 갈린 묶음(옛 저장본 꼴 — 저장소에 바로 넣음)은 「리비전 저장」 을 막고 「저장 전 변경」 고칠 것에 그 묶음 줄을 낸다. 묶음 한 줄에 그 줄 값을 다시 넣기만 해도 형제가 맞춰져 저장된다(2026-11-12 사용자 답 3-3 · 설계 G4)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_master_grid::test_a_load_is_filtered_and_trimmed",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 설비 마스터 v2 부품 마운트 · outbox · 옛 보기 트리거(Streamlit). React 설비 마스터는 서버 편집본 op 창구",
+   "sentence": "(a load is filtered and trimmed)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_master_grid::test_dialog_clear_and_unknown_names",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 설비 마스터 v2 부품 마운트 · outbox · 옛 보기 트리거(Streamlit). React 설비 마스터는 서버 편집본 op 창구",
+   "sentence": "(dialog clear and unknown names)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_master_grid::test_each_mount_gets_its_key_its_data_and_the_palette",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 설비 마스터 v2 부품 마운트 · outbox · 옛 보기 트리거(Streamlit). React 설비 마스터는 서버 편집본 op 창구",
+   "sentence": "(each mount gets its key its data and the palette)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_master_grid::test_side_open_needs_no_view_and_goto_names_a_known_table",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 설비 마스터 v2 부품 마운트 · outbox · 옛 보기 트리거(Streamlit). React 설비 마스터는 서버 편집본 op 창구",
+   "sentence": "(side open needs no view and goto names a known table)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_master_grid::test_table_triggers_from_an_old_view_are_dropped",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 설비 마스터 v2 부품 마운트 · outbox · 옛 보기 트리거(Streamlit). React 설비 마스터는 서버 편집본 op 창구",
+   "sentence": "(table triggers from an old view are dropped)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_master_grid::test_the_outbox_reaches_its_handler_and_is_read_from_the_mount",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 설비 마스터 v2 부품 마운트 · outbox · 옛 보기 트리거(Streamlit). React 설비 마스터는 서버 편집본 op 창구",
+   "sentence": "(the outbox reaches its handler and is read from the mount)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_master_save_race::test_a_cell_landing_on_the_old_buffer_while_my_save_writes_is_taken_again",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 1.63 저장 콜백 · 다음 회차 스레드 경합. 새 서버 설비 편집본은 op 마다 판(epoch) 대조",
+   "sentence": "Streamlit 1.63 은 저장 콜백이 DB 에 쓰는 사이 닿은 다음 조작의 회차를 다른 스레드로 세운다 — 그 회차의 받기 콜백은 아직 쓰기 전이라 저장 직후 칸을 곧 버려질 옛 편집본에 얹고 ack 를 그린다(브라우저는 그 op 를 버린다). 그 op 를 이음 표지에 남겼다가 제"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_master_save_race::test_a_cell_typed_right_after_my_save_lands_on_the_saved_buffer",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 1.63 저장 콜백 · 다음 회차 스레드 경합. 새 서버 설비 편집본은 op 마다 판(epoch) 대조",
+   "sentence": "저장 콜백이 끝까지 돈 뒤 저장 직전 `base` 로 닿은 칸 — 저장본 위에 얹는다(새 호기 id 는 저장 뒤 id 로). 저장에 든 넣기 · 붙여넣기가 같은 출납으로 다시 와도 두 번 들지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_master_save_race::test_a_cell_typed_while_my_save_was_cut_waits_and_lands_after_the_rebuild",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 1.63 저장 콜백 · 다음 회차 스레드 경합. 새 서버 설비 편집본은 op 마다 판(epoch) 대조",
+   "sentence": "저장 콜백이 DB 쓰기 뒤에 끊기고(fastReruns) 다음 회차의 받기 콜백에 저장 직후 칸이 닿는다 — 이미 저장한 옛 편집본에 얹지 않고 다시 세운 편집본으로 미뤄 얹는다. 그 회차가 제 저장 알림 창(1초)을 넘겨 와도(`busy-server`) 남의 저장으로 읽지 않는다. 새"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_master_save_race::test_an_edit_sent_before_discard_all_is_not_brought_back",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 1.63 저장 콜백 · 다음 회차 스레드 경합. 새 서버 설비 편집본은 op 마다 판(epoch) 대조",
+   "sentence": "「모두 버리기」 로 다시 세운 편집본에는 그 전 `base` 의 칸을 얹지 않는다 — 버린 것으로 세고 남의 저장 탓으로 적지 않는다. 앞 「리비전 저장」 의 이음 표지도 걷힌다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_master_save_race::test_pressing_save_again_keeps_the_cell_typed_while_my_save_wrote",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 1.63 저장 콜백 · 다음 회차 스레드 경합. 새 서버 설비 편집본은 op 마다 판(epoch) 대조",
+   "sentence": "첫 「리비전 저장」 이 쓰는 사이 친 칸이 옛 편집본에 얹힌다. 화면에 저장 결과가 없고 「저장 전 변경」 이 그대로라 한 번 더 누른다 — 첫 콜백이 쓰기 뒤 끊긴 뒤(`after-cut` — 알림 창 안이면 `save_once` 가 첫 결과를 돌려주고, 창을 지난 `after-cut"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_master_tab_memo::test_unchanged_reruns_skip_the_fixed_costs_and_edits_redo_them_once",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 회차 고정 비용 메모(Streamlit 다시 그리기). React 는 질의 캐시",
+   "sentence": "(unchanged reruns skip the fixed costs and edits redo them once)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_partial_paste::test_a_partial_paste_is_previewed_and_saved_leaving_the_other_columns_alone",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 설비 마스터 부분 붙여넣기(엑셀 · CSV 팝업). 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "sentence": "저장본 위에 「설비명 + 설비이력」만 붙여넣고 저장하면, 새 리비전의 나머지 열은 저장본과 같다 — 이 기능의 합격선이다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_save_double_press::test_a_double_click_on_the_revision_save_reports_its_own_save",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 쓰기 단추 두 번 누름 창(TRAILING_PRESS_SECONDS · 저장 세대). React 는 진행 중 단추 잠금 · 같은 요청 거름 열쇠",
+   "sentence": "(a double click on the revision save reports its own save)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_save_double_press::test_a_double_click_on_the_space_layout_save_reports_its_own_save",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 쓰기 단추 두 번 누름 창(TRAILING_PRESS_SECONDS · 저장 세대). React 는 진행 중 단추 잠금 · 같은 요청 거름 열쇠",
+   "sentence": "(a double click on the space layout save reports its own save)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_save_double_press::test_a_fab_save_pressed_again_after_it_finished_repeats_its_success",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 쓰기 단추 두 번 누름 창(TRAILING_PRESS_SECONDS · 저장 세대). React 는 진행 중 단추 잠금 · 같은 요청 거름 열쇠",
+   "sentence": "FAB 대기분만 저장한 첫 누름이 대기분을 비운 뒤 닿은 둘째 누름은 「바뀐 내용이 없어 …」 로 첫 성공 알림을 덮었다(2026-10-27 E2E). 창(`TRAILING_PRESS_SECONDS`) 안이면 첫 성공을 다시 낸다 — 설비 마스터 탭·사이드바 팝업 저장도 같은 함수를 지"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_save_double_press::test_a_second_press_of_the_same_fab_pending_does_not_report_a_conflict",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 쓰기 단추 두 번 누름 창(TRAILING_PRESS_SECONDS · 저장 세대). React 는 진행 중 단추 잠금 · 같은 요청 거름 열쇠",
+   "sentence": "FAB 전체 배치도 같은 꼴이다 — 첫 콜백이 쓴 뒤 대기분을 비우기 전에 끊기면 둘째 누름이 옛 본 저장값으로 다시 써 「다른 사용자가 먼저」 로 거부되었다. 같은 대기분은 다시 쓰지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_save_double_press::test_a_space_layout_save_pressed_again_from_the_old_screen_keeps_its_success",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 쓰기 단추 두 번 누름 창(TRAILING_PRESS_SECONDS · 저장 세대). React 는 진행 중 단추 잠금 · 같은 요청 거름 열쇠",
+   "sentence": "첫 콜백이 저장·뒷정리를 마친 뒤 옛 화면의 「배치 저장」 이 한 번 더 닿아도 다시 저장하지 않고 성공 알림만 남는다 — 그린 회차의 저장 세대(변경 메모 칸 번호)가 지금과 다르면 옛 화면의 누름이다 (AGENTS 9장 쓰기 단추 세대)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "브라우저(w2-fix browse_batch — B6)",
+   "id": "test_equipment_scenario_session::test_the_row_stands_on_the_equipment_screens_with_this_runs_label",
+   "confidence": null,
+   "verdict": "통과",
+   "note": "통과 — 설비 시나리오를 읽는 다섯 화면 머리 띠 끝 「설비 시나리오 · 운영 일정 · r3 · 공식 v3」(f92873fd)",
+   "sentence": "(the row stands on the equipment screens with this runs label)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_shared_drafts::test_a_layout_staged_before_the_first_seeding_survives",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 설비 편집본과 Space 배치 대기의 함께 쓰기 · 다시 심기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "sentence": "(a layout staged before the first seeding survives)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_shared_drafts::test_a_space_save_without_master_changes_makes_no_revision",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 설비 편집본과 Space 배치 대기의 함께 쓰기 · 다시 심기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "sentence": "(a space save without master changes makes no revision)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_shared_drafts::test_an_edit_made_in_space_first_survives_when_rawdata_seeds_later",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 설비 편집본과 Space 배치 대기의 함께 쓰기 · 다시 심기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "sentence": "(an edit made in space first survives when rawdata seeds later)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_shared_drafts::test_calculation_drafts_leave_out_the_units_unscheduled_in_this_scenario",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 설비 편집본과 Space 배치 대기의 함께 쓰기 · 다시 심기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "sentence": "함께 넣기를 끄고 「운영 일정」 에 넣은 새 호기는 「셋업 실무」 에서 일정 없음이다(F4). 편집용 사본(39칸)에는 남고, 계산 사본(`calculation_drafts`)에서는 그 호기와 그 비가동이 빠진다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_shared_drafts::test_rawdata_save_carries_the_canvas_space_enlarged",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 설비 편집본과 Space 배치 대기의 함께 쓰기 · 다시 심기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "sentence": "(rawdata save carries the canvas space enlarged)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_shared_drafts::test_someone_elses_save_discards_pending_layouts_and_says_so",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 설비 편집본과 Space 배치 대기의 함께 쓰기 · 다시 심기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "sentence": "(someone elses save discards pending layouts and says so)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_equipment_shared_drafts::test_the_run_that_reseeds_after_someone_elses_save_is_flagged_once",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 설비 편집본과 Space 배치 대기의 함께 쓰기 · 다시 심기. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "sentence": "(the run that reseeds after someone elses save is flagged once)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_fp_screen_capture::test_capture_screens",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 지문 도구 자체 시험(화면 동작 아님). 지문 대조는 이 판 207 덩이 중 첫 표본 204 · 둘째 표본 203 같음",
+   "sentence": "(capture screens)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_fragment_scope::test_a_big_scope_argument_is_the_core_page_card",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 프래그먼트 구역 회차 · 앱 전체로 올리기 · 부품 상태 값(출납 ack). React 는 화면 상태를 브라우저가 쥐고 편집은 서버 편집본 창구(op 마다 응답)라 이 회차 규칙이 없다",
+   "sentence": "작은 인자 검사에 걸린 구역은 본문 오류처럼 코어 화면 카드로 선다(R6) — Streamlit 기본 오류 상자가 아니다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_fragment_scope::test_a_failing_token_or_head_read_in_a_scope_run_is_the_core_page_card",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 프래그먼트 구역 회차 · 앱 전체로 올리기 · 부품 상태 값(출납 ack). React 는 화면 상태를 브라우저가 쥐고 편집은 서버 편집본 창구(op 마다 응답)라 이 회차 규칙이 없다",
+   "sentence": "구역 회차 본문 머리의 저장 토큰 읽기(R4 — DuckDB 를 읽을 수 있다)와 본문 뒤 머리 표지 견주기(R2)가 던져도 본문 오류처럼 코어 화면 카드로 그 구역 자리에 선다(R6) — Streamlit 기본 오류 상자가 아니다. 콜백이 머리 표지를 읽지 않는 대본(본문 뒤 올리기)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_fragment_scope::test_a_first_edit_rises_to_the_app_run_and_keeps_the_outbox_ack",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 프래그먼트 구역 회차 · 앱 전체로 올리기 · 부품 상태 값(출납 ack). React 는 화면 상태를 브라우저가 쥐고 편집은 서버 편집본 창구(op 마다 응답)라 이 회차 규칙이 없다",
+   "sentence": "첫 칸 고치기는 머리 표지(저장 안 함 있음)를 바꿔 앱 전체 회차로 올라간다 — 콜백 끝에서 올리든 본문 뒤에서 올리든 그 회차의 부품은 보낸 op 의 ack 를 받는다(출납이 쌓이지 않는다). 구역 밖 머리도 새 값이다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_fragment_scope::test_a_pre_body_rise_loses_the_ack_of_the_edit_that_raised_it",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 프래그먼트 구역 회차 · 앱 전체로 올리기 · 부품 상태 값(출납 ack). React 는 화면 상태를 브라우저가 쥐고 편집은 서버 편집본 창구(op 마다 응답)라 이 회차 규칙이 없다",
+   "sentence": "대조 — 본문 앞에서 `st.rerun(scope=\"app\")` 으로 올리면 그 회차가 다시 그리지 않은 부품의 상태 값(출납)을 회차 끝 정리가 지워, 올라간 앱 전체 회차의 부품은 ack 없이 그려진다. op 는 콜백이 이미 반영했으므로 브라우저는 반영된 op 를 다시 보내게 된다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_fragment_scope::test_a_refusal_in_the_body_before_the_component_loses_its_ack_and_seq_filtering_heals_it",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 프래그먼트 구역 회차 · 앱 전체로 올리기 · 부품 상태 값(출납 ack). React 는 화면 상태를 브라우저가 쥐고 편집은 서버 편집본 창구(op 마다 응답)라 이 회차 규칙이 없다",
+   "sentence": "한계 — 구역 본문이 부품을 그리기 **전에** 등급 거절을 내면 그 회차는 부품 상태 값(출납)을 다시 그리지 못한 채 끝난다. `in_fragment` 가 올리든 그냥 끝내든 회차 끝 정리(`st.stop` 밖의 모든 끝)가 그 상태 값을 지워, 올라간 앱 전체 회차의 부품은 ack"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_fragment_scope::test_a_refused_callback_in_a_scope_run_rises_at_the_callback_end",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 프래그먼트 구역 회차 · 앱 전체로 올리기 · 부품 상태 값(출납 ack). React 는 화면 상태를 브라우저가 쥐고 편집은 서버 편집본 창구(op 마다 응답)라 이 회차 규칙이 없다",
+   "sentence": "구역 회차 콜백의 등급 거절은 `on_press` 가 콜백 끝에서 앱 전체 회차로 올린다 — 그 회차의 `emit` 이 알림을 내고 표지를 걷는다. 본문을 시작하기 전이라 부품 상태 값이 남는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_fragment_scope::test_a_save_by_someone_else_rises_after_the_body",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 프래그먼트 구역 회차 · 앱 전체로 올리기 · 부품 상태 값(출납 ack). React 는 화면 상태를 브라우저가 쥐고 편집은 서버 편집본 창구(op 마다 응답)라 이 회차 규칙이 없다",
+   "sentence": "남의 저장(R4) — 구역 회차 본문 머리가 다시 읽은 토큰이 앱 전체 회차에 찍은 값과 다르면 본문 뒤에서 앱 전체로 올린다. 올라간 회차가 새 토큰을 찍어 다음 칸은 다시 구역 회차다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_fragment_scope::test_a_scope_body_failure_is_the_core_page_card_not_the_default_box",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 프래그먼트 구역 회차 · 앱 전체로 올리기 · 부품 상태 값(출납 ack). React 는 화면 상태를 브라우저가 쥐고 편집은 서버 편집본 창구(op 마다 응답)라 이 회차 규칙이 없다",
+   "sentence": "구역 회차의 본문 오류(R6)는 Streamlit 기본 오류 상자가 아니라 코어 화면 카드로 그 구역 자리에 서고, 회차는 멈춤으로 끝난다(카드 칸 key `page_failure_card.CARD_KEY`)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_fragment_scope::test_an_app_run_failure_in_a_scope_is_the_page_card_outside_the_scope",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 프래그먼트 구역 회차 · 앱 전체로 올리기 · 부품 상태 값(출납 ack). React 는 화면 상태를 브라우저가 쥐고 편집은 서버 편집본 창구(op 마다 응답)라 이 회차 규칙이 없다",
+   "sentence": "앱 전체 회차의 구역 오류(R6 — 본문 · 머리 표지 찍기)는 그 구역 자리 카드가 아니라 화면 감싸기(`run_core_page`)의 카드다 — 구역 없는 화면과 같이 프래그먼트 밖에 하나 서고 기본 오류 상자가 없다. 숨은 탭 안 구역이 보이는 탭보다 먼저 그려져도 카드가 숨은 탭"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_fragment_scope::test_an_edit_that_keeps_the_head_marks_stays_a_scope_run",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 프래그먼트 구역 회차 · 앱 전체로 올리기 · 부품 상태 값(출납 ack). React 는 화면 상태를 브라우저가 쥐고 편집은 서버 편집본 창구(op 마다 응답)라 이 회차 규칙이 없다",
+   "sentence": "머리 표지가 그대로인 칸 고치기(두 번째 칸)는 구역 회차 하나로 끝난다 — 앱 전체 회차가 없다. 한 번만 쓰는 인자(`one_shot`)는 키워드로 넘기든 위치로 넘기든 구역 회차에서 꺼진다(R3)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_fragment_scope::test_an_outer_fragment_run_keeps_the_one_shot_argument_it_passes",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 프래그먼트 구역 회차 · 앱 전체로 올리기 · 부품 상태 값(출납 ack). React 는 화면 상태를 브라우저가 쥐고 편집은 서버 편집본 창구(op 마다 응답)라 이 회차 규칙이 없다",
+   "sentence": "바깥 프래그먼트 회차가 안쪽 구역을 부르면 그 인자는 앞 앱 전체 회차 값이 아니라 새 값이다 — 한 번만 쓰는 인자를 끄지 않는다. 구역 자신의 회차에서만 끈다(`own_fragment_run`)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_fragment_scope::test_with_scopes_off_a_widget_in_a_scope_runs_the_whole_app",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 프래그먼트 구역 회차 · 앱 전체로 올리기 · 부품 상태 값(출납 ack). React 는 화면 상태를 브라우저가 쥐고 편집은 서버 편집본 창구(op 마다 응답)라 이 회차 규칙이 없다",
+   "sentence": "끄개 뒤 구역(`fragment_scope.fragment`)은 켬(기본)이면 구역이다 — 첫 칸은 구역 회차로 시작해 앱 전체로 오르고, 다음 칸은 구역 회차 하나다. 끄면(`off`) 같은 대본이 프래그먼트를 세우지 않아 부품이 구역 밖에 그려지고, 칸마다 앱 전체 회차 하나다(`f"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api 계산 창구는 읽기만)",
+   "id": "test_grade_ui_calc::test_a_viewer_draws_every_calc_page_without_a_refusal",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 새 서버 계산 창구는 첫 회차 자동 쓰기(비교 · 주요 Case 메우기 · 표시순서 첫 판)를 하지 않아 열람 등급에서 벽에 걸릴 쓰기가 없다",
+   "sentence": "배포 날 모두가 열람이다 — 첫 회차의 자동 쓰기(비교 · 주요 Case 메우기 · 사라진 지정 비우기 · 표시순서 첫 판)가 벽에 걸려 서는 화면이 없다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "서버 시험(tests/test_web_*::grade — write_gate.grade_refusal)",
+   "id": "test_grade_wall::test_a_body_refusal_is_one_notice_without_an_error_card_and_does_not_loop",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 쓰기 창구 앞 등급 거절은 403 봉투 · 거절 글 한 줄 · 감사 한 줄이고 쓰지 않는다",
+   "sentence": "(a body refusal is one notice without an error card and does not loop)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_grade_wall::test_a_dialog_refusal_reruns_the_whole_app_to_notify",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 팝업 거절 뒤 앱 전체 회차(Streamlit)",
+   "sentence": "(a dialog refusal reruns the whole app to notify)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "서버 시험(tests/test_web_required_shortening.py::test_writes_stop_at_the_grade_wall 등)",
+   "id": "test_grade_wall::test_a_pressed_callback_refusal_writes_nothing_and_notifies_once",
+   "confidence": null,
+   "verdict": "통과",
+   "note": "통과 — 등급 밖 쓰기는 쓰지 않고 거절 글 한 줄 · 감사 한 줄",
+   "sentence": "(a pressed callback refusal writes nothing and notifies once)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_grade_wall::test_an_ended_sign_in_notice_is_not_a_grade_notice",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 로그인 끝남(통합인증) 갈래 — 시험 빌드는 통합인증 없이",
+   "sentence": "(an ended sign in notice is not a grade notice)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_grid_scopes::test_a_first_edit_and_an_apply_press_in_one_request_still_apply",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 편집 그리드 구역 회차 · 출납 콜백 · 올리기 차례(Streamlit). React 편집 표는 op 하나에 창구 응답 하나(tests/test_web_production_plan.py · test_grid_*)",
+   "sentence": "같은 상호작용에 초안 없던 표의 첫 op(출납)와 「변경사항 적용」 누름이 함께 와도 누름이 산다 — 출납 콜백이 콜백 끝에서 올리면(`st.rerun()`) 본문이 보는 단추 누름이 버려진다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_grid_scopes::test_a_plan_first_edit_and_an_apply_press_in_one_request_still_apply",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 편집 그리드 구역 회차 · 출납 콜백 · 올리기 차례(Streamlit). React 편집 표는 op 하나에 창구 응답 하나(tests/test_web_production_plan.py · test_grid_*)",
+   "sentence": "같은 상호작용에 초안 없던 표의 첫 op(출납)와 「변경사항 적용」 누름이 함께 와도 적용된다 — 단추 콜백이 출납 콜백보다 먼저 돌아 그 표 출납을 받아 적용하고(`settle_inbox`), 두 콜백 끝 올리기는 앱 전체 회차 하나다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_grid_scopes::test_a_plan_grid_edit_runs_its_scope_and_rises_only_when_the_draft_set_changes",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 편집 그리드 구역 회차 · 출납 콜백 · 올리기 차례(Streamlit). React 편집 표는 op 하나에 창구 응답 하나(tests/test_web_production_plan.py · test_grid_*)",
+   "sentence": "첫 칸은 초안 칸이 서서 출납 콜백 끝에서 앱 전체로 올라가고, 그 회차의 feed 가 ack 를 싣는다. 초안이 있는 둘째 칸은 구역 회차 하나다. 되돌려 초안이 비면 본문 뒤에서 올라간다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_grid_scopes::test_a_plan_scope_run_reads_the_database_under_its_own_pin",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 편집 그리드 구역 회차 · 출납 콜백 · 올리기 차례(Streamlit). React 편집 표는 op 하나에 창구 응답 하나(tests/test_web_production_plan.py · test_grid_*)",
+   "sentence": "구역 회차는 `app.py` 의 실행 핀 밖에서 돈다 — PKG PLAN 구역 본문이 시나리오 DB 핀(`pinned_connections`)을 스스로 잡는다. 적용 알림 창 안의 칸 고치기는 구역 본문이 소요대수에 들지 않은 수요를 다시 알리고, 공정 표시명 캐시가 비었으면 그 읽기가"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_grid_scopes::test_a_reference_apply_in_the_scope_applies_and_rises",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 편집 그리드 구역 회차 · 출납 콜백 · 올리기 차례(Streamlit). React 편집 표는 op 하나에 창구 응답 하나(tests/test_web_production_plan.py · test_grid_*)",
+   "sentence": "구역 회차의 「변경사항 적용」 은 본문이 적용하고 머리 표지(활성 시나리오 내용)가 본문 뒤에서 앱 전체로 올린다 — 그 회차는 새 원본으로 그리고 초안이 없다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_grid_scopes::test_a_reference_grid_edit_rises_after_the_body_only_when_the_draft_set_changes",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 편집 그리드 구역 회차 · 출납 콜백 · 올리기 차례(Streamlit). React 편집 표는 op 하나에 창구 응답 하나(tests/test_web_production_plan.py · test_grid_*)",
+   "sentence": "첫 칸은 구역 본문이 반영한 뒤 본문 뒤에서 앱 전체로 올라가고(출납 콜백은 올리지 않는다) ack 가 남는다. 둘째 칸은 구역 회차 하나다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_grid_scopes::test_plan_scope_buttons_rise_at_the_callback_end",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 편집 그리드 구역 회차 · 출납 콜백 · 올리기 차례(Streamlit). React 편집 표는 op 하나에 창구 응답 하나(tests/test_web_production_plan.py · test_grid_*)",
+   "sentence": "작업 줄 단추 — 「Excel 붙여넣기」 는 구역 밖 팝업을 그리러, 「편집 취소」 · 「변경사항 적용」 은 초안 · 원본이 바뀌어 콜백 끝에서 앱 전체로 올라간다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_grid_scopes::test_the_reference_paste_popup_opens_from_inside_the_scope",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 편집 그리드 구역 회차 · 출납 콜백 · 올리기 차례(Streamlit). React 편집 표는 op 하나에 창구 응답 하나(tests/test_web_production_plan.py · test_grid_*)",
+   "sentence": "구역 안 「Excel 붙여넣기」 — 여는 콜백이 호스트만 다시 돌리고(`rerun_fragment_if_alone` — `[[구역], [호스트]]`), 그러지 못하면(직전 앱 전체 회차가 끝나지 않음 · 다른 위젯도 바뀜 등) 열림 칸이 바뀐 머리 표지가 콜백 끝에서 앱 전체로 올린다("
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_grid_scopes::test_with_scopes_off_a_grid_edit_runs_the_whole_app",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 편집 그리드 구역 회차 · 출납 콜백 · 올리기 차례(Streamlit). React 편집 표는 op 하나에 창구 응답 하나(tests/test_web_production_plan.py · test_grid_*)",
+   "sentence": "끄개(`CAPA_EDITOR_SCOPES=off`)면 생산 계획 · 기준 정보 그리드는 구역을 세우지 않는다 — 초안이 서는 첫 칸도, 초안이 그대로인 둘째 칸도 앱 전체 회차 하나(`[[]]`)이고 그 회차의 feed 가 ack 를 싣는다. 묶음 쉼은 지난 판 값(`grid_share"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "vitest(screens/calculation_result/calculation_result.test.tsx)",
+   "id": "test_hierarchical_monthly_table::test_a_new_row_count_keeps_the_picked_range_with_the_new_total",
+   "confidence": null,
+   "verdict": "부분",
+   "note": "부분 — 산출 결과 표 「표시 범위」 칸은 React 에 있다. 브라우저 옛 글 · 늦은 회차 되적기 갈래는 장치(Streamlit 위젯)",
+   "sentence": "값 글에 전체 행 수가 들어 행 수가 바뀌면 브라우저가 쥔 옛 글이 새 보기에 없다. 고른 차례 그대로 칸 값을 적어 새 글이 함께 간다 — 적지 않으면 옛 행 수가 칸에 남고, 첫 범위로 적으면 필터 한 번에 고른 범위를 잃는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "vitest(screens/calculation_result/calculation_result.test.tsx)",
+   "id": "test_hierarchical_monthly_table::test_a_range_past_the_new_end_falls_to_the_last_range",
+   "confidence": null,
+   "verdict": "부분",
+   "note": "부분 — 산출 결과 표 「표시 범위」 칸은 React 에 있다. 브라우저 옛 글 · 늦은 회차 되적기 갈래는 장치(Streamlit 위젯)",
+   "sentence": "행이 줄어 고른 차례가 없어지면 끝 범위로 자른다 — 칸 값과 그려지는 행이 함께 맞는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_hierarchical_monthly_table::test_an_old_label_from_a_late_rerun_does_not_drop_the_picked_range",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 늦은 회차의 옛 글자(Streamlit 위젯)",
+   "sentence": "필터 회차가 새 글을 보내기 전에 떠난 다음 회차는 옛 글을 싣고 온다. 새 보기에 없는 글은 풀리지 않은 글자로 남아 위젯이 첫 범위로 되돌렸다 — 마지막으로 그린 차례로 다시 적는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "vitest(screens/calculation_result/calculation_result.test.tsx)",
+   "id": "test_hierarchical_monthly_table::test_the_row_pager_does_not_move_the_table",
+   "confidence": null,
+   "verdict": "부분",
+   "note": "부분 — 산출 결과 표 「표시 범위」 칸은 React 에 있다. 브라우저 옛 글 · 늦은 회차 되적기 갈래는 장치(Streamlit 위젯)",
+   "sentence": "「표시 범위」 칸은 행이 `page_size` 를 넘을 때만 생긴다. 생겨도 표의 자리는 같아야 한다 — 밀리면 가로 스크롤 컴포넌트가 다시 마운트되어 스크롤 위치를 잃는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "vitest(screens/calculation_result/calculation_result.test.tsx)",
+   "id": "test_hierarchical_monthly_table::test_the_row_pager_keeps_the_picked_range_on_the_key_it_always_had",
+   "confidence": null,
+   "verdict": "부분",
+   "note": "부분 — 산출 결과 표 「표시 범위」 칸은 React 에 있다. 브라우저 옛 글 · 늦은 회차 되적기 갈래는 장치(Streamlit 위젯)",
+   "sentence": "칸을 옮겨도 고른 값은 표 key 에 붙은 같은 칸에 남는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "vitest(screens/calculation_result/calculation_result.test.tsx)",
+   "id": "test_hierarchical_monthly_table::test_the_row_pager_stands_on_the_heading_row",
+   "confidence": null,
+   "verdict": "부분",
+   "note": "부분 — 산출 결과 표 「표시 범위」 칸은 React 에 있다. 브라우저 옛 글 · 늦은 회차 되적기 갈래는 장치(Streamlit 위젯)",
+   "sentence": "표 위에 줄을 더 세우지 않는다 — 칸은 제목 줄 CSV 곁이고, 라벨은 접고 쪽수 캡션도 없다. 전체 행 수는 값 글이 든다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_key_process_preset_messages::test_a_quick_second_press_of_delete_keeps_the_notice",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 잠긴 단추에 닿은 빠른 둘째 누름(Streamlit 회차)",
+   "sentence": "「프리셋 삭제」의 빠른 둘째 누름은 잠긴 단추에 닿아 아무것도 하지 않는다 — 앞 회차의 알림을 지우지 않고 다시 그린다. 창(`TRAILING_PRESS_SECONDS`)이 지난 회차는 그리지 않는다. AppTest 는 누른 화면의 위젯 값을 붙잡아 한 번 더 보낸다(창은 시험이 정한"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(korean_particle)",
+   "id": "test_key_process_preset_messages::test_preset_actions_pick_the_object_particle_by_the_name",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 프리셋 알림 글은 새 서버가 같은 글 함수로 짓는다",
+   "sentence": "(preset actions pick the object particle by the name)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(React 텍스트 노드)",
+   "id": "test_key_process_tilde_names::test_the_delete_check_and_the_notices_keep_the_tildes",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — React 는 글을 마크다운으로 풀지 않는다(텍스트 노드) — 물결표 · 대괄호 · 별표가 적은 글자 그대로 선다",
+   "sentence": "(the delete check and the notices keep the tildes)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(React 텍스트 노드)",
+   "id": "test_key_process_tilde_names::test_the_sidebar_field_caption_and_dialog_keep_the_tildes",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — React 는 글을 마크다운으로 풀지 않는다(텍스트 노드) — 물결표 · 대괄호 · 별표가 적은 글자 그대로 선다",
+   "sentence": "(the sidebar field caption and dialog keep the tildes)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(React 텍스트 노드)",
+   "id": "test_literal_markdown::test_a_badge_label_shows_brackets_without_a_backslash",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — React 는 글을 마크다운으로 풀지 않는다(텍스트 노드) — 물결표 · 대괄호 · 별표가 적은 글자 그대로 선다",
+   "sentence": "`st.badge` 는 라벨의 `[`·`]` 를 스스로 막는다 — `literal_markdown` 으로 감싸면 `\\[` 가 한 번 더 막혀 「설비 시나리오 · \\[가정\\] 10월 증설안」 으로 역슬래시가 보였다(2026-10-26 E2E). 다른 구두점은 그대로 막는다(`*증설*` 이"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(api/constraint_simulation_view · process_detail_view)",
+   "id": "test_manual_downtime_pages::test_a_screen_without_a_process_closes_the_entered_downtime_alert",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 입력 비가동 알림 CS-05 · 입력 줄은 새 서버가 지금 화면과 같은 함수 · 같은 범위로 짓는다(지문 constraint_simulation/alerts · process_capa_detail/alerts 같음 — 합성 표본은 입력 비가동이 없어 닫힘 판만)",
+   "sentence": "조회기간에 확보율을 낼 공정이 없어 계획 앞에서 멈춘 회차도 두 모드가 `CS-05` 를 낸다(`active` 거짓 — 공정이 빈 범위라 앞 회차 줄은 알림 칸이 「범위 바뀜」 으로 닫는다). 그 회차에 표지가 오지 않으면 앞 줄이 「지금도 있음」 으로 남는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(api/constraint_simulation_view · process_detail_view)",
+   "id": "test_manual_downtime_pages::test_a_stopped_constraint_screen_closes_the_entered_downtime_alert",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 입력 비가동 알림 CS-05 · 입력 줄은 새 서버가 지금 화면과 같은 함수 · 같은 범위로 짓는다(지문 constraint_simulation/alerts · process_capa_detail/alerts 같음 — 합성 표본은 입력 비가동이 없어 닫힘 판만)",
+   "sentence": "설비 일정이 서지 않아 계획 앞에서 멈춘 회차는 입력 비가동 알림 `CS-05` 를 「해소」(`active` 거짓 하나)로 낸다 — 두 모드가 `render_equipment_plan` 바로 뒤 한 자리에서 부르고 계획이 없으면 조건도 없다(필요 단축 일정 `RS-05` 의 멈춘 회차 "
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(api/constraint_simulation_view · process_detail_view)",
+   "id": "test_manual_downtime_pages::test_process_capa_detail_draws_the_entered_row_and_names_it",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 입력 비가동 알림 CS-05 · 입력 줄은 새 서버가 지금 화면과 같은 함수 · 같은 범위로 짓는다(지문 constraint_simulation/alerts · process_capa_detail/alerts 같음 — 합성 표본은 입력 비가동이 없어 닫힘 판만)",
+   "sentence": "(process capa detail draws the entered row and names it)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(api/constraint_simulation_view · process_detail_view)",
+   "id": "test_manual_downtime_pages::test_process_capa_detail_points_to_the_downtime_section_when_there_are_no_units",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 입력 비가동 알림 CS-05 · 입력 줄은 새 서버가 지금 화면과 같은 함수 · 같은 범위로 짓는다(지문 constraint_simulation/alerts · process_capa_detail/alerts 같음 — 합성 표본은 입력 비가동이 없어 닫힘 판만)",
+   "sentence": "호기 일정이 없는 공정(기존보유만)은 ④ · ⑤ 가 서지 않아 입력 줄이 ③ 끝에 선다 — 닫는 알림도 그 자리를 가리킨다(2026-10-27 리뷰 nit)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(api/constraint_simulation_view · process_detail_view)",
+   "id": "test_manual_downtime_pages::test_the_schedule_mode_raises_the_same_entered_downtime_alert",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 입력 비가동 알림 CS-05 · 입력 줄은 새 서버가 지금 화면과 같은 함수 · 같은 범위로 짓는다(지문 constraint_simulation/alerts · process_capa_detail/alerts 같음 — 합성 표본은 입력 비가동이 없어 닫힘 판만)",
+   "sentence": "「개조 일정」 모드도 같은 함수 · 같은 범위 · 같은 내용으로 `CS-05` 를 낸다 — 모드를 바꿔도 같은 알림이라 다시 뜨지 않는다. 출처 띠 끝에는 「입력 비가동 반영(…)」 이 없다(2026-11-09 보드 c-schedule-head · 2026-11-10 보드 Q-4)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_module_api::test_a_failed_callback_leaves_its_marker_in_the_session",
+   "confidence": null,
+   "verdict": "다른 화면",
+   "note": "다른 화면 — 모듈 화면(internal_modules — R1 새 앱 안 창) 몫",
+   "sentence": "(a failed callback leaves its marker in the session)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_module_api::test_guard_turns_an_error_into_a_card_in_place",
+   "confidence": null,
+   "verdict": "다른 화면",
+   "note": "다른 화면 — 모듈 화면(internal_modules — R1 새 앱 안 창) 몫",
+   "sentence": "(guard turns an error into a card in place)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_module_api::test_the_demo_ok_page_stands_on_its_own",
+   "confidence": null,
+   "verdict": "다른 화면",
+   "note": "다른 화면 — 모듈 화면(internal_modules — R1 새 앱 안 창) 몫",
+   "sentence": "견본은 빈 데이터 자리로 선다(모듈 시험이 빈 tmp 뿌리로 도는 것과 같다)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_module_api::test_the_header_draws_no_badge_line_and_makes_no_session_key",
+   "confidence": null,
+   "verdict": "다른 화면",
+   "note": "다른 화면 — 모듈 화면(internal_modules — R1 새 앱 안 창) 몫",
+   "sentence": "머리말은 제목 하나다. 성숙도 L0 · L1 의 「구현중」 은 본문 배지 줄로 그리지 않는다 — 사이드바 라벨 「(구현중)」 · 화면 탭 표지가 말한다(창구 1.2 — 2026-11-10 보드 Q-5). 넘기던 모듈의 호출은 그대로 돈다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_module_helpers::test_the_demo_ok_buttons_report_unavailable_off_the_operating_server",
+   "confidence": null,
+   "verdict": "다른 화면",
+   "note": "다른 화면 — 모듈 화면(internal_modules — R1 새 앱 안 창) 몫",
+   "sentence": "운영 서버 밖(개발 · 시험)에서 견본 단추는 화면을 깨지 않고 「쓸 수 없음」 을 적는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_module_helpers::test_the_demo_ok_buttons_round_trip_through_the_store",
+   "confidence": null,
+   "verdict": "다른 화면",
+   "note": "다른 화면 — 모듈 화면(internal_modules — R1 새 앱 안 창) 몫",
+   "sentence": "(the demo ok buttons round trip through the store)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_paste_form::test_a_note_goes_to_the_alert_popup_and_not_the_window",
+   "confidence": null,
+   "verdict": "확인 안 함",
+   "note": "확인 안 함 — 붙여넣기 창(React PasteDialog — 기준 정보 · 표준 목표)은 섰으나 이 항목의 창 꼴 세부(알림 자리 · 작업 줄 차례 · 숨은 이름표)는 이번 판에 따로 보지 않았다",
+   "sentence": "「바뀐 것이 없습니다」 같은 안내도 창 안에 그리지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_paste_form::test_a_refusal_goes_to_the_alert_popup_and_not_the_window",
+   "confidence": null,
+   "verdict": "확인 안 함",
+   "note": "확인 안 함 — 붙여넣기 창(React PasteDialog — 기준 정보 · 표준 목표)은 섰으나 이 항목의 창 꼴 세부(알림 자리 · 작업 줄 차례 · 숨은 이름표)는 이번 판에 따로 보지 않았다",
+   "sentence": "입력 곁 거부도 창 안에 그리지 않는다 — 글은 칸에 남아 고쳐 다시 누른다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_paste_form::test_a_window_that_takes_no_table_gives_its_own_empty_reason",
+   "confidence": null,
+   "verdict": "확인 안 함",
+   "note": "확인 안 함 — 붙여넣기 창(React PasteDialog — 기준 정보 · 표준 목표)은 섰으나 이 항목의 창 꼴 세부(알림 자리 · 작업 줄 차례 · 숨은 이름표)는 이번 판에 따로 보지 않았다",
+   "sentence": "빈 칸 까닭 풍선은 창이 받는 것을 말한다 — 표가 아닌 목록을 받는 창은 제 글을 내려 준다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_paste_form::test_a_window_without_a_template_has_only_the_apply_button",
+   "confidence": null,
+   "verdict": "확인 안 함",
+   "note": "확인 안 함 — 붙여넣기 창(React PasteDialog — 기준 정보 · 표준 목표)은 섰으나 이 항목의 창 꼴 세부(알림 자리 · 작업 줄 차례 · 숨은 이름표)는 이번 판에 따로 보지 않았다",
+   "sentence": "양식이 없는 창의 작업 줄에는 내려받기가 없다 — 빈 칸이 남지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_paste_form::test_every_paste_text_area_helper_has_no_tooltip_or_placeholder",
+   "confidence": null,
+   "verdict": "확인 안 함",
+   "note": "확인 안 함 — 붙여넣기 창(React PasteDialog — 기준 정보 · 표준 목표)은 섰으나 이 항목의 창 꼴 세부(알림 자리 · 작업 줄 차례 · 숨은 이름표)는 이번 판에 따로 보지 않았다",
+   "sentence": "공통 글 칸에는 풍선도 안내 문장(placeholder)도 없다 — 칸의 규칙은 연 회차의 알림과 Guide 가 말한다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_paste_form::test_the_action_row_is_apply_on_the_left_and_the_template_on_the_right",
+   "confidence": null,
+   "verdict": "확인 안 함",
+   "note": "확인 안 함 — 붙여넣기 창(React PasteDialog — 기준 정보 · 표준 목표)은 섰으나 이 항목의 창 꼴 세부(알림 자리 · 작업 줄 차례 · 숨은 이름표)는 이번 판에 따로 보지 않았다",
+   "sentence": "작업 줄은 한 줄이다 — 왼쪽 묶음에 「적용」, 그 오른쪽에 양식 내려받기(양끝 맞춤이라 좁아져 접혀도 그 차례다)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_paste_form::test_the_action_row_is_named_for_where_it_stands",
+   "confidence": null,
+   "verdict": "확인 안 함",
+   "note": "확인 안 함 — 붙여넣기 창(React PasteDialog — 기준 정보 · 표준 목표)은 섰으나 이 항목의 창 꼴 세부(알림 자리 · 작업 줄 차례 · 숨은 이름표)는 이번 판에 따로 보지 않았다",
+   "sentence": "서식이 이 이름으로 옮긴다 — 창이면 제목 줄, 표 상자 안 칸이면 그 상자 맨 위다. 내용 폭으로 왼쪽에 붙어 「적용」 과 양식이 나란하다(양끝으로 벌어지면 제목 옆에 서지 못한다)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_paste_form::test_the_opening_note_goes_up_once_per_opening",
+   "confidence": null,
+   "verdict": "확인 안 함",
+   "note": "확인 안 함 — 붙여넣기 창(React PasteDialog — 기준 정보 · 표준 목표)은 섰으나 이 항목의 창 꼴 세부(알림 자리 · 작업 줄 차례 · 숨은 이름표)는 이번 판에 따로 보지 않았다",
+   "sentence": "창을 연 회차에 한 번 — 회차가 다시 돌아도 다시 뜨지 않고, 닫았다 열면 다시 뜬다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_paste_form::test_the_text_label_is_hidden_but_stays_the_accessible_name",
+   "confidence": null,
+   "verdict": "확인 안 함",
+   "note": "확인 안 함 — 붙여넣기 창(React PasteDialog — 기준 정보 · 표준 목표)은 섰으나 이 항목의 창 꼴 세부(알림 자리 · 작업 줄 차례 · 숨은 이름표)는 이번 판에 따로 보지 않았다",
+   "sentence": "라벨은 창 제목과 거듭되는 말이라 화면에 보이지 않고, 글은 접근성 이름으로 남는다. 제목만으로 무엇을 넣는 칸인지 모르는 창만 보인다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_paste_form::test_the_window_component_gets_its_size_slot_and_the_lock_reasons",
+   "confidence": null,
+   "verdict": "확인 안 함",
+   "note": "확인 안 함 — 붙여넣기 창(React PasteDialog — 기준 정보 · 표준 목표)은 섰으나 이 항목의 창 꼴 세부(알림 자리 · 작업 줄 차례 · 숨은 이름표)는 이번 판에 따로 보지 않았다",
+   "sentence": "크기는 칸 이름별로 기억하고 잠금 까닭은 데이터로 간다 — 회차마다 같은 값이다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_popover_keys::test_the_space_save_popovers_survive_a_save_error_above_them",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 팝오버 블록 신원(key) 유지. React 팝오버는 컴포넌트 상태",
+   "sentence": "저장 안 한 배치 상자의 「버리기」 팝오버는 저장 오류가 위에 생기고 빠져도 같은 블록이다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(ProcessLabels.unique_format_func)",
+   "id": "test_process_choice_pages::test_calculation_result_filter_keeps_its_value_when_the_display_name_changes",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 공정 고름 글자는 새 서버가 같은 표시명 함수로 짓고 React 는 원본 값을 쥔다(글자가 바뀌어도 값 그대로)",
+   "sentence": "「가공」(= Process-A)을 고른 뒤 Admin 이 표시명을 Process-B 로 바꾸면 글자가 바뀐다 — 공용 값은 원본 Process-A 그대로이고 값 칸은 새 글자를 보인다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(ProcessLabels.unique_format_func)",
+   "id": "test_process_choice_pages::test_calculation_result_filter_splits_a_colliding_display_name",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 공정 고름 글자는 새 서버가 같은 표시명 함수로 짓고 React 는 원본 값을 쥔다(글자가 바뀌어도 값 그대로)",
+   "sentence": "Process-A 의 표시명이 원본 Process-B 와 같다 — 판 타일 · 값 칸은 「Process-B (Process-A)」 로 가르고, 고른 값은 원본이다(공용 공정 칸 — 2026-11-08 사용자 답 P1, 판은 원본 값을 보낸다)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_process_choice_pages::test_dynamic_capacity_process_defaults_to_the_worst_process",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 그 화면은 자리 상자(D7 — 합성 샘플 보기는 옮기지 않음)",
+   "sentence": "기본값은 관리 우선순위 1위(실현률이 가장 낮은 공정)다. 위젯 `index=` 가 아니라 세션에 심는다 — 둘을 함께 주면 Streamlit 이 경고한다. 표시명이 없으면 글자·차례가 예전 그대로다(원본 가나다순)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_process_choice_pages::test_dynamic_capacity_process_keeps_its_value_when_the_display_name_changes",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 그 화면은 자리 상자(D7 — 합성 샘플 보기는 옮기지 않음)",
+   "sentence": "(dynamic capacity process keeps its value when the display name changes)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_process_choice_pages::test_dynamic_capacity_process_splits_a_colliding_display_name",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 그 화면은 자리 상자(D7 — 합성 샘플 보기는 옮기지 않음)",
+   "sentence": "둘째 공정의 표시명이 첫째 공정의 원본과 같다 — 「첫째 (둘째)」 로 갈라 고른 공정이 든다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_process_choice_pages::test_logic_analysis_process_keeps_its_value_when_the_display_name_changes",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 그 화면은 자리 상자(D7 — 합성 샘플 보기는 옮기지 않음)",
+   "sentence": "고른 「가공」 이 Admin 저장으로 「Process-B (Process-A)」 가 돼도 Process-A 그대로다 — 매 회차 다시 적지 않으면 브라우저의 옛 글자가 선택지에 없어 선택이 빠졌다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_process_choice_pages::test_logic_analysis_process_splits_a_colliding_display_name",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 그 화면은 자리 상자(D7 — 합성 샘플 보기는 옮기지 않음)",
+   "sentence": "이 주의 선택지는 Process-A 하나지만 글자는 공정 전체로 가른다 — 주차를 옮겨도 덜 흔들린다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_process_choice_pages::test_performance_filter_keeps_its_value_when_the_display_name_changes",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 그 화면은 자리 상자(D7 — 합성 샘플 보기는 옮기지 않음)",
+   "sentence": "(performance filter keeps its value when the display name changes)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_process_choice_pages::test_performance_filter_splits_a_colliding_display_name",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 그 화면은 자리 상자(D7 — 합성 샘플 보기는 옮기지 않음)",
+   "sentence": "(performance filter splits a colliding display name)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_process_choice_pages::test_performance_filter_without_display_names_keeps_its_texts",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 그 화면은 자리 상자(D7 — 합성 샘플 보기는 옮기지 않음)",
+   "sentence": "(performance filter without display names keeps its texts)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(ProcessLabels.unique_format_func)",
+   "id": "test_process_choice_pages::test_standard_target_filter_keeps_its_value_when_the_display_name_changes",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 공정 고름 글자는 새 서버가 같은 표시명 함수로 짓고 React 는 원본 값을 쥔다(글자가 바뀌어도 값 그대로)",
+   "sentence": "(standard target filter keeps its value when the display name changes)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(ProcessLabels.unique_format_func)",
+   "id": "test_process_choice_pages::test_standard_target_filter_splits_a_colliding_display_name",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 공정 고름 글자는 새 서버가 같은 표시명 함수로 짓고 React 는 원본 값을 쥔다(글자가 바뀌어도 값 그대로)",
+   "sentence": "(standard target filter splits a colliding display name)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_process_choice_pages::test_wip_status_filter_keeps_its_value_when_the_display_name_changes",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 그 화면은 자리 상자(D7 — 합성 샘플 보기는 옮기지 않음)",
+   "sentence": "(wip status filter keeps its value when the display name changes)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_process_choice_pages::test_wip_status_filter_splits_a_colliding_display_name",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 그 화면은 자리 상자(D7 — 합성 샘플 보기는 옮기지 않음)",
+   "sentence": "(wip status filter splits a colliding display name)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "서버 시험(tests/test_web_admin_area.py::test_process_group_and_display_order_saves_reach_the_store)",
+   "id": "test_process_group_editor::test_a_chosen_group_saves_and_keeps_the_stored_processes_off_this_screen",
+   "confidence": null,
+   "verdict": "통과",
+   "note": "통과 — 고른 그룹 저장이 저장소에 닿고 새 판이다",
+   "sentence": "그룹을 고른 저장은 새 버전이고 원본 공정명으로 저장한다. 목록에 없는 저장 공정은 손대지 않으면 그대로 남고(통째 교체가 남의 값을 지우지 않음), 그룹 칸을 비우면 빠진다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_process_group_editor::test_a_read_failure_is_a_data_error_mark_on_the_card",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — Admin 탭 안 「데이터 Error」 마크(AD-07 — 3차 screen-gaps 갈래)",
+   "sentence": "(a read failure is a data error mark on the card)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/admin_area.process_group · frontend admin_area/tabs ProcessGroupTab)",
+   "id": "test_process_group_editor::test_a_refused_save_keeps_the_typed_note",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — Admin 라인 그룹 편집은 같은 편집 틀 함수(process_group_editor_frame) · 판 대조 저장 · 값만 보기(read_only)",
+   "sentence": "남의 저장에 거부된 저장은 적은 메모를 지우지 않는다(확보율 보정 편집기와 같은 꼴)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/admin_area.process_group · frontend admin_area/tabs ProcessGroupTab)",
+   "id": "test_process_group_editor::test_a_save_on_a_screen_older_than_another_save_is_refused_and_its_edits_dropped",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — Admin 라인 그룹 편집은 같은 편집 틀 함수(process_group_editor_frame) · 판 대조 저장 · 값만 보기(read_only)",
+   "sentence": "남이 먼저 저장한 뒤 옛 화면의 저장 — 표 key 가 저장본 version 을 따라 바뀌어 옛 편집은 버려지고 표가 새 저장본으로 선다. 저장소의 버전 대조가 거부하고 아무것도 쓰지 않는다. 새 화면을 보고 다시 누른 저장은 지난다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_process_group_editor::test_a_second_press_right_after_a_refusal_keeps_the_refusal",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 거부 직후 두 번 누름 창(write_guard). React 는 진행 중 단추 잠금",
+   "sentence": "남의 저장 뒤 옛 화면의 두 번 누름 — 거부 회차가 본 version 을 최신으로 적어 둘째 누름은 대조를 지나지만, 거부 직후 창(`TRAILING_PRESS_SECONDS`) 안이라 저장하지 않고 그 거부를 한 번 다시 알린다(「바뀐 것이 없습니다」 로 덮지 않는다). 창이 지난 "
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_process_group_editor::test_a_single_press_after_a_held_second_press_saves",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 끊긴 회차 · 본 판 되살림(Streamlit)",
+   "sentence": "둘째 누름이 거부 뒤 회차를 끊고 거부 표지에 걸려 끝나도 그 회차가 그린 최신 version 을 본 값으로 적는다 — 창이 지난 뒤 새 화면을 보고 한 번 누른 저장은 저장된다. 끊긴 회차는 본 version 을 옛 값으로 되살려 흉내 낸다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_process_group_editor::test_a_slow_second_press_repeats_the_success",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 느린 둘째 누름 창(write_guard.held_notice)",
+   "sentence": "느린 둘째 누름(첫 저장 뒤 새로 그린 표에 닿음 — 같은 표라 바뀐 것이 없다)은 「바뀐 것이 없습니다」 로 방금 성공을 덮지 않는다(write_guard.held_notice 창 안)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/admin_area.process_group · frontend admin_area/tabs ProcessGroupTab)",
+   "id": "test_process_group_editor::test_an_untouched_save_makes_no_new_version_but_the_first_save_writes",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — Admin 라인 그룹 편집은 같은 편집 틀 함수(process_group_editor_frame) · 판 대조 저장 · 값만 보기(read_only)",
+   "sentence": "저장본이 없는 v0 의 첫 저장은 손대지 않아도 쓴다(0행). 그 뒤 손대지 않은 저장은 새 버전 없이 「바뀐 것이 없습니다」 이고, 메모만 적어도 같다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/admin_area.process_group · frontend admin_area/tabs ProcessGroupTab)",
+   "id": "test_process_group_editor::test_below_the_manager_the_card_shows_values_only",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — Admin 라인 그룹 편집은 같은 편집 틀 함수(process_group_editor_frame) · 판 대조 저장 · 값만 보기(read_only)",
+   "sentence": "값만 보기 — 표는 잠기고(줄 더하기 없음) 저장 단추 · 메모 칸이 없다. 값과 「이 화면에 없음」 줄은 그대로 보인다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/admin_area.process_group · frontend admin_area/tabs ProcessGroupTab)",
+   "id": "test_process_group_editor::test_no_options_draw_one_caption_and_no_table",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — Admin 라인 그룹 편집은 같은 편집 틀 함수(process_group_editor_frame) · 판 대조 저장 · 값만 보기(read_only)",
+   "sentence": "(no options draw one caption and no table)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/admin_area.process_group · frontend admin_area/tabs ProcessGroupTab)",
+   "id": "test_process_group_editor::test_rows_are_the_options_then_the_stored_processes_off_this_screen",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — Admin 라인 그룹 편집은 같은 편집 틀 함수(process_group_editor_frame) · 판 대조 저장 · 값만 보기(read_only)",
+   "sentence": "열쇠가 같은 선택지(U+00A0 · 끝 공백만 다름)는 처음 나온 원본 한 줄이다. 저장 공정이 목록에 없으면 뒤에 붙고 「· 이 화면에 없음」 을 단다 — 칸 풍선은 그 줄이 있을 때만이다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_process_rename::test_a_held_original_that_leaves_the_options_is_dropped_not_swapped",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 브라우저가 쥔 옛 고름 글자를 서버가 되적기(Streamlit 위젯). React 는 원본 값을 쥐고 글자만 서버 표시명",
+   "sentence": "브라우저는 고른 글자 `X` 를 들고 있다. `X` 가 빠진 회차에 그 값이 표시명 `X` 인 `A` 로 읽히면 안 된다 — 첫 회차에 선택이 비고 서버가 그 사실을 브라우저에 적어 보낸다(`set_value`)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_profile_caption::test_row_values_keep_their_two_places",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 마크다운 캡션 서식 · 글자 참조(Streamlit)",
+   "sentence": "값 글 자리 둘 — `\"push\"` 는 표지 칸 + 미는 서식을 한 캡션에 싣고(시나리오 복제 · 필요 단축 일정 — 이벤트 칸을 쓰지 않는다) 맨 `<` 를 글자로 바꾼다. 막은 물결표와 배지 지시문은 그대로다(시나리오 복제 — 2026-11-11 보드 D1 로 오른쪽 맞춤 칸 꼴에서"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(profile_version_caption)",
+   "id": "test_profile_caption::test_the_heading_puts_the_version_line_beside_the_title",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 제목 줄 공용 버전 글은 새 서버가 같은 함수로 짓고 React 제목 줄(HeadingRow)이 제목 곁에 둔다",
+   "sentence": "제목과 공용 버전 줄은 한 가로 칸의 두 칸이다(2026-11-08 사용자 그림 메모 g18) — 제목 풍선은 제목에, 버전 줄은 `profile_version_caption` 글(출처는 막힌 글)이다. 칸이 좁으면 줄을 바꾼다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(profile_version_caption)",
+   "id": "test_profile_caption::test_the_heading_value_sits_at_the_right_end_of_the_title_row",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 제목 줄 공용 버전 글은 새 서버가 같은 함수로 짓고 React 제목 줄(HeadingRow)이 제목 곁에 둔다",
+   "sentence": "제목 줄 값 글(2026-11-09 사용자 보드 T2 — 가용설비 결과 제목 줄)은 제목과 한 가로 칸이고 값 글은 한 덩이로 줄 오른쪽 끝에 밀린다(`\"push\"` — 좁으면 통째로 다음 줄, 2026-11-11 보드 D1). 줄 칸 key · 글자 밑줄 맞춤은 공용 버전 줄과 같고 "
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_profile_caption::test_the_version_line_carries_its_baseline_rule_without_raw_html",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 캡션 안 서식 · HTML 막기(Streamlit)",
+   "sentence": "두 글을 글자 밑줄에 맞추는 규칙은 버전 줄과 한 마크다운에 실린다(이벤트 칸을 쓰지 않는다). 그 캡션은 HTML 을 받으므로 사람 글의 `<` 는 `literal_markdown` 이, 앱 글의 맨 `<` 는 글자 참조가 막아 태그로 읽히지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_profile_caption::test_the_version_line_carries_the_section_style_too",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 팝업 본문 스타일을 캡션에 싣는 우회(Streamlit 이벤트 칸)",
+   "sentence": "`style=` 은 그 구획의 다른 칸에 거는 서식이다 — 팝업 본문(HOME 설정)은 스타일만 든 `st.html` 을 쓸 수 없어(이벤트 칸) 버전 줄 캡션 끝에 `<style>` 로 함께 싣는다. 본문 칸이 하나 더 서지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(frontend api/write — 입력마다 다른 거름 열쇠)",
+   "id": "test_profile_save_double_press::test_a_different_input_inside_the_window_still_saves",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 같은 요청 거름 열쇠는 입력 지문이라 고친 글은 새로 저장한다",
+   "sentence": "거름은 같은 입력만 거른다 — 창 안이라도 고친 글은 새로 저장한다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_profile_save_double_press::test_a_slow_double_press_of_a_new_preset_saves_it_once_without_a_name_clash",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — HOME 설정 저장 두 번 누름 창(write_guard). React 는 진행 중 단추 잠금 · 같은 요청 거름 열쇠",
+   "sentence": "새 프리셋의 둘째 누름은 아직 「새 프리셋」 인 옛 화면의 입력이다 — 같은 이름을 하나 더 넣으려다 거절이 방금 한 저장 자리에 섰다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_profile_save_double_press::test_a_slow_double_press_of_the_advance_load_saves_one_version",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — HOME 설정 저장 두 번 누름 창(write_guard). React 는 진행 중 단추 잠금 · 같은 요청 거름 열쇠",
+   "sentence": "(a slow double press of the advance load saves one version)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_profile_save_double_press::test_a_slow_double_press_of_the_summary_note_saves_one_version",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — HOME 설정 저장 두 번 누름 창(write_guard). React 는 진행 중 단추 잠금 · 같은 요청 거름 열쇠",
+   "sentence": "(a slow double press of the summary note saves one version)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_profile_save_double_press::test_a_slow_double_press_of_the_top5_band_saves_one_version",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — HOME 설정 저장 두 번 누름 창(write_guard). React 는 진행 중 단추 잠금 · 같은 요청 거름 열쇠",
+   "sentence": "(a slow double press of the top5 band saves one version)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_profile_save_double_press::test_an_overlapping_double_press_of_the_summary_note_saves_one_version",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — HOME 설정 저장 두 번 누름 창(write_guard). React 는 진행 중 단추 잠금 · 같은 요청 거름 열쇠",
+   "sentence": "(an overlapping double press of the summary note saves one version)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수",
+   "id": "test_reference_cache::test_activated_duckdb_snapshot_is_the_only_effective_reference",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 새 서버 계산 원천(api/calc_entry)이 같은 활성 스냅숏 로더(persistence.cache)를 부른다",
+   "sentence": "(activated duckdb snapshot is the only effective reference)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수",
+   "id": "test_reference_cache::test_both_reads_without_an_activated_snapshot_raise_the_no_active_revision_kind",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 새 서버 계산 원천(api/calc_entry)이 같은 활성 스냅숏 로더(persistence.cache)를 부른다",
+   "sentence": "불러온 리비전이 없다는 것을 종류로 알린다 — 오류를 글로 바꾸는 쪽 (`page_bootstrap.bootstrap_error_message`)이 보관본만 남은 저장소를 갈라 낸다. 계산 화면들이 잡는 `RuntimeError` 그대로다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수",
+   "id": "test_reference_cache::test_reference_cache_requires_an_activated_duckdb_snapshot",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 새 서버 계산 원천(api/calc_entry)이 같은 활성 스냅숏 로더(persistence.cache)를 부른다",
+   "sentence": "(reference cache requires an activated duckdb snapshot)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_reference_csv_tools_component::test_each_clipboard_form_names_its_table_and_template",
+   "confidence": null,
+   "verdict": "확인 안 함",
+   "note": "확인 안 함 — 붙여넣기 창 하나에 칸 하나 · 양식 단추는 이번 판에 따로 보지 않았다",
+   "sentence": "팝업 하나에 붙여넣기 칸 하나다. 칸 이름이 어느 RQ 인지 말하고 양식 버튼이 함께 선다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_saved_note::test_a_field_holding_another_text_is_not_emptied",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 메모 칸 비우기와 두 번 누름 창(위젯 회차 · save_once). React 는 입력 값을 상태로 쥐고 저장 뒤 비우며, 같은 요청 거름 열쇠가 두 번 쓰기를 막는다",
+   "sentence": "앞 회차가 끝나기 전에 온 다른 글 — 표지만 걷고 칸은 지킨다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_saved_note::test_a_refused_save_leaves_the_field_alone",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 메모 칸 비우기와 두 번 누름 창(위젯 회차 · save_once). React 는 입력 값을 상태로 쥐고 저장 뒤 비우며, 같은 요청 거름 열쇠가 두 번 쓰기를 막는다",
+   "sentence": "(a refused save leaves the field alone)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_saved_note::test_a_saved_note_empties_the_same_widget",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 메모 칸 비우기와 두 번 누름 창(위젯 회차 · save_once). React 는 입력 값을 상태로 쥐고 저장 뒤 비우며, 같은 요청 거름 열쇠가 두 번 쓰기를 막는다",
+   "sentence": "칸을 갈아 끼우지 않는다 — 위젯 id 가 같아 Enter 저장의 초점이 칸에 남고 재시작 뒤 새 세션의 칸도 같은 위젯이다. 그 회차의 제출 값은 적은 글 그대로다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_saved_note::test_a_second_press_keeps_its_input_and_the_next_run_empties_the_field",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 메모 칸 비우기와 두 번 누름 창(위젯 회차 · save_once). React 는 입력 값을 상태로 쥐고 저장 뒤 비우며, 같은 요청 거름 열쇠가 두 번 쓰기를 막는다",
+   "sentence": "같은 글의 둘째 누름 회차는 칸을 비우지 않는다 — 비우면 그 회차의 입력이 바뀌어 같은 입력의 거름(`save_once`)을 지나 한 번 더 쓴다. 뒤따르는 회차가 비운다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_saved_note::test_an_empty_note_leaves_no_mark",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 메모 칸 비우기와 두 번 누름 창(위젯 회차 · save_once). React 는 입력 값을 상태로 쥐고 저장 뒤 비우며, 같은 요청 거름 열쇠가 두 번 쓰기를 막는다",
+   "sentence": "(an empty note leaves no mark)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_saved_note::test_another_text_sent_right_after_the_field_was_emptied_is_written_back",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 메모 칸 비우기와 두 번 누름 창(위젯 회차 · save_once). React 는 입력 값을 상태로 쥐고 저장 뒤 비우며, 같은 요청 거름 열쇠가 두 번 쓰기를 막는다",
+   "sentence": "앞 회차의 빈 값이 둘째 누름을 보낸 뒤에 브라우저에 닿으면 칸은 비고 그 글은 서버에만 남는다 — 제출 회차가 글을 다시 실어 보낸다. 다음 제출부터는 다시 적지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_saved_note::test_the_first_press_is_counted_per_start_and_only_for_version_checked_saves",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 메모 칸 비우기와 두 번 누름 창(위젯 회차 · save_once). React 는 입력 값을 상태로 쥐고 저장 뒤 비우며, 같은 요청 거름 열쇠가 두 번 쓰기를 막는다",
+   "sentence": "출발점이 옮겨 간 누름은 새 묶음이다. 대조가 없는 저장(`start` 없음)은 첫 글을 적지 않는다 — `mark_note_saved_again` 을 부르지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_saved_note::test_the_same_text_sent_right_after_the_field_was_emptied_empties_it_again",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 메모 칸 비우기와 두 번 누름 창(위젯 회차 · save_once). React 는 입력 값을 상태로 쥐고 저장 뒤 비우며, 같은 요청 거름 열쇠가 두 번 쓰기를 막는다",
+   "sentence": "같은 글의 둘째 누름이 빈 값보다 먼저 떠났다 — 첫 누름이 쓴 글이다. 그 회차가 빈 값을 다시 적지 않으면 뒤따른 회차가 앞 회차의 빈 값을 덮어 칸에 메모가 되살아나 다음 저장의 기록에 실린다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_saved_note::test_the_same_text_typed_again_after_the_window_is_kept",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 메모 칸 비우기와 두 번 누름 창(위젯 회차 · save_once). React 는 입력 값을 상태로 쥐고 저장 뒤 비우며, 같은 요청 거름 열쇠가 두 번 쓰기를 막는다",
+   "sentence": "비운 지 창이 지난 뒤 같은 글을 적어 누른 것은 사람이 다시 적은 메모다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_saved_note::test_the_second_press_empties_only_the_note_of_the_first_press",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 메모 칸 비우기와 두 번 누름 창(위젯 회차 · save_once). React 는 입력 값을 상태로 쥐고 저장 뒤 비우며, 같은 요청 거름 열쇠가 두 번 쓰기를 막는다",
+   "sentence": "끊긴 첫 회차가 표지를 남기지 못한 자리 — 첫 누름의 글이면 비우고, 다른 글이면 쓰이지 않은 글이라 남긴다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/scenario_save.py — 프리셋 캡처 없음)",
+   "id": "test_scenario_preset_state::test_current_standard_target_filter_is_captured_for_next_revision",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 리비전 저장 때 화면 조회 · 집계 설정 프리셋을 싣고 불러올 때 되살리는 길이 새 서버 시나리오 저장에 없다(편집본 원천 · 시나리오 저장 몫)",
+   "sentence": "(current standard target filter is captured for next revision)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/scenario_save.py — 프리셋 캡처 없음)",
+   "id": "test_scenario_preset_state::test_current_view_settings_are_captured_for_next_revision_only",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 리비전 저장 때 화면 조회 · 집계 설정 프리셋을 싣고 불러올 때 되살리는 길이 새 서버 시나리오 저장에 없다(편집본 원천 · 시나리오 저장 몫)",
+   "sentence": "세션에서 바꾼 조회·집계 설정은 다음 리비전을 저장할 때 캡처된다(불변조건 12)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/scenario_save.py — 프리셋 캡처 없음)",
+   "id": "test_scenario_preset_state::test_hidden_processes_are_saved_and_unknown_ones_dropped",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 리비전 저장 때 화면 조회 · 집계 설정 프리셋을 싣고 불러올 때 되살리는 길이 새 서버 시나리오 저장에 없다(편집본 원천 · 시나리오 저장 몫)",
+   "sentence": "HOME 조회기간 밖이라 보이지 않던 포함 공정도 프리셋에 실린다. `RQ_REQB` 밖 공정은 뺀다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/scenario_save.py — 프리셋 캡처 없음)",
+   "id": "test_scenario_preset_state::test_new_dataset_preset_activates_every_month_and_process",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 리비전 저장 때 화면 조회 · 집계 설정 프리셋을 싣고 불러올 때 되살리는 길이 새 서버 시나리오 저장에 없다(편집본 원천 · 시나리오 저장 몫)",
+   "sentence": "(new dataset preset activates every month and process)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/scenario_save.py — 프리셋 캡처 없음)",
+   "id": "test_scenario_preset_state::test_new_dataset_preset_clears_standard_target_view_settings",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 리비전 저장 때 화면 조회 · 집계 설정 프리셋을 싣고 불러올 때 되살리는 길이 새 서버 시나리오 저장에 없다(편집본 원천 · 시나리오 저장 몫)",
+   "sentence": "(new dataset preset clears standard target view settings)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/scenario_save.py — 프리셋 캡처 없음)",
+   "id": "test_scenario_preset_state::test_pending_preset_is_applied_before_shared_widgets",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 리비전 저장 때 화면 조회 · 집계 설정 프리셋을 싣고 불러올 때 되살리는 길이 새 서버 시나리오 저장에 없다(편집본 원천 · 시나리오 저장 몫)",
+   "sentence": "(pending preset is applied before shared widgets)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/scenario_save.py — 프리셋 캡처 없음)",
+   "id": "test_scenario_preset_state::test_pending_preset_restores_standard_target_view_settings",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 리비전 저장 때 화면 조회 · 집계 설정 프리셋을 싣고 불러올 때 되살리는 길이 새 서버 시나리오 저장에 없다(편집본 원천 · 시나리오 저장 몫)",
+   "sentence": "(pending preset restores standard target view settings)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/scenario_save.py — 프리셋 캡처 없음)",
+   "id": "test_scenario_preset_state::test_pending_preset_without_saved_dates_clears_the_session_dates",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 리비전 저장 때 화면 조회 · 집계 설정 프리셋을 싣고 불러올 때 되살리는 길이 새 서버 시나리오 저장에 없다(편집본 원천 · 시나리오 저장 몫)",
+   "sentence": "날짜를 저장하지 않은 리비전은 페이지가 조회기간에서 기본값을 다시 뽑게 둔다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_session_slot::test_a_slot_without_an_initial_value_is_peeked",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 세션 칸 도우미(SessionSlot). React 는 화면 값 칸(state/screenValues)",
+   "sentence": "「있거나 없음」 칸 — `peek` 는 비었거나 꼴이 다르면 None, `get` 은 처음 값이 없어 막힌다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_session_slot::test_a_value_of_another_kind_reads_as_the_initial_value",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 세션 칸 도우미(SessionSlot). React 는 화면 값 칸(state/screenValues)",
+   "sentence": "앞 판이 같은 이름에 다른 꼴을 남겼으면 처음 값으로 읽고, `setdefault` 는 갈아 넣는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_session_slot::test_an_empty_slot_reads_its_initial_value_without_writing_it",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 세션 칸 도우미(SessionSlot). React 는 화면 값 칸(state/screenValues)",
+   "sentence": "(an empty slot reads its initial value without writing it)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_session_slot::test_set_and_clear_round_trip",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 세션 칸 도우미(SessionSlot). React 는 화면 값 칸(state/screenValues)",
+   "sentence": "(set and clear round trip)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_session_slot::test_setdefault_hands_back_the_stored_container",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — Streamlit 세션 칸 도우미(SessionSlot). React 는 화면 값 칸(state/screenValues)",
+   "sentence": "바뀌는 그릇은 칸에 든 것 그대로라 제자리에서 고친 것이 다음 회차에 남는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_session_table_sharing::test_a_hidden_in_place_write_fails_loudly_instead_of_reaching_other_sessions",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 세션 사이 공용 표 메모리 공유(잠근 배열). 새 서버는 요청마다 저장본을 읽어 세션 표가 없다",
+   "sentence": "세션 표에 같은 dtype 으로 제자리 쓰면 바로 터지고 공용 칸 · 다른 세션의 숫자는 그대로다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_session_table_sharing::test_a_new_session_shares_the_locked_official_tables",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 세션 사이 공용 표 메모리 공유(잠근 배열). 새 서버는 요청마다 저장본을 읽어 세션 표가 없다",
+   "sentence": "부트스트랩 뒤 세션 원본 · 편집본의 배열은 모두 잠겼고 공용 칸과 같은 메모리다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_session_table_sharing::test_a_revision_loaded_from_the_sidebar_shares_its_slot_too",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 세션 사이 공용 표 메모리 공유(잠근 배열). 새 서버는 요청마다 저장본을 읽어 세션 표가 없다",
+   "sentence": "사이드바 불러오기(HOME 주요 Case 칩도 같은 길)도 그 리비전의 공용 칸을 함께 쓴다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_session_table_sharing::test_a_saved_revision_keeps_its_own_read_and_locks_it",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 세션 사이 공용 표 메모리 공유(잠근 배열). 새 서버는 요청마다 저장본을 읽어 세션 표가 없다",
+   "sentence": "저장 뒤 길은 공용 칸을 거치지 않는다(저장소가 새로 읽은 한 벌) — 그 한 벌을 잠그고 편집본이 함께 쓴다(2026-11-17 보드 q-share: 저장 뒤 길은 지금 그대로)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_session_table_sharing::test_an_edit_replaces_only_its_table_and_leaves_the_slot_alone",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 세션 사이 공용 표 메모리 공유(잠근 배열). 새 서버는 요청마다 저장본을 읽어 세션 표가 없다",
+   "sentence": "편집 적용은 그 표만 새 프레임으로 갈아 끼운다 — 나머지는 계속 함께 쓰고 공용 칸은 그대로."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_session_table_sharing::test_the_switch_turns_sharing_off",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 세션 사이 공용 표 메모리 공유(잠근 배열). 새 서버는 요청마다 저장본을 읽어 세션 표가 없다",
+   "sentence": "스위치를 끄면(`off`) 세션마다 공용 칸과 데이터 배열을 함께 쓰지 않는 깊은 사본이다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shared_process::test_a_followed_process_stops_counting_once_the_value_moves_away",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "sentence": "(a followed process stops counting once the value moves away)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shared_process::test_a_pick_on_a_single_screen_sends_that_one_process_and_counts_as_followed",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "sentence": "C2 (가) — 하나 고름 화면의 사이드바 칸 팝업에서 고른 공정은 공용 값을 그 하나로 바꾼다(출처 = 그 화면). 그 화면은 이 값을 본 것 · 따라 연 것으로 쳐 다시 「따라 열지」 않고, 다른 하나 고름 화면은 그 공정을 따라 연다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shared_process::test_a_screen_reads_only_its_own_processes_and_keeps_the_others",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "sentence": "(a screen reads only its own processes and keeps the others)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shared_process::test_a_single_screen_follows_once_and_only_when_the_value_is_one_process",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "sentence": "P2-2 — 값이 바뀐 뒤 처음 그리는 회차에 공용 값이 하나이고 목록에 있으면 그 공정을 연다. 값이 여럿이면(이 화면에 걸리는 것이 하나뿐이어도) 보던 공정을 둔다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shared_process::test_a_single_value_missing_from_the_list_opens_once_the_list_brings_it_back",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "sentence": "하나인데 목록에 없으면(리비전을 바꿔 사라진 공정) 본 것으로 치지 않는다 — 돌아오면 그때 연다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shared_process::test_an_entered_route_wins_and_the_value_counts_as_seen",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "sentence": "HOME 그림 칸 · 카드 링크 · 주소로 들어온 회차에는 따르지 않고, 다음 회차에도 덮지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shared_process::test_applying_on_a_screen_keeps_the_values_that_screen_could_not_touch",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "sentence": "(applying on a screen keeps the values that screen could not touch)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shared_process::test_clear_empties_the_value_and_its_origin",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "sentence": "(clear empties the value and its origin)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shared_process::test_drafts_hidden_by_the_shared_value_are_counted",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "sentence": "기준 정보 「거름 밖 n개」 의 셈 — 걸린 값이 없으면 0 이다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shared_process::test_entered_routes_default_and_followed_processes_are_not_sent",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "sentence": "들어온 길 · 기본 공정 · 따라 연 공정은 보내지 않는다 — `follow_single` 은 값을 바꾸지 않고, 칸을 그리는 것(`note_drawn`)도 값을 바꾸지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shared_process::test_home_sends_only_what_it_narrowed_and_clears_when_everything_is_on",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "sentence": "P2-1 — HOME 「선택 공정 적용」 은 이번 선택지 안에서 켠 공정만 복사한다. 모두 켰으면 지운다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shared_process::test_labels_ride_along_and_fall_back_to_the_original_name",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "sentence": "보내는 화면이 준 보이는 글자는 머리 칩이 읽는다. 주지 않은 값은 앞서 받은 글자를 잇고, 그것도 없으면 원본이다. HOME 「적용」 도 글자를 싣는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shared_process::test_publish_keeps_original_names_in_order_and_bumps_the_version_only_on_change",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "sentence": "(publish keeps original names in order and bumps the version only on change)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shared_process::test_the_origin_is_named_only_on_other_screens",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "sentence": "(the origin is named only on other screens)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shared_process::test_the_screen_mark_guesses_until_drawn_then_reads_the_last_drawn_options",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "sentence": "화면 탭 표지 · 머리 칩의 근거 — 그리기 전은 「모두 있음」 짐작(청록), 그린 뒤에는 그 선택지에 없는 공정(주황)이다. 하나 따라감은 값이 하나일 때만 따른다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shared_process::test_turning_every_process_on_a_screen_is_the_same_as_choosing_none",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 공용 공정 칩 · 따라가기 · 출처(바깥 틀 몫). 3차 shell 갈래가 짓는 중 — 통합 뒤 다시 처분",
+   "sentence": "모두 켜고 「적용」 하면 이 화면 몫은 전체다 — HOME 「적용」 처럼 모두 켠 목록을 값으로 남기지 않는다(남으면 리비전을 바꿔 새로 들어온 공정이 따라가는 화면마다 걸러진다). 이 화면에 없는 값은 그대로 남는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_baseline_notice::test_a_compared_baseline_that_vanished_is_announced_once_with_its_name",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 진척 비교로 보던 기준선이 사라질 때 RS-06 알림. 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "보던 기준선이 목록에서 사라지면(다른 사용자 · 다른 탭이 지움) 그 회차에 「비교 안 함」 으로 돌리고 사건 알림 `RS-06` 을 한 번 낸다(알림 단계 — 남은 물음 보드 D4 (나)). 이름은 앞 회차가 상자에 세운 목록에서 찾고, 화면 자리에는 글을 달지 않는다. 처음 연 회차"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_baseline_notice::test_a_fourth_notice_before_a_draw_replaces_only_the_last_one",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 진척 비교로 보던 기준선이 사라질 때 RS-06 알림. 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "칸은 셋이다 — 빈 칸부터 차례로 담고, 다 차면 마지막 칸만 바꾼다(앞 알림은 남는다). 몇 개를 담든 이벤트 칸에는 정확히 한 자리를 쓴다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_baseline_notice::test_a_list_that_could_not_be_read_or_a_value_never_shown_raises_no_alert",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 진척 비교로 보던 기준선이 사라질 때 RS-06 알림. 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "목록을 읽지 못한 회차(`listed` 거짓 — 빈 목록)는 비교를 끄되 지워졌다고 알리지 않는다 — 지워졌는지 모른다. 이 세션의 상자에 선 적 없는 값(옛 화면이 라벨 글로 되돌려 보낸 값 · 새 세션에 남은 값)은 「보던 기준선」 이 아니라 알리지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_baseline_notice::test_the_view_writes_the_same_event_slots_in_every_branch",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 진척 비교로 보던 기준선이 사라질 때 RS-06 알림. 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "앱 전체 회차·목표·저장 성공·같은 이름 거절·진척 비교 어느 회차든 같은 이벤트 칸 자리를 쓰고, 결과 알림은 그 한 자리의 표지에 실린다(토스트가 아니다)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_baseline_notice::test_two_callbacks_before_one_draw_report_both_notices",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 진척 비교로 보던 기준선이 사라질 때 RS-06 알림. 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "그리기 전에 콜백이 둘 돌아 알림 둘을 남기면 둘 다 싣는다 — 한 칸에 덮어 적으면 앞 알림(저장 성공)은 사라지고 뒤 알림만 보인다. 거절은 알림창으로만 낸다(자리 상자 없음)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_board::test_a_board_pick_highlights_that_process_and_renews_the_table_key",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 진척 보드 줄 고름 · Space 에서 온 강조 공정 · 카드로 굴림. 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "(a board pick highlights that process and renews the table key)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_board::test_a_board_pick_scrolls_to_the_card_once",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 진척 보드 줄 고름 · Space 에서 온 강조 공정 · 카드로 굴림. 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "강조 카드는 표 아래 화면 밖이다 — 줄을 고른 회차에 한 번만 그 카드로 굴린다(설계 규칙 UI-NAV-01). 다음 회차 · 다른 길로 건 강조는 스크롤을 움직이지 않는다(UI-PRF-03)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_board::test_a_malformed_highlight_is_ignored",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 진척 보드 줄 고름 · Space 에서 온 강조 공정 · 카드로 굴림. 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "(a malformed highlight is ignored)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_board::test_a_pick_without_a_card_does_not_scroll",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 진척 보드 줄 고름 · Space 에서 온 강조 공정 · 카드로 굴림. 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "맞대지 못한 공정은 카드가 없다 — 굴릴 곳이 없고 표지도 남기지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_board::test_a_space_highlight_is_kept_with_its_own_badge",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 진척 보드 줄 고름 · Space 에서 온 강조 공정 · 카드로 굴림. 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "Space 「필요 단축」 보기의 「필요 단축 일정에서 이 공정 보기」 가 적는 출처(2026-10-24). 배지 글이 없으면 `current_highlight` 가 그 강조를 말없이 버린다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(frontend required_shortening/index — 처음 접힌 Expander)",
+   "id": "test_shortening_board::test_the_board_folds_only_when_asked_and_keeps_the_same_order",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 필요 단축 일정 보드는 처음 접힌 상자이고 접혀도 카드 차례가 같다",
+   "sentence": "접는 보드는 인자로만 켠다(필요 단축 일정 — 그림 메모 g03 「접고 펼 수 있게, 기본은 접힘」). 켜면 테 두른 칸 대신 처음 접힌 기억 상자이고 제목 줄 · 읽는 법 풍선이 따로 서지 않는다. 끄면 지금 꼴(테 두른 칸 + 제목 풍선) 그대로다. 접혀 있어도 상자 안 칸은 돌아 "
+  },
+  {
+   "owner": "_shared",
+   "evidence": "지문(required_shortening/board.imminent — 보이는 글 견줌)",
+   "id": "test_shortening_board::test_the_imminent_table_draws_empty_cells_as_a_dash_like_the_delayed_table",
+   "confidence": null,
+   "verdict": "통과",
+   "note": "통과 — 빈 칸 「—」(table_payload placeholder)",
+   "sentence": "신규(추가N) 줄의 단축일수·담당자 없는 칸은 「None」 글자가 아니라 「—」 다(이행 지연 표와 같다)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(delete_shortening_progress_entry expected_days)",
+   "id": "test_shortening_cumulative_page::test_a_delete_refuses_a_record_this_popup_never_saw",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 지우기도 그 주에서 본 값으로 저장소가 대조한다",
+   "sentence": "팝업을 연 때 그 주가 비어 있었는데 남이 넣고(70) 다시 고쳤으면(80) 「기록 지우기」 는 겹친 저장으로 거절한다 — 누른 회차에 새로 읽은 값을 기대값으로 넘기지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "서버 시험(tests/test_web_required_shortening.py) · 브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes)",
+   "id": "test_shortening_cumulative_page::test_a_filled_save_keeps_the_screen_table_and_the_weeks_chart_tags_the_change",
+   "confidence": null,
+   "verdict": "부분",
+   "note": "부분 — 누적 진척 팝업 · 띠 · 기록 · 목표 저장과 겹침 대조는 선다. 이 항목의 세부 장면은 따로 보지 않았다",
+   "sentence": "「이번 주 값 넣기」 로 저장하면 그 화면 호기 표가 기록과 함께 남고(설비 0037 — 합은 넣은 화면 합계, 범위 · 기준은 그 화면), 앞 주도 넣기 근거가 있으면 「주차별」 그림에 그 주 까닭 꼬리표가 선다(2026-11-20 · 21 보드 답 중간-1). 기록을 지우면 스냅숏도"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/shortening_writes goal_incomplete — 200 refusal)",
+   "id": "test_shortening_cumulative_page::test_a_goal_with_only_days_is_refused_beside_the_inputs",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 일수만 적은 목표는 업무 거절(곁 글 · FL-03)",
+   "sentence": "(a goal with only days is refused beside the inputs)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "서버 시험(tests/test_web_required_shortening.py) · 브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes)",
+   "id": "test_shortening_cumulative_page::test_a_record_is_filled_from_the_screen_saved_edited_and_deleted",
+   "confidence": null,
+   "verdict": "통과",
+   "note": "통과 — 「이번 주 값 넣기」 지문 대조 · 저장 · 바뀐 것 없음 · 지움(서버 시험), 브라우저 654일 저장 뒤 띠",
+   "sentence": "「이번 주 값 넣기」 는 본문이 그린 화면 합계로 이번 주 칸을 채우고(고쳐 적을 수 있다) 「기록 저장」 이 공용 기록에 남긴다. 팝업은 열린 채 띠가 새 값으로 선다(UI-STA-06), 결과는 알림창."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "서버 시험(tests/test_web_required_shortening.py)",
+   "id": "test_shortening_cumulative_page::test_a_record_refuses_a_save_when_someone_else_changed_that_week",
+   "confidence": null,
+   "verdict": "통과",
+   "note": "통과 — 본 값(expectedDays) 대조 겹침 409 conflict · FL-03",
+   "sentence": "겹친 저장(UI-STA-05) — 팝업이 본 뒤 남이 같은 주를 고쳤으면 쓰지 않고 곁 + 알림창으로 알린다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/shortening_view cumulative.fill.locked · daysMax)",
+   "id": "test_shortening_cumulative_page::test_a_screen_total_above_the_input_limit_locks_the_fill",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 위끝을 넘는 합계는 넣기가 잠기고 풍선이 까닭을 말한다",
+   "sentence": "화면 합계가 적을 수 있는 위끝을 넘으면 「이번 주 값 넣기」 는 잠기고 풍선이 까닭을 말한다. 눌린 채 남은 넣은 값(세션 칸)이 있어도 칸은 그 값으로 서지 않아 팝업이 멈추지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "서버 시험(tests/test_web_required_shortening.py)",
+   "id": "test_shortening_cumulative_page::test_an_unchanged_save_is_judged_by_the_store_not_by_what_the_popup_saw",
+   "confidence": null,
+   "verdict": "통과",
+   "note": "통과 — 저장소 대조가 가른다(본 값과 다르면 겹침)",
+   "sentence": "칸이 본 값(100) 그대로 눌러도 그 사이 남이 120 으로 고쳤으면 겹친 저장이다 — 「이미 100일」 이라는 사실과 다른 글을 내지 않고 120 을 남긴다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "서버 시험(tests/test_web_required_shortening.py) · 브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes)",
+   "id": "test_shortening_cumulative_page::test_applying_processes_keeps_the_basis_the_comparison_and_the_strip",
+   "confidence": null,
+   "verdict": "부분",
+   "note": "부분 — 누적 진척 팝업 · 띠 · 기록 · 목표 저장과 겹침 대조는 선다. 이 항목의 세부 장면은 따로 보지 않았다",
+   "sentence": "조건 카드 「공정」 은 여럿 고른 뒤 「적용」 한 번이다(2026-11-20 사용자 결정). 「적용」 은 앱 전체 회차 하나이고 같은 카드의 「Static | 설비 마스터」 전환 · 진척 비교 고름 · 머리 「누적 진척」 띠를 건드리지 않는다 — 진척 비교는 적용한 공정의 카드로 좁혀 "
+  },
+  {
+   "owner": "_shared",
+   "evidence": "서버 시험(tests/test_web_required_shortening.py) · 브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes)",
+   "id": "test_shortening_cumulative_page::test_records_draw_the_latest_days_change_and_what_is_left_to_the_goal",
+   "confidence": null,
+   "verdict": "부분",
+   "note": "부분 — 누적 진척 팝업 · 띠 · 기록 · 목표 저장과 겹침 대조는 선다. 이 항목의 세부 장면은 따로 보지 않았다",
+   "sentence": "값은 기록 기준 — 마지막 기록 · 그 앞 기록 대비(늘면 ▲ 와 +) · 첫 기록 → 목표 막대와 남은 일수. 「주차별」 을 누르면 띠 아래에 꺾은선 + 목표선이 펼쳐지고 앱 전체가 다시 돌아도 남는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "서버 시험(tests/test_web_required_shortening.py) · 브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes)",
+   "id": "test_shortening_cumulative_page::test_the_goal_is_saved_and_cleared_from_the_popup",
+   "confidence": null,
+   "verdict": "부분",
+   "note": "부분 — 누적 진척 팝업 · 띠 · 기록 · 목표 저장과 겹침 대조는 선다. 이 항목의 세부 장면은 따로 보지 않았다",
+   "sentence": "(the goal is saved and cleared from the popup)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "서버 시험(tests/test_web_required_shortening.py) · 브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes)",
+   "id": "test_shortening_cumulative_page::test_the_progress_report_holds_the_stored_weeks_and_adds_the_comparison_when_chosen",
+   "confidence": null,
+   "verdict": "부분",
+   "note": "부분 — 누적 진척 팝업 · 띠 · 기록 · 목표 저장과 겹침 대조는 선다. 이 항목의 세부 장면은 따로 보지 않았다",
+   "sentence": "「내려받기 ▾」 의 「진척 보고」(2026-11-29 사용자 답) — 누적 진척 · 지난 주 대비는 남긴 기록 · 넣기 스냅숏이고(이번 주 넣기 · 앞 주 넣기 → 두 주를 견줌), 기준선을 고르면 진척 비교 · 이행 지연이 더 서고 그 머리에 화면 조건 줄이 선다. 파일 이름은 받은 "
+  },
+  {
+   "owner": "_shared",
+   "evidence": "서버 시험(tests/test_web_required_shortening.py) · 브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes)",
+   "id": "test_shortening_cumulative_page::test_the_report_this_week_line_follows_a_hand_save_then_a_filled_save",
+   "confidence": null,
+   "verdict": "부분",
+   "note": "부분 — 누적 진척 팝업 · 띠 · 기록 · 목표 저장과 겹침 대조는 선다. 이 항목의 세부 장면은 따로 보지 않았다",
+   "sentence": "같은 세션에서 기록이 바뀌면 통을 다시 짓는다(기억 키에 기록 · 스냅숏) — 「누적 진척」 이번 주 줄을 칸으로 본다: 기록 전에는 단축 필요일수 · 기록 칸이 비고, 손으로 적어 저장하면 그 수와 「손으로 적음」, 「이번 주 값 넣기」 로 저장하면 화면 합계와 「넣기」 · 넣기 화면"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "서버 시험(tests/test_web_required_shortening.py) · 브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes)",
+   "id": "test_shortening_cumulative_page::test_the_report_without_readable_snapshots_falls_back_to_the_records_and_alerts",
+   "confidence": null,
+   "verdict": "부분",
+   "note": "부분 — 누적 진척 팝업 · 띠 · 기록 · 목표 저장과 겹침 대조는 선다. 이 항목의 세부 장면은 따로 보지 않았다",
+   "sentence": "넣기 스냅숏만 못 읽으면 「진척 보고」 는 기록만으로 선다(넣기 주가 「손으로 적음」, 「지난 주 대비」 는 견주지 않음)고 상태 알림 `RS-08` 이 알린다. 기록부터 못 읽으면 단추가 없다(띠가 알린다)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_cumulative_page::test_the_unread_snapshot_mark_is_part_of_the_remembered_report_key",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 세션 기억 키(진척 보고 통). 새 서버는 내려받을 때마다 짓는다",
+   "sentence": "스냅숏이 아직 없는 통과 스냅숏을 못 읽어 비우고 지은 통은 스냅숏 몫이 같다 — 같은 세션에서 읽기가 깨지면 기억한 통을 그대로 내지 않고 조건 표지를 단 통을 다시 짓는다(기억 키에 「못 읽음」), 다시 읽히면 표지가 걷힌다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/shortening_writes._fill_snapshot — 같은 질의로 다시 세운 계획)",
+   "id": "test_shortening_cumulative_page::test_this_weeks_value_follows_the_basis_switch_even_beside_another_basis_baseline",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 넣기 합계는 화면 질의(현재 일정 기준)로 다시 세운 계획",
+   "sentence": "「이번 주 값 넣기」 의 화면 합계는 조건 카드 「Static | 설비 마스터」 전환이 고른 기준의 계획이다. 진척 비교가 기준선과 같은 다른 기준의 계획을 보이는 회차(보드 답 Q14 (가))에도 합계는 전환의 기준 그대로다 — 풍선이 그 기준을 말한다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(shortening_view.baseline_refusal)",
+   "id": "test_shortening_cumulative_page::test_this_weeks_value_is_locked_on_the_sample_fleet",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 샘플 fleet 은 기준선과 같은 까닭으로 넣기를 거절한다",
+   "sentence": "샘플 fleet 은 기준선과 같은 까닭으로 「이번 주 값 넣기」 가 잠긴다 — 손으로는 적는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "vitest(screens/required_shortening/parts.test.tsx)",
+   "id": "test_shortening_cumulative_page::test_without_records_the_strip_stands_with_marks_and_a_locked_weeks_button",
+   "confidence": null,
+   "verdict": "통과",
+   "note": "통과 — 기록 없음 · 최종 목표 미지정 표지와 꺼진 「주차별」",
+   "sentence": "누적-5 a — 진척 비교를 고르지 않아도 머리 한 줄이 KPI 위에 선다. 기록 · 목표가 없으면 점선 표지(설계 규칙 UI-LAY-10)이고 「주차별」 은 잠겨 까닭 풍선을 단다(UI-INP-07)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_progress_tab::test_a_baseline_keeps_its_basis_and_is_compared_on_that_basis",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 진척 비교(기준선 고른 화면). 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "보드 답 Q14 (가) — 기준선은 그때 현재 일정 기준(처음 Static)을 남기고, 전환을 설비 마스터로 바꿔도 진척 비교는 그 기준선과 같은 기준(Static)의 계획과 견준다. 요약 기준선 칸에 기준 한 마디, 기준 값 글도 보이는 계획의 기준이다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(React 텍스트 노드)",
+   "id": "test_shortening_progress_tab::test_a_baseline_name_with_tildes_reads_as_written_in_the_notices_and_the_delete_caption",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — React 는 글을 마크다운으로 풀지 않는다(텍스트 노드) — 물결표 · 대괄호 · 별표가 적은 글자 그대로 선다",
+   "sentence": "기준선 이름은 사람이 적은 글이다 — 저장 알림·같은 이름 거절·「기준선 지우기」 확인 글·지움 알림은 마크다운(결과 알림 원문·캡션)이라 「10/01~10/07 기준~A」 의 물결표 짝이 지움선이 되지 않게 막는다(E2E 2026-10-26). 진척 비교 선택 상자 라벨은 글자 그대로"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "서버 시험(tests/test_web_required_shortening.py) · 브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes)",
+   "id": "test_shortening_progress_tab::test_a_duplicate_name_is_refused_and_a_baseline_is_deleted_only_when_confirmed",
+   "confidence": null,
+   "verdict": "통과",
+   "note": "통과 — 같은 이름 거절(200 refusal · FL-03 글 그대로) · 확인 체크 없는 지우기 거절 · 확인 뒤 지움",
+   "sentence": "(a duplicate name is refused and a baseline is deleted only when confirmed)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_progress_tab::test_a_past_baseline_target_without_a_finished_qual_is_flagged_as_delayed",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 진척 비교(기준선 고른 화면). 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "이행 지연 — 기준선의 목표 Qual 이 지났는데 설비 마스터 Qual 이 끝나지 않은 당긴 호기. 진척 보드 아래 목록, 보드의 「이행 지연」 칸, 그 진척 카드 머리·호기 줄의 「지연」 표지가 선다. 담당자는 줄 옆 글과 풍선이다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_progress_tab::test_a_saved_baseline_is_listed_and_compares_two_lanes_per_unit",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 진척 비교(기준선 고른 화면). 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "기준선 저장 → 목록에 뜸 → Qual 을 당기고 늦춘 저장 → 고르면 두 줄 카드·요약·CSV."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_progress_tab::test_a_typed_target_outside_the_five_is_not_compared_with_a_baseline",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 진척 비교(기준선 고른 화면). 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "기준선은 다섯 목표만 얼린다 — 직접 넣은 다섯 밖 목표(115%)로 저장해도 얼린 표는 다섯이고, 그 목표로 진척 비교를 고르면 견주지 않고 빈 결과 한 줄(까닭은 풍선)이다. 빈 기준선과 견주면 지금 호기가 모두 「신규 필요」 로 읽힌다(2026-11-11 사용자 고칠 것 Q2-26"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_progress_tab::test_a_unit_renamed_after_the_baseline_is_flagged_as_a_possible_rename",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 진척 비교(기준선 고른 화면). 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "기준선을 저장한 뒤 당긴 호기 하나의 설비명을 바꿨다. 짝짓기는 이름으로만 하므로 옛 이름 줄은 「해소」, 새 이름 줄은 「신규 필요」로 갈린다 — 진척 비교가 그 가능성을 한 줄로 알려야 한다 (근본 처리인 이름 이력 매핑은 사용자 결정)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_progress_tab::test_a_unit_whose_static_spare_side_changed_since_the_baseline_reads_as_a_basis_change",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 진척 비교(기준선 고른 화면). 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "결과 보드 여쭘-4 a — 기준선과 지금 사이에 한 시점만 Static 기준의 남는 호기(현재 일정 없음)인 호기는 진척이 아니라 범위 바뀜이다. 카드 배지 「기준 바뀜」, 요약 호기 변동 「기준 바뀜 1」 과 합계 칸 「기준 바뀜 1대(현재 n일) 빼고 견줌」 이고, 합계 · 증감 ·"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "서버 시험(tests/test_web_required_shortening.py)",
+   "id": "test_shortening_progress_tab::test_an_empty_name_is_refused_beside_the_name_field_and_in_the_alert_popup",
+   "confidence": null,
+   "verdict": "부분",
+   "note": "부분 — 빈 이름은 이름 칸 곁 거절 글이다. 알림 종류는 새 서버가 FL-03(지금 FL-04) — 업무 거절 알림 종류 하나로 둠",
+   "sentence": "빈 이름도 이름 칸이 까닭인 거절이다 — 팝오버 폼 위 오류 + 알림창(`FL-04`)이고, 고칠 입력이 없는 거절(머리 밑 칸 · 경고 상자)로 가지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(api/shortening_writes — 저장본으로 다시 세운 계획)",
+   "id": "test_shortening_progress_tab::test_an_unsaved_equipment_edit_does_not_block_saving_a_baseline",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 새 서버 기준선 저장은 저장본 사본의 계획만 읽어 편집본이 막지 않는다",
+   "sentence": "RawData 제출·Space 배치 대기는 편집본(buffer)에만 쌓이고 계산은 저장본 사본만 읽는다 — 화면의 계획이 그대로이니 기준선 저장도 막지 않는다(막으면 원치 않는 공용 리비전을 강요한다)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_shortening_progress_tab::test_the_progress_view_has_no_unit_legend_or_total_note_and_the_guide_says_them",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 진척 비교(기준선 고른 화면). 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "2026-11-20 사용자 요청(요약 값 아래 회색 설명 줄 · 공정 카드 범례 줄을 Guide 로)을 같은 꼴 전체로 — 진척 비교의 합계 칸은 라벨 · 값 · 막대와 합계에서 뺀 몫 줄(있을 때만)만이고, 두 줄 카드의 호기 줄 위 범례 글도 없다(호기가 없는 카드의 빈 글 위 포함"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes)",
+   "id": "test_shortening_progress_tab::test_the_same_name_refusal_shows_the_name_as_written",
+   "confidence": null,
+   "verdict": "통과",
+   "note": "통과 — 거절 글이 적은 이름 그대로(「…: 새 앱 브라우저 기준선」 — React 텍스트 노드)",
+   "sentence": "같은 이름 거절 알림은 적은 이름을 글자 그대로 싣는다 — 예외 글을 `bootstrap_error_message`(물결표만 막는다)로만 넘기면 별표가 기울임·굵게, `[안내](…)` 가 누를 수 있는 링크가 됐다(2026-10-27 E2E). 저장소 예외는 이름을 속성으로도 싣고 화면"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(shortening_view.baseline_refusal)",
+   "id": "test_shortening_progress_tab::test_the_sample_fleet_cannot_be_saved_as_a_baseline",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 샘플 fleet 은 기준선 저장을 거절한다",
+   "sentence": "샘플 fleet 은 합성값이라 공용 기록으로 남기지 않는다 — 팝오버에는 표지 한 마디와 꺼진 단추만 두고 까닭은 그 단추 풍선이다(검수표 11/02 equip-44 와 같은 꼴)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(frontend required_shortening/dialogs — 단추 title=saveHelp)",
+   "id": "test_shortening_progress_tab::test_the_save_popover_has_no_head_note_and_the_button_says_what_it_freezes",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 팝오버 머리 글 없이 저장 단추 풍선이 얼리는 것을 말한다",
+   "sentence": "「기준선 저장」 팝오버 머리에 설명 글을 두지 않는다 — 무엇을 얼려 남기고 고칠 수 없다는 말은 저장 단추 풍선이다(누르기 전에 보인다)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes)",
+   "id": "test_shortening_progress_tab::test_without_a_baseline_the_tab_is_the_plain_view_with_a_save_entry",
+   "confidence": null,
+   "verdict": "통과",
+   "note": "통과 — 「비교 안 함」 이 기본이고 진척 비교를 그리지 않는다",
+   "sentence": "「비교 안 함」 이 기본이고 그때는 진척 비교를 하나도 그리지 않는다 — 기존 화면 그대로."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_space_module_group_save::test_a_paste_that_moves_one_module_is_flagged_after_putting_and_refused_on_save",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 설비 마스터 모듈 묶음 저장 규칙. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "sentence": "붙여넣기(설비명과 바꿀 열만)로 모듈 하나를 옮기면 넣은 뒤 「저장 전 변경」 고칠 것이 되고 「리비전 저장」 이 막힌다. 한 단계 되돌리기로 넣기를 거둔 뒤 안 바뀐 옛 묶음만 있는 붙여넣기는 저장된다. 담당자는 묶음이 저장 때 같아야 하는 칸이고(2026-11-12 답 3-3) 「엑"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_space_module_group_save::test_the_master_tab_refuses_a_module_edit_and_takes_a_whole_group_move",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 설비 마스터 모듈 묶음 저장 규칙. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "sentence": "설비 마스터 탭: 모듈 하나를 옮긴 편집본은 「저장 전 변경」 고칠 것(어느 묶음인지)으로 저장 전에 알리고 「리비전 저장」 을 막아 리비전이 생기지 않는다. 묶음째 옮긴 편집본은 저장된다. 표의 모듈 묶음 좌표·크기 칸은 잠겨 그 까닭이 「배치 편집기에서」 다(D9)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_space_module_group_save::test_the_space_save_refuses_a_rawdata_module_edit_left_in_the_draft",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 설비 마스터 모듈 묶음 저장 규칙. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "sentence": "Space 배치 저장도 편집본 전체를 저장하므로 RawData 에서 모듈 하나만 옮긴 저장 안 한 편집이 남아 있으면 같은 문구로 거부한다. 배치 편집기에서 그 묶음을 옮겨 다시 놓으면 저장된다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_space_module_group_save::test_the_space_save_takes_an_editor_result_even_where_the_rawdata_rule_would_not",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 설비 마스터 모듈 묶음 저장 규칙. 3차 aeq-unit · aeq-downtime · space 갈래가 짓는 중(설비 마스터 편집 · 붙여넣기 · 모듈 묶음) — 통합 뒤 다시 처분",
+   "sentence": "Space 배치 저장: 숨은 모듈(레이아웃표시 N)이 있는 묶음을 다른 층으로 보낸 적용은 숨은 모듈의 좌표가 비어 RawData 규칙으로는 바둑판이 아니지만 편집기 결과(적용 뒤 모양)라 저장된다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_sso_expiry::test_nothing_is_queued_outside_the_window",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 시험 빌드는 통합인증 없이 돈다(2026-12-01 결정 — 「완성」 은 통합인증 없이)",
+   "sentence": "(nothing is queued outside the window)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_sso_expiry::test_the_alert_is_queued_once_with_a_fixed_id",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 시험 빌드는 통합인증 없이 돈다(2026-12-01 결정 — 「완성」 은 통합인증 없이)",
+   "sentence": "첫 회차에 한 번 담고 같은 세션의 다음 회차에는 다시 담지 않는다. 새 세션(새로고침)이 다시 담아도 id 가 같아 같은 브라우저 탭은 한 번만 띄운다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_stop_panel::test_every_stop_panel_stands_in_one_order",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 화면 멈춤 판(띠 → 주 단추 → 문의 · 참고 줄 → 접힌 진단)의 React 꼴이 없다(화면별 오류 줄 · 데이터 Error 마크만)",
+   "sentence": "띠 → 주 단추 하나 → 문의 줄 → 참고 줄 → 접힌 진단(관리자 몫일 때) — 판마다 같은 차례이고 참고 줄은 「참고 <사유 낱말> · <UTC 분>」(+ 오류 종류) 한 꼴이다. 한 화면 오류의 사유 낱말 자리는 참고 번호(8자 — 관리자 알림 `AD-22` · 서버 로그와 같은 "
+  },
+  {
+   "owner": "_shared",
+   "evidence": "같은 함수(ProcessLabels.unique_format_func)",
+   "id": "test_table_view_controls::test_a_colliding_filter_label_still_filters_the_chosen_process",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 겹친 고름 글자는 「표시명 (원본)」 으로 갈라 고른 공정으로 거른다",
+   "sentence": "Streamlit 1.63 multiselect 는 같은 글자 둘 중 첫째로 돌아온다 — `DA2` 를 골라도 `DA` 로 걸렀다(병합 전 리뷰 재현). 겹친 선택지는 「표시명 (원본)」 으로 갈라 보인다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_table_view_controls::test_a_filter_that_keeps_every_row_hands_back_the_original_range_index",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 편집표 인덱스 꼴 = 위젯 신원(Streamlit)",
+   "sentence": "모든 값을 고른 거름(「Select all」)은 행을 하나도 줄이지 않는다 — 원본 RangeIndex 를 그대로 돌려준다. `.loc` 로 거른 일반 정수 Index 를 넘기면 행 추가가 열린 편집표가 `hide_index=True` 를 무시하고 머리 없는 인덱스 칸(「0」)을 맨 앞"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_table_view_controls::test_a_held_filter_value_keeps_its_value_when_its_text_changes_in_the_browser",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 브라우저가 쥔 옛 글자 되적기(Streamlit 위젯)",
+   "sentence": "원본 DA 가 없을 때 「DA」(= DA2)를 고른 뒤 DA 가 생기면 글자가 「DA (DA2)」 로 바뀐다 — 매 회차 세션에 다시 적지 않으면 브라우저가 옛 글자로 DA 를 되살렸다(2026-10-10 재검증)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_table_view_controls::test_a_preset_filter_on_a_column_over_the_option_limit_still_filters",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 「표 보기 ▾」 팝오버 · 필터 표지 · 잠김 풍선(표 도구 막대 — 3차 entry-tools 갈래)",
+   "sentence": "선택지가 상한(`MAX_FILTER_OPTIONS`)을 넘는 칸은 다중선택을 세우지 않는다 — 그래도 다른 자리가 적어 둔 값(「비가동 일정 표에서 고치기」 의 설비명)은 그 값만으로 세워 거른다(리뷰 rs-b1y — 전에는 조용히 빠져 전체 표가 섰다). 지우면 칸이 사라진다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_table_view_controls::test_changing_the_visible_rows_rebuilds_the_editor_but_the_first_render_does_not",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 보이는 행이 바뀔 때 편집표 위젯 다시 세우기(Streamlit)",
+   "sentence": "보이는 행이 바뀌면 편집표를 **새 위젯으로** 세운다 — 세션 칸만 지우면 브라우저가 옛 편집을 행 위치 그대로 다시 보내 다른 행에 붙는다(2026-09-29 2차 리뷰). 처음 그리는 회차에는 버릴 것이 없어 그대로다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_table_view_controls::test_the_filter_mark_follows_the_applied_view_when_the_caller_passes_it",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 「표 보기 ▾」 팝오버 · 필터 표지 · 잠김 풍선(표 도구 막대 — 3차 entry-tools 갈래)",
+   "sentence": "고름과 적용이 갈리는 부르는 쪽(폼 밖 작은 편집표)은 편집표에 건 보기의 `filtered` 를 넘긴다 — 표지 · 잠김 풍선은 그것을 따르고, 고르기만 한 필터로 잠겼다고 말하지 않는다(UI-DAT-11)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_table_view_controls::test_the_view_settings_are_a_popover_that_marks_a_filtered_table",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — 「표 보기 ▾」 팝오버 · 필터 표지 · 잠김 풍선(표 도구 막대 — 3차 entry-tools 갈래)",
+   "sentence": "보기 설정은 접힘 줄이 아니라 「표 보기 ▾」 팝오버다(2026-11-09 사용자 보드 T5 — 부르는 쪽이 표 작업 줄 끝에 세운다). 필터가 걸린 동안은 단추 글 끝 표지 「필터」 와 풍선이 행 추가 · 삭제 잠김을 말하고, 표 위 · 아래에 설명 줄을 세우지 않는다(설계 규칙 UI"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_theme_fragment_run::test_a_fragment_run_reads_the_theme_its_full_run_resolved",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 프래그먼트 회차 테마 해석. React 테마는 CSS 변수(tokens.css) 한 벌",
+   "sentence": "앱 전체 회차와 프래그먼트 회차가 같은 팔레트다 — 본문 글자와 이벤트 칸의 풍선 스타일 모두."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_tilde_names_pages::test_the_net_sees_a_bare_name_on_a_markdown_element",
+   "confidence": null,
+   "verdict": "장치",
+   "note": "장치 — 지금 앱 마크다운 그물 자체 시험",
+   "sentence": "그물이 실제로 걸리는지 — 막지 않은 이름은 잡고, 막은 이름·마크다운이 아닌 요소는 지나간다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(React 텍스트 노드)",
+   "id": "test_tilde_names_pages::test_tilde_names_are_blocked_in_an_assumption_equipment_session",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — React 는 글을 마크다운으로 풀지 않는다(텍스트 노드) — 물결표 · 대괄호 · 별표가 적은 글자 그대로 선다",
+   "sentence": "가정 설비 시나리오 세션 — 설비 화면 머리 알림·잠금 글·Space 머리 줄이 그 이름을 싣는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(React 텍스트 노드)",
+   "id": "test_tilde_names_pages::test_tilde_names_are_blocked_on_every_markdown_element_of_the_main_screens",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — React 는 글을 마크다운으로 풀지 않는다(텍스트 노드) — 물결표 · 대괄호 · 별표가 적은 글자 그대로 선다",
+   "sentence": "(tilde names are blocked on every markdown element of the main screens)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_upeh_assumption_controls::test_a_month_outside_the_new_options_gets_a_new_value_written",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — UPEH 가정 적용 달(시작 · 끝) 칸. 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "조회기간이 바뀌어 고른 달이 선택지 밖이면 지우지 않고 새 값을 적는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_upeh_assumption_controls::test_a_percent_enables_the_span_and_back_to_100_turns_it_off",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — UPEH 가정 적용 달(시작 · 끝) 칸. 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "(a percent enables the span and back to 100 turns it off)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "코드(frontend process_capa_detail UPEH % 칸)",
+   "id": "test_upeh_assumption_controls::test_a_percent_outside_the_range_is_clamped_and_shown_in_the_box",
+   "confidence": null,
+   "verdict": "코드",
+   "note": "코드 — 공정 Capa 상세 UPEH % 칸은 범위 끝으로 깎는다(적용 달 칸은 3차 shortening 갈래)",
+   "sentence": "범위 밖 값은 가까운 끝으로 깎아 칸과 적용값이 같다 — 칸에 79 가 남은 채 적용값은 앞 값이던 어긋남(2026-10-27 표적 E2E)이 없다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_upeh_assumption_controls::test_a_period_without_future_months_draws_only_the_percent_box",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — UPEH 가정 적용 달(시작 · 끝) 칸. 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "(a period without future months draws only the percent box)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_upeh_assumption_controls::test_at_100_percent_the_span_is_disabled_and_the_assumption_is_off",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — UPEH 가정 적용 달(시작 · 끝) 칸. 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "(at 100 percent the span is disabled and the assumption is off)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_upeh_assumption_controls::test_clearing_the_percent_box_turns_the_assumption_off_at_100",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — UPEH 가정 적용 달(시작 · 끝) 칸. 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "칸을 비우고 Enter 하면 100%(꺼짐)다 — 최소값 80% 가 아니다(2026-10-27 표적 E2E)."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_upeh_assumption_controls::test_the_browser_box_neither_fills_a_cleared_value_nor_holds_an_out_of_range_one",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — UPEH 가정 적용 달(시작 · 끝) 칸. 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "브라우저 쪽 계약 — 칸에 위젯 기본값도 범위도 싣지 않는다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_upeh_assumption_controls::test_the_inverse_button_writes_the_value_into_the_percent_box",
+   "confidence": null,
+   "verdict": "미구현",
+   "note": "미구현 — UPEH 가정 적용 달(시작 · 끝) 칸. 3차 shortening 갈래가 짓는 중(진척 비교 · 강조 공정 · UPEH 적용 달) — 통합 뒤 다시 처분",
+   "sentence": "(the inverse button writes the value into the percent box)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_wip_route_choices_memo::test_a_new_content_token_reloads_the_demand",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 표준 대비 재공 현황은 자리 상자(D7 — 합성 샘플 보기는 옮기지 않음)",
+   "sentence": "(a new content token reloads the demand)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_wip_route_choices_memo::test_a_new_display_order_reorders_the_products",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 표준 대비 재공 현황은 자리 상자(D7 — 합성 샘플 보기는 옮기지 않음)",
+   "sentence": "표시순서는 reference_version 을 바꾸지 않고 바뀐다 — 내용 지문으로 다시 계산한다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_wip_route_choices_memo::test_a_new_query_month_uses_the_demand_cut_to_that_month",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 표준 대비 재공 현황은 자리 상자(D7 — 합성 샘플 보기는 옮기지 않음)",
+   "sentence": "조회 월은 오늘에서 나온다. 날짜가 달 경계를 넘은 회차에는 그 달로 자른 소요대수를 다시 꺼내 선택지와 표준 기준선 입력(`selected_required`)에 쓴다 — 옛 달의 묶음이 남으면 안 된다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_wip_route_choices_memo::test_a_new_reference_version_reloads_the_demand",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 표준 대비 재공 현황은 자리 상자(D7 — 합성 샘플 보기는 옮기지 않음)",
+   "sentence": "reference_version 도 키다 — 기준정보가 바뀌면 같은 content_token 이어도 다시 꺼낸다."
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_wip_route_choices_memo::test_a_rerun_reuses_the_choices_without_reloading_demand",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 표준 대비 재공 현황은 자리 상자(D7 — 합성 샘플 보기는 옮기지 않음)",
+   "sentence": "(a rerun reuses the choices without reloading demand)"
+  },
+  {
+   "owner": "_shared",
+   "evidence": "",
+   "id": "test_wip_route_choices_memo::test_an_availability_change_reaches_the_baseline_on_a_memo_hit",
+   "confidence": null,
+   "verdict": "해당 없음",
+   "note": "해당 없음 — 표준 대비 재공 현황은 자리 상자(D7 — 합성 샘플 보기는 옮기지 않음)",
+   "sentence": "가용대수는 경로 메모 밖에서 읽는다. 경로 메모가 적중한 회차에도(소요대수를 다시 꺼내지 않음) 저장으로 바뀐 가용대수가 표준 기준선과 「표준 미설정」 지표에 그 회차에 들어간다."
+  }
+ ]
+}
