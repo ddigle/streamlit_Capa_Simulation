@@ -5060,13 +5060,12 @@
      "apptest": {
       "source": "figure",
       "order": 0,
-      "count": 2,
       "session": {
        "equipment_summary_tab__remembered": ":material/compare_arrows: Static 대비 일정",
        "equipment_gap_result_view_v1": "분류별 내역"
       }
      },
-     "producer": "availability_sheet_canvas.build_availability_sheet_canvas(…).labels — 「분류별 내역 › 시트」 라벨 칸(고른 칸 없음)",
+     "producer": "availability_sheet_canvas.build_availability_sheet_canvas(…).labels — 「분류별 내역 › 시트」 라벨 칸(고른 칸 없음 · 시트가 서지 않는 표본이면 두 쪽 모두 없음)",
      "api": {
       "path": "/api/v1/views/available-equipment/gap",
       "block": "available_equipment_status@Summary/gap.sheet.labels",
@@ -5083,7 +5082,6 @@
      "apptest": {
       "source": "figure",
       "order": 1,
-      "count": 2,
       "session": {
        "equipment_summary_tab__remembered": ":material/compare_arrows: Static 대비 일정",
        "equipment_gap_result_view_v1": "분류별 내역"
@@ -5117,8 +5115,8 @@
       "path": "/api/v1/views/available-equipment/gap",
       "block": "available_equipment_status@Summary/gap.units",
       "query": {
-       "result": "분류별 내역",
-       "detail": "호기 목록"
+       "detail": "호기 목록",
+       "result": "분류별 내역"
       }
      },
      "today": "depends",
