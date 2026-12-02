@@ -1,10 +1,9 @@
-/* 표준 목표 — 지금 앱 Streamlit 위젯 꼴(전환 단추 줄 28px · 단추 · 토글 · 고르기 · 여러 고르기 칩 · 날짜 칸 · 펼침 · 팝업 ·
+/* 표준 목표 — 지금 앱 Streamlit 위젯 꼴(전환 단추 줄 28px · 단추 · 토글 · 고르기 · 여러 고르기 칩 · 펼침 · 팝업 ·
    지표 · 코드 블록)과 주차 표(분류 칸 붙박음 · 줄무늬 · 묶음 경계). 토큰 변수만 쓴다(밝게 · 어둡게 같은 규칙). */
 
 .stc-screen,
 .stc-card,
-.stc-dialog,
-.stc-date-panel {
+.stc-dialog {
   /* Streamlit 위젯 글 크기(theme fontSizes.sm = 기본 글 × 0.875) — 단추 · 전환 · 칸 이름표 · 칸 글 · 칩. */
   --stc-sm: calc(var(--st-base-font-size) * 0.875);
 }
@@ -84,7 +83,6 @@
 .stc-help-mark:focus-visible,
 .stc-reason:focus-visible,
 .stc-expander-head:focus-visible,
-.stc-date-field:focus-visible,
 .stc-multi-open:focus-visible {
   outline: 2px solid var(--capa-accent);
   outline-offset: 1px;
@@ -421,9 +419,6 @@
 .stc-toggle input:checked + .stc-toggle-track .stc-toggle-thumb {
   left: 16px;
 }
-.stc-date-field > .capa-icon:first-child {
-  color: var(--capa-accent);
-}
 .stc-toggle input:focus-visible + .stc-toggle-track,
 .stc-checkbox input:focus-visible + .stc-checkbox-box {
   outline: 2px solid var(--capa-accent);
@@ -454,64 +449,6 @@
   border-color: var(--capa-accent);
   background: var(--capa-accent);
   color: var(--capa-accent-text);
-}
-
-/* 날짜 범위 칸 — 값 칸 하나 + 판(<dialog>) */
-.stc-date-field {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  min-height: 40px;
-  padding: 0 12px;
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: var(--st-base-radius);
-  background: var(--st-sidebar-secondary-background-color);
-  color: var(--capa-text);
-  font: inherit;
-  font-size: var(--stc-sm);
-  text-align: left;
-  cursor: pointer;
-}
-.stc-date-field .capa-icon {
-  color: var(--capa-text-muted);
-}
-.stc-date-panel {
-  width: min(320px, calc(100vw - 32px));
-  padding: 16px;
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: var(--st-sidebar-base-radius);
-  background: var(--capa-surface);
-  color: var(--capa-text);
-}
-.stc-date-panel::backdrop {
-  background: var(--capa-nav-shadow);
-}
-.stc-date-panel-head {
-  margin-bottom: 12px;
-  font-weight: 700;
-}
-.stc-date-inputs {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 8px 12px;
-}
-.stc-date-inputs input {
-  min-height: 36px;
-  padding: 0 8px;
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: var(--st-base-radius);
-  background: var(--st-secondary-background-color);
-  color: var(--capa-text);
-  font: inherit;
-  color-scheme: light dark;
-}
-.stc-date-panel-foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 16px;
 }
 
 /* ---------------------------------------------------------------- 글 */
@@ -831,9 +768,4 @@
     padding-left: 0 !important;
   }
 }
-.stc-date-text {
-  flex: 1;
-}
-.stc-date-field .stc-date-chevron {
-  font-size: 18px;
-}
+

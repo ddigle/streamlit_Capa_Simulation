@@ -1,6 +1,7 @@
-// 표준 목표 화면이 쓰는 입력 부품 — 지금 앱 Streamlit 위젯(전환 단추 줄 · 토글 · 고르기 · 여러 고르기 · 날짜 범위 칸 ·
-// 체크 · 펼침 · 팝업 · 풍선)과 같은 꼴 · 같은 동작. 글은 모두 서버가 준 값이다(결정 4). 공용 부품으로 올릴 때(통합 단계)
-// 이 파일을 그대로 옮긴다.
+// 표준 목표 화면이 쓰는 입력 부품 — 지금 앱 Streamlit 위젯(전환 단추 줄 · 토글 · 고르기 · 여러 고르기 · 체크 · 펼침 · 팝업 ·
+// 풍선)과 같은 꼴 · 같은 동작. 글은 모두 서버가 준 값이다(결정 4). 날짜 범위 칸은 공용 부품(ui/stlike/DateRangeField — 지금
+// date_panel 의 일 격자 · 빠른 선택 · 키보드)을 쓴다. 나머지는 공용 꼴(ui/stlike)과 속성 · 생김이 달라(고르기 잠금 · 팝업 크기 ·
+// 머리 칸 · 펼침 꺾쇠 자리 · 토글 · 여러 고르기 없음) 이 화면 안에 둔다.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 import type { Option } from './api.ts'
@@ -229,93 +230,6 @@ export function MultiSelect(props: {
           </ul>
         ) : null}
       </div>
-    </div>
-  )
-}
-
-function shortDay(day: string): string {
-  return `${day.slice(2, 4)}.${day.slice(5, 7)}.${day.slice(8, 10)}`
-}
-
-/** 날짜 범위 칸(`date_panel.date_range_field`) — 값 칸 「26.11.02 → 27.03.31」 을 누르면 판이 서고 「적용」 때만 바뀐다. */
-export function DateRange(props: {
-  label: string
-  start: string
-  end: string
-  min: string
-  max: string
-  onApply: (start: string, end: string) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState({ start: props.start, end: props.end })
-  const panel = useRef<HTMLDialogElement>(null)
-  const startId = useId()
-  const endId = useId()
-  const same = draft.start === props.start && draft.end === props.end
-  const valid = draft.start !== '' && draft.end !== '' && draft.start <= draft.end
-
-  useEffect(() => {
-    const element = panel.current
-    if (!element) return
-    if (open && !element.open) element.showModal?.()
-    if (!open && element.open) element.close()
-  }, [open])
-
-  return (
-    <div className="stc-field" data-testid="stc-dates">
-      <div className="stc-field-label">{props.label}</div>
-      <button
-        type="button"
-        className="stc-date-field"
-        aria-haspopup="dialog"
-        onClick={() => {
-          setDraft({ start: props.start, end: props.end })
-          setOpen(true)
-        }}
-      >
-        <Icon name="calendar_month" />
-        <span className="stc-date-text">{`${shortDay(props.start)} → ${shortDay(props.end)}`}</span>
-        <Icon name="unfold_more" className="stc-date-chevron" />
-      </button>
-      <dialog ref={panel} className="stc-date-panel" aria-label={props.label} onClose={() => setOpen(false)}>
-        <div className="stc-date-panel-head">{props.label}</div>
-        <div className="stc-date-inputs">
-          <label htmlFor={startId}>시작</label>
-          <input
-            id={startId}
-            type="date"
-            min={props.min}
-            max={props.max}
-            value={draft.start}
-            onChange={(event) => setDraft({ ...draft, start: event.target.value })}
-          />
-          <label htmlFor={endId}>끝</label>
-          <input
-            id={endId}
-            type="date"
-            min={props.min}
-            max={props.max}
-            value={draft.end}
-            onChange={(event) => setDraft({ ...draft, end: event.target.value })}
-          />
-        </div>
-        <div className="stc-date-panel-foot">
-          <button type="button" className="stc-button" onClick={() => setOpen(false)}>
-            닫기
-          </button>
-          <button
-            type="button"
-            className="stc-button stc-button-primary"
-            disabled={same || !valid}
-            onClick={() => {
-              props.onApply(draft.start, draft.end)
-              setOpen(false)
-            }}
-          >
-            적용
-          </button>
-        </div>
-      </dialog>
     </div>
   )
 }

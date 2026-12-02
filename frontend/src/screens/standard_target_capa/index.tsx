@@ -14,6 +14,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
 import {
   clearSaved,
   openClearForm,
@@ -33,7 +34,7 @@ import { noteResolved, useConditions } from './conditions.ts'
 import { ClearDialog, PasteDialog } from './dialogs.tsx'
 import './standard_target.css'
 import { asTable, ErrorMark, LogicBody, WeeklyBody } from './views.tsx'
-import { DateRange, Expander, HelpTip, MultiSelect, Segmented, Select, Toggle, WithReason } from './widgets.tsx'
+import { Expander, HelpTip, MultiSelect, Segmented, Select, Toggle, WithReason } from './widgets.tsx'
 
 const TITLE = '표준 목표'
 
@@ -157,13 +158,19 @@ export default function StandardTarget() {
         <SidebarCard screen={SCREEN} name="standard_target" label={shown.card.label} icon={shown.card.icon}>
           <div className="stc-card">
             {shown.dates ? (
-              <DateRange
+              <DateRangeField
                 label={shown.dates.label}
                 start={shown.dates.start}
                 end={shown.dates.end}
                 min={shown.dates.min}
                 max={shown.dates.max}
-                onApply={(start, end) => update({ start, end, page: 0 })}
+                today={data?.meta.today ?? shown.dates.start}
+                name="standard_target_start_date_date_panel"
+                testId="stc-dates"
+                onApply={(range) => {
+                  // 조회일은 비울 수 없는 칸이다(clearable 아님) — 「적용」 은 늘 두 날을 싣는다.
+                  if (range.start && range.end) update({ start: range.start, end: range.end, page: 0 })
+                }}
               />
             ) : null}
             {shown.filter ? (
