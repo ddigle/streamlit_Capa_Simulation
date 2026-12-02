@@ -41,7 +41,23 @@ export type GridPayload = {
   limits?: { pasteCells?: number; outboxCells?: number }
 }
 
-export type LoaderPayload = { names: string[]; processes: [string, number][]; total: number; loadedCount: number; limit: number }
+/** 불러오기 줄 재료 — 지금 `equipment_grid.loader_data` 그대로(편집본 창구 `equipment_loader.loader_payload`). */
+export type LoaderPayload = {
+  names: string[]
+  /** 자리 → 행 id — `s:` + 설비명이 아닌 자리만(새 호기 · 이름 바꾼 호기). */
+  ids: Record<string, string>
+  processes: [string, number][]
+  conditions: { columns: string[]; values: string[][]; codes: string[]; widths: number[] }
+  loaded: string[]
+  loadedCount: number
+  alertIds: string[]
+  total: number
+  limit: number
+  missing: string[]
+  firstData: boolean
+  newEnabled: boolean
+  newRowsLocked: boolean
+}
 
 export type ChangesPayload = {
   counts: { cells: number; new: number; deleted: number; errors: number }

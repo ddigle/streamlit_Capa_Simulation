@@ -1,15 +1,15 @@
 {
- "about": "React 판 점검표 처분 기록 — 가용설비 현황(웨이브 2 · 갈래 avail-equip, 3차 갈래 aeq-unit 이 설비 마스터 ① — 호기 상세 · 새 호기 · 저장 이력 · 기존 보유대수 · 정렬 · 한꺼번에 고치기 · 칸 묶음 — 을 옮긴 뒤 다시 처분). 새 앱을 머리 없는 Chrome 으로 돌려 뜬 화면 글 · 풍선 · 알림 글(설비 마스터 ① 상태 열여섯 + 앞 판의 Summary · Preference · Cut-off 상태)과 점검표 찾을 글을 대 자동으로 처분했다(eval_checklist.py). 「통과」 는 글이 섰다는 뜻이고 동작은 서버 시험 · 브라우저 확인이 따로 본다.",
- "scope": "가용설비 현황 466항목 전부(_shared 는 다른 갈래 몫)",
+ "about": "React 판 점검표 처분 기록 — 가용설비 현황(웨이브 2 · 갈래 avail-equip, 3차 갈래 aeq-unit 이 설비 마스터 ① — 호기 상세 · 새 호기 · 저장 이력 · 기존 보유대수 · 정렬 · 한꺼번에 고치기 · 칸 묶음 — 을 옮긴 뒤 다시 처분). 새 앱을 머리 없는 Chrome 으로 돌려 뜬 화면 글 · 풍선 · 알림 글(설비 마스터 ① 상태 열여섯 + 앞 판의 Summary · Preference · Cut-off 상태)과 점검표 찾을 글을 대 자동으로 처분했다(eval_checklist.py). 「통과」 는 글이 섰다는 뜻이고 동작은 서버 시험 · 브라우저 확인이 따로 본다. 4차 aeq-loader 갈래가 불러오기 줄(일정 확인 표지 · 찾기 칸 · 공정별 · 조건별 · 값 줄 · 빈 상자)을 옮긴 뒤 그 몫 줄을 서버 시험 · 브라우저 확인으로 다시 처분했다.",
+ "scope": "가용설비 현황 471항목 전부(_shared 는 다른 갈래 몫)",
  "summary": {
-  "다른 화면": 95,
+  "다른 화면": 92,
   "부분": 17,
-  "실패": 63,
+  "손으로": 44,
+  "실패": 62,
+  "장면": 98,
   "장치": 91,
-  "손으로": 45,
-  "장면": 100,
-  "통과": 48,
-  "코드": 7
+  "코드": 7,
+  "통과": 60
  },
  "rows": [
   {
@@ -1823,20 +1823,20 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험 · 브라우저",
    "id": "test_equipment_master_tab::test_load_and_clear_results_go_to_the_alert_popup_and_leave_the_table_alone",
    "confidence": "중",
-   "verdict": "장면",
-   "note": "장면 — 조건(충돌 · 바뀐 것 없음 · 합성 자료)이 서야 서는 글, 새 앱이 낼 수 있음 · 브라우저 판에 안 섬: 목록을 비웠습니다 — 고친 내용은 그대로 남습니다, DA*01* — 1대를 새로 불러왔습니다",
+   "verdict": "통과",
+   "note": "통과(서버 시험 + 브라우저) — 4차 aeq-loader: 불러옴 · 다시 불러옴(이미 목록 — 안내) · 목록 비움 결과 글이 지금 탭과 같은 글(「DA*01* — 1대를 새로 불러왔습니다」 · 「… 0대를 새로 불러왔습니다(1대는 이미 목록에 있음)」 · 「목록을 비웠습니다 — …」)로 알림창에 간다(tests/test_web_equipment_loader.py::test_load_clear_and_missing_names_say_what_the_tab_says). 브라우저 — 「「LGR」 — 25대를 새로 불러왔습니다」 · 「… 0대 …(25대는 이미 목록에 있음)」 · 「목록을 비웠습니다」 가 알림 기록에, 표 안 띠 없음(브라우저 worklog w4-aeq-loader/out/b3.json)",
    "sentence": "불러옴 · 목록 비움 결과는 표 안 띠가 아니라 알림창 · Alarm 이다(설계 규칙 UI-NTF-03) — 띠는 닫을 때까지 남아 표 머리를 43px 밀었고 호기를 더한 뒤에도 옛 대수를 적었다(g5-02, 샘플 관측). 이미 목록에 있어 새로 든 것이 없으면 성공이 아니라 안내이고, 글의 호기 이름은 꾸밈으로 읽히지 않는다."
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험 · 브라우저",
    "id": "test_equipment_master_tab::test_loading_by_name_and_opening_the_detail",
    "confidence": "중",
-   "verdict": "장면",
-   "note": "장면 — 조건(충돌 · 바뀐 것 없음 · 합성 자료)이 서야 서는 글, 새 앱이 낼 수 있음 · 브라우저 판에 안 섬: X-9",
+   "verdict": "통과",
+   "note": "통과(서버 시험 + 브라우저) — 4차 aeq-loader: 설비명 불러오기의 못 찾은 낱말이 값 줄 「못 찾은 설비명: X-9」 로 서고 다음 불러오기 · 비우기가 걷는다(서버 시험 같은 파일). 브라우저 — 「DEMO-LGR-004, X-9」 Enter → 「못 찾은 설비명: X-9」 · 불러온 줄 설비명 누름 → 호기 상세(브라우저 worklog w4-aeq-loader/out/b3.json)",
    "sentence": "(loading by name and opening the detail)"
   },
   {
@@ -2048,11 +2048,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험",
    "id": "test_equipment_master_tab_new_unit::test_a_stale_session_locks_the_panel_and_the_loader_button",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "실패 — 새 앱에 없음: 더 새롭습니다",
+   "verdict": "통과",
+   "note": "통과(서버 시험) — 4차 aeq-loader: 남의 저장으로 낡은 세션(옛 리비전 쌍) — 불러오기 재료 newRowsLocked(첫 화면 「+ 새 호기」 꺼짐)가 지금 탭과 같고 「새 호기」 칸 잠금 글에 「더 새롭습니다」(tests/test_web_equipment_loader.py::test_a_stale_session_locks_new_rows_on_the_loader_and_the_new_unit_panel)",
    "sentence": "(a stale session locks the panel and the loader button)"
   },
   {
@@ -2273,11 +2273,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험",
    "id": "test_equipment_master_tab_scenarios::test_an_assumption_counts_schedule_alerts_by_the_official_schedule",
    "confidence": "중",
-   "verdict": "손으로",
-   "note": "손으로 — 찾을 것이 문장뿐(사람이 볼 몫)",
+   "verdict": "통과",
+   "note": "통과(서버 시험) — 4차 aeq-loader: 가정 설비 시나리오(X-Capa-Eq 쌍) 편집본의 「일정 확인」 은 공식 일정 기준 — 그 시나리오 일정을 5년 미뤄도 공식 호기 목록과 같고 지금 탭도 같다(tests/test_web_equipment_loader.py::test_an_assumption_counts_alerts_by_the_official_schedule · 공식 스냅샷을 빼면 실패함을 확인)",
    "sentence": "가정 설비 시나리오의 「일정 확인」 은 공식 일정 기준이다(4-1·4-10) — 그 시나리오 일정을 모두 뒤로 미뤄도 공식 일정에서 미확인인 호기가 불러오기 줄 수에 든다."
   },
   {
@@ -4151,29 +4151,29 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험",
    "id": "test_schedule_confirmation_screens::test_the_master_tab_follows_unsaved_edits_and_the_put_rows",
    "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 일정 확인(공정 Capa 상세 · Space 와 공용) 웨이브 몫",
+   "verdict": "통과",
+   "note": "통과(서버 시험) — 4차 aeq-loader: 편집본 기준 — 저장 전 실적 칸 op 와 「엑셀·CSV로 한꺼번에」 넣기가 그 호기를 「일정 확인」 에서 뺀다(tests/test_web_equipment_loader.py::test_an_unsaved_actual_and_an_import_drop_units_from_the_alerts)",
    "sentence": "편집본 기준이다 — 표에서 고친 저장 전 실적이 곧바로 그 호기를 빼고, 「엑셀·CSV로 한꺼번에」 로 편집본에 넣은 행도 그렇다."
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험 · 브라우저",
    "id": "test_schedule_confirmation_screens::test_the_master_tab_marks_each_unit_and_stage_to_check",
    "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 일정 확인(공정 Capa 상세 · Space 와 공용) 웨이브 몫",
+   "verdict": "통과",
+   "note": "통과(서버 시험 + 브라우저) — 4차 aeq-loader: 일정 확인 표지를 편집본 표 모양이 지금 _alerts 와 같은 판정으로 싣는다(api.equipment_loader.confirmation_alerts). 같은 표본(EQ-LATE · EQ-DONE · EQ-MOVED)으로 「일정 확인 n대」 호기 · 줄 설비명 풍선 갈래 글 · 결과 글을 지금 탭과 맞댐(tests/test_web_equipment_loader.py::test_the_alerts_count_each_unit_and_stage_like_the_master_tab). 브라우저 — 합성 표본 「일정 확인 39대」(지금 앱 사본도 39대) · 줄 표지 · 풍선 일곱 갈래 · 호기 상세 머리(브라우저 worklog w4-aeq-loader/out/b3.json)",
    "sentence": "불러오기 줄 「일정 확인 n대」 가 그 호기를 세고, 표 줄 설비명 풍선이 단계·갈래를 말한다(개편 명세 4-1·4-4). 저장은 막지 않는다 — 고칠 것(오류)이 없다."
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험",
    "id": "test_schedule_confirmation_screens::test_the_master_tab_shows_nothing_when_every_stage_is_consistent",
    "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 일정 확인(공정 Capa 상세 · Space 와 공용) 웨이브 몫",
+   "verdict": "통과",
+   "note": "통과(서버 시험) — 4차 aeq-loader: 일정이 맞는 표본은 「일정 확인」 호기 · 줄 풍선이 없다(지금 탭과 맞댐 — tests/test_web_equipment_loader.py::test_nothing_to_check_leaves_the_alerts_empty)",
    "sentence": "(the master tab shows nothing when every stage is consistent)"
   },
   {
@@ -4220,6 +4220,51 @@
    "verdict": "통과",
    "note": "통과(서버 시험) — 새 서버 응답을 지금 화면 부품 data 와 견주는 이 갈래 시험",
    "sentence": "같은 DB · 같은 날 — 지금 화면이 표 부품(`equipment_master_grid._GRID`)에 넘기는 칸 정의 · 칸 묶음 · 잠금 · 불러오기 재료와 새 서버 편집본 응답이 같다(줄은 둘 다 아직 비었다)."
+  },
+  {
+   "owner": "available_equipment_status",
+   "evidence": "서버 시험",
+   "id": "test_web_equipment_loader::test_a_stale_session_locks_new_rows_on_the_loader_and_the_new_unit_panel",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "통과(서버 시험) — 새 서버 응답을 지금 화면 부품 data · 결과 글과 견주는 이 갈래 시험(4차 aeq-loader)",
+   "sentence": "남이 그 시나리오에 저장해 낡은 세션(고른 옛 리비전) — 불러오기 재료의 새 호기 잠금이 서고(첫 화면 「+ 새 호기」 가 꺼진다) 「새 호기」 칸은 「… 더 새롭습니다」 까닭으로 잠긴다(지금 `test_a_stale_session_locks_the_panel_and_the_loader_button` 과 같은 표본)."
+  },
+  {
+   "owner": "available_equipment_status",
+   "evidence": "서버 시험",
+   "id": "test_web_equipment_loader::test_an_assumption_counts_alerts_by_the_official_schedule",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "통과(서버 시험) — 새 서버 응답을 지금 화면 부품 data · 결과 글과 견주는 이 갈래 시험(4차 aeq-loader)",
+   "sentence": "가정 설비 시나리오의 「일정 확인」 은 공식 일정 기준이다(4-1·4-10) — 그 시나리오 일정을 모두 뒤로 미뤄도 공식 일정에서 미확인인 호기가 불러오기 줄 수에 든다(지금 탭과 같은 호기)."
+  },
+  {
+   "owner": "available_equipment_status",
+   "evidence": "서버 시험",
+   "id": "test_web_equipment_loader::test_load_clear_and_missing_names_say_what_the_tab_says",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "통과(서버 시험) — 새 서버 응답을 지금 화면 부품 data · 결과 글과 견주는 이 갈래 시험(4차 aeq-loader)",
+   "sentence": "불러옴 · 목록 비움 결과 글(알림창) · 못 찾은 설비명 줄이 지금 탭과 같다 — 이미 목록에 있으면 안내, 못 찾은 설비명은 설비명 갈래에서만 남고 다음 불러오기 · 비우기가 걷는다."
+  },
+  {
+   "owner": "available_equipment_status",
+   "evidence": "서버 시험",
+   "id": "test_web_equipment_loader::test_nothing_to_check_leaves_the_alerts_empty",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "통과(서버 시험) — 새 서버 응답을 지금 화면 부품 data · 결과 글과 견주는 이 갈래 시험(4차 aeq-loader)",
+   "sentence": "(nothing to check leaves the alerts empty)"
+  },
+  {
+   "owner": "available_equipment_status",
+   "evidence": "서버 시험",
+   "id": "test_web_equipment_loader::test_the_alerts_count_each_unit_and_stage_like_the_master_tab",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "통과(서버 시험) — 새 서버 응답을 지금 화면 부품 data · 결과 글과 견주는 이 갈래 시험(4차 aeq-loader)",
+   "sentence": "「일정 확인 n대」 의 호기와 불러온 줄의 설비명 풍선 갈래 글이 지금 탭과 같다(개편 명세 4-1·4-4 — `test_the_master_tab_marks_each_unit_and_stage_to_check` 와 같은 표본)."
   }
  ]
 }

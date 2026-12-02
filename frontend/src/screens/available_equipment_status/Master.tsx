@@ -1,5 +1,6 @@
 // 설비 마스터 탭 — 지금 equipment_master_tab 의 꼴: 맨 위 줄(표 고르기 · 설비 시나리오 알약 · 저장 전 변경 수) → 테두리 하나 안
-// 두 칸(MasterFrame — 왼쪽: 불러오기 줄 + 39칸 표(MasterGrid) 또는 작은 편집표(기존 보유대수 — Baseline) / 오른쪽: 칸막이 ·
+// 두 칸(MasterFrame — 왼쪽: 불러오기 줄(Loader — 줄 끝 메뉴 「엑셀·CSV」 · 빈 상자) + 39칸 표(MasterGrid) 또는 작은 편집표(기존
+// 보유대수 — Baseline) / 오른쪽: 칸막이 ·
 // 「호기 상세 · 새 호기 · 저장 전 변경 · 저장 이력」 고르기 · 본문). 편집본은 서버가 번호 뒤에 들고(결정 7 — /equipment/drafts),
 // 칸 고침 · 붙여넣기 · 한꺼번에 고치기 · 지우기 · 되살리기 · 「호기 추가」 · 되돌리기는 지금 op 낱말 그대로 보내 바뀐 줄만 받는다.
 // 표 · 상세 조작 결과는 알림창 · Alarm 으로만(지금 queue_flash popup_only), 막힌 「호기 추가」 · 가져오기 못 찾음은 그 칸 머리,
@@ -19,10 +20,11 @@ import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { SCREEN, send, type ViewData } from './api.ts'
 import { Baseline } from './Baseline.tsx'
-import { MultiSelect, Segmented } from './controls.tsx'
+import { Segmented } from './controls.tsx'
 import { DataMenu } from './DataMenu.tsx'
 import { DowntimeTable } from './DowntimeTable.tsx'
 import { ImportDialog } from './ImportDialog.tsx'
+import { Loader, type LoadBody } from './Loader.tsx'
 import { MasterChanges } from './MasterChanges.tsx'
 import { MasterGrid } from './MasterGrid.tsx'
 import { initialFold, MasterFrame } from './MasterSide.tsx'
@@ -55,15 +57,6 @@ const SMALL_EDITS_TOP = '가용설비 적용 전'
 
 const T = {
   table: '표',
-  load: '불러오기',
-  loadAll: '전체 불러오기',
-  clear: '목록 비우기',
-  names: '설비명',
-  namesPlaceholder: '설비명 — 쉼표 · 줄바꿈으로 여럿',
-  process: '공정소분류',
-  processPlaceholder: '공정소분류로 불러오기',
-  loaded: (loaded: number, total: number) => `불러온 호기 ${loaded.toLocaleString()}대 / 전체 ${total.toLocaleString()}대`,
-  empty: '불러온 호기가 없습니다 — 위 불러오기 줄에서 설비명 · 공정소분류로 불러옵니다.',
   changes: '저장 전 변경',
   discarded: '저장하지 않은 설비 편집을 모두 버리고 저장본으로 다시 열었습니다.',
   pending: '다음 판에서 옮깁니다 — 연결 대기',
@@ -103,8 +96,6 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   const [result, setResult] = useState<{ kind: FlashKind; text: string } | null>(null)
   const [note, setNote] = useState('')
   const [savedBy, setSavedBy] = useScreenValue<string>(SCREEN, 'master.savedBy', '')
-  const [names, setNames] = useState('')
-  const [processes, setProcesses] = useState<string[]>([])
   const [table, setTable] = useScreenValue<TableName>(SCREEN, 'master.table', TABLES[0])
   const [side, setSide] = useScreenValue<SideName>(SCREEN, 'master.side', SIDES[0])
   const [folded, setFolded] = useState(initialFold)
@@ -380,7 +371,6 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   const grid = draft?.grid ?? null
   const readOnly = draft?.editable === false
   const canSave = draft?.downtimeEditable !== false
-  const processChoices = useMemo(() => (loader?.processes ?? []).map(([name, count]) => ({ value: name, label: `${name} (${count})` })), [loader])
   // 「새 호기」 칸은 설비 마스터를 고치는 등급에만, 「저장 전 변경」 칸은 비가동 일정이라도 고치는 등급에만 선다(지금
   // hidden_sides — 열람은 쌓을 변경이 없다).
   const sides = useMemo(
@@ -392,56 +382,27 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   const left =
     table === TABLES[0] ? (
       <>
-        <div className="eq-loader" data-testid="equipment_grid_loader">
-          <MultiSelect label={T.process} options={processChoices} value={processes} onChange={setProcesses} placeholder={T.processPlaceholder} testId="equipment_loader_processes" />
-          <label className="eq-input eq-input-wide">
-            <span className="eq-field-label">{T.names}</span>
-            <input value={names} placeholder={T.namesPlaceholder} onChange={(event) => setNames(event.currentTarget.value)} data-testid="equipment_loader_names" />
-          </label>
-          <button
-            type="button"
-            className="capa-button capa-button-primary"
-            disabled={!draft}
-            onClick={() => {
-              const listed = names
-                .split(/[\n,]+/)
-                .map((name) => name.trim())
-                .filter(Boolean)
-              void load({ names: listed, processes, label: [...processes, ...listed].join(', ') })
-            }}
-            data-testid="equipment_loader_load"
-          >
-            <Icon name="download" /> {T.load}
-          </button>
-          <button type="button" className="capa-button" disabled={!draft} onClick={() => void load({ all: true })} data-testid="equipment_loader_all">
-            {T.loadAll}
-          </button>
-          <button type="button" className="capa-button" disabled={!draft || !rows.length} onClick={() => void load({ clear: true })} data-testid="equipment_loader_clear">
-            {T.clear}
-          </button>
-          {!readOnly ? (
-            <button type="button" className="capa-button" disabled={!draft || Boolean(grid?.newRowsLocked)} onClick={() => openSide('새 호기')} data-testid="equipment_loader_new">
-              <Icon name="add" /> {T.newUnit}
-            </button>
-          ) : null}
-          {grid ? <span className="capa-caption">{T.loaded(rows.length, grid.counts.total)}</span> : null}
-          <DataMenu draftId={draft?.draft_id ?? null} visible={Boolean(draft && draft.editable !== false)} onImport={() => setImportOpen(true)} />
-        </div>
-        {grid ? (
-          rows.length ? (
-            <MasterGrid
-              grid={grid}
-              rows={rows}
-              onOps={sendOps}
-              readOnly={readOnly}
-              openId={shownSide === '호기 상세' ? detailId : null}
-              onOpen={openDetail}
-              onUnload={(ids) => void load({ unload: ids })}
-              onRefuse={(text) => flash(text, 'warning')}
-            />
-          ) : (
-            <p className="capa-caption">{T.empty}</p>
-          )
+        <Loader
+          loader={loader}
+          ready={Boolean(draft)}
+          onLoad={(body: LoadBody) => void load(body)}
+          onClear={() => void load({ clear: true })}
+          onImport={() => setImportOpen(true)}
+          onNew={() => openSide('새 호기')}
+          menu={draft && draft.downtimeEditable !== false ? <DataMenu draftId={draft.draft_id} visible onImport={() => setImportOpen(true)} /> : null}
+        />
+        {/* 불러온 줄이 없으면 표를 그리지 않는다 — 빈 상자는 불러오기 줄 몫(지금 grid.js — 빈 표는 숨김). */}
+        {grid && rows.length ? (
+          <MasterGrid
+            grid={grid}
+            rows={rows}
+            onOps={sendOps}
+            readOnly={readOnly}
+            openId={shownSide === '호기 상세' ? detailId : null}
+            onOpen={openDetail}
+            onUnload={(ids) => void load({ unload: ids })}
+            onRefuse={(text) => flash(text, 'warning')}
+          />
         ) : null}
       </>
     ) : table === TABLES[1] && draft ? (

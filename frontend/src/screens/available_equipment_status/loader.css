@@ -1,0 +1,317 @@
+/* 설비 마스터 불러오기 줄 — 지금 equipment_master_grid_assets/grid.css(emg-loader · emg-lb · emg-search · emg-pop · emg-info ·
+   emg-empty)와 grid_shared cells.css(emg-btn · emg-link)의 꼴을 토큰 변수로 입힌다. 줄 끝 메뉴는 지금 tools_menu_style 처럼
+   왼쪽 칸 오른쪽 위에 얹고 찾기 줄만 그 자리를 비운다(좁으면 data-lb 로 제 줄). */
+
+.eql {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--capa-text);
+}
+.eql *,
+.eql *::before,
+.eql *::after {
+  box-sizing: border-box;
+}
+.eql button,
+.eql input,
+.eql select {
+  font: inherit;
+  color: inherit;
+}
+
+.eql-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding-right: 109px;
+}
+.eql[data-lb='stack'] .eql-bar,
+.eql[data-lb='tight'] .eql-bar {
+  padding-top: 42px;
+  padding-right: 0;
+}
+.eql-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+/* 단추 — emg-btn(34px · 6px 모서리 · 진한 테) */
+.eql-btn {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--capa-border-strong);
+  border-radius: 6px;
+  background: var(--capa-surface);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.eql-btn:not(.eql-btn-primary):hover:not(:disabled) {
+  background: var(--capa-surface-subtle);
+}
+.eql-btn.eql-btn-small {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+.eql-btn.eql-btn-primary {
+  background: var(--capa-accent);
+  border-color: var(--capa-accent);
+  color: var(--capa-accent-text);
+  font-weight: 700;
+}
+.eql-btn.eql-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.eql-btn.eql-btn-warn {
+  border-color: var(--capa-grid-warn-line);
+}
+.eql-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.eql :focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: -2px;
+}
+.eql-tip {
+  position: relative;
+  display: inline-flex;
+  border-radius: 6px;
+}
+.eql-link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--capa-accent);
+  text-decoration: underline;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.eql-link:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+.eql-icon {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--capa-text-muted);
+  cursor: pointer;
+}
+.eql-icon:hover {
+  background: var(--capa-surface-subtle);
+}
+.eql-icon .capa-icon {
+  font-size: 18px;
+}
+.eql-muted {
+  color: var(--capa-text-muted);
+}
+
+/* 찾기 칸 — 진한 강조 테 42px */
+.eql-search-wrap {
+  position: relative;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.eql-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 42px;
+  padding: 0 6px 0 10px;
+  border: 2px solid var(--capa-accent);
+  border-radius: 8px;
+  background: var(--capa-surface);
+  color: var(--capa-accent);
+}
+.eql[data-lb='tight'] .eql-search {
+  flex-wrap: wrap;
+  gap: 0 6px;
+  height: auto;
+  padding-bottom: 6px;
+}
+.eql[data-lb='tight'] .eql-search input {
+  flex-basis: calc(100% - 24px);
+}
+.eql[data-lb='tight'] .eql-search > .eql-tip {
+  margin-left: auto;
+}
+.eql-search input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+  color: var(--capa-text);
+  text-overflow: ellipsis;
+}
+.eql input::placeholder {
+  color: var(--capa-text-muted);
+  opacity: 1;
+}
+
+/* 팝오버 · 제안 목록 — emg-pop */
+.eql-pop-wrap {
+  position: relative;
+}
+.eql-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: min(260px, calc(100vw - 16px));
+  max-width: min(420px, calc(100vw - 16px));
+  padding: 6px;
+  border: 1px solid var(--capa-border-strong);
+  border-radius: 8px;
+  background: var(--capa-surface);
+}
+.eql-pop:focus {
+  outline: none;
+}
+.eql-pop.eql-pop-wide {
+  width: min(420px, calc(100vw - 16px));
+}
+.eql-pop.eql-pop-full {
+  right: 0;
+  max-width: none;
+}
+.eql-pop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 280px;
+  overflow: auto;
+}
+.eql-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.eql-option:hover,
+.eql-option.is-active {
+  background: var(--capa-grid-selected-fill);
+}
+.eql-option b {
+  min-width: 96px;
+}
+.eql-tail {
+  flex: none;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--capa-text-muted);
+  white-space: nowrap;
+}
+.eql-input {
+  height: 34px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid var(--capa-border-strong);
+  border-radius: 6px;
+  background: var(--capa-surface);
+}
+.eql-cond {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.eql-cond select {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 32px;
+  border: 1px solid var(--capa-border-strong);
+  border-radius: 6px;
+  background: var(--capa-surface);
+}
+
+/* 값 줄 · 빈 상자 */
+.eql-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+}
+.eql-miss {
+  padding: 3px 8px;
+  border: 1px solid var(--capa-grid-error-line);
+  border-radius: 6px;
+  background: var(--capa-grid-error-fill);
+}
+.eql-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 16px;
+  border: 1px dashed var(--capa-border-strong);
+  border-radius: 8px;
+  text-align: center;
+}
+.eql-empty b {
+  font-size: 15px;
+}
+.eql-row-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 줄 끝 메뉴 「엑셀·CSV」 — 지금 tools_menu_style: 왼쪽 칸 오른쪽 위(찾기 칸 42px 줄 가운데), 단추는 emg-btn 꼴 */
+.eql-tools {
+  position: absolute;
+  top: 4px;
+  right: 0;
+}
+.eql-tools .stl-button {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px;
+  gap: 6px;
+  border-color: var(--capa-border-strong);
+  border-radius: 6px;
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font-size: 13px;
+  font-weight: 400;
+}
+.eql-tools .stl-button:hover {
+  background: var(--capa-surface-subtle);
+}
+.eql-tools .stl-popover-panel {
+  left: auto;
+  right: 0;
+}
