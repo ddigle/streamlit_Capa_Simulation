@@ -3,12 +3,12 @@
  "scope": "가용설비 현황 471항목 전부(_shared 는 다른 갈래 몫)",
  "summary": {
   "다른 화면": 92,
-  "통과": 61,
-  "실패": 62,
+  "통과": 63,
+  "실패": 61,
   "장치": 91,
   "손으로": 44,
   "장면": 97,
-  "부분": 17,
+  "부분": 16,
   "코드": 7
  },
  "rows": [
@@ -2210,11 +2210,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_equipment_loader.py::test_an_assumption_grid_layout_edit_is_reapplied_when_the_save_meets_a_common_save · tests/test_web_equipment_scenario_tools.py::test_a_master_save_that_first_meets_someone_elses_save_is_refused_and_reopens · tests/test_web_available_equipment.py::test_a_stale_draft_save_is_refused_after_someone_elses_save)",
    "id": "test_equipment_master_tab_scenarios::test_a_save_pressed_right_after_another_common_save_says_the_reopen_path",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "실패 — 새 앱에 없음: 그 위에 다시 얹었습니다, 이 화면을 그 저장본으로 다시 열었습니다",
+   "verdict": "통과",
+   "note": "통과 — 5차 R2 (가) 편집본 합치기: 가정 쌍에서 설비 마스터 배치 칸(X좌표 55)을 고치면 그 탭 편집본에 가정 역할이 찍히고(지금 _stamp_if_layout_edited), 남이 공통 대장을 저장한 직후 「리비전 저장」 은 쓰지 않고 「… 이 화면을 그 저장본으로 다시 열었습니다(위 알림). 최신 저장본을 확인한 뒤 다시 고쳐 저장하세요.」 로 거절하며, 다시 연 표의 버림 알림은 「… 그 위에 다시 얹었습니다」 이고 고친 자리(55)는 남는다 · 리비전 그대로 · 「화면을 다시 불러와」 없음. 화면은 답의 draft 를 받아 표를 다시 세운다(Master.save — 코드로 봄).",
    "sentence": "E2E r6 곁 자리 — 가정 세션에서 배치 칸을 고친 뒤 남이 공통 대장을 저장한 직후 「리비전 저장」 을 누르면 콜백이 편집본을 다시 세우기 전에 저장하다 거부된다. 같은 회차 머리 알림은 「… 다시 얹었습니다」 인데 거부 글은 「화면을 다시 불러와 …」 라 서로 다른 길을 말했다 — 거부 글도 다시 열었다고 말한다."
   },
   {
@@ -3065,11 +3065,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "EquipmentPopup LoadSection · tests/test_web_equipment_scenario_tools.py::test_a_pair_switch_over_an_unsaved_draft_is_refused_until_the_edits_are_discarded",
+   "evidence": "EquipmentPopup LoadSection · tests/test_web_equipment_scenario_tools.py::test_a_pair_switch_over_an_unsaved_draft_is_refused_until_the_edits_are_discarded · test_a_confirmed_load_keeps_the_fab_draft_for_the_new_pair",
    "id": "test_equipment_scenario_session::test_switching_with_unsaved_edits_needs_the_discard_check_and_keeps_the_fab",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "3차 eq-scenario — 「변경을 버리고 불러오기」 체크 뒤에만 불러온다. 비가동만 고친 편집본도 미저장으로 보고(D1 — equipment_drafts.unsaved_count) 체크 없이 다른 쌍으로 열면 서버가 409 로 거절한다 — FAB 대기분은 확인한 버리기(…/edits/discard)가 Space 편집본째 버린다(남은 몫)",
+   "verdict": "통과",
+   "note": "통과 — 「변경을 버리고 불러오기」 체크 뒤에만 불러온다. 비가동만 고친 편집본도 미저장으로 보고 체크 없이 다른 쌍으로 열면 서버가 409(unsaved_elsewhere)로 거절한다. 5차 R2 (가): 확인한 버리기(…/edits/discard)는 설비 편집(설비 마스터 · Space 배치 — 한 벌)만 버리고 저장 안 한 FAB 전체 배치는 남겨 새 쌍의 편집본으로 옮긴다(지금 reset_equipment_drafts(keep_fab=True) — 새 쌍 「저장 전 변경」 다른 것 줄 「S.PKG FAB 전체 배치」, 미저장 배지 · 변경 칩은 세지 않음).",
    "sentence": "(switching with unsaved edits needs the discard check and keeps the fab)"
   },
   {
@@ -4082,7 +4082,7 @@
    "id": "test_page_tabs::test_unsaved_equipment_edits_mark_both_equipment_tabs",
    "confidence": "중",
    "verdict": "코드",
-   "note": "설비 마스터 편집본(summary total > 0) · Space 편집본(설비 버퍼 · 층 값 · FAB 대기)이 있으면 가용설비 현황 · Space 현황 두 탭에 「저장하지 않은 설비 편집」(api/shell_changes._equipment_facts) — 글은 서버 시험, 편집본 모으기는 코드로 봄",
+   "note": "그 탭 설비 편집본 하나(설비 마스터 칸 고침 · 다른 두 표 · 못 읽은 칸 · Space 배치 · 층 값 — 5차 R2 (가) 편집본 합치기)에 저장 안 한 편집이나 FAB 대기가 있으면 가용설비 현황 · Space 현황 두 탭에 「저장하지 않은 설비 편집」(api/shell_changes._equipment_facts → space_draft.unsaved_state) — 글은 서버 시험, 편집본 셈은 서버 시험(test_web_equipment_scenario_tools — 비가동만 고친 편집본 · 남의 저장으로 버려질 편집)",
    "sentence": "(unsaved equipment edits mark both equipment tabs)",
    "by": "r3/shell(3차 바깥 틀)"
   },

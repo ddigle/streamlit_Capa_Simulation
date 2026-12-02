@@ -3,10 +3,10 @@
  "scope": "Space 현황 464항목 전부(점검표 space_status.json)",
  "summary": {
   "다른 화면": 199,
-  "통과": 135,
+  "통과": 136,
   "코드": 60,
   "장치": 17,
-  "부분": 15,
+  "부분": 14,
   "장면": 25,
   "확인 안 함": 9,
   "해당 없음": 5
@@ -1382,7 +1382,7 @@
    "id": "test_page_tabs::test_unsaved_equipment_edits_mark_both_equipment_tabs",
    "confidence": "중",
    "verdict": "코드",
-   "note": "설비 마스터 편집본(summary total > 0) · Space 편집본(설비 버퍼 · 층 값 · FAB 대기)이 있으면 가용설비 현황 · Space 현황 두 탭에 「저장하지 않은 설비 편집」(api/shell_changes._equipment_facts) — 글은 서버 시험, 편집본 모으기는 코드로 봄",
+   "note": "그 탭 설비 편집본 하나(설비 마스터 칸 고침 · 다른 두 표 · 못 읽은 칸 · Space 배치 · 층 값 — 5차 R2 (가) 편집본 합치기)에 저장 안 한 편집이나 FAB 대기가 있으면 가용설비 현황 · Space 현황 두 탭에 「저장하지 않은 설비 편집」(api/shell_changes._equipment_facts → space_draft.unsaved_state) — 글은 서버 시험, 편집본 셈은 서버 시험(test_web_equipment_scenario_tools — 비가동만 고친 편집본 · 남의 저장으로 버려질 편집)",
    "sentence": "(unsaved equipment edits mark both equipment tabs)",
    "by": "r3/shell(3차 바깥 틀)"
   },
@@ -3062,11 +3062,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(tests/test_web_space_overlay.py::test_an_official_layout_edit_is_still_dropped_like_the_page — 지금 화면 AppTest 와 같은 합성 저장소 두 벌에서 견줌)",
+   "evidence": "서버 시험(tests/test_web_equipment_scenario_tools.py::test_the_badge_does_not_count_edits_someone_elses_save_will_drop) · 코드(SpaceStatusScreen draftPending → noteEquipmentEdits)",
    "id": "test_space_layout_overlay_page::test_another_save_does_not_leave_the_badge_one_run_behind",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "Space 화면은 편집본을 다시 세운 뒤 pending 이 바뀌면 배지 · 머리 띠 꼬리를 다시 묻는다(noteEquipmentEdits) — 다른 화면에 있는 동안은 배지 창구(equipment_scenarios._equipment_edits)가 다시 세우지 않은 옛 편집본을 센다(open point)",
+   "verdict": "통과",
+   "note": "통과 — 5차 R2 (가) 편집본 합치기: 미저장 배지(/equipment-scenarios/unsaved) · 머리 변경 칩(shell_changes) · 「변경을 버리고 불러오기」 판정(…/edits)이 그 탭 설비 편집본 하나(space_draft.unsaved_state)를 요청 쌍의 저장본 토큰으로 본다 — 남의 저장으로 다음 요청에 버려질 편집은 그 화면을 다시 열기 전에도 세지 않는다(다시 얹을 가정 배치만 남는다고 셈). Space 화면은 편집본을 다시 세운 뒤 pending 이 바뀌면 배지 · 머리 띠 꼬리를 다시 묻는다.",
    "sentence": "남의 공통 저장으로 편집본을 버린 회차에 사이드바 배지·머리 띠 꼬리가 「미저장 변경」 을 말하지 않는다 — 줄은 편집본을 세운 뒤 그린다(가용설비 현황과 같은 차례, S3 리뷰). S4 부터 가정 배치 편집은 다시 얹으므로, 남이 옮긴 호기 자체를 지워 다시 얹을 것이 없게 한다."
   },
   {

@@ -6,8 +6,8 @@
   "확인 안 함": 15,
   "장치": 99,
   "코드": 58,
-  "통과": 40,
-  "부분": 11,
+  "통과": 44,
+  "부분": 7,
   "다른 화면": 6,
   "미구현": 24
  },
@@ -455,11 +455,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_a_space_edit_made_first_survives_when_the_master_draft_opens)",
+   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_a_space_edit_made_first_shows_in_the_master_grid_of_the_same_tab · tests/test_web_equipment_scenario_tools.py::test_space_moves_show_in_the_master_grid_and_clear_its_undo) · 브라우저(worklog w5-edit-merge/out/merge-w.json — Space 적용 뒤 가용설비 「저장 전 변경」 X좌표 12.5 → 13.5)",
    "id": "test_equipment_shared_drafts::test_an_edit_made_in_space_first_survives_when_rawdata_seeds_later",
-   "confidence": null,
-   "verdict": "부분",
-   "note": "부분 — Space 에서 먼저 옮긴 호기 배치는 뒤에 설비 마스터 편집본을 열어도 버려지지 않는다(Space 편집본 「호기 배치 1건」 그대로). 다만 두 편집본이 갈려 설비 마스터 표에는 Space 가 옮긴 자리가 보이지 않는다(지금은 한 버퍼라 X좌표 55 가 표에 선다)",
+   "confidence": "",
+   "verdict": "통과",
+   "note": "통과 — 5차 R2 (가) 편집본 합치기: 설비 마스터 편집본과 Space 배치 편집본이 그 탭 설비 편집본 하나라, Space 에서 먼저 옮긴 호기 배치는 뒤에 연 설비 마스터 표에 옮긴 자리(X좌표 55)가 바뀐 칸으로 선다(지금 한 버퍼와 같음). 세대가 오르고, 다시 연 설비 마스터는 비가동 일정 작은 편집표를 다시 읽는다(지금 보기 칸 버림과 같은 뜻).",
    "sentence": "(an edit made in space first survives when rawdata seeds later)"
   },
   {
@@ -473,29 +473,29 @@
   },
   {
    "owner": "_shared",
-   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_a_space_save_carries_the_enlarged_canvas_and_the_unit_placed_in_it_at_once)",
+   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_a_master_save_carries_the_canvas_space_enlarged — 지금 저장소로 다시 읽음)",
    "id": "test_equipment_shared_drafts::test_rawdata_save_carries_the_canvas_space_enlarged",
-   "confidence": null,
-   "verdict": "부분",
-   "note": "부분 — Space 「배치 저장」 한 번은 넓힌 캔버스 · 도면 요소와 그 넓힌 자리(110)에 옮긴 호기를 함께 쓴다(서버 시험). 새 앱은 설비 마스터 편집본과 Space 편집본이 둘로 갈려 설비 마스터 「리비전 저장」 이 Space 대기분(캔버스 · 도면 요소 · 겹친 순서)을 싣는 길이 없다 — 한 편집본으로 합칠지는 남은 몫 4차 반박 고침 D2: 합치기를 정하기 전 설비 마스터 「리비전 저장」 은 같은 탭 Space 대기분이 있으면 409(space_pending)로 쓰지 않고 한쪽을 버리는 길을 말한다(말없이 버리지 않음).",
+   "confidence": "",
+   "verdict": "통과",
+   "note": "통과 — 5차 R2 (가) 편집본 합치기: 설비 마스터 「리비전 저장」 한 번이 같은 편집본의 층 대기분(넓힌 캔버스 130×60 · 도면 요소 MK-1 · 겹친 순서)과 그 넓힌 자리(110)의 호기를 함께 쓰고(r2 · 「도면 요소」 · 「겹친 순서」 알림), 표 판정은 넓힌 캔버스로 본다. 「저장 전 변경」 다른 것 줄이 「층 배치(층 캔버스·도면 요소·겹친 순서) — 함께 저장됩니다」. 4차 반박 고침 D2 의 임시 거절(space_pending)은 걷었다.",
    "sentence": "(rawdata save carries the canvas space enlarged)"
   },
   {
    "owner": "_shared",
-   "evidence": "src/capa_simulation/api/space_draft.py open_draft · _rebuild(REBUILT_SHORT) · save(NOTHING_SAVED_MESSAGE — 코드 읽기); tests/test_web_space_status.py::test_foreign_save_rebuilds_the_draft; tests/test_web_space_overlay.py::test_a_common_save_by_someone_else_reapplies_like_the_page (4차 통합 트리 파이썬 묶음 통과)",
+   "evidence": "tests/test_web_equipment_scenario_tools.py::test_someone_elses_save_names_the_common_revision_in_the_master_notice · test_a_master_save_that_first_meets_someone_elses_save_is_refused_and_reopens; tests/test_web_space_status.py::test_foreign_save_rebuilds_the_draft; tests/test_web_space_overlay.py::test_a_common_save_by_someone_else_reapplies_like_the_page",
    "id": "test_equipment_shared_drafts::test_someone_elses_save_discards_pending_layouts_and_says_so",
    "confidence": null,
    "verdict": "부분",
-   "note": "부분 — 4차 통합 다시 처분: 새 서버 Space 편집본은 남의 저장(저장본 토큰 바뀜)을 본 요청에서 저장 안 한 배치 편집 · 층 값 대기를 버리고 새 저장본 위에 다시 세운다 — 까닭(rebuilt)과 알림 짧은 글(rebuiltShort 「다른 사용자가 공통 대장 r2를 저장해 내 설비 편집을 버렸습니다」)을 싣고, 버린 뒤의 저장은 「바뀐 내용이 없어 저장하지 않았습니다.」 길이다(코드 읽기 — save 의 NOTHING_SAVED_MESSAGE, 이 줄은 시험으로 맞대지 않음). 남은 몫: 이 시험은 설비 마스터 저장(save_equipment_buffer)이 Space 대기분(도면 요소 · 겹친 순서)과 함께 버려지는 장면인데 새 앱은 두 편집본이 갈려 설비 마스터 쪽 저장 길에 Space 대기분이 없고(편집본 합치기 — 같은 파일 부분 줄), 알림창 EQ-05 는 적용 답에서만 낸다(도면 GET 다시 세움 회차는 자리 알림만). 4차 반박 고침: 같은 탭 설비 마스터 「리비전 저장」 은 Space 배치 · 층 값 대기분이 있으면 409(space_pending)로 쓰지 않아 제 저장이 Space 대기분을 말없이 버리는 길은 닫혔다(D2), 남의 저장을 처음 알아챈 「배치 저장」 은 거절하며 그 답에 rebuilt · rebuiltShort 를 실어 알림창 EQ-05 도 낸다(D1). 남은 몫 그대로(편집본 합치기 · 도면 GET 다시 세움의 EQ-05).",
+   "note": "부분 — 5차 R2 (가) 편집본 합치기 뒤 다시 처분: 남의 저장(같은 쌍의 저장본 토큰 바뀜)은 그 탭 설비 편집본 하나를 한 번 다시 세워 설비 마스터 칸 고침 · 못 읽은 칸 · Space 배치 · 층 값 대기(도면 요소 · 겹친 순서)를 함께 버리고 지금 버림 알림(discarded_notice — 「다른 사용자가 공통 대장 rN을 저장해 …」)과 알림창 짧은 글(EQ-05)을 싣는다 — 설비 마스터 표는 열 때 답(notice · noticeShort)에, Space 는 적용 · 상자 답에. 「리비전 저장」 · 「배치 저장」 · 팝업 저장이 그 누름에서 처음 알아채면 쓰지 않고 거절한다(설비 마스터 · Space 는 common_conflict_reopened, 팝업은 저장소 충돌 글). 버린 뒤의 저장은 쓴 것이 없다(설비 마스터 「고친 것이 없습니다」 · Space 「저장할 배치 변경이 없습니다.」). 남은 몫: Space 도면 GET 이 다시 세운 회차는 알림창 EQ-05 를 내지 않는다(자리 알림만 — meta.rebuiltShort 를 아직 안 씀).",
    "sentence": "(someone elses save discards pending layouts and says so)"
   },
   {
    "owner": "_shared",
-   "evidence": "src/capa_simulation/api/space_draft.py open_draft(토큰이 바뀐 편집본을 STORE 에서 내리고 한 번 _rebuild); tests/test_web_space_status.py::test_foreign_save_rebuilds_the_draft(동시 첫 요청 어느 쪽이 알아채도 알림 한 벌) (4차 통합 트리 파이썬 묶음 통과 · 코드 읽기)",
+   "evidence": "서버 시험(tests/test_web_equipment_loader.py::test_a_no_change_op_keeps_the_buffer_generation · tests/test_web_equipment_scenario_tools.py::test_someone_elses_save_names_the_common_revision_in_the_master_notice · tests/test_web_space_status.py::test_foreign_save_rebuilds_the_draft)",
    "id": "test_equipment_shared_drafts::test_the_run_that_reseeds_after_someone_elses_save_is_flagged_once",
-   "confidence": null,
-   "verdict": "부분",
-   "note": "부분 — 4차 통합 다시 처분: 다시 세움은 남의 저장을 처음 본 요청 한 번에서만 일어나고(다음 요청은 새 토큰이라 다시 세우지 않음) 까닭은 다음 적용 · 버리기 · 저장까지 한 벌로 남는다. 남은 몫: 지금 「내용이 그대로인 제출은 세대를 올리지 않는다」(replace_equipment_buffer — 버림 알림 오탐 막기)와 같은 판정을 새 서버 쪽 시험으로 맞대지 않았고, 설비 마스터 편집본 쪽 다시 세움 표지는 Space 편집본과 따로 선다(편집본 합치기 몫).",
+   "confidence": "",
+   "verdict": "통과",
+   "note": "통과 — 5차 R2 (가) 편집본 합치기: 다시 세움은 그 탭 설비 편집본 하나에서 남의 저장을 처음 본 요청 한 번만 일어나고(설비 마스터 · Space 어느 창구가 먼저 와도 한 벌), 설비 마스터 표는 다시 세운 알림을 처음 보는 때 한 번만 싣는다(다시 열면 notice 없음). 내용이 그대로인 op 는 편집본 세대를 올리지 않는다(지금 replace_equipment_buffer — 같은 판정 same_frame_content).",
    "sentence": "(the run that reseeds after someone elses save is flagged once)"
   },
   {
@@ -2228,11 +2228,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_the_space_save_takes_an_editor_result_even_where_the_rawdata_rule_would_not) · 코드(api/space_draft.save — 편집본 frames 는 저장본에서 섬)",
+   "evidence": "서버 시험(tests/test_web_shared_rest.py::test_the_space_save_refuses_a_module_edit_left_in_the_master_grid)",
    "id": "test_space_module_group_save::test_the_space_save_refuses_a_rawdata_module_edit_left_in_the_draft",
-   "confidence": null,
-   "verdict": "부분",
-   "note": "부분 — Space 배치 저장도 같은 판정(module_layout_violations · 편집기 적용 묶음 승인)을 지나고 편집기 결과는 받는다(서버 시험). 다만 새 앱은 설비 마스터 편집본과 Space 편집본이 둘로 갈려 RawData 에서 고친 모듈 좌표가 Space 저장에 실리는 길이 없어 이 거부 장면이 서지 않는다(test_equipment_shared_drafts 와 같은 남은 몫 — 한 편집본으로 합칠지) 4차 반박 고침 D2: 같은 탭 설비 마스터에 저장 안 한 편집이 있으면 Space 「배치 저장」 은 409(equipment_pending — 편집본 둘 거절 글, 모듈 묶음 문구 아님)로 쓰지 않는다.",
+   "confidence": "",
+   "verdict": "통과",
+   "note": "통과 — 5차 R2 (가) 편집본 합치기: Space 「배치 저장」 도 편집본 전체를 저장하므로 설비 마스터에서 모듈 하나만 옮긴 붙여넣기(G1-A X 52)가 남아 있으면 같은 문구(module_layout_message — GRP-1)로 거절하고 리비전이 생기지 않는다. 묶음째 옮기면 저장(r2). 지금 시험의 뒤쪽(배치 편집기로 묶음을 다시 놓기)은 묶음째 옮긴 붙여넣기로 갈음(같은 판정 · 편집기 적용 승인은 test_the_space_save_takes_an_editor_result_even_where_the_rawdata_rule_would_not).",
    "sentence": "Space 배치 저장도 편집본 전체를 저장하므로 RawData 에서 모듈 하나만 옮긴 저장 안 한 편집이 남아 있으면 같은 문구로 거부한다. 배치 편집기에서 그 묶음을 옮겨 다시 놓으면 저장된다."
   },
   {
