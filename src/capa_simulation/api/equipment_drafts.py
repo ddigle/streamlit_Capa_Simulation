@@ -676,13 +676,13 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
         # 줄 + 그 동작 글)과 같은 뜻. 설비 마스터 표는 `TABLE_ACTIONS` 의 설비 저장 등급이다.
         # 「한 단계 되돌리기」(undo)는 받는다 — 실무자의 비가동 일정 넣기도 되돌리기 단계를 남긴다.
         # 버린 op 가 있을 때만 거절 한 번(감사 한 줄)이고, 되돌리기만 남으면 그것은 얹는다.
-        kept = [op for op in ops if op.get("op") == "undo"]
-        if len(kept) < len(ops):
+        undos = [op for op in ops if op.get("op") == "undo"]
+        if len(undos) < len(ops):
             # 「이 등급으로 보기」 로만 막혔으면 감사 없이 보는 등급의 글(`screen_refusal`).
             refused = screen_refusal(MASTER_ACTION)
-            if refused is not None and not kept:
+            if refused is not None and not undos:
                 raise DraftError(403, *refused)
-        ops = kept
+        ops = undos
     from dataclasses import replace
 
     from capa_simulation.services.equipment_grid import draft_seq_of, draft_texts, kept_draft

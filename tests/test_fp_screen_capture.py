@@ -459,14 +459,14 @@ def _component_block(spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Block |
                 listed = data.get(str(where["items"])) or []
                 if not where.get("fields"):
                     return fp_core.items_block([str(row) for row in listed], keep_values=keep)
-                rows: list[Any] = [
+                listed_rows: list[Any] = [
                     [str(row.get(name, "")) for name in where["fields"]]
                     for row in listed
                     if isinstance(row, dict)
                 ]
                 if where.get("join"):
-                    rows = [" ".join(part for part in row if part) for row in rows]
-                return fp_core.items_block(rows, keep_values=keep)
+                    listed_rows = [" ".join(part for part in row if part) for row in listed_rows]
+                return fp_core.items_block(listed_rows, keep_values=keep)
         return None
     if "name" in where:
         # 편집 그리드 껍데기 등 — `pick` 칸만 값 덩이로(호스트 · 지문 · 글 · 팔레트처럼 화면 꾸밈
