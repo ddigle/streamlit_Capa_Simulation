@@ -59,6 +59,24 @@ describe('탭 편집본 표지', () => {
     stop()
   })
 
+  it('기준 정보 화면 값은 같은 리비전 편집본의 새 판이면 다시 받고, 다른 리비전 · 편집본이 사라진 표지에는 다시 받지 않는다', async () => {
+    const client = new QueryClient()
+    const keys = [
+      ['reference_data', 'view', 'r1', null, 'RQ_UPEH', '', 0],
+      ['reference_data', 'view', 'r0', null, 'RQ_UPEH', '', 0],
+    ]
+    for (const key of keys) client.setQueryData(key, { ok: true })
+    const stop = watchDraftSource(client)
+    noteDraftHeader(reply('d5.1.r1'), draftTicket())
+    await Promise.resolve()
+    expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual([true, false])
+    client.setQueryData(keys[0] ?? [], { ok: true })
+    noteDraftHeader(reply('-'), draftTicket())
+    await Promise.resolve()
+    expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual([false, false])
+    stop()
+  })
+
   it('생산 계획 편집본 열기 · 사라진 편집본 번호 질의는 표지가 바뀌어도 다시 받지 않고, 같은 편집본의 새 판이면 다시 받는다', async () => {
     const client = new QueryClient()
     const keys = [

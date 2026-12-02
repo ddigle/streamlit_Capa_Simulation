@@ -78,16 +78,21 @@ export function useDraftMarkText(): string {
   return useStore(draftStore, (state) => (state.mark ? `${state.mark.id}.${state.mark.epoch}` : ''))
 }
 
-/** 생산 계획 화면 질의 가운데 표지가 바뀌어도 다시 받지 않는 것 — 편집본 열기(`ws` — 다시 받으면 그 리비전 편집본을 서버에
- *  다시 열어, 저장 · 버리기 뒤에는 이 탭이 새로 쥔 편집본을 버리게 한다)와 사라진 편집본 번호를 키에 든 질의(저장 · 버리기 뒤
- *  그 번호로 물으면 404 — 화면이 새 번호로 다시 연다, forgetEditCopies). 같은 편집본의 새 판(적용)이면 다시 받는다. */
-function keepsPlanQuery(key: readonly unknown[], mark: DraftMark | null): boolean {
-  if (key[0] !== 'load_conversion') return false
-  if (key[1] === 'ws') return true
-  return typeof key[2] === 'string' && (mark === null || mark.id !== key[2])
+/** 표지가 바뀌어도 다시 받지 않는 편집 화면 질의 — 서버 편집본을 여는 질의(생산 계획 `ws` · 기준 정보 화면 값 `view` — 그 리비전
+ *  편집본을 열고, 탭마다 편집본 하나라 다른 리비전을 열면 쥔 편집본을 버린다)와 사라진 편집본 번호를 키에 든 생산 계획 질의(그 번호로
+ *  물으면 404). 저장 · 버리기로 편집본이 사라지면(표지 「-」) 화면 쪽 뒷정리(forgetEditCopies · 리비전 바꿈)가 새 리비전으로 다시 연다 —
+ *  여기서 다시 받으면 아직 옛 리비전 키로 나가 저장이 새로 연 편집본을 버린다. 같은 편집본의 새 판(다른 화면 적용)이면 그 리비전
+ *  화면 값 · 그 번호 질의는 다시 받는다. */
+function keepsEditQuery(key: readonly unknown[], mark: DraftMark | null): boolean {
+  if (key[0] === 'load_conversion') {
+    if (key[1] === 'ws') return true
+    return typeof key[2] === 'string' && (mark === null || mark.id !== key[2])
+  }
+  if (key[0] === 'reference_data' && key[1] === 'view') return mark === null || mark.revision !== key[2]
+  return false
 }
 
-/** 표지가 바뀌면 계산 질의를 모두 낡힌다(나 · Guide · 화면 목록 · 생산 계획 편집본 질의 말고). 보이는 화면은 곧바로, 숨은 화면은 돌아올
+/** 표지가 바뀌면 계산 질의를 모두 낡힌다(나 · Guide · 화면 목록 · 편집본을 여는 질의 말고). 보이는 화면은 곧바로, 숨은 화면은 돌아올
  *  때 다시 받는다. */
 export function watchDraftSource(client: QueryClient): () => void {
   return draftStore.subscribe((state, previous) => {
@@ -96,7 +101,7 @@ export function watchDraftSource(client: QueryClient): () => void {
       predicate: (cached) => {
         const head = cached.queryKey[0]
         if (head === 'me' || head === 'guide') return false
-        if (keepsPlanQuery(cached.queryKey, state.mark)) return false
+        if (keepsEditQuery(cached.queryKey, state.mark)) return false
         return !(head === 'shell' && cached.queryKey[1] === 'manifest')
       },
     })

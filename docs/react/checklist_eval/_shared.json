@@ -1742,7 +1742,7 @@
   },
   {
    "owner": "_shared",
-   "evidence": "3차 shell 갈래가 지은 공용 공정 값 저장소(frontend/src/state/sharedProcess.ts — publishFromHome · applyFromScreen · followSingle · pickSingle · noteDrawn · screenMark · 출처 이름)가 같은 장면을 vitest(state/sharedProcess.test.ts 「값 규칙(지금 tests/test_shared_process.py 와 같은 장면)」 · 「하나 따라감」 · 「화면 표지」)로 지킨다",
+   "evidence": "기준 정보 「거름 밖 n개」 셈 — frontend/src/screens/reference_data/index.tsx outsideCount(지금 reference_grid.outside_count, 공용 공정 거름에 가린 초안 공정 수)와 3차 shell 공용 공정 값(state/sharedProcess.ts). 이 셈 자체의 vitest 는 없다",
    "id": "test_shared_process::test_drafts_hidden_by_the_shared_value_are_counted",
    "confidence": "중",
    "verdict": "코드",

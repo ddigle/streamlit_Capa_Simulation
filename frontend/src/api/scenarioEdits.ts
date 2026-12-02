@@ -112,6 +112,11 @@ export function forgetEditCopies(queryClient: QueryClient, keep?: string | null)
   queryClient.removeQueries({
     predicate: (query) => query.queryKey[0] === 'load_conversion' && !(query.queryKey[1] === 'ws' && query.queryKey[2] === keep),
   })
-  void queryClient.invalidateQueries({ queryKey: ['reference_data'] })
+  // 기준 정보 화면 값은 그 리비전 편집본을 연다 — 지금 리비전(저장이면 새 리비전) 것만 다시 받는다. 옛 리비전 키로 다시 받으면
+  // 탭마다 하나인 편집본에서 저장이 새로 연 편집본을 버린다.
+  const current = keep ?? appStore.getState().revision
+  void queryClient.invalidateQueries({
+    predicate: (query) => query.queryKey[0] === 'reference_data' && (query.queryKey[1] !== 'view' || query.queryKey[2] === current),
+  })
   void queryClient.invalidateQueries({ queryKey: [EDITS_KEY] })
 }
