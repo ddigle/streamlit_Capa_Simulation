@@ -4,8 +4,9 @@
 """막힌 읽기 감사(2026-12-02 끝 검토 R6 (가) — `api.read_gate`).
 
 - 등급 밖 읽기 창구(Admin 묶음 · 진단 · 접속 기록 · 모듈 상태 · 잠긴 Admin Guide · 자동 갱신 탭 ·
-  DB 등록 탭 · 숨긴 구현 중 화면 · 설비 양식 CSV)는 거절 한 번에 감사 한 줄 — 사건 · 칸은 지금 쓰기
-  거절과 같다(`authz_fail_grade` 동작 · 필요한 등급 · 지금 등급, 로그인 끝남은 `authz_fail_signin`).
+  DB 등록 탭 · 숨긴 구현 중 화면 · 입장 화면 티저 · 설비 양식 CSV)는 거절 한 번에 감사 한 줄 —
+  사건 · 칸은 지금 쓰기 거절과 같다(`authz_fail_grade` 동작 · 필요한 등급 · 지금 등급, 로그인
+  끝남은 `authz_fail_signin`).
   표준 목표 창 열기 · 양식 CSV 는 `test_web_standard_target` 이 쓰기와 함께 센다.
 - 응답(상태 · 코드)은 앞 판 그대로다 — 줄만 더한다.
 - 열 수 있는 등급은 줄이 없다(거절이 아니다). 화면 꼴을 고르는 판정(껍데기 목록 · 탭 목록)도 줄이
@@ -110,6 +111,26 @@ def test_every_blocked_read_leaves_one_grade_line_and_keeps_its_answer(
             )
         ], target
     request_context.install_api_judge()
+
+
+def test_a_refused_teaser_read_leaves_one_line_and_stays_a_404(
+    host: Any, lines: list[tuple[str, str, dict[str, Any]]]
+) -> None:
+    """입장 화면 티저는 개발자 몫(`screen.unfinished`) — 막히면 줄 하나, 답은 앞 판 그대로
+    404(있는지도 말하지 않음). 화면은 `teaser.available` 일 때만 부른다."""
+    _as(grades.Caller(grades.MANAGER))
+    try:
+        response = http(host, "GET", V + "/intro/teaser")
+        assert response.status == 404 and json.loads(response.body)["error"] == "no_teaser"
+        assert lines == [
+            (
+                "authz_fail_grade",
+                "denied",
+                {"action": "screen.unfinished", "need": "developer", "have": "manager"},
+            )
+        ]
+    finally:
+        request_context.install_api_judge()
 
 
 def test_the_answers_stay_as_before(

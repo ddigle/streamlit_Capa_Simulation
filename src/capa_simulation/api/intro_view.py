@@ -262,10 +262,13 @@ def summary_route(request: Request) -> JSONResponse:
 
 def teaser_route(request: Request) -> Response:
     """티저 본문 — 지금 화면이 `teaser` trigger 로 달라고 한 회차에 싣던 글 그대로(`text/html`)."""
+    from capa_simulation.api import read_gate
     from capa_simulation.api.app import refusal
     from capa_simulation.components.intro_overlay import INTRODUCE_TEASER_PATH
 
-    if not teaser_available():
+    # 등급으로 막힌 읽기는 감사 한 줄(`read_gate` — 끝 검토 R6). 답은 앞 판 그대로 404 다(있는지도
+    # 말하지 않음). 화면은 `teaser.available` 일 때만 부르므로 주소를 친 때에만 선다.
+    if read_gate.refused("screen.unfinished") or not INTRODUCE_TEASER_PATH.is_file():
         return refusal(404, "no_teaser", "소개 자료가 없습니다.")
     try:
         text = INTRODUCE_TEASER_PATH.read_text(encoding="utf-8")
