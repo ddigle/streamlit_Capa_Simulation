@@ -94,11 +94,6 @@
 .capa-reference-grid {
   min-width: 0;
 }
-.cg-status-scope {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .capa-reference-steps {
   display: flex;
   flex-direction: column;
