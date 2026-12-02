@@ -51,9 +51,13 @@ def fixed_unit(value: object, digits: int, unit: str) -> str:
 
 
 def integer_unit(value: object, unit: str) -> str:
-    """`%d{unit}` 칸 글(예 `%d대` → 「3대」) — 0 쪽으로 버린다. 빈 값이면 빈 글."""
+    """`%d{unit}` 칸 글(예 `%d대` → 「3대」) — 0 쪽으로 버린다. 빈 값이면 빈 글. 부호는 Streamlit
+    sprintf-js 규칙이다 — 음수면 버린 몫이 0 이어도 「-」(−0.25 → 「-0대」), 0 이상(−0 포함)이면
+    없음."""
     number = _number(value)
-    return "" if number is None else f"{int(number)}{unit}"
+    if number is None:
+        return ""
+    return f"{'-' if number < 0 else ''}{abs(int(number))}{unit}"
 
 
 def percent(value: object) -> str:
