@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import { ApiError } from '../../api/client.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
+import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Popover, StButton } from '../../ui/stlike/stlike.tsx'
 import { SCREEN } from './api.ts'
@@ -98,6 +99,17 @@ export function DowntimeTable(props: {
   // 보일 때(<Activity> 가 효과를 다시 돌림)는 같은 값이라 읽지 않는다 — 적용 전 편집이 탭을 다녀와도 남는다.
   const seen = useRef<string | null>(null)
   const alive = useRef(true)
+  // 호기 상세 「비가동 일정 표에서 고치기」 가 적은 설비명 거르기(화면 값 `master.downtimeFilter`) — 요청 보기 · 적용 보기를 그
+  // 이름으로 세우고 한 번 쓰고 비운다(지금 `_on_goto` — 설비명 거르기 칸을 그 이름으로, 적용 보기는 거둬 요청 보기가 선다).
+  const [gotoFilter, setGotoFilter] = useScreenValue<string[]>(SCREEN, 'master.downtimeFilter', [])
+  useEffect(() => {
+    if (!gotoFilter.length) return
+    const next: Filters = { [FILTER_COLUMNS[0]]: gotoFilter }
+    setRequested(next)
+    setApplied(next)
+    setSelected(new Set())
+    setGotoFilter([])
+  }, [gotoFilter, setGotoFilter])
 
   const adopt = useCallback(
     (reply: TableReply) => {

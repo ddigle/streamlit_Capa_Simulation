@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
 import type { AlertNote, ConditionRow, Conditions } from '../../api/types.ts'
-import { sourceText } from '../../state/draftSource.ts'
+import { sourceText, useDraftMarkText } from '../../state/draftSource.ts'
 import type { EditorAssets, EditorCall } from '../../space/bridge.ts'
 import type { FloorEntry, ToggleMeta } from '../../space/api.ts'
 
@@ -331,6 +331,8 @@ export function useEditorAssets() {
 }
 
 export function useDrawing(query: DrawingQuery, focus: Focus = null) {
+  // 필요 단축 보기의 계산 대상(draft:<번호> · revision:<id>)은 주소에 든다 — 탭 편집본 표지가 바뀌면 다시 지어 키가 따라간다.
+  useDraftMarkText()
   const path = drawingPath(query, focus)
   return useQuery({
     queryKey: ['space', 'drawing', path],
@@ -342,6 +344,7 @@ export function useDrawing(query: DrawingQuery, focus: Focus = null) {
 }
 
 export function useScreenView(conditions: SpaceConditions, enabled: boolean) {
+  useDraftMarkText()
   const path = screenPath(conditions)
   return useQuery({
     queryKey: ['space', 'screen', path],

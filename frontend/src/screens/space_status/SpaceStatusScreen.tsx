@@ -16,7 +16,7 @@ import type { IslandEvent, ModuleLoader } from '../../space/bridge.ts'
 import { SpaceIsland } from '../../space/SpaceIsland.tsx'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
-import { useScreenValue } from '../../state/screenValues.ts'
+import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { ProcessPicker } from '../calculation_result/ProcessPicker.tsx'
 // 공용 공정 판 꼴(calc- 접두 규칙만 — 다른 화면에 닿지 않는다).
@@ -380,10 +380,11 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
 
   const openBoard = useCallback(
     (process: string, chosen: number) => {
-      // 「필요 단축 일정에서 이 공정 보기」 — 그 화면 목표를 같은 목표로 적고 강조 공정을 주소에 실어 연다(공정 필터 · 공용
-      // 조회 조건은 바꾸지 않는다 — 지금 switch_to_queued_shortening).
+      // 「필요 단축 일정에서 이 공정 보기」 — 그 화면 목표를 같은 목표로 적고 강조 공정을 그 화면 값 칸(`highlight` —
+      // {공정, 출처 space})에 적어 연다(공정 필터 · 공용 조회 조건은 바꾸지 않는다 — 지금 switch_to_queued_shortening).
       setShorteningAsk({ ...shorteningAsk, level: chosen })
-      props.onOpenScreen?.('/required_shortening', { highlight: process, from: 'space' })
+      writeScreenValue(SHORTENING_SCREEN, 'highlight', { process, source: 'space' })
+      props.onOpenScreen?.('/required_shortening', {})
     },
     [props, setShorteningAsk, shorteningAsk],
   )
