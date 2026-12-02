@@ -199,7 +199,10 @@ class EquipmentDraft:
             or dict(held.overlay) != dict(value.overlay)
             or tuple(held.undo) != tuple(value.undo)
         )
-        held.frames = (value.frames[0], value.frames[1], value.frames[2])
+        if any(new is not old for old, new in zip(held.frames, value.frames, strict=True)):
+            # 표가 그대로인 쓰기(행 불러오기 등)는 표 묶음을 새로 짓지 않는다 — 편집본 수명 표지
+            # (`draft_life._signature`)가 고침으로 읽지 않게.
+            held.frames = (value.frames[0], value.frames[1], value.frames[2])
         held.renames = renames
         held.overlay = dict(value.overlay)
         held.undo = tuple(value.undo)

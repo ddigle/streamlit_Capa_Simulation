@@ -206,7 +206,9 @@ def _signature(user: str, tab: str) -> dict[str, Any]:
     return {
         "scenario": (scenario, grid_marks("scenario")),
         "equipment": (
-            None if master is None else (master.handle.draft_id, master.rev),
+            # 설비 마스터 표의 판(`rev`)은 행 불러오기 · 「오늘」 맞춤에도 오른다 — 고침은 그 탭
+            # 설비 편집본(아래 — 세대 · 표 묶음)이 센다.
+            None if master is None else (master.handle.draft_id,),
             None
             if space is None
             else (

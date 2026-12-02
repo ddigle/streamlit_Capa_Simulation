@@ -357,6 +357,41 @@ def _master_edit(app: Any, eq: str | None) -> dict[str, Any]:
     return opened
 
 
+def test_loading_rows_into_the_master_table_does_not_extend_the_life(world: Any) -> None:
+    """설비 마스터 「불러오기」(행을 보기에 더할 뿐 고침이 아님)와 다시 열기는 시계를 밀지 않는다 —
+    마지막 칸 고침 뒤 하루가 지나면 그 사이 불러오기만 했어도 버린다. 칸 고침은 민다."""
+    app, _repository, clock = world
+    opened = _master_edit(app, None)
+    edited = draft_life.BOOK.tabs[("", TAB)].edited
+    clock.advance(DAY * 0.9)
+    names = opened["loader"]["names"][1:3]
+    _ok(
+        app,
+        "POST",
+        f"/equipment/drafts/{opened['draft_id']}/load",
+        {"ids": [f"s:{name}" for name in names]},
+    )
+    _ok(app, "POST", "/equipment/drafts")
+    assert draft_life.BOOK.tabs[("", TAB)].edited == edited
+    clock.advance(DAY * 0.2)
+    assert _status(app)["drafts"]["expired"]["families"] == ["equipment"]
+
+    again = _master_edit(app, None)
+    edited = draft_life.BOOK.tabs[("", TAB)].edited
+    clock.advance(DAY * 0.9)
+    grid = _ok(
+        app,
+        "POST",
+        f"/equipment/drafts/{again['draft_id']}/load",
+        {"ids": [f"s:{name}" for name in again["loader"]["names"][:1]]},
+    )["grid"]
+    op = {"op": "cell", "base": again["base"], "id": grid["rows"][0]["id"], "col": "담당자"}
+    _ok(app, "POST", f"/equipment/drafts/{again['draft_id']}/ops", {"ops": [{**op, "text": "B"}]})
+    assert draft_life.BOOK.tabs[("", TAB)].edited > edited
+    clock.advance(DAY * 0.2)
+    assert _status(app)["drafts"]["expired"] is None
+
+
 def test_a_reload_resumes_the_equipment_pair_its_unsaved_edit_stands_on(world: Any) -> None:
     app, repository, clock = world
     first = _revision_id(repository, 1)
