@@ -57,8 +57,16 @@ function SaveSection(props: { state: ScenarioEditsState; onSaved: () => void }) 
         notes.map((item) => noticeAlert({ kind: item.kind, text: item.text })),
         { title: '', href: '' },
       )
-      if (reply.revision_id) appStore.getState().resolve(reply.revision_id, period ?? [0, 0])
-      forgetEditCopies(queryClient)
+      if (reply.revision_id) {
+        // 서버가 저장한 리비전 위에 새로 연 생산 계획 편집본을 그 리비전 키에 심는다(글 표는 앞 편집본 것) — 생산 계획 화면이
+        // 옛 번호로 다시 묻지 않게.
+        const before = queryClient.getQueryData<{ texts?: unknown }>(['load_conversion', 'ws', revision])
+        if (reply.ws && before?.texts) {
+          queryClient.setQueryData(['load_conversion', 'ws', reply.revision_id], { ...reply.ws, texts: before.texts })
+        }
+        appStore.getState().resolve(reply.revision_id, period ?? [0, 0])
+      }
+      forgetEditCopies(queryClient, reply.revision_id ?? null)
       await queryClient.invalidateQueries({ queryKey: ['scenario_management'] })
       props.onSaved()
     } catch (error) {

@@ -27,6 +27,8 @@ export type ScenarioEditsState = {
 export type SaveNotice = { text: string; kind: 'success' | 'info' | 'warning' | 'error'; icon?: string }
 
 export type SaveReply = {
+  /** 저장한 리비전 위에 서버가 새로 연 생산 계획 편집본 꼬리(글 표 없음). */
+  ws?: Record<string, unknown>
   saved?: boolean
   revision_id?: string
   revision_no?: number
@@ -82,10 +84,14 @@ export function saveScenarioRevision(
   })
 }
 
-/** 서버 편집본 번호를 쥔 질의(생산 계획 편집본 · 기준 정보 화면 값)를 버린다 — 다음에 그 화면이 새 번호로 다시 연다. */
-export function forgetEditCopies(queryClient: QueryClient): void {
-  void queryClient.resetQueries({ queryKey: ['load_conversion', 'ws'] })
-  void queryClient.invalidateQueries({ queryKey: ['load_conversion'] })
+/** 서버 편집본 번호를 쥔 질의(생산 계획 편집본 · 기준 정보 화면 값)를 버린다 — 다음에 그 화면이 새 번호로 다시 연다. `keep` 리비전의
+ *  생산 계획 편집본(저장이 서버에서 새로 연 것)은 남긴다. 다시 받기(reset)로 옛 리비전 편집본을 서버에 다시 열게 하지 않는다 —
+ *  그 사이 그 번호로 나간 화면 요청이 404 를 받는다. */
+export function forgetEditCopies(queryClient: QueryClient, keep?: string | null): void {
+  // 생산 계획 질의는 편집본 번호가 키에 들어 있다 — 낡은 번호로 다시 받지 않게 버리기만 한다(다음 그리기가 새 번호로 연다).
+  queryClient.removeQueries({
+    predicate: (query) => query.queryKey[0] === 'load_conversion' && !(query.queryKey[1] === 'ws' && query.queryKey[2] === keep),
+  })
   void queryClient.invalidateQueries({ queryKey: ['reference_data'] })
   void queryClient.invalidateQueries({ queryKey: [EDITS_KEY] })
 }
