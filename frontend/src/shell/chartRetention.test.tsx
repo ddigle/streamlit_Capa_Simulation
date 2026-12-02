@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { CHART_KEEP, chartReleases, chartRetention, released } from './chartRetention.ts'
+import { CHART_KEEP, chartReleases, chartRetention, holdsCharts, released } from './chartRetention.ts'
 import { ScreenHost } from './ScreenHost.tsx'
 
 const releases: string[] = []
@@ -75,6 +75,14 @@ describe('그림 예산', () => {
     view.rerender(<Tabs active="a" />)
     expect(screen.getByText('a:1')).toBeTruthy()
     expect(chartRetention.getState().hidden).toEqual(['e', 'd', 'c', 'b'])
+  })
+
+  it('그리는 사이에 숨어 「그림 됨」 표지가 없어도 엔진이 그린 판이 있으면 줄에 선다', () => {
+    const section = document.createElement('section')
+    section.innerHTML = '<figure class="capa-chart" data-state="waiting"><div class="capa-chart-plot"></div></figure>'
+    expect(holdsCharts(section)).toBe(false)
+    section.querySelector('.capa-chart-plot')?.insertAdjacentHTML('beforeend', '<svg class="main-svg"></svg>')
+    expect(holdsCharts(section)).toBe(true)
   })
 
   it('탭을 닫으면(집이 내려가면) 줄에서 빠진다', () => {

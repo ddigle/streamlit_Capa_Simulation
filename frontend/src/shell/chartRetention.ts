@@ -42,7 +42,8 @@ export function releaseCharts(section: HTMLElement): number {
   return count
 }
 
-/** 화면 칸에 그린 그림이 있나(숨길 때 예산 줄에 설지 가른다). */
+/** 화면 칸에 그린 그림이 있나(숨길 때 예산 줄에 설지 가른다). 엔진이 그린 판(.main-svg)도 본다 — 그리는 사이에 숨으면 감싸개는
+ *  「그림 됨」 표지를 세우지 않고 끝난다(PlotlyFigure step). */
 export function holdsCharts(section: HTMLElement): boolean {
-  return section.querySelector('.capa-chart[data-state="drawn"]') !== null
+  return section.querySelector('.capa-chart[data-state="drawn"], .capa-chart-plot .main-svg') !== null
 }
