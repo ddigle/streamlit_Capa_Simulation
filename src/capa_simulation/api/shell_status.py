@@ -121,6 +121,36 @@ def conditions(
     return {"items": items, "rows": rows, "selected": list(selected)}
 
 
+def equipment_row() -> dict[str, Any] | None:
+    """조회 조건 패널의 설비 시나리오 줄 — 지금 `render_equipment_scenario_row` 와 같은 이름 ·
+    배지 · 값(「운영 일정 · r3」 · 「공식 v3」).
+
+    요청 쌍(없으면 새 세션 기본값)의 세션으로 짓고, 설비 시나리오를 읽는 화면만 시나리오 · 조회기간
+    줄 뒤에 세운다(지금 패널 차례). 편집 미저장 배지는 이 판에 없다(설비 편집본은 화면이 든다).
+    설비 DB 를 못 읽으면 None."""
+    from capa_simulation.api import space_editor
+    from capa_simulation.components.equipment_scenario_status import (
+        EQUIPMENT_SCENARIO_FIELD_ICON,
+        EQUIPMENT_SCENARIO_FIELD_LABEL,
+        equipment_field_label,
+        equipment_status_badge,
+    )
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+
+    try:
+        session = space_editor.open_session(space_editor.equipment_database())
+    except (*BOOTSTRAP_ERRORS, space_editor.SpaceRequestError):
+        return None
+    return {
+        "slug": "equipment",
+        "name": EQUIPMENT_SCENARIO_FIELD_LABEL,
+        "status": _badge(equipment_status_badge(session, unsaved=False)),
+        "value": equipment_field_label(session),
+        "icon": _icon_text(EQUIPMENT_SCENARIO_FIELD_ICON + " ").get("icon"),
+        "pending": False,
+    }
+
+
 def equipment_suffix() -> str | None:
     """머리 띠 아래 줄 끝 설비 시나리오 꼬리 — 「설비 시나리오 · 운영 일정 · r3 · 공식 v3」
     (`app_header.equipment_header_suffix` 그대로). 요청이 실은 쌍(없으면 새 세션 기본값)의 세션

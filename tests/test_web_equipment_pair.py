@@ -82,7 +82,7 @@ def test_the_served_api_carries_the_gate() -> None:
 
 
 def test_the_header_tail_names_the_requested_pair(monkeypatch: pytest.MonkeyPatch) -> None:
-    """머리 띠 설비 시나리오 꼬리(B6) — 요청 쌍의 세션 라벨로 지금 `equipment_header_suffix` 글."""
+    """머리 띠 설비 시나리오 꼬리(B6) — 요청 쌍의 세션 라벨로 지금 equipment_header_suffix 글."""
     from capa_simulation.api import shell_status
 
     class Session:
@@ -102,3 +102,31 @@ def test_the_header_tail_names_the_requested_pair(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(space_editor, "equipment_database", lambda: "eq.duckdb")
     monkeypatch.setattr(space_editor, "open_session", lambda _database: Session())
     assert shell_status.equipment_suffix() == "설비 시나리오 · 운영 일정 · r3 · 공식 v3"
+
+
+def test_the_condition_row_names_the_requested_pair(monkeypatch: pytest.MonkeyPatch) -> None:
+    """조회 조건 패널 설비 시나리오 줄(B7) — 지금 render_equipment_scenario_row 의 이름 · 값 ·
+    배지."""
+    import types
+
+    from capa_simulation.api import shell_status
+
+    session = types.SimpleNamespace(
+        scenario_name="운영 일정",
+        revision_no=3,
+        scenario=object(),
+        unmerged=False,
+        is_official_pair=True,
+        release_no=3,
+        stale=False,
+        latest_revision_no=3,
+        layout_differs=False,
+    )
+    monkeypatch.setattr(space_editor, "equipment_database", lambda: "eq.duckdb")
+    monkeypatch.setattr(space_editor, "open_session", lambda _database: session)
+    row = shell_status.equipment_row()
+    assert row is not None
+    assert (row["slug"], row["name"]) == ("equipment", "설비 시나리오")
+    assert row["value"] == "운영 일정 · r3"
+    assert row["status"] == {"text": "공식 v3", "color": "green"}
+    assert row["icon"] == "account_tree"

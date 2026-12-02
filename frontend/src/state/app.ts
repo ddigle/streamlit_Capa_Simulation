@@ -4,7 +4,7 @@
 import { createStore, useStore } from 'zustand'
 import { setEquipmentPairHeader } from '../api/client.ts'
 import type { Conditions } from '../api/types.ts'
-import type { NotedConditions } from '../shell/shownConditions.ts'
+import type { CommonRows, NotedConditions } from '../shell/shownConditions.ts'
 
 export type Theme = 'light' | 'dark'
 
@@ -37,6 +37,9 @@ export type AppState = {
   /** 화면이 그 계산에 쓴 조회 조건 줄(조회기간 「✓ 적용 · …」 표지가 화면 계산 결과라서) — 알린 때의 리비전 · 조회기간과 함께
    *  든다(바뀐 뒤 다시 알리지 않은 숨은 탭의 줄을 사이드바가 쓰지 않게 — shell/shownConditions.ts). */
   screenConditions: Readonly<Record<string, NotedConditions>>
+  /** 화면이 지금 탭 · 보기에서 공통 줄을 읽는가(지금 ConditionTabs) — 알리지 않은 화면은 화면 표 선언 그대로. */
+  screenCommon: Readonly<Record<string, CommonRows>>
+  noteCommonRows: (screen: string, common: CommonRows) => void
   resolve: (revision: string | null, period: readonly [number, number]) => void
   /** 리비전 불러오기 — 고른 리비전과 그 프리셋 조회기간으로 바꾼다(지금 활성화 + 프리셋 적용). */
   activate: (revision: string, period: readonly [number, number]) => void
@@ -59,6 +62,7 @@ export function createAppStore() {
     theme: readTheme(),
     entered: readEntered(),
     screenConditions: {},
+    screenCommon: {},
     equipment: null,
     activate: (revision, period) => set({ revision, period: [period[0], period[1]], resolved: true }),
     setPeriod: (period) => set({ period: [period[0], period[1]] }),
@@ -89,6 +93,11 @@ export function createAppStore() {
         // 막힌 저장소 — 새로고침하면 다시 묻는다.
       }
       set({ entered: true })
+    },
+    noteCommonRows: (screen, common) => {
+      const held = get().screenCommon[screen]
+      if (held && held.scenario === common.scenario && held.period === common.period) return
+      set({ screenCommon: { ...get().screenCommon, [screen]: { scenario: common.scenario, period: common.period } } })
     },
     noteConditions: (screen, conditions) => {
       const state = get()

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useDocumentTheme } from '../../charts/theme.ts'
 import type { IslandEvent, ModuleLoader } from '../../space/bridge.ts'
 import { SpaceIsland } from '../../space/SpaceIsland.tsx'
+import { appStore } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import {
   applyPath,
@@ -31,6 +32,8 @@ import { StButton, StCaption, StCheckbox, StNotice, StPopover, StRadio, StSelect
 import { invalidateSharedData } from '../../api/queries.ts'
 
 const SCREEN = 'space_status'
+// 색 기준 「필요 단축」(지금 space_color_basis.SPACE_SHORTENING_BASIS) — 공통 줄을 읽는 보기.
+const SHORTENING_BASIS = '필요 단축'
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 export type SpaceNotice = { kind: 'info' | 'warning' | 'error' | 'success'; code: string; text: string }
@@ -79,6 +82,12 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const editing = target.scope === 'fab' ? fabEdit : floorEdit
   const [asOf, setAsOf] = useState<string | null>(null)
   const [basis, setBasis] = useScreenValue<string | null>(SCREEN, 'basis', null)
+  // 공통 줄(Capa 시나리오 · 조회기간)은 색 기준이 「필요 단축」 일 때만 선다(지금 navigation SPACE_STATUS ConditionTabs) —
+  // 그 밖에는 설비 시나리오 줄 · 화면 칸만.
+  const readsCommon = basis === SHORTENING_BASIS
+  useEffect(() => {
+    appStore.getState().noteCommonRows(SCREEN, { scenario: readsCommon, period: readsCommon })
+  }, [readsCommon])
   const [off, setOff] = useScreenValue<readonly string[]>(SCREEN, `off.${basis ?? ''}`, [])
   const [compare, setCompare] = useScreenValue(SCREEN, 'compare', false)
   const [arrival, setArrival] = useScreenValue(SCREEN, 'arrival', false)

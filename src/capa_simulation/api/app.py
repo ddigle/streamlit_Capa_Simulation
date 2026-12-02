@@ -227,6 +227,7 @@ def shell_status_view(request: Request) -> JSONResponse:
         "header": shell_status.header(source),
         # 설비 시나리오를 읽는 화면만 머리 띠 아래 줄 끝에 붙인다(화면 목록 `equipment_scenario`).
         "equipment": shell_status.equipment_suffix(),
+        "equipment_row": shell_status.equipment_row(),
         "conditions": shell_status.conditions(source, selected),
         "credits": shell_status.credits(),
         "blocks": blocks,

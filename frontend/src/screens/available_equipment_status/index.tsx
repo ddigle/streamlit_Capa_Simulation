@@ -9,7 +9,7 @@ import type { Source } from '../../api/queries.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { useDocumentTheme } from '../../charts/theme.ts'
 import { alertsStore } from '../../state/alerts.ts'
-import { useApp } from '../../state/app.ts'
+import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { block, SCREEN, useEquipmentView, type CutoffPayload, type ExploreQuery } from './api.ts'
 import { ScreenTabs, SettingsBox } from './controls.tsx'
@@ -37,6 +37,13 @@ export default function AvailableEquipmentStatus() {
   const source: Source = useMemo(() => ({ revision, period }), [revision, period])
   const [tab, setTabValue] = useScreenValue<TabId>(SCREEN, 'tab', 'master')
   const [summaryTab, setSummaryTab] = useScreenValue<SummaryTabId>(SCREEN, 'summaryTab', 'main')
+  // 공통 줄은 「Static 대비 일정」 에서 시나리오 · 조회기간, 「Preference」 에서 조회기간만 선다(지금 navigation
+  // AVAILABLE_EQUIPMENT_STATUS ConditionTabs) — 설비 마스터 · Main 은 설비 시나리오 줄만.
+  const gap = tab === 'summary' && summaryTab === 'gap'
+  const preference = tab === 'preference'
+  useEffect(() => {
+    appStore.getState().noteCommonRows(SCREEN, { scenario: gap, period: gap || preference })
+  }, [gap, preference])
   const [explore, setExplore] = useScreenValue<ExploreQuery>(SCREEN, 'explore', EMPTY_EXPLORE)
   const [seen, setSeen] = useState<ReadonlySet<TabId>>(() => new Set([tab]))
   const [dialog, setDialog] = useState(false)

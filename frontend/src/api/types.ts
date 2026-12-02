@@ -52,7 +52,7 @@ export type AlertNote = {
 }
 
 export type ConditionRow = {
-  slug: 'scenario' | 'period' | 'process'
+  slug: 'scenario' | 'period' | 'process' | 'equipment'
   name: string
   status: { text: string; color?: string; icon?: string } | null
   value: string

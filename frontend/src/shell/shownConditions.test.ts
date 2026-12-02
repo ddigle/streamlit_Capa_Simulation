@@ -49,4 +49,29 @@ describe('사이드바 조회 조건 줄', () => {
     expect(noted?.revision).toBe('r3')
     expect(shownConditions(noted, block('검토 · r4', '선택'), decl, 'r4', P)?.rows[0]?.value).toBe('검토 · r4')
   })
+
+  it('설비 시나리오를 읽는 화면은 시나리오 · 조회기간 뒤 · 화면 줄 앞에 설비 시나리오 줄(B7)', () => {
+    const equipment = row('equipment', '운영 일정 · r3')
+    const space = { reads_scenario: true, reads_period: true, equipment_scenario: 'session' }
+    const shown = shownConditions(undefined, block('검토 · r3', '선택'), space, 'r3', P, equipment)
+    expect(shown?.rows.map((item) => item.slug)).toEqual(['scenario', 'period', 'equipment'])
+    const noted: NotedConditions = {
+      conditions: { items: [], rows: [row('scenario', 's'), row('period', 'p'), row('process', '공정')], selected: [202611, 202710] },
+      revision: 'r3',
+      period: P,
+    }
+    const fresh = shownConditions(noted, block('검토 · r3', '선택'), space, 'r3', P, equipment)
+    expect(fresh?.rows.map((item) => item.slug)).toEqual(['scenario', 'period', 'equipment', 'process'])
+    // 설비 시나리오를 읽지 않는 화면에는 서지 않는다.
+    expect(shownConditions(undefined, block('검토 · r3', '선택'), decl, 'r3', P, equipment)?.rows).toHaveLength(2)
+  })
+
+  it('화면이 알린 공통 줄 여부(ConditionTabs)를 따른다 — Space 기본 색 기준은 설비 시나리오 줄만', () => {
+    const equipment = row('equipment', '운영 일정 · r3')
+    const space = { reads_scenario: true, reads_period: true, equipment_scenario: 'session' }
+    const off = shownConditions(undefined, block('검토 · r3', '선택'), space, 'r3', P, equipment, { scenario: false, period: false })
+    expect(off?.rows.map((item) => item.slug)).toEqual(['equipment'])
+    const periodOnly = shownConditions(undefined, block('검토 · r3', '선택'), space, 'r3', P, equipment, { scenario: false, period: true })
+    expect(periodOnly?.rows.map((item) => item.slug)).toEqual(['period', 'equipment'])
+  })
 })

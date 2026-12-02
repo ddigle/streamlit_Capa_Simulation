@@ -3,7 +3,7 @@
 // staleTime 을 지금 앱의 30초 확인 주기와 같게 둔다(<Activity> 가 effect 를 걷어 돌아오면 다시 구독한다).
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { getJson } from './client.ts'
-import type { Blocks, Conditions, Manifest, Meta } from './types.ts'
+import type { Blocks, ConditionRow, Conditions, Manifest, Meta } from './types.ts'
 
 export const RECHECK_MS = 30_000
 
@@ -35,6 +35,8 @@ export type ShellStatus = ViewData & {
   header: { top: string; bottom: string }
   /** 머리 띠 아래 줄 끝 설비 시나리오 꼬리(「설비 시나리오 · 운영 일정 · r3 · 공식 v3」) — 설비 시나리오를 읽는 화면만 붙인다. */
   equipment?: string | null
+  /** 조회 조건 패널의 설비 시나리오 줄(지금 render_equipment_scenario_row — 「운영 일정 · r3」 · 「공식 v3」). */
+  equipment_row?: ConditionRow | null
   conditions: Conditions
   credits: string[]
 }

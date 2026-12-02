@@ -11,6 +11,7 @@ import { cleanSearch, HOME_SCREEN, parseLocation, screenOf, type Route } from '.
 import { alertsStore, useAlerts } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
 import { conditionClaimed } from '../state/conditionClaims.ts'
+import { writeScreenValue } from '../state/screenValues.ts'
 import { headerLines } from './headerLines.ts'
 import { shownConditions } from './shownConditions.ts'
 import { createShellStore, useShell, type ShellStore, type TabKey } from '../state/shell.ts'
@@ -53,6 +54,9 @@ const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
 }
 const NARROW = '(max-width: 767.98px)'
 
+// 시나리오 관리 「설비 시나리오」 탭 값(지금 scenario_management_tabs.EQUIPMENT_SCENARIO_TAB — 서버 탭 목록 글 그대로).
+const EQUIPMENT_TAB = ':material/account_tree: 설비 시나리오'
+
 function tabOf(route: Route): TabKey {
   if (route.kind === 'screen') return route.screen
   if (route.kind === 'module') return route.address
@@ -91,6 +95,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const resolved = useApp((state) => state.resolved)
   const theme = useApp((state) => state.theme)
   const screenConditions = useApp((state) => state.screenConditions)
+  const screenCommon = useApp((state) => state.screenCommon)
   const status = useShellStatus({ revision, period })
   const unread = useAlerts((state) => state.rows.filter((row) => !row.read).length)
   const [alarmOpen, setAlarmOpen] = useState(false)
@@ -187,7 +192,15 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const moduleLabels = useModuleLabels()
   const decl = byId.get(active)
   const reads = decl ? decl.reads_scenario || decl.reads_period : false
-  const conditions = shownConditions(screenConditions[active], status.data?.conditions, decl, revision, period)
+  const conditions = shownConditions(
+    screenConditions[active],
+    status.data?.conditions,
+    decl,
+    revision,
+    period,
+    status.data?.equipment_row,
+    screenCommon[active],
+  )
   const views = tabs.map((key) => ({
     key,
     // 탭 이름은 「 (구현중)」 을 뗀 글 — 구현 중이라는 것은 곁 표지가 말한다(지금 탭 줄).
@@ -217,7 +230,16 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             onCollapse={() => setSidebar(window.matchMedia(NARROW).matches ? 'auto' : 'closed')}
             // 공정 칸 누름은 화면이 듣는다(공용 공정 판 — 산출 결과 · 기준 정보 · 공정 Capa 상세). 껍데기 팝업은 시나리오 · 조회기간
             // — 보이는 화면이 그 칸을 맡았으면(생산 계획의 신규 리비전 저장) 열지 않는다.
-            onOpenCondition={(slug) => (slug === 'process' || conditionClaimed(slug) ? undefined : setCondition(slug))}
+            onOpenCondition={(slug) => {
+              // 설비 시나리오 칸 — 이 판의 설비 시나리오 불러오기 자리(시나리오 관리 「설비 시나리오」 탭)를 연다(가정 — 지금 앱의
+              // 설비 시나리오 팝업 불러오기 · 저장 구획은 다음 판).
+              if (slug === 'equipment') {
+                writeScreenValue('scenario_management', 'tab', EQUIPMENT_TAB)
+                go(tabOf(parseLocation('/scenario_management', '')))
+                return
+              }
+              if (slug !== 'process' && !conditionClaimed(slug)) setCondition(slug)
+            }}
           />
           <div className="capa-shell-main">
             <HeaderBand
