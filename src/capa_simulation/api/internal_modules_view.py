@@ -178,8 +178,8 @@ def admin_status() -> dict[str, Any]:
     }
 
 
-# 지금 팝오버 표 칸 꼴(`module_status.status_column_config`) — 까닭 넓게 · 마지막 오류 중간 · 회차 시간은
-# 숫자 칸(오른쪽 맞춤 · 값 차례 정렬 · 천 단위 쉼표 `localized`). 나머지 칸은 기본 폭이다.
+# 지금 팝오버 표 칸 꼴(`module_status.status_column_config`) — 까닭 넓게 · 마지막 오류 중간 ·
+# 회차 시간은 숫자 칸(오른쪽 맞춤 · 값 차례 정렬 · 천 단위 쉼표 `localized`). 나머지 칸은 기본 폭.
 _COLUMN_WIDTHS: Final = {"까닭": "large", "마지막 오류": "medium"}
 
 
@@ -217,8 +217,8 @@ def status_table(table: Any) -> dict[str, Any]:
 
 
 def inline_parts(markdown: str) -> list[dict[str, str]]:
-    """캡션 · 풍선 마크다운(코드 `…` 와 `literal_markdown` 의 `\\` 막음뿐)을 {글 · 코드} 조각으로 — 화면은
-    글자로만 넣는다(사용자 글을 HTML 로 넣지 않는다)."""
+    """캡션 · 풍선 마크다운(코드 `…` 와 `literal_markdown` 의 역슬래시 막음뿐)을 {글 · 코드}
+    조각으로 — 화면은 글자로만 넣는다(사용자 글을 HTML 로 넣지 않는다)."""
     import re
 
     parts: list[dict[str, str]] = []

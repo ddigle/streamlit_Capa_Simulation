@@ -547,8 +547,8 @@ def test_module_routes_follow_the_module_scan(app: Any, monkeypatch: pytest.Monk
 def test_the_admin_module_popover_body_carries_the_current_column_form(
     app: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """J21 팝오버 몸 — 지금 `status_column_config` 꼴(까닭 넓게 · 마지막 오류 중간 · 회차 시간 숫자 칸 쉼표)과
-    환경변수 줄 조각(코드 · `literal_markdown` 막음을 푼 글) · 풍선 · 복사 글."""
+    """J21 팝오버 몸 — 지금 `status_column_config` 꼴(까닭 넓게 · 마지막 오류 중간 · 회차 시간
+    숫자 칸 쉼표)과 환경변수 줄 조각(코드 · `literal_markdown` 막음을 푼 글) · 풍선 · 복사 글."""
     from capa_simulation.components import module_status
 
     monkeypatch.setenv(module_registry.ROOT_ENV_VAR, str(FIXTURE_MODULES))
