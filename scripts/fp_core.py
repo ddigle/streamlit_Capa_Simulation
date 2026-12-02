@@ -356,11 +356,13 @@ def table_block(
 # 지금 앱의 `st.dataframe` 칸 글은 대부분 브라우저가 칸 설정(`column_config`)으로 입힌다. 새 서버는
 # 보일 글을 지어 내린다(결정 4 · Q2 권장 가). 두 글을 견주려고 지금 앱 쪽 글을 칸 설정에서 흉내
 # 낸다.
-# 확실한 꼴만 — 글 · 고름(값 → 이름표) · printf(`%d` · `%.Nf` + 꼬리 글) · 진행 막대 percent. 모르는
-# 꼴은 None 을 돌려 그 표의 보이는 글을 짓지 않는다(지어 낸 글로 거짓 통과 · 거짓 실패를 만들지
-# 않게).
+# 확실한 꼴만 — 글 · 고름(값 → 이름표) · printf(`%d` · `%.Nf` · 부호 깃발 `+` · 세 자리 끊음 `,` ·
+# 앞뒤 글과 `%%`) · 진행 막대 percent. 모르는 꼴은 None 을 돌려 그 표의 보이는 글을 짓지 않는다(지어
+# 낸 글로 거짓 통과 · 거짓 실패를 만들지 않게). Styler 표의 꼴 없는 칸은 Styler 표시 글을 쓴다
+# (`browser_display` 의 `styled`).
 _PRINTF: Final = re.compile(
-    r"^(?P<head>[^%]*)%(?P<group>[,_])?(?P<prec>\.\d+)?(?P<conv>[dfis])(?P<tail>[^%]*)$"
+    r"^(?P<head>(?:[^%]|%%)*)%(?P<sign>\+)?(?P<group>[,_])?(?P<prec>\.\d+)?(?P<conv>[dfis])"
+    r"(?P<tail>(?:[^%]|%%)*)$"
 )
 # Streamlit 날짜 · 시각 칸 꼴(moment) 낱말 → strftime. 이 밖의 낱말이 든 꼴은 흉내 내지 않는다.
 _MOMENT: Final = re.compile(r"YYYY|MM|DD|HH|mm|ss|[A-Za-z]")
@@ -376,7 +378,9 @@ def _js_fixed(value: float, digits: int) -> str:
 
 
 def printf_cell(value: Any, pattern: str) -> str | None:
-    """Streamlit 수 칸의 printf 꼴(sprintf-js) 하나. 모르는 꼴이면 None."""
+    """Streamlit 수 칸의 printf 꼴(sprintf-js) 하나. 모르는 꼴이면 None. 부호는 sprintf-js 규칙
+    이다 — 값이 0 이상(−0 포함)이면 양수라 `+` 깃발에서 「+」, 음수면 늘 「-」(본 글의 부호를 떼고
+    붙인다)."""
     match = _PRINTF.match(pattern)
     if match is None:
         return None
@@ -392,6 +396,10 @@ def printf_cell(value: Any, pattern: str) -> str | None:
         body = _js_fixed(float(number), int(prec[1:]) if prec else 6)
     else:
         body = str(number)
+    if conv in ("d", "i", "f"):
+        positive = number >= 0
+        if not positive or match.group("sign"):
+            body = ("+" if positive else "-") + re.sub(r"^[+-]", "", body)
     group = match.group("group")
     if group and conv in ("d", "i", "f"):
         # Streamlit 의 sprintf-js 는 `,` · `_` 깃발로 정수 몫을 세 자리마다 끊는다(부호 ·
@@ -400,7 +408,9 @@ def printf_cell(value: Any, pattern: str) -> str | None:
         whole, dot, frac = body[len(sign) :].partition(".")
         whole = re.sub(r"\B(?=(\d{3})+(?!\d))", group, whole)
         body = f"{sign}{whole}{dot}{frac}"
-    return f"{match.group('head')}{body}{match.group('tail')}"
+    head = match.group("head").replace("%%", "%")
+    tail = match.group("tail").replace("%%", "%")
+    return f"{head}{body}{tail}"
 
 
 def moment_cell(value: Any, pattern: str) -> str | None:
@@ -510,10 +520,23 @@ def browser_cell_text(value: Any, config: Mapping[str, Any] | None) -> str | Non
     return None
 
 
+def _styled_column(config: Mapping[str, Any]) -> bool:
+    """Styler 표시 글이 이 칸의 보이는 글인가 — Streamlit 프런트(`getCellFromArrow`)는 글 칸과 꼴을
+    정하지 않은 수 칸에서만 Styler 글을 쓰고, 칸 설정 꼴(`format`)이 있으면 그 꼴이 이긴다."""
+    type_config = config.get("type_config") or {}
+    kind = type_config.get("type")
+    return kind in (None, "text", "number") and not type_config.get("format")
+
+
 def browser_display(
-    frame: pd.DataFrame, column_config: Mapping[str, Any]
+    frame: pd.DataFrame,
+    column_config: Mapping[str, Any],
+    styled: pd.DataFrame | None = None,
 ) -> list[list[str]] | None:
-    """화면 표의 보이는 머리 + 칸 글(숨긴 칸 · 이름표 빼고). 한 칸이라도 모르는 꼴이면 None."""
+    """화면 표의 보이는 머리 + 칸 글(숨긴 칸 · 이름표 빼고). 한 칸이라도 모르는 꼴이면 None.
+
+    `styled` 는 Styler 를 건 표의 표시 글(Arrow 의 `styler.display_values` — 같은 꼴 · 같은 줄
+    차례)이다. 있으면 그 표시 글을 쓰는 칸(`_styled_column`)은 그 글이다."""
     shown_columns = []
     for column in frame.columns:
         config = column_config.get(str(column)) or {}
@@ -521,12 +544,21 @@ def browser_display(
             continue
         shown_columns.append((column, config))
     header = [str(config.get("label") or column) for column, config in shown_columns]
+    use_styled = {
+        column
+        for column, config in shown_columns
+        if styled is not None and column in styled.columns and _styled_column(config)
+    }
     rows: list[list[str]] = []
-    for record in frame.itertuples(index=False, name=None):
+    for position, record in enumerate(frame.itertuples(index=False, name=None)):
         values = dict(zip(frame.columns, record, strict=True))
         row = []
         for column, config in shown_columns:
-            text = browser_cell_text(values[column], config)
+            if column in use_styled and styled is not None:
+                cell = styled[column].iloc[position]
+                text: str | None = "" if cell is None else str(cell)
+            else:
+                text = browser_cell_text(values[column], config)
             if text is None:
                 return None
             row.append(text)

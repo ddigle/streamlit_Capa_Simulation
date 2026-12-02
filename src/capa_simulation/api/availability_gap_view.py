@@ -1270,14 +1270,20 @@ def _cross_check(
 def cross_check_texts() -> dict[str, Callable[[Any], str]]:
     """확보율 교차검증 표 칸의 보이는 글. 두 확보율은 지금 `percent_table` 의 Styler 글
     (`percent_cell_text` — 소수 첫째 자리 고정 · 천 단위 쉼표 · 반은 0 에서 먼 쪽)이고, 차이는 지금
-    칸 설정 꼴 `%+.1f%%`(Streamlit 수 칸 sprintf — 쉼표 없음)다."""
+    칸 설정 꼴 `%+.1f%%`(Streamlit 수 칸 sprintf-js — 쉼표 없음, 0 이상이면 −0 도 「+」, 반은 0 에서
+    먼 쪽 — JS toFixed)다."""
+    from decimal import ROUND_HALF_UP, Decimal
     from functools import partial
 
     from capa_simulation.components.availability_gap_panel import _CROSS_CHECK_DIGITS
     from capa_simulation.components.percent_cells import percent_cell_text
 
     def signed(value: Any) -> str:
-        return "" if value is None or value != value else f"{float(value):+.1f}%"
+        if value is None or value != value:
+            return ""
+        number = float(value)
+        body = Decimal(abs(number)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+        return f"{'+' if number >= 0 else '-'}{body:f}%"
 
     texts: dict[str, Callable[[Any], str]] = {
         name: partial(percent_cell_text, digits=digits)

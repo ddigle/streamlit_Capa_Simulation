@@ -177,15 +177,28 @@ def sections(found: list[Leaf]) -> list[list[Leaf]]:
     return out
 
 
+def styled_values(element: Any) -> pd.DataFrame | None:
+    """Styler 를 건 표의 표시 글(Arrow `styler.display_values` — 데이터와 같은 칸 · 같은 줄 차례).
+    Styler 가 없으면 None."""
+    from streamlit import dataframe_util
+
+    arrow = element.proto.arrow_data
+    if not arrow.HasField("styler") or not arrow.styler.display_values:
+        return None
+    return dataframe_util.convert_arrow_bytes_to_pandas_df(arrow.styler.display_values)
+
+
 def _table(element: Any, spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Block:
     frame = element.value
+    styled = styled_values(element)
     if spec.normalize.get("index") == "hidden":
         # 화면이 감춘 행 이름표(`hide_index=True`)는 견주지 않는다 — 새 서버 표는 이름표가 없다.
         frame = frame.reset_index(drop=True)
+        styled = None if styled is None else styled.reset_index(drop=True)
     display = None
     missing = None
     if spec.normalize.get("display"):
-        display = fp_core.browser_display(frame, column_config(element))
+        display = fp_core.browser_display(frame, column_config(element), styled)
         missing = "unknown-format" if display is None else None
     block = fp_core.table_block(
         frame,

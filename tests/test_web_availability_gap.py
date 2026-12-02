@@ -319,6 +319,9 @@ def test_the_cross_check_rate_texts_are_the_current_styler_texts() -> None:
         "+0.0%",
         "",
     ]
+    # Streamlit sprintf-js 의 부호 — −0 은 0 이상이라 「+」(파이썬 `:+.1f` 는 「-0.0」).
+    assert texts["확보율차이"](-0.0) == "+0.0%"
+    assert texts["확보율차이"](-0.04) == "-0.0%"
 
 
 def test_the_sheet_files_are_the_screen_sheet(app: Starlette) -> None:

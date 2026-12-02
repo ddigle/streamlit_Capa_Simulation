@@ -202,6 +202,40 @@ def test_browser_cell_text_groups_thousands_and_formats_datetimes() -> None:
     assert fp_core.browser_cell_text(pd.Timestamp("2026-12-01"), unknown) is None
 
 
+def test_printf_cell_follows_the_sprintf_js_sign_flag_and_escaped_percent() -> None:
+    """F2 — 칸 설정 꼴 `%+.1f%%`(확보율 교차검증 차이 칸): Streamlit sprintf-js 는 0 이상(−0
+    포함)이면 「+」, 음수면 「-」 를 붙이고 `%%` 는 「%」 다."""
+    signed = {"type_config": {"type": "number", "format": "%+.1f%%"}}
+    assert fp_core.browser_cell_text(5.5, signed) == "+5.5%"
+    assert fp_core.browser_cell_text(-0.0, signed) == "+0.0%"
+    assert fp_core.browser_cell_text(-0.04, signed) == "-0.0%"
+    assert fp_core.browser_cell_text(-123.4, signed) == "-123.4%"
+    assert fp_core.printf_cell(1234.5, "%+,.1f") == "+1,234.5"
+    assert fp_core.printf_cell(0, "%+d") == "+0"
+    assert fp_core.printf_cell(-0.04, "%.1f") == "-0.0"
+    assert fp_core.printf_cell(3, "100%% %d개") == "100% 3개"
+
+
+def test_browser_display_reads_the_styler_text_where_no_format_wins() -> None:
+    """F2 — Styler 표(지금 `percent_table`)는 꼴을 뺀 수 칸 · 글 칸에서 Styler 표시 글을 보이고, 칸
+    설정 꼴이 있는 칸은 그 꼴이 이긴다(Streamlit `getCellFromArrow`)."""
+    frame = pd.DataFrame({"공정": ["A"], "확보율": [51.429], "차이": [457.1]})
+    styled = pd.DataFrame({"공정": ["A"], "확보율": ["5,142.9%"], "차이": ["457.100000"]})
+    config: dict[str, Any] = {
+        "확보율": {"type_config": {"type": "number", "format": None}},
+        "차이": {"type_config": {"type": "number", "format": "%+.1f%%"}},
+    }
+    assert fp_core.browser_display(frame, config, styled) == [
+        ["공정", "확보율", "차이"],
+        ["A", "5,142.9%", "+457.1%"],
+    ]
+    # Styler 가 없으면 꼴 없는 수 칸은 Streamlit 기본 수 꼴이다.
+    assert fp_core.browser_display(frame, config) == [
+        ["공정", "확보율", "차이"],
+        ["A", "51.429", "+457.1%"],
+    ]
+
+
 def test_browser_display_builds_header_and_cells_or_gives_up() -> None:
     frame = pd.DataFrame({"년월": ["26.11"], "가용대수": [9.0]})
     config: dict[str, Any] = {
