@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import parse_qs
@@ -191,30 +192,49 @@ def _cell(value: Any, text: str | None = None) -> dict[str, Any]:
     return {"value": value, "text": text if text is not None else str(value)}
 
 
-def frame_table(frame: Any, *, widths: dict[str, str] | None = None) -> dict[str, Any]:
-    """`st.dataframe` 그대로의 표 — 칸 이름은 머리 글 그대로(지문 대조가 같은 이름으로 견준다)."""
+# 칸 폭을 정하지 않은 칸의 글 폭 어림(px) — 지금 `st.dataframe` 은 그런 칸을 글 길이에 맞춰 잡는다
+# (glide 자동 폭). 한글 · 넓은 글자 13px, 나머지 7.5px, 칸 안 여백 24px, 끝 60 ~ 480px.
+_WIDE_CHAR_PX: Final = 13.0
+_NARROW_CHAR_PX: Final = 7.5
+_CELL_PAD_PX: Final = 24
+_AUTO_PX: Final = (60, 480)
+
+
+def _text_px(text: str) -> float:
+    return sum(_WIDE_CHAR_PX if ord(char) >= 0x1100 else _NARROW_CHAR_PX for char in text)
+
+
+def frame_table(frame: Any, *, widths: Mapping[str, str | int] | None = None) -> dict[str, Any]:
+    """`st.dataframe` 그대로의 표 — 칸 이름은 머리 글 그대로(지문 대조가 같은 이름으로 견준다).
+    칸 폭은 지금 칸 설정(`widths` — small · medium · large 또는 px 수)이 있으면 그것, 없으면 머리 ·
+    칸 글 길이에 맞춘 px 어림이다(지금 표의 자동 폭 — 모든 칸을 medium 으로 두면 11칸 표가 가로로
+    밀린다, B4)."""
     names = [str(column) for column in frame.columns]
     numeric = {
         name
         for name in names
         if str(frame[name].dtype).startswith(("int", "float", "Int", "Float"))
     }
-    return {
-        "columns": [
-            {
-                "name": name,
-                "label": name,
-                "kind": "number" if name in numeric else "text",
-                "align": "right" if name in numeric else "left",
-                "width": (widths or {}).get(name, "medium"),
-            }
-            for name in names
-        ],
-        "rows": [
-            [_cell(value) for value in row] for row in frame.itertuples(index=False, name=None)
-        ],
-        "height": "content",
-    }
+    rows = [[_cell(value) for value in row] for row in frame.itertuples(index=False, name=None)]
+    columns: list[dict[str, Any]] = []
+    for position, name in enumerate(names):
+        column: dict[str, Any] = {
+            "name": name,
+            "label": name,
+            "kind": "number" if name in numeric else "text",
+            "align": "right" if name in numeric else "left",
+        }
+        chosen = (widths or {}).get(name)
+        if isinstance(chosen, int):
+            column["px"] = chosen
+        elif isinstance(chosen, str):
+            column["width"] = chosen
+        else:
+            longest = max([_text_px(name), *(_text_px(str(row[position]["text"])) for row in rows)])
+            low, high = _AUTO_PX
+            column["px"] = int(min(high, max(low, longest + _CELL_PAD_PX)))
+        columns.append(column)
+    return {"columns": columns, "rows": rows, "height": "content"}
 
 
 def tab_alerts(database: str, session: EquipmentSession) -> list[dict[str, Any]]:
@@ -307,7 +327,7 @@ def view(database: str, session: EquipmentSession, picked: str | None) -> dict[s
                     else None
                 ),
             ),
-            widths={"출처": "small", "배치": "medium"},
+            widths={"출처": em.REVISION_ORIGIN_COLUMN_WIDTH, "배치": "medium"},
         )
         count_line = revision_count_line(len(revisions), origins, unit="줄")
         revision_items = [

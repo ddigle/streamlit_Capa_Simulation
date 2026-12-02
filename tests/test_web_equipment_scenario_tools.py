@@ -501,3 +501,27 @@ def test_someone_elses_save_rebuilds_a_downtime_only_draft_with_the_discard_noti
     assert data["draft_id"] != draft_id
     assert data["notice"] and "버렸습니다" in data["notice"]
     assert data["summary"]["pending"] == 0
+
+
+def test_equipment_scenario_tables_size_unset_columns_to_their_text(world: Any) -> None:
+    """B4 — 칸 설정이 없는 칸은 지금 `st.dataframe` 자동 폭처럼 글 길이에 맞춘 px 이다(모든 칸
+    medium 이면 11칸 리비전 표가 가로로 밀렸다). 칸 설정이 있는 칸은 그 값(출처 112px · 배치
+    medium)이다."""
+    from capa_simulation.components.equipment_scenario_management import (
+        REVISION_ORIGIN_COLUMN_WIDTH,
+    )
+
+    data = _get(app_of(world), "/views/scenario-management/equipment")
+    revisions = data["blocks"]["scenario_management@설비 시나리오/revisions"]["columns"]
+    by_name = {column["name"]: column for column in revisions}
+    assert by_name["출처"]["px"] == REVISION_ORIGIN_COLUMN_WIDTH
+    assert by_name["배치"]["width"] == "medium"
+    auto = [column for column in revisions if column["name"] not in ("출처", "배치")]
+    assert auto and all(60 <= column["px"] <= 480 and "width" not in column for column in auto)
+    scenarios = data["blocks"]["scenario_management@설비 시나리오/scenarios"]["columns"]
+    assert all("px" in column for column in scenarios)
+
+
+def app_of(world: Any) -> Any:
+    app, _repository = world
+    return app

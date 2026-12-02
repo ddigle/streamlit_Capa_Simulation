@@ -962,3 +962,8 @@
     margin-left: 0;
   }
 }
+/* 설비 시나리오 고르기는 같은 줄 「이름 바꾸기」 단추 앞까지 넓게(지금 st.columns 넓은 칸 — B4). */
+.smg-bottom > .stl-field[data-key='equipment_scenario_manage_scenario'] {
+  flex: 1 1 280px;
+  min-width: 0;
+}
