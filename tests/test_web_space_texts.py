@@ -210,3 +210,102 @@ def test_two_blocks_on_one_floor_go_to_a_state_alert_not_the_box(tmp_path: Path)
     api.post("/space/draft/discard", {"scope": "all"})
     alerts = api.get("/views/space-status")["screen"]["alerts"]
     assert not [item for item in alerts if item.get("code") == "EQ-17" and item.get("active")]
+
+
+# --------------------------------------------------------------------------- 적용 · 겹침 · 보내기
+def _equipment_db(tmp_path: Path) -> Path:
+    from test_equipment_availability import _equipment
+
+    return _saved(tmp_path / "space_edit.duckdb", _equipment())
+
+
+def test_an_apply_lands_in_the_draft_and_one_save_writes_master_and_marks(tmp_path: Path) -> None:
+    """호기 옮기기 + 도면 요소 적용 → 상자 「호기 배치 1건 · 도면 요소 1개 층」(지금 화면 줄) → 저장
+    전에는 DB 그대로 → 「배치 저장」 한 번에 설비 마스터 새 리비전과 층 요소를 쓴다."""
+    database = _equipment_db(tmp_path)
+    api = Api(database)
+    applied = api.apply(
+        changes=[{"id": "EQ-01", "placed": True, "x": 40, "y": 20, "w": 12, "h": 7}],
+        marks=[{"id": "D1", "kind": "door", "x": 80, "y": 0, "w": 4, "h": 4}],
+    )
+    assert applied["accepted"] is True and "편집본에 적용했습니다" in applied["message"]
+    summary = api.get("/space/draft")
+    assert " · ".join(summary["parts"]) == "호기 배치 1건 · 도면 요소 1개 층"
+    repository = DuckDBEquipmentRepository(database)
+    assert len(repository.list_revisions()) == 1
+    _, saved = api.post("/space/draft/save", {"note": ""})
+    assert saved["saved"] is True and "r2" in saved["message"], saved
+    latest = repository.load_snapshot(str(repository.latest_revision_id()))
+    assert latest.equipment.set_index("설비명").loc["EQ-01", "X좌표"] == 40.0
+    assert [mark.mark_id for mark in repository.load_floor_layout_marks("C1", "1F")] == ["D1"]
+    assert api.get("/space/draft")["pending"] is False
+
+
+def test_overlaps_in_a_pending_layout_go_to_a_state_alert_not_the_box(tmp_path: Path) -> None:
+    """겹친 호기는 상태 알림 `EQ-17`(건수 · 층 · Alarm 표 — 지금 화면과 같은 글)이고 상자 줄이
+    아니다. 저장은 막지 않고, 저장하면 조건이 풀려 알림이 걷힌다."""
+    database = _equipment_db(tmp_path)
+    api = Api(database)
+    applied = api.apply(
+        changes=[{"id": "EQ-01", "placed": True, "x": 34, "y": 15, "w": 12, "h": 7}]
+    )
+    assert applied["accepted"] is True, applied
+    alerts = api.get("/views/space-status")["screen"]["alerts"]
+    note = next(item for item in alerts if item.get("code") == "EQ-17")
+    assert note["short"] == "겹친 호기 1건(C1 1F) — 목록: Alarm › 이 줄"
+    assert note["full"].startswith("Space 편집본 · 겹친 호기 1건(C1 1F)")
+    assert "저장은 막지 않습니다" in note["full"]
+    (table,) = note["tables"]
+    assert table["columns"] == ["종류", "층", "호기", "상대"]
+    assert table["rows"] == [["겹친 호기", "C1 1F", "EQ-01", "EQ-02"]]
+    assert not any("겹친" in part for part in api.get("/space/draft")["parts"])
+    _, saved = api.post("/space/draft/save", {"note": ""})
+    assert saved["saved"] is True, saved
+    alerts = api.get("/views/space-status")["screen"]["alerts"]
+    assert not [item for item in alerts if item.get("code") == "EQ-17" and item.get("active")]
+
+
+def test_send_to_another_floor_lists_active_floors_and_an_old_send_is_kept_with_a_note(
+    tmp_path: Path,
+) -> None:
+    """「다른 층으로 보내기」 목록은 사용 층(과 지금 층)이고, 목록이 줄기 전에 보낸 적용은 받아
+    적용 알림 끝에 「보낸 층 C2 2F는 비활성 층입니다」 를 단다(지금 화면 글). 지금 층이 비활성이면
+    머리 표지가 「비활성 층 · 생산라인 아님」 이다."""
+    from capa_simulation.persistence.equipment_cache import clear_floor_state_cache
+
+    database = _equipment_db(tmp_path)
+    repository = DuckDBEquipmentRepository(database)
+    repository.save_floor_states(
+        {("C2", "3F"): "UNUSED", ("C1", "1F"): "NOT_LINE"}, expected_version=0, source="test"
+    )
+    clear_floor_state_cache()
+    api = Api(database)
+    data = api.editor()
+    assert "C1 1F" in data["floors"] and "C2 3F" not in data["floors"]
+    assert "C2 2F" in data["floors"]
+    inactive = api.get("/space/floors/C1-1F/view")["meta"]["inactive"]
+    assert (inactive["mark"], inactive["reason"]) == ("비활성 층", "생산라인 아님")
+    epoch = data["epoch"]
+    repository.save_floor_states(
+        {("C2", "3F"): "UNUSED", ("C1", "1F"): "NOT_LINE", ("C2", "2F"): "UNUSED"},
+        expected_version=1,
+        source="남",
+    )
+    clear_floor_state_cache()
+    status, applied = api.post(
+        "/space/floors/C1-1F/apply",
+        {
+            "epoch": epoch,
+            "cells": [],
+            "changes": [{"id": "EQ-01", "placed": False, "w": 12, "h": 7, "moveTo": "C2 2F"}],
+            "ghosts": [],
+            "renames": [],
+            "canvas": None,
+            "marks": None,
+            "groupLabels": [],
+            "stack": None,
+        },
+    )
+    assert status == 200 and applied["accepted"] is True, applied
+    assert "보낸 층 C2 2F는 비활성 층입니다" in applied["message"]
+    assert "C2 2F" not in api.editor()["floors"]

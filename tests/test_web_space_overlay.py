@@ -4,9 +4,9 @@
 시나리오 장면.
 
 지금 화면 시험(`test_space_layout_overlay_page.py`)과 같은 합성 저장소(「운영 일정」 공식 + 복제한
-「셋업 실무」 — EQ-01 을 X=50 으로 옮긴 가정 배치)를 두 벌 세워, 한 벌은 지금 화면(AppTest — 편집기
-대역)으로, 다른 한 벌은 새 서버 창구(브라우저가 든 쌍을 머리 `X-Capa-Eq` 로 싣는다)로 같은 조작을
-하고 글 · 편집본 · 저장 결과를 견준다.
+「셋업 실무」 — EQ-01 을 X=50 으로 옮긴 가정 배치)를 두 벌 세워, 한 벌은 지금 화면
+(`app_pages/space_status.py` AppTest — 편집기 대역)으로, 다른 한 벌은 새 서버 창구(브라우저가 든
+쌍을 머리 `X-Capa-Eq` 로 싣는다)로 같은 조작을 하고 글 · 편집본 · 저장 결과를 견준다.
 
 - **남의 공통 저장 뒤 다시 얹기** — 가정 역할로 찍힌 배치 편집은 새 저장본 위에 다시 얹고 찍힌
   역할을 남긴다. 버림 알림 글은 지금 `discarded_notice` 와 같다(맨 글). 공식 역할은 지금처럼 버린다.
@@ -752,6 +752,10 @@ def test_an_apply_canvas_below_a_hypothetical_layout_is_refused_like_the_page(
     assert limits["overlay"], limits
     app = _ok(_space(tmp_path, OPERATIONS).run())
     app.toggle(key="space_layout_edit_mode").set_value(True).run()
+    # 편집기 「캔버스」 칸 하한 재료(가정 설비 시나리오 이 층 차이)가 지금 화면 편집기 data 와 같다.
+    assert data["canvasEditable"] is True and editor_calls[-1]["canvasEditable"] is True
+    assert limits == editor_calls[-1]["canvasLimits"]
+    assert limits["overlay"][0]["name"] == "셋업 실무" and limits["overlay"][0]["right"] >= 92.0
     app.session_state[FAKE_APPLY_KEY] = {
         "epoch": editor_calls[-1]["epoch"],
         "changes": [],
@@ -804,3 +808,30 @@ def test_the_session_move_notice_keeps_the_scenario_name_literal(tmp_path: Path,
     done = api.get(f"/equipment-scenarios/activation?scenario={setup}&revision={revision}")
     (notice,) = done["notices"]
     assert notice["text"] == f"설비 시나리오 「{name}」 r2를 불러왔습니다."
+
+
+def test_an_assumption_layout_apply_saves_as_that_scenarios_revision(tmp_path: Path) -> None:
+    """가정 세션 편집기는 층 캔버스 칸을 끄고(공용 값 — 설계 8-4) 하한 재료를 싣지 않는다. 옮겨
+    적용하면 저장 풍선이 그 시나리오의 새 리비전(가정 배치)을 말하고, 저장하면 그 시나리오 r3(공식과
+    다른 호기 2대)이며 공식 배치는 그대로다 — 지금 화면과 같은 글."""
+    repository, setup = _overlay(tmp_path)
+    api = Api(tmp_path / "equipment.duckdb", (setup, None))
+    data = api.editor()
+    assert data["canvasEditable"] is False and data["canvasLock"]
+    assert data["canvasLimits"]["overlay"] == []
+    assert api.apply(changes=[EQ02_MOVE])["accepted"] is True
+    summary = api.get("/space/draft")
+    assert "「셋업 실무」의 새 리비전(가정 배치)으로 저장합니다" in summary["saveHelp"]
+    assert "공식 배치는 바뀌지 않습니다" in summary["saveHelp"]
+    _, saved = api.post("/space/draft/save", {"note": ""})
+    assert saved["saved"] is True, saved
+    assert "가정 배치를 저장했습니다(공식과 다른 호기 2대)" in saved["message"]
+    scenario = _scenario(repository, setup)
+    assert scenario.latest_revision_no == 3 and scenario.latest_layout_unit_count == 2
+    official = repository.load_official_snapshot()
+    assert official is not None
+    assert official.equipment.set_index("설비명").loc["EQ-02", "X좌표"] != 60.0
+    assert (
+        next(iter(STORE._by_key.values()), None) is None
+        or not next(iter(STORE._by_key.values())).has_changes()
+    )

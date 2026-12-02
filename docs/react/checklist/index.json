@@ -231,15 +231,15 @@
    "title": "Space 현황",
    "href": "space_status",
    "implementing": false,
-   "items": 451,
+   "items": 464,
    "high": 40,
-   "middle": 202,
+   "middle": 215,
    "low": 209,
-   "with_checks": 367,
-   "with_screen_checks": 313,
+   "with_checks": 380,
+   "with_screen_checks": 326,
    "manual": 84,
-   "checks": 1123,
-   "screen_checks": 827
+   "checks": 1151,
+   "screen_checks": 853
   },
   {
    "screen": "actual_efficiency",

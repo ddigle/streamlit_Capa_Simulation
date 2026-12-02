@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 451(확신 상 40 · 중 202 · 하 209) · 화면에서 찾을 것이 있는 항목 313 · 손으로 볼 항목 84 · 찾을 것 1123(화면 글 · 요소 827)
+- 항목 464(확신 상 40 · 중 215 · 하 209) · 화면에서 찾을 것이 있는 항목 326 · 손으로 볼 항목 84 · 찾을 것 1151(화면 글 · 요소 853)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -1121,6 +1121,44 @@
 - [ ] (the fab of a stopped layer matches the page) — `tests/test_web_space_layer.py::test_the_fab_of_a_stopped_layer_matches_the_page` · 확신 중
   - 손으로 봄(위 문장으로)
 
+### tests/test_web_space_overlay.py
+
+- [ ] 남이 공통을 저장하면 가정 배치 편집을 새 저장본 위에 다시 얹는다 — 알림 글이 지금 화면과 같고, 남의 공통 편집(설비이력)은 새 저장본에서 오며, 다시 얹은 편집을 저장하면 그 시나리오의 새 리비전(공식과 다른 호기 2대)이고 공통 리비전은 남의 것 그대로다. 지금 화면이 저장한 자리를 읽는다. — `tests/test_web_space_overlay.py::test_a_common_save_by_someone_else_reapplies_like_the_page` · 확신 중
+  - 보임 「가정 배치 편집 1대(호기 위치)는 그 위에 다시 얹었습니다」 — rebuilt
+  - 같음 「다른 사용자가 공통 대장 r2를 저장해 내 설비 편집을 버렸습니다」
+  - 같음 「호기 배치 1건」 차례 — parts
+  - 같음 「overlay」
+  - 같음 「남의 공통 편집」
+  - 같음 「EQ-02」 — id · items
+- [ ] 남이 그 시나리오에 다른 배치를 저장해 잠긴 쌍 — 상자에 「배치 저장 잠김」(까닭은 풍선 — 지금 화면과 같은 글) · 「배치 변경만 버리기」 곁 「배치 변경 버리고 최신 r3 불러오기」 가 서고, 누르면 배치 변경만 버린 뒤 옮길 쌍(그 시나리오 최신)을 준다. 그 쌍으로 다시 열면 배치 편집이 풀리고 저장 안 한 변경이 없으며 남의 배치(EQ-01 X=70)가 선다 — 지금 화면 결과와 같다. — `tests/test_web_space_overlay.py::test_a_locked_layout_change_is_dropped_and_the_latest_loaded_in_one_step` · 확신 중
+  - 같음 「배치 저장 잠김」 — text
+  - 보임 「r3에 다른 배치가 저장됐습니다」 — help
+- [ ] 옮기기 + 이름 바꿈 — 적용 알림이 가정 배치로 간다고 말하고, 저장 풍선이 가정 배치 · 공통 대장 두 자리를 함께 적는다(지금 화면과 같은 풍선). — `tests/test_web_space_overlay.py::test_a_move_with_a_rename_in_an_assumption_names_both_places` · 확신 중
+  - 보임 「새 리비전(가정 배치)으로 저장합니다」
+  - 보임 「이름 바꿈은 공통 대장에 저장합니다」
+- [ ] 옮기기 + 이름 바꿈(EQ-02 → EQ-02T) 뒤 남의 공통 저장 — 위치는 다시 얹고 이름 바꿈은 버리며 알림이 「이름 바꿈 1건」 을 버린 것에 적는다(지금 화면과 같은 글). — `tests/test_web_space_overlay.py::test_a_rename_dropped_with_a_reapplied_move_is_told_like_the_page` · 확신 중
+  - 보임 「이름 바꿈 1건도 넣었습니다」 — message
+  - 보임 「이름 바꿈 1건」 — rebuilt
+- [ ] 가정 세션에서 이름만 바꾼 적용은 가정 배치를 말하지 않고, 저장 풍선이 「이름 바꿈은 공통 대장에 저장합니다」 로 시작한다(지금 화면과 같은 풍선). 저장은 공통 대장에만 간다. — `tests/test_web_space_overlay.py::test_a_rename_only_apply_in_an_assumption_names_the_common_ledger` · 확신 중
+  - 안 보임 「가정 배치로 들어가고」 — message
+  - 앞이 같음 「이름 바꿈은 공통 대장에 저장합니다」
+- [ ] 남이 그 시나리오에 다른 배치를 저장한 낡은 쌍 — 세션 줄 잠금 표지 풍선 · 「최신 r3 불러오기」 풍선이 지금 화면과 같고, 잃을 것이 없어(설비 편집 없음) 묻지 않는다. 저장 안 한 배치를 든 채면 확인 창구가 「미저장」 을 알려 화면이 체크 뒤에 둔다. — `tests/test_web_space_overlay.py::test_a_stale_assumption_with_another_layout_locks_like_the_page` · 확신 중
+  - 보임 「r3에 다른 배치가 저장됐습니다」 — help · mark · session · meta
+  - 보임 「그 시나리오의 최신 r3으로 옮깁니다」 — help · action · session · meta
+- [ ] 남이 지운 호기(EQ-01)의 편집은 다시 얹지 않고 이름을 적는다 — 다른 호기(EQ-02)는 얹는다. 알림 글이 지금 화면과 같다. — `tests/test_web_space_overlay.py::test_a_unit_someone_else_deleted_is_named_like_the_page` · 확신 중
+  - 보임 「빠진 호기 1대(EQ-01)의 편집은 뺐습니다」 — rebuilt
+- [ ] 공식 세션 층 편집기의 캔버스 하한에 가정 설비 시나리오 배치가 든다 — 옛 화면이 그보다 작은 캔버스를 보내면 적용을 받지 않는다(지금 화면과 같은 글). 하한 이상이면 받는다. — `tests/test_web_space_overlay.py::test_an_apply_canvas_below_a_hypothetical_layout_is_refused_like_the_page` · 확신 중
+  - 같음 「셋업 실무」 — name · overlay
+- [ ] 다시 얹을 편집이 남이 지운 호기 하나뿐이면(다시 얹은 0대) 버렸다는 일반 글에 빠진 호기와 까닭을 적고 「다시 옮기세요」 라 하지 않는다 — 지금 화면과 같은 글, 편집본은 저장본 그대로. — `tests/test_web_space_overlay.py::test_an_edit_only_of_a_unit_someone_else_deleted_names_it_like_the_page` · 확신 중
+  - 보임 「빠진 호기 1대(EQ-01)의 편집은 뺐습니다」 — rebuilt
+  - 안 보임 「다시 옮기세요」 — rebuilt
+- [ ] 공식 역할의 배치 편집은 공통 대장에 들어갈 편집이라 다시 얹지 않고 버린다(지금 화면 글). — `tests/test_web_space_overlay.py::test_an_official_layout_edit_is_still_dropped_like_the_page` · 확신 중
+  - 보임 「저장하지 않은 설비 편집(설비 마스터·Space 배치)을 버리고」 — rebuilt
+- [ ] 적용해 둔 배치 변경이 있는 채 그 시나리오에 남의 일정 저장이 들어왔다(빨리 감기) — 저장 풍선은 가정 배치 저장 자리를, 빨리 감기 글은 세션 줄 ▸▸ 표지 풍선에 한 번만(지금 화면과 같은 글). — `tests/test_web_space_overlay.py::test_the_fast_forward_line_is_written_once_beside_an_unsaved_layout` · 확신 중
+  - 보임 「의 새 리비전(가정 배치)으로 저장합니다」
+  - 안 보임 「더 새롭지만 배치는 같습니다」
+  - 보임 「더 새롭지만 배치는 같습니다」 — help · mark · session · meta
+
 ### tests/test_web_space_status.py
 
 - [ ] FAB 적용(캔버스 넓힘) → 상자 「S.PKG FAB 전체 배치」 → 저장 — 설비 리비전 없이 FAB 만 쓴다. 지금 화면 FAB 뷰어가 넓힌 캔버스를 그린다. — `tests/test_web_space_status.py::test_fab_apply_then_save_writes_the_fab_layout` · 확신 중
@@ -1143,6 +1181,15 @@
   - 보임 「미배치(좌표 없음)」 — message · targets · search · screen
   - 같음 화면 값 `space_status_selected_building` = `C2`
   - 같음 화면 값 `space_status_selected_floor` = `2F`
+
+### tests/test_web_space_texts.py
+
+- [ ] 위치만 적용한 대기분도 본 저장값을 쥔다 — 그 사이 다른 세션이 같은 층 위치를 저장했으면 「배치 저장」 이 지금 화면과 같은 글로 거부되고 남의 위치가 남는다. — `tests/test_web_space_texts.py::test_a_label_only_apply_keeps_its_base_and_does_not_overwrite_a_newer_save` · 확신 중
+  - 보임 「다른 사용자가 먼저 바꿔」 — message
+- [ ] 도면에 서지 않은 호기 · 모듈을 찾으면 지금 화면이 알림창에 내는 한 마디와 같은 글이고(맨 글), 모듈은 같은 층에 선 형제로 맞춘다. — `tests/test_web_space_texts.py::test_the_search_miss_notice_is_the_page_text` · 확신 중
+  - 같음 「C1-1F」 — floor · targets · search · screen
+  - 같음 「「MOD-1C」 C1 1F · 레이아웃 제외 · 묶음으로 맞춤(Main 설비 「MOD-1」)」 (조건부) — message · targets · search · screen
+  - 같음 「MOD-1A」 (조건부) — focus · targets · search · screen
 
 ### tests/test_widget_generation.py
 

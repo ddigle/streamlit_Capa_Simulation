@@ -264,6 +264,10 @@ def resolve(
     if source in ("dataframe", "figure"):
         kind = "dataframe" if source == "dataframe" else "plotly_chart"
         hits = [leaf for leaf in main if leaf.kind == kind]
+        if where.get("outside_expander"):
+            # 펼침 밖 것만 센다 — 펼침 안 표(접힌 「추가 호기」 · 「비활성 층」)가 표본마다 서고 사라져도
+            # 차례가 흔들리지 않게(Space 「필요 단축」 층 목록).
+            hits = [leaf for leaf in hits if leaf.expander is None]
         if "count" in where and len(hits) != where["count"]:
             raise PositionMismatch(f"{spec.id}: {kind} {len(hits)}개 — 등록표는 {where['count']}개")
         if where.get("order", 0) >= len(hits):

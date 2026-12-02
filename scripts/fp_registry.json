@@ -3677,7 +3677,8 @@
      "kind": "table",
      "apptest": {
       "source": "dataframe",
-      "order": 1,
+      "order": 0,
+      "outside_expander": true,
       "session": {
        "space_color_basis": "필요 단축"
       }

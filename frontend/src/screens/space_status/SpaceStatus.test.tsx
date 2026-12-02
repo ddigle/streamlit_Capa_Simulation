@@ -409,6 +409,23 @@ describe('Space 현황 화면', () => {
     expect(view.queryByTestId('capa-space-floor-edit')).toBeNull()
   })
 
+  it('FAB 블록 누름 — 도면이 다시 서기 전 옛 epoch 의 누름은 열지 않고, 지금 epoch 누름만 그 층을 연다', async () => {
+    const { calls, floors } = setup()
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    const fab = calls.at(-1)
+    await act(async () => {
+      fab?.setTriggerValue('navigate', { epoch: 'fab|old', target: 'C1 2F' })
+      await Promise.resolve()
+    })
+    expect(floors).not.toContain('C1-2F')
+    expect(requested.some((line) => line.includes('/space/floors/C1-2F/'))).toBe(false)
+    await act(async () => {
+      fab?.setTriggerValue('navigate', { epoch: 'fab|1', target: 'C1 2F' })
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(floors.at(-1)).toBe('C1-2F'))
+  })
+
   it('필요 단축 일정 「도면에서 보기」 도착 — 색 기준 · 목표 · 칩 · 층을 한 번 적고 주소 인자를 걷는다', async () => {
     const { taken } = setup(null, { nonce: 1, floor: 'C1-2F', process: 'Pre B/D', target: 1.2 })
     await waitFor(() =>
