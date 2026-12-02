@@ -534,3 +534,19 @@ def test_the_schedule_fingerprint_road_serves_the_schedule_mode(seeded_host: Any
     by_path = _view(seeded_host, "mode=constraint&theme=light", "/api/v1/views/constraint-simulation/schedule")
     assert set(by_query["blocks"]) == set(by_path["blocks"])
     assert by_path["meta"]["resolved"] == by_query["meta"]["resolved"]
+
+
+def test_both_modes_raise_the_upeh_assumption_as_one_state_alert(seeded_host: Any) -> None:
+    """UPEH 가정을 켠 세션(브라우저가 앱 전체 값 upeh 를 실음)이면 두 모드가 같은 상태 알림 CS-06 하나를 낸다 — 끄면 해소
+    (지금 test_both_modes_raise_the_upeh_assumption_they_do_not_apply_as_a_state_alert)."""
+
+    def cs06(query: str) -> dict[str, Any]:
+        data = _view(seeded_host, query)
+        (note,) = [n for n in data["blocks"]["constraint_simulation/alerts"]["items"] if n["code"] == "CS-06"]
+        return note
+
+    on = cs06("upeh=120")
+    schedule = cs06("upeh=120&mode=schedule")
+    assert on["active"] is True and schedule["active"] is True
+    assert (on["fp"], on["scope"]) == (schedule["fp"], schedule["scope"])
+    assert cs06("")["active"] is False

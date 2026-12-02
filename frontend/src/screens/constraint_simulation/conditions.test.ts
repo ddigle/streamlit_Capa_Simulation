@@ -85,3 +85,11 @@ describe('주소 넘겨받기', () => {
     expect(new URLSearchParams(conditionSearch(SOURCE, EMPTY_CONDITIONS, 'light', null)).has('handed')).toBe(false)
   })
 })
+
+describe('UPEH 가정', () => {
+  it('앱 전체 UPEH 가정 % 가 100 이 아니면 싣는다(CS-06 — 두 모드는 걸지 않음)', () => {
+    expect(new URLSearchParams(conditionSearch(SOURCE, EMPTY_CONDITIONS, 'light', null, null, 120)).get('upeh')).toBe('120')
+    expect(new URLSearchParams(conditionSearch(SOURCE, EMPTY_CONDITIONS, 'light', null, null, 100)).has('upeh')).toBe(false)
+    expect(new URLSearchParams(conditionSearch(SOURCE, EMPTY_CONDITIONS, 'light', null, null, null)).has('upeh')).toBe(false)
+  })
+})

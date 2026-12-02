@@ -279,12 +279,15 @@ export default function ConstraintSimulation() {
   // 다른 공정을 고르거나(되돌아와도 다시 서지 않는다) 방문이 끝나면 넘겨받은 표지를 걷는다(지금 locked_arrival_label 의 pop).
   if (arrival && ((process !== null && arrival.process !== process) || arrival.visit !== visit)) setArrival(null)
   const live = arrival && arrival.visit === visit && arrival.process === process ? arrival : null
+  // 앱 전체 UPEH 가정 % — 공정 Capa 상세 state.ts 의 shared::upeh_assumption 칸(비면 100 — 꺼짐).
+  const [upehHeld] = useScreenValue<{ percent?: number } | null>('shared', 'upeh_assumption', null)
+  const upeh = typeof upehHeld?.percent === 'number' ? upehHeld.percent : null
   // 탭 편집본 표지(저장 전 적용 편집)가 바뀌면 계산 대상(draft · revision)을 다시 고른다.
   const draft = useDraftMarkText()
   const search = useMemo(
-    () => conditionSearch({ revision, period }, conditions, theme, process, live),
+    () => conditionSearch({ revision, period }, conditions, theme, process, live, upeh),
     // oxlint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies -- draft 는 conditionSearch 가 읽는 표지(계산 대상)다.
-    [revision, period, conditions, theme, process, live, draft],
+    [revision, period, conditions, theme, process, live, upeh, draft],
   )
   const view = useConstraintView(search, resolved && !pending)
   const data = view.data

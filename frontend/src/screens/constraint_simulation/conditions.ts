@@ -61,6 +61,7 @@ export function conditionSearch(
   theme: string,
   process: string | null,
   arrival: Arrival | null = null,
+  upeh: number | null = null,
 ): string {
   const params = new URLSearchParams()
   if (source.revision) params.set('source', sourceText(source.revision))
@@ -101,6 +102,8 @@ export function conditionSearch(
     params.set('handed', arrival.token)
     if (arrival.locked) params.set('locked', '1')
   }
+  // 앱 전체 UPEH 가정 %(공정 Capa 상세 · 필요 단축 일정이 함께 쓰는 값) — 두 모드는 걸지 않고 상태 알림(CS-06)만 낸다.
+  if (upeh !== null && upeh !== 100) params.set('upeh', String(upeh))
   return params.toString()
 }
 
