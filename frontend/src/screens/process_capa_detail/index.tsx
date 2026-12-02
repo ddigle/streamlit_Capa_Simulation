@@ -416,7 +416,7 @@ export default function ProcessCapaDetail() {
       ) : null}
       {blocks.absent ? (
         <div className="pcd-absent" data-key="process_detail_dynamic_absent">
-          {blocks.absent.mark ? <ErrorMark text={blocks.absent.mark} /> : null}
+          {blocks.absent.mark ? <ErrorMark text={blocks.absent.mark} next={blocks.absent.next} /> : null}
           {blocks.absent.line ? <Caption text={blocks.absent.line} help={blocks.absent.help} /> : null}
         </div>
       ) : null}

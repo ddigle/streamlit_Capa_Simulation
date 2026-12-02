@@ -200,14 +200,17 @@ export function Expander(props: { label: string; icon?: string; open: boolean; d
   )
 }
 
-/** 「데이터 Error」 마크 — 글은 알림(PD-01)으로만 간다(지금 data_error_mark). */
-export function ErrorMark(props: { text: string; dataKey?: string }) {
+/** 「데이터 Error」 마크 — 글은 알림(PD-01)으로만 간다(지금 data_error_mark). `next` 는 마크 곁 「Alarm 확인 필요」(서버 글). */
+export function ErrorMark(props: { text: string; next?: string | null | undefined; dataKey?: string }) {
   return (
-    <span className="capa-data-error-mark" data-code="PD-01" data-key={props.dataKey ?? 'capa-data-error-mark'}>
-      <span className="capa-data-error-mark-icon" aria-hidden="true">
-        !
+    <span className="pcd-error-mark-row">
+      <span className="capa-data-error-mark" data-code="PD-01" data-key={props.dataKey ?? 'capa-data-error-mark'}>
+        <span className="capa-data-error-mark-icon" aria-hidden="true">
+          !
+        </span>
+        {props.text}
       </span>
-      {props.text}
+      {props.next ? <span className="pcd-error-mark-next">{props.next}</span> : null}
     </span>
   )
 }

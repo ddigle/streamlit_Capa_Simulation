@@ -127,6 +127,7 @@ def test_the_view_serves_the_screen_blocks_without_a_schedule(host: Any) -> None
     # 설비 일정이 서지 않으면 대책은 「일정 없음」, 그 자리는 마크 · 알림은 본문 PD-01 이 맨 앞.
     assert blocks["kpis"]["items"][3]["value"] == "일정 없음"
     assert blocks["absent"]["mark"] == "데이터 Error"
+    assert blocks["absent"]["next"] == "Alarm 확인 필요"
     codes = [note["code"] for note in blocks["alerts"]["items"]]
     assert codes[0] == "PD-01" and codes[-1] == "PD-04"
     assert "closing" not in blocks
@@ -429,3 +430,43 @@ def test_no_official_is_a_scene_not_a_refusal(
     )
     process_row = blocks["process_capa_detail/conditions"]["rows"][-1]
     assert (process_row["slug"], process_row["value"]) == ("process", "공식버전 없음")
+
+
+def test_picker_options_split_a_display_name_clashing_with_another_process(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """공정 고르기 판 선택지(entry.options)와 그 공정을 연 회차의 조회 조건 「공정」 값 칸은 지금
+    공정 칸(`process_field._text_func` — `ProcessLabels.unique_format_func`)처럼 표시명이 다른 공정
+    원본과 같으면 「표시명 (원본)」 으로 가른다(4차 지문 entry.options · conditions[겹친 표시명] 이
+    찾은 어긋남 — 합성 표본 Shipping Inspection → 「AVI」)."""
+    import pandas as pd
+
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    folder = tmp_path_factory.mktemp("webdb_clash")
+    database = str((folder / "capa_simulation.duckdb").resolve())
+    get_scenario_repository(database)
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    calc_entry.forget_rechecks()
+    app = create_host(tmp_path_factory.mktemp("www_clash"), data_dir=folder)
+    try:
+        options = _blocks(app)["entry"]["options"]
+        assert len(options) >= 2
+        first, second = options[0][0], options[1][0]
+        get_scenario_repository(database).replace_global_process_rename(
+            pd.DataFrame({"공정": [second], "표시명": [first]}), source="시험"
+        )
+        from capa_simulation.persistence.cache import clear_global_process_rename_cache
+
+        clear_global_process_rename_cache()
+        shown = dict(map(tuple, _blocks(app)["entry"]["options"]))
+        assert shown[first] == first
+        assert shown[second] == f"{first} ({second})"
+        # 그 공정을 연 회차의 조회 조건 「공정」 값 칸도 같은 글자(지금 `text(selected)`).
+        opened = _blocks(app, f"?process={second}")["conditions"]["rows"]
+        assert [row["value"] for row in opened if row["slug"] == "process"] == [
+            f"{first} ({second})"
+        ]
+    finally:
+        settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+        calc_entry.forget_rechecks()

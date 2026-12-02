@@ -1646,7 +1646,15 @@ def conditions_block(done: Done) -> dict[str, Any]:
             items.append(status["text"])
         items.append(value)
     if done.process is not None:
-        label = done.labels.label(str(done.process))
+        # 값 칸 글은 지금 공정 칸(`process_field.render_process_choice` — `text(selected)`)처럼
+        # 이 화면 선택지 안에서 겹치지 않게 가른 글자(표시명이 다른 공정 원본과 같으면
+        # 「표시명 (원본)」).
+        options = [str(name) for name in done.process_options]
+        label = (
+            done.labels.unique_format_func(options)(str(done.process))
+            if str(done.process) in options
+            else done.labels.label(str(done.process))
+        )
     elif done.error is not None:
         from capa_simulation.page_bootstrap import stopped_field_value
 
@@ -1861,7 +1869,7 @@ def _dynamic_error_note(done: Done) -> dict[str, Any]:
 
 def absent_block(done: Done) -> dict[str, Any] | None:
     """설비 일정이 서지 않을 때 그 자리 — 마크(글은 PD-01 알림) 또는 빈 상태 평문 한 줄."""
-    from capa_simulation.components.data_error_mark import MARK_LABEL
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
     from capa_simulation.components.process_capa_view import NO_COUNTED_UNITS_HELP
     from capa_simulation.services.process_equipment_timeline import NO_COUNTED_UNITS
 
@@ -1870,7 +1878,8 @@ def absent_block(done: Done) -> dict[str, Any] | None:
     readiness = done.readiness
     if readiness is not None and not done.dynamic_error and readiness.status == NO_COUNTED_UNITS:
         return {"mark": None, "line": readiness.detail, "help": NO_COUNTED_UNITS_HELP}
-    return {"mark": MARK_LABEL, "line": None, "help": None}
+    # 마크 곁 「Alarm 확인 필요」 — 지금 마크(data_error_mark_html)의 둘째 칸 글.
+    return {"mark": MARK_LABEL, "next": MARK_NEXT, "line": None, "help": None}
 
 
 def tool_block(done: Done, inputs: Mapping[str, Any], drawn: Any) -> dict[str, Any]:
@@ -2153,13 +2162,16 @@ def blocks(done: Done, *, mode: str) -> dict[str, Any]:
     opening = evidence.get(str(done.month))
     if opening is not None:
         out[f"{VIEW}/evidence"] = {"items": [opening["html"]], "month": done.month}
+    # 팝업 판 이름표는 지금 공정 팝업(`process_field._text_func`)처럼 이 선택지 안에서 겹치지 않게
+    # 가른 글자 — 표시명이 다른 선택지와 같으면 「표시명 (원본)」(지문 entry.options).
+    option_text = done.labels.unique_format_func(done.process_options)
     out[f"{VIEW}/entry"] = {
         "process": done.process,
         "month": done.month,
         "scroll_month": done.entry.scroll_month,
         "source": done.entry.source,
         "reopen": ENTRY_SECTIONS.get(done.entry.source or ""),
-        "options": [[name, done.labels.label(name)] for name in done.process_options],
+        "options": [[name, option_text(name)] for name in done.process_options],
         "shortening_link_help": done.shortening_link_help,
     }
     if done.dynamic is not None:

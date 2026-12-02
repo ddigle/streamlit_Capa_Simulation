@@ -102,7 +102,7 @@ export type Blocks = {
   'canvas.labels'?: FigurePayload
   'canvas.months'?: FigurePayload
   'canvas.frame'?: Frame
-  absent?: { mark: string | null; line: string | null; help: string | null }
+  absent?: { mark: string | null; next?: string | null; line: string | null; help: string | null }
   'evidence.months'?: Record<string, EvidenceMonth>
   entry?: Entry
   closing?: {
