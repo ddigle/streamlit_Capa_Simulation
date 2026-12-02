@@ -51,7 +51,12 @@ BODY_LIMIT: Final = 2_000_000
 OPS_PER_REQUEST: Final = 500
 REBUILT_NOTICE: Final = (
     "다른 사용자가 설비 데이터를 저장해 편집본을 새 저장본({token})으로 다시 세웠습니다 — 저장하지 "
-    "않은 고침 {count}칸을 버렸습니다."
+    "않은 고침 {count}건을 버렸습니다."
+)
+# 저장 안 한 편집본을 든 탭이 다른 설비 시나리오 쌍으로 편집본을 열 때 — 지금
+# `select_equipment_scenario` 의 거절 글(확인한 불러오기는 …/edits/discard 로 먼저 버린다).
+UNSAVED_SWITCH_REFUSAL: Final = (
+    "저장하지 않은 설비 편집이 있습니다 — 「변경을 버리고 불러오기」 를 체크한 뒤 불러오세요."
 )
 NO_SNAPSHOT: Final = "저장된 설비 데이터가 없어 설비 마스터 편집본을 세우지 않았습니다."
 OVERLAY_REFUSAL: Final = (
@@ -94,6 +99,9 @@ class EquipmentDraft:
     today: date
     floor_canvases: dict[Any, Any]
     rev: int = 0
+    # 연 요청이 실은 설비 시나리오 쌍(`X-Capa-Eq` — 없으면 None = 새 세션 기본값). 저장본 토큰이
+    # 바뀐 까닭을 가른다 — 같은 쌍이면 남의 저장, 다른 쌍이면 이 탭이 쌍을 바꾼 것이다.
+    pair: tuple[str, str | None] | None = None
     # 「새 호기」 초안 번호 — `GridState.draft_seq` 는 `apply_ops` 가 돌려준 상태에 실리지 않아 여기
     # 들고 op 마다 얹는다(지금 화면은 세션 초안 번호 — `_new_draft`).
     draft_seq: int = 0
@@ -297,6 +305,15 @@ def _summary(item: EquipmentDraft) -> dict[str, Any]:
     return counts
 
 
+def unsaved_count(item: EquipmentDraft) -> int:
+    """저장 안 한 설비 편집 수 — 머리 수(`pending`: 칸 고침 + 다른 두 표가 바뀐 몫)와 못 읽은
+    칸. 0 이 아니면 「설비 편집 저장 안 함」 이다(지금 `has_unsaved_equipment_edits` — 버퍼
+    세대는 비가동 일정 · 기존 보유대수 표 변경에도 오른다). 변경 칩 · 미저장 배지 · 쌍 바꿈
+    거절이 같은 셈을 쓴다."""
+    summary = _summary(item)
+    return int(summary["pending"]) + int(summary["overlay"])
+
+
 def full_payload(item: EquipmentDraft, *, notice: str | None = None) -> dict[str, Any]:
     """편집본 전체 — 열 때 · 버린 뒤 · 저장 뒤."""
     from capa_simulation.services.equipment_grid import changes_data, grid_data, loader_data
@@ -332,7 +349,6 @@ def _save_help(item: EquipmentDraft) -> str:
 
 def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
     from capa_simulation.api import equipment_tables, space_editor
-    from capa_simulation.services.equipment_grid import change_counts
 
     # 가용설비 창구 모듈에 더해 표 모양이 들이는 설비 마스터 ② 모듈(표 단위 오류 · 다른 표 한 줄)도
     # 잠금 안에서 한 번 들인다(`available_equipment_view.warm_imports` 를 함께 부른다).
@@ -342,19 +358,32 @@ def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
         today = space_editor._requested_today(query.get("today")) or space_editor._business_today()
     except space_editor.SpaceRequestError as error:
         raise DraftError(error.status, error.code, error.message) from error
+    from capa_simulation.api.equipment_scenarios import requested_pair
+
     session = space_editor.open_session(database)
     if session.snapshot is None:
         raise DraftError(409, "no_snapshot", NO_SNAPSHOT)
     user, tab = _who()
     token = session.snapshot.token
+    pair = requested_pair()
     key = DraftKey(user=user, tab=tab, family="equipment", target=token)
     previous = BOOK.previous(user, tab)
     dropped = 0
     if previous is not None and previous.handle.key.target != token:
-        dropped = change_counts(previous.view).total + len(previous.state.overlay)
+        with previous.lock:
+            unsaved = unsaved_count(previous)
+        if previous.pair != pair:
+            # 이 탭이 쌍을 바꿨다 — 저장 안 한 편집이 있으면 말없이 버리지 않는다(지금 앱은 「변경을
+            # 버리고 불러오기」 체크 없이는 쌍을 옮기지 않는다). 확인한 불러오기는 먼저 버린다.
+            if unsaved:
+                raise DraftError(409, "unsaved_elsewhere", UNSAVED_SWITCH_REFUSAL)
+        else:
+            # 같은 쌍인데 저장본이 옮았다 — 남의 저장이다. 다시 세우고 버린 편집을 알린다.
+            dropped = unsaved
 
     def build(handle: DraftHandle) -> EquipmentDraft:
         made: EquipmentDraft = _fresh(database, session, today, handle)
+        made.pair = pair
         return made
 
     item, made = BOOK.open(key, build, time.time())

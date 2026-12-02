@@ -432,23 +432,24 @@ def activation_route(request: Request) -> Response:
 
 
 def _equipment_edits(user: str, tab: str) -> int:
-    """그 탭의 저장하지 않은 설비 편집 수 — 설비 마스터 편집본 바뀐 칸 · 끼운 호기와 Space 배치
-    편집본."""
+    """그 탭의 저장하지 않은 설비 편집 수 — 설비 마스터 편집본 머리 수(칸 고침 · 다른 두 표 ·
+    못 읽은 칸 — `equipment_drafts.unsaved_count`)와 Space 배치 편집본(설비 버퍼 · 층 값 대기).
+    변경 칩(`shell_changes._equipment_facts`)과 같은 판정이다 — FAB 전체 배치 대기분은 설비
+    리비전과 무관해 세지 않는다(지금 `has_unsaved_equipment_edits`)."""
     from capa_simulation.api import equipment_drafts, space_draft
-    from capa_simulation.services.equipment_grid import change_counts
 
     count = 0
     item = equipment_drafts.BOOK.previous(user, tab)
     if item is not None:
         with item.lock:
-            count += int(change_counts(item.view).total) + len(item.state.overlay)
+            count += equipment_drafts.unsaved_count(item)
     with space_draft.STORE.lock:
         drafts = [
             draft
             for key, draft in space_draft.STORE._by_key.items()
             if key[0] == user and key[1] == tab
         ]
-    count += sum(1 for draft in drafts if draft.has_changes)
+    count += sum(1 for draft in drafts if draft.frames_changed() or draft.floor_values_pending())
     return count
 
 

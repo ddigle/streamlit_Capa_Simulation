@@ -1148,7 +1148,7 @@ def popup_save(body: Mapping[str, Any]) -> dict[str, Any]:
             for key, draft in space_draft.STORE._by_key.items()
             if key[0] == user and key[1] == tab
         ]
-    if any(draft.has_changes for draft in drafts):
+    if any(draft.frames_changed() or draft.floor_values_pending() for draft in drafts):
         raise Refused(
             409,
             "space_pending",

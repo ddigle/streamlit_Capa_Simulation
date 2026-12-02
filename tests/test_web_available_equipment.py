@@ -407,7 +407,7 @@ def test_a_stale_draft_save_is_refused_after_someone_elses_save(master_app: Any)
     assert status == 409 and body["error"] == "conflict", body
     # 다시 열면 새 저장본에서 다시 세우고 버린 고침 수를 알린다.
     again = _master_open(master_app)
-    assert again["notice"] and "1칸" in again["notice"]
+    assert again["notice"] and "고침 1건을 버렸습니다" in again["notice"]
 
 
 def test_the_master_grid_and_loader_match_what_the_screen_gives_its_grid(

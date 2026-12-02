@@ -247,8 +247,9 @@ def _equipment_facts(user: str, tab: str) -> tuple[bool, bool]:
     held = equipment_drafts.BOOK.previous(user, tab)
     if held is not None:
         # 머리 수(`pending`) — 칸 고침에 더해 다른 두 표(기존 보유대수 · 비가동 일정)만 바뀐
-        # 편집본도 센다.
-        unsaved = int(equipment_drafts._summary(held).get("pending", 0)) > 0
+        # 편집본 · 못 읽은 칸도 센다(미저장 배지 · 쌍 바꿈 거절과 같은 셈).
+        with held.lock:
+            unsaved = equipment_drafts.unsaved_count(held) > 0
     fab = False
     # Space 편집본 한 벌에서 이 사람 · 탭의 것(열쇠 (사람, 탭, 설비 시나리오)) — 열지 않고 본다.
     with space_draft.STORE.lock:

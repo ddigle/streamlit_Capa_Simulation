@@ -418,3 +418,86 @@ def test_only_a_schedule_save_moves_a_pinned_pair() -> None:
     finally:
         equipment_scenarios._CURRENT_PAIR.reset(token)
     assert follow_after_save(OPERATIONS, "rev-2") is None
+
+
+def _downtime_only_edit(app: Any, eq: str | None = None) -> str:
+    """설비 마스터 편집본을 열고 비가동 일정 한 칸(상세사유)만 고쳐 넣는다 — 칸 고침 0 ·
+    다른 표 1."""
+    status, opened = _post(app, "/equipment/drafts", {}, eq=eq)
+    assert status == 200, opened
+    draft_id = opened["data"]["draft_id"]
+    table = _get(app, f"/equipment/drafts/{draft_id}/tables/downtime", eq=eq)["table"]
+    rows = [{"at": index, "cells": list(row)} for index, row in enumerate(table["rows"])]
+    rows[0]["cells"][4] = "탭 미저장 고침"
+    response = http(
+        app,
+        "PUT",
+        f"/api/v1/equipment/drafts/{draft_id}/tables/downtime",
+        headers=_headers(eq),
+        body=json.dumps({"rows": rows, "version": table.get("version")}).encode("utf-8"),
+    )
+    assert response.status == 200, response.body
+    summary = json.loads(response.body)["data"]["summary"]
+    assert (summary["total"], summary["pending"]) == (0, 1)
+    return str(draft_id)
+
+
+def test_a_downtime_only_draft_is_an_unsaved_equipment_edit_everywhere(world: Any) -> None:
+    """D1 — 비가동 일정만 고친 편집본(칸 고침 0 · pending 1)도 「저장 안 한 설비 편집」
+    이다: 변경 칩과 미저장 배지 · 확인 판정 · 팝업 「변경을 버리고 불러오기」 가 같은 답을
+    낸다(지금 `has_unsaved_equipment_edits` 는 버퍼 세대 — 비가동 표 변경도 세대를 올린다)."""
+    app, _repository = world
+    _downtime_only_edit(app)
+    changes = _get(app, "/shell/changes")
+    assert any(item["text"] == "설비 편집 저장 안 함" for item in changes["items"])
+    unsaved = _get(app, "/equipment-scenarios/unsaved")
+    assert unsaved["unsaved"] is True and unsaved["count"] >= 1
+    assert _get(app, "/equipment-scenarios/edits")["unsaved"] is True
+    popup = _get(app, "/equipment-scenarios/popup?screen=available_equipment_status")
+    assert popup["unsaved"] is True and popup["open_mode"] == "저장"
+    assert popup["load"]["discard"] == "변경을 버리고 불러오기"
+
+
+def test_a_pair_switch_over_an_unsaved_draft_is_refused_until_the_edits_are_discarded(
+    world: Any,
+) -> None:
+    """D1 — 저장 안 한 설비 편집본을 든 탭이 다른 쌍으로 편집본을 열면 옛 편집본을 말없이 버리지
+    않고 409 로 거절한다(지금 `select_equipment_scenario` — 「변경을 버리고 불러오기」 체크 뒤에만).
+    확인한 불러오기(…/edits/discard) 뒤에는 연다."""
+    app, repository = world
+    draft_id = _downtime_only_edit(app)
+    pair = f"{OPERATIONS}:{_revision_id(repository, 1)}"
+    status, refused = _post(app, "/equipment/drafts", {}, eq=pair)
+    assert status == 409, refused
+    assert refused["error"] == "unsaved_elsewhere"
+    assert refused["message"] == (
+        "저장하지 않은 설비 편집이 있습니다 — 「변경을 버리고 불러오기」 를 체크한 뒤 불러오세요."
+    )
+    kept = _get(app, f"/equipment/drafts/{draft_id}")
+    assert kept["summary"]["pending"] == 1
+    status, discarded = _post(app, "/equipment-scenarios/edits/discard", {})
+    assert status == 200 and discarded["data"]["discarded"] is True
+    status, opened = _post(app, "/equipment/drafts", {}, eq=pair)
+    assert status == 200, opened
+    assert opened["data"]["notice"] is None and opened["data"]["summary"]["pending"] == 0
+
+
+def test_someone_elses_save_rebuilds_a_downtime_only_draft_with_the_discard_notice(
+    world: Any,
+) -> None:
+    """D1 — 같은 쌍(새 세션 기본값)에서 남이 저장해 저장본이 옮으면 거절하지 않고 새 저장본으로 다시
+    세우되, 비가동 일정만 고친 편집본을 버린 것도 알린다."""
+    app, repository = world
+    draft_id = _downtime_only_edit(app)
+    session = _session(repository)
+    repository.save_equipment(
+        _request(session, equipment=_set(session.equipment, "EQ-01", "Qual일정", "2026-09-30"))
+    )
+    clear_equipment_scenario_cache()
+    clear_equipment_snapshot_cache()
+    status, opened = _post(app, "/equipment/drafts", {})
+    assert status == 200, opened
+    data = opened["data"]
+    assert data["draft_id"] != draft_id
+    assert data["notice"] and "버렸습니다" in data["notice"]
+    assert data["summary"]["pending"] == 0

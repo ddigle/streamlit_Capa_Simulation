@@ -3065,11 +3065,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "EquipmentPopup LoadSection",
+   "evidence": "EquipmentPopup LoadSection · tests/test_web_equipment_scenario_tools.py::test_a_pair_switch_over_an_unsaved_draft_is_refused_until_the_edits_are_discarded",
    "id": "test_equipment_scenario_session::test_switching_with_unsaved_edits_needs_the_discard_check_and_keeps_the_fab",
    "confidence": "중",
    "verdict": "부분",
-   "note": "3차 eq-scenario — 「변경을 버리고 불러오기」 체크 뒤에만 불러온다 — FAB 대기분은 새 판 Space 편집본이 따로 든다",
+   "note": "3차 eq-scenario — 「변경을 버리고 불러오기」 체크 뒤에만 불러온다. 비가동만 고친 편집본도 미저장으로 보고(D1 — equipment_drafts.unsaved_count) 체크 없이 다른 쌍으로 열면 서버가 409 로 거절한다 — FAB 대기분은 확인한 버리기(…/edits/discard)가 Space 편집본째 버린다(남은 몫)",
    "sentence": "(switching with unsaved edits needs the discard check and keeps the fab)"
   },
   {
