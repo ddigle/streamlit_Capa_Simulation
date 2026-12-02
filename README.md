@@ -844,7 +844,7 @@ Admin Area 여섯째 탭 「접속 · 작업 기록」 은 개발자에게만 �
 | `check_page_guide.py` | 덮어쓰기 · 매개값 · 촬영 결과를 뼈대에 대 보고 리뷰 한 줄을 낸다(`--accepted` 로 검수 마친 판과 견줘 바뀐 자리만 `바뀜 n/N`, `--accept` 로 그 판을 쓴다) |
 | `page_guide_core.py` · `page_guide_capture.py` · `page_guide_helpers.js` | 생성기 부품 — 조립 · 덮어쓰기(순수), Playwright 촬영, 페이지 도우미 |
 | **배포·병행 개발** | |
-| `build_deploy_package.py` | 사내 배포 ZIP 을 만들고 금지 파일을 검사한다(미커밋 수정·`origin/main` 과 다른 HEAD·이미 있는 같은 stamp 태그·런북 7장 stamp·자리표·화면 확인 수가 어긋나면 멈춤) |
+| `build_deploy_package.py` | 사내 배포 ZIP 을 만들고 금지 파일을 검사한다(미커밋 수정·`origin/main` 과 다른 HEAD·이미 있는 같은 stamp 태그·런북 7장 stamp·자리표·화면 확인 수가 어긋나면 멈춤). `--split <ZIP> [--parts N]` 은 다 만든 ZIP 을 조각으로 나누고 메일 본문 파일 `.mail.txt` 를 곁에 쓴다 |
 | `build_site_index.py` | GitHub Pages 첫 화면(뿌리 `index.html` 자료 목록)을 `site/catalog.json` 으로 쓴다(`--check` 는 다르면 실패) |
 | `build_module_index.py` | 모듈 색인 `docs/reference/module_index.md` 를 추적 소스 모듈 경로로 쓴다(`--check` 는 다르면 실패) — 모듈을 더하거나 옮기면 돌려 함께 커밋 |
 | `run_test_shard.py` | 시험 조각 실행기(CI · 한 PC 동시) — 시험 파일을 크기로 고르게 N 조각으로 나눠 그중 하나를 pytest 로 돈다. 끝줄에 수가 서고(`-q` 는 `addopts` 하나) 캐시를 쓰지 않는다. `--basetemp-root <폴더>` 는 조각별 임시 폴더 `<폴더>/shard<k>`(저장소 밖 폴더 — git 작업 트리 안이면 멈춘다. 보존 정책 `failed` 라 call 이 통과하지 못한 시험의 임시 파일만 남긴다 — 준비 · 정리 오류만 난 시험의 것도 지운다), `--junitxml <파일>` 은 결과 XML, `--list` 는 파일만 찍는다 |
