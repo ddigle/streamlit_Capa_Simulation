@@ -205,7 +205,8 @@ HTML 로 묶는다. `--example` 은 `git archive` 사본 + 검수용 합성 샘�
 못 읽으면 `바뀜 na` 로 멈추지 않는다 — `--accept` 는 검수 끝 뒤 그 판을 쓴다).
 `scripts/build_deploy_package.py`(사내 배포 ZIP — 배포 세트 규칙과 금지 파일 검사를 갖고, 커밋하지 않은 수정이 있거나 HEAD 가
 `origin/main` 과 다르면 멈춘다 — `--no-tag` 시험 빌드는 알리기만 한다. 같은 stamp 의 태그가 이미 있어도, 런북 7장 압축본 기대의 화면 확인 수가
-`check_deploy_screens.py` 항목 수와 달라도 ZIP 을 쓰기 전에 멈춘다).
+`check_deploy_screens.py` 항목 수와 달라도 ZIP 을 쓰기 전에 멈춘다.
+`--split <ZIP> [--parts N]` 은 다 만든 ZIP 을 조각으로 나누고 메일 본문 파일 `.mail.txt` 를 곁에 쓴다).
 배포 빌더의 화면 확인 수 대조는 `--no-tag` 시험 빌드도 멈춘다(같은 stamp 태그 검사는 태그를 남기는 빌드만) — 런북 7장 A 표 대조 시험(`tests/test_check_deploy_screens.py`)은
 7장을 그 배포의 기록으로 두려고 `ITEMS` 의 앞머리이기만 해도 통과하므로, 낡은 7장으로 다음 배포를 만드는 것은 빌더가 막는다.
 `scripts/build_site_index.py`(GitHub Pages 자료 목록 — `site/catalog.json` 으로 뿌리 `index.html` 을 쓴다, `--check` 는 다르면 실패).

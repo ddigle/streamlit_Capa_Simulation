@@ -4870,6 +4870,12 @@
   `stop_calculation_on_error` 로 남고 앱 동작은 같다. TODO 4장의 그 답 대기 둘(정식판 1.0 사내 관문 ③ · 문서 개편 맞춤 ①)과 같은 보드 S4 가
   닫은 1.0 사내 관문 ① 은 닫은 기록으로 옮겼고, 줄어든 두 문서의 크기 상한을 내렸다 — TODO 241,788 → 240,354 · components.md 278,600 →
   278,556(`tests/test_doc_budget.py`).
+- (2026-12-02) **빌더 `--split` 을 README 스크립트 표 · 규칙 2장 「보조 스크립트」 에 한 마디씩 — 작은 물음 보드 S6 (가) · 메모 없음**(사용자
+  「답변했어」 — 보드 `https://claude.ai/artifact/QPxTkFwaQDsdeSvDUjFYhi` db marks 12-02 08:15 UTC) — 답 원문 「상한을 조금 올려 두 곳에 한
+  줄씩」. 빌더에 `--split` 을 넣을 때 두 문서 크기 상한에 자리가 없어 적지 못한 것이다. 빌더 줄에 「`--split <ZIP> [--parts N]` 은 다 만든 ZIP 을
+  조각으로 나누고 메일 본문 파일 `.mail.txt` 를 곁에 쓴다」 를 넣고, 두 문서 상한을 넣은 만큼만 실제 크기에 맞게 올렸다 — README 65,909 →
+  65,986 · `docs/rules/02-runtime-and-verification.md` 16,098 → 16,177(`tests/test_doc_budget.py`). 정본 절차는 바로 아래 D1 줄 ·
+  `docs/wsl_dev_environment.md` 5장 4 그대로.
 - (2026-12-02) **배포 점검 보드 D1 (가) — 다음 배포 ZIP 은 같은 ZIP 을 두 조각으로 나눠 메일 두 통으로 보낸다 · 메모 없음**(사용자 「배포 점검 보드
   답변했어」, 보드 `https://claude.ai/artifact/1dmXvoGc9kDyvkRAVgTkbN` — D2 는 따로 적는다) — 다음 배포 시험 ZIP 이 따라하기 가이드 예시판 일곱 몫으로
   28.4MB 라 첨부로 부풀면 메일 한 통에 들지 않는다. 같은 ZIP 을 바이트째 `<stamp>.zip.001` · `.002` 로 나눠(빌더 `--split`, 조각 수 `--parts` · 기본 2)
