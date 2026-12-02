@@ -562,9 +562,10 @@
   align-items: center;
   gap: 8px;
 }
+/* 기준 값 작은 글 — 지금 render_row_value(capa-row-value — st.caption 안): sm 글 · 캡션의 옅은 글(본문 글색 × 캡션 투명도). */
 .shk-basis {
   margin-left: auto;
-  font-size: 12.8px;
+  font-size: var(--st-font-sizes-sm);
   color: var(--capa-text-muted);
   white-space: nowrap;
 }
