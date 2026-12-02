@@ -518,3 +518,21 @@ def test_the_download_route_serves_the_fingerprinted_bytes(host: Any) -> None:
         assert response.status == 200
         assert response.body == base64.b64decode(files[name]["base64"]), key
     assert http(host, "GET", f"{VIEW}/files/nope?{DAY}").status == 404
+
+
+def test_a_goal_write_without_the_seen_version_is_refused(host: Any) -> None:
+    """D7 — 누적 진척 최종 목표 쓰기는 화면이 본 version(`expectedVersion`)을 서버가 요구한다.
+    빠지면 「대조 없음」 으로 쓰지 않고(빈 본문이 목표를 지우던 길) 409 seen_missing 으로 거절한다
+    (지금 화면은 늘 expected_version 을 넘긴다 — 나중 저장 거절 R4 를 서버가 지킴)."""
+    from capa_simulation.components.write_guard import SEEN_MISSING_MESSAGE
+    from capa_simulation.persistence.equipment_cache import load_shortening_progress_log
+
+    target = "/api/v1/shortening/cumulative/goal"
+    for body in ({}, {"goal": None}, {"goal": None, "expectedVersion": None}):
+        status, answer = _send(host, "PUT", target, body)
+        assert (status, answer["error"]) == (409, "seen_missing"), answer
+        assert answer["message"] == SEEN_MISSING_MESSAGE
+    status, answer = _send(host, "PUT", target, {"goal": None, "expectedVersion": "1"})
+    assert (status, answer["error"]) == (422, "bad_expected"), answer
+    database = str(settings.EQUIPMENT_DUCKDB_PATH.resolve())
+    assert load_shortening_progress_log(database).goal.version == 0

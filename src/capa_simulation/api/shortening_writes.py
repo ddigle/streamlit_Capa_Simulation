@@ -349,6 +349,12 @@ def save_goal(request: Request, body: Mapping[str, Any]) -> dict[str, Any]:
         except (ProgressLogInvalidError, ValueError) as exc:
             raise WriteRefused(422, "bad_goal", _error_text(exc)) from exc
     expected = _expected(body.get("expectedVersion"))
+    if expected is None:
+        # 본 version 없이는 대조할 수 없다 — 「대조 없음」(시드 · 스크립트 길)으로 쓰지 않는다(지금
+        # 화면은 늘 expected_version 을 넘긴다 · 자동 갱신 설정 저장의 seen_missing 과 같은 꼴).
+        from capa_simulation.components.write_guard import SEEN_MISSING_MESSAGE
+
+        raise WriteRefused(409, "seen_missing", SEEN_MISSING_MESSAGE)
     database = shortening_view.equipment_database()
     try:
         version = get_equipment_repository(database).save_shortening_progress_goal(
