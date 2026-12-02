@@ -2767,11 +2767,11 @@
   },
   {
    "owner": "home",
-   "evidence": "코드(state/localEdits.closeAsk · shell/AppShell close) · 브라우저(worklog w5-policy/out/r8-after.json)",
+   "evidence": "브라우저(worklog w5-policy/out/r8-after.json · r8-more.json · r8-more-manual.json — tools/check_r8.py · check_r8_more.py) · 코드(state/localEdits.closeAsk · shell/AppShell close)",
    "id": "test_page_tabs::test_editor_edits_mark_only_the_current_tab_and_ask_before_leaving",
    "confidence": "상",
    "verdict": "해당 없음",
-   "note": "해당 없음 — 편집표 적용 전 편집이 화면을 떠나면 사라지는 일은 새 앱에 없다 — 탭을 살려 두고 편집 표 초안이 서버 편집본이라 화면 이동 · 화면 탭 × 는 묻지 않는다(UI-STA-02). 그 편집은 「저장 안 함」 줄 · 탭 점으로 남는다. 브라우저에만 있는 적용 전 편집(가용설비 작은 편집표)만 화면 탭 × 에서 한 번 묻는다(끝 검토 R8 — test_equipment_master_tab 줄)",
+   "note": "해당 없음 — 편집표 적용 전 편집이 화면을 떠나면 사라지는 일은 새 앱에 없다 — 탭을 살려 두고, 기준 정보 · 생산 계획 편집 표 초안 · 입력 비가동 초안은 서버 편집본, Space 층 사용 초안은 화면 값이라 화면 탭 × 로 닫고(칸을 고치자마자 닫아도) 다시 열어도 그대로 선다(브라우저 r8-more). 그래서 화면 이동 · × 는 묻지 않고(UI-STA-02) 「저장 안 함」 줄 · 탭 점으로 남는다. 브라우저에만 있는 적용 전 편집(가용설비 작은 편집표)만 × 에서 한 번 묻는다(끝 검토 R8 — test_equipment_master_tab 줄)",
    "sentence": "편집표 편집은 위젯 상태라 화면을 떠나면 사라진다 — 지금 탭에만 찍고 떠날 때 묻는다.",
    "by": "r3/shell(3차 바깥 틀)"
   },
