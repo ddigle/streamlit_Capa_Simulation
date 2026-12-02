@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TABLE_VIEW, filterChoices, narrowed, viewButton } from './tableView.ts'
+import { TABLE_VIEW, filterChoices, narrowed, viewButton, viewRows } from './tableView.ts'
 
 describe('표 보기 팝오버', () => {
   it('적용 보기가 행을 줄였을 때만 표지 · 거름 아이콘 · 잠김 풍선', () => {
@@ -15,5 +15,22 @@ describe('표 보기 팝오버', () => {
     expect(filterChoices(many.slice(0, 200), [])).toHaveLength(200)
     expect(filterChoices(many, [])).toBeNull()
     expect(filterChoices(many, ['EQ-007'])).toEqual(['EQ-007'])
+  })
+})
+
+describe('보이는 행', () => {
+  type R = { name: string; read: boolean }
+  const read = [
+    { name: '고장', read: true },
+    { name: 'PM', read: true },
+  ]
+  const added = { name: '', read: false }
+  it('모든 값을 고른 거름은 새로 더한 빈 행까지 그대로 보이고 표지가 없다', () => {
+    const keeps = (row: R) => ['고장', 'PM'].includes(row.name)
+    expect(viewRows([...read, added], read, keeps)).toEqual({ filtered: false, visible: [...read, added] })
+  })
+  it('행을 줄이는 거름만 거르고 표지를 단다', () => {
+    const keeps = (row: R) => row.name === '고장'
+    expect(viewRows([...read, added], read, keeps)).toEqual({ filtered: true, visible: [read[0]] })
   })
 })

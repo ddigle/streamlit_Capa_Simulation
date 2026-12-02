@@ -5,9 +5,9 @@
   "해당 없음": 22,
   "확인 안 함": 15,
   "장치": 99,
-  "코드": 57,
+  "코드": 58,
   "미구현": 29,
-  "통과": 39,
+  "통과": 38,
   "부분": 9,
   "다른 화면": 6
  },
@@ -1544,11 +1544,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "브라우저(worklog w4-shared-rest/out/scenes3.json preset — period_after_load · after_load)",
+   "evidence": "브라우저(worklog w4-shared-rest/out/scenes3.json preset — period_after_load · after_load) · 코드(api/home_view.py — include None → source.preset.included_processes)",
    "id": "test_scenario_preset_state::test_pending_preset_is_applied_before_shared_widgets",
    "confidence": null,
    "verdict": "통과",
-   "note": "통과 — 리비전을 부르면 조회기간 · 공정 필터 · 표준 목표 공정이 그 리비전 프리셋에서 다시 선다(r1 을 부르니 조회기간 26.11 → 28.12 · 표준 목표 기본값). 판정 기준 두 값은 새 앱에 칸이 없어 프리셋 그대로 실려 간다(지금도 칸 없음)",
+   "note": "통과 — 리비전을 부르면 조회기간 · 표준 목표 칸이 그 리비전 프리셋에서 다시 선다(r1 을 부르니 조회기간 26.11 → 28.12 · 표준 목표 기본값 — 브라우저). HOME 공정 필터는 탭이 고치지 않았으면(include 없음) 리비전 프리셋 포함 목록에서 선다(코드 api/home_view — 브라우저로 따로 보지 않음). 판정 기준 두 값은 새 앱에 칸이 없어 프리셋 그대로 실려 간다(지금도 칸 없음)",
    "sentence": "(pending preset is applied before shared widgets)"
   },
   {
@@ -2300,11 +2300,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "vitest(frontend/src/ui/tableView.test.ts) · 브라우저(worklog w4-shared-rest/out/view2.json — preset · preset_names)",
+   "evidence": "vitest(frontend/src/ui/tableView.test.ts) · 브라우저(worklog w4-shared-rest/out/view3.json — preset · preset_names)",
    "id": "test_table_view_controls::test_a_preset_filter_on_a_column_over_the_option_limit_still_filters",
    "confidence": null,
-   "verdict": "통과",
-   "note": "통과 — 선택지가 상한(200)을 넘는 칸은 여러 고름을 세우지 않되 다른 자리가 적어 둔 값만으로 칸을 세워 거르고, 그 값이 없으면 칸이 없다(ui/tableView.filterChoices). 호기 상세 「비가동 일정 표에서 고치기」 가 적은 설비명 거르기는 그 호기 줄만 남기고 표지가 선다(합성 표본 비가동 일정 37행이라 상한 갈래는 vitest 로만)",
+   "verdict": "코드",
+   "note": "코드 — 선택지가 상한(200)을 넘는 칸은 여러 고름을 세우지 않되 다른 자리가 적어 둔 값만으로 칸을 세워 거르고, 그 값이 없으면 칸이 없다(ui/tableView.filterChoices — vitest). 합성 표본 비가동 일정은 37행이라 상한 갈래는 브라우저로 서지 않는다. 호기 상세 「비가동 일정 표에서 고치기」 가 적은 설비명 거르기는 브라우저로 봄(그 호기 줄만 · 표지)",
    "sentence": "선택지가 상한(`MAX_FILTER_OPTIONS`)을 넘는 칸은 다중선택을 세우지 않는다 — 그래도 다른 자리가 적어 둔 값(「비가동 일정 표에서 고치기」 의 설비명)은 그 값만으로 세워 거른다(리뷰 rs-b1y — 전에는 조용히 빠져 전체 표가 섰다). 지우면 칸이 사라진다."
   },
   {
@@ -2318,7 +2318,7 @@
   },
   {
    "owner": "_shared",
-   "evidence": "브라우저(worklog w4-shared-rest/out/view2.json — requested_only · applied)",
+   "evidence": "브라우저(worklog w4-shared-rest/out/view3.json — requested_only · applied)",
    "id": "test_table_view_controls::test_the_filter_mark_follows_the_applied_view_when_the_caller_passes_it",
    "confidence": null,
    "verdict": "통과",
@@ -2327,11 +2327,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "브라우저(worklog w4-shared-rest/out/view2.json — 합성 표본 비가동 일정 표 applied · all_types) · vitest(frontend/src/ui/tableView.test.ts) · 서버 시험(tests/test_web_shared_rest.py::test_the_table_view_words_in_the_new_screen_are_the_current_constants)",
+   "evidence": "브라우저(worklog w4-shared-rest/out/view3.json — 합성 표본 비가동 일정 표 applied · all_types · after_add_all_types) · vitest(frontend/src/ui/tableView.test.ts) · 서버 시험(tests/test_web_shared_rest.py::test_the_table_view_words_in_the_new_screen_are_the_current_constants)",
    "id": "test_table_view_controls::test_the_view_settings_are_a_popover_that_marks_a_filtered_table",
    "confidence": null,
    "verdict": "통과",
-   "note": "통과 — 보기 설정은 표 작업 줄 끝 「표 보기 ▾」 팝오버이고, 「보기 적용」 으로 행이 줄면 단추 글 끝 표지 「필터」 · 거름 아이콘 · 잠김 풍선(FILTERED_NOTICE)이 서고 행 추가가 잠긴다. 표 위 · 아래에 설명 줄은 없다. 모든 값을 고른 거름은 행을 줄이지 않아 표지가 없다(4차 — 공용 ui/tableView 로 지금 view_of 판정 · 풍선을 맞춤, 기존 보유대수 · 비가동 일정 두 표)",
+   "note": "통과 — 보기 설정은 표 작업 줄 끝 「표 보기 ▾」 팝오버이고, 「보기 적용」 으로 행이 줄면 단추 글 끝 표지 「필터」 · 거름 아이콘 · 잠김 풍선(FILTERED_NOTICE)이 서고 행 추가가 잠긴다. 표 위 · 아래에 설명 줄은 없다. 모든 값을 고른 거름은 행을 줄이지 않아 표지가 없고 행 추가가 열려 더한 빈 행이 숨지 않는다(4차 — 공용 ui/tableView 로 지금 view_of 판정 · 풍선을 맞춤, 기존 보유대수 · 비가동 일정 두 표)",
    "sentence": "보기 설정은 접힘 줄이 아니라 「표 보기 ▾」 팝오버다(2026-11-09 사용자 보드 T5 — 부르는 쪽이 표 작업 줄 끝에 세운다). 필터가 걸린 동안은 단추 글 끝 표지 「필터」 와 풍선이 행 추가 · 삭제 잠김을 말하고, 표 위 · 아래에 설명 줄을 세우지 않는다(설계 규칙 UI"
   },
   {

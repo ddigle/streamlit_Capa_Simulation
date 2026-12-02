@@ -48,12 +48,19 @@ class ScreenBoundary extends Component<{ screen: string; onRetry: () => void; ch
 }
 
 const SCROLL = '__scroll'
+// 질의 키 첫 칸이 화면 id 와 다른 화면 — 「다시 시도」 가 비울 뿌리(모듈 색인 ['modules', …] · Space ['space', …]).
+const QUERY_ROOTS: Readonly<Record<string, readonly string[]>> = { internal_modules: ['modules'], space_status: ['space'] }
 
 export function ScreenHost(props: { tabKey: string; label: string; active: boolean; children: ReactNode }) {
   const section = useRef<HTMLElement>(null)
   const client = useQueryClient()
-  // 화면 창구 질의 키는 화면 id 로 시작한다(['voc', 'view', …]) — 그 화면 몫만 처음 꼴로 되돌린다.
-  const resetScreen = () => void client.resetQueries({ predicate: (query) => query.queryKey[0] === props.tabKey })
+  // 그 화면 몫 질의만 처음 꼴로 되돌린다 — 키 첫 칸이 화면 id(['voc', 'view', …])이거나 키에 화면 id 가 든 것(자리 상자
+  // ['pending', 'view', <화면>]), 첫 칸이 화면 id 와 다른 화면은 그 뿌리(QUERY_ROOTS). 껍데기 질의(['shell', …])는 두다.
+  const roots = QUERY_ROOTS[props.tabKey] ?? []
+  const resetScreen = () =>
+    void client.resetQueries({
+      predicate: (query) => query.queryKey.includes(props.tabKey) || roots.includes(String(query.queryKey[0])),
+    })
 
   useLayoutEffect(() => {
     if (!props.active || !section.current) return

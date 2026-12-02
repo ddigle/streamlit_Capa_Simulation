@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Popover } from '../../ui/stlike/stlike.tsx'
-import { narrowed, viewButton } from '../../ui/tableView.ts'
+import { viewButton, viewRows } from '../../ui/tableView.ts'
 import { send, SCREEN } from './api.ts'
 import { MultiSelect } from './controls.tsx'
 import { flash, MT, type ChangesPayload, type FlashKind, type Summary } from './masterTypes.ts'
@@ -77,15 +77,15 @@ export function Baseline(props: {
   useEffect(() => onDirty(dirty), [dirty, onDirty])
   // 표 고르기를 옮겨 이 편집표가 사라지면 적용 전 편집도 사라진다(지금 그리지 않은 위젯) — 탭 점을 걷는다.
   useEffect(() => () => onDirty(false), [onDirty])
-  const visible = useMemo(
-    () =>
-      shown
-        .map((row, index) => ({ row, index }))
-        .filter(({ row }) => (!applied.공정.length || applied.공정.includes(row[0])) && (!applied.분류.length || applied.분류.includes(row[1]))),
-    [shown, applied],
-  )
-  // 표지 · 잠김은 적용 보기가 행을 줄였을 때만(모든 값을 고른 거름은 아님 — 지금 view_of).
-  const filtered = narrowed(visible.length, shown.length)
+  // 표지 · 잠김은 적용 보기가 읽어 온 표의 행을 줄였을 때만(모든 값을 고른 거름은 아님 — 지금 view_of). 줄이지 않는 거름이면
+  // 모든 행(새로 더한 빈 행 포함)을 그대로 보인다 — 거름이 새 행을 숨기지 않게(지금 view_of 가 원본을 그대로 쓴다).
+  const { filtered, visible } = useMemo(() => {
+    const keeps = ({ row }: { row: Row }) =>
+      (!applied.공정.length || applied.공정.includes(row[0])) && (!applied.분류.length || applied.분류.includes(row[1]))
+    const entries = shown.map((row, index) => ({ row, index }))
+    const read = (data?.rows ?? shown).map((row, index) => ({ row, index }))
+    return viewRows(entries, read, keeps)
+  }, [shown, applied, data])
   const view = viewButton(filtered)
   const options = (at: 0 | 1) => [...new Set(shown.map((row) => row[at]).filter(Boolean))].map((value) => ({ value, label: value }))
   if (!data) return <p className="eqm-side-empty">…</p>

@@ -11,7 +11,7 @@ import { alertsStore } from '../../state/alerts.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Popover, StButton } from '../../ui/stlike/stlike.tsx'
-import { filterChoices, narrowed, viewButton } from '../../ui/tableView.ts'
+import { filterChoices, viewButton, viewRows } from '../../ui/tableView.ts'
 import { SCREEN } from './api.ts'
 import { MultiSelect } from './controls.tsx'
 import {
@@ -173,9 +173,12 @@ export function DowntimeTable(props: {
     }
   }, [dirty, sent, flushRef, payload])
 
-  const visible = useMemo(() => rows.filter((row) => matches(row, applied, columns)), [rows, applied, columns])
-  // 표지 · 잠김은 적용 보기가 행을 줄였을 때만(모든 값을 고른 거름은 아님 — 지금 view_of).
-  const filtered = narrowed(visible.length, rows.length)
+  // 표지 · 잠김은 적용 보기가 읽어 온 표의 행을 줄였을 때만(모든 값을 고른 거름은 아님 — 지금 view_of). 줄이지 않는 거름이면
+  // 모든 행(새로 더한 빈 행 포함)을 그대로 보인다 — 거름이 새 행을 숨기지 않게(지금 view_of 가 원본을 그대로 쓴다).
+  const { filtered, visible } = useMemo(
+    () => viewRows(rows, rows.filter((row) => row.at !== null), (row) => matches(row, applied, columns)),
+    [rows, applied, columns],
+  )
   const view = viewButton(filtered)
 
   if (!payload) return <div className="eq-dt" data-testid="equipment_small_downtime" />

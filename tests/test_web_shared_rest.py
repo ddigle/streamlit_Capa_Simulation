@@ -61,7 +61,10 @@ def _host(tmp_path: Path, database: Path) -> Any:
 
 @pytest.fixture
 def restore() -> Any:
+    """DB 경로 · 편집본 책(설비 · Space — 프로세스 메모리)을 시험 뒤 되돌린다 — 남은 편집본이 뒤 시험의
+    변경 목록(`shell_changes`)에 섞이지 않게."""
     from capa_simulation.api import app as api_app
+    from capa_simulation.api.space_draft import STORE
 
     before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH, api_app._SERVED["data_dir"])
     yield
@@ -69,6 +72,7 @@ def restore() -> Any:
     clear_equipment_repository()
     equipment_drafts.BOOK.clear()
     equipment_tables.clear()
+    STORE.clear()
 
 
 def _call(app: Any, method: str, path: str, body: Any = None) -> tuple[int, dict[str, Any]]:

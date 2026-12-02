@@ -32,3 +32,10 @@ export function filterChoices(values: readonly string[], chosen: readonly string
   if (values.length <= TABLE_VIEW.maxOptions) return values
   return chosen.length ? chosen : null
 }
+
+/** 보이는 행 — 거름이 읽어 온 표(`read`)의 행을 줄였을 때만 거르고, 줄이지 않으면 모든 행(새로 더한 빈 행 포함)을 그대로
+ *  보인다(지금 view_of 가 원본을 그대로 쓴다 — 모든 값을 고른 거름이 새 행을 숨기지 않게). */
+export function viewRows<T>(rows: readonly T[], read: readonly T[], keeps: (row: T) => boolean): { filtered: boolean; visible: readonly T[] } {
+  const filtered = narrowed(read.filter(keeps).length, read.length)
+  return { filtered, visible: filtered ? rows.filter(keeps) : rows }
+}
