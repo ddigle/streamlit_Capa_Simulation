@@ -517,8 +517,7 @@
     수가 빠지지 않는다. 필터가 걸린 동안 여러 줄 붙여넣기는 막고 상태 줄(`pasteFiltered`)로 알린다 — 판정은 feed `filters` 다
     (큰 표는 서버가 줄을 좁혀 `view.filtered` 로 알 수 없다, `eg_select.js` `selNarrowed` · `selOnPaste`).
   - 글(`texts` — 오류 문구는 그 표 형식의 하한·상한으로 채움, 「적용 전 변경」 같은 변경 목록 이름은 부르는 쪽이, 막대 단추 글
-    「적용 전」 은 `CHANGES_BUTTON` 하나 — 표 없는 껍데기 `texts_for_empty` 도 같은 두 글, 짓는 곳은 `services/edit_grid_texts` 이고
-    이 모듈은 재수출만 한다)과 팔레트
+    「적용 전」 은 `CHANGES_BUTTON` 하나 — 표 없는 껍데기 `texts_for_empty` 도 같은 두 글)과 팔레트
     (`palette` — CSS 의 `var(--eg-*)` 는 모두 여기, 찾기 일치 칸 새 토큰 `GRID_MATCH_FILL`)는 회차마다 껍데기에 싣는다.
   - 자산: 등록 JS 는 기능별 파일을 `JS_PARTS` 차례(`eg_pure` → `eg_select` → `eg_fill` → `eg_toolbar` → `eg_core`)로 잇고 주석만 든
     줄을 걷는다(`registered_js`). 맨 앞에는 공용 떠나기 신호 조각(`grid_shared_assets/leave.js` 의 `LEAVE_SECTIONS` — `<capa-leave>` ·

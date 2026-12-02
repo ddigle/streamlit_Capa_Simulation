@@ -560,9 +560,7 @@
     `percent` 표만 「85%」(소수점을 두 자리 옮긴 글로 읽는다 — 「99.99%」 → 0.9999), 하한·상한·정수 검사는 양식과 같은 값이면
     하지 않는다. 오류 코드 다섯(`num`·`finite`·`min`·`max`·`int`)이고 오류 칸은 적은 글이 그대로 남는다. 표시 형식은 이진 값
     그대로에서 반올림한다(Decimal `ROUND_HALF_UP` — JS `toFixed`·`toPrecision` 과 같다). 둘 다 `tests/fixtures/edit_grid_cases.json`
-    의 같은 사례를 같은 답으로 낸다(쌍둥이 시험 `test_edit_grid_service`·`test_edit_grid_assets`). 같은 파일의 `pure` 칸(구획 표지
-    · 단계 꼴)은 손 JS 순수 구획과 React 판 TS(`frontend/src/grid/core/`)가 함께 읽는다(`tests/test_grid_pure_cases_js.py` ·
-    `frontend/src/grid/core/cases.test.ts`).
+    의 같은 사례를 같은 답으로 낸다(쌍둥이 시험 `test_edit_grid_service`·`test_edit_grid_assets`).
   - **op**(`OP_NAMES`): `write`(줄 × 칸 직사각형에 값 덩어리를 `(i mod h, j mod w)` 로 되풀이 — 덩어리의 `null` 은 그 칸을 그대로
     둔다, 값 칸 `PASTE_CELL_LIMIT` 15,000 넘으면 버리고 안내)·`fill`(`src` 직사각형 + `dir` down·up·right·left — 원본에서 멀어지는
     차례 k 로 down·right 는 `k mod h`, up·left 는 `h-1-(k mod h)`, 원본 값은 서버의 지금 값(초안 ∪ 양식))·`clear`·`revert`(초안을
@@ -583,9 +581,6 @@
     서버가 가른다. 채우기는 보지 않는다). 글 칸 양식 값은 `GridIndex.text_values`(행렬 자리는
     NaN), 되머지는 글 칸을 글로, 지운 줄은 `removed_keys` 로 따로 읽는다. 주지 않은 표의 껍데기 · feed · op 반영은 그대로다(시험
     `tests/test_edit_grid_rows.py` · 쌍둥이 사례 `edit_grid_cases.json` 의 `kinds`).
-- `src/capa_simulation/services/edit_grid_texts.py` — 범용 편집 그리드 브라우저 글 표(`texts` · `texts_for_empty` · `CHANGES_BUTTON`
-  · `choice_error` — 오류 · 붙여넣기 · 채우기 · 되돌리기 알림, streamlit 모름). 지금 그리드 껍데기(`components/edit_grid` 는
-  재수출만)와 새 서버 편집본 창구(`api/grid_drafts`)가 같은 글을 싣는다.
 - `src/capa_simulation/services/edit_grid_payload.py` — 범용 편집 그리드가 보내는 두 data 의 꼴(streamlit 모름). 껍데기
   본문(`encode_table` — 분류 칸 사전 `dims`·표시명 `labels`·줄마다 고정 폭 64자 코드 `codes`, 값 사전 `vals`(0 번은 빈칸)·줄마다
   (값 코드 + 길이 1글자) RLE `runs`(63 넘는 런은 나눔), 중복 키 꼬리표 `dupes`)과 색인을 한 번에 짓는다(`build_base` — 캐시
