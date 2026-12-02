@@ -65,9 +65,12 @@ TAB: Final = "DB 등록"
 ALERTS_BLOCK: Final = f"{VIEW}@{TAB}/alerts"
 # 올림 칸 상한 — 지금 칸 고유 상한(`SOURCE_CSV_UPLOAD_LIMIT_MB`)과 같다.
 UPLOAD_LIMIT_BYTES: Final = 50 * 1024 * 1024
-# 올린 바이트를 쥐는 칸 수 끝 — 사람 · 탭마다 한 벌이고, 넘치면 오래 쓰지 않은 칸부터 놓는다(메모리
-# 끝).
-HELD_LIMIT: Final = 8
+# 올린 바이트를 쥐는 칸 — 사람 · 탭마다 한 벌이고 30분 쓰지 않으면 놓는다(지금 앱은 세션마다 쥔다).
+# 전체 끝은 동시 사용자(20명 — 다중 사용자 방향) · 탭 여럿보다 크게 칸 수로, 메모리 끝은 바이트로
+# 둔다 — 넘칠 때만 오래 쓰지 않은 칸부터 놓는다(다른 사람의 올림이 내 칸을 밀어내지 않게).
+HELD_TTL_SECONDS: Final = 30 * 60
+HELD_LIMIT: Final = 64
+HELD_BYTES_LIMIT: Final = 1024 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -86,23 +89,49 @@ class _Uploads:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._items: OrderedDict[tuple[str, str], Held] = OrderedDict()
+        self._touched: dict[tuple[str, str], float] = {}
+
+    def _expire(self, now: float) -> None:
+        """잠금을 쥔 채 — 30분 쓰지 않은 칸을 놓는다(차례가 쓴 차례라 앞에서부터)."""
+        while self._items:
+            who = next(iter(self._items))
+            if now - self._touched.get(who, now) <= HELD_TTL_SECONDS:
+                break
+            self._items.pop(who)
+            self._touched.pop(who, None)
 
     def put(self, who: tuple[str, str], held: Held) -> None:
+        import time
+
         with self._lock:
+            now = time.monotonic()
+            self._expire(now)
             self._items.pop(who, None)
             self._items[who] = held
-            while len(self._items) > HELD_LIMIT:
-                self._items.popitem(last=False)
+            self._touched[who] = now
+            size = sum(len(item.data) for item in self._items.values())
+            while len(self._items) > 1 and (
+                len(self._items) > HELD_LIMIT or size > HELD_BYTES_LIMIT
+            ):
+                gone, item = self._items.popitem(last=False)
+                self._touched.pop(gone, None)
+                size -= len(item.data)
 
     def get(self, who: tuple[str, str]) -> Held | None:
+        import time
+
         with self._lock:
+            now = time.monotonic()
+            self._expire(now)
             held = self._items.get(who)
             if held is not None:
                 self._items.move_to_end(who)
+                self._touched[who] = now
             return held
 
     def drop(self, who: tuple[str, str]) -> bool:
         with self._lock:
+            self._touched.pop(who, None)
             return self._items.pop(who, None) is not None
 
 

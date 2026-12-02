@@ -270,3 +270,33 @@ def test_a_viewer_is_refused_the_tab_the_upload_and_the_save_with_the_grade_text
     finally:
         grades.install_caller_source(held or request_context.api_caller)
     assert len(_repository().list_scenarios(include_archived=True)) == before
+
+
+def test_uploads_are_held_per_person_and_tab_and_not_pushed_out_by_others(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D9 — 올린 CSV 칸은 사람 · 탭마다 한 벌이다. 다른 사람 · 탭이 여럿(아홉 넘게) 올려도 내 칸을
+    밀어내지 않고(전체 끝은 칸 수 64 · 바이트 1GiB), 30분 쓰지 않은 칸만 놓는다."""
+    import time as clock
+
+    from capa_simulation.api import scenario_register as register
+
+    uploads = register._Uploads()
+    summary = None
+
+    def held(name: str, size: int = 10) -> register.Held:
+        return register.Held(name, f"{name}.csv", b"x" * size, summary)  # type: ignore[arg-type]
+
+    now = [1000.0]
+    monkeypatch.setattr(clock, "monotonic", lambda: now[0])
+    uploads.put(("me", "tab1"), held("mine"))
+    for index in range(20):
+        now[0] += 1
+        uploads.put((f"user{index}", "tab"), held(f"f{index}"))
+    found = uploads.get(("me", "tab1"))
+    assert found is not None and found.file_id == "mine"
+    now[0] += register.HELD_TTL_SECONDS - 1
+    assert uploads.get(("me", "tab1")) is not None, "쓰면 시간이 다시 선다"
+    now[0] += register.HELD_TTL_SECONDS + 1
+    assert uploads.get(("me", "tab1")) is None
+    assert uploads.get(("user0", "tab")) is None
