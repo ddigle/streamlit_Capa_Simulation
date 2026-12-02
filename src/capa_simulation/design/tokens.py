@@ -882,6 +882,62 @@ INTRO_PALETTE: Final[Mapping[str, str]] = MappingProxyType(
         "gap-down": "#7DA8FF",
     }
 )
+# ------------------------------------------------- Streamlit 프런트가 푼 차트 견본 값(새 서버)
+# Streamlit 1.63 프런트가 config.toml 두 테마로 Plotly 「streamlit」 견본의 자리표시를
+# 바꾸는 값을 지금 앱 화면에서 받아 적은 것이다. 새 서버(`api/figures.py`)는 Streamlit
+# 프런트 없이 그림을 실으므로 이 값으로 견본을 굽는다 — 앱 위젯 색이 아니라 지금 그림
+# 모습을 따라 하는 값이라 역할 토큰과 따로 둔다. 범주 색은 config.toml
+# `chartCategoricalColors`, 바탕 · 테두리 · 제목은 같은 테마 팔레트 값이다.
+_STREAMLIT_SEQUENTIAL_LIGHT: Final = (
+    "#e4f5ff", "#c7ebff", "#a6dcff", "#83c9ff", "#60b4ff",
+    "#3d9df3", "#1c83e1", "#0068c9", "#0054a3", "#004280",
+)  # fmt: skip
+_STREAMLIT_DIVERGING: Final = (
+    "#7d353b", "#bd4043", "#ff4b4b", "#ff8c8c", "#ffc7c7",
+    "#a6dcff", "#60b4ff", "#1c83e1", "#0054a3", "#004280",
+)  # fmt: skip
+STREAMLIT_CHART_THEMES: Final[Mapping[str, Mapping[str, Any]]] = MappingProxyType(
+    {
+        "light": MappingProxyType(
+            {
+                "categorical": ("#3F3F46", "#71717A", "#A1A1AA", "#D4D4D8"),
+                "sequential": _STREAMLIT_SEQUENTIAL_LIGHT,
+                "diverging": _STREAMLIT_DIVERGING,
+                "increasing": "#29b09d",
+                "decreasing": "#ff2b2b",
+                "total": "#0068c9",
+                "grid": "#e6eaf1",
+                "faded": "#808495",
+                "legend": "#262730",
+                "background": _LIGHT["SURFACE_PAGE"],
+                "faded_05": "rgba(24, 24, 27, 0.1)",
+                "background_mix": "rgba(251, 252, 253, 1)",
+                "border": _LIGHT["BORDER"],
+                "heading": _LIGHT["TEXT"],
+                "body": _LIGHT["TEXT"],
+            }
+        ),
+        "dark": MappingProxyType(
+            {
+                "categorical": ("#D4D4D8", "#A1A1AA", "#71717A", "#52525B"),
+                "sequential": tuple(reversed(_STREAMLIT_SEQUENTIAL_LIGHT)),
+                "diverging": _STREAMLIT_DIVERGING,
+                "increasing": "#7defa1",
+                "decreasing": "#ffabab",
+                "total": "#83c9ff",
+                "grid": "#31333F",
+                "faded": "#e6eaf1",
+                "legend": "#fafafa",
+                "background": _DARK["SURFACE_PAGE"],
+                "faded_05": "rgba(233, 233, 236, 0.1)",
+                "background_mix": "rgba(24, 24, 28, 1)",
+                "border": _DARK["BORDER"],
+                "heading": _DARK["TEXT"],
+                "body": _DARK["TEXT"],
+            }
+        ),
+    }
+)
 # ----------------------------------------------------------------------- 서체
 # Windows 전용 서체 하나만 지정하면 비Windows 클라이언트에서 서체와 컬럼 폭이 함께
 # 깨진다. 폴백 스택을 반드시 함께 넘긴다.

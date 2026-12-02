@@ -211,6 +211,9 @@ NAMED_WITHOUT_GOTO: dict[tuple[str, str], str] = {
         "src/capa_simulation/components/required_exclusion_notice.py",
         "alert_capacity_exclusions",
     ): LIST_HERE,
+    # 새 서버가 위 `report_layout_traces`(SC-03) 표지를 같은 글 · 같은 탭으로 짓는 자리(지문이
+    # 맞댄다).
+    ("src/capa_simulation/api/equipment_scenarios.py", "tab_alerts"): SAME_SCREEN,
 }
 
 

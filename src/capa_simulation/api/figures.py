@@ -9,14 +9,15 @@
   의 `bdata` 꾸린 배열 그대로 — 지문 대조 `scripts/fp_core.figure_block` 가 푼다). 응답의 `data` ·
   `layout`(견본 밖)은 지금 앱이 브라우저로 보내는 `proto.spec` 과 같다.
 - **견본(`layout.template`)만 서버가 고친다.** 지금 그림의 견본은 Streamlit 을 import 할 때 깔리는
-  `"streamlit"` 견본이고, 그 안의 색은 자리표시(`#000001`–`#000040`)다. 지금 앱에서는 Streamlit
-  프런트가 그리기 직전에 그 자리를 테마 색으로 바꾸고 견본 layout 에 축 · 여백 · 글꼴 기본값을
-  얹는다 (y 축 `automargin` 이 여기서 온다 — 없으면 공정 이름 눈금이 잘린다). 새 화면에는 Streamlit
-  프런트가 없으므로 그 손질을 여기서 테마마다 굽는다(`streamlit_template`). 값은 Streamlit 1.63
-  프런트가 `.streamlit/config.toml` 두 테마로 푼 것을 지금 앱 화면에서 받아 적은
-  것이다(`STREAMLIT_THEMES`). 범주 색이 넷뿐이라 다섯째부터 `"undefined"` 가 들어가는 것까지 지금
-  앱과 같게 둔다(결정 9 — 모습 개선은 옮긴 뒤 따로). Streamlit 의 마지막 손질 하나(제목 굵게)는 견본
-  밖이라 브라우저 감싸개 (`frontend/src/charts/prepare.ts`)가 한다.
+  `"streamlit"` 견본이고, 그 안의 색은 자리표시(번호 1–40 을 여섯 자리로 적은 `#0000NN`)다. 지금
+  앱에서는 Streamlit 프런트가 그리기 직전에 그 자리를 테마 색으로 바꾸고 견본 layout 에 축 · 여백 ·
+  글꼴 기본값을 얹는다 (y 축 `automargin` 이 여기서 온다 — 없으면 공정 이름 눈금이 잘린다). 새
+  화면에는 Streamlit 프런트가 없으므로 그 손질을 여기서 테마마다 굽는다(`streamlit_template`). 값은
+  Streamlit 1.63 프런트가 `.streamlit/config.toml` 두 테마로 푼 것을 지금 앱 화면에서 받아 적은
+  것이다(`STREAMLIT_THEMES` — 값은 색 토큰 모듈의 `STREAMLIT_CHART_THEMES`). 범주 색이 넷뿐이라
+  다섯째부터 `"undefined"` 가 들어가는 것까지 지금 앱과 같게 둔다(결정 9 — 모습 개선은 옮긴 뒤
+  따로). Streamlit 의 마지막 손질 하나(제목 굵게)는 견본 밖이라 브라우저 감싸개
+  (`frontend/src/charts/prepare.ts`)가 한다.
 - **trace 종류**: 그림 바닥이 받는 종류(`REGISTERED_TRACES` — `frontend/src/charts/traces.ts` 와
   같은 목록, 시험이 묶는다) 밖이면 짓지 않고 거절한다. 엔진(plotly.js-dist-min)은 모든 trace 를
   그리지만, 쓰는 것만 고른 묶음으로 바꾸면 plotly.js 가 등록 안 한 trace 를 오류 없이 산점도로
@@ -38,7 +39,7 @@ from __future__ import annotations
 import copy
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, Literal
 
@@ -82,7 +83,8 @@ class StreamlitTheme:
     increasing: str
     decreasing: str
     total: str
-    # 축 눈금 선 · 격자(`#000035`) · 흐린 글자(`#000036`, gray70) · 범례 글자(`#000037`, gray90).
+    # 축 눈금 선 · 격자(자리표시 35) · 흐린 글자(자리표시 36, gray70) · 범례 글자(자리표시 37,
+    # gray90).
     grid: str
     faded: str
     legend: str
@@ -104,50 +106,40 @@ STREAMLIT_HEADING_FONT: Final = (
 _TWO_SM: Final = 10.5
 _SM: Final = 12.25
 _MD: Final = 14
-_STREAMLIT_SEQUENTIAL_LIGHT: Final = (
-    "#e4f5ff", "#c7ebff", "#a6dcff", "#83c9ff", "#60b4ff",
-    "#3d9df3", "#1c83e1", "#0068c9", "#0054a3", "#004280",
-)  # fmt: skip
-_STREAMLIT_DIVERGING: Final = (
-    "#7d353b", "#bd4043", "#ff4b4b", "#ff8c8c", "#ffc7c7",
-    "#a6dcff", "#60b4ff", "#1c83e1", "#0054a3", "#004280",
-)  # fmt: skip
-STREAMLIT_THEMES: Final[Mapping[Mode, StreamlitTheme]] = {
-    "light": StreamlitTheme(
-        categorical=("#3F3F46", "#71717A", "#A1A1AA", "#D4D4D8"),
-        sequential=_STREAMLIT_SEQUENTIAL_LIGHT,
-        diverging=_STREAMLIT_DIVERGING,
-        increasing="#29b09d",
-        decreasing="#ff2b2b",
-        total="#0068c9",
-        grid="#e6eaf1",
-        faded="#808495",
-        legend="#262730",
-        background="#F7F8FA",
-        faded_05="rgba(24, 24, 27, 0.1)",
-        background_mix="rgba(251, 252, 253, 1)",
-        border="#DDE0E5",
-        heading="#18181B",
-        body="#18181B",
-    ),
-    "dark": StreamlitTheme(
-        categorical=("#D4D4D8", "#A1A1AA", "#71717A", "#52525B"),
-        sequential=tuple(reversed(_STREAMLIT_SEQUENTIAL_LIGHT)),
-        diverging=_STREAMLIT_DIVERGING,
-        increasing="#7defa1",
-        decreasing="#ffabab",
-        total="#83c9ff",
-        grid="#31333F",
-        faded="#e6eaf1",
-        legend="#fafafa",
-        background="#131316",
-        faded_05="rgba(233, 233, 236, 0.1)",
-        background_mix="rgba(24, 24, 28, 1)",
-        border="#35353E",
-        heading="#E9E9EC",
-        body="#E9E9EC",
-    ),
-}
+
+
+class _StreamlitThemes(Mapping[Mode, StreamlitTheme]):
+    """테마 둘 — 값은 색 토큰 모듈(`design/tokens.STREAMLIT_CHART_THEMES` — 색은 그 모듈에만)에 두고
+    처음 쓸 때 읽는다. 그 모듈은 Streamlit 을 끌어오므로 기동 · 껍데기 경로가 들이지 않게 늦춘다."""
+
+    def __init__(self) -> None:
+        self._built: dict[Mode, StreamlitTheme] | None = None
+
+    def _themes(self) -> dict[Mode, StreamlitTheme]:
+        if self._built is None:
+            from capa_simulation.design import tokens
+
+            self._built = {
+                mode: StreamlitTheme(**dict(tokens.STREAMLIT_CHART_THEMES[mode])) for mode in MODES
+            }
+        return self._built
+
+    def __getitem__(self, mode: Mode) -> StreamlitTheme:
+        return self._themes()[mode]
+
+    def __iter__(self) -> Iterator[Mode]:
+        return iter(MODES)
+
+    def __len__(self) -> int:
+        return len(MODES)
+
+
+STREAMLIT_THEMES: Final[Mapping[Mode, StreamlitTheme]] = _StreamlitThemes()
+
+
+def _placeholder(number: int) -> str:
+    """자리표시 색 글 — `#` 뒤에 번호를 여섯 자리 0 채움으로(번호 1–40)."""
+    return f"#{number:06d}"
 
 
 def placeholder_colors(palette: StreamlitTheme) -> dict[str, str]:
@@ -165,34 +157,35 @@ def placeholder_colors(palette: StreamlitTheme) -> dict[str, str]:
         (21, palette.diverging),
     ):
         for index in range(10):
-            colors[f"#{offset + index:06d}"] = values[index] if index < len(values) else "undefined"
-    colors.update(
-        {
-            "#000032": palette.increasing,
-            "#000033": palette.decreasing,
-            "#000034": palette.total,
-            "#000035": palette.grid,
-            "#000036": palette.faded,
-            "#000037": palette.legend,
-            "#000038": palette.background,
-            "#000039": palette.faded_05,
-            "#000040": palette.background_mix,
-        }
+            colors[_placeholder(offset + index)] = (
+                values[index] if index < len(values) else "undefined"
+            )
+    tail = (
+        palette.increasing,
+        palette.decreasing,
+        palette.total,
+        palette.grid,
+        palette.faded,
+        palette.legend,
+        palette.background,
+        palette.faded_05,
+        palette.background_mix,
     )
+    colors.update({_placeholder(32 + index): value for index, value in enumerate(tail)})
     return colors
 
 
-# 견본 밖에 남으면 안 되는 자리표시 색 — `placeholder_colors` 의 열쇠 그대로(`#000031` 은
+# 견본 밖에 남으면 안 되는 자리표시 색 — `placeholder_colors` 의 열쇠 그대로(번호 31 은
 # 자리표시가 아니다). Streamlit 프런트는 그림 JSON 글 전체에서 이 글을 `replaceAll` 로 바꾸므로
-# 앞뒤 글자와 상관없이 글 조각으로 찾는다. 진짜 검정 `#000000` 같은 보통 색은 걸리지 않는다.
+# 앞뒤 글자와 상관없이 글 조각으로 찾는다. 진짜 검정(번호 0) 같은 보통 색은 걸리지 않는다.
 PLACEHOLDER: Final = re.compile(
-    "|".join(re.escape(key) for key in sorted(placeholder_colors(STREAMLIT_THEMES["light"])))
+    "|".join(re.escape(_placeholder(number)) for number in (*range(1, 31), *range(32, 41)))
 )
 
 
 # 「streamlit」 견본의 범주 색 자리 — 받은 그림 견본의 colorway 가 이것이 아니면 Streamlit 이 깐
 # 견본이 아니다.
-STREAMLIT_TEMPLATE_COLORWAY: Final = tuple(f"#{index:06d}" for index in range(1, 11))
+STREAMLIT_TEMPLATE_COLORWAY: Final = tuple(_placeholder(index) for index in range(1, 11))
 
 
 def template_layout(palette: StreamlitTheme) -> dict[str, Any]:

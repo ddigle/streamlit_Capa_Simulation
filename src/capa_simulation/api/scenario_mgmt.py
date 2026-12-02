@@ -205,9 +205,9 @@ def _text(body: Mapping[str, Any], name: str, *, required: bool = False) -> str:
     if value is None:
         value = ""
     if not isinstance(value, str):
-        raise Refused(422, f"bad_{name}", f"{name} 는 글이어야 합니다.")
+        raise Refused(422, f"bad_{name}", f"{name} 칸은 글이어야 합니다.")
     if required and not value:
-        raise Refused(422, f"missing_{name}", f"{name} 가 없습니다.")
+        raise Refused(422, f"missing_{name}", f"{name} 칸이 없습니다.")
     return value
 
 

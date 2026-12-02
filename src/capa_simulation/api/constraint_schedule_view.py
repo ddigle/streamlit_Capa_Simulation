@@ -63,9 +63,9 @@ def parse_schedule(query: Mapping[str, str]) -> AskedSchedule:
         try:
             parsed = float(value)
         except ValueError as error:
-            raise ScheduleRequestError(f"bad_{name}", f"{name} 은 수입니다.") from error
+            raise ScheduleRequestError(f"bad_{name}", f"{name} 칸은 수입니다.") from error
         if not math.isfinite(parsed):
-            raise ScheduleRequestError(f"bad_{name}", f"{name} 은 수입니다.")
+            raise ScheduleRequestError(f"bad_{name}", f"{name} 칸은 수입니다.")
         return parsed
 
     def month(name: str) -> int | None:
@@ -75,7 +75,7 @@ def parse_schedule(query: Mapping[str, str]) -> AskedSchedule:
         if value == "0":
             return 0
         if not (value.isdigit() and len(value) == 6 and 1 <= int(value[4:]) <= 12):
-            raise ScheduleRequestError(f"bad_{name}", f"{name} 은 YYYYMM 이거나 0 입니다.")
+            raise ScheduleRequestError(f"bad_{name}", f"{name} 칸은 YYYYMM 이거나 0 입니다.")
         return int(value)
 
     concurrent_raw = text("s_concurrent")
@@ -104,7 +104,7 @@ def parse_schedule(query: Mapping[str, str]) -> AskedSchedule:
 def _check(name: str, value: float, bounds: tuple[float, float]) -> float:
     if not bounds[0] <= value <= bounds[1]:
         raise ScheduleRequestError(
-            f"bad_{name}", f"{name} 은 {bounds[0]:g} ~ {bounds[1]:g} 사이입니다."
+            f"bad_{name}", f"{name} 칸은 {bounds[0]:g} ~ {bounds[1]:g} 사이입니다."
         )
     return value
 

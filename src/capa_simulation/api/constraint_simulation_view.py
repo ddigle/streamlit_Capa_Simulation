@@ -104,7 +104,7 @@ def _month(query: Mapping[str, str], name: str) -> int | None:
         return None
     value = value.replace("-", "")
     if not _MONTH.match(value) or not 1 <= int(value[4:]) <= 12:
-        raise RequestError(f"bad_{name}", f"{name} 은 YYYYMM 입니다.")
+        raise RequestError(f"bad_{name}", f"{name} 칸은 YYYYMM 입니다.")
     return int(value)
 
 
@@ -115,9 +115,9 @@ def _number(query: Mapping[str, str], name: str) -> float | None:
     try:
         number = float(value)
     except ValueError as error:
-        raise RequestError(f"bad_{name}", f"{name} 은 수입니다.") from error
+        raise RequestError(f"bad_{name}", f"{name} 칸은 수입니다.") from error
     if not math.isfinite(number):
-        raise RequestError(f"bad_{name}", f"{name} 은 수입니다.")
+        raise RequestError(f"bad_{name}", f"{name} 칸은 수입니다.")
     return number
 
 
@@ -126,7 +126,7 @@ def _flag(query: Mapping[str, str], name: str) -> bool | None:
     if value is None:
         return None
     if value.lower() not in _FLAG:
-        raise RequestError(f"bad_{name}", f"{name} 은 1 · 0 입니다.")
+        raise RequestError(f"bad_{name}", f"{name} 칸은 1 · 0 입니다.")
     return _FLAG[value.lower()]
 
 
@@ -189,7 +189,7 @@ def half_up(value: float) -> int:
 
 def _in_range(name: str, value: float, bounds: tuple[float, float]) -> float:
     if not bounds[0] <= value <= bounds[1]:
-        raise RequestError(f"bad_{name}", f"{name} 은 {bounds[0]:g} ~ {bounds[1]:g} 사이입니다.")
+        raise RequestError(f"bad_{name}", f"{name} 칸은 {bounds[0]:g} ~ {bounds[1]:g} 사이입니다.")
     return value
 
 

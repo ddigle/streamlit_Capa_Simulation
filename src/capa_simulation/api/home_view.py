@@ -119,9 +119,9 @@ def _json_list(raw: str | None, name: str) -> list[Any] | None:
     try:
         value = json.loads(raw)
     except ValueError as error:
-        raise HomeQueryError(422, "bad_query", f"{name} 는 JSON 목록이어야 합니다.") from error
+        raise HomeQueryError(422, "bad_query", f"{name} 칸은 JSON 목록이어야 합니다.") from error
     if not isinstance(value, list):
-        raise HomeQueryError(422, "bad_query", f"{name} 는 JSON 목록이어야 합니다.")
+        raise HomeQueryError(422, "bad_query", f"{name} 칸은 JSON 목록이어야 합니다.")
     return value
 
 
@@ -152,7 +152,7 @@ def parse_query(query: Mapping[str, str]) -> HomeQuery:
         elif raw in ("0", "false"):
             toggles[key] = False
         else:
-            raise HomeQueryError(422, "bad_query", f"{name} 는 1 · 0 이어야 합니다.")
+            raise HomeQueryError(422, "bad_query", f"{name} 칸은 1 · 0 이어야 합니다.")
     basis = query.get("basis") or PRODUCT_SHARE_BASIS_DEFAULT
     # 모르는 값(예전 세션에 남은 값)은 기본 단위로 읽는다 — 화면 파일과 같다.
     if basis not in PRODUCT_SHARE_BASES:
