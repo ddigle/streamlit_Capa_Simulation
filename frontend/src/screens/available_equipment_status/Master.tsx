@@ -129,15 +129,23 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
 
   // 편집본을 연다 — 화면이 보일 때마다(살려 둔 화면은 effect 가 다시 돈다) 그리고 같은 탭의 다른 요청이 설비 편집본을 새 저장본에서
   // 다시 세워 옛 번호가 거절됐을 때(draft_moved). 편집본은 그 탭 하나(설비 마스터 · Space 배치)라 Space 가 옮긴 자리도 여기 선다.
-  // 다시 열 때(처음 연 뒤)는 비가동 일정 작은 편집표도 다시 읽는다 — 표 밖(Space 이름 바꿈 · 버리기)이 그 표를 바꿨을 수 있다.
+  // 다시 열 때(처음 연 뒤) 표 밖(Space 이름 바꿈 · 버리기 · 다시 세움)이 편집본을 바꿨으면(번호 · 판이 다름) 비가동 일정 작은 편집표도
+  // 다시 읽는다. 바뀐 것이 없으면 다시 읽지 않는다 — 숨었다 돌아온 화면의 적용 전 편집이 그대로 남는다(R8 — 표지와 같이 산다).
   const openedOnce = useRef(false)
+  // 이 화면이 마지막으로 받은 편집본 번호 · 판(열기 · op · 저장 답 모두) — 다시 열 때 견준다.
+  const held = useRef<{ id: string | null; rev: number | null }>({ id: null, rev: null })
+  useEffect(() => {
+    held.current = { id: draft?.draft_id ?? null, rev }
+  }, [draft, rev])
   const reopen = useCallback(
     (alive: () => boolean) =>
       send<Opened>('POST', '/equipment/drafts')
         .then((payload) => {
           if (!alive()) return
+          const before = held.current
           adopt(payload)
-          if (openedOnce.current) setTableEpoch((value) => value + 1)
+          const moved = before.id !== payload.draft_id || before.rev !== payload.rev
+          if (openedOnce.current && moved) setTableEpoch((value) => value + 1)
           openedOnce.current = true
           if (payload.result) flash(payload.result.text, payload.result.kind)
         })
