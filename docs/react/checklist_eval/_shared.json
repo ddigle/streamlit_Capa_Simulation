@@ -5,10 +5,9 @@
   "해당 없음": 23,
   "확인 안 함": 15,
   "장치": 99,
-  "코드": 58,
-  "통과": 45,
+  "코드": 61,
+  "통과": 48,
   "부분": 6,
-  "다른 화면": 6,
   "미구현": 24
  },
  "rows": [
@@ -887,56 +886,56 @@
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "같은 함수(module_window_page 가 지금 module_runtime.run_module_page · module_api 를 그대로 부름)",
    "id": "test_module_api::test_a_failed_callback_leaves_its_marker_in_the_session",
    "confidence": null,
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 모듈 화면(internal_modules — R1 새 앱 안 창) 몫",
+   "verdict": "코드",
+   "note": "콜백 실패 표지 · 다음 회차 맨 위 카드 — 견본에 실패 콜백이 없어 브라우저로는 안 봄",
    "sentence": "(a failed callback leaves its marker in the session)"
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "같은 함수(module_window_page 가 지금 module_runtime.run_module_page · module_api 를 그대로 부름)",
    "id": "test_module_api::test_guard_turns_an_error_into_a_card_in_place",
    "confidence": null,
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 모듈 화면(internal_modules — R1 새 앱 안 창) 몫",
+   "verdict": "코드",
+   "note": "ctx.guard 카드 — 견본 demo_ok 표 프래그먼트는 오류 없이 섬",
    "sentence": "(guard turns an error into a card in place)"
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_module_window.py — 손님 화면 본문 = 지금 app.py) · 브라우저(worklog w5-module-window walk_modules — 견본 모듈 창)",
    "id": "test_module_api::test_the_demo_ok_page_stands_on_its_own",
    "confidence": null,
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 모듈 화면(internal_modules — R1 새 앱 안 창) 몫",
+   "verdict": "통과",
+   "note": "demo_ok 첫 화면이 창 안에 선다(글 · 단추 · 지표 · 표)",
    "sentence": "견본은 빈 데이터 자리로 선다(모듈 시험이 빈 tmp 뿌리로 도는 것과 같다)."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_module_window.py — 손님 화면 본문 = 지금 app.py) · 브라우저(worklog w5-module-window walk_modules — 견본 모듈 창)",
    "id": "test_module_api::test_the_header_draws_no_badge_line_and_makes_no_session_key",
    "confidence": null,
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 모듈 화면(internal_modules — R1 새 앱 안 창) 몫",
+   "verdict": "통과",
+   "note": "머리말은 제목 하나(창 안에서도 숨김) · 거짓 MO-02 없음",
    "sentence": "머리말은 제목 하나다. 성숙도 L0 · L1 의 「구현중」 은 본문 배지 줄로 그리지 않는다 — 사이드바 라벨 「(구현중)」 · 화면 탭 표지가 말한다(창구 1.2 — 2026-11-10 보드 Q-5). 넘기던 모듈의 호출은 그대로 돈다."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "브라우저(worklog w5-module-window walk_modules — 견본 모듈 창)",
    "id": "test_module_helpers::test_the_demo_ok_buttons_report_unavailable_off_the_operating_server",
    "confidence": null,
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 모듈 화면(internal_modules — R1 새 앱 안 창) 몫",
+   "verdict": "통과",
+   "note": "운영 밖 창 안 「올리기」 · 「조회」 가 카드 없이 까닭을 적는다",
    "sentence": "운영 서버 밖(개발 · 시험)에서 견본 단추는 화면을 깨지 않고 「쓸 수 없음」 을 적는다."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "같은 함수(module_window_page 가 지금 module_runtime.run_module_page · module_api 를 그대로 부름)",
    "id": "test_module_helpers::test_the_demo_ok_buttons_round_trip_through_the_store",
    "confidence": null,
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 모듈 화면(internal_modules — R1 새 앱 안 창) 몫",
+   "verdict": "코드",
+   "note": "S3 없이 도는 시험 빌드 — 도움 함수(module_helpers)는 손님과 같은 프로세스의 같은 함수",
    "sentence": "(the demo ok buttons round trip through the store)"
   },
   {

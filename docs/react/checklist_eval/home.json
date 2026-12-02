@@ -2,14 +2,14 @@
  "about": "HOME 점검표 처분 기록(React 판 2차 · 화면 갈래 home-view, 2026-12-02). 보기 몫(test_home_page · 칩 · 공정 필터 · 시나리오 바꿈 · 요약 엑셀 등)은 항목마다 손으로 가르고, HOME 설정 팝업(쓰기) 몫은 「다른 화면」(설정 갈래), 다른 화면 · 바깥 틀 파일은 파일 단위로 가른다. 낱말: 통과 · 부분 · 장면(표본에 없는 장면 — 같은 함수) · 장치(Streamlit 회차 · 캐시 장치 — 새 서버에 없음) · 코드 · 다른 화면 · 미확인(이 웨이브 몫 — 확인 못 함) · 미구현(이 웨이브 몫 — 짓지 않음, 실패). 근거: 브라우저(머리 없는 Chrome C01–C21) · 서버 시험(tests/test_web_home_view.py) · 지문(등록표 덩이 대조) · 엑셀 대조 · 같은 함수 · 단위 시험(home.test.ts).",
  "scope": "HOME 604항목 전부",
  "summary": {
-  "다른 화면": 438,
+  "다른 화면": 435,
   "부분": 28,
   "장치": 37,
-  "통과": 85,
+  "통과": 86,
   "장면": 11,
   "미확인": 3,
   "해당 없음": 1,
-  "코드": 1
+  "코드": 3
  },
  "rows": [
   {
@@ -2624,29 +2624,29 @@
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "같은 함수(module_window_page 가 지금 module_runtime.run_module_page · module_api 를 그대로 부름)",
    "id": "test_module_runtime::test_a_base_exception_outside_exception_is_a_card_and_the_session_goes_on",
    "confidence": "상",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
+   "verdict": "코드",
+   "note": "",
    "sentence": "`asyncio.CancelledError` 는 `Exception` 이 아니다(3.8~)."
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_module_window.py — 손님 화면 본문 = 지금 app.py) · 브라우저(worklog w5-module-window walk_modules — 견본 모듈 창)",
    "id": "test_module_runtime::test_a_crashing_page_shows_only_its_card_and_the_app_goes_on",
    "confidence": "상",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
+   "verdict": "통과",
+   "note": "고장 화면은 창 안 카드뿐 — 바깥 틀 · 다른 창 · 계산 화면(손님 런타임이 선 뒤)이 그대로 선다",
    "sentence": "(a crashing page shows only its card and the app goes on)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "같은 함수(module_window_page 가 지금 module_runtime.run_module_page · module_api 를 그대로 부름)",
    "id": "test_module_runtime::test_system_exit_in_a_page_is_a_card_and_the_session_goes_on",
    "confidence": "상",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
+   "verdict": "코드",
+   "note": "",
    "sentence": "(system exit in a page is a card and the session goes on)"
   },
   {

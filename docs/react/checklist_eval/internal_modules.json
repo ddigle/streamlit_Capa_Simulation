@@ -1,29 +1,28 @@
 {
  "about": "React 판 점검표 처분 기록 — 웨이브 A(2026-12-02). 처분: 통과(시험 · 브라우저 · 지문) · 코드(코드를 읽어 확인) · 부분 · 실패(아직 없음) · 해당 없음(D7 자리 상자 — 합성 샘플 보기는 옮기지 않음) · 다른 화면(그 갈래 몫) · 장치(Streamlit 회차 장치). 짓는 곳 worklog/react-trial/rs-wave-a/make_checklist_eval.py.",
- "scope": "모듈 점검표 5항목 전부",
+ "scope": "모듈 점검표 8항목 전부(5차 module-window 가 모듈 창 시험 셋을 더함)",
  "summary": {
-  "해당 없음": 1,
   "부분": 1,
-  "통과": 2,
-  "코드": 1
+  "통과": 5,
+  "코드": 2
  },
  "rows": [
   {
    "owner": "internal_modules",
-   "evidence": "",
+   "evidence": "브라우저(worklog w5-module-window walk_modules — 견본 모듈 창) · 코드",
    "id": "test_grade_ui_modules::test_a_low_grade_uploads_and_queries_from_a_module_and_the_work_log_names_them",
    "confidence": "중",
-   "verdict": "해당 없음",
-   "note": "모듈 화면 창 자체는 이번 판에 자리 상자(R1)",
+   "verdict": "부분",
+   "note": "모듈 화면 창이 서서 견본 「올리기」 · 「조회」 가 까닭을 적고 등급 판정은 서지 않는다(손님은 등급을 보지 않음 — 모듈은 열람부터). 작업 기록의 사람 · 등급 이름은 통합인증 · 감사 기록기 몫(시험 빌드 밖)",
    "sentence": "열람 · 실무자도 모듈 안에서 올리고 조회한다 — 등급 판정(`grades.require`)이 한 번도 서지 않고, 작업 기록에는 그 사람 · 그 등급 · 대상 모듈 · 결과 낱말과 크기만 남는다(파일 이름 · 값 "
   },
   {
    "owner": "internal_modules",
-   "evidence": "서버 시험(tests/test_web_wave_a.py)",
+   "evidence": "서버 시험(tests/test_web_module_window.py — 손님 화면 본문 = 지금 app.py) · 브라우저(worklog w5-module-window walk_modules — 견본 모듈 창) · 코드(손님에 등급 벽 없음)",
    "id": "test_grade_ui_modules::test_every_grade_opens_the_module_index_and_the_module_page_alike",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "색인은 등급과 무관하게 선다 — 모듈 화면은 자리 상자",
+   "verdict": "코드",
+   "note": "색인 · 모듈 화면 창 모두 선다. 등급 넷 판 브라우저는 통합인증 켜짐 몫 — 손님 스크립트는 등급을 보지 않아 판이 같다",
    "sentence": "실제 `app.py` 로 색인 화면과 견본 모듈 화면을 연다 — 등급 넷 모두 멈춤 글 없이 같은 단추가 선다(모듈은 열람부터 · 모듈 멈춤은 없다 — 2차 정한 것)."
   },
   {
@@ -52,6 +51,33 @@
    "verdict": "코드",
    "note": "머리 설명 줄 없음 · Guide 는 바깥 틀 머리 단추(has_guide)",
    "sentence": "DB 없이 서는 모듈 색인으로 본다 — 머리 설명 줄이 없고 Guide 단추가 그 말을 연다."
+  },
+  {
+   "owner": "internal_modules",
+   "evidence": "서버 시험(tests/test_web_module_window.py — 손님 화면 본문 = 지금 app.py) · 브라우저(worklog w5-module-window walk_modules — 견본 모듈 창)",
+   "id": "test_web_module_window::test_every_demo_page_draws_the_same_body_in_the_window_as_in_the_current_app",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "5차 module-window 가 더한 시험 — 견본 화면 다섯의 본문 · MO-02 가 지금 app.py 와 같다",
+   "sentence": "견본 모듈 화면 다섯을 지금 `app.py` 와 손님 스크립트로 돌리면 본문 요소와 키 알림이 같다."
+  },
+  {
+   "owner": "internal_modules",
+   "evidence": "서버 시험 · 브라우저(worklog w5-module-window walk_modules — 견본 모듈 창)",
+   "id": "test_web_module_window::test_the_copy_button_declared_before_the_guest_runtime_still_stands_in_the_window",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "5차 module-window 가 더한 시험 — 같은 프로세스 꼴 고유(새 서버가 먼저 들인 Components v2)",
+   "sentence": "복사 단추 모듈을 손님 런타임보다 먼저 들였어도 손님이 제 등록부에 다시 선언해 카드가 선다."
+  },
+  {
+   "owner": "internal_modules",
+   "evidence": "서버 시험 · 브라우저(worklog w5-module-window walk_modules — 견본 모듈 창)",
+   "id": "test_web_module_window::test_the_failure_card_and_the_key_alert_stand_in_the_window",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "5차 module-window 가 더한 시험",
+   "sentence": "창 안에서도 패키지 없는 화면은 오류 카드로, 접두 없는 키를 만든 화면은 그 주소를 단 MO-02 표지를 낸다."
   }
  ]
 }
