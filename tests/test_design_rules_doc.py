@@ -4060,7 +4060,6 @@ def test_the_layout_print_first_cut_is_a_ui_acc_04_exception_in_v1_51() -> None:
     시험이 선다. 같은 판에서 답(결정 보드 B2 · 인쇄 물음 보드 P1 · P4)을 받아 예외(줄인 배율의 모듈
     묶음은 한 객체 · 빠진 이름은 알림창 · 제목 칸)와 지금 값(A4 6 · A3 7pt)을 고쳐 썼다."""
     document = _text()
-    assert "판 v1.51" in document.split("\n## 1. ")[0]
     rule = {rule.id: rule for rule in _rules()}["UI-ACC-04"]
     exception = rule.fields["예외"][0]
     assert "레이아웃 인쇄(2026-12-01 첫 판)" in exception
@@ -4083,6 +4082,31 @@ def test_the_layout_print_first_cut_is_a_ui_acc_04_exception_in_v1_51() -> None:
         "인쇄 물음 보드 P1 ~ P6",
     ):
         assert phrase in v151, phrase
+
+
+def test_the_heaviest_bundle_look_is_a_ui_acc_04_print_rule_in_v1_52() -> None:
+    """v1.52 — 12-02 배포 점검 보드 D2 (다): 줄인 배율 한 객체 묶음의 상자 꼴은 모듈 가운데 가장
+    무거운 상태(차례는 `print_fit.js` 표 한 곳). 크기 상한을 올리지 않고 같은 규칙의 인쇄 글을
+    다듬어 넣었다 — 판 기록이 다듬은 곳과 규칙 수를 적는다(판 머리는 v1.51 시험에서 옮김)."""
+    document = _text()
+    assert "판 v1.52" in document.split("\n## 1. ")[0]
+    rule = {rule.id: rule for rule in _rules()}["UI-ACC-04"]
+    assert "줄인 배율의 모듈 묶음은 한 객체(가장 무거운 상태)" in rule.fields["예외"][0]
+    code = (
+        PROJECT_ROOT / "src/capa_simulation/components/space_layout_editor_assets/print_fit.js"
+    ).read_text(encoding="utf-8")
+    assert re.search(r"^const PRINT_BUNDLE_LOOKS = ", code, re.MULTILINE)
+    history = _chapter(document, 8)
+    v152 = history[history.index("- **v1.52 — 2026-12-02.**") :]
+    for phrase in (
+        "배포 점검 보드 D2 (다)",
+        "반출 · 정지 > 반입 전 > 보통",
+        "PRINT_BUNDLE_LOOKS",
+        "tests/test_doc_budget.py",
+        "규칙 83",
+        "MUST 48",
+    ):
+        assert phrase in v152, phrase
 
 
 def test_the_rule_chapters_name_the_developer_for_the_old_manager_sense() -> None:
