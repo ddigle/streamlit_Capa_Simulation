@@ -114,7 +114,9 @@ export function EquipmentTab(props: { active: boolean }) {
     }
   }
 
-  const toolData = tools.data && tools.data.scenario?.id === chosenScenario ? tools.data : undefined
+  // 다른 시나리오를 고른 뒤 그 값이 오기 전(앞 값을 쥔 동안)에는 불러오기 · 쓰기를 잠근다 — 앞 시나리오에 닿지 않게.
+  const settling = view.isPlaceholderData
+  const toolData = !settling && tools.data && tools.data.scenario?.id === chosenScenario ? tools.data : undefined
 
   return (
     <div className="smg-equipment" data-key="equipment_scenario_tab">
@@ -146,7 +148,7 @@ export function EquipmentTab(props: { active: boolean }) {
             name="equipment_scenario_manage_revision"
           />
           <div className="smg-actions">
-            <Popover label={texts.load ?? '이 리비전 불러오기'} icon="download" name="equipment_scenario_manage_load">
+            <Popover label={texts.load ?? '이 리비전 불러오기'} icon="download" name="equipment_scenario_manage_load" disabled={settling}>
               {(close) => (
                 <>
                   <Caption>

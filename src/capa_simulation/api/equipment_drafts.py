@@ -681,7 +681,10 @@ def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
     # 쌍을 든 탭은 새 최신으로 옮긴다(지금 앱 — 저장한 세션이 새 리비전으로, 3차 eq-scenario).
     from capa_simulation.api.equipment_scenario_tools import follow_after_save
 
-    follow = follow_after_save(basis.equipment_scenario_id)
+    follow = follow_after_save(
+        basis.equipment_scenario_id,
+        result.schedule.schedule_revision_id if result.schedule is not None else None,
+    )
     return {"saved": True, "message": message, "draft": reopened, "follow": follow}
 
 

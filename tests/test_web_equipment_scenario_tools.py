@@ -398,3 +398,23 @@ def test_a_stale_popup_save_offers_loading_the_latest_beside_the_warning(world: 
     assert save["load_latest"]["schedule_revision_id"] == _revision_id(repository, 2)
     assert save["has_changes"] is False
     assert save["help"].startswith("저장할 변경이 없습니다. ")
+
+
+def test_only_a_schedule_save_moves_a_pinned_pair() -> None:
+    """제 저장 뒤 쌍 옮기기 — 일정 리비전을 쓴 저장만 그 시나리오를 든 탭의 쌍을 새 리비전으로
+    옮기고, 공통 칸만 쓴 저장(일정 리비전 없음) · 쌍 없는 탭 · 다른 시나리오를 든 탭은 그대로다."""
+    from capa_simulation.api import equipment_scenarios
+    from capa_simulation.api.equipment_scenario_tools import follow_after_save
+
+    token = equipment_scenarios._CURRENT_PAIR.set((OPERATIONS, "rev-1"))
+    try:
+        assert follow_after_save(OPERATIONS, "rev-2") == {
+            "scenario_id": OPERATIONS,
+            "schedule_revision_id": "rev-2",
+        }
+        assert follow_after_save(OPERATIONS, None) is None
+        assert follow_after_save(OPERATIONS, "rev-1") is None
+        assert follow_after_save("other", "rev-9") is None
+    finally:
+        equipment_scenarios._CURRENT_PAIR.reset(token)
+    assert follow_after_save(OPERATIONS, "rev-2") is None

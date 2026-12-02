@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
 from test_web_space_status import _api, _fresh, _get, fleet  # noqa: F401 — 시험 바탕을 같이 쓴다
@@ -50,3 +51,56 @@ def test_a_process_this_screen_lacks_keeps_everything_and_says_so(fleet: Path) -
     assert row["selected"] == [] and row["missing"] == ["DEMO 없는 공정"]
     assert row["icon"] == "filter_alt_off"
     assert row["value"] == f"전체 {len(row['options'])}공정"
+
+
+def test_a_filtered_floor_edit_applies_only_the_moved_unit(fleet: Path) -> None:  # noqa: F811
+    """공정 필터를 건 층 편집기는 거른 호기만 싣고, 같은 필터로 보낸 적용은 옮긴 호기 하나만
+    편집본에 얹는다(지금 화면 — 같은 회차의 거른 행으로 편집기 · 적용을 함께 짓는다). 필터 없이 보낸
+    적용은 편집기 epoch 가 달라 「다시 서는 사이」 로 거절한다."""
+    from asgi_driver import http
+
+    from capa_simulation.api import space_editor
+    from capa_simulation.services.fab_layout import floor_param
+
+    app = _api(fleet)
+    located = space_editor.open_context(str(fleet), today=None, as_of=None, basis=None).rows[
+        "located"
+    ]
+    first = located.iloc[0]
+    process = str(first["공정소분류"])
+    floor = floor_param((str(first["동"]), str(first["층"])))
+    query = f"process={quote(process)}"
+    editor = _get(app, f"/space/floors/{floor}/editor?{query}")["editor"]["data"]
+    everything = _get(app, f"/space/floors/{floor}/editor")["editor"]["data"]
+    assert 0 < len(editor["items"]) <= len(everything["items"])
+    unit = next(item for item in editor["items"] if item["placed"] and not item["group"])
+    change = {key: unit[key] for key in ("id", "x", "y", "w", "h")}
+    body = {
+        "epoch": editor["epoch"],
+        "cells": [],
+        "changes": [change],
+        "ghosts": [],
+        "renames": [],
+        "canvas": None,
+        "marks": None,
+        "groupLabels": [],
+        "stack": None,
+    }
+
+    def apply(path: str) -> dict[str, Any]:
+        answer = http(
+            app,
+            "POST",
+            f"/api/v1{path}",
+            body=json.dumps(body).encode(),
+            headers={"content-type": "application/json"},
+        )
+        assert answer.status == 200
+        result: dict[str, Any] = json.loads(answer.body)["data"]
+        return result
+
+    if editor["epoch"] != everything["epoch"]:
+        assert apply(f"/space/floors/{floor}/apply")["accepted"] is False
+    accepted = apply(f"/space/floors/{floor}/apply?{query}")
+    assert accepted["accepted"] is True, accepted
+    assert accepted["draft"]["changes"] == 1

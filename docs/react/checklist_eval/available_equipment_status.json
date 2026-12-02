@@ -3,13 +3,13 @@
  "scope": "가용설비 현황 466항목 전부(_shared 는 다른 갈래 몫)",
  "summary": {
   "다른 화면": 95,
-  "부분": 16,
+  "부분": 17,
   "실패": 63,
-  "장치": 90,
+  "장치": 91,
   "손으로": 45,
   "장면": 100,
-  "통과": 49,
-  "코드": 8
+  "통과": 48,
+  "코드": 7
  },
  "rows": [
   {
@@ -158,7 +158,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "worklog w3-eq-scenario/browse_eq.py b3 · nd2 C(머리 띠 꼬리 「미저장 변경」)",
+   "evidence": "worklog w3-eq-scenario/browse_eq.py b5 · nd5(390+어둠) C(머리 띠 꼬리 「미저장 변경」)",
    "id": "test_app_navigation::test_the_header_marks_unsaved_edits",
    "confidence": "하",
    "verdict": "부분",
@@ -2975,7 +2975,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "tests/test_web_equipment_scenario_tools.py 팝업 머리 · worklog w3-eq-scenario/browse_eq.py b3 · nd2 B",
+   "evidence": "tests/test_web_equipment_scenario_tools.py 팝업 머리 · worklog w3-eq-scenario/browse_eq.py b5 · nd5(390+어둠) B",
    "id": "test_equipment_scenario_session::test_a_new_session_opens_the_latest_official_release",
    "confidence": "중",
    "verdict": "통과",
@@ -3029,7 +3029,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "worklog w3-eq-scenario/browse_eq.py b3 · nd2 C(follow_after_save)",
+   "evidence": "tests/test_web_equipment_scenario_tools.py(test_only_a_schedule_save_moves_a_pinned_pair) · worklog w3-eq-scenario/browse_eq.py b5 · nd5(390+어둠) C(팝업 · 설비 마스터 저장 뒤 쌍 r4 → r5)",
    "id": "test_equipment_scenario_session::test_an_own_schedule_save_moves_the_selection_and_a_common_save_keeps_it",
    "confidence": "중",
    "verdict": "통과",
@@ -3059,8 +3059,8 @@
    "evidence": "tests/test_web_equipment_scenario_tools.py(쌍 r1 → 배지 「최신 r2 있음」)",
    "id": "test_equipment_scenario_session::test_someone_elses_save_into_my_scenario_keeps_my_pin_and_marks_it_stale",
    "confidence": "중",
-   "verdict": "통과",
-   "note": "3차 eq-scenario",
+   "verdict": "부분",
+   "note": "3차 eq-scenario — 쌍을 든 탭만 고정 — 쌍을 싣지 않은 탭(새 세션 기본값)은 공식 발행을 따라간다",
    "sentence": "남이 내 시나리오에 일정을 저장하면 세션은 고른 리비전 그대로다(고정) — 「최신 r2 있음」."
   },
   {
@@ -3074,11 +3074,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "unsaved · 조건 줄 배지는 요청 쌍의 세션 목록으로 짓는다",
+   "evidence": "",
    "id": "test_equipment_scenario_session::test_the_badge_turns_when_someone_else_publishes_in_the_same_run",
    "confidence": "상",
-   "verdict": "코드",
-   "note": "3차 eq-scenario",
+   "verdict": "장치",
+   "note": "3차 eq-scenario — 같은 회차가 없다 — 배지는 껍데기 상태 30초 다시 묻기 · 화면 이동 때 바뀐다",
    "sentence": "공식이 바뀌면 고정한 세션 줄은 그 회차에 「최신 r2 있음」 으로 바뀐다 — 줄을 페이지가 그 회차 목록으로 그리므로 한 회차 늦지 않는다."
   },
   {
@@ -3092,7 +3092,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "worklog w3-eq-scenario/browse_eq.py b3 · nd2 B(「셋업 가속안」 r3을 불러왔습니다)",
+   "evidence": "worklog w3-eq-scenario/browse_eq.py b5 · nd5(390+어둠) B(「셋업 가속안」 r3을 불러왔습니다)",
    "id": "test_equipment_scenario_session::test_the_popup_loads_another_scenario_and_says_so",
    "confidence": "상",
    "verdict": "통과",
@@ -3101,7 +3101,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "worklog w3-eq-scenario/browse_eq.py b3 · nd2 C2",
+   "evidence": "worklog w3-eq-scenario/browse_eq.py b5 · nd5(390+어둠) C2",
    "id": "test_equipment_scenario_session::test_the_popup_save_note_names_the_small_editors_apply_button",
    "confidence": "상",
    "verdict": "통과",
@@ -3119,7 +3119,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "worklog w3-eq-scenario/browse_eq.py b3 · nd2 C(「셋업 가속안」 r4 저장 · 쌍 따라감)",
+   "evidence": "worklog w3-eq-scenario/browse_eq.py b5 · nd5(390+어둠) C(「셋업 가속안」 r4 저장 · 쌍 따라감)",
    "id": "test_equipment_scenario_session::test_the_popup_save_writes_the_edit_into_the_session_scenario",
    "confidence": "상",
    "verdict": "통과",
@@ -3254,7 +3254,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "worklog w3-eq-scenario/browse_eq.py b3 · nd2 C(되돌리기 → 「미저장 변경」 걷힘)",
+   "evidence": "worklog w3-eq-scenario/browse_eq.py b5 · nd5(390+어둠) C(되돌리기 → 「미저장 변경」 걷힘)",
    "id": "test_equipment_unsaved_mark::test_an_edit_taken_back_clears_the_mark",
    "confidence": "하",
    "verdict": "통과",

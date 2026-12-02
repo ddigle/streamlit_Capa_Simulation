@@ -314,8 +314,6 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
         // 쌍을 든 탭은 저장한 새 리비전으로 옮긴다(지금 앱 — 저장한 세션이 새 리비전으로). 결과 글은 위 flash 가 알림창에 남겼다 —
         // 쌍이 바뀌면 이 표는 새 쌍으로 다시 선다.
         if (answer.follow) followPair(queryClient, answer.follow)
-        // 쌍을 든 탭은 저장한 새 리비전으로 옮긴다(지금 앱 — 저장한 세션이 새 리비전으로, 3차 eq-scenario).
-        if (answer.follow) appStore.getState().setEquipment({ scenario: answer.follow.scenario_id, revision: answer.follow.schedule_revision_id })
       }
     } catch (error) {
       const text = failure(error)

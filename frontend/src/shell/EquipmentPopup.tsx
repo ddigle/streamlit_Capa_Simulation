@@ -6,7 +6,7 @@
 // 바꾸고, 미저장이면 서버 편집본을 먼저 버린다.
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { noteEquipmentEdits, sendEquipmentWrite, useEquipmentPopup, type EquipmentPopupData } from '../api/equipmentScenario.ts'
+import { followPair, noteEquipmentEdits, sendEquipmentWrite, useEquipmentPopup, type EquipmentPopupData } from '../api/equipmentScenario.ts'
 import { ApiError } from '../api/client.ts'
 import { discardEquipmentEdits, fetchEquipmentActivation, noticeAlert } from '../api/scenarioMgmt.ts'
 import { invalidateSharedData } from '../api/queries.ts'
@@ -127,8 +127,7 @@ function SaveSection(props: { data: EquipmentPopupData; onClose: () => void }) {
       }
       alertsStore.getState().ingest(outcome.reply.notices.map(noticeAlert), { title: '', href: '' })
       // 쌍을 든 탭은 저장한 새 리비전으로 옮긴다(지금 앱 — 저장한 세션이 새 리비전으로).
-      const follow = outcome.reply.follow
-      if (follow) appStore.getState().setEquipment({ scenario: follow.scenario_id, revision: follow.schedule_revision_id })
+      followPair(queryClient, outcome.reply.follow)
       appStore.getState().bumpEdits()
       noteEquipmentEdits(queryClient)
       invalidateSharedData(queryClient)

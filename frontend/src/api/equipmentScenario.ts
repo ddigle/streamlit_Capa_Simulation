@@ -2,6 +2,7 @@
 // 확인 글 · 값 줄 · 풍선 · 잠금 까닭은 서버가 짓고(결정 4), 쓰기는 그 확인 글을 정한 값(token)을 돌려보낸다 — 그 사이 바뀌면
 // 서버가 쓰지 않고 「확인한 뒤 … 바뀌어」 글로 거절한다. 쓰기마다 누름 하나에 Idempotency-Key 하나(같은 누름 거름).
 import { useQuery, type QueryClient } from '@tanstack/react-query'
+import { appStore } from '../state/app.ts'
 import { ApiError, getJson } from './client.ts'
 import type { Notice } from './scenarioMgmt.ts'
 import { newIdempotencyKey, sendJson } from './write.ts'
@@ -202,4 +203,17 @@ export function useEquipmentUnsaved(pair: Pair, enabled: boolean) {
 /** 설비 편집본(설비 마스터 · Space 배치)이 미저장 ↔ 저장됨으로 바뀐 때 — 사이드바 줄 배지 · 머리 띠 꼬리를 다시 묻게 한다. */
 export function noteEquipmentEdits(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: [...UNSAVED_KEY] })
+}
+
+// 쌍을 바꿔도 다시 받지 않는 질의(신원 · 가이드).
+const PAIR_STABLE_KEYS = new Set(['me', 'guide'])
+
+/** 서버가 돌려준 옮길 쌍(follow)으로 이 탭의 쌍을 바꾸고, 쌍을 읽는 질의(껍데기 설비 줄 · 머리 띠 · 설비 화면 · 계산)를 낡힌다. */
+export function followPair(
+  queryClient: QueryClient,
+  follow: { scenario_id: string; schedule_revision_id: string } | null | undefined,
+): void {
+  if (!follow) return
+  appStore.getState().setEquipment({ scenario: follow.scenario_id, revision: follow.schedule_revision_id })
+  void queryClient.invalidateQueries({ predicate: (query) => !PAIR_STABLE_KEYS.has(String(query.queryKey[0])) })
 }

@@ -5,8 +5,8 @@
   "다른 화면": 65,
   "다음 웨이브": 67,
   "코드": 22,
-  "부분": 11,
-  "통과": 85,
+  "부분": 12,
+  "통과": 84,
   "장면": 93,
   "장치": 74
  },
@@ -1111,7 +1111,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "탐침 p1 clear(r4) · worklog w3-eq-scenario/fp/compare-mut1(쓴 사본 190/190) · tests/test_web_equipment_scenario_tools.py(follow 는 되돌리기와 같은 _follow)",
+   "evidence": "탐침 probe_clear(그 시나리오 쌍을 든 탭 → r4 · follow) · worklog w3-eq-scenario/fp/compare-mut1(쓴 사본 190/190)",
    "id": "test_equipment_scenario_layout_management::test_clearing_the_layout_writes_a_new_revision_and_moves_the_session",
    "confidence": "하",
    "verdict": "통과",
@@ -1138,7 +1138,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-eq-scenario/browse_eq.py b3 · nd2 A1",
+   "evidence": "worklog w3-eq-scenario/browse_eq.py b5 · nd5(390+어둠) A1",
    "id": "test_equipment_scenario_layout_management::test_the_section_draws_no_standing_description_of_what_each_scenario_holds",
    "confidence": "하",
    "verdict": "통과",
@@ -1192,7 +1192,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-eq-scenario/browse_eq.py b3 · nd2 A2(같은 이름 → 바뀐 것이 없습니다)",
+   "evidence": "worklog w3-eq-scenario/browse_eq.py b5 · nd5(390+어둠) A2(같은 이름 → 바뀐 것이 없습니다)",
    "id": "test_equipment_scenario_name_fields::test_the_scenario_name_field_carries_the_name_after_another_run",
    "confidence": "하",
    "verdict": "통과",
@@ -1213,13 +1213,13 @@
    "evidence": "tests/test_web_equipment_scenario_tools.py",
    "id": "test_equipment_scenario_publish_guard::test_a_press_that_gets_past_the_turned_off_button_still_says_nothing_was_published",
    "confidence": "하",
-   "verdict": "통과",
-   "note": "3차 eq-scenario — 다시 누른 발행 → 쓰지 않고 「지정할 것이 없습니다」",
+   "verdict": "부분",
+   "note": "3차 eq-scenario — 쓰지 않는 것은 같다 — 글은 「이미 공식 vN입니다 — 새로 지정하지 않았습니다」 대신 「그 사이 다른 사용자가 … 지정할 것이 없습니다」(꺼진 단추 판정이 서버 앞에서 먼저 걸림)",
    "sentence": "단추를 끄는 판정(`already_official`)을 지나 켜진 단추로 들어온 누름이 지금 공식인 리비전에 닿아도 저장소는 쓰지 않는다 — 「공식 v1로 발행했습니다」 로 새 발행처럼 알리지 않고 이미 공식이라 새로 발행하지 않았다고 알린다(2026-10-27 E2E). 단추를 끈 뒤"
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-eq-scenario/browse_eq.py b3 · nd2 A4 · tests/test_web_equipment_scenario_tools.py",
+   "evidence": "worklog w3-eq-scenario/browse_eq.py b5 · nd5(390+어둠) A4 · tests/test_web_equipment_scenario_tools.py",
    "id": "test_equipment_scenario_publish_guard::test_a_press_that_reaches_the_turned_off_publish_button_writes_nothing",
    "confidence": "하",
    "verdict": "통과",
@@ -1255,7 +1255,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "tests/test_web_equipment_scenario_tools.py · worklog w3-eq-scenario/browse_eq.py b3 · nd2 A4",
+   "evidence": "tests/test_web_equipment_scenario_tools.py · worklog w3-eq-scenario/browse_eq.py b5 · nd5(390+어둠) A4",
    "id": "test_equipment_scenario_publish_guard::test_an_already_official_revision_shows_no_new_release_in_the_preview",
    "confidence": "하",
    "verdict": "통과",
@@ -1264,7 +1264,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-eq-scenario/browse_eq.py b3 · nd2 A4",
+   "evidence": "worklog w3-eq-scenario/browse_eq.py b5 · nd5(390+어둠) A4",
    "id": "test_equipment_scenario_publish_guard::test_an_already_official_revision_turns_the_publish_button_off_with_the_reason",
    "confidence": "하",
    "verdict": "통과",
@@ -1597,7 +1597,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "tests/test_web_equipment_scenario_tools.py · worklog w3-eq-scenario/browse_eq.py b3 · nd2 A",
+   "evidence": "tests/test_web_equipment_scenario_tools.py · worklog w3-eq-scenario/browse_eq.py b5 · nd5(390+어둠) A",
    "id": "test_equipment_scenario_screens::test_the_tab_names_a_revision_and_refuses_a_name_someone_changed_meanwhile",
    "confidence": "중",
    "verdict": "통과",
@@ -1606,7 +1606,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "tests/test_web_equipment_scenario_tools.py · worklog w3-eq-scenario/browse_eq.py b3 · nd2 A3",
+   "evidence": "tests/test_web_equipment_scenario_tools.py · worklog w3-eq-scenario/browse_eq.py b5 · nd5(390+어둠) A3",
    "id": "test_equipment_scenario_screens::test_the_tab_restores_an_old_revision_after_a_confirm_that_says_what_changes",
    "confidence": "중",
    "verdict": "통과",
@@ -1660,7 +1660,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-eq-scenario/browse_eq.py b3 · nd2 A4",
+   "evidence": "worklog w3-eq-scenario/browse_eq.py b5 · nd5(390+어둠) A4",
    "id": "test_equipment_scenario_section_layout::test_popover_explanations_sit_in_balloons_not_standing_captions",
    "confidence": "하",
    "verdict": "통과",
@@ -1669,7 +1669,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-eq-scenario/browse_eq.py b3 · nd2 A3",
+   "evidence": "worklog w3-eq-scenario/browse_eq.py b5 · nd5(390+어둠) A3",
    "id": "test_equipment_scenario_section_layout::test_the_confirm_popovers_stand_one_value_line_and_keep_words_in_balloons",
    "confidence": "하",
    "verdict": "통과",
@@ -1723,7 +1723,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "tests/test_web_equipment_scenario_tools.py · worklog w3-eq-scenario/browse_eq.py b3 · nd2 A2",
+   "evidence": "tests/test_web_equipment_scenario_tools.py · worklog w3-eq-scenario/browse_eq.py b5 · nd5(390+어둠) A2",
    "id": "test_equipment_scenario_unchanged_names::test_renaming_a_scenario_to_its_current_name_says_nothing_changed",
    "confidence": "하",
    "verdict": "통과",
