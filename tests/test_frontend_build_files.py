@@ -15,6 +15,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -90,6 +91,23 @@ def test_the_license_list_is_current_and_allowed() -> None:
 def test_the_allow_list_reads_spdx_expressions(expression: str, dev: bool, expected: bool) -> None:
     permitted = licenses.DEV_ALLOWED if dev else licenses.RUNTIME_ALLOWED
     assert licenses.allowed(expression, permitted) is expected
+
+
+def test_the_unlicense_is_taken_only_for_the_named_package() -> None:
+    """Unlicense 는 robust-predicates(Altair 그림 엔진이 묶은 것) 하나에만 받는다 — 같은 라이선스의
+    다른 꾸러미 · 다른 결과물 파일 줄이 새로 들어오면 멈춘다."""
+
+    def listing(name: str, path: str) -> dict[str, Any]:
+        return {
+            "runtime": [{"name": name, "version": "1.0.0", "license": "Unlicense"}],
+            "dev": [],
+            "bundled_files": [{"path": path, "license": "ISC AND Unlicense"}],
+        }
+
+    delaunay = "frontend/node_modules/d3-delaunay/dist/d3-delaunay.mjs"
+    assert licenses.refusals(listing("robust-predicates", delaunay)) == []
+    assert len(licenses.refusals(listing("other-package", "frontend/node_modules/x/x.js"))) == 2
+    assert "Unlicense" not in licenses.RUNTIME_ALLOWED
 
 
 def test_build_settings_are_pinned_in_the_config_file() -> None:
@@ -177,7 +195,8 @@ def test_every_non_code_asset_is_a_listed_bundled_file_or_its_notice() -> None:
     assert found - notices == listed, "목록에 없는 결과물 파일 또는 없는 파일"
     for item in licenses.BUNDLED_FILES:
         assert (PROJECT_ROOT / item["notice"]).is_file(), item
-        assert licenses.bundled_allowed(item["license"]), item
+        extra = licenses.BUNDLED_EXCEPTIONS.get(item["path"], frozenset())
+        assert licenses.bundled_allowed(item["license"], extra), item
     # 자산 폴더 밖 줄은 꾸러미 한 파일 안에 묶인 꾸러미다 — 그 꾸러미가 잠금 파일에 있어야 한다.
     lock = json.loads((FRONTEND / "package-lock.json").read_text(encoding="utf-8"))
     for item in licenses.BUNDLED_FILES:

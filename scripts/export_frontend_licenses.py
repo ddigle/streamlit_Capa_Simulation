@@ -5,7 +5,8 @@
 원천은 `frontend/package-lock.json`(잠금 파일 v3 — 꾸러미마다 `license` 칸이 있다)과 저장소에 든
 글꼴이다. 생성물 `frontend/third-party/licenses.json` 은
 
-- `runtime` — 결과물에 들 수 있는 꾸러미(`dev` 가 아닌 항목). 허용: `RUNTIME_ALLOWED`.
+- `runtime` — 결과물에 들 수 있는 꾸러미(`dev` 가 아닌 항목). 허용: `RUNTIME_ALLOWED` 와 꾸러미 이름
+  단위 예외(`PACKAGE_EXCEPTIONS` — robust-predicates 의 Unlicense 하나).
 - `dev` — 개발 도구(결과물에 안 듦). 허용: `RUNTIME_ALLOWED` + MPL-2.0(CSS 처리기 lightningcss).
 - `bundled_files` — 꾸러미가 아닌데 결과물에 드는 파일(Archivo · Source Sans 3 글꼴 — SIL OFL 1.1,
 Material
@@ -40,11 +41,21 @@ GENERATOR = "scripts/export_frontend_licenses.py"
 
 RUNTIME_ALLOWED: Final = frozenset(
     {"MIT", "Apache-2.0", "ISC", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "Zlib"}
-    # 퍼블릭 도메인 바침(고지 의무 없음) — Altair 그림 엔진(vega-voronoi → d3-delaunay)이 묶은
-    # robust-predicates 하나(지금 앱 Streamlit 1.63 프런트 묶음도 같은 것을 싣는다).
-    | {"Unlicense"}
 )
 DEV_ALLOWED: Final = RUNTIME_ALLOWED | {"MPL-2.0"}
+# 꾸러미 이름 단위 예외 — 허용 목록 밖 라이선스를 그 꾸러미 하나에만 받는다(같은 라이선스의 다른
+# 꾸러미가 새로 들어오면 멈춘다).
+PACKAGE_EXCEPTIONS: Final[Mapping[str, frozenset[str]]] = {
+    # 퍼블릭 도메인 바침(고지 의무 없음) — Altair 그림 엔진(vega-voronoi → d3-delaunay)이 묶은
+    # robust-predicates 하나(지금 앱 Streamlit 1.63 프런트 묶음도 같은 것을 싣는다).
+    "robust-predicates": frozenset({"Unlicense"}),
+}
+# 꾸러미 밖 결과물 파일 줄의 예외 — 그 파일이 묶은 꾸러미의 이름 단위 예외를 따른다.
+BUNDLED_EXCEPTIONS: Final[Mapping[str, frozenset[str]]] = {
+    "frontend/node_modules/d3-delaunay/dist/d3-delaunay.mjs": (
+        PACKAGE_EXCEPTIONS["robust-predicates"]
+    ),
+}
 BUNDLED_FILES: Final = (
     {
         "path": "frontend/src/assets/fonts/archivo-700.woff2",
@@ -147,13 +158,18 @@ def collect(lock: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def bundled_allowed(expression: str) -> bool:
+def bundled_allowed(expression: str, extra: frozenset[str] = frozenset()) -> bool:
     """꾸러미 밖 결과물 파일 줄의 라이선스 — 글꼴 OFL 이거나, `A AND B` 의 낱낱이 모두 허용
-    목록 안이다(한 파일 안에 여러 꾸러미가 묶이면 그 모두를 따른다)."""
+    목록(과 그 파일 몫 예외 `extra`) 안이다(한 파일 안에 여러 꾸러미가 묶이면 그 모두를 따른다)."""
     parts = [part.strip() for part in expression.split(" AND ")]
     return bool(expression.strip()) and all(
-        part == "OFL-1.1" or part in RUNTIME_ALLOWED for part in parts
+        part == "OFL-1.1" or part in RUNTIME_ALLOWED or part in extra for part in parts
     )
+
+
+def _package_allowed(row: Mapping[str, str], permitted: frozenset[str]) -> bool:
+    extra = PACKAGE_EXCEPTIONS.get(row["name"], frozenset())
+    return allowed(row["license"], permitted | extra)
 
 
 def refusals(listing: Mapping[str, Any]) -> list[str]:
@@ -161,17 +177,17 @@ def refusals(listing: Mapping[str, Any]) -> list[str]:
     bad = [
         f"runtime {row['name']}@{row['version']} {row['license'] or '(라이선스 없음)'}"
         for row in listing["runtime"]
-        if not allowed(row["license"], RUNTIME_ALLOWED)
+        if not _package_allowed(row, RUNTIME_ALLOWED)
     ]
     bad += [
         f"dev {row['name']}@{row['version']} {row['license'] or '(라이선스 없음)'}"
         for row in listing["dev"]
-        if not allowed(row["license"], DEV_ALLOWED)
+        if not _package_allowed(row, DEV_ALLOWED)
     ]
     bad += [
         f"bundled {row['path']} {row['license'] or '(라이선스 없음)'}"
         for row in listing.get("bundled_files", [])
-        if not bundled_allowed(row["license"])
+        if not bundled_allowed(row["license"], BUNDLED_EXCEPTIONS.get(row["path"], frozenset()))
     ]
     return bad
 
