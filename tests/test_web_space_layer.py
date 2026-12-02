@@ -182,7 +182,8 @@ def test_the_card_offers_the_shortening_basis_with_its_fields(fleet: Path) -> No
     assert plain["card"]["locked"] == {}
     assert SHORT in plain["card"]["options"]
     assert plain["layer"] is None
-    assert [row["slug"] for row in plain["conditions"]["rows"]] == ["scenario", "period"]
+    # 끈 화면은 조회 조건 줄을 싣지 않는다(시뮬레이션 쪽을 열지 않음).
+    assert plain["conditions"] is None
     screen = _data(app, f"/views/space-status?{BASIS}&level=120&sbasis={quote(BASES[-1])}&dim=0")[
         "screen"
     ]
@@ -201,7 +202,7 @@ def test_the_card_offers_the_shortening_basis_with_its_fields(fleet: Path) -> No
 
 def test_status_alerts_come_from_the_page_functions_in_the_page_order(fleet: Path) -> None:
     """지금 화면 머리가 회차마다 내는 상태 알림 — 옛 배포 흔적 · 배치 알림 셋 · 일정 없는 호기 ·
-    캔버스 밖 호기. 조건이 없어도 늘 같은 차례로 낸다(해소 줄)."""
+    캔버스 밖 호기 · 저장 안 한 배치의 겹침. 조건이 없어도 늘 같은 차례로 낸다(해소 줄)."""
     screen = _data(_api(fleet), "/views/space-status")["screen"]
     notes = screen["alerts"]
     assert [note["code"] for note in notes] == [
@@ -211,6 +212,7 @@ def test_status_alerts_come_from_the_page_functions_in_the_page_order(fleet: Pat
         "EQ-15",
         "EQ-04",
         "EQ-18",
+        "EQ-17",
     ]
     assert all(note["kind"] == "state" for note in notes)
     assert all(note["href"] for note in notes)
@@ -244,3 +246,49 @@ def test_the_layer_query_reads_the_shortening_screen_values() -> None:
         "DEMO-1",
         True,
     )
+
+
+def test_an_overlapping_draft_raises_the_layout_warning_alert(fleet: Path) -> None:
+    """저장 안 한 배치가 호기를 다른 호기 위에 겹치면 화면 묶음 알림에 `EQ-17`(겹친 호기)이 선다 —
+    지금 화면 `report_layout_warnings` 와 같은 함수 · 같은 글. 편집을 버리면 해소다."""
+    from capa_simulation.api.space_draft import STORE
+
+    app = _api(fleet)
+    floor = _floors_with_units(fleet)[0]
+    data = _data(app, f"/space/floors/{floor}/editor")["editor"]["data"]
+    alone = [item for item in data["items"] if item["placed"] and not item["group"]]
+    mover, target = alone[0], alone[1]
+    change = {
+        "id": mover["id"],
+        "placed": True,
+        "x": target["x"],
+        "y": target["y"],
+        "w": mover["w"],
+        "h": mover["h"],
+    }
+    body = {
+        "epoch": data["epoch"],
+        "cells": [],
+        "changes": [change],
+        "ghosts": [],
+        "renames": [],
+        "canvas": None,
+        "marks": None,
+        "groupLabels": [],
+        "stack": None,
+    }
+    answer = http(
+        app,
+        "POST",
+        f"/api/v1/space/floors/{floor}/apply",
+        body=json.dumps(body).encode(),
+        headers={"content-type": "application/json"},
+    )
+    assert json.loads(answer.body)["data"]["accepted"] is True, answer.body
+    notes = {note["code"]: note for note in _data(app, "/views/space-status")["screen"]["alerts"]}
+    warning = notes["EQ-17"]
+    assert warning["active"] is True and warning["short"].startswith("겹친 호기")
+    assert any(mover["id"] in json.dumps(table, ensure_ascii=False) for table in warning["tables"])
+    STORE.clear()
+    notes = {note["code"]: note for note in _data(app, "/views/space-status")["screen"]["alerts"]}
+    assert notes["EQ-17"]["active"] is False

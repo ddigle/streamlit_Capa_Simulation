@@ -1574,6 +1574,82 @@ def _toggles(context: SpaceContext, *, scope: str, editing: bool) -> dict[str, A
     }
 
 
+# 지금 화면 글(`app_pages/space_status.py` `LAYOUT_LOCK_MARK` · `FAST_FORWARD_MARK` ·
+# `_render_switch_to_official` · `_render_edit_lock_line`).
+LOCK_MARK: Final = ("lock", "배치 잠김")
+FAST_FORWARD_MARK: Final = ("fast_forward", "최신 일정에 저장")
+SWITCH_OFFICIAL_LABEL: Final = "공식으로 바꾸기"
+SWITCH_OFFICIAL_HELP: Final = (
+    "세션의 설비 시나리오를 공식으로 옮깁니다 — 가용설비 현황·필요 단축 일정도 공식을 봅니다. "
+    "저장하지 않은 S.PKG FAB 전체 배치는 남습니다."
+)
+SWITCH_OFFICIAL_DONE: Final = "공식 설비 시나리오를 불러왔습니다."
+DISCARD_LABEL: Final = "변경을 버리고 불러오기"
+DISCARD_CHECK_HELP: Final = "「변경을 버리고 불러오기」 를 체크하면 풀립니다."
+
+
+def session_line(context: SpaceContext, *, scope: str) -> dict[str, Any]:
+    """「Space 도면」 상자 `배치 편집` 밑의 세션 줄 — 층 배치 편집이 잠긴 회차의 표지 한 마디(+
+    「최신 rM 불러오기」), 또는 배치 빨리 감기 표지(화면 `_render_edit_lock_line` — 저장 등급만),
+    그리고 가정 설비 시나리오 FAB 의 「공식으로 바꾸기」(화면 `_render_switch_to_official` — 모두).
+    옮길 쌍(`target`)은 브라우저가 고른 쌍으로 싣고(결정 7) 모든 창구가 따른다."""
+    from capa_simulation.components.equipment_scenario_status import equipment_value_label
+    from capa_simulation.services.korean_particle import object_particle, with_direction_particle
+
+    session = context.session
+    line: dict[str, Any] = {
+        "mark": None,
+        "action": None,
+        "official": None,
+        "discard": {"label": DISCARD_LABEL, "help": DISCARD_CHECK_HELP},
+    }
+    mode = _edit_mode(context)
+    if _can_edit_layout():
+        if not mode.layout_editable and mode.lock_reason:
+            line["mark"] = {"icon": LOCK_MARK[0], "text": LOCK_MARK[1], "help": mode.lock_reason}
+            if mode.lock_action == "latest" and session.scenario is not None:
+                latest = session.latest_revision_no
+                place = f"「{equipment_value_label(session)}」"
+                line["action"] = {
+                    "label": f"최신 r{latest} 불러오기",
+                    "help": (
+                        f"세션을 {place} 에서 그 시나리오의 최신 "
+                        f"{with_direction_particle(f'r{latest}')} 옮깁니다."
+                    ),
+                    "target": {
+                        "scenario": session.scenario.equipment_scenario_id,
+                        "revision": session.scenario.latest_schedule_revision_id,
+                    },
+                    "done": (
+                        f"최신 r{latest}{object_particle(f'r{latest}')} 불러왔습니다 — 배치 "
+                        "편집을 할 수 있습니다."
+                    ),
+                }
+        elif mode.notice:
+            line["mark"] = {
+                "icon": FAST_FORWARD_MARK[0],
+                "text": FAST_FORWARD_MARK[1],
+                "help": mode.notice,
+            }
+    if scope == "fab" and session.is_assumption and not session.unmerged:
+        release = session.catalog.latest_release
+        official = session.catalog.scenario(session.official_scenario_id)
+        target = (
+            (release.equipment_scenario_id, release.schedule_revision_id)
+            if release is not None
+            else (official.equipment_scenario_id, official.latest_schedule_revision_id)
+            if official is not None
+            else ("", None)
+        )
+        line["official"] = {
+            "label": SWITCH_OFFICIAL_LABEL,
+            "help": SWITCH_OFFICIAL_HELP if target[0] else "옮겨 갈 설비 시나리오가 없습니다.",
+            "target": {"scenario": target[0], "revision": target[1]} if target[0] else None,
+            "done": SWITCH_OFFICIAL_DONE,
+        }
+    return line
+
+
 def _meta(
     context: SpaceContext, *, scope: str, editing: bool, floor: FloorKey | None = None
 ) -> dict[str, Any]:
@@ -1586,6 +1662,7 @@ def _meta(
         "floors": _floors_meta(context, keep=floor),
         "floorJump": FLOOR_JUMP_LABEL,
         "toggles": _toggles(context, scope=scope, editing=editing),
+        "session": session_line(context, scope=scope),
     }
 
 

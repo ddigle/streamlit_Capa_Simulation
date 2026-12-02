@@ -402,10 +402,39 @@ def blocks(
     }
 
 
-def state_notes(context: SpaceContext) -> list[dict[str, Any]]:
+def draft_warnings(context: SpaceContext, draft: Any) -> tuple[Any, tuple[str, ...]]:
+    """저장 안 한 배치의 겹침 · 가림과 같은 층을 가리키는 FAB 블록(`EQ-17` 재료) — 화면
+    `_pending_layout_warnings` · `duplicate_block_links` 와 같은 규칙. 편집이 없으면 빈 경고,
+    편집본을 재지 못하면(설비 마스터 검증 실패 편집) None 이다."""
+    from capa_simulation.components.space_floor_layout import effective_floor_layout
+    from capa_simulation.services.fab_layout import FLOOR_KEYS, duplicate_block_links
+    from capa_simulation.services.simulation_cache import get_space_equipment_status
+    from capa_simulation.services.space_layout_edit import LayoutWarnings, layout_warnings
+
+    if draft is None or not draft.has_changes():
+        return LayoutWarnings(), ()
+    fab = draft.fab
+    doubled = tuple(duplicate_block_links(fab.marks)) if fab is not None and fab.marks else ()
+    frames = draft.frames
+    try:
+        status = get_space_equipment_status(frames[1], frames[2], as_of=context.as_of)
+    except ValueError:
+        return None, doubled
+    marks = dict(draft.marks)
+    placed = status.loc[status[["X좌표", "Y좌표"]].notna().all(axis=1), ["동", "층"]].dropna()
+    floors = {(str(building), str(floor)) for building, floor in placed.itertuples(index=False)}
+    stored = {
+        key: effective_floor_layout(context.database, key, context.session)[0]
+        for key in sorted(floors & set(FLOOR_KEYS))
+        if key not in marks
+    }
+    return layout_warnings(status, {**stored, **marks}), doubled
+
+
+def state_notes(context: SpaceContext, draft: Any = None) -> list[dict[str, Any]]:
     """지금 화면 머리가 회차마다 내는 상태 알림 — 옛 배포 흔적(`SB-19`) · 배치 알림 셋(`EQ-13` ·
-    `EQ-14` · `EQ-15`) · 일정 없는 호기(`EQ-04`) · 저장된 캔버스 밖 호기(`EQ-18`). 같은 함수를
-    부르고 표지만 받아 모은다(`alert_capture`)."""
+    `EQ-14` · `EQ-15`) · 일정 없는 호기(`EQ-04`) · 저장된 캔버스 밖 호기(`EQ-18`) · 저장 안 한
+    배치의 겹침(`EQ-17`). 같은 함수를 부르고 표지만 받아 모은다(`alert_capture`)."""
     from capa_simulation.api import alert_capture
     from capa_simulation.components.equipment_scenario_status import (
         render_legacy_trace_warning,
@@ -415,6 +444,7 @@ def state_notes(context: SpaceContext) -> list[dict[str, Any]]:
         floor_layout_differences,
         report_canvas_outside,
         report_layout_notices,
+        report_layout_warnings,
         space_layout_notices,
     )
     from capa_simulation.services.simulation_cache import get_floors_outside_canvas
@@ -424,11 +454,14 @@ def state_notes(context: SpaceContext) -> list[dict[str, Any]]:
     differences = floor_layout_differences(context.database, session)
     notices = space_layout_notices(session, differences)
     outside = get_floors_outside_canvas(snapshot.token, snapshot.equipment, context.floor_canvases)
+    warnings, doubled = draft_warnings(context, draft)
     with alert_capture.captured(TITLE, SCREEN) as bucket:
         render_legacy_trace_warning(session)
         report_layout_notices(session, notices)
         report_unscheduled_units(session, sorted(snapshot.unscheduled_units))
         report_canvas_outside(session, outside, context.floor_canvases)
+        report_layout_warnings(session, warnings, doubled)
+    # 재지 못한 회차(`warnings` None)는 빈 표지라 싣지 않는다 — 앞 회차의 Alarm 줄이 그대로다.
     return [dict(note) for note in bucket]
 
 
@@ -465,7 +498,9 @@ REST_NOTE: Final = {
 }
 
 
-def screen_view(context: SpaceContext, *, compare: bool, pending: bool) -> dict[str, Any]:
+def screen_view(
+    context: SpaceContext, *, compare: bool, pending: bool, draft: Any = None
+) -> dict[str, Any]:
     """화면 묶음 — 지문 덩이 + 화면 재료(+ 필요 단축 보기 칸 · 조회 조건 줄 · 상태 알림)."""
     from capa_simulation.api import space_layer
     from capa_simulation.components import space_floor_list as sfl
@@ -484,7 +519,7 @@ def screen_view(context: SpaceContext, *, compare: bool, pending: bool) -> dict[
         if context.layer_requested
         else None
     )
-    alerts = state_notes(context) + (list(loaded.notes) if loaded is not None else [])
+    alerts = state_notes(context, draft) + (list(loaded.notes) if loaded is not None else [])
     if fab is not None:
         # 필요 단축 FAB 요약 한 줄(지문 덩이 — 지금 화면 `render_fab_layer_summary` 의 캡션 글).
         made["space_status/short.summary"] = [
@@ -506,7 +541,13 @@ def screen_view(context: SpaceContext, *, compare: bool, pending: bool) -> dict[
             "fabButton": {"label": FAB_BUTTON_LABEL, "help": FAB_BUTTON_HELP},
             "exited": exited_note(context),
             "layer": layer_view(context, fab),
-            "conditions": space_layer.conditions(context, query, level=level),
+            # 조회 조건 줄은 필요 단축을 고른 요청만 싣는다 — 끈 화면은 시뮬레이션 쪽을 열지 않는다
+            # (화면이 줄을 비운다).
+            "conditions": (
+                space_layer.conditions(context, query, level=level)
+                if context.layer_requested
+                else None
+            ),
             "alerts": alerts,
         },
     }
@@ -705,7 +746,10 @@ def view_route(request: Request) -> JSONResponse:
         opened = open_draft(context, create=False)
         pending = opened.draft is not None and opened.draft.has_changes()
         made = screen_view(
-            context, compare=request.query_params.get("compare") == "1", pending=pending
+            context,
+            compare=request.query_params.get("compare") == "1",
+            pending=pending,
+            draft=opened.draft,
         )
         query = request.query_params
         return {

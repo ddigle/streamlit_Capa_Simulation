@@ -25,6 +25,7 @@ import { LevelDialog } from '../required_shortening/dialogs.tsx'
 import { FIRST_ASK, type Ask as ShorteningAsk } from '../required_shortening/api.ts'
 import '../required_shortening/shortening.css'
 import { FabLayerSummary, FloorLayerPanel, LayerCard, LayerStopMark, RestNote } from './LayerParts.tsx'
+import { SessionLineView } from './SessionLine.tsx'
 import {
   applyPath,
   refusalText,
@@ -223,13 +224,15 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   // 껍데기가 거른다. 앞 조건의 자리 채움 응답으로는 알리지 않는다.
   const processRow = view.data?.process
   useEffect(() => {
-    if (!screen?.conditions || view.isPlaceholderData) return
-    const base = screen.conditions
+    if (!screen || view.isPlaceholderData) return
+    // 필요 단축을 끈 화면은 서버가 공통 줄을 싣지 않는다(시뮬레이션 쪽을 열지 않음) — 공정 줄만 알려 앞서 알린 목표 줄이 남지
+    // 않게 한다(공통 줄은 그 동안 껍데기가 읽지 않음).
+    const base = screen.conditions ?? { items: [], rows: [], selected: [period?.[0] ?? 0, period?.[1] ?? 0] as [number, number] }
     const level = base.rows.filter((row) => row.slug === LEVEL_SLUG)
     const rows = [...base.rows.filter((row) => row.slug !== LEVEL_SLUG), ...(processRow ? [processRow] : []), ...level]
     const items = rows.flatMap((row) => [row.name, ...(row.status ? [row.status.text] : []), row.value])
     appStore.getState().noteConditions(SCREEN, { ...base, items, rows })
-  }, [screen, view.isPlaceholderData, processRow])
+  }, [screen, view.isPlaceholderData, processRow, period])
   // 상태 알림 — 같은 지문은 껍데기가 거른다.
   useEffect(() => {
     if (!screen || view.isPlaceholderData) return
@@ -522,6 +525,13 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           help={meta.toggles.edit.lock || meta.toggles.edit.help}
           onChange={target.scope === 'fab' ? setFabEdit : setFloorEdit}
           testId="capa-space-edit"
+        />
+      ) : null}
+      {meta?.session ? (
+        <SessionLineView
+          line={meta.session}
+          onDone={(text) => notify('success', 'SP-SWITCH', text)}
+          onFail={(text) => notify('error', 'SP-SWITCH', text)}
         />
       ) : null}
       {meta ? (

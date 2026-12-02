@@ -3,13 +3,13 @@
  "scope": "Space 현황 451항목 전부(점검표 space_status.json)",
  "summary": {
   "다른 화면": 199,
-  "통과": 81,
+  "통과": 83,
   "부분": 20,
-  "코드": 56,
+  "코드": 60,
   "장치": 17,
   "장면": 26,
   "확인 안 함": 9,
-  "실패": 40,
+  "실패": 34,
   "해당 없음": 3
  },
  "rows": [
@@ -105,7 +105,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "브라우저(w3-space layer_check 28/28)",
+   "evidence": "브라우저(w3-space layer_check 32/32)",
    "id": "test_app_navigation::test_space_shows_the_common_boxes_only_while_the_shortening_basis_is_chosen",
    "confidence": "상",
    "verdict": "통과",
@@ -231,7 +231,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "브라우저(w3-space layer_check 28/28)",
+   "evidence": "브라우저(w3-space layer_check 32/32)",
    "id": "test_app_navigation::test_the_shortening_card_links_to_space_and_the_arrival_shows_the_rows_at_once",
    "confidence": "상",
    "verdict": "통과",
@@ -2050,7 +2050,7 @@
    "id": "test_space_floor_state_page::test_losing_the_right_to_edit_drops_the_draft_and_says_how_many_floors",
    "confidence": "중",
    "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "note": "남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 사이드바 설비 시나리오 줄 팝업 · 층 사용 초안 거름은 이 판에 없음",
    "sentence": "층 사용을 고칠 수 없는 화면 등급이 되면(관리자 아래 · 「이 등급으로 보기」) 떠나 있는 동안 점 · 칩을 세지 않고, Space 에 오면 편집을 끄고 초안을 버린 뒤 버린 층 수를 알린다(가정 설비 시나리오 · 샘플 화면도 같은 거름 — `editable`)."
   },
   {
@@ -2752,7 +2752,7 @@
    "id": "test_space_layout_overlay_page::test_a_common_save_by_someone_else_reapplies_the_assumption_layout_edits",
    "confidence": "중",
    "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "note": "남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 사이드바 설비 시나리오 줄 팝업 · 층 사용 초안 거름은 이 판에 없음",
    "sentence": "남이 공통을 저장하면 편집본을 다시 세우되, 가정 역할로 찍힌 배치 일곱 칸 편집은 새 저장본 위에 다시 얹고 찍힌 역할을 남긴다(S4 — 설계 9장·검토 M4). 남의 공통 편집(설비이력)은 새 저장본에서 온다. 알림이 다시 얹은 수를 적는다."
   },
   {
@@ -2779,7 +2779,7 @@
    "id": "test_space_layout_overlay_page::test_a_locked_layout_change_is_dropped_and_the_latest_loaded_in_one_step",
    "confidence": "중",
    "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "note": "남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 사이드바 설비 시나리오 줄 팝업 · 층 사용 초안 거름은 이 판에 없음",
    "sentence": "남이 그 시나리오에 다른 배치를 저장해 잠긴 회차 — 버릴 것이 배치 변경뿐이면 「배치 변경만 버리기」 곁의 「배치 변경 버리고 최신 r3 불러오기」 한 번으로 최신을 불러와 배치 편집이 풀린다(개선 I72 · E2E r1 #34 — 버리기 · 팝오버 열기 · 불러오기 세 단계였다). 편집은 남지 않는다."
   },
   {
@@ -2788,7 +2788,7 @@
    "id": "test_space_layout_overlay_page::test_a_move_with_a_rename_in_an_assumption_names_both_places",
    "confidence": "중",
    "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "note": "남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 사이드바 설비 시나리오 줄 팝업 · 층 사용 초안 거름은 이 판에 없음",
    "sentence": "옮기기와 이름 바꿈을 함께 적용하면 배치는 그 시나리오의 새 리비전(가정 배치)으로, 이름 바꿈은 공통 대장으로 간다고 함께 적는다."
   },
   {
@@ -2797,7 +2797,7 @@
    "id": "test_space_layout_overlay_page::test_a_reapplied_editor_group_keeps_its_approval_and_saves",
    "confidence": "중",
    "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "note": "남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 사이드바 설비 시나리오 줄 팝업 · 층 사용 초안 거름은 이 판에 없음",
    "sentence": "숨은 모듈(레이아웃표시 N)이 든 묶음을 가정 세션 편집기로 다른 층에 보낸 뒤 남이 공통을 저장하면, 다시 얹은 묶음의 편집기 모양 승인도 남아 그대로 저장된다(S4 리뷰 — 승인을 버리면 「설비 마스터 표·붙여넣기로 바꾼 값」 으로 막혔다). 알림의 수는 설비 단위(묶음 1대)다."
   },
   {
@@ -2806,7 +2806,7 @@
    "id": "test_space_layout_overlay_page::test_a_rename_dropped_with_a_reapplied_move_is_told",
    "confidence": "중",
    "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "note": "남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 사이드바 설비 시나리오 줄 팝업 · 층 사용 초안 거름은 이 판에 없음",
    "sentence": "E2E r6 — 가정 세션에서 EQ-02 를 옮기고 이름을 EQ-02T 로 바꿔 적용한 뒤 남이 공통 대장을 저장하면 위치는 다시 얹고 이름 바꿈은 버린다(의도). 알림이 버린 것에 이름 바꿈을 적지 않아 이름도 남았다고 읽혔다."
   },
   {
@@ -2815,7 +2815,7 @@
    "id": "test_space_layout_overlay_page::test_a_rename_only_apply_in_an_assumption_names_the_common_ledger",
    "confidence": "중",
    "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "note": "남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 사이드바 설비 시나리오 줄 팝업 · 층 사용 초안 거름은 이 판에 없음",
    "sentence": "E2E r6 — 가정 세션에서 이름만 바꿔 적용하면 적용 알림이 「저장하면 「셋업 실무」의 가정 배치로 들어가고」, 상자 캡션이 「「셋업 실무」의 새 리비전(가정 배치)으로 저장합니다」 라 했지만 저장은 공통 대장에만 갔다(이름 바꿈은 어느 시나리오에서나 같은 호기의 이름). 실제 저장 자리를 말한다."
   },
   {
@@ -2850,8 +2850,8 @@
    "evidence": "같은 함수",
    "id": "test_space_layout_overlay_page::test_a_tilde_scenario_name_keeps_its_tildes_in_an_old_official_revision_head",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "배치 알림은 같은 함수 · 평문 — 잠금 줄은 이 판에 없음",
+   "verdict": "코드",
+   "note": "배치 알림 · 잠금 줄 모두 같은 함수(space_edit_mode) · 평문",
    "sentence": "가정이던 때의 리비전을 연 공식 시나리오 세션 — 잠금 줄(마크다운)이 이름의 물결표를 막는다. 배치 알림(「「…」 시나리오가 가정이던 때의 배치안입니다」 — `EQ-13`)은 평문이라 이름을 글자 그대로 싣는다(알림창 · 패널이 글자 그대로 넣는다)."
   },
   {
@@ -2860,25 +2860,25 @@
    "id": "test_space_layout_overlay_page::test_a_tilde_scenario_name_keeps_its_tildes_in_the_apply_box_and_save_notices",
    "confidence": "중",
    "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "note": "남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 사이드바 설비 시나리오 줄 팝업 · 층 사용 초안 거름은 이 판에 없음",
    "sentence": "설비 시나리오 이름 「가정~R3~X」 — 적용 알림·저장 안 한 배치 상자 캡션·저장 알림(이름이 두 번 나와 물결표 하나짜리 이름도 짝이 맞는다)이 물결표를 막아 지움선이 되지 않는다(E2E r3)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "탐침(w3-space probe stale — 낡은 쌍 셋 · 층/FAB 에서 세션 줄 · 도면 data 지금 화면과 같음)",
    "id": "test_space_layout_overlay_page::test_a_tilde_scenario_name_keeps_its_tildes_in_the_fast_forward_and_editor_lines",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "verdict": "부분",
+   "note": "빨리 감기 ▸▸ 표지 · 풍선 같음 — 편집기 위 「새 호기를 넣지 않습니다」 줄은 보지 않음",
    "sentence": "낡은 가정 세션(배치 같음 — 빨리 감기)의 ▸▸ 줄과 편집기 위 「새 호기를 넣지 않습니다」 줄이 이름의 물결표를 막는다."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "탐침(w3-space probe stale — 낡은 쌍 셋 · 층/FAB 에서 세션 줄 · 도면 data 지금 화면과 같음)",
    "id": "test_space_layout_overlay_page::test_a_tilde_scenario_name_keeps_its_tildes_in_the_lock_line_and_its_popover",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "verdict": "통과",
+   "note": "잠금 줄 · 꺼진 「배치 편집」 풍선 · 「최신 rN 불러오기」 글이 지금 화면과 같음(평문 — 막기 글자 없음)",
    "sentence": "낡은 가정 세션(남이 다른 배치를 저장 — 잠금)의 잠금 줄·꺼진 「배치 편집」 풍선·「최신 r3 불러오기」 팝오버 글이 이름의 물결표를 막는다."
   },
   {
@@ -2896,7 +2896,7 @@
    "id": "test_space_layout_overlay_page::test_an_apply_canvas_below_a_hypothetical_layout_is_refused",
    "confidence": "중",
    "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "note": "남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 사이드바 설비 시나리오 줄 팝업 · 층 사용 초안 거름은 이 판에 없음",
    "sentence": "편집기 하한의 서버 쪽 겹 — 낡은 편집기 · 옛 화면이 가정 설비 시나리오의 이 층 배치 차이보다 작은 캔버스를 보내면 적용을 받지 않고 알림창으로 그 시나리오를 말한다. 하한 이상이면 받는다."
   },
   {
@@ -2964,11 +2964,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_layout_overlay_page::test_an_asterisk_scenario_name_stays_literal_in_an_old_official_revision_lock",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "verdict": "코드",
+   "note": "잠금 줄 같은 함수(space_edit_mode) · 평문",
    "sentence": "가정이던 때의 리비전을 연 공식 시나리오 세션 — 잠금 줄(「이 리비전에는 「…」이(가) 가정이던 때의 …」)이 이름의 별표를 막는다(E2E r5 — 배치 알림 `EQ-13` 은 평문이라 막지 않는다)."
   },
   {
@@ -2977,25 +2977,25 @@
    "id": "test_space_layout_overlay_page::test_an_asterisk_scenario_name_stays_literal_in_the_apply_box_and_notice",
    "confidence": "중",
    "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "note": "남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 사이드바 설비 시나리오 줄 팝업 · 층 사용 초안 거름은 이 판에 없음",
    "sentence": "설비 시나리오 이름 「가정*R6*B」 — 적용 알림(「저장하면 「…」의 가정 배치로」)과 저장 안 한 배치 상자 캡션이 별표를 막는다(물결표만 막아 기울임이 됐다 — E2E r5)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "탐침(w3-space probe stale — 낡은 쌍 셋 · 층/FAB 에서 세션 줄 · 도면 data 지금 화면과 같음)",
    "id": "test_space_layout_overlay_page::test_an_asterisk_scenario_name_stays_literal_in_the_fast_forward_and_editor_lines",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "verdict": "부분",
+   "note": "빨리 감기 표지 같음 — 편집기 위 줄은 보지 않음",
    "sentence": "낡은 가정 세션(배치 같음 — 빨리 감기)의 ▸▸ 줄과 편집기 위 「새 호기를 넣지 않습니다」 줄이 이름의 별표를 막는다(E2E r5)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "탐침(w3-space probe stale — 낡은 쌍 셋 · 층/FAB 에서 세션 줄 · 도면 data 지금 화면과 같음)",
    "id": "test_space_layout_overlay_page::test_an_asterisk_scenario_name_stays_literal_in_the_lock_line_and_its_popover",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "verdict": "통과",
+   "note": "잠금 줄 · 풍선 · 「최신 rN 불러오기」 글 같음(평문)",
    "sentence": "낡은 가정 세션(남이 다른 배치를 저장 — 잠금)의 잠금 줄·꺼진 「배치 편집」 풍선·「최신 r3 불러오기」 팝오버 글이 이름의 별표를 막는다(E2E r5)."
   },
   {
@@ -3004,7 +3004,7 @@
    "id": "test_space_layout_overlay_page::test_an_edit_only_of_a_unit_someone_else_deleted_names_it_in_the_notice",
    "confidence": "중",
    "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "note": "남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 사이드바 설비 시나리오 줄 팝업 · 층 사용 초안 거름은 이 판에 없음",
    "sentence": "E2E r6 — 저장 안 한 가정 배치 편집이 남이 지운 호기(EQ-01) 하나뿐이면 다시 얹은 것이 0대라 알림이 일반 꼴로 가 「가정 배치 편집 1대도 버렸습니다 — 최신 위에서 다시 옮기세요」 라고, 이제 없는 호기를 다시 옮기라 했다. 빠진 호기와 까닭을 적는다."
   },
   {
@@ -3027,11 +3027,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_layout_overlay_page::test_an_official_revision_from_its_assumption_days_is_locked_with_a_notice",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "verdict": "코드",
+   "note": "잠금(space_edit_mode) · EQ-13 같은 함수 — 표본에 없는 장면",
    "sentence": "가정이던 「셋업 실무」 의 배치 차이를 지우고 공식으로 낸 뒤, 차이가 있던 옛 리비전을 연 회차 — 합친 본문은 그 차이를 그대로 그리므로 알리고(검토 M8) 배치 편집을 잠근다(설계 8-4)."
   },
   {
@@ -3048,8 +3048,8 @@
    "evidence": "같은 함수",
    "id": "test_space_layout_overlay_page::test_an_old_official_revision_with_only_a_deleted_units_row_says_one_thing",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "알림 둘(EQ-13 · EQ-15)은 같은 함수 — 잠금 줄은 없음",
+   "verdict": "코드",
+   "note": "알림 둘(EQ-13 · EQ-15) · 잠금 줄 같은 함수",
    "sentence": "E2E r6 — 「셋업 실무」 가 가정이던 때의 r2(EQ-01 배치 차이 1행)를 두고 차이를 지운 r3 을 공식으로 낸 뒤 공통 대장에서 EQ-01 을 지웠다. r2 를 연 Space 머리는 「배치는 공식과 같습니다」, 「지운 호기의 배치 차이 1행은 버렸습니다 — 다음 저장 때 빠집니다」, 잠금 줄 「가정이던 때의 배치 차이(호기 1대)가 있어 잠갔습"
   },
   {
@@ -3067,7 +3067,7 @@
    "id": "test_space_layout_overlay_page::test_another_save_does_not_leave_the_badge_one_run_behind",
    "confidence": "중",
    "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "note": "남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 사이드바 설비 시나리오 줄 팝업 · 층 사용 초안 거름은 이 판에 없음",
    "sentence": "남의 공통 저장으로 편집본을 버린 회차에 사이드바 배지·머리 띠 꼬리가 「미저장 변경」 을 말하지 않는다 — 줄은 편집본을 세운 뒤 그린다(가용설비 현황과 같은 차례, S3 리뷰). S4 부터 가정 배치 편집은 다시 얹으므로, 남이 옮긴 호기 자체를 지워 다시 얹을 것이 없게 한다."
   },
   {
@@ -3076,7 +3076,7 @@
    "id": "test_space_layout_overlay_page::test_loading_an_assumption_asks_before_dropping_a_floor_use_draft",
    "confidence": "중",
    "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "note": "남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 사이드바 설비 시나리오 줄 팝업 · 층 사용 초안 거름은 이 판에 없음",
    "sentence": "Space 층 사용 편집 초안은 공식 설비 시나리오에서만 산다(Q3) — 가정 시나리오를 불러오면 그 초안을 버리므로 「변경을 버리고 불러오기」 를 묻는다. 공식의 다른 리비전은 묻지 않는다(설계 9장, S3 리뷰)."
   },
   {
@@ -3121,7 +3121,7 @@
    "id": "test_space_layout_overlay_page::test_the_official_floor_editor_will_not_shrink_below_a_hypothetical_layout",
    "confidence": "중",
    "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "note": "남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 사이드바 설비 시나리오 줄 팝업 · 층 사용 초안 거름은 이 판에 없음",
    "sentence": "S4 — 설계 6-4·7-2. 공식 세션 층 편집기의 「캔버스」 칸 하한에 가정 설비 시나리오 배치의 이 층 차이 요소 · 차이 호기가 든다(2026-11-12 — 「캔버스 편집」 팝업이 미리 말하던 것을 편집기가 맡는다). 줄이면 그 시나리오의 다음 저장이 막히거나(호기) 공식 저장이 막힌다(요소)."
   },
   {
@@ -3130,7 +3130,7 @@
    "id": "test_space_layout_overlay_page::test_the_one_step_load_waits_while_other_equipment_edits_remain",
    "confidence": "중",
    "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "note": "남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 사이드바 설비 시나리오 줄 팝업 · 층 사용 초안 거름은 이 판에 없음",
    "sentence": "설비 마스터의 다른 편집이 함께 있으면 불러오기가 그것까지 버리므로 한 단계 단추를 세우지 않는다 — 「배치 변경만 버리기」 와 잠금 줄의 「최신 r3 불러오기」(체크 뒤)만이다(개선 I72)."
   },
   {
@@ -3139,7 +3139,7 @@
    "id": "test_space_layout_overlay_page::test_the_sidebar_row_keeps_tildes_in_its_save_flash_and_session_notice",
    "confidence": "중",
    "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "note": "남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 사이드바 설비 시나리오 줄 팝업 · 층 사용 초안 거름은 이 판에 없음",
    "sentence": "E2E r3 같은 꼴 — Space 사이드바 설비 시나리오 줄의 팝업 저장 알림(가정 배치 저장은 이름이 두 번 나와 물결표 하나짜리 이름도 짝이 맞는다)과 세션 이동 알림이 이름의 물결표를 꾸밈으로 바꾸지 않는다. 2026-11-03(결정 보드 D2 · D3)부터 둘 다 오른쪽 아래 알림창(평문 — `textContent`)이라 이름이 그대로 실리고, 사"
   },
   {
@@ -3148,7 +3148,7 @@
    "id": "test_space_layout_overlay_page::test_the_sidebar_session_notice_keeps_the_asterisks_of_the_scenario_name",
    "confidence": "중",
    "verdict": "실패",
-   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
+   "note": "남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 사이드바 설비 시나리오 줄 팝업 · 층 사용 초안 거름은 이 판에 없음",
    "sentence": "세션 이동 알림(평문 표 잠금 글에도 가는 글)이 이름의 별표를 꾸밈으로 바꾸지 않는다 — 물결표만 막아 「가정<em>R6</em>B」 로 기울었다(E2E r5). 지금은 알림창 평문이라 이름이 그대로다."
   },
   {
@@ -3297,7 +3297,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "브라우저(w3-space layer_check 28/28)",
+   "evidence": "브라우저(w3-space layer_check 32/32)",
    "id": "test_space_shortening_layer_page::test_a_target_typed_in_the_space_picker_paints_that_target_with_the_same_part",
    "confidence": "하",
    "verdict": "통과",
@@ -3360,7 +3360,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "브라우저(w3-space layer_check 28/28)",
+   "evidence": "브라우저(w3-space layer_check 32/32)",
    "id": "test_space_shortening_layer_page::test_fab_layout_editing_rests_the_layer_with_one_note",
    "confidence": "하",
    "verdict": "통과",
@@ -3396,7 +3396,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "브라우저(w3-space layer_check 28/28)",
+   "evidence": "브라우저(w3-space layer_check 32/32)",
    "id": "test_space_shortening_layer_page::test_the_detail_button_queues_the_shortening_page_with_highlight_and_target",
    "confidence": "하",
    "verdict": "부분",
@@ -3450,7 +3450,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "브라우저(w3-space layer_check 28/28)",
+   "evidence": "브라우저(w3-space layer_check 32/32)",
    "id": "test_space_shortening_layer_page::test_the_link_opens_the_floor_the_layer_the_target_and_the_chip",
    "confidence": "하",
    "verdict": "통과",
@@ -3486,7 +3486,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "브라우저(w3-space layer_check 28/28)",
+   "evidence": "브라우저(w3-space layer_check 32/32)",
    "id": "test_space_shortening_layer_page::test_the_target_level_sits_in_the_sidebar_panel_row_and_the_dim_box_in_the_space_card",
    "confidence": "하",
    "verdict": "통과",
@@ -3549,7 +3549,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "브라우저(w3-space layer_check 28/28)",
+   "evidence": "브라우저(w3-space layer_check 32/32)",
    "id": "test_space_sidebar_box::test_opening_and_closing_the_target_dialog_runs_only_the_space_host",
    "confidence": "중",
    "verdict": "통과",

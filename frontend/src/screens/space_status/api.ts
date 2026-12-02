@@ -92,6 +92,18 @@ export type DrawingMeta = {
   inactive?: { mark: string; reason: string; help: string } | null
   focusHidden?: { where: string; covered: string; hidden: string }
   layer?: FloorLayerMeta | null
+  session?: SessionLine
+}
+
+/** 옮길 설비 시나리오 쌍 하나(「최신 rM 불러오기」 · 「공식으로 바꾸기」). */
+export type SessionMove = { label: string; help: string; target: { scenario: string; revision: string | null } | null; done: string }
+
+/** 「Space 도면」 상자 `배치 편집` 밑 세션 줄 — 잠김 · 빨리 감기 표지와 옮기기 단추(지금 `_render_edit_lock_line`). */
+export type SessionLine = {
+  mark: { icon: string; text: string; help: string } | null
+  action: SessionMove | null
+  official: SessionMove | null
+  discard: { label: string; help: string }
 }
 
 export type LevelFieldData = {
@@ -253,13 +265,14 @@ function conditionParams(conditions: SpaceConditions): URLSearchParams {
   for (const group of conditions.off) params.append('off', group)
   for (const value of conditions.processes ?? []) params.append('process', value)
   if (conditions.processes?.length && conditions.origin) params.set('origin', conditions.origin)
-  if (conditions.revision) params.set('source', sourceText(conditions.revision))
-  if (conditions.period) {
-    params.set('from', String(conditions.period[0]))
-    params.set('to', String(conditions.period[1]))
-  }
   const layer = conditions.layer
   if (layer) {
+    // 시나리오 · 조회기간은 필요 단축 보기만 읽는다 — 끈 화면 요청은 싣지 않아 조회기간을 바꿔도 다시 묻지 않는다.
+    if (conditions.revision) params.set('source', sourceText(conditions.revision))
+    if (conditions.period) {
+      params.set('from', String(conditions.period[0]))
+      params.set('to', String(conditions.period[1]))
+    }
     // 필요 단축 일정 질의와 같은 꼴(목표는 정수 %) — 현재 일정 기준은 색 기준 `basis` 와 갈라 `sbasis` 다.
     if (layer.level !== null) params.set('level', String(Math.round(layer.level * 100)))
     if (layer.basis) params.set('sbasis', layer.basis)

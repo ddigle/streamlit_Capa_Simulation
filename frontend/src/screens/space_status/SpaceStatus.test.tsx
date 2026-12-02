@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentArgs, EditorModule } from '../../space/bridge.ts'
+import { appStore } from '../../state/app.ts'
 import { screenValues } from '../../state/screenValues.ts'
 import type { FloorStateEditor } from './api.ts'
 import { buildingState, cellText, changedCount, savedDraft } from './FloorList.tsx'
@@ -135,6 +136,7 @@ const PANEL = {
 
 const PRINT_WHERE = 'C1 2F 레이아웃 인쇄'
 let pending = false
+let stale = false
 let requested: string[] = []
 let bodies: Record<string, unknown> = {}
 
@@ -159,6 +161,7 @@ const IDLE = {
 
 beforeEach(() => {
   pending = false
+  stale = false
   requested = []
   bodies = {}
   screenValues.setState({ values: {} })
@@ -169,6 +172,9 @@ beforeEach(() => {
       const method = init?.method ?? 'GET'
       requested.push(`${method} ${url}`)
       if (init?.body) bodies[url.split('?')[0] ?? url] = JSON.parse(String(init.body))
+      if (url.includes('/equipment-scenarios/activation'))
+        return Promise.resolve(envelope({ scenario_id: 'S1', schedule_revision_id: 'R3', label: '셋업 가속안 · r3', notices: [] }))
+      if (url.includes('/equipment-scenarios/edits')) return Promise.resolve(envelope({ unsaved: false, discard: 'd', discard_help: 'h' }))
       if (url.endsWith('/space/editor/assets'))
         return Promise.resolve(envelope({ html: '<div></div>', css: '', digest: 'd', module: '/m.js' }))
       if (url.includes('/views/space-status')) {
@@ -192,6 +198,16 @@ beforeEach(() => {
       if (floor) {
         const kind = floor[2] === 'editor' ? 'editor' : 'viewer'
         const made = drawing(`space_layout_${kind}_${floor[1]}`, `${kind}|${floor[1]}|${pending ? 2 : 1}`)
+        if (stale) {
+          Object.assign(made.meta, {
+            session: {
+              mark: { icon: 'lock', text: '배치 잠김', help: '「셋업 가속안」 r3에 다른 배치가 저장됐습니다' },
+              action: { label: '최신 r3 불러오기', help: '최신 r3으로 옮깁니다.', target: { scenario: 'S1', revision: 'R3' }, done: '최신 r3을 불러왔습니다' },
+              official: null,
+              discard: { label: '변경을 버리고 불러오기', help: '체크하면 풀립니다.' },
+            },
+          })
+        }
         const short = new URL(url, 'http://x').searchParams.get('basis') === SHORT && kind === 'viewer'
         return Promise.resolve(envelope(short ? { ...made, meta: { ...made.meta, layer: { panel: PANEL, released: false, picked: null, stop: null } } } : made))
       }
@@ -303,6 +319,18 @@ describe('Space 현황 화면', () => {
     await waitFor(() => expect(requested.some((line) => line.includes('chip=Pre+B%2FD') && line.includes('chipLevel=110'))).toBe(true))
     fireEvent.click(view.getByTestId('capa-space-layer-rows').querySelector('tbody tr') as Element)
     await waitFor(() => expect(requested.some((line) => line.includes('picked=DEMO-PBD-035') && line.includes('pickedNow=1'))).toBe(true))
+  })
+
+  it('잠긴 세션 — 「배치 잠김」 표지와 「최신 rM 불러오기」 가 서고, 누르면 그 쌍을 모든 요청에 싣고 알린다', async () => {
+    stale = true
+    const { view, notices } = setup('C1-2F')
+    await waitFor(() => expect(view.getByTestId('capa-space-session-mark')).toBeTruthy())
+    expect(view.getByTestId('capa-space-session-mark').textContent).toContain('배치 잠김')
+    await waitFor(() => expect(requested.some((line) => line.includes('/equipment-scenarios/edits'))).toBe(true))
+    fireEvent.click(view.getByTestId('capa-space-load-latest'))
+    await waitFor(() => expect(notices.some((notice) => notice.code === 'SP-SWITCH' && notice.kind === 'success')).toBe(true))
+    expect(requested.some((line) => line.includes('/equipment-scenarios/activation?scenario=S1&revision=R3'))).toBe(true)
+    expect(appStore.getState().equipment).toEqual({ scenario: 'S1', revision: 'R3' })
   })
 
   it('필요 단축 일정 「도면에서 보기」 도착 — 색 기준 · 목표 · 칩 · 층을 한 번 적고 주소 인자를 걷는다', async () => {
