@@ -237,6 +237,8 @@ export default function ConstraintSimulation() {
   const address = useSyncExternalStore(subscribeAddress, currentAddress)
   const entered = useRef(false)
   const visitRef = useRef({ here: false, visit: 0 })
+  // 넘겨받은 인자를 지운 주소(replaceState) — 그 주소로 다시 그리는 회차는 같은 방문이다.
+  const replacedRef = useRef<string | null>(null)
   const [visit, setVisit] = useState(0)
   const [arrival, setArrival] = useState<Arrival | null>(null)
   // 넘겨받은 주소를 아직 적용하지 않은 동안은 묻지 않는다 — 기본 공정 계산을 한 번 더 하지 않게.
@@ -245,6 +247,14 @@ export default function ConstraintSimulation() {
   useEffect(() => {
     const path = `/${SCREEN}`
     if (address.split('?')[0]?.replace(/\/+$/, '') !== path) return
+    const leave = () => {
+      visitRef.current = { ...visitRef.current, here: false }
+    }
+    if (replacedRef.current === address) {
+      replacedRef.current = null
+      visitRef.current = { ...visitRef.current, here: true }
+      return leave
+    }
     let current = visitRef.current.visit
     if (!visitRef.current.here) {
       current += 1
@@ -260,12 +270,11 @@ export default function ConstraintSimulation() {
       setArrival({ process: handed, token: `${Date.now().toString(36)}-${current}`, locked, visit: current })
       setConditions(applyPatch(readScreenValue<Conditions>(SCREEN, 'conditions', EMPTY_CONDITIONS), { process: handed }))
       setAppliedAddress(address)
+      replacedRef.current = path
       window.history.replaceState(null, '', path)
     }
     // 화면을 떠나면(숨음 — 다른 탭) 방문이 끝난다.
-    return () => {
-      visitRef.current = { ...visitRef.current, here: false }
-    }
+    return leave
   }, [address, setConditions])
   // 다른 공정을 고르거나(되돌아와도 다시 서지 않는다) 방문이 끝나면 넘겨받은 표지를 걷는다(지금 locked_arrival_label 의 pop).
   if (arrival && ((process !== null && arrival.process !== process) || arrival.visit !== visit)) setArrival(null)
