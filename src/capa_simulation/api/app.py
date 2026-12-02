@@ -382,6 +382,7 @@ def api_app() -> ASGIApp:
     from capa_simulation.api import (
         admin_area,  # Admin Area
         admin_diag,
+        availability_gap_view,  # 가용설비 현황 › Summary › Static 대비 일정
         available_equipment_view,
         calculation_result_view,
         constraint_simulation_view,
@@ -435,6 +436,7 @@ def api_app() -> ASGIApp:
         *scenario_save.routes(),
         *scenario_mgmt.routes(),
         *available_equipment_view.ROUTES,
+        *availability_gap_view.ROUTES,
         *equipment_drafts.ROUTES,
         *equipment_loader.ROUTES,
         *equipment_units.ROUTES,

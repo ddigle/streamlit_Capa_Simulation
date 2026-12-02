@@ -23,7 +23,6 @@ export const TEXT = {
   expressions: ['차트', '표'],
   // 이 판(웨이브 2)에서 옮긴 볼 내용은 가용대수 하나 — 나머지는 다음 웨이브(open_points).
   notYet: '이 볼 내용은 다음 판에서 옮깁니다 — 연결 대기',
-  gapNotYet: 'Static 대비 일정 — 연결 대기',
   card: '설비 조회 조건',
   period: '조회일',
   process: '공정소분류',

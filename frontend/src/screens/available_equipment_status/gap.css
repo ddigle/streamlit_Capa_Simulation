@@ -1,0 +1,205 @@
+/* Summary › 「Static 대비 일정」 — 지금 availability_gap_panel 꼴: 전환 줄(전환끼리 넓게 · 풍선은 작은 간격 · 오른쪽 끝 칸은
+   남은 폭을 채우다 모자라면 칸째 다음 줄), 9행 시트(HOME 틀 — 라벨 칸 260px · 좁은 창 150px), 근거 카드(테두리 상자). */
+.eqg {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.eqg-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+  min-width: 0;
+}
+.eqg-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.eqg-row-end {
+  display: flex;
+  flex: 1 1 fit-content;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  white-space: nowrap;
+}
+.eqg-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+.eqg-field,
+.eqg-unit-values {
+  display: grid;
+  gap: 4px;
+}
+.eqg-label-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.eqg-units {
+  display: grid;
+  gap: 0.5rem;
+}
+.eqg-units-title {
+  font-size: 14px;
+}
+.eqg-select-all {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--capa-accent);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.eqg-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 2rem;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.eqg-reset:hover {
+  border-color: var(--capa-accent);
+  color: var(--capa-accent);
+}
+
+/* 「내려받기 ▾」 — 곁 전환 단추와 같은 28px */
+.eqg-download {
+  position: relative;
+}
+.eqg-download-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.eqg-download-menu {
+  position: absolute;
+  right: 0;
+  z-index: 20;
+  display: grid;
+  min-width: 10rem;
+  margin-top: 4px;
+  padding: 4px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+}
+.eqg-download-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--st-base-radius);
+  color: inherit;
+  text-decoration: none;
+}
+.eqg-download-item:hover {
+  background: var(--st-secondary-background-color);
+}
+.eqg-below {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* 9행 시트 */
+.eqg-canvas {
+  display: grid;
+  grid-template-columns: var(--eqg-label-px, 260px) minmax(0, 1fr);
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .eqg-canvas {
+    grid-template-columns: var(--eqg-narrow-label-px, 150px) minmax(0, 1fr);
+  }
+}
+.eqg-canvas-labels {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  overflow: hidden;
+}
+.eqg-canvas-labels .js-plotly-plot .hoverlayer {
+  overflow: visible;
+}
+.eqg-canvas-months {
+  min-width: 0;
+}
+.eqg-scrollbar {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--capa-scrollbar-thumb) var(--capa-scrollbar-track);
+}
+.eqg-month-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding-bottom: 0.25rem;
+}
+.eqg-month-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* 근거 카드(st.container(border=True)) */
+.eqg-evidence {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+  min-width: 0;
+}
+.eqg-evidence-label,
+.eqg-formula {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+.eqg-evidence-heading {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.eqg-warning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.eqg-page-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  color: inherit;
+  text-decoration: none;
+}
+.eqg-page-link:hover {
+  color: var(--capa-accent);
+}

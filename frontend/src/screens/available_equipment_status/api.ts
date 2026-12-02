@@ -2,7 +2,7 @@
 // 질의 키는 [화면, 무엇, 인자](frontend 5-2). 화면 값 묶음 키에는 쓴 조건(리비전 · 조회기간 · 조회일 · 거름 · 테마)을 싣는다 —
 // 그림 색이 테마마다 구워져 오므로 테마도 키에 든다(8-3). 저장 뒤에는 이 화면 키 앞머리를 비운다(남의 화면 공용 값도 이 키다).
 import { useQuery } from '@tanstack/react-query'
-import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
+import { API_PREFIX, ApiError, capaHeaders, equipmentPairParam, type Envelope, getJson } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 import type { Blocks, Meta } from '../../api/types.ts'
 import { sourceText } from '../../state/draftSource.ts'
@@ -123,4 +123,72 @@ export function saveManual(source: Source, body: { draft_id: string; expected_re
 
 export function block<T>(data: ViewData | undefined, name: string): T | undefined {
   return data?.blocks[name] as T | undefined
+}
+
+/** 「Static 대비 일정」 고른 값(지금 패널 세션 칸 — 공정 · 조회 결과 · 표시 · 호기 필터 · 분류 · 고른 칸). 화면 값 칸에 둔다. */
+export type GapPicks = {
+  process: string | null
+  result: string
+  detail: string
+  ucols: readonly string[]
+  uvals: Readonly<Record<string, readonly string[]>>
+  cats: readonly string[]
+  /** 고른 칸 — (범위 지문, 달, 행 id). 지문이 지금 범위와 다르면 서버가 버린다(지금 open_sheet_cell). */
+  cell: readonly [string, number, string] | null
+}
+
+export const GAP_EMPTY: GapPicks = {
+  process: null,
+  result: '가용대수 비교',
+  detail: '시트',
+  ucols: [],
+  uvals: {},
+  cats: [],
+  cell: null,
+}
+
+export function gapSearch(source: Source, explore: ExploreQuery, picks: GapPicks, theme: string): string {
+  const params = new URLSearchParams()
+  if (source.revision) params.set('source', sourceText(source.revision))
+  if (source.period) {
+    params.set('from', String(source.period[0]))
+    params.set('to', String(source.period[1]))
+  }
+  if (explore.start) params.set('start', explore.start)
+  if (explore.end) params.set('end', explore.end)
+  if (picks.process) params.set('process', picks.process)
+  params.set('result', picks.result)
+  params.set('detail', picks.detail)
+  if (picks.ucols.length) {
+    params.set('ucols', JSON.stringify(picks.ucols))
+    for (const column of picks.ucols) {
+      const values = picks.uvals[column] ?? []
+      if (values.length) params.set(`u.${column}`, JSON.stringify(values))
+    }
+  }
+  if (picks.cats.length) params.set('cats', JSON.stringify(picks.cats))
+  if (picks.cell) params.set('cell', picks.cell.join('|'))
+  params.set('theme', theme)
+  return `?${params.toString()}`
+}
+
+/** 「Static 대비 일정」 덩이 — 이 탭을 볼 때만 부른다(시뮬레이션 DB 를 읽는 탭). 조건을 바꾸는 동안 앞 결과를 둔다. */
+export function useGapView(query: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [SCREEN, 'gap', query],
+    queryFn: () => getJson<ViewData>(`/views/available-equipment/gap${query}`),
+    staleTime: RECHECK_MS,
+    placeholderData: (previous) => previous,
+    enabled,
+  })
+}
+
+/** 시트 · 호기 목록 내려받기 주소 — 그림 테마는 빼고 고른 설비 쌍을 싣는다(내려받기는 머리를 못 실음). */
+export function gapFileHref(name: 'sheet.csv' | 'sheet.xlsx' | 'units.csv' | 'units.xlsx', query: string): string {
+  const params = new URLSearchParams(query)
+  params.delete('theme')
+  params.delete('cell')
+  const pair = equipmentPairParam()
+  if (pair) params.set('eq_pair', pair)
+  return `${API_PREFIX}/views/available-equipment/gap/${name}?${params.toString()}`
 }

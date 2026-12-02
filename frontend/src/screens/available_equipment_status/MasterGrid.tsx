@@ -78,8 +78,9 @@ export function MasterGrid(props: {
   onRefuse: (text: string) => void
   /** 고른 줄이 생기고 사라질 때 — 그동안 불러오기 줄 · 메뉴는 숨고 띠가 그 자리에 선다(지금 html[data-emg-sel]). */
   onSelecting?: (on: boolean) => void
-  /** 되돌릴 단계가 있는가(편집본 summary.undo > 0) — 없으면 Ctrl+Z 를 보내지 않는다(빈 되돌리기 · 등급 거절 줄을 남기지 않게). */
-  canUndo?: boolean
+  /** Ctrl+Z — 오른쪽 「한 단계 되돌리기」 와 같은 창구(…/undo: 표 단계가 없으면 일괄 삭제 되살리기 · 적용 전 비가동 편집 먼저
+   * 넣기)를 탄다. 단추처럼 단계 수로 막지 않는다 — 일괄 삭제 되살리기는 표 단계가 0 일 때 서는 길이다. */
+  onUndo?: () => void
 }) {
   const { grid, rows, onOps, readOnly, onRefuse, onSelecting } = props
   const columns = grid.columns
@@ -161,7 +162,7 @@ export function MasterGrid(props: {
     if (editing !== null) return
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
       event.preventDefault()
-      if (props.canUndo) onOps([{ op: 'undo' }])
+      props.onUndo?.()
       return
     }
     const at = visible.indexOf(cursor.c)

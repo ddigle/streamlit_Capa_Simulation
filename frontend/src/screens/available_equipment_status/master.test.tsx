@@ -89,16 +89,14 @@ describe('MasterGrid', () => {
     expect(onOps).toHaveBeenCalledWith([{ op: 'set', ids: ['s:EQ-1', 's:EQ-2'], col: '시나리오 메모', text: 'DEMO' }])
   })
 
-  it('Ctrl+Z 는 되돌릴 단계가 있을 때만 undo op 를 보낸다(빈 되돌리기 · 등급 거절 줄을 남기지 않게 — D4)', () => {
+  it('Ctrl+Z 는 오른쪽 「한 단계 되돌리기」 와 같은 창구(onUndo — …/undo)를 타고 op 창구 undo 를 보내지 않는다', () => {
     const onOps = vi.fn<(value: unknown) => void>()
+    const onUndo = vi.fn<() => void>()
     const props = { grid: GRID, rows: ROWS, onOps, readOnly: false, openId: null, onOpen: vi.fn<(value: unknown) => void>(), onUnload: vi.fn<(value: unknown) => void>(), onRefuse: vi.fn<(value: unknown) => void>() }
-    const { unmount } = render(<MasterGrid {...props} canUndo={false} />)
+    render(<MasterGrid {...props} onUndo={onUndo} />)
     fireEvent.keyDown(screen.getByRole('grid', { name: '설비 마스터' }), { key: 'z', ctrlKey: true })
+    expect(onUndo).toHaveBeenCalledTimes(1)
     expect(onOps).not.toHaveBeenCalled()
-    unmount()
-    render(<MasterGrid {...props} canUndo />)
-    fireEvent.keyDown(screen.getByRole('grid', { name: '설비 마스터' }), { key: 'z', ctrlKey: true })
-    expect(onOps).toHaveBeenCalledWith([{ op: 'undo' }])
   })
 
   it('설비명을 누르면 그 줄 id 로 상세를 연다', () => {

@@ -13,9 +13,20 @@ import { useDocumentTheme } from '../../charts/theme.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
-import { block, SCREEN, useEquipmentView, type CutoffPayload, type ExploreQuery } from './api.ts'
+import {
+  block,
+  GAP_EMPTY,
+  gapSearch,
+  SCREEN,
+  useEquipmentView,
+  useGapView,
+  type CutoffPayload,
+  type ExploreQuery,
+  type GapPicks,
+} from './api.ts'
 import { ScreenTabs, SettingsBox } from './controls.tsx'
 import { CutoffDialog } from './CutoffDialog.tsx'
+import { GapConditions, GapMain } from './Gap.tsx'
 import { Master } from './Master.tsx'
 import { Preference } from './Preference.tsx'
 import { SummaryConditions, SummaryMain } from './Summary.tsx'
@@ -54,6 +65,10 @@ export default function AvailableEquipmentStatus() {
   const [dirty, setDirty] = useState<Record<TabId, boolean>>({ master: false, summary: false, preference: false })
   const view = useEquipmentView(source, explore, theme, resolved)
   const data = view.data
+  // 「Static 대비 일정」 은 따로 부른다 — 이 탭만 시뮬레이션 DB(Static · 소요대수)를 읽고 그 실패도 이 탭 안에서만 알린다.
+  const [gapPicks, setGapPicks] = useScreenValue<GapPicks>(SCREEN, 'gap', GAP_EMPTY)
+  const gapQuery = gapSearch(source, explore, gapPicks, theme)
+  const gapView = useGapView(gapQuery, resolved && gap)
 
   // 한 번 연 탭은 살려 둔다 — 고를 때 「본 탭」 에 더한다.
   const setTab = useCallback(
@@ -66,9 +81,11 @@ export default function AvailableEquipmentStatus() {
 
   // 그 탭이 그린 회차의 상태 알림(지금 화면 차례) — 같은 지문은 껍데기가 걸러 알림창이 다시 뜨지 않는다.
   useEffect(() => {
-    const notes = block<{ items: AlertNote[] }>(data, ALERT_BLOCK[tab])?.items ?? []
+    const notes = gap
+      ? (block<{ items: AlertNote[] }>(gapView.data, `${SCREEN}@Summary/gap.alerts`)?.items ?? [])
+      : (block<{ items: AlertNote[] }>(data, ALERT_BLOCK[tab])?.items ?? [])
     alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
-  }, [data, tab])
+  }, [data, gapView.data, tab, gap])
 
   const markDirty = useCallback(
     (which: TabId) => (value: boolean) => setDirty((current) => (current[which] === value ? current : { ...current, [which]: value })),
@@ -90,10 +107,13 @@ export default function AvailableEquipmentStatus() {
       <h1 className="capa-sr-only">{block<{ items: string[] }>(data, `${SCREEN}/title`)?.items[0] ?? TITLE}</h1>
       <SettingsBox label={cutoff?.title ?? TEXT.settings} help={cutoff?.help ?? ''} onOpen={() => setDialog(true)} disabled={!cutoff} />
       {tab === 'summary' && summaryTab === 'main' ? <SummaryConditions data={data} explore={explore} setExplore={setExplore} /> : null}
+      {gap ? <GapConditions data={gapView.data} explore={explore} setExplore={setExplore} picks={gapPicks} setPicks={setGapPicks} /> : null}
       <CutoffDialog open={dialog} onClose={() => setDialog(false)} />
-      {view.isError ? (
+      {view.isError || (gap && gapView.isError) ? (
         <div className="capa-data-error" role="alert">
-          {(view.error instanceof ApiError ? view.error.detail : null) ?? TEXT.failed}
+          {((gap && gapView.isError ? gapView.error : view.error) instanceof ApiError
+            ? ((gap && gapView.isError ? gapView.error : view.error) as ApiError).detail
+            : null) ?? TEXT.failed}
         </div>
       ) : null}
       <ScreenTabs items={TABS} value={tab} onChange={setTab} label={TITLE} dots={dots} testId="equipment_active_tab" />
@@ -115,7 +135,7 @@ export default function AvailableEquipmentStatus() {
             {summaryTab === 'main' ? (
               <SummaryMain data={data} loading={view.isFetching} theme={theme} />
             ) : (
-              <div className="eq-wait">{TEXT.gapNotYet}</div>
+              <GapMain data={gapView.data} loading={gapView.isFetching} picks={gapPicks} setPicks={setGapPicks} search={gapQuery} />
             )}
           </Activity>
         ) : null}
