@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 447(확신 상 40 · 중 198 · 하 209) · 화면에서 찾을 것이 있는 항목 311 · 손으로 볼 항목 82 · 찾을 것 1117(화면 글 · 요소 821)
+- 항목 448(확신 상 40 · 중 199 · 하 209) · 화면에서 찾을 것이 있는 항목 312 · 손으로 볼 항목 82 · 찾을 것 1122(화면 글 · 요소 826)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -48,6 +48,12 @@
   - 보임 「저장은 막지 않습니다」 — full
   - 같음 「종류 · 층 · 호기 · 상대」 차례 — columns · tables
   - 안 보임 「겹친 호기」 — value · caption
+- [ ] 층 보기 data `print` 는 제목 칸 낱말(층 이름을 채운 제목 · 값 자리 남은 기준일)과 밝은 팔레트를 싣고, 브라우저가 빠진 설비명을 알려 오면 알림창 · Alarm 한 마디다. 옛 epoch 값 · 알릴 것 없는 값은 버린다. — `tests/test_space_layout_print.py::test_the_floor_view_carries_the_print_material_and_left_out_names_reach_the_alarm` · 확신 중 · 규칙 UI-NTF-02
+  - 같음 「C1 1F 레이아웃」 — title · words · print
+  - 같음 「기준일 {date}」 — words · print
+  - 보임 「C1 1F 레이아웃 인쇄 · 최소 글자로 들어가지 않은 설비명 2개」 — value
+  - 안 보임 「설비명 5개」 — value
+  - 보임 「C1 1F 레이아웃 인쇄 · 인쇄 문서를 만들지 못했습니다」 — value
 
 ## UI-NTF-03 · 동작 결과는 알림창 하나로
 

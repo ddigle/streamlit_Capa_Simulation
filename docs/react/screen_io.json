@@ -18,7 +18,7 @@
   "groups": 29,
   "screens": 26,
   "session_sites": 1442,
-  "session_slots": 95,
+  "session_slots": 96,
   "unclassified": 0,
   "by_bucket": {
    "S": 137,
@@ -31,7 +31,7 @@
    "S": 10,
    "B": 25,
    "R": 18,
-   "X": 42,
+   "X": 43,
    "?": 0
   },
   "catalog_rows": 213,
@@ -16557,7 +16557,7 @@
      "layer": "서비스",
      "module": "services.fab_layout",
      "function": "floor_label",
-     "sites": 20
+     "sites": 22
     },
     {
      "layer": "서비스",
@@ -19215,7 +19215,7 @@
      "key": "key",
      "label": "위젯 장치",
      "slot": true,
-     "sites": 2
+     "sites": 3
     },
     {
      "group": "X",
@@ -19358,7 +19358,7 @@
     "BF": 17,
     "BQ": 9,
     "R": 60,
-    "X": 215
+    "X": 216
    },
    "catalog": [
     {
