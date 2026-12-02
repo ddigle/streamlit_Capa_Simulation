@@ -41,7 +41,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from capa_simulation.api.drafts import DraftHandle, DraftHandles, DraftKey
-from capa_simulation.api.write_gate import refusal_parts
+from capa_simulation.api.write_gate import grade_refusal, refusal_parts
 
 if TYPE_CHECKING:
     from capa_simulation.equipment_scenario_activation import EquipmentSession
@@ -484,15 +484,15 @@ def load(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
 
 def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """op 를 얹고 바뀐 줄만 돌려준다(옮김 지도 · 끼운 형제 · 결과 글 · 수 포함)."""
-    from capa_simulation.auth import grades
     from capa_simulation.services.equipment_grid import apply_ops, changes_data, loader_data
 
     if len(ops) > OPS_PER_REQUEST:
         raise DraftError(413, "too_many_ops", "한 번에 보낼 수 있는 편집 수를 넘었습니다.")
-    if not grades.allowed(MASTER_ACTION):
-        # 지금 화면 받기 콜백의 등급 밖 op 버림(`_within_grade` — 길 줄이기)과 같은 뜻. 쓰기 벽은
-        # 저장이다. 설비 마스터 표는 `TABLE_ACTIONS` 의 설비 저장 등급이다.
-        raise DraftError(403, "grade", "이 등급에서는 설비 마스터를 고칠 수 없습니다.")
+    refused = grade_refusal(MASTER_ACTION)
+    if refused is not None:
+        # 지금 화면 받기 콜백의 등급 밖 op 버림(`_within_grade` → `refuse_out_of_grade` — 감사 한
+        # 줄 + 그 동작 글)과 같은 뜻. 설비 마스터 표는 `TABLE_ACTIONS` 의 설비 저장 등급이다.
+        raise DraftError(403, *refused)
     from dataclasses import replace
 
     from capa_simulation.services.equipment_grid import draft_seq_of, draft_texts, kept_draft

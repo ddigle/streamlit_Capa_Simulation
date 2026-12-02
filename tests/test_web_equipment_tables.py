@@ -555,3 +555,27 @@ def test_undo_of_a_unit_delete_keeps_an_unapplied_downtime_edit(app: Any) -> Non
     after = _ok(app, "GET", path)["table"]
     assert last in {row[0] for row in after["rows"]}
     assert after["rows"][0][4] == "점검" and after["rows"][0][0] == first
+
+
+def test_master_ops_below_the_grade_are_refused_with_one_audit_line_each(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D4 — 설비 마스터 표 op 를 등급 밖(열람 · 실무자)에서 보내면 403 에 지금 화면 글(설비 저장
+    등급 `equipment.save` 의 `refusal_text`)을 싣고 감사 한 줄(authz_fail_grade)을 남긴다(지금
+    `_within_grade` → `refuse_out_of_grade` — `grades.require`)."""
+    from capa_simulation.audit import recorder
+
+    draft = _open(app)
+    draft_id = draft["draft_id"]
+    events: list[str] = []
+    monkeypatch.setattr(recorder, "record", lambda ev, **kw: events.append(ev))
+    for grade in (grades.VIEWER, grades.EDITOR):
+        monkeypatch.setattr(grades, "caller", lambda grade=grade: grades.Caller(grade))
+        for ops in (
+            [{"op": "cell", "base": draft["base"], "id": "s:없음", "col": "비고", "text": "A"}],
+            [{"op": "undo", "base": draft["base"]}],
+        ):
+            status, body = _call(app, "POST", f"/equipment/drafts/{draft_id}/ops", {"ops": ops})
+            assert status == 403 and body["error"] == "grade", body
+            assert body["message"] == grades.refusal_text("equipment.save")
+    assert events == ["authz_fail_grade"] * 4
