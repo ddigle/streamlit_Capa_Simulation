@@ -1752,11 +1752,12 @@ def routes() -> list[Route]:
     """`/api/v1` 아래에 꽂는 경로 — `api_app()` 의 끝 `/{rest:path}` 보다 **앞에** 둔다. 설비
     시나리오 탭(`equipment_scenarios`)과 사이드바 조건 팝업(`condition_popups`)도 함께 싣는다 — 공용
     등록 자리(`api/app.py`)에 줄 하나만 더하려고."""
-    from capa_simulation.api import condition_popups, equipment_scenarios
+    from capa_simulation.api import condition_popups, equipment_scenarios, scenario_register
 
     return [
         *equipment_scenarios.routes(),
         *condition_popups.routes(),
+        *scenario_register.routes(),
         Route("/views/scenario-management", _handled(view_route), methods=["GET"]),
         Route("/scenario-mgmt/list", _posting(list_route), methods=["POST"]),
         Route("/scenario-mgmt/list/save", _posting(list_save_route), methods=["POST"]),
