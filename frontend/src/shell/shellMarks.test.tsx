@@ -18,6 +18,7 @@ const TAB_TEXTS: TabTexts = {
   moved: '',
   wip: '구현중',
   dirty: '저장·적용하지 않은 것이 있습니다',
+  leave: '적용하지 않은 편집이 사라집니다 — {list}\n이 화면을 떠날까요?',
 }
 const PROCESS_TAB = { title: '공정 {names}', from: '{origin} 에서', absent: '{names} {particle} 이 화면에 없음' }
 const ALARM = {

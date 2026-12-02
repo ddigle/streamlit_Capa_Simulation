@@ -44,7 +44,7 @@ GUIDES_DIR = PROJECT_ROOT / "src" / "capa_simulation" / "guides"
 GENERATOR = "scripts/export_shell_manifest.py"
 # 새 화면이 그리는 껍데기 글 — 지금 탭 줄(`page_tabs.TEXT`) · 알림 칸(`alert_center.TEXT`) 글 표에서
 # 쓰는 열쇠만 고른다(결정 4 — 글은 파이썬이 주인).
-TAB_TEXT_KEYS = ("nav", "close", "pin", "limit", "moved", "wip", "dirty")
+TAB_TEXT_KEYS = ("nav", "close", "pin", "limit", "moved", "wip", "dirty", "leave")
 ALARM_TEXT_KEYS = (
     "alarm",
     "alarm_title",

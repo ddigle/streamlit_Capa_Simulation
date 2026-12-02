@@ -123,7 +123,7 @@ export type Manifest = {
   popups?: { ms: Record<string, number>; limit: number }
   screens: ScreenDecl[]
   texts: {
-    tabs: Record<'nav' | 'close' | 'pin' | 'limit' | 'moved' | 'wip' | 'dirty', string>
+    tabs: Record<'nav' | 'close' | 'pin' | 'limit' | 'moved' | 'wip' | 'dirty' | 'leave', string>
     alarm: Record<string, string>
     levels: Record<string, string>
     missing: { code: string; level: AlertNote['level']; short: string; full: string }

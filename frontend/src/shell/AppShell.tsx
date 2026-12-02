@@ -13,7 +13,7 @@ import { cleanSearch, HOME_SCREEN, parseLocation, screenOf, type Route } from '.
 import { alertsStore, useAlerts } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
 import { useChanges } from '../state/changes.ts'
-import { mergeChanges, useLocalEdits } from '../state/localEdits.ts'
+import { closeAsk, localEditsStore, mergeChanges, useLocalEdits } from '../state/localEdits.ts'
 import { conditionClaimed } from '../state/conditionClaims.ts'
 import { adoptEquipmentPair, forgetExpiredDrafts } from '../state/draftExpiry.ts'
 import { gotoStore, gotoTarget, settleStep } from '../state/goto.ts'
@@ -287,14 +287,21 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     [store],
   )
 
+  // 화면 탭 × — 그 화면에만 있는 적용 전 편집(작은 편집표)이 있으면 한 번 묻고(지금 탭 줄 leaveOk — UI-STA-02), 취소면 그대로
+  // 둔다. 닫을 수 없는 탭(고정 · 마지막)은 묻지 않는다. 확인해 닫으면 그 편집 표지를 곧바로 걷는다(칩 · 탭 점 · 떠나기).
   const close = useCallback(
     (key: TabKey) => {
-      const before = store.getState().active
+      const state = store.getState()
+      if (!state.tabs.includes(key) || state.pinned.includes(key) || state.tabs.length <= 1) return
+      const ask = closeAsk(key, manifest.texts.tabs.leave)
+      if (ask !== null && !window.confirm(ask)) return
+      const before = state.active
       store.getState().close(key)
+      if (ask !== null) localEditsStore.getState().set(key, null)
       const after = store.getState().active
       if (after !== before) window.history.replaceState(null, '', pathOf(after))
     },
-    [store],
+    [store, manifest],
   )
 
   // 알림 줄 · 변경 칩 줄의 「그 화면으로」 — 그 화면을 탭 길로 열고(상한 거름), 줄이 든 안쪽 탭 · 대상을 맡긴다. 열지 못하면

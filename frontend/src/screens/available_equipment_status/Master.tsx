@@ -15,7 +15,7 @@ import { invalidateSharedData } from '../../api/queries.ts'
 import { newIdempotencyKey } from '../../api/write.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
-import { localEditsStore } from '../../state/localEdits.ts'
+import { localEditsStore, useDropLocalEditsOnUnmount } from '../../state/localEdits.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge } from '../../ui/stlike/stlike.tsx'
@@ -163,8 +163,8 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   const pending = summary ? (summary.pending ?? summary.total) : 0
   // 비가동 일정 적용 전 편집은 그 표를 고른 동안만 산다(표 고르기를 바꾸면 걷힌다 — 지금 small_editor_edits).
   const downtimeDirty = tableDirty && table === TABLES[2]
-  // 작은 편집표 둘의 적용 전 편집 — 바깥 틀 머리 변경 칩 · 화면 탭 점 · 떠나기 확인에도 싣는다(지금 change_summary 의
-  // small_editor_edits 줄 · page_unsaved_marks · leave_notice). 화면을 닫으면 걷는다.
+  // 작은 편집표 둘의 적용 전 편집 — 바깥 틀 머리 변경 칩 · 화면 탭 점 · 떠나기 확인 · 화면 탭 × 확인에도 싣는다(지금
+  // change_summary 의 small_editor_edits 줄 · page_unsaved_marks · leave_notice). 화면을 정말 내려놓을 때만 걷는다.
   const baselineOpen = baselineDirty && table === TABLES[1]
   useEffect(() => {
     const editors: string[] = []
@@ -172,7 +172,9 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     if (downtimeDirty) editors.push(TABLES[2])
     localEditsStore.getState().set(SCREEN, editors.length ? { page: TITLE, names: editors, top: SMALL_EDITS_TOP } : null)
   }, [baselineOpen, downtimeDirty])
-  useEffect(() => () => localEditsStore.getState().set(SCREEN, null), [])
+  // 화면 · 안쪽 탭을 옮겨 숨으면 표지를 남기고, 정말 내려놓을 때(화면 탭을 닫음 · 편집본이 바뀌어 다시 지음)만 걷는다.
+  const root = useRef<HTMLDivElement>(null)
+  useDropLocalEditsOnUnmount(SCREEN, root)
   // 서버 편집본의 미저장(머리 수 · 못 읽은 칸)이 생기거나 사라지면 사이드바 미저장 배지 · 머리 띠 꼬리 · 확인 판정을 다시 묻는다.
   // 화면 탭 점(dirty)은 적용 전 편집으로 먼저 서 있을 수 있어(비가동 일정만 고친 뒤 적용) 그 깃발만으로는 늦다(D1).
   const serverUnsaved = Boolean(pending || summary?.overlay)
@@ -523,7 +525,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   }
 
   return (
-    <div className="eq-master" data-testid="equipment-master">
+    <div className="eq-master" data-testid="equipment-master" ref={root}>
       <div className="eq-row eq-master-head">
         <Segmented options={TABLES} value={table} onChange={(value) => setTable(value as TableName)} label={T.table} testId="equipment_master_table_v1" />
         <span className="eqm-head-help" title={T.headHelp}>

@@ -22,7 +22,7 @@ export type TabView = {
   proc?: { miss: boolean; title: string } | null
 }
 
-export type TabTexts = Record<'nav' | 'close' | 'pin' | 'limit' | 'moved' | 'wip' | 'dirty', string>
+export type TabTexts = Record<'nav' | 'close' | 'pin' | 'limit' | 'moved' | 'wip' | 'dirty' | 'leave', string>
 
 export function fill(template: string, values: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (_whole, name: string) => String(values[name] ?? ''))

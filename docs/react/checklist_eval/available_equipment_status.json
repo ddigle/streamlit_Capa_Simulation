@@ -3,9 +3,9 @@
  "scope": "가용설비 현황 471항목 전부(_shared 는 다른 갈래 몫)",
  "summary": {
   "다른 화면": 92,
-  "통과": 65,
+  "통과": 66,
   "실패": 60,
-  "장치": 91,
+  "장치": 90,
   "손으로": 43,
   "장면": 97,
   "부분": 16,
@@ -1859,11 +1859,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "브라우저(worklog w5-policy/out/r8-after.json · r8-narrow-dark.json — tools/check_r8.py) · vitest(state/localEdits.test.ts · state/localEditsKeep.test.tsx)",
    "id": "test_equipment_master_tab::test_small_editor_edits_mark_the_tab_and_the_leave_question",
    "confidence": "중",
-   "verdict": "장치",
-   "note": "장치 — 세션 · 위젯 key · 회차 꼴(React 에서 바뀜, 글로 볼 것 없음)",
+   "verdict": "통과",
+   "note": "통과 — 비가동 일정 작은 편집표의 적용 전 편집이 화면 탭 점(풍선 「적용 전 편집: 가용설비 현황 · 비가동 일정」) · 머리 칩 「가용설비 적용 전」 · 화면 탭 × 확인(「적용하지 않은 편집이 사라집니다 — 가용설비 현황 · 비가동 일정 / 이 화면을 떠날까요?」 — 지금 leave_notice 목록과 같은 글)에 선다. 바깥 · 안쪽 탭을 옮겨 숨어도 남고(끝 검토 R8 — 앞 판은 숨으면 걷혔다), 「편집본에 적용」 하면 적용 전 표지가 걷혀 × 가 묻지 않는다(설비 미저장 표지로 바뀜). 390 · 어두운 테마 같음",
    "sentence": "작은 편집표의 적용 전 편집 — 탭 ① 점, 화면 탭 줄 떠나기 확인(`page_tabs.leave_notice`). 대역은 브라우저처럼 폼 안 편집을 제출 전에는 보내지 않는다(`forms=True`) — 편집표가 폼 안이면 적용 전 편집이 서버에 오지 않아 점도 확인도 서지 않는다(리뷰 rs-b1y 재현)."
   },
   {

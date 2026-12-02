@@ -2767,11 +2767,11 @@
   },
   {
    "owner": "home",
-   "evidence": "브라우저(w3-shell/shell_check.py 57/57 — 1440 · 390/어둠 · 1440 어둠 · 1024/800/640 · 403 회차) · 걷기(w3-shell walk 1440 · 390/어둠 · 모듈 — 다시 그려짐 0 · 콘솔 오류 0)",
+   "evidence": "코드(state/localEdits.closeAsk · shell/AppShell close) · 브라우저(worklog w5-policy/out/r8-after.json)",
    "id": "test_page_tabs::test_editor_edits_mark_only_the_current_tab_and_ask_before_leaving",
    "confidence": "상",
    "verdict": "해당 없음",
-   "note": "편집표 적용 전 편집이 화면을 떠나면 사라지는 일은 새 앱에 없다 — 탭을 살려 두고 편집 표 초안이 서버 편집본이라 화면 이동은 묻지 않는다(UI-STA-02). 그 편집은 「저장 안 함」 줄 · 탭 점으로 남는다",
+   "note": "해당 없음 — 편집표 적용 전 편집이 화면을 떠나면 사라지는 일은 새 앱에 없다 — 탭을 살려 두고 편집 표 초안이 서버 편집본이라 화면 이동 · 화면 탭 × 는 묻지 않는다(UI-STA-02). 그 편집은 「저장 안 함」 줄 · 탭 점으로 남는다. 브라우저에만 있는 적용 전 편집(가용설비 작은 편집표)만 화면 탭 × 에서 한 번 묻는다(끝 검토 R8 — test_equipment_master_tab 줄)",
    "sentence": "편집표 편집은 위젯 상태라 화면을 떠나면 사라진다 — 지금 탭에만 찍고 떠날 때 묻는다.",
    "by": "r3/shell(3차 바깥 틀)"
   },

@@ -1,7 +1,7 @@
 // 브라우저 적용 전 편집(작은 편집표)을 서버 변경에 더하는 셈 — 칩 줄 차례 · 탭 점 풍선 · 떠나기.
 import { describe, expect, it } from 'vitest'
 import type { Changes } from './changes.ts'
-import { localEditsStore, mergeChanges } from './localEdits.ts'
+import { closeAsk, leaveList, localEditsStore, mergeChanges } from './localEdits.ts'
 
 const server: Changes = {
   items: [
@@ -44,5 +44,25 @@ describe('mergeChanges', () => {
     expect(localEditsStore.getState().edits).toBe(first)
     store.set('s', null)
     expect(localEditsStore.getState().edits).toEqual({})
+  })
+})
+
+describe('화면 탭 × 확인(UI-STA-02)', () => {
+  const LEAVE = '적용하지 않은 편집이 사라집니다 — {list}\n이 화면을 떠날까요?'
+
+  it('그 화면에 적용 전 편집이 없으면 묻지 않는다', () => {
+    localEditsStore.getState().set('s', null)
+    expect(closeAsk('s', LEAVE)).toBeNull()
+  })
+
+  it('있으면 지금 leave_notice 꼴(「제목 · 이름」 을 쉼표로)로 한 번 묻는다', () => {
+    const edit = { page: '가용설비 현황', names: ['기존 보유대수', '비가동 일정'], top: '가용설비 적용 전' }
+    expect(leaveList(edit)).toBe('가용설비 현황 · 기존 보유대수, 가용설비 현황 · 비가동 일정')
+    localEditsStore.getState().set('available_equipment_status', edit)
+    expect(closeAsk('available_equipment_status', LEAVE)).toBe(
+      '적용하지 않은 편집이 사라집니다 — 가용설비 현황 · 기존 보유대수, 가용설비 현황 · 비가동 일정\n이 화면을 떠날까요?',
+    )
+    expect(closeAsk('home', LEAVE)).toBeNull()
+    localEditsStore.getState().set('available_equipment_status', null)
   })
 })
