@@ -1195,10 +1195,7 @@ def _cross_check(
     manual: Any,
 ) -> tuple[int, ...]:
     """패널 `_render_securement_cross_check` — 맞대어 본 달을 돌려준다."""
-    from capa_simulation.components.availability_gap_panel import (
-        _CROSS_CHECK_DIGITS,
-        _CROSS_CHECK_HEADERS,
-    )
+    from capa_simulation.components.availability_gap_panel import _CROSS_CHECK_HEADERS
     from capa_simulation.components.literal_markdown import quoted
     from capa_simulation.page_bootstrap import (
         BOOTSTRAP_ERRORS,
@@ -1265,22 +1262,29 @@ def _cross_check(
     display = display.rename(columns=_CROSS_CHECK_HEADERS).round(3)
     display["확보율차이"] = ((display["일정기준확보율"] - display["Static확보율"]) * 100).round(1)
     shown = opened.labels.frame(display)
+    texts = cross_check_texts()
+    gap.blocks[f"{GAP}.check"] = frame_table(shown, texts=texts, numeric=list(texts))
+    return tuple(check.months)
 
-    def percent(digits: int) -> Callable[[Any], str]:
-        def text(value: Any) -> str:
-            return "" if value is None or value != value else f"{float(value) * 100:.{digits}f}%"
 
-        return text
+def cross_check_texts() -> dict[str, Callable[[Any], str]]:
+    """확보율 교차검증 표 칸의 보이는 글. 두 확보율은 지금 `percent_table` 의 Styler 글
+    (`percent_cell_text` — 소수 첫째 자리 고정 · 천 단위 쉼표 · 반은 0 에서 먼 쪽)이고, 차이는 지금
+    칸 설정 꼴 `%+.1f%%`(Streamlit 수 칸 sprintf — 쉼표 없음)다."""
+    from functools import partial
+
+    from capa_simulation.components.availability_gap_panel import _CROSS_CHECK_DIGITS
+    from capa_simulation.components.percent_cells import percent_cell_text
 
     def signed(value: Any) -> str:
         return "" if value is None or value != value else f"{float(value):+.1f}%"
 
     texts: dict[str, Callable[[Any], str]] = {
-        name: percent(digits) for name, digits in _CROSS_CHECK_DIGITS.items()
+        name: partial(percent_cell_text, digits=digits)
+        for name, digits in _CROSS_CHECK_DIGITS.items()
     }
     texts["확보율차이"] = signed
-    gap.blocks[f"{GAP}.check"] = frame_table(shown, texts=texts, numeric=list(texts))
-    return tuple(check.months)
+    return texts
 
 
 # --------------------------------------------------------------------------- 묶음 · 파일

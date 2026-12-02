@@ -288,6 +288,39 @@ def test_the_cross_check_names_the_months_in_the_row_help(app: Starlette) -> Non
         assert blocks[f"{G}.lines"]["items"]
 
 
+def test_the_cross_check_rate_texts_are_the_current_styler_texts() -> None:
+    """지금 화면은 두 확보율 칸을 `percent_table` 의 Styler 글로 보인다(칸 설정 꼴을 빼고) — 1000%
+    를 넘는 확보율도 천 단위 쉼표(「5,142.9%」)다. 차이 칸은 칸 설정 꼴(`%+.1f%%` — 쉼표 없음)이
+    이긴다. 서버 칸 글은 그 둘과 같다."""
+    from streamlit.elements.lib.pandas_styler_utils import _use_display_values
+
+    from capa_simulation.components.availability_gap_panel import (
+        _CROSS_CHECK_DIGITS,
+        _CROSS_CHECK_FORMAT,
+    )
+    from capa_simulation.components.percent_cells import percent_table
+
+    frame = pd.DataFrame(
+        {
+            "Static확보율": [51.429, 1.2345, 0.0, None],
+            "일정기준확보율": [56.0, 0.0005, 12.5, 0.9],
+            "확보율차이": [457.1, -123.4, 0.0, None],
+        }
+    )
+    styler, _config = percent_table(frame, _CROSS_CHECK_FORMAT, digits=_CROSS_CHECK_DIGITS)
+    shown = _use_display_values(frame, styler._translate(False, False))  # noqa: SLF001
+    texts = gap.cross_check_texts()
+    for name in _CROSS_CHECK_DIGITS:
+        assert [texts[name](value) for value in frame[name]] == list(shown[name]), name
+    assert texts["Static확보율"](51.429) == "5,142.9%"
+    assert [texts["확보율차이"](value) for value in frame["확보율차이"]] == [
+        "+457.1%",
+        "-123.4%",
+        "+0.0%",
+        "",
+    ]
+
+
 def test_the_sheet_files_are_the_screen_sheet(app: Starlette) -> None:
     csv = http(
         app,
