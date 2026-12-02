@@ -105,6 +105,8 @@ export function DowntimeTable(props: {
   useEffect(() => {
     if (!gotoFilter.length) return
     const next: Filters = { [FILTER_COLUMNS[0]]: gotoFilter }
+    // 다른 칸(호기 상세)이 화면 값으로 보낸 한 번짜리 요청을 받는 자리다 — 받은 뒤 그 값을 비운다.
+    // oxlint-disable-next-line react/set-state-in-effect
     setRequested(next)
     setApplied(next)
     setSelected(new Set())

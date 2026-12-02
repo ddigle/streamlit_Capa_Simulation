@@ -228,8 +228,8 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     // 필요 단축을 끈 화면은 서버가 공통 줄을 싣지 않는다(시뮬레이션 쪽을 열지 않음) — 공정 줄만 알려 앞서 알린 목표 줄이 남지
     // 않게 한다(공통 줄은 그 동안 껍데기가 읽지 않음).
     const base = screen.conditions ?? { items: [], rows: [], selected: [period?.[0] ?? 0, period?.[1] ?? 0] as [number, number] }
-    const level = base.rows.filter((row) => row.slug === LEVEL_SLUG)
-    const rows = [...base.rows.filter((row) => row.slug !== LEVEL_SLUG), ...(processRow ? [processRow] : []), ...level]
+    const levelRows = base.rows.filter((row) => row.slug === LEVEL_SLUG)
+    const rows = [...base.rows.filter((row) => row.slug !== LEVEL_SLUG), ...(processRow ? [processRow] : []), ...levelRows]
     const items = rows.flatMap((row) => [row.name, ...(row.status ? [row.status.text] : []), row.value])
     appStore.getState().noteConditions(SCREEN, { ...base, items, rows })
   }, [screen, view.isPlaceholderData, processRow, period])

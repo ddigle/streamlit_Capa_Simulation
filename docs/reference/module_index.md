@@ -51,6 +51,7 @@
 - `src/capa_simulation/api/equipment_drafts.py`
 - `src/capa_simulation/api/equipment_scenario_tools.py`
 - `src/capa_simulation/api/equipment_scenarios.py`
+- `src/capa_simulation/api/equipment_tables.py`
 - `src/capa_simulation/api/equipment_units.py`
 - `src/capa_simulation/api/execution_management_view.py`
 - `src/capa_simulation/api/figures.py`
