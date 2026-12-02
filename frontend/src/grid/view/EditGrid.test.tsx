@@ -380,13 +380,13 @@ describe('편집 표 부품 — 칸 떠남 · 화면 숨김(Activity)', () => {
 })
 
 describe('편집 표 부품 — 상태 줄 · 높이(B4)', () => {
-  it('상태 줄 왼쪽은 고른 칸 자리 「표 › 분류 · 월」 이다(지금 egWhere)', () => {
+  it('상태 줄 왼쪽은 고른 칸 자리 「표 › 분류 · 월」 이다(지금 egWhere — 표 이름은 껍데기 title)', () => {
     const { input, view } = setup()
     const where = () => view.container.querySelector('.cg-status-where')?.textContent ?? ''
-    expect(where()).toBe('데모 표 › DEMO_P0 · 양산 · 202701')
+    expect(where()).toBe('데모 › DEMO_P0 · 양산 · 202701')
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     fireEvent.keyDown(input, { key: 'ArrowRight' })
-    expect(where()).toBe('데모 표 › DEMO_P1 · 양산 · 202702')
+    expect(where()).toBe('데모 › DEMO_P1 · 양산 · 202702')
   })
 
   it('fitHeight 면 높이를 화면 아래 끝까지(창 높이 − 위 끝 − 상태 줄 − 24px, 최소 360px) 맞춘다', () => {

@@ -320,7 +320,20 @@ export function EditGrid(props: EditGridProps) {
     }
     fit()
     window.addEventListener('resize', fit)
-    return () => window.removeEventListener('resize', fit)
+    // 표 위 글(칩 · 알림 줄)이 늘고 줄거나 숨은 탭이 다시 보일 때도 다시 잰다 — 지금 egWatchPage(본문 블록 관찰)와 같은 몫. 숨은
+    // 동안(크기 0)은 재지 않는다.
+    const page = node.closest('.capa-screen') ?? node.parentElement?.parentElement ?? null
+    const observer =
+      typeof ResizeObserver === 'undefined' || !page
+        ? null
+        : new ResizeObserver(() => {
+            if (node.clientWidth > 0) fit()
+          })
+    if (observer && page) observer.observe(page)
+    return () => {
+      window.removeEventListener('resize', fit)
+      observer?.disconnect()
+    }
   }, [fitOn])
 
   // 창 크기 — 숨긴 동안(0)은 마지막 값을 쓴다(0 크기로 줄을 내리지 않게).
@@ -1319,10 +1332,11 @@ export function EditGrid(props: EditGridProps) {
     // oxlint-disable-next-line react/memo-dependencies
   }, [selR0, selR1, selC0, selC1, store, texts, storeVersion, say, src])
 
-  // 상태 줄 왼쪽 — 「표 › 분류 · 월」(지금 egWhere). 보일 줄이 없으면 빈 글.
+  // 상태 줄 왼쪽 — 「표 › 분류 · 월」(지금 egWhere — 표 이름은 그리드 모델 title, 새 서버 껍데기는 같은 GridSpec.title). 보일 줄이
+  // 없으면 빈 글.
   const where =
     rows > 0
-      ? `${props.label} › ${rowLabel(src(Math.min(anchor.r, rows - 1)))}${anchor.c >= store.keyCount ? ` · ${store.colName(anchor.c - store.keyCount)}` : ''}`
+      ? `${store.shell.title || props.label} › ${rowLabel(src(Math.min(anchor.r, rows - 1)))}${anchor.c >= store.keyCount ? ` · ${store.colName(anchor.c - store.keyCount)}` : ''}`
       : ''
   const counts = status?.counts ?? store.counts()
   const sendWord = status && status.state !== 'idle' ? say(status.state) : ''
