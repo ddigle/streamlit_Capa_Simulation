@@ -2,7 +2,7 @@
 // 조건 칸은 지금 앱 자리 그대로 사이드바에 꽂는다 — 「Space 도면」 상자(조회 조건 패널 밑 · 카드 위)와 「Space 조건」 카드.
 // 쓰기 결과 · 섬 알림은 알림 칸(알림창 · Alarm)으로 보낸다. 필요 단축 일정 「도면에서 보기」 주소(?layer=short&floor=&proc=&target=)는
 // 처음 열 때와 주소가 바뀔 때(popstate) 읽어 화면에 넘기고, 화면이 받으면 그 인자를 걷는다(층 낱말만 남김).
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import './space_status.css'
 import { hrefFor } from '../../router/router.ts'
 import { SidebarCard, SidebarPageBox } from '../../shell/slots.tsx'
@@ -64,13 +64,19 @@ function placeControls(parts: { box: ReactNode; conditions: ReactNode }): ReactN
 
 export default function SpaceStatus() {
   const [link, setLink] = useState<LayerLink | null>(() => readLink(1))
+  const nonce = useRef(1)
+  const mounted = useRef(false)
   useEffect(() => {
-    let nonce = 1
     const onPop = () => {
-      nonce += 1
-      const next = readLink(nonce)
-      if (next) setLink(next)
+      const next = readLink(nonce.current + 1)
+      if (!next) return
+      nonce.current += 1
+      setLink(next)
     }
+    // 살려 둔 탭은 숨은 동안 효과가 걷혀(<Activity>) 그 사이 온 주소를 듣지 못한다 — 다시 보일 때 지금 주소를 한 번 읽는다.
+    // 받은 인자는 걷으므로 같은 도착을 두 번 받지 않는다(처음 연 회차는 위 첫 값이 이미 읽었다).
+    if (mounted.current) onPop()
+    mounted.current = true
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
@@ -86,6 +92,8 @@ export default function SpaceStatus() {
     // 이 화면이 지금 탭일 때만 주소를 고친다(숨은 탭이 남의 주소를 고치지 않게). 다른 인자(layer · proc · target)는 둔다.
     const url = new URL(window.location.href)
     if (url.pathname !== hrefFor(SCREEN)) return
+    // 아직 받지 않은 「도면에서 보기」 주소는 두지 않고 그대로 둔다 — 그 층 낱말은 도착이 정한다.
+    if (url.searchParams.get('layer') === 'short') return
     if (floor) url.searchParams.set(FLOOR_PARAM, floor)
     else url.searchParams.delete(FLOOR_PARAM)
     window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
