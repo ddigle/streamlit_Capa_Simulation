@@ -354,6 +354,18 @@
   top: 0;
   background: var(--st-dataframe-header-background-color, var(--capa-surface));
 }
+/* 칸 머리 풍선(지금 편집 표 칸 설정 help 의 「?」) — 머리 글 곁에 한 칸 띄워 선다. */
+.eq-cutoff th .capa-th-help {
+  display: inline-grid;
+  place-items: center;
+  margin-left: 4px;
+  vertical-align: -2px;
+  color: var(--capa-text-muted);
+  cursor: help;
+}
+.eq-cutoff th .capa-th-help .capa-icon {
+  font-size: 14px;
+}
 .eq-cutoff input {
   width: 100%;
   min-height: 28px;
