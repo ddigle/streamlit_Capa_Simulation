@@ -21,10 +21,13 @@
   position: relative;
   display: grid;
   align-content: start;
-  gap: 0.5rem;
-  flex: 0 0 clamp(min(360px, 40%), var(--eqm-side-w, calc(30% - 28px)), min(760px, 60%));
+  /* 오른쪽 칸은 지금 앱 Streamlit 상자(뿌리 글자 14px — 1rem = 14px)라 rem 을 px 로 푼다(새 앱 뿌리는 16px). 지금 앱의 칸
+     폭(side_width_rule)은 경계선 왼쪽 틈을 뺀 감싸개 폭이라 왼쪽 안쪽 여백만큼 더한다 — 빼면 내용 칸이 그만큼 좁아 오른쪽 칸 고르기
+     「저장 이력」 이 둘째 줄로 꺾인다. */
+  gap: 7px;
+  flex: 0 0 calc(clamp(min(360px, 40%), var(--eqm-side-w, calc(30% - 28px)), min(760px, 60%)) + 15.4px);
   min-width: 0;
-  padding: 1rem 1rem 1rem 1.1rem;
+  padding: 14px 14px 14px 15.4px;
   border-left: var(--capa-bar-outline-width) solid var(--capa-border);
 }
 .eqm-frame[data-folded] .eqm-right {
@@ -60,12 +63,17 @@
 .eqm-side-top {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 5.6px;
   min-width: 0;
 }
 .eqm-side-top > :first-child {
   flex: 1 1 auto;
   min-width: 0;
+}
+/* 오른쪽 칸 고르기(st.segmented_control)는 지금 앱처럼 12.25px 로 — 14px 면 「저장 이력」 이 둘째 줄로 꺾인다. */
+.eqm-side-top .stl-segment {
+  min-height: 28px;
+  font-size: calc(var(--st-base-font-size) * 0.875);
 }
 .eqm-fold {
   display: inline-flex;

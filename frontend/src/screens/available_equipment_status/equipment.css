@@ -23,14 +23,14 @@
   background: transparent;
   color: var(--capa-text);
   font: inherit;
-  font-size: 14px;
+  font-size: 12.25px;
   white-space: nowrap;
   cursor: pointer;
 }
+/* 지금 st.tabs 꼴 — 산출 결과 탭(.calc-tab)과 같은 12.25px · 고른 탭은 굵게 하지 않는다. */
 .eq-tab[aria-selected='true'] {
   border-bottom-color: var(--capa-accent);
   color: var(--capa-accent);
-  font-weight: 600;
 }
 .eq-tab:focus-visible {
   outline: 2px solid var(--capa-accent);
@@ -48,31 +48,45 @@
   min-width: 0;
 }
 
-/* st.segmented_control */
+/* st.segmented_control — 표준 목표 전환 단추 줄(.stc-segment)과 같은 꼴: 12.25px · 고른 칸은 연한 청록 바탕 · 청록 글. */
 .eq-segmented {
   display: inline-flex;
   flex-wrap: wrap;
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: var(--st-button-radius);
-  overflow: hidden;
+  min-width: 0;
 }
 .eq-segment {
-  padding: 5px 12px;
-  border: 0;
-  border-right: var(--capa-bar-outline-width) solid var(--capa-border);
-  background: var(--capa-surface);
+  min-height: 28px;
+  padding: 0 12px;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  background: var(--st-secondary-background-color);
   color: var(--capa-text);
   font: inherit;
-  font-size: 14px;
+  font-size: calc(var(--st-base-font-size) * 0.875);
   cursor: pointer;
 }
+.eq-segment + .eq-segment {
+  margin-left: -1px;
+}
+.eq-segment:first-child {
+  border-radius: var(--st-button-radius) 0 0 var(--st-button-radius);
+}
 .eq-segment:last-child {
-  border-right: 0;
+  border-radius: 0 var(--st-button-radius) var(--st-button-radius) 0;
+}
+.eq-segment:only-child {
+  border-radius: var(--st-button-radius);
+}
+.eq-segment:hover {
+  position: relative;
+  border-color: var(--capa-accent);
+  color: var(--capa-accent);
 }
 .eq-segment[aria-pressed='true'] {
-  background: var(--capa-accent);
-  color: var(--capa-accent-text);
-  font-weight: 600;
+  position: relative;
+  z-index: 1;
+  border-color: var(--capa-accent);
+  background: var(--capa-nav-control-tint);
+  color: var(--capa-accent);
 }
 .eq-segment[data-pending] {
   color: var(--capa-text-muted);
