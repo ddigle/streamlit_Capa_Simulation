@@ -279,6 +279,8 @@ export type SaveAnswer = {
   // 이 누름이 남의 저장을 처음 알아채 편집본을 다시 세웠으면(저장하지 않음) 그 알림(EQ-05).
   rebuilt?: string | null
   rebuiltShort?: string | null
+  // FAB 만 거부되고 설비 쪽은 저장했다(saved 는 거짓) — 쌍 옮기기 · 다른 화면 다시 받기는 저장과 같게.
+  equipmentSaved?: boolean
 }
 
 function conditionParams(conditions: SpaceConditions): URLSearchParams {

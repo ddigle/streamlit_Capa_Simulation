@@ -445,6 +445,12 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           // 남의 저장으로 다시 세운 누름은 저장하지 않는다 — 다시 연 화면의 알림을 알림창에도 남긴다(지금 EQ-05).
           if (answer.rebuilt) notify('warning', 'EQ-05', answer.rebuilt, answer.rebuiltShort)
           setSaveError(answer.message)
+          if (answer.equipmentSaved) {
+            // FAB 만 거부되고 설비 쪽은 저장했다 — 메모 칸 · 쌍 옮기기 · 다른 화면 다시 받기는 저장에 성공한 것과 같다.
+            setNote('')
+            followPair(queries, answer.follow)
+            void invalidateSharedData(queries)
+          }
         }
         await refresh()
       } catch (error) {

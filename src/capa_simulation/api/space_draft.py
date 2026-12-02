@@ -913,7 +913,20 @@ def summary(
 
 # --------------------------------------------------------------------------- 저장
 class SaveRefused(Exception):
-    """저장하지 않았다 — 글은 지금 화면의 저장 오류 글과 같은 꼴."""
+    """저장하지 않았다 — 글은 지금 화면의 저장 오류 글과 같은 꼴. FAB 만 거부되고 설비 쪽은 썼으면
+    `equipment_saved` 가 참이고 `follow` 가 그 저장이 옮길 쌍이다(화면이 쌍을 옮기고 설비 저장본을
+    읽는 다른 화면을 다시 받게 — 지금 `_after_equipment_save` 는 FAB 거부 글 앞에 돈다)."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        equipment_saved: bool = False,
+        follow: dict[str, str] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.equipment_saved = equipment_saved
+        self.follow = follow
 
 
 def _example_rows(baseline: pd.DataFrame) -> int:
@@ -1079,11 +1092,31 @@ def save(context: SpaceContext, draft: SpaceDraft, note: str, saved_by: str | No
         if result.floor_values_written:
             clear_floor_layout_cache()
         # 저장한 편집본은 버린다 — 다음 요청이 새 저장본에서 다시 세운다(FAB 대기분은 남긴 것만).
+        # 남긴 FAB 대기분은 배치 · 층 값 없는 편집본에 든다 — 방금 저장한 배치 편집과 옛 저장본을
+        # 그대로 들면 다음 요청이 제 저장을 남의 저장으로 알아 「다른 사용자가 … 버렸습니다」(EQ-05)를
+        # 낸다. 토큰은 옛것이라 다음 요청이 새 저장본으로 말없이 다시 세우고 FAB 대기분만 옮긴다.
         kept_fab = draft.fab
         user, tab = draft.user, draft.tab
         STORE.drop((user, tab, draft.scenario_id))
         if kept_fab is not None:
-            fresh = replace(draft, draft_id=uuid.uuid4().hex, fab=kept_fab, generation=1)
+            fresh = replace(
+                draft,
+                draft_id=uuid.uuid4().hex,
+                frames=(draft.saved[0].copy(), draft.saved[1].copy(), draft.saved[2].copy()),
+                canvases={},
+                marks={},
+                labels={},
+                stacks={},
+                bases={},
+                renames=None,
+                module_layouts={},
+                role=None,
+                fab=kept_fab,
+                generation=1,
+                rebuilt_note=None,
+                rebuilt_short=None,
+                rebuilt_by=None,
+            )
             STORE.put((user, tab, draft.scenario_id), fresh)
     if fab_error is None:
         return Saved(message, follow)
@@ -1091,7 +1124,9 @@ def save(context: SpaceContext, draft: SpaceDraft, note: str, saved_by: str | No
         raise SaveRefused(f"{fab_error}{FAB_DISCARD_HINT}")
     raise SaveRefused(
         "S.PKG FAB 전체 배치만 저장하지 못했습니다(이 화면의 FAB 대기분은 남겼습니다): "
-        f"{fab_error}{FAB_DISCARD_HINT} 설비 쪽은 저장했습니다 — {message}"
+        f"{fab_error}{FAB_DISCARD_HINT} 설비 쪽은 저장했습니다 — {message}",
+        equipment_saved=wrote,
+        follow=follow,
     )
 
 
@@ -1104,12 +1139,14 @@ def save_fab_only(context: SpaceContext, draft: SpaceDraft) -> str:
 
 
 __all__ = [
+    "EQUIPMENT_PENDING_REFUSAL",
     "FAB_SAVED_MESSAGE",
     "NOTHING_SAVED_MESSAGE",
     "REBUILT_MESSAGE",
     "STORE",
     "FabPending",
     "Opened",
+    "SPACE_PENDING_REFUSAL",
     "SaveRefused",
     "Saved",
     "SpaceDraft",
@@ -1117,9 +1154,7 @@ __all__ = [
     "open_draft",
     "save",
     "save_fab_only",
+    "space_layout_pending",
     "summary",
     "who",
 ]
-    "EQUIPMENT_PENDING_REFUSAL",
-    "SPACE_PENDING_REFUSAL",
-    "space_layout_pending",

@@ -885,7 +885,15 @@ def _save(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
             saved_by.strip() or None if isinstance(saved_by, str) else None,
         )
     except SaveRefused as error:
-        return {"saved": False, "message": plain_text(f"저장하지 못했습니다: {error}")}
+        refused: dict[str, Any] = {
+            "saved": False,
+            "message": plain_text(f"저장하지 못했습니다: {error}"),
+        }
+        if error.equipment_saved:
+            # FAB 만 거부되고 설비 쪽은 썼다 — 화면이 쌍을 옮기고 다른 화면을 다시 받게 한다.
+            refused["equipmentSaved"] = True
+            refused["follow"] = error.follow
+        return refused
     except ValueError as error:
         return {
             "saved": False,

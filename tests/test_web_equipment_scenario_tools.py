@@ -562,6 +562,20 @@ def _floor_move(app: Any, *, tab: str = TAB) -> None:
     assert status == 200 and applied["data"]["accepted"] is True, applied
 
 
+def _fab_canvas(app: Any, width: int, *, tab: str = TAB) -> None:
+    status, opened = _tab_call(app, "GET", "/space/fab/editor", tab=tab)
+    assert status == 200, opened
+    editor = opened["data"]["editor"]["data"]
+    canvas = editor.get("canvas") if isinstance(editor.get("canvas"), dict) else {}
+    body = {
+        "epoch": editor["epoch"],
+        "canvas": {"width": width, "height": canvas.get("height", 100)},
+        "marks": None,
+    }
+    status, applied = _tab_call(app, "POST", "/space/fab/apply", body, tab=tab)
+    assert status == 200 and applied["data"]["accepted"] is True, applied
+
+
 def _master_memo(app: Any) -> str:
     """설비 마스터 편집본을 열고 EQ-01 설비이력 한 칸을 고친다(저장 안 한 설비 편집 1건)."""
     status, opened = _tab_call(app, "POST", "/equipment/drafts")
@@ -645,3 +659,26 @@ def test_someone_elses_save_names_the_common_revision_in_the_master_notice(world
         f"다른 사용자가 설비 데이터를 저장해 편집본을 새 저장본(공통 대장 r{latest})으로 다시 "
         "세웠습니다 — 저장하지 않은 고침 1건을 버렸습니다."
     )
+
+
+def test_a_fab_refused_save_that_wrote_equipment_keeps_only_the_fab_draft(world: Any) -> None:
+    """D5 — 「배치 저장」 에서 FAB 만 남이 먼저 저장해 거절되고 설비 쪽은 저장했으면, 남긴 편집본은
+    FAB 대기분만 든다 — 다음 요청이 제 저장을 「다른 사용자가 … 버렸습니다」(EQ-05)로 알리지 않는다.
+    답은 설비 쪽을 썼다는 표지와 옮길 쌍을 싣는다(화면이 다른 화면을 다시 받게)."""
+    app, repository = world
+    mine, theirs = TAB, "t-eqtools-0002"
+    _floor_move(app, tab=mine)
+    _fab_canvas(app, 120, tab=mine)
+    _fab_canvas(app, 130, tab=theirs)
+    status, first = _tab_call(app, "POST", "/space/draft/save", {"note": ""}, tab=theirs)
+    assert status == 200 and first["data"]["saved"] is True, first
+    common_before = repository.latest_revision_id()
+    status, answer = _tab_call(app, "POST", "/space/draft/save", {"note": ""}, tab=mine)
+    data = answer["data"]
+    assert status == 200 and data["saved"] is False, answer
+    assert "S.PKG FAB 전체 배치만 저장하지 못했습니다" in data["message"]
+    assert data["equipmentSaved"] is True and "follow" in data
+    assert repository.latest_revision_id() != common_before
+    space = _tab_call(app, "GET", "/space/draft", tab=mine)[1]["data"]
+    assert space["rebuilt"] is None and space["rebuiltShort"] is None, space
+    assert space["pending"] is True and space["parts"] == ["S.PKG FAB 전체 배치"], space
