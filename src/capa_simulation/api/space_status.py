@@ -843,6 +843,21 @@ def _save(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
     from capa_simulation.page_bootstrap import bootstrap_error_message
 
     opened = open_draft(context, create=False)
+    if opened.now and opened.draft is not None and opened.draft.rebuilt_by:
+        # 이 누름이 남의 저장을 처음 알아채 편집본을 다시 세웠다(가정 배치는 다시 얹음) — 쓰지 않고
+        # 거절한다. 지금 앱은 같은 누름을 저장소 충돌로 거절하고(`common_conflict_reopened`) 다시 연
+        # 화면의 알림(EQ-05)을 본 뒤 다시 저장하게 한다(R4 「나중 저장 거절」).
+        from capa_simulation.components.equipment_data_workspace import common_conflict_reopened
+
+        return {
+            "saved": False,
+            "message": plain_text(
+                f"저장하지 못했습니다: {common_conflict_reopened(opened.draft.rebuilt_by)}"
+            ),
+            "rebuilt": opened.note,
+            "rebuiltShort": opened.short,
+            "summary": _summary(context),
+        }
     if opened.draft is None or not opened.draft.has_changes():
         return {
             "saved": False,

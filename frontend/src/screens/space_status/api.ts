@@ -272,7 +272,14 @@ export type ApplyAnswer = {
 }
 
 /** 「배치 저장」 답 — `follow` 는 이 탭이 든 쌍의 시나리오에 새 일정 리비전을 썼을 때 옮길 쌍(가용설비 저장과 같다). */
-export type SaveAnswer = { saved: boolean; message: string; follow?: { scenario_id: string; schedule_revision_id: string } | null }
+export type SaveAnswer = {
+  saved: boolean
+  message: string
+  follow?: { scenario_id: string; schedule_revision_id: string } | null
+  // 이 누름이 남의 저장을 처음 알아채 편집본을 다시 세웠으면(저장하지 않음) 그 알림(EQ-05).
+  rebuilt?: string | null
+  rebuiltShort?: string | null
+}
 
 function conditionParams(conditions: SpaceConditions): URLSearchParams {
   const params = new URLSearchParams()

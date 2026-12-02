@@ -110,6 +110,9 @@ class SpaceDraft:
     # 알림창 짧은 글(지금 `EQ-05` 의 text).
     rebuilt_note: str | None = None
     rebuilt_short: str | None = None
+    # 버린 까닭이 된 저장(「공통 대장 r4」 · 「설비 시나리오 일정 r3」 — 지금 `_replaced_by_words`). 다시
+    # 세운 그 요청이 「배치 저장」 이면 저장하지 않고 이 이름으로 거절한다(`common_conflict_reopened`).
+    rebuilt_by: str | None = None
 
     # ------------------------------------------------------------------ 읽기
     def pending_renames(self) -> PendingRenames:
@@ -157,6 +160,7 @@ class SpaceDraft:
         self.touched_at = time.time()
         self.rebuilt_note = None
         self.rebuilt_short = None
+        self.rebuilt_by = None
 
 
 class SpaceDraftStore:
@@ -216,6 +220,10 @@ class Opened:
 
     draft: SpaceDraft | None
     rebuilt: bool = False
+    # 이 요청이 남의 저장을 처음 알아채 편집을 버리고 다시 세웠다(`rebuilt` 은 다음 적용까지 이어
+    # 실리는 알림이고, 이것은 그 첫 요청에서만 참이다). 「배치 저장」 은 이때 쓰지 않는다 — 지금
+    # 앱은 그 누름을 저장소 충돌로 거절하고 다시 연 화면의 알림을 보인 뒤 다시 저장하게 한다.
+    now: bool = False
 
     @property
     def note(self) -> str | None:
@@ -362,6 +370,7 @@ def _rebuild(context: SpaceContext, held: SpaceDraft, user: str, tab: str) -> Sp
             )
         )
         fresh.rebuilt_short = REBUILT_SHORT.format(number=f"{number}{object_particle(number)}")
+        fresh.rebuilt_by = number
     return fresh
 
 
@@ -373,6 +382,7 @@ def open_draft(context: SpaceContext, *, create: bool) -> Opened:
 
     user, tab = who()
     key = _key_of(context, user, tab)
+    now = False
     with STORE.lock:
         held = STORE.peek(key)
         if held is not None and held.token != revision_token(context.snapshot):
@@ -380,10 +390,11 @@ def open_draft(context: SpaceContext, *, create: bool) -> Opened:
             held = _rebuild(context, held, user, tab)
             if held is not None:
                 STORE.put(key, held)
+                now = held.rebuilt_note is not None
         if held is None and create:
             held = _fresh(context, user, tab)
             STORE.put(key, held)
-        return Opened(held, held is not None and held.rebuilt_note is not None)
+        return Opened(held, held is not None and held.rebuilt_note is not None, now)
 
 
 def discard(context: SpaceContext, scope: str) -> SpaceDraft | None:

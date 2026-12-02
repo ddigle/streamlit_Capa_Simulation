@@ -263,6 +263,44 @@ def test_a_common_save_by_someone_else_reapplies_like_the_page(
     del reread
 
 
+def test_a_save_that_first_meets_a_common_save_is_refused_like_the_page(
+    tmp_path: Path, editor_calls: list[dict[str, Any]]
+) -> None:
+    """남이 공통을 저장한 뒤 화면을 다시 받지 않고 곧바로 「배치 저장」 을 누르면 그 누름은 쓰지
+    않는다 — 지금 화면은 콜백이 저장소 충돌로 거절하고(`common_conflict_reopened`) 같은 회차가
+    편집본을 다시 세워 알림을 띄운다. 새 서버도 그 요청이 다시 세웠으면 저장하지 않고 같은 거절 글과
+    다시 세운 알림(EQ-05)을 돌려준다. 알림을 본 다음 누름은 저장한다(R4 「나중 저장 거절」)."""
+    page_dir, api_dir = _two_overlays(tmp_path)
+    page_repo, page_setup = _overlay(page_dir)
+    app = _ok(_space(page_dir, page_setup).run())
+    _apply_eq02(app, editor_calls)
+    _common_save(page_repo, EQ_02=("설비이력", "남의 공통 편집"))
+    app.button(key="space_layout_save").click().run()
+    page_errors = [str(item.value) for item in app.error if "저장하지 않았습니다" in str(item.value)]
+    assert len(page_errors) == 1 and "다시 열었습니다" in page_errors[0], page_errors
+    page_notice = _page_notice(app, "다시 얹었습니다")
+
+    api_repo, api_setup = _overlay(api_dir)
+    api = Api(api_dir / "equipment.duckdb", (api_setup, None))
+    assert api.apply(changes=[EQ02_MOVE])["accepted"] is True
+    _common_save(api_repo, EQ_02=("설비이력", "남의 공통 편집"))
+    common_before = api_repo.latest_revision_id()
+    layouts_before = _scenario(api_repo, api_setup).latest_layout_unit_count
+    status, refused = api.post("/space/draft/save", {"note": ""})
+    assert status == 200 and refused["saved"] is False, refused
+    assert refused["message"] == plain_text(page_errors[0])
+    assert refused["rebuilt"] == plain_text(page_notice)
+    assert refused["rebuiltShort"] == "다른 사용자가 공통 대장 r2를 저장해 내 설비 편집을 버렸습니다"
+    assert refused["summary"]["pending"] is True
+    assert api_repo.latest_revision_id() == common_before
+    assert _scenario(api_repo, api_setup).latest_layout_unit_count == layouts_before
+
+    _, saved = api.post("/space/draft/save", {"note": ""})
+    assert saved["saved"] is True, saved
+    assert api_repo.latest_revision_id() == common_before
+    assert _scenario(api_repo, api_setup).latest_layout_unit_count == 2
+
+
 def test_a_unit_someone_else_deleted_is_named_like_the_page(
     tmp_path: Path, editor_calls: list[dict[str, Any]]
 ) -> None:

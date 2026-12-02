@@ -441,7 +441,11 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           followPair(queries, answer.follow)
           // 설비 저장본을 읽는 다른 화면(가용설비 현황 · 공정 Capa 상세 · 제약 시뮬 · 필요 단축)도 다시 받게.
           void invalidateSharedData(queries)
-        } else setSaveError(answer.message)
+        } else {
+          // 남의 저장으로 다시 세운 누름은 저장하지 않는다 — 다시 연 화면의 알림을 알림창에도 남긴다(지금 EQ-05).
+          if (answer.rebuilt) notify('warning', 'EQ-05', answer.rebuilt, answer.rebuiltShort)
+          setSaveError(answer.message)
+        }
         await refresh()
       } catch (error) {
         setSaveError(refusalText(error))
