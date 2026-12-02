@@ -7,6 +7,7 @@ import { ApiError } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 import type { TableBlock } from '../../api/types.ts'
 import { EditGrid, GridServerError, GridStore, OpSender, discardDraft, draftTransport, type DraftState } from '../../grid/index.ts'
+import { Help } from '../../ui/controls.tsx'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { block, periodQuery, saveManual, SCREEN, send, type ViewData } from './api.ts'
 import { HeadingValue, headingParts } from './controls.tsx'
@@ -14,7 +15,15 @@ import { TEXT } from './text.ts'
 
 const P = `${SCREEN}@Preference`
 
-type Meta = { version: number; help: string; save_help: string; revert_help: string; locked: string | null }
+type Meta = {
+  version: number
+  help: string
+  save_help: string
+  revert_help: string
+  locked: string | null
+  /** 넣을 칸이 없는 화면(공정 없는 설비 시나리오 · 달 없음) — 표 · 저장 줄 · 이력 대신 평문 한 줄과 풍선. */
+  no_cells?: { text: string; help: string } | null
+}
 type ManualDraft = DraftState & { version: number; dropped: string | null }
 type Loaded = { store: GridStore; sender: OpSender; draftId: string; version: number }
 type Flash = { kind: 'success' | 'info' | 'warning' | 'error'; text: string }
@@ -110,6 +119,35 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
   // 열람 등급은 읽기 표(지금 화면 — 저장 줄 없이 값만). 벽은 저장 창구다.
   const editable = block<Record<string, boolean>>(data, `${SCREEN}/grades`)?.manual_downtime ?? true
   const parts = headingParts(heading)
+  const noCells = meta?.no_cells ?? null
+  if (noCells) {
+    // 지금 화면 갈래 — 제목 · 잠금 표지 뒤 평문 한 줄이고, 남은 초안이 있으면 버릴 「되돌리기」 만 선다(점 · 칩이 말하는 칸을 이
+    // 화면에서 지울 길).
+    return (
+      <div className="eq-preference" data-testid="equipment-preference">
+        <HeadingValue title={parts.text} icon={parts.icon} value={caption} help={meta?.help ?? null} />
+        {locked ? (
+          <p className="capa-caption" title={locked}>
+            {locked}
+          </p>
+        ) : null}
+        <p className="capa-caption eqg-caption" data-key="equipment_manual_downtime_no_cells">
+          <span>{noCells.text}</span>
+          <Help text={noCells.help} />
+        </p>
+        {dirty && editable ? (
+          <button type="button" className="capa-button" title={meta?.revert_help} onClick={() => void revert()} data-testid="equipment_manual_downtime_revert">
+            {TEXT.manualRevert}
+          </button>
+        ) : null}
+        {flash ? (
+          <output className="eq-flash" data-kind={flash.kind}>
+            {flash.text}
+          </output>
+        ) : null}
+      </div>
+    )
+  }
   return (
     <div className="eq-preference" data-testid="equipment-preference">
       <HeadingValue title={parts.text} icon={parts.icon} value={caption} help={meta?.help ?? null} />

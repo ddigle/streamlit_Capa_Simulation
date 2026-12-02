@@ -299,9 +299,62 @@ def test_no_cutoff_stops_with_one_grey_line(tmp_path: Path) -> None:
         assert line["text"] == "공정별 Cut-off 가 없습니다."
         assert line["help"].startswith("공정별 Cut-off 를 먼저 적어야")
         assert f"{G}.row" not in blocks and f"{G}.figure" not in blocks
+        # 같은 빈 설비 DB 의 Preference — 넣을 칸이 없다(공정 없음): 표 · 저장 줄 대신 평문 한 줄과 풍선.
+        from capa_simulation.api import available_equipment_view
+
+        meta = available_equipment_view.view({})["blocks"][
+            "available_equipment_status@Preference/downtime.meta"
+        ]
+        assert meta["no_cells"]["text"] == "넣을 칸이 없습니다."
+        assert meta["no_cells"]["help"]
     finally:
         settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
         calc_entry.forget_rechecks()
         clear_equipment_repository()
         clear_process_cutoff_cache()
         clear_manual_downtime_cache()
+
+
+def _ask(**changes: Any) -> gap.Asked:
+    base = gap.Asked(
+        start=date(2026, 11, 1),
+        end=date(2026, 12, 31),
+        default_start=date(2026, 11, 1),
+        default_end=date(2026, 12, 31),
+        process=None,
+        result="분류별 내역",
+        detail="시트",
+        unit_columns=(),
+        unit_values={},
+        categories=(),
+        cell=None,
+    )
+    from dataclasses import replace
+
+    return replace(base, **changes)
+
+
+def test_unit_filter_values_skip_blanks_and_an_empty_pick_filters_nothing() -> None:
+    """빈 값은 선택지에 없고(앞뒤 공백 뗌), 값이 하나도 없는 컬럼은 컬럼 선택지에도 없다. 값을 고르지 않은
+    컬럼은 거르지 않는다. 고른 이름은 글자 그대로(물결표 · 별표) 풍선 글에 실린다 — 새 화면은 글자로만 넣는다."""
+    units = pd.DataFrame(
+        {
+            "설비명": ["EQ-1", "EQ-2", "EQ-3", "EQ-4", "EQ-5"],
+            "공정소분류": ["P1", "P1", "P1", "P1", "P2"],
+            "공정구분": ["L~A~X", "L*A*X", " ", None, "L~A~X"],
+            "Model": [None, " ", None, "", None],
+        }
+    )
+    card, chosen, applied, heading = gap._unit_filters(units, {"P1"}, _ask(unit_columns=("공정구분", "Model")))
+    assert "Model" not in card["columns"] and card["chosen"] == ["공정구분"]
+    assert card["values"] == [{"column": "공정구분", "options": ["L*A*X", "L~A~X"], "picked": []}]
+    assert chosen is None and applied == [] and heading is None
+    card, chosen, applied, heading = gap._unit_filters(
+        units,
+        {"P1"},
+        _ask(unit_columns=("공정구분",), unit_values={"공정구분": ("L~A~X", "L*A*X")}),
+    )
+    # 공정 범위(P1) 안 호기만 센다 — P2 의 EQ-5 는 같은 값이어도 빠진다.
+    assert chosen == {"EQ-1", "EQ-2"}
+    assert applied == ["공정구분: L~A~X, L*A*X"]
+    assert heading == "공정구분: L~A~X · L*A*X"

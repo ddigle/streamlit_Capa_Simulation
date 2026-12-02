@@ -737,6 +737,7 @@ def manual_blocks(opened: Opened) -> dict[str, Any]:
     from capa_simulation.components.manual_downtime_tab import (
         MANUAL_COLUMNS_HELP,
         MANUAL_INTRO_HELP,
+        MANUAL_NO_CELLS_HELP,
         MANUAL_REVERT_HELP,
         MANUAL_SAVE_HELP,
         _history_frame,
@@ -785,12 +786,22 @@ def manual_blocks(opened: Opened) -> dict[str, Any]:
             "save_help": MANUAL_SAVE_HELP,
             "revert_help": MANUAL_REVERT_HELP,
             "locked": _manual_lock(opened),
+            # 넣을 칸이 없는 화면(공정 없는 설비 시나리오 · 달 없음) — 표 · 저장 줄 · 이력 없이 평문 한 줄과
+            # 풍선(지금 `render_manual_downtime_tab` 의 「넣을 칸이 없습니다.」 갈래).
+            "no_cells": (
+                {"text": MANUAL_NO_CELLS_TEXT, "help": MANUAL_NO_CELLS_HELP}
+                if not processes or not months
+                else None
+            ),
         },
         f"{PREFERENCE}/history.label": {
             "items": [f"저장 이력 {len(saves)}건" + ("(최근 20건)" if len(saves) >= 20 else "")]
         },
         f"{PREFERENCE}/history.table": frame_table(history),
     }
+
+
+MANUAL_NO_CELLS_TEXT: Final = "넣을 칸이 없습니다."
 
 
 def _manual_lock(opened: Opened) -> str | None:

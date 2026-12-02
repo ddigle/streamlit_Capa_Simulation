@@ -5007,7 +5007,7 @@
       "of": "월별 비가동대수(입력)",
       "area": "main"
      },
-     "producer": "입력 비가동 구획 머리 풍선(manual_downtime_editor — 「지금 열: 생산월 …」 조회 열 줄) ↔ React downtime.meta help. 견주지 않는 칸: version(downtime.caption 「공용 버전 vN …」 이 견줌), processes · months(downtime.table 행 · 열이 견줌), save_help · revert_help(단추 풍선 고정 글 — 꼴), locked(잠긴 장면 — 합성 표본 첫 화면에 없음)",
+     "producer": "입력 비가동 구획 머리 풍선(manual_downtime_editor — 「지금 열: 생산월 …」 조회 열 줄) ↔ React downtime.meta help. 견주지 않는 칸: version(downtime.caption 「공용 버전 vN …」 이 견줌), processes · months(downtime.table 행 · 열이 견줌), save_help · revert_help(단추 풍선 고정 글 — 꼴), locked(잠긴 장면 — 합성 표본 첫 화면에 없음) · no_cells(넣을 칸이 없는 장면 — 서버 시험 test_web_availability_gap::test_no_cutoff_stops_with_one_grey_line)",
      "api": {
       "view": "available-equipment",
       "block": "available_equipment_status@Preference/downtime.meta",
