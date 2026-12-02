@@ -173,7 +173,12 @@ def _discard(app: Any, tab: str = TAB) -> None:
     assert status == 200, body
 
 
-VIEWS = ("/views/home", "/views/static-capa", "/views/calculation-result/required")
+VIEWS = (
+    "/views/home",
+    "/views/static-capa",
+    "/views/calculation-result/required",
+    "/views/required-shortening",
+)
 
 
 def _values(blocks: dict[str, Any]) -> dict[str, Any]:
@@ -208,8 +213,8 @@ def test_calc_views_read_the_tabs_applied_draft_and_it_equals_the_saved_revision
     held = scenario_edits.EDITS.slot("", TAB)
     assert held is not None and held.edit_id == draft and held.unsaved
     drafted = {path: _blocks(host, path, f"draft:{draft}") for path in VIEWS}
-    # 이 표본에서 값이 움직이는 두 화면(Static Capa 는 경고 · 확보 미달 공정이 이 편집으로 생기지
-    # 않아 같은 빈 상자 — 아래 저장본 맞대기로 본다).
+    # 이 표본에서 값이 움직이는 화면(Static Capa · 필요 단축 일정은 이 편집이 경고 · 확보 미달
+    # 공정 · 기본 카드 공정에 닿지 않아 같다 — 아래 저장본 맞대기로 본다).
     for path in ("/views/home", "/views/calculation-result/required"):
         assert _values(drafted[path]) != _values(before[path]), f"{path} 저장 전 편집으로 다시 계산"
     # 리비전으로 물으면 저장본 그대로(편집본이 끼어들지 않는다).
@@ -225,6 +230,8 @@ def test_calc_views_read_the_tabs_applied_draft_and_it_equals_the_saved_revision
     chips = drafted["/views/home"]["home/card.view"]["chips"]
     assert chips["outside"] is False and chips["status"] is None
     assert not any(item["painted"] for item in chips["items"])
+    summary = _raw(host, "GET", f"/views/home/summary.xlsx?source=draft:{draft}")
+    assert summary.status == 200 and "_unsaved" in str(summary.header("content-disposition"))
     status, body = _call(
         host,
         "POST",
@@ -361,13 +368,27 @@ def test_a_reference_apply_drops_the_plans_staged_paste_and_says_so(host: Any) -
     )
     assert status == 200 and body["data"]["ws"]["staged"] is True, body
     assert grid["draft_id"]
+    # 대기 표 양식 위에 PKG PLAN 칸 하나를 고쳐 둔다(대기 표에 붙은 초안 — 함께 버려진다).
+    staged = body["data"]["grid"]
+    r, c, old = _first_value(staged["shell"])
+    status, body = _call(
+        host,
+        "POST",
+        f"/grid-drafts/{staged['draft_id']}/ops",
+        {"mount": "m1", "known_rev": staged["rev"], "ops": [_op(staged, 1, r, c, old + 1)]},
+        tab,
+    )
+    assert status == 200, body
     _ref_apply(host, revision, "RQ_RUN_RATE", 0.44, tab)
     status, body = _call(host, "POST", f"{base}/grids/pkg", {}, tab)
     assert status == 200, body
     data = body["data"]
     assert data["ws"]["staged"] is False and data["staged"] is False
     notes = [note for note in data["alerts"] if note.get("flash") == "warning"]
-    assert len(notes) == 1 and "PKG PLAN 붙여넣기" in notes[0]["full"], data["alerts"]
+    assert len(notes) == 1 and "(PKG PLAN 1칸 · PKG PLAN 붙여넣기)" in notes[0]["full"], data[
+        "alerts"
+    ]
+    assert data["grid"]["counts"]["cells"] == 0
     # 한 번만 알린다.
     status, body = _call(host, "POST", f"{base}/grids/pkg", {}, tab)
     assert not [note for note in body["data"]["alerts"] if note.get("flash") == "warning"]

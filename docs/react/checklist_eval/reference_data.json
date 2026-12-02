@@ -2,9 +2,9 @@
  "about": "React 판 점검표 처분 기록 — 기준 정보 화면(웨이브 C 2차 · 2026-12-02). 처분 · 근거 낱말은 static_capa.json 과 같다. 근거: 서버 시험(tests/test_api_reference_data.py) · 같은 함수(새 서버가 지금 앱의 그 서비스 함수를 부름) · 브라우저(머리 없는 Chrome 확인 이름) · 지문(등록표 덩이 23 같음) · 코드(읽어서 맞춤).",
  "scope": "기준 정보 216항목 전부",
  "summary": {
-  "다른 화면": 92,
+  "다른 화면": 91,
   "부분": 7,
-  "통과": 68,
+  "통과": 69,
   "장치": 41,
   "코드": 8
  },
@@ -1442,11 +1442,11 @@
   },
   {
    "owner": "reference_data",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_scenario_draft_source.py::test_another_screens_apply_drops_only_the_drafts_whose_form_changed)",
    "id": "test_reference_grid_page::test_another_pages_apply_keeps_the_drafts_of_the_tables_it_did_not_touch",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "생산 계획 적용과 편집본 잇기는 생산 계획 웨이브 · 통합 몫",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "탭 편집본 하나(3차 edit-source) — 생산 계획 가상 제품 등록 뒤 양식이 그대로인 표는 같은 편집 표 번호 · 초안 1칸 그대로, 알림 없음(양식이 바뀐 표만 버리고 알림)",
    "sentence": "생산 계획(PKG PLAN·수율)처럼 다른 화면의 적용은 리비전만 올린다 — 내용이 그대로인 표의 초안·이력은 남고(업무 키라 같은 칸에 붙는다) 버렸다는 알림도 없다. 전에는 어느 화면의 적용이든 아홉 표 초안을 말없이 모두 버렸다(2026-11-03 리뷰 — Guide 「다른 화면에 다녀와도 그대로」 와 어긋남)."
   },
   {

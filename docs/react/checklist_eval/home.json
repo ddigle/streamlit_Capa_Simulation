@@ -3,12 +3,12 @@
  "scope": "HOME 604항목 전부",
  "summary": {
   "다른 화면": 464,
-  "부분": 29,
+  "부분": 28,
   "장치": 34,
-  "통과": 55,
+  "통과": 58,
   "미확인": 4,
   "미구현": 5,
-  "장면": 13
+  "장면": 11
  },
  "rows": [
   {
@@ -1174,11 +1174,11 @@
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험(tests/test_web_scenario_draft_source.py::test_calc_views_read_the_tabs_applied_draft_and_it_equals_the_saved_revision)",
    "id": "test_grade_ui_calc::test_an_unsaved_edit_tails_the_download_name",
-   "confidence": "하",
-   "verdict": "부분",
-   "note": "부분 — 편집본 토큰이면 with_unsaved_tail(편집본 없음)",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "편집본 계산이면 요약 엑셀 · 산출 결과 내려받기 이름에 _unsaved 꼬리(with_unsaved_tail — 3차 edit-source)",
    "sentence": "(an unsaved edit tails the download name)"
   },
   {
@@ -1534,11 +1534,11 @@
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험(tests/test_web_scenario_draft_source.py::test_calc_views_read_the_tabs_applied_draft_and_it_equals_the_saved_revision) · 브라우저(새 앱 머리 없는 Chrome — worklog/react-trial/w3-edit-source/browse_source.py) s1",
    "id": "test_home_main_case_chips::test_unsaved_edits_paint_no_chip_and_do_not_say_outside_the_slots",
-   "confidence": "중",
-   "verdict": "장면",
-   "note": "장면 — 편집본 없음(결정 7 편집본 창구 전). 편집본 토큰이면 칠하지 않음(chips())",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "편집본 계산이면 칩 칠함 없음 · 「슬롯 밖」 없음, 머리 띠 · 사이드바 시나리오 배지 「미저장 변경」(3차 edit-source)",
    "sentence": "저장하지 않은 편집이 있으면 칠하지 않는다 — 머리 띠·사이드바 배지처럼 「미저장」이 먼저다."
   },
   {
@@ -2524,11 +2524,11 @@
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_scenario_draft_source.py::test_calc_views_read_the_tabs_applied_draft_and_it_equals_the_saved_revision) · 브라우저(새 앱 머리 없는 Chrome — worklog/react-trial/w3-edit-source/browse_source.py) s1",
    "id": "test_home_plan_sync::test_home_recomputes_when_the_plan_changes",
-   "confidence": "중",
-   "verdict": "장면",
-   "note": "장면 — 편집본 없음(계획 고침은 편집 갈래)",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "생산 계획 적용 뒤 HOME 이 source=draft:<번호> 로 다시 받아 월별 값이 바뀜(브라우저 26.11 Density 127.75) · 그 값은 저장한 리비전 HOME 과 같음(3차 edit-source)",
    "sentence": "계획을 절반으로 줄이면 HOME 의 월별 숫자도 달라져야 한다."
   },
   {
