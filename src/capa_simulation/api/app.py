@@ -223,11 +223,12 @@ def shell_status_view(request: Request) -> JSONResponse:
     except calc_entry.SourceError as error:
         return refusal(error.status, error.code, error.message)
     blocks = {"shell/alerts": {"items": [shell_status.schema_ahead_note(database())]}}
+    equipment = shell_status.equipment_session()
     data = {
         "header": shell_status.header(source),
         # 설비 시나리오를 읽는 화면만 머리 띠 아래 줄 끝에 붙인다(화면 목록 `equipment_scenario`).
-        "equipment": shell_status.equipment_suffix(),
-        "equipment_row": shell_status.equipment_row(),
+        "equipment": shell_status.equipment_suffix(equipment),
+        "equipment_row": shell_status.equipment_row(equipment),
         "conditions": shell_status.conditions(source, selected),
         "credits": shell_status.credits(),
         "blocks": blocks,

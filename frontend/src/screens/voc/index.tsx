@@ -156,7 +156,9 @@ function NewPost(props: { view: VocView; author: string; setAuthor: (value: stri
           // 거절된 제출은 적은 제목 · 내용을 지우지 않는다(2026-10-05 E2E).
           setBeside(answer.data.beside ?? null)
         }
-        await queryClient.invalidateQueries({ queryKey: ['voc'] })
+        // 다시 받기는 기다리지 않는다 — 기다리면 거절 뒤 곧바로 고쳐 다시 누른 누름이 「진행 중」 으로 버려진다(같은 요청
+        // 거름은 쓰기 열쇠가 맡는다).
+        void queryClient.invalidateQueries({ queryKey: ['voc'] })
       } catch (error) {
         setBeside({ kind: 'error', text: serverFailure(error) })
       } finally {

@@ -121,25 +121,34 @@ def conditions(
     return {"items": items, "rows": rows, "selected": list(selected)}
 
 
-def equipment_row() -> dict[str, Any] | None:
+def equipment_session() -> Any | None:
+    """요청 쌍(없으면 새 세션 기본값)의 설비 세션 — 머리 띠 꼬리 · 조건 줄이 함께 쓴다(한 번만
+    연다). 설비 DB 를 못 읽으면 None."""
+    from capa_simulation.api import space_editor
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+
+    try:
+        return space_editor.open_session(space_editor.equipment_database())
+    except (*BOOTSTRAP_ERRORS, space_editor.SpaceRequestError):
+        return None
+
+
+def equipment_row(session: Any | None = None) -> dict[str, Any] | None:
     """조회 조건 패널의 설비 시나리오 줄 — 지금 `render_equipment_scenario_row` 와 같은 이름 ·
     배지 · 값(「운영 일정 · r3」 · 「공식 v3」).
 
     요청 쌍(없으면 새 세션 기본값)의 세션으로 짓고, 설비 시나리오를 읽는 화면만 시나리오 · 조회기간
     줄 뒤에 세운다(지금 패널 차례). 편집 미저장 배지는 이 판에 없다(설비 편집본은 화면이 든다).
     설비 DB 를 못 읽으면 None."""
-    from capa_simulation.api import space_editor
     from capa_simulation.components.equipment_scenario_status import (
         EQUIPMENT_SCENARIO_FIELD_ICON,
         EQUIPMENT_SCENARIO_FIELD_LABEL,
         equipment_field_label,
         equipment_status_badge,
     )
-    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
 
-    try:
-        session = space_editor.open_session(space_editor.equipment_database())
-    except (*BOOTSTRAP_ERRORS, space_editor.SpaceRequestError):
+    session = session if session is not None else equipment_session()
+    if session is None:
         return None
     return {
         "slug": "equipment",
@@ -151,18 +160,15 @@ def equipment_row() -> dict[str, Any] | None:
     }
 
 
-def equipment_suffix() -> str | None:
+def equipment_suffix(session: Any | None = None) -> str | None:
     """머리 띠 아래 줄 끝 설비 시나리오 꼬리 — 「설비 시나리오 · 운영 일정 · r3 · 공식 v3」
     (`app_header.equipment_header_suffix` 그대로). 요청이 실은 쌍(없으면 새 세션 기본값)의 세션
     라벨로 짓는다. 설비 시나리오를 읽는 화면(목록 `equipment_scenario`)만 화면이 붙인다. 설비 DB 를
-    읽지 못하면 None(꼬리 없음)."""
-    from capa_simulation.api import space_editor
+    읽지 못하면 None."""
     from capa_simulation.components.app_header import equipment_header_suffix
-    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
 
-    try:
-        session = space_editor.open_session(space_editor.equipment_database())
-    except (*BOOTSTRAP_ERRORS, space_editor.SpaceRequestError):
+    session = session if session is not None else equipment_session()
+    if session is None:
         return None
     return equipment_header_suffix(session.label())
 
