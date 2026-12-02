@@ -2100,7 +2100,8 @@ def blocks(done: Done, *, mode: str) -> dict[str, Any]:
             "disabled": not done.constraint_ready,
             "help": done.constraint_help,
             "process": done.process,
-            # HOME 칸으로 연 상세(설비 「공식 고정」)에서 넘어가는 링크 — 제약 시뮬레이션이 그 방문 동안 CS-03 을 낸다.
+            # HOME 칸으로 연 상세(설비 「공식 고정」)에서 넘어가는 링크 — 제약 시뮬레이션이 그 방문
+            # 동안 CS-03 을 낸다.
             "locked": done.entry is not None
             and done.entry.equipment_basis == EQUIPMENT_BASIS_OFFICIAL,
         },
@@ -2379,7 +2380,8 @@ def view_route(request: Request) -> JSONResponse:
         return refusal(422, "bad_theme", "테마 값이 아닙니다(light · dark).")
     opened = _opened(request)
     if isinstance(opened, _NoRevision):
-        # 공식버전 없음 — 거절이 아니라 「올라온 리비전 없음」 장면(빈 상태 회색 줄 · SC-01 · 잠긴 공정 줄 — 결정 9).
+        # 공식버전 없음 — 거절이 아니라 「올라온 리비전 없음」 장면(빈 상태 회색 줄 · SC-01 · 잠긴
+        # 공정 줄 — 결정 9).
         data = {
             "blocks": no_revision_blocks(database_path(), opened.selected),
             "meta": {**_meta(request, opened.selected, None), "theme": mode},
@@ -2407,7 +2409,8 @@ class _NoRevision:
 
 
 def no_revision_blocks(database: str, selected: tuple[int, int]) -> dict[str, Any]:
-    """공식버전이 없는 장면 — 지금 화면이 공통 진입에서 멈춘 갈래(빈 상태 회색 줄 · 상태 알림 `SC-01`
+    """공식버전이 없는 장면 — 지금 화면이 공통 진입에서 멈춘 갈래(빈 상태 회색 줄 · 상태 알림
+    `SC-01`
     하나 · 잠긴 공정 줄 「공식버전 없음」 · 카드 표지)."""
     from capa_simulation.api.shell_status import conditions
     from capa_simulation.api.static_capa_view import process_labels

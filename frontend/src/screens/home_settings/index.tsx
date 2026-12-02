@@ -6,13 +6,14 @@
 // - 팝업 안 탭은 모두 그려 두고 고른 탭만 보인다 — 탭을 옮겨도 고친 칸이 남는다(지금 stateful_tabs). 닫으면 제출하지 않은 편집은
 //   사라진다(Past Data 대기만 남는다 — Q8 가).
 // - 재료는 팝업을 열 때마다 다시 받는다(남의 저장을 놓치지 않게). 저장은 편집기마다 그 자리에서 하고 결과 글은 누른 단추 바로 밑.
+import { useQueryClient } from '@tanstack/react-query'
 import { useContext, useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Source } from '../../api/queries.ts'
 import { PageBoxSlotContext } from '../../shell/slots.tsx'
 import { useApp } from '../../state/app.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { refusalText, useHomeSettings, useHomeSettingsBox, type Toggles } from './api.ts'
+import { refusalText, settingsKey, useHomeSettings, useHomeSettingsBox, type SettingsData, type Toggles } from './api.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { CasesTab } from './CasesTab.tsx'
 import { DisplayTab } from './DisplayTab.tsx'
@@ -51,7 +52,10 @@ export function HomeSettingsBox(props: BoxProps) {
   const pending = hasPastDraft(drafts)
   const texts = useHomeSettingsBox().data?.texts ?? null
   // 팝업 재료가 계산 멈춤(`stopped`)을 말하면 HOME 이 넘긴 값이 없어도 상자를 잠근다 — 지금 화면은 멈춘 회차에 팝업을 열 수 없다.
-  const serverStopped = useHomeSettings(source, props.toggles ?? null, open).data?.stopped ?? null
+  // 잠긴 동안은 그 물음을 살려 두어(창 초점 · 다시 그리기마다 다시 묻는다) 멈춤이 풀리면 상자도 풀린다.
+  const queryClient = useQueryClient()
+  const held = queryClient.getQueryData<SettingsData>(settingsKey(source, props.toggles ?? null))
+  const serverStopped = useHomeSettings(source, props.toggles ?? null, open || Boolean(held?.stopped)).data?.stopped ?? null
   const stopped = (props.stopped ?? false) || Boolean(serverStopped)
   useEffect(() => {
     if (stopped && open) closeHomeSettings()

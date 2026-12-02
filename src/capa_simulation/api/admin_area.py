@@ -1269,7 +1269,8 @@ def _tab_item(raw: str) -> dict[str, str]:
     return {"label": raw[found.end() :], "icon": found.group("icon")}
 
 
-# 탭마다 읽지 못한 때의 「데이터 Error」 마크 알림 짧은 글(지금 탭 몸이 render_data_error 에 넘기는 text) ·
+# 탭마다 읽지 못한 때의 「데이터 Error」 마크 알림 짧은 글(지금 탭 몸이 render_data_error 에 넘기는
+# text) ·
 # 「그 화면으로」 가 그 탭을 여는가(지금 Proc Rename · 표시순서 관리는 tab 을 넘기지 않는다).
 TAB_FAILURES: Final = {
     "Proc Rename": ("공정 표시명을 읽지 못했습니다", False),
@@ -1284,8 +1285,10 @@ DATABASE_FAILURE_TEXT: Final = "Admin Area 를 준비하지 못했습니다(시�
 
 
 def tab_failure(label: str, message: str, *, text: str, with_tab: bool) -> dict[str, Any]:
-    """그 탭을 읽지 못한 표지 — 탭 안 「데이터 Error」 마크(`MARK_LABEL`)와 Admin 코드 `AD-07` 사건 알림(지금
-    `render_data_error(code="AD-07")`). 화면은 열린 탭의 것만 마크를 세우고 알린다(닫힌 탭은 그 회차에 알리지
+    """그 탭을 읽지 못한 표지 — 탭 안 「데이터 Error」 마크(`MARK_LABEL`)와 Admin 코드 `AD-07` 사건
+    알림(지금
+    `render_data_error(code="AD-07")`). 화면은 열린 탭의 것만 마크를 세우고 알린다(닫힌 탭은 그
+    회차에 알리지
     않는다 — UI-NTF-08)."""
     from capa_simulation.components.data_error_mark import MARK_LABEL, data_error_note
     from capa_simulation.components.state_alerts import tab_name
@@ -1296,7 +1299,8 @@ def tab_failure(label: str, message: str, *, text: str, with_tab: bool) -> dict[
 
 
 def blocks(database: str) -> dict[str, Any]:
-    """화면 값 묶음 전부(탭 안 덩이 포함) — 한 요청에 싣는다(원천 품질 · 부대공정은 가볍다). 탭을 읽지 못하면
+    """화면 값 묶음 전부(탭 안 덩이 포함) — 한 요청에 싣는다(원천 품질 · 부대공정은 가볍다). 탭을
+    읽지 못하면
     그 탭 덩이 대신 `tab_errors` 에 그 탭 표지(AD-07)를 싣는다 — 다른 탭 · 공지는 그대로 선다."""
     from capa_simulation.api.static_capa_view import process_labels
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
@@ -1331,7 +1335,8 @@ def blocks(database: str) -> dict[str, Any]:
     try:
         source = _open_source()
     except BOOTSTRAP_ERRORS:
-        # 공정 목록은 안내 · 편집 보조일 뿐이라 활성 리비전을 못 읽어도 탭을 멈추지 않는다(지금 화면과 같다).
+        # 공정 목록은 안내 · 편집 보조일 뿐이라 활성 리비전을 못 읽어도 탭을 멈추지 않는다(지금
+        # 화면과 같다).
         source = None
     available: list[str] = []
     if source is not None:
@@ -1370,7 +1375,9 @@ def blocks(database: str) -> dict[str, Any]:
         out[f"{VIEW}/tab_errors"] = failures
     # 알림 덩이 — 지금 화면은 열린 탭의 알림만 그 회차에 낸다(닫힌 탭은 `open_tab_name` 이 None).
     out[f"{VIEW}/alerts"] = {"items": [*shared, *([ad06] if ad06 is not None else [])]}
-    out[f"{VIEW}@표시순서 관리/alerts"] = {"items": [*shared, *([ad05] if ad05 is not None else [])]}
+    out[f"{VIEW}@표시순서 관리/alerts"] = {
+        "items": [*shared, *([ad05] if ad05 is not None else [])]
+    }
     out[f"{VIEW}@부대공정/alerts"] = {"items": [*shared, *ep]}
     return out
 

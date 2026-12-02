@@ -252,8 +252,8 @@ def texts() -> dict[str, Any]:
     from capa_simulation.components import home_preference as pref
     from capa_simulation.components import home_settings as box
     from capa_simulation.components import past_data_management as past
-    from capa_simulation.components.table_toolbar import CSV_TEMPLATE_LABEL as csv_template_label
     from capa_simulation.components import process_group_editor as group
+    from capa_simulation.components.table_toolbar import CSV_TEMPLATE_LABEL as csv_template_label
     from capa_simulation.home_state import HOME_SETTINGS_TAB_LABELS
     from capa_simulation.services.key_process import KEY_PROCESS_LIMIT, PRESET_NAME_LIMIT
     from capa_simulation.services.securement_threshold import threshold_range_text
@@ -906,7 +906,9 @@ def past_template(name: str) -> tuple[str, bytes]:
     profile = load_global_past_data(_database())
     stored = {"월별": profile.monthly, "계획": profile.plan_detail, "확보율": profile.securement}
     frame = stored[spec.name]
-    body = past_table_to_csv(frame if not frame.empty else past_sample_rows(spec.columns), spec.columns)
+    body = past_table_to_csv(
+        frame if not frame.empty else past_sample_rows(spec.columns), spec.columns
+    )
     return f"PAST_{spec.name}.csv", body
 
 
@@ -1162,7 +1164,7 @@ def read_failure(message: str) -> dict[str, Any]:
     `render_data_error(code="HM-01")`)."""
     from capa_simulation.components.data_error_mark import MARK_LABEL, data_error_note
 
-    note = dict(data_error_note(message, code="HM-01", text=READ_FAILED_TEXT))  # type: ignore[arg-type]
+    note = dict(data_error_note(message, code="HM-01", text=READ_FAILED_TEXT))
     if not note.get("page"):
         note["page"], note["href"] = "HOME", ""
     return {"error": {"code": "HM-01", "mark": MARK_LABEL, "message": message, "note": note}}

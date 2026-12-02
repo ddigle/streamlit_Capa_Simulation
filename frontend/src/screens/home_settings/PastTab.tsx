@@ -46,10 +46,12 @@ function PastTableBox(props: { data: SettingsData; table: PastTable; pending: Pe
   const [expanded, setExpanded] = useState(false)
   const reader = useSaver(`past_read_${table.name}`, '읽지 못했습니다')
   const readOnly = props.data.read_only
-  // 칸을 편 회차에 한 번 알린다(지금 announce_on_open — 닫았다 다시 펴면 다시).
+  // 칸을 편 회차에 한 번 알린다(지금 announce_on_open — 닫았다 다시 펴면 다시). 재료를 다시 받아도(창 초점 등) 같은 글이면
+  // 다시 알리지 않게 글 값만 본다.
+  const { code, kind, level, short, full } = table.opening
   useEffect(() => {
-    if (props.open && !readOnly) alertsStore.getState().ingest([table.opening], { title: 'HOME', href: '' })
-  }, [props.open, readOnly, table.opening])
+    if (props.open && !readOnly) alertsStore.getState().ingest([{ code, kind, level, short, full }], { title: 'HOME', href: '' })
+  }, [props.open, readOnly, code, kind, level, short, full])
   const current = pending ?? { columns: table.columns, rows: table.rows }
   const counts = `저장 ${table.count.toLocaleString('ko-KR')}행${pending ? ` · 대기 ${pending.rows.length.toLocaleString('ko-KR')}행` : ''}`
   const read = async () => {

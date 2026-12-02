@@ -1,4 +1,4 @@
-# Purpose: 새 서버 HOME 주요 Case 칩 누름 확인 창구가 지금 칩 콜백과 같은 차례 · 같은 글로 답하는지 지킨다.
+# Purpose: 새 서버 HOME 주요 Case 칩 누름 확인 창구가 지금 칩 콜백과 같은 차례로 답하는지 지킨다.
 
 """`GET /api/v1/views/home/chip-check` — 지금 `home_main_case_chips._open_slot` 과 같은 차례.
 
@@ -161,8 +161,11 @@ def test_a_bad_index_is_refused(world: Any) -> None:
     assert http(app, "GET", "/api/v1/views/home/chip-check?index=3").status == 422
 
 
-def test_a_stopped_home_locks_only_the_unset_chip(world: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """계산이 멈춘 회차에는 「HOME 설정」 팝업을 열 수 없어 미지정 칩만 잠그고 풍선이 까닭을 말한다. 올릴 리비전이 있는 칩은
+def test_a_stopped_home_locks_only_the_unset_chip(
+    world: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """계산이 멈춘 회차에는 「HOME 설정」 팝업을 열 수 없어 미지정 칩만 잠그고 풍선이 까닭을 말한다.
+    올릴 리비전이 있는 칩은
     그대로 누를 수 있다 — 다른 Case 로 옮기는 것이 멈춘 화면에서 벗어나는 길이다(stopped_chips)."""
     from capa_simulation.components.home_main_case_chips import STOPPED_UNSET_HELP
     from capa_simulation.services import simulation_cache

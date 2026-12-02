@@ -502,7 +502,8 @@ def test_the_repository_gate_still_refuses_when_the_screen_lock_is_passed(
 def test_a_tab_read_failure_carries_ad07_for_that_tab_only(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """라인 그룹을 못 읽으면 그 탭 표지(AD-07 — 「데이터 Error」 마크 + 「라인 그룹」 탭으로 가는 알림)만 실리고 다른
+    """라인 그룹을 못 읽으면 그 탭 표지(AD-07 — 「데이터 Error」 마크 + 「라인 그룹」 탭으로 가는
+    알림)만 실리고 다른
     탭 덩이 · 공지는 그대로다(지금 test_a_process_group_read_failure_marks_only_the_opened_tab)."""
     from capa_simulation.components.data_error_mark import MARK_LABEL
     from capa_simulation.persistence import cache
@@ -520,15 +521,19 @@ def test_a_tab_read_failure_carries_ad07_for_that_tab_only(
     assert (failure["code"], failure["mark"]) == ("AD-07", MARK_LABEL)
     assert failure["note"]["code"] == "AD-07" and failure["note"]["tab"] == "라인 그룹"
     assert "admin_area/process_group.heading" not in blocks
-    assert "admin_area/process_rename" in blocks or any(name.startswith("admin_area/process_rename") for name in blocks)
+    assert "admin_area/process_rename" in blocks or any(
+        name.startswith("admin_area/process_rename") for name in blocks
+    )
     assert "admin_area/notice" in blocks or any("notice" in name for name in blocks)
 
 
 def test_a_database_that_cannot_open_marks_every_database_tab(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """DB 를 못 열면(지금 화면 get_scenario_repository 실패) DB 를 쓰는 탭 여섯 모두 같은 글의 표지 — 공지 탭은 선다
-    (지금 test_the_process_group_tab_carries_the_mark_when_the_database_cannot_open · 부하 예외 같은 시험)."""
+    """DB 를 못 열면(지금 화면 get_scenario_repository 실패) DB 를 쓰는 탭 여섯 모두 같은 글의 표지
+    — 공지 탭은 선다
+    (지금 test_the_process_group_tab_carries_the_mark_when_the_database_cannot_open · 부하 예외 같은
+    시험)."""
     import duckdb
 
     from capa_simulation.api import admin_area

@@ -455,7 +455,8 @@ def test_stop_scenes_match_the_page(
     assert f"{view.VIEW}/error" in built.blocks, scene
 
 
-# --------------------------------------------------------------------------- 주소 넘겨받기(CS-02 · CS-03) · 개조 일정 지문 판
+# --------------------------------------------------------------------------- 주소 넘겨받기(CS-02 ·
+# CS-03) · 개조 일정 지문 판
 @pytest.fixture(scope="module")
 def seeded_host(tmp_path_factory: pytest.TempPathFactory) -> Any:
     """빈 저장소 — 첫 계산 요청이 내장 시드를 공식버전으로 세운다(운영 서버 아님)."""
@@ -474,7 +475,9 @@ def seeded_host(tmp_path_factory: pytest.TempPathFactory) -> Any:
     calc_entry.forget_rechecks()
 
 
-def _view(app: Any, query: str, path: str = "/api/v1/views/constraint-simulation") -> dict[str, Any]:
+def _view(
+    app: Any, query: str, path: str = "/api/v1/views/constraint-simulation"
+) -> dict[str, Any]:
     import json
 
     from asgi_driver import http
@@ -486,63 +489,100 @@ def _view(app: Any, query: str, path: str = "/api/v1/views/constraint-simulation
 
 
 def test_an_unknown_handed_process_warns_once_and_opens_the_default(seeded_host: Any) -> None:
-    """넘겨받은 공정이 선택지에 없으면 처음 열 때와 같은 기본 공정을 열고, 이 방문 한 번의 사건 알림(CS-02 —
-    지금 missing_handover_text)을 낸다. 같은 방문 표지로 다시 받아도 알림 id 가 같아 알림창에 한 번이다."""
+    """넘겨받은 공정이 선택지에 없으면 처음 열 때와 같은 기본 공정을 열고, 이 방문 한 번의 사건
+    알림(CS-02 —
+    지금 missing_handover_text)을 낸다. 같은 방문 표지로 다시 받아도 알림 id 가 같아 알림창에 한
+    번이다."""
     from urllib.parse import quote
 
     query = f"process={quote('없는_공정')}&handed=v1"
     first = _view(seeded_host, query)
-    notes = [note for note in first["blocks"]["constraint_simulation/alerts"]["items"] if note["code"] == "CS-02"]
+    notes = [
+        note
+        for note in first["blocks"]["constraint_simulation/alerts"]["items"]
+        if note["code"] == "CS-02"
+    ]
     assert len(notes) == 1
     assert "넘겨받은 공정 「없는_공정」" in notes[0]["full"] and "엽니다" in notes[0]["full"]
     assert first["meta"]["resolved"]["process"] != "없는_공정"
     again = _view(seeded_host, query)
-    (repeat,) = [note for note in again["blocks"]["constraint_simulation/alerts"]["items"] if note["code"] == "CS-02"]
+    (repeat,) = [
+        note
+        for note in again["blocks"]["constraint_simulation/alerts"]["items"]
+        if note["code"] == "CS-02"
+    ]
     assert repeat["id"] == notes[0]["id"]
     # 다른 방문은 다른 알림 · 넘겨받지 않은(사이드바로 연) 회차는 알림이 없다.
     other = _view(seeded_host, f"process={quote('없는_공정')}&handed=v2")
-    assert [n["id"] for n in other["blocks"]["constraint_simulation/alerts"]["items"] if n["code"] == "CS-02"] != [
-        notes[0]["id"]
-    ]
+    assert [
+        n["id"]
+        for n in other["blocks"]["constraint_simulation/alerts"]["items"]
+        if n["code"] == "CS-02"
+    ] != [notes[0]["id"]]
     plain = _view(seeded_host, f"process={quote('없는_공정')}")
-    assert not [n for n in plain["blocks"]["constraint_simulation/alerts"]["items"] if n["code"] == "CS-02"]
+    assert not [
+        n for n in plain["blocks"]["constraint_simulation/alerts"]["items"] if n["code"] == "CS-02"
+    ]
 
 
-def test_a_locked_arrival_names_the_session_equipment_only_off_the_official_pair(seeded_host: Any) -> None:
-    """CS-03 — HOME 칸으로 연 상세(설비 공식 고정)에서 넘어온 그 방문이고 세션 설비 시나리오가 공식 발행 쌍이
+def test_a_locked_arrival_names_the_session_equipment_only_off_the_official_pair(
+    seeded_host: Any,
+) -> None:
+    """CS-03 — HOME 칸으로 연 상세(설비 공식 고정)에서 넘어온 그 방문이고 세션 설비 시나리오가 공식
+    발행 쌍이
     아닐 때만 선다. 글은 지금 화면 파일(report_locked_arrival)과 같다."""
     from types import SimpleNamespace
 
     source = PAGE.read_text(encoding="utf-8")
     assert 'f"설비는 세션의 「{label}」 기준 — 공정 Capa 상세는 공식 고정"' in source
-    assert text.locked_arrival_short("셋업 실무 r1") == "설비는 세션의 「셋업 실무 r1」 기준 — 공정 Capa 상세는 공식 고정"
+    assert (
+        text.locked_arrival_short("셋업 실무 r1")
+        == "설비는 세션의 「셋업 실무 r1」 기준 — 공정 Capa 상세는 공식 고정"
+    )
     full = text.locked_arrival_full("셋업 실무 r1")
-    assert full.startswith("설비는 세션의 「셋업 실무 r1」 기준입니다 — 공정 Capa 상세는 HOME 칸에서 열어 설비가 ")
+    assert full.startswith(
+        "설비는 세션의 「셋업 실무 r1」 기준입니다 — 공정 Capa 상세는 HOME 칸에서 열어 설비가 "
+    )
     assert '"공식 고정이었습니다. 이 화면은 늘 사이드바 설비 시나리오로 계산합니다."' in source
     official = SimpleNamespace(is_official_pair=True)
     assert view._locked_arrival_label(view.Asked(locked=True), official) is None
-    assert view._locked_arrival_label(view.Asked(locked=False), SimpleNamespace(is_official_pair=False)) is None
+    assert (
+        view._locked_arrival_label(
+            view.Asked(locked=False), SimpleNamespace(is_official_pair=False)
+        )
+        is None
+    )
     # 기본 세션(공식 발행 쌍)으로 넘어온 방문은 「해소」 다.
     data = _view(seeded_host, "locked=1&handed=v1")
-    (note,) = [n for n in data["blocks"]["constraint_simulation/alerts"]["items"] if n["code"] == "CS-03"]
+    (note,) = [
+        n for n in data["blocks"]["constraint_simulation/alerts"]["items"] if n["code"] == "CS-03"
+    ]
     assert note["active"] is False
 
 
 def test_the_schedule_fingerprint_road_serves_the_schedule_mode(seeded_host: Any) -> None:
-    """지문 판 경로 `/schedule` 은 질의 `mode=schedule` 과 같은 묶음이다(등록표가 덩이를 경로로 가른다)."""
+    """지문 판 경로 `/schedule` 은 질의 `mode=schedule` 과 같은 묶음이다(등록표가 덩이를 경로로
+    가른다)."""
     by_query = _view(seeded_host, "mode=schedule&theme=light")
-    by_path = _view(seeded_host, "mode=constraint&theme=light", "/api/v1/views/constraint-simulation/schedule")
+    by_path = _view(
+        seeded_host, "mode=constraint&theme=light", "/api/v1/views/constraint-simulation/schedule"
+    )
     assert set(by_query["blocks"]) == set(by_path["blocks"])
     assert by_path["meta"]["resolved"] == by_query["meta"]["resolved"]
 
 
 def test_both_modes_raise_the_upeh_assumption_as_one_state_alert(seeded_host: Any) -> None:
-    """UPEH 가정을 켠 세션(브라우저가 앱 전체 값 upeh 를 실음)이면 두 모드가 같은 상태 알림 CS-06 하나를 낸다 — 끄면 해소
+    """UPEH 가정을 켠 세션(브라우저가 앱 전체 값 upeh 를 실음)이면 두 모드가 같은 상태 알림 CS-06
+    하나를 낸다 — 끄면 해소
     (지금 test_both_modes_raise_the_upeh_assumption_they_do_not_apply_as_a_state_alert)."""
 
     def cs06(query: str) -> dict[str, Any]:
         data = _view(seeded_host, query)
-        (note,) = [n for n in data["blocks"]["constraint_simulation/alerts"]["items"] if n["code"] == "CS-06"]
+        (note,) = [
+            n
+            for n in data["blocks"]["constraint_simulation/alerts"]["items"]
+            if n["code"] == "CS-06"
+        ]
         return note
 
     on = cs06("upeh=120")
@@ -550,3 +590,58 @@ def test_both_modes_raise_the_upeh_assumption_as_one_state_alert(seeded_host: An
     assert on["active"] is True and schedule["active"] is True
     assert (on["fp"], on["scope"]) == (schedule["fp"], schedule["scope"])
     assert cs06("")["active"] is False
+
+
+def test_a_locked_arrival_off_the_official_pair_raises_cs03_with_the_page_text(
+    sample: tuple[Path, Path], tmp_path: Path
+) -> None:
+    """설비는 화면이 고른 쌍(머리 X-Capa-Eq · 내려받기 질의 eq_pair)을 따른다 — 공식 발행 쌍에
+    고정되지 않는다. HOME
+    칸으로 연 상세(공식 고정)에서 넘어온 방문(locked)이고 고른 쌍이 공식이 아니면 CS-03 이 그 글로
+    선다."""
+    import json
+    from urllib.parse import quote
+
+    from asgi_driver import http
+
+    from capa_simulation import settings
+    from capa_simulation.api import calc_entry
+    from capa_simulation.api.host import create_host
+    from capa_simulation.persistence.equipment_cache import get_equipment_repository
+
+    data = tmp_path / "db"
+    data.mkdir()
+    for source in sample:
+        shutil.copy(source, data / source.name)
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    calc_entry.forget_rechecks()
+    try:
+        app = create_host(tmp_path / "www", data_dir=data)
+        equipment = str(next(data.glob("equipment*.duckdb")).resolve())
+        listed = get_equipment_repository(equipment).list_equipment_scenarios()
+        official = listed[0].equipment_scenario_id
+        other = next(item for item in listed if item.equipment_scenario_id != official)
+
+        def ask(query: str) -> tuple[str, dict[str, Any]]:
+            response = http(app, "GET", f"/api/v1/views/constraint-simulation?{query}")
+            body = json.loads(response.body)["data"]["blocks"]
+            rows = body["constraint_simulation/conditions"]["rows"]
+            value = next(row["value"] for row in rows if row["slug"] == "equipment_scenario")
+            (note,) = [
+                n for n in body["constraint_simulation/alerts"]["items"] if n["code"] == "CS-03"
+            ]
+            return value, note
+
+        value, note = ask(
+            f"theme=light&eq_pair={quote(other.equipment_scenario_id)}:&locked=1&handed=v1"
+        )
+        assert value.startswith(other.scenario_name)
+        assert note["active"] is True
+        assert note["short"].startswith(f"설비는 세션의 「{other.scenario_name}")
+        # 같은 쌍이어도 넘어온 방문이 아니면(사이드바로 연 회차) 해소다.
+        assert (
+            ask(f"theme=light&eq_pair={quote(other.equipment_scenario_id)}:")[1]["active"] is False
+        )
+    finally:
+        settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+        calc_entry.forget_rechecks()

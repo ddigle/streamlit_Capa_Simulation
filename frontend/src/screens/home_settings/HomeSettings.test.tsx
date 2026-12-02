@@ -202,3 +202,67 @@ describe('「HOME 설정」 팝업', () => {
     expect(screen.getByLabelText('저장 안 함')).toBeTruthy()
   })
 })
+
+describe('「HOME 설정」 읽기 실패 · 계산 멈춤 · 붙여넣기 칸 알림', () => {
+  it('공용 프로필을 읽지 못하면 「데이터 Error」 마크와 HM-01 알림(500 글 한 줄이 아니다)', async () => {
+    const { alertsStore } = await import('../../state/alerts.ts')
+    const before = alertsStore.getState().rows.length
+    data = {
+      error: {
+        code: 'HM-01',
+        mark: '데이터 Error',
+        message: 'IO Error',
+        note: { code: 'HM-01', kind: 'event', level: 'error', short: 'HOME 설정을 읽지 못했습니다', full: 'IO Error' },
+      },
+    } as unknown as SettingsData
+    const view = mount()
+    await waitFor(() => expect(view.container.querySelector('[data-key=capa-data-error-mark]')?.textContent).toContain('데이터 Error'))
+    expect(screen.queryAllByRole('tab')).toEqual([])
+    const added = alertsStore.getState().rows.slice(before)
+    expect(added.map((row) => row.code)).toEqual(['HM-01'])
+  })
+
+  it('팝업 재료가 계산 멈춤을 말하면 상자를 잠그고 팝업을 닫는다(까닭 풍선)', async () => {
+    const { HomeSettingsBox } = await import('./index.tsx')
+    data = { ...fixture(), stopped: '계산이 멈춰 HOME 설정을 열 수 없습니다' }
+    homeSettingsStore.setState({ open: true, tab: 0, focusCase: null })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const slot = document.createElement('div')
+    document.body.append(slot)
+    render(
+      <QueryClientProvider client={client}>
+        <HomeSettingsBox source={{ revision: 'r1', period: [202601, 202602] }} slot={slot} />
+      </QueryClientProvider>,
+    )
+    const button = within(slot).getByTestId('home-settings-open') as HTMLButtonElement
+    await waitFor(() => expect(button.disabled).toBe(true))
+    expect(button.title).toBe('계산이 멈춰 HOME 설정을 열 수 없습니다')
+    await waitFor(() => expect(homeSettingsStore.getState().open).toBe(false))
+    // 멈춤이 풀린 재료를 다시 받으면(잠긴 동안 물음을 살려 둠) 상자가 풀린다.
+    data = fixture()
+    await act(async () => {
+      await client.refetchQueries()
+    })
+    await waitFor(() => expect(button.disabled).toBe(false))
+    slot.remove()
+  })
+
+  it('붙여넣기 칸을 펴면 PA-01 을 한 번 — 재료를 다시 받아도 다시 알리지 않는다', async () => {
+    const { alertsStore } = await import('../../state/alerts.ts')
+    homeSettingsStore.setState({ open: true, tab: 4, focusCase: null })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <HomeSettingsDialog open source={{ revision: 'r1', period: [202601, 202602] }} toggles={null} />
+      </QueryClientProvider>,
+    )
+    const before = alertsStore.getState().rows.length
+    fireEvent.click(await screen.findByText('Excel 붙여넣기'))
+    await waitFor(() => expect(alertsStore.getState().rows.slice(before).map((row) => row.code)).toEqual(['PA-01']))
+    await act(async () => {
+      await client.refetchQueries()
+    })
+    expect(alertsStore.getState().rows.slice(before).map((row) => row.code)).toEqual(['PA-01'])
+    expect(document.querySelector('[data-key="home_past_download_월별"]')?.getAttribute('href')).toContain('/api/v1/profiles/past-data/template.csv?table=')
+  })
+})

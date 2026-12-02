@@ -191,7 +191,8 @@ def discard() -> dict[str, Any]:
     return {"discarded": True}
 
 
-# 리비전 프리셋에 싣는 표준 목표 여섯 칸(B04 — 지금 `capture_scenario_preset` 이 세션 칸에서 읽는 것).
+# 리비전 프리셋에 싣는 표준 목표 여섯 칸(B04 — 지금 `capture_scenario_preset` 이 세션 칸에서 읽는
+# 것).
 STANDARD_TARGET_FIELDS: Final = (
     "start",
     "end",
@@ -203,7 +204,8 @@ STANDARD_TARGET_FIELDS: Final = (
 
 
 def standard_target_fields(raw: Any) -> dict[str, Any] | None:
-    """본문 `standard_target`(그 탭이 표준 목표 화면에서 푼 여섯 칸) → `ScenarioPreset` 칸. 비면 None —
+    """본문 `standard_target`(그 탭이 표준 목표 화면에서 푼 여섯 칸) → `ScenarioPreset` 칸. 비면
+    None —
     그 탭이 이 리비전에서 표준 목표를 연 적이 없으면 불러온 프리셋 그대로다(지금 「한 번도 열지 않은
     세션이 저장해도 직전 설정이 날아가지 않게」). 꼴이 다르면 `SaveError` 422."""
     from datetime import date
@@ -219,7 +221,9 @@ def standard_target_fields(raw: Any) -> dict[str, Any] | None:
         try:
             return date.fromisoformat(str(value))
         except ValueError as error:
-            raise SaveError(422, "bad_standard_target", f"표준 목표 조회일이 날짜가 아닙니다: {value}") from error
+            raise SaveError(
+                422, "bad_standard_target", f"표준 목표 조회일이 날짜가 아닙니다: {value}"
+            ) from error
 
     processes = raw["processes"]
     if not isinstance(processes, list) or not all(isinstance(item, str) for item in processes):
@@ -227,7 +231,9 @@ def standard_target_fields(raw: Any) -> dict[str, Any] | None:
     return {
         "standard_target_start_date": day(raw["start"]),
         "standard_target_end_date": day(raw["end"]),
-        "standard_target_processes": tuple(dict.fromkeys(item.strip() for item in processes if item.strip())),
+        "standard_target_processes": tuple(
+            dict.fromkeys(item.strip() for item in processes if item.strip())
+        ),
         "standard_target_show_detail": bool(raw["show_detail"]),
         "standard_target_detail_level": str(raw["detail_level"]),
         "standard_target_output_metric": str(raw["output_metric"]),

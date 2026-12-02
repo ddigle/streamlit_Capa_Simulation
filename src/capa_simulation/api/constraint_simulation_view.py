@@ -13,8 +13,10 @@
   제약 호기) · `owned` · `new_units` · `new_since`(YYYY-MM-DD) · `proportional` · `month`(누른 달) ·
   `upeh`(앱 전체 UPEH 가정 % — 상태 알림 `CS-06` 만 쓴다). 꼴 밖이면 422.
 - **입력 묶기**: 공통 진입(`page_bootstrap.process_page_inputs` 와 같은 차례 — 판정 기준 → 유효 기간
-  `RQ_REQB` → 시나리오 키 → 확보율 → 달 · 공정 선택지)은 `CalcSource` 로 다시 짓고, 설비는 새 세션
-  기본값(최신 공식 발행 쌍 — `space_editor.open_session`), 계획 · 설비 일정 · 보유 호기 선택지는
+  `RQ_REQB` → 시나리오 키 → 확보율 → 달 · 공정 선택지)은 `CalcSource` 로 다시 짓고, 설비는 화면이
+  고른 쌍(머리 `X-Capa-Eq` — 없으면 새 세션 기본값 · `space_editor.open_session`), 계획 · 설비 일정
+  ·
+  보유 호기 선택지는
   두 모드가 함께 쓰는 `constraint_equipment_plan._load_plan`(같은 캐시 키)이다.
 - **멈추는 갈래**는 지금 화면과 같은 차례 · 같은 글이다 — 공통 진입(카드 표지 · 잠긴 공정 줄 ·
   `CS-01`), 설비 DB 오류 · 설비 일정이 서지 않음(머리 배지 · 마크 또는 회색 한 줄), 제품별 소요,
@@ -92,10 +94,13 @@ class Asked:
     upeh: int | None = None
     mode: str = "constraint"
     schedule: Any = None
-    # 주소로 넘겨받은 공정의 방문 표지(공정 Capa 상세 머리 링크 `?process=` — 그 방문 동안 같은 값). 넘겨받은
-    # 공정이 선택지에 없으면 이 표지로 사건 알림(CS-02)을 한 번 낸다(알림 id 가 표지에서 나와 다시 받아도 한 번).
+    # 주소로 넘겨받은 공정의 방문 표지(공정 Capa 상세 머리 링크 `?process=` — 그 방문 동안 같은 값).
+    # 넘겨받은
+    # 공정이 선택지에 없으면 이 표지로 사건 알림(CS-02)을 한 번 낸다(알림 id 가 표지에서 나와 다시
+    # 받아도 한 번).
     handed: str | None = None
-    # HOME 칸으로 연 공정 Capa 상세(설비 「공식 고정」)의 머리 링크로 넘어온 그 공정 · 그 방문(CS-03).
+    # HOME 칸으로 연 공정 Capa 상세(설비 「공식 고정」)의 머리 링크로 넘어온 그 공정 · 그
+    # 방문(CS-03).
     locked: bool = False
 
 
@@ -275,7 +280,8 @@ class Built:
 
 
 def _handover_note(asked: Asked, opened: str | None, labels: Any) -> dict[str, Any]:
-    """CS-02 사건 알림 — `alerts.event_note` 와 같은 칸을 세션 없이(화면 · 주소는 이 화면). 알림 id 는 방문
+    """CS-02 사건 알림 — `alerts.event_note` 와 같은 칸을 세션 없이(화면 · 주소는 이 화면). 알림 id
+    는 방문
     표지 · 넘겨받은 공정에서 나와 같은 방문에서 다시 받아도 알림창에 한 번만 선다."""
     from capa_simulation import alerts
     from capa_simulation.components.state_alerts import missing_handover_text
@@ -300,7 +306,8 @@ def _handover_note(asked: Asked, opened: str | None, labels: Any) -> dict[str, A
 
 
 def _locked_arrival_label(asked: Asked, session: Any) -> str | None:
-    """HOME 칸으로 연 상세(설비 공식 고정)에서 넘어온 그 공정 · 그 방문이고 세션이 공식 발행 쌍이 아니면
+    """HOME 칸으로 연 상세(설비 공식 고정)에서 넘어온 그 공정 · 그 방문이고 세션이 공식 발행 쌍이
+    아니면
     세션 설비 시나리오 이름표 — 이 화면의 설비는 두 모드 모두 세션 설비 시나리오다(D6)."""
     from capa_simulation.components.equipment_scenario_status import equipment_basis_label
 
@@ -547,7 +554,8 @@ def compute(
     months = list(page_inputs.months)
     process_options = list(page_inputs.process_options)
 
-    # ---- 설비 — 새 세션 기본값(최신 공식 발행 쌍). 못 읽으면 까닭을 들고 카드는 그대로.
+    # ---- 설비 — 고른 쌍(머리 X-Capa-Eq · 없으면 새 세션 기본값). 못 읽으면 까닭을 들고 카드는
+    # 그대로.
     equipment_path = str(settings.EQUIPMENT_DUCKDB_PATH.resolve())
     session = None
     snapshot = None
@@ -882,9 +890,14 @@ def _after_entry(built: Built, **kw: Any) -> Built:  # noqa: C901, PLR0912, PLR0
     else:
         process = first_ready_process(plan_source, process_options) if process_options else None
     text_of = labels.unique_format_func(process_options) if labels else str
-    # ---- CS-02(넘겨받은 공정이 선택지에 없음) — 처음 열 때와 같은 기본 공정을 열고 이 방문 한 번의 사건 알림
+    # ---- CS-02(넘겨받은 공정이 선택지에 없음) — 처음 열 때와 같은 기본 공정을 열고 이 방문 한 번의
+    # 사건 알림
     # (지금 화면 `missing_handover_text(…, fallback="공정 없이")` — 알림창 · 패널은 평문).
-    if asked.handed is not None and asked.process is not None and asked.process not in process_options:
+    if (
+        asked.handed is not None
+        and asked.process is not None
+        and asked.process not in process_options
+    ):
         built.alerts.append(_handover_note(asked, process, labels))
     from capa_simulation.components.literal_markdown import literal_markdown
     from capa_simulation.components.process_field import NO_PROCESS_VALUE
@@ -906,7 +919,8 @@ def _after_entry(built: Built, **kw: Any) -> Built:  # noqa: C901, PLR0912, PLR0
     )
     eq_scope = equipment_scope(session) if session is not None else None
 
-    # ---- CS-03(공식 고정 상세에서 온 방문) — 그 공정 · 그 방문(브라우저가 `locked` 로 알림)이고 세션 설비
+    # ---- CS-03(공식 고정 상세에서 온 방문) — 그 공정 · 그 방문(브라우저가 `locked` 로 알림)이고
+    # 세션 설비
     # 시나리오가 공식 발행 쌍이 아니면 참이다(지금 locked_arrival_label · report_locked_arrival).
     locked_label = _locked_arrival_label(asked, session)
     built.alerts.append(
@@ -1788,7 +1802,8 @@ def no_revision_blocks(database: str, selected: tuple[int, int]) -> dict[str, An
 
 
 def schedule_view_route(request: Request) -> JSONResponse:
-    """지문 판 — 「개조 일정」 모드 묶음(질의 `mode=schedule` 과 같은 창구). 지문 등록표가 덩이를 경로로 가르므로
+    """지문 판 — 「개조 일정」 모드 묶음(질의 `mode=schedule` 과 같은 창구). 지문 등록표가 덩이를
+    경로로 가르므로
     (`api.path`) 모드를 경로로 든 자리 하나를 둔다 — 화면은 쓰지 않는다."""
     from urllib.parse import urlencode
 

@@ -155,7 +155,8 @@ _BOOT_LOCK = threading.Lock()
 
 
 def forget_official_recheck() -> None:
-    """30초 칸만 비운다 — 누른 칩이 낡은 공식버전을 들고 있던 때(지금 `forget_intro_summary_check`)."""
+    """30초 칸만 비운다 — 누른 칩이 낡은 공식버전을 들고 있던 때(지금
+    `forget_intro_summary_check`)."""
     _RECHECK.forget()
 
 

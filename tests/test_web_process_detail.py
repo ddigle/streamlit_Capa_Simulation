@@ -391,8 +391,11 @@ def test_plain_drops_only_the_markdown_escapes() -> None:
     assert process_detail_view.plain(None) is None
 
 
-def test_no_official_is_a_scene_not_a_refusal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """공식버전이 없으면 409 가 아니라 지금 화면과 같은 장면이다 — 빈 상태 회색 줄 · 상태 알림 `SC-01` 하나 ·
+def test_no_official_is_a_scene_not_a_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """공식버전이 없으면 409 가 아니라 지금 화면과 같은 장면이다 — 빈 상태 회색 줄 · 상태 알림
+    `SC-01` 하나 ·
     마크 없음 · 잠긴 공정 줄 「공식버전 없음」(tests/test_no_revision_pages.py 와 같은 표지)."""
     from capa_simulation.persistence.cache import get_scenario_repository
 
@@ -414,7 +417,8 @@ def test_no_official_is_a_scene_not_a_refusal(tmp_path: Path, monkeypatch: pytes
     assert error["mark"] is None and error["line"]
     notes = blocks["process_capa_detail/alerts"]["items"]
     assert [(note["code"], note["kind"]) for note in notes] == [("SC-01", "state")]
-    # 다른 화면(Static Capa)이 같은 저장소에서 내는 줄과 같은 범위 · 지문 · 글이다(어느 화면을 돌아도 Alarm 줄 하나).
+    # 다른 화면(Static Capa)이 같은 저장소에서 내는 줄과 같은 범위 · 지문 · 글이다(어느 화면을
+    # 돌아도 Alarm 줄 하나).
     static_note = next(
         note for note in with_static["static_capa/alerts"]["items"] if note["code"] == "SC-01"
     )

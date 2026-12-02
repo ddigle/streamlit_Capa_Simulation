@@ -125,7 +125,8 @@ PROPORTIONAL_FIELD: Final = {"label": PROPORTIONAL_LABEL, "help": PROPORTIONAL_H
 
 
 def locked_arrival_short(label: str) -> str:
-    """CS-03 짧은 글 — 지금 화면 파일(`app_pages/constraint_simulation.py` report_locked_arrival)의 글 그대로
+    """CS-03 짧은 글 — 지금 화면 파일(`app_pages/constraint_simulation.py` report_locked_arrival)의
+    글 그대로
     (화면 파일은 import 하면 화면을 그려 글을 옮겨 적고 시험이 견준다)."""
     return f"설비는 세션의 「{label}」 기준 — 공정 Capa 상세는 공식 고정"
 

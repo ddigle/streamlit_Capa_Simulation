@@ -70,7 +70,8 @@ def check(database: str, index: int, drawn: tuple[str | None, str | None]) -> di
     chip = chips[index]
     if chip.disabled or chip.target != drawn:
         if index == 0:
-            # 공식 칩이 낡았다 — 30초 확인 칸을 비워 다음 응답이 새 공식버전으로 칩 · 머리 띠를 그린다.
+            # 공식 칩이 낡았다 — 30초 확인 칸을 비워 다음 응답이 새 공식버전으로 칩 · 머리 띠를
+            # 그린다.
             calc_entry.forget_official_recheck()
         return {"action": "none", "notices": [_warning(changed_slot_notice(index))]}
     scenario_id, revision_id = chip.target
@@ -80,7 +81,9 @@ def check(database: str, index: int, drawn: tuple[str | None, str | None]) -> di
         except BOOTSTRAP_ERRORS as exc:
             return {
                 "action": "none",
-                "notices": [_warning(f"공식버전을 읽지 못했습니다: {bootstrap_error_message(exc)}")],
+                "notices": [
+                    _warning(f"공식버전을 읽지 못했습니다: {bootstrap_error_message(exc)}")
+                ],
             }
         if release is None or (release.scenario_id, release.revision_id) != chip.target:
             calc_entry.forget_official_recheck()
@@ -95,7 +98,8 @@ def check(database: str, index: int, drawn: tuple[str | None, str | None]) -> di
 
 
 def check_route(request: Request) -> JSONResponse:
-    """질의 `index`(0 공식 · 1 Case1 · 2 Case2) · `scenario` · `revision`(그린 짝 — 미지정이면 빈 값)."""
+    """질의 `index`(0 공식 · 1 Case1 · 2 Case2) · `scenario` · `revision`(그린 짝 — 미지정이면 빈
+    값)."""
     from capa_simulation.api.app import database, envelope, refusal
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
 
@@ -107,9 +111,7 @@ def check_route(request: Request) -> JSONResponse:
     try:
         return envelope(check(database(), int(raw), drawn))
     except BOOTSTRAP_ERRORS as exc:
-        return envelope(
-            {"action": "none", "notices": [_warning(bootstrap_error_message(exc))]}
-        )
+        return envelope({"action": "none", "notices": [_warning(bootstrap_error_message(exc))]})
 
 
 ROUTES: Final[tuple[Route, ...]] = (Route(CHECK_PATH, check_route, methods=["GET"]),)

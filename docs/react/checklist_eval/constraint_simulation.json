@@ -4,11 +4,11 @@
  "summary": {
   "장치": 11,
   "장면": 15,
-  "통과": 60,
+  "통과": 59,
   "다른 화면": 7,
   "미구현": 4,
-  "부분": 3,
-  "코드": 8
+  "부분": 2,
+  "코드": 10
  },
  "rows": [
   {
@@ -391,11 +391,11 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "서버 시험(locked 판정 · 글이 화면 파일 글과 같음 · 공식 쌍이면 해소) · 코드(상세 링크 locked → 제약 locked=1, 다른 공정 · 다른 방문이면 걷힘)",
+   "evidence": "서버 시험(test_a_locked_arrival_off_the_official_pair_raises_cs03_with_the_page_text — 합성 표본 「셋업 가속안」 쌍 + locked → CS-03 활성 · 화면 파일 글, 넘어온 방문 아니면 해소) · 코드(상세 링크 locked → 제약 locked=1, 다른 공정 · 다른 방문이면 걷힘)",
    "id": "test_constraint_simulation_page::test_arriving_from_a_home_locked_detail_says_the_equipment_is_the_session_one",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "공식 아닌 설비 쌍 + HOME 칸으로 연 상세의 끝-끝 브라우저 장면은 못 봄",
+   "verdict": "코드",
+   "note": "설비는 고른 쌍을 따른다(공식 고정 아님). HOME 칸으로 연 상세에서 넘어오는 끝-끝 브라우저 장면은 못 봄",
    "sentence": "HOME 칸으로 연 공정 Capa 상세(설비 「공식 고정」)의 머리 링크로 넘어오면 이 화면은 세션의 가정 시나리오로 계산한다(D6) — 기준이 말없이 바뀌지 않게 그 공정·그 방문 동안 상태 알림 (`CS-03`)이 선다(2026-10-25 E2E #39 — 자리에 그리지 않는다, 설계 규칙 UI-NTF-02). 다른 공정을 고르거나 다른 화면에 다녀오면"
   },
   {
@@ -791,8 +791,8 @@
    "owner": "constraint_simulation",
    "evidence": "서버 시험(test_both_modes_raise_the_upeh_assumption_as_one_state_alert) · vitest(conditions.test.ts)",
    "id": "test_modification_schedule_page::test_both_modes_raise_the_upeh_assumption_they_do_not_apply_as_a_state_alert",
-   "confidence": "상",
-   "verdict": "통과",
+   "confidence": "중",
+   "verdict": "코드",
    "note": "화면이 앱 전체 UPEH 가정 %(shared::upeh_assumption)를 질의 upeh 로 실어 두 모드가 같은 CS-06 하나(같은 fp · 범위), 끄면 해소",
    "sentence": "UPEH 가정을 켠 세션이면 두 모드가 같은 상태 알림 `CS-06` 하나를 낸다 — 두 모드 모두 공식 소요로 센다. 머리 줄에는 아무것도 서지 않는다(2차 보드 Q2-13 — 입력 비가동 `CS-05` 와 같은 꼴, 설계 규칙 UI-NTF-02). 범위는 활성 리비전뿐이라 조회기간 · 모드를 바꿔도 같은 줄이고, 줄의 「그 화면으로」 는 UPEH 가정 "
   },

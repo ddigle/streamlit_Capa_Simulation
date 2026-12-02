@@ -485,11 +485,16 @@ def test_the_box_part_carries_only_box_texts_without_a_calculation(host: Any) ->
 
 
 def test_past_data_paste_box_says_its_rules_by_alert_and_serves_its_template(host: Any) -> None:
-    """칸을 편 회차의 알림은 PA-01(되돌릴 수 없는 덮어쓰기 + 그 표 규칙 — 칸 안 글 없음), 양식은 작업 줄의 「CSV 양식
-    다운로드」 — 저장본(비면 예시 행)을 `PAST_<표>.csv` 로(지금 past_table_csv · tests/test_past_data.py)."""
+    """칸을 편 회차의 알림은 PA-01(되돌릴 수 없는 덮어쓰기 + 그 표 규칙 — 칸 안 글 없음), 양식은
+    작업 줄의 「CSV 양식
+    다운로드」 — 저장본(비면 예시 행)을 `PAST_<표>.csv` 로(지금 past_table_csv ·
+    tests/test_past_data.py)."""
     from urllib.parse import quote
 
-    from capa_simulation.components.past_data_management import PAST_REPLACE_NOTICE, PAST_TABLE_SPECS
+    from capa_simulation.components.past_data_management import (
+        PAST_REPLACE_NOTICE,
+        PAST_TABLE_SPECS,
+    )
     from capa_simulation.components.table_toolbar import CSV_TEMPLATE_LABEL
 
     data = _get(host)
@@ -500,12 +505,17 @@ def test_past_data_paste_box_says_its_rules_by_alert_and_serves_its_template(hos
         assert (opening["code"], opening["flash"]) == ("PA-01", "warning")
         assert opening["full"].startswith(PAST_REPLACE_NOTICE.split("—")[0].strip()[:10])
         assert "통째로 바뀝니다" in opening["full"]
-        response = http(host, "GET", f"/api/v1/profiles/past-data/template.csv?table={quote(spec.name)}")
+        response = http(
+            host, "GET", f"/api/v1/profiles/past-data/template.csv?table={quote(spec.name)}"
+        )
         assert response.status == 200
         assert "PAST_" in dict(response.headers).get("content-disposition", "")
         first_line = response.body.decode("utf-8-sig").splitlines()[0]
         assert first_line.split(",") == list(spec.columns)
-    assert http(host, "GET", f"/api/v1/profiles/past-data/template.csv?table={quote('없음')}").status == 422
+    assert (
+        http(host, "GET", f"/api/v1/profiles/past-data/template.csv?table={quote('없음')}").status
+        == 422
+    )
 
 
 def test_a_profile_read_failure_is_an_hm01_mark_not_a_500(
