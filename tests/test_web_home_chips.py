@@ -159,3 +159,27 @@ def test_a_revision_the_load_refuses_leaves_the_scenario_and_says_why(world: Any
 def test_a_bad_index_is_refused(world: Any) -> None:
     app, _seeded = world
     assert http(app, "GET", "/api/v1/views/home/chip-check?index=3").status == 422
+
+
+def test_a_stopped_home_locks_only_the_unset_chip(world: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """계산이 멈춘 회차에는 「HOME 설정」 팝업을 열 수 없어 미지정 칩만 잠그고 풍선이 까닭을 말한다. 올릴 리비전이 있는 칩은
+    그대로 누를 수 있다 — 다른 Case 로 옮기는 것이 멈춘 화면에서 벗어나는 길이다(stopped_chips)."""
+    from capa_simulation.components.home_main_case_chips import STOPPED_UNSET_HELP
+    from capa_simulation.services import simulation_cache
+
+    app, seeded = world
+
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise ValueError("시험용 계산 오류")
+
+    monkeypatch.setattr(simulation_cache, "get_home_simulation", broken)
+    response = http(app, "GET", "/api/v1/views/home")
+    blocks = json.loads(response.body)["data"]["blocks"]
+    assert blocks["home/error"]["code"] == "HM-01"
+    chips = {chip["key"]: chip for chip in blocks["home/card.view"]["chips"]["items"]}
+    unset = chips["home_main_case_chip_case2"]
+    assert unset["dashed"] and unset["disabled"] and unset["help"].endswith(STOPPED_UNSET_HELP)
+    assert not chips["home_main_case_chip_case1"]["disabled"]
+    assert not chips["home_main_case_chip_official"]["disabled"]
+    # 멈춘 회차에도 올릴 리비전이 있는 칩은 누르면 불러온다(벗어나는 길).
+    assert _check(app, 1, (seeded.case_scenario, seeded.newer))["action"] == "load"

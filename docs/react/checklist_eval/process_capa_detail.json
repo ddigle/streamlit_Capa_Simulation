@@ -1484,13 +1484,12 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "코드(process_capa_detail index onGap · available_equipment_status tab · summaryTab 화면 값)",
+   "evidence": "코드(process_capa_detail/index.tsx onGap)",
    "id": "test_process_capa_view::test_the_gap_link_remembers_the_static_tab_without_touching_its_widget_or_filters",
    "confidence": "중",
    "verdict": "코드",
-   "note": "「이 달 가용 불일치 — 가용설비 현황」 은 가용설비 현황 바깥(summary) · 안쪽(gap) 탭 기억 칸을 함께 적고 연다 — 위젯 · 거름은 건드리지 않음",
-   "sentence": "Static 대비 일정은 Summary 안쪽 탭이다(2026-10-24) — 바깥·안쪽 기억 칸을 함께 적는다.",
-   "by": "r3/shell(3차 바깥 틀)"
+   "note": "「이 달 가용 불일치 — 가용설비 현황」 이 그 화면 바깥 · 안쪽 탭 기억 칸(tab=summary · summaryTab=gap — 가용설비 현황 index.tsx 가 읽는 칸)만 적고 옮김 — 합성 표본에 불일치 달이 없어 브라우저로는 못 봄",
+   "sentence": "Static 대비 일정은 Summary 안쪽 탭이다(2026-10-24) — 바깥·안쪽 기억 칸을 함께 적는다."
   },
   {
    "owner": "process_capa_detail",

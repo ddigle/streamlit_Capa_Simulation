@@ -2,12 +2,12 @@
  "about": "React 판 점검표 처분 기록 — 제약 시뮬레이션(「제약 영향」 모드) 웨이브(2026-12-02). 항목마다 처분 · 근거 · 짧은 글. 처분: 통과 · 부분 · 코드(코드로 같은 함수 · 같은 인자를 확인) · 장면(합성 표본 밖 시험 흉내 장면 — 미확인, 같은 갈래 코드만 봄) · 장치(Streamlit 회차 · 위젯 장치 — React 해당 없음) · 다른 화면 · 미구현(공용 공정 칸 · 주소 넘겨받기 · UPEH 가정 앱 값).",
  "scope": "제약 시뮬레이션 108항목 전부",
  "summary": {
-  "장치": 10,
+  "장치": 11,
   "장면": 15,
-  "통과": 56,
+  "통과": 60,
   "다른 화면": 7,
-  "미구현": 10,
-  "부분": 2,
+  "미구현": 4,
+  "부분": 3,
   "코드": 8
  },
  "rows": [
@@ -328,11 +328,11 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "",
+   "evidence": "코드(handover — 적용한 주소 기억 · 지운 주소 replaceState)",
    "id": "test_constraint_simulation_page::test_a_stale_process_param_does_not_overwrite_a_later_pick",
    "confidence": "중",
-   "verdict": "미구현",
-   "note": "공용 공정 칸 · 주소 넘겨받기(?process=)는 껍데기 몫 — 이 판은 화면 안 공정 고르기만",
+   "verdict": "장치",
+   "note": "Streamlit 회차가 지운 ?process= 를 늦게 되싣는 경합 — React 는 주소를 한 번 읽고 지워 같은 경합이 없다",
    "sentence": "링크로 들어와 곧바로 공정을 바꿨는데, 지운 `?process=` 가 브라우저에 닿기 전이라 옛 주소를 실은 회차가 오면 — 그 값은 이미 적용했으므로 다시 적용하지 않는다(공정 Capa 상세의 「적용한 묶음」 막이와 같다). 인자가 걷힌 회차가 지나면 같은 링크로 다시 들어올 때 다시 적용한다."
   },
   {
@@ -382,20 +382,20 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "",
+   "evidence": "worklog react-trial/w3-screen-gaps/gaps_check.py(머리 없는 Chrome) · 서버 시험(tests/test_web_constraint_simulation.py)",
    "id": "test_constraint_simulation_page::test_an_unknown_process_param_warns_and_opens_the_first_ready_process",
-   "confidence": "중",
-   "verdict": "미구현",
-   "note": "공용 공정 칸 · 주소 넘겨받기(?process=)는 껍데기 몫 — 이 판은 화면 안 공정 고르기만 — CS-02 사건 알림도 없음",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "?process=없는_공정 → 기본 공정(설비 일정이 서는 첫 공정) · CS-02 사건 알림 한 번(방문 표지 id) · 인자는 한 번 적용 뒤 주소에서 지움",
    "sentence": "넘겨받은 공정이 선택지에 없으면 처음 열 때와 같은 기본 공정(설비 일정이 서는 첫 공정)을 열고 알림이 연 공정을 말한다 — 이 방문 한 번의 사건 알림(`CS-02` — 알림창 · Alarm, 평문)이다."
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "지문 대조(기본 8/8 · --strict)",
+   "evidence": "서버 시험(locked 판정 · 글이 화면 파일 글과 같음 · 공식 쌍이면 해소) · 코드(상세 링크 locked → 제약 locked=1, 다른 공정 · 다른 방문이면 걷힘)",
    "id": "test_constraint_simulation_page::test_arriving_from_a_home_locked_detail_says_the_equipment_is_the_session_one",
    "confidence": "중",
-   "verdict": "미구현",
-   "note": "HOME 잠금 상세에서 넘어오는 길이 없어 CS-03 은 늘 해소(덩이에는 그대로 실림)",
+   "verdict": "부분",
+   "note": "공식 아닌 설비 쌍 + HOME 칸으로 연 상세의 끝-끝 브라우저 장면은 못 봄",
    "sentence": "HOME 칸으로 연 공정 Capa 상세(설비 「공식 고정」)의 머리 링크로 넘어오면 이 화면은 세션의 가정 시나리오로 계산한다(D6) — 기준이 말없이 바뀌지 않게 그 공정·그 방문 동안 상태 알림 (`CS-03`)이 선다(2026-10-25 E2E #39 — 자리에 그리지 않는다, 설계 규칙 UI-NTF-02). 다른 공정을 고르거나 다른 화면에 다녀오면"
   },
   {
@@ -626,11 +626,11 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "",
+   "evidence": "worklog react-trial/w3-screen-gaps/gaps_check.py(머리 없는 Chrome)",
    "id": "test_constraint_simulation_page::test_the_process_param_is_taken_once_and_the_theme_stays",
-   "confidence": "중",
-   "verdict": "미구현",
-   "note": "공용 공정 칸 · 주소 넘겨받기(?process=)는 껍데기 몫 — 이 판은 화면 안 공정 고르기만",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "넘겨받은 인자는 한 번 적용 뒤 지우고 탭 줄로 돌아와도 다시 적용 · 알림하지 않음(테마는 바깥 틀 값 그대로)",
    "sentence": "(the process param is taken once and the theme stays)"
   },
   {
@@ -644,11 +644,11 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "",
+   "evidence": "worklog react-trial/w3-screen-gaps/extra_check.py(라인 그룹 읽기 실패 서버 · 머리 없는 Chrome)",
    "id": "test_constraint_simulation_page::test_the_same_handed_over_process_wins_again_on_a_new_visit",
-   "confidence": "중",
-   "verdict": "미구현",
-   "note": "공용 공정 칸 · 주소 넘겨받기(?process=)는 껍데기 몫 — 이 판은 화면 안 공정 고르기만",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "넘겨받은 뒤 다른 공정을 골라도 다른 화면에서 같은 공정을 다시 넘겨받으면 새 방문이라 다시 이김(브라우저 확인)",
    "sentence": "같은 공정을 다른 화면에서 다시 넘겨받아도 넘겨받은 공정이 이긴다 — 첫 도착 뒤 이 화면이 한 번 더 돌지 않고 떠나 주소 인자 막이 칸(`CONSTRAINT_QUERY_SEEN_KEY`)이 그 값으로 남았어도, 페이지 방문 차례가 다르면 새 방문이라 다시 적용한다(P2-2 — 공정 Capa 상세의 「새 방문」 판정과 같은 길)."
   },
   {
@@ -789,11 +789,11 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "지문 대조(기본 8/8 · --strict)",
+   "evidence": "서버 시험(test_both_modes_raise_the_upeh_assumption_as_one_state_alert) · vitest(conditions.test.ts)",
    "id": "test_modification_schedule_page::test_both_modes_raise_the_upeh_assumption_they_do_not_apply_as_a_state_alert",
-   "confidence": "하",
-   "verdict": "미구현",
-   "note": "UPEH 가정이 껍데기 앱 값으로 아직 없어 CS-06 은 늘 해소(질의 upeh 를 받으면 섬)",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "화면이 앱 전체 UPEH 가정 %(shared::upeh_assumption)를 질의 upeh 로 실어 두 모드가 같은 CS-06 하나(같은 fp · 범위), 끄면 해소",
    "sentence": "UPEH 가정을 켠 세션이면 두 모드가 같은 상태 알림 `CS-06` 하나를 낸다 — 두 모드 모두 공식 소요로 센다. 머리 줄에는 아무것도 서지 않는다(2차 보드 Q2-13 — 입력 비가동 `CS-05` 와 같은 꼴, 설계 규칙 UI-NTF-02). 범위는 활성 리비전뿐이라 조회기간 · 모드를 바꿔도 같은 줄이고, 줄의 「그 화면으로」 는 UPEH 가정 "
   },
   {

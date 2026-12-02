@@ -3,14 +3,13 @@
  "scope": "HOME 604항목 전부",
  "summary": {
   "다른 화면": 438,
-  "부분": 32,
+  "부분": 29,
   "장치": 37,
-  "통과": 75,
-  "미확인": 4,
-  "미구현": 5,
+  "통과": 83,
+  "코드": 2,
   "장면": 11,
-  "해당 없음": 1,
-  "코드": 1
+  "미확인": 3,
+  "해당 없음": 1
  },
  "rows": [
   {
@@ -1041,11 +1040,11 @@
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "worklog react-trial/w3-screen-gaps/gaps_check.py(머리 없는 Chrome) · vitest(state/scenarioRelease.test.ts)",
    "id": "test_e2e_scenario_switch::test_toggles_survive_saving_a_revision_of_the_same_scenario",
-   "confidence": "하",
-   "verdict": "미확인",
-   "note": "미확인 — 리비전 저장(바깥 틀)이 appStore.revision 을 바꾸면 토글이 풀린다 — 같은 시나리오 새 리비전 저장 가름이 없다",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "사이드바 「새 리비전 저장」(appStore.saved)은 불러오기 횟수를 올리지 않아 HOME 토글이 켠 그대로(브라우저 확인)",
    "sentence": "사이드바 「신규 리비전 저장」은 HOME 토글을 풀지 않는다 — 화면에도, 계산에도."
   },
   {
@@ -1410,29 +1409,29 @@
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_home_chips.py)",
    "id": "test_home_main_case_chips::test_a_chip_drawn_before_another_session_changed_its_case_loads_nothing",
-   "confidence": "중",
-   "verdict": "미구현",
-   "note": "미구현 — 누르는 순간 그린 짝을 지금 짝과 다시 견주는 서버 확인(H4 · 바깥 틀 active-scenario 창구)이 없다",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "칩 누름 창구 chip-check 가 누르는 순간 그린 짝을 지금 짝과 다시 견줌 — 다르면 알림(FL-03 · changed_slot_notice)만, 새로 그린 칩은 새 Case",
    "sentence": "콜백 인자는 그린 회차의 짝이다 — 그사이 다른 세션이 Case1 을 다시 지정했으면 칩은 낡았다."
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_home_chips.py)",
    "id": "test_home_main_case_chips::test_a_chip_whose_scenario_was_archived_meanwhile_loads_nothing",
-   "confidence": "중",
-   "verdict": "미구현",
-   "note": "미구현 — 같은 까닭(누를 때 다시 풀기 없음)",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "보관된 시나리오를 가리키던 낡은 칩은 다시 푼 짝과 달라 올리지 않고 알림",
    "sentence": "그사이 가리키던 시나리오가 보관됐으면 낡은 칩은 그것을 올리지 않는다."
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_home_chips.py)",
    "id": "test_home_main_case_chips::test_a_revision_the_load_refuses_leaves_the_scenario_and_says_why",
-   "confidence": "중",
-   "verdict": "미구현",
-   "note": "미구현 — 불러오기 거절(옛 리비전 호환) 뒤 앞 시나리오에 남기 · 알림 없음(새 리비전으로 바꾼 뒤 창구가 거절)",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "옛 리비전 호환 막힘(activation_payload — 사이드바와 같은 확인)이면 action none · 그 까닭 알림, 화면은 활성화하지 않음(앞 시나리오에 남음)",
    "sentence": "사이드바가 막는 리비전(옛 리비전 호환)은 칩도 막고, 그 까닭을 알림창 · Alarm 에 한 번 낸다(칩 줄 밑 자리에는 그리지 않는다 — 설계 규칙 AMB-05 (나))."
   },
   {
@@ -1446,11 +1445,11 @@
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험(tests/test_web_home_chips.py)",
    "id": "test_home_main_case_chips::test_a_stopped_home_locks_only_the_unset_chip",
-   "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — stopped_chips 그대로(멈춤 장면 카드)",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "계산 멈춤 회차(HM-01) — 미지정 칩만 잠김 · 풍선 꼬리 STOPPED_UNSET_HELP, 올릴 리비전이 있는 칩은 그대로 눌러 불러옴(벗어나는 길)",
    "sentence": "계산이 멈춘 회차에는 「HOME 설정」 팝업을 열 수 없어(본문이 계산 결과를 쓴다) 미지정 칩만 잠그고 풍선이 까닭을 말한다. 올릴 리비전이 있는 칩은 그대로 누를 수 있다 — 다른 Case 로 옮기는 것이 멈춘 화면에서 벗어나는 길이기도 하다."
   },
   {
@@ -1464,38 +1463,38 @@
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_home_chips.py)",
    "id": "test_home_main_case_chips::test_an_official_chip_drawn_before_a_new_release_elsewhere_loads_nothing",
-   "confidence": "중",
-   "verdict": "미구현",
-   "note": "미구현 — 공식 칩 누를 때 지금 공식버전 대조 없음",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "다른 곳에서 새 공식버전 발행 뒤 낡은 공식 칩 — 올리지 않고 알림, 30초 확인 칸을 비워 다음 응답이 새 공식 칩",
    "sentence": "다른 곳에서 새 공식버전을 발행한 뒤 낡은 공식 칩을 누르면 옛 공식버전을 올리지 않는다."
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_home_chips.py)",
    "id": "test_home_main_case_chips::test_an_official_chip_drawn_before_the_official_changed_loads_nothing",
-   "confidence": "중",
-   "verdict": "미구현",
-   "note": "미구현 — 같은 까닭",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "공식 칩은 저장소의 지금 공식버전과 한 번 더 대조(_official_still_current 와 같은 차례)",
    "sentence": "공식 칩도 누르는 순간 이 세션이 확인한 공식버전으로 다시 푼다 — 그린 뒤 바뀌었으면 알린다."
   },
   {
    "owner": "home",
-   "evidence": "코드",
+   "evidence": "서버 시험(tests/test_web_home_chips.py)",
    "id": "test_home_main_case_chips::test_an_unset_case_opens_the_settings_popup_on_the_cases_tab",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — homeStore.open('settings','cases') 이음매까지 · 팝업은 설정 갈래",
+   "verdict": "코드",
+   "note": "chip-check 가 미지정이면 action settings · case → openHomeSettings(CASES_TAB, case)(설정 팝업 · 그 Case 칸 강조) — 합성 표본은 두 Case 모두 지정이라 브라우저로 그 장면은 못 봄",
    "sentence": "미지정 칩은 불러오지 않고 「HOME 설정」 팝업을 `비교 · 주요 Case` 탭(「주요 Case」 상자)으로 열고 그 Case 칸을 한 번 강조하라고 적는다(2026-11-04 사용자 검수 home-u03 — 칸은 상자가 보이는 첫 회차가 꺼낸다, `test_home_main_cases_picker.py`). 여는 콜백은 다른 팝업 칸부터 비운다."
   },
   {
    "owner": "home",
-   "evidence": "브라우저 · 지문",
+   "evidence": "worklog react-trial/w3-screen-gaps/gaps_check.py(머리 없는 Chrome) · 서버 시험(tests/test_web_home_chips.py)",
    "id": "test_home_main_case_chips::test_clicking_a_case_loads_it_exactly_like_the_sidebar",
-   "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — C13 리비전 · 머리 띠 · 칠함 바뀜, Case2 판 지문 HOME 덩이 같음 — 불러오기 성공 사건 알림(FL-01 「…불러왔습니다」)은 없음",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "칩 누름 → chip-check load → 활성화 · 성공 알림 FL-01 「… 불러왔습니다」 · 칩 칠함 · 토글 되돌림(브라우저 확인)",
    "sentence": "칩을 누르면 활성 시나리오가 그 리비전이 되고 사이드바 칸·알림·머리 띠가 함께 바뀐다."
   },
   {
