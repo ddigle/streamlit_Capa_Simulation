@@ -2482,7 +2482,10 @@
      },
      "api": {
       "view": "required-shortening",
-      "block": "required_shortening/board.table"
+      "block": "required_shortening/board",
+      "pick": [
+       "table"
+      ]
      },
      "today": "depends"
     },
@@ -2504,7 +2507,11 @@
      },
      "api": {
       "view": "required-shortening",
-      "block": "required_shortening/board.imminent"
+      "block": "required_shortening/board",
+      "pick": [
+       "imminent",
+       "table"
+      ]
      },
      "today": "depends"
     },
@@ -4338,8 +4345,9 @@
  ],
  "covered": {
   "available_equipment_status@Summary/card": "Summary 사이드바 카드 자료(공정 선택지 · 필터 · 기간). 지금 앱 공정 고르기는 공용 공정 팝업(components.process_field.render_process_filter — 위젯이 아니라 팝업 문맥 글)이라 AppTest 지문 뜨기 밖이다. 공정 표시명은 같은 표시명 규칙으로 짓는 process.table(공정별 내역 — 보이는 글 견줌)이, 공정으로 좁히기는 서버 시험 test_web_available_equipment::test_a_filter_narrows_the_weekly_count 가 본다",
-  "required_shortening/board": "표 둘은 board.table · board.imminent 로 등록했다(서버가 같은 객체를 싣는다 — shortening_view board_view). 남은 칸은 보드 제목 · 카드 차례 고르기 글 · 기한 임박 문턱(30 · 365)과 상자 이름(「기한 임박 n대 — …」 — 지금 앱은 펼침 이름표라 지문 뜨기 밖)이고 브라우저 점검(rs-shortening browse_check imminent)이 본다",
-  "required_shortening/cumulative": "누적 진척 띠 · 설정 팝업 자료. 합성 표본은 기록이 없어 띠는 React 가 박은 글(기록 없음 · 최종 목표 미지정 — parts.test.tsx)뿐이고, 기록 · 목표 쓰기와 다시 읽기는 서버 시험(test_web_required_shortening::test_records_and_the_goal_check_what_was_seen)과 브라우저 점검(browse_check — 654일 · 26-W26 목표 저장 뒤 띠)이 지킨다"
+  "required_shortening/cumulative": "누적 진척 띠 · 설정 팝업 자료. 합성 표본은 기록이 없어 띠는 React 가 박은 글(기록 없음 · 최종 목표 미지정 — parts.test.tsx)뿐이고, 기록 · 목표 쓰기와 다시 읽기는 서버 시험(test_web_required_shortening::test_records_and_the_goal_check_what_was_seen)과 브라우저 점검(browse_check — 654일 · 26-W26 목표 저장 뒤 띠)이 지킨다",
+  "required_shortening/board.table": "보드 안 table · imminent.table 과 같은 객체를 따로 실은 덩이(shortening_view board_view). 등록표는 React 가 그리는 board 안 자리(required_shortening/board.table · board.imminent 의 pick)를 견준다(F9). 보드의 남은 칸 — 보드 제목 · 카드 차례 고르기 글 · 기한 임박 문턱(30 · 365)과 상자 이름(「기한 임박 n대 — …」 — 지금 앱은 펼침 이름표라 지문 뜨기 밖)이고 브라우저 점검(rs-shortening browse_check imminent)이 본다",
+  "required_shortening/board.imminent": "board.table 과 같은 까닭 — React 는 board 안 imminent.table 을 그린다(F9)"
  },
  "form": {
   "admin_area/extra_process": "부대공정 판 상태 · 잠금 · 단추 글 — 합성 표본은 판이 없어 고정 글만 선다",
