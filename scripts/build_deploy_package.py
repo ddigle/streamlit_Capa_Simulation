@@ -1,4 +1,4 @@
-# Purpose: 사내 배포용 ZIP 을 배포 세트 규칙대로 만들고 금지·제외 파일을 검사한다.
+# Purpose: 사내 배포 ZIP 을 세트 규칙대로 만들어 금지·제외 파일을 검사하고 메일 조각으로 나눈다.
 
 """사내 배포 ZIP 만들기.
 
@@ -23,6 +23,15 @@
 이미 있어도 ZIP 을 쓰기 전에 멈춘다 — 확인한 ZIP 을 덮지 않는다. 런북 7장은 그 배포 하나의
 안내라 stamp 선언·자리표·화면 확인 수(압축본 기대 `A n` 과 `check_deploy_screens.py` 항목 수)가
 이번 빌드와 어긋나면 시험 빌드부터 멈춘다.
+
+**나누기는 다 만든 ZIP 에 한 걸음 더 하는 일이다**(`--split <ZIP>`). 메일 한 통에 붙지 않는
+ZIP 을 바이트째 `<stamp>.zip.001` · `.002` … 로 자르고 ZIP 전체 · 조각마다 sha256 을 찍는다.
+ZIP · 송장 · 태그는 건드리지 않고 git · 런북도 보지 않는다 — 확인을 마치고 태그까지 단 ZIP 은
+다시 만들 수 없으므로(같은 stamp 태그에서 멈추고, 다시 만들면 `built_at` 이 바뀌어 바이트가
+달라진다) 그 ZIP 을 그대로 자른다. 사내는 조각을 한 줄로 이어(`cmd /c copy /b`) 원래 ZIP 으로
+되돌린 뒤 지금처럼 적용한다(런북 2-1).
+
+    .venv/bin/python scripts/build_deploy_package.py --split ~/projects/Deploy/<STAMP>.zip --parts 2
 
 사외 빌드 자리는 데스크탑 WSL 이다 — 런북 수치 재기부터 ZIP 전달까지는
 `docs/wsl_dev_environment.md` 5장.
@@ -460,6 +469,119 @@ def runbook_screen_count_mismatch() -> bool:
     return True
 
 
+# 메일 조각. 이름은 `<ZIP 이름>.001` 꼴 — 사내 Windows 에서 이름 차례대로
+# `cmd /c copy /b` 로 잇는다.
+DEFAULT_PARTS = 2
+PIECE_DIGITS = 3
+MAX_PARTS = 10**PIECE_DIGITS - 1
+_READ_CHUNK = 1 << 20
+
+
+class SplitProblem(ValueError):
+    """나누지 못하는 까닭. 조각을 하나도 쓰기 전에 멈춘다(이어 본 해시가 다를 때만 쓴 뒤)."""
+
+
+def piece_names(zip_name: str, parts: int) -> list[str]:
+    """조각 파일 이름 — `<ZIP 이름>.001` 부터 차례대로."""
+    return [f"{zip_name}.{index:0{PIECE_DIGITS}d}" for index in range(1, parts + 1)]
+
+
+def piece_sizes(total: int, parts: int) -> list[int]:
+    """조각마다의 바이트 수. 앞 조각이 많아야 1바이트 더 크다 — 가장 큰 조각을 되도록 작게."""
+    quotient, remainder = divmod(total, parts)
+    return [quotient + (1 if index < remainder else 0) for index in range(parts)]
+
+
+def combine_line(zip_name: str, parts: int) -> str:
+    """사내에서 조각을 원래 ZIP 으로 잇는 한 줄(PowerShell 창 — 맨 `copy` 는 `Copy-Item` 이라
+    `/b` · `+` 를 모른다). `/b` 가 없으면 `+` 잇기가 글 모드라 `0x1A` 에서 끊고 끝에 붙인다.
+    `/y` 는 다시 받아 다시 칠 때 덮을지 묻지 않게 한다.
+    """
+    return f"cmd /c copy /y /b {'+'.join(piece_names(zip_name, parts))} {zip_name}"
+
+
+def sha256_of(paths: Sequence[Path]) -> str:
+    """파일들을 차례대로 이은 바이트의 sha256(16진 소문자 — `sha256sum` 꼴)."""
+    digest = hashlib.sha256()
+    for path in paths:
+        with path.open("rb") as handle:
+            while chunk := handle.read(_READ_CHUNK):
+                digest.update(chunk)
+    return digest.hexdigest()
+
+
+def leftover_pieces(archive: Path) -> list[Path]:
+    """같은 ZIP 의 지난 조각. 남은 채 나누면 새 두 조각 곁에 옛 `.003` 이 섞여 사내가 셋을
+    잇는다.
+    """
+    pattern = f"{archive.name}.{'[0-9]' * PIECE_DIGITS}"
+    return sorted(archive.parent.glob(pattern))
+
+
+def split_archive(archive: Path, parts: int = DEFAULT_PARTS) -> list[Path]:
+    """다 만든 ZIP 을 `parts` 조각으로 바이트째 나눠 ZIP 곁에 쓰고 조각 경로를 돌려준다.
+
+    ZIP 은 읽기만 한다. 쓴 조각을 차례대로 다시 읽어 이은 해시가 ZIP 해시와 같아야 끝난다.
+    """
+    if not archive.is_file():
+        raise SplitProblem(f"ZIP 이 없습니다: {archive}")
+    if archive.suffix.lower() != ".zip":
+        raise SplitProblem(f"이름이 .zip 으로 끝나는 배포 ZIP 만 나눕니다: {archive.name}")
+    if not zipfile.is_zipfile(archive):
+        raise SplitProblem(f"ZIP 으로 읽히지 않습니다: {archive}")
+    if parts < 2:
+        raise SplitProblem(
+            "조각 수는 2 이상입니다 — 한 통에 들면 나누지 않고 ZIP 을 그대로 보냅니다"
+            f"(--parts {parts})"
+        )
+    if parts > MAX_PARTS:
+        raise SplitProblem(f"조각 수가 너무 많습니다(--parts {parts} · 많아야 {MAX_PARTS})")
+    total = archive.stat().st_size
+    if parts > total:
+        raise SplitProblem(f"ZIP 바이트 수보다 조각이 많습니다(크기 {total:,} · --parts {parts})")
+    leftovers = leftover_pieces(archive)
+    if leftovers:
+        listed = ", ".join(path.name for path in leftovers)
+        raise SplitProblem(f"지난 조각이 남아 있습니다 — 지운 뒤 다시 나눕니다: {listed}")
+
+    pieces = [archive.with_name(name) for name in piece_names(archive.name, parts)]
+    with archive.open("rb") as source:
+        for piece, size in zip(pieces, piece_sizes(total, parts), strict=True):
+            with piece.open("xb") as target:
+                left = size
+                while left:
+                    chunk = source.read(min(_READ_CHUNK, left))
+                    if not chunk:
+                        raise SplitProblem(f"ZIP 을 읽다가 끝이 먼저 왔습니다: {piece.name}")
+                    target.write(chunk)
+                    left -= len(chunk)
+    if sha256_of(pieces) != sha256_of([archive]):
+        raise SplitProblem(
+            "조각을 이은 해시가 ZIP 과 다릅니다 — 조각을 지우고 다시 나눕니다: "
+            + ", ".join(piece.name for piece in pieces)
+        )
+    return pieces
+
+
+def split_main(archive: Path, parts: int) -> int:
+    """`--split` — 조각을 쓰고, 보고 · 메일 · 사내 합치기에 옮길 줄을 찍는다."""
+    try:
+        pieces = split_archive(archive, parts)
+    except (SplitProblem, OSError) as problem:
+        print("나누지 않았습니다.", problem, file=sys.stderr)
+        return 1
+    print(f"ZIP   {archive} ({archive.stat().st_size:,} bytes) sha256 {sha256_of([archive])}")
+    for index, piece in enumerate(pieces, start=1):
+        print(
+            f"조각 {index}/{len(pieces)}  {piece.name} ({piece.stat().st_size:,} bytes) "
+            f"sha256 {sha256_of([piece])}"
+        )
+    print(f"이음  조각 {len(pieces)}개를 이름 차례대로 이은 sha256 = ZIP sha256 (확인함)")
+    print(f"사내  {combine_line(archive.name, len(pieces))}")
+    print(f"사내  (Get-FileHash {archive.name}).Hash")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="사내 배포 ZIP 을 만든다.")
     parser.add_argument(
@@ -486,7 +608,30 @@ def main(argv: Sequence[str] | None = None) -> int:
             "커밋·푸시 검사는 알리기만 한다."
         ),
     )
+    parser.add_argument(
+        "--split",
+        type=Path,
+        default=None,
+        metavar="ZIP",
+        help=(
+            "다 만든 ZIP 을 메일 조각(`<ZIP>.001` …)으로 나누고 sha256 을 찍는다. "
+            "ZIP 을 만들지 않고 git · 런북도 보지 않는다."
+        ),
+    )
+    parser.add_argument(
+        "--parts",
+        type=int,
+        default=None,
+        help=f"--split 의 조각 수(기본 {DEFAULT_PARTS}).",
+    )
     args = parser.parse_args(argv)
+
+    if args.split is not None:
+        if args.out is not None or args.stamp is not None or args.list_only or args.no_tag:
+            parser.error("--split 은 --parts 하고만 씁니다(ZIP 은 먼저 만들어 둡니다).")
+        return split_main(args.split, DEFAULT_PARTS if args.parts is None else args.parts)
+    if args.parts is not None:
+        parser.error("--parts 는 --split 과 함께 씁니다.")
 
     paths = deploy_set(tracked_files(PROJECT_ROOT))
     flagged = forbidden_entries(paths)
