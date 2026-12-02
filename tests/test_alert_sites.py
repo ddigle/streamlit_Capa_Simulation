@@ -198,6 +198,8 @@ LIST_HERE = "내역 표가 이 화면 탭에 있다 — 탭으로 먼저 가고 
 # (파일, 맨 바깥 함수) → 글이 다른 화면을 말하는데 `goto` 가 없는 상태 알림의 까닭.
 NAMED_WITHOUT_GOTO: dict[tuple[str, str], str] = {
     ("app_pages/constraint_simulation.py", "report_locked_arrival"): COMPARED,
+    # 새 서버 제약 시뮬레이션의 같은 CS-03(지금 report_locked_arrival 글 그대로).
+    ("src/capa_simulation/api/constraint_simulation_view.py", "_after_entry"): COMPARED,
     (
         "src/capa_simulation/components/availability_gap_panel.py",
         "render_availability_gap_panel",
