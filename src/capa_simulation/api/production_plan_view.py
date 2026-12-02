@@ -813,7 +813,7 @@ def screen_texts() -> dict[str, Any]:
     from capa_simulation.components.edit_grid import DISCARD_ICON
     from capa_simulation.components.month_editor import PASTE_DROPS_EDITS_NOTICE
     from capa_simulation.components.paste_form import PASTE_EMPTY_WHY, PASTE_TEXT_HEIGHT
-    from capa_simulation.components.plan_grid import MORE_HELP
+    from capa_simulation.components.plan_grid import LAYOUTS, MORE_HELP
     from capa_simulation.components.reference_csv_tools import PASTE_APPLY_LABEL
     from capa_simulation.components.scenario_status import (
         PENDING_DISCARD_HELP,
@@ -838,6 +838,11 @@ def screen_texts() -> dict[str, Any]:
         "errors": "고칠 칸 {n}개",
         "undo": "되돌리기",
         "redo": "다시 실행",
+        # 작업 줄과 표 도구 막대를 한 줄로 세우는 창 폭 · 왼쪽 비움 — 표마다(`plan_grid.LAYOUTS`).
+        "oneLine": {
+            table: {"minWindow": layout.min_window_px, "reserve": layout.reserve_px}
+            for table, layout in LAYOUTS.items()
+        },
         "pasteTitle": {
             PLAN_TABLE: f"Excel 붙여넣기 · {PKG_PLAN_TAB_NAME}",
             YIELD_TABLE: f"Excel 붙여넣기 · {YIELD_TAB_NAME}",

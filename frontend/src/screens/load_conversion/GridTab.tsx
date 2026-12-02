@@ -1,6 +1,7 @@
 // PKG PLAN · 수율 탭 — 표 위 작업 줄(「변경사항 적용」 · 「Excel 붙여넣기」 · 「⋯」(가상 제품 등록 — PKG PLAN 만) · 「편집 취소」
-// (고친 칸 · 붙여넣기 대기가 있을 때) · 「고칠 칸 n개」 · 되돌리기 · 다시 실행)과 그 아래 알림 칸, 편집 표(바닥 EditGrid — 칸 고침은
-// 바닥 창구 /grid-drafts 로 바로 감). 「변경사항 적용」 은 잠그지 않는다 — 누른 때 보내지 않은 고침이 서버에 닿은 뒤 판정하고,
+// (고친 칸 · 붙여넣기 대기가 있을 때) · 「고칠 칸 n개」)과 그 아래 알림 칸, 편집 표(바닥 EditGrid — 칸 고침은 바닥 창구 /grid-drafts
+// 로 바로 감 · 표 도구 막대(찾기 · 되돌리기 · 다시 실행 · 칸 폭 맞춤 · 「적용 전 (n)」 · 전체 화면)). 넓은 창에서는 막대가 작업 줄 오른쪽에
+// 함께 선다(지금 plan_grid.LAYOUTS · edit_grid.one_line_style — 작업 줄 뒤에 알림 칸이 서면 풀린다). 「변경사항 적용」 은 잠그지 않는다 — 누른 때 보내지 않은 고침이 서버에 닿은 뒤 판정하고,
 // 고친 칸도 붙여넣기 대기도 없으면 아무것도 하지 않는다(UI-INP-07 「누른 회차에 판정」). 적용 · 붙여넣기 · 등록은 편집본(ws)을 바꾸고,
 // 응답이 그 표의 새 편집본을 싣는다(양식이 같으면 같은 초안).
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -8,6 +9,7 @@ import type { AlertNote } from '../../api/types.ts'
 import { draftTransport, EditGrid, GridStore, OpSender, type DraftState } from '../../grid/index.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { useOneLine } from '../../ui/oneLine.ts'
 import {
   applyGrid,
   discardGrid,
@@ -29,6 +31,8 @@ import { PasteDialog, useForgetOnHide, VirtualProductDialog } from './dialogs.ts
 type Loaded = { store: GridStore; sender: OpSender; draftId: string; stamp: string }
 
 const GRID_HEIGHT = 500
+// 표 도구 막대 칸 폭 저장 열쇠의 호스트(지금 plan_grid_keys.HOSTS).
+const GRID_HOSTS: Readonly<Record<TableId, string>> = { RQ_PKG_PLAN: 'plan_grid', RQ_YLD: 'yield_grid' }
 const LEVELS: Readonly<Record<Notice['kind'], AlertNote['level']>> = { success: 'info', info: 'info', warning: 'check', error: 'error' }
 const CODES: Readonly<Record<Notice['kind'], string>> = { success: 'FL-01', info: 'FL-02', warning: 'FL-03', error: 'FL-04' }
 
@@ -210,6 +214,8 @@ export function GridTab(props: {
 
   const pending = cells > 0 || (table === PLAN && ws.staged)
   const prefix = table === PLAN ? 'pkg_plan' : 'yield'
+  // 작업 줄이 작업 칸의 끝 칸일 때만 한 줄(알림 칸 · 셈 표지가 그 뒤에 서면 풀린다). 작업 칸과 그리드 칸 사이는 0.
+  const [actionRow, oneLine] = useOneLine(texts.oneLine?.[table], !stopped && !notice && !counting, 0)
   return (
     <div className="capa-plan-grid" data-key={`${prefix}_scope`}>
       <div className="capa-plan-actions" data-key={`${prefix}_actions`}>
@@ -221,7 +227,7 @@ export function GridTab(props: {
             {stopped}
           </span>
         ) : (
-          <div className="capa-plan-action-row" data-key={`${prefix}_action_row`}>
+          <div ref={actionRow} className="capa-plan-action-row" data-key={`${prefix}_action_row`}>
             <button
               type="button"
               className="capa-button capa-button-primary"
@@ -286,14 +292,6 @@ export function GridTab(props: {
               </button>
             ) : null}
             {pending && errors ? <span className="capa-st-red">{texts.errors.replace('{n}', errors.toLocaleString('ko-KR'))}</span> : null}
-            <span className="capa-plan-tools">
-              <button type="button" className="capa-button capa-button-icon" title={texts.undo} aria-label={texts.undo} disabled={!status?.counts.undo} onClick={() => sender?.undo()}>
-                <Icon name="undo" />
-              </button>
-              <button type="button" className="capa-button capa-button-icon" title={texts.redo} aria-label={texts.redo} disabled={!status?.counts.redo} onClick={() => sender?.redo()}>
-                <Icon name="redo" />
-              </button>
-            </span>
           </div>
         )}
         {notice ? (
@@ -304,8 +302,17 @@ export function GridTab(props: {
         ) : null}
         {counting ? <output className="capa-st-spinner" aria-label={texts.counting} /> : null}
       </div>
-      <div className="capa-plan-grid-box" data-key={`${prefix}_grid_box`}>
-        {loaded ? <EditGrid store={loaded.store} sender={loaded.sender} label={table === PLAN ? texts.tabs[1]?.[1] ?? '' : texts.tabs[2]?.[1] ?? ''} height={GRID_HEIGHT} /> : null}
+      <div className="capa-plan-grid-box" data-key={`${prefix}_grid_box`} data-one-line={oneLine ? true : undefined} style={oneLine}>
+        {loaded ? (
+          <EditGrid
+            store={loaded.store}
+            sender={loaded.sender}
+            label={table === PLAN ? texts.tabs[1]?.[1] ?? '' : texts.tabs[2]?.[1] ?? ''}
+            height={GRID_HEIGHT}
+            toolbar
+            widthHost={GRID_HOSTS[table]}
+          />
+        ) : null}
       </div>
       {lockedCsv && table === YIELD ? (
         <a className="capa-button" href={`/api/v1/views/load-conversion/locked-yield.csv?source=draft:${ws.ws}`} data-key="download_locked_yield_csv">

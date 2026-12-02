@@ -1,5 +1,6 @@
 // 기준 정보 창구 손잡이 — 화면 값 묶음(종류마다) · 편집 표 열기 · 적용 · 붙여넣기 · 양식 CSV · STEP 추가 · 삭제.
 // 질의 키는 frontend 5-2 꼴 [영역, 무엇, 인자] — 화면 값 묶음은 쓴 조건(리비전 · 조회기간 · 종류 · 공용 공정)을 싣는다.
+import type { OneLineLayout } from '../../ui/oneLine.ts'
 import { useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
 import { draftTicket, noteDraftHeader } from '../../state/draftSource.ts'
@@ -24,6 +25,8 @@ export type TableInfo = {
   scope: string | null
   renamed: boolean
   valueHelp: string | null
+  /** 작업 줄과 표 도구 막대를 한 줄로 세우는 창 폭 · 왼쪽 비움(지금 edit_grid.one_line_style 인자). */
+  oneLine?: OneLineLayout
   texts: Record<string, string>
   cap: { cells: number; bytes: number; rows: number; over: boolean }
 }

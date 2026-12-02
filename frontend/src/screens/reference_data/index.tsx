@@ -1,8 +1,9 @@
 // 기준 정보 — 지금 앱 app_pages/reference_data.py 와 같은 꼴: 종류 단추 한 줄(편집 표 아홉 + 「STEP 구성」 · 적용 전 편집이 있는
 // 종류 옆 주황 점) → 작업 줄(「변경사항 적용」 · 「Excel 붙여넣기」 · 「편집 취소」 · 고칠 칸) → 표지(거름 밖 · 큰 표 · 측정률 빈 기간)
-// → 편집 표(바닥 EditGrid — 서버 편집본) → 상태 줄 편집 범위. 「STEP 구성」 은 요약 표와 「STEP 추가·삭제」 팝업. 사이드바에는
+// → 편집 표(바닥 EditGrid — 서버 편집본 · 표 도구 막대 · UPEH 월 칸 머리 풍선) → 상태 줄 편집 범위. 넓은 창에서는 표 도구 막대가 작업 줄
+// 오른쪽에 함께 선다(지금 edit_grid.one_line_style — 작업 줄 뒤에 표지 · 알림이 서면 풀린다). 「STEP 구성」 은 요약 표와 「STEP 추가·삭제」 팝업. 사이드바에는
 // 조회 조건 「공정」 칸(공용 공정 — 누르면 고르는 판)과 「표 조건」 카드(공정 밖 거름)를 둔다. 글 · 판정은 서버 값 그대로다(결정 4).
-import { Activity, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Activity, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions, TableBlock } from '../../api/types.ts'
 import { EditGrid } from '../../grid/view/EditGrid.tsx'
@@ -15,6 +16,7 @@ import { appliedProcesses, sharedProcess, useSharedProcess } from '../../state/s
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { useOneLine } from '../../ui/oneLine.ts'
 import { applyReferenceGrid, errorText, SCREEN, useReferenceView, type ReferenceView, type TableInfo } from './api.ts'
 import { GridBook, type LoadedGrid } from './grids.ts'
 import { MultiPick, ProcessDialog } from './pickers.tsx'
@@ -28,6 +30,10 @@ const DEFAULT_DATASET = 'RQ_UPEH'
 const PROCESS_FIELD = 'sidebar_process_field'
 const KEY_SEPARATOR = '\u001f'
 const DUPLICATE_SEPARATOR = '\u001e'
+// 표 도구 막대 칸 폭 저장 열쇠의 호스트(지금 reference_grid_keys.GRID_HOST).
+const GRID_HOST = 'reference_grid'
+// 작업 칸과 그리드 칸 사이(.capa-reference 의 gap).
+const ONE_LINE_GAP = 12
 
 type Notice = { kind: 'error' | 'warning'; text: string } | null
 
@@ -233,6 +239,10 @@ export default function ReferenceData() {
   const steps = block<TableBlock>(data, 'steps.summary')
   const stepsEmpty = block<{ items: string[]; help: string }>(data, 'steps.empty')
   const routes = block<{ items: { id: string; text: string; variants: number }[] }>(data, 'steps.routes')?.items ?? []
+  // 작업 줄이 작업 칸의 끝 칸일 때만 한 줄(표지 · 알림이 그 뒤에 서면 풀린다 — 지금 one_line_style 의 :last-child).
+  const cells = counts?.cells ?? 0
+  const lastIsRow = Boolean(table) && !notice && !(isTable && loadError) && !(grid && cells && outsideCount(grid, process)) && !table?.cap.over
+  const [actionRow, oneLine] = useOneLine(table?.oneLine, isTable && lastIsRow, ONE_LINE_GAP)
 
   return (
     <div className="capa-reference" data-testid="reference-data">
@@ -285,13 +295,14 @@ export default function ReferenceData() {
           onApply={apply}
           onDiscard={discard}
           onPaste={() => setPasteOpen(true)}
+          actionRow={actionRow}
         />
       ) : null}
       {/* 표를 바꿔도 앞 표의 그리드는 살려 둔다(보기 상태 · 스크롤이 표마다 남는다). */}
       {!error
         ? book.all().map((item) => (
             <Activity key={`${item.table}:${item.mount}`} mode={isTable && item.table === dataset ? 'visible' : 'hidden'}>
-              <GridHost item={item} table={book.info(item.table)} shared={shared} />
+              <GridHost item={item} table={book.info(item.table)} shared={shared} oneLine={item.table === dataset ? oneLine : undefined} />
             </Activity>
           ))
         : null}
@@ -380,8 +391,9 @@ function TableArea(props: {
   onApply: () => void
   onDiscard: () => void
   onPaste: () => void
+  actionRow: (node: HTMLElement | null) => void
 }) {
-  const { table, grid, counts, notice } = props
+  const { table, grid, counts, notice, actionRow } = props
   const texts = table.texts
   const pendingCells = counts?.cells ?? 0
   const outside = grid && pendingCells ? outsideCount(grid, props.process) : 0
@@ -393,7 +405,7 @@ function TableArea(props: {
           <Icon name="help" className="capa-help-icon" />
         </p>
       ) : null}
-      <div className="capa-action-row" data-key="reference_action_row">
+      <div ref={actionRow} className="capa-action-row" data-key="reference_action_row">
         <button
           type="button"
           className="capa-button capa-button-primary"
@@ -447,7 +459,7 @@ function TableArea(props: {
   )
 }
 
-function GridHost(props: { item: LoadedGrid; table: TableInfo | null; shared: readonly string[] }) {
+function GridHost(props: { item: LoadedGrid; table: TableInfo | null; shared: readonly string[]; oneLine: CSSProperties | undefined }) {
   const { item, table } = props
   const process = useMemo(
     () => appliedProcesses(props.shared, (table?.process ?? []).map((option) => String(option.value))),
@@ -467,8 +479,18 @@ function GridHost(props: { item: LoadedGrid; table: TableInfo | null; shared: re
   const filtered = visible !== null && visible.length !== item.store.rows
   const scope = table?.scope ? `${table.scope}${filtered && visible ? fill(table.texts.scopeFiltered, { n: visible.length }) : ''}` : null
   return (
-    <div className="capa-reference-grid" data-key="reference_grid_box">
-      <EditGrid store={item.store} sender={item.sender} label={table?.title ?? item.store.shell.title} height={520} visibleRows={visible} scope={scope} />
+    <div className="capa-reference-grid" data-key="reference_grid_box" data-one-line={props.oneLine ? true : undefined} style={props.oneLine}>
+      <EditGrid
+        store={item.store}
+        sender={item.sender}
+        label={table?.title ?? item.store.shell.title}
+        height={520}
+        visibleRows={visible}
+        scope={scope}
+        toolbar
+        valueHelp={table?.valueHelp ?? null}
+        widthHost={GRID_HOST}
+      />
     </div>
   )
 }

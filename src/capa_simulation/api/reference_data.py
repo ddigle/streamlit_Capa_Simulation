@@ -557,6 +557,7 @@ def table_info(ctx: Context, table: str, frame: pd.DataFrame) -> dict[str, Any]:
     from capa_simulation.components.monthly_table_base import COLUMN_LABELS
     from capa_simulation.components.paste_form import PASTE_EMPTY_WHY, PASTE_OPENING_ALERT
     from capa_simulation.components.reference_grid import (
+        ACTION_ROW_RESERVE_PX,
         CAP_BY_CARD,
         CAP_BY_PROCESS,
         CAP_FILTERED_NOTICE,
@@ -565,6 +566,7 @@ def table_info(ctx: Context, table: str, frame: pd.DataFrame) -> dict[str, Any]:
         CAP_HELP_SHARED,
         DISCARD_HELP,
         ERRORS_NOTICE,
+        ONE_LINE_MIN_WINDOW_PX,
         OUTSIDE_HELP,
         OUTSIDE_NOTICE,
         PASTE_DROPS_DRAFT_NOTICE,
@@ -602,6 +604,8 @@ def table_info(ctx: Context, table: str, frame: pd.DataFrame) -> dict[str, Any]:
         "renamed": bool(_labels_for(ctx, table)),
         "fmt": eg.format_payload(spec.fmt),
         "valueHelp": spec.value_help,
+        # 작업 줄과 표 도구 막대를 한 줄로 세우는 창 폭 · 왼쪽 비움(`one_line_style` 인자).
+        "oneLine": {"minWindow": ONE_LINE_MIN_WINDOW_PX, "reserve": ACTION_ROW_RESERVE_PX},
         "texts": {
             **ACTION_TEXTS,
             "applyHelp": APPLY_NOTICE,
