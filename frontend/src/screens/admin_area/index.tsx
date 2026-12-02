@@ -11,7 +11,8 @@ import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import './admin.css'
 import { alertsOf, block, SCREEN, send, useAdminDiag, useAdminView, type RawTable, type Section } from './api.ts'
-import { Button, flash, Notice, Popover, useFlashCodes } from './parts.tsx'
+import { useAdminModules, type InlinePart } from '../internal_modules/api.ts'
+import { Button, DiagnosticCopy, flash, Help, Notice, Popover, useFlashCodes } from './parts.tsx'
 import {
   DisplayOrderTab,
   ExtraProcessTab,
@@ -147,13 +148,45 @@ function BdqPanel(props: { section: Section }) {
   )
 }
 
-function ModulesPopover(props: { section: Section }) {
-  const table = props.section.table as RawTable | null
+function Parts(props: { parts: InlinePart[] }) {
   return (
-    <Popover label={String(props.section.title ?? '모듈 상태')} icon="extension" name="admin_area_module_status">
-      {props.section.root_error ? <p className="adm-caption">{String(props.section.root_error)}</p> : null}
-      {table ? <DataTable screen={SCREEN} name="module_status" table={toTable(table)} label="모듈 상태" /> : null}
-      {props.section.environment ? <p className="adm-caption">{String(props.section.environment)}</p> : null}
+    <>
+      {props.parts.map((part, index) => (part.kind === 'code' ? <code key={index}>{part.text}</code> : <span key={index}>{part.text}</span>))}
+    </>
+  )
+}
+
+/** 팝오버 몸 — 열 때만 서서 J21(/admin/modules)을 읽는다. 지금 render_module_status 차례: 「복사」 → 뿌리 오류(folder_off)
+ * → 모듈 표 → 환경변수 줄(풍선 — 바꾼 것은 앱을 다시 띄운 뒤 보임). */
+function ModulesBody(props: { section: Section }) {
+  const answer = useAdminModules(true)
+  const data = answer.data
+  if (answer.isError) {
+    return <p className="adm-caption">{(answer.error instanceof ApiError ? answer.error.detail : null) ?? '모듈 상태를 읽지 못했습니다'}</p>
+  }
+  if (!data) return <p className="adm-caption">{String(props.section.title ?? '')}</p>
+  return (
+    <div className="adm-module-status" data-key="admin_area_module_status_content">
+      {data.copy ? <DiagnosticCopy text={data.copy} name="module_status" /> : null}
+      {data.root_error ? (
+        <p className="adm-caption adm-caption-icon">
+          <Icon name="folder_off" />
+          <span>{data.root_error}</span>
+        </p>
+      ) : null}
+      {data.table ? <DataTable screen={SCREEN} name="module_status" table={data.table} label="모듈 상태" /> : null}
+      <p className="adm-caption" data-key="admin_area_module_status_environment">
+        <Parts parts={data.environment_parts} />
+        <Help text={data.restart_notice_parts.map((part) => part.text).join('')} />
+      </p>
+    </div>
+  )
+}
+
+function ModulesPopover(props: { section: Section }) {
+  return (
+    <Popover label={String(props.section.title ?? '모듈 상태')} icon="extension" name="admin_area_module_status" wide>
+      <ModulesBody section={props.section} />
     </Popover>
   )
 }
@@ -251,7 +284,14 @@ export default function AdminArea() {
       {sections?.bdq.visible ? <BdqPanel section={sections.bdq} /> : null}
       {sections?.sync.visible ? <SyncPanel section={sections.sync} /> : null}
       {tabs.length ? (
-        <div className="adm-tabs-box" data-key="admin_area_tabs_box">
+        <div className="adm-tabs-box" data-key="admin_area_tabs_box" data-tools={sections?.modules.visible || undefined}>
+          {/* 모듈 상태 단추는 탭 줄(가로 굴림 칸) 밖 같은 높이 오른쪽 끝에 얹는다 — 굴림 칸 안이면 펼친 몸이 잘린다(지금
+              module_status.tools_style 의 절대 위치 · 탭 줄 오른쪽 비움과 같은 꼴). */}
+          {sections?.modules.visible ? (
+            <span className="adm-tabs-tools">
+              <ModulesPopover section={sections.modules} />
+            </span>
+          ) : null}
           <div className="adm-tabs" role="tablist" aria-label="Admin Area 탭">
             {tabs.map((item) => (
               <button
@@ -268,11 +308,6 @@ export default function AdminArea() {
                 <span>{item.label}</span>
               </button>
             ))}
-            {sections?.modules.visible ? (
-              <span className="adm-tabs-tools">
-                <ModulesPopover section={sections.modules} />
-              </span>
-            ) : null}
           </div>
           {tabs.map((item) =>
             seen.includes(item.label) || item.label === active ? (

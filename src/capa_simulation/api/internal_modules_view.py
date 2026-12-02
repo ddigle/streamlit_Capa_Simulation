@@ -161,17 +161,75 @@ def admin_status() -> dict[str, Any]:
     if table is not None:
         for row in table.itertuples(index=False, name=None):
             rows.append([None if _missing(value) else _plain(value) for value in row])
+    environment = environment_caption(scan)
     return {
         "shown": shown,
         "title": title if shown else None,
         "root_error": scan.root_error or None,
         "columns": [] if table is None else [str(column) for column in table.columns],
         "rows": rows,
-        "environment": environment_caption(scan),
+        "table": None if table is None else status_table(table),
+        "environment": environment,
+        "environment_parts": inline_parts(environment),
         "restart_notice": RESTART_NOTICE,
+        "restart_notice_parts": inline_parts(RESTART_NOTICE),
         "copy": status_text(title, scan, table) if shown else None,
         "alerts": [dict(note)] if isinstance(note, dict) else [],
     }
+
+
+# 지금 팝오버 표 칸 꼴(`module_status.status_column_config`) — 까닭 넓게 · 마지막 오류 중간 · 회차 시간은
+# 숫자 칸(오른쪽 맞춤 · 값 차례 정렬 · 천 단위 쉼표 `localized`). 나머지 칸은 기본 폭이다.
+_COLUMN_WIDTHS: Final = {"까닭": "large", "마지막 오류": "medium"}
+
+
+def status_table(table: Any) -> dict[str, Any]:
+    """팝오버 표 — 칸마다 {원래 값, 보일 글}(결정 4 — 글은 서버가 짓는다) · 칸 폭 · 숫자 칸 맞춤."""
+    from capa_simulation.components.module_status import RUN_TIME_COLUMN
+
+    names = [str(column) for column in table.columns]
+    numeric = {RUN_TIME_COLUMN, "화면", "빠진 화면", "접두 없는 키"}
+    columns: list[dict[str, Any]] = []
+    for name in names:
+        column: dict[str, Any] = {
+            "name": name,
+            "label": name,
+            "kind": "number" if name in numeric else "text",
+            "align": "right" if name in numeric else "left",
+        }
+        if name in _COLUMN_WIDTHS:
+            column["width"] = _COLUMN_WIDTHS[name]
+        columns.append(column)
+    rows: list[list[dict[str, Any]]] = []
+    for record in table.itertuples(index=False, name=None):
+        cells = []
+        for name, value in zip(names, record, strict=True):
+            plain = None if _missing(value) else _plain(value)
+            if plain is None:
+                text = ""
+            elif name == RUN_TIME_COLUMN and isinstance(plain, int):
+                text = f"{plain:,}"
+            else:
+                text = str(plain)
+            cells.append({"value": plain, "text": text})
+        rows.append(cells)
+    return {"columns": columns, "rows": rows, "height": "content"}
+
+
+def inline_parts(markdown: str) -> list[dict[str, str]]:
+    """캡션 · 풍선 마크다운(코드 `…` 와 `literal_markdown` 의 `\\` 막음뿐)을 {글 · 코드} 조각으로 — 화면은
+    글자로만 넣는다(사용자 글을 HTML 로 넣지 않는다)."""
+    import re
+
+    parts: list[dict[str, str]] = []
+    for piece in re.split(r"(`[^`]+`)", markdown):
+        if not piece:
+            continue
+        if len(piece) > 2 and piece.startswith("`") and piece.endswith("`"):
+            parts.append({"kind": "code", "text": piece[1:-1]})
+        else:
+            parts.append({"kind": "text", "text": re.sub(r"\\(.)", r"\1", piece)})
+    return parts
 
 
 def _missing(value: Any) -> bool:

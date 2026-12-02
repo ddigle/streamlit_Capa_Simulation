@@ -54,7 +54,7 @@ export function Help(props: { text: string | null | undefined }) {
 }
 
 /** 표 위 작은 표 도구 단추(지금 table_toolbar 의 CSV 내려받기 아이콘 단추). */
-export function Popover(props: { label: string; icon?: string; name: string; children: ReactNode }) {
+export function Popover(props: { label: string; icon?: string; name: string; children: ReactNode; wide?: boolean }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
   const id = useId()
@@ -88,7 +88,7 @@ export function Popover(props: { label: string; icon?: string; name: string; chi
         <Icon name={open ? 'expand_less' : 'expand_more'} />
       </button>
       {open ? (
-        <section className="adm-popover-body" id={id} aria-label={props.label}>
+        <section className="adm-popover-body" id={id} aria-label={props.label} data-wide={props.wide || undefined}>
           {props.children}
         </section>
       ) : null}
@@ -121,6 +121,66 @@ export function Dialog(props: { title: string; onClose: () => void; children: Re
       </div>
       <div className="adm-dialog-body">{props.children}</div>
     </dialog>
+  )
+}
+
+// ---------------------------------------------------------------- 진단 글 복사(지금 diagnostic_copy — UI-NTF-10)
+// 클립보드에 넣으면 「복사했습니다」 를 잠깐 보이고, 막히면(보안 연결 아님) 글을 고른 채 읽기 전용 칸으로 펴고 Ctrl+C 를
+// 청한다. execCommand('copy') 는 쓰지 않는다(막힌 클립보드에서도 참을 돌려 「복사했습니다」 가 거짓이 된다). 서버로 보내지 않는다.
+const COPY_LABEL = '복사'
+const COPY_TITLE = '이 펼침의 글을 통째로 복사'
+const COPIED_MESSAGE = '복사했습니다'
+const MANUAL_MESSAGE = 'Ctrl+C 로 복사하세요'
+const COPIED_MS = 1800
+
+export function DiagnosticCopy(props: { text: string; name: string }) {
+  const [state, setState] = useState('')
+  const [manual, setManual] = useState(false)
+  const area = useRef<HTMLTextAreaElement>(null)
+  const timer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  useEffect(() => {
+    if (!manual) return
+    area.current?.focus({ preventScroll: true })
+    area.current?.select()
+  }, [manual])
+  const done = () => {
+    setManual(false)
+    setState(COPIED_MESSAGE)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setState((now) => (now === COPIED_MESSAGE ? '' : now)), COPIED_MS)
+  }
+  const fallback = () => {
+    setManual(true)
+    setState(MANUAL_MESSAGE)
+  }
+  const copy = () => {
+    let clip: Clipboard | null = null
+    try {
+      clip = window.isSecureContext && typeof navigator.clipboard?.writeText === 'function' ? navigator.clipboard : null
+    } catch {
+      clip = null
+    }
+    if (!clip) {
+      fallback()
+      return
+    }
+    try {
+      clip.writeText(props.text).then(done, fallback)
+    } catch {
+      fallback()
+    }
+  }
+  return (
+    <div className="adm-diag-copy" data-key={`capa_diagnostic_copy_${props.name}`}>
+      <button type="button" className="adm-button" data-kind="secondary" title={COPY_TITLE} onClick={copy}>
+        <span>{COPY_LABEL}</span>
+      </button>
+      {state ? (
+        <output className="adm-diag-copy-state">{state}</output>
+      ) : null}
+      {manual ? <textarea ref={area} className="adm-diag-copy-area" rows={8} readOnly aria-label="복사할 글" value={props.text} /> : null}
+    </div>
   )
 }
 

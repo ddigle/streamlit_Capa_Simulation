@@ -542,3 +542,37 @@ def test_module_routes_follow_the_module_scan(app: Any, monkeypatch: pytest.Monk
     monkeypatch.setattr(grades, "allowed", lambda action: action != "admin.area")
     status, body = _get(app, "/api/v1/admin/modules")
     assert status == 403 and body["error"] == "admin_locked"
+
+
+def test_the_admin_module_popover_body_carries_the_current_column_form(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """J21 팝오버 몸 — 지금 `status_column_config` 꼴(까닭 넓게 · 마지막 오류 중간 · 회차 시간 숫자 칸 쉼표)과
+    환경변수 줄 조각(코드 · `literal_markdown` 막음을 푼 글) · 풍선 · 복사 글."""
+    from capa_simulation.components import module_status
+
+    monkeypatch.setenv(module_registry.ROOT_ENV_VAR, str(FIXTURE_MODULES))
+    module_registry.clear_discovery_cache()
+    status, body = _get(app, "/api/v1/admin/modules")
+    assert status == 200
+    data = body["data"]
+    table = data["table"]
+    by_name = {column["name"]: column for column in table["columns"]}
+    assert [column["name"] for column in table["columns"]] == list(module_status.COLUMNS)
+    assert by_name["까닭"]["width"] == "large" and by_name["마지막 오류"]["width"] == "medium"
+    run_time = by_name[module_status.RUN_TIME_COLUMN]
+    assert run_time["kind"] == "number" and run_time["align"] == "right"
+    index = list(module_status.COLUMNS).index(module_status.RUN_TIME_COLUMN)
+    for row in table["rows"]:
+        cell = row[index]
+        assert cell["text"] == ("" if cell["value"] is None else f"{cell['value']:,}")
+    assert len(table["rows"]) == len(data["rows"])
+    parts = data["environment_parts"]
+    assert parts[0] == {"kind": "code", "text": module_registry.ROOT_ENV_VAR}
+    assert "".join(part["text"] for part in parts).startswith(
+        f"{module_registry.ROOT_ENV_VAR} {FIXTURE_MODULES}"
+    )
+    assert "\\" not in "".join(part["text"] for part in parts)
+    notice = "".join(part["text"] for part in data["restart_notice_parts"])
+    assert notice == "module.json·환경변수를 바꾼 것은 앱을 다시 띄운 뒤 보입니다."
+    assert data["copy"].startswith(data["title"])
