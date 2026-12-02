@@ -4,8 +4,8 @@
  "summary": {
   "다른 화면": 87,
   "장치": 2,
-  "통과": 68,
-  "부분": 4
+  "통과": 69,
+  "부분": 3
  },
  "rows": [
   {
@@ -505,11 +505,11 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "브라우저",
+   "evidence": "브라우저 r3 entry_check(1440 막대가 작업 줄 오른쪽 한 줄 · 작업 줄 되돌리기 자리 걷음) · ui/oneLine.ts",
    "id": "test_load_conversion_plan_apply::test_the_action_row_is_the_last_box_that_shows_in_its_actions_box",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "단추 줄 오른쪽에 되돌리기 · 다시 실행만 — 표 도구 막대(찾기 · 칸 폭 · 「적용 전 (n)」 서랍 · 전체 화면)는 바닥 EditGrid 에 아직 없다",
+   "verdict": "통과",
+   "note": "통과 — 작업 줄이 작업 칸 끝 칸일 때만 표 도구 막대(찾기 · 되돌리기 · 칸 폭 맞춤 · 「적용 전 (n)」 · 전체 화면)가 그 줄 오른쪽 한 줄(plan_grid.LAYOUTS 문턱 · 비움), 알림 칸이 서면 풀림(r3 entry-tools)",
    "sentence": "한 줄 서식은 단추 줄이 작업 줄 칸의 끝 자식일 때만 표 도구 막대를 그 곁으로 올린다 (`plan_grid.LAYOUTS`). 알림이 없는 회차에 단추 줄 뒤 칸(알림 칸)은 비어 있어야 한다 — 빈 칸은 그려지지 않는다. 칸을 고친 뒤(「편집 취소」 · 「고칠 칸」 이 서는 꼴)도 같다."
   },
   {
