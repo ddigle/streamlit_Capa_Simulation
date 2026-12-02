@@ -6555,7 +6555,7 @@
   "load_conversion/tabs": "화면 꼴 — 탭 이름표 · 아이콘(고정 글)",
   "process_capa_detail/bands": "들어온 길 띠 — 첫 화면은 비어 있음",
   "process_capa_detail/canvas.frame": "그림 틀 — 달 축(canvas.months 덩이가 견줌) · 높이 치수",
-  "process_capa_detail/closing": "맺음 링크 글(고정)",
+  "process_capa_detail/closing": "맺음 링크 글(고정) — 단 marks(수동 비가동 효과 글 · 사용 제외 알림)는 자료에 기대는 표지인데 짝 등록이 없다(F3 — 합성 표본 두 개 · 거짓 오늘 응답 모두 빈 목록이라 서지 않음, 수동 비가동이 든 표본 회차와 함께 짝 등록이 남음)",
   "process_capa_detail/links": "다른 화면 링크 단추 글 · 아이콘",
   "reference_data/kinds": "표 갈래 이름표(테이블 이름 → 화면 이름, 고정)",
   "required_shortening/highlight": "강조 공정 — 첫 화면은 없음",
