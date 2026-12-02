@@ -1316,13 +1316,14 @@ def sheet_csv(sheet: Sheet) -> bytes:
 
 def gap_file(query: Mapping[str, str], name: str) -> tuple[str, bytes, str]:
     """시트 · 호기 목록 내려받기 — 내려받기 등급만(지금 메뉴를 그리지 않는 등급 밖은 403)."""
-    from capa_simulation.api.write_gate import grade_refusal
+    from capa_simulation.api.write_gate import screen_refusal
 
     if name not in FILE_NAMES:
         raise ViewError(404, "not_found", "없는 파일입니다.")
     # 지금 화면은 메뉴를 그리지 않는 것으로만 막는다(길 줄이기). 창구는 바로 부를 수 있어
-    # 같은 등급을 한 번 더 보고, 막힌 읽기도 감사 한 줄을 남긴다(12-02 끝 검토 R6).
-    refused = grade_refusal("equipment.export")
+    # 메뉴와 같은 화면 판정을 한 번 더 보고, 실제 등급으로도 막힌 읽기는 감사 한 줄을 남긴다(12-02
+    # 끝 검토 R6). 「이 등급으로 보기」(R4)로만 막혔으면 줄 없이 보는 등급의 글이다.
+    refused = screen_refusal("equipment.export")
     if refused is not None:
         raise ViewError(403, *refused)
     opened = open_view(query)

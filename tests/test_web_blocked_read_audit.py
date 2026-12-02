@@ -207,3 +207,56 @@ def test_the_line_reads_as_blocked_by_grade_in_the_audit_view(host: Any) -> None
     finally:
         recorder.reset()
         request_context.install_api_judge()
+
+
+def test_a_read_blocked_only_by_the_preview_is_refused_without_a_line(
+    lines: list[tuple[str, str, dict[str, Any]]],
+) -> None:
+    """「이 등급으로 보기」(R4)와 맞물림 — 막을지는 화면 판정(보는 등급), 줄은 실제 등급이다.
+    미리 보기로만 막힌 읽기는 거절하되 줄이 없고, 실제로도 막힌 읽기는 한 줄, 열 수 있는 읽기는
+    줄이 없다. 설비 내려받기(Static 대비 일정)도 같은 갈래다(`write_gate.screen_refusal`)."""
+    import time
+
+    from sso_support import LOGINID, OTHER_LOGINID, use_config
+
+    from capa_simulation.api import read_gate, write_gate
+    from capa_simulation.auth import runtime
+    from capa_simulation.auth.identity import Identity
+
+    def identity(loginid: str) -> Identity:
+        now = int(time.time())
+        return Identity(
+            loginid=loginid,
+            name="개발 사용자",
+            dept="개발부서",
+            iat=now - 10,
+            exp=now + 3_600,
+            jti="jti-demo",
+            sid="sid-demo",
+            auth_time=now - 10,
+        )
+
+    runtime.reset()
+    request_context.install_api_judge()
+    use_config()
+    try:
+        previewing = request_context.RequestIdentity(identity(LOGINID), preview=grades.VIEWER)
+        with request_context.bound(previewing):
+            assert read_gate.refused("admin.area")
+            assert write_gate.screen_refusal("equipment.export") == (
+                "grade",
+                grades.refusal_text("equipment.export"),
+            )
+        assert lines == [], "미리 보기로만 막힘 — 막힌 사람이 없다"
+        with request_context.bound(request_context.RequestIdentity(identity(LOGINID))):
+            assert not read_gate.refused("admin.area")
+            assert write_gate.screen_refusal("equipment.export") is None
+        assert lines == [], "열 수 있는 읽기는 줄이 없다"
+        with request_context.bound(request_context.RequestIdentity(identity(OTHER_LOGINID))):
+            assert read_gate.refused("admin.area")
+        assert [(event, det["action"]) for event, _out, det in lines] == [
+            ("authz_fail_grade", "admin.area")
+        ]
+    finally:
+        runtime.reset()
+        request_context.install_api_judge()
