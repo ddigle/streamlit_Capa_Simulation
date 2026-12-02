@@ -340,6 +340,24 @@ def resolve(
         return fp_core.items_block([str(option) for option in boxes[0].options], keep_values=keep)
     if source == "keys":
         named = {str(getattr(leaf.element, "key", "")): leaf.element for leaf in main}
+        if where.get("captions_between"):
+            # 그 위젯들 사이에 선 캡션까지 그린 차례로 — 공정 Capa 상세 머리 ◀ 「미달 n/m」 ▶ (F1).
+            spots = [
+                index
+                for index, leaf in enumerate(main)
+                if str(getattr(leaf.element, "key", "")) in set(where["keys"])
+            ]
+            if not spots:
+                return None
+            inside = main[min(spots) : max(spots) + 1]
+            texts = [
+                str(leaf.element.label)
+                if str(getattr(leaf.element, "key", "")) in set(where["keys"])
+                else element_text(leaf.element)
+                for leaf in inside
+                if leaf.kind == "caption" or str(getattr(leaf.element, "key", "")) in set(where["keys"])
+            ]
+            return fp_core.items_block(texts, keep_values=keep)
         labels = [str(named[key].label) for key in where["keys"] if key in named]
         return fp_core.items_block(labels, keep_values=keep) if labels else None
     if source in ("dialog", "dialog_table"):

@@ -2328,12 +2328,18 @@
       "keys": [
        "process_detail_previous_process",
        "process_detail_next_process"
-      ]
+      ],
+      "captions_between": true
      },
-     "producer": "services.process_picker.build_process_picker_summary → shortfall_order → process_detail_state.process_steps(머리 ◀▶)",
+     "producer": "services.process_picker.build_process_picker_summary → shortfall_order → process_detail_state.process_steps(머리 ◀▶) · 차례 캡션 「미달 n/m」(F1 — 두 단추 사이 캡션까지 그린 차례로)",
      "api": {
       "view": "process-capa-detail",
-      "block": "process_capa_detail/steps"
+      "block": "process_capa_detail/steps",
+      "fields": [
+       "previous.markdown",
+       "position",
+       "following.markdown"
+      ]
      },
      "today": "free"
     },
