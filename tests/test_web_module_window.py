@@ -224,6 +224,36 @@ def test_the_first_guest_request_leaves_the_core_thread_limit_alone(www: Path) -
     assert result.stdout.strip().splitlines()[-1] == ",".join([tokens] * 3), result.stdout
 
 
+def test_module_page_links_resolve_from_the_repository_root(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """손님 회차의 `st.page_link` · 칸 `page_link` 는 저장소 상대 경로를 저장소 뿌리 기준으로 푼다 —
+    지금 앱(주 스크립트가 저장소 뿌리)과 같은 링크가 손님에서도 선다. 주소 · 절대 경로는 그대로다.
+    손님 스크립트가 회차마다 이 감싸기를 건다."""
+    import streamlit as st
+    from streamlit.delta_generator import DeltaGenerator
+
+    seen: list[object] = []
+    monkeypatch.setattr(st, "page_link", st.page_link)
+    monkeypatch.setattr(
+        DeltaGenerator, "page_link", lambda self, page, *args, **kwargs: seen.append(page)
+    )
+    module_window.root_page_links()
+    module_window.root_page_links()
+    st.page_link("modules/demo_ok/demo_ok_second.py", label="둘째")
+    st.page_link(Path("modules/demo_ok/demo_ok_page.py"))
+    st.page_link("https://example.com/x", label="밖")
+    st.page_link("/abs/page.py")
+    root = PROJECT_ROOT
+    assert seen == [
+        str(root / "modules/demo_ok/demo_ok_second.py"),
+        str(root / "modules/demo_ok/demo_ok_page.py"),
+        "https://example.com/x",
+        "/abs/page.py",
+    ]
+    assert "root_page_links()" in GUEST_SCRIPT.read_text(encoding="utf-8")
+
+
 # ------------------------------------------------------------------ 모듈 상자 답
 
 

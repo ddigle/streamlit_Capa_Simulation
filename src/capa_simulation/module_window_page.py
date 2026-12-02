@@ -36,7 +36,7 @@ from capa_simulation.components.app_header import render_shell_style
 from capa_simulation.components.typography import render_typography_style
 from capa_simulation.design import theme
 from capa_simulation.module_runtime import run_module_page
-from capa_simulation.module_window import EMPTY_PATH, EMPTY_TEXT, WINDOW_STYLE
+from capa_simulation.module_window import EMPTY_PATH, EMPTY_TEXT, WINDOW_STYLE, root_page_links
 from capa_simulation.navigation import PageSpec, module_page_specs
 from capa_simulation.page_tabs_state import tab_label
 
@@ -106,6 +106,7 @@ st.set_page_config(
 )
 theme.begin_run()
 _register_components()
+root_page_links()
 render_shell_style()
 render_typography_style()
 render_accent_button_style()

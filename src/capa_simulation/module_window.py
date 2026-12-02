@@ -84,6 +84,37 @@ def ensure_modules_importable() -> None:
         sys.path.append(root)
 
 
+def rooted_page(page: object) -> object:
+    """모듈 코드가 `st.page_link` 에 준 저장소 상대 경로(`modules/<id>/…`)를 저장소 뿌리 기준 절대
+    경로로 — 주소(`http…`) · 절대 경로 · 경로가 아닌 값은 그대로다."""
+    if isinstance(page, Path):
+        page = str(page)
+    if not isinstance(page, str) or "://" in page or Path(page).is_absolute():
+        return page
+    return str(settings.PROJECT_ROOT / page)
+
+
+def root_page_links() -> None:
+    """손님 회차의 `st.page_link` · 칸(`DeltaGenerator`)의 `page_link` 가 저장소 상대 경로를 저장소
+    뿌리 기준으로 풀게 감싼다(한 번만). 지금 앱은 주 스크립트(`app.py`) 폴더가 저장소 뿌리라 그대로
+    풀리고, 손님 주 스크립트는 `src/capa_simulation/` 에 있어 「Could not find page」 로 죽었다.
+    화면 등록은 `module_window_page._absolute` 가 같은 뿌리로 하므로 모듈 화면 사이 링크가 선다.
+    `st.switch_page` 는 지침서 M05 오류라 모듈이 쓰지 않는다(`st.page_link` 는 M05 경고)."""
+    import streamlit as st
+    from streamlit.delta_generator import DeltaGenerator
+
+    original: Any = DeltaGenerator.page_link
+    if getattr(original, "_capa_rooted", False):
+        return
+
+    def page_link(self: DeltaGenerator, page: Any, *args: Any, **kwargs: Any) -> Any:
+        return original(self, rooted_page(page), *args, **kwargs)
+
+    setattr(page_link, "_capa_rooted", True)  # noqa: B010 — 함수에 표지 칸
+    setattr(DeltaGenerator, "page_link", page_link)  # noqa: B010 — 손님 회차의 칸 page_link
+    st.page_link = st._main.page_link  # 모듈이 부르는 st.page_link 는 주 칸에 묶인 메서드다
+
+
 def guest_app() -> Any:
     """모듈 창 손님 — 프로세스에 하나(`st.App` 은 한 프로세스에 주 스크립트 하나). 처음 부를 때
     Streamlit 을 들인다."""
