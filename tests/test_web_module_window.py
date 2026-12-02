@@ -240,22 +240,28 @@ def test_module_page_links_resolve_from_the_repository_root(
     from streamlit.delta_generator import DeltaGenerator
 
     seen: list[object] = []
+    guest = [True]
     monkeypatch.setattr(st, "page_link", st.page_link)
     monkeypatch.setattr(
         DeltaGenerator, "page_link", lambda self, page, *args, **kwargs: seen.append(page)
     )
+    monkeypatch.setattr(module_window, "_guest_run", lambda: guest[0])
     module_window.root_page_links()
     module_window.root_page_links()
     st.page_link("modules/demo_ok/demo_ok_second.py", label="둘째")
     st.page_link(Path("modules/demo_ok/demo_ok_page.py"))
     st.page_link("https://example.com/x", label="밖")
     st.page_link("/abs/page.py")
+    # 손님이 아닌 회차(같은 프로세스의 지금 앱 시험 등)는 그대로 넘긴다.
+    guest[0] = False
+    st.page_link("app_pages/home.py")
     root = PROJECT_ROOT
     assert seen == [
         str(root / "modules/demo_ok/demo_ok_second.py"),
         str(root / "modules/demo_ok/demo_ok_page.py"),
         "https://example.com/x",
         "/abs/page.py",
+        "app_pages/home.py",
     ]
     assert "root_page_links()" in GUEST_SCRIPT.read_text(encoding="utf-8")
 
