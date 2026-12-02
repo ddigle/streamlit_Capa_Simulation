@@ -425,6 +425,35 @@ def event_note(kind: str, message: str) -> dict[str, Any]:
 
 
 _REFUSAL_KINDS: Final[Mapping[int, str]] = {403: "warning", 409: "warning", 422: "warning"}
+# 업무 규칙 거절 — HTTP 오류가 아니라 200 응답의 `refusal` 칸이다(생산 계획 `REFUSALS` 와 같은 꼴 —
+# 지금 화면도 그 자리 글 · 알림창 글일 뿐 화면 오류가 아니다). 같은 이름 · 이름 꼴 · 확인 체크 ·
+# 계획 없음 · 샘플 fleet 같은 거절 규칙 · 적은 일수와 목표 꼴. 낡은 판(`plan_changed`) · 겹친
+# 저장(`conflict`) · 요청 꼴(`bad_body` · `bad_week` · `bad_expected`) · 등급(403)은 4xx 그대로다.
+BUSINESS_REFUSALS: Final = frozenset(
+    {
+        "name_taken",
+        "name_invalid",
+        "confirm",
+        "no_plan",
+        "refused",
+        "bad_days",
+        "goal_incomplete",
+        "bad_goal",
+    }
+)
+
+
+def refusal_body(error: WriteRefused) -> dict[str, Any]:
+    """업무 규칙 거절의 200 봉투 — 결과 알림(FL-03)은 봉투 맨 위 `alerts`, 글은 `data.refusal`."""
+    return {
+        "data": {
+            "result": "refused",
+            "message": error.message,
+            "refusal": {"code": error.code, "text": error.message},
+        },
+        "alerts": [event_note("warning", error.message)],
+        "versions": {},
+    }
 
 
 def _route(handler: Handler) -> Callable[[Request], Any]:
@@ -439,6 +468,8 @@ def _route(handler: Handler) -> Callable[[Request], Any]:
             shortening_view.warm_imports()
             data = await run_in_threadpool(handler, request, body)
         except (WriteRefused, shortening_view.ViewRequestError) as error:
+            if isinstance(error, WriteRefused) and error.code in BUSINESS_REFUSALS:
+                return JSONResponse(refusal_body(error))
             kind = _REFUSAL_KINDS.get(error.status, "error")
             return JSONResponse(
                 {

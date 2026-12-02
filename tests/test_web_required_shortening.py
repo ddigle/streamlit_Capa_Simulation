@@ -8,9 +8,10 @@
   지어 보이는 글(태그를 걷은 글)이 같은지 본다 — 지문 대조의 AppTest 쪽에는 `st.html` 을 읽는 자리가
   없어 이 시험이 그 몫을 맡는다.
 - **보인 계획 = 얼린 계획** — 화면을 그린 뒤 남의 Cut-off 저장이 끼면 그 화면의 지문으로 보낸
-  기준선 · 「이번 주 값 넣기」 는 409 로 거절되고 아무것도 쓰이지 않는다. 새 지문으로 보내면 서버가
-  다시 세운 계획(오늘 · 조회 달 · 기준 · 출처)을 얼린다. 호기 표가 칸마다 같은지는 이 시드 표본에서
-  비므로 풍부한 합성 표본 탐침(worklog `probe_freeze.py`)이 본다.
+  기준선 · 「이번 주 값 넣기」 는 409(낡은 판)로 거절되고 아무것도 쓰이지 않는다. 같은 이름 · 확인
+  체크 없음 같은 업무 규칙 거절은 200 답의 `refusal` 칸이다(생산 계획과 같은 꼴). 새 지문으로
+  보내면 서버가 다시 세운 계획(오늘 · 조회 달 · 기준 · 출처)을 얼린다. 호기 표가 칸마다 같은지는
+  이 시드 표본에서 비므로 풍부한 합성 표본 탐침(worklog `probe_freeze.py`)이 본다.
 - 누적 기록 · 최종 목표의 겹친 저장 대조 · 등급 벽(403)과 첫 화면 심기(공용 조회 조건)도 본다.
 
 DB 는 빈 시뮬레이션 저장소(첫 계산 요청이 내장 합성 시드를 세운다)와 합성 데모 fleet 을 저장본
@@ -407,12 +408,17 @@ def test_a_baseline_freezes_the_plan_it_was_shown_and_refuses_a_changed_one(host
     status, body = _send(
         host, "POST", f"/api/v1/shortening/baselines?{DAY}", {"name": "A", "token": fresh}
     )
-    assert status == 409 and body["error"] == "name_taken"
+    # 업무 규칙 거절은 4xx 가 아니라 200 답의 refusal 칸(생산 계획과 같은 꼴) — 결과 알림은 FL-03.
+    assert status == 200 and body["data"]["refusal"]["code"] == "name_taken"
+    assert body["data"]["refusal"]["text"].startswith("기준선을 저장하지 않았습니다 — ")
+    assert "error" not in body and body["alerts"][0]["code"] == "FL-03"
+    assert [summary.name for summary in load_shortening_baselines(database)] == ["A"]
     baseline_id = listed[0].baseline_id
     status, body = _send(
         host, "DELETE", f"/api/v1/shortening/baselines/{baseline_id}", {}
     )  # 확인 없음
-    assert status == 422 and body["error"] == "confirm"
+    assert status == 200 and body["data"]["refusal"]["code"] == "confirm"
+    assert body["data"]["result"] == "refused"
     status, body = _send(
         host, "DELETE", f"/api/v1/shortening/baselines/{baseline_id}", {"confirm": True}
     )

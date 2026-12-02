@@ -195,7 +195,7 @@ export function fileHref(source: Source, ask: Ask, key: string): string {
   return `${API_PREFIX}${VIEW_PATH}/files/${encodeURIComponent(key)}${search(params)}`
 }
 
-export type WriteResult = { result: string; message: string; alerts?: AlertNote[] }
+export type WriteResult = { result: string; message: string; alerts?: AlertNote[]; refusal?: { code: string; text: string } }
 
 /** 거절 — 서버가 봉투 맨 위 `alerts` 에 실은 결과 알림을 함께 든다. */
 export class WriteError extends ApiError {
@@ -207,7 +207,8 @@ export class WriteError extends ApiError {
   }
 }
 
-/** 쓰기 하나 — 거절은 WriteError(글은 서버가 지음). 질의는 화면 값(서버가 같은 계획을 다시 세운다). */
+/** 쓰기 하나 — 거절은 WriteError(글은 서버가 지음). 업무 규칙 거절은 200 답의 `data.refusal`, 낡은 판 · 겹침 · 꼴 · 등급은
+ *  4xx 봉투다 — 둘 다 WriteError 로 던진다. 질의는 화면 값(서버가 같은 계획을 다시 세운다). */
 export async function sendJson(
   method: 'POST' | 'PUT' | 'DELETE',
   path: string,
@@ -228,6 +229,8 @@ export async function sendJson(
     // 본문이 JSON 이 아니면 코드 없이.
   }
   const alerts = Array.isArray(parsed.alerts) ? parsed.alerts : []
+  const refusal = parsed.data?.refusal
+  if (response.ok && refusal) throw new WriteError(response.status, refusal.code, refusal.text, alerts)
   if (!response.ok || !parsed.data) {
     throw new WriteError(
       response.status,

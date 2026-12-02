@@ -123,12 +123,13 @@ describe('VOC 화면', () => {
   })
 
   it('거절된 글은 제목 · 내용을 지우지 않고 곁 한 줄을 세운다', async () => {
+    // 업무 규칙 거절은 200 답의 data.refusal 이다(4xx 가 아니어서 브라우저 콘솔에 오류 줄이 남지 않는다).
     postAnswer = () =>
-      envelope(
-        { notices: [{ code: 'FL-04', kind: 'event', level: 'error', short: '작성자를 입력하세요.', full: '작성자를 입력하세요.' }], beside: { kind: 'error', text: '작성자를 입력하세요.' } },
-        422,
-        { error: 'refused', message: '작성자를 입력하세요.' },
-      )
+      envelope({
+        refusal: { code: 'refused', text: '작성자를 입력하세요.' },
+        notices: [{ code: 'FL-04', kind: 'event', level: 'error', short: '작성자를 입력하세요.', full: '작성자를 입력하세요.' }],
+        beside: { kind: 'error', text: '작성자를 입력하세요.' },
+      })
     const screen = mount()
     await screen.findByText('전체 1건 · 미답변 1건 · 지금 보는 글 1건')
     const title = screen.container.querySelector('[data-key=voc_post_title] input') as HTMLInputElement

@@ -302,11 +302,21 @@ def _gone(message: str, kept: str = "") -> tuple[int, dict[str, Any]]:
     }
 
 
+# 업무 규칙 거절(입력 검증 · 저장소가 받지 않은 글)은 HTTP 오류가 아니라 200 응답의 `refusal`
+# 칸이다(생산 계획 · 필요 단축 일정과 같은 꼴 — 지금 화면도 그 자리 글 · 알림창 글일 뿐 화면 오류가
+# 아니다). 그 사이 지운 글(409 `gone` — 남의 동작과 겹침) · 요청 꼴(422 `bad_body`) · 등급(403)은
+# 4xx 그대로다.
+REFUSED: Final = "refused"
+
+
+def _refusal(text: str) -> dict[str, str]:
+    return {"code": REFUSED, "text": text}
+
+
 def _beside(message: str) -> tuple[int, dict[str, Any]]:
     """그 자리 곁 한 줄 + FL-04(지금 `queue_flash(…, kind="error")` — 칸이 서는 거절)."""
-    return 422, {
-        "error": "refused",
-        "message": message,
+    return 200, {
+        "refusal": _refusal(message),
         "notices": [write_gate.notice("error", message)],
         "beside": {"kind": "error", "text": message},
     }
@@ -317,9 +327,8 @@ def _boxless(cause: str, reply: str) -> tuple[int, dict[str, Any]]:
     (`_refuse_boxless_reply`)."""
     place = f" {KEPT_REPLY_WHERE}" if reply.strip() else ""
     text = f"{REPLY_NOT_LEFT}{place} {cause}"
-    return 422, {
-        "error": "refused",
-        "message": text,
+    return 200, {
+        "refusal": _refusal(text),
         "notices": [write_gate.notice("error", text)],
         "beside": None,
         "kept": reply if reply.strip() else None,

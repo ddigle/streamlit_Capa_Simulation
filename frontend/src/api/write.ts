@@ -1,15 +1,36 @@
-// 쓰기 창구 부르기 — 같은 출처 · 탭 표지 · 같은 요청 거름 열쇠(Idempotency-Key)를 싣는다. 거절(4xx)도 봉투를 풀어
-// 돌려준다 — 쓰기 거절은 화면이 알림 · 곁 한 줄 · 적어 둔 답변으로 그려야 해서 예외로 던지지 않는다.
-// 판 머리(X-Capa-Api)가 없거나 JSON 이 아니면 「서버가 바뀌었다」 로 읽고 ApiError 를 던진다.
+// 쓰기 창구 부르기 — 같은 출처 · 탭 표지 · 같은 요청 거름 열쇠(Idempotency-Key)를 싣는다. 거절도 봉투를 풀어
+// 돌려준다 — 쓰기 거절은 화면이 알림 · 곁 한 줄 · 적어 둔 답변으로 그려야 해서 예외로 던지지 않는다. 업무 규칙 거절은
+// 200 답의 `data.refusal`({code, text} — 생산 계획과 같은 꼴), 낡은 판 · 겹침 · 꼴 · 등급은 4xx 봉투 `{error, message}` 다 —
+// 둘 다 ok=false 로 읽는다. 판 머리(X-Capa-Api)가 없거나 JSON 이 아니면 「서버가 바뀌었다」 로 읽고 ApiError 를 던진다.
 import { API_PREFIX, ApiError, capaHeaders, type Envelope } from './client.ts'
 
 export type WriteAnswer<T> = {
   ok: boolean
   status: number
   data: T
-  /** 거절 코드 · 사람이 읽는 글(봉투 꼴 `{error, message}` — 성공이면 null). */
+  /** 거절 코드 · 사람이 읽는 글(4xx 봉투 `{error, message}` 또는 200 답의 `data.refusal` — 성공이면 null). */
   code: string | null
   message: string | null
+}
+
+/** 200 답에 실린 업무 규칙 거절(`data.refusal`) — 꼴이 다르면 null. */
+export function refusalIn(data: unknown): { code: string; text: string } | null {
+  if (!data || typeof data !== 'object') return null
+  const refusal = (data as { refusal?: unknown }).refusal
+  if (!refusal || typeof refusal !== 'object') return null
+  const { code, text } = refusal as { code?: unknown; text?: unknown }
+  return typeof code === 'string' && typeof text === 'string' ? { code, text } : null
+}
+
+function answerOf<T>(response: Response, parsed: Envelope<T> & { error?: unknown; message?: unknown }): WriteAnswer<T> {
+  const refusal = refusalIn(parsed.data)
+  return {
+    ok: response.ok && refusal === null,
+    status: response.status,
+    data: (parsed.data ?? ({} as T)) as T,
+    code: typeof parsed.error === 'string' ? parsed.error : (refusal?.code ?? null),
+    message: typeof parsed.message === 'string' ? parsed.message : (refusal?.text ?? null),
+  }
 }
 
 /** 누름 하나 · 폼 한 세대에 열쇠 하나 — 같은 열쇠로 다시 보내면 서버가 쓰지 않고 첫 답을 준다. */
@@ -41,13 +62,7 @@ export async function sendJson<T>(
   } catch {
     throw new ApiError(response.status, 'not-api')
   }
-  return {
-    ok: response.ok,
-    status: response.status,
-    data: (parsed.data ?? ({} as T)) as T,
-    code: typeof parsed.error === 'string' ? parsed.error : null,
-    message: typeof parsed.message === 'string' ? parsed.message : null,
-  }
+  return answerOf(response, parsed)
 }
 
 /** 거절도 봉투로 받는 읽기 — 막힘(403 멈춤 글)처럼 거절 자체가 화면 장면인 창구가 쓴다. */
@@ -63,11 +78,5 @@ export async function fetchAnswer<T>(path: string): Promise<WriteAnswer<T>> {
   } catch {
     throw new ApiError(response.status, 'not-api')
   }
-  return {
-    ok: response.ok,
-    status: response.status,
-    data: (parsed.data ?? ({} as T)) as T,
-    code: typeof parsed.error === 'string' ? parsed.error : null,
-    message: typeof parsed.message === 'string' ? parsed.message : null,
-  }
+  return answerOf(response, parsed)
 }

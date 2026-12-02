@@ -368,7 +368,9 @@ def test_voc_writes_end_to_end(app: Any) -> None:
     # 작성자 빈칸 — 곁 한 줄 + FL-04, 다시 고쳐 보낸 같은 열쇠는 새로 본다(거절은 남기지 않는다).
     empty = {**POST, "author": " "}
     status, refused = _send(app, "POST", "/api/v1/voc/posts", empty, key="voc-post-1-bbbb")
-    assert status == 422 and refused["error"] == "refused"
+    # 업무 규칙 거절은 200 답의 refusal 칸(4xx 아님 — 생산 계획 · 필요 단축 일정과 같은 꼴).
+    assert status == 200 and "error" not in refused
+    assert refused["data"]["refusal"] == {"code": "refused", "text": "작성자를 입력하세요."}
     assert refused["data"]["beside"] == {"kind": "error", "text": "작성자를 입력하세요."}
     assert refused["data"]["notices"][0]["code"] == "FL-04"
     # 답변 · 답변 완료 · 되돌리기
@@ -431,14 +433,15 @@ def test_a_reply_refused_on_a_post_the_filter_drops_goes_to_the_top(app: Any) ->
     status, refused = _send(
         app, "POST", f"/api/v1/voc/posts/{post_id}/replies", reply, key="voc-reply-0-iiii"
     )
-    assert status == 422 and refused["data"]["beside"] is None
+    assert status == 200 and refused["data"]["beside"] is None
+    assert refused["data"]["refusal"]["code"] == "refused"
     assert refused["data"]["kept"] == "필터 밖 답변"
     assert refused["data"]["notices"][0]["full"].startswith(voc_view.REPLY_NOT_LEFT)
     inside = {**reply, "filter": {"category": ["질문"]}}
     status, beside = _send(
         app, "POST", f"/api/v1/voc/posts/{post_id}/replies", inside, key="voc-reply-0-jjjj"
     )
-    assert status == 422 and beside["data"]["beside"]["text"] == "작성자를 입력하세요."
+    assert status == 200 and beside["data"]["beside"]["text"] == "작성자를 입력하세요."
     assert beside["data"].get("kept") is None
 
 
