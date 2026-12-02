@@ -482,11 +482,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "src/capa_simulation/api/space_draft.py open_draft · _rebuild(REBUILT_SHORT) · save(NOTHING_SAVED_MESSAGE); tests/test_web_space_status.py::test_foreign_save_rebuilds_the_draft; tests/test_web_space_overlay.py::test_a_common_save_by_someone_else_reapplies_like_the_page (4차 통합 트리 파이썬 묶음 통과)",
+   "evidence": "src/capa_simulation/api/space_draft.py open_draft · _rebuild(REBUILT_SHORT) · save(NOTHING_SAVED_MESSAGE — 코드 읽기); tests/test_web_space_status.py::test_foreign_save_rebuilds_the_draft; tests/test_web_space_overlay.py::test_a_common_save_by_someone_else_reapplies_like_the_page (4차 통합 트리 파이썬 묶음 통과)",
    "id": "test_equipment_shared_drafts::test_someone_elses_save_discards_pending_layouts_and_says_so",
    "confidence": null,
    "verdict": "부분",
-   "note": "부분 — 4차 통합 다시 처분: 새 서버 Space 편집본은 남의 저장(저장본 토큰 바뀜)을 본 요청에서 저장 안 한 배치 편집 · 층 값 대기를 버리고 새 저장본 위에 다시 세운다 — 까닭(rebuilt)과 알림 짧은 글(rebuiltShort 「다른 사용자가 공통 대장 r2를 저장해 내 설비 편집을 버렸습니다」)을 싣고, 버린 뒤의 저장은 「바뀐 내용이 없어 저장하지 않았습니다.」 다. 남은 몫: 이 시험은 설비 마스터 저장(save_equipment_buffer)이 Space 대기분(도면 요소 · 겹친 순서)과 함께 버려지는 장면인데 새 앱은 두 편집본이 갈려 설비 마스터 쪽 저장 길에 Space 대기분이 없고(편집본 합치기 — 같은 파일 부분 줄), 알림창 EQ-05 는 적용 답에서만 낸다(도면 GET 다시 세움 회차는 자리 알림만).",
+   "note": "부분 — 4차 통합 다시 처분: 새 서버 Space 편집본은 남의 저장(저장본 토큰 바뀜)을 본 요청에서 저장 안 한 배치 편집 · 층 값 대기를 버리고 새 저장본 위에 다시 세운다 — 까닭(rebuilt)과 알림 짧은 글(rebuiltShort 「다른 사용자가 공통 대장 r2를 저장해 내 설비 편집을 버렸습니다」)을 싣고, 버린 뒤의 저장은 「바뀐 내용이 없어 저장하지 않았습니다.」 길이다(코드 읽기 — save 의 NOTHING_SAVED_MESSAGE, 이 줄은 시험으로 맞대지 않음). 남은 몫: 이 시험은 설비 마스터 저장(save_equipment_buffer)이 Space 대기분(도면 요소 · 겹친 순서)과 함께 버려지는 장면인데 새 앱은 두 편집본이 갈려 설비 마스터 쪽 저장 길에 Space 대기분이 없고(편집본 합치기 — 같은 파일 부분 줄), 알림창 EQ-05 는 적용 답에서만 낸다(도면 GET 다시 세움 회차는 자리 알림만).",
    "sentence": "(someone elses save discards pending layouts and says so)"
   },
   {
