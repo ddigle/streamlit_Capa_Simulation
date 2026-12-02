@@ -663,3 +663,49 @@ def test_a_draft_follows_the_business_today_of_each_request(
     op = {"op": "cell", "base": draft["base"], "id": f"s:{name}", "col": "메모1", "text": "DEMO"}
     _ok(app, "POST", f"/equipment/drafts/{draft['draft_id']}/ops", {"ops": [op]})
     assert item.today == day(2026, 11, 5) and item.context.today == day(2026, 11, 5)
+
+
+def test_a_repeated_save_with_the_same_key_gets_the_first_answer_and_writes_once(
+    app: Any,
+) -> None:
+    """D6 — 설비 저장을 같은 `Idempotency-Key` 로 두 번 보내면 둘째는 쓰지 않고 첫 답(저장함)을
+    받는다(지금 `stage_own_save_carry` — 둘째 누름은 첫 저장 결과를 잇는다). 열쇠 없는 요청 ·
+    다른 열쇠는 그대로 처리한다(첫 저장이 편집본을 닫아 404)."""
+    from capa_simulation.api import write_gate
+
+    write_gate.ASYNC_BOOK.clear()
+    draft = _open(app)
+    path = f"/equipment/drafts/{draft['draft_id']}/tables/downtime"
+    table = _ok(app, "GET", path)["table"]
+    rows = _rows(table)
+    rows[0]["cells"][4] = "DEMO 두 번 누름"
+    _ok(app, "PUT", path, {"rows": rows, "version": table["version"]})
+
+    def schedule_revisions() -> int:
+        repository = DuckDBEquipmentRepository(settings.EQUIPMENT_DUCKDB_PATH)
+        scenarios = repository.load_scenario_catalog().scenarios
+        return sum(
+            len(repository.list_schedule_revisions(item.equipment_scenario_id))
+            for item in scenarios
+        )
+
+    before = schedule_revisions()
+
+    def save(key: str | None) -> tuple[int, dict[str, Any]]:
+        headers = {"content-type": "application/json", "x-capa-tab": "tabA"}
+        if key:
+            headers["idempotency-key"] = key
+        target = f"/api/v1/equipment/drafts/{draft['draft_id']}/save"
+        response = http(app, "POST", target, headers=headers, body=b'{"note": "DEMO"}')
+        return response.status, json.loads(response.body)
+
+    first = save("k-save-000000000001")
+    assert first[0] == 200 and first[1]["data"]["saved"] is True, first
+    again = save("k-save-000000000001")
+    assert again == first
+    assert schedule_revisions() == before + 1
+    status, _body = save("k-save-000000000002")
+    assert status == 404
+    status, _body = save(None)
+    assert status == 404
+    write_gate.ASYNC_BOOK.clear()

@@ -80,11 +80,11 @@ export function useCutoff(open: boolean) {
 }
 
 /** 쓰기 창구 — 봉투를 풀고, 거절이면 서버가 지은 글을 실은 ApiError. */
-export async function send<T>(method: string, path: string, body?: unknown, query = ''): Promise<T> {
+export async function send<T>(method: string, path: string, body?: unknown, query = '', extra: Record<string, string> = {}): Promise<T> {
   const response = await fetch(`${API_PREFIX}${path}${query}`, {
     method,
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders(), ...extra },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')

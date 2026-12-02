@@ -32,6 +32,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from capa_simulation.api import scenario_edits
+from capa_simulation.api.write_gate import idempotent
 
 if TYPE_CHECKING:
     from capa_simulation.api.calc_entry import CalcSource
@@ -326,5 +327,5 @@ def routes() -> list[Route]:
     return [
         Route("/scenario-edits/state", state_route, methods=["GET"]),
         Route("/scenario-edits/discard", discard_route, methods=["POST"]),
-        Route("/scenario-edits/revision", save_route, methods=["POST"]),
+        Route("/scenario-edits/revision", idempotent(save_route), methods=["POST"]),
     ]

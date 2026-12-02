@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, getJson } from './client.ts'
 import type { AlertNote, Blocks, Cell, Meta } from './types.ts'
+import { newIdempotencyKey } from './write.ts'
 
 export type Source = { revision: string | null; period: readonly [number, number] | null }
 
@@ -22,7 +23,8 @@ export async function postJson<T>(path: string, body: unknown, source?: Source):
   const response = await fetch(`${API_PREFIX}${path}${source ? sourceQuery(source) : ''}`, {
     method: 'POST',
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
+    // 요청 하나에 열쇠 하나 — 같은 열쇠로 다시 오면 서버가 쓰지 않고 첫 답을 준다(write_gate.idempotent).
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders(), 'Idempotency-Key': newIdempotencyKey() },
     body: JSON.stringify(body),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')

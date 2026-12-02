@@ -39,6 +39,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
+from capa_simulation.api.write_gate import idempotent
+
 if TYPE_CHECKING:
     from capa_simulation.persistence.models import (
         OfficialReleaseSummary,
@@ -197,7 +199,9 @@ def _posting(handler: Any) -> Any:
         return answer
 
     route.__name__ = getattr(handler, "__name__", "route")
-    return route
+    # 같은 열쇠의 둘째 요청은 쓰지 않고 첫 답을 받는다(`write_gate.idempotent` — 복제 · 지우기 ·
+    # 공식 지정 등 쓰기의 빠른 두 번 누름).
+    return idempotent(route)
 
 
 def _text(body: Mapping[str, Any], name: str, *, required: bool = False) -> str:

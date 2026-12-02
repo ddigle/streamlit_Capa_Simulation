@@ -166,6 +166,79 @@ class IdempotencyBook:
 BOOK: Final = IdempotencyBook()
 
 
+@dataclass
+class _Pending:
+    future: Any
+    at: float = field(default_factory=time.monotonic)
+
+
+class AsyncIdempotency:
+    """`IdempotencyBook` 의 비동기 짝 — 창구 처리기가 이미 async(본문을 읽고 일꾼에 맡김)인 쓰기
+    창구를 감싼다(`idempotent`). 같은 이벤트 루프 안에서 열쇠 → 첫 응답 future 를 들고, 같은
+    열쇠의 둘째 요청은 처리기를 부르지 않고 첫 응답을 기다려 받는다. 거절(4xx · 5xx) · 예외면 열쇠를
+    지운다(쓴 것만 남긴다 — 지금 `write_guard.save_once` 가 첫 저장 결과를 잇는 것과 같은 뜻)."""
+
+    def __init__(self, keep_seconds: float = KEEP_SECONDS, keep_count: int = KEEP_COUNT) -> None:
+        self._entries: OrderedDict[tuple[str, str], _Pending] = OrderedDict()
+        self._keep_seconds = keep_seconds
+        self._keep_count = keep_count
+
+    def _prune(self, now: float) -> None:
+        while self._entries:
+            key, entry = next(iter(self._entries.items()))
+            old = now - entry.at > self._keep_seconds
+            if not (old or len(self._entries) > self._keep_count):
+                break
+            if not entry.future.done() and not old:
+                break
+            self._entries.pop(key)
+
+    async def run(self, slot: tuple[str, str], work: Callable[[], Any]) -> Any:
+        import asyncio
+
+        now = time.monotonic()
+        self._prune(now)
+        held = self._entries.get(slot)
+        if held is not None:
+            return await asyncio.shield(held.future)
+        entry = _Pending(asyncio.get_running_loop().create_future(), now)
+        self._entries[slot] = entry
+        try:
+            response = await work()
+        except BaseException as error:
+            if self._entries.get(slot) is entry:
+                self._entries.pop(slot)
+            entry.future.set_exception(error)
+            entry.future.exception()  # 기다린 요청이 없어도 「꺼내지 않은 예외」 경고를 남기지 않게
+            raise
+        if int(getattr(response, "status_code", 200)) >= 400 and self._entries.get(slot) is entry:
+            self._entries.pop(slot)
+        entry.future.set_result(response)
+        return response
+
+    def clear(self) -> None:
+        self._entries.clear()
+
+
+# 응답 몸(목록 표 등)을 쥐므로 짧게 · 적게 둔다 — 빠른 두 번 누름 · 다시 보냄만 거르면 된다.
+ASYNC_BOOK: Final = AsyncIdempotency(keep_seconds=120.0, keep_count=256)
+
+
+def idempotent(handler: Callable[[Request], Any]) -> Callable[[Request], Any]:
+    """쓰기 창구 감싸개 — 머리 `Idempotency-Key` 가 있으면 같은 열쇠(같은 사람 · 탭 · 경로 ·
+    방법)의 둘째 요청은 쓰지 않고 첫 응답을 받는다(빠른 두 번 누름 · 다시 보냄). 열쇠가 없으면
+    그대로 부른다. 설비 저장 · 신규 리비전 저장 · 시나리오 관리 쓰기 · DB 등록 저장이 쓴다."""
+
+    async def route(request: Request) -> Any:
+        key = idempotency_key(request)
+        if key is None:
+            return await handler(request)
+        return await ASYNC_BOOK.run((caller_scope(request), key), lambda: handler(request))
+
+    route.__name__ = getattr(handler, "__name__", "route")
+    return route
+
+
 def notice(kind: str, text: str, *, code: str | None = None) -> dict[str, Any]:
     """사건 알림 하나(알림창 · Alarm) — 지금 `flash._alert` 의 짧은 글 · 전문 · 단계."""
     from capa_simulation import alerts

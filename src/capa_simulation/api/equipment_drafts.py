@@ -41,7 +41,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from capa_simulation.api.drafts import DraftHandle, DraftHandles, DraftKey
-from capa_simulation.api.write_gate import grade_refusal, refusal_parts
+from capa_simulation.api.write_gate import grade_refusal, idempotent, refusal_parts
 
 if TYPE_CHECKING:
     from capa_simulation.equipment_scenario_activation import EquipmentSession
@@ -853,5 +853,5 @@ ROUTES: Final[tuple[Route, ...]] = (
     Route("/equipment/drafts/{draft_id}/load", load_route, methods=["POST"]),
     Route("/equipment/drafts/{draft_id}/ops", ops_route, methods=["POST"]),
     Route("/equipment/drafts/{draft_id}/discard", discard_route, methods=["POST"]),
-    Route("/equipment/drafts/{draft_id}/save", save_route, methods=["POST"]),
+    Route("/equipment/drafts/{draft_id}/save", idempotent(save_route), methods=["POST"]),
 )

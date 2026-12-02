@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { followPair } from '../../api/equipmentScenario.ts'
 import { invalidateSharedData } from '../../api/queries.ts'
+import { newIdempotencyKey } from '../../api/write.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { localEditsStore } from '../../state/localEdits.ts'
@@ -305,10 +306,14 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
         kind?: FlashKind
         draft?: Opened
         follow?: { scenario_id: string; schedule_revision_id: string } | null
-      }>('POST', `/equipment/drafts/${draft.draft_id}/save`, {
-        note,
-        saved_by: savedBy,
-      })
+      }>(
+        'POST',
+        `/equipment/drafts/${draft.draft_id}/save`,
+        { note, saved_by: savedBy },
+        '',
+        // 누름 하나에 열쇠 하나 — 같은 열쇠로 다시 오면 서버가 쓰지 않고 첫 답을 준다(지금 stage_own_save_carry).
+        { 'Idempotency-Key': newIdempotencyKey() },
+      )
       const kind: FlashKind = answer.saved ? 'success' : (answer.kind ?? 'info')
       setResult({ kind, text: answer.message })
       flash(answer.message, kind)

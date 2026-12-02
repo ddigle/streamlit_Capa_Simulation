@@ -4,6 +4,7 @@ import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { appStore } from '../state/app.ts'
 import { draftTicket, noteDraftHeader } from '../state/draftSource.ts'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from './client.ts'
+import { newIdempotencyKey } from './write.ts'
 
 export type ScenarioEditsState = {
   unsaved: boolean
@@ -64,7 +65,8 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(`${API_PREFIX}${path}`, {
     method: 'POST',
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders() },
+    // 요청 하나에 열쇠 하나 — 같은 열쇠로 다시 오면 서버가 쓰지 않고 첫 답을 준다(write_gate.idempotent).
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...capaHeaders(), 'Idempotency-Key': newIdempotencyKey() },
     body: JSON.stringify(body),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
