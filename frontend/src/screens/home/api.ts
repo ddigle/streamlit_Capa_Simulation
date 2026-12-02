@@ -88,3 +88,19 @@ export function useProcessFilter(source: Source, view: HomeView, enabled: boolea
 export function summaryHref(source: Source, view: HomeView): string {
   return `${API_PREFIX}/views/home/summary.xlsx${homeSearch(source, { ...view, theme: 'light' })}`
 }
+
+/** 칩 누름 확인 답(api/home_chips.py) — load 면 사이드바 불러오기와 같은 확인을 지난 리비전 · 프리셋 조회기간 · 성공 글(FL-01). */
+export type ChipCheck = {
+  action: 'load' | 'settings' | 'none'
+  case?: number
+  scenario_id?: string
+  revision_id?: string
+  period?: [number, number]
+  notices?: { kind: 'success' | 'info' | 'warning' | 'error'; text: string }[]
+}
+
+/** 누르는 순간 그린 짝을 지금 짝과 다시 견준다(지금 칩 콜백 `_open_slot` — 쓰기 없음). */
+export function checkChip(index: number, target: readonly [string, string] | null): Promise<ChipCheck> {
+  const params = new URLSearchParams({ index: String(index), scenario: target?.[0] ?? '', revision: target?.[1] ?? '' })
+  return getJson<ChipCheck>(`/views/home/chip-check?${params.toString()}`)
+}

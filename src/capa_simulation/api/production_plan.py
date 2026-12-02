@@ -1057,10 +1057,16 @@ async def uncounted_route(request: Request) -> JSONResponse:
 
 
 # --------------------------------------------------------------------------- 리비전 저장
-def _preset(item: pw.PlanWorkspace, selected: tuple[int, int], tables: Mapping[str, Any]) -> Any:
+def _preset(
+    item: pw.PlanWorkspace,
+    selected: tuple[int, int],
+    tables: Mapping[str, Any],
+    standard_target: Mapping[str, Any] | None = None,
+) -> Any:
     """새 리비전 프리셋 — 불러온 리비전 프리셋 + 고른 조회기간(공정 필터는 저장할 `RQ_REQB` 공정만 —
-    지금 `capture_scenario_preset` 이 세션 칸에서 읽는 것과 같은 거름). 판정 기준 · 표준 목표 칸은
-    새 앱에 아직 화면 값이 없어 불러온 프리셋 그대로다(가정)."""
+    지금 `capture_scenario_preset` 이 세션 칸에서 읽는 것과 같은 거름). 표준 목표 여섯 칸은 그 탭이
+    표준 목표 화면에서 푼 값(`scenario_save.standard_target_fields` — 없으면 불러온 프리셋 그대로),
+    판정 기준 칸은 새 앱에 화면 값이 없어 불러온 프리셋 그대로다(가정)."""
     available = set(tables["RQ_REQB"]["공정"].astype("string").str.strip().dropna().tolist())
     preset = item.base.preset
     return replace(
@@ -1070,6 +1076,7 @@ def _preset(item: pw.PlanWorkspace, selected: tuple[int, int], tables: Mapping[s
         included_processes=tuple(
             dict.fromkeys(str(name) for name in preset.included_processes if str(name) in available)
         ),
+        **dict(standard_target or {}),
     )
 
 
@@ -1154,7 +1161,7 @@ def revision_save_sync(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> dict[
             saved = repository.save_revision(
                 item.base.scenario_id,
                 revision_tables,
-                _preset(item, selected, revision_tables),
+                _preset(item, selected, revision_tables, body.get("standard_target")),
                 revision_name=name,
                 parent_revision_id=item.base.revision_id,
                 note=note_text,

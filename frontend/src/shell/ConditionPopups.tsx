@@ -18,6 +18,8 @@ import { fetchActivation, noticeAlert, usePeriodBounds, useScenarioPicker } from
 import { alertsStore } from '../state/alerts.ts'
 import { writeScreenValue } from '../state/screenValues.ts'
 import { appStore, useApp } from '../state/app.ts'
+import { takeScenarioPopupPreselect } from '../state/scenarioPopup.ts'
+import { readStandardTargetPreset } from '../screens/standard_target_capa/conditions.ts'
 import { MonthRangePicker } from '../ui/stlike/MonthRangePicker.tsx'
 import { clampRange, fromNumber, toNumber } from '../ui/stlike/monthRange.ts'
 import { Badge, Caption, Checkbox, Dialog, Notice, Radio, Segmented, Select, StButton, TextArea, TextInput } from '../ui/stlike/stlike.tsx'
@@ -44,7 +46,14 @@ function SaveSection(props: { state: ScenarioEditsState; onSaved: () => void }) 
     setBusy(true)
     setLine(null)
     try {
-      const reply = await saveScenarioRevision(revision, period, { name, note, discard_confirmed: confirmed })
+      // 표준 목표 여섯 칸(B04) — 이 탭이 이 리비전에서 표준 목표 화면을 열어 푼 값(없으면 null — 불러온 프리셋 그대로).
+      const standardTarget = readStandardTargetPreset(revision)
+      const reply = await saveScenarioRevision(revision, period, {
+        name,
+        note,
+        discard_confirmed: confirmed,
+        standard_target: standardTarget,
+      })
       if (reply.refusal) {
         setLine({ text: reply.refusal.text, kind: reply.refusal.code === 'pending' ? 'warning' : 'error' })
         return
@@ -65,7 +74,7 @@ function SaveSection(props: { state: ScenarioEditsState; onSaved: () => void }) 
         if (reply.ws && before?.texts) {
           queryClient.setQueryData(['load_conversion', 'ws', reply.revision_id], { ...reply.ws, texts: before.texts })
         }
-        appStore.getState().resolve(reply.revision_id, period ?? [0, 0])
+        appStore.getState().saved(reply.revision_id, period ?? [0, 0])
       }
       forgetEditCopies(queryClient, reply.revision_id ?? null)
       await queryClient.invalidateQueries({ queryKey: ['scenario_management'] })
@@ -108,11 +117,13 @@ function SaveSection(props: { state: ScenarioEditsState; onSaved: () => void }) 
 function ScenarioPopup(props: { onClose: () => void; onManagement: (() => void) | null }) {
   const queryClient = useQueryClient()
   const revision = useApp((state) => state.revision)
-  const [scenario, setScenario] = useState<string | null>(null)
-  const [picked, setPicked] = useState<string | null>(null)
+  // HOME 주요 Case 칩이 미리 고른 짝(지금 open_scenario_dialog_on — 「불러오기」 구획으로).
+  const [preselect] = useState(takeScenarioPopupPreselect)
+  const [scenario, setScenario] = useState<string | null>(preselect?.scenario ?? null)
+  const [picked, setPicked] = useState<string | null>(preselect?.revision ?? null)
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [mode, setMode] = useState<string | null>(null)
+  const [mode, setMode] = useState<string | null>(preselect ? 'load' : null)
   const [discard, setDiscard] = useState(false)
   const picker = useScenarioPicker({ revision, period: null }, scenario, true)
   const edits = useScenarioEdits(revision, true)
@@ -121,7 +132,7 @@ function ScenarioPopup(props: { onClose: () => void; onManagement: (() => void) 
   const chosen = picked && data?.revisions.some((item) => item.id === picked) ? picked : (data?.seed ?? null)
   // 저장하지 않은 편집이 있으면 저장 구획으로 연다(지금 open_scenario_dialog — 남기려는 사람이 먼저 할 일이 저장이다).
   const modes = state?.can_save ? state.texts.modes : null
-  const shown = modes ? (mode && modes.includes(mode) ? mode : state?.unsaved ? modes[1] : modes[0]) : null
+  const shown = modes ? (mode === 'load' ? modes[0] : mode && modes.includes(mode) ? mode : state?.unsaved ? modes[1] : modes[0]) : null
   const saving = Boolean(modes && shown === modes[1])
   const gated = needsDiscard(state)
 

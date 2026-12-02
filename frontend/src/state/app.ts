@@ -5,6 +5,7 @@ import { createStore, useStore } from 'zustand'
 import { setEquipmentPairHeader } from '../api/client.ts'
 import type { Conditions } from '../api/types.ts'
 import type { CommonRows, NotedConditions } from '../shell/shownConditions.ts'
+import { releaseOnLoad } from './scenarioRelease.ts'
 
 export type Theme = 'light' | 'dark'
 
@@ -45,8 +46,14 @@ export type AppState = {
   editsGen: number
   bumpEdits: () => void
   resolve: (revision: string | null, period: readonly [number, number]) => void
-  /** 리비전 불러오기 — 고른 리비전과 그 프리셋 조회기간으로 바꾼다(지금 활성화 + 프리셋 적용). */
+  /** 리비전 불러오기 — 고른 리비전과 그 프리셋 조회기간으로 바꾼다(지금 활성화 + 프리셋 적용). 불러오기 횟수(loads)를 올리고
+   *  불러오면 풀 값(UPEH 가정 % — state/scenarioRelease.ts)을 푼다. */
   activate: (revision: string, period: readonly [number, number]) => void
+  /** 불러오기 횟수 — HOME 토글처럼 「보는 내용이 바뀌는 경로」 에서만 푸는 값이 듣는다. 새 리비전 저장(saved)은 올리지 않는다. */
+  loads: number
+  /** 「새 리비전 저장」 — 방금 보던 내용을 그대로 적은 리비전으로 옮긴다(토글 · UPEH 가정을 풀지 않는다 — 지금
+   *  activate_saved_revision(release_toggles=False)). */
+  saved: (revision: string, period: readonly [number, number]) => void
   /** 조회기간 팝업 「적용」. */
   setPeriod: (period: readonly [number, number]) => void
   /** 고른 설비 시나리오 쌍(결정 7 — id 둘). null 이면 새 세션 기본값(최신 공식 발행). 고르면 모든 창구 요청의 머리
@@ -70,7 +77,12 @@ export function createAppStore() {
     editsGen: 0,
     bumpEdits: () => set({ editsGen: get().editsGen + 1 }),
     equipment: null,
-    activate: (revision, period) => set({ revision, period: [period[0], period[1]], resolved: true }),
+    loads: 0,
+    activate: (revision, period) => {
+      set({ revision, period: [period[0], period[1]], resolved: true, loads: get().loads + 1 })
+      releaseOnLoad()
+    },
+    saved: (revision, period) => set({ revision, period: [period[0], period[1]], resolved: true }),
     setPeriod: (period) => set({ period: [period[0], period[1]] }),
     setEquipment: (pair) => {
       // 모든 창구 요청이 이 쌍을 싣는다(설비 화면 · 계산 · 저장이 고른 쌍을 따른다 — 지금 앱 사이드바 쌍과 같은 몫).

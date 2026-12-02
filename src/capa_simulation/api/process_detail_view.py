@@ -2366,12 +2366,20 @@ def view_route(request: Request) -> JSONResponse:
     (`upeh` · `upeh_from` · `upeh_to`). 들어온 길 낱말은 조회기간 `from` 과 겹치므로 `entry` 다."""
     from capa_simulation.api import figures
     from capa_simulation.api.app import _meta, _versions, envelope, refusal
+    from capa_simulation.api.app import database as database_path
 
     query = request.query_params
     mode = figures.parse_mode(query.get("theme"))
     if mode is None:
         return refusal(422, "bad_theme", "테마 값이 아닙니다(light · dark).")
     opened = _opened(request)
+    if isinstance(opened, _NoRevision):
+        # 공식버전 없음 — 거절이 아니라 「올라온 리비전 없음」 장면(빈 상태 회색 줄 · SC-01 · 잠긴 공정 줄 — 결정 9).
+        data = {
+            "blocks": no_revision_blocks(database_path(), opened.selected),
+            "meta": {**_meta(request, opened.selected, None), "theme": mode},
+        }
+        return envelope(data)
     if isinstance(opened, JSONResponse):
         return opened
     try:
@@ -2386,7 +2394,63 @@ def view_route(request: Request) -> JSONResponse:
     return envelope({"blocks": out, "meta": meta}, versions=_versions(opened.source))
 
 
-def _opened(request: Request) -> Done | JSONResponse:
+class _NoRevision:
+    """공식버전이 없어 불러온 리비전이 없는 요청 — 고른(또는 기본) 조회기간을 든다."""
+
+    def __init__(self, selected: tuple[int, int]) -> None:
+        self.selected = selected
+
+
+def no_revision_blocks(database: str, selected: tuple[int, int]) -> dict[str, Any]:
+    """공식버전이 없는 장면 — 지금 화면이 공통 진입에서 멈춘 갈래(빈 상태 회색 줄 · 상태 알림 `SC-01`
+    하나 · 잠긴 공정 줄 「공식버전 없음」 · 카드 표지)."""
+    from capa_simulation.api.shell_status import conditions
+    from capa_simulation.api.static_capa_view import process_labels
+    from capa_simulation.io.reference_cache import NO_OFFICIAL_MESSAGE, NoActiveRevision
+    from capa_simulation.page_bootstrap import (
+        bootstrap_error_message,
+        empty_state,
+        stopped_field_value,
+    )
+    from capa_simulation.sidebar_status import NO_PROCESS_MARK
+
+    message = bootstrap_error_message(
+        NoActiveRevision(NO_OFFICIAL_MESSAGE), labels=process_labels(database)
+    )
+    shell = conditions(None, selected, period=("selected", *selected))
+    value = stopped_field_value(message)
+    rows = [
+        *shell["rows"],
+        {
+            "slug": "process",
+            "name": "공정",
+            "status": None,
+            "value": value,
+            "icon": "account_tree",
+            "pending": False,
+        },
+    ]
+    state = empty_state(message)
+    return {
+        f"{VIEW}/title": {"items": [TITLE]},
+        f"{VIEW}/conditions": {**shell, "rows": rows, "items": [*shell["items"], "공정", value]},
+        f"{VIEW}/alerts": {"items": [_page_error(message, text=ERROR_TEXT)]},
+        f"{VIEW}/error": {
+            "code": ERROR_CODE,
+            "message": message,
+            "stage": "entry",
+            "mark": None,
+            "line": None if state is None else state.line,
+        },
+        f"{VIEW}/card.condition": {
+            "items": [CARD_LABEL, NO_PROCESS_MARK],
+            "label": CARD_LABEL,
+            "icon": CARD_ICON,
+        },
+    }
+
+
+def _opened(request: Request) -> Done | _NoRevision | JSONResponse:
     """질의를 읽고 계산한다 — 들어온 길 낱말은 `entry`(조회기간 `from` 과 겹치지 않게)."""
     from capa_simulation.api.app import database, refusal
 
@@ -2402,8 +2466,8 @@ def _opened(request: Request) -> Done | JSONResponse:
         ref = calc_entry.parse_source(query.get("source"))
         source = calc_entry.open_source(database(), ref)
         selected = calc_entry.selected_period(source, query.get("from"), query.get("to"))
-    except calc_entry.NoRevision as error:
-        return refusal(409, error.code, error.message)
+    except calc_entry.NoRevision:
+        return _NoRevision(calc_entry.default_period(query.get("from"), query.get("to")))
     except calc_entry.SourceError as error:
         return refusal(error.status, error.code, error.message)
     return compute(source, selected, ask, options)
@@ -2416,6 +2480,8 @@ def route_factors_route(request: Request) -> JSONResponse:
     opened = _opened(request)
     if isinstance(opened, JSONResponse):
         return opened
+    if isinstance(opened, _NoRevision):
+        return refusal(409, "no_official", "공식버전이 없습니다.")
     if opened.error is not None or opened.view is None:
         return refusal(409, opened.stage or "stopped", opened.error or NO_PROCESS_TEXT)
     try:
@@ -2451,6 +2517,8 @@ def units_csv_route(request: Request) -> Response:
     opened = _opened(request)
     if isinstance(opened, JSONResponse):
         return opened
+    if isinstance(opened, _NoRevision):
+        return refusal(409, "no_official", "공식버전이 없습니다.")
     if opened.error is not None or opened.view is None:
         return refusal(409, opened.stage or "stopped", opened.error or NO_PROCESS_TEXT)
     made = units_csv(opened)
@@ -2465,6 +2533,8 @@ def sheet_xlsx_route(request: Request) -> Response:
     opened = _opened(request)
     if isinstance(opened, JSONResponse):
         return opened
+    if isinstance(opened, _NoRevision):
+        return refusal(409, "no_official", "공식버전이 없습니다.")
     if opened.error is not None or opened.view is None:
         return refusal(409, opened.stage or "stopped", opened.error or NO_PROCESS_TEXT)
     name, body = sheet_xlsx(opened)

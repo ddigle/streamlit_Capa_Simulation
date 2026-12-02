@@ -813,6 +813,13 @@ def activation_route(request: Request) -> Response:
     지금 `_load_picked_revision` 차례: 목록에 아직 있는가 → 소속 → 막힘 까닭(활성화 **전에**).
     통과하면
     브라우저가 고른 리비전 · 프리셋 조회기간으로 바꾸고, 성공 글은 이 창구가 짓는다."""
+    query = request.query_params
+    return _envelope(activation_payload(query.get("scenario") or "", query.get("revision") or ""))
+
+
+def activation_payload(scenario: str, revision: str) -> dict[str, Any]:
+    """불러오기 확인 몫(사이드바 팝업 · 시나리오 관리 · HOME 주요 Case 칩이 함께 쓴다). 막히면
+    `Refused`."""
     from capa_simulation.components.literal_markdown import literal_markdown
     from capa_simulation.components.scenario_management import (
         ARCHIVE_GONE_MESSAGE,
@@ -822,9 +829,6 @@ def activation_route(request: Request) -> Response:
     from capa_simulation.services.korean_particle import object_particle
     from capa_simulation.services.revision_compatibility import revision_block_reason
 
-    query = request.query_params
-    scenario = query.get("scenario") or ""
-    revision = query.get("revision") or ""
     if not revision:
         raise Refused(422, "missing_revision", "불러올 리비전을 표에서 고르세요.")
     repository = _repository()
@@ -846,14 +850,12 @@ def activation_route(request: Request) -> Response:
     name = snapshot.scenario.scenario_name
     no = snapshot.revision.revision_no
     message = f"{literal_markdown(name)} r{no}{object_particle(str(no))} 불러왔습니다."
-    return _envelope(
-        {
-            "scenario_id": snapshot.scenario.scenario_id,
-            "revision_id": snapshot.revision.revision_id,
-            "period": list(period),
-            "notices": [_notice("success", _plain(message))],
-        }
-    )
+    return {
+        "scenario_id": snapshot.scenario.scenario_id,
+        "revision_id": snapshot.revision.revision_id,
+        "period": list(period),
+        "notices": [_notice("success", _plain(message))],
+    }
 
 
 # --------------------------------------------------------------------------- 공식 이력 · 보관함

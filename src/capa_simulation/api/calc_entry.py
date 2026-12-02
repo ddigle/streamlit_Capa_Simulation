@@ -154,6 +154,11 @@ _BOOTSTRAPPED: set[str] = set()
 _BOOT_LOCK = threading.Lock()
 
 
+def forget_official_recheck() -> None:
+    """30초 칸만 비운다 — 누른 칩이 낡은 공식버전을 들고 있던 때(지금 `forget_intro_summary_check`)."""
+    _RECHECK.forget()
+
+
 def forget_rechecks() -> None:
     """시험 · 새 DB 로 바꿀 때 30초 칸과 부트스트랩 표지를 비운다."""
     _RECHECK.forget()

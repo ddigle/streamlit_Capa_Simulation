@@ -1932,7 +1932,14 @@ def summary_route(request: Request) -> Response:
     )
 
 
+def _chip_routes() -> tuple[Route, ...]:
+    from capa_simulation.api import home_chips
+
+    return home_chips.ROUTES
+
+
 ROUTES: Final[tuple[Route, ...]] = (
+    *_chip_routes(),
     Route(VIEW_PATH, view_route, methods=["GET"]),
     Route(f"{VIEW_PATH}/process-filter", process_filter_route, methods=["GET"]),
     Route(f"{VIEW_PATH}/summary.xlsx", summary_route, methods=["GET"]),

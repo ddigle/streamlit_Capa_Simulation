@@ -53,7 +53,7 @@ function fixture(readOnly = false): SettingsData {
     process_group: { version: 0, caption, groups: ['FRONT', 'PKG'], rows: [{ process: 'DEMO_A', label: 'DEMO A', group: null, absent: false }], has_absent: false },
     comparison: { version: 1, scenarios: [{ id: 's1', name: 'DEMO 시나리오' }], scenario_id: null, revision_id: null, revisions: [], filled: false, note: null },
     main_cases: { version: 1, caption, official: '슬롯 1 · 공식버전: 공식 v1', scenarios: [{ id: 's1', name: 'DEMO 시나리오' }], unset: '지정 안 함', cases: [1, 2].map((n) => ({ case_no: n, head: `슬롯 ${n + 1} · Case${n}`, seen: [null, null], scenario_id: null, revision_id: null, revisions: [], filled: false, vanished: false, error: null })), overlaps: [] },
-    past: { version: 1, caption, tables: [{ name: '월별', title: '월별 Density · Wafer Total', icon: 'calendar_month', columns: ['생산계획년월', 'Density', 'Wafer Total'], caption: 'p', count: 0, rows: [] }] },
+    past: { version: 1, caption, tables: [{ name: '월별', title: '월별 Density · Wafer Total', icon: 'calendar_month', columns: ['생산계획년월', 'Density', 'Wafer Total'], caption: 'p', opening: { code: 'PA-01', kind: 'event', level: 'check', short: 's', full: 'f' }, count: 0, rows: [] }] },
     toggles: { past: true, edp: false, execution: false },
     blocks: {},
     meta: { today: '2026-12-02', period: [202601, 202602], revision: null },

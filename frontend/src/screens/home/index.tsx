@@ -5,7 +5,9 @@
 // 「HOME 설정」 상자 · 팝업(쓰기)은 설정 갈래 몫이다 — 이 화면은 homeStore.openDialog === 'settings' 를 열어 둘 뿐이다.
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ApiError } from '../../api/client.ts'
+import { ApiError, getJson } from '../../api/client.ts'
+import { EDITS_KEY, needsDiscard, type ScenarioEditsState } from '../../api/scenarioEdits.ts'
+import { noticeAlert } from '../../api/scenarioMgmt.ts'
 import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions } from '../../api/types.ts'
 import { PlotlyFigure, type FigurePayload } from '../../charts/index.ts'
@@ -14,15 +16,18 @@ import { appStore, useApp } from '../../state/app.ts'
 import { homeStore, useHome } from '../../state/home.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { homeViewKey, summaryHref, useHomeView, type HomeData, type HomeView } from './api.ts'
+import { checkChip, homeViewKey, summaryHref, useHomeView, type ChipCheck, type HomeData, type HomeView } from './api.ts'
 import { HomeBoard } from './HomeBoard.tsx'
 import { KeyProcessDialog, ProcessFilterDialog } from './HomeDialogs.tsx'
 import { HomeConditionFields, HomeViewCard } from './HomeSidebar.tsx'
 import { HomeSettingsBox } from '../home_settings/index.tsx'
+import { CASES_TAB, openHomeSettings } from '../home_settings/state.ts'
+import { openScenarioPopupOn } from '../../state/scenarioPopup.ts'
 import './home.css'
 import {
   SCREEN,
   type BoardLayout,
+  type Chip,
   type ErrorBlock,
   type PageField,
   type Presets,
@@ -160,17 +165,54 @@ export default function Home() {
   const dumbbellLabel = block<{ items: string[]; caption: string }>(data, 'dumbbell.label')
   const figure = (name: string) => block<FigurePayload>(data, name)
 
-  const switchCase = (target: [string, string]) => {
-    // 칩 = 사이드바에서 그 리비전을 불러온 것과 같다 — 리비전을 바꾸고(조회기간은 그 리비전 프리셋 — 첫 응답이 세운다), 토글 일곱 ·
-    // 판정 대상 · 기준값을 되돌린다(store 구독).
-    appStore.setState({ revision: target[1], period: null })
+  // 칩 = 사이드바에서 그 리비전을 불러온 것과 같다(지금 칩 콜백 `_open_slot` 차례). 누르는 순간 서버가 그린 짝을 지금 짝과 다시
+  // 견주고(낡은 칩 · 보관된 시나리오 · 새 공식버전 — 알림만), 미지정이면 「HOME 설정」 비교 · 주요 Case 탭(그 Case 칸 강조), 저장하지
+  // 않은 편집 · 적용 전 편집이 있으면 사이드바 팝업을 그 짝으로 미리 골라 열고, 아니면 불러온다 — 리비전 · 프리셋 조회기간을 바꾸고
+  // 토글 일곱 · 판정 대상 · 기준값 · UPEH 가정을 되돌리며(불러오기 횟수 구독) 성공 글(FL-01)을 알림창에 낸다. 막힌 리비전(옛
+  // 리비전 호환)은 앞 시나리오에 남고 그 까닭을 알린다.
+  const pressing = useRef(false)
+  const pressCase = async (index: number, chip: Chip) => {
+    if (pressing.current) return
+    pressing.current = true
+    const say = (notices: ChipCheck['notices']) =>
+      alertsStore.getState().ingest((notices ?? []).map((item) => noticeAlert(item)), { title: TITLE, href: '' })
+    try {
+      const edits = () =>
+        queryClient.fetchQuery({
+          queryKey: [EDITS_KEY, revision],
+          queryFn: () => getJson<ScenarioEditsState>(`/scenario-edits/state${revision ? `?source=revision:${revision}` : ''}`),
+          staleTime: 0,
+        })
+      // 칠한 칩(이미 보는 Case)은 편집이 없으면 아무것도 하지 않는다 — 다시 불러오면 조회기간 · 공정 필터가 리비전 프리셋으로 돌아간다.
+      if (chip.painted && !needsDiscard(await edits())) return
+      const answer = await checkChip(index, chip.target)
+      if (answer.action === 'settings') {
+        openHomeSettings(CASES_TAB, answer.case)
+        return
+      }
+      if (answer.action !== 'load' || !answer.scenario_id || !answer.revision_id || !answer.period) {
+        say(answer.notices)
+        return
+      }
+      if (needsDiscard(await edits())) {
+        openScenarioPopupOn(answer.scenario_id, answer.revision_id)
+        return
+      }
+      appStore.getState().activate(answer.revision_id, answer.period)
+      say(answer.notices)
+      await queryClient.invalidateQueries({ queryKey: ['scenario_management'] })
+    } catch (failure) {
+      say([{ kind: 'warning', text: failure instanceof ApiError ? (failure.detail ?? SHELL_TEXT.failed) : SHELL_TEXT.failed }])
+    } finally {
+      pressing.current = false
+    }
   }
 
   return (
     <div className="capa-home" data-testid="home">
       <h1 className="capa-sr-only">{block<{ items: string[] }>(data, 'title')?.items[0] ?? 'Capa LOB Summary'}</h1>
       {fields.length ? <HomeConditionFields fields={fields} locked={Boolean(error)} /> : null}
-      {card ? <HomeViewCard card={card} onCase={switchCase} /> : null}
+      {card ? <HomeViewCard card={card} onCase={pressCase} /> : null}
       {query.isError ? (
         <div className="capa-data-error" role="alert">
           {(query.error instanceof ApiError ? query.error.detail : null) ?? SHELL_TEXT.failed}

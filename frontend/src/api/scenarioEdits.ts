@@ -80,10 +80,20 @@ export async function discardScenarioEdits(queryClient: QueryClient): Promise<vo
   forgetEditCopies(queryClient)
 }
 
+/** 리비전 프리셋에 실을 표준 목표 여섯 칸(B04 — 그 탭이 표준 목표 화면에서 푼 값, 열지 않았으면 null = 불러온 프리셋 그대로). */
+export type StandardTargetPreset = {
+  start: string | null
+  end: string | null
+  processes: string[]
+  show_detail: boolean
+  detail_level: string
+  output_metric: string
+}
+
 export function saveScenarioRevision(
   revision: string | null,
   period: readonly [number, number] | null,
-  fields: { name: string; note: string; discard_confirmed: boolean },
+  fields: { name: string; note: string; discard_confirmed: boolean; standard_target?: StandardTargetPreset | null },
 ): Promise<SaveReply> {
   return post<SaveReply>('/scenario-edits/revision', {
     ...fields,

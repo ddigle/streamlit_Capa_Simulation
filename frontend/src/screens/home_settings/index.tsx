@@ -13,6 +13,7 @@ import { PageBoxSlotContext } from '../../shell/slots.tsx'
 import { useApp } from '../../state/app.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { refusalText, useHomeSettings, useHomeSettingsBox, type Toggles } from './api.ts'
+import { alertsStore } from '../../state/alerts.ts'
 import { CasesTab } from './CasesTab.tsx'
 import { DisplayTab } from './DisplayTab.tsx'
 import { MonthlyTab, ThresholdTab } from './MonthlyTabs.tsx'
@@ -49,8 +50,13 @@ export function HomeSettingsBox(props: BoxProps) {
   const drafts = usePastDraft()
   const pending = hasPastDraft(drafts)
   const texts = useHomeSettingsBox().data?.texts ?? null
-  const stopped = props.stopped ?? false
-  const tip = stopped ? (texts?.stopped_help ?? '') : pending ? (texts?.pending_help ?? '') : (texts?.box_help ?? '')
+  // 팝업 재료가 계산 멈춤(`stopped`)을 말하면 HOME 이 넘긴 값이 없어도 상자를 잠근다 — 지금 화면은 멈춘 회차에 팝업을 열 수 없다.
+  const serverStopped = useHomeSettings(source, props.toggles ?? null, open).data?.stopped ?? null
+  const stopped = (props.stopped ?? false) || Boolean(serverStopped)
+  useEffect(() => {
+    if (stopped && open) closeHomeSettings()
+  }, [stopped, open])
+  const tip = stopped ? (serverStopped ?? texts?.stopped_help ?? '') : pending ? (texts?.pending_help ?? '') : (texts?.box_help ?? '')
   const box = (
     <div className="hs-settings-box" data-key={`sidebar_dialog_box_home_settings${pending ? '_pending' : ''}`} data-pending={pending || undefined}>
       <button
@@ -108,8 +114,13 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
   const dismiss = () => {
     if (!hiding.current) closeHomeSettings()
   }
-  const data = settings.data
+  const failed = settings.data?.error ?? null
+  const data = failed ? undefined : settings.data
   const tabs = data?.texts.tabs ?? []
+  // 공용 프로필을 읽지 못하면 지금 화면처럼 「데이터 Error」 마크와 HM-01 알림(알림창 · Alarm)이다.
+  useEffect(() => {
+    if (failed) alertsStore.getState().ingest([failed.note], { title: 'HOME', href: '' })
+  }, [failed])
   return (
     <dialog
       ref={dialog}
@@ -163,6 +174,13 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
               <PastTab data={data} profile={data.past} />
             </TabPanel>
           </>
+        ) : props.open && failed ? (
+          <span className="capa-data-error-mark" data-code={failed.code} data-key="capa-data-error-mark">
+            <span className="capa-data-error-mark-icon" aria-hidden="true">
+              !
+            </span>
+            {failed.mark}
+          </span>
         ) : props.open && settings.isError ? (
           <p className="hs-notice hs-notice-error" role="alert">
             <Icon name="error" />

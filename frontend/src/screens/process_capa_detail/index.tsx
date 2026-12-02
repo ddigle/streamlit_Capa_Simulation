@@ -44,6 +44,9 @@ import {
 } from './state.ts'
 import { useDraftMarkText } from '../../state/draftSource.ts'
 
+/** 가용설비 현황 화면 id — 그 화면 index.tsx 의 탭 값 칸(`tab` · `summaryTab`)과 같은 칸에 적는다. */
+const GAP_SCREEN = 'available_equipment_status'
+
 /** 지금 주소(경로 + 질의) — 뒤로 · 앞으로 · 다른 화면의 링크(go)가 바꾼다. 숨은 동안은 듣지 않고 다시 보일 때 견준다. */
 function subscribeAddress(notify: () => void): () => void {
   window.addEventListener('popstate', notify)
@@ -428,11 +431,11 @@ export default function ProcessCapaDetail() {
           onGo={go}
           onShortening={openShortening}
           onGap={() => {
-            // 「Static 대비 일정」 은 Summary 안쪽 탭 — 바깥 · 안쪽 기억 칸을 함께 적고 연다(지금 remembered_tab_key 둘 · 위젯 · 거름은
-            // 건드리지 않는다).
-            writeScreenValue('available_equipment_status', 'tab', 'summary')
-            writeScreenValue('available_equipment_status', 'summaryTab', 'gap')
-            go(hrefFor('available_equipment_status'))
+            // 「Static 대비 일정」 은 Summary 안쪽 탭이다 — 가용설비 현황의 바깥 · 안쪽 탭 기억 칸을 함께 적고 옮긴다(지금
+            // remembered_tab_key(EQUIPMENT_TAB_KEY · EQUIPMENT_SUMMARY_TAB_KEY) — 그 화면의 고르기 · 거르기는 건드리지 않는다).
+            writeScreenValue(GAP_SCREEN, 'tab', 'summary')
+            writeScreenValue(GAP_SCREEN, 'summaryTab', 'gap')
+            go(hrefFor(GAP_SCREEN))
           }}
         />
       ) : null}

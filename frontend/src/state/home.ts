@@ -1,7 +1,7 @@
 // HOME 보는 조건(결정 7 — 브라우저 · 이 탭) — 토글 일곱 · 제품별 비중 단위 · 볼 히트맵 프리셋 · 공정 필터 판정 대상(포함 목록 + 본 공정)
 // · 비교 짝 · 「라인 그룹」 기준값. HOME 지역 값이 아니다 — 공정 Capa 상세 · 필요 단축 일정이 토글을 읽으므로 화면 밖 저장소에 둔다.
 // 토글 키는 파이썬 세션 계약 이름 그대로다(home_state.py — 다른 화면이 같은 이름으로 읽는다).
-// 리비전이 바뀌면(칩 · 사이드바 불러오기) 토글 일곱만 기본값으로 · 판정 대상 · 본 공정 · 기준값을 비운다(scenario_activation 의
+// 리비전을 불러오면(칩 · 사이드바 불러오기) 토글 일곱만 기본값으로 · 판정 대상 · 본 공정 · 기준값을 비운다(scenario_activation 의
 // 「활성 시나리오 바뀜」 규칙 — 제품별 비중 단위 · 프리셋 · 비교 짝은 남는다). 「HOME 설정」 팝업 열림 · 탭은 설정 갈래가 읽는 이음매다.
 import { createStore, useStore } from 'zustand'
 import { appStore } from './app.ts'
@@ -113,7 +113,9 @@ export function useHome<T>(pick: (state: HomeState) => T): T {
   return useStore(homeStore, pick)
 }
 
-// 리비전이 바뀌면(첫 세움은 빼고) 시나리오 활성화 규칙대로 되돌린다.
+// 리비전을 불러오면(칩 · 사이드바 · 시나리오 관리 · 복제 — 같은 리비전을 다시 불러와도) 시나리오 활성화 규칙대로 되돌린다.
+// 같은 시나리오의 새 리비전 저장은 방금 보던 내용을 적은 것이라 토글 · 판정 대상 · 기준값을 그대로 둔다(지금
+// _release_stale_ui_state(release_toggles=False)).
 appStore.subscribe((state, previous) => {
-  if (previous.resolved && state.revision !== previous.revision) homeStore.getState().resetForScenario()
+  if (state.loads !== previous.loads) homeStore.getState().resetForScenario()
 })

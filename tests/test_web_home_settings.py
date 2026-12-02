@@ -482,3 +482,46 @@ def test_the_box_part_carries_only_box_texts_without_a_calculation(host: Any) ->
     data = json.loads(response.body)["data"]
     assert data["texts"]["title"] == "HOME 설정"
     assert set(data) == {"read_only", "texts"}
+
+
+def test_past_data_paste_box_says_its_rules_by_alert_and_serves_its_template(host: Any) -> None:
+    """칸을 편 회차의 알림은 PA-01(되돌릴 수 없는 덮어쓰기 + 그 표 규칙 — 칸 안 글 없음), 양식은 작업 줄의 「CSV 양식
+    다운로드」 — 저장본(비면 예시 행)을 `PAST_<표>.csv` 로(지금 past_table_csv · tests/test_past_data.py)."""
+    from urllib.parse import quote
+
+    from capa_simulation.components.past_data_management import PAST_REPLACE_NOTICE, PAST_TABLE_SPECS
+    from capa_simulation.components.table_toolbar import CSV_TEMPLATE_LABEL
+
+    data = _get(host)
+    assert data["texts"]["past"]["template"] == CSV_TEMPLATE_LABEL
+    by_name = {table["name"]: table for table in data["past"]["tables"]}
+    for spec in PAST_TABLE_SPECS:
+        opening = by_name[spec.name]["opening"]
+        assert (opening["code"], opening["flash"]) == ("PA-01", "warning")
+        assert opening["full"].startswith(PAST_REPLACE_NOTICE.split("—")[0].strip()[:10])
+        assert "통째로 바뀝니다" in opening["full"]
+        response = http(host, "GET", f"/api/v1/profiles/past-data/template.csv?table={quote(spec.name)}")
+        assert response.status == 200
+        assert "PAST_" in dict(response.headers).get("content-disposition", "")
+        first_line = response.body.decode("utf-8-sig").splitlines()[0]
+        assert first_line.split(",") == list(spec.columns)
+    assert http(host, "GET", f"/api/v1/profiles/past-data/template.csv?table={quote('없음')}").status == 422
+
+
+def test_a_profile_read_failure_is_an_hm01_mark_not_a_500(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """공용 프로필을 읽지 못하면 지금 화면처럼 「데이터 Error」 마크 + HM-01 알림(500 이 아니다)."""
+    import duckdb
+
+    from capa_simulation.api import home_settings
+
+    def broken(_request: Any) -> dict[str, Any]:
+        raise duckdb.IOException("IO Error: Could not set lock on file")
+
+    monkeypatch.setattr(home_settings, "settings_data", broken)
+    response = http(host, "GET", "/api/v1/home/settings")
+    assert response.status == 200
+    error = json.loads(response.body)["data"]["error"]
+    assert error["code"] == "HM-01" and error["mark"]
+    assert error["note"]["code"] == "HM-01"

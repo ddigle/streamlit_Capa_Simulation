@@ -191,10 +191,55 @@ def discard() -> dict[str, Any]:
     return {"discarded": True}
 
 
+# 리비전 프리셋에 싣는 표준 목표 여섯 칸(B04 — 지금 `capture_scenario_preset` 이 세션 칸에서 읽는 것).
+STANDARD_TARGET_FIELDS: Final = (
+    "start",
+    "end",
+    "processes",
+    "show_detail",
+    "detail_level",
+    "output_metric",
+)
+
+
+def standard_target_fields(raw: Any) -> dict[str, Any] | None:
+    """본문 `standard_target`(그 탭이 표준 목표 화면에서 푼 여섯 칸) → `ScenarioPreset` 칸. 비면 None —
+    그 탭이 이 리비전에서 표준 목표를 연 적이 없으면 불러온 프리셋 그대로다(지금 「한 번도 열지 않은
+    세션이 저장해도 직전 설정이 날아가지 않게」). 꼴이 다르면 `SaveError` 422."""
+    from datetime import date
+
+    if raw is None:
+        return None
+    if not isinstance(raw, Mapping) or set(raw) != set(STANDARD_TARGET_FIELDS):
+        raise SaveError(422, "bad_standard_target", "표준 목표 칸 꼴이 다릅니다.")
+
+    def day(value: Any) -> date | None:
+        if value is None:
+            return None
+        try:
+            return date.fromisoformat(str(value))
+        except ValueError as error:
+            raise SaveError(422, "bad_standard_target", f"표준 목표 조회일이 날짜가 아닙니다: {value}") from error
+
+    processes = raw["processes"]
+    if not isinstance(processes, list) or not all(isinstance(item, str) for item in processes):
+        raise SaveError(422, "bad_standard_target", "표준 목표 공정 꼴이 다릅니다.")
+    return {
+        "standard_target_start_date": day(raw["start"]),
+        "standard_target_end_date": day(raw["end"]),
+        "standard_target_processes": tuple(dict.fromkeys(item.strip() for item in processes if item.strip())),
+        "standard_target_show_detail": bool(raw["show_detail"]),
+        "standard_target_detail_level": str(raw["detail_level"]),
+        "standard_target_output_metric": str(raw["output_metric"]),
+    }
+
+
 def save(body: Mapping[str, Any]) -> dict[str, Any]:
-    """그 리비전의 편집본을 한 리비전으로 — 생산 계획 신규 리비전 저장과 같은 판정 · 글."""
+    """그 리비전의 편집본을 한 리비전으로 — 생산 계획 신규 리비전 저장과 같은 판정 · 글. 본문
+    `standard_target` 이 있으면 새 리비전 프리셋의 표준 목표 여섯 칸을 그것으로(B04)."""
     from capa_simulation.api import production_plan
 
+    body = {**body, "standard_target": standard_target_fields(body.get("standard_target"))}
     source = body.get("source")
     item = production_plan._open_workspace(source if isinstance(source, str) else None)
     if body.get("expected_epoch") is None:

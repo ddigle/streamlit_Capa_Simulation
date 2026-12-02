@@ -1,9 +1,10 @@
 // `Past Data` 탭 — 맨 위 작업 줄(과거 구간 저장 + 변경 메모)과 세 표 상자(월별 · 계획 · 확보율). 표마다 「Excel 붙여넣기」 를 누르면 그
 // 상자 안에 붙여넣기 칸이 펴지고(한 번에 한 표), 「붙여넣기 읽기」 가 서버에서 읽어(쓰지 않음 — F13) 브라우저 대기로 든다(Q8 가).
 // 저장은 대기 표만 갈아 끼우고 나머지는 서버가 DB 에서 다시 읽은 저장본으로 합친다(F14 — 지금 merged_past_tables).
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { alertsStore } from '../../state/alerts.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { refusalText, send, type Past, type PastTable, type SettingsData } from './api.ts'
+import { pastTemplateHref, refusalText, send, type Past, type PastTable, type SettingsData } from './api.ts'
 import { Box, Button, Caption, Heading, NoticeLine, SaveRow, useNote, useSaver } from './parts.tsx'
 import { hasPastDraft, pastDraft, usePastDraft, type PendingTable } from './pending.ts'
 
@@ -45,6 +46,10 @@ function PastTableBox(props: { data: SettingsData; table: PastTable; pending: Pe
   const [expanded, setExpanded] = useState(false)
   const reader = useSaver(`past_read_${table.name}`, '읽지 못했습니다')
   const readOnly = props.data.read_only
+  // 칸을 편 회차에 한 번 알린다(지금 announce_on_open — 닫았다 다시 펴면 다시).
+  useEffect(() => {
+    if (props.open && !readOnly) alertsStore.getState().ingest([table.opening], { title: 'HOME', href: '' })
+  }, [props.open, readOnly, table.opening])
   const current = pending ?? { columns: table.columns, rows: table.rows }
   const counts = `저장 ${table.count.toLocaleString('ko-KR')}행${pending ? ` · 대기 ${pending.rows.length.toLocaleString('ko-KR')}행` : ''}`
   const read = async () => {
@@ -88,10 +93,15 @@ function PastTableBox(props: { data: SettingsData; table: PastTable; pending: Pe
             placeholder={table.columns.join('\t')}
             onChange={(event) => setText(event.target.value)}
           />
-          <p className="hs-caption">{`${t.replace_notice} ${table.caption}`}</p>
+          {/* 작업 줄 — 「붙여넣기 읽기」 · 「닫기」 오른쪽에 양식 내려받기(지금 paste_action_row). 덮어쓰기 · 양식 규칙은 칸을 편 회차의
+              알림(PA-01)이 말한다 — 칸 안에 글을 두지 않는다. */}
           <div className="hs-row hs-row-center">
-            <Button name={`home_past_clipboard_${table.name}_read`} label={t.read ?? ''} icon="input" primary onClick={() => void read()} />
+            <Button name={`home_past_clipboard_${table.name}_read`} label={t.read ?? ''} icon="content_paste" primary onClick={() => void read()} />
             <Button name={`home_past_clipboard_${table.name}_close`} label={t.close ?? ''} icon="close" onClick={() => props.onOpen(null)} />
+            <a className="hs-button" data-key={`home_past_download_${table.name}`} href={pastTemplateHref(table.name)} download={`PAST_${table.name}.csv`}>
+              <Icon name="download" />
+              <span>{t.template ?? 'CSV 양식 다운로드'}</span>
+            </a>
           </div>
         </div>
       ) : null}

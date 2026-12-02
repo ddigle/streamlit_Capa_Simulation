@@ -5,9 +5,8 @@ import { useEffect } from 'react'
 import { SidebarCard, SidebarPageCondition } from '../../shell/slots.tsx'
 import { homeStore, useHome } from '../../state/home.ts'
 import { sharedProcessStore } from '../../state/sharedProcess.ts'
-import { CASES_TAB, openHomeSettings } from '../home_settings/state.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { applyDialogSelection, SCREEN, type ChipField, type LineClass, type PageField, type ViewCard } from './types.ts'
+import { applyDialogSelection, SCREEN, type Chip, type ChipField, type LineClass, type PageField, type ViewCard } from './types.ts'
 
 function ConditionField(props: { field: PageField; onOpen?: (() => void) | undefined }) {
   const { field } = props
@@ -44,7 +43,7 @@ export function HomeConditionFields(props: { fields: PageField[]; locked: boolea
   )
 }
 
-function Chips(props: { field: ChipField; onPress: (target: [string, string]) => void }) {
+function Chips(props: { field: ChipField; onPress: (index: number, chip: Chip) => void }) {
   return (
     <div className="capa-pill-field" data-key="home_main_case_field">
       <div className="capa-pill-name" data-key="condition_name_main_case">
@@ -52,7 +51,7 @@ function Chips(props: { field: ChipField; onPress: (target: [string, string]) =>
         {props.field.status ? <span className="capa-pill-status">{props.field.status}</span> : null}
       </div>
       <div className="capa-pill-row" data-key="home_main_case_chips">
-        {props.field.items.map((chip) => (
+        {props.field.items.map((chip, index) => (
           <button
             key={chip.key}
             type="button"
@@ -62,17 +61,8 @@ function Chips(props: { field: ChipField; onPress: (target: [string, string]) =>
             data-dashed={chip.dashed || undefined}
             disabled={chip.disabled}
             title={chip.help}
-            onClick={() => {
-              if (chip.target) {
-                // 칠한 칩(이미 보는 Case)을 다시 눌러도 편집이 없으면 아무것도 하지 않는다 — 다시 불러오면 조회기간 · 공정 필터가
-                // 리비전 프리셋으로 돌아간다.
-                if (!chip.painted) props.onPress(chip.target)
-              } else if (chip.dashed) {
-                // 미지정 칩 — 「HOME 설정」 팝업의 비교 · 주요 Case 탭을 그 Case 칸 강조로 연다(설정 갈래 이음매).
-                const caseNo = /case(\d+)$/.exec(chip.key)?.[1]
-                openHomeSettings(CASES_TAB, caseNo ? Number(caseNo) : undefined)
-              }
-            }}
+            // 누르면 화면이 서버에 그린 짝을 다시 견주게 한다(지금 칩 콜백 — 낡은 칩 · 보관된 시나리오 · 새 공식버전 · 막힌 리비전).
+            onClick={() => props.onPress(index, chip)}
           >
             {chip.text}
           </button>
@@ -159,7 +149,7 @@ function Toggle(props: { label: string; checked: boolean; disabled: boolean; hel
   )
 }
 
-export function HomeViewCard(props: { card: ViewCard; onCase: (target: [string, string]) => void }) {
+export function HomeViewCard(props: { card: ViewCard; onCase: (index: number, chip: Chip) => void }) {
   const { card } = props
   const toggles = useHome((state) => state.toggles)
   const basis = useHome((state) => state.basis)

@@ -51,12 +51,15 @@ export function HelpTip(props: { text: string; label?: string | undefined }) {
   )
 }
 
-/** 풍선을 단 단추 감싸개 — 꺼진 단추는 마우스 사건을 받지 않으므로 바깥 칸이 풍선을 든다. */
-export function Tipped(props: { tip: string | null | undefined; children: ReactNode }) {
+/** 풍선을 단 단추 감싸개 — 꺼진 단추는 마우스 사건도 키보드 초점도 받지 않으므로 바깥 칸이 풍선을 든다. 꺼진 단추면 감싸개가
+ *  Tab 차례에 들어 키보드로도 까닭 풍선이 선다(설계 규칙 UI-INP-07 — 지금 Streamlit 꺼진 단추 help 풍선의 키보드 몫). */
+export function Tipped(props: { tip: string | null | undefined; disabled?: boolean | undefined; children: ReactNode }) {
   const id = useId()
   if (!props.tip) return <>{props.children}</>
   return (
-    <span className="hs-tipped" tabIndex={-1} aria-describedby={id}>
+    // 꺼진 단추는 초점을 받지 않아 감싸개가 Tab 차례에 든다 — 까닭 풍선을 키보드로 여는 자리(단추 자체는 disabled 그대로).
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+    <span className="hs-tipped" tabIndex={props.disabled ? 0 : -1} aria-describedby={id} data-disabled={props.disabled || undefined}>
       {props.children}
       <span role="tooltip" id={id} className="hs-tip">
         {props.tip}
@@ -88,7 +91,11 @@ export function Button(props: {
       <span>{props.label}</span>
     </button>
   )
-  return <Tipped tip={props.tip}>{button}</Tipped>
+  return (
+    <Tipped tip={props.tip} disabled={props.disabled || props.busy}>
+      {button}
+    </Tipped>
+  )
 }
 
 export function NoticeLine(props: { notice: Notice; icon?: string | undefined }) {

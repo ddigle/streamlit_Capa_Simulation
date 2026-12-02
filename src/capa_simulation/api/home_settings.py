@@ -37,7 +37,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from capa_simulation.api import calc_entry
@@ -252,6 +252,7 @@ def texts() -> dict[str, Any]:
     from capa_simulation.components import home_preference as pref
     from capa_simulation.components import home_settings as box
     from capa_simulation.components import past_data_management as past
+    from capa_simulation.components.table_toolbar import CSV_TEMPLATE_LABEL as csv_template_label
     from capa_simulation.components import process_group_editor as group
     from capa_simulation.home_state import HOME_SETTINGS_TAB_LABELS
     from capa_simulation.services.key_process import KEY_PROCESS_LIMIT, PRESET_NAME_LIMIT
@@ -380,7 +381,7 @@ def texts() -> dict[str, Any]:
             "paste": "Excel 붙여넣기",
             "read": "붙여넣기 읽기",
             "close": "닫기",
-            "template": "양식 내려받기",
+            "template": csv_template_label,
             "replace_notice": past.PAST_REPLACE_NOTICE,
             "saved": "과거 구간을 공용 설정으로 저장했습니다.",
         },
@@ -876,6 +877,39 @@ def _main_cases_view(repository: Any, database: str) -> dict[str, Any]:
     }
 
 
+def _past_opening(spec: Any) -> dict[str, Any]:
+    """붙여넣기 칸을 편 회차의 알림(`PA-01` — 지금 `paste_form.announce_on_open`): 되돌릴 수 없는
+    덮어쓰기와 그 표의 양식 규칙. 칸 안에는 글을 두지 않는다(UI-NTF-09)."""
+    from capa_simulation import alerts
+    from capa_simulation.components.past_data_management import PAST_REPLACE_NOTICE
+    from capa_simulation.components.paste_form import PASTE_OPENING_ALERT
+
+    entry = alerts.spec(PASTE_OPENING_ALERT)
+    plain = alerts.plain_text(f"{PAST_REPLACE_NOTICE} {spec.caption}")
+    return {
+        "code": PASTE_OPENING_ALERT,
+        "kind": entry.kind,
+        "level": entry.level,
+        "short": alerts.short_text(plain),
+        "full": plain,
+        "flash": "warning",
+    }
+
+
+def past_template(name: str) -> tuple[str, bytes]:
+    """`Past Data` 붙여넣기 칸 작업 줄의 「CSV 양식 다운로드」 — 저장본(비면 예시 행)을 양식으로
+    (지금 `past_table_csv` · 파일 이름 `PAST_<표>.csv`)."""
+    from capa_simulation.persistence.cache import load_global_past_data
+    from capa_simulation.services.past_data import past_sample_rows, past_table_to_csv
+
+    spec = _past_spec(name)
+    profile = load_global_past_data(_database())
+    stored = {"월별": profile.monthly, "계획": profile.plan_detail, "확보율": profile.securement}
+    frame = stored[spec.name]
+    body = past_table_to_csv(frame if not frame.empty else past_sample_rows(spec.columns), spec.columns)
+    return f"PAST_{spec.name}.csv", body
+
+
 def _past_view(profile: Any) -> dict[str, Any]:
     from capa_simulation.components.past_data_management import PAST_TABLE_SPECS
 
@@ -890,6 +924,7 @@ def _past_view(profile: Any) -> dict[str, Any]:
                 "icon": spec.icon.removeprefix(":material/").removesuffix(":"),
                 "columns": list(spec.columns),
                 "caption": spec.caption,
+                "opening": _past_opening(spec),
                 "count": len(stored[spec.name]),
                 "rows": _frame_rows(stored[spec.name], spec.columns),
             }
@@ -1119,14 +1154,33 @@ def box_data() -> dict[str, Any]:
     }
 
 
+READ_FAILED_TEXT = "HOME 설정을 읽지 못했습니다"
+
+
+def read_failure(message: str) -> dict[str, Any]:
+    """공용 프로필을 읽지 못한 팝업 — 500 대신 지금 화면 꼴(「데이터 Error」 마크 + `HM-01` 알림 —
+    `render_data_error(code="HM-01")`)."""
+    from capa_simulation.components.data_error_mark import MARK_LABEL, data_error_note
+
+    note = dict(data_error_note(message, code="HM-01", text=READ_FAILED_TEXT))  # type: ignore[arg-type]
+    if not note.get("page"):
+        note["page"], note["href"] = "HOME", ""
+    return {"error": {"code": "HM-01", "mark": MARK_LABEL, "message": message, "note": note}}
+
+
 def settings_route(request: Request) -> JSONResponse:
-    """F01 — 「HOME 설정」 팝업 재료(읽기만 — 쓰지 않는다). `?part=box` 면 상자 글만."""
+    """F01 — 「HOME 설정」 팝업 재료(읽기만 — 쓰지 않는다). `?part=box` 면 상자 글만. 공용 프로필을
+    읽지 못하면 200 과 함께 `error`(HM-01 마크 · 알림)."""
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
+
     try:
         if request.query_params.get("part") == "box":
             return _envelope(box_data())
         return _envelope(settings_data(request))
     except calc_entry.SourceError as exc:
         return _refusal(exc.status, exc.code, exc.message)
+    except BOOTSTRAP_ERRORS as exc:
+        return _envelope(read_failure(bootstrap_error_message(exc)))
 
 
 # --------------------------------------------------------------------------- 쓰기 — 판정 기준
@@ -1734,6 +1788,26 @@ def save_past(payload: dict[str, Any]) -> JSONResponse:
     return _saved("과거 구간을 공용 설정으로 저장했습니다.", saved)
 
 
+def past_template_route(request: Request) -> Response:
+    """`GET /profiles/past-data/template.csv?table=` — 양식 CSV(읽기 — 등급 벽 없음, 지금 화면도
+    칸을 편 사람 누구나 받는다)."""
+    from urllib.parse import quote
+
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
+
+    try:
+        name, body = past_template(request.query_params.get("table") or "")
+    except Refused as error:
+        return _refusal(error.status, error.code, error.message)
+    except BOOTSTRAP_ERRORS as exc:
+        return _refusal(500, "read_failed", bootstrap_error_message(exc))
+    return Response(
+        body,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"},
+    )
+
+
 # --------------------------------------------------------------------------- 경로
 def routes() -> list[Route]:
     """`/api/v1` 아래 경로 — 읽기 F01 · 쓰기 F02 ~ F14(F09 Admin 읽기는 Admin 갈래 몫)."""
@@ -1749,6 +1823,7 @@ def routes() -> list[Route]:
         Route("/profiles/process-group", _write_route(save_process_group), methods=["PUT"]),
         Route("/profiles/comparison", _write_route(save_comparison), methods=["PUT"]),
         Route("/profiles/main-case/{case_no}", _write_route(save_main_case), methods=["PUT"]),
+        Route("/profiles/past-data/template.csv", past_template_route, methods=["GET"]),
         Route("/profiles/past-data/parse", _write_route(parse_past), methods=["POST"]),
         Route("/profiles/past-data", _write_route(save_past), methods=["PUT"]),
     ]

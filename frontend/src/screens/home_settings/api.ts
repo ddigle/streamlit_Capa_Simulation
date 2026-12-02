@@ -4,6 +4,7 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, getJson } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
+import type { AlertNote } from '../../api/types.ts'
 import { invalidateSharedData } from '../../api/queries.ts'
 import { sourceText } from '../../state/draftSource.ts'
 
@@ -89,14 +90,23 @@ export type PastTable = {
   icon: string
   columns: string[]
   caption: string
+  /** 칸을 편 회차의 알림(PA-01 — 되돌릴 수 없는 덮어쓰기와 이 표의 양식 규칙). */
+  opening: AlertNote
   count: number
   rows: (string | number | null)[][]
+}
+
+/** 붙여넣기 칸 작업 줄의 「CSV 양식 다운로드」 주소(저장본 · 비면 예시 행 — 지금 past_table_csv). */
+export function pastTemplateHref(table: string): string {
+  return `${API_PREFIX}/profiles/past-data/template.csv?table=${encodeURIComponent(table)}`
 }
 export type Past = { version: number; caption: string; tables: PastTable[] }
 
 export type SettingsData = {
   read_only: boolean
   stopped: string | null
+  /** 공용 프로필을 읽지 못한 팝업(HM-01 — 마크 · 알림). 있으면 다른 칸은 없다. */
+  error?: { code: string; mark: string; message: string; note: AlertNote }
   texts: Texts
   inputs: { months: number[]; month_labels: string[]; processes: Option[]; notices: Notice[] }
   threshold: Threshold

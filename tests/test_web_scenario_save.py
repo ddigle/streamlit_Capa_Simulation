@@ -338,3 +338,41 @@ def test_both_screens_changing_one_table_save_once_with_both(host: Any) -> None:
     )
     others = frame[frame["생산계획년월"].astype(int) != month]
     assert (others[product].astype(str) == "DEMO_VP_OVERLAP").any()
+
+
+def test_the_standard_target_six_fields_ride_into_the_saved_preset(host: Any) -> None:
+    """B04 — 사이드바 「새 리비전 저장」 은 그 탭이 표준 목표 화면에서 푼 여섯 칸을 새 리비전 프리셋에 싣는다(지금
+    capture_scenario_preset). 지금 앱이 불러올 때 읽는 저장소 값(`load_revision().preset`)으로 확인한다. 비면 불러온 프리셋
+    그대로, 꼴이 다르면 422."""
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    revision = _revision(host)
+    repository = get_scenario_repository(str(settings.DUCKDB_PATH.resolve()))
+    base = repository.load_revision(revision).preset
+    fields = {
+        "start": "2026-03-02",
+        "end": "2026-04-26",
+        "processes": [*base.included_processes[:2]],
+        "show_detail": True,
+        "detail_level": "제품",
+        "output_metric": base.standard_target_output_metric,
+    }
+    payload = {"source": f"revision:{revision}", "name": "표준 목표 칸", "note": "", "standard_target": fields}
+    status, body = _call(host, "POST", "/scenario-edits/revision", {**payload, "standard_target": {"start": "x"}})
+    assert (status, body["error"]) == (422, "bad_standard_target")
+    status, body = _call(host, "POST", "/scenario-edits/revision", payload)
+    assert status == 200 and body["data"]["saved"] is True, body
+    saved = repository.load_revision(body["data"]["revision_id"]).preset
+    assert saved.standard_target_start_date.isoformat() == "2026-03-02"
+    assert saved.standard_target_end_date.isoformat() == "2026-04-26"
+    assert saved.standard_target_processes == tuple(fields["processes"])
+    assert saved.standard_target_show_detail is True
+    assert saved.standard_target_detail_level == "제품"
+    # 표준 목표를 열지 않은 탭(null)은 불러온 프리셋 그대로 싣는다 — 바꾼 것이 없으면 「바뀐 것 없음」.
+    status, body = _call(
+        host,
+        "POST",
+        "/scenario-edits/revision",
+        {"source": f"revision:{body['data']['revision_id']}", "name": "그대로", "note": "", "standard_target": None},
+    )
+    assert status == 200 and body["data"]["saved"] is False, body

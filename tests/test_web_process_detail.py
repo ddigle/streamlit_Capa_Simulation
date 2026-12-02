@@ -389,3 +389,39 @@ def test_plain_drops_only_the_markdown_escapes() -> None:
     assert process_detail_view.plain(literal_markdown(text)) == text
     assert process_detail_view.plain(quoted(text)) == f"「{text}」"
     assert process_detail_view.plain(None) is None
+
+
+def test_no_official_is_a_scene_not_a_refusal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """공식버전이 없으면 409 가 아니라 지금 화면과 같은 장면이다 — 빈 상태 회색 줄 · 상태 알림 `SC-01` 하나 ·
+    마크 없음 · 잠긴 공정 줄 「공식버전 없음」(tests/test_no_revision_pages.py 와 같은 표지)."""
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    monkeypatch.setattr(calc_entry, "latest_official", lambda _database: None)
+    monkeypatch.setattr(calc_entry, "_ensure_bootstrapped", lambda _database: None)
+    get_scenario_repository(str((tmp_path / "capa_simulation.duckdb").resolve()))
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    try:
+        app = create_host(tmp_path / "www", data_dir=tmp_path)
+        status, body = _json(app, "/api/v1/views/process-capa-detail")
+        csv_status, _csv = _json(app, "/api/v1/views/process-capa-detail/units.csv")
+        with_static = _json(app, "/api/v1/views/static-capa")[1]["data"]["blocks"]
+    finally:
+        settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+    assert status == 200, body
+    assert csv_status == 409
+    blocks = body["data"]["blocks"]
+    error = blocks["process_capa_detail/error"]
+    assert error["mark"] is None and error["line"]
+    notes = blocks["process_capa_detail/alerts"]["items"]
+    assert [(note["code"], note["kind"]) for note in notes] == [("SC-01", "state")]
+    # 다른 화면(Static Capa)이 같은 저장소에서 내는 줄과 같은 범위 · 지문 · 글이다(어느 화면을 돌아도 Alarm 줄 하나).
+    static_note = next(
+        note for note in with_static["static_capa/alerts"]["items"] if note["code"] == "SC-01"
+    )
+    assert (notes[0]["scope"], notes[0]["fp"], notes[0]["short"]) == (
+        static_note["scope"],
+        static_note["fp"],
+        static_note["short"],
+    )
+    process_row = blocks["process_capa_detail/conditions"]["rows"][-1]
+    assert (process_row["slug"], process_row["value"]) == ("process", "공식버전 없음")
