@@ -89,7 +89,6 @@ export function MasterGrid(props: {
   const body = useRef<HTMLDivElement>(null)
 
   const nameCol = columns.findIndex((column) => column.kind === 'name')
-  const buildingCol = columns.findIndex((column) => column.name === '동')
   const set = grid.colSets.find((item) => item[0] === colSet) ?? grid.colSets[0]
   const visible = useMemo(
     () => (set ? set[3] : columns.map((_column, k) => k)).filter((k) => columns[k] && columns[k]?.kind !== 'name'),
@@ -114,8 +113,8 @@ export function MasterGrid(props: {
   // 잠긴 칸 — 열람 등급은 모든 칸이 잠긴다(지금 read_only_data 의 잠금 갈래 grade).
   const locked = (row: MasterRow, col: number): string | null => (readOnly ? 'grade' : lockOf(row, col, grid.lockSets))
   const editable = (row: MasterRow, col: number) => col !== nameCol && locked(row, col) === null
-  const choices = (row: MasterRow, column: MasterColumn) =>
-    choiceOptions(columns, column, (k) => (k === buildingCol ? row.values[k] : row.values[k]), row.values[columns.indexOf(column)] ?? '')
+  // 고르기 칸 선택지 — 층은 그 줄의 동으로 좁힌다(optionsBy — 지금 grid.js choiceOptions).
+  const choices = (row: MasterRow, column: MasterColumn) => choiceOptions(columns, column, (k) => row.values[k], row.values[columns.indexOf(column)] ?? '')
 
   const pickColSet = (key: string) => {
     setColSetState(key)

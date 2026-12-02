@@ -74,6 +74,8 @@ export function Baseline(props: {
   const shown = useMemo(() => rows ?? data?.rows ?? [], [rows, data])
   const dirty = Boolean(data && rows && !sameRows(rows, data.rows))
   useEffect(() => onDirty(dirty), [dirty, onDirty])
+  // 표 고르기를 옮겨 이 편집표가 사라지면 적용 전 편집도 사라진다(지금 그리지 않은 위젯) — 탭 점을 걷는다.
+  useEffect(() => () => onDirty(false), [onDirty])
   const filtered = applied.공정.length > 0 || applied.분류.length > 0
   const visible = useMemo(
     () =>
