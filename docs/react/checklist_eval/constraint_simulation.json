@@ -4,9 +4,9 @@
  "summary": {
   "장치": 11,
   "장면": 15,
-  "통과": 59,
+  "통과": 60,
   "다른 화면": 7,
-  "코드": 14,
+  "코드": 13,
   "부분": 2
  },
  "rows": [
@@ -390,11 +390,11 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "서버 시험(test_a_locked_arrival_off_the_official_pair_raises_cs03_with_the_page_text — 합성 표본 「셋업 가속안」 쌍 + locked → CS-03 활성 · 화면 파일 글, 넘어온 방문 아니면 해소) · 코드(상세 링크 locked → 제약 locked=1, 다른 공정 · 다른 방문이면 걷힘)",
+   "evidence": "worklog react-trial/w4-small-gaps/tools/check_cs03.py(사이드바 팝업으로 공식 아닌 설비 쌍 → HOME 그림 칸 실제 누름 → 상세 → 머리 링크 — 머리 없는 Chrome)",
    "id": "test_constraint_simulation_page::test_arriving_from_a_home_locked_detail_says_the_equipment_is_the_session_one",
-   "confidence": "중",
-   "verdict": "코드",
-   "note": "설비는 고른 쌍을 따른다(공식 고정 아님). HOME 칸으로 연 상세에서 넘어오는 끝-끝 브라우저 장면은 못 봄",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "HOME 칸으로 연 상세(공식 고정) 머리 링크 → 제약 시뮬레이션 상태 알림 CS-03 「설비는 세션의 「셋업 가속안 r3」 기준 — 공정 Capa 상세는 공식 고정」(끝-끝)",
    "sentence": "HOME 칸으로 연 공정 Capa 상세(설비 「공식 고정」)의 머리 링크로 넘어오면 이 화면은 세션의 가정 시나리오로 계산한다(D6) — 기준이 말없이 바뀌지 않게 그 공정·그 방문 동안 상태 알림 (`CS-03`)이 선다(2026-10-25 E2E #39 — 자리에 그리지 않는다, 설계 규칙 UI-NTF-02). 다른 공정을 고르거나 다른 화면에 다녀오면"
   },
   {

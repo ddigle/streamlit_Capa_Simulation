@@ -4,10 +4,10 @@
  "summary": {
   "다른 화면": 83,
   "장치": 14,
-  "통과": 71,
+  "통과": 74,
   "장면": 11,
-  "부분": 8,
-  "코드": 2
+  "부분": 6,
+  "코드": 1
  },
  "rows": [
   {
@@ -696,29 +696,29 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "",
+   "evidence": "worklog react-trial/w4-small-gaps/tools/check_cs03.py(사이드바 팝업으로 공식 아닌 설비 쌍 → HOME 그림 칸 실제 누름 → 상세 → 머리 링크 — 머리 없는 Chrome)",
    "id": "test_equipment_scenario_screens::test_a_home_visit_judges_the_constraint_link_by_the_session_snapshot",
-   "confidence": "상",
+   "confidence": "중",
    "verdict": "장면",
-   "note": "HOME 칸 방문 + 세션 가정 설비 시나리오 — 새 앱에 설비 시나리오 고르기가 없어(늘 공식) 세울 수 없음. 판정 함수(_constraint_link)는 같은 차례로 옮김",
+   "note": "이제 세울 수 있다(사이드바 팝업 가정 쌍 → HOME 칸) — 링크 켜짐 · 풍선 확인. 판정을 세션 스냅샷으로 한 번 더 내는지는 브라우저로 갈리지 않음(서버 같은 함수 _constraint_link)",
    "sentence": "HOME 칸 방문(공식 잠금)이고 세션이 가정 설비 시나리오면 「이 공정 제약 시뮬레이션」 판정만 세션 스냅샷으로 한 번 더 낸다 — 제약 시뮬레이션은 늘 사이드바 설비 시나리오다(D6·R-14). 풍선이 그 사실을 말한다. 사이드바로 들어온 방문은 화면의 판정을 그대로 쓴다(한 번)."
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "",
+   "evidence": "worklog react-trial/w4-small-gaps/tools/check_cs03.py(사이드바 팝업으로 공식 아닌 설비 쌍 → HOME 그림 칸 실제 누름 → 상세 → 머리 링크 — 머리 없는 Chrome)",
    "id": "test_equipment_scenario_screens::test_a_home_visit_opens_or_locks_the_constraint_link_by_the_session_judgment",
-   "confidence": "상",
+   "confidence": "중",
    "verdict": "장면",
-   "note": "HOME 칸 방문 + 세션 가정 설비 시나리오 — 새 앱에 설비 시나리오 고르기가 없어(늘 공식) 세울 수 없음. 판정 함수(_constraint_link)는 같은 차례로 옮김",
+   "note": "이제 세울 수 있다 — 공식은 서고 가정은 서지 않는(또는 그 반대) 공정이 합성 표본에 없어 갈래 둘은 못 봄(서버 같은 함수)",
    "sentence": "R-14 — HOME 칸 방문(공식 잠금)이고 세션이 가정 설비 시나리오면 링크의 켜짐·꺼짐은 **세션 스냅샷 판정**을 따른다. 공식은 서고 가정은 서지 않는 공정이면 꺼지고(까닭 풍선), 그 반대면 켜진다. 판정 차례는 화면 판정(공식 스냅샷) → 링크 판정(세션 스냅샷)이다 — 두"
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "서버 시험(tests/test_web_process_detail.py)",
+   "evidence": "worklog react-trial/w4-small-gaps/tools/check_cs03.py(사이드바 팝업으로 공식 아닌 설비 쌍 → HOME 그림 칸 실제 누름 → 상세 → 머리 링크 — 머리 없는 Chrome) · 서버 시험(tests/test_web_process_detail.py)",
    "id": "test_equipment_scenario_screens::test_a_home_visit_to_the_detail_stays_official_and_locks_the_row",
    "confidence": "상",
-   "verdict": "부분",
-   "note": "entry=home 이면 설비 기준 공식 · 조건 줄 「(고정)」 — HOME 칸에서 들어오는 라우터 상태(HOME 화면 미이관)는 아직",
+   "verdict": "통과",
+   "note": "세션 셋업 가속안 r3 인데 HOME 칸으로 연 상세는 공식(운영 일정 · r3 (고정)) — 값 칸 꺼짐 · 줄 아래 표지 「HOME 칸 방문 · 공식 고정」 풍선(HOME_VISIT_LOCK_REASON — 4차가 잠근 꼴로 고침), 탭을 다녀와도 고정",
    "sentence": "세션이 가정(셋업 실무)이어도 HOME 칸으로 들어온 공정 Capa 상세는 공식이고 줄이 잠긴다. 같은 화면에서 다시 돌아도(◀▶ 와 같은 회차) 공식이고, 그 화면 탭이 열린 채 다른 화면에 갔다 와도 이어 보아 공식이다(2026-10-24 페이지 탭). 탭을 닫고 새로 들어오면 세션"
   },
   {
@@ -1224,11 +1224,11 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "",
+   "evidence": "worklog react-trial/w4-small-gaps/tools/check_cs03.py(사이드바 팝업으로 공식 아닌 설비 쌍 → HOME 그림 칸 실제 누름 → 상세 → 머리 링크 — 머리 없는 Chrome)",
    "id": "test_process_capa_detail_page::test_the_home_transfer_slot_opens_the_cell_and_shows_the_origin_band",
-   "confidence": "중",
-   "verdict": "부분",
-   "note": "HOME 칸 출처 띠 — 서버는 h_* 값으로 같은 띠, HOME 화면(미이관)에서 넘기는 라우터 상태가 아직",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "HOME 그림 칸 실제 누름 → 그 공정 · 그 달(process · month · from=home) · 출처 띠 「HOME 26.11 칸에서 열었습니다 · 설비는 공식 v3 기준」",
    "sentence": "(the home transfer slot opens the cell and shows the origin band)"
   },
   {
@@ -1485,11 +1485,11 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "코드(process_capa_detail/index.tsx onGap)",
+   "evidence": "worklog react-trial/w4-small-gaps/tools/check_detail_scenes.py(합성 사본 장면 seed_scenes.py mismatch · noofficial — 머리 없는 Chrome)",
    "id": "test_process_capa_view::test_the_gap_link_remembers_the_static_tab_without_touching_its_widget_or_filters",
-   "confidence": "중",
-   "verdict": "코드",
-   "note": "「이 달 가용 불일치 — 가용설비 현황」 이 그 화면 바깥 · 안쪽 탭 기억 칸(tab=summary · summaryTab=gap — 가용설비 현황 index.tsx 가 읽는 칸)만 적고 옮김 — 합성 표본에 불일치 달이 없어 브라우저로는 못 봄",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "대여 0 공식(가용 불일치 셋) — 근거 패널 「이 달 가용 불일치 — 가용설비 현황」 → 가용설비 현황 Summary › 「Static 대비 일정」 탭이 고른 채 열림(그 탭 몸은 아직 자리 상자 — 가용설비 현황 몫)",
    "sentence": "Static 대비 일정은 Summary 안쪽 탭이다(2026-10-24) — 바깥·안쪽 기억 칸을 함께 적는다."
   },
   {

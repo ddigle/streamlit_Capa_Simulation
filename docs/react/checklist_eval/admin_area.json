@@ -2,8 +2,8 @@
  "about": "React 판 점검표 처분 기록 — Admin Area 웨이브(2026-12-02, 화면 갈래 admin). 처분은 시험 파일 · 함수 이름 규칙으로 짓고(worklog/react-trial/rs-admin/build_eval.py) 근거는 서버 시험(tests/test_web_admin_area.py) · 지문 대조(9/9) · 머리 없는 브라우저(admin_check.py) · 같은 함수다. 장면 = 시험 빌드(통합인증 · C-DEP · S3 · 모듈 없음)에서 서지 않는 자리, 장치 = Streamlit 회차 규칙.",
  "scope": "Admin Area 501항목 전부",
  "summary": {
-  "장면": 321,
-  "통과": 66,
+  "장면": 320,
+  "통과": 67,
   "부분": 10,
   "다른 화면": 83,
   "장치": 18,
@@ -615,11 +615,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "worklog react-trial/w3-screen-gaps/gaps_check.py(머리 없는 Chrome) --modules(모듈 견본 tests/fixtures/modules) · walk 모듈 판",
+   "evidence": "worklog react-trial/w4-small-gaps/tools/check_modules.py(머리 없는 Chrome — 모듈 견본 · 잠긴 뿌리 · 없음 · 좁은 창 어둠) · 서버 시험(tests/test_web_wave_a.py)",
    "id": "test_admin_area_page::test_the_module_status_is_a_popover_at_the_tab_row_only_with_modules",
    "confidence": "상",
    "verdict": "통과",
-   "note": "모듈이 있으면 안쪽 탭 줄 오른쪽 끝(같은 줄) 「모듈 상태」 팝오버 — 누르면 모듈 기록 표(지금 build_status_table 칸) · Esc 로 닫힘, 탭 위 펼침 줄 없음, 모듈이 없으면 단추 없음(walk 1440)",
+   "note": "닫힌 단추 글 「모듈 상태 · 켜짐 3 · 꺼짐 1 · 실패 2」 가 탭 줄과 같은 높이 오른쪽 끝 — 펼친 몸이 탭 줄 굴림 칸에 잘리던 것을 고침(4차). 몸: 복사 · 모듈 표(까닭 넓게 · 마지막 오류 중간 · 회차 시간 쉼표) · 환경변수 줄 + 풍선, Esc 로 닫힘, 모듈 없으면 단추 없음",
    "sentence": "모듈 폴더가 있으면(사내) 안쪽 탭 줄 오른쪽 끝 팝오버에 상태·까닭·회차 시간이 선다 — 수는 닫힌 단추 글, 표는 팝오버 안(2026-11-10 보드 Q-6). 탭 위에 펼침 줄이 없다. 없으면(사외) 없다."
   },
   {
@@ -2802,11 +2802,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "",
+   "evidence": "worklog react-trial/w4-small-gaps/tools/check_modules.py(머리 없는 Chrome — 모듈 견본 · 잠긴 뿌리 · 없음 · 좁은 창 어둠)",
    "id": "test_module_runtime::test_without_modules_the_sidebar_is_unchanged",
    "confidence": "상",
-   "verdict": "장면",
-   "note": "장면 — 사내 모듈(사외에는 modules/ 없음)",
+   "verdict": "통과",
+   "note": "모듈 뿌리 없음 — Admin 에 「모듈 상태」 단추 없음 · 사이드바 모듈 상자 없음(상자 창구 box None)",
    "sentence": "모듈이 없으면(사외는 늘 그렇다) 상자도 Admin 펼침도 없다 — 사이드바가 바탕과 같다."
   },
   {

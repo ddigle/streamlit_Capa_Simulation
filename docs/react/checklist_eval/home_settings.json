@@ -2,12 +2,12 @@
  "about": "React 판 점검표 처분 기록 — HOME 설정 갈래(rs-home-settings, 2026-12-02). home.json 604 항목 가운데 「HOME 설정」 팝업 · 공용 설정 시험(파일 13개 전부 + home_page · grade_ui_calc · page_tabs · process_field 에서 설정 낱말로 고른 것)만 처분한다. 갈래 뜻: 통과(근거로 확인) · 부분 · 실패 · 장치(Streamlit 장치 — React 에 같은 장치가 없어 해당 없음) · 가정(Q9 등 권장안으로 바꾼 동작) · 다른 화면(HOME 보기 갈래) · 코드(지었으나 따로 확인 안 함). 처분은 손 규칙(이름 조각 · 낱말)으로 짓고 장치 · 통과 · 코드 줄은 한 번 훑어 고쳤다 — 항목마다 따로 재현하지는 않았다.",
  "scope": "HOME 설정 몫 214항목(home.json 604 가운데)",
  "summary": {
-  "통과": 29,
+  "통과": 30,
   "코드": 56,
   "가정": 11,
   "장치": 63,
-  "부분": 2,
-  "다른 화면": 53
+  "다른 화면": 53,
+  "부분": 1
  },
  "rows": [
   {
@@ -471,11 +471,11 @@
   },
   {
    "owner": "home_settings",
-   "evidence": "코드",
+   "evidence": "worklog react-trial/w4-small-gaps/tools/check_home_scenes.py(합성 사본 장면 seed_scenes.py unset · stop — 머리 없는 Chrome)",
    "id": "test_home_main_cases_picker::test_an_unset_chip_focus_flashes_that_case_once_on_the_visible_tab",
-   "confidence": "중",
-   "verdict": "부분",
-   "note": "openHomeSettings(탭, Case) 가 그 칸을 1.4초 강조 — 칩은 HOME 보기 갈래 몫이라 끝-끝 미확인",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "미지정 칩 → 팝업 「비교 · 주요 Case」 탭 · 그 Case 칸만 강조 → 2초 뒤 강조 없음(끝-끝)",
    "sentence": "미지정 칩이 적은 Case(`focus_main_case`)는 상자가 **보이는** 첫 회차에 그 칸만 한 번 강조하고 다음 회차에는 걷는다(2026-11-04 사용자 검수 home-u03). 숨은 회차는 꺼내지 않는다 — 탭을 연 회차가 강조한다. 머리 줄은 강조가 없는 회차에도 같은"
   },
   {

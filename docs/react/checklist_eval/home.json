@@ -3,13 +3,13 @@
  "scope": "HOME 604항목 전부",
  "summary": {
   "다른 화면": 438,
-  "부분": 29,
+  "부분": 28,
   "장치": 37,
-  "통과": 83,
-  "코드": 2,
+  "통과": 85,
   "장면": 11,
   "미확인": 3,
-  "해당 없음": 1
+  "해당 없음": 1,
+  "코드": 1
  },
  "rows": [
   {
@@ -1445,11 +1445,11 @@
   },
   {
    "owner": "home",
-   "evidence": "서버 시험(tests/test_web_home_chips.py)",
+   "evidence": "worklog react-trial/w4-small-gaps/tools/check_home_scenes.py(합성 사본 장면 seed_scenes.py unset · stop — 머리 없는 Chrome) · 서버 시험(tests/test_web_home_chips.py)",
    "id": "test_home_main_case_chips::test_a_stopped_home_locks_only_the_unset_chip",
    "confidence": "상",
    "verdict": "통과",
-   "note": "계산 멈춤 회차(HM-01) — 미지정 칩만 잠김 · 풍선 꼬리 STOPPED_UNSET_HELP, 올릴 리비전이 있는 칩은 그대로 눌러 불러옴(벗어나는 길)",
+   "note": "효율 빈 칸 공식 + Case2 미지정 — 미지정 칩만 잠김(풍선 꼬리 「계산이 멈춰 HOME 설정을 열 수 없습니다」), Case1 을 누르면 불러와 멈춤에서 벗어남(설정 다시 열림 · 마크 걷힘)",
    "sentence": "계산이 멈춘 회차에는 「HOME 설정」 팝업을 열 수 없어(본문이 계산 결과를 쓴다) 미지정 칩만 잠그고 풍선이 까닭을 말한다. 올릴 리비전이 있는 칩은 그대로 누를 수 있다 — 다른 Case 로 옮기는 것이 멈춘 화면에서 벗어나는 길이기도 하다."
   },
   {
@@ -1481,11 +1481,11 @@
   },
   {
    "owner": "home",
-   "evidence": "서버 시험(tests/test_web_home_chips.py)",
+   "evidence": "worklog react-trial/w4-small-gaps/tools/check_home_scenes.py(합성 사본 장면 seed_scenes.py unset · stop — 머리 없는 Chrome) · 서버 시험(tests/test_web_home_chips.py)",
    "id": "test_home_main_case_chips::test_an_unset_case_opens_the_settings_popup_on_the_cases_tab",
-   "confidence": "중",
-   "verdict": "코드",
-   "note": "chip-check 가 미지정이면 action settings · case → openHomeSettings(CASES_TAB, case)(설정 팝업 · 그 Case 칸 강조) — 합성 표본은 두 Case 모두 지정이라 브라우저로 그 장면은 못 봄",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "Case2 지정 안 함 — 점선 칩 · 누르면 「HOME 설정」 팝업 「비교 · 주요 Case」 탭, 슬롯 3 Case2 칸 강조(약 1.6초 뒤 걷힘)",
    "sentence": "미지정 칩은 불러오지 않고 「HOME 설정」 팝업을 `비교 · 주요 Case` 탭(「주요 Case」 상자)으로 열고 그 Case 칸을 한 번 강조하라고 적는다(2026-11-04 사용자 검수 home-u03 — 칸은 상자가 보이는 첫 회차가 꺼낸다, `test_home_main_cases_picker.py`). 여는 콜백은 다른 팝업 칸부터 비운다."
   },
   {
@@ -1787,11 +1787,11 @@
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "worklog react-trial/w4-small-gaps/tools/check_home_scenes.py(합성 사본 장면 seed_scenes.py unset · stop — 머리 없는 Chrome) · 창구 탐침(같은 사본)",
    "id": "test_home_page::test_a_blank_stop_on_home_opens_the_screen_to_fill",
-   "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — calculation_stop_notice → data_error_note 그대로(HM-01 · 그 화면으로) · 빈 칸 장면은 돌려 보지 않음",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "효율 한 칸을 비운 공식 — HM-01 짧은 글 「대당 Capa 계산 멈춤 — 기준 정보 「효율」 빈 칸 1건을 채움」 · 화면 기준 정보(reference_data) · 전문 「대당 Capa 계산이 멈췄습니다. 기준 정보 「효율」 표의 …」(RQ_RUN_RATE 없음)",
    "sentence": "기준 정보의 빈 칸으로 멈춘 HOME 의 오류 알림은 무엇을 · 어디서 채우는지 말하고 「그 화면으로」 가 기준 정보를 연다(UI-NTF-06 · UI-NTF-08). 전문 첫머리의 화면 이름은 앱이 적은 화면에서 온다 — 이 실행은 `app.py` 를 거치지 않아 비어 있다(`tests/test_page_bootstrap.py`)."
   },
   {
@@ -1967,11 +1967,11 @@
   },
   {
    "owner": "home",
-   "evidence": "서버 시험",
+   "evidence": "worklog react-trial/w4-small-gaps/tools/check_home_scenes.py(합성 사본 장면 seed_scenes.py unset · stop — 머리 없는 Chrome)",
    "id": "test_home_page::test_a_stopped_home_keeps_both_page_rows_locked_in_the_panel",
-   "confidence": "중",
+   "confidence": "상",
    "verdict": "통과",
-   "note": "test_a_stop_draws_the_locked_scene_with_hm01 — 잠긴 칸 둘",
+   "note": "멈춘 HOME — 공정 필터 · 주요공정 히트맵 칸 둘 「계산 멈춤」 잠김 · 「HOME 설정」 잠김 풍선 「… Alarm 의 오류를 먼저 고칩니다」(1440 · 390 어둠)",
    "sentence": "계산이 멈춰도 패널의 공정 필터 · 주요공정 히트맵 줄은 잠긴 채 선다 — 한 줄이라도 빠지면 그 아래 상자가 줄 높이만큼 움직인다(UI-PRF-03). 잠긴 「HOME 설정」 풍선은 오류 글이 있는 Alarm 을 가리킨다."
   },
   {
