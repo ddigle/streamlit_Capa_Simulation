@@ -62,6 +62,17 @@ describe('사이드바 조회 조건 줄', () => {
     }
     const fresh = shownConditions(noted, block('검토 · r3', '선택'), space, 'r3', P, equipment)
     expect(fresh?.rows.map((item) => item.slug)).toEqual(['scenario', 'period', 'equipment', 'process'])
+    // 화면이 제 설비 시나리오 줄(equipment_scenario)을 실었으면 더하지 않는다.
+    const own: NotedConditions = {
+      conditions: { items: [], rows: [row('scenario', 's'), row('equipment_scenario', '운영 일정 · r3'), row('process', '공정')], selected: [202611, 202710] },
+      revision: 'r3',
+      period: P,
+    }
+    expect(shownConditions(own, block('검토 · r3', '선택'), space, 'r3', P, equipment)?.rows.map((item) => item.slug)).toEqual([
+      'scenario',
+      'equipment_scenario',
+      'process',
+    ])
     // 설비 시나리오를 읽지 않는 화면에는 서지 않는다.
     expect(shownConditions(undefined, block('검토 · r3', '선택'), decl, 'r3', P, equipment)?.rows).toHaveLength(2)
   })

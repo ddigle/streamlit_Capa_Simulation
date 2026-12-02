@@ -20,9 +20,11 @@ function samePeriod(a: readonly [number, number] | null, b: readonly [number, nu
   return a[0] === b[0] && a[1] === b[1]
 }
 
-/** 설비 시나리오 줄은 시나리오 · 조회기간 줄 뒤 · 화면 줄(공정 등) 앞이다(지금 패널 차례). */
+/** 설비 시나리오 줄은 시나리오 · 조회기간 줄 뒤 · 화면 줄(공정 등) 앞이다(지금 패널 차례). 화면이 제 조건 줄에 설비 시나리오
+ *  줄을 이미 실었으면(공정 Capa 상세 · 필요 단축 일정 · 제약 시뮬레이션 — slug equipment_scenario) 더하지 않는다. */
 function withEquipment(conditions: Conditions, row: ConditionRow | null | undefined, decl: Decl | undefined): Conditions {
-  if (!row || !decl?.equipment_scenario || conditions.rows.some((item) => item.slug === 'equipment')) return conditions
+  const has = conditions.rows.some((item) => item.slug === 'equipment' || item.slug === 'equipment_scenario')
+  if (!row || !decl?.equipment_scenario || has) return conditions
   const at = conditions.rows.filter((item) => item.slug === 'scenario' || item.slug === 'period').length
   return { ...conditions, rows: [...conditions.rows.slice(0, at), row, ...conditions.rows.slice(at)] }
 }

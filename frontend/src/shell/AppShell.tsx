@@ -233,7 +233,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             onOpenCondition={(slug) => {
               // 설비 시나리오 칸 — 이 판의 설비 시나리오 불러오기 자리(시나리오 관리 「설비 시나리오」 탭)를 연다(가정 — 지금 앱의
               // 설비 시나리오 팝업 불러오기 · 저장 구획은 다음 판).
-              if (slug === 'equipment') {
+              if (slug === 'equipment' || slug === 'equipment_scenario') {
                 writeScreenValue('scenario_management', 'tab', EQUIPMENT_TAB)
                 go(tabOf(parseLocation('/scenario_management', '')))
                 return
