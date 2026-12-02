@@ -409,8 +409,10 @@ def test_a_small_table_put_refused_only_by_the_preview_is_refused_without_an_aud
     monkeypatch.setattr(recorder, "record", lambda ev, **kw: events.append(ev))
     draft_id, table = _downtime_rows(app, {})
     path = f"/equipment/drafts/{draft_id}/tables/downtime"
-    rows = [{"at": index, "cells": list(row)} for index, row in enumerate(table["rows"])]
-    edited = [dict(row) for row in rows]
+    edited: list[dict[str, Any]] = [
+        {"at": index, "cells": [str(cell) for cell in row]}
+        for index, row in enumerate(table["rows"])
+    ]
     cells = list(edited[0]["cells"])
     cells[-1] = "미리 보기 탐침"
     edited[0] = {"at": 0, "cells": cells}

@@ -307,8 +307,12 @@ def test_the_cross_check_rate_texts_are_the_current_styler_texts() -> None:
             "확보율차이": [457.1, -123.4, 0.0, None],
         }
     )
+    from pandas.io.formats.style import Styler
+
     styler, _config = percent_table(frame, _CROSS_CHECK_FORMAT, digits=_CROSS_CHECK_DIGITS)
-    shown = _use_display_values(frame, styler._translate(False, False))  # noqa: SLF001
+    assert isinstance(styler, Styler)
+    translated: Any = getattr(styler, "_translate")(False, False)  # noqa: B009 — 판다스 속 함수
+    shown = _use_display_values(frame, translated)
     texts = gap.cross_check_texts()
     for name in _CROSS_CHECK_DIGITS:
         assert [texts[name](value) for value in frame[name]] == list(shown[name]), name
