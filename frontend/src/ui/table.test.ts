@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Cell } from '../api/types.ts'
-import { barFill, cellMatches, matches, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder } from './table.ts'
+import { autoColumnPx, barFill, cellMatches, matches, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder } from './table.ts'
 
 const row = (process: string, label: string, rate: number | null): Cell[] => [
   { value: process, text: label },
@@ -70,5 +70,15 @@ describe('읽기 표 — 보이는 줄 · 막대', () => {
     expect(barFill(2, 0, 1.1)).toBe(1)
     expect(barFill(null, 0, 1.1)).toBe(0)
     expect(barFill(Number.POSITIVE_INFINITY, 0, 1.1)).toBe(0)
+  })
+})
+
+describe('읽기 표 — 자동 폭(지금 glide)', () => {
+  it('가장 넓은 글 + 여백 14 를 올림하고 44 ~ 438 에 가둔다', () => {
+    expect(autoColumnPx([34.2, 20])).toBe(49)
+    expect(autoColumnPx([256.4])).toBe(271)
+    expect(autoColumnPx([3])).toBe(44)
+    expect(autoColumnPx([])).toBe(44)
+    expect(autoColumnPx([900])).toBe(438)
   })
 })

@@ -58,7 +58,13 @@ function makeMeasure(): Measure {
   const canvas = document.createElement('canvas')
   const context = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null
   if (!context) return fallback
-  const family = typeof getComputedStyle === 'function' && document.body ? getComputedStyle(document.body).fontFamily || 'sans-serif' : 'sans-serif'
+  // 표 글꼴 — 편집 표 뿌리(.cg-root)가 쓰는 한글 글꼴 토큰(지금 eg_toolbar.js 는 그리드 뿌리의 글꼴로 잰다). 바탕 글꼴
+  // (--st-font)은 표 글꼴과 달라 그것으로 재면 칸이 좁게 맞춰진다.
+  const root = typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement) : null
+  const family =
+    root?.getPropertyValue('--capa-font-family').trim() ||
+    (typeof getComputedStyle === 'function' && document.body ? getComputedStyle(document.body).fontFamily : '') ||
+    'sans-serif'
   const fonts = ['13px ' + family, '700 12px ' + family]
   let current = ''
   return (text, head) => {

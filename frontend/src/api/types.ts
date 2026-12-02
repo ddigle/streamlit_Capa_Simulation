@@ -11,6 +11,9 @@ export type Column = {
   width?: 'small' | 'medium' | 'large'
   /** 칸 폭(px) — 지금 앱 column_config 의 수 폭(있으면 width 보다 먼저). */
   px?: number
+  /** 칸 설정 없는 칸 — 지금 st.dataframe(glide) 자동 폭처럼 화면이 공용 표 글꼴로 머리 · 칸 글 폭을 재어 잡는다
+   *  (px 는 재기 전 · 잴 수 없을 때의 서버 어림). */
+  auto?: boolean
   /** 칸 머리 풍선(숨은 데이터 안내 — UI-TXT-04). */
   help?: string
 }

@@ -1,5 +1,6 @@
 /* 입력 부품 — 지금 앱(Streamlit 1.63 + 테마)의 글 칸 · 글 상자 · 고르기 · 여럿 고르기 · 토글 · 체크 · 단추 ·
-   테두리 칸 · 펼침 상자 · 배지 · 경고 칸 · 풍선을 눈으로 맞춘 값이다(결정 9). 색 · 반경은 tokens.css 변수만 쓴다(UI-ACC-01). */
+   테두리 칸 · 펼침 상자 · 배지 · 경고 칸 · 풍선을 눈으로 맞춘 값이다(결정 9). 색 · 반경은 tokens.css 변수만 쓴다(UI-ACC-01).
+   글 크기는 공용 토큰(R1) — 지금 위젯 글은 모두 sm(12.25px). */
 .st-widget {
   display: grid;
   gap: 4px;
@@ -10,7 +11,7 @@
   align-items: center;
   gap: 4px;
   min-height: 1.5rem;
-  font-size: var(--st-base-font-size);
+  font-size: var(--st-font-sizes-sm);
   color: var(--st-text-color);
 }
 .st-input,
@@ -24,6 +25,7 @@
   background: var(--st-secondary-background-color);
   color: var(--st-text-color);
   font: inherit;
+  font-size: var(--st-font-sizes-sm);
   line-height: 1.6;
 }
 .st-textarea {
@@ -92,7 +94,7 @@
   border-radius: 4px;
   background: var(--st-primary-color);
   color: var(--capa-accent-text);
-  font-size: 13px;
+  font-size: var(--st-font-sizes-sm);
 }
 .st-chip button {
   display: inline-flex;
@@ -144,6 +146,7 @@
   gap: 8px;
   cursor: pointer;
   min-height: 1.5rem;
+  font-size: var(--st-font-sizes-sm);
 }
 .st-toggle input,
 .st-check input {
@@ -213,6 +216,7 @@
   background: var(--st-secondary-background-color);
   color: var(--st-text-color);
   font: inherit;
+  font-size: var(--st-font-sizes-sm);
   line-height: 1.6;
   cursor: pointer;
   text-decoration: none;
@@ -275,6 +279,7 @@
   background: transparent;
   color: var(--st-text-color);
   font: inherit;
+  font-size: var(--st-font-sizes-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -367,6 +372,8 @@
   margin: 0;
   padding: 12px 16px;
   border-radius: var(--st-base-radius);
+  font-size: var(--st-font-sizes-sm);
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 .st-alert[data-kind='error'] {
@@ -390,7 +397,7 @@
   line-height: 1;
 }
 .st-help .capa-icon {
-  font-size: 16px;
+  font-size: var(--st-font-sizes-md);
 }
 .st-help-bubble {
   position: fixed;
@@ -403,7 +410,7 @@
   color: var(--capa-text);
   border: 1px solid var(--st-border-color);
   box-shadow: 0 6px 18px var(--capa-nav-shadow);
-  font-size: 13px;
+  font-size: var(--st-font-sizes-sm);
   font-weight: 400;
   text-align: left;
   white-space: normal;
@@ -431,6 +438,7 @@
   background: var(--capa-surface-subtle);
   color: var(--capa-text-muted);
   text-align: center;
+  font-size: var(--st-font-sizes-md);
 }
 .st-slot strong {
   color: var(--capa-text);

@@ -193,21 +193,22 @@ def _cell(value: Any, text: str | None = None) -> dict[str, Any]:
     return {"value": value, "text": text if text is not None else str(value)}
 
 
-# 칸 폭을 정하지 않은 칸의 글 폭 어림(px) — 지금 `st.dataframe` 은 그런 칸을 머리 · 칸 글 길이 +
-# 칸 안 여백(좌우 8)으로 잡는다(glide 자동 폭). 새 표(`DataTable` — 12.5px 「Noto Sans KR」)에서 잰
-# 글자 폭(머리 없는 Chrome): 한글 11.5, 그 밖 넓은 글자(— · ① 등) 12.5, 숫자 · 소문자 7 이하,
-# 대문자 9.4 이하, 빈칸 3.5, 그 밖 문장 부호 4.5 이하. 실제 그린 폭은 글자 합보다 3% 안쪽으로 더
-# 넓어 그만큼 더하고, 여백은 칸 안 여백 16 + 칸 선 1. 끝 40 ~ 480px. 넉넉히 잡으면(한글 13 · 그 밖
-# 7.5 · 여백 24) 11칸 리비전 표가 274px 밀렸다(B4 · 4차).
-_HANGUL_PX: Final = 11.5
-_WIDE_CHAR_PX: Final = 12.5
-_DIGIT_PX: Final = 7.0
-_UPPER_PX: Final = 9.4
-_SPACE_PX: Final = 3.5
-_MARK_PX: Final = 4.5
-_DRAWN_RATIO: Final = 1.03
-_CELL_PAD_PX: Final = 17
-_AUTO_PX: Final = (40, 480)
+# 칸 폭을 정하지 않은 칸의 글 폭 어림(px) — 지금 `st.dataframe`(glide)은 그런 칸을 머리 · 칸 글 폭 + 칸 안
+# 여백(좌우 0.5rem = 7)으로 잡고 최소 3.125rem(44) · 자동 최대 31.25rem(438)에 가둔다. 새 표
+# (`DataTable` — 공용 표 글꼴 토큰 R1: 12.25px 「Source Sans」 · 한글은 sans-serif)에서 잰 글자 폭(머리 없는
+# Chrome): 한글 11.27, 그 밖 넓은 글자(— · ① 등) 12.25 이하, 숫자 6.09 · 소문자 6 안팎, 대문자 7.5 안팎,
+# 빈칸 2.45, 그 밖 문장 부호 3.8 이하. 여백은 glide 와 같은 칸 안 여백 14(칸 선은 그 안). 4차 판 12.5px
+# 「Noto Sans KR」 값 그대로면 11칸 리비전 표가 93px 밀렸다 — 지금 표는 같은 표가 꼭 맞는다(자동 칸 합 791 +
+# 출처 112 + 배치 200 = 1103, 합성 표본).
+_HANGUL_PX: Final = 11.3
+_WIDE_CHAR_PX: Final = 12.25
+_DIGIT_PX: Final = 6.1
+_UPPER_PX: Final = 7.6
+_SPACE_PX: Final = 2.45
+_MARK_PX: Final = 3.8
+_DRAWN_RATIO: Final = 1.0
+_CELL_PAD_PX: Final = 14
+_AUTO_PX: Final = (44, 438)
 
 
 def _char_px(char: str) -> float:
@@ -258,6 +259,8 @@ def frame_table(frame: Any, *, widths: Mapping[str, str | int] | None = None) ->
             longest = max([_text_px(name), *(_text_px(str(row[position]["text"])) for row in rows)])
             low, high = _AUTO_PX
             column["px"] = math.ceil(min(high, max(low, longest + _CELL_PAD_PX)))
+            # 화면은 그려진 표 글꼴로 다시 잰다(지금 glide 자동 폭) — px 는 재기 전 어림이다.
+            column["auto"] = True
         columns.append(column)
     return {"columns": columns, "rows": rows, "height": "content"}
 

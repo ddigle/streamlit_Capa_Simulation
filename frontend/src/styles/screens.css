@@ -1,4 +1,24 @@
-/* 화면 본문 공용 부품 — 결과 상자 · 지표 카드 · 배지 · 읽기 표(공용 표 부품). 토큰 변수만 쓴다. */
+/* 화면 본문 공용 부품 — 결과 상자 · 지표 카드 · 배지 · 읽기 표(공용 표 부품). 토큰 변수만 쓴다.
+   글꼴 · 크기는 공용 토큰(R1): 지금 st.metric · st.dataframe(glide) · 마크다운 배지 값이다. */
+
+/* ---------------------------------------------------------------- 서체(지금 components/typography.py)
+   화면 칸 안 제목은 제목 글꼴(Archivo 부분 글꼴 — 한글은 본문 한글 글꼴): h1 800 · h2 ~ h4 700. 큰 숫자 자리
+   (.capa-figure)는 700 · 고른 폭 숫자. 팝업(dialog) 제목은 지금 st.dialog 처럼 본문 글꼴이라 뺀다. */
+.capa-screen h1:not(dialog *) {
+  font-family: var(--capa-font-family-display);
+  font-size: var(--st-heading-font-sizes-0);
+  font-weight: var(--capa-type-heading-one-weight);
+  letter-spacing: -0.01em;
+}
+.capa-screen :is(h2, h3, h4):not(dialog *) {
+  font-family: var(--capa-font-family-display);
+  font-weight: var(--capa-type-heading-weight);
+}
+.capa-screen .capa-figure {
+  font-family: var(--capa-font-family-display);
+  font-weight: var(--capa-type-heading-weight);
+  font-variant-numeric: tabular-nums;
+}
 
 /* ---------------------------------------------------------------- 결과 상자 · 머리 · 배지 */
 .capa-result-box {
@@ -19,11 +39,11 @@
   font-size: var(--st-heading-font-sizes-3);
   font-weight: 700;
 }
+/* 마크다운 배지 — 크기만 sm, 글꼴 · 굵기는 둘레(제목 안이면 제목 글꼴 · 700)를 따른다(지금 :color-badge[]). */
 .capa-badge {
   padding: 1px 6px;
   border-radius: 4px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--st-font-sizes-sm);
 }
 .capa-badge[data-color='red'] {
   background: var(--st-red-background-color);
@@ -44,7 +64,7 @@
 .capa-empty-line {
   margin: 0;
   color: var(--capa-text-muted);
-  font-size: 13px;
+  font-size: var(--st-font-sizes-sm);
 }
 
 /* ---------------------------------------------------------------- 지표 카드(status_metric — 왼쪽 상태색 띠) */
@@ -68,14 +88,15 @@
   border-left: 4px solid var(--capa-status-warning);
 }
 .capa-metric-label {
-  font-size: 13px;
+  font-size: var(--st-font-sizes-sm);
   white-space: nowrap;
 }
 .capa-metric-value {
   margin-top: 4px;
   font-family: var(--capa-font-family-display);
-  font-size: 32px;
-  font-weight: 800;
+  font-size: var(--st-font-sizes-three-xl);
+  font-weight: var(--capa-type-heading-weight);
+  font-variant-numeric: tabular-nums;
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -148,13 +169,16 @@
   border: var(--capa-bar-outline-width) solid var(--st-dataframe-border-color);
   border-radius: var(--st-base-radius);
 }
+/* 표 글 — 지금 st.dataframe(glide) 머리 · 칸 모두 400 sm(12.25px) · 칸 안 여백 0.5rem(7px). glide 는 칸 선을 칸 폭
+   안에 겹쳐 그리므로 오른쪽 선이 있는 칸은 오른쪽 여백에서 선 1px 을 뺀다(자동 폭 = 글 폭 + 14 가 꼭 맞게). 숫자는 glide
+   캔버스처럼 글꼴 기본 폭(고른 폭 숫자를 켜지 않는다 — 켜면 잰 폭보다 넓어져 꼭 맞춘 칸 끝이 잘린다). 넘친 글은 glide
+   처럼 말줄임표 없이 칸 끝에서 자른다(한글 밖 대체 글자 — ① 등 — 는 DOM 이 캔버스보다 1 ~ 2px 넓어 여백에 걸친다). */
 .capa-table table {
   width: 100%;
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--st-font-sizes-sm);
 }
 .capa-table thead th {
   position: sticky;
@@ -173,7 +197,7 @@
   gap: 4px;
   width: 100%;
   height: 100%;
-  padding: 0 8px;
+  padding: 0 0.5rem;
   border: 0;
   background: transparent;
   color: inherit;
@@ -186,14 +210,15 @@
 }
 .capa-table tbody td {
   height: 31px;
-  padding: 0 8px;
+  padding: 0 calc(0.5rem - var(--capa-bar-outline-width)) 0 0.5rem;
   overflow: hidden;
-  text-overflow: ellipsis;
+  text-overflow: clip;
   border-bottom: var(--capa-bar-outline-width) solid var(--st-dataframe-border-color);
   border-right: var(--capa-bar-outline-width) solid var(--st-dataframe-border-color);
   white-space: nowrap;
 }
 .capa-table tbody td:last-child {
+  padding-right: 0.5rem;
   border-right: 0;
 }
 .capa-table tbody tr:last-child td {
@@ -203,36 +228,53 @@
   text-align: right;
 }
 .capa-table tbody td.capa-bar-cell {
-  padding: 0 6px;
   text-overflow: clip;
 }
-.capa-bar-cell > * {
-  vertical-align: middle;
+/* 막대와 글이 한 칸에 선다 — 지금 ProgressColumn(glide range-cell)처럼 글이 제 폭으로 오른쪽에 서고 막대가 남은 폭을
+   채운다(사이 0.5rem). 막대는 바탕(보조 바탕색) 위에 값만큼 칠하고 끝은 둥글게, 테두리는 주 색 10% 한 줄, 높이는 글
+   높이의 반(11px 글 — 5px). 칸이 좁으면 막대가 준다. */
+.capa-bar-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
 }
-/* 막대와 글이 한 칸에 선다 — 칸이 좁으면 막대가 줄고 글은 그대로(지금 ProgressColumn 과 같은 뜻). */
 .capa-bar {
-  display: inline-block;
-  width: calc(100% - 52px);
-  min-width: 8px;
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
   height: 5px;
-  border-radius: 3px;
-  background: transparent;
+  overflow: hidden;
+  border-radius: 2.5px;
+  background: var(--st-secondary-background-color);
+}
+.capa-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--st-primary-color) 10%, transparent);
+  border-radius: inherit;
 }
 .capa-bar-fill {
   display: block;
   height: 100%;
-  border-radius: 3px;
   background: var(--capa-status-shortage);
 }
 .capa-bar-cell[data-tone='warning'] .capa-bar-fill {
   background: var(--capa-status-warning);
 }
 .capa-bar-text {
-  display: inline-block;
-  width: 46px;
-  margin-left: 4px;
-  text-align: right;
-  font-size: 12px;
+  flex: none;
+  display: inline-grid;
+  justify-items: end;
+  font-size: var(--capa-type-table-progress-font-size);
+}
+/* 칸에서 가장 긴 글(data-measure)을 숨겨 깔아 글 자리 폭을 줄마다 같게 둔다(glide measureLabel). */
+.capa-bar-text::before {
+  content: attr(data-measure);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 
 /* ---------------------------------------------------------------- 데이터 Error 마크(data_error_mark) */

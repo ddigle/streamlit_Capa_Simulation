@@ -96,3 +96,13 @@ export function barFill(value: Cell['value'], min: number, max: number): number 
   if (typeof value !== 'number' || !Number.isFinite(value) || max <= min) return 0
   return Math.min(1, Math.max(0, (value - min) / (max - min)))
 }
+
+/** 자동 폭(glide — 칸 설정 없는 st.dataframe 칸): 머리 · 칸 글 폭 가운데 가장 넓은 것 + 칸 안 여백 0.5rem 둘,
+ *  최소 3.125rem · 최대 31.25rem(뿌리 14px — 44 · 438px). */
+export const AUTO_PAD_PX = 14
+export const AUTO_MIN_PX = 44
+export const AUTO_MAX_PX = 438
+export function autoColumnPx(textWidths: readonly number[]): number {
+  const widest = textWidths.reduce((most, width) => Math.max(most, width), 0)
+  return Math.max(AUTO_MIN_PX, Math.min(AUTO_MAX_PX, Math.ceil(widest + AUTO_PAD_PX)))
+}

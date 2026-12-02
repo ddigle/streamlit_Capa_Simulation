@@ -1,4 +1,5 @@
-/* 지금 앱(Streamlit) 위젯 모습 — 토큰 변수만 쓴다. 테마는 :root[data-theme] 의 변수가 바꾼다. */
+/* 지금 앱(Streamlit) 위젯 모습 — 토큰 변수만 쓴다. 테마는 :root[data-theme] 의 변수가 바꾼다.
+   글 크기는 공용 토큰(R1): 위젯 이름 · 캡션 · 단추 · 고르기 줄 · 체크 · 입력 · 펼침 · 탭 · 알림 · 지표 이름 모두 지금 sm(12.25px). */
 
 .stl-field {
   display: flex;
@@ -10,14 +11,14 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 14px;
-  line-height: 1.4;
+  font-size: var(--st-font-sizes-sm);
+  line-height: 1.6;
   color: var(--st-text-color);
 }
 .stl-caption {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: var(--st-font-sizes-sm);
+  line-height: 1.6;
   color: var(--capa-text-muted);
   overflow-wrap: anywhere;
 }
@@ -35,8 +36,8 @@
   background: var(--st-secondary-background-color);
   color: var(--st-text-color);
   font: inherit;
-  font-size: 14px;
-  line-height: 1.4;
+  font-size: var(--st-font-sizes-sm);
+  line-height: 1.6;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -87,7 +88,7 @@
   width: 100%;
 }
 .stl-button .capa-icon {
-  font-size: 18px;
+  font-size: var(--st-font-sizes-md);
 }
 
 /* ---------------------------------------------------------------- 풍선(help=) */
@@ -118,7 +119,7 @@
   border-radius: 50%;
 }
 .stl-help .capa-icon {
-  font-size: 16px;
+  font-size: var(--st-font-sizes-md);
 }
 .stl-tip {
   position: absolute;
@@ -133,7 +134,7 @@
   background: var(--st-secondary-background-color);
   color: var(--st-text-color);
   box-shadow: 0 4px 16px var(--capa-nav-shadow);
-  font-size: 13px;
+  font-size: var(--st-font-sizes-sm);
   font-weight: 400;
   line-height: 1.45;
   white-space: normal;
@@ -177,10 +178,10 @@
   margin-left: -1px;
   padding: 4px 14px;
   border: 1px solid var(--st-border-color);
-  background: var(--st-secondary-background-color);
+  background: var(--capa-segment-background);
   color: var(--st-text-color);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -201,7 +202,7 @@
   position: relative;
   z-index: 1;
   border-color: var(--st-primary-color);
-  background: color-mix(in srgb, var(--st-primary-color) 10%, var(--st-secondary-background-color));
+  background: var(--capa-segment-checked-background);
   color: var(--st-primary-color);
 }
 .stl-segment:hover {
@@ -220,8 +221,8 @@
   display: inline-flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: var(--st-font-sizes-sm);
+  line-height: 1.5;
   cursor: pointer;
 }
 .stl-check input,
@@ -296,7 +297,7 @@
   background: var(--st-secondary-background-color);
   color: var(--st-text-color);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
 }
 .stl-input:focus {
   outline: none;
@@ -372,9 +373,9 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.3;
+  font-size: var(--st-font-sizes-xl);
+  font-weight: 600;
+  line-height: 1.5;
 }
 .stl-dialog-close {
   border: 0;
@@ -427,7 +428,7 @@
   background: transparent;
   color: var(--st-text-color);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -445,12 +446,11 @@
   gap: 3px;
   padding: 1px 6px;
   border-radius: 4px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--st-font-sizes-sm);
   white-space: nowrap;
 }
 .stl-badge .capa-icon {
-  font-size: 15px;
+  font-size: 1em;
 }
 .stl-badge[data-color='orange'] {
   background: var(--st-orange-background-color);
@@ -473,12 +473,14 @@
   color: var(--st-gray-color);
 }
 .stl-metric-label {
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
 }
 .stl-metric-value {
-  font-size: 30px;
-  font-weight: 600;
-  line-height: 1.3;
+  font-family: var(--capa-font-family-display);
+  font-size: var(--st-font-sizes-three-xl);
+  font-weight: var(--capa-type-heading-weight);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
 }
 .stl-tabs {
   display: flex;
@@ -498,12 +500,12 @@
   background: transparent;
   color: var(--st-text-color);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
   white-space: nowrap;
   cursor: pointer;
 }
 .stl-tab .capa-icon {
-  font-size: 18px;
+  font-size: var(--st-font-sizes-sm);
 }
 .stl-tab:hover,
 .stl-tab[aria-selected='true'] {
@@ -522,8 +524,8 @@
   gap: 8px;
   padding: 10px 14px;
   border-radius: var(--st-base-radius);
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: var(--st-font-sizes-sm);
+  line-height: 1.6;
 }
 .stl-notice-text {
   min-width: 0;
@@ -551,7 +553,7 @@
   margin: 0;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
   color: var(--capa-text-muted);
 }
 .stl-spinner {

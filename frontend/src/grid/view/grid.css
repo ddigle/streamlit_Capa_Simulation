@@ -56,6 +56,7 @@
 
 .cg-head-cell {
   position: relative;
+  font-size: 12px;
   font-weight: 700;
   background: var(--capa-surface-classification);
   cursor: pointer;
@@ -74,7 +75,6 @@
 
 .cg-num {
   text-align: right;
-  font-family: var(--capa-font-family-numeric);
   font-variant-numeric: tabular-nums;
 }
 
