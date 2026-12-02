@@ -1,5 +1,5 @@
-// 생산 계획 — 지금 앱 app_pages/load_conversion.py 와 같은 탭 셋(환산 · PKG PLAN · 수율)과 사이드바 「환산 조건」 카드 · 작업 줄 ·
-// 편집 표 · 붙여넣기 · 가상 제품 등록. 저장 안 한 편집본은 서버가 번호(ws) 뒤에 든다(결정 7). 신규 리비전 저장은 사이드바 시나리오
+// Purpose: 생산 계획 — 지금 앱 app_pages/load_conversion.py 와 같은 탭 셋(환산 · PKG PLAN · 수율)과 사이드바 「환산 조건」 카드 · 작업 줄 · 편집 표 · 붙여넣기 · 가상 제품 등록.
+// 저장 안 한 편집본은 서버가 번호(ws) 뒤에 든다(결정 7). 신규 리비전 저장은 사이드바 시나리오
 // 팝업(껍데기 — 이 탭의 두 화면 편집본을 함께 싣는다, api/scenario_save.py)이 맡는다.
 // 연 적 없는 탭은 세우지 않고, 연 탭은 닫혀도 같은 자리에 남긴다(지금 plan_grid.mounted). 글은 서버 글 표(texts) 그대로다(결정 4).
 import { useQueryClient } from '@tanstack/react-query'

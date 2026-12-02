@@ -1,4 +1,5 @@
-// 편집 표 바닥 — 보낼 목록(seq · ack). 지금 범용 그리드 eg_pure.js `<eg-outbox>` 와 쌍둥이(공용 사례 파일로 맞댄다). Streamlit 상태 값 대신 HTTP 로
+// Purpose: 편집 표 바닥 — 보낼 목록(seq · ack).
+// 지금 범용 그리드 eg_pure.js `<eg-outbox>` 와 쌍둥이(공용 사례 파일로 맞댄다). Streamlit 상태 값 대신 HTTP 로
 // 나르지만 「마운트별 seq · 서버가 정본 · 응답에 ack」 규약은 그대로라 서버 services/edit_grid.new_ops 가 같은 꼴을 받는다.
 
 export interface GridOp {

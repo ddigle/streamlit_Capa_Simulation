@@ -1,5 +1,5 @@
-// 표준 목표 결과 상자 본문 — 주차 표(제목 줄 · CSV · 표시 범위 · 표) · 빈 결과 한 줄 · 로직 분석(지표 · 식 세 줄 · 비중 ·
-// 기여 표) · 「데이터 Error」 마크. 수 · 글은 모두 서버 덩이 그대로다(결정 4).
+// Purpose: 표준 목표 결과 상자 본문 — 주차 표(제목 줄 · CSV · 표시 범위 · 표) · 빈 결과 한 줄 · 로직 분석(지표 · 식 세 줄 · 비중 · 기여 표) · 「데이터 Error」 마크.
+// 수 · 글은 모두 서버 덩이 그대로다(결정 4).
 import type { TableBlock } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'

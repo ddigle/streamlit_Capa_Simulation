@@ -1,6 +1,6 @@
-// 사이드바 「모듈」 상자 · 모듈 화면 링크 · 모듈 화면 탭 칸 — 지금 navigation.build_navigation_pages 가 그룹 상자 끝에 더하는
-// 모듈 그룹(머리 「현황 요약」 = 모듈 색인, 아래 켜진 모듈 화면들)과 같은 모습이다. 켜진 모듈이 없으면 상자를 세우지
-// 않는다(색인은 주소로만 열림). 모듈 화면 본문은 탭 칸 밖 모듈 창(ModuleWindows — R1 새 앱 안 창)이 그린다.
+// Purpose: 사이드바 「모듈」 상자 · 모듈 화면 링크 · 모듈 화면 탭 칸 — 지금 navigation.build_navigation_pages 가 그룹 상자 끝에 더하는 모듈 그룹(머리 「현황 요약」 = 모듈 색인, 아래 켜진 모듈 화면들)과 같은 모습이다.
+// 켜진 모듈이 없으면 상자를 세우지 않는다(색인은 주소로만 열림). 모듈 화면 본문은 탭 칸 밖 모듈 창(ModuleWindows — R1 새 앱 안
+// 창)이 그린다.
 import { useEffect, useRef, useState } from 'react'
 import { useShellNavigate } from '../../shell/navigate.ts'
 import { Icon } from '../../ui/Icon.tsx'

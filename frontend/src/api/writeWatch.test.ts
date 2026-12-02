@@ -1,4 +1,4 @@
-// 쓰기 지켜보기 — 창구 쓰기만 센다(읽기 · 변경 목록 창구 · 창구 밖 요청은 세지 않는다).
+// Purpose: 쓰기 지켜보기 — 창구 쓰기만 센다(읽기 · 변경 목록 창구 · 창구 밖 요청은 세지 않는다).
 import { describe, expect, it, vi } from 'vitest'
 import { countsAsWrite, installWriteWatch, writeStore } from './writeWatch.ts'
 

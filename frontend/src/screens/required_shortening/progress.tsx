@@ -1,5 +1,4 @@
-// 진척 비교(기준선을 고른 화면) 부품 — 지금 shortening_progress_panel 의 요약(progress_summary_markup) · 범위 주의 한 줄 ·
-// 공정 카드(progress_card_markup — 호기마다 과거 · 현재 두 줄) · 지금 범위 밖 공정(접은 상자)을 같은 모습으로 다시 지은 판.
+// Purpose: 진척 비교(기준선을 고른 화면) 부품 — 지금 shortening_progress_panel 의 요약(progress_summary_markup) · 범위 주의 한 줄 · 공정 카드(progress_card_markup — 호기마다 과거 · 현재 두 줄) · 지금 범위 밖 공정(접은 상자)을 같은 모습으로 다시 지은 판.
 // 글 · 자리 백분율 · 색 갈래 이름(accent · increase · muted · text)은 모두 서버 값이고(결정 4) 색은 토큰 변수다.
 import type { ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'

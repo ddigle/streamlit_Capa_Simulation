@@ -1,4 +1,4 @@
-// 불러오기 앞 확인 — 저장하지 않은 편집이나 적용 전 편집이 있으면 「변경을 버리고 불러오기」 를 받는다(D2).
+// Purpose: 불러오기 앞 확인 — 저장하지 않은 편집이나 적용 전 편집이 있으면 「변경을 버리고 불러오기」 를 받는다(D2).
 import { describe, expect, it } from 'vitest'
 import { needsDiscard, type ScenarioEditsState } from './scenarioEdits.ts'
 

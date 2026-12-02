@@ -1,3 +1,4 @@
+// Purpose: 시험 — 그림 준비.
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_HEIGHT, MIN_STRETCH_WIDTH, figureWidth, prepareFigure, traceKinds, unknownTraces } from './prepare.ts'
 import type { FigurePayload } from './types.ts'

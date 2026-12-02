@@ -1,3 +1,4 @@
+// Purpose: 시험 — 표 보기 팝오버.
 import { describe, expect, it } from 'vitest'
 import { TABLE_VIEW, filterChoices, narrowed, viewButton, viewRows } from './tableView.ts'
 

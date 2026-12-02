@@ -1,4 +1,5 @@
-// 설비 마스터 탭 자료 꼴 · 짧은 화면 글 · 알림창 한 줄. 자료는 서버 편집본 창구(/equipment/drafts — 결정 7)가 지금 표 부품
+// Purpose: 설비 마스터 탭 자료 꼴 · 짧은 화면 글 · 알림창 한 줄.
+// 자료는 서버 편집본 창구(/equipment/drafts — 결정 7)가 지금 표 부품
 // data 그대로 낸다(grid_data · detail_data · new_unit_data · changes_data). 값이 든 글(결과 · 거절)은 서버가 짓는다(결정 4).
 import { alertsStore } from '../../state/alerts.ts'
 import { SCREEN } from './api.ts'

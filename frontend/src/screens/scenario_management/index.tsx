@@ -1,5 +1,5 @@
-// 시나리오 관리 — 지금 앱 app_pages/scenario_management.py 와 같은 탭 넷(Capa 시나리오 · 설비 시나리오 · DB 등록 ·
-// 자동 갱신 — 등급 밖 탭은 숨김). 열린 탭은 화면 값 칸에 둔다(탭을 다녀와도 그 탭). 설비 탭은 처음 열 때만 설비 DB 를
+// Purpose: 시나리오 관리 — 지금 앱 app_pages/scenario_management.py 와 같은 탭 넷(Capa 시나리오 · 설비 시나리오 · DB 등록 · 자동 갱신 — 등급 밖 탭은 숨김).
+// 열린 탭은 화면 값 칸에 둔다(탭을 다녀와도 그 탭). 설비 탭은 처음 열 때만 설비 DB 를
 // 읽고(지금 앱과 같다) 그 뒤 살아 있다. DB 등록 · 자동 갱신 탭도 처음 열 때 탭 값을 받는다.
 import { useEffect } from 'react'
 import { useScenarioView } from '../../api/scenarioMgmt.ts'

@@ -1,4 +1,4 @@
-// 비가동 일정 작은 편집표 — 적용 전 편집 표지 · 「편집본에 적용」 이 필수 칸 빈 새 줄을 빼고 보냄 · 고른 행 삭제 확인 줄 · 열람 잠금.
+// Purpose: 비가동 일정 작은 편집표 — 적용 전 편집 표지 · 「편집본에 적용」 이 필수 칸 빈 새 줄을 빼고 보냄 · 고른 행 삭제 확인 줄 · 열람 잠금.
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { createRef, type MutableRefObject } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

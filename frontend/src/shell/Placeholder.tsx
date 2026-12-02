@@ -1,4 +1,5 @@
-// 아직 옮기지 않은 화면의 자리 상자(D7 방향 — 지우지 않고 자리만). 탭 · 주소 · 사이드바는 그대로 산다.
+// Purpose: 아직 옮기지 않은 화면의 자리 상자(D7 방향 — 지우지 않고 자리만).
+// 탭 · 주소 · 사이드바는 그대로 산다.
 import { SHELL_TEXT } from '../text/shell.ts'
 import { Icon } from '../ui/Icon.tsx'
 

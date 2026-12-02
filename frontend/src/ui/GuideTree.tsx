@@ -1,4 +1,4 @@
-// Guide 글 나무 그리기 — 서버가 원문 마크다운을 푼 나무(api/guide_text — 지금 st.markdown 과 같은 풀이)를 정해 둔 태그로만 그린다.
+// Purpose: Guide 글 나무 그리기 — 서버가 원문 마크다운을 푼 나무(api/guide_text — 지금 st.markdown 과 같은 풀이)를 정해 둔 태그로만 그린다.
 // 글자는 텍스트 마디로만 넣는다(innerHTML 없음). 넓은 표는 제 상자 안에서 가로로 민다(지금 page_guide 의 표 칸 — 390px 창).
 import { createElement, type ReactNode } from 'react'
 import type { GuideNode } from '../api/queries.ts'

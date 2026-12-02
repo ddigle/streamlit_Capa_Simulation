@@ -1,4 +1,4 @@
-// HOME 칩이 사이드바 시나리오 팝업을 그 짝으로 미리 골라 여는 이음매(지금 open_scenario_dialog_on).
+// Purpose: HOME 칩이 사이드바 시나리오 팝업을 그 짝으로 미리 골라 여는 이음매(지금 open_scenario_dialog_on).
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { openScenarioPopupOn, takeScenarioPopupPreselect } from './scenarioPopup.ts'
 

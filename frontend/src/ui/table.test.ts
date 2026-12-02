@@ -1,3 +1,4 @@
+// Purpose: 시험 — 읽기 표 — 찾기 · 정렬.
 import { describe, expect, it } from 'vitest'
 import type { Cell } from '../api/types.ts'
 import { autoColumnPx, barFill, cellMatches, matches, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder } from './table.ts'

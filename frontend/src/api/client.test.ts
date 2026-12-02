@@ -1,4 +1,4 @@
-// 창구 받기 — 거절 본문(error · message)을 ApiError 에 실어 화면이 그 글을 그린다(api 거절 꼴).
+// Purpose: 창구 받기 — 거절 본문(error · message)을 ApiError 에 실어 화면이 그 글을 그린다(api 거절 꼴).
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createAppStore } from '../state/app.ts'
 import { ApiError, getJson } from './client.ts'

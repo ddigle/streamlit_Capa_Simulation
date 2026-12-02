@@ -1,5 +1,5 @@
-// 「Space 도면」 상자의 세션 줄 — 층 배치 편집이 잠긴 회차의 표지 한 마디(+ 「최신 rM 불러오기」) · 배치 빨리 감기 표지 · 가정 설비
-// 시나리오 FAB 의 「공식으로 바꾸기」(지금 app_pages/space_status.py `_render_edit_lock_line` · `_render_switch_popover`). 잃을 것이
+// Purpose: 「Space 도면」 상자의 세션 줄 — 층 배치 편집이 잠긴 회차의 표지 한 마디(+ 「최신 rM 불러오기」) · 배치 빨리 감기 표지 · 가정 설비 시나리오 FAB 의 「공식으로 바꾸기」(지금 app_pages/space_status.py `_render_edit_lock_line` · `_render_switch_popover`).
+// 잃을 것이
 // 없으면 묻지 않고 바로 옮기고, 저장하지 않은 설비 편집이 있으면 팝오버 안 「변경을 버리고 불러오기」 체크 뒤다. 옮기기는 시나리오
 // 관리 「설비 시나리오」 불러오기와 같은 길(설비 시나리오 활성화 창구 → 고른 쌍을 모든 창구 요청에 싣고 질의를 낡힘)이다.
 import { useQueryClient } from '@tanstack/react-query'

@@ -1,3 +1,4 @@
+// Purpose: 시험 — 그림 테마 = <html data-theme>.
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { documentTheme, useDocumentTheme } from './theme.ts'

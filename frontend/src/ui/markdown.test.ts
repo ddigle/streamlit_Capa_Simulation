@@ -1,3 +1,4 @@
+// Purpose: 시험 — 풍선 마크다운 풀기.
 import { describe, expect, it } from 'vitest'
 import { inline, parse } from './markdown.ts'
 

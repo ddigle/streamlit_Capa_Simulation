@@ -2,9 +2,9 @@
 
 ## 0. 소스 파일 Purpose 헤더 규칙
 
-Git으로 관리하는 Python·PowerShell 소스에는 파일 최상단에 다음 한 줄의 주석 헤더를
-유지한다. 적용 대상은 `app.py`, `app_pages/`, `src/`, `scripts/`, `tests/` 아래의
-`.py`·`.ps1` 파일이며 `#`를 주석 기호로 사용한다.
+Git으로 관리하는 소스에는 파일 최상단에 다음 한 줄의 주석 헤더를 유지한다. 적용 대상은
+`app.py`, `app_pages/`, `src/`, `scripts/`, `tests/` 아래의 `.py`·`.ps1`(`#`)과 `frontend/src/`
+의 `.ts`·`.tsx`(`//`)다. 생성물은 「생성물 — 손대지 않음 · 짓는 곳 scripts/…」 머리로 갈음한다.
 
 ```text
 # Purpose: 이 파일이 담당하는 단일 책임을 구체적인 한 문장으로 기술
@@ -14,8 +14,6 @@ Git으로 관리하는 Python·PowerShell 소스에는 파일 최상단에 다�
 - 파일의 책임이 달라지면 같은 변경에서 `Purpose`도 함께 고친다.
 - 변경 출처와 이력은 주석에 적지 않는다. 누가·언제·무엇을 바꿨는지는 Git commit history가
   단일 근거이며, 필요하면 `git log -1 --format='%ad %an %s' -- <파일>`로 확인한다.
-  이전에 사용하던 `Applied`·`Agent`·`Model`·`Change` 네 줄은 파일마다 충돌만 만들고
-  Git이 이미 더 정확히 답하므로 제거했다.
 - 기존 SQL 마이그레이션은 적용 체크섬이 달라지므로 주석 추가를 포함해 절대 수정하지
   않는다. 목적과 문서화 출처는 `docs/migration_catalog.md`에서 관리한다. 신규 SQL은 최초
   생성 시 `--` 형식의 `Purpose` 한 줄과 카탈로그 항목을 함께 작성하며, 적용 후에는 헤더도
@@ -30,8 +28,8 @@ Git으로 관리하는 Python·PowerShell 소스에는 파일 최상단에 다�
     번호라면 개발 DB 에서 그 행만 지우고 다시 적용하면 된다 —
     `DELETE FROM app_meta.schema_migration WHERE version = <번호>`. 체크섬 표의 그 줄도 새 값으로
     바꾼다. 한 번이라도 배포한 번호에는 쓰지 않는다. 후속 번호를 쓰는 것이 그때의 유일한 길이다.
-- 새 소스 파일도 같은 헤더를 포함해야 한다. `tests/test_source_metadata.py`가 Python·
-  PowerShell `Purpose`의 누락·빈 항목과 모든 SQL의 카탈로그 등록을 검사하므로 기본
+- 새 소스 파일도 같은 헤더를 포함해야 한다. `tests/test_source_metadata.py`가
+  `Purpose`의 누락·빈 항목과 모든 SQL의 카탈로그 등록을 검사하므로 기본
   검증 명령에 포함된 pytest를 반드시 통과시킨다.
 - `modules/<id>/` 는 코어 시험이 훑지 않아 `check_module.py`(M13)가 같은 헤더를 본다.
 

@@ -1,4 +1,5 @@
-// 화면 안 링크로 다른 화면 열기 — 지금 render_page_link(st.page_link)와 같은 일. 주소를 그 화면 주소로 바꾸고 바깥 틀의
+// Purpose: 화면 안 링크로 다른 화면 열기 — 지금 render_page_link(st.page_link)와 같은 일.
+// 주소를 그 화면 주소로 바꾸고 바깥 틀의
 // 뒤로 · 앞으로 손잡이(popstate)를 한 번 불러 탭 길(상한 거름 · 차례)을 그대로 탄다 — 바깥 틀에 새 손잡이를 꽂지 않는다.
 import { useCallback } from 'react'
 import { MODULE_ADDRESS, SCREENS } from '../router/links.gen.ts'

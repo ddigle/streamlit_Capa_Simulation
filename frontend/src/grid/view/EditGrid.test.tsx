@@ -1,5 +1,5 @@
-// 편집 표 부품 — happy-dom 위에서 칸 편집 · 한글 조합(두 사건 차례) · 붙여넣기 · 복사 · 지우기 · 채우기 · 되돌리기 · 읽기 전용 ·
-// 가상 스크롤을 본다. 실제 한글 입력기 · 실제 브라우저 그리기는 머리 없는 브라우저 확인(demo/check_browser.py)과 사람 확인 몫이다.
+// Purpose: 편집 표 부품 — happy-dom 위에서 칸 편집 · 한글 조합(두 사건 차례) · 붙여넣기 · 복사 · 지우기 · 채우기 · 되돌리기 · 읽기 전용 · 가상 스크롤을 본다.
+// 실제 한글 입력기 · 실제 브라우저 그리기는 머리 없는 브라우저 확인(demo/check_browser.py)과 사람 확인 몫이다.
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { Activity } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'

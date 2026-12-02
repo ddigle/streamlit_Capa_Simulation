@@ -1,4 +1,4 @@
-// 날짜 칸 · 기간 판 — 두 번 누름 범위 · 빠른 선택 · 「적용」 잠김 · 값 칸 글(지금 date_panel 과 같은 손짓).
+// Purpose: 날짜 칸 · 기간 판 — 두 번 누름 범위 · 빠른 선택 · 「적용」 잠김 · 값 칸 글(지금 date_panel 과 같은 손짓).
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DateRangeField } from './DateRangeField.tsx'

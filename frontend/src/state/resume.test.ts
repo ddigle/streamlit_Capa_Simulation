@@ -1,4 +1,4 @@
-// 새로고침 뒤 편집본 이어 쓰기 힌트 — 이 탭의 리비전 · 조회기간을 탭 저장소에 적고, 리비전을 세우기 전 첫 상태 요청에만 싣는다.
+// Purpose: 새로고침 뒤 편집본 이어 쓰기 힌트 — 이 탭의 리비전 · 조회기간을 탭 저장소에 적고, 리비전을 세우기 전 첫 상태 요청에만 싣는다.
 import { beforeEach, describe, expect, it } from 'vitest'
 import { appStore } from './app.ts'
 import { installResumeNote, RESUME_KEY, resumeQuery } from './resume.ts'

@@ -1,4 +1,4 @@
-// 달 판 순수 구획 — 지금 month_range.js <month-range-core> 와 같은 답(같은 사례)을 내는지 본다.
+// Purpose: 달 판 순수 구획 — 지금 month_range.js <month-range-core> 와 같은 답(같은 사례)을 내는지 본다.
 import { describe, expect, it } from 'vitest'
 import {
   applyState,

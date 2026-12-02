@@ -1,6 +1,5 @@
-// 기준 정보 고르기 부품 — 「표 조건」 카드의 여러 개 고르기(지금 st.multiselect · placeholder 「전체」 · select_all — 펼친 목록 맨 위
-// 「Select all」, 찾기 글이 있으면 「Select n matches」 로 맞는 것만 담기 · 고른 것이 있으면 칸 끝 지우기)와 조회 조건 「공정」 칸의
-// 고르는 판(지금 공용 공정 팝업 — 여럿 고른 뒤 「적용」 한 번). 값은 원본, 글은 서버가 준 표시명이다.
+// Purpose: 기준 정보 고르기 부품 — 「표 조건」 카드의 여러 개 고르기(지금 st.multiselect · placeholder 「전체」 · select_all — 펼친 목록 맨 위 「Select all」, 찾기 글이 있으면 「Select n matches」 로 맞는 것만 담기 · 고른 것이 있으면 칸 끝 지우기)와 조회 조건 「공정」 칸의 고르는 판(지금 공용 공정 팝업 — 여럿 고른 뒤 「적용」 한 번).
+// 값은 원본, 글은 서버가 준 표시명이다.
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 import type { Option } from './api.ts'

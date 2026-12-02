@@ -1,4 +1,5 @@
-// 시나리오 관리 · 사이드바 조건 팝업 창구 부르기(질의 키는 frontend.md 5장 꼴 — [화면, 갈래, …조건]). 읽기는 TanStack
+// Purpose: 시나리오 관리 · 사이드바 조건 팝업 창구 부르기(질의 키는 frontend.md 5장 꼴 — [화면, 갈래, …조건]).
+// 읽기는 TanStack
 // Query, 쓰기는 postJson(거절 본문의 글을 ApiError 에 싣는다). 서버가 지은 글 · 표 칸을 그대로 받는다(결정 4).
 import { useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, getJson } from './client.ts'

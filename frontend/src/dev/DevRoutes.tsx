@@ -1,4 +1,5 @@
-// 개발용 시연 경로(/_dev/…) — 화면 목록 밖. 바닥 부품을 바깥 틀 없이 그 자리에서 세워 머리 없는 브라우저 확인 · 시연에 쓴다.
+// Purpose: 개발용 시연 경로(/_dev/…) — 화면 목록 밖.
+// 바닥 부품을 바깥 틀 없이 그 자리에서 세워 머리 없는 브라우저 확인 · 시연에 쓴다.
 // 진입(main.tsx)이 주소가 /_dev/ 로 시작하면 바깥 틀 대신 이것을 그린다(라우터가 「없는 화면」 으로 읽어 HOME 으로 돌리지 않게).
 // 조각은 늦게 받는다 — 앱 첫 묶음에는 들지 않는다.
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react'

@@ -1,4 +1,4 @@
-// Space 편집기 섬 창구 받기 — 등록 글 · 층 보기 · FAB 보기 · 편집기 · 적용(편집본 꼴만) · 레이아웃 인쇄 알림 글.
+// Purpose: Space 편집기 섬 창구 받기 — 등록 글 · 층 보기 · FAB 보기 · 편집기 · 적용(편집본 꼴만) · 레이아웃 인쇄 알림 글.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../api/client.ts'
 import type { EditorAssets, EditorCall } from './bridge.ts'

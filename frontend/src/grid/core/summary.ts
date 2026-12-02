@@ -1,4 +1,5 @@
-// 편집 표 바닥 — 고른 칸 요약(엑셀 상태 표시줄 — 개수 · 합계 · 평균). 지금 범용 그리드 eg_toolbar.js `<eg-summary>` 와 쌍둥이(공용 사례 파일로 맞댄다).
+// Purpose: 편집 표 바닥 — 고른 칸 요약(엑셀 상태 표시줄 — 개수 · 합계 · 평균).
+// 지금 범용 그리드 eg_toolbar.js `<eg-summary>` 와 쌍둥이(공용 사례 파일로 맞댄다).
 // 문장 틀은 서버가 준다(결정 4) — texts 가 없을 때만 지금 기본 틀.
 import { formatValue, groupedText, stripZeros, type Fmt } from './format.ts'
 

@@ -1,4 +1,4 @@
-// Streamlit 부품 다리 흉내(최소) — 지금 Space 편집기(editor.js)를 다시 짓지 않고 그대로 얹는다.
+// Purpose: Streamlit 부품 다리 흉내(최소) — 지금 Space 편집기(editor.js)를 다시 짓지 않고 그대로 얹는다.
 // Streamlit 1.63 Components v2 가 하는 일과 같은 차례다: 칸에 그림자 뿌리를 달고(isolate_styles), 그 안에 html 조각 하나와
 // 등록 css 를 둔 묶음 칸을 넣는다. js 모듈을 불러 기본 내보내기를 data 가 바뀔 때마다 같은 그림자 뿌리로 다시 부른다. 정리
 // 함수는 마지막 실행이 돌려준 것 하나만 쥐고 칸을 내릴 때만 부른다(데이터가 바뀌어 다시 부를 때는 부르지 않는다).

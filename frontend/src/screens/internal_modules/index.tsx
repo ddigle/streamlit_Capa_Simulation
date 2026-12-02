@@ -1,4 +1,5 @@
-// 모듈(색인) — 지금 앱 app_pages/internal_modules.py 와 같은 모습: 켜진 모듈마다 테두리 칸(이름 · 성숙도 · 담당, 설명 캡션,
+// Purpose: 모듈(색인) — 지금 앱 app_pages/internal_modules.py 와 같은 모습.
+// 켜진 모듈마다 테두리 칸(이름 · 성숙도 · 담당, 설명 캡션,
 // 화면 링크), 없으면 「켜진 모듈이 없습니다.」, 꺼짐 · 실패 수 한 줄(까닭은 풍선이 Admin 「모듈 상태」 를 가리킨다).
 // DB 를 열지 않는다 — 목록은 서버의 모듈 찾기 결과 그대로다.
 import { SHELL_TEXT } from '../../text/shell.ts'

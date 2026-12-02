@@ -1,4 +1,4 @@
-// 공용 공정 저장소 — 지금 shared_process 의 따라가기 규칙(follow_single · pick_single · screen_mark · publish_from_home)과 같은 답.
+// Purpose: 공용 공정 저장소 — 지금 shared_process 의 따라가기 규칙(follow_single · pick_single · screen_mark · publish_from_home)과 같은 답.
 import { beforeEach, describe, expect, it } from 'vitest'
 import { markOf, screenMark, screenOrder, sharedProcessStore, singleApplied } from './sharedProcess.ts'
 

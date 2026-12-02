@@ -1,5 +1,5 @@
-// FAB 전체 아래 층 목록 — 보기(사용 층 표 · 접힌 「비활성 층 n개」, 행을 누르면 그 층을 연다)와 「사용 편집」(저장 줄 · 끄기 확인 ·
-// 알림 · 동 머리 · 30줄 편집표). 지금 화면 `components/space_floor_list.py` 와 같은 칸 · 같은 규칙이고 글은 서버가 짓는다.
+// Purpose: FAB 전체 아래 층 목록 — 보기(사용 층 표 · 접힌 「비활성 층 n개」, 행을 누르면 그 층을 연다)와 「사용 편집」(저장 줄 · 끄기 확인 · 알림 · 동 머리 · 30줄 편집표).
+// 지금 화면 `components/space_floor_list.py` 와 같은 칸 · 같은 규칙이고 글은 서버가 짓는다.
 // 편집 초안(층 → 사유)은 화면 값 칸에 둔다 — 화면이 살아 있어 다른 탭에 다녀와도 그대로다(지금은 위젯 밖 세션 칸).
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import { useScreenValue } from '../../state/screenValues.ts'

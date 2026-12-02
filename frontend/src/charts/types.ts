@@ -1,4 +1,4 @@
-// 서버 그림 꼴(api/figures.py figure_payload) — Plotly.react 가 읽는 data · layout · config 에 chart(꼴 판 · 테마 · trace 종류 · 누름 꼴)를 더한 것.
+// Purpose: 서버 그림 꼴(api/figures.py figure_payload) — Plotly.react 가 읽는 data · layout · config 에 chart(꼴 판 · 테마 · trace 종류 · 누름 꼴)를 더한 것.
 export type Theme = 'light' | 'dark'
 
 export type PlotlyData = Record<string, unknown> & { type?: string }

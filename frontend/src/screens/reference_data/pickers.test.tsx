@@ -1,4 +1,4 @@
-// 기준 정보 「표 조건」 카드 여러 고름 — 지금 st.multiselect(select_all=True) 처럼 「Select all」 · 찾은 것만 「Select n matches」 · 지우기.
+// Purpose: 기준 정보 「표 조건」 카드 여러 고름 — 지금 st.multiselect(select_all=True) 처럼 「Select all」 · 찾은 것만 「Select n matches」 · 지우기.
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'

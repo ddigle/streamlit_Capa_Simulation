@@ -1,4 +1,5 @@
-// 사이드바 머리칸의 앱 이름 라벨 — 심볼 옆 두 줄 이름과 오른쪽 Summary 단추(요약 막대 그림). 누르면 입장 화면 Summary 가 열린다(지금
+// Purpose: 사이드바 머리칸의 앱 이름 라벨 — 심볼 옆 두 줄 이름과 오른쪽 Summary 단추(요약 막대 그림).
+// 누르면 입장 화면 Summary 가 열린다(지금
 // intro_summary.summary_label_script 가 끼워 넣던 단추와 같은 조각 · 같은 서식 — 서버가 싣는다). 누를 수 있는지와 풍선은 입장 화면
 // JS(window.__capaIntro.decorate)가 정한다 — 요약 데이터를 가진 쪽이다. 그래서 aria-disabled · title 은 처음 한 번만 달고 React 가
 // 다시 쓰지 않는다. 라벨에 손이 가면(올림 · 초점) 받은 지 30초가 지난 요약을 다시 받아 둔다(지금 RECHECK_SECONDS — 가정).

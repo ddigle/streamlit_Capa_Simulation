@@ -1,4 +1,5 @@
-// 사이드바 칸 — 화면이 조작 상자 · 조건 카드를 꽂는 자리(지금 sidebar_status.page_box_key · condition_card 와 1:1). 화면은 포털로
+// Purpose: 사이드바 칸 — 화면이 조작 상자 · 조건 카드를 꽂는 자리(지금 sidebar_status.page_box_key · condition_card 와 1:1).
+// 화면은 포털로
 // 꽂고, 그 화면이 <Activity hidden> 으로 숨으면 React 가 가까운 포털도 함께 숨긴다 — 탭을 옮기면 그
 // 화면의 카드도 사라지고 돌아오면 펼침 그대로 선다. 차례(조건 패널 → 카드 → Support → 앱 정보)는 껍데기가 정한다.
 import { createContext, useContext, useId, useState, type ReactNode } from 'react'

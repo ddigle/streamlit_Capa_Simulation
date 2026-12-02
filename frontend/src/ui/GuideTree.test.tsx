@@ -1,4 +1,4 @@
-// Guide 글 나무 그리기 시험 — 서버 나무를 정해 둔 태그로만 그리고, 모르는 태그 · 글 속 꺾쇠는 태그가 되지 않는다.
+// Purpose: Guide 글 나무 그리기 시험 — 서버 나무를 정해 둔 태그로만 그리고, 모르는 태그 · 글 속 꺾쇠는 태그가 되지 않는다.
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { GuideNode } from '../api/queries.ts'

@@ -1,3 +1,4 @@
+// Purpose: 시험 — 그림 감싸개.
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

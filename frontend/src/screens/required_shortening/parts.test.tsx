@@ -1,3 +1,4 @@
+// Purpose: 시험 — 필요 단축 일정 부품.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { askParams, FIRST_ASK, readHighlight, type CardView, type Strip } from './api.ts'

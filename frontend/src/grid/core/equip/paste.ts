@@ -1,4 +1,5 @@
-// 설비 마스터 표 규칙 — 붙인 글을 칸 판으로(한 칸이면 null — 보통 붙여넣기), 붙일 자리, 설비명 열로 줄 맞대기. 지금 grid.js
+// Purpose: 설비 마스터 표 규칙 — 붙인 글을 칸 판으로(한 칸이면 null — 보통 붙여넣기), 붙일 자리, 설비명 열로 줄 맞대기.
+// 지금 grid.js
 // `<grid-paste>` 와 쌍둥이(공용 사례 파일로 맞댄다). 읽기는 바닥의 readClipboard 하나(CR 버림 옵션)를 쓴다.
 import { readClipboard, type Matrix } from '../clip.ts'
 

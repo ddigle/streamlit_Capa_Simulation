@@ -1,5 +1,5 @@
-// 목록 관리 두 칸 — 왼쪽 시나리오 표, 칸막이(끌어 폭 바꾸기 · 접기 · 폭 기억), 오른쪽 칸 고르기 다섯(상세 · 점검 ·
-// 저장 전 변경 · 공식 이력 · 보관함 — 「저장 전 변경」 은 실무자부터)과 그 본문. 오른쪽 칸 · 칸막이 폭은 화면 값 칸 ·
+// Purpose: 목록 관리 두 칸 — 왼쪽 시나리오 표, 칸막이(끌어 폭 바꾸기 · 접기 · 폭 기억), 오른쪽 칸 고르기 다섯(상세 · 점검 · 저장 전 변경 · 공식 이력 · 보관함 — 「저장 전 변경」 은 실무자부터)과 그 본문.
+// 오른쪽 칸 · 칸막이 폭은 화면 값 칸 ·
 // 브라우저 저장소(이 판의 키 — 지금 앱 키의 꼴은 읽지 않는다)다.
 import { useRef, useState } from 'react'
 import type { ListDraft, ListView, ListBlock, RevisionsBlock, ScenarioView } from '../../api/scenarioMgmt.ts'

@@ -1,5 +1,5 @@
-// 사이드바 시나리오 팝업의 편집본 창구 — 이 탭의 저장하지 않은 편집 · 적용 전 편집(서버가 두 책을 함께 본다 — api/scenario_save.py),
-// 「변경을 버리고 불러오기」 의 버리기, 「새 리비전 저장」(두 화면 편집을 한 리비전에). 글은 서버가 짓는다(결정 4).
+// Purpose: 사이드바 시나리오 팝업의 편집본 창구 — 이 탭의 저장하지 않은 편집 · 적용 전 편집(서버가 두 책을 함께 본다 — api/scenario_save.py), 「변경을 버리고 불러오기」 의 버리기, 「새 리비전 저장」(두 화면 편집을 한 리비전에).
+// 글은 서버가 짓는다(결정 4).
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { appStore } from '../state/app.ts'
 import { draftTicket, noteDraftHeader } from '../state/draftSource.ts'

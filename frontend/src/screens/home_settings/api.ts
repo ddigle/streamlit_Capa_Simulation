@@ -1,4 +1,5 @@
-// 「HOME 설정」 창구 — 읽기 하나(F01)와 쓰기(F02 ~ F14). 질의 키는 여기 한 곳에서 짓는다(frontend 5장 — 쓴 조건을 키에).
+// Purpose: 「HOME 설정」 창구 — 읽기 하나(F01)와 쓰기(F02 ~ F14).
+// 질의 키는 여기 한 곳에서 짓는다(frontend 5장 — 쓴 조건을 키에).
 // 쓰기 답은 saved · unchanged 둘이고 거절(403 등급 · 409 겹침 · 422 값)은 ApiError 의 detail 글을 그린다. 저장 뒤에는
 // 이 창구와 공용 프로필을 읽는 화면 값(HOME · Static Capa 등)을 다시 받게 한다(낡은 판정 기준이 남지 않게).
 import { useQuery, type QueryClient } from '@tanstack/react-query'

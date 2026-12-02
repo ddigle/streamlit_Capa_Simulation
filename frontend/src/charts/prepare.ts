@@ -1,5 +1,5 @@
-// 서버 그림을 엔진에 넘길 꼴로 — 등록 밖 trace 를 막고, 엔진이 고쳐 쓰는 객체를 사본으로 떼고, 지금 앱의 Streamlit 그림 부품이 하던
-// 손질을 더한다: 제목 굵게 · 폭(그림이 폭을 정했으면 그 폭 — width="content", 아니면 상자 폭 · 최소 150 — width="stretch") ·
+// Purpose: 서버 그림을 엔진에 넘길 꼴로 — 등록 밖 trace 를 막고, 엔진이 고쳐 쓰는 객체를 사본으로 떼고, 지금 앱의 Streamlit 그림 부품이 하던 손질을 더한다.
+// 제목 굵게 · 폭(그림이 폭을 정했으면 그 폭 — width="content", 아니면 상자 폭 · 최소 150 — width="stretch") ·
 // 높이(그림 값, 없으면 450) · 누름 그림이면 hovermode 'closest' · dragmode 'pan'(그림이 정하지 않았을 때).
 // 누름은 고르기(점 흐리기) 없이 사건만 받는다(clickmode 'event' — 누르면 이동하므로). 테마 견본은 서버가 이미 구웠다.
 import { isRegisteredTrace } from './traces.ts'

@@ -1,5 +1,5 @@
-// 가용설비 현황 — 지금 app_pages/available_equipment_status.py 의 바깥 탭 셋(설비 마스터 · Summary · Preference)과 Summary 안쪽 탭
-// 둘(Main · Static 대비 일정). 사이드바에는 「가용설비 설정」 상자(Cut-off 팝업)와 Summary 를 볼 때 「설비 조회 조건」 카드를 꽂는다.
+// Purpose: 가용설비 현황 — 지금 app_pages/available_equipment_status.py 의 바깥 탭 셋(설비 마스터 · Summary · Preference)과 Summary 안쪽 탭 둘(Main · Static 대비 일정).
+// 사이드바에는 「가용설비 설정」 상자(Cut-off 팝업)와 Summary 를 볼 때 「설비 조회 조건」 카드를 꽂는다.
 // 그리는 값은 모두 서버 덩이(세 탭 한 번에 — /views/available-equipment)이고, 고른 탭 · 조건은 화면 값 칸이라 탭을 다녀와도
 // 남는다. 한 번 연 탭은 숨겨도 살려 둔다(<Activity hidden> — 편집 표 · 그림 상태가 남음). 상태 알림은 지금 화면처럼 그 탭이 낸
 // 차례를 껍데기 알림창 · Alarm 에 넘긴다. 저장 안 한 편집이 있는 탭은 이름 옆에 점.

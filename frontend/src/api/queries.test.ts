@@ -1,4 +1,4 @@
-// 공용 저장본을 쓴 뒤의 다시 받기 범위 — 계산 화면 · 껍데기 상태는 모두 낡고 나 · 화면 표 · Guide 는 그대로(D8).
+// Purpose: 공용 저장본을 쓴 뒤의 다시 받기 범위 — 계산 화면 · 껍데기 상태는 모두 낡고 나 · 화면 표 · Guide 는 그대로(D8).
 import { QueryClient } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 import { invalidateSharedData } from './queries.ts'

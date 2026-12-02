@@ -1,5 +1,5 @@
-// 이름 뒤 조사 고르기 — 지금 services/korean_particle.py 와 같은 표 · 같은 규칙(한글 음절 · 숫자 · % 는 끝소리를 알고, 영문 끝은
-// 고정 어휘 · 한 글자 · 대문자 두세 글자만 글자로 읽는다. 읽지 못하면 「은(는)」 꼴). 화면 탭 깔때기 풍선 「PMC 는 이 화면에 없음」 이 쓴다.
+// Purpose: 이름 뒤 조사 고르기 — 지금 services/korean_particle.py 와 같은 표 · 같은 규칙(한글 음절 · 숫자 · % 는 끝소리를 알고, 영문 끝은 고정 어휘 · 한 글자 · 대문자 두세 글자만 글자로 읽는다.
+// 읽지 못하면 「은(는)」 꼴). 화면 탭 깔때기 풍선 「PMC 는 이 화면에 없음」 이 쓴다.
 const KNOWN_FINAL: Readonly<Record<string, number>> = { '0': 21, '1': 8, '2': 0, '3': 16, '4': 0, '5': 0, '6': 1, '7': 8, '8': 8, '9': 0, '%': 0 }
 const LATIN_TAIL_FINAL: readonly [string, number][] = [
   ['F', 0],

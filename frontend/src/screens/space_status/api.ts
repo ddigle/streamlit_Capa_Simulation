@@ -1,5 +1,5 @@
-// Space 현황 화면 창구 받기 — 화면 묶음(층 목록 · 설비 찾기 · 조건 카드) · 도면 data(층 · FAB 보기 · 편집기) · 저장 안 한 배치
-// 상자 · 층 사용 편집표, 그리고 쓰기(적용 · 배치 저장 · 버리기 · 층 사용 저장). 키 꼴은 ['space', 무엇, 인자](frontend 5-2).
+// Purpose: Space 현황 화면 창구 받기 — 화면 묶음(층 목록 · 설비 찾기 · 조건 카드) · 도면 data(층 · FAB 보기 · 편집기) · 저장 안 한 배치 상자 · 층 사용 편집표, 그리고 쓰기(적용 · 배치 저장 · 버리기 · 층 사용 저장).
+// 키 꼴은 ['space', 무엇, 인자](frontend 5-2).
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
 import type { AlertNote, ConditionRow, Conditions } from '../../api/types.ts'

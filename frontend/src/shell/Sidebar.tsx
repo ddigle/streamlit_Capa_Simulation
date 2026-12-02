@@ -1,5 +1,5 @@
-// 사이드바 — 앱 이름 · HOME · 그룹 상자(지금 화면이 든 그룹만 펴고 같은 화면 안에서는 사용자가 여닫은
-// 대로) · 「조회 조건」 구역(조건 패널 + 화면 카드 칸) · Support 상자 · 앱 정보 카드. 차례 · 라벨은 서버
+// Purpose: 사이드바 — 앱 이름 · HOME · 그룹 상자(지금 화면이 든 그룹만 펴고 같은 화면 안에서는 사용자가 여닫은 대로) · 「조회 조건」 구역(조건 패널 + 화면 카드 칸) · Support 상자 · 앱 정보 카드.
+// 차례 · 라벨은 서버
 // 껍데기 목록(navigation · app.py 선언에서 뽑음)을 그대로 그린다.
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'

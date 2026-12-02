@@ -1,5 +1,5 @@
-// 편집 표 바닥 — 글 · 고르기 칸 다듬기와 표시(파이썬 _coerce_text · _coerce_choice · format_value 쌍둥이), 줄 규칙 · 줄 지우기 판 ·
-// 고르기 목록 도우미. 지금 범용 그리드 eg_rows.js `<eg-kinds>` 와 쌍둥이(공용 사례 파일로 맞댄다). 이 모듈을 들이면 KINDS 에 text · choice · suggest 가 선다.
+// Purpose: 편집 표 바닥 — 글 · 고르기 칸 다듬기와 표시(파이썬 _coerce_text · _coerce_choice · format_value 쌍둥이), 줄 규칙 · 줄 지우기 판 · 고르기 목록 도우미.
+// 지금 범용 그리드 eg_rows.js `<eg-kinds>` 와 쌍둥이(공용 사례 파일로 맞댄다). 이 모듈을 들이면 KINDS 에 text · choice · suggest 가 선다.
 import { KINDS, numberText, STRIP_EDGES, type Fmt, type KindRule, type Parsed } from './format.ts'
 
 // 제어 글자 거름(파이썬 _CONTROL 과 같음) — 일부러 제어 글자를 맞춘다.

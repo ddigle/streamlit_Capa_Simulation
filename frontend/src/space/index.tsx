@@ -1,4 +1,4 @@
-// Space 현황 화면 입구(늦게 받는 조각) — 주소의 `?floor=` 로 처음 층을 열고, 층을 바꾸면 주소 낱말 `floor` 만 고친다.
+// Purpose: Space 현황 화면 입구(늦게 받는 조각) — 주소의 `?floor=` 로 처음 층을 열고, 층을 바꾸면 주소 낱말 `floor` 만 고친다.
 // 조건 칸은 지금 앱 자리 그대로 사이드바에 꽂는다 — 「Space 도면」 상자(조회 조건 패널 밑 · 카드 위)와 「Space 조건」 카드.
 // 섬이 내는 알림은 알림 칸(알림창 · Alarm)으로 보낸다.
 import { useCallback, type ReactNode } from 'react'

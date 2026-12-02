@@ -1,5 +1,5 @@
-// 「HOME 설정」 편집기들이 함께 쓰는 작은 부품 — 테 두른 상자 · 제목 줄(제목 + 공용 버전 줄) · 저장 줄(저장 단추 + 변경 메모) ·
-// 저장 결과 알림 칸(누른 단추 바로 아래 한 자리) · 칸(수 · 글 · 고르기 · 체크) · 풍선. 꼴은 지금 앱 Streamlit 부품을 눈으로 맞춘
+// Purpose: 「HOME 설정」 편집기들이 함께 쓰는 작은 부품 — 테 두른 상자 · 제목 줄(제목 + 공용 버전 줄) · 저장 줄(저장 단추 + 변경 메모) · 저장 결과 알림 칸(누른 단추 바로 아래 한 자리) · 칸(수 · 글 · 고르기 · 체크) · 풍선.
+// 꼴은 지금 앱 Streamlit 부품을 눈으로 맞춘
 // 값이고(결정 9) 글은 모두 서버가 준다(결정 4).
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useId, useState, type ReactNode } from 'react'

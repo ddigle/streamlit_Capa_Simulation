@@ -1,4 +1,5 @@
-// 편집 표 바닥 — 보기 차례(거르기 · 정렬). 지금 범용 그리드 eg_pure.js `<eg-view>` 와 쌍둥이(공용 사례 파일로 맞댄다). 한국어는 Intl.Collator('ko', numeric).
+// Purpose: 편집 표 바닥 — 보기 차례(거르기 · 정렬).
+// 지금 범용 그리드 eg_pure.js `<eg-view>` 와 쌍둥이(공용 사례 파일로 맞댄다). 한국어는 Intl.Collator('ko', numeric).
 
 export interface SortState {
   col: number

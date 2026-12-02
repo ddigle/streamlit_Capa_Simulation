@@ -1,4 +1,4 @@
-// 가용설비 현황 조작 부품 — 제목 글 가르기 · 고르기 줄 · 여럿 고르기 · 화면 탭 점.
+// Purpose: 가용설비 현황 조작 부품 — 제목 글 가르기 · 고르기 줄 · 여럿 고르기 · 화면 탭 점.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { headingParts, MultiSelect, ScreenTabs, Segmented } from './controls.tsx'

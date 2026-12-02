@@ -1,3 +1,4 @@
+// Purpose: 시험 — 그림 창구 받기 — 테마.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

@@ -1,5 +1,5 @@
-// 표준 목표 화면이 쓰는 입력 부품 — 지금 앱 Streamlit 위젯(전환 단추 줄 · 토글 · 고르기 · 여러 고르기 · 체크 · 펼침 · 팝업 ·
-// 풍선)과 같은 꼴 · 같은 동작. 글은 모두 서버가 준 값이다(결정 4). 날짜 범위 칸은 공용 부품(ui/stlike/DateRangeField — 지금
+// Purpose: 표준 목표 화면이 쓰는 입력 부품 — 지금 앱 Streamlit 위젯(전환 단추 줄 · 토글 · 고르기 · 여러 고르기 · 체크 · 펼침 · 팝업 · 풍선)과 같은 꼴 · 같은 동작.
+// 글은 모두 서버가 준 값이다(결정 4). 날짜 범위 칸은 공용 부품(ui/stlike/DateRangeField — 지금
 // date_panel 의 일 격자 · 빠른 선택 · 키보드)을 쓴다. 나머지는 공용 꼴(ui/stlike)과 속성 · 생김이 달라(고르기 잠금 · 팝업 크기 ·
 // 머리 칸 · 펼침 꺾쇠 자리 · 토글 · 여러 고르기 없음) 이 화면 안에 둔다.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'

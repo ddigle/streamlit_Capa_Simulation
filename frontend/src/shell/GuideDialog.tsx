@@ -1,4 +1,5 @@
-// Guide 대화상자 — 지금 화면의 Guide(guides/<화면>.md 를 서버가 푼 글 나무)를 받아 그리기만 한다. 한 번에 하나 · Esc 로 닫힘.
+// Purpose: Guide 대화상자 — 지금 화면의 Guide(guides/<화면>.md 를 서버가 푼 글 나무)를 받아 그리기만 한다.
+// 한 번에 하나 · Esc 로 닫힘.
 import { useEffect, useRef } from 'react'
 import { useGuide } from '../api/queries.ts'
 import { SHELL_TEXT } from '../text/shell.ts'

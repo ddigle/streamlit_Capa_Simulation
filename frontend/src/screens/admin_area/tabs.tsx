@@ -1,5 +1,4 @@
-// Admin Area 안쪽 탭 몸 — 지금 화면 조각(process_rename_management · display_order_management · source_quality ·
-// extra_process_admin · process_group_editor · route_load_exception_admin · notice_admin)과 같은 차례 · 글.
+// Purpose: Admin Area 안쪽 탭 몸 — 지금 화면 조각(process_rename_management · display_order_management · source_quality · extra_process_admin · process_group_editor · route_load_exception_admin · notice_admin)과 같은 차례 · 글.
 // 그리는 값 · 글은 서버 덩이 그대로다(결정 4). 쓰기는 창구로 보내고, 결과는 알림창(성공) · 저장 줄 아래 칸
 // (거부 · 바뀐 것 없음)에 낸다. 고친 값 · 고른 범위 · 쓰다 만 글은 화면 값 칸이라 탭을 다녀와도 남는다.
 import { useQueryClient } from '@tanstack/react-query'

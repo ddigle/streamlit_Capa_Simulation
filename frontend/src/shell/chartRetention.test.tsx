@@ -1,4 +1,4 @@
-// 그림 예산 시험 — 그린 그림을 든 채 숨은 화면은 최근 CHART_KEEP 개만 그림까지 살고, 그 밖은 그림만 걷히며 화면 상태는 남는다.
+// Purpose: 그림 예산 시험 — 그린 그림을 든 채 숨은 화면은 최근 CHART_KEEP 개만 그림까지 살고, 그 밖은 그림만 걷히며 화면 상태는 남는다.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'

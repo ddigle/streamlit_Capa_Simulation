@@ -1,5 +1,5 @@
-// 환산 탭 — 사이드바 「환산 조건」 카드(소요기준 · 집계 기준 · 상세 · EDP)와 표 머리(「환산」 · 단위 글 · CSV) · 월 표 그림 쌍
-// (분류 칸 고정 + 월 칸 가로 스크롤 — 지금 render_split_scroll_table 꼴). 그림 · 글은 서버가 짓는다(결정 4). 상태 알림 ST-05 는
+// Purpose: 환산 탭 — 사이드바 「환산 조건」 카드(소요기준 · 집계 기준 · 상세 · EDP)와 표 머리(「환산」 · 단위 글 · CSV) · 월 표 그림 쌍 (분류 칸 고정 + 월 칸 가로 스크롤 — 지금 render_split_scroll_table 꼴).
+// 그림 · 글은 서버가 짓는다(결정 4). 상태 알림 ST-05 는
 // 알림창으로 간다(자리에는 그리지 않음 — D2 (나)). 카드는 이 탭이 열렸을 때만 선다(지금 「환산 탭이 열렸을 때만」).
 import { useEffect } from 'react'
 import type { AlertNote, Conditions } from '../../api/types.ts'

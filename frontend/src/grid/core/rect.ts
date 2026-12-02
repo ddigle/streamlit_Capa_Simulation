@@ -1,4 +1,5 @@
-// 편집 표 바닥 — 고른 범위(보기 좌표 — c 는 열쇠 칸을 포함한 전체 칸 번호). 지금 범용 그리드 eg_select.js `<eg-rect>` 와 쌍둥이(공용 사례 파일로 맞댄다).
+// Purpose: 편집 표 바닥 — 고른 범위(보기 좌표 — c 는 열쇠 칸을 포함한 전체 칸 번호).
+// 지금 범용 그리드 eg_select.js `<eg-rect>` 와 쌍둥이(공용 사례 파일로 맞댄다).
 import type { Cell } from './nav.ts'
 
 export interface Rect {

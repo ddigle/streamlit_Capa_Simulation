@@ -1,4 +1,5 @@
-// Preference — 입력 비가동(공정 × 생산월 대수). 지금 manual_downtime_tab 과 같은 꼴: 제목 줄(제목 · 공용 버전 줄 · 풍선) → 저장 줄
+// Purpose: Preference — 입력 비가동(공정 × 생산월 대수).
+// 지금 manual_downtime_tab 과 같은 꼴: 제목 줄(제목 · 공용 버전 줄 · 풍선) → 저장 줄
 // (저장자 · 메모 · 「입력 비가동 저장」 · 「되돌리기」) → 편집 표 → 저장 이력(펼침). 칸 고침은 편집 표 바닥(EditGrid)이 서버
 // 편집본(결정 7 — 번호 뒤 초안)으로 보내고, 저장은 그 편집본의 보이는 칸을 버전 대조로 쓴다. 가정 설비 시나리오면 잠근다.
 import { useQueryClient } from '@tanstack/react-query'

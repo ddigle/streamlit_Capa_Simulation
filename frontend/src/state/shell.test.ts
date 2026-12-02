@@ -1,3 +1,4 @@
+// Purpose: 시험 — 화면 탭 규칙.
 import { describe, expect, it } from 'vitest'
 import { HOME_SCREEN } from '../router/router.ts'
 import { createShellStore, MAX_TABS } from './shell.ts'

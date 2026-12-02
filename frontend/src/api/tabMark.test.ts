@@ -1,4 +1,5 @@
-// 「탭 복제」 가르기 — 같은 탭 표지를 쥔 살아 있는 창이 있으면 이 창이 새 표지를 짓는다(D4). 머리 X-Capa-Eq 도 본다(D1).
+// Purpose: 「탭 복제」 가르기 — 같은 탭 표지를 쥔 살아 있는 창이 있으면 이 창이 새 표지를 짓는다(D4).
+// 머리 X-Capa-Eq 도 본다(D1).
 import { afterEach, describe, expect, it } from 'vitest'
 import { capaHeaders, setEquipmentPairHeader, settleTabMark, tabMark } from './client.ts'
 

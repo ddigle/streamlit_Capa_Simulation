@@ -1,4 +1,5 @@
-// 창구 받기 감싸개 — 같은 출처 · 쿠키는 브라우저가 싣는다. 응답 봉투 {data, alerts, versions} 를 푼다.
+// Purpose: 창구 받기 감싸개 — 같은 출처 · 쿠키는 브라우저가 싣는다.
+// 응답 봉투 {data, alerts, versions} 를 푼다.
 // 판 머리(X-Capa-Api)가 없거나 JSON 이 아니면 「서버가 바뀌었다」 로 읽는다(되돌린 날 모르는 GET 에 HTML 200 이 오는 자리).
 import { useQuery } from '@tanstack/react-query'
 import { draftTicket, forgetDraft, noteDraftHeader } from '../state/draftSource.ts'

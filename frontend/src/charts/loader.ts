@@ -1,4 +1,5 @@
-// 그림 엔진을 늦게 받는다 — 그림이 처음 그려질 때 import() 한 번(첫 화면 묶음에 싣지 않는다). 판이 못박은 판과 다르면 멈춘다.
+// Purpose: 그림 엔진을 늦게 받는다 — 그림이 처음 그려질 때 import() 한 번(첫 화면 묶음에 싣지 않는다).
+// 판이 못박은 판과 다르면 멈춘다.
 import type { PlotlyEngine } from './types.ts'
 import { PLOTLY_JS_VERSION } from './version.ts'
 

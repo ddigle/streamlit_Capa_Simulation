@@ -1,4 +1,5 @@
-// 표준 목표 창구 — 화면 값 묶음 · 주차 CSV · 양식 CSV · 붙여넣기 저장 · 비우기. 질의 키는 여기 한 곳에서 짓는다
+// Purpose: 표준 목표 창구 — 화면 값 묶음 · 주차 CSV · 양식 CSV · 붙여넣기 저장 · 비우기.
+// 질의 키는 여기 한 곳에서 짓는다
 // (TanStack Query 키 꼴: [화면, 'view', 리비전, 조회기간, 화면 값] — 빠뜨리면 낡은 결과가 조용히 보인다, state 9-3).
 import { useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, getJson } from '../../api/client.ts'

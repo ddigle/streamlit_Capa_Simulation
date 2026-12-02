@@ -1,4 +1,5 @@
-// 공용 공정 팝업 — 사이드바 조회 조건 「공정」 칸을 누르면 뜨는 판(지금 process_field 의 팝업 · 판과 같은 꼴: 머리 「선택 n / N」 +
+// Purpose: 공용 공정 팝업 — 사이드바 조회 조건 「공정」 칸을 누르면 뜨는 판(지금 process_field 의 팝업 · 판과 같은 꼴.
+// 머리 「선택 n / N」 +
 // 찾기, 「전체」 · 「적용」, 공정 타일). 판은 초안만 바꾸고 「적용」 이 공용 값으로 보낸다(여러 개 따라감 — apply_from_screen).
 // 글은 서버 덩이(texts.picker)에서 받는다.
 import { useEffect, useMemo, useRef, useState } from 'react'

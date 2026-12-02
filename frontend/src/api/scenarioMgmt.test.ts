@@ -1,5 +1,5 @@
-// 동작 결과 한 줄 → 알림 — 경고 줄이 「그 화면으로」 의 화면 주소와 대상(시나리오 · 리비전)을 들고 다닌다(지금 queue_flash goto ·
-// target). 알림 칸이 그 대상을 줄에 남기는지까지 본다.
+// Purpose: 동작 결과 한 줄 → 알림 — 경고 줄이 「그 화면으로」 의 화면 주소와 대상(시나리오 · 리비전)을 들고 다닌다(지금 queue_flash goto · target).
+// 알림 칸이 그 대상을 줄에 남기는지까지 본다.
 import { describe, expect, it } from 'vitest'
 import { createAlertsStore } from '../state/alerts.ts'
 import { CHECK_TARGET_KIND, noticeAlert } from './scenarioMgmt.ts'

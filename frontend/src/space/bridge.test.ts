@@ -1,3 +1,4 @@
+// Purpose: 시험 — 편집기 섬 이음매(mountShell).
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   IslandBridge,

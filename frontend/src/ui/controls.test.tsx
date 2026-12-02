@@ -1,3 +1,4 @@
+// Purpose: 시험 — 입력 부품.
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'

@@ -1,3 +1,4 @@
+// Purpose: 시험 — 화면 오류 멈춤 판.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'

@@ -1,3 +1,4 @@
+// Purpose: 시험 — Space 편집기 섬(SpaceIsland).
 import { act, cleanup, render } from '@testing-library/react'
 import { Activity, StrictMode } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'

@@ -1,3 +1,4 @@
+// Purpose: 시험 — 그림 창구 받기.
 import { describe, expect, it } from 'vitest'
 import { figureBlock, figureKey, figureSearch } from './useFigure.ts'
 

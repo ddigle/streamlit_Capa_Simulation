@@ -1,4 +1,5 @@
-// 머리 띠 — 앱 전체의 것만 선다(UI-LAY-05). 왼쪽은 지금 적용 중인 시나리오 두 줄(서버가 지은 글 —
+// Purpose: 머리 띠 — 앱 전체의 것만 선다(UI-LAY-05).
+// 왼쪽은 지금 적용 중인 시나리오 두 줄(서버가 지은 글 —
 // app_header.header_lines), 오른쪽은 툴바(지금 TOOLBAR_BUTTON_ORDER — 공정 칩 · 변경 칩 · Guide · Alarm · Print · 테마).
 // 진행 막대는 창구가 도는 동안 띠 위에 선다.
 import { useIsFetching } from '@tanstack/react-query'

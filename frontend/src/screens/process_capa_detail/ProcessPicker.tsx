@@ -1,5 +1,4 @@
-// 조회 조건 패널의 「공정」 값 칸(하나 고름) 팝업 — 껍데기 조건 줄 단추에는 손잡이가 없어(바깥 틀 ConditionPanel), 이 화면이
-// 보이는 동안만 그 단추(`sidebar_process_field`) 누름을 받아 이 화면의 팝업을 연다(가정 — 통합 때 껍데기 손잡이로).
+// Purpose: 조회 조건 패널의 「공정」 값 칸(하나 고름) 팝업 — 껍데기 조건 줄 단추에는 손잡이가 없어(바깥 틀 ConditionPanel), 이 화면이 보이는 동안만 그 단추(`sidebar_process_field`) 누름을 받아 이 화면의 팝업을 연다(가정 — 통합 때 껍데기 손잡이로).
 // 고른 공정은 원본 값이고 글자만 표시명이다(지금 render_process_choice).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'

@@ -1,4 +1,4 @@
-// 탭 상한 사건 알림 — 지금 탭 줄 shortText 와 같은 짧은 글, 알림 칸에 TAB-01 한 줄(B3).
+// Purpose: 탭 상한 사건 알림 — 지금 탭 줄 shortText 와 같은 짧은 글, 알림 칸에 TAB-01 한 줄(B3).
 import { describe, expect, it } from 'vitest'
 import { createAlertsStore } from '../state/alerts.ts'
 import { fill, shortText } from './PageTabs.tsx'

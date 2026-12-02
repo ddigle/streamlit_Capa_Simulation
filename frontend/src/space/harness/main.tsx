@@ -1,4 +1,4 @@
-// Space 편집기 섬 확인판 — 껍데기 없이 화면 하나만 세운다(브라우저 확인 · 지문 견줌용, 결과물 폴더는 저장소 밖).
+// Purpose: Space 편집기 섬 확인판 — 껍데기 없이 화면 하나만 세운다(브라우저 확인 · 지문 견줌용, 결과물 폴더는 저장소 밖).
 // 섬이 보낸 이벤트 · 알림 · 적용 답을 window.spaceTrace 에 쌓아 확인 도구가 읽는다. StrictMode 를 켜 두어 다시 세움도 함께 겪는다.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Activity, StrictMode, useState } from 'react'

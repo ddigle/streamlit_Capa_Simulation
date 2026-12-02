@@ -1,4 +1,4 @@
-// 생산 계획 창구 주소 — 편집본 번호 · 환산 조건 · 조회기간이 질의에 그대로 실리고 기본값(상세 · EDP 꺼짐)은 싣지 않는다.
+// Purpose: 생산 계획 창구 주소 — 편집본 번호 · 환산 조건 · 조회기간이 질의에 그대로 실리고 기본값(상세 · EDP 꺼짐)은 싣지 않는다.
 import { describe, expect, it } from 'vitest'
 import { conversionQuery, csvHref, PLAN, TABLE_PATH, templateHref, YIELD } from './api.ts'
 

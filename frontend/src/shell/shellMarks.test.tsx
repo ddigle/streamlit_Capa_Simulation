@@ -1,4 +1,4 @@
-// 바깥 틀 표지 — 화면 탭 점 · 깔때기, 변경 칩 · 판, 공정 칩 꼴, 하나 따라감 공정 칸 강조(지금 page_tabs · alert_center · process_field).
+// Purpose: 바깥 틀 표지 — 화면 탭 점 · 깔때기, 변경 칩 · 판, 공정 칩 꼴, 하나 따라감 공정 칸 강조(지금 page_tabs · alert_center · process_field).
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Conditions } from '../api/types.ts'

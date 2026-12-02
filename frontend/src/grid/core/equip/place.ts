@@ -1,4 +1,5 @@
-// 설비 마스터 표 규칙 — 팝오버 · 고르기 창 자리(화면 밖으로 나가면 당김 · 위아래 뒤집기 · 창 안 스크롤). 지금 grid.js `<grid-place>` 와 쌍둥이(공용 사례 파일로 맞댄다).
+// Purpose: 설비 마스터 표 규칙 — 팝오버 · 고르기 창 자리(화면 밖으로 나가면 당김 · 위아래 뒤집기 · 창 안 스크롤).
+// 지금 grid.js `<grid-place>` 와 쌍둥이(공용 사례 파일로 맞댄다).
 
 /** 팝오버를 단추 왼쪽에서 얼마나 당길지(px, 0 이하) — 화면 오른쪽 밖이면 왼쪽으로, 왼쪽 끝 margin 은 남긴다. */
 export function popoverShift(left: number, width: number, viewport: number, margin: number): number {

@@ -1,5 +1,5 @@
-// 산출 근거 패널 — 접힌 머리 한 줄(달 칸을 누르면 편다), 펼치면 ◀▶ 달 · 근거 카드(넓으면 한 줄에 넷) · 그 달 원인의
-// 다음 화면 · 「경로별 인자」(펼칠 때 받는다). 카드 글 · 식은 서버가 지은 글 그대로다(결정 4).
+// Purpose: 산출 근거 패널 — 접힌 머리 한 줄(달 칸을 누르면 편다), 펼치면 ◀▶ 달 · 근거 카드(넓으면 한 줄에 넷) · 그 달 원인의 다음 화면 · 「경로별 인자」(펼칠 때 받는다).
+// 카드 글 · 식은 서버가 지은 글 그대로다(결정 4).
 import { DataTable } from '../../ui/DataTable.tsx'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { useRouteFactors, type EvidenceMonth } from './api.ts'

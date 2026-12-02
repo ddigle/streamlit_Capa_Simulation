@@ -1,4 +1,4 @@
-// 「그 화면으로」 안쪽 탭 — 바깥부터 한 칸씩 이름이 맞는 탭 단추를 누르고, 이미 고른 칸은 누르지 않으며, 길 끝에서 대상을 남긴다.
+// Purpose: 「그 화면으로」 안쪽 탭 — 바깥부터 한 칸씩 이름이 맞는 탭 단추를 누르고, 이미 고른 칸은 누르지 않으며, 길 끝에서 대상을 남긴다.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GOTO_TARGET, gotoStore, gotoTarget, settleStep, tabMatches, tabStep, takeGotoTarget } from './goto.ts'
 import { readScreenValue, writeScreenValue } from './screenValues.ts'

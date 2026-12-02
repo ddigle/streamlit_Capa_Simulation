@@ -1,4 +1,4 @@
-// 설비 편집 미저장 표지 — 설비 시나리오 줄 배지 · 주황 띠 · 머리 띠 꼬리를 바꾸고, 잠근 꼴(「(고정)」)에는 달지 않는다.
+// Purpose: 설비 편집 미저장 표지 — 설비 시나리오 줄 배지 · 주황 띠 · 머리 띠 꼬리를 바꾸고, 잠근 꼴(「(고정)」)에는 달지 않는다.
 import { describe, expect, it } from 'vitest'
 import type { Conditions } from '../api/types.ts'
 import { withEquipmentUnsaved } from './equipmentUnsaved.ts'

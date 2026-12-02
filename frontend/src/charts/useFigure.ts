@@ -1,4 +1,5 @@
-// 그림 창구 받기 — 쿼리 키에 테마가 든다(색이 그림에 구워짐). 테마를 바꾸면 보이는 그림만 다시 받고, 숨은 화면은 돌아올 때 받는다
+// Purpose: 그림 창구 받기 — 쿼리 키에 테마가 든다(색이 그림에 구워짐).
+// 테마를 바꾸면 보이는 그림만 다시 받고, 숨은 화면은 돌아올 때 받는다
 // (enabled 로 부르는 쪽이 정한다). 응답 봉투는 화면 값 묶음과 같은 {blocks, meta}.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { getJson } from '../api/client.ts'

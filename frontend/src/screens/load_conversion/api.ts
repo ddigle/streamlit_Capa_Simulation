@@ -1,4 +1,4 @@
-// 생산 계획 창구 손잡이 — 편집본 열기 · 화면 값 묶음 · 편집 표 · 적용 · 붙여넣기 · 가상 제품 · 리비전 저장(api/production_plan.py).
+// Purpose: 생산 계획 창구 손잡이 — 편집본 열기 · 화면 값 묶음 · 편집 표 · 적용 · 붙여넣기 · 가상 제품 · 리비전 저장(api/production_plan.py).
 // 질의 키는 frontend 5-2 꼴 [화면, 무엇, 인자]. 편집본 판(epoch)이 키에 들어 적용 뒤 환산이 저절로 다시 받는다.
 import type { OneLineLayout } from '../../ui/oneLine.ts'
 import { useQuery } from '@tanstack/react-query'

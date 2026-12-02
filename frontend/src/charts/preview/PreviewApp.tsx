@@ -1,4 +1,5 @@
-// 그림 바닥 견본 화면 몸통(개발용) — 따로 서는 견본(main.tsx)과 앱 안 개발용 경로(/_dev/chart)가 함께 그린다. 창구 그림과
+// Purpose: 그림 바닥 견본 화면 몸통(개발용) — 따로 서는 견본(main.tsx)과 앱 안 개발용 경로(/_dev/chart)가 함께 그린다.
+// 창구 그림과
 // 저장해 둔 그림(/fixtures — 따로 서는 견본에서만)을 감싸개로 그려 머리 없는 브라우저 견줌 · 그리기 시간 · 묶음 크기 재기에
 // 쓴다. 주소 인자: theme · width(상자 폭 px) · hidden(1 이면 숨긴 채 시작) · activity(1 이면 숨김을 바깥 틀 ScreenHost 처럼
 // <Activity hidden> 으로 — 아니면 display:none) · lang · fixtures(쉼표, 「이름@폭」 이면 그 그림만 그 폭 상자) · source · from ·

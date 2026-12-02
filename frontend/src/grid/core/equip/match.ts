@@ -1,4 +1,5 @@
-// 설비 마스터 표 규칙 — 설비명 찾기(낱말 하나면 부분 일치, 여럿이면 낱말마다 같음 또는 앞부분). 지금 grid.js `<grid-match>` 와 쌍둥이(공용 사례 파일로 맞댄다).
+// Purpose: 설비 마스터 표 규칙 — 설비명 찾기(낱말 하나면 부분 일치, 여럿이면 낱말마다 같음 또는 앞부분).
+// 지금 grid.js `<grid-match>` 와 쌍둥이(공용 사례 파일로 맞댄다).
 
 export function splitNames(text: unknown): string[] {
   return String(text || '')

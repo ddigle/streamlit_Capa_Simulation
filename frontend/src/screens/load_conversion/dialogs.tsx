@@ -1,5 +1,4 @@
-// 생산 계획 팝업 둘 — 「Excel 붙여넣기 · PKG PLAN/수율」(large — 글 칸 · 적용 단추(빈 동안 잠금 + 까닭 풍선) · 오른쪽 「CSV 양식
-// 다운로드」)와 「가상 제품 등록」(medium — 버려질 편집 값 줄 · 기준 제품 · 제품정보 · Stack · 등록 · 이 편집본에서 등록한 목록).
+// Purpose: 생산 계획 팝업 둘 — 「Excel 붙여넣기 · PKG PLAN/수율」(large — 글 칸 · 적용 단추(빈 동안 잠금 + 까닭 풍선) · 오른쪽 「CSV 양식 다운로드」)와 「가상 제품 등록」(medium — 버려질 편집 값 줄 · 기준 제품 · 제품정보 · Stack · 등록 · 이 편집본에서 등록한 목록).
 // 거부 글은 창 안에 그리지 않고 알림창 · Alarm 으로 낸다(지금 refuse_paste). 한 번에 하나 · Esc · 바깥 누름으로 닫힌다.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'

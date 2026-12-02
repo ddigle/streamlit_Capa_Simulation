@@ -1,6 +1,5 @@
-// 오른쪽 칸 셋 — 「저장 전 변경」(수 넷 · 옛 값 → 새 값 · 줄 되돌리기 · 「모두 버리기」 팝오버 · 「변경 저장」 · 결과 칸),
-// 「공식 이력」(최근 20건 읽기 표), 「보관함」(보관본 고르기 · 「되돌리기」 · 영구 삭제 — 지워질 양 한 줄 · 이름 입력 ·
-// 「영구 삭제 실행」). 쓰기는 지금 저장소 함수를 부르는 새 서버 창구다.
+// Purpose: 오른쪽 칸 셋 — 「저장 전 변경」(수 넷 · 옛 값 → 새 값 · 줄 되돌리기 · 「모두 버리기」 팝오버 · 「변경 저장」 · 결과 칸), 「공식 이력」(최근 20건 읽기 표), 「보관함」(보관본 고르기 · 「되돌리기」 · 영구 삭제 — 지워질 양 한 줄 · 이름 입력 · 「영구 삭제 실행」).
+// 쓰기는 지금 저장소 함수를 부르는 새 서버 창구다.
 import { useState } from 'react'
 import { postJson, useArchived, useHistory, type Changes, type ListDraft, type Notice, type ScenarioView } from '../../api/scenarioMgmt.ts'
 import type { TableBlock } from '../../api/types.ts'

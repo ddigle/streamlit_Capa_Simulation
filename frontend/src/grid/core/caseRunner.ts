@@ -1,5 +1,5 @@
-// 공용 사례 파일(tests/fixtures/edit_grid_cases.json 의 `pure`) 풀이기 — 지금 JS 쪽 node 러너(tests/test_grid_pure_cases_js.py 의
-// RUNNER)와 같은 규칙으로 인자를 풀고 결과를 고르게 한다. 두 쪽이 같은 사례를 같은 답으로 내야 쌍둥이가 맞다.
+// Purpose: 공용 사례 파일(tests/fixtures/edit_grid_cases.json 의 `pure`) 풀이기 — 지금 JS 쪽 node 러너(tests/test_grid_pure_cases_js.py 의 RUNNER)와 같은 규칙으로 인자를 풀고 결과를 고르게 한다.
+// 두 쪽이 같은 사례를 같은 답으로 내야 쌍둥이가 맞다.
 //
 // 인자 꼴: 보통 JSON 값 그대로, 아래 표지 객체만 풀어 쓴다.
 //   {"$nan": true} → NaN · {"$f64": [..]} → Float64Array(null → NaN) · {"$i32": [..]} → Int32Array · {"$map": [[k, v]..]} → Map ·

@@ -1,4 +1,5 @@
-// 「STEP 추가·삭제」 팝업(large) — 지금 _step_dialog 꼴: 버려질 편집 값 줄 → 작업 고르기(STEP 추가 · STEP 삭제) → 경로 고르기 →
+// Purpose: 「STEP 추가·삭제」 팝업(large) — 지금 _step_dialog 꼴.
+// 버려질 편집 값 줄 → 작업 고르기(STEP 추가 · STEP 삭제) → 경로 고르기 →
 // 수요 변형 수 값 줄 → (추가: 신규 MCP_SEQ · 신규 STEP_SEQ / 삭제: 확인 체크) → 일괄 단추. 거부는 창 안 오류 상자(지금 st.error).
 // 값은 경로 키이고 글자만 표시명이다(서버가 지은 고를 목록 그대로).
 import { useEffect, useRef, useState } from 'react'

@@ -1,3 +1,4 @@
+// Purpose: 그림 바닥 견본 화면을 앱 묶음과 따로 짓는 vite 설정(개발용).
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 

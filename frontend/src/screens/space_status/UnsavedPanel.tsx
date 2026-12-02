@@ -1,5 +1,5 @@
-// 저장 안 한 배치 상자 — 머리 줄 하나(건수 · 「변경 내용」 팝오버(메모 · 저장자 · 바뀐 호기 · 이름 바꿈) · 「배치 저장」 · 「버리기」
-// 팝오버). 배치 편집 중에 저장할 변경이 없으면 같은 줄을 잠근 채 세운다(첫 적용에 도면이 밀리지 않게 — UI-PRF-03).
+// Purpose: 저장 안 한 배치 상자 — 머리 줄 하나(건수 · 「변경 내용」 팝오버(메모 · 저장자 · 바뀐 호기 · 이름 바꿈) · 「배치 저장」 · 「버리기」 팝오버).
+// 배치 편집 중에 저장할 변경이 없으면 같은 줄을 잠근 채 세운다(첫 적용에 도면이 밀리지 않게 — UI-PRF-03).
 // 글은 모두 서버(`api.space_draft.summary`)가 짓는다. 지금 화면 `_render_unsaved_layout_panel` · `_render_idle_save_row`.
 import { useState } from 'react'
 import { useScreenValue } from '../../state/screenValues.ts'

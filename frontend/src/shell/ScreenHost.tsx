@@ -1,4 +1,4 @@
-// 열린 탭마다 하나 — 떠난 화면은 <Activity hidden> 으로 상태 · DOM 을 지킨다(effect 는 정리, 갱신은 미룸).
+// Purpose: 열린 탭마다 하나 — 떠난 화면은 <Activity hidden> 으로 상태 · DOM 을 지킨다(effect 는 정리, 갱신은 미룸).
 // 화면마다 오류 울타리 · 늦게 받기 칸을 둔다. 화면이 넘어져도 그 화면만 멈춤 판(StopPanel — 지금 page_failure_card)으로 바뀐다.
 // 화면 칸은 제 스크롤을 갖고, 스크롤 자리를 화면 값 칸에 적었다가 다시 보일 때 되돌린다 —
 // display:none 이 스크롤 자리를 지키는지에 기대지 않는다(frontend 4-2).

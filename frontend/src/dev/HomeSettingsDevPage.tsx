@@ -1,4 +1,5 @@
-// 개발용 경로 /_dev/home_settings — 「HOME 설정」 상자 · 팝업을 HOME 화면(HOME 보기 갈래) 없이 세운다. 사이드바 칸 하나 · 본문 칸
+// Purpose: 개발용 경로 /_dev/home_settings — 「HOME 설정」 상자 · 팝업을 HOME 화면(HOME 보기 갈래) 없이 세운다.
+// 사이드바 칸 하나 · 본문 칸
 // 하나의 틀에 상자를 꽂고, 질의로 고른다: ?theme=dark · ?open=<탭 번호> · ?past=0|1 · ?execution=0|1 · ?stopped=1. 머리 없는 브라우저
 // 확인은 window.capaHomeSettingsHide(true|false) 로 상자 · 팝업을 <Activity hidden> 으로 숨겼다 되살려(화면 탭을 옮긴 꼴) 고친 칸이
 // 남는지 본다.

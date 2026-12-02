@@ -1,4 +1,4 @@
-// 보내기 장치 — 서버가 거절한 요청(4xx)은 다시 보내지 않고 멈추며, 닿지 않음 · 5xx 는 다시 보낸다.
+// Purpose: 보내기 장치 — 서버가 거절한 요청(4xx)은 다시 보내지 않고 멈추며, 닿지 않음 · 5xx 는 다시 보낸다.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GridStore } from '../model/store.ts'
 import { OpSender, type OpsBody, type OpsReply, type Transport } from './sender.ts'

@@ -1,4 +1,5 @@
-// 모듈 창구 — 색인 화면 값 · 사이드바 「모듈」 상자 · Admin 「모듈 상태」(J21). 모듈 찾기는 서버를 다시 띄울 때만 바뀌므로
+// Purpose: 모듈 창구 — 색인 화면 값 · 사이드바 「모듈」 상자 · Admin 「모듈 상태」(J21).
+// 모듈 찾기는 서버를 다시 띄울 때만 바뀌므로
 // 오래 둔다(지금 「module.json · 환경변수를 바꾼 것은 앱을 다시 띄운 뒤 보입니다」).
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../../api/client.ts'

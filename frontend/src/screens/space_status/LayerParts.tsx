@@ -1,4 +1,4 @@
-// Space 현황 색 기준 「필요 단축」 보기의 칸 — 지금 앱 components/space_shortening_view.py 와 같은 자리 · 같은 글(글은 서버가 짓는다):
+// Purpose: Space 현황 색 기준 「필요 단축」 보기의 칸 — 지금 앱 components/space_shortening_view.py 와 같은 자리 · 같은 글(글은 서버가 짓는다).
 // 카드의 현재 일정 기준 전환 · 「단축 없는 호기 흐리게」 · 기준 달 한 줄, 도면 위 못 칠함 자리 · 쉼 표지, FAB 아래 요약 한 줄 ·
 // 「도면에 자리가 없는 추가 호기」 펼침, 층 아래 칸(머리 줄 · 「이 층 공정」 칩 · 누른 호기 상세 · 목록 둘 · 빈 글).
 import { Icon } from '../../ui/Icon.tsx'

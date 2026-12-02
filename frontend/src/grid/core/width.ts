@@ -1,4 +1,5 @@
-// 편집 표 바닥 — 칸 폭 맞춤 · 끌어 바꾸기 · 표마다 브라우저 저장. 지금 범용 그리드 eg_toolbar.js `<eg-width>` 와 쌍둥이(공용 사례 파일로 맞댄다).
+// Purpose: 편집 표 바닥 — 칸 폭 맞춤 · 끌어 바꾸기 · 표마다 브라우저 저장.
+// 지금 범용 그리드 eg_toolbar.js `<eg-width>` 와 쌍둥이(공용 사례 파일로 맞댄다).
 import { clampNum } from './nav.ts'
 
 export type Measure = (text: string, head: boolean) => number

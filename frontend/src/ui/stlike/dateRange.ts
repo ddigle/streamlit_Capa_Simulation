@@ -1,5 +1,5 @@
-// 날짜 칸 기간 판의 판정 — 지금 앱 components/date_panel_assets/date_panel.js 의 `// <date-panel-core>` 구획을 그대로 옮긴 순수
-// 함수(DOM 을 모른다). 날은 'YYYY-MM-DD' 글, 달은 「해 × 12 + 달(0 ~ 11)」 번호 하나다. 지금 판이 바뀌면 같이 고친다(시험은
+// Purpose: 날짜 칸 기간 판의 판정 — 지금 앱 components/date_panel_assets/date_panel.js 의 `// <date-panel-core>` 구획을 그대로 옮긴 순수 함수(DOM 을 모른다).
+// 날은 'YYYY-MM-DD' 글, 달은 「해 × 12 + 달(0 ~ 11)」 번호 하나다. 지금 판이 바뀌면 같이 고친다(시험은
 // tests/test_date_panel.py 의 node 시험 사례를 dateRange.test.ts 로 옮겼다).
 
 export type DayRange = { start: string | null; end: string | null }

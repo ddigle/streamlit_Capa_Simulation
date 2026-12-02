@@ -1,3 +1,4 @@
+// Purpose: 시험 — 탭 창구 질의.
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { nextValues, sharedProcessStore } from '../../state/sharedProcess.ts'

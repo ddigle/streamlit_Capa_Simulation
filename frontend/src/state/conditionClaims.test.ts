@@ -1,3 +1,4 @@
+// Purpose: 시험 — 조회 조건 칸 맡기.
 import { describe, expect, it } from 'vitest'
 import { claimCondition, conditionClaimed } from './conditionClaims.ts'
 

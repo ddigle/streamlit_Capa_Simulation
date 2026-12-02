@@ -1,5 +1,5 @@
-// 조건 카드 입력 부품 — 지금 앱 Streamlit 위젯(selectbox · segmented_control · pills + number_input · toggle · multiselect ·
-// date 칸)과 같은 자리 · 같은 꼴로 그린다(결정 9). 숫자 칸은 Enter · 칸 떠남에 확정한다(치는 동안 서버를 부르지 않는다).
+// Purpose: 조건 카드 입력 부품 — 지금 앱 Streamlit 위젯(selectbox · segmented_control · pills + number_input · toggle · multiselect · date 칸)과 같은 자리 · 같은 꼴로 그린다(결정 9).
+// 숫자 칸은 Enter · 칸 떠남에 확정한다(치는 동안 서버를 부르지 않는다).
 // 글(라벨 · 풍선)은 모두 서버 덩이에서 온다(결정 4).
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'

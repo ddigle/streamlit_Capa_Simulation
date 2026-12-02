@@ -1,4 +1,4 @@
-// 탭 줄 굴림 — 지금 탭이 보이게 할 가로 위치(지금 탭 줄 revealScroll 과 같은 셈 — B1).
+// Purpose: 탭 줄 굴림 — 지금 탭이 보이게 할 가로 위치(지금 탭 줄 revealScroll 과 같은 셈 — B1).
 import { describe, expect, it } from 'vitest'
 import { EDGE_PX, revealScroll } from './PageTabs.tsx'
 

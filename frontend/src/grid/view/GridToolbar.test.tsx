@@ -1,5 +1,5 @@
-// 표 도구 막대 — 지금 범용 그리드 eg_toolbar.js 와 같은 차례 · 같은 글 · 같은 동작(찾기 · 되돌리기 · 칸 폭 맞춤 · 적용 전 서랍 · 전체 화면)과
-// 값 칸 머리 풍선을 happy-dom 위에서 본다. 실제 그리기 · 한 줄 꼴 · top layer 는 머리 없는 브라우저 확인(worklog entry_check.py) 몫이다.
+// Purpose: 표 도구 막대 — 지금 범용 그리드 eg_toolbar.js 와 같은 차례 · 같은 글 · 같은 동작(찾기 · 되돌리기 · 칸 폭 맞춤 · 적용 전 서랍 · 전체 화면)과 값 칸 머리 풍선을 happy-dom 위에서 본다.
+// 실제 그리기 · 한 줄 꼴 · top layer 는 머리 없는 브라우저 확인(worklog entry_check.py) 몫이다.
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { GridOp } from '../core/outbox.ts'

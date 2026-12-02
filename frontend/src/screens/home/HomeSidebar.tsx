@@ -1,5 +1,5 @@
-// HOME 사이드바 몫 — 조회 조건 패널 안 칸 둘(공정 필터 · 주요공정 히트맵, 지금 page_condition_slot 0 · 1)과 「LOB 표시 조건」
-// 카드(주요 Case 칩 · 라인 그룹 줄 · 토글 일곱 · 제품별 비중 단위). 글 · 잠금 · 칠함은 서버 덩이 그대로이고, 누르면 브라우저 값만
+// Purpose: HOME 사이드바 몫 — 조회 조건 패널 안 칸 둘(공정 필터 · 주요공정 히트맵, 지금 page_condition_slot 0 · 1)과 「LOB 표시 조건」 카드(주요 Case 칩 · 라인 그룹 줄 · 토글 일곱 · 제품별 비중 단위).
+// 글 · 잠금 · 칠함은 서버 덩이 그대로이고, 누르면 브라우저 값만
 // 바꾼다(토글 · 판정 대상 · 리비전) — 화면이 그 값으로 다시 받는다. 「HOME 설정」 상자와 팝업은 설정 갈래 몫이다.
 import { useEffect } from 'react'
 import { SidebarCard, SidebarPageCondition } from '../../shell/slots.tsx'

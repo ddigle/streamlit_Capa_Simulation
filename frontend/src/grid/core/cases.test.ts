@@ -1,5 +1,4 @@
-// 공용 사례 파일(tests/fixtures/edit_grid_cases.json)을 새 TS 모듈로 돌린다 — 같은 파일을 지금 손 JS 는 node 러너
-// (tests/test_grid_pure_cases_js.py)로, 값 다듬기 · 표시는 파이썬 쌍둥이(tests/test_edit_grid_service.py)로 읽는다.
+// Purpose: 공용 사례 파일(tests/fixtures/edit_grid_cases.json)을 새 TS 모듈로 돌린다 — 같은 파일을 지금 손 JS 는 node 러너 (tests/test_grid_pure_cases_js.py)로, 값 다듬기 · 표시는 파이썬 쌍둥이(tests/test_edit_grid_service.py)로 읽는다.
 import { describe, expect, it } from 'vitest'
 import { runCase, type Pure, type PureCase } from './caseRunner.ts'
 import * as changes from './changes.ts'

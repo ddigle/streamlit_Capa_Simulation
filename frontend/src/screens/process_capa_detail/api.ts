@@ -1,4 +1,5 @@
-// 공정 Capa 상세 창구(api/process_detail_view.py) — 화면 값 묶음 · 경로 인자 · 내려받기 주소. 질의 키는 state.ts 의
+// Purpose: 공정 Capa 상세 창구(api/process_detail_view.py) — 화면 값 묶음 · 경로 인자 · 내려받기 주소.
+// 질의 키는 state.ts 의
 // viewSearch 한 곳에서 지은 글을 그대로 싣는다(테마 · 공정 · 보기 조건 · UPEH 가 모두 든다).
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, equipmentPairParam, getJson } from '../../api/client.ts'

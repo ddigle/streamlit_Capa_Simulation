@@ -1,5 +1,5 @@
-// 바깥 틀 — 개발 로그인을 지나면 머리 띠 · 사이드바 · 탭 줄이 한 번 서고, 본문에는 열린 탭마다 ScreenHost
-// 하나를 둔다(지금 탭만 보임 — 떠난 탭은 살려 둠). 주소는 지금 앱 주소 그대로: 탭을 고르면 pushState,
+// Purpose: 바깥 틀 — 개발 로그인을 지나면 머리 띠 · 사이드바 · 탭 줄이 한 번 서고, 본문에는 열린 탭마다 ScreenHost 하나를 둔다(지금 탭만 보임 — 떠난 탭은 살려 둠).
+// 주소는 지금 앱 주소 그대로: 탭을 고르면 pushState,
 // 뒤로 · 앞으로는 그 주소의 탭을 다시 고른다(상한 거름 뒤). 껍데기 목록 · 상태 · 화면 값은 서버 창구에서 받는다.
 import { useQueryClient } from '@tanstack/react-query'
 import { lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'

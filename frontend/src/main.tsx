@@ -1,4 +1,5 @@
-// 진입 — 쿼리 클라이언트 · 바깥 틀을 세운다. 색 · 글꼴 · 간격은 파이썬 토큰에서 뽑은 CSS 변수만 쓴다.
+// Purpose: 진입 — 쿼리 클라이언트 · 바깥 틀을 세운다.
+// 색 · 글꼴 · 간격은 파이썬 토큰에서 뽑은 CSS 변수만 쓴다.
 // 주소가 /_dev/ 로 시작하면 바깥 틀 대신 개발용 시연 경로(화면 목록 밖 — dev/DevRoutes.tsx)를 세운다.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'

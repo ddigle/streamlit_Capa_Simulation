@@ -1,5 +1,5 @@
-// 알림 칸 — 오른쪽 아래 알림창(맨 앞에 단계 글자 — 색만으로 가르지 않음) · 머리 Alarm 패널(쌓인 줄 ·
-// 해소 표지 · 딸린 표와 CSV). 글은 서버가 지은 그대로(alerts 표지)이고 칸 글은 지금 알림 칸 글 표다.
+// Purpose: 알림 칸 — 오른쪽 아래 알림창(맨 앞에 단계 글자 — 색만으로 가르지 않음) · 머리 Alarm 패널(쌓인 줄 · 해소 표지 · 딸린 표와 CSV).
+// 글은 서버가 지은 그대로(alerts 표지)이고 칸 글은 지금 알림 칸 글 표다.
 import { useEffect, useState } from 'react'
 import type { AlertTable } from '../api/types.ts'
 import { TOAST_MS, useAlerts, alertsStore, type AlarmRow } from '../state/alerts.ts'

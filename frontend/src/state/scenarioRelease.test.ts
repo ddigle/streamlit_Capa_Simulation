@@ -1,4 +1,4 @@
-// 시나리오를 불러오면 푸는 값 · 새 리비전 저장은 두는 값(지금 scenario_activation._release_stale_ui_state 의 release_toggles 갈래).
+// Purpose: 시나리오를 불러오면 푸는 값 · 새 리비전 저장은 두는 값(지금 scenario_activation._release_stale_ui_state 의 release_toggles 갈래).
 import { beforeEach, describe, expect, it } from 'vitest'
 import { appStore } from './app.ts'
 import { HOME_TOGGLE_DEFAULTS, homeStore } from './home.ts'

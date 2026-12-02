@@ -1,3 +1,4 @@
+// Purpose: 시험 — 그림 엔진 받기.
 import { describe, expect, it, vi } from 'vitest'
 import { createEngineLoader, EngineVersionError, type EngineImport } from './loader.ts'
 import type { PlotlyEngine } from './types.ts'

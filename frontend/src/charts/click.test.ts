@@ -1,3 +1,4 @@
+// Purpose: 시험 — HOME 칸 누름 읽기(parse_home_cell_link 와 같은 규칙).
 import { describe, expect, it } from 'vitest'
 import { finite, firstHomeCellLink, homeCellLink, monthOf, processDetailHref } from './click.ts'
 

@@ -1,4 +1,4 @@
-// 브라우저 적용 전 편집(작은 편집표)을 서버 변경에 더하는 셈 — 칩 줄 차례 · 탭 점 풍선 · 떠나기.
+// Purpose: 브라우저 적용 전 편집(작은 편집표)을 서버 변경에 더하는 셈 — 칩 줄 차례 · 탭 점 풍선 · 떠나기.
 import { describe, expect, it } from 'vitest'
 import type { Changes } from './changes.ts'
 import { closeAsk, leaveList, localEditsStore, mergeChanges } from './localEdits.ts'

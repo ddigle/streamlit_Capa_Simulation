@@ -1,5 +1,5 @@
-// 설비 마스터 불러오기 줄의 순수 셈 — 지금 equipment_master_grid_assets/grid.js 의 <grid-match> · <grid-codes> · 잠금 글 ·
-// 줄 꼴(loaderFit)을 그대로 옮겼다. 설비명 · 공정 · 조건을 행 id 로 푸는 것은 지금처럼 브라우저 몫이고 서버는 편집본에 있는
+// Purpose: 설비 마스터 불러오기 줄의 순수 셈 — 지금 equipment_master_grid_assets/grid.js 의 <grid-match> · <grid-codes> · 잠금 글 · 줄 꼴(loaderFit)을 그대로 옮겼다.
+// 설비명 · 공정 · 조건을 행 id 로 푸는 것은 지금처럼 브라우저 몫이고 서버는 편집본에 있는
 // id 만 받는다(equipment_loader.load).
 import type { LoaderPayload } from './masterTypes.ts'
 

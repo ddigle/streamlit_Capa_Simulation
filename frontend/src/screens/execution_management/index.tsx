@@ -1,4 +1,5 @@
-// 실행 관리 — 지금 앱 app_pages/execution_management.py 와 같은 세 칸: 「세 영역」 테두리 칸(세 카드 · 이름 줄 풍선 ·
+// Purpose: 실행 관리 — 지금 앱 app_pages/execution_management.py 와 같은 세 칸.
+// 「세 영역」 테두리 칸(세 카드 · 이름 줄 풍선 ·
 // 「열기」 또는 「지금 여기」) → 「이 영역의 화면」 테두리 칸(화면 이름 링크 카드, 한 줄 셋) → 「이행 현황판 자리」 점선.
 // 데이터를 읽지 않는다 — 글 · 목차 · 숨김(운영 서버의 개발자가 아니면 구현 중 카드 · 점선 자리를 뺌)은 서버가 정한다.
 import { useQuery } from '@tanstack/react-query'

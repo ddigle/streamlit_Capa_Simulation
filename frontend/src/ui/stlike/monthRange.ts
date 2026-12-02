@@ -1,5 +1,5 @@
-// 조회기간 달 판의 순수 구획 — 지금 앱 month_range.js 의 <month-range-core> 를 그대로 옮겼다(시험이 같은 사례로
-// 맞댄다). 달 글은 「YYYY-MM」, 범위는 { start, end }, 초안은 끝 달을 기다리는 동안 anchor 를 든다.
+// Purpose: 조회기간 달 판의 순수 구획 — 지금 앱 month_range.js 의 <month-range-core> 를 그대로 옮겼다(시험이 같은 사례로 맞댄다).
+// 달 글은 「YYYY-MM」, 범위는 { start, end }, 초안은 끝 달을 기다리는 동안 anchor 를 든다.
 export type MonthDraft = { start: string; end: string; anchor: string | null }
 export type MonthRange = { start: string; end: string }
 export type ApplyState = 'pending' | 'invalid' | 'same' | 'ready'

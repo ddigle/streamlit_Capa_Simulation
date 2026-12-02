@@ -1,4 +1,4 @@
-// 창구 응답 꼴(손으로 맞춘 타입 — 서버 꼴 타입 생성(frontend 5-6)이 서면 api/gen/ 으로 옮긴다).
+// Purpose: 창구 응답 꼴(손으로 맞춘 타입 — 서버 꼴 타입 생성(frontend 5-6)이 서면 api/gen/ 으로 옮긴다).
 
 /** 표 칸 하나 — 원래 값(정렬 · 찾기 · CSV 용)과 서버가 지은 보일 글. */
 export type Cell = { value: string | number | null; text: string }

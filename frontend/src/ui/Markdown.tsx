@@ -1,4 +1,4 @@
-// 풍선(help=) 글 그리기 — markdown.ts 가 푼 구조 값을 글자로만 넣는다(Guide 는 GuideTree).
+// Purpose: 풍선(help=) 글 그리기 — markdown.ts 가 푼 구조 값을 글자로만 넣는다(Guide 는 GuideTree).
 import { parse, type Inline } from './markdown.ts'
 
 function Spans(props: { parts: Inline[] }) {

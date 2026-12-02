@@ -1,3 +1,4 @@
+// Purpose: 시험 — 알림 칸 — 상태 알림은 지문이 바뀔 때만.
 import { describe, expect, it } from 'vitest'
 import type { AlertNote } from '../api/types.ts'
 import { createAlertsStore, kept, LOG_LIMIT, type AlarmRow } from './alerts.ts'

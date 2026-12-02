@@ -1,3 +1,4 @@
+// Purpose: 시험 — 살려 두기.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState, type ReactNode } from 'react'

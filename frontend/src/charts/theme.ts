@@ -1,4 +1,4 @@
-// 그림 테마 = <html data-theme>. 바깥 틀이 테마를 바꾸면(새로고침 없이) 이 값을 따라 그림을 다시 받는다 — 서버가 색을 구우므로.
+// Purpose: 그림 테마 = <html data-theme>. 바깥 틀이 테마를 바꾸면(새로고침 없이) 이 값을 따라 그림을 다시 받는다 — 서버가 색을 구우므로.
 import { useSyncExternalStore } from 'react'
 import type { Theme } from './types.ts'
 

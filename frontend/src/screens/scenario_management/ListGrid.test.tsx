@@ -1,4 +1,4 @@
-// 목록 관리 표 — 줄 옮기기 규칙(파이썬 move_before 와 같은 답) · 줄 누름 · 연 줄 이름 칸 고치기(Enter 확정 · Esc 취소).
+// Purpose: 목록 관리 표 — 줄 옮기기 규칙(파이썬 move_before 와 같은 답) · 줄 누름 · 연 줄 이름 칸 고치기(Enter 확정 · Esc 취소).
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { beforeForPlace, beforeForStep, ListGrid, moveBefore } from './ListGrid.tsx'

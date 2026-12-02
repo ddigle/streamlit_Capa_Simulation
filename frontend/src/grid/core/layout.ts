@@ -1,4 +1,5 @@
-// 편집 표 바닥 — 칸 폭 → 왼쪽 끝 자리 · 고정 칸 수. 지금 범용 그리드 eg_pure.js `<eg-layout>` 와 쌍둥이(공용 사례 파일로 맞댄다).
+// Purpose: 편집 표 바닥 — 칸 폭 → 왼쪽 끝 자리 · 고정 칸 수.
+// 지금 범용 그리드 eg_pure.js `<eg-layout>` 와 쌍둥이(공용 사례 파일로 맞댄다).
 
 export function columnLefts(widths: readonly number[]): { lefts: number[]; total: number } {
   const lefts: number[] = []

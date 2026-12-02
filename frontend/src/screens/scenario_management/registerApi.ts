@@ -1,5 +1,5 @@
-// 시나리오 관리 「DB 등록」 탭 창구 부르기 — 탭 값(원천 종류 · 칸 글 · AD-04) · DB 목록 조회 · 원천 CSV 올림(본문 = 파일
-// 바이트) · 놓기 · 저장. 글 · 표 칸은 서버가 짓는다(결정 4).
+// Purpose: 시나리오 관리 「DB 등록」 탭 창구 부르기 — 탭 값(원천 종류 · 칸 글 · AD-04) · DB 목록 조회 · 원천 CSV 올림(본문 = 파일 바이트) · 놓기 · 저장.
+// 글 · 표 칸은 서버가 짓는다(결정 4).
 import { useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, getJson } from '../../api/client.ts'
 import type { Notice } from '../../api/scenarioMgmt.ts'

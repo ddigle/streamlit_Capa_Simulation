@@ -1,4 +1,4 @@
-// HOME 창구 부르기 — 질의 키는 여기 한 곳에서 짓는다(빠뜨리면 낡은 결과가 조용히 보인다 — state 9-3).
+// Purpose: HOME 창구 부르기 — 질의 키는 여기 한 곳에서 짓는다(빠뜨리면 낡은 결과가 조용히 보인다 — state 9-3).
 // 키 꼴은 frontend 5장: [화면, 묶음, 리비전, 조회기간, 보는 조건…]. 보는 조건이 바뀌어 다시 받는 동안 앞 그림을 그대로 둔다
 // (placeholderData — 그림 자리가 비었다 차는 깜빡임이 없게, 지금 앱 그림 캐시처럼).
 import { keepPreviousData, useQuery } from '@tanstack/react-query'

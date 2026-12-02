@@ -1,3 +1,4 @@
+// Purpose: 시험 — Space 화면 덮개(SpaceScreen).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

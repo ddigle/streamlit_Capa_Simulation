@@ -1,4 +1,5 @@
-// 「DB 등록」 탭 — 지금 bigdataquery_registration · source_csv_registration 의 모습: 작업 줄 맨 앞 원천 종류 단추(DB 조회 ·
+// Purpose: 「DB 등록」 탭 — 지금 bigdataquery_registration · source_csv_registration 의 모습.
+// 작업 줄 맨 앞 원천 종류 단추(DB 조회 ·
 // CSV 파일)가 길을 가른다. DB 조회 길은 조회일 · 「시뮬레이션 코드 조회」 · 목록 자리 · 상세 조회 기간 · 등록 칸(사내
 // BigDataQuery 가 없는 이 시험 빌드에서는 조회 실패 거부 · 잠긴 저장까지), CSV 파일 길은 올림 칸 → (못 읽으면 거부 한 줄) →
 // 값 줄 · 코드 목록(한 행 고르기) → 등록 칸 · 저장 단추 → 저장 결과 칸. BigDataQuery 설정 상태 알림 AD-04 는 이 탭이 열린

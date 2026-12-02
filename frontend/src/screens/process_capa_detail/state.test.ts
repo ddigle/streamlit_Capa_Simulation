@@ -1,4 +1,4 @@
-// 공정 Capa 상세 브라우저 값 — 주소 인자 읽기 · 창구 질의 짓기 · 구획 다시 펴기 · 달 넘기기 · 그림 누름 달.
+// Purpose: 공정 Capa 상세 브라우저 값 — 주소 인자 읽기 · 창구 질의 짓기 · 구획 다시 펴기 · 달 넘기기 · 그림 누름 달.
 import { describe, expect, it } from 'vitest'
 import {
   askFromSearch,

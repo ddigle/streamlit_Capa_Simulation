@@ -1,4 +1,4 @@
-// 설비 시나리오 쓰기 · 사이드바 설비 시나리오 팝업 · 미저장 표지 창구 부르기(서버 api/equipment_scenario_tools.py).
+// Purpose: 설비 시나리오 쓰기 · 사이드바 설비 시나리오 팝업 · 미저장 표지 창구 부르기(서버 api/equipment_scenario_tools.py).
 // 확인 글 · 값 줄 · 풍선 · 잠금 까닭은 서버가 짓고(결정 4), 쓰기는 그 확인 글을 정한 값(token)을 돌려보낸다 — 그 사이 바뀌면
 // 서버가 쓰지 않고 「확인한 뒤 … 바뀌어」 글로 거절한다. 쓰기마다 누름 하나에 Idempotency-Key 하나(같은 누름 거름).
 import { useQuery, type QueryClient } from '@tanstack/react-query'

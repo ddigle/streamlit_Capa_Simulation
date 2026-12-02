@@ -1,4 +1,5 @@
-// 입장 화면 섬 붙이기 — 바깥 틀이 들어간 뒤 한 번 선다. 등록 글(모듈 주소 · data)을 받아 intro.js 를 부르고, 요약 · 티저 칸은 창구에서 받아
+// Purpose: 입장 화면 섬 붙이기 — 바깥 틀이 들어간 뒤 한 번 선다.
+// 등록 글(모듈 주소 · data)을 받아 intro.js 를 부르고, 요약 · 티저 칸은 창구에서 받아
 // 창 전역으로 넘긴다(intro.ts). 「다 그렸다」 신호(앱 뿌리 표지)는 AppSignal 이 세운다 — 첫 화면의 창구 받기가 다 끝나 잠깐 조용하면
 // notRunning(지금 Streamlit 앱 뿌리의 data-test-script-state 와 같은 낱말 — intro.js 가 그 자리를 그대로 읽는다).
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'

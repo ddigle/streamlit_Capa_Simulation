@@ -1,3 +1,4 @@
+// Purpose: 시험 — 화면 값 → 질의.
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { conditionParams, EMPTY_CONDITIONS, queryText, targetKey, type WeekTable as WeekPayload } from './api.ts'

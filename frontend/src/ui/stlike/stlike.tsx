@@ -1,6 +1,5 @@
-// 지금 앱(Streamlit 1.6x) 위젯과 같은 모습의 작은 부품 — 단추 셋(primary · secondary · tertiary) · 고르기 줄
-// (segmented_control) · 체크 · 글 칸 · 숫자 칸 · 고르기 상자 · 라디오 · 팝업(st.dialog small/medium/large) · 팝오버 ·
-// 펼침 상자 · 풍선(help=) · 배지 · 탭 줄(st.tabs). 색 · 둥글기 · 글꼴은 토큰 변수만 쓴다(결정 9 — 모습은 그대로).
+// Purpose: 지금 앱(Streamlit 1.6x) 위젯과 같은 모습의 작은 부품 — 단추 셋(primary · secondary · tertiary) · 고르기 줄 (segmented_control) · 체크 · 글 칸 · 숫자 칸 · 고르기 상자 · 라디오 · 팝업(st.dialog small/medium/large) · 팝오버 · 펼침 상자 · 풍선(help=) · 배지 · 탭 줄(st.tabs).
+// 색 · 둥글기 · 글꼴은 토큰 변수만 쓴다(결정 9 — 모습은 그대로).
 // 잠긴 단추의 까닭 풍선은 잠긴 동안만 단다(설계 규칙 UI-INP-07) — 단추를 감싼 칸이 마우스 · 키보드 초점을 받는다.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../Icon.tsx'

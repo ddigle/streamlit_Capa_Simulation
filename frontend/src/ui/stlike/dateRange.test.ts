@@ -1,4 +1,4 @@
-// 날짜 판 순수 구획 — 지금 date_panel.js <date-panel-core> 의 node 시험(tests/test_date_panel.py)과 같은 사례 · 같은 답.
+// Purpose: 날짜 판 순수 구획 — 지금 date_panel.js <date-panel-core> 의 node 시험(tests/test_date_panel.py)과 같은 사례 · 같은 답.
 import { describe, expect, it } from 'vitest'
 import {
   applyState,

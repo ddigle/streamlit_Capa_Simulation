@@ -1,3 +1,4 @@
+// Purpose: 시험 — 자리 상자 화면.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

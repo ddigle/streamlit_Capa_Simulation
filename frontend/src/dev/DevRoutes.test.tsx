@@ -1,4 +1,4 @@
-// 개발용 경로 — /_dev/ 주소만 가르고, 모르는 이름은 목록을 그린다(화면 목록 · 라우터와 섞이지 않는다).
+// Purpose: 개발용 경로 — /_dev/ 주소만 가르고, 모르는 이름은 목록을 그린다(화면 목록 · 라우터와 섞이지 않는다).
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { DEV_PAGES, devPageName, DevRoutes, isDevPath } from './DevRoutes.tsx'

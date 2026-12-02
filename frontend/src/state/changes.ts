@@ -1,4 +1,4 @@
-// 이 탭의 변경 — 머리 변경 칩 · 화면 탭 점 · 떠나기 확인이 함께 읽는 한 벌(지금 change_summary · page_unsaved_marks 의 새 판).
+// Purpose: 이 탭의 변경 — 머리 변경 칩 · 화면 탭 점 · 떠나기 확인이 함께 읽는 한 벌(지금 change_summary · page_unsaved_marks 의 새 판).
 // 서버가 든 편집본(생산 계획 · 기준 정보 · 설비 · Space)은 서버가 사람 · 탭마다 보고, 브라우저만 아는 값(VOC 적어 둔 답변 수 ·
 // UPEH 가정 %)은 질의로 싣는다 — 글 · 차례는 서버가 짓는다(GET /shell/changes, 결정 4).
 // 지금 앱은 회차마다 다시 판정한다. 새 판은 편집본이 쓰기로만 바뀌므로 창구 쓰기가 답을 받을 때(api/writeWatch.ts)와 실은 값이

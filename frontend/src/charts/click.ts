@@ -1,4 +1,5 @@
-// 그림 누름 — plotly_click 의 점에서 이동 정보를 읽는다. HOME 칸 누름은 customdata 끝 일곱 칸(공정 · 달 · 보이는 확보율 · 원 확보율 ·
+// Purpose: 그림 누름 — plotly_click 의 점에서 이동 정보를 읽는다.
+// HOME 칸 누름은 customdata 끝 일곱 칸(공정 · 달 · 보이는 확보율 · 원 확보율 ·
 // 가용 · 소요 · 보정 증감)을 끝에서 센다 — 파이썬 process_detail_state.HOME_CELL_LINK_FIELDS · parse_home_cell_link 와 같은 규칙
 // (tests/test_web_figures.py 가 칸 이름 차례를 묶는다). 앞의 hover 칸 수와 무관하다.
 import { hrefFor } from '../router/router.ts'

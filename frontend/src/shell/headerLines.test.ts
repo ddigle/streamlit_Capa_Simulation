@@ -1,4 +1,4 @@
-// 머리 띠 설비 시나리오 꼬리 — 설비 시나리오를 읽는 화면만 아래 줄 끝에 붙는다(B6).
+// Purpose: 머리 띠 설비 시나리오 꼬리 — 설비 시나리오를 읽는 화면만 아래 줄 끝에 붙는다(B6).
 import { describe, expect, it } from 'vitest'
 import { headerLines } from './headerLines.ts'
 

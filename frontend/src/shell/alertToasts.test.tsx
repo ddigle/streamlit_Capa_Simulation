@@ -1,4 +1,4 @@
-// 알림창 규칙 — 칸마다 제 단계 시간 뒤 걷히고(새 칸이 앞 칸 시계를 다시 세우지 않음), 상한 3칸을 넘지 않는다(B9).
+// Purpose: 알림창 규칙 — 칸마다 제 단계 시간 뒤 걷히고(새 칸이 앞 칸 시계를 다시 세우지 않음), 상한 3칸을 넘지 않는다(B9).
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AlertNote } from '../api/types.ts'

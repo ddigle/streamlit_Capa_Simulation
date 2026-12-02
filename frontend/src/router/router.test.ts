@@ -1,3 +1,4 @@
+// Purpose: 시험 — 주소 풀기.
 import { describe, expect, it } from 'vitest'
 import { cleanSearch, hrefFor, HOME_SCREEN, parseLocation } from './router.ts'
 

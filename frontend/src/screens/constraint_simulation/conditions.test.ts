@@ -1,3 +1,4 @@
+// Purpose: 시험 — 제약 시뮬레이션 조건.
 import { describe, expect, it } from 'vitest'
 import {
   EMPTY_CONDITIONS,

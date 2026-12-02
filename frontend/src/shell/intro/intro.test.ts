@@ -1,5 +1,5 @@
-// 입장 화면 섬 다리 — 지금 intro_summary 받은 값 JS 와 같은 규칙(같은 요약은 다시 넘기지 않음 · 받은 티저 본문은 창에 남김)과
-// 모듈 부르기(같은 출처 주소 · 한 번만)를 본다. intro.js 장면 자체는 머리 없는 브라우저 확인(worklog entry_check.py) 몫이다.
+// Purpose: 입장 화면 섬 다리 — 지금 intro_summary 받은 값 JS 와 같은 규칙(같은 요약은 다시 넘기지 않음 · 받은 티저 본문은 창에 남김)과 모듈 부르기(같은 출처 주소 · 한 번만)를 본다.
+// intro.js 장면 자체는 머리 없는 브라우저 확인(worklog entry_check.py) 몫이다.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { deliverSummary, deliverTeaser, installRequests, introApi, startIntro, type IntroShell } from './intro.ts'
 

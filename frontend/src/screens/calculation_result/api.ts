@@ -1,4 +1,5 @@
-// 산출 결과 창구 부르기 — 탭마다 창구 하나(api/calculation_result_view.py). 질의 키는 [화면, 탭, 조건] 꼴(frontend 5-2)이고
+// Purpose: 산출 결과 창구 부르기 — 탭마다 창구 하나(api/calculation_result_view.py).
+// 질의 키는 [화면, 탭, 조건] 꼴(frontend 5-2)이고
 // 화면은 열린 탭의 몫만 묻는다(지금 화면도 열린 탭만 짓는다). 조건을 바꾸는 동안 앞 답을 두어 표가 깜빡이지 않게 한다.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, getJson } from '../../api/client.ts'

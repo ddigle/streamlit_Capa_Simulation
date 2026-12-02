@@ -1,4 +1,5 @@
-// 풍선(help=) 글 풀기 — 서버가 준 짧은 마크다운의 꼴만: 머리(#…) · 문단 · 글머리표(- ) · 표(| … |) · 굵게(**) · 코드(`). Guide 는 서버가 푼 나무(GuideTree).
+// Purpose: 풍선(help=) 글 풀기 — 서버가 준 짧은 마크다운의 꼴만.
+// 머리(#…) · 문단 · 글머리표(- ) · 표(| … |) · 굵게(**) · 코드(`). Guide 는 서버가 푼 나무(GuideTree).
 // HTML 을 짓지 않고 구조 값으로 풀어 React 가 글자로만 넣는다(사용자 글을 innerHTML 로 넣지 않는 규칙).
 
 export type Inline = { kind: 'text' | 'strong' | 'code'; text: string }

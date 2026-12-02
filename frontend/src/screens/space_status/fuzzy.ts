@@ -1,4 +1,5 @@
-// 고르기 칸 거름 — 지금 Streamlit selectbox 의 기본 퍼지 거름(fzy 규칙: 친 글자가 차례대로 든 이름만, 맞음 점수 높은 차례)
+// Purpose: 고르기 칸 거름 — 지금 Streamlit selectbox 의 기본 퍼지 거름(fzy 규칙.
+// 친 글자가 차례대로 든 이름만, 맞음 점수 높은 차례)
 // 그대로(결정 기록 「Space 설비 찾기」 — 「거름은 기본 퍼지 그대로」). 대소문자는 가리지 않는다. 빈 글이면 받은 차례 그대로다.
 
 const SCORE_MIN = -Infinity

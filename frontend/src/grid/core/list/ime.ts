@@ -1,4 +1,5 @@
-// 한글 조합 키 거름 — 조합 중 keydown 은 칸 동작으로 쓰지 않는다(isComposing 또는 keyCode 229). 지금 시나리오 목록 list.js
+// Purpose: 한글 조합 키 거름 — 조합 중 keydown 은 칸 동작으로 쓰지 않는다(isComposing 또는 keyCode 229).
+// 지금 시나리오 목록 list.js
 // `<list-ime>` 와 쌍둥이(공용 사례 파일로 맞댄다). 표 · 고르기 판 · 찾기 칸 · 채팅 칸이 이 도우미 하나를 쓴다(frontend 설계 12-2).
 
 export interface KeyLike {

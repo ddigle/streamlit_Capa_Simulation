@@ -1,4 +1,4 @@
-// `Capa 요약 · 표시` 탭 — 왼쪽 Capa 요약 · B/N Top5 구간, 오른쪽 주요공정 히트맵 프리셋 · 라인 그룹(지금 render_home_preference 차례).
+// Purpose: `Capa 요약 · 표시` 탭 — 왼쪽 Capa 요약 · B/N Top5 구간, 오른쪽 주요공정 히트맵 프리셋 · 라인 그룹(지금 render_home_preference 차례).
 // 편집기마다 저장본 version 을 열쇠로 다시 선다(남의 저장 뒤 새로 받으면 칸이 저장본으로 — 지금 위젯 key 의 version 꼬리와 같다).
 import { useState } from 'react'
 import { useScreenValue } from '../../state/screenValues.ts'

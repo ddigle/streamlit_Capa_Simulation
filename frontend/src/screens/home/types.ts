@@ -1,4 +1,4 @@
-// HOME 덩이 꼴 — 서버 api/home_view.py 가 싣는 그대로(화면은 그리기만 한다 — 결정 4).
+// Purpose: HOME 덩이 꼴 — 서버 api/home_view.py 가 싣는 그대로(화면은 그리기만 한다 — 결정 4).
 import type { HomeToggleKey } from '../../state/home.ts'
 
 export const SCREEN = 'home'

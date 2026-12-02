@@ -1,4 +1,4 @@
-// 설비 마스터 불러오기 줄 — 설비명 찾기 · 조건 번호 풀기(파이썬 encode_codes 짝) · 찾기 칸 · 공정별 · 조건별 · 일정 확인 · 값 줄 · 빈 상자.
+// Purpose: 설비 마스터 불러오기 줄 — 설비명 찾기 · 조건 번호 풀기(파이썬 encode_codes 짝) · 찾기 칸 · 공정별 · 조건별 · 일정 확인 · 값 줄 · 빈 상자.
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screenValues } from '../../state/screenValues.ts'

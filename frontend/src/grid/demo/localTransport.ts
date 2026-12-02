@@ -1,4 +1,5 @@
-// 시연용 서버 흉내 — 서버 없이(개발 PC 미리 보기 · 큰 표 그리기 확인) 편집 표를 굴릴 때만 쓴다. 정본 규칙은 서버
+// Purpose: 시연용 서버 흉내 — 서버 없이(개발 PC 미리 보기 · 큰 표 그리기 확인) 편집 표를 굴릴 때만 쓴다.
+// 정본 규칙은 서버
 // services/edit_grid 다(이 흉내는 write · clear · undo · redo 만 하고 이력도 단순하다 — 화면 동작 확인용).
 import { parseInput } from '../core/format.ts'
 import type { GridOp } from '../core/outbox.ts'

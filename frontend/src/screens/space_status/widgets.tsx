@@ -1,4 +1,4 @@
-// Space 현황 화면의 입력 부품 — 지금 앱의 Streamlit 단추 · 고르기 · 토글 · 라디오 · 체크 · 팝오버 · 펼침 · 캡션 꼴(결정 9).
+// Purpose: Space 현황 화면의 입력 부품 — 지금 앱의 Streamlit 단추 · 고르기 · 토글 · 라디오 · 체크 · 팝오버 · 펼침 · 캡션 꼴(결정 9).
 // 글은 모두 부르는 쪽(서버가 지은 글)이 넘긴다. 풍선(help)은 지금 앱처럼 이름 곁 「?」 표지에 걸고, 꺼진 칸은 칸 자체에 건다.
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'

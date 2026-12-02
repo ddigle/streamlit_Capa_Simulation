@@ -1,4 +1,5 @@
-// 서버 편집본 창구 손잡이(/api/v1/grid-drafts) — 만들기 · 칸 고침 · 되돌리기 · 버리기 · 적용. 브라우저는 편집본 번호와 op 만 보낸다(결정 7).
+// Purpose: 서버 편집본 창구 손잡이(/api/v1/grid-drafts) — 만들기 · 칸 고침 · 되돌리기 · 버리기 · 적용.
+// 브라우저는 편집본 번호와 op 만 보낸다(결정 7).
 import { API_PREFIX, capaHeaders, type Envelope } from '../../api/client.ts'
 import type { Counts, OpsBody, OpsReply, Transport } from '../history/sender.ts'
 import type { DraftCells, GridShell, PatchCell } from './store.ts'

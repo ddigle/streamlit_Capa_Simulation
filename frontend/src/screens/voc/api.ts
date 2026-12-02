@@ -1,4 +1,5 @@
-// VOC 창구(K01 ~ K05) — 읽기 키는 쓴 거르기를 싣고, 쓰기는 같은 요청 거름 열쇠를 싣는다. 쓰기 뒤에는 VOC 키 앞머리를
+// Purpose: VOC 창구(K01 ~ K05) — 읽기 키는 쓴 거르기를 싣고, 쓰기는 같은 요청 거름 열쇠를 싣는다.
+// 쓰기 뒤에는 VOC 키 앞머리를
 // 비운다(VOC 는 지금도 캐시를 두지 않는다 — 쓰기가 잦아서).
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { getJson } from '../../api/client.ts'

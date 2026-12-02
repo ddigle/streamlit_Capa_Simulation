@@ -1,4 +1,4 @@
-// Admin Area 창구 부르기 — 화면 값 묶음 · 진단 · 쓰기(이 화면 안에만 둔다 — space/api.ts 와 같은 결).
+// Purpose: Admin Area 창구 부르기 — 화면 값 묶음 · 진단 · 쓰기(이 화면 안에만 둔다 — space/api.ts 와 같은 결).
 // 질의 키는 frontend.md 5장 꼴 [화면, 갈래]. 쓰기가 되면 Admin 묶음과 계산 · 껍데기 질의를 다시 묻게 한다 —
 // 표시명 · 표시순서 · 라인 그룹 · 부하 예외는 모든 계산 화면이 읽는 공용 설정이다(설계 shell 3-6).
 import { useQuery, type QueryClient } from '@tanstack/react-query'

@@ -29,7 +29,7 @@ BUDGETS: dict[str, int] = {
     "docs/reference/files/input-and-state.md": 62_917,
     "docs/reference/files/persistence.md": 27_209,
     "docs/reference/files/services.md": 65_030,
-    "docs/rules/00-purpose-header.md": 1_952,
+    "docs/rules/00-purpose-header.md": 1_893,
     "docs/rules/01-goals-and-boundaries.md": 9_754,
     "docs/rules/02-runtime-and-verification.md": 16_177,
     "docs/rules/04-reference-table-contract.md": 3_354,

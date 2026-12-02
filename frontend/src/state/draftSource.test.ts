@@ -1,3 +1,4 @@
+// Purpose: 시험 — 탭 편집본 표지.
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, describe, expect, it } from 'vitest'
 import { draftStore, draftTicket, forgetDraft, noteDraftHeader, parseDraftMark, sourceText, watchDraftSource } from './draftSource.ts'

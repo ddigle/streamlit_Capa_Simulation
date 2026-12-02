@@ -1,6 +1,5 @@
-// 「Capa LOB 현황」 상자 — 제목 줄(제목 · 판정 색 범례 · 요약 엑셀) + 두 칸 그림 틀(왼쪽 라벨 칸 고정 폭 · 오른쪽 월 칸 가로 스크롤 ·
-// 위에 얹은 스크롤바 · 열면 DB 계산 구간 첫 달이 왼쪽), 사이에 구획 제목 줄 셋(높이 못박음 — 한 줄이라도 빠지면 그 아래 행이 어긋난다,
-// home_rendering.dashboard_title_row_style). 치수는 서버 덩이(home/layout — home_dimensions · tokens)에서 읽는다.
+// Purpose: 「Capa LOB 현황」 상자 — 제목 줄(제목 · 판정 색 범례 · 요약 엑셀) + 두 칸 그림 틀(왼쪽 라벨 칸 고정 폭 · 오른쪽 월 칸 가로 스크롤 · 위에 얹은 스크롤바 · 열면 DB 계산 구간 첫 달이 왼쪽), 사이에 구획 제목 줄 셋(높이 못박음 — 한 줄이라도 빠지면 그 아래 행이 어긋난다, home_rendering.dashboard_title_row_style).
+// 치수는 서버 덩이(home/layout — home_dimensions · tokens)에서 읽는다.
 // 월 칸 그림 셋(LOB B/N · Top5 막대 · 주요공정 칸 · 상세 B/N 막대)을 누르면 그 공정 · 그 달로 공정 Capa 상세가 열린다.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { PlotlyFigure, processDetailHref, type ChartPress, type FigurePayload } from '../../charts/index.ts'

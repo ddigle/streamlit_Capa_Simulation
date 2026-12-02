@@ -1,3 +1,4 @@
+// Purpose: 시험 — topicParticle — 지금 korean_particle.topic_particle 과 같은 답.
 import { describe, expect, it } from 'vitest'
 import { topicParticle } from './particle.ts'
 

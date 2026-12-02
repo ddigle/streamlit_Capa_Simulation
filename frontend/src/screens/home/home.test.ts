@@ -1,4 +1,4 @@
-// HOME 브라우저 규칙 — 판정 대상 적용(services/process_selection.apply_dialog_selection 과 같은 규칙) · 창구 질의 꼴 · 보는 조건 저장소.
+// Purpose: HOME 브라우저 규칙 — 판정 대상 적용(services/process_selection.apply_dialog_selection 과 같은 규칙) · 창구 질의 꼴 · 보는 조건 저장소.
 import { describe, expect, it } from 'vitest'
 import { createHomeStore, HOME_TOGGLE_DEFAULTS } from '../../state/home.ts'
 import { homeSearch, TOGGLE_PARAMS } from './api.ts'

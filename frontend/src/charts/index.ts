@@ -1,4 +1,5 @@
-// 그림 바닥의 겉 — 화면은 여기서만 들인다. 이 파일과 여기서 내보내는 모듈은 엔진(plotly.ts · vega.ts)을 정적으로 들이지 않는다
+// Purpose: 그림 바닥의 겉 — 화면은 여기서만 들인다.
+// 이 파일과 여기서 내보내는 모듈은 엔진(plotly.ts · vega.ts)을 정적으로 들이지 않는다
 // (엔진은 loader.ts · vegaLoader.ts 의 import() 로만 — 첫 화면 묶음에 싣지 않는다).
 export { PlotlyFigure, CHART_TEXT, type ChartDrawn, type ChartPress, type PlotlyFigureProps } from './PlotlyFigure.tsx'
 export { firstHomeCellLink, homeCellLink, processDetailHref, HOME_CELL_LINK_FIELDS, type HomeCellLink } from './click.ts'

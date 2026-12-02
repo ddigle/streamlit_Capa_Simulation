@@ -1,5 +1,5 @@
-// 가용설비 현황 조작 부품 — 지금 Streamlit 위젯 꼴을 입힌 탭(stateful_tabs) · 고르기 줄(segmented_control) · 고르기(selectbox) ·
-// 여럿 고르기(multiselect) · 사이드바 설정 상자(settings_box). 화면 글은 부르는 쪽이 준다.
+// Purpose: 가용설비 현황 조작 부품 — 지금 Streamlit 위젯 꼴을 입힌 탭(stateful_tabs) · 고르기 줄(segmented_control) · 고르기(selectbox) · 여럿 고르기(multiselect) · 사이드바 설정 상자(settings_box).
+// 화면 글은 부르는 쪽이 준다.
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { PageBoxSlotContext } from '../../shell/slots.tsx'

@@ -1,4 +1,4 @@
-// 사이드바 조회 조건 줄 고르기 — 숨은 탭이 알린 옛 리비전 줄이 남지 않는다(B1: PKG PLAN 탭에서 신규 리비전 저장).
+// Purpose: 사이드바 조회 조건 줄 고르기 — 숨은 탭이 알린 옛 리비전 줄이 남지 않는다(B1: PKG PLAN 탭에서 신규 리비전 저장).
 import { describe, expect, it } from 'vitest'
 import type { ConditionRow, Conditions } from '../api/types.ts'
 import { createAppStore } from '../state/app.ts'

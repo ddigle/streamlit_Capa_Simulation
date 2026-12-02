@@ -1,4 +1,4 @@
-// 입장 화면 섬 — 지금 입장 화면 부품(intro.js · html · css · 부분 글꼴)을 다시 짓지 않고 그대로 얹는다(설계 shell S10 · Q5 (가)).
+// Purpose: 입장 화면 섬 — 지금 입장 화면 부품(intro.js · html · css · 부분 글꼴)을 다시 짓지 않고 그대로 얹는다(설계 shell S10 · Q5 (가)).
 // intro.js 는 Streamlit Components v2 부품이라 기본 내보내기를 { data } 하나로 부르고, 나머지는 창 전역으로 주고받는다:
 //   window.__capaIntro — intro.js 가 세우는 다리(setSummary · setTeaser · openSummary · decorate · done)
 //   window.__capaSummary · __capaSummaryJson — 받은 요약(지금 intro_summary 의 받은 값 JS 가 하던 일)
