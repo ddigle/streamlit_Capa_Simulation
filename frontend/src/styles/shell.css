@@ -202,27 +202,64 @@ a.capa-button {
 .capa-sidebar-brand {
   margin: 0 0 4px;
 }
+/* HOME — 지금 sidebar_style 의 HOME 링크: 그라데이션 테두리(면은 padding-box, 테두리는 border-box 두 겹 바탕) · 위아래
+   0.5rem · 모서리 사이드바 10px, 마우스가 스치면 광택 띠가 한 번 지나간다. 지금 화면이면 다른 링크처럼 떠오른다. */
 .capa-nav-home {
+  position: relative;
+  overflow: hidden;
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 6px;
-  min-height: 42px;
-  border: 2px solid var(--capa-accent);
-  border-radius: var(--shell-radius);
-  background: var(--capa-surface);
+  padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+  border: 2px solid transparent;
+  border-radius: var(--st-sidebar-base-radius);
+  background:
+    linear-gradient(var(--capa-surface-page), var(--capa-surface-page)) padding-box,
+    linear-gradient(100deg, var(--capa-accent), var(--capa-border) 45%, var(--capa-accent)) border-box;
   color: var(--capa-accent);
   font-size: var(--capa-type-nav-home-size);
   font-weight: 700;
   line-height: 1.3;
   text-decoration: none;
-  box-shadow: 0 1px 2px var(--capa-nav-shadow);
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease;
 }
 .capa-nav-home .capa-icon {
   display: none;
 }
-.capa-nav-home[aria-current='page'] {
-  background: var(--capa-nav-control-tint);
+.capa-nav-home::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%);
+  background: linear-gradient(100deg, transparent 0%, var(--capa-nav-home-sheen) 50%, transparent 100%);
+  pointer-events: none;
+}
+.capa-nav-home:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px var(--capa-nav-shadow);
+}
+.capa-nav-home:hover::after {
+  animation: capa-home-sheen 900ms ease-out 1;
+}
+@keyframes capa-home-sheen {
+  to {
+    transform: translateX(120%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .capa-nav-home:hover::after {
+    animation: none;
+  }
+}
+.capa-nav-home[aria-current='page'],
+.capa-nav-home[aria-current='page']:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 0 3px var(--capa-nav-active-ring),
+    0 4px 10px var(--capa-nav-shadow);
 }
 .capa-nav-box {
   border: var(--capa-bar-outline-width) solid var(--capa-border);
@@ -270,28 +307,56 @@ a.capa-button {
 }
 .capa-nav-box-body {
   display: grid;
-  gap: 2px;
+  gap: 0;
   padding: 2px 10px 10px;
 }
+/* 화면 링크 — 지금 sidebar_style 의 페이지 링크: 1px 투명 테두리 · 안 여백 0.2rem 0.5rem 0.2rem 0.75rem(활성 막대 자리) ·
+   글 줄 높이 2 · 모서리 사이드바 10px · 칸 사이 틈 없음(칸 높이 32.1px). 지금 화면은 흰 면 · 1px 테두리 · 3px 고리 + 아래
+   그림자로 떠오르고(1px 위로) 왼쪽 안에 3px 막대를 세운다. 아이콘 색은 그대로다. */
 .capa-nav-link {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 10px;
-  border-radius: var(--shell-radius);
+  gap: 0.5rem;
+  padding: 0.2rem 0.5rem 0.2rem 0.75rem;
+  border: var(--capa-bar-outline-width) solid transparent;
+  border-radius: var(--st-sidebar-base-radius);
+  line-height: 2;
   text-decoration: none;
   color: var(--st-sidebar-text-color);
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease,
+    background-color 140ms ease;
 }
 .capa-nav-link:hover {
   background: var(--capa-nav-control-tint);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px var(--capa-nav-shadow);
 }
-.capa-nav-link[aria-current='page'] {
+.capa-nav-link[aria-current='page'],
+.capa-nav-link[aria-current='page']:hover {
   color: var(--capa-accent);
   font-weight: 600;
   background: var(--capa-surface);
+  border-color: var(--st-border-color);
+  transform: translateY(-1px);
   box-shadow:
-    inset 3px 0 0 var(--capa-accent),
-    0 0 0 2px var(--capa-nav-active-ring);
+    0 0 0 3px var(--capa-nav-active-ring),
+    0 4px 10px var(--capa-nav-shadow);
+}
+.capa-nav-link[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  left: 0.28rem;
+  top: 0.34rem;
+  bottom: 0.34rem;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--capa-accent);
+}
+.capa-nav-link[aria-current='page'] .capa-icon {
+  color: var(--st-sidebar-text-color);
 }
 
 .capa-sidebar > * {
