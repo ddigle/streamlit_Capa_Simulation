@@ -6,6 +6,9 @@
   font-family: var(--capa-font-family);
   color: var(--capa-text);
   min-width: 0;
+  /* 표 안 쌓임(머리 sticky 3 · 고정 칸 4 · 서랍 7 · 풍선 8)을 표 안에 가둔다 — 표 위 작업 줄의 팝오버 메뉴(생산 계획 「⋯」 등)가
+     아래로 펼쳐 표 머리 위에 설 때 표 머리가 덮지 않게(지금 앱은 그리드가 iframe 이라 덮을 일이 없다). */
+  isolation: isolate;
 }
 
 .cg-scroll {
