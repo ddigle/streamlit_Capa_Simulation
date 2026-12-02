@@ -5,7 +5,8 @@
 ZIP 이 메일 한 통에 들지 않으면 같은 ZIP 을 바이트째 나눠 조각마다 한 통씩 보내고, 사내는
 `cmd /c copy /b` 한 줄로 이어 원래 ZIP 으로 되돌린 뒤 지금처럼 적용한다(런북 2-1 · 안내 5장).
 조각을 이은 바이트가 원래 ZIP 과 한 바이트라도 다르면 사내 적용기가 송장 해시에서 멈추므로,
-여기서는 이음 · 이름 · 실패 길과 문서의 줄이 빌더가 찍는 줄과 같은지를 본다.
+여기서는 이음 · 이름 · 실패 길과 문서의 줄이 빌더가 찍는 줄과 같은지를 본다. 두 통 공통 메일
+본문 파일(사내 두 줄 · 끝 줄 ZIP sha256, CRLF)도 그 줄 그대로인지 본다.
 """
 
 from __future__ import annotations
@@ -26,7 +27,9 @@ from build_deploy_package import (  # noqa: E402
     DEFAULT_PARTS,
     SplitProblem,
     combine_line,
+    mail_body_path,
     main,
+    merge_lines,
     piece_names,
     piece_sizes,
     sha256_of,
@@ -91,6 +94,57 @@ def test_the_part_count_can_change(tmp_path: Path, parts: int) -> None:
     assert _joined(pieces) == archive.read_bytes()
 
 
+def _body_lines(archive: Path) -> list[bytes]:
+    """본문 파일을 바이트로 읽어 CRLF 로 가른 줄 — 끝 CRLF 뒤 빈 조각은 뺀다."""
+    raw = mail_body_path(archive).read_bytes()
+    assert raw.endswith(b"\r\n")
+    return raw[: -len(b"\r\n")].split(b"\r\n")
+
+
+@pytest.mark.parametrize("parts", [2, 3])
+def test_the_mail_body_file_holds_the_two_lines_and_the_zip_hash_in_crlf(
+    tmp_path: Path, parts: int
+) -> None:
+    """사용자가 서피스 메모장에서 열어 두 통 본문에 통째로 붙인다 — 터미널 화면에서 복사하지
+    않는다.
+    """
+    archive = _zip(tmp_path)
+
+    pieces = split_archive(archive, parts)
+
+    body = mail_body_path(archive)
+    assert body.name == "209901010000.zip.mail.txt"
+    assert body.parent == tmp_path
+    raw = body.read_bytes()
+    assert raw.isascii()
+    assert raw.count(b"\n") == raw.count(b"\r\n") == 3, "줄마다 CRLF, 맨 LF 없음"
+    assert raw.count(b"\r") == 3
+    lines = _body_lines(archive)
+    assert [line.decode("ascii") for line in lines[:2]] == merge_lines(archive.name, parts)
+    assert lines[0].decode("ascii") == combine_line(archive.name, parts)
+    assert lines[2].decode("ascii") == sha256_of([archive]) == sha256_of(pieces)
+    assert sorted(path.name for path in tmp_path.iterdir()) == sorted(
+        [archive.name, body.name, *piece_names(archive.name, parts)]
+    )
+
+
+def test_a_leftover_mail_body_alone_stops_the_split_before_writing(tmp_path: Path) -> None:
+    """옛 본문 파일은 옛 조각 수의 합치기 줄을 싣는다 — 조각만 지우고 남겨도 쓰기 전에 멈춘다."""
+    archive = _zip(tmp_path)
+    split_archive(archive, 3)
+    for piece in tmp_path.glob("*.zip.0*"):
+        piece.unlink()
+    body = mail_body_path(archive)
+    stale = body.read_bytes()
+
+    with pytest.raises(SplitProblem, match="지난 조각") as caught:
+        split_archive(archive, 2)
+
+    assert body.name in str(caught.value)
+    assert body.read_bytes() == stale
+    assert sorted(path.name for path in tmp_path.iterdir()) == [archive.name, body.name]
+
+
 def test_piece_sizes_never_leave_an_empty_piece() -> None:
     """올림 나눗셈(조각마다 ⌈n/k⌉)은 끝 조각을 0 바이트로 남길 수 있다 — 10 바이트 · 6 조각."""
     assert piece_sizes(10, 6) == [2, 2, 2, 2, 1, 1]
@@ -150,6 +204,7 @@ def test_leftover_pieces_stop_the_split_before_writing(tmp_path: Path) -> None:
         split_archive(archive, 2)
 
     assert "209901010000.zip.003" in str(caught.value)
+    assert "209901010000.zip.mail.txt" in str(caught.value)
     assert {piece.name: piece.read_bytes() for piece in tmp_path.glob("*.zip.0*")} == stale
 
 
@@ -162,6 +217,7 @@ def test_a_join_that_does_not_match_the_zip_fails(
 
     with pytest.raises(SplitProblem, match="해시가 ZIP 과 다릅니다"):
         split_archive(archive)
+    assert not mail_body_path(archive).exists(), "이은 해시가 다르면 본문 파일을 쓰지 않는다"
 
 
 def test_a_short_read_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -196,6 +252,12 @@ def test_split_mode_skips_git_and_the_runbook_and_prints_the_lines(
         assert f"{piece.name} ({piece.stat().st_size:,} bytes) sha256 {sha256_of([piece])}" in out
     assert f"사내  {combine_line(archive.name, 2)}" in out
     assert "사내  (Get-FileHash 209901010000.zip).Hash" in out
+    printed = [
+        line.removeprefix("사내  ") for line in out.splitlines() if line.startswith("사내  ")
+    ]
+    body = mail_body_path(archive)
+    assert [line.decode("ascii") for line in _body_lines(archive)] == [*printed, whole]
+    assert f"본문  {body} " in out
 
 
 def test_split_mode_failures_return_one_and_bad_flag_mixes_are_refused(
@@ -205,6 +267,7 @@ def test_split_mode_failures_return_one_and_bad_flag_mixes_are_refused(
 
     assert main(["--split", str(archive), "--parts", "1"]) == 1
     assert "나누지 않았습니다." in capsys.readouterr().err
+    assert not mail_body_path(archive).exists()
     for argv in (
         ["--parts", "3"],
         ["--split", str(archive), "--no-tag"],
@@ -239,3 +302,9 @@ def test_the_wsl_guide_splits_sends_pieces_and_hands_over_the_merge_lines() -> N
     assert "scripts/build_deploy_package.py --split ~/projects/Deploy/<STAMP>.zip" in chapter
     assert "<STAMP>.zip.001" in chapter
     assert "사내" in chapter and "Get-FileHash" in chapter
+    fence = chapter[chapter.index("--split ~/projects/Deploy/<STAMP>.zip") :].split("```", 1)[0]
+    scp = next(line.strip() for line in fence.splitlines() if line.strip().startswith("scp "))
+    assert scp.startswith("scp ~/projects/Deploy/<STAMP>.zip.* surface:"), (
+        "조각 · 본문 파일을 같은 scp 로"
+    )
+    assert "<STAMP>.zip.mail.txt" in chapter and "메모장" in chapter
