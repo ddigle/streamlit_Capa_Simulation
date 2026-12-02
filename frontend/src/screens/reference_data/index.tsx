@@ -542,6 +542,8 @@ function TableConditions(props: { table: TableInfo }) {
           label={item.label}
           options={item.options}
           placeholder={table.texts.cardAll ?? ''}
+          selectAll={table.texts.cardSelectAll}
+          selectMatches={table.texts.cardSelectMatches}
           selected={readScreenValue<string[]>(SCREEN, cardKey(table.name, item.column), [])}
           onChange={(values) => set(item.column, values)}
           dataKey={`${table.editorKey}_filter__${item.column}`}

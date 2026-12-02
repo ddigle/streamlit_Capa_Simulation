@@ -1,4 +1,5 @@
-// 기준 정보 고르기 부품 — 「표 조건」 카드의 여러 개 고르기(지금 st.multiselect · placeholder 「전체」)와 조회 조건 「공정」 칸의
+// 기준 정보 고르기 부품 — 「표 조건」 카드의 여러 개 고르기(지금 st.multiselect · placeholder 「전체」 · select_all — 펼친 목록 맨 위
+// 「Select all」, 찾기 글이 있으면 「Select n matches」 로 맞는 것만 담기 · 고른 것이 있으면 칸 끝 지우기)와 조회 조건 「공정」 칸의
 // 고르는 판(지금 공용 공정 팝업 — 여럿 고른 뒤 「적용」 한 번). 값은 원본, 글은 서버가 준 표시명이다.
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
@@ -16,6 +17,9 @@ export function MultiPick(props: {
   placeholder: string
   onChange: (values: string[]) => void
   dataKey: string
+  /** 모두 담기 글(지금 Streamlit 1.63 「Select all」) · 찾기 글에 맞는 것만 담기 글(「Select {n} matches」) — 없으면 줄을 세우지 않는다. */
+  selectAll?: string | undefined
+  selectMatches?: string | undefined
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -37,6 +41,13 @@ export function MultiPick(props: {
   const toggle = (value: string) => {
     const next = props.options.map((option) => String(option.value)).filter((item) => (item === value ? !chosen.has(item) : chosen.has(item)))
     props.onChange(next)
+  }
+  // 보이는 것 가운데 아직 고르지 않은 것이 있을 때만 담기 줄 — 찾기 글이 있으면 맞는 것만(차례는 선택지 차례).
+  const left = shown.filter((option) => !chosen.has(String(option.value)))
+  const bulk = query ? props.selectMatches?.replace('{n}', String(shown.length)) : props.selectAll
+  const addShown = () => {
+    const adding = new Set(shown.map((option) => String(option.value)))
+    props.onChange(props.options.map((option) => String(option.value)).filter((item) => chosen.has(item) || adding.has(item)))
   }
 
   return (
@@ -63,9 +74,19 @@ export function MultiPick(props: {
         )}
         <Icon name="expand_more" />
       </button>
+      {props.selected.length ? (
+        <button type="button" className="capa-multipick-clear" aria-label={props.placeholder} data-key={`${props.dataKey}_clear`} onClick={() => props.onChange([])}>
+          <Icon name="close" />
+        </button>
+      ) : null}
       {open ? (
         <div className="capa-multipick-menu">
           <input className="capa-input" aria-label={SEARCH} placeholder={SEARCH} value={query} onChange={(event) => setQuery(event.target.value)} />
+          {bulk && left.length ? (
+            <button type="button" className="capa-multipick-all" data-key={`${props.dataKey}_all`} onClick={addShown}>
+              {bulk}
+            </button>
+          ) : null}
           <ul id={listId} aria-label={props.label}>
             {shown.map((option) => {
               const value = String(option.value)

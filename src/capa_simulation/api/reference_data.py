@@ -107,6 +107,10 @@ STEP_SUMMARY_RENAMES: Final[Mapping[str, str]] = {
 STEP_SUMMARY_NUMBER_COLUMNS: Final = ("월", "STEP 수", "수요 변형 수")
 STEP_ROUTE_EDIT_TABLES: Final = ("RQ_UPEH", "RQ_LOT_RATIO", "RQ_WF_RATIO")
 PASTE_EMPTY: Final = "적용할 표를 Excel에서 복사해 붙여넣으세요."
+# 「표 조건」 카드 여러 고름(지금 `column_filter` 의 `select_all=True`)이 펼친 목록 맨 위에 세우는
+# Streamlit 1.63 글 — 찾기 글이 없으면 모두 담기, 있으면 맞는 것만 담기.
+SELECT_ALL_LABEL: Final = "Select all"
+SELECT_MATCHES_LABEL: Final = "Select {n} matches"
 # 붙여넣기 창(지금 `paste_form` · `reference_csv_tools`)의 글.
 PASTE_TEXTS: Final[Mapping[str, str]] = {
     "title": "Excel 붙여넣기 · {table}",
@@ -627,6 +631,9 @@ def table_info(ctx: Context, table: str, frame: pd.DataFrame) -> dict[str, Any]:
             "cardIcon": _plain_icon_name(TABLE_CARD_ICON),
             "cardReset": "필터 초기화",
             "cardAll": "전체",
+            # 지금 카드 여러 고름(`select_all=True`)의 Streamlit 1.63 모두 담기 · 찾은 것만 담기 줄.
+            "cardSelectAll": SELECT_ALL_LABEL,
+            "cardSelectMatches": SELECT_MATCHES_LABEL,
             "pasteEmptyWhy": PASTE_EMPTY_WHY,
             "pasteOpeningCode": PASTE_OPENING_ALERT,
             **{

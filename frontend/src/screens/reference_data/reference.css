@@ -232,6 +232,33 @@
   background: var(--capa-surface);
   box-shadow: 0 4px 12px var(--capa-nav-shadow);
 }
+.capa-multipick-clear {
+  position: absolute;
+  right: 30px;
+  bottom: 8px;
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--capa-text-muted);
+  cursor: pointer;
+}
+.capa-multipick-all {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--capa-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.capa-multipick-all:hover {
+  background: var(--capa-surface-classification);
+}
 .capa-multipick-menu ul {
   max-height: 240px;
   margin: 6px 0 0;
