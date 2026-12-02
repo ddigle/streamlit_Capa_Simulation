@@ -2,7 +2,7 @@
 // 하나를 둔다(지금 탭만 보임 — 떠난 탭은 살려 둠). 주소는 지금 앱 주소 그대로: 탭을 고르면 pushState,
 // 뒤로 · 앞으로는 그 주소의 탭을 다시 고른다(상한 거름 뒤). 껍데기 목록 · 상태 · 화면 값은 서버 창구에서 받는다.
 import { useQueryClient } from '@tanstack/react-query'
-import { lazy, useCallback, useEffect, useState, type ReactNode } from 'react'
+import { lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useStore } from 'zustand'
 import { useMe } from '../api/client.ts'
 import { useManifest, useShellStatus } from '../api/queries.ts'
@@ -12,6 +12,7 @@ import { cleanSearch, HOME_SCREEN, parseLocation, screenOf, type Route } from '.
 import { alertsStore, useAlerts } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
 import { useChanges } from '../state/changes.ts'
+import { mergeChanges, useLocalEdits } from '../state/localEdits.ts'
 import { conditionClaimed } from '../state/conditionClaims.ts'
 import { gotoStore, gotoTarget, settleStep } from '../state/goto.ts'
 import {
@@ -163,7 +164,10 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const screenConditions = useApp((state) => state.screenConditions)
   const screenCommon = useApp((state) => state.screenCommon)
   const status = useShellStatus({ revision, period })
-  const changes = useChanges()
+  // 서버 변경에 브라우저만 아는 적용 전 편집(작은 편집표)을 더한 한 벌 — 칩 · 탭 점 · 떠나기가 함께 읽는다.
+  const serverChanges = useChanges()
+  const localEdits = useLocalEdits()
+  const changes = useMemo(() => mergeChanges(serverChanges, localEdits), [serverChanges, localEdits])
   const shared = useSharedProcess((state) => state)
   useLatestRecheck(status.dataUpdatedAt, status.isFetching)
   const unread = useAlerts((state) => state.rows.filter((row) => !row.read).length)

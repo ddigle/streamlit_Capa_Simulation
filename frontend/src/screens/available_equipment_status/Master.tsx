@@ -13,6 +13,7 @@ import { followPair } from '../../api/equipmentScenario.ts'
 import { invalidateSharedData } from '../../api/queries.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
+import { localEditsStore } from '../../state/localEdits.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { SCREEN, send, type ViewData } from './api.ts'
@@ -47,6 +48,9 @@ import { staleTable, type SideReply, type Unapplied } from './tables.ts'
 import { TITLE } from './text.ts'
 import { UnitDetail } from './UnitDetail.tsx'
 import './master.css'
+
+// 머리 변경 칩 맨 위 글 — 지금 change_summary 의 작은 편집표 줄(「가용설비 적용 전」).
+const SMALL_EDITS_TOP = '가용설비 적용 전'
 
 const T = {
   table: '표',
@@ -148,6 +152,16 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   const pending = summary ? (summary.pending ?? summary.total) : 0
   // 비가동 일정 적용 전 편집은 그 표를 고른 동안만 산다(표 고르기를 바꾸면 걷힌다 — 지금 small_editor_edits).
   const downtimeDirty = tableDirty && table === TABLES[2]
+  // 작은 편집표 둘의 적용 전 편집 — 바깥 틀 머리 변경 칩 · 화면 탭 점 · 떠나기 확인에도 싣는다(지금 change_summary 의
+  // small_editor_edits 줄 · page_unsaved_marks · leave_notice). 화면을 닫으면 걷는다.
+  const baselineOpen = baselineDirty && table === TABLES[1]
+  useEffect(() => {
+    const editors: string[] = []
+    if (baselineOpen) editors.push(TABLES[1])
+    if (downtimeDirty) editors.push(TABLES[2])
+    localEditsStore.getState().set(SCREEN, editors.length ? { page: TITLE, names: editors, top: SMALL_EDITS_TOP } : null)
+  }, [baselineOpen, downtimeDirty])
+  useEffect(() => () => localEditsStore.getState().set(SCREEN, null), [])
   useEffect(
     () => onDirty(Boolean(pending || summary?.overlay || baselineDirty || downtimeDirty)),
     [pending, summary, baselineDirty, downtimeDirty, onDirty],
