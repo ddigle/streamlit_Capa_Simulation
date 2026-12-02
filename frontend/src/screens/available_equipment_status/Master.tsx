@@ -3,17 +3,23 @@
 // 「호기 상세 · 새 호기 · 저장 전 변경 · 저장 이력」 고르기 · 본문). 편집본은 서버가 번호 뒤에 들고(결정 7 — /equipment/drafts),
 // 칸 고침 · 붙여넣기 · 한꺼번에 고치기 · 지우기 · 되살리기 · 「호기 추가」 · 되돌리기는 지금 op 낱말 그대로 보내 바뀐 줄만 받는다.
 // 표 · 상세 조작 결과는 알림창 · Alarm 으로만(지금 queue_flash popup_only), 막힌 「호기 추가」 · 가져오기 못 찾음은 그 칸 머리,
-// 저장 결과 · 거절은 저장 단추 아래(같은 글이 알림창에도). 비가동 일정 작은 편집표 · 「엑셀·CSV」 메뉴는 다른 갈래 몫(연결 대기).
+// 저장 결과 · 거절은 저장 단추 아래(같은 글이 알림창에도). 비가동 일정 작은 편집표 · 메뉴 「엑셀·CSV」 · 팝업 「엑셀·CSV로
+// 한꺼번에」 는 부품 파일(DowntimeTable · DataMenu · ImportDialog)이고, 「한 단계 되돌리기」 는 …/undo 창구(일괄 삭제 되살리기 ·
+// 적용 전 비가동 편집 먼저 넣기)로 보낸다.
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { invalidateSharedData } from '../../api/queries.ts'
+import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { SCREEN, send, type ViewData } from './api.ts'
 import { Baseline } from './Baseline.tsx'
 import { MultiSelect, Segmented } from './controls.tsx'
+import { DataMenu } from './DataMenu.tsx'
+import { DowntimeTable } from './DowntimeTable.tsx'
+import { ImportDialog } from './ImportDialog.tsx'
 import { MasterChanges } from './MasterChanges.tsx'
 import { MasterGrid } from './MasterGrid.tsx'
 import { initialFold, MasterFrame } from './MasterSide.tsx'
@@ -36,6 +42,7 @@ import {
 } from './masterTypes.ts'
 import { NewUnit } from './NewUnit.tsx'
 import { SaveHistory } from './SaveHistory.tsx'
+import type { SentRow, SideReply } from './tables.ts'
 import { TITLE } from './text.ts'
 import { UnitDetail } from './UnitDetail.tsx'
 import './master.css'
@@ -74,6 +81,8 @@ function failure(error: unknown): string {
 }
 
 type Opened = DraftPayload & { saveHelp?: string; result?: { kind: FlashKind; text: string } | null }
+// op 창구 답 — 「한 단계 되돌리기」 창구(…/undo)는 같은 꼴에 알림 줄 · 비가동 표 다시 읽기 표지를 더 싣는다.
+type StepReply = OpsReply & { notices?: AlertNote[]; tableChanged?: boolean }
 
 export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boolean) => void }) {
   const { onDirty } = props
@@ -100,6 +109,11 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   const [newGen, setNewGen] = useState(0)
   const [detailNote, setDetailNote] = useState<string | null>(null)
   const [baselineDirty, setBaselineDirty] = useState(false)
+  // 비가동 일정 작은 편집표 — 적용 전 편집(탭 점) · 편집본이 표 밖에서 바뀐 횟수(다시 읽기) · 되돌리기 전에 넣을 편집.
+  const [tableDirty, setTableDirty] = useState(false)
+  const [tableEpoch, setTableEpoch] = useState(0)
+  const [importOpen, setImportOpen] = useState(false)
+  const flushTable = useRef<(() => SentRow[] | null) | null>(null)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
 
   const adopt = useCallback((payload: Opened) => {
@@ -131,7 +145,12 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   }, [adopt])
 
   const pending = summary ? (summary.pending ?? summary.total) : 0
-  useEffect(() => onDirty(Boolean(pending || summary?.overlay || baselineDirty)), [pending, summary, baselineDirty, onDirty])
+  // 비가동 일정 적용 전 편집은 그 표를 고른 동안만 산다(표 고르기를 바꾸면 걷힌다 — 지금 small_editor_edits).
+  const downtimeDirty = tableDirty && table === TABLES[2]
+  useEffect(
+    () => onDirty(Boolean(pending || summary?.overlay || baselineDirty || downtimeDirty)),
+    [pending, summary, baselineDirty, downtimeDirty, onDirty],
+  )
 
   const openSide = useCallback(
     (next: SideName) => {
@@ -149,38 +168,47 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     [openSide],
   )
 
+  // 바뀐 줄만 받아 덮는다(옮김 지도 · 순서 · 오른쪽 칸 · 수 · 결과 글) — op 창구와 「한 단계 되돌리기」 창구가 같은 꼴이다.
+  const takeReply = useCallback(
+    (reply: StepReply) => {
+      setRows((current) => {
+        const byId = new Map(current.map((row) => [row.id, row]))
+        for (const [from, to] of Object.entries(reply.moved)) {
+          const row = byId.get(from)
+          if (row) byId.set(to, { ...row, id: to })
+        }
+        for (const row of reply.rows) byId.set(row.id, row)
+        return reply.order.map((id) => byId.get(id)).filter((row): row is MasterRow => Boolean(row))
+      })
+      setDetailId((current) => (current && reply.moved[current] ? reply.moved[current] : current))
+      setChanges(reply.changes)
+      setSummary(reply.summary)
+      setRev(reply.rev)
+      if (reply.loader) setLoader(reply.loader)
+      if (reply.toastAt === 'new') setNewNote(reply.toast)
+      else flash(reply.toast, reply.toastKind)
+      if (reply.notices?.length) alertsStore.getState().ingest(reply.notices, { title: TITLE, href: SCREEN })
+      if (reply.tableChanged) setTableEpoch((value) => value + 1)
+      const added = reply.added.at(-1)
+      if (added) {
+        if (reply.keptDraft) {
+          setNewDraft(reply.keptDraft)
+          setNewGen((current) => current + 1)
+        }
+        setNewNote(null)
+        openDetail(added[0])
+      }
+    },
+    [openDetail],
+  )
+
   // op 는 한 줄로 차례차례 보낸다(답이 오면 다음 — 서버가 정본, 바뀐 줄만 받아 덮는다).
   const sendOps = useCallback(
     (ops: Record<string, unknown>[]) => {
       if (!draft) return
       const run = queue.current.then(async () => {
         try {
-          const reply = await send<OpsReply>('POST', `/equipment/drafts/${draft.draft_id}/ops`, { ops: ops.map((op) => ({ ...op, base: draft.base })) })
-          setRows((current) => {
-            const byId = new Map(current.map((row) => [row.id, row]))
-            for (const [from, to] of Object.entries(reply.moved)) {
-              const row = byId.get(from)
-              if (row) byId.set(to, { ...row, id: to })
-            }
-            for (const row of reply.rows) byId.set(row.id, row)
-            return reply.order.map((id) => byId.get(id)).filter((row): row is MasterRow => Boolean(row))
-          })
-          setDetailId((current) => (current && reply.moved[current] ? reply.moved[current] : current))
-          setChanges(reply.changes)
-          setSummary(reply.summary)
-          setRev(reply.rev)
-          if (reply.loader) setLoader(reply.loader)
-          if (reply.toastAt === 'new') setNewNote(reply.toast)
-          else flash(reply.toast, reply.toastKind)
-          const added = reply.added.at(-1)
-          if (added) {
-            if (reply.keptDraft) {
-              setNewDraft(reply.keptDraft)
-              setNewGen((current) => current + 1)
-            }
-            setNewNote(null)
-            openDetail(added[0])
-          }
+          takeReply(await send<StepReply>('POST', `/equipment/drafts/${draft.draft_id}/ops`, { ops: ops.map((op) => ({ ...op, base: draft.base })) }))
         } catch (error) {
           flash(failure(error), 'error')
         }
@@ -188,7 +216,37 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       queue.current = run
       return run
     },
-    [draft, openDetail],
+    [draft, takeReply],
+  )
+
+  // 「한 단계 되돌리기」 — 표 단계가 없으면 그 아래 일괄 삭제를 되살리고, 비가동 일정 적용 전 편집은 서버가 필요할 때 먼저
+  // 넣는다(지금 _undo_step · defer_grid_undo · restore_bulk_deletion). 같은 줄(queue)로 보낸다.
+  const undo = useCallback(() => {
+    if (!draft) return
+    const unapplied = flushTable.current?.() ?? null
+    const run = queue.current.then(async () => {
+      try {
+        const body = unapplied ? { base: draft.base, rows: unapplied } : { base: draft.base }
+        takeReply(await send<StepReply>('POST', `/equipment/drafts/${draft.draft_id}/undo`, body))
+      } catch (error) {
+        flash(failure(error), 'error')
+      }
+    })
+    queue.current = run
+  }, [draft, takeReply])
+
+  // 작은 편집표 · 팝업이 편집본을 바꾼 답의 오른쪽 칸 · 수.
+  const onTableSide = useCallback((reply: SideReply) => {
+    setSummary(reply.summary as Summary)
+    setChanges(reply.changes as ChangesPayload)
+    setRev(reply.rev)
+  }, [])
+  const onImported = useCallback(
+    (payload: unknown) => {
+      adopt(payload as Opened)
+      setTableEpoch((value) => value + 1)
+    },
+    [adopt],
   )
 
   const load = useCallback(
@@ -211,6 +269,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     await queue.current
     try {
       adopt(await send<Opened>('POST', `/equipment/drafts/${draft.draft_id}/discard`))
+      setTableEpoch((value) => value + 1)
       setResult({ kind: 'info', text: T.discarded })
       flash(T.discarded, 'info')
     } catch (error) {
@@ -233,6 +292,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       if (answer.saved && answer.draft) {
         const reopened = answer.draft
         adopt(reopened)
+        setTableEpoch((value) => value + 1)
         setNote('')
         // 저장 뒤 상세 id 를 새 저장본 id 로(새 호기 n:X → s:X — 지금 save_id_map).
         setDetailId((current) => {
@@ -325,6 +385,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
             </button>
           ) : null}
           {grid ? <span className="capa-caption">{T.loaded(rows.length, grid.counts.total)}</span> : null}
+          <DataMenu draftId={draft?.draft_id ?? null} visible={Boolean(draft && draft.editable !== false)} onImport={() => setImportOpen(true)} />
         </div>
         {grid ? (
           rows.length ? (
@@ -354,6 +415,8 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
           setRev(reply.rev)
         }}
       />
+    ) : table === TABLES[2] && draft ? (
+      <DowntimeTable draftId={draft.draft_id} epoch={tableEpoch} onSide={onTableSide} onDirty={setTableDirty} flushRef={flushTable} />
     ) : (
       <div className="eq-wait">{T.pending}</div>
     )
@@ -417,7 +480,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
         setSavedBy={setSavedBy}
         busy={busy}
         saveHelp={draft.saveHelp ?? ''}
-        onUndo={() => void sendOps([{ op: 'undo' }])}
+        onUndo={undo}
         onDiscard={() => void discard()}
         onSave={() => void save()}
         result={result}
@@ -430,7 +493,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   return (
     <div className="eq-master" data-testid="equipment-master">
       <div className="eq-row eq-master-head">
-        <Segmented options={TABLES} value={table} onChange={(value) => setTable(value as TableName)} label={T.table} disabled={new Set([TABLES[2]])} testId="equipment_master_table_v1" />
+        <Segmented options={TABLES} value={table} onChange={(value) => setTable(value as TableName)} label={T.table} testId="equipment_master_table_v1" />
         <span className="eqm-head-help" title={T.headHelp}>
           <Icon name="help" />
         </span>
@@ -442,6 +505,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       <MasterFrame left={left} sides={sides} side={shownSide} onSide={setSide} folded={folded} onFold={setFolded}>
         {body}
       </MasterFrame>
+      <ImportDialog open={importOpen} draftId={draft?.draft_id ?? null} onClose={() => setImportOpen(false)} onApplied={onImported} />
     </div>
   )
 }

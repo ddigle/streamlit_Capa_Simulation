@@ -1,0 +1,521 @@
+# Purpose: 설비 마스터 비가동 일정 작은 편집표 · 일괄 삭제 · 엑셀·CSV 한꺼번에 · 양식 · 현재 데이터 새 서버 창구를 지킨다.
+
+"""새 서버 설비 마스터 ② 창구(`api.equipment_tables`).
+
+DB 는 합성 데모 fleet(`equipment_samples` — 오늘 기준)을 저장본 하나로 세운 사본이다. 쓰기는 편집본(서버가
+번호 뒤에 든다)만 바꾸고, 저장은 편집본 창구 「리비전 저장」 이 지금 화면과 같은 저장소 함수로 한다 — 저장 뒤
+지금 앱이 여는 같은 입구(`space_editor.open_session`)로 다시 읽어 같은 값인지 본다. 미리보기 · 삭제 계획 ·
+되살리기 · 양식 · 현재 데이터 바이트는 지금 화면이 부르는 같은 함수의 결과와 견준다.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+import pytest
+from asgi_driver import http
+from starlette.applications import Starlette
+from starlette.middleware import Middleware
+from starlette.routing import Mount
+from test_web_space_editor import _saved_fleet
+
+from capa_simulation import settings
+from capa_simulation.api import equipment_drafts, equipment_tables
+from capa_simulation.api.identity_gate import RequestIdentityGate
+from capa_simulation.auth import grades
+from capa_simulation.persistence.equipment_cache import clear_equipment_repository
+from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
+from capa_simulation.services.equipment_samples import (
+    sample_downtime_schedule,
+    sample_equipment_baseline,
+    sample_equipment_master,
+)
+
+
+@pytest.fixture
+def app(tmp_path: Path) -> Any:
+    from capa_simulation.api import app as api_app
+
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH, api_app._SERVED["data_dir"])
+    database = _saved_fleet(
+        tmp_path / "equipment.duckdb", sample_equipment_master(anchor_date=date.today())
+    )
+    # 기존 보유대수 예시 행(손대지 않은 합성 행)은 저장 벽이 막는다 — 값을 바꾼 저장본으로 다시 세운다.
+    baseline = sample_equipment_baseline()
+    baseline["기존보유대수"] = baseline["기존보유대수"] + 1
+    DuckDBEquipmentRepository(database).save_snapshot(
+        baseline,
+        sample_equipment_master(anchor_date=date.today()),
+        sample_downtime_schedule(anchor_date=date.today()),
+    )
+    api_app.remember_data_dir(tmp_path)
+    clear_equipment_repository()
+    equipment_drafts.BOOK.clear()
+    equipment_tables.clear()
+    routes = [*equipment_drafts.ROUTES, *equipment_tables.ROUTES]
+    yield Starlette(
+        routes=[Mount("/api/v1", app=Starlette(routes=routes))],
+        middleware=[Middleware(RequestIdentityGate)],
+    )
+    settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH, api_app._SERVED["data_dir"] = before
+    clear_equipment_repository()
+    equipment_drafts.BOOK.clear()
+    equipment_tables.clear()
+
+
+def _call(app: Any, method: str, path: str, body: Any = None) -> tuple[int, dict[str, Any]]:
+    raw = b"" if body is None else json.dumps(body).encode("utf-8")
+    headers = {"content-type": "application/json", "x-capa-tab": "tabA"}
+    response = http(app, method, "/api/v1" + path, headers=headers, body=raw)
+    return response.status, json.loads(response.body)
+
+
+def _ok(app: Any, method: str, path: str, body: Any = None) -> dict[str, Any]:
+    status, reply = _call(app, method, path, body)
+    assert status == 200, reply
+    data: dict[str, Any] = reply["data"]
+    return data
+
+
+def _open(app: Any) -> dict[str, Any]:
+    return _ok(app, "POST", "/equipment/drafts")
+
+
+def _rows(table: dict[str, Any]) -> list[dict[str, Any]]:
+    """편집표 줄을 보낼 꼴로 — 편집본 자리(at)를 붙인다."""
+    return [{"at": index, "cells": list(row)} for index, row in enumerate(table["rows"])]
+
+
+def _snapshot_downtime() -> pd.DataFrame:
+    from capa_simulation.api import space_editor
+
+    clear_equipment_repository()
+    session = space_editor.open_session(str(settings.EQUIPMENT_DUCKDB_PATH))
+    assert session.snapshot is not None
+    return session.snapshot.downtime
+
+
+def _texts(notices: list[dict[str, Any]]) -> list[str]:
+    return [str(note["full"]) for note in notices]
+
+
+def test_the_downtime_table_carries_the_saved_schedule_and_the_editor_columns(app: Any) -> None:
+    from capa_simulation.services.equipment_contract import DOWNTIME_COLUMNS, DOWNTIME_TYPES
+
+    draft = _open(app)
+    data = _ok(app, "GET", f"/equipment/drafts/{draft['draft_id']}/tables/downtime")
+    table = data["table"]
+    assert [column["name"] for column in table["columns"]] == list(DOWNTIME_COLUMNS)
+    assert [column["name"] for column in table["columns"] if column["required"]] == [
+        "설비명",
+        "비가동유형",
+        "시작일",
+    ]
+    kinds = {column["name"]: column["kind"] for column in table["columns"]}
+    assert kinds["비가동유형"] == "choice" and kinds["시작일"] == kinds["종료일"] == "date"
+    assert set(DOWNTIME_TYPES) <= set(table["columns"][1]["options"])
+    saved = _snapshot_downtime()
+    assert len(table["rows"]) == len(saved) > 0
+    first = saved.iloc[0]
+    assert table["rows"][0][0] == first["설비명"]
+    assert table["rows"][0][2] == pd.Timestamp(first["시작일"]).strftime("%Y-%m-%d")
+    assert table["readOnly"] is None and table["stale"] is False
+    assert data["summary"]["total"] == 0
+
+
+def test_an_unchanged_apply_keeps_the_draft_clean(app: Any) -> None:
+    draft = _open(app)
+    path = f"/equipment/drafts/{draft['draft_id']}/tables/downtime"
+    table = _ok(app, "GET", path)["table"]
+    reply = _ok(app, "PUT", path, {"rows": _rows(table)})
+    assert reply["changed"] is False and reply["rev"] == table["rev"]
+    assert reply["summary"]["total"] == 0 and reply["changes"]["others"] == ""
+
+
+def test_a_downtime_edit_counts_as_a_change_and_saves_a_revision_the_app_reads(app: Any) -> None:
+    draft = _open(app)
+    path = f"/equipment/drafts/{draft['draft_id']}/tables/downtime"
+    table = _ok(app, "GET", path)["table"]
+    rows = _rows(table)
+    rows[0]["cells"][4] = "DEMO 사유 고침"
+    reply = _ok(app, "PUT", path, {"rows": rows})
+    assert reply["changed"] is True
+    # 머리 「저장 전 변경」 은 다른 표 한 줄을 하나로 센다(지금 탭 pending) — 「리비전 저장」 이 선다.
+    assert reply["summary"]["total"] == 1
+    assert reply["changes"]["others"] == "비가동 일정 1행 바뀜 — 함께 저장됩니다"
+    saved = _ok(
+        app,
+        "POST",
+        f"/equipment/drafts/{draft['draft_id']}/save",
+        {"note": "DEMO 비가동", "saved_by": "DEMO"},
+    )
+    assert saved["saved"] is True, saved
+    downtime = _snapshot_downtime()
+    assert downtime.iloc[0]["상세사유"] == "DEMO 사유 고침"
+    assert saved["draft"]["summary"]["total"] == 0
+
+
+def test_a_new_row_and_a_date_round_trip_through_the_save(app: Any) -> None:
+    draft = _open(app)
+    path = f"/equipment/drafts/{draft['draft_id']}/tables/downtime"
+    table = _ok(app, "GET", path)["table"]
+    name = table["rows"][0][0]
+    rows = [*_rows(table), {"at": None, "cells": [name, "공사", "2026-12-20", "", "", "DEMO"]}]
+    reply = _ok(app, "PUT", path, {"rows": rows})
+    assert reply["changed"] is True and len(reply["table"]["rows"]) == len(rows)
+    assert _ok(app, "POST", f"/equipment/drafts/{draft['draft_id']}/save", {})["saved"] is True
+    downtime = _snapshot_downtime()
+    added = downtime.loc[downtime["비고"].eq("DEMO")]
+    assert len(added) == 1 and pd.Timestamp(added.iloc[0]["시작일"]).date() == date(2026, 12, 20)
+    assert pd.isna(added.iloc[0]["종료일"])
+
+
+def test_a_duplicated_key_is_a_fix_first_line_and_the_save_refuses_it(app: Any) -> None:
+    """겹침 — 설비명 · 비가동유형 · 시작일이 같은 두 줄은 지금 정규화(`prepare_downtime_schedule`) 글로 막는다."""
+    draft = _open(app)
+    path = f"/equipment/drafts/{draft['draft_id']}/tables/downtime"
+    table = _ok(app, "GET", path)["table"]
+    rows = _rows(table)
+    rows.append({"at": None, "cells": list(table["rows"][0])})
+    reply = _ok(app, "PUT", path, {"rows": rows})
+    lines = [item[3] for item in reply["changes"]["errors"]]
+    assert any(
+        line.startswith("비가동 일정 — 설비명·비가동유형·시작일이 중복되었습니다") for line in lines
+    ), lines
+    assert reply["changes"]["counts"]["errors"] >= 1
+    status, body = _call(app, "POST", f"/equipment/drafts/{draft['draft_id']}/save", {})
+    assert status == 422 and "중복" in body["message"], body
+
+
+def test_a_bad_date_is_refused_with_the_column_name(app: Any) -> None:
+    draft = _open(app)
+    path = f"/equipment/drafts/{draft['draft_id']}/tables/downtime"
+    table = _ok(app, "GET", path)["table"]
+    rows = _rows(table)
+    rows[0]["cells"][2] = "2026-13-40"
+    status, body = _call(app, "PUT", path, {"rows": rows})
+    assert status == 422 and body["error"] == "bad_date" and "시작일" in body["message"], body
+
+
+def test_bulk_delete_then_one_step_undo_restores_the_rows(app: Any) -> None:
+    from capa_simulation.components.equipment_data_workspace import DELETE_CONFIRM_HELP
+
+    draft = _open(app)
+    draft_id = draft["draft_id"]
+    path = f"/equipment/drafts/{draft_id}/tables/downtime"
+    table = _ok(app, "GET", path)["table"]
+    keys = table["keys"][:2]
+    reply = _ok(app, "POST", f"{path}/delete", {"keys": keys, "rows": _rows(table)})
+    assert reply["deleted"] == 2 and len(reply["table"]["rows"]) == len(table["rows"]) - 2
+    note = _texts(reply["notices"])[-1]
+    assert note.startswith("비가동 일정 2건을 편집본에서 지웠습니다. 대상: ")
+    assert note.endswith(DELETE_CONFIRM_HELP)
+    assert reply["changes"]["others"] == "비가동 일정 2행 바뀜 — 함께 저장됩니다"
+    undone = _ok(app, "POST", f"/equipment/drafts/{draft_id}/undo", {"base": draft["base"]})
+    assert undone["toast"] == "방금 지운 행을 편집본에 되살렸습니다." and undone["tableChanged"]
+    again = _ok(app, "GET", path)["table"]
+    assert again["rows"] == table["rows"], "지우기 전 자리로 되돌아온다"
+    assert undone["summary"]["total"] == 0
+    empty = _ok(app, "POST", f"/equipment/drafts/{draft_id}/undo", {"base": draft["base"]})
+    assert empty["toast"] == "되돌릴 고침이 없습니다"
+
+
+def test_nothing_chosen_deletes_nothing(app: Any) -> None:
+    draft = _open(app)
+    path = f"/equipment/drafts/{draft['draft_id']}/tables/downtime"
+    reply = _ok(app, "POST", f"{path}/delete", {"keys": []})
+    assert reply["deleted"] == 0 and reply["summary"]["total"] == 0
+    assert _texts(reply["notices"]) == [equipment_tables.NOTHING_CHOSEN]
+
+
+def test_an_apply_after_a_grid_step_empties_the_grid_undo_and_says_so(app: Any) -> None:
+    draft = _open(app)
+    draft_id = draft["draft_id"]
+    name = draft["loader"]["names"][0]
+    _ok(app, "POST", f"/equipment/drafts/{draft_id}/load", {"names": [name]})
+    op = {"op": "cell", "base": draft["base"], "id": f"s:{name}", "col": "메모1", "text": "DEMO"}
+    _ok(app, "POST", f"/equipment/drafts/{draft_id}/ops", {"ops": [op]})
+    path = f"/equipment/drafts/{draft_id}/tables/downtime"
+    table = _ok(app, "GET", path)["table"]
+    rows = _rows(table)
+    rows[0]["cells"][5] = "DEMO 비고"
+    reply = _ok(app, "PUT", path, {"rows": rows})
+    assert _texts(reply["notices"]) == [equipment_tables.UNDO_CLEARED]
+    assert reply["summary"]["undo"] == 0
+    empty = _ok(app, "POST", f"/equipment/drafts/{draft_id}/undo", {"base": draft["base"]})
+    assert empty["toast"] == "되돌릴 고침이 없습니다"
+
+
+def _paste_text(rows: list[list[str]]) -> str:
+    from capa_simulation.services.equipment_contract import DOWNTIME_COLUMNS
+
+    return "\n".join(["\t".join(DOWNTIME_COLUMNS), *("\t".join(row) for row in rows)])
+
+
+def test_the_import_preview_is_the_screen_review_and_apply_puts_it_in_the_draft(app: Any) -> None:
+    from capa_simulation.api import space_editor
+    from capa_simulation.components.equipment_data_workspace import build_import_review
+
+    draft = _open(app)
+    draft_id = draft["draft_id"]
+    table = _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]
+    name = table["rows"][0][0]
+    text = _paste_text([[name, "고장", "2026-12-24", "2026-12-26", "DEMO 고장", ""]])
+    context = _ok(app, "GET", f"/equipment/drafts/{draft_id}/import")
+    assert context["targets"] == ["설비 마스터", "기존 보유대수", "비가동 일정"]
+    reply = _ok(
+        app,
+        "POST",
+        f"/equipment/drafts/{draft_id}/import/preview",
+        {"target": "비가동 일정", "text": text},
+    )
+    review = reply["review"]
+    assert review["head"] == "비가동 일정 · 바뀔 행 1행"
+    assert review["metrics"][:2] == [
+        {"label": "신규", "value": "1건"},
+        {"label": "기존 대체", "value": "0건"},
+    ]
+    # 같은 편집본 · 같은 원문으로 지금 화면 미리보기를 지으면 같은 바뀔 행 표다.
+    session = space_editor.open_session(str(settings.EQUIPMENT_DUCKDB_PATH))
+    assert session.snapshot is not None
+    frames = (session.snapshot.baseline, session.snapshot.equipment, session.snapshot.downtime)
+    expected = build_import_review(
+        "비가동 일정",
+        text,
+        frames,
+        floor_canvases=equipment_drafts.BOOK.get(draft_id, "").floor_canvases,
+        layout_role="official",
+    )
+    assert review["changes"] == equipment_tables._plain_frame(expected.changes)
+    assert any("넣은 뒤 편집본:" in line for line in _texts(review["notices"]))
+    applied = _ok(
+        app,
+        "POST",
+        f"/equipment/drafts/{draft_id}/import/apply",
+        {"target": "비가동 일정", "text": text, "token": review["token"]},
+    )
+    assert applied["applied"] is True
+    assert applied["message"] == (
+        "붙여넣기로 1행을 편집본에 넣었습니다 — 「저장 전 변경」 에서 확인하고 리비전을 저장하세요"
+    )
+    assert applied["draft"]["summary"]["total"] == 1
+    after = _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]
+    assert len(after["rows"]) == len(table["rows"]) + 1
+    # 통째 단계 하나 — 「한 단계 되돌리기」 가 넣기 전으로 돌린다.
+    undone = _ok(app, "POST", f"/equipment/drafts/{draft_id}/undo", {"base": draft["base"]})
+    assert undone["toast"] == "되돌림: 엑셀·CSV 넣기"
+    assert _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]["rows"] == (
+        table["rows"]
+    )
+
+
+def test_undo_over_an_import_with_an_unchanged_downtime_table_still_undoes(app: Any) -> None:
+    """지금 `_undo_lines_up` — 비가동 표 내용이 그대로(고르기만)면 통째 단계 위에도 되돌린다."""
+    draft = _open(app)
+    draft_id = draft["draft_id"]
+    table = _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]
+    text = _paste_text([[table["rows"][0][0], "이설", "2026-12-28", "", "", ""]])
+    review = _ok(
+        app,
+        "POST",
+        f"/equipment/drafts/{draft_id}/import/preview",
+        {"target": "비가동 일정", "text": text},
+    )["review"]
+    _ok(
+        app,
+        "POST",
+        f"/equipment/drafts/{draft_id}/import/apply",
+        {"target": "비가동 일정", "text": text, "token": review["token"]},
+    )
+    current = _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]
+    undone = _ok(
+        app,
+        "POST",
+        f"/equipment/drafts/{draft_id}/undo",
+        {"base": draft["base"], "rows": _rows(current)},
+    )
+    assert undone["toast"] == "되돌림: 엑셀·CSV 넣기" and undone["tableChanged"] is True
+    # 내용이 바뀐 적용 전 편집은 통째 단계 위에서는 되돌리기를 비운다(그 사실을 알린다).
+    review = _ok(
+        app,
+        "POST",
+        f"/equipment/drafts/{draft_id}/import/preview",
+        {"target": "비가동 일정", "text": text},
+    )["review"]
+    _ok(
+        app,
+        "POST",
+        f"/equipment/drafts/{draft_id}/import/apply",
+        {"target": "비가동 일정", "text": text, "token": review["token"]},
+    )
+    current = _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]
+    rows = _rows(current)
+    rows[0]["cells"][5] = "점검"
+    undone = _ok(
+        app, "POST", f"/equipment/drafts/{draft_id}/undo", {"base": draft["base"], "rows": rows}
+    )
+    assert _texts(undone["notices"]) == [equipment_tables.UNDO_CLEARED]
+    assert undone["toast"] == "되돌릴 고침이 없습니다"
+    kept = _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]
+    assert kept["rows"][0][5] == "점검", "적용 전 편집은 편집본에 남는다"
+
+
+def test_import_refusals_say_the_screen_words(app: Any) -> None:
+    draft = _open(app)
+    path = f"/equipment/drafts/{draft['draft_id']}/import/preview"
+    csv = base64.b64encode(b"a,b\n1,2\n").decode("ascii")
+    status, body = _call(app, "POST", path, {"target": "비가동 일정", "text": "x", "csv": csv})
+    assert status == 422 and body["message"] == equipment_tables.BOTH_INPUTS, body
+    status, body = _call(app, "POST", path, {"target": "비가동 일정", "text": "  "})
+    assert status == 422 and body["message"] == equipment_tables.NO_INPUT, body
+    status, body = _call(app, "POST", path, {"target": "없는 표", "text": "x"})
+    assert status == 422 and body["message"] == equipment_tables.BAD_TARGET, body
+    # 없는 설비명 — 지금 미리보기 거부 글(`read_downtime_clipboard`).
+    text = _paste_text([["NO-SUCH-UNIT", "고장", "2026-12-24", "", "", ""]])
+    status, body = _call(app, "POST", path, {"target": "비가동 일정", "text": text})
+    assert status == 422 and "NO-SUCH-UNIT" in body["message"], body
+
+
+def test_a_changed_input_refreshes_the_review_instead_of_putting_the_old_one(app: Any) -> None:
+    draft = _open(app)
+    draft_id = draft["draft_id"]
+    table = _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]
+    first = _paste_text([[table["rows"][0][0], "고장", "2026-12-24", "", "", ""]])
+    second = _paste_text([[table["rows"][0][0], "공사", "2026-12-25", "", "", ""]])
+    review = _ok(
+        app,
+        "POST",
+        f"/equipment/drafts/{draft_id}/import/preview",
+        {"target": "비가동 일정", "text": first},
+    )["review"]
+    reply = _ok(
+        app,
+        "POST",
+        f"/equipment/drafts/{draft_id}/import/apply",
+        {"target": "비가동 일정", "text": second, "token": review["token"]},
+    )
+    assert reply["applied"] is False
+    assert _texts(reply["review"]["notices"])[-1] == equipment_tables.REVIEW_REFRESHED
+    assert reply["review"]["token"] != review["token"]
+
+
+def test_a_csv_upload_previews_like_the_paste(app: Any) -> None:
+    from capa_simulation.services.equipment_contract import DOWNTIME_COLUMNS
+
+    draft = _open(app)
+    draft_id = draft["draft_id"]
+    table = _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]
+    lines = [",".join(DOWNTIME_COLUMNS), f"{table['rows'][0][0]},고장,2026-12-24,,,"]
+    payload = base64.b64encode(("\n".join(lines) + "\n").encode("utf-8-sig")).decode("ascii")
+    reply = _ok(
+        app,
+        "POST",
+        f"/equipment/drafts/{draft_id}/import/preview",
+        {"target": "비가동 일정", "csv": payload, "file_name": "downtime.csv"},
+    )
+    assert reply["review"]["head"] == "비가동 일정 · 바뀔 행 1행"
+
+
+def test_a_downtime_only_grade_imports_downtime_but_not_the_master(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    draft = _open(app)
+    draft_id = draft["draft_id"]
+    monkeypatch.setattr(grades, "caller", lambda: grades.Caller(grades.EDITOR))
+    context = _ok(app, "GET", f"/equipment/drafts/{draft_id}/import")
+    assert context["targets"] == ["비가동 일정"]
+    status, body = _call(
+        app,
+        "POST",
+        f"/equipment/drafts/{draft_id}/import/preview",
+        {"target": "설비 마스터", "text": "설비명\nX"},
+    )
+    assert status == 403 and body["message"] == grades.refusal_text("equipment.save"), body
+    table = _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]
+    assert table["readOnly"] is None
+    text = _paste_text([[table["rows"][0][0], "고장", "2026-12-24", "", "", ""]])
+    review = _ok(
+        app,
+        "POST",
+        f"/equipment/drafts/{draft_id}/import/preview",
+        {"target": "비가동 일정", "text": text},
+    )["review"]
+    applied = _ok(
+        app,
+        "POST",
+        f"/equipment/drafts/{draft_id}/import/apply",
+        {"target": "비가동 일정", "text": text, "token": review["token"]},
+    )
+    assert applied["applied"] is True
+    files = _ok(app, "GET", f"/equipment/files?draft={draft_id}")["menu"]
+    assert [item["label"] for item in files["items"]] == [
+        "비가동 일정 양식",
+        f"비가동 일정 현재 데이터 · {len(table['rows']) + 1:,}행",
+    ]
+    status, _body = _call(app, "GET", "/equipment/templates/master")
+    assert status == 403
+
+
+def test_a_viewer_sees_a_locked_table_and_cannot_write(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    draft = _open(app)
+    draft_id = draft["draft_id"]
+    monkeypatch.setattr(grades, "caller", lambda: grades.Caller(grades.VIEWER))
+    table = _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]
+    assert table["readOnly"] == grades.refusal_text("equipment.downtime")
+    status, body = _call(
+        app, "PUT", f"/equipment/drafts/{draft_id}/tables/downtime", {"rows": _rows(table)}
+    )
+    assert status == 403 and body["error"] == "grade", body
+    assert body["message"] == grades.refusal_text("equipment.downtime")
+    status, _body = _call(
+        app, "POST", f"/equipment/drafts/{draft_id}/tables/downtime/delete", {"keys": []}
+    )
+    assert status == 403
+    menu = _ok(app, "GET", "/equipment/files")["menu"]
+    assert menu["visible"] is False and menu["items"] == []
+    assert _ok(app, "GET", f"/equipment/drafts/{draft_id}/import")["targets"] == []
+
+
+def test_templates_and_current_data_are_the_screen_bytes(app: Any) -> None:
+    from capa_simulation.api import space_editor
+    from capa_simulation.services.equipment_csv import (
+        downtime_csv_bytes,
+        downtime_csv_template,
+        equipment_csv_template,
+    )
+
+    response = http(app, "GET", "/api/v1/equipment/templates/downtime")
+    assert response.status == 200 and response.body == downtime_csv_template()
+    response = http(app, "GET", "/api/v1/equipment/templates/master")
+    assert response.status == 200 and response.body == equipment_csv_template()
+    data = _ok(app, "GET", "/equipment/files")
+    menu = data["menu"]
+    session = space_editor.open_session(str(settings.EQUIPMENT_DUCKDB_PATH))
+    snapshot = session.snapshot
+    assert snapshot is not None
+    assert menu["caption"].endswith(" · 저장본과 같음") and menu["caption"].startswith(
+        "현재 데이터 · 저장본 r"
+    )
+    labels = [item["label"] for item in menu["items"]]
+    assert labels[:3] == ["설비 마스터 양식", "기존 보유대수 양식", "비가동 일정 양식"]
+    assert labels[5] == f"비가동 일정 현재 데이터 · {len(snapshot.downtime):,}행"
+    block = data["blocks"]["available_equipment_status/downtime.current_csv"]
+    assert base64.b64decode(block["base64"]) == downtime_csv_bytes(snapshot.downtime)
+    assert "_edited" not in block["file_name"]
+    # 편집본을 고치면 그 편집본 바이트 · 「저장하지 않은 변경 포함」 · `_edited` 이름이다.
+    draft = _open(app)
+    path = f"/equipment/drafts/{draft['draft_id']}/tables/downtime"
+    table = _ok(app, "GET", path)["table"]
+    rows = _rows(table)
+    rows[0]["cells"][5] = "DEMO 비고"
+    _ok(app, "PUT", path, {"rows": rows})
+    edited = _ok(app, "GET", f"/equipment/files?draft={draft['draft_id']}")
+    assert edited["menu"]["caption"].endswith(" · 저장하지 않은 변경 포함")
+    assert "_edited" in edited["blocks"]["available_equipment_status/downtime.current_csv"]["file_name"]

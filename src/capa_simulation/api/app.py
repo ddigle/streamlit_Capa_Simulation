@@ -368,6 +368,7 @@ def api_app() -> ASGIApp:
         constraint_simulation_view,
         equipment_drafts,
         equipment_units,  # 설비 마스터 오른쪽 칸 · 기존 보유대수 작은 편집표
+        equipment_tables,  # 설비 마스터 비가동 일정 작은 편집표 · 엑셀·CSV 한꺼번에 · 양식 · 현재 데이터
         home_settings,
         home_view,
         intro_view,  # 입장 화면 · Summary · 티저 섬
@@ -413,6 +414,7 @@ def api_app() -> ASGIApp:
         *available_equipment_view.ROUTES,
         *equipment_drafts.ROUTES,
         *equipment_units.ROUTES,
+        *equipment_tables.ROUTES,
         *admin_area.routes(),
         *admin_diag.routes(),
         *intro_view.routes(),

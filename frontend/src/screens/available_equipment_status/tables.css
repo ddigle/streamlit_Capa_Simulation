@@ -1,0 +1,171 @@
+/* 설비 마스터 ② — 비가동 일정 작은 편집표 · 「엑셀·CSV」 메뉴 · 「엑셀·CSV로 한꺼번에」 팝업. 색 · 둥글기는 토큰 변수만(결정 9). */
+
+/* 작은 편집표 — 작업 줄 한 줄(오른쪽 끝 「표 보기 ▾」) → 삭제 확인 줄 → 표 */
+.eq-dt {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.eq-dt-actions,
+.eq-dt-confirm,
+.eq-import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.eq-dt-spacer {
+  flex: 1 1 auto;
+}
+.eq-dt-menu,
+.eq-dt-view,
+.eq-data-menu {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 14rem;
+}
+.eq-data-menu .stl-button {
+  justify-content: flex-start;
+}
+.eq-data-caption {
+  margin: 0.25rem 0 0;
+}
+.eq-dt-scroll {
+  max-height: 32rem;
+  overflow: auto;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+}
+.eq-dt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.eq-dt-table th,
+.eq-dt-table td {
+  padding: 2px 6px;
+  border-bottom: var(--capa-bar-outline-width) solid var(--capa-border);
+  text-align: left;
+  white-space: nowrap;
+}
+.eq-dt-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--st-dataframe-header-background-color, var(--capa-surface));
+  color: var(--capa-text-muted);
+  font-weight: 400;
+}
+.eq-dt-table th[data-pinned],
+.eq-dt-table td[data-pinned] {
+  position: sticky;
+  left: 0;
+  background: var(--st-background-color, var(--capa-surface-page));
+}
+.eq-dt-table th[data-pinned] {
+  z-index: 2;
+  background: var(--st-dataframe-header-background-color, var(--capa-surface));
+}
+.eq-dt-pick {
+  width: 3.5rem;
+  text-align: center;
+}
+.eq-dt-table input,
+.eq-dt-table select {
+  width: 100%;
+  min-width: 7rem;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: var(--capa-bar-outline-width) solid transparent;
+  border-radius: var(--st-base-radius);
+  background: transparent;
+  color: var(--capa-text);
+  font: inherit;
+}
+.eq-dt-table input[type='checkbox'] {
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+}
+.eq-dt-table input:focus-visible,
+.eq-dt-table select:focus-visible {
+  border-color: var(--capa-accent);
+  outline: none;
+}
+.eq-dt-table td[data-locked] {
+  color: var(--capa-text-muted);
+}
+.eq-dt-table tr[data-new] td {
+  background: var(--st-secondary-background-color, var(--capa-surface));
+}
+
+/* 「엑셀·CSV로 한꺼번에」 */
+.eq-import {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.eq-import-inputs {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 1rem;
+  align-items: start;
+}
+.eq-upload-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 5rem;
+  padding: 0.75rem;
+  border-radius: var(--st-base-radius);
+  background: var(--st-secondary-background-color, var(--capa-surface));
+}
+.eq-upload-box input[type='file'] {
+  max-width: 100%;
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 14px;
+}
+.eq-import-head {
+  margin: 0;
+}
+.eq-import-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+.eq-import-scroll {
+  max-height: 40vh;
+  overflow: auto;
+}
+.eq-import-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.eq-import-table th,
+.eq-import-table td {
+  padding: 3px 8px;
+  border-bottom: var(--capa-bar-outline-width) solid var(--capa-border);
+  text-align: left;
+  white-space: nowrap;
+}
+.eq-import-table th {
+  position: sticky;
+  top: 0;
+  background: var(--st-dataframe-header-background-color, var(--capa-surface));
+  color: var(--capa-text-muted);
+  font-weight: 400;
+}
+
+@media (max-width: 640px) {
+  .eq-import-inputs {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 비가동 일정 표를 고른 동안 불러오기 줄은 숨긴다(지금 화면 — 불러오기 줄은 설비 마스터 표에만) */
+.eq-loader[hidden] {
+  display: none;
+}

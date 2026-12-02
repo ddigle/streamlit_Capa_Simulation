@@ -225,33 +225,9 @@ def table_extras(state: GridState) -> tuple[tuple[str, ...], str]:
     (`equipment_master_tab`)의 편집본 세 표 몫(기존 보유대수 · 비가동 일정 정규화 · 예시 행 · 두
     표 바뀐 행 수)을 같은 함수로 낸다. 층 배치 · FAB 대기분 · 모듈 묶음 바둑판 · 낡은 세션 줄은 이
     편집본에 없다."""
-    from capa_simulation.components.equipment_data_workspace import _example_row_count
-    from capa_simulation.components.equipment_master_tab import (
-        _baseline_errors,
-        _changed_rows,
-        _downtime_errors,
-    )
-    from capa_simulation.services.equipment_contract import EQUIPMENT_ID_COLUMN
+    from capa_simulation.api.equipment_tables import others_line, table_errors
 
-    frames, saved = state.frames, state.saved
-    errors = list(_baseline_errors(frames[0]))
-    names = tuple(frames[1][EQUIPMENT_ID_COLUMN].astype("string").str.strip().dropna().tolist())
-    errors.extend(_downtime_errors(frames[2], names))
-    examples = _example_row_count(frames)
-    if examples:
-        errors.append(
-            f"기존 보유대수에 손대지 않은 예시 행 {examples:,}건 — 표 고르기 「기존 보유대수」 "
-            "에서 지우거나 실제 값으로 고칩니다"
-        )
-    parts: list[str] = []
-    baseline = _changed_rows(saved[0], frames[0])
-    downtime = _changed_rows(saved[2], frames[2])
-    if baseline:
-        parts.append(f"기존 보유대수 {baseline:,}행")
-    if downtime:
-        parts.append(f"비가동 일정 {downtime:,}행 바뀜")
-    others = " · ".join(parts) + " — 함께 저장됩니다" if parts else ""
-    return tuple(errors), others
+    return table_errors(state.frames), others_line(state.frames, state.saved)
 
 
 def build_view(state: GridState, context: GridContext, canvases: Any, today: date) -> GridView:

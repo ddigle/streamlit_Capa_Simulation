@@ -1,0 +1,234 @@
+// 「엑셀·CSV로 한꺼번에」 팝업 — 지금 equipment_import_dialog 꼴: 큰 팝업 · 제목 옆 작업 줄(왼쪽 「변경 미리보기」 · 「편집본에 넣기」,
+// 오른쪽 고른 표의 양식 내려받기) → 「등록할 표」(화면 등급으로 고치는 표만) → (가정 세션만) 「배치 칸도 붙여넣기」 → 두 칸(「Excel 표
+// 붙여넣기」 3 : 「또는 CSV 파일 업로드」 2) → 미리보기(머리 줄 · 신규 · 기존 대체 · 변경 없음 · 바뀔 행 표). 창 안에 글을 두지 않는다 —
+// 연 순간의 맞대는 규칙 · 미리보기 알림 · 주의 · 거부는 모두 알림창 · Alarm. 「편집본에 넣기」 는 미리본 뒤에만 열리고, 서버가 입력 ·
+// 편집본이 그대로인지 다시 본다(바뀌었으면 미리보기를 새로 짓는다). 닫으면 입력 · 미리보기를 버린다(지금 새 방문 때 거두기).
+import { useEffect, useRef, useState } from 'react'
+import { ApiError } from '../../api/client.ts'
+import type { AlertNote } from '../../api/types.ts'
+import { alertsStore } from '../../state/alerts.ts'
+import { Icon } from '../../ui/Icon.tsx'
+import { Checkbox, Dialog, Metric, Select, StButton, TextArea } from '../../ui/stlike/stlike.tsx'
+import { SCREEN } from './api.ts'
+import {
+  applyImport,
+  fileBase64,
+  importContext,
+  previewImport,
+  templateHref,
+  type ImportContext,
+  type ImportInput,
+  type ImportReview,
+} from './tables.ts'
+import { TITLE } from './text.ts'
+
+const T = {
+  target: '등록할 표',
+  paste: 'Excel 표 붙여넣기',
+  upload: '또는 CSV 파일 업로드',
+  preview: '변경 미리보기',
+  failed: '서버에 닿지 않았습니다 — 잠시 뒤 다시 합니다.',
+  tooBig: (limit: number) => `CSV 파일은 ${limit}MB 까지 올립니다.`,
+  remove: '올린 파일 빼기',
+} as const
+
+function tell(notes: readonly AlertNote[] | undefined): void {
+  if (notes?.length) alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
+}
+
+function tellError(text: string): void {
+  tell([{ id: `FL-04-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, code: 'FL-04', kind: 'event', level: 'error', short: text, full: text }])
+}
+
+export function ImportDialog(props: { open: boolean; draftId: string | null; onClose: () => void; onApplied: (draft: unknown) => void }) {
+  const { open, draftId } = props
+  const [context, setContext] = useState<ImportContext | null>(null)
+  const [target, setTarget] = useState<string>('')
+  const [text, setText] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [layout, setLayout] = useState(false)
+  const [review, setReview] = useState<ImportReview | null>(null)
+  const [busy, setBusy] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!open || !draftId) return
+    let alive = true
+    importContext(draftId)
+      .then((value) => {
+        if (!alive) return
+        setContext(value)
+        setTarget((current) => (value.targets.includes(current) ? current : (value.targets[0] ?? '')))
+        if (value.opening) tell([value.opening])
+      })
+      .catch((error: unknown) => {
+        if (alive) tellError(error instanceof ApiError ? (error.detail ?? T.failed) : T.failed)
+      })
+    return () => {
+      alive = false
+    }
+  }, [open, draftId])
+
+  const close = () => {
+    setText('')
+    setFile(null)
+    setReview(null)
+    setLayout(false)
+    if (fileInput.current) fileInput.current.value = ''
+    props.onClose()
+  }
+
+  const input = async (): Promise<ImportInput> => ({
+    target,
+    text,
+    csv: file ? await fileBase64(file) : null,
+    file_name: file?.name ?? null,
+    paste_layout: Boolean(context?.layout && layout),
+  })
+
+  const run = async (put: boolean) => {
+    if (!draftId || busy) return
+    setBusy(true)
+    try {
+      const body = await input()
+      const reply = put && review ? await applyImport(draftId, body, review.token) : await previewImport(draftId, body)
+      if (reply.applied) {
+        tell(reply.notices)
+        props.onApplied(reply.draft)
+        close()
+        return
+      }
+      if (reply.review) {
+        setReview(reply.review)
+        tell(reply.review.notices)
+      }
+    } catch (error) {
+      setReview(null)
+      tellError(error instanceof ApiError ? (error.detail ?? T.failed) : T.failed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const texts = context?.texts
+  const locked = review === null
+  const limit = texts?.csvLimitMb ?? 50
+  return (
+    <Dialog title={texts?.title ?? '엑셀·CSV로 한꺼번에'} icon="upload_file" width="large" open={open} onClose={close} name="equipment_import_dialog">
+      <div className="eq-import">
+        <div className="eq-import-actions" data-key="capa_paste_actions_equipment_import">
+          <StButton icon="preview" busy={busy} onClick={() => void run(false)} name="equipment_import_preview_v1">
+            {T.preview}
+          </StButton>
+          <StButton
+            kind="primary"
+            icon="input"
+            disabled={locked || busy}
+            help={locked ? texts?.lockedHelp : null}
+            onClick={() => void run(true)}
+            name="equipment_import_apply_v1"
+          >
+            {texts?.applyLabel ?? '편집본에 넣기'}
+          </StButton>
+          <span className="eq-dt-spacer" />
+          {target ? (
+            <a className="stl-button stl-button-secondary" href={templateHref(target)} download data-key={`equipment_import_template_${target}`}>
+              <Icon name="download" />
+              <span>{texts?.templateLabel ?? 'CSV 양식 다운로드'}</span>
+            </a>
+          ) : null}
+        </div>
+        <Select
+          label={T.target}
+          options={(context?.targets ?? []).map((value) => ({ value, label: value }))}
+          value={target || null}
+          onChange={(value) => {
+            setTarget(value)
+            setReview(null)
+          }}
+          name="equipment_import_target_v1"
+        />
+        {context?.layout ? (
+          <Checkbox label={texts?.layoutLabel ?? ''} help={texts?.layoutHelp} checked={layout} onChange={setLayout} name="equipment_import_paste_layout_v1" />
+        ) : null}
+        <div className="eq-import-inputs">
+          <div className="eq-import-paste">
+            <TextArea label={T.paste} value={text} onChange={setText} height={180} name="equipment_import_clipboard_v1" />
+          </div>
+          <div className="eq-import-upload">
+            <label className="stl-label" htmlFor="equipment_import_upload_v1">
+              {T.upload}
+            </label>
+            <div className="eq-upload-box">
+              <input
+                id="equipment_import_upload_v1"
+                ref={fileInput}
+                type="file"
+                accept=".csv,text/csv"
+                onChange={(event) => {
+                  const chosen = event.currentTarget.files?.[0] ?? null
+                  if (chosen && chosen.size > limit * 1024 * 1024) {
+                    tellError(T.tooBig(limit))
+                    event.currentTarget.value = ''
+                    setFile(null)
+                    return
+                  }
+                  setFile(chosen)
+                }}
+              />
+              <span className="capa-caption">{`${limit}MB · CSV`}</span>
+              {file ? (
+                <button
+                  type="button"
+                  className="eq-icon-button"
+                  aria-label={T.remove}
+                  onClick={() => {
+                    setFile(null)
+                    if (fileInput.current) fileInput.current.value = ''
+                  }}
+                >
+                  <Icon name="close" />
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+        {review ? (
+          <section className="eq-import-review" data-testid="equipment_import_review">
+            <p className="eq-import-head">
+              <strong>{review.head}</strong>
+              {review.split ? ` · ${review.split}` : ''}
+            </p>
+            <div className="eq-import-metrics">
+              {review.metrics.map((metric) => (
+                <Metric key={metric.label} label={metric.label} value={metric.value} />
+              ))}
+            </div>
+            <div className="eq-import-scroll">
+              <table className="eq-import-table">
+                <thead>
+                  <tr>
+                    {review.changes.columns.map((column) => (
+                      <th key={column} scope="col">
+                        {column}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {review.changes.rows.map((row, index) => (
+                    <tr key={index}>
+                      {row.map((cell, column) => (
+                        <td key={column}>{cell}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : null}
+      </div>
+    </Dialog>
+  )
+}
