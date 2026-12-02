@@ -80,6 +80,10 @@ export function useCutoff(open: boolean) {
 }
 
 /** 쓰기 창구 — 봉투를 풀고, 거절이면 서버가 지은 글을 실은 ApiError. */
+// 같은 탭의 다른 요청(Space 화면 · 확인한 불러오기)이 설비 편집본을 새 저장본에서 다시 세워 옛 번호의 요청이 거절됐다(409
+// draft_moved) — 설비 마스터가 편집본을 다시 연다(작은 편집표 · 상세 · 가져오기 창구의 거절도 이 한 줄로 모은다).
+export const DRAFT_MOVED_EVENT = 'capa-equipment-draft-moved'
+
 export async function send<T>(method: string, path: string, body?: unknown, query = '', extra: Record<string, string> = {}): Promise<T> {
   const response = await fetch(`${API_PREFIX}${path}${query}`, {
     method,
@@ -89,7 +93,10 @@ export async function send<T>(method: string, path: string, body?: unknown, quer
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
   const payload = (await response.json()) as Envelope<T> & { error?: string; message?: string }
-  if (!response.ok) throw new ApiError(response.status, 'http', payload.error ?? null, payload.message ?? null)
+  if (!response.ok) {
+    if (response.status === 409 && payload.error === 'draft_moved') window.dispatchEvent(new Event(DRAFT_MOVED_EVENT))
+    throw new ApiError(response.status, 'http', payload.error ?? null, payload.message ?? null)
+  }
   return payload.data
 }
 

@@ -91,6 +91,10 @@ export type DraftPayload = {
   changes: ChangesPayload
   summary: Summary
   notice: string | null
+  // 다시 세운 알림의 알림창 짧은 글(지금 EQ-05 text) — 알림이 있을 때만.
+  noticeShort?: string | null
+  // 표 밖이 편집본을 바꿔 표의 되돌리기를 비웠다는 한 번 알림(지금 _forget_grid_undo).
+  result?: { kind: FlashKind; text: string } | null
   loaded_result?: { added: number; already: number; cut: number }
 }
 

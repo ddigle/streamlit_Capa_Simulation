@@ -19,7 +19,7 @@ import { localEditsStore } from '../../state/localEdits.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge } from '../../ui/stlike/stlike.tsx'
-import { SCREEN, send, type ViewData } from './api.ts'
+import { DRAFT_MOVED_EVENT, SCREEN, send, type ViewData } from './api.ts'
 import { Baseline } from './Baseline.tsx'
 import { Segmented } from './controls.tsx'
 import { DataMenu } from './DataMenu.tsx'
@@ -115,25 +115,50 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     setLoader(payload.loader)
     setRev(payload.rev)
     if (payload.notice) {
+      // 다시 세운 알림은 Space 와 한 벌(지금 discarded_notice) — 알림창은 짧은 글, Alarm 은 전문.
+      const short = payload.noticeShort ?? payload.notice
       alertsStore
         .getState()
-        .ingest([{ code: 'EQ-05', kind: 'event', level: 'check', short: payload.notice, full: payload.notice }], { title: TITLE, href: SCREEN })
+        .ingest([{ code: 'EQ-05', kind: 'event', level: 'check', short, full: payload.notice }], { title: TITLE, href: SCREEN })
     }
   }, [])
 
+  // 편집본을 연다 — 화면이 보일 때마다(살려 둔 화면은 effect 가 다시 돈다) 그리고 같은 탭의 다른 요청이 설비 편집본을 새 저장본에서
+  // 다시 세워 옛 번호가 거절됐을 때(draft_moved). 편집본은 그 탭 하나(설비 마스터 · Space 배치)라 Space 가 옮긴 자리도 여기 선다.
+  // 다시 열 때(처음 연 뒤)는 비가동 일정 작은 편집표도 다시 읽는다 — 표 밖(Space 이름 바꿈 · 버리기)이 그 표를 바꿨을 수 있다.
+  const openedOnce = useRef(false)
+  const reopen = useCallback(
+    (alive: () => boolean) =>
+      send<Opened>('POST', '/equipment/drafts')
+        .then((payload) => {
+          if (!alive()) return
+          adopt(payload)
+          if (openedOnce.current) setTableEpoch((value) => value + 1)
+          openedOnce.current = true
+          if (payload.result) flash(payload.result.text, payload.result.kind)
+        })
+        .catch((error: unknown) => {
+          if (alive()) flash(failure(error), 'error')
+        }),
+    [adopt],
+  )
   useEffect(() => {
     let alive = true
-    send<Opened>('POST', '/equipment/drafts')
-      .then((payload) => {
-        if (alive) adopt(payload)
-      })
-      .catch((error: unknown) => {
-        if (alive) flash(failure(error), 'error')
-      })
+    void reopen(() => alive)
+    const onMoved = () => void reopen(() => alive)
+    window.addEventListener(DRAFT_MOVED_EVENT, onMoved)
     return () => {
       alive = false
+      window.removeEventListener(DRAFT_MOVED_EVENT, onMoved)
     }
-  }, [adopt])
+  }, [reopen])
+  // 이 표가 편집본을 바꾸면(op · 작은 편집표 · 가져오기 · 버리기 · 저장) Space 현황이 다음에 보일 때 편집본 상자 · 도면 · 편집기를 다시
+  // 받게 한다 — 같은 편집본이라 「설비 마스터 다른 편집 n건」 · 편집기 세대가 바뀐다(살려 둔 화면은 보일 때 낡은 질의를 다시 받는다).
+  const seenRev = useRef<number | null>(null)
+  useEffect(() => {
+    if (seenRev.current !== null && seenRev.current !== rev) void queryClient.invalidateQueries({ queryKey: ['space'] })
+    seenRev.current = rev
+  }, [rev, queryClient])
 
   const pending = summary ? (summary.pending ?? summary.total) : 0
   // 비가동 일정 적용 전 편집은 그 표를 고른 동안만 산다(표 고르기를 바꾸면 걷힌다 — 지금 small_editor_edits).
@@ -300,6 +325,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
         kind?: FlashKind
         draft?: Opened
         follow?: { scenario_id: string; schedule_revision_id: string } | null
+        equipmentSaved?: boolean
       }>(
         'POST',
         `/equipment/drafts/${draft.draft_id}/save`,
@@ -311,7 +337,14 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       const kind: FlashKind = answer.saved ? 'success' : (answer.kind ?? 'info')
       setResult({ kind, text: answer.message })
       flash(answer.message, kind)
-      if (answer.saved && answer.draft) {
+      // 저장하지 않은 답이 새 편집본을 싣는 때 — 이 누름이 남의 저장을 처음 알아채 다시 연 표(버림 알림)이거나, FAB 만 썼다.
+      if (!answer.saved && !answer.equipmentSaved && answer.draft) {
+        adopt(answer.draft)
+        setTableEpoch((value) => value + 1)
+        if (kind === 'success') void invalidateSharedData(queryClient)
+      }
+      // FAB 만 거부되고 설비 쪽은 썼다 — 표 · 쌍 · 다른 화면은 저장에 성공한 것과 같다(Space 「배치 저장」 과 같은 길).
+      if ((answer.saved || answer.equipmentSaved) && answer.draft) {
         const reopened = answer.draft
         adopt(reopened)
         setTableEpoch((value) => value + 1)
