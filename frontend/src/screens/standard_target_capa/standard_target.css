@@ -51,7 +51,7 @@
   min-height: 28px;
   padding: 0 12px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
-  background: var(--st-secondary-background-color);
+  background: var(--capa-segment-background);
   color: var(--capa-text);
   font: inherit;
   font-size: var(--stc-sm);
@@ -75,7 +75,7 @@
   position: relative;
   z-index: 1;
   border-color: var(--capa-accent);
-  background: var(--capa-nav-control-tint);
+  background: var(--capa-segment-checked-background);
   color: var(--capa-accent);
 }
 .stc-segment:focus-visible,
@@ -702,6 +702,7 @@
   scrollbar-width: none;
   border: var(--capa-outer-border-width) solid var(--capa-border-strong);
   background: var(--capa-chart-canvas);
+  font-family: var(--capa-font-family);
 }
 .stc-week::-webkit-scrollbar {
   display: none;

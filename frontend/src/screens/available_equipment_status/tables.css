@@ -39,7 +39,7 @@
 .eq-dt-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
 }
 .eq-dt-table th,
 .eq-dt-table td {
@@ -70,10 +70,12 @@
   width: 3.5rem;
   text-align: center;
 }
+/* 칸 최소 폭 — 표 글꼴 토큰(sm 12.25px)에서 날짜 · 유형 글이 다 보이는 폭. 일곱 칸이 오른쪽 칸 옆 자리 안에 들어
+   지금 앱(glide 자동 폭)처럼 가로 굴림이 없다(R1 — 옛 7rem 은 16px 뿌리 · 14px 글 기준). */
 .eq-dt-table input,
 .eq-dt-table select {
   width: 100%;
-  min-width: 7rem;
+  min-width: 6.5rem;
   min-height: 28px;
   padding: 2px 6px;
   border: var(--capa-bar-outline-width) solid transparent;

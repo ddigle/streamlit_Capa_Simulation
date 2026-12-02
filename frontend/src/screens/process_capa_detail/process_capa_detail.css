@@ -94,7 +94,7 @@
   display: inline-block;
   padding: 0 5px;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: var(--st-font-sizes-sm);
   font-weight: 400;
   line-height: 1.6;
   white-space: nowrap;
@@ -169,7 +169,7 @@
   background: transparent;
   color: var(--capa-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
   text-decoration: none;
   cursor: pointer;
 }
@@ -203,7 +203,7 @@
   background: var(--capa-surface);
   color: var(--capa-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -228,7 +228,7 @@
   background: var(--capa-surface);
   color: var(--capa-text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--st-font-sizes-sm);
   line-height: 1.7;
   white-space: nowrap;
   cursor: pointer;
@@ -236,7 +236,7 @@
 .pcd-pill[data-on],
 .pcd-segment[data-on] {
   border-color: var(--st-primary-color);
-  background: color-mix(in srgb, var(--st-primary-color) 10%, var(--capa-surface));
+  background: var(--capa-segment-checked-background);
   color: var(--st-primary-color);
 }
 .pcd-pill:focus-visible,
@@ -251,10 +251,10 @@
 .pcd-segment {
   padding: 2px 12px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
-  background: var(--capa-surface);
+  background: var(--capa-segment-background);
   color: var(--capa-text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--st-font-sizes-sm);
   line-height: 1.7;
   white-space: nowrap;
   cursor: pointer;
@@ -282,7 +282,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -449,7 +449,7 @@
   background: transparent;
   color: var(--capa-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
   text-align: left;
   cursor: pointer;
 }

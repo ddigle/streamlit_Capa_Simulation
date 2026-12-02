@@ -105,7 +105,7 @@
 .capa-home-sheet {
   flex: none;
   padding: 2px 10px;
-  font-size: 13px;
+  font-size: var(--st-font-sizes-sm);
   font-weight: 400;
   min-height: 28px;
 }
@@ -267,7 +267,7 @@
   border-radius: 999px;
   background: var(--st-secondary-background-color);
   color: var(--capa-text);
-  font-size: 0.8rem;
+  font-size: var(--st-font-sizes-sm);
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
@@ -304,7 +304,7 @@
   align-items: center;
   gap: 0.5rem;
   min-height: 1.5rem;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
   cursor: pointer;
 }
 .capa-toggle input {
@@ -357,7 +357,7 @@
 }
 .capa-segmented-label {
   padding: 0;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
 }
 .capa-segmented {
   display: flex;
@@ -371,18 +371,17 @@
   min-height: 2rem;
   border: 0;
   border-left: var(--capa-bar-outline-width) solid var(--capa-border);
-  background: var(--st-secondary-background-color);
+  background: var(--capa-segment-background);
   color: var(--capa-text);
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
   cursor: pointer;
 }
 .capa-segment:first-child {
   border-left: 0;
 }
 .capa-segment[data-active] {
-  background: var(--capa-nav-control-tint);
+  background: var(--capa-segment-checked-background);
   color: var(--capa-accent);
-  font-weight: 600;
 }
 
 /* ---------------------------------------------------------------- 팝업 — 공정 필터 · 주요공정 히트맵 */

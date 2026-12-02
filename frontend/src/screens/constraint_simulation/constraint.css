@@ -24,12 +24,11 @@
 .cs-caption {
   margin: 0;
   color: var(--capa-text-muted);
-  font-size: 13px;
+  font-size: var(--st-font-sizes-sm);
   line-height: 1.5;
 }
 .cs-caption strong {
   color: var(--capa-text-muted);
-  font-weight: 700;
 }
 .cs-inline-icon {
   margin-right: 2px;
@@ -104,7 +103,7 @@
   display: flex;
   align-items: center;
   min-height: 20px;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
   color: var(--capa-text);
 }
 .cs-select,
@@ -236,7 +235,7 @@
   background: var(--capa-surface);
   color: var(--capa-text);
   font: inherit;
-  font-size: 13.5px;
+  font-size: var(--st-font-sizes-sm);
   cursor: pointer;
 }
 .cs-pill:hover:not(:disabled) {
@@ -279,10 +278,10 @@
   min-height: 32px;
   padding: 0 12px;
   border: var(--capa-bar-outline-width) solid var(--st-border-color);
-  background: var(--capa-surface);
+  background: var(--capa-segment-background);
   color: var(--capa-text);
   font: inherit;
-  font-size: 13.5px;
+  font-size: var(--st-font-sizes-sm);
   cursor: pointer;
 }
 .cs-segment + .cs-segment {
@@ -297,7 +296,7 @@
 .cs-segment[aria-pressed='true'] {
   z-index: 1;
   border-color: var(--capa-accent);
-  background: var(--capa-nav-control-tint);
+  background: var(--capa-segment-checked-background);
   color: var(--capa-accent);
 }
 .cs-segment[aria-disabled='true'] {
@@ -311,7 +310,7 @@
   align-items: center;
   gap: 8px;
   margin: 8px 0;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
 }
 .cs-toggle-row[data-disabled] {
   opacity: 0.55;
@@ -456,7 +455,7 @@
   border-radius: 999px;
   background: var(--capa-surface-classification);
   color: var(--capa-text-muted);
-  font-size: var(--capa-delta-font-size);
+  font-size: var(--st-font-sizes-sm);
   white-space: nowrap;
 }
 .cs-box {

@@ -396,6 +396,8 @@
 .eqm-side-empty {
   margin: 0.4rem 0;
   color: var(--capa-text-muted);
+  font-family: var(--capa-font-family);
+  font-size: 13px;
 }
 .eqm-muted {
   color: var(--capa-text-muted);

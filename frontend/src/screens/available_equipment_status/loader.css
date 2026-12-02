@@ -11,6 +11,11 @@
   font-size: 13px;
   line-height: 1.45;
   color: var(--capa-text);
+  font-family: var(--capa-font-family);
+}
+/* 굵은 글 — 지금 grid.js 판은 Streamlit 전역 b · strong(600) 밖이라 브라우저 기본 굵게(700). */
+.eql :is(b, strong) {
+  font-weight: 700;
 }
 .eql *,
 .eql *::before,

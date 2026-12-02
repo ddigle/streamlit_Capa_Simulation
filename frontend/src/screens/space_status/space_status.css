@@ -3,9 +3,9 @@
    위젯 글 12.25px · 토글 28×14(손잡이 11) · 모서리 8px · 1px 테두리(--st-show-widget-border) · 표 줄 35px · 표 높이 350px. */
 .st-widgets {
   --st-widget-height: 35px;
-  --st-widget-font: 12.25px;
+  --st-widget-font: var(--st-font-sizes-sm);
   --st-widget-gap: 14px;
-  font-size: var(--st-base-font-size);
+  font-size: var(--st-font-sizes-sm);
   color: var(--st-text-color, var(--capa-text));
 }
 
@@ -437,7 +437,7 @@
 .st-widgets .st-dataframe table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: var(--st-font-sizes-sm);
   font-variant-numeric: tabular-nums;
 }
 .st-widgets .st-dataframe th,

@@ -32,7 +32,7 @@ export function Help(props: { text: string | null | undefined }) {
 function ChipView(props: { chip: Chip | null | undefined }) {
   if (!props.chip) return <span className="shk-muted">—</span>
   return (
-    <span className="shk-chip" data-status={props.chip.status}>
+    <span className="shk-chip capa-figure" data-status={props.chip.status}>
       {props.chip.text}
     </span>
   )

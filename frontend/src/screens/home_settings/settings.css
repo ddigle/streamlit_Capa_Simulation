@@ -37,6 +37,8 @@
 }
 .hs-settings-label {
   flex: 1;
+  font-size: var(--st-font-sizes-md);
+  font-weight: 700;
 }
 .hs-settings-mark {
   color: var(--capa-text-muted);
