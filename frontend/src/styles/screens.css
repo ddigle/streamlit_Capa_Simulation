@@ -33,6 +33,14 @@
   background: var(--st-orange-background-color);
   color: var(--st-orange-text-color);
 }
+.capa-badge[data-color='blue'] {
+  background: var(--st-blue-background-color);
+  color: var(--st-blue-color);
+}
+.capa-badge[data-color='green'] {
+  background: var(--st-green-background-color);
+  color: var(--st-green-color);
+}
 .capa-empty-line {
   margin: 0;
   color: var(--capa-text-muted);

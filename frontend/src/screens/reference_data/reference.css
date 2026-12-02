@@ -175,9 +175,6 @@
   width: 100%;
   justify-content: center;
 }
-a.capa-button {
-  color: var(--capa-text);
-}
 
 /* 「표 조건」 여러 개 고르기 */
 .capa-multipick {
@@ -202,16 +199,16 @@ a.capa-button {
   text-align: left;
   cursor: pointer;
 }
-.capa-placeholder {
+.capa-multipick-placeholder {
   color: var(--capa-text-muted);
 }
-.capa-chips {
+.capa-multipick-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   min-width: 0;
 }
-.capa-chip {
+.capa-multipick-chip {
   max-width: 100%;
   padding: 1px 6px;
   border-radius: 6px;

@@ -39,14 +39,6 @@
 .cs-badge {
   margin-left: 4px;
 }
-.capa-badge[data-color='blue'] {
-  background: var(--st-blue-background-color);
-  color: var(--st-blue-color);
-}
-.capa-badge[data-color='green'] {
-  background: var(--st-green-background-color);
-  color: var(--st-green-color);
-}
 
 /* ---------------------------------------------------------------- ⓘ 풍선 */
 .cs-help {

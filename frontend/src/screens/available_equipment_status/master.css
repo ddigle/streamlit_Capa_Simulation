@@ -329,9 +329,6 @@
   border-color: transparent;
   background: transparent;
 }
-.capa-button[data-danger='true']:not(:disabled) {
-  color: var(--st-red-text-color);
-}
 .eqm-tipwrap {
   display: inline-flex;
 }

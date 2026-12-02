@@ -51,15 +51,15 @@ export function MultiPick(props: {
         onClick={() => setOpen(!open)}
       >
         {props.selected.length ? (
-          <span className="capa-chips">
+          <span className="capa-multipick-chips">
             {props.selected.map((value) => (
-              <span key={value} className="capa-chip">
+              <span key={value} className="capa-multipick-chip">
                 {textOf.get(value) ?? value}
               </span>
             ))}
           </span>
         ) : (
-          <span className="capa-placeholder">{props.placeholder}</span>
+          <span className="capa-multipick-placeholder">{props.placeholder}</span>
         )}
         <Icon name="expand_more" />
       </button>

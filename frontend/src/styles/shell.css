@@ -71,6 +71,12 @@ a {
   cursor: pointer;
   text-decoration: none;
 }
+a.capa-button {
+  color: var(--capa-text);
+}
+.capa-button[data-danger='true']:not(:disabled) {
+  color: var(--st-red-text-color);
+}
 .capa-button:hover {
   border-color: var(--capa-accent);
   color: var(--capa-accent);
