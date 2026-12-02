@@ -1,6 +1,7 @@
 // 사이드바 시나리오 팝업의 편집본 창구 — 이 탭의 저장하지 않은 편집 · 적용 전 편집(서버가 두 책을 함께 본다 — api/scenario_save.py),
 // 「변경을 버리고 불러오기」 의 버리기, 「새 리비전 저장」(두 화면 편집을 한 리비전에). 글은 서버가 짓는다(결정 4).
 import { useQuery, type QueryClient } from '@tanstack/react-query'
+import { appStore } from '../state/app.ts'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from './client.ts'
 
 export type ScenarioEditsState = {
@@ -88,6 +89,8 @@ export function saveScenarioRevision(
  *  생산 계획 편집본(저장이 서버에서 새로 연 것)은 남긴다. 다시 받기(reset)로 옛 리비전 편집본을 서버에 다시 열게 하지 않는다 —
  *  그 사이 그 번호로 나간 화면 요청이 404 를 받는다. */
 export function forgetEditCopies(queryClient: QueryClient, keep?: string | null): void {
+  // 편집 표(기준 정보)는 편집본 번호를 쥐고 있다 — 같은 리비전으로 다시 불러와도 새 번호로 다시 열게 한다.
+  appStore.getState().bumpEdits()
   // 생산 계획 질의는 편집본 번호가 키에 들어 있다 — 낡은 번호로 다시 받지 않게 버리기만 한다(다음 그리기가 새 번호로 연다).
   queryClient.removeQueries({
     predicate: (query) => query.queryKey[0] === 'load_conversion' && !(query.queryKey[1] === 'ws' && query.queryKey[2] === keep),

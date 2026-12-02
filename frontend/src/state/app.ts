@@ -40,6 +40,10 @@ export type AppState = {
   /** 화면이 지금 탭 · 보기에서 공통 줄을 읽는가(지금 ConditionTabs) — 알리지 않은 화면은 화면 표 선언 그대로. */
   screenCommon: Readonly<Record<string, CommonRows>>
   noteCommonRows: (screen: string, common: CommonRows) => void
+  /** 서버 편집본을 버린(또는 저장으로 비운) 횟수 — 편집 표 · 설비 마스터처럼 편집본 번호를 쥔 부품이 같은 리비전 · 같은 쌍으로
+   *  다시 불러와도 새 번호로 다시 열게 키에 싣는다. */
+  editsGen: number
+  bumpEdits: () => void
   resolve: (revision: string | null, period: readonly [number, number]) => void
   /** 리비전 불러오기 — 고른 리비전과 그 프리셋 조회기간으로 바꾼다(지금 활성화 + 프리셋 적용). */
   activate: (revision: string, period: readonly [number, number]) => void
@@ -63,6 +67,8 @@ export function createAppStore() {
     entered: readEntered(),
     screenConditions: {},
     screenCommon: {},
+    editsGen: 0,
+    bumpEdits: () => set({ editsGen: get().editsGen + 1 }),
     equipment: null,
     activate: (revision, period) => set({ revision, period: [period[0], period[1]], resolved: true }),
     setPeriod: (period) => set({ period: [period[0], period[1]] }),

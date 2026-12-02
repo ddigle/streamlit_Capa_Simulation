@@ -104,7 +104,8 @@ export default function ReferenceData() {
   // 종류를 바꾼 직후 받는 동안은 앞 종류 값이 남아 있다(placeholderData) — 표 정의는 그 종류의 것만 쓴다(앞에 받았으면 그것).
   const fresh = data?.table && data.table.name === dataset ? data.table : null
   const [book] = useState(() => new GridBook())
-  book.follow(source)
+  const editsGen = useApp((state) => state.editsGen)
+  book.follow(source, editsGen)
   useBook(book)
   const [notice, setNotice] = useState<Notice>(null)
   const [pasteOpen, setPasteOpen] = useState(false)

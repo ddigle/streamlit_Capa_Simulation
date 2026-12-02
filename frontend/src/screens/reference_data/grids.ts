@@ -65,9 +65,9 @@ export class GridBook {
     return this.infos.get(table) ?? null
   }
 
-  /** 고른 리비전 · 조회기간이 바뀌면 모두 버린다. */
-  follow(source: Source): void {
-    const key = `${source.revision ?? ''}|${source.period?.join('-') ?? ''}`
+  /** 고른 리비전 · 조회기간이 바뀌거나 서버 편집본을 버렸으면(`generation` — 같은 리비전 「변경을 버리고 불러오기」) 모두 버린다. */
+  follow(source: Source, generation = 0): void {
+    const key = `${source.revision ?? ''}|${source.period?.join('-') ?? ''}|${generation}`
     if (key === this.sourceKey) return
     this.sourceKey = key
     for (const off of this.senderOff.values()) off()

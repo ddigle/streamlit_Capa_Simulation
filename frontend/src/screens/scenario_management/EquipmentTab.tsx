@@ -58,7 +58,10 @@ export function EquipmentTab(props: { active: boolean }) {
     try {
       const done = await fetchEquipmentActivation(chosenScenario, chosenRevision)
       // 확인한 불러오기 — 저장하지 않은 설비 편집(설비 마스터 · Space 배치)을 먼저 버린다(지금 DISCARD_KEY).
-      if (gated) await discardEquipmentEdits()
+      if (gated) {
+        await discardEquipmentEdits()
+        appStore.getState().bumpEdits()
+      }
       appStore.getState().setEquipment({ scenario: done.scenario_id, revision: done.schedule_revision_id })
       // 설비 화면 · 계산 값이 새 쌍으로 다시 받게 낡힌다(신원 · 화면 표 · 가이드 말고 모두).
       await queryClient.invalidateQueries({ predicate: (query) => !STABLE_KEYS.has(String(query.queryKey[0])) })

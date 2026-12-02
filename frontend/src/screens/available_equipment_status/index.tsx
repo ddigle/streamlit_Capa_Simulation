@@ -33,6 +33,8 @@ export default function AvailableEquipmentStatus() {
   const resolved = useApp((state) => state.resolved)
   // 고른 설비 시나리오 쌍이 바뀌면 설비 마스터 편집본을 그 쌍으로 새로 연다(쌍은 요청 머리에 실린다 — api/client.ts).
   const pairKey = useApp((state) => (state.equipment ? `${state.equipment.scenario}:${state.equipment.revision ?? ''}` : ''))
+  // 같은 쌍을 「변경을 버리고 불러오기」 로 다시 불러와도(서버가 편집본을 버림) 새 편집본으로 다시 연다.
+  const editsGen = useApp((state) => state.editsGen)
   const theme = useDocumentTheme()
   const source: Source = useMemo(() => ({ revision, period }), [revision, period])
   const [tab, setTabValue] = useScreenValue<TabId>(SCREEN, 'tab', 'master')
@@ -90,7 +92,7 @@ export default function AvailableEquipmentStatus() {
       <div className="eq-tab-body">
         {seen.has('master') ? (
           <Activity mode={tab === 'master' ? 'visible' : 'hidden'}>
-            <Master key={pairKey} data={data} onDirty={onMasterDirty} />
+            <Master key={`${pairKey}#${editsGen}`} data={data} onDirty={onMasterDirty} />
           </Activity>
         ) : null}
         {seen.has('summary') ? (
