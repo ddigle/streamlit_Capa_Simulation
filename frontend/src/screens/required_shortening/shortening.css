@@ -860,3 +860,222 @@
     margin-left: 0;
   }
 }
+
+/* 강조 카드 위 한 줄(지금 render_highlight_notice — 가로 줄 · 가운데 맞춤 · 작은 틈). */
+.shk-highlight-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------------------------------------------------------------- Qual 마감 계산기(지금 qual_deadline_calculator) */
+/* 두 칸을 담은 줄의 폭으로 가른다 — 입력 칸 420 + 틈 28 + 결과 칸 가장 좁은 폭(호기별 표 칸 합 686 + 상자 30). */
+.qcalc {
+  container: capa-qualcalc / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.qcalc-intro {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--capa-text-muted);
+}
+.qcalc-layout {
+  display: flex;
+  gap: 28px;
+  align-items: flex-start;
+}
+.qcalc-inputs {
+  flex: 0 0 420px;
+  min-width: 0;
+}
+.qcalc-results {
+  flex: 1 1 0;
+  min-width: 0;
+}
+@container capa-qualcalc (width < 1164px) {
+  .qcalc-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .qcalc-inputs,
+  .qcalc-results {
+    flex: 1 1 auto;
+  }
+}
+.qcalc-box {
+  box-sizing: border-box;
+  border: 1px solid var(--capa-border);
+  border-radius: var(--st-base-radius, 8px);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.qcalc-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--capa-text);
+}
+.qcalc-th {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.qcalc-date {
+  position: relative;
+  display: block;
+}
+.qcalc-date-clear {
+  position: absolute;
+  right: 34px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  color: var(--capa-text-muted);
+  cursor: pointer;
+}
+/* 표 도구 막대 띄움(지금 TABLE_TOOLBAR_CLEARANCE) — 표 위로 솟는 막대가 「오늘」 칸 지우기를 덮지 않게. */
+.qcalc-clearance {
+  height: 8px;
+}
+.qcalc-editor,
+.qcalc-table {
+  overflow: auto;
+  border: var(--capa-bar-outline-width, 1px) solid var(--st-dataframe-border-color, var(--capa-border));
+  border-radius: var(--st-base-radius, 8px);
+}
+.qcalc-editor table,
+.qcalc-table table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.qcalc-editor table {
+  table-layout: fixed;
+  min-width: 266px;
+}
+.qcalc-editor th,
+.qcalc-editor td,
+.qcalc-table th,
+.qcalc-table td {
+  height: 30px;
+  padding: 0 8px;
+  border-bottom: var(--capa-bar-outline-width, 1px) solid var(--st-dataframe-border-color, var(--capa-border));
+  border-right: var(--capa-bar-outline-width, 1px) solid var(--st-dataframe-border-color, var(--capa-border));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.qcalc-editor thead th,
+.qcalc-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 35px;
+  background: var(--st-dataframe-header-background-color, var(--capa-surface-classification));
+  color: var(--capa-text-muted);
+  font-weight: 400;
+}
+.qcalc-editor tr > :last-child,
+.qcalc-table tr > :last-child {
+  border-right: 0;
+}
+.qcalc-editor tbody tr:last-child > *,
+.qcalc-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+/* 읽기만 하는 「월」 · 호기 이름은 붙박은 칸(색인처럼 흐린 글자). */
+.qcalc-editor tbody th,
+.qcalc-table [data-pinned] {
+  position: sticky;
+  left: 0;
+  background: var(--capa-surface);
+  color: var(--capa-text-muted);
+  font-weight: 400;
+}
+.qcalc-table thead [data-pinned] {
+  z-index: 2;
+  background: var(--st-dataframe-header-background-color, var(--capa-surface-classification));
+}
+.qcalc-editor td {
+  padding: 0;
+}
+.qcalc-editor input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0 8px;
+  background: transparent;
+  color: var(--capa-text);
+  font: inherit;
+}
+.qcalc-editor td[data-align='right'] input,
+.qcalc-table td[data-align='right'] {
+  text-align: right;
+}
+.qcalc-editor input:focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: -2px;
+}
+.qcalc-paste {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.qcalc-paste > .st-widget {
+  align-self: stretch;
+}
+.qcalc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.qcalc-kpis .capa-metric-value {
+  font-size: 28px;
+}
+.qcalc-metric-note {
+  font-size: 13px;
+  color: var(--capa-text-muted);
+}
+/* 판정 · 마감 칸 — 상태색을 표 면에 섞은 옅은 면(지금 _tint: 충족 0.16 · 목표 없음 0.28 · 부족 0.26). */
+.qcalc-table td[data-tone='ok'] {
+  background: color-mix(in srgb, var(--capa-accent) 16%, var(--capa-surface));
+  color: var(--capa-text);
+}
+.qcalc-table td[data-tone='warn'] {
+  background: color-mix(in srgb, var(--capa-status-warning) 28%, var(--capa-surface));
+  color: var(--capa-text);
+}
+.qcalc-table td[data-tone='bad'],
+.qcalc-table td[data-deadline='past'] {
+  background: color-mix(in srgb, var(--capa-status-shortage) 26%, var(--capa-surface));
+  color: var(--capa-text);
+}
+.qcalc-table td[data-deadline='due'] {
+  color: var(--capa-accent);
+}
+.qcalc-table tr[data-mark='leftover'] td {
+  color: var(--capa-text-muted);
+}
+.qcalc-results[aria-busy] {
+  opacity: 0.85;
+}

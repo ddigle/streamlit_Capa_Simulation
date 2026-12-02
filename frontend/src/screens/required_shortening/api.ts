@@ -6,6 +6,7 @@ import { API_PREFIX, ApiError, capaHeaders, equipmentPairParam, getJson } from '
 import { RECHECK_MS, type Source } from '../../api/queries.ts'
 import type { AlertNote, Blocks, Conditions, Meta, TableBlock } from '../../api/types.ts'
 import { sourceText } from '../../state/draftSource.ts'
+import { clampPercent, DEFAULT_UPEH, type Upeh } from '../process_capa_detail/state.ts'
 
 export const VIEW_PATH = '/views/required-shortening'
 
@@ -18,7 +19,6 @@ export type Ask = {
   compare: string | null
   order: string | null
   due: number | null
-  upeh: number
 }
 
 export const FIRST_ASK: Ask = {
@@ -30,10 +30,29 @@ export const FIRST_ASK: Ask = {
   compare: null,
   order: null,
   due: null,
-  upeh: 100,
 }
 
-export function askParams(source: Source, ask: Ask): URLSearchParams {
+/** 강조 공정 — 공정 Capa 상세 · 진척 보드 · Space 도면이 이 화면 값 칸(`highlight`)에 적는다. 공정 필터는 건드리지 않는다.
+ *  공정 Capa 상세는 공정 이름 글만 적는다(그 화면 판 그대로) — 글이면 「공정 Capa 상세에서」 로 읽는다. */
+export type HighlightSource = 'detail' | 'board' | 'space'
+export type Highlight = { process: string; source: HighlightSource }
+
+export function readHighlight(raw: unknown): Highlight | null {
+  if (typeof raw === 'string') return raw ? { process: raw, source: 'detail' } : null
+  if (raw && typeof raw === 'object') {
+    const value = raw as { process?: unknown; source?: unknown }
+    if (typeof value.process === 'string' && value.process && (value.source === 'detail' || value.source === 'board' || value.source === 'space')) {
+      return { process: value.process, source: value.source }
+    }
+  }
+  return null
+}
+
+/** 화면 값 밖에서 오는 두 값 — UPEH 가정(공정 Capa 상세와 나눠 쓰는 앱 값)과 강조 공정. */
+export type Extra = { upeh: Upeh; highlight: Highlight | null }
+export const NO_EXTRA: Extra = { upeh: DEFAULT_UPEH, highlight: null }
+
+export function askParams(source: Source, ask: Ask, extra: Extra = NO_EXTRA): URLSearchParams {
   const params = new URLSearchParams()
   if (source.revision) params.set('source', sourceText(source.revision))
   if (source.period) {
@@ -48,7 +67,14 @@ export function askParams(source: Source, ask: Ask): URLSearchParams {
   if (ask.compare) params.set('compare', ask.compare)
   if (ask.order) params.set('order', ask.order)
   if (ask.due !== null) params.set('due', String(ask.due))
-  if (ask.upeh !== 100) params.set('upeh', String(ask.upeh))
+  const percent = clampPercent(extra.upeh.percent)
+  if (percent !== 100) params.set('upeh', String(percent))
+  if (extra.upeh.start !== null) params.set('upeh_from', String(extra.upeh.start))
+  if (extra.upeh.end !== null) params.set('upeh_to', String(extra.upeh.end))
+  if (extra.highlight) {
+    params.set('highlight', extra.highlight.process)
+    if (extra.highlight.source !== 'detail') params.set('highlight_from', extra.highlight.source)
+  }
   return params
 }
 
@@ -150,7 +176,32 @@ export type CardValues =
       processes: { value: string; label: string }[]
       selected: string[]
       absent: { text: string; help: string } | null
+      upeh: UpehField
     }
+
+/** 「이 세션만」 UPEH 가정 칸 — 글 · 선택지 · 갈래는 서버가 짓는다(지금 render_upeh_assumption_controls(applied_here=False)). */
+export type UpehField = {
+  group: { text: string; help: string }
+  label: string
+  help: string
+  percent: number
+  options: [number, string][]
+  start: number | null
+  end: number | null
+  none: string | null
+  swapped: string | null
+  notApplied: { text: string; help: string } | null
+  reset: { label: string; help: string } | null
+}
+
+export type HighlightNotice = {
+  process: string
+  matched: boolean
+  inScope: boolean
+  icon: string | null
+  text: string | null
+  off: string
+} | null
 export type Baselines = {
   read: boolean
   options: { id: string; label: string }[]
@@ -168,10 +219,10 @@ export type Baselines = {
 export type ShorteningMeta = Meta & { level: number; basis: string; months: number[] }
 export type ViewData = { blocks: Blocks; meta: ShorteningMeta }
 
-export function useShorteningView(source: Source, ask: Ask, enabled: boolean) {
+export function useShorteningView(source: Source, ask: Ask, extra: Extra, enabled: boolean) {
   return useQuery({
-    queryKey: ['required_shortening', 'view', source.revision, source.period, ask] as const,
-    queryFn: () => getJson<ViewData>(`${VIEW_PATH}${search(askParams(source, ask))}`),
+    queryKey: ['required_shortening', 'view', source.revision, source.period, ask, extra] as const,
+    queryFn: () => getJson<ViewData>(`${VIEW_PATH}${search(askParams(source, ask, extra))}`),
     staleTime: RECHECK_MS,
     enabled,
     placeholderData: (previous) => previous,

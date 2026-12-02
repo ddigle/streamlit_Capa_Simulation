@@ -2631,6 +2631,54 @@
       "item_field": "label"
      },
      "today": "depends"
+    },
+    {
+     "id": "required_shortening/qual.units",
+     "kind": "table",
+     "apptest": {
+      "source": "dialog_table",
+      "session": {
+       "required_shortening_open_dialog": "qual_calculator"
+      },
+      "heading": "호기별 Qual 마감"
+     },
+     "producer": "Qual 마감 계산기 팝업(예시 입력) ← services.qual_deadline.compute_qual_deadlines → unit_table_rows",
+     "api": {
+      "path": "/api/v1/views/required-shortening/qual-deadline",
+      "block": "required_shortening/qual.units"
+     },
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "호기"
+      ],
+      "index": "hidden"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "required_shortening/qual.checks",
+     "kind": "table",
+     "apptest": {
+      "source": "dialog_table",
+      "session": {
+       "required_shortening_open_dialog": "qual_calculator"
+      },
+      "heading": "월 점검"
+     },
+     "producer": "Qual 마감 계산기 팝업(예시 입력) ← services.qual_deadline.compute_qual_deadlines → check_table_rows",
+     "api": {
+      "path": "/api/v1/views/required-shortening/qual-deadline",
+      "block": "required_shortening/qual.checks"
+     },
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "월"
+      ],
+      "index": "hidden"
+     },
+     "today": "depends"
     }
    ]
   },

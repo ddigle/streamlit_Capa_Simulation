@@ -40,7 +40,17 @@ export function FlashLine(props: { flash: Flash }) {
 }
 
 /** 큰 팝업(지금 st.dialog) — 열림은 부르는 쪽이 쥔다. Esc · 바깥 · × 로 닫힌다. */
-export function Modal(props: { open: boolean; title: string; icon?: string; name: string; width?: 'small' | 'large'; onClose: () => void; children: ReactNode }) {
+export function Modal(props: {
+  open: boolean
+  title: string
+  icon?: string
+  name: string
+  width?: 'small' | 'large'
+  /** 폭을 따로 줄 팝업(Qual 마감 계산기 — 창 폭을 따라 넓힌다). */
+  widthCss?: string
+  onClose: () => void
+  children: ReactNode
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const element = dialog.current
@@ -53,7 +63,13 @@ export function Modal(props: { open: boolean; title: string; icon?: string; name
       ref={dialog}
       className="capa-dialog"
       data-key={props.name}
-      style={props.width === 'small' ? { width: 'min(420px, calc(100vw - 32px))' } : undefined}
+      style={
+        props.widthCss
+          ? { width: props.widthCss, maxWidth: props.widthCss }
+          : props.width === 'small'
+            ? { width: 'min(420px, calc(100vw - 32px))' }
+            : undefined
+      }
       onClose={props.onClose}
     >
       <header className="capa-dialog-head">

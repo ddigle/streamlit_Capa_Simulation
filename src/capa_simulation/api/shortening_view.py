@@ -135,6 +135,9 @@ class Ask:
     due_days: int | None = None
     today: date | None = None
     upeh: int = 100
+    upeh_from: int | None = None
+    upeh_to: int | None = None
+    highlight_from: str = "detail"
 
 
 def _month(raw: str | None, name: str) -> int | None:
@@ -148,8 +151,13 @@ def _month(raw: str | None, name: str) -> int | None:
 
 def parse_ask(query: Mapping[str, str]) -> Ask:
     """질의를 읽는다. 꼴 밖이면 422 — 범위 밖 목표는 받는 범위 거부와 같은 글이다."""
+    from capa_simulation.components.shortening_board import (
+        HIGHLIGHT_FROM_DETAIL,
+        _HIGHLIGHT_BADGES as HIGHLIGHT_SOURCES,
+    )
     from capa_simulation.components.target_level_field import read_level_entry
     from capa_simulation.services.static_qual_schedule import BASES
+    from capa_simulation.services.upeh_assumption import clamp_percent
 
     level: float | None = None
     raw_level = (query.get("level") or "").strip()
@@ -180,9 +188,13 @@ def parse_ask(query: Mapping[str, str]) -> Ask:
     upeh_raw = (query.get("upeh") or "").strip()
     upeh = 100
     if upeh_raw:
-        if not upeh_raw.isdigit() or not 1 <= int(upeh_raw) <= 1000:
+        if not upeh_raw.lstrip("-").isdigit():
             raise ViewRequestError(422, "bad_upeh", "UPEH 가정 꼴이 아닙니다.")
-        upeh = int(upeh_raw)
+        # 지금 칸(`_settle_percent`)과 같다 — 범위 밖 값은 가까운 끝으로(공정 Capa 상세 창구와 같다).
+        upeh = clamp_percent(int(upeh_raw))
+    highlight_from = (query.get("highlight_from") or "").strip() or HIGHLIGHT_FROM_DETAIL
+    if highlight_from not in HIGHLIGHT_SOURCES:
+        raise ViewRequestError(422, "bad_highlight_from", "강조 공정을 건 곳이 아닙니다.")
     today: date | None = None
     if os.environ.get(TODAY_QUERY_ENV, "").strip() == "1" and query.get("today"):
         try:
@@ -201,6 +213,9 @@ def parse_ask(query: Mapping[str, str]) -> Ask:
         due_days=due,
         today=today,
         upeh=upeh,
+        upeh_from=_month(query.get("upeh_from"), "upeh_from"),
+        upeh_to=_month(query.get("upeh_to"), "upeh_to"),
+        highlight_from=highlight_from,
     )
 
 
@@ -235,6 +250,12 @@ class Opened:
     manual: Any = None
     plan_for: Callable[[str], Any] | None = None
     upeh: int = 100
+    upeh_from: int | None = None
+    upeh_to: int | None = None
+    # UPEH 가정 칸 — 선택지(조회기간 가운데 이번 달 이후)와 다진 구간(지금 `render_upeh_assumption_controls`).
+    upeh_options: tuple[int, ...] = ()
+    upeh_raw: tuple[int, int] | None = None
+    assumption: Any = None
 
     @property
     def plan(self) -> Any:
@@ -370,6 +391,8 @@ def open_view(query: Mapping[str, str], ask: Ask | None = None) -> Opened:
         basis=ask.basis or DEFAULT_BASIS,
         level=float(ask.level if ask.level is not None else DEFAULT_TARGET_LEVEL),
         upeh=ask.upeh,
+        upeh_from=ask.upeh_from,
+        upeh_to=ask.upeh_to,
     )
     opened.labels = ProcessLabels() if source is None else _process_labels(source.database)
     try:
@@ -471,7 +494,30 @@ def open_view(query: Mapping[str, str], ask: Ask | None = None) -> Opened:
     chosen = ask.processes if ask.processes is not None else tuple(profile.processes)
     opened.selected = tuple(process for process in chosen if process in allowed)
     opened.absent = tuple(absent_filter_processes(profile.processes, allowed))
+    settle_assumption(opened, context)
     return opened
+
+
+def settle_assumption(opened: Opened, context: Any) -> None:
+    """UPEH 가정 칸 값을 다진다 — 지금 `render_upeh_assumption_controls` 와 같은 규칙(선택지는 사이드바
+    조회기간 가운데 이번 달 이후 · 선택지 밖 달은 끝 달로 · 시작이 끝보다 늦으면 바꿔 읽음). 이 화면은
+    가정을 계획에 걸지 않는다 — 기준선 저장 거절(`baseline_refusal`)만 이 값을 본다."""
+    from capa_simulation.components.upeh_assumption_controls import assumption_month_options
+    from capa_simulation.services.upeh_assumption import UpehAssumption
+
+    options = tuple(
+        assumption_month_options(
+            context.selected_start_month, context.selected_end_month, today=opened.today
+        )
+    )
+    opened.upeh_options = options
+    if not options:
+        opened.assumption = None
+        return
+    first = opened.upeh_from if opened.upeh_from in options else options[0]
+    last = opened.upeh_to if opened.upeh_to in options else options[-1]
+    opened.upeh_raw = (int(first), int(last))
+    opened.assumption = UpehAssumption(percent=opened.upeh, start=first, end=last)
 
 
 def _process_labels(database: str) -> Any:
@@ -1129,8 +1175,10 @@ def cards(
     thresholds: Any,
     *,
     highlight: str | None,
+    highlight_badge: str | None = None,
 ) -> list[dict[str, Any]]:
-    """`_card_markup` 의 공정 카드들 — 강조 공정이 맨 앞(맞댄 공정이면)."""
+    """`_card_markup` 의 공정 카드들 — 강조 공정이 맨 앞(맞댄 공정이면). `highlight_badge` 는 그
+    강조를 건 곳의 배지 글(`shortening_board.highlight_badge` — 카드 테두리 · 배지)이다."""
     from capa_simulation.components.required_shortening_panel import other_basis_dates
     from capa_simulation.components.shortening_board import detail_link_params, space_link_params
     from capa_simulation.services.month_columns import month_label
@@ -1184,7 +1232,7 @@ def cards(
             "original": process if name != process else None,
             "cutoff": f"Cut-off {plan.cutoff_days.get(process, 0)}일",
             "badge": badge,
-            "highlight": "공정 Capa 상세에서 옮겨 옴" if process == highlight else None,
+            "highlight": highlight_badge if process == highlight else None,
             "months": [month_label(m) for m in months],
             "rows": card_table(by_month, months, opened.level, thresholds),
             "units": unit_rows(
@@ -1213,6 +1261,56 @@ def cards(
             }
         out.append(card)
     return out
+
+
+HIGHLIGHT_OFF_LABEL: Final = "강조 끄기"
+
+
+def highlight_badge_text(ask: Ask) -> str | None:
+    """강조 공정 배지 글 — 그 강조를 건 곳(공정 Capa 상세 · 진척 보드 · Space 도면)."""
+    from capa_simulation.components.shortening_board import (
+        ShorteningHighlight,
+        highlight_badge,
+    )
+
+    if ask.highlight is None:
+        return None
+    return highlight_badge(ShorteningHighlight(process=ask.highlight, source=ask.highlight_from))
+
+
+def highlight_notice(opened: Opened, ask: Ask) -> dict[str, Any] | None:
+    """강조 카드 위 한 줄 — 지금 `render_highlight_notice` 와 같은 글(맞대지 못한 공정 · 공용 설정 밖)과
+    「강조 끄기」. 강조가 없으면 None."""
+    from capa_simulation.services.korean_particle import topic_particle
+
+    process = ask.highlight
+    if process is None or opened.plan is None:
+        return None
+    matched = process in set(opened.plan.processes)
+    in_scope = process in set(opened.scope)
+    label = opened.labels.label(process)
+    # 화면은 글 그대로 그린다(마크다운 아님) — 사람이 적은 표시명을 escape 하지 않는다.
+    name = f"「{label}」"
+    text: str | None = None
+    icon: str | None = None
+    if not matched:
+        icon = "link_off"
+        particle = topic_particle(label)
+        text = (
+            f"강조 공정 {name}{particle} 지금 시나리오·설비 일정에서 맞댄 공정이 아니라 카드가 "
+            "없습니다."
+        )
+    elif not in_scope:
+        icon = "filter_alt_off"
+        text = f"{name} — 공용 설정의 공정 선택 밖 — KPI·CSV 에 들지 않음"
+    return {
+        "process": process,
+        "matched": matched,
+        "inScope": in_scope,
+        "icon": icon,
+        "text": text,
+        "off": HIGHLIGHT_OFF_LABEL,
+    }
 
 
 def _equipment_basis(opened: Opened) -> str | None:
@@ -1640,8 +1738,8 @@ def fill(total: dict[str, Any] | None, this_week: Any) -> dict[str, Any]:
 # --------------------------------------------------------------------------- 기준선
 def baseline_refusal(opened: Opened) -> str | None:
     """기준선 · 넣기를 막을 까닭 — 화면 `_baseline_refusal` · 패널 `_save_context` 와 같은 차례(샘플
-    fleet → 공식 발행 쌍 아님). 저장된 리비전을 여는 새 서버에는 미저장 시나리오 편집 · UPEH 가정이
-    없다(이 화면 판은 UPEH 가정 칸을 세우지 않는다 — 열린 점)."""
+    fleet → 공식 발행 쌍 아님 → UPEH 가정 켜짐). 저장된 리비전을 여는 새 서버에는 미저장 시나리오
+    편집이 없다. UPEH 가정은 걸 구간이 있을 때만 든다(지금 `_save_context` 의 `assumption.active`)."""
     from capa_simulation.components.equipment_scenario_status import baseline_equipment_refusal
 
     if opened.no_units:
@@ -1650,9 +1748,9 @@ def baseline_refusal(opened: Opened) -> str | None:
             "마스터에서만 만듭니다."
         )
     refusal = baseline_equipment_refusal(opened.session)
-    if refusal is None and opened.upeh != 100:
+    if refusal is None and opened.assumption is not None and opened.assumption.active:
         refusal = (
-            f"UPEH 가정 {opened.upeh}% 가 켜져 있어 기준선을 저장하지 않습니다 — 조건 카드의 "
+            f"UPEH 가정 {opened.assumption.percent}% 가 켜져 있어 기준선을 저장하지 않습니다 — 조건 카드의 "
             "「UPEH 가정」을 100% 로 되돌린 뒤 저장하세요. 기준선·진척 비교는 늘 공식 계획입니다."
         )
     return refusal
@@ -1768,6 +1866,7 @@ def card_values(opened: Opened, ask: Ask) -> dict[str, Any]:
         "processClear": PROCESS_CLEAR_LABEL,
         "processes": [{"value": p, "label": shown(p)} for p in opened.ordered],
         "selected": list(opened.selected),
+        "upeh": upeh_field(opened),
         "absent": None
         if not absent
         else {
@@ -1778,6 +1877,54 @@ def card_values(opened: Opened, ask: Ask) -> dict[str, Any]:
                 + " — 공용 설정에는 남습니다."
             ),
         },
+    }
+
+
+UPEH_NONE_LINE: Final = "조회기간에 이번 달 이후의 달이 없어 UPEH 가정을 걸 구간이 없습니다."
+UPEH_SWAPPED_LINE: Final = "UPEH 적용 시작이 끝보다 늦어 바꿔 읽었습니다."
+UPEH_RESET_LABEL: Final = "100% 로"
+
+
+def upeh_field(opened: Opened) -> dict[str, Any]:
+    """「이 세션만」 묶음 — % 칸 · 적용 구간 · 「이 화면 미반영」 표지 · 「100% 로」(지금
+    `render_upeh_assumption_controls(applied_here=False)` 와 같은 글 · 같은 갈래). 값은 공정 Capa
+    상세와 나눠 쓰는 브라우저 값이고 이 화면 숫자에는 걸지 않는다."""
+    from capa_simulation.components.upeh_assumption_controls import (
+        GROUP_CAPTION,
+        GROUP_HELP,
+        NOT_APPLIED_HELP,
+        NOT_APPLIED_MARK,
+        PERCENT_HELP,
+    )
+    from capa_simulation.services.month_columns import month_label
+    from capa_simulation.services.upeh_assumption import PERCENT_DEFAULT
+
+    raw = opened.upeh_raw
+    swapped = raw is not None and raw[0] > raw[1]
+    on = opened.upeh != PERCENT_DEFAULT
+    return {
+        "group": {"text": GROUP_CAPTION, "help": GROUP_HELP},
+        "label": "UPEH 가정 (%)",
+        "help": f"{PERCENT_HELP} {NOT_APPLIED_HELP}",
+        "percent": opened.upeh,
+        "options": [[month, month_label(month)] for month in opened.upeh_options],
+        "start": None if raw is None else raw[0],
+        "end": None if raw is None else raw[1],
+        "none": None if opened.upeh_options else UPEH_NONE_LINE,
+        "swapped": UPEH_SWAPPED_LINE if swapped else None,
+        "notApplied": (
+            {"text": NOT_APPLIED_MARK, "help": NOT_APPLIED_HELP}
+            if on and opened.upeh_options
+            else None
+        ),
+        "reset": (
+            {
+                "label": UPEH_RESET_LABEL,
+                "help": "UPEH 가정을 끕니다(기준정보 그대로). 적용 구간은 그대로 둡니다.",
+            }
+            if on and opened.upeh_options
+            else None
+        ),
     }
 
 
@@ -1797,6 +1944,14 @@ def card_items(opened: Opened) -> dict[str, Any]:
         if opened.absent:
             items.append(f"고를 수 없는 공용 설정 공정 {len(opened.absent)}개")
         items.append("**이 세션만** · UPEH 가정")
+        field = upeh_field(opened)
+        for line in (field["none"], field["swapped"]):
+            if line:
+                items.append(line)
+        if field["notApplied"] is not None:
+            items.append(field["notApplied"]["text"])
+        if field["reset"] is not None:
+            items.append(field["reset"]["label"])
     return {"items": items, "icon": CARD_ICON}
 
 
@@ -1980,6 +2135,7 @@ def blocks(opened: Opened, ask: Ask) -> dict[str, Any]:
         if board_view["imminent"]["table"] is not None:
             out[f"{VIEW}/board.imminent"] = board_view["imminent"]["table"]
     out[f"{VIEW}/lob"] = lob(opened, level_plan, thresholds)
+    out[f"{VIEW}/highlight"] = highlight_notice(opened, ask)
     out[f"{VIEW}/cards"] = {
         "items": cards(
             opened,
@@ -1987,6 +2143,7 @@ def blocks(opened: Opened, ask: Ask) -> dict[str, Any]:
             board_view.get("order") or [],
             thresholds,
             highlight=ask.highlight,
+            highlight_badge=highlight_badge_text(ask),
         ),
         "empty": None
         if shown
@@ -2166,9 +2323,10 @@ def level_route(request: Request) -> JSONResponse | Response:
 
 
 def routes() -> list[Route]:
-    from capa_simulation.api import shortening_writes
+    from capa_simulation.api import qual_deadline_tool, shortening_writes
 
     return [
+        *qual_deadline_tool.routes(),
         Route(f"/views/{API_VIEW}", view_route, methods=["GET"]),
         Route(f"/views/{API_VIEW}/weekly", weekly_route, methods=["GET"]),
         Route(f"/views/{API_VIEW}/level", level_route, methods=["GET"]),

@@ -17,6 +17,7 @@ import { appStore, useApp } from '../../state/app.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
+import { Button } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import {
   askParams,
@@ -33,10 +34,16 @@ import {
   type CardView,
   type Cumulative,
   type GridRow,
+  type HighlightNotice,
   type LobCell,
+  readHighlight,
+  type Extra,
 } from './api.ts'
-import { BaselineDelete, BaselineSave, CumulativeDialog, Downloads, LevelDialog, Modal, ProcessPicker, type LevelField } from './dialogs.tsx'
+import { BaselineDelete, BaselineSave, CumulativeDialog, Downloads, LevelDialog, ProcessPicker, type LevelField } from './dialogs.tsx'
+import { QualDialog } from './qual.tsx'
 import { CumulativeStrip, Expander, Help, Kpis, Lob, ProcessCard } from './parts.tsx'
+import { UpehControls } from './upeh.tsx'
+import { DEFAULT_UPEH, UPEH_NAME, UPEH_SCREEN, type Upeh } from '../process_capa_detail/state.ts'
 import './shortening.css'
 
 const SCREEN = 'required_shortening'
@@ -44,8 +51,6 @@ const TITLE = '필요 단축 일정'
 const LEVEL_SLUG = 'equipment_shortening_level'
 const QUAL_TITLE = 'Qual 마감 계산기'
 const QUAL_HELP = 'Cut-off · 월별 목표 가용대수 · 신규 호기로 호기마다 Qual 완료 마감을 내는 계산기입니다. 설비 데이터와 잇지 않습니다.'
-const QUAL_NOT_YET = '이 시험 판에는 Qual 마감 계산기를 아직 옮기지 않았습니다.'
-const UPEH_HELP = '100% = 기준정보 그대로입니다. HOME·공식버전·공용 설정은 바뀌지 않습니다.'
 
 type DownloadsBlock = { label: string; items: { key: string; label: string; fileName: string }[] }
 type StopBlock = { kind: string; mark: string; basis: string | null; goto?: { title: string; href: string } | null }
@@ -87,7 +92,12 @@ export default function RequiredShortening() {
   const resolved = useApp((state) => state.resolved)
   const source: Source = useMemo(() => ({ revision, period }), [revision, period])
   const [ask, patch] = useAsk()
-  const view = useShorteningView(source, ask, resolved)
+  // UPEH 가정은 공정 Capa 상세와 나눠 쓰는 앱 값, 강조 공정은 다른 화면이 이 화면 값 칸에 적는 값이다.
+  const [upeh, setUpeh] = useScreenValue<Upeh>(UPEH_SCREEN, UPEH_NAME, DEFAULT_UPEH)
+  const [rawHighlight, setHighlight] = useScreenValue<unknown>(SCREEN, 'highlight', null)
+  const highlight = useMemo(() => readHighlight(rawHighlight), [rawHighlight])
+  const extra: Extra = useMemo(() => ({ upeh, highlight }), [upeh, highlight])
+  const view = useShorteningView(source, ask, extra, resolved)
   const data = view.data
   const queryClient = useQueryClient()
   const theme = useDocumentTheme()
@@ -134,7 +144,7 @@ export default function RequiredShortening() {
     const fresh = await view.refetch()
     return block<Cumulative>(fresh.data, 'cumulative')
   }
-  const query = () => askParams(source, ask)
+  const query = () => askParams(source, ask, extra)
 
   const title = block<{ items: string[] }>(data, 'title')?.items[0] ?? TITLE
   const card = block<CardValues>(data, 'card.values')
@@ -150,6 +160,7 @@ export default function RequiredShortening() {
   const lob = block<{ title: string; months: string[]; rows: (GridRow & { cells: LobCell[] })[]; error: string | null }>(data, 'lob')
   const cards = block<{ items: CardView[]; empty: string | null }>(data, 'cards')
   const level = block<LevelField>(data, 'level')
+  const notice = block<HighlightNotice>(data, 'highlight')
   const weeklyFigure = weekly.data?.blocks['required_shortening/weekly'] as FigurePayload | undefined
 
   return (
@@ -175,6 +186,8 @@ export default function RequiredShortening() {
               patch(next)
               void shareFilter(next)
             }}
+            upeh={upeh}
+            setUpeh={setUpeh}
           />
         </SidebarCard>
       ) : null}
@@ -309,9 +322,20 @@ export default function RequiredShortening() {
       ) : null}
 
       {lob ? <Lob lob={lob} /> : null}
+      {cards?.empty ? <p className="shk-caption">{cards.empty}</p> : null}
+      {notice ? (
+        <div className="shk-highlight-notice" data-key="equipment_shortening_highlight_notice">
+          {notice.text ? (
+            <p className="shk-mark-line-text">
+              {notice.icon ? <Icon name={notice.icon} /> : null}
+              {notice.text}
+            </p>
+          ) : null}
+          <Button label={notice.off} kind="tertiary" icon="close" dataKey="equipment_shortening_highlight_off" onClick={() => setHighlight(null)} />
+        </div>
+      ) : null}
       {cards ? (
         <div className="shk-card-stack">
-          {cards.empty ? <p className="shk-caption">{cards.empty}</p> : null}
           {cards.items.map((item) => (
             <ProcessCard key={item.process} card={item} onLink={openScreen} />
           ))}
@@ -335,9 +359,7 @@ export default function RequiredShortening() {
         refresh={refresh}
         fillQuery={query}
       />
-      <Modal open={qualOpen} title={QUAL_TITLE} icon="calculate" name="qual_calculator_dialog" width="large" onClose={() => setQualOpen(false)}>
-        <p className="shk-caption">{QUAL_NOT_YET}</p>
-      </Modal>
+      <QualDialog open={qualOpen} title={QUAL_TITLE} icon="calculate" onClose={() => setQualOpen(false)} />
     </div>
   )
 
@@ -364,6 +386,8 @@ function ConditionsBody(props: {
   baselines: Baselines | undefined
   ask: Ask
   patch: (next: Partial<Ask>) => void
+  upeh: Upeh
+  setUpeh: (next: Upeh) => void
 }) {
   const { card, baselines, ask } = props
   if (!card) return null
@@ -457,29 +481,7 @@ function ConditionsBody(props: {
           {card.absent.text} <Help text={card.absent.help} />
         </p>
       ) : null}
-      <p className="shk-mark-line-text">
-        <Icon name="person" />
-        <strong>이 세션만</strong> · UPEH 가정 <Help text={UPEH_HELP} />
-      </p>
-      <label className="shk-field">
-        <span className="shk-field-label">UPEH 가정 (%)</span>
-        <input
-          className="shk-input"
-          type="number"
-          min={80}
-          max={150}
-          step={1}
-          defaultValue={ask.upeh}
-          key={ask.upeh}
-          onBlur={(event) => {
-            const value = Math.round(Number(event.target.value))
-            if (Number.isFinite(value) && value >= 80 && value <= 150 && value !== ask.upeh) props.patch({ upeh: value })
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') event.currentTarget.blur()
-          }}
-        />
-      </label>
+      <UpehControls field={card.upeh} upeh={props.upeh} setUpeh={props.setUpeh} />
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { askParams, FIRST_ASK, type CardView, type Strip } from './api.ts'
+import { askParams, FIRST_ASK, readHighlight, type CardView, type Strip } from './api.ts'
 import { CumulativeStrip, Kpis, linkHref, Popover, ProcessCard } from './parts.tsx'
 
 afterEach(cleanup)
@@ -120,7 +120,8 @@ describe('필요 단축 일정 부품', () => {
     expect(empty.toString()).toBe('')
     const asked = askParams(
       { revision: 'r1', period: [202601, 202812] },
-      { ...FIRST_ASK, level: 1.15, basis: '설비 마스터', processes: ['A'], upeh: 110 },
+      { ...FIRST_ASK, level: 1.15, basis: '설비 마스터', processes: ['A'] },
+      { upeh: { percent: 110, start: 202701, end: 202703 }, highlight: { process: 'P', source: 'board' } },
     )
     expect(Object.fromEntries(asked)).toEqual({
       source: 'revision:r1',
@@ -130,6 +131,17 @@ describe('필요 단축 일정 부품', () => {
       basis: '설비 마스터',
       processes: '["A"]',
       upeh: '110',
+      upeh_from: '202701',
+      upeh_to: '202703',
+      highlight: 'P',
+      highlight_from: 'board',
     })
+  })
+
+  it('UPEH 범위 밖 값은 가까운 끝, 공정 Capa 상세가 적은 글 강조는 「공정 Capa 상세에서」 로 읽는다', () => {
+    const asked = askParams({ revision: null, period: null }, FIRST_ASK, { upeh: { percent: 300, start: null, end: null }, highlight: readHighlight('Q') })
+    expect(Object.fromEntries(asked)).toEqual({ upeh: '150', highlight: 'Q' })
+    expect(readHighlight(null)).toBeNull()
+    expect(readHighlight({ process: 'Q', source: 'nowhere' })).toBeNull()
   })
 })
