@@ -278,6 +278,52 @@ def test_an_assumption_counts_alerts_by_the_official_schedule(
     assert last(grid, emg.LOADER_KEY)["alertIds"] == official
 
 
+def test_an_open_assumption_draft_follows_a_new_official_schedule(
+    tmp_path: Path, serve: Serve
+) -> None:
+    """D3 — 가정 쌍으로 연 설비 마스터 편집본은 남이 공식 일정을 저장하면 다음 요청부터 새 공식
+    기준으로 「일정 확인」 을 센다(지금 앱은 회차마다 `official_snapshot_for` 를 다시 읽는다). 가정 쌍
+    저장본은 그대로라 편집본 번호 · 저장 안 한 편집은 남는다."""
+    from test_equipment_assumption_rawdata import _two_scenarios
+    from test_equipment_scenario_repository import _request, _session
+
+    folder = tmp_path / "data"
+    folder.mkdir()
+    repository, setup = _two_scenarios(folder)
+    app = serve(Path(repository.database_path))
+    eq = f"{setup}:"
+    opened = _ok(app, "POST", "/equipment/drafts", eq=eq)
+    before = opened["loader"]["alertIds"]
+    assert before
+    target = before[0].removeprefix("s:")
+    draft_id = opened["draft_id"]
+    memo = {"op": "cell", "id": before[-1], "col": "설비이력", "text": "가정 쪽 미저장"}
+    assert _ok(app, "POST", f"/equipment/drafts/{draft_id}/ops", {"ops": [memo]}, eq=eq)
+    theirs = _session(repository)
+    later = theirs.equipment.copy()
+    rows = later["설비명"].astype("string").str.strip().eq(target)
+    for column in ("제진대일정", "물류일정", "반입일정", "Qual일정"):
+        later.loc[rows, column] = pd.Timestamp("2031-09-01")
+    for column in ("제진대실적", "물류실적", "반입실적", "Qual실적"):
+        if column in later.columns:
+            later.loc[rows, column] = pd.NaT
+    repository.save_equipment(_request(theirs, equipment=later))
+    _forget_snapshots()
+    read = _ok(app, "GET", f"/equipment/drafts/{draft_id}", eq=eq)
+    assert f"s:{target}" not in read["loader"]["alertIds"]
+    assert read["summary"]["pending"] == 1
+    again = _ok(app, "POST", "/equipment/drafts", eq=eq)
+    assert again["draft_id"] == draft_id and again["notice"] is None
+    assert again["loader"]["alertIds"] == read["loader"]["alertIds"]
+
+
+def _forget_snapshots() -> None:
+    """남이 저장한 뒤 — 편집본은 두고 저장본 캐시만 비운다(다른 프로세스가 새로 읽는 것과 같게)."""
+    clear_equipment_repository()
+    clear_equipment_scenario_cache()
+    clear_equipment_snapshot_cache()
+
+
 def test_the_assumption_master_is_the_tab_function_with_the_draft_renames(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

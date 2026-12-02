@@ -285,25 +285,60 @@ def build_view(
     return build_grid_view(source, context)
 
 
+def _snapshot_token(snapshot: Any) -> str | None:
+    return None if snapshot is None else str(snapshot.token)
+
+
+def follow_official(item: EquipmentDraft) -> bool:
+    """가정 설비 시나리오 편집본이 볼 공식 스냅샷을 이 요청의 것으로 맞춘다 — 남이 공식 일정을
+    저장해 공식 스냅샷이 바뀌었으면 일정 확인 재료(`official`)와 가정 배치 잠금 칸(`GridContext.
+    official_cells`)을 새 공식으로 바꾸고 참을 돌려준다(부르는 쪽이 표 모양을 다시 짓는다). 지금
+    앱은 회차마다 `official_snapshot_for` 를 다시 읽는다. 가정 쌍의 저장본 토큰은 그대로라 편집본
+    열쇠는 바꾸지 않는다(바꾸면 남의 저장으로 알아 저장 안 한 편집을 버린다). 부르는 쪽이 item.lock
+    을 든다."""
+    from dataclasses import replace
+
+    if not item.session.is_assumption:
+        return False
+    from capa_simulation.api.equipment_loader import confirmation_official
+
+    official = confirmation_official(item.database, item.session)
+    if _snapshot_token(official) == _snapshot_token(item.official):
+        return False
+    item.official = official
+    if item.context.official_cells:
+        from capa_simulation.components.equipment_data_workspace import official_layout_cells
+        from capa_simulation.persistence.equipment_cache import load_official_equipment_snapshot
+
+        snapshot = item.session.snapshot
+        layout_official = load_official_equipment_snapshot(item.database)
+        item.context = replace(
+            item.context, official_cells=official_layout_cells(snapshot, layout_official)
+        )
+    return True
+
+
 def follow_today(item: EquipmentDraft) -> None:
     """편집본의 「오늘」 을 이 요청의 업무 오늘(`app.business_today`)로 맞춘다 — 날이 바뀌었으면 표
     조건(`GridContext.today` — 칸 op 판정)과 칸 결과(실적 > 오늘 등)를 새 날로 다시 짓는다. 저장 앞
     막는 수 · 모두 버리기도 이 값을 쓴다(지금 앱은 회차마다 오늘을 다시 읽는다). 질의 `today` 로 연
-    편집본은 그 날에 묶여 있다. 부르는 쪽이 item.lock 을 든다."""
+    편집본은 그 날에 묶여 있다. 가정 설비 시나리오면 공식 스냅샷도 이 요청의 것으로 맞춘다
+    (`follow_official`). 부르는 쪽이 item.lock 을 든다."""
     from dataclasses import replace
 
     from capa_simulation.api import space_editor
 
-    if item.today_pinned:
-        return
-    today = space_editor._business_today()
-    if today == item.today:
-        return
-    item.today = today
-    item.context = replace(item.context, today=today)
-    item.view = build_view(
-        item.state, item.context, item.floor_canvases, today, official=item.official
-    )
+    rebuild = follow_official(item)
+    if not item.today_pinned:
+        today = space_editor._business_today()
+        if today != item.today:
+            item.today = today
+            item.context = replace(item.context, today=today)
+            rebuild = True
+    if rebuild:
+        item.view = build_view(
+            item.state, item.context, item.floor_canvases, item.today, official=item.official
+        )
 
 
 def _fresh(database: str, session: EquipmentSession, today: date, handle: DraftHandle) -> Any:
