@@ -1,5 +1,6 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
 import { ScreenHost } from './ScreenHost.tsx'
 
@@ -12,16 +13,22 @@ function Counter(props: { name: string }) {
   )
 }
 
+const client = new QueryClient()
+
+function Provide(props: { children: ReactNode }) {
+  return <QueryClientProvider client={client}>{props.children}</QueryClientProvider>
+}
+
 function Two(props: { active: 'a' | 'b' }) {
   return (
-    <>
+    <Provide>
       <ScreenHost tabKey="a" label="가" active={props.active === 'a'}>
         <Counter name="a" />
       </ScreenHost>
       <ScreenHost tabKey="b" label="나" active={props.active === 'b'}>
         <Counter name="b" />
       </ScreenHost>
-    </>
+    </Provide>
   )
 }
 

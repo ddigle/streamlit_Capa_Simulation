@@ -698,6 +698,57 @@ a.capa-button {
   background: var(--capa-surface);
   color: var(--capa-text);
 }
+/* 화면 오류 멈춤 판(지금 page_failure_card · stop_panel) — 띠 · 주 단추 · 문의 · 참고 줄 · 접힌 진단을 한 줄씩. 문의 · 참고
+   캡션은 흐림 없이 TEXT_MUTED, 메일은 강조색 밑줄 링크(지금 footer_style · contact_link_style). */
+.capa-stop-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--capa-block-gap);
+}
+.capa-stop-footer {
+  display: grid;
+  gap: 4px;
+}
+.capa-stop-footer .st-caption {
+  opacity: 1;
+  color: var(--capa-text-muted);
+}
+.capa-stop-contact {
+  color: var(--capa-accent);
+  text-decoration: underline;
+}
+.capa-diag-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+  color: var(--st-text-color);
+}
+.capa-diag-copy-button {
+  min-height: 2.5rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--st-border-color);
+  border-radius: var(--st-button-radius);
+  background: var(--st-secondary-background-color);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.capa-diag-copy-button:hover {
+  border-color: var(--st-primary-color);
+  color: var(--st-primary-color);
+}
+.capa-diag-copy-area {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+  background: var(--st-secondary-background-color);
+  color: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+}
 .capa-placeholder {
   display: grid;
   place-items: center;

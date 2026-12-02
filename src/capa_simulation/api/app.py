@@ -380,6 +380,7 @@ def api_app() -> ASGIApp:
         shell_changes,  # 머리 변경 칩 · 화면 탭 점 · 떠나기 확인
         shortening_view,  # 필요 단축 일정(화면 갈래)
         standard_target_view,
+        stop_panel_view,  # 화면 오류 멈춤 판(참고 번호 · 판 글)
     )
     from capa_simulation.api import reference_data as reference_data_view
     from capa_simulation.api import space_status as space_status_view
@@ -390,6 +391,7 @@ def api_app() -> ASGIApp:
         Route("/guides/{screen}", guide_view, methods=["GET"]),
         Route("/shell/status", shell_status_view, methods=["GET"]),
         *shell_changes.ROUTES,
+        *stop_panel_view.ROUTES,
         Route("/views/static-capa", static_capa_view_route, methods=["GET"]),
         Route("/views/static-capa/shortfalls.csv", static_capa_csv_route, methods=["GET"]),
         # 바닥 셋 — 편집 표(서버 편집본) · Space 편집기 섬 · 그림. 모르는 주소 404 보다 앞에 둔다.

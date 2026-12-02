@@ -1,0 +1,153 @@
+# Purpose: 화면 오류 멈춤 판 창구 — 잡은 화면 오류를 참고 번호로 적고 판 글을 지어 돌려준다.
+
+"""화면 오류 멈춤 판(`POST /api/v1/shell/screen-failure`) — 지금 `page_failure_card` 의 새 판.
+
+지금 앱은 코어 화면 본문에서 잡히지 않은 오류를 그 화면 자리의 카드 하나로 세운다(앱 안 멈춤 판의 한
+꼴 `stop_panel` — 경고 띠 → 주 단추 「다시 시도」 → 문의 줄 → 참고 줄 → 접힌 「개발자용 진단」).
+새 앱은 화면을 브라우저가 그리므로 화면이 넘어지는 자리는 화면 칸의 오류 울타리(`ScreenHost`)다.
+울타리가 오류를 잡으면 이 창구에 화면 id · 오류 종류 · 첫 줄 · 위치(부품 차례)를 보내고, 서버가
+지금과 같은 기록(`page_failures` — 참고 번호 · 시각 · 화면 · 종류만, 본문 없음)과 서버
+로그(참고 번호와 원문)를 남긴 뒤 판 글을 지어 돌려준다(결정 4 — 문장은 서버가 짓는다).
+
+- **글** — 띠 · 주 단추 · 문의 줄 · 참고 줄은 지금 상수(`page_failure_card.HEADLINE` ·
+  `stop_panel.RETRY_LABEL` · `stop_panel.contact_caption` · `stop_panel.reference_line`)를 그대로
+  부른다. 참고 줄의 시각은 실패를 적은 순간이다(`AD-22` 와 같은 순간 — 지금과 같다).
+- **접힌 진단** — 개발자 몫에만 싣는다. 판정은 지금 `admin_view.developer_notes_visible` 과 같은
+  갈래를 새 서버 판정으로 옮긴 것이다 — 운영 아닌 서버의 통합인증 켜짐이면 실제 개발자
+  (`admin_walls.real_developer`), 그 밖은 `diag.full` 등급(통합인증이 꺼진 시험 서버는 누구나).
+  진단 줄 꼴은 지금 `page_failure_card.diagnostic_lines` 와 같다(화면 · 오류 · 위치) — 위치는
+  파이썬 프레임 대신 브라우저가 보낸 부품 차례다.
+- **화면 이름 · 주소**는 브라우저 글을 믿지 않고 껍데기 선언(`shell_manifest.screens_by_id`)에서
+  고른다. 모르는 화면 id 는 id 그대로 적는다(모듈 화면 등).
+- 개발자 상태 알림 `AD-22` 는 지금처럼 시작 점검 알림이 설 수 있는 서버(CD — `start_check_alert_
+  possible`)에서만 서는데, 새 서버에는 아직 알림 상태 칸이 없어 싣지 않는다(시험 빌드 — 기록은
+  같은 `page_failures` 에 남는다).
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Mapping
+from typing import Any, Final
+
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+# 브라우저가 보내는 값의 상한 — 오류 종류 이름 · 첫 줄 · 위치 줄 수 · 줄 길이.
+KIND_LIMIT: Final = 80
+LINE_LIMIT: Final = 200
+FRAME_COUNT: Final = 12
+_LOGGER = logging.getLogger(__name__)
+
+
+def _clip(value: Any, limit: int) -> str:
+    text = str(value or "").strip()
+    return text.splitlines()[0][:limit] if text else ""
+
+
+def _kind(value: Any) -> str:
+    """오류 종류 이름 — 낱말 글자만(참고 줄 끝에 누구에게나 보이는 값이다). 비면 「Error」."""
+    text = "".join(ch for ch in _clip(value, KIND_LIMIT) if ch.isalnum() or ch == "_")
+    return text or "Error"
+
+
+def fold_visible() -> bool:
+    """접힌 「개발자용 진단」 을 싣나 — 지금 `admin_view.developer_notes_visible` 의 새 판정."""
+    from capa_simulation.api import admin_walls
+    from capa_simulation.auth import grades, runtime
+    from capa_simulation.auth.config import SsoMode
+
+    try:
+        cfg = runtime.config()
+        if not cfg.operational and cfg.mode is SsoMode.ON:
+            return admin_walls.real_developer()
+        return grades.allowed("diag.full")
+    except Exception:  # noqa: BLE001 — 판이 마지막 자리라 닫힌 쪽(진단 없음)으로 물러선다
+        return False
+
+
+def record(body: Mapping[str, Any]) -> dict[str, Any]:
+    """실패 하나를 적고 판 글을 짓는다."""
+    from capa_simulation import page_failures
+    from capa_simulation.api import shell_manifest
+    from capa_simulation.components.diagnostic_copy import (
+        ADMIN_DIAGNOSTIC_LABEL,
+        COPIED_MESSAGE,
+        COPY_LABEL,
+        COPY_TITLE,
+        MANUAL_MESSAGE,
+        diagnostic_text,
+    )
+    from capa_simulation.components.page_failure_card import HEADLINE
+    from capa_simulation.components.stop_panel import CONTACT_PREFIX, RETRY_LABEL, reference_line
+    from capa_simulation.settings import app_contact_email
+
+    screen = _clip(body.get("screen"), LINE_LIMIT)
+    declared = shell_manifest.screens_by_id().get(screen)
+    page = str(declared["title"]) if declared else screen
+    href = str(declared["href"]) if declared else ""
+    kind = _kind(body.get("kind"))
+    message = _clip(body.get("message"), LINE_LIMIT)
+    raw_frames = body.get("frames")
+    frames = [
+        _clip(frame, LINE_LIMIT)
+        for frame in (raw_frames if isinstance(raw_frames, list) else [])[:FRAME_COUNT]
+        if _clip(frame, LINE_LIMIT)
+    ]
+    failure = page_failures.record_failure(page=page, href=href, kind=kind)
+    _LOGGER.error(
+        "새 앱 화면 %s 실패 — 참고 번호 %s · %s: %s · %s",
+        href or page,
+        failure.ref,
+        kind,
+        message,
+        " < ".join(frames),
+    )
+    reference = f"{reference_line(failure.ref, now=failure.epoch)} · {kind}"
+    # 문의 줄 — 메일만(창구 글은 로그인 · 접속 멈춤만 싣는다 — 지금 `render_stop_footer` 와 같다).
+    email = app_contact_email()
+    fold: dict[str, Any] | None = None
+    if fold_visible():
+        lines = [
+            f"화면 · {page or href or '-'}",
+            f"오류 · {kind}" + (f": {message}" if message else ""),
+        ]
+        if frames:
+            lines.append("위치")
+            lines.extend(f"  {frame}" for frame in frames)
+        fold = {
+            "label": ADMIN_DIAGNOSTIC_LABEL,
+            "copy": COPY_LABEL,
+            "copyTitle": COPY_TITLE,
+            "copied": COPIED_MESSAGE,
+            "manual": MANUAL_MESSAGE,
+            "text": diagnostic_text(HEADLINE, [reference], lines),
+            "body": "\n\n".join(["\n".join([reference]), "\n".join(lines)]),
+        }
+    return {
+        "headline": HEADLINE,
+        "icon": "error",
+        "retry": RETRY_LABEL,
+        "contact": {"prefix": CONTACT_PREFIX, "email": email} if email else None,
+        "reference": reference,
+        "ref": failure.ref,
+        "fold": fold,
+    }
+
+
+async def screen_failure_route(request: Request) -> JSONResponse:
+    """POST /shell/screen-failure — 본문 {screen, kind, message, frames}."""
+    from starlette.concurrency import run_in_threadpool
+
+    from capa_simulation.api.app import envelope, refusal
+    from capa_simulation.api.write_gate import BodyError, json_body
+
+    try:
+        body = await json_body(request)
+    except BodyError as error:
+        return refusal(error.status, error.code, error.message)
+    return envelope(await run_in_threadpool(record, body))
+
+
+ROUTES: Final = [Route("/shell/screen-failure", screen_failure_route, methods=["POST"])]
