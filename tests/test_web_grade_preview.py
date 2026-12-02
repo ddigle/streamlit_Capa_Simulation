@@ -317,6 +317,24 @@ def test_screen_texts_and_the_diagnostic_fold_follow_the_preview(signed_in: list
         assert production_plan._revision_tail("적용했습니다.").endswith(REVISION_SAVE_TAIL)
 
 
+def test_the_teaser_follows_the_preview(host: Any, signed_in: list[str]) -> None:
+    """지금 `test_the_teaser_follows_the_preview_and_hides_from_everyone_with_sso_off` — 운영 서버의
+    개발자에게 서는 입장 화면 티저(구현 중 화면 몫)가 「이 등급으로 보기」 동안은 없다."""
+    from capa_simulation.components.intro_overlay import INTRODUCE_TEASER_PATH
+
+    assert INTRODUCE_TEASER_PATH.is_file()
+    _status, body = _get(host, "/intro/summary")
+    assert body["data"]["teaser"] == {"available": True}
+    _status, body = _get(host, "/intro/summary", preview=grades.MANAGER)
+    assert body["data"]["teaser"] == {"available": False}
+    shown = http(host, "GET", V + "/intro/teaser", headers={"x-capa-tab": "tab-preview"})
+    assert shown.status == 200 and str(shown.header("content-type")).startswith("text/html")
+    hidden = http(
+        host, "GET", V + "/intro/teaser", headers={"x-capa-tab": "tab-preview", PREVIEW: "manager"}
+    )
+    assert hidden.status == 404 and json.loads(hidden.body)["error"] == "no_teaser"
+
+
 def test_a_master_op_refused_only_by_the_preview_leaves_no_audit_line(
     app: Any,  # noqa: F811 — 들인 픽스처
     signed_in: list[str],
