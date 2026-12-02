@@ -9,7 +9,8 @@
 - `dev` — 개발 도구(결과물에 안 듦). 허용: `RUNTIME_ALLOWED` + MPL-2.0(CSS 처리기 lightningcss).
 - `bundled_files` — 꾸러미가 아닌데 결과물에 드는 파일(Archivo · Source Sans 3 글꼴 — SIL OFL 1.1, Material
   Symbols Rounded — Apache-2.0)과 꾸러미 한 파일 안에 묶여 잠금 파일에 안 보이는 꾸러미(그림 엔진
-  plotly.js-dist-min 이 묶은 것 — 고지 `frontend/src/charts/plotly-notices.txt`). Vite 의
+  plotly.js-dist-min 이 묶은 것 — 고지 `frontend/src/charts/plotly-notices.txt`, Altair 그림 엔진의
+  vega-embed · d3-delaunay 가 묶은 것 — 고지 `frontend/src/charts/vega-notices.txt`). Vite 의
   `build.license` 는 npm 꾸러미만 모으고 엔진 조각의 법적 주석은 지우므로 여기 따로 적고, 빌드가 그
   고지 전문을 결과물 고지 파일 끝에 붙인다(`vite.config.ts` 의 capa-bundled-notices). 묶인 꾸러미
   줄의 라이선스는 `A AND B` 꼴일 수 있다 — 낱낱이 모두 허용 목록 안이어야 한다(`bundled_refusals`).
@@ -38,6 +39,9 @@ GENERATOR = "scripts/export_frontend_licenses.py"
 
 RUNTIME_ALLOWED: Final = frozenset(
     {"MIT", "Apache-2.0", "ISC", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "Zlib"}
+    # 퍼블릭 도메인 바침(고지 의무 없음) — Altair 그림 엔진(vega-voronoi → d3-delaunay)이 묶은
+    # robust-predicates 하나(지금 앱 Streamlit 1.63 프런트 묶음도 같은 것을 싣는다).
+    | {"Unlicense"}
 )
 DEV_ALLOWED: Final = RUNTIME_ALLOWED | {"MPL-2.0"}
 BUNDLED_FILES: Final = (
@@ -85,6 +89,20 @@ BUNDLED_FILES: Final = (
         "license": "MIT AND BSD-3-Clause",
         "notice": "frontend/src/charts/plotly-notices.txt",
         "source": "npm 꾸러미 plotly.js-dist-min 3.7.0 의 plotly.min.js(그림 엔진 한 파일)",
+    },
+    {
+        "path": "frontend/node_modules/vega-embed/build/embed.js",
+        "name": "vega-embed 7.1.0 안에 묶인 꾸러미(fast-json-patch · semver)",
+        "license": "MIT AND ISC",
+        "notice": "frontend/src/charts/vega-notices.txt",
+        "source": "npm 꾸러미 vega-embed 7.1.0 의 build/embed.js(Altair 그림 엔진 조각)",
+    },
+    {
+        "path": "frontend/node_modules/d3-delaunay/dist/d3-delaunay.mjs",
+        "name": "d3-delaunay 6.0.6 안에 묶인 꾸러미(delaunator · robust-predicates)",
+        "license": "ISC AND Unlicense",
+        "notice": "frontend/src/charts/vega-notices.txt",
+        "source": "npm 꾸러미 d3-delaunay 6.0.6 의 dist/d3-delaunay.mjs(vega-voronoi 가 들임)",
     },
 )
 # 결과물에 드는 꾸러미 밖 파일이 놓이는 자리 — 여기 든 코드 아닌 파일은 모두 위 목록이나 고지

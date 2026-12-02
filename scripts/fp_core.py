@@ -707,6 +707,23 @@ def alerts_block(notes: Sequence[Mapping[str, Any]], *, keep_values: bool = Fals
     return block
 
 
+def vega_value(spec: Mapping[str, Any], datasets: Mapping[str, Any]) -> dict[str, Any]:
+    """Vega-Lite 그림 덩이의 견줄 값 — 명세(자료 이름을 차례 번호 `#n` 로)와 자료 표 목록.
+
+    자료 이름은 두 판이 다르게 짓는다(지금 앱은 Arrow 바이트 해시, 새 서버는 행 해시) — 그리는
+    데 뜻이 없어 차례로 바꾼다. 자료는 지금 앱 쪽이 틀(Arrow 를 판다스로), 새 서버 쪽이 행 목록이다
+    — 둘 다 표로 펴서 `canon` 이 같은 꼴(날짜는 ISO 글)로 본다. `value_block` 으로 감싼다."""
+    names = [str(name) for name in datasets]
+    text = json.dumps(spec, ensure_ascii=False)
+    for index, name in enumerate(names):
+        text = text.replace(json.dumps(name, ensure_ascii=False), json.dumps(f"#{index}"))
+    frames = [
+        data if isinstance(data, pd.DataFrame) else pd.DataFrame.from_records(list(data))
+        for data in datasets.values()
+    ]
+    return {"spec": json.loads(text), "datasets": frames}
+
+
 def value_block(value: Any, *, keep_values: bool = False) -> Block:
     """표가 아닌 값 덩이(사전 · 튜플 · 낱값) — 계산 결과에 붙은 `attrs` 의 사전 · 튜플 꼴."""
     if isinstance(value, pd.DataFrame):

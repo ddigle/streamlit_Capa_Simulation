@@ -10,8 +10,9 @@
   입력 비가동 표 · 버전 줄 · 저장 이력. 알림 글은 지금 함수의 글을 그대로 쓰고
   (`alerts.state_note`), 표 · 버전 줄도 지금 화면 함수(`manual_editor_frame` · `_history_frame` ·
   `profile_version_caption`)로 짓는다 — 화면 파일(`app_pages/`)은 부르지 않는다.
-- **주차 그림**은 지금 Altair 막대(쌓기 · 가용 / 비가동)를 Plotly 막대로 다시 짓는다(설계 D3 「그림
-  엔진 하나」 권장 — 가정). 자료(`weekly.table`)는 지금 Altair 자료와 같은 긴 꼴이라 지문으로
+- **주차 그림**은 지금 화면과 같은 Altair 막대(쌓기 · 가용 / 비가동)를 짓고 그 Vega-Lite 명세 · 자료 ·
+  테마 설정을 내린다(`vega_charts.altair_payload` — 2026-12-02 끝 검토 R7 (가), 화면은 vega-embed).
+  지문은 명세 덩이(`weekly.figure` — 지금 앱 그림 칸의 명세 · 자료와 맞댐)와 자료(`weekly.table`)로
   견준다.
 - **쓰기 둘**(공용 설정 — 리비전 없음): Cut-off(`PUT /equipment/cutoff` — 지문 대조 ·
   `save_process_cutoff`)와 입력 비가동(`PUT /equipment/manual-downtime` — 버전 대조 ·
@@ -101,7 +102,8 @@ _LAZY_MODULES: Final = (
     "capa_simulation.services.equipment_validation",
     "capa_simulation.services.floor_state",
     "capa_simulation.services.space_layout_edit",
-    "plotly.graph_objects",
+    "capa_simulation.api.vega_charts",
+    "altair",
 )
 _warmed: dict[str, bool] = {"done": False}
 
@@ -511,7 +513,7 @@ PROCESS_HEADING: Final = "#### 공정소분류별 현황"
 NO_UNITS_TEXT: Final = "조건에 맞는 설비가 없습니다."
 FILTER_COLUMNS: Final = ("공정구분", "투자구분", "공정대분류")
 PERIOD_ERROR: Final = "시작일은 종료일보다 늦을 수 없습니다."
-# 지금 Altair 막대 색(`tokens.ACCENT` · `tokens.STATUS_WARNING`)과 높이.
+# 지금 Altair 막대 높이(`equipment_explorer._availability` 의 `.properties(height=300)`).
 WEEKLY_HEIGHT_PX: Final = 300
 
 
@@ -677,47 +679,49 @@ def _weekly_table(long: pd.DataFrame) -> dict[str, Any]:
     }
 
 
-def weekly_figure(trend: pd.DataFrame, mode: str) -> dict[str, Any]:
-    """주차 막대 그림 — 가용 · 비가동 쌓기(지금 Altair 와 같은 색 · 범례 위 · 높이 300)."""
-    from capa_simulation.api import figures
+def weekly_chart(trend: pd.DataFrame) -> Any:
+    """주차 막대 그림 — 지금 `equipment_explorer._availability` 의 Altair 그림 그대로(쌓기 · 가용 /
+    비가동 색 · 범례 위 · 높이 300 · 주 수로 고르는 막대 머리 반경). 토큰 색은 부르는 테마로 읽는다."""
+    import altair as alt
+
+    from capa_simulation.components.equipment_explorer import _WEEKLY_BAR_SPAN_PX
     from capa_simulation.design import tokens
 
-    picked = "dark" if mode == "dark" else "light"
-
-    def build() -> Any:
-        import plotly.graph_objects as go
-
-        weeks = [str(week) for week in trend["Weeknum"]]
-        figure = go.Figure()
-        for column, color in (("가용대수", tokens.ACCENT), ("비가동대수", tokens.STATUS_WARNING)):
-            figure.add_trace(
-                go.Bar(
-                    name=column,
-                    x=weeks,
-                    y=[float(value) for value in trend[column]],
-                    marker={"color": color, "cornerradius": 8},
-                    hovertemplate="%{x}<br>" + column + " %{y:,.2~f}<extra></extra>",
-                )
-            )
-        figure.update_layout(
-            barmode="stack",
-            height=WEEKLY_HEIGHT_PX,
-            margin={"l": 8, "r": 8, "t": 36, "b": 8},
-            legend={
-                "orientation": "h",
-                "yanchor": "bottom",
-                "y": 1.02,
-                "x": 0,
-                "title": None,
-                "traceorder": "normal",
-            },
-            xaxis={"type": "category", "title": None, "tickangle": 0},
-            yaxis={"title": {"text": "설비 (대)"}},
+    long = trend.melt(
+        id_vars=["주차시작일", "Weeknum"],
+        value_vars=["가용대수", "비가동대수"],
+        var_name="상태",
+        value_name="대수",
+    )
+    corner_radius = tokens.bar_corner_radius(_WEEKLY_BAR_SPAN_PX / max(len(trend), 1))
+    return (
+        alt.Chart(long)
+        .mark_bar(cornerRadiusTopLeft=corner_radius, cornerRadiusTopRight=corner_radius)
+        .encode(
+            x=alt.X(
+                "Weeknum:N", sort=trend["Weeknum"].tolist(), axis=alt.Axis(title=None, labelAngle=0)
+            ),
+            y=alt.Y("sum(대수):Q", stack="zero", title="설비 (대)"),
+            color=alt.Color(
+                "상태:N",
+                scale=alt.Scale(
+                    domain=["가용대수", "비가동대수"], range=[tokens.ACCENT, tokens.STATUS_WARNING]
+                ),
+                legend=alt.Legend(title=None, orient="top"),
+            ),
+            tooltip=["Weeknum:N", "상태:N", alt.Tooltip("대수:Q", format=",.2~f")],
         )
-        return figure
+        .properties(height=WEEKLY_HEIGHT_PX)
+    )
 
-    figure = figures.build_in_mode(picked, build)
-    return figures.figure_payload(figure, mode=picked, config={"displayModeBar": False})
+
+def weekly_figure(trend: pd.DataFrame, mode: str) -> dict[str, Any]:
+    """주차 막대 그림 덩이 — 그 테마의 토큰 색으로 지은 Altair 그림의 Vega-Lite 꼴(`altair_payload`)."""
+    from capa_simulation.api import figures, vega_charts
+
+    picked = "dark" if mode == "dark" else "light"
+    chart = figures.build_in_mode(picked, lambda: weekly_chart(trend))
+    return vega_charts.altair_payload(chart, mode=picked)
 
 
 # --------------------------------------------------------------------------- Preference

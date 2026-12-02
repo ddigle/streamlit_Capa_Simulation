@@ -1,8 +1,9 @@
 // Summary › Main — 지금 equipment_explorer 의 머리 줄(볼 내용 · 보기 · 표현 + 줄 끝 풍선)과 결과 상자 하나. 조건(조회일 · 공정소분류 ·
 // 공정구분 · 투자구분 · 공정대분류)은 사이드바 「설비 조회 조건」 카드다. 값 · 글 · 그림은 모두 서버 덩이(결정 4)이고 고른 값은
-// 화면 값 칸(탭을 다녀와도 남음)에 둔다. 이 판에서 옮긴 볼 내용은 가용대수(주차별 추이 · 공정별 내역)다.
-import type { FigurePayload } from '../../charts/types.ts'
-import { PlotlyFigure } from '../../charts/PlotlyFigure.tsx'
+// 화면 값 칸(탭을 다녀와도 남음)에 둔다. 이 판에서 옮긴 볼 내용은 가용대수(주차별 추이 · 공정별 내역)다. 주차 막대는 지금 앱 Altair
+// 그림 그대로(서버가 Vega-Lite 명세를 짓고 VegaFigure 가 vega-embed 로 그림 — 끝 검토 R7 (가)).
+import { VegaFigure } from '../../charts/VegaFigure.tsx'
+import type { VegaPayload } from '../../charts/vegaTypes.ts'
 import type { TableBlock } from '../../api/types.ts'
 import { SidebarCard } from '../../shell/slots.tsx'
 import { useScreenValue } from '../../state/screenValues.ts'
@@ -97,7 +98,7 @@ export function SummaryMain(props: { data: ViewData | undefined; loading: boolea
   const empty = items(data, 'empty')[0]
   const weekly = block<{ items: string[] }>(data, `${S}/weekly.heading`)?.items[0]
   const value = items(data, 'weekly.value')[0] ?? null
-  const figure = block<FigurePayload>(data, `${S}/weekly.figure`) ?? null
+  const figure = block<VegaPayload>(data, `${S}/weekly.figure`) ?? null
   const trend = block<TableBlock>(data, `${S}/weekly.trend`)
   const processHeading = items(data, 'process.heading')[0]
   const processTable = block<TableBlock>(data, `${S}/process.table`)
@@ -154,7 +155,7 @@ export function SummaryMain(props: { data: ViewData | undefined; loading: boolea
           <>
             {weekly ? <HeadingValue {...headingParts(weekly)} title={headingParts(weekly).text} value={value} /> : null}
             {expression === TEXT.expressions[0] ? (
-              <PlotlyFigure figure={figure} label={headingParts(weekly ?? '').text} />
+              <VegaFigure payload={figure} label={headingParts(weekly ?? '').text} />
             ) : trend ? (
               <DataTable screen={SCREEN} name="weekly_trend" table={trend} label={headingParts(weekly ?? '').text} />
             ) : null}

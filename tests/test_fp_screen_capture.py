@@ -366,6 +366,8 @@ def resolve(
         return _component_block(spec, keep)
     if source == "vega":
         return _vega_table(main, spec, keep)
+    if source == "vega_spec":
+        return _vega_spec_block(main, spec, keep)
     if source == "widgets":
         return widget_block(where, found, keep)
     if source == "texts":
@@ -649,6 +651,26 @@ def _vega_table(main: list[Leaf], spec: fp_registry.BlockSpec, keep: bool) -> fp
         # `apptest.columns`).
         frame = frame.loc[:, [str(name) for name in spec.apptest["columns"]]]
     return fp_core.table_block(frame, key_columns=spec.key_columns, keep_values=keep)
+
+
+def _vega_spec_block(
+    main: list[Leaf], spec: fp_registry.BlockSpec, keep: bool
+) -> fp_core.Block | None:
+    """Altair(vega-lite) 그림 칸의 명세(`proto.spec` — Streamlit 이 손질한 그대로)와 자료(Arrow)
+    통째 — 새 서버 그림 덩이(`vega_charts.altair_payload`)와 같은 견줄 값(`fp_core.vega_value`)."""
+    from streamlit import dataframe_util
+
+    hits = [leaf for leaf in main if leaf.kind == "vega_lite_chart"]
+    order = int(spec.apptest.get("order", 0))
+    if order >= len(hits):
+        return None
+    proto = hits[order].element.proto
+    datasets = {
+        str(dataset.name): dataframe_util.convert_arrow_bytes_to_pandas_df(dataset.data.data)
+        for dataset in proto.datasets
+    }
+    value = fp_core.vega_value(json.loads(proto.spec), datasets)
+    return fp_core.value_block(value, keep_values=keep)
 
 
 WIDGET_KINDS = frozenset(

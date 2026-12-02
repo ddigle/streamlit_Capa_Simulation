@@ -471,6 +471,14 @@ def _figure_long(spec: fp_registry.BlockSpec, payload: Any, shape: Mapping[str, 
     return {"columns": [{"name": name, "label": name} for name in names], "rows": rows}
 
 
+def _vega_spec(spec: fp_registry.BlockSpec, payload: Any) -> Any:
+    """Altair 그림 덩이(`api.vega_charts.altair_payload` — 명세 · 자료 이름 → 행)를 지금 앱 그림 칸과
+    같은 견줄 값으로. 테마 설정 · 표지는 지금 앱 그림 칸 명세에 없어(브라우저가 깐다) 견주지 않는다."""
+    if not isinstance(payload, Mapping) or not isinstance(payload.get("spec"), Mapping):
+        raise ContractError(f"{spec.id}: vega_spec 은 그림 덩이(spec · datasets)에만 쓴다")
+    return fp_core.vega_value(payload["spec"], payload.get("datasets") or {})
+
+
 def condition_items(payload: Any) -> Any:
     """조회 조건 덩이는 React 가 그리는 `rows`(이름 · 상태 글 · 값)에서 보이는 글 차례를 다시 짓는다
     — 서버가 같은 함수에서 따로 실은 `items` 를 믿지 않는다(F5 — rows 만 갈라지면 짚지 못했다).
@@ -641,6 +649,8 @@ def shape_payload(
         payload = _filtered(spec, payload, api)
     if "figure_long" in api:
         payload = _figure_long(spec, payload, api["figure_long"])
+    if api.get("vega_spec"):
+        payload = _vega_spec(spec, payload)
     if "join" in api:
         join = api["join"]
         listed = _step(payload, join["list"]) if join.get("list") else payload

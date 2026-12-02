@@ -59,6 +59,8 @@ APPTEST_SOURCES: Final = frozenset(
     # 글 잎의 ⓘ 풍선 글(보이는 글로 찾음) · 고른 값(위젯 key 마다 이름표 · 보이는 값 · 잠김 —
     # F7) · 라디오 선택지와 곁 글.
     | {"help", "picks", "choices"}
+    # Altair 그림 칸의 명세 · 자료 통째(값 덩이 — `fp_core.vega_value`).
+    | {"vega_spec"}
 )
 # 새 서버 응답 덩이 안에서 React 가 그리는 자리를 지금 앱 덩이 꼴로 바꾸는 칸
 # (`fp_api.shape_payload`).
@@ -68,6 +70,8 @@ API_SHAPES: Final = frozenset(
     # 고른 칸 글 목록(`fields`) · 고른 값 줄(`picks` — F7) · 다른 덩이에서 읽는 열 글
     # (`column_texts` — React 가 그 열을 다른 덩이 글로 그리는 편집 표).
     | {"fields", "picks", "column_texts"}
+    # Vega-Lite 그림 덩이(`spec` · `datasets`)를 지금 앱 그림 칸과 같은 견줄 값으로(`vega_value`).
+    | {"vega_spec"}
 )
 # 컴포넌트 자료에서 뜨는 몫 — 그리드 껍데기 본문(`body`) · feed 의 편집 범위 글(`scope`).
 COMPONENT_PARTS: Final = frozenset({"body", "scope"})

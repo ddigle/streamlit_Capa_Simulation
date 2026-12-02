@@ -4807,36 +4807,19 @@
     },
     {
      "id": "available_equipment_status@Summary/weekly.figure",
-     "kind": "table",
+     "kind": "value",
      "tab": "Summary",
      "apptest": {
-      "source": "vega",
-      "order": 0,
-      "columns": [
-       "Weeknum",
-       "상태",
-       "대수"
-      ]
+      "source": "vega_spec",
+      "order": 0
      },
-     "producer": "React 주차별 막대 그림(api/available_equipment_view weekly_figure — trace 마다 x 주차 · y 대수) ↔ 지금 Altair 막대 자료(equipment_explorer._availability 긴 꼴)",
+     "producer": "지금 Altair 쌓은 막대 그림 칸(equipment_explorer._availability → st.altair_chart — Streamlit 이 손질한 명세 + 자료) ↔ React 주차 막대(api/available_equipment_view weekly_figure → vega_charts.altair_payload 의 spec · datasets — 끝 검토 R7 (가))",
      "api": {
       "view": "available-equipment",
       "block": "available_equipment_status@Summary/weekly.figure",
-      "figure_long": {
-       "x": "Weeknum",
-       "series": "상태",
-       "y": "대수"
-      }
+      "vega_spec": true
      },
-     "today": "depends",
-     "normalize": {
-      "ordered": true,
-      "key_columns": [
-       "Weeknum",
-       "상태"
-      ],
-      "index": "hidden"
-     }
+     "today": "depends"
     },
     {
      "id": "available_equipment_status/master.loader",

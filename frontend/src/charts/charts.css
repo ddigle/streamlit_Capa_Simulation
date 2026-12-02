@@ -18,3 +18,100 @@
   color: var(--capa-text);
   padding: var(--capa-block-gap) calc(var(--capa-block-gap) * 1.5);
 }
+
+/* Altair 그림(vega-embed — VegaFigure) — 지금 Streamlit 그림 칸(ArrowVegaLiteChart 상자) 꼴 그대로: 칸 폭 100% · vega-embed 상자는
+   inline-block(아래 글줄 틈까지 같게) · fit-x 면 폭 100%. vega-embed 기본 꼴(defaultStyle)은 끈다. */
+.capa-vega-plot {
+  width: 100%;
+  height: auto;
+}
+
+.capa-vega-plot.vega-embed {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+}
+
+.capa-vega-plot.vega-embed.fit-x {
+  width: 100%;
+}
+
+.capa-vega-plot.vega-embed.fit-y {
+  height: 100%;
+}
+
+.capa-vega-plot.vega-embed svg.marks g.role-scope path.background,
+.capa-vega-plot.vega-embed svg.marks g.role-scope path.foreground {
+  pointer-events: auto;
+}
+
+/* 그림 값 풍선 — vega-tooltip 이 body 끝에 세우는 하나뿐인 #vg-tooltip-element(기본 꼴 끔). 지금 Streamlit 풍선 꼴(그림 칸 전역 꼴)
+   그대로다. 크기는 지금 앱 뿌리 글자(14px — baseFontSize)의 rem 값을 px 로 적는다(xs 5.25 · md 10.5 · twoSm 10.5 · sm 12.25 ·
+   threeXS 1.75 · twoXS 3.5 · 그림 풍선 폭 30rem = 420). 색은 글자 · 테두리 · 바탕(95%) 토큰, 그림자는 테마마다 검정 16% · 40%. */
+#vg-tooltip-element {
+  visibility: hidden;
+  position: fixed;
+  font-family: "Source Sans", sans-serif, "Source Sans", sans-serif;
+  color: var(--capa-text);
+  border: 1px solid var(--capa-border);
+  background-color: color-mix(in srgb, var(--capa-surface-page) 95%, transparent);
+  font-size: 10.5px;
+  /* 지금 앱은 body 의 줄 높이(1.6)를 물려받는다 — 새 앱 body 는 줄 높이를 두지 않아 여기 적는다. */
+  line-height: 1.6;
+  box-shadow: 0 1px 4px 0 color-mix(in srgb, black 16%, transparent);
+  max-width: 420px;
+  padding: 5.25px 10.5px;
+  border-radius: 8px;
+  z-index: 1000060;
+}
+
+:root[data-theme="dark"] #vg-tooltip-element {
+  box-shadow: 0 1px 4px 0 color-mix(in srgb, black 40%, transparent);
+}
+
+#vg-tooltip-element.visible {
+  visibility: visible;
+}
+
+#vg-tooltip-element h2 {
+  margin-top: 0;
+  margin-bottom: 7px;
+  font-size: 12.25px;
+}
+
+#vg-tooltip-element td {
+  border: none;
+}
+
+#vg-tooltip-element table {
+  border-spacing: 0;
+}
+
+#vg-tooltip-element table tr {
+  border: none;
+}
+
+#vg-tooltip-element table tr td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-top: 1.75px;
+  padding-bottom: 1.75px;
+}
+
+#vg-tooltip-element table tr td.key {
+  max-width: calc((420px - 2 * 10.5px) * 0.4);
+  text-align: right;
+  color: color-mix(in srgb, var(--capa-text) 60%, transparent);
+  white-space: nowrap;
+  padding-right: 3.5px;
+}
+
+#vg-tooltip-element table tr td.value {
+  max-width: calc((420px - 2 * 10.5px) * 0.6);
+  text-align: left;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  line-clamp: 5;
+  overflow-wrap: break-word;
+}

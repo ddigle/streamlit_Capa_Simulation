@@ -92,6 +92,7 @@
 - `src/capa_simulation/api/standard_target_view.py`
 - `src/capa_simulation/api/static_capa_view.py`
 - `src/capa_simulation/api/stop_panel_view.py`
+- `src/capa_simulation/api/vega_charts.py`
 - `src/capa_simulation/api/voc_view.py`
 - `src/capa_simulation/api/write_gate.py`
 - `src/capa_simulation/application_bootstrap.py`
