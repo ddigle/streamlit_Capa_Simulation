@@ -206,6 +206,18 @@ function PickTable(props: { table: NonNullable<Inspected['table']>; picked: numb
   )
 }
 
+/** 값 줄 「**원천 CSV** · 코드 k · n행」(지금 source_csv_value_line — 첫 낱말이 굵다). */
+function ValueLine(props: { text: string }) {
+  const at = props.text.indexOf(' · ')
+  if (at < 0) return <>{props.text}</>
+  return (
+    <>
+      <strong>{props.text.slice(0, at)}</strong>
+      {props.text.slice(at)}
+    </>
+  )
+}
+
 function blankForm(texts: RegisterTexts): Form {
   return { source_name: '', scenario_name: '', revision_name: texts.revision_default, registered_at: '', note: '' }
 }
@@ -348,10 +360,12 @@ export function RegisterTab(props: { active: boolean }) {
     setUploadError(null)
   }
 
-  const applyPick = (state: Inspected, row: number | null) => {
+  // 고른 행을 적고, 고른 코드가 바뀌었으면 등록 칸을 그 코드의 처음 값으로 채운다(지금 _apply_pick — 같은 코드의 다른 PLAN
+  // 행은 고친 글자를 덮지 않는다). 새 파일이면 앞 코드가 없다(`previous` null).
+  const applyPick = (state: Inspected, row: number | null, previous: string | null = applied) => {
     const code = row !== null ? (state.codes?.[row] ?? null) : null
     setPicked(code !== null ? row : null)
-    if (code === applied) return
+    if (code === previous) return
     setApplied(code)
     const prefill = code ? state.prefill?.[code] : undefined
     setForm(prefill ? fromPrefill(prefill) : blankForm(texts))
@@ -373,7 +387,7 @@ export function RegisterTab(props: { active: boolean }) {
     try {
       const state = await inspectCsv(chosen)
       setInspected(state)
-      if (!state.refusal) applyPick(state, state.pick ?? null)
+      if (!state.refusal) applyPick(state, state.pick ?? null, null)
     } catch (error) {
       setUploadError(errorText(error, '파일을 올리지 못했습니다.'))
     } finally {
@@ -459,7 +473,9 @@ export function RegisterTab(props: { active: boolean }) {
           {reading ? <Spinner text="파일을 읽는 중입니다..." /> : null}
           {inspected && !inspected.refusal && inspected.table ? (
             <>
-              <Caption className="smg-reg-value">{inspected.value_line}</Caption>
+              <Caption className="smg-reg-value">
+                <ValueLine text={inspected.value_line ?? ''} />
+              </Caption>
               <PickTable table={inspected.table} picked={picked} onPick={(row) => applyPick(inspected, row)} />
             </>
           ) : null}

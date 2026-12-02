@@ -258,11 +258,14 @@ def tab_route(request: Request) -> Response:
         except grades.REFUSALS as error:
             code, message = refusal_parts(error)
             return _refusal(403, code, message)
+    from capa_simulation.api import app
+
     repository = _repository()
     config = configuration()
     held = UPLOADS.get(_who())
     return _envelope(
         {
+            "meta": app.served_meta(),
             "blocks": {ALERTS_BLOCK: {"items": tab_alerts(config)}},
             "texts": tab_texts(config),
             "extra_chip": _extra_chip(repository),

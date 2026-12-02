@@ -34,6 +34,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import asyncio
 import base64
 import importlib
@@ -713,6 +714,19 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+# 지금 앱 쪽(`fp_screens` — pytest `conftest._with_demo_custom_table`)이 두는 합성 CUSTOM 원천 표 이름과 같은 값.
+DEMO_CUSTOM_TABLE: Final = "demo_schema.demo_custom"
+
+
+def _demo_custom_table() -> None:
+    """손 안 ASGI 판에 지금 앱 쪽과 같은 CUSTOM 원천 표 환경을 둔다 — 없으면 DB 등록 탭 상태 알림(`AD-04`)이
+    「변수 없음」 줄로 갈려 지문이 환경 차이로 다르다(끄개는 지운다 — conftest 와 같다)."""
+    from capa_simulation.io import company_bigdataquery_adapter as adapter
+
+    os.environ[adapter.BDQ_CUSTOM_TABLE_ENV] = DEMO_CUSTOM_TABLE
+    os.environ.pop(adapter.BDQ_CUSTOM_SOURCE_ENV, None)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     import fp_service  # 입력 정체 · 합성 표지 — 지금 앱 쪽과 같은 함수
 
@@ -724,6 +738,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         import fp_today  # 손 안 ASGI 는 이 프로세스라 서버가 얼린 날을 본다
 
+        _demo_custom_table()
         restore = fp_today.freeze(real_dt.date.fromisoformat(str(args.today)))
         fetch = asgi_fetcher(load_app(str(args.app)))
     elif args.base_url:

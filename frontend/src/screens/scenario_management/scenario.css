@@ -290,7 +290,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  min-height: 30px;
+  /* 오른쪽 칸 고르기 줄(38px)과 같은 높이 — 두 표 머리의 윗선을 맞춘다(지금 list.js headFit). */
+  min-height: 38px;
   margin-bottom: 12px;
 }
 .smg-tool-slot {

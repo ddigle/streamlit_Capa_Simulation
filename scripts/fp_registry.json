@@ -724,6 +724,21 @@
      "today": "free"
     },
     {
+     "id": "scenario_management@DB 등록/alerts",
+     "kind": "alerts",
+     "tab": "DB 등록",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "components.bigdataquery_registration._report_configuration(AD-04 — BigDataQuery 조회 SQL · CUSTOM 원천 표 · 패키지)",
+     "api": {
+      "path": "/api/v1/scenario-mgmt/register",
+      "block": "scenario_management@DB 등록/alerts"
+     },
+     "today": "free"
+    },
+    {
      "id": "scenario_management@설비 시나리오/alerts",
      "kind": "alerts",
      "tab": "설비 시나리오",
