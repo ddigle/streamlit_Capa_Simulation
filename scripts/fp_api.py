@@ -470,10 +470,36 @@ def _figure_long(spec: fp_registry.BlockSpec, payload: Any, shape: Mapping[str, 
     return {"columns": [{"name": name, "label": name} for name in names], "rows": rows}
 
 
+def condition_items(payload: Any) -> Any:
+    """조회 조건 덩이는 React 가 그리는 `rows`(이름 · 상태 글 · 값)에서 보이는 글 차례를 다시 짓는다
+    — 서버가 같은 함수에서 따로 실은 `items` 를 믿지 않는다(F5 — rows 만 갈라지면 짚지 못했다).
+    값 칸 key 가 있는 줄은 `_field` 로 끝날 때만 값을 싣는다(지금 앱 지문 뜨기 `condition_items`
+    가 그 단추만 읽는다 — HOME 공정 필터 값 칸 key 는 `…_dialog_open`)."""
+    if not isinstance(payload, Mapping) or not isinstance(payload.get("rows"), list):
+        return payload
+    items: list[Any] = []
+    for row in payload["rows"]:
+        if not isinstance(row, Mapping):
+            raise ContractError("조회 조건 rows 에 사전이 아닌 줄이 있다")
+        items.append(row.get("name"))
+        status = row.get("status")
+        if isinstance(status, Mapping) and status.get("text"):
+            items.append(status["text"])
+        key = row.get("key")
+        if "markdown" in row:
+            # 산출 결과 멈춤 판 공정 줄 — 값 대신 마크다운 글 한 줄을 그린다.
+            items.append(row["markdown"])
+        elif key is None or str(key).endswith("_field"):
+            items.append(row.get("value"))
+    return {**payload, "items": items}
+
+
 def shape_payload(spec: fp_registry.BlockSpec, payload: Any) -> Any:
     """등록표 `api` 칸대로 응답 덩이 자료를 덩이 꼴로 — `pick` 자리가 없으면 None(그 조건에 서지
-    않는 덩이)."""
+    않는 덩이). 조회 조건 덩이(지금 앱 쪽 `conditions`)는 보이는 글을 rows 에서 다시 짓는다."""
     api = spec.api or {}
+    if (spec.apptest or {}).get("source") == "conditions":
+        payload = condition_items(payload)
     for step in api.get("pick") or ():
         payload = _step(payload, step)
         if payload is _ABSENT:

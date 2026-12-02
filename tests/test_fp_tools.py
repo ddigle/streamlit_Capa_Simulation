@@ -722,3 +722,27 @@ def test_a_block_with_its_own_query_is_fetched_with_it() -> None:
     done = fp_api.capture(registry, fetch, {"today": "2026-11-02"})
     assert asked == [{"today": "2026-11-02"}, {"today": "2026-11-02", "gap": "1"}]
     assert set(done.blocks) == {"s/a", "s/b"}
+
+
+def test_condition_blocks_are_read_from_the_rows_react_draws() -> None:
+    """F5 — 조회 조건 덩이는 서버가 따로 실은 `items` 가 아니라 React 가 그리는 `rows`(이름 · 상태
+    글 · 값)에서 보이는 글을 짓는다. 값 칸 key 가 `_field` 로 끝나지 않는 줄(HOME 공정 필터 —
+    지금 앱 지문 뜨기가 읽지 못함)은 값을 싣지 않는다."""
+    spec = fp_registry.BlockSpec(
+        id="home/conditions", kind="items", screen="home", owner="screen", state="first",
+        apptest={"source": "conditions"}, producer="", api={"view": "home"},
+    )  # fmt: skip
+    payload = {
+        "items": ["시나리오", "옛 글", "기간", "26.01 → 28.12"],
+        "rows": [
+            {"name": "시나리오", "status": None, "value": "DEMO · r3"},
+            {"name": "조회기간", "status": {"text": "적용"}, "value": "26.01 → 28.12"},
+            {"name": "공정 필터", "status": None, "value": "22 / 24 공정", "key": "x_dialog_open"},
+            {"name": "히트맵", "status": None, "value": "핵심 공정", "key": "x_field"},
+        ],
+    }
+    shaped = fp_api.shape_payload(spec, payload)
+    assert shaped["items"] == [
+        "시나리오", "DEMO · r3", "조회기간", "적용", "26.01 → 28.12",
+        "공정 필터", "히트맵", "핵심 공정",
+    ]  # fmt: skip
