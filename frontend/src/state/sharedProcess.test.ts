@@ -68,3 +68,39 @@ describe('화면 표지(screen_mark · screen_order)', () => {
     expect(screenMark(sharedProcessStore.getState(), DETAIL, 'single')).toMatchObject({ on: true, inside: ['Mold'] })
   })
 })
+
+describe('값 규칙(지금 tests/test_shared_process.py 와 같은 장면)', () => {
+  it('보낸 차례 그대로 · 바뀔 때만 판을 올리고, 글자는 앞서 받은 것을 잇고 없으면 원본', () => {
+    const store = sharedProcessStore.getState()
+    store.set(['Mold', 'Saw', 'Mold'], '산출 결과', { Mold: '몰드' })
+    expect(sharedProcessStore.getState()).toMatchObject({ values: ['Mold', 'Saw'], version: 1, labels: { Mold: '몰드' } })
+    sharedProcessStore.getState().set(['Mold', 'Saw'], '산출 결과')
+    expect(sharedProcessStore.getState()).toMatchObject({ version: 1, labels: { Mold: '몰드' } })
+    sharedProcessStore.getState().set(['Saw', 'Mold'], '산출 결과', { Saw: '쏘' })
+    expect(sharedProcessStore.getState()).toMatchObject({ values: ['Saw', 'Mold'], version: 2, labels: { Mold: '몰드', Saw: '쏘' } })
+  })
+
+  it('지우면 값 · 출처가 비고, 이 화면 공정을 모두 켜고 적용하면 이 화면 몫은 전체(없는 값은 남김)', () => {
+    sharedProcessStore.getState().set(['Mold', 'PMC'], 'HOME')
+    sharedProcessStore.getState().applyFromScreen(['Saw', 'Mold'], ['Saw', 'Mold'], '기준 정보')
+    expect(sharedProcessStore.getState()).toMatchObject({ values: ['PMC'], origin: '기준 정보' })
+    sharedProcessStore.getState().clear()
+    expect(sharedProcessStore.getState()).toMatchObject({ values: [], origin: '' })
+  })
+
+  it('하나인데 목록에 없으면 본 것으로 치지 않아 목록이 그 공정을 되찾으면 그때 연다', () => {
+    sharedProcessStore.getState().publishFromHome(['PMC'], ['Saw', 'PMC'])
+    expect(sharedProcessStore.getState().followSingle(DETAIL, ['Saw'], false)).toBeNull()
+    expect(sharedProcessStore.getState().followSingle(DETAIL, ['Saw', 'PMC'], false)).toBe('PMC')
+  })
+
+  it('따라 연 공정은 값이 다른 데로 옮기면 걸린 것으로 치지 않는다 · 따라가기 · 그리기는 값을 바꾸지 않는다', () => {
+    sharedProcessStore.getState().publishFromHome(['Mold'], ['Saw', 'Mold'])
+    sharedProcessStore.getState().followSingle(DETAIL, ['Saw', 'Mold'], false)
+    sharedProcessStore.getState().noteDrawn(DETAIL, 'single', ['Saw', 'Mold'], 'Mold')
+    const version = sharedProcessStore.getState().version
+    expect(sharedProcessStore.getState().version).toBe(version)
+    sharedProcessStore.getState().publishFromHome(['Saw'], ['Saw', 'Mold'])
+    expect(singleApplied(sharedProcessStore.getState(), DETAIL, 'Mold')).toBe(false)
+  })
+})

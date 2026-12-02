@@ -2,12 +2,11 @@
  "about": "React 판 점검표 처분 기록 — 산출 결과(calculation_result) 웨이브(2026-12-02). 처분 갈래: 통과(근거 칸) · 부분 · 장면(합성 표본에 그 장면이 없음) · 장치(Streamlit 회차 · 세션 장치라 React 에 해당 없음) · 다른 화면(그 화면 웨이브 몫) · 껍데기(공용 공정 머리 칩 · 탭 표지 — 바깥 틀 몫, 아직 없음).",
  "scope": "산출 결과 점검표 131항목 전부",
  "summary": {
-  "통과": 30,
+  "통과": 33,
   "장치": 9,
-  "부분": 4,
+  "부분": 8,
   "장면": 3,
-  "다른 화면": 79,
-  "껍데기": 6
+  "다른 화면": 78
  },
  "rows": [
   {
@@ -273,30 +272,33 @@
   },
   {
    "owner": "calculation_result",
-   "evidence": "",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_page_tabs::test_each_tab_funnel_title_reads_that_screens_letters",
    "confidence": "상",
-   "verdict": "껍데기",
-   "note": "화면 탭 깔때기 표지 — 껍데기 탭 줄 몫(아직 없음)",
-   "sentence": "탭 깔때기 풍선의 글자는 그 탭 화면의 글자다(2차 보드 Q2-17) — 산출 결과가 보낸 표시명이어도 Space 탭(원본 이름으로 그리는 화면)은 원본, 산출 결과 탭은 표시명. 값과 차례는 같다."
+   "verdict": "부분",
+   "note": "산출 결과 탭 풍선은 보낸 화면 글자(표시명). Space 탭(원본 이름 화면)은 Space 가 아직 따르지 않아 견주지 못함",
+   "sentence": "탭 깔때기 풍선의 글자는 그 탭 화면의 글자다(2차 보드 Q2-17) — 산출 결과가 보낸 표시명이어도 Space 탭(원본 이름으로 그리는 화면)은 원본, 산출 결과 탭은 표시명. 값과 차례는 같다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "calculation_result",
-   "evidence": "",
+   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_page_tabs::test_screens_that_follow_the_shared_process_carry_a_funnel_mark",
    "confidence": "상",
-   "verdict": "껍데기",
-   "note": "화면 탭 깔때기 표지 — 껍데기 탭 줄 몫(아직 없음)",
-   "sentence": "화면 탭 표지(2026-11-09 보드 C1 (라)) — 공용 공정 값이 있을 때 따라가는 화면(선언 한 곳 `shared_process.FOLLOWERS`)의 탭에만 선다. 아직 그리지 않은 화면은 청록(`miss` 거짓), 마지막으로 그린 선택지에 없는 공정이 있으면 주황이고 풍선이 그 공정을 풀어 쓴다. 하나 따라감 화면은 값이 하나일 때만 따른다."
+   "verdict": "통과",
+   "note": "따라가는 화면 탭에만 깔때기 — 그리지 않은 화면 청록 · 그린 선택지에 없는 공정이 있으면 주황 · 풍선 둘째 줄. 하나 따라감은 값이 하나일 때만",
+   "sentence": "화면 탭 표지(2026-11-09 보드 C1 (라)) — 공용 공정 값이 있을 때 따라가는 화면(선언 한 곳 `shared_process.FOLLOWERS`)의 탭에만 선다. 아직 그리지 않은 화면은 청록(`miss` 거짓), 마지막으로 그린 선택지에 없는 공정이 있으면 주황이고 풍선이 그 공정을 풀어 쓴다. 하나 따라감 화면은 값이 하나일 때만 따른다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "calculation_result",
-   "evidence": "",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_page_tabs::test_values_picked_on_space_read_display_names_on_display_screen_tabs",
-   "confidence": "상",
-   "verdict": "껍데기",
-   "note": "화면 탭 풍선 — 껍데기 몫(아직 없음)",
-   "sentence": "Space 에서 고른 값은 표시명을 싣지 않는다 — 그래도 표시명 화면 탭 풍선은 그 화면 표시명(공용 표시명 프로필)이고 Space 탭은 원본이다(2차 보드 Q2-18)."
+   "confidence": "중",
+   "verdict": "부분",
+   "note": "Space 에서 고르는 길이 아직 없다 — 표시명 화면 탭 풍선은 보낸 글자 · 없으면 원본(공용 표시명 프로필을 따로 읽지 않음 — 가정)",
+   "sentence": "Space 에서 고른 값은 표시명을 싣지 않는다 — 그래도 표시명 화면 탭 풍선은 그 화면 표시명(공용 표시명 프로필)이고 Space 탭은 원본이다(2차 보드 Q2-18).",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "calculation_result",
@@ -309,30 +311,33 @@
   },
   {
    "owner": "calculation_result",
-   "evidence": "같은 함수",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch) · 브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠)",
    "id": "test_process_field::test_a_display_name_clashing_with_another_process_reads_like_the_field",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "판 · 값 칸 글은 unique_format_func(「AVI (Shipping Inspection)」 — 브라우저 판에서 봄). 머리 칩 · 탭 풍선은 껍데기 몫(아직 없음)",
-   "sentence": "표시명이 그 화면 다른 공정의 원본과 같으면(Shipping Inspection → 「AVI」, AVI 는 따로 있는 공정) 칩 · 판 · 탭 풍선도 값 칸처럼 「AVI (Shipping Inspection)」 으로 가른다 — 맨 「AVI」 는 다른 공정으로 읽힌다(검토 지적). Space 에서 고른 값(보낸 글자 없음)도 같다. 그 화면을 처음 그린 회차"
+   "verdict": "통과",
+   "note": "머리 칩 · 판 · 탭 풍선은 그 화면이 보낸 글자(unique_format_func — 「AVI (Shipping Inspection)」)를 쓴다",
+   "sentence": "표시명이 그 화면 다른 공정의 원본과 같으면(Shipping Inspection → 「AVI」, AVI 는 따로 있는 공정) 칩 · 판 · 탭 풍선도 값 칸처럼 「AVI (Shipping Inspection)」 으로 가른다 — 맨 「AVI」 는 다른 공정으로 읽힌다(검토 지적). Space 에서 고른 값(보낸 글자 없음)도 같다. 그 화면을 처음 그린 회차",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "calculation_result",
-   "evidence": "",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_process_field::test_a_drawn_display_screen_reads_the_renamed_display_name_not_the_old_sent_one",
    "confidence": "중",
-   "verdict": "껍데기",
-   "note": "머리 칩 · 판 · 탭 풍선 — 껍데기 공용 공정 칩(아직 없음)",
-   "sentence": "표시명 화면에서 고른 뒤 같은 세션에 표시명이 바뀌면(Admin Proc Rename) 그 화면의 머리 칩 · 판 · 탭 풍선도 값 칸처럼 새 이름이다 — 보낸 글자(옛 표시명)가 남아 한 화면에 두 이름이 서지 않는다(2차 보드 Q2-18 · 검토 지적)."
+   "verdict": "부분",
+   "note": "칩 · 판 · 탭 풍선은 보낸 글자를 쓴다 — 같은 탭에서 Admin Proc Rename 뒤에는 그 화면이 다시 보낼 때까지 옛 이름(공용 표시명 프로필 다시 읽기 없음 — 가정)",
+   "sentence": "표시명 화면에서 고른 뒤 같은 세션에 표시명이 바뀌면(Admin Proc Rename) 그 화면의 머리 칩 · 판 · 탭 풍선도 값 칸처럼 새 이름이다 — 보낸 글자(옛 표시명)가 남아 한 화면에 두 이름이 서지 않는다(2차 보드 Q2-18 · 검토 지적).",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "calculation_result",
-   "evidence": "지문 대조(합성 표본 · 오늘 2026-11-02 — 기본 덩이 16 · 변형 여섯 같음)",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch) · 브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠)",
    "id": "test_process_field::test_a_value_this_screen_lacks_reads_the_display_name_without_a_hidden_mark",
-   "confidence": "중",
-   "verdict": "부분",
-   "note": "이 화면에 없는 값은 거름에서 빠지고 값 칸 아이콘 filter_alt_off(변형 required-missing-process 같음). 「n개 이 화면 없음」 머리 칩은 껍데기 몫(아직 없음)",
-   "sentence": "그 화면 선택지에 없는 값(「n개 이 화면 없음」)은 프로필의 표시명이다 — 선택지로 가른 글자 함수는 선택지 밖 값에 보이지 않는 U+2060 을 붙이므로 그 함수로 적지 않는다."
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "이 화면에 없는 값은 머리 칩 「n개 이 화면 없음」 · 판 「이 화면에 없음」 줄 — 글자는 보낸 표시명(U+2060 없음)",
+   "sentence": "그 화면 선택지에 없는 값(「n개 이 화면 없음」)은 프로필의 표시명이다 — 선택지로 가른 글자 함수는 선택지 밖 값에 보이지 않는 U+2060 을 붙이므로 그 함수로 적지 않는다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "calculation_result",
@@ -345,21 +350,23 @@
   },
   {
    "owner": "calculation_result",
-   "evidence": "",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_process_field::test_the_header_chip_reads_original_names_on_space_and_sent_labels_elsewhere",
    "confidence": "중",
-   "verdict": "껍데기",
-   "note": "머리 칩 — 껍데기 몫(아직 없음)",
-   "sentence": "머리 칩 · 판의 글자는 그 화면 글자다 — Space(원본 이름으로 그리는 화면)에서는 원본, 표시명으로 그리는 화면과 따라가지 않는 화면(HOME)은 표시명(2026-11-10 보드 Q-3 — 한 화면 한 이름). 공용 표시명 프로필이 비었으면(이 시험 — DB 파일이 아직 없음 · 읽지 못함) 보낸 화면이 실은 글자다. 값(원본)과 차례는 같다."
+   "verdict": "부분",
+   "note": "표시명 화면 · HOME 은 보낸 글자 · Space 원본 쪽은 Space 가 아직 따르지 않음",
+   "sentence": "머리 칩 · 판의 글자는 그 화면 글자다 — Space(원본 이름으로 그리는 화면)에서는 원본, 표시명으로 그리는 화면과 따라가지 않는 화면(HOME)은 표시명(2026-11-10 보드 Q-3 — 한 화면 한 이름). 공용 표시명 프로필이 비었으면(이 시험 — DB 파일이 아직 없음 · 읽지 못함) 보낸 화면이 실은 글자다. 값(원본)과 차례는 같다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "calculation_result",
-   "evidence": "",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_process_field::test_the_header_chip_reads_the_shared_display_names_before_the_sent_letters",
    "confidence": "중",
-   "verdict": "껍데기",
-   "note": "머리 칩 — 껍데기 몫(아직 없음)",
-   "sentence": "표시명 화면(산출 결과 — 아직 그리지 않음)과 따라가지 않는 화면(HOME)의 칩 · 판은 지금 공용 표시명 프로필로 적는다(2차 보드 Q2-18 — 칩 · 판 · 풍선은 늘 그 화면 글자). Space(원본 이름으로 그리는 화면)에서 고른 값처럼 보낸 글자가 없어도, 보낸 글자가 옛 표시명이어도(같은 세션에 Admin Proc Rename 으로 바뀜) "
+   "verdict": "부분",
+   "note": "칩은 보낸 글자를 쓴다 — 공용 표시명 프로필을 먼저 읽지 않음(가정)",
+   "sentence": "표시명 화면(산출 결과 — 아직 그리지 않음)과 따라가지 않는 화면(HOME)의 칩 · 판은 지금 공용 표시명 프로필로 적는다(2차 보드 Q2-18 — 칩 · 판 · 풍선은 늘 그 화면 글자). Space(원본 이름으로 그리는 화면)에서 고른 값처럼 보낸 글자가 없어도, 보낸 글자가 옛 표시명이어도(같은 세션에 Admin Proc Rename 으로 바뀜) ",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "calculation_result",
@@ -984,12 +991,13 @@
   },
   {
    "owner": "calculation_result",
-   "evidence": "",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_scenario_input_check::test_a_pressed_target_is_picked_when_the_check_side_shows",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "시나리오 관리 입력 점검 몫(그 화면 웨이브)",
-   "sentence": "누른 줄의 리비전 — 목록이 다른 시나리오를 「상세」 칸에 연 채여도 누른 회차에 「점검」 칸을 열고(탭 길 마지막 칸은 콜백이 연다) 그 시나리오 · 리비전을 고른다(최신도 올라와 있는 것도 아닌 리비전이어도 고름 씨앗이 덮지 않는다). 「점검」 칸이 서지 않는 회차에 남은 대상은 꺼내지 않고(다음 앱 전체 회차 앞에서 알림 칸이 버린다 — `test_a"
+   "confidence": "중",
+   "verdict": "부분",
+   "note": "알림 줄 대상(target)은 탭 길 끝에서 받는 화면이 꺼내도록 남긴다(state/goto takeGotoTarget) — 시나리오 관리 「점검」 칸이 아직 꺼내지 않는다(시나리오 관리 갈래 몫)",
+   "sentence": "누른 줄의 리비전 — 목록이 다른 시나리오를 「상세」 칸에 연 채여도 누른 회차에 「점검」 칸을 열고(탭 길 마지막 칸은 콜백이 연다) 그 시나리오 · 리비전을 고른다(최신도 올라와 있는 것도 아닌 리비전이어도 고름 씨앗이 덮지 않는다). 「점검」 칸이 서지 않는 회차에 남은 대상은 꺼내지 않고(다음 앱 전체 회차 앞에서 알림 칸이 버린다 — `test_a",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "calculation_result",

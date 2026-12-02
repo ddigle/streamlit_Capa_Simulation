@@ -2,11 +2,10 @@
  "about": "React 판 점검표 처분 기록 — 생산 계획(load_conversion) 161 항목. 근거: 브라우저(새 앱 머리 없는 Chrome — worklog/react-trial/rs-production-plan/browse_check.py) · 서버 시험(tests/test_web_production_plan.py) · 지문(fp 대조 11/11) · 같은 함수(새 서버가 지금 서비스 함수를 그대로 부름) · 코드(구현으로 확인 · 브라우저로는 안 봄).",
  "scope": "생산 계획 점검표 161 항목 전부(2026-12-02 웨이브 2 — 화면 갈래 production-plan)",
  "summary": {
-  "다른 화면": 88,
+  "다른 화면": 87,
   "장치": 2,
-  "통과": 67,
-  "부분": 3,
-  "실패": 1
+  "통과": 68,
+  "부분": 4
  },
  "rows": [
   {
@@ -641,12 +640,13 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_shell_changes.py — 지금 change_summary.session_changes · page_unsaved_marks 를 대역 세션으로 돌려 같은 글 · 차례) · 같은 길(기준 정보 편집 표 대기 → 탭 점 · 칩) 브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠)",
    "id": "test_page_tabs::test_a_staged_paste_marks_the_production_plan_tab_from_any_page",
    "confidence": "상",
-   "verdict": "실패",
-   "note": "위 화면 탭 줄(껍데기)이 편집본 적용 전 편집을 모른다 — 화면 안 탭 점만 선다(open point)",
-   "sentence": "(a staged paste marks the production plan tab from any page)"
+   "verdict": "통과",
+   "note": "생산 계획 붙여넣기 대기(서버 편집본 staged) → 어느 화면에서나 생산 계획 탭 점 「적용 전 편집: 생산 계획 · PKG PLAN 붙여넣기」 · 판 「올린 붙여넣기 적용 대기」. 떠나도 남아 화면 이동은 묻지 않는다",
+   "sentence": "(a staged paste marks the production plan tab from any page)",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "load_conversion",
@@ -1325,12 +1325,13 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_scenario_input_check::test_a_pressed_target_is_picked_when_the_check_side_shows",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "시나리오 관리 › 점검 칸 몫(생산 계획 탭으로 가는 길)",
-   "sentence": "누른 줄의 리비전 — 목록이 다른 시나리오를 「상세」 칸에 연 채여도 누른 회차에 「점검」 칸을 열고(탭 길 마지막 칸은 콜백이 연다) 그 시나리오 · 리비전을 고른다(최신도 올라와 있는 것도 아닌 리비전이어도 고름 씨앗이 덮지 않는다). 「점검」 칸이 서지 않는 회차에 남은 대상은 꺼내지 않고(다음 앱 전체 회차 앞에서 알림 칸이 버린다 — `test_alert_center`), 한 번 쓴 뒤에는 사용자가 고른 줄이 이긴다."
+   "confidence": "중",
+   "verdict": "부분",
+   "note": "알림 줄 대상(target)은 탭 길 끝에서 받는 화면이 꺼내도록 남긴다(state/goto takeGotoTarget) — 시나리오 관리 「점검」 칸이 아직 꺼내지 않는다(시나리오 관리 갈래 몫)",
+   "sentence": "누른 줄의 리비전 — 목록이 다른 시나리오를 「상세」 칸에 연 채여도 누른 회차에 「점검」 칸을 열고(탭 길 마지막 칸은 콜백이 연다) 그 시나리오 · 리비전을 고른다(최신도 올라와 있는 것도 아닌 리비전이어도 고름 씨앗이 덮지 않는다). 「점검」 칸이 서지 않는 회차에 남은 대상은 꺼내지 않고(다음 앱 전체 회차 앞에서 알림 칸이 버린다 — `test_alert_center`), 한 번 쓴 뒤에는 사용자가 고른 줄이 이긴다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "load_conversion",

@@ -320,6 +320,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     icon: byId.get(key)?.icon ?? (key === manifest.home ? 'home' : null),
     pinned: pinned.includes(key),
     implementing: byId.get(key)?.implementing ?? false,
+    wipTitle: byId.get(key)?.wip_title,
     title: byId.get(key)?.title,
     dirty: changes?.marks[key],
     proc: tabProc(key),

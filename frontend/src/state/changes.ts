@@ -1,11 +1,12 @@
 // 이 탭의 변경 — 머리 변경 칩 · 화면 탭 점 · 떠나기 확인이 함께 읽는 한 벌(지금 change_summary · page_unsaved_marks 의 새 판).
 // 서버가 든 편집본(생산 계획 · 기준 정보 · 설비 · Space)은 서버가 사람 · 탭마다 보고, 브라우저만 아는 값(VOC 적어 둔 답변 수 ·
 // UPEH 가정 %)은 질의로 싣는다 — 글 · 차례는 서버가 짓는다(GET /shell/changes, 결정 4).
-// 지금 앱은 회차마다 다시 판정한다. 새 판은 다른 창구 요청이 모두 끝날 때(쓰기 뒤 다시 받기 · 화면 갱신)와 실은 값이 바뀔 때 다시 묻는다.
-import { keepPreviousData, useIsFetching, useQuery } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
+// 지금 앱은 회차마다 다시 판정한다. 새 판은 편집본이 쓰기로만 바뀌므로 창구 쓰기가 답을 받을 때(api/writeWatch.ts)와 실은 값이
+// 바뀔 때만 다시 묻는다 — 탭을 옮기거나 화면이 다시 받을 때는 묻지 않는다.
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useStore } from 'zustand'
 import { getJson } from '../api/client.ts'
+import { writeStore } from '../api/writeWatch.ts'
 import { DEFAULT_UPEH, UPEH_NAME, UPEH_SCREEN, type Upeh } from '../screens/process_capa_detail/state.ts'
 import { keptStore } from '../screens/voc/kept.ts'
 import { useApp } from './app.ts'
@@ -47,20 +48,14 @@ export function useChanges(enabled = true): Changes | undefined {
   const kept = useStore(keptStore, (state) => state.items.length)
   const [upeh] = useScreenValue<Upeh>(UPEH_SCREEN, UPEH_NAME, DEFAULT_UPEH)
   const pair = useApp((state) => state.equipment)
-  const others = useIsFetching({ predicate: (query) => query.queryKey[0] !== CHANGES_KEY })
+  const writes = useStore(writeStore, (state) => state.count)
   const query = useQuery({
-    queryKey: [CHANGES_KEY, kept, upeh.percent, pair?.scenario ?? null, pair?.revision ?? null],
+    queryKey: [CHANGES_KEY, kept, upeh.percent, pair?.scenario ?? null, pair?.revision ?? null, writes],
     queryFn: () => getJson<Changes>(changesPath(kept, upeh.percent)),
     staleTime: Infinity,
+    gcTime: 60_000,
     placeholderData: keepPreviousData,
     enabled,
   })
-  const { refetch } = query
-  const before = useRef(others)
-  useEffect(() => {
-    // 다른 창구 요청이 모두 끝난 때 — 쓰기 뒤 다시 받기 · 편집 표 갱신 뒤라 편집본이 바뀌었을 수 있다.
-    if (enabled && before.current > 0 && others === 0) void refetch()
-    before.current = others
-  }, [others, enabled, refetch])
   return query.data
 }

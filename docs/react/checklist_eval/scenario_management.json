@@ -7,7 +7,8 @@
   "장면": 86,
   "장치": 66,
   "통과": 35,
-  "실패": 3
+  "부분": 1,
+  "실패": 2
  },
  "rows": [
   {
@@ -2136,12 +2137,13 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_scenario_input_check::test_a_pressed_target_is_picked_when_the_check_side_shows",
-   "confidence": "하",
-   "verdict": "실패",
-   "note": "경고 줄(공식 지정 · 복제)의 「그 화면으로」 가 대상 리비전을 「점검」 칸에 고르는 길이 없다 — 알림 칸은 화면만 연다(open point)",
-   "sentence": "누른 줄의 리비전 — 목록이 다른 시나리오를 「상세」 칸에 연 채여도 누른 회차에 「점검」 칸을 열고(탭 길 마지막 칸은 콜백이 연다) 그 시나리오 · 리비전을 고른다(최신도 올라와 있는 것도 아닌 리비전이어도 고름 씨앗이 덮지 않는다). 「점검」 칸이 서지 않는 회차에 남은 대상은 꺼"
+   "confidence": "중",
+   "verdict": "부분",
+   "note": "알림 줄 대상(target)은 탭 길 끝에서 받는 화면이 꺼내도록 남긴다(state/goto takeGotoTarget) — 시나리오 관리 「점검」 칸이 아직 꺼내지 않는다(시나리오 관리 갈래 몫)",
+   "sentence": "누른 줄의 리비전 — 목록이 다른 시나리오를 「상세」 칸에 연 채여도 누른 회차에 「점검」 칸을 열고(탭 길 마지막 칸은 콜백이 연다) 그 시나리오 · 리비전을 고른다(최신도 올라와 있는 것도 아닌 리비전이어도 고름 씨앗이 덮지 않는다). 「점검」 칸이 서지 않는 회차에 남은 대상은 꺼",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "scenario_management",

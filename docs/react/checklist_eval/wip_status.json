@@ -2,8 +2,7 @@
  "about": "React 판 점검표 처분 기록 — 웨이브 A(2026-12-02). 처분: 통과(시험 · 브라우저 · 지문) · 코드(코드를 읽어 확인) · 부분 · 실패(아직 없음) · 해당 없음(D7 자리 상자 — 합성 샘플 보기는 옮기지 않음) · 다른 화면(그 갈래 몫) · 장치(Streamlit 회차 장치). 짓는 곳 worklog/react-trial/rs-wave-a/make_checklist_eval.py.",
  "scope": "표준 대비 재공 현황 (구현중) 점검표 9항목 전부",
  "summary": {
-  "통과": 1,
-  "다른 화면": 1,
+  "통과": 2,
   "해당 없음": 6,
   "부분": 1
  },
@@ -19,12 +18,13 @@
   },
   {
    "owner": "wip_status",
-   "evidence": "",
+   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_page_tabs::test_a_tab_label_drops_only_the_implementing_suffix",
    "confidence": "상",
-   "verdict": "다른 화면",
-   "note": "그 화면 · 바깥 틀 갈래 몫(이 화면 웨이브 밖)",
-   "sentence": "탭 이름은 「(구현중)」 을 떼고, 그 말은 이름 곁 「구현중」 표지 + 풍선이 한다(2026-11-09 보드 T8 (가) — 본문 머리에는 배지 줄을 두지 않는다). 풍선은 선언의 원천 이름이고, 샘플을 켠 동안만"
+   "verdict": "통과",
+   "note": "탭 이름은 「 (구현중)」 을 떼고 곁 「구현중」 표지 + 풍선 「구현 중 — 재공 실적 DB 미연결」(샘플 끈 쪽 — D7)",
+   "sentence": "탭 이름은 「(구현중)」 을 떼고, 그 말은 이름 곁 「구현중」 표지 + 풍선이 한다(2026-11-09 보드 T8 (가) — 본문 머리에는 배지 줄을 두지 않는다). 풍선은 선언의 원천 이름이고, 샘플을 켠 동안만",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "wip_status",

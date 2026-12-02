@@ -2,13 +2,14 @@
  "about": "React 판 점검표 처분 기록 — 가용설비 현황(웨이브 2 · 갈래 avail-equip). 새 앱을 머리 없는 Chrome 으로 세 탭 · Cut-off 팝업 · 쓰기 셋을 돌려 뜬 화면 글 · 풍선 · 알림 글과 점검표 찾을 글을 대 자동으로 처분했다(eval_checklist.py). 「통과」 는 글이 섰다는 뜻이고 동작은 서버 시험 · 브라우저 확인이 따로 본다.",
  "scope": "가용설비 현황 466항목 전부(_shared 는 다른 갈래 몫)",
  "summary": {
-  "다른 화면": 122,
+  "다른 화면": 110,
   "실패": 132,
-  "장치": 86,
+  "장치": 87,
   "손으로": 41,
   "장면": 63,
-  "통과": 12,
-  "부분": 10
+  "통과": 20,
+  "부분": 10,
+  "코드": 3
  },
  "rows": [
   {
@@ -3892,12 +3893,13 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 서버 시험(tests/test_web_shell_changes.py — 지금 change_summary.session_changes · page_unsaved_marks 를 대역 세션으로 돌려 같은 글 · 차례)",
    "id": "test_page_tabs::test_a_kept_voc_reply_marks_the_voc_tab_and_the_theme_button",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 껍데기(화면 탭 줄) 웨이브 몫",
-   "sentence": "적어 둔 답변이 있으면 다른 화면에서도 VOC 탭에 점이 서고 테마 단추 · 떠나기 확인 표지가 선다 — 새로고침 · 테마 전환이 확인 없이 지우지 않는다(아침 보드 X1)."
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "VOC 탭 점 · 떠나기 확인(beforeunload — 새로고침 · 탭 닫기는 묻는다). 테마 단추는 새 앱에서 새로고침하지 않아 잃을 것이 없어 묻지 않는다(가정)",
+   "sentence": "적어 둔 답변이 있으면 다른 화면에서도 VOC 탭에 점이 서고 테마 단추 · 떠나기 확인 표지가 선다 — 새로고침 · 테마 전환이 확인 없이 지우지 않는다(아침 보드 X1).",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "available_equipment_status",
@@ -3905,8 +3907,9 @@
    "id": "test_page_tabs::test_a_manual_downtime_draft_marks_the_equipment_tab_and_the_change_chip_from_any_page",
    "confidence": "상",
    "verdict": "다른 화면",
-   "note": "다른 화면 — 껍데기(화면 탭 줄) 웨이브 몫",
-   "sentence": "가용설비 현황 Preference 「입력 비가동」 초안은 세션 칸이라 화면을 옮겨도 남지만 새로고침 · 테마 전환에는 사라진다(2026-11-19 사용자 요청). 어느 화면에서나 가용설비 현황 탭에 점, 머리 변경 칩 「저장 안 함」 에 Preference 탭을 가리키는 한 줄이 선다. 떠나도 남으므로 떠나기 확인 글에는 들지 않는다(설계 규칙 UI-STA"
+   "note": "껍데기 판정 자리는 섰다 — 입력 비가동 초안(가용설비 Preference)이 새 앱에 아직 없어 그 줄(탭 Preference 가리킴)을 더할 원천이 없다(가용설비 갈래 몫)",
+   "sentence": "가용설비 현황 Preference 「입력 비가동」 초안은 세션 칸이라 화면을 옮겨도 남지만 새로고침 · 테마 전환에는 사라진다(2026-11-19 사용자 요청). 어느 화면에서나 가용설비 현황 탭에 점, 머리 변경 칩 「저장 안 함」 에 Preference 탭을 가리키는 한 줄이 선다. 떠나도 남으므로 떠나기 확인 글에는 들지 않는다(설계 규칙 UI-STA",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "available_equipment_status",
@@ -3914,17 +3917,19 @@
    "id": "test_page_tabs::test_a_manual_downtime_draft_marks_the_theme_button_on_another_page",
    "confidence": "상",
    "verdict": "다른 화면",
-   "note": "다른 화면 — 껍데기(화면 탭 줄) 웨이브 몫",
-   "sentence": "입력 비가동 초안이 있으면 다른 화면에서도 가용설비 현황 탭에 점이 서고 테마 단추 · 새로고침 확인 표지가 선다 — 새로고침 · 테마 전환이 확인 없이 지우지 않는다."
+   "note": "껍데기 판정 자리는 섰다 — 입력 비가동 초안이 새 앱에 아직 없다(가용설비 갈래 몫). 테마 단추는 새로고침하지 않아 묻지 않는다(가정)",
+   "sentence": "입력 비가동 초안이 있으면 다른 화면에서도 가용설비 현황 탭에 점이 서고 테마 단추 · 새로고침 확인 표지가 선다 — 새로고침 · 테마 전환이 확인 없이 지우지 않는다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "걷기(w3-shell walk 1440 · 390/어둠 · 모듈 — 다시 그려짐 0 · 콘솔 오류 0) · 부품 시험(state/shell.test.ts · shell/tabLimit.test.ts)",
    "id": "test_page_tabs::test_a_module_page_becomes_a_tab_without_server_paths",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 껍데기(화면 탭 줄) 웨이브 몫",
-   "sentence": "(a module page becomes a tab without server paths)"
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "모듈 주소(mod-…)도 탭 열쇠 — 서버 경로 없이 탭이 선다",
+   "sentence": "(a module page becomes a tab without server paths)",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "available_equipment_status",
@@ -3946,39 +3951,43 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_shell_changes.py — 지금 change_summary.session_changes · page_unsaved_marks 를 대역 세션으로 돌려 같은 글 · 차례)",
    "id": "test_page_tabs::test_an_equipment_buffer_ahead_of_its_seed_marks_both_equipment_tabs",
-   "confidence": "상",
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 껍데기(화면 탭 줄) 웨이브 몫",
-   "sentence": "설비 편집본 세대가 세운 세대보다 앞서면(RawData 제출·Space 적용) 두 탭에 점 — FAB 대기 칸 없이 세대 길만으로도 찍는다. 세대가 같아지면(저장) 점이 걷힌다."
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "Space 적용(설비 버퍼가 저장본과 다름)이면 두 탭 점 — 저장하면 편집본이 저장본과 같아져 걷힘(space_draft.frames_changed). 브라우저로 적용해 보지 않음",
+   "sentence": "설비 편집본 세대가 세운 세대보다 앞서면(RawData 제출·Space 적용) 두 탭에 점 — FAB 대기 칸 없이 세대 길만으로도 찍는다. 세대가 같아지면(저장) 점이 걷힌다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "부품 시험(state/shell.test.ts · shell/tabLimit.test.ts) · 코드(state/screenValues)",
    "id": "test_page_tabs::test_closing_a_background_tab_keeps_the_page_and_its_conditions",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 껍데기(화면 탭 줄) 웨이브 몫",
-   "sentence": "다른 탭을 닫아도 지금 화면은 그대로이고, 닫은 화면을 다시 열면 보던 조건이 이어진다."
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "다른 탭을 닫아도 지금 화면 그대로 · 화면 값 칸은 닫아도 남아 다시 열면 이어짐",
+   "sentence": "다른 탭을 닫아도 지금 화면은 그대로이고, 닫은 화면을 다시 열면 보던 조건이 이어진다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "부품 시험(state/shell.test.ts · shell/tabLimit.test.ts)",
    "id": "test_page_tabs::test_closing_the_active_tab_moves_to_its_right_neighbour",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 껍데기(화면 탭 줄) 웨이브 몫",
-   "sentence": "(closing the active tab moves to its right neighbour)"
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "지금 탭을 닫으면 오른쪽(없으면 왼쪽) 이웃",
+   "sentence": "(closing the active tab moves to its right neighbour)",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "걷기(w3-shell walk 1440 · 390/어둠 · 모듈 — 다시 그려짐 0 · 콘솔 오류 0)",
    "id": "test_page_tabs::test_conditions_survive_a_tab_round_trip",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 껍데기(화면 탭 줄) 웨이브 몫",
-   "sentence": "산출 결과 「표시 방식」은 같은 카드의 「집계 수준」처럼 다른 탭에 갔다 와도 남는다."
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "살려 두기 — 탭을 다녀와도 화면 값(표시 방식 · 집계 수준)이 남는다",
+   "sentence": "산출 결과 「표시 방식」은 같은 카드의 「집계 수준」처럼 다른 탭에 갔다 와도 남는다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "available_equipment_status",
@@ -3991,21 +4000,23 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "부품 시험(state/shell.test.ts · shell/tabLimit.test.ts)",
    "id": "test_page_tabs::test_moving_a_tab_through_the_app_keeps_the_new_order_and_the_page",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 껍데기(화면 탭 줄) 웨이브 몫",
-   "sentence": "끌어서 차례 바꾸기(2026-11-02 사용자 요청) — 고정하지 않은 탭을 옮긴 그림(`order`)이 오면 다음 회차의 data 가 그 차례와 받은 번호(`seq`)를 싣고, 지금 화면은 그대로다. 고정 탭(HOME)은 그림이 어디에 두든 고정 묶음에 남는다."
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "끌기 · Ctrl+Shift+←/→ 로 차례만 바뀌고 지금 화면 그대로 · 고정 탭은 고정 묶음에 남음",
+   "sentence": "끌어서 차례 바꾸기(2026-11-02 사용자 요청) — 고정하지 않은 탭을 옮긴 그림(`order`)이 오면 다음 회차의 data 가 그 차례와 받은 번호(`seq`)를 싣고, 지금 화면은 그대로다. 고정 탭(HOME)은 그림이 어디에 두든 고정 묶음에 남는다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "부품 시험(state/shell.test.ts · shell/tabLimit.test.ts) · 걷기(w3-shell walk 1440 · 390/어둠 · 모듈 — 다시 그려짐 0 · 콘솔 오류 0)",
    "id": "test_page_tabs::test_opening_two_pages_lists_both_with_home_pinned_first",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 껍데기(화면 탭 줄) 웨이브 몫",
-   "sentence": "(opening two pages lists both with home pinned first)"
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "HOME 고정으로 시작 · 연 화면은 끝에 붙음",
+   "sentence": "(opening two pages lists both with home pinned first)",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "available_equipment_status",
@@ -4013,17 +4024,19 @@
    "id": "test_page_tabs::test_past_data_and_scenario_table_drafts_mark_their_tabs_and_the_theme_button",
    "confidence": "하",
    "verdict": "다른 화면",
-   "note": "다른 화면 — 껍데기(화면 탭 줄) 웨이브 몫",
-   "sentence": "테마 단추의 「저장 안 함」 확인도 탭 점과 같은 판정이다 — 전에 빠져 있던 두 초안이 든다."
+   "note": "껍데기 판정 자리는 섰다 — Past Data 초안 · 시나리오 목록 표 초안이 서버 편집본이 아니라(화면 안 상태) GET /shell/changes 에 아직 오지 않는다(그 화면 갈래가 한 줄 더할 몫)",
+   "sentence": "테마 단추의 「저장 안 함」 확인도 탭 점과 같은 판정이다 — 전에 빠져 있던 두 초안이 든다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "부품 시험(state/shell.test.ts · shell/tabLimit.test.ts)",
    "id": "test_page_tabs::test_pinning_and_unpinning_through_the_app_keep_pinned_tabs_left",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 껍데기(화면 탭 줄) 웨이브 몫",
-   "sentence": "고정한 탭은 왼쪽으로 가고 × 가 없다. HOME 도 고정을 풀면 닫힌다. 다른 화면으로 옮겨도 고정은 남고, 닫은 HOME 을 사이드바로 다시 열면 끝에 고정 없이 붙는다."
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "고정한 탭은 왼쪽 · × 없음, 고정을 풀면 닫을 수 있고 다시 열면 끝에 고정 없이 붙는다(state/shell.ts togglePin · open)",
+   "sentence": "고정한 탭은 왼쪽으로 가고 × 가 없다. HOME 도 고정을 풀면 닫힌다. 다른 화면으로 옮겨도 고정은 남고, 닫은 HOME 을 사이드바로 다시 열면 끝에 고정 없이 붙는다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "available_equipment_status",
@@ -4036,21 +4049,23 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "걷기(w3-shell walk 1440 · 390/어둠 · 모듈 — 다시 그려짐 0 · 콘솔 오류 0)",
    "id": "test_page_tabs::test_reentering_an_open_tab_marks_reentry_but_a_new_page_does_not",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 껍데기(화면 탭 줄) 웨이브 몫",
-   "sentence": "(reentering an open tab marks reentry but a new page does not)"
+   "confidence": "상",
+   "verdict": "장치",
+   "note": "다시 들어옴 표지는 Streamlit 회차 장치 — 새 앱은 탭을 살려 두어 필요 없음",
+   "sentence": "(reentering an open tab marks reentry but a new page does not)",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "걷기(w3-shell walk 1440 · 390/어둠 · 모듈 — 다시 그려짐 0 · 콘솔 오류 0)",
    "id": "test_page_tabs::test_the_scenario_management_tab_is_remembered_across_a_tab_round_trip",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 껍데기(화면 탭 줄) 웨이브 몫",
-   "sentence": "(the scenario management tab is remembered across a tab round trip)"
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "시나리오 관리 안쪽 탭은 화면 값 칸(tab) — 탭을 다녀와도 남음",
+   "sentence": "(the scenario management tab is remembered across a tab round trip)",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "available_equipment_status",
@@ -4063,12 +4078,13 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_shell_changes.py — 지금 change_summary.session_changes · page_unsaved_marks 를 대역 세션으로 돌려 같은 글 · 차례)",
    "id": "test_page_tabs::test_unsaved_equipment_edits_mark_both_equipment_tabs",
-   "confidence": "상",
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 껍데기(화면 탭 줄) 웨이브 몫",
-   "sentence": "(unsaved equipment edits mark both equipment tabs)"
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "설비 마스터 편집본(summary total > 0) · Space 편집본(설비 버퍼 · 층 값 · FAB 대기)이 있으면 가용설비 현황 · Space 현황 두 탭에 「저장하지 않은 설비 편집」(api/shell_changes._equipment_facts) — 글은 서버 시험, 편집본 모으기는 코드로 봄",
+   "sentence": "(unsaved equipment edits mark both equipment tabs)",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "available_equipment_status",

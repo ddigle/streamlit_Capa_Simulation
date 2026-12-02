@@ -4,8 +4,9 @@
  "summary": {
   "해당 없음": 16,
   "장치": 1,
-  "다른 화면": 5,
-  "부분": 1
+  "다른 화면": 4,
+  "부분": 1,
+  "통과": 1
  },
  "rows": [
   {
@@ -154,12 +155,13 @@
   },
   {
    "owner": "capa_chatbot",
-   "evidence": "",
+   "evidence": "부품 시험(state/shell.test.ts · shell/tabLimit.test.ts)",
    "id": "test_page_tabs::test_an_eleventh_page_is_refused_and_the_previous_page_stays",
    "confidence": "상",
-   "verdict": "다른 화면",
-   "note": "그 화면 · 바깥 틀 갈래 몫(이 화면 웨이브 밖)",
-   "sentence": "(an eleventh page is refused and the previous page stays)"
+   "verdict": "통과",
+   "note": "상한 10 — 열지 않고 TAB-01 알림 · 지금 화면 그대로",
+   "sentence": "(an eleventh page is refused and the previous page stays)",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "capa_chatbot",

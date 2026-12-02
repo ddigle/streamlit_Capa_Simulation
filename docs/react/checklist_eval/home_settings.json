@@ -899,8 +899,9 @@
    "id": "test_page_tabs::test_a_manual_downtime_draft_marks_the_equipment_tab_and_the_change_chip_from_any_page",
    "confidence": "상",
    "verdict": "다른 화면",
-   "note": "가용설비 현황(그 화면 갈래)",
-   "sentence": "가용설비 현황 Preference 「입력 비가동」 초안은 세션 칸이라 화면을 옮겨도 남지만 새로고침 · 테마 전환에는 사라진다(2026-11-19 사용자 요청). 어느 화면에서나 가용설비 현황 탭에 점, 머리 변경 칩 「저장 안 함」 에 Preference 탭을 가리키는 한 줄이 선다."
+   "note": "껍데기 판정 자리는 섰다 — 입력 비가동 초안(가용설비 Preference)이 새 앱에 아직 없어 그 줄(탭 Preference 가리킴)을 더할 원천이 없다(가용설비 갈래 몫)",
+   "sentence": "가용설비 현황 Preference 「입력 비가동」 초안은 세션 칸이라 화면을 옮겨도 남지만 새로고침 · 테마 전환에는 사라진다(2026-11-19 사용자 요청). 어느 화면에서나 가용설비 현황 탭에 점, 머리 변경 칩 「저장 안 함」 에 Preference 탭을 가리키는 한 줄이 선다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home_settings",

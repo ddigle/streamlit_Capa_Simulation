@@ -52,6 +52,7 @@ describe('화면 탭 곁 표지', () => {
       <PageTabs
         tabs={[
           { key: 'home', label: 'HOME', icon: 'home', pinned: true, implementing: false, title: 'HOME' },
+          { key: 'wip_status', label: '표준 대비 재공 현황', icon: null, pinned: false, implementing: true, wipTitle: '구현 중 — 재공 실적 DB 미연결' },
           { key: 'voc', label: 'VOC', icon: null, pinned: false, implementing: false, title: 'VOC', dirty: '적어 둔 답변 2건' },
           {
             key: 'calculation_result',
@@ -77,6 +78,7 @@ describe('화면 탭 곁 표지', () => {
     expect(voc.textContent).toContain('저장·적용하지 않은 것이 있습니다')
     const home = view.container.querySelector('[data-tab="home"] [role="tab"]') as HTMLElement
     expect(home.querySelector('.capa-page-tab-dot')).toBeNull()
+    expect(view.container.querySelector('[data-tab="wip_status"] .capa-wip')?.getAttribute('title')).toBe('구현 중 — 재공 실적 DB 미연결')
     const proc = view.container.querySelector('[data-tab="calculation_result"] .capa-page-tab-proc') as HTMLElement
     expect(proc.getAttribute('data-miss')).toBe('true')
     expect(proc.getAttribute('title')).toContain('PMC 는 이 화면에 없음')

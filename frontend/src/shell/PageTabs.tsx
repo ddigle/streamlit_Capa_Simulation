@@ -12,6 +12,8 @@ export type TabView = {
   icon: string | null
   pinned: boolean
   implementing: boolean
+  /** 「구현중」 표지 풍선(지금 wip_title). */
+  wipTitle?: string | undefined
   /** 탭 풍선의 화면 제목(사이드바 이름 — 지금 _tooltip 의 spec.title). 없으면 이름. */
   title?: string | undefined
   /** 저장 · 적용하지 않은 것(풍선 꼬리 — 「적어 둔 답변 2건」). 있으면 주황 점(지금 is-dirty). */
@@ -131,7 +133,11 @@ export function PageTabs(props: {
                   <span className="capa-sr-only"> {tab.proc.title}</span>
                 </span>
               ) : null}
-              {tab.implementing ? <span className="capa-wip">{props.texts.wip}</span> : null}
+              {tab.implementing ? (
+                <span className="capa-wip" title={tab.wipTitle || undefined}>
+                  {props.texts.wip}
+                </span>
+              ) : null}
               {tab.dirty ? (
                 <>
                   <span className="capa-page-tab-dot" aria-hidden="true" />

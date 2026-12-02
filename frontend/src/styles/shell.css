@@ -1017,6 +1017,8 @@ a {
   position: fixed;
   z-index: 60;
   display: grid;
+  /* 찾기 칸 아래 목록이 판 높이 안에서 스크롤한다(목록이 길면 판 밖으로 넘치지 않게). */
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 6px;
   max-height: min(60vh, 420px);
   padding: 8px;

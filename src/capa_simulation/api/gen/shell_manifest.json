@@ -19,7 +19,8 @@
    "implementing": false,
    "unfinished": false,
    "pending_source": null,
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": ""
   },
   {
    "id": "capa_chatbot",
@@ -39,7 +40,8 @@
    "implementing": true,
    "unfinished": true,
    "pending_source": "LLM API · Capa 데이터",
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": "구현 중 — LLM API · Capa 데이터 미연결"
   },
   {
    "id": "scenario_management",
@@ -59,7 +61,8 @@
    "implementing": false,
    "unfinished": false,
    "pending_source": null,
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": ""
   },
   {
    "id": "static_capa",
@@ -79,7 +82,8 @@
    "implementing": false,
    "unfinished": false,
    "pending_source": null,
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": ""
   },
   {
    "id": "load_conversion",
@@ -99,7 +103,8 @@
    "implementing": false,
    "unfinished": false,
    "pending_source": null,
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": ""
   },
   {
    "id": "reference_data",
@@ -119,7 +124,8 @@
    "implementing": false,
    "unfinished": false,
    "pending_source": null,
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": ""
   },
   {
    "id": "calculation_result",
@@ -139,7 +145,8 @@
    "implementing": false,
    "unfinished": false,
    "pending_source": null,
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": ""
   },
   {
    "id": "standard_target_capa",
@@ -159,7 +166,8 @@
    "implementing": false,
    "unfinished": false,
    "pending_source": null,
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": ""
   },
   {
    "id": "execution_management",
@@ -179,7 +187,8 @@
    "implementing": false,
    "unfinished": false,
    "pending_source": null,
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": ""
   },
   {
    "id": "process_capa_detail",
@@ -199,7 +208,8 @@
    "implementing": false,
    "unfinished": false,
    "pending_source": null,
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": ""
   },
   {
    "id": "required_shortening",
@@ -219,7 +229,8 @@
    "implementing": false,
    "unfinished": false,
    "pending_source": null,
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": ""
   },
   {
    "id": "constraint_simulation",
@@ -239,7 +250,8 @@
    "implementing": false,
    "unfinished": false,
    "pending_source": null,
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": ""
   },
   {
    "id": "available_equipment_status",
@@ -286,7 +298,8 @@
    "implementing": false,
    "unfinished": false,
    "pending_source": null,
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": ""
   },
   {
    "id": "space_status",
@@ -316,7 +329,8 @@
    "implementing": false,
    "unfinished": false,
    "pending_source": null,
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": ""
   },
   {
    "id": "actual_efficiency",
@@ -336,7 +350,8 @@
    "implementing": true,
    "unfinished": true,
    "pending_source": "생산이력 DB",
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": "구현 중 — 생산이력 DB 미연결"
   },
   {
    "id": "actual_upeh",
@@ -356,7 +371,8 @@
    "implementing": true,
    "unfinished": true,
    "pending_source": "생산이력 DB",
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": "구현 중 — 생산이력 DB 미연결"
   },
   {
    "id": "yield_actual",
@@ -376,7 +392,8 @@
    "implementing": true,
    "unfinished": true,
    "pending_source": "수율 실적 DB",
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": "구현 중 — 수율 실적 DB 미연결"
   },
   {
    "id": "production_progress",
@@ -396,7 +413,8 @@
    "implementing": true,
    "unfinished": true,
    "pending_source": null,
-   "in_progress": true
+   "in_progress": true,
+   "wip_title": "구현 중"
   },
   {
    "id": "production_sample_1",
@@ -416,7 +434,8 @@
    "implementing": true,
    "unfinished": true,
    "pending_source": null,
-   "in_progress": true
+   "in_progress": true,
+   "wip_title": "구현 중"
   },
   {
    "id": "production_sample_2",
@@ -436,7 +455,8 @@
    "implementing": true,
    "unfinished": true,
    "pending_source": null,
-   "in_progress": true
+   "in_progress": true,
+   "wip_title": "구현 중"
   },
   {
    "id": "production_sample_3",
@@ -456,7 +476,8 @@
    "implementing": true,
    "unfinished": true,
    "pending_source": null,
-   "in_progress": true
+   "in_progress": true,
+   "wip_title": "구현 중"
   },
   {
    "id": "reference_integrity",
@@ -476,7 +497,8 @@
    "implementing": true,
    "unfinished": true,
    "pending_source": "실적 DB",
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": "구현 중 — 실적 DB 미연결"
   },
   {
    "id": "wip_status",
@@ -496,7 +518,8 @@
    "implementing": true,
    "unfinished": true,
    "pending_source": "재공 실적 DB",
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": "구현 중 — 재공 실적 DB 미연결"
   },
   {
    "id": "internal_modules",
@@ -516,7 +539,8 @@
    "implementing": false,
    "unfinished": false,
    "pending_source": null,
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": ""
   },
   {
    "id": "admin_area",
@@ -562,7 +586,8 @@
    "implementing": false,
    "unfinished": false,
    "pending_source": null,
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": ""
   },
   {
    "id": "voc",
@@ -582,7 +607,8 @@
    "implementing": false,
    "unfinished": false,
    "pending_source": null,
-   "in_progress": false
+   "in_progress": false,
+   "wip_title": ""
   }
  ],
  "home": "home",

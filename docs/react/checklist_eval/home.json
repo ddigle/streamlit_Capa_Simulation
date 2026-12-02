@@ -2,13 +2,15 @@
  "about": "HOME 점검표 처분 기록(React 판 2차 · 화면 갈래 home-view, 2026-12-02). 보기 몫(test_home_page · 칩 · 공정 필터 · 시나리오 바꿈 · 요약 엑셀 등)은 항목마다 손으로 가르고, HOME 설정 팝업(쓰기) 몫은 「다른 화면」(설정 갈래), 다른 화면 · 바깥 틀 파일은 파일 단위로 가른다. 낱말: 통과 · 부분 · 장면(표본에 없는 장면 — 같은 함수) · 장치(Streamlit 회차 · 캐시 장치 — 새 서버에 없음) · 코드 · 다른 화면 · 미확인(이 웨이브 몫 — 확인 못 함) · 미구현(이 웨이브 몫 — 짓지 않음, 실패). 근거: 브라우저(머리 없는 Chrome C01–C21) · 서버 시험(tests/test_web_home_view.py) · 지문(등록표 덩이 대조) · 엑셀 대조 · 같은 함수 · 단위 시험(home.test.ts).",
  "scope": "HOME 604항목 전부",
  "summary": {
-  "다른 화면": 464,
-  "부분": 28,
-  "장치": 34,
-  "통과": 58,
+  "다른 화면": 441,
+  "부분": 32,
+  "장치": 36,
+  "통과": 73,
   "미확인": 4,
   "미구현": 5,
-  "장면": 11
+  "장면": 11,
+  "해당 없음": 1,
+  "코드": 1
  },
  "rows": [
   {
@@ -2672,26 +2674,29 @@
    "id": "test_page_tabs::test_a_floor_state_draft_marks_the_space_tab_everywhere_and_never_asks_before_leaving",
    "confidence": "상",
    "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
-   "sentence": "Space 층 사용 편집 초안은 편집 중인가 · 초안 모두 위젯 밖 세션 칸이라 화면을 떠나도 남는다 (2026-11-19 보드 m19-e2e-space-leave (나)) — 입력 비가동 초안처럼 **어느 화면에서나** Space 탭에 점을 찍고, 탭 줄 떠나기 확인에는 넣지 않는다(잃을 것이 없다 — UI-STA-02). 토글 위젯 상태가 없어도(다른 "
+   "note": "껍데기 판정 자리(GET /shell/changes · 탭 점 · 변경 칩)는 섰다 — Space 층 사용 편집 초안이 새 앱 서버 편집본에 아직 없어 그 줄을 더할 원천이 없다(Space 갈래 몫)",
+   "sentence": "Space 층 사용 편집 초안은 편집 중인가 · 초안 모두 위젯 밖 세션 칸이라 화면을 떠나도 남는다 (2026-11-19 보드 m19-e2e-space-leave (나)) — 입력 비가동 초안처럼 **어느 화면에서나** Space 탭에 점을 찍고, 탭 줄 떠나기 확인에는 넣지 않는다(잃을 것이 없다 — UI-STA-02). 토글 위젯 상태가 없어도(다른 ",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 서버 시험(tests/test_web_shell_changes.py — 지금 change_summary.session_changes · page_unsaved_marks 를 대역 세션으로 돌려 같은 글 · 차례)",
    "id": "test_page_tabs::test_a_kept_voc_reply_marks_the_voc_tab_and_the_change_chip_from_any_page",
    "confidence": "상",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
-   "sentence": "VOC 「적어 둔 답변」 은 세션 칸이라 화면을 옮겨도 남지만 새로고침 · 테마 전환에는 사라진다 — 「잃을 것」 이다(아침 보드 X1). 어느 화면에서나 VOC 탭에 점, 머리 변경 칩 「저장 안 함」 에 한 줄이 선다. 떠나도 남으므로 떠나기 확인 글에는 들지 않는다. 닫으면 둘 다 걷힌다."
+   "verdict": "통과",
+   "note": "VOC 탭 점(풍선 「VOC — 적어 둔 답변 1건」) · 머리 변경 칩 「변경 1건 — VOC 적어 둔 답변」 · 판 「저장 안 함」 줄, 닫으면 둘 다 걷힘",
+   "sentence": "VOC 「적어 둔 답변」 은 세션 칸이라 화면을 옮겨도 남지만 새로고침 · 테마 전환에는 사라진다 — 「잃을 것」 이다(아침 보드 X1). 어느 화면에서나 VOC 탭에 점, 머리 변경 칩 「저장 안 함」 에 한 줄이 선다. 떠나도 남으므로 떠나기 확인 글에는 들지 않는다. 닫으면 둘 다 걷힌다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 서버 시험(tests/test_web_shell_changes.py — 지금 change_summary.session_changes · page_unsaved_marks 를 대역 세션으로 돌려 같은 글 · 차례)",
    "id": "test_page_tabs::test_a_kept_voc_reply_marks_the_voc_tab_and_the_theme_button",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
-   "sentence": "적어 둔 답변이 있으면 다른 화면에서도 VOC 탭에 점이 서고 테마 단추 · 떠나기 확인 표지가 선다 — 새로고침 · 테마 전환이 확인 없이 지우지 않는다(아침 보드 X1)."
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "VOC 탭 점 · 떠나기 확인(beforeunload — 새로고침 · 탭 닫기는 묻는다). 테마 단추는 새 앱에서 새로고침하지 않아 잃을 것이 없어 묻지 않는다(가정)",
+   "sentence": "적어 둔 답변이 있으면 다른 화면에서도 VOC 탭에 점이 서고 테마 단추 · 떠나기 확인 표지가 선다 — 새로고침 · 테마 전환이 확인 없이 지우지 않는다(아침 보드 X1).",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
@@ -2699,17 +2704,19 @@
    "id": "test_page_tabs::test_a_manual_downtime_draft_marks_the_equipment_tab_and_the_change_chip_from_any_page",
    "confidence": "상",
    "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
-   "sentence": "가용설비 현황 Preference 「입력 비가동」 초안은 세션 칸이라 화면을 옮겨도 남지만 새로고침 · 테마 전환에는 사라진다(2026-11-19 사용자 요청). 어느 화면에서나 가용설비 현황 탭에 점, 머리 변경 칩 「저장 안 함」 에 Preference 탭을 가리키는 한 줄이 선다. 떠나도 남으므로 떠나기 확인 글에는 들지 않는다(설계 규칙 UI-STA"
+   "note": "껍데기 판정 자리는 섰다 — 입력 비가동 초안(가용설비 Preference)이 새 앱에 아직 없어 그 줄(탭 Preference 가리킴)을 더할 원천이 없다(가용설비 갈래 몫)",
+   "sentence": "가용설비 현황 Preference 「입력 비가동」 초안은 세션 칸이라 화면을 옮겨도 남지만 새로고침 · 테마 전환에는 사라진다(2026-11-19 사용자 요청). 어느 화면에서나 가용설비 현황 탭에 점, 머리 변경 칩 「저장 안 함」 에 Preference 탭을 가리키는 한 줄이 선다. 떠나도 남으므로 떠나기 확인 글에는 들지 않는다(설계 규칙 UI-STA",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "걷기(w3-shell walk 1440 · 390/어둠 · 모듈 — 다시 그려짐 0 · 콘솔 오류 0) · 부품 시험(state/shell.test.ts · shell/tabLimit.test.ts)",
    "id": "test_page_tabs::test_a_module_page_becomes_a_tab_without_server_paths",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
-   "sentence": "(a module page becomes a tab without server paths)"
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "모듈 주소(mod-…)도 탭 열쇠 — 서버 경로 없이 탭이 선다",
+   "sentence": "(a module page becomes a tab without server paths)",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
@@ -2731,39 +2738,43 @@
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "부품 시험(state/shell.test.ts · shell/tabLimit.test.ts) · 코드(state/screenValues)",
    "id": "test_page_tabs::test_closing_a_background_tab_keeps_the_page_and_its_conditions",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
-   "sentence": "다른 탭을 닫아도 지금 화면은 그대로이고, 닫은 화면을 다시 열면 보던 조건이 이어진다."
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "다른 탭을 닫아도 지금 화면 그대로 · 화면 값 칸은 닫아도 남아 다시 열면 이어짐",
+   "sentence": "다른 탭을 닫아도 지금 화면은 그대로이고, 닫은 화면을 다시 열면 보던 조건이 이어진다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "부품 시험(state/shell.test.ts · shell/tabLimit.test.ts)",
    "id": "test_page_tabs::test_closing_the_active_tab_moves_to_its_right_neighbour",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
-   "sentence": "(closing the active tab moves to its right neighbour)"
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "지금 탭을 닫으면 오른쪽(없으면 왼쪽) 이웃",
+   "sentence": "(closing the active tab moves to its right neighbour)",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "걷기(w3-shell walk 1440 · 390/어둠 · 모듈 — 다시 그려짐 0 · 콘솔 오류 0)",
    "id": "test_page_tabs::test_conditions_survive_a_tab_round_trip",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
-   "sentence": "산출 결과 「표시 방식」은 같은 카드의 「집계 수준」처럼 다른 탭에 갔다 와도 남는다."
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "살려 두기 — 탭을 다녀와도 화면 값(표시 방식 · 집계 수준)이 남는다",
+   "sentence": "산출 결과 「표시 방식」은 같은 카드의 「집계 수준」처럼 다른 탭에 갔다 와도 남는다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 걷기(w3-shell walk 1440 · 390/어둠 · 모듈 — 다시 그려짐 0 · 콘솔 오류 0)",
    "id": "test_page_tabs::test_editor_edits_mark_only_the_current_tab_and_ask_before_leaving",
    "confidence": "상",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
-   "sentence": "편집표 편집은 위젯 상태라 화면을 떠나면 사라진다 — 지금 탭에만 찍고 떠날 때 묻는다."
+   "verdict": "해당 없음",
+   "note": "편집표 적용 전 편집이 화면을 떠나면 사라지는 일은 새 앱에 없다 — 탭을 살려 두고 편집 표 초안이 서버 편집본이라 화면 이동은 묻지 않는다(UI-STA-02). 그 편집은 「저장 안 함」 줄 · 탭 점으로 남는다",
+   "sentence": "편집표 편집은 위젯 상태라 화면을 떠나면 사라진다 — 지금 탭에만 찍고 떠날 때 묻는다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
@@ -2776,21 +2787,23 @@
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "부품 시험(state/shell.test.ts · shell/tabLimit.test.ts)",
    "id": "test_page_tabs::test_moving_a_tab_through_the_app_keeps_the_new_order_and_the_page",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
-   "sentence": "끌어서 차례 바꾸기(2026-11-02 사용자 요청) — 고정하지 않은 탭을 옮긴 그림(`order`)이 오면 다음 회차의 data 가 그 차례와 받은 번호(`seq`)를 싣고, 지금 화면은 그대로다. 고정 탭(HOME)은 그림이 어디에 두든 고정 묶음에 남는다."
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "끌기 · Ctrl+Shift+←/→ 로 차례만 바뀌고 지금 화면 그대로 · 고정 탭은 고정 묶음에 남음",
+   "sentence": "끌어서 차례 바꾸기(2026-11-02 사용자 요청) — 고정하지 않은 탭을 옮긴 그림(`order`)이 오면 다음 회차의 data 가 그 차례와 받은 번호(`seq`)를 싣고, 지금 화면은 그대로다. 고정 탭(HOME)은 그림이 어디에 두든 고정 묶음에 남는다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "부품 시험(state/shell.test.ts · shell/tabLimit.test.ts) · 걷기(w3-shell walk 1440 · 390/어둠 · 모듈 — 다시 그려짐 0 · 콘솔 오류 0)",
    "id": "test_page_tabs::test_opening_two_pages_lists_both_with_home_pinned_first",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
-   "sentence": "(opening two pages lists both with home pinned first)"
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "HOME 고정으로 시작 · 연 화면은 끝에 붙음",
+   "sentence": "(opening two pages lists both with home pinned first)",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
@@ -2798,17 +2811,19 @@
    "id": "test_page_tabs::test_past_data_and_scenario_table_drafts_mark_their_tabs_and_the_theme_button",
    "confidence": "하",
    "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
-   "sentence": "테마 단추의 「저장 안 함」 확인도 탭 점과 같은 판정이다 — 전에 빠져 있던 두 초안이 든다."
+   "note": "껍데기 판정 자리는 섰다 — Past Data 초안 · 시나리오 목록 표 초안이 서버 편집본이 아니라(화면 안 상태) GET /shell/changes 에 아직 오지 않는다(그 화면 갈래가 한 줄 더할 몫)",
+   "sentence": "테마 단추의 「저장 안 함」 확인도 탭 점과 같은 판정이다 — 전에 빠져 있던 두 초안이 든다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "부품 시험(state/shell.test.ts · shell/tabLimit.test.ts)",
    "id": "test_page_tabs::test_pinning_and_unpinning_through_the_app_keep_pinned_tabs_left",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
-   "sentence": "고정한 탭은 왼쪽으로 가고 × 가 없다. HOME 도 고정을 풀면 닫힌다. 다른 화면으로 옮겨도 고정은 남고, 닫은 HOME 을 사이드바로 다시 열면 끝에 고정 없이 붙는다."
+   "confidence": "중",
+   "verdict": "코드",
+   "note": "고정한 탭은 왼쪽 · × 없음, 고정을 풀면 닫을 수 있고 다시 열면 끝에 고정 없이 붙는다(state/shell.ts togglePin · open)",
+   "sentence": "고정한 탭은 왼쪽으로 가고 × 가 없다. HOME 도 고정을 풀면 닫힌다. 다른 화면으로 옮겨도 고정은 남고, 닫은 HOME 을 사이드바로 다시 열면 끝에 고정 없이 붙는다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
@@ -2821,21 +2836,23 @@
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "걷기(w3-shell walk 1440 · 390/어둠 · 모듈 — 다시 그려짐 0 · 콘솔 오류 0)",
    "id": "test_page_tabs::test_reentering_an_open_tab_marks_reentry_but_a_new_page_does_not",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
-   "sentence": "(reentering an open tab marks reentry but a new page does not)"
+   "confidence": "상",
+   "verdict": "장치",
+   "note": "다시 들어옴 표지는 Streamlit 회차 장치 — 새 앱은 탭을 살려 두어 필요 없음",
+   "sentence": "(reentering an open tab marks reentry but a new page does not)",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "걷기(w3-shell walk 1440 · 390/어둠 · 모듈 — 다시 그려짐 0 · 콘솔 오류 0)",
    "id": "test_page_tabs::test_the_scenario_management_tab_is_remembered_across_a_tab_round_trip",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "바깥 틀 몫",
-   "sentence": "(the scenario management tab is remembered across a tab round trip)"
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "시나리오 관리 안쪽 탭은 화면 값 칸(tab) — 탭을 다녀와도 남음",
+   "sentence": "(the scenario management tab is remembered across a tab round trip)",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
@@ -3334,75 +3351,83 @@
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_process_field::test_a_display_name_clashing_with_another_process_reads_like_the_field",
    "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "공용 공정 칸(받는 화면들) 몫",
-   "sentence": "표시명이 그 화면 다른 공정의 원본과 같으면(Shipping Inspection → 「AVI」, AVI 는 따로 있는 공정) 칩 · 판 · 탭 풍선도 값 칸처럼 「AVI (Shipping Inspection)」 으로 가른다 — 맨 「AVI」 는 다른 공정으로 읽힌다(검토 지적). Space 에서 고른 값(보낸 글자 없음)도 같다. 그 화면을 처음 그린 회차"
+   "verdict": "부분",
+   "note": "HOME 이 보낸 글자(공정 필터 팝업 labels)를 칩이 쓴다 — 겹친 표시명 가르기는 보낸 화면 몫",
+   "sentence": "표시명이 그 화면 다른 공정의 원본과 같으면(Shipping Inspection → 「AVI」, AVI 는 따로 있는 공정) 칩 · 판 · 탭 풍선도 값 칸처럼 「AVI (Shipping Inspection)」 으로 가른다 — 맨 「AVI」 는 다른 공정으로 읽힌다(검토 지적). Space 에서 고른 값(보낸 글자 없음)도 같다. 그 화면을 처음 그린 회차",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_process_field::test_a_drawn_display_screen_reads_the_renamed_display_name_not_the_old_sent_one",
    "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "공용 공정 칸(받는 화면들) 몫",
-   "sentence": "표시명 화면에서 고른 뒤 같은 세션에 표시명이 바뀌면(Admin Proc Rename) 그 화면의 머리 칩 · 판 · 탭 풍선도 값 칸처럼 새 이름이다 — 보낸 글자(옛 표시명)가 남아 한 화면에 두 이름이 서지 않는다(2차 보드 Q2-18 · 검토 지적)."
+   "verdict": "부분",
+   "note": "칩 · 판 · 탭 풍선은 보낸 글자를 쓴다 — 같은 탭에서 Admin Proc Rename 뒤에는 그 화면이 다시 보낼 때까지 옛 이름(공용 표시명 프로필 다시 읽기 없음 — 가정)",
+   "sentence": "표시명 화면에서 고른 뒤 같은 세션에 표시명이 바뀌면(Admin Proc Rename) 그 화면의 머리 칩 · 판 · 탭 풍선도 값 칸처럼 새 이름이다 — 보낸 글자(옛 표시명)가 남아 한 화면에 두 이름이 서지 않는다(2차 보드 Q2-18 · 검토 지적).",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch) · 브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠)",
    "id": "test_process_field::test_a_process_this_screen_lacks_shows_everything_and_the_mark_names_it",
-   "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "공용 공정 칸(받는 화면들) 몫",
-   "sentence": "사내는 설비 쪽 공정 이름이 달라 자주 뜬다 — 값은 지우지 않고 전체를 보인다. 이름 줄에는 배지를 달지 않고(P1-6) 표지가 없는 공정을 실어 머리 칩 「1개 이 화면 없음」 · 탭 표지 주황이 말한다."
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "값은 지우지 않고 전체를 보이며 값 칸 아이콘 filter_alt_off · 머리 칩 「1개 이 화면 없음」 · 탭 깔때기 주황",
+   "sentence": "사내는 설비 쪽 공정 이름이 달라 자주 뜬다 — 값은 지우지 않고 전체를 보인다. 이름 줄에는 배지를 달지 않고(P1-6) 표지가 없는 공정을 실어 머리 칩 「1개 이 화면 없음」 · 탭 표지 주황이 말한다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_process_field::test_a_shared_value_from_another_screen_narrows_marks_and_names_its_origin",
-   "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "공용 공정 칸(받는 화면들) 몫",
-   "sentence": "(a shared value from another screen narrows marks and names its origin)"
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "HOME 에서 보낸 값이 공정 Capa 상세 · 산출 결과에 걸리고 값 칸 강조 · 이름 줄 「HOME 에서」",
+   "sentence": "(a shared value from another screen narrows marks and names its origin)",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_process_field::test_a_single_screen_sends_the_process_picked_in_its_field",
-   "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "공용 공정 칸(받는 화면들) 몫",
-   "sentence": "2026-11-09 보드 C2 (가) — 공정 하나만 보는 화면도 사이드바 공정 칸에서 사용자가 직접 고른 공정은 공용 값을 그 하나로 바꾼다(출처 = 그 화면). 그 화면은 같은 공정을 다시 「따라 열지」 않고 값 칸이 강조된다(출처 글은 자기 화면이라 없다)."
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "제약 시뮬레이션 · 공정 Capa 상세 공정 판에서 직접 고른 공정만 공용 값을 그 하나로(출처 = 그 화면) — 같은 공정을 다시 따라 열지 않고 값 칸 강조",
+   "sentence": "2026-11-09 보드 C2 (가) — 공정 하나만 보는 화면도 사이드바 공정 칸에서 사용자가 직접 고른 공정은 공용 값을 그 하나로 바꾼다(출처 = 그 화면). 그 화면은 같은 공정을 다시 「따라 열지」 않고 값 칸이 강조된다(출처 글은 자기 화면이라 없다).",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_process_field::test_a_value_chosen_on_this_screen_carries_no_origin",
-   "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "공용 공정 칸(받는 화면들) 몫",
-   "sentence": "(a value chosen on this screen carries no origin)"
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "이 화면에서 보낸 값은 출처 글이 없다(강조만)",
+   "sentence": "(a value chosen on this screen carries no origin)",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch) · 브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠)",
    "id": "test_process_field::test_a_value_this_screen_lacks_reads_the_display_name_without_a_hidden_mark",
-   "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "공용 공정 칸(받는 화면들) 몫",
-   "sentence": "그 화면 선택지에 없는 값(「n개 이 화면 없음」)은 프로필의 표시명이다 — 선택지로 가른 글자 함수는 선택지 밖 값에 보이지 않는 U+2060 을 붙이므로 그 함수로 적지 않는다."
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "이 화면에 없는 값은 머리 칩 「n개 이 화면 없음」 · 판 「이 화면에 없음」 줄 — 글자는 보낸 표시명(U+2060 없음)",
+   "sentence": "그 화면 선택지에 없는 값(「n개 이 화면 없음」)은 프로필의 표시명이다 — 선택지로 가른 글자 함수는 선택지 밖 값에 보이지 않는 U+2060 을 붙이므로 그 함수로 적지 않는다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_process_field::test_applying_on_a_screen_keeps_values_it_lacks_and_closes",
-   "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "공용 공정 칸(받는 화면들) 몫",
-   "sentence": "(applying on a screen keeps values it lacks and closes)"
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "여러 개 따라감 「적용」 은 이 화면에 없는 값을 남긴다(nextValues — 지금 apply_from_screen)",
+   "sentence": "(applying on a screen keeps values it lacks and closes)",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
@@ -3415,30 +3440,33 @@
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_process_field::test_the_mark_is_the_same_while_the_value_stays",
-   "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "공용 공정 칸(받는 화면들) 몫",
-   "sentence": "표지 · 머리 칩 data 는 값이 그대로면 회차마다 같다(시각 · 카운터 없음) — JS 가 다시 불리지 않는다."
+   "confidence": "상",
+   "verdict": "장치",
+   "note": "회차마다 같은 data 약속은 Streamlit 컴포넌트 장치 — 새 앱은 값이 바뀔 때만 저장소가 바뀐다",
+   "sentence": "표지 · 머리 칩 data 는 값이 그대로면 회차마다 같다(시각 · 카운터 없음) — JS 가 다시 불리지 않는다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_process_field::test_the_marks_tab_title_on_a_display_screen_reads_its_display_names",
    "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "공용 공정 칸(받는 화면들) 몫",
-   "sentence": "Space 에서 고른 값(표시명 없음)이 걸린 표시명 화면의 회차 표지 탭 풍선도 그 화면 표시명이다 — 값 칸 글자와 같다(2차 보드 Q2-18)."
+   "verdict": "부분",
+   "note": "탭 풍선은 보낸 글자 · Space 에서 고르는 길이 아직 없음",
+   "sentence": "Space 에서 고른 값(표시명 없음)이 걸린 표시명 화면의 회차 표지 탭 풍선도 그 화면 표시명이다 — 값 칸 글자와 같다(2차 보드 Q2-18).",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_process_field::test_the_marks_tab_title_reads_this_screens_letters",
    "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "공용 공정 칸(받는 화면들) 몫",
-   "sentence": "값 칸을 그린 회차의 탭 표지(`tab` — 회차 끝에 지금 탭 풍선을 바로잡는다)도 그 화면 글자다 (2차 보드 Q2-17) — 다른 화면이 보낸 표시명이 있어도 Space 는 원본으로 적는다."
+   "verdict": "부분",
+   "note": "탭 풍선은 그 화면이 보낸 글자 — Space 원본 쪽은 Space 가 아직 따르지 않음",
+   "sentence": "값 칸을 그린 회차의 탭 표지(`tab` — 회차 끝에 지금 탭 풍선을 바로잡는다)도 그 화면 글자다 (2차 보드 Q2-17) — 다른 화면이 보낸 표시명이 있어도 Space 는 원본으로 적는다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "home",

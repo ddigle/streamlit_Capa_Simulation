@@ -86,6 +86,15 @@ _SUPPORT = re.compile(
 )
 
 
+def wip_title(spec: navigation.PageSpec) -> str:
+    """구현 중 화면 탭의 「구현중」 표지 풍선 — 샘플을 끈 쪽 글(`page_tabs.WIP_TITLE` · `WIP_SOURCE`)."""
+    if not spec.implementing:
+        return ""
+    if spec.pending_source is None:
+        return page_tabs.WIP_TITLE
+    return page_tabs.WIP_TITLE + page_tabs.WIP_SOURCE.format(source=spec.pending_source)
+
+
 def icon_name(icon: str | None) -> str | None:
     """`:material/rule:` → `rule`. 이모지 등 그 밖의 꼴은 그대로."""
     if not icon:
@@ -177,6 +186,8 @@ def screen(spec: navigation.PageSpec) -> dict[str, Any]:
         "unfinished": spec.unfinished,
         "pending_source": spec.pending_source,
         "in_progress": spec.in_progress,
+        # 「구현중」 표지 풍선(`page_tabs.wip_title` — 새 앱은 「샘플 데이터」 를 끈 모습이라 샘플 꼬리 없음, D7).
+        "wip_title": wip_title(spec),
     }
 
 

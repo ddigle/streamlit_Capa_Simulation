@@ -47,6 +47,12 @@ export function ProcessPicker(props: { options: [string, string][]; current: str
   }, [props.options, query])
 
   if (!anchor) return null
+  // 칸 아래 자리가 모자라면(사이드바 아래쪽 칸 — 제약 시뮬레이션) 칸 위로 펴서 판이 창 안에 머문다.
+  const below = window.innerHeight - anchor.bottom - 12
+  const place =
+    below >= 260
+      ? { top: anchor.bottom + 4, maxHeight: Math.min(420, below) }
+      : { bottom: window.innerHeight - anchor.top + 4, maxHeight: Math.min(420, Math.max(160, anchor.top - 12)) }
   return createPortal(
     <dialog
       open
@@ -54,7 +60,7 @@ export function ProcessPicker(props: { options: [string, string][]; current: str
       ref={panel}
       aria-label="공정"
       data-key="process_detail_process_picker"
-      style={{ left: anchor.left, top: anchor.bottom + 4, width: Math.max(anchor.width, 240) }}
+      style={{ left: anchor.left, width: Math.max(anchor.width, 240), ...place }}
     >
       <div className="pcd-picker-search">
         <Icon name="search" />

@@ -427,7 +427,13 @@ export default function ProcessCapaDetail() {
           shorteningHelp={entry?.shortening_link_help ?? null}
           onGo={go}
           onShortening={openShortening}
-          onGap={() => go(hrefFor('available_equipment_status'))}
+          onGap={() => {
+            // 「Static 대비 일정」 은 Summary 안쪽 탭 — 바깥 · 안쪽 기억 칸을 함께 적고 연다(지금 remembered_tab_key 둘 · 위젯 · 거름은
+            // 건드리지 않는다).
+            writeScreenValue('available_equipment_status', 'tab', 'summary')
+            writeScreenValue('available_equipment_status', 'summaryTab', 'gap')
+            go(hrefFor('available_equipment_status'))
+          }}
         />
       ) : null}
       {blocks.closing ? (

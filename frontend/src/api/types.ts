@@ -97,6 +97,8 @@ export type ScreenDecl = {
   has_condition_cards: boolean
   implementing: boolean
   unfinished: boolean
+  /** 「구현중」 표지 풍선(지금 page_tabs.wip_title — 「구현 중 — 생산이력 DB 미연결」). */
+  wip_title?: string
 }
 
 export type Manifest = {

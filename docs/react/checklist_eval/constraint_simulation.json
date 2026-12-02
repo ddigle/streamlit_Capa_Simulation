@@ -4,10 +4,10 @@
  "summary": {
   "장치": 10,
   "장면": 15,
-  "통과": 53,
-  "다른 화면": 8,
+  "통과": 56,
+  "다른 화면": 7,
   "미구현": 10,
-  "부분": 4,
+  "부분": 2,
   "코드": 8
  },
  "rows": [
@@ -616,12 +616,13 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "브라우저(browse_cs.py · 새 앱 8713)",
+   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · lane constraint-sim(w3-shell 사본)",
    "id": "test_constraint_simulation_page::test_the_process_is_the_shared_single_choice_field_in_the_conditions_panel",
-   "confidence": "중",
-   "verdict": "부분",
-   "note": "공정 줄은 패널 바로 밑 같은 꼴 고르기(카드 밖) — 공용 값 · 팝업은 껍데기 몫",
-   "sentence": "공정은 카드의 상자가 아니라 조회 조건 패널의 공정 값 칸(하나 고름 — 공용 공정 칸)이다. 글자는 지금 공정이고 카드에는 공정 상자가 없다(2026-11-08 사용자 답 P1)."
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "공정 줄은 껍데기 조건 패널 칸(강조 · 출처) + 공정 판(하나 고름) — 화면 쪽 고르기 줄 걷음",
+   "sentence": "공정은 카드의 상자가 아니라 조회 조건 패널의 공정 값 칸(하나 고름 — 공용 공정 칸)이다. 글자는 지금 공정이고 카드에는 공정 상자가 없다(2026-11-08 사용자 답 P1).",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "constraint_simulation",
@@ -652,12 +653,13 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "브라우저(browse_cs.py · 새 앱 8713) · 서버 시험(tests/test_web_constraint_simulation.py)",
+   "evidence": "코드 · 부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_constraint_simulation_page::test_the_schedule_mode_follows_the_same_shared_process",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "두 모드가 화면의 공정 고르기 하나를 나눔 — 공용 공정 값을 따라 여는 것은 껍데기 몫",
-   "sentence": "두 모드는 공정 칸을 나눈다 — 「개조 일정」 모드도 같은 값 칸이고 공용 공정을 따라 연다."
+   "verdict": "통과",
+   "note": "두 모드가 같은 공정 칸(조건 conditions.process)을 나누고 공용 값을 따라 연다(followSingle)",
+   "sentence": "두 모드는 공정 칸을 나눈다 — 「개조 일정」 모드도 같은 값 칸이고 공용 공정을 따라 연다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "constraint_simulation",
@@ -940,12 +942,13 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "",
+   "evidence": "브라우저(w3-shell/shell_check.py 47/47 — 1440 · 390/어둠) · 부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
    "id": "test_page_tabs::test_screens_that_follow_the_shared_process_carry_a_funnel_mark",
    "confidence": "상",
-   "verdict": "다른 화면",
-   "note": "껍데기 화면 탭 표지",
-   "sentence": "화면 탭 표지(2026-11-09 보드 C1 (라)) — 공용 공정 값이 있을 때 따라가는 화면(선언 한 곳 `shared_process.FOLLOWERS`)의 탭에만 선다. 아직 그리지 않은 화면은 청록(`miss` 거짓), 마지막으로 그린 선택지에 없는 공정이 있으면 주황이고 풍선이 그 공정을 풀어 쓴다. 하나 따라감 화면은 값이 하나일 때만 따른다."
+   "verdict": "통과",
+   "note": "하나 따라감 — 값이 하나일 때만 깔때기(공정 Capa 상세 · 제약 시뮬레이션 탭)",
+   "sentence": "화면 탭 표지(2026-11-09 보드 C1 (라)) — 공용 공정 값이 있을 때 따라가는 화면(선언 한 곳 `shared_process.FOLLOWERS`)의 탭에만 선다. 아직 그리지 않은 화면은 청록(`miss` 거짓), 마지막으로 그린 선택지에 없는 공정이 있으면 주황이고 풍선이 그 공정을 풀어 쓴다. 하나 따라감 화면은 값이 하나일 때만 따른다.",
+   "by": "r3/shell(3차 바깥 틀)"
   },
   {
    "owner": "constraint_simulation",
