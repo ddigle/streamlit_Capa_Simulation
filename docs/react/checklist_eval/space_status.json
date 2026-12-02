@@ -1,10 +1,10 @@
 {
  "about": "React 판 점검표 처분 기록 — Space 현황 웨이브(2026-12-02). 처분 기준은 Static Capa 기록과 같다. 「확인 안 함」 은 판정 문장만 있는 항목 가운데 이 판에서 손으로 보지 않은 것이다.",
- "scope": "Space 현황 447항목 전부(점검표 space_status.json)",
+ "scope": "Space 현황 448항목 전부(점검표 space_status.json)",
  "summary": {
   "다른 화면": 212,
   "실패": 93,
-  "통과": 36,
+  "통과": 37,
   "부분": 15,
   "장면": 26,
   "코드": 40,
@@ -4034,6 +4034,15 @@
    "verdict": "다른 화면",
    "note": "Streamlit 위젯 세대 장치",
    "sentence": "(an edited seeded field keeps what was typed)"
+  },
+  {
+   "owner": "space_status",
+   "evidence": "머리 없는 브라우저 w3-mainsync print_check 19/19 · tests/test_web_space_editor.py(층 보기 data 견줌 · print-note 창구) · SpaceStatus.test.tsx(printNote)",
+   "id": "test_space_layout_print::test_the_floor_view_carries_the_print_material_and_left_out_names_reach_the_alarm",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "data print 는 진입 함수 그대로(화면 data 와 통째로 같음 — 어두운 테마도 밝은 팔레트 · 색 표 37). printNote 는 그린 epoch 값만 창구 POST …/print-note(print_note_text)로 보내 알림 — 인쇄 실패(FL-04)는 브라우저에서 끝까지 봤고, 빠진 설비명(FL-02)은 합성 표본에서 서지 않아 창구 · 프런트 시험으로 봤다.",
+   "sentence": "층 보기 data `print` 는 제목 칸 낱말(층 이름을 채운 제목 · 값 자리 남은 기준일)과 밝은 팔레트를 싣고, 브라우저가 빠진 설비명을 알려 오면 알림창 · Alarm 한 마디다. 옛 epoch 값 · 알릴 것 없는 값은 버린다."
   }
  ]
 }
