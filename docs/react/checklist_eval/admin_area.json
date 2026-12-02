@@ -2806,7 +2806,7 @@
    "id": "test_module_runtime::test_without_modules_the_sidebar_is_unchanged",
    "confidence": "상",
    "verdict": "통과",
-   "note": "모듈 뿌리 없음 — Admin 에 「모듈 상태」 단추 없음 · 사이드바 모듈 상자 없음(상자 창구 box None)",
+   "note": "모듈 뿌리 없음 — Admin 에 「모듈 상태」 단추 없음 · 사이드바 모듈 상자(internal_modules_box) 0개(모듈 견본 판은 1개 — 대조)",
    "sentence": "모듈이 없으면(사외는 늘 그렇다) 상자도 Admin 펼침도 없다 — 사이드바가 바탕과 같다."
   },
   {

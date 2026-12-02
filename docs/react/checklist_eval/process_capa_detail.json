@@ -4,9 +4,9 @@
  "summary": {
   "다른 화면": 83,
   "장치": 14,
-  "통과": 74,
+  "통과": 73,
   "장면": 11,
-  "부분": 6,
+  "부분": 7,
   "코드": 1
  },
  "rows": [
@@ -718,7 +718,7 @@
    "id": "test_equipment_scenario_screens::test_a_home_visit_to_the_detail_stays_official_and_locks_the_row",
    "confidence": "상",
    "verdict": "통과",
-   "note": "세션 셋업 가속안 r3 인데 HOME 칸으로 연 상세는 공식(운영 일정 · r3 (고정)) — 값 칸 꺼짐 · 줄 아래 표지 「HOME 칸 방문 · 공식 고정」 풍선(HOME_VISIT_LOCK_REASON — 4차가 잠근 꼴로 고침), 탭을 다녀와도 고정",
+   "note": "세션 셋업 가속안 r3 인데 HOME 칸으로 연 상세는 공식(운영 일정 · r3 (고정)) — 값 칸 꺼짐 · 줄 아래 표지 「HOME 칸 방문 · 공식 고정」 풍선(HOME_VISIT_LOCK_REASON — 4차가 잠근 꼴로 고침), 다른 탭을 다녀와도 고정, 탭을 닫고 사이드바로 다시 열면 셋업 가속안 · r3(켜짐 · 표지 없음)",
    "sentence": "세션이 가정(셋업 실무)이어도 HOME 칸으로 들어온 공정 Capa 상세는 공식이고 줄이 잠긴다. 같은 화면에서 다시 돌아도(◀▶ 와 같은 회차) 공식이고, 그 화면 탭이 열린 채 다른 화면에 갔다 와도 이어 보아 공식이다(2026-10-24 페이지 탭). 탭을 닫고 새로 들어오면 세션"
   },
   {
@@ -1226,9 +1226,9 @@
    "owner": "process_capa_detail",
    "evidence": "worklog react-trial/w4-small-gaps/tools/check_cs03.py(사이드바 팝업으로 공식 아닌 설비 쌍 → HOME 그림 칸 실제 누름 → 상세 → 머리 링크 — 머리 없는 Chrome)",
    "id": "test_process_capa_detail_page::test_the_home_transfer_slot_opens_the_cell_and_shows_the_origin_band",
-   "confidence": "상",
-   "verdict": "통과",
-   "note": "HOME 그림 칸 실제 누름 → 그 공정 · 그 달(process · month · from=home) · 출처 띠 「HOME 26.11 칸에서 열었습니다 · 설비는 공식 v3 기준」",
+   "confidence": "중",
+   "verdict": "부분",
+   "note": "HOME 그림 칸 실제 누름 → 그 공정 · 그 달(process · month · from=home)과 출처 띠는 선다 — 다만 띠가 「HOME 26.11 칸에서 열었습니다 · 설비는 공식 v3 기준」 로 구획 이름 · 「표시 n% = 원 확보율 + 보정」 이 없다: HOME 이 라우터 상태(homeCell — 확보율 · 보정, 구획 이름은 싣지 않음)만 넘기고 상세가 그것을 h_* 질의로 옮기지 않는다(서버는 h_* 를 받으면 같은 띠)",
    "sentence": "(the home transfer slot opens the cell and shows the origin band)"
   },
   {
