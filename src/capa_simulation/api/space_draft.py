@@ -921,9 +921,20 @@ def _save_fab(database: str, draft: SpaceDraft) -> bool:
     return wrote
 
 
-def save(context: SpaceContext, draft: SpaceDraft, note: str, saved_by: str | None) -> str:
+@dataclass(frozen=True)
+class Saved:
+    """「배치 저장」 결과 — 알림 글과, 이 저장이 쌍을 든 탭의 시나리오에 새 일정 리비전을 썼으면
+    옮길 쌍(`follow` — 지금 앱은 저장한 세션이 새 리비전으로 옮는다, `follow_after_save`)."""
+
+    message: str
+    follow: dict[str, str] | None = None
+
+
+def save(context: SpaceContext, draft: SpaceDraft, note: str, saved_by: str | None) -> Saved:
     """「배치 저장」 — 지금 `save_equipment_buffer`(FAB 먼저 · 설비 · 층 값 한 트랜잭션)와 같은
-    벽 · 차례 · 글. 저장하지 않으면 `SaveRefused`(글), 등급 거절은 그대로 올린다."""
+    벽 · 차례 · 글. 저장하지 않으면 `SaveRefused`(글), 등급 거절은 그대로 올린다. 가정 배치처럼 그
+    시나리오에 새 일정 리비전을 쓰면 쌍을 든 탭이 옮길 쌍을 함께 돌려준다 — 옮기지 않으면 그 탭의
+    쌍이 제 저장으로 낡아 배치 편집이 잠긴다."""
     from capa_simulation.auth import grades
     from capa_simulation.components.equipment_data_workspace import (
         floor_layout_words,
@@ -1004,6 +1015,12 @@ def save(context: SpaceContext, draft: SpaceDraft, note: str, saved_by: str | No
             ) from error
         raise SaveRefused(reason) from error
     wrote = result.wrote_revision or result.floor_values_written or result.release_no is not None
+    from capa_simulation.api.equipment_scenario_tools import follow_after_save
+
+    follow = follow_after_save(
+        draft.scenario_id,
+        result.schedule.schedule_revision_id if result.schedule is not None else None,
+    )
     fab = " S.PKG FAB 전체 배치도 저장했습니다." if fab_saved else ""
     floor_layouts = (
         floor_layout_words(canvases, marks, labels, stacks) if result.floor_values_written else ""
@@ -1033,7 +1050,7 @@ def save(context: SpaceContext, draft: SpaceDraft, note: str, saved_by: str | No
             fresh = replace(draft, draft_id=uuid.uuid4().hex, fab=kept_fab, generation=1)
             STORE.put((user, tab, draft.scenario_id), fresh)
     if fab_error is None:
-        return message
+        return Saved(message, follow)
     if message == NOTHING_SAVED_MESSAGE:
         raise SaveRefused(f"{fab_error}{FAB_DISCARD_HINT}")
     raise SaveRefused(
@@ -1058,6 +1075,7 @@ __all__ = [
     "FabPending",
     "Opened",
     "SaveRefused",
+    "Saved",
     "SpaceDraft",
     "discard",
     "open_draft",

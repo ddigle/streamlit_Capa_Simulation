@@ -201,7 +201,10 @@ beforeEach(() => {
           envelope(short ? { ...SCREEN_VIEW, screen: { ...SCREEN_VIEW.screen, card: { ...SCREEN_VIEW.screen.card, value: SHORT, groups: [] }, layer: LAYER, conditions: CONDITIONS, alerts: [] } } : view),
         )
       }
-      if (url.includes('/space/draft/save')) return Promise.resolve(envelope({ saved: true, message: '설비 데이터를 저장했습니다 — 공통 대장 r4.' }))
+      if (url.includes('/space/draft/save'))
+        return Promise.resolve(
+          envelope({ saved: true, message: '설비 데이터를 저장했습니다 — 공통 대장 r4.', follow: { scenario_id: 'S1', schedule_revision_id: 'R5' } }),
+        )
       if (url.includes('/space/draft/discard')) {
         const scope = (JSON.parse(String(init?.body)) as { scope: string }).scope
         lockedDraft = false
@@ -475,6 +478,8 @@ describe('Space 현황 화면', () => {
     fireEvent.click(view.getByTestId('capa-space-save'))
     await waitFor(() => expect(notices.some((notice) => notice.code === 'SP-SAVE')).toBe(true))
     expect(bodies['/api/v1/space/draft/save']).toEqual({ note: '', savedBy: '' })
+    // 든 쌍의 시나리오에 새 일정 리비전을 쓴 저장 — 그 리비전으로 옮긴다(제 저장으로 쌍이 낡지 않게).
+    await waitFor(() => expect(appStore.getState().equipment).toEqual({ scenario: 'S1', revision: 'R5' }))
   })
 
   it('층 보기 「레이아웃 인쇄」 알림 — 그린 epoch 값만 보내 서버가 지은 글로 알리고, 옛 epoch · 알릴 것 없는 값은 알리지 않는다', async () => {

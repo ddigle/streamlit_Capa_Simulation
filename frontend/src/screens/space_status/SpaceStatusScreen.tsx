@@ -48,7 +48,7 @@ import { changedCount, FloorList, savedDraft, type FloorDraft } from './FloorLis
 import { UnsavedPanel } from './UnsavedPanel.tsx'
 import { StButton, StCaption, StCheckbox, StNotice, StPopover, StRadio, StSelect, StToggle } from './widgets.tsx'
 import { invalidateSharedData } from '../../api/queries.ts'
-import { noteEquipmentEdits } from '../../api/equipmentScenario.ts'
+import { followPair, noteEquipmentEdits } from '../../api/equipmentScenario.ts'
 import { fetchEquipmentActivation } from '../../api/scenarioMgmt.ts'
 
 const SCREEN = 'space_status'
@@ -409,6 +409,10 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           notify('success', 'SP-SAVE', answer.message)
           // 저장에 성공하면 메모 칸을 비운다(지금 화면은 메모 칸 key 의 세대를 올린다). 저장자는 남는다.
           setNote('')
+          // 가정 배치처럼 든 쌍의 시나리오에 새 일정 리비전을 썼으면 그 리비전으로 옮긴다(지금 앱 — 저장한 세션이 새
+          // 리비전으로 옮는다). 옮기지 않으면 제 저장으로 쌍이 낡아 배치 편집이 잠긴다. 다시 받기 전에 옮겨 옛 쌍으로
+          // 묻지 않게 한다.
+          followPair(queries, answer.follow)
           // 설비 저장본을 읽는 다른 화면(가용설비 현황 · 공정 Capa 상세 · 제약 시뮬 · 필요 단축)도 다시 받게.
           void invalidateSharedData(queries)
         } else setSaveError(answer.message)

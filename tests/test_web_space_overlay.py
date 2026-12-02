@@ -835,3 +835,25 @@ def test_an_assumption_layout_apply_saves_as_that_scenarios_revision(tmp_path: P
         next(iter(STORE._by_key.values()), None) is None
         or not next(iter(STORE._by_key.values())).has_changes()
     )
+
+
+def test_an_own_assumption_save_moves_the_pinned_pair_to_the_new_revision(tmp_path: Path) -> None:
+    """그 시나리오 r2 를 쌍으로 든 탭이 가정 배치를 저장하면(그 시나리오 r3) 옮길 쌍을 함께 받는다 —
+    지금 앱은 저장한 세션이 새 리비전으로 옮는다(가용설비 저장의 `follow` 와 같다). 옮긴 쌍에서는
+    배치 편집이 잠기지 않는다. 쌍을 싣지 않은 탭(새 세션 기본값)은 옮길 쌍이 없다."""
+    repository, setup = _overlay(tmp_path)
+    pinned = _scenario(repository, setup).latest_schedule_revision_id
+    api = Api(tmp_path / "equipment.duckdb", (setup, pinned))
+    assert api.apply(changes=[EQ02_MOVE])["accepted"] is True
+    _, saved = api.post("/space/draft/save", {"note": ""})
+    assert saved["saved"] is True, saved
+    latest = _scenario(repository, setup).latest_schedule_revision_id
+    assert latest != pinned
+    assert saved["follow"] == {"scenario_id": setup, "schedule_revision_id": latest}
+    api.pair = (setup, latest)
+    meta = api.get(f"/space/floors/{FLOOR}/view")["meta"]
+    assert meta["toggles"]["edit"]["lock"] is None and meta["session"]["mark"] is None
+    plain = Api(tmp_path / "equipment.duckdb")
+    assert plain.apply(changes=[{**EQ02_MOVE, "x": 64}])["accepted"] is True
+    _, again = plain.post("/space/draft/save", {"note": ""})
+    assert again["saved"] is True and again["follow"] is None

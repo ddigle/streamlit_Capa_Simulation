@@ -852,7 +852,7 @@ def _save(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
     note = body.get("note")
     saved_by = body.get("savedBy")
     try:
-        message = save(
+        done = save(
             context,
             opened.draft,
             note.strip() if isinstance(note, str) else "",
@@ -865,7 +865,8 @@ def _save(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
             "saved": False,
             "message": plain_text(f"저장하지 못했습니다: {bootstrap_error_message(error)}"),
         }
-    return {"saved": True, "message": plain_text(message)}
+    # 쌍을 든 탭이 제 저장으로 낡지 않게 새 일정 리비전으로 옮길 쌍(가용설비 저장과 같은 `follow`).
+    return {"saved": True, "message": plain_text(done.message), "follow": done.follow}
 
 
 async def draft_save_route(request: Request) -> JSONResponse:

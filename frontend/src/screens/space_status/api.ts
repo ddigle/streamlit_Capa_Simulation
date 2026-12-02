@@ -269,7 +269,8 @@ export type ApplyAnswer = {
   rebuiltShort?: string | null
 }
 
-export type SaveAnswer = { saved: boolean; message: string }
+/** 「배치 저장」 답 — `follow` 는 이 탭이 든 쌍의 시나리오에 새 일정 리비전을 썼을 때 옮길 쌍(가용설비 저장과 같다). */
+export type SaveAnswer = { saved: boolean; message: string; follow?: { scenario_id: string; schedule_revision_id: string } | null }
 
 function conditionParams(conditions: SpaceConditions): URLSearchParams {
   const params = new URLSearchParams()
