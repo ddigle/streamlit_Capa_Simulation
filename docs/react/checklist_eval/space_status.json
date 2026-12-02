@@ -1,15 +1,16 @@
 {
- "about": "React 판 점검표 처분 기록 — Space 현황 웨이브(2026-12-02). 처분 기준은 Static Capa 기록과 같다. 「확인 안 함」 은 판정 문장만 있는 항목 가운데 이 판에서 손으로 보지 않은 것이다.",
- "scope": "Space 현황 448항목 전부(점검표 space_status.json)",
+ "about": "React 판 점검표 처분 기록 — Space 현황 웨이브(2026-12-02). 처분 기준은 Static Capa 기록과 같다. 「확인 안 함」 은 판정 문장만 있는 항목 가운데 이 판에서 손으로 보지 않은 것이다. 3차 갈래(2026-12-02 r3/space): 필요 단축 보기 · 상태 알림 · 가정 설비 시나리오 장면 처분을 다시 적었다 — 근거 칸이 탐침 · 브라우저 · 지문이다.",
+ "scope": "Space 현황 451항목 전부(점검표 space_status.json)",
  "summary": {
-  "다른 화면": 198,
-  "실패": 93,
-  "부분": 15,
-  "통과": 47,
-  "코드": 43,
+  "다른 화면": 199,
+  "통과": 81,
+  "부분": 20,
+  "코드": 56,
   "장치": 17,
   "장면": 26,
-  "확인 안 함": 9
+  "확인 안 함": 9,
+  "실패": 40,
+  "해당 없음": 3
  },
  "rows": [
   {
@@ -104,11 +105,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "브라우저(w3-space layer_check 28/28)",
    "id": "test_app_navigation::test_space_shows_the_common_boxes_only_while_the_shortening_basis_is_chosen",
    "confidence": "상",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "필요 단축 동안만 시나리오 · 조회기간 · 목표 확보율 줄(값 칸)",
    "sentence": "D4 B — Space 현황은 사이드바 색 기준이 `필요 단축` 인 동안만 활성 시나리오·조회기간을 읽어 그 두 줄을 세운다(`ConditionTabs` 를 보기 값으로). 실제 `app.py` 가 라디오 값을 읽고, 페이지는 켠 회차에 예외 없이 계획까지 돈다(목표 확보율 값 칸이 선다 — 사이드바 조회 조건 패널의 이름 줄 + 값 칸, 2026-11-0"
   },
   {
@@ -230,11 +231,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "브라우저(w3-space layer_check 28/28)",
    "id": "test_app_navigation::test_the_shortening_card_links_to_space_and_the_arrival_shows_the_rows_at_once",
    "confidence": "상",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "필요 단축 일정 「도면에서 보기」 → Space 도착(색 기준 · 목표 · 층 · 칩, 줄이 바로 섬, 주소 인자 걷힘)",
    "sentence": "필요 단축 일정 카드의 「도면에서 보기」 는 실제 `st.page_link`(Space 경로·`layer=short` 주소)로 선다(단독 실행의 물러선 글이 아니다). 그 주소로 Space 에 들어온 회차는 페이지가 색 기준을 적고 한 번 더 돌아(`st.rerun`) 사이드바 시나리오·조회기간 줄이 그 회차에 바로 선다 — `app.py` 가 사이드바를 "
   },
   {
@@ -2049,7 +2050,7 @@
    "id": "test_space_floor_state_page::test_losing_the_right_to_edit_drops_the_draft_and_says_how_many_floors",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "층 사용을 고칠 수 없는 화면 등급이 되면(관리자 아래 · 「이 등급으로 보기」) 떠나 있는 동안 점 · 칩을 세지 않고, Space 에 오면 편집을 끄고 초안을 버린 뒤 버린 층 수를 알린다(가정 설비 시나리오 · 샘플 화면도 같은 거름 — `editable`)."
   },
   {
@@ -2751,16 +2752,16 @@
    "id": "test_space_layout_overlay_page::test_a_common_save_by_someone_else_reapplies_the_assumption_layout_edits",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "남이 공통을 저장하면 편집본을 다시 세우되, 가정 역할로 찍힌 배치 일곱 칸 편집은 새 저장본 위에 다시 얹고 찍힌 역할을 남긴다(S4 — 설계 9장·검토 M4). 남의 공통 편집(설비이력)은 새 저장본에서 온다. 알림이 다시 얹은 수를 적는다."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_layout_overlay_page::test_a_deleted_units_difference_is_named_once_in_the_space_head",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "verdict": "코드",
+   "note": "배치 알림 EQ-13 · EQ-15 — space_layout_notices · report_layout_notices 그대로",
    "sentence": "E2E r3 — 가정 배치 차이가 공통 대장에서 지운 호기의 것뿐이면 배치 알림(`EQ-13`)은 「배치는 공식과 같습니다」 뿐이고(「공식과 같아진 것은 … 정리됩니다」 꼬리 없음), 그 행은 `EQ-15` 「지운 호기의 배치 차이 1행은 버렸습니다」 가 한 번 말한다."
   },
   {
@@ -2778,7 +2779,7 @@
    "id": "test_space_layout_overlay_page::test_a_locked_layout_change_is_dropped_and_the_latest_loaded_in_one_step",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "남이 그 시나리오에 다른 배치를 저장해 잠긴 회차 — 버릴 것이 배치 변경뿐이면 「배치 변경만 버리기」 곁의 「배치 변경 버리고 최신 r3 불러오기」 한 번으로 최신을 불러와 배치 편집이 풀린다(개선 I72 · E2E r1 #34 — 버리기 · 팝오버 열기 · 불러오기 세 단계였다). 편집은 남지 않는다."
   },
   {
@@ -2787,7 +2788,7 @@
    "id": "test_space_layout_overlay_page::test_a_move_with_a_rename_in_an_assumption_names_both_places",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "옮기기와 이름 바꿈을 함께 적용하면 배치는 그 시나리오의 새 리비전(가정 배치)으로, 이름 바꿈은 공통 대장으로 간다고 함께 적는다."
   },
   {
@@ -2796,7 +2797,7 @@
    "id": "test_space_layout_overlay_page::test_a_reapplied_editor_group_keeps_its_approval_and_saves",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "숨은 모듈(레이아웃표시 N)이 든 묶음을 가정 세션 편집기로 다른 층에 보낸 뒤 남이 공통을 저장하면, 다시 얹은 묶음의 편집기 모양 승인도 남아 그대로 저장된다(S4 리뷰 — 승인을 버리면 「설비 마스터 표·붙여넣기로 바꾼 값」 으로 막혔다). 알림의 수는 설비 단위(묶음 1대)다."
   },
   {
@@ -2805,7 +2806,7 @@
    "id": "test_space_layout_overlay_page::test_a_rename_dropped_with_a_reapplied_move_is_told",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "E2E r6 — 가정 세션에서 EQ-02 를 옮기고 이름을 EQ-02T 로 바꿔 적용한 뒤 남이 공통 대장을 저장하면 위치는 다시 얹고 이름 바꿈은 버린다(의도). 알림이 버린 것에 이름 바꿈을 적지 않아 이름도 남았다고 읽혔다."
   },
   {
@@ -2814,7 +2815,7 @@
    "id": "test_space_layout_overlay_page::test_a_rename_only_apply_in_an_assumption_names_the_common_ledger",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "E2E r6 — 가정 세션에서 이름만 바꿔 적용하면 적용 알림이 「저장하면 「셋업 실무」의 가정 배치로 들어가고」, 상자 캡션이 「「셋업 실무」의 새 리비전(가정 배치)으로 저장합니다」 라 했지만 저장은 공통 대장에만 갔다(이름 바꿈은 어느 시나리오에서나 같은 호기의 이름). 실제 저장 자리를 말한다."
   },
   {
@@ -2846,11 +2847,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_layout_overlay_page::test_a_tilde_scenario_name_keeps_its_tildes_in_an_old_official_revision_head",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "verdict": "부분",
+   "note": "배치 알림은 같은 함수 · 평문 — 잠금 줄은 이 판에 없음",
    "sentence": "가정이던 때의 리비전을 연 공식 시나리오 세션 — 잠금 줄(마크다운)이 이름의 물결표를 막는다. 배치 알림(「「…」 시나리오가 가정이던 때의 배치안입니다」 — `EQ-13`)은 평문이라 이름을 글자 그대로 싣는다(알림창 · 패널이 글자 그대로 넣는다)."
   },
   {
@@ -2859,7 +2860,7 @@
    "id": "test_space_layout_overlay_page::test_a_tilde_scenario_name_keeps_its_tildes_in_the_apply_box_and_save_notices",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "설비 시나리오 이름 「가정~R3~X」 — 적용 알림·저장 안 한 배치 상자 캡션·저장 알림(이름이 두 번 나와 물결표 하나짜리 이름도 짝이 맞는다)이 물결표를 막아 지움선이 되지 않는다(E2E r3)."
   },
   {
@@ -2868,7 +2869,7 @@
    "id": "test_space_layout_overlay_page::test_a_tilde_scenario_name_keeps_its_tildes_in_the_fast_forward_and_editor_lines",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "낡은 가정 세션(배치 같음 — 빨리 감기)의 ▸▸ 줄과 편집기 위 「새 호기를 넣지 않습니다」 줄이 이름의 물결표를 막는다."
   },
   {
@@ -2877,7 +2878,7 @@
    "id": "test_space_layout_overlay_page::test_a_tilde_scenario_name_keeps_its_tildes_in_the_lock_line_and_its_popover",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "낡은 가정 세션(남이 다른 배치를 저장 — 잠금)의 잠금 줄·꺼진 「배치 편집」 풍선·「최신 r3 불러오기」 팝오버 글이 이름의 물결표를 막는다."
   },
   {
@@ -2895,7 +2896,7 @@
    "id": "test_space_layout_overlay_page::test_an_apply_canvas_below_a_hypothetical_layout_is_refused",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "편집기 하한의 서버 쪽 겹 — 낡은 편집기 · 옛 화면이 가정 설비 시나리오의 이 층 배치 차이보다 작은 캔버스를 보내면 적용을 받지 않고 알림창으로 그 시나리오를 말한다. 하한 이상이면 받는다."
   },
   {
@@ -2909,20 +2910,20 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "탐침(w3-space probe — 지금 화면 app.py 경유와 견줌)",
    "id": "test_space_layout_overlay_page::test_an_assumption_editor_locks_the_order_buttons_and_an_official_one_opens_them",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "verdict": "통과",
+   "note": "가정 쌍 층 편집기 data(순서 잠금 포함) 지금 화면과 같음",
    "sentence": "가정 설비 시나리오 편집기는 선택 칸 「순서」 단추 넷 · 순서 키를 끄고 까닭을 풍선으로 단다 (UI-INP-07 — 공식 순서를 따른다). 공식 설비 시나리오 편집기는 열려 있다."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "탐침(w3-space probe — 지금 화면 app.py 경유와 견줌)",
    "id": "test_space_layout_overlay_page::test_an_assumption_editor_reads_the_official_order_and_refuses_an_order_apply",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "verdict": "부분",
+   "note": "편집기 data(공식 순서) 같음 · 옛 화면의 순서 적용 거부는 보지 않음",
    "sentence": "가정 설비 시나리오는 공식 겹친 순서(설비 0034)를 따른다 — 편집기 · 보기는 공식 순서로 호기를 보내고, 잠긴 단추를 지나 온 옛 화면의 순서 적용은 대기분을 세우지 않고 거부한다(화면 겹 — 저장소도 가정 역할의 순서를 거부한다)."
   },
   {
@@ -2954,11 +2955,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "탐침(w3-space probe — 지금 화면 app.py 경유와 견줌)",
    "id": "test_space_layout_overlay_page::test_an_assumption_space_counts_unconfirmed_by_the_official_schedule",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "verdict": "통과",
+   "note": "가정 쌍 FAB data(미확인 N대 — 공식 일정 기준) 같음",
    "sentence": "가정 세션 FAB 「미확인 N대」 는 공식 시나리오 일정 기준이다(설계 8-1 — 가용설비 Main 과 같은 규칙). 가정 일정으로 세면 다른 수가 나오는 DB 로 본다. 가정 Qual 일정은 오늘에서 잰 미래라 날이 지나도 미확인이 되지 않는다."
   },
   {
@@ -2967,7 +2968,7 @@
    "id": "test_space_layout_overlay_page::test_an_asterisk_scenario_name_stays_literal_in_an_old_official_revision_lock",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "가정이던 때의 리비전을 연 공식 시나리오 세션 — 잠금 줄(「이 리비전에는 「…」이(가) 가정이던 때의 …」)이 이름의 별표를 막는다(E2E r5 — 배치 알림 `EQ-13` 은 평문이라 막지 않는다)."
   },
   {
@@ -2976,7 +2977,7 @@
    "id": "test_space_layout_overlay_page::test_an_asterisk_scenario_name_stays_literal_in_the_apply_box_and_notice",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "설비 시나리오 이름 「가정*R6*B」 — 적용 알림(「저장하면 「…」의 가정 배치로」)과 저장 안 한 배치 상자 캡션이 별표를 막는다(물결표만 막아 기울임이 됐다 — E2E r5)."
   },
   {
@@ -2985,7 +2986,7 @@
    "id": "test_space_layout_overlay_page::test_an_asterisk_scenario_name_stays_literal_in_the_fast_forward_and_editor_lines",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "낡은 가정 세션(배치 같음 — 빨리 감기)의 ▸▸ 줄과 편집기 위 「새 호기를 넣지 않습니다」 줄이 이름의 별표를 막는다(E2E r5)."
   },
   {
@@ -2994,7 +2995,7 @@
    "id": "test_space_layout_overlay_page::test_an_asterisk_scenario_name_stays_literal_in_the_lock_line_and_its_popover",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "낡은 가정 세션(남이 다른 배치를 저장 — 잠금)의 잠금 줄·꺼진 「배치 편집」 풍선·「최신 r3 불러오기」 팝오버 글이 이름의 별표를 막는다(E2E r5)."
   },
   {
@@ -3003,7 +3004,7 @@
    "id": "test_space_layout_overlay_page::test_an_edit_only_of_a_unit_someone_else_deleted_names_it_in_the_notice",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "E2E r6 — 저장 안 한 가정 배치 편집이 남이 지운 호기(EQ-01) 하나뿐이면 다시 얹은 것이 0대라 알림이 일반 꼴로 가 「가정 배치 편집 1대도 버렸습니다 — 최신 위에서 다시 옮기세요」 라고, 이제 없는 호기를 다시 옮기라 했다. 빠진 호기와 까닭을 적는다."
   },
   {
@@ -3017,11 +3018,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_layout_overlay_page::test_an_official_regroup_raises_the_module_alert_until_the_official_is_drawn",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "verdict": "코드",
+   "note": "EQ-14 같은 함수",
    "sentence": "가정 「셋업 실무」 가 단독 EQ-01 을 옮겨 둔 뒤 공식에서 EQ-01 · EQ-02 를 한 Main 설비 묶음으로 묶으면, 그 가정 배치에서 EQ-01 은 자리 없이 트레이에 놓이고(`layout_regrouped`) Space 는 모듈 구성이 바뀐 묶음 상태 알림을 낸다 — 사이드바 「Space 도면」 상자 끝 줄에서 옮긴 경고라 조건이 있으면 알림"
   },
   {
@@ -3030,34 +3031,34 @@
    "id": "test_space_layout_overlay_page::test_an_official_revision_from_its_assumption_days_is_locked_with_a_notice",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "가정이던 「셋업 실무」 의 배치 차이를 지우고 공식으로 낸 뒤, 차이가 있던 옛 리비전을 연 회차 — 합친 본문은 그 차이를 그대로 그리므로 알리고(검토 M8) 배치 편집을 잠근다(설계 8-4)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_layout_overlay_page::test_an_old_official_revision_whose_difference_now_matches_says_it_once",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "verdict": "코드",
+   "note": "EQ-13 전문 같은 함수",
    "sentence": "E2E r5 — 가정이던 때의 차이가 지금 공식과 같아졌고 정리는 최신 r3 에서 끝났다. 옛 r2 를 연 배치 알림(`EQ-13` 전문)은 「공식과 다른 배치(저장된 차이)를 담고 있습니다」 와 「공식과 같아진 것은 다음 저장·발행 때 정리됩니다」 를 한 줄에 붙여 서로 어긋나게 말하지 않고, 저장된 차이가 지금 공식과 같다는 것 하나만 말한다(그리는 배"
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_layout_overlay_page::test_an_old_official_revision_with_only_a_deleted_units_row_says_one_thing",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "verdict": "부분",
+   "note": "알림 둘(EQ-13 · EQ-15)은 같은 함수 — 잠금 줄은 없음",
    "sentence": "E2E r6 — 「셋업 실무」 가 가정이던 때의 r2(EQ-01 배치 차이 1행)를 두고 차이를 지운 r3 을 공식으로 낸 뒤 공통 대장에서 EQ-01 을 지웠다. r2 를 연 Space 머리는 「배치는 공식과 같습니다」, 「지운 호기의 배치 차이 1행은 버렸습니다 — 다음 저장 때 빠집니다」, 잠금 줄 「가정이던 때의 배치 차이(호기 1대)가 있어 잠갔습"
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_layout_overlay_page::test_an_unmerged_assumption_has_no_switch_to_official",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "verdict": "코드",
+   "note": "「공식으로 바꾸기」 를 세우지 않음 · FAB 잠금 같은 함수",
    "sentence": "일정 없이 연 가정 세션에는 「공식으로 바꾸기」 가 서지 않는다 — 공식으로 옮겨도 같은 까닭으로 합쳐지지 않는다(1단계 규칙, S3 리뷰). FAB 편집은 그대로 잠긴다."
   },
   {
@@ -3066,7 +3067,7 @@
    "id": "test_space_layout_overlay_page::test_another_save_does_not_leave_the_badge_one_run_behind",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "남의 공통 저장으로 편집본을 버린 회차에 사이드바 배지·머리 띠 꼬리가 「미저장 변경」 을 말하지 않는다 — 줄은 편집본을 세운 뒤 그린다(가용설비 현황과 같은 차례, S3 리뷰). S4 부터 가정 배치 편집은 다시 얹으므로, 남이 옮긴 호기 자체를 지워 다시 얹을 것이 없게 한다."
   },
   {
@@ -3075,7 +3076,7 @@
    "id": "test_space_layout_overlay_page::test_loading_an_assumption_asks_before_dropping_a_floor_use_draft",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "Space 층 사용 편집 초안은 공식 설비 시나리오에서만 산다(Q3) — 가정 시나리오를 불러오면 그 초안을 버리므로 「변경을 버리고 불러오기」 를 묻는다. 공식의 다른 리비전은 묻지 않는다(설계 9장, S3 리뷰)."
   },
   {
@@ -3098,20 +3099,20 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "지문(space_status 덩이 11/11 · 필요 단축 판 3)",
    "id": "test_space_layout_overlay_page::test_the_floor_list_counts_the_drawn_scenarios_floors",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "층 목록 · 단축 칸이 세션 쌍의 배치로 셈 — 가정 쌍 FAB data 도 같음(탐침)",
    "sentence": "FAB 층 목록의 배치대수는 세션 시나리오의 배치로 센다(S3 — 1단계는 늘 공식). 계산 프레임도 배치 차이를 얹은 그대로다(설계 7-3 — 단축 레이어·필요 단축 일정 「도면에서 보기」 가 Space 가 그리는 층과 같아야 한다)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_layout_overlay_page::test_the_floor_off_overlay_line_keeps_tildes_in_the_scenario_name",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "verdict": "코드",
+   "note": "덧줄은 평문(plain_text)",
    "sentence": "E2E r3 같은 꼴 — 층 끄기 확인의 덧줄(「가정 배치 「…」 · …」)이 설비 시나리오 이름의 물결표를 막는다(「가정<del>R3</del>X」 가 되지 않게)."
   },
   {
@@ -3120,7 +3121,7 @@
    "id": "test_space_layout_overlay_page::test_the_official_floor_editor_will_not_shrink_below_a_hypothetical_layout",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "S4 — 설계 6-4·7-2. 공식 세션 층 편집기의 「캔버스」 칸 하한에 가정 설비 시나리오 배치의 이 층 차이 요소 · 차이 호기가 든다(2026-11-12 — 「캔버스 편집」 팝업이 미리 말하던 것을 편집기가 맡는다). 줄이면 그 시나리오의 다음 저장이 막히거나(호기) 공식 저장이 막힌다(요소)."
   },
   {
@@ -3129,7 +3130,7 @@
    "id": "test_space_layout_overlay_page::test_the_one_step_load_waits_while_other_equipment_edits_remain",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "설비 마스터의 다른 편집이 함께 있으면 불러오기가 그것까지 버리므로 한 단계 단추를 세우지 않는다 — 「배치 변경만 버리기」 와 잠금 줄의 「최신 r3 불러오기」(체크 뒤)만이다(개선 I72)."
   },
   {
@@ -3138,7 +3139,7 @@
    "id": "test_space_layout_overlay_page::test_the_sidebar_row_keeps_tildes_in_its_save_flash_and_session_notice",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "E2E r3 같은 꼴 — Space 사이드바 설비 시나리오 줄의 팝업 저장 알림(가정 배치 저장은 이름이 두 번 나와 물결표 하나짜리 이름도 짝이 맞는다)과 세션 이동 알림이 이름의 물결표를 꾸밈으로 바꾸지 않는다. 2026-11-03(결정 보드 D2 · D3)부터 둘 다 오른쪽 아래 알림창(평문 — `textContent`)이라 이름이 그대로 실리고, 사"
   },
   {
@@ -3147,7 +3148,7 @@
    "id": "test_space_layout_overlay_page::test_the_sidebar_session_notice_keeps_the_asterisks_of_the_scenario_name",
    "confidence": "중",
    "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "note": "낡은 세션(남이 저장) 잠금 줄 · 빨리 감기 ▸▸ · 「최신 rN 불러오기」 팝오버 · 남의 공통 저장 뒤 가정 배치 다시 얹기는 이 판에 없음",
    "sentence": "세션 이동 알림(평문 표 잠금 글에도 가는 글)이 이름의 별표를 꾸밈으로 바꾸지 않는다 — 물결표만 막아 「가정<em>R6</em>B」 로 기울었다(E2E r5). 지금은 알림창 평문이라 이름이 그대로다."
   },
   {
@@ -3161,11 +3162,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_layout_overlay_page::test_turning_off_a_floor_only_an_assumption_uses_asks_with_the_overlay_line",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "가정 설비 시나리오 · 낡은 세션 장면 — 이 판은 새 세션 기본값(공식 최신)만 연다(assumptions)",
+   "verdict": "코드",
+   "note": "층 끄기 확인 덧줄 sfl._overlay_lines 같은 함수",
    "sentence": "공식 배치에는 호기가 없어도 가정 배치가 그 층에 호기를 두었으면 끄기 전에 확인하고 그 시나리오를 덧줄로 적는다 — 층 사용은 공통이라 그 시나리오 목록·도면에서도 숨는다(설계 13-2·Q3, S3 리뷰)."
   },
   {
@@ -3215,65 +3216,65 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "탐침(w3-space probe — 지금 화면 app.py 경유와 견줌)",
    "id": "test_space_shortening_layer_page::test_a_dim_badge_press_on_the_page_clears_the_chip_and_the_dimming",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "칩 밖 공정 호기 누름 → 칩 풀림(pickedNow — probe_release)",
    "sentence": "화면 — 칩을 고른 층에서 칩 밖 공정의 호기를 도면에서 누르면(뷰어 콜백이 남기는 표지) 그 회차에 칩이 풀려 흐린 배지가 없고, 칩 공정 호기를 누르면 칩이 남는다(개선 I70)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_shortening_layer_page::test_a_failing_plan_stops_with_the_calculation_line",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "코드",
+   "note": "계산 ValueError 갈래 — load_space_layer 와 같은 글(표본에 없는 장면)",
    "sentence": "T-P7 — 계산이 `ValueError` 로 멈추면 그 까닭을 붙인 한 줄(「필요 단축 일정을 계산하지 못했습니다 — …」)이고 Space 는 그대로다. 까닭은 예외 글이라 담은 이름의 물결표를 막는다(설비 검증 오류는 설비명 목록을 담는다)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_shortening_layer_page::test_a_layer_with_nothing_to_paint_is_one_plain_line_not_a_box_or_a_mark",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "코드",
+   "note": "빈 상태(info)는 회색 평문 한 줄 · 마크 · 알림 없음(표본에 없는 장면)",
    "sentence": "칠할 것이 없는 빈 상태(`info`)는 회색 평문 한 줄이다 — 경고 상자 · 마크가 아니고 알림도 없다 (설계 규칙 UI-TXT-04)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 data(tests/test_web_space_layer.py)",
    "id": "test_space_shortening_layer_page::test_a_missing_scenario_warns_once_and_keeps_space_as_it_is",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "공식버전 없는 표본 — 「데이터 Error」 마크 · EQ-10 알림 한 번 · 도면은 지금 화면과 같음",
    "sentence": "(a missing scenario warns once and keeps space as it is)"
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_shortening_layer_page::test_a_period_without_demand_stops_with_the_board_reason",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "코드",
+   "note": "shortening_month_options 멈춤 글(원본 공정 이름) — 표본에 없는 장면",
    "sentence": "T-P7 — 조회기간에 소요대수가 없으면 필요 단축 일정과 같은 까닭 글로 멈춘다(경고 한 줄, Space 는 그대로)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "탐침(w3-space probe — 지금 화면 app.py 경유와 견줌)",
    "id": "test_space_shortening_layer_page::test_a_process_chip_is_released_when_a_new_target_leaves_it_nothing_to_shorten",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "130% 에서 고른 칩이 110% 에서 단축 없음 → 풀림 · 일부러 고른 단축 없음 칩은 남음(probe_release)",
    "sentence": "칩을 고른 채 목표를 바꿔 그 공정이 「단축 없음」 이 되면 칩을 푼다 — 남으면 층 호기 전체가 흐려졌다(개선 I70 · E2E r1 #77). 목표를 바꿔도 단축이 남으면 칩은 그대로이고, 그 목표에서 일부러 고른 「단축 없음」 칩도 남긴다(목표를 다시 바꿀 때 푼다)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_shortening_layer_page::test_a_process_chip_outside_this_floor_is_cleared_before_the_widget",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "선택지 밖 칩 값은 서버가 버려 칩 칸이 빈다",
    "sentence": "(a process chip outside this floor is cleared before the widget)"
   },
   {
@@ -3281,197 +3282,197 @@
    "evidence": "",
    "id": "test_space_shortening_layer_page::test_a_screen_without_units_drops_a_left_over_shortening_basis",
    "confidence": "상",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "해당 없음",
+   "note": "호기 없는 화면은 이 판에 없다(설비 저장본이 없으면 409 — 앞 판 가정)",
    "sentence": "호기가 없는 화면(설비 저장본 없음 + 샘플 끔)은 색 기준 라디오를 세우지 않는다 — 세션에 남은 「필요 단축」 이면 사이드바 시나리오·조회기간 줄을 끌 길이 없다. 페이지가 기본 값으로 적고 회차 끝에 한 번 더 돌아 줄을 걷는다(리뷰)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 data(tests/test_web_space_layer.py)",
    "id": "test_space_shortening_layer_page::test_a_stopped_layer_legend_shows_no_fill_swatches_the_drawing_does_not_paint",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "못 칠한 회차 범례에 채우기 칸 없음 · 도면 data 지금 화면과 같음",
    "sentence": "R5·D12 — 켠 동안 계획을 못 읽은 회차는 고정 줄이 실려 뷰어가 모든 호기의 지연·보관 면을 끈다. 범례도 채우기 칸(그 밖·지연·보관)을 싣지 않고 테·덧표시만이다 — 도면에 없는 빨강·검정 견본을 세우지 않는다(리뷰: C1 1F 「지연 1대」). 공정구분이면 그 칸이 그대로 선다(대조)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "브라우저(w3-space layer_check 28/28)",
    "id": "test_space_shortening_layer_page::test_a_target_typed_in_the_space_picker_paints_that_target_with_the_same_part",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "필요 단축 일정과 같은 목표 팝업 부품(직접 입력 칸) — 고르면 닫히며 그 목표로 다시 칠함",
    "sentence": "Space 「필요 단축」 보기의 목표 팝업도 필요 단축 일정과 **같은 부품**이라 직접 입력 칸이 선다(2026-11-11 사용자 고칠 것 Q2-26 — 부품을 가르지 않아 넓게 입힘). 다섯 밖 값(175%)을 넣으면 곧바로 닫히며 그 목표로 도면 · 요약을 그리고(계획은 필요 단축 일정과 같은 키 · 같은 길로 그 값 하나를 더한다), 범위 밖은 칸 "
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "탐침(w3-space probe — 지금 화면 app.py 경유와 견줌)",
    "id": "test_space_shortening_layer_page::test_an_assumption_session_shares_the_shortening_key_and_names_its_scenario",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "가정 쌍 둘에서 필요 단축 층 보기 data 같음 · 기준 캡션은 같은 함수(_equipment_basis_text)",
    "sentence": "T-P6(LY6) — 가정 설비 시나리오 세션에서도 Space 키 = 필요 단축 일정 키(두 화면이 같은 세션 시나리오를 따른다). 기준 캡션은 그 시나리오(「셋업 실무 · r1 · 가정」)이고 「다를 수 있습니다」 글은 없다."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_shortening_layer_page::test_an_inactive_floor_detail_keeps_the_view_but_carries_no_virtual_units",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "코드",
+   "note": "floor_layer(inactive=…) 같은 함수 — 표본 비활성 층에 단축 호기 없음",
    "sentence": "층 사용 명세 8-2 — 비활성 층 상세에서도 보기는 배너 아래 그대로 선다(그 층에 남은 호기를 열어 보여 준다). 추가N 은 붙이지 않는다(새 호기를 들일 자리가 아니다). 처음 판은 그 층에서 보기를 쉬어 페이더·공정구분 색으로 돌아갔다."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_shortening_layer_page::test_an_unreadable_shared_profile_falls_back_to_the_code_months_on_both_screens",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "코드",
+   "note": "shortening_filter_profile_or_default 같은 함수",
    "sentence": "명세 10-2 — 공용 조회 조건을 못 읽으면(저장소가 `duckdb.Error`) 멈추지 않고 두 화면 모두 코드 기본 달로 계속한다(`shortening_filter_profile_or_default` — Space 만 멈추면 두 화면의 달이 갈린다)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 글",
    "id": "test_space_shortening_layer_page::test_both_layout_edit_toggles_say_the_shortening_view_rests_while_editing",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "배치 편집 토글 풍선 끝 LAYER_REST_HELP(층 · FAB)",
    "sentence": "명세 4-4 — 배치 편집 토글 도움말이 편집 중에는 필요 단축 보기를 쉰다고 켜기 전에 말한다(FAB·층)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "탐침(w3-space probe — 지금 화면 app.py 경유와 견줌)",
    "id": "test_space_shortening_layer_page::test_both_screens_build_the_same_plan_key_for_the_official_session",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "Space 보기와 필요 단축 일정 첫 화면 계획 키 같음(Static · 설비 마스터 — probe_release)",
    "sentence": "T-P5 — 같은 설비 DB·같은 흉내로 필요 단축 일정 → Space(레이어 켬). 두 회차의 계획 키가 같고 계획 몸통은 한 번이다. 세션 기간 칸을 다르게 심으면 키가 갈린다(달이 키에 든다)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "탐침(w3-space probe — 지금 화면 app.py 경유와 견줌)",
    "id": "test_space_shortening_layer_page::test_both_screens_share_the_static_basis_switch_and_its_plan_key",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "전환은 필요 단축 일정 화면 값 칸 하나(sbasis) · 두 기준 계획 키 같음 · RS-07 같은 함수",
    "sentence": "현재 일정 기준(2026-11-20 보드 답 Q03 (나)) — 처음은 Static 이고 필요 단축 일정 · Space 「필요 단축」 보기가 같은 세션 칸 · 같은 계획 키(끝 칸 「Static」)를 쓴다. Space 카드에도 같은 전환이 서고, 거기서 설비 마스터로 바꾸면 키의 끝 칸만 바뀐다. Static 역산 상태 알림(`RS-07`)은 두 화면이 같"
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "브라우저(w3-space layer_check 28/28)",
    "id": "test_space_shortening_layer_page::test_fab_layout_editing_rests_the_layer_with_one_note",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "FAB 배치 편집 중 쉼 표지 한 마디 · 요약 걷힘",
    "sentence": "FAB 전체 배치 편집도 보기를 쉰다 — FAB 편집기에는 캡션이 없어 본문 조작 줄이 까닭 한 줄을 맡는다(층 상세 편집기 캡션과 겹치지 않게 FAB 편집에서만)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 data(tests/test_web_space_layer.py)",
    "id": "test_space_shortening_layer_page::test_layout_editing_rests_the_layer_and_shows_the_default_colours",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "층 편집기 공정구분 기본 색 — 지금 화면 편집기 data 와 같음",
    "sentence": "(layout editing rests the layer and shows the default colours)"
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "탐침(w3-space probe — 지금 화면 app.py 경유와 견줌)",
    "id": "test_space_shortening_layer_page::test_picking_a_unit_outside_the_chip_process_releases_the_chip",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "칩 밖 공정 호기 누름 → 풀림 · 칩 공정 호기는 그대로(probe_release)",
    "sentence": "칩을 고른 채 흐린 다른 공정 배지(호기)를 누르면 머리 줄은 칩 공정, 상세 카드는 다른 공정 호기를 말했다(개선 I70 · E2E r3 #126). 그 회차에 칩을 비운다 — 칩 공정 호기를 누르면 그대로다."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 글",
    "id": "test_space_shortening_layer_page::test_the_basis_caption_blocks_the_assumption_name_only_once",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "React 는 평문으로 싣는다 — 막기 글자가 보이지 않음",
    "sentence": "구두점이 든 가정 설비 시나리오 이름은 기준 캡션에서 한 번만 막힌다 — 두 번 막으면 `\\` 자체가 막혀 「가정\\~R5\\~X \\(10\\-12월\\)」 처럼 역슬래시가 글자로 보였다(2026-10-26 E2E 5회차)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "브라우저(w3-space layer_check 28/28)",
    "id": "test_space_shortening_layer_page::test_the_detail_button_queues_the_shortening_page_with_highlight_and_target",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "부분",
+   "note": "필요 단축 일정 목표를 같게 적고 그 화면으로 옮김 — 강조 공정(highlight 주소 인자)은 그 화면이 아직 받지 않음",
    "sentence": "(the detail button queues the shortening page with highlight and target)"
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_shortening_layer_page::test_the_fab_summary_splits_units_on_inactive_floors_out_of_the_drawn_count",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "코드",
+   "note": "요약 글 갈래 그대로 옮김(fab_layer_summary) — 표본 비활성 층에 단축 호기 없음",
    "sentence": "비활성 층 호기는 도면에 그려지지 않는데 「도면 5」 에 들고 끝에 「비활성 층 4대」 가 따로 붙어 셈이 맞아 보이지 않았다(E2E r1). 합(모든 층)은 그대로 두고 괄호 안을 도면 · 비활성 층 · 자리 없음으로 나눈다."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "지문(space_status 덩이 11/11 · 필요 단축 판 3)",
    "id": "test_space_shortening_layer_page::test_the_floor_list_leaves_the_max_days_blank_on_floors_without_units",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "최대 단축(일) 빈칸(null)",
    "sentence": "층 목록 표 「최대 단축(일)」 은 단축 호기가 없는 층에서 비어 있다 — 리터럴 \"None\" 대신 빈칸 (`placeholder=\"\"`, 자리 없는 호기 표와 같은 꼴)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "탐침(w3-space probe — 지금 화면 app.py 경유와 견줌)",
    "id": "test_space_shortening_layer_page::test_the_floor_panel_names_the_chosen_process_when_it_has_nothing_to_shorten",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "칩 고른 공정의 빈 글 같음",
    "sentence": "칩을 고르면 머리 줄 수와 빈 글은 그 공정만 센다 — 같은 칸의 다른 칩·도면 배지가 이 층 단축 호기를 보이는데 「이 층에는 … 없습니다」 라고 하지 않게 고른 공정을 말한다(2026-10-26 E2E)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 글",
    "id": "test_space_shortening_layer_page::test_the_floor_process_chips_show_process_names_literally",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "칩 글은 평문(마크다운 아님)",
    "sentence": "「이 층 공정」 칩(`st.pills` — 선택지 글은 마크다운으로 그려진다)은 공정소분류 이름의 물결표· 별표를 글자 그대로 싣는다. 「Die~Attach~2」 가 지움선, 「LG*테스트*」 가 기울임으로 그려졌다 — 같은 칸의 머리 줄은 바르게 보였다(2026-10-27 E2E). 고른 값은 공정 이름 원본 그대로다."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "탐침(w3-space probe — 지금 화면 app.py 경유와 견줌)",
    "id": "test_space_shortening_layer_page::test_the_floor_view_counts_only_units_drawn_today_like_the_fab_counts",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "층 보기 data 10경우 지금 화면과 같음",
    "sentence": "켠 동안 기준일은 오늘이다 — 층 보기 칸(공정 칩·추가N)은 오늘 그려지는 행으로 센다. 뷰어 roster (페이더 범위 합집합)로 세면 지난 12개월 안에 나간 호기의 공정이 그 층 칩·추가N 에 서지만 FAB 층 대수(오늘 배치 행)에는 없다(리뷰)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "브라우저(w3-space layer_check 28/28)",
    "id": "test_space_shortening_layer_page::test_the_link_opens_the_floor_the_layer_the_target_and_the_chip",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "도착 — 층 · 필요 단축 · 목표 · 칩(살려 둔 탭에 와도 받음)",
    "sentence": "(the link opens the floor the layer the target and the chip)"
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "지문(space_status 덩이 11/11 · 필요 단축 판 3)",
    "id": "test_space_shortening_layer_page::test_the_off_payload_carries_no_residue_of_a_layer_round",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "끈 회차 덩이 같음 — 보기는 요청마다 새로 짓는다",
    "sentence": "T-P2 — 끈 동안 payload 는 레이어 코드를 지나지 않는다. 필요 단축 전용 함수(표시 얹기·층 칸·FAB 대수·범례·조작 줄)를 부르면 실패하게 갈아 끼운 끈 회차가 그대로 돌고, 켰다 끈 뒤의 FAB·층 data 는 처음 끈 회차와 같다(팔레트 `short-*` 칸은 늘 같은 값이라 함께 같다)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "지문(space_status 덩이 11/11 · 필요 단축 판 3)",
    "id": "test_space_shortening_layer_page::test_the_off_screen_never_touches_the_simulation_side_and_carries_no_layer_keys",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "끈 요청은 space_layer.load 가 None(계획을 부르지 않음) · 덩이 같음",
    "sentence": "T-P1·T-P2 — 기본(공정구분)·투자Capa 회차는 시뮬레이션 쪽을 한 번도 부르지 않는다(모듈 속성 자리에서 센다). payload 에는 `layer`·`dim`·`shortBadges`·`asOfPinned`·`linkStats.short` 가 없고 팔레트만 `short-*` 칸이 더 든다."
   },
   {
@@ -3479,26 +3480,26 @@
    "evidence": "",
    "id": "test_space_shortening_layer_page::test_the_shortening_cards_offer_the_drawing_link_only_for_saved_equipment",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "다른 화면",
+   "note": "필요 단축 일정 카드 몫",
    "sentence": "카드 「도면에서 보기」 — 저장본 fleet 이면 카드마다 선다(단독 실행에서는 물러선 글), 샘플 fleet 이면 숨긴다(결정 D13 — 상세 링크와 같이)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "브라우저(w3-space layer_check 28/28)",
    "id": "test_space_shortening_layer_page::test_the_target_level_sits_in_the_sidebar_panel_row_and_the_dim_box_in_the_space_card",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "목표는 조회 조건 패널 줄(값 칸 → 팝업) · 흐리게는 Space 조건 카드",
    "sentence": "보기 상태의 목표 확보율 고르기는 사이드바 조회 조건 패널의 한 줄이다(2026-11-08 그림 메모 g05 — 「뷰어 상태에서 목표 확보율 선택 버튼 사이드바 조회조건 박스로 이동」). 줄 꼴은 패널의 다른 줄과 같은 이름 줄 + 값 칸이고 값 칸을 누르면 고르는 팝업이 열린다(검수 보드 p-target-form). 고르면 곧바로 닫히며 그 목표로 그린다"
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "지문(space_status 덩이 11/11 · 필요 단축 판 3)",
    "id": "test_space_shortening_layer_page::test_turning_the_layer_on_paints_buckets_pins_today_and_keeps_the_epoch",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "구간 색 · 오늘 고정 · 같은 epoch — FAB 덩이 · 층 탐침 같음",
    "sentence": "(turning the layer on paints buckets pins today and keeps the epoch)"
   },
   {
@@ -3506,17 +3507,17 @@
    "evidence": "",
    "id": "test_space_shortening_layer_page::test_units_outside_the_process_filter_ride_on_the_fab_summary_line",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "해당 없음",
+   "note": "공정소분류 필터가 이 판에 없다(가정 — 「필터 밖 n대」 가 서지 않음)",
    "sentence": "공정 필터 밖 단축 대수는 도면 위 표지 줄이 아니라 도면 아래 FAB 요약 줄 끝 값이고 뜻은 그 풍선이다(2026-11-09 사용자 검수 g05 — 페이지 상단 문구 최소화, 설계 규칙 UI-TXT-04)."
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_shortening_layer_page::test_without_session_months_both_screens_read_the_shared_profile_months",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "코드",
+   "note": "effective_filter_months(달 칸 없음) 같은 함수",
    "sentence": "T-P5 덧붙임 — 공용 조회 조건(0019)의 달을 바꾸고 세션 기간 칸이 없으면 두 화면 모두 그 프로필 달로 계산한다(같은 심기 규칙 — Space 는 읽기만 한다)."
   },
   {
@@ -3548,11 +3549,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "브라우저(w3-space layer_check 28/28)",
    "id": "test_space_sidebar_box::test_opening_and_closing_the_target_dialog_runs_only_the_space_host",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "팝업 여닫기는 브라우저 안 상태 — 창구를 다시 부르지 않음",
    "sentence": "Space 화면 팝업(필요 단축 보기의 목표 확보율)을 여닫아도 페이지를 다시 계산하지 않는다 — 값 칸의 여는 콜백 뒤 호스트(`space_dialog_host`)만 돌고 닫기(X · 바깥 · Esc)도 호스트만 돈다(2026-11-08 사용자 결정 U5, 설계 규칙 UI-PRF-01). 닫으면 라디오 값을 지워 다시 열면 지금 목표로 선다."
   },
   {
@@ -3620,11 +3621,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_unit_search::test_a_placed_unit_opens_its_floor_and_the_drawing_gets_one_focus",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "맞춤은 연 첫 보기에만 · 필요 단축을 끈 동안 고른 호기를 싣지 않음",
    "sentence": "도면에 선 호기 — 그 층이 열리고 그 회차 도면에만 `focus` 가 실린다. 다음 회차 · FAB 에 갔다 같은 층을 블록으로 다시 연 회차에는 없다(다시 맞추지 않는다). 필요 단축을 끈 동안이라 고른 호기를 파이썬이 쥐지 않는다."
   },
   {
@@ -3692,11 +3693,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "같은 함수",
    "id": "test_space_unit_search::test_the_search_judges_a_unit_on_the_day_the_opened_floor_draws",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "부분",
+   "note": "필요 단축 동안 층은 오늘로 서나, FAB 편집 중 찾기의 날 가르기는 보지 않음",
    "sentence": "색 기준 「필요 단축」 이면 연 층은 오늘로 선다 — FAB 배치 편집 중(필요 단축이 쉬어 FAB 은 세션 기준일)에 찾아도 후보의 자리 · 알림 날은 연 층이 그릴 날이다. 맞춤은 그 도면이 그 날 그리는 호기에만 실리고, 그 날 빠진 호기는 그 날로 알린다(세션 기준일은 반출일 너머)."
   },
   {
@@ -3722,8 +3723,8 @@
    "evidence": "",
    "id": "test_space_unit_search::test_the_shortening_view_also_holds_the_found_unit_on_the_sample_fleet",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "해당 없음",
+   "note": "샘플 fleet 화면이 이 판에 없다(가정)",
    "sentence": "색 기준 「필요 단축」 을 켠 동안(설비 합성 샘플 화면) — 찾은 호기를 필요 단축 칸의 고른 호기로도 쥐어 도면 `picked` 와 `focus` 가 같은 호기다."
   },
   {
@@ -3836,11 +3837,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "탐침(w3-space probe — 지금 화면 app.py 경유와 견줌)",
    "id": "test_space_viewer_pick::test_the_floor_csv_rides_in_the_unit_window_and_nothing_stays_below_the_drawing",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "색 기준 「필요 단축」 보기 — 이 판에 없음(라디오는 꺼진 칸 · 까닭 풍선)",
+   "verdict": "통과",
+   "note": "호기 정보 창 data(CSV 포함) 같음 — 필요 단축 판 포함",
    "sentence": "옛 아래 21칸 표·「층 전체 보기」 는 없고(도면 위 「호기 정보」 창으로 옮김) 층 CSV 도 창 안 「CSV」 다(2026-11-04 Space 결정 보드 답) — 도면 아래 내려받기 줄이 없고, 창 표 data `sheet.csv` 가 늘 층 전체의 모든 칸이다. 브라우저가 BOM 을 붙여 내려받으므로 BOM 을 붙인 바이트가 옛 내려받기 (`to_"
   },
   {
@@ -4058,6 +4059,33 @@
    "verdict": "통과",
    "note": "data print 는 진입 함수 그대로(화면 data 와 통째로 같음 — 어두운 테마도 밝은 팔레트 · 색 표 37). printNote 는 그린 epoch 값만 창구 POST …/print-note(print_note_text)로 보내 알림 — 인쇄 실패(FL-04)는 브라우저에서 끝까지 봤고, 빠진 설비명(FL-02)은 합성 표본에서 서지 않아 창구 · 프런트 시험으로 봤다.",
    "sentence": "층 보기 data `print` 는 제목 칸 낱말(층 이름을 채운 제목 · 값 자리 남은 기준일)과 밝은 팔레트를 싣고, 브라우저가 빠진 설비명을 알려 오면 알림창 · Alarm 한 마디다. 옛 epoch 값 · 알릴 것 없는 값은 버린다."
+  },
+  {
+   "owner": "space_status",
+   "evidence": "같은 data(tests/test_web_space_layer.py)",
+   "id": "test_web_space_layer::test_a_stopped_layer_pins_today_and_drops_fill_swatches_like_the_page",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "새 시험",
+   "sentence": ""
+  },
+  {
+   "owner": "space_status",
+   "evidence": "같은 data(tests/test_web_space_layer.py)",
+   "id": "test_web_space_layer::test_layout_editing_rests_the_layer_with_the_default_colours_like_the_page",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "새 시험",
+   "sentence": ""
+  },
+  {
+   "owner": "space_status",
+   "evidence": "같은 data(tests/test_web_space_layer.py)",
+   "id": "test_web_space_layer::test_the_fab_of_a_stopped_layer_matches_the_page",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "새 시험",
+   "sentence": ""
   }
  ]
 }

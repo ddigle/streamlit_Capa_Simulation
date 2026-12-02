@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 448(확신 상 40 · 중 199 · 하 209) · 화면에서 찾을 것이 있는 항목 312 · 손으로 볼 항목 82 · 찾을 것 1122(화면 글 · 요소 826)
+- 항목 451(확신 상 40 · 중 202 · 하 209) · 화면에서 찾을 것이 있는 항목 313 · 손으로 볼 항목 84 · 찾을 것 1123(화면 글 · 요소 827)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -1110,6 +1110,15 @@
   - 같음 「view」 — mode · data
   - 같음 「floor」 — scope · data
 - [ ] 「공식과 견주기」 · 「반입 일정」 의 잠김 · 풍선이 지금 화면 토글과 같다 — 공식 세션은 견주기를 잠그고, 반입 일정은 FAB 전체 · 층 배치 편집 중에 잠근다. — `tests/test_web_space_editor.py::test_toggle_locks_follow_the_page` · 확신 중
+  - 손으로 봄(위 문장으로)
+
+### tests/test_web_space_layer.py
+
+- [ ] 켠 동안 계획을 못 읽은 회차(공식버전 없음) — 층 보기는 기준일 고정 줄 · 오늘 기준일 · 채우기 칸 없는 범례 · 호기 누르기 안 보냄으로 지금 화면과 통째로 같다. 세션 기준일을 줘도 오늘이다. — `tests/test_web_space_layer.py::test_a_stopped_layer_pins_today_and_drops_fill_swatches_like_the_page` · 확신 중
+  - 손으로 봄(위 문장으로)
+- [ ] 배치 편집 중에는 보기가 쉰다 — 편집기는 공정구분 기본 색이고 세션 기준일을 쓴다(지금 화면 `effective_choice`). 같은 요청의 화면 묶음은 카드 칸과 잠긴 목표 줄만 싣는다. — `tests/test_web_space_layer.py::test_layout_editing_rests_the_layer_with_the_default_colours_like_the_page` · 확신 중
+  - 앞이 같음 「space_layout_editor_」 — key
+- [ ] (the fab of a stopped layer matches the page) — `tests/test_web_space_layer.py::test_the_fab_of_a_stopped_layer_matches_the_page` · 확신 중
   - 손으로 봄(위 문장으로)
 
 ### tests/test_web_space_status.py
