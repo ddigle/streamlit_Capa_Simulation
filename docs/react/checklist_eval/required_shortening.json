@@ -1,13 +1,13 @@
 {
  "about": "React 판 점검표 처분 기록 — 필요 단축 일정(화면 갈래 shortening 2026-12-02 · 3차 갈래 r3/shortening 2026-12-02 — Qual 마감 계산기 · UPEH 적용 구간 · 화면 사이 UPEH · 강조 공정 · 진척 비교). 항목 id 는 「<시험 파일 이름>::<시험 함수>」. owner _shared 줄은 바깥 공용 점검표(_shared) 가운데 이 화면 시험 넷(진척 비교 · 보드 · UPEH 칸 · 기준선 알림)의 처분이다(summary 는 그 줄까지 센 합 — 셈 도구는 static_capa 기록만 읽으니 통합 단계가 옮긴다).",
- "scope": "필요 단축 일정 124항목 전부 + _shared 가운데 이 화면 시험 35 — 브라우저(머리 없는 Chrome) · 서버 시험(tests/test_web_required_shortening.py · test_web_shortening_tools.py) · 지문(첫 화면 12/12 · 진척 비교 9/9) 근거",
+ "scope": "필요 단축 일정 124항목 전부 + _shared 가운데 이 화면 시험 35 — 브라우저(머리 없는 Chrome) · 서버 시험(tests/test_web_required_shortening.py · test_web_shortening_tools.py) · 지문(첫 화면 12/12 · 진척 비교 9/9 · 이행 지연 판 10/10) 근거",
  "summary": {
   "부분": 2,
   "장면": 13,
   "장치": 16,
   "다른 화면": 36,
-  "통과": 70,
-  "코드": 22
+  "통과": 71,
+  "코드": 21
  },
  "rows": [
   {
@@ -255,11 +255,11 @@
   },
   {
    "owner": "required_shortening",
-   "evidence": "브라우저(3차 browse_r3)",
+   "evidence": "브라우저(3차 browse_r3 qual_paste_hint)",
    "id": "test_qual_deadline_calculator::test_the_paste_format_is_the_text_area_tooltip_not_a_line_above_it",
    "confidence": "중",
    "verdict": "통과",
-   "note": "붙여넣는 꼴은 「엑셀 붙여넣기 칸」 풍선(PASTE_HINT) — 칸 위 캡션 없음",
+   "note": "글 칸 이름표 풍선 1 · 붙여넣기 상자 글에 「한 줄에 한 달」 캡션 없음",
    "sentence": "붙여넣는 꼴(「한 줄에 한 달 …」)은 글 칸 풍선이 말한다 — 칸 위에 늘 서는 캡션이 아니다 (설계 규칙 UI-TXT-01 · UI-TXT-02)."
   },
   {
@@ -1128,11 +1128,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "서버 시험(test_web_shortening_tools)",
+   "evidence": "브라우저(3차 browse_r3 gone) · 서버 시험",
    "id": "test_shortening_baseline_notice::test_a_compared_baseline_that_vanished_is_announced_once_with_its_name",
    "confidence": null,
    "verdict": "통과",
-   "note": "남이 지운 기준선 — baselines.gone RS-06 사건 알림(이름은 화면이 보던 선택지 이름) · 비교 칸 「비교 안 함」",
+   "note": "고른 기준선을 창구로 지운 뒤 다음 받기에 RS-06 한 번 · 비교 칸 「비교 안 함」, 이 탭이 지운 기준선은 RS-06 없음",
    "sentence": "보던 기준선이 목록에서 사라지면(다른 사용자 · 다른 탭이 지움) 그 회차에 「비교 안 함」 으로 돌리고 사건 알림 `RS-06` 을 한 번 낸다(알림 단계 — 남은 물음 보드 D4 (나)). 이름은 앞 회차가 상자에 세운 목록에서 찾고, 화면 자리에는 글을 달지 않는다. 처음 연 회차(세션 값 없음) · 「비교 안 함」 은 알리지 않는다."
   },
   {
@@ -1263,11 +1263,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "코드 · 지문",
+   "evidence": "진척 비교 지문 d3(기준선 2026-11-02 · 오늘 2026-12-02 — 이행 지연 표 같음) · 브라우저(card_pair — 카드 「지연 4대」 · 호기 「지연」)",
    "id": "test_shortening_progress_tab::test_a_past_baseline_target_without_a_finished_qual_is_flagged_as_delayed",
    "confidence": null,
-   "verdict": "코드",
-   "note": "이행 지연 표 · 보드 칸 · 카드/호기 「지연」 표지를 지금 함수(delayed_units)로 짓는다 — 합성 표본에 이행 지연 호기가 없어 화면으로는 0대만 봄",
+   "verdict": "통과",
+   "note": "이행 지연 표 · 보드 칸 · 카드 · 호기 표지",
    "sentence": "이행 지연 — 기준선의 목표 Qual 이 지났는데 설비 마스터 Qual 이 끝나지 않은 당긴 호기. 진척 보드 아래 목록, 보드의 「이행 지연」 칸, 그 진척 카드 머리·호기 줄의 「지연」 표지가 선다. 담당자는 줄 옆 글과 풍선이다."
   },
   {
@@ -1326,11 +1326,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "브라우저(3차 browse_r3)",
+   "evidence": "브라우저(3차 browse_r3 compare)",
    "id": "test_shortening_progress_tab::test_the_progress_view_has_no_unit_legend_or_total_note_and_the_guide_says_them",
    "confidence": null,
    "verdict": "통과",
-   "note": "합계 칸에 설명 줄 · 카드 범례 줄 없음",
+   "note": "합계 칸 note 0(뺀 몫 없을 때) · 범례 글 · 표지 글자 없음",
    "sentence": "2026-11-20 사용자 요청(요약 값 아래 회색 설명 줄 · 공정 카드 범례 줄을 Guide 로)을 같은 꼴 전체로 — 진척 비교의 합계 칸은 라벨 · 값 · 막대와 합계에서 뺀 몫 줄(있을 때만)만이고, 두 줄 카드의 호기 줄 위 범례 글도 없다(호기가 없는 카드의 빈 글 위 포함). 걷은 뜻은 Guide 「진척 비교」 의 요약 · 카드 줄이 말한다(설계 규칙 UI-TXT-01 · UI-TXT-02 · PRC-01). 기준선 칸의 출처 줄은 값이라 그대로다."
   },
   {
@@ -1371,11 +1371,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "서버 시험(test_web_shortening_tools)",
+   "evidence": "서버 시험(test_web_shortening_tools — upeh_from 190001 · upeh_to 290012)",
    "id": "test_upeh_assumption_controls::test_a_month_outside_the_new_options_gets_a_new_value_written",
    "confidence": null,
    "verdict": "통과",
-   "note": "선택지 밖 달은 끝 달로(settle_assumption)",
+   "note": "선택지 밖 달은 끝 달로 새 값(settle_assumption)",
    "sentence": "조회기간이 바뀌어 고른 달이 선택지 밖이면 지우지 않고 새 값을 적는다."
   },
   {

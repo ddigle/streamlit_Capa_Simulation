@@ -147,7 +147,9 @@ export default function RequiredShortening() {
       slot?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
     }
     const gone = block<Baselines>(data, 'baselines')?.gone
-    if (gone) {
+    // 이 탭이 지운 기준선은 지우기 콜백이 먼저 「비교 안 함」 으로 적는다 — 그 뒤 늦게 온 옛 질의 답의 gone 은
+    // 알리지 않는다(지금 _BASELINE_DELETE_HANDLED_KEY). 비교 칸에 아직 그 기준선이 있을 때만 남이 지운 것이다.
+    if (gone && readScreenValue<Ask>(SCREEN, 'ask', FIRST_ASK).compare) {
       alertsStore.getState().ingest([gone], { title: TITLE, href: SCREEN })
       writeScreenValue(SCREEN, 'ask', { ...readScreenValue<Ask>(SCREEN, 'ask', FIRST_ASK), compare: null, compareName: null })
     }
@@ -298,7 +300,7 @@ export default function RequiredShortening() {
               selected={baselines.selected}
               notify={notify}
               onDeleted={() => {
-                patch({ compare: null })
+                patch({ compare: null, compareName: null })
                 void refresh()
               }}
             />

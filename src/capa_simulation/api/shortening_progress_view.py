@@ -17,8 +17,8 @@
   계획이다(`shown_keyed`). 「이번 주 값 넣기」 의 화면 합계는 전환 쪽 그대로다.
 - **보일 값은 서버가 짓는다**(결정 4) — 요약 · 카드 · 호기 줄은 HTML 이 아니라 구조 값(글 · 색
   갈래 이름 · 자리 백분율)이다. 글은 패널 마크업 함수의 조각(`_badge` · `_movement` · `_detail` ·
-  `_change_text` · `_withheld_help` …)을 그대로 불러 짓고, 색은 그 조각이 고른 토큰을 갈래 이름(accent · increase ·
-  muted · text)으로 바꿔 싣는다 — 테마를 바꿔도 다시 묻지 않는다.
+  `_change_text` · `_withheld_help` …)을 그대로 불러 짓고, 색은 그 조각이 고른 토큰을 갈래
+  이름(accent · increase · muted · text)으로 바꿔 싣는다 — 테마를 바꿔도 다시 묻지 않는다.
 - 「진척 보고」 시트 머리 조건 줄(`_report_heading`)은 지금 함수가 세션(시나리오 줄 · 미저장 편집)을
   읽어 그 꼴을 서버 재료로 다시 짓는다 — 시나리오 줄은 머리 띠 위 줄(`shell_status.header`)이고,
   저장된 리비전을 여는 새 서버에는 미저장 편집 표지가 없다.
@@ -622,7 +622,7 @@ def build(
                 else None
             ),
         },
-        "required_shortening/highlight": highlight_notice(opened, ask),
+        "required_shortening/highlight": highlight_notice(opened, ask, plan),
     }
     return ProgressBuilt(keyed=keyed, view=view, part=part, blocks=out)
 

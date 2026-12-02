@@ -1286,16 +1286,18 @@ def highlight_badge_text(ask: Ask) -> str | None:
     return highlight_badge(ShorteningHighlight(process=ask.highlight, source=ask.highlight_from))
 
 
-def highlight_notice(opened: Opened, ask: Ask) -> dict[str, Any] | None:
+def highlight_notice(opened: Opened, ask: Ask, plan: Any = None) -> dict[str, Any] | None:
     """강조 카드 위 한 줄 — 지금 `render_highlight_notice` 와 같은 글(맞대지 못한 공정 · 공용 설정
     밖)과
     「강조 끄기」. 강조가 없으면 None."""
     from capa_simulation.services.korean_particle import topic_particle
 
     process = ask.highlight
-    if process is None or opened.plan is None:
+    plan = plan if plan is not None else opened.plan
+    if process is None or plan is None:
         return None
-    matched = process in set(opened.plan.processes)
+    # 진척 비교는 견준 계획(기준선의 기준)으로 맞댄다(지금 `_card_order(plan=그 계획)`).
+    matched = process in set(plan.processes)
     in_scope = process in set(opened.scope)
     label = opened.labels.label(process)
     # 화면은 글 그대로 그린다(마크다운 아님) — 사람이 적은 표시명을 escape 하지 않는다.

@@ -203,6 +203,10 @@ def test_the_upeh_assumption_marks_the_card_and_refuses_a_baseline_but_keeps_the
     assert assumed.get("required_shortening/kpis") == plain.get("required_shortening/kpis")
     items = assumed["required_shortening/card.conditions"]["items"]
     assert NOT_APPLIED_MARK in items and "100% 로" in items
+    # 선택지 밖 달(조회기간이 바뀐 뒤 남은 옛 달)은 지우지 않고 끝 달로 새 값을 적는다.
+    outside = _blocks(host, "upeh=120&upeh_from=190001&upeh_to=290012")
+    field = outside["required_shortening/card.values"]["upeh"]
+    assert (field["start"], field["end"]) == (options[0], options[-1])
     # 범위 밖 값은 가까운 끝(지금 칸 `_settle_percent`).
     clamped = _blocks(host, "upeh=300")["required_shortening/card.values"]["upeh"]
     assert clamped["percent"] == 150
