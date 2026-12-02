@@ -717,6 +717,23 @@
 .shk-cum-line > .capa-button {
   font-weight: 400;
 }
+/* 팝오버 여는 단추 — 지금 st.popover 단추 꼴: 높이 2.5rem · 안 여백 0.25rem 0.75rem · 아이콘 1rem, 앞 아이콘과 글 사이
+   0.5rem · 글과 ▾ 사이 0.125rem(▾ 칸은 오른쪽으로 0.3125rem 당김). */
+.shk-popover > .capa-button {
+  min-height: 2.5rem;
+  padding: 0.25rem 0.75rem;
+  gap: 0;
+}
+.shk-popover > .capa-button > .capa-icon {
+  font-size: var(--st-font-sizes-md);
+}
+.shk-popover > .capa-button > .capa-icon:first-child {
+  margin-right: 0.5rem;
+}
+.shk-popover > .capa-button > .capa-icon:last-child {
+  margin-left: 0.125rem;
+  margin-right: -0.3125rem;
+}
 
 /* 팝오버 — 지금 st.popover 꼴(테 두른 단추 + 밑으로 펴지는 판). */
 .shk-popover {
