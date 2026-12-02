@@ -477,9 +477,10 @@ def _guard_frames(item: EquipmentDraft, frames: Frames) -> Frames:
 def _rebuild(
     item: EquipmentDraft, frames: Frames, *, undo: tuple[Any, ...] | None = None, **changes: Any
 ) -> None:
-    """편집본을 바꾸고 표 모양을 다시 짓는다(rev 하나 오름)."""
-    from capa_simulation.api.equipment_drafts import build_view
+    """편집본을 바꾸고 표 모양을 다시 짓는다(rev 하나 오름) — 「오늘」 은 이 요청의 업무 오늘."""
+    from capa_simulation.api.equipment_drafts import build_view, follow_today
 
+    follow_today(item)
     state = replace(item.state, frames=frames, **changes)
     if undo is not None:
         state = replace(state, undo=undo)
@@ -772,8 +773,10 @@ def _review(item: EquipmentDraft, given: _ImportInput) -> ImportReview:
 def _master_has_errors(item: EquipmentDraft) -> bool:
     """지금 `_master_has_errors` — 미리보기 거부 글에 「먼저 고칩니다」 를 덧붙일지(저장과 같은
     오늘)."""
+    from capa_simulation.api.equipment_drafts import follow_today
     from capa_simulation.services.equipment_validation import equipment_master_issues
 
+    follow_today(item)
     try:
         issues = equipment_master_issues(
             item.state.frames[1], floor_canvases=item.floor_canvases, today=item.today

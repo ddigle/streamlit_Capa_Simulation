@@ -42,6 +42,7 @@ from capa_simulation.api.equipment_drafts import (
     DraftError,
     EquipmentDraft,
     build_view,
+    follow_today,
     full_payload,
 )
 from capa_simulation.api.write_gate import refusal_parts
@@ -310,6 +311,7 @@ def _replace_baseline(item: EquipmentDraft, frame: pd.DataFrame) -> str | None:
     있었으면 그 알림 글을 돌려준다. 판 · 표 모양을 다시 낸다."""
     from dataclasses import replace
 
+    follow_today(item)
     frames = item.state.frames
     had_undo = bool(item.state.undo)
     item.state = replace(item.state, frames=(frame, frames[1], frames[2]), undo=())

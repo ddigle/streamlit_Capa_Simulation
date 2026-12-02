@@ -635,3 +635,31 @@ def test_an_apply_from_a_table_read_before_a_master_rename_is_refused_and_says_r
     memo = {"op": "cell", "base": draft["base"], "id": row_id, "col": "메모1", "text": "DEMO"}
     quiet = _ok(app, "POST", f"/equipment/drafts/{draft_id}/ops", {"ops": [{**memo}]})
     assert quiet["tableChanged"] is False
+
+
+def test_a_draft_follows_the_business_today_of_each_request(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D5 — 설비 마스터 편집본은 연 날의 「오늘」 을 쥐지 않는다. 날이 바뀐 뒤 다시 열기 · 모두
+    버리기 · 칸 op 는 그 요청의 업무 오늘(`app.business_today`)로 표 조건 · 칸 결과(실적 > 오늘 등)
+    · 저장 앞 막는 수를 다시 본다(지금 앱은 회차마다 오늘을 다시 읽는다 — R3 ㄷ)."""
+    from datetime import date as day
+
+    from capa_simulation.api import app as api_app
+
+    monkeypatch.setattr(api_app, "_wall_today", lambda: day(2026, 11, 2))
+    draft = _open(app)
+    item = equipment_drafts.BOOK.get(draft["draft_id"], "")
+    assert item.today == day(2026, 11, 2) and item.context.today == day(2026, 11, 2)
+    monkeypatch.setattr(api_app, "_wall_today", lambda: day(2026, 11, 3))
+    again = _open(app)
+    assert again["draft_id"] == draft["draft_id"]
+    assert item.today == day(2026, 11, 3) and item.context.today == day(2026, 11, 3)
+    monkeypatch.setattr(api_app, "_wall_today", lambda: day(2026, 11, 4))
+    _ok(app, "POST", f"/equipment/drafts/{draft['draft_id']}/discard")
+    assert item.today == day(2026, 11, 4) and item.context.today == day(2026, 11, 4)
+    monkeypatch.setattr(api_app, "_wall_today", lambda: day(2026, 11, 5))
+    name = draft["loader"]["names"][0]
+    op = {"op": "cell", "base": draft["base"], "id": f"s:{name}", "col": "메모1", "text": "DEMO"}
+    _ok(app, "POST", f"/equipment/drafts/{draft['draft_id']}/ops", {"ops": [op]})
+    assert item.today == day(2026, 11, 5) and item.context.today == day(2026, 11, 5)

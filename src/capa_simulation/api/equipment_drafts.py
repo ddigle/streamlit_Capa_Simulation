@@ -96,9 +96,12 @@ class EquipmentDraft:
     context: GridContext
     state: GridState
     view: GridView
+    # 마지막 요청의 업무 오늘 — 요청마다 `follow_today` 가 다시 맞춘다(연 날을 쥐지 않는다 — R3 ㄷ).
     today: date
     floor_canvases: dict[Any, Any]
     rev: int = 0
+    # 질의 `today`(스위치 `CAPA_WEB_TODAY_QUERY` — 시험 · 지문 판)로 연 편집본은 그 날에 묶는다.
+    today_pinned: bool = False
     # 연 요청이 실은 설비 시나리오 쌍(`X-Capa-Eq` — 없으면 None = 새 세션 기본값). 저장본 토큰이
     # 바뀐 까닭을 가른다 — 같은 쌍이면 남의 저장, 다른 쌍이면 이 탭이 쌍을 바꾼 것이다.
     pair: tuple[str, str | None] | None = None
@@ -260,6 +263,25 @@ def build_view(state: GridState, context: GridContext, canvases: Any, today: dat
     return build_grid_view(source, context)
 
 
+def follow_today(item: EquipmentDraft) -> None:
+    """편집본의 「오늘」 을 이 요청의 업무 오늘(`app.business_today`)로 맞춘다 — 날이 바뀌었으면 표
+    조건(`GridContext.today` — 칸 op 판정)과 칸 결과(실적 > 오늘 등)를 새 날로 다시 짓는다. 저장 앞
+    막는 수 · 모두 버리기도 이 값을 쓴다(지금 앱은 회차마다 오늘을 다시 읽는다). 질의 `today` 로 연
+    편집본은 그 날에 묶여 있다. 부르는 쪽이 item.lock 을 든다."""
+    from dataclasses import replace
+
+    from capa_simulation.api import space_editor
+
+    if item.today_pinned:
+        return
+    today = space_editor._business_today()
+    if today == item.today:
+        return
+    item.today = today
+    item.context = replace(item.context, today=today)
+    item.view = build_view(item.state, item.context, item.floor_canvases, today)
+
+
 def _fresh(database: str, session: EquipmentSession, today: date, handle: DraftHandle) -> Any:
     from capa_simulation.services.equipment_grid import GridState
 
@@ -318,6 +340,7 @@ def full_payload(item: EquipmentDraft, *, notice: str | None = None) -> dict[str
     """편집본 전체 — 열 때 · 버린 뒤 · 저장 뒤."""
     from capa_simulation.services.equipment_grid import changes_data, grid_data, loader_data
 
+    follow_today(item)
     loaded = item.state.loaded
     from capa_simulation.auth import grades
 
@@ -363,6 +386,7 @@ def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
     session = space_editor.open_session(database)
     if session.snapshot is None:
         raise DraftError(409, "no_snapshot", NO_SNAPSHOT)
+    pinned = space_editor._requested_today(query.get("today")) is not None
     user, tab = _who()
     token = session.snapshot.token
     pair = requested_pair()
@@ -384,6 +408,7 @@ def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
     def build(handle: DraftHandle) -> EquipmentDraft:
         made: EquipmentDraft = _fresh(database, session, today, handle)
         made.pair = pair
+        made.today_pinned = pinned
         return made
 
     item, made = BOOK.open(key, build, time.time())
@@ -498,6 +523,7 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
     from capa_simulation.services.equipment_grid import draft_seq_of, draft_texts, kept_draft
 
     with item.lock:
+        follow_today(item)
         stamped = [{**op, "base": op.get("base", item.context.base)} for op in ops]
         before = _rows_by_id(item.view, item.state.loaded)
         seq = item.draft_seq
@@ -566,6 +592,7 @@ def discard(item: EquipmentDraft) -> dict[str, Any]:
     from dataclasses import replace
 
     with item.lock:
+        follow_today(item)
         loaded = item.state.loaded
         fresh = _fresh(item.database, item.session, item.today, item.handle)
         item.state = replace(fresh.state, loaded=loaded)
@@ -621,6 +648,7 @@ def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
     except grades.REFUSALS as error:
         raise DraftError(403, *refusal_parts(error)) from error
     with item.lock:
+        follow_today(item)
         state = item.state
         frames = state.frames
         session = item.session
