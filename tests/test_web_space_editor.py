@@ -560,17 +560,19 @@ def _css_block(css: str, selector: str) -> str:
 
 def test_island_inherits_the_streamlit_variables_from_the_tokens() -> None:
     """섬 칸은 날짜 칸 조각이 읽는 `--st-*` 를 덮지 않는다 — 덮으면 팝업 바탕 · 둘째 바탕이 지금
-    앱(`#F7F8FA` · `#FFFFFF`)과 달라진다(결정 9). 토큰에 없는 `--st-font` 만 지금 앱 값으로 둔다."""
+    앱(`#F7F8FA` · `#FFFFFF`)과 달라진다(결정 9). `--st-font` 도 공용 글꼴 토큰(R1)이 테마 무관
+    상수로 지금 앱 값을 두므로 섬은 물려받는다."""
     tokens = TOKENS_CSS.read_text(encoding="utf-8")
     light = _css_block(tokens, ':root,\n:root[data-theme="light"]')
+    constants = _css_block(tokens, ":root")
     own = _css_block(ISLAND_CSS.read_text(encoding="utf-8"), ".capa-space-island")
     for name in INHERITED_ST_VARIABLES:
         assert f"{name}:" in light, name
         assert f"{name}:" not in own, name
     assert "--st-background-color: #F7F8FA;" in light
     assert "--st-secondary-background-color: #FFFFFF;" in light
-    assert "--st-font:" not in tokens
-    assert '--st-font: "Source Sans", sans-serif;' in own
+    assert '--st-font: "Source Sans", sans-serif;' in constants
+    assert "--st-font:" not in own
 
 
 def _edge_context(database: Path) -> space_editor.SpaceContext:

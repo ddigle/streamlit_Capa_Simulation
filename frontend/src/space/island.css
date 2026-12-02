@@ -1,10 +1,9 @@
 /* Space 편집기 섬의 칸. 편집기 색은 회차마다 data.palette 로 받아 편집기가 --sle-* 로 단다(그대로).
    Streamlit 이 부품 바깥 칸에 깔아 주던 테마 변수(--st-*) 일곱 가지는 등록 css(날짜 칸 조각)가 읽는다. 그 가운데 여섯
    (바탕 · 둘째 바탕 · 글자 · 테두리 · 주색 · 모서리)은 토큰(tokens.css)이 :root 에 지금 앱 값 그대로(밝은 · 어두운 테마)
-   두므로 덮지 않고 물려받는다(결정 9 — 그림자 뿌리 안으로 상속된다). 토큰에 없는 --st-font 하나만 지금 앱이 넘기던
-   Streamlit 본문 글꼴 값을 그대로 둔다(글꼴 파일은 싣지 않는다 — 없으면 브라우저 sans-serif). */
+   두므로 덮지 않고 물려받는다(결정 9 — 그림자 뿌리 안으로 상속된다). 남은 --st-font(Streamlit 본문 글꼴)도 공용 글꼴
+   토큰(R1)이 :root 에 지금 앱 값으로 두고 글꼴 파일(fonts.css)까지 실으므로 물려받는다. */
 .capa-space-island {
-  --st-font: "Source Sans", sans-serif;
   display: block;
   width: 100%;
   min-width: 0;

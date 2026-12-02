@@ -6,7 +6,7 @@
 :root {
   /* 토큰이 아직 없는 틀 치수 — 지금 Streamlit 사이드바 폭 · 탭 줄 높이를 옮겨 적은 자리(토큰으로 올릴 후보). */
   --shell-sidebar-width: 300px;
-  --shell-tabs-height: 2.4rem;
+  --shell-tabs-height: calc(2.5rem + 1px);
   --shell-pad-y: 4px;
   --shell-pad-x: 10px;
   --shell-gutter: 28px;
@@ -626,6 +626,7 @@ a.capa-button {
   box-sizing: content-box;
   min-width: 5.5rem;
   max-width: 15rem;
+  height: 2.25rem;
   padding: 0 0.25rem 0 0.625rem;
   border: var(--capa-bar-outline-width) solid transparent;
   border-bottom: 0;
