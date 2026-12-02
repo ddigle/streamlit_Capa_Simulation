@@ -6,9 +6,8 @@
   "장면": 15,
   "통과": 59,
   "다른 화면": 7,
-  "미구현": 4,
-  "부분": 2,
-  "코드": 10
+  "코드": 14,
+  "부분": 2
  },
  "rows": [
   {
@@ -229,11 +228,11 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "",
+   "evidence": "3차 shell(공용 공정 칸 · 하나 따라감 followSingle · 판에서 고른 공정만 보냄 pickSingle · 「… 에서」 출처) + 3차 screen-gaps(주소 ?process= 넘겨받기 · 방문 표지)를 합친 frontend/src/screens/constraint_simulation/index.tsx — 넘겨받은 회차는 따라가기에 「본 것」(entered)으로 친다(통합에서 한 길로). vitest state/sharedProcess.test.ts 「하나 따라감」 · constraint_simulation/conditions.test.ts 넘겨받기, 갈래 점검 constraint-sim(바깥 틀 사본 browse_cs.py) 통합 트리 통과",
    "id": "test_constraint_simulation_page::test_a_first_open_or_a_handed_over_process_sends_no_shared_process",
    "confidence": "중",
-   "verdict": "미구현",
-   "note": "공용 공정 칸 · 주소 넘겨받기(?process=)는 껍데기 몫 — 이 판은 화면 안 공정 고르기만",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(공용 공정 · 넘겨받기)",
    "sentence": "공용 값은 사이드바 공정 칸 팝업에서 직접 고른 공정만 보낸다(2026-11-09 보드 C2 (가)). 처음 열 때의 기본 공정은 공용 값을 만들지 않고, 주소 `process`(공정 Capa 상세 머리 링크)로 들어온 회차도 다른 화면의 거름을 그대로 둔다 — 한 공정을 들여다본 일로 3공정 거름이 사라지지 않게."
   },
   {
@@ -319,11 +318,11 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "",
+   "evidence": "3차 shell(공용 공정 칸 · 하나 따라감 followSingle · 판에서 고른 공정만 보냄 pickSingle · 「… 에서」 출처) + 3차 screen-gaps(주소 ?process= 넘겨받기 · 방문 표지)를 합친 frontend/src/screens/constraint_simulation/index.tsx — 넘겨받은 회차는 따라가기에 「본 것」(entered)으로 친다(통합에서 한 길로). vitest state/sharedProcess.test.ts 「하나 따라감」 · constraint_simulation/conditions.test.ts 넘겨받기, 갈래 점검 constraint-sim(바깥 틀 사본 browse_cs.py) 통합 트리 통과",
    "id": "test_constraint_simulation_page::test_a_single_shared_process_opens_here_and_names_its_origin",
    "confidence": "중",
-   "verdict": "미구현",
-   "note": "공용 공정 칸 · 주소 넘겨받기(?process=)는 껍데기 몫 — 이 판은 화면 안 공정 고르기만",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(공용 공정 · 넘겨받기)",
    "sentence": "다른 화면에서 공정 하나로 좁히면 이 화면이 그 공정을 열고 값 칸이 「HOME 에서」 를 단다. 이 화면에서 팝업 밖 길로 다른 공정을 열면 출처가 걷히고 공용 값은 그대로다(P2-2 — 팝업에서 직접 고른 공정만 보낸다, C2 (가)). 따라 연 공정은 설비 일정이 서지 않아도 연다 — 고른 것과 같은 멈춘 자리다."
   },
   {
@@ -454,11 +453,11 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "",
+   "evidence": "3차 shell(공용 공정 칸 · 하나 따라감 followSingle · 판에서 고른 공정만 보냄 pickSingle · 「… 에서」 출처) + 3차 screen-gaps(주소 ?process= 넘겨받기 · 방문 표지)를 합친 frontend/src/screens/constraint_simulation/index.tsx — 넘겨받은 회차는 따라가기에 「본 것」(entered)으로 친다(통합에서 한 길로). vitest state/sharedProcess.test.ts 「하나 따라감」 · constraint_simulation/conditions.test.ts 넘겨받기, 갈래 점검 constraint-sim(바깥 틀 사본 browse_cs.py) 통합 트리 통과",
    "id": "test_constraint_simulation_page::test_several_shared_processes_keep_the_process_in_view",
    "confidence": "중",
-   "verdict": "미구현",
-   "note": "공용 공정 칸 · 주소 넘겨받기(?process=)는 껍데기 몫 — 이 판은 화면 안 공정 고르기만",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(공용 공정 · 넘겨받기)",
    "sentence": "공용 값이 여럿이면 보던 공정을 둔다 — 이 목록에 걸리는 것이 하나뿐이어도 열지 않는다(P2-2)."
   },
   {
@@ -526,11 +525,11 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "",
+   "evidence": "3차 shell(공용 공정 칸 · 하나 따라감 followSingle · 판에서 고른 공정만 보냄 pickSingle · 「… 에서」 출처) + 3차 screen-gaps(주소 ?process= 넘겨받기 · 방문 표지)를 합친 frontend/src/screens/constraint_simulation/index.tsx — 넘겨받은 회차는 따라가기에 「본 것」(entered)으로 친다(통합에서 한 길로). vitest state/sharedProcess.test.ts 「하나 따라감」 · constraint_simulation/conditions.test.ts 넘겨받기, 갈래 점검 constraint-sim(바깥 틀 사본 browse_cs.py) 통합 트리 통과",
    "id": "test_constraint_simulation_page::test_the_handed_over_process_wins_over_the_shared_one",
    "confidence": "중",
-   "verdict": "미구현",
-   "note": "공용 공정 칸 · 주소 넘겨받기(?process=)는 껍데기 몫 — 이 판은 화면 안 공정 고르기만",
+   "verdict": "코드",
+   "note": "코드 — 3차 통합 다시 처분(공용 공정 · 넘겨받기)",
    "sentence": "공정 Capa 상세 머리 링크(주소 `process`)로 들어온 회차는 들어온 길이 이기고 이번 공용 값은 본 것으로 친다 — 다음 회차에도 공용 공정으로 바뀌지 않는다(P2-2)."
   },
   {
