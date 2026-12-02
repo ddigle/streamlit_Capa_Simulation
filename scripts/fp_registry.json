@@ -3678,7 +3678,8 @@
       "key_columns": [
        "호기"
       ],
-      "index": "hidden"
+      "index": "hidden",
+      "display": true
      },
      "today": "depends"
     },
@@ -3702,7 +3703,8 @@
       "key_columns": [
        "월"
       ],
-      "index": "hidden"
+      "index": "hidden",
+      "display": true
      },
      "today": "depends"
     },
@@ -5122,7 +5124,8 @@
      "today": "depends",
      "normalize": {
       "ordered": true,
-      "index": "hidden"
+      "index": "hidden",
+      "display": true
      }
     },
     {
