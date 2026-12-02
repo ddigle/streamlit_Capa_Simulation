@@ -8486,6 +8486,7 @@ export default function (component) {
         group: key && bundles.has(key) ? key : null,
         flag: group.classList.contains('has-flag'),
         offline: group.classList.contains('is-offline'),
+        looks: PRINT_BUNDLE_LOOKS.flat().filter((look) => group.classList.contains(look)),
       })
     }
     const groups = []
@@ -8661,14 +8662,17 @@ export default function (component) {
       group.classList.remove('is-selected', 'is-filter-hit', 'is-filter-out', 'is-hover', 'is-overlap')
     }
     for (const group of base.querySelectorAll('.sle-mark')) group.classList.remove('is-selected', 'is-grouped', 'is-violated', 'is-overlap-live')
-    // 메인 설비 한 객체로 그리는 묶음(줄인 배율 — `printPlan` 의 merged) — 첫 모듈 상자를 묶음 범위로 넓히고(면 · 테 · 빗금은 그
-    // 모듈 것) 나머지 모듈 상자는 걷는다. 「!」 · 운영 비가동은 모듈 가운데 하나라도 있으면 단다(자리는 아래 표지 다시 놓기).
+    // 메인 설비 한 객체로 그리는 묶음(줄인 배율 — `printPlan` 의 merged) — 첫 모듈 상자를 묶음 범위로 넓히고(면 · 글자 색은 그
+    // 모듈 것) 나머지 모듈 상자는 걷는다. 테 · 빗금은 짜기가 정한 꼴(`bundle.look` — 모듈 가운데 가장 무거운 상태)대로
+    // `PRINT_BUNDLE_LOOKS` class 를 모두 다시 단다(꼴에 없는 것은 걷는다 — 첫 모듈의 반입 전 점선이 반출 노란 테에 섞이지 않게).
+    // 「!」 · 운영 비가동은 모듈 가운데 하나라도 있으면 단다(자리는 아래 표지 다시 놓기).
     for (const bundle of plan.merged || []) {
       const units = new Map([...base.querySelectorAll('.sle-unit')].map((node) => [node.dataset.id, node]))
       const lead = units.get(bundle.lead)
       for (const id of bundle.ids) if (id !== bundle.lead) units.get(id)?.remove()
       if (!lead) continue
       for (const node of lead.querySelectorAll('.sle-rect, .sle-hatch, .sle-ring-out, .sle-ring')) setBox(node, bundle.x, bundle.top, bundle.w, bundle.h)
+      for (const look of PRINT_BUNDLE_LOOKS.flat()) lead.classList.toggle(look, (bundle.look || []).includes(look))
       const badge = (plan.badges || {})[bundle.lead]
       lead.classList.toggle('has-flag', Boolean(badge && badge.flag))
       lead.classList.toggle('is-offline', Boolean(badge && badge.offline))

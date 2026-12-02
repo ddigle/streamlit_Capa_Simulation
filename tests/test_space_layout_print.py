@@ -195,12 +195,22 @@ def test_names_come_from_the_material_and_screen_text_is_dropped() -> None:
     assert "printMaterial()" in section and "S.items.values()" in section
 
 
-def test_a_merged_bundle_is_drawn_as_one_box_from_its_first_module() -> None:
+def test_a_merged_bundle_is_drawn_as_one_box_with_the_heaviest_module_look() -> None:
     """줄인 배율에서 메인 설비 한 객체로 그리는 묶음(`plan.merged` — 인쇄 물음 보드 답 P1)은 화면
     그림을 뜬 뒤 첫 모듈 상자(면 · 테 · 빗금 · 표지 자리)를 묶음 범위로 넓히고 나머지 모듈 상자를
-    걷는다. 「!」 · 운영 비가동은 짜기가 합친 표지(`plan.badges[lead]`)대로 단다 — 모듈 하나라도
-    있으면. 설비명은 짜기가 첫 모듈 이름으로 실은 메인 설비명(`plan.units`)이다."""
+    걷는다. 테 · 빗금은 짜기가 정한 꼴(`bundle.look` — 모듈 가운데 가장 무거운 상태, 배포
+    점검 보드 답 D2 (다))대로 상태 class 를 모두 다시 단다(꼴에 없는 것은 걷음 — 첫 모듈 꼴이
+    남지 않게). 재료의 모듈 꼴(`looks`)은 화면 상자의 상태 class 다. 「!」 · 운영 비가동은
+    짜기가 합친 표지(`plan.badges[lead]`)대로 단다 — 모듈 하나라도 있으면. 설비명은 짜기가 첫
+    모듈 이름으로 실은 메인 설비명(`plan.units`)이다."""
     section = _section()
+    material = section[
+        section.index("function printMaterial(") : section.index("function printTitle(")
+    ]
+    assert (
+        "looks: PRINT_BUNDLE_LOOKS.flat().filter((look) => group.classList.contains(look))"
+        in material
+    )
     drawing = section[
         section.index("function printDrawing(") : section.index("function printDocument(")
     ]
@@ -210,6 +220,10 @@ def test_a_merged_bundle_is_drawn_as_one_box_from_its_first_module() -> None:
     assert (
         "lead.querySelectorAll('.sle-rect, .sle-hatch, .sle-ring-out, .sle-ring')" in merged
         and "setBox(node, bundle.x, bundle.top, bundle.w, bundle.h)" in merged
+    )
+    assert (
+        "for (const look of PRINT_BUNDLE_LOOKS.flat()) "
+        "lead.classList.toggle(look, (bundle.look || []).includes(look))" in merged
     )
     assert "lead.classList.toggle('has-flag', Boolean(badge && badge.flag))" in merged
     assert "lead.classList.toggle('is-offline', Boolean(badge && badge.offline))" in merged
