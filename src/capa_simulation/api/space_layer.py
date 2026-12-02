@@ -389,14 +389,16 @@ def fab_parts(context: SpaceContext, loaded: Loaded) -> dict[str, Any] | None:
         return None
     rows = context.rows
     inactive = frozenset(context.floor_states.inactive)
+    # 공용 공정 필터를 따른다(결정 D11 — 화면 `layer_scope`: 거는 공정이 없으면 전체).
+    scope = frozenset(context.processes) if context.processes else None
     counts = fab_floor_counts(
-        space_layer.layer, rows["counted"], rows["not_placed"], processes=None, inactive=inactive
+        space_layer.layer, rows["counted"], rows["not_placed"], processes=scope, inactive=inactive
     )
     short_lines = {
         key: line for key, count in counts.items() if (line := floor_short_line(count)) is not None
     }
     summary = fab_layer_summary(
-        space_layer.layer, rows["counted"], processes=None, inactive=inactive
+        space_layer.layer, rows["counted"], processes=scope, inactive=inactive
     )
     shown = summary.drawn - summary.inactive
     where = [f"도면 {shown}"]
@@ -417,7 +419,9 @@ def fab_parts(context: SpaceContext, loaded: Loaded) -> dict[str, Any] | None:
     if summary.filtered_out:
         parts.append(f"필터 밖 {summary.filtered_out}대")
         tips.append(_FILTERED_HELP)
-    virtuals = list(space_layer.layer.virtuals)
+    virtuals = [
+        unit for unit in space_layer.layer.virtuals if scope is None or unit.process in scope
+    ]
     return {
         "shortLines": short_lines,
         "columns": layer_table_columns(counts),
