@@ -346,6 +346,14 @@ def test_a_stale_session_locks_new_rows_on_the_loader_and_the_new_unit_panel(
     assert added["added"] == [] and added["refused"]
     after = _ok(app, "GET", f"/equipment/drafts/{opened['draft_id']}", eq=eq)
     assert "EQ-09" not in after["loader"]["names"]
+    # 견줌 — 낡지 않은 같은 시나리오(최신 리비전)에서는 같은 초안이 들어간다(막은 것은 낡은 세션).
+    fresh = _ok(app, "POST", "/equipment/drafts", eq=f"{setup}:")
+    assert fresh["loader"]["newRowsLocked"] is False
+    again = {**op, "base": fresh["base"]}
+    took = _ok(
+        app, "POST", f"/equipment/drafts/{fresh['draft_id']}/ops", {"ops": [again]}, eq=f"{setup}:"
+    )
+    assert took["added"] and not took["refused"]
 
 
 # --------------------------------------------------------------------------- 불러오기
