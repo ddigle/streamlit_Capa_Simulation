@@ -57,6 +57,7 @@
 - `src/capa_simulation/api/host.py`
 - `src/capa_simulation/api/identity_gate.py`
 - `src/capa_simulation/api/internal_modules_view.py`
+- `src/capa_simulation/api/intro_view.py`
 - `src/capa_simulation/api/month_table.py`
 - `src/capa_simulation/api/pending_view.py`
 - `src/capa_simulation/api/plan_workspace.py`
