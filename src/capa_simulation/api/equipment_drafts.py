@@ -445,15 +445,21 @@ def _follow_buffer(item: EquipmentDraft) -> bool:
     `_forget_grid_undo`). 바뀌었으면 참(부르는 쪽이 표 모양을 다시 짓는다)."""
     from dataclasses import replace
 
+    from capa_simulation.persistence.equipment_cache import load_floor_layout_canvases
     from capa_simulation.services.equipment_grid import grid_index, prune_overlay
 
     held = item.buffer()
-    if item.synced == (held.draft_id, held.generation):
-        return False
-    canvases = {**item.stored_canvases, **held.canvases}
-    if canvases != item.floor_canvases:
+    # 저장된 층 캔버스는 요청마다 다시 읽는다(쓰기 세대 캐시) — 층 값만 쓴 저장(새 리비전 없음 —
+    # 저장본 토큰 그대로라 같은 표)도 넓힌 캔버스가 표 판정에 선다.
+    stored = dict(load_floor_layout_canvases(item.database))
+    canvases = {**stored, **held.canvases}
+    moved = canvases != item.floor_canvases
+    if moved:
+        item.stored_canvases = stored
         item.floor_canvases = canvases
         item.context = replace(item.context, floor_canvases=canvases)
+    if item.synced == (held.draft_id, held.generation):
+        return moved
     index = grid_index(held.frames[1], held.saved[1], held.pending_renames().units)
     keep = set(index.live) | set(index.deleted)
     item.loaded = tuple(row for row in item.loaded if row in keep)

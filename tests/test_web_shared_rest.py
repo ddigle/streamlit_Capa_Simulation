@@ -796,6 +796,36 @@ def test_a_master_save_carries_the_canvas_space_enlarged(tmp_path: Path, restore
     assert summary["pending"] is False and summary["rebuilt"] is None, summary
 
 
+def test_a_canvas_saved_without_a_revision_is_the_master_canvas_of_the_same_draft(
+    tmp_path: Path, restore: Any
+) -> None:
+    """층 값만 쓴 Space 저장(새 리비전 없음 — 저장본 토큰 그대로라 설비 마스터 표 번호도 그대로)
+    뒤에도 설비 마스터 표 판정은 넓힌(이제 저장된) 캔버스로 본다 — 그 자리(110)로 옮긴 호기가 캔버스
+    밖 오류로 「리비전 저장」 을 막지 않는다."""
+    from test_space_layout_edit import _master as floor_master
+
+    app, database = _space_api(tmp_path, floor_master(), with_master=True)
+    status, opened = _bare(app, "POST", "/equipment/drafts")
+    assert status == 200, opened
+    _floor_apply(app, {"canvas": {"width": 130, "height": 60}})
+    status, saved = _space_send(app, "/space/draft/save", {"note": "", "savedBy": "DEMO"})
+    assert status == 200 and saved["saved"] is True and "새 리비전 없이" in saved["message"], saved
+    data = _space_get(app, "/space/floors/C1-1F/editor")["editor"]["data"]
+    unit = next(item for item in data["items"] if item["id"] == "EQ-01")
+    move = {"id": "EQ-01", "placed": True, "x": 110, "y": unit["y"], "w": unit["w"], "h": unit["h"]}
+    _floor_apply(app, {"changes": [move]})
+    status, again = _bare(app, "POST", "/equipment/drafts")
+    assert status == 200 and again["draft_id"] == opened["draft_id"], again
+    assert again["changes"]["counts"]["errors"] == 0, again["changes"]["errors"]
+    status, done = _bare(
+        app, "POST", f"/equipment/drafts/{again['draft_id']}/save", {"note": "DEMO"}
+    )
+    assert status == 200 and done["saved"] is True, done
+    master = DuckDBEquipmentRepository(database)
+    snapshot = master.load_snapshot(str(master.latest_revision_id()))
+    assert float(snapshot.equipment.set_index("설비명").loc["EQ-01", "X좌표"]) == 110.0
+
+
 def test_the_space_save_refuses_a_module_edit_left_in_the_master_grid(
     tmp_path: Path, restore: Any
 ) -> None:
