@@ -6,6 +6,7 @@ import type { ConditionRow, Conditions, Manifest, ScreenDecl } from '../api/type
 import { SHELL_TEXT } from '../text/shell.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { ModuleBox } from '../screens/internal_modules/ModuleBox.tsx'
+import { BrandLabel } from './intro/BrandLabel.tsx'
 
 function NavLink(props: {
   screen: ScreenDecl
@@ -133,11 +134,18 @@ export function Sidebar(props: {
   return (
     <nav className="capa-sidebar" data-testid="capa-shell-sidebar" aria-label="화면">
       <div className="capa-brand capa-sidebar-brand">
-        <img src="/app/static/icons/capa_mark.svg" alt="" width={30} height={30} />
-        <div>
-          <div className="capa-brand-name">{SHELL_TEXT.appName}</div>
-          <div className="capa-brand-sub">{SHELL_TEXT.appSub}</div>
-        </div>
+        {/* 앱 이름 라벨 + Summary 단추(입장 화면 섬 — 서버 조각이 오기 전에는 이름만). */}
+        <BrandLabel
+          fallback={
+            <>
+              <img src="/app/static/icons/capa_mark.svg" alt="" width={30} height={30} />
+              <div>
+                <div className="capa-brand-name">{SHELL_TEXT.appName}</div>
+                <div className="capa-brand-sub">{SHELL_TEXT.appSub}</div>
+              </div>
+            </>
+          }
+        />
         <button type="button" className="capa-sidebar-toggle" data-key="sidebar_collapse" aria-label="사이드바 접기" onClick={onCollapse}>
           <Icon name="keyboard_double_arrow_left" />
         </button>

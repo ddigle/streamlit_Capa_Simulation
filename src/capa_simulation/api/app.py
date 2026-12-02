@@ -369,6 +369,7 @@ def api_app() -> ASGIApp:
         equipment_drafts,
         home_settings,
         home_view,
+        intro_view,  # 입장 화면 · Summary · 티저 섬
         production_plan,
         scenario_mgmt,  # 시나리오 관리 · 사이드바 조건 팝업
         scenario_save,  # 사이드바 시나리오 팝업의 편집본 상태 · 버리기 · 저장
@@ -412,6 +413,7 @@ def api_app() -> ASGIApp:
         *equipment_drafts.ROUTES,
         *admin_area.routes(),
         *admin_diag.routes(),
+        *intro_view.routes(),
         Route("/{rest:path}", not_found, methods=ALL_METHODS),
     ]
     from capa_simulation.api.draft_mark import DraftMark

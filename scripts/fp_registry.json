@@ -548,6 +548,41 @@
       "block": "home/settings.past"
      },
      "today": "free"
+    },
+    {
+     "id": "home/intro.summary",
+     "kind": "value",
+     "apptest": {
+      "source": "component",
+      "name": "intro_summary._SUMMARY",
+      "key": "capa_intro_summary",
+      "pick": [
+       "available",
+       "bn",
+       "count",
+       "density",
+       "mix",
+       "months",
+       "past",
+       "period",
+       "products",
+       "release",
+       "scenario",
+       "secure",
+       "secure_label",
+       "toggles",
+       "wafer",
+       "warning",
+       "warning_label",
+       "window"
+      ]
+     },
+     "producer": "intro_summary._look_up(official_summary → summary_payload · toggles) → 입장 화면 Summary 값(서버 날짜에 기대는 기본 창 첫 달 start 와 티저 칸은 뺌)",
+     "api": {
+      "path": "/api/v1/intro/summary",
+      "block": "home/intro.summary"
+     },
+     "today": "free"
     }
    ]
   },

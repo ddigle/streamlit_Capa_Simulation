@@ -35,6 +35,7 @@ import { SHELL_TEXT } from '../text/shell.ts'
 import { AlarmPanel, AlertToasts } from './AlertCenter.tsx'
 import { ConditionPopups, type ConditionSlug } from './ConditionPopups.tsx'
 import { GuideDialog } from './GuideDialog.tsx'
+import { AppSignal, IntroIsland } from './intro/IntroIsland.tsx'
 import { HeaderBand } from './HeaderBand.tsx'
 import { ChangesChip, ProcessChip, processChipOf } from './HeaderChips.tsx'
 import { LoginGate } from './LoginGate.tsx'
@@ -444,12 +445,27 @@ export function AppShell(props: { store?: ShellStore }) {
   const entered = useApp((state) => state.entered)
   const manifest = useManifest()
   if (!entered) return <LoginGate me={me.data} onEnter={() => appStore.getState().enter()} />
+  // 입장 화면 섬 — 들어간 첫 그림부터 덮개를 걸고, 첫 화면 창구 받기가 끝나면(앱 뿌리 표지) 단추를 켠다.
+  const intro = (
+    <>
+      <AppSignal ready={Boolean(manifest.data)} />
+      <IntroIsland />
+    </>
+  )
   if (!manifest.data) {
     return (
-      <output className="capa-boot" data-grade={me.data?.grade}>
-        {manifest.isError ? SHELL_TEXT.failed : SHELL_TEXT.loading}
-      </output>
+      <>
+        {intro}
+        <output className="capa-boot" data-grade={me.data?.grade}>
+          {manifest.isError ? SHELL_TEXT.failed : SHELL_TEXT.loading}
+        </output>
+      </>
     )
   }
-  return <Shell manifest={manifest.data} store={store} />
+  return (
+    <>
+      {intro}
+      <Shell manifest={manifest.data} store={store} />
+    </>
+  )
 }

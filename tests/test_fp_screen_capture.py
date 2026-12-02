@@ -800,7 +800,7 @@ def _component_recorder(stub: Callable[..., Any], name: str) -> Callable[..., An
 
 def stub_unregistered_components(monkeypatch: pytest.MonkeyPatch) -> None:
     """conftest 대역 밖의 v2 컴포넌트(가로 막대 · 입장 덮개 · 입장 요약 · 달 범위 적용) — 그림만
-    막는다."""
+    막는다(입장 요약은 넘긴 data 를 받아 적는다)."""
     import capa_simulation.components.horizontal_scrollbar as horizontal_scrollbar
     import capa_simulation.components.intro_overlay as intro_overlay
     import capa_simulation.components.intro_summary as intro_summary
@@ -808,7 +808,12 @@ def stub_unregistered_components(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(horizontal_scrollbar, "render_horizontal_scrollbar", lambda *a, **k: None)
     monkeypatch.setattr(intro_overlay, "render_intro_overlay", lambda: None)
-    monkeypatch.setattr(intro_summary, "_SUMMARY", lambda **kwargs: None)
+    # 입장 요약은 그림만 막고 넘긴 data 는 받아 적는다(지문 덩이 home/intro.summary).
+    monkeypatch.setattr(
+        intro_summary,
+        "_SUMMARY",
+        _component_recorder(lambda **kwargs: None, "intro_summary._SUMMARY"),
+    )
     monkeypatch.setattr(
         month_range_picker, "_MONTH_RANGE_APPLY", lambda **kwargs: SimpleNamespace(apply=None)
     )

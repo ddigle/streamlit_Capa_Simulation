@@ -1359,3 +1359,9 @@ a {
     display: none;
   }
 }
+
+/* 입장 화면 섬의 앱 뿌리 표지 — 화면에는 서지 않고, intro.js 가 첫 프레임 바탕색 · 「다 그렸다」 신호를 읽는다. */
+.capa-app-signal {
+  display: none;
+  background: var(--capa-surface-page);
+}

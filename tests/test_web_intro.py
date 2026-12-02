@@ -1,0 +1,163 @@
+# Purpose: 새 서버 입장 화면 섬 창구가 지금 부품과 같은 등록 글 · 라벨 · 요약 · 티저를 내는지 본다.
+
+"""입장 화면 섬 창구(`api.intro_view`).
+
+- **등록 글** — 지금 `intro_overlay._registered_js` 의 네 상수 · `intro.js` 를 그대로 싣고 Streamlit
+  전용
+  머리 둘(기록 지킴이 · 테마 키 규칙)만 뺀다. 지문 붙은 주소 · 옛 주소 404 · 오래 쥐는 캐시 머리.
+- **data · 라벨** — 지금 `_data()` 와 같고 다른 것은 새 화면 몫 둘(착지 초점 · 테마 칸)뿐이다. 라벨
+  조각은
+  `summary_label_script` 가 끼우던 글과 같고 서식은 사이드바 머리칸 자리만 바뀐다.
+- **요약** — 빈 저장소(첫 요청이 내장 시드를 공식버전으로 세움)에서 지금 화면 첫 회차와 같은 함수
+  값을 내고,
+  지문 덩이는 등록표 `home/intro.summary` 의 지금 앱 쪽 `pick` 과 같은 칸이다.
+- **티저** — 개발 등급이면 본문(text/html), 화면 등급이 개발자 아래면(운영 서버) 칸 · 창구 모두
+  없다.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from asgi_driver import http
+
+from capa_simulation import settings
+from capa_simulation.api import calc_entry, intro_view
+from capa_simulation.api.host import create_host
+from capa_simulation.components import intro_overlay, intro_summary
+from capa_simulation.components.history_guard import history_guard_script
+from capa_simulation.components.theme_toggle import SIDEBAR_HEADER_SLOT, THEME_RULE_SCRIPT
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
+# --------------------------------------------------------------------------- 등록 글
+def test_the_module_is_the_registered_js_without_the_streamlit_preludes() -> None:
+    text = intro_view.module_text()
+    registered = intro_overlay._registered_js()
+    assert text.endswith(intro_overlay._asset_text("intro.js"))
+    for name in ("OVERLAY_HTML", "OVERLAY_CSS", "FONT_DATA", "NUMBER_FONT_DATA"):
+        line = next(item for item in registered.splitlines() if item.startswith(f"const {name} = "))
+        assert line in text, name
+    assert history_guard_script() not in text
+    assert THEME_RULE_SCRIPT not in text
+    # 걷은 두 머리 말고는 지금 등록 글과 같다.
+    assert (
+        registered.replace(history_guard_script() + "\n", "").replace(THEME_RULE_SCRIPT + "\n", "")
+        == text
+    )
+
+
+def test_the_overlay_data_differs_only_in_landing_and_theme() -> None:
+    now = intro_overlay._data()
+    served = intro_view.overlay_data()
+    assert {key: value for key, value in served.items() if key not in ("landing", "theme")} == {
+        key: value for key, value in now.items() if key not in ("landing", "theme")
+    }
+    assert served["theme"] == {"param": None, "button_id": None}
+    assert served["landing"]["tabs"] is None and served["landing"]["current"] is None
+    assert "aria-selected" in served["landing"]["heading"]
+
+
+def test_the_label_parts_are_the_label_script_pieces_on_the_new_slot() -> None:
+    parts = intro_view.label_parts()
+    script = intro_summary.summary_label_script()
+    assert parts["id"] == intro_overlay.SUMMARY_LABEL_ID == "capa-brand-label"
+    assert json.dumps(parts["icon"]) in script
+    assert parts["hint"] in script
+    assert parts["aria"] in script and parts["waiting"] in script
+    for mode in ("light", "dark"):
+        css = parts["css"][mode]
+        assert SIDEBAR_HEADER_SLOT not in css
+        assert css.lstrip().startswith(intro_view.LABEL_SLOT + " { container: capa-sidebar-head")
+        assert css == intro_summary._label_css(mode).replace(
+            SIDEBAR_HEADER_SLOT, intro_view.LABEL_SLOT
+        )
+
+
+def test_the_summary_pick_is_the_registry_pick() -> None:
+    registry = json.loads(
+        (PROJECT_ROOT / "scripts" / "fp_registry.json").read_text(encoding="utf-8")
+    )
+    home = next(screen for screen in registry["screens"] if screen["id"] == "home")
+    block = next(item for item in home["blocks"] if item["id"] == intro_view.SUMMARY_BLOCK)
+    assert tuple(block["apptest"]["pick"]) == intro_view.SUMMARY_PICK
+    assert block["apptest"]["key"] == intro_summary.INTRO_SUMMARY_KEY
+    assert block["api"]["path"] == "/api/v1/intro/summary"
+    assert "start" not in intro_view.SUMMARY_PICK
+
+
+# --------------------------------------------------------------------------- 창구 끝-끝
+@pytest.fixture(scope="module")
+def host(tmp_path_factory: pytest.TempPathFactory) -> Any:
+    """빈 저장소 — 첫 요약 요청이 내장 시드를 공식버전으로 세운다(운영 서버 아님)."""
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    folder = tmp_path_factory.mktemp("introdb")
+    get_scenario_repository(str((folder / "capa_simulation.duckdb").resolve()))
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    calc_entry.forget_rechecks()
+    app = create_host(tmp_path_factory.mktemp("www"), data_dir=folder)
+    yield app
+    settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+    calc_entry.forget_rechecks()
+
+
+def test_the_shell_names_a_digest_module_served_immutable(host: Any) -> None:
+    response = http(host, "GET", "/api/v1/intro/shell")
+    assert response.status == 200
+    data = json.loads(response.body)["data"]
+    assert data["module"] == f"/intro/module/{data['digest']}.js"
+    assert data["label"]["css"]["light"] != data["label"]["css"]["dark"]
+    module = http(host, "GET", f"/api/v1{data['module']}")
+    assert module.status == 200
+    assert (module.header("content-type") or "").startswith("text/javascript")
+    assert (module.header("cache-control") or "") == intro_view.MODULE_CACHE_CONTROL
+    assert module.body.decode("utf-8") == intro_view.module_text()
+    stale = http(host, "GET", "/api/v1/intro/module/0000000000000000.js")
+    assert stale.status == 404
+    assert json.loads(stale.body)["error"] == "stale_module"
+
+
+def test_the_summary_is_the_first_run_summary_with_its_fingerprint_block(host: Any) -> None:
+    response = http(host, "GET", "/api/v1/intro/summary")
+    assert response.status == 200
+    data = json.loads(response.body)["data"]
+    summary = data["summary"]
+    assert summary["available"] is True, summary.get("reason")
+    # 지금 화면 첫 회차(미루지 않음)와 같은 함수 값 — 서버 캐시에서 꺼낸다.
+    expected, _identity, pending = intro_summary._look_up(
+        settings.DUCKDB_PATH.resolve().as_posix(), defer=False
+    )
+    assert pending is False
+    assert summary == expected
+    assert data["blocks"][intro_view.SUMMARY_BLOCK] == {
+        key: summary.get(key) for key in intro_view.SUMMARY_PICK
+    }
+    assert "start" in summary and "start" not in data["blocks"][intro_view.SUMMARY_BLOCK]
+    assert data["teaser"] == {"available": True}
+    assert set(data["meta"]) >= {"today", "input"}
+
+
+def test_the_teaser_is_served_to_a_developer_only(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    response = http(host, "GET", "/api/v1/intro/teaser")
+    assert response.status == 200
+    assert (response.header("content-type") or "").startswith("text/html")
+    assert response.body.decode("utf-8") == intro_overlay.INTRODUCE_TEASER_PATH.read_text(
+        encoding="utf-8"
+    )
+    # 운영 서버의 개발자 아래 등급 — 티저 칸도 창구도 없다(지금 teaser_payload 와 같은 판정).
+    from capa_simulation.auth import grades
+
+    real = grades.allowed
+    monkeypatch.setattr(
+        grades, "allowed", lambda action: False if action == "screen.unfinished" else real(action)
+    )
+    assert http(host, "GET", "/api/v1/intro/teaser").status == 404
+    data = json.loads(http(host, "GET", "/api/v1/intro/summary").body)["data"]
+    assert data["teaser"] == {"available": False}
