@@ -390,16 +390,8 @@
   gap: 0.75rem;
   min-width: 0;
 }
-.eq-pill {
-  padding: 2px 10px;
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: 999px;
-  font-size: 13px;
-}
 .eq-head-count {
-  margin-left: auto;
-  font-size: 13px;
-  color: var(--capa-text-muted);
+  display: inline-flex;
 }
 .eq-master-body {
   display: grid;

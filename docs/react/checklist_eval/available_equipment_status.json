@@ -7,8 +7,8 @@
   "실패": 62,
   "장치": 91,
   "손으로": 44,
-  "장면": 98,
-  "부분": 16,
+  "장면": 97,
+  "부분": 17,
   "코드": 7
  },
  "rows": [
@@ -2255,11 +2255,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 글",
+   "evidence": "브라우저",
    "id": "test_equipment_master_tab_scenarios::test_a_tilde_scenario_name_keeps_its_tildes_in_every_markdown_spot_of_the_tab",
    "confidence": "중",
-   "verdict": "장면",
-   "note": "장면 — 조건(충돌 · 바뀐 것 없음 · 합성 자료)이 서야 서는 글, 새 앱이 낼 수 있음 · 브라우저 판에 안 섬: 가 더 새롭습니다",
+   "verdict": "부분",
+   "note": "4차 반박 고침 B1 — 탭 맨 위 설비 시나리오 알약이 없고 「저장 전 변경」 은 0건이면 서지 않음을 두 앱 머리 없는 Chrome 으로 확인(worklog w4-fx4/out/b1b2.json — 새 앱 머리 줄 「설비 마스터 · 기존 보유대수 · 비가동 일정」 만). 물결표 이름(E2E~가정~A) 장면은 합성 표본에 없어 서지 않음(새 서버 글은 맨 글이라 막기 글자 없음)",
    "sentence": "설비 시나리오 이름 「E2E~가정~A」 — 낡은 세션 경고·비가동 「선택 행 삭제」 풍선·저장 이력 머리가 물결표를 `\\~` 로 막아 취소선(「E2E<del>가정</del>A」)이 되지 않는다. 탭 맨 위 설비 시나리오 알약은 사이드바 줄 · 머리 띠와 같은 값이라 두지 않는다(2026-11-09 상단 띠 재고)."
   },
   {

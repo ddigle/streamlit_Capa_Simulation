@@ -18,6 +18,7 @@ import { alertsStore } from '../../state/alerts.ts'
 import { localEditsStore } from '../../state/localEdits.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { Badge } from '../../ui/stlike/stlike.tsx'
 import { SCREEN, send, type ViewData } from './api.ts'
 import { Baseline } from './Baseline.tsx'
 import { Segmented } from './controls.tsx'
@@ -58,22 +59,13 @@ const SMALL_EDITS_TOP = '가용설비 적용 전'
 const T = {
   table: '표',
   changes: '저장 전 변경',
+  unmerged: '일정 없이 엶',
   discarded: '저장하지 않은 설비 편집을 모두 버리고 저장본으로 다시 열었습니다.',
   pending: '다음 판에서 옮깁니다 — 연결 대기',
   newUnit: '새 호기',
   headHelp:
     '표 — 설비 마스터 · 기존 보유대수 · 비가동 일정 가운데 고칠 표를 고릅니다. 일정 칸(시나리오)은 이 설비 시나리오에만, 나머지 칸(공통)은 모든 설비 시나리오에 함께 저장됩니다.',
 } as const
-
-function scenarioLabel(session: Record<string, unknown>): string {
-  const name = String(session.scenario_name ?? '')
-  const release = session.release_no
-  const revision = session.revision_no
-  const parts = [name]
-  if (session.official_pair && release) parts.push(`공식 v${String(release)}`)
-  if (revision) parts.push(`r${String(revision)}`)
-  return parts.filter(Boolean).join(' · ')
-}
 
 function failure(error: unknown): string {
   return error instanceof ApiError ? (error.detail ?? MT.failed) : MT.failed
@@ -503,9 +495,19 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
         <span className="eqm-head-help" title={T.headHelp}>
           <Icon name="help" />
         </span>
-        {draft ? <span className="eq-pill">{scenarioLabel(draft.session)}</span> : null}
+        {/* 설비 시나리오 알약은 두지 않는다 — 사이드바 「설비 시나리오」 줄 · 머리 띠 둘째 줄과 같은 값(지금 UI-TXT-07,
+            11-09 상단 띠 재고). 일정 없이 연 회차의 표지와 저장 전 변경 수(1건 이상일 때만 주황 배지)만 선다. */}
+        {draft?.session.unmerged ? (
+          <Badge color="gray" icon="event_busy">
+            {T.unmerged}
+          </Badge>
+        ) : null}
         <span className="eq-head-count" data-testid="equipment_master_change_count">
-          {T.changes} {pending}
+          {pending ? (
+            <Badge color="orange" icon="edit_note">
+              {`${T.changes} ${pending.toLocaleString()}건`}
+            </Badge>
+          ) : null}
         </span>
       </div>
       <MasterFrame left={left} sides={sides} side={shownSide} onSide={setSide} folded={folded} onFold={setFolded}>
