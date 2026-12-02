@@ -225,6 +225,98 @@ def test_the_host_never_shares_the_current_apps_db_folder(
         settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
 
 
+def _empty_store(folder: Path) -> Path:
+    """빈 시뮬레이션 DB 하나만 든 폴더(설비 DB 없음) — 마이그레이션 · 시드 전의 새 디스크."""
+    import duckdb
+
+    folder.mkdir(parents=True, exist_ok=True)
+    duckdb.connect(str(folder / host.SIMULATION_DB_NAME)).close()
+    return folder
+
+
+def test_the_host_migrates_both_databases_at_start_and_seeds_on_the_first_ask(
+    www: Path, tmp_path: Path
+) -> None:
+    """L38 권장 — 두 DB 마이그레이션은 서버 시작 때(첫 계산 요청 때가 아니다). 첫 시나리오 올리기(빈
+    저장소의 내장 시드 · 공식버전)는 화면이 처음 물을 때 계산 입구가 한 번 한다. 뒤 요청의 저장소가
+    다시 불러도 적용할 마이그레이션이 없다."""
+    from capa_simulation import settings
+    from capa_simulation.api import calc_entry
+    from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
+    from capa_simulation.persistence.repository import DuckDBScenarioRepository
+
+    folder = _empty_store(tmp_path / "db")
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    calc_entry.forget_rechecks()
+    try:
+        app = host.create_host(www, data_dir=folder)
+        simulation = DuckDBScenarioRepository(folder / host.SIMULATION_DB_NAME)
+        assert (folder / host.EQUIPMENT_DB_NAME).is_file()
+        assert simulation.initialize() == ()
+        assert DuckDBEquipmentRepository(folder / host.EQUIPMENT_DB_NAME).initialize() == ()
+        assert simulation.list_scenarios(include_archived=True) == []
+        assert simulation.latest_official_release() is None
+
+        assert _get(app, f"{API_PREFIX}/views/static-capa").status == 200
+        assert simulation.latest_official_release() is not None
+    finally:
+        settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+        calc_entry.forget_rechecks()
+
+
+def test_the_start_refusal_lines_are_the_boot_stop_lines() -> None:
+    """시작 거절의 까닭 한 줄은 지금 앱 시작 실패 판(`boot_stop`)의 글과 같다 — 새 서버는 그 판을
+    들이지 않으므로(Streamlit) 글을 맞댄다."""
+    from capa_simulation.components import boot_stop
+
+    assert host.START_LOCKED_LINE == boot_stop.HELD_LINE
+    assert host.START_UPDATE_LINE == boot_stop.UPDATE_LINE
+    assert host.START_ORIGINAL_LIMIT == boot_stop.ORIGINAL_LIMIT
+
+
+@pytest.mark.parametrize("kind", ["changed_migration", "held_lock"])
+def test_a_failed_migration_refuses_the_start_with_a_readable_line(
+    www: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    kind: str,
+) -> None:
+    """마이그레이션이 멈추면 띄우지 않는다 — 연결을 받기 전이라 등급 판정기도 꽂지 않고, DB 자리 ·
+    입력 정체를 되돌리며, 진입 스크립트는 까닭 한 줄과 함께 2 로 끝난다."""
+    import duckdb
+
+    from capa_simulation import settings
+    from capa_simulation.persistence._migration_core import MigrationChanged
+    from capa_simulation.persistence.repository import DuckDBScenarioRepository
+
+    error: Exception
+    if kind == "changed_migration":
+        error, line = MigrationChanged("이미 적용된 0042 가 바뀌었습니다"), host.START_UPDATE_LINE
+    else:
+        error = duckdb.IOException('Could not set lock on file "x": lock held (PID 4242)')
+        line = host.START_LOCKED_LINE
+
+    def refuse(self: object) -> tuple[int, ...]:
+        raise error
+
+    monkeypatch.setattr(DuckDBScenarioRepository, "initialize", refuse)
+    folder = _empty_store(tmp_path / "db")
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+
+    with pytest.raises(host.HostStartError, match="마이그레이션에서 멈춰") as caught:
+        host.create_host(www, data_dir=folder)
+    assert line in str(caught.value)
+    assert type(error).__name__ in str(caught.value)
+    assert (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH) == before
+    assert grades.caller_source() is None
+    assert not (folder / host.EQUIPMENT_DB_NAME).exists()
+
+    code = run_web_server.main(["--port", "8765", "--www", str(www), "--data-dir", str(folder)])
+    assert code == 2
+    assert line in capsys.readouterr().err
+
+
 def test_a_missing_build_is_a_plain_503_not_a_crash(tmp_path: Path) -> None:
     app = host.create_host(tmp_path / "no-build")
 

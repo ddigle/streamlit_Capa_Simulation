@@ -20,13 +20,16 @@
 1. 통합인증이 **꺼짐**인가. 켜짐 · 막힘이면 띄우지 않는다 — 문지기가 검증한 신원을 칸에 넘기는
    일(사전 작업 12 본판)이 아직이라, 열면 모두 「신원 없음 → 열람」 이 되거나 문지기 없이 열린다.
    꺼짐이어도 **운영 설정**(`APP_ENV`)이면 띄우지 않는다 — 모두 관리자 판정에 문지기도 없다.
-2. 등급 판정기를 꽂고 꽂혔는지 단언한다(`request_context.install_api_judge`).
+2. DB 폴더를 받았으면 **두 DB 마이그레이션**을 건다(`migrate_databases`) — 지금 앱은 저장소를 처음
+   열 때(첫 접속 회차 · 설비 화면)다. 실패하면 띄우지 않고 지금 앱 시작 실패 판의 경고 한 줄을 까닭으로
+   낸다. 첫 시나리오 올리기(빈 저장소의 내장 시드 · 공식버전)는 여기서 하지 않는다 — 화면이 처음 물을 때
+   계산 입구가 한 번 한다(`calc_entry`).
+3. 등급 판정기를 꽂고 꽂혔는지 단언한다(`request_context.install_api_judge`).
 
 **아직 세우지 않는 것**(지금 `capa_server.py` · 첫 접속 회차가 하는 일 — 시험 빌드는 합성 표본 ·
 통합인증 꺼짐이라 뺐다): 통합인증 기동과 문지기 · 로그인 경로 · 공지 물음, BigDataQuery 자동 로그인,
-감사 기록기 · 해석기, 정본 버킷 동기화 일꾼, 부대공정 Drive 원천, 두 DB 마이그레이션 · 공식버전
-부트스트랩, 자동 갱신 예약, 심장박동, 감사 큐 비우기, 「앱 응답까지 n초」 끝 표. 자리는
-`DEFERRED_STARTUP` 에 적어 둔다.
+감사 기록기 · 해석기, 정본 버킷 동기화 일꾼, 부대공정 Drive 원천, 자동 갱신 예약, 심장박동, 감사 큐
+비우기, 「앱 응답까지 n초」 끝 표. 자리는 `DEFERRED_STARTUP` 에 적어 둔다.
 
 미들웨어 차례(바깥 → 안): 압축 → (통합인증 문지기 자리) → 신원 칸.
 """
@@ -85,7 +88,7 @@ DEFERRED_STARTUP: Final[Mapping[str, str]] = {
     "start_bdq_login": "BigDataQuery 없이 도는 시험 빌드",
     "start_audit · 감사 해석기(api_actor) 꽂기": "꺼짐 기동에서는 지금도 서지 않는다",
     "start_object_sync · install_drive_source": "S3 없이 도는 시험 빌드",
-    "마이그레이션 · 공식버전 부트스트랩": "첫 계산 요청 때 계산 입구가 한 번(`calc_entry`)",
+    "공식버전 부트스트랩": "화면이 처음 물을 때(첫 계산 요청) 계산 입구가 한 번(`calc_entry`)",
     "자동 갱신 예약": "Q16 답 뒤(사전 작업 19 — 그때까지 지금 동작을 흉내)",
     "심장박동 · 감사 큐 비우기": "managed 서버 몫 — 서버 안 타이머로 옮길 때",
     "note_app_ready": "시작 스크립트 입구를 둘로 고칠 때",
@@ -98,6 +101,14 @@ DEFERRED_STARTUP: Final[Mapping[str, str]] = {
 DATA_DIR_ENV: Final = "CAPA_WEB_DATA_DIR"
 SIMULATION_DB_NAME: Final = "capa_simulation.duckdb"
 EQUIPMENT_DB_NAME: Final = "equipment_availability.duckdb"
+
+
+# 시작 때 마이그레이션이 멈춘 까닭 한 줄 — 지금 앱 시작 실패 판(`components/boot_stop.py` 의 `HELD_LINE` ·
+# `UPDATE_LINE`)과 같은 글이다(시험이 맞댄다). 그 판은 Streamlit 을 들이므로 여기서 부르지 않는다.
+START_LOCKED_LINE: Final = "지금은 데이터를 열 수 없습니다 — 개발자에게 알려 주세요"
+START_UPDATE_LINE: Final = "앱 업데이트를 마치지 못했습니다 — 개발자가 고칠 때까지 열 수 없습니다"
+# 까닭 뒤에 붙이는 원문 길이(지금 판 `ORIGINAL_LIMIT` 와 같음).
+START_ORIGINAL_LIMIT: Final = 300
 
 
 class HostStartError(RuntimeError):
@@ -113,7 +124,7 @@ def use_data_dir(folder: Path) -> None:
     resolved = folder.expanduser().resolve()
     if resolved == settings.DATA_DIR.expanduser().resolve():
         # 결정 1 — 두 앱을 따로 띄워 같은 DB 를 함께 쓰는 길은 버렸다. 지금 앱이 쥔 DuckDB 와
-        # 부딪히거나 첫 계산 요청의 내장 시드 · 마이그레이션이 사람의 DB 에 쓴다.
+        # 부딪히거나 기동 때 마이그레이션 · 첫 계산 요청의 내장 시드가 사람의 DB 에 쓴다.
         raise HostStartError(
             f"지금 앱과 같은 DB 폴더({resolved})로는 띄우지 않습니다 — 시험 빌드는 사본 폴더를"
             " --data-dir(또는 CAPA_WEB_DATA_DIR)로 줍니다."
@@ -125,6 +136,46 @@ def use_data_dir(folder: Path) -> None:
     settings.DUCKDB_PATH = resolved / SIMULATION_DB_NAME
     settings.EQUIPMENT_DUCKDB_PATH = resolved / EQUIPMENT_DB_NAME
     remember_data_dir(resolved)
+
+
+def _migration_stop_line(exc: BaseException) -> str:
+    """마이그레이션 실패 → 경고 한 줄. 판 올리기 실패(`MigrationFailed`)는 다시 해도 같아 「앱 업데이트를
+    마치지 못했습니다」, 그 밖(다른 프로세스가 쥔 잠김 · 열기 · 쓰기 실패)은 「지금은 데이터를 열 수
+    없습니다」 다 — 지금 판의 갈래와 같은 글(시작 거절에는 「다시 시도」 가 없어 까닭 낱말은 원문이 말한다)."""
+    from capa_simulation.persistence._migration_core import MigrationFailed
+
+    return START_UPDATE_LINE if isinstance(exc, MigrationFailed) else START_LOCKED_LINE
+
+
+def migrate_databases(simulation: Path, equipment: Path) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    """두 DB 의 마이그레이션을 서버 시작 때 한 번 건다 — 적용한 번호(시뮬레이션, 설비)를 돌려준다.
+
+    지금 앱과 같은 저장소 함수(`initialize()`)를 그대로 부른다. 뒤 요청이 여는 캐시 저장소
+    (`persistence.cache.get_scenario_repository` 등)가 다시 불러도 적용할 것이 없다. 공용 표시순서 첫 판은
+    마이그레이션이 아니라 그 캐시 저장소가 처음 설 때 그대로 쓴다. 설비 DB 파일이 없으면 지금 앱이 설비
+    화면을 처음 열 때처럼 새로 만든다. 앱 자신의 쓰기라 사람 등급으로 막지 않는다(`as_system`).
+    실패하면 `HostStartError`(띄우지 않음 — 까닭은 지금 앱 시작 실패 판의 경고 한 줄 + 원문).
+    """
+    from capa_simulation.audit.recorder import as_system
+    from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
+    from capa_simulation.persistence.repository import DuckDBScenarioRepository
+
+    try:
+        with as_system("system:app"):
+            applied_simulation = DuckDBScenarioRepository(simulation).initialize()
+            applied_equipment = DuckDBEquipmentRepository(equipment).initialize()
+    except Exception as error:  # 어떤 실패든 사람이 읽는 한 줄로 바꿔 띄우지 않는다
+        from capa_simulation.persistence._migration_core import MigrationFailed
+
+        # 원문은 판 올리기 실패가 감싼 DuckDB 오류면 그것(지금 판 `boot_stop._source` 와 같은 고름).
+        source = error.__cause__ if isinstance(error, MigrationFailed) and error.__cause__ else error
+        original = " ".join(str(source).split())[:START_ORIGINAL_LIMIT]
+        kind = type(source).__name__
+        raise HostStartError(
+            f"두 DB 마이그레이션에서 멈춰 새 서버를 띄우지 않습니다 — {_migration_stop_line(error)}"
+            f"({kind}: {original})"
+        ) from error
+    return applied_simulation, applied_equipment
 
 
 def _file_sha256(path: Path) -> str:
@@ -252,13 +303,15 @@ def create_host(
 ) -> Starlette:
     """새 서버 앱 하나. 기동 확인을 지나지 못하면 `HostStartError` 를 던진다(앱을 만들지 않는다).
 
-    `data_dir` 을 주면 두 DB 를 그 폴더에서 연다(`use_data_dir` — 지금 앱의 `data/` 는 거절).
+    `data_dir` 을 주면 두 DB 를 그 폴더에서 열고 첫 연결 전에 마이그레이션을 건다(`use_data_dir` ·
+    `migrate_databases` — 지금 앱의 `data/` 는 거절, 마이그레이션이 멈추면 띄우지 않는다).
     주지 않으면 DB 에 닿는 창구는 503 으로 거절한다(저장소 `data/` 로 떨어지지 않는다). 진입
     스크립트 · 지문 입구는 `require_data_dir` 로 폴더 없는 기동 자체를 막는다. `input_identity` 면
     첫 연결 전에 두 DB 의 바이트 정체를 재어 응답 `meta.input` 에 싣는다 — 지문 판만(큰 DB 를
     읽는다)."""
     _check_startable()
     remember_data_dir(None)
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
     if data_dir is not None:
         use_data_dir(data_dir)
     elif require_data_dir:
@@ -266,11 +319,20 @@ def create_host(
             "DB 폴더를 주지 않았습니다 — 시험 빌드는 사본 폴더를 --data-dir(또는"
             f" {DATA_DIR_ENV})로 줍니다(지금 앱의 data/ 를 함께 쓰지 않는다 — 결정 1)."
         )
+    # 입력 정체는 마이그레이션 **앞** 바이트다 — 지문 도구가 지금 앱 쪽과 같은 입력을 쟀는지 맞댄다.
     remember_input(
         database_identity(settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
         if input_identity
         else None
     )
+    if data_dir is not None:
+        try:
+            migrate_databases(settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+        except HostStartError:
+            remember_data_dir(None)
+            remember_input(None)
+            settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+            raise
     request_context.install_api_judge()
     routes: list[BaseRoute] = [
         Route(HEALTH_PATH, health, methods=["GET", "HEAD"]),
