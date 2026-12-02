@@ -348,7 +348,10 @@ def _compare(
     if patch is not None:
         patch(monkeypatch)
     registry = fp_registry.load()
-    specs = registry.screen(view.VIEW).blocks
+    # 한 판(세션 칸 · 질의 한 벌)을 견준다 — 세션 판 덩이(개조 일정 지문 판 schedule.* — 경로가 다른
+    # 창구)는
+    # 지문 도구 몫이고, 이 견주기는 같은 덩이 id(모드는 세션 칸 · 질의로)로 두 모드를 본다.
+    specs = [spec for spec in registry.screen(view.VIEW).blocks if not spec.apptest.get("session")]
     restore = fp_today.freeze(TODAY)
     try:
         capture.RECORD.clear()
