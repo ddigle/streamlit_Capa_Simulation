@@ -152,7 +152,10 @@ def _contamination(connection: duckdb.DuckDBPyConnection) -> int:
             print(f"    {schema}.{table:14} {count:>8,}행{mark}")
     print()
     if total:
-        print(f"    ** 합계 {total:,}행. 이 행들이 왜 `Top_e` 인지 사외가 판단해야 한다. **")
+        print(
+            f"    ** 합계 {total:,}행. 이 행들이 왜 `Top_e` 인지 정본 개발 에이전트가 "
+            "판단해야 한다. **"
+        )
         print("       파생이 만든 것일 수도 있고(그때는 원천 `제품타입` 이 그 사이 바뀐 것)")
         print("       이관이 잘못 잡은 것일 수도 있다. **리뷰 문서에 그대로 옮긴다.**")
     else:
@@ -243,7 +246,7 @@ def main() -> int:
         print("몫이고, 3번의 시각이 그것을 보여 준다. 후속 마이그레이션은 필요 없다.")
     else:
         print("**사내에서 SQL 로 고치지 않는다** — 리비전은 append-only 다. 출력을 보내면")
-        print("사외가 후속 번호로 판단한다.")
+        print("정본 개발 에이전트가 후속 번호로 판단한다.")
     return 0
 
 

@@ -254,7 +254,8 @@ def test_a_missing_package_card_points_to_the_outside_request(
     (diagnostic,) = [box for box in app.expander if box.label == DIAGNOSTIC_LABEL]
     (code,) = diagnostic.code
     assert "ModuleNotFoundError" in code.value
-    assert "사외 요청" in code.value and "demo_not_installed_package" in code.value
+    assert "정본 개발 에이전트에게 요청해(리뷰의 요청 칸)" in code.value
+    assert "demo_not_installed_package" in code.value and "사외" not in code.value
     assert "담당자가 앱 관리자(개발자)에게" in code.value
     assert "`" not in code.value and code.proto.wrap_lines
 
@@ -523,7 +524,7 @@ def test_a_helper_imports_through_the_modules_package_and_a_bare_name_breaks(
     _ok(app)
     assert _texts(app, "error") and "ModuleNotFoundError" in _diagnostics(app)
     assert "from modules.demo_helper import lab_helper" in _diagnostics(app)
-    assert "사외 요청" not in _diagnostics(app)
+    assert "정본 개발 에이전트에게 요청" not in _diagnostics(app)
     assert "`" not in _diagnostics(app)
 
 
