@@ -1,9 +1,9 @@
 # Purpose: 사이드바 시나리오 팝업 편집본 창구(상태 · 버리기 · 저장)와 편집본 보존을 지킨다.
 
-"""새 서버 `api.scenario_save` — 두 책(생산 계획 · 기준 정보)을 한 번에 보는 창구.
+"""새 서버 `api.scenario_save` — 탭마다 하나인 시나리오 편집본(생산 계획 · 기준 정보)의 창구.
 
 - 기준 정보에서 적용한 편집과 생산 계획에서 적용한 편집이 사이드바 「새 리비전 저장」 한 번에 한
-  리비전으로 들어간다(지금 앱은 편집본이 하나다 — B2 · D3).
+  리비전으로 들어간다(지금 앱은 편집본이 하나다 — B2 · D3). 같은 표를 함께 고쳐도 차례로 쌓인다.
 - 적용 전 편집이 남으면 확인 없이 저장하지 않는다(지금 `PENDING_SAVE_REFUSAL`).
 - 다른 리비전의 저장 안 한 생산 계획 편집본은 확인 없이 버리지 않는다(409) — 「변경을 버리고
   불러오기」 의 버리기 창구 뒤에만 연다(D2).
@@ -122,7 +122,11 @@ def _plan_apply(app: Any, revision: str) -> tuple[dict[str, Any], float]:
         app,
         "POST",
         f"{base}/grids/pkg/apply",
-        {"draft_id": grid["draft_id"], "expected_rev": body["data"]["rev"], "expected_epoch": 0},
+        {
+            "draft_id": grid["draft_id"],
+            "expected_rev": body["data"]["rev"],
+            "expected_epoch": ws["epoch"],
+        },
     )
     assert status == 200 and "refusal" not in body["data"], body
     return ws, new
@@ -191,8 +195,9 @@ def test_one_save_writes_both_screens_edits_into_one_revision(host: Any) -> None
     ]
     assert hit[_value_column("RQ_RUN_RATE")].astype(float).round(6).tolist() == [0.42]
     assert plan_value in set(snapshot.tables["RQ_PKG_PLAN"]["생산수량"].astype(float))
-    # 실은 편집본은 비워진다 — 새 리비전 위에는 저장할 것이 없다.
-    assert scenario_edits.EDITS.held(user="", tab=TAB) == []
+    # 실은 편집본은 비워진다 — 탭의 편집본은 새 리비전 그대로 다시 선다(저장할 것이 없다).
+    held = scenario_edits.EDITS.held(user="", tab=TAB)
+    assert [(item.revision_id, item.dirty) for item in held] == [(saved_id, False)]
     after = _state(host, saved_id)
     assert after["unsaved"] is False and after["pending"] == []
 
@@ -253,11 +258,13 @@ def test_a_clone_carries_the_tabs_unsaved_edit_and_forgets_it(host: Any) -> None
     assert scenario_edits.EDITS.held(user="", tab=TAB) == []
 
 
-def test_both_screens_changing_one_table_is_refused_with_the_way_out(host: Any) -> None:
+def test_both_screens_changing_one_table_save_once_with_both(host: Any) -> None:
     """가상 제품 등록(생산 계획 — 제품 행이 있는 표마다 행을 더함)과 기준 정보 편집이 같은 표를
-    고치면 어느 쪽도 조용히 버리지 않고 저장하지 않는다 — 글은 실제 나갈 길(「변경을 버리고
-    불러오기」)을 말하고, 편집본은 그대로 남는다."""
-    from capa_simulation.api import plan_workspace, scenario_save
+    고쳐도 편집본이 하나라 나중 적용이 앞 적용 위에 쌓인다(지금 앱 `active_scenario`) — 기준 정보
+    편집 표가 가상 제품 행을 보이고, 저장 한 번에 두 편집이 함께 들어간다(옛 `both_changed` 거절
+    없음)."""
+    from capa_simulation.api import plan_workspace, reference_data
+    from capa_simulation.persistence.cache import load_scenario_snapshot_for_activation
 
     revision = _revision(host)
     tab = "overlaptab"
@@ -281,20 +288,25 @@ def test_both_screens_changing_one_table_is_refused_with_the_way_out(host: Any) 
     assert status == 200 and "refusal" not in body["data"], body
     plan = plan_workspace.BOOK.slot_item("", tab)
     assert plan is not None
-    from capa_simulation.api import reference_data
-
     shared = sorted(plan.changed_tables() & set(reference_data.rules()))
     assert shared, "가상 제품이 기준 정보 편집 표에도 행을 더한다"
+    table = shared[0]
     source = f"revision:{revision}"
     status, body = _call(
-        host, "POST", "/reference-data/grids", {"table": shared[0], "source": source}, tab
+        host, "POST", "/reference-data/grids", {"table": table, "source": source}, tab
     )
     state = body["data"]
+    assert state["edit_id"] == plan.edit_id, "두 화면이 같은 편집본을 쓴다"
+    virtual_rows = [
+        index for index, key in enumerate(state["shell"]["keys"]) if "DEMO_VP_OVERLAP" in key
+    ]
+    assert virtual_rows, "기준 정보 편집 표가 가상 제품 행을 보인다"
+    row = virtual_rows[0]
     _call(
         host,
         "POST",
         f"/grid-drafts/{state['draft_id']}/ops",
-        {"mount": "m1", "known_rev": state["rev"], "ops": [_op(state, 1, 0, 0, 0.5)]},
+        {"mount": "m1", "known_rev": state["rev"], "ops": [_op(state, 1, row, 0, 0.5)]},
         tab,
     )
     status, body = _call(host, "GET", f"/grid-drafts/{state['draft_id']}", None, tab)
@@ -306,7 +318,23 @@ def test_both_screens_changing_one_table_is_refused_with_the_way_out(host: Any) 
     status, body = _call(
         host, "POST", "/scenario-edits/revision", {"source": source, "name": "겹침"}, tab
     )
-    refusal = body["data"]["refusal"]
-    assert refusal["code"] == "both_changed", body
-    assert shared[0] in refusal["text"] and "변경을 버리고 불러오기" in refusal["text"]
-    assert scenario_save.reference_edit(plan) is not None and plan.dirty
+    assert status == 200 and body["data"].get("saved") is True, body
+    snapshot = load_scenario_snapshot_for_activation(
+        str(settings.DUCKDB_PATH.resolve()), body["data"]["revision_id"]
+    )
+    frame = snapshot.tables[table]
+    month = int(state["shell"]["valueCols"][0])
+    key_parts = state["shell"]["keys"][row].split("\x1f")
+    rule = reference_data.rules()[table]
+    hit = frame[frame["생산계획년월"].astype(int) == month]
+    for column, value in zip(rule.dimensions, key_parts, strict=False):
+        hit = hit[hit[column].astype(str) == value]
+    assert hit[rule.value_column].astype(float).round(6).tolist() == [0.5]
+    # 가상 제품이 더한 다른 달 행도 그대로 실렸다(기준 정보 적용이 덮지 않았다).
+    product = next(
+        column
+        for column in rule.dimensions
+        if "DEMO_VP_OVERLAP" in key_parts[rule.dimensions.index(column)]
+    )
+    others = frame[frame["생산계획년월"].astype(int) != month]
+    assert (others[product].astype(str) == "DEMO_VP_OVERLAP").any()

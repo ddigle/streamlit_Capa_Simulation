@@ -1,0 +1,374 @@
+# Purpose: 탭마다 하나인 시나리오 편집본이 앱 전역 계산 원천이 되고 탭끼리 섞이지 않는지 지킨다.
+
+"""새 서버 `api.scenario_edits` 를 계산 원천으로 — 지금 앱 `active_scenario` 한 칸과 같은 동작.
+
+- 기준 정보 · 생산 계획에서 적용한 편집은 저장 전에도 계산 화면(HOME · 산출 결과 · Static Capa)이
+  `source=draft:<번호>` 로 읽고, 그 값은 같은 편집본을 저장한 리비전을 읽은 값과 같다(생산 계획
+  적용 글 「… 홈 대시보드가 이 계획으로 다시 계산됩니다」 가 참).
+- 편집본 번호는 하나다 — 생산 계획 `ws` · 기준 정보 `edit_id` · 계산 대상이 같은 번호.
+- 다른 탭의 번호는 없는 것과 같다(404). 탭 머리 없는 내려받기는 사람만 견준다.
+- 응답 머리 `X-Capa-Draft` 가 그 탭 편집본의 「번호.판.리비전」(적용한 편집이 없으면 「-」)을 단다.
+- 다른 화면의 적용이 표 양식을 바꾸면 이 화면의 적용 전 초안은 버리고 한 번 알린다(지금
+  `_grid_survivors` · `OTHER_APPLY_DROPPED_NOTICE`). 바꾸지 않은 표의 초안은 남는다.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import pytest
+from asgi_driver import http
+
+from capa_simulation import settings
+from capa_simulation.api import calc_entry, production_plan, scenario_edits
+from capa_simulation.api.host import create_host
+
+TAB = "drafttab"
+
+
+@pytest.fixture(scope="module")
+def host(tmp_path_factory: pytest.TempPathFactory) -> Any:
+    from capa_simulation.api import grid_drafts
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    folder = tmp_path_factory.mktemp("draftdb")
+    get_scenario_repository(str((folder / "capa_simulation.duckdb").resolve()))
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    calc_entry.forget_rechecks()
+    production_plan.clear()
+    scenario_edits.EDITS.clear()
+    grid_drafts.BOOK.clear()
+    app = create_host(tmp_path_factory.mktemp("www"), data_dir=folder)
+    yield app
+    production_plan.clear()
+    scenario_edits.EDITS.clear()
+    grid_drafts.BOOK.clear()
+    settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+    calc_entry.forget_rechecks()
+
+
+def _raw(app: Any, method: str, path: str, body: Any = None, tab: str | None = TAB) -> Any:
+    raw = b"" if body is None else json.dumps(body).encode("utf-8")
+    headers = {"content-type": "application/json"}
+    if tab is not None:
+        headers["x-capa-tab"] = tab
+    return http(app, method, "/api/v1" + path, headers=headers, body=raw)
+
+
+def _call(
+    app: Any, method: str, path: str, body: Any = None, tab: str | None = TAB
+) -> tuple[int, Any]:
+    response = _raw(app, method, path, body, tab)
+    return response.status, json.loads(response.body)
+
+
+def _mark(response: Any) -> str | None:
+    value: str | None = response.header("x-capa-draft")
+    return value
+
+
+def _op(state: dict[str, Any], seq: int, row: int, col: int, value: Any) -> dict[str, Any]:
+    shell = state["shell"]
+    return {
+        "seq": seq,
+        "at": float(seq),
+        "gen": state["gen"],
+        "op": "write",
+        "rows": [shell["keys"][row]],
+        "cols": [shell["valueCols"][col]],
+        "values": [[value]],
+    }
+
+
+def _first_value(shell: dict[str, Any]) -> tuple[int, int, float]:
+    for r, row in enumerate(shell["values"]):
+        for c, value in enumerate(row):
+            if isinstance(value, (int, float)) and value > 0:
+                return r, c, float(value)
+    raise AssertionError("값 칸이 없다")
+
+
+def _revision(app: Any, tab: str = TAB) -> str:
+    status, body = _call(app, "GET", "/shell/status", tab=tab)
+    assert status == 200, body
+    return str(body["data"]["meta"]["revision"])
+
+
+def _ref_edit(app: Any, revision: str, table: str, value: float, tab: str = TAB) -> dict[str, Any]:
+    """기준 정보 편집 표 첫 칸을 고치고(적용하지 않음) 그 표 상태를 돌려준다."""
+    source = f"revision:{revision}"
+    status, body = _call(
+        app, "POST", "/reference-data/grids", {"table": table, "source": source}, tab
+    )
+    assert status == 200, body
+    state = body["data"]
+    status, body = _call(
+        app,
+        "POST",
+        f"/grid-drafts/{state['draft_id']}/ops",
+        {"mount": "m1", "known_rev": state["rev"], "ops": [_op(state, 1, 0, 0, value)]},
+        tab,
+    )
+    assert status == 200, body
+    return {**state, "rev": body["data"]["rev"]}
+
+
+def _ref_apply(app: Any, revision: str, table: str, value: float, tab: str = TAB) -> dict[str, Any]:
+    state = _ref_edit(app, revision, table, value, tab)
+    status, body = _call(
+        app,
+        "POST",
+        f"/reference-data/grids/{state['draft_id']}/apply",
+        {"expected_rev": state["rev"]},
+        tab,
+    )
+    assert status == 200 and body["data"]["applied_now"] is True, body
+    return state
+
+
+def _plan_apply(app: Any, revision: str, tab: str = TAB) -> dict[str, Any]:
+    status, body = _call(app, "POST", "/plan/workspaces", {"source": f"revision:{revision}"}, tab)
+    assert status == 200, body
+    ws = body["data"]
+    base = f"/plan/workspaces/{ws['ws']}"
+    status, body = _call(app, "POST", f"{base}/grids/pkg", {}, tab)
+    grid = body["data"]["grid"]
+    r, c, old = _first_value(grid["shell"])
+    status, body = _call(
+        app,
+        "POST",
+        f"/grid-drafts/{grid['draft_id']}/ops",
+        {"mount": "m1", "known_rev": grid["rev"], "ops": [_op(grid, 1, r, c, old * 3 + 50)]},
+        tab,
+    )
+    assert status == 200, body
+    status, body = _call(
+        app,
+        "POST",
+        f"{base}/grids/pkg/apply",
+        {
+            "draft_id": grid["draft_id"],
+            "expected_rev": body["data"]["rev"],
+            "expected_epoch": ws["epoch"],
+        },
+        tab,
+    )
+    assert status == 200 and "refusal" not in body["data"], body
+    assert "홈 대시보드가 이 계획으로 다시 계산됩니다" in body["data"]["notice"]["text"]
+    reply: dict[str, Any] = body["data"]
+    return reply
+
+
+def _blocks(app: Any, path: str, source: str, tab: str = TAB) -> dict[str, Any]:
+    joiner = "&" if "?" in path else "?"
+    status, body = _call(app, "GET", f"{path}{joiner}source={source}", tab=tab)
+    assert status == 200, body
+    blocks: dict[str, Any] = body["data"]["blocks"]
+    return blocks
+
+
+def _discard(app: Any, tab: str = TAB) -> None:
+    status, body = _call(app, "POST", "/scenario-edits/discard", {}, tab)
+    assert status == 200, body
+
+
+VIEWS = ("/views/home", "/views/static-capa", "/views/calculation-result/required")
+
+
+def _values(blocks: dict[str, Any]) -> dict[str, Any]:
+    """계산 값 덩이만 — 이름표(조건 줄 · 주요 Case 칩 · 알림 범위 이름 · 내려받기 이름)를 뺀다.
+    그 이름표는 저장 전 편집본이면 「미저장 편집」 · `_unsaved` 꼬리로 달라야 맞다(지금 앱과
+    같음)."""
+    out: dict[str, Any] = {}
+    for key, value in blocks.items():
+        if key.endswith(("/conditions", "/card.view")):
+            continue
+        if key.endswith("/alerts") and isinstance(value, dict):
+            value = {
+                **value,
+                "items": [
+                    {name: item[name] for name in item if name not in ("scope", "scope_label")}
+                    for item in value.get("items", [])
+                ],
+            }
+        if key.endswith("/heading") and isinstance(value, dict):
+            value = {name: value[name] for name in value if name != "files"}
+        out[key] = value
+    return out
+
+
+def test_calc_views_read_the_tabs_applied_draft_and_it_equals_the_saved_revision(host: Any) -> None:
+    revision = _revision(host)
+    before = {path: _blocks(host, path, f"revision:{revision}") for path in VIEWS}
+    applied = _plan_apply(host, revision)
+    draft = applied["ws"]["ws"]
+    _ref_apply(host, revision, "RQ_RUN_RATE", 0.31)
+    # 두 화면이 같은 편집본 하나를 쓴다 — 생산 계획 번호가 계산 대상 번호다.
+    held = scenario_edits.EDITS.slot("", TAB)
+    assert held is not None and held.edit_id == draft and held.unsaved
+    drafted = {path: _blocks(host, path, f"draft:{draft}") for path in VIEWS}
+    # 이 표본에서 값이 움직이는 두 화면(Static Capa 는 경고 · 확보 미달 공정이 이 편집으로 생기지
+    # 않아 같은 빈 상자 — 아래 저장본 맞대기로 본다).
+    for path in ("/views/home", "/views/calculation-result/required"):
+        assert _values(drafted[path]) != _values(before[path]), f"{path} 저장 전 편집으로 다시 계산"
+    # 리비전으로 물으면 저장본 그대로(편집본이 끼어들지 않는다).
+    assert (
+        _blocks(host, "/views/static-capa", f"revision:{revision}") == before["/views/static-capa"]
+    )
+    # 저장 전 편집본 계산의 이름표는 지금 앱처럼 「미저장 편집」 · 내려받기 이름 `_unsaved` 꼬리 ·
+    # 주요 Case 칩은 칠하지도 「슬롯 밖」 이라 하지도 않는다.
+    alerts = drafted["/views/static-capa"]["static_capa/alerts"]["items"]
+    assert alerts and all("미저장 편집" in item["scope_label"] for item in alerts)
+    files = drafted["/views/calculation-result/required"]["calculation_result@소요대수/heading"]
+    assert files["files"]["csv"].endswith("_unsaved.csv")
+    chips = drafted["/views/home"]["home/card.view"]["chips"]
+    assert chips["outside"] is False and chips["status"] is None
+    assert not any(item["painted"] for item in chips["items"])
+    status, body = _call(
+        host,
+        "POST",
+        "/scenario-edits/revision",
+        {"source": f"revision:{revision}", "name": "원천 시험", "note": ""},
+    )
+    assert status == 200 and body["data"].get("saved") is True, body
+    saved = body["data"]["revision_id"]
+    after = {path: _blocks(host, path, f"revision:{saved}") for path in VIEWS}
+    for path in VIEWS:
+        assert _values(after[path]) == _values(drafted[path]), path
+
+
+def test_a_draft_number_belongs_to_its_own_tab_and_the_header_marks_it(host: Any) -> None:
+    revision = _revision(host)
+    _discard(host)
+    response = _raw(host, "GET", "/shell/status")
+    assert _mark(response) == "-"
+    applied = _plan_apply(host, revision)
+    draft = applied["ws"]["ws"]
+    response = _raw(host, "GET", f"/views/static-capa?source=draft:{draft}")
+    assert response.status == 200
+    held = scenario_edits.EDITS.slot("", TAB)
+    assert held is not None
+    assert _mark(response) == f"{draft}.{held.epoch}.{revision}"
+    # 다른 탭은 그 번호를 쓰지 못하고, 제 탭 표지는 「-」 다.
+    other = _raw(host, "GET", f"/views/static-capa?source=draft:{draft}", tab="othertab")
+    assert other.status == 404 and json.loads(other.body)["error"] == "draft_not_found"
+    assert _mark(other) == "-"
+    status, body = _call(host, "POST", f"/plan/workspaces/{draft}/grids/pkg", {}, tab="othertab")
+    assert status == 404 and body["error"] == "ws_not_found", body
+    # 탭 머리를 싣지 못하는 내려받기는 사람만 견준다(표지는 달지 않는다).
+    download = _raw(
+        host,
+        "GET",
+        f"/views/static-capa/shortfalls.csv?source=draft:{draft}&section=warning",
+        tab=None,
+    )
+    assert download.status == 200
+    assert _mark(download) is None
+    # 남의 번호(다른 사람)는 없는 것과 같다.
+    assert scenario_edits.EDITS.get(draft, user="someone-else") is None
+    _discard(host)
+    assert _mark(_raw(host, "GET", "/shell/status")) == "-"
+
+
+def test_another_screens_apply_drops_only_the_drafts_whose_form_changed(host: Any) -> None:
+    """생산 계획 가상 제품 등록이 기준 정보 편집 표 양식을 바꾸면 그 표의 적용 전 초안은 버리고
+    알리며, 바꾸지 않은 표의 초안은 남는다(지금 `_grid_survivors`). 옛 양식 위의 적용은 덮어쓰지
+    않는다."""
+    from capa_simulation.api import reference_data
+
+    tab = "survivetab"
+    revision = _revision(host, tab)
+    status, body = _call(host, "POST", "/plan/workspaces", {"source": f"revision:{revision}"}, tab)
+    ws = body["data"]
+    base = f"/plan/workspaces/{ws['ws']}"
+    status, body = _call(host, "GET", f"{base}/virtual-product", None, tab)
+    option = body["data"]["options"][0]
+    # 가상 제품이 행을 더할 표 · 더하지 않을 표를 하나씩 미리 고쳐 둔다(적용하지 않음).
+    from capa_simulation.services.virtual_product import VirtualProductRequest, clone_product
+
+    held = scenario_edits.EDITS.slot("", tab)
+    assert held is not None
+    touched = set(
+        clone_product(
+            held.active["tables"],
+            VirtualProductRequest(
+                option["product"], option["stack"], "DEMO_VP_SURV", option["stack"]
+            ),
+        )
+    )
+    tables = sorted(reference_data.rules())
+    hit = next(name for name in tables if name in touched)
+    kept = next(name for name in tables if name not in touched)
+    hit_state = _ref_edit(host, revision, hit, 0.5, tab)
+    kept_state = _ref_edit(host, revision, kept, 0.25, tab)
+    status, body = _call(
+        host,
+        "POST",
+        f"{base}/virtual-product",
+        {
+            "source_product": option["product"],
+            "source_stack": option["stack"],
+            "product": "DEMO_VP_SURV",
+            "stack": option["stack"],
+            "expected_epoch": ws["epoch"],
+        },
+        tab,
+    )
+    assert status == 200 and "refusal" not in body["data"], body
+    # 옛 양식 위의 적용은 쓰지 않고, 새 양식으로 다시 지은 표와 알림을 돌려준다.
+    epoch = held.epoch
+    status, body = _call(
+        host,
+        "POST",
+        f"/reference-data/grids/{hit_state['draft_id']}/apply",
+        {"expected_rev": hit_state["rev"]},
+        tab,
+    )
+    assert status == 200 and body["data"]["applied_now"] is False, body
+    assert held.epoch == epoch
+    assert body["data"]["counts"]["cells"] == 0
+    note = body["data"]["notes"][0]
+    assert note["flash"] == "warning" and "다른 화면의 적용으로 표 내용이 바뀌어" in note["full"]
+    assert f"{reference_data.rules()[hit].title} 1칸" in note["full"]
+    # 바꾸지 않은 표는 다시 열어도 초안이 그대로다(알림 없음).
+    status, body = _call(
+        host,
+        "POST",
+        "/reference-data/grids",
+        {"table": kept, "source": f"revision:{revision}"},
+        tab,
+    )
+    assert body["data"]["draft_id"] == kept_state["draft_id"]
+    assert body["data"]["counts"]["cells"] == 1 and "notes" not in body["data"]
+    _discard(host, tab)
+
+
+def test_a_reference_apply_drops_the_plans_staged_paste_and_says_so(host: Any) -> None:
+    """기준 정보 적용(다른 화면)이 편집본을 바꾸면 생산 계획 붙여넣기 대기는 버리고 다음에 표를
+    열 때 한 번 알린다(지금 load_conversion `_grid_survivors` — 붙여넣기 대기는 늘 버림)."""
+    tab = "stagedtab"
+    revision = _revision(host, tab)
+    status, body = _call(host, "POST", "/plan/workspaces", {"source": f"revision:{revision}"}, tab)
+    ws = body["data"]
+    base = f"/plan/workspaces/{ws['ws']}"
+    status, body = _call(host, "POST", f"{base}/grids/pkg", {}, tab)
+    grid = body["data"]["grid"]
+    raw = _raw(host, "GET", f"{base}/paste/pkg/template.csv", None, tab)
+    text = raw.body.decode("utf-8-sig").replace(",", "\t")
+    status, body = _call(
+        host, "POST", f"{base}/paste/pkg", {"text": text, "expected_epoch": ws["epoch"]}, tab
+    )
+    assert status == 200 and body["data"]["ws"]["staged"] is True, body
+    assert grid["draft_id"]
+    _ref_apply(host, revision, "RQ_RUN_RATE", 0.44, tab)
+    status, body = _call(host, "POST", f"{base}/grids/pkg", {}, tab)
+    assert status == 200, body
+    data = body["data"]
+    assert data["ws"]["staged"] is False and data["staged"] is False
+    notes = [note for note in data["alerts"] if note.get("flash") == "warning"]
+    assert len(notes) == 1 and "PKG PLAN 붙여넣기" in notes[0]["full"], data["alerts"]
+    # 한 번만 알린다.
+    status, body = _call(host, "POST", f"{base}/grids/pkg", {}, tab)
+    assert not [note for note in body["data"]["alerts"] if note.get("flash") == "warning"]
+    _discard(host, tab)

@@ -1,4 +1,4 @@
-# Purpose: 한 탭의 시나리오 편집본 둘(생산 계획 · 기준 정보)을 보고 · 버리고 · 한 리비전에 저장한다.
+# Purpose: 한 탭의 시나리오 편집본(생산 계획 · 기준 정보)을 보고 · 버리고 · 한 리비전에 담는다.
 
 """사이드바 시나리오 팝업의 편집본 창구(결정 7 · 9 — 지금 앱 `scenario_status` 팝업과 같은 동작).
 
@@ -6,18 +6,18 @@
 편집이 한 벌에 쌓이고 사이드바 시나리오 팝업의 「새 리비전 저장」 이 그 한 벌을 저장하며,
 「불러오기」 는 저장하지 않은 편집이 있으면 「변경을 버리고 불러오기」 확인을 받아야 한다.
 
-새 서버는 그 한 벌을 아직 두 책에 든다 — 생산 계획 편집본(`plan_workspace.BOOK` — 탭마다 하나)과
-기준 정보 편집본(`scenario_edits.EDITS` — 탭 · 리비전마다 하나). 앱 전역 계산 원천을 편집본으로
-옮기는 일(두 책을 하나로)은 설계 크기라 이 판에 없다. 그 전까지 이 모듈이 두 책을 한 번에 본다.
+새 서버도 그 한 벌을 탭마다 하나 든다(`scenario_edits.EDITS` — 생산 계획 창구는 `plan_workspace`
+이름으로 같은 편집본을 쓴다). 두 화면이 같은 표를 고쳐도 나중 적용이 앞 적용 위에 쌓이므로 저장할
+때 합칠 것이 없다.
 
 - **상태**(`GET /scenario-edits/state`): 그 탭의 저장하지 않은 편집 · 적용 전 편집 이름(지금
-  `pending_edit_labels` 꼴 — 「PKG PLAN 3칸」 · 「기준 정보 · UPEH 2칸」)과 팝업 글.
+  `pending_edit_labels` 꼴 — 「PKG PLAN 3칸」 · 「기준 정보 · UPEH 2칸」) · 편집본 꼬리(번호 · 판)와
+  팝업 글.
 - **버리기**(`POST /scenario-edits/discard`): 「변경을 버리고 불러오기」 를 체크한 불러오기가
-  리비전을 바꾸기 전에 부른다. 두 책의 그 탭 편집본과 그 표 초안을 버린다.
-- **저장**(`POST /scenario-edits/revision`): 그 리비전의 생산 계획 편집본(없으면 리비전 그대로
-  연다)에 같은 탭 · 리비전의 기준 정보 편집본 표를 얹어 한 리비전으로 저장한다(`production_plan.
-  revision_save_sync` — 판정 · 대조 · 글이 지금 `_render_revision_save` 와 같다). 두 편집본이 같은
-  표를 함께 고쳤으면 어느 쪽도 조용히 버리지 않고 저장하지 않는다(`both_changed`).
+  리비전을 바꾸기 전에 부른다. 그 탭의 편집본과 두 화면 표 초안을 버린다(`FORGET_HOOKS`).
+- **저장**(`POST /scenario-edits/revision`): 그 리비전의 편집본(없으면 리비전 그대로 연다)을 한
+  리비전으로 저장한다(`production_plan.revision_save_sync` — 판정 · 대조 · 글이 지금
+  `_render_revision_save` 와 같다).
 """
 
 from __future__ import annotations
@@ -35,19 +35,9 @@ from capa_simulation.api import scenario_edits
 
 if TYPE_CHECKING:
     from capa_simulation.api.calc_entry import CalcSource
-    from capa_simulation.api.plan_workspace import PlanWorkspace
     from capa_simulation.api.scenario_edits import ScenarioEdit
 
 BODY_LIMIT: Final = 16 * 1024
-# 두 편집본이 같은 표를 함께 고친 때(생산 계획 가상 제품 등록이 기준 정보 표에 행을 더하고 그
-# 표를 기준 정보 화면에서도 고침). 이 판은 두 책을 표 단위로만 합쳐 어느 쪽도 버리지 않고 저장하지
-# 않는다 — 나갈 길은 편집을 버리고 다시 하는 것뿐이라 그 길을 말한다(두 책을 하나로 합치면 사라질
-# 거절).
-BOTH_CHANGED_TEXT: Final = (
-    "생산 계획과 기준 정보가 같은 표({tables})를 함께 고쳐 이 판에서는 한 리비전에 싣지 "
-    "못했습니다 — 「불러오기」 구획에서 「변경을 버리고 불러오기」 로 편집을 버린 뒤, 한 화면씩 "
-    "고쳐 저장하세요."
-)
 REFERENCE_PAGE: Final = "기준 정보"
 
 
@@ -61,12 +51,10 @@ class SaveError(Exception):
         self.message = message
 
 
-# --------------------------------------------------------------------------- 두 책 보기
-def reference_edit(item: PlanWorkspace) -> ScenarioEdit | None:
-    """생산 계획 편집본과 같은 사람 · 탭 · 리비전의 기준 정보 편집본(없으면 None)."""
-    return scenario_edits.EDITS.find(
-        user=item.key.user, tab=item.key.tab, revision_id=item.base.revision_id
-    )
+# --------------------------------------------------------------------------- 편집본 보기
+def reference_edit(item: ScenarioEdit) -> ScenarioEdit:
+    """생산 계획 편집본과 같은 탭의 기준 정보 편집본 — 한 벌이라 같은 편집본이다(옛 이름)."""
+    return item
 
 
 def _reference_counts(edit: ScenarioEdit) -> dict[str, int]:
@@ -104,84 +92,38 @@ def reference_pending(edit: ScenarioEdit | None) -> list[str]:
     ]
 
 
-def merged_active(item: PlanWorkspace, edit: ScenarioEdit | None) -> dict[str, Any]:
-    """생산 계획 편집본 표에 기준 정보 편집본이 고친 표를 얹은 활성 dict. 둘이 같은 표를 고쳤으면
-    `PlanError(409, both_changed)`."""
-    from capa_simulation.api.production_plan import PlanError
-
-    if edit is None or not edit.changed:
-        return item.active
-    overlap = sorted(item.changed_tables() & edit.changed)
-    if overlap:
-        raise PlanError(409, "both_changed", BOTH_CHANGED_TEXT.format(tables=", ".join(overlap)))
-    tables = dict(item.active["tables"])
-    for name in edit.changed:
-        tables[name] = edit.active["tables"][name]
-    return {**item.active, "tables": tables}
+def merged_active(item: ScenarioEdit, edit: ScenarioEdit | None = None) -> dict[str, Any]:
+    """저장 · 복제가 싣는 활성 dict — 두 화면 적용이 이미 한 벌에 쌓여 있다(옛 이름)."""
+    return item.active
 
 
-def drafts_on(source: CalcSource) -> tuple[PlanWorkspace | None, ScenarioEdit | None]:
-    """요청한 사람 · 탭이 그 리비전 위에 쥔 편집본 둘(없으면 None) — 복제가 싣는다."""
-    from capa_simulation.api import plan_workspace as pw
-
+def drafts_on(source: CalcSource) -> tuple[ScenarioEdit | None, ScenarioEdit | None]:
+    """요청한 사람 · 탭이 그 리비전 위에 쥔 편집본(없으면 None) — 복제가 싣는다. 옛 꼴(생산 계획 ·
+    기준 정보 둘)대로 같은 편집본을 두 번 돌려준다."""
     user, tab = _who()
-    plan = pw.BOOK.slot_item(user, tab)
-    if plan is not None and plan.base.revision_id != source.revision_id:
-        plan = None
-    edit = scenario_edits.EDITS.find(user=user, tab=tab, revision_id=source.revision_id)
-    return plan, edit
+    held = scenario_edits.EDITS.find(user=user, tab=tab, revision_id=source.revision_id)
+    return held, held
 
 
 def carried_active(
-    source: CalcSource, plan: PlanWorkspace | None, edit: ScenarioEdit | None
+    source: CalcSource, plan: ScenarioEdit | None, edit: ScenarioEdit | None
 ) -> dict[str, Any]:
-    """복제가 싣는 활성 dict — 리비전(또는 생산 계획 편집본) 위에 기준 정보 편집 표를 얹는다(지금
-    `ensure_active_scenario` — 저장하지 않은 편집을 포함한다)."""
-    if plan is not None:
-        return merged_active(plan, edit)
-    if edit is None or not edit.changed:
-        return source.active
-    tables = dict(source.active["tables"])
-    for name in edit.changed:
-        tables[name] = edit.active["tables"][name]
-    return {**source.active, "tables": tables}
+    """복제가 싣는 활성 dict — 리비전 위에 그 탭의 저장 안 한 편집(지금 `ensure_active_scenario` —
+    저장하지 않은 편집을 포함한다)."""
+    held = plan if plan is not None else edit
+    return source.active if held is None else held.active
 
 
-def forget_carried(plan: PlanWorkspace | None, edit: ScenarioEdit | None) -> None:
+def forget_carried(plan: ScenarioEdit | None, edit: ScenarioEdit | None) -> None:
     """복제가 실은 편집본을 버린다 — 새 시나리오가 올라오면 지금 앱도 편집본을 새로 짓는다."""
-    from capa_simulation.api import plan_workspace as pw
-    from capa_simulation.api import production_plan
-    from capa_simulation.api import production_plan_view as view
-
-    if plan is not None:
-        for table in (view.PLAN_TABLE, view.YIELD_TABLE):
-            production_plan._drop_grid(plan, table)
-        pw.BOOK.close(plan.ws_id, plan.key.user)
-    if edit is not None:
-        drop_reference(edit, edit.user)
-
-
-def _close_reference_grids(edit: ScenarioEdit) -> None:
-    from capa_simulation.api import grid_drafts, reference_data
-
-    with reference_data._LINKS_LOCK:
-        links = [
-            draft_id
-            for draft_id, (edit_id, *_rest) in reference_data._LINKS.items()
-            if edit_id == edit.edit_id
-        ]
-        for draft_id in links:
-            reference_data._LINKS.pop(draft_id, None)
-    for draft_id in links:
-        grid_drafts.BOOK.close(draft_id, edit.user)
+    for held in {id(item): item for item in (plan, edit) if item is not None}.values():
+        scenario_edits.EDITS.drop(held.edit_id, user=held.user)
 
 
 def drop_reference(edit: ScenarioEdit | None, user: str) -> None:
-    """기준 정보 편집본과 그 표 초안을 버린다(저장에 실었거나 「변경을 버리고 불러오기」)."""
-    if edit is None:
-        return
-    _close_reference_grids(edit)
-    scenario_edits.EDITS.drop(edit.edit_id, user=user)
+    """편집본과 그 두 화면 표 초안을 버린다(저장에 실었거나 「변경을 버리고 불러오기」)."""
+    if edit is not None:
+        scenario_edits.EDITS.drop(edit.edit_id, user=user)
 
 
 # --------------------------------------------------------------------------- 창구 일
@@ -190,34 +132,35 @@ def _who() -> tuple[str, str]:
 
 
 def state(source_text: str | None) -> dict[str, Any]:
-    """그 탭의 저장하지 않은 편집 · 적용 전 편집 이름 · 저장할 수 있나 · 팝업 글."""
+    """그 탭의 저장하지 않은 편집 · 적용 전 편집 이름 · 편집본 꼬리 · 저장할 수 있나 · 팝업 글."""
     from capa_simulation.api import calc_entry, production_plan
-    from capa_simulation.api import plan_workspace as pw
     from capa_simulation.api import production_plan_view as view
     from capa_simulation.auth import grades
     from capa_simulation.components.scenario_management import DISCARD_LOCK_HELP
     from capa_simulation.components.scenario_status import LOAD_MODE, SAVE_MODE
 
     user, tab = _who()
-    ref = calc_entry.parse_source(source_text)
-    revision_id = ref.ident if ref.kind == "revision" else None
-    plan = pw.BOOK.slot_item(user, tab)
+    calc_entry.parse_source(source_text)
+    held = scenario_edits.EDITS.slot(user, tab)
     pending: list[str] = []
     unsaved = False
-    if plan is not None:
-        unsaved = plan.unsaved or bool(plan.virtual)
-        counts = production_plan._pending_counts(plan)
-        pending += view.pending_names(counts, plan.staged is not None)
-    edits = scenario_edits.EDITS.held(user=user, tab=tab)
-    for edit in edits:
-        if revision_id is not None and edit.revision_id != revision_id and not edit.changed:
-            continue
-        unsaved = unsaved or bool(edit.changed)
-        pending += reference_pending(edit)
+    draft: dict[str, Any] | None = None
+    if held is not None:
+        unsaved = held.unsaved or bool(held.virtual)
+        counts = production_plan._pending_counts(held)
+        pending += view.pending_names(counts, held.staged is not None)
+        pending += reference_pending(held)
+        draft = {
+            "id": held.edit_id,
+            "epoch": held.epoch,
+            "revision_id": held.revision_id,
+            "unsaved": held.unsaved,
+        }
     texts = view.screen_texts()
     return {
         "unsaved": unsaved,
         "pending": pending,
+        "draft": draft,
         "can_save": grades.allowed("scenario.revision_save"),
         "texts": {
             "modes": [LOAD_MODE, SAVE_MODE],
@@ -232,27 +175,17 @@ def state(source_text: str | None) -> dict[str, Any]:
 
 
 def discard() -> dict[str, Any]:
-    """그 탭의 두 책 편집본(모든 리비전)과 그 표 초안을 버린다."""
-    from capa_simulation.api import plan_workspace as pw
-    from capa_simulation.api import production_plan
-    from capa_simulation.api import production_plan_view as view
-
+    """그 탭의 편집본과 두 화면 표 초안을 버린다(초안은 `FORGET_HOOKS` 가 닫는다)."""
     user, tab = _who()
-    dropped = False
-    plan = pw.BOOK.slot_item(user, tab)
-    if plan is not None:
-        for table in (view.PLAN_TABLE, view.YIELD_TABLE):
-            production_plan._drop_grid(plan, table)
-        pw.BOOK.close(plan.ws_id, user)
-        dropped = True
-    for edit in scenario_edits.EDITS.held(user=user, tab=tab):
-        drop_reference(edit, user)
-        dropped = True
-    return {"discarded": dropped}
+    held = scenario_edits.EDITS.slot(user, tab)
+    if held is None:
+        return {"discarded": False}
+    scenario_edits.EDITS.drop(held.edit_id, user=user)
+    return {"discarded": True}
 
 
 def save(body: Mapping[str, Any]) -> dict[str, Any]:
-    """그 리비전의 편집본 둘을 한 리비전으로 — 생산 계획 신규 리비전 저장과 같은 판정 · 글."""
+    """그 리비전의 편집본을 한 리비전으로 — 생산 계획 신규 리비전 저장과 같은 판정 · 글."""
     from capa_simulation.api import production_plan
 
     source = body.get("source")

@@ -8,8 +8,9 @@
 싣고 이 입구 하나가 같은 꼴의 입력(활성 시나리오 dict · 기준정보 표 · 판)을 짓는다.
 
 - **고르는 칸**(`source`)은 첫날부터 셋이다 — 빈 값(최신 공식버전 — 첫 접속 기본값), `revision:<id>`
-  (저장된 리비전), `draft:<id>`(서버 편집본 번호 — 결정 7). 편집본 알맹이는 편집 화면을 옮길 때
-  채우므로 지금은 「찾지 못함」 으로 답한다(조용히 공식버전으로 바꾸지 않는다).
+  (저장된 리비전), `draft:<id>`(서버 편집본 번호 — 결정 7, 탭마다 하나인 시나리오 편집본
+  `api.scenario_edits`). 그 사람 · 그 탭의 번호가 아니면 「찾지 못함」 으로 답한다(조용히
+  공식버전으로 바꾸지 않는다).
 - 응답에는 **내용 토큰**(`content_token` — 계산 칸 열쇠, `scenario_state.pristine_content_token`)을
   싣는다. 같은 토큰이면 같은 계산이다.
 - 「지금 공식버전」 은 30초에 한 번만 저장소에 묻는다(지금 앱 `RECHECK_SECONDS` 와 같은 주기). 그
@@ -200,13 +201,11 @@ def _latest_revision_no(database: str, scenario_id: str) -> int | None:
 def open_source(database: str, ref: SourceRef) -> CalcSource:
     """고른 대상을 계산 입력 한 벌로 연다. 열 수 없으면 `SourceError`."""
     if ref.kind == "draft":
-        # 편집본 알맹이는 서버 시나리오 편집본(`api.scenario_edits` — 기준 정보 적용)이 든다.
+        # 편집본 알맹이는 탭마다 하나인 서버 시나리오 편집본(`api.scenario_edits` — 기준 정보 ·
+        # 생산 계획 적용이 함께 쌓임)이 든다. 남의 번호 · 다른 탭의 번호는 404.
         from capa_simulation.api import scenario_edits
 
-        found = scenario_edits.EDITS.get(str(ref.ident), user=scenario_edits.request_who()[0])
-        if found is not None:
-            return scenario_edits.as_source(found)
-        raise SourceError(404, "draft_not_found", "그 편집본을 찾지 못했습니다.")
+        return scenario_edits.as_source(scenario_edits.resolve(str(ref.ident)))
     from capa_simulation.io.reference_cache import reference_version_for_revision
     from capa_simulation.persistence.cache import load_scenario_snapshot_for_activation
     from capa_simulation.scenario_state import EDITABLE_SCENARIO_TABLES, pristine_content_token

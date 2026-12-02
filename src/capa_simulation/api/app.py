@@ -412,6 +412,7 @@ def api_app() -> ASGIApp:
         *admin_diag.routes(),
         Route("/{rest:path}", not_found, methods=ALL_METHODS),
     ]
+    from capa_simulation.api.draft_mark import DraftMark
     from capa_simulation.api.equipment_scenarios import EquipmentPairGate
 
-    return ApiHeaders(RequestDay(EquipmentPairGate(Starlette(routes=routes))))
+    return ApiHeaders(RequestDay(DraftMark(EquipmentPairGate(Starlette(routes=routes)))))

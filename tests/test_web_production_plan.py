@@ -118,10 +118,12 @@ def test_month_updates_replace_the_same_rows_as_the_session_path(monkeypatch: An
 
     class Base:
         database = ":memory:"
+        revision_id = "r"
 
     item = plan_workspace.PlanWorkspace(
-        ws_id="w",
-        key=plan_workspace.DraftKey("", "-", "scenario", "plan:r"),
+        edit_id="w",
+        user="",
+        tab="-",
         base=Base(),  # type: ignore[arg-type]
         active=dict(active),
         seen_latest="r",

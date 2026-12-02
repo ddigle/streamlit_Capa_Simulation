@@ -6,9 +6,9 @@
 (`components/scenario_status._render_revision_save`)이 부르는 저장소 · 서비스 함수를 그대로 부른다
 (결정 1 — 지금 화면에 다시 잇지 않는다). 화면 파일은 부르지 않는다.
 
-- **편집본**(`api.plan_workspace`)은 탭마다 하나다. 계산 대상 질의 `source=draft:<ws>` 가 그
-  편집본이다(다른 계산 화면이 편집본을 계산 대상으로 쓰는 일은 `calc_entry` draft 갈래 몫 —
-  아직).
+- **편집본**(`api.plan_workspace` → `api.scenario_edits`)은 탭마다 하나이고 기준 정보와 함께
+  쓴다(지금 앱 `active_scenario` 한 칸). 계산 대상 질의 `source=draft:<ws>` 가 그 편집본이다 —
+  다른 계산 화면(HOME · 산출 결과 …)도 같은 번호로 저장 전 편집본을 계산한다(`calc_entry`).
 - **편집 표**는 바닥 창구(`api.grid_drafts`)의 편집본 꾸러미(`BOOK`)에 PKG PLAN · 수율 양식을
   올린다 — 칸 고침 · 되돌리기 · 다시 실행은 바닥 창구(`/grid-drafts/{id}/ops` · `undo` · `redo`)
   그대로이고, **적용 · 편집 취소 · 붙여넣기**만 여기서 한다(편집본 표를 바꾸므로). 양식 열쇠에 양식
@@ -40,7 +40,7 @@ from starlette.routing import Route
 
 from capa_simulation.api import plan_workspace as pw
 from capa_simulation.api import production_plan_view as view
-from capa_simulation.api import scenario_save
+from capa_simulation.api import scenario_edits, scenario_save
 from capa_simulation.api.drafts import DraftKey
 from capa_simulation.api.write_gate import grade_refusal
 
@@ -86,7 +86,6 @@ REFUSALS: Final = frozenset(
         "pending",
         "verdict",
         "seen_missing",
-        "both_changed",
     }
 )
 
@@ -160,7 +159,9 @@ def _open_base(source_text: str | None) -> CalcSource:
 
     ref = calc_entry.parse_source(source_text)
     if ref.kind == "draft":
-        raise PlanError(422, "bad_source", "편집본 위에 편집본을 열 수 없습니다.")
+        # 편집본 번호로 열면 그 편집본의 바탕 리비전이다(같은 탭이면 같은 편집본이 다시 열린다 —
+        # 남의 번호 · 다른 탭의 번호는 404).
+        return scenario_edits.resolve(str(ref.ident)).base
     return calc_entry.open_source(_database(), ref)
 
 
@@ -184,8 +185,8 @@ class Target:
 def _target(source_text: str | None) -> Target:
     """질의 `source` — `draft:<ws>` 면 그 편집본, 아니면 저장된 리비전(빈 값 = 최신 공식버전)."""
     if source_text and source_text.startswith("draft:"):
-        user, _tab = _who()
-        item = pw.BOOK.get(source_text.removeprefix("draft:"), user)
+        user, tab = _who()
+        item = pw.BOOK.get(source_text.removeprefix("draft:"), user, tab)
         return Target(item.base, item.active, item)
     base = _open_base(source_text)
     return Target(base, base.active, None)
@@ -369,15 +370,12 @@ def locked_csv_route(request: Request) -> Response:
 
 # --------------------------------------------------------------------------- 편집본
 def _open_workspace(source_text: str | None) -> pw.PlanWorkspace:
-    base = _open_base(source_text)
-    user, tab = _who()
-    seen = pw.latest_revision_id(base.database, base.scenario_id)
-    return pw.BOOK.open(user, tab, base, seen)
+    return scenario_edits.open_for(_open_base(source_text))
 
 
 def _workspace(request: Request) -> pw.PlanWorkspace:
-    user, _tab = _who()
-    return pw.BOOK.get(str(request.path_params["ws"]), user)
+    user, tab = _who()
+    return pw.BOOK.get(str(request.path_params["ws"]), user, tab)
 
 
 def _table(request: Request) -> str:
@@ -440,6 +438,60 @@ def clear() -> None:
     """시험 · 다시 세움 — 편집본과 표 칸을 모두 비운다."""
     _GRID_SLOTS.clear()
     pw.BOOK.clear()
+
+
+def _forget_grids(item: pw.PlanWorkspace) -> None:
+    """편집본을 버릴 때(저장 · 버리기 · 다른 리비전) 그 편집본의 두 표 바닥 편집본도 닫는다."""
+    for table in (view.PLAN_TABLE, view.YIELD_TABLE):
+        _drop_grid(item, table)
+
+
+if not any(getattr(hook, "__module__", "") == __name__ for hook in scenario_edits.FORGET_HOOKS):
+    scenario_edits.FORGET_HOOKS.append(_forget_grids)
+
+
+def _other_apply_note(item: pw.PlanWorkspace, period: tuple[int, int]) -> dict[str, Any] | None:
+    """다른 화면(기준 정보)의 적용이 편집본을 바꾼 뒤 처음 표를 여는 때 — 지금 `_grid_survivors`:
+    붙여넣기 대기는 버리고, 초안이 있는 표는 양식 내용이 같으면 남기고 다르면 버린 뒤 한 번
+    알린다."""
+    from capa_simulation import alerts
+    from capa_simulation.components.scenario_edit_bar import OTHER_APPLY_DROPPED_NOTICE
+    from capa_simulation.services.edit_grid import change_counts
+
+    if not item.other_change(pw.SCREEN):
+        return None
+    staged = item.staged is not None
+    item.staged = None
+    item.staged_period = None
+    tables = view.plan_tables(item.base, item.active, period, staged=None)
+    dropped: list[str] = []
+    for table in (view.PLAN_TABLE, view.YIELD_TABLE):
+        grid = _GRID_SLOTS.get((item.ws_id, table))
+        cells = int(change_counts(grid.draft)[0]) if grid is not None else 0
+        if grid is None or not cells:
+            continue
+        template = tables.plan_template if table == view.PLAN_TABLE else tables.yield_template
+        same = template is not None and view.template_digest(
+            grid.template, ordered=False
+        ) == view.template_digest(template, ordered=False)
+        if same and not (staged and table == view.PLAN_TABLE):
+            continue
+        _drop_grid(item, table)
+        dropped.append(f"{view.TABLE_TITLES[table]} {cells:,}칸")
+    if staged:
+        _drop_grid(item, view.PLAN_TABLE)
+        dropped.append(pw.STAGED_NAME)
+    if not dropped:
+        return None
+    text = OTHER_APPLY_DROPPED_NOTICE.format(tables=" · ".join(dropped))
+    note = dict(
+        alerts.event_note(
+            alerts.FLASH_CODES["warning"], text=text, full=text, origin="plan_other_apply"
+        )
+    )
+    note["flash"] = "warning"
+    note["page"], note["href"] = view.TITLE, view.VIEW
+    return note
 
 
 def _summary(item: pw.PlanWorkspace) -> dict[str, Any]:
@@ -536,18 +588,23 @@ def _tab_extras(item: pw.PlanWorkspace, table: str, tables: view.PlanTables) -> 
 def grid_open_sync(item: pw.PlanWorkspace, table: str, body: Mapping[str, Any]) -> dict[str, Any]:
     with item.lock:
         period = _period(item.base, _text(body.get("from")), _text(body.get("to")))
+        dropped = _other_apply_note(item, period)
         tables = _tables(item, period)
         if table == view.YIELD_TABLE and tables.yield_template is None:
             # 수율 표를 세울 수 없는 원천 — 이 탭만 멈춘다(멈춤 글 · ST-20). PKG PLAN 은 그대로.
             text = view.yield_stop_text(tables.yield_error)
+            stop = view.data_error_note(text, tab=view.YIELD_TAB_NAME)
             return {
                 "stopped": text,
-                "alerts": [view.data_error_note(text, tab=view.YIELD_TAB_NAME)],
+                "alerts": [stop] if dropped is None else [dropped, stop],
                 "ws": _summary(item),
             }
+        extras = _tab_extras(item, table, tables)
+        if dropped is not None:
+            extras["alerts"] = [dropped, *extras["alerts"]]
         return {
             "grid": _grid_state(item, table, tables),
-            **_tab_extras(item, table, tables),
+            **extras,
             "period": list(period),
             "ws": _summary(item),
         }
@@ -1049,16 +1106,15 @@ def revision_save_sync(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> dict[
         raise PlanError(403, *refused)
     with item.lock:
         _check_epoch(item, body)
-        # 같은 탭 · 같은 리비전의 기준 정보 편집본도 한 리비전에 함께 싣는다(지금 앱은 편집본이
-        # 하나다 — `scenario_save` 머리말).
-        edit = scenario_save.reference_edit(item)
+        # 편집본은 기준 정보와 함께 쓰는 한 벌이다 — 두 화면의 적용이 이미 같은 표 위에 차례로
+        # 쌓였다(지금 앱 `active_scenario`). 적용 전 편집은 두 화면 표 초안을 함께 센다.
         pending = view.pending_names(_pending_counts(item), item.staged is not None)
-        pending += scenario_save.reference_pending(edit)
+        pending += scenario_save.reference_pending(item)
         if pending and body.get("discard_confirmed") is not True:
             raise PlanError(409, "pending", PENDING_SAVE_REFUSAL)
         if item.seen_latest is None:
             raise PlanError(409, "seen_missing", SEEN_MISSING_MESSAGE)
-        active = scenario_save.merged_active(item, edit)
+        active = item.active
         selected = _selected(item.base, _text(body.get("from")), _text(body.get("to")))
         database = item.base.database
         try:
@@ -1128,16 +1184,14 @@ def revision_save_sync(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> dict[
             + virtual_product_save_notice(len(rows))
         )
         # 저장한 리비전을 올린다 — 이 탭의 편집본은 그 리비전 그대로의 새 편집본이 된다(지금
-        # `activate_saved_revision` — 그리드 초안 · 붙여넣기 대기도 함께 비워진다).
-        for table in (view.PLAN_TABLE, view.YIELD_TABLE):
-            _drop_grid(item, table)
-        scenario_save.drop_reference(edit, item.key.user)
+        # `activate_saved_revision` — 두 화면 그리드 초안 · 붙여넣기 대기도 함께 비워진다:
+        # 편집본을 버리면 `FORGET_HOOKS` 가 그 초안을 닫는다).
+        pw.BOOK.close(item.ws_id, item.user)
         calc_entry.forget_rechecks()
         new_base = calc_entry.open_source(
             database, calc_entry.SourceRef("revision", saved.revision.revision_id)
         )
-        pw.BOOK.close(item.ws_id, item.key.user)
-        fresh = pw.BOOK.open(item.key.user, item.key.tab, new_base, saved.revision.revision_id)
+        fresh = pw.BOOK.open(item.user, item.tab, new_base, saved.revision.revision_id)
         warning = None
         if verdict.message:
             warning = {"text": verdict.message, "kind": "warning", "icon": "warning"}

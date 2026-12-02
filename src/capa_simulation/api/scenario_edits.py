@@ -1,21 +1,31 @@
-# Purpose: 서버가 드는 시나리오 편집본(결정 7 — 적용한 편집 표)을 사람 · 탭 · 리비전마다 든다.
+# Purpose: 서버가 드는 시나리오 편집본 하나(기준 정보 · 생산 계획이 함께 씀)를 사람 · 탭마다 든다.
 
-"""시나리오 편집본 — 지금 앱 세션 칸 `active_scenario`(편집 14표 + 내용 토큰)의 서버 자리.
+"""시나리오 편집본 하나 — 지금 앱 세션 칸 `active_scenario`(편집 14표 + 내용 토큰)의 서버 자리.
 
-지금 앱은 「변경사항 적용」 · 붙여넣기 적용 · STEP 추가 · 삭제가 세션의 활성 시나리오 표를 통째로
-갈아 끼우고 새 내용 토큰을 낸다(`scenario_state.apply_month_updates`). 그 함수는 세션 칸에 쓰므로
-새 서버는 같은 순수 조각(`scenario_state.replace_month_range`)으로 표를 갈고 같은 꼴의 dict 를 든다.
+지금 앱은 기준 정보 「변경사항 적용」 · 붙여넣기 · STEP 추가 · 삭제와 생산 계획 적용 · 수율
+붙여넣기 · 가상 제품 등록이 **같은 세션 칸 하나**의 표를 차례로 갈아 끼우고 새 내용 토큰을 낸다
+(`scenario_state.apply_month_updates` · `apply_table_updates`). 그래서 두 화면이 같은 표를 고쳐도
+나중 적용이 앞 적용 결과 위에 쌓이고, 모든 계산 화면(HOME · 산출 결과 …)이 저장 전에도 그 표로
+계산한다. 새 서버도 같은 꼴로 편집본을 **탭마다 하나** 든다.
 
-- **열쇠**는 (사람, 브라우저 탭, 리비전) — 손잡이는 `api.drafts.DraftHandles` 의 갈래 `scenario`
-  번호다. 같은 열쇠면 같은 번호 · 같은 편집본이다(새로고침 · 탭 다시 열기). 남의 번호는 없는 것과
-  같다. 리비전을 바꿔 열면 다른 열쇠라 앞 리비전 편집본은 그대로 메모리에 남는다 — 지금 앱처럼
-  불러오기가 버리는 것은 「변경을 버리고 불러오기」 확인 뒤의 버리기 창구(`api.scenario_save`)다.
-  신규 리비전 저장은 이 편집본과 생산 계획 편집본을 한 리비전에 함께 싣는다.
+- **열쇠**는 (사람, 브라우저 탭)이고 편집본은 리비전 하나 위에 선다(`api.drafts.DraftHandles` 의
+  갈래 `scenario` 번호). 같은 탭이 같은 리비전을 다시 열면 같은 편집본이다(새로고침 · 화면 다시
+  열기). 다른 리비전을 열면 저장 안 한 것이 없을 때만 옛 편집본을 버리고 새로 짓는다 — 있으면 409
+  (`unsaved_elsewhere`)로 거절한다(지금 앱은 「변경을 버리고 불러오기」 확인 뒤에만 불러온다 —
+  화면은 그 확인 뒤 `api.scenario_save` 의 버리기 창구를 먼저 부른다).
+- **번호는 하나**다. 생산 계획 창구 경로의 `ws` · 기준 정보 응답의 `edit_id` · 계산 대상 질의
+  `source=draft:<번호>` 가 모두 이 번호다. 남의 번호는 없는 것과 같고, 탭 머리(`X-Capa-Tab`)를 실은
+  요청이면 그 탭의 번호여야 한다(탭마다 섞이지 않게). 탭 머리를 싣지 못하는 내려받기
+  (`<a download>`)는 사람만 견준다.
 - **처음 열 때**는 리비전 표를 그대로 함께 쓴다(편집 없는 토큰 `pristine-<버전>` — 계산 칸이
   리비전과 같은 칸을 쓴다). 표를 갈면 그 표만 새 프레임이고 토큰은 새 uuid 다(지금
-  `_new_content_token`).
+  `_new_content_token`). 갈아 끼울 때 옛 편집 토큰의 전체 기간 칸을 걷는다(`_retire_edit_cell`).
+- **판(`epoch`)** 은 내용이 바뀔 때마다 하나 오른다(어느 화면의 적용이든). 생산 계획 쓰기는 화면이
+  본 판을 싣고, 다르면 거절한다(지금 `_still_drawn`).
 - **계산 대상**으로는 `source=draft:<번호>` 가 이 편집본이다(`as_source`) — 리비전의 `CalcSource` 에
   활성 dict 만 바꿔 낀다.
+- 편집본을 버리면(저장 · 「변경을 버리고 불러오기」 · 다른 리비전) 화면 모듈이 단 뒷정리
+  (`FORGET_HOOKS` — 그 편집본에 걸린 편집 표 초안)를 함께 부른다.
 - 메모리 한 벌(한 프로세스 전제 — 일꾼 1). 서버가 다시 서면 비워진다(지금 세션과 같음).
 """
 
@@ -25,10 +35,11 @@ import dataclasses
 import threading
 import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Final
 
+from capa_simulation.api.calc_entry import SourceError
 from capa_simulation.api.drafts import DraftHandles, DraftKey
 
 if TYPE_CHECKING:
@@ -36,20 +47,44 @@ if TYPE_CHECKING:
 
     from capa_simulation.api.calc_entry import CalcSource
 
+# 붙여넣기 대기 표 이름 — 지금 생산 계획 화면 `STAGED_NAMES` 와 같은 글.
+STAGED_NAME: Final = "PKG PLAN 붙여넣기"
+# 다른 리비전의 저장 안 한 편집본을 쥔 탭이 확인 없이 새 리비전 편집본을 열 때.
+UNSAVED_ELSEWHERE_TEXT: Final = (
+    "저장하지 않은 시나리오 편집이 다른 리비전에 남아 있습니다 — 사이드바 시나리오 칸에서 "
+    "「변경을 버리고 불러오기」 를 체크한 뒤 다시 불러오세요."
+)
+NOT_FOUND_TEXT: Final = "그 편집본을 찾지 못했습니다."
+# 탭 머리가 없는 요청(내려받기)의 탭 값 — `request_who` 가 빈 머리를 이 글로 둔다.
+NO_TAB: Final = "-"
+
+
+class DraftError(SourceError):
+    """편집본 창구가 그대로 상태 코드 · 짧은 글로 내는 거절(계산 대상 거절과 같은 꼴)."""
+
 
 @dataclass
 class ScenarioEdit:
-    """편집본 하나 — 바탕 리비전 입력 한 벌과 지금 활성 dict(지금 앱 `ActiveScenario` 꼴)."""
+    """편집본 하나 — 바탕 리비전 입력 한 벌과 지금 활성 dict(지금 앱 `ActiveScenario` 꼴) +
+    생산 계획 화면 칸(붙여넣기 대기 · 가상 제품 · 불러올 때 본 최신 리비전)."""
 
     edit_id: str
     user: str
+    tab: str
     base: CalcSource
     active: dict[str, Any]
-    # 표를 갈 때마다 +1(화면이 늦게 온 응답을 가리는 값 · 「적용 n번」).
+    # 불러올 때 본 그 시나리오의 최신 리비전 id — 신규 리비전 저장의 대조 값(지금
+    # `seen_latest_revision_id`).
+    seen_latest: str | None = None
+    # 내용이 바뀔 때마다 +1(화면이 늦게 온 응답 · 낡은 누름을 가리는 값).
     epoch: int = 0
-    # 갈아 낀 표 이름(편집 없는 리비전과 다른 표).
-    changed: set[str] = field(default_factory=set)
-    lock: threading.Lock = field(default_factory=threading.Lock)
+    staged: pd.DataFrame | None = None
+    staged_period: tuple[int, int] | None = None
+    virtual: list[Any] = field(default_factory=list)
+    # 화면마다 마지막으로 본 내용 토큰 — 다른 화면의 적용을 가른다(지금 `OWN_CHANGE_KEY` +
+    # `only_revision_changed`).
+    seen_by: dict[str, str] = field(default_factory=dict)
+    lock: threading.RLock = field(default_factory=threading.RLock)
 
     @property
     def content_token(self) -> str:
@@ -59,79 +94,259 @@ class ScenarioEdit:
     def revision_id(self) -> str:
         return self.base.revision_id
 
+    @property
+    def ws_id(self) -> str:
+        """생산 계획 창구 경로의 번호 — 편집본 번호와 같다."""
+        return self.edit_id
+
+    @property
+    def key(self) -> DraftKey:
+        return DraftKey(user=self.user, tab=self.tab, family="scenario", target=self.revision_id)
+
+    @property
+    def changed(self) -> set[str]:
+        """리비전 표에서 갈아 끼운 표 이름(갈지 않은 표는 리비전 프레임 그대로다)."""
+        base_tables = self.base.active["tables"]
+        return {
+            name
+            for name, frame in self.active["tables"].items()
+            if base_tables.get(name) is not frame
+        }
+
+    def changed_tables(self) -> set[str]:
+        return self.changed
+
+    @property
+    def unsaved(self) -> bool:
+        """적용한 편집이 있나 — 내용 토큰이 리비전 그대로(`pristine-…`)가 아니면 참."""
+        from capa_simulation.scenario_state import is_pristine_content_token
+
+        return not is_pristine_content_token(self.content_token)
+
+    @property
+    def dirty(self) -> bool:
+        """버리면 사라지는 것이 있나 — 적용한 편집 · 붙여넣기 대기 · 가상 제품."""
+        return self.unsaved or self.staged is not None or bool(self.virtual)
+
+    def summary(self) -> dict[str, Any]:
+        """생산 계획 창구 응답의 `ws` 꼬리 — 화면이 자기가 그린 판 · 토큰과 견준다."""
+        return {
+            "ws": self.edit_id,
+            "epoch": self.epoch,
+            "content_token": self.content_token,
+            "revision_id": self.base.revision_id,
+            "revision_no": self.base.revision_no,
+            "scenario_id": self.base.scenario_id,
+            "scenario_name": self.base.scenario_name,
+            "unsaved": self.unsaved,
+            "staged": self.staged is not None,
+            "virtual_products": len(self.virtual),
+        }
+
+    def other_change(self, screen: str) -> bool:
+        """그 화면이 마지막으로 본 뒤 다른 화면이 내용을 바꿨나 — 보고 나면 지금 토큰을 적는다."""
+        seen = self.seen_by.get(screen)
+        self.seen_by[screen] = self.content_token
+        return seen is not None and seen != self.content_token
+
+    def mark_seen(self, screen: str) -> None:
+        """그 화면이 제 쓰기로 바꾼 내용을 본 것으로 적는다(제 적용은 다른 화면 적용이 아니다)."""
+        self.seen_by[screen] = self.content_token
+
+
+# 편집본을 버릴 때 함께 부르는 뒷정리(화면 모듈이 단다 — 그 편집본의 편집 표 초안 닫기).
+FORGET_HOOKS: list[Callable[[ScenarioEdit], None]] = []
+
 
 class ScenarioEdits:
-    """편집본 한 벌(메모리)."""
+    """편집본 한 벌(메모리) — 사람 · 탭마다 하나."""
 
     def __init__(self) -> None:
         self.handles = DraftHandles()
         self._lock = threading.Lock()
         self._edits: dict[str, ScenarioEdit] = {}
+        # (사람, 브라우저 탭) → 지금 그 탭의 편집본 번호.
+        self._slots: dict[tuple[str, str], str] = {}
 
-    def open(self, base: CalcSource, *, user: str, tab: str) -> ScenarioEdit:
-        """그 열쇠의 편집본 — 없으면 리비전 표로 새로 연다."""
+    def open(
+        self,
+        base: CalcSource,
+        *,
+        user: str,
+        tab: str,
+        seen_latest: str | None = None,
+        discard: bool = False,
+    ) -> ScenarioEdit:
+        """그 탭의 그 리비전 편집본 — 있으면 그것, 없으면 리비전 표 그대로 새로 짓는다. 그 탭이 다른
+        리비전의 저장 안 한 편집본을 쥐고 있으면 `discard` 없이는 거절한다(조용히 버리지 않는다)."""
         key = DraftKey(user=user, tab=tab, family="scenario", target=base.revision_id)
+        dropped: ScenarioEdit | None = None
         with self._lock:
+            held_id = self._slots.get((user, tab))
+            held = self._edits.get(held_id) if held_id is not None else None
+            if held is not None and held.revision_id == base.revision_id:
+                self.handles.open(key, base=base.revision_id, now=time.time())
+                return held
+            if held is not None:
+                if held.dirty and not discard:
+                    raise DraftError(409, "unsaved_elsewhere", UNSAVED_ELSEWHERE_TEXT)
+                dropped = self._pop(held)
             handle = self.handles.open(key, base=base.revision_id, now=time.time())
-            known = self._edits.get(handle.draft_id)
-            if known is not None:
-                return known
             active = {**base.active, "tables": dict(base.active["tables"])}
-            made = ScenarioEdit(handle.draft_id, user, base, active)
+            made = ScenarioEdit(handle.draft_id, user, tab, base, active, seen_latest=seen_latest)
             self._edits[handle.draft_id] = made
-            return made
+            self._slots[(user, tab)] = handle.draft_id
+        if dropped is not None:
+            _forgotten(dropped)
+        return made
+
+    def _pop(self, edit: ScenarioEdit) -> ScenarioEdit:
+        """잠금을 쥔 채 장부에서만 뺀다(뒷정리는 잠금 밖에서 `_forgotten`)."""
+        self.handles.close(edit.edit_id, user=edit.user)
+        self._edits.pop(edit.edit_id, None)
+        if self._slots.get((edit.user, edit.tab)) == edit.edit_id:
+            del self._slots[(edit.user, edit.tab)]
+        return edit
+
+    def slot(self, user: str, tab: str) -> ScenarioEdit | None:
+        """그 사람 · 탭이 지금 쥔 편집본(없으면 None) — 열지 않는다."""
+        with self._lock:
+            held = self._slots.get((user, tab))
+            return self._edits.get(held) if held is not None else None
 
     def held(self, *, user: str, tab: str) -> list[ScenarioEdit]:
-        """그 사람 · 탭이 쥔 편집본 모두(리비전마다 하나) — 열지 않는다."""
-        with self._lock:
-            edits = list(self._edits.values())
-        return [
-            edit
-            for edit in edits
-            if (handle := self.handles.get(edit.edit_id, user=user)) is not None
-            and handle.key.tab == tab
-        ]
+        """그 사람 · 탭이 쥔 편집본(하나 또는 없음) — 열지 않는다."""
+        held = self.slot(user, tab)
+        return [] if held is None else [held]
 
     def find(self, *, user: str, tab: str, revision_id: str) -> ScenarioEdit | None:
         """그 사람 · 탭 · 리비전의 편집본(없으면 None) — 열지 않는다."""
-        return next(
-            (edit for edit in self.held(user=user, tab=tab) if edit.revision_id == revision_id),
-            None,
-        )
+        held = self.slot(user, tab)
+        return held if held is not None and held.revision_id == revision_id else None
 
-    def drop(self, edit_id: str, *, user: str) -> bool:
-        """편집본을 버린다(저장 · 「변경을 버리고 불러오기」 뒤)."""
-        with self._lock:
-            if not self.handles.close(edit_id, user=user):
-                return False
-            self._edits.pop(edit_id, None)
-            return True
-
-    def get(self, edit_id: str, *, user: str) -> ScenarioEdit | None:
-        handle = self.handles.get(edit_id, user=user)
-        if handle is None:
+    def get(self, edit_id: str, *, user: str, tab: str | None = None) -> ScenarioEdit | None:
+        """번호로 꺼낸다 — 다른 사람의 번호, 또는 탭 머리를 실은 요청이 다른 탭의 번호면 없는 것과
+        같다(`tab` 이 None · 「-」 이면 사람만 견준다 — 내려받기)."""
+        if self.handles.get(edit_id, user=user) is None:
             return None
         with self._lock:
-            return self._edits.get(edit_id)
+            found = self._edits.get(edit_id)
+        if found is None or (tab not in (None, NO_TAB) and found.tab != tab):
+            return None
+        return found
+
+    def drop(self, edit_id: str, *, user: str) -> bool:
+        """편집본을 버린다(저장 · 「변경을 버리고 불러오기」 · 복제에 실음)."""
+        with self._lock:
+            found = self._edits.get(edit_id)
+            if found is None or found.user != user:
+                return False
+            self._pop(found)
+        _forgotten(found)
+        return True
 
     def clear(self) -> None:
         """시험 · 다시 세움 — 모두 비운다."""
         with self._lock:
             self.handles = DraftHandles()
             self._edits.clear()
+            self._slots.clear()
+
+
+def _forgotten(edit: ScenarioEdit) -> None:
+    for hook in list(FORGET_HOOKS):
+        hook(edit)
 
 
 EDITS: Final = ScenarioEdits()
 
 
 def request_who() -> tuple[str, str]:
-    """요청 신원 칸의 (사람, 브라우저 탭). 통합인증 꺼짐 개발 길은 사람이 빈 글이다."""
+    """요청 신원 칸의 (사람, 브라우저 탭). 통합인증 꺼짐 개발 길은 사람이 빈 글, 탭 머리 없음은
+    「-」."""
     from capa_simulation.auth import request_context
 
     held = request_context.current()
     user = held.identity.loginid if held is not None and held.identity is not None else ""
-    tab = (held.tab if held is not None else None) or "-"
+    tab = (held.tab if held is not None else None) or NO_TAB
     return user, tab
+
+
+def latest_revision_id(database: str, scenario_id: str) -> str | None:
+    """그 시나리오의 지금 최신 리비전 id(저장소에 묻는다 — 저장 대조 값)."""
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    listed = get_scenario_repository(database).list_scenarios(include_archived=True)
+    found = next((item for item in listed if item.scenario_id == scenario_id), None)
+    return None if found is None else str(found.active_revision_id)
+
+
+def open_for(base: CalcSource, *, discard: bool = False) -> ScenarioEdit:
+    """요청한 탭의 그 리비전 편집본 — 처음 지을 때만 「불러올 때 본 최신 리비전」 을 저장소에
+    묻는다."""
+    user, tab = request_who()
+    seen = None
+    if EDITS.find(user=user, tab=tab, revision_id=base.revision_id) is None:
+        seen = latest_revision_id(base.database, base.scenario_id)
+    return EDITS.open(base, user=user, tab=tab, seen_latest=seen, discard=discard)
+
+
+def resolve(edit_id: str) -> ScenarioEdit:
+    """계산 대상 `draft:<번호>` 의 편집본 — 요청한 사람(탭 머리를 실었으면 그 탭)의 것만. 없으면
+    404."""
+    user, tab = request_who()
+    found = EDITS.get(edit_id, user=user, tab=tab)
+    if found is None:
+        raise DraftError(404, "draft_not_found", NOT_FOUND_TEXT)
+    return found
+
+
+def mark_of(user: str, tab: str) -> str:
+    """응답 머리 `X-Capa-Draft` 값 — 그 탭이 적용한 편집을 쥐었으면 「번호.판.리비전」, 아니면
+    「-」. 화면은 이 값으로 계산 화면이 실을 계산 대상(`draft:<번호>` · `revision:<id>`)을
+    고른다."""
+    held = EDITS.slot(user, tab)
+    if held is None or not held.unsaved:
+        return NO_TAB
+    return f"{held.edit_id}.{held.epoch}.{held.revision_id}"
+
+
+# --------------------------------------------------------------------------- 표 갈아 끼우기
+def _retire_edit_cell(previous: Mapping[str, Any], database: str) -> None:
+    """갈아 끼워지는 편집본의 전체 기간 결과 칸 하나를 걷는다 — `scenario_state._retire_edit_cell`
+    와 같은 일(선언은 세션이 아니라 그 DB 의 지금 판으로 접는다)."""
+    from capa_simulation.persistence.cache import load_global_route_load_exceptions
+    from capa_simulation.scenario_state import is_pristine_content_token
+    from capa_simulation.services.simulation_cache import (
+        full_scenario_cache_key,
+        retire_full_capacity_outcome,
+    )
+
+    old_token = previous.get("content_token")
+    old_version = previous.get("reference_version")
+    if not (isinstance(old_token, str) and isinstance(old_version, int)):
+        return
+    if is_pristine_content_token(old_token):
+        return
+    declaration = load_global_route_load_exceptions(database).declaration
+    retire_full_capacity_outcome(
+        full_scenario_cache_key(old_version, old_token, route_exceptions=declaration)
+    )
+
+
+def publish(edit: ScenarioEdit, tables: dict[str, pd.DataFrame]) -> str:
+    """표를 다 갈아 끼운 뒤 새 내용 토큰을 낸다(막히면 — 앞에서 예외 — 아무 칸도 걷지 않는다).
+    부르는 쪽이 `edit.lock` 을 쥔다."""
+    previous = edit.active
+    _retire_edit_cell(previous, edit.base.database)
+    edit.active = {
+        "reference_version": previous["reference_version"],
+        "revision": int(previous["revision"]) + 1,
+        "content_token": uuid.uuid4().hex,
+        "tables": tables,
+    }
+    edit.epoch += 1
+    return edit.content_token
 
 
 def replace_months(
@@ -149,15 +364,17 @@ def replace_months(
         tables[table_name] = replace_month_range(
             tables[table_name], replacement, start, end, table_name
         )
-    edit.active = {
-        "reference_version": edit.active["reference_version"],
-        "revision": int(edit.active["revision"]) + 1,
-        "content_token": uuid.uuid4().hex,
-        "tables": tables,
-    }
-    edit.changed |= set(replacements)
-    edit.epoch += 1
-    return edit.content_token
+    return publish(edit, tables)
+
+
+def replace_tables(edit: ScenarioEdit, replacements: Mapping[str, pd.DataFrame]) -> str:
+    """`scenario_state.apply_table_updates` 와 같은 통째 갈아 끼우기 — 세션 대신 편집본에."""
+    tables = dict(edit.active["tables"])
+    for name, replacement in replacements.items():
+        if name not in tables:
+            raise KeyError(f"활성 시나리오 테이블이 없습니다: {name}")
+        tables[name] = replacement.reset_index(drop=True)
+    return publish(edit, tables)
 
 
 def as_source(edit: ScenarioEdit) -> CalcSource:

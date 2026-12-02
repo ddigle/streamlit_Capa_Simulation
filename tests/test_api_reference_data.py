@@ -354,6 +354,9 @@ def test_a_saved_edit_copy_reads_the_same_in_the_current_app(app: Any) -> None:
         & (frame["생산계획년월"].astype(int) == month)
     ]
     assert hit["편중률"].astype(float).round(6).tolist() == [0.37]
+    # 저장소 함수로 바로 썼으므로 이 탭의 편집본은 옛 리비전에 남아 있다 — 다른 리비전을 열기 전에
+    # 「변경을 버리고 불러오기」 처럼 버린다(편집본은 탭마다 하나).
+    assert scenario_edits.EDITS.drop(edit.edit_id, user="") is True
     status, body = _call(
         app, "GET", f"/views/reference-data/RQ_VITAL?source=revision:{saved.revision.revision_id}"
     )

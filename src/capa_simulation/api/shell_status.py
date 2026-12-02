@@ -81,7 +81,7 @@ def conditions(
                 scenario_status_badge(
                     active_revision_id=source.revision_id,
                     official=source.official,
-                    unsaved=False,
+                    unsaved=unsaved_draft(source),
                     newer_revision_no=source.newer_revision_no,
                 )
             )
@@ -173,8 +173,17 @@ def equipment_suffix(session: Any | None = None) -> str | None:
     return equipment_header_suffix(session.label())
 
 
+def unsaved_draft(source: CalcSource) -> bool:
+    """계산 대상이 적용한 편집이 있는 탭 편집본(`draft:<번호>`)인가 — 지금 앱 머리 띠 · 시나리오 줄
+    배지의 「미저장 변경」(세션 활성 시나리오 토큰이 리비전 그대로가 아님)."""
+    from capa_simulation.scenario_state import is_pristine_content_token
+
+    return source.source.kind == "draft" and not is_pristine_content_token(source.content_token)
+
+
 def header(source: CalcSource | None) -> dict[str, str]:
-    """머리 띠 두 줄 — `app_header.header_lines` 그대로(미저장 편집은 편집본 창구가 서면 싣는다)."""
+    """머리 띠 두 줄 — `app_header.header_lines` 그대로(계산 대상이 적용한 편집이 있는 탭 편집본이면
+    「미저장 변경」)."""
     from capa_simulation.components.app_header import header_lines
     from capa_simulation.scenario_activation import ActiveScenarioLabel
 
@@ -198,7 +207,7 @@ def header(source: CalcSource | None) -> dict[str, str]:
     top, bottom = header_lines(
         label,
         official=None if source is None else source.official,
-        unsaved=False,
+        unsaved=source is not None and unsaved_draft(source),
         newer_revision_no=None if source is None else source.newer_revision_no,
     )
     return {"top": top, "bottom": bottom}

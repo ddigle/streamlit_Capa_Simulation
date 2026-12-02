@@ -360,20 +360,23 @@ def open_context(
 ) -> Context:
     """질의(계산 대상 · 조회기간)로 문맥을 연다. 공식버전이 없으면 `calc_entry.NoRevision`.
 
-    편집본은 (사람, 탭 머리, 리비전) 열쇠로 연다. 탭 머리를 싣지 못하는 요청(`<a download>` 양식
-    CSV)은 화면이 받은 편집본 번호(`edit_id`)를 싣는다 — 그 사람의 그 리비전 편집본이면 그것이다."""
+    편집본은 그 탭의 시나리오 편집본 하나(생산 계획과 함께 씀 — `api.scenario_edits`)다. 탭 머리를
+    싣지 못하는 요청(`<a download>` 양식 CSV)은 화면이 받은 편집본 번호(`edit_id`)를 싣는다 — 그
+    사람의 그 리비전 편집본이면 그것이다. 계산 대상이 편집본 번호(`draft:<번호>`)면 그 편집본의 바탕
+    리비전으로 연다(같은 탭이면 같은 편집본)."""
     from capa_simulation.api import calc_entry
 
     ref = calc_entry.parse_source(source_text)
     if ref.kind == "draft":
-        raise calc_entry.SourceError(422, "bad_source", "편집본 위에 기준 정보를 열 수 없습니다.")
-    base = calc_entry.open_source(_database(), ref)
+        base = scenario_edits.resolve(str(ref.ident)).base
+    else:
+        base = calc_entry.open_source(_database(), ref)
     selected = calc_entry.selected_period(base, start, end)
     user, tab = _who()
-    named = scenario_edits.EDITS.get(edit_id, user=user) if edit_id else None
+    named = scenario_edits.EDITS.get(edit_id, user=user, tab=tab) if edit_id else None
     if named is not None and named.revision_id == base.revision_id:
         return _context_of(base, named, selected)
-    edit = scenario_edits.EDITS.open(base, user=user, tab=tab)
+    edit = scenario_edits.open_for(base)
     return _context_of(base, edit, selected)
 
 
@@ -915,6 +918,53 @@ def _draft_for(ctx: Context, table: str) -> tuple[grid_drafts.GridDraft, bool]:
     return item, made
 
 
+def _close_reference_grids(edit: ScenarioEdit) -> None:
+    """편집본을 버릴 때(저장 · 버리기 · 다른 리비전) 그 편집본에 걸린 편집 표 초안을 닫는다."""
+    with _LINKS_LOCK:
+        links = [
+            draft_id for draft_id, (edit_id, *_rest) in _LINKS.items() if edit_id == edit.edit_id
+        ]
+        for draft_id in links:
+            _LINKS.pop(draft_id, None)
+    for draft_id in links:
+        grid_drafts.BOOK.close(draft_id, edit.user)
+
+
+if not any(getattr(hook, "__module__", "") == __name__ for hook in scenario_edits.FORGET_HOOKS):
+    scenario_edits.FORGET_HOOKS.append(_close_reference_grids)
+
+
+def _template_stamp(frame: pd.DataFrame) -> str:
+    """양식 내용 지문(줄 차례를 뺀 — 초안은 업무 키라 차례만 바뀐 양식에는 제 칸에 붙는다)."""
+    from capa_simulation.api.production_plan_view import template_digest
+
+    return template_digest(frame, ordered=False)
+
+
+def _resync(ctx: Context, item: grid_drafts.GridDraft, table: str) -> int:
+    """편집본이 이 편집 표를 지은 뒤 바뀌었으면(다른 화면 — 생산 계획 가상 제품 등록 — 의 적용)
+    지금 `_grid_survivors` 처럼 가른다: 양식 내용이 같으면 초안을 그대로 두고, 다르면 새 양식으로
+    다시 짓고 버린 적용 전 칸 수를 돌려준다. 부르는 쪽이 `item.lock` 을 쥔다."""
+    if item.content_token == ctx.edit.content_token:
+        return 0
+    frame = template(ctx, table)
+    frame.columns = [str(column) for column in frame.columns]
+    if _template_stamp(frame.reset_index(drop=True)) == _template_stamp(item.template):
+        item.content_token = ctx.edit.content_token
+        return 0
+    cells = int(eg.change_counts(item.draft)[0])
+    _refresh(ctx, item, table)
+    return cells
+
+
+def other_apply_note(table: str, cells: int) -> dict[str, Any]:
+    """다른 화면 적용으로 버린 초안 알림(지금 `OTHER_APPLY_DROPPED_NOTICE` — 경고 알림창)."""
+    from capa_simulation.components.scenario_edit_bar import OTHER_APPLY_DROPPED_NOTICE
+
+    text = OTHER_APPLY_DROPPED_NOTICE.format(tables=f"{rules()[table].title} {cells:,}칸")
+    return flash_note(text, kind="warning", origin="reference_grid_dropped_flash")
+
+
 def open_grid(
     table: str, source_text: str | None, start: str | None, end: str | None
 ) -> dict[str, Any]:
@@ -924,9 +974,12 @@ def open_grid(
     if ctx.effective is None:
         raise ReferenceError(409, "no_period", ctx.error or EMPTY_UPEH_MESSAGE)
     item, made = _draft_for(ctx, table)
-    with item.lock:
+    with ctx.edit.lock, item.lock:
+        dropped = 0 if made else _resync(ctx, item, table)
         payload = _state(ctx, item)
     payload["created"] = made
+    if dropped:
+        payload["notes"] = [other_apply_note(table, dropped)]
     return payload
 
 
@@ -1071,6 +1124,14 @@ def apply_grid(draft_id: str, expected_rev: object) -> dict[str, Any]:
     with ctx.edit.lock, item.lock:
         if expected_rev != item.rev:
             raise ReferenceError(409, "stale", grid_drafts.STALE_NOTICE)
+        dropped = _resync(ctx, item, table)
+        if dropped:
+            # 다른 화면의 적용이 이 표 양식을 바꿨다 — 옛 양식 위의 초안을 덮어쓰지 않는다(지금
+            # 화면은 그 회차에 초안을 버리고 알린다). 새 양식으로 다시 지은 편집 표를 돌려준다.
+            payload = _state(ctx, item)
+            payload["applied_now"] = False
+            payload["notes"] = [other_apply_note(table, dropped)]
+            return payload
         if not eg.change_counts(item.draft)[0]:
             payload = _state(ctx, item)
             payload["applied_now"] = False
