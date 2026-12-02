@@ -9,6 +9,8 @@
   min-width: 0;
   color: var(--capa-text);
   font-family: var(--capa-font-family);
+  /* 지금 편집기 부품은 뿌리 글자(14px)를 물려받는다 — 화면 칸 바탕 글(sm)을 물려받지 않게 md 로 둔다. */
+  font-size: var(--st-font-sizes-md);
 }
 
 .capa-space-island-host {

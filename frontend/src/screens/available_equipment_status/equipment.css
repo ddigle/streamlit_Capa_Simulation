@@ -447,7 +447,8 @@
 .eq-grid-table {
   border-collapse: separate;
   border-spacing: 0;
-  font-size: var(--st-font-sizes-sm);
+  font-size: 13px;
+  font-family: var(--capa-font-family);
 }
 .eq-grid-table th,
 .eq-grid-table td {
@@ -466,7 +467,8 @@
   top: 0;
   z-index: 2;
   background: var(--st-dataframe-header-background-color, var(--capa-surface-classification));
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 700;
   text-align: left;
 }
 .eq-grid-table th[data-scope='scenario'] {

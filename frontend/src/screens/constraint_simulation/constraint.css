@@ -474,6 +474,10 @@
   font-size: 14px;
   font-weight: 400;
 }
+/* 상자 머리는 지금 마크다운 굵은 글(본문 글꼴) — 화면 칸 제목 서체 규칙(h2 ~ h4 제목 글꼴)에서 뺀다. */
+.capa-screen h3.cs-box-title {
+  font-family: var(--st-font);
+}
 .cs-chart-scroll {
   overflow-x: auto;
   overflow-y: hidden;

@@ -656,8 +656,16 @@
   max-height: 560px;
   overflow: auto;
 }
+/* 「기존 보유대수」 작은 편집표는 지금 st.data_editor(glide) — 표 글꼴 토큰(본문 글꼴 sm, 머리도 400 sm). 설비 마스터
+   표(emg)는 한글 13px · 머리 12px/700. */
 .eqm-small-table .eq-grid-table {
   width: 100%;
+  font-family: var(--st-font);
+  font-size: var(--st-font-sizes-sm);
+}
+.eqm-small-table .eq-grid-table th {
+  font-size: inherit;
+  font-weight: 400;
 }
 .eqm-small-table tr[data-changed] td {
   background: var(--st-yellow-background-color);

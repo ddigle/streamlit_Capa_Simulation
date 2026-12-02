@@ -2,7 +2,8 @@
 
 """색 · 글꼴 · 간격 값 뽑기(결정 5 — 파이썬이 주인).
 
-원천은 둘이다.
+원천은 둘이고, 두 원천에 없는 글꼴 · 글자 크기 값 두 묶음(`STREAMLIT_TYPE` · `APP_TYPE` — 아래 상수의 주석에 출처)을
+이 파일에 둔다.
 
 - `src/capa_simulation/design/tokens.py` — 두 팔레트(`_PALETTES` 의 `light` · `dark`)와 테마 무관
   상수. 상수는 `dir()` 의 대문자 이름이 아니라 **목록(`EXPORTED_CONSTANTS`)** 으로 고른다 — 모듈
@@ -28,6 +29,9 @@
   (`TABLE_ROW_HEIGHT_PX` → `--capa-table-row-height: 27px`).
 - `tokens.ts` — 같은 값을 열쇠 그대로(그림 감싸개 · 캔버스가 JS 로 읽을 때).
 - `tokens.json` — 원값(시험 · 문서용).
+
+글꼴 · 글자 크기 두 묶음은 `:root` 테마 무관 칸에 `--st-font` · `--st-font-sizes-*`(Streamlit 이 스스로 정하는 값)와
+`--capa-type-*`(지금 앱 CSS 에 박힌 값)로 나간다.
 
 머리 줄의 지문은 원천 파일 바이트가 아니라 **뽑은 값**의 sha256 이다 — 주석만 고쳐도, 줄 끝이
 다른 판에서도 생성물이 흔들리지 않게.
