@@ -143,6 +143,8 @@ let bodies: Record<string, unknown> = {}
 let lockedDraft = false
 // 층 사용을 고칠 수 없게 된 화면(등급이 내려감) — 층 목록 「사용 편집」 토글이 서지 않는다.
 let floorLocked = false
+// 그 탭에 저장하지 않은 설비 편집이 있다(「변경을 버리고 불러오기」 확인 창구).
+let editsUnsaved = false
 
 function envelope(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data, alerts: [], versions: {} }), {
@@ -168,6 +170,7 @@ beforeEach(() => {
   stale = false
   lockedDraft = false
   floorLocked = false
+  editsUnsaved = false
   requested = []
   bodies = {}
   screenValues.setState({ values: {} })
@@ -180,7 +183,8 @@ beforeEach(() => {
       if (init?.body) bodies[url.split('?')[0] ?? url] = JSON.parse(String(init.body))
       if (url.includes('/equipment-scenarios/activation'))
         return Promise.resolve(envelope({ scenario_id: 'S1', schedule_revision_id: 'R3', label: '셋업 가속안 · r3', notices: [] }))
-      if (url.includes('/equipment-scenarios/edits')) return Promise.resolve(envelope({ unsaved: false, discard: 'd', discard_help: 'h' }))
+      if (url.includes('/equipment-scenarios/edits/discard')) return Promise.resolve(envelope({ discarded: true }))
+      if (url.includes('/equipment-scenarios/edits')) return Promise.resolve(envelope({ unsaved: editsUnsaved, discard: 'd', discard_help: 'h' }))
       if (url.endsWith('/space/editor/assets'))
         return Promise.resolve(envelope({ html: '<div></div>', css: '', digest: 'd', module: '/m.js' }))
       if (url.includes('/views/space-status')) {
@@ -410,6 +414,25 @@ describe('Space 현황 화면', () => {
     expect(screenValues.getState().values['space_status::floorState.draft']).toBeNull()
     expect(screenValues.getState().values['space_status::floorState.editing']).toBe(false)
     expect(view.queryByTestId('capa-space-floor-edit')).toBeNull()
+  })
+
+  it('잃을 것이 있는 잠긴 세션 — 「최신 rM 불러오기」 는 팝오버 안 체크 뒤이고, 잠긴 동안 풍선이 체크가 푼다고 말한다', async () => {
+    stale = true
+    editsUnsaved = true
+    const { view, notices } = setup('C1-2F')
+    await waitFor(() => expect(view.getByTestId('capa-space-load-latest-popover')).toBeTruthy())
+    fireEvent.click(view.getByTestId('capa-space-load-latest-popover'))
+    const locked = view.getByTestId('capa-space-load-latest') as HTMLButtonElement
+    expect(locked.disabled).toBe(true)
+    expect(locked.title.startsWith('체크하면 풀립니다.')).toBe(true)
+    const box = view.getByTestId('capa-space-load-latest-popover').parentElement?.querySelector('input[type=checkbox]') as HTMLInputElement
+    fireEvent.click(box)
+    const open = view.getByTestId('capa-space-load-latest') as HTMLButtonElement
+    expect(open.disabled).toBe(false)
+    expect(open.title).toBe('최신 r3으로 옮깁니다.')
+    fireEvent.click(open)
+    await waitFor(() => expect(notices.some((notice) => notice.code === 'SP-SWITCH' && notice.kind === 'success')).toBe(true))
+    expect(requested.some((line) => line.includes('POST') && line.includes('/equipment-scenarios/edits/discard'))).toBe(true)
   })
 
   it('FAB 블록 누름 — 도면이 다시 서기 전 옛 epoch 의 누름은 열지 않고, 지금 epoch 누름만 그 층을 연다', async () => {

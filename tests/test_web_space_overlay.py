@@ -52,7 +52,13 @@ from test_space_layout_overlay_page import (
 )
 
 from capa_simulation import settings
-from capa_simulation.api import equipment_scenarios, space_editor, space_status
+from capa_simulation.api import (
+    equipment_drafts,
+    equipment_scenarios,
+    equipment_tables,
+    space_editor,
+    space_status,
+)
 from capa_simulation.api.space_draft import STORE, plain_text
 from capa_simulation.persistence.equipment_cache import (
     clear_equipment_repository,
@@ -119,6 +125,8 @@ class Api:
                                 *space_editor.routes(),
                                 *space_status.routes(),
                                 *equipment_scenarios.routes(),
+                                *equipment_drafts.ROUTES,
+                                *equipment_tables.ROUTES,
                             ],
                         )
                     ]
@@ -139,16 +147,19 @@ class Api:
         data: dict[str, Any] = json.loads(answer.body)["data"]
         return data
 
-    def post(self, path: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    def post(
+        self, path: str, body: dict[str, Any], method: str = "POST"
+    ) -> tuple[int, dict[str, Any]]:
         answer = http(
             self.app,
-            "POST",
+            method,
             f"/api/v1{path}",
             body=json.dumps(body).encode(),
             headers={"content-type": "application/json", **self._headers()},
         )
         parsed: dict[str, Any] = json.loads(answer.body)
-        return answer.status, parsed.get("data", parsed)
+        data = parsed.get("data")
+        return answer.status, parsed if data is None else data
 
     def editor(self, floor: str = FLOOR) -> dict[str, Any]:
         data: dict[str, Any] = self.get(f"/space/floors/{floor}/editor")["editor"]["data"]
@@ -483,17 +494,29 @@ def test_a_locked_layout_change_is_dropped_and_the_latest_loaded_in_one_step(
     del page_repo, page_setup
 
 
-def test_the_one_step_load_waits_while_other_equipment_edits_remain(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_one_step_load_waits_while_other_equipment_edits_remain(tmp_path: Path) -> None:
     """불러오기가 함께 버릴 설비 편집이 남아 있으면 한 단계 단추를 세우지 않는다 — 새 판은 그
-    탭의 설비 마스터 편집본(가용설비 현황)이 따로라 그 수를 본다. 그 사이 생겼으면 누름도
-    불러오지 않고 지금 화면 글로 까닭을 말한다."""
-    from capa_simulation.api import space_draft
-
+    탭의 설비 마스터 편집본(가용설비 현황)이 따로라 그 편집본의 저장 안 한 편집을 센다(같은 탭에서
+    공통 칸 하나를 고쳐 넣음). 그 사이 생겼으면 누름도 불러오지 않고 지금 화면 글로 까닭을 말하며,
+    그 편집은 남는다."""
     api, _, _ = _api_lock(tmp_path)
     assert api.get("/space/draft")["loadLatest"]["label"].endswith("최신 r3 불러오기")
-    monkeypatch.setattr(space_draft, "equipment_master_edits", lambda user, tab: 1)
+    status, opened = api.post("/equipment/drafts", {})
+    assert status == 200, opened
+    draft_id = opened["draft_id"]
+    status, loaded = api.post(f"/equipment/drafts/{draft_id}/load", {"names": ["EQ-01"]})
+    assert status == 200, loaded
+    # 낡은 쌍이라 일정 칸 · 비가동 일정은 잠긴다 — 공통 칸(메모1)을 고친다.
+    op = {
+        "op": "cell",
+        "base": opened["base"],
+        "id": "s:EQ-01",
+        "col": "메모1",
+        "text": "탭 미저장",
+    }
+    status, edited = api.post(f"/equipment/drafts/{draft_id}/ops", {"ops": [op]})
+    assert status == 200, edited
+    assert api.get(f"/equipment/drafts/{draft_id}")["summary"]["pending"] >= 1
     summary = api.get("/space/draft")
     assert summary["layoutLocked"] is True and "loadLatest" not in summary
     _, answer = api.post("/space/draft/discard", {"scope": "layout_latest"})
@@ -502,6 +525,7 @@ def test_the_one_step_load_waits_while_other_equipment_edits_remain(
         "배치 변경만 버렸습니다 — 설비 마스터의 다른 편집이 남아 있어 최신 r3을 불러오지 "
         "않았습니다. 사이드바 「최신 r3 불러오기」 에서 변경을 버리고 불러오세요."
     )
+    assert api.get(f"/equipment/drafts/{draft_id}")["summary"]["pending"] >= 1
 
 
 def test_a_rename_keeps_the_one_step_load_away_like_the_page(tmp_path: Path) -> None:

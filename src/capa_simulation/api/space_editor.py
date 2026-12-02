@@ -75,6 +75,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.api.calc_entry",
     "capa_simulation.api.calculation_result_view",
     "capa_simulation.api.equipment_drafts",
+    "capa_simulation.api.equipment_scenario_tools",
     "capa_simulation.api.equipment_scenarios",
     "capa_simulation.api.shell_status",
     "capa_simulation.api.shortening_view",

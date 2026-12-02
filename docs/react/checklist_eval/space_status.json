@@ -3129,7 +3129,7 @@
    "id": "test_space_layout_overlay_page::test_the_one_step_load_waits_while_other_equipment_edits_remain",
    "confidence": "중",
    "verdict": "통과",
-   "note": "함께 버릴 설비 편집(새 판은 그 탭 설비 마스터 편집본 · 이름 바꿈)이 있으면 한 단계 단추 없음 · 그 사이 생겼으면 불러오지 않고 지금 화면 글로 까닭",
+   "note": "함께 버릴 설비 편집(새 판은 그 탭 설비 마스터 편집본 — 같은 탭에서 공통 칸 하나를 실제로 고쳐 넣음 · 이름 바꿈)이 있으면 한 단계 단추 없음 · 누름은 불러오지 않고 지금 화면 글로 까닭 · 그 편집은 남음",
    "sentence": "설비 마스터의 다른 편집이 함께 있으면 불러오기가 그것까지 버리므로 한 단계 단추를 세우지 않는다 — 「배치 변경만 버리기」 와 잠금 줄의 「최신 r3 불러오기」(체크 뒤)만이다(개선 I72)."
   },
   {
@@ -3170,11 +3170,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(tests/test_web_space_overlay.py::test_unsaved_layout_puts_the_lock_line_move_behind_the_check — 지금 화면 AppTest 와 같은 합성 저장소 두 벌에서 견줌) · 화면 코드(SessionLine Move — gated 면 팝오버 체크 뒤 · 체크 전 풍선 앞머리 discard.help)",
+   "evidence": "서버 시험(tests/test_web_space_overlay.py::test_unsaved_layout_puts_the_lock_line_move_behind_the_check — 지금 화면 AppTest 와 같은 합성 저장소 두 벌에서 견줌) · vitest(SpaceStatus.test.tsx 「잃을 것이 있는 잠긴 세션」)",
    "id": "test_space_layout_overlay_page::test_unsaved_edits_keep_the_switch_behind_a_check_with_the_reason_on_the_locked_button",
    "confidence": "중",
    "verdict": "통과",
-   "note": "저장 안 한 배치를 든 잠긴 쌍 — 확인 창구 unsaved 참 · 체크 풍선 글이 DISCARD_CHECK_HELP(지금 화면과 같음)",
+   "note": "저장 안 한 배치를 든 잠긴 쌍 — 확인 창구 unsaved 참 · 「최신 r3 불러오기」 는 팝오버 안 체크 뒤(체크 전 꺼짐 · 풍선 앞머리 DISCARD_CHECK_HELP — 지금 화면과 같은 글, 체크하면 켜지고 풍선은 옮기는 일만)",
    "sentence": "잃을 것이 있을 때만 묻는다 — 팝오버 안 체크 뒤이고, 잠긴 동안 단추 풍선이 체크가 푼다고 말한다(설계 규칙 UI-STA-02 · UI-INP-07, 표준 목표 「입력 초기화」 와 같은 꼴). 체크하면 풍선은 옮기는 일만 말한다."
   },
   {
