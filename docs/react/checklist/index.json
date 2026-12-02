@@ -12,8 +12,8 @@
   "with_checks": 2545,
   "with_screen_checks": 2232,
   "manual": 623,
-  "checks": 7815,
-  "screen_checks": 6157,
+  "checks": 7817,
+  "screen_checks": 6159,
   "with_rule_id": 349,
   "rules": 75,
   "rules_without_item": 26
@@ -403,8 +403,8 @@
    "with_checks": 388,
    "with_screen_checks": 358,
    "manual": 113,
-   "checks": 1213,
-   "screen_checks": 1046
+   "checks": 1215,
+   "screen_checks": 1048
   },
   {
    "screen": "voc",

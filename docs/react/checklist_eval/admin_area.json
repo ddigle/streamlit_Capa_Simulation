@@ -2713,11 +2713,11 @@
   {
    "owner": "admin_area",
    "evidence": "",
-   "id": "test_module_runtime::test_a_missing_package_card_points_to_the_outside_request",
+   "id": "test_module_runtime::test_a_missing_package_card_points_to_the_dev_agent_request",
    "confidence": "중",
    "verdict": "장면",
    "note": "장면 — 사내 모듈(사외에는 modules/ 없음)",
-   "sentence": "(a missing package card points to the outside request)"
+   "sentence": "(a missing package card points to the dev agent request)"
   },
   {
    "owner": "admin_area",

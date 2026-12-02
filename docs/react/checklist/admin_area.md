@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/admin_area.py` · 주소 `admin_area`
-- 항목 501(확신 상 16 · 중 170 · 하 315) · 화면에서 찾을 것이 있는 항목 358 · 손으로 볼 항목 113 · 찾을 것 1213(화면 글 · 요소 1046)
+- 항목 501(확신 상 16 · 중 170 · 하 315) · 화면에서 찾을 것이 있는 항목 358 · 손으로 볼 항목 113 · 찾을 것 1215(화면 글 · 요소 1048)
 - 기계용: [`admin_area.json`](admin_area.json)
 
 ## UI-ACC-02 · 좁은 폭에서는 줄이고 · 합치고 · 쌓는다
@@ -633,12 +633,14 @@
   - 보임 「도움 코드 인사」
   - 보임 「ModuleNotFoundError」 (소스 조각)
   - 보임 「from modules.demo_helper import lab_helper」
-  - 안 보임 「사외 요청」
+  - 안 보임 「정본 개발 에이전트에게 요청」
   - 안 보임 「`」
-- [ ] (a missing package card points to the outside request) — `tests/test_module_runtime.py::test_a_missing_package_card_points_to_the_outside_request` · 확신 중 · 파일 단위 규칙 UI-CON-04
+- [ ] (a missing package card points to the dev agent request) — `tests/test_module_runtime.py::test_a_missing_package_card_points_to_the_dev_agent_request` · 확신 중 · 파일 단위 규칙 UI-CON-04
   - 보임 「ModuleNotFoundError」 — value · code · expander · label
-  - 보임 「사외 요청」 — value · code · expander · label
+  - 보임 「정본 개발 에이전트에게 요청해(리뷰 「사외 요청」 칸)」 — value · code · expander · label
   - 보임 「demo_not_installed_package」 — value · code · expander · label
+  - 안 보임 「사외에」 — value · code · expander · label
+  - 안 보임 「사외가」 — value · code · expander · label
   - 보임 「담당자가 앱 관리자(개발자)에게」 — value · code · expander · label
   - 안 보임 「`」 — value · code · expander · label
 - [ ] (a module page opens at its address without the condition panel) — `tests/test_module_runtime.py::test_a_module_page_opens_at_its_address_without_the_condition_panel` · 확신 중 · 파일 단위 규칙 UI-CON-04
