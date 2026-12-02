@@ -49,13 +49,18 @@ def _now() -> int:
 
 
 def preview_texts() -> dict[str, str]:
-    """팝오버 단추 · 풍선 · 시작 단추 · 카드 끝내기 글."""
+    """팝오버 단추 · 풍선 · 시작 단추 · 카드 끝내기 글과 보는 동안의 Admin Area 잠김 글(`locked` —
+    Admin 창구 잠금 글 그대로). 보는 등급은 늘 개발자 아래라 화면이 그 창구를 다시 묻지 않고(보는
+    등급으로 물으면 403) 이 글로 잠김 판을 바로 세운다."""
+    from capa_simulation.api.admin_area import _admin_only_text
+
     return {
         "label": PREVIEW_LABEL,
         "icon": PREVIEW_ICON,
         "help": PREVIEW_HELP,
         "start": PREVIEW_START_LABEL,
         "end": PREVIEW_END_LABEL,
+        "locked": _admin_only_text(),
     }
 
 

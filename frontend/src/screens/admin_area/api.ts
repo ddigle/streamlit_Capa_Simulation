@@ -18,11 +18,14 @@ export type RawTable = {
 
 export type AdminView = { blocks: Blocks; meta: { today: string | null } }
 
-export function useAdminView() {
+/** `enabled` 는 부를 때마다 판정한다 — 「이 등급으로 보기」 시작이 모든 질의를 낡히는 순간(바깥 틀을 새로 세우기 전)에도 보는
+ *  등급으로 다시 묻지 않게(그 판정은 이 탭 값을 그때 읽는다). */
+export function useAdminView(enabled: () => boolean = () => true) {
   return useQuery({
     queryKey: ADMIN_KEY,
     queryFn: () => getJson<AdminView>('/views/admin-area'),
     staleTime: 30_000,
+    enabled: () => enabled(),
     retry: (count, error) => !(error instanceof ApiError && error.status === 403) && count < 2,
   })
 }
@@ -30,12 +33,12 @@ export function useAdminView() {
 export type Section = { visible: boolean } & Record<string, unknown>
 export type Diag = { blocks: { 'admin_area/diag': Record<'audit' | 'bdq' | 'sync' | 'modules', Section> } }
 
-export function useAdminDiag(enabled: boolean) {
+export function useAdminDiag(enabled: () => boolean) {
   return useQuery({
     queryKey: DIAG_KEY,
     queryFn: () => getJson<Diag>('/admin/diag'),
     staleTime: 30_000,
-    enabled,
+    enabled: () => enabled(),
     retry: false,
   })
 }

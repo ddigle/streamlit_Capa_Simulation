@@ -241,6 +241,9 @@ def test_the_admin_area_locks_itself_while_previewing(host: Any, signed_in: list
         assert status == 403 and body["error"] == "admin_locked", target
     status, body = _get(host, "/views/admin-area", preview=grades.MANAGER)
     assert body["message"] == "개발자만 여는 화면입니다"
+    # 화면은 보는 동안 창구를 묻지 않고 나(`/me`)의 잠김 글로 잠김 판을 세운다 — 같은 글이다.
+    status, me = _get(host, "/me", preview=grades.MANAGER)
+    assert me["data"]["preview"]["texts"]["locked"] == body["message"]
 
 
 def test_the_audit_tab_hides_while_previewing(

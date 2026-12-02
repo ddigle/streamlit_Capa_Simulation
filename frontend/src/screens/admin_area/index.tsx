@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { ApiError, useMe } from '../../api/client.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
+import { previewGrade, useGradePreview } from '../../state/gradePreview.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
@@ -215,10 +216,17 @@ function AuditTab() {
 }
 
 export default function AdminArea() {
-  const view = useAdminView()
+  // 「이 등급으로 보기」 — 운영 + 통합인증 켜짐의 실제 개발자에게만(서버 /me 자격). 개발 PC · 이 시험 빌드는 서지 않는다. 보는
+  // 등급은 늘 개발자 아래라 보는 동안 이 화면은 잠긴다 — 창구를 다시 묻지 않고(보는 등급으로 물으면 403) 잠김 판을 바로 세운다.
+  const preview = useMe().data?.preview
+  const previewShown = Boolean(preview?.available)
+  const viewing = useGradePreview()
+  const previewing = previewShown && viewing !== null
+  const blocked = () => previewShown && previewGrade() !== null
+  const view = useAdminView(() => !blocked())
   const blocks = view.data?.blocks
   const locked = view.error instanceof ApiError && view.error.status === 403
-  const diag = useAdminDiag(Boolean(blocks))
+  const diag = useAdminDiag(() => Boolean(blocks) && !blocked())
   const sections = diag.data?.blocks['admin_area/diag']
   const tabs = block<{ items: TabItem[] }>(blocks, `${SCREEN}/tabs`)?.items ?? []
   const [picked, setPicked] = useScreenValue(SCREEN, 'tab', 'Proc Rename')
@@ -226,9 +234,6 @@ export default function AdminArea() {
   const [seen, setSeen] = useScreenValue<string[]>(SCREEN, 'tabs.seen', [])
   useFlashCodes(block(blocks, `${SCREEN}/flash`))
   const failures = block<Record<string, TabFailure>>(blocks, `${SCREEN}/tab_errors`) ?? {}
-  // 「이 등급으로 보기」 — 운영 + 통합인증 켜짐의 실제 개발자에게만(서버 /me 자격). 개발 PC · 이 시험 빌드는 서지 않는다.
-  const preview = useMe().data?.preview
-  const previewShown = Boolean(preview?.available)
 
   useEffect(() => {
     if (!seen.includes(active)) setSeen([...seen, active])
@@ -245,11 +250,12 @@ export default function AdminArea() {
     alertsStore.getState().ingest(failed ? [...notes, failed.note] : notes, { title: TITLE, href: SCREEN })
   }, [blocks, active])
 
-  if (locked) {
+  if (previewing || locked) {
+    const text = previewing ? preview?.texts.locked : (view.error as ApiError).detail
     return (
       <div className="adm-screen" data-testid="admin-area">
         <h1 className="capa-sr-only">{TITLE}</h1>
-        <Locked text={(view.error as ApiError).detail ?? '개발자만 여는 화면입니다'} />
+        <Locked text={text ?? '개발자만 여는 화면입니다'} />
       </div>
     )
   }

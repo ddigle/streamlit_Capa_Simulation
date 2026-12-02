@@ -1,11 +1,12 @@
 // Purpose: 「이 등급으로 보기」 — 이 탭 값 · 요청 머리 · 팝오버 「보기」 · 카드 「끝내기」 · 탭 복제(R4 — 지금 access_list_admin · app_credits).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { capaHeaders, settleTabMark, type MePreview } from '../api/client.ts'
 import { GradePreviewPopover } from '../screens/admin_area/GradePreview.tsx'
 import { CreditSsoLine } from '../shell/Sidebar.tsx'
+import AdminArea from '../screens/admin_area/index.tsx'
 import { endPreview, gradePreviewStore, PREVIEW_HEADER, PREVIEW_KEY, previewGrade, startPreview } from './gradePreview.ts'
 
 const PREVIEW: MePreview = {
@@ -22,7 +23,23 @@ const PREVIEW: MePreview = {
     help: '이 창만 고른 등급의 화면으로 봅니다 — 저장은 내 실제 등급이고, 창을 닫거나 앱 정보 카드의 「끝내기」 로 끝납니다',
     start: '보기',
     end: '끝내기',
+    locked: '개발자만 여는 화면입니다',
   },
+}
+
+const ME = {
+  signed_in: true,
+  loginid: 'dev.user',
+  name: '개발 사용자',
+  dept: '개발부서',
+  grade: 'developer',
+  grade_label: '개발자',
+  preview: PREVIEW,
+  unrestricted: false,
+  sign_in_ended: null,
+  sso: 'on',
+  operational: true,
+  tab: null,
 }
 
 function withClient(client: QueryClient, node: ReactNode) {
@@ -93,6 +110,40 @@ describe('Admin Area 「이 등급으로 보기」 팝오버', () => {
     fireEvent.click(start)
     expect(previewGrade()).toBe('editor')
     expect(invalidate).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('보는 동안의 Admin Area', () => {
+  it('시작해도 Admin 창구를 보는 등급으로 다시 묻지 않고(403 없음) 잠김 글을 세운다 · 끝내면 다시 묻는다', async () => {
+    const asked: string[] = []
+    const fetcher = vi.fn<(input: RequestInfo | URL) => Promise<Response>>(async (input) => {
+      const url = String(input)
+      asked.push(url)
+      const body = url.endsWith('/me') ? { data: ME } : { data: { blocks: {}, meta: { today: null } } }
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json', 'X-Capa-Api': '1' } })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(['me'], ME)
+    client.setQueryData(['admin_area', 'view'], { blocks: { 'admin_area/tabs': { items: [] } }, meta: { today: null } })
+    const hidden = { visible: false }
+    client.setQueryData(['admin_area', 'diag'], { blocks: { 'admin_area/diag': { audit: hidden, bdq: hidden, sync: hidden, modules: hidden } } })
+    const view = render(withClient(client, <AdminArea />))
+    expect(view.container.querySelector('[data-key="admin_area_locked"]')).toBeNull()
+
+    act(() => startPreview(client, 'editor'))
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(asked.filter((url) => url.includes('/views/admin-area') || url.includes('/admin/diag'))).toEqual([])
+    expect(view.container.querySelector('[data-key="admin_area_locked"]')?.textContent).toContain(PREVIEW.texts.locked)
+
+    act(() => endPreview(client))
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(asked.some((url) => url.includes('/views/admin-area'))).toBe(true)
+    vi.unstubAllGlobals()
   })
 })
 

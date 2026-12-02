@@ -147,7 +147,8 @@ export type MePreview = {
   available: boolean
   grade: PreviewGrade | null
   options: { value: PreviewGrade; label: string }[]
-  texts: { label: string; icon: string; help: string; start: string; end: string }
+  /** `locked` — 보는 동안 Admin Area 잠김 글(서버 `admin_area` 잠금 글 그대로). */
+  texts: { label: string; icon: string; help: string; start: string; end: string; locked: string }
 }
 
 export type Me = {
