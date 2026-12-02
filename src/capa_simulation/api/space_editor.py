@@ -1582,15 +1582,20 @@ def fab_editor_route(request: Request) -> JSONResponse:
     return _answer(handle, request)
 
 
-async def _payload(request: Request, *, name: str = "적용값") -> Mapping[str, Any]:
+async def _payload(
+    request: Request,
+    *,
+    not_json: str = "적용값이 JSON 이 아닙니다.",
+    not_object: tuple[str, str] = ("bad_apply", "적용값은 객체입니다."),
+) -> Mapping[str, Any]:
     import json
 
     try:
         body = json.loads(await request.body() or b"null")
     except ValueError as error:
-        raise SpaceRequestError(422, "bad_json", f"{name}이 JSON 이 아닙니다.") from error
+        raise SpaceRequestError(422, "bad_json", not_json) from error
     if not isinstance(body, Mapping):
-        raise SpaceRequestError(422, "bad_apply", f"{name}은 객체입니다.")
+        raise SpaceRequestError(422, *not_object)
     return body
 
 
@@ -1624,7 +1629,11 @@ async def floor_print_note_route(request: Request) -> JSONResponse:
     from capa_simulation.api.app import envelope, refusal
 
     try:
-        payload = await _payload(request, name="인쇄 알림값")
+        payload = await _payload(
+            request,
+            not_json="인쇄 알림값이 JSON 이 아닙니다.",
+            not_object=("bad_print_note", "인쇄 알림값은 객체입니다."),
+        )
         answer = await run_in_threadpool(_floor_print_note, request, payload)
     except SpaceRequestError as error:
         return refusal(error.status, error.code, error.message)

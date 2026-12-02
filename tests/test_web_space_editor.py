@@ -429,8 +429,10 @@ def test_print_note_route_answers_the_page_alarm_text(fleet: Path) -> None:
     status, body = note(json.dumps({"epoch": "e1", "hidden": 0}).encode())
     assert status == 200 and body["data"] == {"text": None, "kind": "info", "code": None}
     status, body = note(b"[1]")
-    assert status == 422 and body["message"] == "인쇄 알림값은 객체입니다."
-    assert note(b"{")[0] == 422
+    assert status == 422 and body["error"] == "bad_print_note"
+    assert body["message"] == "인쇄 알림값은 객체입니다."
+    status, body = note(b"{")
+    assert status == 422 and body["message"] == "인쇄 알림값이 JSON 이 아닙니다."
     bad = http(
         app,
         "POST",
