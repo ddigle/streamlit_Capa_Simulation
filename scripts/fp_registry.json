@@ -3071,6 +3071,54 @@
       ],
       "index": "hidden"
      }
+    },
+    {
+     "id": "available_equipment_status/history.revisions",
+     "kind": "table",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "session": {
+       "equipment_master_side_v1": "저장 이력"
+      }
+     },
+     "producer": "equipment_data_workspace._render_history(일정 리비전 표) ← load_equipment_schedule_revisions · 설비 마스터 오른쪽 칸 「저장 이력」",
+     "api": {
+      "path": "/api/v1/equipment/revisions",
+      "block": "available_equipment_status/history.revisions"
+     },
+     "today": "free",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "리비전"
+      ],
+      "index": "hidden"
+     }
+    },
+    {
+     "id": "available_equipment_status/history.commons",
+     "kind": "table",
+     "apptest": {
+      "source": "dataframe",
+      "order": 1,
+      "session": {
+       "equipment_master_side_v1": "저장 이력"
+      }
+     },
+     "producer": "equipment_data_workspace._render_common_history(공통 대장 저장 이력 펼침) ← load_equipment_revision_summaries",
+     "api": {
+      "path": "/api/v1/equipment/revisions",
+      "block": "available_equipment_status/history.commons"
+     },
+     "today": "free",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "공통"
+      ],
+      "index": "hidden"
+     }
     }
    ]
   },

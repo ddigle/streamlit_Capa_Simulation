@@ -1,0 +1,152 @@
+// 오른쪽 「저장 이력」 — 지금 _render_history 의 꼴: 「<설비 시나리오>」 의 일정 리비전(풍선 — 「공통」 칸 · 공통만 바꾼 저장) →
+// 리비전 표 → 「공통 대장 저장 이력 n건」 펼침(공통 리비전 · 저장자 · 메모 · 이 시나리오 일정) → 「조회 리비전」(리비전 번호 ·
+// 이름만) → 「조회 조건」 펼침(공정소분류 · 동 · 층 · 설비명 · 비가동유형 · 비가동 일정 기간) → 그때 그대로 세 표(펼침). 조회
+// 조건 · 조회 리비전은 보기 조건이라 화면 값 칸에 둔다(다른 탭에 갔다 와도 남음 — 지금 persist_state="session").
+import { useQuery } from '@tanstack/react-query'
+import type { TableBlock } from '../../api/types.ts'
+import { useScreenValue } from '../../state/screenValues.ts'
+import { DataTable } from '../../ui/DataTable.tsx'
+import { Caption, Expander, Help, Notice, Select } from '../../ui/stlike/stlike.tsx'
+import { send, SCREEN } from './api.ts'
+import { MultiSelect } from './controls.tsx'
+
+type HistoryPayload = {
+  blocks: Record<string, TableBlock>
+  empty: { text: string; help: string } | null
+  scenario: string | null
+  caption?: string | null
+  captionHelp?: string
+  commonLabel?: string | null
+  choices: [string, string][]
+}
+
+type SnapshotPayload = {
+  empty: string | null
+  error?: string | null
+  options: Record<string, string[]>
+  period?: { start: string; end: string; default: [string, string] }
+  tables: { label: string; table: TableBlock }[]
+}
+
+const FILTERS: [string, string][] = [
+  ['process', '공정소분류'],
+  ['building', '동'],
+  ['floor', '층'],
+  ['id', '설비명'],
+  ['downtime_type', '비가동유형'],
+]
+const REVISIONS = `${SCREEN}/history.revisions`
+const COMMONS = `${SCREEN}/history.commons`
+
+type Picks = Record<string, string[]>
+
+export function SaveHistory(props: { draftId: string }) {
+  const history = useQuery({
+    queryKey: [SCREEN, 'history', props.draftId],
+    queryFn: () => send<HistoryPayload>('GET', '/equipment/revisions'),
+    staleTime: 30_000,
+  })
+  const [revision, setRevision] = useScreenValue<string>(SCREEN, 'history.revision', '')
+  const [picks, setPicks] = useScreenValue<Picks>(SCREEN, 'history.filters', {})
+  const [period, setPeriod] = useScreenValue<{ start: string; end: string } | null>(SCREEN, 'history.period', null)
+  const [filtersOpen, setFiltersOpen] = useScreenValue(SCREEN, 'history.filtersOpen', false)
+  const [commonOpen, setCommonOpen] = useScreenValue(SCREEN, 'history.commonOpen', false)
+  const [closed, setClosed] = useScreenValue<string[]>(SCREEN, 'history.closed', [])
+  const data = history.data
+  const choices = data?.choices ?? []
+  const chosen = choices.some(([id]) => id === revision) ? revision : (choices[0]?.[0] ?? '')
+  const params = new URLSearchParams()
+  for (const [key] of FILTERS) for (const value of picks[key] ?? []) params.append(key, value)
+  if (period) {
+    params.set('start', period.start)
+    params.set('end', period.end)
+  }
+  const search = params.toString()
+  const snapshot = useQuery({
+    queryKey: [SCREEN, 'history-snapshot', props.draftId, chosen, search],
+    queryFn: () => send<SnapshotPayload>('GET', `/equipment/revisions/${encodeURIComponent(chosen)}`, undefined, search ? `?${search}` : ''),
+    enabled: Boolean(chosen),
+    placeholderData: (previous) => previous,
+    staleTime: 30_000,
+  })
+  if (!data) return <p className="eqm-side-empty">…</p>
+  if (data.empty) {
+    return (
+      <div className="eqm-side" data-testid="equipment_history">
+        <p className="eqm-caption-help" title={data.empty.help}>
+          <Caption>{data.empty.text}</Caption>
+          <Help text={data.empty.help} />
+        </p>
+      </div>
+    )
+  }
+  const revisions = data.blocks[REVISIONS]
+  const commons = data.blocks[COMMONS]
+  const shot = snapshot.data
+  const range = period ?? (shot?.period ? { start: shot.period.default[0], end: shot.period.default[1] } : null)
+  return (
+    <div className="eqm-side" data-testid="equipment_history">
+      {data.caption ? (
+        <p className="eqm-caption-help" title={data.captionHelp}>
+          <Caption>{data.caption}</Caption>
+          <Help text={data.captionHelp} />
+        </p>
+      ) : null}
+      {revisions ? <DataTable screen={SCREEN} name="history.revisions" table={revisions} /> : null}
+      {commons && data.commonLabel ? (
+        <Expander label={data.commonLabel} open={commonOpen} onToggle={setCommonOpen} name="equipment_common_history_v1">
+          <DataTable screen={SCREEN} name="history.commons" table={commons} />
+        </Expander>
+      ) : null}
+      <Select label="조회 리비전" options={choices.map(([value, label]) => ({ value, label }))} value={chosen || null} onChange={setRevision} name="equipment_history_revision_id_v4" />
+      {shot?.empty ? <Caption>{shot.empty}</Caption> : null}
+      {shot && !shot.empty ? (
+        <>
+          <Expander label="조회 조건" open={filtersOpen} onToggle={setFiltersOpen} name="equipment_history_filters_v1">
+            <div className="eqm-filters">
+              {FILTERS.map(([key, label]) => (
+                <MultiSelect
+                  key={key}
+                  label={label}
+                  options={(shot.options[label] ?? []).map((value) => ({ value, label: value }))}
+                  value={picks[key] ?? []}
+                  onChange={(next) => setPicks({ ...picks, [key]: next })}
+                  placeholder="Choose options"
+                  testId={`equipment_history_${key}_filter_v3`}
+                />
+              ))}
+              <fieldset className="eqm-range">
+                <legend className="eq-field-label">비가동 일정 기간</legend>
+                <input
+                  type="date"
+                  aria-label="비가동 일정 기간 시작"
+                  value={range?.start ?? ''}
+                  onChange={(event) => setPeriod({ start: event.currentTarget.value, end: range?.end ?? event.currentTarget.value })}
+                />
+                <span>–</span>
+                <input
+                  type="date"
+                  aria-label="비가동 일정 기간 끝"
+                  value={range?.end ?? ''}
+                  onChange={(event) => setPeriod({ start: range?.start ?? event.currentTarget.value, end: event.currentTarget.value })}
+                />
+              </fieldset>
+            </div>
+          </Expander>
+          {shot.error ? <Notice kind="error">{shot.error}</Notice> : null}
+          {shot.tables.map(({ label, table }, index) => (
+            <Expander
+              key={label}
+              label={label}
+              open={!closed.includes(label)}
+              onToggle={(open) => setClosed(open ? closed.filter((item) => item !== label) : [...closed, label])}
+              name={`equipment_history_view_${index}`}
+            >
+              <DataTable screen={SCREEN} name={`history.view.${index}`} table={table} />
+            </Expander>
+          ))}
+        </>
+      ) : null}
+    </div>
+  )
+}

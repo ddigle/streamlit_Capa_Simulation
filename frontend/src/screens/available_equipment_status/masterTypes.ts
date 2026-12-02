@@ -1,0 +1,223 @@
+// 설비 마스터 탭 자료 꼴 · 짧은 화면 글 · 알림창 한 줄. 자료는 서버 편집본 창구(/equipment/drafts — 결정 7)가 지금 표 부품
+// data 그대로 낸다(grid_data · detail_data · new_unit_data · changes_data). 값이 든 글(결과 · 거절)은 서버가 짓는다(결정 4).
+import { alertsStore } from '../../state/alerts.ts'
+import { SCREEN } from './api.ts'
+import { TITLE } from './text.ts'
+
+export type MasterColumn = {
+  name: string
+  kind: string
+  scope: string
+  width: string
+  help: string
+  options?: string[]
+  blank?: boolean
+  optionsBy?: Record<string, Record<string, string[]>>
+  sort?: string
+}
+
+export type MasterRow = {
+  id: string
+  values: string[]
+  tag?: string
+  changed?: Record<string, string>
+  errors?: Record<string, string>
+  warns?: Record<string, string>
+  locks?: string[]
+  alert?: string
+}
+
+export type GridPayload = {
+  base: string
+  columns: MasterColumn[]
+  colSets: [string, string, string, number[]][]
+  lockSets: Record<string, number[]>
+  lockReasons: Record<string, string>
+  rows: MasterRow[]
+  counts: { loaded: number; total: number; limit: number }
+  newRowsLocked: boolean
+  deleteLock: string | null
+  scenario: { name: string; official: boolean }
+  limits?: { pasteCells?: number; outboxCells?: number }
+}
+
+export type LoaderPayload = { names: string[]; processes: [string, number][]; total: number; loadedCount: number; limit: number }
+
+export type ChangesPayload = {
+  counts: { cells: number; new: number; deleted: number; errors: number }
+  errors: (string | null)[][]
+  moreErrors: number
+  units: { id: string; name: string; tag?: string; lines: string[][] }[]
+  moreLines: number
+  others: string
+}
+
+export type Summary = {
+  cells: number
+  new: number
+  deleted: number
+  errors: number
+  total: number
+  undo: number
+  overlay: number
+  pending?: number
+}
+
+export type DraftPayload = {
+  editable?: boolean
+  draft_id: string
+  rev: number
+  base: string
+  session: Record<string, unknown>
+  grid: GridPayload
+  loader: LoaderPayload
+  changes: ChangesPayload
+  summary: Summary
+  notice: string | null
+  loaded_result?: { added: number; already: number; cut: number }
+}
+
+export type NewDraft = { seq: number; values: string[] }
+
+export type OpsReply = {
+  rev: number
+  base: string
+  rows: MasterRow[]
+  gone: string[]
+  order: string[]
+  moved: Record<string, string>
+  added: [string, string][]
+  toast: string | null
+  toastAt: 'new' | null
+  toastKind: FlashKind
+  draftSeq: number
+  keptDraft: NewDraft | null
+  dropped: number
+  refused: number
+  summary: Summary
+  changes: ChangesPayload
+  loader: LoaderPayload | null
+}
+
+/** 상세 묶음 — [열쇠, 이름, 범위, 설명, 칸 자리들]. */
+export type DetailGroup = [string, string, string, string, number[]]
+
+export type DetailUnit = MasterRow & {
+  meta: string
+  downtime: string[][]
+  deletable: boolean
+  deleteLock: string | null
+  group?: { name: string; count: number }
+  official?: { text: string; count: number }
+}
+
+export type DetailPayload = {
+  base: string
+  columns: MasterColumn[]
+  groups: DetailGroup[]
+  lockSets: Record<string, number[]>
+  lockReasons: Record<string, string>
+  sharedCols: number[]
+  unit: DetailUnit | null
+  newRowsLocked: boolean
+  readOnly: string | null
+  rev: number
+}
+
+export type NewUnitPayload = {
+  base: string
+  columns: MasterColumn[]
+  groups: DetailGroup[]
+  draft: NewDraft
+  checked: number
+  errors: Record<string, string>
+  warns: Record<string, string>
+  locks: Record<string, string>
+  tiers: { required: [number, boolean][]; flags: [number, boolean][]; calc: [number, boolean][]; map: [number, boolean][] }
+  required: number[]
+  blocked: boolean
+  hint: string
+  notes: (string | [string, string])[]
+  blank: string[]
+  locked: string | null
+  serverSeq: number
+  readOnly: string | null
+}
+
+export type CopyReply = { found: boolean; draft: NewDraft | null; toast?: string; result?: string; target: 'new' | 'detail' }
+
+export type FlashKind = 'success' | 'info' | 'warning' | 'error'
+
+const FLASH: Record<FlashKind, { code: string; level: 'info' | 'check' | 'error' }> = {
+  success: { code: 'FL-01', level: 'info' },
+  info: { code: 'FL-02', level: 'info' },
+  warning: { code: 'FL-03', level: 'check' },
+  error: { code: 'FL-04', level: 'error' },
+}
+
+let flashCount = 0
+
+/** 동작 결과 한 줄 — 알림창 · Alarm 으로만(지금 queue_flash popup_only — 설계 규칙 UI-NTF-03). */
+export function flash(text: string | null | undefined, kind: FlashKind = 'success'): void {
+  if (!text) return
+  flashCount += 1
+  const { code, level } = FLASH[kind]
+  alertsStore
+    .getState()
+    .ingest([{ id: `eqm-${Date.now()}-${flashCount}`, code, kind: 'event', level, short: text, full: text }], { title: TITLE, href: SCREEN })
+}
+
+export const TABLES = ['설비 마스터', '기존 보유대수', '비가동 일정'] as const
+export type TableName = (typeof TABLES)[number]
+
+export const SIDES = ['호기 상세', '새 호기', '저장 전 변경', '저장 이력'] as const
+export type SideName = (typeof SIDES)[number]
+
+export const SCOPE_LABELS: Record<string, string> = { scenario: '시나리오', layout: '배치' }
+export const SCOPE_SHORT: Record<string, string> = { scenario: '시', layout: '배' }
+export const DATE_PLACEHOLDER = 'YYYY-MM-DD'
+export const DELETE_TIP = '리비전을 저장하면 모든 설비 시나리오에서 지워집니다 — 이 시나리오에서만 빼려면 정지·반출/이설일정을 적습니다'
+export const COLSET_KEY = 'capa.equipmentGrid.colSet'
+
+export const MT = {
+  failed: '서버에 닿지 않았습니다 — 잠시 뒤 다시 합니다.',
+  noUnit: '고른 호기가 없습니다',
+  noUnitTip: '표에서 설비명을 누르면 그 호기의 모든 칸이 여기 한 장에 펼쳐집니다',
+  unitDowntime: '그 호기의 비가동 일정',
+  none: '없음',
+  fixDowntime: '비가동 일정 표에서 고치기',
+  restore: '되살리기',
+  remove: '이 호기 지우기',
+  copyNew: '이 호기로 새 호기 만들기',
+  copyNewTip: '오른쪽 「새 호기」 칸을 이 호기의 호기 정보·위치(동·층)로 채웁니다 — 설비명·일정·실적·좌표는 비웁니다',
+  officialBack: '공식 자리로 되돌리기',
+  officialBackTip: '이 호기의 배치 일곱 칸을 공식 값으로 — 저장하면 이 설비 시나리오의 배치 차이에서 빠집니다',
+  deletedTag: '지울 목록',
+  newTag: '새 호기',
+  groupTag: '묶음',
+  newHead: '새 호기 추가',
+  newHeadTip: '한 장에 채우고 「호기 추가」를 누르면 표 맨 위에 들어가고, 리비전 저장 때 함께 저장됩니다',
+  defaults: '기본값 · 보관유무 N · 기존설비여부 N · 레이아웃표시 Y',
+  defaultsTip: '필수 Y/N 칸을 기본값으로 채워 두었습니다',
+  rest: '나머지 칸 · 선택',
+  restTip: '나머지 칸은 비워도 됩니다. 넣은 값끼리 맞지 않으면(일정 차례 등) 칸 아래에 바로 알려 줍니다',
+  mapTip: '좌표·크기는 Space 배치 편집기에서 정합니다',
+  mapOff: '레이아웃표시 N',
+  mapOffTip: '도면에 그리지 않습니다',
+  copyLabel: '비슷한 호기에서 값 가져오기',
+  copyTip: '호기 정보·위치(동·층)만 가져옵니다 — 설비명·일정·실적·좌표는 가져오지 않습니다',
+  copyPlaceholder: '설비명 (예: WBA-08)',
+  copyGo: '가져오기',
+  reset: '양식 비우기',
+  add: '호기 추가',
+  addChecking: '고친 칸을 확인하는 중입니다',
+  addMissing: (names: string[]) => `아직 추가할 수 없습니다 — ${names.join(' · ')} 칸을 확인합니다`,
+  addLeave: '칸을 벗어나면 확인합니다',
+  tiers: [
+    ['required', '에러 없이 추가하려면'],
+    ['calc', '가용대수에 세려면'],
+    ['map', '도면에 놓으려면'],
+  ] as const,
+  tierTags: { required: '필수', calc: '가용대수', map: '도면' } as Record<string, string>,
+  closeNote: '알림 닫기',
+} as const

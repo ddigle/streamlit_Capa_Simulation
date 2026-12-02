@@ -1,0 +1,645 @@
+// 설비 마스터 39칸 표 — 지금 grid.js 표 구획의 꼴: 칸 묶음 고르기(브라우저 저장소 capa.equipmentGrid.colSet 에 기억) · 저장 갈래
+// 꼬리표 범례 · 고르기 칸(머리 = 모두 고르기, Shift 누름 = 범위) · 설비명 고정 칸(누르면 오른쪽 「호기 상세」) · 칸 · 목록에서 빼기.
+// 머리를 누르면 정렬(설비명 자연 차례가 처음 차례 — grid/core/equip/sort.ts), 고른 줄이 있으면 불러오기 줄 자리에 띠
+// 「선택 n대 · 값 넣기 ▾ · 일정 밀기 ▾ · 선택 n대 지우기 · 선택 풀기」(grid/core/equip/plan.ts 판정). 칸 고침 · 붙여넣기 ·
+// 한꺼번에 고치기 · 지우기 · 되살리기는 지금 op 낱말 그대로 서버 편집본에 보낸다(결정 7). 줄은 가상 스크롤(줄 높이 고정).
+import { useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type UIEvent } from 'react'
+import { choiceOptions } from '../../grid/core/equip/choice.ts'
+import { parseClipboard, planPaste } from '../../grid/core/equip/paste.ts'
+import {
+  applyLockText,
+  lockedShiftCell,
+  parseDays,
+  type PlanRow,
+  planSet,
+  planShift,
+  shiftIso,
+  shiftLockText,
+} from '../../grid/core/equip/plan.ts'
+import { nextSort, sortOrder, type ColSort } from '../../grid/core/equip/sort.ts'
+import { Icon } from '../../ui/Icon.tsx'
+import { COLSET_KEY, DATE_PLACEHOLDER, DELETE_TIP, SCOPE_LABELS, type GridPayload, type MasterColumn, type MasterRow } from './masterTypes.ts'
+
+const ROW_PX = 30
+const VIEW_ROWS = 16
+const WIDTHS: Record<string, number> = { short: 92, text: 140, name: 150, date: 104, long: 220, number: 90 }
+
+function readColSet(): string | null {
+  try {
+    return window.localStorage.getItem(COLSET_KEY)
+  } catch {
+    return null
+  }
+}
+
+function writeColSet(value: string): void {
+  try {
+    window.localStorage.setItem(COLSET_KEY, value)
+  } catch {
+    // 저장소가 막힌 창(시크릿 · 미리보기)에서는 기억하지 않는다.
+  }
+}
+
+export function lockOf(row: MasterRow, col: number, lockSets: Record<string, number[]>): string | null {
+  if (row.tag === 'deleted') return 'deleted'
+  for (const kind of row.locks ?? []) if (lockSets[kind]?.includes(col)) return kind
+  return null
+}
+
+function cellTip(row: MasterRow, col: number, column: MasterColumn | undefined, reasons: Record<string, string>, lock: string | null): string {
+  const key = String(col)
+  const parts: string[] = []
+  const error = row.errors?.[key]
+  const warn = row.warns?.[key]
+  const changed = row.changed?.[key]
+  if (error !== undefined) parts.push(`오류: ${error}`)
+  if (warn !== undefined) parts.push(`확인: ${warn}`)
+  if (lock) parts.push(reasons[lock] ?? '')
+  if (changed !== undefined) parts.push(`저장본: ${changed || '(빈칸)'}`)
+  if (column?.help) parts.push(column.help)
+  return parts.filter(Boolean).join('\n')
+}
+
+/** 편집 칸이 서면 초점을 준다(칸을 열 때만). */
+function focusOnMount(element: HTMLInputElement | HTMLSelectElement | null): void {
+  element?.focus()
+}
+
+type Ops = (ops: Record<string, unknown>[]) => unknown
+
+export function MasterGrid(props: {
+  grid: GridPayload
+  rows: MasterRow[]
+  onOps: Ops
+  readOnly: boolean
+  openId: string | null
+  onOpen: (id: string) => void
+  onUnload: (ids: string[]) => void
+  onRefuse: (text: string) => void
+}) {
+  const { grid, rows, onOps, readOnly, onRefuse } = props
+  const columns = grid.columns
+  const [colSet, setColSetState] = useState<string>(() => readColSet() ?? '')
+  const [sort, setSort] = useState<ColSort | null>(null)
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
+  const [anchor, setAnchor] = useState<string | null>(null)
+  const [cursor, setCursor] = useState<{ r: number; c: number }>({ r: 0, c: -1 })
+  const [editing, setEditing] = useState<string | null>(null)
+  const [scroll, setScroll] = useState(0)
+  const body = useRef<HTMLDivElement>(null)
+
+  const nameCol = columns.findIndex((column) => column.kind === 'name')
+  const buildingCol = columns.findIndex((column) => column.name === '동')
+  const set = grid.colSets.find((item) => item[0] === colSet) ?? grid.colSets[0]
+  const visible = useMemo(
+    () => (set ? set[3] : columns.map((_column, k) => k)).filter((k) => columns[k] && columns[k]?.kind !== 'name'),
+    [set, columns],
+  )
+  const ordered = useMemo(() => {
+    const names = nameCol >= 0 ? rows.map((row) => String(row.values[nameCol] ?? '')) : null
+    let order = rows.map((_row, index) => index)
+    if (sort) {
+      const column = columns[sort.col]
+      const kind = column ? (column.sort ?? column.kind) : 'text'
+      const values = sort.col === nameCol && names ? names : rows.map((row) => String(row.values[sort.col] ?? ''))
+      order = sortOrder(values, sort.dir, kind, names)
+    } else if (names) order = sortOrder(names, null, 'name', names)
+    return order.map((index) => rows[index]).filter((row): row is MasterRow => Boolean(row))
+  }, [rows, sort, columns, nameCol])
+  const live = useMemo(() => ordered.filter((row) => row.tag !== 'deleted'), [ordered])
+  const picked = useMemo(() => live.filter((row) => selected.has(row.id)), [live, selected])
+  const start = Math.max(0, Math.floor(scroll / ROW_PX) - 4)
+  const end = Math.min(ordered.length, start + VIEW_ROWS + 8)
+  const width = (col: number) => WIDTHS[columns[col]?.width ?? 'text'] ?? 120
+  // 잠긴 칸 — 열람 등급은 모든 칸이 잠긴다(지금 read_only_data 의 잠금 갈래 grade).
+  const locked = (row: MasterRow, col: number): string | null => (readOnly ? 'grade' : lockOf(row, col, grid.lockSets))
+  const editable = (row: MasterRow, col: number) => col !== nameCol && locked(row, col) === null
+  const choices = (row: MasterRow, column: MasterColumn) =>
+    choiceOptions(columns, column, (k) => (k === buildingCol ? row.values[k] : row.values[k]), row.values[columns.indexOf(column)] ?? '')
+
+  const pickColSet = (key: string) => {
+    setColSetState(key)
+    writeColSet(key)
+    setEditing(null)
+  }
+
+  const toggleRow = (id: string, shift: boolean) => {
+    const index = live.findIndex((row) => row.id === id)
+    const on = !selected.has(id)
+    const next = new Set(selected)
+    const from = anchor ? live.findIndex((row) => row.id === anchor) : -1
+    if (shift && from >= 0 && index >= 0) {
+      for (let k = Math.min(from, index); k <= Math.max(from, index); k += 1) {
+        const row = live[k]
+        if (!row) continue
+        if (on) next.add(row.id)
+        else next.delete(row.id)
+      }
+    } else if (on) next.add(id)
+    else next.delete(id)
+    setSelected(next)
+    setAnchor(id)
+  }
+  const allPicked = live.length > 0 && live.every((row) => selected.has(row.id))
+
+  const commit = (row: MasterRow, col: number, text: string) => {
+    setEditing(null)
+    if ((row.values[col] ?? '') === text) return
+    onOps([{ op: 'cell', id: row.id, col: columns[col]?.name, text }])
+  }
+
+  const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (editing !== null) return
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault()
+      onOps([{ op: 'undo' }])
+      return
+    }
+    const at = visible.indexOf(cursor.c)
+    const moves: Record<string, [number, number]> = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1], Tab: [0, 1] }
+    const step = moves[event.key]
+    if (step) {
+      event.preventDefault()
+      const r = Math.min(Math.max(cursor.r + step[0], 0), Math.max(ordered.length - 1, 0))
+      const next = Math.min(Math.max(at + step[1], -1), visible.length - 1)
+      setCursor({ r, c: next < 0 ? -1 : (visible[next] ?? cursor.c) })
+      const element = body.current
+      if (element) {
+        const top = r * ROW_PX
+        if (top < element.scrollTop) element.scrollTop = top
+        if (top + ROW_PX > element.scrollTop + VIEW_ROWS * ROW_PX) element.scrollTop = top - (VIEW_ROWS - 1) * ROW_PX
+      }
+      return
+    }
+    const row = ordered[cursor.r]
+    if (!row) return
+    if (cursor.c < 0) {
+      if (event.key === 'Enter') props.onOpen(row.id)
+      if (event.key === ' ') {
+        event.preventDefault()
+        if (row.tag === 'deleted') onOps([{ op: 'restore', ids: [row.id] }])
+        else toggleRow(row.id, event.shiftKey)
+      }
+      return
+    }
+    if (event.key === 'Enter' || event.key === 'F2') {
+      event.preventDefault()
+      if (editable(row, cursor.c)) setEditing(`${row.id}:${cursor.c}`)
+      return
+    }
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault()
+      if (editable(row, cursor.c)) commit(row, cursor.c, '')
+    }
+  }
+
+  const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
+    if (editing !== null || readOnly || cursor.c < 0) return
+    const matrix = parseClipboard(event.clipboardData.getData('text/plain'))
+    if (!matrix) return
+    event.preventDefault()
+    const limit = grid.limits?.pasteCells ?? 5000
+    const plan = planPaste(
+      matrix,
+      cursor.r,
+      visible.indexOf(cursor.c),
+      ordered.map((row) => row.id),
+      visible.map((k) => columns[k]?.name ?? ''),
+      (id, name) => {
+        const row = ordered.find((item) => item.id === id)
+        const k = columns.findIndex((column) => column.name === name)
+        return Boolean(row) && k >= 0 && editable(row as MasterRow, k)
+      },
+      limit,
+    )
+    if (plan.tooMany) {
+      onRefuse(`한 번에 붙일 수 있는 칸은 ${limit.toLocaleString()}칸입니다 — 나눠 붙여넣으세요.`)
+      return
+    }
+    if (plan.ids.length) onOps([{ op: 'paste', ids: plan.ids, cols: plan.cols, rows: plan.rows }])
+  }
+
+  const headCell = (k: number, extra?: string) => {
+    const column = columns[k]
+    if (!column) return null
+    const shown = sort ?? { col: nameCol, dir: 'asc' as const }
+    const mark = sort && sort.col === k ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''
+    return (
+      <th
+        key={k}
+        style={{ minWidth: width(k) }}
+        data-sticky={extra === 'name' || undefined}
+        data-scope={column.scope}
+        aria-sort={shown.col === k ? (shown.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+      >
+        <button type="button" className="eqm-head" title={`${column.help || ''} · 눌러서 정렬`} onClick={() => setSort(nextSort(sort, k, nameCol))}>
+          <span>
+            {column.name}
+            {mark}
+          </span>
+          {SCOPE_LABELS[column.scope] ? <small>{SCOPE_LABELS[column.scope]}</small> : null}
+        </button>
+      </th>
+    )
+  }
+
+  return (
+    <div className="eqm-gridbox">
+      {picked.length ? (
+        <SelectionBand
+          grid={grid}
+          rows={picked}
+          readOnly={readOnly}
+          editable={editable}
+          locked={locked}
+          onOps={onOps}
+          onClear={() => {
+            setSelected(new Set())
+            setAnchor(null)
+          }}
+        />
+      ) : null}
+      <div className="eqm-bar">
+        {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 칸 묶음 단추 묶음(지금 grid.js emg-seg) */}
+        <div className="eqm-seg" role="group" aria-label="볼 칸 묶음" data-testid="equipment_master_colset">
+          {grid.colSets.map(([key, label, tip]) => (
+            <button key={key} type="button" title={tip} aria-pressed={key === (set?.[0] ?? '')} onClick={() => pickColSet(key)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="eqm-legend">
+          <span className="eqm-scope" data-scope="scenario" title={`${grid.scenario.name || '지금 설비 시나리오'}에만 저장`}>
+            시나리오
+          </span>
+          <span
+            className="eqm-scope"
+            data-scope="layout"
+            title={grid.scenario.official === false ? `${grid.scenario.name || '지금 설비 시나리오'}에만 저장(공식과 다른 것만)` : '공식 배치에 저장'}
+          >
+            배치
+          </span>
+          <span className="eqm-scope" title="모든 설비 시나리오에 함께 저장">
+            공통
+          </span>
+        </div>
+      </div>
+      <div
+        className="eq-grid"
+        role="grid"
+        aria-label="설비 마스터"
+        aria-rowcount={ordered.length + 1}
+        tabIndex={0}
+        onKeyDown={onKey}
+        onPaste={onPaste}
+        data-testid="equipment_grid_table"
+      >
+        <div className="eq-grid-scroll" ref={body} style={{ maxHeight: VIEW_ROWS * ROW_PX + 40 }} onScroll={(event: UIEvent<HTMLDivElement>) => setScroll(event.currentTarget.scrollTop)}>
+          <table className="eq-grid-table">
+            <thead>
+              <tr>
+                <th className="eqm-check-cell" data-sticky="check">
+                  <input
+                    type="checkbox"
+                    aria-label="불러온 호기 모두 고르기"
+                    checked={allPicked}
+                    onChange={() => {
+                      setSelected(allPicked ? new Set() : new Set(live.map((row) => row.id)))
+                      setAnchor(null)
+                    }}
+                  />
+                </th>
+                {nameCol >= 0 ? headCell(nameCol, 'name') : null}
+                {visible.map((k) => headCell(k))}
+                <th className="eqm-rm-cell" aria-label="목록에서 빼기" />
+              </tr>
+            </thead>
+            <tbody>
+              {start > 0 ? (
+                <tr style={{ height: start * ROW_PX }} aria-hidden="true">
+                  {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- 가상 스크롤 자리 메움 줄(보이지 않음) */}
+                  <td colSpan={visible.length + 3} />
+                </tr>
+              ) : null}
+              {ordered.slice(start, end).map((row, offset) => {
+                const r = start + offset
+                const name = row.values[nameCol] ?? ''
+                const nameKey = String(nameCol)
+                const nameTip = [
+                  row.errors?.[nameKey] !== undefined ? `오류: ${row.errors[nameKey]}` : '',
+                  row.changed?.[nameKey] !== undefined ? `저장본: ${row.changed[nameKey]}` : '',
+                  row.alert ?? '',
+                  row.tag === 'deleted' ? '지운 호기 — Space 로 되살립니다' : '',
+                  '누르면 오른쪽에 이 호기의 모든 칸이 열립니다',
+                ]
+                  .filter(Boolean)
+                  .join('\n')
+                return (
+                  <tr
+                    key={row.id}
+                    data-tag={row.tag}
+                    data-row={row.id}
+                    data-selected={selected.has(row.id) || undefined}
+                    data-open={props.openId === row.id || undefined}
+                  >
+                    <td className="eqm-check-cell" data-sticky="check">
+                      {row.tag === 'deleted' ? (
+                        <button type="button" className="eqm-icon" title="되살리기" aria-label={`${name} 되살리기`} tabIndex={-1} onClick={() => onOps([{ op: 'restore', ids: [row.id] }])}>
+                          <Icon name="undo" />
+                        </button>
+                      ) : (
+                        <input
+                          type="checkbox"
+                          tabIndex={-1}
+                          aria-label={`${name || '새 호기'} 고르기`}
+                          checked={selected.has(row.id)}
+                          onChange={(event) => toggleRow(row.id, (event.nativeEvent as MouseEvent).shiftKey === true)}
+                        />
+                      )}
+                    </td>
+                    <td
+                      data-sticky="name"
+                      aria-selected={cursor.r === r && cursor.c < 0}
+                      data-error={row.errors?.[nameKey] !== undefined || undefined}
+                      data-changed={row.changed?.[nameKey] !== undefined || undefined}
+                    >
+                      <button
+                        type="button"
+                        className="eqm-name"
+                        title={nameTip}
+                        aria-label={`${name || '새 호기'} 상세 열기${row.tag === 'deleted' ? ' (지운 호기 — Space 로 되살리기)' : ''}`}
+                        tabIndex={-1}
+                        onClick={() => {
+                          setCursor({ r, c: -1 })
+                          props.onOpen(row.id)
+                        }}
+                      >
+                        <span className="eqm-name-text">{name || '(설비명 없음)'}</span>
+                        {row.alert ? <span className="eqm-alert" title={row.alert} /> : null}
+                        {row.tag === 'new' ? <span className="eqm-tag" data-tag="new">새 호기</span> : null}
+                        {row.tag === 'deleted' ? <span className="eqm-tag" data-tag="deleted">지움</span> : null}
+                      </button>
+                    </td>
+                    {visible.map((col) => {
+                      const key = String(col)
+                      const lock = locked(row, col)
+                      const column = columns[col]
+                      const id = `${row.id}:${col}`
+                      return (
+                        <td
+                          key={col}
+                          aria-selected={cursor.r === r && cursor.c === col}
+                          data-locked={lock || undefined}
+                          data-error={row.errors?.[key] !== undefined || undefined}
+                          data-warn={row.warns?.[key] !== undefined || undefined}
+                          data-changed={row.changed?.[key] !== undefined || undefined}
+                          title={cellTip(row, col, column, grid.lockReasons, lock)}
+                          onMouseDown={() => setCursor({ r, c: col })}
+                          onClick={() => (!lock && editing !== id ? setEditing(id) : undefined)}
+                        >
+                          {editing === id && column ? (
+                            column.kind === 'choice' ? (
+                              <select
+                                ref={focusOnMount}
+                                aria-label={column.name}
+                                defaultValue={row.values[col]}
+                                onBlur={(event) => commit(row, col, event.currentTarget.value)}
+                                onChange={(event) => commit(row, col, event.currentTarget.value)}
+                                onKeyDown={(event) => {
+                                  if (event.key === 'Escape') setEditing(null)
+                                  event.stopPropagation()
+                                }}
+                              >
+                                {choices(row, column).map((option) => (
+                                  <option key={option || '(비움)'} value={option}>
+                                    {option || '(비움)'}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                ref={focusOnMount}
+                                aria-label={column.name}
+                                placeholder={column.kind === 'date' ? DATE_PLACEHOLDER : ''}
+                                defaultValue={row.values[col]}
+                                onBlur={(event) => commit(row, col, event.currentTarget.value)}
+                                onKeyDown={(event) => {
+                                  if (event.key === 'Enter') commit(row, col, event.currentTarget.value)
+                                  if (event.key === 'Escape') setEditing(null)
+                                  event.stopPropagation()
+                                }}
+                              />
+                            )
+                          ) : (
+                            row.values[col]
+                          )}
+                        </td>
+                      )
+                    })}
+                    <td className="eqm-rm-cell">
+                      <button type="button" className="eqm-icon" tabIndex={-1} title="목록에서 빼기 (지우는 것이 아닙니다)" aria-label="목록에서 빼기 (지우는 것이 아닙니다)" onClick={() => props.onUnload([row.id])}>
+                        <Icon name="remove" />
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+              {end < ordered.length ? (
+                <tr style={{ height: (ordered.length - end) * ROW_PX }} aria-hidden="true">
+                  {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- 가상 스크롤 자리 메움 줄(보이지 않음) */}
+                  <td colSpan={visible.length + 3} />
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** 고른 줄 띠 — 「선택 n대 · 값 넣기 ▾ · 일정 밀기 ▾ · 선택 n대 지우기 · 선택 풀기」. 열람 등급은 편집 도구 없이 수 · 풀기만. */
+function SelectionBand(props: {
+  grid: GridPayload
+  rows: MasterRow[]
+  readOnly: boolean
+  editable: (row: MasterRow, col: number) => boolean
+  locked: (row: MasterRow, col: number) => string | null
+  onOps: Ops
+  onClear: () => void
+}) {
+  const { grid, rows, onOps } = props
+  const [open, setOpen] = useState<'set' | 'shift' | null>(null)
+  const lock = grid.deleteLock
+  const deletable = rows.filter((row) => !(lock && row.tag !== 'new'))
+  return (
+    <div className="eqm-band" data-testid="equipment_grid_selection">
+      <span className="eqm-band-count">선택 {rows.length.toLocaleString()}대</span>
+      {!props.readOnly ? (
+        <>
+          <div className="eqm-pop">
+            <button type="button" className="capa-button capa-button-small" aria-expanded={open === 'set'} title="고른 호기의 칸에 값 넣기" onClick={() => setOpen(open === 'set' ? null : 'set')}>
+              값 넣기 <Icon name={open === 'set' ? 'expand_less' : 'expand_more'} />
+            </button>
+            {open === 'set' ? <BulkSet grid={grid} rows={rows} editable={props.editable} locked={props.locked} onOps={onOps} done={() => setOpen(null)} /> : null}
+          </div>
+          <div className="eqm-pop">
+            <button type="button" className="capa-button capa-button-small" aria-expanded={open === 'shift'} title="고른 호기의 반입·Qual 일정 밀기" onClick={() => setOpen(open === 'shift' ? null : 'shift')}>
+              일정 밀기 <Icon name={open === 'shift' ? 'expand_less' : 'expand_more'} />
+            </button>
+            {open === 'shift' ? <BulkShift grid={grid} rows={rows} editable={props.editable} locked={props.locked} onOps={onOps} done={() => setOpen(null)} /> : null}
+          </div>
+          <button
+            type="button"
+            className="capa-button capa-button-small"
+            data-danger="true"
+            disabled={deletable.length === 0}
+            title={lock || (rows.some((row) => row.tag !== 'new') ? DELETE_TIP : '')}
+            onClick={() => {
+              onOps([{ op: 'delete', ids: rows.map((row) => row.id) }])
+              props.onClear()
+            }}
+          >
+            선택 {rows.length.toLocaleString()}대 지우기
+          </button>
+        </>
+      ) : null}
+      <button type="button" className="capa-button capa-button-small capa-button-ghost" onClick={props.onClear}>
+        선택 풀기
+      </button>
+    </div>
+  )
+}
+
+function BulkSet(props: {
+  grid: GridPayload
+  rows: MasterRow[]
+  editable: (row: MasterRow, col: number) => boolean
+  locked: (row: MasterRow, col: number) => string | null
+  onOps: Ops
+  done: () => void
+}) {
+  const { grid, rows } = props
+  const columns = grid.columns
+  const firstCol = columns.find((column) => column.kind !== 'name')?.name ?? ''
+  const [colName, setColName] = useState(firstCol)
+  const [value, setValue] = useState('')
+  const [chosen, setChosen] = useState(false)
+  const col = columns.findIndex((column) => column.name === colName)
+  const column = columns[col]
+  const isLocked = (row: PlanRow, k: number | string) => !props.editable(row as unknown as MasterRow, Number(k))
+  const ready = column?.kind !== 'choice' || chosen
+  const count = col < 0 || !ready ? 0 : planSet(rows, col, value, isLocked)
+  const allLocked = rows.length > 0 && col >= 0 && rows.every((row) => isLocked(row, col))
+  const reason = allLocked && rows[0] ? (grid.lockReasons[props.locked(rows[0], col) ?? ''] ?? '') : ''
+  const why = applyLockText(count, ready, reason)
+  return (
+    <section className="eqm-pop-panel" aria-label="고른 호기의 칸에 값 넣기">
+      <select
+        aria-label="값을 넣을 칸"
+        value={colName}
+        onChange={(event) => {
+          setColName(event.currentTarget.value)
+          setValue('')
+          setChosen(false)
+        }}
+      >
+        {columns
+          .filter((item) => item.kind !== 'name')
+          .map((item) => (
+            <option key={item.name} value={item.name}>
+              {item.name}
+              {SCOPE_LABELS[item.scope] ? ` (${SCOPE_LABELS[item.scope]})` : ''}
+            </option>
+          ))}
+      </select>
+      <span>에</span>
+      {column?.kind === 'choice' ? (
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 고르는 칸 낱말 칩 묶음
+        <div className="eqm-chips" role="group" aria-label={column.name}>
+          {(column.options ?? []).concat(column.blank ? [''] : []).map((option) => (
+            <button
+              key={option || '(비움)'}
+              type="button"
+              className="eqm-chip"
+              aria-pressed={chosen && value === option}
+              onClick={() => {
+                setValue(option)
+                setChosen(true)
+              }}
+            >
+              {option || '(비움)'}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <input
+          className="eqm-input"
+          aria-label="넣을 값"
+          value={value}
+          placeholder={column?.kind === 'date' ? `${DATE_PLACEHOLDER} (비우면 지움)` : '값 (비우면 지움)'}
+          onChange={(event) => setValue(event.currentTarget.value)}
+        />
+      )}
+      <span className="eqm-tipwrap" title={why || undefined}>
+        <button
+          type="button"
+          className="capa-button capa-button-small capa-button-primary"
+          disabled={Boolean(why)}
+          onClick={() => {
+            const targets = rows.filter((row) => !isLocked(row, col)).map((row) => row.id)
+            if (!targets.length || !ready || !column) return
+            props.onOps([{ op: 'set', ids: targets, col: column.name, text: value }])
+            props.done()
+          }}
+        >
+          넣기 ({count.toLocaleString()}칸)
+        </button>
+      </span>
+    </section>
+  )
+}
+
+function BulkShift(props: {
+  grid: GridPayload
+  rows: MasterRow[]
+  editable: (row: MasterRow, col: number) => boolean
+  locked: (row: MasterRow, col: number) => string | null
+  onOps: Ops
+  done: () => void
+}) {
+  const { grid, rows } = props
+  const [days, setDays] = useState('')
+  const dateCols = grid.columns.map((column, k) => (column.name === '반입일정' || column.name === 'Qual일정' ? k : -1)).filter((k) => k >= 0)
+  const isLocked = (row: PlanRow, k: number | string) => !props.editable(row as unknown as MasterRow, Number(k))
+  const value = parseDays(days)
+  const count = planShift(rows, dateCols, value, isLocked)
+  const held = lockedShiftCell(rows, dateCols, isLocked)
+  const reason = held ? (grid.lockReasons[props.locked(held[0] as unknown as MasterRow, Number(held[1])) ?? ''] ?? '') : ''
+  const why = shiftLockText(count, value, reason)
+  return (
+    <section className="eqm-pop-panel" aria-label="고른 호기의 반입·Qual 일정 밀기">
+      <span className="eqm-shift">
+        <span>반입·Qual 일정</span>
+        <input className="eqm-input eqm-days" aria-label="밀 날 수" value={days} onChange={(event) => setDays(event.currentTarget.value)} />
+        <span>일</span>
+        <span className="eqm-tipwrap" title={why || undefined}>
+          <button
+            type="button"
+            className="capa-button capa-button-small capa-button-primary"
+            disabled={Boolean(why)}
+            onClick={() => {
+              if (value === null) return
+              const moved = rows.some((row) => dateCols.some((k) => !isLocked(row, k) && shiftIso(String(row.values[k] ?? ''), value)))
+              if (!moved) return
+              props.onOps([{ op: 'shift', ids: rows.map((row) => row.id), days: value }])
+              props.done()
+            }}
+          >
+            밀기 ({count.toLocaleString()}칸)
+          </button>
+        </span>
+      </span>
+    </section>
+  )
+}

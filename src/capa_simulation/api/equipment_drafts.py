@@ -57,6 +57,14 @@ NO_SNAPSHOT: Final = "저장된 설비 데이터가 없어 설비 마스터 편�
 OVERLAY_REFUSAL: Final = (
     "설비 마스터 표에 못 읽은 값 {count:,}칸이 남아 있어 저장하지 않았습니다 — 고치거나 되돌리세요."
 )
+# 설비 마스터 · 기존 보유대수 표를 고치는 등급 동작(지금 `TABLE_ACTIONS`).
+MASTER_ACTION: Final = "equipment.save"
+# 저장 앞 판정 글 — 지금 `equipment_master_tab._save_revision` 의 두 갈래.
+NOTHING_TO_SAVE: Final = "고친 것이 없습니다"
+BLOCKING_REFUSAL: Final = (
+    "오류 {count:,}개를 고쳐야 저장됩니다 — 「저장 전 변경」 의 「저장하기 전에 고칠 것」 을 "
+    "봅니다."
+)
 EXAMPLE_REFUSAL: Final = (
     "기존 보유대수에 지우지 않은 예시 행이 {count}건 남아 있습니다. 실제 값으로 고치거나 지운 뒤 "
     "저장하세요."
@@ -86,6 +94,9 @@ class EquipmentDraft:
     today: date
     floor_canvases: dict[Any, Any]
     rev: int = 0
+    # 「새 호기」 초안 번호 — `GridState.draft_seq` 는 `apply_ops` 가 돌려준 상태에 실리지 않아 여기
+    # 들고 op 마다 얹는다(지금 화면은 세션 초안 번호 — `_new_draft`).
+    draft_seq: int = 0
     lock: threading.Lock = field(default_factory=threading.Lock)
 
 
@@ -209,6 +220,40 @@ def _context(database: str, session: EquipmentSession, today: date) -> tuple[Any
     return context, floor_canvases
 
 
+def table_extras(state: GridState) -> tuple[tuple[str, ...], str]:
+    """표 단위 오류 줄과 「저장 전 변경」 의 다른 것 한 줄 — 지금 `_frame_errors` · `_others`
+    (`equipment_master_tab`)의 편집본 세 표 몫(기존 보유대수 · 비가동 일정 정규화 · 예시 행 · 두
+    표 바뀐 행 수)을 같은 함수로 낸다. 층 배치 · FAB 대기분 · 모듈 묶음 바둑판 · 낡은 세션 줄은 이
+    편집본에 없다."""
+    from capa_simulation.components.equipment_data_workspace import _example_row_count
+    from capa_simulation.components.equipment_master_tab import (
+        _baseline_errors,
+        _changed_rows,
+        _downtime_errors,
+    )
+    from capa_simulation.services.equipment_contract import EQUIPMENT_ID_COLUMN
+
+    frames, saved = state.frames, state.saved
+    errors = list(_baseline_errors(frames[0]))
+    names = tuple(frames[1][EQUIPMENT_ID_COLUMN].astype("string").str.strip().dropna().tolist())
+    errors.extend(_downtime_errors(frames[2], names))
+    examples = _example_row_count(frames)
+    if examples:
+        errors.append(
+            f"기존 보유대수에 손대지 않은 예시 행 {examples:,}건 — 표 고르기 「기존 보유대수」 "
+            "에서 지우거나 실제 값으로 고칩니다"
+        )
+    parts: list[str] = []
+    baseline = _changed_rows(saved[0], frames[0])
+    downtime = _changed_rows(saved[2], frames[2])
+    if baseline:
+        parts.append(f"기존 보유대수 {baseline:,}행")
+    if downtime:
+        parts.append(f"비가동 일정 {downtime:,}행 바뀜")
+    others = " · ".join(parts) + " — 함께 저장됩니다" if parts else ""
+    return tuple(errors), others
+
+
 def build_view(state: GridState, context: GridContext, canvases: Any, today: date) -> GridView:
     """표 모양 — 칸 결과는 저장과 같은 인자(캔버스 · 오늘)로 돌린다."""
     from capa_simulation.services.equipment_grid import GridSource, build_grid_view
@@ -218,12 +263,15 @@ def build_view(state: GridState, context: GridContext, canvases: Any, today: dat
         issues = equipment_master_issues(state.frames[1], floor_canvases=canvases, today=today)
     except ValueError:
         issues = ()
+    table_errors, others = table_extras(state)
     source = GridSource(
         frames=state.frames,
         saved=state.saved,
         renames=state.renames,
         overlay=state.overlay,
         issues=issues,
+        table_errors=table_errors,
+        others=others,
     )
     return build_grid_view(source, context)
 
@@ -268,6 +316,8 @@ def _summary(item: EquipmentDraft) -> dict[str, Any]:
     counts = _counts(item.view)
     counts["undo"] = len(item.state.undo)
     counts["overlay"] = len(item.state.overlay)
+    # 머리 수 · 탭 점 — 지금 `pending = counts.total + (1 if view.source.others else 0)`.
+    counts["pending"] = counts["total"] + (1 if item.view.source.others else 0)
     return counts
 
 
@@ -282,14 +332,24 @@ def full_payload(item: EquipmentDraft, *, notice: str | None = None) -> dict[str
         "draft_id": item.handle.draft_id,
         "rev": item.rev,
         "base": item.context.base,
-        "editable": grades.allowed("equipment.downtime"),
+        "editable": grades.allowed(MASTER_ACTION),
         "session": item.session.label(),
         "grid": grid_data(item.view, loaded),
         "loader": loader_data(item.view, loaded),
         "changes": changes_data(item.view),
         "summary": _summary(item),
         "notice": notice,
+        "saveHelp": _save_help(item),
     }
+
+
+def _save_help(item: EquipmentDraft) -> str:
+    """「리비전 저장」 풍선 — 지금 `save_button_help`(무엇이 어디로 저장되나 한 줄 · 배치 꼬리)."""
+    from capa_simulation.components.equipment_master_tab import save_button_help
+    from capa_simulation.equipment_scenario_activation import space_edit_mode
+
+    layout = space_edit_mode(item.session, stamped_role=None).layout
+    return save_button_help(item.session.save_basis(), layout)
 
 
 def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
@@ -339,21 +399,40 @@ def _rows_by_id(view: GridView, loaded: Sequence[str]) -> dict[str, Any]:
 
 
 def load(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
-    """불러오기 — 설비명 목록 · 공정소분류 · 전체 · 비우기. 새로 든 호기는 위로(지금 `load_ids`)."""
+    """불러오기 — 설비명 목록 · 공정소분류 · id(「저장 전 변경」 에서 연 호기) · 전체 · 비우기 ·
+    빼기. 새로 든 호기는 위로(지금 `load_ids`). 결과 글은 지금 `_on_load` · `_on_clear` 글
+    그대로(알림창)."""
     from dataclasses import replace
 
     from capa_simulation.services.equipment_contract import EQUIPMENT_ID_COLUMN
-    from capa_simulation.services.equipment_grid import COLUMN_INDEX, all_load_ids, load_ids
+    from capa_simulation.services.equipment_grid import (
+        COLUMN_INDEX,
+        GRID_ROW_LIMIT,
+        all_load_ids,
+        load_ids,
+    )
 
     with item.lock:
         view = item.view
         state = item.state
+        message: dict[str, str] | None = None
         if body.get("clear"):
             loaded: tuple[str, ...] = ()
             result = {"added": 0, "already": 0, "cut": 0}
+            message = {"kind": "info", "text": "목록을 비웠습니다 — 고친 내용은 그대로 남습니다"}
+        elif isinstance(body.get("unload"), list):
+            drop = {str(row_id) for row_id in body["unload"]}
+            loaded = tuple(row_id for row_id in state.loaded if row_id not in drop)
+            result = {"added": 0, "already": 0, "cut": 0}
         else:
+            known = set(view.index.live) | set(view.index.deleted)
+            kind = "names"
             if body.get("all"):
                 ids = all_load_ids(state.frames[1], view.index)
+                kind = "all"
+            elif isinstance(body.get("ids"), list):
+                ids = [str(row_id) for row_id in body["ids"] if str(row_id) in known]
+                kind = "ids"
             else:
                 names = {str(name).strip() for name in body.get("names") or [] if str(name).strip()}
                 processes = {str(name) for name in body.get("processes") or []}
@@ -367,10 +446,30 @@ def load(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
             outcome = load_ids(state.loaded, ids)
             loaded = outcome.loaded
             result = {"added": outcome.added, "already": outcome.already, "cut": outcome.cut}
+            if kind != "ids":
+                label = str(body.get("label") or "") or ("전체" if kind == "all" else "")
+                text = (
+                    f"{label} — {outcome.added:,}대를 새로 불러왔습니다"
+                    if label
+                    else f"{outcome.added:,}대를 새로 불러왔습니다"
+                )
+                if outcome.already:
+                    text += f"({outcome.already:,}대는 이미 목록에 있음)"
+                if outcome.cut or (kind == "all" and len(view.index.live) > GRID_ROW_LIMIT):
+                    message = {
+                        "kind": "warning",
+                        "text": (
+                            f"앞 {GRID_ROW_LIMIT:,}대만 불러왔습니다 — 공정·설비명으로 좁혀 "
+                            "불러오세요"
+                        ),
+                    }
+                else:
+                    message = {"kind": "success" if outcome.added else "info", "text": text}
         item.state = replace(state, loaded=loaded)
         item.rev += 1
         payload = full_payload(item)
         payload["loaded_result"] = result
+        payload["result"] = message
         payload["column"] = EQUIPMENT_ID_COLUMN
         return payload
 
@@ -382,15 +481,32 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
 
     if len(ops) > OPS_PER_REQUEST:
         raise DraftError(413, "too_many_ops", "한 번에 보낼 수 있는 편집 수를 넘었습니다.")
-    if not grades.allowed("equipment.downtime"):
+    if not grades.allowed(MASTER_ACTION):
         # 지금 화면 받기 콜백의 등급 밖 op 버림(`_within_grade` — 길 줄이기)과 같은 뜻. 쓰기 벽은
-        # 저장이다.
+        # 저장이다. 설비 마스터 표는 `TABLE_ACTIONS` 의 설비 저장 등급이다.
         raise DraftError(403, "grade", "이 등급에서는 설비 마스터를 고칠 수 없습니다.")
+    from dataclasses import replace
+
+    from capa_simulation.services.equipment_grid import draft_seq_of, draft_texts, kept_draft
+
     with item.lock:
         stamped = [{**op, "base": op.get("base", item.context.base)} for op in ops]
         before = _rows_by_id(item.view, item.state.loaded)
-        result = apply_ops(item.state, stamped, item.context)
+        seq = item.draft_seq
+        result = apply_ops(replace(item.state, draft_seq=seq), stamped, item.context)
         item.state = result.state
+        # 「호기 추가」 뒤 — 지금 `_follow_added`: 넣었으면 번호를 올리고 초안은 공정소분류 · 동 ·
+        # 층만 남긴다. 막혔으면 받은 초안 그대로(그 칸 오류가 다음 확인에 선다).
+        adds = [op for op in stamped if op.get("op") == "add" and draft_seq_of(op) >= seq]
+        kept: dict[str, Any] | None = None
+        if adds:
+            top = max([seq, *(draft_seq_of(op) for op in adds)])
+            last = adds[-1].get("draft")
+            if result.added:
+                item.draft_seq = top + 1
+                texts = draft_texts(last)
+                if texts is not None:
+                    kept = {"seq": item.draft_seq, "values": kept_draft(texts)}
         if result.changed:
             item.view = build_view(item.state, item.context, item.floor_canvases, item.today)
             item.rev += 1
@@ -407,6 +523,25 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
             "inserted": list(result.inserted),
             "added": [list(pair) for pair in result.added],
             "toast": result.toast,
+            # 막힌 「호기 추가」 만 고칠 칸이 있는 「새 호기」 칸 머리 — 나머지 결과는 알림창(지금
+            # `_grid_result`).
+            "toastAt": (
+                "new"
+                if stamped
+                and stamped[-1].get("op") == "add"
+                and result.refused
+                and not result.added
+                else None
+            ),
+            "toastKind": (
+                "warning"
+                if result.dropped or result.refused
+                else "success"
+                if result.changed
+                else "info"
+            ),
+            "draftSeq": item.draft_seq,
+            "keptDraft": kept,
             "dropped": result.dropped,
             "refused": result.refused,
             "summary": _summary(item),
@@ -429,6 +564,21 @@ def discard(item: EquipmentDraft) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- 저장
+def _blocking_count(item: EquipmentDraft, overlay: Mapping[str, str]) -> int:
+    """저장을 막는 수 — 지금 `_blocking_count`(칸 결과의 막는 것 · 못 읽은 칸 초안 · 표 단위 오류).
+    메모 없이 누름마다 처음부터 본다."""
+    from capa_simulation.services.equipment_validation import equipment_master_issues
+
+    try:
+        issues = equipment_master_issues(
+            item.state.frames[1], floor_canvases=item.floor_canvases, today=item.today
+        )
+    except ValueError:
+        issues = ()
+    table_errors, _others = table_extras(item.state)
+    return sum(1 for issue in issues if issue.blocking) + len(overlay) + len(table_errors)
+
+
 def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
     """리비전 저장 — 지금 `save_equipment_buffer` 의 남길 벽 차례 그대로."""
     from capa_simulation.auth import grades
@@ -450,6 +600,7 @@ def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
     )
     from capa_simulation.services.equipment_grid import grid_index, prune_overlay
     from capa_simulation.services.space_layout_edit import (
+        buffer_matches_saved,
         module_layout_message,
         module_layout_violations,
     )
@@ -470,6 +621,17 @@ def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
             )
         index = grid_index(frames[1], state.saved[1], state.renames.units)
         overlay = prune_overlay(state.overlay, index)
+        # 지금 「리비전 저장」 콜백의 앞 판정 — 막는 오류를 다시 세어(칸 결과 · 못 읽은 칸 · 표 단위
+        # 오류) 있으면 그 수, 고친 것이 없으면 「고친 것이 없습니다」(쓰지 않음 · 거절 아님).
+        blocking = _blocking_count(item, overlay)
+        if blocking:
+            return {
+                "saved": False,
+                "kind": "error",
+                "message": BLOCKING_REFUSAL.format(count=blocking),
+            }
+        if not overlay and buffer_matches_saved(state.saved, frames, state.renames):
+            return {"saved": False, "kind": "info", "message": NOTHING_TO_SAVE}
         if overlay:
             raise DraftError(409, "overlay", OVERLAY_REFUSAL.format(count=len(overlay)))
         leftovers = _example_baseline_rows(frames[0])
@@ -521,7 +683,7 @@ def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
         if not wrote:
             from capa_simulation.components.equipment_data_workspace import NOTHING_SAVED_MESSAGE
 
-            return {"saved": False, "message": NOTHING_SAVED_MESSAGE}
+            return {"saved": False, "kind": "info", "message": NOTHING_SAVED_MESSAGE}
         message = save_result_message(result, scenario_name=basis.scenario_name)
     # 새 저장본으로 편집본을 다시 세운다(불러온 목록은 저장 뒤 id 지도로 옮긴다).
     from dataclasses import replace
