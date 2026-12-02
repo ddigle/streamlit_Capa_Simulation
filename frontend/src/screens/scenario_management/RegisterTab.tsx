@@ -6,6 +6,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
+import { forgetEditCopies } from '../../api/scenarioEdits.ts'
 import { postJson } from '../../api/scenarioMgmt.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore } from '../../state/app.ts'
@@ -416,6 +417,8 @@ export function RegisterTab(props: { active: boolean }) {
       announce(done.notices)
       // 새 시나리오가 된다 — 그 초기 리비전을 불러온다(지금 finish_registration 의 활성화). 올림 칸 · 등록 칸은 새로 선다.
       appStore.getState().activate(done.revision_id, done.period)
+      // 서버가 이 탭의 편집본을 버렸다(지금 활성화가 세션 활성 시나리오를 갈아 끼움) — 편집본 번호를 쥔 질의를 새 리비전으로 다시 연다.
+      if (done.discarded_edit) forgetEditCopies(queryClient, done.revision_id)
       setFile(null)
       setInspected(null)
       setPicked(null)

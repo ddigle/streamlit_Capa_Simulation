@@ -18,6 +18,14 @@
 - **저장**(`POST /scenario-edits/revision`): 그 리비전의 편집본(없으면 리비전 그대로 연다)을 한
   리비전으로 저장한다(`production_plan.revision_save_sync` — 판정 · 대조 · 글이 지금
   `_render_revision_save` 와 같다).
+- **버리면 사라지는 것**(`has_work` — 저장하지 않은 편집 · 적용 전 편집)은 한 판정이다. 팝업의
+  「변경을 버리고 불러오기」 확인(화면 `needsDiscard`) · 확인 없이 누른 불러오기 거절
+  (`scenario_mgmt` 불러오기 확인 창구) · 새로고침 뒤 이어 쓰기(`resume_source`)가 함께 쓴다 — 셋이
+  어긋나면 확인 없이 편집이 버려지거나 편집 화면이 409 에 멈춘다.
+- **새로고침 뒤 이어 쓰기**(`resume_source` — 상태 설계 3-3 권고): 탭 표지(sessionStorage)는
+  새로고침에도 남고 편집본 열쇠는 (사람, 탭)이라 서버 편집본은 그대로다. 껍데기 첫 상태(아직
+  리비전을 세우지 않은 탭 — 질의 `resume`)가 그 편집본의 리비전으로 서야 계산 화면은 편집본으로,
+  편집 화면은 409 없이 이어진다. 버리면 사라지는 것이 없으면 지금처럼 최신 공식버전 · 프리셋이다.
 """
 
 from __future__ import annotations
@@ -93,6 +101,63 @@ def reference_pending(edit: ScenarioEdit | None) -> list[str]:
     ]
 
 
+def pending_names(held: ScenarioEdit) -> list[str]:
+    """그 편집본의 적용 전 편집 이름 — 생산 계획(바닥 칸 · 붙여넣기 대기) 다음 기준 정보(지금
+    `pending_edit_labels` 꼴 「PKG PLAN 3칸」 · 「기준 정보 · UPEH 2칸」)."""
+    from capa_simulation.api import production_plan
+    from capa_simulation.api import production_plan_view as view
+
+    counts = production_plan._pending_counts(held)
+    return [*view.pending_names(counts, held.staged is not None), *reference_pending(held)]
+
+
+def has_work(held: ScenarioEdit) -> bool:
+    """버리면 사라지는 것이 있나 — 저장하지 않은 편집(적용 · 붙여넣기 대기 · 가상 제품) 또는 적용 전
+    편집(화면 `needsDiscard` 와 같은 몫 — `state` 의 `unsaved or pending`)."""
+    return held.dirty or bool(pending_names(held))
+
+
+def tab_has_work() -> bool:
+    """요청한 사람 · 탭이 버리면 사라지는 것을 쥔 편집본을 들었나(탭 머리가 없으면 거짓)."""
+    user, tab = _who()
+    if tab == scenario_edits.NO_TAB:
+        return False
+    held = scenario_edits.EDITS.slot(user, tab)
+    return held is not None and has_work(held)
+
+
+# 껍데기 첫 상태가 이어 쓰기를 청하는 질의 이름 — 값은 브라우저가 그 탭에 적어 둔 마지막 계산
+# 대상(`revision:<id>` · 없으면 빈 글), 곁 칸은 그때 조회기간.
+RESUME_QUERY: Final = "resume"
+RESUME_FROM: Final = "resume_from"
+RESUME_TO: Final = "resume_to"
+
+
+def resume_source(query: Mapping[str, str]) -> tuple[Any, str | None, str | None] | None:
+    """껍데기 첫 상태(질의 `resume` — 아직 리비전을 세우지 않은 탭)가 열 계산 대상과 조회기간.
+
+    그 탭이 버리면 사라지는 것을 쥔 편집본(`has_work`)을 들었으면 그 편집본(`draft:<번호>` — 머리 띠
+    「미저장 변경」 이 첫 응답부터 선다)이다. 조회기간은 브라우저가 적어 둔 이 탭의 마지막 값이 그
+    편집본 리비전의 것일 때만 그 값(바닥 칸 초안 · 붙여넣기 대기는 편집 기간에 묶여 기간이 바뀌면
+    버려진다), 아니면 리비전 프리셋이다. 편집본이 없거나 버릴 것이 없으면 None — 지금처럼 최신
+    공식버전 · 프리셋(새로고침 = 새 세션). 판정의 주인은 서버 편집본이다(브라우저 값은 조회기간
+    힌트일 뿐 — 탭 복제 · 서버 재시작 뒤에는 편집본이 없어 무시된다)."""
+    from capa_simulation.api.calc_entry import SourceRef
+
+    user, tab = _who()
+    if tab == scenario_edits.NO_TAB:
+        return None
+    held = scenario_edits.EDITS.slot(user, tab)
+    if held is None or not has_work(held):
+        return None
+    start: str | None = None
+    end: str | None = None
+    if query.get(RESUME_QUERY) == f"revision:{held.revision_id}":
+        start = query.get(RESUME_FROM) or None
+        end = query.get(RESUME_TO) or None
+    return SourceRef("draft", held.edit_id), start, end
+
+
 def merged_active(item: ScenarioEdit, edit: ScenarioEdit | None = None) -> dict[str, Any]:
     """저장 · 복제가 싣는 활성 dict — 두 화면 적용이 이미 한 벌에 쌓여 있다(옛 이름)."""
     return item.active
@@ -134,7 +199,7 @@ def _who() -> tuple[str, str]:
 
 def state(source_text: str | None) -> dict[str, Any]:
     """그 탭의 저장하지 않은 편집 · 적용 전 편집 이름 · 편집본 꼬리 · 저장할 수 있나 · 팝업 글."""
-    from capa_simulation.api import calc_entry, production_plan
+    from capa_simulation.api import calc_entry
     from capa_simulation.api import production_plan_view as view
     from capa_simulation.auth import grades
     from capa_simulation.components.scenario_management import DISCARD_LOCK_HELP
@@ -148,9 +213,7 @@ def state(source_text: str | None) -> dict[str, Any]:
     draft: dict[str, Any] | None = None
     if held is not None:
         unsaved = held.unsaved or bool(held.virtual)
-        counts = production_plan._pending_counts(held)
-        pending += view.pending_names(counts, held.staged is not None)
-        pending += reference_pending(held)
+        pending += pending_names(held)
         draft = {
             "id": held.edit_id,
             "epoch": held.epoch,

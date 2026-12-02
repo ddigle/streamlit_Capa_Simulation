@@ -810,14 +810,27 @@ def revisions_route(request: Request) -> Response:
     return _envelope({"blocks": {f"{VIEW}/revisions": block}, "draft": listed["draft"]})
 
 
+# 확인 없이 누른 불러오기(지금 `_load_picked_revision` 의 거부 글).
+DISCARD_REFUSAL: Final = (
+    "저장하지 않은 편집이 있습니다 — 「변경을 버리고 불러오기」를 체크해야 불러옵니다."
+)
+
+
 @_handled
 def activation_route(request: Request) -> Response:
-    """「불러오기」 전 확인(`GET /scenario-mgmt/activation?scenario=&revision=`) — 쓰기 없음.
+    """「불러오기」 전 확인(`GET /scenario-mgmt/activation?scenario=&revision=&discard=`) — 쓰기
+    없음.
 
-    지금 `_load_picked_revision` 차례: 목록에 아직 있는가 → 소속 → 막힘 까닭(활성화 **전에**).
-    통과하면
-    브라우저가 고른 리비전 · 프리셋 조회기간으로 바꾸고, 성공 글은 이 창구가 짓는다."""
+    지금 `_load_picked_revision` 차례: 확인 없이 누른 불러오기 → 목록에 아직 있는가 → 소속 →
+    막힘 까닭(활성화 **전에**). 통과하면 브라우저가 고른 리비전 · 프리셋 조회기간으로 바꾸고, 성공
+    글은 이 창구가 짓는다. 그 탭이 버리면 사라지는 편집(`scenario_save.has_work` — 팝업 확인과 같은
+    판정)을 쥐었는데 「변경을 버리고 불러오기」 확인(`discard=1`)이 없으면 거절한다 — 화면이 낡은
+    상태로 확인을 건너뛰어도 리비전만 바뀌어 편집 화면이 409 에 멈추지 않게."""
+    from capa_simulation.api import scenario_save
+
     query = request.query_params
+    if query.get("discard") != "1" and scenario_save.tab_has_work():
+        raise Refused(409, "unsaved_edits", DISCARD_REFUSAL)
     return _envelope(activation_payload(query.get("scenario") or "", query.get("revision") or ""))
 
 

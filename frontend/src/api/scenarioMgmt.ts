@@ -236,9 +236,12 @@ export function checkCsvHref(scenario: string, revision: string, group: string, 
 }
 
 export type Activation = { scenario_id: string; revision_id: string; period: [number, number]; notices: Notice[] }
-export function fetchActivation(scenario: string | null, revision: string): Promise<Activation> {
+/** 불러오기 전 확인 — `discard` 는 「변경을 버리고 불러오기」 를 체크한 누름(없이 버릴 것을 쥔 탭이면 서버가 거절한다 — 화면이 낡은
+ *  상태로 확인을 건너뛰어도 리비전만 바뀌어 편집 화면이 409 에 멈추지 않게). */
+export function fetchActivation(scenario: string | null, revision: string, discard = false): Promise<Activation> {
   const query = new URLSearchParams({ revision })
   if (scenario) query.set('scenario', scenario)
+  if (discard) query.set('discard', '1')
   return getJson<Activation>(`/scenario-mgmt/activation?${query.toString()}`)
 }
 

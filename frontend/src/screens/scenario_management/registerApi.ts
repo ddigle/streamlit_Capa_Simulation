@@ -85,4 +85,5 @@ export async function inspectCsv(file: File): Promise<Inspected> {
   return parsed.data
 }
 
-export type Saved = { scenario_id: string; revision_id: string; period: [number, number]; notices: Notice[] }
+/** CSV 저장 답 — `discarded_edit` 는 새 리비전을 올리며 서버가 이 탭의 시나리오 편집본을 버렸나(지금 finish_registration 의 활성화). */
+export type Saved = { scenario_id: string; revision_id: string; period: [number, number]; notices: Notice[]; discarded_edit?: boolean }

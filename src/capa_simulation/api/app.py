@@ -207,19 +207,23 @@ def shell_manifest_view(request: Request) -> JSONResponse:
 
 def shell_status_view(request: Request) -> JSONResponse:
     """껍데기 상태 — 머리 띠 · 중립 조회 조건 · 앱 정보 카드 · 껍데기 알림(GL-02)."""
-    from capa_simulation.api import shell_status
+    from capa_simulation.api import scenario_save, shell_status
 
     query = request.query_params
     source: calc_entry.CalcSource | None
     try:
         ref = calc_entry.parse_source(query.get("source"))
+        start, end = query.get("from"), query.get("to")
+        # 새로고침 뒤 첫 상태(질의 resume) — 그 탭이 쥔 편집본의 리비전으로 선다(상태 설계 3-3).
+        if ref.kind == "official" and scenario_save.RESUME_QUERY in query:
+            ref, start, end = scenario_save.resume_source(query) or (ref, start, end)
         try:
             source = calc_entry.open_source(database(), ref)
-            selected = calc_entry.selected_period(source, query.get("from"), query.get("to"))
+            selected = calc_entry.selected_period(source, start, end)
         except calc_entry.NoRevision:
             # 공식버전 없음 — 거절이 아니라 「올라온 리비전 없음」 머리 띠 · 조건 줄(지금 화면).
             source = None
-            selected = calc_entry.default_period(query.get("from"), query.get("to"))
+            selected = calc_entry.default_period(start, end)
     except calc_entry.SourceError as error:
         return refusal(error.status, error.code, error.message)
     blocks = {"shell/alerts": {"items": [shell_status.schema_ahead_note(database())]}}

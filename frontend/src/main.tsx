@@ -12,12 +12,16 @@ import { installWriteWatch } from './api/writeWatch.ts'
 import { DevRoutes, isDevPath } from './dev/DevRoutes.tsx'
 import { AppShell } from './shell/AppShell.tsx'
 import { watchDraftSource } from './state/draftSource.ts'
+import { installResumeNote } from './state/resume.ts'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 })
 // 탭 편집본 표지(저장 전 적용 편집)가 바뀌면 계산 질의를 낡힌다 — 지금 앱처럼 HOME 등이 편집본으로 다시 계산한다.
 watchDraftSource(queryClient)
+
+// 이 탭의 리비전 · 조회기간을 탭 저장소에 적는다 — 새로고침 뒤 첫 상태가 서버 편집본으로 이어 쓸 때 조회기간 힌트(state/resume.ts).
+installResumeNote()
 
 // 창구 쓰기를 한 곳에서 센다 — 「이 탭의 변경」(변경 칩 · 탭 점 · 떠나기 확인)을 쓰기 뒤에만 다시 묻는다(api/writeWatch.ts).
 installWriteWatch()

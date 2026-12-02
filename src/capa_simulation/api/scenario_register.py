@@ -589,6 +589,12 @@ def csv_save_route(request: Request, body: Mapping[str, Any]) -> Response:
     _forget_rechecks()
     # 저장했으면 올린 파일을 놓는다(지금 `forget_source_csv` · 올림 칸 새로).
     UPLOADS.drop(who)
+    # 새 리비전을 올린다 — 지금 `finish_registration` 의 활성화는 확인 없이 세션 활성 시나리오를
+    # 갈아 끼워 저장하지 않은 편집을 버린다. 새 서버도 그 탭의 편집본을 버린다(남기면 화면이 새
+    # 리비전으로 바꾼 뒤 편집 화면이 옛 리비전 편집본 때문에 409 에 멈춘다).
+    from capa_simulation.api import scenario_save
+
+    discarded = bool(scenario_save.discard()["discarded"])
     snapshot = registration.snapshot
     return _envelope(
         {
@@ -596,6 +602,7 @@ def csv_save_route(request: Request, body: Mapping[str, Any]) -> Response:
             "revision_id": snapshot.revision.revision_id,
             "period": [int(snapshot.preset.start_month), int(snapshot.preset.end_month)],
             "notices": _finish_notices(registration, registration_data),
+            "discarded_edit": discarded,
         }
     )
 

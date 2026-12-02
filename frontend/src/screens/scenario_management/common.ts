@@ -73,7 +73,7 @@ export async function loadRevision(
   discard = false,
 ): Promise<string | null> {
   try {
-    const done = await fetchActivation(scenario, revision)
+    const done = await fetchActivation(scenario, revision, discard)
     if (discard) await discardScenarioEdits(queryClient)
     appStore.getState().activate(done.revision_id, done.period)
     announce(done.notices)

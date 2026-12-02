@@ -5,6 +5,7 @@ import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { getJson } from './client.ts'
 import type { Blocks, ConditionRow, Conditions, Manifest, Meta } from './types.ts'
 import { sourceText } from '../state/draftSource.ts'
+import { resumeQuery } from '../state/resume.ts'
 
 export const RECHECK_MS = 30_000
 
@@ -45,7 +46,8 @@ export type ShellStatus = ViewData & {
 export function useShellStatus(source: Source) {
   return useQuery({
     queryKey: ['shell', 'status', source.revision, source.period],
-    queryFn: () => getJson<ShellStatus>(`/shell/status${query(source)}`),
+    // 리비전을 세우기 전 첫 상태는 이어 쓰기를 청한다 — 그 탭이 쥔 편집본의 리비전으로 선다(state/resume.ts).
+    queryFn: () => getJson<ShellStatus>(`/shell/status${query(source, source.revision ? undefined : resumeQuery())}`),
     staleTime: RECHECK_MS,
   })
 }
