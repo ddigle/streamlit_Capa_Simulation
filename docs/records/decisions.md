@@ -4862,6 +4862,14 @@
 
 ### 운영·배포
 
+- (2026-12-02) **개발 쪽 오래된 답 대기 둘 — 작은 물음 보드 S5 (가) · 메모 없음**(사용자 「답변했어」 — 보드
+  `https://claude.ai/artifact/QPxTkFwaQDsdeSvDUjFYhi` db marks 12-02 08:15 UTC) — 답 원문 「① 지금대로 · ② 함수를 지움」. ① 격리 검사 도구
+  `scripts/check_worktree_isolation.py` 는 고치지 않는다 — 일반 클론에서 본 체크아웃 `.venv` 를 같이 쓰면 늘 종료코드 1 인 채로 두고, 클론에서는
+  import · DuckDB 두 줄을 사람이 읽는다(규칙 14-1 그대로). ② 부르는 곳이 없던 `page_bootstrap.scenario_capacity_and_demand` 를 지우고 파일
+  서술 규칙 줄(`docs/reference/files/components.md` 의 `page_bootstrap` 항목)과 `stop_calculation_on_error` docstring 에서 이름을 뺐다 — 규칙은
+  `stop_calculation_on_error` 로 남고 앱 동작은 같다. TODO 4장의 그 답 대기 둘(정식판 1.0 사내 관문 ③ · 문서 개편 맞춤 ①)과 같은 보드 S4 가
+  닫은 1.0 사내 관문 ① 은 닫은 기록으로 옮겼고, 줄어든 두 문서의 크기 상한을 내렸다 — TODO 241,788 → 240,354 · components.md 278,600 →
+  278,556(`tests/test_doc_budget.py`).
 - (2026-12-02) **배포 점검 보드 D1 (가) — 다음 배포 ZIP 은 같은 ZIP 을 두 조각으로 나눠 메일 두 통으로 보낸다 · 메모 없음**(사용자 「배포 점검 보드
   답변했어」, 보드 `https://claude.ai/artifact/1dmXvoGc9kDyvkRAVgTkbN` — D2 는 따로 적는다) — 다음 배포 시험 ZIP 이 따라하기 가이드 예시판 일곱 몫으로
   28.4MB 라 첨부로 부풀면 메일 한 통에 들지 않는다. 같은 ZIP 을 바이트째 `<stamp>.zip.001` · `.002` 로 나눠(빌더 `--split`, 조각 수 `--parts` · 기본 2)

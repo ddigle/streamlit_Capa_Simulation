@@ -2264,10 +2264,6 @@
   - **Q17 버킷 보존(7일 전부) · 운영 DB 회수** — (가) 사내 사용량 · 할당량 값과 7-8 늘어남을 두 번 본 뒤 정함(그때까지 글 고침과 늘어남 재기만) · (나) 지금 보존
     솎기(하루 안은 전부 · 그 앞 7일까지 시간당 하나 · 지킴 표지와 최신 5쌍 그대로) · (다) 회수 절차(쓰기 멈춤 끄개 → 사내 PC 회수 → 재개)도 지금.
 - 답 대기 — **정식판 1.0 사내 관문(4-3)이 남긴 물음**. 묻기 전까지 지금대로다.
-  - **① PKG PLAN 부품 차례가 표마다 다를 수 있다** — 표시순서 프로필의 PKG PLAN 범위에 `Capa Code` 처럼 부품마다 값이 다른 칸의 규칙이 있으면, 부품마다
-    Capa Code 가 다른 제품은 PKG PLAN 격자가 그 규칙 차례(표지 `-` 가 앞일 수 있음)이고 환산 표(Capa Code 칸 없음)는 표지가 끝이다(`docs/rules/08-display-sorting.md`).
-    고를 것: (가) 지금대로 — 규칙 칸이 부품의 주인 · (나) 격자도 표지를 늘 끝에. 권장 (가) — 사용자가 세운 규칙이 차례를 정한다는 8장 규칙 그대로이고 저장 · 계산
-    값은 같다. 사내 관문 s1 실패는 이 차례가 아니라 시험이 체크아웃의 로컬 시드를 읽은 탓이었다(시험 쪽 고침 — `tests/conftest.py`).
   - **② 사내 관문 s2 흔들림의 원인** — `tests/test_object_storage_roundtrip.py::test_status_on_an_unreadable_head_pointer_drops_only_the_fence_tail[no-seq]` 가
     넷 동시에서만 실패했다(단독 통과). 실패 글이 없어 원인은 정하지 못했다 — Linux 에서 사내 꼴(조각 넷 동시 · 조각마다 basetemp · 임시 폴더 공유 · 릴리스
     조각 차례)로 다시 돌려도 나지 않아 공용 자원 · 같은 프로세스 오염 갈래는 낮다. 후보는 Windows 에서 막 쓴 파일을 다른 프로그램이 잠깐 쥐어 지우기 · 바꿔치기가
@@ -2276,9 +2272,6 @@
     줄은 바꿔치기. 이 꼴 시험은 init 줄 · `origin` 줄의 첫 `E` 줄에 파일 거절 기록(동작 · WinError · 파일 이름 — `object_store_fakes.watch_file_refusals`)을
     실어 `origin` 줄도 가른다. 다음 사내 관문의 실패 블록으로 가른다 — 옮길 줄은 런북 4-3. 보류 커밋은 저장소 밖 갈래 `review/gate1126-b` 에 있다.
     시험 둘 넣음 · 기록 장치 넣음 · 954a0a72 · b3f34bc0 · 바꿔치기 다시 시도는 실패 블록 뒤(사용자 2026-11-27 답 「권장 묶음」).
-  - **③ 격리 검사를 일반 클론에 맞출지** — `scripts/check_worktree_isolation.py` 는 일반 클론에서 본 체크아웃 `.venv` 를 같이 쓰면 늘 종료코드 1 이다
-    (`docs/rules/14-parallel-development.md` 14-1). 고를 것: (가) 글만 — 클론에서는 import · DuckDB 두 줄을 사람이 읽는다(지금) · (나) 스크립트가 클론을
-    알게 고친다. 권장 (가) — 급하지 않다.
 - 답 대기 — **열린 물음**(2026-11-11 밤샘 · 아침 보드 답 뒤 — 지금 어떤지 · 고를 것 · 권장). 묻기 전까지 지금대로다. 닫히지 않은 줄은 남은 물음 보드로
   묻는다. 갈래 원문은 저장소 밖 `~/projects/Deploy/worklog/night-1110/inputs-2b.json`(1부 `part1` · 2부-A `part2a` — E2E 물음은 `part2a.e2e` 의 확인
   메모)과 갈래 폴더. 2026-11-11 「남은 물음 11-11」 보드(`https://claude.ai/artifact/8QQvnxf6SypbaezyGKNjBF` — 카드 스물)로 물은 줄은 같은 날 닫았고
@@ -2514,13 +2507,6 @@
     뒤에 남은 것」 ② 와 함께(같은 이름 거절이 막음 — 규칙집 6-15).
   - **문서 개편이 넘긴 코드 · 문서 맞춤 셋**(2026-11-22 사용자 승인 — 문서 개편 결정 12, 저장소 밖 작업 목록에만 있던 줄을 옮김. 사실은 같은 날 main
     `a1f45fcd` 코드로 다시 확인했다 — 아래 줄 번호는 모두 그 판의 것이고 뒤 커밋에서 밀리므로 항목 · 함수 이름으로 찾는다)
-    - **① `page_bootstrap.scenario_capacity_and_demand` 는 부르는 곳이 없는데 AGENTS 가 규칙으로 적는다** — 지금: 정의
-      (`src/capa_simulation/page_bootstrap.py:942`)를 부르는 곳이 없다(`src` · `app_pages` · `tests` · `scripts` 를 `get_` 앞붙이 없는 이름으로 훑으면 정의와
-      같은 파일 970 의 docstring 언급뿐). 같은 처리(계산이 멈추면 사이드바 「계산 멈춤」 · 다시 던짐)는 `stop_calculation_on_error`(같은 파일 965 — 화면 쪽이
-      부름)가 하고, AGENTS 는 3장 `page_bootstrap` 항목의 `scenario_capacity_and_demand`·`stop_calculation_on_error` 줄(`a1f45fcd` 3327 — 옮긴 목록은 5장이라
-      적었으나 5장에는 없다)에 둘을 함께 규칙으로 적는다. 고를 것: (가) 함수를 지우고 그 AGENTS 줄 · `stop_calculation_on_error` docstring(970)에서 이름만
-      뺀다 — 규칙은 `stop_calculation_on_error` 로 남는다 · (나) 함수와 규칙 줄을 그대로
-      둔다. 권장 (가) — 부르지 않는 이름이 규칙에 남으면 새 화면이 어느 쪽을 불러야 하는지 헷갈린다.
     - **② 아키텍처 장(`docs/rules/16-layers-and-boundaries.md`)의 `frame_contracts` 줄에 `blank_cell` 을 적을까** — 지금: 그 줄은 「서비스 공용 컬럼 계약과 업무 키
       정규화」 뿐이고, 표 칸 빈칸 판정 `frame_contracts.blank_cell`(`a1f45fcd` 239 — 실행 관리 서비스 넷이 import)은 AGENTS 3장 `frame_contracts` 항목
       (`a1f45fcd` 2872)과 한 벌 도우미 목록(`tests/test_documentation_inventory.py:19`)에 이미 있다. 고를 것: (가) 적지 않는다 — 그 장은 CLAUDE 「아키텍처」 를
