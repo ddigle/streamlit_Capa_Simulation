@@ -3,7 +3,7 @@
  "scope": "Space 현황 464항목 전부(점검표 space_status.json)",
  "summary": {
   "다른 화면": 199,
-  "통과": 132,
+  "통과": 133,
   "코드": 61,
   "장치": 17,
   "부분": 15,
@@ -4202,6 +4202,15 @@
    "verdict": "통과",
    "note": "4차 space-rest 갈래 서버 시험(새 서버 창구를 지금 화면 AppTest 와 같은 합성 저장소에서 견줌)",
    "sentence": "도면에 서지 않은 호기 · 모듈을 찾으면 지금 화면이 알림창에 내는 한 마디와 같은 글이고(맨 글), 모듈은 같은 층에 선 형제로 맞춘다."
+  },
+  {
+   "owner": "space_status",
+   "evidence": "서버 시험",
+   "id": "test_web_space_overlay::test_a_save_that_first_meets_a_common_save_is_refused_like_the_page",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "4차 반박 고침 D1 서버 시험(새 서버 창구를 지금 화면 AppTest 와 같은 합성 저장소에서 견줌 — 남의 공통 저장 뒤 곧바로 저장하면 거절 글 · 다시 세운 알림이 지금 화면과 같고 다음 누름은 저장)",
+   "sentence": "남이 공통을 저장한 뒤 화면을 다시 받지 않고 곧바로 「배치 저장」 을 누르면 그 누름은 쓰지 않는다 — 지금 화면은 콜백이 저장소 충돌로 거절하고(`common_conflict_reopened`) 같은 회차가 편집본을 다시 세워 알림을 띄운다. 새 서버도 그 요청이 다시 세웠으면 저장하지 않고 같은 거절 글과 다시 세운 알림(EQ-05)을 돌려준다. 알림을 본 다음 누름은 저장한다(R4 「나중 저장 거절」)."
   }
  ]
 }

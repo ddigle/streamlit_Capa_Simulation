@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 464(확신 상 40 · 중 215 · 하 209) · 화면에서 찾을 것이 있는 항목 326 · 손으로 볼 항목 84 · 찾을 것 1151(화면 글 · 요소 853)
+- 항목 465(확신 상 40 · 중 216 · 하 209) · 화면에서 찾을 것이 있는 항목 327 · 손으로 볼 항목 84 · 찾을 것 1154(화면 글 · 요소 856)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -1142,6 +1142,10 @@
 - [ ] 가정 세션에서 이름만 바꾼 적용은 가정 배치를 말하지 않고, 저장 풍선이 「이름 바꿈은 공통 대장에 저장합니다」 로 시작한다(지금 화면과 같은 풍선). 저장은 공통 대장에만 간다. — `tests/test_web_space_overlay.py::test_a_rename_only_apply_in_an_assumption_names_the_common_ledger` · 확신 중
   - 안 보임 「가정 배치로 들어가고」 — message
   - 앞이 같음 「이름 바꿈은 공통 대장에 저장합니다」
+- [ ] 남이 공통을 저장한 뒤 화면을 다시 받지 않고 곧바로 「배치 저장」 을 누르면 그 누름은 쓰지 않는다 — 지금 화면은 콜백이 저장소 충돌로 거절하고(`common_conflict_reopened`) 같은 회차가 편집본을 다시 세워 알림을 띄운다. 새 서버도 그 요청이 다시 세웠으면 저장하지 않고 같은 거절 글과 다시 세운 알림(EQ-05)을 돌려준다. 알림을 본 다음 누름은 저장한다(R4 「나중 저장 거절」). — `tests/test_web_space_overlay.py::test_a_save_that_first_meets_a_common_save_is_refused_like_the_page` · 확신 중
+  - 수 error = `1` — value · error
+  - 보임 「다시 열었습니다」 — value · error
+  - 같음 「다른 사용자가 공통 대장 r2를 저장해 내 설비 편집을 버렸습니다」
 - [ ] 남이 그 시나리오에 다른 배치를 저장한 낡은 쌍 — 세션 줄 잠금 표지 풍선 · 「최신 r3 불러오기」 풍선이 지금 화면과 같고, 잃을 것이 없어(설비 편집 없음) 묻지 않는다. 저장 안 한 배치를 든 채면 확인 창구가 「미저장」 을 알려 화면이 체크 뒤에 둔다. — `tests/test_web_space_overlay.py::test_a_stale_assumption_with_another_layout_locks_like_the_page` · 확신 중
   - 보임 「r3에 다른 배치가 저장됐습니다」 — help · mark · session · meta
   - 보임 「그 시나리오의 최신 r3으로 옮깁니다」 — help · action · session · meta
