@@ -739,6 +739,21 @@
      "today": "free"
     },
     {
+     "id": "scenario_management@자동 갱신/alerts",
+     "kind": "alerts",
+     "tab": "자동 갱신",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page"
+     },
+     "producer": "components.auto_official_update_tab._report_scheduler(AU-01 예약 멈춤 · AU-02 예약 스레드 없음)",
+     "api": {
+      "path": "/api/v1/scenario-mgmt/auto-update",
+      "block": "scenario_management@자동 갱신/alerts"
+     },
+     "today": "free"
+    },
+    {
      "id": "scenario_management@설비 시나리오/alerts",
      "kind": "alerts",
      "tab": "설비 시나리오",

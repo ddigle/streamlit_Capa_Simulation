@@ -846,6 +846,96 @@
   font-size: 13px;
 }
 
+/* ---------------------------------------------------------------- 자동 갱신 탭(지금 auto_official_update_tab — 테두리 칸 · #### 제목) */
+.smg-auto {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.smg-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 14px;
+  border: 1px solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+}
+.smg-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+.smg-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+.smg-card-title .capa-icon {
+  font-size: 20px;
+}
+.smg-card-side {
+  color: var(--capa-text-muted);
+  font-size: 12px;
+}
+.smg-value-row {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.smg-value-row .stl-help {
+  margin-left: 4px;
+  vertical-align: middle;
+}
+.smg-value-row [data-tone='orange'] {
+  color: var(--st-orange-text-color);
+}
+.smg-value-row [data-tone='red'] {
+  color: var(--st-red-text-color);
+}
+.smg-au-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 14px;
+  border: 1px solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+}
+.smg-au-form[data-readonly] {
+  border-style: none;
+  padding: 0;
+}
+.smg-au-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+.smg-au-bottom {
+  align-items: flex-end;
+}
+.smg-au-time {
+  width: min(160px, 100%);
+}
+.smg-au-keyword {
+  width: min(240px, 100%);
+}
+.smg-au-number {
+  width: min(180px, 100%);
+}
+.smg-au-by {
+  width: min(280px, 100%);
+}
+.smg-au-locked {
+  pointer-events: none;
+  opacity: 0.6;
+}
+
 /* ---------------------------------------------------------------- 좁은 창(지금 앱 — 두 칸이 위아래로) */
 @media (max-width: 767.98px) {
   .smg-split {

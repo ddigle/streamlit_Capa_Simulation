@@ -50,7 +50,7 @@ export type Notice = {
   tables?: AlertNote['tables']
 }
 
-export type TableData = { columns: { name: string; label: string; px?: number }[]; rows: Cell[][] }
+export type TableData = { columns: { name: string; label: string; px?: number; help?: string }[]; rows: Cell[][] }
 
 export type ListBlock = TableData & {
   ids: string[]

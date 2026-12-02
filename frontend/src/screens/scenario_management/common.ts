@@ -44,6 +44,7 @@ export function asTable(data: TableData & { height?: TableBlock['height'] }, hei
         align: numeric ? 'right' : 'left',
         width: 'medium',
         ...(column.px ? { px: column.px } : {}),
+        ...(column.help ? { help: column.help } : {}),
       }
     }),
     rows: data.rows,
