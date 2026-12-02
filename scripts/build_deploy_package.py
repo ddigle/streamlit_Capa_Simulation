@@ -26,7 +26,7 @@
 
 **나누기는 다 만든 ZIP 에 한 걸음 더 하는 일이다**(`--split <ZIP>`). 메일 한 통에 붙지 않는
 ZIP 을 바이트째 `<stamp>.zip.001` · `.002` … 로 자르고 ZIP 전체 · 조각마다 sha256 을 찍는다.
-곁에 두 통 공통 메일 본문 파일 `<stamp>.zip.mail.txt`(사내 합치기 두 줄 · 끝 줄 ZIP sha256 —
+곁에 조각 메일마다 같은 본문 파일 `<stamp>.zip.mail.txt`(사내 합치기 두 줄 · 끝 줄 ZIP sha256 —
 CRLF)도 쓴다 — 사용자가 메모장에서 열어 메일 본문에 통째로 붙여, 긴 합치기 줄을 터미널 화면에서
 복사하다 줄바꿈에 끊기지 않게 한다.
 ZIP · 송장 · 태그는 건드리지 않고 git · 런북도 보지 않는다 — 확인을 마치고 태그까지 단 ZIP 은
@@ -514,7 +514,7 @@ def merge_lines(zip_name: str, parts: int) -> list[str]:
 
 
 def mail_body_path(archive: Path) -> Path:
-    """두 통 공통 메일 본문 파일 — ZIP 곁 `<ZIP 이름>.mail.txt`."""
+    """조각 메일마다 같은 본문 파일 — ZIP 곁 `<ZIP 이름>.mail.txt`."""
     return archive.with_name(archive.name + MAIL_BODY_SUFFIX)
 
 
@@ -573,7 +573,9 @@ def split_archive(archive: Path, parts: int = DEFAULT_PARTS) -> list[Path]:
     leftovers = leftover_pieces(archive)
     if leftovers:
         listed = ", ".join(path.name for path in leftovers)
-        raise SplitProblem(f"지난 조각이 남아 있습니다 — 지운 뒤 다시 나눕니다: {listed}")
+        raise SplitProblem(
+            f"지난 조각 · 본문 파일이 남아 있습니다 — 지운 뒤 다시 나눕니다: {listed}"
+        )
 
     pieces = [archive.with_name(name) for name in piece_names(archive.name, parts)]
     with archive.open("rb") as source:
@@ -615,7 +617,10 @@ def split_main(archive: Path, parts: int) -> int:
     print(f"이음  조각 {len(pieces)}개를 이름 차례대로 이은 sha256 = ZIP sha256 (확인함)")
     for line in merge_lines(archive.name, len(pieces)):
         print(f"사내  {line}")
-    print(f"본문  {mail_body_path(archive)} (두 통 공통 — 위 사내 두 줄 · 끝 줄 ZIP sha256, CRLF)")
+    print(
+        f"본문  {mail_body_path(archive)} "
+        "(조각 메일마다 같음 — 위 사내 두 줄 · 끝 줄 ZIP sha256, CRLF)"
+    )
     return 0
 
 
@@ -651,8 +656,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=None,
         metavar="ZIP",
         help=(
-            "다 만든 ZIP 을 메일 조각(`<ZIP>.001` …)으로 나누고 sha256 을 찍으며, 두 통 공통 "
-            "메일 본문 파일 `<ZIP>.mail.txt` 를 곁에 쓴다. "
+            "다 만든 ZIP 을 메일 조각(`<ZIP>.001` …)으로 나누고 sha256 을 찍으며, "
+            "조각 메일마다 같은 본문 파일 `<ZIP>.mail.txt` 를 곁에 쓴다. "
             "ZIP 을 만들지 않고 git · 런북도 보지 않는다."
         ),
     )
