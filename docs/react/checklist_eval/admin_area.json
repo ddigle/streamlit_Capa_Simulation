@@ -1411,7 +1411,7 @@
    "id": "test_boot_stop::test_a_changed_migration_offers_no_retry",
    "confidence": "하",
    "verdict": "장면",
-   "note": "장면 — 기동 멈춤(C-DEP 시작 점검)",
+   "note": "장면 — 기동 멈춤(C-DEP 시작 점검). 새 서버는 마이그레이션을 서버 시작 때 걸어(L38) 판 올리기 실패면 같은 경고 한 줄(「앱 업데이트를 마치지 못했습니다 …」)로 시작을 거절한다 — 앱 안 판 · 「다시 시도」 는 없음",
    "sentence": "(a changed migration offers no retry)"
   },
   {
@@ -1429,7 +1429,7 @@
    "id": "test_boot_stop::test_a_locked_database_shows_a_plain_line_a_retry_and_folds_the_details",
    "confidence": "하",
    "verdict": "장면",
-   "note": "장면 — 기동 멈춤(C-DEP 시작 점검)",
+   "note": "장면 — 기동 멈춤(C-DEP 시작 점검). 새 서버는 시작 때 DB 를 못 열면(잠김 등) 같은 경고 한 줄 + 원문으로 시작을 거절한다(L38) — 앱 안 판 · 「다시 시도」 · 접힌 진단은 없음",
    "sentence": "(a locked database shows a plain line a retry and folds the details)"
   },
   {

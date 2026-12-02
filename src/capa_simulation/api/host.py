@@ -115,12 +115,9 @@ class HostStartError(RuntimeError):
     """새 서버를 띄우지 않는다 — 까닭은 사람이 읽는 한 줄."""
 
 
-def use_data_dir(folder: Path) -> None:
-    """두 DB 자리를 그 폴더로 바꾼다 — 계산 입구는 부를 때의 `settings.DUCKDB_PATH` 를 읽는다.
-
-    `from capa_simulation.settings import DUCKDB_PATH` 꼴로 import 때 값을 붙드는 화면 쪽 모듈이
-    있어(`spike.md` 5-5), 새 서버 창구는 DB 경로를 드러내 넘기는 함수만 부른다.
-    """
+def data_paths(folder: Path) -> tuple[Path, Path]:
+    """그 폴더의 두 DB 자리(시뮬레이션, 설비) — 지금 앱의 `data/` 이거나 시뮬레이션 DB 가 없으면
+    `HostStartError`. 아무것도 바꾸지 않는다."""
     resolved = folder.expanduser().resolve()
     if resolved == settings.DATA_DIR.expanduser().resolve():
         # 결정 1 — 두 앱을 따로 띄워 같은 DB 를 함께 쓰는 길은 버렸다. 지금 앱이 쥔 DuckDB 와
@@ -133,9 +130,19 @@ def use_data_dir(folder: Path) -> None:
         raise HostStartError(
             f"DB 폴더에 시뮬레이션 DB 파일이 없습니다(찾은 이름 {SIMULATION_DB_NAME}): {resolved}"
         )
-    settings.DUCKDB_PATH = resolved / SIMULATION_DB_NAME
-    settings.EQUIPMENT_DUCKDB_PATH = resolved / EQUIPMENT_DB_NAME
-    remember_data_dir(resolved)
+    return resolved / SIMULATION_DB_NAME, resolved / EQUIPMENT_DB_NAME
+
+
+def use_data_dir(folder: Path) -> None:
+    """두 DB 자리를 그 폴더로 바꾼다 — 계산 입구는 부를 때의 `settings.DUCKDB_PATH` 를 읽는다.
+
+    `from capa_simulation.settings import DUCKDB_PATH` 꼴로 import 때 값을 붙드는 화면 쪽 모듈이
+    있어(`spike.md` 5-5), 새 서버 창구는 DB 경로를 드러내 넘기는 함수만 부른다.
+    """
+    simulation, equipment = data_paths(folder)
+    settings.DUCKDB_PATH = simulation
+    settings.EQUIPMENT_DUCKDB_PATH = equipment
+    remember_data_dir(simulation.parent)
 
 
 def _migration_stop_line(exc: BaseException) -> str:
@@ -310,8 +317,14 @@ def create_host(
     첫 연결 전에 두 DB 의 바이트 정체를 재어 응답 `meta.input` 에 싣는다 — 지문 판만(큰 DB 를
     읽는다)."""
     _check_startable()
+    identity: str | None = None
+    if data_dir is not None:
+        # 폴더 확인 · 입력 정체 · 마이그레이션을 전역 값을 바꾸기 **앞**에 한다 — 멈추면 아무것도 바뀌지 않는다.
+        # 입력 정체는 마이그레이션 앞 바이트다(지문 도구가 지금 앱 쪽과 같은 입력을 쟀는지 맞댄다).
+        simulation, equipment = data_paths(data_dir)
+        identity = database_identity(simulation, equipment) if input_identity else None
+        migrate_databases(simulation, equipment)
     remember_data_dir(None)
-    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
     if data_dir is not None:
         use_data_dir(data_dir)
     elif require_data_dir:
@@ -319,20 +332,15 @@ def create_host(
             "DB 폴더를 주지 않았습니다 — 시험 빌드는 사본 폴더를 --data-dir(또는"
             f" {DATA_DIR_ENV})로 줍니다(지금 앱의 data/ 를 함께 쓰지 않는다 — 결정 1)."
         )
-    # 입력 정체는 마이그레이션 **앞** 바이트다 — 지문 도구가 지금 앱 쪽과 같은 입력을 쟀는지 맞댄다.
     remember_input(
-        database_identity(settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
-        if input_identity
-        else None
+        identity
+        if data_dir is not None
+        else (
+            database_identity(settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+            if input_identity
+            else None
+        )
     )
-    if data_dir is not None:
-        try:
-            migrate_databases(settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
-        except HostStartError:
-            remember_data_dir(None)
-            remember_input(None)
-            settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
-            raise
     request_context.install_api_judge()
     routes: list[BaseRoute] = [
         Route(HEALTH_PATH, health, methods=["GET", "HEAD"]),

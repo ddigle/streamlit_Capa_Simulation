@@ -351,9 +351,11 @@ def test_the_view_serves_registry_blocks_from_a_seeded_store(host: Any) -> None:
 
 def test_the_fingerprint_host_reports_the_db_it_opened(host: Any, tmp_path: Path) -> None:
     """지문 판(`input_identity=True`)은 기동 때 연 두 DB 의 바이트 정체를 응답 meta.input 에
-    싣는다 — 지문 도구의 입력 정체와 같은 셈이어야 머리 대조가 뜻이 있다(D3)."""
+    싣는다 — 지문 도구의 입력 정체와 같은 셈이어야 머리 대조가 뜻이 있다(D3). 정체는 서버 시작
+    마이그레이션(L38) **앞** 바이트다 — 지문 도구가 넘기기 전에 잰 값과 맞는다."""
     import shutil
 
+    import duckdb
     import fp_service
 
     from capa_simulation.api.app import remember_input
@@ -362,13 +364,13 @@ def test_the_fingerprint_host_reports_the_db_it_opened(host: Any, tmp_path: Path
     folder = tmp_path / "db"
     folder.mkdir()
     shutil.copy2(settings.DUCKDB_PATH, folder / "capa_simulation.duckdb")
-    (folder / "equipment_availability.duckdb").write_bytes(b"DEMO equipment bytes")
+    duckdb.connect(str(folder / "equipment_availability.duckdb")).close()
+    sim, eq = folder / "capa_simulation.duckdb", folder / "equipment_availability.duckdb"
+    expected = fp_service.input_identity(sim, eq)
+    assert database_identity(sim, eq) == expected
     before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
     try:
         app = create_host(tmp_path, data_dir=folder, input_identity=True)
-        sim, eq = settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH
-        expected = fp_service.input_identity(sim, eq)
-        assert database_identity(sim, eq) == expected
         status, body = _json(app, "/api/v1/shell/manifest")
         assert status == 200 and body["data"]["meta"]["input"] == expected
     finally:

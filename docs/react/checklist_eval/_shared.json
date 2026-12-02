@@ -35,7 +35,7 @@
    "id": "test_application_bootstrap::test_streamlit_session_activates_seed_on_first_start",
    "confidence": null,
    "verdict": "장치",
-   "note": "장치 — Streamlit 세션 첫 시작 부트스트랩. 새 서버는 기동 확인(host)이 DB 폴더를 연다",
+   "note": "장치 — Streamlit 세션 첫 시작 부트스트랩. 새 서버는 기동 확인(host)이 DB 폴더를 열고 두 DB 마이그레이션을 건다(L38) — 첫 시나리오 올리기(빈 저장소 내장 시드 · 공식버전)는 화면이 처음 물을 때(첫 계산 요청 — calc_entry)",
    "sentence": "(streamlit session activates seed on first start)"
   },
   {
