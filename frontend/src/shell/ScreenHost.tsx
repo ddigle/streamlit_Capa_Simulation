@@ -2,17 +2,22 @@
 // 화면마다 오류 울타리 · 늦게 받기 칸을 둔다. 화면이 넘어져도 그 화면만 멈춤 판(StopPanel — 지금 page_failure_card)으로 바뀐다.
 // 화면 칸은 제 스크롤을 갖고, 스크롤 자리를 화면 값 칸에 적었다가 다시 보일 때 되돌린다 —
 // display:none 이 스크롤 자리를 지키는지에 기대지 않는다(frontend 4-2).
+// 그림 예산(chartRetention — L05): 그린 그림을 든 채 숨은 화면은 최근 숨긴 CHART_KEEP 개만 그림까지 통째로 살고, 그 밖은 그림만
+// 걷는다(화면 · 화면 값 · DOM 은 그대로). 이 집은 <Activity> 밖이라 숨은 동안에도 effect 가 돈다.
 import {
   Activity,
   Component,
   Suspense,
+  useEffect,
   useLayoutEffect,
   useRef,
   type ErrorInfo,
   type ReactNode,
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useStore } from 'zustand'
 import { readScreenValue, writeScreenValue } from '../state/screenValues.ts'
+import { chartRetention, holdsCharts, releaseCharts, released } from './chartRetention.ts'
 import { StopPanel, failureOf, type ScreenFailure } from './StopPanel.tsx'
 
 type BoundaryState = { failed: boolean; failure: ScreenFailure | null }
@@ -53,6 +58,8 @@ const QUERY_ROOTS: Readonly<Record<string, readonly string[]>> = { internal_modu
 
 export function ScreenHost(props: { tabKey: string; label: string; active: boolean; children: ReactNode }) {
   const section = useRef<HTMLElement>(null)
+  // 숨기면 <Activity> 가 ref 를 뗀다 — 그림 예산은 숨은 동안에도 칸을 봐야 해서 마지막으로 붙은 칸을 따로 쥔다(칸은 문서에 남는다).
+  const kept = useRef<HTMLElement | null>(null)
   const client = useQueryClient()
   // 그 화면 몫 질의만 처음 꼴로 되돌린다 — 키 첫 칸이 화면 id(['voc', 'view', …])이거나 키에 화면 id 가 든 것(자리 상자
   // ['pending', 'view', <화면>]), 첫 칸이 화면 id 와 다른 화면은 그 뿌리(QUERY_ROOTS). 껍데기 질의(['shell', …])는 두다.
@@ -68,10 +75,26 @@ export function ScreenHost(props: { tabKey: string; label: string; active: boole
     if (section.current.scrollTop !== held) section.current.scrollTop = held
   }, [props.active, props.tabKey])
 
+  // 그림 예산 — 보이면 줄에서 빠지고, 그린 그림을 든 채 숨으면 줄 맨 앞에 선다. 탭을 닫으면(이 집이 내려가면) 빠진다.
+  const { tabKey, active } = props
+  useEffect(() => {
+    const retention = chartRetention.getState()
+    if (active) retention.forget(tabKey)
+    else if (kept.current && holdsCharts(kept.current)) retention.hide(tabKey)
+  }, [active, tabKey])
+  useEffect(() => () => chartRetention.getState().forget(tabKey), [tabKey])
+  const release = useStore(chartRetention, (state) => released(state.hidden, tabKey))
+  useEffect(() => {
+    if (release && !active && kept.current) releaseCharts(kept.current)
+  }, [release, active])
+
   return (
     <Activity mode={props.active ? 'visible' : 'hidden'}>
       <section
-        ref={section}
+        ref={(element) => {
+          section.current = element
+          if (element) kept.current = element
+        }}
         className="capa-screen"
         data-testid={`capa-screen-${props.tabKey}`}
         aria-label={props.label}

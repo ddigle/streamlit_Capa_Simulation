@@ -3,6 +3,7 @@ import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CHART_TEXT, PlotlyFigure, type ChartPress } from './PlotlyFigure.tsx'
 import type { FigurePayload, PlotlyEngine } from './types.ts'
+import { chartReleases } from '../shell/chartRetention.ts'
 
 type Observed = { callback: ResizeObserverCallback; target: Element | null }
 const observers: Observed[] = []
@@ -247,6 +248,29 @@ describe('그림 감싸개', () => {
     expect(presses).toHaveLength(1)
     view.unmount()
     expect(engine.purge).toHaveBeenCalledTimes(1)
+  })
+
+  it('그림 예산이 숨은 그림을 걷으면(칸의 걷기) 엔진 그림만 걷고, 다시 보이면 같은 그림 값으로 처음부터 다시 그린다', async () => {
+    const { engine, handlers } = fakeEngine()
+    const shown = figure('light')
+    const ui = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <PlotlyFigure figure={shown} label="그림" loadEngine={async () => engine} />
+      </Activity>
+    )
+    const view = render(ui('visible'))
+    await resize(800)
+    const plot = view.container.querySelector('.capa-chart-plot')
+    view.rerender(ui('hidden'))
+    await resize(0)
+    expect(plot && chartReleases.get(plot)?.()).toBe(true)
+    expect(engine.purge).toHaveBeenCalledTimes(1)
+    expect(plot && chartReleases.get(plot)?.()).toBe(false)
+    view.rerender(ui('visible'))
+    await resize(800)
+    expect(engine.react).toHaveBeenCalledTimes(2)
+    expect(handlers.plotly_click).toBeTypeOf('function')
+    expect(view.container.querySelector('.capa-chart')?.getAttribute('data-state')).toBe('drawn')
   })
 
   it('숨긴 채 닫힌 탭은 감싸개가 알 길이 없다 — 걷기는 바깥 틀의 닫힘 알림 몫(effect 는 숨길 때 이미 정리됨)', async () => {

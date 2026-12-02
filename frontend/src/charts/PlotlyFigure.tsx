@@ -5,8 +5,10 @@
 // 테마를 바꾸면 서버가 새 그림을 주고(색이 구워짐) 감싸개는 그것을 다시 그린다.
 // 바깥 틀은 떠난 탭을 <Activity hidden> 으로 살려 둔다 — 숨길 때 effect 가 정리되지만 DOM 은 문서에 남는다. 그래서 그린 상태는
 // effect 밖(ref)에 두고, 정리 때는 관찰과 귀 기울이기만 뗀다. 그림을 걷는(purge) 것은 상자가 문서에서 빠졌을 때(진짜 떠남)뿐이고,
-// 다시 보이면 처음부터 그리지 않고 한 번만 다시 맞춘다(설계 frontend 4-2 셋째 · 8-4).
+// 다시 보이면 처음부터 그리지 않고 한 번만 다시 맞춘다(설계 frontend 4-2 셋째 · 8-4). 그림 예산(shell/chartRetention — L05)이
+// 숨은 화면의 그림을 걷으면(releaseDrawing) 다시 보일 때 같은 그림 값으로 처음부터 다시 그린다.
 import { useEffect, useRef, useState } from 'react'
+import { chartReleases } from '../shell/chartRetention.ts'
 import './charts.css'
 import { firstHomeCellLink, type HomeCellLink } from './click.ts'
 import { loadPlotly } from './loader.ts'
@@ -67,6 +69,17 @@ function newRun(): Run {
     listening: false,
     sync: () => {},
   }
+}
+
+/** 숨은 그림을 걷는다(엔진 purge — 그림 · 귀 기울이기 · 엔진 상태). 그림 값(figure)은 남아 다시 보일 때 다시 그린다. 걷었으면 참. */
+function releaseDrawing(current: Run, root: PlotlyRoot): boolean {
+  if (!current.engine || !current.drawn) return false
+  current.engine.purge(root)
+  current.drawn = null
+  current.drawnWidth = 0
+  current.hiddenSinceDraw = false
+  current.listening = false
+  return true
 }
 
 function pointsOf(event: unknown): ChartPoint[] {
@@ -134,6 +147,8 @@ export function PlotlyFigure(props: PlotlyFigureProps) {
 
     // 숨었다 다시 보인 붙음 — 이미 그린 그림에 귀를 다시 기울인다(그리기는 step 이 폭 맞춤만 한다).
     if (current.drawn) listen(root)
+    // 그림 예산이 숨은 동안 부르는 걷기 — DOM 에 달아 둔다(숨으면 ref 가 떨어져도 칸은 문서에 남는다).
+    chartReleases.set(root, () => releaseDrawing(current, root))
 
     async function step(): Promise<void> {
       const wanted = current.figure
