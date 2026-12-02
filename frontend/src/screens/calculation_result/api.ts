@@ -57,6 +57,18 @@ export function useCalculationTab(source: Source, tab: TabSlug, conditions: TabC
   })
 }
 
+/** 알림에 싣기 큰 제외 목록 하나의 원본 CSV 주소(본문 펼침 「CSV 다운로드」 — 화면은 표시명, 파일은 원본). 목록은 조회기간
+ * 전체라 계산 대상 · 조회기간만 싣는다. */
+export function listFileHref(source: Source, tab: string, index: number): string {
+  const params = new URLSearchParams()
+  if (source.revision) params.set('source', sourceText(source.revision))
+  if (source.period) {
+    params.set('from', String(source.period[0]))
+    params.set('to', String(source.period[1]))
+  }
+  return `${API_PREFIX}/views/calculation-result/${tab}/lists/${index}?${params.toString()}`
+}
+
 /** 그 탭 표의 파일 주소 — 서버가 누를 때 짓는다(화면은 표시명, 파일은 원본 · 거른 줄 전부). */
 export function tabFileHref(source: Source, tab: TabSlug, conditions: TabConditions, kind: 'csv' | 'xlsx'): string {
   return `${API_PREFIX}/views/calculation-result/${tab}.${kind}?${tabParams(source, tab, conditions, true).toString()}`

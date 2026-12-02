@@ -734,30 +734,14 @@ def unit_capacity_alerts(ctx: Context) -> tuple[list[dict[str, Any]], dict[str, 
     from capa_simulation.components.capacity_assumption_notice import (
         render_capacity_assumption_notice,
     )
-    from capa_simulation.components.exclusion_table import exclusion_export
     from capa_simulation.components.required_exclusion_notice import (
         CAPACITY_EXCLUSION_TITLE,
         alert_capacity_exclusions,
     )
     from capa_simulation.components.state_alerts import alert_table
-    from capa_simulation.services.display_order_scopes import PAGE_CALCULATION, TAB_UNIT_CAPACITY
-    from capa_simulation.services.unit_capacity import UNIT_CAPACITY_DIMENSIONS
 
     exclusions = ctx.summary.capacity_exclusions
-    exclusion_file = file_name(
-        ctx.source, f"Capa_Unit_Capacity_Exclusions_{ctx.start}_{ctx.end}.csv"
-    )
-    export = (
-        exclusion_export(
-            exclusions,
-            dimensions=UNIT_CAPACITY_DIMENSIONS,
-            display_order=ctx.display_order,
-            page=PAGE_CALCULATION,
-            tab=TAB_UNIT_CAPACITY,
-        )
-        if not exclusions.empty
-        else None
-    )
+    exclusion_file, export = capacity_exclusion_export(ctx)
     with alert_capture.captured(TITLE, VIEW) as notes:
         render_capacity_assumption_notice(
             ctx.summary.capacity_assumptions,
@@ -788,11 +772,39 @@ def unit_capacity_alerts(ctx: Context) -> tuple[list[dict[str, Any]], dict[str, 
     return notes, oversized
 
 
+def capacity_exclusion_export(ctx: Context) -> tuple[str, pd.DataFrame | None]:
+    """대당 Capa 제외 기준정보 목록의 (파일 이름, 원본 공정명 표) — 알림 표 · 본문 펼침 · 원본
+    CSV 가 같이 쓴다."""
+    from capa_simulation.components.exclusion_table import exclusion_export
+    from capa_simulation.services.display_order_scopes import PAGE_CALCULATION, TAB_UNIT_CAPACITY
+    from capa_simulation.services.unit_capacity import UNIT_CAPACITY_DIMENSIONS
+
+    exclusions = ctx.summary.capacity_exclusions
+    name = file_name(ctx.source, f"Capa_Unit_Capacity_Exclusions_{ctx.start}_{ctx.end}.csv")
+    if exclusions.empty:
+        return name, None
+    return name, exclusion_export(
+        exclusions,
+        dimensions=UNIT_CAPACITY_DIMENSIONS,
+        display_order=ctx.display_order,
+        page=PAGE_CALCULATION,
+        tab=TAB_UNIT_CAPACITY,
+    )
+
+
 def _list_block(
-    title: str, frame: pd.DataFrame, name: str, labels: Any, tab: str, index: int = 0
+    title: str,
+    frame: pd.DataFrame,
+    name: str,
+    labels: Any,
+    tab: str,
+    index: int = 0,
+    column_help: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
-    """알림에 싣기 큰 제외 목록 하나 — 본문 펼침에 그릴 표(화면은 표시명) · 파일 이름(원본)."""
+    """알림에 싣기 큰 제외 목록 하나 — 본문 펼침에 그릴 표(화면은 표시명) · 파일 이름(원본) ·
+    칸 머리 풍선(지금 `render_exclusion_table(column_help=…)` — 그 칸의 값을 어디서 고치는지)."""
     columns = [str(column) for column in frame.columns]
+    helps = dict(column_help or {})
     label_of = labels.label
     rows = []
     for record in frame.itertuples(index=False, name=None):
@@ -810,7 +822,14 @@ def _list_block(
         "tab": tab,
         "index": index,
         "columns": [
-            {"name": column, "label": column, "kind": "text", "align": "left"} for column in columns
+            {
+                "name": column,
+                "label": column,
+                "kind": "text",
+                "align": "left",
+                **({"help": helps[column]} if helps.get(column) else {}),
+            }
+            for column in columns
         ],
         "rows": rows,
         "height": "content" if len(rows) <= 16 else 560,
@@ -1048,34 +1067,15 @@ def required_alerts(ctx: Context) -> tuple[list[dict[str, Any]], list[dict[str, 
     """소요대수 탭의 알림(ST-15 · ST-21 · ST-22 · ST-01)과 알림에 싣기 큰 목록(본문 펼침 재료)."""
     from capa_simulation.components.required_exclusion_notice import (
         PERIOD_SCOPE,
-        alert_required_exclusions,
         alert_uncounted_demand,
-        plan_exclusion_lists,
         plan_side_counts,
     )
     from capa_simulation.services.required_equipment import count_required_exclusions
 
     summary = ctx.summary
     period = _alert_scope(_scope(ctx.source, (ctx.start, ctx.end)))
-    suffix = f"{ctx.start}_{ctx.end}"
     with alert_capture.captured(TITLE, VIEW) as notes:
-        route_lists = alert_required_exclusions(
-            summary.required_exclusions,
-            scope=period,
-            tab=REQUIRED_TAB,
-            display_order=ctx.display_order,
-            labels=ctx.labels,
-            file_suffix=suffix,
-            unsaved=_unsaved(ctx.source),
-        )
-        plan_lists = plan_exclusion_lists(
-            summary.load_exclusions,
-            summary.unrouted_loads,
-            display_order=ctx.display_order,
-            labels=ctx.labels,
-            file_suffix=suffix,
-            unsaved=_unsaved(ctx.source),
-        )
+        route_lists, plan_lists = _required_lists(ctx)
         alert_uncounted_demand(
             plan_side_counts(
                 count_required_exclusions(
@@ -1095,18 +1095,77 @@ def required_alerts(ctx: Context) -> tuple[list[dict[str, Any]], list[dict[str, 
     return notes, oversized
 
 
-def _oversized(ctx: Context, item: Any, index: int) -> dict[str, Any]:
+def _required_lists(ctx: Context) -> tuple[list[Any], list[Any]]:
+    """소요대수 탭 제외 목록 — (경로 쪽, 계획 쪽). 경로 쪽은 알림(ST-15 · ST-21 · ST-22)을 함께
+    내므로 부르는 쪽이 `alert_capture.captured` 안에서 부른다. 본문 펼침 번호는 둘을 이은 차례다."""
+    from capa_simulation.components.required_exclusion_notice import (
+        alert_required_exclusions,
+        plan_exclusion_lists,
+    )
+
+    summary = ctx.summary
+    suffix = f"{ctx.start}_{ctx.end}"
+    route_lists = alert_required_exclusions(
+        summary.required_exclusions,
+        scope=_alert_scope(_scope(ctx.source, (ctx.start, ctx.end))),
+        tab=REQUIRED_TAB,
+        display_order=ctx.display_order,
+        labels=ctx.labels,
+        file_suffix=suffix,
+        unsaved=_unsaved(ctx.source),
+    )
+    plan_lists = plan_exclusion_lists(
+        summary.load_exclusions,
+        summary.unrouted_loads,
+        display_order=ctx.display_order,
+        labels=ctx.labels,
+        file_suffix=suffix,
+        unsaved=_unsaved(ctx.source),
+    )
+    return list(route_lists), list(plan_lists)
+
+
+def _required_export(ctx: Context, item: Any) -> pd.DataFrame:
+    """소요대수 제외 목록 하나의 원본 공정명 표 — 본문 펼침 표 · 원본 CSV 가 같이 쓴다."""
     from capa_simulation.components.exclusion_table import exclusion_export
     from capa_simulation.services.display_order_scopes import PAGE_CALCULATION, TAB_REQUIRED
 
-    export = exclusion_export(
+    return exclusion_export(
         item.frame,
         dimensions=item.dimensions,
         display_order=ctx.display_order,
         page=PAGE_CALCULATION,
         tab=TAB_REQUIRED,
     )
-    return _list_block(item.title, export, item.file_name, ctx.labels, "required", index)
+
+
+def list_file(ctx: Context, tab: str, index: int) -> FileOut | None:
+    """제외 목록 원본 CSV(지금 `render_exclusion_table` 의 「CSV 다운로드」 — 파일은 원본 공정명 ·
+    `utf-8-sig`). 번호는 본문 펼침 덩이의 `index` 다. 그 목록이 없으면 None."""
+    if tab == "unit-capacity":
+        if index != 0:
+            return None
+        name, export = capacity_exclusion_export(ctx)
+    elif tab == "required":
+        with alert_capture.captured(TITLE, VIEW):
+            route_lists, plan_lists = _required_lists(ctx)
+        items = [*route_lists, *plan_lists]
+        if not 0 <= index < len(items):
+            return None
+        item = items[index]
+        name, export = item.file_name, _required_export(ctx, item)
+    else:
+        return None
+    if export is None:
+        return None
+    return FileOut(name, export.to_csv(index=False).encode("utf-8-sig"), CSV_MIME)
+
+
+def _oversized(ctx: Context, item: Any, index: int) -> dict[str, Any]:
+    export = _required_export(ctx, item)
+    return _list_block(
+        item.title, export, item.file_name, ctx.labels, "required", index, item.column_help
+    )
 
 
 def required_blocks(
@@ -1455,8 +1514,56 @@ def _ascii_name(name: str) -> str:
     return "".join(char if 32 <= ord(char) < 127 and char != '"' else "_" for char in name)
 
 
+def list_file_route(request: Any) -> Any:
+    """`GET /api/v1/views/calculation-result/<탭>/lists/<번호>` — 알림에 싣기 큰 제외 목록
+    하나의 원본 CSV(본문 펼침 「CSV 다운로드」). 질의는 화면 값 묶음(`source` · `from` · `to`)
+    뿐이다 — 목록은 조회기간 전체라 공정 · 보기 조건을 따르지 않는다."""
+    from capa_simulation.api.app import refusal
+
+    tab = str(request.path_params["name"])
+    if tab not in ("unit-capacity", "required"):
+        return refusal(
+            404, "not_found", "제외 목록이 있는 탭이 아닙니다(unit-capacity · required)."
+        )
+    opened = _open(request)
+    if not isinstance(opened, tuple):
+        return opened
+    source, selected = opened
+    if source is None:
+        return refusal(409, "no_official", "공식버전이 없어 표가 없습니다.")
+    ctx = open_context(source, selected)
+    if ctx.error is not None:
+        return refusal(409, "stopped", ctx.error)
+    made = list_file(ctx, tab, int(request.path_params["index"]))
+    if made is None:
+        return refusal(409, "no_table", "이 조건에는 내려받을 목록이 없습니다.")
+    return _attachment(made)
+
+
+def _attachment(made: FileOut) -> Any:
+    from urllib.parse import quote
+
+    from starlette.responses import Response
+
+    return Response(
+        made.data,
+        media_type=made.media_type,
+        headers={
+            # 이름에 한글이 들 수 있어 RFC 5987 꼴을 함께 싣는다 — 머리는 latin-1 이라 맨 이름은
+            # 한글을 `_` 로 바꾼 꼴이다.
+            "Content-Disposition": (
+                f'attachment; filename="{_ascii_name(made.name)}"; '
+                f"filename*=UTF-8''{quote(made.name)}"
+            )
+        },
+    )
+
+
 def routes() -> list[Any]:
     """`/api/v1` 아래에 꽂는 산출 결과 창구(모르는 주소 404 보다 앞)."""
     from starlette.routing import Route
 
-    return [Route(VIEW_PATH, calculation_result_route, methods=["GET"])]
+    return [
+        Route(VIEW_PATH, calculation_result_route, methods=["GET"]),
+        Route(f"{VIEW_PATH}/lists/{{index:int}}", list_file_route, methods=["GET"]),
+    ]

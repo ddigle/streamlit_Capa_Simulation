@@ -16,7 +16,7 @@ import { sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { tabFileHref, useCalculationTab, type TabConditions, type TabSlug } from './api.ts'
+import { listFileHref, tabFileHref, useCalculationTab, type TabConditions, type TabSlug } from './api.ts'
 import './calc.css'
 import {
   DownloadButton,
@@ -140,7 +140,7 @@ function HeadingRow(props: {
   )
 }
 
-function Lists(props: { lists: ListBlock[] | undefined }) {
+function Lists(props: { lists: ListBlock[] | undefined; source: Source; csvLabel: string | undefined }) {
   const [open, setOpen] = useScreenValue<Record<string, boolean>>(SCREEN, 'lists.open', {})
   return (
     <>
@@ -154,6 +154,15 @@ function Lists(props: { lists: ListBlock[] | undefined }) {
             open={open[key] ?? false}
             onToggle={(value) => setOpen({ ...open, [key]: value })}
           >
+            {/* 지금 render_exclusion_table — 원본 CSV 단추 → (표 도구 막대 띄움) → 표시명 표. */}
+            <div className="calc-list-tools">
+              <DownloadButton
+                name={`download_exclusion_list_${key}_csv`}
+                label={props.csvLabel ?? 'CSV 다운로드'}
+                href={listFileHref(props.source, list.tab, list.index)}
+                file={list.file}
+              />
+            </div>
             <DataTable screen={SCREEN} name={`list_${key}`} table={list} label={list.title} />
           </Expander>
         )
@@ -348,7 +357,7 @@ export default function CalculationResult() {
       ) : null}
       <section className="calc-body" role="tabpanel" aria-label={label} data-busy={query.isFetching || undefined}>
         {error ? <ErrorMark error={error} /> : null}
-        <Lists lists={lists} />
+        <Lists lists={lists} source={source} csvLabel={texts?.csv} />
         {stepEmpty ? <p className="capa-empty-line">{stepEmpty}</p> : null}
         {heading && texts ? (
           <HeadingRow

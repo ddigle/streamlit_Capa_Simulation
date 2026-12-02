@@ -18,6 +18,7 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import numpy as np
 import pandas as pd
@@ -339,6 +340,68 @@ def test_files_are_the_filtered_table_with_the_page_names(host: Any) -> None:
     assert "Capa_Effective_Process_Capacity_" in dict(response.headers)["content-disposition"]
     response = http(host, "GET", f"{BASE}/securement.xlsx")
     assert response.status == 409
+
+
+def test_an_oversized_exclusion_list_downloads_its_original_csv(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """알림에 싣기 큰 제외 목록(본문 펼침)은 지금 `render_exclusion_table` 처럼 원본 CSV 단추를
+    든다 — 파일은 원본 공정명 · `utf-8-sig` · 펼침 덩이의 파일 이름, 화면 표는 표시명. 번호는 펼침
+    덩이의 `index`(경로 쪽 · 계획 쪽을 이은 차례)."""
+    import csv
+    import io
+
+    from capa_simulation.application_bootstrap import ensure_initial_scenario
+    from capa_simulation.persistence.repository import DuckDBScenarioRepository
+
+    # 내장 시드에는 제외 목록이 없다 — UPEH 0 인 줄 셋을 둔 리비전을 지어 그 리비전으로 연다
+    # (대당 Capa 제외 · 그 경로가 소요대수에서 빠짐).
+    repository = DuckDBScenarioRepository(settings.DUCKDB_PATH)
+    release = ensure_initial_scenario(repository).release
+    assert release is not None
+    base = repository.load_revision(release.revision_id)
+    tables = {name: frame.copy() for name, frame in base.tables.items()}
+    tables["RQ_UPEH"].loc[tables["RQ_UPEH"].index[:3], "UPEH"] = 0
+    saved = repository.save_revision(
+        base.scenario.scenario_id, tables, base.preset, revision_name="제외 목록 시험"
+    )
+    source = f"source=revision:{saved.revision.revision_id}"
+    monkeypatch.setattr(alerts, "TABLE_ROW_LIMIT", 0)
+    for tab, block_tab in (("unit-capacity", "대당 Capa"), ("required", "소요대수")):
+        _status, body = _json(host, f"{BASE}/{tab}?{source}")
+        lists = body["data"]["blocks"][f"calculation_result@{block_tab}/lists"]["items"]
+        assert lists, tab
+        for item in lists:
+            response = http(host, "GET", f"{BASE}/{tab}/lists/{item['index']}?{source}")
+            assert response.status == 200, (tab, item["index"])
+            assert response.body.startswith("\ufeff".encode())
+            disposition = dict(response.headers)["content-disposition"]
+            assert disposition.endswith(quote(item["file"]))
+            rows = list(csv.reader(io.StringIO(response.body.decode("utf-8-sig"))))
+            assert rows[0] == [column["name"] for column in item["columns"]]
+            want = [
+                ["" if cell["value"] is None else str(cell["value"]) for cell in row]
+                for row in item["rows"]
+            ]
+            assert [[str(cell) for cell in row] for row in rows[1:]] == want
+    assert http(host, "GET", f"{BASE}/unit-capacity/lists/1?{source}").status == 409
+    assert http(host, "GET", f"{BASE}/securement/lists/0?{source}").status == 404
+
+
+def test_the_exclusion_list_carries_the_page_column_help() -> None:
+    """본문 펼침 표 칸 머리 풍선은 지금 `render_exclusion_table(column_help=…)` 글 그대로다."""
+    frame = pd.DataFrame({"공정": ["A"], "누락 기준정보": ["RQ_UPEH"]})
+
+    class Labels:
+        def label(self, value: object) -> str:
+            return f"표시 {value}"
+
+    block = view._list_block(
+        "목록", frame, "목록.csv", Labels(), "required", 2, {"누락 기준정보": "고칠 곳"}
+    )
+    assert [column.get("help") for column in block["columns"]] == [None, "고칠 곳"]
+    assert block["rows"][0][0] == {"value": "A", "text": "표시 A"}
+    assert block["index"] == 2 and block["file"] == "목록.csv"
 
 
 def test_the_view_refuses_with_a_readable_reason(host: Any) -> None:

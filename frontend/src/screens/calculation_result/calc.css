@@ -41,6 +41,11 @@
 }
 
 /* ---------------------------------------------------------------- 표 제목 줄(table_heading_row — 35px) */
+/* 제외 목록 펼침 안 원본 CSV 단추 줄 — 표 도구 막대가 단추에 닿지 않게 띄운다(지금 toolbar_clearance). */
+.calc-list-tools {
+  display: flex;
+  margin: 0 0 8px;
+}
 .calc-heading {
   display: flex;
   flex-wrap: wrap;
