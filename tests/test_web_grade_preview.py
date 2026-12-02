@@ -29,6 +29,7 @@ import pytest
 from asgi_driver import http
 from sso_support import LOGINID, OTHER_LOGINID, use_config
 from test_web_equipment_tables import app  # noqa: F401 — 합성 fleet 사본의 설비 편집본 창구 앱
+from test_web_shared_rest import restore  # noqa: F401 — DB 경로 · 편집본 책 되돌림
 
 from capa_simulation import settings
 from capa_simulation.api import calc_entry, grade_preview, identity_gate, write_gate
@@ -368,6 +369,192 @@ def test_a_master_op_refused_only_by_the_preview_leaves_no_audit_line(
     assert events == [], "막힌 사람이 없다 — 감사 줄 없음"
     status, body = call(path, {"ops": cell}, None)
     assert status == 200, body
+
+
+def _table_call(
+    served: Any, method: str, path: str, body: Any, preview: str | None, extra: dict[str, str]
+) -> tuple[int, dict[str, Any]]:
+    headers = {"content-type": "application/json", "x-capa-tab": "tabPreview", **extra}
+    if preview is not None:
+        headers[PREVIEW] = preview
+    raw = b"" if body is None else json.dumps(body).encode("utf-8")
+    response = http(served, method, V + path, headers=headers, body=raw)
+    return response.status, json.loads(response.body)
+
+
+def _downtime_rows(served: Any, extra: dict[str, str]) -> tuple[str, dict[str, Any]]:
+    """편집본을 열고(미리 보기 없이) 비가동 일정 작은 편집표를 읽는다 — (편집본 번호, 표)."""
+    status, opened = _table_call(served, "POST", "/equipment/drafts", None, None, extra)
+    assert status == 200, opened
+    draft_id = str(opened["data"]["draft_id"])
+    path = f"/equipment/drafts/{draft_id}/tables/downtime"
+    status, read = _table_call(served, "GET", path, None, None, extra)
+    assert status == 200, read
+    return draft_id, read["data"]["table"]
+
+
+def test_a_small_table_put_refused_only_by_the_preview_is_refused_without_an_audit_line(
+    app: Any,  # noqa: F811 — 들인 픽스처
+    signed_in: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """지금 `_grade_kept` · `refuse_out_of_grade` — 열람으로 보는 실제 개발자의 비가동 일정
+    「편집본에 적용」 은 걷히고 보는 등급의 거절 글이 선다(말없이 200 · changed:false 가 아니다).
+    막힌 사람이 없어 감사 줄이 없고, 편집본은 그대로다. 실무자로 보면 비가동 일정은 그 등급 몫이라
+    든다."""
+    events: list[str] = []
+    monkeypatch.setattr(recorder, "record", lambda ev, **kw: events.append(ev))
+    draft_id, table = _downtime_rows(app, {})
+    path = f"/equipment/drafts/{draft_id}/tables/downtime"
+    rows = [{"at": index, "cells": list(row)} for index, row in enumerate(table["rows"])]
+    edited = [dict(row) for row in rows]
+    cells = list(edited[0]["cells"])
+    cells[-1] = "미리 보기 탐침"
+    edited[0] = {"at": 0, "cells": cells}
+    body = {"rows": edited, "version": table["version"]}
+
+    status, reply = _table_call(app, "PUT", path, body, grades.VIEWER, {})
+    assert status == 403 and reply["error"] == "grade", reply
+    assert reply["message"] == grades.refusal_text("equipment.downtime")
+    assert events == [], "막힌 사람이 없다 — 감사 줄 없음"
+    status, read = _table_call(app, "GET", path, None, None, {})
+    assert read["data"]["table"]["rows"] == table["rows"], "편집본은 그대로다"
+
+    status, reply = _table_call(app, "PUT", path, body, grades.EDITOR, {})
+    assert status == 200 and reply["data"]["changed"] is True, reply
+    assert events == []
+
+
+def _unscheduled_world(tmp_path: Path) -> tuple[Any, dict[str, str]]:
+    """`test_web_shared_rest` 의 EQ-NEW 세계 — 함께 넣기를 끄고 「운영 일정」 에만 넣은 새 호기는
+    「셋업 실무」 에서 일정 없음이다. (앱, 그 쌍 머리)."""
+    import pandas as pd
+    from starlette.applications import Starlette
+    from starlette.middleware import Middleware
+    from starlette.routing import Mount
+    from test_equipment_shared_drafts import _seeded
+    from test_web_shared_rest import _host
+
+    from capa_simulation.api import equipment_drafts, equipment_tables
+    from capa_simulation.api.equipment_scenarios import EquipmentPairGate
+    from capa_simulation.api.identity_gate import RequestIdentityGate
+    from capa_simulation.persistence.equipment_repository import (
+        DuckDBEquipmentRepository,
+        EquipmentSaveRequest,
+    )
+
+    database = tmp_path / "equipment.duckdb"
+    _seeded(database)
+    repository = DuckDBEquipmentRepository(database)
+    release = repository.latest_equipment_release()
+    assert release is not None
+    repository.clone_equipment_scenario(
+        release.schedule_revision_id, name="셋업 실무", created_by=None
+    )
+    session = repository.load_official_snapshot()
+    assert session is not None and session.schedule is not None
+    records = session.equipment.to_dict("records")
+    new_unit = {**records[0], "설비명": "EQ-NEW", "X좌표": 80.0}
+    equipment = pd.DataFrame([*records, new_unit], columns=session.equipment.columns)
+    downtime = pd.concat(
+        [
+            session.downtime,
+            pd.DataFrame(
+                {
+                    "설비명": ["EQ-NEW"],
+                    "비가동유형": ["고장"],
+                    "시작일": [pd.Timestamp("2026-09-01")],
+                    "종료일": [pd.Timestamp("2026-09-03")],
+                    "상세사유": [None],
+                    "비고": [None],
+                }
+            ),
+        ],
+        ignore_index=True,
+    )
+    repository.save_equipment(
+        EquipmentSaveRequest(
+            baseline=session.baseline,
+            equipment=equipment,
+            downtime=downtime,
+            equipment_scenario_id="operations",
+            base_common_revision_id=session.revision.revision_id,
+            base_schedule_revision_id=session.schedule.schedule_revision_id,
+            propagate_new_units=False,
+        )
+    )
+    setup = next(
+        item for item in repository.list_equipment_scenarios() if item.scenario_name == "셋업 실무"
+    )
+    _host(tmp_path, database)
+    routes = [*equipment_drafts.ROUTES, *equipment_tables.ROUTES]
+    served = EquipmentPairGate(Starlette(routes=[Mount(V, app=Starlette(routes=routes))]))
+    middle = Middleware(RequestIdentityGate)
+    return middle.cls(served, *middle.args, **middle.kwargs), {
+        "x-capa-eq": f"{setup.equipment_scenario_id}:"
+    }
+
+
+def test_downtime_for_an_unscheduled_unit_follows_the_screen_grade(
+    tmp_path: Path,
+    restore: Any,  # noqa: F811 — 들인 픽스처
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """지금 `_grade_kept` 의 일정 없는 호기 몫(`_pulls_unscheduled`) — 실무자로 보는 실제 개발자가
+    그 시나리오의 일정 없는 호기(EQ-NEW)에 비가동을 넣는 적용은 화면 등급으로 걷혀 보는 등급의
+    관리자 거절 글(감사 없음)이고 편집본에 들지 않는다. 실제 실무자는 같은 글에 감사 한 줄, 미리
+    보기를 끈 실제 개발자는 든다."""
+    from capa_simulation.api import equipment_drafts, equipment_tables
+    from capa_simulation.api.space_draft import STORE
+    from capa_simulation.auth import grade_store
+
+    events: list[str] = []
+    monkeypatch.setattr(recorder, "record", lambda ev, **kw: events.append(ev))
+    real_grade_of = grade_store.grade_of
+    monkeypatch.setattr(
+        grade_store,
+        "grade_of",
+        lambda cfg, loginid: (
+            grades.EDITOR if loginid == OTHER_LOGINID else real_grade_of(cfg, loginid)
+        ),
+    )
+    # 세계(저장소 씨앗 · 저장)는 켜짐 운영으로 바꾸기 전에 세운다(바꾼 뒤면 신원 없는 열람).
+    served, pair = _unscheduled_world(tmp_path)
+    signed_in = [LOGINID]
+    use_config()
+    monkeypatch.setattr(identity_gate, "gate_identity", lambda scope: _identity(signed_in[0]))
+    master_text = grades.refusal_text("equipment.save")
+
+    def attempt(login: str, preview: str | None) -> tuple[int, dict[str, Any], list[list[str]]]:
+        signed_in[0] = login
+        equipment_drafts.BOOK.clear()
+        equipment_tables.clear()
+        STORE.clear()
+        draft_id, table = _downtime_rows(served, pair)
+        assert table["readOnly"] is None
+        path = f"/equipment/drafts/{draft_id}/tables/downtime"
+        rows = [{"at": index, "cells": list(row)} for index, row in enumerate(table["rows"])]
+        rows.append({"at": None, "cells": ["EQ-NEW", "고장", "2026-10-01", "2026-10-02", "", ""]})
+        body = {"rows": rows, "version": table["version"]}
+        status, reply = _table_call(served, "PUT", path, body, preview, pair)
+        _status, read = _table_call(served, "GET", path, None, None, pair)
+        return status, reply, read["data"]["table"]["rows"]
+
+    status, reply, rows = attempt(LOGINID, grades.EDITOR)
+    assert status == 403 and reply["error"] == "grade", reply
+    assert reply["message"] == master_text
+    assert events == [], "미리 보기로만 막혔다 — 감사 줄 없음"
+    assert not any(row[0] == "EQ-NEW" for row in rows), "편집본에 들지 않는다"
+
+    status, reply, rows = attempt(OTHER_LOGINID, None)
+    assert status == 403 and reply["message"] == master_text, reply
+    assert events == ["authz_fail_grade"], "실제 등급이 모자란 누름 — 감사 한 줄"
+    assert not any(row[0] == "EQ-NEW" for row in rows)
+
+    status, reply, rows = attempt(LOGINID, None)
+    assert status == 200 and reply["data"]["changed"] is True, reply
+    assert any(row[0] == "EQ-NEW" for row in rows)
+    assert events == ["authz_fail_grade"]
 
 
 # --------------------------------------------------------------------------- 글 묶기

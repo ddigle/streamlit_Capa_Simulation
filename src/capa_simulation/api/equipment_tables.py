@@ -15,7 +15,8 @@
   · 거름 값. 「편집본에 적용」 은 표 통째로 받아 편집본 비가동 일정을 바꾼다(`_remember_edits` —
   내용이 그대로면 세대 · 되돌리기를 건드리지 않고, 바뀌면 표의 되돌리기를 비우고 그 사실을 알린다).
   등급(`equipment.downtime`)과 「일정 없는 호기에 비가동을 새로 넣기」(`_pulls_unscheduled` — 관리자
-  몫)는 창구 앞에서 거절한다(거절 한 번 = 감사 한 줄).
+  몫)는 화면 등급으로 창구 앞에서 거절한다(지금 `_grade_kept` · `refuse_out_of_grade` — 실제 등급도
+  모자라면 감사 한 줄, 「이 등급으로 보기」 로만 막혔으면 감사 없이 보는 등급의 글).
 - **일괄 삭제**(`POST …/tables/downtime/delete`): 「삭제 확정」 — 적용 전 편집을 먼저 넣고(지금 제출
   차례) `plan_deletion` → `apply_deletion`, 방금 지운 행을 남겨 「한 단계 되돌리기」 가 표 단계
   밑에서 되살린다.
@@ -234,11 +235,12 @@ def _action_of(target: str) -> str:
 
 
 def _require(action: str) -> None:
-    """쓰기 창구 앞 등급 — 거절 한 번 = 감사 한 줄(`write_gate.grade_refusal`), 403 과 지금 거절
-    글."""
-    from capa_simulation.api.write_gate import grade_refusal
+    """쓰기 창구 앞 등급 — 화면 등급 판정(`write_gate.screen_refusal` — 지금 `refuse_out_of_grade`):
+    실제 등급도 모자라면 감사 한 줄과 그 동작 글, 「이 등급으로 보기」 로만 막혔으면 감사 없이 보는
+    등급의 같은 글. 둘 다 403 이다. 이 창구들은 모두 화면의 누름이다."""
+    from capa_simulation.api.write_gate import screen_refusal
 
-    refused = grade_refusal(action)
+    refused = screen_refusal(action)
     if refused is not None:
         raise TableError(403, *refused)
 
@@ -463,9 +465,14 @@ def _pulls_unscheduled(item: EquipmentDraft, before: pd.DataFrame, after: pd.Dat
     return bool(_names_among(after, unscheduled) - _names_among(before, unscheduled))
 
 
-def _guard_frames(item: EquipmentDraft, frames: Frames) -> Frames:
-    """지금 `_grade_kept` — 화면 등급 밖 표의 변경을 걷는다. 비가동 일정만 고치는 등급이 일정 없는
-    호기에 비가동을 넣으면 거절한다(창구 앞 거절 — 감사 한 줄)."""
+def _guard_frames(item: EquipmentDraft, frames: Frames) -> tuple[Frames, list[dict[str, Any]]]:
+    """지금 `_grade_kept` — 화면 등급 밖 표의 변경을 걷는다. 비가동 일정만 고치는 등급(화면 등급)이
+    일정 없는 호기에 비가동을 넣으면 비가동 일정 변경을 통째 걷는다. 걷은 것이 있으면 거절을 한 번
+    알린다(`write_gate.screen_refusal` — 지금 `refuse_out_of_grade`): 걷고 남은 변경이 없으면 403
+    으로 거절하고, 남은 변경이 있으면 그것을 넣으며 거절 알림 하나를 돌려준다.
+
+    (걷은 편집본, 알림)을 돌려준다."""
+    from capa_simulation.api.write_gate import screen_refusal
     from capa_simulation.components.equipment_data_workspace import (
         _POSITION_ACTIONS,
         same_frame_content,
@@ -474,14 +481,29 @@ def _guard_frames(item: EquipmentDraft, frames: Frames) -> Frames:
     current = item.state.frames
     allowed = tuple(_allowed(action) for action in _POSITION_ACTIONS)
     if all(allowed):
-        return frames
+        return frames, []
     kept = list(frames)
+    refused: str | None = None
     for position, ok in enumerate(allowed):
         if not ok and not same_frame_content(current[position], frames[position]):
             kept[position] = current[position]
+            refused = refused or _POSITION_ACTIONS[position]
     if allowed[2] and not allowed[1] and _pulls_unscheduled(item, current[2], kept[2]):
-        _require(_action_of(TARGET_MASTER))
-    return kept[0], kept[1], kept[2]
+        kept[2] = current[2]
+        refused = refused or _action_of(TARGET_MASTER)
+    guarded = (kept[0], kept[1], kept[2])
+    if refused is None:
+        return guarded, []
+    code, text = screen_refusal(refused) or ("grade", _refusal_text_of(refused))
+    if all(same_frame_content(old, new) for old, new in zip(current, guarded, strict=True)):
+        raise TableError(403, code, text)
+    return guarded, [_notice("error", text)]
+
+
+def _refusal_text_of(action: str) -> str:
+    from capa_simulation.auth import grades
+
+    return grades.refusal_text(action)
 
 
 def _rebuild(
@@ -525,10 +547,9 @@ def _apply_rows(
             item.context.stale_lock or "낡은 세션에서는 비가동 일정을 고칠 수 없습니다.",
         )
     keep = keep_undo and _lines_up(item, before, after, origins)
-    guarded = _guard_frames(item, (current[0], current[1], after))
+    guarded, notices = _guard_frames(item, (current[0], current[1], after))
     if same_frame_content(before, guarded[2].reset_index(drop=True)):
-        return False, []
-    notices: list[dict[str, Any]] = []
+        return False, notices
     undo = item.state.undo
     if not keep and undo:
         notices.append(_notice("info", UNDO_CLEARED))
@@ -589,11 +610,12 @@ def delete_rows(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]
         if not plan.target_count:
             notices.append(_notice("info", NOTHING_CHOSEN))
             return {"deleted": 0, "notices": notices, "table": table_payload(item), **_side(item)}
-        frames = apply_deletion(item.state.frames, plan)
+        guarded, refusals = _guard_frames(item, apply_deletion(item.state.frames, plan))
+        notices.extend(refusals)
         undo = item.state.undo
         if undo:
             notices.append(_notice("info", UNDO_CLEARED))
-        _rebuild(item, _guard_frames(item, frames), undo=())
+        _rebuild(item, guarded, undo=())
         lane(item.handle.draft_id).removed = plan.removed
         samples = ", ".join(plan.sample_keys())
         more = " 외" if plan.target_count > len(plan.sample_keys()) else ""
@@ -629,8 +651,10 @@ def undo(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
                 _require(_action_of(TARGET_DOWNTIME))
                 _changed, notices = _apply_rows(item, body)
             restored, skipped = restore_rows(item.state.frames, removed)
+            guarded, refusals = _guard_frames(item, restored)
+            notices = [*notices, *refusals]
             held.removed = None
-            _rebuild(item, _guard_frames(item, restored))
+            _rebuild(item, guarded)
             message = RESTORED + (RESTORED_SKIPPED.format(count=skipped) if skipped else "")
             after = equipment_drafts._rows_by_id(item.view, item.state.loaded)
             return {
@@ -902,7 +926,7 @@ def apply_import(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any
             payload = _review_payload(fresh, token)
             payload["notices"].append(_notice("info", REVIEW_REFRESHED))
             return {"applied": False, "review": payload}
-        guarded = _guard_frames(item, review.candidate)
+        guarded, refusals = _guard_frames(item, review.candidate)
         step = whole_step("엑셀·CSV 넣기", state)
         before = set(grid_index(frames[1], state.saved[1], state.renames.units).ids)
         after = grid_index(guarded[1], state.saved[1], state.renames.units)
@@ -920,7 +944,7 @@ def apply_import(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any
         return {
             "applied": True,
             "message": text,
-            "notices": [_notice("success" if count else "info", text)],
+            "notices": [*refusals, _notice("success" if count else "info", text)],
             "draft": payload,
         }
 
