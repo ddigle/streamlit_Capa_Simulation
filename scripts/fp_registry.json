@@ -5016,6 +5016,142 @@
       ]
      },
      "today": "free"
+    },
+    {
+     "id": "available_equipment_status@Summary/gap.alerts",
+     "kind": "alerts",
+     "tab": "Summary",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page",
+      "session": {
+       "equipment_summary_tab__remembered": ":material/compare_arrows: Static 대비 일정"
+      }
+     },
+     "producer": "Static 대비 일정 회차 — 머리 넷(SB-19 · SB-20 · EQ-04 · EQ-12) + availability_gap_panel 의 EQ-07 · EQ-08 · EQ-06(_report_unmatched) · EQ-20 · EQ-22(report_unit_notices) · EQ-23(_report_manual_cells)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/gap",
+      "block": "available_equipment_status@Summary/gap.alerts"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/gap.figure",
+     "kind": "figure",
+     "tab": "Summary",
+     "apptest": {
+      "source": "figure",
+      "order": 0,
+      "session": {
+       "equipment_summary_tab__remembered": ":material/compare_arrows: Static 대비 일정"
+      }
+     },
+     "producer": "availability_gap_figure.build_availability_gap_figure(sheet_view(get_availability_sheet(…, 반사실 없음))) — 「가용대수 비교」 전체 합계",
+     "api": {
+      "path": "/api/v1/views/available-equipment/gap",
+      "block": "available_equipment_status@Summary/gap.figure"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/gap.sheet.labels",
+     "kind": "figure",
+     "tab": "Summary",
+     "apptest": {
+      "source": "figure",
+      "order": 0,
+      "count": 2,
+      "session": {
+       "equipment_summary_tab__remembered": ":material/compare_arrows: Static 대비 일정",
+       "equipment_gap_result_view_v1": "분류별 내역"
+      }
+     },
+     "producer": "availability_sheet_canvas.build_availability_sheet_canvas(…).labels — 「분류별 내역 › 시트」 라벨 칸(고른 칸 없음)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/gap",
+      "block": "available_equipment_status@Summary/gap.sheet.labels",
+      "query": {
+       "result": "분류별 내역"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/gap.sheet.months",
+     "kind": "figure",
+     "tab": "Summary",
+     "apptest": {
+      "source": "figure",
+      "order": 1,
+      "count": 2,
+      "session": {
+       "equipment_summary_tab__remembered": ":material/compare_arrows: Static 대비 일정",
+       "equipment_gap_result_view_v1": "분류별 내역"
+      }
+     },
+     "producer": "availability_sheet_canvas.build_availability_sheet_canvas(…).months ← get_availability_sheet(실제 · 비가동만 비운 반사실 · Static 세 표 · 입력 비가동) — 9행 시트 달 칸(customdata 달 · 행 · 풍선)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/gap",
+      "block": "available_equipment_status@Summary/gap.sheet.months",
+      "query": {
+       "result": "분류별 내역"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/gap.units",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "session": {
+       "equipment_summary_tab__remembered": ":material/compare_arrows: Static 대비 일정",
+       "equipment_gap_result_view_v1": "분류별 내역",
+       "equipment_gap_detail_mode_v2": "호기 목록"
+      }
+     },
+     "producer": "availability_gap_panel._unit_table(_scoped_contributions(get_monthly_equipment_contributions)) — 「분류별 내역 › 호기 목록」(분류 거름 없음)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/gap",
+      "block": "available_equipment_status@Summary/gap.units",
+      "query": {
+       "result": "분류별 내역",
+       "detail": "호기 목록"
+      }
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "index": "hidden"
+     }
+    },
+    {
+     "id": "available_equipment_status@Summary/gap.check",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "session": {
+       "equipment_summary_tab__remembered": ":material/compare_arrows: Static 대비 일정",
+       "equipment_gap_result_view_v1": "확보율 교차검증"
+      }
+     },
+     "producer": "availability_gap_panel._render_securement_cross_check ← get_securement_cross_check(비교 키 · 시나리오 키 · 입력 비가동) — 「확보율 교차검증」 표(Static 대체 공정 뺌)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/gap",
+      "block": "available_equipment_status@Summary/gap.check",
+      "query": {
+       "result": "확보율 교차검증"
+      }
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "index": "hidden"
+     }
     }
    ]
   },
@@ -6513,7 +6649,9 @@
   "available_equipment_status@Summary/card": "Summary 사이드바 카드 자료(공정 선택지 · 필터 · 기간). 지금 앱 공정 고르기는 공용 공정 팝업(components.process_field.render_process_filter — 위젯이 아니라 팝업 문맥 글)이라 AppTest 지문 뜨기 밖이다. 공정 표시명은 같은 표시명 규칙으로 짓는 process.table(공정별 내역 — 보이는 글 견줌)이, 공정으로 좁히기는 서버 시험 test_web_available_equipment::test_a_filter_narrows_the_weekly_count 가 본다",
   "required_shortening/cumulative": "누적 진척 띠 · 설정 팝업 자료. 합성 표본은 기록이 없어 띠는 React 가 박은 글(기록 없음 · 최종 목표 미지정 — parts.test.tsx)뿐이고, 기록 · 목표 쓰기와 다시 읽기는 서버 시험(test_web_required_shortening::test_records_and_the_goal_check_what_was_seen)과 브라우저 점검(browse_check — 654일 · 26-W26 목표 저장 뒤 띠)이 지킨다",
   "required_shortening/board.table": "보드 안 table · imminent.table 과 같은 객체를 따로 실은 덩이(shortening_view board_view). 등록표는 React 가 그리는 board 안 자리(required_shortening/board.table · board.imminent 의 pick)를 견준다(F9). 보드의 남은 칸 — 보드 제목 · 카드 차례 고르기 글 · 기한 임박 문턱(30 · 365)과 상자 이름(「기한 임박 n대 — …」 — 지금 앱은 펼침 이름표라 지문 뜨기 밖)이고 브라우저 점검(rs-shortening browse_check imminent)이 본다",
-  "required_shortening/board.imminent": "board.table 과 같은 까닭 — React 는 board 안 imminent.table 을 그린다(F9)"
+  "required_shortening/board.imminent": "board.table 과 같은 까닭 — React 는 board 안 imminent.table 을 그린다(F9)",
+  "available_equipment_status@Summary/gap.card": "Static 대비 일정 사이드바 카드 재료(공정 선택지 · 호기 필터 컬럼 · 값 · 분류). 선택지 글은 지금 패널과 같은 unique_format_func 이고, 호기 필터 · 분류 거름은 서버 시험 tests/test_web_availability_gap.py(test_a_unit_filter_marks_the_row_and_blanks_static · test_the_unit_list_says_the_input_is_not_in_the_list)가 본다",
+  "available_equipment_status@Summary/gap.evidence": "근거 카드(고른 칸이 있을 때만 표 · 식 줄). 첫 화면은 빈 자리 — 칸 근거는 지금 패널 함수(_static_sum_line · _gap_line · _schedule_available_line · _schedule_lines)를 그대로 부르고 서버 시험 test_a_clicked_schedule_cell_shows_the_input_line_and_says_the_overflow · test_static_and_gap_cells_show_their_own_cards 가 본다"
  },
  "form": {
   "admin_area/extra_process": "부대공정 판 상태 · 잠금 · 단추 글 — 합성 표본은 판이 없어 고정 글만 선다",
@@ -6544,6 +6682,12 @@
   "required_shortening/highlight": "강조 공정 — 첫 화면은 없음",
   "required_shortening/qual.example": "Qual 계산기 예시 행 여부(참 · 거짓)",
   "required_shortening/qual.units.empty": "빈 결과 글 — 첫 화면은 없음",
-  "required_shortening/save": "저장 확인 표지(token) · 거절 칸 — 업무 값 없음"
+  "required_shortening/save": "저장 확인 표지(token) · 거절 칸 — 업무 값 없음",
+  "available_equipment_status@Summary/gap.row": "전환 줄 꼴 — 고른 조회 결과 · 표시 · 줄 끝 풍선 글 · 오른쪽 끝 표지 · 내려받기 파일 이름",
+  "available_equipment_status@Summary/gap.lines": "멈춤 · 빈 상태 회색 한 줄(고정 글 — Cut-off 없음 · 월 없음 · 표시할 값 없음 등)",
+  "available_equipment_status@Summary/gap.mark": "호기 없음 표지(고정 글 + 풍선)",
+  "available_equipment_status@Summary/gap.error": "「데이터 Error」 마크(글은 EQ-09 사건 알림으로)",
+  "available_equipment_status@Summary/gap.sheet.frame": "시트 틀 치수(라벨 · 달 칸 px · 스크롤바) · 범위 지문 · 고른 칸",
+  "available_equipment_status@Summary/gap.units.files": "호기 목록 내려받기 파일 이름"
  }
 }
