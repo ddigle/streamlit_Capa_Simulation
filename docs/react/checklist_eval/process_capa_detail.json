@@ -4,8 +4,8 @@
  "summary": {
   "다른 화면": 83,
   "장치": 14,
-  "통과": 70,
-  "장면": 12,
+  "통과": 71,
+  "장면": 11,
   "부분": 8,
   "코드": 2
  },
@@ -915,12 +915,13 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "",
+   "evidence": "지문 process_capa_detail/entry.options · conditions[겹친 표시명] 두 표본 같음 · 서버 시험 test_web_process_detail::test_picker_options_split_a_display_name_clashing_with_another_process(고치기 전 판 실패) · 브라우저(w4-fp-wide/out/clash.json — 판 「AVI (Shipping Inspection)」 · 값 칸 · 390/어둠, 콘솔 오류 0) · 시트 엑셀 이름은 창구 tools.downloads.xlsx.file_name 관측",
    "id": "test_process_capa_detail_page::test_a_clashing_display_name_downloads_under_the_picker_text",
    "confidence": "중",
-   "verdict": "장면",
-   "note": "표시명 겹침 — detail_file_names(unique_format_func) 같은 함수, 표본에 겹침 없음",
-   "sentence": "다른 공정의 원본 이름과 같은 표시명(Admin `Proc Rename`)을 단 공정은 두 파일 이름 끝이 값 칸 · 고르기 판과 같은 「표시명 (원본)」 이다 — 겹친 두 공정이 같은 이름으로 받아지지 않는다(2026-11-11 다음 배포 물음 보드 B3 뒤 (나) · 2차 보드 Q2"
+   "verdict": "통과",
+   "note": "통과 — 합성 표본에 겹침이 있다(Shipping Inspection → 표시명 「AVI」, AVI 는 따로 있는 공정). 4차 넓힌 지문이 찾은 고르기 판 · 공정 값 칸 어긋남을 고쳐 판 · 값 칸 · 시트 엑셀 파일 이름(「…_AVI_(Shipping_Inspection).xlsx」 — 관측)이 「표시명 (원본)」 으로 같다. 이 공정 단축 일정 CSV 는 그 공정에 설비 일정이 없어 서지 않아(창구 csv null) 이름은 관측하지 못했다 — 두 이름 모두 같은 함수(detail_file_names)라 코드로 본다",
+   "sentence": "다른 공정의 원본 이름과 같은 표시명(Admin `Proc Rename`)을 단 공정은 두 파일 이름 끝이 값 칸 · 고르기 판과 같은 「표시명 (원본)」 이다 — 겹친 두 공정이 같은 이름으로 받아지지 않는다(2026-11-11 다음 배포 물음 보드 B3 뒤 (나) · 2차 보드 Q2",
+   "by": "r4/fp-wide(4차 지문 넓히기)"
   },
   {
    "owner": "process_capa_detail",
