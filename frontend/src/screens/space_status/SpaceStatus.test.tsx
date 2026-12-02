@@ -145,6 +145,8 @@ let lockedDraft = false
 let floorLocked = false
 // 그 탭에 저장하지 않은 설비 편집이 있다(「변경을 버리고 불러오기」 확인 창구).
 let editsUnsaved = false
+// 층 편집기 창구가 그 사이 잠긴 쌍이라 편집기 없이 잠김 까닭을 싣는다.
+let editorLocked = false
 
 function envelope(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data, alerts: [], versions: {} }), {
@@ -171,6 +173,7 @@ beforeEach(() => {
   lockedDraft = false
   floorLocked = false
   editsUnsaved = false
+  editorLocked = false
   requested = []
   bodies = {}
   screenValues.setState({ values: {} })
@@ -252,6 +255,8 @@ beforeEach(() => {
       if (floor) {
         const kind = floor[2] === 'editor' ? 'editor' : 'viewer'
         const made = drawing(`space_layout_${kind}_${floor[1]}`, `${kind}|${floor[1]}|${pending ? 2 : 1}`)
+        if (kind === 'editor' && editorLocked)
+          return Promise.resolve(envelope({ editor: null, meta: { ...made.meta, editLocked: '「셋업 가속안」 r4에 다른 배치가 저장됐습니다' } }))
         if (stale) {
           Object.assign(made.meta, {
             session: {
@@ -433,6 +438,17 @@ describe('Space 현황 화면', () => {
     fireEvent.click(open)
     await waitFor(() => expect(notices.some((notice) => notice.code === 'SP-SWITCH' && notice.kind === 'success')).toBe(true))
     expect(requested.some((line) => line.includes('POST') && line.includes('/equipment-scenarios/edits/discard'))).toBe(true)
+  })
+
+  it('배치 편집을 켠 채 그 사이 잠긴 쌍 — 편집기 창구가 잠김 까닭을 실으면 편집을 끄고 보기로 다시 받는다', async () => {
+    const { view } = setup('C1-2F')
+    await waitFor(() => expect(view.getByTestId('capa-space-edit')).toBeTruthy())
+    editorLocked = true
+    fireEvent.click(view.getByTestId('capa-space-edit'))
+    await waitFor(() => expect(requested.some((line) => line.includes('/space/floors/C1-2F/editor'))).toBe(true))
+    // 편집이 꺼져 보기(살려 둔 질의)로 돌아온다 — 오류 상자 없이.
+    await waitFor(() => expect((view.getByTestId('capa-space-edit') as HTMLInputElement).checked).toBe(false))
+    expect(view.queryByRole('alert')).toBeNull()
   })
 
   it('FAB 블록 누름 — 도면이 다시 서기 전 옛 epoch 의 누름은 열지 않고, 지금 epoch 누름만 그 층을 연다', async () => {

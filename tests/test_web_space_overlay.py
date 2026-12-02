@@ -881,3 +881,19 @@ def test_an_own_assumption_save_moves_the_pinned_pair_to_the_new_revision(tmp_pa
     assert plain.apply(changes=[{**EQ02_MOVE, "x": 64}])["accepted"] is True
     _, again = plain.post("/space/draft/save", {"note": ""})
     assert again["saved"] is True and again["follow"] is None
+
+
+def test_a_kept_alive_editor_on_a_newly_locked_pair_answers_the_lock_not_a_refusal(
+    tmp_path: Path,
+) -> None:
+    """배치 편집을 켠 채 둔 탭이 그 사이 잠긴 쌍을 다시 물으면 거절(409) 대신 편집기 없이 잠김
+    까닭(`editLocked`)과 잠금 줄을 싣는다 — 화면이 편집을 끄고 보기로 다시 받는다(지금 화면은 잠기면
+    「배치 편집」 을 끈다)."""
+    api, _, _ = _api_lock(tmp_path)
+    answer = http(api.app, "GET", f"/api/v1/space/floors/{FLOOR}/editor", headers=api._headers())
+    assert answer.status == 200, answer.body
+    data = json.loads(answer.body)["data"]
+    assert data["editor"] is None
+    assert "r3에 다른 배치가 저장됐습니다" in data["meta"]["editLocked"]
+    assert data["meta"]["session"]["action"]["label"] == "최신 r3 불러오기"
+    assert data["meta"]["pending"] is True

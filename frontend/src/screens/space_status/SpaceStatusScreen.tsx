@@ -50,6 +50,7 @@ import { StButton, StCaption, StCheckbox, StNotice, StPopover, StRadio, StSelect
 import { invalidateSharedData } from '../../api/queries.ts'
 import { followPair, noteEquipmentEdits } from '../../api/equipmentScenario.ts'
 import { fetchEquipmentActivation } from '../../api/scenarioMgmt.ts'
+import { ApiError } from '../../api/client.ts'
 
 const SCREEN = 'space_status'
 const SHORTENING_SCREEN = 'required_shortening'
@@ -212,6 +213,18 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const focusQuery = focus && target.scope === 'floor' && focus.floor === target.floor && !editing ? focus : null
   const assets = useEditorAssets()
   const drawing = useDrawing(query, focusQuery)
+  // 배치 편집을 켠 채 둔 살려 둔 탭 — 그 사이 남이 그 시나리오에 다른 배치를 저장해 편집기 창구가 잠김(`meta.editLocked`, 옛 판
+  // 거절은 409 layout_locked)으로 답하면 편집을 끄고 보기로 다시 받는다. 지금 화면은 잠기면 「배치 편집」 을 끈 채 꺼진 칸으로
+  // 세우고 잠금 줄 · 저장 안 한 배치 상자(「배치 저장 잠김」 · 한 단계 불러오기)를 보인다.
+  const drawingError = drawing.error
+  const editLocked = Boolean(drawing.data?.meta.editLocked)
+  useEffect(() => {
+    const refused = drawingError instanceof ApiError && drawingError.status === 409 && drawingError.code === 'layout_locked'
+    if (!refused && !editLocked) return
+    // 서버가 알린 잠금(바깥 상태)에 편집 토글을 맞추는 동기화다.
+    // oxlint-disable-next-line react/set-state-in-effect
+    if (target.scope === 'floor') setFloorEdit(false)
+  }, [drawingError, editLocked, target.scope])
   const meta = drawing.data?.meta
   const call = drawing.data?.editor
   const epoch = typeof call?.data['epoch'] === 'string' ? call.data['epoch'] : null
@@ -282,6 +295,19 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     return () => document.removeEventListener('click', onClick)
   }, [])
   const summary = useDraftSummary(canEdit && Boolean(meta))
+  // 도면 답이 편집본을 다시 세웠거나(남의 저장 — 번호 · 세대가 바뀜) 층 배치 편집 잠김이 바뀌었으면 저장 안 한 배치 상자 재료도
+  // 다시 받는다(「배치 저장 잠김」 · 한 단계 불러오기 · 다시 얹은 건수). 표지마다 한 번만 — 상자 답이 표지를 바꾸지 않아 되돌지
+  // 않는다. 처음 표지는 상자가 처음 받으므로 건너뛴다.
+  const draftSign = meta
+    ? `${meta.draftId ?? ''}|${meta.generation}|${target.scope === 'floor' ? String(meta.toggles.edit.lock !== null) : 'fab'}`
+    : null
+  const seenSign = useRef<string | null>(null)
+  useEffect(() => {
+    if (draftSign === null || draftSign === seenSign.current) return
+    const first = seenSign.current === null
+    seenSign.current = draftSign
+    if (!first) void queries.invalidateQueries({ queryKey: ['space', 'draft'], refetchType: 'active' })
+  }, [draftSign, queries])
   // 배치 편집본이 미저장 ↔ 저장됨으로 바뀌면 사이드바 설비 시나리오 줄 배지 · 머리 띠 꼬리를 다시 묻는다(3차 eq-scenario).
   const draftPending = summary.data?.pending
   useEffect(() => {

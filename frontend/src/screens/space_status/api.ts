@@ -90,6 +90,7 @@ export type DrawingMeta = {
   generation: number
   rebuilt: string | null
   rebuiltShort?: string | null
+  editLocked?: string | null
   inactive?: { mark: string; reason: string; help: string } | null
   focusHidden?: { where: string; covered: string; hidden: string }
   layer?: FloorLayerMeta | null
@@ -133,7 +134,8 @@ export type ScreenLayer = {
   restNote: { icon: string; text: string; help: string } | null
 }
 
-export type Drawing = { editor: EditorCall; meta: DrawingMeta }
+/** 도면 답 — 층 편집기 창구는 그 사이 잠긴 쌍이면 편집기 없이(`editor` null) 잠김 까닭(`meta.editLocked`)을 싣는다. */
+export type Drawing = { editor: EditorCall | null; meta: DrawingMeta }
 
 export type TableColumn = { name: string; kind: 'text' | 'number' | 'percent' | 'checkbox'; help: string | null }
 export type FloorTable = { columns: TableColumn[]; rows: unknown[][]; floors: string[] }

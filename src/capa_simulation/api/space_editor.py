@@ -1877,6 +1877,21 @@ def floor_editor_route(request: Request) -> JSONResponse:
         key = parse_floor(str(request.path_params["floor"]))
         context = _context_from(request, editing=True)
         draft, rebuilt = _opened(context, create=False)
+        mode = _edit_mode(context, draft)
+        if not mode.layout_editable:
+            # 편집을 켠 채 둔 살려 둔 탭이 그 사이 잠긴 쌍(남이 그 시나리오에 다른 배치를
+            # 저장)을 묻는다 — 거절(409) 대신 편집기 없이 잠김 까닭을 실어 화면이 편집을 끄고
+            # 보기로 다시 받게 한다(지금 화면은 잠기면 「배치 편집」 을 끈 채 꺼진 칸으로 세운다).
+            meta = _meta(context, scope="floor", editing=False, floor=key)
+            return {
+                "editor": None,
+                "meta": {
+                    **meta,
+                    **_draft_meta(draft, rebuilt),
+                    **_floor_notes(context, key),
+                    "editLocked": mode.lock_reason or "배치를 고칠 수 없습니다.",
+                },
+            }
         call = floor_editor(context, key, draft)
         meta = _meta(context, scope="floor", editing=True, floor=key)
         return {
