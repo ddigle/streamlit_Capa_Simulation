@@ -9,7 +9,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
-import { followPair } from '../../api/equipmentScenario.ts'
+import { followPair, noteEquipmentEdits } from '../../api/equipmentScenario.ts'
 import { invalidateSharedData } from '../../api/queries.ts'
 import { newIdempotencyKey } from '../../api/write.ts'
 import type { AlertNote } from '../../api/types.ts'
@@ -163,6 +163,15 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     localEditsStore.getState().set(SCREEN, editors.length ? { page: TITLE, names: editors, top: SMALL_EDITS_TOP } : null)
   }, [baselineOpen, downtimeDirty])
   useEffect(() => () => localEditsStore.getState().set(SCREEN, null), [])
+  // 서버 편집본의 미저장(머리 수 · 못 읽은 칸)이 생기거나 사라지면 사이드바 미저장 배지 · 머리 띠 꼬리 · 확인 판정을 다시 묻는다.
+  // 화면 탭 점(dirty)은 적용 전 편집으로 먼저 서 있을 수 있어(비가동 일정만 고친 뒤 적용) 그 깃발만으로는 늦다(D1).
+  const serverUnsaved = Boolean(pending || summary?.overlay)
+  const lastUnsaved = useRef<boolean | null>(null)
+  useEffect(() => {
+    if (lastUnsaved.current === serverUnsaved) return
+    lastUnsaved.current = serverUnsaved
+    noteEquipmentEdits(queryClient)
+  }, [serverUnsaved, queryClient])
   useEffect(
     () => onDirty(Boolean(pending || summary?.overlay || baselineDirty || downtimeDirty)),
     [pending, summary, baselineDirty, downtimeDirty, onDirty],

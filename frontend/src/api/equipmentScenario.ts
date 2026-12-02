@@ -203,6 +203,8 @@ export function useEquipmentUnsaved(pair: Pair, enabled: boolean) {
 /** 설비 편집본(설비 마스터 · Space 배치)이 미저장 ↔ 저장됨으로 바뀐 때 — 사이드바 줄 배지 · 머리 띠 꼬리를 다시 묻게 한다. */
 export function noteEquipmentEdits(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: [...UNSAVED_KEY] })
+  // 시나리오 관리 · Space 의 「변경을 버리고 불러오기」 판정(…/edits)도 같은 미저장 셈이다.
+  void queryClient.invalidateQueries({ queryKey: ['scenario_management', 'equipment-edits'] })
 }
 
 // 쌍을 바꿔도 다시 받지 않는 질의(신원 · 가이드).
