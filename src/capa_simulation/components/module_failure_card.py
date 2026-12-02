@@ -100,7 +100,8 @@ def import_hint(exc: BaseException, *, module_id: str, folder: Path) -> str:
         )
     return (
         f"이 서버에 없는 패키지입니다: {head} — 담당자가 앱 관리자(개발자)에게 알리면 "
-        f"앱 관리자(개발자)가 정본 개발 에이전트에게 요청해(리뷰의 요청 칸) 코어 의존성에 넣습니다"
+        "앱 관리자(개발자)가 정본 개발 에이전트에게 요청해(리뷰 「사외 요청」 칸) "
+        "코어 의존성에 넣습니다"
         f"({GUIDE_DOCUMENT} 6장)."
     )
 
