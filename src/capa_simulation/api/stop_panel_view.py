@@ -18,7 +18,11 @@
   진단 줄 꼴은 지금 `page_failure_card.diagnostic_lines` 와 같다(화면 · 오류 · 위치) — 위치는
   파이썬 프레임 대신 브라우저가 보낸 부품 차례다.
 - **화면 이름 · 주소**는 브라우저 글을 믿지 않고 껍데기 선언(`shell_manifest.screens_by_id`)에서
-  고른다. 모르는 화면 id 는 id 그대로 적는다(모듈 화면 등).
+  고른다. 선언되지 않은 화면 id 는 고정 글(`UNDECLARED_SCREEN`)로 적고, 오류 종류도 알려진 이름
+  (`KNOWN_KINDS`) 밖이면 「Error」 로 접는다 — `page_failures` 의 실패 쌍(알림 지문)이 「코어 화면
+  수 × 예외 형식 수라 끝이 있다」 는 불변식을 지키고, 꾸민 화면 이름이 기록 · 알림에 서지 않게.
+  같은 (사람, 탭)이 짧은 사이에 거듭 보내면(`WINDOW_LIMIT` — 오류 고리 · 꾸민 요청) 새로 적지 않고
+  그 탭의 마지막 기록(참고 번호)으로 판을 세운다.
 - 개발자 상태 알림 `AD-22` 는 지금처럼 시작 점검 알림이 설 수 있는 서버(CD — `start_check_alert_
   possible`)에서만 서는데, 새 서버에는 아직 알림 상태 칸이 없어 싣지 않는다(시험 빌드 — 기록은
   같은 `page_failures` 에 남는다).
@@ -27,18 +31,49 @@
 from __future__ import annotations
 
 import logging
+import threading
+import time
+from collections import OrderedDict, deque
 from collections.abc import Mapping
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+if TYPE_CHECKING:
+    from capa_simulation.page_failures import PageFailure
+
 # 브라우저가 보내는 값의 상한 — 오류 종류 이름 · 첫 줄 · 위치 줄 수 · 줄 길이.
 KIND_LIMIT: Final = 80
 LINE_LIMIT: Final = 200
 FRAME_COUNT: Final = 12
+# 그대로 적는 오류 종류 — 브라우저 내장 오류와 새 앱이 던지는 이름. 그 밖은 「Error」.
+KNOWN_KINDS: Final = frozenset(
+    {
+        "Error",
+        "TypeError",
+        "ReferenceError",
+        "RangeError",
+        "SyntaxError",
+        "URIError",
+        "EvalError",
+        "AggregateError",
+        "InternalError",
+        "DOMException",
+        "ApiError",
+        "ChunkLoadError",
+    }
+)
+# 껍데기 선언에 없는 화면(모듈 화면 자리 등)을 적는 이름 — 브라우저가 보낸 id 는 서버 로그에만.
+UNDECLARED_SCREEN: Final = "모듈 화면"
+# 같은 (사람, 탭)의 짧은 사이 기록 상한과, 그 셈을 드는 탭 수 상한(오래된 탭부터 버린다).
+WINDOW_SECONDS: Final = 60.0
+WINDOW_LIMIT: Final = 10
+TAB_SLOTS: Final = 256
 _LOGGER = logging.getLogger(__name__)
+_LOCK = threading.Lock()
+_BY_TAB: OrderedDict[tuple[str, str], tuple[deque[float], PageFailure]] = OrderedDict()
 
 
 def _clip(value: Any, limit: int) -> str:
@@ -47,9 +82,38 @@ def _clip(value: Any, limit: int) -> str:
 
 
 def _kind(value: Any) -> str:
-    """오류 종류 이름 — 낱말 글자만(참고 줄 끝에 누구에게나 보이는 값이다). 비면 「Error」."""
+    """오류 종류 이름 — 낱말 글자만(참고 줄 끝에 누구에게나 보이는 값이다). 알려진 이름
+    (`KNOWN_KINDS`) 밖이거나 비면 「Error」."""
     text = "".join(ch for ch in _clip(value, KIND_LIMIT) if ch.isalnum() or ch == "_")
-    return text or "Error"
+    return text if text in KNOWN_KINDS else "Error"
+
+
+def _record_once(page: str, href: str, kind: str) -> PageFailure:
+    """`page_failures` 에 하나 적는다 — 같은 (사람, 탭)이 `WINDOW_SECONDS` 안에 `WINDOW_LIMIT` 번을
+    넘겨 보내면 적지 않고 그 탭의 마지막 기록을 돌려준다(건수가 꾸민 요청으로 부풀지 않게)."""
+    from capa_simulation import page_failures
+    from capa_simulation.api.space_draft import who
+
+    slot = who()
+    now = time.monotonic()
+    with _LOCK:
+        held = _BY_TAB.get(slot)
+        if held is not None:
+            stamps, last = held
+            while stamps and now - stamps[0] > WINDOW_SECONDS:
+                stamps.popleft()
+            if len(stamps) >= WINDOW_LIMIT:
+                _BY_TAB.move_to_end(slot)
+                return last
+    failure = page_failures.record_failure(page=page, href=href, kind=kind)
+    with _LOCK:
+        stamps = _BY_TAB[slot][0] if slot in _BY_TAB else deque()
+        stamps.append(now)
+        _BY_TAB[slot] = (stamps, failure)
+        _BY_TAB.move_to_end(slot)
+        while len(_BY_TAB) > TAB_SLOTS:
+            _BY_TAB.popitem(last=False)
+    return failure
 
 
 def fold_visible() -> bool:
@@ -69,7 +133,6 @@ def fold_visible() -> bool:
 
 def record(body: Mapping[str, Any]) -> dict[str, Any]:
     """실패 하나를 적고 판 글을 짓는다."""
-    from capa_simulation import page_failures
     from capa_simulation.api import shell_manifest
     from capa_simulation.components.diagnostic_copy import (
         ADMIN_DIAGNOSTIC_LABEL,
@@ -85,7 +148,7 @@ def record(body: Mapping[str, Any]) -> dict[str, Any]:
 
     screen = _clip(body.get("screen"), LINE_LIMIT)
     declared = shell_manifest.screens_by_id().get(screen)
-    page = str(declared["title"]) if declared else screen
+    page = str(declared["title"]) if declared else UNDECLARED_SCREEN
     href = str(declared["href"]) if declared else ""
     kind = _kind(body.get("kind"))
     message = _clip(body.get("message"), LINE_LIMIT)
@@ -95,16 +158,17 @@ def record(body: Mapping[str, Any]) -> dict[str, Any]:
         for frame in (raw_frames if isinstance(raw_frames, list) else [])[:FRAME_COUNT]
         if _clip(frame, LINE_LIMIT)
     ]
-    failure = page_failures.record_failure(page=page, href=href, kind=kind)
+    failure = _record_once(page, href, kind)
     _LOGGER.error(
         "새 앱 화면 %s 실패 — 참고 번호 %s · %s: %s · %s",
-        href or page,
+        href or (screen if not declared else page),
         failure.ref,
         kind,
         message,
         " < ".join(frames),
     )
-    reference = f"{reference_line(failure.ref, now=failure.epoch)} · {kind}"
+    # 참고 줄은 적힌 기록 그대로 — 상한 뒤 마지막 기록을 다시 쓴 판도 그 번호 · 종류와 짝이 맞는다.
+    reference = f"{reference_line(failure.ref, now=failure.epoch)} · {failure.kind}"
     # 문의 줄 — 메일만(창구 글은 로그인 · 접속 멈춤만 싣는다 — 지금 `render_stop_footer` 와 같다).
     email = app_contact_email()
     fold: dict[str, Any] | None = None

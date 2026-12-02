@@ -469,7 +469,32 @@ def test_the_stop_panel_folds_away_the_diagnostic_outside_the_developer_and_with
     data = _failure_post({"screen": "모르는화면", "kind": "<b>X</b>", "message": "", "frames": "x"})
 
     assert data["fold"] is None and data["contact"] is None
-    assert data["reference"].endswith(" · bXb")
+    # 알려진 오류 이름 밖(꾸민 글)은 「Error」 로 접는다(D6).
+    assert data["reference"].endswith(" · Error")
+
+
+def test_screen_failures_keep_a_bounded_record_whatever_the_browser_sends() -> None:
+    """D6 — 선언되지 않은 화면 id · 모르는 오류 종류는 고정 글(「모듈 화면」 · 「Error」)로 적어 실패
+    쌍(알림 지문)이 끝없이 늘지 않고, 같은 탭이 짧은 사이에 거듭 보내면 상한 뒤로는 새로 적지 않고
+    마지막 참고 번호로 판을 세운다."""
+    from capa_simulation import page_failures
+    from capa_simulation.api import stop_panel_view
+
+    stop_panel_view._BY_TAB.clear()
+    pairs_before = set(page_failures.failure_pairs())
+    count_before = page_failures.failure_count()
+    refs = [
+        _failure_post({"screen": f"가짜화면{index:03d}" * 4, "kind": f"Fake{index}Error"})["ref"]
+        for index in range(stop_panel_view.WINDOW_LIMIT + 5)
+    ]
+    added = set(page_failures.failure_pairs()) - pairs_before
+    assert added <= {(stop_panel_view.UNDECLARED_SCREEN, "Error")}, added
+    assert page_failures.failure_count() - count_before == stop_panel_view.WINDOW_LIMIT
+    assert len(set(refs)) == stop_panel_view.WINDOW_LIMIT
+    assert refs[-1] == refs[stop_panel_view.WINDOW_LIMIT - 1]
+    recent = page_failures.recent_failures()[-1]
+    assert (recent.page, recent.href, recent.kind) == ("모듈 화면", "", "Error")
+    stop_panel_view._BY_TAB.clear()
 
 
 def _floor_apply(app: Any, body: dict[str, Any]) -> dict[str, Any]:
