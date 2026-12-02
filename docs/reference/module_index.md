@@ -60,6 +60,7 @@
 - `src/capa_simulation/api/figures.py`
 - `src/capa_simulation/api/grade_preview.py`
 - `src/capa_simulation/api/grid_drafts.py`
+- `src/capa_simulation/api/guide_text.py`
 - `src/capa_simulation/api/home_chips.py`
 - `src/capa_simulation/api/home_settings.py`
 - `src/capa_simulation/api/home_view.py`
