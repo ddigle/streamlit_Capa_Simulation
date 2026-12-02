@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import './space_status.css'
 import { hrefFor } from '../../router/router.ts'
+import { shortText } from '../../shell/PageTabs.tsx'
 import { SidebarCard, SidebarPageBox } from '../../shell/slots.tsx'
 import { alertsStore } from '../../state/alerts.ts'
 import { SpaceStatusScreen, type LayerLink, type SpaceNotice } from './SpaceStatusScreen.tsx'
@@ -16,6 +17,8 @@ const BOX_TITLE = 'Space 도면'
 const CARD_LABEL = 'Space 조건'
 const PAGE_TITLE = 'Space 현황'
 const LEVELS = { info: 'info', success: 'info', warning: 'check', error: 'error' } as const
+// 알림창 짧은 글 길이(지금 alerts.SHORT_LIMIT) — 까닭 · 「묶음으로 맞춤」 이 앞에 오도록 서버가 글을 짓는다(UI-NTF-06).
+const SHORT_LIMIT = 60
 
 const LINK_PARAMS = ['layer', 'proc', 'target'] as const
 
@@ -44,7 +47,7 @@ function openScreen(path: string, params: Record<string, string>): void {
 
 function notify(notice: SpaceNotice): void {
   alertsStore.getState().ingest(
-    [{ code: notice.code, kind: 'event', level: LEVELS[notice.kind], short: notice.short ?? notice.text, full: notice.text }],
+    [{ code: notice.code, kind: 'event', level: LEVELS[notice.kind], short: notice.short ?? shortText(notice.text, SHORT_LIMIT), full: notice.text }],
     { title: PAGE_TITLE, href: SCREEN },
   )
 }

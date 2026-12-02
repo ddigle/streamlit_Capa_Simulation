@@ -141,6 +141,8 @@ let requested: string[] = []
 let bodies: Record<string, unknown> = {}
 // 남이 그 시나리오에 다른 배치를 저장해 잠긴 쌍 위에 저장 안 한 배치 변경을 든 편집본(한 단계 불러오기 장면).
 let lockedDraft = false
+// 층 사용을 고칠 수 없게 된 화면(등급이 내려감) — 층 목록 「사용 편집」 토글이 서지 않는다.
+let floorLocked = false
 
 function envelope(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data, alerts: [], versions: {} }), {
@@ -165,6 +167,7 @@ beforeEach(() => {
   pending = false
   stale = false
   lockedDraft = false
+  floorLocked = false
   requested = []
   bodies = {}
   screenValues.setState({ values: {} })
@@ -182,8 +185,20 @@ beforeEach(() => {
         return Promise.resolve(envelope({ html: '<div></div>', css: '', digest: 'd', module: '/m.js' }))
       if (url.includes('/views/space-status')) {
         const short = new URL(url, 'http://x').searchParams.get('basis') === SHORT
+        const view = floorLocked
+          ? {
+              ...SCREEN_VIEW,
+              screen: {
+                ...SCREEN_VIEW.screen,
+                floorList: {
+                  ...SCREEN_VIEW.screen.floorList,
+                  toggle: { ...SCREEN_VIEW.screen.floorList.toggle, visible: false, dropped: '층 사용을 고칠 수 없게 되어 저장하지 않은 층 {count}개의 편집을 버렸습니다.' },
+                },
+              },
+            }
+          : SCREEN_VIEW
         return Promise.resolve(
-          envelope(short ? { ...SCREEN_VIEW, screen: { ...SCREEN_VIEW.screen, card: { ...SCREEN_VIEW.screen.card, value: SHORT, groups: [] }, layer: LAYER, conditions: CONDITIONS, alerts: [] } } : SCREEN_VIEW),
+          envelope(short ? { ...SCREEN_VIEW, screen: { ...SCREEN_VIEW.screen, card: { ...SCREEN_VIEW.screen.card, value: SHORT, groups: [] }, layer: LAYER, conditions: CONDITIONS, alerts: [] } } : view),
         )
       }
       if (url.includes('/space/draft/save')) return Promise.resolve(envelope({ saved: true, message: '설비 데이터를 저장했습니다 — 공통 대장 r4.' }))
@@ -379,6 +394,19 @@ describe('Space 현황 화면', () => {
     expect(requested.some((line) => line.includes('/equipment-scenarios/activation?scenario=S1&revision=R3'))).toBe(true)
     expect(requested.some((line) => line.includes('/equipment-scenarios/edits/discard'))).toBe(false)
     expect(appStore.getState().equipment).toEqual({ scenario: 'S1', revision: 'R3' })
+  })
+
+  it('층 사용을 고칠 수 없게 되면 편집을 끄고 남은 초안을 버린 뒤 버린 층 수를 알린다', async () => {
+    floorLocked = true
+    screenValues.setState({
+      values: { 'space_status::floorState.editing': true, 'space_status::floorState.draft': { 'C1-1F': 'UNUSED', 'C1-2F': 'NOT_LINE' } },
+    })
+    const { view } = setup()
+    // 저장본(C5 6F 비활성)과 견준 바뀐 층 — C1 1F · C1 2F 를 끄고 C5 6F 를 켠 셋.
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-notice').textContent).toContain('저장하지 않은 층 3개의 편집을 버렸습니다'))
+    expect(screenValues.getState().values['space_status::floorState.draft']).toBeNull()
+    expect(screenValues.getState().values['space_status::floorState.editing']).toBe(false)
+    expect(view.queryByTestId('capa-space-floor-edit')).toBeNull()
   })
 
   it('필요 단축 일정 「도면에서 보기」 도착 — 색 기준 · 목표 · 칩 · 층을 한 번 적고 주소 인자를 걷는다', async () => {

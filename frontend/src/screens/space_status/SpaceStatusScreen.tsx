@@ -489,6 +489,22 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     [floorDraft, floorEditor.data, forgetFloorDraft, notify, queries, refresh, setFloorDraft],
   )
 
+  // 층 사용을 고칠 수 없게 되면(등급이 내려감 · 가정 설비 시나리오로 옮김) 편집을 끄고 남은 초안을 버린 뒤 버린 층 수를
+  // 알린다(지금 화면 `editable` 거름 · FLOOR_DROPPED_LOCKED). 되돌려 같아진 초안은 말없이 걷는다.
+  const floorToggle = screen?.floorList.toggle
+  useEffect(() => {
+    if (!floorToggle || (floorToggle.visible && floorToggle.lock === null)) return
+    if (!floorEditing && floorDraft === null) return
+    const editor = floorEditor.data
+    // 버린 층 수는 저장본과 견준 수다 — 편집 표가 아직 오는 중이면 기다린다.
+    if (floorDraft !== null && !editor && floorEditor.isFetching) return
+    const count = floorDraft === null ? 0 : editor ? changedCount(floorDraft, savedDraft(editor), editor) : Object.keys(floorDraft).length
+    // 서버가 알린 등급 · 설비 시나리오(바깥 상태)에 맞춰 초안을 걷는 동기화다 — 렌더에서 셀 값이 아니다.
+    // oxlint-disable-next-line react/set-state-in-effect
+    forgetFloorDraft()
+    if (count > 0 && floorToggle.dropped) setFloorNotice({ kind: 'warning', text: floorToggle.dropped.replace('{count}', String(count)) })
+  }, [floorToggle, floorEditing, floorDraft, floorEditor.data, floorEditor.isFetching, forgetFloorDraft])
+
   const floors = meta?.floors ?? []
   const targets = screen?.search.targets ?? {}
   const names = Object.keys(targets)

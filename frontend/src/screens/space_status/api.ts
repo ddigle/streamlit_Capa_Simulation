@@ -146,7 +146,7 @@ export type ScreenData = {
   floorList: {
     label: string
     help: string
-    toggle: { label: string; visible: boolean; lock: string | null; help: string }
+    toggle: { label: string; visible: boolean; lock: string | null; help: string; dropped?: string }
     active: FloorTable
     inactive: FloorTable | null
     inactiveLabel: string | null

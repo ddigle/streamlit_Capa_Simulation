@@ -285,6 +285,9 @@ def floor_state_lock(context: SpaceContext) -> dict[str, Any]:
         "visible": _can_edit_layout(),
         "lock": None if editable else FLOOR_STATE_LOCK_REASON,
         "help": sfl._TOGGLE_HELP,
+        # 고칠 수 없게 된 화면(등급 · 가정 설비 시나리오)이 남은 층 사용 초안을 버릴 때의 알림 꼴
+        # (지금 `FLOOR_DROPPED_LOCKED` — `{count}` 자리에 버린 층 수).
+        "dropped": sfl.FLOOR_DROPPED_LOCKED,
     }
 
 
