@@ -586,21 +586,15 @@ class Captured:
     unregistered: dict[str, str] = field(default_factory=dict)
 
 
-# 자료 덩이로 보는 문턱 — 표(rows) · 그림(data 목록)이거나 JSON 이 이만큼 크면 자료다.
-DATA_BYTES: Final = 1500
-
-
-def payload_class(payload: Any) -> str:
-    """등록표 밖 덩이의 갈래 — 표 · 그림 · 큰 자료는 `data`, 나머지(제목 · 탭 · 글 표 · 꼴)는
-    `meta`."""
+def payload_class(registry: fp_registry.Registry, name: str, payload: Any) -> str:
+    """등록표 밖 덩이의 갈래 — 등록표 `form`(화면 꼴 덩이 — 까닭과 함께 손으로 적음)에 적은
+    것만 `meta`, 나머지는 크기와 상관없이 `data` 다. 표(rows) · 그림(data 목록)은 꼴 목록에
+    있어도 자료다. 크기 문턱은 화면에 보이는 업무 값을 실은 작은 덩이(KPI 줄 · 기준 글)를 꼴로
+    숨겼다(F1)."""
     if isinstance(payload, Mapping):
         if isinstance(payload.get("rows"), list) or isinstance(payload.get("data"), list):
             return "data"
-    try:
-        size = len(json.dumps(payload, ensure_ascii=False, default=str))
-    except (TypeError, ValueError):
-        return "data"
-    return "data" if size > DATA_BYTES else "meta"
+    return "meta" if name in registry.form else "data"
 
 
 def unregistered_header(registry: fp_registry.Registry, done: Captured) -> dict[str, list[str]]:
@@ -662,7 +656,7 @@ def capture(
         done.metas[path] = body.get("meta")
         for name, payload in envelope.items():
             if str(name) not in registered:
-                done.unregistered[str(name)] = payload_class(payload)
+                done.unregistered[str(name)] = payload_class(registry, str(name), payload)
         for spec in specs:
             name = str((spec.api or {}).get("block") or spec.id)
             if name in envelope:

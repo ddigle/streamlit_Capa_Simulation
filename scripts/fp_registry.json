@@ -2382,6 +2382,23 @@
       }
      },
      "today": "depends"
+    },
+    {
+     "id": "process_capa_detail/route_factors.common",
+     "kind": "text",
+     "apptest": {
+      "source": "texts",
+      "contains": "공통 인자"
+     },
+     "producer": "process_capa_view 경로 인자 공통 줄(「공통 인자 — RUN_DAY · 모듈수 · 효율 · 여유율」)",
+     "api": {
+      "path": "/api/v1/views/process-capa-detail/route-factors",
+      "block": "process_capa_detail/route_factors.meta",
+      "pick": [
+       "common"
+      ]
+     },
+     "today": "free"
     }
    ]
   },
@@ -2677,6 +2694,44 @@
        "월"
       ],
       "index": "hidden"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "required_shortening/kpis",
+     "kind": "text",
+     "apptest": {
+      "source": "html",
+      "contains": "부족 공정"
+     },
+     "producer": "required_shortening_panel._kpi_markup(부족 공정 · 단축 대상 호기 · 최대 단축 · 신규 필요) ← 목표 확보율 단축 계획",
+     "api": {
+      "view": "required-shortening",
+      "block": "required_shortening/kpis",
+      "join": {
+       "list": "items",
+       "fields": [
+        "label",
+        "value"
+       ]
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "required_shortening/basis",
+     "kind": "text",
+     "apptest": {
+      "source": "texts",
+      "contains": "역산 가용"
+     },
+     "producer": "required_shortening_panel.basis_text(기준 · 오늘)",
+     "api": {
+      "view": "required-shortening",
+      "block": "required_shortening/basis",
+      "pick": [
+       "text"
+      ]
      },
      "today": "depends"
     }
@@ -4280,5 +4335,37 @@
   "available_equipment_status@Summary/card": "Summary 사이드바 카드 자료(공정 선택지 · 필터 · 기간). 지금 앱 공정 고르기는 공용 공정 팝업(components.process_field.render_process_filter — 위젯이 아니라 팝업 문맥 글)이라 AppTest 지문 뜨기 밖이다. 공정 표시명은 같은 표시명 규칙으로 짓는 process.table(공정별 내역 — 보이는 글 견줌)이, 공정으로 좁히기는 서버 시험 test_web_available_equipment::test_a_filter_narrows_the_weekly_count 가 본다",
   "required_shortening/board": "표 둘은 board.table · board.imminent 로 등록했다(서버가 같은 객체를 싣는다 — shortening_view board_view). 남은 칸은 보드 제목 · 카드 차례 고르기 글 · 기한 임박 문턱(30 · 365)과 상자 이름(「기한 임박 n대 — …」 — 지금 앱은 펼침 이름표라 지문 뜨기 밖)이고 브라우저 점검(rs-shortening browse_check imminent)이 본다",
   "required_shortening/cumulative": "누적 진척 띠 · 설정 팝업 자료. 합성 표본은 기록이 없어 띠는 React 가 박은 글(기록 없음 · 최종 목표 미지정 — parts.test.tsx)뿐이고, 기록 · 목표 쓰기와 다시 읽기는 서버 시험(test_web_required_shortening::test_records_and_the_goal_check_what_was_seen)과 브라우저 점검(browse_check — 654일 · 26-W26 목표 저장 뒤 띠)이 지킨다"
+ },
+ "form": {
+  "admin_area/extra_process": "부대공정 판 상태 · 잠금 · 단추 글 — 합성 표본은 판이 없어 고정 글만 선다",
+  "admin_area/flash": "알림 갈래 → 알림 코드 · 수준 표(고정)",
+  "admin_area/notice": "공지 입력 칸 이름표 · 기본 끝 시각 · 글자 한도(고정 — 걸린 공지는 standing 이 비어 있음)",
+  "admin_area/tabs": "화면 꼴 — 탭 이름표 · 아이콘(고정 글)",
+  "available_equipment_status/grades": "등급으로 서는 칸(참 · 거짓 — 등급 벽은 서버 시험이 지킴)",
+  "available_equipment_status/texts": "화면 꼴 — 단추 · 풍선 · 자리 글(코드에 박힌 글)",
+  "available_equipment_status@Summary/filters": "걸린 거름 표지 — 첫 화면은 빈 목록",
+  "available_equipment_status@Summary/process.heading": "구획 제목(고정 글)",
+  "calculation_result/tabs": "화면 꼴 — 탭 이름표 · 아이콘(고정 글)",
+  "calculation_result/texts": "화면 꼴 — 단추 · 풍선 · 자리 글(코드에 박힌 글)",
+  "calculation_result@확보율/heatmap.box": "히트맵 상자 제목 · 빈 공정 목록(첫 화면)",
+  "constraint_simulation/chart.frame": "그래프 제목 · 풍선(고정 글) · 최소 너비",
+  "home/axis": "월 축 이름표 — 조회기간에서 나오고 같은 축을 쓰는 표 덩이(히트맵 · 계획 세부)가 값을 견준다",
+  "home/dumbbell.label": "덤벨 그림 제목 · 설명(고정 글)",
+  "home/layout": "화면 꼴 — 틀 치수 · 칸 너비(업무 값 없음)",
+  "home/sections": "구획 제목(주요공정 제목은 프리셋 이름 — key_process 덩이가 견줌)",
+  "home/summary_sheet": "화면 꼴 — 단추 · 풍선 · 자리 글(코드에 박힌 글)",
+  "load_conversion/heading": "탭 제목 · 단위 · CSV 이름(이름은 load_conversion/csv 덩이 name_digest 가 견줌 — F2)",
+  "load_conversion/table.layout": "화면 꼴 — 틀 치수 · 칸 너비(업무 값 없음)",
+  "load_conversion/tabs": "화면 꼴 — 탭 이름표 · 아이콘(고정 글)",
+  "process_capa_detail/bands": "들어온 길 띠 — 첫 화면은 비어 있음",
+  "process_capa_detail/canvas.frame": "그림 틀 — 달 축(canvas.months 덩이가 견줌) · 높이 치수",
+  "process_capa_detail/closing": "맺음 링크 글(고정)",
+  "process_capa_detail/links": "다른 화면 링크 단추 글 · 아이콘",
+  "process_capa_detail/tools": "구획 고르기 이름표 · 풍선(고정 글)",
+  "reference_data/kinds": "표 갈래 이름표(테이블 이름 → 화면 이름, 고정)",
+  "required_shortening/highlight": "강조 공정 — 첫 화면은 없음",
+  "required_shortening/qual.example": "Qual 계산기 예시 행 여부(참 · 거짓)",
+  "required_shortening/qual.units.empty": "빈 결과 글 — 첫 화면은 없음",
+  "required_shortening/save": "저장 확인 표지(token) · 거절 칸 — 업무 값 없음"
  }
 }

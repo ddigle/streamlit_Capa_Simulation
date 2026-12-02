@@ -119,6 +119,11 @@ class Registry:
     # 지금 앱 짝은 있으나 이 덩이 통째로는 뜨지 않는 자료 덩이 → 지키는 곳(그 안 자료를 맞대는 다른
     # 등록 덩이 · 서버 시험). 머리 `unregistered` 가 「등록표 밖 자료」 와 따로 적는다.
     covered: Mapping[str, str] = field(default_factory=dict)
+    # 새 서버 응답에 있으나 견줄 업무 값이 없는 화면 꼴 덩이(제목 · 탭 · 단추 글 · 틀 치수 ·
+    # 고정 글) → 까닭. 머리 `unregistered` 의 「꼴」 은 이 목록에 적은 것만이고, 등록표에도 여기에도
+    # 없는 덩이는 크기와 상관없이 「등록표 밖 자료」 로 센다(F1 — 크기 문턱이 작은 업무 값 덩이를
+    # 꼴로 숨겼다).
+    form: Mapping[str, str] = field(default_factory=dict)
 
     def screen(self, screen_id: str) -> ScreenSpec:
         for screen in self.screens:
@@ -179,6 +184,7 @@ def parse(data: Mapping[str, Any]) -> Registry:
         calc=dict(data.get("calc") or {}),
         new_only={str(key): str(value) for key, value in (data.get("new_only") or {}).items()},
         covered={str(key): str(value) for key, value in (data.get("covered") or {}).items()},
+        form={str(key): str(value) for key, value in (data.get("form") or {}).items()},
     )
 
 

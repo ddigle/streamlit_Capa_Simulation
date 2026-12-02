@@ -569,13 +569,15 @@ def test_the_default_number_text_matches_streamlit_and_the_server(value: float, 
 
 
 def test_unregistered_response_blocks_are_written_to_the_header() -> None:
-    """등록표 밖 응답 덩이가 조용히 빠지지 않는다(F3) — 표 · 그림 · 큰 자료는 `data`, 작은 꼴은
-    `meta`, 등록표 `new_only` 에 적은 것은 따로. 견줌은 그 자료 덩이를 정보 줄로 알린다."""
+    """등록표 밖 응답 덩이가 조용히 빠지지 않는다(F3) — 표 · 그림 · 큰 자료와 꼴 목록(`form`)에
+    없는 작은 덩이(KPI 줄 — F1)는 `data`, 꼴 목록에 적은 것만 `meta`, 등록표 `new_only` 에 적은
+    것은 따로. 견줌은 그 자료 덩이를 정보 줄로 알린다."""
     registry = fp_registry.parse(
         {
             "schema": "t",
             "screens": [],
             "new_only": {"s/only": "새 화면 전용"},
+            "form": {"s/tabs": "탭 이름표", "s/grid": "표지만 꼴 목록에 있어도 표는 자료"},
         }
     )
     done = fp_api.Captured()
@@ -583,13 +585,15 @@ def test_unregistered_response_blocks_are_written_to_the_header() -> None:
         ("s/table", {"columns": [], "rows": []}),
         ("s/figure", {"data": [], "layout": {}}),
         ("s/big", {"items": ["가" * 2000]}),
+        ("s/kpis", {"items": [{"label": "부족 공정", "value": "6 / 12"}]}),
+        ("s/grid", {"columns": [], "rows": []}),
         ("s/tabs", {"items": ["가", "나"]}),
         ("s/only", {"rows": []}),
     ):
-        done.unregistered[name] = fp_api.payload_class(payload)
+        done.unregistered[name] = fp_api.payload_class(registry, name, payload)
     head = fp_api.unregistered_header(registry, done)
     assert head == {
-        "data": ["s/big", "s/figure", "s/table"],
+        "data": ["s/big", "s/figure", "s/grid", "s/kpis", "s/table"],
         "new_only": ["s/only"],
         "covered": [],
         "meta": ["s/tabs"],
