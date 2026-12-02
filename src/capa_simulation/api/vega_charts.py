@@ -51,18 +51,6 @@ EMBED_OPTIONS: Final[Mapping[str, Any]] = {
 # 브라우저 쪽이 명세에 아래 여백이 없으면 넣는 값(그림 칸 아래 축 글이 잘리지 않게).
 PADDING_BOTTOM_PX: Final = 20
 
-_CATEGORY_LIGHT: Final = ["#3F3F46", "#71717A", "#A1A1AA", "#D4D4D8"]
-_CATEGORY_DARK: Final = ["#D4D4D8", "#A1A1AA", "#71717A", "#52525B"]
-_DIVERGING: Final = [
-    "#7d353b", "#bd4043", "#ff4b4b", "#ff8c8c", "#ffc7c7",
-    "#a6dcff", "#60b4ff", "#1c83e1", "#0054a3", "#004280",
-]  # fmt: skip
-_RAMP_LIGHT: Final = [
-    "#e4f5ff", "#c7ebff", "#a6dcff", "#83c9ff", "#60b4ff",
-    "#3d9df3", "#1c83e1", "#0068c9", "#0054a3", "#004280",
-]  # fmt: skip
-_RAMP_DARK: Final = list(reversed(_RAMP_LIGHT))
-
 
 def _theme_config(
     *,
@@ -72,6 +60,7 @@ def _theme_config(
     gray30: str,
     category: list[str],
     ramp: list[str],
+    diverging: list[str],
 ) -> dict[str, Any]:
     """Streamlit 1.63 `applyStreamlitTheme` 의 결과 꼴. 크기는 이 앱 `baseFontSize = 14` 의
     rem 값이다(twoSm 0.75rem = 10.5 · sm 0.875rem = 12.25 · md 1rem = 14, 간격 lg 1rem = 14 ·
@@ -142,7 +131,7 @@ def _theme_config(
         },
         "range": {
             "category": list(category),
-            "diverging": list(_DIVERGING),
+            "diverging": list(diverging),
             "ramp": list(ramp),
             "heatmap": list(ramp),
         },
@@ -166,26 +155,28 @@ def _theme_config(
 
 # 지금 앱(Streamlit 1.63 · `.streamlit/config.toml`)이 테마마다 vega-embed 에 넘긴 그림 설정 — 합성
 # 표본 사본을 머리 없는 Chrome 으로 띄워 ArrowVegaLiteChart 의 vega-embed 부름에서 뜬 값(2026-12-03,
-# 가용설비 Summary › Main 주차 막대). 바탕 · 제목 색 · 범주 색은 config.toml 의 backgroundColor ·
-# textColor · chartCategoricalColors(시험이 맞댄다), 회색 둘(gray70 · gray30)과 발산 · 연속 색은
-# Streamlit 기본값이다. Streamlit 을 올리면 다시 떠서 견준다.
+# 가용설비 Summary › Main 주차 막대). 색은 색 토큰 모듈(`design/tokens.STREAMLIT_CHART_THEMES` —
+# Plotly 견본과 같은 Streamlit 프런트 값, 색은 그 모듈에만)에서 읽는다: 바탕 · 제목 색 · 범주 색은
+# config.toml 의 backgroundColor · textColor · chartCategoricalColors(시험이 맞댄다), 회색
+# 둘(gray70 = faded · gray30 = grid)과 발산 · 연속 색은 Streamlit 기본값이다. Streamlit 을 올리면
+# 다시 떠서 견준다.
+def _streamlit_config(mode: str) -> dict[str, Any]:
+    from capa_simulation.design.tokens import STREAMLIT_CHART_THEMES
+
+    held = STREAMLIT_CHART_THEMES[mode]
+    return _theme_config(
+        background=str(held["background"]),
+        heading=str(held["heading"]),
+        gray70=str(held["faded"]),
+        gray30=str(held["grid"]),
+        category=list(held["categorical"]),
+        ramp=list(held["sequential"]),
+        diverging=list(held["diverging"]),
+    )
+
+
 STREAMLIT_VEGA_CONFIG: Final[Mapping[str, Mapping[str, Any]]] = {
-    "light": _theme_config(
-        background="#F7F8FA",
-        heading="#18181B",
-        gray70="#808495",
-        gray30="#e6eaf1",
-        category=_CATEGORY_LIGHT,
-        ramp=_RAMP_LIGHT,
-    ),
-    "dark": _theme_config(
-        background="#131316",
-        heading="#E9E9EC",
-        gray70="#e6eaf1",
-        gray30="#31333F",
-        category=_CATEGORY_DARK,
-        ramp=_RAMP_DARK,
-    ),
+    mode: _streamlit_config(mode) for mode in ("light", "dark")
 }
 
 # Altair 의 견본 · 자료 변환기는 프로세스 전역이다 — 바꿨다 되돌리는 동안 다른 요청이 끼지 않게.
