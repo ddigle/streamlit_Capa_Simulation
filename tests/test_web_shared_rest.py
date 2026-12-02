@@ -789,7 +789,7 @@ def test_a_master_save_carries_the_canvas_space_enlarged(tmp_path: Path, restore
     assert [mark.mark_id for mark in repository.load_floor_layout_marks("C1", "1F")] == ["MK-1"]
     snapshot = repository.load_snapshot(str(repository.latest_revision_id()))
     master = snapshot.equipment
-    assert float(master.set_index("설비명").loc["EQ-01", "X좌표"]) == 110.0
+    assert float(master.set_index("설비명")["X좌표"].astype(float)["EQ-01"]) == 110.0
     keys = snapshot.unit_keys
     assert repository.load_floor_layout_stack("C1", "1F").units == tuple(keys[n] for n in order)
     summary = _space_get(app, "/space/draft")
@@ -823,7 +823,7 @@ def test_a_canvas_saved_without_a_revision_is_the_master_canvas_of_the_same_draf
     assert status == 200 and done["saved"] is True, done
     master = DuckDBEquipmentRepository(database)
     snapshot = master.load_snapshot(str(master.latest_revision_id()))
-    assert float(snapshot.equipment.set_index("설비명").loc["EQ-01", "X좌표"]) == 110.0
+    assert float(snapshot.equipment.set_index("설비명")["X좌표"].astype(float)["EQ-01"]) == 110.0
 
 
 def test_the_space_save_refuses_a_module_edit_left_in_the_master_grid(
