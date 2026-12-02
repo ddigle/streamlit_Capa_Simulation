@@ -1,4 +1,4 @@
-// 설비 마스터 ① 부품 — 칸막이 폭 한계 · 39칸 표의 칸 묶음 기억 · 머리 정렬 · 고른 줄 띠의 값 넣기 op · 설비명 누름.
+// 설비 마스터 ① 부품 — 칸막이 폭 한계 · 39칸 표의 칸 묶음 기억 · 머리 정렬 · 고른 줄 띠의 값 넣기 op · Ctrl+Z · 설비명 누름.
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MasterGrid } from './MasterGrid.tsx'
@@ -87,6 +87,18 @@ describe('MasterGrid', () => {
     fireEvent.change(within(panel).getByRole('textbox', { name: '넣을 값' }), { target: { value: 'DEMO' } })
     fireEvent.click(within(panel).getByRole('button', { name: '넣기 (2칸)' }))
     expect(onOps).toHaveBeenCalledWith([{ op: 'set', ids: ['s:EQ-1', 's:EQ-2'], col: '시나리오 메모', text: 'DEMO' }])
+  })
+
+  it('Ctrl+Z 는 되돌릴 단계가 있을 때만 undo op 를 보낸다(빈 되돌리기 · 등급 거절 줄을 남기지 않게 — D4)', () => {
+    const onOps = vi.fn<(value: unknown) => void>()
+    const props = { grid: GRID, rows: ROWS, onOps, readOnly: false, openId: null, onOpen: vi.fn<(value: unknown) => void>(), onUnload: vi.fn<(value: unknown) => void>(), onRefuse: vi.fn<(value: unknown) => void>() }
+    const { unmount } = render(<MasterGrid {...props} canUndo={false} />)
+    fireEvent.keyDown(screen.getByRole('grid', { name: '설비 마스터' }), { key: 'z', ctrlKey: true })
+    expect(onOps).not.toHaveBeenCalled()
+    unmount()
+    render(<MasterGrid {...props} canUndo />)
+    fireEvent.keyDown(screen.getByRole('grid', { name: '설비 마스터' }), { key: 'z', ctrlKey: true })
+    expect(onOps).toHaveBeenCalledWith([{ op: 'undo' }])
   })
 
   it('설비명을 누르면 그 줄 id 로 상세를 연다', () => {

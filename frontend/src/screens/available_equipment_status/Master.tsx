@@ -406,6 +406,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
             onUnload={(ids) => void load({ unload: ids })}
             onRefuse={(text) => flash(text, 'warning')}
             onSelecting={setSelecting}
+            canUndo={(summary?.undo ?? 0) > 0}
           />
         ) : null}
       </>

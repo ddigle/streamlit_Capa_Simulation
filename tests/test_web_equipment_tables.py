@@ -576,7 +576,8 @@ def test_master_ops_below_the_grade_are_refused_with_one_audit_line_each(
 ) -> None:
     """D4 — 설비 마스터 표 op 를 등급 밖(열람 · 실무자)에서 보내면 403 에 지금 화면 글(설비 저장
     등급 `equipment.save` 의 `refusal_text`)을 싣고 감사 한 줄(authz_fail_grade)을 남긴다(지금
-    `_within_grade` → `refuse_out_of_grade` — `grades.require`)."""
+    `_within_grade` → `refuse_out_of_grade` — `grades.require`). 「한 단계 되돌리기」(undo)만 보낸
+    것은 버리지 않아 거절도 감사 줄도 없다(지금 `_within_grade` 는 undo 를 받는다)."""
     from capa_simulation.audit import recorder
 
     draft = _open(app)
@@ -585,14 +586,55 @@ def test_master_ops_below_the_grade_are_refused_with_one_audit_line_each(
     monkeypatch.setattr(recorder, "record", lambda ev, **kw: events.append(ev))
     for grade in (grades.VIEWER, grades.EDITOR):
         monkeypatch.setattr(grades, "caller", lambda grade=grade: grades.Caller(grade))
-        for ops in (
-            [{"op": "cell", "base": draft["base"], "id": "s:없음", "col": "비고", "text": "A"}],
-            [{"op": "undo", "base": draft["base"]}],
-        ):
-            status, body = _call(app, "POST", f"/equipment/drafts/{draft_id}/ops", {"ops": ops})
-            assert status == 403 and body["error"] == "grade", body
-            assert body["message"] == grades.refusal_text("equipment.save")
-    assert events == ["authz_fail_grade"] * 4
+        cell = [{"op": "cell", "base": draft["base"], "id": "s:없음", "col": "비고", "text": "A"}]
+        status, body = _call(app, "POST", f"/equipment/drafts/{draft_id}/ops", {"ops": cell})
+        assert status == 403 and body["error"] == "grade", body
+        assert body["message"] == grades.refusal_text("equipment.save")
+        undo = [{"op": "undo", "base": draft["base"]}]
+        status, body = _call(app, "POST", f"/equipment/drafts/{draft_id}/ops", {"ops": undo})
+        assert status == 200, body
+    assert events == ["authz_fail_grade"] * 2
+
+
+def test_a_downtime_grade_undoes_its_own_downtime_import(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D4 — 실무자가 비가동 일정 「엑셀·CSV 넣기」 로 남긴 되돌리기 단계를 그 실무자가 「한 단계
+    되돌리기」(/undo) · Ctrl+Z(/ops undo) 로 되돌린다 — 거절 · 감사 줄 없이(지금 `_within_grade` 는
+    undo 를 받고 `_undo_step` 에는 등급 판정이 없다)."""
+    from capa_simulation.audit import recorder
+
+    events: list[str] = []
+    monkeypatch.setattr(recorder, "record", lambda ev, **kw: events.append(ev))
+    monkeypatch.setattr(grades, "caller", lambda: grades.Caller(grades.EDITOR))
+    for route in ("undo", "ops"):
+        draft = _open(app)
+        draft_id = draft["draft_id"]
+        table = _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]
+        text = _paste_text([[table["rows"][0][0], "고장", "2026-12-24", "", "", ""]])
+        review = _ok(
+            app,
+            "POST",
+            f"/equipment/drafts/{draft_id}/import/preview",
+            {"target": "비가동 일정", "text": text},
+        )["review"]
+        applied = _ok(
+            app,
+            "POST",
+            f"/equipment/drafts/{draft_id}/import/apply",
+            {"target": "비가동 일정", "text": text, "token": review["token"]},
+        )
+        assert applied["applied"] is True
+        summary = _ok(app, "GET", f"/equipment/drafts/{draft_id}")["summary"]
+        assert summary["undo"] == 1 and summary["pending"] == 1, summary
+        if route == "undo":
+            reply = _ok(app, "POST", f"/equipment/drafts/{draft_id}/undo", {})
+        else:
+            undo = [{"op": "undo", "base": draft["base"]}]
+            reply = _ok(app, "POST", f"/equipment/drafts/{draft_id}/ops", {"ops": undo})
+        assert reply["summary"]["undo"] == 0 and reply["summary"]["pending"] == 0, reply["summary"]
+        _ok(app, "POST", f"/equipment/drafts/{draft_id}/discard")
+    assert "authz_fail_grade" not in events
 
 
 def test_an_apply_from_a_table_read_before_a_master_rename_is_refused_and_says_reload(

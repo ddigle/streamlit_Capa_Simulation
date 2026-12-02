@@ -78,6 +78,8 @@ export function MasterGrid(props: {
   onRefuse: (text: string) => void
   /** 고른 줄이 생기고 사라질 때 — 그동안 불러오기 줄 · 메뉴는 숨고 띠가 그 자리에 선다(지금 html[data-emg-sel]). */
   onSelecting?: (on: boolean) => void
+  /** 되돌릴 단계가 있는가(편집본 summary.undo > 0) — 없으면 Ctrl+Z 를 보내지 않는다(빈 되돌리기 · 등급 거절 줄을 남기지 않게). */
+  canUndo?: boolean
 }) {
   const { grid, rows, onOps, readOnly, onRefuse, onSelecting } = props
   const columns = grid.columns
@@ -158,7 +160,7 @@ export function MasterGrid(props: {
     if (editing !== null) return
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
       event.preventDefault()
-      onOps([{ op: 'undo' }])
+      if (props.canUndo) onOps([{ op: 'undo' }])
       return
     }
     const at = visible.indexOf(cursor.c)

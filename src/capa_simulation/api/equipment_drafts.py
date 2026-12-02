@@ -511,11 +511,19 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
 
     if len(ops) > OPS_PER_REQUEST:
         raise DraftError(413, "too_many_ops", "한 번에 보낼 수 있는 편집 수를 넘었습니다.")
-    refused = grade_refusal(MASTER_ACTION)
-    if refused is not None:
+    from capa_simulation.auth import grades
+
+    if not grades.allowed(MASTER_ACTION):
         # 지금 화면 받기 콜백의 등급 밖 op 버림(`_within_grade` → `refuse_out_of_grade` — 감사 한
         # 줄 + 그 동작 글)과 같은 뜻. 설비 마스터 표는 `TABLE_ACTIONS` 의 설비 저장 등급이다.
-        raise DraftError(403, *refused)
+        # 「한 단계 되돌리기」(undo)는 받는다 — 실무자의 비가동 일정 넣기도 되돌리기 단계를 남긴다.
+        # 버린 op 가 있을 때만 거절 한 번(감사 한 줄)이고, 되돌리기만 남으면 그것은 얹는다.
+        kept = [op for op in ops if op.get("op") == "undo"]
+        if len(kept) < len(ops):
+            refused = grade_refusal(MASTER_ACTION)
+            if refused is not None and not kept:
+                raise DraftError(403, *refused)
+        ops = kept
     from dataclasses import replace
 
     from capa_simulation.services.equipment_grid import draft_seq_of, draft_texts, kept_draft
