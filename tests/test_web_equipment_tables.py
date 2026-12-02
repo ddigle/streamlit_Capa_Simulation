@@ -751,3 +751,28 @@ def test_a_repeated_save_with_the_same_key_gets_the_first_answer_and_writes_once
     status, _body = save(None)
     assert status == 404
     write_gate.ASYNC_BOOK.clear()
+
+
+def test_a_guard_keeps_the_allowed_change_and_tells_the_refusal_once(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """지금 `_grade_kept` — 화면 등급 밖 표의 변경만 걷고 등급 안 변경은 남기며 거절 알림을 한 번
+    낸다(여러 표에 걸친 후보 — 지금 화면 길에서는 서지 않는 갈래). 걷고 남은 변경이 없으면 403."""
+    from capa_simulation.auth import grades
+
+    opened = _open(app)
+    item = equipment_drafts.BOOK.get(str(opened["draft_id"]), "")
+    monkeypatch.setattr(equipment_tables, "_allowed", lambda action: action == "equipment.downtime")
+    with item.lock:
+        current = item.state.frames
+        baseline = current[0].copy()
+        baseline["기존보유대수"] = baseline["기존보유대수"] + 5
+        downtime = current[2].iloc[1:].reset_index(drop=True)
+        guarded, notices = equipment_tables._guard_frames(item, (baseline, current[1], downtime))
+        assert guarded[0] is current[0], "등급 밖(기존 보유대수) 변경은 걷는다"
+        assert guarded[2] is downtime, "등급 안(비가동 일정) 변경은 남긴다"
+        assert [note["level"] for note in notices] == ["error"]
+        assert notices[0]["full"] == grades.refusal_text("equipment.save")
+        with pytest.raises(equipment_tables.TableError) as refused:
+            equipment_tables._guard_frames(item, (baseline, current[1], current[2]))
+    assert refused.value.status == 403
