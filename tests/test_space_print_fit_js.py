@@ -49,6 +49,8 @@ const run = {
   title: ([words, values, entries]) => printTitleCells(words, values, entries),
   pick: ([list, canvas, base, edge, cap]) => printPickView(list, canvas, base, edge, cap),
   missing: ([names, prefix, count]) => printMissing(names, prefix, count),
+  bundleLooks: () => PRINT_BUNDLE_LOOKS,
+  bundleLook: (mods) => printBundleLook(mods),
   caption: ([caption, w, h, bounds]) => printCaptionInside(caption, w, h, bounds),
   groupSpot: ([group, pill, gap, labels, fixed, bounds, clear]) =>
     printGroupSpot(group, pill, gap, labels, fixed, bounds, clear),
@@ -73,9 +75,9 @@ process.stdout.write(JSON.stringify(out))
 """
 
 
-def _run(payload: dict[str, list[Any]]) -> dict[str, list[Any]]:
+def _run(payload: dict[str, list[Any]], source: str = PRINT_JS) -> dict[str, list[Any]]:
     result: dict[str, list[Any]] = run_js_json(
-        _RUNNER % PRINT_JS, what="레이아웃 인쇄 셈", stdin=json.dumps(payload)
+        _RUNNER % source, what="레이아웃 인쇄 셈", stdin=json.dumps(payload)
     )
     return result
 
@@ -1950,6 +1952,104 @@ def test_a_merged_bundle_that_never_fits_is_one_left_out_main_name() -> None:
     assert plan["hidden"] == ["m0"]
     assert plan["missing"] == {"n": 1, "names": ["DEMO-PBD-009"], "more": 0}
     assert [bundle["key"] for bundle in plan["merged"]] == ["DEMO-PBD-009"]
+
+
+# ------------------------------------------------------- 한 객체 묶음의 상자 꼴 — 가장 무거운 상태
+
+# 섞인 묶음 견본 — C2 묶음 M02 모듈 A · B · C 의 상태 class(보기 화면 `paintUnit`)와 한 객체
+# 상자에 달 꼴. 첫 모듈 A 는 늘 가벼운 쪽이다 — 첫 모듈 꼴로 되돌린 변이가 같은 답을 내지 않게.
+MIXED_LOOKS: dict[str, tuple[dict[str, list[str]], list[str]]] = {
+    "보통+정지": ({"A": [], "B": ["is-stopped"], "C": []}, ["is-stopped"]),
+    "보통+반입 전": ({"A": [], "B": [], "C": ["is-pre"]}, ["is-pre"]),
+    "반출+반입 전": ({"A": ["is-pre"], "B": ["is-exitplan"], "C": ["is-pre"]}, ["is-exitplan"]),
+    "모두 보통": ({"A": [], "B": [], "C": []}, []),
+    "보통+반출 · 정지+반입 전": (
+        {"A": [], "B": ["is-exitplan", "is-stopped"], "C": ["is-pre"]},
+        ["is-exitplan", "is-stopped"],
+    ),
+    "반출+정지(다른 모듈)": (
+        {"A": [], "B": ["is-exitplan"], "C": ["is-stopped"]},
+        ["is-exitplan", "is-stopped"],
+    ),
+}
+
+
+def _mixed_floor(looks: dict[str, list[str]]) -> dict[str, Any]:
+    """층 전체 A4 6pt(두 묶음 모두 한 객체) — M02 모듈에 looks 를 달고 M01 은 모두 보통. M02 B 에는
+    「!」 · 운영 비가동도 단다(표지 합치기는 상자 꼴과 따로다)."""
+    floor = _c2_floor()
+    for unit in floor["units"]:
+        unit["looks"] = []
+        if unit["group"] == "DEMO-TCB-M02":
+            tail = unit["id"].removeprefix("DEMO-TCB-M02")
+            unit["looks"] = looks[tail]
+            unit["flag"] = unit["offline"] = tail == "B"
+    return {**floor, "settings": {"paper": "A4", "minPt": 6, "margin": 5}}
+
+
+def test_the_bundle_look_order_is_one_table_of_screen_state_classes() -> None:
+    """차례는 표 한 곳(`PRINT_BUNDLE_LOOKS` — 2026-12-02 배포 점검 보드 답 D2 (다) 「반출 · 정지 >
+    반입 전 > 보통」)이고, 꼴 이름은 보기 화면 호기의 상태 class 그대로다 — `paintUnit` 이 달고
+    CSS 가 테 · 빗금으로 그리는 이름."""
+    (table,) = _run({"bundleLooks": [None]})["bundleLooks"]
+    assert table == [["is-exitplan", "is-stopped"], ["is-pre"]]
+    editor = (space_layout_editor._ASSETS / "editor.js").read_text(encoding="utf-8")
+    css = (space_layout_editor._ASSETS / "editor.css").read_text(encoding="utf-8")
+    for look in (name for tier in table for name in tier):
+        assert f"group.classList.toggle('{look}', " in editor, look
+        assert f".sle.is-view .sle-unit.{look} .sle-" in css, look
+
+
+def test_the_heaviest_tier_wins_and_its_looks_overlap_like_one_module_box() -> None:
+    """모듈 하나라도 앞 칸 꼴이면 그 칸 꼴만 단다 — 반출 · 정지가 있으면 반입 전 점선은 없고, 반출
+    노란 테와 정지 빗금은 다른 모듈 것이어도 한 모듈 상자처럼 겹친다. 꼴이 없는 모듈(옛 재료 —
+    `looks` 칸 없음)은 보통이다."""
+    cases = [
+        [{"looks": []}, {"looks": ["is-pre"]}],
+        [{"looks": ["is-pre"]}, {"looks": ["is-stopped"]}],
+        [{"looks": ["is-exitplan"]}, {"looks": ["is-pre"]}, {"looks": ["is-stopped"]}],
+        [{"looks": ["is-pre", "is-stopped"]}],
+        [{}, {"looks": []}],
+    ]
+    out = _run({"bundleLook": cases})["bundleLook"]
+    assert out == [["is-pre"], ["is-stopped"], ["is-exitplan", "is-stopped"], ["is-stopped"], []]
+
+
+@pytest.mark.parametrize("sample", list(MIXED_LOOKS))
+def test_a_mixed_bundle_drawn_as_one_object_takes_the_heaviest_module_look(sample: str) -> None:
+    """줄인 배율 한 객체 묶음(층 전체 A4)의 상자 꼴은 모듈 가운데 가장 무거운 상태다(배포 점검 보드
+    답 D2 (다)) — 첫 모듈 꼴이 아니다. 이름 · 표지 자리 · 1칸 · 쪽은 모두 보통인 묶음과 같다(꼴은
+    그리기만 바꾼다). 모두 보통인 묶음 M01 은 꼴이 없다."""
+    looks, want = MIXED_LOOKS[sample]
+    plan = _run({"plan": [_mixed_floor(looks)]})["plan"][0]
+    plain = _run({"plan": [_mixed_floor(MIXED_LOOKS["모두 보통"][0])]})["plan"][0]
+    merged = {bundle["key"]: bundle for bundle in plan["merged"]}
+    assert merged["DEMO-TCB-M02"]["look"] == want
+    assert merged["DEMO-TCB-M01"]["look"] == []
+    assert merged["DEMO-TCB-M02"]["lead"] == "DEMO-TCB-M02A"
+    for bundle in plan["merged"]:
+        bundle.pop("look")
+    for bundle in plain["merged"]:
+        bundle.pop("look")
+    assert plan == plain
+    assert plan["badges"]["DEMO-TCB-M02A"]["flag"] is not None
+    assert plan["badges"]["DEMO-TCB-M02A"]["offline"] is not None
+
+
+def test_drawing_a_mixed_bundle_from_its_first_module_again_fails_the_samples() -> None:
+    """변이 — 상자 꼴을 옛 꼴(첫 모듈 것)로 되돌리면 섞인 견본은 모두 떨어지고 모두 보통만 남는다.
+    위 견본이 첫 모듈 꼴과 가장 무거운 꼴을 가른다는 뜻이다."""
+    start = PRINT_JS.index("function printBundleLook(mods) {")
+    body = PRINT_JS[start : PRINT_JS.index("\n}\n", start) + 3]
+    assert PRINT_JS.count(body) == 1
+    mutant = PRINT_JS.replace(
+        body, "function printBundleLook(mods) {\n  return [...((mods[0] || {}).looks || [])]\n}\n"
+    )
+    names = list(MIXED_LOOKS)
+    plans = _run({"plan": [_mixed_floor(MIXED_LOOKS[name][0]) for name in names]}, mutant)["plan"]
+    for name, plan in zip(names, plans, strict=True):
+        look = next(b["look"] for b in plan["merged"] if b["key"] == "DEMO-TCB-M02")
+        assert (look == MIXED_LOOKS[name][1]) == (name == "모두 보통"), name
 
 
 # ---------------------------------------------------------------------------- 빠진 설비명 — 제목 칸

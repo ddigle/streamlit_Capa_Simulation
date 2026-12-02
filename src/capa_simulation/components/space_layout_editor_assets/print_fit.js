@@ -216,6 +216,24 @@ function printBadge(unit, mpu) {
   }
 }
 
+// 메인 설비 한 객체로 그리는 묶음의 상자 꼴 차례 — 가장 무거운 상태(2026-12-02 배포 점검 보드 답 D2 (다) — 반출 · 정지 > 반입 전 >
+// 보통). 칸마다 보기 화면 호기의 상태 class(`paintUnit` — 반출/이설 예정 노란 테 · 정지 중 빗금 · 반입 전 점선 테)이고, 앞 칸부터
+// 모듈 하나라도 그 칸의 꼴을 가지면 그 칸 꼴만 단다. 한 칸 안 꼴(노란 테 · 빗금)은 한 모듈 상자처럼 겹친다. 차례는 이 표 한 곳이다.
+const PRINT_BUNDLE_LOOKS = Object.freeze([
+  Object.freeze(['is-exitplan', 'is-stopped']),
+  Object.freeze(['is-pre']),
+])
+
+// 한 객체 묶음 상자의 꼴(`PRINT_BUNDLE_LOOKS` class 목록) — mods 는 묶음 모듈 [{looks}](그 모듈 상자의 상태 class). 어느 칸에도
+// 없으면 [](보통).
+function printBundleLook(mods) {
+  for (const tier of PRINT_BUNDLE_LOOKS) {
+    const held = tier.filter((look) => mods.some((unit) => (unit.looks || []).includes(look)))
+    if (held.length) return held
+  }
+  return []
+}
+
 // 두 상자 {x, y, w, h} 가 겹친 넓이.
 function printOverlap(a, b) {
   const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)
@@ -669,7 +687,8 @@ function printRecolor(value, map) {
 // 인쇄 짜기 — 도면 재료 · 고른 값 · 글자 폭에서 쪽 · 1칸 · 이름표 자리를 낸다.
 // input = {
 //   view: {x, top, w, h}                       찍을 범위(칸)
-//   units: [{id, name, x, top, w, h, group, flag, offline}]   그 날 보이는 호기(group = 모듈 묶음 열쇠, 묶음이 아니면 null)
+//   units: [{id, name, x, top, w, h, group, flag, offline, looks}]   그 날 보이는 호기(group = 모듈 묶음 열쇠, 묶음이 아니면 null ·
+//                                              looks = 상자의 상태 class 가운데 `PRINT_BUNDLE_LOOKS` 것, 없으면 [])
 //   groups: [{key, name, x, top, w, h, names}] 보이는 모듈 묶음(범위 · 끝 글자를 낼 묶음 모듈 이름 전부 — 숨은 모듈 포함)
 //   columns: [{id, label, x, top, w, h}]       이름 있는 기둥
 //   zones: [{id, label, x, top, w, h, align}]  영역(이름표 글)
@@ -685,8 +704,8 @@ function printRecolor(value, map) {
 // [{id, lines, pt, x, y}], hidden [id](빠진 설비명 — 알림), missing(제목 칸 「이름 빠짐」 칸 재료 `printMissing` | null),
 // cut [id](「고른 곳」 범위 끝에 걸려 범위 안 몫에 이름이 안 드는 곁 호기 — 고른 범위가 자른 것이라 알리지 않는다. 층 전체는
 // 캔버스 끝에 걸린 호기도 hidden), prefix, groups [{key, name, pt, x, y, w, h, overlap}](나눠 그린 묶음의 Main 설비명 알약),
-// merged [{key, name, lead, ids, x, top, w, h}](메인 설비 한 객체로 그린 묶음 — 설비명 · 표지는 lead 이름으로 units · badges ·
-// hidden 에), zones [{id, label, pt, x, y, w, h, spot, overlap}](x · y 는 왼쪽 위), columns [{id, label, pt, x, y, w, h, spot,
+// merged [{key, name, lead, ids, look, x, top, w, h}](메인 설비 한 객체로 그린 묶음 — 설비명 · 표지는 lead 이름으로 units · badges ·
+// hidden 에, look 은 상자 꼴 `printBundleLook`), zones [{id, label, pt, x, y, w, h, spot, overlap}](x · y 는 왼쪽 위), columns [{id, label, pt, x, y, w, h, spot,
 // overlap, outside}], badges {id: printBadge}}.
 //
 // 빠진 설비명이 있으면 제목 칸에 「이름 빠짐 n — 이름 …」 칸을 단다(2026-12-02 인쇄 물음 보드 답 P4 (다) — 쪽 수는 그대로). 먼저 짠
@@ -756,7 +775,8 @@ function printLayout(input, missing) {
   for (const names of byGroup.values()) Object.assign(tails, printModuleTails(names))
   const prefix = printCommonPrefix(units.filter((unit) => !unit.group).map((unit) => unit.name))
   const tries = new Map(units.map((unit) => [unit.id, printLabelTries(unit.name, prefix, unit.group ? tails[unit.name] : '', em)]))
-  // 메인 설비 한 객체 — 범위에 모듈이 걸린 묶음마다. 이름 · 표지 자리는 첫 모듈(lead) 이름으로 싣는다(그 상자의 글자 색 · 꼴을 쓴다).
+  // 메인 설비 한 객체 — 범위에 모듈이 걸린 묶음마다. 이름 · 표지 자리는 첫 모듈(lead) 이름으로 싣는다(그 상자의 면 · 글자 색을 쓴다).
+  // 상자 꼴은 범위 안 모듈 가운데 가장 무거운 상태다(`printBundleLook`).
   const bundles = []
   for (const group of input.groups || []) {
     if (!inView(group)) continue
@@ -770,6 +790,7 @@ function printLayout(input, missing) {
         id: mods[0].id, name, x: group.x, top: group.top, w: group.w, h: group.h,
         flag: mods.some((unit) => unit.flag), offline: mods.some((unit) => unit.offline),
       },
+      look: printBundleLook(mods),
       tries: printLabelTries(name, prefix, '', em),
     })
   }
@@ -982,7 +1003,7 @@ function printLayout(input, missing) {
     prefix: prefixUsed ? prefix : '',
     groups,
     merged: bundles.filter((bundle) => merged.has(bundle.key)).map((bundle) => ({
-      key: bundle.key, name: bundle.box.name, lead: bundle.box.id, ids: bundle.mods.map((unit) => unit.id),
+      key: bundle.key, name: bundle.box.name, lead: bundle.box.id, ids: bundle.mods.map((unit) => unit.id), look: bundle.look,
       x: bundle.box.x, top: bundle.box.top, w: bundle.box.w, h: bundle.box.h,
     })),
     zones,
