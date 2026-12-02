@@ -155,6 +155,75 @@ def test_the_guest_is_attached_without_streamlit_until_a_guest_request(www: Path
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+_LIMITER = r"""
+import asyncio
+import sys
+from pathlib import Path
+
+from anyio import to_thread
+
+from capa_simulation.api.host import create_host
+
+
+async def call(app, path):
+    sent = []
+    scope = {
+        "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET",
+        "scheme": "http", "path": path, "raw_path": path.encode(), "root_path": "",
+        "query_string": b"", "headers": [(b"host", b"127.0.0.1:8799")],
+        "client": ("127.0.0.1", 1), "server": ("127.0.0.1", 8799),
+    }
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    await app(scope, receive, send)
+    return next(m["status"] for m in sent if m["type"] == "http.response.start")
+
+
+async def main():
+    app = create_host(Path(sys.argv[1]))
+    seen = []
+    async with app.router.lifespan_context(app):
+        seen.append(to_thread.current_default_thread_limiter().total_tokens)
+        assert await call(app, "/api/v1/me") == 200
+        seen.append(to_thread.current_default_thread_limiter().total_tokens)
+        assert await call(app, "/m/_stcore/health") == 200
+        seen.append(to_thread.current_default_thread_limiter().total_tokens)
+    print(",".join(str(value) for value in seen))
+
+
+asyncio.run(main())
+"""
+
+
+def test_the_first_guest_request_leaves_the_core_thread_limit_alone(www: Path) -> None:
+    """새 서버는 기동 때 스레드 풀 상한(anyio 기본 limiter)을 `THREAD_TOKENS` 로 정하고, 모듈 창
+    손님(Streamlit)이 처음 뜨며 다시 세우는 값도 그것과 같다 — 코어 창구의 동시 처리 폭이 「기동 뒤
+    누가 모듈 창을 열었는가」 에 기대지 않는다(지금 Streamlit 앱과 같은 값)."""
+    from streamlit.web.server.starlette.starlette_server_config import (
+        ANYIO_STATIC_FILE_THREAD_TOKENS,
+    )
+
+    assert host.THREAD_TOKENS == ANYIO_STATIC_FILE_THREAD_TOKENS
+    result = subprocess.run(
+        [sys.executable, "-c", _LIMITER, str(www)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+        timeout=180,
+        env=narrow_child_env({"PYTHONPATH": str(PROJECT_ROOT / "src")}),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    tokens = str(host.THREAD_TOKENS)
+    assert result.stdout.strip().splitlines()[-1] == ",".join([tokens] * 3), result.stdout
+
+
 # ------------------------------------------------------------------ 모듈 상자 답
 
 
