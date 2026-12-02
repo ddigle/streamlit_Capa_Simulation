@@ -67,6 +67,7 @@
 - `src/capa_simulation/api/scenario_edits.py`
 - `src/capa_simulation/api/scenario_mgmt.py`
 - `src/capa_simulation/api/scenario_save.py`
+- `src/capa_simulation/api/shell_changes.py`
 - `src/capa_simulation/api/shell_manifest.py`
 - `src/capa_simulation/api/shell_status.py`
 - `src/capa_simulation/api/shortening_view.py`

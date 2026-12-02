@@ -4,6 +4,7 @@
 import { useEffect } from 'react'
 import { SidebarCard, SidebarPageCondition } from '../../shell/slots.tsx'
 import { homeStore, useHome } from '../../state/home.ts'
+import { sharedProcessStore } from '../../state/sharedProcess.ts'
 import { CASES_TAB, openHomeSettings } from '../home_settings/state.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { applyDialogSelection, SCREEN, type ChipField, type LineClass, type PageField, type ViewCard } from './types.ts'
@@ -102,13 +103,17 @@ function LineClassRow(props: { row: LineClass }) {
       // 칠한 단추를 다시 누르면 기준값을 이번 선택지와 맞대 적용하고 기준값을 지운다(없거나 비면 전체 공정).
       const held = new Set(base ?? [])
       const restored = row.options.filter((process) => held.has(process))
+      const chosen = restored.length ? restored : row.options
       store.setLineClassBase(null)
-      store.applyProcesses(applyDialogSelection(restored.length ? restored : row.options, row.options, current))
+      store.applyProcesses(applyDialogSelection(chosen, row.options, current))
+      sharedProcessStore.getState().publishFromHome(chosen, row.options)
       return
     }
     // 칠한 단추가 없을 때 누르면 그 순간의 판정 대상을 기준값으로 기억한다 — 칠한 채 다른 그룹을 누르면 처음 것 그대로.
     store.setLineClassBase(painted && base ? base : row.applied)
     store.applyProcesses(applyDialogSelection(item.members, row.options, current))
+    // 라인 그룹 단추도 「선택 공정 적용」 과 한 길이다 — 좁힌 공정을 공용 공정 칸으로 복사만 한다(지금 apply_process_selection).
+    sharedProcessStore.getState().publishFromHome(item.members, row.options)
   }
   return (
     <div className="capa-pill-field" data-key="home_line_class_field">

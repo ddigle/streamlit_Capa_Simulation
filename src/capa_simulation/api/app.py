@@ -372,6 +372,7 @@ def api_app() -> ASGIApp:
         production_plan,
         scenario_mgmt,  # 시나리오 관리 · 사이드바 조건 팝업
         scenario_save,  # 사이드바 시나리오 팝업의 편집본 상태 · 버리기 · 저장
+        shell_changes,  # 머리 변경 칩 · 화면 탭 점 · 떠나기 확인
         shortening_view,  # 필요 단축 일정(화면 갈래)
         standard_target_view,
     )
@@ -383,6 +384,7 @@ def api_app() -> ASGIApp:
         Route("/shell/manifest", shell_manifest_view, methods=["GET"]),
         Route("/guides/{screen}", guide_view, methods=["GET"]),
         Route("/shell/status", shell_status_view, methods=["GET"]),
+        *shell_changes.ROUTES,
         Route("/views/static-capa", static_capa_view_route, methods=["GET"]),
         Route("/views/static-capa/shortfalls.csv", static_capa_csv_route, methods=["GET"]),
         # 바닥 셋 — 편집 표(서버 편집본) · Space 편집기 섬 · 그림. 모르는 주소 404 보다 앞에 둔다.

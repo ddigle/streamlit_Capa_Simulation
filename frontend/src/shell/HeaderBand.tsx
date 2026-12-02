@@ -1,6 +1,8 @@
 // 머리 띠 — 앱 전체의 것만 선다(UI-LAY-05). 왼쪽은 지금 적용 중인 시나리오 두 줄(서버가 지은 글 —
-// app_header.header_lines), 오른쪽은 툴바(Guide · Alarm · Print · 테마). 진행 막대는 창구가 도는 동안 띠 위에 선다.
+// app_header.header_lines), 오른쪽은 툴바(지금 TOOLBAR_BUTTON_ORDER — 공정 칩 · 변경 칩 · Guide · Alarm · Print · 테마).
+// 진행 막대는 창구가 도는 동안 띠 위에 선다.
 import { useIsFetching } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import type { Theme } from '../state/app.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { Icon } from '../ui/Icon.tsx'
@@ -8,6 +10,11 @@ import { Icon } from '../ui/Icon.tsx'
 export function HeaderBand(props: {
   lines: { top: string; bottom: string } | undefined
   alarm: { label: string; aria: string; unread: number }
+  /** 공용 공정 칩(맨 왼쪽) · 변경 칩(Guide 왼쪽). */
+  processChip?: ReactNode
+  changesChip?: ReactNode
+  /** 바꾼 것이 있나 — 좁은 창(칩이 숨는 폭)에서 Alarm 단추에 주황 점(지금 :host([data-changes]) .dot). */
+  changes?: boolean
   theme: Theme
   guide: boolean
   onGuide: () => void
@@ -27,6 +34,8 @@ export function HeaderBand(props: {
         <div className="capa-header-bottom">{props.lines?.bottom ?? ''}</div>
       </div>
       <div className="capa-toolbar" role="toolbar">
+        {props.processChip}
+        {props.changesChip}
         {props.guide ? (
           <button type="button" className="capa-button" data-key="page_guide_trigger" onClick={props.onGuide}>
             {SHELL_TEXT.guide}
@@ -36,6 +45,7 @@ export function HeaderBand(props: {
           type="button"
           className="capa-button capa-alarm-button"
           data-key="alert_center_alarm"
+          data-changes={props.changes || undefined}
           aria-label={props.alarm.aria}
           onClick={props.onAlarm}
         >

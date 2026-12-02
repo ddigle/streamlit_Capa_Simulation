@@ -221,6 +221,9 @@ export default function CalculationResult() {
     if (!blocks || !label) return
     const block = blocks[`${SCREEN}/conditions`] as Conditions | undefined
     if (block) appStore.getState().noteConditions(SCREEN, block)
+    // 바깥 틀 표지(머리 공정 칩 · 탭 깔때기)가 읽는 이 화면 선택지(지금 note_drawn — 공정 칸을 그린 탭만).
+    const row = block?.rows.find((item) => (item.slug as string) === 'process') as ProcessRow | undefined
+    if (row?.options?.length) sharedProcessStore.getState().noteDrawn(row.screen ?? TITLE, 'multi', row.options)
     const notes = (blocks[`${SCREEN}@${label}/alerts`] as { items: AlertNote[] } | undefined)?.items ?? []
     alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
   }, [blocks, label])
@@ -318,7 +321,14 @@ export default function CalculationResult() {
           labels={processRow.texts ?? []}
           selected={processRow.selected ?? []}
           onApply={(chosen) =>
-            sharedProcessStore.getState().applyFromScreen(chosen, processRow.options ?? [], processRow.screen ?? title)
+            sharedProcessStore
+              .getState()
+              .applyFromScreen(
+                chosen,
+                processRow.options ?? [],
+                processRow.screen ?? title,
+                Object.fromEntries((processRow.options ?? []).map((option, index) => [option, processRow.texts?.[index] ?? option])),
+              )
           }
           onClose={() => setPicking(false)}
         />

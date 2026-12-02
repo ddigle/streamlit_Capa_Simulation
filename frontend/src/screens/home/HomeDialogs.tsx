@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Source } from '../../api/queries.ts'
 import { homeStore } from '../../state/home.ts'
+import { sharedProcessStore } from '../../state/sharedProcess.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { useProcessFilter, type HomeView } from './api.ts'
 import { applyDialogSelection, SCREEN, type PickerItem, type Presets, type ProcessFilter } from './types.ts'
@@ -68,6 +69,8 @@ function ProcessPicker(props: { data: ProcessFilter; onApplied: () => void }) {
           onClick={() => {
             const next = applyDialogSelection(selected, data.options, data.applied)
             homeStore.getState().applyProcesses(next)
+            // 좁힌 공정을 다른 화면 공용 공정 칸으로 복사만 한다(지금 publish_from_home — HOME 은 보내기만, 모두 켰으면 지움).
+            sharedProcessStore.getState().publishFromHome(selected, data.options, data.labels)
             props.onApplied()
           }}
         >

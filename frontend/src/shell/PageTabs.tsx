@@ -4,10 +4,23 @@
 // 글은 지금 탭 줄 글 표(page_tabs.TEXT).
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../ui/Icon.tsx'
+import { Funnel } from './HeaderChips.tsx'
 
-export type TabView = { key: string; label: string; icon: string | null; pinned: boolean; implementing: boolean }
+export type TabView = {
+  key: string
+  label: string
+  icon: string | null
+  pinned: boolean
+  implementing: boolean
+  /** 탭 풍선의 화면 제목(사이드바 이름 — 지금 _tooltip 의 spec.title). 없으면 이름. */
+  title?: string | undefined
+  /** 저장 · 적용하지 않은 것(풍선 꼬리 — 「적어 둔 답변 2건」). 있으면 주황 점(지금 is-dirty). */
+  dirty?: string | undefined
+  /** 공용 공정 깔때기 표지(지금 process_field.tab_mark — 없는 공정이 있으면 주황). */
+  proc?: { miss: boolean; title: string } | null
+}
 
-export type TabTexts = Record<'nav' | 'close' | 'pin' | 'limit' | 'moved' | 'wip', string>
+export type TabTexts = Record<'nav' | 'close' | 'pin' | 'limit' | 'moved' | 'wip' | 'dirty', string>
 
 export function fill(template: string, values: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (_whole, name: string) => String(values[name] ?? ''))
@@ -100,6 +113,8 @@ export function PageTabs(props: {
               role="tab"
               aria-selected={props.active === tab.key}
               className="capa-page-tab-label"
+              title={tab.dirty ? `${tab.title ?? tab.label} — ${tab.dirty}` : (tab.title ?? tab.label)}
+              data-dirty={tab.dirty ? true : undefined}
               onClick={() => props.onGo(tab.key)}
               onKeyDown={(event) => {
                 if (!event.ctrlKey || !event.shiftKey || tab.pinned) return
@@ -109,10 +124,20 @@ export function PageTabs(props: {
               }}
             >
               <Icon name={tab.icon} />
-              <span className="capa-page-tab-name" title={tab.label}>
-                {tab.label}
-              </span>
+              <span className="capa-page-tab-name">{tab.label}</span>
+              {tab.proc ? (
+                <span className="capa-page-tab-proc" data-miss={tab.proc.miss || undefined} title={tab.proc.title}>
+                  <Funnel className="capa-page-tab-funnel" />
+                  <span className="capa-sr-only"> {tab.proc.title}</span>
+                </span>
+              ) : null}
               {tab.implementing ? <span className="capa-wip">{props.texts.wip}</span> : null}
+              {tab.dirty ? (
+                <>
+                  <span className="capa-page-tab-dot" aria-hidden="true" />
+                  <span className="capa-sr-only"> {props.texts.dirty}</span>
+                </>
+              ) : null}
             </button>
             <button
               type="button"

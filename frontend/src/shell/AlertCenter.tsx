@@ -62,9 +62,11 @@ function Row(props: {
   row: AlarmRow
   levels: Record<string, string>
   texts: Record<string, string>
-  onGo: (href: string) => void
+  onGo: (href: string, tab: string, target: unknown) => void
 }) {
   const { row } = props
+  // 줄의 화면 칸 — 화면 안 탭이 있으면 「화면 › 탭」(지금 pageLabel).
+  const page = row.page && row.tab ? `${row.page} › ${row.tab}` : row.page
   return (
     <li className="capa-alarm-row" data-level={row.level} data-code={row.code} data-resolved={row.resolvedAt !== null || undefined}>
       <div className="capa-alarm-row-head">
@@ -75,7 +77,7 @@ function Row(props: {
         <span className="capa-alarm-time">{time(row.at)}</span>
       </div>
       <div className="capa-alarm-meta">
-        {row.page ? <span>{row.page}</span> : null}
+        {page ? <span>{page}</span> : null}
         {row.scopeLabel ? <span>{row.scopeLabel}</span> : null}
         {row.kind === 'state' ? (
           <span>
@@ -85,7 +87,7 @@ function Row(props: {
       </div>
       {row.full !== row.short ? <p className="capa-alarm-full">{row.full}</p> : null}
       {row.href ? (
-        <button type="button" className="capa-button capa-alarm-go" data-key="alert_center_go" onClick={() => props.onGo(row.href)}>
+        <button type="button" className="capa-button capa-alarm-go" data-key="alert_center_go" onClick={() => props.onGo(row.href, row.tab ?? '', row.target ?? null)}>
           {props.texts.go}
         </button>
       ) : null}
@@ -162,7 +164,7 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
 export function AlarmPanel(props: {
   open: boolean
   onClose: () => void
-  onGo: (href: string) => void
+  onGo: (href: string, tab: string, target: unknown) => void
   levels: Record<string, string>
   texts: Record<string, string>
 }) {

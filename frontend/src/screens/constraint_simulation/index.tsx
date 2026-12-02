@@ -4,17 +4,17 @@
 // 조건은 이 탭 메모리에만 두고(결정 7 — 저장하지 않음) 요청마다 질의로 보낸다. 수 · 글 · 그림은 모두 서버 덩이다(결정 4).
 // 고른 달은 두 그림이 함께 짚는다 — 누르면 그 달로 다시 받는다(달 짚기가 그림에 구워짐).
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useContext, useEffect, useMemo, useRef } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { ApiError, getJson } from '../../api/client.ts'
 import type { AlertNote, Conditions as ShellConditions } from '../../api/types.ts'
 import { PlotlyFigure, useDocumentTheme, type ChartPress, type FigurePayload } from '../../charts/index.ts'
-import { PageBoxSlotContext, SidebarCard } from '../../shell/slots.tsx'
+import { SidebarCard } from '../../shell/slots.tsx'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
+import { FOLLOWERS, sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
+import { ProcessPicker } from '../process_capa_detail/ProcessPicker.tsx'
 import { SHELL_TEXT } from '../../text/shell.ts'
-import { Icon } from '../../ui/Icon.tsx'
 import {
   EMPTY_CONDITIONS,
   conditionSearch,
@@ -47,6 +47,25 @@ const SCREEN = 'constraint_simulation'
 const TITLE = '제약 시뮬레이션'
 const CARD = 'constraint_simulation'
 const PATH = '/views/constraint-simulation'
+/** 공용 공정 출처 이름(하나 따라감 — 지금 shared_process.FOLLOWERS 의 「제약 시뮬레이션」). */
+const FOLLOW_NAME = FOLLOWERS.constraint_simulation?.name ?? TITLE
+
+/** 지금 주소(경로 + 질의) — 공정 Capa 상세 머리 링크(`?process=`) · 뒤로 · 앞으로가 바꾼다. */
+function subscribeAddress(notify: () => void): () => void {
+  window.addEventListener('popstate', notify)
+  return () => window.removeEventListener('popstate', notify)
+}
+
+function currentAddress(): string {
+  return `${window.location.pathname}${window.location.search}`
+}
+
+/** 이 화면 주소의 넘겨받은 공정(`?process=` — 지금 links 의 constraint_simulation 인자). 이 화면 주소가 아니거나 없으면 null. */
+export function addressProcess(address: string): string | null {
+  const [path, query = ''] = address.split('?')
+  if (path?.replace(/\/+$/, '') !== `/${SCREEN}`) return null
+  return new URLSearchParams(query).get('process')?.trim() || null
+}
 
 type Option<T> = { value: T; text: string }
 type Preset = Parameters<typeof PresetNumber>[0]['field']
@@ -227,15 +246,39 @@ export default function ConstraintSimulation() {
   const data = view.data
   const meta = data?.meta.resolved
 
+  // 넘겨받은 공정(주소 `process` — 공정 Capa 상세 머리 링크)이 이긴다 — 그 공정을 고르고 공용 공정 따라가기는 이번 값을 본 것으로
+  // 친다(지금 follow_single entered). 같은 주소가 다시 와도(탭 줄로 돌아옴) 고른 공정을 덮지 않는다.
+  const address = useSyncExternalStore(subscribeAddress, currentAddress)
+  const entered = useRef(false)
+  useEffect(() => {
+    const wanted = addressProcess(address)
+    if (!wanted) return
+    entered.current = true
+    const held = readScreenValue<Conditions>(SCREEN, 'conditions', EMPTY_CONDITIONS)
+    if (held.process !== wanted) setConditions(applyPatch(held, { process: wanted }))
+  }, [address, setConditions])
+
+  // 공용 공정 하나 따라가기 — 값이 바뀐 뒤 이 화면이 처음 보인 때, 공용 값이 하나이고 이 목록에 있으면 그 공정을 연다(여럿이면 보던
+  // 공정). 바깥 틀 표지(그린 선택지 · 지금 공정)도 적는다.
+  const sharedVersion = useSharedProcess((state) => state.version)
+  useEffect(() => {
+    const store = sharedProcessStore.getState()
+    if (!data || view.isPlaceholderData || !meta || store.version !== sharedVersion) return
+    const values = (meta.processes ?? []).map((option) => option.value)
+    store.noteDrawn(FOLLOW_NAME, 'single', values, meta.process)
+    const followed = store.followSingle(FOLLOW_NAME, values, entered.current)
+    entered.current = false
+    if (followed !== null && followed !== meta.process) {
+      setConditions(applyPatch(readScreenValue<Conditions>(SCREEN, 'conditions', EMPTY_CONDITIONS), { process: followed }))
+    }
+  }, [data, view.isPlaceholderData, meta, sharedVersion, setConditions])
+
   useEffect(() => {
     // 앞 조건의 응답(조건을 바꾸는 동안 두는 자리 채움)으로는 아무것도 고치지 않는다 — 지금 질의의 답만 읽는다.
     if (!data || view.isPlaceholderData) return
     const shell = block<ShellConditions>(data, 'conditions')
-    // 공정 줄은 이 화면이 고르기로 그린다(ProcessRow) — 껍데기 패널 줄은 아직 누를 수 없다.
-    if (shell) {
-      const rows = shell.rows.filter((row) => (row.slug as string) !== 'process')
-      appStore.getState().noteConditions(SCREEN, { ...shell, rows })
-    }
+    // 공정 줄도 껍데기 조건 패널이 그린다 — 그 칸을 누르면 이 화면의 공정 판(ProcessPicker)이 뜬다(지금 render_process_choice).
+    if (shell) appStore.getState().noteConditions(SCREEN, shell)
     const notes = block<{ items: AlertNote[] }>(data, 'alerts')?.items ?? []
     alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
     if (meta?.process && meta.process !== lastProcess) setLastProcess(meta.process)
@@ -293,7 +336,19 @@ export default function ConstraintSimulation() {
           conditions={conditions}
           update={update}
           set={setConditions}
-          processRow={block<ShellConditions>(data, 'conditions')?.rows.find((row) => (row.slug as string) === 'process')}
+        />
+      ) : null}
+      {meta?.processes?.length ? (
+        <ProcessPicker
+          options={meta.processes.map((option): [string, string] => [option.value, option.text])}
+          current={meta.process}
+          onPick={(value) => {
+            // 판에서 사용자가 직접 고른 공정만 공용 값을 그 하나로 바꾼다(지금 pick_single).
+            sharedProcessStore
+              .getState()
+              .pickSingle(FOLLOW_NAME, value, Object.fromEntries(meta.processes.map((option) => [option.value, option.text])))
+            update({ process: value })
+          }}
         />
       ) : null}
       {view.isError ? (
@@ -399,17 +454,11 @@ function ConditionCard(props: {
   conditions: Conditions
   update: (patch: Patch) => void
   set: (next: Conditions) => void
-  processRow: PanelRow | undefined
 }) {
   const { card, meta, conditions, update } = props
   const process = meta?.process ?? null
   return (
     <>
-    <ProcessRow
-      meta={meta}
-      row={props.processRow}
-      onChange={(value) => update({ process: value })}
-    />
     <SidebarCard screen={SCREEN} name={CARD} label={card.label} icon={card.icon}>
       {card.stopped ? <Caption text={card.stopped} /> : null}
       {card.mode ? (
@@ -568,48 +617,6 @@ function ConditionCard(props: {
     </>
   )
 }
-
-type PanelRow = { name: string; value: string; icon?: string; disabled?: boolean }
-
-/** 조회 조건 패널 끝 「공정」 줄(지금 process_field — 하나 고름). 껍데기 패널 줄은 아직 누를 수 없어 같은 꼴의 줄을
- *  패널 바로 밑 화면 조작 칸에 고르기로 세운다 — 공용 공정 칸이 껍데기에 서면 걷는다. */
-function ProcessRow(props: { meta: Resolved | undefined; row: PanelRow | undefined; onChange: (value: string) => void }) {
-  const slot = useContext(PageBoxSlotContext)
-  if (!slot || !props.row) return null
-  const options = props.meta?.processes ?? []
-  const index = options.findIndex((option) => option.value === props.meta?.process)
-  return createPortal(
-    <div className="capa-conditions cs-process-row" data-key="constraint_sim_process">
-      <div className="capa-condition" data-slug="process">
-        <div className="capa-condition-name">
-          <span>{props.row.name}</span>
-        </div>
-        <label className="capa-condition-field cs-process-field" data-key="sidebar_process_field">
-          <Icon name={props.row.icon ?? 'filter_alt'} />
-          <select
-            aria-label={props.row.name}
-            value={index < 0 ? '' : String(index)}
-            disabled={props.row.disabled || !options.length}
-            onChange={(event) => {
-              const picked = options[Number(event.currentTarget.value)]
-              if (picked) props.onChange(picked.value)
-            }}
-          >
-            {index < 0 ? <option value="">{props.row.value}</option> : null}
-            {options.map((option, optionIndex) => (
-              <option key={option.value} value={String(optionIndex)}>
-                {option.text}
-              </option>
-            ))}
-          </select>
-          <Icon name="unfold_more" className="capa-condition-chevron" />
-        </label>
-      </div>
-    </div>,
-    slot,
-  )
-}
-
 
 /** 「개조 일정」 모드 카드 나머지(지금 modification_schedule_view._render_conditions 차례) — 이 세션만 · 개조 · 일정 · 기준 ·
  *  Cut-off. 기준 확보율은 제약 영향 모드와 한 값이다. */

@@ -77,7 +77,9 @@ export function ConditionPanel(props: {
             className="capa-condition-field"
             data-key={`sidebar_${row.slug}_field`}
             data-pending={row.pending || undefined}
-            title={row.value}
+            data-accent={row.accent || undefined}
+            disabled={row.disabled ?? false}
+            title={row.help ?? row.value}
             onClick={() => props.onOpen?.(row.slug)}
           >
             <Icon name={row.icon} />

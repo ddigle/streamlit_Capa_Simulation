@@ -6,7 +6,7 @@
 // 값의 자리(결정 7 · 10-24 「열린 탭은 이어 봄」): 보기 조건(구획 · 고르기 · 펼침 · 거르기 · 근거 상자)은 화면 값 칸 —
 // 탭을 닫아도 남는다. 무엇을 열지(들어온 길 · 고른 공정)와 보는 달은 이 화면 상태 — 열린 탭에서는 살아 있고, 탭을
 // 닫았다 다시 열면 새 방문이다. UPEH 가정은 필요 단축 일정과 나눠 쓰는 앱 값이다.
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiError } from '../../api/client.ts'
 import type { AlertNote, Conditions } from '../../api/types.ts'
 import { useDocumentTheme, type ChartPress } from '../../charts/index.ts'
@@ -14,6 +14,7 @@ import { hrefFor, HOME_SCREEN } from '../../router/router.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
+import { FOLLOWERS, sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { fileHref, screenBlocks, useProcessDetail, type KpiItem, type Tools } from './api.ts'
@@ -52,6 +53,9 @@ function subscribeAddress(notify: () => void): () => void {
 function currentAddress(): string {
   return `${window.location.pathname}${window.location.search}`
 }
+
+/** 공용 공정 출처 이름(하나 따라감 — 지금 shared_process.FOLLOWERS 의 「공정 Capa 상세」). */
+const FOLLOW_NAME = FOLLOWERS.process_capa_detail?.name ?? TITLE
 
 /** 다른 화면으로 — 주소를 바꾸고 껍데기 뒤로 · 앞으로 귀(popstate)가 그 탭을 연다(탭 상한 거름도 껍데기가 한다). */
 function go(href: string): void {
@@ -172,6 +176,10 @@ export default function ProcessCapaDetail() {
   const theme = useDocumentTheme()
   // 방문 값 — 이 화면이 살아 있는 동안(열린 탭)만. 주소 인자로 들어왔으면 그 길.
   const [ask, setAsk] = useState<Ask | null>(() => askFromSearch(window.location.search))
+  // 들어온 길(주소 · HOME 칸 · 카드 링크)로 공정이 온 때 — 공용 공정 따라가기보다 들어온 길이 이긴다(지금 follow_single entered).
+  // 길마다 한 번만 「들어옴」 으로 센다(handledRoad).
+  const [roadKey, setRoadKey] = useState<string | null>(() => (ask?.process ? JSON.stringify(ask) : null))
+  const handledRoad = useRef<string | null>(null)
   // 이미 연 탭으로 밖에서 새 길(다른 화면의 링크 · 주소)이 오면 새로 적는다 — 같은 주소 묶음이 다시 와도(탭 줄로 돌아옴 ·
   // 인자 없는 주소) 고른 공정을 덮지 않는다(process_detail_state.resolve_process_and_month 규칙).
   const address = useSyncExternalStore(subscribeAddress, currentAddress)
@@ -180,7 +188,10 @@ export default function ProcessCapaDetail() {
     setSeenAddress(address)
     const [path, query = ''] = address.split('?')
     const road = path?.replace(/\/+$/, '') === `/${SCREEN}` ? askFromSearch(query ? `?${query}` : '') : null
-    if (road && JSON.stringify(road) !== JSON.stringify(ask)) setAsk(road)
+    if (road && JSON.stringify(road) !== JSON.stringify(ask)) {
+      if (road.process) setRoadKey(JSON.stringify(road))
+      setAsk(road)
+    }
   }
   const [applied, setApplied] = useState<string | null>(null)
   // 마지막으로 보인 공정 — 아무도 공정을 고르지 않은 기본 상태에서 조회기간 · 리비전을 바꿔도 보던 공정을 둔다(지금 앱은 정한
@@ -227,6 +238,21 @@ export default function ProcessCapaDetail() {
     if (next !== view.opened) setView({ ...view, opened: next })
   }, [reopen, view, setView])
 
+  // 공용 공정 하나 따라가기(지금 follow_single) — 값이 바뀐 뒤 이 화면이 처음 보인 때, 공용 값이 하나이고 이 화면 목록에 있으면 그
+  // 공정을 연다(여럿이면 보던 공정). 숨은 동안은 effect 가 걷혀 다시 보일 때 본다. 바깥 틀이 읽는 표지(그린 선택지 · 지금 공정)도 적는다.
+  const sharedVersion = useSharedProcess((state) => state.version)
+  const optionValues = useMemo(() => (entry?.options ?? []).map(([value]) => value), [entry?.options])
+  const placeholder = result.isPlaceholderData
+  useEffect(() => {
+    const store = sharedProcessStore.getState()
+    if (!entry || placeholder || store.version !== sharedVersion) return
+    store.noteDrawn(FOLLOW_NAME, 'single', optionValues, entry.process)
+    const entered = roadKey !== null && handledRoad.current !== roadKey
+    handledRoad.current = roadKey
+    const followed = store.followSingle(FOLLOW_NAME, optionValues, entered)
+    if (followed !== null && followed !== entry.process) setAsk({ process: followed })
+  }, [entry, placeholder, optionValues, sharedVersion, roadKey])
+
   // 조회 조건 줄 · 알림을 껍데기에 알린다(같은 값 · 같은 지문은 껍데기가 거른다).
   useEffect(() => {
     if (blocks.conditions) appStore.getState().noteConditions(SCREEN, blocks.conditions as Conditions)
@@ -244,7 +270,11 @@ export default function ProcessCapaDetail() {
   const card = blocks['card.condition']
   const error = blocks.error
 
-  const pickProcess = (process: string) => setAsk({ process, ...(shownMonth !== null ? { keep: shownMonth } : {}) })
+  // 「공정」 칸 판에서 사용자가 직접 고른 공정만 공용 값을 그 하나로 바꾼다(지금 pick_single — ◀▶ · 들어온 길 · 기본 공정은 보내지 않음).
+  const pickProcess = (process: string) => {
+    sharedProcessStore.getState().pickSingle(FOLLOW_NAME, process, Object.fromEntries(entry?.options ?? []))
+    setAsk({ process, ...(shownMonth !== null ? { keep: shownMonth } : {}) })
+  }
   const stepTo = (process?: string, target?: number | null) => {
     if (!process) return
     setAsk({ process, ...(target !== null && target !== undefined ? { month: target } : {}) })

@@ -20,6 +20,10 @@ export type AlarmRow = {
   scopeLabel: string
   page: string
   href: string
+  /** 그 화면 안 탭(「그 화면으로」 가 그 탭까지 연다 — 탭 안 탭은 「바깥 › 안」). */
+  tab: string
+  /** 「그 화면으로」 가 닿은 뒤 넘길 대상(지금 alerts.GotoTarget). */
+  target: unknown
   tables: NonNullable<AlertNote['tables']>
   key: string
   at: number
@@ -93,6 +97,8 @@ export function createAlertsStore(storage = true) {
               scopeLabel: note.scope_label ?? '',
               page: note.page ?? page.title,
               href: note.href ?? page.href,
+              tab: note.tab ?? '',
+              target: note.target ?? null,
               tables: note.tables ?? [],
               key,
               at: now,
@@ -126,6 +132,8 @@ export function createAlertsStore(storage = true) {
           scopeLabel: note.scope_label ?? '',
           page: note.page ?? page.title,
           href: note.href ?? page.href,
+          tab: note.tab ?? '',
+          target: note.target ?? null,
           tables: note.tables ?? [],
           key,
           at: now,

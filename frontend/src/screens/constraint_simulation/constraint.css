@@ -534,35 +534,6 @@
   display: none;
 }
 
-/* ---------------------------------------------------------------- 「공정」 줄(조회 조건 패널 끝과 같은 꼴) */
-.cs-process-row {
-  margin-top: calc(-8px - var(--shell-radius));
-  padding-top: 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-}
-.cs-process-field {
-  position: relative;
-  cursor: pointer;
-}
-.cs-process-field select {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: var(--capa-text);
-  font: inherit;
-  appearance: none;
-  cursor: pointer;
-}
-.cs-process-field select:focus {
-  outline: none;
-}
-.cs-process-field:focus-within {
-  outline: 2px solid var(--capa-accent);
-  outline-offset: 1px;
-}
-
 /* ---------------------------------------------------------------- 사이드바 폭 안에 머문다(내용 폭으로 카드가 넓어지지 않게) */
 [data-key='condition_card_constraint_simulation'] .capa-card-body {
   min-width: 0;

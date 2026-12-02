@@ -29,7 +29,13 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from capa_simulation import alerts, navigation  # noqa: E402
-from capa_simulation.components import alert_center, missing_page, page_tabs  # noqa: E402
+from capa_simulation.components import (  # noqa: E402
+    alert_center,
+    change_summary,
+    missing_page,
+    page_tabs,
+    process_field,
+)
 from capa_simulation.page_tabs_state import MAX_TABS, tab_label  # noqa: E402
 
 OUT_FILE = PROJECT_ROOT / "src" / "capa_simulation" / "api" / "gen" / "shell_manifest.json"
@@ -38,7 +44,7 @@ GUIDES_DIR = PROJECT_ROOT / "src" / "capa_simulation" / "guides"
 GENERATOR = "scripts/export_shell_manifest.py"
 # 새 화면이 그리는 껍데기 글 — 지금 탭 줄(`page_tabs.TEXT`) · 알림 칸(`alert_center.TEXT`) 글 표에서
 # 쓰는 열쇠만 고른다(결정 4 — 글은 파이썬이 주인).
-TAB_TEXT_KEYS = ("nav", "close", "pin", "limit", "moved", "wip")
+TAB_TEXT_KEYS = ("nav", "close", "pin", "limit", "moved", "wip", "dirty")
 ALARM_TEXT_KEYS = (
     "alarm",
     "alarm_title",
@@ -56,6 +62,23 @@ ALARM_TEXT_KEYS = (
     "table_rows_clipped",
     "table_csv",
     "go",
+    # 머리 변경 칩 · 판(`change_summary`) · 공용 공정 칩 · 판(`process_field`).
+    "changes",
+    "changes_word",
+    "changes_title",
+    "changes_aria",
+    "changes_sum",
+    "process_word",
+    "process_rest",
+    "process_absent",
+    "process_names",
+    "process_from",
+    "process_off",
+    "process_aria",
+    "process_panel",
+    "process_absent_row",
+    "process_pick",
+    "process_clear",
 )
 _ICON = re.compile(r"^:material/([a-z0-9_]+):$")
 _SUPPORT = re.compile(
@@ -193,6 +216,14 @@ def build() -> dict[str, Any]:
             "tabs": {key: page_tabs.TEXT[key] for key in TAB_TEXT_KEYS},
             "alarm": {key: alert_center.TEXT[key] for key in ALARM_TEXT_KEYS},
             "levels": dict(alerts.LEVEL_LABELS),
+            # 변경 칩 판 묶음(차례 · 머리 글 — `change_summary.GROUPS`).
+            "change_groups": [[group, label] for group, label in change_summary.GROUPS],
+            # 화면 탭 깔때기 표지 풍선(`process_field.tab_title` 의 글 — 조사는 화면이 끝소리로 고른다).
+            "process_tab": {
+                "title": process_field.TAB_TITLE,
+                "from": process_field.FROM_TEXT,
+                "absent": process_field.ABSENT_LINE,
+            },
             # 없는 화면 주소로 들어와 HOME 을 연 때의 사건 알림(`missing_page` — `{path}` 는 화면이
             # 채움).
             # 탭 상한 사건 알림(지금 탭 줄 `flash('limit')` — 코드 · 단계는 등록부, 짧은 글 길이는

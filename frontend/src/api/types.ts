@@ -44,6 +44,8 @@ export type AlertNote = {
   page?: string
   href?: string
   tab?: string
+  /** 「그 화면으로」 가 그 화면에 닿은 뒤 넘길 대상(지금 alerts.GotoTarget — 종류 · 시나리오 · 리비전). */
+  target?: unknown
   scope?: string
   scope_label?: string
   fp?: string
@@ -58,6 +60,12 @@ export type ConditionRow = {
   value: string
   icon?: string
   pending: boolean
+  /** 다른 화면과 같이 쓰는 값이 이 화면에 걸린 칸(공용 공정 — 값 칸 테두리 강조, 지금 condition_field accent). */
+  accent?: boolean
+  /** 값 칸 풍선(둘 이상 고른 공용 공정의 전체 목록 — 없으면 값 글). */
+  help?: string | null
+  /** 잠긴 칸(고를 공정이 없음 · 계산 멈춤). */
+  disabled?: boolean
 }
 
 export type Conditions = { items: string[]; rows: ConditionRow[]; selected: [number, number] }
@@ -102,11 +110,15 @@ export type Manifest = {
   popups?: { ms: Record<string, number>; limit: number }
   screens: ScreenDecl[]
   texts: {
-    tabs: Record<'nav' | 'close' | 'pin' | 'limit' | 'moved' | 'wip', string>
+    tabs: Record<'nav' | 'close' | 'pin' | 'limit' | 'moved' | 'wip' | 'dirty', string>
     alarm: Record<string, string>
     levels: Record<string, string>
     missing: { code: string; level: AlertNote['level']; short: string; full: string }
     tab_limit: { code: string; level: AlertNote['level']; short_limit: number }
+    /** 변경 칩 판 묶음 — [묶음, 머리 글] 차례(지금 change_summary.GROUPS). */
+    change_groups?: [string, string][]
+    /** 화면 탭 깔때기 풍선 글(지금 process_field.TAB_TITLE · FROM_TEXT · ABSENT_LINE). */
+    process_tab?: { title: string; from: string; absent: string }
   }
   hide_unfinished: boolean
   admin_locked: boolean

@@ -175,6 +175,10 @@ export default function ReferenceData() {
   const loadError = isTable ? book.error(dataset) : undefined
   const processOptions = useMemo(() => (table?.process ?? []).map((option) => String(option.value)), [table])
   const process = useMemo(() => appliedProcesses(shared, processOptions), [shared, processOptions])
+  // 바깥 틀 표지(머리 공정 칩 · 탭 깔때기)가 읽는 이 화면 선택지 — 표 정의가 선 때 적는다(지금 note_drawn).
+  useEffect(() => {
+    if (isTable && processOptions.length) sharedProcess.getState().noteDrawn(TITLE, 'multi', processOptions)
+  }, [isTable, processOptions])
 
   const ingest = useCallback((notes: readonly AlertNote[] | undefined) => {
     if (notes?.length) alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
@@ -350,7 +354,13 @@ export default function ReferenceData() {
           onClose={() => setProcessOpen(false)}
           onApply={(values) => {
             // 지금 shared_process.apply_from_screen 규칙 — 이 화면에 없는 공용 값은 남기고, 이 화면 공정을 모두 켜면 이 화면 몫은 전체.
-            sharedProcess.getState().applyFromScreen(values, (table.process ?? []).map((option) => String(option.value)), TITLE)
+            const options = table.process ?? []
+            sharedProcess.getState().applyFromScreen(
+              values,
+              options.map((option) => String(option.value)),
+              TITLE,
+              Object.fromEntries(options.map((option) => [String(option.value), option.text])),
+            )
             setProcessOpen(false)
           }}
         />

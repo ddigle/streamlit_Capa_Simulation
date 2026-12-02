@@ -3,14 +3,30 @@
 // 뒤로 · 앞으로는 그 주소의 탭을 다시 고른다(상한 거름 뒤). 껍데기 목록 · 상태 · 화면 값은 서버 창구에서 받는다.
 import { useQueryClient } from '@tanstack/react-query'
 import { lazy, useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useStore } from 'zustand'
 import { useMe } from '../api/client.ts'
 import { useManifest, useShellStatus } from '../api/queries.ts'
-import type { AlertNote, Manifest } from '../api/types.ts'
+import type { AlertNote, ConditionRow, Conditions, Manifest } from '../api/types.ts'
 import type { ScreenId } from '../router/links.gen.ts'
 import { cleanSearch, HOME_SCREEN, parseLocation, screenOf, type Route } from '../router/router.ts'
 import { alertsStore, useAlerts } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
+import { useChanges } from '../state/changes.ts'
 import { conditionClaimed } from '../state/conditionClaims.ts'
+import { gotoStore, gotoTarget, settleStep } from '../state/goto.ts'
+import {
+  FOLLOWERS,
+  insideOf,
+  markOf,
+  missingOf,
+  screenOrder,
+  sharedProcessStore,
+  singleApplied,
+  useSharedProcess,
+  type ScreenMark,
+  type SharedProcessState,
+} from '../state/sharedProcess.ts'
+import { topicParticle } from '../text/particle.ts'
 import { writeScreenValue } from '../state/screenValues.ts'
 import { headerLines } from './headerLines.ts'
 import { shownConditions } from './shownConditions.ts'
@@ -20,6 +36,7 @@ import { AlarmPanel, AlertToasts } from './AlertCenter.tsx'
 import { ConditionPopups, type ConditionSlug } from './ConditionPopups.tsx'
 import { GuideDialog } from './GuideDialog.tsx'
 import { HeaderBand } from './HeaderBand.tsx'
+import { ChangesChip, ProcessChip, processChipOf } from './HeaderChips.tsx'
 import { LoginGate } from './LoginGate.tsx'
 import { fill, PageTabs, shortText } from './PageTabs.tsx'
 import { Placeholder } from './Placeholder.tsx'
@@ -75,6 +92,54 @@ function firstTab(): TabKey {
   return tabOf(parseLocation(window.location.pathname, window.location.search))
 }
 
+type ProcessTabTexts = NonNullable<Manifest['texts']['process_tab']>
+
+/** 화면 탭 깔때기 표지(지금 process_field.tab_mark · tab_title) — 따라가는 화면이고 지금 값이 그 화면에 걸리거나 그 화면에 없는
+ *  공정이 있을 때만. 풍선 「공정 Mold · Underfill — 산출 결과 에서」 + 없는 공정이 있으면 둘째 줄 「PMC 는 이 화면에 없음」. */
+export function tabProcOf(
+  mark: ScreenMark | null,
+  state: Pick<SharedProcessState, 'values' | 'origin' | 'labels'>,
+  texts: ProcessTabTexts | undefined,
+): { miss: boolean; title: string } | null {
+  if (!mark || !mark.follows || !texts) return null
+  if (mark.drawn && !mark.on && !mark.missing.length) return null
+  const label = (value: string) => state.labels[value] ?? value
+  const names = mark.inside.map(label).join(' · ') || `${state.values.length}개`
+  let head = fill(texts.title, { names })
+  if (state.origin) head = `${head} — ${fill(texts.from, { origin: state.origin })}`
+  if (!mark.missing.length) return { miss: false, title: head }
+  const absent = mark.missing.map(label)
+  const line = fill(texts.absent, { names: absent.join(' · '), particle: topicParticle(absent.at(-1) ?? '') })
+  return { miss: true, title: `${head}\n${line}` }
+}
+
+/** 하나 따라감 화면의 공정 칸 표지(지금 render_process_choice — 강조 · 「HOME 에서」 출처 · 없는 공정 아이콘). 서버는 공용 값을
+ *  따라 연 것인지 모르므로 바깥 틀이 그 화면이 적어 둔 그린 선택지 · 지금 공정으로 단다. 여러 개 따라감 화면은 서버 줄 그대로. */
+export function decorateProcessRow(
+  conditions: Conditions | undefined,
+  screenId: string,
+  state: Pick<SharedProcessState, 'values' | 'origin' | 'drawn' | 'followed'>,
+  fromText: string,
+): Conditions | undefined {
+  const follower = FOLLOWERS[screenId]
+  if (!conditions || !follower || follower.mode !== 'single') return conditions
+  const drawn = state.drawn[follower.name]
+  if (!drawn) return conditions
+  const on = singleApplied(state, follower.name, drawn.selected)
+  const gone = insideOf(state.values, drawn.options).length ? [] : missingOf(state.values, drawn.options)
+  const origin = on && state.origin && state.origin !== follower.name ? state.origin : ''
+  const rows = conditions.rows.map((row): ConditionRow => {
+    if (row.slug !== 'process') return row
+    return {
+      ...row,
+      accent: on,
+      status: origin ? { text: fill(fromText, { origin }) } : row.status,
+      icon: gone.length ? 'filter_alt_off' : 'filter_alt',
+    }
+  })
+  return { ...conditions, rows }
+}
+
 function Body(props: { manifest: Manifest; tabKey: string }): ReactNode {
   const decl = props.manifest.screens.find((screen) => screen.id === props.tabKey)
   const Screen = SCREENS[props.tabKey]
@@ -97,6 +162,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const screenConditions = useApp((state) => state.screenConditions)
   const screenCommon = useApp((state) => state.screenCommon)
   const status = useShellStatus({ revision, period })
+  const changes = useChanges()
+  const shared = useSharedProcess((state) => state)
   const unread = useAlerts((state) => state.rows.filter((row) => !row.read).length)
   const [alarmOpen, setAlarmOpen] = useState(false)
   const [guide, setGuide] = useState<string | null>(null)
@@ -168,6 +235,32 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     return () => window.removeEventListener('popstate', onPop)
   }, [store, manifest])
 
+  // 문서를 떠날 때의 브라우저 확인 창(지금 page_tabs <tabs-unload>) — 이 탭에 저장 · 적용하지 않은 것(가정 묶음 밖 변경 줄)이 있을
+  // 때만 묻는다. 창의 글은 브라우저가 정한다. 탭을 옮길 때는 묻지 않는다(살려 두어 잃을 것이 없다 — UI-STA-02).
+  const leave = changes?.leave ?? false
+  useEffect(() => {
+    if (!leave) return
+    const onLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onLeave)
+    return () => window.removeEventListener('beforeunload', onLeave)
+  }, [leave])
+
+  // 「그 화면으로」 가 맡긴 안쪽 탭 — 그 화면이 보이면 이름이 맞는 탭 · 전환 단추를 바깥부터 한 칸씩 누른다(지금 settleTab). 누른
+  // 칸이 그린 다음 칸을 찾도록 짧게 거듭 본다 · 시간을 넘기면 버린다.
+  const pendingGoto = useStore(gotoStore, (state) => state.pending)
+  useEffect(() => {
+    if (!pendingGoto || pendingGoto.key !== active) return
+    const timer = window.setInterval(() => {
+      const root = document.querySelector(`[data-testid="capa-screen-${CSS.escape(pendingGoto.key)}"]`)
+      const step = settleStep(root)
+      if (step === 'done' || step === 'lost') window.clearInterval(timer)
+    }, 120)
+    return () => window.clearInterval(timer)
+  }, [pendingGoto, active])
+
   const go = useCallback(
     (key: TabKey) => {
       const before = store.getState().active
@@ -188,11 +281,26 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     [store],
   )
 
+  // 알림 줄 · 변경 칩 줄의 「그 화면으로」 — 그 화면을 탭 길로 열고(상한 거름), 줄이 든 안쪽 탭 · 대상을 맡긴다. 열지 못하면
+  // (상한) 맡기지 않는다 — 뒤에 손으로 그 화면에 가도 탭을 누르지 않는다.
+  const goWithTab = useCallback(
+    (href: string, tab: string, target: unknown) => {
+      const key = tabOf(parseLocation(`/${href}`, ''))
+      gotoStore.getState().clear()
+      go(key)
+      if (store.getState().active === key) gotoStore.getState().start(key, tab, gotoTarget(target))
+    },
+    [go, store],
+  )
+
   const byId = new Map(manifest.screens.map((screen) => [screen.id, screen]))
   const moduleLabels = useModuleLabels()
   const decl = byId.get(active)
-  const reads = decl ? decl.reads_scenario || decl.reads_period : false
-  const conditions = shownConditions(
+  // 숨긴 구현 중 화면을 주소 · 탭 · 알림으로 연 회차는 화면 파일이 돌지 않는 멈춤이라 사이드바 조회 조건 구역이 서지 않는다
+  // (지금 test_an_unfinished_screen_opened_by_address_stops_like_the_admin_area — 서버 창구도 403).
+  const stopped = Boolean(manifest.hide_unfinished && decl?.unfinished)
+  const reads = decl && !stopped ? decl.reads_scenario || decl.reads_period : false
+  const rawConditions = shownConditions(
     screenConditions[active],
     status.data?.conditions,
     decl,
@@ -201,6 +309,9 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     status.data?.equipment_row,
     screenCommon[active],
   )
+  const fromText = manifest.texts.process_tab?.from ?? '{origin} 에서'
+  const conditions = decorateProcessRow(rawConditions, active, shared, fromText)
+  const tabProc = (key: string) => tabProcOf(markOf(shared, key), shared, manifest.texts.process_tab)
   const views = tabs.map((key) => ({
     key,
     // 탭 이름은 「 (구현중)」 을 뗀 글 — 구현 중이라는 것은 곁 표지가 말한다(지금 탭 줄).
@@ -209,8 +320,23 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     icon: byId.get(key)?.icon ?? (key === manifest.home ? 'home' : null),
     pinned: pinned.includes(key),
     implementing: byId.get(key)?.implementing ?? false,
+    title: byId.get(key)?.title,
+    dirty: changes?.marks[key],
+    proc: tabProc(key),
   }))
   const alarmTexts = manifest.texts.alarm
+  const here = decl?.href ?? active
+  // 머리 공정 칩 — 이 화면에 대한 값은 그 화면이 적어 둔 그린 선택지로 정한다(지금 header_chip · processChipOf).
+  const activeMark = markOf(shared, active)
+  const processChip = processChipOf({
+    ordered: screenOrder(shared.values, activeMark),
+    labelOf: (value) => shared.labels[value] ?? value,
+    origin: shared.origin,
+    on: activeMark?.on ?? false,
+    follows: activeMark?.follows ?? false,
+    missing: activeMark?.missing ?? [],
+    rest: alarmTexts.process_rest ?? '{first} 외 {n}개',
+  })
 
   return (
     <div className="capa-shell" data-testid="capa-shell" data-sidebar={sidebar === 'auto' ? undefined : sidebar}>
@@ -221,7 +347,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             manifest={manifest}
             active={active}
             conditions={conditions}
-            showConditions={reads || (decl?.has_condition_cards ?? false)}
+            showConditions={reads || (!stopped && (decl?.has_condition_cards ?? false))}
             credits={status.data?.credits}
             onGo={go}
             setCardSlot={setCardSlot}
@@ -249,6 +375,17 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
                 aria: fill(alarmTexts.alarm_aria ?? '', { n: unread }),
                 unread,
               }}
+              processChip={<ProcessChip chip={processChip} texts={alarmTexts} onClear={() => sharedProcessStore.getState().clear()} />}
+              changesChip={
+                <ChangesChip
+                  items={changes?.items ?? []}
+                  groups={manifest.texts.change_groups ?? []}
+                  texts={alarmTexts}
+                  here={here}
+                  onGo={(href, tab) => goWithTab(href, tab, null)}
+                />
+              }
+              changes={(changes?.items.length ?? 0) > 0}
               theme={theme}
               // 가이드가 없는 화면(생산 진도 · 샘플 · 잠긴 Admin Area · 모듈)은 Guide 를 세우지 않는다(지금 page_guide).
               guide={decl?.has_guide ?? false}
@@ -282,9 +419,9 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
           <AlarmPanel
             open={alarmOpen}
             onClose={() => setAlarmOpen(false)}
-            // 「그 화면으로」 — 줄의 화면 주소(href)를 지금 앱 주소 그대로 탭 길로 연다.
-            onGo={(href) => {
-              go(tabOf(parseLocation(`/${href}`, '')))
+            // 「그 화면으로」 — 줄의 화면 주소(href)를 지금 앱 주소 그대로 탭 길로 열고, 줄이 든 안쪽 탭 · 대상까지 잇는다.
+            onGo={(href, tab, target) => {
+              goWithTab(href, tab, target)
               setAlarmOpen(false)
             }}
             levels={manifest.texts.levels}
