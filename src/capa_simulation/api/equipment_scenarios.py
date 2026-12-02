@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections.abc import Mapping
 from contextvars import ContextVar
@@ -192,16 +193,40 @@ def _cell(value: Any, text: str | None = None) -> dict[str, Any]:
     return {"value": value, "text": text if text is not None else str(value)}
 
 
-# 칸 폭을 정하지 않은 칸의 글 폭 어림(px) — 지금 `st.dataframe` 은 그런 칸을 글 길이에 맞춰 잡는다
-# (glide 자동 폭). 한글 · 넓은 글자 13px, 나머지 7.5px, 칸 안 여백 24px, 끝 60 ~ 480px.
-_WIDE_CHAR_PX: Final = 13.0
-_NARROW_CHAR_PX: Final = 7.5
-_CELL_PAD_PX: Final = 24
-_AUTO_PX: Final = (60, 480)
+# 칸 폭을 정하지 않은 칸의 글 폭 어림(px) — 지금 `st.dataframe` 은 그런 칸을 머리 · 칸 글 길이 +
+# 칸 안 여백(좌우 8)으로 잡는다(glide 자동 폭). 새 표(`DataTable` — 12.5px 「Noto Sans KR」)에서 잰
+# 글자 폭(머리 없는 Chrome): 한글 11.5, 그 밖 넓은 글자(— · ① 등) 12.5, 숫자 · 소문자 7 이하,
+# 대문자 9.4 이하, 빈칸 3.5, 그 밖 문장 부호 4.5 이하. 실제 그린 폭은 글자 합보다 3% 안쪽으로 더
+# 넓어 그만큼 더하고, 여백은 칸 안 여백 16 + 칸 선 1. 끝 40 ~ 480px. 넉넉히 잡으면(한글 13 · 그 밖
+# 7.5 · 여백 24) 11칸 리비전 표가 274px 밀렸다(B4 · 4차).
+_HANGUL_PX: Final = 11.5
+_WIDE_CHAR_PX: Final = 12.5
+_DIGIT_PX: Final = 7.0
+_UPPER_PX: Final = 9.4
+_SPACE_PX: Final = 3.5
+_MARK_PX: Final = 4.5
+_DRAWN_RATIO: Final = 1.03
+_CELL_PAD_PX: Final = 17
+_AUTO_PX: Final = (40, 480)
+
+
+def _char_px(char: str) -> float:
+    code = ord(char)
+    if 0xAC00 <= code <= 0xD7A3 or 0x1100 <= code <= 0x11FF or 0x3130 <= code <= 0x318F:
+        return _HANGUL_PX
+    if code >= 0x1100:
+        return _WIDE_CHAR_PX
+    if char == " ":
+        return _SPACE_PX
+    if char.isupper():
+        return _UPPER_PX
+    if char.isalnum():
+        return _DIGIT_PX
+    return _MARK_PX
 
 
 def _text_px(text: str) -> float:
-    return sum(_WIDE_CHAR_PX if ord(char) >= 0x1100 else _NARROW_CHAR_PX for char in text)
+    return sum(_char_px(char) for char in text) * _DRAWN_RATIO
 
 
 def frame_table(frame: Any, *, widths: Mapping[str, str | int] | None = None) -> dict[str, Any]:
@@ -232,7 +257,7 @@ def frame_table(frame: Any, *, widths: Mapping[str, str | int] | None = None) ->
         else:
             longest = max([_text_px(name), *(_text_px(str(row[position]["text"])) for row in rows)])
             low, high = _AUTO_PX
-            column["px"] = int(min(high, max(low, longest + _CELL_PAD_PX)))
+            column["px"] = math.ceil(min(high, max(low, longest + _CELL_PAD_PX)))
         columns.append(column)
     return {"columns": columns, "rows": rows, "height": "content"}
 
