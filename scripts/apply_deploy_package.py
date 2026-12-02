@@ -178,7 +178,8 @@ def read_manifest(archive: zipfile.ZipFile) -> dict[str, object]:
     if MANIFEST_NAME not in archive.namelist():
         raise ApplyError(
             f"{MANIFEST_NAME} 이 없는 ZIP 입니다. 송장 없이는 어느 버전인지, 온전히 왔는지 "
-            "확인할 수 없습니다. 사외에서 최신 스크립트로 다시 만들어 받으세요."
+            "확인할 수 없습니다. 정본 개발 에이전트에게 최신 스크립트로 "
+            "다시 만들어 달라고 요청하세요."
         )
     try:
         manifest = json.loads(archive.read(MANIFEST_NAME).decode("utf-8"))

@@ -244,7 +244,7 @@ def test_a_crashing_page_shows_only_its_card_and_the_app_goes_on(
     assert not _texts(app, "error")
 
 
-def test_a_missing_package_card_points_to_the_outside_request(
+def test_a_missing_package_card_points_to_the_dev_agent_request(
     _app: AppTest, _fixtures: None
 ) -> None:
     app = _ok(_app.run())
@@ -254,8 +254,9 @@ def test_a_missing_package_card_points_to_the_outside_request(
     (diagnostic,) = [box for box in app.expander if box.label == DIAGNOSTIC_LABEL]
     (code,) = diagnostic.code
     assert "ModuleNotFoundError" in code.value
-    assert "정본 개발 에이전트에게 요청해(리뷰의 요청 칸)" in code.value
-    assert "demo_not_installed_package" in code.value and "사외" not in code.value
+    assert "정본 개발 에이전트에게 요청해(리뷰 「사외 요청」 칸)" in code.value
+    assert "demo_not_installed_package" in code.value
+    assert "사외에" not in code.value and "사외가" not in code.value
     assert "담당자가 앱 관리자(개발자)에게" in code.value
     assert "`" not in code.value and code.proto.wrap_lines
 
