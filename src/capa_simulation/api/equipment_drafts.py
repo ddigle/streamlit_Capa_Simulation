@@ -331,11 +331,12 @@ def _save_help(item: EquipmentDraft) -> str:
 
 
 def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
-    from capa_simulation.api import available_equipment_view as view
-    from capa_simulation.api import space_editor
+    from capa_simulation.api import equipment_tables, space_editor
     from capa_simulation.services.equipment_grid import change_counts
 
-    view.warm_imports()
+    # 가용설비 창구 모듈에 더해 표 모양이 들이는 설비 마스터 ② 모듈(표 단위 오류 · 다른 표 한 줄)도
+    # 잠금 안에서 한 번 들인다(`available_equipment_view.warm_imports` 를 함께 부른다).
+    equipment_tables.warm_imports()
     try:
         database = space_editor.equipment_database()
         today = space_editor._requested_today(query.get("today")) or space_editor._business_today()

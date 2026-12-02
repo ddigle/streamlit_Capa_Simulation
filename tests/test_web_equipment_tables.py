@@ -1,11 +1,12 @@
-# Purpose: 설비 마스터 비가동 일정 작은 편집표 · 일괄 삭제 · 엑셀·CSV 한꺼번에 · 양식 · 현재 데이터 새 서버 창구를 지킨다.
+# Purpose: 설비 편집본 비가동 일정 편집표 · 일괄 삭제 · 엑셀·CSV 넣기 · 양식 창구를 지킨다.
 
 """새 서버 설비 마스터 ② 창구(`api.equipment_tables`).
 
-DB 는 합성 데모 fleet(`equipment_samples` — 오늘 기준)을 저장본 하나로 세운 사본이다. 쓰기는 편집본(서버가
-번호 뒤에 든다)만 바꾸고, 저장은 편집본 창구 「리비전 저장」 이 지금 화면과 같은 저장소 함수로 한다 — 저장 뒤
-지금 앱이 여는 같은 입구(`space_editor.open_session`)로 다시 읽어 같은 값인지 본다. 미리보기 · 삭제 계획 ·
-되살리기 · 양식 · 현재 데이터 바이트는 지금 화면이 부르는 같은 함수의 결과와 견준다.
+DB 는 합성 데모 fleet(`equipment_samples` — 오늘 기준)을 저장본 하나로 세운 사본이다. 쓰기는
+편집본(서버가 번호 뒤에 든다)만 바꾸고, 저장은 편집본 창구 「리비전 저장」 이 지금 화면과 같은
+저장소 함수로 한다 — 저장 뒤 지금 앱이 여는 같은 입구(`space_editor.open_session`)로 다시 읽어 같은
+값인지 본다. 미리보기 · 삭제 계획 · 되살리기 · 양식 · 현재 데이터 바이트는 지금 화면이 부르는 같은
+함수의 결과와 견준다.
 """
 
 from __future__ import annotations
@@ -45,7 +46,8 @@ def app(tmp_path: Path) -> Any:
     database = _saved_fleet(
         tmp_path / "equipment.duckdb", sample_equipment_master(anchor_date=date.today())
     )
-    # 기존 보유대수 예시 행(손대지 않은 합성 행)은 저장 벽이 막는다 — 값을 바꾼 저장본으로 다시 세운다.
+    # 기존 보유대수 예시 행(손대지 않은 합성 행)은 저장 벽이 막는다 — 값을 바꾼 저장본으로 다시
+    # 세운다.
     baseline = sample_equipment_baseline()
     baseline["기존보유대수"] = baseline["기존보유대수"] + 1
     DuckDBEquipmentRepository(database).save_snapshot(
@@ -145,7 +147,8 @@ def test_a_downtime_edit_counts_as_a_change_and_saves_a_revision_the_app_reads(a
     rows[0]["cells"][4] = "DEMO 사유 고침"
     reply = _ok(app, "PUT", path, {"rows": rows})
     assert reply["changed"] is True
-    # 머리 「저장 전 변경」 은 다른 표 한 줄을 하나로 센다(지금 탭 pending) — 「리비전 저장」 이 선다.
+    # 머리 「저장 전 변경」 은 다른 표 한 줄을 하나로 센다(지금 탭 pending) — 「리비전 저장」 이
+    # 선다.
     assert reply["summary"]["pending"] == 1 and reply["summary"]["total"] == 0
     assert reply["changes"]["others"] == "비가동 일정 1행 바뀜 — 함께 저장됩니다"
     saved = _ok(
@@ -176,7 +179,8 @@ def test_a_new_row_and_a_date_round_trip_through_the_save(app: Any) -> None:
 
 
 def test_a_duplicated_key_is_a_fix_first_line_and_the_save_refuses_it(app: Any) -> None:
-    """겹침 — 설비명 · 비가동유형 · 시작일이 같은 두 줄은 지금 정규화(`prepare_downtime_schedule`) 글로 막는다."""
+    """겹침 — 설비명 · 비가동유형 · 시작일이 같은 두 줄은 지금 정규화(`prepare_downtime_schedule`)
+    글로 막는다."""
     draft = _open(app)
     path = f"/equipment/drafts/{draft['draft_id']}/tables/downtime"
     table = _ok(app, "GET", path)["table"]
@@ -311,8 +315,9 @@ def test_the_import_preview_is_the_screen_review_and_apply_puts_it_in_the_draft(
     # 통째 단계 하나 — 「한 단계 되돌리기」 가 넣기 전으로 돌린다.
     undone = _ok(app, "POST", f"/equipment/drafts/{draft_id}/undo", {"base": draft["base"]})
     assert undone["toast"] == "되돌림: 엑셀·CSV 넣기"
-    assert _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]["rows"] == (
-        table["rows"]
+    assert (
+        _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]["rows"]
+        == (table["rows"])
     )
 
 
@@ -520,12 +525,16 @@ def test_templates_and_current_data_are_the_screen_bytes(app: Any) -> None:
     _ok(app, "PUT", path, {"rows": rows})
     edited = _ok(app, "GET", f"/equipment/files?draft={draft['draft_id']}")
     assert edited["menu"]["caption"].endswith(" · 저장하지 않은 변경 포함")
-    assert "_edited" in edited["blocks"]["available_equipment_status/downtime.current_csv"]["file_name"]
+    assert (
+        "_edited"
+        in edited["blocks"]["available_equipment_status/downtime.current_csv"]["file_name"]
+    )
 
 
 def test_undo_of_a_unit_delete_keeps_an_unapplied_downtime_edit(app: Any) -> None:
-    """지금 `defer_grid_undo` — 맨 위 표 단계(호기 지움 — 딸린 비가동도 뺌)가 비가동 일정을 바꾸면 적용 전
-    편집을 먼저 넣고(줄 자리가 그대로라 되돌리기를 지킴) 되돌린다. 되살린 줄과 고친 칸이 함께 남는다."""
+    """지금 `defer_grid_undo` — 맨 위 표 단계(호기 지움 — 딸린 비가동도 뺌)가 비가동 일정을 바꾸면
+    적용 전 편집을 먼저 넣고(줄 자리가 그대로라 되돌리기를 지킴) 되돌린다. 되살린 줄과 고친 칸이
+    함께 남는다."""
     draft = _open(app)
     draft_id = draft["draft_id"]
     path = f"/equipment/drafts/{draft_id}/tables/downtime"
@@ -539,7 +548,9 @@ def test_undo_of_a_unit_delete_keeps_an_unapplied_downtime_edit(app: Any) -> Non
     assert last not in {row[0] for row in current["rows"]}
     rows = _rows(current)
     rows[0]["cells"][4] = "점검"
-    undone = _ok(app, "POST", f"/equipment/drafts/{draft_id}/undo", {"base": draft["base"], "rows": rows})
+    undone = _ok(
+        app, "POST", f"/equipment/drafts/{draft_id}/undo", {"base": draft["base"], "rows": rows}
+    )
     assert str(undone["toast"]).startswith("되돌림:") and undone["tableChanged"] is True
     after = _ok(app, "GET", path)["table"]
     assert last in {row[0] for row in after["rows"]}

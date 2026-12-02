@@ -1,31 +1,37 @@
-# Purpose: 설비 마스터 편집본의 비가동 일정 작은 편집표 · 일괄 삭제 · 「엑셀·CSV로 한꺼번에」 · 양식 · 현재 데이터 창구를 낸다.
+# Purpose: 설비 편집본의 비가동 일정 편집표 · 일괄 삭제 · 엑셀·CSV 넣기 · 양식 · 현재 데이터 창구.
 
-"""설비 마스터 편집본 ② — 비가동 일정 작은 편집표와 「엑셀·CSV로 한꺼번에」(결정 7 — 편집본은 서버가 번호 뒤에 든다).
+"""설비 마스터 편집본 ② — 비가동 일정 작은 편집표와 「엑셀·CSV로 한꺼번에」(결정 7 — 편집본은 서버가
+번호 뒤에 든다).
 
-같은 편집본(`api.equipment_drafts.BOOK` — 번호 뒤 `GridState`)을 쓴다. 지금 화면이 세션 칸에 두던 것을
-편집본 번호 옆 자리(`_LANES` — 방금 지운 행 · 미리본 후보)에 둔다. 화면 쪽 함수(세션 칸을 읽는
-`_remember_edits` · `replace_equipment_buffer` · `apply_import_review` · `_grade_kept`)는 부르지 않고 같은
-차례를 `GridState` 위에서 다시 적었다 — 미리보기 · 거절 판정 · 삭제 계획 · 되살리기 · 양식 · 현재 데이터
-바이트는 지금 화면이 부르는 같은 서비스 · 화면 함수(세션을 읽지 않는 것)를 그대로 부른다.
+같은 편집본(`api.equipment_drafts.BOOK` — 번호 뒤 `GridState`)을 쓴다. 지금 화면이 세션 칸에 두던
+것을 편집본 번호 옆 자리(`_LANES` — 방금 지운 행 · 미리본 후보)에 둔다. 화면 쪽 함수(세션 칸을 읽는
+`_remember_edits` · `replace_equipment_buffer` · `apply_import_review` · `_grade_kept`)는 부르지
+않고 같은 차례를 `GridState` 위에서 다시 적었다 — 미리보기 · 거절 판정 · 삭제 계획 · 되살리기 · 양식
+· 현재 데이터 바이트는 지금 화면이 부르는 같은 서비스 · 화면 함수(세션을 읽지 않는 것)를 그대로
+부른다.
 
-- **작은 편집표**(`GET|PUT …/tables/downtime`): 지금 `render_small_editor` 의 비가동 일정 — 칸 정의(필수 칸 ·
-  고르기 선택지 · 날짜 칸) · 줄 · 업무 키 · 등급 잠금(`table_lock`) · 낡은 세션 잠금 · 거름 값. 「편집본에 적용」
-  은 표 통째로 받아 편집본 비가동 일정을 바꾼다(`_remember_edits` — 내용이 그대로면 세대 · 되돌리기를 건드리지
-  않고, 바뀌면 표의 되돌리기를 비우고 그 사실을 알린다). 등급(`equipment.downtime`)과 「일정 없는 호기에 비가동을
-  새로 넣기」(`_pulls_unscheduled` — 관리자 몫)는 창구 앞에서 거절한다(거절 한 번 = 감사 한 줄).
-- **일괄 삭제**(`POST …/tables/downtime/delete`): 「삭제 확정」 — 적용 전 편집을 먼저 넣고(지금 제출 차례)
-  `plan_deletion` → `apply_deletion`, 방금 지운 행을 남겨 「한 단계 되돌리기」 가 표 단계 밑에서 되살린다.
+- **작은 편집표**(`GET|PUT …/tables/downtime`): 지금 `render_small_editor` 의 비가동 일정 — 칸
+  정의(필수 칸 · 고르기 선택지 · 날짜 칸) · 줄 · 업무 키 · 등급 잠금(`table_lock`) · 낡은 세션 잠금
+  · 거름 값. 「편집본에 적용」 은 표 통째로 받아 편집본 비가동 일정을 바꾼다(`_remember_edits` —
+  내용이 그대로면 세대 · 되돌리기를 건드리지 않고, 바뀌면 표의 되돌리기를 비우고 그 사실을 알린다).
+  등급(`equipment.downtime`)과 「일정 없는 호기에 비가동을 새로 넣기」(`_pulls_unscheduled` — 관리자
+  몫)는 창구 앞에서 거절한다(거절 한 번 = 감사 한 줄).
+- **일괄 삭제**(`POST …/tables/downtime/delete`): 「삭제 확정」 — 적용 전 편집을 먼저 넣고(지금 제출
+  차례) `plan_deletion` → `apply_deletion`, 방금 지운 행을 남겨 「한 단계 되돌리기」 가 표 단계
+  밑에서 되살린다.
 - **한 단계 되돌리기**(`POST …/undo`): 지금 `_undo_step` — 표 단계가 없으면 방금 지운 행을 되살리고
-  (`restore_rows`), 맨 위 표 단계가 비가동 일정을 바꾸는데 적용 전 편집이 있으면 그 편집을 먼저 넣는다
-  (`defer_grid_undo` — 줄 자리가 그대로면 되돌리기를 지킨다, `_undo_lines_up`).
-- **엑셀·CSV로 한꺼번에**(`POST …/import/preview|apply`): 미리보기는 `build_import_review` 와 낡은 세션 ·
-  배치 잠금 · 가정 묶음 거절 · CSV 시나리오 주의(지금 `_review`), 넣기는 `apply_import_review` 의 차례(통째
-  되돌리기 단계 하나 · 새로 든 설비명은 불러온 목록 맨 위 · 칸 초안 비움). 붙여넣기와 CSV 를 함께 보내면
-  거절한다(지금 글). CSV 는 base64 로 받는다(50MB — `CSV_UPLOAD_LIMIT_MB`).
-- **양식 · 현재 데이터**(`GET /equipment/templates/{table}` · `GET /equipment/files`): 메뉴 「엑셀·CSV」 의 양식
-  셋과 현재 데이터 셋(편집본이 있으면 편집본, 없으면 그 쌍의 저장본 — 지금 `_render_current_data_downloads`
-  의 같은 바이트 · 같은 파일 이름 · 같은 「저장본과 같음 / 저장하지 않은 변경 포함」 판정). 등급마다 항목이
-  갈린다(실무자는 비가동 일정만, 현재 데이터 셋은 `equipment.export`).
+  (`restore_rows`), 맨 위 표 단계가 비가동 일정을 바꾸는데 적용 전 편집이 있으면 그 편집을 먼저
+  넣는다 (`defer_grid_undo` — 줄 자리가 그대로면 되돌리기를 지킨다, `_undo_lines_up`).
+- **엑셀·CSV로 한꺼번에**(`POST …/import/preview|apply`): 미리보기는 `build_import_review` 와 낡은
+  세션 · 배치 잠금 · 가정 묶음 거절 · CSV 시나리오 주의(지금 `_review`), 넣기는
+  `apply_import_review` 의 차례(통째 되돌리기 단계 하나 · 새로 든 설비명은 불러온 목록 맨 위 · 칸
+  초안 비움). 붙여넣기와 CSV 를 함께 보내면 거절한다(지금 글). CSV 는 base64 로 받는다(50MB —
+  `CSV_UPLOAD_LIMIT_MB`).
+- **양식 · 현재 데이터**(`GET /equipment/templates/{table}` · `GET /equipment/files`): 메뉴
+  「엑셀·CSV」 의 양식 셋과 현재 데이터 셋(편집본이 있으면 편집본, 없으면 그 쌍의 저장본 — 지금
+  `_render_current_data_downloads` 의 같은 바이트 · 같은 파일 이름 · 같은 「저장본과 같음 / 저장하지
+  않은 변경 포함」 판정). 등급마다 항목이 갈린다(실무자는 비가동 일정만, 현재 데이터 셋은
+  `equipment.export`).
 """
 
 from __future__ import annotations
@@ -60,14 +66,19 @@ TARGET_BASELINE: Final = "기존 보유대수"
 TARGET_DOWNTIME: Final = "비가동 일정"
 TARGETS: Final = (TARGET_MASTER, TARGET_BASELINE, TARGET_DOWNTIME)
 # 창구 주소 낱말 → 표 이름.
-TABLE_SLUGS: Final = {"master": TARGET_MASTER, "baseline": TARGET_BASELINE, "downtime": TARGET_DOWNTIME}
+TABLE_SLUGS: Final = {
+    "master": TARGET_MASTER,
+    "baseline": TARGET_BASELINE,
+    "downtime": TARGET_DOWNTIME,
+}
 DATE_COLUMNS: Final = frozenset({"시작일", "종료일"})
 # 작은 편집표 칸 꼴 — 지금 `render_small_editor` 의 column_config(필수 · 고정 · 고르기 · 날짜).
 _REQUIRED: Final = ("설비명", "비가동유형", "시작일")
 # 붙여넣기 글 상한(JSON 본문) — 붙여넣기는 글 칸 하나라 CSV 와 같은 상한을 둔다.
 TABLE_BODY_LIMIT: Final = 8_000_000
 
-# 지금 화면 글(화면 함수가 마크다운 막기를 섞어 짓는 글은 여기서 같은 말로 다시 짓는다 — 새 화면은 글로 그린다).
+# 지금 화면 글(화면 함수가 마크다운 막기를 섞어 짓는 글은 여기서 같은 말로 다시 짓는다 — 새 화면은
+# 글로 그린다).
 DATE_REFUSAL: Final = "{column} 칸은 YYYY-MM-DD 날짜로 적습니다: {examples}"
 ROWS_REFUSAL: Final = "비가동 일정 줄 꼴이 맞지 않습니다 — 칸 {count}개씩 보냅니다."
 UNDO_CLEARED: Final = "표 밖에서 편집본을 바꿔 표의 되돌리기를 비웠습니다 — 고친 값은 그대로입니다"
@@ -78,7 +89,9 @@ NOTHING_CHOSEN: Final = (
 )
 DELETED_HEAD: Final = "비가동 일정 {count:,}건을 편집본에서 지웠습니다"
 DELETION_VALUE: Final = "비가동 일정 {count:,}건 지움"
-BOTH_INPUTS: Final = "붙여넣기와 CSV 파일이 함께 있습니다. 사용할 입력 하나만 남기고 다시 미리보세요."
+BOTH_INPUTS: Final = (
+    "붙여넣기와 CSV 파일이 함께 있습니다. 사용할 입력 하나만 남기고 다시 미리보세요."
+)
 NO_INPUT: Final = "Excel 표를 붙여넣거나 CSV 파일을 올린 뒤 미리보세요."
 BAD_TARGET: Final = "등록할 표를 다시 선택하세요."
 CSV_TOO_LARGE: Final = "CSV 파일은 {limit}MB 까지 올립니다."
@@ -87,7 +100,8 @@ REVIEW_REFRESHED: Final = (
     "입력 또는 편집본이 바뀌어 미리보기를 갱신했습니다. 변경 내용을 확인한 뒤 다시 넣으세요."
 )
 IMPORTED: Final = (
-    "붙여넣기로 {count:,}행을 편집본에 넣었습니다 — 「저장 전 변경」 에서 확인하고 리비전을 저장하세요"
+    "붙여넣기로 {count:,}행을 편집본에 넣었습니다 — 「저장 전 변경」 에서 확인하고 리비전을 "
+    "저장하세요"
 )
 IMPORTED_NOTHING: Final = "붙여넣기에 바뀌는 값이 없어 편집본은 그대로입니다"
 IMPORTED_OVERLAY_TAIL: Final = " · 못 읽은 칸 {count:,}개에 적던 글은 버렸습니다"
@@ -101,7 +115,8 @@ class TableError(DraftError):
 
 @dataclass
 class _Lane:
-    """편집본 번호 옆 자리 — 지금 세션 칸 `LAST_REMOVED_KEY`(방금 지운 행) · `PREVIEW_KEY`(미리본 후보)."""
+    """편집본 번호 옆 자리 — 지금 세션 칸 `LAST_REMOVED_KEY`(방금 지운 행) · `PREVIEW_KEY`(미리본
+    후보)."""
 
     removed: Frames | None = None
     review: ImportReview | None = None
@@ -113,7 +128,8 @@ class _Lane:
 _LANES: dict[str, _Lane] = {}
 _LANES_LOCK: Final = threading.Lock()
 _WARM: dict[str, bool] = {"done": False}
-# 처리기 안에서 들이는 무거운 모듈 — 첫 요청들이 여러 일꾼 스레드에서 같은 모듈을 처음 동시에 들이지 않게
+# 처리기 안에서 들이는 무거운 모듈 — 첫 요청들이 여러 일꾼 스레드에서 같은 모듈을 처음 동시에 들이지
+# 않게
 # 가용설비 창구 잠금 안에서 한 번 모두 들인다(`available_equipment_view.warm_imports` 와 같은 까닭).
 _LAZY_MODULES: Final = (
     "capa_simulation.components.equipment_import_dialog",
@@ -150,10 +166,12 @@ def clear() -> None:
         _LANES.clear()
 
 
-# --------------------------------------------------------------------------- 표 단위 오류 · 다른 표 한 줄
+# --------------------------------------------------------------------------- 표 단위 오류 · 다른 표
+# 한 줄
 def table_errors(frames: Frames) -> tuple[str, ...]:
-    """표 단위로 저장을 막는 것 — 지금 `_frame_errors`(기존 보유대수 · 비가동 일정 정규화 · 예시 행) 그대로.
-    편집본 창구 표 모양(`equipment_drafts.build_view`)이 「저장하기 전에 고칠 것」 끝 줄로 싣는다."""
+    """표 단위로 저장을 막는 것 — 지금 `_frame_errors`(기존 보유대수 · 비가동 일정 정규화 · 예시 행)
+    그대로. 편집본 창구 표 모양(`equipment_drafts.build_view`)이 「저장하기 전에 고칠 것」 끝 줄로
+    싣는다."""
     from capa_simulation.components.equipment_data_workspace import _example_row_count
     from capa_simulation.components.equipment_master_tab import _baseline_errors, _downtime_errors
     from capa_simulation.services.equipment_contract import EQUIPMENT_ID_COLUMN
@@ -164,14 +182,15 @@ def table_errors(frames: Frames) -> tuple[str, ...]:
     examples = _example_row_count(frames)
     if examples:
         errors.append(
-            f"기존 보유대수에 손대지 않은 예시 행 {examples:,}건 — 표 고르기 「기존 보유대수」 에서 "
-            "지우거나 실제 값으로 고칩니다"
+            f"기존 보유대수에 손대지 않은 예시 행 {examples:,}건 — 표 고르기 「기존 보유대수」 "
+            "에서 지우거나 실제 값으로 고칩니다"
         )
     return tuple(errors)
 
 
 def others_line(frames: Frames, saved: Frames) -> str:
-    """「저장 전 변경」 의 다른 것 한 줄 — 지금 `_others` 의 두 표 몫(층 배치 · FAB 대기분은 이 화면 편집본에 없다)."""
+    """「저장 전 변경」 의 다른 것 한 줄 — 지금 `_others` 의 두 표 몫(층 배치 · FAB 대기분은 이 화면
+    편집본에 없다)."""
     from capa_simulation.components.equipment_master_tab import _changed_rows
 
     parts: list[str] = []
@@ -198,7 +217,8 @@ def _action_of(target: str) -> str:
 
 
 def _require(action: str) -> None:
-    """쓰기 창구 앞 등급 — 거절 한 번 = 감사 한 줄(`write_gate.grade_refusal`), 403 과 지금 거절 글."""
+    """쓰기 창구 앞 등급 — 거절 한 번 = 감사 한 줄(`write_gate.grade_refusal`), 403 과 지금 거절
+    글."""
     from capa_simulation.api.write_gate import grade_refusal
 
     refused = grade_refusal(action)
@@ -234,12 +254,15 @@ def _plain_frame(frame: pd.DataFrame) -> dict[str, Any]:
     """미리보기 표 · 편집표 줄을 글 칸 표로(`{columns, rows}`)."""
     return {
         "columns": [str(column) for column in frame.columns],
-        "rows": [[_text(value) for value in row] for row in frame.itertuples(index=False, name=None)],
+        "rows": [
+            [_text(value) for value in row] for row in frame.itertuples(index=False, name=None)
+        ],
     }
 
 
 def _stale(item: EquipmentDraft) -> bool:
-    """비가동 일정 표 전체가 시나리오 쪽이라 낡은 세션 · 합치지 않은 세션이면 통째로 잠근다(지금 `stale`)."""
+    """비가동 일정 표 전체가 시나리오 쪽이라 낡은 세션 · 합치지 않은 세션이면 통째로 잠근다(지금
+    `stale`)."""
     basis = item.session.save_basis()
     return (basis is not None and basis.stale) or bool(item.session.unmerged)
 
@@ -277,7 +300,10 @@ def table_payload(item: EquipmentDraft) -> dict[str, Any]:
         else:
             column["kind"] = "text"
         columns.append(column)
-    rows = [[_text(value) for value in row] for row in downtime.loc[:, list(DOWNTIME_COLUMNS)].itertuples(index=False, name=None)]
+    rows = [
+        [_text(value) for value in row]
+        for row in downtime.loc[:, list(DOWNTIME_COLUMNS)].itertuples(index=False, name=None)
+    ]
     stale = _stale(item)
     return {
         "target": TARGET_DOWNTIME,
@@ -303,8 +329,8 @@ def table_payload(item: EquipmentDraft) -> dict[str, Any]:
 
 
 def _frame_from_rows(rows: Any, current: pd.DataFrame) -> tuple[pd.DataFrame, list[int | None]]:
-    """받은 줄(`[{at, cells}]` 또는 칸 목록)을 지금 편집본 비가동 일정과 같은 칸 형의 표로. `at` 은 그 줄이
-    나온 편집본 자리(새 줄은 None) — 되돌리기 자리 판정(`_undo_lines_up`)의 재료다."""
+    """받은 줄(`[{at, cells}]` 또는 칸 목록)을 지금 편집본 비가동 일정과 같은 칸 형의 표로. `at` 은
+    그 줄이 나온 편집본 자리(새 줄은 None) — 되돌리기 자리 판정(`_undo_lines_up`)의 재료다."""
     import pandas as pd
 
     from capa_simulation.services.equipment_contract import DOWNTIME_COLUMNS
@@ -326,17 +352,25 @@ def _frame_from_rows(rows: Any, current: pd.DataFrame) -> tuple[pd.DataFrame, li
         dtype = current[column].dtype if column in current.columns else None
         if column in DATE_COLUMNS:
             stripped = texts.astype(str).str.strip()
-            parsed = pd.to_datetime(stripped.where(stripped.ne(""), None), format="%Y-%m-%d", errors="coerce")
+            parsed = pd.to_datetime(
+                stripped.where(stripped.ne(""), None), format="%Y-%m-%d", errors="coerce"
+            )
             bad = stripped.ne("") & parsed.isna()
             if bad.any():
                 examples = ", ".join(stripped.loc[bad].head(3).tolist())
-                raise TableError(422, "bad_date", DATE_REFUSAL.format(column=column, examples=examples))
+                raise TableError(
+                    422, "bad_date", DATE_REFUSAL.format(column=column, examples=examples)
+                )
             series = pd.Series(parsed, dtype="datetime64[ns]")
             if dtype is not None and pd.api.types.is_datetime64_dtype(dtype):
                 series = series.astype(dtype)
         else:
             series = texts.where(texts.astype(str).str.strip().ne(""), None)
-            target = dtype if dtype is not None and not pd.api.types.is_datetime64_dtype(dtype) else "string"
+            target = (
+                dtype
+                if dtype is not None and not pd.api.types.is_datetime64_dtype(dtype)
+                else "string"
+            )
             try:
                 series = series.astype(target)
             except (TypeError, ValueError):
@@ -349,7 +383,9 @@ def _frame_from_rows(rows: Any, current: pd.DataFrame) -> tuple[pd.DataFrame, li
     return frame, origins
 
 
-def _lines_up(item: EquipmentDraft, before: pd.DataFrame, after: pd.DataFrame, origins: Sequence[int | None]) -> bool:
+def _lines_up(
+    item: EquipmentDraft, before: pd.DataFrame, after: pd.DataFrame, origins: Sequence[int | None]
+) -> bool:
     """지금 `_undo_lines_up` — 표 단계의 역 patch(줄 자리 기준)가 편집을 넣은 표에도 맞는가."""
     from capa_simulation.components.equipment_data_workspace import same_frame_content
 
@@ -364,7 +400,8 @@ def _lines_up(item: EquipmentDraft, before: pd.DataFrame, after: pd.DataFrame, o
 
 
 def _pulls_unscheduled(item: EquipmentDraft, before: pd.DataFrame, after: pd.DataFrame) -> bool:
-    """지금 `_pulls_unscheduled` — 비가동이 이 시나리오의 일정 없는 호기를 새로 가리키는가(관리자 몫)."""
+    """지금 `_pulls_unscheduled` — 비가동이 이 시나리오의 일정 없는 호기를 새로 가리키는가(관리자
+    몫)."""
     from capa_simulation.components.equipment_data_workspace import _names_among
 
     snapshot = item.session.snapshot
@@ -375,9 +412,12 @@ def _pulls_unscheduled(item: EquipmentDraft, before: pd.DataFrame, after: pd.Dat
 
 
 def _guard_frames(item: EquipmentDraft, frames: Frames) -> Frames:
-    """지금 `_grade_kept` — 화면 등급 밖 표의 변경을 걷는다. 비가동 일정만 고치는 등급이 일정 없는 호기에
-    비가동을 넣으면 거절한다(창구 앞 거절 — 감사 한 줄)."""
-    from capa_simulation.components.equipment_data_workspace import _POSITION_ACTIONS, same_frame_content
+    """지금 `_grade_kept` — 화면 등급 밖 표의 변경을 걷는다. 비가동 일정만 고치는 등급이 일정 없는
+    호기에 비가동을 넣으면 거절한다(창구 앞 거절 — 감사 한 줄)."""
+    from capa_simulation.components.equipment_data_workspace import (
+        _POSITION_ACTIONS,
+        same_frame_content,
+    )
 
     current = item.state.frames
     allowed = tuple(_allowed(action) for action in _POSITION_ACTIONS)
@@ -392,7 +432,9 @@ def _guard_frames(item: EquipmentDraft, frames: Frames) -> Frames:
     return kept[0], kept[1], kept[2]
 
 
-def _rebuild(item: EquipmentDraft, frames: Frames, *, undo: tuple[Any, ...] | None = None, **changes: Any) -> None:
+def _rebuild(
+    item: EquipmentDraft, frames: Frames, *, undo: tuple[Any, ...] | None = None, **changes: Any
+) -> None:
     """편집본을 바꾸고 표 모양을 다시 짓는다(rev 하나 오름)."""
     from capa_simulation.api.equipment_drafts import build_view
 
@@ -410,8 +452,11 @@ def _notice(kind: str, text: str) -> dict[str, Any]:
     return notice(kind, text)
 
 
-def _apply_rows(item: EquipmentDraft, body: Mapping[str, Any], *, keep_undo: bool = False) -> tuple[bool, list[dict[str, Any]]]:
-    """「편집본에 적용」 — 지금 `_remember_edits`(비가동 일정 표). (바뀌었나, 알림). 부르는 쪽이 item.lock 을 든다."""
+def _apply_rows(
+    item: EquipmentDraft, body: Mapping[str, Any], *, keep_undo: bool = False
+) -> tuple[bool, list[dict[str, Any]]]:
+    """「편집본에 적용」 — 지금 `_remember_edits`(비가동 일정 표). (바뀌었나, 알림). 부르는 쪽이
+    item.lock 을 든다."""
     from capa_simulation.components.equipment_data_workspace import same_frame_content
 
     current = item.state.frames
@@ -420,7 +465,11 @@ def _apply_rows(item: EquipmentDraft, body: Mapping[str, Any], *, keep_undo: boo
     if same_frame_content(before, after):
         return False, []
     if _stale(item):
-        raise TableError(409, "stale", item.context.stale_lock or "낡은 세션에서는 비가동 일정을 고칠 수 없습니다.")
+        raise TableError(
+            409,
+            "stale",
+            item.context.stale_lock or "낡은 세션에서는 비가동 일정을 고칠 수 없습니다.",
+        )
     keep = keep_undo and _lines_up(item, before, after, origins)
     guarded = _guard_frames(item, (current[0], current[1], after))
     if same_frame_content(before, guarded[2].reset_index(drop=True)):
@@ -439,10 +488,16 @@ def _side(item: EquipmentDraft) -> dict[str, Any]:
     from capa_simulation.api.equipment_drafts import _summary
     from capa_simulation.services.equipment_grid import changes_data
 
-    return {"rev": item.rev, "base": item.context.base, "summary": _summary(item), "changes": changes_data(item.view)}
+    return {
+        "rev": item.rev,
+        "base": item.context.base,
+        "summary": _summary(item),
+        "changes": changes_data(item.view),
+    }
 
 
-# --------------------------------------------------------------------------- 작은 편집표 · 일괄 삭제 · 되돌리기
+# --------------------------------------------------------------------------- 작은 편집표 · 일괄
+# 삭제 · 되돌리기
 def read_table(item: EquipmentDraft) -> dict[str, Any]:
     with item.lock:
         return {"table": table_payload(item), **_side(item)}
@@ -456,7 +511,8 @@ def put_table(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def delete_rows(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
-    """「삭제 확정」 — 적용 전 편집을 먼저 넣고(지금 제출 차례) 고른 키의 행을 뺀다(`_apply_bulk_actions`)."""
+    """「삭제 확정」 — 적용 전 편집을 먼저 넣고(지금 제출 차례) 고른 키의 행을
+    뺀다(`_apply_bulk_actions`)."""
     from capa_simulation.components.equipment_data_workspace import DELETE_CONFIRM_HELP
     from capa_simulation.services.equipment_bulk_delete import apply_deletion, plan_deletion
 
@@ -464,7 +520,11 @@ def delete_rows(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]
     keys_raw = body.get("keys")
     if not isinstance(keys_raw, list):
         raise TableError(422, "bad_keys", NOTHING_CHOSEN)
-    keys = [tuple(str(part) for part in key) for key in keys_raw if isinstance(key, list) and len(key) == 3]
+    keys = [
+        tuple(str(part) for part in key)
+        for key in keys_raw
+        if isinstance(key, list) and len(key) == 3
+    ]
     with item.lock:
         if item.context.delete_lock:
             raise TableError(409, "delete_lock", item.context.delete_lock)
@@ -485,11 +545,17 @@ def delete_rows(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]
         more = " 외" if plan.target_count > len(plan.sample_keys()) else ""
         head = DELETED_HEAD.format(count=plan.target_count)
         notices.append(_notice("info", f"{head}. 대상: {samples}{more}. {DELETE_CONFIRM_HELP}"))
-        return {"deleted": plan.target_count, "notices": notices, "table": table_payload(item), **_side(item)}
+        return {
+            "deleted": plan.target_count,
+            "notices": notices,
+            "table": table_payload(item),
+            **_side(item),
+        }
 
 
 def undo(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
-    """「한 단계 되돌리기」 — 지금 `_undo_step`. 응답은 편집본 op 창구와 같은 꼴(바뀐 줄만) + 비가동 표 다시 읽기 표지."""
+    """「한 단계 되돌리기」 — 지금 `_undo_step`. 응답은 편집본 op 창구와 같은 꼴(바뀐 줄만) + 비가동
+    표 다시 읽기 표지."""
     from capa_simulation.api import equipment_drafts
     from capa_simulation.services.equipment_bulk_delete import restore_rows
     from capa_simulation.services.equipment_grid import changes_data, loader_data, undo_step_tables
@@ -523,7 +589,8 @@ def undo(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
         touches = bool(steps) and undo_step_tables(steps[-1])[2]
         applied = False
         if has_rows and touches:
-            # 맨 위 표 단계가 비가동 일정을 바꾼다 — 적용 전 편집을 먼저 넣고(줄 자리가 그대로면 되돌리기를
+            # 맨 위 표 단계가 비가동 일정을 바꾼다 — 적용 전 편집을 먼저 넣고(줄 자리가 그대로면
+            # 되돌리기를
             # 지킨다) 되돌린다(지금 `defer_grid_undo`).
             _require(_action_of(TARGET_DOWNTIME))
             applied, notices = _apply_rows(item, body, keep_undo=True)
@@ -537,7 +604,9 @@ def undo(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
     return reply
 
 
-def _ops_reply(item: EquipmentDraft, before: Mapping[str, Any], after: Mapping[str, Any]) -> dict[str, Any]:
+def _ops_reply(
+    item: EquipmentDraft, before: Mapping[str, Any], after: Mapping[str, Any]
+) -> dict[str, Any]:
     from capa_simulation.api.equipment_drafts import _summary
 
     return {
@@ -603,7 +672,8 @@ def _layout_mode(item: EquipmentDraft) -> str:
 
 
 def _review(item: EquipmentDraft, given: _ImportInput) -> ImportReview:
-    """지금 팝업 `_review` — 미리보기 · 낡은 세션 · 배치 잠금 · 가정 묶음 거절 · CSV 시나리오 주의."""
+    """지금 팝업 `_review` — 미리보기 · 낡은 세션 · 배치 잠금 · 가정 묶음 거절 · CSV 시나리오
+    주의."""
     from capa_simulation.components.equipment_data_workspace import (
         _csv_scenario_mismatch,
         assumption_group_paste_refusal,
@@ -632,13 +702,19 @@ def _review(item: EquipmentDraft, given: _ImportInput) -> ImportReview:
             raise ValueError(refusal)
     if mode == "locked":
         refusal = layout_paste_refusal(
-            review, saved=state.saved[1], renames=state.renames.units, reason=item.context.layout_lock
+            review,
+            saved=state.saved[1],
+            renames=state.renames.units,
+            reason=item.context.layout_lock,
         )
         if refusal is not None:
             raise ValueError(refusal)
     elif mode == "overlay":
         refusal = assumption_group_paste_refusal(
-            review, saved=state.saved[1], renames=state.renames.units, official_places=item.context.official_places
+            review,
+            saved=state.saved[1],
+            renames=state.renames.units,
+            official_places=item.context.official_places,
         )
         if refusal is not None:
             raise ValueError(refusal)
@@ -651,11 +727,14 @@ def _review(item: EquipmentDraft, given: _ImportInput) -> ImportReview:
 
 
 def _master_has_errors(item: EquipmentDraft) -> bool:
-    """지금 `_master_has_errors` — 미리보기 거부 글에 「먼저 고칩니다」 를 덧붙일지(저장과 같은 오늘)."""
+    """지금 `_master_has_errors` — 미리보기 거부 글에 「먼저 고칩니다」 를 덧붙일지(저장과 같은
+    오늘)."""
     from capa_simulation.services.equipment_validation import equipment_master_issues
 
     try:
-        issues = equipment_master_issues(item.state.frames[1], floor_canvases=item.floor_canvases, today=item.today)
+        issues = equipment_master_issues(
+            item.state.frames[1], floor_canvases=item.floor_canvases, today=item.today
+        )
     except ValueError:
         return True
     return any(issue.blocking for issue in issues)
@@ -666,22 +745,33 @@ def _refusal_text(item: EquipmentDraft, error: BaseException) -> str:
     from capa_simulation.page_bootstrap import bootstrap_error_message
     from capa_simulation.services.equipment_csv import EquipmentNamesError
 
-    message = error.text(lambda name: name) if isinstance(error, EquipmentNamesError) else bootstrap_error_message(error)
+    message = (
+        error.text(lambda name: name)
+        if isinstance(error, EquipmentNamesError)
+        else bootstrap_error_message(error)
+    )
     if _master_has_errors(item):
         message = f"{message}\n\n{FIX_FIRST_HINT}"
     return message
 
 
 def _review_payload(review: ImportReview, token: str) -> dict[str, Any]:
-    """미리보기 한 벌 — 지금 `_render_review`(머리 줄 · 수 셋 · 바뀔 행 표)와 `_queue_review_alerts`(알림 · 주의)."""
+    """미리보기 한 벌 — 지금 `_render_review`(머리 줄 · 수 셋 · 바뀔 행 표)와
+    `_queue_review_alerts`(알림 · 주의)."""
     from capa_simulation.components.equipment_data_workspace import paste_split_summary
     from capa_simulation.services.equipment_csv import import_preview_changed_rows
 
     changed = import_preview_changed_rows(review.changes)
     count = int(changed.sum())
-    new_rows = int(review.changes["Import구분"].eq("신규").sum()) if "Import구분" in review.changes else 0
+    new_rows = (
+        int(review.changes["Import구분"].eq("신규").sum()) if "Import구분" in review.changes else 0
+    )
     unchanged = len(review.changes) - count
-    head = f"{review.target} · 바뀔 행 {count:,}행" if count else f"{review.target} · 바뀌는 값 없음 · 바뀔 행 0행"
+    head = (
+        f"{review.target} · 바뀔 행 {count:,}행"
+        if count
+        else f"{review.target} · 바뀌는 값 없음 · 바뀔 행 0행"
+    )
     notes = [*review.notices]
     notes.append(
         f"넣은 뒤 편집본: 기존 보유대수 {len(review.candidate[0]):,}행 · "
@@ -690,7 +780,10 @@ def _review_payload(review: ImportReview, token: str) -> dict[str, Any]:
     notices = [_notice("info", " ".join(notes))]
     if review.cautions:
         notices.append(_notice("warning", " ".join(review.cautions)))
-    metrics = [{"label": "신규", "value": f"{new_rows:,}건"}, {"label": "기존 대체", "value": f"{count - new_rows:,}건"}]
+    metrics = [
+        {"label": "신규", "value": f"{new_rows:,}건"},
+        {"label": "기존 대체", "value": f"{count - new_rows:,}건"},
+    ]
     if unchanged:
         metrics.append({"label": "변경 없음", "value": f"{unchanged:,}건"})
     return {
@@ -722,7 +815,8 @@ def preview(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def apply_import(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
-    """「편집본에 넣기」 — 미리본 후보가 입력 · 표 · 편집본 그대로면 넣고, 아니면 미리보기를 새로 짓는다(지금 차례)."""
+    """「편집본에 넣기」 — 미리본 후보가 입력 · 표 · 편집본 그대로면 넣고, 아니면 미리보기를 새로
+    짓는다(지금 차례)."""
     from capa_simulation.api.equipment_drafts import full_payload
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
     from capa_simulation.services.equipment_csv import import_preview_changed_rows
@@ -757,7 +851,9 @@ def apply_import(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any
         after = grid_index(guarded[1], state.saved[1], state.renames.units)
         fresh_ids = [row_id for row_id in after.ids if row_id not in before]
         overlay = len(state.overlay)
-        _rebuild(item, guarded, undo=(step,), overlay={}, loaded=load_ids(state.loaded, fresh_ids).loaded)
+        _rebuild(
+            item, guarded, undo=(step,), overlay={}, loaded=load_ids(state.loaded, fresh_ids).loaded
+        )
         held.review, held.token = None, ""
         count = int(import_preview_changed_rows(review.changes).sum())
         text = IMPORTED.format(count=count) if count else IMPORTED_NOTHING
@@ -775,8 +871,16 @@ def apply_import(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any
 # --------------------------------------------------------------------------- 양식 · 현재 데이터
 _TEMPLATE_FILES: Final = {
     TARGET_MASTER: ("equipment_master_template.csv", "설비 마스터 양식", "equipment_csv_template"),
-    TARGET_BASELINE: ("equipment_baseline_template.csv", "기존 보유대수 양식", "baseline_csv_template"),
-    TARGET_DOWNTIME: ("equipment_downtime_template.csv", "비가동 일정 양식", "downtime_csv_template"),
+    TARGET_BASELINE: (
+        "equipment_baseline_template.csv",
+        "기존 보유대수 양식",
+        "baseline_csv_template",
+    ),
+    TARGET_DOWNTIME: (
+        "equipment_downtime_template.csv",
+        "비가동 일정 양식",
+        "downtime_csv_template",
+    ),
 }
 _CURRENT_SLUGS: Final = {
     TARGET_MASTER: "equipment_master",
@@ -784,7 +888,11 @@ _CURRENT_SLUGS: Final = {
     TARGET_DOWNTIME: "equipment_downtime",
 }
 # 지문 덩이 이름 꼬리(`available_equipment_status/<꼬리>`).
-_BLOCK_TAILS: Final = {TARGET_MASTER: "master", TARGET_BASELINE: "baseline", TARGET_DOWNTIME: "downtime"}
+_BLOCK_TAILS: Final = {
+    TARGET_MASTER: "master",
+    TARGET_BASELINE: "baseline",
+    TARGET_DOWNTIME: "downtime",
+}
 
 
 def template_bytes(target: str) -> tuple[bytes, str]:
@@ -810,14 +918,20 @@ def _files_meta(today: date) -> dict[str, Any]:
     return {**served_meta(), "today": today.isoformat(), "period": None, "revision": None}
 
 
-def files_payload(database: str, session: Any, frames: Frames | None, today: date) -> dict[str, Any]:
+def files_payload(
+    database: str, session: Any, frames: Frames | None, today: date
+) -> dict[str, Any]:
     """메뉴 「엑셀·CSV」 한 벌 — 양식 셋 · 현재 데이터 셋(바이트 · 파일 이름 · 이름표)과 캡션. 지금
     `_render_data_menu` · `_render_current_data_downloads` 와 같은 바이트 · 이름 · 등급 갈림."""
+    from capa_simulation.components.equipment_data_workspace import current_data_file_name
     from capa_simulation.components.equipment_import_dialog import IMPORT_DIALOG_TITLE
     from capa_simulation.components.equipment_master_tab import DATA_MENU_LABEL, DOWNLOAD_NOTE
-    from capa_simulation.components.equipment_data_workspace import current_data_file_name
     from capa_simulation.persistence.equipment_cache import load_equipment_csv_payloads
-    from capa_simulation.services.equipment_csv import baseline_csv_bytes, downtime_csv_bytes, equipment_csv_bytes
+    from capa_simulation.services.equipment_csv import (
+        baseline_csv_bytes,
+        downtime_csv_bytes,
+        equipment_csv_bytes,
+    )
 
     snapshot = session.snapshot
     basis = session.save_basis()
@@ -836,7 +950,11 @@ def files_payload(database: str, session: Any, frames: Frames | None, today: dat
     visible = _allowed(_action_of(TARGET_DOWNTIME))
     editable = [target for target in TARGETS if _allowed(_action_of(target))]
     exported = set(TARGETS) if _allowed("equipment.export") else {TARGET_DOWNTIME}
-    order = ((TARGET_MASTER, 1, equipment_csv_bytes), (TARGET_BASELINE, 0, baseline_csv_bytes), (TARGET_DOWNTIME, 2, downtime_csv_bytes))
+    order = (
+        (TARGET_MASTER, 1, equipment_csv_bytes),
+        (TARGET_BASELINE, 0, baseline_csv_bytes),
+        (TARGET_DOWNTIME, 2, downtime_csv_bytes),
+    )
     stored_bytes: tuple[bytes, bytes, bytes] | None = None
     stored: tuple[Any, Any, Any] | None = None
     if snapshot is not None:
@@ -850,7 +968,9 @@ def files_payload(database: str, session: Any, frames: Frames | None, today: dat
     for slot, (target, position, serializer) in enumerate(order):
         frame = buffer[position]
 
-        def table_bytes(table: Any, slot: int = slot, serializer: Callable[[Any], bytes] = serializer) -> bytes:
+        def table_bytes(
+            table: Any, slot: int = slot, serializer: Callable[[Any], bytes] = serializer
+        ) -> bytes:
             if stored is not None and stored_bytes is not None and table.equals(stored[slot]):
                 return stored_bytes[slot]
             return serializer(table)
@@ -859,6 +979,7 @@ def files_payload(database: str, session: Any, frames: Frames | None, today: dat
         found.append((target, payload, payload != table_bytes(saved[position]), len(frame)))
     edited = any(differs for _target, _payload, differs, _rows in found)
     basis_words = _basis_words(snapshot, scenario_name) if snapshot is not None else "저장본 없음"
+    state = "저장하지 않은 변경 포함" if edited else "저장본과 같음"
     blocks: dict[str, Any] = {}
     items: list[dict[str, Any]] = []
     for target in TARGETS:
@@ -867,16 +988,36 @@ def files_payload(database: str, session: Any, frames: Frames | None, today: dat
         data, file_name = template_bytes(target)
         name = f"available_equipment_status/{_BLOCK_TAILS[target]}.template_csv"
         blocks[name] = {"file_name": file_name, "base64": base64.b64encode(data).decode("ascii")}
-        items.append({"kind": "template", "target": target, "label": _TEMPLATE_FILES[target][1], "block": name, "file_name": file_name})
+        items.append(
+            {
+                "kind": "template",
+                "target": target,
+                "label": _TEMPLATE_FILES[target][1],
+                "block": name,
+                "file_name": file_name,
+            }
+        )
     for target, payload, _differs, rows in found:
         if target not in exported or not visible:
             continue
         file_name = current_data_file_name(
-            _CURRENT_SLUGS[target], latest_snapshot=snapshot, edited=edited, today=today, scenario_name=scenario_name
+            _CURRENT_SLUGS[target],
+            latest_snapshot=snapshot,
+            edited=edited,
+            today=today,
+            scenario_name=scenario_name,
         )
         name = f"available_equipment_status/{_BLOCK_TAILS[target]}.current_csv"
         blocks[name] = {"file_name": file_name, "base64": base64.b64encode(payload).decode("ascii")}
-        items.append({"kind": "current", "target": target, "label": f"{target} 현재 데이터 · {rows:,}행", "block": name, "file_name": file_name})
+        items.append(
+            {
+                "kind": "current",
+                "target": target,
+                "label": f"{target} 현재 데이터 · {rows:,}행",
+                "block": name,
+                "file_name": file_name,
+            }
+        )
     return {
         "blocks": blocks,
         "meta": _files_meta(today),
@@ -885,7 +1026,7 @@ def files_payload(database: str, session: Any, frames: Frames | None, today: dat
             "label": DATA_MENU_LABEL,
             "importLabel": IMPORT_DIALOG_TITLE,
             "targets": editable if visible else [],
-            "caption": f"현재 데이터 · {basis_words} · {'저장하지 않은 변경 포함' if edited else '저장본과 같음'}",
+            "caption": f"현재 데이터 · {basis_words} · {state}",
             "captionHelp": f"{DOWNLOAD_NOTE} 고치지 않고 그대로 붙여넣어도 통과합니다.",
             "items": items,
         },
@@ -893,19 +1034,20 @@ def files_payload(database: str, session: Any, frames: Frames | None, today: dat
 
 
 def import_texts() -> dict[str, Any]:
-    """팝업 글(지금 `equipment_import_dialog` 상수) — 연 회차 알림 · 잠근 단추 풍선 · 배치 칸 체크."""
+    """팝업 글(지금 `equipment_import_dialog` 상수) — 연 회차 알림 · 잠근 단추 풍선 · 배치 칸
+    체크."""
     from capa_simulation.components.equipment_data_workspace import (
         CSV_UPLOAD_LIMIT_MB,
         PASTE_LAYOUT_HELP,
         PASTE_LAYOUT_LABEL,
     )
-    from capa_simulation.components.table_toolbar import CSV_TEMPLATE_LABEL
     from capa_simulation.components.equipment_import_dialog import (
         IMPORT_APPLY_LABEL,
         IMPORT_DIALOG_TITLE,
         IMPORT_LOCKED_HELP,
         IMPORT_OPENING,
     )
+    from capa_simulation.components.table_toolbar import CSV_TEMPLATE_LABEL
 
     return {
         "title": IMPORT_DIALOG_TITLE,
@@ -920,7 +1062,8 @@ def import_texts() -> dict[str, Any]:
 
 
 def import_context(item: EquipmentDraft) -> dict[str, Any]:
-    """팝업을 여는 재료 — 등록할 표(화면 등급으로 고치는 표만) · 「배치 칸도 붙여넣기」 가 서나(가정 세션)."""
+    """팝업을 여는 재료 — 등록할 표(화면 등급으로 고치는 표만) · 「배치 칸도 붙여넣기」 가 서나(가정
+    세션)."""
     from capa_simulation.api.write_gate import notice
     from capa_simulation.components.equipment_import_dialog import IMPORT_OPENING
     from capa_simulation.components.paste_form import PASTE_OPENING_ALERT
@@ -931,7 +1074,8 @@ def import_context(item: EquipmentDraft) -> dict[str, Any]:
             "targets": targets,
             "layout": _layout_mode(item) == "overlay",
             "texts": import_texts(),
-            # 창을 연 회차에 한 번 — 맞대는 열 · 넣는 차례 · 저장 때(지금 `announce_on_open`, PA-01 경고).
+            # 창을 연 회차에 한 번 — 맞대는 열 · 넣는 차례 · 저장 때(지금 `announce_on_open`, PA-01
+            # 경고).
             "opening": notice("warning", IMPORT_OPENING, code=PASTE_OPENING_ALERT),
         }
 
@@ -979,7 +1123,10 @@ def _found(request: Request) -> EquipmentDraft:
 
 
 def _route(
-    work: Callable[..., dict[str, Any]], *, body: bool = True, limit: int | Callable[[], int] = TABLE_BODY_LIMIT
+    work: Callable[..., dict[str, Any]],
+    *,
+    body: bool = True,
+    limit: int | Callable[[], int] = TABLE_BODY_LIMIT,
 ) -> Callable[[Request], Any]:
     async def handler(request: Request) -> JSONResponse:
         try:
@@ -1033,7 +1180,8 @@ def _files(query: Mapping[str, str]) -> dict[str, Any]:
 
 
 async def files_route(request: Request) -> JSONResponse:
-    """GET /equipment/files[?draft=] — 메뉴 「엑셀·CSV」 의 양식 · 현재 데이터(바이트는 base64 덩이)."""
+    """GET /equipment/files[?draft=] — 메뉴 「엑셀·CSV」 의 양식 · 현재 데이터(바이트는 base64
+    덩이)."""
     try:
         return _reply(await run_in_threadpool(_files, dict(request.query_params)))
     except DraftError as error:
@@ -1041,13 +1189,29 @@ async def files_route(request: Request) -> JSONResponse:
 
 
 ROUTES: Final[tuple[Route, ...]] = (
-    Route("/equipment/drafts/{draft_id}/tables/downtime", _route(read_table, body=False), methods=["GET"]),
+    Route(
+        "/equipment/drafts/{draft_id}/tables/downtime",
+        _route(read_table, body=False),
+        methods=["GET"],
+    ),
     Route("/equipment/drafts/{draft_id}/tables/downtime", _route(put_table), methods=["PUT"]),
-    Route("/equipment/drafts/{draft_id}/tables/downtime/delete", _route(delete_rows), methods=["POST"]),
+    Route(
+        "/equipment/drafts/{draft_id}/tables/downtime/delete", _route(delete_rows), methods=["POST"]
+    ),
     Route("/equipment/drafts/{draft_id}/undo", _route(undo), methods=["POST"]),
-    Route("/equipment/drafts/{draft_id}/import", _route(import_context, body=False), methods=["GET"]),
-    Route("/equipment/drafts/{draft_id}/import/preview", _route(preview, limit=_import_limit), methods=["POST"]),
-    Route("/equipment/drafts/{draft_id}/import/apply", _route(apply_import, limit=_import_limit), methods=["POST"]),
+    Route(
+        "/equipment/drafts/{draft_id}/import", _route(import_context, body=False), methods=["GET"]
+    ),
+    Route(
+        "/equipment/drafts/{draft_id}/import/preview",
+        _route(preview, limit=_import_limit),
+        methods=["POST"],
+    ),
+    Route(
+        "/equipment/drafts/{draft_id}/import/apply",
+        _route(apply_import, limit=_import_limit),
+        methods=["POST"],
+    ),
     Route("/equipment/templates/{table}", template_route, methods=["GET"]),
     Route("/equipment/files", files_route, methods=["GET"]),
 )
