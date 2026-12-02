@@ -443,3 +443,101 @@ def test_a_calc_source_of_the_just_dropped_draft_reads_its_revision(world: Any) 
     draft_life.sweep()
     status_code, body = _call(app, "GET", f"/shell/status{stale}")
     assert (status_code, body["error"]) == (404, "draft_not_found")
+
+
+@pytest.fixture
+def space_world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """Space 층 편집이 서는 합성 fleet(기존 보유대수 없음) — 설비 편집이 Space 배치뿐인 탭."""
+    from datetime import date
+
+    from capa_simulation.persistence.cache import get_scenario_repository
+    from capa_simulation.services.equipment_contract import empty_equipment_baseline
+    from capa_simulation.services.equipment_samples import (
+        sample_downtime_schedule,
+        sample_equipment_master,
+    )
+
+    monkeypatch.delenv(draft_life.TTL_ENV, raising=False)
+    clock = Clock()
+    monkeypatch.setattr(draft_life, "_now", clock)
+    folder = tmp_path / "space"
+    folder.mkdir()
+    get_scenario_repository(str((folder / "capa_simulation.duckdb").resolve()))
+    repository = DuckDBEquipmentRepository(folder / EQUIPMENT_DB_NAME)
+    repository.initialize()
+    repository.save_snapshot(
+        empty_equipment_baseline(),
+        sample_equipment_master(anchor_date=date.today()),
+        sample_downtime_schedule(anchor_date=date.today()),
+    )
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    calc_entry.forget_rechecks()
+    clear_equipment_scenario_cache()
+    clear_equipment_snapshot_cache()
+    _clear_books()
+    app = create_host(tmp_path / "www", data_dir=folder)
+    yield app, clock
+    _clear_books()
+    settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+    calc_entry.forget_rechecks()
+    clear_equipment_scenario_cache()
+    clear_equipment_snapshot_cache()
+
+
+def _space_moved(app: Any, eq: str) -> None:
+    """첫 층 편집기의 첫 단독 호기를 오른쪽으로 2 옮겨 편집본에 적용한다(Space 「적용」)."""
+    from capa_simulation.api import space_editor
+    from capa_simulation.services.fab_layout import floor_param
+
+    located = space_editor.open_context(
+        str(settings.EQUIPMENT_DUCKDB_PATH), today=None, as_of=None, basis=None
+    ).rows["located"]
+    floor = floor_param((str(located.iloc[0]["동"]), str(located.iloc[0]["층"])))
+    data = _ok(app, "GET", f"/space/floors/{floor}/editor", eq=eq)["editor"]["data"]
+    width = float(data["canvas"]["width"])
+    unit = next(
+        item
+        for item in data["items"]
+        if item["placed"] and not item["group"] and float(item["x"]) + float(item["w"]) + 2 <= width
+    )
+    change = {**{name: unit[name] for name in ("id", "y", "w", "h")}, "placed": True}
+    change["x"] = float(unit["x"]) + 2
+    body = {
+        "epoch": data["epoch"],
+        "cells": [],
+        "changes": [change],
+        "ghosts": [],
+        "renames": [],
+        "canvas": None,
+        "marks": None,
+        "groupLabels": [],
+        "stack": None,
+    }
+    applied = _ok(app, "POST", f"/space/floors/{floor}/apply", body, eq=eq)
+    assert applied["accepted"] is True, applied
+
+
+def test_a_space_only_edit_resumes_its_pair_and_goes_with_the_bundle(space_world: Any) -> None:
+    app, clock = space_world
+    load = _ok(app, "GET", "/equipment-scenarios/popup")["load"]
+    pair = f"{load['picked']}:{load['seed']}"
+    _space_moved(app, pair)
+    assert equipment_drafts.BOOK.previous("", TAB) is None
+    held = [draft for key, draft in STORE._by_key.items() if key[:2] == ("", TAB)]
+    assert len(held) == 1 and held[0].has_changes()
+
+    # 수명 안 — 쌍 머리 없는 요청(새로고침 뒤)이 Space 편집을 쥔 그 쌍으로 이어 쓴다.
+    clock.advance(DAY - 60)
+    resumed = _status(app, "?resume=")
+    assert resumed["drafts"]["equipment_pair"] == {
+        "scenario": load["picked"],
+        "revision": load["seed"],
+    }
+    assert _ok(app, "GET", "/space/draft")["pending"] is True
+
+    # 수명을 넘기면 Space 편집본도 함께 버리고 설비 편집으로 알린다.
+    clock.advance(120)
+    fresh = _status(app, "?resume=")
+    assert fresh["drafts"]["expired"]["families"] == ["equipment"]
+    assert fresh["drafts"]["equipment_pair"] is None
+    assert not [key for key in STORE._by_key if key[:2] == ("", TAB)]

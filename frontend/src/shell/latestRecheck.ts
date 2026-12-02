@@ -20,17 +20,11 @@ export function useLatestRecheck(updatedAt: number, fetching: boolean): void {
       if (busy || at === 0 || Date.now() - at < RECHECK_MS) return
       void queryClient.invalidateQueries({ queryKey: ['shell', 'status'] })
     }
-    // 브라우저 탭으로 돌아온 것도 사람의 손길이다 — 오래 둔 탭이 첫 누름 전에 서버가 버린 편집본 알림(GL-08 — state/draftExpiry.ts)을 받게.
-    const onShow = () => {
-      if (document.visibilityState === 'visible') onInput()
-    }
     window.addEventListener('pointerdown', onInput, { capture: true, passive: true })
     window.addEventListener('keydown', onInput, { capture: true, passive: true })
-    document.addEventListener('visibilitychange', onShow)
     return () => {
       window.removeEventListener('pointerdown', onInput, { capture: true })
       window.removeEventListener('keydown', onInput, { capture: true })
-      document.removeEventListener('visibilitychange', onShow)
     }
   }, [queryClient])
 }
