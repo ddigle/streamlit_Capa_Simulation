@@ -72,11 +72,14 @@ describe('입력 부품', () => {
 
   it('글 칸 글자 수 — 초점이 있을 때만 보인다(지금 st.text_area)', () => {
     const view = render(<TextArea label="내용" value="가나" onChange={() => {}} maxLength={4000} dataKey="voc_body" />)
-    expect(view.container.querySelector('.st-count')).toBeNull()
+    const count = () => view.container.querySelector<HTMLElement>('.st-count')
+    // 자리는 늘 있고(초점이 빠질 때 줄이 움직이지 않게) 보이기만 바뀐다.
+    expect(count()?.style.visibility).toBe('hidden')
     fireEvent.focus(view.container.querySelector('textarea')!)
-    expect(view.container.querySelector('.st-count')?.textContent).toBe('2/4000')
+    expect(count()?.style.visibility).toBe('')
+    expect(count()?.textContent).toBe('2/4000')
     fireEvent.blur(view.container.querySelector('textarea')!)
-    expect(view.container.querySelector('.st-count')).toBeNull()
+    expect(count()?.style.visibility).toBe('hidden')
   })
 
   it('펼침 상자 — 접힌 본문은 hidden(접힌 채 그린다)', () => {

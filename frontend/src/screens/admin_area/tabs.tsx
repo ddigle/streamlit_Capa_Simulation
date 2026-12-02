@@ -631,12 +631,10 @@ export function NoticeTab(props: { blocks: Blocks }) {
         onFocus={() => setTyping(true)}
         onBlur={() => setTyping(false)}
       />
-      {/* 글자 수는 지금 st.text_area 처럼 칸에 초점이 있을 때만. */}
-      {typing ? (
-        <div className="adm-counter adm-caption">
-          {text.length}/{notice.limit}
-        </div>
-      ) : null}
+      {/* 글자 수는 지금 st.text_area 처럼 칸에 초점이 있을 때만 — 자리는 두어 초점이 빠질 때 줄이 움직이지 않게. */}
+      <div className="adm-counter adm-caption" style={typing ? undefined : { visibility: 'hidden' }}>
+        {text.length}/{notice.limit}
+      </div>
       <div className="adm-row adm-row-bottom">
         <label className="adm-field">
           <span>{notice.until_label}</span>

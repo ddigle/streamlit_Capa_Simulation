@@ -157,8 +157,9 @@ export function TextArea(props: {
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
       />
-      {props.maxLength && focused ? (
-        <span className="st-count" aria-hidden="true">
+      {/* 자리는 늘 두고 보이기만 바꾼다 — 초점이 빠질 때(옆 단추 누름) 줄이 움직여 누름이 빗나가지 않게. */}
+      {props.maxLength ? (
+        <span className="st-count" aria-hidden="true" style={focused ? undefined : { visibility: 'hidden' }}>
           {props.value.length}/{props.maxLength}
         </span>
       ) : null}
