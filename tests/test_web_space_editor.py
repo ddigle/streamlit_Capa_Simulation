@@ -794,9 +794,10 @@ def test_lazy_imports_are_warmed_once_before_any_handler(
     먼저 그것을 부른다 — 갓 띄운 프로세스의 동시 첫 요청이 반쯤 들인 모듈로 넘어지지 않게."""
     folder = Path(space_editor.__file__).parent
     missing: set[str] = set()
-    # 화면 창구(`space_status`) · 편집본(`space_draft`)도 같은 데우기를 탄다 — 화면이 첫 요청 넷을
-    # 한꺼번에 보낸다(등록 글 · 도면 · 화면 묶음 · 저장 안 한 배치 상자).
-    for name in ("space_editor.py", "space_status.py", "space_draft.py"):
+    # 화면 창구(`space_status`) · 편집본(`space_draft`) · 필요 단축 보기(`space_layer`)도 같은
+    # 데우기를 탄다 — 화면이 첫 요청 넷을 한꺼번에 보낸다(등록 글 · 도면 · 화면 묶음 · 저장 안 한
+    # 배치 상자).
+    for name in ("space_editor.py", "space_status.py", "space_draft.py", "space_layer.py"):
         missing |= _lazy_imports_in((folder / name).read_text(encoding="utf-8"))
     missing -= set(space_editor._LAZY_MODULES)
     assert not missing, sorted(missing)

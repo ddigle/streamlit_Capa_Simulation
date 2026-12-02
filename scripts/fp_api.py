@@ -559,6 +559,22 @@ def view_path(registry: fp_registry.Registry, spec: fp_registry.BlockSpec) -> st
     return path_form.format(view=api["view"])
 
 
+def view_query(spec: fp_registry.BlockSpec) -> dict[str, str]:
+    """덩이가 더 싣는 질의(등록표 `api.query` — AppTest 쪽 `apptest.session` 과 짝인 화면 값)."""
+    extra = (spec.api or {}).get("query") or {}
+    return {str(name): str(value) for name, value in extra.items()}
+
+
+def asked_path(base: str, extra: Mapping[str, str]) -> str:
+    """머리 · 거절 자리의 창구 이름 — 질의를 더 싣는 덩이(화면 값 판)는 「경로?질의」 로 가른다."""
+    return f"{base}?{urllib.parse.urlencode(extra)}" if extra else base
+
+
+def spec_path(registry: fp_registry.Registry, spec: fp_registry.BlockSpec) -> str:
+    """덩이 하나의 창구 이름(`asked_path`)."""
+    return asked_path(view_path(registry, spec), view_query(spec))
+
+
 @dataclass
 class Captured:
     """새 서버 쪽 한 판 — 덩이 · 창구마다 응답 머리(meta) · 답하지 않은 창구와 까닭."""
@@ -611,20 +627,20 @@ def capture(
     """새 서버 자리가 찬 덩이. 답하지 않는 창구는 건너뛴다(그 덩이는 없음) — 받은 응답의 꼴이 틀리면
     멈춘다."""
     # 창구 · 덧 질의(등록표 `api.query` — 그 덩이가 서는 조건, 지금 앱 쪽 `apptest.session` 의 짝)
-    # 마다 한 번 부른다.
-    by_path: dict[tuple[str, tuple[tuple[str, str], ...]], list[fp_registry.BlockSpec]] = {}
+    # 마다 한 번 부른다. 머리 · 거절 자리는 「경로?질의」 로 가른다(`asked_path`).
+    by_path: dict[tuple[str, str], list[fp_registry.BlockSpec]] = {}
     registered: set[str] = set()
     for spec in registry.blocks():
         if spec.api:
-            extra = tuple(
-                sorted((str(k), str(v)) for k, v in (spec.api.get("query") or {}).items())
-            )
-            by_path.setdefault((view_path(registry, spec), extra), []).append(spec)
+            asked = json.dumps(view_query(spec), ensure_ascii=False, sort_keys=True)
+            by_path.setdefault((view_path(registry, spec), asked), []).append(spec)
             registered.add(str(spec.api.get("block") or spec.id))
     done = Captured()
-    for (path, extra), specs in sorted(by_path.items()):
+    for (base, asked), specs in sorted(by_path.items()):
+        extra = json.loads(asked)
+        path = asked_path(base, extra)
         try:
-            response = fetch(path, {**query, **dict(extra)})
+            response = fetch(base, {**query, **extra})
         except ViewUnavailable as exc:
             done.unavailable[path] = f"{exc}" if not extra else f"{exc}(질의 {dict(extra)})"
             continue

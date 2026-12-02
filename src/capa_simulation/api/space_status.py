@@ -16,9 +16,15 @@
 - `GET /space/draft` · `POST /space/draft/save` · `POST /space/draft/discard` — 저장 안 한 배치
   상자(건수 · 풍선 · 바뀐 호기 · 이름 바꿈)와 「배치 저장」 · 「버리기」.
 
-**시험 빌드의 가정**(반환 assumptions): 설비 시나리오는 새 세션 기본값(공식 최신) · 공정 필터 없음 ·
-색 기준 「필요 단축」 없음 · 샘플 fleet 화면 없음(설비 저장본이 없으면 409) — 바닥(`space_editor`)과
-같다. 층 사용 편집 초안은 화면이 살아 있어 브라우저가 든다(지금은 위젯 밖 세션 칸).
+색 기준 「필요 단축」 을 고른 요청은 화면 묶음에 그 보기 칸(`screen.layer` — 카드 칸 · FAB 요약 ·
+추가 호기 표 · 목표 팝업 · 못 칠한 자리)과 층 목록 칸 넷을 싣는다(재료는 `api.space_layer`). 조회
+조건 줄(`screen.conditions`)과 상태 알림(`screen.alerts` — 배치 알림 `EQ-13` · `EQ-14` · `EQ-15`,
+일정 없는 호기 `EQ-04`, 캔버스 밖 호기 `EQ-18`, 옛 배포 흔적 `SB-19`, 필요 단축 `RS-02` · `EQ-10`)도
+지금 화면 머리와 같은 함수로 짓는다.
+
+**시험 빌드의 가정**(반환 assumptions): 공정 필터 없음 · 샘플 fleet 화면 없음(설비 저장본이 없으면
+409) — 바닥(`space_editor`)과 같다. 층 사용 편집 초안은 화면이 살아 있어 브라우저가 든다(지금은
+위젯 밖 세션 칸).
 """
 
 from __future__ import annotations
@@ -51,10 +57,6 @@ BASIS_HELP: Final = (
     "시나리오 · 오늘 기준으로 Qual 을 당길 호기를 단축 일수 구간 색과 배지로 보입니다 "
     "— "
     "켠 동안 사이드바에 시나리오·조회기간 줄이 섭니다."
-)
-# 이 판이 아직 싣지 않는 색 기준 — 라디오에는 서되 꺼진 칸이고 풍선이 까닭이다(assumptions).
-SHORTENING_LOCK: Final = (
-    "시험 빌드는 「필요 단축」 보기(필요 단축 일정과 같은 계획 계산)를 아직 싣지 않습니다."
 )
 CAPA_EMPTY: Final = ("투자Capa 값 없음", "숫자로 읽히는 투자Capa 값이 없어 모든 상자가 회색입니다.")
 COMPARE_COLUMN: Final = "공식과 다름"
@@ -94,12 +96,21 @@ def placements(context: SpaceContext) -> tuple[Any, ...]:
     return floor_placements(rows["counted"], rows["unplaced"], rows["located"], canvas_of)
 
 
-def floor_tables(context: SpaceContext, *, compare: bool) -> dict[str, pd.DataFrame]:
+def floor_tables(
+    context: SpaceContext, *, compare: bool, layer_columns: Mapping[FloorKey, Any] | None = None
+) -> dict[str, pd.DataFrame]:
     """층 목록 두 표(사용 층 · 비활성 층) — `space_floor_list._table_rows` 와 같은 행 · 칸. 「공식과
-    견주기」 를 켜면 두 표에 「공식과 다름」 칸이 붙는다."""
+    견주기」 를 켜면 두 표에 「공식과 다름」 칸이 붙고, 필요 단축 보기를 그린 동안은 사용 층 표에만
+    칸 넷이 그 뒤에 붙는다(`layer_columns` — `layer_table_columns` 의 층 → 칸 → 값)."""
     from capa_simulation.api.space_editor import compare_lock
     from capa_simulation.components.space_floor_layout import floor_unit_differences
-    from capa_simulation.components.space_floor_list import FloorListColumn, _table_rows
+    from capa_simulation.components.space_floor_list import (
+        FloorListColumn,
+        _table_rows,
+    )
+    from capa_simulation.components.space_floor_list import (
+        layer_columns as to_layer_columns,
+    )
     from capa_simulation.services.equipment_contract import EQUIPMENT_ID_COLUMN
 
     placed = placements(context)
@@ -113,6 +124,8 @@ def floor_tables(context: SpaceContext, *, compare: bool) -> dict[str, pd.DataFr
                 {placement.key: differences.get(placement.key, 0) for placement in placed},
             ),
         )
+    if layer_columns is not None:
+        extra = (*extra, *to_layer_columns(layer_columns))
 
     def text(key: FloorKey) -> str:
         return _canvas_text(context, key)
@@ -129,6 +142,7 @@ def floor_tables(context: SpaceContext, *, compare: bool) -> dict[str, pd.DataFr
 
 def _column_meta(name: str) -> dict[str, Any]:
     """층 목록 칸 하나의 꼴 · 풍선(`space_floor_list._TABLE_COLUMNS` 과 같은 뜻)."""
+    from capa_simulation.api.space_layer import LAYER_COLUMN_HELPS
     from capa_simulation.components import space_floor_list as sfl
 
     helps = {
@@ -137,6 +151,7 @@ def _column_meta(name: str) -> dict[str, Any]:
         "미배치대수": sfl._UNPLACED_HELP,
         "점유율": sfl._OCCUPANCY_HELP,
         COMPARE_COLUMN: COMPARE_COLUMN_HELP,
+        **LAYER_COLUMN_HELPS,
     }
     kinds = {
         "사용": "checkbox",
@@ -144,6 +159,7 @@ def _column_meta(name: str) -> dict[str, Any]:
         "미배치대수": "number",
         "점유율": "percent",
         COMPARE_COLUMN: "number",
+        **dict.fromkeys(LAYER_COLUMN_HELPS, "number"),
     }
     return {"name": name, "kind": kinds.get(name, "text"), "help": helps.get(name)}
 
@@ -232,21 +248,25 @@ def card(context: SpaceContext) -> dict[str, Any]:
     )
 
     choice = context.choice
-    groups = color_basis_groups(choice.basis, choice.capa)
+    picked = context.picked_basis or choice.basis
+    # 「필요 단축」 은 그룹 체크가 없다(배치 편집으로 쉬는 요청의 `choice` 는 공정구분 기본 색이다).
+    groups = (
+        () if picked == COLOR_BASIS_SHORTENING else color_basis_groups(choice.basis, choice.capa)
+    )
     fills = {style.label: style.fill for style in choice.styles()}
     return {
         "label": BASIS_LABEL,
         "help": BASIS_HELP,
         "options": list(COLOR_BASES),
-        "locked": {COLOR_BASIS_SHORTENING: SHORTENING_LOCK},
-        "value": choice.basis,
+        "locked": {},
+        "value": picked,
         "groups": [
             {"name": group, "on": group in choice.enabled, "fill": fills.get(group)}
             for group in groups
         ],
         "capaEmpty": (
             {"text": CAPA_EMPTY[0], "help": CAPA_EMPTY[1]}
-            if choice.basis == "투자Capa" and not groups
+            if picked == "투자Capa" and not groups
             else None
         ),
     }
@@ -382,14 +402,94 @@ def blocks(
     }
 
 
+def state_notes(context: SpaceContext) -> list[dict[str, Any]]:
+    """지금 화면 머리가 회차마다 내는 상태 알림 — 옛 배포 흔적(`SB-19`) · 배치 알림 셋(`EQ-13` ·
+    `EQ-14` · `EQ-15`) · 일정 없는 호기(`EQ-04`) · 저장된 캔버스 밖 호기(`EQ-18`). 같은 함수를
+    부르고 표지만 받아 모은다(`alert_capture`)."""
+    from capa_simulation.api import alert_capture
+    from capa_simulation.components.equipment_scenario_status import (
+        render_legacy_trace_warning,
+        report_unscheduled_units,
+    )
+    from capa_simulation.components.space_floor_layout import (
+        floor_layout_differences,
+        report_canvas_outside,
+        report_layout_notices,
+        space_layout_notices,
+    )
+    from capa_simulation.services.simulation_cache import get_floors_outside_canvas
+
+    session = context.session
+    snapshot = context.snapshot
+    differences = floor_layout_differences(context.database, session)
+    notices = space_layout_notices(session, differences)
+    outside = get_floors_outside_canvas(snapshot.token, snapshot.equipment, context.floor_canvases)
+    with alert_capture.captured(TITLE, SCREEN) as bucket:
+        render_legacy_trace_warning(session)
+        report_layout_notices(session, notices)
+        report_unscheduled_units(session, sorted(snapshot.unscheduled_units))
+        report_canvas_outside(session, outside, context.floor_canvases)
+    return [dict(note) for note in bucket]
+
+
+def layer_view(context: SpaceContext, fab: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """색 기준 「필요 단축」 을 고른 요청의 화면 칸 — 카드 칸(전환 · 흐리게 · 기준 달) · 목표 팝업
+    재료 · FAB 요약 · 추가 호기 표 · 못 칠한 자리. 보기가 쉬는 요청(배치 편집 중)은 카드 칸과 잠긴
+    목표 줄만이다."""
+    from capa_simulation.api import space_layer
+
+    if not context.layer_requested:
+        return None
+    query = context.extras.get("query") or {}
+    ask = space_layer.parse(query)
+    loaded = space_layer.load(context)
+    level = loaded.level if loaded is not None else space_layer.level_of(ask)
+    return {
+        "card": space_layer.card_parts(context, loaded, ask),
+        "level": space_layer.level_field(level, resting=not context.layer_active),
+        "summary": fab["summary"] if fab is not None else None,
+        "virtuals": fab["virtuals"] if fab is not None else None,
+        "stop": space_layer.stop_view(loaded) if loaded is not None else None,
+        "resting": not context.layer_active,
+        # 배치 편집으로 쉬는 회차의 표지 한 마디(`_render_layer_rest_caption` — FAB 편집에서만
+        # 본문에
+        # 선다; 층 상세는 편집기 위 캡션이 같은 글을 적는다).
+        "restNote": None if context.layer_active else dict(REST_NOTE),
+    }
+
+
+REST_NOTE: Final = {
+    "icon": "pause_circle",
+    "text": "필요 단축 보기 쉼",
+    "help": "배치 편집 중에는 필요 단축 보기를 쉽니다 — 편집을 끄면 다시 보입니다.",
+}
+
+
 def screen_view(context: SpaceContext, *, compare: bool, pending: bool) -> dict[str, Any]:
-    """화면 묶음 — 지문 덩이 + 화면 재료."""
+    """화면 묶음 — 지문 덩이 + 화면 재료(+ 필요 단축 보기 칸 · 조회 조건 줄 · 상태 알림)."""
+    from capa_simulation.api import space_layer
     from capa_simulation.components import space_floor_list as sfl
 
-    tables = floor_tables(context, compare=compare)
+    loaded = space_layer.load(context)
+    fab = space_layer.fab_parts(context, loaded) if loaded is not None else None
+    tables = floor_tables(
+        context, compare=compare, layer_columns=fab["columns"] if fab is not None else None
+    )
     targets = search_targets(context)
     made = blocks(context, compare=compare, tables=tables, targets=targets, pending=pending)
     inactive = tables["inactive"]
+    query = context.extras.get("query") or {}
+    level = (
+        (loaded.level if loaded is not None else space_layer.level_of(space_layer.parse(query)))
+        if context.layer_requested
+        else None
+    )
+    alerts = state_notes(context) + (list(loaded.notes) if loaded is not None else [])
+    if fab is not None:
+        # 필요 단축 FAB 요약 한 줄(지문 덩이 — 지금 화면 `render_fab_layer_summary` 의 캡션 글).
+        made["space_status/short.summary"] = [
+            f":material/{fab['summary']['icon']}: {fab['summary']['text']}"
+        ]
     return {
         "blocks": {key: value for key, value in made.items() if value is not None},
         "screen": {
@@ -405,6 +505,9 @@ def screen_view(context: SpaceContext, *, compare: bool, pending: bool) -> dict[
             "card": card(context),
             "fabButton": {"label": FAB_BUTTON_LABEL, "help": FAB_BUTTON_HELP},
             "exited": exited_note(context),
+            "layer": layer_view(context, fab),
+            "conditions": space_layer.conditions(context, query, level=level),
+            "alerts": alerts,
         },
     }
 

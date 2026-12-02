@@ -244,7 +244,7 @@ def _stub_app(payload: dict[str, Any], *, raw_body: bytes | None = None) -> Star
 
 def _paths_but_static_capa(registry: fp_registry.Registry) -> list[str]:
     """등록표 새 서버 창구 가운데 Static Capa 묶음 밖(대역 앱 · 저장 응답에 없는 창구)."""
-    paths = {fp_api.view_path(registry, spec) for spec in registry.blocks() if spec.api}
+    paths = {fp_api.spec_path(registry, spec) for spec in registry.blocks() if spec.api}
     return sorted(paths - {"/api/v1/views/static-capa"})
 
 

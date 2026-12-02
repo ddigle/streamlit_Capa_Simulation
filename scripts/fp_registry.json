@@ -3431,6 +3431,75 @@
       "block": "space_status/floors.toggle"
      },
      "today": "free"
+    },
+    {
+     "id": "space_status/short.fab.viewer",
+     "kind": "value",
+     "apptest": {
+      "source": "component",
+      "key": "space_fab_viewer",
+      "session": {
+       "space_color_basis": "필요 단축"
+      }
+     },
+     "producer": "색 기준 「필요 단축」 FAB 뷰어 — render_fab_layout_viewer ← floor_block_stats(short_lines ← space_shortening_layer.fab_floor_counts · floor_short_line) · 계획 shortening_source.load_official_shortening(필요 단축 일정과 같은 키)",
+     "api": {
+      "path": "/api/v1/views/space-status",
+      "query": {
+       "basis": "필요 단축"
+      },
+      "block": "space_status/fab.viewer"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "space_status/short.floors.active",
+     "kind": "table",
+     "apptest": {
+      "source": "dataframe",
+      "order": 1,
+      "session": {
+       "space_color_basis": "필요 단축"
+      }
+     },
+     "producer": "색 기준 「필요 단축」 층 목록(사용 층) — space_floor_list._table_rows + layer_columns(space_shortening_view.layer_table_columns ← fab_floor_counts) 칸 넷",
+     "api": {
+      "path": "/api/v1/views/space-status",
+      "query": {
+       "basis": "필요 단축"
+      },
+      "block": "space_status/floors.active"
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "동",
+       "층"
+      ],
+      "index": "hidden"
+     }
+    },
+    {
+     "id": "space_status/short.summary",
+     "kind": "text",
+     "apptest": {
+      "source": "texts",
+      "area": "main",
+      "contains": "자리 없음",
+      "session": {
+       "space_color_basis": "필요 단축"
+      }
+     },
+     "producer": "색 기준 「필요 단축」 FAB 아래 요약 한 줄 — space_shortening_view.render_fab_layer_summary ← space_shortening_layer.fab_layer_summary",
+     "api": {
+      "path": "/api/v1/views/space-status",
+      "query": {
+       "basis": "필요 단축"
+      },
+      "block": "space_status/short.summary"
+     },
+     "today": "depends"
     }
    ]
   },
