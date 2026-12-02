@@ -10,8 +10,10 @@
 - `GET /admin/modules`(J21) — Admin Area 「모듈 상태」 팝오버(지금 `components/module_status.py`)의
   단추 글 · 표 · 환경변수 줄 · 복사 글 · MO-01. Admin Area 와 같은 벽(`admin.area`)이다.
 
-모듈 화면 자체는 이번 판에 새 앱 안 창(R1)의 자리 상자다 — 이 창구들은 목록만 낸다. 찾기 결과는 지금
-앱과 같은 함수(`navigation.module_scan` · `module_page_specs`)이고 같은 프로세스 캐시를 쓴다.
+모듈 화면 자체는 새 앱 안 창(R1)이 그린다 — 새 서버가 `/m` 아래 붙인 Streamlit
+손님(`capa_simulation.module_window`)을 새 화면이 창으로 띄운다. 이 창구들은 목록과 창 뿌리만
+낸다. 찾기 결과는 지금 앱과 같은 함수(`navigation.module_scan` · `module_page_specs`)이고 같은
+프로세스 캐시를 쓴다(손님도 같은 프로세스라 같은 캐시를 읽는다).
 """
 
 from __future__ import annotations
@@ -41,7 +43,9 @@ def _icon(raw: str | None) -> str | None:
 
 
 def module_pages() -> list[dict[str, Any]]:
-    """켜진 모듈 화면 — (모듈 id, 주소, 이름, 아이콘). 지금 `module_page_specs` 그대로."""
+    """켜진 모듈 화면 — (모듈 id, 주소, 이름, 아이콘, 탭 「구현중」 표지 풍선). 지금
+    `module_page_specs` · `page_tabs.wip_title` 그대로."""
+    from capa_simulation.components.page_tabs import wip_title
     from capa_simulation.navigation import module_page_specs
 
     return [
@@ -51,6 +55,7 @@ def module_pages() -> list[dict[str, Any]]:
             "title": spec.title,
             "icon": _icon(spec.icon),
             "implementing": spec.implementing,
+            "wip_title": wip_title(spec),
         }
         for spec in module_page_specs()
     ]
@@ -108,19 +113,45 @@ def payload() -> dict[str, Any]:
     }
 
 
+def off_texts() -> dict[str, dict[str, str]]:
+    """꺼지거나 실패한 모듈 id → 그 모듈 화면 주소로 들어왔을 때의 사건 알림 글(FL-02). 지금
+    `missing_page.missing_text` 를 그대로 부르고, 전문의 연 주소 자리만 `{path}` 로 비워 둔다(새
+    화면이 연 주소로 채운다 — 바깥 틀 `texts.missing` 과 같은 꼴)."""
+    from capa_simulation.components.missing_page import missing_text
+    from capa_simulation.navigation import module_scan
+
+    texts: dict[str, dict[str, str]] = {}
+    for record in module_scan().records:
+        manifest = record.manifest
+        if manifest is None or record.state == "on":
+            continue
+        address = f"mod-{manifest.id}-{_PATH_HOLE}"
+        short, full = missing_text(address)
+        texts[manifest.id] = {"short": short, "full": full.replace(address, "{path}")}
+    return texts
+
+
+# 꺼진 모듈 알림 전문의 주소 자리 — 모듈 주소 낱말 꼴 밖의 글자라 진짜 주소와 섞이지 않는다.
+_PATH_HOLE: Final = "__path__"
+
+
 def shell_box() -> dict[str, Any]:
-    """사이드바 「모듈」 상자 — 켜진 모듈이 없으면 None(상자 없음, 색인은 주소로만)."""
+    """사이드바 「모듈」 상자(켜진 모듈이 없으면 None — 상자 없음, 색인은 주소로만) · 모듈 창 뿌리 ·
+    꺼진 모듈 주소 알림 글."""
     from capa_simulation.api import shell_manifest
-    from capa_simulation.api.pending_view import MODULE_SLOT
+    from capa_simulation.module_window import PREFIX
     from capa_simulation.navigation import MODULE_GROUP_SLUG
 
     pages = module_pages()
+    window = {"base": PREFIX}
     if not pages:
-        return {"box": None, "window": MODULE_SLOT}
+        return {"box": None, "window": window, "off": off_texts()}
     index = shell_manifest.screens_by_id()[VIEW]
     return {
-        # 모듈 화면 창(R1 — 새 앱 안 창)은 이번 판에 자리 상자다 — 생산 진도 자리와 같은 글.
-        "window": MODULE_SLOT,
+        # 모듈 화면 창(R1 — 새 앱 안 창): 새 화면이 `<base>/<주소>?embed=true` 를 모듈마다 창
+        # 하나로 띄운다.
+        "window": window,
+        "off": off_texts(),
         "box": {
             "slug": MODULE_GROUP_SLUG,
             "main": VIEW,

@@ -772,6 +772,19 @@ a.capa-button {
   padding: 16px 1.25rem 40px;
   font-size: var(--st-font-sizes-sm);
 }
+/* 모듈 화면 창(R1) — 탭 칸과 같은 자리에 겹친다(창 안 여백 · 바탕은 손님 문서가 탭 칸과 같게 둔다). 숨은 창은 살아 있다. */
+.capa-module-frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--st-background-color);
+}
+.capa-module-frame[hidden] {
+  display: none;
+}
 .capa-screen-error,
 .capa-data-error {
   border-left: var(--capa-outer-border-width) solid var(--capa-alert-error);
@@ -1147,6 +1160,11 @@ a.capa-button {
   .capa-screen {
     position: static;
     overflow: visible;
+  }
+  /* 모듈 창은 창 한 장만 찍힌다(창 안 문서 전체가 아니다 — modules.md 5-4). 보이는 높이 그대로 둔다. */
+  .capa-module-frame {
+    position: static;
+    height: 100vh;
   }
   @page {
     margin: 10mm;

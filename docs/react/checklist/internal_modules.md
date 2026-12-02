@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/internal_modules.py` · 주소 `internal_modules`
-- 항목 5(확신 상 1 · 중 4 · 하 0) · 화면에서 찾을 것이 있는 항목 5 · 손으로 볼 항목 0 · 찾을 것 21(화면 글 · 요소 19)
+- 항목 8(확신 상 1 · 중 7 · 하 0) · 화면에서 찾을 것이 있는 항목 8 · 손으로 볼 항목 0 · 찾을 것 29(화면 글 · 요소 26)
 - 기계용: [`internal_modules.json`](internal_modules.json)
 
 ## UI-TXT-03 · 값 요약 · 길 안내 문장을 머리에 달지 않는다 — 바로 가기도 두지 않는다
@@ -47,3 +47,17 @@
 - [ ] DB 없이 서는 모듈 색인으로 본다 — 머리 설명 줄이 없고 Guide 단추가 그 말을 연다. — `tests/test_page_header_description.py::test_a_page_that_had_no_guide_now_opens_one_and_keeps_its_header_bare` · 확신 상 · 파일 단위 규칙 UI-LAY-13, UI-TXT-01, UI-TXT-02
   - 안 보임 「동료가 만든」 — value · caption
   - 보임 「동료가 만든 화면」 — value · markdown · button
+
+### tests/test_web_module_window.py
+
+- [ ] 견본 모듈 화면 다섯을 지금 `app.py` 와 손님 스크립트로 돌리면 본문 요소(종류 · 글)와 키 알림(MO-02)이 같고, 손님 첫 화면은 빈 자리 한 줄이다. 「하나 더」 를 누르면 두 쪽 모두 1 이 선다. — `tests/test_web_module_window.py::test_every_demo_page_draws_the_same_body_in_the_window_as_in_the_current_app` · 확신 중
+  - 같음 「켜진 모듈이 없습니다.」 차례 — value · caption
+  - 같음 「1」 차례 — value · metric
+- [ ] 복사 단추 모듈은 이 시험 프로세스에서 손님 런타임보다 먼저 들였다(새 서버가 Admin · 멈춤 판 창구로 먼저 들이는 꼴) — 손님이 제 등록부에 다시 선언하지 않으면 「not registered」 로 카드째 넘어진다. — `tests/test_web_module_window.py::test_the_copy_button_declared_before_the_guest_runtime_still_stands_in_the_window` · 확신 중
+  - 보임 「화면에 오류가 났습니다」 — value · error
+- [ ] 창 안에서도 패키지가 없는 화면은 오류 카드(「담당자용 진단」 에 ModuleNotFoundError · 패키지 이름)로 서고, 접두 없는 키를 만든 화면은 그 화면 주소를 단 MO-02 알림 표지를 낸다. — `tests/test_web_module_window.py::test_the_failure_card_and_the_key_alert_stand_in_the_window` · 확신 중
+  - 보임 「화면에 오류가 났습니다」 — value · error
+  - 보임 「ModuleNotFoundError」 — value · expander · code · label
+  - 보임 「demo_not_installed_package」 — value · expander · code · label
+  - 보임 「plain_key」 (소스 조각) — alert
+  - 같음 「mod-demo_keys-main」 — alert

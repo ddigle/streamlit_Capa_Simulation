@@ -70,6 +70,7 @@ NO_FALLBACK_PREFIXES: Final = (
     "/app/static/",
     "/assets/",
     "/.vite/",
+    "/m/",
 )
 DEFAULT_WWW: Final = settings.PROJECT_ROOT / "frontend" / "release"
 STATIC_DIR: Final = settings.PROJECT_ROOT / "static"
@@ -202,6 +203,29 @@ async def plain_not_found(request: Request) -> Response:
     return PlainTextResponse("Not Found", status_code=404)
 
 
+async def module_host_config(request: Request) -> JSONResponse:
+    """손님 host-config — 이 요청의 출처 하나만 부모 메시지를 보내게 좁힌다(`module_window`)."""
+    from capa_simulation.module_window import host_config
+
+    response = JSONResponse(host_config(f"{request.url.scheme}://{request.url.netloc}"))
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+def module_window_routes() -> list[BaseRoute]:
+    """모듈 창 경로 셋 — host-config 덮개 · 글꼴(`/m/app/static`) · 손님(`/m`). 손님 앞에 둔다.
+    손님 붙임 자리(`module_window.Guest`)는 첫 요청 때 Streamlit 을 들인다."""
+    from capa_simulation.module_window import PREFIX, Guest
+
+    routes: list[BaseRoute] = [
+        Route(f"{PREFIX}/_stcore/host-config", module_host_config, methods=["GET"])
+    ]
+    if STATIC_DIR.is_dir():
+        routes.append(Mount(f"{PREFIX}/app/static", app=StaticFiles(directory=STATIC_DIR)))
+    routes.append(Mount(PREFIX, app=Guest()))
+    return routes
+
+
 def _check_startable() -> None:
     cfg = runtime.config()
     if cfg.mode is not SsoMode.OFF:
@@ -258,6 +282,7 @@ def create_host(
         routes.append(Route(prefix + "/{rest:path}", plain_not_found, methods=ALL_METHODS))
     if STATIC_DIR.is_dir():
         routes.append(Mount("/app/static", app=StaticFiles(directory=STATIC_DIR)))
+    routes.extend(module_window_routes())
     routes.append(Mount("/", app=ScreenFiles(www or DEFAULT_WWW)))
     middleware = [
         Middleware(GZipMiddleware, minimum_size=GZIP_MINIMUM_BYTES),

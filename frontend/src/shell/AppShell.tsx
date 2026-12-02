@@ -48,7 +48,9 @@ import { fill, PageTabs, shortText } from './PageTabs.tsx'
 import { Placeholder } from './Placeholder.tsx'
 import { ScreenHost } from './ScreenHost.tsx'
 import { Sidebar } from './Sidebar.tsx'
-import { ModuleWindow, useModuleLabels } from '../screens/internal_modules/ModuleBox.tsx'
+import { ModuleWindow, useModuleLabels, useModuleWip } from '../screens/internal_modules/ModuleBox.tsx'
+import { missingModuleNote, ModuleWindows } from '../screens/internal_modules/ModuleWindows.tsx'
+import { useModuleBox } from '../screens/internal_modules/api.ts'
 import { PENDING_SCREENS } from '../screens/pending/screens.ts'
 import { CardSlotContext, PageBoxSlotContext, PageConditionSlotContext, useCardSlot } from './slots.tsx'
 
@@ -318,6 +320,27 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
 
   const byId = new Map(manifest.screens.map((screen) => [screen.id, screen]))
   const moduleLabels = useModuleLabels()
+  const moduleWip = useModuleWip()
+  const moduleBox = useModuleBox().data
+
+  // 켜진 모듈 화면이 아닌 모듈 주소(꺼짐 · 실패 · 모르는 화면)로 연 탭 — 지금 앱처럼 HOME 을 열고 사건 알림 한 번(missing_page:
+  // 꺼지거나 실패한 모듈은 그 이름 · 담당, 아니면 「없는 화면 주소」). 모듈 창을 띄우지 않는다.
+  useEffect(() => {
+    if (!moduleBox) return
+    const live = new Set((moduleBox.box?.pages ?? []).map((page) => page.href))
+    for (const key of tabs) {
+      if (isScreen(key) || live.has(key)) continue
+      const route = parseLocation(`/${key}`, '')
+      const moduleId = route.kind === 'module' ? route.moduleId : null
+      alertsStore
+        .getState()
+        .ingest([missingModuleNote(key, moduleId, moduleBox.off, manifest.texts.missing)], { title: '', href: '' })
+      const wasActive = store.getState().active === key
+      if (wasActive) store.getState().open(manifest.home)
+      store.getState().close(key)
+      if (wasActive) window.history.replaceState(null, '', pathOf(store.getState().active))
+    }
+  }, [moduleBox, tabs, store, manifest])
   const decl = byId.get(active)
   // 숨긴 구현 중 화면을 주소 · 탭 · 알림으로 연 회차는 화면 파일이 돌지 않는 멈춤이라 사이드바 조회 조건 구역이 서지 않는다
   // (지금 test_an_unfinished_screen_opened_by_address_stops_like_the_admin_area — 서버 창구도 403).
@@ -350,8 +373,9 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     // HOME 은 사이드바에는 아이콘이 없고 탭에는 집 아이콘이 선다(지금 탭 줄).
     icon: byId.get(key)?.icon ?? (key === manifest.home ? 'home' : null),
     pinned: pinned.includes(key),
-    implementing: byId.get(key)?.implementing ?? false,
-    wipTitle: byId.get(key)?.wip_title,
+    // 모듈 화면 탭도 성숙도 L0 · L1 이면 「구현중」 표지(지금 page_tabs — 모듈 상자 답의 implementing · wip_title).
+    implementing: byId.get(key)?.implementing ?? moduleWip.has(key),
+    wipTitle: byId.get(key)?.wip_title ?? moduleWip.get(key),
     title: byId.get(key)?.title,
     dirty: changes?.marks[key],
     proc: tabProc(key),
@@ -447,6 +471,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
                   <Body manifest={manifest} tabKey={view.key} />
                 </ScreenHost>
               ))}
+              {/* 모듈 화면 창(R1) — 탭 칸 위에 겹쳐 모듈마다 하나. 창 안에서 옮겨 간 모듈 화면은 그 탭을 연다. */}
+              <ModuleWindows tabs={tabs} active={active} theme={theme} onFollow={go} />
             </main>
           </div>
           <AlarmPanel

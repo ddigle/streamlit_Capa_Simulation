@@ -345,6 +345,8 @@
 - `src/capa_simulation/module_helpers.py`
 - `src/capa_simulation/module_registry.py`
 - `src/capa_simulation/module_runtime.py`
+- `src/capa_simulation/module_window.py`
+- `src/capa_simulation/module_window_page.py`
 - `src/capa_simulation/navigation.py`
 - `src/capa_simulation/notice_board.py`
 - `src/capa_simulation/object_sync_engine.py`

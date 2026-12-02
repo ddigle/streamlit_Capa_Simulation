@@ -4,7 +4,15 @@ import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../../api/client.ts'
 import type { AlertNote, Blocks, Meta, TableBlock } from '../../api/types.ts'
 
-export type ModulePage = { module: string; href: string; title: string; icon: string | null; implementing: boolean }
+export type ModulePage = {
+  module: string
+  href: string
+  title: string
+  icon: string | null
+  implementing: boolean
+  /** 탭 「구현중」 표지 풍선(지금 page_tabs.wip_title — 구현 중이 아니면 빈 글). */
+  wip_title?: string
+}
 
 export type ModulesView = {
   title: string
@@ -25,7 +33,11 @@ export type ModulesView = {
 }
 
 export type ModuleBoxData = {
-  window: { title: string; text: string; min_height: string }
+  /** 모듈 창 — 새 서버가 모듈 화면 손님(Streamlit)을 붙인 뿌리(/m). */
+  window: { base: string }
+  /** 꺼지거나 실패한 모듈 id → 그 모듈 화면 주소로 들어왔을 때의 알림 글(지금 missing_page.missing_text — 전문의 {path}
+   *  는 연 주소로 채운다). 모르는 모듈 · 화면은 바깥 틀 manifest.texts.missing 그대로. */
+  off: Record<string, { short: string; full: string }>
   box: { slug: string; main: string; title: string; icon: string | null; label: string; pages: ModulePage[] } | null
 }
 

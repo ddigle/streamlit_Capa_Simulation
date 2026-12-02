@@ -1,0 +1,332 @@
+# Purpose: 새 서버 모듈 창(R1) — `/m` 손님 경로 · 창 문서 · 상자 답 · 손님 본문을 지금 앱과 맞댄다.
+
+"""모듈 창(R1 — 모듈 화면만 새 앱 안 창, 12-02 R5 (가)).
+
+- 새 서버는 `/m` 아래에 모듈 화면만 싣는 Streamlit 손님(`module_window`)을 붙인다. 껍데기를 세우고
+  손님 앞 경로(host-config)를 불러도 Streamlit 을 들이지 않는다(손님은 첫 손님 요청에 선다).
+- 모듈 화면 주소의 GET 은 Streamlit `index.html` 에 뿌리 주소 · 창 안 기록 막기를 심은 문서다.
+- 사이드바 「모듈」 상자(머리 「현황 요약」 = 모듈 색인 `app_pages/internal_modules.py`) 답은 창
+  뿌리(`/m`)와 꺼진 모듈 주소 알림 글(지금 `missing_page` 함수 그대로)을 싣는다. 모듈 화면은 그
+  상자 아래 화면이라 점검표에서는 모듈 색인 화면 몫이다.
+- **지문 맞댐 몫**: 견본 모듈 화면 다섯(`tests/fixtures/modules` — demo_ok 둘 · demo_crash 둘 ·
+  demo_keys 하나)을 지금 `app.py` 와 손님 스크립트(`module_window_page.py`)로 각각 돌려 본문
+  요소(종류 · 글)와 키 알림(MO-02)이 같은지 본다 — 화면 값 창구가 아니라 같은 Streamlit 이 그리므로
+  지문 등록표 대신 이 맞댐이 그 몫이다. `app.py` 를 먼저 돌려 오류 카드 복사 단추(Components v2)가
+  다른 런타임에서 먼저 선언된 순서도 함께 본다(새 서버는 손님보다 먼저 같은 모듈을 들일 수 있다).
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from alert_marks import states
+from asgi_driver import http
+from child_env import narrow_child_env
+from streamlit.testing.v1 import AppTest
+
+from capa_simulation import module_registry, module_window
+from capa_simulation.api import host, internal_modules_view
+from capa_simulation.components import diagnostic_copy
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = PROJECT_ROOT / "tests" / "fixtures" / "modules"
+GUEST_SCRIPT = PROJECT_ROOT / "src" / "capa_simulation" / "module_window_page.py"
+PAGES = {
+    "mod-demo_ok-main": "tests/fixtures/modules/demo_ok/demo_ok_page.py",
+    "mod-demo_ok-second": "tests/fixtures/modules/demo_ok/demo_ok_second.py",
+    "mod-demo_crash-main": "tests/fixtures/modules/demo_crash/demo_crash_page.py",
+    "mod-demo_crash-import": "tests/fixtures/modules/demo_crash/demo_crash_import.py",
+    "mod-demo_keys-main": "tests/fixtures/modules/demo_keys/demo_keys_page.py",
+}
+INDEX = "<!doctype html><title>Capa</title><div id=root></div>"
+# 진짜 복사 단추 — conftest 가 시험마다 대역으로 바꾸기 전(모듈을 읽는 때)의 것.
+_REAL_COPY = diagnostic_copy._COPY
+
+
+@pytest.fixture
+def _fixtures(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setenv(module_registry.ROOT_ENV_VAR, str(FIXTURES))
+    module_registry.clear_discovery_cache()
+    yield
+    module_registry.clear_discovery_cache()
+
+
+@pytest.fixture
+def www(tmp_path: Path) -> Path:
+    root = tmp_path / "release"
+    root.mkdir()
+    (root / "index.html").write_text(INDEX, encoding="utf-8")
+    return root
+
+
+# ------------------------------------------------------------------ 경로
+
+
+def test_the_guest_routes_stand_after_the_shell_and_before_the_screen_files(www: Path) -> None:
+    app = host.create_host(www)
+    paths = [getattr(route, "path", "") for route in app.routes]
+
+    host_config = paths.index("/m/_stcore/host-config")
+    assert paths.index("/m/app/static") > host_config
+    assert paths.index("/m") > paths.index("/m/app/static")
+    assert paths[-1] == ""  # 화면 결과물(`/`)이 맨 끝 — 손님 주소는 화면 껍데기로 떨어지지 않는다
+    assert "/m/" in host.NO_FALLBACK_PREFIXES
+
+
+def test_host_config_names_only_this_origin(www: Path) -> None:
+    response = http(host.create_host(www), "GET", "/m/_stcore/host-config")
+
+    assert response.status == 200
+    assert response.header("cache-control") == "no-cache"
+    body = json.loads(response.body)
+    assert body["allowedOrigins"] == ["http://127.0.0.1:8581"]
+    assert body["enableCustomParentMessages"] is False
+
+
+def test_a_module_page_address_gets_the_streamlit_document_with_the_base_script(
+    www: Path,
+) -> None:
+    response = http(host.create_host(www), "GET", "/m/mod-demo_ok-main?embed=true")
+
+    assert response.status == 200
+    assert response.header("cache-control") == "no-cache"
+    document = response.text
+    head = document.index("<head>")
+    assert document.index(module_window.BASE_SCRIPT) == head + len("<head>")
+    assert "BACKEND_BASE_URL:b,MAIN_PAGE_BASE_URL:b" in module_window.BASE_SCRIPT
+    assert "h.pushState=function(s,t,u){return h.replaceState(s,t,u)}" in module_window.BASE_SCRIPT
+    assert "./static/js/index." in document  # Streamlit 결과물은 창 문서 기준 상대 주소
+
+
+@pytest.mark.parametrize(
+    ("path", "page"),
+    [
+        ("/m", True),
+        ("/m/", True),
+        ("/m/empty", True),
+        ("/m/mod-demo_ok-main", True),
+        ("/m/mod-demo_crash-import", True),
+        ("/m/static/js/index.js", False),
+        ("/m/_stcore/health", False),
+        ("/m/favicon.png", False),
+        ("/m/mod-Demo-main", False),
+        ("/m/mod-demo_ok", False),
+    ],
+)
+def test_only_page_addresses_get_the_planted_document(path: str, page: bool) -> None:
+    assert module_window.is_page_path(path) is page
+
+
+_GUARD = r"""
+import sys
+sys.path.insert(0, sys.argv[1])
+from asgi_driver import http
+from capa_simulation.api.host import create_host
+app = create_host(__import__("pathlib").Path(sys.argv[2]))
+for target in ("/m/_stcore/host-config", "/_stcore/health", "/api/v1/me"):
+    http(app, "GET", target)
+import capa_simulation.module_window
+loaded = sorted(name for name in sys.modules if name.split(".")[0] == "streamlit")
+print(",".join(loaded[:5]))
+raise SystemExit(1 if loaded else 0)
+"""
+
+
+def test_the_guest_is_attached_without_streamlit_until_a_guest_request(www: Path) -> None:
+    """껍데기를 세우고 host-config 덮개까지 불러도 Streamlit 이 없다 — 손님 문서 · 손님만 들인다."""
+    result = subprocess.run(
+        [sys.executable, "-c", _GUARD, str(PROJECT_ROOT / "tests"), str(www)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+        timeout=120,
+        env=narrow_child_env({"PYTHONPATH": str(PROJECT_ROOT / "src")}),
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+# ------------------------------------------------------------------ 모듈 상자 답
+
+
+def test_the_module_box_carries_the_window_base_and_the_off_module_texts(_fixtures: None) -> None:
+    from capa_simulation.components.missing_page import missing_text
+
+    box = internal_modules_view.shell_box()
+
+    assert box["window"] == {"base": "/m"}
+    assert [page["href"] for page in box["box"]["pages"]] == list(PAGES)
+    assert {page["wip_title"] for page in box["box"]["pages"]} == {"구현 중"}
+    off = box["off"]
+    assert set(off) == {"demo_off", "demo_future_api"}
+    for module_id, texts in off.items():
+        address = f"mod-{module_id}-main"
+        short, full = missing_text(address)
+        assert texts["short"] == short
+        assert texts["full"].replace("{path}", address) == full
+
+
+def test_every_module_switched_off_hides_the_box_and_every_address_tells_its_module(
+    monkeypatch: pytest.MonkeyPatch, _fixtures: None
+) -> None:
+    from capa_simulation.components.missing_page import missing_text
+
+    monkeypatch.setenv(module_registry.DISABLED_ENV_VAR, "*")
+    module_registry.clear_discovery_cache()
+    box = internal_modules_view.shell_box()
+
+    assert box["box"] is None and box["window"] == {"base": "/m"}
+    assert set(box["off"]) == {"demo_ok", "demo_crash", "demo_keys", "demo_off", "demo_future_api"}
+    assert box["off"]["demo_ok"]["short"] == missing_text("mod-demo_ok-main")[0]
+
+
+def test_the_repository_root_is_appended_once_for_module_helper_imports(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    before = [entry for entry in sys.path if entry != str(PROJECT_ROOT)]
+    monkeypatch.setattr(sys, "path", list(before))
+
+    module_window.ensure_modules_importable()
+    module_window.ensure_modules_importable()
+
+    assert sys.path == [*before, str(PROJECT_ROOT)]
+
+
+def test_without_modules_the_box_is_absent_but_the_window_base_stays(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv(module_registry.ROOT_ENV_VAR, str(tmp_path / "none"))
+    module_registry.clear_discovery_cache()
+    try:
+        assert internal_modules_view.shell_box() == {
+            "box": None,
+            "window": {"base": "/m"},
+            "off": {},
+        }
+    finally:
+        module_registry.clear_discovery_cache()
+
+
+# ------------------------------------------------------------------ 손님 화면 본문 = 지금 앱
+
+
+@pytest.fixture
+def _current_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AppTest:
+    """빈 DuckDB 를 보는 지금 `app.py`(`test_module_runtime._app` 과 같은 대역)."""
+    import capa_simulation.components.horizontal_scrollbar as horizontal_scrollbar
+    import capa_simulation.components.intro_overlay as intro_overlay
+    import capa_simulation.components.intro_summary as intro_summary
+    import capa_simulation.components.month_range_picker as month_range_picker
+    import capa_simulation.settings as settings
+
+    monkeypatch.setattr(settings, "DUCKDB_PATH", tmp_path / "scenario.duckdb")
+    monkeypatch.setattr(settings, "EQUIPMENT_DUCKDB_PATH", tmp_path / "equipment.duckdb")
+    monkeypatch.setattr(horizontal_scrollbar, "render_horizontal_scrollbar", lambda *a, **k: None)
+    monkeypatch.setattr(intro_overlay, "render_intro_overlay", lambda: None)
+    monkeypatch.setattr(intro_summary, "_SUMMARY", lambda **kwargs: None)
+    monkeypatch.setattr(
+        month_range_picker, "_MONTH_RANGE_APPLY", lambda **kwargs: SimpleNamespace(apply=None)
+    )
+    return AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=300)
+
+
+def _body(node: Any, out: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """본문 요소 차례 — (종류, 글). 칸 · 껍데기 스타일 · 컴포넌트 같은 글 없는 요소는 건너뛴다."""
+    for child in getattr(node, "children", {}).values():
+        kind = type(child).__name__
+        text = None
+        for name in ("value", "label"):
+            value = getattr(child, name, None)
+            if isinstance(value, str | int | float):
+                text = str(value)
+                break
+        if kind not in ("Block", "UnknownElement", "Column") and text is not None:
+            out.append((kind, text))
+        _body(child, out)
+    return out
+
+
+def _key_alerts(app: AppTest) -> list[tuple[str, str]]:
+    return [
+        (str(note.get("full")), str(note.get("href")))
+        for note in states(app, "MO-02")
+        if note.get("active")
+    ]
+
+
+def test_every_demo_page_draws_the_same_body_in_the_window_as_in_the_current_app(
+    _current_app: AppTest, _fixtures: None
+) -> None:
+    """견본 모듈 화면 다섯을 지금 `app.py` 와 손님 스크립트로 돌리면 본문 요소(종류 · 글)와 키
+    알림(MO-02)이 같고, 손님 첫 화면은 빈 자리 한 줄이다. 「하나 더」 를 누르면 두 쪽 모두 1 이
+    선다."""
+    current = _current_app.run()
+    assert not current.exception
+    guest = AppTest.from_file(str(GUEST_SCRIPT), default_timeout=120).run()
+    assert not guest.exception
+    assert [str(caption.value) for caption in guest.caption] == [module_window.EMPTY_TEXT]
+
+    for address, page in PAGES.items():
+        current.switch_page(page).run()
+        guest.switch_page(str(PROJECT_ROOT / page)).run()
+        assert not current.exception and not guest.exception, address
+        want = _body(current.main, [])
+        assert want, address
+        assert _body(guest.main, []) == want, address
+        assert _key_alerts(guest) == _key_alerts(current), address
+
+    # 손님 화면도 같은 세션 칸을 쓴다 — 단추를 누르면 같은 수가 오른다.
+    for app, page in (
+        (current, PAGES["mod-demo_ok-main"]),
+        (guest, str(FIXTURES / "demo_ok" / "demo_ok_page.py")),
+    ):
+        app.switch_page(page).run()
+        next(button for button in app.button if button.label == "하나 더").click().run()
+        assert [str(metric.value) for metric in app.metric] == ["1"]
+
+
+def test_the_failure_card_and_the_key_alert_stand_in_the_window(_fixtures: None) -> None:
+    """창 안에서도 패키지가 없는 화면은 오류 카드(「담당자용 진단」 에 ModuleNotFoundError · 패키지
+    이름)로 서고, 접두 없는 키를 만든 화면은 그 화면 주소를 단 MO-02 알림 표지를 낸다."""
+    from capa_simulation.components.module_failure_card import DIAGNOSTIC_LABEL
+
+    guest = AppTest.from_file(str(GUEST_SCRIPT), default_timeout=120).run()
+    guest.switch_page(str(FIXTURES / "demo_crash" / "demo_crash_import.py")).run()
+
+    assert not guest.exception
+    assert any("화면에 오류가 났습니다" in str(error.value) for error in guest.error)
+    diagnostics = "\n".join(
+        str(code.value)
+        for box in guest.expander
+        if box.label == DIAGNOSTIC_LABEL
+        for code in box.code
+    )
+    assert "ModuleNotFoundError" in diagnostics and "demo_not_installed_package" in diagnostics
+
+    guest.switch_page(str(FIXTURES / "demo_keys" / "demo_keys_page.py")).run()
+    alerts = _key_alerts(guest)
+    assert len(alerts) == 1 and "plain_key" in alerts[0][0]
+    assert alerts[0][1] == "mod-demo_keys-main"
+
+
+def test_the_copy_button_declared_before_the_guest_runtime_still_stands_in_the_window(
+    monkeypatch: pytest.MonkeyPatch, _fixtures: None
+) -> None:
+    """복사 단추 모듈은 이 시험 프로세스에서 손님 런타임보다 먼저 들였다(새 서버가 Admin · 멈춤 판
+    창구로 먼저 들이는 꼴) — 손님이 제 등록부에 다시 선언하지 않으면 「not registered」 로 카드째
+    넘어진다."""
+    monkeypatch.setattr(diagnostic_copy, "_COPY", _REAL_COPY)
+    guest = AppTest.from_file(str(GUEST_SCRIPT), default_timeout=120).run()
+    guest.switch_page(str(FIXTURES / "demo_crash" / "demo_crash_page.py")).run()
+
+    assert not guest.exception, [element.message for element in guest.exception]
+    assert any("화면에 오류가 났습니다" in str(error.value) for error in guest.error)

@@ -1,0 +1,253 @@
+// 모듈 화면 창(R1 — 모듈 화면만 새 앱 안 창) — 새 서버 /m 아래 Streamlit 손님(module_window_page.py)을 창(iframe)으로 띄운다.
+// 모듈마다 창 하나(L44 권장): 같은 모듈의 화면 탭 여럿이 한 창을 나눠 쓰고, 탭을 고르면 창 안 화면만 바꾼다(부모 메시지
+// REQUEST_PAGE_CHANGE — 서버가 host-config 를 이 출처 하나로 좁혀 둔다). 세션이 하나라 모듈 화면끼리 ctx.key 칸을 지금처럼 나눈다.
+// 창은 탭 칸(ScreenHost) 밖 한 자리에 모듈 id 로 두고 보임만 바꾼다 — 창을 옮기면 다시 읽혀 세션이 사라진다. 탭을 떠나도
+// 창은 살아 있다(다녀와도 그대로). 테마를 바꾸면 창을 새 테마로 다시 읽는다 — 지금 앱 테마 단추도 새로고침이다.
+// 알림 다리: 창 문서의 표지(data-capa-alerts — 지금 alerts.emit 그대로)를 회차가 끝날 때 · 창 문서가 바뀐 뒤 조금 있다 읽어 이 앱 알림
+// 칸에 싣는다(같은 출처). 같은 표지는 두 번 싣지 않는다.
+import { useEffect, useRef, useState } from 'react'
+import type { AlertNote } from '../../api/types.ts'
+import { alertsStore } from '../../state/alerts.ts'
+import { useModuleBox, type ModulePage } from './api.ts'
+
+const MARKER = 'data-capa-alerts'
+
+/** 창 주소 — 이 앱 테마를 싣는다(파이썬 색 ?theme= · Streamlit 위젯 색 embed_options=<테마>_theme — [theme] · [theme.dark]).
+ *  위젯 테마를 늘 못박는다 — 비우면 Streamlit 이 운영체제 테마를 따라 앱과 갈릴 수 있다. */
+export function frameSrc(base: string, address: string, theme: 'light' | 'dark'): string {
+  return `${base}/${address}?embed=true&theme=${theme}&embed_options=${theme}_theme`
+}
+
+export type GuestPage = { urlPathname?: string | null; pageScriptHash?: string }
+
+/** 손님이 알린 화면 목록에서 그 주소의 화면 해시(없으면 null). */
+export function hashOf(pages: readonly GuestPage[], address: string): string | null {
+  return pages.find((page) => page.urlPathname === address)?.pageScriptHash ?? null
+}
+
+/** 창 문서의 알림 표지 가운데 지난번과 값이 바뀐 것만 알림 목록으로 — 같은 표지를 두 번 싣지 않는다. */
+export function freshNotes(doc: Document, seen: WeakMap<Element, string>): AlertNote[] {
+  const notes: AlertNote[] = []
+  for (const element of doc.querySelectorAll(`[${MARKER}]`)) {
+    const value = element.getAttribute(MARKER) ?? ''
+    if (seen.get(element) === value) continue
+    seen.set(element, value)
+    try {
+      const parsed: unknown = JSON.parse(value)
+      if (Array.isArray(parsed)) {
+        for (const note of parsed) if (note && typeof note === 'object') notes.push(note as AlertNote)
+      }
+    } catch {
+      // 꼴이 깨진 표지는 버린다(지금 alert_center 도 읽지 못한 표지를 건너뛴다).
+    }
+  }
+  return notes
+}
+
+/** 켜진 모듈 화면이 아닌 모듈 주소(꺼짐 · 실패 · 모르는 화면)로 연 탭의 사건 알림(FL-02 — 지금 missing_page). 꺼지거나 실패한
+ *  모듈이면 서버가 지은 그 모듈 글(이름 · 담당), 아니면 바깥 틀 「없는 화면 주소」 글. 전문의 {path} 는 연 주소다. */
+export function missingModuleNote(
+  address: string,
+  moduleId: string | null,
+  off: Readonly<Record<string, { short: string; full: string }>>,
+  missing: { code: string; level: AlertNote['level']; short: string; full: string },
+): AlertNote {
+  const own = moduleId ? off[moduleId] : undefined
+  return {
+    code: missing.code,
+    kind: 'event',
+    level: missing.level,
+    short: (own?.short ?? missing.short).replace('{path}', address),
+    full: (own?.full ?? missing.full).replace('{path}', address),
+    scope: `missing:${address}`,
+  }
+}
+
+type GuestMessage = {
+  type?: string
+  appPages?: GuestPage[]
+  currentPageName?: string
+  scriptRunState?: string
+}
+
+/** 창 하나를 모는 것 — 손님 메시지 · 화면 바꾸기 · 알림 표지 읽기. 화면이 주는 값(want · visible …)은 그림마다 옮겨 둔다. */
+export class FrameDriver {
+  frame: HTMLIFrameElement | null = null
+  guestPages: GuestPage[] = []
+  /** 창이 지금 보이는 화면 — 처음은 창을 연 주소(그 화면을 다시 청하지 않게). */
+  current: string | null
+  constructor(first: string | null = null) {
+    this.current = first
+  }
+  asked: string | null = null
+  seen = new WeakMap<Element, string>()
+  want = ''
+  visible = false
+  pages: ReadonlyMap<string, ModulePage> = new Map()
+  follow: (address: string) => void = () => {}
+
+  private observer: MutationObserver | null = null
+  private timer: number | null = null
+
+  /** 창 문서가 바뀌면(표지가 그려지면) 조금 뒤 표지를 다시 읽는다 — 회차 끝 메시지가 표지를 그리기 전에 올 때가 있다. */
+  watch(): void {
+    this.stop()
+    const doc = this.frame?.contentDocument
+    if (!doc?.documentElement) return
+    const view = doc.defaultView ?? window
+    this.observer = new view.MutationObserver(() => {
+      if (this.timer !== null) window.clearTimeout(this.timer)
+      this.timer = window.setTimeout(() => {
+        this.timer = null
+        this.scan()
+      }, 150)
+    })
+    this.observer.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: [MARKER] })
+  }
+
+  stop(): void {
+    this.observer?.disconnect()
+    this.observer = null
+    if (this.timer !== null) window.clearTimeout(this.timer)
+    this.timer = null
+  }
+
+  scan(): void {
+    const doc = this.frame?.contentDocument
+    if (!doc) return
+    const notes = freshNotes(doc, this.seen)
+    if (!notes.length) return
+    const here = this.pages.get(this.current ?? this.want)
+    alertsStore.getState().ingest(notes, { title: here?.title ?? '', href: here?.href ?? this.want })
+  }
+
+  ask(target: string): void {
+    const guest = this.frame?.contentWindow
+    const hash = hashOf(this.guestPages, target)
+    // 청해 둔 화면이 있으면 그것과 견준다 — 빨리 두 번 바꾼 탭이 앞 청의 답(SET_CURRENT_PAGE_NAME)에 끌려가지 않게.
+    if (!guest || !hash || (this.asked ?? this.current) === target) return
+    this.asked = target
+    guest.postMessage({ stCommVersion: 1, type: 'REQUEST_PAGE_CHANGE', pageScriptHash: hash }, window.location.origin)
+  }
+
+  receive(event: MessageEvent<GuestMessage>): void {
+    if (event.source !== this.frame?.contentWindow || event.origin !== window.location.origin) return
+    const data = event.data
+    if (!data || typeof data !== 'object') return
+    if (data.type === 'SET_APP_PAGES' && Array.isArray(data.appPages)) {
+      this.guestPages = data.appPages
+      if (this.visible) this.ask(this.want)
+    } else if (data.type === 'SET_CURRENT_PAGE_NAME') {
+      const name = data.currentPageName ?? ''
+      this.current = name
+      if (this.asked === name) this.asked = null
+      if (!this.visible || this.asked !== null || name === this.want) return
+      // 창 안에서 옮겨 간 화면(st.switch_page · st.page_link) — 이 모듈 화면이면 그 탭을 연다. 아니면 고른 탭으로 되돌린다.
+      if (this.pages.has(name)) this.follow(name)
+      else this.ask(this.want)
+    } else if (data.type === 'SCRIPT_RUN_STATE_CHANGED' && data.scriptRunState !== 'running') {
+      this.scan()
+    }
+  }
+}
+
+function ModuleFrame(props: {
+  module: string
+  base: string
+  address: string
+  visible: boolean
+  theme: 'light' | 'dark'
+  pages: ReadonlyMap<string, ModulePage>
+  onFollow: (address: string) => void
+}) {
+  const { address, visible, pages, onFollow } = props
+  // 창은 처음 연 주소의 화면으로 선다(모는 것은 그 주소를 지금 화면으로 들고 시작한다).
+  const driver = useRef(new FrameDriver(address))
+  // 처음 연 주소로 한 번만 짓는다 — src 가 바뀌면 창이 다시 읽힌다.
+  const [src] = useState(() => frameSrc(props.base, address, props.theme))
+
+  useEffect(() => {
+    const held = driver.current
+    held.want = address
+    held.visible = visible
+    held.pages = pages
+    held.follow = onFollow
+  })
+
+  useEffect(() => {
+    const held = driver.current
+    const onMessage = (event: MessageEvent<GuestMessage>) => held.receive(event)
+    window.addEventListener('message', onMessage)
+    return () => {
+      window.removeEventListener('message', onMessage)
+      held.stop()
+    }
+  }, [])
+
+  // 이 모듈의 탭을 고르면 창 안 화면을 그 탭으로 — 창이 보일 때 표지도 다시 읽는다(숨은 동안 낸 알림).
+  useEffect(() => {
+    if (!visible) return
+    driver.current.ask(address)
+    driver.current.scan()
+  }, [visible, address])
+
+  return (
+    // 손님은 같은 출처에서 스크립트를 돌려야 서고(websocket · 저장소), 부모가 창 문서의 알림 표지를 읽는다 — sandbox 에
+    // allow-scripts 와 allow-same-origin 을 함께 두면 칸막이가 되지 않아 걸지 않는다(모듈은 지금도 코어와 한 프로세스다).
+    // oxlint-disable-next-line react/iframe-missing-sandbox
+    <iframe
+      ref={(element) => {
+        driver.current.frame = element
+      }}
+      className="capa-module-frame"
+      data-testid="module-frame"
+      data-module={props.module}
+      title={pages.get(address)?.title ?? address}
+      src={src}
+      hidden={!visible}
+      allow="clipboard-write; fullscreen"
+      allowFullScreen
+      onLoad={() => {
+        driver.current.watch()
+        driver.current.scan()
+      }}
+    />
+  )
+}
+
+/** 열린 모듈 화면 탭이 있는 모듈마다 창 하나 — 바깥 틀 본문(capa-shell-body)에 탭 칸과 나란히 둔다. 숨은 창은 지금 탭이
+ *  그 모듈이 아닐 때이고, 그 창이 머문 화면은 그대로다(다시 고르면 고른 탭 화면으로 바꾼다). */
+export function ModuleWindows(props: {
+  tabs: readonly string[]
+  active: string
+  theme: 'light' | 'dark'
+  onFollow: (address: string) => void
+}) {
+  const data = useModuleBox().data
+  if (!data?.box) return null
+  const pages = new Map(data.box.pages.map((page) => [page.href, page]))
+  const open: string[] = []
+  for (const key of props.tabs) {
+    const page = pages.get(key)
+    if (page && !open.includes(page.module)) open.push(page.module)
+  }
+  const activeModule = pages.get(props.active)?.module ?? null
+  return (
+    <>
+      {open.map((module) => (
+        <ModuleFrame
+          key={`${module}:${props.theme}`}
+          module={module}
+          base={data.window.base}
+          address={
+            module === activeModule ? props.active : (props.tabs.find((key) => pages.get(key)?.module === module) ?? '')
+          }
+          visible={module === activeModule}
+          theme={props.theme}
+          pages={pages}
+          onFollow={props.onFollow}
+        />
+      ))}
+    </>
+  )
+}

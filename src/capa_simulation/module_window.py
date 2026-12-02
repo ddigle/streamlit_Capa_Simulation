@@ -1,0 +1,151 @@
+# Purpose: 새 서버 `/m` 아래에 모듈 화면만 싣는 Streamlit 손님을 늦게 붙이고 창 문서를 맞춘다.
+
+"""모듈 창(R1 — 2026-12-01 「모듈 화면만 새 앱 안 창」, 12-02 R5 (가)).
+
+설계 근거는 modules.md 4장 「가 — 같은 프로세스 · 하위 경로 · 창」 이다. 새 서버(Streamlit 없이
+서는 Starlette 앱)가 주인이고, 모듈 화면만 싣는 Streamlit 앱(`st.App(module_window_page.py)`)이
+`/m` 아래 손님이다 — 한 프로세스 · 한 포트 그대로(별도 프로세스는 쓰지 않는다, 아침 물음 m1 (a)).
+
+- **늦게 붙인다.** 새 서버의 껍데기 · 창구는 Streamlit 없이 선다(`tests/test_web_server.py`). 이
+  파일은 머리에서 Streamlit 을 들이지 않고, `/m` 의 첫 요청 때 `guest_app` 이 처음 들인다.
+  Streamlit 런타임은 `st.App` 이 첫 http · websocket 요청에서 띄운다(붙인 앱의 자동 시작 —
+  Streamlit 1.63 `starlette_app.App.__call__`).
+- **창 문서에 뿌리 주소를 심는다.** Streamlit 프런트는 창 주소(`/m/mod-<id>-<slug>`)에서 서버
+  뿌리를 어림해 `…/mod-<id>-<slug>/_stcore/health` 부터 두드린다(404 — 콘솔 오류 두 줄). 그래서
+  모듈 화면 주소의 GET 은 Streamlit `index.html` 에 `window.__streamlit`(`BACKEND_BASE_URL` ·
+  `MAIN_PAGE_BASE_URL` = 이 출처 + `/m`)을 심어 낸다. 창 안(부모가 있을 때)에서는 Streamlit 이
+  화면을 바꿀 때 쓰는 `history.pushState` 를 `replaceState` 로 바꿔 둔다 — 창 안 기록이 브라우저
+  탭 기록에 쌓이면 「뒤로」 한 번이 창만 되돌려 탭 줄과 어긋난다(기록은 새 화면 탭 줄이 맡는다).
+  둘 다 문서에 없는 길이라 판올림마다 다시 본다(`streamlit>=1.63,<1.64`).
+- **host-config 를 덮는다.** Streamlit 프런트는 `/_stcore/host-config` 의 `allowedOrigins` 에 든
+  출처의 부모 메시지만 듣는다. 기본값은 Streamlit Cloud 출처 목록이다 — 새 서버는
+  `/m/_stcore/host-config` 를 먼저 맞춰 **이 요청의 출처 하나**만 싣는다(부모가 화면 바꾸기
+  `REQUEST_PAGE_CHANGE` 를 보낸다). Streamlit 설정 글이 권하는 길(「플랫폼이 host-config 경로를
+  덮는다」)이다.
+- **글꼴.** 서체 스타일의 상대 주소 `app/static/fonts/…` 는 창 문서 기준 `/m/app/static/…` 로
+  풀린다 — 새 서버가 같은 저장소 `static/` 을 그 자리에도 내준다(`api.host`).
+- **설정.** 위젯 색 · 글꼴 크기 등 Streamlit 설정은 지금 앱처럼 저장소 뿌리 `.streamlit/config.toml`
+  이다 — Streamlit 은 그 파일을 띄운 폴더(cwd)와 주 스크립트 폴더에서 찾으므로 새 서버를 저장소
+  뿌리에서 띄운다(지금 `capa_server.py` 와 같은 까닭). 어두운 테마는 창 주소
+  `embed_options=dark_theme` 이 `[theme.dark]` 를 쓴다.
+
+창 안 모양 — `WINDOW_STYLE` 은 창 문서의 본문 칸 여백을 새 화면 칸(`.capa-screen`)과 같게 둔다.
+그 밖(위젯 · 색 · 글꼴)은 지금 앱과 같은 Streamlit 이 그린다.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any, Final
+
+from starlette.responses import HTMLResponse
+from starlette.types import Receive, Scope, Send
+
+from capa_simulation import settings
+
+PREFIX: Final = "/m"
+SCRIPT: Final = settings.PROJECT_ROOT / "src" / "capa_simulation" / "module_window_page.py"
+EMPTY_TEXT: Final = "켜진 모듈이 없습니다."
+EMPTY_PATH: Final = "empty"
+# 모듈 화면 주소 꼴 — `module_registry.page_url_path`(`mod-<id>-<slug>`)와 같은 낱말 규칙.
+_WORD: Final = r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*"
+PAGE_ADDRESS: Final = re.compile(rf"mod-{_WORD}-{_WORD}")
+# 창 문서 안 본문 칸 — 새 화면 칸(`frontend/src/styles/shell.css` `.capa-screen`)과 같은 여백 ·
+# 폭 상한 없음. 좁은 창(768px 미만)은 새 화면 칸과 같은 12px 16px 32px.
+WINDOW_STYLE: Final = (
+    "<style>"
+    '[data-testid="stMainBlockContainer"]{padding:16px 20px 40px;max-width:none}'
+    "@media (max-width:767.98px){"
+    '[data-testid="stMainBlockContainer"]{padding:12px 16px 32px}}'
+    "</style>"
+)
+# 창 문서 `<head>` 맨 앞에 심는 글 — 뿌리 주소(출처는 브라우저가 채운다)와 창 안 기록 막기.
+BASE_SCRIPT: Final = (
+    "<script>(function(){var b=location.origin+" + json.dumps(PREFIX) + ";"
+    "window.__streamlit={BACKEND_BASE_URL:b,MAIN_PAGE_BASE_URL:b};"
+    "if(window.parent!==window){var h=window.history;"
+    "h.pushState=function(s,t,u){return h.replaceState(s,t,u)}}})()</script>"
+)
+
+_GUEST: dict[str, Any] = {}
+
+
+def ensure_modules_importable() -> None:
+    """저장소 뿌리를 `sys.path` 끝에 둔다(없을 때만) — 모듈 도움 코드는 `from modules.<id> import …`
+    로 들인다(지침서 3장). 지금 앱은 주 스크립트 폴더(저장소 뿌리)를 Streamlit 이 `sys.path` 에 넣어
+    그 이름이 풀린다. 손님 주 스크립트는 `src/capa_simulation/` 에 있고 새 서버 진입은 `scripts/`
+    라 따로 넣는다 — 끝에 붙여 다른 이름을 가리지 않는다."""
+    import sys
+
+    root = str(settings.PROJECT_ROOT)
+    if root not in sys.path:
+        sys.path.append(root)
+
+
+def guest_app() -> Any:
+    """모듈 창 손님 — 프로세스에 하나(`st.App` 은 한 프로세스에 주 스크립트 하나). 처음 부를 때
+    Streamlit 을 들인다."""
+    held = _GUEST.get("app")
+    if held is None:
+        import streamlit as st
+        from streamlit import config
+
+        # 저장소 `static/` 은 새 서버가 `/m/app/static` 에 내준다 — 손님 스크립트 옆에는 `static/`
+        # 이 없어 Streamlit 정적 서빙을 켜 두면 기동 때 경고만 남는다.
+        config.set_option("server.enableStaticServing", False, where_defined=__name__)
+        ensure_modules_importable()
+        held = st.App(str(SCRIPT))
+        _GUEST["app"] = held
+    return held
+
+
+def page_document() -> str:
+    """Streamlit `index.html` 의 `<head>` 맨 앞에 `BASE_SCRIPT` 를 심은 글(한 번 읽어 둔다)."""
+    held = _GUEST.get("document")
+    if held is None:
+        import streamlit
+
+        index = Path(streamlit.__file__).parent / "static" / "index.html"
+        held = index.read_text(encoding="utf-8").replace("<head>", "<head>" + BASE_SCRIPT, 1)
+        _GUEST["document"] = held
+    return str(held)
+
+
+def is_page_path(path: str) -> bool:
+    """`/m` 뒤 한 마디가 모듈 화면 주소(또는 빈 자리 화면 · 뿌리)인가 — 그 GET 만 심은 문서를
+    낸다."""
+    rest = path.removeprefix(PREFIX).strip("/")
+    return rest in ("", EMPTY_PATH) or PAGE_ADDRESS.fullmatch(rest) is not None
+
+
+class Guest:
+    """`/m` 붙임 자리 — 화면 주소 GET 은 심은 문서, 나머지(정적 · `_stcore` · websocket)는 손님."""
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] not in ("http", "websocket"):
+            return
+        # Starlette 붙임(`Mount`)은 `path` 를 온 주소 그대로 두고 `root_path` 만 늘린다.
+        if (
+            scope["type"] == "http"
+            and scope["method"] in ("GET", "HEAD")
+            and is_page_path(str(scope["path"]))
+        ):
+            response = HTMLResponse(page_document(), headers={"Cache-Control": "no-cache"})
+            await response(scope, receive, send)
+            return
+        await guest_app()(scope, receive, send)
+
+
+def host_config(origin: str) -> dict[str, Any]:
+    """손님 host-config 답 — 지금 Streamlit 답의 칸 그대로에 출처만 `origin` 하나로 좁힌다."""
+    return {
+        "allowedOrigins": [origin],
+        "useExternalAuthToken": False,
+        "enableCustomParentMessages": False,
+        "enforceDownloadInNewTab": False,
+        "metricsUrl": "",
+        "blockErrorDialogs": False,
+        "resourceCrossOriginMode": None,
+    }

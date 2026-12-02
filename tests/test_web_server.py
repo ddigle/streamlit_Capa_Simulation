@@ -113,6 +113,7 @@ def test_every_no_fallback_prefix_is_pinned() -> None:
         "/app/static/",
         "/assets/",
         "/.vite/",
+        "/m/",
     )
 
 

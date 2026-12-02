@@ -3,8 +3,8 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓고, `tests/test_react_checklist.py` 가 낡음을 막는다.
 
 - **무엇.** 지금 앱의 화면 시험(AppTest)이 지키던 「무엇이 보이면 정상」 을 화면마다 모았다. React 로 옮긴 화면의 끝 조건(머리 없는 브라우저 확인 · 검수)으로 쓴다. 판정 문장이 몸통, 설계 규칙 id 는 묶음 머리다.
-- **범위.** AppTest 에 닿는 `test_` 함수 전부 3168개 — 규칙 id 가 달린 것(349개)만이 아니다. 화면에 붙인 것 2825개(확신 상 · 중이 하나라도 있는 것 1720 · 하뿐인 것 1105 — 하는 손 보정 거리) · 공용 부품 · 껍데기 묶음 343개. 여러 화면에 붙은 항목은 화면마다 한 번씩 실린다.
-- **찾을 것.** `assert` 에서 읽은 찾을 글 · 요소 · 기대 7817개 — 그 가운데 화면에서 찾을 글 · 요소 6159개(나머지는 지금 앱 세션 칸 · 소스 조각 · 시험의 if · except 안 조건부). 화면에서 찾을 것이 있는 항목 2232개 · 손으로(문장으로) 볼 항목 623개. 읽지 못한 것은 지어내지 않고 `manual` 로 둔다.
+- **범위.** AppTest 에 닿는 `test_` 함수 전부 3171개 — 규칙 id 가 달린 것(349개)만이 아니다. 화면에 붙인 것 2828개(확신 상 · 중이 하나라도 있는 것 1723 · 하뿐인 것 1105 — 하는 손 보정 거리) · 공용 부품 · 껍데기 묶음 343개. 여러 화면에 붙은 항목은 화면마다 한 번씩 실린다.
+- **찾을 것.** `assert` 에서 읽은 찾을 글 · 요소 · 기대 7825개 — 그 가운데 화면에서 찾을 글 · 요소 6166개(나머지는 지금 앱 세션 칸 · 소스 조각 · 시험의 if · except 안 조건부). 화면에서 찾을 것이 있는 항목 2235개 · 손으로(문장으로) 볼 항목 623개. 읽지 못한 것은 지어내지 않고 `manual` 로 둔다.
 - **꼴.** 화면마다 `<화면 id>.json`(기계용 — 머리 없는 브라우저 확인이 읽음) · `<화면 id>.md`(사람용). 칸 뜻은 `index.json` 의 `fields`. 줄 번호 · 펼친 수 · 날짜는 싣지 않는다.
 
 ## 화면
@@ -34,7 +34,7 @@
 | `production_sample_3` | 샘플 페이지 3 | 0 | 0 | 0 | 0 | 0 | 0 | [production_sample_3.md](production_sample_3.md) · [production_sample_3.json](production_sample_3.json) |
 | `reference_integrity` | Dynamic Capa | 42 | 7 | 21 | 14 | 24 | 13 | [reference_integrity.md](reference_integrity.md) · [reference_integrity.json](reference_integrity.json) |
 | `wip_status` | 표준 대비 재공 현황 (구현중) | 9 | 3 | 5 | 1 | 4 | 5 | [wip_status.md](wip_status.md) · [wip_status.json](wip_status.json) |
-| `internal_modules` | 모듈 | 5 | 1 | 4 | 0 | 5 | 0 | [internal_modules.md](internal_modules.md) · [internal_modules.json](internal_modules.json) |
+| `internal_modules` | 모듈 | 8 | 1 | 7 | 0 | 8 | 0 | [internal_modules.md](internal_modules.md) · [internal_modules.json](internal_modules.json) |
 | `admin_area` | Admin Area | 501 | 16 | 170 | 315 | 358 | 113 | [admin_area.md](admin_area.md) · [admin_area.json](admin_area.json) |
 | `voc` | VOC | 61 | 3 | 33 | 25 | 39 | 12 | [voc.md](voc.md) · [voc.json](voc.json) |
 | `_shared` | 공용 부품 · 껍데기 | 343 | 0 | 0 | 0 | 207 | 71 | [_shared.md](_shared.md) · [_shared.json](_shared.json) |

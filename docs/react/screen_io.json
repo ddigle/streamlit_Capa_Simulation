@@ -25442,6 +25442,8 @@
     "src/capa_simulation/module_helpers.py",
     "src/capa_simulation/module_registry.py",
     "src/capa_simulation/module_runtime.py",
+    "src/capa_simulation/module_window.py",
+    "src/capa_simulation/module_window_page.py",
     "src/capa_simulation/navigation.py",
     "src/capa_simulation/notice_board.py",
     "src/capa_simulation/object_sync_engine.py",
@@ -25502,6 +25504,12 @@
      "layer": "바탕",
      "module": "alerts",
      "function": "flush",
+     "sites": 1
+    },
+    {
+     "layer": "바탕",
+     "module": "alerts",
+     "function": "note_page",
      "sites": 1
     },
     {
@@ -25580,7 +25588,7 @@
      "layer": "바탕",
      "module": "module_failures",
      "function": "exclude_page",
-     "sites": 1
+     "sites": 2
     },
     {
      "layer": "바탕",
@@ -25616,7 +25624,7 @@
      "layer": "바탕",
      "module": "module_failures",
      "function": "record_failure",
-     "sites": 4
+     "sites": 5
     },
     {
      "layer": "바탕",
@@ -25680,6 +25688,18 @@
     },
     {
      "layer": "바탕",
+     "module": "module_runtime",
+     "function": "run_module_page",
+     "sites": 1
+    },
+    {
+     "layer": "바탕",
+     "module": "navigation",
+     "function": "module_page_specs",
+     "sites": 1
+    },
+    {
+     "layer": "바탕",
      "module": "navigation",
      "function": "runtime_specs",
      "sites": 1
@@ -25736,7 +25756,7 @@
      "layer": "바탕",
      "module": "page_tabs_state",
      "function": "tab_label",
-     "sites": 5
+     "sites": 6
     },
     {
      "layer": "바탕",
@@ -27457,6 +27477,14 @@
     "X": 103
    },
    "catalog": [
+    {
+     "id": "A01",
+     "route": "GET /api/shell/manifest",
+     "kind": "읽기",
+     "by": [
+      "module_page_specs"
+     ]
+    },
     {
      "id": "A04",
      "route": "GET /api/shell/status",

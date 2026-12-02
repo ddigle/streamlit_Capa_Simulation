@@ -1,9 +1,8 @@
-// 사이드바 「모듈」 상자 · 모듈 화면 링크 · 모듈 화면 창 자리 — 지금 navigation.build_navigation_pages 가 그룹 상자 끝에 더하는
+// 사이드바 「모듈」 상자 · 모듈 화면 링크 · 모듈 화면 탭 칸 — 지금 navigation.build_navigation_pages 가 그룹 상자 끝에 더하는
 // 모듈 그룹(머리 「현황 요약」 = 모듈 색인, 아래 켜진 모듈 화면들)과 같은 모습이다. 켜진 모듈이 없으면 상자를 세우지
-// 않는다(색인은 주소로만 열림). 모듈 화면 창(R1 — 새 앱 안 창)은 이번 판에 점선 자리 상자다.
+// 않는다(색인은 주소로만 열림). 모듈 화면 본문은 탭 칸 밖 모듈 창(ModuleWindows — R1 새 앱 안 창)이 그린다.
 import { useEffect, useRef, useState } from 'react'
 import { useShellNavigate } from '../../shell/navigate.ts'
-import { Slot } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { useModuleBox, type ModulePage } from './api.ts'
 
@@ -29,6 +28,12 @@ export function ModuleLink(props: { page: ModulePage }) {
 export function useModuleLabels(): ReadonlyMap<string, string> {
   const box = useModuleBox().data?.box
   return new Map((box?.pages ?? []).map((page) => [page.href, page.title]))
+}
+
+/** 모듈 탭 「구현중」 표지 — 주소 → 풍선 글(성숙도 L0 · L1 모듈 화면만, 지금 page_tabs.wip_title). */
+export function useModuleWip(): ReadonlyMap<string, string> {
+  const box = useModuleBox().data?.box
+  return new Map((box?.pages ?? []).filter((page) => page.implementing).map((page) => [page.href, page.wip_title ?? '']))
 }
 
 export function ModuleBox(props: { active: string; onGo: (key: string) => void }) {
@@ -78,14 +83,13 @@ export function ModuleBox(props: { active: string; onGo: (key: string) => void }
   )
 }
 
-/** 모듈 화면 탭의 본문 — 새 앱 안 창이 들어올 점선 자리(R1 · 이번 판 자리 상자). */
+/** 모듈 화면 탭 칸 — 본문은 이 칸 위에 겹친 모듈 창(ModuleWindows)이 그린다. 칸에는 읽기 도구용 제목만 둔다. */
 export function ModuleWindow(props: { address: string }) {
-  const data = useModuleBox().data
-  const title = data?.box?.pages.find((page) => page.href === props.address)?.title ?? props.address
+  const box = useModuleBox().data?.box
+  const title = box?.pages.find((page) => page.href === props.address)?.title ?? props.address
   return (
     <div className="capa-module-window" data-testid="module-window" data-address={props.address}>
       <h1 className="capa-sr-only">{title}</h1>
-      {data ? <Slot title={data.window.title} text={data.window.text} minHeight={data.window.min_height} dataKey="pp-module-slot" /> : null}
     </div>
   )
 }
