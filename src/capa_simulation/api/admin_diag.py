@@ -167,7 +167,10 @@ def _walled_route(work: Callable[[Mapping[str, Any]], admin_walls.Outcome]) -> C
     async def route(request: Request) -> JSONResponse:
         try:
             body = await admin_area._body(request)
-            admin_area._require_open()
+            # 쓰기 창구 잠금 — 잠긴 등급의 거절은 감사 한 줄을 남긴다(다른 Admin 쓰기와 같다).
+            # 잠금을 지난 개발자 아닌 등급은 벽(`admin_walls._developer_or_refuse`)이 거절 ·
+            # 감사한다.
+            admin_area._require_open_write()
             # 허용되면 사내 DB 로그인은 하위 프로세스를 띄운다 — 스레드 풀 일꾼에서 돌린다.
             data = await run_in_threadpool(admin_area._walled, lambda: work(body))
         except admin_area.AdminError as error:

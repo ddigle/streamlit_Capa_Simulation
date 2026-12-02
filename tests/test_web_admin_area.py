@@ -276,6 +276,27 @@ def test_admin_area_refuses_reads_and_writes_below_developer(
     assert events == ["authz_fail_grade"]
 
 
+def test_walled_admin_writes_below_developer_leave_one_audit_line_each(
+    host: Any, viewer: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D8 — 사내 DB 계정 넣기 · 지우기 · 토큰 넣기 · 동기화 「지금 올리기」 창구도 잠긴 등급의
+    쓰기 거절은 감사 한 줄(authz_fail_grade)을 남긴다(다른 Admin 쓰기 창구와 같은 잠금 —
+    `_require_open_write`). 읽기용 잠금이 먼저 거절해 감사 없이 403 이던 길이다."""
+    from capa_simulation.audit import recorder
+
+    events: list[str] = []
+    monkeypatch.setattr(recorder, "record", lambda ev, **_kw: events.append(ev))
+    for method, target, body in (
+        ("POST", "/admin/sync/upload", {}),
+        ("PUT", "/admin/bdq-login", {"account": "demo", "password": "x"}),
+        ("DELETE", "/admin/bdq-login", {}),
+        ("PUT", "/admin/bdq-login/token", {"token": "x"}),
+    ):
+        status, answer = _send(host, method, target, body)
+        assert status == 403 and answer["error"] == "admin_locked", (target, answer)
+    assert events == ["authz_fail_grade"] * 4
+
+
 def test_notice_wall_refuses_on_the_production_server_and_writes_nothing(
     operational: None, audit_lines: list[tuple[str, dict[str, Any]]]
 ) -> None:
