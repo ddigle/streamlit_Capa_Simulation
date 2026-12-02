@@ -864,6 +864,17 @@ def _save(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
             "message": "저장할 배치 변경이 없습니다.",
             "summary": _summary(context),
         }
+    from capa_simulation.api.space_draft import EQUIPMENT_PENDING_REFUSAL, equipment_master_edits
+
+    others = equipment_master_edits(opened.draft.user, opened.draft.tab)
+    if others:
+        # 같은 탭 설비 마스터 편집본이 남았다 — 저장하면 그 편집본이 말없이 버려진다(팝업 저장과 같은
+        # 꼴의 거절).
+        from capa_simulation.api.space_editor import SpaceRequestError
+
+        raise SpaceRequestError(
+            409, "equipment_pending", EQUIPMENT_PENDING_REFUSAL.format(count=others)
+        )
     note = body.get("note")
     saved_by = body.get("savedBy")
     try:

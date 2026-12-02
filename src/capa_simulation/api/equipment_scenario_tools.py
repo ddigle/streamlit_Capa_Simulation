@@ -1142,19 +1142,8 @@ def popup_save(body: Mapping[str, Any]) -> dict[str, Any]:
     item = equipment_drafts.BOOK.previous(user, tab)
     if item is None:
         raise Refused(409, "no_draft", "저장할 설비 편집본이 없습니다.")
-    with space_draft.STORE.lock:
-        drafts = [
-            draft
-            for key, draft in space_draft.STORE._by_key.items()
-            if key[0] == user and key[1] == tab
-        ]
-    if any(draft.frames_changed() or draft.floor_values_pending() for draft in drafts):
-        raise Refused(
-            409,
-            "space_pending",
-            "저장하지 않은 Space 배치 편집이 함께 있어 저장하지 않았습니다 — Space 현황에서 배치를 "
-            "먼저 저장하거나 버린 뒤 저장하세요.",
-        )
+    if space_draft.space_layout_pending(user, tab):
+        raise Refused(409, "space_pending", space_draft.SPACE_PENDING_REFUSAL)
     try:
         result = equipment_drafts.save(item, body)
     except equipment_drafts.DraftError as error:

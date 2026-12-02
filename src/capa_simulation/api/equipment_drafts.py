@@ -442,10 +442,12 @@ def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
 
     item, made = BOOK.open(key, build, time.time())
     notice = None
-    if dropped:
-        revision = session.revision_no
+    if dropped and previous is not None:
+        from capa_simulation.components.equipment_data_workspace import _replaced_by_words
+
+        # 다시 세운 까닭 — Space 다시 세움과 같은 이름(「공통 대장 r4」 · 「설비 시나리오 일정 r3」).
         notice = REBUILT_NOTICE.format(
-            token=f"r{revision}" if revision is not None else token[:8], count=dropped
+            token=_replaced_by_words(previous.handle.key.target, session.snapshot), count=dropped
         )
     with item.lock:
         payload = full_payload(item, notice=notice)
@@ -612,6 +614,13 @@ def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
         grades.require_all(["equipment.downtime"])
     except grades.REFUSALS as error:
         raise DraftError(403, *refusal_parts(error)) from error
+    from capa_simulation.api import space_draft
+
+    user, tab = _who()
+    if space_draft.space_layout_pending(user, tab):
+        # 같은 탭 Space 배치 편집이 남았다 — 저장하면 그 편집본이 말없이 버려진다(팝업 저장과 같은
+        # 거절, `space_draft.SPACE_PENDING_REFUSAL`).
+        raise DraftError(409, "space_pending", space_draft.SPACE_PENDING_REFUSAL)
     with item.lock:
         follow_today(item)
         state = item.state

@@ -685,6 +685,31 @@ def rows_of(frame: pd.DataFrame) -> dict[str, Any]:
     }
 
 
+# 같은 탭의 설비 마스터 편집본 · Space 편집본은 따로 들려 하나를 저장하면 다른 하나의 출발 리비전이
+# 옮는다(지금 앱은 버퍼 하나라 한 트랜잭션에 함께 저장한다 — 가정, [정할 것] 편집본 합치기). 정하기
+# 전에는 저장하지 않은 다른 쪽이 있으면 세 저장 창구(설비 마스터 「리비전 저장」 · Space 「배치 저장」 ·
+# 사이드바 팝업 저장) 모두 쓰지 않고 까닭을 말한다. 둘 다 남았으면 한쪽을 버려야 저장되므로 글이 그
+# 길을 함께 적는다(한쪽이 「먼저 저장」 하라고만 하면 두 창구가 서로를 가리켜 막힌다).
+SPACE_PENDING_REFUSAL: Final = (
+    "저장하지 않은 Space 배치 편집이 함께 있어 저장하지 않았습니다 — 두 편집은 함께 저장되지 "
+    "않습니다. Space 현황 「저장 안 한 배치 변경」 › 「버리기」 로 배치 편집을 버린 뒤 저장하거나, "
+    "이 설비 편집을 버린 뒤 Space 현황에서 배치를 저장하세요."
+)
+EQUIPMENT_PENDING_REFUSAL: Final = (
+    "가용설비 현황 설비 마스터에 저장하지 않은 설비 편집 {count}건이 함께 있어 저장하지 "
+    "않았습니다 — 두 편집은 함께 저장되지 않습니다. 설비 마스터 「모두 버리기」 로 그 편집을 버린 뒤 "
+    "저장하거나, 배치 편집을 버린 뒤 설비 마스터에서 저장하세요."
+)
+
+
+def space_layout_pending(user: str, tab: str) -> bool:
+    """그 탭에 저장하지 않은 Space 배치 편집(배치 일곱 칸 · 층 값 대기분)이 있는가. FAB 대기분은
+    설비 리비전과 무관한 따로 쓰기라 다른 쪽 저장 뒤 다시 세움에도 남으므로 세지 않는다."""
+    with STORE.lock:
+        drafts = [draft for key, draft in STORE._by_key.items() if key[:2] == (user, tab)]
+    return any(draft.frames_changed() or draft.floor_values_pending() for draft in drafts)
+
+
 def equipment_master_edits(user: str, tab: str) -> int:
     """그 탭 설비 마스터 편집본(가용설비 현황 — `equipment_drafts`)의 저장하지 않은 편집 수. 지금
     앱은 두 화면이 편집본 하나를 함께 들어 「설비 마스터 다른 편집」 으로 세지만, 새 판은 따로
@@ -1095,3 +1120,6 @@ __all__ = [
     "summary",
     "who",
 ]
+    "EQUIPMENT_PENDING_REFUSAL",
+    "SPACE_PENDING_REFUSAL",
+    "space_layout_pending",
