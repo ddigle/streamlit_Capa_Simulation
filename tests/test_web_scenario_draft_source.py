@@ -2,7 +2,8 @@
 
 """새 서버 `api.scenario_edits` 를 계산 원천으로 — 지금 앱 `active_scenario` 한 칸과 같은 동작.
 
-- 기준 정보 · 생산 계획에서 적용한 편집은 저장 전에도 계산 화면(HOME · 산출 결과 · Static Capa)이
+- 기준 정보 · 생산 계획에서 적용한 편집은 저장 전에도 계산 화면 아홉(HOME · Static Capa · 산출
+  결과 · 필요 단축 · 공정 Capa 상세 · 제약 시뮬레이션 · 표준 목표 · 가용설비 현황 · HOME 설정)이
   `source=draft:<번호>` 로 읽고, 그 값은 같은 편집본을 저장한 리비전을 읽은 값과 같다(생산 계획
   적용 글 「… 홈 대시보드가 이 계획으로 다시 계산됩니다」 가 참).
 - 편집본 번호는 하나다 — 생산 계획 `ws` · 기준 정보 `edit_id` · 계산 대상이 같은 번호.
@@ -178,29 +179,36 @@ VIEWS = (
     "/views/static-capa",
     "/views/calculation-result/required",
     "/views/required-shortening",
+    "/views/process-capa-detail",
+    "/views/constraint-simulation",
+    "/views/standard-target",
+    "/views/available-equipment",
+    "/home/settings",
 )
+
+
+# 저장 전 편집본이면 달라야 맞는 이름표 칸 — 알림 범위 이름(「미저장 편집」) · 내려받기 이름
+# (`_unsaved`).
+LABEL_KEYS = frozenset({"scope", "scope_label", "files", "file_name"})
+
+
+def _strip(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {key: _strip(item) for key, item in value.items() if key not in LABEL_KEYS}
+    if isinstance(value, list):
+        return [_strip(item) for item in value]
+    return value
 
 
 def _values(blocks: dict[str, Any]) -> dict[str, Any]:
     """계산 값 덩이만 — 이름표(조건 줄 · 주요 Case 칩 · 알림 범위 이름 · 내려받기 이름)를 뺀다.
     그 이름표는 저장 전 편집본이면 「미저장 편집」 · `_unsaved` 꼬리로 달라야 맞다(지금 앱과
     같음)."""
-    out: dict[str, Any] = {}
-    for key, value in blocks.items():
-        if key.endswith(("/conditions", "/card.view")):
-            continue
-        if key.endswith("/alerts") and isinstance(value, dict):
-            value = {
-                **value,
-                "items": [
-                    {name: item[name] for name in item if name not in ("scope", "scope_label")}
-                    for item in value.get("items", [])
-                ],
-            }
-        if key.endswith("/heading") and isinstance(value, dict):
-            value = {name: value[name] for name in value if name != "files"}
-        out[key] = value
-    return out
+    return {
+        key: _strip(value)
+        for key, value in blocks.items()
+        if not key.endswith(("/conditions", "/card.view"))
+    }
 
 
 def test_calc_views_read_the_tabs_applied_draft_and_it_equals_the_saved_revision(host: Any) -> None:
@@ -213,8 +221,8 @@ def test_calc_views_read_the_tabs_applied_draft_and_it_equals_the_saved_revision
     held = scenario_edits.EDITS.slot("", TAB)
     assert held is not None and held.edit_id == draft and held.unsaved
     drafted = {path: _blocks(host, path, f"draft:{draft}") for path in VIEWS}
-    # 이 표본에서 값이 움직이는 화면(Static Capa · 필요 단축 일정은 이 편집이 경고 · 확보 미달
-    # 공정 · 기본 카드 공정에 닿지 않아 같다 — 아래 저장본 맞대기로 본다).
+    # 이 표본에서 값이 움직이는 화면(나머지는 이 편집이 경고 · 확보 미달 공정 · 기본 공정 · 카드에
+    # 닿지 않아 같은 값 — 아래 저장본 맞대기로 본다).
     for path in ("/views/home", "/views/calculation-result/required"):
         assert _values(drafted[path]) != _values(before[path]), f"{path} 저장 전 편집으로 다시 계산"
     # 리비전으로 물으면 저장본 그대로(편집본이 끼어들지 않는다).
@@ -351,10 +359,17 @@ def test_another_screens_apply_drops_only_the_drafts_whose_form_changed(host: An
     _discard(host, tab)
 
 
-def test_a_reference_apply_drops_the_plans_staged_paste_and_says_so(host: Any) -> None:
+@pytest.mark.parametrize(
+    ("with_draft", "named"),
+    [(True, "(PKG PLAN 1칸 · PKG PLAN 붙여넣기)"), (False, "(PKG PLAN 붙여넣기)")],
+)
+def test_a_reference_apply_drops_the_plans_staged_paste_and_says_so(
+    host: Any, with_draft: bool, named: str
+) -> None:
     """기준 정보 적용(다른 화면)이 편집본을 바꾸면 생산 계획 붙여넣기 대기는 버리고 다음에 표를
-    열 때 한 번 알린다(지금 load_conversion `_grid_survivors` — 붙여넣기 대기는 늘 버림)."""
-    tab = "stagedtab"
+    열 때 한 번 알린다(지금 load_conversion `_grid_survivors` — 붙여넣기 대기는 늘 버림). 그 위
+    초안은 PKG PLAN 내용이 그대로여도 함께 버리고, 초안 없이 대기 표만 있어도 알린다."""
+    tab = f"stagedtab{int(with_draft)}"
     revision = _revision(host, tab)
     status, body = _call(host, "POST", "/plan/workspaces", {"source": f"revision:{revision}"}, tab)
     ws = body["data"]
@@ -368,28 +383,79 @@ def test_a_reference_apply_drops_the_plans_staged_paste_and_says_so(host: Any) -
     )
     assert status == 200 and body["data"]["ws"]["staged"] is True, body
     assert grid["draft_id"]
-    # 대기 표 양식 위에 PKG PLAN 칸 하나를 고쳐 둔다(대기 표에 붙은 초안 — 함께 버려진다).
-    staged = body["data"]["grid"]
-    r, c, old = _first_value(staged["shell"])
-    status, body = _call(
-        host,
-        "POST",
-        f"/grid-drafts/{staged['draft_id']}/ops",
-        {"mount": "m1", "known_rev": staged["rev"], "ops": [_op(staged, 1, r, c, old + 1)]},
-        tab,
-    )
-    assert status == 200, body
+    if with_draft:
+        # 대기 표 양식 위에 PKG PLAN 칸 하나를 고쳐 둔다(대기 표에 붙은 초안 — 함께 버려진다).
+        staged = body["data"]["grid"]
+        r, c, old = _first_value(staged["shell"])
+        status, body = _call(
+            host,
+            "POST",
+            f"/grid-drafts/{staged['draft_id']}/ops",
+            {"mount": "m1", "known_rev": staged["rev"], "ops": [_op(staged, 1, r, c, old + 1)]},
+            tab,
+        )
+        assert status == 200, body
     _ref_apply(host, revision, "RQ_RUN_RATE", 0.44, tab)
     status, body = _call(host, "POST", f"{base}/grids/pkg", {}, tab)
     assert status == 200, body
     data = body["data"]
     assert data["ws"]["staged"] is False and data["staged"] is False
     notes = [note for note in data["alerts"] if note.get("flash") == "warning"]
-    assert len(notes) == 1 and "(PKG PLAN 1칸 · PKG PLAN 붙여넣기)" in notes[0]["full"], data[
-        "alerts"
-    ]
+    assert len(notes) == 1 and named in notes[0]["full"], data["alerts"]
     assert data["grid"]["counts"]["cells"] == 0
     # 한 번만 알린다.
     status, body = _call(host, "POST", f"{base}/grids/pkg", {}, tab)
     assert not [note for note in body["data"]["alerts"] if note.get("flash") == "warning"]
+    _discard(host, tab)
+
+
+def test_another_screens_apply_keeps_untouched_plan_drafts_and_drops_only_the_changed_one(
+    host: Any,
+) -> None:
+    """다른 화면의 적용이 건드리지 않은 생산 계획 표(수율)의 초안은 남고, 계획을 바꾼 적용이면
+    PKG PLAN 초안만 버리고 그 표만 이름으로 알린다(지금 load_conversion `_grid_survivors` — 양식
+    내용 대조)."""
+    tab = "plansurvivetab"
+    revision = _revision(host, tab)
+    status, body = _call(host, "POST", "/plan/workspaces", {"source": f"revision:{revision}"}, tab)
+    ws = body["data"]
+    base = f"/plan/workspaces/{ws['ws']}"
+    drafts: dict[str, str] = {}
+    for name in ("pkg", "yield"):
+        status, body = _call(host, "POST", f"{base}/grids/{name}", {}, tab)
+        assert status == 200, body
+        grid = body["data"]["grid"]
+        r, c, old = _first_value(grid["shell"])
+        value = old + 1 if name == "pkg" else round(min(old, 0.9) * 0.5, 4)
+        status, body = _call(
+            host,
+            "POST",
+            f"/grid-drafts/{grid['draft_id']}/ops",
+            {"mount": "m1", "known_rev": grid["rev"], "ops": [_op(grid, 1, r, c, value)]},
+            tab,
+        )
+        assert status == 200, body
+        drafts[name] = grid["draft_id"]
+    # ① 기준 정보 적용(계획 · 수율 양식에 닿지 않음) — 두 초안 모두 남고 알림 없음.
+    _ref_apply(host, revision, "RQ_RUN_RATE", 0.52, tab)
+    for name in ("pkg", "yield"):
+        status, body = _call(host, "POST", f"{base}/grids/{name}", {}, tab)
+        data = body["data"]
+        assert data["grid"]["draft_id"] == drafts[name] and data["grid"]["counts"]["cells"] == 1
+        assert not [note for note in data["alerts"] if note.get("flash") == "warning"]
+    # ② 다른 화면이 계획 표를 바꾼 적용(편집본 표 갈아 끼우기 — 같은 길) — PKG PLAN 초안만 버린다.
+    held = scenario_edits.EDITS.slot("", tab)
+    assert held is not None
+    plan = held.active["tables"]["RQ_PKG_PLAN"].copy()
+    plan.loc[plan.index[0], "생산수량"] = float(plan["생산수량"].iloc[0]) + 11.0
+    with held.lock:
+        scenario_edits.replace_tables(held, {"RQ_PKG_PLAN": plan})
+    status, body = _call(host, "POST", f"{base}/grids/pkg", {}, tab)
+    data = body["data"]
+    notes = [note for note in data["alerts"] if note.get("flash") == "warning"]
+    assert len(notes) == 1 and "(PKG PLAN 1칸)" in notes[0]["full"], data["alerts"]
+    assert data["grid"]["counts"]["cells"] == 0
+    status, body = _call(host, "POST", f"{base}/grids/yield", {}, tab)
+    data = body["data"]
+    assert data["grid"]["draft_id"] == drafts["yield"] and data["grid"]["counts"]["cells"] == 1
     _discard(host, tab)

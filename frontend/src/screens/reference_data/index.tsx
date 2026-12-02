@@ -147,7 +147,9 @@ export default function ReferenceData() {
   useEffect(() => {
     if (!resolved || !isTable || !table) return
     void book.ensure(dataset, source, SHELL_TEXT.failed, (notes) => alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN }))
-  }, [book, dataset, source, resolved, isTable, table])
+    // 편집본을 버렸거나(editsGen) 다른 화면 적용으로 책을 비웠으면(otherGen) 고른 표를 다시 연다.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- 두 세대는 book.follow 가 책을 비운 표지다.
+  }, [book, dataset, source, resolved, isTable, table, editsGen, otherGen])
 
   // 조회 조건 「공정」 칸 — 바깥 틀의 값 칸을 누르면 이 화면이 고르는 판을 연다(공용 공정 판은 바깥 틀 몫 — 그 전까지).
   useEffect(() => {

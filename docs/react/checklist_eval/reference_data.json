@@ -2,9 +2,9 @@
  "about": "React 판 점검표 처분 기록 — 기준 정보 화면(웨이브 C 2차 · 2026-12-02). 처분 · 근거 낱말은 static_capa.json 과 같다. 근거: 서버 시험(tests/test_api_reference_data.py) · 같은 함수(새 서버가 지금 앱의 그 서비스 함수를 부름) · 브라우저(머리 없는 Chrome 확인 이름) · 지문(등록표 덩이 23 같음) · 코드(읽어서 맞춤).",
  "scope": "기준 정보 216항목 전부",
  "summary": {
-  "다른 화면": 91,
+  "다른 화면": 90,
   "부분": 7,
-  "통과": 69,
+  "통과": 70,
   "장치": 41,
   "코드": 8
  },
@@ -1442,20 +1442,20 @@
   },
   {
    "owner": "reference_data",
-   "evidence": "서버 시험(tests/test_web_scenario_draft_source.py::test_another_screens_apply_drops_only_the_drafts_whose_form_changed)",
+   "evidence": "서버 시험(tests/test_web_scenario_draft_source.py::test_another_screens_apply_drops_only_the_drafts_whose_form_changed) · 브라우저(새 앱 머리 없는 Chrome — worklog/react-trial/w3-edit-source/browse_survive.py) v1",
    "id": "test_reference_grid_page::test_another_pages_apply_keeps_the_drafts_of_the_tables_it_did_not_touch",
    "confidence": "상",
    "verdict": "통과",
-   "note": "탭 편집본 하나(3차 edit-source) — 생산 계획 가상 제품 등록 뒤 양식이 그대로인 표는 같은 편집 표 번호 · 초안 1칸 그대로, 알림 없음(양식이 바뀐 표만 버리고 알림)",
+   "note": "탭 편집본 하나(3차 edit-source) — 생산 계획 적용 · 가상 제품 등록 뒤 양식이 그대로인 표는 같은 편집 표 번호 · 초안 그대로, 알림 없음(브라우저: PKG PLAN 적용 뒤 기준 정보로 돌아와 UPEH 칸 777.5 그대로 · 알림 0)",
    "sentence": "생산 계획(PKG PLAN·수율)처럼 다른 화면의 적용은 리비전만 올린다 — 내용이 그대로인 표의 초안·이력은 남고(업무 키라 같은 칸에 붙는다) 버렸다는 알림도 없다. 전에는 어느 화면의 적용이든 아홉 표 초안을 말없이 모두 버렸다(2026-11-03 리뷰 — Guide 「다른 화면에 다녀와도 그대로」 와 어긋남)."
   },
   {
    "owner": "reference_data",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_scenario_draft_source.py::test_another_screens_apply_drops_only_the_drafts_whose_form_changed) · 브라우저(새 앱 머리 없는 Chrome — worklog/react-trial/w3-edit-source/browse_survive.py) v2",
    "id": "test_reference_grid_page::test_another_pages_apply_that_changed_a_table_drops_only_its_draft_and_says_so",
-   "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "같음",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "가상 제품 등록이 행을 더한 표만 초안을 버리고 경고 알림 「다른 화면의 적용으로 표 내용이 바뀌어 적용하지 않은 편집(UPEH 1칸)을 버렸습니다 — 다시 입력하세요.」, 옛 양식 위 적용은 쓰지 않음(브라우저: 편집 표가 가상 제품 행으로 다시 섬)",
    "sentence": "다른 화면의 적용이 일수 표 내용도 바꿨다 — 그 표 초안만 버리고(옛 양식에 붙은 값이다) 작업 줄에 한 번 알린다. 효율 초안은 남는다. 버린 초안을 앱 머리에서 걷으려 다시 도는 회차가 있어도 표지는 하나다 — 둘이면 Alarm 줄이 「×2」 로 센다."
   },
   {

@@ -2,9 +2,9 @@
  "about": "React 판 점검표 처분 기록 — 생산 계획(load_conversion) 161 항목. 근거: 브라우저(새 앱 머리 없는 Chrome — worklog/react-trial/rs-production-plan/browse_check.py) · 서버 시험(tests/test_web_production_plan.py) · 지문(fp 대조 11/11) · 같은 함수(새 서버가 지금 서비스 함수를 그대로 부름) · 코드(구현으로 확인 · 브라우저로는 안 봄).",
  "scope": "생산 계획 점검표 161 항목 전부(2026-12-02 웨이브 2 — 화면 갈래 production-plan)",
  "summary": {
-  "다른 화면": 90,
+  "다른 화면": 88,
   "장치": 2,
-  "통과": 65,
+  "통과": 67,
   "부분": 3,
   "실패": 1
  },
@@ -407,29 +407,29 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "서버 시험(tests/test_web_scenario_draft_source.py::test_a_reference_apply_drops_the_plans_staged_paste_and_says_so)",
+   "evidence": "서버 시험(tests/test_web_scenario_draft_source.py::test_a_reference_apply_drops_the_plans_staged_paste_and_says_so — 초안 있음 · 대기 표만 두 갈래)",
    "id": "test_load_conversion_plan_apply::test_another_pages_apply_drops_a_staged_paste_with_the_draft_on_it_and_says_so",
    "confidence": "상",
    "verdict": "통과",
-   "note": "탭 편집본 하나(3차 edit-source) — 기준 정보 적용 뒤 처음 PKG PLAN 표를 열면 붙여넣기 대기와 그 위 초안(PKG PLAN 내용이 그대로여도)을 버리고 경고 알림 한 번 「…(PKG PLAN 1칸 · PKG PLAN 붙여넣기)…」, 초안 0칸",
+   "note": "탭 편집본 하나(3차 edit-source) — 기준 정보 적용 뒤 처음 PKG PLAN 표를 열면 붙여넣기 대기와 그 위 초안을 버리고 경고 알림 한 번 「…(PKG PLAN 1칸 · PKG PLAN 붙여넣기)…」, 대기 표만 있으면 「…(PKG PLAN 붙여넣기)…」",
    "sentence": "붙여넣기 대기 표는 다른 화면의 적용에도 버려진다 — 그 위에 둔 PKG PLAN 초안은 대기 표 양식에 붙은 값이라 PKG PLAN 내용이 그대로여도 함께 버리고, 알림이 대기 표도 이름으로 부른다. 초안 없이 대기 표만 있어도 알린다."
   },
   {
    "owner": "load_conversion",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_scenario_draft_source.py::test_another_screens_apply_keeps_untouched_plan_drafts_and_drops_only_the_changed_one)",
    "id": "test_load_conversion_plan_apply::test_another_pages_apply_keeps_the_grid_drafts_of_tables_it_did_not_touch",
-   "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "같음 — 양식 지문 열쇠라 공유되면 그대로 선다",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "탭 편집본 하나(3차 edit-source) — 기준 정보 적용 뒤 PKG PLAN · 수율 표를 다시 열어도 같은 편집 표 번호 · 초안 1칸 그대로, 알림 없음(양식 내용 대조)",
    "sentence": "기준 정보처럼 다른 화면의 적용은 리비전만 올린다 — PKG PLAN · 수율 내용이 그대로면 두 그리드 초안이 남고(업무 키라 같은 칸에 붙는다) 버렸다는 알림도 없다. 전에는 어느 화면의 적용이든 두 표 초안을 말없이 버렸다(2026-11-12 검토 — Guide 「다른 화면에 다녀와도 남고」 와 어긋남)."
   },
   {
    "owner": "load_conversion",
-   "evidence": "",
+   "evidence": "서버 시험(tests/test_web_scenario_draft_source.py::test_another_screens_apply_keeps_untouched_plan_drafts_and_drops_only_the_changed_one)",
    "id": "test_load_conversion_plan_apply::test_another_pages_apply_that_changed_the_plan_drops_only_its_draft_and_says_so",
    "confidence": "중",
-   "verdict": "다른 화면",
-   "note": "같음 — 버림 알림(OTHER_APPLY_DROPPED_NOTICE)은 아직 없음",
+   "verdict": "통과",
+   "note": "다른 화면이 계획 표를 바꾼 적용(편집본 표 갈아 끼우기 — 같은 길로 흉내)이면 PKG PLAN 초안만 버리고 경고 알림 「…(PKG PLAN 1칸)…」 · 수율 초안은 남음(3차 edit-source — 새 앱에서 계획을 바꾸는 다른 화면 적용은 아직 없어 길을 직접 부름)",
    "sentence": "다른 화면의 적용이 PKG PLAN 내용도 바꿨다 — PKG PLAN 초안만 버리고(옛 양식에 붙은 값이다) 알림창 · Alarm 에 표 이름 · 칸 수를 한 번 알린다. 수율 초안은 남는다. 버린 초안을 앱 머리에서 걷으려 다시 도는 회차가 있어도 표지는 하나다(둘이면 Alarm 줄이 「×2」 로 센다). 닫힌 탭의 표일 수 있어 단추 곁에는 그리지 않는다."
   },
   {
