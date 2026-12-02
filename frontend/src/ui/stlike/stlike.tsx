@@ -377,6 +377,8 @@ export function Popover(props: {
   icon?: string | null | undefined
   name?: string | undefined
   disabled?: boolean | undefined
+  /** 단추 풍선(지금 st.popover(help=)) — 비면 없음. */
+  help?: string | null | undefined
   children: ReactNode | ((close: () => void) => ReactNode)
 }) {
   const [open, setOpen] = useState(false)
@@ -404,6 +406,7 @@ export function Popover(props: {
         className="stl-button stl-button-secondary"
         aria-expanded={open}
         disabled={props.disabled}
+        title={props.help ?? undefined}
         onClick={() => setOpen(!open)}
       >
         <Icon name={props.icon} />

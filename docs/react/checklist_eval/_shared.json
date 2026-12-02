@@ -6,8 +6,8 @@
   "확인 안 함": 15,
   "장치": 99,
   "코드": 57,
-  "미구현": 32,
-  "통과": 36,
+  "미구현": 29,
+  "통과": 39,
   "부분": 9,
   "다른 화면": 6
  },
@@ -2300,11 +2300,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "vitest(frontend/src/ui/tableView.test.ts) · 브라우저(worklog w4-shared-rest/out/view2.json — preset · preset_names)",
    "id": "test_table_view_controls::test_a_preset_filter_on_a_column_over_the_option_limit_still_filters",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 3차 entry-tools 표 도구 막대에 「표 보기 ▾」 팝오버 · 필터 표지 · 잠김 풍선은 아직 없다(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — 선택지가 상한(200)을 넘는 칸은 여러 고름을 세우지 않되 다른 자리가 적어 둔 값만으로 칸을 세워 거르고, 그 값이 없으면 칸이 없다(ui/tableView.filterChoices). 호기 상세 「비가동 일정 표에서 고치기」 가 적은 설비명 거르기는 그 호기 줄만 남기고 표지가 선다(합성 표본 비가동 일정 37행이라 상한 갈래는 vitest 로만)",
    "sentence": "선택지가 상한(`MAX_FILTER_OPTIONS`)을 넘는 칸은 다중선택을 세우지 않는다 — 그래도 다른 자리가 적어 둔 값(「비가동 일정 표에서 고치기」 의 설비명)은 그 값만으로 세워 거른다(리뷰 rs-b1y — 전에는 조용히 빠져 전체 표가 섰다). 지우면 칸이 사라진다."
   },
   {
@@ -2318,20 +2318,20 @@
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "브라우저(worklog w4-shared-rest/out/view2.json — requested_only · applied)",
    "id": "test_table_view_controls::test_the_filter_mark_follows_the_applied_view_when_the_caller_passes_it",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 3차 entry-tools 표 도구 막대에 「표 보기 ▾」 팝오버 · 필터 표지 · 잠김 풍선은 아직 없다(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — 팝오버에서 고르기만 하고 「보기 적용」 을 누르지 않으면 표지 · 풍선이 없고(적용 보기를 따름), 적용한 뒤에만 선다",
    "sentence": "고름과 적용이 갈리는 부르는 쪽(폼 밖 작은 편집표)은 편집표에 건 보기의 `filtered` 를 넘긴다 — 표지 · 잠김 풍선은 그것을 따르고, 고르기만 한 필터로 잠겼다고 말하지 않는다(UI-DAT-11)."
   },
   {
    "owner": "_shared",
-   "evidence": "",
+   "evidence": "브라우저(worklog w4-shared-rest/out/view2.json — 합성 표본 비가동 일정 표 applied · all_types) · vitest(frontend/src/ui/tableView.test.ts) · 서버 시험(tests/test_web_shared_rest.py::test_the_table_view_words_in_the_new_screen_are_the_current_constants)",
    "id": "test_table_view_controls::test_the_view_settings_are_a_popover_that_marks_a_filtered_table",
    "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 3차 entry-tools 표 도구 막대에 「표 보기 ▾」 팝오버 · 필터 표지 · 잠김 풍선은 아직 없다(3차 통합 다시 처분)",
+   "verdict": "통과",
+   "note": "통과 — 보기 설정은 표 작업 줄 끝 「표 보기 ▾」 팝오버이고, 「보기 적용」 으로 행이 줄면 단추 글 끝 표지 「필터」 · 거름 아이콘 · 잠김 풍선(FILTERED_NOTICE)이 서고 행 추가가 잠긴다. 표 위 · 아래에 설명 줄은 없다. 모든 값을 고른 거름은 행을 줄이지 않아 표지가 없다(4차 — 공용 ui/tableView 로 지금 view_of 판정 · 풍선을 맞춤, 기존 보유대수 · 비가동 일정 두 표)",
    "sentence": "보기 설정은 접힘 줄이 아니라 「표 보기 ▾」 팝오버다(2026-11-09 사용자 보드 T5 — 부르는 쪽이 표 작업 줄 끝에 세운다). 필터가 걸린 동안은 단추 글 끝 표지 「필터」 와 풍선이 행 추가 · 삭제 잠김을 말하고, 표 위 · 아래에 설명 줄을 세우지 않는다(설계 규칙 UI"
   },
   {

@@ -692,3 +692,20 @@ def test_a_space_edit_made_first_survives_when_the_master_draft_opens(
     assert opened.status == 200, opened.body
     summary = _space_get(app, "/space/draft")
     assert summary["pending"] is True and summary["parts"] == ["호기 배치 1건"], summary
+
+
+def test_the_table_view_words_in_the_new_screen_are_the_current_constants() -> None:
+    """「표 보기 ▾」 단추 글 · 표지 · 잠김 풍선 · 선택지 상한(`frontend/src/ui/tableView.ts`)은 지금
+    `table_view_controls` 상수 그대로다 — 한쪽만 바뀌면 여기서 드러난다."""
+    from capa_simulation.components import table_view_controls as tvc
+    from capa_simulation.settings import PROJECT_ROOT
+
+    source = (Path(PROJECT_ROOT) / "frontend/src/ui/tableView.ts").read_text(encoding="utf-8")
+    assert f"label: '{tvc.VIEW_LABEL}'" in source
+    assert f"mark: '{tvc.VIEW_FILTERED_MARK}'" in source
+    assert f"'{tvc.FILTERED_NOTICE}'" in source
+    assert f"maxOptions: {tvc.MAX_FILTER_OPTIONS}," in source
+    assert "icon: 'view_column'" in source and tvc.VIEW_ICON == ":material/view_column:"
+    assert (
+        "filteredIcon: 'filter_alt'" in source and tvc.VIEW_FILTERED_ICON == ":material/filter_alt:"
+    )

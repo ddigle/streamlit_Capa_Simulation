@@ -11,6 +11,7 @@ import { alertsStore } from '../../state/alerts.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Popover, StButton } from '../../ui/stlike/stlike.tsx'
+import { filterChoices, narrowed, viewButton } from '../../ui/tableView.ts'
 import { SCREEN } from './api.ts'
 import { MultiSelect } from './controls.tsx'
 import {
@@ -36,8 +37,6 @@ const T = {
   selection: '선택',
   clear: '선택 해제',
   deleteSelected: '선택 행 삭제',
-  view: '표 보기',
-  viewFiltered: '표 보기 · 필터',
   viewApply: '보기 적용',
   confirm: '삭제 확정',
   cancel: '취소',
@@ -174,8 +173,10 @@ export function DowntimeTable(props: {
     }
   }, [dirty, sent, flushRef, payload])
 
-  const filtered = Object.values(applied).some((chosen) => chosen.length > 0)
   const visible = useMemo(() => rows.filter((row) => matches(row, applied, columns)), [rows, applied, columns])
+  // 표지 · 잠김은 적용 보기가 행을 줄였을 때만(모든 값을 고른 거름은 아님 — 지금 view_of).
+  const filtered = narrowed(visible.length, rows.length)
+  const view = viewButton(filtered)
 
   if (!payload) return <div className="eq-dt" data-testid="equipment_small_downtime" />
   const readOnly = payload.readOnly !== null
@@ -284,20 +285,23 @@ export function DowntimeTable(props: {
           </>
         ) : null}
         <span className="eq-dt-spacer" />
-        <Popover label={filtered ? T.viewFiltered : T.view} icon="filter_list" name="equipment_downtime_view_view_popover">
+        <Popover label={view.label} icon={view.icon} help={view.help} name="equipment_downtime_view_view_popover">
           {(close) => (
             <div className="eq-dt-view">
-              {FILTER_COLUMNS.map((name) => (
-                <MultiSelect
-                  key={name}
-                  label={name}
-                  options={(payload.filters[name] ?? []).map((value) => ({ value, label: value }))}
-                  value={requested[name] ?? []}
-                  onChange={(value) => setRequested({ ...requested, [name]: value })}
-                  placeholder={T.all}
-                  testId={`equipment_downtime_view_filter_${name}`}
-                />
-              ))}
+              {FILTER_COLUMNS.map((name) => {
+                const choices = filterChoices(payload.filters[name] ?? [], requested[name] ?? [])
+                return choices ? (
+                  <MultiSelect
+                    key={name}
+                    label={name}
+                    options={choices.map((value) => ({ value, label: value }))}
+                    value={requested[name] ?? []}
+                    onChange={(value) => setRequested({ ...requested, [name]: value })}
+                    placeholder={T.all}
+                    testId={`equipment_downtime_view_filter_${name}`}
+                  />
+                ) : null
+              })}
               <StButton onClick={() => applyView(close)} name="equipment_downtime_view_apply_v1">
                 {T.viewApply}
               </StButton>
