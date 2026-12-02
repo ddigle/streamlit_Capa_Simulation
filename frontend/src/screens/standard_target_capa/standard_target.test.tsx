@@ -121,4 +121,16 @@ describe('주차 표', () => {
     expect((third[0] as HTMLElement).style.borderTopWidth).toBe('1.8px')
     expect(view.container.querySelector('table')?.style.width).toBe(`${126 + 84 + 200}px`)
   })
+
+  it('주차 칸 위에 손수 가로 막대(10px)가 분류 칸 폭만큼 비우고 서서 표 상자를 가리킨다(지금 horizontal_scrollbar)', () => {
+    const view = render(<WeekTable screen="t" name="w" table={table} label="주차별 일 표준 가능량" />)
+    const bar = view.container.querySelector('[data-testid="stc-week-scrollbar"]') as HTMLElement
+    const box = view.container.querySelector('[data-testid="stc-week-table"]') as HTMLElement
+    expect(bar.getAttribute('role')).toBe('scrollbar')
+    expect(bar.getAttribute('aria-controls')).toBe(box.id)
+    expect(bar.style.height).toBe('10px')
+    expect((bar.parentElement as HTMLElement).style.paddingLeft).toBe(`${126 + 84}px`)
+    // 막대가 상자보다 위다(상자 자체 막대는 CSS 로 숨김).
+    expect(bar.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
 })

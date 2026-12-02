@@ -453,3 +453,84 @@ def test_stop_scenes_match_the_page(
     patch, state, query = SCENES[scene]
     built = _compare(state, query, sample, tmp_path, monkeypatch, patch)
     assert f"{view.VIEW}/error" in built.blocks, scene
+
+
+# --------------------------------------------------------------------------- 주소 넘겨받기(CS-02 · CS-03) · 개조 일정 지문 판
+@pytest.fixture(scope="module")
+def seeded_host(tmp_path_factory: pytest.TempPathFactory) -> Any:
+    """빈 저장소 — 첫 계산 요청이 내장 시드를 공식버전으로 세운다(운영 서버 아님)."""
+    from capa_simulation import settings
+    from capa_simulation.api import calc_entry
+    from capa_simulation.api.host import create_host
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    folder = tmp_path_factory.mktemp("constraintdb")
+    get_scenario_repository(str((folder / "capa_simulation.duckdb").resolve()))
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    calc_entry.forget_rechecks()
+    app = create_host(tmp_path_factory.mktemp("www"), data_dir=folder)
+    yield app
+    settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+    calc_entry.forget_rechecks()
+
+
+def _view(app: Any, query: str, path: str = "/api/v1/views/constraint-simulation") -> dict[str, Any]:
+    import json
+
+    from asgi_driver import http
+
+    response = http(app, "GET", f"{path}?{query}")
+    assert response.status == 200, response.body
+    data: dict[str, Any] = json.loads(response.body)["data"]
+    return data
+
+
+def test_an_unknown_handed_process_warns_once_and_opens_the_default(seeded_host: Any) -> None:
+    """넘겨받은 공정이 선택지에 없으면 처음 열 때와 같은 기본 공정을 열고, 이 방문 한 번의 사건 알림(CS-02 —
+    지금 missing_handover_text)을 낸다. 같은 방문 표지로 다시 받아도 알림 id 가 같아 알림창에 한 번이다."""
+    from urllib.parse import quote
+
+    query = f"process={quote('없는_공정')}&handed=v1"
+    first = _view(seeded_host, query)
+    notes = [note for note in first["blocks"]["constraint_simulation/alerts"]["items"] if note["code"] == "CS-02"]
+    assert len(notes) == 1
+    assert "넘겨받은 공정 「없는_공정」" in notes[0]["full"] and "엽니다" in notes[0]["full"]
+    assert first["meta"]["resolved"]["process"] != "없는_공정"
+    again = _view(seeded_host, query)
+    (repeat,) = [note for note in again["blocks"]["constraint_simulation/alerts"]["items"] if note["code"] == "CS-02"]
+    assert repeat["id"] == notes[0]["id"]
+    # 다른 방문은 다른 알림 · 넘겨받지 않은(사이드바로 연) 회차는 알림이 없다.
+    other = _view(seeded_host, f"process={quote('없는_공정')}&handed=v2")
+    assert [n["id"] for n in other["blocks"]["constraint_simulation/alerts"]["items"] if n["code"] == "CS-02"] != [
+        notes[0]["id"]
+    ]
+    plain = _view(seeded_host, f"process={quote('없는_공정')}")
+    assert not [n for n in plain["blocks"]["constraint_simulation/alerts"]["items"] if n["code"] == "CS-02"]
+
+
+def test_a_locked_arrival_names_the_session_equipment_only_off_the_official_pair(seeded_host: Any) -> None:
+    """CS-03 — HOME 칸으로 연 상세(설비 공식 고정)에서 넘어온 그 방문이고 세션 설비 시나리오가 공식 발행 쌍이
+    아닐 때만 선다. 글은 지금 화면 파일(report_locked_arrival)과 같다."""
+    from types import SimpleNamespace
+
+    source = PAGE.read_text(encoding="utf-8")
+    assert 'f"설비는 세션의 「{label}」 기준 — 공정 Capa 상세는 공식 고정"' in source
+    assert text.locked_arrival_short("셋업 실무 r1") == "설비는 세션의 「셋업 실무 r1」 기준 — 공정 Capa 상세는 공식 고정"
+    full = text.locked_arrival_full("셋업 실무 r1")
+    assert full.startswith("설비는 세션의 「셋업 실무 r1」 기준입니다 — 공정 Capa 상세는 HOME 칸에서 열어 설비가 ")
+    assert '"공식 고정이었습니다. 이 화면은 늘 사이드바 설비 시나리오로 계산합니다."' in source
+    official = SimpleNamespace(is_official_pair=True)
+    assert view._locked_arrival_label(view.Asked(locked=True), official) is None
+    assert view._locked_arrival_label(view.Asked(locked=False), SimpleNamespace(is_official_pair=False)) is None
+    # 기본 세션(공식 발행 쌍)으로 넘어온 방문은 「해소」 다.
+    data = _view(seeded_host, "locked=1&handed=v1")
+    (note,) = [n for n in data["blocks"]["constraint_simulation/alerts"]["items"] if n["code"] == "CS-03"]
+    assert note["active"] is False
+
+
+def test_the_schedule_fingerprint_road_serves_the_schedule_mode(seeded_host: Any) -> None:
+    """지문 판 경로 `/schedule` 은 질의 `mode=schedule` 과 같은 묶음이다(등록표가 덩이를 경로로 가른다)."""
+    by_query = _view(seeded_host, "mode=schedule&theme=light")
+    by_path = _view(seeded_host, "mode=constraint&theme=light", "/api/v1/views/constraint-simulation/schedule")
+    assert set(by_query["blocks"]) == set(by_path["blocks"])
+    assert by_path["meta"]["resolved"] == by_query["meta"]["resolved"]

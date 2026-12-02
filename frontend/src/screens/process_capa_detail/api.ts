@@ -89,7 +89,7 @@ export type Blocks = {
   header?: { items: string[]; label: string; badges: Badge[] }
   steps?: { previous: Step; following: Step; position: string; help: string }
   links?: {
-    constraint: { label: string; icon: string; disabled: boolean; help: string | null; process: string }
+    constraint: { label: string; icon: string; disabled: boolean; help: string | null; process: string; locked?: boolean }
     home: { label: string; icon: string }
   }
   effect?: { icon: string; text: string; help: string }

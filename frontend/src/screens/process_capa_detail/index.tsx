@@ -351,7 +351,12 @@ export default function ProcessCapaDetail() {
                 href={hrefFor('constraint_simulation', { process: links.constraint.process })}
                 disabled={links.constraint.disabled}
                 help={links.constraint.help}
-                onGo={go}
+                onGo={(href) => {
+                  // HOME 칸으로 연 상세(설비 「공식 고정」)에서 넘어가면 그 공정을 적어 둔다 — 제약 시뮬레이션이 그 방문 동안
+                  // 「설비는 세션 기준」 상태 알림(CS-03)을 낸다(지금 PROCESS_DETAIL_EQUIPMENT_BASIS_KEY 를 읽는 자리).
+                  writeScreenValue('constraint_simulation', 'locked_from', links.constraint.locked ? links.constraint.process : null)
+                  go(href)
+                }}
               />
               <PageLink label={links.home.label} icon={links.home.icon} href={hrefFor(HOME_SCREEN)} onGo={go} />
             </>

@@ -122,3 +122,17 @@ MOD_DAYS_FIELD: Final = {
 }
 NEW_UNITS_FIELD: Final = {"label": "신규 설비는 개조 없이", "help": NEW_UNITS_HELP}
 PROPORTIONAL_FIELD: Final = {"label": PROPORTIONAL_LABEL, "help": PROPORTIONAL_HELP}
+
+
+def locked_arrival_short(label: str) -> str:
+    """CS-03 짧은 글 — 지금 화면 파일(`app_pages/constraint_simulation.py` report_locked_arrival)의 글 그대로
+    (화면 파일은 import 하면 화면을 그려 글을 옮겨 적고 시험이 견준다)."""
+    return f"설비는 세션의 「{label}」 기준 — 공정 Capa 상세는 공식 고정"
+
+
+def locked_arrival_full(label: str) -> str:
+    """CS-03 전문 — 지금 화면 파일의 글 그대로."""
+    return (
+        f"설비는 세션의 「{label}」 기준입니다 — 공정 Capa 상세는 HOME 칸에서 열어 설비가 "
+        "공식 고정이었습니다. 이 화면은 늘 사이드바 설비 시나리오로 계산합니다."
+    )

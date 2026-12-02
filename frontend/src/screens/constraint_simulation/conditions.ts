@@ -41,8 +41,27 @@ export const EMPTY_CONDITIONS: Conditions = { held: {} }
 
 export type Source = { revision: string | null; period: readonly [number, number] | null }
 
-/** 창구 질의 — 빠진 칸은 싣지 않는다. 차례가 같아야 질의 키가 같다(키는 이 글로 짓는다). */
-export function conditionSearch(source: Source, conditions: Conditions, theme: string, process: string | null): string {
+/** 주소로 넘겨받은 공정의 방문(공정 Capa 상세 머리 링크 `?process=`). `token` 은 그 방문 표지 — 넘겨받은 공정이 선택지에 없으면
+ *  서버가 이 표지로 사건 알림(CS-02)을 한 번 낸다. `locked` 는 HOME 칸으로 연 상세(설비 「공식 고정」)에서 넘어온 방문(CS-03). */
+export type Arrival = { process: string; token: string; locked: boolean; visit: number }
+
+/** 이 화면 주소면 넘겨받은 공정(`?process=`), 아니면 null. */
+export function handedProcess(address: string, path: string): string | null {
+  const [where, query = ''] = address.split('?')
+  if ((where ?? '').replace(/\/+$/, '') !== path) return null
+  const value = new URLSearchParams(query).get('process')
+  return value && value.trim() ? value.trim() : null
+}
+
+/** 창구 질의 — 빠진 칸은 싣지 않는다. 차례가 같아야 질의 키가 같다(키는 이 글로 짓는다). 넘겨받은 방문이 살아 있으면(그 방문 ·
+ *  그 공정) 방문 표지 · 공식 고정 표지를 싣는다. */
+export function conditionSearch(
+  source: Source,
+  conditions: Conditions,
+  theme: string,
+  process: string | null,
+  arrival: Arrival | null = null,
+): string {
   const params = new URLSearchParams()
   if (source.revision) params.set('source', sourceText(source.revision))
   if (source.period) {
@@ -78,6 +97,10 @@ export function conditionSearch(source: Source, conditions: Conditions, theme: s
   set('s_objective', conditions.sObjective)
   const held = process ? conditions.held[process] : undefined
   if (held) for (const unit of held) params.append('held', unit)
+  if (arrival) {
+    params.set('handed', arrival.token)
+    if (arrival.locked) params.set('locked', '1')
+  }
   return params.toString()
 }
 

@@ -2091,6 +2091,8 @@ def blocks(done: Done, *, mode: str) -> dict[str, Any]:
     steps = steps_block(done)
     if steps is not None:
         out[f"{VIEW}/steps"] = steps
+    from capa_simulation.process_detail_state import EQUIPMENT_BASIS_OFFICIAL
+
     out[f"{VIEW}/links"] = {
         "constraint": {
             "label": "이 공정 제약 시뮬레이션",
@@ -2098,6 +2100,9 @@ def blocks(done: Done, *, mode: str) -> dict[str, Any]:
             "disabled": not done.constraint_ready,
             "help": done.constraint_help,
             "process": done.process,
+            # HOME 칸으로 연 상세(설비 「공식 고정」)에서 넘어가는 링크 — 제약 시뮬레이션이 그 방문 동안 CS-03 을 낸다.
+            "locked": done.entry is not None
+            and done.entry.equipment_basis == EQUIPMENT_BASIS_OFFICIAL,
         },
         "home": {"label": "HOME", "icon": "arrow_back"},
     }

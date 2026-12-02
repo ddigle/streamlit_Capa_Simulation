@@ -720,11 +720,54 @@
 }
 
 /* ---------------------------------------------------------------- 주차 표(지금 Plotly 표 쌍과 같은 치수 · 면) */
+.stc-week-region {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+}
+/* 주차 칸 위 손수 가로 막대(지금 horizontal_scrollbar) — 분류 칸 폭만큼 비우고 주차 칸 위에만 선다. */
+.stc-week-scrollbar-row {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.stc-week-scrollbar {
+  position: relative;
+  border-radius: 999px;
+  cursor: pointer;
+  touch-action: none;
+}
+.stc-week-scrollbar:focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: 1px;
+}
+.stc-week-scrollbar[data-idle] {
+  cursor: default;
+}
+.stc-week-scrollbar-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  border-radius: 999px;
+  background: var(--capa-scrollbar-thumb);
+  cursor: grab;
+}
+.stc-week-scrollbar-thumb:hover {
+  background: var(--capa-scrollbar-thumb-hover);
+}
+.stc-week-scrollbar-thumb:active {
+  background: var(--capa-scrollbar-thumb-active);
+  cursor: grabbing;
+}
 .stc-week {
   max-width: 100%;
   overflow-x: auto;
+  scrollbar-width: none;
   border: var(--capa-outer-border-width) solid var(--capa-border-strong);
   background: var(--capa-chart-canvas);
+}
+.stc-week::-webkit-scrollbar {
+  display: none;
 }
 .stc-week table {
   table-layout: fixed;
@@ -782,6 +825,10 @@
 @media (max-width: 767.98px) {
   .stc-week-frozen {
     position: static;
+  }
+  /* 붙박음을 푼 좁은 창은 표 전체가 미므로 막대도 표 폭 전체다. */
+  .stc-week-scrollbar-row {
+    padding-left: 0 !important;
   }
 }
 .stc-date-text {

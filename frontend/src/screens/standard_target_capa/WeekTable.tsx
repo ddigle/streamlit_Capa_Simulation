@@ -1,13 +1,146 @@
 // 주차 표 — 지금 Plotly 표 쌍(분류 칸 붙박음 + 주차 칸 가로 스크롤)을 HTML 표 하나로(11-19 D3 방향 「단순 월 표는 HTML
 // 표」). 글 · 칸 폭 · 묶음 줄무늬 · 묶음 경계는 서버가 지은 그대로 그린다(결정 4) — 분류 칸 폭은 지금 셈(px), 주차 칸은
 // 100px, 머리 36px · 줄 27px, 묶음 경계선은 바뀐 분류 칸부터 굵기를 줄여 긋는다(지금 `_add_table_grid`).
-// 가로 스크롤 자리는 화면 값 칸에 두어 탭을 다녀와도 남는다.
-import { useLayoutEffect, useRef, type CSSProperties } from 'react'
+// 가로 스크롤 자리는 화면 값 칸에 두어 탭을 다녀와도 남는다. 주차 칸 위에는 지금 표와 같은 손수 가로 막대(horizontal_scrollbar —
+// 높이 SCROLLBAR_HEIGHT_PX 10px)를 얹고 상자 자체 막대는 숨긴다 — 표가 길어도 막대가 표 끝에 떨어지지 않는다.
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import type { WeekTable as WeekTablePayload } from './api.ts'
 
 const WEEK_PX = 100
 const OUTER_PX = 1.8
+/** 지금 tokens.SCROLLBAR_HEIGHT_PX — 손수 가로 막대 높이. */
+const SCROLLBAR_PX = 10
+/** 키보드 화살표 한 번에 옮기는 폭 — 주차 칸 하나. */
+const STEP_PX = WEEK_PX
+
+/** 주차 칸 위 손수 가로 막대와 그 상자 — 상자 scrollLeft 를 잡는 얇은 손잡이(지금 horizontal_scrollbar 와 같은 동작: 손잡이 끌기 ·
+ *  길 누르기 · 상자를 옮기면 손잡이가 따라감). 키보드는 ← → · Home · End. 상자 자리(scrollLeft)는 화면 값 칸에 둔다. */
+function ScrollRegion(props: {
+  screen: string
+  holdKey: string
+  offset: number
+  label: string
+  children: ReactNode
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const track = useRef<HTMLDivElement>(null)
+  const id = useId()
+  const [thumb, setThumb] = useState({ left: 0, width: 0, ratio: 0 })
+  const measure = useCallback(() => {
+    const element = box.current
+    const rail = track.current
+    if (!element || !rail) return
+    const visible = element.clientWidth
+    const total = element.scrollWidth
+    const railWidth = rail.clientWidth
+    if (total <= visible || railWidth <= 0) {
+      setThumb((before) => (before.width === 0 ? before : { left: 0, width: 0, ratio: 0 }))
+      return
+    }
+    const width = Math.max(40, (visible / total) * railWidth)
+    const ratio = element.scrollLeft / (total - visible)
+    const left = ratio * (railWidth - width)
+    setThumb((before) => (before.left === left && before.width === width ? before : { left, width, ratio }))
+  }, [])
+  // 탭을 다녀오면 옮겨 둔 자리 그대로.
+  useLayoutEffect(() => {
+    const element = box.current
+    if (!element) return
+    const held = readScreenValue(props.screen, props.holdKey, 0)
+    if (element.scrollLeft !== held) element.scrollLeft = held
+    measure()
+  }, [props.screen, props.holdKey, measure])
+  useEffect(() => {
+    const element = box.current
+    const rail = track.current
+    if (!element || !rail) return
+    // 상자 · 길 · 표(주차 수가 바뀌면 표 폭이 바뀐다)의 크기가 바뀌면 손잡이를 다시 잰다.
+    const observer = new ResizeObserver(() => measure())
+    observer.observe(element)
+    observer.observe(rail)
+    if (element.firstElementChild) observer.observe(element.firstElementChild)
+    return () => observer.disconnect()
+  }, [measure])
+  const moveTo = (clientX: number, grab: number) => {
+    const element = box.current
+    const rail = track.current
+    if (!element || !rail) return
+    const room = rail.clientWidth - thumb.width
+    if (room <= 0) return
+    const ratio = Math.min(1, Math.max(0, (clientX - rail.getBoundingClientRect().left - grab) / room))
+    element.scrollLeft = ratio * (element.scrollWidth - element.clientWidth)
+  }
+  const nudge = (to: number | 'start' | 'end') => {
+    const element = box.current
+    if (!element) return
+    if (to === 'start') element.scrollLeft = 0
+    else if (to === 'end') element.scrollLeft = element.scrollWidth
+    else element.scrollLeft += to
+  }
+  return (
+    <div className="stc-week-region">
+      <div className="stc-week-scrollbar-row" style={{ paddingLeft: props.offset }}>
+        <div
+          ref={track}
+          className="stc-week-scrollbar"
+          data-testid="stc-week-scrollbar"
+          role="scrollbar"
+          aria-controls={id}
+          aria-label={props.label}
+          aria-orientation="horizontal"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(thumb.ratio * 100)}
+          tabIndex={thumb.width > 0 ? 0 : -1}
+          style={{ height: SCROLLBAR_PX }}
+          data-idle={thumb.width === 0 || undefined}
+          onKeyDown={(event) => {
+            const moves: Record<string, number | 'start' | 'end'> = { ArrowLeft: -STEP_PX, ArrowRight: STEP_PX, Home: 'start', End: 'end' }
+            const to = moves[event.key]
+            if (to === undefined) return
+            event.preventDefault()
+            nudge(to)
+          }}
+          onPointerDown={(event) => {
+            if (event.target !== event.currentTarget) return
+            moveTo(event.clientX, thumb.width / 2)
+          }}
+        >
+          {thumb.width > 0 ? (
+            <div
+              className="stc-week-scrollbar-thumb"
+              style={{ width: thumb.width, transform: `translateX(${thumb.left}px)` }}
+              onPointerDown={(event) => {
+                const grab = event.clientX - event.currentTarget.getBoundingClientRect().left
+                event.currentTarget.setPointerCapture(event.pointerId)
+                const move = (next: PointerEvent) => moveTo(next.clientX, grab)
+                const up = () => {
+                  window.removeEventListener('pointermove', move)
+                  window.removeEventListener('pointerup', up)
+                }
+                window.addEventListener('pointermove', move)
+                window.addEventListener('pointerup', up)
+              }}
+            />
+          ) : null}
+        </div>
+      </div>
+      <div
+        id={id}
+        className="stc-week"
+        ref={box}
+        data-testid="stc-week-table"
+        onScroll={(event) => {
+          writeScreenValue(props.screen, props.holdKey, event.currentTarget.scrollLeft)
+          measure()
+        }}
+      >
+        {props.children}
+      </div>
+    </div>
+  )
+}
 
 function boundaryWidth(column: number): number {
   return Math.max(1, OUTER_PX - column * 0.16)
@@ -23,15 +156,7 @@ function boundary(column: number): CSSProperties {
 
 export function WeekTable(props: { screen: string; name: string; table: WeekTablePayload; label: string }) {
   const { table } = props
-  const scroller = useRef<HTMLDivElement>(null)
   const key = `${props.name}.scrollLeft`
-
-  useLayoutEffect(() => {
-    const element = scroller.current
-    if (!element) return
-    const held = readScreenValue(props.screen, key, 0)
-    if (element.scrollLeft !== held) element.scrollLeft = held
-  }, [props.screen, key])
 
   const lefts = table.widths.reduce<number[]>((acc, _width, index) => {
     acc.push(index === 0 ? 0 : (acc[index - 1] ?? 0) + (table.widths[index - 1] ?? 0))
@@ -42,12 +167,7 @@ export function WeekTable(props: { screen: string; name: string; table: WeekTabl
   const last = table.columns.length - 1
 
   return (
-    <div
-      className="stc-week"
-      ref={scroller}
-      data-testid="stc-week-table"
-      onScroll={(event) => writeScreenValue(props.screen, key, event.currentTarget.scrollLeft)}
-    >
+    <ScrollRegion screen={props.screen} holdKey={key} offset={frozen} label="주차별 데이터 가로 스크롤">
       <table aria-label={props.label} style={{ width: total, minWidth: total }}>
         <colgroup>
           {table.widths.map((width, index) => (
@@ -111,6 +231,6 @@ export function WeekTable(props: { screen: string; name: string; table: WeekTabl
           })}
         </tbody>
       </table>
-    </div>
+    </ScrollRegion>
   )
 }

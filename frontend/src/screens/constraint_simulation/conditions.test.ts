@@ -4,6 +4,7 @@ import {
   applyPatch,
   conditionSearch,
   halfUp,
+  handedProcess,
   pickEnd,
   pickHeld,
   pickStart,
@@ -63,5 +64,24 @@ describe('제약 시뮬레이션 조건', () => {
   it('반 올림은 숫자 칸과 같다', () => {
     expect(halfUp(109.5)).toBe(110)
     expect(halfUp(108.49)).toBe(108)
+  })
+})
+
+describe('주소 넘겨받기', () => {
+  it('이 화면 주소의 ?process= 만 넘겨받은 공정이다', () => {
+    expect(handedProcess('/constraint_simulation?process=A%20B', '/constraint_simulation')).toBe('A B')
+    expect(handedProcess('/constraint_simulation/?process=A', '/constraint_simulation')).toBe('A')
+    expect(handedProcess('/constraint_simulation', '/constraint_simulation')).toBeNull()
+    expect(handedProcess('/process_capa_detail?process=A', '/constraint_simulation')).toBeNull()
+  })
+  it('살아 있는 방문이면 방문 표지와 공식 고정 표지를 싣는다', () => {
+    const arrival = { process: 'A', token: 't1', locked: true, visit: 1 }
+    const search = new URLSearchParams(conditionSearch(SOURCE, { ...EMPTY_CONDITIONS, process: 'A' }, 'light', 'A', arrival))
+    expect(search.get('handed')).toBe('t1')
+    expect(search.get('locked')).toBe('1')
+    const plain = new URLSearchParams(conditionSearch(SOURCE, { ...EMPTY_CONDITIONS, process: 'A' }, 'light', 'A', { ...arrival, locked: false }))
+    expect(plain.get('handed')).toBe('t1')
+    expect(plain.has('locked')).toBe(false)
+    expect(new URLSearchParams(conditionSearch(SOURCE, EMPTY_CONDITIONS, 'light', null)).has('handed')).toBe(false)
   })
 })

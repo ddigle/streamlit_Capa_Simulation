@@ -46,6 +46,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from capa_simulation.api import calc_entry
+from capa_simulation.api.constraint_simulation_text import locked_arrival_full, locked_arrival_short
 
 if TYPE_CHECKING:
     from capa_simulation.api.calc_entry import CalcSource
@@ -91,6 +92,11 @@ class Asked:
     upeh: int | None = None
     mode: str = "constraint"
     schedule: Any = None
+    # 주소로 넘겨받은 공정의 방문 표지(공정 Capa 상세 머리 링크 `?process=` — 그 방문 동안 같은 값). 넘겨받은
+    # 공정이 선택지에 없으면 이 표지로 사건 알림(CS-02)을 한 번 낸다(알림 id 가 표지에서 나와 다시 받아도 한 번).
+    handed: str | None = None
+    # HOME 칸으로 연 공정 Capa 상세(설비 「공식 고정」)의 머리 링크로 넘어온 그 공정 · 그 방문(CS-03).
+    locked: bool = False
 
 
 def _text(query: Mapping[str, str], name: str) -> str | None:
@@ -163,6 +169,8 @@ def parse(query: Any) -> Asked:
     return Asked(
         mode=mode,
         schedule=schedule,
+        handed=_text(query, "handed"),
+        locked=_flag(query, "locked") is True,
         process=_text(query, "process"),
         product=_text(query, "product"),
         start=_month(query, "start"),
@@ -264,6 +272,41 @@ class Built:
     resolved: dict[str, Any] = field(default_factory=dict)
     alerts: list[dict[str, Any]] = field(default_factory=list)
     main_notes: list[dict[str, Any]] = field(default_factory=list)
+
+
+def _handover_note(asked: Asked, opened: str | None, labels: Any) -> dict[str, Any]:
+    """CS-02 사건 알림 — `alerts.event_note` 와 같은 칸을 세션 없이(화면 · 주소는 이 화면). 알림 id 는 방문
+    표지 · 넘겨받은 공정에서 나와 같은 방문에서 다시 받아도 알림창에 한 번만 선다."""
+    from capa_simulation import alerts
+    from capa_simulation.components.state_alerts import missing_handover_text
+
+    label_of = labels.label if labels else str
+    missing = label_of(str(asked.process))
+    text = missing_handover_text(
+        missing, None if opened is None else label_of(opened), fallback="공정 없이"
+    )
+    entry = alerts.spec("CS-02")
+    plain = alerts.plain_text(text)
+    return _page_note(
+        {
+            "code": "CS-02",
+            "kind": entry.kind,
+            "level": entry.level,
+            "short": alerts.short_text(plain),
+            "full": plain,
+            "id": "cs02-" + alerts.fingerprint("CS-02", None, f"{asked.handed}|{asked.process}"),
+        }
+    )
+
+
+def _locked_arrival_label(asked: Asked, session: Any) -> str | None:
+    """HOME 칸으로 연 상세(설비 공식 고정)에서 넘어온 그 공정 · 그 방문이고 세션이 공식 발행 쌍이 아니면
+    세션 설비 시나리오 이름표 — 이 화면의 설비는 두 모드 모두 세션 설비 시나리오다(D6)."""
+    from capa_simulation.components.equipment_scenario_status import equipment_basis_label
+
+    if not asked.locked or session is None or session.is_official_pair:
+        return None
+    return str(equipment_basis_label(session))
 
 
 def _page_note(note: Mapping[str, Any], *, page: tuple[str, str] | None = None) -> dict[str, Any]:
@@ -839,6 +882,10 @@ def _after_entry(built: Built, **kw: Any) -> Built:  # noqa: C901, PLR0912, PLR0
     else:
         process = first_ready_process(plan_source, process_options) if process_options else None
     text_of = labels.unique_format_func(process_options) if labels else str
+    # ---- CS-02(넘겨받은 공정이 선택지에 없음) — 처음 열 때와 같은 기본 공정을 열고 이 방문 한 번의 사건 알림
+    # (지금 화면 `missing_handover_text(…, fallback="공정 없이")` — 알림창 · 패널은 평문).
+    if asked.handed is not None and asked.process is not None and asked.process not in process_options:
+        built.alerts.append(_handover_note(asked, process, labels))
     from capa_simulation.components.literal_markdown import literal_markdown
     from capa_simulation.components.process_field import NO_PROCESS_VALUE
 
@@ -859,15 +906,19 @@ def _after_entry(built: Built, **kw: Any) -> Built:  # noqa: C901, PLR0912, PLR0
     )
     eq_scope = equipment_scope(session) if session is not None else None
 
-    # ---- CS-03(공식 고정 상세에서 온 방문) — 새 화면은 그 길을 아직 잇지 않아 늘 「해소」 다.
+    # ---- CS-03(공식 고정 상세에서 온 방문) — 그 공정 · 그 방문(브라우저가 `locked` 로 알림)이고 세션 설비
+    # 시나리오가 공식 발행 쌍이 아니면 참이다(지금 locked_arrival_label · report_locked_arrival).
+    locked_label = _locked_arrival_label(asked, session)
     built.alerts.append(
         _page_note(
             alerts.state_note(
                 "CS-03",
                 scope=None if eq_scope is None else {**eq_scope.scope, "process": process},
                 scope_label="" if eq_scope is None else eq_scope.label,
-                content=None,
-                active=False,
+                content=None if locked_label is None else [process, asked.handed or ""],
+                active=locked_label is not None,
+                text=None if locked_label is None else locked_arrival_short(locked_label),
+                full=None if locked_label is None else locked_arrival_full(locked_label),
                 pageless=True,
             )
         )
@@ -1736,4 +1787,18 @@ def no_revision_blocks(database: str, selected: tuple[int, int]) -> dict[str, An
     }
 
 
-ROUTES: Final[tuple[Route, ...]] = (Route(PATH, view_route, methods=["GET"]),)
+def schedule_view_route(request: Request) -> JSONResponse:
+    """지문 판 — 「개조 일정」 모드 묶음(질의 `mode=schedule` 과 같은 창구). 지문 등록표가 덩이를 경로로 가르므로
+    (`api.path`) 모드를 경로로 든 자리 하나를 둔다 — 화면은 쓰지 않는다."""
+    from urllib.parse import urlencode
+
+    params = [(key, value) for key, value in request.query_params.multi_items() if key != "mode"]
+    scope = dict(request.scope)
+    scope["query_string"] = urlencode([*params, ("mode", "schedule")]).encode("ascii")
+    return view_route(Request(scope, request.receive))
+
+
+ROUTES: Final[tuple[Route, ...]] = (
+    Route(PATH, view_route, methods=["GET"]),
+    Route(f"{PATH}/schedule", schedule_view_route, methods=["GET"]),
+)

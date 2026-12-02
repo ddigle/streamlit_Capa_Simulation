@@ -4,7 +4,7 @@
 // 조건은 이 탭 메모리에만 두고(결정 7 — 저장하지 않음) 요청마다 질의로 보낸다. 수 · 글 · 그림은 모두 서버 덩이다(결정 4).
 // 고른 달은 두 그림이 함께 짚는다 — 누르면 그 달로 다시 받는다(달 짚기가 그림에 구워짐).
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiError, getJson } from '../../api/client.ts'
 import type { AlertNote, Conditions as ShellConditions } from '../../api/types.ts'
 import { PlotlyFigure, useDocumentTheme, type ChartPress, type FigurePayload } from '../../charts/index.ts'
@@ -24,6 +24,8 @@ import {
   pointMonth,
   settleMonth,
   applyPatch,
+  handedProcess,
+  type Arrival,
   type Conditions,
   type Patch,
 } from './conditions.ts'
@@ -45,6 +47,7 @@ import { useDraftMarkText } from '../../state/draftSource.ts'
 
 const SCREEN = 'constraint_simulation'
 const TITLE = '제약 시뮬레이션'
+
 const CARD = 'constraint_simulation'
 const PATH = '/views/constraint-simulation'
 /** 공용 공정 출처 이름(하나 따라감 — 지금 shared_process.FOLLOWERS 의 「제약 시뮬레이션」). */
@@ -58,13 +61,6 @@ function subscribeAddress(notify: () => void): () => void {
 
 function currentAddress(): string {
   return `${window.location.pathname}${window.location.search}`
-}
-
-/** 이 화면 주소의 넘겨받은 공정(`?process=` — 지금 links 의 constraint_simulation 인자). 이 화면 주소가 아니거나 없으면 null. */
-export function addressProcess(address: string): string | null {
-  const [path, query = ''] = address.split('?')
-  if (path?.replace(/\/+$/, '') !== `/${SCREEN}`) return null
-  return new URLSearchParams(query).get('process')?.trim() || null
 }
 
 type Option<T> = { value: T; text: string }
@@ -235,28 +231,55 @@ export default function ConstraintSimulation() {
   // 보유 호기 고름은 공정마다 — 질의에는 지금 공정 몫만 싣는다. 공정은 서버가 정한 값(되받은 값)을 쓴다.
   const [lastProcess, setLastProcess] = useScreenValue<string | null>(SCREEN, 'resolved.process', null)
   const process = conditions.process ?? lastProcess
+  // 주소 넘겨받기(공정 Capa 상세 머리 링크 `?process=`) — 들어온 길이 이긴다. 방문은 이 화면에 들어올 때마다 하나(다른 화면에
+  // 다녀오면 새 방문 — 지금 page_visit). 넘겨받은 공정은 한 번 적용하고 주소에서 지운다(지금 CONSTRAINT_QUERY_SEEN_KEY — 같은
+  // 방문의 다음 회차 · 탭 줄로 돌아옴이 다시 적용하지 않게). 다른 공정을 고르면 방문 표지가 걷힌다(CS-03 해소).
+  const address = useSyncExternalStore(subscribeAddress, currentAddress)
+  const entered = useRef(false)
+  const visitRef = useRef({ here: false, visit: 0 })
+  const [visit, setVisit] = useState(0)
+  const [arrival, setArrival] = useState<Arrival | null>(null)
+  // 넘겨받은 주소를 아직 적용하지 않은 동안은 묻지 않는다 — 기본 공정 계산을 한 번 더 하지 않게.
+  const [appliedAddress, setAppliedAddress] = useState<string | null>(null)
+  const pending = handedProcess(address, `/${SCREEN}`) !== null && appliedAddress !== address
+  useEffect(() => {
+    const path = `/${SCREEN}`
+    if (address.split('?')[0]?.replace(/\/+$/, '') !== path) return
+    let current = visitRef.current.visit
+    if (!visitRef.current.here) {
+      current += 1
+      visitRef.current = { here: true, visit: current }
+      setVisit(current)
+    }
+    const handed = handedProcess(address, path)
+    if (handed) {
+      // 공용 공정 따라가기는 이번 값을 본 것으로 친다(지금 follow_single entered — 넘겨받은 공정이 이긴다).
+      entered.current = true
+      const locked = readScreenValue<string | null>(SCREEN, 'locked_from', null) === handed
+      writeScreenValue(SCREEN, 'locked_from', null)
+      setArrival({ process: handed, token: `${Date.now().toString(36)}-${current}`, locked, visit: current })
+      setConditions(applyPatch(readScreenValue<Conditions>(SCREEN, 'conditions', EMPTY_CONDITIONS), { process: handed }))
+      setAppliedAddress(address)
+      window.history.replaceState(null, '', path)
+    }
+    // 화면을 떠나면(숨음 — 다른 탭) 방문이 끝난다.
+    return () => {
+      visitRef.current = { ...visitRef.current, here: false }
+    }
+  }, [address, setConditions])
+  // 다른 공정을 고르거나(되돌아와도 다시 서지 않는다) 방문이 끝나면 넘겨받은 표지를 걷는다(지금 locked_arrival_label 의 pop).
+  if (arrival && ((process !== null && arrival.process !== process) || arrival.visit !== visit)) setArrival(null)
+  const live = arrival && arrival.visit === visit && arrival.process === process ? arrival : null
   // 탭 편집본 표지(저장 전 적용 편집)가 바뀌면 계산 대상(draft · revision)을 다시 고른다.
   const draft = useDraftMarkText()
   const search = useMemo(
-    () => conditionSearch({ revision, period }, conditions, theme, process),
+    () => conditionSearch({ revision, period }, conditions, theme, process, live),
     // oxlint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies -- draft 는 conditionSearch 가 읽는 표지(계산 대상)다.
-    [revision, period, conditions, theme, process, draft],
+    [revision, period, conditions, theme, process, live, draft],
   )
-  const view = useConstraintView(search, resolved)
+  const view = useConstraintView(search, resolved && !pending)
   const data = view.data
   const meta = data?.meta.resolved
-
-  // 넘겨받은 공정(주소 `process` — 공정 Capa 상세 머리 링크)이 이긴다 — 그 공정을 고르고 공용 공정 따라가기는 이번 값을 본 것으로
-  // 친다(지금 follow_single entered). 같은 주소가 다시 와도(탭 줄로 돌아옴) 고른 공정을 덮지 않는다.
-  const address = useSyncExternalStore(subscribeAddress, currentAddress)
-  const entered = useRef(false)
-  useEffect(() => {
-    const wanted = addressProcess(address)
-    if (!wanted) return
-    entered.current = true
-    const held = readScreenValue<Conditions>(SCREEN, 'conditions', EMPTY_CONDITIONS)
-    if (held.process !== wanted) setConditions(applyPatch(held, { process: wanted }))
-  }, [address, setConditions])
 
   // 공용 공정 하나 따라가기 — 값이 바뀐 뒤 이 화면이 처음 보인 때, 공용 값이 하나이고 이 목록에 있으면 그 공정을 연다(여럿이면 보던
   // 공정). 바깥 틀 표지(그린 선택지 · 지금 공정)도 적는다.

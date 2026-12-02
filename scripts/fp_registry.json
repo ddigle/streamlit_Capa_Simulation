@@ -2814,6 +2814,89 @@
       ]
      },
      "today": "free"
+    },
+    {
+     "id": "constraint_simulation/schedule.conditions",
+     "kind": "items",
+     "apptest": {
+      "source": "conditions",
+      "session": {
+       "constraint_sim_mode": "schedule"
+      }
+     },
+     "producer": "「개조 일정」 모드 조회 조건 패널 — 제약 영향 모드와 같은 줄(시나리오 · 조회기간 · 설비 시나리오 · 공정)",
+     "api": {
+      "path": "/api/v1/views/constraint-simulation/schedule",
+      "block": "constraint_simulation/conditions"
+     },
+     "today": "free"
+    },
+    {
+     "id": "constraint_simulation/schedule.card",
+     "kind": "items",
+     "apptest": {
+      "source": "card",
+      "label": "제약 시뮬레이션 조건",
+      "session": {
+       "constraint_sim_mode": "schedule"
+      }
+     },
+     "producer": "「개조 일정」 모드 조건 카드(modification_schedule_view — 대수 · 기간 · 동시 상한 · 시작 · 기한 · 여유 · 목적)",
+     "api": {
+      "path": "/api/v1/views/constraint-simulation/schedule",
+      "block": "constraint_simulation/card"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "constraint_simulation/schedule.kpis",
+     "kind": "metrics",
+     "apptest": {
+      "source": "metrics",
+      "session": {
+       "constraint_sim_mode": "schedule"
+      }
+     },
+     "producer": "services.modification_schedule → components.modification_schedule_view.render_schedule_kpis(요약 넷)",
+     "api": {
+      "path": "/api/v1/views/constraint-simulation/schedule",
+      "block": "constraint_simulation/kpis"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "constraint_simulation/schedule.chart",
+     "kind": "figure",
+     "apptest": {
+      "source": "figure",
+      "order": 0,
+      "session": {
+       "constraint_sim_mode": "schedule"
+      }
+     },
+     "producer": "components.modification_schedule_view 개조 일정 그래프(차수 막대 · 개조 전 · 뒤)",
+     "api": {
+      "path": "/api/v1/views/constraint-simulation/schedule",
+      "block": "constraint_simulation/chart"
+     },
+     "today": "depends"
+    },
+    {
+     "id": "constraint_simulation/schedule.alerts",
+     "kind": "alerts",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page",
+      "session": {
+       "constraint_sim_mode": "schedule"
+      }
+     },
+     "producer": "「개조 일정」 모드 알림 — SB-19 · SB-20 · CS-03 · CS-06 · CS-05(두 모드가 같은 함수)",
+     "api": {
+      "path": "/api/v1/views/constraint-simulation/schedule",
+      "block": "constraint_simulation/alerts"
+     },
+     "today": "depends"
     }
    ]
   },
