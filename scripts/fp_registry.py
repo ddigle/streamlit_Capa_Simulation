@@ -56,12 +56,18 @@ APPTEST_SOURCES: Final = frozenset(
     # 고르기 상자 하나의 선택지 글(위젯 key 로 찾음 — 보이는 이름표 `format_func` 를 입힌 글) ·
     # 내려받기 단추 파일 이름(그린 차례).
     | {"options", "downloads"}
+    # 글 잎의 ⓘ 풍선 글(보이는 글로 찾음) · 고른 값(위젯 key 마다 이름표 · 보이는 값 · 잠김 —
+    # F7) · 라디오 선택지와 곁 글.
+    | {"help", "picks", "choices"}
 )
 # 새 서버 응답 덩이 안에서 React 가 그리는 자리를 지금 앱 덩이 꼴로 바꾸는 칸
 # (`fp_api.shape_payload`).
 API_SHAPES: Final = frozenset(
     {"view", "path", "block", "columns", "pick", "item_field", "records", "filter", "drop"}
     | {"figure_long", "join", "text", "query"}
+    # 고른 칸 글 목록(`fields`) · 고른 값 줄(`picks` — F7) · 다른 덩이에서 읽는 열 글
+    # (`column_texts` — React 가 그 열을 다른 덩이 글로 그리는 편집 표).
+    | {"fields", "picks", "column_texts"}
 )
 # 컴포넌트 자료에서 뜨는 몫 — 그리드 껍데기 본문(`body`) · feed 의 편집 범위 글(`scope`).
 COMPONENT_PARTS: Final = frozenset({"body", "scope"})
@@ -260,6 +266,8 @@ def _apptest_problems(block: BlockSpec) -> list[str]:
         return ["session 은 세션 칸 이름 → 값 객체여야 한다(그 값으로 화면을 다시 그려 뜬다)"]
     # component — 기준 정보는 name · part(그리드 껍데기 본문 · 편집 범위), 생산 계획은 name ·
     # key(마운트 key), 시나리오 관리는 name · columns(행 칸 이름 목록), Space 현황은 key 만.
+    if source == "component" and block.apptest.get("items") and not block.apptest.get("name"):
+        return ["component items(목록 칸)는 name(부품 이름)이 있어야 한다"]
     if source == "component" and not (
         block.apptest.get("key")
         or (
@@ -280,4 +288,12 @@ def _apptest_problems(block: BlockSpec) -> list[str]:
         return ["texts 는 contains(찾을 글 조각)가 있어야 한다"]
     if source == "options" and not block.apptest.get("key"):
         return ["options 는 key(고르기 상자 위젯 key)가 있어야 한다"]
+    if source == "help" and not block.apptest.get("of"):
+        return ["help 는 of(풍선이 달린 글 잎의 보이는 글)가 있어야 한다"]
+    if source == "picks" and not isinstance(block.apptest.get("keys"), list):
+        return ["picks 는 keys(위젯 key 목록)가 있어야 한다"]
+    if source == "choices" and not block.apptest.get("key"):
+        return ["choices 는 key(라디오 위젯 key)가 있어야 한다"]
+    if block.api is not None and "picks" in block.api and block.kind != "items":
+        return ["api picks 는 items 덩이에만 쓴다"]
     return []

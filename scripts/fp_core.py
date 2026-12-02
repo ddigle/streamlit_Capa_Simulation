@@ -436,6 +436,39 @@ def default_number_text(value: float | int) -> str:
     return "0" if body == "-0" else body
 
 
+def number_cell_without_format(value: Any, step: Any) -> str | None:
+    """꼴(format) 없는 수 칸(`NumberColumn(step=1)` 등 — Admin 표시순서 편집 표). Streamlit 프런트는
+    걸음에서 소수 자리를 정해(걸음 1 → 0자리) 수를 보이므로 정수 걸음 · 정수 값은 쉼표 없는 정수
+    글이다. 걸음이 없으면 기본 수 꼴(`default_number_text`), 정수 걸음에 정수 아닌 값 · 소수 걸음은
+    흉내 내지 않는다(None)."""
+    number = canon(value)
+    if number is None:
+        return ""
+    if not isinstance(number, (int, float)) or isinstance(number, bool):
+        return None
+    if step is None:
+        return default_number_text(number)
+    step_value = canon(step)
+    if isinstance(step_value, int) and not isinstance(step_value, bool) and isinstance(number, int):
+        return str(number)
+    return None
+
+
+def shown_value(value: Any) -> str:
+    """위젯 값 하나의 견줄 글(고른 값 덩이 — 지금 앱 위젯 값 · 새 서버 화면 상태 칸을 같은 꼴로).
+    빈 값은 빈 글, 참 거짓은 True · False, 정수꼴 실수는 정수(120.0 ↔ 120), 날짜는 ISO 글."""
+    shown = canon(value)
+    if shown is None:
+        return ""
+    if isinstance(shown, bool):
+        return "True" if shown else "False"
+    if isinstance(shown, float):
+        return repr(shown)
+    if isinstance(shown, (list, dict)):
+        return dumps(shown)
+    return str(shown)
+
+
 def browser_cell_text(value: Any, config: Mapping[str, Any] | None) -> str | None:
     """칸 설정 하나로 지은 보이는 글. 모르는 꼴이면 None. 칸 설정이 없는 수 값은 Streamlit 기본
     수 꼴(`default_number_text`)이다."""
@@ -460,7 +493,9 @@ def browser_cell_text(value: Any, config: Mapping[str, Any] | None) -> str | Non
         return "" if label is None else str(label)
     if kind == "number":
         fmt = type_config.get("format")
-        return printf_cell(value, str(fmt)) if isinstance(fmt, str) else None
+        if isinstance(fmt, str):
+            return printf_cell(value, str(fmt))
+        return number_cell_without_format(value, type_config.get("step"))
     if kind in ("datetime", "date"):
         fmt = type_config.get("format")
         return moment_cell(value, str(fmt)) if isinstance(fmt, str) else None

@@ -746,3 +746,94 @@ def test_condition_blocks_are_read_from_the_rows_react_draws() -> None:
         "시나리오", "DEMO · r3", "조회기간", "적용", "26.01 → 28.12",
         "공정 필터", "히트맵", "핵심 공정",
     ]  # fmt: skip
+
+
+def test_fields_picks_and_column_texts_shapes() -> None:
+    """4차 넓히기 — `fields`(고른 칸 글, 빈 칸은 뺌) · `picks`(고른 값 줄 [이름표, 보이는 값,
+    잠김] — 선택지 이름표 · [값, 이름표] 짝 · 목록 값 · 빈 값의 fallback · 다른 칸으로 잠김) ·
+    `column_texts`(React 가 그 열을 다른 덩이 글로 그리는 편집 표)."""
+    shape = fp_api.shape_payload
+    heading = {"caption": "공용 버전 v1", "mark": {"text": "밖 2건", "help": None}, "csv": None}
+    assert shape(_spec({"fields": ["caption", "mark.text", "mark.help", "csv", "없음"]}, "text"),
+                 heading) == {"items": ["공용 버전 v1", "밖 2건"]}  # fmt: skip
+    card = {
+        "product": {"label": "제약 제품", "value": "DEMO-A", "disabled": False},
+        "period": {"start_label": "시작", "start": 202611, "disabled": True,
+                   "options": [{"value": 202611, "text": "26.11"}]},
+        "general": {"input_label": "기준", "value": None, "fallback": 110},
+        "held": {"label": "보유", "value": ["U1", "U2"],
+                 "options": [{"value": "U1", "text": "U1 · 1"}, {"value": "U2", "text": "U2 · 1"}]},
+        "upeh": {"percent": 100, "start": 202611, "options": [[202611, "26.11"]]},
+    }  # fmt: skip
+    picks = [
+        {"label": "product.label", "value": "product.value", "disabled": "product.disabled"},
+        {"label": "period.start_label", "value": "period.start", "options": "period.options",
+         "disabled": "period.disabled"},
+        {"label": "general.input_label", "value": "general.value", "fallback": "general.fallback"},
+        {"label": "held.label", "value": "held.value", "options": "held.options"},
+        {"label": "=UPEH 시작", "value": "upeh.start", "options": "upeh.options",
+         "disabled": {"at": "upeh.percent", "equals": 100}},
+        {"label": "없는.label", "value": "없는.value"},
+    ]  # fmt: skip
+    assert shape(_spec({"picks": picks}, "items"), card) == {
+        "items": [
+            ["제약 제품", "DEMO-A", "False"],
+            ["시작", "26.11", "True"],
+            ["기준", "110", "False"],
+            ["보유", "U1 · 1 | U2 · 1", "False"],
+            ["UPEH 시작", "26.11", "True"],
+        ]
+    }
+    table = {"columns": [{"name": "공정", "label": "공정"}, {"name": "그룹", "label": "그룹"}],
+             "rows": [["A", None], ["B", "PKG"]]}  # fmt: skip
+    envelope = {"s/heading": {"texts": ["가 (A)", "B"]}}
+    wanted = {"공정": {"block": "s/heading", "pick": ["texts"]}}
+    shaped = shape(_spec({"column_texts": wanted}), table, envelope)
+    assert shaped["rows"] == [
+        [{"value": "A", "text": "가 (A)"}, None],
+        [{"value": "B", "text": "B"}, "PKG"],
+    ]
+    assert shape(_spec({"column_texts": wanted}), table, {})["rows"] == table["rows"]
+    spec = fp_registry.BlockSpec(
+        id="s/x", kind="table", screen="s", owner="screen", state="first", apptest={},
+        producer="", api={"view": "v", "text": "js_string"}, normalize={"display": True},
+    )  # fmt: skip
+    block = fp_api.table_payload(spec, shaped, True)
+    assert block["values"]["display"][1:] == [["가 (A)", ""], ["B", "PKG"]]
+
+
+def test_number_column_without_format_and_widget_value_text() -> None:
+    """꼴 없는 수 칸(걸음 1 정수 — Admin 표시순서 편집 표)은 쉼표 없는 정수 글, 걸음이 없으면 기본
+    수 꼴, 흉내 내지 못하는 꼴은 None. 고른 값 글은 정수꼴 실수를 정수로(120.0 ↔ 120)."""
+    config = {"type_config": {"type": "number", "min_value": 1, "step": 1}}
+    assert fp_core.browser_cell_text(3, config) == "3"
+    assert fp_core.browser_cell_text(None, config) == ""
+    assert fp_core.browser_cell_text(1.5, config) is None
+    assert fp_core.browser_cell_text(1.25, {"type_config": {"type": "number"}}) == "1.25"
+    assert fp_core.browser_cell_text(0.5, {"type_config": {"type": "number", "step": 0.1}}) is None
+    values = (120.0, 120, None, True, 1.5, dt.date(2026, 11, 2))
+    assert [fp_core.shown_value(v) for v in values] == [
+        "120", "120", "", "True", "1.5", "2026-11-02",
+    ]  # fmt: skip
+
+
+def test_registry_problems_know_the_new_sources() -> None:
+    """새 찾는 법(help · picks · choices · component items)과 api picks 의 꼴 어긋남을 짚는다."""
+    data = json.loads(fp_registry.REGISTRY_PATH.read_text(encoding="utf-8"))
+    screen = next(item for item in data["screens"] if item["id"] == "static_capa")
+    for block_id, apptest, api, kind in (
+        ("static_capa/h", {"source": "help"}, None, "text"),
+        ("static_capa/p", {"source": "picks"}, None, "items"),
+        ("static_capa/c", {"source": "choices"}, None, "items"),
+        ("static_capa/i", {"source": "component", "items": "options", "key": "k"}, None, "items"),
+        ("static_capa/k", {"source": "title"}, {"view": "v", "picks": []}, "text"),
+    ):
+        screen["blocks"].append(
+            {"id": block_id, "kind": kind, "apptest": apptest, "api": api, "today": "free"}
+        )
+    found = fp_registry.problems(fp_registry.parse(data))
+    assert any("static_capa/h" in line and "of" in line for line in found)
+    assert any("static_capa/p" in line and "keys" in line for line in found)
+    assert any("static_capa/c" in line and "key" in line for line in found)
+    assert any("static_capa/i" in line and "name" in line for line in found)
+    assert any("static_capa/k" in line and "items" in line for line in found)

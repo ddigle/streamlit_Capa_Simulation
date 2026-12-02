@@ -342,7 +342,8 @@ def file_payload(spec: fp_registry.BlockSpec, payload: Any) -> fp_core.Block:
 # --------------------------------------------------------------------------- 응답 자리 → 덩이 꼴
 # React 가 그리는 자료는 화면 상태 덩이(여러 칸이 든 사전) 안에 있기도 하다. 등록표 `api` 칸으로 그
 # 자리를 지금 앱 덩이와 같은 꼴로 바꾼다 — 지문에만 쓰는 덩이를 따로 짓지 않고 화면이 읽는 자료를
-# 그대로 맞대려고(F1 · F3). 차례: pick → item_field → records → filter · drop → figure_long → join.
+# 그대로 맞대려고(F1 · F3). 차례: pick → fields · picks · column_texts → item_field → records →
+# filter · drop → figure_long → join.
 _ABSENT: Final = object()
 
 
@@ -494,9 +495,97 @@ def condition_items(payload: Any) -> Any:
     return {**payload, "items": items}
 
 
-def shape_payload(spec: fp_registry.BlockSpec, payload: Any) -> Any:
+def _option_text(value: Any, options: Any, entry: Mapping[str, Any]) -> str:
+    """고른 값 하나의 보이는 이름표 — 선택지(사전이면 `match` 칸(기본 value)이 같은 것의 `text`
+    칸(기본 text), 글이면 그 글)에서 찾고, 없으면 값 글(`fp_core.shown_value`)."""
+    match = str(entry.get("match", "value"))
+    field = str(entry.get("text", "text"))
+    for option in options if isinstance(options, list) else []:
+        if isinstance(option, list) and len(option) == 2:
+            # [값, 이름표] 짝(UPEH 적용 달 선택지).
+            if fp_core.canon(option[0]) == fp_core.canon(value):
+                return str(option[1])
+        elif isinstance(option, Mapping):
+            if fp_core.canon(option.get(match)) == fp_core.canon(value):
+                return str(option.get(field, ""))
+        elif fp_core.canon(option) == fp_core.canon(value):
+            return str(option)
+    return fp_core.shown_value(value)
+
+
+def _picks(spec: fp_registry.BlockSpec, payload: Any, entries: Any) -> dict[str, Any]:
+    """고른 값 줄(F7 — 지금 앱 `picks` 의 짝) — 칸마다 [이름표, 보이는 값, 잠김]. 칸 `label`(자리,
+    `=글` 은 그 글 그대로 — React 가 숨긴 이름표 등) · `value`(자리 — 비면 `fallback` 자리) ·
+    `options`(선택지 자리 — 있으면 값을 그 이름표로, 목록 값은 「 | 」 로 이음) · `disabled`(자리 ·
+    `=True` · `{at, equals}`). 이름표 자리가 없으면 그 줄은 없다(지금 앱 쪽 없는 key 를 건너뜀과
+    같음)."""
+    if not isinstance(entries, list):
+        raise ContractError(f"{spec.id}: api picks 는 칸 목록이어야 한다")
+    rows: list[list[str]] = []
+    for entry in entries:
+        label_path = str(entry["label"])
+        label = label_path[1:] if label_path.startswith("=") else _at(payload, label_path)
+        if label is _ABSENT or label is None:
+            continue
+        value = _at(payload, str(entry["value"])) if entry.get("value") else None
+        value = None if value is _ABSENT else value
+        if value is None and entry.get("fallback"):
+            # React 수 칸이 빈 값일 때 보이는 값(`value ?? fallback` — 제약 시뮬레이션 기준 확보율).
+            spare = _at(payload, str(entry["fallback"]))
+            value = None if spare is _ABSENT else spare
+        if entry.get("options"):
+            options = _at(payload, str(entry["options"]))
+            if isinstance(value, list):
+                shown = " | ".join(_option_text(item, options, entry) for item in value)
+            else:
+                shown = "" if value is None else _option_text(value, options, entry)
+        else:
+            shown = fp_core.shown_value(value)
+        locked_spec = entry.get("disabled", "=False")
+        if isinstance(locked_spec, Mapping):
+            # React 가 다른 칸 값으로 잠그는 칸(UPEH 적용 달 — `percent === 100`).
+            seen = _at(payload, str(locked_spec["at"]))
+            locked = seen is not _ABSENT and fp_core.canon(seen) == fp_core.canon(
+                locked_spec.get("equals")
+            )
+        elif str(locked_spec).startswith("="):
+            locked = str(locked_spec)[1:] == "True"
+        else:
+            locked = bool(_at(payload, str(locked_spec)) not in (_ABSENT, None, False))
+        rows.append([str(label), shown, str(locked)])
+    return {"items": rows}
+
+
+def _column_texts(
+    spec: fp_registry.BlockSpec, payload: Any, wanted: Any, envelope: Mapping[str, Any] | None
+) -> Any:
+    """React 가 그 열을 다른 덩이의 글 목록(줄 차례)으로 그리는 편집 표(Admin 라인 그룹 「공정」 ←
+    process_group.heading `texts`) — 그 열 칸을 {value: 원래 값, text: 그 글} 로 바꾼다."""
+    if not isinstance(payload, Mapping) or not isinstance(payload.get("columns"), list):
+        raise ContractError(f"{spec.id}: column_texts 는 표 자료(columns · rows)에만 쓴다")
+    names = [str(c["name"]) if isinstance(c, Mapping) else str(c) for c in payload["columns"]]
+    rows = [list(row) for row in payload.get("rows") or []]
+    for column, where in (wanted or {}).items():
+        if column not in names:
+            raise ContractError(f"{spec.id}: column_texts 열 {column} 이 표에 없다")
+        texts: Any = (envelope or {}).get(str(where["block"]), _ABSENT)
+        for step in where.get("pick") or ():
+            texts = _step(texts, step) if texts is not _ABSENT else _ABSENT
+        if not isinstance(texts, list):
+            continue  # 그 덩이가 없으면 React 도 칸 값 글로 그린다(`column.texts?.[r] ?? text`)
+        at = names.index(column)
+        for index, row in enumerate(rows):
+            if index < len(texts) and texts[index] is not None:
+                row[at] = {"value": _cell_value(row[at]), "text": str(texts[index])}
+    return {**payload, "rows": rows}
+
+
+def shape_payload(
+    spec: fp_registry.BlockSpec, payload: Any, envelope: Mapping[str, Any] | None = None
+) -> Any:
     """등록표 `api` 칸대로 응답 덩이 자료를 덩이 꼴로 — `pick` 자리가 없으면 None(그 조건에 서지
-    않는 덩이). 조회 조건 덩이(지금 앱 쪽 `conditions`)는 보이는 글을 rows 에서 다시 짓는다."""
+    않는 덩이). 조회 조건 덩이(지금 앱 쪽 `conditions`)는 보이는 글을 rows 에서 다시 짓는다.
+    `envelope` 는 같은 응답의 덩이 전부(`column_texts` 가 다른 덩이 글을 읽을 때)."""
     api = spec.api or {}
     if (spec.apptest or {}).get("source") == "conditions":
         payload = condition_items(payload)
@@ -504,6 +593,18 @@ def shape_payload(spec: fp_registry.BlockSpec, payload: Any) -> Any:
         payload = _step(payload, step)
         if payload is _ABSENT:
             return None
+    if "fields" in api:
+        # 고른 칸(자리)마다 편 글 — 칸이 없거나 비면 뺀다(지금 앱 쪽 그 글 잎이 서지 않음과 같음).
+        texts: list[str] = []
+        for path in api["fields"]:
+            value = _at(payload, str(path))
+            if value is not _ABSENT:
+                texts.extend(_flat_texts(value))
+        payload = {"items": texts}
+    if "picks" in api:
+        payload = _picks(spec, payload, api["picks"])
+    if "column_texts" in api:
+        payload = _column_texts(spec, payload, api["column_texts"], envelope)
     if "item_field" in api:
         payload = {"items": [_joined(item, [api["item_field"]]) for item in _items(spec, payload)]}
     if "records" in api:
@@ -686,7 +787,7 @@ def capture(
         for spec in specs:
             name = str((spec.api or {}).get("block") or spec.id)
             if name in envelope:
-                shaped = shape_payload(spec, envelope[name])
+                shaped = shape_payload(spec, envelope[name], envelope)
                 if shaped is not None:
                     done.blocks[spec.id] = block_from_payload(spec, shaped, keep=keep)
     return done

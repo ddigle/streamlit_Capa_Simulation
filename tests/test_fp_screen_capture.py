@@ -233,6 +233,15 @@ def resolve(
         if wanted == "table":
             frames = [leaf for leaf in part if leaf.kind == "dataframe"]
             return _table(frames[0].element, spec, keep) if frames else None
+        if where.get("head"):
+            # 머리 캡션만 — 구획 머리 뒤 첫 위젯 · 표 앞까지(구획 머리 없는 다음 탭 글이 마지막
+            # 구획에 붙지 않게 — Admin 라인 그룹 뒤 「부하 예외」 줄).
+            head: list[Leaf] = []
+            for leaf in part[1:]:
+                if leaf.kind not in ("caption", "markdown"):
+                    break
+                head.append(leaf)
+            part = [part[0], *head]
         captions = [element_text(leaf.element) for leaf in part if leaf.kind == "caption"]
         return fp_core.text_block(captions, keep_values=keep) if captions else None
     if source == "alerts":
@@ -282,11 +291,20 @@ def resolve(
         texts = main_texts(picked, help_text=bool(where.get("help")))
         return fp_core.items_block(texts, keep_values=keep)
     if source == "expanders":
+        if where.get("labels"):
+            # 펼침 상자 이름표만(사람 글 막음을 푼 글) — 이름표에 수를 싣는 상자(「저장 이력 n건」).
+            labels = [row[0] for row in expander_rows(main)]
+            return fp_core.items_block(labels, keep_values=keep) if labels else None
         return fp_core.items_block(expander_rows(main), keep_values=keep)
     if source == "month_table":
         return _month_table(spec, where, keep)
     if source == "heading":
         return fp_core.text_block(_headings(main, int(where.get("order", 0))), keep_values=keep)
+    if source == "markdown" and where.get("after"):
+        # 보이는 글이 `after` 인 머리 마크다운 바로 뒤에 이어 선 마크다운 줄들(다른 갈래 잎에서
+        # 멈춤) — 제약 시뮬레이션 「개조 일정」 차수 줄.
+        lines = _markdown_after(main, str(where["after"]))
+        return fp_core.text_block(lines, keep_values=keep) if lines else None
     if source == "markdown":
         wanted = str(where.get("contains", ""))
         texts = [
@@ -334,14 +352,31 @@ def resolve(
         return widget_block(where, found, keep)
     if source == "texts":
         area = str(where.get("area", "main"))
+        # `contains` 는 글 조각 하나 또는 목록(그 가운데 하나라도 든 글 — 그린 차례).
+        wanted = where["contains"]
+        pieces = [str(piece) for piece in wanted] if isinstance(wanted, list) else [str(wanted)]
         hits = [
             element_text(leaf.element)
             for leaf in found
             if leaf.area == area
             and leaf.kind in TEXT_KINDS
-            and str(where["contains"]) in element_text(leaf.element)
+            and any(piece in element_text(leaf.element) for piece in pieces)
         ]
+        if where.get("plain"):
+            # 굵게(`**…**`)는 보이는 글이 아니다 — 새 서버는 별표 없는 글을 내린다.
+            hits = [text.replace("**", "") for text in hits]
         return fp_core.text_block(hits, keep_values=keep)
+    if source == "help":
+        # 보이는 글이 `of` 인 글 잎(머리 · 굵은 줄 · 캡션)의 ⓘ 풍선 글 — 풍선에 업무 값(조회 열 ·
+        # 지난 개조 줄)을 싣는 머리.
+        # `prefix` 면 그 글로 시작하는 잎(수를 실은 표지 글 — 「보유 공정 밖 표시명 n건」).
+        hint = _help_of(found, str(where["of"]), where.get("area"), bool(where.get("prefix")))
+        return fp_core.text_block([hint], keep_values=keep) if hint else None
+    if source == "picks":
+        rows = pick_rows(where, found)
+        return fp_core.items_block(rows, keep_values=keep) if rows else None
+    if source == "choices":
+        return choice_block(where, found, keep)
     if source == "downloads":
         # 내려받기 단추의 파일 이름(그린 차례 — `contains` 가 든 것만)을 한 줄로 — 새 서버 머리
         # 덩이의 `files` 이름과 맞댄다(F5).
@@ -392,6 +427,20 @@ def _component_block(spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Block |
                     [[row.get(name) for name in columns] for row in rows], columns=columns
                 )
                 return fp_core.table_block(frame, key_columns=spec.key_columns, keep_values=keep)
+        return None
+    if "items" in where:
+        # 부품 data 의 목록 칸(`items`) 줄마다 고른 칸(`fields`) — 공용 공정 팝업 판 선택지(원본 ·
+        # 보이는 이름표).
+        for item in reversed(RECORD.components):
+            if item["name"] == where["name"] and item["key"] == where.get("key"):
+                data = item["data"] if isinstance(item["data"], dict) else {}
+                listed = data.get(str(where["items"])) or []
+                rows = [
+                    [str(row.get(name, "")) for name in where.get("fields", ())]
+                    for row in listed
+                    if isinstance(row, dict)
+                ]
+                return fp_core.items_block(rows, keep_values=keep)
         return None
     if "name" in where:
         # 편집 그리드 껍데기 등 — `pick` 칸만 값 덩이로(호스트 · 지문 · 글 · 팔레트처럼 화면 꾸밈
@@ -519,6 +568,12 @@ def _dialog_block(
     part = sections.get(str(where["heading"]))
     if part is None:
         return None
+    if where.get("part") == "metrics":
+        # 팝업 구획의 지표 카드 — (이름, 값[, 회색 줄]) 차례(Qual 마감 계산기 「결과」).
+        cards = [leaf.element for leaf in part if leaf.kind == "metric"]
+        pairs = [[str(c.label), str(c.value), *([str(c.delta)] if c.delta else [])] for c in cards]
+        tones = [RECORD.tones.get(str(card.label)) for card in cards]
+        return fp_core.metrics_block(pairs, tones=tones, keep_values=keep) if pairs else None
     if where["source"] == "dialog_table":
         frames = [leaf for leaf in part if leaf.kind == "dataframe"]
         return _table(frames[0].element, spec, keep) if frames else None
@@ -609,6 +664,111 @@ def widget_block(where: Mapping[str, Any], found: list[Leaf], keep: bool) -> fp_
     return fp_core.items_block(rows, keep_values=keep) if rows else None
 
 
+def _plain(text: str) -> str:
+    """보이는 글에서 굵게 표지 · 사람 글 막음(`literal_markdown` 의 역빗금)을 걷은 글."""
+    return _MD_ESCAPE.sub(r"\1", fp_core.visible_text(text).replace("**", ""))
+
+
+def _markdown_after(main: list[Leaf], head: str) -> list[str]:
+    out: list[str] = []
+    started = False
+    for leaf in main:
+        if leaf.expander is not None:
+            continue
+        if not started:
+            started = leaf.kind == "markdown" and _plain(element_text(leaf.element)) == head
+            continue
+        if leaf.kind != "markdown":
+            break
+        out.append(element_text(leaf.element))
+    return out
+
+
+def _help_of(found: list[Leaf], head: str, area: Any, prefix: bool = False) -> str | None:
+    for leaf in found:
+        if area is not None and leaf.area != area:
+            continue
+        if leaf.kind not in TEXT_KINDS:
+            continue
+        text = _plain(element_text(leaf.element))
+        if not (text == head or (prefix and text.startswith(head))):
+            continue
+        hint = str(getattr(leaf.element.proto, "help", "") or "")
+        return hint or None
+    return None
+
+
+# 고른 값 덩이(`picks`)가 읽는 위젯 갈래 — 위젯 줄(`widgets`)과 따로 둔다(Space 덩이가 그 꼴에
+# 기댄다).
+PICK_KINDS = frozenset(
+    {
+        "selectbox", "radio", "multiselect", "number_input", "toggle", "checkbox", "text_input",
+        "text_area", "date_input", "button",
+    }
+)  # fmt: skip
+
+
+def pick_shown(leaf: Leaf) -> str:
+    """위젯 하나가 지금 보이는 값 — 고르기는 화면이 입힌 이름표(세션 값으로 선 회차는 proto
+    `raw_value`, 아니면 기본 차례의 선택지), 여러 개 고르기는 이름표를 「 | 」 로, 수 · 토글 ·
+    글 · 날짜는 `fp_core.shown_value`, 단추는 빈 글(이름표가 값이다)."""
+    element = leaf.element
+    proto = element.proto
+    options = [str(option) for option in getattr(element, "options", None) or ()]
+    if leaf.kind in ("selectbox", "radio"):
+        if getattr(proto, "set_value", False):
+            return str(proto.raw_value)
+        index = proto.default if proto.HasField("default") else None
+        return options[index] if index is not None and 0 <= index < len(options) else ""
+    if leaf.kind == "multiselect":
+        if getattr(proto, "set_value", False):
+            return " | ".join(str(value) for value in proto.raw_values)
+        return " | ".join(options[i] for i in proto.default if 0 <= i < len(options))
+    if leaf.kind == "button":
+        return ""
+    return fp_core.shown_value(getattr(element, "value", None))
+
+
+def pick_rows(where: Mapping[str, Any], found: list[Leaf]) -> list[list[str]]:
+    """고른 값 덩이(F7) — `keys`(위젯 key, 그 차례 · 없는 key 는 건너뜀)마다 [이름표, 보이는 값,
+    잠김]. 위젯 줄(`widgets`)과 달리 고르기 상자는 화면이 입힌 이름표로 값을 싣고 수 칸 · 날짜도
+    읽는다(새 서버 화면 상태 칸과 같은 꼴 — `fp_api` 의 `picks`)."""
+    area = where.get("area")
+    by_key = {
+        str(getattr(leaf.element, "key", "")): leaf
+        for leaf in found
+        if leaf.kind in PICK_KINDS and (area is None or leaf.area == area)
+    }
+    return [
+        [
+            str(getattr(by_key[key].element, "label", "")),
+            pick_shown(by_key[key]),
+            str(bool(getattr(by_key[key].element.proto, "disabled", False))),
+        ]
+        for key in where["keys"]
+        if key in by_key
+    ]
+
+
+def choice_block(where: Mapping[str, Any], found: list[Leaf], keep: bool) -> fp_core.Block | None:
+    """라디오 하나의 선택지와 곁 글(`captions`) — 선택지마다 「이름표 곁 글」 한 줄(사람 글 막음을
+    걷음). 팝업 라디오(HOME 주요공정 히트맵 프리셋)처럼 곁 글에 업무 값(공정 미리보기)을 싣는 것."""
+    for leaf in found:
+        if leaf.kind != "radio" or str(getattr(leaf.element, "key", "")) != str(where["key"]):
+            continue
+        captions = list(getattr(leaf.element.proto, "captions", []) or [])
+        lines = [
+            " ".join(part for part in (_plain(str(option)), _plain(caption)) if part)
+            for option, caption in zip(
+                leaf.element.options,
+                captions + [""] * (len(leaf.element.options) - len(captions)),
+                strict=True,
+            )
+        ]
+        return fp_core.items_block(lines, keep_values=keep)
+    return None
+
+
 def leaf_texts(found: list[Leaf]) -> list[str]:
     """글 잎 · 지표 · 단추 이름표의 보이는 글 — 차례대로."""
     texts: list[str] = []
@@ -641,7 +801,9 @@ def condition_items(side: list[Leaf]) -> list[str]:
         and (leaf.kind != "button" or str(getattr(leaf.element, "key", "")).endswith("_field"))
     ]
     skip = {CONDITIONS_SECTION.title, CONDITIONS_SECTION.hint}
-    return [text for text in leaf_texts(picked) if text not in skip]
+    # 값 칸 단추 이름표는 마크다운이라 사람 글 막음(`literal_markdown` 의 역빗금)은 화면에 보이지
+    # 않는다 — 「AVI \(Shipping Inspection\)」 는 「AVI (Shipping Inspection)」 로 보인다.
+    return [_MD_ESCAPE.sub(r"\1", text) for text in leaf_texts(picked) if text not in skip]
 
 
 # ------------------------------------------------------------------ 자리 번호 덩이(등록표 밖)
@@ -722,6 +884,7 @@ def install_recorders(monkeypatch: pytest.MonkeyPatch) -> None:
 
     import capa_simulation.components.edit_grid as edit_grid
     import capa_simulation.components.equipment_master_grid as equipment_master_grid
+    import capa_simulation.components.process_field as process_field
     import capa_simulation.components.scenario_list_grid as scenario_list_grid
     import capa_simulation.components.space_layout_editor as space_layout_editor
 
@@ -733,6 +896,7 @@ def install_recorders(monkeypatch: pytest.MonkeyPatch) -> None:
         (equipment_master_grid, "_FEED"),
         (scenario_list_grid, "_GRID"),
         (space_layout_editor, "_EDITOR"),
+        (process_field, "_PROCESS_PICKER"),
     ):
         stub = getattr(module, attr, None)
         if stub is None:
