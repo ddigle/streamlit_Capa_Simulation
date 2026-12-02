@@ -309,3 +309,45 @@ def test_send_to_another_floor_lists_active_floors_and_an_old_send_is_kept_with_
     assert status == 200 and applied["accepted"] is True, applied
     assert "보낸 층 C2 2F는 비활성 층입니다" in applied["message"]
     assert "C2 2F" not in api.editor()["floors"]
+
+
+# --------------------------------------------------------------------------- 페이더 명단
+def test_the_roster_is_the_union_over_the_fader_range(tmp_path: Path) -> None:
+    """그리는 호기는 범위(오늘 ±12개월) 어딘가에서 도면에 서는 호기의 합집합이다 — 20일 전
+    반출/이설을 마친 GONE 은 들고(exitOn — 브라우저가 기준일과 견주어 숨긴다), 범위 시작 전에 마친
+    LONG_GONE 은 없다. 기준일을 범위 양 끝으로 옮겨도 명단 · epoch 가 같다(지금 화면 장면)."""
+    from datetime import date, timedelta
+
+    import pandas as pd
+    from test_equipment_availability import _equipment
+    from test_space_fader_page import _existing
+
+    from capa_simulation.services.space_unit_state import as_of_range
+
+    today = date.today()
+    equipment = _equipment()
+    equipment["공정구분"] = ["PKG", "MI"]
+    equipment["반출/이설일정"] = [None, (today + timedelta(days=60)).isoformat()]
+    gone = (today - timedelta(days=20)).isoformat()
+    extra = pd.DataFrame(
+        [
+            _existing("GONE", 50, **{"반출/이설일정": gone}),
+            _existing(
+                "LONG_GONE", 70, **{"반출/이설일정": (today - timedelta(days=400)).isoformat()}
+            ),
+        ],
+        columns=equipment.columns,
+    )
+    database = _saved(
+        tmp_path / "space_fader.duckdb", pd.concat([equipment, extra], ignore_index=True)
+    )
+    api = Api(database)
+    first = api.get("/space/floors/C1-1F/view")["editor"]["data"]
+    by_id = {item["id"]: item for item in first["items"]}
+    assert sorted(by_id) == ["EQ-01", "EQ-02", "GONE"]
+    assert by_id["GONE"]["exitOn"] == gone
+    for moment in as_of_range(today):
+        view = api.get(f"/space/floors/C1-1F/view?asOf={moment.isoformat()}")["editor"]["data"]
+        assert view["asOf"] == moment.isoformat()
+        assert view["epoch"] == first["epoch"]
+        assert [item["id"] for item in view["items"]] == [item["id"] for item in first["items"]]
