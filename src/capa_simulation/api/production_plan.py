@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Final
 
@@ -1057,24 +1057,39 @@ async def uncounted_route(request: Request) -> JSONResponse:
 
 
 # --------------------------------------------------------------------------- 리비전 저장
+def home_include(raw: Any) -> tuple[str, ...] | None:
+    """본문 `include` — 그 탭의 HOME 판정 대상 포함 목록(결정 7 — 브라우저가 들고 `/views/home` 에
+    include 로 싣는 값, 보이지 않는 공정도 든다). 없으면(null) 그 탭이 이 리비전에서 공정 필터를
+    고치지 않은 것이라 불러온 프리셋 그대로다. 꼴이 다르면 422."""
+    if raw is None:
+        return None
+    if not isinstance(raw, (list, tuple)) or not all(isinstance(name, str) for name in raw):
+        raise PlanError(422, "bad_include", "HOME 공정 필터 꼴이 다릅니다.")
+    return tuple(dict.fromkeys(name.strip() for name in raw if name.strip()))
+
+
 def _preset(
     item: pw.PlanWorkspace,
     selected: tuple[int, int],
     tables: Mapping[str, Any],
     standard_target: Mapping[str, Any] | None = None,
+    include: Sequence[str] | None = None,
 ) -> Any:
-    """새 리비전 프리셋 — 불러온 리비전 프리셋 + 고른 조회기간(공정 필터는 저장할 `RQ_REQB` 공정만 —
-    지금 `capture_scenario_preset` 이 세션 칸에서 읽는 것과 같은 거름). 표준 목표 여섯 칸은 그 탭이
-    표준 목표 화면에서 푼 값(`scenario_save.standard_target_fields` — 없으면 불러온 프리셋 그대로),
-    판정 기준 칸은 새 앱에 화면 값이 없어 불러온 프리셋 그대로다(가정)."""
+    """새 리비전 프리셋 — 불러온 리비전 프리셋 + 고른 조회기간 + 공정 필터. 공정 필터는 그 탭의 HOME
+    포함 목록(`home_include` — 없으면 불러온 프리셋 값)을 저장할 `RQ_REQB` 공정으로 거른 것이다(지금
+    `capture_scenario_preset` 이 세션 `PROCESS_SELECTION_KEY` 에 하는 거름 — 출처는 세션 칸 대신
+    브라우저 값). 표준 목표 여섯 칸은 그 탭이 표준 목표 화면에서 푼 값(`scenario_save.
+    standard_target_fields` — 없으면 불러온 프리셋 그대로), 판정 기준 칸은 새 앱에 화면 값이 없어
+    불러온 프리셋 그대로다(가정)."""
     available = set(tables["RQ_REQB"]["공정"].astype("string").str.strip().dropna().tolist())
     preset = item.base.preset
+    chosen = preset.included_processes if include is None else include
     return replace(
         preset,
         start_month=int(selected[0]),
         end_month=int(selected[1]),
         included_processes=tuple(
-            dict.fromkeys(str(name) for name in preset.included_processes if str(name) in available)
+            dict.fromkeys(str(name) for name in chosen if str(name) in available)
         ),
         **dict(standard_target or {}),
     )
@@ -1111,6 +1126,7 @@ def revision_save_sync(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> dict[
     refused = grade_refusal("scenario.revision_save")
     if refused is not None:
         raise PlanError(403, *refused)
+    include = home_include(body.get("include"))
     with item.lock:
         _check_epoch(item, body)
         # 편집본은 기준 정보와 함께 쓰는 한 벌이다 — 두 화면의 적용이 이미 같은 표 위에 차례로
@@ -1161,7 +1177,7 @@ def revision_save_sync(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> dict[
             saved = repository.save_revision(
                 item.base.scenario_id,
                 revision_tables,
-                _preset(item, selected, revision_tables, body.get("standard_target")),
+                _preset(item, selected, revision_tables, body.get("standard_target"), include),
                 revision_name=name,
                 parent_revision_id=item.base.revision_id,
                 note=note_text,

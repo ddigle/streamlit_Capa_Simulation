@@ -1517,11 +1517,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "코드(api/scenario_save.py — 프리셋 캡처 없음)",
+   "evidence": "tests/test_web_scenario_save.py::test_the_home_process_filter_rides_into_the_saved_preset",
    "id": "test_scenario_preset_state::test_hidden_processes_are_saved_and_unknown_ones_dropped",
-   "confidence": null,
-   "verdict": "미구현",
-   "note": "미구현 — 표준 목표 여섯 칸 말고 화면 조회 · 집계 설정 프리셋을 싣고 되살리는 길은 아직 없다(3차 통합 다시 처분)",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "통과(D3) — 「새 리비전 저장」 이 그 탭의 HOME 포함 목록(include — 보이지 않는 공정도 든다)을 싣고 서버가 저장할 RQ_REQB 공정으로 걸러 프리셋 공정 필터로 담는다(production_plan._preset · home_include)",
    "sentence": "HOME 조회기간 밖이라 보이지 않던 포함 공정도 프리셋에 실린다. `RQ_REQB` 밖 공정은 뺀다."
   },
   {

@@ -18,6 +18,7 @@ import { fetchActivation, noticeAlert, usePeriodBounds, useScenarioPicker } from
 import { alertsStore } from '../state/alerts.ts'
 import { writeScreenValue } from '../state/screenValues.ts'
 import { appStore, useApp } from '../state/app.ts'
+import { homeStore } from '../state/home.ts'
 import { takeScenarioPopupPreselect } from '../state/scenarioPopup.ts'
 import { readStandardTargetPreset } from '../screens/standard_target_capa/conditions.ts'
 import { MonthRangePicker } from '../ui/stlike/MonthRangePicker.tsx'
@@ -48,11 +49,14 @@ function SaveSection(props: { state: ScenarioEditsState; onSaved: () => void }) 
     try {
       // 표준 목표 여섯 칸(B04) — 이 탭이 이 리비전에서 표준 목표 화면을 열어 푼 값(없으면 null — 불러온 프리셋 그대로).
       const standardTarget = readStandardTargetPreset(revision)
+      // 공정 필터 — 이 탭의 HOME 판정 대상 포함 목록(지금 capture_scenario_preset 의 세션 공정 선택 · 고치지 않았으면 null).
+      const include = homeStore.getState().include
       const reply = await saveScenarioRevision(revision, period, {
         name,
         note,
         discard_confirmed: confirmed,
         standard_target: standardTarget,
+        include,
       })
       if (reply.refusal) {
         setLine({ text: reply.refusal.text, kind: reply.refusal.code === 'pending' ? 'warning' : 'error' })

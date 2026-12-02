@@ -391,3 +391,29 @@ def test_the_standard_target_six_fields_ride_into_the_saved_preset(host: Any) ->
         },
     )
     assert status == 200 and body["data"]["saved"] is False, body
+
+
+def test_the_home_process_filter_rides_into_the_saved_preset(host: Any) -> None:
+    """D3 — 「새 리비전 저장」 은 그 탭의 HOME 판정 대상 포함 목록(결정 7 — 브라우저가 들고
+    /views/home 에 include 로 싣는 값)을 새 리비전 프리셋 공정 필터로 싣는다(지금
+    `capture_scenario_preset` — 세션 `PROCESS_SELECTION_KEY` 를 저장할 `RQ_REQB` 공정으로 거름).
+    공정만 좁혀도 새 리비전이 서고, null 이면 불러온 프리셋 그대로, 꼴이 다르면 422."""
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    revision = _revision(host)
+    repository = get_scenario_repository(str(settings.DUCKDB_PATH.resolve()))
+    base = repository.load_revision(revision).preset
+    assert len(base.included_processes) > 1
+    keep = base.included_processes[0]
+    payload = {"source": f"revision:{revision}", "name": "공정 필터", "note": ""}
+    status, body = _call(host, "POST", "/scenario-edits/revision", {**payload, "include": "공정"})
+    assert (status, body["error"]) == (422, "bad_include")
+    status, body = _call(
+        host,
+        "POST",
+        "/scenario-edits/revision",
+        {**payload, "include": [keep, "DEMO_없는_공정"]},
+    )
+    assert status == 200 and body["data"]["saved"] is True, body
+    saved = repository.load_revision(body["data"]["revision_id"]).preset
+    assert saved.included_processes == (keep,)

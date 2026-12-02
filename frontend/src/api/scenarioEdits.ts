@@ -93,7 +93,14 @@ export type StandardTargetPreset = {
 export function saveScenarioRevision(
   revision: string | null,
   period: readonly [number, number] | null,
-  fields: { name: string; note: string; discard_confirmed: boolean; standard_target?: StandardTargetPreset | null },
+  fields: {
+    name: string
+    note: string
+    discard_confirmed: boolean
+    standard_target?: StandardTargetPreset | null
+    /** HOME 판정 대상 포함 목록(이 탭 값 — 새 리비전 프리셋 공정 필터). null 이면 불러온 프리셋 그대로. */
+    include?: readonly string[] | null
+  },
 ): Promise<SaveReply> {
   return post<SaveReply>('/scenario-edits/revision', {
     ...fields,
