@@ -14,6 +14,7 @@ import { appStore, useApp } from '../state/app.ts'
 import { useChanges } from '../state/changes.ts'
 import { mergeChanges, useLocalEdits } from '../state/localEdits.ts'
 import { conditionClaimed } from '../state/conditionClaims.ts'
+import { adoptEquipmentPair, forgetExpiredDrafts } from '../state/draftExpiry.ts'
 import { gotoStore, gotoTarget, settleStep } from '../state/goto.ts'
 import {
   FOLLOWERS,
@@ -179,6 +180,14 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const [pageConditionSlot, setPageConditionSlot] = useCardSlot()
   // 사이드바 — auto 는 넓은 창 펼침 · 좁은 창 접힘(CSS 가 가른다). 좁은 창에서 화면을 고르면 서랍을 닫는다.
   const [sidebar, setSidebar] = useState<'auto' | 'open' | 'closed'>('auto')
+
+  // 서버 편집본 수명 몫(state/draftExpiry.ts) — 새로고침 뒤 서버가 이어 쓴 설비 쌍을 리비전을 세우기 전에 들고, 오래 고치지 않아
+  // 서버가 버린 편집본 번호를 쥔 질의를 버린다(알림은 shell/alerts 의 GL-08).
+  useEffect(() => {
+    const drafts = status.data?.drafts
+    adoptEquipmentPair(drafts)
+    forgetExpiredDrafts(queryClient, drafts?.expired)
+  }, [status.data, queryClient])
 
   // 첫 상태 응답(최신 공식버전 + 리비전 프리셋)으로 이 탭의 리비전 · 조회기간을 세운다. 같은 답을 새 키에도
   // 심어 두어 다시 묻지 않는다. 공식버전이 없으면(「올라온 리비전 없음」) 리비전은 null 인 채 세운다 —

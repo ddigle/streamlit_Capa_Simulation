@@ -46,6 +46,7 @@
 - `src/capa_simulation/api/constraint_schedule_view.py`
 - `src/capa_simulation/api/constraint_simulation_text.py`
 - `src/capa_simulation/api/constraint_simulation_view.py`
+- `src/capa_simulation/api/draft_life.py`
 - `src/capa_simulation/api/draft_mark.py`
 - `src/capa_simulation/api/drafts.py`
 - `src/capa_simulation/api/equipment_drafts.py`

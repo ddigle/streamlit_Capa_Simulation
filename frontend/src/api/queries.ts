@@ -6,6 +6,7 @@ import { getJson } from './client.ts'
 import type { Blocks, ConditionRow, Conditions, Manifest, Meta } from './types.ts'
 import { sourceText } from '../state/draftSource.ts'
 import { resumeQuery } from '../state/resume.ts'
+import type { ShellDrafts } from '../state/draftExpiry.ts'
 
 export const RECHECK_MS = 30_000
 
@@ -41,6 +42,8 @@ export type ShellStatus = ViewData & {
   equipment_row?: ConditionRow | null
   conditions: Conditions
   credits: string[]
+  /** 이 탭 서버 편집본 수명 몫 — 오래 고치지 않아 버린 기록 · 새로고침 뒤 이어 쓴 설비 쌍(api/draft_life.py · state/draftExpiry.ts). */
+  drafts?: ShellDrafts
 }
 
 export function useShellStatus(source: Source) {

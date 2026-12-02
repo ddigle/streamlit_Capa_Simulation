@@ -226,7 +226,12 @@ def shell_status_view(request: Request) -> JSONResponse:
             selected = calc_entry.default_period(start, end)
     except calc_entry.SourceError as error:
         return refusal(error.status, error.code, error.message)
-    blocks = {"shell/alerts": {"items": [shell_status.schema_ahead_note(database())]}}
+    # 그 탭이 오래 고치지 않아 버린 편집본 알림 · 버릴 번호 표지 · 이어 쓸 설비 쌍(draft_life).
+    from capa_simulation.api import draft_life
+
+    expired_notes, drafts = draft_life.shell_parts(scenario_save._who())
+    items = [shell_status.schema_ahead_note(database()), *expired_notes]
+    blocks = {"shell/alerts": {"items": items}}
     equipment = shell_status.equipment_session()
     data = {
         "header": shell_status.header(source),
@@ -235,6 +240,7 @@ def shell_status_view(request: Request) -> JSONResponse:
         "equipment_row": shell_status.equipment_row(equipment),
         "conditions": shell_status.conditions(source, selected),
         "credits": shell_status.credits(),
+        "drafts": drafts,
         "blocks": blocks,
         "meta": _meta(request, selected, source),
     }
@@ -431,7 +437,9 @@ def api_app() -> ASGIApp:
         *equipment_scenario_tools.routes(),
         Route("/{rest:path}", not_found, methods=ALL_METHODS),
     ]
+    from capa_simulation.api.draft_life import DraftLife
     from capa_simulation.api.draft_mark import DraftMark
     from capa_simulation.api.equipment_scenarios import EquipmentPairGate
 
-    return ApiHeaders(RequestDay(DraftMark(EquipmentPairGate(Starlette(routes=routes)))))
+    # 편집본 수명(DraftLife)은 쌍 머리를 읽은 뒤 — 쌍 머리 없는 요청을 이어 쓸 쌍으로 읽는다.
+    return ApiHeaders(RequestDay(DraftMark(EquipmentPairGate(DraftLife(Starlette(routes=routes))))))
