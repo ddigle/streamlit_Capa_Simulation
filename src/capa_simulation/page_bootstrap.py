@@ -960,39 +960,15 @@ def no_demand_message(context: PageContext) -> str:
     return f"{NO_DEMAND_MESSAGE} (데이터 범위 {month_label(first)}–{month_label(last)})"
 
 
-def scenario_capacity_and_demand(
-    cache_key: simulation_cache.ScenarioCacheKey,
-    *,
-    scenario_tables: Mapping[str, pd.DataFrame],
-    reference_tables: Mapping[str, pd.DataFrame],
-) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """활성 시나리오의 대당 Capa·소요대수. 계산이 멈추면 사이드바의 「✓ 적용」을 거둔다.
-
-    `resolve_effective_months` 가 먼저 「✓ 적용」을 쓴 뒤에 부르는 자리다. 계산은 시나리오 전체
-    기간으로 하므로 조회기간 밖 달의 기준정보 오류로도 멈추는데(ValueError), 그때 사이드바가
-    「✓ 적용」인 채로 남으면 본문 「계산을 멈췄습니다」와 어긋난다. 예외는 그대로 다시 던진다 —
-    본문에 무엇을 보일지는 페이지가 정한다.
-
-    계산 함수는 **부를 때** 모듈에서 찾는다. 페이지 테스트가 그 속성을 바꿔 계산을 흉내 낸다.
-    """
-    return stop_calculation_on_error(
-        simulation_cache.get_scenario_capacity_and_demand,
-        cache_key,
-        _scenario_tables=scenario_tables,
-        _reference_tables=reference_tables,
-    )
-
-
 def stop_calculation_on_error(
     function: Callable[_P, _T], /, *args: _P.args, **kwargs: _P.kwargs
 ) -> _T:
     """시나리오 계산을 거치는 캐시 호출. 계산이 멈추면(ValueError) 사이드바의 「✓ 적용」을 거둔다.
 
-    `scenario_capacity_and_demand` 와 같은 처리를 키 전용 파생 캐시(`check_scenario_capacity`·
-    `get_scenario_result_summary` 등)에 건다 — 그 캐시들은 적중하면 큰 프레임을 풀지 않고,
-    빗나가면 안에서 `get_scenario_capacity_and_demand` 를 불러 같은 오류를 던진다(실패는
-    캐시되지 않는다). 시나리오 수준의 오류만 나는 호출에만 쓴다 — 입력 표 하나의 검증 오류까지
-    「계산 멈춤」으로 바꾸지 않도록. 예외는 그대로 다시 던진다.
+    키 전용 파생 캐시(`check_scenario_capacity`·`get_scenario_result_summary` 등)에 건다 — 그
+    캐시들은 적중하면 큰 프레임을 풀지 않고, 빗나가면 안에서 `get_scenario_capacity_and_demand` 를
+    불러 같은 오류를 던진다(실패는 캐시되지 않는다). 시나리오 수준의 오류만 나는 호출에만 쓴다 —
+    입력 표 하나의 검증 오류까지 「계산 멈춤」으로 바꾸지 않도록. 예외는 그대로 다시 던진다.
     """
     try:
         return function(*args, **kwargs)
