@@ -1196,8 +1196,9 @@ def revision_save_sync(item: pw.PlanWorkspace, body: Mapping[str, Any]) -> dict[
         if verdict.message:
             from capa_simulation.components.required_exclusion_notice import REQUIRED_TAB_GOTO
 
-            # 소요대수에 들지 않은 수요의 「그 화면으로」 는 저장한 리비전을 고른 시나리오 관리 › 목록 관리
-            # 「점검」 칸이다 — 그 리비전은 경고 줄이 들고 간다(지금 scenario_status `_render_revision_save`).
+            # 소요대수에 들지 않은 수요의 「그 화면으로」 는 저장한 리비전을 고른 시나리오 관리 ›
+            # 목록 관리 「점검」 칸이다 — 그 리비전은 경고 줄이 들고 간다(지금 scenario_status
+            # `_render_revision_save`).
             warning = {
                 "text": verdict.message,
                 "kind": "warning",

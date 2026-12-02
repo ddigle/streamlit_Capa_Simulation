@@ -1,4 +1,4 @@
-# Purpose: 새 서버 시나리오 관리 「DB 등록」 탭 창구(상태 알림 · 원천 CSV 올림 · 저장 · 거절)를 끝-끝으로 지킨다.
+# Purpose: 새 서버 「DB 등록」 탭 창구(상태 알림 · 원천 CSV 올림 · 저장 · 거절)를 끝-끝으로 지킨다.
 
 """새 서버 「DB 등록」 창구(`api.scenario_register`).
 
@@ -142,11 +142,15 @@ def test_the_csv_save_refuses_blank_fields_and_a_changed_file_and_writes_nothing
     assert (status, refused["error"]) == (422, "missing_fields")
     assert "원천 시뮬레이션명" in refused["message"] and "저장할 시나리오명" in refused["message"]
     status, refused = _post(
-        host, f"{TAB}/csv/save", {**fields, "source_name": "S", "scenario_name": "N", "registered_at": "어제"}
+        host,
+        f"{TAB}/csv/save",
+        {**fields, "source_name": "S", "scenario_name": "N", "registered_at": "어제"},
     )
     assert (status, refused["error"]) == (422, "bad_registered_at")
     status, refused = _post(
-        host, f"{TAB}/csv/save", {**fields, "file_id": "0" * 64, "source_name": "S", "scenario_name": "N"}
+        host,
+        f"{TAB}/csv/save",
+        {**fields, "file_id": "0" * 64, "source_name": "S", "scenario_name": "N"},
     )
     assert (status, refused["error"]) == (409, "changed_file")
     assert len(_repository().list_scenarios(include_archived=True)) == before
@@ -191,7 +195,12 @@ def test_the_csv_save_writes_a_scenario_the_current_app_reads(host: Any) -> None
     status, refused = _post(
         host,
         f"{TAB}/csv/save",
-        {"file_id": data["file_id"], "code": "DEMO-SIM-1", "source_name": "S", "scenario_name": "CSV 등록 시험"},
+        {
+            "file_id": data["file_id"],
+            "code": "DEMO-SIM-1",
+            "source_name": "S",
+            "scenario_name": "CSV 등록 시험",
+        },
     )
     assert (status, refused["error"]) == (409, "same_name")
 
@@ -231,3 +240,33 @@ def test_the_official_history_carries_the_current_column_widths(host: Any) -> No
     assert status == 200
     columns = body["data"]["blocks"]["scenario_management/history"]["columns"]
     assert [column.get("px") for column in columns] == [66, 96, 54, 112, None]
+
+
+def test_a_viewer_is_refused_the_tab_the_upload_and_the_save_with_the_grade_text(host: Any) -> None:
+    """DB 등록은 실무자부터 — 열람 등급은 탭 값 · 올림 · 저장 모두 403 봉투 · 등급 글이고 아무것도
+    쓰지 않는다."""
+    from capa_simulation.auth import grades, request_context
+
+    before = len(_repository().list_scenarios(include_archived=True))
+    text = grades.refusal_text("scenario.db_register")
+    held = grades.caller_source()
+    try:
+        grades.install_caller_source(lambda: grades.Caller(grades.VIEWER))
+        status, body = _get(host, TAB)
+        assert status == 403 and body["error"] == "grade" and body["message"] == text
+        status, body = _upload(host, source_csv_bytes(demo_core_rows(4)), "demo.csv")
+        assert status == 403 and body["error"] == "grade" and body["message"] == text
+        status, refused = _post(
+            host,
+            f"{TAB}/csv/save",
+            {
+                "file_id": "0" * 64,
+                "code": "DEMO-SIM-1",
+                "source_name": "S",
+                "scenario_name": "등급",
+            },
+        )
+        assert (status, refused["error"], refused["message"]) == (403, "grade", text)
+    finally:
+        grades.install_caller_source(held or request_context.api_caller)
+    assert len(_repository().list_scenarios(include_archived=True)) == before

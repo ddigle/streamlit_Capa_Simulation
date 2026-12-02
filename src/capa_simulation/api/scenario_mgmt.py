@@ -859,8 +859,8 @@ def activation_route(request: Request) -> Response:
 # --------------------------------------------------------------------------- 공식 이력 · 보관함
 @_handled
 def history_route(request: Request) -> Response:
-    """「공식 이력」 칸 — 최근 20건(지금 `_render_official_history` 의 칸 · 시각 꼴 · 칸 폭 — 폭을 정하지 않은
-    공식버전명 칸은 남는 폭을 쓴다)."""
+    """「공식 이력」 칸 — 최근 20건(지금 `_render_official_history` 의 칸 · 시각 꼴 · 칸 폭 — 폭을
+    정하지 않은 공식버전명 칸은 남는 폭을 쓴다)."""
     from capa_simulation.components.scenario_management import (
         HISTORY_LIMIT,
         HISTORY_REVISION_WIDTH_PX,
@@ -1725,8 +1725,8 @@ def shift_save_route(request: Request, body: Mapping[str, Any]) -> Response:
     if verdict.message:
         from capa_simulation.components.required_exclusion_notice import REQUIRED_TAB_GOTO
 
-        # 소요대수에 들지 않은 수요는 새 시나리오의 리비전을 고른 목록 관리 「점검」 칸으로 간다(지금
-        # scenario_transform — 파생 저장 검사는 지금 그 경고를 내지 않지만 길은 같다).
+        # 소요대수에 들지 않은 수요는 새 시나리오의 리비전을 고른 목록 관리 「점검」 칸으로
+        # 간다(지금 scenario_transform — 파생 저장 검사는 지금 그 경고를 내지 않지만 길은 같다).
         notices.append(
             _notice(
                 "warning",

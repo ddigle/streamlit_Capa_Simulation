@@ -1,11 +1,11 @@
-# Purpose: 새 서버 시나리오 관리 「자동 갱신」 탭 창구(지금 상태 · 설정 저장 · 지금 실행 · 기록)를 끝-끝으로 지킨다.
+# Purpose: 새 서버 「자동 갱신」 탭 창구(상태 · 설정 저장 · 지금 실행 · 기록)를 끝-끝으로 지킨다.
 
 """새 서버 「자동 갱신」 창구(`api.auto_update_view`).
 
 - 빈 저장소에서 첫 계산 요청이 내장 시드를 공식버전으로 세운 뒤 부른다(`test_web_scenario_mgmt` 와
   같은 바탕). 설정 저장 · 지금 실행은 지금 저장소 함수를 부르므로 쓴 뒤 저장소를 직접 읽어 본다.
-- 이 시험 빌드에는 BigDataQuery 가 없다 — 「지금 실행」 은 지금 화면처럼 목록 조회 단계에서 멈춘 오류
-  회차를 기록에 남기거나(주차 있는 공식버전), 주차가 없으면 돌지 않고 거절한다.
+- 이 시험 빌드에는 BigDataQuery 가 없다 — 「지금 실행」 은 지금 화면처럼 목록 조회 단계에서 멈춘
+  오류 회차를 기록에 남기거나(주차 있는 공식버전), 주차가 없으면 돌지 않고 거절한다.
 """
 
 from __future__ import annotations
@@ -89,7 +89,9 @@ def test_the_settings_save_follows_the_seen_version_and_refuses_a_stale_one(host
     data = _get(host, TAB)[1]["data"]["settings"]
     version = data["version"]
     config = data["config"]
-    status, done = _post(host, f"{TAB}/settings", {**config, "expected_version": version, "changed_by": ""})
+    status, done = _post(
+        host, f"{TAB}/settings", {**config, "expected_version": version, "changed_by": ""}
+    )
     assert status == 200 and done["data"]["saved"] is False
     assert done["data"]["notice"]["text"].startswith("바뀐 것이 없습니다")
     status, done = _post(
@@ -103,7 +105,9 @@ def test_the_settings_save_follows_the_seen_version_and_refuses_a_stale_one(host
     stored = _repository().load_auto_official_update_settings()
     assert stored.config.keyword == "DEMO" and stored.version == done["data"]["version"]
     status, refused = _post(
-        host, f"{TAB}/settings", {**config, "keyword": "OTHER", "expected_version": version, "changed_by": ""}
+        host,
+        f"{TAB}/settings",
+        {**config, "keyword": "OTHER", "expected_version": version, "changed_by": ""},
     )
     assert (status, refused["error"]) == (409, "settings_conflict")
     assert _repository().load_auto_official_update_settings().config.keyword == "DEMO"
@@ -130,3 +134,37 @@ def test_run_now_without_bigdataquery_records_a_stopped_round_or_refuses_without
     assert len(_repository().list_auto_official_update_runs(limit=30)) == before + 1
     runs = _get(host, TAB)[1]["data"]["history"]["runs"]
     assert runs is not None and runs["rows"][0][1]["text"] == "지금 실행"
+
+
+def test_grades_a_manager_reads_values_only_and_an_editor_does_not_see_the_tab(host: Any) -> None:
+    """탭은 관리자부터, 설정 저장 · 지금 실행은 개발자만 — 관리자는 값만(설정 칸 잠김 · 「지금
+    실행」 없음)이고 두 쓰기는 403 등급 글, 실무자는 탭 값부터 403 이다. 아무것도 쓰지 않는다."""
+    from capa_simulation.auth import grades, request_context
+
+    stored = _repository().load_auto_official_update_settings()
+    runs = len(_repository().list_auto_official_update_runs(limit=30))
+    held = grades.caller_source()
+    try:
+        grades.install_caller_source(lambda: grades.Caller(grades.MANAGER))
+        status, body = _get(host, TAB)
+        assert status == 200
+        assert body["data"]["settings"]["read_only"] is True
+        assert body["data"]["run"]["can"] is False
+        edit = grades.refusal_text("auto_update.edit")
+        config = body["data"]["settings"]["config"]
+        status, refused = _post(
+            host,
+            f"{TAB}/settings",
+            {**config, "keyword": "MGR", "expected_version": stored.version, "changed_by": ""},
+        )
+        assert (status, refused["error"], refused["message"]) == (403, "grade", edit)
+        status, refused = _post(host, f"{TAB}/run", {})
+        assert (status, refused["error"], refused["message"]) == (403, "grade", edit)
+        grades.install_caller_source(lambda: grades.Caller(grades.EDITOR))
+        status, body = _get(host, TAB)
+        assert status == 403 and body["message"] == grades.refusal_text("auto_update.view")
+    finally:
+        grades.install_caller_source(held or request_context.api_caller)
+    after = _repository().load_auto_official_update_settings()
+    assert (after.version, after.config) == (stored.version, stored.config)
+    assert len(_repository().list_auto_official_update_runs(limit=30)) == runs

@@ -34,12 +34,12 @@
 from __future__ import annotations
 
 import argparse
-import os
 import asyncio
 import base64
 import importlib
 import inspect
 import json
+import os
 import sys
 import urllib.error
 import urllib.parse
@@ -714,13 +714,15 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-# 지금 앱 쪽(`fp_screens` — pytest `conftest._with_demo_custom_table`)이 두는 합성 CUSTOM 원천 표 이름과 같은 값.
+# 지금 앱 쪽(`fp_screens` — pytest `conftest._with_demo_custom_table`)이 두는 합성 CUSTOM 원천 표
+# 이름과 같은 값.
 DEMO_CUSTOM_TABLE: Final = "demo_schema.demo_custom"
 
 
 def _demo_custom_table() -> None:
-    """손 안 ASGI 판에 지금 앱 쪽과 같은 CUSTOM 원천 표 환경을 둔다 — 없으면 DB 등록 탭 상태 알림(`AD-04`)이
-    「변수 없음」 줄로 갈려 지문이 환경 차이로 다르다(끄개는 지운다 — conftest 와 같다)."""
+    """손 안 ASGI 판에 지금 앱 쪽과 같은 CUSTOM 원천 표 환경을 둔다 — 없으면 DB 등록 탭 상태
+    알림(`AD-04`)이 「변수 없음」 줄로 갈려 지문이 환경 차이로 다르다(끄개는 지운다 — conftest 와
+    같다)."""
     from capa_simulation.io import company_bigdataquery_adapter as adapter
 
     os.environ[adapter.BDQ_CUSTOM_TABLE_ENV] = DEMO_CUSTOM_TABLE

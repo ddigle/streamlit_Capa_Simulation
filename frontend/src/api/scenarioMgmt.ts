@@ -374,7 +374,11 @@ export function noticeAlert(notice: Notice): AlertNote {
   const note: AlertNote = { code: notice.code ?? CODE[notice.kind], kind: 'event', level: LEVEL[notice.kind], short: short.split('\n')[0] ?? short, full: notice.text }
   if (notice.tables?.length) note.tables = notice.tables
   const href = notice.goto?.[1]
-  if (href) note.href = href
+  if (href) {
+    note.href = href
+    // 줄의 화면 칸 — 탭 길의 화면 이름(사이드바 저장처럼 다른 화면에서 낸 경고도 「시나리오 관리」).
+    if (notice.goto?.[0]) note.page = notice.goto[0]
+  }
   const [scenario, revision] = notice.target ?? []
   if (href && scenario && revision) note.target = { kind: CHECK_TARGET_KIND, scenario, revision }
   return note

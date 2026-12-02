@@ -6,9 +6,9 @@
   "다음 웨이브": 124,
   "코드": 9,
   "부분": 8,
-  "통과": 60,
+  "통과": 58,
   "장면": 85,
-  "장치": 66
+  "장치": 68
  },
  "rows": [
   {
@@ -490,7 +490,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「catalog query without BigDataQuery shows the refusal beside」",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「catalog query without BigDataQuery shows the refusal beside」",
    "id": "test_bigdataquery_registration::test_a_package_failure_in_the_catalog_query_says_what_to_do_and_keeps_the_list",
    "confidence": "하",
    "verdict": "부분",
@@ -643,7 +643,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "지문 scenario_management@DB 등록/alerts 같음(fp/compare-scen2.txt) · worklog w3-scen-mgmt/out/r3b.json 「AD-04 raised when the tab opens」",
+   "evidence": "변수 없음 갈래는 fp/api-scen1v.json 값(AD-04 전문에 변수 이름 · 채울 자리)과 브라우저 점검 · worklog w3-scen-mgmt/out/r3d.json 「AD-04 raised when the tab opens」(변수 없는 환경 — 짧은 글 「CUSTOM 원천 표 환경변수를 쓸 수 없어 …」)",
    "id": "test_bigdataquery_registration::test_ad04_names_the_missing_custom_table_variable",
    "confidence": "하",
    "verdict": "통과",
@@ -697,7 +697,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「route kept across tabs」",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「route kept across tabs」",
    "id": "test_bigdataquery_registration::test_both_steps_render_in_one_run",
    "confidence": "하",
    "verdict": "통과",
@@ -778,7 +778,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「db route shows the query and the locked save」",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「db route shows the query and the locked save」",
    "id": "test_bigdataquery_registration::test_the_catalog_search_controls_share_one_line_above_the_result_line_and_the_table",
    "confidence": "하",
    "verdict": "부분",
@@ -787,7 +787,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「catalog query without BigDataQuery shows the refusal beside」(변수 없이도 조회 단추가 열려 눌림)",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「catalog query without BigDataQuery shows the refusal beside」(변수 없이도 조회 단추가 열려 눌림)",
    "id": "test_bigdataquery_registration::test_the_catalog_search_stays_open_without_the_variable",
    "confidence": "하",
    "verdict": "통과",
@@ -796,7 +796,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "지문 scenario_management@DB 등록/alerts 같음(fp/compare-scen2.txt) · worklog w3-scen-mgmt/out/r3b.json 「db route shows the query and the locked save」(자리에 설정 줄 없음)",
+   "evidence": "지문 scenario_management@DB 등록/alerts 같음(fp/compare-scen2.txt — 합성 CUSTOM 원천 표가 선 판: 패키지 없음 갈래) · worklog w3-scen-mgmt/out/r3d.json 「db route shows the query and the locked save」(자리에 설정 줄 없음)",
    "id": "test_bigdataquery_registration::test_the_configuration_is_only_a_state_alert_when_something_is_missing",
    "confidence": "하",
    "verdict": "통과",
@@ -877,7 +877,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「db route shows the query and the locked save」 · tab_texts save_locked(_custom_locked_help_for_viewer)",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「db save is locked with the custom table reason」(aria-disabled · 풍선 글) · tab_texts save_locked(_custom_locked_help_for_viewer)",
    "id": "test_bigdataquery_registration::test_the_save_button_is_locked_with_the_variable_in_its_help_when_missing",
    "confidence": "하",
    "verdict": "통과",
@@ -895,7 +895,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「csv save loads the new scenario」(성공 알림은 Alarm 줄 · 단추 밑 칸 비어 있음) · api/scenario_register._finish_notices(지금 finish_registration 과 같은 글 · 차례)",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「csv save loads the new scenario」(성공 알림은 Alarm 줄 · 단추 밑 칸 비어 있음) · api/scenario_register._finish_notices(지금 finish_registration 과 같은 글 · 차례)",
    "id": "test_bigdataquery_registration::test_the_saved_notices_go_to_the_alert_popup_not_under_the_save_button",
    "confidence": "하",
    "verdict": "통과",
@@ -922,7 +922,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「db route shows the query and the locked save」",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「db route shows the query and the locked save」",
    "id": "test_bigdataquery_registration::test_the_tab_opens_on_its_search_row_and_the_search_has_no_sentence",
    "confidence": "하",
    "verdict": "통과",
@@ -2137,7 +2137,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「goto target opens Capa · list · check side on that revision」 · frontend api/scenarioMgmt.test.ts",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「goto target opens Capa · list · check side on that revision」 · frontend api/scenarioMgmt.test.ts",
    "id": "test_scenario_input_check::test_a_pressed_target_is_picked_when_the_check_side_shows",
    "confidence": "하",
    "verdict": "통과",
@@ -2173,7 +2173,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「a gone target is dropped and keeps the opened row」",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「a gone target is dropped and keeps the opened row」",
    "id": "test_scenario_input_check::test_a_warning_target_for_a_gone_scenario_is_dropped",
    "confidence": "하",
    "verdict": "통과",
@@ -2182,7 +2182,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「pressing the same row again picks its revision again」",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「pressing the same row again picks its revision again」",
    "id": "test_scenario_input_check::test_each_press_picks_its_own_rows_revision_and_a_hand_opened_check_moves_nothing",
    "confidence": "하",
    "verdict": "통과",
@@ -3001,7 +3001,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「history columns follow the current widths」 — 칸 66 · 96 · 54 · 112 px, 지정시각까지 보임 · tests/test_web_scenario_register.py::test_the_official_history_carries_the_current_column_widths",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「history columns follow the current widths」 — 칸 66 · 96 · 54 · 112 px, 지정시각까지 보임 · tests/test_web_scenario_register.py::test_the_official_history_carries_the_current_column_widths",
    "id": "test_scenario_management_page::test_the_release_time_fits_the_first_width_of_the_history_panel",
    "confidence": "중",
    "verdict": "통과",
@@ -3496,7 +3496,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「two codes list and no pick」 · tests/test_web_scenario_register.py::test_two_codes_list_every_code_plan_row_and_seed_the_first_pick",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「two codes list and no pick」 · tests/test_web_scenario_register.py::test_two_codes_list_every_code_plan_row_and_seed_the_first_pick",
    "id": "test_source_csv_registration::test_a_file_with_two_codes_waits_for_a_pick",
    "confidence": "하",
    "verdict": "통과",
@@ -3508,13 +3508,13 @@
    "evidence": "tests/test_web_scenario_register.py::test_the_csv_save_writes_a_scenario_the_current_app_reads(같은 이름 거절) · RegisterTab 저장 단추 누르는 동안 잠금",
    "id": "test_source_csv_registration::test_a_second_press_of_the_csv_save_creates_once",
    "confidence": "하",
-   "verdict": "통과",
-   "note": "저장 중 단추 잠금(겹친 누름 막기 — 지금 write_guard 갈음)과 서버 같은 이름 거절(NAME_UNIQUE 대가)",
+   "verdict": "장치",
+   "note": "스피너 도는 저장 중 둘째 누름(Streamlit 회차 장치) — React 는 저장 중 단추 잠금으로 갈음, 서버 같은 이름 거절은 시험이 지킴",
    "sentence": "스피너 도는 저장 중 둘째 누름 — 저장은 한 번이고 그 이름 시나리오는 하나다. 둘째 회차는 같은 이름 거절로 끝난다(DB 등록과 같은 `NAME_UNIQUE` 대가 — 쓰기 장부)."
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「single code seeds its first row」 · tests/test_web_scenario_register.py::test_the_csv_save_writes_a_scenario_the_current_app_reads(pick 0)",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「single code seeds its first row」 · tests/test_web_scenario_register.py::test_the_csv_save_writes_a_scenario_the_current_app_reads(pick 0)",
    "id": "test_source_csv_registration::test_a_single_code_with_two_plans_is_picked_on_its_first_row",
    "confidence": "하",
    "verdict": "통과",
@@ -3523,7 +3523,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "지문 scenario_management@DB 등록/alerts 같음(fp/compare-scen2.txt) · worklog w3-scen-mgmt/out/r3b.json 「AD-04 raised when the tab opens」",
+   "evidence": "지문 scenario_management@DB 등록/alerts 같음(fp/compare-scen2.txt — 합성 CUSTOM 원천 표가 선 판: 패키지 없음 갈래) · worklog w3-scen-mgmt/out/r3d.json 「AD-04 raised when the tab opens」",
    "id": "test_source_csv_registration::test_ad04_words_say_only_the_db_route_is_blocked",
    "confidence": "하",
    "verdict": "통과",
@@ -3532,7 +3532,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「unreadable file gives one refusal line」 · tests/test_web_scenario_register.py::test_an_unreadable_file_gives_one_refusal_line_and_holds_nothing",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「unreadable file gives one refusal line」 · tests/test_web_scenario_register.py::test_an_unreadable_file_gives_one_refusal_line_and_holds_nothing",
    "id": "test_source_csv_registration::test_an_unreadable_file_shows_one_refusal_line_and_locks_save",
    "confidence": "하",
    "verdict": "통과",
@@ -3550,7 +3550,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「clearing the upload drops the list and blanks the form」 · tests/test_web_scenario_register.py::test_drop_forgets_the_held_file",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「clearing the upload drops the list and blanks the form」 · tests/test_web_scenario_register.py::test_drop_forgets_the_held_file",
    "id": "test_source_csv_registration::test_clearing_the_upload_drops_the_file_and_blanks_the_form",
    "confidence": "하",
    "verdict": "통과",
@@ -3559,7 +3559,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「csv save loads the new scenario」(CUSTOM 원천 표 변수 · bigdataquery 패키지 없는 환경)",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「csv save loads the new scenario」(CUSTOM 원천 표 변수 · bigdataquery 패키지 없는 환경)",
    "id": "test_source_csv_registration::test_csv_save_is_open_without_custom_table_sql_or_package",
    "confidence": "하",
    "verdict": "통과",
@@ -3586,7 +3586,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「route kept across tabs」 · RegisterTab 원천 단추 onChange → forget",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「route kept across tabs」 · RegisterTab 원천 단추 onChange → forget",
    "id": "test_source_csv_registration::test_switching_routes_drops_the_upload_and_keeps_the_db_list",
    "confidence": "하",
    "verdict": "부분",
@@ -3595,7 +3595,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「db route shows the query and the locked save」",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「db route shows the query and the locked save」",
    "id": "test_source_csv_registration::test_the_db_route_is_the_default_and_has_no_upload_box",
    "confidence": "하",
    "verdict": "통과",
@@ -3616,8 +3616,8 @@
    "evidence": "api/scenario_register.inspect_route — 올릴 때 한 번 흘려 읽어 요약을 쥐고 다시 읽지 않는다(저장 때만 다시 — 지금과 같음)",
    "id": "test_source_csv_registration::test_the_same_file_is_read_once_across_reruns",
    "confidence": "하",
-   "verdict": "통과",
-   "note": "React 에는 회차가 없어 올림 한 번 = 읽기 한 번",
+   "verdict": "장치",
+   "note": "회차마다 도는 탭 본문의 다시 읽기 막기(Streamlit 회차 장치) — React 에는 회차가 없어 올림 한 번 = 읽기 한 번",
    "sentence": "파일 id 가 같으면 다시 흘려 읽지 않는다(설계 규칙 UI-PRF-01) — 탭 본문은 회차마다 돈다."
   },
   {
@@ -3631,7 +3631,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「csv save loads the new scenario」 · readback(지금 앱 사본이 「R3 CSV 등록」 을 읽음) · tests/test_web_scenario_register.py::test_the_csv_save_writes_a_scenario_the_current_app_reads",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「csv save loads the new scenario」 · readback(지금 앱 사본이 「R3 CSV 등록」 을 읽음) · tests/test_web_scenario_register.py::test_the_csv_save_writes_a_scenario_the_current_app_reads",
    "id": "test_source_csv_registration::test_uploading_a_csv_fills_the_form_and_saves_a_csv_scenario",
    "confidence": "하",
    "verdict": "통과",
@@ -3640,7 +3640,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-scen-mgmt/out/r3b.json 「csv save locked without a file」",
+   "evidence": "worklog w3-scen-mgmt/out/r3d.json 「csv save locked without a file」",
    "id": "test_source_csv_registration::test_without_a_file_the_form_stands_with_a_locked_save",
    "confidence": "하",
    "verdict": "통과",

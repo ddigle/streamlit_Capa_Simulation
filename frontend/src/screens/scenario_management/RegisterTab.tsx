@@ -333,11 +333,12 @@ export function RegisterTab(props: { active: boolean }) {
     alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
   }, [props.active, data])
 
-  // 서버가 이 탭의 옛 올림(새로고침 · 다른 문서)을 쥐고 있으면 놓는다 — 브라우저에는 그 파일이 없다.
+  // 서버가 이 탭의 옛 올림(새로고침 · 다른 문서)을 쥐고 있으면 놓는다 — 브라우저에는 그 파일이 없다. 올리는 중(파일은 골랐고
+  // 요약은 아직)에 탭 값이 다시 와도 방금 올린 바이트를 놓지 않게, 고른 파일이 없을 때만 놓는다.
   const heldId = data?.held?.file_id ?? null
   useEffect(() => {
-    if (heldId && !inspected) void postJson('/scenario-mgmt/register/csv/drop', {}).catch(() => undefined)
-  }, [heldId, inspected])
+    if (heldId && !file) void postJson('/scenario-mgmt/register/csv/drop', {}).catch(() => undefined)
+  }, [heldId, file])
 
   if (!data || !texts) {
     if (tab.isError) return <Place kind="error">{errorText(tab.error)}</Place>

@@ -62,7 +62,8 @@ ALLOWED: dict[tuple[str, str, str], tuple[int, str]] = {
     # 새 서버의 업무 오늘 한 자리 — 요청이 들어올 때 한 번 읽어 계산 창구 · 응답 머리가 함께
     # 쓴다(`api/app.py` `RequestDay` · `business_today` — R3 ㄷ). 화면 app_pages/ 와 까닭이 같다.
     ("src/capa_simulation/api/app.py", "_wall_today", "today()"): (1, TODAY),
-    # 새 서버 「자동 갱신」 탭의 예약 판정 벽시계 — 지금 탭 `render_auto_official_update(clock=datetime.now)` 와 같다.
+    # 새 서버 「자동 갱신」 탭의 예약 판정 벽시계 — 지금 탭
+    # `render_auto_official_update(clock=datetime.now)` 와 같다.
     ("src/capa_simulation/api/auto_update_view.py", "_wall_clock", "now()"): (1, WALL),
     ("src/capa_simulation/auto_update_scheduler.py", "__init__", "now (값)"): (1, WALL),
     (

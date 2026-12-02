@@ -1,21 +1,23 @@
-# Purpose: 새 서버 시나리오 관리 「자동 갱신」 탭 창구 — 지금 상태 · 설정 · 지금 실행 · 실행/설정 기록을 낸다.
+# Purpose: 새 서버 「자동 갱신」 탭 창구 — 지금 상태 · 설정 · 지금 실행 · 기록을 낸다.
 
 """시나리오 관리 › 자동 갱신 창구(React 판 시험 빌드 — 결정 1 · 4 · 7 · 9).
 
 지금 화면(`components/auto_official_update_tab.py`)과 **같은 함수 · 상수**를 부른다.
 
-- **탭 값**(`GET /scenario-mgmt/auto-update`): 「지금 상태」 값 줄(예약 · 다음 실행 · 현재 공식버전 —
-  지금 `_render_status` 와 같은 갈래), 상태 알림 `AU-01` · `AU-02`(지금 `_report_scheduler` 를 그대로 불러
-  표지만 받는다), 「설정」 칸 값 · 공용 버전 줄 · 풍선, 실행 기록 · off 공정 · 설정 변경 기록 표(지금
-  `run_history_frame` · `off_process_frame` · `setting_history_frame`). 관리자부터(지금 탭이 숨는 등급이면 403).
+- **탭 값**(`GET /scenario-mgmt/auto-update`): 「지금 상태」 값 줄(예약 · 다음 실행 · 현재 공식버전
+  — 지금 `_render_status` 와 같은 갈래), 상태 알림 `AU-01` · `AU-02`(지금 `_report_scheduler` 를
+  그대로 불러 표지만 받는다), 「설정」 칸 값 · 공용 버전 줄 · 풍선, 실행 기록 · off 공정 · 설정 변경
+  기록 표(지금 `run_history_frame` · `off_process_frame` · `setting_history_frame`). 관리자부터(지금
+  탭이 숨는 등급이면 403).
 - **설정 저장**(`POST …/settings`): 지금 `_render_settings_form` 의 제출 몫과 같은 차례 — 개발자만 ·
-  편집을 시작할 때 본 version 대조(`expected_version` — 남의 저장이면 거절) · 바뀐 것 없음 · 켤 때 현재
-  공식버전 주차 확인 · `replace_auto_official_update_settings`. 글은 지금 상수 · `describe_config_change`.
-- **지금 실행**(`POST …/run`): 지금 `_render_run_now` 와 같이 주차를 먼저 보고 `run_auto_official_update`
-  (수동 회차 · 회차 표 · 발행 뒤 판정 기준 캐시 비움)를 돌린 뒤 결과 글(`_run_result_text` ·
-  `markdown_examples`)과 발행 회차의 소요대수 밖 수요 경고(목록 관리 「점검」 칸 대상)를 준다. 감사 한 줄은
-  지금 화면과 같다. 회차는 요청 안에서 끝까지 돈다(지금 화면도 그 회차에서 돈다 — 끊긴 회차를 기록에서
-  찾는 몫은 요청이 끊기지 않아 없다).
+  편집을 시작할 때 본 version 대조(`expected_version` — 남의 저장이면 거절) · 바뀐 것 없음 · 켤 때
+  현재 공식버전 주차 확인 · `replace_auto_official_update_settings`. 글은 지금 상수 ·
+  `describe_config_change`.
+- **지금 실행**(`POST …/run`): 지금 `_render_run_now` 와 같이 주차를 먼저 보고
+  `run_auto_official_update` (수동 회차 · 회차 표 · 발행 뒤 판정 기준 캐시 비움)를 돌린 뒤 결과
+  글(`_run_result_text` · `markdown_examples`)과 발행 회차의 소요대수 밖 수요 경고(목록 관리
+  「점검」 칸 대상)를 준다. 감사 한 줄은 지금 화면과 같다. 회차는 요청 안에서 끝까지 돈다(지금
+  화면도 그 회차에서 돈다 — 끊긴 회차를 기록에서 찾는 몫은 요청이 끊기지 않아 없다).
 """
 
 from __future__ import annotations
@@ -60,36 +62,40 @@ SETTINGS_HELPS: Final = {
 
 
 def _wall_clock() -> datetime:
-    """예약 판정의 벽시계 — 지금 화면 `render_auto_official_update(clock=datetime.now)` 와 같은 기준(한 자리)."""
+    """예약 판정의 벽시계 — 지금 화면 `render_auto_official_update(clock=datetime.now)` 와 같은
+    기준(한 자리)."""
     return datetime.now()
 
 
 def _gate_view() -> Response | None:
-    """탭을 볼 수 있는 등급(관리자부터)이 아니면 403 봉투(거절 한 번 = 감사 한 줄)."""
-    from capa_simulation.api.write_gate import grade_refusal
+    """탭을 볼 수 있는 등급(관리자부터)이 아니면 403 봉투 — 읽기 거절이라 감사 줄은 남기지 않는다(D6
+    — 지금 탭은 그 등급에게 숨는다)."""
+    from capa_simulation.auth import grades
 
-    refused = grade_refusal("auto_update.view")
-    if refused is None:
+    if grades.allowed("auto_update.view"):
         return None
-    return _refusal(403, refused[0], refused[1])
+    return _refusal(403, "grade", grades.refusal_text("auto_update.view"))
 
 
 # --------------------------------------------------------------------------- 지금 상태
-def status_payload(repository: DuckDBScenarioRepository, settings: Any, now: datetime) -> dict[str, Any]:
-    """「지금 상태」 값 줄 — 지금 `_render_status` 와 같은 갈래 · 글(마크다운 꼴은 평문 + 색 표지로)."""
+def status_payload(
+    repository: DuckDBScenarioRepository, settings: Any, now: datetime
+) -> dict[str, Any]:
+    """「지금 상태」 값 줄 — 지금 `_render_status` 와 같은 갈래 · 글(마크다운 꼴은 평문 + 색
+    표지로)."""
     from capa_simulation.auto_official_update_runner import current_official_baseline
     from capa_simulation.auto_update_scheduler import (
         ENV_VAR,
         running_scheduler,
         scheduler_opted_in,
     )
-    from capa_simulation.services.auto_official_update import scheduled_run_key
     from capa_simulation.components import auto_official_update_tab as tab
     from capa_simulation.components.grade_hooks import diagnostic_message
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
     from capa_simulation.services.auto_official_update import (
         MissingOfficialWeek,
         missing_official_message,
+        scheduled_run_key,
     )
 
     config = settings.config
@@ -113,7 +119,8 @@ def status_payload(repository: DuckDBScenarioRepository, settings: Any, now: dat
             last = ticked.last_outcome
             detail = f" — {diagnostic_message(last.message)}" if last.message else ""
             parts.append(
-                f"마지막 확인 {format(ticked.last_tick_at, '%Y-%m-%d %H:%M:%S')} {last.label}{detail}"
+                f"마지막 확인 {format(ticked.last_tick_at, '%Y-%m-%d %H:%M:%S')} "
+                f"{last.label}{detail}"
             )
         if ticked.pending_day is not None:
             parts.append(f"{ticked.pending_day.isoformat()} 회차를 다시 시도하는 중")
@@ -140,8 +147,8 @@ def status_payload(repository: DuckDBScenarioRepository, settings: Any, now: dat
                 "label": "예약",
                 "value": "이 서버에서는 꺼짐",
                 "help": (
-                    f"실행 줄에 {ENV_VAR}=1 을 더해 앱을 띄워야 지정 시각에 돕니다. 「지금 실행」은 "
-                    "이 서버에서도 됩니다."
+                    f"실행 줄에 {ENV_VAR}=1 을 더해 앱을 띄워야 지정 시각에 돕니다. "
+                    "「지금 실행」은 이 서버에서도 됩니다."
                 ),
             }
         )
@@ -240,7 +247,9 @@ def settings_payload(settings: Any) -> dict[str, Any]:
     }
 
 
-def _table(frame: Any, widths: Mapping[str, int] | None = None, helps: Mapping[str, str] | None = None) -> dict[str, Any]:
+def _table(
+    frame: Any, widths: Mapping[str, int] | None = None, helps: Mapping[str, str] | None = None
+) -> dict[str, Any]:
     from capa_simulation.api.scenario_mgmt import _cell_text
 
     columns = []
@@ -259,13 +268,16 @@ def _table(frame: Any, widths: Mapping[str, int] | None = None, helps: Mapping[s
 
 
 def history_payload(repository: DuckDBScenarioRepository) -> dict[str, Any]:
-    """실행 기록 · off 공정 · 설정 변경 기록 — 지금 표 함수 그대로(사유는 개발자가 아니면 화면 공용 꼴)."""
+    """실행 기록 · off 공정 · 설정 변경 기록 — 지금 표 함수 그대로(사유는 개발자가 아니면 화면 공용
+    꼴)."""
     from capa_simulation.api.static_capa_view import process_labels
     from capa_simulation.components import auto_official_update_tab as tab
     from capa_simulation.components.grade_hooks import diagnostic_message
 
     runs = repository.list_auto_official_update_runs(limit=tab.RUN_HISTORY_LIMIT)
-    exclusions = repository.list_auto_official_update_exclusions(run_ids=[run.run_id for run in runs])
+    exclusions = repository.list_auto_official_update_exclusions(
+        run_ids=[run.run_id for run in runs]
+    )
     changes = repository.list_auto_official_update_setting_changes(limit=tab.SETTING_HISTORY_LIMIT)
     labels = process_labels(_database())
     runs_table: dict[str, Any] | None = None
@@ -296,8 +308,8 @@ def history_payload(repository: DuckDBScenarioRepository) -> dict[str, Any]:
 def tab_route(request: Request) -> Response:
     """「자동 갱신」 탭 값."""
     from capa_simulation.api import app
-    from capa_simulation.components.auto_official_update_tab import RUN_NOW_HELP
     from capa_simulation.auth import grades
+    from capa_simulation.components.auto_official_update_tab import RUN_NOW_HELP
 
     refused = _gate_view()
     if refused is not None:
@@ -384,7 +396,11 @@ def settings_route(request: Request, body: Mapping[str, Any]) -> Response:
         raise Refused(409, "settings_conflict", _plain(bootstrap_error_message(error))) from error
     message = f"{tab.SETTINGS_SAVED_PREFIX} — {describe_config_change(config, updated)}"
     return _envelope(
-        {"saved": True, "version": int(saved.version), "notice": _notice("success", _plain(message))}
+        {
+            "saved": True,
+            "version": int(saved.version),
+            "notice": _notice("success", _plain(message)),
+        }
     )
 
 
@@ -403,12 +419,12 @@ def run_route(request: Request, body: Mapping[str, Any]) -> Response:
     from capa_simulation.components.required_exclusion_notice import REQUIRED_TAB_GOTO
     from capa_simulation.components.stop_examples import markdown_examples
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
+    from capa_simulation.persistence.cache import clear_global_securement_threshold_cache
     from capa_simulation.services.auto_official_update import (
         STATUS_PUBLISHED,
         TRIGGER_MANUAL,
         MissingOfficialWeek,
     )
-    from capa_simulation.persistence.cache import clear_global_securement_threshold_cache
 
     grades.require("auto_update.edit")
     repository = _repository()
