@@ -235,8 +235,11 @@ export function NewUnit(props: {
                   setTouched((current) => new Set([...current, ...required]))
                   if (!canAdd) return
                   const values = typed.slice()
-                  const next = pending ? { seq: draft.seq + 1, values } : { seq: draft.seq, values }
-                  if (pending) setDraft(next)
+                  // 서버 편집본의 초안 번호가 앞서 있으면(새로고침 · 다시 연 화면 — 서버는 그보다 작은 번호의 「호기 추가」 를
+                  // 말없이 버린다) 그 번호부터 싣는다.
+                  const seq = Math.max(pending ? draft.seq + 1 : draft.seq, data.serverSeq)
+                  const next = { seq, values }
+                  if (seq !== draft.seq) setDraft(next)
                   props.onAdd(next)
                 }}
                 data-testid="equipment_new_unit_add"

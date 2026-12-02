@@ -65,6 +65,7 @@ export type Summary = {
 
 export type DraftPayload = {
   editable?: boolean
+  downtimeEditable?: boolean
   draft_id: string
   rev: number
   base: string

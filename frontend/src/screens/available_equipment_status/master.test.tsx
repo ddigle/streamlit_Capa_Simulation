@@ -52,7 +52,7 @@ function names(): string[] {
 
 describe('MasterGrid', () => {
   it('처음 차례는 설비명 자연 차례이고 머리를 누르면 그 칸 오름 → 내림 → 처음 차례다', () => {
-    render(<MasterGrid grid={GRID} rows={ROWS} onOps={vi.fn()} readOnly={false} openId={null} onOpen={vi.fn()} onUnload={vi.fn()} onRefuse={vi.fn()} />)
+    render(<MasterGrid grid={GRID} rows={ROWS} onOps={vi.fn<(value: unknown) => void>()} readOnly={false} openId={null} onOpen={vi.fn<(value: unknown) => void>()} onUnload={vi.fn<(value: unknown) => void>()} onRefuse={vi.fn<(value: unknown) => void>()} />)
     expect(names()).toEqual(['EQ-1', 'EQ-2', 'EQ-10'])
     const head = screen.getByRole('button', { name: /공정소분류/ })
     fireEvent.click(head)
@@ -64,7 +64,7 @@ describe('MasterGrid', () => {
   })
 
   it('칸 묶음은 브라우저 저장소에 기억되고 다시 그려도 그 묶음이다', () => {
-    const props = { grid: GRID, rows: ROWS, onOps: vi.fn(), readOnly: false, openId: null, onOpen: vi.fn(), onUnload: vi.fn(), onRefuse: vi.fn() }
+    const props = { grid: GRID, rows: ROWS, onOps: vi.fn<(value: unknown) => void>(), readOnly: false, openId: null, onOpen: vi.fn<(value: unknown) => void>(), onUnload: vi.fn<(value: unknown) => void>(), onRefuse: vi.fn<(value: unknown) => void>() }
     const { unmount } = render(<MasterGrid {...props} />)
     expect(screen.queryByRole('button', { name: /시나리오 메모/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '전체 39칸' }))
@@ -75,8 +75,8 @@ describe('MasterGrid', () => {
   })
 
   it('고른 줄 띠의 값 넣기는 잠기지 않은 고른 줄에 set op 하나를 보낸다', () => {
-    const onOps = vi.fn()
-    render(<MasterGrid grid={GRID} rows={ROWS} onOps={onOps} readOnly={false} openId={null} onOpen={vi.fn()} onUnload={vi.fn()} onRefuse={vi.fn()} />)
+    const onOps = vi.fn<(value: unknown) => void>()
+    render(<MasterGrid grid={GRID} rows={ROWS} onOps={onOps} readOnly={false} openId={null} onOpen={vi.fn<(value: unknown) => void>()} onUnload={vi.fn<(value: unknown) => void>()} onRefuse={vi.fn<(value: unknown) => void>()} />)
     fireEvent.click(screen.getByRole('checkbox', { name: 'EQ-1 고르기' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'EQ-2 고르기' }))
     const band = screen.getByTestId('equipment_grid_selection')
@@ -90,8 +90,8 @@ describe('MasterGrid', () => {
   })
 
   it('설비명을 누르면 그 줄 id 로 상세를 연다', () => {
-    const onOpen = vi.fn()
-    render(<MasterGrid grid={GRID} rows={ROWS} onOps={vi.fn()} readOnly={false} openId={null} onOpen={onOpen} onUnload={vi.fn()} onRefuse={vi.fn()} />)
+    const onOpen = vi.fn<(value: unknown) => void>()
+    render(<MasterGrid grid={GRID} rows={ROWS} onOps={vi.fn<(value: unknown) => void>()} readOnly={false} openId={null} onOpen={onOpen} onUnload={vi.fn<(value: unknown) => void>()} onRefuse={vi.fn<(value: unknown) => void>()} />)
     fireEvent.click(screen.getByRole('button', { name: 'EQ-2 상세 열기' }))
     expect(onOpen).toHaveBeenCalledWith('s:EQ-2')
   })

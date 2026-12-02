@@ -96,6 +96,8 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   const [detailId, setDetailId] = useState<string | null>(null)
   const [newDraft, setNewDraft] = useState<NewDraft>({ seq: 0, values: [] })
   const [newNote, setNewNote] = useState<string | null>(null)
+  // 서버가 초안을 바꿔 준 회차(「호기 추가」 뒤 남긴 초안 · 가져오기)마다 오른다 — 「새 호기」 칸의 친 글 · 만진 칸을 걷는다.
+  const [newGen, setNewGen] = useState(0)
   const [detailNote, setDetailNote] = useState<string | null>(null)
   const [baselineDirty, setBaselineDirty] = useState(false)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
@@ -172,7 +174,10 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
           else flash(reply.toast, reply.toastKind)
           const added = reply.added.at(-1)
           if (added) {
-            if (reply.keptDraft) setNewDraft(reply.keptDraft)
+            if (reply.keptDraft) {
+              setNewDraft(reply.keptDraft)
+              setNewGen((current) => current + 1)
+            }
             setNewNote(null)
             openDetail(added[0])
           }
@@ -256,6 +261,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
         const reply = await send<CopyReply>('POST', `/equipment/drafts/${draft.draft_id}/new-unit/copy`, body)
         if (reply.found && reply.draft) {
           setNewDraft(reply.draft)
+          setNewGen((current) => current + 1)
           setNewNote(null)
           flash(reply.result, 'success')
           openSide('새 호기')
@@ -273,9 +279,14 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
 
   const grid = draft?.grid ?? null
   const readOnly = draft?.editable === false
+  const canSave = draft?.downtimeEditable !== false
   const processChoices = useMemo(() => (loader?.processes ?? []).map(([name, count]) => ({ value: name, label: `${name} (${count})` })), [loader])
-  // 「새 호기」 칸은 설비 마스터를 고치는 등급에만 선다(지금 hidden_sides).
-  const sides = useMemo(() => SIDES.filter((item) => !(readOnly && item === '새 호기')), [readOnly])
+  // 「새 호기」 칸은 설비 마스터를 고치는 등급에만, 「저장 전 변경」 칸은 비가동 일정이라도 고치는 등급에만 선다(지금
+  // hidden_sides — 열람은 쌓을 변경이 없다).
+  const sides = useMemo(
+    () => SIDES.filter((item) => !(readOnly && item === '새 호기') && !(!canSave && item === '저장 전 변경')),
+    [readOnly, canSave],
+  )
   const shownSide: SideName = sides.includes(side) ? side : SIDES[0]
 
   const left =
@@ -376,6 +387,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   } else if (draft && shownSide === '새 호기') {
     body = (
       <NewUnit
+        key={newGen}
         draftId={draft.draft_id}
         rev={rev}
         draft={newDraft}
@@ -398,7 +410,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
           if (!rows.some((row) => row.id === id)) void load({ ids: [id] })
           openDetail(id)
         }}
-        canSave={!readOnly}
+        canSave={canSave}
         note={note}
         setNote={setNote}
         savedBy={savedBy}

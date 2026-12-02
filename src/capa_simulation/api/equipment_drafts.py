@@ -13,8 +13,8 @@
   「남의 저장이면 다시 세움」 — 가정 배치 다시 얹기 · 이름 따라가기는 아직 없다, 가정).
 - **표 모양**은 `build_grid_view` → `grid_data` · `loader_data` · `changes_data` 그대로다(칸 정의 ·
   잠금 · 바뀐 칸 · 오류 표지가 지금 표와 같다). 칸 결과(오류 · 경고)는 저장과 같은 인자로
-  `equipment_master_issues` 를 돌린다. 일정 확인 표지(`alerts`) · 표 단위 오류 줄은 아직 싣지
-  않는다(가정 — open_points).
+  `equipment_master_issues` 를 돌린다. 표 단위 오류 줄 · 다른 표 한 줄은 편집본 세 표 몫만
+  싣는다(`table_extras`). 일정 확인 표지(`alerts`)는 아직 싣지 않는다(가정 — open_points).
 - **op**(`POST /equipment/drafts/{id}/ops`): `apply_ops` 의 op 낱말(cell · paste · set · shift ·
   delete · restore · revert · official · add · undo) 그대로 받고, 응답은 **바뀐 줄만**(줄 payload ·
   사라진 줄 · 옮김 지도 · 결과 글 · 수)이다(screens-equip 2-1 ⑨ — 칸마다 표 전체를 받지 않는다).
@@ -333,6 +333,8 @@ def full_payload(item: EquipmentDraft, *, notice: str | None = None) -> dict[str
         "rev": item.rev,
         "base": item.context.base,
         "editable": grades.allowed(MASTER_ACTION),
+        # 「저장 전 변경」 칸 · 저장 구획은 비가동 일정이라도 고치는 등급에 선다(지금 hidden_sides).
+        "downtimeEditable": grades.allowed("equipment.downtime"),
         "session": item.session.label(),
         "grid": grid_data(item.view, loaded),
         "loader": loader_data(item.view, loaded),

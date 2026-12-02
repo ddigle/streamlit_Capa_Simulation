@@ -352,3 +352,62 @@ def test_a_viewer_cannot_copy_or_apply_the_baseline(
         units_app, "GET", f"/equipment/drafts/{opened['draft_id']}/tables/baseline"
     )
     assert body["data"]["readOnly"] == grades.refusal_text("equipment.save")
+
+
+def test_a_practitioner_sees_the_save_section_but_not_the_master_edits(
+    units_app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """실무자(비가동 일정만 고침) — 설비 마스터 표 · 새 호기는 잠기고(op 403), 저장 구획은 선다
+    (지금 hidden_sides — 「저장 전 변경」 은 비가동 일정이라도 고치는 등급)."""
+    from capa_simulation.auth import grades
+
+    monkeypatch.setattr(grades, "caller", lambda: grades.Caller(grades.EDITOR))
+    opened = _open(units_app)
+    assert opened["editable"] is False and opened["downtimeEditable"] is True
+    name = opened["loader"]["names"][0]
+    status, body = _call(
+        units_app,
+        "POST",
+        f"/equipment/drafts/{opened['draft_id']}/ops",
+        {"ops": [{"op": "cell", "base": opened["base"], "id": f"s:{name}", "col": "담당자"}]},
+    )
+    assert status == 403, body
+    _status, body = _call(
+        units_app, "GET", f"/equipment/drafts/{opened['draft_id']}/units/{quote('s:' + name)}"
+    )
+    assert body["data"]["readOnly"] == grades.refusal_text("equipment.save")
+
+
+def test_an_unchanged_baseline_with_a_blank_note_does_not_bump_the_draft(units_app: Any) -> None:
+    """비고가 빈 줄을 그대로 다시 적용해도(저장본에서 읽은 빈 값 ↔ 받은 빈 글) 편집본 판이
+    그대로다."""
+    from datetime import date
+
+    from capa_simulation.services.equipment_samples import (
+        sample_downtime_schedule,
+        sample_equipment_baseline,
+        sample_equipment_master,
+    )
+
+    baseline = sample_equipment_baseline()
+    baseline["기존보유대수"] = baseline["기존보유대수"] + 1
+    baseline.loc[0, "비고"] = None
+    DuckDBEquipmentRepository(settings.EQUIPMENT_DUCKDB_PATH).save_snapshot(
+        baseline,
+        sample_equipment_master(anchor_date=date.today()),
+        sample_downtime_schedule(anchor_date=date.today()),
+    )
+    clear_equipment_repository()
+    opened = _open(units_app)
+    draft_id = opened["draft_id"]
+    _status, body = _call(units_app, "GET", f"/equipment/drafts/{draft_id}/tables/baseline")
+    rows = body["data"]["rows"]
+    assert any(row[3] == "" for row in rows)
+    before = body["data"]["rev"]
+    _status, body = _call(
+        units_app, "PUT", f"/equipment/drafts/{draft_id}/tables/baseline", {"rows": rows}
+    )
+    assert body["data"]["results"] == [
+        {"kind": "info", "text": "바뀐 칸이 없어 편집본은 그대로입니다."}
+    ], body
+    assert body["data"]["rev"] == before and body["data"]["summary"]["pending"] == 0
