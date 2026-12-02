@@ -240,28 +240,19 @@ def _reference_facts(user: str, tab: str) -> tuple[int | None, PageDrafts | None
 
 
 def _equipment_facts(user: str, tab: str) -> tuple[bool, bool]:
-    """(설비 편집 저장 안 함, FAB 배치 대기) — 설비 마스터 편집본과 Space 편집본."""
-    from capa_simulation.api import equipment_drafts, space_draft
+    """(설비 편집 저장 안 함, FAB 배치 대기) — 그 탭 설비 편집본 한 벌(설비 마스터 · Space 배치 —
+    `space_draft.unsaved_state`, 미저장 배지 · 쌍 바꿈 거절과 같은 셈). 요청 쌍의 저장본으로 보아
+    남의 저장으로 다음 요청에 버려질 편집은 세지 않는다(설비 DB 를 못 읽으면 편집본 그대로 센다)."""
+    from capa_simulation.api import shell_status, space_draft
 
-    unsaved = False
-    held = equipment_drafts.BOOK.previous(user, tab)
-    if held is not None:
-        # 머리 수(`pending`) — 칸 고침에 더해 다른 두 표(기존 보유대수 · 비가동 일정)만 바뀐
-        # 편집본 · 못 읽은 칸도 센다(미저장 배지 · 쌍 바꿈 거절과 같은 셈).
-        with held.lock:
-            unsaved = equipment_drafts.unsaved_count(held) > 0
-    fab = False
-    # Space 편집본 한 벌에서 이 사람 · 탭의 것(열쇠 (사람, 탭, 설비 시나리오)) — 열지 않고 본다.
-    with space_draft.STORE.lock:
-        drafts = [
-            draft
-            for key, draft in space_draft.STORE._by_key.items()
-            if key[0] == user and key[1] == tab
-        ]
-    for draft in drafts:
-        unsaved = unsaved or draft.frames_changed() or draft.floor_values_pending()
-        fab = fab or draft.fab is not None
-    return unsaved, fab
+    if space_draft.peek(user, tab) is None:
+        return False, False
+    try:
+        session = shell_status.equipment_session()
+    except Exception:  # noqa: BLE001 — 설비 DB 를 못 읽으면 편집본 그대로 센다
+        session = None
+    count, fab = space_draft.unsaved_state(user, tab, session)
+    return count > 0, fab
 
 
 def _equipment_assumption() -> Mapping[str, Any] | None:

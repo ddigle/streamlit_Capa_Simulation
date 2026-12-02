@@ -282,8 +282,8 @@ def test_an_open_assumption_draft_follows_a_new_official_schedule(
     tmp_path: Path, serve: Serve
 ) -> None:
     """D3 — 가정 쌍으로 연 설비 마스터 편집본은 남이 공식 일정을 저장하면 다음 요청부터 새 공식
-    기준으로 「일정 확인」 을 센다(지금 앱은 회차마다 `official_snapshot_for` 를 다시 읽는다). 가정 쌍
-    저장본은 그대로라 편집본 번호 · 저장 안 한 편집은 남는다."""
+    기준으로 「일정 확인」 을 센다(지금 앱은 회차마다 `official_snapshot_for` 를 다시 읽는다). 가정
+    쌍 저장본은 그대로라 편집본 번호 · 저장 안 한 편집은 남는다."""
     from test_equipment_assumption_rawdata import _two_scenarios
     from test_equipment_scenario_repository import _request, _session
 
@@ -465,3 +465,76 @@ def test_the_read_route_is_the_open_drafts_loader(tmp_path: Path, serve: Serve) 
     opened = _ok(app, "POST", "/equipment/drafts")
     assert block == {name: opened["loader"][name] for name in LOADER_FP_FIELDS}
     assert block["alertIds"] and block["newEnabled"] is True and block["firstData"] is False
+
+
+# --------------------------------------------------------------------------- 한 편집본(R2)
+def test_an_assumption_grid_layout_edit_is_reapplied_when_the_save_meets_a_common_save(
+    tmp_path: Path, serve: Serve
+) -> None:
+    """지금 `test_a_save_pressed_right_after_another_common_save_says_the_reopen_path` — 가정 쌍에서
+    설비 마스터 배치 칸(X좌표)을 고치면 그 탭 설비 편집본에 가정 역할이 찍힌다. 남이 공통 대장을
+    저장한 직후 「리비전 저장」 을 누르면 쓰지 않고 「… 이 화면을 그 저장본으로 다시 열었습니다(위
+    알림)」 로 거절하며, 다시 연 표의 버림 알림은 「… 그 위에 다시 얹었습니다」(가정 배치 다시
+    얹기)이고 고친 자리(55)는 남는다. 「화면을 다시 불러와」 는 어디에도 없다."""
+    from test_equipment_assumption_rawdata import _two_scenarios
+    from test_equipment_scenario_repository import _request, _scenario, _session, _set
+
+    from capa_simulation.api import space_draft
+
+    folder = tmp_path / "data"
+    folder.mkdir()
+    repository, setup = _two_scenarios(folder)
+    app = serve(Path(repository.database_path))
+    eq = f"{setup}:{_scenario(repository, setup).latest_schedule_revision_id}"
+    opened = _ok(app, "POST", "/equipment/drafts", eq=eq)
+    op = {"op": "cell", "base": opened["base"], "id": "s:EQ-01", "col": "X좌표", "text": "55"}
+    _ok(app, "POST", f"/equipment/drafts/{opened['draft_id']}/ops", {"ops": [op]}, eq=eq)
+    held = space_draft.peek("", TAB) or next(iter(space_draft.STORE._by_key.values()))
+    assert held.role == "overlay"
+    theirs = _session(repository)
+    repository.save_equipment(
+        _request(theirs, equipment=_set(theirs.equipment, "EQ-02", "담당자", "남의 담당"))
+    )
+    clear_equipment_repository()
+    clear_equipment_scenario_cache()
+    clear_equipment_snapshot_cache()
+    before = _scenario(repository, setup).latest_revision_no
+    status, answer = _call(app, "POST", f"/equipment/drafts/{opened['draft_id']}/save", {}, eq=eq)
+    data = answer["data"]
+    assert status == 200 and data["saved"] is False, answer
+    assert "이 화면을 그 저장본으로 다시 열었습니다(위 알림)" in data["message"]
+    assert "그 위에 다시 얹었습니다" in str(data["draft"]["notice"]), data["draft"]["notice"]
+    assert "화면을 다시 불러와" not in data["message"]
+    reopened = data["draft"]
+    loaded = _ok(
+        app, "POST", f"/equipment/drafts/{reopened['draft_id']}/load", {"ids": ["s:EQ-01"]}, eq=eq
+    )
+    columns = [column["name"] for column in loaded["grid"]["columns"]]
+    row = next(row for row in loaded["grid"]["rows"] if row["id"] == "s:EQ-01")
+    assert float(str(row["values"][columns.index("X좌표")]).replace(",", "")) == 55.0
+    assert _scenario(repository, setup).latest_revision_no == before
+
+
+def test_a_no_change_op_keeps_the_buffer_generation(tmp_path: Path, serve: Serve) -> None:
+    """지금 `replace_equipment_buffer` — 내용이 그대로인 제출은 편집본 세대를 올리지 않는다(버림
+    알림 오탐 · 편집기 세대 낡음을 막는다). 바꾸는 op 는 한 칸 올린다."""
+    from capa_simulation.api import space_draft
+
+    path = _saved(tmp_path / "equipment.duckdb", _unit("DA-01"), _unit("DA-02"))
+    app = serve(path)
+    opened = _ok(app, "POST", "/equipment/drafts")
+    url = f"/equipment/drafts/{opened['draft_id']}/ops"
+    held = next(iter(space_draft.STORE._by_key.values()))
+    generation = held.generation
+    same = {"op": "cell", "base": opened["base"], "id": "s:DA-01", "col": "설비명", "text": "DA-01"}
+    _ok(app, "POST", url, {"ops": [same]})
+    assert next(iter(space_draft.STORE._by_key.values())).generation == generation
+    memo = {
+        "op": "cell",
+        "base": opened["base"],
+        "id": "s:DA-01",
+        "col": "설비이력",
+        "text": "DEMO",
+    }
+    _ok(app, "POST", url, {"ops": [memo]})
+    assert next(iter(space_draft.STORE._by_key.values())).generation == generation + 1

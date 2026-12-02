@@ -839,6 +839,15 @@ def draft_route(request: Request) -> JSONResponse:
 
 
 def _save(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
+    from capa_simulation.api.space_draft import STORE, who
+
+    user, tab = who()
+    # 읽고 쓰는 동안 같은 탭의 설비 마스터 op · 적용이 끼지 않게(편집본 하나 — 탭 잠금).
+    with STORE.tab_lock(user, tab):
+        return _save_locked(context, body)
+
+
+def _save_locked(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
     from capa_simulation.api.space_draft import SaveRefused, open_draft, plain_text, save
     from capa_simulation.page_bootstrap import bootstrap_error_message
 
@@ -864,25 +873,17 @@ def _save(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
             "message": "저장할 배치 변경이 없습니다.",
             "summary": _summary(context),
         }
-    from capa_simulation.api.space_draft import EQUIPMENT_PENDING_REFUSAL, equipment_master_edits
-
-    others = equipment_master_edits(opened.draft.user, opened.draft.tab)
-    if others:
-        # 같은 탭 설비 마스터 편집본이 남았다 — 저장하면 그 편집본이 말없이 버려진다(팝업 저장과 같은
-        # 꼴의 거절).
-        from capa_simulation.api.space_editor import SpaceRequestError
-
-        raise SpaceRequestError(
-            409, "equipment_pending", EQUIPMENT_PENDING_REFUSAL.format(count=others)
-        )
+    # 같은 탭 설비 마스터 표의 편집(칸 고침 · 다른 두 표 · 이름 바꿈)도 이 편집본에 있어 함께
+    # 저장된다(지금 한 버퍼 — 「저장 안 한 배치 변경」 상자의 「설비 마스터 다른 편집 n건」 · 풍선).
     note = body.get("note")
     saved_by = body.get("savedBy")
     try:
         done = save(
-            context,
+            context.database,
             opened.draft,
             note.strip() if isinstance(note, str) else "",
             saved_by.strip() or None if isinstance(saved_by, str) else None,
+            basis=context.session.save_basis(),
         )
     except SaveRefused as error:
         refused: dict[str, Any] = {
@@ -919,8 +920,6 @@ def _discard(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
         LAYOUT_ONLY_LEFT,
         _latest_load,
         discard,
-        equipment_master_edits,
-        who,
     )
     from capa_simulation.services.korean_particle import with_object_particle
 
@@ -939,12 +938,10 @@ def _discard(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
         )
     if scope != "layout_latest":
         return {"message": message}
-    user, tab = who()
     latest = _latest_load(context)
     revision = f"r{latest['no']}" if latest is not None else "최신"
-    remaining = (left is not None and left.frames_changed()) or bool(
-        equipment_master_edits(user, tab)
-    )
+    # 남은 설비 편집 — 한 편집본의 세 표 · 이름 바꿈과 설비 마스터 표의 못 읽은 칸(지금 한 버퍼).
+    remaining = left is not None and (left.frames_changed() or bool(left.overlay))
     if remaining or latest is None:
         return {
             "message": (

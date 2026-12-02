@@ -113,6 +113,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.persistence.equipment_repository",
     "capa_simulation.services.equipment_bulk_delete",
     "capa_simulation.services.equipment_contract",
+    "capa_simulation.services.equipment_grid",
     "capa_simulation.services.equipment_units",
     "capa_simulation.services.equipment_validation",
     "capa_simulation.services.fab_layout",
@@ -1741,10 +1742,14 @@ def module_route(request: Request) -> Response:
 
 def _opened(context: SpaceContext, *, create: bool) -> tuple[SpaceDraft | None, str | None]:
     """이 요청의 서버 편집본과, 남의 저장으로 버린 편집이 있었으면 그 알림 글(지금 버림 알림
-    `discarded_notice` 와 같은 글 — 가정 배치 다시 얹기 수 · 빠진 호기 · 버린 이름 바꿈)."""
-    from capa_simulation.api.space_draft import open_draft
+    `discarded_notice` 와 같은 글 — 가정 배치 다시 얹기 수 · 빠진 호기 · 버린 이름 바꿈). 이 탭이
+    다른 쌍에 저장 안 한 설비 편집을 쥐고 있으면 쓰는 요청(`create`)은 409(지금
+    `select_equipment_scenario` 의 거절 글), 읽는 요청은 편집본 없이 그린다."""
+    from capa_simulation.api.space_draft import UNSAVED_SWITCH_REFUSAL, open_draft
 
     opened = open_draft(context, create=create)
+    if opened.blocked and create:
+        raise SpaceRequestError(409, "unsaved_elsewhere", UNSAVED_SWITCH_REFUSAL)
     return opened.draft, (opened.note if opened.rebuilt else None)
 
 
@@ -1978,24 +1983,35 @@ async def floor_print_note_route(request: Request) -> JSONResponse:
 
 
 def _checked_floor_apply(request: Request, payload: Mapping[str, Any]) -> dict[str, Any]:
+    from capa_simulation.api.space_draft import STORE, who
+
     _warm_imports()
     key = parse_floor(str(request.path_params["floor"]))
     context = _context_from(request, editing=True)
-    draft, rebuilt = _opened(context, create=True)
-    short = _rebuilt_short(draft, rebuilt)
-    return {
-        **check_floor_apply(context, key, payload, draft),
-        "rebuilt": rebuilt,
-        "rebuiltShort": short,
-    }
+    # 편집본을 읽어 검증하고 얹는 동안 같은 탭 설비 마스터 op 가 끼지 않게(편집본 하나 — 탭 잠금).
+    with STORE.tab_lock(*who()):
+        draft, rebuilt = _opened(context, create=True)
+        short = _rebuilt_short(draft, rebuilt)
+        return {
+            **check_floor_apply(context, key, payload, draft),
+            "rebuilt": rebuilt,
+            "rebuiltShort": short,
+        }
 
 
 def _checked_fab_apply(request: Request, payload: Mapping[str, Any]) -> dict[str, Any]:
+    from capa_simulation.api.space_draft import STORE, who
+
     _warm_imports()
     context = _context_from(request, editing=True)
-    draft, rebuilt = _opened(context, create=True)
-    short = _rebuilt_short(draft, rebuilt)
-    return {**check_fab_apply(context, payload, draft), "rebuilt": rebuilt, "rebuiltShort": short}
+    with STORE.tab_lock(*who()):
+        draft, rebuilt = _opened(context, create=True)
+        short = _rebuilt_short(draft, rebuilt)
+        return {
+            **check_fab_apply(context, payload, draft),
+            "rebuilt": rebuilt,
+            "rebuiltShort": short,
+        }
 
 
 async def floor_apply_route(request: Request) -> JSONResponse:

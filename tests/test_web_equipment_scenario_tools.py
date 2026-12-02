@@ -29,6 +29,7 @@ from capa_simulation.persistence.equipment_cache import (
     clear_equipment_snapshot_cache,
 )
 from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
+from capa_simulation.services.korean_particle import with_object_particle
 
 TAB = "t-eqtools-0001"
 
@@ -190,7 +191,7 @@ def test_an_unsaved_edit_keeps_the_session_where_it_was(world: Any, monkeypatch:
     from capa_simulation.api import equipment_scenario_tools as tools_module
 
     app, repository = world
-    monkeypatch.setattr(tools_module, "unsaved_edits", lambda: 2)
+    monkeypatch.setattr(tools_module, "unsaved_edits", lambda session=None: 2)
     first = _revision_id(repository, 1)
     tools = _get(app, f"/equipment-scenarios/tools?scenario={OPERATIONS}&revision={first}")
     status, answer = _post(
@@ -499,7 +500,12 @@ def test_someone_elses_save_rebuilds_a_downtime_only_draft_with_the_discard_noti
     assert status == 200, opened
     data = opened["data"]
     assert data["draft_id"] != draft_id
-    assert data["notice"] and "버렸습니다" in data["notice"]
+    # 버림 알림은 Space 와 한 벌(지금 `discarded_notice`) — 버린 까닭이 된 저장 이름과 버린 편집을
+    # 적는다.
+    assert (
+        data["notice"]
+        and "저장하지 않은 설비 편집(설비 마스터·Space 배치)을 버리고" in data["notice"]
+    )
     assert data["summary"]["pending"] == 0
 
 
@@ -583,67 +589,156 @@ def _master_memo(app: Any) -> str:
     draft_id = str(opened["data"]["draft_id"])
     op = {"op": "cell", "id": "s:EQ-01", "col": "설비이력", "text": "탭 미저장 고침"}
     status, applied = _tab_call(app, "POST", f"/equipment/drafts/{draft_id}/ops", {"ops": [op]})
-    assert status == 200 and applied["data"]["summary"]["pending"] == 1, applied
+    assert status == 200 and applied["data"]["summary"]["pending"] >= 1, applied
     return draft_id
 
 
-def test_a_master_save_with_an_unsaved_space_layout_in_the_same_tab_is_refused(
-    world: Any,
-) -> None:
-    """D2 — 같은 탭에 저장하지 않은 Space 배치 편집이 있으면 설비 마스터 「리비전 저장」 도 팝업
-    저장처럼 쓰지 않는다(쓰면 Space 편집본이 말없이 버려지고 「다른 사용자가」 알림이 섰다). 배치
-    편집을 버리면 저장하고, 그 뒤 Space 상자는 남 탓 알림 없이 비어 있다."""
+def _saved_master(repository: DuckDBEquipmentRepository) -> Any:
+    """저장소 최신 공통 대장의 설비 마스터(지금 앱이 읽는 자리)."""
+    snapshot = repository.load_snapshot(str(repository.latest_revision_id()))
+    return snapshot.equipment.set_index("설비명")
+
+
+def _moved_x(app: Any) -> tuple[str, float]:
+    """`_floor_move` 가 옮긴 호기와 그 X좌표(편집기 첫 호기 + 1)."""
+    status, opened = _tab_call(app, "GET", "/space/floors/C1-1F/editor")
+    assert status == 200, opened
+    unit = opened["data"]["editor"]["data"]["items"][0]
+    return str(unit["id"]), float(unit["x"])
+
+
+def test_a_master_save_carries_the_space_layout_of_the_same_tab(world: Any) -> None:
+    """R2 (가) — 같은 탭의 설비 마스터 편집본과 Space 배치 편집본은 한 편집본이다(지금 한 버퍼):
+    Space 가 옮긴 자리가 설비 마스터 표에 서고, 설비 마스터 「리비전 저장」 한 번이 Space 배치와 칸
+    고침을 한 리비전으로 쓴다. 저장 뒤 Space 상자는 남 탓 알림 없이 비어 있다."""
     app, repository = world
     _floor_move(app)
+    unit, x = _moved_x(app)
     draft_id = _master_memo(app)
-    common_before = repository.latest_revision_id()
-    status, refused = _tab_call(app, "POST", f"/equipment/drafts/{draft_id}/save", {"note": ""})
-    assert status == 409 and refused["error"] == "space_pending", refused
-    assert "배치 편집을 버린 뒤 저장하거나" in refused["message"]
-    assert repository.latest_revision_id() == common_before
-    status, popup = _tab_call(app, "POST", "/equipment-scenarios/save", {"note": ""})
-    held = popup["data"]["refused"]
-    assert status == 200 and held["code"] == "space_pending", popup
-    assert held["message"] == refused["message"]
+    grid = _tab_call(app, "GET", f"/equipment/drafts/{draft_id}")[1]["data"]
+    changes = grid["changes"]
+    assert grid["summary"]["pending"] >= 2, grid["summary"]
     space = _tab_call(app, "GET", "/space/draft")[1]["data"]
-    assert space["pending"] is True and space["rebuilt"] is None
-
-    status, _ = _tab_call(app, "POST", "/space/draft/discard", {"scope": "all"})
-    assert status == 200
+    assert space["pending"] is True and "호기 배치 1건" in space["parts"], space
+    assert any(part.startswith("설비 마스터 다른 편집") for part in space["parts"]), space
+    revisions_before = len(repository.list_revisions())
     status, saved = _tab_call(app, "POST", f"/equipment/drafts/{draft_id}/save", {"note": ""})
     assert status == 200 and saved["data"]["saved"] is True, saved
+    assert len(repository.list_revisions()) == revisions_before + 1
+    master = _saved_master(repository)
+    assert master.loc["EQ-01", "설비이력"] == "탭 미저장 고침"
+    assert float(master.loc[unit, "X좌표"]) == x
     space = _tab_call(app, "GET", "/space/draft")[1]["data"]
-    assert space["pending"] is False and space["rebuilt"] is None
+    assert space["pending"] is False and space["rebuilt"] is None, space
+    assert changes is not None
 
 
-def test_a_space_save_with_unsaved_master_edits_in_the_same_tab_is_refused(world: Any) -> None:
-    """D2 — 같은 탭 설비 마스터에 저장하지 않은 고침이 있으면 Space 「배치 저장」 도 쓰지 않는다(쓰면
-    그 고침이 「다른 사용자가 … 버렸습니다」 와 함께 사라졌다). 설비 마스터를 버리면 저장하고, 다시 연
-    설비 편집본에는 남 탓 알림이 없다."""
+def test_a_space_save_carries_the_master_edits_of_the_same_tab(world: Any) -> None:
+    """R2 (가) — Space 「배치 저장」 도 같은 편집본의 설비 마스터 칸 고침을 함께 쓴다(지금 상자 풍선
+    「가용설비 현황 설비 마스터 탭의 저장 안 한 다른 편집 n건도 함께 저장됩니다」). 다시 연 설비
+    편집본에는 남 탓 알림이 없다."""
     app, repository = world
-    draft_id = _master_memo(app)
+    _master_memo(app)
     _floor_move(app)
-    common_before = repository.latest_revision_id()
-    status, refused = _tab_call(app, "POST", "/space/draft/save", {"note": ""})
-    assert status == 409 and refused["error"] == "equipment_pending", refused
-    assert refused["message"].startswith(
-        "가용설비 현황 설비 마스터에 저장하지 않은 설비 편집 1건이 함께 있어 저장하지 않았습니다"
-    )
-    assert repository.latest_revision_id() == common_before
-
-    status, _ = _tab_call(app, "POST", f"/equipment/drafts/{draft_id}/discard")
-    assert status == 200
+    unit, x = _moved_x(app)
+    space = _tab_call(app, "GET", "/space/draft")[1]["data"]
+    assert "설비 마스터 다른 편집 1건" in space["parts"], space
+    assert "함께 저장됩니다" in space["saveHelp"], space
+    revisions_before = len(repository.list_revisions())
     status, saved = _tab_call(app, "POST", "/space/draft/save", {"note": ""})
     assert status == 200 and saved["data"]["saved"] is True, saved
+    assert len(repository.list_revisions()) == revisions_before + 1
+    master = _saved_master(repository)
+    assert master.loc["EQ-01", "설비이력"] == "탭 미저장 고침"
+    assert float(master.loc[unit, "X좌표"]) == x
     clear_equipment_snapshot_cache()
     status, reopened = _tab_call(app, "POST", "/equipment/drafts")
     assert status == 200 and reopened["data"]["notice"] is None, reopened
     assert reopened["data"]["summary"]["pending"] == 0
 
 
+def test_space_moves_show_in_the_master_grid_and_clear_its_undo(world: Any) -> None:
+    """R2 (가) — 설비 마스터 표를 연 뒤 Space 가 적용하면 그 표는 옮긴 자리를 보이고, 표의
+    되돌리기를 비웠다고 한 번 알린다(지금 `_forget_grid_undo`). Space 배치만 버리면 설비 마스터 칸
+    고침은 남는다(「배치 변경만 버리기」)."""
+    app, _repository = world
+    draft_id = _master_memo(app)
+    grid = _tab_call(app, "GET", f"/equipment/drafts/{draft_id}")[1]["data"]
+    assert grid["summary"]["undo"] == 1, grid["summary"]
+    _floor_move(app)
+    unit, x = _moved_x(app)
+    status, grid = _tab_call(app, "GET", f"/equipment/drafts/{draft_id}")
+    assert status == 200, grid
+    data = grid["data"]
+    assert data["summary"]["undo"] == 0, data["summary"]
+    assert data["result"] == {
+        "kind": "info",
+        "text": "표 밖에서 편집본을 바꿔 표의 되돌리기를 비웠습니다 — 고친 값은 그대로입니다",
+    }
+    status, loaded = _tab_call(
+        app, "POST", f"/equipment/drafts/{draft_id}/load", {"ids": [f"s:{unit}"]}
+    )
+    assert status == 200, loaded
+    row = next(row for row in loaded["data"]["grid"]["rows"] if row["id"] == f"s:{unit}")
+    columns = loaded["data"]["grid"]["columns"]
+    position = next(i for i, column in enumerate(columns) if column.get("name") == "X좌표")
+    assert float(str(row["values"][position]).replace(",", "")) == x, row
+    assert str(position) in {str(key) for key in row.get("changed", {})} or row.get("changed"), row
+    status, _ = _tab_call(app, "POST", "/space/draft/discard", {"scope": "layout"})
+    assert status == 200
+    data = _tab_call(app, "GET", f"/equipment/drafts/{draft_id}")[1]["data"]
+    assert data["summary"]["pending"] == 1, data["summary"]
+
+
+def test_the_popup_save_writes_the_whole_buffer_with_the_fab(world: Any) -> None:
+    """R2 (가) — 사이드바 팝업 「설비 데이터 저장」 은 그 탭 편집본 한 벌(Space 배치 · FAB 대기분)을
+    쓴다. 설비 마스터를 열지 않은 탭도 저장 구획이 서고, FAB 대기분만 있어도 단추가 켜진다(지금
+    `has_unsaved_equipment_edits() or pending_fab_layout()`)."""
+    app, repository = world
+    _fab_canvas(app, 120)
+    popup = _tab_call(app, "GET", "/equipment-scenarios/popup?screen=available_equipment_status")[
+        1
+    ]["data"]
+    assert popup["save"]["empty"] is None and popup["save"]["has_changes"] is True, popup
+    assert popup["unsaved"] is False
+    _floor_move(app)
+    unit, x = _moved_x(app)
+    status, saved = _tab_call(app, "POST", "/equipment-scenarios/save", {"note": ""})
+    assert status == 200 and saved["data"]["saved"] is True, saved
+    text = saved["data"]["notices"][0]["text"]
+    assert "S.PKG FAB 전체 배치도 저장했습니다" in text, text
+    assert float(_saved_master(repository).loc[unit, "X좌표"]) == x
+    profile = repository.load_fab_layout_profile()
+    assert profile is not None and profile.canvas_width == 120
+    space = _tab_call(app, "GET", "/space/draft")[1]["data"]
+    assert space["pending"] is False, space
+
+
+def test_a_confirmed_load_keeps_the_fab_draft_for_the_new_pair(world: Any) -> None:
+    """R2 (가) — 확인한 불러오기(…/edits/discard)는 설비 편집을 버리고 저장 안 한 FAB 전체 배치는
+    남겨 새 쌍의 편집본으로 옮긴다(지금 `reset_equipment_drafts(keep_fab=True)` — 풍선 「FAB 는
+    남습니다」)."""
+    app, repository = world
+    _fab_canvas(app, 120)
+    _master_memo(app)
+    pair = f"{OPERATIONS}:{_revision_id(repository, 1)}"
+    status, refused = _post(app, "/equipment/drafts", {}, eq=pair)
+    assert status == 409 and refused["error"] == "unsaved_elsewhere", refused
+    status, discarded = _post(app, "/equipment-scenarios/edits/discard", {})
+    assert status == 200 and discarded["data"]["discarded"] is True
+    status, opened = _post(app, "/equipment/drafts", {}, eq=pair)
+    assert status == 200, opened
+    assert opened["data"]["summary"]["pending"] == 1, opened["data"]["summary"]
+    assert "S.PKG FAB 전체 배치" in opened["data"]["changes"]["others"], opened["data"]["changes"]
+    assert _get(app, "/equipment-scenarios/unsaved", eq=pair)["unsaved"] is False
+    changes = _get(app, "/shell/changes", eq=pair)
+    assert not any(item["text"] == "설비 편집 저장 안 함" for item in changes["items"])
+
+
 def test_someone_elses_save_names_the_common_revision_in_the_master_notice(world: Any) -> None:
-    """D2 — 남의 저장으로 설비 마스터 편집본을 다시 세운 알림은 바뀐 쪽 이름(「공통 대장 rN」)을
-    Space 알림과 같은 셈으로 적는다(일정 리비전 번호가 아니다)."""
+    """남의 저장으로 그 탭 설비 편집본을 다시 세운 알림은 Space 와 한 벌(지금 `discarded_notice` —
+    바뀐 쪽 이름 「공통 대장 rN」)이고 알림창 짧은 글(`EQ-05`)도 함께 싣는다. 다시 세운 뒤 다시 열면
+    알림을 다시 싣지 않는다."""
     app, repository = world
     _master_memo(app)
     session = _session(repository)
@@ -655,10 +750,61 @@ def test_someone_elses_save_names_the_common_revision_in_the_master_notice(world
     status, opened = _tab_call(app, "POST", "/equipment/drafts")
     assert status == 200, opened
     latest = max(item.revision_no for item in repository.list_revisions())
+    number = with_object_particle(f"공통 대장 r{latest}")
     assert opened["data"]["notice"] == (
-        f"다른 사용자가 설비 데이터를 저장해 편집본을 새 저장본(공통 대장 r{latest})으로 다시 "
-        "세웠습니다 — 저장하지 않은 고침 1건을 버렸습니다."
+        f"다른 사용자가 {number} 저장해, 이 화면에서 저장하지 않은 설비 편집(설비 "
+        "마스터·Space 배치)을 버리고 최신 저장본으로 다시 열었습니다."
     )
+    assert (
+        opened["data"]["noticeShort"] == f"다른 사용자가 {number} 저장해 내 설비 편집을 버렸습니다"
+    )
+    status, again = _tab_call(app, "POST", "/equipment/drafts")
+    assert status == 200 and again["data"]["notice"] is None, again
+
+
+def test_a_master_save_that_first_meets_someone_elses_save_is_refused_and_reopens(
+    world: Any,
+) -> None:
+    """설비 마스터 「리비전 저장」 이 남의 공통 저장을 처음 알아채면 쓰지 않고 지금 글
+    (`common_conflict_reopened`)로 거절하며, 새 저장본으로 다시 연 표(버림 알림)를 함께 준다 — Space
+    「배치 저장」 의 첫 알아챔 거절과 같은 길. 그 사이 Space 요청이 먼저 다시 세웠으면 옛 번호의 op
+    는 409 `draft_moved`(화면이 다시 연다)."""
+    app, repository = world
+    draft_id = _master_memo(app)
+    session = _session(repository)
+    repository.save_equipment(
+        _request(session, equipment=_set(session.equipment, "EQ-02", "설비이력", "남의 저장"))
+    )
+    clear_equipment_scenario_cache()
+    clear_equipment_snapshot_cache()
+    revisions = len(repository.list_revisions())
+    status, answer = _tab_call(app, "POST", f"/equipment/drafts/{draft_id}/save", {"note": ""})
+    data = answer["data"]
+    assert status == 200 and data["saved"] is False and data["kind"] == "error", answer
+    latest = max(item.revision_no for item in repository.list_revisions())
+    number = with_object_particle(f"공통 대장 r{latest}")
+    assert data["message"] == (
+        f"다른 사용자가 먼저 {number} 저장해 저장하지 않았습니다 — 이 화면을 그 "
+        "저장본으로 다시 열었습니다(위 알림). 최신 저장본을 확인한 뒤 다시 고쳐 저장하세요."
+    )
+    assert data["draft"]["draft_id"] != draft_id
+    assert "최신 저장본으로 다시 열었습니다" in str(data["draft"]["notice"])
+    assert len(repository.list_revisions()) == revisions
+
+    # 다른 요청(Space 화면)이 먼저 다시 세운 뒤의 옛 번호 op — 쓰지 않고 다시 열게 한다.
+    fresh = _master_memo(app)
+    repository.save_equipment(
+        _request(
+            _session(repository),
+            equipment=_set(_session(repository).equipment, "EQ-02", "설비이력", "또 남의 저장"),
+        )
+    )
+    clear_equipment_scenario_cache()
+    clear_equipment_snapshot_cache()
+    assert _tab_call(app, "GET", "/space/draft")[0] == 200
+    op = {"op": "cell", "id": "s:EQ-01", "col": "설비이력", "text": "늦은 고침"}
+    status, moved = _tab_call(app, "POST", f"/equipment/drafts/{fresh}/ops", {"ops": [op]})
+    assert status == 409 and moved["error"] == "draft_moved", moved
 
 
 def test_a_fab_refused_save_that_wrote_equipment_keeps_only_the_fab_draft(world: Any) -> None:
@@ -703,3 +849,22 @@ def test_space_refusals_are_plain_text_without_markdown_escapes(world: Any) -> N
     status, answer = _tab_call(app, "POST", "/space/draft/save", {"note": ""}, tab=mine)
     text = answer["data"]["message"]
     assert "「FAB 배치만 버리기」" in text and "`" not in text, text
+
+
+def test_the_badge_does_not_count_edits_someone_elses_save_will_drop(world: Any) -> None:
+    """지금 `test_another_save_does_not_leave_the_badge_one_run_behind` — 남의 저장으로 다음 요청에
+    다시 세워질(버려질) 편집은 미저장 배지 · 머리 변경 칩 · 「변경을 버리고 불러오기」 판정이 세지
+    않는다 (그 화면을 다시 열기 전에도 — 같은 쌍의 저장본 토큰으로 본다)."""
+    app, repository = world
+    _master_memo(app)
+    assert _tab_call(app, "GET", "/equipment-scenarios/unsaved")[1]["data"]["unsaved"] is True
+    session = _session(repository)
+    repository.save_equipment(
+        _request(session, equipment=_set(session.equipment, "EQ-02", "설비이력", "남의 저장"))
+    )
+    clear_equipment_scenario_cache()
+    clear_equipment_snapshot_cache()
+    assert _tab_call(app, "GET", "/equipment-scenarios/unsaved")[1]["data"]["unsaved"] is False
+    assert _tab_call(app, "GET", "/equipment-scenarios/edits")[1]["data"]["unsaved"] is False
+    changes = _tab_call(app, "GET", "/shell/changes")[1]["data"]
+    assert not any(item["text"] == "설비 편집 저장 안 함" for item in changes["items"]), changes

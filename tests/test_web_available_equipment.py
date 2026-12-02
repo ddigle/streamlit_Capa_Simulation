@@ -403,11 +403,14 @@ def test_a_stale_draft_save_is_refused_after_someone_elses_save(master_app: Any)
         body=b"{}",
     )
     assert saved.status == 200, saved.body
+    # 이 누름이 남의 저장을 처음 알아챘다 — 쓰지 않고 지금 글(`common_conflict_reopened`)로 거절하며
+    # 새 저장본에서 다시 세운 표(버림 알림 — Space 와 한 벌)를 함께 준다.
     status, body = _call(master_app, "POST", f"/equipment/drafts/{opened['draft_id']}/save", {})
-    assert status == 409 and body["error"] == "conflict", body
-    # 다시 열면 새 저장본에서 다시 세우고 버린 고침 수를 알린다.
-    again = _master_open(master_app)
-    assert again["notice"] and "고침 1건을 버렸습니다" in again["notice"]
+    assert status == 200 and body["data"]["saved"] is False, body
+    assert "이 화면을 그 저장본으로 다시 열었습니다" in body["data"]["message"]
+    reopened = body["data"]["draft"]
+    assert reopened["notice"] and "설비 편집(설비 마스터·Space 배치)을 버리고" in reopened["notice"]
+    assert reopened["summary"]["pending"] == 0
 
 
 def test_the_master_grid_and_loader_match_what_the_screen_gives_its_grid(

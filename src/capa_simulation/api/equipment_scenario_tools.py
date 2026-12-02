@@ -76,12 +76,13 @@ def _session(database: str) -> EquipmentSession:
     return equipment_scenarios.open_session(database, equipment_scenarios.requested_pair())
 
 
-def unsaved_edits() -> int:
-    """그 탭의 저장하지 않은 설비 편집 수(설비 마스터 편집본 · Space 배치 편집본)."""
+def unsaved_edits(session: EquipmentSession | None = None) -> int:
+    """그 탭의 저장하지 않은 설비 편집 수(설비 편집본 한 벌 — 설비 마스터 · Space 배치). `session`
+    (요청 쌍)을 주면 남의 저장으로 다음 요청에 버려질 편집은 세지 않는다."""
     from capa_simulation.api import equipment_scenarios, space_draft
 
     user, tab = space_draft.who()
-    return equipment_scenarios._equipment_edits(user, tab)
+    return equipment_scenarios._equipment_edits(user, tab, session)
 
 
 def _plain(markdown: str) -> str:
@@ -973,12 +974,12 @@ def unsaved_state(session: EquipmentSession | None = None) -> dict[str, Any]:
         equipment_status_badge,
     )
 
-    count = unsaved_edits()
     if session is None:
         try:
             session = _session(_database())
         except Exception:  # noqa: BLE001 — 설비 DB 를 못 읽으면 표지만 뺀다(줄은 껍데기 몫)
             session = None
+    count = unsaved_edits(session)
     badge = _badge(equipment_status_badge(session, unsaved=True)) if session is not None else None
     suffix = equipment_header_suffix(session.label(), unsaved=True) if session is not None else None
     return {
@@ -1006,7 +1007,7 @@ def popup(
     )
 
     assert isinstance(session, _Session)
-    count = unsaved_edits()
+    count = unsaved_edits(session)
     unsaved = count > 0
     can_save = (screen in SAVE_SCREENS) and _can("equipment.downtime")
     data: dict[str, Any] = {
@@ -1079,35 +1080,37 @@ def popup(
 
 
 def _save_section(session: EquipmentSession, count: int) -> dict[str, Any]:
-    """저장 구획 — 지금 `_render_save`: 낡음 경고 · 버려질 칸 · 「최신 rN 불러오기(변경
-    버림)」 · 메모 · 저장자 · 「설비 데이터 저장」(바뀐 것이 없으면 꺼짐)."""
-    from capa_simulation.api import equipment_drafts, space_draft
+    """저장 구획 — 지금 `_render_save`: 낡음 경고 · 버려질 칸 · 「최신 rN 불러오기(변경 버림)」 ·
+    메모 · 저장자 · 「설비 데이터 저장」(바뀐 것이 없으면 꺼짐 — 저장 안 한 설비 편집이나 FAB
+    대기분이 있으면 켬, 지금 `has_unsaved_equipment_edits() or pending_fab_layout()`). 그 탭 설비
+    편집본 한 벌(설비 마스터 · Space 배치 · FAB)을 본다."""
+    from capa_simulation.api import space_draft
     from capa_simulation.components import equipment_scenario_status as es
     from capa_simulation.components.equipment_data_workspace import stale_save_reasons
 
     user, tab = space_draft.who()
-    item = equipment_drafts.BOOK.previous(user, tab)
+    held = space_draft.peek(user, tab)
     basis = session.save_basis()
+    has_changes = count > 0 or (held is not None and held.fab is not None)
     section: dict[str, Any] = {
         "empty": None,
         "stale": None,
         "refusal": None,
         "load_latest": None,
         "button": "설비 데이터 저장",
-        "has_changes": count > 0,
+        "has_changes": has_changes,
         "help": es.SAVE_BUTTON_HELP
-        if count > 0
+        if has_changes
         else f"{es.SAVE_LOCKED_HELP} {es.SAVE_BUTTON_HELP}",
     }
-    if item is None or basis is None:
+    if held is None or basis is None:
         section["empty"] = "저장할 설비 편집본이 없습니다."
         return section
     if basis.stale:
         section["stale"] = es.stale_save_warning(basis.revision_no, basis.latest_revision_no)
-        with item.lock:
-            state = item.state
+        with space_draft.STORE.tab_lock(user, tab):
             lines = stale_save_reasons(
-                state.frames[1], state.saved[1], state.renames.units, in_tab=False
+                held.frames[1], held.saved[1], held.pending_renames().units, in_tab=False
             )
         if lines:
             section["refusal"] = _plain(" ".join(lines))
@@ -1131,32 +1134,59 @@ def _save_section(session: EquipmentSession, count: int) -> dict[str, Any]:
 
 
 def popup_save(body: Mapping[str, Any]) -> dict[str, Any]:
-    """팝업 「설비 데이터 저장」 — 그 탭의 설비 마스터 편집본을 저장한다(`equipment_drafts.save` —
-    지금 `save_equipment_buffer` 의 벽 차례). Space 배치 편집본도 저장하지 않은 채 남아 있으면 쓰지
-    않고 까닭을 말한다(두 편집본은 따로 들려 하나를 저장하면 다른 하나의 출발 리비전이 옮는다 —
-    가정)."""
-    from capa_simulation.api import equipment_drafts, space_draft
+    """팝업 「설비 데이터 저장」 — 그 탭 설비 편집본 한 벌(설비 마스터 · Space 배치 · 층 대기분 ·
+    FAB 대기분)을 세 창구가 함께 쓰는 저장(`space_draft.save` — 지금 `save_equipment_buffer`)으로
+    쓴다. 이 누름이 남의 저장을 처음 알아채 편집본을 다시 세웠으면 쓰지 않고 지금 저장소 충돌 글로
+    거절한다(지금 팝업은 그 누름을 저장소가 거부하고 다음 회차가 편집본을 다시 세운다)."""
+    from capa_simulation.api import space_draft
+    from capa_simulation.persistence.equipment_repository import EquipmentRevisionConflict
 
     _gate("equipment.downtime")
+    database = _database()
+    session = _session(database)
+    snapshot = session.snapshot
     user, tab = space_draft.who()
-    item = equipment_drafts.BOOK.previous(user, tab)
-    if item is None:
-        raise Refused(409, "no_draft", "저장할 설비 편집본이 없습니다.")
-    if space_draft.space_layout_pending(user, tab):
-        raise Refused(409, "space_pending", space_draft.SPACE_PENDING_REFUSAL)
-    try:
-        result = equipment_drafts.save(item, body)
-    except equipment_drafts.DraftError as error:
-        if error.status == 403:
-            raise _GradeRefused(error.code, error.message) from error
-        raise Refused(error.status, error.code, "저장하지 못했습니다: " + error.message) from error
-    if not result.get("saved"):
-        return {"saved": False, "notices": [_notice("info", str(result.get("message") or ""))]}
+    with space_draft.STORE.tab_lock(user, tab):
+        held = space_draft.peek(user, tab)
+        if held is None or snapshot is None:
+            raise Refused(409, "no_draft", "저장할 설비 편집본이 없습니다.")
+        opened = space_draft.open_draft(space_draft.Basis(session, snapshot), create=False)
+        if opened.blocked:
+            raise Refused(409, "unsaved_elsewhere", space_draft.UNSAVED_SWITCH_REFUSAL)
+        held = opened.draft
+        if held is None:
+            raise Refused(409, "no_draft", "저장할 설비 편집본이 없습니다.")
+        if opened.now and held.rebuilt_by:
+            conflict = EquipmentRevisionConflict("common", held.rebuilt_by)
+            raise Refused(409, "conflict", "저장하지 못했습니다: " + _plain(str(conflict)))
+        try:
+            done = space_draft.save(
+                database,
+                held,
+                str(body.get("note") or ""),
+                str(body.get("saved_by") or "") or None,
+                basis=session.save_basis(),
+            )
+        except space_draft.SaveRefused as error:
+            if error.equipment_saved:
+                return {
+                    "saved": True,
+                    "notices": [_notice("error", "저장하지 못했습니다: " + str(error))],
+                    "follow": error.follow,
+                }
+            raise Refused(409, "refused", "저장하지 못했습니다: " + _plain(str(error))) from error
+        except ValueError as error:
+            from capa_simulation.page_bootstrap import bootstrap_error_message
+
+            raise Refused(
+                409, "refused", "저장하지 못했습니다: " + _plain(bootstrap_error_message(error))
+            ) from error
+    if not done.wrote and done.message == space_draft.NOTHING_SAVED_MESSAGE:
+        return {"saved": False, "notices": [_notice("info", done.message)]}
     return {
         "saved": True,
-        "notices": [_notice("success", str(result.get("message") or ""))],
-        "draft_id": (result.get("draft") or {}).get("draft_id"),
-        "follow": result.get("follow"),
+        "notices": [_notice("success", done.message)],
+        "follow": done.follow,
     }
 
 

@@ -41,9 +41,9 @@ from capa_simulation.api.equipment_drafts import (
     MASTER_ACTION,
     DraftError,
     EquipmentDraft,
-    build_view,
     follow_today,
     full_payload,
+    rebuild_view,
 )
 from capa_simulation.api.write_gate import refusal_parts
 
@@ -315,9 +315,7 @@ def _replace_baseline(item: EquipmentDraft, frame: pd.DataFrame) -> str | None:
     frames = item.state.frames
     had_undo = bool(item.state.undo)
     item.state = replace(item.state, frames=(frame, frames[1], frames[2]), undo=())
-    item.view = build_view(
-        item.state, item.context, item.floor_canvases, item.today, official=item.official
-    )
+    rebuild_view(item)
     item.rev += 1
     return GRID_UNDO_CLEARED if had_undo else None
 

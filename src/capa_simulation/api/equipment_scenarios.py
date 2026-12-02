@@ -481,25 +481,15 @@ def activation_route(request: Request) -> Response:
     )
 
 
-def _equipment_edits(user: str, tab: str) -> int:
-    """그 탭의 저장하지 않은 설비 편집 수 — 설비 마스터 편집본 머리 수(칸 고침 · 다른 두 표 ·
-    못 읽은 칸 — `equipment_drafts.unsaved_count`)와 Space 배치 편집본(설비 버퍼 · 층 값 대기).
-    변경 칩(`shell_changes._equipment_facts`)과 같은 판정이다 — FAB 전체 배치 대기분은 설비
-    리비전과 무관해 세지 않는다(지금 `has_unsaved_equipment_edits`)."""
-    from capa_simulation.api import equipment_drafts, space_draft
+def _equipment_edits(user: str, tab: str, session: Any = None) -> int:
+    """그 탭의 저장하지 않은 설비 편집 수 — 그 탭 설비 편집본 하나(`space_draft.unsaved_state` —
+    설비 마스터 칸 고침 · 다른 두 표 · 못 읽은 칸 · Space 배치 · 층 값 대기, 지금 한 버퍼). 변경 칩
+    (`shell_changes._equipment_facts`)과 같은 판정이다 — FAB 전체 배치 대기분은 설비 리비전과 무관해
+    세지 않는다(지금 `has_unsaved_equipment_edits`). `session` 을 주면 남의 저장으로 버려질 편집은
+    세지 않는다."""
+    from capa_simulation.api import space_draft
 
-    count = 0
-    item = equipment_drafts.BOOK.previous(user, tab)
-    if item is not None:
-        with item.lock:
-            count += equipment_drafts.unsaved_count(item)
-    with space_draft.STORE.lock:
-        drafts = [
-            draft
-            for key, draft in space_draft.STORE._by_key.items()
-            if key[0] == user and key[1] == tab
-        ]
-    count += sum(1 for draft in drafts if draft.frames_changed() or draft.floor_values_pending())
+    count, _fab = space_draft.unsaved_state(user, tab, session)
     return count
 
 
@@ -511,7 +501,12 @@ def edits_route(request: Request) -> Response:
     from capa_simulation.components.equipment_scenario_management import LOAD_DISCARD_HELP
 
     user, tab = space_draft.who()
-    count = _equipment_edits(user, tab)
+    # 요청 쌍의 저장본으로 본다 — 남의 저장으로 다음 요청에 버려질 편집은 묻지 않는다(배지와 같은
+    # 셈).
+    session = None
+    if space_draft.peek(user, tab) is not None:
+        session = open_session(_database(), requested_pair())
+    count = _equipment_edits(user, tab, session)
     return app.envelope(
         {
             "unsaved": count > 0,
@@ -523,19 +518,18 @@ def edits_route(request: Request) -> Response:
 
 @_handled
 def edits_discard_route(request: Request) -> Response:
-    """그 탭의 설비 편집본(설비 마스터 · Space 배치)을 버린다 — 확인한 불러오기가 쌍을 바꾸기
-    전에."""
+    """그 탭의 설비 편집본(설비 마스터 · Space 배치 — 한 벌)을 버린다 — 확인한 불러오기가 쌍을
+    바꾸기 전에. 저장 안 한 FAB 전체 배치는 설비 시나리오와 무관한 현행값이라 남긴다(지금
+    `select_equipment_scenario` 의 `reset_equipment_drafts(keep_fab=True)` — 새 쌍의 편집본으로
+    옮는다)."""
     from capa_simulation.api import app, equipment_drafts, space_draft
 
     user, tab = space_draft.who()
     item = equipment_drafts.BOOK.previous(user, tab)
     if item is not None:
         equipment_drafts.BOOK.close(item.handle.draft_id, user)
-    with space_draft.STORE.lock:
-        keys = [key for key in space_draft.STORE._by_key if key[0] == user and key[1] == tab]
-    for key in keys:
-        space_draft.STORE.drop(key)
-    return app.envelope({"discarded": item is not None or bool(keys)})
+    dropped = space_draft.reset(user, tab, keep_fab=True)
+    return app.envelope({"discarded": item is not None or dropped})
 
 
 def routes() -> list[Route]:

@@ -197,12 +197,15 @@ def _legacy_request(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, 
 def load(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
     """불러오기 — 새로 든 호기는 위로(지금 `load_ids`). 결과 글은 지금 `_on_load` · `_on_clear`
     글 그대로(알림창). 부르는 쪽이 아니라 여기서 편집본 잠금을 든다."""
-    from capa_simulation.api.equipment_drafts import full_payload
+    from capa_simulation.api.equipment_drafts import follow_today, full_payload
     from capa_simulation.components.equipment_master_grid import load_request
     from capa_simulation.services.equipment_contract import EQUIPMENT_ID_COLUMN
     from capa_simulation.services.equipment_grid import GRID_ROW_LIMIT, all_load_ids, load_ids
 
     with item.lock:
+        # 표 밖(Space 적용 · 버리기)이 바꾼 편집본이면 표 모양부터 맞춘다(불러올 id 를 그 모양에서
+        # 본다).
+        follow_today(item)
         view = item.view
         state = item.state
         message: dict[str, str] | None = None

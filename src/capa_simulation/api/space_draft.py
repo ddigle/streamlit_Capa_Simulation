@@ -1,28 +1,41 @@
-# Purpose: Space 서버 편집본(적용한 배치 · FAB 대기분)을 들고 같은 저장소 함수로 저장 · 버린다.
+# Purpose: 탭마다 한 벌인 설비 편집본(세 표 · 층 · FAB 대기분)을 들고 저장소 함수로 쓰고 버린다.
 
-"""Space 서버 편집본(결정 7 — 저장 안 한 편집은 서버가 번호 뒤에 든다).
+"""설비 편집본 한 벌(결정 7 — 저장 안 한 편집은 서버가 번호 뒤에 든다 · 12-02 끝 검토 R2 (가)).
 
-지금 화면은 세션 칸(`equipment_data_workspace` 의 `BUFFER_KEY` · `PENDING_*_KEY` · `LAYOUT_ROLE_KEY`
-· `PENDING_FAB_KEY`)에 적용한 배치를 쌓고, 「배치 저장」 이 `save_equipment_buffer` 한 곳으로 쓴다.
-새 서버에는 세션이 없으므로 이 모듈이 같은 칸을 **편집본 객체 하나**에 든다.
+지금 앱은 세션 칸 하나(`equipment_data_workspace` 의 `BUFFER_KEY` · `PENDING_*_KEY` ·
+`PENDING_RENAMES_KEY` · `LAYOUT_ROLE_KEY` · `EDITOR_MODULE_LAYOUTS_KEY` · `PENDING_FAB_KEY` ·
+`GRID_OVERLAY_KEY` · `GRID_UNDO_KEY`)를 가용설비 설비 마스터 탭과 Space 현황이 함께 쓰고, 세 저장
+창구(설비 마스터 「리비전 저장」 · Space 「배치 저장」 · 사이드바 설비 시나리오 팝업)가 모두
+`save_equipment_buffer` 한 곳으로 쓴다. 새 서버에는 세션이 없으므로 이 모듈이 같은 칸을 **사람 ·
+탭마다 편집본 객체 하나**(`SpaceDraft`)에 든다 — 설비 마스터 편집본(`api.equipment_drafts`)은 그
+위의 표 모양(불러온 목록 · 칸 결과)이고 세 표 · 이름 바꿈 · 못 읽은 칸 · 되돌리기는 이 편집본 것을
+읽고 쓴다.
 
-- **열쇠** = (사람, 브라우저 탭, 설비 시나리오) — 일정 리비전은 편집본이 든 출발점이다.
-  번호(`draft_id`)를 알아도 남의 것은 꺼내지 못한다(사람을 견준다).
-- **남이 저장하면 다시 세운다** — 편집본을 꺼낼 때마다 세션 저장본 토큰(`revision_token`)을 견주고
-  다르면 버리고 새로 세운다. 가정 역할로 찍힌 배치 편집은 남의 **공통** 저장(토큰의 일정 쪽
-  그대로)이면 배치 일곱 칸을 새 저장본 위에 다시 얹는다(지금 `ensure_equipment_drafts` 의
-  `reapply_layout_edits` 갈래 — 설계 9장). 버린 편집이 있었으면 응답이 지금 버림 알림
-  (`discarded_notice` — `EQ-05`)과 같은 글을 싣는다.
+- **열쇠** = (사람, 브라우저 탭) — 설비 시나리오 쌍(`pair` — 요청 머리 `X-Capa-Eq`)과 저장본 토큰은
+  편집본이 든 출발점이다. 번호(`draft_id`)를 알아도 남의 것은 꺼내지 못한다(사람을 견준다).
+- **남이 저장하면 다시 세운다** — 같은 쌍인데 저장본 토큰(`revision_token`)이 바뀌었으면 버리고 새로
+  세운다. 가정 역할로 찍힌 배치 편집은 남의 **공통** 저장(토큰의 일정 쪽 그대로)이면 배치 일곱 칸을
+  새 저장본 위에 다시 얹는다(지금 `ensure_equipment_drafts` 의 `reapply_layout_edits` 갈래 — 설계
+  9장). 버린 편집이 있었으면 응답이 지금 버림 알림(`discarded_notice` — `EQ-05`)과 같은 글을 싣는다.
+  FAB 대기분은 남긴다. **이 탭이 쌍을 바꿨으면**(쌍이 다름) 저장 안 한 설비 편집이 있을 때 새로 열지
+  않고 (지금 `select_equipment_scenario` 의 거절 — 확인한 불러오기는 먼저 버린다), 없으면 새 쌍에서
+  말없이 다시 세우며 FAB 대기분을 옮긴다(지금 `reset_equipment_drafts(keep_fab=True)`).
 - **적용**(`stage_floor` · `stage_fab`)은 지금 화면 적용 뒤의 반영(`replace_equipment_buffer` ·
   `stage_floor_*` · `stage_editor_module_layouts` · `stage_unit_renames` · `stamp_layout_role` ·
   `stage_fab_layout`)과 같은 규칙이다 — 저장값과 같아진 층 값은 대기분에서 빼고, 층마다 첫 대기분이
-  본 저장값(`base`)만 남긴다.
-- **저장**(`save`)은 `save_equipment_buffer` 의 몫 가운데 「남아야 할 벽」 을 그대로 탄다: 등급 벽
-  (`grades.require_all` — 설비 편집본이면 `equipment.downtime`, FAB 대기분이 있으면 `equipment.save`
-  를 한꺼번에), FAB 를 설비보다 먼저 따로 쓰기(FAB 거부가 설비 저장을 막지 않고 거부된 FAB 대기분은
-  남김), 기존 보유대수 예시 행 막기, 모듈 묶음 바둑판 검사, 출발 리비전 · 공식 번호 · 층 본 값 ·
-  배치 역할을 싣는 저장 요청(`EquipmentSaveRequest` → 저장소 `save_equipment`). 두 번 누름 거르기 ·
+  본 저장값(`base`)만 남긴다. 세 표가 바뀌면 설비 마스터 표의 되돌리기를
+  비운다(`_forget_grid_undo`).
+- **저장**(`save`)은 `save_equipment_buffer` 의 「남아야 할 벽」 을 그대로 탄다: 등급 벽
+  (`grades.require_all` — `equipment.downtime`, FAB 대기분이 있으면 `equipment.save` 를 한꺼번에),
+  설비 마스터 표 못 읽은 칸, 기존 보유대수 예시 행, FAB 를 설비보다 먼저 따로 쓰기(FAB 거부가 설비
+  저장을 막지 않고 거부된 FAB 대기분은 남김), 모듈 묶음 바둑판 검사(편집기 적용 묶음 승인), 낡은
+  세션의 낡기 전 편집, 출발 리비전 · 공식 번호 · 층 본 값 · 배치 역할을 싣는 저장
+  요청(`EquipmentSaveRequest` → 저장소 `save_equipment`). 세 창구가 같은 함수를 부르고 창구마다 앞
+  판정(설비 마스터 막는 수 · Space 첫 알아챔 거절 · 팝업 바뀐 것 없음)만 따로다. 두 번 누름 거르기 ·
   이음 표지 · 제 저장 알아보기는 Streamlit 회차 꾀라 두지 않는다(화면이 누르는 동안 단추를 잠근다).
+- 잠금은 탭마다 하나(`SpaceDraftStore.tab_lock` — 다시 들어가도 되는 잠금)다. 읽고 고쳐 쓰는 길(적용
+  · 설비 마스터 op · 버리기 · 저장 · 다시 세움)은 그 잠금 안에서 돈다 — 두 화면의 편집이 서로를 덮지
+  않게. 편집본 책(`STORE.lock`)은 그 안에서 잠깐만 잡는다(차례: 탭 잠금 → 책 잠금).
 - 메모리 한 벌(한 프로세스 · 일꾼 1 전제 — `api.drafts` 머리말과 같다). 서버가 다시 서면 비워진다.
 """
 
@@ -40,6 +53,8 @@ if TYPE_CHECKING:
     import pandas as pd
 
     from capa_simulation.api.space_editor import SpaceContext
+    from capa_simulation.equipment_scenario_activation import EquipmentSession
+    from capa_simulation.persistence.equipment_repository import EquipmentSnapshot
     from capa_simulation.services.fab_layout import FabLayoutMark
     from capa_simulation.services.floor_layout_mark import FloorLayoutMark
     from capa_simulation.services.floor_layout_profile import FloorKey
@@ -111,9 +126,24 @@ class SpaceDraft:
     # 알림창 짧은 글(지금 `EQ-05` 의 text).
     rebuilt_note: str | None = None
     rebuilt_short: str | None = None
-    # 버린 까닭이 된 저장(「공통 대장 r4」 · 「설비 시나리오 일정 r3」 — 지금 `_replaced_by_words`). 다시
-    # 세운 그 요청이 「배치 저장」 이면 저장하지 않고 이 이름으로 거절한다(`common_conflict_reopened`).
+    # 버린 까닭이 된 저장(「공통 대장 r4」 · 「설비 시나리오 일정 r3」 — 지금 `_replaced_by_words`).
+    # 다시 세운 그 요청이 「배치 저장」 이면 저장하지 않고 이 이름으로
+    # 거절한다(`common_conflict_reopened`).
     rebuilt_by: str | None = None
+    # 편집본을 세운 요청이 실은 설비 시나리오 쌍(`X-Capa-Eq` — 없으면 None = 새 세션 기본값). 저장본
+    # 토큰이 바뀐 까닭을 가른다 — 같은 쌍이면 남의 저장, 다른 쌍이면 이 탭이 쌍을 바꾼 것이다.
+    pair: tuple[str, str | None] | None = None
+    # 설비 마스터 표의 칸 초안(못 읽은 글 — 편집본 밖, 지금 `GRID_OVERLAY_KEY`)과 표의 되돌리기
+    # 단계(지금 `GRID_UNDO_KEY`). 편집본과 함께 버려지고, 못 읽은 칸이 남으면 어느 창구도 저장하지
+    # 않는다(`save_equipment_buffer` 의 `unsaved_grid_drafts`).
+    overlay: dict[str, str] = field(default_factory=dict)
+    undo: tuple[Any, ...] = ()
+    # 표 밖(Space 적용 · 배치 변경만 버리기)이 세 표를 바꿔 비운 되돌리기가 있었다 — 설비 마스터
+    # 표가 다음에 열 때 한 번 알린다(지금 `_forget_grid_undo` 의 알림).
+    undo_cleared: bool = False
+    # 설비 마스터 표 모양이 이 편집본 세대에서 센 저장 안 한 고침 수(칸 고침 + 다른 두 표) — 미저장
+    # 셈이 표 모양을 다시 짓지 않고 쓴다(세대가 다르면 쓰지 않는다).
+    master_count: tuple[int, int] | None = None
 
     # ------------------------------------------------------------------ 읽기
     def pending_renames(self) -> PendingRenames:
@@ -131,6 +161,20 @@ class SpaceDraft:
 
     def has_changes(self) -> bool:
         return self.frames_changed() or self.floor_values_pending() or self.fab is not None
+
+    def unsaved_count(self) -> int:
+        """저장 안 한 설비 편집 수 — 지금 `has_unsaved_equipment_edits`(FAB 대기분은 세지 않는다)의
+        수 꼴. 설비 마스터 표가 이 세대에서 센 고침 수가 있으면 그것(칸 고침 + 다른 두 표 — 되돌린
+        칸은 빠진다), 없으면 세 표 · 이름 바꿈이 저장본과 다를 때 1, 그리고 못 읽은 칸 수와 층 값
+        대기분(있으면 1)을 더한다."""
+        count = len(self.overlay) + (1 if self.floor_values_pending() else 0)
+        held = self.master_count
+        if held is not None and held[0] == self.generation:
+            return count + held[1]
+        return count + (1 if self.frames_changed() else 0)
+
+    def unsaved(self) -> bool:
+        return self.unsaved_count() > 0
 
     # ------------------------------------------------------------------ 층 적용 반영
     def _remember_base(self, key: FloorKey, base: Any) -> None:
@@ -165,31 +209,44 @@ class SpaceDraft:
 
 
 class SpaceDraftStore:
-    """편집본 한 벌(메모리)."""
+    """편집본 한 벌(메모리) — 사람 · 탭마다 하나."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._by_key: dict[tuple[str, str, str], SpaceDraft] = {}
+        self._by_key: dict[tuple[str, str], SpaceDraft] = {}
+        self._tab_locks: dict[tuple[str, str], threading.RLock] = {}
+        self._tab_locks_guard = threading.Lock()
 
     @property
     def lock(self) -> threading.RLock:
         return self._lock
 
-    def peek(self, key: tuple[str, str, str]) -> SpaceDraft | None:
+    def tab_lock(self, user: str, tab: str) -> threading.RLock:
+        """그 탭 편집본을 읽고 고쳐 쓰는 잠금 — 편집본을 다시 세워도(객체가 바뀌어도) 같은 잠금이다.
+        다시 들어가도 된다(설비 마스터 op 가 잠근 채 편집본 동기를 부른다)."""
+        with self._tab_locks_guard:
+            found = self._tab_locks.get((user, tab))
+            if found is None:
+                found = self._tab_locks[(user, tab)] = threading.RLock()
+            return found
+
+    def peek(self, key: tuple[str, str]) -> SpaceDraft | None:
         with self._lock:
             return self._by_key.get(key)
 
-    def put(self, key: tuple[str, str, str], draft: SpaceDraft) -> None:
+    def put(self, key: tuple[str, str], draft: SpaceDraft) -> None:
         with self._lock:
             self._by_key[key] = draft
 
-    def drop(self, key: tuple[str, str, str]) -> SpaceDraft | None:
+    def drop(self, key: tuple[str, str]) -> SpaceDraft | None:
         with self._lock:
             return self._by_key.pop(key, None)
 
     def clear(self) -> None:
         with self._lock:
             self._by_key.clear()
+        with self._tab_locks_guard:
+            self._tab_locks.clear()
 
 
 STORE: Final = SpaceDraftStore()
@@ -206,18 +263,34 @@ def who() -> tuple[str, str]:
     return user, tab
 
 
-def _key_of(context: SpaceContext, user: str, tab: str) -> tuple[str, str, str]:
-    """편집본 열쇠 — (사람, 탭, 설비 시나리오). 일정 리비전은 열쇠가 아니라 편집본이 든 출발점이다 —
-    남이 저장해 세션 쌍이 옮겨도 같은 편집본을 찾아 「다시 세움」 을 알린다."""
-    session = context.session
-    scenario = session.scenario.equipment_scenario_id if session.scenario is not None else ""
-    return (user, tab, scenario)
+def _key_of(user: str, tab: str) -> tuple[str, str]:
+    """편집본 열쇠 — (사람, 탭). 설비 시나리오 쌍과 저장본 토큰은 열쇠가 아니라 편집본이 든
+    출발점이다 — 남이 저장해 토큰이 옮아도 같은 편집본을 찾아 「다시 세움」 을 알리고, 이 탭이 쌍을
+    바꿔도 FAB 대기분을 옮긴다(지금 세션 칸 하나와 같다)."""
+    return (user, tab)
+
+
+@dataclass(frozen=True)
+class Basis:
+    """편집본을 세우는 재료 — 요청 쌍의 설비 세션과 그 저장본(Space 화면 문맥 `SpaceContext` 도 같은
+    두 칸을 든다)."""
+
+    session: EquipmentSession
+    snapshot: EquipmentSnapshot
+
+
+# 저장 안 한 설비 편집을 든 탭이 다른 설비 시나리오 쌍으로 편집본을 열 때 — 지금
+# `select_equipment_scenario` 의 거절 글(확인한 불러오기는 …/edits/discard 로 먼저 버린다).
+UNSAVED_SWITCH_REFUSAL: Final = (
+    "저장하지 않은 설비 편집이 있습니다 — 「변경을 버리고 불러오기」 를 체크한 뒤 불러오세요."
+)
 
 
 @dataclass(frozen=True)
 class Opened:
     """편집본을 연 결과 — 남의 저장으로 버린 편집이 있었으면 `rebuilt` 이 참이고 `note` 가 그
-    알림(지금 `discarded_notice` 와 같은 글 · 맨 글)이다."""
+    알림(지금 `discarded_notice` 와 같은 글 · 맨 글)이다. `blocked` 는 이 탭이 다른 쌍에 저장 안 한
+    설비 편집을 쥔 채 이 쌍으로 연 경우다(편집본을 내주지 않는다 — 쓰는 창구는 409)."""
 
     draft: SpaceDraft | None
     rebuilt: bool = False
@@ -225,6 +298,7 @@ class Opened:
     # 실리는 알림이고, 이것은 그 첫 요청에서만 참이다). 「배치 저장」 은 이때 쓰지 않는다 — 지금
     # 앱은 그 누름을 저장소 충돌로 거절하고 다시 연 화면의 알림을 보인 뒤 다시 저장하게 한다.
     now: bool = False
+    blocked: bool = False
 
     @property
     def note(self) -> str | None:
@@ -235,7 +309,10 @@ class Opened:
         return self.draft.rebuilt_short if self.draft is not None else None
 
 
-def _fresh(context: SpaceContext, user: str, tab: str) -> SpaceDraft:
+def _fresh(context: Any, user: str, tab: str) -> SpaceDraft:
+    """저장본에서 새 편집본 — `context` 는 `session` · `snapshot` 두 칸을 든 것(`SpaceContext` ·
+    `Basis`)."""
+    from capa_simulation.api.equipment_scenarios import requested_pair
     from capa_simulation.components.equipment_data_workspace import revision_token
 
     session = context.session
@@ -258,6 +335,7 @@ def _fresh(context: SpaceContext, user: str, tab: str) -> SpaceDraft:
         frames=frames,
         touched_at=time.time(),
         unit_keys=tuple((str(name), str(key)) for name, key in snapshot.unit_key_pairs),
+        pair=requested_pair(),
     )
 
 
@@ -317,11 +395,12 @@ def _live_rename_count(held: SpaceDraft) -> int:
     return len(live.units) + len(live.groups)
 
 
-def _rebuild(context: SpaceContext, held: SpaceDraft, user: str, tab: str) -> SpaceDraft | None:
+def _rebuild(context: Any, held: SpaceDraft, user: str, tab: str) -> SpaceDraft | None:
     """남의 저장으로 토큰이 바뀐 편집본을 새 저장본 위에 다시 세운다(지금 `ensure_equipment_drafts`
     의 토큰 바뀜 갈래). 가정 배치 편집은 남의 공통 저장이면 다시 얹고 찍힌 역할을 남긴다. FAB
-    대기분은 설비 리비전과 무관한 따로 쓰기라 남긴다. 버린 편집이 있었으면 지금 버림 알림과 같은
-    글을 든다. 남길 것이 없으면 None(편집본을 세우지 않음)."""
+    대기분은 설비 리비전과 무관한 따로 쓰기라 남긴다. 버린 편집이 있었으면(설비 마스터 칸 · 못 읽은
+    칸 · Space 배치 · 층 값) 지금 버림 알림과 같은 글을 든다. 남길 것이 없으면 None(편집본을 세우지
+    않음)."""
     from capa_simulation.components.equipment_data_workspace import (
         _replaced_by_words,
         discarded_notice,
@@ -332,7 +411,7 @@ def _rebuild(context: SpaceContext, held: SpaceDraft, user: str, tab: str) -> Sp
 
     snapshot = context.snapshot
     token = revision_token(snapshot)
-    lost = held.frames_changed() or held.floor_values_pending()
+    lost = held.frames_changed() or held.floor_values_pending() or bool(held.overlay)
     overlay_dropped = _overlay_edit_count(held) if lost else 0
     material = _reapply_of(held, token) if lost else None
     renames_dropped = _live_rename_count(held) if material is not None else 0
@@ -375,42 +454,120 @@ def _rebuild(context: SpaceContext, held: SpaceDraft, user: str, tab: str) -> Sp
     return fresh
 
 
-def open_draft(context: SpaceContext, *, create: bool) -> Opened:
-    """이 요청 사람 · 탭 · 설비 쌍의 편집본. 저장본 토큰이 바뀌었으면(남이 저장) 새 저장본 위에
-    다시 세운다(`_rebuild` — 가정 배치 편집은 남의 공통 저장이면 다시 얹는다) — 버린 것에 편집이
-    있었으면 `rebuilt`. `create` 가 거짓이면 없는 편집본을 세우지 않는다."""
+def open_draft(context: Any, *, create: bool) -> Opened:
+    """이 요청 사람 · 탭의 편집본(`context` 는 `session` · `snapshot` 을 든 것 — `SpaceContext` ·
+    `Basis`). 같은 쌍인데 저장본 토큰이 바뀌었으면(남이 저장) 새 저장본 위에 다시 세운다(`_rebuild`
+    — 가정 배치 편집은 남의 공통 저장이면 다시 얹는다) — 버린 것에 편집이 있었으면 `rebuilt`. 이
+    탭이 쌍을 바꿨으면 저장 안 한 설비 편집이 있을 때 `blocked`(편집본 없음), 없으면 새 쌍에서 다시
+    세우고 FAB 대기분을 옮긴다. `create` 가 거짓이면 없는 편집본을 세우지 않는다."""
+    from capa_simulation.api.equipment_scenarios import requested_pair
     from capa_simulation.components.equipment_data_workspace import revision_token
 
     user, tab = who()
-    key = _key_of(context, user, tab)
+    key = _key_of(user, tab)
+    pair = requested_pair()
     now = False
-    with STORE.lock:
+    with STORE.tab_lock(user, tab):
         held = STORE.peek(key)
         if held is not None and held.token != revision_token(context.snapshot):
-            STORE.drop(key)
-            held = _rebuild(context, held, user, tab)
-            if held is not None:
-                STORE.put(key, held)
-                now = held.rebuilt_note is not None
+            if held.pair != pair:
+                # 이 탭이 쌍을 바꿨다 — 저장 안 한 설비 편집이면 말없이 버리지 않는다(지금 앱은
+                # 「변경을 버리고 불러오기」 체크 없이는 쌍을 옮기지 않는다).
+                if held.unsaved():
+                    return Opened(None, blocked=True)
+                fresh = _fresh(context, user, tab)
+                fresh.fab = held.fab
+                fresh.generation = held.generation + 1
+                STORE.put(key, fresh)
+                held = fresh
+            else:
+                STORE.drop(key)
+                held = _rebuild(context, held, user, tab)
+                if held is not None:
+                    STORE.put(key, held)
+                    now = held.rebuilt_note is not None
+        elif held is not None and held.pair != pair:
+            # 같은 저장본을 다른 꼴의 쌍으로 불렀다(새 세션 기본값 ↔ 고른 쌍) — 출발점만 적는다.
+            held.pair = pair
         if held is None and create:
             held = _fresh(context, user, tab)
             STORE.put(key, held)
         return Opened(held, held is not None and held.rebuilt_note is not None, now)
 
 
-def discard(context: SpaceContext, scope: str) -> SpaceDraft | None:
-    """버리기 — `all`(모두 버리기 · 편집본 · 대기분 · FAB) · `fab`(FAB 배치만) · `layout`(배치
-    변경만 — 배치 일곱 칸 · 층 대기분 · 찍힌 역할)."""
-    from capa_simulation.components.equipment_data_workspace import layout_edits, revision_token
+def peek(user: str, tab: str) -> SpaceDraft | None:
+    """그 탭 편집본을 다시 세우지 않고 본다(미저장 셈 · 버리기)."""
+    return STORE.peek(_key_of(user, tab))
 
-    user, tab = who()
-    key = _key_of(context, user, tab)
-    with STORE.lock:
+
+def reset(user: str, tab: str, *, keep_fab: bool) -> bool:
+    """그 탭 설비 편집본을 버린다 — `keep_fab` 이면 FAB 대기분만 남긴다(지금
+    `reset_equipment_drafts(keep_fab=True)` — 설비 마스터 「모두 버리기」 · 확인한 불러오기). 버린
+    것이 있었으면 참."""
+    key = _key_of(user, tab)
+    with STORE.tab_lock(user, tab):
         held = STORE.peek(key)
         if held is None:
-            return None
-        if scope == "all" or held.token != revision_token(context.snapshot):
+            return False
+        if keep_fab and held.fab is not None:
+            STORE.put(key, _cleared(held, fab=held.fab))
+        else:
             STORE.drop(key)
+        return True
+
+
+def _cleared(held: SpaceDraft, *, fab: FabPending | None) -> SpaceDraft:
+    """같은 저장본 · 같은 쌍에서 편집을 모두 걷은 편집본(FAB 대기분은 `fab`) — 세대는 한 칸 올린다
+    (열린 편집기의 옛 적용을 받지 않게)."""
+    return replace(
+        held,
+        draft_id=uuid.uuid4().hex,
+        frames=(held.saved[0].copy(), held.saved[1].copy(), held.saved[2].copy()),
+        canvases={},
+        marks={},
+        labels={},
+        stacks={},
+        bases={},
+        renames=None,
+        module_layouts={},
+        role=None,
+        fab=fab,
+        generation=held.generation + 1,
+        touched_at=time.time(),
+        rebuilt_note=None,
+        rebuilt_short=None,
+        rebuilt_by=None,
+        overlay={},
+        undo=(),
+        undo_cleared=False,
+        master_count=None,
+    )
+
+
+def _forget_grid_undo(held: SpaceDraft) -> None:
+    """표 밖(Space 적용 · 배치 변경만 버리기)이 세 표를 바꿨다 — 설비 마스터 표의 되돌리기는 조작 뒤
+    자리의 역 patch 라 그 위에서 맞지 않으므로 비우고, 비울 것이 있었으면 표가 다음에 열 때 알리게
+    적는다(지금 `_forget_grid_undo`)."""
+    if held.undo:
+        held.undo = ()
+        held.undo_cleared = True
+
+
+def discard(context: SpaceContext, scope: str) -> SpaceDraft | None:
+    """버리기 — `all`(모두 버리기 · 편집본 · 대기분 · FAB · 설비 마스터 표 편집까지) · `fab`(FAB
+    배치만) · `layout`(배치 변경만 — 배치 일곱 칸 · 층 대기분 · 찍힌 역할, 설비 마스터의 다른 편집과
+    이름 바꿈은 남음)."""
+    from capa_simulation.components.equipment_data_workspace import layout_edits
+
+    user, tab = who()
+    key = _key_of(user, tab)
+    with STORE.tab_lock(user, tab):
+        if scope == "all":
+            STORE.drop(key)
+            return None
+        opened = open_draft(context, create=False)
+        held = opened.draft
+        if held is None:
             return None
         if scope == "fab":
             held.fab = None
@@ -423,6 +580,7 @@ def discard(context: SpaceContext, scope: str) -> SpaceDraft | None:
                     lock.apply(held.frames[1], held.saved[1]),
                     held.frames[2],
                 )
+                _forget_grid_undo(held)
             held.canvases.clear()
             held.marks.clear()
             held.labels.clear()
@@ -455,6 +613,7 @@ def stage_floor_apply(
     """검증을 지난 층 적용을 편집본에 얹고 지금 화면의 적용 글을 돌려준다
     (`app_pages/space_status.py` 의 적용 뒤 반영 — `replace_equipment_buffer` · 모듈 모양 · 이름
     바꿈 · 층 캔버스 · 요소 · Main 설비명 위치 · 겹친 순서 · 역할 찍기)."""
+    from capa_simulation.components.equipment_data_workspace import same_frame_content
     from capa_simulation.services.fab_layout import FLOOR_KEYS, floor_label
     from capa_simulation.services.floor_layout_mark import (
         floor_layout_fingerprint,
@@ -474,7 +633,13 @@ def stage_floor_apply(
         made.stored_canvas,
         floor_layout_fingerprint(made.stored_marks, made.stored_labels, made.stored_stack_keys),
     )
-    with STORE.lock:
+    with STORE.tab_lock(draft.user, draft.tab):
+        if not (
+            same_frame_content(draft.frames[1], master)
+            and same_frame_content(draft.frames[2], downtime)
+        ):
+            # 지금 `replace_equipment_buffer` → `_forget_grid_undo` — 내용이 바뀐 적용만.
+            _forget_grid_undo(draft)
         draft.frames = (draft.frames[0], master, downtime)
         touched = {change.unit_id for change in (*applied.changes, *applied.hidden_moves)}
         moved_groups = {
@@ -597,7 +762,7 @@ def stage_fab_apply(
         if fab_marks_fingerprint(next_marks) == fab_marks_fingerprint(stored_marks)
         else next_marks
     )
-    with STORE.lock:
+    with STORE.tab_lock(draft.user, draft.tab):
         if canvas is None and marks is None:
             draft.fab = None
         else:
@@ -686,42 +851,26 @@ def rows_of(frame: pd.DataFrame) -> dict[str, Any]:
     }
 
 
-# 같은 탭의 설비 마스터 편집본 · Space 편집본은 따로 들려 하나를 저장하면 다른 하나의 출발 리비전이
-# 옮는다(지금 앱은 버퍼 하나라 한 트랜잭션에 함께 저장한다 — 가정, [정할 것] 편집본 합치기). 정하기
-# 전에는 저장하지 않은 다른 쪽이 있으면 세 저장 창구(설비 마스터 「리비전 저장」 · Space 「배치 저장」 ·
-# 사이드바 팝업 저장) 모두 쓰지 않고 까닭을 말한다. 둘 다 남았으면 한쪽을 버려야 저장되므로 글이 그
-# 길을 함께 적는다(한쪽이 「먼저 저장」 하라고만 하면 두 창구가 서로를 가리켜 막힌다).
-SPACE_PENDING_REFUSAL: Final = (
-    "저장하지 않은 Space 배치 편집이 함께 있어 저장하지 않았습니다 — 두 편집은 함께 저장되지 "
-    "않습니다. Space 현황 「저장 안 한 배치 변경」 › 「버리기」 로 배치 편집을 버린 뒤 저장하거나, "
-    "이 설비 편집을 버린 뒤 Space 현황에서 배치를 저장하세요."
-)
-EQUIPMENT_PENDING_REFUSAL: Final = (
-    "가용설비 현황 설비 마스터에 저장하지 않은 설비 편집 {count}건이 함께 있어 저장하지 "
-    "않았습니다 — 두 편집은 함께 저장되지 않습니다. 설비 마스터 「모두 버리기」 로 그 편집을 버린 뒤 "
-    "저장하거나, 배치 편집을 버린 뒤 설비 마스터에서 저장하세요."
-)
+def unsaved_state(user: str, tab: str, session: Any = None) -> tuple[int, bool]:
+    """그 탭의 (저장 안 한 설비 편집 수, FAB 배치 대기) — 미저장 배지 · 머리 변경 칩 · 확인한
+    불러오기 판정 · 팝업이 같은 셈을 쓴다(지금 `has_unsaved_equipment_edits` ·
+    `pending_fab_layout`). 편집본을 다시 세우지 않고 본다. `session` 을 주면 남의 저장으로 다음
+    요청에 다시 세울 편집본은 다시 얹을 가정 배치만 남는다고 센다(그 밖은 버려질 편집이라 미저장으로
+    세지 않는다)."""
+    from capa_simulation.api.equipment_scenarios import requested_pair
+    from capa_simulation.components.equipment_data_workspace import revision_token
 
-
-def space_layout_pending(user: str, tab: str) -> bool:
-    """그 탭에 저장하지 않은 Space 배치 편집(배치 일곱 칸 · 층 값 대기분)이 있는가. FAB 대기분은
-    설비 리비전과 무관한 따로 쓰기라 다른 쪽 저장 뒤 다시 세움에도 남으므로 세지 않는다."""
-    with STORE.lock:
-        drafts = [draft for key, draft in STORE._by_key.items() if key[:2] == (user, tab)]
-    return any(draft.frames_changed() or draft.floor_values_pending() for draft in drafts)
-
-
-def equipment_master_edits(user: str, tab: str) -> int:
-    """그 탭 설비 마스터 편집본(가용설비 현황 — `equipment_drafts`)의 저장하지 않은 편집 수. 지금
-    앱은 두 화면이 편집본 하나를 함께 들어 「설비 마스터 다른 편집」 으로 세지만, 새 판은 따로
-    들므로 불러오기가 함께 버릴 편집을 여기서 센다."""
-    from capa_simulation.api import equipment_drafts
-
-    item = equipment_drafts.BOOK.previous(user, tab)
-    if item is None:
-        return 0
-    with item.lock:
-        return int(equipment_drafts.unsaved_count(item))
+    with STORE.tab_lock(user, tab):
+        held = STORE.peek(_key_of(user, tab))
+        if held is None:
+            return 0, False
+        fab = held.fab is not None
+        snapshot = getattr(session, "snapshot", None) if session is not None else None
+        if snapshot is not None and held.pair == requested_pair():
+            token = revision_token(snapshot)
+            if held.token != token:
+                return (1 if _reapply_of(held, token) is not None else 0), fab
+        return held.unsaved_count(), fab
 
 
 def _latest_load(context: SpaceContext) -> dict[str, Any] | None:
@@ -880,7 +1029,9 @@ def summary(
             and names.empty
             and not others
             and not side_tables
-            and not equipment_master_edits(draft.user, draft.tab)
+            # 설비 마스터 표의 못 읽은 칸도 함께 버려질 편집이다(지금 한 버퍼 — 세 표 편집은 위
+            # 「다른 편집」 · 「표 편집」 이 센다).
+            and not draft.overlay
         ):
             locked["loadLatest"] = {
                 "label": f"배치 변경 버리고 최신 r{latest['no']} 불러오기",
@@ -978,17 +1129,61 @@ class Saved:
 
     message: str
     follow: dict[str, str] | None = None
+    # 설비 쪽이 무엇이든 썼다(리비전 · 층 현행값 · 공식 발행) — 편집본을 버렸다.
+    wrote: bool = False
 
 
-def save(context: SpaceContext, draft: SpaceDraft, note: str, saved_by: str | None) -> Saved:
-    """「배치 저장」 — 지금 `save_equipment_buffer`(FAB 먼저 · 설비 · 층 값 한 트랜잭션)와 같은
-    벽 · 차례 · 글. 저장하지 않으면 `SaveRefused`(글), 등급 거절은 그대로 올린다. 가정 배치처럼 그
-    시나리오에 새 일정 리비전을 쓰면 쌍을 든 탭이 옮길 쌍을 함께 돌려준다 — 옮기지 않으면 그 탭의
-    쌍이 제 저장으로 낡아 배치 편집이 잠긴다."""
+# 지금 `save_equipment_buffer` 의 못 읽은 칸 거절 — 칸 초안은 편집본 밖이라 이 저장 길(Space 배치
+# 저장 · 사이드바 팝업)이 모른 채 저장하면 저장 성공이 초안을 지워 친 글이 말없이 사라진다.
+UNREAD_CELLS_REFUSAL: Final = (
+    "설비 마스터 표에 못 읽은 값 {count:,}칸이 남아 있어 저장하지 않았습니다 — 가용설비 현황 설비 "
+    "마스터에서 고치거나 되돌리세요."
+)
+
+
+def unread_cells(draft: SpaceDraft) -> int:
+    """편집본의 살아 있는 행에 남은 설비 마스터 표 칸 초안 수(지금 `unsaved_grid_drafts` — 없는 행의
+    초안은 세지 않는다)."""
+    from capa_simulation.services.equipment_grid import grid_index, prune_overlay
+
+    if not draft.overlay:
+        return 0
+    index = grid_index(draft.frames[1], draft.saved[1], draft.pending_renames().units)
+    return len(prune_overlay(draft.overlay, index))
+
+
+def save(
+    database: str,
+    draft: SpaceDraft,
+    note: str,
+    saved_by: str | None,
+    *,
+    basis: Any = None,
+) -> Saved:
+    """세 저장 창구(설비 마스터 「리비전 저장」 · Space 「배치 저장」 · 사이드바 팝업)의 저장 — 지금
+    `save_equipment_buffer`(FAB 먼저 · 설비 · 층 값 한 트랜잭션)와 같은 벽 · 차례 · 글. 저장하지
+    않으면 `SaveRefused`(글), 등급 거절은 그대로 올린다. `basis` 는 그 요청 쌍의 저장 기준
+    (`EquipmentSession.save_basis()`) — 낡은 세션이면 낡기 전 편집을 같은 글로 막는다. 가정 배치처럼
+    그 시나리오에 새 일정 리비전을 쓰면 쌍을 든 탭이 옮길 쌍을 함께 돌려준다 — 옮기지 않으면 그 탭의
+    쌍이 제 저장으로 낡아 배치 편집이 잠긴다. 저장했으면 편집본을 버린다(남긴 FAB 대기분만 든
+    편집본은 남긴다 — `_cleared`)."""
+    from capa_simulation.auth import grades
+
+    grades.require_all(
+        ["equipment.downtime", *(["equipment.save"] if draft.fab is not None else [])]
+    )
+    with STORE.tab_lock(draft.user, draft.tab):
+        return _save_locked(database, draft, note, saved_by, basis)
+
+
+def _save_locked(
+    database: str, draft: SpaceDraft, note: str, saved_by: str | None, basis: Any
+) -> Saved:
     from capa_simulation.auth import grades
     from capa_simulation.components.equipment_data_workspace import (
         floor_layout_words,
         save_result_message,
+        stale_save_reasons,
     )
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
     from capa_simulation.persistence.equipment_cache import (
@@ -1002,10 +1197,9 @@ def save(context: SpaceContext, draft: SpaceDraft, note: str, saved_by: str | No
         module_layout_violations,
     )
 
-    database = context.database
-    grades.require_all(
-        ["equipment.downtime", *(["equipment.save"] if draft.fab is not None else [])]
-    )
+    unread = unread_cells(draft)
+    if unread:
+        raise SaveRefused(UNREAD_CELLS_REFUSAL.format(count=unread))
     leftovers = _example_rows(draft.frames[0])
     if leftovers:
         raise SaveRefused(
@@ -1027,9 +1221,19 @@ def save(context: SpaceContext, draft: SpaceDraft, note: str, saved_by: str | No
     marks = {key: [mark.editor_payload() for mark in staged] for key, staged in draft.marks.items()}
     labels = dict(draft.labels)
     stacks = dict(draft.stacks)
+    stale = (
+        stale_save_reasons(draft.frames[1], draft.saved[1], renames.units, in_tab=False)
+        if basis is not None and basis.stale
+        else []
+    )
     try:
         if violations:
             raise ValueError(module_layout_message(violations))
+        if stale:
+            # 낡은 세션의 낡기 전 편집(지운 호기 · 고친 일정 칸) — 저장소가 공통 칸까지 거부하므로
+            # 설비 쪽을 쓰기 전에 같은 글로 멈춘다(지금 `_save_equipment_frames` 의
+            # `stale_save_refusal`).
+            raise ValueError(plain_text(" ".join(stale)))
         request = EquipmentSaveRequest(
             baseline=draft.frames[0],
             equipment=draft.frames[1],
@@ -1094,33 +1298,17 @@ def save(context: SpaceContext, draft: SpaceDraft, note: str, saved_by: str | No
             clear_floor_layout_cache()
         # 저장한 편집본은 버린다 — 다음 요청이 새 저장본에서 다시 세운다(FAB 대기분은 남긴 것만).
         # 남긴 FAB 대기분은 배치 · 층 값 없는 편집본에 든다 — 방금 저장한 배치 편집과 옛 저장본을
-        # 그대로 들면 다음 요청이 제 저장을 남의 저장으로 알아 「다른 사용자가 … 버렸습니다」(EQ-05)를
-        # 낸다. 토큰은 옛것이라 다음 요청이 새 저장본으로 말없이 다시 세우고 FAB 대기분만 옮긴다.
+        # 그대로 들면 다음 요청이 제 저장을 남의 저장으로 알아 「다른 사용자가 …
+        # 버렸습니다」(EQ-05)를 낸다. 토큰은 옛것이라 다음 요청이 새 저장본으로 말없이 다시 세우고
+        # FAB 대기분만 옮긴다.
         kept_fab = draft.fab
-        user, tab = draft.user, draft.tab
-        STORE.drop((user, tab, draft.scenario_id))
-        if kept_fab is not None:
-            fresh = replace(
-                draft,
-                draft_id=uuid.uuid4().hex,
-                frames=(draft.saved[0].copy(), draft.saved[1].copy(), draft.saved[2].copy()),
-                canvases={},
-                marks={},
-                labels={},
-                stacks={},
-                bases={},
-                renames=None,
-                module_layouts={},
-                role=None,
-                fab=kept_fab,
-                generation=1,
-                rebuilt_note=None,
-                rebuilt_short=None,
-                rebuilt_by=None,
-            )
-            STORE.put((user, tab, draft.scenario_id), fresh)
+        key = _key_of(draft.user, draft.tab)
+        if STORE.peek(key) is draft:
+            STORE.drop(key)
+            if kept_fab is not None:
+                STORE.put(key, _cleared(draft, fab=kept_fab))
     if fab_error is None:
-        return Saved(message, follow)
+        return Saved(message, follow, wrote=wrote)
     if message == NOTHING_SAVED_MESSAGE:
         raise SaveRefused(f"{fab_error}{FAB_DISCARD_HINT}")
     raise SaveRefused(
@@ -1140,22 +1328,26 @@ def save_fab_only(context: SpaceContext, draft: SpaceDraft) -> str:
 
 
 __all__ = [
-    "EQUIPMENT_PENDING_REFUSAL",
     "FAB_SAVED_MESSAGE",
     "NOTHING_SAVED_MESSAGE",
     "REBUILT_MESSAGE",
     "STORE",
+    "UNREAD_CELLS_REFUSAL",
+    "UNSAVED_SWITCH_REFUSAL",
+    "Basis",
     "FabPending",
     "Opened",
-    "SPACE_PENDING_REFUSAL",
     "SaveRefused",
     "Saved",
     "SpaceDraft",
     "discard",
     "open_draft",
+    "peek",
+    "reset",
     "save",
     "save_fab_only",
-    "space_layout_pending",
     "summary",
+    "unread_cells",
+    "unsaved_state",
     "who",
 ]

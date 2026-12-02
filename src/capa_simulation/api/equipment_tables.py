@@ -195,9 +195,11 @@ def table_errors(frames: Frames) -> tuple[str, ...]:
     return tuple(errors)
 
 
-def others_line(frames: Frames, saved: Frames) -> str:
-    """「저장 전 변경」 의 다른 것 한 줄 — 지금 `_others` 의 두 표 몫(층 배치 · FAB 대기분은 이 화면
-    편집본에 없다)."""
+def others_line(frames: Frames, saved: Frames, held: Any = None) -> str:
+    """「저장 전 변경」 의 다른 것 한 줄 — 지금 `_others`: 두 표 바뀐 행 수와, 그 탭 설비 편집본
+    (`held` — `api.space_draft`)의 층 배치 대기분(캔버스 · 도면 요소 · Main 설비명 위치 · 겹친
+    순서)과 FAB 전체 배치 대기분(지금 한 버퍼 — 「… — 함께 저장됩니다」). `held` 가 없으면 두 표
+    몫만."""
     from capa_simulation.components.equipment_master_tab import _changed_rows
 
     parts: list[str] = []
@@ -207,6 +209,14 @@ def others_line(frames: Frames, saved: Frames) -> str:
         parts.append(f"기존 보유대수 {baseline:,}행")
     if downtime:
         parts.append(f"비가동 일정 {downtime:,}행 바뀜")
+    if held is not None:
+        from capa_simulation.components.equipment_data_workspace import floor_layout_words
+
+        floor = floor_layout_words(held.canvases, held.marks, held.labels, held.stacks)
+        if floor:
+            parts.append(f"층 배치({floor})")
+        if held.fab is not None:
+            parts.append("S.PKG FAB 전체 배치")
     return " · ".join(parts) + " — 함께 저장됩니다" if parts else ""
 
 
@@ -478,16 +488,14 @@ def _rebuild(
     item: EquipmentDraft, frames: Frames, *, undo: tuple[Any, ...] | None = None, **changes: Any
 ) -> None:
     """편집본을 바꾸고 표 모양을 다시 짓는다(rev 하나 오름) — 「오늘」 은 이 요청의 업무 오늘."""
-    from capa_simulation.api.equipment_drafts import build_view, follow_today
+    from capa_simulation.api.equipment_drafts import follow_today, rebuild_view
 
     follow_today(item)
     state = replace(item.state, frames=frames, **changes)
     if undo is not None:
         state = replace(state, undo=undo)
     item.state = state
-    item.view = build_view(
-        item.state, item.context, item.floor_canvases, item.today, official=item.official
-    )
+    rebuild_view(item)
     item.rev += 1
 
 

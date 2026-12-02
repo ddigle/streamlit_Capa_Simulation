@@ -61,8 +61,8 @@ def _host(tmp_path: Path, database: Path) -> Any:
 
 @pytest.fixture
 def restore() -> Any:
-    """DB 경로 · 편집본 책(설비 · Space — 프로세스 메모리)을 시험 뒤 되돌린다 — 남은 편집본이 뒤 시험의
-    변경 목록(`shell_changes`)에 섞이지 않게."""
+    """DB 경로 · 편집본 책(설비 · Space — 프로세스 메모리)을 시험 뒤 되돌린다 — 남은 편집본이 뒤
+    시험의 변경 목록(`shell_changes`)에 섞이지 않게."""
     from capa_simulation.api import app as api_app
     from capa_simulation.api.space_draft import STORE
 
@@ -311,7 +311,9 @@ def test_a_partial_paste_is_previewed_and_saved_leaving_the_other_columns_alone(
 
 
 # --------------------------------------------------------------------------- Space 배치 저장
-def _space_api(tmp_path: Path, master: pd.DataFrame) -> tuple[Any, Path]:
+def _space_api(
+    tmp_path: Path, master: pd.DataFrame, *, with_master: bool = False
+) -> tuple[Any, Path]:
     """지금 `_open_editor` 와 같은 저장본(C1 1F 바탕 묶음)을 세우고 Space 창구 묶음을 연다."""
     from starlette.routing import Mount as RouteMount
     from test_equipment_availability import _baseline
@@ -331,6 +333,21 @@ def _space_api(tmp_path: Path, master: pd.DataFrame) -> tuple[Any, Path]:
     clear_equipment_repository()
     STORE.clear()
     routes = [*space_editor.routes(), *space_status.routes()]
+    if with_master:
+        # 설비 마스터 창구도 같은 앱 · 같은 탭(머리 없음 — 「-」)으로 — 그 탭 설비 편집본이 한
+        # 벌이다.
+        equipment_drafts.BOOK.clear()
+        equipment_tables.clear()
+        routes += [*equipment_drafts.ROUTES, *equipment_tables.ROUTES]
+        return (
+            ApiHeaders(
+                Starlette(
+                    routes=[RouteMount("/api/v1", routes=routes)],
+                    middleware=[Middleware(RequestIdentityGate)],
+                )
+            ),
+            database,
+        )
     return ApiHeaders(Starlette(routes=[RouteMount("/api/v1", routes=routes)])), database
 
 
@@ -474,9 +491,9 @@ def test_the_stop_panel_folds_away_the_diagnostic_outside_the_developer_and_with
 
 
 def test_screen_failures_keep_a_bounded_record_whatever_the_browser_sends() -> None:
-    """D6 — 선언되지 않은 화면 id · 모르는 오류 종류는 고정 글(「모듈 화면」 · 「Error」)로 적어 실패
-    쌍(알림 지문)이 끝없이 늘지 않고, 같은 탭이 짧은 사이에 거듭 보내면 상한 뒤로는 새로 적지 않고
-    마지막 참고 번호로 판을 세운다."""
+    """D6 — 선언되지 않은 화면 id · 모르는 오류 종류는 고정 글(「모듈 화면」 · 「Error」)로 적어
+    실패 쌍(알림 지문)이 끝없이 늘지 않고, 같은 탭이 짧은 사이에 거듭 보내면 상한 뒤로는 새로 적지
+    않고 마지막 참고 번호로 판을 세운다."""
     from capa_simulation import page_failures
     from capa_simulation.api import stop_panel_view
 
@@ -649,16 +666,33 @@ def test_a_space_save_carries_the_enlarged_canvas_and_the_unit_placed_in_it_at_o
 ) -> None:
     """지금 `test_rawdata_save_carries_the_canvas_space_enlarged` 의 Space 쪽 — 캔버스를 넓히고 그
     넓힌 자리(110)에 호기를 옮긴 적용은 「배치 저장」 한 번이 넓힌 캔버스 · 도면 요소와 호기 자리를
-    함께 쓴다(저장된 캔버스 100 으로 검증하면 막힐 자리). 설비 마스터 저장이 Space 대기분을 싣는
-    길은 새 앱에 없다(편집본이 둘)."""
+    함께 쓴다(저장된 캔버스 100 으로 검증하면 막힐 자리)."""
     from test_space_layout_edit import _master as floor_master
 
     app, database = _space_api(tmp_path, floor_master())
+    _enlarge_and_place(app)
+    status, saved = _space_send(app, "/space/draft/save", {"note": "", "savedBy": "DEMO"})
+    assert status == 200 and saved["saved"] is True, saved
+    assert "도면 요소" in saved["message"], saved["message"]
+
+    repository = DuckDBEquipmentRepository(database)
+    assert len(repository.list_revisions()) == 2
+    assert repository.load_floor_layout_canvases()[("C1", "1F")] == (130.0, 60.0)
+    master = repository.load_snapshot(str(repository.latest_revision_id())).equipment
+    assert float(master.set_index("설비명").loc["EQ-01", "X좌표"]) == 110.0
+
+
+def _enlarge_and_place(app: Any, *, stack: bool = False) -> list[str]:
+    """C1 1F 캔버스를 130×60 으로 넓히고 도면 요소 하나를 두며 EQ-01 을 넓힌 자리(110)로 옮긴다.
+    `stack` 이면 편집기 호기 차례를 뒤집은 겹친 순서도 함께 적용하고 그 차례를 돌려준다."""
     data = _space_get(app, "/space/floors/C1-1F/editor")["editor"]["data"]
     unit = next(item for item in data["items"] if item["id"] == "EQ-01")
+    order = [str(item["id"]) for item in data["items"]][::-1]
+    extra = {"stack": {"units": order, "raised": []}} if stack else {}
     _floor_apply(
         app,
         {
+            **extra,
             "canvas": {"width": 130, "height": 60},
             "marks": [{"id": "MK-1", "kind": "column", "x": 1, "y": 1, "w": 1.5, "h": 1.5}],
             "changes": [
@@ -673,26 +707,34 @@ def test_a_space_save_carries_the_enlarged_canvas_and_the_unit_placed_in_it_at_o
             ],
         },
     )
-    status, saved = _space_send(app, "/space/draft/save", {"note": "", "savedBy": "DEMO"})
-    assert status == 200 and saved["saved"] is True, saved
-    assert "도면 요소" in saved["message"], saved["message"]
-
-    repository = DuckDBEquipmentRepository(database)
-    assert len(repository.list_revisions()) == 2
-    assert repository.load_floor_layout_canvases()[("C1", "1F")] == (130.0, 60.0)
-    master = repository.load_snapshot(str(repository.latest_revision_id())).equipment
-    assert float(master.set_index("설비명").loc["EQ-01", "X좌표"]) == 110.0
+    return order
 
 
-def test_a_space_edit_made_first_survives_when_the_master_draft_opens(
+def _bare(app: Any, method: str, path: str, body: Any = None) -> tuple[int, dict[str, Any]]:
+    """탭 머리 없는 요청(`_space_send` · `_space_get` 와 같은 탭 「-」)."""
+    raw = b"" if body is None else json.dumps(body).encode("utf-8")
+    answer = http(
+        app, method, f"/api/v1{path}", headers={"content-type": "application/json"}, body=raw
+    )
+    parsed: dict[str, Any] = json.loads(answer.body)
+    return answer.status, parsed.get("data", parsed) if answer.status == 200 else parsed
+
+
+def _grid_value(data: dict[str, Any], row_id: str, column: str) -> Any:
+    columns = [item["name"] for item in data["grid"]["columns"]]
+    row = next(item for item in data["grid"]["rows"] if item["id"] == row_id)
+    return row["values"][columns.index(column)]
+
+
+def test_a_space_edit_made_first_shows_in_the_master_grid_of_the_same_tab(
     tmp_path: Path, restore: Any
 ) -> None:
-    """지금 `test_an_edit_made_in_space_first_survives_when_rawdata_seeds_later` 의 남는 몫 — Space
-    에서 먼저 옮긴 호기 배치는 뒤에 설비 마스터 편집본을 열어도 버려지지 않는다. 다만 새 앱은 두
-    편집본이 갈려 설비 마스터 표에는 그 옮긴 자리가 보이지 않는다(지금은 한 버퍼라 보인다)."""
+    """지금 `test_an_edit_made_in_space_first_survives_when_rawdata_seeds_later` — Space 에서 먼저
+    옮긴 호기 배치는 뒤에 설비 마스터 편집본을 열어도 버려지지 않고, 한 편집본이라 설비 마스터 표에
+    그 옮긴 자리(X좌표 55)가 바뀐 칸으로 선다(R2 (가) — 지금 한 버퍼)."""
     from test_space_layout_edit import _master as floor_master
 
-    app, database = _space_api(tmp_path, floor_master())
+    app, _database = _space_api(tmp_path, floor_master(), with_master=True)
     data = _space_get(app, "/space/floors/C1-1F/editor")["editor"]["data"]
     unit = next(item for item in data["items"] if item["id"] == "EQ-01")
     _floor_apply(
@@ -710,17 +752,86 @@ def test_a_space_edit_made_first_survives_when_the_master_draft_opens(
             ]
         },
     )
-    master_app = _host(tmp_path, database)
-    opened = http(
-        master_app,
-        "POST",
-        "/api/v1/equipment/drafts",
-        headers={"content-type": "application/json"},
-        body=b"",
+    status, opened = _bare(app, "POST", "/equipment/drafts")
+    assert status == 200, opened
+    status, loaded = _bare(
+        app, "POST", f"/equipment/drafts/{opened['draft_id']}/load", {"ids": ["s:EQ-01"]}
     )
-    assert opened.status == 200, opened.body
+    assert status == 200, loaded
+    assert float(str(_grid_value(loaded, "s:EQ-01", "X좌표")).replace(",", "")) == 55.0
+    assert loaded["summary"]["cells"] >= 1, loaded["summary"]
     summary = _space_get(app, "/space/draft")
     assert summary["pending"] is True and summary["parts"] == ["호기 배치 1건"], summary
+
+
+def test_a_master_save_carries_the_canvas_space_enlarged(tmp_path: Path, restore: Any) -> None:
+    """지금 `test_rawdata_save_carries_the_canvas_space_enlarged` — 설비 마스터 「리비전 저장」 도
+    같은 편집본의 층 대기분(넓힌 캔버스 · 도면 요소)과 그 넓힌 자리(110)의 호기를 한 번에 쓴다. 표
+    판정은 넓힌 캔버스로 본다(저장된 캔버스 100 이면 막힐 자리). 「저장 전 변경」 다른 것 줄이 층
+    배치를 「함께 저장됩니다」 로 말한다."""
+    from test_space_layout_edit import _master as floor_master
+
+    app, database = _space_api(tmp_path, floor_master(), with_master=True)
+    order = _enlarge_and_place(app, stack=True)
+    status, opened = _bare(app, "POST", "/equipment/drafts")
+    assert status == 200, opened
+    others = opened["changes"]["others"]
+    assert others == "층 배치(층 캔버스·도면 요소·겹친 순서) — 함께 저장됩니다", others
+    status, saved = _bare(
+        app, "POST", f"/equipment/drafts/{opened['draft_id']}/save", {"note": "DEMO"}
+    )
+    assert status == 200 and saved["saved"] is True, saved
+    assert "r2" in saved["message"] and "도면 요소" in saved["message"], saved["message"]
+    assert "겹친 순서" in saved["message"], saved["message"]
+    repository = DuckDBEquipmentRepository(database)
+    assert len(repository.list_revisions()) == 2
+    assert repository.load_floor_layout_canvases()[("C1", "1F")] == (130.0, 60.0)
+    assert [mark.mark_id for mark in repository.load_floor_layout_marks("C1", "1F")] == ["MK-1"]
+    snapshot = repository.load_snapshot(str(repository.latest_revision_id()))
+    master = snapshot.equipment
+    assert float(master.set_index("설비명").loc["EQ-01", "X좌표"]) == 110.0
+    keys = snapshot.unit_keys
+    assert repository.load_floor_layout_stack("C1", "1F").units == tuple(keys[n] for n in order)
+    summary = _space_get(app, "/space/draft")
+    assert summary["pending"] is False and summary["rebuilt"] is None, summary
+
+
+def test_the_space_save_refuses_a_module_edit_left_in_the_master_grid(
+    tmp_path: Path, restore: Any
+) -> None:
+    """지금 `test_the_space_save_refuses_a_rawdata_module_edit_left_in_the_draft` — Space 배치
+    저장도 편집본 전체를 저장하므로 설비 마스터에서 모듈 하나만 옮긴 저장 안 한 편집(붙여넣기)이
+    남아 있으면 같은 문구(모듈 묶음 바둑판)로 거부한다. 묶음째 옮기면 저장된다."""
+    app, database = _space_api(tmp_path, group_saved(), with_master=True)
+    status, draft = _bare(app, "POST", "/equipment/drafts")
+    assert status == 200, draft
+    path = f"/equipment/drafts/{draft['draft_id']}/import"
+
+    def paste(text: str) -> None:
+        status, review = _bare(
+            app, "POST", f"{path}/preview", {"target": "설비 마스터", "text": text}
+        )
+        assert status == 200, review
+        token = review["review"]["token"]
+        status, applied = _bare(
+            app, "POST", f"{path}/apply", {"target": "설비 마스터", "text": text, "token": token}
+        )
+        assert status == 200 and applied["applied"] is True, applied
+
+    paste("설비명\tX좌표\nG1-A\t52\n")
+    status, refused = _space_send(app, "/space/draft/save", {"note": "", "savedBy": "DEMO"})
+    assert status == 200 and refused["saved"] is False, refused
+    assert module_layout_message(["GRP-1"]) in refused["message"], refused["message"]
+    repository = DuckDBEquipmentRepository(database)
+    assert len(repository.list_revisions()) == 1
+
+    shifted = "설비명\tX좌표\n" + "".join(
+        f"{name}\t{x}\n" for name, x in zip(G1, (55, 65, 55, 65), strict=True)
+    )
+    paste(shifted)
+    status, saved = _space_send(app, "/space/draft/save", {"note": "", "savedBy": "DEMO"})
+    assert status == 200 and saved["saved"] is True, saved
+    assert len(repository.list_revisions()) == 2
 
 
 def test_the_table_view_words_in_the_new_screen_are_the_current_constants() -> None:

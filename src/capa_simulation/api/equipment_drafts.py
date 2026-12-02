@@ -1,30 +1,38 @@
 # Purpose: 설비 마스터 서버 편집본 창구(열기·불러오기·칸 op·버리기·리비전 저장)를 낸다.
 
-"""설비 마스터 서버 편집본(결정 7 — 저장 안 한 편집본은 서버가 번호 뒤에 든다).
+"""설비 마스터 서버 편집본(결정 7 — 저장 안 한 편집본은 서버가 번호 뒤에 든다 · 12-02 끝 검토 R2
+(가)).
 
-지금 앱의 설비 마스터 탭은 편집본 세 표(기존 보유대수 · 설비 마스터 · 비가동 일정)를 세션 칸에 두고
-표 컴포넌트의 출납 op 를 `services.equipment_grid.apply_ops` 로 얹는다. 새 서버는 같은 서비스 함수를
-그대로 부르고, 세션 칸 대신 **편집본 번호**(`api.drafts.DraftHandles`) 뒤에 `GridState` 를 든다.
+지금 앱의 설비 마스터 탭은 편집본 세 표(기존 보유대수 · 설비 마스터 · 비가동 일정)를 Space 현황과
+함께 쓰는 세션 칸 하나(`BUFFER_KEY`)에 두고 표 컴포넌트의 출납 op 를
+`services.equipment_grid.apply_ops` 로 얹는다. 새 서버는 같은 서비스 함수를 그대로 부르고, 세 표 ·
+이름 바꿈 · 못 읽은 칸 · 되돌리기는 그 탭의 **설비 편집본 하나**(`api.space_draft` — Space 배치 · 층
+대기분 · FAB 대기분과 한 벌)에 든다. 이 모듈의 편집본 번호(`api.drafts.DraftHandles`)는 그 위의 표
+모양(불러온 목록 · 칸 결과 · 오늘)이다 — `EquipmentDraft.state` 가 그 편집본을 읽고 쓴다.
 
-- **열기**(`POST /equipment/drafts`): 세션 없는 기본 설비 세션(Space 창구와 같은 `open_session`)의
-  저장본 한 벌로 편집본을 세운다. 열쇠는 (사람, 브라우저 탭, 「equipment」, 설비 시나리오 쌍 토큰)
-  이라 같은 열쇠면 같은 번호 · 같은 편집본이다. 남이 저장해 토큰이 바뀌면 다시 열 때 옛 편집본을
-  버리고 새 저장본에서 다시 세우며, 버린 고침 수와 까닭을 싣는다(지금 `ensure_equipment_drafts` 의
-  「남의 저장이면 다시 세움」 — 가정 배치 다시 얹기 · 이름 따라가기는 아직 없다, 가정).
+- **열기**(`POST /equipment/drafts`): 요청 쌍의 설비 세션 저장본으로 그 탭 설비 편집본을 열고(남이
+  저장했으면 다시 세움 — 가정 배치 다시 얹기 · 버림 알림 `discarded_notice` 는 Space 와 한 번), 그
+  위에 표 모양을 세운다. 열쇠는 (사람, 브라우저 탭, 「equipment」, 설비 시나리오 쌍 토큰)이라 같은
+  열쇠면 같은 번호다. 이 탭이 다른 쌍에 저장 안 한 설비 편집을 쥐고 있으면 409(지금
+  `select_equipment_scenario` 의 거절 — 확인한 불러오기는 먼저 버린다).
 - **표 모양**은 `build_grid_view` → `grid_data` · `loader_data` · `changes_data` 그대로다(칸 정의 ·
-  잠금 · 바뀐 칸 · 오류 표지가 지금 표와 같다). 칸 결과(오류 · 경고)는 저장과 같은 인자로
-  `equipment_master_issues` 를 돌린다. 표 단위 오류 줄 · 다른 표 한 줄은 편집본 세 표 몫만
-  싣는다(`table_extras`). 일정 확인 표지(`alerts`)는 지금 `_alerts` 와 같은 판정이다(가정 설비
-  시나리오면 공식 일정 기준 — `equipment_loader.confirmation_alerts`). 불러오기 줄 재료 · 불러오기는
+  잠금 · 바뀐 칸 · 오류 표지가 지금 표와 같다). 칸 결과(오류 · 경고)는 저장과 같은 인자(저장된
+  캔버스에 Space 가 넓힌 캔버스를 얹은 값 — 지금 `effective_floor_canvases`)로
+  `equipment_master_issues` 를 돌린다. 표 단위 오류 줄 · 다른 것 한 줄은 지금 `_table_errors` ·
+  `_others` 꼴이다(모듈 묶음은 편집기 적용 묶음 승인을 보고, 다른 것 한 줄에 층 배치 · FAB 대기분이
+  든다). 일정 확인 표지(`alerts`)는 지금 `_alerts` 와 같은 판정이다. 불러오기 줄 재료 · 불러오기는
   `api.equipment_loader` 몫이다.
+- **표 밖 변경**(Space 적용 · 배치 변경만 버리기 · 다시 세움)은 요청마다 편집본 세대를 견주어 표
+  모양을 다시 짓고, 표의 되돌리기를 비웠으면 한 번 알린다(지금 `_forget_grid_undo`). 편집본이 다른
+  저장본으로 다시 섰으면 옛 번호의 요청은 409(`draft_moved`) — 화면이 다시 연다.
 - **op**(`POST /equipment/drafts/{id}/ops`): `apply_ops` 의 op 낱말(cell · paste · set · shift ·
   delete · restore · revert · official · add · undo) 그대로 받고, 응답은 **바뀐 줄만**(줄 payload ·
   사라진 줄 · 옮김 지도 · 결과 글 · 수)이다(screens-equip 2-1 ⑨ — 칸마다 표 전체를 받지 않는다).
-- **저장**(`POST /equipment/drafts/{id}/save`): 지금 `save_equipment_buffer` 의 「남길 벽」 차례 —
-  등급(`equipment.downtime`) → 못 읽은 칸 → 예시 행 → 모듈 묶음 바둑판 → 낡은 세션 → 저장소
-  `save_equipment`(출발 리비전 · 공식 번호 · 배치 역할 대조, 감사 `data_equipment_save`). 두 번
-  누름 거르기 · 이음 표지는 없다(요청 하나가 한 번 저장한다). FAB · 층 값 대기분은 이 화면에 없다.
-  저장 뒤 캐시를 비우고 새 저장본으로 편집본을 다시 세운다.
+- **저장**(`POST /equipment/drafts/{id}/save`): 지금 「리비전 저장」 콜백의 앞 판정(막는 수 · 고친
+  것 없음)과 이 누름이 남의 저장을 처음 알아챘는지(다시 세우고 `common_conflict_reopened` 로 거절)
+  뒤에 세 창구가 함께 쓰는 저장(`space_draft.save` — 지금 `save_equipment_buffer`: FAB 먼저 · 세 표
+  · 층 값 한 트랜잭션, 감사 `data_equipment_save`)을 부른다. 저장 뒤 새 저장본으로 편집본을 다시
+  세운다.
 """
 
 from __future__ import annotations
@@ -46,20 +54,20 @@ from capa_simulation.api.drafts import DraftHandle, DraftHandles, DraftKey
 from capa_simulation.api.write_gate import grade_refusal, idempotent, refusal_parts
 
 if TYPE_CHECKING:
+    from capa_simulation.api.space_draft import SpaceDraft
     from capa_simulation.equipment_scenario_activation import EquipmentSession
     from capa_simulation.services.equipment_grid import GridContext, GridState, GridView
 
 BODY_LIMIT: Final = 2_000_000
 OPS_PER_REQUEST: Final = 500
-REBUILT_NOTICE: Final = (
-    "다른 사용자가 설비 데이터를 저장해 편집본을 새 저장본({token})으로 다시 세웠습니다 — 저장하지 "
-    "않은 고침 {count}건을 버렸습니다."
-)
 # 저장 안 한 편집본을 든 탭이 다른 설비 시나리오 쌍으로 편집본을 열 때 — 지금
 # `select_equipment_scenario` 의 거절 글(확인한 불러오기는 …/edits/discard 로 먼저 버린다).
 UNSAVED_SWITCH_REFUSAL: Final = (
     "저장하지 않은 설비 편집이 있습니다 — 「변경을 버리고 불러오기」 를 체크한 뒤 불러오세요."
 )
+# 같은 탭의 다른 요청(Space 화면 · 확인한 불러오기)이 설비 편집본을 다른 저장본에서 다시 세웠다 — 옛
+# 번호의 표 요청은 쓰지 않는다(화면이 편집본을 다시 연다 — 다시 세운 알림은 그 답에 실린다).
+MOVED_REFUSAL: Final = "설비 편집본이 새 저장본에서 다시 섰습니다 — 설비 마스터를 다시 엽니다."
 NO_SNAPSHOT: Final = "저장된 설비 데이터가 없어 설비 마스터 편집본을 세우지 않았습니다."
 OVERLAY_REFUSAL: Final = (
     "설비 마스터 표에 못 읽은 값 {count:,}칸이 남아 있어 저장하지 않았습니다 — 고치거나 되돌리세요."
@@ -72,9 +80,9 @@ BLOCKING_REFUSAL: Final = (
     "오류 {count:,}개를 고쳐야 저장됩니다 — 「저장 전 변경」 의 「저장하기 전에 고칠 것」 을 "
     "봅니다."
 )
-EXAMPLE_REFUSAL: Final = (
-    "기존 보유대수에 지우지 않은 예시 행이 {count}건 남아 있습니다. 실제 값으로 고치거나 지운 뒤 "
-    "저장하세요."
+# 표 밖이 편집본을 바꿔 표의 되돌리기를 비웠을 때(지금 `_forget_grid_undo` 의 알림).
+GRID_UNDO_CLEARED: Final = (
+    "표 밖에서 편집본을 바꿔 표의 되돌리기를 비웠습니다 — 고친 값은 그대로입니다"
 )
 
 
@@ -90,22 +98,24 @@ class DraftError(Exception):
 
 @dataclass
 class EquipmentDraft:
-    """편집본 알맹이 — 번호 뒤에 서버가 드는 것."""
+    """설비 마스터 표 모양 — 번호 뒤에 서버가 드는 것. 세 표 · 이름 바꿈 · 못 읽은 칸 · 되돌리기는
+    그 탭 설비 편집본(`api.space_draft`)의 것을 `state` 로 읽고 쓴다."""
 
     handle: DraftHandle
     database: str
     session: EquipmentSession
     context: GridContext
-    state: GridState
-    view: GridView
     # 마지막 요청의 업무 오늘 — 요청마다 `follow_today` 가 다시 맞춘다(연 날을 쥐지 않는다 — R3 ㄷ).
     today: date
-    floor_canvases: dict[Any, Any]
+    # 저장된 층 캔버스(연 때) — 표 판정 · 칸 결과는 여기에 편집본의 층 캔버스 대기분을 얹은
+    # `floor_canvases`(지금 `effective_floor_canvases`)를 쓴다.
+    stored_canvases: dict[Any, Any]
+    floor_canvases: dict[Any, Any] = field(default_factory=dict)
+    view: Any = None
     rev: int = 0
     # 질의 `today`(스위치 `CAPA_WEB_TODAY_QUERY` — 시험 · 지문 판)로 연 편집본은 그 날에 묶는다.
     today_pinned: bool = False
-    # 연 요청이 실은 설비 시나리오 쌍(`X-Capa-Eq` — 없으면 None = 새 세션 기본값). 저장본 토큰이
-    # 바뀐 까닭을 가른다 — 같은 쌍이면 남의 저장, 다른 쌍이면 이 탭이 쌍을 바꾼 것이다.
+    # 연 요청이 실은 설비 시나리오 쌍(`X-Capa-Eq` — 없으면 None = 새 세션 기본값).
     pair: tuple[str, str | None] | None = None
     # 「새 호기」 초안 번호 — `GridState.draft_seq` 는 `apply_ops` 가 돌려준 상태에 실리지 않아 여기
     # 들고 op 마다 얹는다(지금 화면은 세션 초안 번호 — `_new_draft`).
@@ -114,7 +124,88 @@ class EquipmentDraft:
     official: Any = None
     # 못 찾은 설비명(설비명 불러오기만, 다음 불러오기 · 목록 비우기까지 — 지금 `MISSING_KEY`).
     missing: tuple[str, ...] = ()
-    lock: threading.Lock = field(default_factory=threading.Lock)
+    # 표에 불러온 줄 id(지금 `GRID_LOADED_KEY`).
+    loaded: tuple[str, ...] = ()
+    # 그 탭 설비 편집본의 잠금(`space_draft.STORE.tab_lock` — 다시 들어가도 됨).
+    lock: Any = None
+    # 표 모양을 지은 설비 편집본 (번호, 세대) — 다르면 표 밖이 바꾼 것이다.
+    synced: tuple[str, int] | None = None
+    # 다음 전체 답에 한 번 싣는 결과 글(표 밖이 되돌리기를 비움).
+    pending_result: str | None = None
+
+    @property
+    def user(self) -> str:
+        return self.handle.key.user
+
+    @property
+    def tab(self) -> str:
+        return self.handle.key.tab
+
+    @property
+    def token(self) -> str:
+        return self.handle.key.target
+
+    def buffer(self) -> SpaceDraft:
+        """이 표가 쓰는 그 탭 설비 편집본. 없으면(Space 「모두 버리기」 · 제 저장 뒤) 이 표의
+        저장본에서 다시 세우고, 다른 저장본에서 다시 섰으면 409(`draft_moved`)."""
+        from capa_simulation.api import space_draft
+
+        held = space_draft.peek(self.user, self.tab)
+        if held is None:
+            snapshot = self.session.snapshot
+            if snapshot is None:
+                raise DraftError(409, "no_snapshot", NO_SNAPSHOT)
+            held = space_draft._fresh(
+                space_draft.Basis(self.session, snapshot), self.user, self.tab
+            )
+            held.pair = self.pair
+            space_draft.STORE.put((self.user, self.tab), held)
+        if held.token != self.token:
+            raise DraftError(409, "draft_moved", MOVED_REFUSAL)
+        return held
+
+    @property
+    def state(self) -> GridState:
+        from capa_simulation.services.equipment_grid import GridState
+
+        held = self.buffer()
+        return GridState(
+            frames=held.frames,
+            saved=held.saved,
+            renames=held.pending_renames(),
+            overlay=dict(held.overlay),
+            undo=tuple(held.undo),
+            loaded=self.loaded,
+            draft_seq=self.draft_seq,
+        )
+
+    @state.setter
+    def state(self, value: GridState) -> None:
+        """표 op · 작은 편집표 · 일괄 삭제 · 엑셀·CSV 넣기의 결과를 설비 편집본에 쓴다 — 세 표 ·
+        이름 바꿈 · 못 읽은 칸 · 되돌리기 가운데 바뀐 것이 있으면 세대를 올린다(지금
+        `apply_master_grid_result` · `_remember_edits` 의 세대 규칙 — 내용이 그대로면 올리지
+        않는다). 표 모양은 부르는 쪽이 `rebuild_view` 로 다시 짓는다(그때 표가 본 세대를 적는다)."""
+        from capa_simulation.components.equipment_data_workspace import same_frame_content
+
+        held = self.buffer()
+        frames_moved = any(
+            new is not old and not same_frame_content(old, new)
+            for old, new in zip(held.frames, value.frames, strict=True)
+        )
+        renames = value.renames if value.renames else None
+        changed = (
+            frames_moved
+            or held.pending_renames() != value.renames
+            or dict(held.overlay) != dict(value.overlay)
+            or tuple(held.undo) != tuple(value.undo)
+        )
+        held.frames = (value.frames[0], value.frames[1], value.frames[2])
+        held.renames = renames
+        held.overlay = dict(value.overlay)
+        held.undo = tuple(value.undo)
+        self.loaded = tuple(value.loaded)
+        if changed:
+            held.bump()
 
 
 class EquipmentDraftBook:
@@ -166,10 +257,14 @@ class EquipmentDraftBook:
             return True
 
     def clear(self) -> None:
+        """표 모양과 그 밑 설비 편집본(`space_draft.STORE` — 한 벌)을 함께 비운다."""
+        from capa_simulation.api import space_draft
+
         with self._lock:
             self.handles = DraftHandles()
             self._drafts.clear()
             self._slots.clear()
+        space_draft.STORE.clear()
 
 
 BOOK: Final = EquipmentDraftBook()
@@ -237,12 +332,13 @@ def _context(database: str, session: EquipmentSession, today: date) -> tuple[Any
     return context, floor_canvases
 
 
-def table_extras(state: GridState) -> tuple[tuple[str, ...], str]:
-    """표 단위 오류 줄과 「저장 전 변경」 의 다른 것 한 줄 — 지금 `_frame_errors` · `_others`
-    (`equipment_master_tab`)의 편집본 세 표 몫(기존 보유대수 · 비가동 일정 정규화 · 예시 행 · 두
-    표 바뀐 행 수)을 같은 함수로 낸다. 모듈 묶음 바둑판 줄도 지금 `_table_errors` 처럼 고칠 것 끝에
-    싣는다(같은 판정 `module_layout_violations` — 이 편집본에는 배치 편집기 적용이 없어 승인 묶음
-    없음). 층 배치 · FAB 대기분 · 낡은 세션 줄은 이 편집본에 없다."""
+def table_extras(state: GridState, held: Any = None) -> tuple[tuple[str, ...], str]:
+    """표 단위 오류 줄과 「저장 전 변경」 의 다른 것 한 줄 — 지금 `_table_errors` · `_others`
+    (`equipment_master_tab`)의 편집본 몫(기존 보유대수 · 비가동 일정 정규화 · 예시 행 · 두 표 바뀐
+    행 수)을 같은 함수로 낸다. 모듈 묶음 바둑판 줄도 지금 `_table_errors` 처럼 고칠 것 끝에
+    싣는다(같은 판정 `module_layout_violations` — 승인은 그 편집본의 편집기 적용 묶음, 지금
+    `saved_master_violations`). 다른 것 한 줄에는 그 편집본의 층 배치 대기분 · FAB 대기분도
+    든다(지금 한 버퍼 — 「… — 함께 저장됩니다」). `held` 는 그 탭 설비 편집본(없으면 표 몫만)."""
     from capa_simulation.api.equipment_tables import others_line, table_errors
     from capa_simulation.services.space_layout_edit import (
         module_layout_message,
@@ -250,16 +346,23 @@ def table_extras(state: GridState) -> tuple[tuple[str, ...], str]:
     )
 
     errors = table_errors(state.frames)
+    approved = held.module_layouts if held is not None else {}
     violations = module_layout_violations(
-        state.saved[1], state.frames[1], renames=state.renames.units, approved={}
+        state.saved[1], state.frames[1], renames=state.renames.units, approved=approved
     )
     if violations:
         errors = (*errors, module_layout_message(violations))
-    return errors, others_line(state.frames, state.saved)
+    return errors, others_line(state.frames, state.saved, held)
 
 
 def build_view(
-    state: GridState, context: GridContext, canvases: Any, today: date, *, official: Any = None
+    state: GridState,
+    context: GridContext,
+    canvases: Any,
+    today: date,
+    *,
+    official: Any = None,
+    held: Any = None,
 ) -> GridView:
     """표 모양 — 칸 결과는 저장과 같은 인자(캔버스 · 오늘)로 돌린다. 일정 확인 표지는 편집본
     설비 마스터와 오늘로(`official` — 가정 설비 시나리오면 공식 스냅샷) 다시 본다."""
@@ -271,7 +374,7 @@ def build_view(
         issues = equipment_master_issues(state.frames[1], floor_canvases=canvases, today=today)
     except ValueError:
         issues = ()
-    table_errors, others = table_extras(state)
+    table_errors, others = table_extras(state, held)
     source = GridSource(
         frames=state.frames,
         saved=state.saved,
@@ -283,6 +386,23 @@ def build_view(
         others=others,
     )
     return build_grid_view(source, context)
+
+
+def rebuild_view(item: EquipmentDraft) -> None:
+    """그 탭 설비 편집본으로 표 모양을 다시 짓고, 미저장 셈이 쓸 고침 수(칸 고침 + 다른 두 표)를 그
+    편집본 세대에 적는다. 부르는 쪽이 item.lock 을 든다."""
+    from capa_simulation.api.equipment_tables import others_line
+    from capa_simulation.services.equipment_grid import change_counts
+
+    held = item.buffer()
+    state = item.state
+    item.view = build_view(
+        state, item.context, item.floor_canvases, item.today, official=item.official, held=held
+    )
+    counts = change_counts(item.view)
+    tables = 1 if others_line(state.frames, state.saved) else 0
+    held.master_count = (held.generation, int(counts.total) + tables)
+    item.synced = (held.draft_id, held.generation)
 
 
 def _snapshot_token(snapshot: Any) -> str | None:
@@ -318,53 +438,90 @@ def follow_official(item: EquipmentDraft) -> bool:
     return True
 
 
+def _follow_buffer(item: EquipmentDraft) -> bool:
+    """표 밖(Space 적용 · 배치 변경만 버리기 · Space 「모두 버리기」)이 그 탭 설비 편집본을 바꿨으면
+    표를 그 편집본에 맞춘다 — 층 캔버스 대기분을 얹은 캔버스로 표 판정 · 칸 결과를 보고, 없어진 줄의
+    불러온 id · 칸 초안을 걷고, 표의 되돌리기를 비웠으면 다음 전체 답에 한 번 알린다(지금
+    `_forget_grid_undo`). 바뀌었으면 참(부르는 쪽이 표 모양을 다시 짓는다)."""
+    from dataclasses import replace
+
+    from capa_simulation.services.equipment_grid import grid_index, prune_overlay
+
+    held = item.buffer()
+    if item.synced == (held.draft_id, held.generation):
+        return False
+    canvases = {**item.stored_canvases, **held.canvases}
+    if canvases != item.floor_canvases:
+        item.floor_canvases = canvases
+        item.context = replace(item.context, floor_canvases=canvases)
+    index = grid_index(held.frames[1], held.saved[1], held.pending_renames().units)
+    keep = set(index.live) | set(index.deleted)
+    item.loaded = tuple(row for row in item.loaded if row in keep)
+    pruned = prune_overlay(held.overlay, index)
+    if pruned != held.overlay:
+        held.overlay = pruned
+    if held.undo_cleared:
+        held.undo_cleared = False
+        item.pending_result = GRID_UNDO_CLEARED
+    return True
+
+
 def follow_today(item: EquipmentDraft) -> None:
     """편집본의 「오늘」 을 이 요청의 업무 오늘(`app.business_today`)로 맞춘다 — 날이 바뀌었으면 표
     조건(`GridContext.today` — 칸 op 판정)과 칸 결과(실적 > 오늘 등)를 새 날로 다시 짓는다. 저장 앞
     막는 수 · 모두 버리기도 이 값을 쓴다(지금 앱은 회차마다 오늘을 다시 읽는다). 질의 `today` 로 연
     편집본은 그 날에 묶여 있다. 가정 설비 시나리오면 공식 스냅샷도 이 요청의 것으로 맞춘다
-    (`follow_official`). 부르는 쪽이 item.lock 을 든다."""
+    (`follow_official`). 그 탭 설비 편집본이 표 밖에서 바뀌었으면 표를 맞춘다(`_follow_buffer`).
+    부르는 쪽이 item.lock 을 든다."""
     from dataclasses import replace
 
     from capa_simulation.api import space_editor
 
-    rebuild = follow_official(item)
+    rebuild = _follow_buffer(item)
+    rebuild = follow_official(item) or rebuild
     if not item.today_pinned:
         today = space_editor._business_today()
         if today != item.today:
             item.today = today
             item.context = replace(item.context, today=today)
             rebuild = True
-    if rebuild:
-        item.view = build_view(
-            item.state, item.context, item.floor_canvases, item.today, official=item.official
-        )
+    if rebuild or item.view is None:
+        rebuild_view(item)
+        item.rev += 1
 
 
-def _fresh(database: str, session: EquipmentSession, today: date, handle: DraftHandle) -> Any:
-    from capa_simulation.services.equipment_grid import GridState
-
-    snapshot = session.snapshot
-    if snapshot is None:
-        raise DraftError(409, "no_snapshot", NO_SNAPSHOT)
-    frames = (snapshot.baseline.copy(), snapshot.equipment.copy(), snapshot.downtime.copy())
-    saved = (snapshot.baseline.copy(), snapshot.equipment.copy(), snapshot.downtime.copy())
+def _fresh(
+    database: str,
+    session: EquipmentSession,
+    today: date,
+    handle: DraftHandle,
+    *,
+    pair: tuple[str, str | None] | None,
+    pinned: bool,
+    lock: Any,
+) -> EquipmentDraft:
+    """그 탭 설비 편집본 위에 표 모양을 세운다(편집본은 부르는 쪽이 먼저 열었다)."""
     from capa_simulation.api.equipment_loader import confirmation_official
 
+    if session.snapshot is None:
+        raise DraftError(409, "no_snapshot", NO_SNAPSHOT)
     context, canvases = _context(database, session, today)
-    state = GridState(frames=frames, saved=saved)
-    official = confirmation_official(database, session)
-    return EquipmentDraft(
+    item = EquipmentDraft(
         handle=handle,
         database=database,
         session=session,
         context=context,
-        state=state,
-        view=build_view(state, context, canvases, today, official=official),
         today=today,
-        floor_canvases=canvases,
-        official=official,
+        stored_canvases=dict(canvases),
+        floor_canvases=dict(canvases),
+        official=confirmation_official(database, session),
+        pair=pair,
+        today_pinned=pinned,
+        lock=lock,
     )
+    _follow_buffer(item)
+    rebuild_view(item)
+    return item
 
 
 def _counts(view: GridView) -> dict[str, int]:
@@ -383,23 +540,27 @@ def _counts(view: GridView) -> dict[str, int]:
 
 def _summary(item: EquipmentDraft) -> dict[str, Any]:
     counts = _counts(item.view)
-    counts["undo"] = len(item.state.undo)
-    counts["overlay"] = len(item.state.overlay)
-    # 머리 수 · 탭 점 — 지금 `pending = counts.total + (1 if view.source.others else 0)`.
+    state = item.state
+    counts["undo"] = len(state.undo)
+    counts["overlay"] = len(state.overlay)
+    # 머리 수 · 탭 점 — 지금 `pending = counts.total + (1 if view.source.others else 0)`(다른 것 한
+    # 줄에는 층 배치 · FAB 대기분도 든다).
     counts["pending"] = counts["total"] + (1 if item.view.source.others else 0)
     return counts
 
 
 def unsaved_count(item: EquipmentDraft) -> int:
-    """저장 안 한 설비 편집 수 — 머리 수(`pending`: 칸 고침 + 다른 두 표가 바뀐 몫)와 못 읽은
-    칸. 0 이 아니면 「설비 편집 저장 안 함」 이다(지금 `has_unsaved_equipment_edits` — 버퍼
-    세대는 비가동 일정 · 기존 보유대수 표 변경에도 오른다). 변경 칩 · 미저장 배지 · 쌍 바꿈
-    거절이 같은 셈을 쓴다."""
-    summary = _summary(item)
-    return int(summary["pending"]) + int(summary["overlay"])
+    """저장 안 한 설비 편집 수 — 그 탭 설비 편집본 하나의 셈(`SpaceDraft.unsaved_count` — 칸 고침 ·
+    다른 두 표 · 못 읽은 칸 · 층 값 대기분, FAB 대기분은 세지 않는다 — 지금
+    `has_unsaved_equipment_edits`). 변경 칩 · 미저장 배지 · 쌍 바꿈 거절이 같은 셈을 쓴다. 부르는
+    쪽이 item.lock 을 든다."""
+    follow_today(item)
+    return int(item.buffer().unsaved_count())
 
 
-def full_payload(item: EquipmentDraft, *, notice: str | None = None) -> dict[str, Any]:
+def full_payload(
+    item: EquipmentDraft, *, notice: str | None = None, notice_short: str | None = None
+) -> dict[str, Any]:
     """편집본 전체 — 열 때 · 버린 뒤 · 저장 뒤."""
     from capa_simulation.api.equipment_loader import loader_payload
     from capa_simulation.services.equipment_grid import changes_data, grid_data
@@ -408,6 +569,8 @@ def full_payload(item: EquipmentDraft, *, notice: str | None = None) -> dict[str
     loaded = item.state.loaded
     from capa_simulation.auth import grades
 
+    result = item.pending_result
+    item.pending_result = None
     return {
         "draft_id": item.handle.draft_id,
         "rev": item.rev,
@@ -421,6 +584,8 @@ def full_payload(item: EquipmentDraft, *, notice: str | None = None) -> dict[str
         "changes": changes_data(item.view),
         "summary": _summary(item),
         "notice": notice,
+        "noticeShort": notice_short if notice else None,
+        "result": {"kind": "info", "text": result} if result else None,
         "saveHelp": _save_help(item),
     }
 
@@ -435,7 +600,7 @@ def _save_help(item: EquipmentDraft) -> str:
 
 
 def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
-    from capa_simulation.api import equipment_tables, space_editor
+    from capa_simulation.api import equipment_tables, space_draft, space_editor
 
     # 가용설비 창구 모듈에 더해 표 모양이 들이는 설비 마스터 ② 모듈(표 단위 오류 · 다른 표 한 줄)도
     # 잠금 안에서 한 번 들인다(`available_equipment_view.warm_imports` 를 함께 부른다).
@@ -448,44 +613,31 @@ def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
     from capa_simulation.api.equipment_scenarios import requested_pair
 
     session = space_editor.open_session(database)
-    if session.snapshot is None:
+    snapshot = session.snapshot
+    if snapshot is None:
         raise DraftError(409, "no_snapshot", NO_SNAPSHOT)
     pinned = space_editor._requested_today(query.get("today")) is not None
     user, tab = _who()
-    token = session.snapshot.token
     pair = requested_pair()
-    key = DraftKey(user=user, tab=tab, family="equipment", target=token)
-    previous = BOOK.previous(user, tab)
-    dropped = 0
-    if previous is not None and previous.handle.key.target != token:
-        with previous.lock:
-            unsaved = unsaved_count(previous)
-        if previous.pair != pair:
-            # 이 탭이 쌍을 바꿨다 — 저장 안 한 편집이 있으면 말없이 버리지 않는다(지금 앱은 「변경을
-            # 버리고 불러오기」 체크 없이는 쌍을 옮기지 않는다). 확인한 불러오기는 먼저 버린다.
-            if unsaved:
-                raise DraftError(409, "unsaved_elsewhere", UNSAVED_SWITCH_REFUSAL)
-        else:
-            # 같은 쌍인데 저장본이 옮았다 — 남의 저장이다. 다시 세우고 버린 편집을 알린다.
-            dropped = unsaved
+    lock = space_draft.STORE.tab_lock(user, tab)
+    with lock:
+        # 그 탭 설비 편집본 — 남이 저장했으면 여기서(또는 먼저 온 Space 요청이) 한 번 다시 세운다.
+        opened = space_draft.open_draft(space_draft.Basis(session, snapshot), create=True)
+        if opened.blocked:
+            # 이 탭이 쌍을 바꿨는데 다른 쌍에 저장 안 한 설비 편집이 있다(지금 앱은 「변경을 버리고
+            # 불러오기」 체크 없이는 쌍을 옮기지 않는다 — 확인한 불러오기는 먼저 버린다).
+            raise DraftError(409, "unsaved_elsewhere", UNSAVED_SWITCH_REFUSAL)
+        key = DraftKey(user=user, tab=tab, family="equipment", target=snapshot.token)
 
-    def build(handle: DraftHandle) -> EquipmentDraft:
-        made: EquipmentDraft = _fresh(database, session, today, handle)
-        made.pair = pair
-        made.today_pinned = pinned
-        return made
+        def build(handle: DraftHandle) -> EquipmentDraft:
+            return _fresh(database, session, today, handle, pair=pair, pinned=pinned, lock=lock)
 
-    item, made = BOOK.open(key, build, time.time())
-    notice = None
-    if dropped and previous is not None:
-        from capa_simulation.components.equipment_data_workspace import _replaced_by_words
-
-        # 다시 세운 까닭 — Space 다시 세움과 같은 이름(「공통 대장 r4」 · 「설비 시나리오 일정 r3」).
-        notice = REBUILT_NOTICE.format(
-            token=_replaced_by_words(previous.handle.key.target, session.snapshot), count=dropped
-        )
-    with item.lock:
-        payload = full_payload(item, notice=notice)
+        item, made = BOOK.open(key, build, time.time())
+        # 다시 세운 알림은 이 표가 처음 보는 때(이 요청이 다시 세웠거나 새 저장본에서 표를 새로
+        # 세움)에만 싣는다 — 화면을 다시 열 때마다 알림창에 다시 쌓지 않게.
+        notice = opened.note if opened.rebuilt and (opened.now or made) else None
+        with item.lock:
+            payload = full_payload(item, notice=notice, notice_short=opened.short)
     payload["created"] = made
     return payload
 
@@ -548,9 +700,9 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
                 if texts is not None:
                     kept = {"seq": item.draft_seq, "values": kept_draft(texts)}
         if result.changed:
-            item.view = build_view(
-                item.state, item.context, item.floor_canvases, item.today, official=item.official
-            )
+            if result.frames_changed[1]:
+                _stamp_if_layout_edited(item, stamped)
+            rebuild_view(item)
             item.rev += 1
         after = _rows_by_id(item.view, item.state.loaded)
         changed = [row for row_id, row in after.items() if before.get(row_id) != row]
@@ -595,19 +747,41 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
         }
 
 
+def _stamp_if_layout_edited(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> None:
+    """배치를 바꿀 수 있는 op 뒤 편집본에 배치 편집이 있으면 그때의 역할을 찍는다(지금
+    `_stamp_if_layout_edited` — 저장 때 쓰기 잠금 안의 역할과 대조, 설계 6-2 — Space 적용과 같은 그
+    탭 편집본의 찍힌 역할). 찍힌 가정 배치 편집은 남의 공통 저장 뒤 새 저장본 위에 다시 얹힌다(설계
+    9장). 잠긴 회차는 찍지 않는다. 부르는 쪽이 item.lock 을 든다."""
+    from capa_simulation.components.equipment_data_workspace import layout_edits
+    from capa_simulation.components.equipment_master_tab import _touches_layout
+    from capa_simulation.equipment_scenario_activation import space_edit_mode
+
+    if not _touches_layout(ops):
+        return
+    held = item.buffer()
+    layout = space_edit_mode(item.session, stamped_role=held.role).layout
+    if layout == "locked":
+        return
+    if layout_edits(held.frames[1], held.saved[1], held.pending_renames().units):
+        # 이미 다른 역할이 찍혀 있으면 그대로 둔다(지금 `stamp_layout_role`).
+        if held.role is None and layout in ("official", "overlay"):
+            held.role = layout
+    elif not held.floor_values_pending():
+        # 배치 편집이 모두 사라졌다 — 남은 찍힘이 역할이 바뀐 뒤의 새 편집을 잠그지 않게(지금
+        # `live_layout_role`).
+        held.role = None
+
+
 def discard(item: EquipmentDraft) -> dict[str, Any]:
-    """모두 버리기 — 저장본에서 다시 세운다(불러온 목록은 지킨다)."""
-    from dataclasses import replace
+    """모두 버리기 — 그 탭 설비 편집본을 저장본으로 다시 세운다(Space 배치 · 층 대기분 · 이름 바꿈 ·
+    못 읽은 칸까지, FAB 대기분은 남김 — 지금 `_discard_all` 의
+    `reset_equipment_drafts(keep_fab=True)`). 불러온 목록은 지킨다."""
+    from capa_simulation.api import space_draft
 
     with item.lock:
+        item.buffer()
+        space_draft.reset(item.user, item.tab, keep_fab=True)
         follow_today(item)
-        loaded = item.state.loaded
-        fresh = _fresh(item.database, item.session, item.today, item.handle)
-        item.state = replace(fresh.state, loaded=loaded)
-        item.view = build_view(
-            item.state, item.context, item.floor_canvases, item.today, official=item.official
-        )
-        item.rev += 1
         return full_payload(item)
 
 
@@ -617,68 +791,89 @@ def _blocking_count(item: EquipmentDraft, overlay: Mapping[str, str]) -> int:
     메모 없이 누름마다 처음부터 본다."""
     from capa_simulation.services.equipment_validation import equipment_master_issues
 
+    state = item.state
     try:
         issues = equipment_master_issues(
-            item.state.frames[1], floor_canvases=item.floor_canvases, today=item.today
+            state.frames[1], floor_canvases=item.floor_canvases, today=item.today
         )
     except ValueError:
         issues = ()
-    table_errors, _others = table_extras(item.state)
+    table_errors, _others = table_extras(state, item.buffer())
     return sum(1 for issue in issues if issue.blocking) + len(overlay) + len(table_errors)
 
 
+def _reopened(item: EquipmentDraft, loaded: Sequence[str] = ()) -> dict[str, Any]:
+    """저장 · 다시 세움 뒤 새 저장본으로 표를 다시 연다(불러온 목록은 `loaded` — 저장 뒤 id 지도로
+    옮긴 것)."""
+    user, _tab = _who()
+    BOOK.close(item.handle.draft_id, user)
+    reopened = open_draft({})
+    again = BOOK.get(reopened["draft_id"], user)
+    if loaded:
+        with again.lock:
+            keep = set(again.view.index.live) | set(again.view.index.deleted)
+            again.loaded = tuple(row for row in loaded if row in keep)
+            reopened = {**full_payload(again), "created": reopened.get("created")}
+    return reopened
+
+
+def _first_notice(item: EquipmentDraft) -> dict[str, Any] | None:
+    """이 누름이 남의 저장을 처음 알아챘으면(같은 쌍의 저장본 토큰이 옮음) 그 탭 설비 편집본을 다시
+    세우고(가정 배치 다시 얹기 · 버림 알림) 쓰지 않는 답 — 지금 「리비전 저장」 은 그 누름을 저장소
+    충돌로 거절하고 다시 연 화면의 알림을 보인다(`common_conflict_reopened` — Space 「배치 저장」 의
+    D1 과 같은 길). 알아챌 것이 없으면 None."""
+    from capa_simulation.api import space_draft, space_editor
+    from capa_simulation.api.equipment_scenarios import requested_pair
+    from capa_simulation.components.equipment_data_workspace import common_conflict_reopened
+
+    session = space_editor.open_session(item.database)
+    snapshot = session.snapshot
+    if snapshot is None or snapshot.token == item.token or requested_pair() != item.pair:
+        return None
+    opened = space_draft.open_draft(space_draft.Basis(session, snapshot), create=True)
+    words = (
+        opened.draft.rebuilt_by if opened.draft is not None and opened.draft.rebuilt_by else None
+    )
+    if words is None:
+        from capa_simulation.components.equipment_data_workspace import _replaced_by_words
+
+        words = _replaced_by_words(item.token, snapshot)
+    message = space_draft.plain_text(common_conflict_reopened(words))
+    return {"saved": False, "kind": "error", "message": message, "draft": _reopened(item)}
+
+
 def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
-    """리비전 저장 — 지금 `save_equipment_buffer` 의 남길 벽 차례 그대로."""
+    """리비전 저장 — 지금 「리비전 저장」 콜백(`_save_revision`)의 앞 판정(막는 수 · 고친 것 없음)
+    뒤에 세 창구가 함께 쓰는 저장(`space_draft.save` — 지금 `save_equipment_buffer`)을 부른다. 그 탭
+    설비 편집본 하나라 Space 배치 · 층 대기분 · FAB 대기분도 함께 저장된다."""
+    from capa_simulation.api import space_draft
     from capa_simulation.auth import grades
-    from capa_simulation.components.equipment_data_workspace import (
-        _example_baseline_rows,
-        layout_edits,
-        save_result_message,
-        stale_save_reasons,
-    )
-    from capa_simulation.page_bootstrap import bootstrap_error_message
-    from capa_simulation.persistence.equipment_cache import (
-        clear_equipment_snapshot_cache,
-        clear_floor_layout_cache,
-        get_equipment_repository,
-    )
-    from capa_simulation.persistence.equipment_repository import (
-        EquipmentRevisionConflict,
-        EquipmentSaveRequest,
-    )
     from capa_simulation.services.equipment_grid import grid_index, prune_overlay
-    from capa_simulation.services.space_layout_edit import (
-        buffer_matches_saved,
-        module_layout_message,
-        module_layout_violations,
-    )
+    from capa_simulation.services.space_layout_edit import buffer_matches_saved
 
     try:
         grades.require_all(["equipment.downtime"])
     except grades.REFUSALS as error:
         raise DraftError(403, *refusal_parts(error)) from error
-    from capa_simulation.api import space_draft
-
-    user, tab = _who()
-    if space_draft.space_layout_pending(user, tab):
-        # 같은 탭 Space 배치 편집이 남았다 — 저장하면 그 편집본이 말없이 버려진다(팝업 저장과 같은
-        # 거절, `space_draft.SPACE_PENDING_REFUSAL`).
-        raise DraftError(409, "space_pending", space_draft.SPACE_PENDING_REFUSAL)
     with item.lock:
+        first = _first_notice(item)
+        if first is not None:
+            return first
         follow_today(item)
+        held = item.buffer()
         state = item.state
         frames = state.frames
         session = item.session
         basis = session.save_basis()
-        snapshot = session.snapshot
-        if basis is None or snapshot is None:
+        if basis is None or session.snapshot is None:
             raise DraftError(
                 409, "no_scenario", "설비 시나리오가 없어 설비 마스터를 저장하지 않았습니다."
             )
         index = grid_index(frames[1], state.saved[1], state.renames.units)
         overlay = prune_overlay(state.overlay, index)
         # 지금 「리비전 저장」 콜백의 앞 판정 — 막는 오류를 다시 세어(칸 결과 · 못 읽은 칸 · 표 단위
-        # 오류) 있으면 그 수, 고친 것이 없으면 「고친 것이 없습니다」(쓰지 않음 · 거절 아님).
+        # 오류) 있으면 그 수, 고친 것이 없으면 「고친 것이 없습니다」(쓰지 않음 · 거절 아님). 층 값
+        # · FAB 대기분도 고친 것이다(지금 `_has_changes`).
         blocking = _blocking_count(item, overlay)
         if blocking:
             return {
@@ -686,83 +881,59 @@ def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
                 "kind": "error",
                 "message": BLOCKING_REFUSAL.format(count=blocking),
             }
-        if not overlay and buffer_matches_saved(state.saved, frames, state.renames):
+        if (
+            not overlay
+            and buffer_matches_saved(state.saved, frames, state.renames)
+            and not held.floor_values_pending()
+            and held.fab is None
+        ):
             return {"saved": False, "kind": "info", "message": NOTHING_TO_SAVE}
         if overlay:
             raise DraftError(409, "overlay", OVERLAY_REFUSAL.format(count=len(overlay)))
-        leftovers = _example_baseline_rows(frames[0])
-        if not leftovers.empty:
-            raise DraftError(409, "examples", EXAMPLE_REFUSAL.format(count=len(leftovers)))
-        violations = module_layout_violations(
-            state.saved[1], frames[1], renames=state.renames.units, approved={}
-        )
-        if violations:
-            raise DraftError(409, "module_layout", module_layout_message(violations))
-        if basis.stale:
-            lines = stale_save_reasons(frames[1], state.saved[1], state.renames.units, in_tab=False)
-            if lines:
-                raise DraftError(409, "stale", " ".join(lines))
-        role: str | None = None
-        if layout_edits(frames[1], state.saved[1], state.renames.units):
-            role = "overlay" if not basis.official_scenario else "official"
-        request = EquipmentSaveRequest(
-            baseline=frames[0],
-            equipment=frames[1],
-            downtime=frames[2],
-            equipment_scenario_id=basis.equipment_scenario_id,
-            base_common_revision_id=snapshot.revision.revision_id,
-            base_schedule_revision_id=(
-                snapshot.schedule.schedule_revision_id if snapshot.schedule is not None else None
-            ),
-            renames=dict(state.renames.units),
-            group_renames=dict(state.renames.groups),
-            note=str(body.get("note") or ""),
-            saved_by=str(body.get("saved_by") or "") or None,
-            expected_release_no=basis.release_no,
-            expected_layout_role=role,
-        )
-        repository = get_equipment_repository(item.database)
+        from capa_simulation.services.equipment_grid import move_ids, save_id_map
+
+        loaded = move_ids(item.loaded, save_id_map(item.view.index, frames[1]))
         try:
-            result = repository.save_equipment(request)
-        except EquipmentRevisionConflict as error:
-            clear_equipment_snapshot_cache()
-            raise DraftError(409, "conflict", bootstrap_error_message(error)) from error
+            done = space_draft.save(
+                item.database,
+                held,
+                str(body.get("note") or ""),
+                str(body.get("saved_by") or "") or None,
+                basis=basis,
+            )
         except grades.REFUSALS as error:
             raise DraftError(403, *refusal_parts(error)) from error
-        except ValueError as error:
-            raise DraftError(422, "invalid", bootstrap_error_message(error)) from error
-        clear_equipment_snapshot_cache()
-        clear_floor_layout_cache()
-        wrote = (
-            result.wrote_revision or result.floor_values_written or result.release_no is not None
-        )
-        if not wrote:
-            from capa_simulation.components.equipment_data_workspace import NOTHING_SAVED_MESSAGE
-
-            return {"saved": False, "kind": "info", "message": NOTHING_SAVED_MESSAGE}
-        message = save_result_message(result, scenario_name=basis.scenario_name)
-    # 새 저장본으로 편집본을 다시 세운다(불러온 목록은 저장 뒤 id 지도로 옮긴다).
-    from dataclasses import replace
-
-    from capa_simulation.services.equipment_grid import move_ids, save_id_map
-
-    loaded = move_ids(item.state.loaded, save_id_map(item.view.index, frames[1]))
-    user, _tab = _who()
-    BOOK.close(item.handle.draft_id, user)
-    reopened = open_draft({})
-    again = BOOK.get(reopened["draft_id"], user)
-    with again.lock:
-        keep = set(again.view.index.live) | set(again.view.index.deleted)
-        again.state = replace(again.state, loaded=tuple(row for row in loaded if row in keep))
-        reopened = full_payload(again)
-    # 쌍을 든 탭은 새 최신으로 옮긴다(지금 앱 — 저장한 세션이 새 리비전으로, 3차 eq-scenario).
-    from capa_simulation.api.equipment_scenario_tools import follow_after_save
-
-    follow = follow_after_save(
-        basis.equipment_scenario_id,
-        result.schedule.schedule_revision_id if result.schedule is not None else None,
-    )
-    return {"saved": True, "message": message, "draft": reopened, "follow": follow}
+        except space_draft.SaveRefused as error:
+            text = space_draft.plain_text(str(error))
+            if not error.equipment_saved:
+                return {"saved": False, "kind": "error", "message": text}
+            # FAB 만 거부되고 설비 쪽은 썼다 — 새 저장본으로 표를 다시 열고 쌍을 옮긴다(Space 와
+            # 같은 답 꼴 — 지금 `_after_equipment_save` 는 FAB 거부 글 앞에 돈다).
+            return {
+                "saved": False,
+                "kind": "error",
+                "message": text,
+                "equipmentSaved": True,
+                "draft": _reopened(item, loaded),
+                "follow": error.follow,
+            }
+        if not done.wrote:
+            # 설비 쪽은 쓴 것이 없다(FAB 만 썼거나 아무것도) — 편집본 · 메모를 그대로 둔다.
+            follow_today(item)
+            return {
+                "saved": False,
+                "kind": "info" if done.message != space_draft.FAB_SAVED_MESSAGE else "success",
+                "message": space_draft.plain_text(done.message),
+                "draft": full_payload(item),
+            }
+    # 새 저장본으로 편집본을 다시 세운다(불러온 목록은 저장 뒤 id 지도로 옮긴다). 쌍을 든 탭은 새
+    # 최신으로 옮긴다(지금 앱 — 저장한 세션이 새 리비전으로, 3차 eq-scenario).
+    return {
+        "saved": True,
+        "message": space_draft.plain_text(done.message),
+        "draft": _reopened(item, loaded),
+        "follow": done.follow,
+    }
 
 
 # --------------------------------------------------------------------------- 창구
@@ -818,7 +989,12 @@ async def read_route(request: Request) -> JSONResponse:
         with item.lock:
             return full_payload(item)
 
-    return _reply(await run_in_threadpool(read))
+    try:
+        return _reply(await run_in_threadpool(read))
+    except DraftError as error:
+        # 같은 탭의 다른 요청이 편집본을 다른 저장본에서 다시 세웠다(409 draft_moved — 화면이 다시
+        # 연다).
+        return _refuse(error)
 
 
 async def load_route(request: Request) -> JSONResponse:
