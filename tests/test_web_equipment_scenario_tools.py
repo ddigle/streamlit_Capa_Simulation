@@ -22,7 +22,7 @@ from test_equipment_availability import _baseline, _downtime, _equipment
 from test_equipment_scenario_repository import OPERATIONS, _request, _session, _set, _with_unit
 
 from capa_simulation import settings
-from capa_simulation.api import calc_entry
+from capa_simulation.api import calc_entry, draft_life, equipment_drafts
 from capa_simulation.api.host import EQUIPMENT_DB_NAME, create_host
 from capa_simulation.persistence.equipment_cache import (
     clear_equipment_scenario_cache,
@@ -58,12 +58,18 @@ def world(tmp_path: Path) -> Any:
     calc_entry.forget_rechecks()
     clear_equipment_scenario_cache()
     clear_equipment_snapshot_cache()
+    # 시험마다 새 DB 다 — 앞 시험이 같은 탭에 남긴 설비 편집본(사람 · 탭 열쇠 — R2)과 그 탭 시계의
+    # 이어 쓸 설비 쌍(R3)이 이 DB 에 없는 리비전을 가리키지 않게 비운다.
+    equipment_drafts.BOOK.clear()
+    draft_life.clear()
     app = create_host(tmp_path / "www", data_dir=folder)
     yield app, repository
     settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
     calc_entry.forget_rechecks()
     clear_equipment_scenario_cache()
     clear_equipment_snapshot_cache()
+    equipment_drafts.BOOK.clear()
+    draft_life.clear()
 
 
 def _headers(eq: str | None = None, key: str | None = None) -> dict[str, str]:
