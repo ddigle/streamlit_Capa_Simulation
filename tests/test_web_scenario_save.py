@@ -393,6 +393,34 @@ def test_the_standard_target_six_fields_ride_into_the_saved_preset(host: Any) ->
     assert status == 200 and body["data"]["saved"] is False, body
 
 
+def test_saving_the_home_resolved_filter_unchanged_writes_nothing(host: Any) -> None:
+    """D3 — 화면은 HOME 을 그리면 서버가 푼 판정 대상(`resolved.include` — 선택지 차례 + 밖 값)을
+    들고(absorb) 저장에 싣는다. 고친 것 없이 그 목록을 실은 저장은 불러온 프리셋과 같은 공정
+    필터라 새 리비전을 쓰지 않는다(「바뀐 것이 없습니다」 — 차례만 다른 같은 목록)."""
+    from capa_simulation.persistence.cache import get_scenario_repository
+
+    repository = get_scenario_repository(str(settings.DUCKDB_PATH.resolve()))
+    scenario_id = repository.load_revision(_revision(host)).scenario.scenario_id
+    # 견줄 대상은 그 시나리오의 최신 리비전이다 — 최신을 불러온 탭으로 본다(앞 시험이
+    # 리비전을 더했다).
+    revision = max(repository.list_revisions(scenario_id), key=lambda item: item.revision_no)
+    revision = revision.revision_id
+    status, view = _call(host, "GET", f"/views/home?source=revision:{revision}")
+    assert status == 200, view
+    resolved = view["data"]["resolved"]["include"]
+    assert resolved, view["data"]["resolved"]
+    before = len(repository.list_revisions(scenario_id))
+    status, body = _call(
+        host,
+        "POST",
+        "/scenario-edits/revision",
+        {"source": f"revision:{revision}", "name": "D3 그대로", "note": "", "include": resolved},
+    )
+    assert status == 200 and body["data"]["saved"] is False, body
+    assert body["data"]["notice"]["text"].startswith("바뀐 것이 없습니다"), body
+    assert len(repository.list_revisions(scenario_id)) == before
+
+
 def test_the_home_process_filter_rides_into_the_saved_preset(host: Any) -> None:
     """D3 — 「새 리비전 저장」 은 그 탭의 HOME 판정 대상 포함 목록(결정 7 — 브라우저가 들고
     /views/home 에 include 로 싣는 값)을 새 리비전 프리셋 공정 필터로 싣는다(지금
