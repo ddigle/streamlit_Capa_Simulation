@@ -1,3 +1,4 @@
+// Purpose: 시험 — Preference 넣을 칸이 없는 화면의 갈래.
 // Preference — 넣을 칸이 없는 화면(공정 없는 설비 시나리오 · 달 없음)은 표 · 저장 줄 · 이력 대신 평문 한 줄과 풍선만 선다.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen } from '@testing-library/react'

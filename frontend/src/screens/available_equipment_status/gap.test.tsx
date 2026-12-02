@@ -1,4 +1,4 @@
-// 「Static 대비 일정」 — 질의 꼴 · 칸 누름(같은 칸 다시 = 닫기) · 호기 필터 컬럼을 빼면 그 값도 풀림 · 줄 끝 표지 · 근거 카드 빈 자리.
+// Purpose: 시험 — 「Static 대비 일정」 질의 꼴 · 칸 누름 · 호기 필터 · 줄 끝 표지 · 근거 카드 빈 자리.
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChartPress } from '../../charts/index.ts'
