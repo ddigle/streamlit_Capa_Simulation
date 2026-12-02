@@ -43,7 +43,7 @@ import {
 } from './masterTypes.ts'
 import { NewUnit } from './NewUnit.tsx'
 import { SaveHistory } from './SaveHistory.tsx'
-import type { SentRow, SideReply } from './tables.ts'
+import { staleTable, type SideReply, type Unapplied } from './tables.ts'
 import { TITLE } from './text.ts'
 import { UnitDetail } from './UnitDetail.tsx'
 import './master.css'
@@ -114,7 +114,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   const [tableDirty, setTableDirty] = useState(false)
   const [tableEpoch, setTableEpoch] = useState(0)
   const [importOpen, setImportOpen] = useState(false)
-  const flushTable = useRef<(() => SentRow[] | null) | null>(null)
+  const flushTable = useRef<(() => Unapplied | null) | null>(null)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
 
   const adopt = useCallback((payload: Opened) => {
@@ -227,10 +227,12 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     const unapplied = flushTable.current?.() ?? null
     const run = queue.current.then(async () => {
       try {
-        const body = unapplied ? { base: draft.base, rows: unapplied } : { base: draft.base }
+        const body = unapplied ? { base: draft.base, ...unapplied } : { base: draft.base }
         takeReply(await send<StepReply>('POST', `/equipment/drafts/${draft.draft_id}/undo`, body))
       } catch (error) {
-        flash(failure(error), 'error')
+        flash(failure(error), staleTable(error) ? 'warning' : 'error')
+        // 적용 전 편집이 나온 표가 그 사이 바뀌었다 — 표를 다시 읽는다.
+        if (staleTable(error)) setTableEpoch((value) => value + 1)
       }
     })
     queue.current = run

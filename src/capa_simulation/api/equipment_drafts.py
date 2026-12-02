@@ -555,6 +555,9 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
             "summary": _summary(item),
             "changes": changes_data(item.view),
             "loader": loader_data(item.view, item.state.loaded) if result.changed else None,
+            # 딸린 비가동 행이 바뀌었다(이름 바꿈 · 호기 지움 · 되돌리기) — 화면이 비가동 일정 작은
+            # 편집표를 다시 읽는다(지금 `frames_changed` — 그 표의 편집표만 버린다).
+            "tableChanged": bool(result.frames_changed[2]),
         }
 
 

@@ -107,6 +107,13 @@ IMPORTED_NOTHING: Final = "붙여넣기에 바뀌는 값이 없어 편집본은 
 IMPORTED_OVERLAY_TAIL: Final = " · 못 읽은 칸 {count:,}개에 적던 글은 버렸습니다"
 SELECT_HELP: Final = "일괄 삭제할 행을 고릅니다. 필터를 걸어도 고를 수 있고, 저장되지 않습니다."
 SELECT_MATCHING_HELP: Final = "「표 보기」 의 필터에 맞는 행을 모두 고릅니다."
+# 적용 전 편집이 나온 표가 그 사이 바뀌었을 때(설비 마스터 표의 이름 바꿈 · 호기 지움 · 되돌리기 ·
+# 넣기가 딸린 비가동 행을 바꿈) — 지금 앱은 그 표의 편집표를 버리고 편집본에서 다시 그린다
+# (`apply_ops` 의 `frames_changed` — 「그 표의 편집표만 버린다」). 옛 줄로 갈아 끼우지 않는다.
+STALE_TABLE: Final = (
+    "비가동 일정 표가 그 사이 편집본에서 바뀌어(설비 마스터 표 고침 · 되돌리기 · 넣기) 적용하지 "
+    "않았습니다 — 다시 읽은 표에서 고쳐 적용하세요."
+)
 
 
 class TableError(DraftError):
@@ -300,14 +307,14 @@ def table_payload(item: EquipmentDraft) -> dict[str, Any]:
         else:
             column["kind"] = "text"
         columns.append(column)
-    rows = [
-        [_text(value) for value in row]
-        for row in downtime.loc[:, list(DOWNTIME_COLUMNS)].itertuples(index=False, name=None)
-    ]
+    rows = _display_rows(downtime)
     stale = _stale(item)
     return {
         "target": TARGET_DOWNTIME,
         "rev": item.rev,
+        # 이 표의 판 — 보이는 줄의 지문이다. 편집본 판(`rev`)은 불러오기 · 다른 표 고침에도 올라
+        # 견주지 않는다. 적용 · 삭제 · 되돌리기 앞 넣기가 돌려받아 견준다(`_check_version`).
+        "version": _version_of(rows),
         "base": item.context.base,
         "columns": columns,
         "rows": rows,
@@ -326,6 +333,41 @@ def table_payload(item: EquipmentDraft) -> dict[str, Any]:
             "deletionValue": DELETION_VALUE,
         },
     }
+
+
+def _display_rows(downtime: pd.DataFrame) -> list[list[Any]]:
+    """작은 편집표가 그리는 줄(칸 글) — 표 재료와 판 지문이 같은 줄을 쓴다."""
+    from capa_simulation.services.equipment_contract import DOWNTIME_COLUMNS
+
+    return [
+        [_text(value) for value in row]
+        for row in downtime.loc[:, list(DOWNTIME_COLUMNS)].itertuples(index=False, name=None)
+    ]
+
+
+def _version_of(rows: Sequence[Sequence[Any]]) -> str:
+    import hashlib
+
+    raw = json.dumps(rows, ensure_ascii=False, default=str, separators=(",", ":"))
+    return hashlib.sha1(raw.encode("utf-8"), usedforsecurity=False).hexdigest()[:16]
+
+
+def table_version(item: EquipmentDraft) -> str:
+    """편집본 비가동 일정 표의 판(보이는 줄 지문)."""
+    return _version_of(_display_rows(item.state.frames[2].reset_index(drop=True)))
+
+
+def _check_version(item: EquipmentDraft, body: Mapping[str, Any]) -> None:
+    """적용 전 편집(`rows`)을 실은 요청은 그 줄이 나온 표 판(`version`)을 함께 싣는다 — 다르면
+    (그 사이 설비 마스터 표 op 등이 딸린 비가동 행을 바꿈) 옛 줄로 갈아 끼우지 않고 409 로
+    거절한다. 판이 없으면 대조할 수 없어 쓰지 않는다(지금 `SEEN_MISSING_MESSAGE`)."""
+    from capa_simulation.components.write_guard import SEEN_MISSING_MESSAGE
+
+    seen = body.get("version")
+    if not isinstance(seen, str) or not seen:
+        raise TableError(409, "seen_missing", SEEN_MISSING_MESSAGE)
+    if seen != table_version(item):
+        raise TableError(409, "stale_table", STALE_TABLE)
 
 
 def _frame_from_rows(rows: Any, current: pd.DataFrame) -> tuple[pd.DataFrame, list[int | None]]:
@@ -459,6 +501,7 @@ def _apply_rows(
     item.lock 을 든다."""
     from capa_simulation.components.equipment_data_workspace import same_frame_content
 
+    _check_version(item, body)
     current = item.state.frames
     before = current[2].reset_index(drop=True)
     after, origins = _frame_from_rows(body.get("rows"), before)

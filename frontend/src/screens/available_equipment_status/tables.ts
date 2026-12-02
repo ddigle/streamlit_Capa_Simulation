@@ -1,7 +1,7 @@
 // 설비 마스터 ② 창구 — 비가동 일정 작은 편집표(읽기 · 「편집본에 적용」 · 「삭제 확정」) · 한 단계 되돌리기 · 「엑셀·CSV로 한꺼번에」
 // (미리보기 · 편집본에 넣기) · 메뉴 「엑셀·CSV」(양식 · 현재 데이터). 편집본은 서버가 번호 뒤에 든다(결정 7) — 적용 전 편집만
 // 브라우저가 쥔다(지금 st.data_editor 의 적용 전 편집과 같은 자리). 글은 서버가 짓는다(결정 4).
-import { API_PREFIX, getJson } from '../../api/client.ts'
+import { API_PREFIX, ApiError, getJson } from '../../api/client.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { send } from './api.ts'
 
@@ -10,6 +10,8 @@ export type TableColumn = { name: string; kind: 'text' | 'choice' | 'date'; requ
 export type DowntimePayload = {
   target: string
   rev: number
+  /** 이 표의 판(보이는 줄 지문) — 적용 전 편집을 넣는 요청이 돌려준다. 다르면 서버가 409 stale_table 로 거절한다. */
+  version: string
   base: string
   columns: TableColumn[]
   rows: string[][]
@@ -37,16 +39,24 @@ export type TableReply = SideReply & { table: DowntimePayload; notices?: AlertNo
 /** 보내는 줄 — `at` 은 그 줄이 나온 편집본 자리(새 줄은 null). 서버가 되돌리기 자리 판정에 쓴다. */
 export type SentRow = { at: number | null; cells: string[] }
 
+/** 적용 전 편집 — 보낼 줄과 그 줄이 나온 표 판. */
+export type Unapplied = { rows: SentRow[]; version: string }
+
+/** 적용 전 편집이 나온 표가 그 사이 편집본에서 바뀌어 거절됐나(설비 마스터 표 op 의 딸린 비가동 변경 등) — 표를 다시 읽는다. */
+export function staleTable(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'stale_table'
+}
+
 export function readDowntime(draftId: string): Promise<TableReply> {
   return getJson<TableReply>(`/equipment/drafts/${draftId}/tables/downtime`)
 }
 
-export function applyDowntime(draftId: string, rows: SentRow[]): Promise<TableReply> {
-  return send<TableReply>('PUT', `/equipment/drafts/${draftId}/tables/downtime`, { rows })
+export function applyDowntime(draftId: string, unapplied: Unapplied): Promise<TableReply> {
+  return send<TableReply>('PUT', `/equipment/drafts/${draftId}/tables/downtime`, unapplied)
 }
 
-export function deleteDowntime(draftId: string, keys: string[][], rows: SentRow[] | null): Promise<TableReply> {
-  return send<TableReply>('POST', `/equipment/drafts/${draftId}/tables/downtime/delete`, rows ? { keys, rows } : { keys })
+export function deleteDowntime(draftId: string, keys: string[][], unapplied: Unapplied | null): Promise<TableReply> {
+  return send<TableReply>('POST', `/equipment/drafts/${draftId}/tables/downtime/delete`, unapplied ? { keys, ...unapplied } : { keys })
 }
 
 export type ImportTexts = {

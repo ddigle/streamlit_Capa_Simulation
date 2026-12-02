@@ -13,7 +13,17 @@ import { Icon } from '../../ui/Icon.tsx'
 import { Popover, StButton } from '../../ui/stlike/stlike.tsx'
 import { SCREEN } from './api.ts'
 import { MultiSelect } from './controls.tsx'
-import { applyDowntime, deleteDowntime, readDowntime, type DowntimePayload, type SentRow, type SideReply, type TableReply } from './tables.ts'
+import {
+  applyDowntime,
+  deleteDowntime,
+  readDowntime,
+  staleTable,
+  type DowntimePayload,
+  type SentRow,
+  type SideReply,
+  type TableReply,
+  type Unapplied,
+} from './tables.ts'
 import { TITLE } from './text.ts'
 import './tables.css'
 
@@ -85,7 +95,7 @@ export function DowntimeTable(props: {
   epoch: number
   onSide: (reply: SideReply) => void
   onDirty: (dirty: boolean) => void
-  flushRef: MutableRefObject<(() => SentRow[] | null) | null>
+  flushRef: MutableRefObject<(() => Unapplied | null) | null>
 }) {
   const { draftId, epoch, onSide, onDirty, flushRef } = props
   const [payload, setPayload] = useState<DowntimePayload | null>(null)
@@ -95,6 +105,8 @@ export function DowntimeTable(props: {
   const [requested, setRequested] = useState<Filters>({})
   const [pending, setPending] = useState<string[][] | null>(null)
   const [busy, setBusy] = useState(false)
+  // 적용 전 편집이 나온 표가 그 사이 바뀌어 거절된 횟수 — 오르면 표를 다시 읽는다(지금 앱은 그 표의 편집표를 버리고 다시 그린다).
+  const [reloads, setReloads] = useState(0)
   // 마지막으로 읽은 (편집본 번호, 바뀜 횟수) — 표 밖(되돌리기 · 버리기 · 저장 · 넣기)에서 바뀌면 다시 읽는다. 숨겼다 다시
   // 보일 때(<Activity> 가 효과를 다시 돌림)는 같은 값이라 읽지 않는다 — 적용 전 편집이 탭을 다녀와도 남는다.
   const seen = useRef<string | null>(null)
@@ -125,7 +137,7 @@ export function DowntimeTable(props: {
 
   useEffect(() => {
     alive.current = true
-    const mark = `${draftId}#${epoch}`
+    const mark = `${draftId}#${epoch}#${reloads}`
     if (seen.current === mark) return
     readDowntime(draftId)
       .then((reply) => {
@@ -141,7 +153,7 @@ export function DowntimeTable(props: {
     return () => {
       alive.current = false
     }
-  }, [draftId, epoch])
+  }, [draftId, epoch, reloads])
 
   const dirty = !sameRows(rows, payload)
   useEffect(() => onDirty(dirty), [dirty, onDirty])
@@ -156,11 +168,11 @@ export function DowntimeTable(props: {
   }, [rows, payload])
   // 「한 단계 되돌리기」 가 적용 전 편집을 먼저 넣을 때 쓴다(지금 defer_grid_undo · restore_bulk_deletion).
   useEffect(() => {
-    flushRef.current = () => (dirty ? sent() : null)
+    flushRef.current = () => (dirty && payload ? { rows: sent(), version: payload.version } : null)
     return () => {
       flushRef.current = null
     }
-  }, [dirty, sent, flushRef])
+  }, [dirty, sent, flushRef, payload])
 
   const filtered = Object.values(applied).some((chosen) => chosen.length > 0)
   const visible = useMemo(() => rows.filter((row) => matches(row, applied, columns)), [rows, applied, columns])
@@ -171,14 +183,25 @@ export function DowntimeTable(props: {
   const growable = !locked && !filtered
   const texts = payload.texts
 
+  // 거절 — 표가 그 사이 바뀌었으면(stale_table) 알리고 다시 읽는다(적용 전 편집은 버린다), 나머지는 알림만.
+  const refused = (error: unknown) => {
+    if (staleTable(error)) {
+      tellText('check', 'FL-04', failText(error))
+      setPending(null)
+      setReloads((count) => count + 1)
+      return
+    }
+    tellText('error', 'FL-04', failText(error))
+  }
+
   const apply = async () => {
     if (busy) return
     setBusy(true)
     try {
-      const reply = await applyDowntime(draftId, sent())
+      const reply = await applyDowntime(draftId, { rows: sent(), version: payload.version })
       adopt(reply)
     } catch (error) {
-      tellText('error', 'FL-04', failText(error))
+      refused(error)
     } finally {
       setBusy(false)
     }
@@ -204,12 +227,12 @@ export function DowntimeTable(props: {
     if (!pending || busy) return
     setBusy(true)
     try {
-      const reply = await deleteDowntime(draftId, pending, dirty ? sent() : null)
+      const reply = await deleteDowntime(draftId, pending, dirty ? { rows: sent(), version: payload.version } : null)
       setPending(null)
       setSelected(new Set())
       adopt(reply)
     } catch (error) {
-      tellText('error', 'FL-04', failText(error))
+      refused(error)
     } finally {
       setBusy(false)
     }

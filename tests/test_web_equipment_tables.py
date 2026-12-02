@@ -134,7 +134,7 @@ def test_an_unchanged_apply_keeps_the_draft_clean(app: Any) -> None:
     draft = _open(app)
     path = f"/equipment/drafts/{draft['draft_id']}/tables/downtime"
     table = _ok(app, "GET", path)["table"]
-    reply = _ok(app, "PUT", path, {"rows": _rows(table)})
+    reply = _ok(app, "PUT", path, {"rows": _rows(table), "version": table["version"]})
     assert reply["changed"] is False and reply["rev"] == table["rev"]
     assert reply["summary"]["pending"] == 0 and reply["changes"]["others"] == ""
 
@@ -145,7 +145,7 @@ def test_a_downtime_edit_counts_as_a_change_and_saves_a_revision_the_app_reads(a
     table = _ok(app, "GET", path)["table"]
     rows = _rows(table)
     rows[0]["cells"][4] = "DEMO 사유 고침"
-    reply = _ok(app, "PUT", path, {"rows": rows})
+    reply = _ok(app, "PUT", path, {"rows": rows, "version": table["version"]})
     assert reply["changed"] is True
     # 머리 「저장 전 변경」 은 다른 표 한 줄을 하나로 센다(지금 탭 pending) — 「리비전 저장」 이
     # 선다.
@@ -169,7 +169,7 @@ def test_a_new_row_and_a_date_round_trip_through_the_save(app: Any) -> None:
     table = _ok(app, "GET", path)["table"]
     name = table["rows"][0][0]
     rows = [*_rows(table), {"at": None, "cells": [name, "공사", "2026-12-20", "", "", "DEMO"]}]
-    reply = _ok(app, "PUT", path, {"rows": rows})
+    reply = _ok(app, "PUT", path, {"rows": rows, "version": table["version"]})
     assert reply["changed"] is True and len(reply["table"]["rows"]) == len(rows)
     assert _ok(app, "POST", f"/equipment/drafts/{draft['draft_id']}/save", {})["saved"] is True
     downtime = _snapshot_downtime()
@@ -186,7 +186,7 @@ def test_a_duplicated_key_is_a_fix_first_line_and_the_save_refuses_it(app: Any) 
     table = _ok(app, "GET", path)["table"]
     rows = _rows(table)
     rows.append({"at": None, "cells": list(table["rows"][0])})
-    reply = _ok(app, "PUT", path, {"rows": rows})
+    reply = _ok(app, "PUT", path, {"rows": rows, "version": table["version"]})
     lines = [item[3] for item in reply["changes"]["errors"]]
     assert any(
         line.startswith("비가동 일정 — 설비명·비가동유형·시작일이 중복되었습니다") for line in lines
@@ -204,7 +204,7 @@ def test_a_bad_date_is_refused_with_the_column_name(app: Any) -> None:
     table = _ok(app, "GET", path)["table"]
     rows = _rows(table)
     rows[0]["cells"][2] = "2026-13-40"
-    status, body = _call(app, "PUT", path, {"rows": rows})
+    status, body = _call(app, "PUT", path, {"rows": rows, "version": table["version"]})
     assert status == 422 and body["error"] == "bad_date" and "시작일" in body["message"], body
 
 
@@ -216,7 +216,12 @@ def test_bulk_delete_then_one_step_undo_restores_the_rows(app: Any) -> None:
     path = f"/equipment/drafts/{draft_id}/tables/downtime"
     table = _ok(app, "GET", path)["table"]
     keys = table["keys"][:2]
-    reply = _ok(app, "POST", f"{path}/delete", {"keys": keys, "rows": _rows(table)})
+    reply = _ok(
+        app,
+        "POST",
+        f"{path}/delete",
+        {"keys": keys, "rows": _rows(table), "version": table["version"]},
+    )
     assert reply["deleted"] == 2 and len(reply["table"]["rows"]) == len(table["rows"]) - 2
     note = _texts(reply["notices"])[-1]
     assert note.startswith("비가동 일정 2건을 편집본에서 지웠습니다. 대상: ")
@@ -250,7 +255,7 @@ def test_an_apply_after_a_grid_step_empties_the_grid_undo_and_says_so(app: Any) 
     table = _ok(app, "GET", path)["table"]
     rows = _rows(table)
     rows[0]["cells"][5] = "DEMO 비고"
-    reply = _ok(app, "PUT", path, {"rows": rows})
+    reply = _ok(app, "PUT", path, {"rows": rows, "version": table["version"]})
     assert _texts(reply["notices"]) == [equipment_tables.UNDO_CLEARED]
     assert reply["summary"]["undo"] == 0
     empty = _ok(app, "POST", f"/equipment/drafts/{draft_id}/undo", {"base": draft["base"]})
@@ -344,7 +349,7 @@ def test_undo_over_an_import_with_an_unchanged_downtime_table_still_undoes(app: 
         app,
         "POST",
         f"/equipment/drafts/{draft_id}/undo",
-        {"base": draft["base"], "rows": _rows(current)},
+        {"base": draft["base"], "rows": _rows(current), "version": current["version"]},
     )
     assert undone["toast"] == "되돌림: 엑셀·CSV 넣기" and undone["tableChanged"] is True
     # 내용이 바뀐 적용 전 편집은 통째 단계 위에서는 되돌리기를 비운다(그 사실을 알린다).
@@ -364,7 +369,10 @@ def test_undo_over_an_import_with_an_unchanged_downtime_table_still_undoes(app: 
     rows = _rows(current)
     rows[0]["cells"][5] = "점검"
     undone = _ok(
-        app, "POST", f"/equipment/drafts/{draft_id}/undo", {"base": draft["base"], "rows": rows}
+        app,
+        "POST",
+        f"/equipment/drafts/{draft_id}/undo",
+        {"base": draft["base"], "rows": rows, "version": current["version"]},
     )
     assert _texts(undone["notices"]) == [equipment_tables.UNDO_CLEARED]
     assert undone["toast"] == "되돌릴 고침이 없습니다"
@@ -477,7 +485,10 @@ def test_a_viewer_sees_a_locked_table_and_cannot_write(
     table = _ok(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime")["table"]
     assert table["readOnly"] == grades.refusal_text("equipment.downtime")
     status, body = _call(
-        app, "PUT", f"/equipment/drafts/{draft_id}/tables/downtime", {"rows": _rows(table)}
+        app,
+        "PUT",
+        f"/equipment/drafts/{draft_id}/tables/downtime",
+        {"rows": _rows(table), "version": table["version"]},
     )
     assert status == 403 and body["error"] == "grade", body
     assert body["message"] == grades.refusal_text("equipment.downtime")
@@ -522,7 +533,7 @@ def test_templates_and_current_data_are_the_screen_bytes(app: Any) -> None:
     table = _ok(app, "GET", path)["table"]
     rows = _rows(table)
     rows[0]["cells"][5] = "DEMO 비고"
-    _ok(app, "PUT", path, {"rows": rows})
+    _ok(app, "PUT", path, {"rows": rows, "version": table["version"]})
     edited = _ok(app, "GET", f"/equipment/files?draft={draft['draft_id']}")
     assert edited["menu"]["caption"].endswith(" · 저장하지 않은 변경 포함")
     assert (
@@ -549,7 +560,10 @@ def test_undo_of_a_unit_delete_keeps_an_unapplied_downtime_edit(app: Any) -> Non
     rows = _rows(current)
     rows[0]["cells"][4] = "점검"
     undone = _ok(
-        app, "POST", f"/equipment/drafts/{draft_id}/undo", {"base": draft["base"], "rows": rows}
+        app,
+        "POST",
+        f"/equipment/drafts/{draft_id}/undo",
+        {"base": draft["base"], "rows": rows, "version": current["version"]},
     )
     assert str(undone["toast"]).startswith("되돌림:") and undone["tableChanged"] is True
     after = _ok(app, "GET", path)["table"]
@@ -579,3 +593,45 @@ def test_master_ops_below_the_grade_are_refused_with_one_audit_line_each(
             assert status == 403 and body["error"] == "grade", body
             assert body["message"] == grades.refusal_text("equipment.save")
     assert events == ["authz_fail_grade"] * 4
+
+
+def test_an_apply_from_a_table_read_before_a_master_rename_is_refused_and_says_reload(
+    app: Any,
+) -> None:
+    """D2 — 설비 마스터 표에서 호기 이름을 바꾸면 딸린 비가동 행도 바뀐다. op 답이 그 사실
+    (`tableChanged`)을 싣고, 이름 바꿈 앞에 읽은 표(옛 판)로 「편집본에 적용」 하면 옛 줄로 갈아
+    끼우지 않고 409 로 거절한다 — 이름 바꿈의 딸린 변경 · 되돌리기 단계가 남는다. 판을 싣지 않은
+    적용도 쓰지 않는다."""
+    draft = _open(app)
+    draft_id = draft["draft_id"]
+    path = f"/equipment/drafts/{draft_id}/tables/downtime"
+    before = _ok(app, "GET", path)["table"]
+    name = before["rows"][0][0]
+    loaded = _ok(app, "POST", f"/equipment/drafts/{draft_id}/load", {"names": [name]})
+    row_id = loaded["grid"]["rows"][0]["id"]
+    op = {"op": "cell", "base": draft["base"], "id": row_id, "col": "설비명", "text": name + "-R"}
+    reply = _ok(app, "POST", f"/equipment/drafts/{draft_id}/ops", {"ops": [op]})
+    assert reply["tableChanged"] is True
+    renamed = _ok(app, "GET", path)["table"]
+    assert renamed["version"] != before["version"]
+    count = sum(1 for row in renamed["rows"] if row[0] == name + "-R")
+    assert count >= 1 and all(row[0] != name for row in renamed["rows"])
+    stale = _rows(before)
+    stale[-1]["cells"][5] = "늦게 보낸 표"
+    status, body = _call(app, "PUT", path, {"rows": stale, "version": before["version"]})
+    assert status == 409 and body["error"] == "stale_table", body
+    assert body["message"] == equipment_tables.STALE_TABLE
+    status, body = _call(app, "PUT", path, {"rows": stale})
+    assert status == 409 and body["error"] == "seen_missing", body
+    kept = _ok(app, "GET", path)["table"]
+    assert kept["rows"] == renamed["rows"]
+    summary = _ok(app, "GET", f"/equipment/drafts/{draft_id}")["summary"]
+    assert summary["undo"] == 1 and summary["errors"] == 0
+    # 다시 읽은 표(새 판)로는 적용된다. 표를 바꾸지 않는 op 는 표를 다시 읽게 하지 않는다.
+    fresh = _rows(renamed)
+    fresh[-1]["cells"][5] = "다시 읽고 고침"
+    applied = _ok(app, "PUT", path, {"rows": fresh, "version": renamed["version"]})
+    assert applied["changed"] is True
+    memo = {"op": "cell", "base": draft["base"], "id": row_id, "col": "메모1", "text": "DEMO"}
+    quiet = _ok(app, "POST", f"/equipment/drafts/{draft_id}/ops", {"ops": [{**memo}]})
+    assert quiet["tableChanged"] is False

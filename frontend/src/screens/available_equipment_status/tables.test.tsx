@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { createRef, type MutableRefObject } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DowntimeTable } from './DowntimeTable.tsx'
-import type { DowntimePayload, SentRow } from './tables.ts'
+import type { DowntimePayload, SentRow, Unapplied } from './tables.ts'
 
 function envelope(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data, alerts: [], versions: {} }), {
@@ -16,6 +16,7 @@ function table(extra: Partial<DowntimePayload> = {}): DowntimePayload {
   return {
     target: '비가동 일정',
     rev: 0,
+    version: 'v0',
     base: 'b#1',
     columns: [
       { name: '설비명', kind: 'text', required: true, pinned: true },
@@ -56,6 +57,7 @@ let reply: (method: string, url: string) => Response = () => envelope({ table: t
 
 beforeEach(() => {
   calls = []
+  reply = () => envelope({ table: table(), ...side })
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -72,7 +74,7 @@ afterEach(() => {
 })
 
 function mount(onDirty = vi.fn<(dirty: boolean) => void>()) {
-  const flushRef = createRef<(() => SentRow[] | null) | null>() as MutableRefObject<(() => SentRow[] | null) | null>
+  const flushRef = createRef<(() => Unapplied | null) | null>() as MutableRefObject<(() => Unapplied | null) | null>
   const view = render(<DowntimeTable draftId="d1" epoch={0} onSide={() => {}} onDirty={onDirty} flushRef={flushRef} />)
   return { view, flushRef, onDirty }
 }
@@ -84,15 +86,41 @@ describe('DowntimeTable', () => {
     fireEvent.change(cell, { target: { value: 'DEMO 고침' } })
     await waitFor(() => expect(onDirty).toHaveBeenLastCalledWith(true))
     fireEvent.click(view.getByTestId('equipment_downtime_add_row'))
-    expect(flushRef.current?.()).toEqual([
-      { at: 0, cells: ['DEMO-01', '고장', '2026-11-03', '', 'DEMO 고침', ''] },
-      { at: 1, cells: ['DEMO-02', '공사', '2026-11-05', '2026-11-06', 'DEMO', ''] },
-    ])
+    expect(flushRef.current?.()).toEqual({
+      rows: [
+        { at: 0, cells: ['DEMO-01', '고장', '2026-11-03', '', 'DEMO 고침', ''] },
+        { at: 1, cells: ['DEMO-02', '공사', '2026-11-05', '2026-11-06', 'DEMO', ''] },
+      ],
+      version: 'v0',
+    })
     fireEvent.click(view.getByText('편집본에 적용'))
     await waitFor(() => expect(calls.some((call) => call.method === 'PUT')).toBe(true))
     const put = calls.find((call) => call.method === 'PUT')
     expect(put?.url).toBe('/api/v1/equipment/drafts/d1/tables/downtime')
     expect((put?.body as { rows: SentRow[] } | undefined)?.rows).toHaveLength(2)
+    expect((put?.body as { version: string } | undefined)?.version).toBe('v0')
+  })
+
+  it('적용 전 편집이 나온 표가 그 사이 바뀌어 거절되면(stale_table) 표를 다시 읽고 적용 전 편집을 걷는다', async () => {
+    let reads = 0
+    reply = (method) => {
+      if (method === 'PUT') {
+        return new Response(JSON.stringify({ error: 'stale_table', message: '비가동 일정 표가 그 사이 편집본에서 바뀌어' }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json', 'X-Capa-Api': '1' },
+        })
+      }
+      reads += 1
+      const renamed = reads > 1 ? { rows: [['DEMO-01-R', '고장', '2026-11-03', '', '', ''], table().rows[1]!], version: 'v1' } : {}
+      return envelope({ table: table(renamed), ...side })
+    }
+    const { view, onDirty } = mount()
+    fireEvent.change(await view.findByLabelText('상세사유 DEMO-01'), { target: { value: '늦은 고침' } })
+    await waitFor(() => expect(onDirty).toHaveBeenLastCalledWith(true))
+    fireEvent.click(view.getByText('편집본에 적용'))
+    expect(await view.findByLabelText('상세사유 DEMO-01-R')).toBeTruthy()
+    await waitFor(() => expect(onDirty).toHaveBeenLastCalledWith(false))
+    expect(reads).toBe(2)
   })
 
   it('고른 행 삭제는 확인 줄을 세우고 「삭제 확정」 이 업무 키로 보낸다', async () => {
