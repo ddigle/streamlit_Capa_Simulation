@@ -791,3 +791,16 @@ def test_an_assumption_fab_apply_and_floor_use_are_official_only(tmp_path: Path)
     view = api.get("/views/space-status")
     toggle = view["screen"]["floorList"]["toggle"]
     assert toggle["lock"] and "층 사용은 공식 설비 시나리오에서" in toggle["lock"]
+
+
+@pytest.mark.parametrize("name", ["가정~R3~X", "가정*R6*B"], ids=["물결표", "별표"])
+def test_the_session_move_notice_keeps_the_scenario_name_literal(tmp_path: Path, name: str) -> None:
+    """설비 시나리오를 옮긴 알림(사이드바 설비 시나리오 줄 · Space 세션 줄 「최신 rM 불러오기」 가
+    같은 활성화 창구를 부른다)은 알림창 평문이다 — 이름의 물결표 · 별표가 막기 글자 없이
+    그대로다(지금 화면도 알림창 평문 — `textContent`)."""
+    repository, setup = _overlay(tmp_path, name)
+    revision = _scenario(repository, setup).latest_schedule_revision_id
+    api = Api(tmp_path / "equipment.duckdb")
+    done = api.get(f"/equipment-scenarios/activation?scenario={setup}&revision={revision}")
+    (notice,) = done["notices"]
+    assert notice["text"] == f"설비 시나리오 「{name}」 r2를 불러왔습니다."

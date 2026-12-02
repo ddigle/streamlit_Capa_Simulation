@@ -405,6 +405,7 @@ def view_route(request: Request) -> Response:
 def activation_route(request: Request) -> Response:
     """「불러오기」 전 확인 — 고른 쌍이 지금 공통 대장과 합쳐지는가(`select_equipment_scenario` 의
     검증 차례). 통과하면 쌍과 성공 글을 돌려준다(쓰기 없음)."""
+    from capa_simulation.alerts import plain_text
     from capa_simulation.api import app
     from capa_simulation.components.literal_markdown import quoted
     from capa_simulation.page_bootstrap import bootstrap_error_message
@@ -438,7 +439,8 @@ def activation_route(request: Request) -> Response:
             ) from error
         no = snapshot.schedule.revision_no if snapshot.schedule is not None else None
     title = f"r{no}" if no is not None else ""
-    message = (
+    # 알림창은 평문이다 — 이름의 물결표 · 별표를 막은 역빗금을 푼다(지금 알림창도 평문).
+    message = plain_text(
         f"설비 시나리오 {quoted(target.scenario_name)} {with_object_particle(title)} 불러왔습니다."
     )
     return app.envelope(
