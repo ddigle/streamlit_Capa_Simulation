@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { inline, parse } from './markdown.ts'
 
-describe('Guide 마크다운 풀기', () => {
+describe('풍선 마크다운 풀기', () => {
   it('굵게 · 코드는 표지로, 나머지는 글자로', () => {
     expect(inline('Static 은 **약속**입니다 `실행 관리`')).toEqual([
       { kind: 'text', text: 'Static 은 ' },

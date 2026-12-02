@@ -1073,6 +1073,66 @@ a.capa-button {
   font-size: 0.92em;
 }
 
+/* Guide 대화상자 — 지금 st.dialog(width="large") 의 폭과 본문 st.markdown 꼴(머리 · 문단 · 목록 · 표 · 코드)을 그대로 잰 값.
+   글 나무는 서버가 짓는다(ui/GuideTree). 풍선(.capa-markdown 만)에는 걸지 않는다. */
+.capa-guide-dialog {
+  width: min(1120px, calc(100vw - 28px));
+  max-width: calc(100vw - 28px);
+}
+.capa-guide-dialog .capa-dialog-body {
+  padding: 4px 21px 21px;
+}
+.capa-guide {
+  line-height: 1.6;
+}
+.capa-guide p {
+  margin: 0 0 1em;
+}
+.capa-guide :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.capa-guide h4 {
+  font-size: 0.75em;
+  padding: 7px 0 14px;
+}
+.capa-guide h5 {
+  font-size: 0.75em;
+  padding: 5.25px 0 14px;
+}
+.capa-guide :is(ul, ol) {
+  margin: 0 0 1em;
+  padding-left: 0;
+}
+.capa-guide li {
+  margin: 0.2em 0 0.2em 1.15em;
+  padding-left: 0.3em;
+}
+.capa-guide li > :is(ul, ol) {
+  margin: 0;
+}
+.capa-guide strong {
+  font-weight: 600;
+}
+.capa-guide .capa-markdown-table {
+  margin: 0 0 1em;
+}
+.capa-guide :is(th, td) {
+  padding: 0.375em 0.75em;
+}
+.capa-guide th {
+  background: transparent;
+  font-weight: 700;
+}
+.capa-guide code {
+  padding: 0.2em 0.4em;
+  border: 0;
+  border-radius: 4px;
+  font-size: 0.9em;
+  white-space: pre-wrap;
+}
+
 /* ---------------------------------------------------------------- 사이드바 접기 · 좁은 창 서랍
    지금 앱처럼 넓은 창은 사이드바를 «/» 로 접고 펴며, 좁은 창(768px 미만)은 처음부터 접혀 » 로 서랍을 연다. */
 .capa-sidebar-toggle {

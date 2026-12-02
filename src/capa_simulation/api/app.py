@@ -57,6 +57,7 @@ from capa_simulation.api import (
     space_editor,
     voc_view,
 )
+from capa_simulation.api.guide_text import guide_tree
 from capa_simulation.auth import grades, request_context, runtime
 
 API_PREFIX: Final = "/api/v1"
@@ -177,7 +178,9 @@ GUIDES_DIR: Final = settings.PROJECT_ROOT / "src" / "capa_simulation" / "guides"
 
 
 def guide_view(request: Request) -> JSONResponse:
-    """화면 Guide 원문(A12) — `guides/<화면 id>.md` 글 그대로. 그림 글로 바꾸는 일은 화면이 한다.
+    """화면 Guide(A12) — `guides/<화면 id>.md` 원문을 서버가 글 나무로 바꿔 낸다(`guide_text` — L50 권장,
+    지금 `st.markdown` 과 같은 풀이). 화면은 그 나무를 그리기만 한다. 원문은 요청마다 읽는다(글만 고치면
+    다음 Guide 부터 바뀐다).
 
     잠긴 Admin Area 의 Guide 는 내지 않는다 — 지금 화면은 잠금 안내 뒤 멈춰 Guide 를 그리지
     않는다(`app_pages/admin_area.py`). 사이드바에서만 숨는 구현 중 화면은 주소로 열면 Guide 가
@@ -197,7 +200,13 @@ def guide_view(request: Request) -> JSONResponse:
         item["title"] for item in shell_manifest.declarations()["screens"] if item["id"] == screen
     )
     return envelope(
-        {"screen": screen, "title": title, "markdown": path.read_text(encoding="utf-8")}
+        {
+            "screen": screen,
+            "title": title,
+            # 대화상자 제목 — 지금 `page_guide._open_guide` 의 「Guide · <화면 이름>」 그대로.
+            "heading": f"Guide · {title}",
+            "blocks": guide_tree(path.read_text(encoding="utf-8")),
+        }
     )
 
 

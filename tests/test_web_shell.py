@@ -24,6 +24,7 @@ from child_env import narrow_child_env
 
 from capa_simulation import navigation
 from capa_simulation.api import shell_manifest
+from capa_simulation.api.guide_text import guide_tree
 from capa_simulation.api.host import create_host
 from capa_simulation.auth import grades
 
@@ -108,15 +109,18 @@ def test_manifest_route_carries_the_menu_block(app: Any) -> None:
     assert {item["id"] for item in data["screens"]} >= {"home", "static_capa", "voc"}
 
 
-def test_guide_route_serves_the_markdown_and_refuses_unknown_screens(app: Any) -> None:
+def test_guide_route_serves_the_converted_tree_and_refuses_unknown_screens(app: Any) -> None:
+    """Guide 는 서버가 원문을 글 나무로 바꿔 낸다(L50) — 화면이 풀 원문은 싣지 않는다."""
     response = http(app, "GET", "/api/v1/guides/static_capa")
     data = json.loads(response.body)["data"]
     assert response.status == 200
     assert data["title"] == "Static Capa"
+    assert data["heading"] == "Guide · Static Capa"
     expected = (PROJECT_ROOT / "src/capa_simulation/guides/static_capa.md").read_text(
         encoding="utf-8"
     )
-    assert data["markdown"] == expected
+    assert data["blocks"] == guide_tree(expected)
+    assert "markdown" not in data
     for target in ("/api/v1/guides/nope", "/api/v1/guides/..%2Fsettings"):
         assert http(app, "GET", target).status == 404
 

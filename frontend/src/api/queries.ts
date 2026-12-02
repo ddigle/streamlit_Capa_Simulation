@@ -79,7 +79,13 @@ export function staticCapaCsvHref(source: Source, section: 'warning' | 'secure')
   return `/api/v1/views/static-capa/shortfalls.csv${query(source, { section })}`
 }
 
-export type Guide = { screen: string; title: string; markdown: string }
+/** Guide 글 나무 마디 — 글자 또는 태그(서버 api/guide_text.TAGS) · 자식. 번호 목록은 시작 번호, 표 칸은 정렬을 단다. */
+export type GuideNode =
+  | string
+  | { tag: string; children: GuideNode[]; start?: number; align?: 'left' | 'right' | 'center' }
+
+/** Guide — 서버가 원문 마크다운을 푼 나무(L50 — 화면은 그리기만). */
+export type Guide = { screen: string; title: string; heading: string; blocks: GuideNode[] }
 
 export function useGuide(screen: string | null) {
   return useQuery({

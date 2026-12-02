@@ -818,7 +818,7 @@
    "id": "test_key_process_tilde_names::test_the_delete_check_and_the_notices_keep_the_tildes",
    "confidence": null,
    "verdict": "코드",
-   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(마크다운은 Guide · 풍선의 굵게 · 코드만 — ui/markdown.ts, 지움선 없음) — 물결표 · 대괄호가 적은 글자 그대로 선다",
+   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(풍선 마크다운은 굵게 · 코드만 — ui/markdown.ts, 지움선 없음. Guide 는 저장소 원문만 서버가 푼다 — api/guide_text) — 물결표 · 대괄호가 적은 글자 그대로 선다",
    "sentence": "(the delete check and the notices keep the tildes)"
   },
   {
@@ -827,7 +827,7 @@
    "id": "test_key_process_tilde_names::test_the_sidebar_field_caption_and_dialog_keep_the_tildes",
    "confidence": null,
    "verdict": "코드",
-   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(마크다운은 Guide · 풍선의 굵게 · 코드만 — ui/markdown.ts, 지움선 없음) — 물결표 · 대괄호가 적은 글자 그대로 선다",
+   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(풍선 마크다운은 굵게 · 코드만 — ui/markdown.ts, 지움선 없음. Guide 는 저장소 원문만 서버가 푼다 — api/guide_text) — 물결표 · 대괄호가 적은 글자 그대로 선다",
    "sentence": "(the sidebar field caption and dialog keep the tildes)"
   },
   {
@@ -836,7 +836,7 @@
    "id": "test_literal_markdown::test_a_badge_label_shows_brackets_without_a_backslash",
    "confidence": null,
    "verdict": "코드",
-   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(마크다운은 Guide · 풍선의 굵게 · 코드만 — ui/markdown.ts, 지움선 없음) — 물결표 · 대괄호가 적은 글자 그대로 선다",
+   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(풍선 마크다운은 굵게 · 코드만 — ui/markdown.ts, 지움선 없음. Guide 는 저장소 원문만 서버가 푼다 — api/guide_text) — 물결표 · 대괄호가 적은 글자 그대로 선다",
    "sentence": "`st.badge` 는 라벨의 `[`·`]` 를 스스로 막는다 — `literal_markdown` 으로 감싸면 `\\[` 가 한 번 더 막혀 「설비 시나리오 · \\[가정\\] 10월 증설안」 으로 역슬래시가 보였다(2026-10-26 E2E). 다른 구두점은 그대로 막는다(`*증설*` 이"
   },
   {
@@ -2087,7 +2087,7 @@
    "id": "test_shortening_progress_tab::test_a_baseline_name_with_tildes_reads_as_written_in_the_notices_and_the_delete_caption",
    "confidence": null,
    "verdict": "코드",
-   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(마크다운은 Guide · 풍선의 굵게 · 코드만 — ui/markdown.ts, 지움선 없음) — 물결표 · 대괄호가 적은 글자 그대로 선다",
+   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(풍선 마크다운은 굵게 · 코드만 — ui/markdown.ts, 지움선 없음. Guide 는 저장소 원문만 서버가 푼다 — api/guide_text) — 물결표 · 대괄호가 적은 글자 그대로 선다",
    "sentence": "기준선 이름은 사람이 적은 글이다 — 저장 알림·같은 이름 거절·「기준선 지우기」 확인 글·지움 알림은 마크다운(결과 알림 원문·캡션)이라 「10/01~10/07 기준~A」 의 물결표 짝이 지움선이 되지 않게 막는다(E2E 2026-10-26). 진척 비교 선택 상자 라벨은 글자 그대로"
   },
   {
@@ -2357,7 +2357,7 @@
    "id": "test_tilde_names_pages::test_tilde_names_are_blocked_in_an_assumption_equipment_session",
    "confidence": null,
    "verdict": "코드",
-   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(마크다운은 Guide · 풍선의 굵게 · 코드만 — ui/markdown.ts, 지움선 없음) — 물결표 · 대괄호가 적은 글자 그대로 선다",
+   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(풍선 마크다운은 굵게 · 코드만 — ui/markdown.ts, 지움선 없음. Guide 는 저장소 원문만 서버가 푼다 — api/guide_text) — 물결표 · 대괄호가 적은 글자 그대로 선다",
    "sentence": "가정 설비 시나리오 세션 — 설비 화면 머리 알림·잠금 글·Space 머리 줄이 그 이름을 싣는다."
   },
   {
@@ -2366,7 +2366,7 @@
    "id": "test_tilde_names_pages::test_tilde_names_are_blocked_on_every_markdown_element_of_the_main_screens",
    "confidence": null,
    "verdict": "코드",
-   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(마크다운은 Guide · 풍선의 굵게 · 코드만 — ui/markdown.ts, 지움선 없음) — 물결표 · 대괄호가 적은 글자 그대로 선다",
+   "note": "코드 — React 는 사람이 적은 글을 텍스트 노드로 넣는다(풍선 마크다운은 굵게 · 코드만 — ui/markdown.ts, 지움선 없음. Guide 는 저장소 원문만 서버가 푼다 — api/guide_text) — 물결표 · 대괄호가 적은 글자 그대로 선다",
    "sentence": "(tilde names are blocked on every markdown element of the main screens)"
   },
   {
