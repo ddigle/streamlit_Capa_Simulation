@@ -10,10 +10,10 @@
   입력 비가동 표 · 버전 줄 · 저장 이력. 알림 글은 지금 함수의 글을 그대로 쓰고
   (`alerts.state_note`), 표 · 버전 줄도 지금 화면 함수(`manual_editor_frame` · `_history_frame` ·
   `profile_version_caption`)로 짓는다 — 화면 파일(`app_pages/`)은 부르지 않는다.
-- **주차 그림**은 지금 화면과 같은 Altair 막대(쌓기 · 가용 / 비가동)를 짓고 그 Vega-Lite 명세 · 자료 ·
-  테마 설정을 내린다(`vega_charts.altair_payload` — 2026-12-02 끝 검토 R7 (가), 화면은 vega-embed).
-  지문은 명세 덩이(`weekly.figure` — 지금 앱 그림 칸의 명세 · 자료와 맞댐)와 자료(`weekly.table`)로
-  견준다.
+- **주차 그림**은 지금 화면과 같은 Altair 막대(쌓기 · 가용 / 비가동)를 짓고 그 Vega-Lite
+  명세 · 자료 · 테마 설정을 내린다(`vega_charts.altair_payload` — 2026-12-02 끝 검토 R7 (가),
+  화면은 vega-embed). 지문은 명세 덩이(`weekly.figure` — 지금 앱 그림 칸의 명세 · 자료와
+  맞댐)와 자료(`weekly.table`)로 견준다.
 - **쓰기 둘**(공용 설정 — 리비전 없음): Cut-off(`PUT /equipment/cutoff` — 지문 대조 ·
   `save_process_cutoff`)와 입력 비가동(`PUT /equipment/manual-downtime` — 버전 대조 ·
   `save_manual_downtime`). 저장소 감사 표지가 등급 벽을 세우고, 창구는 그 앞에서 같은 등급을 한 번
@@ -680,8 +680,9 @@ def _weekly_table(long: pd.DataFrame) -> dict[str, Any]:
 
 
 def weekly_chart(trend: pd.DataFrame) -> Any:
-    """주차 막대 그림 — 지금 `equipment_explorer._availability` 의 Altair 그림 그대로(쌓기 · 가용 /
-    비가동 색 · 범례 위 · 높이 300 · 주 수로 고르는 막대 머리 반경). 토큰 색은 부르는 테마로 읽는다."""
+    """주차 막대 그림 — 지금 `equipment_explorer._availability` 의 Altair 그림 그대로(쌓기 ·
+    가용 / 비가동 색 · 범례 위 · 높이 300 · 주 수로 고르는 막대 머리 반경). 토큰 색은 부르는
+    테마로 읽는다."""
     import altair as alt
 
     from capa_simulation.components.equipment_explorer import _WEEKLY_BAR_SPAN_PX
@@ -716,10 +717,11 @@ def weekly_chart(trend: pd.DataFrame) -> Any:
 
 
 def weekly_figure(trend: pd.DataFrame, mode: str) -> dict[str, Any]:
-    """주차 막대 그림 덩이 — 그 테마의 토큰 색으로 지은 Altair 그림의 Vega-Lite 꼴(`altair_payload`)."""
+    """주차 막대 그림 덩이 — 그 테마의 토큰 색으로 지은 Altair 그림의 Vega-Lite 꼴
+    (`altair_payload`)."""
     from capa_simulation.api import figures, vega_charts
 
-    picked = "dark" if mode == "dark" else "light"
+    picked: figures.Mode = "dark" if mode == "dark" else "light"
     chart = figures.build_in_mode(picked, lambda: weekly_chart(trend))
     return vega_charts.altair_payload(chart, mode=picked)
 

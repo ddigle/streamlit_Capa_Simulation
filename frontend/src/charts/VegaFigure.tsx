@@ -1,8 +1,9 @@
 // Altair 그림 감싸개 — 서버가 지은 Vega-Lite 그림(api/vega_charts.py — 지금 앱 그림 칸과 같은 명세 · 자료 · 테마 설정)을 vega-embed 로
 // 그리기만 한다(결정 4 · 2026-12-02 끝 검토 R7 (가)). 하는 일은 넷 — 지금 Streamlit ArrowVegaLiteChart 와 같은 차례다:
 // ① 엔진을 처음 그릴 때 늦게 받기(vegaLoader.ts) ② 그림 칸 폭으로 그리기(width="stretch" — 명세 손질은 vegaPrepare.ts, 폭이 바뀌면
-// 다시 그리지 않고 view.width 로 맞춤) ③ 자료는 그린 뒤 이름마다 넣고 한 번 돌려 크기를 맞춤 ④ 숨은 상자(폭 0)에서는 그리지 않고
-// 보일 때 그리거나 한 번 다시 맞추기. 테마를 바꾸면 서버가 새 그림(색 · 설정)을 주고 감싸개는 그것을 다시 그린다.
+// 다시 그리지 않고 view.width 로 맞춤 — 그리기 전에 그림 글꼴을 받아 둠) ③ 자료는 그린 뒤 이름마다 넣고 한 번 돌려 크기를 맞춤
+// ④ 숨은 상자(폭 0)에서는 그리지 않고 보일 때 그리거나 한 번 다시 맞추기. 테마를 바꾸면 서버가 새 그림(색 · 설정)을 주고 감싸개는
+// 그것을 다시 그린다.
 // 바깥 틀은 떠난 탭을 <Activity hidden> 으로 살려 둔다 — 그린 상태는 effect 밖(ref)에 두고, 그림을 걷는(finalize) 것은 상자가
 // 문서에서 빠졌을 때(진짜 떠남)뿐이다(PlotlyFigure 와 같은 꼴).
 import { useEffect, useRef, useState } from 'react'
@@ -53,6 +54,19 @@ function newRun(): Run {
     drawnWidth: 0,
     hiddenSinceDraw: false,
     sync: () => {},
+  }
+}
+
+/** 그림 글꼴(설정 `font` — 지금 앱 "Source Sans")을 그리기 전에 받는다. vega 는 그리기 전에 글 폭을 재어 축 · 막대 자리를 정하므로,
+ * 글꼴이 늦게 오면 대신 글꼴 폭으로 자리가 잡힌다(지금 앱은 본문 글꼴이라 이미 받아 둠). 글꼴이 없으면 헛돌고 그대로 그린다. */
+export async function vegaFontsReady(payload: VegaPayload): Promise<void> {
+  const font = payload.config.font
+  const fonts = typeof document === 'undefined' ? undefined : (document as Document & { fonts?: FontFaceSet }).fonts
+  if (typeof font !== 'string' || !fonts || typeof fonts.load !== 'function') return
+  try {
+    await fonts.load(`12px ${font}`)
+  } catch {
+    // 글꼴을 못 받으면 대신 글꼴로 그린다.
   }
 }
 
@@ -129,6 +143,8 @@ export function VegaFigure(props: VegaFigureProps) {
       const width = current.width
       const began = performance.now()
       if (current.drawn !== wanted) {
+        await vegaFontsReady(wanted)
+        if (!session.alive) return
         release(current)
         try {
           const result = await engine.embed(root, prepareVegaSpec(wanted, width), wanted.chart.embed)

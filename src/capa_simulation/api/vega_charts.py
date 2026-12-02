@@ -1,21 +1,22 @@
-# Purpose: Altair 그림을 지금 st.altair_chart 와 같은 Vega-Lite 명세 · 자료와 그 테마의 Streamlit 그림 설정으로 내린다.
+# Purpose: Altair 그림을 지금 st.altair_chart 와 같은 Vega-Lite 명세 · 자료 · 그림 설정으로 내린다.
 
 """Altair 그림 창구 꼴(결정 4 — 그림은 서버가 짓는다).
 
 지금 앱은 Altair 그림을 `st.altair_chart(chart, width="stretch")` 로 그린다. Streamlit 1.63 이 하는
 일은 둘로 갈린다.
 
-- **파이썬 쪽**(`streamlit.elements.vega_charts`): 기본 Altair 견본을 끈 채(`"none"`) `chart.to_dict()`
-  를 부르고, 자료 틀은 이름(`{"name": …}`)만 명세에 남겨 따로 싣는다. 명세에 `autosize` 가 없으면
-  넣고(한 그림 · 폭 맞춤이면 `fit` · `padding`), 범례 제목이 `null` 이면 빈칸 하나로 바꾼다(Vega-Lite
-  범례 자리 문제). 이름 없는 매개 · 겹친 그림 이름은 차례 번호로 고정한다.
-- **브라우저 쪽**(`ArrowVegaLiteChart`): 테마 설정(`applyStreamlitTheme`)을 명세 설정 밑에 깔고, 폭을
-  그림 칸 폭으로, 아래 여백 20 을 넣은 뒤 vega-embed 로 그리고 자료를 넣는다.
+- **파이썬 쪽**(`streamlit.elements.vega_charts`): 기본 Altair 견본을 끈 채(`"none"`)
+  `chart.to_dict()` 를 부르고, 자료 틀은 이름(`{"name": …}`)만 명세에 남겨 따로 싣는다.
+  명세에 `autosize` 가 없으면 넣고(한 그림 · 폭 맞춤이면 `fit` · `padding`), 범례 제목이
+  `null` 이면 빈칸 하나로 바꾼다(Vega-Lite 범례 자리 문제). 이름 없는 매개 · 겹친 그림
+  이름은 차례 번호로 고정한다.
+- **브라우저 쪽**(`ArrowVegaLiteChart`): 테마 설정(`applyStreamlitTheme`)을 명세 설정 밑에
+  깔고, 폭을 그림 칸 폭으로, 아래 여백 20 을 넣은 뒤 vega-embed 로 그리고 자료를 넣는다.
 
 여기서는 파이썬 쪽을 같은 규칙으로 하고(`vega_lite_spec`), 브라우저 쪽 테마 설정은 지금 앱이 그
 테마에서 실제로 vega-embed 에 넘긴 값을 그대로 싣는다(`STREAMLIT_VEGA_CONFIG`). 화면
-(`frontend/src/charts/VegaFigure.tsx`)은 Streamlit 브라우저 쪽 손질(폭 · 아래 여백 · 설정 깔기)만 하고
-같은 vega-embed 판 · 같은 부름 꼴(`EMBED_OPTIONS`)로 그린다.
+(`frontend/src/charts/VegaFigure.tsx`)은 Streamlit 브라우저 쪽 손질(폭 · 아래 여백 · 설정
+깔기)만 하고 같은 vega-embed 판 · 같은 부름 꼴(`EMBED_OPTIONS`)로 그린다.
 
 자료 이름은 지금 앱(Arrow 바이트 해시)과 다르다 — 그리는 데는 뜻이 없고, 지문은 이름을 차례 번호로
 바꿔 견준다(`scripts/fp_core.vega_value`). 날짜 칸은 ISO 날짜 글이다(지금 앱 브라우저는 시각 수로
@@ -72,9 +73,9 @@ def _theme_config(
     category: list[str],
     ramp: list[str],
 ) -> dict[str, Any]:
-    """Streamlit 1.63 `applyStreamlitTheme` 의 결과 꼴. 크기는 이 앱 `baseFontSize = 14` 의 rem 값이다
-    (twoSm 0.75rem = 10.5 · sm 0.875rem = 12.25 · md 1rem = 14, 간격 lg 1rem = 14 · sm 0.5rem = 7 ·
-    twoXS 0.25rem = 3.5, 그림 기본 높이 21.875rem = 306.25 · 폭 25rem = 350)."""
+    """Streamlit 1.63 `applyStreamlitTheme` 의 결과 꼴. 크기는 이 앱 `baseFontSize = 14` 의
+    rem 값이다(twoSm 0.75rem = 10.5 · sm 0.875rem = 12.25 · md 1rem = 14, 간격 lg 1rem = 14 ·
+    sm 0.5rem = 7 · twoXS 0.25rem = 3.5, 그림 기본 높이 21.875rem = 306.25 · 폭 25rem = 350)."""
     font = '"Source Sans", sans-serif, "Source Sans", sans-serif'
     return {
         "font": font,
@@ -237,7 +238,8 @@ def _records(frame: pd.DataFrame) -> list[dict[str, Any]]:
 
 
 def _prepare(spec: dict[str, Any]) -> dict[str, Any]:
-    """Streamlit `_prepare_vega_lite_spec`(폭 맞춤 `width="stretch"`) · `_patch_null_legend_titles`."""
+    """Streamlit `_prepare_vega_lite_spec`(폭 맞춤 `width="stretch"`) ·
+    `_patch_null_legend_titles`."""
     spec = dict(spec)
     if "autosize" not in spec:
         encoding = spec.get("encoding")
@@ -306,7 +308,8 @@ def vega_lite_spec(chart: alt.TopLevelMixin) -> tuple[dict[str, Any], dict[str, 
 
 
 def altair_payload(chart: alt.TopLevelMixin, *, mode: str) -> dict[str, Any]:
-    """화면 그림 감싸개(`VegaFigure`)가 그대로 받는 꼴 — 명세 · 자료(이름 → 행) · 테마 설정 · 표지."""
+    """화면 그림 감싸개(`VegaFigure`)가 그대로 받는 꼴 — 명세 · 자료(이름 → 행) · 테마 설정 ·
+    표지."""
     picked = "dark" if mode == "dark" else "light"
     spec, frames = vega_lite_spec(chart)
     return {

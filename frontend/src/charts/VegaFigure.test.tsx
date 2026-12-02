@@ -2,7 +2,7 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CHART_TEXT } from './PlotlyFigure.tsx'
-import { VegaFigure } from './VegaFigure.tsx'
+import { VegaFigure, vegaFontsReady } from './VegaFigure.tsx'
 import type { VegaEmbedOptions, VegaEngine, VegaPayload, VegaRow, VegaSpec, VegaView } from './vegaTypes.ts'
 
 type Observed = { callback: ResizeObserverCallback; target: Element | null }
@@ -186,5 +186,32 @@ describe('Altair 그림 감싸개', () => {
     await resize(900)
     expect(fake.finalize).toHaveBeenCalledTimes(1)
     expect(view.container.querySelector('.capa-vega')?.getAttribute('data-state')).toBe('waiting')
+  })
+
+  it('그리기 전에 그림 글꼴(설정 font)을 받고, 글꼴 받기가 넘어져도 그린다', async () => {
+    const order: string[] = []
+    const load = vi.fn<(font: string) => Promise<FontFace[]>>(async (font) => {
+      order.push(`font:${font}`)
+      throw new Error('no font')
+    })
+    Object.defineProperty(document, 'fonts', { value: { load }, configurable: true })
+    try {
+      const fake = fakeEngine()
+      const given = payload('light')
+      given.config.font = '"Source Sans", sans-serif'
+      fake.embed.mockImplementation(async (root) => {
+        order.push('embed')
+        root.classList.add('vega-embed')
+        return { view: { insert: () => ({}) as VegaView, width: () => ({}) as VegaView, resize: () => ({ runAsync: async () => ({}) as VegaView }) as VegaView, runAsync: async () => ({}) as VegaView }, finalize: () => {} }
+      })
+      render(<VegaFigure payload={given} label="그림" loadEngine={async () => fake.engine} />)
+      await resize(900)
+      expect(order).toEqual(['font:12px "Source Sans", sans-serif', 'embed'])
+      // 설정에 글꼴이 없으면 받지 않는다.
+      await vegaFontsReady(payload('light'))
+      expect(load).toHaveBeenCalledTimes(1)
+    } finally {
+      Reflect.deleteProperty(document, 'fonts')
+    }
   })
 })

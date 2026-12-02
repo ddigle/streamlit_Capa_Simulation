@@ -147,8 +147,9 @@ def test_the_weekly_trend_has_its_heading_value_long_data_and_a_stacked_bar(app:
     dark = _blocks(app, "?theme=dark")["available_equipment_status@Summary/weekly.figure"]
     assert dark["chart"]["theme"] == "dark"
     assert dark["config"]["background"] != figure["config"]["background"]
-    assert dark["spec"]["encoding"]["color"]["scale"]["range"] != (
-        figure["spec"]["encoding"]["color"]["scale"]["range"]
+    assert (
+        dark["spec"]["encoding"]["color"]["scale"]["range"]
+        != (figure["spec"]["encoding"]["color"]["scale"]["range"])
     )
     assert all(len(cell["text"]) <= 12 for row in trend["rows"] for cell in row)
     # 거꾸로 된 기간은 결과 대신 까닭 한 줄이다(지금 화면 st.error 와 같은 글).

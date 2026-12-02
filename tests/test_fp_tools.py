@@ -660,24 +660,31 @@ def test_shape_payload_reads_the_part_the_screen_draws() -> None:
 
 
 def test_a_vega_figure_compares_its_spec_and_data_whatever_the_dataset_names() -> None:
-    """Altair 그림 덩이(R7) — 지금 앱 그림 칸(명세 + Arrow 틀, 이름은 바이트 해시)과 새 서버 덩이(명세 +
-    행 목록, 이름은 행 해시)는 이름을 차례 번호로 바꾸고 자료를 표로 펴서 같은 값이다. 명세 한
-    칸(막대 색)만 달라도 값이 다르다."""
+    """Altair 그림 덩이(R7) — 지금 앱 그림 칸(명세 + Arrow 틀, 이름은 바이트 해시)과 새 서버
+    덩이(명세 + 행 목록, 이름은 행 해시)는 이름을 차례 번호로 바꾸고 자료를 표로 펴서 같은
+    값이다. 명세 한 칸(막대 색)만 달라도 값이 다르다."""
     spec = {"data": {"name": "aaa"}, "mark": {"type": "bar"}, "encoding": {"x": {"field": "주"}}}
     frame = pd.DataFrame(
         {"주차시작일": pd.to_datetime(["2026-11-02"]), "주": ["W45"], "대수": [418.333]}
     )
     current = fp_core.value_block(fp_core.vega_value(spec, {"aaa": frame}))
     rows = [{"주차시작일": "2026-11-02", "주": "W45", "대수": 418.333}]
-    payload = {"spec": {**spec, "data": {"name": "bbb"}}, "datasets": {"bbb": rows}, "config": {}}
+    payload: dict[str, Any] = {
+        "spec": {**spec, "data": {"name": "bbb"}},
+        "datasets": {"bbb": rows},
+        "config": {},
+    }
     react = fp_api.block_from_payload(
         _spec({"vega_spec": True}, "value"),
         fp_api.shape_payload(_spec({"vega_spec": True}, "value"), payload),
         keep=False,
     )
-    assert fp_core.compare(
-        fp_core.manifest({}, {"s/x": current}), fp_core.manifest({}, {"s/x": react})
-    ) == []
+    assert (
+        fp_core.compare(
+            fp_core.manifest({}, {"s/x": current}), fp_core.manifest({}, {"s/x": react})
+        )
+        == []
+    )
     recolored = {**payload, "spec": {**payload["spec"], "mark": {"type": "bar", "color": "red"}}}
     other = fp_api.block_from_payload(
         _spec({"vega_spec": True}, "value"),
