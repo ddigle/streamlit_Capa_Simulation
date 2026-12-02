@@ -1609,6 +1609,8 @@ def conditions_block(done: Done) -> dict[str, Any]:
     from capa_simulation.api.shell_status import conditions
     from capa_simulation.components.equipment_scenario_status import (
         FIXED_LOCK_REASON,
+        HOME_VISIT_LOCK_REASON,
+        LOCK_REASON_MARK,
         equipment_field_label,
         equipment_status_badge,
     )
@@ -1639,6 +1641,17 @@ def conditions_block(done: Done) -> dict[str, Any]:
                 "value": plain(value),
                 "icon": "precision_manufacturing",
                 "pending": False,
+                # HOME 칸 방문(공식 고정)은 팝업 없는 잠근 꼴 — 값 칸이 꺼지고 줄 아래 표지
+                # 한 마디의 풍선이 까닭 · 푸는 법을 말한다(지금 render_equipment_scenario_row
+                # (locked_reason=…)).
+                **(
+                    {
+                        "disabled": True,
+                        "mark": {"text": LOCK_REASON_MARK, "help": HOME_VISIT_LOCK_REASON},
+                    }
+                    if locked
+                    else {}
+                ),
             }
         )
         items.append("설비 시나리오")

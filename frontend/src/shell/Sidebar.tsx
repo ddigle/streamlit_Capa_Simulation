@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ConditionRow, Conditions, Manifest, ScreenDecl } from '../api/types.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
+import { Help } from '../ui/controls.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { ModuleBox } from '../screens/internal_modules/ModuleBox.tsx'
 import { BrandLabel } from './intro/BrandLabel.tsx'
@@ -87,6 +88,12 @@ export function ConditionPanel(props: {
             <span className="capa-condition-value">{row.value}</span>
             <Icon name="unfold_more" className="capa-condition-chevron" />
           </button>
+          {row.mark ? (
+            <span className="capa-condition-mark" data-key={`sidebar_${row.slug}_lock_mark`}>
+              {row.mark.text}
+              <Help text={row.mark.help} />
+            </span>
+          ) : null}
         </div>
       ))}
       {/* 화면 칸(HOME 「공정 필터」 · 「주요공정 히트맵」) — 지금 page_condition_slot 차례. */}

@@ -398,6 +398,14 @@ a.capa-button {
 .capa-condition-field[data-pending] {
   box-shadow: inset 3px 0 0 var(--capa-pending-mark);
 }
+.capa-condition-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  color: var(--capa-text-muted);
+  font-size: 12px;
+}
 .capa-condition-value {
   flex: 1;
   min-width: 0;

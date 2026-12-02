@@ -72,6 +72,8 @@ export type ConditionRow = {
   help?: string | null
   /** 잠긴 칸(고를 공정이 없음 · 계산 멈춤). */
   disabled?: boolean
+  /** 줄 아래 표지 한 마디 + 풍선(공정 Capa 상세 HOME 칸 방문 「공식 고정」 — 지금 LOCK_REASON_MARK). */
+  mark?: { text: string; help: string } | null
 }
 
 export type Conditions = { items: string[]; rows: ConditionRow[]; selected: [number, number] }

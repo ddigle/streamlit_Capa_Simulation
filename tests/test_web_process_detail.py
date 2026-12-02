@@ -325,6 +325,7 @@ def test_a_threshold_read_failure_stops_like_the_page(
         assert note.get(field) == expected.get(field), field
     rows = {row["slug"]: row for row in blocks["conditions"]["rows"]}
     assert "(고정)" not in rows["equipment_scenario"]["value"]
+    assert "mark" not in rows["equipment_scenario"]
     assert rows["process"]["value"] == stopped_field_value(message)
 
 
@@ -374,6 +375,18 @@ def test_an_entry_road_reopens_its_section_and_draws_its_band(
         # HOME 칸 방문은 공식 설비 시나리오로 잠근다(조건 줄 「(고정)」 · 제약 링크 풍선).
         rows = {row["slug"]: row for row in blocks["conditions"]["rows"]}
         assert rows["equipment_scenario"]["value"].endswith("(고정)")
+        # 팝업 없는 잠근 꼴 — 값 칸이 꺼지고 줄 아래 표지 한 마디의 풍선이 까닭 · 푸는 법을 말한다
+        # (지금 render_equipment_scenario_row(locked_reason=HOME_VISIT_LOCK_REASON)).
+        from capa_simulation.components.equipment_scenario_status import (
+            HOME_VISIT_LOCK_REASON,
+            LOCK_REASON_MARK,
+        )
+
+        assert rows["equipment_scenario"]["disabled"] is True
+        assert rows["equipment_scenario"]["mark"] == {
+            "text": LOCK_REASON_MARK,
+            "help": HOME_VISIT_LOCK_REASON,
+        }
         assert "사이드바 설비 시나리오 기준으로 엽니다." in blocks["links"]["constraint"]["help"]
     elif entry == "shortening":
         card = bands["card"]["text"]
