@@ -111,10 +111,11 @@ GitHub 인증이 있어야 한다. WSL 일반 셸에서 둘 중 하나.
 
 ## 5. 사내 배포 — WSL 에서 빌드해 서피스로 넘기고 메일은 사용자가 보낸다
 
-2026-10-13 사용자 결정. ZIP 빌드·확인·태그·서피스 전달까지 WSL Claude 가 하고, 메일 발송만 사람 손에 남는다 — Claude Code 의
+2026-10-13 사용자 결정. ZIP 빌드·확인·태그·나누기·서피스 전달까지 WSL Claude 가 하고, 메일 발송만 사람 손에 남는다 — Claude Code 의
 Chrome 연동은 WSL 을 지원하지 않아(공식 문서) WSL Claude 는 메일을 보낼 수 없다. **서피스 Claude 세션은 배포에 쓰지 않는다** —
-서피스 Claude in Chrome 으로 Outlook 웹 메일을 보내던 절차는 예비로만 남는다. 메일 규격(보낸 사람·받는 사람·제목 = `<STAMP>.zip`·본문
-한 줄)은 지난 배포 메일과 같고, **주소는 이 공개 저장소에 적지 않는다** — WSL Claude 가 보고 끝에 적는다(에이전트 메모리).
+서피스 Claude in Chrome 으로 Outlook 웹 메일을 보내던 절차는 예비로만 남는다. 메일 규격(보낸 사람·받는 사람·제목 = 붙인 파일 이름
+`<STAMP>.zip` · 조각이면 `<STAMP>.zip.001` …·본문 한 줄 — 조각이면 ZIP 전체 sha256 한 줄을 더한다)은 지난 배포 메일과 같고, **주소와
+첨부 한도는 이 공개 저장소에 적지 않는다** — WSL Claude 가 보고 끝에 적는다(에이전트 메모리).
 10-13 에 `bfe9a10` 을 WSL 에서 다시 빌드(뒤 태그를 지운 복제)해 직전 배포 상태 흉내 저장소에 적용하니 적용기 출력이
 `변경 추가 13 · 수정 143` · 해시 602/602 로 서피스에서 잰 런북 값과 같았다.
 
@@ -126,7 +127,7 @@ Chrome 연동은 WSL 을 지원하지 않아(공식 문서) WSL Claude 는 메�
   `Read-only file system` 으로 멈춘다. 그때는 우회하지 않고 사용자에게 알린다.
 - **서피스 받는 자리는 `C:\Dev\update_publishing`** 이다(10-13 서피스 세션이 세팅·시험). WSL `~/.ssh/config` 의 `Host surface` 가 배포
   전용 키로 붙고, 서피스 sshd 는 키 로그인·Tailscale 대역만 받으며 이 키로는 그 폴더에 갇힌 sftp 만 된다(셸·포워딩 없음 — 도착·`whoami`
-  거부·`cd ..` 거부까지 시험). 그래서 `scp <STAMP>.zip surface:` 가 그 폴더에 바로 놓는다. `~/.ssh` 와 Tailscale 주소를 쓰므로 **샌드박스
+  거부·`cd ..` 거부까지 시험). 그래서 `scp <보낼 파일> surface:` 가 그 폴더에 바로 놓는다. `~/.ssh` 와 Tailscale 주소를 쓰므로 **샌드박스
   밖에서만** 돈다 — 배포마다 승인 한 번.
 
 차례 — 사용자가 배포하라고 할 때.
@@ -207,19 +208,33 @@ Chrome 연동은 WSL 을 지원하지 않아(공식 문서) WSL Claude 는 메�
    있는지 보고 사용자에게 알린다. 모든 작업이 `success` 면 다음 단계로 간다. `failure` 인 작업(`verify (k)` · `verify-result` ·
    `windows-pytest (k)`)이 있으면 **서피스로 넘기기 전에** 사용자에게 작업 이름을 알린다 — 실패한 시험 이름 · 까닭 첫 줄은
    그 작업의 공개 주석에 있다(`https://api.github.com/repos/$R/check-runs/<작업 id>/annotations` — 작업 id 는 둘째 줄이 맨 앞에 찍는 수). 넘길지는 사용자가 정한다.
-4. **서피스로 넘긴다** (WSL Claude, 샌드박스 밖 — 승인 한 번)
+4. **나눠서 서피스로 넘긴다** (WSL Claude — 나누기는 샌드박스 안, scp 는 밖에서 승인 한 번)
+
+   메일 한 통에 붙는 크기는 첨부가 인코딩으로 부푼 뒤의 크기다. ZIP 이 그보다 크면(따라하기 가이드 예시판을 싣는 판부터) 같은 ZIP 을
+   바이트째 나눠 조각마다 한 통씩 보낸다(2026-12-02 배포 점검 보드 D1 — 결정 기록 「운영·배포」). ZIP 내용 · 송장 · 태그 · 사내 적용기는
+   그대로이고, 사내는 조각을 한 줄로 이어 해시를 맞댄 뒤 지금처럼 적용한다(런북 2-1). 한도 수는 주소와 같은 자리(에이전트 메모리)에 둔다 —
+   ZIP 이 한 통에 들면 첫 줄을 건너뛰고 아래 `<STAMP>.zip.0*` 를 `<STAMP>.zip` 으로 읽는다.
 
    ```bash
-   scp ~/projects/Deploy/<STAMP>.zip surface: && sftp -b - surface <<< 'ls -l <STAMP>.zip'
+   .venv/bin/python scripts/build_deploy_package.py --split ~/projects/Deploy/<STAMP>.zip
+   scp ~/projects/Deploy/<STAMP>.zip.0* surface: && sftp -b - surface <<< 'ls -l <STAMP>.zip.0*'
    ```
 
-   `ls -l` 의 크기가 위 2단계 1) 의 `stat` 값과 같은지 본다. 서피스 OpenSSH 가 양자 내성 키 교환을 몰라 접속마다
-   `** WARNING: connection is not using a post-quantum key exchange algorithm.` 석 줄이 찍힌다 — 실패가 아니다. 그다음 보고 끝에 ZIP 이름·크기·sha256 과 메일 규격(보낸 사람·받는 사람·제목
-   `<STAMP>.zip`·본문 한 줄)을 적어 넘긴다.
+   첫 줄은 2단계에서 확인한 그 ZIP 을 읽기만 한다(다시 만들지 않는다 — 태그가 이미 있고, 다시 만들면 송장 `built_at` 이 바뀌어 바이트가
+   달라진다). 곁에 `<STAMP>.zip.001` · `<STAMP>.zip.002` 를 쓰고 다시 읽어 이은 해시가 ZIP 과 같은지 본 뒤 ZIP · 조각마다 크기와 sha256,
+   사내에서 칠 두 줄(`사내` 로 시작하는 줄 — `cmd /c copy /y /b …` · `(Get-FileHash …).Hash`)을 찍는다. 조각 수는 기본 2 이고
+   `--parts N` 으로 바꾼다 — 조각 하나가 한도 안에 들 만큼. 같은 ZIP 의 지난 조각이 남아 있으면 쓰기 전에 멈춘다(옛 `.003` 이 새 두 조각 곁에
+   남으면 사내가 셋을 잇는다) — 지운 뒤 다시 친다. `ls -l` 의 크기가 조각마다 첫 줄이 찍은 값과 같은지 본다. 서피스 OpenSSH 가 양자 내성 키
+   교환을 몰라 접속마다 `** WARNING: connection is not using a post-quantum key exchange algorithm.` 석 줄이 찍힌다 — 실패가 아니다.
+   그다음 보고 끝에 조각 이름 · 크기, ZIP 전체 sha256, 메일 규격(보낸 사람·받는 사람·제목 = 붙인 조각 이름·본문 한 줄 + ZIP sha256 한 줄)과
+   첫 줄이 찍은 `사내` 두 줄을 적어 넘긴다. **처음 조각으로 보내는 배포는 사내 트리의 런북이 직전 판이라 합치기를 모른다**(합치기를 적은
+   런북은 합칠 ZIP 안에 있다) — 그 배포는 사용자가 사내 에이전트에게 ZIP 경로를 알리기 전에 이 두 줄로 합치고 해시를 맞댄다. 그다음 배포부터는
+   런북 2-1 이 같은 두 줄을 건넨다.
 5. **사용자** — 서피스 Chrome 의 Outlook 웹 작성창(`outlook.live.com/mail/0/deeplink/compose`)에서 보낸 사람을
-   outlook.com 별칭으로 고르고 `C:\Dev\update_publishing\<STAMP>.zip` 을 붙여 보낸다. 서피스 Outlook 앱에는 보낼 별칭이
-   뜨지 않는다.
-6. **WSL Claude** — 사용자가 「보냈다」고 하면 HANDOFF 에 발송(시각·stamp·커밋·크기)을 적고 `docs/TODO.md` 의 「다음 배포」
+   outlook.com 별칭으로 고르고 `C:\Dev\update_publishing\<STAMP>.zip.001` 을 붙여 보낸 뒤, 새 작성창에서 같은 꼴로 `.002` 를 붙여 한 통
+   더 보낸다 — 제목은 붙인 조각 이름, 본문은 한 줄 그대로에 ZIP sha256 한 줄을 더한다(나누지 않은 배포는 `<STAMP>.zip` 한 통). 서피스
+   Outlook 앱에는 보낼 별칭이 뜨지 않는다.
+6. **WSL Claude** — 사용자가 「보냈다」고 하면 HANDOFF 에 발송(시각·stamp·커밋·크기·조각 수)을 적고 `docs/TODO.md` 의 「다음 배포」
    항목을 닫아(지워) 커밋한다 — 실은 것의 기록은 그 커밋 메시지와 런북 7장이다. 이 기록 커밋은 다음 푸시 때 함께
    올린다(확인 뒤).
 
