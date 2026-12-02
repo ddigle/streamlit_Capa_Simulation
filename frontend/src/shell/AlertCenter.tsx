@@ -1,8 +1,8 @@
 // Purpose: 알림 칸 — 오른쪽 아래 알림창(맨 앞에 단계 글자 — 색만으로 가르지 않음) · 머리 Alarm 패널(쌓인 줄 · 해소 표지 · 딸린 표와 CSV).
 // 글은 서버가 지은 그대로(alerts 표지)이고 칸 글은 지금 알림 칸 글 표다.
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { AlertTable } from '../api/types.ts'
-import { TOAST_MS, useAlerts, alertsStore, type AlarmRow } from '../state/alerts.ts'
+import { TOAST_MS, keptToasts, useAlerts, alertsStore, type AlarmRow } from '../state/alerts.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { fill } from './PageTabs.tsx'
 
@@ -101,18 +101,24 @@ function Row(props: {
 export type PopupRules = { ms: Readonly<Record<string, number>>; limit: number }
 
 /** 알림창 — 지금 alert_center 규칙: 칸마다 제 단계 시간(안내 8초 · 그 밖 15초) 뒤 걷히고, 새 칸이 와도 앞 칸의 시계를 다시
- *  세우지 않는다. 한꺼번에 서는 칸은 상한(3)까지 — 넘치면 오래된 칸부터 걷는다(좁은 창에서도 같은 상한). */
+ *  세우지 않는다. 한꺼번에 서는 칸은 상한(3)까지 — 넘치면 단계가 가장 낮은 칸, 같은 단계면 먼저 선 칸부터 걷고(UI-NTF-01), 방금
+ *  누른 동작의 결과 칸은 제 시간 동안 넷째 칸으로 남는다(좁은 창에서도 같은 상한). */
 export function AlertToasts(props: { levels: Record<string, string>; popups?: PopupRules | undefined }) {
   const rows = useAlerts((state) => state.rows)
   const toasts = useAlerts((state) => state.toasts)
+  const result = useAlerts((state) => state.result)
   const limit = props.popups?.limit ?? 3
   const rules = props.popups?.ms
   const [timers] = useState(() => new Map<string, number>())
+  const kept = useMemo(
+    () => keptToasts(toasts, (id) => rows.find((row) => row.id === id)?.level ?? 'info', limit, result),
+    [toasts, rows, limit, result],
+  )
   useEffect(() => {
     const store = alertsStore.getState()
-    // 넘친 칸 — 오래된 것부터 걷는다(지금 showPopup 의 상한).
-    if (toasts.length > limit) {
-      for (const id of toasts.slice(0, toasts.length - limit)) store.dismiss(id)
+    // 넘친 칸 — 지금 showPopup 의 상한(overflowVictim).
+    if (kept.length < toasts.length) {
+      for (const id of toasts) if (!kept.includes(id)) store.dismiss(id)
       return
     }
     for (const id of toasts) {
@@ -132,7 +138,7 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
       window.clearTimeout(timer)
       timers.delete(id)
     }
-  }, [toasts, rows, limit, rules, timers])
+  }, [toasts, kept, rows, rules, timers])
   useEffect(
     () => () => {
       for (const timer of timers.values()) window.clearTimeout(timer)
@@ -140,10 +146,7 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
     },
     [timers],
   )
-  const shown = toasts
-    .slice(-limit)
-    .map((id) => rows.find((row) => row.id === id))
-    .filter((row): row is AlarmRow => !!row)
+  const shown = kept.map((id) => rows.find((row) => row.id === id)).filter((row): row is AlarmRow => !!row)
   return (
     <div className="capa-toasts" aria-live="polite" data-testid="capa-toasts">
       {shown.map((row) => (

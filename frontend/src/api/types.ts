@@ -60,6 +60,8 @@ export type AlertNote = {
   tables?: AlertTable[]
   /** 「그 화면으로」 가 그 화면에 닿은 뒤 넘길 대상(지금 alerts.GotoTarget — 종류 · 시나리오 · 리비전). */
   target?: GotoTarget
+  /** 방금 누른 동작의 결과인가(지금 flash 칸 알림 — 알림창 넷째 칸). 없으면 사건 알림의 FL-01 ~ FL-04 코드로 가른다. */
+  flash?: boolean
 }
 
 export type ConditionRow = {

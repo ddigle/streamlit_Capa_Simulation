@@ -35,6 +35,8 @@ export type AlarmRow = {
 type AlertsState = {
   rows: readonly AlarmRow[]
   toasts: readonly string[]
+  /** 방금 누른 동작의 결과 칸(지금 alert_center `C.resultKey`) — 제 시간 동안 상한 위 한 칸이고 넘침 후보에서 빠진다. */
+  result: string | null
   seen: Readonly<Record<string, string>>
   ingest: (notes: readonly AlertNote[], page: { title: string; href: string }, now?: number) => void
   dismiss: (id: string) => void
@@ -64,6 +66,38 @@ export function kept(rows: readonly AlarmRow[], now: number): AlarmRow[] {
   return rows.filter((row) => row.at >= floor).slice(-LOG_LIMIT)
 }
 
+// 지금 alerts.FLASH_CODES — 방금 누른 동작의 결과 알림(flash 칸)의 코드.
+const FLASH_CODE = /^FL-0[1-4]$/
+
+/** 방금 누른 동작의 결과 알림인가 — 표지(`flash`)가 있으면 그것, 없으면 사건 알림의 flash 코드. */
+export function isFlash(note: AlertNote): boolean {
+  return note.flash ?? (note.kind === 'event' && FLASH_CODE.test(note.code))
+}
+
+const LEVEL_RANK: Readonly<Record<string, number>> = { info: 0, check: 1, action: 2, error: 3 }
+
+/** 알림창에 남길 칸(쌓인 차례 그대로) — 지금 alert_center `overflowVictim`: 상한을 넘으면 단계가 가장 낮은 칸, 같은 단계면 먼저
+ *  선 칸부터 걷는다. 방금 누른 동작의 결과 칸(`result`)은 걷지 않고 상한 위 한 칸으로 선다. */
+export function keptToasts(
+  toasts: readonly string[],
+  levelOf: (id: string) => string,
+  limit: number,
+  result: string | null,
+): string[] {
+  const staying = [...toasts]
+  const extra = result !== null && staying.includes(result) ? 1 : 0
+  while (staying.length > limit + extra) {
+    let victim: string | null = null
+    for (const id of staying) {
+      if (id === result) continue
+      if (victim === null || (LEVEL_RANK[levelOf(id)] ?? 0) < (LEVEL_RANK[levelOf(victim)] ?? 0)) victim = id
+    }
+    if (victim === null) break
+    staying.splice(staying.indexOf(victim), 1)
+  }
+  return staying
+}
+
 let counter = 0
 function newId(now: number): string {
   counter += 1
@@ -74,11 +108,13 @@ export function createAlertsStore(storage = true) {
   return createStore<AlertsState>()((set, get) => ({
     rows: storage ? kept(load<AlarmRow[]>(LOG_KEY, []), Date.now()) : [],
     toasts: [],
+    result: null,
     seen: storage ? load<Record<string, string>>(SEEN_KEY, {}) : {},
     ingest: (notes, page, now = Date.now()) => {
       let rows = [...get().rows]
       const seen = { ...get().seen }
       const toasts = [...get().toasts]
+      let result = get().result
       let changed = false
       for (const note of notes) {
         const key = `${note.code}|${note.scope ?? ''}`
@@ -142,6 +178,8 @@ export function createAlertsStore(storage = true) {
           read: false,
         })
         toasts.push(id)
+        // 새 결과가 서면 앞 결과는 보통 칸(넘침 후보)이 된다.
+        if (isFlash(note)) result = id
         changed = true
       }
       if (!changed) return
@@ -150,9 +188,10 @@ export function createAlertsStore(storage = true) {
         save(LOG_KEY, trimmed)
         save(SEEN_KEY, seen)
       }
-      set({ rows: trimmed, seen, toasts })
+      set({ rows: trimmed, seen, toasts, result })
     },
-    dismiss: (id) => set({ toasts: get().toasts.filter((item) => item !== id) }),
+    dismiss: (id) =>
+      set({ toasts: get().toasts.filter((item) => item !== id), result: get().result === id ? null : get().result }),
     readAll: () => {
       const rows = get().rows.map((row) => (row.read ? row : { ...row, read: true }))
       if (storage) save(LOG_KEY, rows)

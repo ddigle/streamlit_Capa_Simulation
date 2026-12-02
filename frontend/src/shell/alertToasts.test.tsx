@@ -34,7 +34,7 @@ describe('알림창', () => {
     expect(codes).toEqual(['FL-02'])
   })
 
-  it('경고 · 오류는 15초, 상한 3칸을 넘으면 오래된 칸부터 걷는다', () => {
+  it('경고 · 오류는 15초, 상한 3칸을 넘으면 단계가 가장 낮은 칸부터 걷는다(UI-NTF-01)', () => {
     const view = render(<AlertToasts levels={{}} popups={RULES} />)
     act(() =>
       alertsStore
@@ -42,10 +42,39 @@ describe('알림창', () => {
         .ingest([note('A', 'error'), note('B', 'check'), note('C', 'info'), note('D', 'action')], { title: '', href: '' }),
     )
     const codes = () => [...view.container.querySelectorAll('.capa-toast')].map((node) => node.getAttribute('data-code'))
-    expect(codes()).toEqual(['B', 'C', 'D'])
+    expect(codes()).toEqual(['A', 'B', 'D'])
     act(() => vi.advanceTimersByTime(9000))
-    expect(codes()).toEqual(['B', 'D'])
+    expect(codes()).toEqual(['A', 'B', 'D'])
     act(() => vi.advanceTimersByTime(7000))
     expect(codes()).toEqual([])
+  })
+
+  it('알림 하나와 확인 필요 셋이 함께 서면 알림을 걷는다 — 같은 단계면 먼저 선 칸부터', () => {
+    const view = render(<AlertToasts levels={{}} popups={RULES} />)
+    const state = (code: string, level: AlertNote['level']): AlertNote => ({ ...note(code, level), kind: 'state', active: true, fp: code })
+    act(() =>
+      alertsStore
+        .getState()
+        .ingest([state('RS-02', 'check'), state('RS-07', 'check'), state('RS-05', 'check'), state('RS-04', 'info')], { title: '', href: '' }),
+    )
+    const codes = () => [...view.container.querySelectorAll('.capa-toast')].map((node) => node.getAttribute('data-code'))
+    expect(codes()).toEqual(['RS-02', 'RS-07', 'RS-05'])
+    act(() => alertsStore.getState().ingest([note('X', 'check')], { title: '', href: '' }))
+    expect(codes()).toEqual(['RS-07', 'RS-05', 'X'])
+  })
+
+  it('방금 누른 동작의 결과 칸은 넘침에서 걷지 않고 넷째 칸으로 선다', () => {
+    const view = render(<AlertToasts levels={{}} popups={RULES} />)
+    const codes = () => [...view.container.querySelectorAll('.capa-toast')].map((node) => node.getAttribute('data-code'))
+    act(() => alertsStore.getState().ingest([note('A', 'check'), note('B', 'check'), note('C', 'check')], { title: '', href: '' }))
+    act(() => alertsStore.getState().ingest([note('FL-01', 'info')], { title: '', href: '' }))
+    expect(codes()).toEqual(['A', 'B', 'C', 'FL-01'])
+    act(() => alertsStore.getState().ingest([note('D', 'check')], { title: '', href: '' }))
+    expect(codes()).toEqual(['B', 'C', 'FL-01', 'D'])
+    // 결과 칸이 제 시간(안내 8초)에 걷히면 상한은 다시 세 칸이다.
+    act(() => vi.advanceTimersByTime(8500))
+    expect(codes()).toEqual(['B', 'C', 'D'])
+    act(() => alertsStore.getState().ingest([note('E', 'info')], { title: '', href: '' }))
+    expect(codes()).toEqual(['B', 'C', 'D'])
   })
 })
