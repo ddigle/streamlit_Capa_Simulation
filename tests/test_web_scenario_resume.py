@@ -149,6 +149,9 @@ def test_a_reload_resumes_the_tab_on_the_revision_its_unsaved_edit_stands_on(hos
     assert stray["meta"]["revision"] == other and stray["meta"]["period"] == preset
     # 빈 resume(적어 둔 것이 없는 탭)도 편집본으로 선다.
     assert _status(host, "?resume=")["meta"]["revision"] == other
+    # 꼴이 깨진 조회기간 힌트는 버리고 프리셋이다(첫 상태가 422 로 막히지 않는다).
+    broken = _status(host, f"?resume=revision:{other}&resume_from=2026xx&resume_to=202613")
+    assert broken["meta"]["revision"] == other and broken["meta"]["period"] == preset
 
     # 다른 탭(탭 복제 — 새 표지)과 서버가 모르는 탭은 공식버전이다.
     assert _status(host, "?resume=", tab=OTHER_TAB)["meta"]["revision"] == official

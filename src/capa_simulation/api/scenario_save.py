@@ -155,7 +155,17 @@ def resume_source(query: Mapping[str, str]) -> tuple[Any, str | None, str | None
     if query.get(RESUME_QUERY) == f"revision:{held.revision_id}":
         start = query.get(RESUME_FROM) or None
         end = query.get(RESUME_TO) or None
+        # 꼴이 깨진 힌트(손으로 고친 탭 저장소 등)는 버리고 프리셋 — 첫 상태가 422 로 막혀 탭이 서지
+        # 못하는 일이 없게.
+        if not all(_month_text(value) for value in (start, end) if value is not None):
+            start = end = None
     return SourceRef("draft", held.edit_id), start, end
+
+
+def _month_text(value: str) -> bool:
+    """「YYYYMM」 · 「YYYY-MM」 꼴의 달인가(`calc_entry._month` 가 받는 꼴)."""
+    digits = value.replace("-", "").strip()
+    return digits.isdigit() and len(digits) == 6 and 1 <= int(digits[4:]) <= 12
 
 
 def merged_active(item: ScenarioEdit, edit: ScenarioEdit | None = None) -> dict[str, Any]:
