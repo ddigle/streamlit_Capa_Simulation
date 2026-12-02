@@ -11,8 +11,11 @@ import { useDocumentTheme } from '../../charts/theme.ts'
 import { postPrintNote } from '../../space/api.ts'
 import type { IslandEvent, ModuleLoader } from '../../space/bridge.ts'
 import { SpaceIsland } from '../../space/SpaceIsland.tsx'
-import { appStore } from '../../state/app.ts'
+import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
+import { sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
+import { useShellStatus } from '../../api/queries.ts'
+import { ProcessPicker } from '../calculation_result/ProcessPicker.tsx'
 import {
   applyPath,
   refusalText,
@@ -109,6 +112,10 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     return changedCount(floorDraft, savedDraft(floorEditor.data), floorEditor.data) > 0
   }, [floorDraft, floorEditing, floorEditor.data])
   const theme = useDocumentTheme()
+  // 공용 공정 값(B7) — 이 화면 선택지에 있는 것만 서버가 도면에 건다(지금 render_process_filter · _space_rows).
+  const processes = useSharedProcess((state) => state.values)
+  const processOrigin = useSharedProcess((state) => state.origin)
+  const [picking, setPicking] = useState(false)
   // 주소 낱말 `?floor=` 를 연 층에 맞춘다 — 탭을 옮겼다 돌아오면(<Activity> 가 효과를 다시 돌린다) 껍데기가 화면 path 만
   // 적은 주소에 연 층을 다시 단다(새로고침 · 즐겨찾기로 그 층이 열린다 — 지금 화면 FLOOR_PARAM).
   useEffect(() => {
@@ -127,8 +134,10 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       compare: compare && !editing,
       arrival: arrival && !editing && target.scope === 'floor',
       openConfirm: floorPending,
+      processes,
+      origin: processOrigin,
     }),
-    [theme, target, editing, asOf, basis, off, compare, arrival, floorPending],
+    [theme, target, editing, asOf, basis, off, compare, arrival, floorPending, processes, processOrigin],
   )
   const focusQuery = focus && target.scope === 'floor' && focus.floor === target.floor && !editing ? focus : null
   const assets = useEditorAssets()
@@ -137,8 +146,36 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const call = drawing.data?.editor
   const epoch = typeof call?.data['epoch'] === 'string' ? call.data['epoch'] : null
   const canEdit = meta?.toggles.edit.visible !== false
-  const view = useScreenView({ theme, asOf, basis, off, compare: compare && !editing, arrival: false }, true)
+  const view = useScreenView(
+    { theme, asOf, basis, off, compare: compare && !editing, arrival: false, processes, origin: processOrigin },
+    true,
+  )
   const screen = view.data?.screen
+  const processRow = view.data?.process
+  // 조회 조건 패널에 공용 공정 줄을 알린다 — 공통 줄(시나리오 · 조회기간)은 껍데기 상태 줄 그대로, 그 뒤에 공정 줄(설비 시나리오
+  // 줄은 껍데기가 공통 줄 뒤 · 공정 줄 앞에 끼운다 — 지금 패널 차례).
+  const revision = useApp((state) => state.revision)
+  const period = useApp((state) => state.period)
+  const shell = useShellStatus({ revision, period })
+  const baseConditions = shell.data?.conditions
+  useEffect(() => {
+    if (!processRow || !baseConditions) return
+    appStore.getState().noteConditions(SCREEN, {
+      ...baseConditions,
+      rows: [...baseConditions.rows.filter((row) => row.slug === 'scenario' || row.slug === 'period'), processRow],
+    })
+  }, [processRow, baseConditions])
+  // 조회 조건 패널의 「공정」 칸(껍데기가 그린 단추)을 누르면 이 화면이 공용 공정 판을 띄운다 — 보일 때만 귀 기울인다.
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const found = (event.target as Element | null)?.closest?.('[data-key="sidebar_process_field"]')
+      if (!found) return
+      event.preventDefault()
+      setPicking(true)
+    }
+    document.addEventListener('click', onClick)
+    return () => document.removeEventListener('click', onClick)
+  }, [])
   const summary = useDraftSummary(canEdit && Boolean(meta))
   // 배치 편집본이 미저장 ↔ 저장됨으로 바뀌면 사이드바 설비 시나리오 줄 배지 · 머리 띠 꼬리를 다시 묻는다(3차 eq-scenario).
   const draftPending = summary.data?.pending
@@ -424,6 +461,19 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           {conditions}
         </div>
       )}
+      {picking && processRow && !processRow.disabled ? (
+        <ProcessPicker
+          texts={processRow.picker}
+          options={processRow.options}
+          labels={processRow.texts}
+          selected={processRow.selected}
+          onApply={(chosen) => {
+            sharedProcessStore.getState().applyFromScreen(chosen, processRow.options, processRow.screen)
+            setPicking(false)
+          }}
+          onClose={() => setPicking(false)}
+        />
+      ) : null}
       {panel}
       {saveError ? <StNotice kind="error" text={saveError} testId="capa-space-save-error" /> : null}
       {meta?.rebuilt ? <StNotice kind="warning" text={meta.rebuilt} /> : null}

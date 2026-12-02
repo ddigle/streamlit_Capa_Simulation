@@ -596,6 +596,7 @@ def view_route(request: Request) -> JSONResponse:
         # 무거운 import 는 처리기 안(데우기 잠금 뒤 — `space_editor._answer`).
         from capa_simulation.api.app import served_meta
         from capa_simulation.api.space_draft import open_draft
+        from capa_simulation.api.space_editor import process_condition
 
         context = _context(request)
         opened = open_draft(context, create=False)
@@ -603,8 +604,15 @@ def view_route(request: Request) -> JSONResponse:
         made = screen_view(
             context, compare=request.query_params.get("compare") == "1", pending=pending
         )
+        query = request.query_params
         return {
             **made,
+            # 조회 조건 패널의 공용 공정 줄(B7 — 화면이 껍데기에 알린다).
+            "process": process_condition(
+                context,
+                shared=tuple(word for word in query.getlist("process") if word),
+                origin=query.get("origin") or None,
+            ),
             "meta": {
                 **served_meta(),
                 "today": context.today.isoformat(),

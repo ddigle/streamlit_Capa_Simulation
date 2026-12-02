@@ -68,6 +68,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.alerts",
     "capa_simulation.api.app",
     "capa_simulation.api.calc_entry",
+    "capa_simulation.api.calculation_result_view",
     "capa_simulation.api.equipment_scenarios",
     "capa_simulation.api.space_draft",
     "capa_simulation.api.space_editor",
@@ -80,6 +81,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.components.equipment_save_fields",
     "capa_simulation.components.grid_shared",
     "capa_simulation.components.literal_markdown",
+    "capa_simulation.components.process_field",
     "capa_simulation.components.saved_note",
     "capa_simulation.components.space_floor_layout",
     "capa_simulation.components.space_floor_list",
@@ -309,6 +311,9 @@ class SpaceContext:
     choice: ColorChoice
     all_status: pd.DataFrame
     rows: dict[str, Any] = field(default_factory=dict)
+    # 공용 공정 칸(B7) — 이 화면 선택지(원본 공정소분류)와 거는 공정(빈 튜플 = 전체).
+    process_options: tuple[str, ...] = ()
+    processes: tuple[str, ...] = ()
 
 
 def _choice(
@@ -345,9 +350,11 @@ def open_context(
     as_of: date | None,
     basis: str | None,
     off_groups: frozenset[str] = frozenset(),
+    shared: tuple[str, ...] = (),
 ) -> SpaceContext:
     """요청 하나의 재료 — 세션 · 저장본 · 기준일 · 색 기준 · 층 행 가르기(`_space_rows` 와 같은
-    규칙)."""
+    규칙). `shared` 는 공용 공정 값(질의 `process`) — 이 화면 선택지에 있는 것만 건다(지금
+    `shared_process.applied` — 하나도 없으면 전체)."""
     from capa_simulation.persistence.equipment_cache import (
         load_floor_layout_canvases,
         load_floor_states,
@@ -380,12 +387,19 @@ def open_context(
         choice=_choice(basis, all_status, off_groups),
         all_status=all_status,
     )
-    context.rows = _space_rows(all_status)
+    options = tuple(
+        dict.fromkeys(str(value) for value in all_status["공정소분류"].dropna().drop_duplicates())
+    )
+    held = set(shared)
+    context.process_options = options
+    context.processes = tuple(value for value in options if value in held)
+    context.rows = _space_rows(all_status, context.processes)
     return context
 
 
-def _space_rows(status: pd.DataFrame) -> dict[str, Any]:
-    """기준일 상태 표를 도면 자리로 가른다 — 화면 `_space_rows`(공정 필터 없음)와 같은 규칙."""
+def _space_rows(status: pd.DataFrame, processes: tuple[str, ...] = ()) -> dict[str, Any]:
+    """기준일 상태 표를 공용 공정 필터로 거르고 도면 자리로 가른다 — 화면 `_space_rows` 와 같은
+    규칙(`processes` 가 비면 전체)."""
     import pandas as pd
 
     from capa_simulation.services.equipment_contract import (
@@ -397,6 +411,8 @@ def _space_rows(status: pd.DataFrame) -> dict[str, Any]:
 
     valid = set(FLOOR_KEYS)
     space = status.copy()
+    if processes:
+        space = space.loc[space["공정소분류"].isin(processes)]
     supported = pd.Series(
         [
             (building, floor) in valid
@@ -475,6 +491,68 @@ def _floor_viewer_inputs(
     return tuple(marks), labels, items, roster, stack
 
 
+def filter_mark(context: SpaceContext, *, emptied: bool = False) -> str:
+    """도구 줄 요약 맨 앞 표지 — 공정 필터가 걸렸다는 것과, 그 때문에 층이 비었으면 그 말(화면
+    `_filter_mark` 와 같은 글). 필터가 없으면 빈 글이다."""
+    if not context.processes:
+        return ""
+    return f"공정 필터 {len(context.processes)}개 · " + ("필터로 0대 · " if emptied else "")
+
+
+# 공용 공정 값의 출처 이름(지금 화면 `SHARED_PROCESS_SCREEN`) — 다른 화면의 「Space 에서」.
+SHARED_PROCESS_SCREEN: Final = "Space"
+
+
+def process_condition(
+    context: SpaceContext, *, shared: tuple[str, ...] = (), origin: str | None = None
+) -> dict[str, Any]:
+    """조회 조건 패널의 공용 공정 줄(B7 — 지금 `render_process_filter(…, screen="Space")` 의 이름 ·
+    값 「전체 n공정」 · 「Mold 외 2개」 · 출처 「… 에서」 · 아이콘 · 풍선). 글자는 원본
+    공정소분류다(표시명 없음 — 2026-10-24 D10 · D11). 판 글은 산출 결과와 같은 공용 판 글이다."""
+    from capa_simulation.api.calculation_result_view import PICKER_TEXTS
+    from capa_simulation.components.process_field import (
+        FIELD_LABEL,
+        filter_value,
+        first_and_rest,
+        origin_status,
+    )
+
+    options = context.process_options
+    hits = list(context.processes)
+    held = set(options)
+    gone = [value for value in shared if value not in held]
+    source = origin if hits and origin and origin != SHARED_PROCESS_SCREEN else None
+    status = origin_status(source)
+    return {
+        "slug": "process",
+        "name": FIELD_LABEL,
+        "screen": SHARED_PROCESS_SCREEN,
+        "status": None if status is None else {"text": status},
+        "value": first_and_rest(hits) if hits else filter_value(hits, options, str),
+        "icon": "filter_alt_off" if gone and not hits else "filter_alt",
+        "pending": False,
+        "disabled": not options,
+        "accent": bool(hits),
+        "help": " · ".join(hits) if len(hits) >= 2 else None,
+        "options": list(options),
+        "texts": list(options),
+        "selected": hits,
+        "missing": gone,
+        "picker": {"title": FIELD_LABEL, "icon": "filter_alt", **PICKER_TEXTS},
+    }
+
+
+def _floor_units_before_filter(context: SpaceContext, key: FloorKey) -> bool:
+    """공정 필터를 걸기 전 그 층에 배치 · 미배치로 셀 호기가 있는가(화면
+    `_floor_units_before_filter` 와 같은 규칙) — 요약의 0대가 필터 때문인지 가른다."""
+    status = context.all_status
+    on_floor = status["동"].eq(key[0]).fillna(False).astype(bool) & status["층"].eq(key[1]).fillna(
+        False
+    ).astype(bool)
+    wanted = status["레이아웃표시"].eq("Y").fillna(False).astype(bool)
+    return bool((on_floor & wanted & ~_exited_mask(status)).any())
+
+
 def _floor_summary(context: SpaceContext, key: FloorKey, floor_equipment: pd.DataFrame) -> str:
     """도구 줄 한 줄 요약(배치 · 미배치 · 점유율 · 층 미정 미배치) — 화면 층 요약과 같은 글."""
     from capa_simulation.components.space_layout import equipment_unit_total, occupancy_ratio
@@ -499,6 +577,13 @@ def _floor_summary(context: SpaceContext, key: FloorKey, floor_equipment: pd.Dat
             f"{with_topic_particle(_units(equipment_unit_total(unplaced.loc[unknown_here])))}"
             " 배치 편집 미배치 칸에"
         )
+    if context.processes:
+        emptied = (
+            floor_counted.empty
+            and floor_unplaced.empty
+            and _floor_units_before_filter(context, key)
+        )
+        summary = filter_mark(context, emptied=emptied) + summary
     return summary
 
 
@@ -716,6 +801,7 @@ def _fab_parts(context: SpaceContext, *, compare: bool) -> dict[str, Any]:
     )
     if inactive_units > 0:
         summary += f" · 비활성 층 {_units(inactive_units)}"
+    summary = filter_mark(context) + summary
     fab_profile, fab_stored = load_fab_layout(context.database)
     fab_canvas, fab_marks = effective_fab_layout(fab_profile, fab_stored)
     shown = set(rows["space"][EQUIPMENT_ID_COLUMN].dropna().astype(str))
@@ -741,12 +827,12 @@ def _fab_parts(context: SpaceContext, *, compare: bool) -> dict[str, Any]:
 
 
 def _unconfirmed(context: SpaceContext) -> int:
-    """FAB 도구 줄 「미확인 N대」 — 오늘 기준 미확인 설비 수(공식 세션 · 공정 필터 없음)."""
+    """FAB 도구 줄 「미확인 N대」 — 오늘 기준 미확인 설비 수(공용 공정 필터를 따른다)."""
     from capa_simulation.services.schedule_confirmation import UNCONFIRMED, confirmation_counts
     from capa_simulation.services.simulation_cache import get_schedule_confirmation_issues
 
     issues = get_schedule_confirmation_issues(context.equipment, today=context.today)
-    return int(confirmation_counts(issues, processes=None)[UNCONFIRMED])
+    return int(confirmation_counts(issues, processes=context.processes or None)[UNCONFIRMED])
 
 
 def fab_view(
@@ -1302,6 +1388,7 @@ def _context_from(request: Request) -> SpaceContext:
         as_of=parse_day(query.get("asOf"), name="asOf"),
         basis=query.get("basis") or None,
         off_groups=frozenset(word for word in query.getlist("off") if word),
+        shared=tuple(word for word in query.getlist("process") if word),
     )
 
 

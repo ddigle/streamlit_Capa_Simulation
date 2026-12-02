@@ -2,6 +2,7 @@
 // 상자 · 층 사용 편집표, 그리고 쓰기(적용 · 배치 저장 · 버리기 · 층 사용 저장). 키 꼴은 ['space', 무엇, 인자](frontend 5-2).
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
+import type { ConditionRow } from '../../api/types.ts'
 import type { EditorAssets, EditorCall } from '../../space/bridge.ts'
 import type { FloorEntry, ToggleMeta } from '../../space/api.ts'
 
@@ -16,6 +17,9 @@ export type SpaceConditions = {
   off: readonly string[]
   compare: boolean
   arrival: boolean
+  /** 공용 공정 값(B7 — 이 화면 선택지에 있는 것만 서버가 건다)과 그 값을 보낸 화면 이름(「… 에서」). */
+  processes?: readonly string[] | undefined
+  origin?: string | undefined
 }
 
 export type DrawingQuery = SpaceConditions & {
@@ -72,7 +76,25 @@ export type ScreenData = {
   exited: { icon: string; text: string; help: string } | null
 }
 
-export type ScreenView = { blocks: Record<string, unknown>; screen: ScreenData; meta: { today: string; asOf: string; basis: string } }
+/** 조회 조건 패널의 공용 공정 줄(서버 `space_editor.process_condition` — 지금 render_process_filter 글). */
+export type ProcessRow = ConditionRow & {
+  screen: string
+  accent: boolean
+  disabled: boolean
+  help: string | null
+  options: string[]
+  texts: string[]
+  selected: string[]
+  missing: string[]
+  picker: { title: string; icon: string; search: string; search_label: string; all: string; apply: string; none: string; count: string }
+}
+
+export type ScreenView = {
+  blocks: Record<string, unknown>
+  screen: ScreenData
+  process?: ProcessRow
+  meta: { today: string; asOf: string; basis: string }
+}
 
 export type TableRows = { columns: string[]; rows: unknown[][] }
 
@@ -150,6 +172,8 @@ function conditionParams(conditions: SpaceConditions): URLSearchParams {
   if (conditions.asOf) params.set('asOf', conditions.asOf)
   if (conditions.basis) params.set('basis', conditions.basis)
   for (const group of conditions.off) params.append('off', group)
+  for (const value of conditions.processes ?? []) params.append('process', value)
+  if (conditions.processes?.length && conditions.origin) params.set('origin', conditions.origin)
   return params
 }
 
