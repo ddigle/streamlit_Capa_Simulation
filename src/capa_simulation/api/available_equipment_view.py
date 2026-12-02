@@ -814,7 +814,7 @@ SETTINGS_TITLE: Final = "가용설비 설정"
 def cutoff_payload(opened: Opened) -> dict[str, Any]:
     """「가용설비 설정」 팝업 재료 — 저장된 표 · 지문 · 빠진 공정 · 잠금 · 등급."""
     from capa_simulation.auth import grades
-    from capa_simulation.components.cutoff_management import CUTOFF_SAVE_HELP
+    from capa_simulation.components.cutoff_management import CUTOFF_DAYS_HELP, CUTOFF_SAVE_HELP
     from capa_simulation.components.equipment_scenario_status import PREFERENCE_LOCK_MESSAGE
     from capa_simulation.components.equipment_settings_dialog import SETTINGS_HELP
     from capa_simulation.persistence.equipment_cache import load_process_cutoff
@@ -850,6 +850,8 @@ def cutoff_payload(opened: Opened) -> dict[str, Any]:
             "적어 둔 값은 그대로 둡니다."
         ),
         "rows": rows,
+        # 편집 표 머리 풍선(열 이름 → 글) — 지금 편집 표 칸 설정의 help 와 같은 글.
+        "column_help": {"Cutoff일수": CUTOFF_DAYS_HELP},
         "fingerprint": process_cutoff_fingerprint(stored),
         "missing": missing_cutoff_processes(processes, stored),
         "processes": processes,

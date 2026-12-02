@@ -120,9 +120,19 @@ def _note(note: Any, *, tab: str = "") -> dict[str, Any]:
     return out
 
 
-def _table(columns: Sequence[tuple[str, str]], rows: Sequence[Sequence[Any]]) -> dict[str, Any]:
+def _table(
+    columns: Sequence[tuple[str, str]],
+    rows: Sequence[Sequence[Any]],
+    *,
+    extra: Mapping[str, Mapping[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """표 자료 — `extra` 는 열 이름 → 더 싣는 칸(머리 풍선 `help` · 고름 선택지 `options` — 지금
+    표 칸 설정과 같은 글)."""
+    more = extra or {}
     return {
-        "columns": [{"name": name, "label": label} for name, label in columns],
+        "columns": [
+            {"name": name, "label": label, **more.get(name, {})} for name, label in columns
+        ],
         "rows": [list(row) for row in rows],
     }
 
@@ -457,14 +467,6 @@ def display_order_blocks(database: str) -> dict[str, Any]:
         for page in pages
     ]
     rule_columns = list(DISPLAY_ORDER_RULE_COLUMNS)
-    first = scopes[0] if scopes else None
-    if first is not None and first["tabs"]:
-        mask = validated["페이지 구분"].eq(first["page"]) & validated["탭 구분"].eq(
-            first["tabs"][0]
-        )
-        first_rows = _frame_rows(validated.loc[mask].reset_index(drop=True), rule_columns)
-    else:
-        first_rows = []
     clash_scopes = list(dict.fromkeys(f"{clash.page} › {clash.tab}" for clash in clashes))
     ad05 = alerts.state_note(
         "AD-05",
@@ -487,10 +489,8 @@ def display_order_blocks(database: str) -> dict[str, Any]:
         tab="표시순서 관리",
         pageless=True,
     )
-    labels = [(name, name) for name in rule_columns]
     all_columns = ["페이지 구분", "탭 구분", *rule_columns]
     return {
-        f"{VIEW}/display_order.table": _table(labels, first_rows),
         f"{VIEW}/display_order.rules": {
             **_table([(name, name) for name in all_columns], _frame_rows(validated, all_columns)),
             "scopes": scopes,
@@ -683,6 +683,7 @@ def source_quality_blocks(database: str, source: calc_entry.CalcSource | None) -
                 (screen.GRADE_COLUMN, screen.GRADE_COLUMN),
             ],
             out_rows,
+            extra={screen.GRADE_COLUMN: {"help": screen.grade_help()}},
         ),
         f"{key}.caption": {
             "items": [lead, SOURCE_QUALITY_ROWS.format(n=f"{rows:,}")],
@@ -763,6 +764,7 @@ def process_group_blocks(database: str, processes: Sequence[str]) -> dict[str, A
         f"{VIEW}/process_group.table": _table(
             [(PROCESS_GROUP_COLUMNS[0], "공정"), (PROCESS_GROUP_COLUMNS[1], PROCESS_GROUP_LABEL)],
             _frame_rows(table, list(PROCESS_GROUP_COLUMNS)),
+            extra={PROCESS_GROUP_COLUMNS[1]: {"options": list(PROCESS_GROUPS)}},
         ),
         f"{VIEW}/process_group.heading": heading,
     }

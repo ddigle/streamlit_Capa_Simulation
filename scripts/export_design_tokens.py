@@ -99,7 +99,9 @@ EXPORTED_CONSTANTS: tuple[str, ...] = (
 )
 # 뽑지 않는 대문자 대입과 그 까닭. 지금은 없다.
 SKIPPED_CONSTANTS: Mapping[str, str] = {
-    "STREAMLIT_CHART_THEMES": "새 서버가 그림 견본을 굽는 값(api/figures.py) — 화면 CSS 변수가 아니다",
+    "STREAMLIT_CHART_THEMES": (
+        "새 서버가 그림 견본을 굽는 값(api/figures.py) — 화면 CSS 변수가 아니다"
+    ),
 }
 
 # 테마 네 표 — (설정 표 경로, 생성물 칸 이름, CSS 앞머리).

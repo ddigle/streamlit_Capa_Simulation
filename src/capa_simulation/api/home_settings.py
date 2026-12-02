@@ -1073,10 +1073,14 @@ def blocks(data: Mapping[str, Any]) -> dict[str, Any]:
         },
     }
     if labels:
+        # 달 칸 머리 풍선 — React 는 같은 글(`threshold.month_help`)을 편집 표 전체 풍선으로 보인다.
         out[f"{BLOCK_PREFIX}threshold.table"] = {
             "columns": [
                 {"name": texts_["dimension"], "label": texts_["dimension"]},
-                *[{"name": label, "label": label} for label in labels],
+                *[
+                    {"name": label, "label": label, "help": texts_["threshold"]["month_help"]}
+                    for label in labels
+                ],
             ],
             "rows": [
                 [row_label, *[cells[index] for cells in threshold["monthly"]]]

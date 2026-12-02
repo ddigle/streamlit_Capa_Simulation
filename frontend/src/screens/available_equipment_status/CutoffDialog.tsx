@@ -145,6 +145,11 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
                 {TEXT.cutoffColumns.map((name) => (
                   <th key={name} scope="col">
                     {name}
+                    {data?.column_help?.[name] ? (
+                      <span className="capa-th-help" title={data.column_help[name]} data-help={data.column_help[name]}>
+                        <Icon name="help" />
+                      </span>
+                    ) : null}
                   </th>
                 ))}
                 {editable ? <th scope="col" aria-label={TEXT.cutoffRemove} /> : null}

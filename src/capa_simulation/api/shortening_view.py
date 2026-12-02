@@ -1289,7 +1289,13 @@ def board(opened: Opened, level_plan: Any, shown: Sequence[str], ask: Ask) -> di
                 if imminent.empty
                 else None
             ),
-            "table": None if imminent.empty else table_payload(imminent_view, placeholder=_EMPTY),
+            "table": (
+                None
+                if imminent.empty
+                else table_payload(
+                    imminent_view, placeholder=_EMPTY, helps={"구분": IMMINENT_KIND_HELP}
+                )
+            ),
             "kindHelp": IMMINENT_KIND_HELP,
         },
         "delayed": {"text": f"이행 지연 {_EMPTY}", "help": DELAYED_HELP},
@@ -1319,11 +1325,14 @@ def table_payload(
     *,
     number_formats: Mapping[str, str] | None = None,
     placeholder: str = "",
+    helps: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
-    """표 덩이 `{columns, rows}` — 칸마다 {value, text}(보일 글은 서버가 — 결정 4)."""
+    """표 덩이 `{columns, rows}` — 칸마다 {value, text}(보일 글은 서버가 — 결정 4). `helps` 는 열
+    머리 풍선(열 이름 → 글 — 지금 표 칸 설정의 help)."""
     import pandas as pd
 
     formats = number_formats or {}
+    tips = helps or {}
     numeric = {
         str(name): bool(pd.api.types.is_numeric_dtype(frame[name])) for name in frame.columns
     }
@@ -1333,6 +1342,7 @@ def table_payload(
             "label": str(name),
             "kind": "number" if numeric[str(name)] else "text",
             "align": "right" if numeric[str(name)] else "left",
+            **({"help": tips[str(name)]} if tips.get(str(name)) else {}),
         }
         for name in frame.columns
     ]

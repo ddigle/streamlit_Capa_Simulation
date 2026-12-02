@@ -140,6 +140,14 @@ def forget_cutoff_draft() -> None:
     discard_editor(_EDITOR_KEY)
 
 
+# 편집 표 `Cutoff일수` 칸 머리 풍선 — 새 서버 Cut-off 팝업 자료(`api/available_equipment_view`)도
+# 싣는다.
+CUTOFF_DAYS_HELP = (
+    "0 은 「달력 월 그대로」입니다. 비워 두는 것과 뜻이 다릅니다. 소수점은 "
+    "내림해 일 단위로 셉니다(35.8 → 35일) — 다른 화면은 그 일수로 적습니다."
+)
+
+
 def render_cutoff_management(
     repository: DuckDBEquipmentRepository,
     *,
@@ -320,10 +328,7 @@ def render_cutoff_management(
                         min_value=0.0,
                         step=0.5,
                         format="%.1f",
-                        help=(
-                            "0 은 「달력 월 그대로」입니다. 비워 두는 것과 뜻이 다릅니다. 소수점은 "
-                            "내림해 일 단위로 셉니다(35.8 → 35일) — 다른 화면은 그 일수로 적습니다."
-                        ),
+                        help=CUTOFF_DAYS_HELP,
                     ),
                 },
             )

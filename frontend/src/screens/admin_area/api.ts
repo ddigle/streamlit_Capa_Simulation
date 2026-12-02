@@ -11,7 +11,8 @@ export const ADMIN_KEY = [SCREEN, 'view'] as const
 export const DIAG_KEY = [SCREEN, 'diag'] as const
 
 export type RawTable = {
-  columns: { name: string; label: string }[]
+  /** 머리 풍선(help) · 고름 선택지(options)는 서버가 지금 표 칸 설정과 같은 글로 싣는다(있을 때만). */
+  columns: { name: string; label: string; help?: string; options?: string[] }[]
   rows: (string | number | null | { value: string | number | null; text: string })[][]
 }
 

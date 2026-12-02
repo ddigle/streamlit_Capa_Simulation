@@ -97,7 +97,6 @@ def test_the_view_serves_every_admin_block(host: Any) -> None:
         "admin_area/process_rename.available",
         "admin_area/process_rename.table",
         "admin_area/process_rename.heading",
-        "admin_area/display_order.table",
         "admin_area/display_order.rules",
         "admin_area/display_order.heading",
         "admin_area/process_group.table",

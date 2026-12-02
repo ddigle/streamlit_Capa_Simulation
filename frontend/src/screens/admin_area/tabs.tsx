@@ -24,7 +24,13 @@ export function toTable(raw: RawTable, height: TableBlock['height'] = 'content')
   )
   const columns = raw.columns.map((column, index) => {
     const numeric = rows.length > 0 && rows.every((row) => typeof row[index]?.value === 'number' || row[index]?.value === null)
-    return { name: column.name, label: column.label, kind: numeric ? 'number' : 'text', align: numeric ? ('right' as const) : ('left' as const) }
+    return {
+      name: column.name,
+      label: column.label,
+      kind: numeric ? 'number' : 'text',
+      align: numeric ? ('right' as const) : ('left' as const),
+      ...(column.help ? { help: column.help } : {}),
+    }
   })
   return { columns, rows, height }
 }
@@ -460,7 +466,7 @@ export function ProcessGroupTab(props: { blocks: Blocks }) {
   const absent = (heading.texts ?? []).some((text) => text.endsWith(' · 보유 공정 밖'))
   const columns: EditColumn[] = [
     { name: '공정', label: '공정', kind: 'text', readOnly: true, texts: heading.texts, help: absent ? heading.absent_help : null },
-    { name: '공정그룹', label: table?.columns[1]?.label ?? '라인 그룹', kind: 'select', options: heading.options },
+    { name: '공정그룹', label: table?.columns[1]?.label ?? '라인 그룹', kind: 'select', options: table?.columns[1]?.options ?? heading.options },
   ]
   return (
     <div className="adm-tab-body" data-key="admin_area_process_group">

@@ -59,6 +59,8 @@ export type CutoffPayload = {
   save_help: string
   fill_help: string
   rows: CutoffRow[]
+  /** 표 머리 풍선(열 이름 → 글) — 지금 편집 표 칸 설정의 help(「Cutoff일수」). */
+  column_help?: Record<string, string>
   fingerprint: string
   missing: string[]
   processes: string[]
