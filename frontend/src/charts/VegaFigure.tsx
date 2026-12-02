@@ -5,8 +5,10 @@
 // ④ 숨은 상자(폭 0)에서는 그리지 않고 보일 때 그리거나 한 번 다시 맞추기. 테마를 바꾸면 서버가 새 그림(색 · 설정)을 주고 감싸개는
 // 그것을 다시 그린다.
 // 바깥 틀은 떠난 탭을 <Activity hidden> 으로 살려 둔다 — 그린 상태는 effect 밖(ref)에 두고, 그림을 걷는(finalize) 것은 상자가
-// 문서에서 빠졌을 때(진짜 떠남)뿐이다(PlotlyFigure 와 같은 꼴).
+// 문서에서 빠졌을 때(진짜 떠남)와 그림 예산(shell/chartRetention — L05)이 숨은 화면의 그림만 걷을 때다(PlotlyFigure 와 같은 꼴 —
+// 다시 보이면 같은 그림 값으로 처음부터 다시 그린다).
 import { useEffect, useRef, useState } from 'react'
+import { chartReleases } from '../shell/chartRetention.ts'
 import './charts.css'
 import { CHART_TEXT, type ChartDrawn } from './PlotlyFigure.tsx'
 import { loadVega } from './vegaLoader.ts'
@@ -70,6 +72,14 @@ export async function vegaFontsReady(payload: VegaPayload): Promise<void> {
   }
 }
 
+/** 그림 예산이 숨은 동안 부르는 걷기 — 그린 그림이 있으면 엔진 view 를 걷고 칸을 비운다(걷었으면 참). */
+function releaseDrawing(current: Run, root: HTMLElement): boolean {
+  if (!current.drawn) return false
+  release(current)
+  root.replaceChildren()
+  return true
+}
+
 function release(current: Run) {
   try {
     current.result?.finalize()
@@ -107,6 +117,8 @@ export function VegaFigure(props: VegaFigureProps) {
     current.sync = () => {
       queue = queue.then(step).catch(() => {})
     }
+    // 그림 예산이 숨은 동안 부르는 걷기 — DOM 에 달아 둔다(숨으면 ref 가 떨어져도 칸은 문서에 남는다).
+    chartReleases.set(root, () => releaseDrawing(current, root))
 
     async function step(): Promise<void> {
       const wanted = current.payload

@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { holdsCharts, releaseCharts } from '../shell/chartRetention.ts'
 import { CHART_TEXT } from './PlotlyFigure.tsx'
 import { VegaFigure, vegaFontsReady } from './VegaFigure.tsx'
 import type { VegaEmbedOptions, VegaEngine, VegaPayload, VegaRow, VegaSpec, VegaView } from './vegaTypes.ts'
@@ -160,6 +161,33 @@ describe('Altair 그림 감싸개', () => {
     expect(fake.embed).toHaveBeenCalledTimes(1)
     view.unmount()
     expect(fake.finalize).toHaveBeenCalledTimes(1)
+  })
+
+  it('그림 예산(L05)이 숨은 화면의 그림만 걷으면 엔진 view 를 걷고, 다시 보이면 같은 그림을 처음부터 다시 그린다', async () => {
+    const fake = fakeEngine()
+    const same = payload('light')
+    const tree = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <section data-testid="screen">
+          <VegaFigure payload={same} label="그림" loadEngine={async () => fake.engine} />
+        </section>
+      </Activity>
+    )
+    const view = render(tree('visible'))
+    await resize(900)
+    view.rerender(tree('hidden'))
+    await resize(0)
+    const section = view.container.querySelector('section') as HTMLElement
+    expect(holdsCharts(section)).toBe(true)
+    expect(releaseCharts(section)).toBe(1)
+    expect(fake.finalize).toHaveBeenCalledTimes(1)
+    expect(section.querySelector('.capa-vega-plot')?.childElementCount).toBe(0)
+    // 이미 걷은 그림은 다시 걷지 않는다.
+    expect(releaseCharts(section)).toBe(0)
+    view.rerender(tree('visible'))
+    await resize(900)
+    expect(fake.embed).toHaveBeenCalledTimes(2)
+    expect(view.container.querySelector('.capa-vega')?.getAttribute('data-state')).toBe('drawn')
   })
 
   it('엔진을 못 받거나 그리기가 넘어지면 까닭 한 줄을 보이고 같은 그림은 다시 그리지 않는다', async () => {
