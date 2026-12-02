@@ -220,6 +220,7 @@ export default function ConstraintSimulation() {
   const draft = useDraftMarkText()
   const search = useMemo(
     () => conditionSearch({ revision, period }, conditions, theme, process),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies -- draft 는 conditionSearch 가 읽는 표지(계산 대상)다.
     [revision, period, conditions, theme, process, draft],
   )
   const view = useConstraintView(search, resolved)

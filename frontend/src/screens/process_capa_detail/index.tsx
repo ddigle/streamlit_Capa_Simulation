@@ -204,6 +204,7 @@ export default function ProcessCapaDetail() {
   const draft = useDraftMarkText()
   const search = useMemo(
     () => viewSearch({ revision, period }, ask, view, upeh, theme).toString(),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies -- draft 는 viewSearch 가 읽는 표지(계산 대상)다.
     [revision, period, ask, view, upeh, theme, draft],
   )
   const result = useProcessDetail(search, resolved)
