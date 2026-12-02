@@ -2,7 +2,7 @@
 // (useSyncExternalStore — 칸 하나 고침이 표 전체를 다시 그리지 않게, frontend 설계 7-3). 칸 번호 = 줄 × 값 칸 수 + 값 칸.
 // 보이는 값은 미리보기 → 서버 초안 → 양식 차례다(지금 egCellState 와 같다). 서버 초안 겹은 서버 답(patch · full)만 고치므로
 // 서버가 버리거나 받지 않은 op 의 미리보기는 겹을 걷으면 서버 값으로 돌아간다.
-import type { BadCell } from '../core/changes.ts'
+import { changeEntries, type BadCell, type ChangeEntry } from '../core/changes.ts'
 import { editText, formatValue, type CellValue, type Fmt } from '../core/format.ts'
 
 /** 그리드 글 표 — 서버가 짓는다(결정 4 — 지금 그리드 글 표 `services/edit_grid_texts.texts` + 보내기 상태 글). 브라우저는 `{n}` 만 채운다. */
@@ -183,6 +183,35 @@ export class GridStore {
       if (local ? local.bad : this.badCells.has(cell)) errors += 1
     }
     return { cells, rows: rows.size, errors }
+  }
+
+  /**
+   * 적용 전 변경 목록(표 도구 막대 서랍) — 서버 초안 ∪ 못 읽은 칸 ∪ 아직 답을 못 받은 미리보기 가운데 양식과 다른 칸을 보기 차례(rank — 원본 줄 →
+   * 보기 줄, 보기에 없으면 -1)로, 앞 limit 개와 전체 수. 미리보기 칸은 pending 이다(지금 서랍의 is-pending 과 같은 뜻 — 흐리게).
+   */
+  changeListing(rank: ArrayLike<number> | null, limit: number): { entries: (ChangeEntry & { pending: boolean })[]; total: number } {
+    const draft = new Map<number, CellValue>()
+    const bad = new Map<number, BadCell>()
+    const pending = new Set<number>()
+    const spots = new Set<number>([...this.draft.keys(), ...this.badCells.keys(), ...this.overlay.keys()])
+    for (const cell of spots) {
+      if (!this.dirtyAt(cell)) continue
+      const local = this.overlay.get(cell)
+      if (local) {
+        pending.add(cell)
+        if (local.bad) bad.set(cell, local.bad)
+        else draft.set(cell, local.value)
+        continue
+      }
+      const held = this.badCells.get(cell)
+      if (held) bad.set(cell, held)
+      else draft.set(cell, this.draft.get(cell) ?? null)
+    }
+    const listing = changeEntries(draft, bad, this.template, this.valueCount, rank, limit)
+    return {
+      entries: listing.entries.map((entry) => ({ ...entry, pending: pending.has(entry.row * this.valueCount + entry.col) })),
+      total: listing.total,
+    }
   }
 
   /** 화면 미리보기 — 서버 답 전에 칠하는 겹. 양식과 같은 값이면 고치지 않은 칸으로 보인다(서버 _state_of 와 같은 뜻). */

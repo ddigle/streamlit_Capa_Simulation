@@ -55,6 +55,7 @@
 }
 
 .cg-head-cell {
+  position: relative;
   font-weight: 700;
   background: var(--capa-surface-classification);
   cursor: pointer;
@@ -174,4 +175,361 @@
   box-sizing: border-box;
   border: 1px dashed var(--capa-accent);
   pointer-events: none;
+}
+
+/* 표 도구 막대 · 적용 전 변경 서랍 · 전체 화면 · 머리 풍선 — 지금 범용 그리드 eg_toolbar.css · eg_core.css(.eg-tip) 와 같은 꼴.
+   화면이 한 줄 꼴(작업 줄 오른쪽)로 세울 때는 칸 변수 --cg-toolbar-justify · --cg-toolbar-reserve · --cg-tb-height · --cg-tb-radius ·
+   --cg-tb-font 를 내려 준다(지금 edit_grid.one_line_style 의 --eg-* 와 같은 뜻). */
+.cg-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  justify-content: var(--cg-toolbar-justify, flex-start);
+  padding-left: var(--cg-toolbar-reserve, 0);
+}
+
+.cg-tb-find {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cg-tb-q {
+  box-sizing: border-box;
+  width: 140px;
+  height: var(--cg-tb-height, 28px);
+  padding: 0 8px;
+  border: 1px solid var(--capa-border-strong);
+  border-radius: var(--cg-tb-radius, 6px);
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font: inherit;
+  font-size: var(--cg-tb-font, 13px);
+  outline: none;
+}
+
+.cg-tb-q:focus {
+  border-color: var(--capa-accent);
+  box-shadow: 0 0 0 1px var(--capa-accent);
+}
+
+.cg-tb-q::placeholder {
+  color: var(--capa-text-muted);
+}
+
+.cg-tb-find:not(.has-q) .cg-tb-icon,
+.cg-tb-find:not(.has-q) .cg-tb-count {
+  display: none;
+}
+
+.cg-tb-count {
+  min-width: 48px;
+  font-size: 12px;
+  color: var(--capa-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cg-tb-btn {
+  box-sizing: border-box;
+  height: var(--cg-tb-height, 28px);
+  padding: 0 10px;
+  border: 1px solid var(--capa-border);
+  border-radius: var(--cg-tb-radius, 6px);
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font-family: var(--capa-font-family);
+  font-size: var(--cg-tb-font, 13px);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cg-tb-btn:hover {
+  background: var(--capa-surface-subtle);
+  border-color: var(--capa-border-strong);
+}
+
+.cg-tb-btn:focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: 1px;
+}
+
+.cg-tb-btn.is-off {
+  color: var(--capa-text-muted);
+  background: var(--capa-surface);
+  border-color: var(--capa-border);
+  cursor: default;
+}
+
+.cg-tb-btn[aria-pressed='true'] {
+  background: var(--capa-grid-selected-fill);
+  border-color: var(--capa-accent);
+}
+
+.cg-tb-btn.cg-tb-glyph {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--cg-tb-height, 28px);
+  min-width: var(--cg-tb-height, 28px);
+  padding: 0;
+  font-family: 'Material Symbols Rounded';
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}
+
+.cg-tb-icon {
+  min-width: 28px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+.cg-tb-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: var(--capa-border);
+}
+
+.cg-frame {
+  position: relative;
+  min-width: 0;
+}
+
+.cg-cell.is-match:not(.is-sel) {
+  background-color: var(--capa-grid-match-fill);
+}
+
+.cg-cell.is-match-now {
+  box-shadow: inset 0 0 0 2px var(--capa-grid-warn-line);
+}
+
+/* 머리 경계 — 끌어 폭 바꾸기 · 두 번 눌러 맞춤 */
+.cg-edge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  width: 5px;
+  height: 100%;
+  cursor: col-resize;
+}
+
+.cg-edge:hover {
+  background: var(--capa-accent);
+}
+
+.cg-frame.has-drawer .cg-scroll {
+  margin-right: calc(min(320px, 60%) + 6px);
+}
+
+.cg-drawer {
+  position: absolute;
+  z-index: 7;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(320px, 60%);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border: 1px solid var(--capa-border-strong);
+  border-radius: 6px;
+  background: var(--capa-surface);
+  overflow: hidden;
+}
+
+.cg-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 32px;
+  padding: 2px 4px 2px 8px;
+  border-bottom: 1px solid var(--capa-border-strong);
+  background: var(--capa-header-background);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cg-drawer-head .cg-tb-btn {
+  border-color: transparent;
+  background: transparent;
+}
+
+.cg-drawer-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.cg-chg {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--capa-border);
+}
+
+.cg-chg.is-pending {
+  opacity: 0.5;
+}
+
+.cg-chg-go {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--capa-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cg-chg-go:hover,
+.cg-chg-go:focus-visible {
+  background: var(--capa-surface-subtle);
+  outline: none;
+}
+
+.cg-chg-where {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--capa-text-muted);
+}
+
+.cg-chg-val {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cg-chg-old {
+  color: var(--capa-text-muted);
+}
+
+.cg-chg.is-bad .cg-chg-new {
+  color: var(--capa-grid-error-line);
+  font-weight: 700;
+}
+
+.cg-drawer-list .cg-chg-x {
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--capa-text-muted);
+}
+
+.cg-drawer-list .cg-chg-x:hover {
+  color: var(--capa-grid-error-line);
+  background: var(--capa-surface-subtle);
+}
+
+.cg-drawer-more,
+.cg-drawer-empty {
+  padding: 8px;
+  font-size: 12px;
+  color: var(--capa-text-muted);
+}
+
+.cg-tip {
+  position: absolute;
+  z-index: 8;
+  max-width: 360px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--capa-text);
+  color: var(--capa-surface);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: normal;
+  pointer-events: none;
+}
+
+.cg-tip[hidden] {
+  display: none;
+}
+
+/* 전체 화면 그릇 — 닫힌 동안은 보이지 않는 겉(제자리 블록), showModal() 로 열면 창 거의 전체(지금 .eg-dialog). */
+.cg-dialog:not([open]) {
+  display: block;
+  position: static;
+  inset: auto;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+}
+
+.cg-dialog[open] {
+  --cg-toolbar-justify: flex-start;
+  --cg-toolbar-reserve: 0;
+  --cg-tb-height: 28px;
+  --cg-tb-radius: 6px;
+  --cg-tb-font: 13px;
+  box-sizing: border-box;
+  width: calc(100vw - 16px);
+  height: calc(100vh - 16px);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 8px 10px 6px;
+  border: 1px solid var(--capa-border-strong);
+  border-radius: 8px;
+  background: var(--capa-surface-page);
+  color: var(--capa-text);
+  overflow: hidden;
+}
+
+.cg-dialog[open]::backdrop {
+  background: color-mix(in srgb, var(--capa-text) 40%, transparent);
+}
+
+.cg-dialog[open] .cg-root {
+  height: 100%;
+}
+
+.cg-dialog[open] .cg-frame {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.cg-dialog[open] .cg-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto !important;
+}
+
+@media print {
+  .cg-toolbar,
+  .cg-drawer {
+    display: none;
+  }
 }

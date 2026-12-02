@@ -1,6 +1,7 @@
 // 편집 표 바닥 — 범용 편집 표 부품(frontend 설계 7장). 줄 가상 스크롤(줄 높이 고정 · 창 높이만 잼) · 고정 칸 · 칸 · 범위 고르기 ·
 // 키보드 이동 · 칸 편집기 · 한글 입력 · 엑셀 TSV 복사 · 여러 칸 붙여넣기 · 지우기 · 채우기(Ctrl+D/R) · 되돌리기(Ctrl+Z/Y — 서버가
-// 정본) · 읽기 전용 · 상태 줄 요약.
+// 정본) · 읽기 전용 · 상태 줄 요약. `toolbar` 를 켜면 지금 범용 그리드의 표 도구 막대(찾기 · 되돌리기 · 칸 폭 맞춤 · 적용 전 서랍 ·
+// 전체 화면 — GridToolbar.tsx)와 머리 경계 끌기 · 두 번 눌러 맞춤이 선다. `valueHelp` 는 값 칸 머리 풍선(지금 eg_core egOnHeadOver).
 //
 // 한글(12장): 표가 초점을 가진 동안 숨은 입력 칸(<textarea>) 하나가 늘 초점을 쥐고 지금 칸 자리에 붙어 있다. 쉬는 동안 그 칸에는
 // 고른 빈 글자 하나가 들어 있어, 글쇠를 치거나 조합이 시작되면 그 글자를 덮어쓰며 같은 칸이 그대로 편집기가 된다 — 조합이 이 칸
@@ -25,15 +26,18 @@ import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { parseClipboard, toTsv } from '../core/clip.ts'
 import { fillByHandle, fillByKey, type FillPlan } from '../core/fill.ts'
 import { formatValue, parseInput } from '../core/format.ts'
-import { colAtX, columnLefts, defaultWidths, frozenCount } from '../core/layout.ts'
+import { colAtX, columnLefts, frozenCount } from '../core/layout.ts'
 import { composingKey, remembersEnter } from '../core/list/ime.ts'
 import { moveCell, shortcutLetter, tabMove, type Cell } from '../core/nav.ts'
 import { planPaste } from '../core/paste.ts'
 import { rectNorm, rectSpan, rectSize, type Rect } from '../core/rect.ts'
+import { searchCells, searchHas, searchIndex, searchNeedle, searchStep } from '../core/search.ts'
 import { summaryAdd, summaryStart, summaryText, type SummaryTexts } from '../core/summary.ts'
 import { nextSort, viewOrder, viewRank, type SortState } from '../core/view.ts'
+import { dragWidth } from '../core/width.ts'
 import type { OpSender, SenderStatus } from '../history/sender.ts'
 import type { GridStore, GridTexts, LocalCell } from '../model/store.ts'
+import { ChangesDrawer, CHANGES_LIMIT, DRAG_HIGH, DRAG_LOW, FIND_MS, findKeyAction, GridToolbar, tbFill, tbNumber, tbText, useColumnWidths, type DrawerEntry } from './GridToolbar.tsx'
 import './grid.css'
 
 export interface EditGridProps {
@@ -58,6 +62,12 @@ export interface EditGridProps {
   visibleRows?: Int32Array | null
   /** 상태 줄 맨 앞 편집 범위 글(지금 그리드 feed `scope` — 서버가 짓는다). */
   scope?: string | null
+  /** 표 도구 막대(찾기 · 되돌리기 · 칸 폭 맞춤 · 적용 전 서랍 · 전체 화면)를 세운다 — 지금 범용 그리드와 같은 꼴. */
+  toolbar?: boolean
+  /** 값 칸 머리 풍선(서버 껍데기 valueHelp — 예 UPEH 「Main 행은 UPEH, MI 행은 ST(분)」). 없으면 머리 풍선은 「이름 · 눌러서 정렬」. */
+  valueHelp?: string | null
+  /** 칸 폭 저장 열쇠의 호스트 이름(표마다 브라우저 저장 — 지금 widthStoreKey). 없으면 표 이름. */
+  widthHost?: string
 }
 
 // 줄 높이 — 범용 편집 그리드 30px(tokens MONTH_GRID_ROW_HEIGHT_PX). 머리 줄도 같은 높이.
@@ -75,6 +85,10 @@ const TRAILING_ENTER_MS = 80
 const IDLE_TEXT = ' '
 // 값이 글인 형식(파이썬 `TEXT_KINDS`) — 정렬 때 수가 아니라 한국어 자연 차례로 견준다.
 const TEXT_KINDS: readonly string[] = ['text', 'suggest']
+// 머리 풍선 지연 — 껍데기 스타일 `--capa-tip-delay` 를 못 읽을 때(지금 eg_core EG_TIP_MS).
+const TIP_MS = 1000
+const TIP_VARIABLE = '--capa-tip-delay'
+const NO_MATCH = new Int32Array(0)
 
 type EditMode = 'enter' | 'edit'
 
@@ -125,10 +139,13 @@ interface RowProps {
   selC1: number
   activeC: number
   gridId: string
+  /** 찾기 일치 칸(보기 좌표 r × cols + c, 오름차순) · 지금 일치 칸 — 도구 막대가 없으면 빈 목록. */
+  found: Int32Array
+  nowCell: number
 }
 
 const GridRow = memo(function GridRow(props: RowProps) {
-  const { store, r, src, rowH, headH, widths, lefts, frozen, total, selC0, selC1, activeC, gridId } = props
+  const { store, r, src, rowH, headH, widths, lefts, frozen, total, selC0, selC1, activeC, gridId, found, nowCell } = props
   const subscribe = useCallback((listener: () => void) => store.subscribeRow(src, listener), [store, src])
   useSyncExternalStore(subscribe, () => store.rowVersion(src))
   const cells = []
@@ -144,6 +161,10 @@ const GridRow = memo(function GridRow(props: RowProps) {
     if (bad) className += ' is-bad'
     if (selected) className += ' is-sel'
     if (c === activeC) className += ' is-active'
+    if (found.length) {
+      const cellNo = r * store.colCount + c
+      if (searchIndex(found, cellNo) >= 0) className += cellNo === nowCell ? ' is-match is-match-now' : ' is-match'
+    }
     const style = c < frozen ? { width: widths[c], left: lefts[c] } : { width: widths[c] }
     cells.push(
       // 가상 스크롤 표라 <table> 대신 ARIA grid 꼴(div + role)을 쓴다 — 보이는 줄만 그리고 aria-rowindex 로 자리를 알린다.
@@ -193,6 +214,8 @@ export function EditGrid(props: EditGridProps) {
   const enterAfterComposition = useRef(false)
   const swallowEnterUntil = useRef(0)
   const drag = useRef<{ id: number } | null>(null)
+  // 머리 경계 끌기 — 누른 자리 · 그때 폭 · 지금 폭(지금 tbStartResize).
+  const resize = useRef<{ id: number; c: number; startX: number; startW: number; width: number } | null>(null)
   // 채우기 손잡이 끌기 — 고른 범위 오른쪽 아래 모서리를 끌어 한 방향으로 되풀이(지금 그리드 eg_fill 손잡이, fillByHandle).
   const fillDrag = useRef<{ id: number; src: Rect } | null>(null)
   const [fillPreview, setFillPreview] = useState<Rect | null>(null)
@@ -207,10 +230,9 @@ export function EditGrid(props: EditGridProps) {
   // 서버가 고침을 거절한 뒤(편집본을 잃음 등)는 읽기 전용 — 더 고쳐도 서버에 닿지 않는다(다시 열어야 한다).
   const readOnly = Boolean(props.readOnly) || !sender || status?.state === 'refused'
 
-  const widths = useMemo(
-    () => defaultWidths(store.shell.keyCols, store.valueCount, props.keyWidth ?? KEY_W, props.valueWidth ?? VALUE_W),
-    [store, props.keyWidth, props.valueWidth],
-  )
+  const toolbarOn = Boolean(props.toolbar)
+  const widthBook = useColumnWidths(store, toolbarOn, props.keyWidth ?? KEY_W, props.valueWidth ?? VALUE_W, props.widthHost ?? store.shell.table)
+  const widths = widthBook.widths
   const { lefts, total } = useMemo(() => columnLefts(widths), [widths])
   const frozen = useMemo(() => frozenCount(widths, store.keyCount, view.width, FROZEN_SHARE), [widths, store.keyCount, view.width])
   const frozenWidth = frozen > 0 ? (lefts[frozen - 1] ?? 0) + (widths[frozen - 1] ?? 0) : 0
@@ -575,6 +597,196 @@ export function EditGrid(props: EditGridProps) {
     [sort, src, store, identity, setSelection, ensureVisible, say, visibleRows],
   )
 
+  // ---------------------------------------------------------------- 표 도구 막대(지금 eg_toolbar.js)
+  // 찾기 — 보이는 글에서 대소문자 무시 부분 일치(보기 좌표). 지금 일치는 원본 줄 · 칸으로 쥐어 정렬 · 거름이 바뀌어도 같은 칸을 가리킨다.
+  const [query, setQuery] = useState('')
+  const [needle, setNeedle] = useState('')
+  const [findTarget, setFindTarget] = useState<{ row: number; c: number } | null>(null)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [full, setFull] = useState(false)
+  const findInput = useRef<HTMLInputElement | null>(null)
+  const findTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const rank = useMemo(() => viewRank(order, store.rows), [order, store.rows])
+  const matchesOf = useCallback(
+    (text: string): Int32Array => (text ? searchCells(rows, cols, (r, c) => searchHas(store.displayText(src(r), c), text)) : NO_MATCH),
+    [rows, cols, store, src],
+  )
+  const found = useMemo(() => {
+    void storeVersion
+    return toolbarOn ? matchesOf(needle) : NO_MATCH
+    // 칸 값이 바뀌면(storeVersion) 다시 찾는다 — 저장소는 같은 객체라 판 수로 알린다.
+    // oxlint-disable-next-line react/memo-dependencies
+  }, [toolbarOn, needle, matchesOf, storeVersion])
+  const findIndex = useMemo(() => {
+    if (!findTarget) return -1
+    const vr = findTarget.row < rank.length ? (rank[findTarget.row] ?? -1) : -1
+    return vr >= 0 ? searchIndex(found, vr * cols + findTarget.c) : -1
+  }, [findTarget, rank, found, cols])
+  const nowCell = findIndex >= 0 ? (found[findIndex] ?? -1) : -1
+
+  const selectFound = useCallback(
+    (list: Int32Array, at: number) => {
+      if (at < 0) return
+      const cell = list[at] as number
+      const r = Math.floor(cell / cols)
+      const c = cell % cols
+      setFindTarget({ row: src(r), c })
+      moveTo({ r, c }, false)
+    },
+    [cols, src, moveTo],
+  )
+
+  // 찾기 칸 타이머가 부를 마지막 셈 — 타이머는 글을 친 때 걸어 그 사이 바뀐 보기를 따르게 ref 로 읽는다.
+  const findLatest = useRef({ matchesOf, selectFound, cols })
+  useLayoutEffect(() => {
+    findLatest.current = { matchesOf, selectFound, cols }
+  }, [matchesOf, selectFound, cols])
+  useEffect(
+    () => () => {
+      if (findTimer.current) clearTimeout(findTimer.current)
+    },
+    [],
+  )
+
+  const focusFind = useCallback(() => {
+    const node = findInput.current
+    if (!node) return
+    node.focus()
+    node.select()
+  }, [])
+
+  const onQuery = useCallback((text: string) => {
+    setQuery(text)
+    if (findTimer.current) clearTimeout(findTimer.current)
+    findTimer.current = setTimeout(() => {
+      findTimer.current = null
+      const next = searchNeedle(text)
+      setFindTarget(null)
+      setNeedle(next)
+      // 찾을 글이 바뀌었다 — 지금 칸이나 그 뒤의 첫 일치로 간다(브라우저 찾기와 같다 — 지금 tbFindRun).
+      const latest = findLatest.current
+      const list = latest.matchesOf(next)
+      const at = selRef.current.anchor
+      if (list.length) latest.selectFound(list, searchStep(list, -1, 1, at.r * latest.cols + at.c))
+    }, FIND_MS)
+  }, [])
+
+  // 다음 · 이전 일치 — 지금 칸이 일치 칸이면 거기서 한 걸음, 아니면 지금 칸에서 가까운 쪽(지금 tbFindGo). 찾을 글이 없으면 찾기 칸에 초점(false).
+  const findStep = useCallback(
+    (dir: number): boolean => {
+      let text = needle
+      let list = found
+      if (findTimer.current) {
+        clearTimeout(findTimer.current)
+        findTimer.current = null
+        text = searchNeedle(query)
+        list = matchesOf(text)
+        setNeedle(text)
+      }
+      if (!text) {
+        focusFind()
+        return false
+      }
+      if (!list.length) {
+        setNote(`${tbText(texts, 'find', '찾기')} ${tbText(texts, 'findNone', '없음')}`)
+        return true
+      }
+      const at = selRef.current.anchor
+      const from = at.r * cols + at.c
+      selectFound(list, searchStep(list, searchIndex(list, from), dir, from))
+      return true
+    },
+    [needle, found, query, matchesOf, focusFind, texts, cols, selectFound],
+  )
+
+  const clearFind = useCallback(() => {
+    if (findTimer.current) clearTimeout(findTimer.current)
+    findTimer.current = null
+    setQuery('')
+    setNeedle('')
+    setFindTarget(null)
+  }, [])
+
+  const findCount = needle
+    ? found.length
+      ? tbFill(tbText(texts, 'findCount', '{i}/{n}'), { i: tbNumber(findIndex + 1), n: tbNumber(found.length) })
+      : tbText(texts, 'findNone', '없음')
+    : ''
+
+  // 전체 화면 — 그리드 뿌리를 싼 <dialog> 를 showModal()(top layer — 머리 띠 · 사이드바에 묻히지 않고 바깥은 inert). 뿌리는 제자리에
+  // 그대로라 스크롤이 남는다. Esc(cancel) · 닫힘은 같은 길로 접는다.
+  const fullBefore = useRef(full)
+  useLayoutEffect(() => {
+    const node = dialog.current
+    // 처음 그릴 때는 닫힌 그대로다 — 여닫음이 바뀐 때만(처음부터 초점을 표로 끌지 않게).
+    if (!node || fullBefore.current === full) return
+    fullBefore.current = full
+    if (full && !node.open && typeof node.showModal === 'function') {
+      try {
+        node.showModal()
+      } catch {
+        // 흉내 환경 — 열지 못하면 제자리 그대로.
+      }
+    } else if (!full && node.open && typeof node.close === 'function') node.close()
+    // 여닫은 뒤 초점은 표로(지금 tbSetFull 의 focusGrid) — showModal 은 첫 단추(찾기 칸)에 초점을 준다.
+    focusInput()
+  }, [full, focusInput])
+
+  const toggleFull = useCallback(() => {
+    if (editingRef.current) finishEdit(true, false)
+    setFull((on) => !on)
+  }, [finishEdit])
+
+  // 적용 전 변경 서랍 — 열린 동안만 목록을 짓는다(초안 · 미리보기가 바뀌면 다시).
+  const drawer = useMemo(() => {
+    void storeVersion
+    return toolbarOn && drawerOpen ? store.changeListing(rank, CHANGES_LIMIT) : null
+    // oxlint-disable-next-line react/memo-dependencies
+  }, [toolbarOn, drawerOpen, store, rank, storeVersion])
+
+  const rowLabel = useCallback(
+    (row: number) => {
+      if (!store.keyCount) return String(row + 1)
+      const parts: string[] = []
+      for (let j = 0; j < store.keyCount; j += 1) parts.push(store.keyText(row, j))
+      return parts.join(' · ')
+    },
+    [store],
+  )
+
+  const goChange = useCallback(
+    (entry: DrawerEntry) => {
+      const vr = entry.row < rank.length ? (rank[entry.row] ?? -1) : -1
+      if (vr < 0) {
+        setNote(tbText(texts, 'changesHidden', '지금 보기(필터)에 없는 줄입니다'))
+        return
+      }
+      moveTo({ r: vr, c: store.keyCount + Math.max(entry.col, 0) }, false)
+      focusInput()
+    },
+    [rank, texts, moveTo, store, focusInput],
+  )
+
+  const revertChange = useCallback(
+    (entry: DrawerEntry) => {
+      if (readOnly || !sender) return
+      sender.queue({ op: 'revert', rows: [store.rowKey(entry.row)], cols: [store.colName(entry.col)] }, [
+        { r: entry.row, vc: entry.col, value: store.templateValue(entry.row, entry.col), bad: null },
+      ])
+    },
+    [readOnly, sender, store],
+  )
+
+  // 막대 단추를 마우스로 누르면 초점을 표로 돌린다 — 이어 누르는 Ctrl+Z · 화살표가 표에 간다(자판으로 누르면 단추에 남는다 — 지금 tbGridCommand).
+  const gridCommand = useCallback(
+    (event: ReactMouseEvent, run: () => unknown) => {
+      const result = run()
+      if (result !== false && event.detail > 0) focusInput()
+    },
+    [focusInput],
+  )
+
   const onKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
       const native = event.nativeEvent
@@ -610,6 +822,24 @@ export function EditGrid(props: EditGridProps) {
         return
       }
       const letter = ctrl ? shortcutLetter(key, event.code) : ''
+      if (toolbarOn) {
+        if (letter === 'f' && !event.altKey && !event.shiftKey) {
+          event.preventDefault()
+          focusFind()
+          return
+        }
+        if (key === 'F3') {
+          event.preventDefault()
+          if (needle) findStep(event.shiftKey ? -1 : 1)
+          else focusFind()
+          return
+        }
+        if (key === 'Escape' && full) {
+          event.preventDefault()
+          setFull(false)
+          return
+        }
+      }
       if ((letter === 'z' || letter === 'y') && !event.altKey) {
         event.preventDefault()
         history(letter === 'y' || event.shiftKey ? 'redo' : 'undo')
@@ -675,7 +905,7 @@ export function EditGrid(props: EditGridProps) {
         moveTo(next, event.shiftKey)
       }
     },
-    [finishEdit, step, rows, cols, moveTo, setSelection, fill, startEdit, clearSelection, view.height, headH, rowH, store, say, history, src],
+    [finishEdit, step, rows, cols, moveTo, setSelection, fill, startEdit, clearSelection, view.height, headH, rowH, store, say, history, src, toolbarOn, focusFind, needle, findStep, full],
   )
 
   const onInput = useCallback(() => {
@@ -795,6 +1025,17 @@ export function EditGrid(props: EditGridProps) {
         }
         return
       }
+      if (target.classList.contains('cg-edge')) {
+        const c = Number(target.dataset['edge'])
+        const width = widths[c] ?? VALUE_W
+        resize.current = { id: event.pointerId, c, startX: event.clientX, startW: width, width }
+        try {
+          scroller.current?.setPointerCapture(event.pointerId)
+        } catch {
+          // 흉내 환경 — 끌기만 안 된다.
+        }
+        return
+      }
       const head = target.closest('[role="columnheader"]')
       if (head) {
         sortBy(Number(head.getAttribute('aria-colindex')) - 1)
@@ -814,11 +1055,20 @@ export function EditGrid(props: EditGridProps) {
         // 흉내 환경 · 이미 놓은 손가락 — 끌기만 안 된다.
       }
     },
-    [rows, cellAt, focusInput, finishEdit, sortBy, moveTo, readOnly],
+    [rows, cellAt, focusInput, finishEdit, sortBy, moveTo, readOnly, widths],
   )
 
   const onPointerMove = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
+      const sizing = resize.current
+      if (sizing && sizing.id === event.pointerId) {
+        const width = dragWidth(sizing.startW, sizing.startX, event.clientX, DRAG_LOW, DRAG_HIGH)
+        if (width !== sizing.width) {
+          sizing.width = width
+          widthBook.setOne(sizing.c, width, false)
+        }
+        return
+      }
       const filling = fillDrag.current
       if (filling && filling.id === event.pointerId) {
         const cell = cellAt(event.clientX, event.clientY)
@@ -833,11 +1083,19 @@ export function EditGrid(props: EditGridProps) {
       const focus = selRef.current.focus
       if (focus.r !== cell.r || focus.c !== cell.c) setSelection({ anchor: selRef.current.anchor, focus: cell })
     },
-    [cellAt, setSelection, store],
+    [cellAt, setSelection, store, widthBook],
   )
 
   const onPointerUp = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
+      const sizing = resize.current
+      if (sizing && sizing.id === event.pointerId) {
+        resize.current = null
+        if (event.type === 'pointercancel' || sizing.width === sizing.startW) return
+        widthBook.setOne(sizing.c, sizing.width, true)
+        setNote(tbFill(tbText(texts, 'widthDone', '칸 폭 {width}px'), { width: sizing.width }))
+        return
+      }
       const filling = fillDrag.current
       if (filling && filling.id === event.pointerId) {
         fillDrag.current = null
@@ -855,18 +1113,25 @@ export function EditGrid(props: EditGridProps) {
       }
       if (drag.current?.id === event.pointerId) drag.current = null
     },
-    [cellAt, store, say, sendFill, setSelection],
+    [cellAt, store, say, sendFill, setSelection, widthBook, texts],
   )
 
   // 두 번 누름 = 그 칸 편집(지금 값). 분류 칸 · 머리는 아무것도 하지 않는다(지금 egOnDoubleClick 과 같다).
   const onDoubleClick = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>) => {
+      const target = event.target as HTMLElement
+      if (target.classList.contains('cg-edge')) {
+        // 머리 경계 두 번 누름 = 그 칸만 글에 맞춤(저장).
+        const width = widthBook.fitOne(Number(target.dataset['edge']))
+        setNote(tbFill(tbText(texts, 'widthDone', '칸 폭 {width}px'), { width }))
+        return
+      }
       const cell = cellAt(event.clientX, event.clientY)
       if (!cell || cell.r < 0 || cell.c < store.keyCount) return
       moveTo(cell, false)
       startEdit('edit', 'value')
     },
-    [cellAt, store, moveTo, startEdit],
+    [cellAt, store, moveTo, startEdit, widthBook, texts],
   )
 
   const frame = useRef(0)
@@ -902,11 +1167,16 @@ export function EditGrid(props: EditGridProps) {
         selC1={inRange ? rect.c1 : -2}
         activeC={r === anchor.r ? anchor.c : -1}
         gridId={gridId}
+        found={found}
+        nowCell={nowCell}
       />,
     )
   }
 
   const sortHint = say('sortHint')
+  const help = typeof props.valueHelp === 'string' ? props.valueHelp : ''
+  const resizeHint = tbText(texts, 'resizeHint', '끌어 칸 폭 바꾸기 · 두 번 눌러 맞춤')
+  const tipId = `${gridId}-tip`
   const heads = useMemo(() => {
     const out = []
     for (let c = 0; c < cols; c += 1) {
@@ -922,17 +1192,61 @@ export function EditGrid(props: EditGridProps) {
           role="columnheader"
           aria-colindex={c + 1}
           aria-sort={sorted ? (sorted === 'asc' ? 'ascending' : 'descending') : undefined}
-          title={sortHint || undefined}
+          // 값 칸 머리 풍선이 있으면 그 칸은 풍선(aria-describedby)이 말하고, 그 밖은 「이름 · 눌러서 정렬」(지금 egHead).
+          title={help && c >= store.keyCount ? undefined : sortHint ? `${name} · ${sortHint}` : undefined}
+          aria-describedby={help && c >= store.keyCount ? tipId : undefined}
           className={className}
           style={c < frozen ? { width: widths[c], left: lefts[c] } : { width: widths[c] }}
         >
           <span className="cg-head-label">{name}</span>
           {sorted ? <span className="cg-sort">{sorted === 'asc' ? '▲' : '▼'}</span> : null}
+          {toolbarOn ? <span className="cg-edge" data-edge={c} title={resizeHint} /> : null}
         </div>,
       )
     }
     return out
-  }, [cols, store, frozen, selC0, selC1, widths, lefts, sort, sortHint])
+  }, [cols, store, frozen, selC0, selC1, widths, lefts, sort, sortHint, help, tipId, toolbarOn, resizeHint])
+
+  // 값 칸 머리 풍선 — 올려 두면 껍데기 풍선 지연 뒤 그 칸 아래에 선다(지금 egOnHeadOver · egOnHeadOut).
+  const frameRef = useRef<HTMLDivElement>(null)
+  const [tip, setTip] = useState<{ left: number; top: number } | null>(null)
+  const tipCell = useRef<Element | null>(null)
+  const tipTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(
+    () => () => {
+      if (tipTimer.current) clearTimeout(tipTimer.current)
+    },
+    [],
+  )
+  const onHeadOver = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (!help) return
+      const cell = event.target instanceof Element ? event.target.closest('.cg-head-cell.cg-num') : null
+      if (!cell || tipCell.current === cell) return
+      tipCell.current = cell
+      if (tipTimer.current) clearTimeout(tipTimer.current)
+      const frameNode = frameRef.current
+      const raw = frameNode && typeof getComputedStyle === 'function' ? getComputedStyle(frameNode).getPropertyValue(TIP_VARIABLE) : ''
+      const match = /^\s*(\d+(?:\.\d+)?)(ms|s)\s*$/.exec(raw || '')
+      const delay = match ? Math.round(parseFloat(match[1] as string) * (match[2] === 's' ? 1000 : 1)) : TIP_MS
+      tipTimer.current = setTimeout(() => {
+        const box = frameRef.current
+        if (tipCell.current !== cell || !box) return
+        const frameBox = box.getBoundingClientRect()
+        const cellBox = cell.getBoundingClientRect()
+        setTip({ left: Math.max(cellBox.left - frameBox.left, 0), top: cellBox.bottom - frameBox.top + 4 })
+      }, delay)
+    },
+    [help],
+  )
+  const onHeadOut = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const cell = event.target instanceof Element ? event.target.closest('.cg-head-cell') : null
+    if (!cell || (event.relatedTarget instanceof Node && cell.contains(event.relatedTarget))) return
+    tipCell.current = null
+    if (tipTimer.current) clearTimeout(tipTimer.current)
+    tipTimer.current = null
+    setTip(null)
+  }, [])
 
   const editLeft = anchor.c < frozen ? scroll.left + (lefts[anchor.c] ?? 0) : (lefts[anchor.c] ?? 0)
   // 채우기 손잡이 — 고른 범위에 값 칸이 있고 고칠 수 있을 때만, 범위 오른쪽 아래 모서리.
@@ -979,8 +1293,9 @@ export function EditGrid(props: EditGridProps) {
   const counts = status?.counts ?? store.counts()
   const sendWord = status && status.state !== 'idle' ? say(status.state) : ''
   const activeBad = anchor.c >= store.keyCount ? store.badOf(src(anchor.r), anchor.c - store.keyCount) : null
+  // 고친 수는 도구 막대 「적용 전 (n)」 하나가 말한다(UI-TXT-07) — 막대가 없는 표만 상태 줄에 적는다.
   const countsText = [
-    counts.cells ? `${say('changesButton')} (${countText(counts.cells)})` : '',
+    counts.cells && !toolbarOn ? `${say('changesButton')} (${countText(counts.cells)})` : '',
     counts.errors ? say('errorCount', counts.errors) : '',
     sendWord,
     status?.toast ?? '',
@@ -988,57 +1303,119 @@ export function EditGrid(props: EditGridProps) {
     .filter(Boolean)
     .join(' · ')
 
-  return (
+  const undoOn = !readOnly && (Boolean(status?.counts.undo) || Boolean(sender?.hasPendingEdits()))
+  const redoOn = !readOnly && Boolean(status?.counts.redo)
+  const body = (
     <div className={readOnly ? 'cg-root is-readonly' : 'cg-root'}>
-      <div
-        ref={scroller}
-        className="cg-scroll"
-        style={{ height: props.height ?? 480 }}
-        onScroll={onScroll}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        onDoubleClick={onDoubleClick}
-      >
+      {toolbarOn ? (
+        <GridToolbar
+          texts={texts}
+          title={store.shell.title || label}
+          query={query}
+          findCount={findCount}
+          undoOn={undoOn}
+          redoOn={redoOn}
+          cells={counts.cells}
+          drawerOpen={drawerOpen}
+          full={full}
+          findInput={findInput}
+          onQuery={onQuery}
+          onFindKey={(event) => {
+            const action = findKeyAction({ ...event, isComposing: event.nativeEvent.isComposing })
+            if (!action) return
+            event.preventDefault()
+            if (action === 'next' || action === 'prev') findStep(action === 'next' ? 1 : -1)
+            else if (action === 'focus') focusFind()
+            else {
+              // 찾기만 지운다 — 기본 동작을 막아 전체 화면(대화 상자 cancel)으로 번지지 않는다.
+              clearFind()
+              focusInput()
+            }
+          }}
+          onFindStep={(dir, event) => gridCommand(event, () => findStep(dir))}
+          onHistory={(name, event) => gridCommand(event, () => history(name))}
+          onFit={(event) =>
+            gridCommand(event, () => {
+              if (editingRef.current) finishEdit(true, false)
+              const n = widthBook.fitAll()
+              setNote(tbFill(tbText(texts, 'fitDone', '칸 폭 맞춤 — {n}칸'), { n: tbNumber(n) }))
+            })
+          }
+          onChanges={(event) => gridCommand(event, () => setDrawerOpen((open) => !open))}
+          onFull={toggleFull}
+        />
+      ) : null}
+      <div ref={frameRef} className={drawer ? 'cg-frame has-drawer' : 'cg-frame'}>
         <div
-          className="cg-sizer"
-          role="grid"
-          aria-label={label}
-          aria-rowcount={rows + 1}
-          aria-colcount={cols}
-          aria-readonly={readOnly}
-          aria-multiselectable
-          style={{ width: total, height: headH + rows * rowH }}
+          ref={scroller}
+          className="cg-scroll"
+          style={{ height: props.height ?? 480 }}
+          onScroll={onScroll}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onDoubleClick={onDoubleClick}
         >
-          {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role */}
-          <div role="row" aria-rowindex={1} className="cg-head" style={{ height: headH, width: total }}>
-            {heads}
-          </div>
-          {rowElements}
-          {previewStyle ? <div className="cg-fill-preview" style={previewStyle} aria-hidden="true" /> : null}
-          {showHandle ? <div className="cg-fill-handle" style={handleStyle} aria-hidden="true" data-testid="cg-fill-handle" /> : null}
-          <textarea
-            ref={input}
-            className={editing ? 'cg-input is-editing' : 'cg-input'}
-            style={editorStyle}
-            aria-label={`${label} — ${activeRowName} · ${activeName}`}
-            aria-activedescendant={`${gridId}-r${anchor.r}-c${anchor.c}`}
+          <div
+            className="cg-sizer"
+            role="grid"
+            aria-label={label}
+            aria-rowcount={rows + 1}
+            aria-colcount={cols}
             aria-readonly={readOnly}
-            autoComplete="off"
-            autoCorrect="off"
-            spellCheck={false}
-            rows={1}
-            onKeyDown={onKeyDown}
-            onInput={onInput}
-            onCompositionStart={onCompositionStart}
-            onCompositionEnd={onCompositionEnd}
-            onCopy={onCopy}
-            onCut={onCut}
-            onPaste={onPaste}
-            onBlur={onBlur}
-          />
+            aria-multiselectable
+            style={{ width: total, height: headH + rows * rowH }}
+          >
+            {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role */}
+            <div role="row" aria-rowindex={1} className="cg-head" style={{ height: headH, width: total }} onPointerOver={onHeadOver} onPointerOut={onHeadOut}>
+              {heads}
+            </div>
+            {rowElements}
+            {previewStyle ? <div className="cg-fill-preview" style={previewStyle} aria-hidden="true" /> : null}
+            {showHandle ? <div className="cg-fill-handle" style={handleStyle} aria-hidden="true" data-testid="cg-fill-handle" /> : null}
+            <textarea
+              ref={input}
+              className={editing ? 'cg-input is-editing' : 'cg-input'}
+              style={editorStyle}
+              aria-label={`${label} — ${activeRowName} · ${activeName}`}
+              aria-activedescendant={`${gridId}-r${anchor.r}-c${anchor.c}`}
+              aria-readonly={readOnly}
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              rows={1}
+              onKeyDown={onKeyDown}
+              onInput={onInput}
+              onCompositionStart={onCompositionStart}
+              onCompositionEnd={onCompositionEnd}
+              onCopy={onCopy}
+              onCut={onCut}
+              onPaste={onPaste}
+              onBlur={onBlur}
+            />
+          </div>
         </div>
+        {drawer ? (
+          <ChangesDrawer
+            texts={texts}
+            store={store}
+            entries={drawer.entries}
+            total={drawer.total}
+            rowLabel={rowLabel}
+            onGo={goChange}
+            onRevert={revertChange}
+            onClose={() => {
+              setDrawerOpen(false)
+              focusInput()
+            }}
+          />
+        ) : null}
+        {help ? (
+          <div id={tipId} role="tooltip" className="cg-tip" hidden={!tip} style={tip ?? undefined}>
+            {help}
+          </div>
+        ) : null}
       </div>
       <div className="cg-status" aria-live="polite">
         {props.scope ? <span className="cg-status-scope">{props.scope}</span> : null}
@@ -1047,5 +1424,22 @@ export function EditGrid(props: EditGridProps) {
         <span className="cg-status-counts">{countsText}</span>
       </div>
     </div>
+  )
+  if (!toolbarOn) return body
+  return (
+    <dialog
+      ref={dialog}
+      className="cg-dialog"
+      aria-label={full ? tbText(texts, 'fullLabel', `${store.shell.title || label} 전체 화면`) : undefined}
+      onCancel={(event) => {
+        event.preventDefault()
+        setFull(false)
+      }}
+      onClose={() => {
+        if (full) setFull(false)
+      }}
+    >
+      {body}
+    </dialog>
   )
 }

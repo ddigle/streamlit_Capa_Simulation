@@ -1,0 +1,333 @@
+// 편집 표 바닥 — 표 도구 막대 · 적용 전 변경 서랍 · 칸 폭 장치. 지금 범용 그리드 eg_toolbar.js 와 같은 차례 · 같은 글이다:
+// [찾기 칸 ▲ ▼ 찾은 수] | [되돌리기] [다시 실행] | [칸 폭 맞춤] [적용 전 (n)] [전체 화면]. 글은 서버 글 표(edit_grid_texts.texts —
+// 결정 4)에서 읽고 브라우저는 `{n}` 같은 칸만 채운다. 그림 단추는 Material Symbols 글자(지금 TB_GLYPH)이고 이름은 풍선 · aria-label 이다.
+// 순수 셈(찾기 · 변경 목록 · 폭)은 core/ 의 쌍둥이 모듈(search · changes · width)이 맡는다.
+import { useCallback, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from 'react'
+import type { ChangeEntry } from '../core/changes.ts'
+import { formatValue, type CellValue } from '../core/format.ts'
+import { defaultWidths } from '../core/layout.ts'
+import { shortcutLetter } from '../core/nav.ts'
+import { fitWidth, readWidths, widthNames, widthStoreKey, writeWidths, type Measure, type WidthStorage } from '../core/width.ts'
+import type { GridStore, GridTexts } from '../model/store.ts'
+
+// 지금 eg_toolbar.js 상수 그대로.
+export const FIT_LOW = 40
+export const FIT_HIGH = 160
+export const DRAG_LOW = 40
+export const DRAG_HIGH = 480
+const CELL_PAD = 16
+const HEAD_PAD = 30
+export const FIND_MS = 120
+export const CHANGES_LIMIT = 500
+const GLYPH = { undo: 'undo', redo: 'redo', fit: 'fit_width', full: 'fullscreen', fullExit: 'fullscreen_exit' } as const
+// 값이 글인 형식 — 폭을 잴 때 수 칸 규칙(가장 긴 글보다 두 글자 넘게 짧은 글은 재지 않음)을 쓰지 않는다.
+const TEXT_KINDS: readonly string[] = ['text', 'suggest']
+
+export function tbText(texts: GridTexts | null, name: string, fallback: string): string {
+  const value = texts ? texts[name] : undefined
+  return typeof value === 'string' ? value : fallback
+}
+
+export function tbFill(text: string, vars: Record<string, string | number>): string {
+  return text.replace(/\{(\w+)\}/g, (whole, name: string) => (Object.hasOwn(vars, name) ? String(vars[name]) : whole))
+}
+
+export function tbNumber(n: number): string {
+  return Number(n).toLocaleString('ko-KR')
+}
+
+function storage(): WidthStorage | null {
+  try {
+    return window.localStorage
+  } catch {
+    return null
+  }
+}
+
+let shared: Measure | null = null
+
+/** 글 폭 재기 — 칸 13px · 머리 굵게 12px(지금 tbMeasurer — 본문 글꼴). 캔버스를 못 쓰는 자리(jsdom 흉내)는 글자 수로 어림한다. 한 번 지어 함께 쓴다. */
+function measurer(): Measure {
+  shared ??= makeMeasure()
+  return shared
+}
+
+function makeMeasure(): Measure {
+  const fallback: Measure = (text, head) => text.length * (head ? 7.5 : 7)
+  if (typeof document === 'undefined' || (typeof navigator !== 'undefined' && navigator.userAgent.includes('jsdom'))) return fallback
+  const canvas = document.createElement('canvas')
+  const context = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null
+  if (!context) return fallback
+  const family = typeof getComputedStyle === 'function' && document.body ? getComputedStyle(document.body).fontFamily || 'sans-serif' : 'sans-serif'
+  const fonts = ['13px ' + family, '700 12px ' + family]
+  let current = ''
+  return (text, head) => {
+    const font = fonts[head ? 1 : 0] as string
+    if (font !== current) {
+      context.font = font
+      current = font
+    }
+    return context.measureText(text).width
+  }
+}
+
+function headName(store: GridStore, c: number): string {
+  if (c < store.keyCount) return store.shell.keyCols[c]?.label ?? store.shell.keyCols[c]?.name ?? ''
+  return store.shell.valueLabels?.[c - store.keyCount] ?? store.colName(c - store.keyCount)
+}
+
+/** 한 칸을 글에 맞춘 폭 — 그 칸의 모든 줄(초안까지 든 보이는 글)과 머리. */
+function fitColumn(store: GridStore, c: number, measure: Measure): number {
+  const texts: string[] = []
+  for (let r = 0; r < store.rows; r += 1) texts.push(store.displayText(r, c))
+  // 값 칸은 수 규칙으로 잰다(지금 tbFitColumns 의 `!isKey`) — 글 형식 칸만 모든 글을 잰다.
+  const numeric = c >= store.keyCount && !TEXT_KINDS.includes(store.fmtOf(c - store.keyCount).kind)
+  return fitWidth(texts, measure, headName(store, c), CELL_PAD, HEAD_PAD, FIT_LOW, FIT_HIGH, numeric)
+}
+
+export interface ColumnWidths {
+  widths: number[]
+  /** 모든 칸을 글에 맞춰 저장한다(「칸 폭 맞춤」) — 맞춘 칸 수(지금 fitDone 의 n). */
+  fitAll: () => number
+  /** 한 칸을 글에 맞춰 저장한다(머리 경계 두 번 누름) — 그 폭. */
+  fitOne: (c: number) => number
+  /** 끌어 바꾼 폭 — save 면 저장한다(끌기를 놓을 때). */
+  setOne: (c: number, width: number, save: boolean) => void
+}
+
+/**
+ * 칸 폭 — 도구 막대가 없으면 고정 폭(지금 그대로). 막대가 있으면 지금 그리드처럼: 표마다 브라우저에 저장한 폭이 있으면 그것, 없으면 새 표마다
+ * 초안까지 든 글에 맞춘다(저장하지 않는다). 「칸 폭 맞춤」 · 끌기 · 두 번 누름은 저장한다.
+ */
+export function useColumnWidths(store: GridStore, enabled: boolean, keyWidth: number, valueWidth: number, host: string): ColumnWidths {
+  const base = useMemo(() => defaultWidths(store.shell.keyCols, store.valueCount, keyWidth, valueWidth), [store, keyWidth, valueWidth])
+  const names = useMemo(() => widthNames(store.shell.keyCols, store.shell.valueCols), [store])
+  const key = widthStoreKey(host, store.shell.table)
+  // 저장 폭 · 처음 맞춤은 표(저장소)마다 한 번 — 칸을 고칠 때마다 폭이 튀지 않게.
+  const initial = useMemo(() => {
+    if (!enabled) return base
+    const saved = readWidths(storage(), key, names, base, DRAG_LOW, DRAG_HIGH)
+    if (saved) return saved
+    const m = measurer()
+    return base.map((_width, c) => fitColumn(store, c, m))
+  }, [enabled, base, key, names, store])
+  const [own, setOwn] = useState<{ for: number[]; widths: number[] } | null>(null)
+  const widths = own && own.for === initial ? own.widths : initial
+
+  const commit = useCallback(
+    (next: number[], save: boolean) => {
+      setOwn({ for: initial, widths: next })
+      if (save) writeWidths(storage(), key, names, next)
+    },
+    [initial, key, names],
+  )
+  const fitAll = useCallback(() => {
+    const m = measurer()
+    const next = widths.map((_width, c) => fitColumn(store, c, m))
+    commit(next, true)
+    return next.length
+  }, [widths, store, commit])
+  const fitOne = useCallback(
+    (c: number) => {
+      const next = widths.slice()
+      next[c] = fitColumn(store, c, measurer())
+      commit(next, true)
+      return next[c] as number
+    },
+    [widths, store, commit],
+  )
+  const setOne = useCallback(
+    (c: number, width: number, save: boolean) => {
+      const next = widths.slice()
+      next[c] = width
+      commit(next, save)
+    },
+    [widths, commit],
+  )
+  return { widths, fitAll, fitOne, setOne }
+}
+
+export interface ToolbarProps {
+  texts: GridTexts | null
+  title: string
+  query: string
+  findCount: string
+  undoOn: boolean
+  redoOn: boolean
+  cells: number
+  drawerOpen: boolean
+  full: boolean
+  findInput: RefObject<HTMLInputElement | null>
+  onQuery: (text: string) => void
+  onFindKey: (event: ReactKeyboardEvent<HTMLInputElement>) => void
+  onFindStep: (dir: number, event: ReactMouseEvent) => void
+  onHistory: (name: 'undo' | 'redo', event: ReactMouseEvent) => void
+  onFit: (event: ReactMouseEvent) => void
+  onChanges: (event: ReactMouseEvent) => void
+  onFull: () => void
+}
+
+/** 도구 막대 한 줄 — 지금 tbInit 의 차례 그대로. */
+export function GridToolbar(props: ToolbarProps) {
+  const { texts, title, query, findCount, undoOn, redoOn, cells, drawerOpen, full, findInput, onQuery, onFindKey, onFindStep, onHistory, onFit, onChanges, onFull } = props
+  const t = (name: string, fallback: string) => tbText(texts, name, fallback)
+  const fullName = full ? t('fullExit', '전체 화면 닫기 (Esc)') : t('full', '전체 화면')
+  return (
+    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+    <div className="cg-toolbar" role="toolbar" aria-label={t('toolbar', `${title} 표 도구`)} data-testid="cg-toolbar">
+      <div className={query ? 'cg-tb-find has-q' : 'cg-tb-find'}>
+        <input
+          ref={findInput}
+          className="cg-tb-q"
+          type="text"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={t('find', '찾기')}
+          aria-label={t('findHint', '표에서 찾기 (Ctrl+F)')}
+          aria-keyshortcuts="Control+F"
+          value={query}
+          onChange={(event) => onQuery(event.target.value)}
+          onKeyDown={onFindKey}
+        />
+        <button type="button" className="cg-tb-btn cg-tb-icon" aria-label={t('findPrev', '이전 일치 (Shift+Enter)')} title={t('findPrev', '이전 일치 (Shift+Enter)')} onClick={(event) => onFindStep(-1, event)}>
+          ▲
+        </button>
+        <button type="button" className="cg-tb-btn cg-tb-icon" aria-label={t('findNext', '다음 일치 (Enter)')} title={t('findNext', '다음 일치 (Enter)')} onClick={(event) => onFindStep(1, event)}>
+          ▼
+        </button>
+        <span className="cg-tb-count">{findCount}</span>
+      </div>
+      <span className="cg-tb-sep" aria-hidden="true" />
+      <button
+        type="button"
+        className={undoOn ? 'cg-tb-btn cg-tb-glyph' : 'cg-tb-btn cg-tb-glyph is-off'}
+        aria-label={t('undo', '되돌리기')}
+        title={t('undoHint', '되돌리기 (Ctrl+Z)')}
+        aria-keyshortcuts="Control+Z"
+        aria-disabled={!undoOn}
+        onClick={(event) => onHistory('undo', event)}
+      >
+        {GLYPH.undo}
+      </button>
+      <button
+        type="button"
+        className={redoOn ? 'cg-tb-btn cg-tb-glyph' : 'cg-tb-btn cg-tb-glyph is-off'}
+        aria-label={t('redo', '다시 실행')}
+        title={t('redoHint', '다시 실행 (Ctrl+Y)')}
+        aria-keyshortcuts="Control+Y"
+        aria-disabled={!redoOn}
+        onClick={(event) => onHistory('redo', event)}
+      >
+        {GLYPH.redo}
+      </button>
+      <span className="cg-tb-sep" aria-hidden="true" />
+      <button
+        type="button"
+        className="cg-tb-btn cg-tb-glyph"
+        aria-label={t('fit', '칸 폭 맞춤')}
+        title={`${t('fit', '칸 폭 맞춤')} — ${t('fitHint', '모든 칸 폭을 글에 맞춥니다')}`}
+        onClick={onFit}
+      >
+        {GLYPH.fit}
+      </button>
+      <button type="button" className="cg-tb-btn cg-tb-changes" title={t('changes', '적용 전 변경')} aria-pressed={drawerOpen} onClick={onChanges}>
+        {`${t('changesButton', '적용 전')} (${tbNumber(cells)})`}
+      </button>
+      <button type="button" className="cg-tb-btn cg-tb-glyph" aria-label={fullName} title={fullName} aria-pressed={full} onClick={onFull}>
+        {full ? GLYPH.fullExit : GLYPH.full}
+      </button>
+    </div>
+  )
+}
+
+/** 서랍 목록의 한 줄(지운 줄 표지는 이 바닥에 줄 규칙이 없어 싣지 않는다). */
+export interface DrawerEntry extends ChangeEntry {
+  pending: boolean
+}
+
+/** 적용 전 변경 목록 — 서버 초안 ∪ 못 읽은 칸 ∪ 아직 답을 못 받은 미리보기를 보기 차례로, 앞 limit 개와 전체 수(지금 tbRenderDrawer). */
+export function drawerEntries(store: GridStore, rank: ArrayLike<number> | null, limit: number): { entries: DrawerEntry[]; total: number } {
+  return store.changeListing(rank, limit)
+}
+
+export interface DrawerProps {
+  texts: GridTexts | null
+  store: GridStore
+  entries: DrawerEntry[]
+  total: number
+  rowLabel: (row: number) => string
+  onGo: (entry: DrawerEntry) => void
+  onRevert: (entry: DrawerEntry) => void
+  onClose: () => void
+}
+
+function valueText(texts: GridTexts | null, store: GridStore, value: CellValue, col: number): string {
+  return value === null || value === undefined ? tbText(texts, 'changesBlank', '빈칸') : formatValue(value, store.fmtOf(col))
+}
+
+function errorWhy(texts: GridTexts | null, code: string, vc: number): string {
+  const own = ((texts?.colErrors ?? {}) as Record<string, Record<string, unknown> | undefined>)[String(vc)] ?? {}
+  const errors = (texts?.errors ?? {}) as Record<string, unknown>
+  const picked = own[code] ?? errors[code]
+  return typeof picked === 'string' ? picked : code
+}
+
+/** 적용 전 변경 서랍 — 줄마다 「분류 · 월」 과 「옛 값 → 새 값」, 누르면 그 칸으로, ✕ 는 그 칸 되돌리기(revert op). */
+export function ChangesDrawer(props: DrawerProps) {
+  const { texts, store } = props
+  const t = (name: string, fallback: string) => tbText(texts, name, fallback)
+  const label = t('changes', '적용 전 변경')
+  const rest = props.total - props.entries.length
+  return (
+    <section className="cg-drawer" aria-label={label} data-testid="cg-drawer">
+      <div className="cg-drawer-head">
+        <span className="cg-drawer-title">{tbFill(t('changesTitle', '{label} {n}칸'), { label, n: tbNumber(props.total) })}</span>
+        <button type="button" className="cg-tb-btn cg-tb-icon cg-drawer-close" aria-label={t('changesClose', '닫기')} title={t('changesClose', '닫기')} onClick={props.onClose}>
+          ✕
+        </button>
+      </div>
+      <ul className="cg-drawer-list">
+        {props.entries.map((entry) => {
+          const where = `${props.rowLabel(entry.row)} · ${store.colName(entry.col)}`
+          let className = 'cg-chg'
+          if (entry.bad) className += ' is-bad'
+          if (entry.pending) className += ' is-pending'
+          return (
+            <li key={`${entry.row}:${entry.col}`} className={className}>
+              <button type="button" className="cg-chg-go" title={where} onClick={() => props.onGo(entry)}>
+                <span className="cg-chg-where">{where}</span>
+                <span className="cg-chg-val">
+                  <span className="cg-chg-old">{valueText(texts, store, entry.before, entry.col)}</span>
+                  <span className="cg-chg-arrow"> → </span>
+                  <span className="cg-chg-new" title={entry.bad ? errorWhy(texts, entry.bad.code, entry.col) : undefined}>
+                    {entry.bad ? entry.bad.text : valueText(texts, store, entry.after, entry.col)}
+                  </span>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="cg-tb-btn cg-tb-icon cg-chg-x"
+                aria-label={tbFill(t('revertHint', '{where} 되돌리기'), { where })}
+                title={tbFill(t('revertHint', '{where} 되돌리기'), { where })}
+                onClick={() => props.onRevert(entry)}
+              >
+                ✕
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {rest > 0 ? <div className="cg-drawer-more">{tbFill(t('changesMore', '외 {n}개'), { n: tbNumber(rest) })}</div> : null}
+      {props.total === 0 ? <div className="cg-drawer-empty">{t('changesEmpty', '적용 전 변경이 없습니다')}</div> : null}
+    </section>
+  )
+}
+
+/** 찾기 칸의 키 이름 — Enter · F3 다음(Shift 이전), Esc 지움, Ctrl+F 칸 고름(지금 tbFindKey). */
+export function findKeyAction(event: { key: string; code?: string; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean; isComposing?: boolean }): 'next' | 'prev' | 'clear' | 'focus' | null {
+  if (event.isComposing) return null
+  if (event.key === 'Enter' || event.key === 'F3') return event.shiftKey ? 'prev' : 'next'
+  if (event.key === 'Escape') return 'clear'
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && shortcutLetter(event.key, event.code ?? '') === 'f') return 'focus'
+  return null
+}
