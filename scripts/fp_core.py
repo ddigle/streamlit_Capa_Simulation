@@ -604,6 +604,11 @@ DATA_FIELDS: Final = (
 )  # fmt: skip
 _AXIS_KEY: Final = re.compile(r"^[xy]axis\d*$")
 _AXIS_FIELDS: Final = ("tickvals", "ticktext", "categoryarray", "range", "type", "title")
+# 그림 주석의 값 칸 — 글 · 자리 · 붙는 자리 · 밀림 · 화살표와 글꼴(색 · 크기 · 서체). 주석 글꼴
+# 색은 자료에 따라 바뀌는 뜻 있는 색이라(가용설비 Static 대비 일정 그림) 값 해시에 든다.
+_ANNOTATION_FIELDS: Final = (
+    "text", "x", "y", "xref", "yref", "font", "xanchor", "yanchor", "xshift", "yshift", "showarrow",
+)  # fmt: skip
 
 
 def figure_block(spec: str | Mapping[str, Any]) -> Block:
@@ -623,7 +628,7 @@ def figure_block(spec: str | Mapping[str, Any]) -> Block:
         if _AXIS_KEY.match(key) and isinstance(value, Mapping)
     }
     annotations = [
-        canon({k: note.get(k) for k in ("text", "x", "y", "xref", "yref")}, loose=True)
+        canon({k: note.get(k) for k in _ANNOTATION_FIELDS}, loose=True)
         for note in layout.get("annotations") or []
         if isinstance(note, Mapping)
     ]

@@ -166,6 +166,30 @@ def test_plotly_packed_arrays_compare_equal_to_plain_arrays() -> None:
     assert _codes(found) == ["figure-style"] and not fp_core.failed(found)
 
 
+def test_annotation_font_and_anchor_are_figure_values() -> None:
+    """F4 — 그림 주석의 글꼴(색 · 크기 · 서체)과 붙는 자리 · 밀림 · 화살표는 값이다(주석 글꼴 색은
+    자료에 따라 바뀌는 뜻 있는 색). 다르면 그림 값 실패, 같으면 조용하다."""
+
+    def noted(color: str, xanchor: str = "left") -> fp_core.Block:
+        figure = go.Figure(go.Bar(x=["26.11"], y=[1.5]))
+        figure.add_annotation(
+            text="모자람",
+            x="26.11",
+            y=1.5,
+            xanchor=xanchor,
+            yshift=6,
+            showarrow=False,
+            font={"color": color, "size": 12},
+        )
+        return fp_core.figure_block(pio.to_json(figure))
+
+    base = noted("#A14100")
+    assert not fp_core.compare(_manifest({"f": base}), _manifest({"f": noted("#A14100")}))
+    for other in (noted("#1D4ED8"), noted("#A14100", xanchor="right")):
+        found = fp_core.compare(_manifest({"f": base}), _manifest({"f": other}))
+        assert _codes(found) == ["figure"] and fp_core.failed(found)
+
+
 def test_browser_cell_text_follows_the_column_config() -> None:
     number = {"type_config": {"type": "number", "format": "%.1f대"}}
     # JS toFixed 는 반을 0 에서 먼 쪽으로 — 파이썬 `%` 는 2.25 → "2.2" 라 흉내가 다르면 거짓 실패가
