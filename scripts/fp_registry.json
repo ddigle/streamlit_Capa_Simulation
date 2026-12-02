@@ -1880,6 +1880,35 @@
      "today": "free"
     },
     {
+     "id": "calculation_result@대당 Capa/card.picks",
+     "kind": "items",
+     "apptest": {
+      "source": "picks",
+      "area": "sidebar",
+      "keys": [
+       "unit_capacity_view_mode",
+       "unit_capacity_detail_level"
+      ]
+     },
+     "producer": "「표 조건」 카드 고른 값(표시 방식 · 집계 수준 — 이름표 · 보이는 값 · 잠김, STEP별이면 집계 수준 잠김) ↔ React card view.value · level.value · level.disabled(F7 — 카드 덩이 calculation_result@대당 Capa/card 는 카드 이름만 견줌)",
+     "api": {
+      "view": "calculation-result/unit-capacity",
+      "block": "calculation_result@대당 Capa/card",
+      "picks": [
+       {
+        "label": "view.label",
+        "value": "view.value"
+       },
+       {
+        "label": "level.label",
+        "value": "level.value",
+        "disabled": "level.disabled"
+       }
+      ]
+     },
+     "today": "free"
+    },
+    {
      "id": "calculation_result@대당 Capa/heading",
      "kind": "text",
      "apptest": {
@@ -1952,6 +1981,36 @@
      "api": {
       "view": "calculation-result/required",
       "block": "calculation_result@소요대수/card"
+     },
+     "today": "free"
+    },
+    {
+     "id": "calculation_result@소요대수/card.picks",
+     "kind": "items",
+     "tab": "소요대수",
+     "apptest": {
+      "source": "picks",
+      "area": "sidebar",
+      "keys": [
+       "required_equipment_detail",
+       "required_equipment_filter_Area_Name"
+      ]
+     },
+     "producer": "「표 조건」 카드 고른 값(상세 토글 · 분류 칸 거름 Area — 이름표 · 보이는 값) ↔ React card detail.value · filters[0](Area_Name — 상세를 끈 첫 화면의 유일한 카드 거름) selected(F7 — 카드 덩이 calculation_result@소요대수/card 는 카드 이름 · 필터 초기화만 견줌). 상세를 켠 회차의 다른 거름 칸은 첫 화면에 없다",
+     "api": {
+      "view": "calculation-result/required",
+      "block": "calculation_result@소요대수/card",
+      "picks": [
+       {
+        "label": "detail.label",
+        "value": "detail.value"
+       },
+       {
+        "label": "filters.0.label",
+        "value": "filters.0.selected",
+        "options": "filters.0.options"
+       }
+      ]
      },
      "today": "free"
     },
