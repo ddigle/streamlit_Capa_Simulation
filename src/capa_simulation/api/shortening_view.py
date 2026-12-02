@@ -70,11 +70,14 @@ UNITS_CSV: Final = "equipment_shortening_units_csv"
 ALL_LEVELS_CSV: Final = "equipment_shortening_units_all_levels_csv"
 MONTHS_CSV: Final = "equipment_shortening_months_csv"
 REPORT_XLSX: Final = "equipment_shortening_report_xlsx"
-FILE_KEYS: Final = (UNITS_CSV, ALL_LEVELS_CSV, MONTHS_CSV, REPORT_XLSX)
+# 진척 비교를 고른 질의만 — 지금 `progress_csv_file` 의 key(`shortening_progress_panel._PROGRESS_CSV_KEY`).
+PROGRESS_CSV: Final = "equipment_shortening_progress_csv"
+FILE_KEYS: Final = (UNITS_CSV, ALL_LEVELS_CSV, MONTHS_CSV, PROGRESS_CSV, REPORT_XLSX)
 FILE_BLOCKS: Final[Mapping[str, str]] = {
     UNITS_CSV: f"{VIEW}/download.units_csv",
     ALL_LEVELS_CSV: f"{VIEW}/download.all_levels_csv",
     MONTHS_CSV: f"{VIEW}/download.months_csv",
+    PROGRESS_CSV: f"{VIEW}/download.progress_csv",
     REPORT_XLSX: f"{VIEW}/download.report_xlsx",
 }
 DUE_DAYS_MAX: Final = 365
@@ -130,6 +133,7 @@ class Ask:
     end: int | None = None
     processes: tuple[str, ...] | None = None
     compare: str | None = None
+    compare_name: str | None = None
     highlight: str | None = None
     order: str | None = None
     due_days: int | None = None
@@ -208,6 +212,7 @@ def parse_ask(query: Mapping[str, str]) -> Ask:
         end=_month(query.get("end"), "end"),
         processes=processes,
         compare=(query.get("compare") or "").strip() or None,
+        compare_name=(query.get("compare_name") or "").strip() or None,
         highlight=(query.get("highlight") or "").strip() or None,
         order=(query.get("order") or "").strip() or None,
         due_days=due,
@@ -1321,9 +1326,20 @@ def _equipment_basis(opened: Opened) -> str | None:
     return shortening_equipment_basis(opened.session).label
 
 
-def board(opened: Opened, level_plan: Any, shown: Sequence[str], ask: Ask) -> dict[str, Any]:
-    """공정 진척 보드 · 기한 임박 · 이행 지연(비교 안 함 — 「—」) — `render_progress_board`
-    의 값."""
+def board(
+    opened: Opened,
+    level_plan: Any,
+    shown: Sequence[str],
+    ask: Ask,
+    *,
+    progress_rows: Any = None,
+    delayed: Any = None,
+    plan: Any = None,
+    managers: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """공정 진척 보드 · 기한 임박 · 이행 지연 — `render_progress_board` 의 값. 진척 비교를 고른
+    회차(`progress_rows` · `delayed` — 그 기준선과 같은 기준의 계획 `plan`)에는 「기준선 대비」 ·
+    「이행 지연」 칸과 이행 지연 표가 서고, 아니면 이행 지연은 「—」 한 줄이다."""
     from capa_simulation.components.shortening_board import (
         BOARD_TITLE,
         DEFAULT_DUE_DAYS,
@@ -1344,7 +1360,8 @@ def board(opened: Opened, level_plan: Any, shown: Sequence[str], ask: Ask) -> di
 
     if not shown:
         return {"shown": False, "order": [], "title": BOARD_TITLE}
-    plan = opened.plan
+    plan = plan if plan is not None else opened.plan
+    compared = progress_rows is not None
     order_name = ask.order if ask.order in BOARD_ORDERS else ORDER_DISPLAY
     due = ask.due_days or DEFAULT_DUE_DAYS
     frame = process_board(
@@ -1352,13 +1369,13 @@ def board(opened: Opened, level_plan: Any, shown: Sequence[str], ask: Ask) -> di
         list(shown),
         today=plan.today,
         months=list(opened.months),
-        progress_rows=None,
-        delayed=None,
+        progress_rows=progress_rows,
+        delayed=delayed,
     )
-    order = board_order(frame, order_name, compared=False)
+    order = board_order(frame, order_name, compared=compared)
     ranked = frame.set_index("공정").loc[order].reset_index()
-    view = _board_view(ranked, opened.labels, compared=False)
-    managers = unit_managers(plan.unit_master)
+    view = _board_view(ranked, opened.labels, compared=compared)
+    managers = managers if managers is not None else unit_managers(plan.unit_master)
     imminent = imminent_units(
         level_plan, opened.scope, today=plan.today, days=due, managers=managers
     )
@@ -1374,9 +1391,11 @@ def board(opened: Opened, level_plan: Any, shown: Sequence[str], ask: Ask) -> di
         "orders": list(BOARD_ORDERS),
         "orderFallback": (
             {"text": "지금 표시순서", "help": ORDER_FALLBACK_HELP}
-            if order_name == ORDER_WORSENED_FIRST
+            if order_name == ORDER_WORSENED_FIRST and not compared
             else None
         ),
+        # 줄 → 원본 공정(보드 줄을 누르면 그 공정을 강조 — 지금 `_pick_board_row`). 표 「공정」 칸은 표시명.
+        "rowProcesses": [[opened.labels.label(p), str(p)] for p in order],
         "dueDays": due,
         "dueMax": DUE_DAYS_MAX,
         "table": table_payload(view, number_formats={"월 최대 부족": "{:.2f}"}),
@@ -1396,8 +1415,39 @@ def board(opened: Opened, level_plan: Any, shown: Sequence[str], ask: Ask) -> di
             ),
             "kindHelp": IMMINENT_KIND_HELP,
         },
-        "delayed": {"text": f"이행 지연 {_EMPTY}", "help": DELAYED_HELP},
+        "delayed": delayed_view(opened, delayed) if compared else {"text": f"이행 지연 {_EMPTY}", "help": DELAYED_HELP},
     }
+
+
+def delayed_view(opened: Opened, delayed: Any) -> dict[str, Any]:
+    """이행 지연 상자(진척 비교) — 지금 `_render_delayed` 의 제목 · 빈 줄 · 표 꼴(날짜 글 · 빈 칸 「—」)."""
+    import pandas as pd
+
+    frame = delayed if delayed is not None else pd.DataFrame()
+    out: dict[str, Any] = {
+        "title": f"이행 지연 {len(frame)}대 — 기준선 목표 Qual 이 지났는데 Qual 미완료",
+        "empty": None,
+        "table": None,
+    }
+    if frame.empty:
+        out["empty"] = "기준선 목표 Qual 이 지난 당긴 호기는 모두 Qual 을 마쳤습니다."
+        return out
+
+    def day(value: object) -> str:
+        return f"{value:%Y-%m-%d}" if isinstance(value, date) else _EMPTY
+
+    view = frame.copy()
+    view["공정"] = [opened.labels.label(process) for process in frame["공정"]]
+    for column in ("기준선 목표 Qual", "Qual일정", "Qual실적"):
+        view[column] = [day(value) for value in frame[column]]
+    for column in view.columns:
+        view[column] = pd.Series(
+            [_EMPTY if pd.isna(value) else value for value in view[column]],
+            index=view.index,
+            dtype="object",
+        )
+    out["table"] = table_payload(view)
+    return out
 
 
 def _plain(value: Any) -> Any:
@@ -1488,17 +1538,27 @@ FILE_LABELS: Final[Mapping[str, str]] = {
 }
 
 
-def file_bytes(opened: Opened, key: str) -> tuple[str, bytes] | None:
-    """내려받기 한 벌 — 지금 화면 단추와 같은 함수로(CSV 셋 · 진척 보고). 못 지으면 None."""
+def file_bytes(opened: Opened, key: str, ask: Ask | None = None) -> tuple[str, bytes] | None:
+    """내려받기 한 벌 — 지금 화면 단추와 같은 함수로(CSV 셋 · 진척 비교 CSV · 진척 보고). 진척 비교를
+    고른 질의(`ask.compare`)면 지금 `_render_progress` 처럼 기준선의 기준으로 견준 계획의 CSV 셋에
+    「진척 비교 CSV」 를 더하고 「진척 보고」 에 진척 비교 · 이행 지연 시트를 싣는다. 못 지으면 None."""
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
     from capa_simulation.services import simulation_cache
 
     if opened.keyed is None or not opened.plan.processes:
         return None
     names = file_names(opened)
+    built = _progress_built(opened, ask)
+    keyed = opened.keyed if built is None else built.keyed
+    if key == PROGRESS_CSV:
+        if built is None:
+            return None
+        from capa_simulation.api.shortening_progress_view import progress_csv
+
+        return progress_csv(built, opened)
     if key in (UNITS_CSV, ALL_LEVELS_CSV, MONTHS_CSV):
         units, all_levels, process_months = simulation_cache.shortening_csvs(
-            opened.keyed,
+            keyed,
             float(opened.level),
             tuple(opened.scope),
             tuple(int(month) for month in opened.months),
@@ -1529,11 +1589,31 @@ def file_bytes(opened: Opened, key: str) -> tuple[str, bytes] | None:
             log=log,
             snapshots=snapshots,
             label=opened.labels.label,
-            progress=None,
+            progress=None if built is None else built.part,
             snapshots_unread=unread,
         )
         return names[key], shortening_report_workbook(request)
     return None
+
+
+def _progress_built(opened: Opened, ask: Ask | None) -> Any:
+    """질의가 고른 기준선과 견준 진척 비교 한 벌(내려받기 재료) — 비교 안 함 · 못 견줌이면 None."""
+    from capa_simulation.api import shortening_progress_view as progress
+    from capa_simulation.components.equipment_scenario_status import shortening_equipment_basis
+
+    if ask is None or ask.compare is None:
+        return None
+    chosen = progress.compared_plan(opened, baselines(opened, ask)["compare"])
+    if chosen is None or chosen.keyed is None:
+        return None
+    basis = None if opened.no_units else shortening_equipment_basis(opened.session)
+    return progress.build(
+        opened,
+        ask,
+        chosen,
+        equipment_label=None if basis is None else basis.label,
+        highlight_badge=None,
+    )
 
 
 # --------------------------------------------------------------------------- 누적 진척
@@ -1807,11 +1887,15 @@ def baselines(opened: Opened, ask: Ask) -> dict[str, Any]:
     ids = [summary.baseline_id for summary in listed]
     compare = ask.compare if ask.compare in ids else NO_COMPARISON
     chosen = next((s for s in listed if s.baseline_id == compare), None)
+    gone = None
+    if read and ask.compare not in (None, NO_COMPARISON) and compare == NO_COMPARISON:
+        gone = gone_baseline_note(ask.compare_name or str(ask.compare))
     return {
+        "gone": gone,
         "read": read,
         "options": [
             {"id": NO_COMPARISON, "label": "비교 안 함"},
-            *({"id": s.baseline_id, "label": baseline_label(s)} for s in listed),
+            *({"id": s.baseline_id, "label": baseline_label(s), "name": s.name} for s in listed),
         ],
         "compare": compare,
         "compareHelp": (
@@ -1825,6 +1909,35 @@ def baselines(opened: Opened, ask: Ask) -> dict[str, Any]:
         "savedByMax": BASELINE_SAVED_BY_MAX_LENGTH,
         "saveHelp": BASELINE_SAVE_HELP,
         "nameHelp": "목록에서 이 이름으로 고릅니다. 비우거나 이미 있는 이름이면 저장하지 않습니다.",
+    }
+
+
+def gone_baseline_note(name: str) -> dict[str, Any]:
+    """`RS-06` — 보던 기준선이 목록에서 사라져(다른 사용자나 다른 탭에서 지움) 진척 비교를 껐다(지금
+    `_report_gone_baseline` 과 같은 글). 화면이 비교 칸을 「비교 안 함」 으로 돌리고 알림창에 보낸다.
+    이름은 화면이 보던 선택지 이름(질의 `compare_name`)이다 — 지운 기준선은 서버가 더 읽을 수 없다."""
+    from capa_simulation import alerts
+    from capa_simulation.components.shortening_progress_panel import (
+        BASELINE_GONE_ALERT,
+        gone_baseline_text,
+    )
+    from capa_simulation.services.korean_particle import subject_particle
+
+    label = f"「{name}」"
+    full = (
+        f"「진척 비교」 에서 보던 기준선 {label}{subject_particle(label)} 목록에서 사라져(다른 "
+        "사용자나 다른 탭에서 지움) 진척 비교를 「비교 안 함」 으로 돌렸습니다. 다른 기준선을 "
+        "고르면 다시 견줍니다."
+    )
+    return {
+        "id": alerts.new_id(),
+        "code": BASELINE_GONE_ALERT,
+        "kind": "event",
+        "level": alerts.spec(BASELINE_GONE_ALERT).level,
+        "short": gone_baseline_text(name),
+        "full": full,
+        "page": TITLE,
+        "href": VIEW,
     }
 
 
@@ -2117,6 +2230,8 @@ def blocks(opened: Opened, ask: Ask) -> dict[str, Any]:
     short = _short_processes(level_plan)
     shown = scope if opened.selected else [p for p in opened.ordered if p in short]
     total = screen_total(opened, level_plan, refusal=refusal)
+    if progress_branch(opened, ask, out, notes, total=total):
+        return out
     out[f"{VIEW}/kpis"] = {"items": kpis(opened, level_plan)}
     out[f"{VIEW}/basis"] = {"text": basis_text(opened.today, plan.basis)}
     names = file_names(opened)
@@ -2152,6 +2267,91 @@ def blocks(opened: Opened, ask: Ask) -> dict[str, Any]:
     out[f"{VIEW}/cumulative"] = cumulative(opened, total=total)
     out[f"{VIEW}/alerts"] = {"items": notes}
     return out
+
+
+def progress_branch(
+    opened: Opened,
+    ask: Ask,
+    out: dict[str, Any],
+    notes: list[dict[str, Any]],
+    *,
+    total: dict[str, Any] | None,
+) -> bool:
+    """진척 비교 갈래(지금 `_render_body` 의 `compared is not None`) — 그렸으면 참. 기준선을 못 읽었으면
+    데이터 Error 마크와 알림만 싣고 거짓(일반 보기로 이어 그린다 — 지금 `load_selected_baseline`)."""
+    from capa_simulation.api import shortening_progress_view as progress
+    from capa_simulation.components.equipment_scenario_status import shortening_equipment_basis
+    from capa_simulation.components.required_shortening_panel import (
+        MISSING_BASELINE_LEVEL_HELP,
+        basis_text,
+    )
+
+    chosen = progress.compared_plan(opened, out[f"{VIEW}/baselines"]["compare"])
+    if chosen is None:
+        return False
+    if chosen.error is not None:
+        out[f"{VIEW}/progress.error"] = {"mark": "데이터 Error", "text": chosen.error}
+        notes.append(
+            stop_note(opened, chosen.error, "기준선을 읽지 못해 진척 비교를 하지 않았습니다", None)
+        )
+        return False
+    basis_info = None if opened.no_units else shortening_equipment_basis(opened.session)
+    out[f"{VIEW}/progress.compareNote"] = (
+        None if basis_info is None or basis_info.compare_note is None else basis_info.compare_note
+    )
+    out[f"{VIEW}/cumulative"] = cumulative(opened, total=total)
+    out[f"{VIEW}/alerts"] = {"items": notes}
+    if chosen.missing_level:
+        out[f"{VIEW}/empty"] = {
+            "line": f"기준선에 목표 {round(opened.level * 100)}% 결과가 없습니다.",
+            "help": MISSING_BASELINE_LEVEL_HELP,
+            "basis": basis_text(opened.today),
+        }
+        return True
+    if chosen.stop is not None:
+        out[f"{VIEW}/stop"] = {
+            "kind": "error",
+            "mark": "데이터 Error",
+            "line": None,
+            "basis": basis_text(opened.today),
+            "goto": None,
+        }
+        notes.append(stop_note(opened, chosen.stop, "필요 단축 일정을 계산하지 못했습니다", None))
+        return True
+    built = progress.build(
+        opened,
+        ask,
+        chosen,
+        equipment_label=None if basis_info is None else basis_info.label,
+        highlight_badge=highlight_badge_text(ask),
+    )
+    out.update(built.blocks)
+    board_view = built.blocks[f"{VIEW}/board"]
+    if board_view.get("shown"):
+        out[f"{VIEW}/board.table"] = board_view["table"]
+        if board_view["imminent"]["table"] is not None:
+            out[f"{VIEW}/board.imminent"] = board_view["imminent"]["table"]
+        if board_view["delayed"].get("table") is not None:
+            out[f"{VIEW}/board.delayed"] = board_view["delayed"]["table"]
+    # 이 보기의 숫자 · CSV · 「기준선 저장」 은 견준 계획(기준선의 기준)이다.
+    out[f"{VIEW}/save"] = {
+        "refusal": out[f"{VIEW}/save"]["refusal"],
+        "token": plan_token(built.keyed),
+    }
+    out[f"{VIEW}/basis"] = {"text": basis_text(opened.today, built.keyed.plan.basis)}
+    names = file_names(opened)
+    progress_name, _ = progress.progress_csv(built, opened)
+    items = [
+        {"key": key, "label": FILE_LABELS[key], "fileName": names[key]}
+        for key in (UNITS_CSV, ALL_LEVELS_CSV, MONTHS_CSV)
+    ]
+    items.append(
+        {"key": progress.PROGRESS_CSV, "label": progress.PROGRESS_CSV_LABEL, "fileName": progress_name}
+    )
+    if REPORT_XLSX in names:
+        items.append({"key": REPORT_XLSX, "label": FILE_LABELS[REPORT_XLSX], "fileName": names[REPORT_XLSX]})
+    out[f"{VIEW}/downloads"] = {"label": "내려받기", "items": items}
+    return True
 
 
 def _thresholds_of(opened: Opened) -> Any:
@@ -2221,8 +2421,9 @@ def file_route(request: Request) -> JSONResponse | Response:
         key = str(request.path_params["key"])
         if key not in FILE_KEYS:
             return refusal(404, "no_file", "그 내려받기가 없습니다.")
-        opened = open_view(request.query_params)
-        made = file_bytes(opened, key)
+        ask = parse_ask(request.query_params)
+        opened = open_view(request.query_params, ask)
+        made = file_bytes(opened, key, ask)
         if made is None:
             return refusal(409, "no_plan", "계획이 서지 않아 파일이 없습니다.")
         name, data = made
@@ -2249,10 +2450,11 @@ def files_view_route(request: Request) -> JSONResponse | Response:
     from capa_simulation.api.app import envelope
 
     def build() -> JSONResponse:
-        opened = open_view(request.query_params)
+        ask = parse_ask(request.query_params)
+        opened = open_view(request.query_params, ask)
         out: dict[str, Any] = {}
         for key in FILE_KEYS:
-            made = file_bytes(opened, key)
+            made = file_bytes(opened, key, ask)
             if made is not None:
                 out[FILE_BLOCKS[key]] = {
                     "file_name": made[0],

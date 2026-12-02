@@ -76,6 +76,7 @@
 - `src/capa_simulation/api/shell_changes.py`
 - `src/capa_simulation/api/shell_manifest.py`
 - `src/capa_simulation/api/shell_status.py`
+- `src/capa_simulation/api/shortening_progress_view.py`
 - `src/capa_simulation/api/shortening_view.py`
 - `src/capa_simulation/api/shortening_writes.py`
 - `src/capa_simulation/api/space_draft.py`

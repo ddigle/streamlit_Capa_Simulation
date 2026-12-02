@@ -17,6 +17,8 @@ export type Ask = {
   end: number | null
   processes: readonly string[] | null
   compare: string | null
+  /** 고른 기준선 이름 — 남이 지웠을 때 서버가 RS-06 알림 글에 싣는다(지운 기준선은 서버가 더 읽을 수 없다). */
+  compareName?: string | null
   order: string | null
   due: number | null
 }
@@ -64,7 +66,10 @@ export function askParams(source: Source, ask: Ask, extra: Extra = NO_EXTRA): UR
   if (ask.start !== null) params.set('start', String(ask.start))
   if (ask.end !== null) params.set('end', String(ask.end))
   if (ask.processes !== null) params.set('processes', JSON.stringify(ask.processes))
-  if (ask.compare) params.set('compare', ask.compare)
+  if (ask.compare) {
+    params.set('compare', ask.compare)
+    if (ask.compareName) params.set('compare_name', ask.compareName)
+  }
   if (ask.order) params.set('order', ask.order)
   if (ask.due !== null) params.set('due', String(ask.due))
   const percent = clampPercent(extra.upeh.percent)
@@ -127,7 +132,8 @@ export type BoardView =
       dueMax: number
       table: TableBlock
       imminent: { title: string; empty: string | null; table: TableBlock | null; kindHelp: string }
-      delayed: { text: string; help: string }
+      delayed: { text: string; help: string } | { title: string; empty: string | null; table: TableBlock | null }
+      rowProcesses?: [string, string][]
     }
 export type Strip = {
   label: string
@@ -204,7 +210,8 @@ export type HighlightNotice = {
 } | null
 export type Baselines = {
   read: boolean
-  options: { id: string; label: string }[]
+  gone: AlertNote | null
+  options: { id: string; label: string; name?: string }[]
   compare: string
   compareHelp: string
   selected: { id: string; name: string } | null

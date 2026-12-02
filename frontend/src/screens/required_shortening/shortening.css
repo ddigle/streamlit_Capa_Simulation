@@ -1079,3 +1079,348 @@
 .qcalc-results[aria-busy] {
   opacity: 0.85;
 }
+
+/* ---------------------------------------------------------------- 진척 비교(지금 shortening_progress_panel.progress_style) */
+/* 칸 폭 — 호기 이름 230 · 과거/현재 표지 34 · 줄 최소 420 · 결과 196, 줄 높이 18 · 줄 사이 4. */
+.shk-kpi-note {
+  font-size: 12px;
+  color: var(--capa-text-muted);
+}
+.shk-prog-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.shk-prog-summary > .shk-kpi {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.shk-prog-summary > .shk-prog-total {
+  flex: 2 1 400px;
+  flex-direction: row;
+  align-items: center;
+  gap: 18px;
+  container: shk-prog-total / inline-size;
+}
+.shk-prog-total-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: none;
+}
+@container shk-prog-total (width < 480px) {
+  .shk-prog-target {
+    display: block;
+  }
+}
+.shk-prog-bars {
+  flex: 1 1 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 120px;
+}
+.shk-prog-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--capa-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.shk-prog-bar-row.now {
+  color: var(--capa-text);
+  font-weight: 700;
+}
+.shk-prog-bar-tag {
+  width: 30px;
+  flex: none;
+}
+.shk-prog-bar-track {
+  flex: 1;
+  height: 10px;
+  position: relative;
+}
+.shk-prog-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 5px;
+  background: var(--capa-text-muted);
+}
+.shk-prog-bar[data-now] {
+  background: var(--capa-text);
+}
+.shk-prog-bar-value {
+  flex: none;
+  min-width: 48px;
+  text-align: right;
+}
+.shk-prog-change {
+  font-family: var(--capa-font-family-display);
+  font-weight: 800;
+  font-size: 18px;
+  white-space: nowrap;
+}
+.shk-prog-line {
+  font-size: 13px;
+  color: var(--capa-text);
+  line-height: 1.6;
+}
+.shk-prog-line b {
+  font-family: var(--capa-font-family-display);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.shk-prog-head-sum {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--capa-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.shk-prog-head-sum b {
+  color: var(--capa-text);
+  font-family: var(--capa-font-family-display);
+  font-weight: 800;
+}
+.shk-prog-delta {
+  font-weight: 700;
+}
+[data-tone='accent'].shk-prog-change,
+[data-tone='accent'].shk-prog-delta,
+.shk-prog-line b[data-tone='accent'],
+.shk-prog-results [data-tone='accent'] {
+  color: var(--capa-accent);
+}
+[data-tone='increase'].shk-prog-change,
+[data-tone='increase'].shk-prog-delta,
+.shk-prog-line b[data-tone='increase'],
+.shk-prog-results [data-tone='increase'] {
+  color: var(--capa-delta-increase);
+}
+[data-tone='muted'].shk-prog-change,
+[data-tone='muted'].shk-prog-delta,
+.shk-prog-line b[data-tone='muted'],
+.shk-prog-results [data-tone='muted'] {
+  color: var(--capa-text-muted);
+}
+.shk-prog-units-inner {
+  min-width: 950px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.shk-prog-unit {
+  display: grid;
+  grid-template-columns: 230px 34px minmax(420px, 1fr) 196px;
+  align-items: center;
+  column-gap: 10px;
+  background: var(--capa-surface-subtle);
+  border: 1px solid var(--capa-border);
+  border-radius: 8px;
+  padding: 4px 10px;
+}
+.shk-prog-unit.shk-unit-axis {
+  background: none;
+  border: none;
+  padding: 0 10px;
+}
+.shk-prog-label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--capa-surface-subtle);
+}
+@container shk-units (width < 501px) {
+  .shk-prog-label {
+    position: static;
+  }
+}
+.shk-prog-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--capa-text-muted);
+  white-space: nowrap;
+}
+.shk-prog-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.shk-prog-badge[data-tone='accent'] {
+  color: var(--capa-accent);
+  border-color: var(--capa-accent);
+}
+.shk-prog-badge[data-tone='increase'] {
+  color: var(--capa-delta-increase);
+  border-color: var(--capa-delta-increase);
+}
+.shk-prog-badge[data-tone='muted'] {
+  color: var(--capa-text-muted);
+  border-color: var(--capa-text-muted);
+}
+.shk-prog-badge[data-tone='text'] {
+  color: var(--capa-text);
+  border-color: var(--capa-text);
+}
+.shk-prog-tags {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--capa-text-muted);
+  text-align: right;
+  line-height: 18px;
+}
+.shk-prog-tags .now {
+  color: var(--capa-text);
+  font-weight: 700;
+}
+.shk-prog-tracks {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.shk-prog-lane {
+  position: relative;
+  height: 18px;
+}
+.shk-prog-results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-end;
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+.shk-prog-results .past {
+  color: var(--capa-text-muted);
+}
+.shk-prog-results .now {
+  color: var(--capa-text);
+}
+.shk-prog-results b {
+  font-family: var(--capa-font-family-display);
+  font-weight: 800;
+}
+/* 두 줄 표지 — 과거는 회색 가는 선 · 빈 원(◀ ── ○), 현재는 굵은 선 · 찬 원(◀ ━━ ●), 가상 · 남는 호기는 ◌ 하나. */
+.shk-prog-stroke {
+  position: absolute;
+  top: 7.5px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--prog-stroke, var(--capa-accent));
+}
+.shk-prog-stroke[data-past] {
+  top: 8px;
+  height: 2px;
+}
+.shk-prog-arrow {
+  position: absolute;
+  top: 4px;
+  width: 0;
+  height: 0;
+  margin-left: -2px;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-right: 8px solid var(--prog-stroke, var(--capa-accent));
+}
+.shk-prog-end {
+  position: absolute;
+  top: 3px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 2px solid var(--capa-surface-subtle);
+  background: var(--prog-stroke, var(--capa-accent));
+}
+.shk-prog-end[data-past] {
+  top: 4px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border: 2px solid var(--capa-text-muted);
+  background: var(--capa-surface-subtle);
+}
+[data-tone='accent'].shk-prog-stroke,
+[data-tone='accent'].shk-prog-arrow,
+[data-tone='accent'].shk-prog-end {
+  --prog-stroke: var(--capa-accent);
+}
+[data-tone='increase'].shk-prog-stroke,
+[data-tone='increase'].shk-prog-arrow,
+[data-tone='increase'].shk-prog-end {
+  --prog-stroke: var(--capa-delta-increase);
+}
+[data-tone='muted'].shk-prog-stroke,
+[data-tone='muted'].shk-prog-arrow,
+[data-tone='muted'].shk-prog-end {
+  --prog-stroke: var(--capa-text-muted);
+}
+[data-tone='text'].shk-prog-stroke,
+[data-tone='text'].shk-prog-arrow,
+[data-tone='text'].shk-prog-end {
+  --prog-stroke: var(--capa-text);
+}
+.shk-prog-dot {
+  position: absolute;
+  top: 2px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 2px dashed var(--capa-text);
+  background: var(--capa-status-shortage);
+}
+.shk-prog-dot[data-past] {
+  border-color: var(--capa-text-muted);
+  background: var(--capa-surface);
+}
+.shk-prog-out {
+  background: var(--capa-surface);
+  border: 1px dashed var(--capa-border-strong);
+  border-radius: 12px;
+  color: var(--capa-text);
+}
+.shk-prog-out > summary {
+  cursor: pointer;
+  padding: 10px 18px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--capa-text-muted);
+}
+.shk-prog-out > summary .shk-card-name {
+  font-size: 16px;
+  color: var(--capa-text);
+}
+/* 보드 줄 고르기 — 지금 st.dataframe(selection_mode="single-row") 처럼 줄 위에서 손 모양. */
+.shk-board-pick tbody tr {
+  cursor: pointer;
+}
+.shk-board-pick tbody tr:hover td {
+  background: var(--capa-surface-subtle);
+}

@@ -113,7 +113,15 @@ def save_baseline(request: Request, body: Mapping[str, Any]) -> dict[str, Any]:
     opened = _reopen(request)
     if opened.keyed is None:
         raise WriteRefused(409, "no_plan", "계획이 서지 않아 기준선을 저장하지 않습니다.")
-    if str(body.get("token") or "") != shortening_view.plan_token(opened.keyed):
+    # 보인 계획 — 진척 비교가 기준선의 기준으로 바꿔 그렸으면 그 계획(지금 `_render_body` 가
+    # 「기준선 저장」 문맥을 그 계획으로 다시 짓는다).
+    from capa_simulation.api.shortening_progress_view import shown_keyed
+
+    try:
+        keyed = shown_keyed(opened, shortening_view.parse_ask(request.query_params))
+    except shortening_view.ViewRequestError as error:
+        raise WriteRefused(error.status, error.code, error.message) from error
+    if str(body.get("token") or "") != shortening_view.plan_token(keyed):
         raise WriteRefused(409, "plan_changed", PLAN_CHANGED)
     refusal = shortening_view.baseline_refusal(opened)
     if refusal is not None:
@@ -121,7 +129,7 @@ def save_baseline(request: Request, body: Mapping[str, Any]) -> dict[str, Any]:
     saved_by = normalize_saved_by(body.get("savedBy"))
     try:
         draft = freeze_plan(
-            opened.plan,
+            keyed.plan,
             name=body.get("name"),
             provenance=shortening_view.provenance(opened, saved_by),
         )

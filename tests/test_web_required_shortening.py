@@ -506,8 +506,14 @@ def test_the_download_route_serves_the_fingerprinted_bytes(host: Any) -> None:
     status, body = _get(host, f"{VIEW}/files?{DAY}")
     assert status == 200
     files = body["data"]["blocks"]
-    assert set(files) == set(shortening_view.FILE_BLOCKS.values())
-    for key, name in shortening_view.FILE_BLOCKS.items():
+    # 「진척 비교 CSV」 는 기준선을 고른 질의에만 선다(`test_web_shortening_tools`).
+    plain = {
+        key: name
+        for key, name in shortening_view.FILE_BLOCKS.items()
+        if key != shortening_view.PROGRESS_CSV
+    }
+    assert set(files) == set(plain.values())
+    for key, name in plain.items():
         response = http(host, "GET", f"{VIEW}/files/{key}?{DAY}")
         assert response.status == 200
         assert response.body == base64.b64decode(files[name]["base64"]), key

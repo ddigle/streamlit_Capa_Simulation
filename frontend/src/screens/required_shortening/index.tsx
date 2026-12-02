@@ -5,7 +5,7 @@
 // UPEH 가정)를 꽂는다. 수 · 글은 모두 서버 덩이 그대로다(결정 4). 화면 값은 브라우저가 화면 값 칸에 들고(결정 7) 요청마다
 // 싣는다 — 탭을 다녀와도 남는다. 쓰기는 서버 창구(결정 1)이고 「보인 계획 = 얼린 계획」 은 서버가 지문으로 지킨다.
 import { useQueryClient } from '@tanstack/react-query'
-import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ApiError } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
@@ -43,6 +43,14 @@ import { BaselineDelete, BaselineSave, CumulativeDialog, Downloads, LevelDialog,
 import { QualDialog } from './qual.tsx'
 import { CumulativeStrip, Expander, Help, Kpis, Lob, ProcessCard } from './parts.tsx'
 import { UpehControls } from './upeh.tsx'
+import {
+  ProgressCard,
+  ProgressNoteLine,
+  ProgressSummaryView,
+  type ProgressCards,
+  type ProgressNote,
+  type ProgressSummary,
+} from './progress.tsx'
 import { DEFAULT_UPEH, UPEH_NAME, UPEH_SCREEN, type Upeh } from '../process_capa_detail/state.ts'
 import './shortening.css'
 
@@ -97,6 +105,8 @@ export default function RequiredShortening() {
   const [rawHighlight, setHighlight] = useScreenValue<unknown>(SCREEN, 'highlight', null)
   const highlight = useMemo(() => readHighlight(rawHighlight), [rawHighlight])
   const extra: Extra = useMemo(() => ({ upeh, highlight }), [upeh, highlight])
+  // 보드 줄을 누른 회차 — 받은 화면에서 그 공정 카드로 한 번 굴린다(지금 _pick_board_row · _CARD_REVEAL).
+  const reveal = useRef<string | null>(null)
   const view = useShorteningView(source, ask, extra, resolved)
   const data = view.data
   const queryClient = useQueryClient()
@@ -107,6 +117,7 @@ export default function RequiredShortening() {
   const [weeksOpen, setWeeksOpen] = useScreenValue(SCREEN, 'weeksOpen', false)
   const [boardOpen, setBoardOpen] = useScreenValue(SCREEN, 'boardOpen', false)
   const [imminentOpen, setImminentOpen] = useScreenValue(SCREEN, 'imminentOpen', false)
+  const [delayedOpen, setDelayedOpen] = useScreenValue(SCREEN, 'delayedOpen', false)
 
   // 조건 카드는 처음 펼친 채 선다(지금 condition_card default=True) — 한 번 접으면 그 값을 따른다.
   useEffect(() => {
@@ -127,6 +138,19 @@ export default function RequiredShortening() {
     if (conditions) appStore.getState().noteConditions(SCREEN, conditions)
     const notes = block<{ items: AlertNote[] }>(data, 'alerts')?.items ?? []
     alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
+    // 보던 기준선이 목록에서 사라졌다(남이 지움) — 알림(RS-06) 한 번 · 비교 칸을 「비교 안 함」 으로(지금 render_compare_select).
+    const pending = reveal.current
+    if (pending) {
+      reveal.current = null
+      const slot = document.querySelector(`.shk-card-slot[data-process="${CSS.escape(pending)}"]`)
+      const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      slot?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+    }
+    const gone = block<Baselines>(data, 'baselines')?.gone
+    if (gone) {
+      alertsStore.getState().ingest([gone], { title: TITLE, href: SCREEN })
+      writeScreenValue(SCREEN, 'ask', { ...readScreenValue<Ask>(SCREEN, 'ask', FIRST_ASK), compare: null, compareName: null })
+    }
   }, [data])
 
   // 조건 패널의 목표 확보율 값 칸 — 껍데기 패널 줄을 누르면 이 화면 팝업을 연다(이 화면이 보일 때만).
@@ -161,6 +185,12 @@ export default function RequiredShortening() {
   const cards = block<{ items: CardView[]; empty: string | null }>(data, 'cards')
   const level = block<LevelField>(data, 'level')
   const notice = block<HighlightNotice>(data, 'highlight')
+  const progressSummary = block<ProgressSummary>(data, 'progress.summary')
+  const progressNote = block<ProgressNote>(data, 'progress.note')
+  const progressCards = block<ProgressCards>(data, 'progress.cards')
+  const compareNote = block<string | null>(data, 'progress.compareNote')
+  const progressError = block<{ mark: string; text: string }>(data, 'progress.error')
+  const listEmpty = progressCards ? progressCards.empty : cards?.empty
   const weeklyFigure = weekly.data?.blocks['required_shortening/weekly'] as FigurePayload | undefined
 
   return (
@@ -231,6 +261,21 @@ export default function RequiredShortening() {
         </div>
       ) : null}
 
+      {compareNote ? (
+        <p className="shk-mark-line-text">
+          <Icon name="account_tree" />
+          {compareNote}
+        </p>
+      ) : null}
+      {progressError ? (
+        <span className="capa-data-error-mark" data-code="RS-01" title={progressError.text}>
+          <span className="capa-data-error-mark-icon" aria-hidden="true">
+            !
+          </span>
+          {progressError.mark}
+        </span>
+      ) : null}
+      {progressSummary ? <ProgressSummaryView summary={progressSummary} /> : null}
       {kpis ? <Kpis items={kpis.items} /> : null}
       {downloads ? (
         <div className="shk-toolbar" data-key="shk-toolbar">
@@ -262,6 +307,7 @@ export default function RequiredShortening() {
         </div>
       ) : null}
 
+      {progressNote ? <ProgressNoteLine note={progressNote} /> : null}
       {board?.shown ? (
         <Expander title={board.title} icon="view_list" open={boardOpen} onToggle={setBoardOpen} name="equipment_shortening_board_box">
           <div className="shk-controls">
@@ -306,7 +352,21 @@ export default function RequiredShortening() {
               {board.orderFallback.text} <Help text={board.orderFallback.help} />
             </p>
           ) : null}
-          <DataTable screen={SCREEN} name="board" table={board.table} label={board.title} />
+          {/* 줄을 누르면 그 공정을 강조한다(지금 보드 표 줄 고르기 — 공정 필터는 건드리지 않는다). */}
+          {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+          <div
+            className="shk-board-pick"
+            onClick={(event) => {
+              const row = (event.target as HTMLElement).closest('tbody tr')
+              const label = row?.querySelector('td')?.textContent ?? null
+              const hit = board.rowProcesses?.find(([text]) => text === label)
+              if (!hit) return
+              reveal.current = hit[1]
+              setHighlight({ process: hit[1], source: 'board' })
+            }}
+          >
+            <DataTable screen={SCREEN} name="board" table={board.table} label={board.title} />
+          </div>
           <Expander title={board.imminent.title} icon="alarm" open={imminentOpen} onToggle={setImminentOpen} name="equipment_shortening_imminent">
             {board.imminent.table ? (
               <DataTable screen={SCREEN} name="imminent" table={board.imminent.table as TableBlock} label={board.imminent.title} />
@@ -314,15 +374,25 @@ export default function RequiredShortening() {
               <p className="shk-caption">{board.imminent.empty}</p>
             )}
           </Expander>
-          <p className="shk-mark-line-text">
-            <Icon name="history" />
-            {board.delayed.text} <Help text={board.delayed.help} />
-          </p>
+          {'title' in board.delayed ? (
+            <Expander title={board.delayed.title} icon="running_with_errors" open={delayedOpen} onToggle={setDelayedOpen} name="equipment_shortening_delayed">
+              {board.delayed.table ? (
+                <DataTable screen={SCREEN} name="delayed" table={board.delayed.table} label={board.delayed.title} />
+              ) : (
+                <p className="shk-caption">{board.delayed.empty}</p>
+              )}
+            </Expander>
+          ) : (
+            <p className="shk-mark-line-text">
+              <Icon name="history" />
+              {board.delayed.text} <Help text={board.delayed.help} />
+            </p>
+          )}
         </Expander>
       ) : null}
 
       {lob ? <Lob lob={lob} /> : null}
-      {cards?.empty ? <p className="shk-caption">{cards.empty}</p> : null}
+      {listEmpty ? <p className="shk-caption">{listEmpty}</p> : null}
       {notice ? (
         <div className="shk-highlight-notice" data-key="equipment_shortening_highlight_notice">
           {notice.text ? (
@@ -332,6 +402,16 @@ export default function RequiredShortening() {
             </p>
           ) : null}
           <Button label={notice.off} kind="tertiary" icon="close" dataKey="equipment_shortening_highlight_off" onClick={() => setHighlight(null)} />
+        </div>
+      ) : null}
+      {progressCards ? (
+        <div className="shk-card-stack">
+          {progressCards.items.map((item) => (
+            <ProgressCard key={item.process} card={item} onLink={openScreen} />
+          ))}
+          {progressCards.outside.map((item) => (
+            <ProgressCard key={`out-${item.process}`} card={item} />
+          ))}
         </div>
       ) : null}
       {cards ? (
@@ -420,7 +500,11 @@ function ConditionsBody(props: {
             className="shk-select"
             data-key="equipment_shortening_compare_v1"
             value={baselines.compare}
-            onChange={(event) => props.patch({ compare: event.target.value === '-' ? null : event.target.value })}
+            onChange={(event) => {
+              const id = event.target.value
+              const name = baselines.options.find((option) => option.id === id)?.name ?? null
+              props.patch(id === '-' ? { compare: null, compareName: null } : { compare: id, compareName: name })
+            }}
           >
             {baselines.options.map((option) => (
               <option key={option.id} value={option.id}>

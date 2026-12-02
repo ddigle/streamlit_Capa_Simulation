@@ -239,3 +239,101 @@ def test_an_unmatched_highlight_says_there_is_no_card(host: Any) -> None:
     cards = blocks["required_shortening/cards"]["items"]
     assert "DEMO-NOT-MATCHED" not in [card["process"] for card in cards]
     assert _blocks(host)["required_shortening/highlight"] is None
+
+
+# --------------------------------------------------------------------------- 진척 비교
+def _save_baseline(app: Any, name: str, query: str = "") -> str:
+    token = _blocks(app, query)["required_shortening/save"]["token"]
+    response = http(
+        app,
+        "POST",
+        f"/api/v1/shortening/baselines?{DAY}{'&' + query if query else ''}",
+        headers={"content-type": "application/json"},
+        body=json.dumps({"name": name, "token": token}).encode("utf-8"),
+    )
+    body = json.loads(response.body)
+    assert response.status == 200, body
+    return str(body["data"]["baseline"]["id"])
+
+
+def test_a_chosen_baseline_draws_the_progress_view_and_its_files(host: Any) -> None:
+    baseline_id = _save_baseline(host, "기준선 P")
+    blocks = _blocks(host, f"compare={baseline_id}")
+    # 진척 비교 화면 — KPI · LOB · 일반 카드 대신 요약 · 두 줄 카드(지금 `_render_progress`).
+    assert "required_shortening/kpis" not in blocks
+    assert "required_shortening/lob" not in blocks
+    assert "required_shortening/cards" not in blocks
+    summary = blocks["required_shortening/progress.summary"]
+    assert summary["total"]["label"] == "단축 필요일수 합계"
+    assert summary["total"]["target"] == "(목표 110%)"
+    assert summary["reference"]["name"] == "기준선 P"
+    assert summary["reference"]["lines"][-1] == "현재 일정 기준 Static"
+    assert "required_shortening/progress.cards" in blocks
+    keys = [item["key"] for item in blocks["required_shortening/downloads"]["items"]]
+    assert keys[3] == "equipment_shortening_progress_csv"
+    assert keys[-1] == "equipment_shortening_report_xlsx"
+    progress_name = blocks["required_shortening/downloads"]["items"][3]["fileName"]
+    assert progress_name.startswith("required_shortening_progress_110pct_")
+    response = http(
+        host, "GET", f"{VIEW}/files/equipment_shortening_progress_csv?{DAY}&compare={baseline_id}"
+    )
+    assert response.status == 200
+    assert response.body.decode("utf-8-sig").splitlines()[0].startswith("목표 확보율")
+    # 비교 안 함 질의에는 진척 비교 CSV 가 없다.
+    response = http(host, "GET", f"{VIEW}/files/equipment_shortening_progress_csv?{DAY}")
+    assert response.status == 409
+
+
+def test_a_target_the_baseline_did_not_freeze_says_so_instead_of_comparing(host: Any) -> None:
+    baseline_id = _save_baseline(host, "기준선 L")
+    blocks = _blocks(host, f"compare={baseline_id}&level=115")
+    assert blocks["required_shortening/empty"]["line"] == "기준선에 목표 115% 결과가 없습니다."
+    assert "required_shortening/progress.summary" not in blocks
+
+
+def test_a_baseline_deleted_elsewhere_turns_the_comparison_off_with_an_event(host: Any) -> None:
+    baseline_id = _save_baseline(host, "기준선 G")
+    response = http(
+        host,
+        "DELETE",
+        f"/api/v1/shortening/baselines/{baseline_id}",
+        headers={"content-type": "application/json"},
+        body=json.dumps({"confirm": True}).encode("utf-8"),
+    )
+    assert response.status == 200
+    blocks = _blocks(host, f"compare={baseline_id}&compare_name={quote('기준선 G')}")
+    gone = blocks["required_shortening/baselines"]["gone"]
+    assert gone["code"] == "RS-06" and gone["kind"] == "event"
+    assert "「기준선 G」" in gone["short"] and "진척 비교를 껐습니다" in gone["short"]
+    assert blocks["required_shortening/baselines"]["compare"] == "-"
+    assert "required_shortening/progress.summary" not in blocks
+
+
+def test_saving_while_comparing_on_another_basis_freezes_the_shown_plan(host: Any) -> None:
+    from capa_simulation.api import shortening_view
+    from capa_simulation.persistence.equipment_cache import (
+        load_shortening_baseline,
+        load_shortening_baselines,
+    )
+    from capa_simulation import settings
+
+    master_basis = quote("설비 마스터")
+    baseline_id = _save_baseline(host, "기준선 M", f"basis={master_basis}")
+    # 전환은 Static 인데 기준선은 설비 마스터 — 진척 비교는 그 기준의 계획을 보이고 그것을 얼린다.
+    blocks = _blocks(host, f"compare={baseline_id}")
+    summary = blocks["required_shortening/progress.summary"]
+    assert summary["reference"]["lines"][-1] == "현재 일정 기준 설비 마스터 — 이 기준으로 견줌(전환은 Static)"
+    token = blocks["required_shortening/save"]["token"]
+    opened = shortening_view.open_view({"today": DAY.split("=")[1], "basis": "설비 마스터"})
+    assert token == shortening_view.plan_token(opened.keyed)
+    response = http(
+        host,
+        "POST",
+        f"/api/v1/shortening/baselines?{DAY}&compare={baseline_id}",
+        headers={"content-type": "application/json"},
+        body=json.dumps({"name": "기준선 N", "token": token}).encode("utf-8"),
+    )
+    assert response.status == 200, response.body[:300]
+    database = str(settings.EQUIPMENT_DUCKDB_PATH.resolve())
+    saved = next(s for s in load_shortening_baselines(database) if s.name == "기준선 N")
+    assert load_shortening_baseline(database, saved.baseline_id).summary.schedule_basis == "설비 마스터"
