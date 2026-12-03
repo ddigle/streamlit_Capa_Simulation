@@ -138,6 +138,16 @@ class ViewError(Exception):
         self.message = message
 
 
+class EquipmentUnreadable(Exception):
+    """설비 DB 를 읽지 못한 요청(서버가 뜬 뒤 다른 프로세스가 쥔 잠김 · 열기 실패 — 지금 화면 머리의
+    `BOOTSTRAP_ERRORS` 갈래). 화면 값 창구가 오류 자리 덩이로 바꾼다(`unreadable_view`)."""
+
+    def __init__(self, error: BaseException, selected: tuple[int, int]) -> None:
+        super().__init__(str(error))
+        self.error = error
+        self.selected = selected
+
+
 # --------------------------------------------------------------------------- 문맥
 @dataclass
 class Opened:
@@ -175,7 +185,12 @@ def open_view(query: Mapping[str, str]) -> Opened:
         today = space_editor._requested_today(query.get("today")) or space_editor._business_today()
     except space_editor.SpaceRequestError as error:
         raise ViewError(error.status, error.code, error.message) from error
-    session = space_editor.open_session(equipment_db)
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+
+    try:
+        session = space_editor.open_session(equipment_db)
+    except BOOTSTRAP_ERRORS as error:
+        raise EquipmentUnreadable(error, selected) from error
     return Opened(
         equipment_db=equipment_db,
         session=session,
@@ -1230,8 +1245,39 @@ def _meta(opened: Opened) -> dict[str, Any]:
 
 
 def view(query: Mapping[str, str]) -> dict[str, Any]:
-    opened = open_view(query)
+    try:
+        opened = open_view(query)
+    except EquipmentUnreadable as unreadable:
+        return unreadable_view(unreadable)
     return {"blocks": view_blocks(opened, query), "meta": _meta(opened)}
+
+
+def unreadable_view(unreadable: EquipmentUnreadable) -> dict[str, Any]:
+    """설비 DB 를 읽지 못한 회차 — 지금 화면 머리처럼 「데이터 Error」 자리(EQ-09 사건 알림 —
+    「설비 현황을 준비하지 못했습니다. …」)만 서고 탭은 그리지 않으며, 사이드바 「가용설비 설정」
+    상자는 잠긴 채 같은 자리에 선다(`render_equipment_settings_box(disabled=True)` — 풍선
+    `LOCKED_HELP`). 200 으로 낸다 — 화면 값 창구의 오류 자리 꼴(「Static 대비 일정」 의 EQ-09 와
+    같음)."""
+    from capa_simulation import settings
+    from capa_simulation.api.app import served_meta
+    from capa_simulation.api.availability_gap_view import _error_note
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
+    from capa_simulation.components.equipment_settings_dialog import LOCKED_HELP
+    from capa_simulation.page_bootstrap import bootstrap_error_message
+
+    message = "설비 현황을 준비하지 못했습니다. " + bootstrap_error_message(
+        unreadable.error, database_paths=(settings.EQUIPMENT_DUCKDB_PATH,)
+    )
+    note = _error_note(message, text="가용설비 현황을 준비하지 못했습니다(설비 DB)")
+    return {
+        "blocks": {
+            f"{VIEW}/title": {"items": [TITLE]},
+            f"{VIEW}/alerts": {"items": [note]},
+            f"{VIEW}/error": {"code": "EQ-09", "mark": MARK_LABEL, "next": MARK_NEXT},
+            f"{VIEW}/settings": {"title": SETTINGS_TITLE, "help": LOCKED_HELP, "locked": True},
+        },
+        "meta": {**served_meta(), "period": list(unreadable.selected), "equipment": None},
+    }
 
 
 # --------------------------------------------------------------------------- 창구

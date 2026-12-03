@@ -101,6 +101,28 @@ export default function AvailableEquipmentStatus() {
   const onPreferenceDirty = useMemo(() => markDirty('preference'), [markDirty])
   const dots = useMemo(() => new Set(TABS.map((item) => item.id).filter((id) => dirty[id])), [dirty])
   const cutoff = block<CutoffPayload>(data, `${SCREEN}/cutoff`)
+  // 설비 DB 를 읽지 못한 회차 — 지금 화면 머리처럼 「데이터 Error」 자리만 서고(글은 알림 EQ-09) 탭은 그리지 않으며, 사이드바
+  // 「가용설비 설정」 상자는 잠긴 채 같은 자리에 선다(풍선이 까닭).
+  const unreadable = block<{ code: string; mark: string; next: string }>(data, `${SCREEN}/error`)
+  const settingsLock = block<{ title: string; help: string }>(data, `${SCREEN}/settings`)
+
+  if (unreadable) {
+    return (
+      <div className="eq-screen" data-testid="available-equipment-status">
+        <h1 className="capa-sr-only">{block<{ items: string[] }>(data, `${SCREEN}/title`)?.items[0] ?? TITLE}</h1>
+        <SettingsBox label={settingsLock?.title ?? TEXT.settings} help={settingsLock?.help ?? ''} onOpen={() => undefined} disabled />
+        <span className="eq-error-mark-row" data-testid="equipment_data_error">
+          <span className="capa-data-error-mark" data-code={unreadable.code} data-key="capa-data-error-mark">
+            <span className="capa-data-error-mark-icon" aria-hidden="true">
+              !
+            </span>
+            {unreadable.mark}
+          </span>
+          <span className="eq-error-mark-next">{unreadable.next}</span>
+        </span>
+      </div>
+    )
+  }
 
   return (
     <div className="eq-screen" data-testid="available-equipment-status">

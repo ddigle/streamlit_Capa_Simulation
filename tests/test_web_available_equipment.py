@@ -488,6 +488,41 @@ def test_a_viewer_cutoff_save_is_refused_with_the_grade_text(
     assert refused["message"] == grades.refusal_text("equipment.cutoff")
 
 
+def test_an_unreadable_equipment_db_gives_the_error_place_and_the_locked_settings_box(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """서버가 뜬 뒤 설비 DB 를 읽지 못한 회차(다른 프로세스가 쥔 잠김 등 — 지금 화면 머리의
+    `BOOTSTRAP_ERRORS` 갈래): 「데이터 Error」 자리 · EQ-09 사건 알림(「설비 현황을 준비하지
+    못했습니다. …」) · 잠긴 「가용설비 설정」 상자(풍선 `LOCKED_HELP`)만 — 탭 재료 · Cut-off
+    팝업 재료는 없다. 콘솔에 요청 실패가 남지 않게 200 이다."""
+    import duckdb
+
+    from capa_simulation.api import space_editor
+    from capa_simulation.components.equipment_settings_dialog import LOCKED_HELP
+
+    def locked(path: str) -> Any:
+        raise duckdb.IOException(f'IO Error: Could not set lock on file "{path}": Conflicting lock')
+
+    monkeypatch.setattr(space_editor, "open_session", locked)
+    blocks = _blocks(app)
+    assert blocks["available_equipment_status/error"] == {
+        "code": "EQ-09",
+        "mark": "데이터 Error",
+        "next": "Alarm 확인 필요",
+    }
+    assert blocks["available_equipment_status/settings"] == {
+        "title": "가용설비 설정",
+        "help": LOCKED_HELP,
+        "locked": True,
+    }
+    (note,) = blocks["available_equipment_status/alerts"]["items"]
+    assert note["code"] == "EQ-09", note
+    assert note["short"].startswith("가용설비 현황을 준비하지 못했습니다(설비 DB)"), note
+    assert note["full"].startswith("설비 현황을 준비하지 못했습니다. "), note
+    assert "available_equipment_status/cutoff" not in blocks
+    assert not any(key.startswith("available_equipment_status@") for key in blocks), blocks.keys()
+
+
 def test_the_cutoff_filter_labels_are_the_screen_option_text(app: Any) -> None:
     """「표 보기 ▾」 공정 거름 선택지 글자 — 지금 `render_table_view_controls(value_labels=…)` 의
     `unique_format_func`(표시명이 없으면 빈 사전 — 글자 = 원본)."""
