@@ -562,6 +562,21 @@ def has_layout_edits(draft: SpaceDraft) -> bool:
     return found
 
 
+def layout_memo_mark(draft: SpaceDraft) -> tuple[str, int]:
+    """편집을 얹기 **전** 판정 메모 열쇠 — 배치에 닿지 않는 편집 뒤 `carry_layout_memo` 에 넘긴다
+    (지금 `layout_memo_mark`)."""
+    return (draft.draft_id, draft.generation)
+
+
+def carry_layout_memo(draft: SpaceDraft, before: tuple[str, int]) -> None:
+    """배치 칸 · 설비명 · Main 설비 · 행을 건드리지 않은 편집(칸 고침 · 날짜 밀기 — 표 op)은 배치
+    편집 판정을 바꾸지 않는다 — 얹기 전 열쇠(`before`)의 판정을 지금 세대로 옮긴다(지금
+    `carry_layout_memo`). 얹기 전 메모가 없으면 그대로 둔다(다음에 잰다)."""
+    memo = draft.layout_memo
+    if memo is not None and memo[0] == before:
+        draft.layout_memo = ((draft.draft_id, draft.generation), memo[1])
+
+
 def live_role(draft: SpaceDraft | None) -> str | None:
     """찍힌 역할 — 편집본에 배치 편집이나 층 값 대기분이 아직 있을 때만(지금 `live_layout_role`).
     모두 사라졌으면(되돌린 편집 · 저장본과 같아진 편집) 찍힌 역할을 지우고 None 이다 — 남은 찍힘이
@@ -1375,7 +1390,9 @@ __all__ = [
     "Saved",
     "SpaceDraft",
     "discard",
+    "carry_layout_memo",
     "has_layout_edits",
+    "layout_memo_mark",
     "live_role",
     "open_draft",
     "peek",

@@ -789,6 +789,8 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
         ops = undos
     from dataclasses import replace
 
+    from capa_simulation.api import space_draft
+    from capa_simulation.components.equipment_master_tab import _layout_neutral
     from capa_simulation.services.equipment_grid import draft_seq_of, draft_texts, kept_draft
 
     with item.lock:
@@ -796,6 +798,7 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
         stamped = [{**op, "base": op.get("base", item.context.base)} for op in ops]
         before = _rows_by_id(item.view, item.state.loaded)
         seq = item.draft_seq
+        memo_before = space_draft.layout_memo_mark(item.buffer())
         result = apply_ops(replace(item.state, draft_seq=seq), stamped, item.context)
         item.state = result.state
         # 「호기 추가」 뒤 — 지금 `_follow_added`: 넣었으면 번호를 올리고 초안은 공정소분류 · 동 ·
@@ -811,9 +814,13 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
                 if texts is not None:
                     kept = {"seq": item.draft_seq, "values": kept_draft(texts)}
         if result.changed:
-            if result.frames_changed[1]:
+            if result.frames_changed[1] and not _layout_neutral(stamped):
                 # op 앞에 낸 그 요청의 판정으로 찍는다(지금 그 회차의 `layout`).
                 _stamp_if_layout_edited(item, stamped, item.layout)
+            else:
+                # 배치에 닿지 않는 편집 — 배치 편집 판정 메모를 새 세대로 옮긴다(지금
+                # `carry_layout_memo` — 다음 판정이 편집본 전체를 다시 재지 않게, 개편 명세 8장).
+                space_draft.carry_layout_memo(item.buffer(), memo_before)
             # 마지막 배치 편집을 걷은 op(칸 되돌리기 · 지우기)는 찍힘을 걷어 잠금이 풀릴 수 있다 —
             # 지금 앱은 다음 회차가 `live_layout_role` 로 다시 판정한다.
             follow_layout(item)
