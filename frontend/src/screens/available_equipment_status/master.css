@@ -119,21 +119,25 @@
   justify-content: space-between;
   gap: 0.4rem 1rem;
 }
+/* 칸 묶음 단추 · 범례 칩 · 머리 칸 · 이름 칸 · 체크 상자는 지금 grid.css(.emg-seg · .emg-legend .emg-scope · .emg-head
+   .emg-c.is-* · .emg-hb small · .emg-name) 값이다. */
 .eqm-seg {
   display: inline-flex;
   flex-wrap: wrap;
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: var(--st-base-radius);
+  border: 1px solid var(--capa-border-strong);
+  border-radius: 6px;
   overflow: hidden;
 }
 .eqm-seg button {
-  padding: 3px 10px;
+  height: 32px;
+  padding: 0 12px;
   border: 0;
-  border-right: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-right: 1px solid var(--capa-border);
   background: var(--capa-surface);
   color: var(--capa-text);
   font: inherit;
   font-size: 13px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .eqm-seg button:last-child {
@@ -142,10 +146,35 @@
 .eqm-seg button[aria-pressed='true'] {
   background: var(--capa-accent);
   color: var(--capa-accent-text);
+  font-weight: 700;
 }
 .eqm-legend {
   display: inline-flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 12px;
+}
+.eqm-legend .eqm-scope {
+  margin-left: 0;
+  padding: 0 4px;
+  border: 1px solid var(--capa-border);
+  border-radius: 3px;
+  background: var(--capa-header-background);
+  color: var(--capa-text);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 15px;
+}
+.eqm-legend .eqm-scope[data-scope='scenario'] {
+  border-color: var(--capa-accent);
+  background: var(--capa-grid-scenario-head);
+  color: var(--capa-text);
+}
+.eqm-legend .eqm-scope[data-scope='layout'] {
+  border-color: var(--capa-border-strong);
+  background: var(--capa-grid-layout-head);
+  color: var(--capa-text);
 }
 .eqm-scope {
   display: inline-block;
@@ -185,6 +214,41 @@
   font-weight: 500;
   color: var(--capa-text-muted);
 }
+.eqm-grid-table thead th {
+  height: 41px;
+  border-bottom-color: var(--capa-border-strong);
+  background: var(--capa-header-background);
+}
+.eqm-grid-table thead th[data-scope='scenario'] {
+  color: inherit;
+  background: var(--capa-grid-scenario-head);
+  box-shadow: inset 0 3px 0 var(--capa-accent);
+}
+.eqm-grid-table thead th[data-scope='layout'] {
+  background: var(--capa-grid-layout-head);
+  box-shadow: inset 0 3px 0 var(--capa-border-strong);
+}
+.eqm-grid-table .eqm-head {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  font-weight: 700;
+}
+.eqm-grid-table .eqm-head small {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  color: inherit;
+}
+.eqm-grid-table td input[type='checkbox'],
+.eqm-grid-table th input[type='checkbox'] {
+  width: 13px;
+  height: 13px;
+  min-height: 0;
+  margin: 0;
+  vertical-align: middle;
+}
 .eq-grid-table .eqm-check-cell {
   width: 34px;
   min-width: 34px;
@@ -219,7 +283,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--capa-accent);
+  color: inherit;
   font: inherit;
   cursor: pointer;
   text-align: left;
@@ -227,6 +291,9 @@
 .eqm-name-text {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.eqm-name:hover .eqm-name-text {
+  text-decoration: underline;
 }
 .eqm-alert {
   width: 7px;
@@ -393,11 +460,14 @@
   font-size: 1.05rem;
   font-weight: 700;
 }
+/* 오른쪽 칸 빈 상태 · 저장 전 변경 수 칸 — 지금 grid_shared changes.css(.emg-side-empty · .emg-sum) 값. */
 .eqm-side-empty {
-  margin: 0.4rem 0;
+  margin: 0;
+  padding: 24px 16px;
   color: var(--capa-text-muted);
   font-family: var(--capa-font-family);
   font-size: 13px;
+  text-align: center;
 }
 .eqm-muted {
   color: var(--capa-text-muted);
@@ -567,17 +637,30 @@
 .eqm-sum {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
+  gap: 1px;
+  border-bottom: 1px solid var(--capa-border);
+  background: var(--capa-border);
+  font-size: 13px;
+  line-height: 1.45;
 }
 .eqm-sum div {
-  display: grid;
-  justify-items: center;
-  padding: 4px;
-  border-radius: var(--st-base-radius);
-  background: var(--capa-surface-classification);
+  padding: 10px 6px;
+  background: var(--capa-surface);
+  text-align: center;
+}
+.eqm-sum b {
+  display: block;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .eqm-sum div[data-error] b {
-  color: var(--st-red-text-color);
+  color: var(--capa-grid-error-line);
+}
+@media (max-width: 640px) {
+  .eqm-sum {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .eqm-errline {
   display: block;

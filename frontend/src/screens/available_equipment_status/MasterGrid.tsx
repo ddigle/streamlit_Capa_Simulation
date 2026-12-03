@@ -320,7 +320,7 @@ export function MasterGrid(props: {
         data-testid="equipment_grid_table"
       >
         <div className="eq-grid-scroll" ref={body} style={{ maxHeight: VIEW_ROWS * ROW_PX + 40 }} onScroll={(event: UIEvent<HTMLDivElement>) => setScroll(event.currentTarget.scrollTop)}>
-          <table className="eq-grid-table">
+          <table className="eq-grid-table eqm-grid-table">
             <thead>
               <tr>
                 <th className="eqm-check-cell" data-sticky="check">
