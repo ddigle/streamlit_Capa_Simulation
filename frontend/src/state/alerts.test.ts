@@ -32,6 +32,23 @@ describe('알림 칸 — 상태 알림은 지문이 바뀔 때만', () => {
     expect(store.getState().rows).toHaveLength(2)
   })
 
+  it('같은 코드의 다른 범위가 오면 앞 범위의 열린 줄은 닫히고 그 알림창 칸이 걷힌다(지금 alert_center 「범위가 바뀜」)', () => {
+    const store = createAlertsStore(false)
+    const other: AlertNote = { code: 'ST-02', kind: 'state', level: 'check', short: '다른 코드', full: 'f', scope: 'scope-a', fp: 'z', active: true }
+    store.getState().ingest([state('a'), other], page, 1000)
+    expect(store.getState().toasts).toHaveLength(2)
+    // 저장으로 리비전 쌍이 옮아 범위가 바뀐 꺼진 표지 — 앞 범위 줄을 닫는다(같은 범위 표지가 오지 않아도).
+    store.getState().ingest([{ ...state('', false), scope: 'scope-b' }], page, 2000)
+    const [first, stays] = store.getState().rows
+    expect(first?.resolvedAt).toBe(2000)
+    expect(stays?.resolvedAt).toBeNull()
+    expect(store.getState().toasts).toEqual([stays?.id])
+    // 앞 범위가 다시 같은 지문으로 서면 새 줄이다(닫힌 범위는 지문을 쥐지 않는다).
+    store.getState().ingest([state('a')], page, 3000)
+    expect(store.getState().rows).toHaveLength(3)
+    expect(store.getState().rows[2]?.resolvedAt).toBeNull()
+  })
+
   it('표지가 같은 사건 알림은 한 번만, 표지 없는 사건은 매번', () => {
     const store = createAlertsStore(false)
     const told: AlertNote = { code: 'FL-02', kind: 'event', level: 'info', short: 's', full: 'f', scope: 'missing:x' }

@@ -129,6 +129,17 @@ export function createAlertsStore(storage = true) {
       for (const note of notes) {
         const key = `${note.code}|${note.scope ?? ''}`
         if (note.kind === 'state') {
+          // 같은 코드의 다른 범위(시나리오 · 조회기간 · 리비전을 바꿈)는 지금 범위가 아니다 — 열린 줄을 닫고 그 알림창 칸을 걷는다(지금
+          // alert_center `handleState` 의 「범위가 바뀜」 — 저장으로 설비 리비전 쌍이 옮은 뒤의 Space 겹침 줄 EQ-17 등).
+          const moved = rows.filter((row) => row.kind === 'state' && row.code === note.code && row.key !== key && row.resolvedAt === null)
+          if (moved.length) {
+            const ids = new Set(moved.map((row) => row.id))
+            rows = rows.map((row) => (ids.has(row.id) ? { ...row, resolvedAt: now } : row))
+            for (const row of moved) seen[row.key] = ''
+            const staying = toasts.filter((id) => !ids.has(id))
+            toasts.splice(0, toasts.length, ...staying)
+            changed = true
+          }
           const held = seen[key] ?? ''
           if (note.active && note.fp) {
             if (held === note.fp) continue
