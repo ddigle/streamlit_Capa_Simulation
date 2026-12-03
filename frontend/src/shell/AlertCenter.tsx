@@ -1,8 +1,18 @@
-// Purpose: 알림 칸 — 오른쪽 아래 알림창(맨 앞에 단계 글자 — 색만으로 가르지 않음 · 같은 알림은 「×n」) · 머리 Alarm 패널(쌓인 줄 · 해소 표지 · 딸린 표와 CSV).
+// Purpose: 알림 칸 — 오른쪽 아래 알림창(맨 앞에 단계 글자 — 색만으로 가르지 않음 · 같은 알림은 「×n」) · 머리 Alarm 패널(쌓인 줄 · 해소 표지 · 딸린 표와 CSV · 단계 · 화면 거르기 · 닫힌 것 숨김 · 모두 읽음).
 // 글은 서버가 지은 그대로(alerts 표지)이고 칸 글은 지금 알림 칸 글 표다.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AlertTable } from '../api/types.ts'
-import { TOAST_MS, keptToasts, useAlerts, alertsStore, type AlarmRow } from '../state/alerts.ts'
+import {
+  NO_FILTER,
+  TOAST_MS,
+  alarmPages,
+  alertsStore,
+  keptToasts,
+  useAlerts,
+  visibleRows,
+  type AlarmFilter,
+  type AlarmRow,
+} from '../state/alerts.ts'
 import { fill } from './PageTabs.tsx'
 
 function csvOf(table: AlertTable): string {
@@ -269,6 +279,9 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
   )
 }
 
+/** Alarm 판 — 지금 alert_center 판: 머리(제목 · 안 읽음 수 · 「모두 읽음」 · 닫기), 거르기 줄(단계 · 화면 · 「닫힌 것 숨김」), 줄 목록.
+ *  거르기는 이 문서 동안 남는다(판을 닫았다 열어도). 판을 열 때와 열린 동안 줄이 들어올 때 거르기에 보이는 줄만 읽음으로 바꾸고
+ *  (`markRead` — 거르기만 바꾼 때는 바꾸지 않는다), 머리 안 읽음 수는 판을 그린 때의 수다(지금 paintList 뒤 markRead). */
 export function AlarmPanel(props: {
   open: boolean
   onClose: () => void
@@ -277,29 +290,81 @@ export function AlarmPanel(props: {
   texts: Record<string, string>
 }) {
   const rows = useAlerts((state) => state.rows)
-  const hasUnread = rows.some((row) => !row.read)
+  const rev = useAlerts((state) => state.rev)
+  const [filter, setFilter] = useState<AlarmFilter>(NO_FILTER)
+  const [readTick, setReadTick] = useState(0)
+  const pages = useMemo(() => alarmPages(rows), [rows])
+  // 고른 화면의 줄이 모두 보관에서 걷히면 「모든 화면」 으로 돌아간다(지금 paintList).
+  if (filter.page && !pages.includes(filter.page)) setFilter({ ...filter, page: '' })
+  const shown = useMemo(() => visibleRows(rows, filter), [rows, filter])
+  const paintKey = props.open ? `${rev}|${filter.level}|${filter.page}|${filter.hideResolved}|${readTick}` : ''
+  const [painted, setPainted] = useState({ key: '', unread: 0 })
+  if (painted.key !== paintKey) setPainted({ key: paintKey, unread: rows.filter((row) => !row.read).length })
+  const shownRef = useRef(shown)
   useEffect(() => {
-    if (props.open && hasUnread) alertsStore.getState().readAll()
-  }, [props.open, hasUnread])
+    shownRef.current = shown
+  })
+  // 판을 연 때 · 열린 동안 줄이 들어온 때(rev)만 — 거르기만 바꾼 때는 읽음으로 바꾸지 않는다.
+  const readKey = props.open ? `open|${rev}` : ''
+  useEffect(() => {
+    if (readKey) alertsStore.getState().markRead(shownRef.current.map((row) => row.id))
+  }, [readKey])
   if (!props.open) return null
-  const unread = rows.filter((row) => !row.read).length
+  const levels = ['all', ...Object.keys(props.levels)]
   return (
     <aside className="capa-alarm-panel" aria-label={props.texts.alarm_title} data-testid="capa-alarm-panel">
       <header className="capa-alarm-head">
         <strong>{props.texts.panel}</strong>
-        <span>{fill(props.texts.summary ?? '', { unread, total: rows.length })}</span>
+        <span>{fill(props.texts.summary ?? '', { unread: painted.unread, total: rows.length })}</span>
+        <button
+          type="button"
+          className="capa-alarm-readall"
+          onClick={() => {
+            alertsStore.getState().readAll()
+            setReadTick((tick) => tick + 1)
+          }}
+        >
+          {props.texts.read_all}
+        </button>
         <button type="button" className="capa-button" onClick={props.onClose}>
           {props.texts.close}
         </button>
       </header>
-      {rows.length ? (
+      <div className="capa-alarm-filters">
+        <fieldset className="capa-alarm-seg" aria-label={props.texts.level_filter}>
+          {levels.map((level) => (
+            <button
+              key={level}
+              type="button"
+              data-value={level}
+              aria-pressed={filter.level === level}
+              onClick={() => setFilter({ ...filter, level })}
+            >
+              {level === 'all' ? props.texts.all : (props.levels[level] ?? level)}
+            </button>
+          ))}
+        </fieldset>
+        <select aria-label={props.texts.page_filter} value={filter.page} onChange={(event) => setFilter({ ...filter, page: event.target.value })}>
+          <option value="">{props.texts.all_pages}</option>
+          {pages.map((page) => (
+            <option key={page} value={page}>
+              {page}
+            </option>
+          ))}
+        </select>
+        <label>
+          <input type="checkbox" checked={filter.hideResolved} onChange={(event) => setFilter({ ...filter, hideResolved: event.target.checked })} />
+          {` ${props.texts.hide_resolved ?? ''}`}
+        </label>
+      </div>
+      {shown.length ? (
         <ol className="capa-alarm-list">
-          {[...rows].reverse().map((row) => (
+          {shown.map((row) => (
             <Row key={row.id} row={row} levels={props.levels} texts={props.texts} onGo={props.onGo} />
           ))}
         </ol>
       ) : (
-        <p className="capa-alarm-empty">{props.texts.none}</p>
+        <p className="capa-alarm-empty">{rows.length ? props.texts.empty : props.texts.none}</p>
       )}
     </aside>
   )

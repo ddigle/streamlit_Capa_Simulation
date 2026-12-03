@@ -54,6 +54,12 @@ ALARM_TEXT_KEYS = (
     "summary",
     "read_all",
     "close",
+    # Alarm 판 거르기 줄(단계 조각 · 화면 고르기 · 닫힌 것 숨김).
+    "all",
+    "all_pages",
+    "level_filter",
+    "page_filter",
+    "hide_resolved",
     "empty",
     "none",
     "open",

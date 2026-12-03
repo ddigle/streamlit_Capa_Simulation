@@ -62,11 +62,39 @@ type AlertsState = {
   placed: string | null
   /** 반복 창(ms) — 서버 값(`configure`). */
   repeatMs: number
+  /** 줄이 들어온 차례 — ingest 가 줄을 바꿀 때만 오른다(읽음 표시는 올리지 않음). Alarm 판이 열린 동안 「새로 그림」 의 표지다. */
+  rev: number
   configure: (repeatMs: number | undefined) => void
   ingest: (notes: readonly AlertNote[], page: { title: string; href: string }, now?: number) => void
   /** 칸을 걷는다 — `seen` 이 거짓이면(방금 세운 칸이 넘침으로 곧바로 걷힘) 반복 창을 이 회로 열지 않는다. */
   dismiss: (id: string, seen?: boolean, now?: number) => void
   readAll: () => void
+  /** 이 줄들만 읽음으로(지금 `markRead` — 판을 열 때 · 열린 동안 줄이 들어올 때 거르기에 보이는 줄). */
+  markRead: (ids: readonly string[]) => void
+}
+
+/** Alarm 판 거르기(지금 alert_center `C.filter`) — 단계('all' 이면 모두) · 화면 이름('' 이면 모든 화면) · 닫힌 것 숨김. */
+export type AlarmFilter = { level: string; page: string; hideResolved: boolean }
+
+export const NO_FILTER: AlarmFilter = { level: 'all', page: '', hideResolved: false }
+
+/** 판에 보일 줄(지금 `visibleRows`) — 단계 · 화면 거르기와 「닫힌 것 숨김」(닫힌 상태 알림 줄 — 해소 · 내용 바뀜 · 범위 바뀜), 마지막
+ *  시각이 늦은 것부터. 같은 시각이면 나중에 들어온 줄이 먼저다. */
+export function visibleRows(rows: readonly AlarmRow[], filter: AlarmFilter): AlarmRow[] {
+  return [...rows]
+    .reverse()
+    .filter(
+      (row) =>
+        (filter.level === 'all' || row.level === filter.level) &&
+        (!filter.page || row.page === filter.page) &&
+        !(filter.hideResolved && row.kind === 'state' && row.resolvedAt !== null),
+    )
+    .sort((a, b) => b.at - a.at)
+}
+
+/** 화면 거르기 고를 거리 — 줄에 있는 화면 이름, 가장 새 줄의 것부터(지금 `paintList`). */
+export function alarmPages(rows: readonly AlarmRow[]): string[] {
+  return [...new Set([...rows].reverse().map((row) => row.page).filter(Boolean))]
 }
 
 function load<T>(key: string, fallback: T): T {
@@ -169,6 +197,7 @@ export function createAlertsStore(storage = true) {
     live: {},
     placed: null,
     repeatMs: REPEAT_MS,
+    rev: 0,
     configure: (repeatMs) => {
       if (typeof repeatMs === 'number' && repeatMs > 0 && repeatMs !== get().repeatMs) set({ repeatMs })
     },
@@ -309,7 +338,7 @@ export function createAlertsStore(storage = true) {
         save(LOG_KEY, trimmed)
         save(SEEN_KEY, seen)
       }
-      set({ rows: trimmed, seen, toasts: toasts.filter((id) => alive.has(id)), result, live, placed })
+      set({ rows: trimmed, seen, toasts: toasts.filter((id) => alive.has(id)), result, live, placed, rev: get().rev + 1 })
     },
     dismiss: (id, seen = true, now = Date.now()) => {
       const { toasts, result, live } = get()
@@ -323,6 +352,13 @@ export function createAlertsStore(storage = true) {
     },
     readAll: () => {
       const rows = get().rows.map((row) => (row.read ? row : { ...row, read: true }))
+      if (storage) save(LOG_KEY, rows)
+      set({ rows })
+    },
+    markRead: (ids) => {
+      const want = new Set(ids)
+      if (!get().rows.some((row) => !row.read && want.has(row.id))) return
+      const rows = get().rows.map((row) => (row.read || !want.has(row.id) ? row : { ...row, read: true }))
       if (storage) save(LOG_KEY, rows)
       set({ rows })
     },
