@@ -1,5 +1,5 @@
-// Purpose: 편집 표 칸 꼴을 지금 그리드 CSS(edit_grid_assets/eg_core.css)와 맞댄다 — 바뀐 칸(칠 + 왼쪽 위 세모)과 분류 칸 바탕(잠긴 칸 한 토큰)이 같은 선언이다(결정 9).
-// 지금 그리드의 --eg-* 칠 이름은 서버 팔레트(components/edit_grid.palette)가 같은 파이썬 토큰으로 채우므로 --capa-grid-* 로 옮겨 견준다.
+// Purpose: 편집 표 · 설비 마스터 칸 꼴을 지금 그리드 CSS(eg_core.css · grid_shared cells.css)와 맞댄다 — 바뀐 칸(칠 + 왼쪽 위 세모)과 분류 칸 · 잠긴 칸 바탕(잠긴 칸 한 토큰)이 같은 선언이다(결정 9).
+// 지금 그리드의 --eg-* · --emg-* 칠 이름은 서버 팔레트(edit_grid.palette · grid_shared)가 같은 파이썬 토큰으로 채우므로 --capa-grid-* 로 옮겨 견준다.
 import { describe, expect, it } from 'vitest'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
@@ -7,12 +7,17 @@ const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\
 const repoRoot = here.slice(0, here.lastIndexOf('/frontend/src/grid/view/'))
 const NEW_CSS = fs.readFileSync(`${repoRoot}/frontend/src/grid/view/grid.css`, 'utf8')
 const CUR_CSS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/edit_grid_assets/eg_core.css`, 'utf8')
+const EQ = `${repoRoot}/frontend/src/screens/available_equipment_status`
+const MASTER_CSS = fs.readFileSync(`${EQ}/master.css`, 'utf8')
+const EQUIPMENT_CSS = fs.readFileSync(`${EQ}/equipment.css`, 'utf8')
+const CUR_CELLS_CSS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/grid_shared_assets/cells.css`, 'utf8')
 
 // 지금 그리드 팔레트 이름 → 토큰 생성물 이름(edit_grid.palette 의 changed-fill · changed-mark · lock-fill).
 const PALETTE: Readonly<Record<string, string>> = {
   '--eg-changed-fill': '--capa-grid-changed-fill',
   '--eg-changed-mark': '--capa-grid-changed-mark',
   '--eg-lock-fill': '--capa-grid-lock-fill',
+  '--emg-lock-fill': '--capa-grid-lock-fill',
 }
 
 /** 선택자 하나가 든 규칙들의 선언(뒤 규칙이 앞을 덮음). 주석은 걷는다. */
@@ -33,7 +38,7 @@ function rule(css: string, selector: string): Record<string, string> {
 
 function asNew(decls: Record<string, string>): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(decls).map(([name, value]) => [name, value.replace(/--eg-[\w-]+/g, (token) => PALETTE[token] ?? token)]),
+    Object.entries(decls).map(([name, value]) => [name, value.replace(/--em?g-[\w-]+/g, (token) => PALETTE[token] ?? token)]),
   )
 }
 
@@ -48,5 +53,18 @@ describe('편집 표 칸 꼴 — 지금 그리드와 같음', () => {
     // 세모가 칸 모서리에 서도록 고정 칸이 아닌 바뀐 칸은 제 자리를 잡는다(지금 .eg-c 는 늘 relative).
     expect(rule(NEW_CSS, '.cg-cell.is-dirty:not(.cg-frozen)')['position']).toBe('relative')
     expect(rule(CUR_CSS, '.eg-c')['position']).toBe('relative')
+  })
+
+  it('분류 칸(본문) 바탕은 앱 전체 잠긴 칸 한 토큰이다(지금 .eg-c.is-key — GRID_LOCK_FILL)', () => {
+    const key = rule(NEW_CSS, '.cg-cell.cg-key')
+    expect(key).toEqual(asNew(rule(CUR_CSS, '.eg-c.is-key')))
+    expect(key['background']).toBe('var(--capa-grid-lock-fill)')
+  })
+
+  it('설비 마스터 잠긴 칸 바탕은 같은 한 토큰이고(지금 .emg-c.is-locked), 기존 보유대수 작은 편집표 잠근 칸은 칠이 없다(지금 st.data_editor)', () => {
+    expect(rule(MASTER_CSS, '.eqm-grid-table td[data-locked]')['background']).toBe(asNew(rule(CUR_CELLS_CSS, '.emg-c.is-locked'))['background'])
+    expect(rule(MASTER_CSS, '.eqm-grid-table td[data-locked]')['background']).toBe('var(--capa-grid-lock-fill)')
+    expect(rule(EQUIPMENT_CSS, '.eq-grid-table td[data-locked]')['background']).toBeUndefined()
+    expect(rule(EQUIPMENT_CSS, '.eq-grid-table td[data-locked]')['color']).toBe('var(--capa-text-muted)')
   })
 })

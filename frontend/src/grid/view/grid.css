@@ -86,6 +86,11 @@
   background: var(--capa-surface-subtle);
 }
 
+/* 분류 칸(본문) 바탕 = 앱 전체 잠긴 칸 한 토큰 — 지금 그리드 .eg-c.is-key(GRID_LOCK_FILL)와 같다. 머리 칸은 따로(머리 꼴). */
+.cg-cell.cg-key {
+  background: var(--capa-grid-lock-fill);
+}
+
 .cg-frozen {
   position: sticky;
   z-index: 1;

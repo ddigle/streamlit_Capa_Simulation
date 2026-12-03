@@ -214,6 +214,10 @@
   font-weight: 500;
   color: var(--capa-text-muted);
 }
+/* 설비 마스터 잠긴 칸 바탕 = 앱 전체 잠긴 칸 한 토큰(지금 grid_shared cells.css .emg-c.is-locked — GRID_LOCK_FILL). */
+.eqm-grid-table td[data-locked] {
+  background: var(--capa-grid-lock-fill);
+}
 .eqm-grid-table thead th {
   height: 41px;
   border-bottom-color: var(--capa-border-strong);

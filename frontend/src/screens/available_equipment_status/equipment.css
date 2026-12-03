@@ -524,9 +524,10 @@
 .eq-grid-table td[data-error] {
   box-shadow: inset 0 0 0 2px var(--capa-alert-error);
 }
+/* 잠긴 칸 — 흐린 글자. 바탕은 표마다 지금 앱 꼴: 설비 마스터는 잠긴 칸 한 토큰(master.css), 기존 보유대수 작은 편집표는 지금
+   st.data_editor 잠근 칸처럼 칠 없음. */
 .eq-grid-table td[data-locked] {
   color: var(--capa-text-muted);
-  background: var(--capa-surface-classification);
 }
 .eq-grid-table td[aria-selected='true'] {
   outline: 2px solid var(--capa-accent);
