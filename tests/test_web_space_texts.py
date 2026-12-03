@@ -11,6 +11,7 @@
 - 같은 층을 가리키는 FAB 블록은 상태 알림 `EQ-17` 한 줄(지금 화면과 같은 짧은 글 · 표)이고,
   버리면 걷힌다.
 - 층 · FAB 적용 답은 얹은 편집본의 `EQ-17` 표지를 싣고, 그 표지는 바로 뒤 화면 묶음의 것과 같다.
+  「배치 저장」 · 「버리기」 답도 그 회차의 표지를 싣는다.
 """
 
 from __future__ import annotations
@@ -315,6 +316,26 @@ def test_an_apply_answer_carries_the_overlap_state_the_next_screen_bundle_shows(
     )
     assert status == 200 and refused["accepted"] is False, refused
     assert "alerts" not in refused
+
+
+def test_save_and_discard_answers_carry_the_overlap_state_of_their_round(tmp_path: Path) -> None:
+    """「배치 저장」 답은 저장 앞 범위의 꺼진 겹침 표지를, 「버리기」 답은 남은 편집본의 표지를
+    싣는다(지금 화면은 저장 · 버리기 회차도 그 표지를 낸다 — 바로 뒤 적용이 화면 묶음 다시
+    받기를 앞질러도 앞 줄이 닫혀 새 줄이 선다)."""
+    database = _equipment_db(tmp_path)
+    api = Api(database)
+    overlap = [{"id": "EQ-01", "placed": True, "x": 34, "y": 15, "w": 12, "h": 7}]
+    carried = _overlap_note(api.apply(changes=overlap)["alerts"])
+    _, saved = api.post("/space/draft/save", {"note": ""})
+    assert saved["saved"] is True, saved
+    closed = _overlap_note(saved["alerts"])
+    assert closed["active"] is False and closed["scope"] == carried["scope"]
+    again = _overlap_note(api.apply(changes=[{**overlap[0], "x": 35}])["alerts"])
+    assert again["active"] is True
+    _, dropped = api.post("/space/draft/discard", {"scope": "all"})
+    gone = _overlap_note(dropped["alerts"])
+    assert gone["active"] is False and gone["scope"] == again["scope"]
+    assert gone == _overlap_note(api.get("/views/space-status")["screen"]["alerts"])
 
 
 def test_a_fab_apply_answer_carries_the_doubled_block_state(tmp_path: Path) -> None:

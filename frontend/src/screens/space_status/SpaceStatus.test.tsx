@@ -151,6 +151,7 @@ let editsUnsaved = false
 let editorLocked = false
 // 적용 답이 싣는 겹침 상태 알림(EQ-17)과, 붙든 화면 묶음 답(적용 뒤 다시 받기가 저장 답보다 늦는 장면)을 풀 함수들.
 let applyNotes: unknown[] | null = null
+let saveNotes: unknown[] | null = null
 let viewOverlap = false
 let overlapNow = false
 let holdViews = false
@@ -197,6 +198,7 @@ beforeEach(() => {
   editsUnsaved = false
   editorLocked = false
   applyNotes = null
+  saveNotes = null
   viewOverlap = false
   overlapNow = false
   holdViews = false
@@ -240,7 +242,12 @@ beforeEach(() => {
       if (url.includes('/space/draft/save')) {
         overlapNow = false
         return Promise.resolve(
-          envelope({ saved: true, message: '설비 데이터를 저장했습니다 — 공통 대장 r4.', follow: { scenario_id: 'S1', schedule_revision_id: 'R5' } }),
+          envelope({
+            saved: true,
+            message: '설비 데이터를 저장했습니다 — 공통 대장 r4.',
+            follow: { scenario_id: 'S1', schedule_revision_id: 'R5' },
+            ...(saveNotes ? { alerts: saveNotes } : {}),
+          }),
         )
       }
       if (url.includes('/space/draft/discard')) {
@@ -592,6 +599,45 @@ describe('Space 현황 화면', () => {
     })
     await waitFor(() => expect(overlapRows().at(-1)?.resolvedAt).not.toBeNull())
     expect(overlapRows()).toHaveLength(before + 1)
+  })
+
+  it('저장 답이 실은 꺼진 겹침 표지가 앞 줄을 닫아, 묶음 답보다 먼저 온 바로 뒤 적용의 같은 지문 표지도 새 줄로 선다', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    const overlapRows = () => alertsStore.getState().rows.filter((row) => row.code === 'EQ-17')
+    viewOverlap = true
+    applyNotes = [OVERLAP_ON]
+    saveNotes = [OVERLAP_OFF]
+    const { view, calls, notices } = setup('C1-2F')
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    fireEvent.click(view.getByTestId('capa-space-edit'))
+    await waitFor(() => expect(view.getByTestId('capa-space-unsaved')).toBeTruthy())
+    await waitFor(() => expect(requested.some((line) => line.includes('/views/space-status') && line.includes('editing=1'))).toBe(true))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    holdViews = true
+    const applyOnce = async () => {
+      const editor = calls.at(-1)
+      await act(async () => {
+        editor?.setTriggerValue('apply', { epoch: 'editor|C1-2F|1', changes: [] })
+        await Promise.resolve()
+      })
+    }
+    await applyOnce()
+    await waitFor(() => expect(overlapRows()).toHaveLength(1))
+    await waitFor(() => expect(view.getByTestId('capa-space-unsaved-title').textContent).toContain('호기 배치 1건'))
+    fireEvent.click(view.getByTestId('capa-space-save'))
+    await waitFor(() => expect(notices.some((notice) => notice.code === 'SP-SAVE')).toBe(true))
+    // 저장 뒤 묶음 답은 아직 붙들려 있다 — 저장 답의 꺼진 표지가 앞 줄을 닫았다.
+    await waitFor(() => expect(overlapRows()[0]?.resolvedAt).not.toBeNull())
+    await applyOnce()
+    await waitFor(() => expect(overlapRows()).toHaveLength(2))
+    expect(overlapRows()[1]?.resolvedAt).toBeNull()
+    holdViews = false
+    await act(async () => {
+      for (const release of heldViews.splice(0)) release()
+      await Promise.resolve()
+    })
   })
 
   it('적용 답과 뒤 화면 묶음 답이 같은 겹침 표지(같은 지문)를 실으면 Alarm 줄은 하나다', async () => {

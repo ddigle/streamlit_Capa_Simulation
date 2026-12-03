@@ -228,6 +228,8 @@ export type DraftSummary = {
 export type DiscardAnswer = {
   message: string | null
   load?: { target: { scenario: string; revision: string | null }; done: string } | null
+  /** 남은 편집본의 겹침 상태 알림(EQ-17 — 다 버렸으면 꺼진 표지). */
+  alerts?: AlertNote[]
 }
 
 export type FloorStateRow = {
@@ -283,6 +285,8 @@ export type SaveAnswer = {
   rebuiltShort?: string | null
   // FAB 만 거부되고 설비 쪽은 저장했다(saved 는 거짓) — 쌍 옮기기 · 다른 화면 다시 받기는 저장과 같게.
   equipmentSaved?: boolean
+  // 저장 회차의 꺼진 겹침 상태 알림(EQ-17 — 저장 앞 범위, 저장했을 때만).
+  alerts?: AlertNote[]
 }
 
 function conditionParams(conditions: SpaceConditions): URLSearchParams {

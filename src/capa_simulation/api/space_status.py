@@ -21,7 +21,7 @@
 조건 줄(`screen.conditions`)과 상태 알림(`screen.alerts` — 배치 알림 `EQ-13` · `EQ-14` · `EQ-15`,
 일정 없는 호기 `EQ-04`, 캔버스 밖 호기 `EQ-18`, 옛 배포 흔적 `SB-19`, 저장 안 한 배치의 겹침
 `EQ-17`, 필요 단축 `RS-02` · `EQ-10`)도 지금 화면 머리와 같은 함수로 짓는다. 편집본에 기대는
-`EQ-17` 표지는 적용 답(`alerts` — `draft_notes`)에도 실린다.
+`EQ-17` 표지는 적용 · 「배치 저장」 · 「버리기」 답(`alerts` — `draft_notes`)에도 실린다.
 
 **시험 빌드의 가정**(반환 assumptions): 공정 필터 없음 · 샘플 fleet 화면 없음(설비 저장본이 없으면
 409) — 바닥(`space_editor`)과 같다. 층 사용 편집 초안은 화면이 살아 있어 브라우저가 든다(지금은
@@ -474,7 +474,8 @@ def draft_notes(context: SpaceContext, draft: Any) -> list[dict[str, Any]]:
     화면은 적용 회차가 스스로 `report_layout_warnings` 를 불러 그 표지를 남기므로 적용 바로 뒤
     저장 · 버리기에도 Alarm 줄이 선다. 새 화면은 그 표지를 적용 답에서 받아 화면 묶음 다시 받기
     (저장 답이 먼저 오면 버려진다)에 기대지 않는다. `state_notes` 와 같은 함수 · 같은 재료라 지문이
-    같고 뒤 묶음 답의 같은 표지는 껍데기가 거른다. 재지 못한 편집본은 빈 목록이다."""
+    같고 뒤 묶음 답의 같은 표지는 껍데기가 거른다. 재지 못한 편집본은 빈 목록이다. 「배치 저장」 ·
+    「버리기」 답도 그 회차의 표지를 싣는다(저장 · 버리기 바로 뒤 적용에도 앞 줄이 닫힌다)."""
     from capa_simulation.api import alert_capture
     from capa_simulation.components.space_floor_layout import report_layout_warnings
 
@@ -917,7 +918,13 @@ def _save_locked(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, An
             "message": plain_text(f"저장하지 못했습니다: {bootstrap_error_message(error)}"),
         }
     # 쌍을 든 탭이 제 저장으로 낡지 않게 새 일정 리비전으로 옮길 쌍(가용설비 저장과 같은 `follow`).
-    return {"saved": True, "message": plain_text(done.message), "follow": done.follow}
+    # 저장한 편집본에는 겹칠 편집이 없다 — 저장 회차의 꺼진 겹침 표지(저장 앞 범위)를 싣는다.
+    return {
+        "saved": True,
+        "message": plain_text(done.message),
+        "follow": done.follow,
+        "alerts": draft_notes(context, None),
+    }
 
 
 async def draft_save_route(request: Request) -> JSONResponse:
@@ -930,12 +937,15 @@ def _discard(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
     최신 rM 불러오기」 — 지금 `_discard_layout_and_load_latest`). 마지막은 배치 변경만 버린 뒤 남은
     설비 편집이 없을 때만 옮길 쌍(`load`)을 돌려준다 — 화면이 설비 시나리오 활성화 길로 그 쌍을
     싣는다(편집본째 버리는 확인한 불러오기를 부르지 않아 FAB 대기분은 남는다). 남았으면 불러오지
-    않고 지금 화면 글로 까닭을 말한다."""
+    않고 지금 화면 글로 까닭을 말한다. 답은 남은 편집본의 겹침 표지(`alerts` — `draft_notes`)를
+    싣는다(지금 버리기 회차가 내는 표지)."""
     from capa_simulation.api.space_draft import (
         LAYOUT_ONLY_EMPTY,
         LAYOUT_ONLY_LEFT,
+        STORE,
         _latest_load,
         discard,
+        who,
     )
     from capa_simulation.services.korean_particle import with_object_particle
 
@@ -947,13 +957,16 @@ def _discard(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
             422, "bad_scope", "scope 는 all · fab · layout · layout_latest 입니다."
         )
     left = discard(context, "layout" if scope == "layout_latest" else str(scope))
+    # 버린 회차의 겹침 표지(남은 편집본 — 다 버렸으면 꺼짐). 그 탭 쓰기와 겹치지 않게 탭 잠금 안.
+    with STORE.tab_lock(*who()):
+        notes = {"alerts": draft_notes(context, left)}
     message = None
     if scope == "layout":
         message = (
             LAYOUT_ONLY_LEFT if left is not None and left.frames_changed() else LAYOUT_ONLY_EMPTY
         )
     if scope != "layout_latest":
-        return {"message": message}
+        return {"message": message, **notes}
     latest = _latest_load(context)
     revision = f"r{latest['no']}" if latest is not None else "최신"
     # 남은 설비 편집 — 한 편집본의 세 표 · 이름 바꿈과 설비 마스터 표의 못 읽은 칸(지금 한 버퍼).
@@ -966,8 +979,10 @@ def _discard(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, Any]:
                 "불러오기」 에서 변경을 버리고 불러오세요."
             ),
             "load": None,
+            **notes,
         }
     return {
+        **notes,
         "message": None,
         "load": {
             "target": latest["target"],

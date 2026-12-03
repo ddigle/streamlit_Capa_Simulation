@@ -439,6 +439,8 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         const answer = await sendJson<SaveAnswer>('POST', '/space/draft/save', { note, savedBy })
         if (answer.saved) {
           notify('success', 'SP-SAVE', answer.message)
+          // 저장 회차의 꺼진 겹침 표지(EQ-17 — 저장 앞 범위) — 바로 뒤 적용이 묶음 다시 받기를 앞질러도 앞 줄이 닫혀 있다.
+          if (answer.alerts?.length) alertsStore.getState().ingest(answer.alerts, { title: PAGE_TITLE, href: SCREEN })
           // 저장에 성공하면 메모 칸을 비운다(지금 화면은 메모 칸 key 의 세대를 올린다). 저장자는 남는다.
           setNote('')
           // 가정 배치처럼 든 쌍의 시나리오에 새 일정 리비전을 썼으면 그 리비전으로 옮긴다(지금 앱 — 저장한 세션이 새
@@ -474,6 +476,8 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       try {
         const answer = await sendJson<DiscardAnswer>('POST', '/space/draft/discard', { scope })
         if (answer.message) notify('success', 'SP-DISCARD', answer.message)
+        // 버린 회차의 겹침 표지(남은 편집본 — 다 버렸으면 꺼짐).
+        if (answer.alerts?.length) alertsStore.getState().ingest(answer.alerts, { title: PAGE_TITLE, href: SCREEN })
         const load = answer.load
         if (load) {
           // 「배치 변경 버리고 최신 rM 불러오기」 — 버린 뒤 남은 설비 편집이 없을 때만 서버가 쌍을 준다. 옮기기는 세션 줄과 같은
