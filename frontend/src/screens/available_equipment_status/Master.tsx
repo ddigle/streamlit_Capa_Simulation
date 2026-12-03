@@ -11,7 +11,7 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
-import { followPair, noteEquipmentEdits } from '../../api/equipmentScenario.ts'
+import { followPair, moveEquipmentPair, noteEquipmentEdits } from '../../api/equipmentScenario.ts'
 import { invalidateSharedData } from '../../api/queries.ts'
 import { newIdempotencyKey } from '../../api/write.ts'
 import type { AlertNote } from '../../api/types.ts'
@@ -20,7 +20,7 @@ import { localEditsStore, useDropLocalEditsOnUnmount } from '../../state/localEd
 import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { Help } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { Badge, Help as StlHelp } from '../../ui/stlike/stlike.tsx'
+import { Badge, Notice, Help as StlHelp } from '../../ui/stlike/stlike.tsx'
 import { DRAFT_MOVED_EVENT, SCREEN, send, type ViewData } from './api.ts'
 import { Baseline } from './Baseline.tsx'
 import { Segmented } from './controls.tsx'
@@ -407,6 +407,22 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     }
   }, [draft, adopt])
 
+  // 「최신 rN 불러오기(변경 버림)」 — 사이드바 팝업과 같은 길(쌍을 그 설비 시나리오 최신으로 옮기고 저장 안 한 설비 편집을 버림 —
+  // 지금 render_load_latest_button). 옮기면 쌍이 바뀌어 이 표가 새 쌍으로 다시 선다(실패 글은 알림창 · Alarm).
+  const loadLatest = useCallback(async () => {
+    const latest = marks?.loadLatest
+    if (!latest || busy) return
+    setBusy(true)
+    await queue.current
+    try {
+      await moveEquipmentPair(queryClient, latest.scenario_id, latest.schedule_revision_id, true)
+    } catch (error) {
+      flash(failure(error), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }, [marks, busy, queryClient])
+
   const save = useCallback(async () => {
     if (!draft || busy) return
     setBusy(true)
@@ -612,6 +628,8 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
         onDiscard={() => void discard()}
         onSave={() => void save()}
         result={result}
+        loadLatest={marks?.loadLatest ?? null}
+        onLoadLatest={() => void loadLatest()}
       />
     )
   } else if (draft) {
@@ -652,6 +670,15 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
           <Help text={layout.lock} />
         </p>
       ) : null}
+      {/* 비활성 층으로 옮긴 호기 — 막지 않는 경고(지금 _render_notices 의 inactive_floor_warnings · st.warning 아이콘 block).
+          이름 · 사유는 쓴 글자 그대로(지금 마크다운 막음 뒤 보이는 글). */}
+      {(marks?.inactive ?? []).map((text, index) => (
+        <div key={index} data-testid="equipment_master_inactive_warning">
+          <Notice kind="warning" icon="block">
+            {text}
+          </Notice>
+        </div>
+      ))}
       <MasterFrame left={left} sides={sides} side={shownSide} onSide={chooseSide} folded={folded} onFold={setFolded}>
         {body}
       </MasterFrame>

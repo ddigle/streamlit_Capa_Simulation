@@ -175,7 +175,7 @@ def test_a_stale_layout_locked_session_shows_both_marks_with_the_name_as_typed(w
 
     # 최신을 들면 두 표지가 없다(늘 서 있는 칸 안 — 값이 아니라 조건이 있을 때만).
     latest = _open(app, _pair(repository, setup))
-    assert latest["marks"] == {"stale": None}
+    assert latest["marks"] == {"stale": None, "inactive": [], "loadLatest": None}
     assert latest["layout"]["mark"] is None and latest["layout"]["lock"] is None, latest["layout"]
 
 
@@ -253,6 +253,35 @@ def test_scenario_cells_edited_before_going_stale_block_the_tab_save_with_a_way_
     assert len(repository.list_revisions()) == before + 1
     common = repository.load_snapshot(str(repository.latest_revision_id())).equipment
     assert common.set_index("설비명").loc["EQ-01", "설비이력"] == "공통 이력"
+
+
+def test_the_stale_refusal_carries_the_load_latest_button_until_those_cells_are_reverted(
+    world: Any,
+) -> None:
+    """지금 `_render_save_section` — 낡은 세션의 낡기 전 편집(버려질 칸)이 저장을 막는 동안 저장
+    단추 곁에 「최신 rN 불러오기(변경 버림)」(그 설비 시나리오 최신 일정 리비전 · 풍선)이 선다. 그
+    칸을 되돌려 막는 줄이 없으면 서지 않는다(공통 칸 고침만 남아도 — 저장이 된다)."""
+    from capa_simulation.components.equipment_scenario_status import load_latest_label
+
+    app, repository = world
+    setup, pair, draft_id = _stale_edits(app, repository)
+    status, refused, _ = _call(
+        app, "POST", f"/equipment/drafts/{draft_id}/save", {"note": ""}, eq=pair
+    )
+    assert status == 200 and refused["data"]["saved"] is False, refused
+    latest = refused["data"]["view"]["marks"]["loadLatest"]
+    scenario = _scenario(repository, setup)
+    number = scenario.latest_revision_no
+    assert latest is not None and number is not None, refused["data"]["view"]["marks"]
+    assert latest["label"] == load_latest_label(number) == f"최신 r{number} 불러오기(변경 버림)"
+    assert latest["scenario_id"] == scenario.equipment_scenario_id
+    assert latest["schedule_revision_id"] == scenario.latest_schedule_revision_id
+    assert latest["help"] == equipment_drafts.LOAD_LATEST_HELP.format(latest_no=number)
+    assert _open(app, pair)["marks"]["loadLatest"] == latest
+
+    reverted = _ops(app, draft_id, pair, {"op": "revert", "id": "s:EQ-01", "col": "시나리오 메모"})
+    reverted = _ops(app, draft_id, pair, {"op": "revert", "id": "s:EQ-01", "col": "X좌표"})
+    assert reverted["marks"]["stale"] is not None and reverted["marks"]["loadLatest"] is None
 
 
 def test_an_op_after_going_stale_brings_the_marks_and_the_locks_without_a_reopen(

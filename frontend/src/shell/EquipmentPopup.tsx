@@ -7,37 +7,17 @@
 // 바꾸고, 미저장이면 서버 편집본을 먼저 버린다.
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { followPair, noteEquipmentEdits, sendEquipmentWrite, useEquipmentPopup, type EquipmentPopupData } from '../api/equipmentScenario.ts'
+import { followPair, moveEquipmentPair, noteEquipmentEdits, sendEquipmentWrite, useEquipmentPopup, type EquipmentPopupData } from '../api/equipmentScenario.ts'
 import { ApiError } from '../api/client.ts'
-import { discardEquipmentEdits, fetchEquipmentActivation, noticeAlert } from '../api/scenarioMgmt.ts'
+import { noticeAlert } from '../api/scenarioMgmt.ts'
 import { invalidateSharedData } from '../api/queries.ts'
 import { newIdempotencyKey } from '../api/write.ts'
 import { alertsStore } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
 import { Badge, Caption, Checkbox, Dialog, Notice, Radio, Segmented, Select, StButton, TextInput } from '../ui/stlike/stlike.tsx'
 
-// 쌍을 바꿔도 다시 받지 않는 질의(신원 · 화면 표 · 가이드).
-const STABLE_KEYS = new Set(['me', 'guide'])
-
 function errorText(error: unknown, fallback: string): string {
   return error instanceof ApiError ? (error.detail ?? fallback) : fallback
-}
-
-/** 쌍을 옮긴다 — 미저장 편집을 버리라고 했으면 서버 편집본을 먼저 버리고, 설비 화면 · 계산 값을 새 쌍으로 다시 받게 한다. */
-async function movePair(
-  queryClient: ReturnType<typeof useQueryClient>,
-  scenario: string,
-  revision: string | null,
-  discard: boolean,
-): Promise<void> {
-  const done = await fetchEquipmentActivation(scenario, revision)
-  if (discard) {
-    await discardEquipmentEdits()
-    appStore.getState().bumpEdits()
-  }
-  appStore.getState().setEquipment({ scenario: done.scenario_id, revision: done.schedule_revision_id })
-  await queryClient.invalidateQueries({ predicate: (query) => !STABLE_KEYS.has(String(query.queryKey[0])) })
-  alertsStore.getState().ingest(done.notices.map(noticeAlert), { title: '', href: '' })
 }
 
 function LoadSection(props: { data: EquipmentPopupData; onScenario: (id: string) => void; onClose: () => void }) {
@@ -59,7 +39,7 @@ function LoadSection(props: { data: EquipmentPopupData; onScenario: (id: string)
     setBusy(true)
     setFailure(null)
     try {
-      await movePair(queryClient, load.picked, chosen, gated)
+      await moveEquipmentPair(queryClient, load.picked, chosen, gated)
       props.onClose()
     } catch (error) {
       setFailure(errorText(error, '불러오지 못했습니다.'))
@@ -143,7 +123,7 @@ function SaveSection(props: { data: EquipmentPopupData; onClose: () => void }) {
     if (!latest) return
     setBusy(true)
     try {
-      await movePair(queryClient, latest.scenario_id, latest.schedule_revision_id, true)
+      await moveEquipmentPair(queryClient, latest.scenario_id, latest.schedule_revision_id, true)
       props.onClose()
     } catch (error) {
       alertsStore.getState().ingest([noticeAlert({ kind: 'error', text: errorText(error, '불러오지 못했습니다.') })], { title: '', href: '' })

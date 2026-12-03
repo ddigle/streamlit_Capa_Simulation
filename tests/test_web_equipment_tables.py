@@ -805,3 +805,59 @@ def test_a_guard_keeps_the_allowed_change_and_tells_the_refusal_once(
             equipment_tables._guard_frames(item, (baseline, current[1], current[2]))
     assert refused.value.status == 403
 
+
+def test_a_unit_put_on_an_inactive_floor_is_warned_with_its_name_as_typed(app: Any) -> None:
+    """지금 `_render_notices` 의 비활성 층 경고(막지 않음) — 머리 재료 `marks.inactive` 가 싣는다.
+    지금 화면은 이름 · 사유를 마크다운 막음으로 끼워 「DA*31*R」 이 쓴 그대로 보이므로 새 글은 맨
+    글이다(역빗금 없음). 저장본 그대로인 호기는 세지 않는다. 남의 저장으로 다시 세운 버림 알림의
+    빠진 호기 이름도 맨 글이다(`space_draft` 가 `plain_text(discarded_notice(…))` 로 싣는다)."""
+    from test_web_equipment_role import _tsv
+
+    from capa_simulation.api.space_draft import plain_text
+    from capa_simulation.components.equipment_data_workspace import discarded_notice
+    from capa_simulation.persistence.equipment_cache import clear_floor_state_cache
+    from capa_simulation.services.layout_overlay import ReappliedLayout
+
+    repository = DuckDBEquipmentRepository(settings.EQUIPMENT_DUCKDB_PATH)
+    states = repository.load_floor_states()
+    repository.save_floor_states(
+        {**dict(states.inactive), ("C5", "6F"): "NOT_LINE"},
+        expected_version=states.version,
+        source="test",
+    )
+    clear_floor_state_cache()
+    draft = _open(app)
+    assert draft["marks"]["inactive"] == [], draft["marks"]
+
+    saved = _snapshot_master().iloc[[0]]
+    row = saved.assign(설비명="DA*31*R", 동="C5", 층="6F", X좌표=None, Y좌표=None)
+    path = f"/equipment/drafts/{draft['draft_id']}/import"
+    review = _ok(app, "POST", f"{path}/preview", {"target": "설비 마스터", "text": _tsv(row)})
+    applied = _ok(
+        app,
+        "POST",
+        f"{path}/apply",
+        {"target": "설비 마스터", "text": _tsv(row), "token": review["review"]["token"]},
+    )
+    (warning,) = applied["draft"]["marks"]["inactive"]
+    assert warning.startswith("비활성 층으로 옮긴 호기 1대"), warning
+    assert warning.endswith(": DA*31*R") and "\\" not in warning, warning
+    assert "C5 6F" in warning, warning
+
+    notice = plain_text(
+        discarded_notice(
+            "공통 r3",
+            overlay_dropped=0,
+            reapplied=ReappliedLayout(equipment=pd.DataFrame(), reapplied=1, dropped=("DA*31*R",)),
+        )
+    )
+    assert "빠진 호기 1대(DA*31*R)의 편집은 뺐습니다" in notice, notice
+
+
+def _snapshot_master() -> pd.DataFrame:
+    from capa_simulation.api import space_editor
+
+    clear_equipment_repository()
+    session = space_editor.open_session(str(settings.EQUIPMENT_DUCKDB_PATH))
+    assert session.snapshot is not None
+    return session.snapshot.equipment

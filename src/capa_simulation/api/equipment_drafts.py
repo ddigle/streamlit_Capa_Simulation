@@ -85,6 +85,12 @@ BLOCKING_REFUSAL: Final = (
 GRID_UNDO_CLEARED: Final = (
     "표 밖에서 편집본을 바꿔 표의 되돌리기를 비웠습니다 — 고친 값은 그대로입니다"
 )
+# 「최신 rN 불러오기(변경 버림)」 단추 풍선 — 지금 `render_load_latest_button` 의 help 글.
+LOAD_LATEST_HELP: Final = (
+    "저장하지 않은 설비 편집(공통 칸 편집 포함)을 모두 버리고 이 설비 시나리오의 최신 "
+    "r{latest_no} 위에서 다시 엽니다 — 공통 칸 편집을 살리려면 버려질 칸을 되돌려 먼저 "
+    "저장합니다."
+)
 
 
 class DraftError(Exception):
@@ -786,6 +792,44 @@ def head_marks(item: EquipmentDraft) -> dict[str, Any]:
         "stale": _icon_mark(STALE_LOCK_MARK, _stale_lock_message(basis))
         if stale and basis is not None
         else None,
+        "inactive": inactive_warnings(item),
+        "loadLatest": load_latest(item) if stale else None,
+    }
+
+
+def inactive_warnings(item: EquipmentDraft) -> list[str]:
+    """머리 줄 아래 경고 — 편집본에서 비활성 층으로 옮긴(새 호기 포함) 호기 한 줄(지금
+    `_render_notices` 의 `inactive_floor_warnings`, 막지 않음). 지금 화면은 사유 · 이름을 마크다운
+    막음으로 끼워 쓴 글자 그대로 보이므로 새 화면은 맨 글을 그대로 싣는다(「DA*31*R」 그대로)."""
+    from capa_simulation.persistence.equipment_cache import load_floor_states
+    from capa_simulation.services.floor_state import inactive_floor_warnings
+
+    state = item.state
+    return inactive_floor_warnings(
+        state.frames[1], state.saved[1], load_floor_states(item.database)
+    )
+
+
+def load_latest(item: EquipmentDraft) -> dict[str, str] | None:
+    """「리비전 저장」 곁 「최신 rN 불러오기(변경 버림)」 재료 — 지금 `_render_save_section` 처럼
+    낡은 세션의 낡기 전 편집(버려질 칸 · 지운 호기 — `stale_save_refusal`)이 저장을 막을 때만.
+    누르면 사이드바 팝업과 같은 길(그 쌍을 최신으로 옮기고 저장 안 한 설비 편집을 버림)이다."""
+    from capa_simulation.components import equipment_scenario_status as es
+    from capa_simulation.components.equipment_data_workspace import stale_save_reasons
+
+    session = item.session
+    scenario = session.scenario
+    latest_no = session.latest_revision_no
+    if scenario is None or latest_no is None or scenario.latest_schedule_revision_id is None:
+        return None
+    state = item.state
+    if not stale_save_reasons(state.frames[1], state.saved[1], state.renames.units, in_tab=False):
+        return None
+    return {
+        "label": es.load_latest_label(latest_no),
+        "scenario_id": scenario.equipment_scenario_id,
+        "schedule_revision_id": scenario.latest_schedule_revision_id,
+        "help": LOAD_LATEST_HELP.format(latest_no=latest_no),
     }
 
 

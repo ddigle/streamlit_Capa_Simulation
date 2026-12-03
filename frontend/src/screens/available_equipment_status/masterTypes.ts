@@ -113,7 +113,10 @@ export type DraftPayload = {
 
 /** 머리 표지 하나 — 아이콘 · 한 마디 · 풍선(평문). */
 export type HeadMark = { icon?: string; text: string; help: string }
-export type HeadMarks = { stale: HeadMark | null }
+/** 「최신 rN 불러오기(변경 버림)」 — 낡은 세션의 낡기 전 편집이 저장을 막을 때만(지금 render_load_latest_button). */
+export type LoadLatest = { label: string; scenario_id: string; schedule_revision_id: string; help: string }
+/** 머리 재료 — 「일정 잠김」 표지 · 머리 줄 아래 비활성 층 경고(맨 글) · 저장 구획 「최신 rN 불러오기」. */
+export type HeadMarks = { stale: HeadMark | null; inactive?: string[]; loadLatest?: LoadLatest | null }
 
 export type NewDraft = { seq: number; values: string[] }
 

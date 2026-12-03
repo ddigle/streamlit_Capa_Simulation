@@ -3,10 +3,10 @@
 // · 지울 호기 · 오류) → 「저장하기 전에 고칠 것」(누르면 그 호기 상세) → 호기별 변경(설비명 · 표지 · 「이 호기 되돌리기」, 칸마다
 // 저장본 → 지금 값 · 칸 되돌리기) → 다른 표 한 줄 → 저장 구획(변경 메모 · 저장자 칸 안 안내 글 · 「한 단계 되돌리기」 ·
 // 「모두 버리기」(확인 팝오버) · 「리비전 저장」(잠그지 않음 — 누른 뒤 서버가 고친 것 없음 · 오류를 판정)). 단추 아래에는 저장
-// 결과 · 거절 한 줄(같은 글이 알림창 · Alarm 에도).
+// 결과 · 거절 한 줄(같은 글이 알림창 · Alarm 에도)과, 낡은 세션의 낡기 전 편집이 저장을 막는 동안 「최신 rN 불러오기(변경 버림)」.
 import { Icon } from '../../ui/Icon.tsx'
 import { Popover } from '../../ui/stlike/stlike.tsx'
-import { SCOPE_SHORT, type ChangesPayload, type FlashKind } from './masterTypes.ts'
+import { SCOPE_SHORT, type ChangesPayload, type FlashKind, type LoadLatest } from './masterTypes.ts'
 
 type Ops = (ops: Record<string, unknown>[]) => unknown
 
@@ -37,6 +37,9 @@ export function MasterChanges(props: {
   onDiscard: () => void
   onSave: () => void
   result: { kind: FlashKind; text: string } | null
+  /** 낡은 세션의 낡기 전 편집이 저장을 막을 때만 — 저장 단추 아래 「최신 rN 불러오기(변경 버림)」(지금 render_load_latest_button). */
+  loadLatest?: LoadLatest | null
+  onLoadLatest?: () => void
 }) {
   const { changes, onOps } = props
   return (
@@ -165,6 +168,19 @@ export function MasterChanges(props: {
             <output className="eq-flash" data-kind={props.result.kind} data-testid="equipment_master_flash">
               {props.result.text}
             </output>
+          ) : null}
+          {props.loadLatest ? (
+            <span className="eqm-tipwrap" title={props.loadLatest.help}>
+              <button
+                type="button"
+                className="capa-button"
+                disabled={props.busy}
+                onClick={props.onLoadLatest}
+                data-testid="equipment_master_load_latest_v1"
+              >
+                <Icon name="download" /> {props.loadLatest.label}
+              </button>
+            </span>
           ) : null}
         </div>
       ) : null}
