@@ -141,14 +141,16 @@ def _table(
     labels: Mapping[str, str] | None = None,
     pinned: Sequence[str] = (),
     hidden: Sequence[str] = (),
+    dates: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """지금 `_table` 꼴 — 따로 창구의 읽기 표(`read_table` — 날짜 칸 YYYY-MM-DD 글 · 빈 칸 빈
     글 · st.dataframe 기본 높이 · glide 자동 폭). `pinned` 칸은 가로로 밀어도 왼쪽에 붙는다(지금
     `pinned=True`). `hidden` 칸은 자료에 두되 화면이 그리지 않는다(지금
-    `column_config={칸: None}`)."""
+    `column_config={칸: None}`). `dates` 는 `DateColumn` 을 건 칸(없으면 지금 `_table` 의 날짜
+    칸)이다."""
     from capa_simulation.api.equipment_main_view import read_table
 
-    table = read_table(frame, labels=labels, hidden=hidden)
+    table = read_table(frame, labels=labels, hidden=hidden, dates=dates)
     for column in table["columns"]:
         if column["name"] in pinned:
             column["pinned"] = True
@@ -368,6 +370,8 @@ def transition_blocks(
         labels={UNIT_KEY_COLUMN: "설비"},
         pinned=(EQUIPMENT_ID_COLUMN,),
         hidden=() if has_modules else (UNIT_KEY_COLUMN,),
+        # 지금 전환 일정 목록 st.dataframe 은 전환일에만 DateColumn 을 건다.
+        dates=("전환일",),
     )
     unit_events = unit_transitions(events)
     out[f"{prefix}/transition.metrics"] = {"items": transition_metrics(unit_events)}

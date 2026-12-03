@@ -11,8 +11,10 @@ table-csv 갈래 `worklog/react-trial/w7-table-csv/ref` — 값 갈래 아홉 ·
 
 from __future__ import annotations
 
+import csv
 import datetime as dt
 import functools
+import io
 import json
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -114,6 +116,28 @@ def test_the_file_bytes_match_a_streamlit_download() -> None:
     )
     named = pd.DataFrame({"a": [3, 1]}, index=pd.Index(["r1", "r2"], name="열쇠"))
     assert csv_bytes(named, hide_index=False) == "﻿열쇠,a\nr1,3\nr2,1\n".encode()
+
+
+def test_a_date_column_over_timestamps_reads_as_the_day() -> None:
+    """시각 칸에 `DateColumn` 을 건 표(지금 설비 조회 `_table` · 전환 일정 목록)는 Streamlit 이 date
+    칸으로 내보내 날만 쓴다 — 지금 앱에서 받은 호기 목록 파일(7차 v-browser `cur-unit_list.csv`
+    「…,가용,2025-08-13,2025-08-27」 · 전환 일정 목록 「…,2026-12-02,…」)과 같은 꼴. 칸 설정 없는 시각
+    칸 · 빈 시각은 그대로다."""
+    frame = pd.DataFrame(
+        {
+            "설비명": ["EQ-01", "EQ-02"],
+            "반입일정": pd.to_datetime(pd.Series(["2025-08-13", None])),
+            "Qual일정": pd.to_datetime(pd.Series(["2025-08-27 00:00:00", "2026-03-10 00:00:00"])),
+            "시각": pd.to_datetime(pd.Series(["2026-12-04 09:30:15", None])),
+        }
+    )
+    assert csv_bytes(frame, dates=["반입일정", "Qual일정", "없는 칸"]) == (
+        "﻿설비명,반입일정,Qual일정,시각\n"
+        "EQ-01,2025-08-13,2025-08-27,2026-12-04T09:30:15.000\n"
+        "EQ-02,,2026-03-10,\n"
+    ).encode("utf-8")
+    ranged = pd.DataFrame({"날": pd.to_datetime(pd.Series(["2026-01-02"]))})
+    assert csv_bytes(ranged, hide_index=False, dates=["날"]) == "﻿,날\n0,2026-01-02\n".encode()
 
 
 def test_the_file_name_is_the_streamlit_export_name() -> None:
@@ -323,6 +347,16 @@ def test_the_main_window_tables_export_from_the_manager(
             assert len(body["data"]["rows"]) == len(block["rows"])
             heads = [column["name"] for column in block["columns"] if not column.get("hidden")]
             assert body["data"]["head"] == "﻿" + ",".join(heads) + "\n"
+            # 날짜 칸(지금 DateColumn — 호기 목록 반입일정 · Qual일정, 전환 일정 목록 전환일)은 날만 —
+            # 화면 칸 글과 같다.
+            dated = {"unit.list": ("반입일정", "Qual일정"), "transition.list": ("전환일",)}
+            parsed = list(csv.reader(io.StringIO("".join(body["data"]["rows"]))))
+            shown_names = [column["name"] for column in block["columns"]]
+            for column in dated.get(name, ()):
+                at, shown_at = heads.index(column), shown_names.index(column)
+                got_days = [line[at] for line in parsed]
+                assert got_days == [row[shown_at]["text"] for row in block["rows"]], column
+                assert any(got_days) and all(len(day) in (0, 10) for day in got_days), column
             if name == "transition.list":
                 assert [column["name"] for column in block["columns"] if column.get("hidden")] == [
                     "설비키"

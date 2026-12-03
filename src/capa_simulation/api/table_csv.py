@@ -8,8 +8,10 @@
 BOM · 줄 끝 LF, 쉼표 · 큰따옴표 · 줄바꿈이 든 칸만 큰따옴표로 싸고 안 큰따옴표는 둘로, 파일 이름
 `<UTC 시각 분까지>_export.csv`, 지금 정렬 차례). 값 글은 Streamlit 이 칸 값을 글로 바꾸는 꼴과
 같다 — 빈 값 · NaN · NaT 는 빈칸, 참거짓은 `true` · `false`, 수는 JS 수 글(`1e+21` · `1e-7` ·
-`-0`), 시각은 `YYYY-MM-DDTHH:mm:ss.SSS`(칸 꼴 설정과 상관없음), 날은 `YYYY-MM-DD`(견본 화면에서
-받은 파일과 바이트 대조 — 7차 table-csv).
+`-0`), 시각은 `YYYY-MM-DDTHH:mm:ss.SSS`(`DatetimeColumn` 꼴 설정과 상관없음), 날은 `YYYY-MM-DD`(견본
+화면에서 받은 파일과 바이트 대조 — 7차 table-csv). 시각 칸에 `DateColumn` 을 건 표(설비 조회
+`_table` 의 날짜 칸 · 전환일)는 Streamlit 이 칸 설정 갈래를 Arrow 형보다 앞세워 date 칸으로 내보내므로
+`YYYY-MM-DD` 다(`offer(dates=…)` — 지금 앱에서 받은 호기 목록 · 전환 일정 목록 파일과 대조).
 
 - **원본 프레임 잡기** — 화면 값 창구가 표 덩이를 지을 때 `offer` 로 그 프레임(지금 앱이
   `st.dataframe` 에 넘기는 것)을 건넨다. 덩이가 숨긴 칸(`hidden` — 지금 `column_config` 의
@@ -61,6 +63,7 @@ class Offered:
     frame: pd.DataFrame
     hide_index: bool
     action: str | None
+    dates: tuple[str, ...] = ()
 
 
 _CAPTURE: ContextVar[list[Offered] | None] = ContextVar("capa_table_csv_capture", default=None)
@@ -72,16 +75,22 @@ def offer(
     *,
     hide_index: bool = True,
     action: str | None = None,
+    dates: Sequence[str] = (),
 ) -> dict[str, Any]:
     """표 덩이를 지은 자리에서 그 원본 프레임을 건넨다 — 내려받기를 세우나(`csv`, 화면 등급)를 단
-    덩이 사본을 돌려준다(칸 · 줄은 그대로). 이 창구가 다시 부른 요청이면 잡은 번호도 단다."""
+    덩이 사본을 돌려준다(칸 · 줄은 그대로). 이 창구가 다시 부른 요청이면 잡은 번호도 단다.
+    `dates` 는 지금 앱이 `DateColumn` 을 건 칸 이름이다(그 칸의 시각은 날만 — 모듈 설명)."""
     from capa_simulation.auth import grades
 
     shown = {**block, "csv": action is None or grades.allowed(action)}
     held = _CAPTURE.get()
     if held is None:
         return shown
-    held.append(Offered(_visible(block, frame), hide_index, action))
+    visible = _visible(block, frame)
+    named = {str(name) for name in visible.columns}
+    held.append(
+        Offered(visible, hide_index, action, tuple(name for name in dates if name in named))
+    )
     return {**shown, TOKEN: len(held) - 1}
 
 
@@ -156,25 +165,50 @@ def value_text(value: Any) -> str:
     return str(value)
 
 
-def cell_text(value: Any) -> str:
+def date_text(value: Any) -> str:
+    """`DateColumn` 을 건 칸 글 — 시각은 날만(`YYYY-MM-DD` — Streamlit date 칸 `toISOString`
+    앞 몫), 그 밖은 `value_text`."""
+    import numpy as np
+    import pandas as pd
+
+    if isinstance(value, np.datetime64):
+        value = pd.Timestamp(value)
+    if isinstance(value, (pd.Timestamp, dt.datetime)):
+        return "" if pd.isna(value) else value.strftime("%Y-%m-%d")
+    return value_text(value)
+
+
+def cell_text(value: Any, *, date: bool = False) -> str:
     """칸 글 — 특수 글자가 들면 큰따옴표로 싼다(지금 `toCsvRow`)."""
-    text = value_text(value)
+    text = date_text(value) if date else value_text(value)
     if any(mark in text for mark in _SPECIAL):
         return '"' + text.replace('"', '""') + '"'
     return text
 
 
-def line(values: Sequence[Any]) -> str:
-    return ",".join(cell_text(value) for value in values) + "\n"
+def line(values: Sequence[Any], dated: Sequence[bool] = ()) -> str:
+    return (
+        ",".join(
+            cell_text(value, date=position < len(dated) and dated[position])
+            for position, value in enumerate(values)
+        )
+        + "\n"
+    )
 
 
-def csv_parts(frame: pd.DataFrame, *, hide_index: bool = True) -> tuple[str, list[str]]:
-    """(머리 줄 — BOM 포함, 원래 차례의 줄 글들). 색인을 감추지 않으면 색인 칸(들)이 앞이다."""
+def csv_parts(
+    frame: pd.DataFrame, *, hide_index: bool = True, dates: Sequence[str] = ()
+) -> tuple[str, list[str]]:
+    """(머리 줄 — BOM 포함, 원래 차례의 줄 글들). 색인을 감추지 않으면 색인 칸(들)이 앞이다.
+    `dates` 칸(지금 `DateColumn`)의 시각은 날만이다."""
     names: list[Any] = []
     if not hide_index:
         names.extend("" if name is None else name for name in frame.index.names)
+    lead = len(names)
     names.extend(frame.columns)
     head = BOM + line([str(name) for name in names])
+    marked = {str(name) for name in dates}
+    dated = [False] * lead + [str(name) in marked for name in frame.columns]
     rows: list[str] = []
     index_values = list(frame.index) if not hide_index else None
     for position, record in enumerate(frame.itertuples(index=False, name=None)):
@@ -183,7 +217,7 @@ def csv_parts(frame: pd.DataFrame, *, hide_index: bool = True) -> tuple[str, lis
             key = index_values[position]
             values.extend(key if isinstance(key, tuple) else (key,))
         values.extend(record)
-        rows.append(line(values))
+        rows.append(line(values, dated))
     return head, rows
 
 
@@ -194,10 +228,14 @@ def export_name(now: dt.datetime | None = None) -> str:
 
 
 def csv_bytes(
-    frame: pd.DataFrame, *, hide_index: bool = True, order: Sequence[int] | None = None
+    frame: pd.DataFrame,
+    *,
+    hide_index: bool = True,
+    order: Sequence[int] | None = None,
+    dates: Sequence[str] = (),
 ) -> bytes:
     """한 파일 바이트(시험 · 대조용) — 차례를 주면 그 차례로 줄을 잇는다."""
-    head, rows = csv_parts(frame, hide_index=hide_index)
+    head, rows = csv_parts(frame, hide_index=hide_index, dates=dates)
     picked = rows if order is None else [rows[index] for index in order]
     return (head + "".join(picked)).encode("utf-8")
 
@@ -294,7 +332,7 @@ async def table_csv_route(request: Request) -> Response:
         refused = screen_refusal(offered.action)
         if refused is not None:
             return refusal(403, *refused)
-    head, rows = csv_parts(offered.frame, hide_index=offered.hide_index)
+    head, rows = csv_parts(offered.frame, hide_index=offered.hide_index, dates=offered.dates)
     shown = table.get("rows")
     if isinstance(shown, list) and len(shown) != len(rows):
         return refusal(409, "rows_moved", "표 줄 수가 바뀌었습니다 — 화면을 다시 보세요.")

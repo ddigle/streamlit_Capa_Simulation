@@ -231,11 +231,24 @@ def unconfirmed_note(opened: Opened, equipment: pd.DataFrame) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- 표 · 그림
+def table_dates(frame: pd.DataFrame) -> list[str]:
+    """지금 `equipment_explorer._table` 이 `DateColumn(format="YYYY-MM-DD")` 을 거는 칸 — 설비 날짜
+    칸(`DATE_COLUMNS`)과 비가동 시작 · 종료 가운데 프레임에 있는 것(CSV 의 시각이 날만)."""
+    from capa_simulation.services.equipment_contract import DATE_COLUMNS
+
+    return [
+        column
+        for column in (*DATE_COLUMNS, "비가동 시작", "비가동 종료")
+        if column in frame.columns
+    ]
+
+
 def read_table(
     frame: pd.DataFrame,
     *,
     labels: Mapping[str, str] | None = None,
     hidden: Sequence[str] = (),
+    dates: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """지금 `equipment_explorer._table` 의 읽기 표(보이는 칸 차례 그대로) — 높이는 st.dataframe
     기본(열 줄까지는 내용 높이, 넘으면 열 줄 높이에서 표 안 스크롤 — 지금 앱 머리 없는 Chrome
@@ -245,7 +258,12 @@ def read_table(
 
     from capa_simulation.api.equipment_scenarios import _AUTO_PX, _CELL_PAD_PX, _text_px
 
-    table = frame_table(frame, labels=labels, hidden=hidden)
+    table = frame_table(
+        frame,
+        labels=labels,
+        hidden=hidden,
+        dates=table_dates(frame) if dates is None else dates,
+    )
     low, high = _AUTO_PX
     for index, column in enumerate(table["columns"]):
         widest = max(
