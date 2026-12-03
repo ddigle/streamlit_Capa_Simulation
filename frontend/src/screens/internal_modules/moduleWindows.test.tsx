@@ -1,10 +1,19 @@
-// Purpose: 모듈 화면 창(R1) — 창 주소 · 화면 바꾸기 메시지 · 창 안에서 옮겨 간 화면 따라가기 · 알림 표지 다리 · 꺼진 모듈 주소 알림.
+// Purpose: 모듈 화면 창(R1) — 창 주소 · 화면 바꾸기 메시지 · 창 안에서 옮겨 간 화면 따라가기 · 알림 표지 다리 · 꺼진 모듈 주소 알림 · 마지막 탭을 닫아도 숨겨 두는 창(C21).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { alertsStore } from '../../state/alerts.ts'
 import type { ModulePage } from './api.ts'
-import { FrameDriver, frameSrc, freshNotes, hashOf, missingModuleNote, ModuleWindows } from './ModuleWindows.tsx'
+import {
+  FrameDriver,
+  frameSrc,
+  freshNotes,
+  hashOf,
+  heldWindows,
+  type HeldWindows,
+  missingModuleNote,
+  ModuleWindows,
+} from './ModuleWindows.tsx'
 
 const PAGES: ModulePage[] = [
   { module: 'demo_ok', href: 'mod-demo_ok-main', title: '데모 화면 (구현중)', icon: 'extension', implementing: true, wip_title: '구현 중' },
@@ -188,5 +197,132 @@ describe('모듈 화면 창', () => {
     ])
     expect(frames[1]?.getAttribute('src')).toBe('/m/mod-demo_keys-main?embed=true&theme=dark&embed_options=dark_theme')
     expect(frames[1]?.getAttribute('title')).toBe('키 데모 (구현중)')
+  })
+})
+
+describe('마지막 탭을 닫아도 숨겨 두는 모듈 창(C21 — 지금 앱처럼 새로고침 전까지 모듈 값을 지킴)', () => {
+  const pages = new Map(PAGES.map((page) => [page.href, page]))
+  const empty: HeldWindows = { theme: 'light', windows: [] }
+  const step = (previous: HeldWindows, tabs: string[], active: string, theme: 'light' | 'dark' = 'light') =>
+    heldWindows(previous, tabs, active, pages, theme)
+
+  it('마지막 탭을 닫은 모듈도 창을 두고 그 주소를 지킨다 — 다시 열면 같은 자리에서 새 주소로', () => {
+    const a = step(empty, ['home', 'mod-demo_ok-main'], 'mod-demo_ok-main')
+    const b = step(a, ['home', 'mod-demo_ok-main', 'mod-demo_keys-main'], 'mod-demo_keys-main')
+    expect(b.windows).toEqual([
+      { module: 'demo_ok', address: 'mod-demo_ok-main' },
+      { module: 'demo_keys', address: 'mod-demo_keys-main' },
+    ])
+    // 데모 모듈의 마지막 탭을 닫는다 — 창은 남고 차례도 그대로다(앞으로 옮기면 그 창이 다시 읽힌다).
+    const c = step(b, ['home', 'mod-demo_keys-main'], 'mod-demo_keys-main')
+    expect(c.windows).toEqual(b.windows)
+    expect(c).toBe(b)
+    // 둘째 화면으로 다시 연다 — 같은 창(같은 자리)이 그 화면 주소를 받는다.
+    const d = step(c, ['home', 'mod-demo_keys-main', 'mod-demo_ok-second'], 'mod-demo_ok-second')
+    expect(d.windows).toEqual([
+      { module: 'demo_ok', address: 'mod-demo_ok-second' },
+      { module: 'demo_keys', address: 'mod-demo_keys-main' },
+    ])
+    // 지금 탭이 아닌 모듈은 그 모듈의 첫 탭, 탭을 다 닫으면 마지막으로 넘긴 주소 그대로.
+    const e = step(d, ['home', 'mod-demo_keys-main', 'mod-demo_ok-second'], 'home')
+    const f = step(e, ['home', 'mod-demo_keys-main'], 'home')
+    expect(f.windows[0]).toEqual({ module: 'demo_ok', address: 'mod-demo_ok-second' })
+  })
+
+  it('탭 차례를 바꿔도 창 차례는 처음 연 차례 그대로 — 바뀐 것이 없으면 앞 값 그대로', () => {
+    const a = step(empty, ['home', 'mod-demo_ok-main', 'mod-demo_keys-main'], 'mod-demo_keys-main')
+    const b = step(a, ['home', 'mod-demo_keys-main', 'mod-demo_ok-main'], 'mod-demo_keys-main')
+    expect(b).toBe(a)
+    expect(b.windows.map((held) => held.module)).toEqual(['demo_ok', 'demo_keys'])
+  })
+
+  it('테마를 바꾸면 탭이 없는 모듈 창은 걷고(어차피 다시 읽혀 처음으로) 탭이 있는 창은 차례 그대로 새 테마로', () => {
+    const a = step(empty, ['home', 'mod-demo_ok-main', 'mod-demo_keys-main'], 'mod-demo_keys-main')
+    const b = step(a, ['home', 'mod-demo_keys-main'], 'mod-demo_keys-main')
+    expect(b.windows).toHaveLength(2)
+    const c = step(b, ['home', 'mod-demo_keys-main'], 'mod-demo_keys-main', 'dark')
+    expect(c).toEqual({ theme: 'dark', windows: [{ module: 'demo_keys', address: 'mod-demo_keys-main' }] })
+  })
+
+  it('켜진 모듈 화면 목록에서 빠진 모듈의 창은 걷는다', () => {
+    const a = step(empty, ['home', 'mod-demo_ok-main', 'mod-demo_keys-main'], 'mod-demo_keys-main')
+    const only = new Map(PAGES.filter((page) => page.module === 'demo_keys').map((page) => [page.href, page]))
+    expect(heldWindows(a, ['home', 'mod-demo_keys-main'], 'mod-demo_keys-main', only, 'light').windows).toEqual([
+      { module: 'demo_keys', address: 'mod-demo_keys-main' },
+    ])
+  })
+
+  it('그린 창 — 탭 차례를 바꿔도 창 요소를 문서 안에서 옮기지 않는다(옮기면 창이 다시 읽혀 모듈 값이 사라진다)', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const draw = (tabs: string[]) => (
+      <QueryClientProvider client={client}>
+        <ModuleWindows tabs={tabs} active="mod-demo_keys-main" theme="light" onFollow={() => {}} />
+      </QueryClientProvider>
+    )
+    const view = render(draw(['home', 'mod-demo_ok-main', 'mod-demo_keys-main']))
+    const all = () => [...view.container.querySelectorAll<HTMLIFrameElement>('[data-testid=module-frame]')]
+    await waitFor(() => expect(all()).toHaveLength(2))
+    const before = all()
+    const moved: string[] = []
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of [...record.removedNodes, ...record.addedNodes]) {
+          if (node instanceof HTMLIFrameElement) moved.push(node.dataset.module ?? '')
+        }
+      }
+    })
+    observer.observe(view.container, { childList: true, subtree: true })
+    view.rerender(draw(['home', 'mod-demo_keys-main', 'mod-demo_ok-main']))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    observer.disconnect()
+    expect(moved).toEqual([])
+    expect(all()).toEqual(before)
+  })
+
+  it('그린 창 — 마지막 탭을 닫아도 같은 창 요소가 숨어 남고(옮겨지지도 않음), 다시 열면 그 창이 보인다', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const draw = (tabs: string[], active: string, theme: 'light' | 'dark' = 'light') => (
+      <QueryClientProvider client={client}>
+        <ModuleWindows tabs={tabs} active={active} theme={theme} onFollow={() => {}} />
+      </QueryClientProvider>
+    )
+    const view = render(draw(['home', 'mod-demo_ok-main', 'mod-demo_keys-main'], 'mod-demo_ok-main'))
+    const all = () => [...view.container.querySelectorAll<HTMLIFrameElement>('[data-testid=module-frame]')]
+    await waitFor(() => expect(all()).toHaveLength(2))
+    const [ok, keys] = all()
+    // 창 요소가 문서에서 빠지거나(걷힘 · 옮김) 새로 들어오면 적는다 — 옮김도 빠졌다 들어옴으로 잡힌다.
+    const moved: string[] = []
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of [...record.removedNodes, ...record.addedNodes]) {
+          if (node instanceof HTMLIFrameElement) moved.push(node.dataset.module ?? '')
+        }
+      }
+    })
+    observer.observe(view.container, { childList: true, subtree: true })
+    // 데모 모듈의 마지막 탭을 닫는다.
+    view.rerender(draw(['home', 'mod-demo_keys-main'], 'mod-demo_keys-main'))
+    await waitFor(() => expect(all().map((frame) => [frame.dataset.module, frame.hidden])).toEqual([
+      ['demo_ok', true],
+      ['demo_keys', false],
+    ]))
+    // HOME 에서는 어느 창도 보이지 않는다.
+    view.rerender(draw(['home', 'mod-demo_keys-main'], 'home'))
+    await waitFor(() => expect(all().every((frame) => frame.hidden)).toBe(true))
+    // 탭 차례를 바꾸고, 둘째 화면으로 다시 연다.
+    view.rerender(draw(['home', 'mod-demo_ok-second', 'mod-demo_keys-main'], 'mod-demo_ok-second'))
+    await waitFor(() => expect(all()[0]?.hidden).toBe(false))
+    expect(all()[0]).toBe(ok)
+    expect(all()[1]).toBe(keys)
+    expect(ok?.getAttribute('src')).toBe('/m/mod-demo_ok-main?embed=true&theme=light&embed_options=light_theme')
+    expect(ok?.getAttribute('title')).toBe('데모 둘째 (구현중)')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(moved).toEqual([])
+    observer.disconnect()
+    // 탭을 다 닫고 테마를 바꾸면 그 창만 걷히고 탭이 있는 창은 새 테마로 다시 선다.
+    view.rerender(draw(['home', 'mod-demo_keys-main'], 'home', 'dark'))
+    await waitFor(() => expect(all().map((frame) => frame.dataset.module)).toEqual(['demo_keys']))
+    expect(all()[0]).not.toBe(keys)
+    expect(all()[0]?.getAttribute('src')).toBe('/m/mod-demo_keys-main?embed=true&theme=dark&embed_options=dark_theme')
   })
 })

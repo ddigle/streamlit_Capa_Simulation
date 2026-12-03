@@ -1,8 +1,9 @@
 // Purpose: 모듈 화면 창(R1 — 모듈 화면만 새 앱 안 창) — 새 서버 /m 아래 Streamlit 손님(module_window_page.py)을 창(iframe)으로 띄운다.
 // 모듈마다 창 하나(L44 권장): 같은 모듈의 화면 탭 여럿이 한 창을 나눠 쓰고, 탭을 고르면 창 안 화면만 바꾼다(부모 메시지
 // REQUEST_PAGE_CHANGE — 서버가 host-config 를 이 출처 하나로 좁혀 둔다). 세션이 하나라 모듈 화면끼리 ctx.key 칸을 지금처럼 나눈다.
-// 창은 탭 칸(ScreenHost) 밖 한 자리에 모듈 id 로 두고 보임만 바꾼다 — 창을 옮기면 다시 읽혀 세션이 사라진다. 탭을 떠나도
-// 창은 살아 있다(다녀와도 그대로). 테마를 바꾸면 창을 새 테마로 다시 읽는다 — 지금 앱 테마 단추도 새로고침이다.
+// 창은 탭 칸(ScreenHost) 밖 한 자리에 모듈 id 로 두고 보임만 바꾼다 — 창을 옮기면 다시 읽혀 세션이 사라진다. 탭을 떠나도,
+// 그 모듈의 마지막 탭을 닫아도 창은 숨어서 살아 있다 — 새로고침 전까지 모듈 값이 남는다(C21 — 지금 앱 session_state 처럼). 창 차례는
+// 처음 연 차례라 탭 차례를 바꿔도 창을 옮기지 않는다. 테마를 바꾸면 창을 새 테마로 다시 읽는다 — 지금 앱 테마 단추도 새로고침이다.
 // 알림 다리: 창 문서의 표지(data-capa-alerts — 지금 alerts.emit 그대로)를 회차가 끝날 때 · 창 문서가 바뀐 뒤 조금 있다 읽어 이 앱 알림
 // 칸에 싣는다(같은 출처). 같은 표지는 두 번 싣지 않는다.
 import { useEffect, useRef, useState } from 'react'
@@ -215,8 +216,51 @@ function ModuleFrame(props: {
   )
 }
 
-/** 열린 모듈 화면 탭이 있는 모듈마다 창 하나 — 바깥 틀 본문(capa-shell-body)에 탭 칸과 나란히 둔다. 숨은 창은 지금 탭이
- *  그 모듈이 아닐 때이고, 그 창이 머문 화면은 그대로다(다시 고르면 고른 탭 화면으로 바꾼다). */
+/** 창을 둔 모듈 하나 — 창에 넘기는 화면 주소(지금 탭 · 그 모듈의 첫 탭, 탭이 없으면 마지막으로 넘긴 주소). */
+export type HeldWindow = { module: string; address: string }
+/** 창을 둔 모듈들(처음 연 차례)과 그 창들을 지은 테마. */
+export type HeldWindows = { theme: 'light' | 'dark'; windows: readonly HeldWindow[] }
+
+/** 창을 둘 모듈 — 열린 탭이 있는 모듈과, 이 화면 수명에서 연 적이 있어 탭을 모두 닫은 모듈(C21 — 숨겨 두고 새로고침 전까지 값을
+ *  지킴). 차례는 처음 연 차례 그대로이고 새 모듈은 끝에 붙는다 — 창(iframe)은 문서 안에서 자리를 옮기면 다시 읽혀 세션이 사라지므로
+ *  탭 차례를 따르지 않는다. 걷는 것은 둘뿐이다: 켜진 모듈 화면 목록에서 빠진 모듈, 그리고 테마를 바꿀 때 열린 탭이 없는 모듈(창은
+ *  어차피 새 테마로 다시 읽혀 값이 처음으로 돌아간다 — 보지 않는 세션을 새로 세우지 않는다). 바뀐 것이 없으면 앞 값을 그대로 준다. */
+export function heldWindows(
+  previous: HeldWindows,
+  tabs: readonly string[],
+  active: string,
+  pages: ReadonlyMap<string, ModulePage>,
+  theme: 'light' | 'dark',
+): HeldWindows {
+  const tabbed = new Map<string, string>()
+  for (const key of tabs) {
+    const page = pages.get(key)
+    if (page && !tabbed.has(page.module)) tabbed.set(page.module, key)
+  }
+  const activeModule = pages.get(active)?.module
+  if (activeModule !== undefined && tabs.includes(active)) tabbed.set(activeModule, active)
+  const known = new Set([...pages.values()].map((page) => page.module))
+  const themeChanged = previous.theme !== theme
+  const windows: HeldWindow[] = []
+  for (const held of previous.windows) {
+    const address = tabbed.get(held.module)
+    if (!known.has(held.module) || (address === undefined && themeChanged)) continue
+    windows.push({ module: held.module, address: address ?? held.address })
+  }
+  for (const [module, address] of tabbed) {
+    if (!windows.some((held) => held.module === module)) windows.push({ module, address })
+  }
+  const same =
+    !themeChanged &&
+    windows.length === previous.windows.length &&
+    windows.every(
+      (held, index) => held.module === previous.windows[index]?.module && held.address === previous.windows[index]?.address,
+    )
+  return same ? previous : { theme, windows }
+}
+
+/** 모듈 창들 — 바깥 틀 본문(capa-shell-body)에 탭 칸과 나란히 둔다(어느 모듈에 창을 두나는 heldWindows). 보이는 창은 지금 탭의
+ *  모듈 창 하나이고, 숨은 창이 머문 화면은 그대로다(다시 고르면 · 다시 열면 고른 탭 화면으로 바꾼다). */
 export function ModuleWindows(props: {
   tabs: readonly string[]
   active: string
@@ -224,24 +268,22 @@ export function ModuleWindows(props: {
   onFollow: (address: string) => void
 }) {
   const data = useModuleBox().data
+  // 창을 둔 모듈은 그림 사이에 기억한다 — 탭을 모두 닫은 모듈도 남겨야 해서 지금 탭만으로는 셀 수 없다. 앞 값에서 다음 값을 그림
+  // 중에 맞춘다(React 의 「앞 그림의 값으로 상태 맞추기」 꼴) — 효과에서 맞추면 닫은 뒤 첫 그림에서 창이 빠져 세션이 끝난다.
+  const [held, setHeld] = useState<HeldWindows>(() => ({ theme: props.theme, windows: [] }))
+  const pages = new Map((data?.box?.pages ?? []).map((page) => [page.href, page]))
+  const next = heldWindows(held, props.tabs, props.active, pages, props.theme)
+  if (next !== held) setHeld(next)
   if (!data?.box) return null
-  const pages = new Map(data.box.pages.map((page) => [page.href, page]))
-  const open: string[] = []
-  for (const key of props.tabs) {
-    const page = pages.get(key)
-    if (page && !open.includes(page.module)) open.push(page.module)
-  }
   const activeModule = pages.get(props.active)?.module ?? null
   return (
     <>
-      {open.map((module) => (
+      {next.windows.map(({ module, address }) => (
         <ModuleFrame
           key={`${module}:${props.theme}`}
           module={module}
           base={data.window.base}
-          address={
-            module === activeModule ? props.active : (props.tabs.find((key) => pages.get(key)?.module === module) ?? '')
-          }
+          address={address}
           visible={module === activeModule}
           theme={props.theme}
           pages={pages}
