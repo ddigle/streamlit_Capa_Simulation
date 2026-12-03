@@ -68,6 +68,8 @@ export type CutoffPayload = {
   locked: string | null
   can_save: boolean
   labels: Record<string, string>
+  /** 「표 보기」 공정 거름 선택지 글자(원본 → 보이는 글자 — 겹친 표시명은 「표시명 (원본)」). 표시명이 없으면 빈 사전. */
+  filter_labels?: Record<string, string>
   missing_text: string | null
 }
 

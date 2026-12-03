@@ -885,8 +885,22 @@ def cutoff_payload(opened: Opened) -> dict[str, Any]:
         "locked": PREFERENCE_LOCK_MESSAGE if opened.session.is_assumption else None,
         "can_save": grades.allowed("equipment.cutoff"),
         "labels": {name: opened.labels.label(name) for name in processes},
+        # 「표 보기 ▾」 의 `공정` 거름 선택지 글자 — 지금
+        # `render_table_view_controls(value_labels=…)` 가 그 상자에 쓰는 `unique_format_func`
+        # (겹친 표시명은 「표시명 (원본)」). 값은 원본이다.
+        "filter_labels": _filter_labels(opened, [str(row["공정"]) for row in rows]),
         "missing_text": _missing_text(missing_cutoff_processes(processes, stored)),
     }
+
+
+def _filter_labels(opened: Opened, values: Sequence[str]) -> dict[str, str]:
+    """Cut-off 표 `공정` 거름 선택지(지금 `table_view_controls._options` — 앞뒤 공백 뗀 빈 것
+    아닌 값)의 보이는 글자. 표시명이 없으면 빈 사전(글자 = 원본)."""
+    options = sorted({str(value).strip() for value in values if str(value).strip()})
+    if not opened.labels.labels:
+        return {}
+    text = opened.labels.unique_format_func(options)
+    return {value: str(text(value)) for value in options}
 
 
 def _missing_text(missing: Sequence[str]) -> str | None:

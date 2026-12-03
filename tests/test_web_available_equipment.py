@@ -486,3 +486,25 @@ def test_a_viewer_cutoff_save_is_refused_with_the_grade_text(
     )
     assert status == 403 and refused["error"] == "grade", refused
     assert refused["message"] == grades.refusal_text("equipment.cutoff")
+
+
+def test_the_cutoff_filter_labels_are_the_screen_option_text(app: Any) -> None:
+    """「표 보기 ▾」 공정 거름 선택지 글자 — 지금 `render_table_view_controls(value_labels=…)` 의
+    `unique_format_func`(표시명이 없으면 빈 사전 — 글자 = 원본)."""
+    status, body = _call(app, "GET", "/equipment/cutoff")
+    assert status == 200, body
+    data = body["data"]
+    assert data["filter_labels"] == {}, data["filter_labels"]
+    assert [row["공정"] for row in data["rows"]] == ["Mold"]
+    # 표시명이 있으면 원본 → 보이는 글자, 다른 선택지와 겹친 표시명은 「표시명 (원본)」(빈 값은
+    # 선택지 밖).
+    from types import SimpleNamespace
+
+    from capa_simulation.components.process_labels import ProcessLabels
+
+    opened = SimpleNamespace(labels=ProcessLabels(labels={"DA2": "DA", "Mold": "몰드"}))
+    assert view._filter_labels(opened, ["DA", "DA2", " ", "Mold", "DA"]) == {  # type: ignore[arg-type]
+        "DA": "DA",
+        "DA2": "DA (DA2)",
+        "Mold": "몰드",
+    }

@@ -4,6 +4,7 @@ import { useContext, useEffect, useId, useRef, useState, type ReactNode } from '
 import { createPortal } from 'react-dom'
 import { PageBoxSlotContext } from '../../shell/slots.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Help } from '../../ui/controls.tsx'
 
 export type TabItem<T extends string> = { id: T; label: string; icon: string }
 
@@ -100,6 +101,8 @@ export function MultiSelect(props: {
   onChange: (value: string[]) => void
   placeholder: string
   testId: string
+  /** 칸 이름 곁 풍선(st.multiselect help=) — 비면 없음. */
+  help?: string | undefined
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -121,7 +124,10 @@ export function MultiSelect(props: {
   }
   return (
     <div className="eq-multi" ref={box} data-testid={props.testId}>
-      <span className="eq-field-label">{props.label}</span>
+      <span className="eq-field-label">
+        {props.label}
+        {props.help ? <Help text={props.help} /> : null}
+      </span>
       <button
         type="button"
         className="eq-multi-field"
