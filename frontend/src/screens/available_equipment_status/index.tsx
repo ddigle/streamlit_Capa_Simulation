@@ -64,15 +64,14 @@ export default function AvailableEquipmentStatus() {
   const [seen, setSeen] = useState<ReadonlySet<TabId>>(() => new Set([tab]))
   const [dialog, setDialog] = useState(false)
   const [dirty, setDirty] = useState<Record<TabId, boolean>>({ master: false, summary: false, preference: false })
-  // 볼 내용(Summary › Main 머리 줄 — 화면 값 칸)도 싣는다 — 서버는 고른 볼 내용의 결과만 짓는다.
-  const [question] = useScreenValue<string>(SCREEN, 'question', TEXT.questions[0])
-  const view = useEquipmentView(source, explore, theme, resolved, question)
+  const view = useEquipmentView(source, explore, theme, resolved)
   const data = view.data
   // 「Static 대비 일정」 은 따로 부른다 — 이 탭만 시뮬레이션 DB(Static · 소요대수)를 읽고 그 실패도 이 탭 안에서만 알린다.
   const [gapPicks, setGapPicks] = useScreenValue<GapPicks>(SCREEN, 'gap', GAP_EMPTY)
   const gapQuery = gapSearch(source, explore, gapPicks, theme)
   const gapView = useGapView(gapQuery, resolved && gap)
-  // Main 의 호기 현황 · 비가동 호기는 따로 부른다 — Main 이 보이고 그 볼 내용을 고른 동안만(지금 앱도 숨은 Main 은 셈하지 않는다).
+  // Main 의 가용대수 밖 볼 내용 넷(호기 현황 · 비가동 호기 · Qual 일정 · 단계 전환)은 따로 부른다 — Main 이 보이고 그 볼 내용을
+  // 고른 동안만(지금 앱도 숨은 Main 은 셈하지 않는다).
   const mainAsk = useMainAsk(explore)
   const mainOn = tab === 'summary' && summaryTab === 'main' && mainAsk !== null
   const mainView = useMainView(source, explore, mainAsk, theme, resolved && mainOn)
@@ -131,7 +130,7 @@ export default function AvailableEquipmentStatus() {
       </div>
     )
   }
-  // 읽기 실패 — 그 탭 따로 창구(Static 대비 일정 · Main 호기 현황 · 비가동 호기)가 먼저, 다음 화면 값 묶음.
+  // 읽기 실패 — 그 탭 따로 창구(Static 대비 일정 · Main 의 가용대수 밖 볼 내용)가 먼저, 다음 화면 값 묶음.
   const failed = gap && gapView.isError ? gapView.error : mainOn && mainView.isError ? mainView.error : view.isError ? view.error : null
 
   return (

@@ -5656,6 +5656,27 @@
      }
     },
     {
+     "id": "available_equipment_status@Summary/qual.alerts",
+     "kind": "alerts",
+     "tab": "Summary",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page",
+      "session": {
+       "equipment_explorer_question": "Qual 일정"
+      }
+     },
+     "producer": "Main Qual 일정 회차 — 머리 넷 + EQ-20 · EQ-22(report_unit_notices · 미확인 EQ-21 은 호기 현황 상태 분포 · 호기 목록만) ↔ equipment_main_view.main_blocks",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/main.alerts",
+      "query": {
+       "question": "Qual 일정"
+      }
+     },
+     "today": "depends"
+    },
+    {
      "id": "available_equipment_status@Summary/qual.heading",
      "kind": "text",
      "tab": "Summary",
@@ -5668,7 +5689,7 @@
      },
      "producer": "equipment_explorer._render_result(「Qual 일정」 제목 — 「질문 · 기준일」 꼴)",
      "api": {
-      "view": "available-equipment",
+      "path": "/api/v1/views/available-equipment/main",
       "block": "available_equipment_status@Summary/qual.heading",
       "query": {
        "question": "Qual 일정"
@@ -5689,7 +5710,7 @@
      },
      "producer": "equipment_explorer._render_result(「Qual 일정」 › 호기 목록 — Qual일정이 든 호기 st.dataframe(_table(status, _with_parent([...])))) ← simulation_cache.get_equipment_status_as_of",
      "api": {
-      "view": "available-equipment",
+      "path": "/api/v1/views/available-equipment/main",
       "block": "available_equipment_status@Summary/qual.table",
       "query": {
        "question": "Qual 일정"
@@ -5702,7 +5723,8 @@
        "설비명"
       ],
       "index": "hidden",
-      "display": true
+      "display": true,
+      "column_order": true
      }
     },
     {
@@ -5720,7 +5742,7 @@
      },
      "producer": "equipment_explorer._render_result(「Qual 일정」 › Qual상태 분포 「표」 — 고정 지분 합 Qual상태별 st.dataframe(_table(counts))) ← equipment_units.static_unit_shares",
      "api": {
-      "view": "available-equipment",
+      "path": "/api/v1/views/available-equipment/main",
       "block": "available_equipment_status@Summary/qual.counts",
       "query": {
        "question": "Qual 일정"
@@ -5750,12 +5772,33 @@
      },
      "producer": "지금 Altair 가로 막대 그림 칸(equipment_explorer._count_chart(counts, \"Qual상태\", QUAL_CONFIRMATION_COLORS) → st.altair_chart) ↔ React Qual상태 분포 막대(api/equipment_explore_views qual_chart → vega_charts.altair_payload)",
      "api": {
-      "view": "available-equipment",
+      "path": "/api/v1/views/available-equipment/main",
       "block": "available_equipment_status@Summary/qual.figure",
       "query": {
        "question": "Qual 일정"
       },
       "vega_spec": true
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/transition.alerts",
+     "kind": "alerts",
+     "tab": "Summary",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page",
+      "session": {
+       "equipment_explorer_question": "단계 전환"
+      }
+     },
+     "producer": "Main 단계 전환 회차 — 머리 넷 + EQ-20 · EQ-22(report_unit_notices · 미확인 EQ-21 은 호기 현황 상태 분포 · 호기 목록만) ↔ equipment_main_view.main_blocks",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/main.alerts",
+      "query": {
+       "question": "단계 전환"
+      }
      },
      "today": "depends"
     },
@@ -5772,7 +5815,7 @@
      },
      "producer": "equipment_explorer._transitions(제목 — 조회기간 · 기준일)",
      "api": {
-      "view": "available-equipment",
+      "path": "/api/v1/views/available-equipment/main",
       "block": "available_equipment_status@Summary/transition.heading",
       "query": {
        "question": "단계 전환"
@@ -5792,7 +5835,7 @@
      },
      "producer": "equipment_explorer._transitions(metric_row 지표 다섯 — 전환 일정 · 대상 설비 · 완료 · 예정 · Qual 확정·완료) ← equipment_units.unit_transitions",
      "api": {
-      "view": "available-equipment",
+      "path": "/api/v1/views/available-equipment/main",
       "block": "available_equipment_status@Summary/transition.metrics",
       "query": {
        "question": "단계 전환"
@@ -5814,7 +5857,7 @@
      },
      "producer": "equipment_explorer._transitions(「단계별 건수」 「표」 — 전환단계 × 일정상태 건수 st.dataframe(_table(summary)))",
      "api": {
-      "view": "available-equipment",
+      "path": "/api/v1/views/available-equipment/main",
       "block": "available_equipment_status@Summary/transition.summary",
       "query": {
        "question": "단계 전환"
@@ -5844,7 +5887,7 @@
      },
      "producer": "지금 Altair 쌓은 막대 그림 칸(equipment_explorer._transitions → st.altair_chart) ↔ React 단계별 건수 막대(api/equipment_explore_views transition_chart → vega_charts.altair_payload)",
      "api": {
-      "view": "available-equipment",
+      "path": "/api/v1/views/available-equipment/main",
       "block": "available_equipment_status@Summary/transition.figure",
       "query": {
        "question": "단계 전환"
@@ -5867,7 +5910,7 @@
      },
      "producer": "equipment_explorer._transitions(「전환 일정 목록」 — 전환 일정 st.dataframe(설비명 고정 · 전환일 날짜 · 설비키는 모듈 행이 있을 때만 「설비」)) ← simulation_cache.get_milestone_transition_events · 숨긴 설비키 칸은 두 쪽 자료에 있고 머리 꼴에서 빠진다(보이는 글 견주기 없음 — 서버 칸 hidden)",
      "api": {
-      "view": "available-equipment",
+      "path": "/api/v1/views/available-equipment/main",
       "block": "available_equipment_status@Summary/transition.list",
       "query": {
        "question": "단계 전환"

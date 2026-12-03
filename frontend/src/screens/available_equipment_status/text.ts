@@ -24,8 +24,7 @@ export const TEXT = {
   unitViews: ['상태 분포', '호기 목록', '생애주기 일정'],
   inactiveViews: ['기준일 시점', '그 달 전체'],
   expressions: ['차트', '표'],
-  // 아직 옮기지 않은 볼 내용의 자리(옮긴 볼 내용 — MainUnits.QUESTION_VIEWS).
-  // 아직 옮기지 않은 볼 내용의 자리 글(가용대수 · Qual 일정 · 단계 전환은 옮김 — 남은 것은 Summary.tsx 의 pending).
+  // 아직 옮기지 않은 볼 내용의 자리 글(옮긴 볼 내용 — MainUnits.QUESTION_VIEWS 줄. 다섯 모두 옮겨 지금은 서지 않음).
   notYet: '이 볼 내용은 다음 판에서 옮깁니다 — 연결 대기',
   card: '설비 조회 조건',
   period: '조회일',

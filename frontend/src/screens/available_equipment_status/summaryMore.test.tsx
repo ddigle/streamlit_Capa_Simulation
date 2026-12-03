@@ -5,7 +5,8 @@ import type { TableBlock } from '../../api/types.ts'
 import { screenValues } from '../../state/screenValues.ts'
 import type { ViewData } from './api.ts'
 import { SummaryMain } from './Summary.tsx'
-import { MoreResult, shownTable, usesAsOf, usesPeriod } from './SummaryMore.tsx'
+import { MainResult, mainUses } from './MainUnits.tsx'
+import { MoreResult, shownTable } from './SummaryMore.tsx'
 
 const S = 'available_equipment_status@Summary'
 
@@ -45,10 +46,10 @@ afterEach(cleanup)
 
 describe('카드 칸 갈래(지금 탐색기 판정)', () => {
   it('조회일은 가용대수 · 단계 전환 · 생애주기 일정, 기준일은 그 밖과 단계 전환', () => {
-    expect([usesPeriod('가용대수', '주차별 추이'), usesAsOf('가용대수', '주차별 추이')]).toEqual([true, false])
-    expect([usesPeriod('Qual 일정', '호기 목록'), usesAsOf('Qual 일정', '호기 목록')]).toEqual([false, true])
-    expect([usesPeriod('단계 전환', '단계별 건수'), usesAsOf('단계 전환', '단계별 건수')]).toEqual([true, true])
-    expect([usesPeriod('호기 현황', '생애주기 일정'), usesAsOf('호기 현황', '생애주기 일정')]).toEqual([true, false])
+    expect(mainUses('가용대수', '주차별 추이')).toEqual({ period: true, asOf: false })
+    expect(mainUses('Qual 일정', '호기 목록')).toEqual({ period: false, asOf: true })
+    expect(mainUses('단계 전환', '단계별 건수')).toEqual({ period: true, asOf: true })
+    expect(mainUses('호기 현황', '생애주기 일정')).toEqual({ period: true, asOf: false })
   })
 })
 
@@ -64,18 +65,18 @@ describe('MoreResult', () => {
   it('Qual 일정 — 호기 목록은 제목과 표, 분포 「표」 는 Qual상태 표', () => {
     const { rerender } = render(<MoreResult data={data()} question="Qual 일정" view="호기 목록" expression="차트" />)
     expect(screen.getByRole('heading', { level: 4 }).textContent).toContain('Qual 일정 · 2026-11-02')
-    expect(screen.getByRole('table', { name: 'Qual 일정 · 2026-11-02' }).textContent).toContain('표시-DA')
+    expect(screen.getByRole('table', { hidden: true, name: 'Qual 일정 · 2026-11-02' }).textContent).toContain('표시-DA')
     rerender(<MoreResult data={data()} question="Qual 일정" view="Qual상태 분포" expression="표" />)
-    expect(screen.getByRole('table').textContent).toContain('계획')
+    expect(screen.getByRole('table', { hidden: true }).textContent).toContain('계획')
   })
 
   it('단계 전환 — 단계별 건수는 지표 다섯 줄과 표현, 목록은 고정 칸이 선 표(숨긴 설비키 없음)', () => {
     const { container, rerender } = render(<MoreResult data={data()} question="단계 전환" view="단계별 건수" expression="표" />)
     const metrics = container.querySelector('[data-key=equipment_transition_metrics]')
     expect(metrics?.textContent).toContain('전환 일정2건')
-    expect(screen.getByRole('table').textContent).toContain('입고')
+    expect(screen.getByRole('table', { hidden: true }).textContent).toContain('입고')
     rerender(<MoreResult data={data()} question="단계 전환" view="전환 일정 목록" expression="표" />)
-    const grid = screen.getByRole('table')
+    const grid = screen.getByRole('table', { hidden: true })
     expect(within(grid).queryByText('설비키')).toBeNull()
     expect(grid.querySelector('th[data-pinned]')?.textContent).toContain('설비명')
     expect(grid.querySelector('td[data-pinned]')?.textContent).toBe('EQ-1')
@@ -90,13 +91,24 @@ describe('MoreResult', () => {
   })
 })
 
+describe('MainResult 갈래', () => {
+  it('따로 창구 덩이가 Qual 일정 · 단계 전환이면 그 결과 상자를 — 앞 볼 내용 덩이가 남은 동안은 그 볼 내용의 첫 보기로', () => {
+    const qual = data()
+    delete qual.blocks[`${S}/transition.heading`]
+    const { rerender } = render(<MainResult data={qual} question="Qual 일정" view="Qual상태 분포" expression="표" />)
+    expect(screen.getByRole('table', { hidden: true }).textContent).toContain('계획')
+    rerender(<MainResult data={qual} question="단계 전환" view="전환 일정 목록" expression="표" />)
+    expect(screen.getByRole('table', { hidden: true, name: 'Qual 일정 · 2026-11-02' }).textContent).toContain('표시-DA')
+  })
+})
+
 describe('SummaryMain 머리 줄', () => {
   it('Qual 일정 · 단계 전환은 연결 대기 표지가 없고 고르면 그 보기 고르기 · 결과가 선다', () => {
-    render(<SummaryMain data={data()} loading={false} theme="light" />)
+    render(<SummaryMain data={{ blocks: {}, meta: { today: '2026-11-02' } } as unknown as ViewData} loading={false} theme="light" main={data()} />)
     const row = screen.getByTestId('equipment_explorer_question')
     expect(within(row).getByRole('button', { name: 'Qual 일정' }).hasAttribute('data-pending')).toBe(false)
     expect(within(row).getByRole('button', { name: '단계 전환' }).hasAttribute('data-pending')).toBe(false)
-    expect(within(row).getByRole('button', { name: '호기 현황' }).hasAttribute('data-pending')).toBe(true)
+    expect(within(row).getByRole('button', { name: '호기 현황' }).hasAttribute('data-pending')).toBe(false)
     fireEvent.click(within(row).getByRole('button', { name: '단계 전환' }))
     const views = screen.getByTestId('equipment_explorer_transition_view') as HTMLSelectElement
     expect(views.value).toBe('단계별 건수')

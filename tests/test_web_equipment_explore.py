@@ -6,8 +6,8 @@
 지문 대조(합성 표본)는 모듈 행이 없고 「오늘」 하나로만 돈다(전환이 모두 예정). 여기서는 모듈
 행 · 기준일로 완료 · 예정이 갈리는 작은 합성 마스터를 지금 화면 함수에 그대로 넣어(그리는 함수만
 받아 적음) 새 서버 덩이와 견준다 — 표(칸 차례 · 값 · 보이는 글) · 지표 다섯 · 그림 명세. 창구
-갈래(질의 `question` · 기준일 · 기간 거꾸로 · 꼴 틀린 값)는 합성 데모 fleet 사본
-(`test_web_available_equipment` 의 `app`)으로 본다.
+갈래(Main 따로 창구의 질의 `question` · 기준일 · 기간 거꾸로 · 꼴 틀린 값 · 걸린 조건 줄)는 합성
+데모 fleet 사본(`test_web_available_equipment` 의 `app`)으로 본다.
 """
 
 from __future__ import annotations
@@ -313,65 +313,102 @@ def test_bad_filter_values_are_refused_or_dropped() -> None:
         more.transition_picks({"schedule": "언젠가"})
     with pytest.raises(more.ExploreError):
         more.transition_picks({"stages": "Qual"})
-    with pytest.raises(more.ExploreError):
-        more.as_of_day({"as_of": "2026-13-01"}, date(2026, 10, 6))
-    # 고를 수 없는 값은 버린다(지금 multiselect 는 선택지 밖 값을 두지 않음).
+    # 고를 수 없는 값은 버린다(지금 multiselect 는 선택지 밖 값을 세션에 두지 않는다).
     assert more.transition_picks({"stages": json.dumps(["Qual", "없는 단계"])})[0] == ("Qual",)
-    assert more.as_of_day({}, date(2026, 10, 6)) == date(2026, 10, 6)
 
 
 # --------------------------------------------------------------------------- 창구 갈래
+MAIN = "/views/available-equipment/main"
+
+
 @pytest.fixture
 def served(app: Any) -> Any:  # noqa: F811
-    return app
+    """`app` 의 합성 fleet 바탕에 Main 따로 창구를 더한 창구."""
+    from starlette.applications import Starlette
+    from starlette.middleware import Middleware
+    from starlette.routing import Mount
+
+    from capa_simulation.api import available_equipment_view as view
+    from capa_simulation.api import equipment_main_view as main
+    from capa_simulation.api.identity_gate import RequestIdentityGate
+
+    return Starlette(
+        routes=[Mount("/api/v1", app=Starlette(routes=[*view.ROUTES, *main.ROUTES]))],
+        middleware=[Middleware(RequestIdentityGate)],
+    )
 
 
 def _q(**params: str) -> str:
     return "?" + urlencode(params)
 
 
-def test_the_view_builds_the_asked_question_only_and_keeps_the_default_answer(served: Any) -> None:
+def _main(view_app: Any, query: str) -> dict[str, Any]:
+    status, body = _call(view_app, "GET", MAIN + query)
+    assert status == 200, body
+    blocks: dict[str, Any] = body["data"]["blocks"]
+    return blocks
+
+
+def test_the_card_carries_the_as_of_and_transition_fields_whatever_is_picked(
+    served: Any,
+) -> None:
+    """화면 값 묶음 카드는 기준일 칸(처음 값 오늘 · 지금 date_field 범위 오늘 앞뒤 십 년) ·
+    단계 전환 거름 칸 셋을 늘 싣고, 볼 내용 · 기준일 · 거름은 묶음 질의가 아니다(묶음은 Qual
+    일정 · 단계 전환 덩이를 짓지 않는다)."""
     view_app = served
     plain = _blocks(view_app)
     assert f"{PREFIX}/weekly.heading" in plain
     assert not [name for name in plain if "/qual." in name or "/transition." in name]
     card = plain[f"{PREFIX}/card"]
-    # 카드 재료 — 기준일 칸(처음 값 오늘 · 지금 date_field 범위 오늘 앞뒤 십 년) · 단계 전환
-    # 거름 칸 셋.
-    assert card["as_of"]["label"] == "기준일" and card["as_of"]["value"] == card["as_of"]["default"]
-    assert card["as_of"]["min"] < card["as_of"]["value"] < card["as_of"]["max"]
+    assert card["as_of"]["label"] == "기준일"
+    assert card["as_of"]["min"] < card["as_of"]["default"] < card["as_of"]["max"]
     assert [field["label"] for field in card["transition"]["fields"]] == [
         "전환단계",
         "일정상태",
         "Qual상태",
     ]
+    asked = _blocks(view_app, _q(question="단계 전환", as_of="2026-12-31", schedule="예정"))
+    assert asked[f"{PREFIX}/card"] == card
+    assert not [name for name in asked if "/qual." in name or "/transition." in name]
 
-    qual = _blocks(view_app, _q(question="Qual 일정", as_of="2026-12-31"))
+
+def test_the_main_window_builds_the_asked_question_with_its_alerts(served: Any) -> None:
+    view_app = served
+    plain = _blocks(view_app)
+    qual = _main(view_app, _q(question="Qual 일정", as_of="2026-12-31"))
     assert qual[f"{PREFIX}/qual.heading"] == {"items": ["#### Qual 일정 · 2026-12-31"]}
-    assert f"{PREFIX}/weekly.heading" not in qual
-    # 알림 차례는 가용대수와 같다(지금 화면 — 미확인은 호기 현황에서만).
-    assert qual[f"{PREFIX}/alerts"] == plain[f"{PREFIX}/alerts"]
+    # 두 보기 · 두 표현을 함께 싣는다(보기를 바꿔도 다시 부르지 않음).
+    assert {f"{PREFIX}/qual.table", f"{PREFIX}/qual.counts", f"{PREFIX}/qual.figure"} <= set(qual)
+    # 알림 차례는 가용대수와 같다(지금 화면 — 미확인 EQ-21 은 호기 현황 상태 분포 · 호기
+    # 목록에서만).
+    assert qual[f"{PREFIX}/main.alerts"]["items"] == plain[f"{PREFIX}/alerts"]["items"]
+    # Qual 일정의 「호기 목록」 보기도 미확인을 싣지 않는다(볼 내용이 호기 현황이 아님).
+    listed = _main(view_app, _q(question="Qual 일정", view="호기 목록"))
+    assert [note["code"] for note in listed[f"{PREFIX}/main.alerts"]["items"]] == [
+        note["code"] for note in plain[f"{PREFIX}/alerts"]["items"]
+    ]
+    assert f"{PREFIX}/main.filters" not in qual
 
     # 거꾸로 된 조회기간은 기간을 쓰는 「단계 전환」 만 막는다(「Qual 일정」 은 기준일만 씀).
     upside = {"start": "2027-02-01", "end": "2027-01-01"}
-    blocked = _blocks(view_app, _q(question="단계 전환", **upside))
-    assert blocked[f"{PREFIX}/error"] == {"items": ["시작일은 종료일보다 늦을 수 없습니다."]}
+    blocked = _main(view_app, _q(question="단계 전환", **upside))
+    assert blocked[f"{PREFIX}/main.error"] == {"items": ["시작일은 종료일보다 늦을 수 없습니다."]}
     assert f"{PREFIX}/transition.heading" not in blocked
-    assert f"{PREFIX}/error" not in _blocks(view_app, _q(question="Qual 일정", **upside))
+    assert f"{PREFIX}/main.error" not in _main(view_app, _q(question="Qual 일정", **upside))
 
-    status, body = _call(
-        view_app, "GET", "/views/available-equipment" + _q(question="단계 전환", schedule="언젠가")
-    )
+    status, body = _call(view_app, "GET", MAIN + _q(question="단계 전환", schedule="언젠가"))
     assert status == 422 and body["error"] == "bad_filter"
-    status, body = _call(view_app, "GET", "/views/available-equipment" + _q(as_of="2026-02-30"))
+    status, body = _call(view_app, "GET", MAIN + _q(question="Qual 일정", as_of="2026-02-30"))
     assert status == 422 and body["error"] == "bad_day"
+    status, body = _call(view_app, "GET", MAIN + _q(question="Qual 일정", view="없는 보기"))
+    assert status == 422 and body["error"] == "bad_view"
 
 
 def test_the_filter_line_names_the_picked_process_as_its_box_shows_it(
     served: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """카드 공정 상자의 보이는 글이 겹치면 「표시명 (원본)」 으로 가르고, 걸린 조건 줄도 그
-    글이다 — 값은 원본."""
+    글이다 — 값은 원본. 단계 전환 거름 몫은 따로 창구가 싣고 화면이 끝에 잇는다(지금 차례)."""
     from capa_simulation.api import static_capa_view
 
     view_app = served
@@ -386,13 +423,12 @@ def test_the_filter_line_names_the_picked_process_as_its_box_shows_it(
     card = _blocks(view_app)[f"{PREFIX}/card"]
     labels = {item["value"]: item["label"] for item in card["processes"]}
     assert labels[first] == first and labels[second] == f"{first} ({second})"
-    picked = _blocks(
-        view_app, _q(question="단계 전환", processes=json.dumps([second]), schedule="예정")
-    )
-    assert picked[f"{PREFIX}/filters"]["items"] == [
-        f"공정소분류: {first} ({second})",
-        "일정상태: 예정",
+    picked = {"processes": json.dumps([second]), "schedule": "예정"}
+    assert _blocks(view_app, _q(**picked))[f"{PREFIX}/filters"]["items"] == [
+        f"공정소분류: {first} ({second})"
     ]
+    transition = _main(view_app, _q(question="단계 전환", **picked))
+    assert transition[f"{PREFIX}/main.filters"]["items"] == ["일정상태: 예정"]
     assert _blocks(view_app, _q(processes=json.dumps([first])))[f"{PREFIX}/filters"]["items"] == [
         f"공정소분류: {first}"
     ]

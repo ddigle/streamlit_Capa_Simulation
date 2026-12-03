@@ -1,23 +1,29 @@
-# Purpose: 가용설비 Main 「호기 현황」 · 「비가동 호기」 결과 덩이와 그 회차 알림 창구.
+# Purpose: 가용설비 Main 의 가용대수 밖 볼 내용 넷 결과 덩이와 그 회차 알림 창구.
 
-"""Summary › Main 의 볼 내용 둘(호기 현황 · 비가동 호기) — 지금 `equipment_explorer` 의 그 갈래를
-서버가 짓는다(결정 4 — 표 · 그림 · 글은 서버).
+"""Summary › Main 의 볼 내용 넷(호기 현황 · 비가동 호기 · Qual 일정 · 단계 전환) — 지금
+`equipment_explorer` 의 그 갈래를 서버가 짓는다(결정 4 — 표 · 그림 · 글은 서버). Qual 일정 ·
+단계 전환의 덩이 짓기는 `equipment_explore_views` 다.
 
 - **창구**: `GET /views/available-equipment/main?question=…&view=…&as_of=…` — 「Static 대비 일정」
   처럼 따로 부른다. 화면 값 묶음(`/views/available-equipment` — 세 탭 덩이)은 그대로 두고, 이 결과는
   Main 이 보이고 이 볼 내용을 고른 동안만 부른다(지금 앱도 숨은 Main 에서는 셈하지 않는다 —
   `tab_is_hidden`). 거르는 조건(조회일 · 공정소분류 · 공정구분 · 투자구분 · 공정대분류)은 화면 값
-  묶음과 같은 질의 꼴(`start` · `end` · `processes` · `f.<칸>`)이다.
+  묶음과 같은 질의 꼴(`start` · `end` · `processes` · `f.<칸>`)이고, 단계 전환 거름은
+  `stages` · `schedule` · `confirmations` 다.
 - **보기**: 호기 현황 — 상태 분포(Altair 가로 막대 · 표, 「표현」 은 화면 몫이라 둘 다 싣는다) ·
   호기 목록 · 생애주기 일정(Plotly Gantt — `build_equipment_lifecycle_gantt` 그대로), 비가동 호기 —
-  기준일 시점 · 그 달 전체. 기준일(`as_of` — 없으면 오늘)은 생애주기 일정 밖의 보기가 쓰고,
-  생애주기 일정은 조회일(`start` · `end`)을 쓴다(지금 `uses_period` · `uses_as_of`). 조회일 거꾸로
-  (시작 > 끝)는 조회일을 쓰는 보기에서만 오류다.
+  기준일 시점 · 그 달 전체. 이 둘은 고른 보기(`view`) 하나만 짓는다. Qual 일정 · 단계 전환은 두
+  보기를 함께 싣고(`view` 는 받아도 쓰지 않음) 화면이 고른다. 기준일(`as_of` — 없으면 오늘)은
+  생애주기 일정 밖의 보기가 쓰고, 조회일(`start` · `end`)은 생애주기 일정 · 단계 전환이 쓴다(지금
+  `uses_period` · `uses_as_of`). 조회일 거꾸로(시작 > 끝)는 조회일을 쓰는 보기에서만 오류다.
 - **알림**: 그 회차 Summary 알림 차례 그대로(머리 넷 + `EQ-20` · `EQ-22`) — 호기 현황의 상태 분포 ·
-  호기 목록이면 끝에 미확인(`EQ-21` — 없으면 꺼진 표지)을 더한다. 다른 보기에서는 `EQ-21` 을 싣지
-  않는다(지금 앱은 그 회차에 내지도 닫지도 않는다 — 꺼진 표지를 실으면 껍데기가 닫는다).
+  호기 목록이면 끝에 미확인(`EQ-21` — 없으면 꺼진 표지)을 더한다. 다른 볼 내용 · 보기에서는 `EQ-21`
+  을 싣지 않는다(지금 앱은 그 회차에 내지도 닫지도 않는다 — 꺼진 표지를 실으면 껍데기가 닫는다).
   미확인은 오늘 기준이고 가정 설비 시나리오면 공식 스냅샷 일정으로 고른다(지금 페이지
   `official_snapshot` · 「공식 일정 기준」).
+- **걸린 조건 줄**: 공정 · 카드 세 칸 몫은 화면 값 묶음(`@Summary/filters`)이고, 단계 전환이면 그
+  거름 몫(지금 차례 — 전환단계 · Qual상태 · 일정상태)을 이 창구가 `main.filters` 로 싣는다(화면이
+  끝에 잇는다).
 - **재료**는 화면 값 묶음과 같은 계산 사본(`available_equipment_view.calculation_frames` —
   저장본)이다.
 
@@ -36,6 +42,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+from capa_simulation.api import equipment_explore_views as more
 from capa_simulation.api.available_equipment_view import (
     FILTER_COLUMNS,
     PERIOD_ERROR,
@@ -65,6 +72,8 @@ MAIN_PATH: Final = "/views/available-equipment/main"
 VIEWS: Final[Mapping[str, tuple[str, ...]]] = {
     "호기 현황": ("상태 분포", "호기 목록", "생애주기 일정"),
     "비가동 호기": ("기준일 시점", "그 달 전체"),
+    more.QUAL: more.QUAL_VIEWS,
+    more.TRANSITION: more.TRANSITION_VIEWS,
 }
 LIFECYCLE_VIEW: Final = "생애주기 일정"
 MONTH_VIEW: Final = "그 달 전체"
@@ -75,6 +84,7 @@ INACTIVE: Final = f"{SUMMARY}/inactive"
 ALERTS: Final = f"{SUMMARY}/main.alerts"
 ERROR: Final = f"{SUMMARY}/main.error"
 ASKED: Final = f"{SUMMARY}/main.ask"
+FILTERS: Final = f"{SUMMARY}/main.filters"
 # 지금 `_render_result` 의 빈 결과 · 오류 글.
 LIFECYCLE_HEADING: Final = "#### 호기별 생애주기 일정"
 LIFECYCLE_EMPTY: Final = "조회 기간에 그릴 호기 일정이 없습니다."
@@ -109,14 +119,14 @@ def ask_of(query: Mapping[str, str], today: date) -> Ask:
     view = str(query.get("view") or views[0])
     if view not in views:
         raise ViewError(422, "bad_view", f"{question} 에 없는 보기입니다: {view}")
-    # 지금 `uses_period` · `uses_as_of` — 단계 전환 · 가용대수는 이 창구 밖.
-    uses_period = view == LIFECYCLE_VIEW
+    # 지금 `uses_period` · `uses_as_of` — 단계 전환은 둘 다(가용대수는 이 창구 밖).
+    uses_period = view == LIFECYCLE_VIEW or question == more.TRANSITION
     return Ask(
         question=question,
         view=view,
         as_of=_day(query.get("as_of"), today),
         uses_period=uses_period,
-        uses_as_of=not uses_period,
+        uses_as_of=not uses_period or question == more.TRANSITION,
     )
 
 
@@ -221,7 +231,7 @@ def unconfirmed_note(opened: Opened, equipment: pd.DataFrame) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- 표 · 그림
-def read_table(frame: pd.DataFrame) -> dict[str, Any]:
+def read_table(frame: pd.DataFrame, *, labels: Mapping[str, str] | None = None) -> dict[str, Any]:
     """지금 `equipment_explorer._table` 의 읽기 표(보이는 칸 차례 그대로) — 높이는 st.dataframe
     기본(열 줄까지는 내용 높이, 넘으면 열 줄 높이에서 표 안 스크롤 — 지금 앱 머리 없는 Chrome
     실측 350px), 칸 폭은 칸 설정 없는 glide 자동 폭(화면이 그려진 글꼴로 다시 잰다 — px 는 재기
@@ -230,7 +240,7 @@ def read_table(frame: pd.DataFrame) -> dict[str, Any]:
 
     from capa_simulation.api.equipment_scenarios import _AUTO_PX, _CELL_PAD_PX, _text_px
 
-    table = frame_table(frame)
+    table = frame_table(frame, labels=labels)
     low, high = _AUTO_PX
     for index, column in enumerate(table["columns"]):
         widest = max(
@@ -419,6 +429,40 @@ def _inactive_blocks(opened: Opened, ask: Ask, rows: Filtered) -> dict[str, Any]
     return out
 
 
+def _more_blocks(
+    opened: Opened,
+    ask: Ask,
+    query: Mapping[str, str],
+    rows: Filtered,
+    start: date,
+    end: date,
+    mode: str,
+) -> dict[str, Any]:
+    """Qual 일정 · 단계 전환 — 두 보기 · 두 표현을 함께(`equipment_explore_views`)."""
+    from capa_simulation.api import figures
+
+    picked: figures.Mode = "dark" if mode == "dark" else "light"
+    if ask.question == more.QUAL:
+        return more.qual_blocks(
+            SUMMARY,
+            rows.equipment,
+            rows.downtime,
+            as_of=ask.as_of,
+            labels=opened.labels,
+            mode=picked,
+        )
+    return more.transition_blocks(
+        SUMMARY,
+        rows.equipment,
+        query,
+        start=start,
+        end=end,
+        as_of=ask.as_of,
+        labels=opened.labels,
+        mode=picked,
+    )
+
+
 def main_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[str, Any]:
     """그 볼 내용 · 보기 한 결과의 덩이와 그 회차 Summary 알림."""
     from capa_simulation.components.equipment_explorer import UNIT_NAME_VIEWS
@@ -448,9 +492,13 @@ def main_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[str
     if ask.uses_period and start > end:
         out[ERROR] = {"items": [PERIOD_ERROR]}
         return out
+    if ask.question == more.TRANSITION:
+        out[FILTERS] = {"items": more.transition_filter_items(query)}
     try:
         if ask.question == "비가동 호기":
             out.update(_inactive_blocks(opened, ask, rows))
+        elif ask.question in more.QUESTIONS:
+            out.update(_more_blocks(opened, ask, query, rows, start, end, mode))
         elif ask.view == LIFECYCLE_VIEW:
             out.update(_lifecycle_blocks(opened, start, end, rows, mode))
         else:
@@ -495,10 +543,12 @@ def main_view(query: Mapping[str, str]) -> dict[str, Any]:
 
 
 async def main_route(request: Request) -> JSONResponse:
-    """GET /views/available-equipment/main — Summary › Main 호기 현황 · 비가동 호기 한 결과."""
+    """GET /views/available-equipment/main — Summary › Main 가용대수 밖 볼 내용 한 결과."""
     query = dict(request.query_params)
     try:
         return _reply(await run_in_threadpool(main_view, query))
+    except more.ExploreError as error:
+        return _refuse(ViewError(422, error.code, error.message))
     except ViewError as error:
         return _refuse(error)
 
