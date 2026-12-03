@@ -1,0 +1,118 @@
+// Purpose: 시험 — 「가용설비 설정」 Cut-off 편집표 「표 보기 ▾」(볼 컬럼 · 공정 거름 · 「보기 적용」)와 거름 동안의 잠금.
+// 지금 cutoff_management 의 폼 안 render_table_view_controls 꼴 — 거름은 제출 때 표로 판정하고, 거른 동안 줄 더하기 · 지우기를 잠근다.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { CutoffPayload } from './api.ts'
+import { CutoffDialog } from './CutoffDialog.tsx'
+
+const PAYLOAD: CutoffPayload = {
+  title: '가용설비 설정',
+  help: '도움말',
+  heading: '#### :material/schedule: 공정별 Cut-off',
+  save_help: '저장 풍선',
+  fill_help: '채우기 풍선',
+  rows: [
+    { 공정: 'AVI', Cutoff일수: 20.8, 비고: 'DEMO 기준' },
+    { 공정: 'Mold', Cutoff일수: 12.5, 비고: 'DEMO 기준' },
+    { 공정: 'Packing', Cutoff일수: 5, 비고: '' },
+  ],
+  fingerprint: 'fp',
+  missing: [],
+  processes: ['AVI', 'Mold', 'Packing'],
+  locked: null,
+  can_save: true,
+  labels: {},
+  filter_labels: { Mold: '몰드' },
+  missing_text: null,
+}
+
+vi.mock('./api.ts', async (original) => ({
+  ...(await original<typeof import('./api.ts')>()),
+  useCutoff: () => ({ data: PAYLOAD, isError: false }),
+}))
+
+beforeAll(() => {
+  // happy-dom 의 <dialog> 는 showModal 이 없을 수 있다 — 열림 표지만 세운다.
+  const proto = HTMLDialogElement.prototype as unknown as { showModal?: () => void; close?: () => void }
+  if (!proto.showModal) proto.showModal = function (this: HTMLDialogElement) { this.setAttribute('open', '') }
+  if (!proto.close) proto.close = function (this: HTMLDialogElement) { this.removeAttribute('open') }
+})
+afterEach(cleanup)
+
+function view() {
+  const client = new QueryClient()
+  return render(
+    <QueryClientProvider client={client}>
+      <CutoffDialog open onClose={vi.fn<() => void>()} />
+    </QueryClientProvider>,
+  )
+}
+
+function viewButton(): HTMLButtonElement {
+  return document.querySelector('[data-key="equipment_cutoff_view_v1_view_popover"] > button') as HTMLButtonElement
+}
+
+function rows(): HTMLTableRowElement[] {
+  return [...document.querySelectorAll<HTMLTableRowElement>('[data-testid="equipment_cutoff_table"] tbody tr')]
+}
+
+function pick(testId: string, label: string, checked: boolean) {
+  const box = screen.getByTestId(testId)
+  fireEvent.click(box.querySelector('.eq-multi-field') as HTMLElement)
+  const option = [...box.querySelectorAll('.eq-multi-option')].find((node) => node.textContent === label) as HTMLElement
+  const input = option.querySelector('input') as HTMLInputElement
+  if (input.checked !== checked) fireEvent.click(input)
+}
+
+describe('Cut-off 「표 보기 ▾」', () => {
+  it('제출 줄 끝에 서고 볼 컬럼(비고) · 공정 거름(표시명 글자 — 보이는 글자순) · 「보기 적용」 을 싣는다', () => {
+    view()
+    expect(viewButton().textContent).toContain('표 보기')
+    expect(viewButton().title).toBe('')
+    fireEvent.click(viewButton())
+    const columns = screen.getByTestId('equipment_cutoff_view_v1_columns')
+    expect(columns.textContent).toContain('볼 컬럼')
+    expect(columns.textContent).toContain('비고')
+    const filter = screen.getByTestId('equipment_cutoff_view_v1_filter_공정')
+    expect(filter.textContent).toContain('전체')
+    fireEvent.click(filter.querySelector('.eq-multi-field') as HTMLElement)
+    expect([...filter.querySelectorAll('.eq-multi-option')].map((node) => node.textContent)).toEqual(['AVI', 'Packing', '몰드'])
+  })
+
+  it('거름을 고르기만 하면 표는 그대로, 「보기 적용」 뒤에 줄을 거르고 줄 더하기 · 지우기를 잠근다', () => {
+    view()
+    fireEvent.click(viewButton())
+    pick('equipment_cutoff_view_v1_filter_공정', '몰드', true)
+    expect(rows()).toHaveLength(3)
+    fireEvent.click(screen.getByTestId('equipment_cutoff_view_apply_v1'))
+    expect(rows()).toHaveLength(1)
+    expect(viewButton().textContent).toContain('표 보기 · 필터')
+    expect(viewButton().title).toContain('필터가 걸려 있어 행 추가·삭제를 잠갔습니다')
+    const add = document.querySelector('.eq-add-row') as HTMLButtonElement
+    expect(add.disabled).toBe(true)
+    expect(document.querySelectorAll('[data-testid="equipment_cutoff_table"] .eq-icon-button')).toHaveLength(0)
+  })
+
+  it('거른 줄의 공정을 고쳐 쳐도 다음 제출 전에는 그 줄이 남는다(지금 폼 안 — 회차가 돌지 않음)', () => {
+    view()
+    fireEvent.click(viewButton())
+    pick('equipment_cutoff_view_v1_filter_공정', 'AVI', true)
+    fireEvent.click(screen.getByTestId('equipment_cutoff_view_apply_v1'))
+    const first = () => rows()[0]?.querySelector('input') ?? null
+    fireEvent.change(first() as HTMLInputElement, { target: { value: 'AVI-2' } })
+    expect(rows()).toHaveLength(1)
+    expect(first()?.value).toBe('AVI-2')
+  })
+
+  it('비고를 감추면 그 칸이 빠지고 공정 · Cutoff일수는 남는다', () => {
+    view()
+    fireEvent.click(viewButton())
+    pick('equipment_cutoff_view_v1_columns', '비고', false)
+    fireEvent.click(screen.getByTestId('equipment_cutoff_view_apply_v1'))
+    const heads = [...document.querySelectorAll('[data-testid="equipment_cutoff_table"] thead th')].map((node) => node.textContent ?? '')
+    expect(heads.some((text) => text.includes('비고'))).toBe(false)
+    expect(heads[0]).toBe('공정')
+    expect(heads[1]).toContain('Cutoff일수')
+  })
+})

@@ -91,9 +91,9 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
   const processOptions = useMemo(() => {
     const values = [...new Set(names.filter(Boolean))]
     const text = (value: string) => data?.filter_labels?.[value] ?? value
-    return values
-      .sort((left, right) => text(left).localeCompare(text(right), 'ko') || left.localeCompare(right, 'ko'))
-      .map((value) => ({ value, label: text(value) }))
+    // 지금 sorted(key=(보이는 글자, 원본)) — 글자 코드 차례(파이썬 문자열 견줌과 같음).
+    const order = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0)
+    return values.sort((left, right) => order(text(left), text(right)) || order(left, right)).map((value) => ({ value, label: text(value) }))
   }, [names, data])
   // 표에 건 보기 — 거름이 판정한 표의 행을 줄였을 때만 행을 거르고 줄 더하기 · 지우기를 잠근다(지금 view_of · row_mode). 판정 뒤
   // 생긴 줄(판정 표 밖 자리)은 보인다.
