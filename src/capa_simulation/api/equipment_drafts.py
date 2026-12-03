@@ -819,6 +819,12 @@ def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
         # 세움)에만 싣는다 — 화면을 다시 열 때마다 알림창에 다시 쌓지 않게.
         notice = opened.note if opened.rebuilt and (opened.now or made) else None
         with item.lock:
+            if not made and item.pair != pair:
+                # 같은 저장본을 다른 꼴의 쌍으로 다시 열었다(새 세션 기본값 → 팝업으로 고른 같은
+                # 쌍) — 표 모양은 그대로 쓰되 이 쌍을 든다(그 탭 설비 편집본 `open_draft` 와 같은
+                # 규칙). 옛 꼴을 들면 다음 요청마다 요청 쌍과 달라 세션을 다시 읽지 않아
+                # (`_fresh_session`) 남의 일정 저장 뒤에도 낡은 세션이 서지 않는다.
+                item.pair = pair
             payload = full_payload(item, notice=notice, notice_short=opened.short)
     payload["created"] = made
     return payload

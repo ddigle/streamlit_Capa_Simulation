@@ -277,6 +277,59 @@ def test_an_op_after_going_stale_brings_the_marks_and_the_locks_without_a_reopen
     assert {row["id"] for row in reply["rows"]} >= {"s:EQ-01", "s:EQ-02"}, reply["rows"]
 
 
+def _stale_alert(app: Any, eq: str | None) -> bool:
+    """가용설비 보기 알림 덩이의 낡은 세션 상태 알림(EQ-19)이 열려 있나."""
+    status, view, _ = _call(app, "GET", "/views/available-equipment", eq=eq)
+    assert status == 200, view
+    items = view["data"]["blocks"]["available_equipment_status/alerts"]["items"]
+    return any(note["code"] == "EQ-19" and note["active"] for note in items)
+
+
+def test_a_pair_picked_after_opening_the_default_goes_stale_on_their_schedule_save(
+    world: Any,
+) -> None:
+    """기본 세션으로 표를 연 탭이 팝업으로 같은 저장본의 쌍(「운영 일정」 최신)을 고르면 같은
+    편집본 번호를 받는다 — 그 편집본은 그 쌍을 든다. 남이 그 시나리오 일정만 저장하면(공식 지정
+    동반 — 공통 대장 그대로) 지금 앱처럼 낡은 세션이다: 「일정 잠김」 · 버려질 칸 줄 · 저장은
+    「오류 1개」 로 막고 편집 · 불러온 줄을 남긴다(저장소의 「다른 사용자가 먼저 …」 로 지지
+    않는다)."""
+    app, repository = world
+    first = _open(app, None)
+    pair = _pair(repository, OPERATIONS)
+    opened = _open(app, pair)
+    assert opened["draft_id"] == first["draft_id"]
+    draft_id = str(opened["draft_id"])
+    status, loaded, _ = _call(
+        app, "POST", f"/equipment/drafts/{draft_id}/load", {"kind": "all"}, eq=pair
+    )
+    assert status == 200 and len(loaded["data"]["grid"]["rows"]) == 2, loaded
+    _ops(
+        app,
+        draft_id,
+        pair,
+        _cell("EQ-01", "시나리오 메모", "낡기 전 메모"),
+        _cell("EQ-01", "담당자", "A 담당"),
+    )
+    _their_save(repository, OPERATIONS, "시나리오 메모", "남의 메모")
+    assert _stale_alert(app, pair)
+
+    status, view, _ = _call(app, "GET", f"/equipment/drafts/{draft_id}", eq=pair)
+    assert status == 200, view
+    data = view["data"]
+    assert data["marks"]["stale"] is not None, data["marks"]
+    line = STALE_SCENARIO_EDITS_TAB.format(cells=1, units=1, spots=SPOTS)
+    assert any(line in text for text in _errors(data["changes"])), data["changes"]
+    before = len(repository.list_revisions())
+    status, refused, _ = _call(
+        app, "POST", f"/equipment/drafts/{draft_id}/save", {"note": ""}, eq=pair
+    )
+    assert status == 200 and refused["data"]["saved"] is False, refused
+    assert "고쳐야 저장됩니다" in refused["data"]["message"], refused
+    kept = refused["data"]["view"]
+    assert kept["summary"]["pending"] == 2 and len(kept["grid"]["rows"]) == 2, kept["summary"]
+    assert len(repository.list_revisions()) == before
+
+
 def test_the_sidebar_popup_save_refuses_with_the_same_judgement(world: Any) -> None:
     """save_preflight 의 팝업 갈래 — 같은 판정(표 밖 꼴 — 「가용설비 현황 › 설비 마스터 「저장 전
     변경」 에서」)으로 쓰기 전에 멈추고 그 글은 알림창으로 간다(거절 꼴 `refused`). 저장 구획에도
