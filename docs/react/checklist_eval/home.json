@@ -2093,11 +2093,11 @@
   },
   {
    "owner": "home",
-   "evidence": "브라우저 두 앱(지금 앱 사본 ↔ 새 앱 — worklog react-trial/w7-fx7/out/guide-w.json, 도구 worklog react-trial/w7-fx7/tools/guide8.py · run_pair.sh, 그림 scratchpad react-trial/w7-fx7/scn-guide-w/w-home-cur-window.png · w-home-new-window.png · w-home-new-dict.png) · 서버 시험 tests/test_web_shell.py::test_guide_opens_the_howto_board_of_the_page_guide · 화면 시험 frontend/src/shell/guideWindow.test.ts",
+   "evidence": "브라우저 두 앱(지금 앱 사본 ↔ 새 앱 — worklog react-trial/w7-fx7/out/guide-w.json, 도구 worklog react-trial/w7-fx7/tools/guide8.py · run_pair.sh, 그림 scratchpad react-trial/w7-fx7/scn-guide-w/w-home-cur-window.png · w-home-new-window.png · w-home-new-dict.png) · 서버 시험 tests/test_web_shell.py::test_guide_opens_the_howto_board_of_the_page_guide · 화면 시험 frontend/src/shell/guideWindow.test.ts · 브라우저 장면 worklog react-trial/w8-t-guide/out/c2-wide.json 장면 home_press · again_press · reopen_press · dict_home · blocked_press(두 앱 같음 — 도구 worklog react-trial/w8-t-guide/tools/guide_pair.py · guide_compare.py, 그림 scratchpad react-trial/w8-t-guide/c2-wide/c2-wide-light-new-1-home-popup.png · -2-dict-home-app.png) · 서버 시험 tests/test_web_howto_guide.py::test_the_address_follows_the_internal_board_then_the_example_like_page_guide · ::test_a_copied_internal_board_wins_on_the_next_request",
    "id": "test_home_page::test_home_offers_the_lob_howto_board_through_its_guide_button",
    "confidence": "상",
    "verdict": "통과",
-   "note": "통과 — 7차 반박 B1 고침 뒤: HOME 의 Guide 를 누르면 두 앱 모두 대화상자 없이 옆 창 하나(이름 capa-guide · 폭 520 · app/static/guides/howto/lob.html — 따라하기 예시판)를 연다. 새 앱 고르는 차례는 껍데기 목록이 요청마다 사내판 → 예시판 차례로 처음 있는 파일(없으면 md 대화상자 — 서버 시험이 사내판 · 예시판 · 없음 셋을 지금 find_howto_guide 와 맞댐). 옆 창 「설정 사전」 은 새 앱 창에 md 대화상자 「Guide · HOME」 을 연다. 같은 장면에서 가이드가 있는 다른 화면 일곱도 같은 옆 창 · 가이드 없는 VOC 는 두 앱 모두 대화상자 · 콘솔 오류 0. 전: 새 앱은 어느 화면이든 md 대화상자만(w7-v-browser pop-w)",
+   "note": "통과 — 7차 반박 B1 고침 뒤: HOME 의 Guide 를 누르면 두 앱 모두 대화상자 없이 옆 창 하나(이름 capa-guide · 폭 520 · app/static/guides/howto/lob.html — 따라하기 예시판)를 연다. 새 앱 고르는 차례는 껍데기 목록이 요청마다 사내판 → 예시판 차례로 처음 있는 파일(없으면 md 대화상자 — 서버 시험이 사내판 · 예시판 · 없음 셋을 지금 find_howto_guide 와 맞댐). 옆 창 「설정 사전」 은 새 앱 창에 md 대화상자 「Guide · HOME」 을 연다. 같은 장면에서 가이드가 있는 다른 화면 일곱도 같은 옆 창 · 가이드 없는 VOC 는 두 앱 모두 대화상자 · 콘솔 오류 0. 전: 새 앱은 어느 화면이든 md 대화상자만(w7-v-browser pop-w) — 8차 틈 갈래 t-guide(T10 — 같은 길을 따로 지음, 통합은 7차 이름 그대로 두고 갈래 몫만 옮김)의 장면도 두 앱 같음: 시험 판 틈 T10 고침 뒤 장면: HOME Guide 가 이름 capa-guide 옆 창(width=520 · 화면 오른쪽 끝)으로 예시판 lob.html 을 연다(지금 앱과 창 이름 · 모양 · 주소 같음). 고르는 차례 사내판 → 예시판 → md 는 서버가 요청마다(page_guide.find_howto_guide 와 같은 파일 — 서버 시험), 팝업이 막히면 md 대화상자 「Guide · HOME」. 전에는 바깥 틀 몫(Guide 는 md 대화상자만)",
    "sentence": "HOME 의 Guide 는 따라하기 가이드 `lob` 를 고르는 차례(사내판 → 예시판 → md)대로 연다."
   },
   {

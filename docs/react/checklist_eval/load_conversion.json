@@ -713,11 +713,11 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "브라우저",
+   "evidence": "브라우저 장면 worklog react-trial/w8-t-guide/out/c2-wide.json 장면 load_conversion_press · dict_load_conversion(두 앱 같음 — 도구 worklog react-trial/w8-t-guide/tools/guide_pair.py · guide_compare.py, 그림 scratchpad react-trial/w8-t-guide/c2-wide/c2-wide-light-new-3-load_conversion-dict-app.png) · frontend shell/guideWindow.test.tsx 「설정 사전」 숨은 단추",
    "id": "test_production_plan_layout::test_the_guide_opens_from_the_hidden_trigger",
    "confidence": "중",
    "verdict": "통과",
-   "note": "머리 띠 Guide → 「생산 계획」 원문",
+   "note": "통과 — T10 고침 뒤 다시 봄: 머리 띠 Guide 는 따라하기 옆 창(load_conversion.html)을 열고, 「생산 계획」 원문 대화상자는 그 창의 「설정 사전」 이 누르는 숨은 단추(.st-key-page_guide_trigger button — 지금 앱 숨은 트리거와 같은 선택자)로 열린다(두 앱 같음). 전 처분은 머리 띠 Guide → 원문(옆 창 없던 판)",
    "sentence": "(the guide opens from the hidden trigger)"
   },
   {

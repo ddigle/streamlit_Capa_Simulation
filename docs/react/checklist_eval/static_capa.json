@@ -480,11 +480,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "브라우저(그림)",
+   "evidence": "브라우저(그림) · T10 뒤 좁은 창 390 어둡게 장면 worklog react-trial/w8-t-guide/out/c2-narrow.json 장면 dict_aeq(두 앱 — 대화상자 폭 362 · 넓은 표가 제 칸 안에서 가로로 굴러감 · 문서 가로 넘침 0, 그림 scratchpad react-trial/w8-t-guide/c2-narrow/c2-narrow-dark-new-6-aeq-dict-app.png)",
    "id": "test_page_guide::test_a_wide_guide_table_scrolls_inside_its_own_box",
    "confidence": null,
    "verdict": "통과",
-   "note": "통과(꼴) — Guide 표는 제 상자 안에서 가로로 민다(.capa-markdown-table). 그 표는 다른 화면 Guide 글. Guide 본문은 서버 글 나무(api/guide_text — L50)이고 두 앱 Guide 대화상자 DOM 이 원문 스물둘 모두 같다(w5 dev-rules)",
+   "note": "통과(꼴) — Guide 표는 제 상자 안에서 가로로 민다(.capa-markdown-table). 그 표는 다른 화면 Guide 글. Guide 본문은 서버 글 나무(api/guide_text — L50)이고 두 앱 Guide 대화상자 DOM 이 원문 스물둘 모두 같다(w5 dev-rules). T10 고침 뒤 가용설비 현황 Guide 는 옆 창이라 원문 대화상자는 「설정 사전」 으로 다시 봄 — 390 에서 그 표(400px)가 칸 안에서 굴러감(두 앱 같음)",
    "sentence": "390px 창에서 가용설비 현황 Guide 의 「묶음·보유·대여·가용」 표(400px)가 칸(320px)을 넘어 대화상자를 옆으로 밀고 「가용」 열이 잘렸다(2026-10-26 E2E). 본문은 키 붙은 칸에 들고,"
   },
   {

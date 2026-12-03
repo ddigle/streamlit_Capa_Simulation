@@ -1251,11 +1251,11 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "머리 없는 브라우저(browse_pd.py 31 확인)",
+   "evidence": "머리 없는 브라우저(browse_pd.py 31 확인) · T10 뒤 장면 worklog react-trial/w8-t-guide/out/c2-wide.json 장면 process_capa_detail_press · dict_process_capa_detail(두 앱 같음 — 도구 worklog react-trial/w8-t-guide/tools/guide_pair.py · guide_compare.py)",
    "id": "test_process_capa_detail_page::test_the_page_identity_lives_in_the_guide_not_in_the_header",
    "confidence": "중",
    "verdict": "통과",
-   "note": "머리 줄에 설명 글 없음 — 뜻은 Guide(껍데기 Guide 창)",
+   "note": "머리 줄에 설명 글 없음 — 뜻은 Guide. T10 고침 뒤 Guide 는 따라하기 옆 창(process_capa_detail.html)이고 「Guide · 공정 Capa 상세」 원문은 그 창의 「설정 사전」 으로 앱 창에 열림(두 앱 같음)",
    "sentence": "(the page identity lives in the guide not in the header)"
   },
   {
