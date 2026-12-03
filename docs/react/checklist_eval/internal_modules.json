@@ -27,20 +27,20 @@
   },
   {
    "owner": "internal_modules",
-   "evidence": "서버 시험(tests/test_web_wave_a.py) · 브라우저(browse_wave_a.py)",
+   "evidence": "서버 시험(tests/test_web_wave_a.py) · 브라우저(browse_wave_a.py) · 지문 대조(모듈 켬 회차 — worklog react-trial/w6-fp-module fp/compare-*on1 · on2 · 덧 장면) · 머리 없는 Chrome(w6-fp-module tools/check_module_fp.py — 넓은 창 · 좁은 창 390 어둠, 그림 scratchpad react-trial/w6-fp-module/mw · mnd)",
    "id": "test_internal_modules_page::test_the_index_lists_switched_on_modules_and_counts_the_rest",
    "confidence": "중",
    "verdict": "통과",
-   "note": "모듈 견본 — 줄 · 설명 · 링크 · 꺼짐/실패 수 · 풍선",
+   "note": "모듈 견본 — 줄 · 설명 · 링크 · 꺼짐/실패 수 · 풍선 · 6차 F5: 견본 모듈 켠 두 표본에서 internal_modules/body(모듈 줄 · 설명 · 화면 링크 · 꺼짐/실패 수 · 풍선) · 사이드바 상자 링크(internal_modules/menu.box)가 지금 앱 = 새 서버, 브라우저 색인 글 · 풍선이 지문 값과 같음",
    "sentence": "단독 실행(내비게이션 없음)에서도 선다 — 링크는 `render_page_link` 가 글로 물러선다 (`st.page_link` 였으면 `StreamlitPageNotFoundError` 로 화면 전체가 죽는다)."
   },
   {
    "owner": "internal_modules",
-   "evidence": "지문 대조(같은 합성 DB · 같은 오늘) · 브라우저(browse_wave_a.py)",
+   "evidence": "지문 대조(같은 합성 DB · 같은 오늘) · 브라우저(browse_wave_a.py) · 지문 대조(모듈 켬 회차 — worklog react-trial/w6-fp-module fp/compare-*on1 · on2 · 덧 장면)",
    "id": "test_internal_modules_page::test_without_modules_the_index_says_so_in_one_line",
    "confidence": "중",
    "verdict": "통과",
-   "note": "",
+   "note": "6차 F5: 모듈 끔 · 모두 끈 판(*) · 뿌리 오류 판에서도 「켜진 모듈이 없습니다.」 한 줄이 두 앱 같음",
    "sentence": "(without modules the index says so in one line)"
   },
   {

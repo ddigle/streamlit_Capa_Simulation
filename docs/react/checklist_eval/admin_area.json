@@ -4,8 +4,8 @@
  "summary": {
   "장면": 306,
   "통과": 75,
-  "부분": 11,
-  "다른 화면": 80,
+  "부분": 12,
+  "다른 화면": 79,
   "장치": 18,
   "코드": 11
  },
@@ -615,11 +615,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "worklog react-trial/w4-small-gaps/tools/check_modules.py(머리 없는 Chrome — 모듈 견본 · 잠긴 뿌리 · 없음 · 좁은 창 어둠) · 서버 시험(tests/test_web_wave_a.py)",
+   "evidence": "worklog react-trial/w4-small-gaps/tools/check_modules.py(머리 없는 Chrome — 모듈 견본 · 잠긴 뿌리 · 없음 · 좁은 창 어둠) · 서버 시험(tests/test_web_wave_a.py) · 지문 대조(모듈 켬 회차 — worklog react-trial/w6-fp-module fp/compare-*on1 · on2 · 덧 장면) · 머리 없는 Chrome(w6-fp-module tools/check_module_fp.py — 넓은 창 · 좁은 창 390 어둠, 그림 scratchpad react-trial/w6-fp-module/mw · mnd)",
    "id": "test_admin_area_page::test_the_module_status_is_a_popover_at_the_tab_row_only_with_modules",
    "confidence": "상",
    "verdict": "통과",
-   "note": "닫힌 단추 글 「모듈 상태 · 켜짐 3 · 꺼짐 1 · 실패 2」 가 탭 줄과 같은 높이 오른쪽 끝 — 펼친 몸이 탭 줄 굴림 칸에 잘리던 것을 고침(4차). 몸: 복사 · 모듈 표(까닭 넓게 · 마지막 오류 중간 · 회차 시간 쉼표) · 환경변수 줄 + 풍선, Esc 로 닫힘, 모듈 없으면 단추 없음",
+   "note": "닫힌 단추 글 「모듈 상태 · 켜짐 3 · 꺼짐 1 · 실패 2」 가 탭 줄과 같은 높이 오른쪽 끝 — 펼친 몸이 탭 줄 굴림 칸에 잘리던 것을 고침(4차). 몸: 복사 · 모듈 표(까닭 넓게 · 마지막 오류 중간 · 회차 시간 쉼표) · 환경변수 줄 + 풍선, Esc 로 닫힘, 모듈 없으면 단추 없음 · 6차 F5: 닫힌 단추 글(admin_area/modules.title — /admin/diag) · 팝오버 표 보이는 칸 글(modules.table) · 환경변수 줄 · 풍선(modules.captions)이 두 표본 지금 앱 = 새 서버, 모듈 끔 판은 두 쪽 모두 없음. 브라우저 펼친 몸 칸 글 해시 = 지문",
    "sentence": "모듈 폴더가 있으면(사내) 안쪽 탭 줄 오른쪽 끝 팝오버에 상태·까닭·회차 시간이 선다 — 수는 닫힌 단추 글, 표는 팝오버 안(2026-11-10 보드 Q-6). 탭 위에 펼침 줄이 없다. 없으면(사외) 없다."
   },
   {
@@ -876,11 +876,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "",
+   "evidence": "지문 대조(뿌리 오류 판 — 읽기 막은 모듈 뿌리, worklog react-trial/w6-fp-module fp/compare-p1noread)",
    "id": "test_area_b_alerts::test_cert_expiry_and_an_unreadable_module_root_are_alerts",
    "confidence": "하",
-   "verdict": "다른 화면",
-   "note": "다른 화면 — 영역 B 알림(그 화면 웨이브 몫)",
+   "verdict": "부분",
+   "note": "6차 F5 장면을 세워 다시 처분(전: 다른 화면): 모듈 뿌리를 못 읽는 판에서 MO-01 상태 알림(켜짐 · 짧은 글 · 전문 「모듈 전체 폴더를 읽지 못했습니다 — PermissionError」)과 팝오버 캡션(까닭 줄)이 두 앱 같음(80/80), 조건 없는 판은 해소 표지(5차 지문). AD-03 서명 인증서 만료는 통합인증 몫(시험 빌드 밖)",
    "sentence": "서명 인증서 만료 임박(`AD-03`) · 모듈 뿌리를 못 읽음(`MO-01`)은 그 펼침을 그리지 않는 회차에도 상태 알림으로 낸다 — 운영 점검 결과가 화면 구석 펼침에만 있지 않게. 조건이 없으면 해소 표지다."
   },
   {
@@ -2775,11 +2775,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "서버 시험(test_web_module_window — 모두 끄면 상자 없음 · 꺼진 모듈 주소 글) · 서버 시험(test_web_wave_a — Admin 「모듈 상태」 창구)",
+   "evidence": "서버 시험(test_web_module_window — 모두 끄면 상자 없음 · 꺼진 모듈 주소 글) · 서버 시험(test_web_wave_a — Admin 「모듈 상태」 창구) · 지문 대조(모듈 켬 회차 — worklog react-trial/w6-fp-module fp/compare-*on1 · on2 · 덧 장면)",
    "id": "test_module_runtime::test_every_module_switched_off_hides_the_box_but_admin_still_tells",
    "confidence": "상",
    "verdict": "통과",
-   "note": "",
+   "note": "6차 F5: 모두 끈 판(*) 81/81 같음 — 상자 덩이 두 쪽 모두 없음 · 「모듈 상태 · 켜짐 0 · 꺼짐 4 · 실패 2」 · 표 같음",
    "sentence": "(every module switched off hides the box but admin still tells)"
   },
   {
@@ -2793,20 +2793,20 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "브라우저(worklog w5-module-window walk_modules — 견본 모듈 창)",
+   "evidence": "브라우저(worklog w5-module-window walk_modules — 견본 모듈 창) · 지문 대조(모듈 켬 회차 — worklog react-trial/w6-fp-module fp/compare-*on1 · on2 · 덧 장면) · 머리 없는 Chrome(w6-fp-module tools/check_module_fp.py — 넓은 창 · 좁은 창 390 어둠, 그림 scratchpad react-trial/w6-fp-module/mw · mnd)",
    "id": "test_module_runtime::test_the_module_box_stands_after_dynamic_and_before_support",
    "confidence": "중",
    "verdict": "통과",
-   "note": "모듈 상자는 Dynamic Capa 상자 바로 뒤 · Support 앞, 현황 요약 + 켜진 화면 다섯",
+   "note": "모듈 상자는 Dynamic Capa 상자 바로 뒤 · Support 앞, 현황 요약 + 켜진 화면 다섯 · 6차 F5: 상자 안 링크 [글, 주소](internal_modules/menu.box)가 지금 앱 사이드바 = 새 서버 = 브라우저 상자(자리는 브라우저 걷기)",
    "sentence": "(the module box stands after dynamic and before support)"
   },
   {
    "owner": "admin_area",
-   "evidence": "worklog react-trial/w4-small-gaps/tools/check_modules.py(머리 없는 Chrome — 모듈 견본 · 잠긴 뿌리 · 없음 · 좁은 창 어둠)",
+   "evidence": "worklog react-trial/w4-small-gaps/tools/check_modules.py(머리 없는 Chrome — 모듈 견본 · 잠긴 뿌리 · 없음 · 좁은 창 어둠) · 지문 대조(모듈 켬 회차 — worklog react-trial/w6-fp-module fp/compare-*on1 · on2 · 덧 장면)",
    "id": "test_module_runtime::test_without_modules_the_sidebar_is_unchanged",
    "confidence": "상",
    "verdict": "통과",
-   "note": "모듈 뿌리 없음 — Admin 에 「모듈 상태」 단추 없음 · 사이드바 모듈 상자(internal_modules_box) 0개(모듈 견본 판은 1개 — 대조)",
+   "note": "모듈 뿌리 없음 — Admin 에 「모듈 상태」 단추 없음 · 사이드바 모듈 상자(internal_modules_box) 0개(모듈 견본 판은 1개 — 대조) · 6차 F5: 모듈 켬 · 끔 회차의 바깥 틀 메뉴(home/menu · static_capa/menu — 모듈 상자 뺌)와 모듈 덩이 밖 덩이 308(두 번째 표본 306)이 같은 요약값 — 모듈 끔 판은 5차 바탕과 덩이마다 같음",
    "sentence": "모듈이 없으면(사외는 늘 그렇다) 상자도 Admin 펼침도 없다 — 사이드바가 바탕과 같다."
   },
   {
