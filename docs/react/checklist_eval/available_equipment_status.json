@@ -1,13 +1,13 @@
 {
- "about": "React 판 점검표 처분 기록 — 가용설비 현황(웨이브 2 · 갈래 avail-equip, 3차 갈래 aeq-unit 이 설비 마스터 ① — 호기 상세 · 새 호기 · 저장 이력 · 기존 보유대수 · 정렬 · 한꺼번에 고치기 · 칸 묶음 — 을 옮긴 뒤 다시 처분). 새 앱을 머리 없는 Chrome 으로 돌려 뜬 화면 글 · 풍선 · 알림 글(설비 마스터 ① 상태 열여섯 + 앞 판의 Summary · Preference · Cut-off 상태)과 점검표 찾을 글을 대 자동으로 처분했다(eval_checklist.py). 「통과」 는 글이 섰다는 뜻이고 동작은 서버 시험 · 브라우저 확인이 따로 본다. 4차 aeq-loader 갈래가 불러오기 줄(일정 확인 표지 · 찾기 칸 · 공정별 · 조건별 · 값 줄 · 빈 상자)을 옮긴 뒤 그 몫 줄을 서버 시험 · 브라우저 확인으로 다시 처분했다. 5차 aeq-rest 갈래가 Summary › 「Static 대비 일정」 탭(그림 · 9행 시트 · 근거 카드 · 호기 목록 · 확보율 교차검증 · 호기 필터) · Preference 「넣을 칸이 없습니다」 · 「한 단계 되돌리기」 한 누름 한 단계를 옮긴 뒤 그 몫 줄을 서버 시험 · 브라우저 · 지문으로 다시 처분했고, 샘플 스위치 셋은 D7 · AE11(12-02 끝 검토 R12)로 다시 갈랐다.",
+ "about": "React 판 점검표 처분 기록 — 가용설비 현황(웨이브 2 · 갈래 avail-equip, 3차 갈래 aeq-unit 이 설비 마스터 ① — 호기 상세 · 새 호기 · 저장 이력 · 기존 보유대수 · 정렬 · 한꺼번에 고치기 · 칸 묶음 — 을 옮긴 뒤 다시 처분). 새 앱을 머리 없는 Chrome 으로 돌려 뜬 화면 글 · 풍선 · 알림 글(설비 마스터 ① 상태 열여섯 + 앞 판의 Summary · Preference · Cut-off 상태)과 점검표 찾을 글을 대 자동으로 처분했다(eval_checklist.py). 「통과」 는 글이 섰다는 뜻이고 동작은 서버 시험 · 브라우저 확인이 따로 본다. 4차 aeq-loader 갈래가 불러오기 줄(일정 확인 표지 · 찾기 칸 · 공정별 · 조건별 · 값 줄 · 빈 상자)을 옮긴 뒤 그 몫 줄을 서버 시험 · 브라우저 확인으로 다시 처분했다. 5차 aeq-rest 갈래가 Summary › 「Static 대비 일정」 탭(그림 · 9행 시트 · 근거 카드 · 호기 목록 · 확보율 교차검증 · 호기 필터) · Preference 「넣을 칸이 없습니다」 · 「한 단계 되돌리기」 한 누름 한 단계를 옮긴 뒤 그 몫 줄을 서버 시험 · 브라우저 · 지문으로 다시 처분했고, 샘플 스위치 셋은 D7 · AE11(12-02 끝 검토 R12)로 다시 갈랐다. 6차 aeq-role 갈래가 설비 마스터 · Space 배치 칸 판정을 그 탭 설비 편집본의 살아 있는 찍힌 역할 · 요청 세션으로(지금 live_layout_role) 고친 뒤 「가정 설비 시나리오 원자료 견줌」 열 줄을 서버 시험 · 브라우저 · 지금 앱 다시 읽기로 다시 처분했다.",
  "scope": "가용설비 현황 471항목 전부(_shared 는 다른 갈래 몫)",
  "summary": {
   "다른 화면": 92,
-  "통과": 85,
+  "통과": 97,
   "장치": 91,
   "손으로": 43,
   "장면": 97,
-  "실패": 36,
+  "실패": 26,
   "부분": 18,
   "코드": 7,
   "해당 없음": 2
@@ -771,92 +771,92 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_an_assumption_grid_layout_edit_stamps_overlay_and_saves_only_that_scenario · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 5_discard_layout · 6_overlay_save, 그림 scratchpad react-trial/w6-aeq-role/w/w-6-overlay-save.png) · 지금 앱 다시 읽기(worklog react-trial/w6-aeq-role/out/w-readback.json ops_latest)",
    "id": "test_equipment_assumption_rawdata::test_an_assumption_grid_layout_edit_stays_its_own_and_stamps_the_role",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "실패 — 미구현(다음 판): 가정 설비 시나리오 원자료 견줌",
+   "verdict": "통과",
+   "note": "통과 — 가정 쌍 설비 마스터 머리 표 고르기 풍선이 서버 글(지금 head_help(overlay) — 「…호기 상세 「위치」 에서 공식 자리로 되돌릴 수 있습니다.」), 표 X좌표 · 설비이력 고침이 그 탭 설비 편집본에 그대로 들고 역할 overlay 를 찍는다. 리비전 저장 → 그 시나리오 새 리비전 배치 차이 1대 · 공식 X 그대로 · 결과 글 「「셋업 실무」의 가정 배치를 저장했습니다(공식과 다른 호기 1대)」(「Space 현황은」 꼬리 없음) — 지금 앱 페이지가 다시 열어 같은 값. 브라우저: 남의 발행으로 가정이 된 「운영 일정」 에서 X 고침 → 저장 → 알림창 같은 글, 지금 앱 다시 읽기 X 87 · 공식 80 그대로. 결과 글은 저장이 쌍을 새 리비전으로 옮겨 표가 다시 서므로 알림창 · Alarm 에 남는다(저장 단추 아래 칸은 다시 선 표에서 비움 — 앞 판부터의 꼴)",
    "sentence": "가정 세션에서 표로 고친 배치 칸은 편집본에 그대로 들어가고 그때의 역할 \"overlay\" 를 찍는다. 저장하면 그 시나리오 새 리비전의 배치 차이가 되고 공식은 그대로다."
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_an_assumption_readded_unit_saves_as_that_scenarios_layout",
    "id": "test_equipment_assumption_rawdata::test_an_assumption_layout_save_never_moves_the_official_unit",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "실패 — 미구현(다음 판): 가정 설비 시나리오 원자료 견줌",
+   "verdict": "통과",
+   "note": "통과 — 가정 쌍에서 표로 EQ-01 을 지우고 엑셀·CSV 붙여넣기로 같은 설비명 행(X 77)을 다시 넣으면 넣을 때의 역할 overlay 를 찍고(지금 apply_import_review — 바탕 판은 찍지 않았다), 리비전 저장이 그 시나리오 배치 차이로 가고 공식 X 10 그대로",
    "sentence": "가정 세션에서 지운 호기를 같은 이름으로 다시 넣고(붙여넣기 — 같은 설비명이면 같은 호기) 배치를 옮겨 저장해도 같은 호기(저장본 키)라 그 시나리오의 배치 차이로 가고 공식 X좌표는 그대로다(S1 리뷰가 막던 「공식으로 샘」 을 S3 는 역할 저장으로 막는다)."
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_an_official_import_preview_warns_the_official_layout_moves · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 9_import_caution — 알림창 FL-03 「공식 배치 1칸(호기 1대 — DEMO-AVI-006)이 바뀝니다 …」, 그림 scratchpad react-trial/w6-aeq-role/w/w-9-import-caution.png)",
    "id": "test_equipment_assumption_rawdata::test_an_official_import_warns_it_moves_the_official_layout",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "실패 — 미구현(다음 판): 가정 설비 시나리오 원자료 견줌",
+   "verdict": "통과",
+   "note": "통과 — 공식 쌍 「엑셀·CSV로 한꺼번에」 설비 마스터 X좌표 붙여넣기 미리보기가 지금 build_import_review 주의 「공식 배치 1칸(호기 1대 — EQ-01)이 바뀝니다」 를 미리보기 알림(알림창 FL-03 — 맨 글)으로 싣는다",
    "sentence": "공식 세션의 「엑셀·CSV로 한꺼번에」 붙여넣기가 배치 칸을 바꾸면 미리보기 주의에 공식 배치가 바뀐다고 적는다(가정 세션의 「가정 배치 n대」 짝 — `test_equipment_master_tab_scenarios`)."
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_removing_a_unit_only_this_scenario_schedules_names_no_other_scenario",
    "id": "test_equipment_assumption_rawdata::test_removing_a_unit_only_this_scenario_schedules_names_no_other_scenario",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "실패 — 미구현(다음 판): 가정 설비 시나리오 원자료 견줌",
+   "verdict": "통과",
+   "note": "통과 — 다른 시나리오에 일정이 없는 호기를 지운 저장 결과 글은 「지운 호기 1대」 만이고 「일정도 빠짐」 이 없다",
    "sentence": "(removing a unit only this scenario schedules names no other scenario)"
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_removing_a_unit_scheduled_in_another_scenario_saves_and_says_so · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 8_delete_save — 체크 0 · 경고 0 · 「지운 호기 1대(다른 설비 시나리오 2개 일정도 빠짐)」, 그림 scratchpad react-trial/w6-aeq-role/w/w-8-delete-save.png) · 지금 앱 다시 읽기(worklog react-trial/w6-aeq-role/out/w-readback.json has_u3 거짓)",
    "id": "test_equipment_assumption_rawdata::test_removing_a_unit_scheduled_in_another_scenario_saves_and_says_so",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "실패 — 미구현(다음 판): 가정 설비 시나리오 원자료 견줌",
+   "verdict": "통과",
+   "note": "통과 — 공식 쌍 표에서 호기를 지우면 「저장 전 변경」 에 체크 · 경고가 없고, 리비전 저장 결과 글(저장 단추 아래 · 알림창)이 「지운 호기 1대(다른 설비 시나리오 n개 일정도 빠짐)」 — 공통 대장에서 빠져 모든 시나리오에서 사라짐(지금 앱 다시 읽기 같음)",
    "sentence": "검수표 11/02 equip-13 — 저장 칸에 경고 · 확인 체크가 없고, 저장하면 공통 대장에서 빠지며 결과 알림이 지운 호기 수와 일정이 함께 빠진 다른 설비 시나리오 수를 적는다."
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_the_locked_paste_check_takes_new_units_and_unchanged_layout_cells",
    "id": "test_equipment_assumption_rawdata::test_the_locked_paste_check_takes_new_units_and_unchanged_layout_cells",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "실패 — 미구현(다음 판): 가정 설비 시나리오 원자료 견줌",
+   "verdict": "통과",
+   "note": "통과 — 남의 발행으로 찍힌 역할(official — Space 층 캔버스 대기분)이 바뀌어 잠긴 회차의 설비 마스터 붙여넣기 미리보기: 저장본 값 그대로 · 자리 없는 새 호기는 받고, 새 호기 자리 · 있던 호기 X 고침은 지금 layout_paste_refusal 글(잠금 까닭 — Space 상자 가리킴 포함)로 422. 표에 배치 편집이 이미 있으면 후보 전체가 그것을 들어 어느 붙여넣기도 막힌다(지금과 같음)",
    "sentence": "(the locked paste check takes new units and unchanged layout cells)"
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_a_stale_assumption_with_another_layout_marks_the_master_head_like_the_page(지금 페이지 AppTest 표지 풍선과 견줌) · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 7_stale_lock, 그림 scratchpad react-trial/w6-aeq-role/w/w-7-stale-lock.png)",
    "id": "test_equipment_assumption_rawdata::test_the_page_passes_the_space_judgment_to_the_master_tab",
    "confidence": "상",
-   "verdict": "실패",
-   "note": "실패 — 미구현(다음 판): 가정 설비 시나리오 원자료 견줌",
+   "verdict": "통과",
+   "note": "통과 — 남이 그 가정 시나리오에 다른 배치를 저장한 낡은 쌍: 설비 마스터 머리 줄 아래 「배치 잠김」 표지(자물쇠) · 풍선이 지금 페이지 표지 풍선(layout_lock_help — 무엇이 잠기는지 + 「… r2에 다른 배치가 저장됐습니다」)과 같은 글, 표 배치 칸 잠금 까닭도 같은 글. 브라우저: 「운영 일정」 옛 r3 에 묶은 탭 — 「배치 잠김」 · 풍선 「「운영 일정」 r4에 다른 배치가 저장됐습니다 — 배치를 고치려면 최신 r4를 불러오세요.」",
    "sentence": "가용설비 현황이 설비 마스터 탭에 넘기는 배치 칸 판정은 `space_edit_mode` 다 — 남이 그 시나리오에 다른 배치를 저장한 낡은 가정 세션은 탭 머리에 잠금 글이 선다(S3 리뷰 — 하네스가 직접 넣던 것을 페이지로 본다)."
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_the_popup_save_removes_the_unit_and_says_so_like_the_tab · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 10_popup_save — 체크 0 · 팝업 닫힘 · 알림창 FL-01 「… 지운 호기 1대(다른 설비 시나리오 2개 일정도 빠짐) · 공식 v6 지정 …」, 그림 scratchpad react-trial/w6-aeq-role/w/w-10-popup-save-after.png) · 지금 앱 다시 읽기(worklog react-trial/w6-aeq-role/out/w-readback.json has_u5 거짓)",
    "id": "test_equipment_assumption_rawdata::test_the_popup_save_removes_the_unit_and_says_so_like_the_tab",
    "confidence": "상",
-   "verdict": "실패",
-   "note": "실패 — 미구현(다음 판): 가정 설비 시나리오 원자료 견줌",
+   "verdict": "통과",
+   "note": "통과 — 사이드바 설비 시나리오 팝업 「설비 데이터 저장」 이 설비 마스터와 같은 저장(그 탭 설비 편집본 하나)이다: 지울 호기로 거절되지 않고 저장 칸에 체크 · 경고 없음, 같은 결과 글이 알림창 · Alarm 사건 알림 FL-01 로만 간다",
    "sentence": "사이드바 팝업 저장은 설비 마스터 탭과 같은 저장이다 — 지울 호기로 거절되던 길이 없어지고 같은 결과 알림이 알림창 · Alarm 으로만 간다(검수표 11/02 equip-13)."
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_the_removal_count_is_taken_when_the_save_writes",
    "id": "test_equipment_assumption_rawdata::test_the_removal_count_is_taken_when_the_save_writes",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "실패 — 미구현(다음 판): 가정 설비 시나리오 원자료 견줌",
+   "verdict": "통과",
+   "note": "통과 — 표를 그린 뒤 남이 그 호기 일정이 든 시나리오를 복제해도 저장이 쓰는 그때의 수(「다른 설비 시나리오 2개 일정도 빠짐」 — 저장소 removed_elsewhere 를 지금 save_result_message 가 적음)",
    "sentence": "지운 호기의 일정이 빠진 시나리오 수는 저장이 쓰는 그때의 수다 — 화면을 그린 뒤 남이 그 호기 일정이 든 시나리오를 만들어도(복제) 그것까지 센다(옛 확인 체크의 낡음 대조를 대신한다)."
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_a_role_change_locks_the_master_and_points_at_the_space_box · tests/test_web_equipment_role.py::test_a_reverted_layout_edit_drops_the_stamp_so_a_role_change_does_not_lock · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 3_space_role_lock · 4_master_role_lock · 5_discard_layout, worklog react-trial/w6-aeq-role/out/nd.json, 그림 scratchpad react-trial/w6-aeq-role/w/w-4-master-role-lock.png · …/nd/nd-4-master-role-lock.png)",
    "id": "test_equipment_assumption_rawdata::test_the_role_changed_lock_points_the_master_tab_at_the_space_box",
    "confidence": "중",
-   "verdict": "실패",
-   "note": "실패 — 미구현(다음 판): 가정 설비 시나리오 원자료 견줌",
+   "verdict": "통과",
+   "note": "통과 — 공식 쌍에서 표로 X 를 고쳐 역할 official 을 찍은 뒤 남이 다른 시나리오를 공식으로 지정: 설비 마스터 「배치 잠김」 표지 풍선 · 표 X좌표 칸 잠금 까닭이 「… Space 현황 「저장 안 한 배치 변경」 상자의 「배치 변경만 버리기」 로 버린 뒤 다시 고치세요 …」, Space 현황은 세션 줄 「배치 잠김」 풍선 · 저장 상자 「배치 저장 잠김」 이 「— 「배치 변경만 버리기」 로 버린 뒤」(그 자리 단추) · 「배치 편집」 토글 꺼짐. Space 「배치 변경만 버리기」 → 찍힘이 걷혀 설비 마스터 표지 사라짐 · 머리 풍선 가정 글. 넓은 창 · 좁은 창 390 어두운 테마 같음, 가로 넘침 0 · 콘솔 오류 0",
    "sentence": "찍힌 역할이 바뀐 잠금 글 — Space 현황은 그 자리의 「배치 변경만 버리기」 를, 설비 마스터 탭은 그 단추가 없으므로 Space 현황 저장 안 한 배치 변경 상자를 가리킨다(S3 리뷰)."
   },
   {
@@ -4266,6 +4266,24 @@
    "verdict": "통과",
    "note": "통과(서버 시험) — 새 서버 응답을 지금 화면 부품 data · 결과 글과 견주는 이 갈래 시험(4차 aeq-loader)",
    "sentence": "「일정 확인 n대」 의 호기와 불러온 줄의 설비명 풍선 갈래 글이 지금 탭과 같다(개편 명세 4-1·4-4 — `test_the_master_tab_marks_each_unit_and_stage_to_check` 와 같은 표본)."
+  },
+  {
+   "owner": "available_equipment_status",
+   "evidence": "서버 시험 · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 7_stale_lock)",
+   "id": "test_web_equipment_role::test_a_stale_assumption_with_another_layout_marks_the_master_head_like_the_page",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "6차 aeq-role 이 더한 서버 시험 — 낡은 쌍 설비 마스터 「배치 잠김」 표지 풍선이 지금 페이지 AppTest 표지 풍선과 같다",
+   "sentence": "남이 그 가정 시나리오에 다른 배치를 저장한 낡은 쌍 — 설비 마스터 머리 아래 「배치 잠김」 표지가 서고 풍선이 지금 화면 표지 풍선과 같다(무엇이 잠기는지 + 까닭). 표의 배치 칸 잠금 까닭도 같은 글이다."
+  },
+  {
+   "owner": "available_equipment_status",
+   "evidence": "서버 시험 · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 6_overlay_save) · 지금 앱 다시 읽기(worklog react-trial/w6-aeq-role/out/w-readback.json)",
+   "id": "test_web_equipment_role::test_an_assumption_grid_layout_edit_stamps_overlay_and_saves_only_that_scenario",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "6차 aeq-role 이 더한 서버 시험 — 가정 표 배치 고침 찍힘 · 저장 자리 · 지금 앱 페이지가 다시 읽어 같은 값",
+   "sentence": "가정 세션 — 맨 위 줄 표 고르기 풍선이 배치 칸 저장 자리(공식 자리로 되돌림)를 말하고, 표로 고친 배치 칸은 편집본에 그대로 들어가며 역할 \"overlay\" 를 찍는다. 저장하면 그 시나리오 새 리비전의 배치 차이고 공식은 그대로다 — 지금 앱이 다시 읽어도 같다."
   }
  ]
 }

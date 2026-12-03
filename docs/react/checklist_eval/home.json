@@ -2,7 +2,7 @@
  "about": "HOME 점검표 처분 기록(React 판 2차 · 화면 갈래 home-view, 2026-12-02). 보기 몫(test_home_page · 칩 · 공정 필터 · 시나리오 바꿈 · 요약 엑셀 등)은 항목마다 손으로 가르고, HOME 설정 팝업(쓰기) 몫은 「다른 화면」(설정 갈래), 다른 화면 · 바깥 틀 파일은 파일 단위로 가른다. 낱말: 통과 · 부분 · 장면(표본에 없는 장면 — 같은 함수) · 장치(Streamlit 회차 · 캐시 장치 — 새 서버에 없음) · 코드 · 다른 화면 · 미확인(이 웨이브 몫 — 확인 못 함) · 미구현(이 웨이브 몫 — 짓지 않음, 실패). 근거: 브라우저(머리 없는 Chrome C01–C21) · 서버 시험(tests/test_web_home_view.py) · 지문(등록표 덩이 대조) · 엑셀 대조 · 같은 함수 · 단위 시험(home.test.ts).",
  "scope": "HOME 604항목 전부",
  "summary": {
-  "다른 화면": 435,
+  "다른 화면": 438,
   "부분": 28,
   "장치": 37,
   "통과": 86,
@@ -5473,6 +5473,33 @@
    "verdict": "다른 화면",
    "note": "HOME 설정 팝업(쓰기) — 설정 갈래 몫",
    "sentence": "제 발행 갈래 — 정리 리비전(r3)으로 발행했으면 첫 누름처럼 리비전 상자·세션을 r3 으로 옮기고 「정리한 r3」 을 알린다. 예전에는 「「셋업 실무」 r2.」 로 알리고 옮기지 않았다(2026-10-26 리뷰)."
+  },
+  {
+   "owner": "home",
+   "evidence": "",
+   "id": "test_web_module_window::test_every_demo_page_draws_the_same_body_in_the_window_as_in_the_current_app",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "다른 화면 — 모듈 화면 창(internal_modules) 몫: 생성기가 파일 단위 언급으로 HOME 에도 실었다. 처분은 internal_modules 처분 기록(통과)",
+   "sentence": "견본 모듈 화면 다섯을 지금 `app.py` 와 손님 스크립트로 돌리면 본문 요소(종류 · 글)와 키 알림(MO-02)이 같고, 손님 첫 화면은 빈 자리 한 줄이다. 「하나 더」 를 누르면 두 쪽 모두 1 이 선다."
+  },
+  {
+   "owner": "home",
+   "evidence": "",
+   "id": "test_web_module_window::test_the_copy_button_declared_before_the_guest_runtime_still_stands_in_the_window",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "다른 화면 — 모듈 화면 창(internal_modules) 몫: 생성기가 파일 단위 언급으로 HOME 에도 실었다. 처분은 internal_modules 처분 기록(통과)",
+   "sentence": "복사 단추 모듈은 이 시험 프로세스에서 손님 런타임보다 먼저 들였다(새 서버가 Admin · 멈춤 판 창구로 먼저 들이는 꼴) — 손님이 제 등록부에 다시 선언하지 않으면 「not registered」 로 카드째 넘어진다."
+  },
+  {
+   "owner": "home",
+   "evidence": "",
+   "id": "test_web_module_window::test_the_failure_card_and_the_key_alert_stand_in_the_window",
+   "confidence": "하",
+   "verdict": "다른 화면",
+   "note": "다른 화면 — 모듈 화면 창(internal_modules) 몫: 생성기가 파일 단위 언급으로 HOME 에도 실었다. 처분은 internal_modules 처분 기록(통과)",
+   "sentence": "창 안에서도 패키지가 없는 화면은 오류 카드(「담당자용 진단」 에 ModuleNotFoundError · 패키지 이름)로 서고, 접두 없는 키를 만든 화면은 그 화면 주소를 단 MO-02 알림 표지를 낸다."
   }
  ]
 }

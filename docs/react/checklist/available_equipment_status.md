@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/available_equipment_status.py` · 주소 `available_equipment_status`
-- 항목 471(확신 상 55 · 중 258 · 하 158) · 화면에서 찾을 것이 있는 항목 323 · 손으로 볼 항목 99 · 찾을 것 1057(화면 글 · 요소 857)
+- 항목 473(확신 상 56 · 중 259 · 하 158) · 화면에서 찾을 것이 있는 항목 325 · 손으로 볼 항목 99 · 찾을 것 1068(화면 글 · 요소 867)
 - 기계용: [`available_equipment_status.json`](available_equipment_status.json)
 
 ## UI-ACC-02 · 좁은 폭에서는 줄이고 · 합치고 · 쌓는다
@@ -1392,6 +1392,22 @@
 - [ ] 「일정 확인 n대」 의 호기와 불러온 줄의 설비명 풍선 갈래 글이 지금 탭과 같다(개편 명세 4-1·4-4 — `test_the_master_tab_marks_each_unit_and_stage_to_check` 와 같은 표본). — `tests/test_web_equipment_loader.py::test_the_alerts_count_each_unit_and_stage_like_the_master_tab` · 확신 중
   - 같음 「s:EQ-DONE · s:EQ-LATE · s:EQ-MOVED」 차례 — loader
   - 같음 「일정 확인 — 3대를 새로 불러왔습니다」 차례
+
+### tests/test_web_equipment_role.py
+
+- [ ] 남이 그 가정 시나리오에 다른 배치를 저장한 낡은 쌍 — 설비 마스터 머리 아래 「배치 잠김」 표지가 서고 풍선이 지금 화면 표지 풍선과 같다(무엇이 잠기는지 + 까닭). 표의 배치 칸 잠금 까닭도 같은 글이다. — `tests/test_web_equipment_role.py::test_a_stale_assumption_with_another_layout_marks_the_master_head_like_the_page` · 확신 상
+  - 같음 「locked」 — mode · layout
+  - 보임 「배치 편집이 잠겨 있어」 — lock · layout
+  - 보임 「r2에 다른 배치가 저장됐습니다」 — lock · layout
+  - 보임 화면 값 `layout`
+- [ ] 가정 세션 — 맨 위 줄 표 고르기 풍선이 배치 칸 저장 자리(공식 자리로 되돌림)를 말하고, 표로 고친 배치 칸은 편집본에 그대로 들어가며 역할 "overlay" 를 찍는다. 저장하면 그 시나리오 새 리비전의 배치 차이고 공식은 그대로다 — 지금 앱이 다시 읽어도 같다. — `tests/test_web_equipment_role.py::test_an_assumption_grid_layout_edit_stamps_overlay_and_saves_only_that_scenario` · 확신 중
+  - 같음 「overlay」 — mode · layout
+  - 앞이 같음 「표 — 설비 마스터」 — layout
+  - 보임 「공식 자리로 되돌릴 수 있습니다」 — layout
+  - 같음 「overlay」
+  - 보임 「「셋업 실무」의 가정 배치를 저장했습니다(공식과 다른 호기 1대)」 — message
+  - 안 보임 「Space 현황은」 — message
+  - 같음 「고치는 중」
 
 ## 확신 하 — 파일 단위 언급 · 조각 import 로만 이은 시험(손 보정 거리)
 
