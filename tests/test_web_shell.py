@@ -194,8 +194,8 @@ def test_shell_routes_run_without_streamlit(tmp_path: Path) -> None:
 
 
 def test_guide_opens_the_howto_board_of_the_page_guide(app: Any, tmp_path: Path) -> None:
-    """따라하기 가이드가 있는 화면(지금 `render_page_guide(…, howto=…)` 여덟)은 Guide 가 옆 창을 연다
-    — 목록이 그 주소(사내판 → 예시판 차례, 지금 `page_guide.find_howto_guide`)와 창 이름 · 폭을
+    """따라하기 가이드가 있는 화면(지금 `render_page_guide(…, howto=…)` 여덟)은 Guide 가 옆 창을
+    연다 — 목록이 그 주소(사내판 → 예시판 차례, 지금 `page_guide.find_howto_guide`)와 창 이름 · 폭을
     싣고, 그 주소는 새 서버가 지금 상대 자리 그대로 내준다. 없는 화면은 None(md 대화상자)."""
     from capa_simulation.components import page_guide
 

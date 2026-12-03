@@ -242,8 +242,8 @@ def build() -> dict[str, Any]:
             "hint": navigation.CONDITIONS_SECTION.hint,
         },
         "max_tabs": MAX_TABS,
-        # 따라하기 가이드 옆 창(지금 `page_guide` — 고르는 차례 사내판 → 예시판 · 창 이름 · 폭). 주소는
-        # 서버가 요청 때 이 차례로 처음 있는 파일을 고른다(`shell_manifest.howto_href`).
+        # 따라하기 가이드 옆 창(지금 `page_guide` — 고르는 차례 사내판 → 예시판 · 창 이름 ·
+        # 폭). 주소는 서버가 요청 때 이 차례로 처음 있는 파일을 고른다(`howto_href`).
         "howto": {
             "folders": [folder for _kind, folder in page_guide.HOWTO_FOLDERS],
             "prefix": "/" + page_guide.STATIC_URL_PREFIX,

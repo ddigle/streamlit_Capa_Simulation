@@ -11,10 +11,11 @@
   `navigation.build_navigation_pages(hide_unfinished=)`).
 - **Admin Area 잠금** — `admin.area` 를 못 하면 Support 상자에서
   뺀다(`sso_identity.admin_area_locked`).
-- **따라하기 가이드 주소**(`howto_href`) — 화면마다 사내판(`static/guides/local`, git 무시 — 사내가
-  복사) → 합성 예시판(`static/guides/howto`) 차례로 처음 있는 파일(지금
-  `page_guide.find_howto_guide`). 요청마다 파일을 보므로 사내판을 복사한 뒤 서버를 다시 띄우지 않아도
-  다음 목록부터 그것을 연다. 차례 · 창 이름 · 폭은 생성물 `howto` 칸(지금 `page_guide` 상수).
+- **따라하기 가이드 주소**(`howto_href`) — 화면마다 사내판(`static/guides/local`, git 무시 —
+  사내가 복사) → 합성 예시판(`static/guides/howto`) 차례로 처음 있는 파일(지금
+  `page_guide.find_howto_guide`). 요청마다 파일을 보므로 사내판을 복사한 뒤 서버를 다시
+  띄우지 않아도 다음 목록부터 그것을 연다. 차례 · 창 이름 · 폭은 생성물 `howto` 칸(지금
+  `page_guide` 상수).
 
 메뉴 덩이(`shell/menu`)는 지금 사이드바 링크 차례 그대로 [이름표, 주소] 쌍이다 — HOME(주소 빈 글) →
 그룹(하위가 있으면 머리 줄 이름표 「현황 요약」) → Support(Admin Area · VOC).
@@ -31,7 +32,8 @@ from capa_simulation import settings
 from capa_simulation.auth import grades
 
 MANIFEST_FILE: Final = Path(__file__).resolve().parent / "gen" / "shell_manifest.json"
-# 따라하기 가이드가 사는 곳 — 새 서버가 `/app/static/…` 으로 내주는 저장소 `static/`(`host.STATIC_DIR`).
+# 따라하기 가이드가 사는 곳 — 새 서버가 `/app/static/…` 으로 내주는 저장소 `static/`
+# (`host.STATIC_DIR`).
 STATIC_DIR: Final = settings.PROJECT_ROOT / "static"
 
 
