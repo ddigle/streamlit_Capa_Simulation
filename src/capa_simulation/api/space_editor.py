@@ -1050,10 +1050,12 @@ def _edit_mode(context: SpaceContext, draft: SpaceDraft | None = None) -> Any:
     편집본을 받지 않은 자리(토글 · 세션 줄)는 이 요청이 이미 연 그 탭 편집본을 본다(같은
     저장본에서 선 것만). 등급은 서버 판정(`equipment.save`).
 
-    같은 탭의 쓰기(저장 · 적용 · 설비 마스터 op)가 탭 잠금을 든 동안의 읽기 요청은 그 쓰기를
-    기다리지 않고 찍힘을 걷지 않은 채 읽기만 한다 — 기다리면 답이 쓰기 뒤에야 나가 화면이 그 답을
-    버린다(적용 바로 뒤 저장이면 저장 안 한 배치의 겹침 알림 `EQ-17` 이 서지 않았다). 걷기는 쓰기 뒤
-    화면이 다시 받는 요청의 몫이다."""
+    이 판정은 같은 탭 쓰기(저장 · 적용 · 설비 마스터 op)가 든 탭 잠금을 기다리지 않는다 — 잡지
+    못하면 찍힘을 걷지 않은 채 읽기만 한다(걷기는 쓰기 뒤 화면이 다시 받는 요청의 몫). 기다리지
+    않는 것은 이 판정 한 자리다 — 읽기 창구는 판정 앞에서 그 탭 편집본을 열 때
+    (`space_draft.open_draft`) 이미 같은 잠금을 기다린다. 그래서 막는 것은 「읽기가 편집본을 연 뒤
+    같은 탭 쓰기가 시작한」 창뿐이다(적용 바로 뒤 저장이면 그 읽기 답이 저장 뒤에야 나가 화면이 버려
+    겹침 알림 `EQ-17` 이 서지 않았다)."""
     from capa_simulation.api import space_draft
     from capa_simulation.components.equipment_data_workspace import revision_token
     from capa_simulation.equipment_scenario_activation import space_edit_mode

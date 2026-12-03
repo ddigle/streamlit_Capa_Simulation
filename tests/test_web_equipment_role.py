@@ -497,13 +497,39 @@ def test_a_reverted_layout_edit_drops_the_stamp_so_a_role_change_does_not_lock(
     assert _held_role() is None
 
 
-def test_a_space_read_does_not_wait_for_a_write_holding_the_tab(tmp_path: Path) -> None:
-    """같은 탭 쓰기(저장 · 적용 · 설비 마스터 op)가 탭 잠금을 든 동안의 Space 편집 판정은 그 쓰기를
-    기다리지 않는다 — 기다리면 읽기 답이 쓰기 뒤에야 나가 화면이 그 답을 버린다(적용 바로 뒤
-    저장에서 겹침 알림 EQ-17 이 서지 않았다). 그동안은 찍힘을 걷지 않고 읽어 판정이 같고(잠김),
-    잠금이 풀리면 지금처럼 살아 있는 찍힘으로 판정한다."""
+def _judge_while_held(context: Any) -> tuple[list[Any], bool]:
+    """다른 스레드(같은 탭 쓰기 꼴)가 그 탭 잠금을 든 동안 Space 편집 판정을 부른다 — (판정,
+    기다렸나)."""
     import threading
 
+    holding, finish = threading.Event(), threading.Event()
+
+    def writer() -> None:
+        with STORE.tab_lock("", "-"):
+            holding.set()
+            finish.wait(30)
+
+    modes: list[Any] = []
+    held = threading.Thread(target=writer)
+    held.start()
+    assert holding.wait(10)
+    reader = threading.Thread(target=lambda: modes.append(space_editor._edit_mode(context)))
+    reader.start()
+    reader.join(15)
+    waited = reader.is_alive()
+    finish.set()
+    held.join(10)
+    reader.join(15)
+    return modes, waited
+
+
+def test_the_space_edit_judgement_does_not_wait_for_a_write_holding_the_tab(
+    tmp_path: Path,
+) -> None:
+    """Space 편집 판정(`_edit_mode`)은 같은 탭 쓰기(저장 · 적용 · 설비 마스터 op)가 든 탭 잠금을
+    기다리지 않는다. 그동안은 찍힘을 걷지 않고 읽어 판정이 같고(살아 있는 찍힘 — 잠김), 잠금이
+    풀리면 지금처럼 살아 있는 찍힘으로 판정한다. 창구 단위로 기다리지 않는 창은 아래 창구 시험이
+    본다."""
     from capa_simulation.api.equipment_scenarios import _CURRENT_PAIR
 
     _repository, _setup, api, _draft = _role_changed(tmp_path)
@@ -512,30 +538,63 @@ def test_a_space_read_does_not_wait_for_a_write_holding_the_tab(tmp_path: Path) 
     try:
         context = space_editor.open_context(str(_db(tmp_path)), today=None, as_of=None, basis=None)
         assert space_editor._edit_mode(context).layout == "locked"
-
-        holding, finish = threading.Event(), threading.Event()
-
-        def writer() -> None:
-            with STORE.tab_lock("", "-"):
-                holding.set()
-                finish.wait(30)
-
-        modes: list[Any] = []
-        held = threading.Thread(target=writer)
-        held.start()
-        assert holding.wait(10)
-        reader = threading.Thread(target=lambda: modes.append(space_editor._edit_mode(context)))
-        reader.start()
-        reader.join(15)
-        waited = reader.is_alive()
-        finish.set()
-        held.join(10)
-        reader.join(15)
-        assert not waited, "읽기가 쓰기의 탭 잠금을 기다렸다"
+        modes, waited = _judge_while_held(context)
+        assert not waited, "판정이 쓰기의 탭 잠금을 기다렸다"
         assert [mode.layout for mode in modes] == ["locked"]
         assert _held_role() == "official"
     finally:
         _CURRENT_PAIR.reset(token)
+
+
+def test_a_space_view_answers_when_a_write_takes_the_tab_after_it_opened_the_draft(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """창구 단위 — 읽기 창구(/views/space-status)가 그 탭 편집본을 연(`space_draft.open_draft`)
+    바로 뒤 같은 탭 쓰기가 탭 잠금을 잡아도 그 쓰기를 기다리지 않고 답한다(같은 답). 편집본을 열기
+    전에 쓰기가 잠금을 든 창은 지금도 그 쓰기 뒤에 답한다(편집본 열기가 같은 잠금을 기다림 — 그
+    창은 이 판정 고침 밖)."""
+    import threading
+    import time
+
+    from capa_simulation.api import space_draft
+
+    _repository, _setup, api, _draft = _role_changed(tmp_path)
+    plain = api.get("/views/space-status")
+    hold = 3.0
+    finish = threading.Event()
+    threads: list[threading.Thread] = []
+    armed = {"on": True}
+    original = space_draft.open_draft
+
+    def wrapped(context: Any, *, create: bool) -> Any:
+        out = original(context, create=create)
+        if armed["on"]:
+            armed["on"] = False
+            holding = threading.Event()
+
+            def writer() -> None:
+                with STORE.tab_lock("", "-"):
+                    holding.set()
+                    finish.wait(hold)
+
+            thread = threading.Thread(target=writer)
+            thread.start()
+            threads.append(thread)
+            assert holding.wait(5)
+        return out
+
+    monkeypatch.setattr(space_draft, "open_draft", wrapped)
+    started = time.monotonic()
+    during = api.get("/views/space-status")
+    took = time.monotonic() - started
+    finish.set()
+    for thread in threads:
+        thread.join(10)
+    assert threads, "감싼 open_draft 를 거치지 않았다"
+    assert took < hold, f"읽기 창구가 쓰기의 탭 잠금을 기다렸다({took:.2f}s)"
+    assert {k: v for k, v in during.items() if k != "meta"} == {
+        k: v for k, v in plain.items() if k != "meta"
+    }
 
 
 def test_an_assumption_group_across_official_floors_is_a_fix_first_line(tmp_path: Path) -> None:
