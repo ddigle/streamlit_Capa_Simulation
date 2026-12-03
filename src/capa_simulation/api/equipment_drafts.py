@@ -436,18 +436,28 @@ def layout_payload(item: EquipmentDraft) -> dict[str, Any]:
 
 
 def table_extras(
-    state: GridState, held: Any = None, context: GridContext | None = None
+    state: GridState,
+    held: Any = None,
+    context: GridContext | None = None,
+    layout: str | None = None,
 ) -> tuple[tuple[str, ...], str]:
     """표 단위 오류 줄과 「저장 전 변경」 의 다른 것 한 줄 — 지금 `_table_errors` · `_others`
     (`equipment_master_tab`)의 편집본 몫(기존 보유대수 · 비가동 일정 정규화 · 예시 행 · 두 표 바뀐
     행 수)을 같은 함수로 낸다. 모듈 묶음 바둑판 줄도 지금 `_table_errors` 처럼 고칠 것 끝에
     싣는다(같은 판정 `module_layout_violations` — 승인은 그 편집본의 편집기 적용 묶음, 지금
-    `saved_master_violations`). 낡은 세션(`context.delete_lock`)이면 낡기 전에 지운 호기 · 고친
-    일정 칸 줄도 싣는다(지금 `stale_save_reasons(…, in_tab=True)` — 저장이 같은 판정으로 막는다).
+    `saved_master_violations`). 가정 배치 회차(`layout` 이 overlay)면 공식 층이 다른 호기를
+    한 묶음으로 묶는 고침 줄도 싣는다(지금 `assumption_group_refusal` — 저장소가 같은 글로
+    거부할 것을 먼저, 배치 차이가 없는 갓 복제는 공식 = 저장본). 낡은 세션(`context.delete_lock`)
+    이면 낡기 전에 지운 호기 · 고친 일정 칸 줄도 싣는다(지금 `stale_save_reasons(…,
+    in_tab=True)` — 저장이 같은 판정으로 막는다).
     다른 것 한 줄에는 그 편집본의 층 배치 대기분 · FAB 대기분도 든다(지금 한 버퍼 — 「… — 함께
     저장됩니다」). `held` 는 그 탭 설비 편집본(없으면 표 몫만)."""
     from capa_simulation.api.equipment_tables import others_line, table_errors
-    from capa_simulation.components.equipment_data_workspace import stale_save_reasons
+    from capa_simulation.components.equipment_data_workspace import (
+        layout_lock_origins,
+        stale_save_reasons,
+    )
+    from capa_simulation.services.layout_overlay import assumption_group_refusal
     from capa_simulation.services.space_layout_edit import (
         module_layout_message,
         module_layout_violations,
@@ -460,6 +470,16 @@ def table_extras(
     )
     if violations:
         errors = (*errors, module_layout_message(violations))
+    if layout == "overlay":
+        frame, saved, units = state.frames[1], state.saved[1], state.renames.units
+        found = assumption_group_refusal(
+            frame,
+            saved,
+            layout_lock_origins(frame, saved, units),
+            context.official_places if context is not None else {},
+        )
+        if found is not None:
+            errors = (*errors, f"{found[1]} · Main 설비 — {found[0]}")
     if context is not None and context.delete_lock:
         errors = (
             *errors,
@@ -476,6 +496,7 @@ def build_view(
     *,
     official: Any = None,
     held: Any = None,
+    layout: str | None = None,
 ) -> GridView:
     """표 모양 — 칸 결과는 저장과 같은 인자(캔버스 · 오늘)로 돌린다. 일정 확인 표지는 편집본
     설비 마스터와 오늘로(`official` — 가정 설비 시나리오면 공식 스냅샷) 다시 본다."""
@@ -487,7 +508,7 @@ def build_view(
         issues = equipment_master_issues(state.frames[1], floor_canvases=canvases, today=today)
     except ValueError:
         issues = ()
-    table_errors, others = table_extras(state, held, context)
+    table_errors, others = table_extras(state, held, context, layout)
     source = GridSource(
         frames=state.frames,
         saved=state.saved,
@@ -501,6 +522,11 @@ def build_view(
     return build_grid_view(source, context)
 
 
+def _layout_of(item: EquipmentDraft) -> str | None:
+    """그 회차 배치 칸 판정의 꼴(official · overlay · locked) — 판정 전이면 None."""
+    return None if item.layout is None else str(item.layout.layout)
+
+
 def rebuild_view(item: EquipmentDraft) -> None:
     """그 탭 설비 편집본으로 표 모양을 다시 짓고, 미저장 셈이 쓸 고침 수(칸 고침 + 다른 두 표)를 그
     편집본 세대에 적는다. 부르는 쪽이 item.lock 을 든다."""
@@ -510,7 +536,13 @@ def rebuild_view(item: EquipmentDraft) -> None:
     held = item.buffer()
     state = item.state
     item.view = build_view(
-        state, item.context, item.floor_canvases, item.today, official=item.official, held=held
+        state,
+        item.context,
+        item.floor_canvases,
+        item.today,
+        official=item.official,
+        held=held,
+        layout=_layout_of(item),
     )
     counts = change_counts(item.view)
     tables = 1 if others_line(state.frames, state.saved) else 0
@@ -970,7 +1002,7 @@ def _blocking_count(item: EquipmentDraft, overlay: Mapping[str, str]) -> int:
         )
     except ValueError:
         issues = ()
-    table_errors, _others = table_extras(state, item.buffer(), item.context)
+    table_errors, _others = table_extras(state, item.buffer(), item.context, _layout_of(item))
     return sum(1 for issue in issues if issue.blocking) + len(overlay) + len(table_errors)
 
 

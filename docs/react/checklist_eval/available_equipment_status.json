@@ -3,10 +3,10 @@
  "scope": "가용설비 현황 471항목 전부(_shared 는 다른 갈래 몫)",
  "summary": {
   "다른 화면": 92,
-  "통과": 107,
+  "통과": 108,
   "장치": 91,
   "손으로": 43,
-  "장면": 97,
+  "장면": 96,
   "실패": 15,
   "부분": 19,
   "코드": 7,
@@ -2283,11 +2283,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_an_assumption_group_across_official_floors_is_a_fix_first_line(지금 앱 시험과 같은 합성 설비 DB — _grouped_fleet) · 지금 앱 원 시험 통과 · 고칠 것 줄 그리기는 브라우저 장면 worklog react-trial/w6-integ/aeq/h1-edits.json(같은 칸)",
    "id": "test_equipment_master_tab_scenarios::test_an_assumption_group_across_official_floors_is_a_fix_first_line_without_differences",
    "confidence": "중",
-   "verdict": "장면",
-   "note": "장면 — 조건(충돌 · 바뀐 것 없음 · 합성 자료)이 서야 서는 글, 새 앱이 낼 수 있음 · 브라우저 판에 안 섬: 가정 설비 시나리오에서는 공식 층이 다른 호기를 한 묶음으로 묶지 않습니, 고쳐야 저장됩니다",
+   "verdict": "통과",
+   "note": "통과 — 6차 통합(고침): 전에는 새 서버 table_extras 에 가정 세션 묶음 거부 줄이 없어(5차까지 「장면 — 새 앱이 낼 수 있음」 은 그 갈래가 짚은 빈틈 — 서버 시험이 고침 앞 판에서 빈 줄 []로 짐) 저장을 누른 뒤에야 저장소가 거부했다. 이제 가정 배치 회차(배치 칸 판정 overlay)면 지금 _table_errors 와 같은 판정 assumption_group_refusal · 같은 글 꼴(「EQ-03 · Main 설비 — 가정 설비 시나리오에서는 공식 층이 다른 호기를 한 묶음으로 묶지 않습니다(…) — 묶음 구성은 공통이라 …」)로 「저장하기 전에 고칠 것」 에 오르고 「리비전 저장」 은 「…고쳐야 저장됩니다」 로 쓰지 않는다(리비전 수 그대로), 두 칸을 되돌리면 줄이 걷힌다. 갓 복제(공식 자리 빈 dict)의 같은 장면. 화면은 이 줄을 다른 고칠 것 줄과 같은 칸(eqm-errline)에 그린다 — 브라우저로 이 묶음 장면을 따로 세우지는 않았다(합성 표본에 같은 층 모듈 묶음 + 다른 층 호기 장면 없음)",
    "sentence": "배치 차이가 아직 없는 가정 시나리오(갓 복제 — `official_places` 빈 dict)에서도 공식 층이 다른 호기를 한 묶음으로 묶는 고침은 「저장하기 전에 고칠 것」 에 오르고 오류 수에 든다(리뷰 rs-b1y — 전에는 저장을 누른 회차에야 저장소가 거부했다)."
   },
   {

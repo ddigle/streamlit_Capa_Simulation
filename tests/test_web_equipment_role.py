@@ -497,6 +497,48 @@ def test_a_reverted_layout_edit_drops_the_stamp_so_a_role_change_does_not_lock(
     assert _held_role() is None
 
 
+def test_an_assumption_group_across_official_floors_is_a_fix_first_line(tmp_path: Path) -> None:
+    """가정 세션(배치 차이가 아직 없는 갓 복제 — 공식 자리 빈 dict)에서 공식 층이 다른 호기를 한
+    묶음으로 묶는 고침은 「저장하기 전에 고칠 것」 에 오르고 저장을 막는다 — 지금 `_table_errors` 의
+    가정 세션 묶음 거부 줄(같은 판정 `assumption_group_refusal`, 같은 글 꼴)."""
+    from test_equipment_assumption_rawdata import _grouped_fleet
+
+    from capa_simulation.components.equipment_data_workspace import layout_lock_origins
+    from capa_simulation.services.layout_overlay import assumption_group_refusal
+
+    repository, setup = _grouped_fleet(tmp_path)
+    api = Api(_db(tmp_path), (setup, None))
+    draft = api.open()
+    assert draft["layout"]["mode"] == "overlay"
+    reply = api.ops(
+        draft,
+        {"op": "cell", "id": "s:EQ-03", "col": "Main 설비", "text": "MOD-1"},
+        {"op": "cell", "id": "s:EQ-03", "col": "층", "text": "1F"},
+    )
+    mine = _session(repository, setup).equipment
+    edited = _set(_set(mine, "EQ-03", "Main 설비", "MOD-1"), "EQ-03", "층", "1F")
+    found = assumption_group_refusal(edited, mine, layout_lock_origins(edited, mine, {}), {})
+    assert found is not None
+    line = f"{found[1]} · Main 설비 — {found[0]}"
+    errors = [" ".join(map(str, item)) for item in reply["changes"]["errors"]]
+    assert any(line in text for text in errors), errors
+    before = len(repository.list_revisions())
+    saved = api.save(draft)
+    assert saved["saved"] is False and "고쳐야 저장됩니다" in saved["message"], saved
+    assert len(repository.list_revisions()) == before
+    # 묶음 고침을 되돌리면 줄이 걷힌다.
+    api.ops(
+        draft,
+        {"op": "revert", "id": "s:EQ-03", "col": "층"},
+        {"op": "revert", "id": "s:EQ-03", "col": "Main 설비"},
+    )
+    again = api.read(draft)
+    assert not any(
+        "공식 층이 다른 호기를 한 묶음으로" in " ".join(map(str, item))
+        for item in again["changes"]["errors"]
+    ), again["changes"]["errors"]
+
+
 # ------------------------------------------------------------------ 다른 시나리오 일정 호기 삭제
 
 
