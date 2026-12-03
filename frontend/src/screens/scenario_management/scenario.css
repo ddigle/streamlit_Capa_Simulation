@@ -971,3 +971,9 @@
   flex: 1 1 280px;
   min-width: 0;
 }
+
+/* 표 도구 막대 띄움(지금 table_toolbar.TABLE_TOOLBAR_CLEARANCE — st.space 24px). */
+.smg-toolbar-room {
+  flex: none;
+  height: 24px;
+}

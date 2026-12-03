@@ -35,6 +35,8 @@ if TYPE_CHECKING:
     from capa_simulation.equipment_scenario_activation import EquipmentSession
 
 VIEW: Final = "scenario_management@설비 시나리오"
+# 두 표 도구 막대 내려받기 등급(지금 `grade_ui.toolbar_scope("equipment.export", …)`).
+EXPORT: Final = "equipment.export"
 TAB: Final = "설비 시나리오"
 _PAIR: Final = re.compile(
     r"^(?P<scenario>[A-Za-z0-9_-]{1,64})(?::(?P<schedule>[A-Za-z0-9_-]{0,64}))?$"
@@ -348,6 +350,8 @@ def tab_alerts(database: str, session: EquipmentSession) -> list[dict[str, Any]]
 
 def view(database: str, session: EquipmentSession, picked: str | None) -> dict[str, Any]:
     """탭 본문 값 — 시나리오 표 · 고른 시나리오의 리비전 표 · 수 줄 · 고르기 상자 값."""
+    from capa_simulation.api.table_csv import offer
+    from capa_simulation.auth import grades
     from capa_simulation.components import equipment_scenario_management as em
     from capa_simulation.components.equipment_data_workspace import revision_count_line
     from capa_simulation.persistence.equipment_cache import (
@@ -362,13 +366,13 @@ def view(database: str, session: EquipmentSession, picked: str | None) -> dict[s
     if not scenarios:
         return {"blocks": blocks, "empty": "설비 시나리오가 없습니다.", "scenarios": []}
     previews = em._latest_layout_previews(database, session)
-    blocks[f"{VIEW}/scenarios"] = frame_table(
-        em.scenario_rows(
-            session,
-            official_revision_no=em.official_release_revision_no(session),
-            layout_previews=previews,
-        )
+    scenario_frame = em.scenario_rows(
+        session,
+        official_revision_no=em.official_release_revision_no(session),
+        layout_previews=previews,
     )
+    # 표 도구 막대 내려받기는 설비 화면 내려받기 등급부터(지금 `grade_ui.toolbar_scope`).
+    blocks[f"{VIEW}/scenarios"] = offer(frame_table(scenario_frame), scenario_frame, action=EXPORT)
     default = session.scenario_id if session.scenario_id in scenarios else next(iter(scenarios))
     chosen = picked if picked in scenarios else default
     scenario = scenarios[chosen]
@@ -385,19 +389,24 @@ def view(database: str, session: EquipmentSession, picked: str | None) -> dict[s
     revision_items: list[dict[str, Any]] = []
     count_line = ""
     if revisions:
-        blocks[f"{VIEW}/revisions"] = frame_table(
-            em.revision_rows(
-                revisions,
-                common_numbers=common_numbers,
-                official_id=official_id,
-                official_no=official_no,
-                layout_previews=(
-                    {scenario.latest_schedule_revision_id: previews[chosen]}
-                    if scenario.latest_schedule_revision_id is not None and chosen in previews
-                    else None
-                ),
+        revision_frame = em.revision_rows(
+            revisions,
+            common_numbers=common_numbers,
+            official_id=official_id,
+            official_no=official_no,
+            layout_previews=(
+                {scenario.latest_schedule_revision_id: previews[chosen]}
+                if scenario.latest_schedule_revision_id is not None and chosen in previews
+                else None
             ),
-            widths={"출처": em.REVISION_ORIGIN_COLUMN_WIDTH, "배치": "medium"},
+        )
+        blocks[f"{VIEW}/revisions"] = offer(
+            frame_table(
+                revision_frame,
+                widths={"출처": em.REVISION_ORIGIN_COLUMN_WIDTH, "배치": "medium"},
+            ),
+            revision_frame,
+            action=EXPORT,
         )
         count_line = revision_count_line(len(revisions), origins, unit="줄")
         revision_items = [
@@ -431,6 +440,8 @@ def view(database: str, session: EquipmentSession, picked: str | None) -> dict[s
             "scenario_id": session.scenario_id,
             "schedule_revision_id": session.schedule_revision_id,
         },
+        # 두 표 도구 막대의 CSV 내려받기를 세우나(화면 등급 — 「이 등급으로 보기」 를 따른다).
+        "export": grades.allowed(EXPORT),
         "texts": {
             "scenario": "설비 시나리오",
             "revision": "리비전",

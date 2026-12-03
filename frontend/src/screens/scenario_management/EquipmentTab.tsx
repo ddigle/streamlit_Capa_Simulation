@@ -8,12 +8,19 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useEquipmentTools, type WriteOutcome } from '../../api/equipmentScenario.ts'
-import { discardEquipmentEdits, fetchEquipmentActivation, noticeAlert, useEquipmentEdits, useEquipmentView } from '../../api/scenarioMgmt.ts'
+import {
+  discardEquipmentEdits,
+  equipmentViewPath,
+  fetchEquipmentActivation,
+  noticeAlert,
+  useEquipmentEdits,
+  useEquipmentView,
+} from '../../api/scenarioMgmt.ts'
 import type { AlertNote, TableBlock } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
-import { DataTable } from '../../ui/DataTable.tsx'
+import { blockPointer, DataTable } from '../../ui/DataTable.tsx'
 import { Caption, Checkbox, Notice as Place, Popover, Select, StButton } from '../../ui/stlike/stlike.tsx'
 import { announce, errorText, SCREEN, TITLE } from './common.ts'
 import { LegacyTrace, RevisionWrites, ScenarioWrites } from './EquipmentWrites.tsx'
@@ -87,6 +94,8 @@ export function EquipmentTab(props: { active: boolean }) {
     revisionPick && revisionItems.some((item) => item.id === revisionPick) ? revisionPick : (data.revision_default ?? null)
   const chosenScenario = data.picked ?? null
   const scenarioName = data.scenarios.find((item) => item.id === chosenScenario)?.name ?? ''
+  // 표 도구 막대 CSV — 설비 화면 내려받기 등급부터(지금 grade_ui.toolbar_scope). 지금 보이는 값을 낸 주소(서버가 고른 시나리오)로 다시 짓는다.
+  const csvSource = data.export ? equipmentViewPath(pair, data.picked ?? null) : null
   const revisionNo = revisionItems.find((item) => item.id === chosenRevision)?.no
 
   const load = async (close: () => void) => {
@@ -122,7 +131,15 @@ export function EquipmentTab(props: { active: boolean }) {
     <div className="smg-equipment" data-key="equipment_scenario_tab">
       {refused ? <Place kind="error">{refused}</Place> : null}
       <LegacyTrace key={`legacy-${version}`} tool={tools.data?.legacy ?? null} onDone={onWriteDone} />
-      {scenarios ? <DataTable screen={SCREEN} name="equipment_scenarios" table={scenarios} label="설비 시나리오" /> : null}
+      {scenarios ? (
+        <DataTable
+          screen={SCREEN}
+          name="equipment_scenarios"
+          table={scenarios}
+          label="설비 시나리오"
+          csv={csvSource ? { src: csvSource, ptr: blockPointer(`${VIEW}/scenarios`) } : null}
+        />
+      ) : null}
       <div className="smg-actions smg-bottom">
         <Select
           label={texts.scenario ?? '설비 시나리오'}
@@ -138,7 +155,16 @@ export function EquipmentTab(props: { active: boolean }) {
       </div>
       {revisions ? (
         <>
-          <DataTable screen={SCREEN} name="equipment_revisions" table={revisions} label="리비전" />
+          {/* 표 도구 막대 띄움 — 막대가 표 위로 솟아 바로 위 줄 오른쪽 끝 팝오버 단추(「시나리오 이름 바꾸기」)를 덮지 않게(지금
+              REVISION_TABLE_TOOLBAR_CLEARANCE — st.space 24px). */}
+          <div className="smg-toolbar-room" aria-hidden="true" />
+          <DataTable
+            screen={SCREEN}
+            name="equipment_revisions"
+            table={revisions}
+            label="리비전"
+            csv={csvSource ? { src: csvSource, ptr: blockPointer(`${VIEW}/revisions`) } : null}
+          />
           {data.count_line ? <Caption>{data.count_line}</Caption> : null}
           <Select
             label={texts.revision ?? '리비전'}

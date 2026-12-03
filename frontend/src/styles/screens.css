@@ -119,12 +119,15 @@
   border-radius: var(--st-base-radius);
   background: var(--capa-surface);
   opacity: 0;
+  /* 숨은 막대는 누름을 받지 않는다 — 표 위로 솟은 자리의 위 줄 단추(팝오버 등)를 가로채지 않게. 표에 올리면 선다. */
+  pointer-events: none;
   transition: opacity 120ms;
 }
 .capa-table:hover .capa-table-tools,
 .capa-table:focus-within .capa-table-tools,
 .capa-table-tools[data-open] {
   opacity: 1;
+  pointer-events: auto;
 }
 .capa-tool {
   display: inline-grid;
@@ -163,6 +166,49 @@
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: 6px;
   background: var(--capa-surface);
+}
+/* 전체 화면 — 표를 싼 <dialog>. 닫힌 동안은 제자리 블록(편집 그리드 cg-dialog 와 같은 길), 열면 지금 Streamlit 전체 화면처럼 창을 덮는
+   바탕색 판(위 여백 2.875rem 에 도구 막대 · 둘레 0.75rem)에 표가 창 높이를 채운다. */
+.capa-table-dialog:not([open]) {
+  display: block;
+  position: static;
+  inset: auto;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+}
+.capa-table-dialog[open] {
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 2.875rem 0.75rem 0.75rem;
+  border: 0;
+  background: var(--capa-surface-page);
+  color: inherit;
+  overflow: hidden;
+}
+.capa-table-dialog[open]::backdrop {
+  background: transparent;
+}
+.capa-table-dialog[open] .capa-table {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.capa-table-dialog[open] .capa-table-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 .capa-table-scroll {
   overflow: auto;

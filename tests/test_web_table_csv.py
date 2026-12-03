@@ -1,0 +1,243 @@
+# Purpose: 읽기 표 도구 막대 CSV 창구 — 지금 내려받기와 같은 바이트 · 등급 · 거절을 지킨다.
+
+"""읽기 표 CSV(`api/table_csv.py`).
+
+값 글 · 파일 바이트는 Streamlit 1.63 견본 화면에서 머리 없는 Chrome 으로 받은 파일 그대로다(7차
+table-csv 갈래 `worklog/react-trial/w7-table-csv/ref` — 값 갈래 아홉 · 시각 꼴 설정 · 기본 색인 ·
+이름 있는 색인 · 보일 이름 설정 · 정렬 두 번). 창구는 화면 값 창구를 같은 머리로 다시 불러 그 표의
+원본 프레임을 잡고, 설비 시나리오 두 표는 설비 화면 내려받기 등급(관리자부터 — 지금
+`grade_ui.toolbar_scope`)으로 막는다.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+from typing import Any
+from urllib.parse import quote, urlencode
+
+import numpy as np
+import pandas as pd
+import pytest
+from asgi_driver import http
+from test_web_equipment_scenes import TAB, _clone, _forget, world  # noqa: F401 — 합성 설비 DB 앱
+
+from capa_simulation.api import table_csv
+from capa_simulation.api.table_csv import csv_bytes, js_number, value_text
+
+V = "/api/v1"
+SCENARIOS = "/blocks/scenario_management@설비 시나리오~1scenarios"
+REVISIONS = "/blocks/scenario_management@설비 시나리오~1revisions"
+VIEW = "/views/scenario-management/equipment"
+
+
+# --------------------------------------------------------------------------- 값 글
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [
+        (1.5, "1.5"),
+        (0.1 + 0.2, "0.30000000000000004"),
+        (1e21, "1e+21"),
+        (1e16, "10000000000000000"),
+        (1e-7, "1e-7"),
+        (0.00001, "0.00001"),
+        (-0.0, "-0"),
+        (2.0, "2"),
+        (123456789.123, "123456789.123"),
+        (-1234.5e-10, "-1.2345e-7"),
+        (float("nan"), ""),
+        (float("inf"), "Infinity"),
+    ],
+)
+def test_numbers_are_js_number_text(value: float, text: str) -> None:
+    """수 칸 글은 JS `String(수)` — 파이썬 repr 과 갈리는 자리(1e16 · 1e-7 · -0)도 견본과 같다."""
+    assert js_number(value) == text
+
+
+def test_each_value_kind_reads_as_the_streamlit_file() -> None:
+    """빈 값 · NaN · NaT 는 빈칸, 참거짓 true/false, 시각 ISO 밀리초(칸 꼴 설정과 상관없음), 날
+    YYYY-MM-DD."""
+    assert value_text(None) == "" and value_text(pd.NaT) == "" and value_text(pd.NA) == ""
+    assert value_text(True) == "true" and value_text(np.bool_(False)) == "false"
+    assert value_text(np.int64(-2)) == "-2"
+    assert value_text(pd.Timestamp("2026-12-04 09:30:15")) == "2026-12-04T09:30:15.000"
+    assert value_text(dt.date(2026, 1, 2)) == "2026-01-02"
+    assert value_text("줄\n바꿈") == "줄\n바꿈"
+
+
+def test_the_file_bytes_match_a_streamlit_download() -> None:
+    """견본 화면(값 갈래 표 · 기본 색인 · 이름 있는 색인 · 정렬)에서 받은 파일과 바이트가 같다."""
+    kinds = pd.DataFrame(
+        {
+            "정수": [1, -2, 0, 1234567, 5],
+            "실수": [1.5, 0.1 + 0.2, 1e21, 1e-7, -0.0],
+            "실수2": [1e16, 123456789.123, 0.00001, float("nan"), 2.0],
+            "빈칸글": ["가", None, "a,b", 'q"t', "줄\n바꿈"],
+            "참거짓": [True, False, True, False, True],
+            "시각": pd.to_datetime(
+                [
+                    "2026-12-04 09:30:15",
+                    "2026-01-02 00:00:00",
+                    None,
+                    "2025-06-30 23:59:59",
+                    "2026-12-04 10:00:00",
+                ]
+            ),
+            "날": [
+                dt.date(2026, 12, 4),
+                dt.date(2026, 1, 2),
+                None,
+                dt.date(2025, 6, 30),
+                dt.date(2026, 12, 4),
+            ],
+            "정수빈": pd.array([1, None, 3, None, 5], dtype="Int64"),
+            "공백": [" 앞", "뒤 ", "", "  ", "x"],
+        }
+    )
+    expected = (
+        "﻿정수,실수,실수2,빈칸글,참거짓,시각,날,정수빈,공백\n"
+        "1,1.5,10000000000000000,가,true,2026-12-04T09:30:15.000,2026-12-04,1, 앞\n"
+        "-2,0.30000000000000004,123456789.123,,false,2026-01-02T00:00:00.000,2026-01-02,,뒤 \n"
+        '0,1e+21,0.00001,"a,b",true,,,3,\n'
+        '1234567,1e-7,,"q""t",false,2025-06-30T23:59:59.000,2025-06-30,,  \n'
+        '5,-0,2,"줄\n바꿈",true,2026-12-04T10:00:00.000,2026-12-04,5,x\n'
+    )
+    assert csv_bytes(kinds) == expected.encode("utf-8")
+    ranged = pd.DataFrame({"a": [3, 1, 2], "b": ["x", "y", "z"]})
+    assert csv_bytes(ranged, hide_index=False) == "﻿,a,b\n0,3,x\n1,1,y\n2,2,z\n".encode()
+    assert (
+        csv_bytes(ranged, hide_index=False, order=[1, 2, 0])
+        == "﻿,a,b\n1,1,y\n2,2,z\n0,3,x\n".encode()
+    )
+    named = pd.DataFrame({"a": [3, 1]}, index=pd.Index(["r1", "r2"], name="열쇠"))
+    assert csv_bytes(named, hide_index=False) == "﻿열쇠,a\nr1,3\nr2,1\n".encode()
+
+
+def test_the_file_name_is_the_streamlit_export_name() -> None:
+    moment = dt.datetime(2026, 12, 3, 16, 7, 42, tzinfo=dt.timezone.utc)
+    assert table_csv.export_name(moment) == "2026-12-03T16-07_export.csv"
+
+
+# --------------------------------------------------------------------------- 창구
+def _csv(app: Any, src: str, ptr: str) -> tuple[int, dict[str, Any]]:
+    target = f"{V}/tables/csv?" + urlencode({"src": src, "ptr": ptr}, quote_via=quote)
+    response = http(app, "GET", target, headers={"x-capa-tab": TAB})
+    return response.status, json.loads(response.body)
+
+
+def _view(app: Any) -> dict[str, Any]:
+    response = http(app, "GET", V + VIEW, headers={"x-capa-tab": TAB})
+    assert response.status == 200, response.body
+    return dict(json.loads(response.body)["data"])
+
+
+def _expected(database: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """지금 탭이 `st.dataframe` 에 넘기는 두 프레임(같은 함수 · 같은 인자)."""
+    from capa_simulation.api.equipment_scenarios import open_session
+    from capa_simulation.components import equipment_scenario_management as em
+    from capa_simulation.persistence.equipment_cache import (
+        latest_equipment_revision_id,
+        load_equipment_revision_summaries,
+        load_equipment_schedule_revisions,
+    )
+
+    session = open_session(database, None)
+    previews = em._latest_layout_previews(database, session)
+    scenarios = em.scenario_rows(
+        session,
+        official_revision_no=em.official_release_revision_no(session),
+        layout_previews=previews,
+    )
+    chosen = session.scenario_id
+    assert chosen is not None
+    picked = next(
+        item for item in session.catalog.scenarios if item.equipment_scenario_id == chosen
+    )
+    latest = latest_equipment_revision_id(database)
+    release = session.catalog.latest_release
+    revisions = em.revision_rows(
+        load_equipment_schedule_revisions(database, chosen),
+        common_numbers={
+            item.revision_id: item.revision_no
+            for item in load_equipment_revision_summaries(database, latest)
+        },
+        official_id=None if release is None else release.schedule_revision_id,
+        official_no=None if release is None else release.release_no,
+        layout_previews=(
+            {picked.latest_schedule_revision_id: previews[chosen]}
+            if picked.latest_schedule_revision_id is not None and chosen in previews
+            else None
+        ),
+    )
+    return scenarios, revisions
+
+
+@pytest.mark.parametrize("grade", ["viewer", "editor", "manager", "developer"])
+def test_the_equipment_scenario_tables_export_from_the_manager(
+    world: Any,  # noqa: F811 — 들인 픽스처
+    grade: str,
+) -> None:
+    """grade_ui_equip — 설비 시나리오 두 표의 도구 막대 내려받기는 관리자부터(지금
+    `toolbar_scope("equipment.export")`). 화면 값은 등급 값(`export`)만 싣고 덩이 꼴은 그대로,
+    창구는 지금 탭이 넘기는 프레임의 CSV 줄을 내고 등급 밖이면 403 · 거절 글이다."""
+    from capa_simulation.auth import grades, request_context
+
+    app, repository = world
+    _clone(repository, "셋업 실무")
+    _forget()
+    held = grades.caller_source()
+    manager = grade in ("manager", "developer")
+    try:
+        grades.install_caller_source(lambda: grades.Caller(grade))
+        data = _view(app)
+        assert data["export"] is manager
+        assert table_csv.TOKEN not in json.dumps(data, ensure_ascii=False)
+        scenarios, revisions = _expected(str(repository.database_path))
+        for pointer, frame in ((SCENARIOS, scenarios), (REVISIONS, revisions)):
+            status, body = _csv(app, VIEW, pointer)
+            if not manager:
+                assert status == 403, body
+                assert body["error"] == "grade"
+                assert body["message"] == grades.refusal_text("equipment.export")
+                continue
+            assert status == 200, body
+            got = body["data"]
+            assert got["name"].endswith("_export.csv")
+            assert (got["head"] + "".join(got["rows"])).encode("utf-8") == csv_bytes(frame)
+            assert len(got["rows"]) == len(frame)
+    finally:
+        grades.install_caller_source(held or request_context.api_caller)
+
+
+def test_a_table_that_is_not_offered_or_not_there_is_refused(
+    world: Any,  # noqa: F811 — 들인 픽스처
+) -> None:
+    """표 자리가 아니면 422, 없는 표 404, 프레임을 건네지 않은 덩이(알림 덩이) 409, 창구 자신을 다시
+    부르는 주소 422, 안쪽 창구의 거절은 그대로."""
+    app, _repository = world
+    assert _csv(app, "views/x", SCENARIOS)[0] == 422
+    assert _csv(app, VIEW, "blocks")[0] == 422
+    assert _csv(app, "/tables/csv?src=/x", SCENARIOS)[0] == 422
+    assert _csv(app, VIEW, "/blocks/없는 표")[0] == 404
+    status, body = _csv(app, VIEW, "/blocks/scenario_management@설비 시나리오~1alerts")
+    assert status == 409 and body["error"] == "no_frame"
+    status, body = _csv(app, "/views/없는-화면", SCENARIOS)
+    assert status == 404 and body["error"] == "not_found"
+
+
+def test_the_sort_order_is_the_screen_s_and_the_lines_are_the_server_s(
+    world: Any,  # noqa: F811 — 들인 픽스처
+) -> None:
+    """서버는 원래 차례의 줄 글을 내고 화면이 제 정렬 차례로 잇는다 — 차례만 바꿔 이은 바이트가 그
+    차례 프레임의 파일과 같다(지금 내려받기는 화면 정렬을 따른다 — 견본 정렬 두 번)."""
+    app, repository = world
+    _clone(repository, "셋업 실무")
+    _clone(repository, "셋업 둘")
+    _forget()
+    status, body = _csv(app, VIEW, SCENARIOS)
+    assert status == 200, body
+    rows = body["data"]["rows"]
+    order = list(reversed(range(len(rows))))
+    scenarios, _revisions = _expected(str(repository.database_path))
+    joined = body["data"]["head"] + "".join(rows[index] for index in order)
+    assert joined.encode("utf-8") == csv_bytes(scenarios, order=order)

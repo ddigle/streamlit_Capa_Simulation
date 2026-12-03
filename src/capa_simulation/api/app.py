@@ -412,6 +412,7 @@ def api_app() -> ASGIApp:
         shortening_view,  # 필요 단축 일정(화면 갈래)
         standard_target_view,
         stop_panel_view,  # 화면 오류 멈춤 판(참고 번호 · 판 글)
+        table_csv,  # 읽기 표 도구 막대 CSV(지금 st.dataframe 내려받기와 같은 바이트)
     )
     from capa_simulation.api import reference_data as reference_data_view
     from capa_simulation.api import space_status as space_status_view
@@ -457,6 +458,8 @@ def api_app() -> ASGIApp:
         *intro_view.routes(),
         # 설비 시나리오 쓰기 · 사이드바 설비 시나리오 팝업 · 미저장 표지(3차 eq-scenario).
         *equipment_scenario_tools.routes(),
+        # 읽기 표 도구 막대 CSV — 화면 값 창구를 같은 머리로 다시 불러 그 표의 원본 프레임을 잡는다.
+        *table_csv.ROUTES,
         Route("/{rest:path}", not_found, methods=ALL_METHODS),
     ]
     from capa_simulation.api.draft_life import DraftLife

@@ -1,14 +1,14 @@
 {
- "about": "React 판 점검표 처분 기록 — 가용설비 현황(웨이브 2 · 갈래 avail-equip, 3차 갈래 aeq-unit 이 설비 마스터 ① — 호기 상세 · 새 호기 · 저장 이력 · 기존 보유대수 · 정렬 · 한꺼번에 고치기 · 칸 묶음 — 을 옮긴 뒤 다시 처분). 새 앱을 머리 없는 Chrome 으로 돌려 뜬 화면 글 · 풍선 · 알림 글(설비 마스터 ① 상태 열여섯 + 앞 판의 Summary · Preference · Cut-off 상태)과 점검표 찾을 글을 대 자동으로 처분했다(eval_checklist.py). 「통과」 는 글이 섰다는 뜻이고 동작은 서버 시험 · 브라우저 확인이 따로 본다. 4차 aeq-loader 갈래가 불러오기 줄(일정 확인 표지 · 찾기 칸 · 공정별 · 조건별 · 값 줄 · 빈 상자)을 옮긴 뒤 그 몫 줄을 서버 시험 · 브라우저 확인으로 다시 처분했다. 5차 aeq-rest 갈래가 Summary › 「Static 대비 일정」 탭(그림 · 9행 시트 · 근거 카드 · 호기 목록 · 확보율 교차검증 · 호기 필터) · Preference 「넣을 칸이 없습니다」 · 「한 단계 되돌리기」 한 누름 한 단계를 옮긴 뒤 그 몫 줄을 서버 시험 · 브라우저 · 지문으로 다시 처분했고, 샘플 스위치 셋은 D7 · AE11(12-02 끝 검토 R12)로 다시 갈랐다. 6차 aeq-role 갈래가 설비 마스터 · Space 배치 칸 판정을 그 탭 설비 편집본의 살아 있는 찍힌 역할 · 요청 세션으로(지금 live_layout_role) 고친 뒤 「가정 설비 시나리오 원자료 견줌」 열 줄을 서버 시험 · 브라우저 · 지금 앱 다시 읽기로 다시 처분했다.",
+ "about": "React 판 점검표 처분 기록 — 가용설비 현황(웨이브 2 · 갈래 avail-equip, 3차 갈래 aeq-unit 이 설비 마스터 ① — 호기 상세 · 새 호기 · 저장 이력 · 기존 보유대수 · 정렬 · 한꺼번에 고치기 · 칸 묶음 — 을 옮긴 뒤 다시 처분). 새 앱을 머리 없는 Chrome 으로 돌려 뜬 화면 글 · 풍선 · 알림 글(설비 마스터 ① 상태 열여섯 + 앞 판의 Summary · Preference · Cut-off 상태)과 점검표 찾을 글을 대 자동으로 처분했다(eval_checklist.py). 「통과」 는 글이 섰다는 뜻이고 동작은 서버 시험 · 브라우저 확인이 따로 본다. 4차 aeq-loader 갈래가 불러오기 줄(일정 확인 표지 · 찾기 칸 · 공정별 · 조건별 · 값 줄 · 빈 상자)을 옮긴 뒤 그 몫 줄을 서버 시험 · 브라우저 확인으로 다시 처분했다. 5차 aeq-rest 갈래가 Summary › 「Static 대비 일정」 탭(그림 · 9행 시트 · 근거 카드 · 호기 목록 · 확보율 교차검증 · 호기 필터) · Preference 「넣을 칸이 없습니다」 · 「한 단계 되돌리기」 한 누름 한 단계를 옮긴 뒤 그 몫 줄을 서버 시험 · 브라우저 · 지문으로 다시 처분했고, 샘플 스위치 셋은 D7 · AE11(12-02 끝 검토 R12)로 다시 갈랐다. 6차 aeq-role 갈래가 설비 마스터 · Space 배치 칸 판정을 그 탭 설비 편집본의 살아 있는 찍힌 역할 · 요청 세션으로(지금 live_layout_role) 고친 뒤 「가정 설비 시나리오 원자료 견줌」 열 줄을 서버 시험 · 브라우저 · 지금 앱 다시 읽기로 다시 처분했다. 7차 table-csv 갈래가 공용 읽기 표 도구 막대(CSV 내려받기 · 찾기 · 전체 화면 — CSV 는 서버가 지음)를 넓힌 뒤 grade_ui_equip 설비 시나리오 단추 줄을 등급 넷 장면 · 지금 앱 CSV 바이트 대조로 다시 처분했다.",
  "scope": "가용설비 현황 471항목 전부(_shared 는 다른 갈래 몫)",
  "summary": {
   "다른 화면": 92,
-  "통과": 109,
+  "통과": 110,
   "장치": 91,
   "손으로": 43,
   "장면": 95,
   "실패": 15,
-  "부분": 19,
+  "부분": 18,
   "코드": 7,
   "해당 없음": 2
  },
@@ -3444,11 +3444,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(worklog react-trial/w6-aeq-scenes/out/gp-grade-c.json · gp-grade-nd.json, 도구 tools/grade_tab.py · run_preview.sh) · 서버 시험 tests/test_web_equipment_scenes.py::test_the_equipment_scenario_buttons_follow_the_grade · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/gp/compare.txt): worklog react-trial/w6-integ/gp/gp-h2-grade-c.json",
+   "evidence": "브라우저(worklog react-trial/w6-aeq-scenes/out/gp-grade-c.json · gp-grade-nd.json, 도구 tools/grade_tab.py · run_preview.sh) · 서버 시험 tests/test_web_equipment_scenes.py::test_the_equipment_scenario_buttons_follow_the_grade · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/gp/compare.txt): worklog react-trial/w6-integ/gp/gp-h2-grade-c.json · 7차 table-csv 표 도구 막대 장면(worklog react-trial/w7-table-csv/out/eq-b.json · eq-b-nd.json, 그림 scratchpad/react-trial/w7-table-csv/eq-b · eq-b-nd, 도구 tools/eq_csv.py · pair.sh) · 서버 시험 tests/test_web_table_csv.py::test_the_equipment_scenario_tables_export_from_the_manager · 견본 Streamlit 바이트 대조(worklog react-trial/w7-table-csv/ref · tools/ref_compare.py)",
    "id": "test_grade_ui_equip::test_the_equipment_scenario_buttons_follow_the_grade",
    "confidence": "하",
-   "verdict": "부분",
-   "note": "부분 — 6차 aeq-scenes(장면): 「이 등급으로 보기」 시험 도구 서버에서 열람 · 실무자 · 관리자 · 개발자로 시나리오 관리 › 설비 시나리오 탭 — 쓰기 단추(시나리오 이름 바꾸기 · 이 리비전으로 되돌리기 · 여기서 새 시나리오 · 리비전명)와 「공식으로 지정」 은 관리자부터, 「이 리비전 불러오기」 는 모든 등급(넓은 창 · 좁은 창 어둠 · 콘솔 오류 0), 「이대로 이어 쓰기」 는 개발자만(서버 시험 — 옛 배포 흔적). 남은 몫: 지금 앱은 관리자부터 표 도구 막대에 CSV 내려받기가 서는데(grade_ui.toolbar_scope) 새 앱 두 표에는 어느 등급에도 CSV 가 없다(공용 표 도구 막대 넓히기 몫)",
+   "verdict": "통과",
+   "note": "통과 — 6차 aeq-scenes(장면): 「이 등급으로 보기」 시험 도구 서버에서 열람 · 실무자 · 관리자 · 개발자로 시나리오 관리 › 설비 시나리오 탭 — 쓰기 단추(시나리오 이름 바꾸기 · 이 리비전으로 되돌리기 · 여기서 새 시나리오 · 리비전명)와 「공식으로 지정」 은 관리자부터, 「이 리비전 불러오기」 는 모든 등급(넓은 창 · 좁은 창 어둠 · 콘솔 오류 0), 「이대로 이어 쓰기」 는 개발자만(서버 시험 — 옛 배포 흔적). 7차 table-csv(장면): 두 표 도구 막대가 지금 막대 차례로 선다 — 열람 · 실무자는 찾기 · 전체 화면, 관리자 · 개발자는 CSV 내려받기 · 찾기 · 전체 화면(넓은 창 등급 넷 · 좁은 창 어둠 열람 · 관리자, 콘솔 오류 0 · 가로 넘침 0). 관리자 · 개발자가 받은 두 CSV 가 지금 앱 사본(같은 합성 표본)의 표 도구 막대 「Download as CSV」 파일과 바이트까지 같고, 첫 칸 내림차순 정렬 뒤 받은 파일 줄 차례가 화면 줄 차례와 같다. 등급 밖 CSV 창구는 403 · 거절 글(서버 시험). 남은 차이: 지금 막대의 「Show/hide columns」(열 보기) 단추는 새 막대에 없다",
    "sentence": "(the equipment scenario buttons follow the grade)"
   },
   {

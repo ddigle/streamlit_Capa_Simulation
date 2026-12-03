@@ -1,9 +1,12 @@
-// Purpose: 읽기 표 부품 — 머리 고정 · 머리 눌러 정렬 · 찾기 · CSV 내려받기(표 도구 막대 한 곳, 지금 앱처럼 표에 올리면 오른쪽 위에 선다).
+// Purpose: 읽기 표 부품 — 머리 고정 · 머리 눌러 정렬 · 표 도구 막대(지금 st.dataframe 막대와 같은 차례 — CSV 내려받기 · 찾기 · 전체 화면, 표에 올리면 오른쪽 위에 선다).
 // 찾기는 줄을 거르지 않고 맞는 칸을 밝히며 건수(「1 result」)와 위아래 이동을 준다
 // (지금 표 도구 막대 찾기 — glide). 찾기 · 정렬 · 표 안 스크롤은 화면 값 칸에 두어 탭을 다녀와도 남는다.
+// CSV 는 서버가 지은 줄을 지금 정렬 차례로 잇는다(`csv` — 서버 창구 /tables/csv 가 그 화면 값 창구를 같은 머리로 다시 불러 원본
+// 프레임을 잡는다, 등급도 서버가 본다). 빈 표(줄 0)는 전체 화면만, 팝오버 · 창 안 표는 전체 화면이 없다(지금 Streamlit 과 같다).
 // 줄이 많으면(VIRTUAL_FROM 넘음) 보이는 줄만 그린다 — 다 그리면 탭 바꿈이 느려진다(spike 3-6).
 // 칸 설정 없는 칸(auto)은 지금 glide 처럼 그려진 표 글꼴로 머리 · 칸 글 폭을 재어 폭을 잡는다(웹글꼴이 실린 뒤 다시 잰다).
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { getJson } from '../api/client.ts'
 import type { TableBlock } from '../api/types.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../state/screenValues.ts'
 import { Icon } from './Icon.tsx'
@@ -48,15 +51,58 @@ const SEARCH_LABEL = '찾기'
 const PREV_LABEL = '앞 찾은 칸'
 const NEXT_LABEL = '다음 찾은 칸'
 const CSV_LABEL = 'CSV 내려받기'
+const FULL_LABEL = '전체 화면'
+const FULL_EXIT_LABEL = '전체 화면 닫기'
+
+/** 표 CSV 자리 — 그 표를 낸 화면 값 창구(경로 · 질의, `/api/v1` 뒤)와 응답 `data` 안 표 자리(JSON Pointer). */
+export type TableCsv = { src: string; ptr: string }
+
+/** 화면 값 덩이 이름 → 표 자리(`/blocks/<이름>` — `/` 는 `~1`). */
+export function blockPointer(key: string): string {
+  return `/blocks/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`
+}
+
+type CsvLines = { name: string; head: string; rows: string[] }
+
+/** 서버가 지은 CSV 줄을 지금 정렬 차례로 이어 파일로 내려받는다(지금 내려받기는 화면 정렬을 따른다). 줄 수가 화면 표와 다르면
+ *  (그 사이 값이 바뀜) 서버 차례 그대로 잇는다. 거절 · 실패는 조용히 접는다 — 단추는 등급 안에서만 선다. */
+async function saveCsv(csv: TableCsv, order: readonly number[], shown: number): Promise<void> {
+  const params = new URLSearchParams({ src: csv.src, ptr: csv.ptr })
+  let lines: CsvLines
+  try {
+    lines = await getJson<CsvLines>(`/tables/csv?${params.toString()}`)
+  } catch {
+    return
+  }
+  const picked = lines.rows.length === shown ? order.map((index) => lines.rows[index] ?? '') : lines.rows
+  const url = URL.createObjectURL(new Blob([lines.head + picked.join('')], { type: 'text/csv;charset=utf-8;' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = lines.name
+  link.style.display = 'none'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
 
 export function DataTable(props: {
   screen: string
   name: string
   table: TableBlock
+  /** 서버가 짓는 CSV(정렬 차례를 따름) — 없으면 내려받기 단추가 없다(등급 밖 · 지금 막대에 없는 표). */
+  csv?: TableCsv | null
+  /** 따로 지은 파일 주소(정렬과 상관없음 — Static Capa 부족 표). */
   csvHref?: string
   label?: string
+  /** 전체 화면 단추 — 팝오버 · 창 안 표는 false(지금 Streamlit 이 그 자리에서 끈다). */
+  fullscreen?: boolean
 }) {
   const { screen, name, table } = props
+  const fullscreenOn = props.fullscreen !== false
+  const [full, setFull] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [viewport, setViewport] = useState(0)
   const [query, setQuery] = useScreenValue(screen, `${name}.query`, '')
   const [sort, setSort] = useScreenValue<Sort>(screen, `${name}.sort`, null)
   const [searching, setSearching] = useState(query !== '')
@@ -71,9 +117,11 @@ export function DataTable(props: {
   const current = hits[hit] ?? hits[0]
   const virtual = order.length > VIRTUAL_FROM
   const maxHeight = table.height === 'content' ? undefined : table.height
+  // 전체 화면이면 보이는 높이가 창 높이다 — 잰 표 칸 높이로 그릴 줄 창을 잡는다.
   const slice = virtual
-    ? rowWindow(order.length, scrollTop, (maxHeight ?? 560) - HEADER_PX, ROW_PX)
+    ? rowWindow(order.length, scrollTop, (full && viewport ? viewport : (maxHeight ?? 560)) - HEADER_PX, ROW_PX)
     : { start: 0, end: order.length }
+  const empty = table.rows.length === 0
 
   // 보일 때마다(처음 · <Activity> 로 다시 보일 때) 적어 둔 표 안 스크롤로 되돌린다.
   useLayoutEffect(() => {
@@ -104,13 +152,41 @@ export function DataTable(props: {
   useLayoutEffect(() => {
     const element = scroller.current
     if (!element) return
-    const read = () => setBoxWidth(element.clientWidth)
+    const read = () => {
+      setBoxWidth(element.clientWidth)
+      setViewport(element.clientHeight)
+    }
     read()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(read)
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
+
+  // 전체 화면 — 표를 싼 <dialog> 를 showModal()(top layer — 머리 띠 · 사이드바에 묻히지 않고 바깥은 inert, 편집 그리드와 같은 길).
+  // 표는 제자리 그대로라 찾기 · 정렬 · 스크롤이 남는다. Esc(cancel) · 닫힘은 같은 길로 접는다.
+  const fullBefore = useRef(full)
+  useLayoutEffect(() => {
+    const node = dialog.current
+    if (!node || fullBefore.current === full) return
+    fullBefore.current = full
+    if (full && !node.open && typeof node.showModal === 'function') {
+      try {
+        node.showModal()
+      } catch {
+        // 흉내 환경 — 열지 못하면 제자리 그대로.
+      }
+    } else if (!full && node.open && typeof node.close === 'function') node.close()
+  }, [full])
+  // 전체 화면 동안 바깥 쪽 스크롤을 멈춘다(지금 Streamlit 전체 화면 — body overflow hidden).
+  useEffect(() => {
+    if (!full) return
+    const before = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = before
+    }
+  }, [full])
 
   // 찾은 칸으로 옮긴다 — 표 안 세로 위치만(줄 높이 고정) 맞춰 그 줄이 보이게 한다.
   const go = (step: 1 | -1) => {
@@ -136,11 +212,12 @@ export function DataTable(props: {
     () => (barIndex < 0 ? '' : table.rows.reduce((long, row) => ((row[barIndex]?.text ?? '').length > long.length ? (row[barIndex]?.text ?? '') : long), '')),
     [table.rows, barIndex],
   )
-  const style: CSSProperties = maxHeight ? { maxHeight } : {}
+  // 전체 화면에서는 높이 상한 없이 창을 채운다(CSS).
+  const style: CSSProperties = maxHeight && !full ? { maxHeight } : {}
 
-  return (
-    <div className="capa-table" data-key={`${screen}_${name}`} data-testid={`table-${name}`}>
-      <div className="capa-table-tools" data-open={searching || undefined}>
+  const body = (
+    <div className="capa-table" data-key={`${screen}_${name}`} data-testid={`table-${name}`} data-full={full || undefined}>
+      <div className="capa-table-tools" data-open={searching || full || undefined}>
         {searching ? (
           <input
             className="capa-table-search"
@@ -160,6 +237,8 @@ export function DataTable(props: {
             }}
             onKeyDown={(event) => {
               if (event.key === 'Escape') {
+                // 찾기만 지운다 — 기본 동작을 막아 전체 화면(대화 상자 cancel)으로 번지지 않는다.
+                event.preventDefault()
                 setQuery('')
                 setSearching(false)
               } else if (event.key === 'Enter') {
@@ -182,13 +261,41 @@ export function DataTable(props: {
             </button>
           </>
         ) : null}
-        <button type="button" className="capa-tool" aria-label={SEARCH_LABEL} title={SEARCH_LABEL} onClick={() => setSearching(true)}>
-          <Icon name="search" />
-        </button>
-        {props.csvHref ? (
+        {/* 지금 st.dataframe 막대 차례 — 내려받기 · 찾기 · 전체 화면. 빈 표는 전체 화면만. */}
+        {!empty && props.csv ? (
+          <button
+            type="button"
+            className="capa-tool"
+            aria-label={CSV_LABEL}
+            title={CSV_LABEL}
+            data-key={`${screen}_${name}_csv`}
+            onClick={() => {
+              if (props.csv) void saveCsv(props.csv, order, table.rows.length)
+            }}
+          >
+            <Icon name="download" />
+          </button>
+        ) : !empty && props.csvHref ? (
           <a className="capa-tool" href={props.csvHref} download aria-label={CSV_LABEL} title={CSV_LABEL}>
             <Icon name="download" />
           </a>
+        ) : null}
+        {empty ? null : (
+          <button type="button" className="capa-tool" aria-label={SEARCH_LABEL} title={SEARCH_LABEL} onClick={() => setSearching(true)}>
+            <Icon name="search" />
+          </button>
+        )}
+        {fullscreenOn ? (
+          <button
+            type="button"
+            className="capa-tool"
+            aria-label={full ? FULL_EXIT_LABEL : FULL_LABEL}
+            title={full ? FULL_EXIT_LABEL : FULL_LABEL}
+            data-key={`${screen}_${name}_full`}
+            onClick={() => setFull((on) => !on)}
+          >
+            <Icon name={full ? 'fullscreen_exit' : 'fullscreen'} />
+          </button>
         ) : null}
       </div>
       <div
@@ -281,5 +388,22 @@ export function DataTable(props: {
         </table>
       </div>
     </div>
+  )
+  if (!fullscreenOn) return body
+  return (
+    <dialog
+      ref={dialog}
+      className="capa-table-dialog"
+      aria-label={full ? `${props.label || name} ${FULL_LABEL}` : undefined}
+      onCancel={(event) => {
+        event.preventDefault()
+        setFull(false)
+      }}
+      onClose={() => {
+        if (full) setFull(false)
+      }}
+    >
+      {body}
+    </dialog>
   )
 }

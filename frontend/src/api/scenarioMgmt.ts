@@ -294,21 +294,26 @@ export type EquipmentView = {
   empty_revisions?: string | null
   loaded?: { scenario_id: string | null; schedule_revision_id: string | null }
   texts?: Record<string, string>
+  /** 두 표 도구 막대의 CSV 내려받기를 세우나(서버가 화면 등급으로 — 설비 화면 내려받기, 관리자부터). */
+  export?: boolean
 }
 export function equipmentPair(pair: { scenario: string; revision: string | null } | null): string | null {
   return pair ? `${pair.scenario}:${pair.revision ?? ''}` : null
+}
+/** 설비 시나리오 탭 화면 값 창구 주소 — 표 CSV 도 같은 주소로 그 표를 다시 짓는다. */
+export function equipmentViewPath(pair: { scenario: string; revision: string | null } | null, picked: string | null): string {
+  const eq = equipmentPair(pair)
+  const query = new URLSearchParams()
+  if (eq) query.set('eq', eq)
+  if (picked) query.set('scenario', picked)
+  const text = query.toString()
+  return `/views/scenario-management/equipment${text ? `?${text}` : ''}`
 }
 export function useEquipmentView(pair: { scenario: string; revision: string | null } | null, picked: string | null, enabled: boolean, version: number) {
   const eq = equipmentPair(pair)
   return useQuery({
     queryKey: ['scenario_management', 'equipment', eq, picked, version],
-    queryFn: () => {
-      const query = new URLSearchParams()
-      if (eq) query.set('eq', eq)
-      if (picked) query.set('scenario', picked)
-      const text = query.toString()
-      return getJson<EquipmentView>(`/views/scenario-management/equipment${text ? `?${text}` : ''}`)
-    },
+    queryFn: () => getJson<EquipmentView>(equipmentViewPath(pair, picked)),
     enabled,
     placeholderData: (previous) => previous,
   })

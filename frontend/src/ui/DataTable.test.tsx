@@ -1,0 +1,117 @@
+// Purpose: 시험 — 읽기 표 도구 막대(지금 st.dataframe 막대 차례 · 빈 표 · 팝오버 안 표 · 서버 CSV 를 정렬 차례로 잇기 · 전체 화면).
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { TableBlock } from '../api/types.ts'
+import { blockPointer, DataTable } from './DataTable.tsx'
+
+const TABLE: TableBlock = {
+  columns: [
+    { name: '이름', label: '이름', kind: 'text', align: 'left' },
+    { name: '수', label: '수', kind: 'number', align: 'right' },
+  ],
+  rows: [
+    [
+      { value: '나', text: '나' },
+      { value: 3, text: '3' },
+    ],
+    [
+      { value: '가', text: '가' },
+      { value: 1, text: '1' },
+    ],
+    [
+      { value: '다', text: '다' },
+      { value: 2, text: '2' },
+    ],
+  ],
+  height: 'content',
+}
+const EMPTY: TableBlock = { ...TABLE, rows: [] }
+const CSV = { src: '/views/scenario-management/equipment?eq=a%3Ab', ptr: blockPointer('scenario_management@설비 시나리오/scenarios') }
+
+function envelope(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify({ data, alerts: [], versions: {} }), {
+    status,
+    headers: { 'Content-Type': 'application/json', 'X-Capa-Api': '1' },
+  })
+}
+
+let saved: Blob[] = []
+let names: string[] = []
+const lines = { name: '2026-12-04T01-02_export.csv', head: '﻿이름,수\n', rows: ['나,3\n', '가,1\n', '다,2\n'] }
+
+beforeEach(() => {
+  saved = []
+  names = []
+  vi.stubGlobal('fetch', vi.fn(async () => envelope(lines)))
+  vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+    saved.push(blob as Blob)
+    return 'blob:capa-test'
+  })
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    names.push(this.download)
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function tools(container: HTMLElement): string[] {
+  return [...container.querySelectorAll('.capa-table-tools .capa-tool')].map((item) => item.getAttribute('aria-label') ?? '')
+}
+
+describe('읽기 표 도구 막대', () => {
+  it('지금 막대 차례 — CSV 내려받기 · 찾기 · 전체 화면, CSV 자리가 없으면 내려받기가 없다', () => {
+    const view = render(<DataTable screen="s" name="t" table={TABLE} csv={CSV} />)
+    expect(tools(view.container)).toEqual(['CSV 내려받기', '찾기', '전체 화면'])
+    cleanup()
+    const plain = render(<DataTable screen="s" name="t" table={TABLE} csv={null} />)
+    expect(tools(plain.container)).toEqual(['찾기', '전체 화면'])
+  })
+
+  it('빈 표는 전체 화면만, 팝오버 · 창 안 표는 전체 화면이 없다', () => {
+    const view = render(<DataTable screen="s" name="t" table={EMPTY} csv={CSV} />)
+    expect(tools(view.container)).toEqual(['전체 화면'])
+    cleanup()
+    const inside = render(<DataTable screen="s" name="t" table={TABLE} csv={CSV} fullscreen={false} />)
+    expect(tools(inside.container)).toEqual(['CSV 내려받기', '찾기'])
+    expect(inside.container.querySelector('dialog')).toBeNull()
+  })
+
+  it('CSV 는 서버 줄을 지금 정렬 차례로 잇고 서버가 준 이름으로 내려받는다', async () => {
+    const view = render(<DataTable screen="s" name="sorted" table={TABLE} csv={CSV} />)
+    // 「수」 머리를 한 번 — 오름차순(1 · 2 · 3).
+    fireEvent.click(view.getByText('수'))
+    fireEvent.click(view.getByLabelText('CSV 내려받기'))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    const fetched = vi.mocked(fetch).mock.calls[0]?.[0] as string
+    const url = new URL(fetched, 'http://capa.test')
+    expect(url.pathname).toBe('/api/v1/tables/csv')
+    expect(url.searchParams.get('src')).toBe(CSV.src)
+    expect(url.searchParams.get('ptr')).toBe('/blocks/scenario_management@설비 시나리오~1scenarios')
+    expect(await saved[0]?.text()).toBe('﻿이름,수\n가,1\n다,2\n나,3\n')
+    expect(names).toEqual(['2026-12-04T01-02_export.csv'])
+  })
+
+  it('거절(403)이면 내려받지 않는다', async () => {
+    vi.mocked(fetch).mockImplementation(async () => envelope(null, 403))
+    const view = render(<DataTable screen="s" name="refused" table={TABLE} csv={CSV} />)
+    fireEvent.click(view.getByLabelText('CSV 내려받기'))
+    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(saved).toHaveLength(0)
+  })
+
+  it('전체 화면 단추는 누를 때마다 닫기 단추로 바뀌고 표는 제자리다', () => {
+    const view = render(<DataTable screen="s" name="full" table={TABLE} csv={CSV} label="표" />)
+    fireEvent.click(view.getByLabelText('전체 화면'))
+    expect(view.getByLabelText('전체 화면 닫기')).toBeTruthy()
+    expect(view.container.querySelector('[data-testid=table-full]')?.getAttribute('data-full')).toBe('true')
+    fireEvent.click(view.getByLabelText('전체 화면 닫기'))
+    expect(view.getByLabelText('전체 화면')).toBeTruthy()
+    expect(view.container.querySelector('[data-testid=table-full]')?.hasAttribute('data-full')).toBe(false)
+  })
+})

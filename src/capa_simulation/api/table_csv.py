@@ -1,0 +1,293 @@
+# Purpose: 읽기 표 도구 막대 CSV(지금 st.dataframe 내려받기와 같은 바이트)를 서버가 짓는 창구 —
+# 화면 값 창구를 다시 불러 그 표의 원본 프레임을 잡는다.
+
+"""읽기 표 CSV 창구(`GET /tables/csv?src=<화면 값 창구 경로·질의>&ptr=<표 자리>`).
+
+지금 앱의 표 도구 막대 내려받기는 Streamlit 프런트가 그 표에 넘긴 프레임을 그대로 쓴다(머리는
+프레임 열 이름 — 칸 설정의 보일 이름이 아니다, 칸은 원래 값, 감추지 않은 색인은 앞 칸, UTF-8
+BOM · 줄 끝 LF, 쉼표 · 큰따옴표 · 줄바꿈이 든 칸만 큰따옴표로 싸고 안 큰따옴표는 둘로, 파일 이름
+`<UTC 시각 분까지>_export.csv`, 지금 정렬 차례). 값 글은 Streamlit 이 칸 값을 글로 바꾸는 꼴과
+같다 — 빈 값 · NaN · NaT 는 빈칸, 참거짓은 `true` · `false`, 수는 JS 수 글(`1e+21` · `1e-7` ·
+`-0`), 시각은 `YYYY-MM-DDTHH:mm:ss.SSS`(칸 꼴 설정과 상관없음), 날은 `YYYY-MM-DD`(견본 화면에서
+받은 파일과 바이트 대조 — 7차 table-csv).
+
+- **원본 프레임 잡기** — 화면 값 창구가 표 덩이를 지을 때 `offer` 로 그 프레임(지금 앱이
+  `st.dataframe` 에 넘기는 것)을 건넨다. 보통 요청에서는 아무것도 하지 않고, 이 창구가 같은 머리(탭
+  표지 · 설비 쌍 · 「이 등급으로 보기」)로 화면 값 창구를 다시 부른 요청에서만 프레임을 잡아 그
+  덩이에 잡은 번호(`__csv`)를 단다. 덩이 꼴 · 지문은 그대로다.
+- **등급** — 설비 화면 표처럼 지금 앱이 등급 밖이면 막대의 내려받기를 감추는 표는
+  `offer(action=…)` 로 그 동작을 적는다. 이 창구가 화면 등급으로 다시 보고
+  (`write_gate.screen_refusal`) 막히면 403 — 실제 등급으로도 막혔으면 감사 한 줄이다(끝 검토 R6).
+  화면은 단추를 그 화면 값의 등급 값으로 감춘다.
+- **정렬** — 지금 내려받기는 화면에서 정렬한 차례를 따른다. 서버는 줄마다 CSV 한 줄을 지어 원래
+  차례로 내고(`rows`), 화면이 제 정렬 차례로 이어 붙인다(머리 `head` 앞에 BOM). 줄 글은 모두 서버가
+  짓는다.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import math
+from collections.abc import Callable, Mapping, Sequence
+from contextvars import ContextVar
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Final
+from urllib.parse import unquote
+
+from starlette.requests import Request
+from starlette.responses import Response
+from starlette.routing import Route
+from starlette.types import Message
+
+if TYPE_CHECKING:
+    import pandas as pd
+
+PATH: Final = "/tables/csv"
+TOKEN: Final = "__csv"
+SRC_LIMIT: Final = 4096
+# Streamlit 칸 글의 특수 글자(쉼표 · 큰따옴표 · 줄바꿈) — 든 칸만 큰따옴표로 싼다.
+_SPECIAL: Final = (",", '"', "\n")
+BOM: Final = "﻿"
+
+
+@dataclass(frozen=True)
+class Offered:
+    """잡은 표 하나 — 지금 앱이 `st.dataframe` 에 넘기는 프레임 · 색인 감춤 · 내려받기 동작."""
+
+    frame: pd.DataFrame
+    hide_index: bool
+    action: str | None
+
+
+_CAPTURE: ContextVar[list[Offered] | None] = ContextVar("capa_table_csv_capture", default=None)
+
+
+def offer(
+    block: dict[str, Any],
+    frame: pd.DataFrame,
+    *,
+    hide_index: bool = True,
+    action: str | None = None,
+) -> dict[str, Any]:
+    """표 덩이를 지은 자리에서 그 원본 프레임을 건넨다 — 이 창구가 다시 부른 요청이면 잡은 번호를
+    단 덩이 사본을, 아니면 덩이 그대로 돌려준다(보통 응답 꼴은 바뀌지 않는다)."""
+    held = _CAPTURE.get()
+    if held is None:
+        return block
+    held.append(Offered(frame.copy(), hide_index, action))
+    return {**block, TOKEN: len(held) - 1}
+
+
+# --------------------------------------------------------------------------- 값 글
+def js_number(value: float) -> str:
+    """JS `String(수)` 와 같은 글(Streamlit CSV 의 수 칸) — NaN 은 빈칸(지금 파일과 같음)."""
+    if math.isnan(value):
+        return ""
+    if math.isinf(value):
+        return "Infinity" if value > 0 else "-Infinity"
+    if value == 0:
+        return "-0" if math.copysign(1.0, value) < 0 else "0"
+    sign = "-" if value < 0 else ""
+    mantissa, _, exponent_text = repr(abs(value)).partition("e")
+    whole, _, fraction = mantissa.partition(".")
+    joined = whole + fraction
+    stripped = joined.lstrip("0")
+    exponent = int(exponent_text) if exponent_text else 0
+    point = len(whole) - (len(joined) - len(stripped)) + exponent
+    digits = stripped.rstrip("0") or "0"
+    count = len(digits)
+    if count <= point <= 21:
+        return sign + digits + "0" * (point - count)
+    if 0 < point <= 21:
+        return sign + digits[:point] + "." + digits[point:]
+    if -6 < point <= 0:
+        return sign + "0." + "0" * (-point) + digits
+    power = point - 1
+    tail = ("+" if power >= 0 else "-") + str(abs(power))
+    if count == 1:
+        return f"{sign}{digits}e{tail}"
+    return f"{sign}{digits[0]}.{digits[1:]}e{tail}"
+
+
+def value_text(value: Any) -> str:
+    """칸 값 → Streamlit CSV 칸 글(싸기 전)."""
+    import numpy as np
+    import pandas as pd
+
+    if value is None or value is pd.NaT or value is pd.NA:
+        return ""
+    if isinstance(value, (bool, np.bool_)):
+        return "true" if value else "false"
+    if isinstance(value, (int, np.integer)):
+        return str(int(value))
+    if isinstance(value, (float, np.floating)):
+        return js_number(float(value))
+    if isinstance(value, (pd.Timestamp, dt.datetime)):
+        if pd.isna(value):
+            return ""
+        return value.strftime("%Y-%m-%dT%H:%M:%S.") + f"{value.microsecond // 1000:03d}"
+    if isinstance(value, np.datetime64):
+        return value_text(pd.Timestamp(value)) if not pd.isna(value) else ""
+    if isinstance(value, dt.date):
+        return value.isoformat()
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (list, tuple, np.ndarray)):
+        return ",".join(value_text(item) for item in value)
+    return str(value)
+
+
+def cell_text(value: Any) -> str:
+    """칸 글 — 특수 글자가 들면 큰따옴표로 싼다(지금 `toCsvRow`)."""
+    text = value_text(value)
+    if any(mark in text for mark in _SPECIAL):
+        return '"' + text.replace('"', '""') + '"'
+    return text
+
+
+def line(values: Sequence[Any]) -> str:
+    return ",".join(cell_text(value) for value in values) + "\n"
+
+
+def csv_parts(frame: pd.DataFrame, *, hide_index: bool = True) -> tuple[str, list[str]]:
+    """(머리 줄 — BOM 포함, 원래 차례의 줄 글들). 색인을 감추지 않으면 색인 칸(들)이 앞이다."""
+    names: list[Any] = []
+    if not hide_index:
+        names.extend("" if name is None else name for name in frame.index.names)
+    names.extend(frame.columns)
+    head = BOM + line([str(name) for name in names])
+    rows: list[str] = []
+    index_values = list(frame.index) if not hide_index else None
+    for position, record in enumerate(frame.itertuples(index=False, name=None)):
+        values: list[Any] = []
+        if index_values is not None:
+            key = index_values[position]
+            values.extend(key if isinstance(key, tuple) else (key,))
+        values.extend(record)
+        rows.append(line(values))
+    return head, rows
+
+
+def export_name(now: dt.datetime | None = None) -> str:
+    """Streamlit 꼴 파일 이름 — `<UTC YYYY-MM-DDTHH-MM>_export.csv`."""
+    moment = now or dt.datetime.now(dt.timezone.utc)
+    return f"{moment.strftime('%Y-%m-%dT%H-%M')}_export.csv"
+
+
+def csv_bytes(
+    frame: pd.DataFrame, *, hide_index: bool = True, order: Sequence[int] | None = None
+) -> bytes:
+    """한 파일 바이트(시험 · 대조용) — 차례를 주면 그 차례로 줄을 잇는다."""
+    head, rows = csv_parts(frame, hide_index=hide_index)
+    picked = rows if order is None else [rows[index] for index in order]
+    return (head + "".join(picked)).encode("utf-8")
+
+
+# --------------------------------------------------------------------------- 창구
+def _pointer(data: Any, pointer: str) -> Any:
+    """JSON Pointer(RFC 6901) — 없으면 KeyError."""
+    if pointer == "":
+        return data
+    if not pointer.startswith("/"):
+        raise KeyError(pointer)
+    node = data
+    for raw in pointer[1:].split("/"):
+        part = raw.replace("~1", "/").replace("~0", "~")
+        if isinstance(node, list):
+            node = node[int(part)]
+        elif isinstance(node, Mapping):
+            node = node[part]
+        else:
+            raise KeyError(pointer)
+    return node
+
+
+async def _again(request: Request, src: str) -> tuple[int, bytes]:
+    """같은 머리 · 같은 요청 문맥으로 화면 값 창구(GET)를 다시 부른다 — (상태, 본문)."""
+    path, _, query = src.partition("?")
+    root = str(request.scope.get("root_path", ""))
+    scope = {
+        key: value
+        for key, value in request.scope.items()
+        if key not in ("endpoint", "path_params", "route", "router")
+    }
+    decoded = unquote(path)
+    scope.update(
+        method="GET",
+        path=root + decoded,
+        raw_path=(root + path).encode("utf-8"),
+        query_string=query.encode("utf-8"),
+    )
+    status = 500
+    chunks: list[bytes] = []
+
+    async def receive() -> Message:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message: Message) -> None:
+        nonlocal status
+        if message["type"] == "http.response.start":
+            status = int(message["status"])
+        elif message["type"] == "http.response.body":
+            chunks.append(bytes(message.get("body", b"")))
+
+    app: Callable[..., Any] = request.scope["app"]
+    try:
+        await app(scope, receive, send)
+    except Exception:  # noqa: BLE001 — 안쪽 창구의 500 은 그 응답 그대로(이미 보냈으면) 낸다
+        if not chunks:
+            raise
+    return status, b"".join(chunks)
+
+
+async def table_csv_route(request: Request) -> Response:
+    """그 화면 값 창구의 표 하나를 CSV 줄로 — `{name, head, rows}`."""
+    from capa_simulation.api.app import envelope, refusal
+    from capa_simulation.api.write_gate import screen_refusal
+
+    src = request.query_params.get("src", "")
+    pointer = request.query_params.get("ptr", "")
+    if (
+        not src.startswith("/")
+        or src.startswith("//")
+        or len(src) > SRC_LIMIT
+        or src.split("?", 1)[0].startswith(PATH)
+        or not pointer.startswith("/")
+    ):
+        return refusal(422, "bad_table", "표 자리가 아닙니다.")
+    held: list[Offered] = []
+    token = _CAPTURE.set(held)
+    try:
+        status, body = await _again(request, src)
+    finally:
+        _CAPTURE.reset(token)
+    if status != 200:
+        return Response(body, status_code=status, media_type="application/json")
+    try:
+        table = _pointer(json.loads(body)["data"], pointer)
+    except (KeyError, IndexError, ValueError, TypeError):
+        return refusal(404, "no_table", "그 표가 없습니다 — 화면을 다시 보세요.")
+    number = table.get(TOKEN) if isinstance(table, Mapping) else None
+    if not isinstance(number, int) or not 0 <= number < len(held):
+        return refusal(409, "no_frame", "이 표는 CSV 로 내려받지 않습니다.")
+    offered = held[number]
+    if offered.action is not None:
+        refused = screen_refusal(offered.action)
+        if refused is not None:
+            return refusal(403, *refused)
+    head, rows = csv_parts(offered.frame, hide_index=offered.hide_index)
+    shown = table.get("rows")
+    if isinstance(shown, list) and len(shown) != len(rows):
+        return refusal(409, "rows_moved", "표 줄 수가 바뀌었습니다 — 화면을 다시 보세요.")
+    return envelope({"name": export_name(), "head": head, "rows": rows})
+
+
+ROUTES: Final = [Route(PATH, table_csv_route, methods=["GET"])]
+
+
+def frame_from_rows(columns: Sequence[str], rows: Sequence[Sequence[Any]]) -> pd.DataFrame:
+    """줄 목록으로 지은 표(지금 앱도 같은 줄로 프레임을 지어 넘기는 자리) — 칸 이름 그대로."""
+    import pandas as pd
+
+    return pd.DataFrame([list(row) for row in rows], columns=list(columns))
