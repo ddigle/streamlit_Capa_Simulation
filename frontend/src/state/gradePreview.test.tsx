@@ -1,13 +1,16 @@
-// Purpose: 「이 등급으로 보기」 — 이 탭 값 · 요청 머리 · 팝오버 「보기」 · 카드 「끝내기」 · 탭 복제(R4 — 지금 access_list_admin · app_credits).
+// Purpose: 「이 등급으로 보기」 — 이 탭 메모리 값 · 요청 머리 · 팝오버 「보기」 · 카드 「끝내기」 · 새로고침 · 탭 복제(R4 · C20 — 지금 access_list_admin · app_credits).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { capaHeaders, settleTabMark, type MePreview } from '../api/client.ts'
+import { capaHeaders, type MePreview } from '../api/client.ts'
 import { GradePreviewPopover } from '../screens/admin_area/GradePreview.tsx'
 import { CreditSsoLine } from '../shell/Sidebar.tsx'
 import AdminArea from '../screens/admin_area/index.tsx'
-import { endPreview, gradePreviewStore, PREVIEW_HEADER, PREVIEW_KEY, previewGrade, startPreview } from './gradePreview.ts'
+import { endPreview, gradePreviewStore, PREVIEW_HEADER, previewGrade, startPreview } from './gradePreview.ts'
+
+// 7차까지 이 탭 sessionStorage 에 적던 열쇠 — 이제 적지도 읽지도 않는다(C20 (가)).
+const OLD_KEY = 'capa-grade-preview'
 
 const PREVIEW: MePreview = {
   available: true,
@@ -53,7 +56,7 @@ afterEach(() => {
 })
 
 describe('이 탭의 미리 보기 값', () => {
-  it('고른 등급만 이 탭에 적고 모든 창구 요청 머리에 싣는다 · 끝내면 걷는다', () => {
+  it('고른 등급만 이 탭 메모리에 두고 모든 창구 요청 머리에 싣는다 · 끝내면 걷는다', () => {
     const client = new QueryClient()
     const invalidate = vi.spyOn(client, 'invalidateQueries')
     expect(capaHeaders()[PREVIEW_HEADER]).toBeUndefined()
@@ -64,28 +67,47 @@ describe('이 탭의 미리 보기 값', () => {
 
     startPreview(client, 'editor')
     expect(previewGrade()).toBe('editor')
-    expect(window.sessionStorage.getItem(PREVIEW_KEY)).toBe('editor')
+    expect(window.sessionStorage.getItem(OLD_KEY)).toBeNull()
     expect(capaHeaders()[PREVIEW_HEADER]).toBe('editor')
     expect(invalidate).toHaveBeenCalledTimes(1)
     expect(invalidate.mock.calls[0]).toEqual([])
 
     endPreview(client)
     expect(previewGrade()).toBeNull()
-    expect(window.sessionStorage.getItem(PREVIEW_KEY)).toBeNull()
+    expect(window.sessionStorage.getItem(OLD_KEY)).toBeNull()
     expect(capaHeaders()[PREVIEW_HEADER]).toBeUndefined()
     expect(invalidate).toHaveBeenCalledTimes(2)
   })
 
-  it('복제한 탭은 새 창이라 베껴 온 값을 버린다', async () => {
+  it('새로고침하면 끝난다 — 다시 읽은 앱은 이 탭 저장소를 보지 않고 실제 등급으로 연다(지금 앱은 새 세션)', async () => {
+    startPreview(new QueryClient(), 'editor')
+    // 옛 판이 적어 둔 값이 남아 있어도 읽지 않는다.
+    window.sessionStorage.setItem(OLD_KEY, 'editor')
+    vi.resetModules()
+    const fresh = await import('./gradePreview.ts')
+    const freshClient = await import('../api/client.ts')
+    expect(fresh.previewGrade()).toBeNull()
+    expect(freshClient.capaHeaders()[PREVIEW_HEADER]).toBeUndefined()
+  })
+
+  it('복제한 탭은 새 창이라 표지를 새로 짓고 미리 보기 없이 연다 · 원래 탭은 이어 본다', async () => {
     window.sessionStorage.setItem('capa-tab-id', 'dup-preview')
     startPreview(new QueryClient(), 'manager')
+    // 브라우저의 탭 복제는 sessionStorage 를 베낀다 — 옛 판 값까지 베껴 와도 새 창은 읽지 않는다.
+    window.sessionStorage.setItem(OLD_KEY, 'manager')
+    vi.resetModules()
+    const fresh = await import('./gradePreview.ts')
+    const freshClient = await import('../api/client.ts')
     const other = new BroadcastChannel('capa-tab-mark')
     other.onmessage = (event: MessageEvent<{ kind: string; mark: string; from: string }>) => {
       if (event.data.kind === 'who' && event.data.mark === 'dup-preview') other.postMessage({ kind: 'mine', mark: 'dup-preview', from: 'other' })
     }
-    await settleTabMark(60)
+    await freshClient.settleTabMark(60)
     other.close()
-    expect(previewGrade()).toBeNull()
+    expect(freshClient.tabMark()).not.toBe('dup-preview')
+    expect(fresh.previewGrade()).toBeNull()
+    expect(freshClient.capaHeaders()[PREVIEW_HEADER]).toBeUndefined()
+    expect(previewGrade()).toBe('manager')
   })
 })
 

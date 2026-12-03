@@ -3,7 +3,7 @@
 // 판 머리(X-Capa-Api)가 없거나 JSON 이 아니면 「서버가 바뀌었다」 로 읽는다(되돌린 날 모르는 GET 에 HTML 200 이 오는 자리).
 import { useQuery } from '@tanstack/react-query'
 import { draftTicket, forgetDraft, noteDraftHeader } from '../state/draftSource.ts'
-import { forgetPreview, PREVIEW_HEADER, previewGrade, type PreviewGrade } from '../state/gradePreview.ts'
+import { PREVIEW_HEADER, previewGrade, type PreviewGrade } from '../state/gradePreview.ts'
 import { notePairMove } from '../state/pairMove.ts'
 
 export const API_PREFIX = '/api/v1'
@@ -86,8 +86,6 @@ export function settleTabMark(waitMs = 150): Promise<void> {
     window.setTimeout(() => {
       if (taken) {
         held = freshMark()
-        // 「이 등급으로 보기」 는 이 창만 — 복제한 탭은 새 창이라 베껴 온 값을 버린다(지금 앱은 새 세션).
-        forgetPreview()
         try {
           window.sessionStorage.setItem(TAB_KEY, held)
         } catch {
