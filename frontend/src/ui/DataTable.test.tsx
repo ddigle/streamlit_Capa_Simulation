@@ -131,6 +131,14 @@ describe('읽기 표 도구 막대', () => {
     expect(queries.filter((query) => predicate?.(query)).map((query) => query.queryKey)).toEqual([['view', 'held']])
   })
 
+  it('CSV 자리를 따로 준 표도 그 표가 실은 지문(csv_sum)을 함께 보낸다', async () => {
+    const view = render(<DataTable screen="s" name="given" table={{ ...TABLE, csv_sum: 'beef' }} csv={CSV} />)
+    fireEvent.click(view.getByLabelText('CSV 내려받기'))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    const fetched = vi.mocked(fetch).mock.calls[0]?.[0] as string
+    expect(new URL(fetched, 'http://capa.test').searchParams.get('sum')).toBe('beef')
+  })
+
   it('거절(403)이면 내려받지 않는다', async () => {
     vi.mocked(fetch).mockImplementation(async () => envelope(null, 403))
     const view = render(<DataTable screen="s" name="refused" table={TABLE} csv={CSV} />)

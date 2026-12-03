@@ -77,7 +77,8 @@ function holds(node: unknown, target: object, seen = new Set<object>()): boolean
  *  보내 그 사이 표가 바뀌었으면 서버가 409 `table_moved` 로 거절한다 — 알림(FL-03)을 띄우고 그 표를 낸 화면 값을 다시 받는다(지금
  *  내려받기는 화면이 든 프레임 그대로라 옛 정렬 차례를 새 줄에 입히지 않는다). 그 밖의 거절 · 실패는 조용히 접는다 — 단추는 등급
  *  안에서만 선다. */
-async function saveCsv(csv: TableCsv, order: readonly number[], shown: number, client?: QueryClient): Promise<void> {
+async function saveCsv(csv: TableCsv, order: readonly number[], table: TableBlock, client?: QueryClient): Promise<void> {
+  const shown = table.rows.length
   const params = new URLSearchParams({ src: csv.src, ptr: csv.ptr, ...(csv.sum ? { sum: csv.sum } : {}) })
   let lines: CsvLines
   try {
@@ -88,7 +89,8 @@ async function saveCsv(csv: TableCsv, order: readonly number[], shown: number, c
       alertsStore
         .getState()
         .ingest([{ id: `csv-moved-${Date.now()}`, code: 'FL-03', kind: 'event', level: 'check', short: text, full: text }], { title: '', href: '' })
-      void client?.invalidateQueries({ predicate: (query) => holds(query.state.data, csv) })
+      // 그 표 덩이(또는 그 CSV 자리)를 든 화면 값 질의만 다시 받는다.
+      void client?.invalidateQueries({ predicate: (query) => holds(query.state.data, table) || holds(query.state.data, csv) })
     }
     return
   }
@@ -121,7 +123,9 @@ export function DataTable(props: {
   // 표가 바뀌어 내려받지 못했을 때 그 화면 값을 다시 받는다(질의 칸 밖 — 시험 판에서는 없음).
   const queryClient = useContext(QueryClientContext)
   const carried = table.csv
-  const csv = props.csv !== undefined ? props.csv : carried && typeof carried === 'object' ? carried : null
+  const given = props.csv !== undefined ? props.csv : carried && typeof carried === 'object' ? carried : null
+  // 화면이 CSV 자리를 따로 준 표(설비 저장 이력 · 설비 시나리오 두 표)도 그 표가 실은 지문을 함께 보낸다.
+  const csv = given && !given.sum && typeof table.csv_sum === 'string' ? { ...given, sum: table.csv_sum } : given
   const fullscreenOn = props.fullscreen !== false
   const [full, setFull] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -292,7 +296,7 @@ export function DataTable(props: {
             aria-label={CSV_LABEL}
             title={CSV_LABEL}
             data-key={`${screen}_${name}_csv`}
-            onClick={() => void saveCsv(csv, order, table.rows.length, queryClient)}
+            onClick={() => void saveCsv(csv, order, table, queryClient)}
           >
             <Icon name="download" />
           </button>
