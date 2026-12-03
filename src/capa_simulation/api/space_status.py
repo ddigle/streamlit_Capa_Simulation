@@ -475,12 +475,20 @@ def draft_notes(context: SpaceContext, draft: Any) -> list[dict[str, Any]]:
     화면은 적용 회차가 스스로 `report_layout_warnings` 를 불러 그 표지를 남기므로 적용 바로 뒤
     저장 · 버리기에도 Alarm 줄이 선다. 새 화면은 그 표지를 적용 답에서 받아 화면 묶음 다시 받기
     (저장 답이 먼저 오면 버려진다)에 기대지 않는다. `state_notes` 와 같은 함수 · 같은 재료라 지문이
-    같고 뒤 묶음 답의 같은 표지는 껍데기가 거른다. 재지 못한 편집본은 빈 목록이다. 「배치 저장」 ·
-    「버리기」 답도 그 회차의 표지를 싣는다(저장 · 버리기 바로 뒤 적용에도 앞 줄이 닫힌다)."""
+    같고 뒤 묶음 답의 같은 표지는 껍데기가 거른다. 재지 못한 편집본(검증 실패 · 읽기 실패)은 빈
+    목록이다. 「버리기」 답도 그 회차의 표지를 싣는다(버리기 바로 뒤 적용에도 앞 줄이 닫힌다)."""
     from capa_simulation.api import alert_capture
     from capa_simulation.components.space_floor_layout import report_layout_warnings
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
 
-    warnings, doubled = draft_warnings(context, draft)
+    try:
+        warnings, doubled = draft_warnings(context, draft)
+    except BOOTSTRAP_ERRORS:
+        # 편집본을 바꾼 뒤 재지 못한 회차(캐시 밖 층 도면 읽기가 다른 프로세스 잠김에 걸림 등) —
+        # 받아진 적용 · 버리기 답은 그대로 내고 표지는 싣지 않는다. 꺼진 표지를 실으면 겹침이
+        # 남았는데 서 있는 줄이 「해소」 로 닫힌다(`report_layout_warnings` 의 None 갈래 — 앞 줄
+        # 그대로).
+        return []
     with alert_capture.captured(TITLE, SCREEN) as bucket:
         report_layout_warnings(context.session, warnings, doubled)
     return [dict(note) for note in bucket]

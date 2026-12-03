@@ -342,6 +342,34 @@ def test_save_and_discard_answers_carry_the_overlap_state_of_their_round(tmp_pat
     assert gone == _overlap_note(api.get("/views/space-status")["screen"]["alerts"])
 
 
+def test_an_apply_or_discard_whose_overlap_cannot_be_measured_keeps_answer_and_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """적용 · 버리기가 편집본을 바꾼 뒤 겹침을 재지 못하면(캐시 밖 층 도면 읽기가 다른 프로세스
+    잠김에 걸림 등) 받아진 답은 200 그대로이고 표지를 싣지 않는다 — 빈 목록이다(꺼진 표지면 서
+    있는 EQ-17 줄이 「해소」 로 닫힌다). 지금 화면은 재지 못한 회차에 표지를 비워 앞 줄을 그대로
+    둔다(7차 반박 D5 — 고침 앞 적용 답이 500 인데 편집본은 바뀌어 있었다)."""
+    import duckdb
+
+    from capa_simulation.api import space_status
+
+    database = _equipment_db(tmp_path)
+    api = Api(database)
+    overlap = [{"id": "EQ-01", "placed": True, "x": 34, "y": 15, "w": 12, "h": 7}]
+    assert _overlap_note(api.apply(changes=overlap)["alerts"])["active"] is True
+    generation = api.get("/space/draft").get("generation")
+
+    def locked(*_args: Any, **_kwargs: Any) -> Any:
+        raise duckdb.IOException("IO Error: Could not set lock on file: Conflicting lock")
+
+    monkeypatch.setattr(space_status, "draft_warnings", locked)
+    moved = api.apply(changes=[{**overlap[0], "x": 35}])
+    assert moved["accepted"] is True and moved["alerts"] == [], moved
+    assert api.get("/space/draft").get("generation") != generation
+    status, dropped = api.post("/space/draft/discard", {"scope": "all"})
+    assert status == 200 and dropped["alerts"] == [], dropped
+
+
 def test_a_fab_apply_answer_carries_the_doubled_block_state(tmp_path: Path) -> None:
     """FAB 적용 답도 같은 층을 가리키는 FAB 블록의 `EQ-17` 표지를 싣고, 바로 뒤 화면 묶음의 표지와
     같다."""
