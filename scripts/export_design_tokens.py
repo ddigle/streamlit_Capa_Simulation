@@ -16,10 +16,11 @@
   (파이썬 3.10 이라 `tomllib` 이 없고, `toml` · `tomli` 는 Streamlit 이 끌어오는 꾸러미라 기대지
   않는다.)
 
-더 짓는 값 둘 — 배지 · 알림 글자색과 secondary 단추 바탕. Streamlit 1.63 은 색 슬롯 값을 밝은 테마는 HSL 명도 15%
-어둡게, 어두운 테마는 15% 밝게 해 글자색으로 쓴다(어느 파일에도 값이 없다 —
-`tests/test_design_tokens.py` 의 같은 셈). 새 화면은 그 값을 `--st-<슬롯>-text-color` 로 받는다. 단추 바탕은 바탕색 명도를
-올린 값(`BUTTON_SURFACE_SHIFT` — 실측)이고 `--st-button-background-color` 로 받는다.
+더 짓는 값 둘 — 배지 · 알림 글자색과 secondary 단추 바탕. Streamlit 1.63 은 색 슬롯 값을
+밝은 테마는 HSL 명도 15% 어둡게, 어두운 테마는 15% 밝게 해 글자색으로 쓴다(어느 파일에도 값이
+없다 — `tests/test_design_tokens.py` 의 같은 셈). 새 화면은 그 값을 `--st-<슬롯>-text-color`
+로 받는다. 단추 바탕은 바탕색 명도를 올린 값(`BUTTON_SURFACE_SHIFT` — 실측)이고
+`--st-button-background-color` 로 받는다.
 
 생성물(`frontend/src/tokens/gen/` — 손대지 않음):
 
@@ -121,9 +122,10 @@ THEME_TABLES: tuple[tuple[tuple[str, ...], str, str], ...] = (
 # 배지 · 알림 색 슬롯(`tests/test_design_tokens.py` `BADGE_COLOR_SLOTS` 와 같은 다섯).
 BADGE_SLOTS: tuple[str, ...] = ("green", "blue", "orange", "yellow", "red")
 BADGE_SHIFT: Mapping[str, float] = {"light": -0.15, "dark": 0.15}
-# 본문 secondary 단추(st.button · 팝오버 단추 · 내려받기 단추) 바탕 — Streamlit 1.63 이 테마 바탕색에서 짓는 값(설정에 없음).
-# 머리 없는 Chrome 실측(R1): 밝게 #FFFFFF · 어둡게 rgb(26, 26, 30) — 바탕색(backgroundColor) HSL 명도 +0.03 과 같다(밝게는
-# 1 로 잘려 흰색). → `--st-button-background-color`
+# 본문 secondary 단추(st.button · 팝오버 단추 · 내려받기 단추) 바탕 — Streamlit 1.63 이 테마
+# 바탕색에서 짓는 값(설정에 없음). 머리 없는 Chrome 실측(R1): 밝게 #FFFFFF · 어둡게
+# rgb(26, 26, 30) — 바탕색(backgroundColor) HSL 명도 +0.03 과 같다(밝게는 1 로 잘려 흰색).
+# → `--st-button-background-color`
 BUTTON_SURFACE_SHIFT: float = 0.03
 # 단위를 붙이는 설정 키 — Streamlit 이 px 로 읽는 맨 수.
 CONFIG_PX_KEYS = frozenset({"baseFontSize"})
@@ -138,8 +140,9 @@ CONFIG_PX_KEYS = frozenset({"baseFontSize"})
 # `fontSizes*` 는
 #   테마 글자 크기 단계(위젯 이름 · 마크다운 · 캡션 · 단추 · 탭 · 지표 이름 · 표 칸 · 표 머리가
 # `sm`, 지표 값이
-#   `threeXl`), `iconSizesBase` 는 위젯 칸 아이콘 크기(단추 · 팝오버 단추 · 페이지 링크 · 내려받기의 Material 아이콘
-#   — 글 안 `:material/…:` 아이콘은 둘레 글 크기 1em). → `--st-font` · `--st-font-sizes-sm` · `--st-icon-sizes-base` …
+#   `threeXl`), `iconSizesBase` 는 위젯 칸 아이콘 크기(단추 · 팝오버 단추 · 페이지 링크 ·
+#   내려받기의 Material 아이콘 — 글 안 `:material/…:` 아이콘은 둘레 글 크기 1em).
+#   → `--st-font` · `--st-font-sizes-sm` · `--st-icon-sizes-base` …
 # - `appType` — 지금 앱 CSS 에 박힌 값(사이드바 `components/sidebar_style.py` · 머리 띠 툴바
 #   `alert_center_assets/alert_center.css` · 서체 `components/typography.py` · 표 진행 막대 glide
 # range-cell).
@@ -161,8 +164,9 @@ APP_TYPE: Mapping[str, str] = {
     # Streamlit 단계 md · twoSm 그대로).
     "conditionTitleSize": "0.8rem",
     "navHomeSize": "1.38rem",
-    # 사이드바 상자 표지 — 단독 링크 상자 끝 `→`(arrow_forward) 16px · 펼치는 상자 머리 `⌄`(expand_more) 18px
-    # (`components/sidebar_style.py` 의 `_LINK_MARKER_SIZE` · `_SUMMARY_MARKER_SIZE`).
+    # 사이드바 상자 표지 — 단독 링크 상자 끝 `→`(arrow_forward) 16px · 펼치는 상자 머리
+    # `⌄`(expand_more) 18px(`components/sidebar_style.py` 의 `_LINK_MARKER_SIZE` ·
+    # `_SUMMARY_MARKER_SIZE`).
     "navLinkMarkerSize": "16px",
     "navSummaryMarkerSize": "18px",
     # 머리 띠 툴바 단추(Guide · Alarm · Print · 테마) — 13px · 600 · 줄 높이 1.
