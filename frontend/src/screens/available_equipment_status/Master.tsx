@@ -8,7 +8,7 @@
 // 저장 결과 · 거절은 저장 단추 아래(같은 글이 알림창에도). 비가동 일정 작은 편집표 · 메뉴 「엑셀·CSV」 · 팝업 「엑셀·CSV로
 // 한꺼번에」 는 부품 파일(DowntimeTable · DataMenu · ImportDialog)이고, 「한 단계 되돌리기」 는 …/undo 창구(일괄 삭제 되살리기 ·
 // 적용 전 비가동 편집 먼저 넣기)로 보낸다.
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { followPair, noteEquipmentEdits } from '../../api/equipmentScenario.ts'
@@ -17,7 +17,7 @@ import { newIdempotencyKey } from '../../api/write.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { localEditsStore, useDropLocalEditsOnUnmount } from '../../state/localEdits.ts'
-import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
+import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { Help } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge, Help as StlHelp } from '../../ui/stlike/stlike.tsx'
@@ -77,6 +77,26 @@ function failure(error: unknown): string {
 }
 
 type Opened = DraftPayload & { saveHelp?: string; result?: { kind: FlashKind; text: string } | null }
+type SaveResult = { kind: FlashKind; text: string }
+// 쌍을 새 리비전으로 옮긴 제 저장 뒤 다시 선 표가 이어 받는 저장 결과 글(저장 구획 단추 아래 한 줄 — 쌍이 바뀌면 이 표를 새 쌍으로
+// 다시 세운다). 다시 선 표가 한 번 읽고 걷는다.
+const CARRIED_RESULT = 'master.carriedResult'
+
+/** 제 저장 뒤 — 쌍을 옮기는 저장(follow)이면 결과 글을 다시 설 표에 넘기고 쌍을 먼저 옮긴다(그 질의 낡힘이 다시 받는 보기 ·
+ *  껍데기가 새 쌍으로 간다 — 옛 쌍으로 먼저 받으면 방금 저장한 최신을 낡음으로 세어 EQ-19 가 선다). 아니면 공용 저장본을 읽는
+ *  질의를 낡힌다. */
+export async function settleOwnSave(
+  queryClient: QueryClient,
+  follow: { scenario_id: string; schedule_revision_id: string } | null | undefined,
+  result: SaveResult,
+): Promise<void> {
+  if (follow) {
+    writeScreenValue(SCREEN, CARRIED_RESULT, result)
+    followPair(queryClient, follow)
+    return
+  }
+  await invalidateSharedData(queryClient)
+}
 // op 창구 답 — 「한 단계 되돌리기」 창구(…/undo)는 같은 꼴에 알림 줄 · 비가동 표 다시 읽기 표지를 더 싣는다.
 type StepReply = OpsReply & { notices?: AlertNote[]; tableChanged?: boolean }
 
@@ -105,7 +125,8 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   const [layout, setLayout] = useState<LayoutInfo | null>(null)
   const [rev, setRev] = useState(0)
   const [busy, setBusy] = useState(false)
-  const [result, setResult] = useState<{ kind: FlashKind; text: string } | null>(null)
+  const [result, setResult] = useState<SaveResult | null>(() => readScreenValue<SaveResult | null>(SCREEN, CARRIED_RESULT, null))
+  useEffect(() => writeScreenValue(SCREEN, CARRIED_RESULT, null), [])
   const [note, setNote] = useState('')
   const [savedBy, setSavedBy] = useScreenValue<string>(SCREEN, 'master.savedBy', '')
   const [table, setTable] = useScreenValue<TableName>(SCREEN, 'master.table', TABLES[0])
@@ -422,12 +443,11 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
           return reopened.grid.rows.some((row) => row.id === saved) ? saved : null
         })
         // 설비 저장본은 Space · 공정 Capa 상세 · 제약 시뮬레이션 · 필요 단축도 읽는다 — 모두 다시 받게. 새 편집본 번호로
-        // 한 번 그린 뒤에 낡힌다(닫힌 옛 편집본 번호의 상세 · 작은 편집표 질의를 다시 부르지 않게).
+        // 한 번 그린 뒤에 낡힌다(닫힌 옛 편집본 번호의 상세 · 작은 편집표 질의를 다시 부르지 않게). 쌍을 든 탭은 저장한 새
+        // 리비전으로 먼저 옮긴다(지금 앱 — 저장한 세션이 새 리비전으로) — 이 표는 새 쌍으로 다시 서고(서버가 새 쌍으로 다시 연 같은
+        // 편집본 — 불러온 줄 그대로) 결과 글을 이어 받는다.
         await new Promise((resolve) => setTimeout(resolve, 0))
-        await invalidateSharedData(queryClient)
-        // 쌍을 든 탭은 저장한 새 리비전으로 옮긴다(지금 앱 — 저장한 세션이 새 리비전으로). 결과 글은 위 flash 가 알림창에 남겼다 —
-        // 쌍이 바뀌면 이 표는 새 쌍으로 다시 선다.
-        if (answer.follow) followPair(queryClient, answer.follow)
+        await settleOwnSave(queryClient, answer.follow, { kind, text: answer.message })
       }
     } catch (error) {
       const text = failure(error)

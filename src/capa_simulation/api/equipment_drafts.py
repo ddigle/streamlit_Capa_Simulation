@@ -1012,12 +1012,29 @@ def _blocking_count(item: EquipmentDraft, overlay: Mapping[str, str]) -> int:
     return sum(1 for issue in issues if issue.blocking) + len(overlay) + len(table_errors)
 
 
-def _reopened(item: EquipmentDraft, loaded: Sequence[str] = ()) -> dict[str, Any]:
+def _reopened(
+    item: EquipmentDraft,
+    loaded: Sequence[str] = (),
+    follow: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
     """저장 · 다시 세움 뒤 새 저장본으로 표를 다시 연다(불러온 목록은 `loaded` — 저장 뒤 id 지도로
-    옮긴 것)."""
+    옮긴 것). 제 저장이 쌍을 새 리비전으로 옮기면(`follow` — 화면이 그 쌍을 든다) 그 쌍으로 연다 —
+    요청이 실은 옛 쌍으로 열면 방금 저장한 최신을 낡음으로 세어 「일정 잠김」 · EQ-19 가 서고,
+    화면이 새 쌍으로 다시 열 때 다른 편집본(불러온 목록 없음)이 선다."""
+    from capa_simulation.api import equipment_scenarios
+
     user, _tab = _who()
     BOOK.close(item.handle.draft_id, user)
-    reopened = open_draft({})
+    token = None
+    if follow is not None:
+        token = equipment_scenarios._CURRENT_PAIR.set(
+            (str(follow["scenario_id"]), str(follow["schedule_revision_id"]))
+        )
+    try:
+        reopened = open_draft({})
+    finally:
+        if token is not None:
+            equipment_scenarios._CURRENT_PAIR.reset(token)
     again = BOOK.get(reopened["draft_id"], user)
     if loaded:
         with again.lock:
@@ -1128,7 +1145,7 @@ def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
                 "kind": "error",
                 "message": text,
                 "equipmentSaved": True,
-                "draft": _reopened(item, loaded),
+                "draft": _reopened(item, loaded, error.follow),
                 "follow": error.follow,
             }
         if not done.wrote:
@@ -1145,7 +1162,7 @@ def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "saved": True,
         "message": space_draft.plain_text(done.message),
-        "draft": _reopened(item, loaded),
+        "draft": _reopened(item, loaded, done.follow),
         "follow": done.follow,
     }
 

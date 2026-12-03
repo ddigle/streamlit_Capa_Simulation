@@ -330,6 +330,40 @@ def test_a_pair_picked_after_opening_the_default_goes_stale_on_their_schedule_sa
     assert len(repository.list_revisions()) == before
 
 
+@pytest.mark.parametrize("scenario", ["setup", OPERATIONS])
+def test_an_own_schedule_save_on_a_pinned_pair_reopens_on_the_new_revision(
+    world: Any, scenario: str
+) -> None:
+    """팝업으로 고정한 쌍에서 시나리오 칸을 고쳐 「리비전 저장」 하면 새 리비전(follow)으로 다시 연
+    편집본을 싣는다 — 낡은 세션 표지가 없고 불러온 줄이 남는다. 화면이 그 쌍을 들고 다시 열면 같은
+    편집본(같은 줄)이고, 새 쌍의 보기에는 EQ-19 가 없다(지금 앱은 저장한 세션이 새 리비전으로)."""
+    app, repository = world
+    target = _clone(repository, "셋업 가속안") if scenario == "setup" else OPERATIONS
+    pair = _pair(repository, target)
+    draft_id = str(_open(app, pair)["draft_id"])
+    status, loaded, _ = _call(
+        app, "POST", f"/equipment/drafts/{draft_id}/load", {"kind": "all"}, eq=pair
+    )
+    assert status == 200 and len(loaded["data"]["grid"]["rows"]) == 2, loaded
+    _ops(app, draft_id, pair, _cell("EQ-01", "시나리오 메모", "내 메모"))
+    status, saved, _ = _call(
+        app, "POST", f"/equipment/drafts/{draft_id}/save", {"note": ""}, eq=pair
+    )
+    assert status == 200 and saved["data"]["saved"] is True, saved
+    follow = saved["data"]["follow"]
+    assert follow is not None and follow["scenario_id"] == target, follow
+    after = f"{follow['scenario_id']}:{follow['schedule_revision_id']}"
+    assert after == _pair(repository, target)
+    reopened = saved["data"]["draft"]
+    assert reopened["marks"]["stale"] is None, reopened["marks"]
+    assert reopened["session"]["stale"] is False, reopened["session"]
+    assert len(reopened["grid"]["rows"]) == 2
+    assert not _stale_alert(app, after)
+    again = _open(app, after)
+    assert again["draft_id"] == reopened["draft_id"]
+    assert len(again["grid"]["rows"]) == 2 and again["marks"]["stale"] is None
+
+
 def test_the_sidebar_popup_save_refuses_with_the_same_judgement(world: Any) -> None:
     """save_preflight 의 팝업 갈래 — 같은 판정(표 밖 꼴 — 「가용설비 현황 › 설비 마스터 「저장 전
     변경」 에서」)으로 쓰기 전에 멈추고 그 글은 알림창으로 간다(거절 꼴 `refused`). 저장 구획에도
