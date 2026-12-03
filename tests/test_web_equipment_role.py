@@ -497,6 +497,47 @@ def test_a_reverted_layout_edit_drops_the_stamp_so_a_role_change_does_not_lock(
     assert _held_role() is None
 
 
+def test_a_space_read_does_not_wait_for_a_write_holding_the_tab(tmp_path: Path) -> None:
+    """같은 탭 쓰기(저장 · 적용 · 설비 마스터 op)가 탭 잠금을 든 동안의 Space 편집 판정은 그 쓰기를
+    기다리지 않는다 — 기다리면 읽기 답이 쓰기 뒤에야 나가 화면이 그 답을 버린다(적용 바로 뒤
+    저장에서 겹침 알림 EQ-17 이 서지 않았다). 그동안은 찍힘을 걷지 않고 읽어 판정이 같고(잠김),
+    잠금이 풀리면 지금처럼 살아 있는 찍힘으로 판정한다."""
+    import threading
+
+    from capa_simulation.api.equipment_scenarios import _CURRENT_PAIR
+
+    _repository, _setup, api, _draft = _role_changed(tmp_path)
+    api._headers()
+    token = _CURRENT_PAIR.set((OPERATIONS, None))
+    try:
+        context = space_editor.open_context(str(_db(tmp_path)), today=None, as_of=None, basis=None)
+        assert space_editor._edit_mode(context).layout == "locked"
+
+        holding, finish = threading.Event(), threading.Event()
+
+        def writer() -> None:
+            with STORE.tab_lock("", "-"):
+                holding.set()
+                finish.wait(30)
+
+        modes: list[Any] = []
+        held = threading.Thread(target=writer)
+        held.start()
+        assert holding.wait(10)
+        reader = threading.Thread(target=lambda: modes.append(space_editor._edit_mode(context)))
+        reader.start()
+        reader.join(15)
+        waited = reader.is_alive()
+        finish.set()
+        held.join(10)
+        reader.join(15)
+        assert not waited, "읽기가 쓰기의 탭 잠금을 기다렸다"
+        assert [mode.layout for mode in modes] == ["locked"]
+        assert _held_role() == "official"
+    finally:
+        _CURRENT_PAIR.reset(token)
+
+
 def test_an_assumption_group_across_official_floors_is_a_fix_first_line(tmp_path: Path) -> None:
     """가정 세션(배치 차이가 아직 없는 갓 복제 — 공식 자리 빈 dict)에서 공식 층이 다른 호기를 한
     묶음으로 묶는 고침은 「저장하기 전에 고칠 것」 에 오르고 저장을 막는다 — 지금 `_table_errors` 의

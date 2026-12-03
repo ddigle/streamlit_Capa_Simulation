@@ -1048,20 +1048,33 @@ def _edit_mode(context: SpaceContext, draft: SpaceDraft | None = None) -> Any:
     stamped_role=live_layout_role())`)을 도면 상자 토글 · 세션 줄 · 저장 상자가 함께 쓴다. 찍힌
     역할은 그 탭 설비 편집본(설비 마스터와 한 벌)의 살아 있는 찍힘(`space_draft.live_role`)이고,
     편집본을 받지 않은 자리(토글 · 세션 줄)는 이 요청이 이미 연 그 탭 편집본을 본다(같은
-    저장본에서 선 것만). 등급은 서버 판정(`equipment.save`)."""
+    저장본에서 선 것만). 등급은 서버 판정(`equipment.save`).
+
+    같은 탭의 쓰기(저장 · 적용 · 설비 마스터 op)가 탭 잠금을 든 동안의 읽기 요청은 그 쓰기를
+    기다리지 않고 찍힘을 걷지 않은 채 읽기만 한다 — 기다리면 답이 쓰기 뒤에야 나가 화면이 그 답을
+    버린다(적용 바로 뒤 저장이면 저장 안 한 배치의 겹침 알림 `EQ-17` 이 서지 않았다). 걷기는 쓰기 뒤
+    화면이 다시 받는 요청의 몫이다."""
     from capa_simulation.api import space_draft
     from capa_simulation.components.equipment_data_workspace import revision_token
     from capa_simulation.equipment_scenario_activation import space_edit_mode
 
     user, tab = space_draft.who()
+    lock = space_draft.STORE.tab_lock(user, tab)
     # 찍힘을 걷는 판정은 그 탭 편집본을 고쳐 쓴다 — 설비 마스터 op 와 같은 탭 잠금 안에서(다시
-    # 들어가도 됨).
-    with space_draft.STORE.tab_lock(user, tab):
+    # 들어가도 됨 — 잠금을 든 쓰기 안의 부름은 늘 얻는다).
+    owned = lock.acquire(blocking=False)
+    try:
         if draft is None:
             held = space_draft.peek(user, tab)
             if held is not None and held.token == revision_token(context.snapshot):
                 draft = held
-        stamped = space_draft.live_role(draft)
+        if owned:
+            stamped = space_draft.live_role(draft)
+        else:
+            stamped = draft.role if draft is not None else None
+    finally:
+        if owned:
+            lock.release()
     return space_edit_mode(context.session, stamped_role=stamped, can_edit=_can_edit_layout())
 
 
