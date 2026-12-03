@@ -21,7 +21,8 @@
 값도
 싣는다) · `FP_REGISTRY`(등록표 경로 — 비우면 `scripts/fp_registry.json`) · `FP_MODULES_ROOT`(모듈 켬
 회차 — `tests/conftest.py` 가 없는 자리로 돌린 모듈 뿌리를 이 시험 안에서만 다시 켠다. 머리
-`modules` 에 그 판의 정체).
+`modules` 에 그 판의 정체) · `FP_THEME`(dark 면 어둡게 회차 — 화면마다 주소 인자 `theme` 로 그리고
+머리 `theme` 에 적는다. 서버 그림 · 표 색이 테마를 따르는 덩이를 어둡게도 견준다).
 """
 
 from __future__ import annotations
@@ -91,6 +92,10 @@ POPOVER_BLOCK_KEYS: set[str] = set()
 
 class PositionMismatch(AssertionError):
     """등록표가 적은 자리 수와 화면이 다르다 — 표 하나가 더 서면 뒤 번호가 밀리므로 멈춘다."""
+
+
+# 어둡게 회차(`FP_THEME`) — 비면 밝게(기본).
+THEME: str = os.environ.get("FP_THEME", "").strip()
 
 
 @dataclass
@@ -1211,6 +1216,8 @@ def test_capture_screens(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         "tabs": sweep,
         "seconds": report["seconds"],
         "modules": modules,
+        # 어둡게 회차만 적는다(밝게 — 기본 — 판의 머리는 그대로).
+        **({"theme": THEME} if THEME else {}),
     }
     out = Path(os.environ["FP_OUT"])
     out.write_text(
@@ -1265,6 +1272,8 @@ def _capture(
         # 화면마다 새 AppTest(새 세션) — 화면 탭 상한(10)과 앞 화면의 세션 값을 피한다. 캐시는
         # 프로세스에 남는다.
         app = AppTest.from_file(str(APP), default_timeout=600)
+        if THEME:
+            app.query_params["theme"] = THEME
         if tab is not None:
             app.session_state[remembered_tab_key(tab[0])] = tab[1]
         if stem in {s.id for s in registry.screens}:

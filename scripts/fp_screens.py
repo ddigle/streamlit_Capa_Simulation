@@ -6,7 +6,7 @@
     PYTHONPATH=src python scripts/fp_screens.py --sim <사본>/data/capa_simulation.duckdb \\
         --eq <사본>/data/equipment_availability.duckdb --work <임시 폴더> --out <지문.json> \\
         [--today 2026-11-02] [--pages static_capa,home] [--tabs] [--raw] [--keep-values] \\
-        [--modules <모듈 뿌리> [--modules-disabled <끌 id 쉼표 | *>]]
+        [--modules <모듈 뿌리> [--modules-disabled <끌 id 쉼표 | *>]] [--theme dark]
 
 - 등록표(`scripts/fp_registry.json`)에 덩이가 있는 화면을 그려 등록표 id 로 적는다. `--raw` 면
   26화면 전부를
@@ -26,6 +26,9 @@
   쪽(`fp_api.py --modules`)과 같아야 견준다. 사외는 합성 견본(`tests/fixtures/modules` 의
   demo_*)만 쓴다.
   `--modules-disabled` 는 끄는 스위치(`CAPA_MODULES_DISABLED`) 값 — 모두 끈 판(`*`) 등.
+- `--theme dark` — 어둡게 회차. 화면을 주소 인자 `theme=dark` 로 그리고 머리 `theme` 에 적는다
+  (새 서버 쪽 `fp_api.py --theme dark` 와 같아야 견준다). 서버가 테마로 짓는 그림 · 표 색을 어둡게도
+  견준다.
 
 종료 코드는 pytest 의 것(0 통과 · 1 화면 오류 · 위치 어긋남)이다.
 """
@@ -64,6 +67,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--modules", type=Path, help="모듈 켬 회차 — 켤 모듈 뿌리")
     parser.add_argument("--modules-disabled", default="", help="모듈 켬 회차의 끄는 스위치 값")
+    parser.add_argument("--theme", choices=("", "dark"), default="", help="어둡게 회차(dark)")
     return parser.parse_args(argv)
 
 
@@ -89,6 +93,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "FP_REGISTRY": "" if args.registry is None else str(Path(args.registry).resolve()),
             "FP_MODULES_ROOT": "" if args.modules is None else str(Path(args.modules).resolve()),
             "FP_MODULES_DISABLED": str(args.modules_disabled),
+            "FP_THEME": str(args.theme),
             "PYTHONIOENCODING": "utf-8",
             "PYTHONPATH": os.pathsep.join(
                 [str(ROOT / "src"), *filter(None, [os.environ.get("PYTHONPATH", "")])]

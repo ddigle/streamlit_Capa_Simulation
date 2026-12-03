@@ -69,7 +69,7 @@ NAME_SHORT: Final = 8  # 열 이름 · 시트 이름 해시 길이
 # 머리에서 두 판이 같아야 견주는 칸 — 입력(DB 사본 바이트) · 「오늘」 · 모듈 판(모듈 뿌리 파일 ·
 # 끄는 스위치의 정체 — 모듈 켬 회차. 안 켠 판은 두 쪽 모두 없음이라 같다). 조회기간은 두 판 모두
 # 적었을 때만.
-HEADER_MUST_MATCH: Final = ("input", "today", "modules")
+HEADER_MUST_MATCH: Final = ("input", "today", "modules", "theme")
 HEADER_MATCH_WHEN_BOTH: Final = ("period",)
 
 # 알림 표지 가운데 두 판(지금 앱 표지 · 새 서버 응답)이 함께 가져야 할 칸. 매번 다른 칸(`id` ·

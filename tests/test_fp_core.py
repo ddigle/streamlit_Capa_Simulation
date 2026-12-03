@@ -142,6 +142,10 @@ def test_header_mismatch_refuses_to_compare() -> None:
     )
     assert _codes(found) == ["header"]
     assert not fp_core.compare(_manifest(block, period=[202601, 202812]), _manifest(block))
+    # 어둡게 회차(머리 theme)는 두 쪽이 같은 테마일 때만 견준다 — 한쪽만 어둡게면 멈춘다.
+    found = fp_core.compare(_manifest(block, theme="dark"), _manifest(block))
+    assert _codes(found) == ["header"] and "theme" in found[0].line()
+    assert not fp_core.compare(_manifest(block, theme="dark"), _manifest(block, theme="dark"))
 
 
 def test_missing_and_kind_mismatch_are_failures() -> None:

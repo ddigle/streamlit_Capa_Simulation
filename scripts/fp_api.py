@@ -27,6 +27,8 @@
 - `meta.modules` — 서버가 읽은 모듈 판의 정체(모듈 창구 셋만 싣는다 — `internal_modules_view
   .root_identity`). 머리 `modules` 로 옮겨 지금 앱 쪽(`fp_screens.py --modules`)과 견준다. 창구마다
   다르면 멈춘다. 모듈 켬 회차는 `--modules <뿌리>`(손 안 ASGI 판만 — 이 프로세스 환경변수로 켠다).
+- `--theme dark` — 어둡게 회차. 모든 창구에 `theme=dark` 를 싣고 머리 `theme` 에 적는다(지금 앱 쪽
+  `fp_screens.py --theme dark` 와 짝 — 다르면 머리 다름으로 멈춘다).
 - `meta.today` — 서버가 본 업무 오늘. 서버는 아직 질의 `today` 를 쓰지 않는다(R3 ㄷ 전). `--app`
   판은 이 프로세스에서 `fp_today.freeze` 로 얼려 서버가 그 날을 보게 한다. 띄운 서버(`--base-url`)
   는 벽시계라, 서버 오늘이 `--today` 와 다르면 등록표 `today: depends` 덩이를 뜨지 않고(머리
@@ -901,6 +903,12 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--modules-disabled", default=None, help="모듈 켬 회차의 끄는 스위치 값(모두 끔 *)"
     )
+    parser.add_argument(
+        "--theme",
+        choices=("", "dark"),
+        default="",
+        help="어둡게 회차 — 모든 창구에 theme=dark 를 싣는다(지금 앱 쪽 fp_screens --theme 과 짝)",
+    )
     return parser.parse_args(argv)
 
 
@@ -965,6 +973,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             ("from", args.start),
             ("to", args.end),
             ("today", args.today),
+            ("theme", args.theme),
         )
         if value
     }
@@ -998,6 +1007,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         **({"period": [int(part) for part in period]} if period else {}),
         "registry": registry.schema,
         "keep_values": keep,
+        **({"theme": str(args.theme)} if args.theme else {}),
         "views": sorted(done.metas),
         "unavailable": done.unavailable,
         "unregistered": unregistered_header(registry, done),
