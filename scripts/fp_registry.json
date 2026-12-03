@@ -4843,6 +4843,486 @@
      "today": "depends"
     },
     {
+     "id": "available_equipment_status@Summary/unit.alerts",
+     "kind": "alerts",
+     "tab": "Summary",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page",
+      "session": {
+       "equipment_explorer_question": "호기 현황"
+      }
+     },
+     "producer": "Main 호기 현황 › 상태 분포 회차 — 머리 넷 + EQ-20 · EQ-22(report_unit_notices) + EQ-21(report_unconfirmed_units — 오늘 기준) ↔ equipment_main_view.main_blocks",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/main.alerts",
+      "query": {
+       "question": "호기 현황"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/unit.heading",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "heading",
+      "session": {
+       "equipment_explorer_question": "호기 현황"
+      }
+     },
+     "producer": "equipment_explorer._render_result(호기 현황 제목 줄 — render_heading_value 제목)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/unit.heading",
+      "query": {
+       "question": "호기 현황"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/unit.value",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "empty",
+      "session": {
+       "equipment_explorer_question": "호기 현황"
+      }
+     },
+     "producer": "equipment_explorer._render_result(센 호기 수 값 글 — _rows_label) ← simulation_cache.get_equipment_status_as_of",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/unit.value",
+      "query": {
+       "question": "호기 현황"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/unit.value.help",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "help",
+      "of": "설비 마스터 ",
+      "prefix": true,
+      "session": {
+       "equipment_explorer_question": "호기 현황"
+      }
+     },
+     "producer": "equipment_explorer.STATUS_COUNT_HELP(값 글 풍선)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/unit.value",
+      "query": {
+       "question": "호기 현황"
+      },
+      "pick": [
+       "help"
+      ]
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/unit.figure",
+     "kind": "value",
+     "tab": "Summary",
+     "apptest": {
+      "source": "vega_spec",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "호기 현황"
+      }
+     },
+     "producer": "지금 Altair 상태 분포 가로 막대(equipment_explorer._count_chart → st.altair_chart) ↔ equipment_main_view.status_figure(count_chart → vega_charts.altair_payload)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/unit.figure",
+      "query": {
+       "question": "호기 현황"
+      },
+      "vega_spec": true
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/unit.counts",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "호기 현황",
+       "equipment_explorer_expression_상태 분포": "표"
+      }
+     },
+     "producer": "equipment_explorer._render_result(상태 분포 「표」 표현 — _table(counts))",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/unit.counts",
+      "query": {
+       "question": "호기 현황"
+      }
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "상태"
+      ],
+      "index": "hidden",
+      "display": true
+     }
+    },
+    {
+     "id": "available_equipment_status@Summary/unit.list",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "호기 현황",
+       "equipment_explorer_unit_view": "호기 목록"
+      }
+     },
+     "producer": "equipment_explorer._render_result(호기 목록 — _table(status, column_order) 보이는 칸만)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/unit.list",
+      "query": {
+       "question": "호기 현황",
+       "view": "호기 목록"
+      }
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "설비명"
+      ],
+      "index": "hidden",
+      "display": true,
+      "column_order": true
+     }
+    },
+    {
+     "id": "available_equipment_status@Summary/unit.list.alerts",
+     "kind": "alerts",
+     "tab": "Summary",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page",
+      "session": {
+       "equipment_explorer_question": "호기 현황",
+       "equipment_explorer_unit_view": "호기 목록"
+      }
+     },
+     "producer": "Main 호기 현황 › 호기 목록 회차 — 상태 분포와 같은 차례(EQ-21 포함)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/main.alerts",
+      "query": {
+       "question": "호기 현황",
+       "view": "호기 목록"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/lifecycle.alerts",
+     "kind": "alerts",
+     "tab": "Summary",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page",
+      "session": {
+       "equipment_explorer_question": "호기 현황",
+       "equipment_explorer_unit_view": "생애주기 일정"
+      }
+     },
+     "producer": "Main 호기 현황 › 생애주기 일정 회차 — 머리 넷 + EQ-20 · EQ-22(EQ-21 은 내지 않음 — alerts.flush)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/main.alerts",
+      "query": {
+       "question": "호기 현황",
+       "view": "생애주기 일정"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/lifecycle.heading",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "heading",
+      "session": {
+       "equipment_explorer_question": "호기 현황",
+       "equipment_explorer_unit_view": "생애주기 일정"
+      }
+     },
+     "producer": "equipment_explorer._render_result(「#### 호기별 생애주기 일정」)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/lifecycle.heading",
+      "query": {
+       "question": "호기 현황",
+       "view": "생애주기 일정"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/lifecycle.figure",
+     "kind": "figure",
+     "tab": "Summary",
+     "apptest": {
+      "source": "figure",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "호기 현황",
+       "equipment_explorer_unit_view": "생애주기 일정"
+      }
+     },
+     "producer": "equipment_lifecycle_gantt.build_equipment_lifecycle_gantt(get_lifecycle_gantt_spans — 40행 · 오늘 선)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/lifecycle.figure",
+      "query": {
+       "question": "호기 현황",
+       "view": "생애주기 일정"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/lifecycle.more",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "empty",
+      "session": {
+       "equipment_explorer_question": "호기 현황",
+       "equipment_explorer_unit_view": "생애주기 일정"
+      }
+     },
+     "producer": "equipment_lifecycle_gantt.render_equipment_lifecycle_gantt(자른 줄 「40행까지 · n행 더 있음」)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/lifecycle.more",
+      "query": {
+       "question": "호기 현황",
+       "view": "생애주기 일정"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/lifecycle.more.help",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "help",
+      "of": "40행까지",
+      "prefix": true,
+      "session": {
+       "equipment_explorer_question": "호기 현황",
+       "equipment_explorer_unit_view": "생애주기 일정"
+      }
+     },
+     "producer": "render_equipment_lifecycle_gantt(자른 줄 풍선)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/lifecycle.more",
+      "query": {
+       "question": "호기 현황",
+       "view": "생애주기 일정"
+      },
+      "pick": [
+       "help"
+      ]
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/inactive.alerts",
+     "kind": "alerts",
+     "tab": "Summary",
+     "apptest": {
+      "source": "alerts",
+      "scope": "page",
+      "session": {
+       "equipment_explorer_question": "비가동 호기"
+      }
+     },
+     "producer": "Main 비가동 호기 회차 — 머리 넷 + EQ-20 · EQ-22(EQ-21 없음)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/main.alerts",
+      "query": {
+       "question": "비가동 호기"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/inactive.heading",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "heading",
+      "session": {
+       "equipment_explorer_question": "비가동 호기"
+      }
+     },
+     "producer": "equipment_explorer._render_result(「#### 비가동 호기 · 기준일 · n대」) ← simulation_cache.get_inactive_equipment",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/inactive.heading",
+      "query": {
+       "question": "비가동 호기"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/inactive.table",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "비가동 호기"
+      }
+     },
+     "producer": "equipment_explorer._render_result(기준일 시점 — _table(inactive, _INACTIVE_COLUMNS) 보이는 칸만)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/inactive.table",
+      "query": {
+       "question": "비가동 호기"
+      }
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "설비명"
+      ],
+      "index": "hidden",
+      "display": true,
+      "column_order": true
+     }
+    },
+    {
+     "id": "available_equipment_status@Summary/inactive.month.heading",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "heading",
+      "session": {
+       "equipment_explorer_question": "비가동 호기",
+       "equipment_explorer_inactive_view": "그 달 전체"
+      }
+     },
+     "producer": "equipment_explorer._render_result(「#### 비가동 호기 · YYYY-MM 달 전체 · n대」) ← simulation_cache.get_inactive_equipment_month",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/inactive.heading",
+      "query": {
+       "question": "비가동 호기",
+       "view": "그 달 전체"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/inactive.month.help",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "help",
+      "of": "비가동 호기 · ",
+      "prefix": true,
+      "session": {
+       "equipment_explorer_question": "비가동 호기",
+       "equipment_explorer_inactive_view": "그 달 전체"
+      }
+     },
+     "producer": "equipment_explorer.INACTIVE_MONTH_HELP(구획 제목 풍선)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/inactive.heading",
+      "query": {
+       "question": "비가동 호기",
+       "view": "그 달 전체"
+      },
+      "pick": [
+       "help"
+      ]
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/inactive.month.table",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "비가동 호기",
+       "equipment_explorer_inactive_view": "그 달 전체"
+      }
+     },
+     "producer": "equipment_explorer._render_result(그 달 전체 — _table(inactive, _INACTIVE_MONTH_COLUMNS) 보이는 칸만)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/inactive.table",
+      "query": {
+       "question": "비가동 호기",
+       "view": "그 달 전체"
+      }
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "설비명"
+      ],
+      "index": "hidden",
+      "display": true,
+      "column_order": true
+     }
+    },
+    {
      "id": "available_equipment_status/master.loader",
      "kind": "value",
      "apptest": {
@@ -6779,6 +7259,10 @@
   "available_equipment_status@Summary/gap.mark": "호기 없음 표지(고정 글 + 풍선)",
   "available_equipment_status@Summary/gap.error": "「데이터 Error」 마크(글은 EQ-09 사건 알림으로)",
   "available_equipment_status@Summary/gap.sheet.frame": "시트 틀 치수(라벨 · 달 칸 px · 스크롤바) · 범위 지문 · 고른 칸",
-  "available_equipment_status@Summary/gap.units.files": "호기 목록 내려받기 파일 이름"
+  "available_equipment_status@Summary/gap.units.files": "호기 목록 내려받기 파일 이름",
+  "available_equipment_status@Summary/main.ask": "고른 볼 내용 · 보기 · 기준일과 그 보기가 쓰는 조건 칸(되받기 — 화면 꼴)",
+  "available_equipment_status@Summary/main.error": "결과 자리 오류 글(조회일 거꾸로 · 설비 조회 결과를 그리지 못함) — 서버 시험 test_web_equipment_main 이 지킴",
+  "available_equipment_status@Summary/lifecycle.empty": "빈 결과 한 줄(고정 글) — 서버 시험 test_web_equipment_main 이 지킴",
+  "available_equipment_status@Summary/inactive.empty": "빈 결과 한 줄(고정 글 둘) — 서버 시험 test_web_equipment_main 이 지킴"
  }
 }

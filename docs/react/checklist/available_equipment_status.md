@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/available_equipment_status.py` · 주소 `available_equipment_status`
-- 항목 473(확신 상 56 · 중 259 · 하 158) · 화면에서 찾을 것이 있는 항목 325 · 손으로 볼 항목 99 · 찾을 것 1068(화면 글 · 요소 867)
+- 항목 474(확신 상 56 · 중 259 · 하 159) · 화면에서 찾을 것이 있는 항목 325 · 손으로 볼 항목 100 · 찾을 것 1068(화면 글 · 요소 867)
 - 기계용: [`available_equipment_status.json`](available_equipment_status.json)
 
 ## UI-ACC-02 · 좁은 폭에서는 줄이고 · 합치고 · 쌓는다
@@ -1938,3 +1938,5 @@
   - 끝이 같음 「대 제외」 — short
   - 손으로 봄 — 못 푼 기대 `AVAILABLE_EQUIPMENT_STATUS.href`(코어 글을 풀지 못함)
   - 안 보임 「tab」 (소스 조각)
+- [ ] 같은 표 · 같은 기준일로 지금 탐색기가 그린 표(보이는 칸 `column_order` · 칸 글)와 제목 글이 새 서버 덩이와 같다. — `tests/test_web_equipment_main.py::test_the_table_and_heading_are_what_the_current_explorer_draws` · 확신 하
+  - 손으로 봄(위 문장으로)

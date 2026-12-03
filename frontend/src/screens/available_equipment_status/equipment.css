@@ -290,6 +290,10 @@
   font-size: var(--st-font-sizes-sm);
   color: var(--capa-text-muted);
 }
+/* 「push」 값 글(지금 render_heading_value — VALUE_END_STYLE margin-left:auto)은 좁은 창에서도 줄 오른쪽 끝(아래 좁은 창 규칙보다 앞섬). */
+.eq-heading-value.eq-heading-push {
+  margin-left: auto;
+}
 .eq-filters {
   display: flex;
   align-items: center;

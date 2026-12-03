@@ -21,11 +21,14 @@ export const TEXT = {
   expression: '표현',
   questions: ['가용대수', '호기 현황', '비가동 호기', 'Qual 일정', '단계 전환'],
   availabilityViews: ['주차별 추이', '공정별 내역'],
+  unitViews: ['상태 분포', '호기 목록', '생애주기 일정'],
+  inactiveViews: ['기준일 시점', '그 달 전체'],
   expressions: ['차트', '표'],
-  // 이 판(웨이브 2)에서 옮긴 볼 내용은 가용대수 하나 — 나머지는 다음 웨이브(open_points).
+  // 아직 옮기지 않은 볼 내용의 자리(옮긴 볼 내용 — MainUnits.QUESTION_VIEWS).
   notYet: '이 볼 내용은 다음 판에서 옮깁니다 — 연결 대기',
   card: '설비 조회 조건',
   period: '조회일',
+  asOf: '기준일',
   process: '공정소분류',
   processPlaceholder: '전체 공정 · 검색 가능',
   all: '전체',

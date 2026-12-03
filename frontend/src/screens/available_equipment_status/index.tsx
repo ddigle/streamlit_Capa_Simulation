@@ -27,6 +27,7 @@ import {
 import { ScreenTabs, SettingsBox } from './controls.tsx'
 import { CutoffDialog } from './CutoffDialog.tsx'
 import { GapConditions, GapMain } from './Gap.tsx'
+import { useMainAsk, useMainView } from './MainUnits.tsx'
 import { Master } from './Master.tsx'
 import { Preference } from './Preference.tsx'
 import { SummaryConditions, SummaryMain } from './Summary.tsx'
@@ -69,6 +70,10 @@ export default function AvailableEquipmentStatus() {
   const [gapPicks, setGapPicks] = useScreenValue<GapPicks>(SCREEN, 'gap', GAP_EMPTY)
   const gapQuery = gapSearch(source, explore, gapPicks, theme)
   const gapView = useGapView(gapQuery, resolved && gap)
+  // Main 의 호기 현황 · 비가동 호기는 따로 부른다 — Main 이 보이고 그 볼 내용을 고른 동안만(지금 앱도 숨은 Main 은 셈하지 않는다).
+  const mainAsk = useMainAsk(explore)
+  const mainOn = tab === 'summary' && summaryTab === 'main' && mainAsk !== null
+  const mainView = useMainView(source, explore, mainAsk, theme, resolved && mainOn)
 
   // 한 번 연 탭은 살려 둔다 — 고를 때 「본 탭」 에 더한다.
   const setTab = useCallback(
@@ -81,11 +86,12 @@ export default function AvailableEquipmentStatus() {
 
   // 그 탭이 그린 회차의 상태 알림(지금 화면 차례) — 같은 지문은 껍데기가 걸러 알림창이 다시 뜨지 않는다.
   useEffect(() => {
+    const main = mainOn ? block<{ items: AlertNote[] }>(mainView.data, `${SCREEN}@Summary/main.alerts`)?.items : undefined
     const notes = gap
       ? (block<{ items: AlertNote[] }>(gapView.data, `${SCREEN}@Summary/gap.alerts`)?.items ?? [])
-      : (block<{ items: AlertNote[] }>(data, ALERT_BLOCK[tab])?.items ?? [])
+      : (main ?? block<{ items: AlertNote[] }>(data, ALERT_BLOCK[tab])?.items ?? [])
     alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
-  }, [data, gapView.data, tab, gap])
+  }, [data, gapView.data, mainView.data, mainOn, tab, gap])
 
   const markDirty = useCallback(
     (which: TabId) => (value: boolean) => setDirty((current) => (current[which] === value ? current : { ...current, [which]: value })),
@@ -123,6 +129,8 @@ export default function AvailableEquipmentStatus() {
       </div>
     )
   }
+  // 읽기 실패 — 그 탭 따로 창구(Static 대비 일정 · Main 호기 현황 · 비가동 호기)가 먼저, 다음 화면 값 묶음.
+  const failed = gap && gapView.isError ? gapView.error : mainOn && mainView.isError ? mainView.error : view.isError ? view.error : null
 
   return (
     <div className="eq-screen" data-testid="available-equipment-status">
@@ -131,11 +139,9 @@ export default function AvailableEquipmentStatus() {
       {tab === 'summary' && summaryTab === 'main' ? <SummaryConditions data={data} explore={explore} setExplore={setExplore} /> : null}
       {gap ? <GapConditions data={gapView.data} explore={explore} setExplore={setExplore} picks={gapPicks} setPicks={setGapPicks} /> : null}
       <CutoffDialog open={dialog} onClose={() => setDialog(false)} />
-      {view.isError || (gap && gapView.isError) ? (
+      {failed ? (
         <div className="capa-data-error" role="alert">
-          {((gap && gapView.isError ? gapView.error : view.error) instanceof ApiError
-            ? ((gap && gapView.isError ? gapView.error : view.error) as ApiError).detail
-            : null) ?? TEXT.failed}
+          {(failed instanceof ApiError ? failed.detail : null) ?? TEXT.failed}
         </div>
       ) : null}
       <ScreenTabs items={TABS} value={tab} onChange={setTab} label={TITLE} dots={dots} testId="equipment_active_tab" />
@@ -155,7 +161,7 @@ export default function AvailableEquipmentStatus() {
               testId="equipment_summary_tab"
             />
             {summaryTab === 'main' ? (
-              <SummaryMain data={data} loading={view.isFetching} theme={theme} />
+              <SummaryMain data={data} loading={view.isFetching} theme={theme} main={mainView.data} mainLoading={mainView.isFetching} />
             ) : (
               <GapMain data={gapView.data} loading={gapView.isFetching} picks={gapPicks} setPicks={setGapPicks} search={gapQuery} />
             )}

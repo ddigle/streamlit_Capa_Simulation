@@ -197,15 +197,16 @@ export function SettingsBox(props: { label: string; help: string; onOpen: () => 
   )
 }
 
-/** 결과 제목 줄 — 제목(h4)과 오른쪽 끝 작은 값 글(render_heading_value). 자리가 모자라면 값 글이 다음 줄 오른쪽으로 내려간다. */
-export function HeadingValue(props: { title: string; value?: string | null; icon?: string | null; help?: string | null }) {
+/** 결과 제목 줄 — 제목(h4)과 오른쪽 끝 작은 값 글(render_heading_value). 자리가 모자라면 값 글이 다음 줄 오른쪽으로 내려간다.
+ *  `push` 는 지금 「push」 값 글(VALUE_END_STYLE — 좁은 창에서도 줄 오른쪽 끝)이다. */
+export function HeadingValue(props: { title: string; value?: string | null; icon?: string | null; help?: string | null; push?: boolean }) {
   return (
     <div className="eq-heading-row">
       <h4 className="eq-heading" title={props.help ?? undefined}>
         {props.icon ? <Icon name={props.icon} /> : null}
         <span>{props.title}</span>
       </h4>
-      {props.value ? <span className="eq-heading-value">{props.value}</span> : null}
+      {props.value ? <span className={props.push ? 'eq-heading-value eq-heading-push' : 'eq-heading-value'}>{props.value}</span> : null}
     </div>
   )
 }

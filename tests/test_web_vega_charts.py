@@ -7,8 +7,9 @@
 1. 명세는 지금 앱 그림 칸이 싣는 명세와 같다 — Streamlit 1.63 의 같은 손질
    (`_convert_altair_to_vega_lite_spec` · `_prepare_vega_lite_spec` · `_marshall_chart_data` ·
    `_stabilize_vega_json_spec`)을 거친 명세와 자료 이름만 빼고 글자째 같다.
-2. 가용설비 주차 막대는 지금 화면 함수(`equipment_explorer._availability`)가
-   `st.altair_chart` 에 넘기는 그림과 같은 그림이다(밝게 · 어둡게 — 토큰 색은 그 테마로).
+2. 가용설비 주차 막대 · 호기 현황 상태 분포 막대는 지금 화면 함수
+   (`equipment_explorer._availability` · `_count_chart`)가 `st.altair_chart` 에 넘기는 그림과 같은
+   그림이다(밝게 · 어둡게 — 토큰 색은 그 테마로).
 3. 테마 설정의 바탕 · 제목 색 · 범주 색은 `.streamlit/config.toml` 값이다(지금 앱이 vega-embed 에
    넘긴 값을 뜬 것 — 설정이 바뀌면 다시 떠야 한다).
 4. 그림 덩이의 설정(`config` — 잎 전부) · 아래 여백(`chart.padding_bottom`) · 부름 꼴
@@ -31,6 +32,7 @@ import pytest
 import streamlit as st
 
 from capa_simulation.api import available_equipment_view as view
+from capa_simulation.api import equipment_main_view as main
 from capa_simulation.api import vega_charts
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -44,6 +46,18 @@ def _trend(weeks: int = 3) -> pd.DataFrame:
             "Weeknum": [f"26-W{45 + i}" for i in range(weeks)],
             "가용대수": [10.5 + i for i in range(weeks)],
             "비가동대수": [1.0, 0.0, 2.25][:weeks],
+        }
+    )
+
+
+def _counts() -> pd.DataFrame:
+    """호기 현황 상태 분포 자료(지금 `_render_result` 의 counts 꼴 — 상태 차례 · 설비대수)."""
+    from capa_simulation.services.equipment_contract import EQUIPMENT_STATUSES
+
+    return pd.DataFrame(
+        {
+            "상태": list(EQUIPMENT_STATUSES),
+            "설비대수": [float(index) + 0.5 for index in range(len(EQUIPMENT_STATUSES))],
         }
     )
 
@@ -141,6 +155,40 @@ def test_the_weekly_chart_is_the_chart_the_current_page_draws(
     theirs, their_names = _streamlit_marshalled(current)
     payload = view.weekly_figure(trend, mode)
     assert _named(payload["spec"], list(payload["datasets"])) == _named(theirs, their_names)
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_the_status_bar_is_the_chart_the_current_page_draws(
+    mode: Literal["light", "dark"], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """호기 현황 › 상태 분포 — 지금 `_count_chart` 가 `st.altair_chart` 에 넘긴 그림(그 테마의
+    상태색)과 새 서버 그림이 Streamlit 이 그림 칸에 싣는 명세로 같다. 범례 없음(`legend=None`)도
+    그대로 간다."""
+    from capa_simulation.api import figures
+    from capa_simulation.components import equipment_explorer
+    from capa_simulation.design import tokens
+
+    drawn: list[Any] = []
+    calls: list[dict[str, Any]] = []
+
+    def record(chart: Any, **kwargs: Any) -> None:
+        drawn.append(chart)
+        calls.append(kwargs)
+
+    monkeypatch.setattr(st, "altair_chart", record)
+    figures.build_in_mode(
+        mode,
+        lambda: equipment_explorer._count_chart(_counts(), "상태", tokens.EQUIPMENT_STAGE_COLORS),
+    )
+    (current,) = drawn
+    assert calls == [{"width": "stretch"}]
+    theirs, their_names = _streamlit_marshalled(current)
+    payload = main.status_figure(_counts(), mode)
+    assert _named(payload["spec"], list(payload["datasets"])) == _named(theirs, their_names)
+    assert payload["spec"]["encoding"]["color"]["legend"] is None
+    (rows,) = payload["datasets"].values()
+    assert [row["설비대수"] for row in rows] == _counts()["설비대수"].tolist()
+    assert payload["chart"]["theme"] == mode
 
 
 def _config_toml() -> dict[str, dict[str, str]]:
@@ -287,13 +335,21 @@ def test_the_embed_capture_belongs_to_this_streamlit_and_theme_settings() -> Non
     assert vega_charts.EMBED_OPTIONS["ast"] is True
 
 
+# 서버가 짓는 Altair 그림 덩이마다(가용설비 Main — 주차 막대 · 호기 현황 상태 분포 막대).
+CHARTS: dict[str, Any] = {
+    "weekly": lambda mode: view.weekly_figure(_trend(), mode),
+    "status": lambda mode: main.status_figure(_counts(), mode),
+}
+
+
+@pytest.mark.parametrize("chart", sorted(CHARTS))
 @pytest.mark.parametrize("mode", MODES)
 def test_the_chart_settings_equal_the_browser_capture_of_the_current_app(
-    mode: Literal["light", "dark"],
+    mode: Literal["light", "dark"], chart: str
 ) -> None:
     """서버 그림 덩이의 설정 잎 전부 · 아래 여백 · 부름 꼴이 지금 앱 브라우저가 vega-embed 에 넘긴
     값과 같다 — `STREAMLIT_VEGA_CONFIG` 를 두 번 부르는 견줌이 아니다."""
-    payload = view.weekly_figure(_trend(), mode)
+    payload = CHARTS[chart](mode)
     assert payload["chart"]["theme"] == mode
     assert _against_capture(payload, mode) == []
 

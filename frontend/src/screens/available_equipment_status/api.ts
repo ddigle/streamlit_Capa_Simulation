@@ -16,6 +16,8 @@ export type ExploreQuery = {
   end: string | null
   processes: readonly string[]
   filters: Readonly<Record<string, readonly string[]>>
+  /** 기준일(지금 AS_OF_KEY) — 비우면 서버 업무 오늘. */
+  asOf?: string | null
 }
 
 export type ViewData = { blocks: Blocks; meta: Meta & { equipment?: Record<string, unknown> } }

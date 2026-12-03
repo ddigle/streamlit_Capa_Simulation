@@ -255,6 +255,14 @@ def _table(element: Any, spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Blo
         # 화면이 감춘 행 이름표(`hide_index=True`)는 견주지 않는다 — 새 서버 표는 이름표가 없다.
         frame = frame.reset_index(drop=True)
         styled = None if styled is None else styled.reset_index(drop=True)
+    order = [str(name) for name in getattr(element.proto, "column_order", ())]
+    if spec.normalize.get("column_order") and order:
+        # 화면 표는 `column_order` 칸만 그 차례로 그린다(AppTest 값은 받은 틀 전부) — 새 서버 표는
+        # 보이는 칸만 싣는다(가용설비 Main 호기 목록 · 비가동 호기).
+        frame = frame.loc[:, [name for name in order if name in frame.columns]]
+        styled = (
+            None if styled is None else styled.loc[:, [n for n in order if n in styled.columns]]
+        )
     display = None
     missing = None
     if spec.normalize.get("display"):
