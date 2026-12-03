@@ -961,3 +961,27 @@ def test_a_loaded_revision_brings_its_preset_conditions_and_keeps_its_legacy_thr
     assert (saved.secure_threshold, saved.warning_threshold) == (1.2, 1.05)
     assert (saved.start_month, saved.end_month) == (202602, 202607)
     assert saved.included_processes == (options[0],)
+
+
+def test_the_popup_group_buttons_carry_only_processes_of_this_period(scene: Scene) -> None:
+    """test_home_page::test_a_process_group_button_leaves_processes_outside_this_period_as_they_were
+    의 서버 몫 — 공정 필터 팝업 재료의 그룹 단추는 그룹 공정 가운데 이번 선택지 안 것만 싣고(숨은
+    FRONT 공정은 빠짐), 판정 대상 `applied` 는 세션 값에만 남은 켜진 공정을 그대로 싣는다(화면
+    「적용」 이 그 공정을 붙인다 — 누름 뒤 값은 화면 시험 HomeHidden.test.tsx)."""
+    from test_home_page import _save_process_groups
+
+    options = list(_view(scene.app)["resolved"]["include"])
+    hidden_on, hidden_front = "DEMO_HIDDEN_ON", "DEMO_HIDDEN_FRONT"
+    _save_process_groups(
+        scene.database,
+        [(options[1], "FRONT"), (hidden_front, "FRONT"), (options[0], "PKG"), (hidden_on, "PKG")],
+    )
+    query = _q(include=[*options, hidden_on], seen=[*options, hidden_on])
+    response = http(scene.app, "GET", f"/api/v1/views/home/process-filter?{query}")
+    assert response.status == 200, response.body[:400]
+    picker = json.loads(response.body)["data"]["blocks"]["home/process_filter"]
+    buttons = {item["group"]: item["members"] for item in picker["group_buttons"]}
+    assert buttons == {"FRONT": [options[1]], "PKG": [options[0]]}
+    assert picker["applied"][-1] == hidden_on
+    assert set(picker["applied"]) == {*options, hidden_on}
+    assert hidden_on not in picker["included"] and hidden_on not in picker["options"]
