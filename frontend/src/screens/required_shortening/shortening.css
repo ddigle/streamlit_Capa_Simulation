@@ -606,10 +606,11 @@
   gap: 12px;
   align-items: end;
 }
+/* 위젯 이름 + 칸 — 지금 위젯 이름 칸(최소 1.5rem · 아래 0.25rem · 줄 높이 1.6) 아래 칸(최소 높이 2.5rem). */
 .shk-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0.25rem;
   min-width: 0;
   font-size: var(--st-font-sizes-sm);
 }
@@ -617,7 +618,9 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  min-height: 1.5rem;
   font-size: var(--st-font-sizes-sm);
+  line-height: 1.6;
   color: var(--capa-text);
 }
 .shk-help {
@@ -628,7 +631,7 @@
 }
 .shk-select,
 .shk-input {
-  height: 40px;
+  height: var(--st-min-element-height);
   border: 1px solid var(--capa-border);
   border-radius: var(--st-base-radius, 8px);
   background: var(--st-secondary-background-color, var(--capa-surface-classification));
@@ -663,6 +666,7 @@
   border: var(--capa-bar-outline-width) solid var(--st-sidebar-border-color);
   background: var(--capa-segment-background);
   color: var(--st-sidebar-text-color);
+  line-height: 1.6;
   font: inherit;
   font-size: var(--st-font-sizes-sm);
   font-weight: 400;
@@ -820,6 +824,11 @@
   gap: 10px;
   padding: 8px 0;
 }
+/* 사이드바 카드 안 — 지금 확장 패널 몸 안 세로 블록(틈 0.42rem · 몸 안 여백은 카드가 둔다). */
+.capa-card-body > .shk-dialog-section {
+  gap: 0.42rem;
+  padding: 0;
+}
 .shk-dialog-section h4 {
   display: flex;
   align-items: center;
@@ -883,10 +892,20 @@
   background: var(--st-red-background-color, var(--capa-surface-classification));
   color: var(--st-red-text-color, var(--capa-text));
 }
+/* 사이드바 팝업 상자 묶음 — 상자 사이는 사이드바 세로 블록 틈(0.42rem), 상자는 지금 _dialog_box_style(모서리 0.5rem · 테두리색 ·
+   안 여백 0.25rem 0.85rem · 틈 0.5rem). */
 .shk-settings-box {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0.42rem;
+}
+.shk-settings-box > .capa-card {
+  border-color: var(--capa-border);
+  border-radius: 0.5rem;
+}
+.shk-settings-box > .capa-card > .capa-card-head {
+  gap: 0.5rem;
+  padding-inline: 0.85rem;
 }
 .shk-settings-box > .capa-button {
   width: 100%;

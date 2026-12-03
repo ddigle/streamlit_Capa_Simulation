@@ -4,23 +4,26 @@
 
 /* ---------------------------------------------------------------- 사이드바 상자(지금 settings_box — 조건 카드와 같은 면 · 오른쪽 끝 ⇕) */
 .hs-settings-box {
-  border-radius: var(--st-base-radius);
+  border-radius: 0.5rem;
   background: var(--capa-nav-control-tint);
 }
 .hs-settings-box[data-pending] {
   box-shadow: inset 3px 0 0 var(--capa-pending-mark);
 }
+/* 지금 sidebar_style._dialog_box_style — 전폭 단추(최소 2.5rem · 1px 테두리 · 모서리 0.5rem · 안 여백 0.25rem 0.85rem · 틈 0.5rem ·
+   글 1rem/700 줄 높이 1.6). */
 .hs-settings-button {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
   width: 100%;
-  min-height: 36px;
-  padding: 6px 12px;
-  border: 0;
+  min-height: var(--st-min-element-height);
+  padding: 0.25rem 0.85rem;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: inherit;
   background: transparent;
   font-weight: 700;
+  line-height: var(--st-button-line-height);
   text-align: left;
   cursor: pointer;
 }

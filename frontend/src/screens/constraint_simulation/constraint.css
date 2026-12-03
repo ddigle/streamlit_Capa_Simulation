@@ -94,16 +94,18 @@
 }
 
 /* ---------------------------------------------------------------- 입력 칸(사이드바 카드) */
+/* 위젯 이름 + 칸 — 지금 위젯 이름 칸(최소 1.5rem · 아래 0.25rem · 줄 높이 1.6) 아래 칸(최소 높이 2.5rem). */
 .cs-field {
   display: grid;
-  gap: 4px;
+  gap: 0.25rem;
   margin: 8px 0;
 }
 .cs-label {
   display: flex;
   align-items: center;
-  min-height: 20px;
+  min-height: 1.5rem;
   font-size: var(--st-font-sizes-sm);
+  line-height: 1.6;
   color: var(--capa-text);
 }
 .cs-select,
@@ -113,7 +115,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 40px;
+  min-height: var(--st-min-element-height);
   border: var(--capa-bar-outline-width) solid var(--st-border-color);
   border-radius: var(--st-base-radius);
   background: var(--capa-surface);
@@ -273,15 +275,17 @@
 .cs-segmented {
   display: inline-flex;
 }
+/* st.segmented_control 칸 — 지금 최소 2rem · 안 여백 0.25rem 1rem · 줄 높이 1.6. */
 .cs-segment {
   position: relative;
-  min-height: 32px;
-  padding: 0 12px;
+  min-height: 2rem;
+  padding: 0.25rem 1rem;
   border: var(--capa-bar-outline-width) solid var(--st-border-color);
   background: var(--capa-segment-background);
   color: var(--capa-text);
   font: inherit;
   font-size: var(--st-font-sizes-sm);
+  line-height: 1.6;
   cursor: pointer;
 }
 .cs-segment + .cs-segment {

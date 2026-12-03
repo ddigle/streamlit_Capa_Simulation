@@ -231,18 +231,21 @@
 }
 
 /* 사이드바 설정 상자 — 상자 자체가 전폭 단추, 오른쪽 끝 ⇕ */
+/* 지금 sidebar_style._dialog_box_style — 전폭 단추(최소 2.5rem · 모서리 0.5rem · 안 여백 0.25rem 0.85rem · 틈 0.5rem · 줄 높이 1.6). */
 .eq-settings-box {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
   width: 100%;
-  padding: 0.55rem 0.75rem;
+  min-height: var(--st-min-element-height);
+  padding: 0.25rem 0.85rem;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: 10px;
+  border-radius: 0.5rem;
   background: var(--capa-nav-control-tint, var(--capa-surface));
   color: var(--capa-text);
   font: inherit;
   font-weight: 600;
+  line-height: var(--st-button-line-height);
   cursor: pointer;
 }
 .eq-settings-box:hover {
