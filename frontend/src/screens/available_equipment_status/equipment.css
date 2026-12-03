@@ -350,7 +350,17 @@
   font-weight: 400;
 }
 
-/* Cut-off 팝업 */
+/* Cut-off 팝업 — 지금 st.dialog(width="large") 폭 80rem · 창 위에서 3rem, 상자 제목(#### 꼴)은 한글 글꼴 0.75rem · 600 · 줄 높이 1.2(실측). */
+.eq-dialog {
+  width: min(80rem, calc(100vw - 32px));
+  margin-top: 3rem;
+}
+.eq-dialog .eq-heading {
+  font-family: var(--capa-font-family);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
 .eq-dialog .capa-dialog-body {
   display: grid;
   gap: 0.6rem;
