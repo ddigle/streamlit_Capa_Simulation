@@ -7,9 +7,10 @@ import type { ReactNode } from 'react'
 import type { Theme } from '../state/app.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { Icon } from '../ui/Icon.tsx'
+import type { HeaderLines } from './headerLines.ts'
 
 export function HeaderBand(props: {
-  lines: { top: string; bottom: string } | undefined
+  lines: HeaderLines | undefined
   /** 안 읽은 수와 그 가운데 가장 무거운 단계(배지 색 — 지금 badgeOf · data-level). */
   alarm: { label: string; aria: string; unread: number; level?: string | null }
   /** 공용 공정 칩(맨 왼쪽) · 변경 칩(Guide 왼쪽). */
@@ -33,7 +34,16 @@ export function HeaderBand(props: {
       </button>
       <div className="capa-header-lines" data-key="app_header">
         <div className="capa-header-top">{props.lines?.top ?? ''}</div>
-        <div className="capa-header-bottom">{props.lines?.bottom ?? ''}</div>
+        <div className="capa-header-bottom">
+          {props.lines?.narrow ? (
+            <>
+              <span className="capa-header-wide">{props.lines.bottom}</span>
+              <span className="capa-header-narrow">{props.lines.narrow}</span>
+            </>
+          ) : (
+            (props.lines?.bottom ?? '')
+          )}
+        </div>
       </div>
       <div className="capa-toolbar" role="toolbar">
         {props.processChip}

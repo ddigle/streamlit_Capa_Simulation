@@ -701,6 +701,18 @@ a.capa-button {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 설비 시나리오 꼬리가 붙은 아래 줄 — 좁은 창(1280px 미만)은 꼬리 먼저 쓴 줄(지금 _EQUIPMENT_TAIL_FIRST_RULE). */
+.capa-header-narrow {
+  display: none;
+}
+@media (max-width: 1279.98px) {
+  .capa-header-bottom .capa-header-wide {
+    display: none;
+  }
+  .capa-header-bottom .capa-header-narrow {
+    display: inline;
+  }
+}
 .capa-toolbar {
   display: flex;
   gap: 8px;
