@@ -352,11 +352,11 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "코드",
+   "evidence": "지문(셋째 표본 stop, worklog/react-trial/w7-f3-sample/fp/compare-g1b3.txt — load_conversion@PKG PLAN/alerts · load_conversion/alerts) · 서버 시험(tests/test_web_production_plan.py) · 브라우저(새 앱 8714 — worklog/react-trial/w7-f3-sample/out/sc3-stop.json · /tmp/claude-1000/-home-aliba-projects-streamlit-project/5c7226d8-5d05-49bb-bac2-00902bcee256/scratchpad/react-trial/w7-f3-sample/sc3/wl-plan-pkg.png · wl-plan-yield.png)",
    "id": "test_load_conversion_plan_apply::test_a_yield_source_that_cannot_build_a_table_stops_only_the_yield_tab",
    "confidence": "중",
    "verdict": "통과",
-   "note": "수율 표를 못 세우면 그 탭만 멈춤 글 · ST-20(grid_open stopped), PKG PLAN 은 섬",
+   "note": "7차 f3-sample 장면 — 수율 키 겹침 표본에서 수율 탭만 멈춤 글 · ST-20, PKG PLAN 탭은 작업 줄(apply_pkg_plan_changes · open_plan_paste · 「⋯」) · 그리드가 서고 수율 단추(apply_yield_changes · open_yield_paste) 없음. 지금 앱처럼 어느 탭을 열든 수율 멈춤 ST-20 이 화면 알림에 선다(환산 탭은 ST-05 앞 — 7차에 고침, 전에는 수율 탭에만)",
    "sentence": "연결 키가 겹쳐 수율 표를 세울 수 없으면 수율 탭에만 오류가 뜨고 PKG PLAN 은 선다."
   },
   {

@@ -3,10 +3,10 @@
  "scope": "필요 단축 일정 124항목 전부 + _shared 가운데 이 화면 시험 35 — 브라우저(머리 없는 Chrome) · 서버 시험(tests/test_web_required_shortening.py · test_web_shortening_tools.py) · 지문(첫 화면 12/12 · 진척 비교 9/9 · 이행 지연 판 10/10) 근거",
  "summary": {
   "부분": 2,
-  "장면": 13,
+  "장면": 12,
   "장치": 16,
   "다른 화면": 36,
-  "통과": 71,
+  "통과": 72,
   "코드": 21
  },
  "rows": [
@@ -21,11 +21,11 @@
   },
   {
    "owner": "required_shortening",
-   "evidence": "",
+   "evidence": "지문(셋째 표본 stop — 계산 멈춤, worklog/react-trial/w7-f3-sample/fp/compare-g1b3.txt) · 서버 시험(tests/test_web_required_shortening.py) · 브라우저(새 앱 8714 — worklog/react-trial/w7-f3-sample/tools/stop_scenes.py · worklog/react-trial/w7-f3-sample/out/sc3-stop.json · /tmp/claude-1000/-home-aliba-projects-streamlit-project/5c7226d8-5d05-49bb-bac2-00902bcee256/scratchpad/react-trial/w7-f3-sample/sc3/wl-aes-cross.png · wl-shortening.png)",
    "id": "test_equipment_scenario_demand::test_a_calculation_error_is_told_in_every_view_with_the_same_words",
    "confidence": "하",
-   "verdict": "장면",
-   "note": "장면 — 계산 오류 시나리오(서버 갈래는 지음: stop 덩이 · RS-01 알림)",
+   "verdict": "통과",
+   "note": "7차 f3-sample 장면 — 공식 최신 리비전의 수율 키 겹침 · UPEH 빈 CUSTOM(scripts/review_sample_variant.py --variant stop)으로 계산을 멈춤. 두 앱 같음: 필요 단축 RS-01 전문 「활성 시나리오의 소요대수를 읽지 못해 필요 단축 일정을 계산하지 않았습니다. …」 · Static 대비 일정 EQ-08 「Static 가용대수를 읽지 못해 설비 일정 기준만 표시합니다 — …」 · 분류별 내역 시트 덩이(gap.sheet) 섬 · 교차검증 표 없음. 새 앱 브라우저: 교차검증 「데이터 Error」 마크 + EQ-09 「소요대수를 읽지 못해 확보율을 맞댈 수 없습니다.」, 필요 단축 마크 + 기준 값 글 · 카드 「현재 일정 기준」 전환, 콘솔 오류 0(좁은 창 어둠 sc2nd 도)",
    "sentence": "기준정보 오류는 프레임이 필요 없는 보기에서도 같은 문구로 알린다."
   },
   {
