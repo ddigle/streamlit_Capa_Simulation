@@ -84,7 +84,7 @@ export type Blocks = {
   title?: { items: string[] }
   conditions?: Conditions
   alerts?: { items: AlertNote[] }
-  error?: { code: string; message: string | null; mark: string | null; line: string | null }
+  error?: { code: string; message: string | null; mark: string | null; next?: string | null; line: string | null }
   empty?: { items: string[] }
   'card.condition'?: CardBlock
   header?: { items: string[]; label: string; badges: Badge[] }

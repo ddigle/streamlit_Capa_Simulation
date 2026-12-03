@@ -892,8 +892,11 @@ def compute_view(
             "max": opened.bounds[1].isoformat(),
         }
     if opened.error is not None and not opened.process_options:
-        # 공정 선택지 전에 멈춤 — 카드는 조회일까지만(지금 화면도 조회일 칸 뒤 `st.stop()`).
-        blocks[f"{VIEW}/card"] = {"items": [CARD_LABEL]}
+        # 공정 선택지 전에 멈춤 — 카드는 조회일까지만(지금 화면도 조회일 칸 뒤 `st.stop()`). 조회일
+        # 앞(유효 기간 · 설비 DB)에서 멈추면 지금 화면은 카드를 만들기 전에 멈춘다 — 카드 없음.
+        # 지문 카드 덩이(카드 안 보이는 글)는 두지 않는다 — 조회일 칸 하나뿐이라 글 잎이 없다.
+        if opened.dates is None:
+            del view["card"]
         blocks[f"{VIEW}/error"] = _error_block(opened.error)
         if opened.error_note is not None:
             notes.append(opened.error_note)

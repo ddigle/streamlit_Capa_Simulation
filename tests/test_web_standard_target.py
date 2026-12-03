@@ -502,9 +502,32 @@ def test_a_calculation_stop_is_the_page_stop(host: Any, monkeypatch: pytest.Monk
     expected = data_error_note(message, code="ST-20")
     for field in ("code", "kind", "level", "short", "full"):
         assert notes[1].get(field) == expected.get(field), field
-    assert blocks["standard_target_capa/card"] == {"items": ["표준 목표 조건"]}
+    # 카드는 조회일 칸까지만 선다(화면 상태) — 글 잎이 없어 지문 카드 덩이는 두지 않는다(지금 앱
+    # 쪽 카드 덩이도 서지 않는다).
+    assert "standard_target_capa/card" not in blocks
+    shown = body["data"]["view"]
+    assert shown["card"]["label"] == "표준 목표 조건" and "dates" in shown
     period = blocks["standard_target_capa/conditions"]["rows"][1]["status"]
     assert "멈춤" in period["text"]
     assert body["data"]["view"]["body"] == {"kind": "error"}
     source = PAGE.read_text(encoding="utf-8")
     assert "calculation_stop_notice(exc, labels=process_labels)" in source
+
+
+def test_a_stop_before_the_dates_draws_no_card(host: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """유효 기간 · 설비 DB 앞머리에서 멈추면 지금 화면은 조건 카드를 만들기 전에
+    멈춘다(`st.stop()` 이 `condition_card` 앞) — 새 화면도 카드를 세우지 않는다(카드 자리 · 지문
+    카드 덩이 모두 없음)."""
+    from capa_simulation.services import month_filter
+
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise ValueError("RQ_UPEH의 필수 연결 키에 누락값이 있습니다.")
+
+    monkeypatch.setattr(month_filter, "available_month_range", broken)
+    status, body = _json(host, BASE)
+    assert status == 200
+    blocks = body["data"]["blocks"]
+    assert blocks["standard_target_capa/error"]["mark"] == "데이터 Error"
+    assert [note["code"] for note in blocks["standard_target_capa/alerts"]["items"]] == ["ST-20"]
+    assert "standard_target_capa/card" not in blocks
+    assert "card" not in body["data"]["view"] and "dates" not in body["data"]["view"]

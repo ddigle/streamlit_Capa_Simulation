@@ -1064,7 +1064,8 @@ def settings_data(request: Request) -> dict[str, Any]:
         "past": _past_view(load_global_past_data(database)),
         "toggles": toggles,
     }
-    data["blocks"] = blocks(data)
+    # 계산이 멈춘 회차는 팝업을 열 수 없다(지금 화면은 상자를 잠근다) — 지문 덩이도 서지 않는다.
+    data["blocks"] = {} if inputs.stopped else blocks(data)
     data["meta"] = {
         **served_meta(),
         "period": list(selected),

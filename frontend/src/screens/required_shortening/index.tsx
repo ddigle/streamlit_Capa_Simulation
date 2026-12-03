@@ -466,7 +466,7 @@ export default function RequiredShortening() {
   }
 }
 
-function ConditionsBody(props: {
+export function ConditionsBody(props: {
   card: CardValues | undefined
   baselines: Baselines | undefined
   ask: Ask
@@ -477,10 +477,27 @@ function ConditionsBody(props: {
   const { card, baselines, ask } = props
   if (!card) return null
   if ('mark' in card) {
+    // 멈춘 회차 — 「현재 일정 기준」 전환은 같은 자리에 서고(지금 화면) 그 밑에 표지 한 줄.
     return (
-      <p className="shk-caption">
-        {card.mark.text} <Help text={card.mark.help} />
-      </p>
+      <>
+        {card.bases ? (
+          <div className="shk-dialog-section">
+            <div className="shk-row-inline">
+              <fieldset className="shk-segmented" aria-label="현재 일정 기준" data-key="equipment_shortening_basis_v1">
+                {card.bases.map((value) => (
+                  <button key={value} type="button" aria-pressed={card.basis === value} onClick={() => props.patch({ basis: value })}>
+                    {value}
+                  </button>
+                ))}
+              </fieldset>
+              <Help text={card.basisHelp ?? null} />
+            </div>
+          </div>
+        ) : null}
+        <p className="shk-caption">
+          {card.mark.text} <Help text={card.mark.help} />
+        </p>
+      </>
     )
   }
   const months = card.monthOptions

@@ -535,3 +535,21 @@ def test_a_profile_read_failure_is_an_hm01_mark_not_a_500(
     error = json.loads(response.body)["data"]["error"]
     assert error["code"] == "HM-01" and error["mark"]
     assert error["note"]["code"] == "HM-01"
+
+
+def test_a_stopped_home_locks_the_box_and_stands_no_fingerprint_blocks(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """계산이 멈춘 회차 — 지금 화면은 「HOME 설정」 상자를 잠그고 팝업을 열 수
+    없다(`close_home_settings` · `render_home_settings_box(stopped=True)`). 재료는 `stopped` 를
+    싣고 팝업 지문 덩이는 서지 않는다(지금 앱 쪽 팝업 덩이도 없다)."""
+    from capa_simulation.components.home_settings import STOPPED_HELP
+    from capa_simulation.services import simulation_cache
+
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise ValueError("시험용 HOME 계산 오류")
+
+    monkeypatch.setattr(simulation_cache, "get_home_simulation", broken)
+    data = _get(host)
+    assert data["stopped"] == STOPPED_HELP
+    assert data["blocks"] == {}

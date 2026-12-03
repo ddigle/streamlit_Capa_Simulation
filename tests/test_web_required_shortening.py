@@ -536,3 +536,26 @@ def test_a_goal_write_without_the_seen_version_is_refused(host: Any) -> None:
     assert (status, answer["error"]) == (422, "bad_expected"), answer
     database = str(settings.EQUIPMENT_DUCKDB_PATH.resolve())
     assert load_shortening_progress_log(database).goal.version == 0
+
+
+def test_a_calculation_stop_keeps_the_basis_switch_and_raises_the_mark_first(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """계산이 멈춘 회차 — 지금 화면은 카드 맨 위 「현재 일정 기준」 전환을 `_prepare` 앞에서 그려
+    멈춘 회차에도 같은 자리에 서고(그 밑 「공정 없음」 표지 한 줄), 본문 머리 마크 칸의 RS-01 은
+    상태 알림(SB-19 · SB-20 · RS-02 …)보다 앞이다. 기준 값 글은 마크 곁에 선다."""
+    from capa_simulation.services import simulation_cache
+    from capa_simulation.services.static_qual_schedule import BASES
+    from capa_simulation.sidebar_status import NO_PROCESS_MARK
+
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise ValueError("시험용 계산 오류")
+
+    monkeypatch.setattr(simulation_cache, "check_scenario_capacity", broken)
+    blocks = _blocks(host)
+    card = blocks["required_shortening/card.values"]
+    assert card["mark"]["text"] == NO_PROCESS_MARK
+    assert card["bases"] == list(BASES) and card["basis"] in BASES and card["basisHelp"]
+    codes = [note["code"] for note in blocks["required_shortening/alerts"]["items"]]
+    assert codes[0] == "RS-01" and codes.count("RS-01") == 1
+    assert " · 오늘 " in blocks["required_shortening/stop"]["basis"]

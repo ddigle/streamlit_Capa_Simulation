@@ -327,6 +327,12 @@ def test_a_threshold_read_failure_stops_like_the_page(
     assert "(고정)" not in rows["equipment_scenario"]["value"]
     assert "mark" not in rows["equipment_scenario"]
     assert rows["process"]["value"] == stopped_field_value(message)
+    # 마크 곁 「Alarm 확인 필요」(지금 `data_error_mark_html` 둘째 칸) · 화면 입력에서 멈춘 회차는
+    # 설비 줄 알림만(SB-20) — 옛 배포 흔적 SB-19 는 설비를 여는 뒤 갈래 몫이라 서지 않는다.
+    from capa_simulation.components.data_error_mark import MARK_NEXT
+
+    assert blocks["error"]["next"] == MARK_NEXT
+    assert "SB-19" not in [item["code"] for item in blocks["alerts"]["items"]]
 
 
 def test_the_session_free_notes_match_the_alert_builders() -> None:

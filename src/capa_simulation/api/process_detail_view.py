@@ -581,7 +581,7 @@ def compute(
         done.thresholds = load_global_securement_threshold(database).thresholds
     except BOOTSTRAP_ERRORS as exc:
         # 멈춘 회차에도 설비 시나리오 줄은 잠그지 않고 선다(2026-11-10 답 Q2-29).
-        _equipment(done)
+        _stopped_equipment(done)
         return _stop(done, bootstrap_error_message(exc), "threshold")
     active = source.active
     tables = active["tables"]
@@ -633,7 +633,7 @@ def compute(
     except BOOTSTRAP_ERRORS as exc:
         stop = calculation_stop_notice(exc, labels=done.labels)
         message = bootstrap_error_message(exc, labels=done.labels) if stop is None else stop.message
-        _equipment(done)
+        _stopped_equipment(done)
         return _stop(done, message, done.stage or "stopped")
     picker = build_process_picker_summary(
         rate,
@@ -669,6 +669,15 @@ def compute(
     except BOOTSTRAP_ERRORS:
         done.steps = ProcessSteps(previous=None, following=None, position=None, total=0)
     return done
+
+
+def _stopped_equipment(done: Done) -> None:
+    """화면 입력(`process_page_inputs`)에서 멈춘 회차의 설비 줄 — 지금 화면은 잠그지 않은 설비
+    시나리오 줄(`render_stopped_equipment_scenario_row` — SB-20)만 세우고, 옛 배포 흔적
+    경고(SB-19 — `render_legacy_trace_warning`)는 설비를 여는 뒤 갈래 몫이라 서지 않는다(제약
+    시뮬레이션과 같다)."""
+    _equipment(done)
+    done.legacy_note = None
 
 
 def _equipment(done: Done) -> None:
@@ -2205,7 +2214,9 @@ def blocks(done: Done, *, mode: str) -> dict[str, Any]:
 
 
 def _error_block(done: Done) -> dict[str, Any]:
-    from capa_simulation.components.data_error_mark import MARK_LABEL
+    """멈춘 회차의 자리 — 마크(「데이터 Error」 + 곁 「Alarm 확인 필요」, 지금
+    `data_error_mark_html`) 또는 빈 상태 평문 한 줄. 글은 PD-01 알림으로만 간다."""
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
     from capa_simulation.page_bootstrap import empty_state
 
     state = empty_state(done.error or "")
@@ -2214,6 +2225,7 @@ def _error_block(done: Done) -> dict[str, Any]:
         "message": done.error,
         "stage": done.stage,
         "mark": None if state is not None else MARK_LABEL,
+        "next": None if state is not None else MARK_NEXT,
         "line": None if state is None else state.line,
     }
 

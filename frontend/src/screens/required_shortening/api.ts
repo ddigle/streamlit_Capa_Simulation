@@ -165,7 +165,7 @@ export type Cumulative = {
   fill?: { locked: boolean; help: string; days: number | null; token: string | null }
 }
 export type CardValues =
-  | { mark: { text: string; help: string | null } }
+  | { mark: { text: string; help: string | null }; basis?: string; bases?: string[]; basisHelp?: string }
   | {
       basis: string
       bases: string[]

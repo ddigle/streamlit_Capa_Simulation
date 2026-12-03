@@ -309,7 +309,7 @@ export default function ProcessCapaDetail() {
           {(result.error instanceof ApiError ? result.error.detail : null) ?? SHELL_TEXT.failed}
         </div>
       ) : null}
-      {error?.mark ? <ErrorMark text={error.mark} /> : null}
+      {error?.mark ? <ErrorMark text={error.mark} next={error.next} /> : null}
       {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
       {blocks.empty ? <Caption text={blocks.empty.items[0] ?? ''} /> : null}
       {header ? (

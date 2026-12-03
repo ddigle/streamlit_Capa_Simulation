@@ -2224,9 +2224,17 @@ def blocks(opened: Opened, ask: Ask) -> dict[str, Any]:
     notes.extend(plan_notes(opened))
     basis_line = basis_text(opened.today, opened.basis)
     if opened.plan is None:
+        from capa_simulation.components.shortening_basis_switch import BASIS_SWITCH_HELP
+        from capa_simulation.services.static_qual_schedule import BASES
+
         stop: ShorteningStop = opened.stop
+        # 카드 맨 위 「현재 일정 기준」 전환은 멈춘 회차에도 같은 자리에 선다(지금
+        # `render_required_shortening_tab` 이 `_prepare` 앞에서 그린다) — 그 밑에 표지 한 줄.
         out[f"{VIEW}/card.values"] = {
-            "mark": {"text": card_items(opened)["items"][1], "help": None}
+            "basis": opened.basis,
+            "bases": list(BASES),
+            "basisHelp": BASIS_SWITCH_HELP,
+            "mark": {"text": card_items(opened)["items"][1], "help": None},
         }
         if stop.kind == "info":
             out[f"{VIEW}/empty"] = {"line": stop.message or "", "help": None, "basis": basis_line}
@@ -2242,13 +2250,16 @@ def blocks(opened: Opened, ask: Ask) -> dict[str, Any]:
                 if stop.goto is None
                 else {"title": stop.goto[0], "href": stop.goto[1]},
             }
-            notes.append(
+            # 본문 머리 마크 칸의 RS-01 은 지금 화면 나무에서 상태 알림(SB-19 · SB-20 · RS-02 …)보다
+            # 앞이다(마크가 본문 자리 · 상태 알림은 그 뒤 이벤트 칸).
+            notes.insert(
+                0,
                 stop_note(
                     opened,
                     _stop_text(stop),
                     stop.brief("필요 단축 일정을 계산하지 못했습니다"),
                     stop.goto,
-                )
+                ),
             )
         out[f"{VIEW}/cumulative"] = cumulative(opened, total=None)
         out[f"{VIEW}/alerts"] = {"items": notes}
