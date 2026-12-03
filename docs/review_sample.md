@@ -118,3 +118,21 @@ Proc Rename 6 · S8 r1 만 멈춤(앱 계산과 사본 점검 둘 다) · 기동
 
 실행 줄에 `CAPA_MODULES_ROOT=<뿌리>/modules CAPA_MODULES_DATA_ROOT=<뿌리>/module-data` 를 준다. 하나를 끄려면
 `CAPA_MODULES_DISABLED=demo_keys` 를 더한다.
+
+## 5. 지문 대조 변형 표본 — `scripts/review_sample_variant.py`
+
+새 서버 지문 대조(React 판 시험 빌드)가 첫 표본만으로는 서지 않는 덩이(알림 · 멈춘 화면)를 견주도록, 만든 표본의 두 DB 를 사본으로
+옮겨 몇 칸만 고친다(값을 새로 짓지 않는다 — 있는 합성 행을 빼거나 겹치거나 비운다). 산출 자리 지킴 · `--replace` 는 위와 같다.
+
+```bash
+.venv/bin/python scripts/review_sample_variant.py --source <뿌리>/data --out <저장소 밖 새 뿌리>/data --variant alerts
+```
+
+| 갈래 | 고치는 칸(공식 최신 리비전) | 서는 것 |
+|---|---|---|
+| `alerts` | 이야기 첫 칸(26.11 Wafer Saw) 가용대수 행 뺌 · VOC 글 표 작성자 칸 이름 바꿈 | 계산은 서고 확보율만 멈춤 — 산출 결과 「확보율」 탭 ST-20 · HOME HM-01 · Static Capa · 공정 Capa 상세 · 제약 시뮬레이션 멈춤, VOC VO-01 |
+| `stop` | 첫 유효 달 수율 한 행 겹침 · UPEH 한 행 CUSTOM 비움 | 계산 멈춤 — 생산 계획 수율 표 멈춤(어느 탭이든 ST-20), 기준 정보 편집표 · STEP 멈춤 ST-20 |
+| `wide` | 모든 리비전 · 바닥 자료 가용대수 × 50 | Static Capa 빈 결과 상자(미달 없음 · 추가 확보 없음) |
+
+고친 칸 수가 기대와 다르면 1 이다. 지문 견주기는 두 쪽 모두 없는 덩이를 건너뛰므로 이 표본이 세워야 하는 덩이는
+`scripts/fp_compare.py --require-filled <덩이 id>…` 로 두 쪽 모두 서 있는지 함께 본다.

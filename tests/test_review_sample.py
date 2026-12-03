@@ -240,3 +240,58 @@ def test_the_place_guard_accepts_a_folder_outside_git(tmp_path: Path) -> None:
     (tmp_path / ".git").mkdir()
     assert story.git_work_tree(tmp_path / "not-yet" / "data") == tmp_path.resolve()
     assert story.refuse_place(tmp_path / "not-yet") is not None
+
+
+def test_the_fingerprint_variants_break_only_their_cells(sample_root: Path, tmp_path: Path) -> None:
+    """지문 대조 변형 표본(`review_sample_variant.py`) — `alerts` 는 계산이 서고 확보율(이야기 첫
+    칸의 가용대수 없음) · VOC 읽기만 멈추고, `stop` 은 수율 연결 키 겹침으로 계산이 멈추며 UPEH
+    편집표가 서지 않는다. 첫 표본은 바이트 그대로다."""
+    import hashlib
+
+    import duckdb
+    import review_sample_variant as variant
+
+    from capa_simulation.services.capacity_reference_editor import performance_to_edit_table
+    from capa_simulation.services.load_calculator import (
+        split_editable_yield_rows,
+        yield_to_edit_table,
+    )
+    from capa_simulation.services.securement_rate import calculate_securement_rate
+
+    data = sample_root / generator.DATA_DIR_NAME
+    source = data / generator.SIMULATION_DB_NAME
+    before = hashlib.sha256(source.read_bytes()).hexdigest()
+
+    alerts = tmp_path / "alerts" / "data"
+    assert variant.build(data, alerts, variant="alerts", replace=False) == variant.EXIT_OK
+    assert variant.build(data, alerts, variant="alerts", replace=False) == variant.EXIT_NOT_READY
+    repository = DuckDBScenarioRepository(alerts / variant.SIMULATION_DB_NAME)
+    latest = repository.latest_official_release()
+    assert latest is not None
+    tables = repository.load_revision(latest.revision_id).tables
+    outcome = full_capacity_outcome(tables, tables, route_exceptions=NO_ROUTE_LOAD_EXCEPTIONS)
+    assert outcome.error is None and outcome.required_equipment is not None
+    month, process = story.STORY_CELLS[0][:2]
+    with pytest.raises(ValueError, match="가용대수가 없는 공정") as caught:
+        calculate_securement_rate(tables["RQ_EQP_AVBL"], outcome.required_equipment)
+    assert f"'생산계획년월': {month}, '공정': '{process}'" in str(caught.value)
+    with pytest.raises(duckdb.Error):
+        repository.list_voc_posts()
+
+    stop = tmp_path / "stop" / "data"
+    assert variant.build(data, stop, variant="stop", replace=False) == variant.EXIT_OK
+    repository = DuckDBScenarioRepository(stop / variant.SIMULATION_DB_NAME)
+    tables = repository.load_revision(latest.revision_id).tables
+    outcome = full_capacity_outcome(tables, tables, route_exceptions=NO_ROUTE_LOAD_EXCEPTIONS)
+    assert outcome.error is not None and outcome.required_equipment is None
+    with pytest.raises(ValueError, match="RQ_UPEH의 필수 연결 키에 누락값"):
+        performance_to_edit_table(tables["RQ_UPEH"])
+    with pytest.raises(ValueError, match="RQ_YLD 연결 키가 중복"):
+        editable, locked = split_editable_yield_rows(tables["RQ_YLD"])
+        yield_to_edit_table(editable, None, locked=locked)
+    assert not repository.list_voc_posts().empty, "stop 갈래는 VOC 를 건드리지 않는다"
+
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == before, "첫 표본은 읽기만"
+    inside = PROJECT_ROOT / "data" / "variant-refused"
+    assert variant.build(data, inside, variant="wide", replace=False) == variant.EXIT_NOT_READY
+    assert not inside.exists()
