@@ -75,14 +75,15 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 38px;
-  padding: 4px 12px;
+  min-height: var(--st-min-element-height);
+  padding: var(--st-button-padding);
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-button-radius, 8px);
   background: var(--st-button-background-color);
   color: var(--capa-text);
   font: inherit;
   font-size: var(--st-font-sizes-sm);
+  line-height: var(--st-button-line-height);
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
@@ -100,9 +101,11 @@
 .calc-button .capa-icon {
   font-size: var(--st-icon-sizes-base);
 }
+/* 내려받기 메뉴 여는 단추 — 지금 table_toolbar.DOWNLOAD_MENU_STYLE(높이 28px · 위아래 안 여백 0). */
 .calc-button-small {
   min-height: 28px;
-  padding: 2px 10px;
+  height: 28px;
+  padding-block: 0;
   font-size: var(--st-font-sizes-sm);
 }
 .calc-button-wide {

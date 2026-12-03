@@ -159,6 +159,16 @@ STREAMLIT_TYPE: Mapping[str, str] = {
     "fontSizesThreeXl": "2.25rem",
     "iconSizesBase": "1rem",
 }
+# 위젯 치수(R1 — 지금 앱 실측) — Streamlit 1.63 이 스스로 정하는 단추 꼴. `minElementHeight` 는 테마
+# `sizes.minElementHeight`(단추 · 팝오버 단추 · 내려받기 · 폼 제출 단추 · tertiary 단추가 모두 이 높이 —
+# 뿌리 14px 에서 35px), `buttonPadding` 은 단추 안 여백(spacing xs · md — tertiary 는 0), `buttonLineHeight` 는
+# 단추 글 줄 높이(lineHeights base).
+# → `--st-min-element-height` · `--st-button-padding` · `--st-button-line-height`
+STREAMLIT_SIZES: Mapping[str, str] = {
+    "minElementHeight": "2.5rem",
+    "buttonPadding": "0.25rem 0.75rem",
+    "buttonLineHeight": "1.6",
+}
 APP_TYPE: Mapping[str, str] = {
     # 사이드바 — 「조회 조건」 0.8rem/700 · HOME 1.38rem/700(상자 머리 1rem/700 · 조건 이름 · 앱
     # 정보 0.75rem 은
@@ -374,6 +384,7 @@ def collect() -> dict[str, Any]:
         "badgeInk": badge_ink,
         "buttonSurface": button_surface,
         "streamlitType": dict(STREAMLIT_TYPE),
+        "streamlitSizes": dict(STREAMLIT_SIZES),
         "appType": dict(APP_TYPE),
     }
 
@@ -448,6 +459,8 @@ def css_sections(payload: Mapping[str, Any]) -> dict[str, list[tuple[str, str]]]
         stem = name.removesuffix(f"_{unit.upper()}") if unit else name
         constants.extend(css_pairs("capa", stem, value, unit))
     for name, value in payload["streamlitType"].items():
+        constants.extend(css_pairs("st", name, value))
+    for name, value in payload["streamlitSizes"].items():
         constants.extend(css_pairs("st", name, value))
     for name, value in payload["appType"].items():
         constants.extend(css_pairs("capa-type", name, value))

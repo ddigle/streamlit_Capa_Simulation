@@ -14,14 +14,14 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 38px;
-  padding: 4px 12px;
+  min-height: var(--st-min-element-height);
+  padding: var(--st-button-padding);
   border: var(--capa-bar-outline-width) solid var(--st-border-color);
   border-radius: var(--st-button-radius);
   background: var(--st-button-background-color);
   color: var(--st-text-color);
   font-weight: 400;
-  line-height: 1.4;
+  line-height: var(--st-button-line-height);
   white-space: nowrap;
   cursor: pointer;
   text-decoration: none;

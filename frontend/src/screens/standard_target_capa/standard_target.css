@@ -94,14 +94,15 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 35px;
-  padding: 0 12px;
+  min-height: var(--st-min-element-height);
+  padding: var(--st-button-padding);
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-button-radius);
   background: var(--st-button-background-color);
   color: var(--capa-text);
   font: inherit;
   font-size: var(--stc-sm);
+  line-height: var(--st-button-line-height);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;

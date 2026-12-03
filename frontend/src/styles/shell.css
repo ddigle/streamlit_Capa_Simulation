@@ -81,17 +81,21 @@ a {
   white-space: nowrap;
 }
 
+/* 단추 치수는 지금 Streamlit 단추(공용 토큰 R1 — 최소 높이 2.5rem · 안 여백 0.25rem 0.75rem · 줄 높이 1.6). 화면 CSS 가 지금 앱의
+   key 별 덮어쓰기(내려받기 메뉴 28px 등)를 옮긴 자리만 따로 적는다. */
 .capa-button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: var(--st-min-element-height);
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-button-radius);
   /* 지금 Streamlit secondary 단추 바탕(어둡게는 바탕색보다 조금 밝은 값 — 공용 토큰 R1). */
   background: var(--st-button-background-color);
-  padding: 5px 12px;
+  padding: var(--st-button-padding);
   font-size: var(--st-font-sizes-sm);
   font-weight: 400;
+  line-height: var(--st-button-line-height);
   cursor: pointer;
   text-decoration: none;
 }
@@ -726,8 +730,9 @@ a.capa-button {
   display: flex;
   gap: 8px;
 }
-/* 툴바 단추 — 지금 툴바 .tb(13px · 600 · 줄 높이 1 · 패딩 6px 12px). */
+/* 툴바 단추 — 지금 툴바 .tb(13px · 600 · 줄 높이 1 · 패딩 6px 12px — Streamlit 단추가 아니라 최소 높이 없음). */
 .capa-toolbar .capa-button {
+  min-height: auto;
   padding: 6px 12px;
   font-size: var(--capa-type-toolbar-font-size);
   font-weight: 600;
@@ -1400,6 +1405,13 @@ a.capa-button {
   }
 }
 
+/* 알림창 판 · 공정 칩 판 안 단추는 Streamlit 단추가 아니라 지금 알림 칸(그림자 DOM)의 제 단추다 — 공용 단추 치수(R1)를 받지 않는다. */
+.capa-alarm-panel .capa-button,
+.capa-chip-pacts .capa-button {
+  min-height: auto;
+  padding: 5px 12px;
+  line-height: normal;
+}
 .capa-alarm-go {
   justify-self: start;
   padding: 3px 10px;

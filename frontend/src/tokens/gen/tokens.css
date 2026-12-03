@@ -1,4 +1,4 @@
-/* 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 5b869e47c4f24e7a */
+/* 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 1f4d5d941756f892 */
 :root {
   --capa-bar-corner-radius-medium: 5px;
   --capa-bar-corner-radius-narrow: 3px;
@@ -67,6 +67,9 @@
   --st-font-sizes-xl: 1.5rem;
   --st-font-sizes-three-xl: 2.25rem;
   --st-icon-sizes-base: 1rem;
+  --st-min-element-height: 2.5rem;
+  --st-button-padding: 0.25rem 0.75rem;
+  --st-button-line-height: 1.6;
   --capa-type-condition-title-size: 0.8rem;
   --capa-type-nav-home-size: 1.38rem;
   --capa-type-nav-link-marker-size: 16px;

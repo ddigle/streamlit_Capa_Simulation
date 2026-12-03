@@ -102,12 +102,14 @@
   border-radius: 3px;
   border: 1px solid var(--capa-line);
 }
+/* 「요약 엑셀 만들기」 — 지금 표 도구 줄 단추 높이 28px(위아래 안 여백 0 — table_toolbar 의 메뉴 높이와 같은 줄). */
 .capa-home-sheet {
   flex: none;
-  padding: 2px 10px;
+  padding-block: 0;
   font-size: var(--st-font-sizes-sm);
   font-weight: 400;
   min-height: 28px;
+  height: 28px;
 }
 .capa-home-board {
   display: grid;

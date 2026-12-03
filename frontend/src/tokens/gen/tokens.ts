@@ -1,4 +1,4 @@
-// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 5b869e47c4f24e7a
+// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 1f4d5d941756f892
 export const TOKENS = {
   "palettes": {
     "light": {
@@ -587,6 +587,11 @@ export const TOKENS = {
     "fontSizesXl": "1.5rem",
     "fontSizesThreeXl": "2.25rem",
     "iconSizesBase": "1rem"
+  },
+  "streamlitSizes": {
+    "minElementHeight": "2.5rem",
+    "buttonPadding": "0.25rem 0.75rem",
+    "buttonLineHeight": "1.6"
   },
   "appType": {
     "conditionTitleSize": "0.8rem",
