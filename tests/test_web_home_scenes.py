@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -887,3 +887,77 @@ def test_the_preset_dialog_lists_presets_saved_after_home_last_read(scene: Scene
     again = _blocks(scene.app, preset=new_name)
     after = next(r for r in again["home/conditions"]["rows"] if r.get("slug") == "key_process")
     assert after["value"].startswith(f"{new_name} · ")
+
+
+def test_a_loaded_revision_brings_its_preset_conditions_and_keeps_its_legacy_thresholds(
+    scene: Scene,
+) -> None:
+    """test_e2e_scenario_switch::test_the_preset_owned_conditions_come_back_from_the_loaded_revision
+    의 서버 몫 — 불러온 리비전(조회기간을 주지 않은 첫 요청)의 조회기간 · 공정 선택은 그 리비전
+    프리셋이고 앱 기본값으로 떨어지지 않는다. 화면이 없는 옛 판정 기준 두 값(지금 앱은 세션 칸에
+    올렸다가 저장 프리셋에 다시 싣는다)은 그 탭이 새 리비전을 저장해도 불러온 프리셋 값 그대로
+    실린다(지금 앱이 읽는 저장소 값으로 확인)."""
+    from capa_simulation.persistence.models import ScenarioCreate
+    from capa_simulation.persistence.repository import DuckDBScenarioRepository
+    from capa_simulation.settings import MONTH_SELECTION_END, MONTH_SELECTION_START
+
+    options = list(_view(scene.app)["resolved"]["include"])
+    repository = DuckDBScenarioRepository(scene.database)
+    official = repository.latest_official_release()
+    assert official is not None
+    base = repository.load_revision(official.revision_id)
+    preset = replace(
+        base.preset,
+        start_month=202602,
+        end_month=202607,
+        included_processes=(options[2], options[0], options[1]),
+        secure_threshold=1.2,
+        warning_threshold=1.05,
+    )
+    assert (preset.start_month, preset.end_month) != (MONTH_SELECTION_START, MONTH_SELECTION_END)
+    created = repository.create_scenario(
+        ScenarioCreate(
+            scenario_name="DEMO 프리셋 리비전",
+            source_simulation_code="PRESET-1",
+            source_simulation_name="DEMO 프리셋 리비전",
+            source_type="DUCKDB_SCENARIO_CLONE",
+            pipeline_version="duckdb-rq-snapshot-v3",
+        ),
+        {name: frame.copy() for name, frame in base.tables.items()},
+        preset,
+    )
+    revision = str(created.revision.revision_id)
+    data = _view(scene.app, source=f"revision:{revision}")
+    assert data["meta"]["period"] == [202602, 202607]
+    assert data["meta"]["applied"] == [202602, 202607]
+    picker = json.loads(
+        http(scene.app, "GET", f"/api/v1/views/home/process-filter?source=revision:{revision}").body
+    )["data"]["blocks"]["home/process_filter"]
+    shown = [p for p in picker["options"] if p in options[:3]]
+    assert data["resolved"]["include"][: len(shown)] == shown
+    assert set(data["resolved"]["include"]) == set(options[:3])
+    field = next(
+        r for r in data["blocks"]["home/conditions"]["rows"] if r.get("slug") == "process_filter"
+    )
+    assert field["value"] == home_view.process_field_value(len(shown), len(picker["options"]))
+
+    response = http(
+        scene.app,
+        "POST",
+        "/api/v1/scenario-edits/revision",
+        headers={"content-type": "application/json", "x-capa-tab": "w7-preset-tab"},
+        body=json.dumps(
+            {
+                "source": f"revision:{revision}",
+                "name": "DEMO 공정 좁힘",
+                "note": "",
+                "include": [options[0]],
+            }
+        ).encode("utf-8"),
+    )
+    body = json.loads(response.body)
+    assert response.status == 200 and body["data"]["saved"] is True, body
+    saved = repository.load_revision(body["data"]["revision_id"]).preset
+    assert (saved.secure_threshold, saved.warning_threshold) == (1.2, 1.05)
+    assert (saved.start_month, saved.end_month) == (202602, 202607)
+    assert saved.included_processes == (options[0],)
