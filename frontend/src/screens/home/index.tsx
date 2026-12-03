@@ -34,6 +34,7 @@ import {
   type Sections,
   type ViewCard,
 } from './types.ts'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 
 const TITLE = 'HOME'
 
@@ -218,12 +219,7 @@ export default function Home() {
         </div>
       ) : null}
       {error?.mark ? (
-        <span className="capa-data-error-mark" data-code={error.code} data-key="capa-data-error-mark">
-          <span className="capa-data-error-mark-icon" aria-hidden="true">
-            !
-          </span>
-          {error.mark}
-        </span>
+        <DataErrorMark code={error.code} text={error.mark} />
       ) : null}
       {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
       {!error && note ? (

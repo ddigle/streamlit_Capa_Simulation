@@ -16,6 +16,7 @@ import { block, gapFileHref, SCREEN, type ExploreQuery, type GapPicks, type View
 import { MultiSelect, Segmented } from './controls.tsx'
 import { TEXT } from './text.ts'
 import './gap.css'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 
 const G = `${SCREEN}@Summary/gap`
 export const RESULT_VIEWS = ['가용대수 비교', '분류별 내역', '확보율 교차검증'] as const
@@ -436,12 +437,7 @@ export function GapMain(props: GapProps & { loading: boolean; search: string }) 
         <Caption key={index} text={line.text} help={line.help} />
       ))}
       {error ? (
-        <span className="capa-data-error-mark" data-code={error.code} data-key="capa-data-error-mark">
-          <span className="capa-data-error-mark-icon" aria-hidden="true">
-            !
-          </span>
-          {error.mark}
-        </span>
+        <DataErrorMark code={error.code} text={error.mark} />
       ) : null}
       {figure ? <PlotlyFigure figure={figure} label="Static · 설비 일정 기준 가용대수 비교" /> : null}
       {frame ? <SheetCanvas frame={frame} labels={labels} months={months} onCell={onCell} /> : null}

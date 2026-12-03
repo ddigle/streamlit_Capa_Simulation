@@ -2,6 +2,7 @@
 // 글은 서버가 준다.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 
 /** 캡션 · 위젯 곁 풍선(지금 st.caption(help=) · 위젯 help — 물음표 원 하나, 올리거나 초점이면 글). */
 export function Help(props: { text: string | null | undefined; label?: string }) {
@@ -202,15 +203,5 @@ export function Expander(props: { label: string; icon?: string; open: boolean; d
 
 /** 「데이터 Error」 마크 — 글은 알림(PD-01)으로만 간다(지금 data_error_mark). `next` 는 마크 곁 「Alarm 확인 필요」(서버 글). */
 export function ErrorMark(props: { text: string; next?: string | null | undefined; dataKey?: string }) {
-  return (
-    <span className="pcd-error-mark-row">
-      <span className="capa-data-error-mark" data-code="PD-01" data-key={props.dataKey ?? 'capa-data-error-mark'}>
-        <span className="capa-data-error-mark-icon" aria-hidden="true">
-          !
-        </span>
-        {props.text}
-      </span>
-      {props.next ? <span className="pcd-error-mark-next">{props.next}</span> : null}
-    </span>
-  )
+  return <DataErrorMark code="PD-01" text={props.text} next={props.next} dataKey={props.dataKey} />
 }

@@ -44,6 +44,7 @@ import {
   Toggle,
 } from './widgets.tsx'
 import { useDraftMarkText } from '../../state/draftSource.ts'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 
 const SCREEN = 'constraint_simulation'
 const TITLE = '제약 시뮬레이션'
@@ -397,12 +398,7 @@ export default function ConstraintSimulation() {
         </p>
       ) : null}
       {error?.mark ? (
-        <span className="capa-data-error-mark" data-code={error.code} data-key="capa-data-error-mark">
-          <span className="capa-data-error-mark-icon" aria-hidden="true">
-            !
-          </span>
-          {error.mark}
-        </span>
+        <DataErrorMark code={error.code} text={error.mark} />
       ) : null}
       {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
       {empty ? <Caption text={empty.items[0] ?? ''} help={empty.help ?? null} className="cs-empty" /> : null}

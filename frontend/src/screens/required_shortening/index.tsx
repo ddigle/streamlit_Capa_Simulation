@@ -54,6 +54,7 @@ import {
 } from './progress.tsx'
 import { DEFAULT_UPEH, UPEH_NAME, UPEH_SCREEN, type Upeh } from '../process_capa_detail/state.ts'
 import './shortening.css'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 
 const SCREEN = 'required_shortening'
 const TITLE = '필요 단축 일정'
@@ -236,22 +237,12 @@ export default function RequiredShortening() {
           {weeklyFigure ? <PlotlyFigure figure={weeklyFigure} label="주차별 누적 진척" /> : null}
         </CumulativeStrip>
       ) : cumulative?.error ? (
-        <span className="capa-data-error-mark" data-code="RS-01">
-          <span className="capa-data-error-mark-icon" aria-hidden="true">
-            !
-          </span>
-          데이터 Error
-        </span>
+        <DataErrorMark code="RS-01" text="데이터 Error" dataKey={null} />
       ) : null}
 
       {stop ? (
         <div className="shk-toolbar">
-          <span className="capa-data-error-mark" data-code="RS-01" data-key="capa-data-error-mark">
-            <span className="capa-data-error-mark-icon" aria-hidden="true">
-              !
-            </span>
-            {stop.mark}
-          </span>
+          <DataErrorMark code="RS-01" text={stop.mark} />
           {stop.basis ? <span className="shk-basis">{stop.basis}</span> : null}
         </div>
       ) : null}
@@ -271,12 +262,7 @@ export default function RequiredShortening() {
         </p>
       ) : null}
       {progressError ? (
-        <span className="capa-data-error-mark" data-code="RS-01" title={progressError.text}>
-          <span className="capa-data-error-mark-icon" aria-hidden="true">
-            !
-          </span>
-          {progressError.mark}
-        </span>
+        <DataErrorMark code="RS-01" text={progressError.mark} dataKey={null} title={progressError.text} />
       ) : null}
       {progressSummary ? <ProgressSummaryView summary={progressSummary} /> : null}
       {kpis ? <Kpis items={kpis.items} /> : null}

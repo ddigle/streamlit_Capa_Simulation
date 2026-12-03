@@ -5,6 +5,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { useScreenValue } from '../../state/screenValues.ts'
 import type { FloorPanel, LayerStop, PickedView, ScreenLayer, TableData } from './api.ts'
 import { Help, StButton, StCaption, StCheckbox, StExpander } from './widgets.tsx'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 
 const SCREEN = 'space_status'
 
@@ -155,12 +156,7 @@ export function LayerStopMark(props: { stop: LayerStop }) {
   const { stop } = props
   if (stop.kind === 'info') return <StCaption text={stop.text} testId="capa-space-layer-empty" />
   return (
-    <span className="capa-data-error-mark" data-code="EQ-10" data-key="capa-data-error-mark" data-testid="capa-space-layer-stop">
-      <span className="capa-data-error-mark-icon" aria-hidden="true">
-        !
-      </span>
-      {stop.text}
-    </span>
+    <DataErrorMark code="EQ-10" text={stop.text} testId="capa-space-layer-stop" />
   )
 }
 

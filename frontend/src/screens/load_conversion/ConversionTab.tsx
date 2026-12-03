@@ -13,6 +13,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { csvHref, SCREEN, useConversion, type Choice, type Period, type ScreenTexts, type WsSummary } from './api.ts'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 
 const MONTH_PX = TOKENS.constants.MONTH_COLUMN_WIDTH_PX
 const VISIBLE_MONTHS = TOKENS.constants.TABLE_MONTH_SCROLL_THRESHOLD
@@ -113,12 +114,7 @@ export function ConversionTab(props: { ws: WsSummary; period: Period; texts: Scr
         </div>
       ) : null}
       {error ? (
-        <span className="capa-data-error-mark" data-code={error.code}>
-          <span className="capa-data-error-mark-icon" aria-hidden="true">
-            !
-          </span>
-          {error.message}
-        </span>
+        <DataErrorMark code={error.code} text={error.message} dataKey={null} />
       ) : null}
       {heading ? (
         <div className="capa-st-container capa-plan-table-box" data-key="conversion_table_box">

@@ -24,6 +24,7 @@ import { PastTab } from './PastTab.tsx'
 import { hasPastDraft, usePastDraft } from './pending.ts'
 import { PAST_TAB, closeHomeSettings, openHomeSettings, setHomeSettingsTab, useHomeSettingsDialog } from './state.ts'
 import './settings.css'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 
 export { CASES_TAB, PAST_TAB, openHomeSettings } from './state.ts'
 
@@ -180,12 +181,7 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
             </TabPanel>
           </>
         ) : props.open && failed ? (
-          <span className="capa-data-error-mark" data-code={failed.code} data-key="capa-data-error-mark">
-            <span className="capa-data-error-mark-icon" aria-hidden="true">
-              !
-            </span>
-            {failed.mark}
-          </span>
+          <DataErrorMark code={failed.code} text={failed.mark} />
         ) : props.open && settings.isError ? (
           <p className="hs-notice hs-notice-error" role="alert">
             <Icon name="error" />

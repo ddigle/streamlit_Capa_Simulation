@@ -24,6 +24,7 @@ import { MultiPick, ProcessDialog } from './pickers.tsx'
 import { PasteDialog } from './PasteDialog.tsx'
 import { StepDialog } from './StepDialog.tsx'
 import './reference.css'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 
 const TITLE = '기준 정보'
 const STEP = 'STEP'
@@ -276,12 +277,7 @@ export default function ReferenceData() {
         // 자리에는 마크만 — 글은 ST-20 알림(알림창 · Alarm)으로만 간다(지금 data_error_mark). 세로 줄 칸 안이라
         // 한 겹 감싸 마크가 글 폭으로 선다(늘어나지 않게).
         <div>
-          <span className="capa-data-error-mark" data-code={error.code} data-key="capa-data-error-mark">
-            <span className="capa-data-error-mark-icon" aria-hidden="true">
-              !
-            </span>
-            {error.mark}
-          </span>
+          <DataErrorMark code={error.code} text={error.mark} />
         </div>
       ) : null}
       {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}

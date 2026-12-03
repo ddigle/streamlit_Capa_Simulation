@@ -44,6 +44,7 @@ import {
 } from './api.ts'
 import { keptStore, useKept } from './kept.ts'
 import './voc.css'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 
 const SCREEN = 'voc'
 const PAGE = { title: 'VOC', href: 'voc' }
@@ -416,12 +417,7 @@ export default function Voc() {
         </div>
       ) : null}
       {view?.error ? (
-        <span className="capa-data-error-mark" data-code={view.error.code} data-key="capa-data-error-mark">
-          <span className="capa-data-error-mark-icon" aria-hidden="true">
-            !
-          </span>
-          {view.error.mark}
-        </span>
+        <DataErrorMark code={view.error.code} text={view.error.mark} />
       ) : null}
       {view && !view.error ? (
         <>

@@ -12,6 +12,7 @@ import { appStore, useApp } from '../../state/app.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 
 const SCREEN = 'static_capa'
 const TITLE = 'Static Capa'
@@ -103,12 +104,7 @@ export default function StaticCapa() {
       ) : null}
       {error?.mark ? (
         // 자리에는 마크만 — 글은 ST-20 알림(알림창 · Alarm)으로만 간다(지금 data_error_mark).
-        <span className="capa-data-error-mark" data-code={error.code} data-key="capa-data-error-mark">
-          <span className="capa-data-error-mark-icon" aria-hidden="true">
-            !
-          </span>
-          {error.mark}
-        </span>
+        <DataErrorMark code={error.code} text={error.mark} />
       ) : null}
       {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
       {data && !error ? SECTIONS.map((section) => <ResultBox key={section} data={data} section={section} source={source} />) : null}

@@ -34,6 +34,7 @@ import {
 import { MonthTable, type MonthTableBlock } from './MonthTable.tsx'
 import { ProcessPicker, type PickerTexts } from './ProcessPicker.tsx'
 import { sourceText, useDraftMarkText } from '../../state/draftSource.ts'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 
 const SCREEN = 'calculation_result'
 const CARD = 'calculation_result'
@@ -84,12 +85,7 @@ function ErrorMark(props: { error: ErrorBlock }) {
     <>
       {props.error.mark ? (
         // 자리에는 마크만 — 글은 ST-20 알림(알림창 · Alarm)으로만 간다(지금 data_error_mark).
-        <span className="capa-data-error-mark" data-code={props.error.code} data-key="capa-data-error-mark">
-          <span className="capa-data-error-mark-icon" aria-hidden="true">
-            !
-          </span>
-          {props.error.mark}
-        </span>
+        <DataErrorMark code={props.error.code} text={props.error.mark} />
       ) : null}
       {props.error.line ? <p className="capa-empty-line">{props.error.line}</p> : null}
     </>

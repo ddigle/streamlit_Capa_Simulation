@@ -28,6 +28,7 @@ import {
   uncountedDemand,
 } from './api.ts'
 import { PasteDialog, useForgetOnHide, VirtualProductDialog } from './dialogs.tsx'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 
 type Loaded = { store: GridStore; sender: OpSender; draftId: string; stamp: string }
 
@@ -221,12 +222,7 @@ export function GridTab(props: {
     <div className="capa-plan-grid" data-key={`${prefix}_scope`}>
       <div className="capa-plan-actions" data-key={`${prefix}_actions`}>
         {stopped ? (
-          <span className="capa-data-error-mark" data-code="ST-20">
-            <span className="capa-data-error-mark-icon" aria-hidden="true">
-              !
-            </span>
-            {stopped}
-          </span>
+          <DataErrorMark code="ST-20" text={stopped} dataKey={null} />
         ) : (
           <div ref={actionRow} className="capa-plan-action-row" data-key={`${prefix}_action_row`}>
             <button

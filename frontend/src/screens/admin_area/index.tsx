@@ -10,6 +10,7 @@ import { alertsStore } from '../../state/alerts.ts'
 import { previewGrade, useGradePreview } from '../../state/gradePreview.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import './admin.css'
 import { alertsOf, block, SCREEN, send, useAdminDiag, useAdminView, type RawTable, type Section } from './api.ts'
@@ -34,17 +35,6 @@ const LOG_TAB = '접속 · 작업 기록'
 type TabItem = { label: string; icon: string }
 /** 그 탭을 읽지 못한 표지(서버 tab_errors — AD-07): 탭 안 「데이터 Error」 마크 · 열린 탭에서만 내는 알림. */
 type TabFailure = { code: string; mark: string; message: string; note: AlertNote }
-
-function DataErrorMark(props: { failure: TabFailure }) {
-  return (
-    <span className="capa-data-error-mark" data-code={props.failure.code} data-key="capa-data-error-mark">
-      <span className="capa-data-error-mark-icon" aria-hidden="true">
-        !
-      </span>
-      {props.failure.mark}
-    </span>
-  )
-}
 
 function alertBlockFor(tab: string): string {
   if (tab === 'Proc Rename') return `${SCREEN}/alerts`
@@ -264,7 +254,7 @@ export default function AdminArea() {
   const body = (label: string) => {
     if (!blocks) return null
     const failure = failures[label]
-    if (failure) return <DataErrorMark failure={failure} />
+    if (failure) return <DataErrorMark code={failure.code} text={failure.mark} />
     switch (label) {
       case 'Proc Rename':
         return <ProcessRenameTab blocks={blocks} />

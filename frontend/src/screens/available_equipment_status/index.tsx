@@ -13,6 +13,7 @@ import { useDocumentTheme } from '../../charts/theme.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import {
   block,
   GAP_EMPTY,
@@ -119,12 +120,7 @@ export default function AvailableEquipmentStatus() {
         <h1 className="capa-sr-only">{block<{ items: string[] }>(data, `${SCREEN}/title`)?.items[0] ?? TITLE}</h1>
         <SettingsBox label={settingsLock?.title ?? TEXT.settings} help={settingsLock?.help ?? ''} onOpen={() => undefined} disabled />
         <span className="eq-error-mark-row" data-testid="equipment_data_error">
-          <span className="capa-data-error-mark" data-code={unreadable.code} data-key="capa-data-error-mark">
-            <span className="capa-data-error-mark-icon" aria-hidden="true">
-              !
-            </span>
-            {unreadable.mark}
-          </span>
+          <DataErrorMark code={unreadable.code} text={unreadable.mark} />
           <span className="eq-error-mark-next">{unreadable.next}</span>
         </span>
       </div>
