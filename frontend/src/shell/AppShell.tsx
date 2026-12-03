@@ -40,7 +40,7 @@ import { createShellStore, useShell, type ShellStore, type TabKey } from '../sta
 import { SHELL_TEXT } from '../text/shell.ts'
 import { AlarmPanel, AlertToasts } from './AlertCenter.tsx'
 import { ConditionPopups, type ConditionSlug } from './ConditionPopups.tsx'
-import { GuideDialog } from './GuideDialog.tsx'
+import { GuideDialog, GuideSettingsTrigger } from './GuideDialog.tsx'
 import { openGuideWindow } from './guideWindow.ts'
 import { AppSignal, IntroIsland } from './intro/IntroIsland.tsx'
 import { HeaderBand } from './HeaderBand.tsx'
@@ -510,13 +510,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
           <AlertToasts levels={manifest.texts.levels} popups={manifest.popups} />
           <GuideDialog screen={guide} onClose={() => setGuide(null)} />
           {/* 따라하기 창의 「설정 사전」 이 앱 창에서 누르는 숨은 단추(지금 page_guide.TRIGGER_SELECTOR) — md 대화상자를 연다. */}
-          {decl?.has_guide ? (
-            <div className="st-key-page_guide_trigger" hidden>
-              <button type="button" tabIndex={-1} onClick={() => setGuide(active)}>
-                {SHELL_TEXT.guide}
-              </button>
-            </div>
-          ) : null}
+          {decl?.has_guide ? <GuideSettingsTrigger onOpen={() => setGuide(active)} /> : null}
           </PageConditionSlotContext.Provider>
           <ConditionPopups open={condition} activeScreen={active} onClose={() => setCondition(null)} onGo={go} />
         </PageBoxSlotContext.Provider>

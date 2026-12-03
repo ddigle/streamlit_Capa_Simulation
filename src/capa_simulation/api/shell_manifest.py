@@ -24,6 +24,7 @@
 from __future__ import annotations
 
 import json
+import re
 from functools import cache
 from pathlib import Path
 from typing import Any, Final
@@ -35,6 +36,8 @@ MANIFEST_FILE: Final = Path(__file__).resolve().parent / "gen" / "shell_manifest
 # 따라하기 가이드가 사는 곳 — 새 서버가 `/app/static/…` 으로 내주는 저장소 `static/`
 # (`host.STATIC_DIR`).
 STATIC_DIR: Final = settings.PROJECT_ROOT / "static"
+# 가이드 이름은 파일 이름이 된다 — 경로 글자를 받지 않는다(지금 `page_guide._HOWTO_NAME` 과 같음).
+_HOWTO_NAME: Final = re.compile(r"[a-z][a-z0-9_]*")
 
 
 @cache
@@ -44,15 +47,17 @@ def declarations() -> dict[str, Any]:
     return loaded
 
 
-def howto_href(name: str | None, *, static_dir: Path = STATIC_DIR) -> str | None:
+def howto_href(name: str | None, *, static_dir: Path | None = None) -> str | None:
     """따라하기 가이드 `name` 의 사내판 → 예시판 차례로 처음 있는 파일 주소(없으면 None — md
-    대화상자). 지금 `page_guide.find_howto_guide` 와 같은 차례 · 같은 상대 자리다."""
-    if not name:
+    대화상자). 지금 `page_guide.find_howto_guide` 와 같은 차례 · 같은 상대 자리다. 폴더는 부를 때
+    읽는다(요청마다 파일 둘을 볼 뿐이라 캐시하지 않음)."""
+    if not name or not _HOWTO_NAME.fullmatch(name):
         return None
+    root = STATIC_DIR if static_dir is None else static_dir
     rules = declarations()["howto"]
     for folder in rules["folders"]:
         relative = f"{folder}/{name}.html"
-        if (static_dir / relative).is_file():
+        if (root / relative).is_file():
             return str(rules["prefix"]) + relative
     return None
 
