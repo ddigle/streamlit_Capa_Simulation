@@ -10,7 +10,8 @@ import { Icon } from '../ui/Icon.tsx'
 
 export function HeaderBand(props: {
   lines: { top: string; bottom: string } | undefined
-  alarm: { label: string; aria: string; unread: number }
+  /** 안 읽은 수와 그 가운데 가장 무거운 단계(배지 색 — 지금 badgeOf · data-level). */
+  alarm: { label: string; aria: string; unread: number; level?: string | null }
   /** 공용 공정 칩(맨 왼쪽) · 변경 칩(Guide 왼쪽). */
   processChip?: ReactNode
   changesChip?: ReactNode
@@ -51,7 +52,11 @@ export function HeaderBand(props: {
           onClick={props.onAlarm}
         >
           {props.alarm.label}
-          {props.alarm.unread > 0 ? <span className="capa-badge-count">{props.alarm.unread}</span> : null}
+          {props.alarm.unread > 0 ? (
+            <span className="capa-badge-count" data-level={props.alarm.level ?? undefined}>
+              {props.alarm.unread}
+            </span>
+          ) : null}
         </button>
         <button type="button" className="capa-button capa-print-button" data-key="print_button" onClick={() => window.print()}>
           {SHELL_TEXT.print}

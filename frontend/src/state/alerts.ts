@@ -76,6 +76,16 @@ export function isFlash(note: AlertNote): boolean {
 
 const LEVEL_RANK: Readonly<Record<string, number>> = { info: 0, check: 1, action: 2, error: 3 }
 
+/** Alarm 배지 색 — 안 읽은 줄 가운데 가장 무거운 단계(지금 alert_center `badgeOf`). 안 읽은 줄이 없으면 null. */
+export function unreadLevel(rows: readonly { read?: boolean; level: string }[]): string | null {
+  let level: string | null = null
+  for (const row of rows) {
+    if (row.read) continue
+    if (level === null || (LEVEL_RANK[row.level] ?? 0) > (LEVEL_RANK[level] ?? 0)) level = row.level
+  }
+  return level
+}
+
 /** 알림창에 남길 칸(쌓인 차례 그대로) — 지금 alert_center `overflowVictim`: 상한을 넘으면 단계가 가장 낮은 칸, 같은 단계면 먼저
  *  선 칸부터 걷는다. 방금 누른 동작의 결과 칸(`result`)은 걷지 않고 상한 위 한 칸으로 선다. */
 export function keptToasts(

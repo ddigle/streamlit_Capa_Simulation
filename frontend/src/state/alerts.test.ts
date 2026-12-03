@@ -1,7 +1,7 @@
 // Purpose: 시험 — 알림 칸 — 상태 알림은 지문이 바뀔 때만.
 import { describe, expect, it } from 'vitest'
 import type { AlertNote } from '../api/types.ts'
-import { createAlertsStore, kept, LOG_LIMIT, type AlarmRow } from './alerts.ts'
+import { createAlertsStore, kept, LOG_LIMIT, unreadLevel, type AlarmRow } from './alerts.ts'
 
 const page = { title: 'Static Capa', href: 'static_capa' }
 const state = (fp: string, active = true): AlertNote => ({
@@ -53,5 +53,14 @@ describe('알림 칸 — 상태 알림은 지문이 바뀔 때만', () => {
     const rows = Array.from({ length: 250 }, (_v, index) => ({ id: String(index), at: now - index * 1000 }) as AlarmRow)
     expect(kept(rows, now)).toHaveLength(LOG_LIMIT)
     expect(kept([{ id: 'old', at: now - 13 * 3600_000 } as AlarmRow], now)).toHaveLength(0)
+  })
+})
+
+describe('Alarm 배지 색 — 안 읽은 줄 가운데 가장 무거운 단계(지금 badgeOf)', () => {
+  it('조치 필요만 안 읽었으면 action, 오류가 섞이면 error, 읽은 줄은 세지 않고 없으면 null', () => {
+    expect(unreadLevel([{ level: 'action' }, { level: 'info', read: true }])).toBe('action')
+    expect(unreadLevel([{ level: 'check' }, { level: 'error' }, { level: 'action' }])).toBe('error')
+    expect(unreadLevel([{ level: 'error', read: true }, { level: 'check' }])).toBe('check')
+    expect(unreadLevel([{ level: 'error', read: true }])).toBeNull()
   })
 })

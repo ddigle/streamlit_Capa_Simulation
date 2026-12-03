@@ -730,6 +730,16 @@ a.capa-button {
   line-height: 17px;
   text-align: center;
 }
+/* 배지 색은 안 읽은 줄 가운데 가장 무거운 단계(지금 alert_center badgeOf → data-level → --lv) — 알림창 토스트 단계 색과 같다. */
+.capa-badge-count[data-level='info'] {
+  background: var(--capa-alert-info);
+}
+.capa-badge-count[data-level='action'] {
+  background: var(--capa-alert-action);
+}
+.capa-badge-count[data-level='error'] {
+  background: var(--capa-alert-error);
+}
 .capa-theme-button {
   background: var(--capa-text);
   border-color: var(--capa-text);

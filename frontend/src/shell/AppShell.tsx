@@ -10,7 +10,7 @@ import { useManifest, useShellStatus } from '../api/queries.ts'
 import type { AlertNote, ConditionRow, Conditions, Manifest } from '../api/types.ts'
 import type { ScreenId } from '../router/links.gen.ts'
 import { cleanSearch, HOME_SCREEN, parseLocation, screenOf, type Route } from '../router/router.ts'
-import { alertsStore, useAlerts } from '../state/alerts.ts'
+import { alertsStore, unreadLevel, useAlerts } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
 import { useChanges } from '../state/changes.ts'
 import { closeAsk, localEditsStore, mergeChanges, useLocalEdits } from '../state/localEdits.ts'
@@ -176,6 +176,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const shared = useSharedProcess((state) => state)
   useLatestRecheck(status.dataUpdatedAt, status.isFetching)
   const unread = useAlerts((state) => state.rows.filter((row) => !row.read).length)
+  const badgeLevel = useAlerts((state) => unreadLevel(state.rows))
   const [alarmOpen, setAlarmOpen] = useState(false)
   const [guide, setGuide] = useState<string | null>(null)
   const [condition, setCondition] = useState<ConditionSlug | null>(null)
@@ -445,6 +446,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
                 label: alarmTexts.alarm ?? 'Alarm',
                 aria: fill(alarmTexts.alarm_aria ?? '', { n: unread }),
                 unread,
+                level: badgeLevel,
               }}
               processChip={<ProcessChip chip={processChip} texts={alarmTexts} onClear={() => sharedProcessStore.getState().clear()} />}
               changesChip={
