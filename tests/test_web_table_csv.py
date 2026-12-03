@@ -12,6 +12,7 @@ table-csv 갈래 `worklog/react-trial/w7-table-csv/ref` — 값 갈래 아홉 ·
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import json
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -75,13 +76,15 @@ def test_the_file_bytes_match_a_streamlit_download() -> None:
             "빈칸글": ["가", None, "a,b", 'q"t', "줄\n바꿈"],
             "참거짓": [True, False, True, False, True],
             "시각": pd.to_datetime(
-                [
-                    "2026-12-04 09:30:15",
-                    "2026-01-02 00:00:00",
-                    None,
-                    "2025-06-30 23:59:59",
-                    "2026-12-04 10:00:00",
-                ]
+                pd.Series(
+                    [
+                        "2026-12-04 09:30:15",
+                        "2026-01-02 00:00:00",
+                        None,
+                        "2025-06-30 23:59:59",
+                        "2026-12-04 10:00:00",
+                    ]
+                )
             ),
             "날": [
                 dt.date(2026, 12, 4),
@@ -296,7 +299,7 @@ def test_the_main_window_tables_export_from_the_manager(
     held = grades.caller_source()
     try:
         for grade, allowed in ((grades.VIEWER, False), (grades.MANAGER, True)):
-            grades.install_caller_source(lambda grade=grade: grades.Caller(grade))
+            grades.install_caller_source(functools.partial(grades.Caller, grade))
             response = http(app, "GET", V + src, headers={"x-capa-tab": TAB})
             assert response.status == 200, response.body
             block = json.loads(response.body)["data"]["blocks"][block_id]
