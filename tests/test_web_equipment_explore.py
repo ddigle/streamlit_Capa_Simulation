@@ -172,7 +172,7 @@ def _frame_texts(frame: pd.DataFrame) -> list[list[str]]:
         if value is None or (not isinstance(value, str) and pd.isna(value)):
             return ""
         if hasattr(value, "strftime"):
-            return value.strftime("%Y-%m-%d")
+            return str(value.strftime("%Y-%m-%d"))
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             return dataframe_default_number(value)
         return str(value)
