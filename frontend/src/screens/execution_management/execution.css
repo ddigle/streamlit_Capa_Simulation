@@ -4,10 +4,13 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--capa-block-gap);
 }
+/* 영역 줄 — 지금 st.markdown(help=) 문단: 1rem · 줄 높이 1.6(공용 토큰 R1). */
 .capa-execution-area {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px;
   margin: 0;
+  font-size: var(--st-font-sizes-md);
+  line-height: 1.6;
 }

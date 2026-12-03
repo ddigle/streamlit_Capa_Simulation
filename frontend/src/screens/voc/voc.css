@@ -65,6 +65,13 @@
   gap: 4px;
   min-width: 0;
 }
+/* 답변 — 지금 st.chat_message 안 st.text(뿌리 글자 14px) · 머리 아이콘(대화 아바타 1.25rem)(공용 토큰 R1). */
+.capa-voc-reply-body .st-text {
+  font-size: var(--st-base-font-size);
+}
+.capa-voc-avatar .capa-icon {
+  font-size: var(--st-font-sizes-lg);
+}
 .capa-voc-actions {
   display: flex;
   flex-wrap: wrap;

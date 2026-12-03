@@ -98,7 +98,7 @@
   padding: 0 12px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-button-radius);
-  background: var(--st-secondary-background-color);
+  background: var(--st-button-background-color);
   color: var(--capa-text);
   font: inherit;
   font-size: var(--stc-sm);

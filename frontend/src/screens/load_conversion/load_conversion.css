@@ -144,11 +144,12 @@
   min-width: 0;
   flex: 1 1 0;
 }
+/* 위젯 이름 · 토글 · 체크 글 — 지금 Streamlit 위젯 이름 sm(공용 토큰 R1). */
 .capa-st-label {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
   color: var(--capa-text);
 }
 .capa-st-help {
@@ -225,7 +226,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
   cursor: pointer;
 }
 .capa-st-toggle input {
@@ -268,7 +269,7 @@
   align-items: center;
   gap: 8px;
   margin: 0.5rem 0;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
 }
 .capa-st-caption {
   margin: 0;

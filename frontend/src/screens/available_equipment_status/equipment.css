@@ -273,17 +273,18 @@
   align-items: baseline;
   gap: 0.5rem 1rem;
 }
+/* 소제목 — 지금 마크다운 #### (h4 — 헤딩 크기 단계 3, 16px) · 곁 값 글은 sm(공용 토큰 R1). */
 .eq-heading {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   margin: 0.2rem 0 0.4rem;
-  font-size: var(--st-heading-font-sizes-4, 1.25rem);
+  font-size: var(--st-heading-font-sizes-3);
   font-weight: 600;
 }
 .eq-heading-value {
   margin-left: auto;
-  font-size: 12.5px;
+  font-size: var(--st-font-sizes-sm);
   color: var(--capa-text-muted);
 }
 .eq-filters {
@@ -340,9 +341,10 @@
   gap: 0.75rem;
   min-width: 0;
 }
+/* 펼침 이름 — 지금 st.expander 이름(sm · 400). */
 .eq-history summary {
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 /* Cut-off 팝업 */

@@ -405,8 +405,10 @@
   margin-top: -2px;
   font-family: var(--capa-font-family);
 }
-.smg-rev-title {
+/* 제목은 지금 list.css .sgl-title 처럼 본문 한글 글꼴 — 화면 칸 제목 글꼴 규칙(.capa-screen h4)보다 좁게 건다. */
+.smg-rev-head .smg-rev-title {
   margin: 0;
+  font-family: var(--capa-font-family);
   font-size: 14px;
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -872,24 +874,22 @@
   align-items: baseline;
   gap: 4px 16px;
 }
+/* 자동 갱신 칸 머리 — 지금 마크다운 #### 제목(h4 16px · 아이콘 1em) · 곁 글 캡션 sm, 값 줄은 지금 마크다운 문단 1rem(공용 토큰 R1). */
 .smg-card-title {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-size: 20px;
+  font-size: var(--st-heading-font-sizes-3);
   font-weight: 700;
-}
-.smg-card-title .capa-icon {
-  font-size: 20px;
 }
 .smg-card-side {
   color: var(--capa-text-muted);
-  font-size: 12px;
+  font-size: var(--st-font-sizes-sm);
 }
 .smg-value-row {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--st-font-sizes-md);
   line-height: 1.6;
 }
 .smg-value-row .stl-help {

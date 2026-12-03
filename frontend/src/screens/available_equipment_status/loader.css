@@ -306,7 +306,8 @@
   top: 4px;
   right: 0;
 }
-.eql-tools .stl-button {
+/* 여는 단추만(> 로 좁힘) — 팝오버 몸 안 단추는 지금 st.popover 안 단추 꼴(sm) 그대로(공용 토큰 R1). */
+.eql-tools > .stl-popover > .stl-button {
   height: 34px;
   min-height: 34px;
   padding: 0 12px;
@@ -318,7 +319,7 @@
   font-size: 13px;
   font-weight: 400;
 }
-.eql-tools .stl-button:hover {
+.eql-tools > .stl-popover > .stl-button:hover {
   background: var(--capa-surface-subtle);
 }
 .eql-tools .stl-popover-panel {

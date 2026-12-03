@@ -658,7 +658,7 @@ function PickerBoard(props: {
           )
         })}
       </div>
-      <div className="shk-form-row">
+      <div className="shk-form-row shk-picker-actions">
         <button type="button" className="capa-button" disabled={!draft.length} onClick={() => setDraft([])}>
           {props.clearLabel}
         </button>

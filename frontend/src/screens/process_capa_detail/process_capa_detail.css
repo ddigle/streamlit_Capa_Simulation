@@ -42,7 +42,7 @@
   line-height: 1.6;
 }
 .pcd-caption strong {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--capa-text-muted);
 }
 .pcd-caption .material-symbols-rounded,
@@ -128,12 +128,13 @@
 .pcd-head {
   gap: 10px;
 }
+/* 공정 이름 줄 — 지금 마크다운 문단(굵은 이름 · 배지) 1rem(공용 토큰 R1). */
 .pcd-head-name {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 13.5px;
+  font-size: var(--st-font-sizes-md);
 }
 .pcd-step {
   min-width: 24px;
@@ -200,7 +201,7 @@
   padding: 4px 12px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-button-radius, 8px);
-  background: var(--capa-surface);
+  background: var(--st-button-background-color);
   color: var(--capa-text);
   font: inherit;
   font-size: var(--st-font-sizes-sm);
@@ -526,11 +527,12 @@
   gap: 4px;
   min-width: 0;
 }
+/* 입력 칸 이름 — 지금 위젯 이름 sm(공용 토큰 R1). */
 .pcd-field-label {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
 }
 .pcd-input,
 .pcd-select,

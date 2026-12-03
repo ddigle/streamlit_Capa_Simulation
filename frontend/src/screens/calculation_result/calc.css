@@ -28,8 +28,9 @@
   white-space: nowrap;
   cursor: pointer;
 }
+/* 탭 이름 아이콘 — 지금 st.tabs 이름 안 :material/…: 처럼 이름 글 크기 1em(공용 토큰 R1). */
 .calc-tab .capa-icon {
-  font-size: 16px;
+  font-size: 1em;
 }
 .calc-tab[aria-selected='true'] {
   border-bottom-color: var(--capa-accent);
@@ -78,7 +79,7 @@
   padding: 4px 12px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-button-radius, 8px);
-  background: var(--capa-surface);
+  background: var(--st-button-background-color);
   color: var(--capa-text);
   font: inherit;
   font-size: var(--st-font-sizes-sm);
@@ -97,7 +98,7 @@
   cursor: not-allowed;
 }
 .calc-button .capa-icon {
-  font-size: 18px;
+  font-size: var(--st-icon-sizes-base);
 }
 .calc-button-small {
   min-height: 28px;
@@ -238,11 +239,12 @@
 .calc-label[hidden] {
   display: none;
 }
+/* 입력 칸 이름 — 지금 위젯 이름 sm(공용 토큰 R1). */
 .calc-label {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
 }
 .calc-help {
   display: inline-grid;
@@ -324,6 +326,7 @@
   right: 8px;
   transform: translateY(-50%);
   color: var(--capa-text-muted);
+  font-size: var(--st-icon-sizes-base);
   pointer-events: none;
 }
 .calc-toggle {
@@ -448,7 +451,7 @@
   background: transparent;
   color: var(--capa-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
   text-align: left;
   cursor: pointer;
 }

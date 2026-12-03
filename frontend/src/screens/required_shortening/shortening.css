@@ -802,8 +802,12 @@
   background: var(--capa-surface);
   color: var(--capa-text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--st-font-sizes-md);
   cursor: pointer;
+}
+/* 공정 고르기 판 글 — 지금 process_field 판(이름 · 「선택 해제」 · 「적용」)은 1rem(공용 토큰 R1). */
+.shk-picker-actions .capa-button {
+  font-size: var(--st-font-sizes-md);
 }
 .shk-tile[aria-pressed='true'] {
   background: var(--capa-accent);
