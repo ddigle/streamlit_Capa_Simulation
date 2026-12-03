@@ -47,11 +47,11 @@
   },
   {
    "owner": "execution_management",
-   "evidence": "서버 시험(tests/test_web_grade_preview.py) · worklog react-trial/w5-grade-preview/tools/preview_check.py(운영 + 통합인증 켜짐 합성 개발자 — 시험 도구, 넓은 창 · 390 · 어둠) · worklog react-trial/w8-v-c20/tools/scene_c20w8.py(C20 — 운영 + 통합인증 켜짐 합성 개발자, 지금 앱 가짜 IdP 와 같은 손길 · 넓은 창 · 390 · 어둠 · 390 어둠)",
+   "evidence": "서버 시험(tests/test_web_grade_preview.py) · worklog react-trial/w5-grade-preview/tools/preview_check.py(운영 + 통합인증 켜짐 합성 개발자 — 시험 도구, 넓은 창 · 390 · 어둠) · worklog react-trial/w8-v-c20/tools/scene_c20w8.py(C20 — 운영 + 통합인증 켜짐 합성 개발자. 새로고침 · 다른 탭은 두 앱 같은 손길(지금 앱은 가짜 IdP · 넓은 창 · 밝음), 탭 복제(저장소를 베낀 새 탭)와 390 · 어둠 · 390 어둠은 새 앱만)",
    "id": "test_grade_ui_core::test_a_preview_hides_the_unfinished_screens_too",
    "confidence": "중",
    "verdict": "통과",
-   "note": "통과(R4 · C20 — 서버 시험 · 머리 없는 Chrome) — 보는 등급의 사이드바(구현 중 화면 · Admin Area 빠짐 · 실행 관리 상자는 다 지은 화면만), 카드 「끝내기」 뒤 다시 선다. 새로고침해도 지금 앱처럼 미리 보기가 끝나 사이드바 링크가 보기 전과 같아진다(두 앱 같은 장면)",
+   "note": "통과(R4 · C20 — 서버 시험 · 머리 없는 Chrome) — 보는 등급의 사이드바(구현 중 화면 · Admin Area 빠짐 · 실행 관리 상자는 다 지은 화면만), 카드 「끝내기」 뒤 다시 선다. 새로고침하면 지금 앱처럼 미리 보기가 끝나 사이드바 링크가 보기 전과 같아진다(두 앱 같은 장면 — 넓은 창 · 밝음, 새 앱은 390 · 어둠도)",
    "sentence": "「이 등급으로 보기」 동안은 보는 등급의 사이드바다 — 구현 중 화면이 빠지고, 앱 정보 카드 「끝내기」 로 돌아오면 다시 선다."
   },
   {

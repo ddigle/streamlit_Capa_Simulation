@@ -9,8 +9,8 @@ import { CreditSsoLine } from '../shell/Sidebar.tsx'
 import AdminArea from '../screens/admin_area/index.tsx'
 import { endPreview, gradePreviewStore, PREVIEW_HEADER, previewGrade, startPreview } from './gradePreview.ts'
 
-// 7차까지 이 탭 sessionStorage 에 적던 열쇠 — 이제 적지도 읽지도 않는다(C20 (가)).
-const OLD_KEY = 'capa-grade-preview'
+// 탭 저장소의 이 열쇠 — 미리 보기 값은 여기에 적지도 읽지도 않는다(그 자리에 값이 있어도 — C20 (가)).
+const STORED_KEY = 'capa-grade-preview'
 
 const PREVIEW: MePreview = {
   available: true,
@@ -67,22 +67,22 @@ describe('이 탭의 미리 보기 값', () => {
 
     startPreview(client, 'editor')
     expect(previewGrade()).toBe('editor')
-    expect(window.sessionStorage.getItem(OLD_KEY)).toBeNull()
+    expect(window.sessionStorage.getItem(STORED_KEY)).toBeNull()
     expect(capaHeaders()[PREVIEW_HEADER]).toBe('editor')
     expect(invalidate).toHaveBeenCalledTimes(1)
     expect(invalidate.mock.calls[0]).toEqual([])
 
     endPreview(client)
     expect(previewGrade()).toBeNull()
-    expect(window.sessionStorage.getItem(OLD_KEY)).toBeNull()
+    expect(window.sessionStorage.getItem(STORED_KEY)).toBeNull()
     expect(capaHeaders()[PREVIEW_HEADER]).toBeUndefined()
     expect(invalidate).toHaveBeenCalledTimes(2)
   })
 
   it('새로고침하면 끝난다 — 다시 읽은 앱은 이 탭 저장소를 보지 않고 실제 등급으로 연다(지금 앱은 새 세션)', async () => {
     startPreview(new QueryClient(), 'editor')
-    // 옛 판이 적어 둔 값이 남아 있어도 읽지 않는다.
-    window.sessionStorage.setItem(OLD_KEY, 'editor')
+    // 탭 저장소에 값이 있어도 읽지 않는다.
+    window.sessionStorage.setItem(STORED_KEY, 'editor')
     vi.resetModules()
     const fresh = await import('./gradePreview.ts')
     const freshClient = await import('../api/client.ts')
@@ -93,8 +93,8 @@ describe('이 탭의 미리 보기 값', () => {
   it('복제한 탭은 새 창이라 표지를 새로 짓고 미리 보기 없이 연다 · 원래 탭은 이어 본다', async () => {
     window.sessionStorage.setItem('capa-tab-id', 'dup-preview')
     startPreview(new QueryClient(), 'manager')
-    // 브라우저의 탭 복제는 sessionStorage 를 베낀다 — 옛 판 값까지 베껴 와도 새 창은 읽지 않는다.
-    window.sessionStorage.setItem(OLD_KEY, 'manager')
+    // 브라우저의 탭 복제는 sessionStorage 를 베낀다 — 그 열쇠에 값이 있어도 새 창은 읽지 않는다.
+    window.sessionStorage.setItem(STORED_KEY, 'manager')
     vi.resetModules()
     const fresh = await import('./gradePreview.ts')
     const freshClient = await import('../api/client.ts')
