@@ -159,10 +159,11 @@ STREAMLIT_TYPE: Mapping[str, str] = {
     "fontSizesThreeXl": "2.25rem",
     "iconSizesBase": "1rem",
 }
-# 위젯 치수(R1 — 지금 앱 실측) — Streamlit 1.63 이 스스로 정하는 단추 꼴. `minElementHeight` 는 테마
-# `sizes.minElementHeight`(단추 · 팝오버 단추 · 내려받기 · 폼 제출 단추 · tertiary 단추가 모두 이 높이 —
-# 뿌리 14px 에서 35px), `buttonPadding` 은 단추 안 여백(spacing xs · md — tertiary 는 0), `buttonLineHeight` 는
-# 단추 글 줄 높이(lineHeights base).
+# 위젯 치수(R1 — 지금 앱 실측) — Streamlit 1.63 이 스스로 정하는 단추 꼴.
+# - `minElementHeight` 는 테마 `sizes.minElementHeight`(단추 · 팝오버 단추 · 내려받기 · 폼 제출 ·
+#   tertiary 단추가 모두 이 높이 — 뿌리 14px 에서 35px).
+# - `buttonPadding` 은 단추 안 여백(spacing xs · md — tertiary 는 0).
+# - `buttonLineHeight` 는 단추 글 줄 높이(lineHeights base).
 # → `--st-min-element-height` · `--st-button-padding` · `--st-button-line-height`
 STREAMLIT_SIZES: Mapping[str, str] = {
     "minElementHeight": "2.5rem",
