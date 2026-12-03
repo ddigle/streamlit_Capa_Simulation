@@ -239,7 +239,7 @@ export function MasterGrid(props: {
       <th
         key={k}
         style={{ minWidth: width(k) }}
-        data-sticky={extra === 'name' || undefined}
+        data-sticky={extra === 'name' ? 'name' : undefined}
         data-scope={column.scope}
         aria-sort={shown.col === k ? (shown.dir === 'asc' ? 'ascending' : 'descending') : undefined}
       >

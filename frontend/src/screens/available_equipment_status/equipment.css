@@ -476,7 +476,8 @@
 .eq-grid-table th[data-scope='scenario'] {
   color: var(--capa-accent);
 }
-.eq-grid-table [data-sticky] {
+/* 고정 칸 기본값 — 특이성을 낮춰(:where) 표마다 칸 자리(master.css 의 설비명 left 34px 등)가 빌드 차례와 상관없이 이긴다. */
+.eq-grid-table :where([data-sticky]) {
   position: sticky;
   left: 0;
   z-index: 1;
