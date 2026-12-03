@@ -777,7 +777,8 @@ def test_a_master_save_that_first_meets_someone_elses_save_is_refused_and_reopen
     """설비 마스터 「리비전 저장」 이 남의 공통 저장을 처음 알아채면 쓰지 않고 지금 글
     (`common_conflict_reopened`)로 거절하며, 새 저장본으로 다시 연 표(버림 알림)를 함께 준다 — Space
     「배치 저장」 의 첫 알아챔 거절과 같은 길. 그 사이 Space 요청이 먼저 다시 세웠으면 옛 번호의 op
-    는 409 `draft_moved`(화면이 다시 연다)."""
+    는 쓰지 않는 거절 아닌 답(200 `draftMoved` — 화면이 다시 열 뿐 알리지 않는다)이고, 다시 연 표는
+    앞 표의 불러온 목록을 잇는다(같은 쌍 — 지금 `GRID_LOADED_KEY`)."""
     app, repository = world
     draft_id = _master_memo(app)
     session = _session(repository)
@@ -802,6 +803,8 @@ def test_a_master_save_that_first_meets_someone_elses_save_is_refused_and_reopen
 
     # 다른 요청(Space 화면)이 먼저 다시 세운 뒤의 옛 번호 op — 쓰지 않고 다시 열게 한다.
     fresh = _master_memo(app)
+    status, loaded = _tab_call(app, "POST", f"/equipment/drafts/{fresh}/load", {"ids": ["s:EQ-01"]})
+    assert status == 200 and [row["id"] for row in loaded["data"]["grid"]["rows"]] == ["s:EQ-01"]
     repository.save_equipment(
         _request(
             _session(repository),
@@ -813,7 +816,10 @@ def test_a_master_save_that_first_meets_someone_elses_save_is_refused_and_reopen
     assert _tab_call(app, "GET", "/space/draft")[0] == 200
     op = {"op": "cell", "id": "s:EQ-01", "col": "설비이력", "text": "늦은 고침"}
     status, moved = _tab_call(app, "POST", f"/equipment/drafts/{fresh}/ops", {"ops": [op]})
-    assert status == 409 and moved["error"] == "draft_moved", moved
+    assert status == 200 and moved["data"] == {"draftMoved": True}, moved
+    status, again = _tab_call(app, "POST", "/equipment/drafts")
+    assert status == 200 and again["data"]["draft_id"] != fresh, again
+    assert [row["id"] for row in again["data"]["grid"]["rows"]] == ["s:EQ-01"]
 
 
 def test_a_fab_refused_save_that_wrote_equipment_keeps_only_the_fab_draft(world: Any) -> None:

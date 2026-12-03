@@ -24,7 +24,10 @@
   `api.equipment_loader` 몫이다.
 - **표 밖 변경**(Space 적용 · 배치 변경만 버리기 · 다시 세움)은 요청마다 편집본 세대를 견주어 표
   모양을 다시 짓고, 표의 되돌리기를 비웠으면 한 번 알린다(지금 `_forget_grid_undo`). 편집본이 다른
-  저장본으로 다시 섰으면 옛 번호의 요청은 409(`draft_moved`) — 화면이 다시 연다.
+  저장본으로 다시 섰으면(남의 저장 · 쌍 옮김) 옛 번호의 요청은 쓰지 않고 거절 아닌 답(200
+  `draftMoved`)을 낸다 — 화면은 편집본을 다시 열 뿐 따로 알리지 않고(알림은 쌍 옮김 SB-14 · 다시
+  세운 알림 하나 — 지금 앱은 그 회차 편집을 버린 알림 하나로 끝낸다), 다시 선 표는 앞 표의 불러온
+  목록을 잇는다(`_carried` — 지금 `GRID_LOADED_KEY` 는 편집본을 다시 세워도 남는다).
 - **op**(`POST /equipment/drafts/{id}/ops`): `apply_ops` 의 op 낱말(cell · paste · set · shift ·
   delete · restore · revert · official · add · undo) 그대로 받고, 응답은 **바뀐 줄만**(줄 payload ·
   사라진 줄 · 옮김 지도 · 결과 글 · 수)이다(screens-equip 2-1 ⑨ — 칸마다 표 전체를 받지 않는다).
@@ -66,8 +69,12 @@ OPS_PER_REQUEST: Final = 500
 UNSAVED_SWITCH_REFUSAL: Final = (
     "저장하지 않은 설비 편집이 있습니다 — 「변경을 버리고 불러오기」 를 체크한 뒤 불러오세요."
 )
-# 같은 탭의 다른 요청(Space 화면 · 확인한 불러오기)이 설비 편집본을 다른 저장본에서 다시 세웠다 — 옛
-# 번호의 표 요청은 쓰지 않는다(화면이 편집본을 다시 연다 — 다시 세운 알림은 그 답에 실린다).
+# 같은 탭의 다른 요청(Space 화면 · 확인한 불러오기)이나 남의 저장 뒤 쌍 옮김이 설비 편집본을 다른
+# 저장본에서 다시 세웠다 — 옛 번호의 표 요청은 쓰지 않는다. 창구는 이 거절을 거절 아닌 답(200
+# `{MOVED_ANSWER: true}` — `answer_refusal`)으로 내고 화면은 편집본을 다시 연다(글은 화면에
+# 서지 않는다).
+MOVED: Final = "draft_moved"
+MOVED_ANSWER: Final = "draftMoved"
 MOVED_REFUSAL: Final = "설비 편집본이 새 저장본에서 다시 섰습니다 — 설비 마스터를 다시 엽니다."
 NO_SNAPSHOT: Final = "저장된 설비 데이터가 없어 설비 마스터 편집본을 세우지 않았습니다."
 OVERLAY_REFUSAL: Final = (
@@ -150,6 +157,9 @@ class EquipmentDraft:
     # 비활성 층 경고 메모 — (편집본 설비 마스터, 저장본 설비 마스터, 층 상태 줄, 글). 두 표가 같은
     # 개체이고 층 상태가 같으면 다시 세지 않는다(op 답마다 붙는 머리 재료 — 3천 대 한 번 ~9 ms).
     inactive_memo: Any = None
+    # 다음 전체 답에 한 번 싣는 저장 구획 결과 줄(쌍 옮김을 처음 알아챈 「리비전 저장」 거절 —
+    # 화면의 설비 마스터가 새 쌍으로 다시 서며 앞 화면의 결과 줄을 잃지 않게, `_first_notice`).
+    carried_save: dict[str, str] | None = None
 
     @property
     def user(self) -> str:
@@ -165,13 +175,14 @@ class EquipmentDraft:
 
     def buffer(self) -> SpaceDraft:
         """이 표가 쓰는 그 탭 설비 편집본. 없으면(Space 「모두 버리기」 · 제 저장 뒤) 이 표의
-        저장본에서 다시 세우고, 다른 저장본에서 다시 섰으면 409(`draft_moved`)."""
+        저장본에서 다시 세우고, 다른 저장본에서 다시 섰으면 `draft_moved`(창구는 200 `draftMoved`
+        — `answer_refusal`)."""
         from capa_simulation.api import pair_move, space_draft
 
         if self.pair is not None and pair_move.moved_from(self.pair) is not None:
             # 이 탭이 그 쌍에서 옮겼다(남의 저장 뒤 합쳐지지 않음 — `pair_move` 가 그 탭 편집본을
             # 버렸다) — 옛 쌍의 편집본을 다시 세우지 않는다(화면이 옮긴 쌍으로 다시 연다).
-            raise DraftError(409, "draft_moved", MOVED_REFUSAL)
+            raise DraftError(409, MOVED, MOVED_REFUSAL)
         held = space_draft.peek(self.user, self.tab)
         if held is None:
             snapshot = self.session.snapshot
@@ -183,7 +194,7 @@ class EquipmentDraft:
             held.pair = self.pair
             space_draft.STORE.put((self.user, self.tab), held)
         if held.token != self.token:
-            raise DraftError(409, "draft_moved", MOVED_REFUSAL)
+            raise DraftError(409, MOVED, MOVED_REFUSAL)
         return held
 
     @property
@@ -754,6 +765,8 @@ def full_payload(
 
     result = item.pending_result
     item.pending_result = None
+    carried_save = item.carried_save
+    item.carried_save = None
     payload = {
         "draft_id": item.handle.draft_id,
         "rev": item.rev,
@@ -769,6 +782,7 @@ def full_payload(
         "notice": notice,
         "noticeShort": notice_short if notice else None,
         "result": {"kind": "info", "text": result} if result else None,
+        "saveResult": carried_save,
         "saveHelp": _save_help(item),
         "layout": layout_payload(item),
         "marks": head_marks(item),
@@ -871,6 +885,31 @@ def _save_help(item: EquipmentDraft) -> str:
     return save_button_help(item.session.save_basis(), item.layout.layout)
 
 
+def _carried(
+    user: str, tab: str, pair: tuple[str, str | None] | None, token: str
+) -> tuple[str, ...]:
+    """새로 세울 표가 이을 불러온 목록 — 이 탭의 앞 표가 다른 저장본의 것이고 같은 쌍이거나 그
+    쌍에서 이 쌍으로 옮겼으면(남의 저장 · 쌍 옮김 · Space 가 다시 세움) 앞 표의 목록이다. 지금 앱은
+    편집본을 다시 세워도(세션 옮김 포함) 불러온 목록(`GRID_LOADED_KEY`)을 지킨다. 사람이 고른 다른
+    쌍(팝업 불러오기)은 잇지 않는다. 부르는 쪽이 그 탭 잠금을 든다."""
+    from capa_simulation.api import pair_move
+
+    before = BOOK.previous(user, tab)
+    if before is None or before.token == token or not before.loaded:
+        return ()
+    if before.pair == pair:
+        return before.loaded
+    moved = pair_move.moved_from(before.pair)
+    return before.loaded if moved is not None and moved.new == pair else ()
+
+
+def _keep_loaded(item: EquipmentDraft, loaded: Sequence[str]) -> None:
+    """불러온 목록을 이 표의 줄(살아 있는 줄 · 지운 줄)에 있는 것만 남겨 든다(없어진 호기만
+    빠짐)."""
+    keep = set(item.view.index.live) | set(item.view.index.deleted)
+    item.loaded = tuple(row for row in loaded if row in keep)
+
+
 def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
     from capa_simulation.api import equipment_tables, space_draft, space_editor
 
@@ -904,9 +943,13 @@ def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
             # 불러오기」 체크 없이는 쌍을 옮기지 않는다 — 확인한 불러오기는 먼저 버린다).
             raise DraftError(409, "unsaved_elsewhere", UNSAVED_SWITCH_REFUSAL)
         key = DraftKey(user=user, tab=tab, family="equipment", target=snapshot.token)
+        carried = _carried(user, tab, pair, key.target)
 
         def build(handle: DraftHandle) -> EquipmentDraft:
-            return _fresh(database, session, today, handle, pair=pair, pinned=pinned, lock=lock)
+            made = _fresh(database, session, today, handle, pair=pair, pinned=pinned, lock=lock)
+            if carried:
+                _keep_loaded(made, carried)
+            return made
 
         item, made = BOOK.open(key, build, time.time())
         # 다시 세운 알림은 이 표가 처음 보는 때(이 요청이 다시 세웠거나 새 저장본에서 표를 새로
@@ -1132,8 +1175,7 @@ def _reopened(
     again = BOOK.get(reopened["draft_id"], user)
     if loaded:
         with again.lock:
-            keep = set(again.view.index.live) | set(again.view.index.deleted)
-            again.loaded = tuple(row for row in loaded if row in keep)
+            _keep_loaded(again, loaded)
             # 다시 연 답의 버림 알림(다시 세운 그 요청만 싣는다)은 그대로 옮긴다.
             notice = reopened.get("notice")
             fresh = full_payload(again, notice=notice, notice_short=reopened.get("noticeShort"))
@@ -1145,13 +1187,20 @@ def _first_notice(item: EquipmentDraft) -> dict[str, Any] | None:
     """이 누름이 남의 저장을 처음 알아챘으면(같은 쌍의 저장본 토큰이 옮음) 그 탭 설비 편집본을 다시
     세우고(가정 배치 다시 얹기 · 버림 알림) 쓰지 않는 답 — 지금 「리비전 저장」 은 그 누름을 저장소
     충돌로 거절하고 다시 연 화면의 알림을 보인다(`common_conflict_reopened` — Space 「배치 저장」 의
-    D1 과 같은 길). 알아챌 것이 없으면 None."""
-    from capa_simulation.api import space_draft, space_editor
+    D1 과 같은 길). 남의 저장으로 쌍이 옮았어도(옛 쌍이 지금 공통 대장과 합쳐지지 않아 `pair_move`
+    가 그 탭 편집본을 버리고 이 요청을 옮긴 쌍으로 읽음) 같은 거절이다 — 지금 앱은 그 회차에 곧바로
+    누른 「리비전 저장」 이 SB-14 와 함께 이 글(결과 줄 · 알림)을 낸다. 그때 화면의 설비 마스터는 새
+    쌍으로 다시 서므로 다시 선 표의 첫 전체 답이 결과 줄을 이어 싣는다(`carried_save`). 알아챌 것이
+    없으면 None."""
+    from capa_simulation.api import pair_move, space_draft, space_editor
     from capa_simulation.components.equipment_data_workspace import common_conflict_reopened
 
     session = space_editor.open_session(item.database)
     snapshot = session.snapshot
-    if snapshot is None or snapshot.token == item.token or not same_pair(item):
+    if snapshot is None or snapshot.token == item.token:
+        return None
+    moved = pair_move.moved_from(item.pair) is not None
+    if not moved and not same_pair(item):
         return None
     opened = space_draft.open_draft(space_draft.Basis(session, snapshot), create=True)
     words = (
@@ -1163,12 +1212,13 @@ def _first_notice(item: EquipmentDraft) -> dict[str, Any] | None:
         words = _replaced_by_words(item.token, snapshot)
     message = space_draft.plain_text(common_conflict_reopened(words))
     # 불러온 목록은 남긴다(지금 앱은 다시 연 표도 고른 호기를 그대로 보인다 — 없어진 호기만 빠짐).
-    return {
-        "saved": False,
-        "kind": "error",
-        "message": message,
-        "draft": _reopened(item, item.loaded),
-    }
+    reopened = _reopened(item, item.loaded)
+    if moved:
+        user, _tab = _who()
+        again = BOOK.get(str(reopened["draft_id"]), user)
+        with again.lock:
+            again.carried_save = {"kind": "error", "text": message}
+    return {"saved": False, "kind": "error", "message": message, "draft": reopened}
 
 
 def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
@@ -1282,6 +1332,17 @@ def _refuse(error: DraftError) -> JSONResponse:
     return refusal(error.status, error.code, error.message)
 
 
+def answer_refusal(error: DraftError) -> JSONResponse:
+    """표 번호 창구의 거절 — 옛 번호 요청(`draft_moved` — 편집본이 다른 저장본에서 다시 섬)만 거절
+    아닌 답(200 `{draftMoved: true}`)으로 낸다(ES6 (가) — 지금 앱은 그 회차 편집을 버린 알림 하나로
+    끝내고 오류 줄 · 콘솔 409 가 없다, 6차 A10 의 고칠 거절과 같은 길). 화면이 편집본을 다시 연다.
+    여는 창구(`open_route`)는 쓰지 않는다 — 다시 여는 요청이 다시 열라는 답을 받으면 끝나지
+    않는다."""
+    if error.code == MOVED:
+        return _reply({MOVED_ANSWER: True})
+    return _refuse(error)
+
+
 async def _body(request: Request) -> dict[str, Any]:
     raw = await request.body()
     if len(raw) > BODY_LIMIT:
@@ -1330,9 +1391,9 @@ async def read_route(request: Request) -> JSONResponse:
     try:
         return _reply(await run_in_threadpool(read))
     except DraftError as error:
-        # 같은 탭의 다른 요청이 편집본을 다른 저장본에서 다시 세웠다(409 draft_moved — 화면이 다시
-        # 연다).
-        return _refuse(error)
+        # 같은 탭의 다른 요청 · 남의 저장 뒤 쌍 옮김이 편집본을 다른 저장본에서 다시 세웠다(200
+        # draftMoved — 화면이 다시 연다).
+        return answer_refusal(error)
 
 
 async def load_route(request: Request) -> JSONResponse:
@@ -1343,7 +1404,7 @@ async def load_route(request: Request) -> JSONResponse:
         body = await _body(request)
         return _reply(await run_in_threadpool(load, item, body))
     except DraftError as error:
-        return _refuse(error)
+        return answer_refusal(error)
 
 
 async def ops_route(request: Request) -> JSONResponse:
@@ -1356,7 +1417,7 @@ async def ops_route(request: Request) -> JSONResponse:
             raise DraftError(422, "bad_ops", "op 목록이 없습니다.")
         return _reply(await run_in_threadpool(apply, item, ops))
     except DraftError as error:
-        return _refuse(error)
+        return answer_refusal(error)
 
 
 async def discard_route(request: Request) -> JSONResponse:
@@ -1365,7 +1426,7 @@ async def discard_route(request: Request) -> JSONResponse:
         item = _found(request)
         return _reply(await run_in_threadpool(discard, item))
     except DraftError as error:
-        return _refuse(error)
+        return answer_refusal(error)
 
 
 async def save_route(request: Request) -> JSONResponse:
@@ -1376,7 +1437,7 @@ async def save_route(request: Request) -> JSONResponse:
         body = await _body(request)
         return _reply(await run_in_threadpool(save, item, body))
     except DraftError as error:
-        return _refuse(error)
+        return answer_refusal(error)
 
 
 ROUTES: Final[tuple[Route, ...]] = (

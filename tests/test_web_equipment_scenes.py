@@ -631,18 +631,33 @@ def test_a_moved_pair_keeps_edits_made_after_the_move(world: Any) -> None:
     assert _open(app, new)["summary"]["pending"] == 1
 
 
+def _load_all(app: Any, draft_id: str, eq: str | None) -> list[str]:
+    """전체 불러오기 — 표에 든 줄 id(차례 그대로)."""
+    status, loaded, _ = _call(
+        app, "POST", f"/equipment/drafts/{draft_id}/load", {"kind": "all", "ids": []}, eq=eq
+    )
+    assert status == 200, loaded
+    return [str(row["id"]) for row in loaded["data"]["grid"]["rows"]]
+
+
 @pytest.mark.parametrize("first", ["ops", "downtime", "undo", "save"])
 def test_an_edit_as_the_first_request_after_the_break_moves_without_rebuilding_the_old_pair(
     world: Any, first: str
 ) -> None:
     """옛 쌍 편집본에 남은 화면의 첫 요청이 쓰기(칸 op · 비가동 작은 편집표 넣기 · 한 단계
-    되돌리기 · 리비전 저장)여도 옮김이 그 탭 편집본을 버린 뒤 옛 쌍 편집본을 다시 세우지 않는다 —
-    그 요청은 409 draft_moved(화면이 옮긴 쌍으로 다시 연다)이고 머리가 옮긴 쌍을 싣는다. 옮긴 쌍으로
-    다시 열면 미저장이 없다(옛 쌍 편집이 남아 409 unsaved_elsewhere 로 막히지 않는다)."""
+    되돌리기 · 리비전 저장)여도 옮김이 그 탭 편집본을 버린 뒤 옛 쌍 편집본을 다시 세우지 않는다.
+    칸 op · 되돌리기는 거절 아닌 답(200 `draftMoved` — 화면이 옮긴 쌍으로 다시 열 뿐 알리지
+    않는다, ES6 (가) — 지금 앱은 SB-14 하나로 끝내고 오류 줄 · 콘솔 409 가 없다)이고, 「리비전
+    저장」 은 지금 앱 곧바로 누른 회차처럼 쓰지 않는 거절 글(「다른 사용자가 먼저 … 다시
+    열었습니다(위 알림)」) + 옮긴 쌍으로 다시 연 표다. 머리가 옮긴 쌍을 싣는다. 옮긴 쌍으로 다시
+    연 표는 미저장이 없고(옛 쌍 편집이 남아 409 unsaved_elsewhere 로 막히지 않는다) 불러온 목록을
+    잇는다(지금 `GRID_LOADED_KEY`)."""
     app, repository = world
     old = _pair(repository, OPERATIONS)
     opened = _open(app, old)
     draft_id = str(opened["draft_id"])
+    loaded = _load_all(app, draft_id, old)
+    assert loaded
     _ops(app, draft_id, old, _cell("EQ-01", "담당자", "담당Z"))
     status, table, _ = _call(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime", eq=old)
     assert status == 200, table
@@ -665,13 +680,28 @@ def test_an_edit_as_the_first_request_after_the_break_moves_without_rebuilding_t
     }
     method, path, body = requests[first]
     status, answer, headers = _call(app, method, path, body, eq=old)
+    message = None
     if first == "downtime":
         # 작은 편집표 넣기는 세션을 다시 열지 않는다 — 옛 쌍 편집본에 얹히고 다음 요청의
         # 옮김이 버린다.
         assert status == 200, answer
-    else:
-        assert status == 409 and answer["error"] == "draft_moved", answer
+    elif first == "save":
+        data = answer["data"]
+        assert status == 200 and data["saved"] is False and data["kind"] == "error", answer
+        message = data["message"]
+        assert message.startswith("다른 사용자가 먼저 공통 대장 r")
+        assert "저장하지 않았습니다" in message
+        assert "그 저장본으로 다시 열었습니다(위 알림)" in message
+        assert data["draft"]["draft_id"] != draft_id
+        assert [row["id"] for row in data["draft"]["grid"]["rows"]] == loaded
+        assert data["draft"]["saveResult"] is None
         assert headers["x-capa-eq-moved"] == new
+    else:
+        assert status == 200 and answer["data"] == {equipment_drafts.MOVED_ANSWER: True}, answer
+        assert headers["x-capa-eq-moved"] == new
+        # 같은 줄에 먼저 선 옛 번호 요청(화면이 옮긴 쌍을 든 뒤)도 쓰지 않고 같은 답이다.
+        status, again, _ = _call(app, method, path, body, eq=new)
+        assert status == 200 and again["data"] == {equipment_drafts.MOVED_ANSWER: True}, again
     # 화면의 다음 요청(아직 옛 쌍)도 옮긴 쌍을 받는다.
     status, _view, headers = _call(app, "GET", "/views/available-equipment", eq=old)
     assert status == 200 and headers["x-capa-eq-moved"] == new
@@ -679,10 +709,56 @@ def test_an_edit_as_the_first_request_after_the_break_moves_without_rebuilding_t
     assert note["full"].endswith(" 저장하지 않은 설비 편집은 버렸습니다."), note
     reopened = _open(app, new)
     assert reopened["summary"]["pending"] == 0, reopened["summary"]
+    assert [row["id"] for row in reopened["grid"]["rows"]] == loaded
+    # 저장 거절 뒤 새 쌍으로 다시 선 표는 저장 구획 결과 줄을 한 번 잇는다(알림은 거절 답 한 번).
+    expected = {"kind": "error", "text": message} if message else None
+    assert reopened["saveResult"] == expected
+    assert _open(app, new)["saveResult"] is None
     status, unsaved, _ = _call(app, "GET", "/equipment-scenarios/unsaved", eq=new)
     assert unsaved["data"]["unsaved"] is False
     # 쓴 것은 남의 두 저장뿐(공통은 Qual상태 저장 하나 — 처음 r1 에 더해 r2).
     assert len(repository.list_revisions()) == 2
+
+
+def test_a_move_seen_first_by_another_request_keeps_the_loaded_list(world: Any) -> None:
+    """남의 저장 뒤 쌍 옮김을 다른 요청(화면 값 · HOME 다녀오기)이 먼저 알아채도, 옮긴 쌍으로 새로
+    여는 표는 앞 표의 불러온 목록을 잇는다(지금 앱 — 세션을 옮겨도 `GRID_LOADED_KEY` 가 남는다).
+    그 사이 옛 번호로 온 화면 쓰기 부름(작은 편집표 넣기 · 새 호기 확인)은 거절 아닌 답(200
+    `draftMoved`)이고, 공용 `getJson` 으로 읽는 비가동 표는 409 그대로다. 사람이 고른 다른
+    쌍(팝업 불러오기)은 잇지 않는다."""
+    app, repository = world
+    old = _pair(repository, OPERATIONS)
+    opened = _open(app, old)
+    draft_id = str(opened["draft_id"])
+    loaded = _load_all(app, draft_id, old)
+    assert loaded
+    status, table, _ = _call(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime", eq=old)
+    assert status == 200, table
+    _their_unmergeable_saves(repository)
+    new = _pair(repository, OPERATIONS)
+    status, _view, headers = _call(app, "GET", "/views/available-equipment", eq=old)
+    assert status == 200 and headers["x-capa-eq-moved"] == new
+    rows = [{"at": i, "cells": list(row)} for i, row in enumerate(table["data"]["table"]["rows"])]
+    late = (
+        (
+            "PUT",
+            f"/equipment/drafts/{draft_id}/tables/downtime",
+            {"rows": rows, "version": table["data"]["table"].get("version")},
+        ),
+        ("POST", f"/equipment/drafts/{draft_id}/new-unit/check", {"seq": 0, "values": []}),
+    )
+    for method, path, body in late:
+        status, answer, _ = _call(app, method, path, body, eq=new)
+        assert status == 200 and answer["data"] == {equipment_drafts.MOVED_ANSWER: True}, answer
+    path = f"/equipment/drafts/{draft_id}/tables/downtime"
+    status, read, _ = _call(app, "GET", path, eq=new)
+    assert status == 409 and read["error"] == equipment_drafts.MOVED, read
+    moved = _open(app, new)
+    assert [row["id"] for row in moved["grid"]["rows"]] == loaded
+    # 다른 설비 시나리오를 고르면(팝업 불러오기 — 미저장 없음) 불러온 목록을 잇지 않는다.
+    other = _clone(repository, "가정 고르기")
+    chosen = _open(app, _pair(repository, other))
+    assert chosen["grid"]["rows"] == []
 
 
 def test_a_pair_that_merges_again_is_not_moved_by_the_old_record(world: Any) -> None:

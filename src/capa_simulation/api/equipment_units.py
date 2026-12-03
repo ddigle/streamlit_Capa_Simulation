@@ -686,9 +686,11 @@ def _reply(data: Any) -> JSONResponse:
 
 
 def _refuse(error: DraftError) -> JSONResponse:
-    from capa_simulation.api.app import refusal
+    """거절 — 옛 표 번호 요청(편집본이 다른 저장본에서 다시 섬)은 거절 아닌 답(200 `draftMoved` —
+    `equipment_drafts.answer_refusal`, 화면 `send` 가 받아 다시 연다)."""
+    from capa_simulation.api.equipment_drafts import answer_refusal
 
-    return refusal(error.status, error.code, error.message)
+    return answer_refusal(error)
 
 
 async def _body(request: Request) -> dict[str, Any]:

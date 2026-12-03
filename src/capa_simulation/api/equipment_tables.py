@@ -1268,7 +1268,14 @@ def _route(
     *,
     body: bool = True,
     limit: int | Callable[[], int] = TABLE_BODY_LIMIT,
+    moved: bool = True,
 ) -> Callable[[Request], Any]:
+    """표 번호 창구 — 옛 번호 요청(편집본이 다른 저장본에서 다시 섬)은 거절 아닌 답(200
+    `draftMoved` — `equipment_drafts.answer_refusal`, 화면의 쓰기 부름 `send` 가 받아 다시 연다).
+    `moved` 가 거짓인 창구(화면이 공용 `getJson` 으로 읽는 비가동 표 · 가져오기 재료)는 그 거절을
+    409 그대로 낸다."""
+    from capa_simulation.api.equipment_drafts import answer_refusal
+
     async def handler(request: Request) -> JSONResponse:
         try:
             await run_in_threadpool(warm_imports)
@@ -1278,7 +1285,7 @@ def _route(
             payload = await _body(request, limit() if callable(limit) else limit)
             return _reply(await run_in_threadpool(work, item, payload))
         except DraftError as error:
-            return _refuse(error)
+            return answer_refusal(error) if moved else _refuse(error)
 
     return handler
 
@@ -1335,7 +1342,7 @@ async def files_route(request: Request) -> JSONResponse:
 ROUTES: Final[tuple[Route, ...]] = (
     Route(
         "/equipment/drafts/{draft_id}/tables/downtime",
-        _route(read_table, body=False),
+        _route(read_table, body=False, moved=False),
         methods=["GET"],
     ),
     Route("/equipment/drafts/{draft_id}/tables/downtime", _route(put_table), methods=["PUT"]),
@@ -1344,7 +1351,9 @@ ROUTES: Final[tuple[Route, ...]] = (
     ),
     Route("/equipment/drafts/{draft_id}/undo", _route(undo), methods=["POST"]),
     Route(
-        "/equipment/drafts/{draft_id}/import", _route(import_context, body=False), methods=["GET"]
+        "/equipment/drafts/{draft_id}/import",
+        _route(import_context, body=False, moved=False),
+        methods=["GET"],
     ),
     Route(
         "/equipment/drafts/{draft_id}/import/preview",
