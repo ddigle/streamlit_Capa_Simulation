@@ -642,6 +642,13 @@
   display: inline-flex;
   color: var(--capa-text-muted);
 }
+/* 배치 잠김 표지(지금 st.caption — 아이콘 · 글 · 풍선 한 줄, 글 폭만). */
+.eqm-layout-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+}
 
 /* 기존 보유대수 작은 편집표 */
 .eqm-small {

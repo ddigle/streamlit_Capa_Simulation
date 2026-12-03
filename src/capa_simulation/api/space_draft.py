@@ -144,6 +144,9 @@ class SpaceDraft:
     # 설비 마스터 표 모양이 이 편집본 세대에서 센 저장 안 한 고침 수(칸 고침 + 다른 두 표) — 미저장
     # 셈이 표 모양을 다시 짓지 않고 쓴다(세대가 다르면 쓰지 않는다).
     master_count: tuple[int, int] | None = None
+    # 배치 편집 판정 메모 — ((번호, 세대), 있나). 세대가 같으면 다시 재지 않는다
+    # (`has_layout_edits`).
+    layout_memo: tuple[tuple[str, int], bool] | None = None
 
     # ------------------------------------------------------------------ 읽기
     def pending_renames(self) -> PendingRenames:
@@ -544,6 +547,34 @@ def _cleared(held: SpaceDraft, *, fab: FabPending | None) -> SpaceDraft:
     )
 
 
+def has_layout_edits(draft: SpaceDraft) -> bool:
+    """편집본에 배치 편집(있던 호기 배치 칸 · 새 호기 자리)이 있는가(지금
+    `buffer_has_layout_edits`). 편집본 전체를 저장본에 대 보므로(합성 3천 대에 0.13~0.17 s — 샘플
+    관측) (번호, 세대) 열쇠로 한 번만 잰다 — 세 표 · 이름 바꿈이 바뀌는 쓰기는 세대를 올린다."""
+    from capa_simulation.components.equipment_data_workspace import layout_edits
+
+    key = (draft.draft_id, draft.generation)
+    memo = draft.layout_memo
+    if memo is not None and memo[0] == key:
+        return memo[1]
+    found = bool(layout_edits(draft.frames[1], draft.saved[1], draft.pending_renames().units))
+    draft.layout_memo = (key, found)
+    return found
+
+
+def live_role(draft: SpaceDraft | None) -> str | None:
+    """찍힌 역할 — 편집본에 배치 편집이나 층 값 대기분이 아직 있을 때만(지금 `live_layout_role`).
+    모두 사라졌으면(되돌린 편집 · 저장본과 같아진 편집) 찍힌 역할을 지우고 None 이다 — 남은 찍힘이
+    역할이 바뀐 뒤의 새 편집을 잠그지 않게. 설비 마스터 표 · Space 가 편집 권한(`space_edit_mode`)을
+    정하기 전에 부른다. 찍힘은 내용이 아니라 세대를 올리지 않는다."""
+    if draft is None or draft.role is None:
+        return None
+    if draft.floor_values_pending() or has_layout_edits(draft):
+        return draft.role
+    draft.role = None
+    return None
+
+
 def _forget_grid_undo(held: SpaceDraft) -> None:
     """표 밖(Space 적용 · 배치 변경만 버리기)이 세 표를 바꿨다 — 설비 마스터 표의 되돌리기는 조작 뒤
     자리의 역 patch 라 그 위에서 맞지 않으므로 비우고, 비울 것이 있었으면 표가 다음에 열 때 알리게
@@ -629,6 +660,7 @@ def stage_floor_apply(
 
     key = made.key
     building, floor = key
+    role = str(context.session.layout_role)
     base = (
         made.stored_canvas,
         floor_layout_fingerprint(made.stored_marks, made.stored_labels, made.stored_stack_keys),
@@ -703,7 +735,9 @@ def stage_floor_apply(
             or applied.stack is not None
         )
         if moved_layout and draft.role is None:
-            draft.role = draft.layout_role if draft.layout_role in ("official", "overlay") else None
+            # 그 요청 세션의 역할을 찍는다(지금 `stamp_layout_role(edit_mode.layout)` — 잠긴 회차는
+            # 적용이 오지 않는다). 편집본을 세울 때의 역할은 그 사이 남의 발행으로 낡을 수 있다.
+            draft.role = role if role in ("official", "overlay") else None
         draft.bump()
     renamed = (
         f" 이름 바꿈 {len(applied.renames)}건도 넣었습니다"
@@ -726,7 +760,7 @@ def stage_floor_apply(
     )
     overlay_note = (
         f" 저장하면 {scenario_place(draft)}의 가정 배치로 들어가고 공식 배치는 바뀌지 않습니다."
-        if draft.layout_role == "overlay" and moved_layout
+        if role == "overlay" and moved_layout
         else ""
     )
     return (
@@ -1087,17 +1121,17 @@ def _example_rows(baseline: pd.DataFrame) -> int:
     return len(_example_baseline_rows(baseline))
 
 
-def _layout_role_of(draft: SpaceDraft) -> str | None:
-    """저장 요청의 대조 역할(`_layout_role_of` 와 같다) — 찍힌 역할, 없으면 배치 편집 · 층 값이 있을
-    때 세션 역할, 배치를 건드리지 않았으면 None."""
-    from capa_simulation.components.equipment_data_workspace import layout_edits
-
-    if draft.role is not None:
-        return draft.role
-    if draft.floor_values_pending() or layout_edits(
-        draft.frames[1], draft.saved[1], draft.pending_renames().units
-    ):
-        return "official" if draft.official_scenario else "overlay"
+def _layout_role_of(draft: SpaceDraft, basis: Any = None) -> str | None:
+    """저장 요청의 대조 역할(`_layout_role_of` 와 같다) — 살아 있는 찍힌 역할(`live_role` — 지금
+    앱은 회차마다 `live_layout_role` 이 사라진 찍힘을 걷은 뒤 저장한다), 없으면 배치 편집 · 층 값이
+    있을 때 그 요청 세션의 역할(`basis` — 없으면 편집본을 세울 때의 역할), 배치를 건드리지
+    않았으면 None."""
+    stamped = live_role(draft)
+    if stamped is not None:
+        return stamped
+    if draft.floor_values_pending() or has_layout_edits(draft):
+        official = basis.official_scenario if basis is not None else draft.official_scenario
+        return "official" if official else "overlay"
     return None
 
 
@@ -1251,7 +1285,7 @@ def _save_locked(
             floor_layout_bases=dict(draft.bases),
             floor_group_labels=labels,
             floor_stacks=stacks,
-            expected_layout_role=_layout_role_of(draft),
+            expected_layout_role=_layout_role_of(draft, basis),
         )
         result = get_equipment_repository(database).save_equipment(request)
     except grades.REFUSALS:
@@ -1341,6 +1375,8 @@ __all__ = [
     "Saved",
     "SpaceDraft",
     "discard",
+    "has_layout_edits",
+    "live_role",
     "open_draft",
     "peek",
     "reset",

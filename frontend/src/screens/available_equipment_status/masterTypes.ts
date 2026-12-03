@@ -80,6 +80,15 @@ export type Summary = {
   pending?: number
 }
 
+/** 머리 줄 배치 칸 재료 — 표 고르기 풍선(배치 칸 저장 자리) · 잠긴 회차의 「배치 잠김」 표지와 풍선(지금 head_help ·
+ *  LAYOUT_LOCK_MARK · layout_lock_help). 판정은 서버가 그 탭 설비 편집본의 살아 있는 찍힌 역할로 낸다. */
+export type LayoutInfo = {
+  mode: 'official' | 'overlay' | 'locked'
+  headHelp: string
+  mark: { icon?: string; text: string } | null
+  lock: string | null
+}
+
 export type DraftPayload = {
   editable?: boolean
   downtimeEditable?: boolean
@@ -97,6 +106,7 @@ export type DraftPayload = {
   // 표 밖이 편집본을 바꿔 표의 되돌리기를 비웠다는 한 번 알림(지금 _forget_grid_undo).
   result?: { kind: FlashKind; text: string } | null
   loaded_result?: { added: number; already: number; cut: number }
+  layout?: LayoutInfo
 }
 
 export type NewDraft = { seq: number; values: string[] }
@@ -119,6 +129,9 @@ export type OpsReply = {
   summary: Summary
   changes: ChangesPayload
   loader: LoaderPayload | null
+  // 머리 줄 배치 칸 재료 — 판정이 바뀌었으면(layoutMoved — 찍힘이 걷혀 잠금이 풀림 등) 표의 칸 잠금도 바뀌어 편집본을 다시 받는다.
+  layout?: LayoutInfo
+  layoutMoved?: boolean
 }
 
 /** 상세 묶음 — [열쇠, 이름, 범위, 설명, 칸 자리들]. */

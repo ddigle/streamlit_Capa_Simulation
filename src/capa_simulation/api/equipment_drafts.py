@@ -38,6 +38,7 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 from collections.abc import Mapping, Sequence
@@ -132,6 +133,9 @@ class EquipmentDraft:
     synced: tuple[str, int] | None = None
     # 다음 전체 답에 한 번 싣는 결과 글(표 밖이 되돌리기를 비움).
     pending_result: str | None = None
+    # 이 표의 배치 칸 판정(`SpaceEditMode` — 지금 `space_edit_mode(session, stamped_role=
+    # live_layout_role())`). 요청마다 `follow_layout` 이 세션 · 살아 있는 찍힌 역할로 다시 맞춘다.
+    layout: Any = None
 
     @property
     def user(self) -> str:
@@ -280,22 +284,18 @@ def _who() -> tuple[str, str]:
 
 
 # --------------------------------------------------------------------------- 세우기
-def _context(database: str, session: EquipmentSession, today: date) -> tuple[Any, dict[Any, Any]]:
-    """`equipment_master_tab.grid_context` 와 같은 표 조건(배치 판정은 찍힌 역할 없이)."""
+def _session_fields(database: str, session: EquipmentSession, layout: Any) -> dict[str, Any]:
+    """표 조건 가운데 세션 · 배치 판정(`layout` — `SpaceEditMode`)에서 나오는 칸 — 지금
+    `equipment_master_tab.grid_context` 의 그 몫(잠금 글은 세션에서 — 낡음 · 일정 없이 엶 · 배치
+    잠금, 가정 배치면 공식 자리 · 공식 일곱 칸)."""
     from capa_simulation.components.equipment_data_workspace import (
         _official_places_by_name,
         _stale_lock_message,
         official_layout_cells,
         stale_delete_lock,
     )
-    from capa_simulation.equipment_scenario_activation import UNMERGED_LOCK_REASON, space_edit_mode
-    from capa_simulation.persistence.equipment_cache import (
-        load_floor_layout_canvases,
-        load_floor_states,
-        load_official_equipment_snapshot,
-    )
-    from capa_simulation.services.equipment_grid import GridContext
-    from capa_simulation.services.floor_state import floors_by_building, master_location_options
+    from capa_simulation.equipment_scenario_activation import UNMERGED_LOCK_REASON
+    from capa_simulation.persistence.equipment_cache import load_official_equipment_snapshot
 
     snapshot = session.snapshot
     assert snapshot is not None
@@ -306,33 +306,124 @@ def _context(database: str, session: EquipmentSession, today: date) -> tuple[Any
         stale_lock = _stale_lock_message(basis)
     elif session.unmerged:
         stale_lock = session.notice or UNMERGED_LOCK_REASON
-    layout_mode = space_edit_mode(session, stamped_role=None)
+    overlay = layout.layout == "overlay"
+    official = load_official_equipment_snapshot(database) if overlay else None
+    return {
+        "scenario_name": basis.scenario_name if basis is not None else None,
+        "official": basis is None or basis.official_scenario,
+        "stale_lock": stale_lock,
+        "delete_lock": stale_delete_lock(basis) if stale and basis is not None else None,
+        "layout_lock": layout.master_tab_lock_reason if layout.layout == "locked" else None,
+        "new_rows_locked": stale or session.unmerged,
+        "official_places": _official_places_by_name(snapshot) if overlay else {},
+        "official_cells": official_layout_cells(snapshot, official) if overlay else {},
+    }
+
+
+def _context(
+    database: str, session: EquipmentSession, today: date, layout: Any
+) -> tuple[Any, dict[Any, Any]]:
+    """`equipment_master_tab.grid_context` 와 같은 표 조건 — 배치 판정(`layout`)은 그 탭 설비
+    편집본의 살아 있는 찍힌 역할로 낸 것(`layout_mode`)."""
+    from capa_simulation.persistence.equipment_cache import (
+        load_floor_layout_canvases,
+        load_floor_states,
+    )
+    from capa_simulation.services.equipment_grid import GridContext
+    from capa_simulation.services.floor_state import floors_by_building, master_location_options
+
+    snapshot = session.snapshot
+    assert snapshot is not None
     floor_states = load_floor_states(database)
     floor_canvases = dict(load_floor_layout_canvases(database))
     location = master_location_options(floor_states, snapshot.equipment)
-    official = load_official_equipment_snapshot(database) if session.is_assumption else None
     context = GridContext(
         base=f"{snapshot.token}#1",
-        scenario_name=basis.scenario_name if basis is not None else None,
-        official=basis is None or basis.official_scenario,
-        stale_lock=stale_lock,
-        delete_lock=stale_delete_lock(basis) if stale and basis is not None else None,
-        layout_lock=(
-            layout_mode.master_tab_lock_reason if layout_mode.layout == "locked" else None
-        ),
-        new_rows_locked=stale or session.unmerged,
         location_options=(tuple(location[0]), tuple(location[1])) if location else None,
         floors_by_building=floors_by_building(floor_states),
-        official_places=(
-            _official_places_by_name(snapshot) if layout_mode.layout == "overlay" else {}
-        ),
-        official_cells=(
-            official_layout_cells(snapshot, official) if layout_mode.layout == "overlay" else {}
-        ),
         floor_canvases=floor_canvases,
         today=today,
+        **_session_fields(database, session, layout),
     )
     return context, floor_canvases
+
+
+def layout_mode(session: EquipmentSession, held: Any) -> Any:
+    """설비 마스터 표 배치 칸 판정 — 지금 `space_edit_mode(session, stamped_role=
+    live_layout_role())`(Space 와 한 판정 — 찍힌 역할은 그 탭 설비 편집본 하나의 것)."""
+    from capa_simulation.api import space_draft
+    from capa_simulation.equipment_scenario_activation import space_edit_mode
+
+    return space_edit_mode(session, stamped_role=space_draft.live_role(held))
+
+
+def _fresh_session(item: EquipmentDraft) -> EquipmentSession:
+    """이 요청의 설비 세션 — 지금 앱은 회차마다 세션을 다시 읽는다(남의 발행 · 저장으로 역할 ·
+    낡음이 바뀜). 같은 쌍 · 같은 저장본(토큰)일 때만 갈아 끼운다 — 저장본이 옮았으면 편집본 열기 ·
+    다시 세움 길이 맡는다. 목록이 그대로면 쥔 세션 그대로."""
+    from capa_simulation.api.equipment_scenarios import open_session, requested_pair
+
+    if requested_pair() != item.pair:
+        return item.session
+    session = open_session(item.database, item.pair)
+    snapshot = session.snapshot
+    if snapshot is None or snapshot.token != item.token:
+        return item.session
+    held = item.session
+    if (
+        session.catalog == held.catalog
+        and session.scenario == held.scenario
+        and session.schedule_revision_id == held.schedule_revision_id
+    ):
+        return held
+    return session
+
+
+def follow_layout(item: EquipmentDraft) -> bool:
+    """세션 · 배치 칸 판정을 이 요청의 것으로 맞춘다(지금 앱 회차마다 `space_edit_mode(session,
+    stamped_role=live_layout_role())`) — 남의 발행으로 역할이 바뀌었거나(찍힌 역할과 다르면 잠금),
+    Space 가 배치 편집을 버려 찍힘이 걷혔으면 표 조건(잠금 글 · 공식 자리)을 다시 짓는다. 표 조건이
+    바뀌었으면 참(부르는 쪽이 표 모양을 다시 짓는다). 부르는 쪽이 item.lock 을 든다."""
+    from dataclasses import replace
+
+    session = _fresh_session(item)
+    layout = layout_mode(session, item.buffer())
+    if session is item.session and layout == item.layout:
+        return False
+    fields = _session_fields(item.database, session, layout)
+    item.session = session
+    item.layout = layout
+    if all(getattr(item.context, name) == value for name, value in fields.items()):
+        return False
+    item.context = replace(item.context, **fields)
+    return True
+
+
+# 지금 탭의 배치 잠김 표지(`LAYOUT_LOCK_MARK` — 「:material/lock: 배치 잠김」)를 아이콘 · 글로.
+_MARK_PARTS: Final = re.compile(r"^:material/([a-z_]+):\s*(.+)$")
+
+
+def layout_payload(item: EquipmentDraft) -> dict[str, Any]:
+    """머리 줄 재료 — 표 고르기 풍선(`head_help` — 배치 칸 저장 자리), 잠긴 회차의 「배치
+    잠김」 표지와 풍선(`layout_lock_help` — 무엇이 잠기는지 + 까닭). 새 화면은 마크다운을 그리지
+    않아 맨 글."""
+    from capa_simulation.api.space_draft import plain_text
+    from capa_simulation.components.equipment_master_tab import (
+        LAYOUT_LOCK_MARK,
+        head_help,
+        layout_lock_help,
+    )
+
+    layout = item.layout
+    locked = layout.layout == "locked"
+    parts = _MARK_PARTS.match(LAYOUT_LOCK_MARK)
+    mark = {"icon": parts.group(1), "text": parts.group(2)} if parts else {"text": LAYOUT_LOCK_MARK}
+    return {
+        "mode": layout.layout,
+        "headHelp": plain_text(head_help(layout.layout)),
+        "mark": mark if locked else None,
+        "lock": plain_text(layout_lock_help(layout.master_tab_lock_reason)) if locked else None,
+    }
 
 
 def table_extras(state: GridState, held: Any = None) -> tuple[tuple[str, ...], str]:
@@ -480,13 +571,15 @@ def follow_today(item: EquipmentDraft) -> None:
     조건(`GridContext.today` — 칸 op 판정)과 칸 결과(실적 > 오늘 등)를 새 날로 다시 짓는다. 저장 앞
     막는 수 · 모두 버리기도 이 값을 쓴다(지금 앱은 회차마다 오늘을 다시 읽는다). 질의 `today` 로 연
     편집본은 그 날에 묶여 있다. 가정 설비 시나리오면 공식 스냅샷도 이 요청의 것으로 맞춘다
-    (`follow_official`). 그 탭 설비 편집본이 표 밖에서 바뀌었으면 표를 맞춘다(`_follow_buffer`).
+    (`follow_official`). 그 탭 설비 편집본이 표 밖에서 바뀌었으면 표를 맞추고(`_follow_buffer`),
+    세션 · 배치 칸 판정을 이 요청의 것으로 맞춘다(`follow_layout` — 남의 발행 · 찍힘 걷힘).
     부르는 쪽이 item.lock 을 든다."""
     from dataclasses import replace
 
     from capa_simulation.api import space_editor
 
     rebuild = _follow_buffer(item)
+    rebuild = follow_layout(item) or rebuild
     rebuild = follow_official(item) or rebuild
     if not item.today_pinned:
         today = space_editor._business_today()
@@ -510,11 +603,13 @@ def _fresh(
     lock: Any,
 ) -> EquipmentDraft:
     """그 탭 설비 편집본 위에 표 모양을 세운다(편집본은 부르는 쪽이 먼저 열었다)."""
+    from capa_simulation.api import space_draft
     from capa_simulation.api.equipment_loader import confirmation_official
 
     if session.snapshot is None:
         raise DraftError(409, "no_snapshot", NO_SNAPSHOT)
-    context, canvases = _context(database, session, today)
+    layout = layout_mode(session, space_draft.peek(handle.key.user, handle.key.tab))
+    context, canvases = _context(database, session, today, layout)
     item = EquipmentDraft(
         handle=handle,
         database=database,
@@ -527,6 +622,7 @@ def _fresh(
         pair=pair,
         today_pinned=pinned,
         lock=lock,
+        layout=layout,
     )
     _follow_buffer(item)
     rebuild_view(item)
@@ -596,16 +692,16 @@ def full_payload(
         "noticeShort": notice_short if notice else None,
         "result": {"kind": "info", "text": result} if result else None,
         "saveHelp": _save_help(item),
+        "layout": layout_payload(item),
     }
 
 
 def _save_help(item: EquipmentDraft) -> str:
-    """「리비전 저장」 풍선 — 지금 `save_button_help`(무엇이 어디로 저장되나 한 줄 · 배치 꼬리)."""
+    """「리비전 저장」 풍선 — 지금 `save_button_help`(무엇이 어디로 저장되나 한 줄 · 배치 꼬리 — 그
+    회차의 배치 칸 판정)."""
     from capa_simulation.components.equipment_master_tab import save_button_help
-    from capa_simulation.equipment_scenario_activation import space_edit_mode
 
-    layout = space_edit_mode(item.session, stamped_role=None).layout
-    return save_button_help(item.session.save_basis(), layout)
+    return save_button_help(item.session.save_basis(), item.layout.layout)
 
 
 def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
@@ -709,9 +805,13 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
                 texts = draft_texts(last)
                 if texts is not None:
                     kept = {"seq": item.draft_seq, "values": kept_draft(texts)}
+        layout_before = item.layout
         if result.changed:
             if result.frames_changed[1]:
-                _stamp_if_layout_edited(item, stamped)
+                _stamp_if_layout_edited(item, stamped, layout_before)
+            # 마지막 배치 편집을 걷은 op(칸 되돌리기 · 지우기)는 찍힘을 걷어 잠금이 풀릴 수 있다 —
+            # 지금 앱은 다음 회차가 `live_layout_role` 로 다시 판정한다.
+            follow_layout(item)
             rebuild_view(item)
             item.rev += 1
         after = _rows_by_id(item.view, item.state.loaded)
@@ -754,32 +854,31 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
             # 딸린 비가동 행이 바뀌었다(이름 바꿈 · 호기 지움 · 되돌리기) — 화면이 비가동 일정 작은
             # 편집표를 다시 읽는다(지금 `frames_changed` — 그 표의 편집표만 버린다).
             "tableChanged": bool(result.frames_changed[2]),
+            # 머리 줄 재료(표 고르기 풍선 · 배치 잠김 표지). 판정이 바뀌었으면 표의 칸 잠금도
+            # 바뀌어 화면이 편집본 전체를 다시 받는다(`layoutMoved`).
+            "layout": layout_payload(item),
+            "layoutMoved": item.layout != layout_before,
         }
 
 
-def _stamp_if_layout_edited(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> None:
-    """배치를 바꿀 수 있는 op 뒤 편집본에 배치 편집이 있으면 그때의 역할을 찍는다(지금
-    `_stamp_if_layout_edited` — 저장 때 쓰기 잠금 안의 역할과 대조, 설계 6-2 — Space 적용과 같은 그
-    탭 편집본의 찍힌 역할). 찍힌 가정 배치 편집은 남의 공통 저장 뒤 새 저장본 위에 다시 얹힌다(설계
-    9장). 잠긴 회차는 찍지 않는다. 부르는 쪽이 item.lock 을 든다."""
-    from capa_simulation.components.equipment_data_workspace import layout_edits
+def _stamp_if_layout_edited(
+    item: EquipmentDraft, ops: Sequence[Mapping[str, Any]], layout: Any
+) -> None:
+    """배치를 바꿀 수 있는 op 뒤 편집본에 배치 편집이 있으면 그 요청의 배치 칸 판정(`layout` — op
+    앞에 낸 `SpaceEditMode`)의 역할을 찍는다(지금 `_stamp_if_layout_edited` — 저장 때 쓰기 잠금 안의
+    역할과 대조, 설계 6-2 — Space 적용과 같은 그 탭 편집본의 찍힌 역할). 이미 찍혀 있으면 그대로
+    둔다(지금 `stamp_layout_role`), 배치 편집이 사라진 찍힘은 `space_draft.live_role` 이 걷는다.
+    찍힌 가정 배치 편집은 남의 공통 저장 뒤 새 저장본 위에 다시 얹힌다(설계 9장). 잠긴 회차는 찍지
+    않는다. 부르는 쪽이 item.lock 을 든다."""
+    from capa_simulation.api import space_draft
     from capa_simulation.components.equipment_master_tab import _touches_layout
-    from capa_simulation.equipment_scenario_activation import space_edit_mode
 
-    if not _touches_layout(ops):
+    mode = layout.layout if layout is not None else "locked"
+    if mode == "locked" or not _touches_layout(ops):
         return
     held = item.buffer()
-    layout = space_edit_mode(item.session, stamped_role=held.role).layout
-    if layout == "locked":
-        return
-    if layout_edits(held.frames[1], held.saved[1], held.pending_renames().units):
-        # 이미 다른 역할이 찍혀 있으면 그대로 둔다(지금 `stamp_layout_role`).
-        if held.role is None and layout in ("official", "overlay"):
-            held.role = layout
-    elif not held.floor_values_pending():
-        # 배치 편집이 모두 사라졌다 — 남은 찍힘이 역할이 바뀐 뒤의 새 편집을 잠그지 않게(지금
-        # `live_layout_role`).
-        held.role = None
+    if held.role is None and space_draft.has_layout_edits(held):
+        held.role = mode
 
 
 def discard(item: EquipmentDraft) -> dict[str, Any]:

@@ -745,9 +745,12 @@ def _import_input(body: Mapping[str, Any]) -> _ImportInput:
 
 
 def _layout_mode(item: EquipmentDraft) -> str:
-    from capa_simulation.equipment_scenario_activation import space_edit_mode
+    """그 요청의 배치 칸 판정(지금 팝업 `context.layout_mode` — `space_edit_mode(session,
+    stamped_role=live_layout_role())`) — 세션 · 살아 있는 찍힌 역할로 맞춘 뒤의 것."""
+    from capa_simulation.api.equipment_drafts import follow_today
 
-    return space_edit_mode(item.session, stamped_role=None).layout
+    follow_today(item)
+    return str(item.layout.layout)
 
 
 def _review(item: EquipmentDraft, given: _ImportInput) -> ImportReview:
@@ -932,9 +935,11 @@ def apply_import(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any
         after = grid_index(guarded[1], state.saved[1], state.renames.units)
         fresh_ids = [row_id for row_id in after.ids if row_id not in before]
         overlay = len(state.overlay)
+        mode = _layout_mode(item)
         _rebuild(
             item, guarded, undo=(step,), overlay={}, loaded=load_ids(state.loaded, fresh_ids).loaded
         )
+        _stamp_imported(item, mode)
         held.review, held.token = None, ""
         count = int(import_preview_changed_rows(review.changes).sum())
         text = IMPORTED.format(count=count) if count else IMPORTED_NOTHING
@@ -947,6 +952,23 @@ def apply_import(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any
             "notices": [*refusals, _notice("success" if count else "info", text)],
             "draft": payload,
         }
+
+
+def _stamp_imported(item: EquipmentDraft, mode: str) -> None:
+    """넣은 편집본에 배치 편집(있던 호기 배치 칸 · 새 호기 자리)이 있으면 넣을 때의 역할을 찍는다
+    (지금 `apply_import_review` 의 `stamp_layout_role(layout_mode)` — 넣고 나중에 저장하므로 그 사이
+    역할이 바뀌면 저장소가 대조해 막고 Space · 설비 마스터가 잠근다). 잠긴 회차는 미리보기가 배치를
+    바꾸는 붙여넣기를 막아 찍을 것이 없다. 이미 찍혀 있으면 그대로. 부르는 쪽이 item.lock 을
+    든다."""
+    from capa_simulation.api import space_draft
+    from capa_simulation.api.equipment_drafts import follow_layout, rebuild_view
+
+    held = item.buffer()
+    if mode == "locked" or held.role is not None or not space_draft.has_layout_edits(held):
+        return
+    held.role = mode
+    if follow_layout(item):
+        rebuild_view(item)
 
 
 # --------------------------------------------------------------------------- 양식 · 현재 데이터

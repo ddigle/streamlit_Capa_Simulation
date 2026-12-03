@@ -1,5 +1,5 @@
 // Purpose: 설비 마스터 탭 — 지금 equipment_master_tab 의 꼴.
-// 맨 위 줄(표 고르기 · 설비 시나리오 알약 · 저장 전 변경 수) → 테두리 하나 안
+// 맨 위 줄(표 고르기 · 설비 시나리오 알약 · 저장 전 변경 수) → 잠긴 회차의 「배치 잠김」 표지(풍선이 까닭) → 테두리 하나 안
 // 두 칸(MasterFrame — 왼쪽: 불러오기 줄(Loader — 줄 끝 메뉴 「엑셀·CSV」 · 빈 상자) + 39칸 표(MasterGrid) 또는 작은 편집표(기존
 // 보유대수 — Baseline) / 오른쪽: 칸막이 ·
 // 「호기 상세 · 새 호기 · 저장 전 변경 · 저장 이력」 고르기 · 본문). 편집본은 서버가 번호 뒤에 들고(결정 7 — /equipment/drafts),
@@ -18,6 +18,7 @@ import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { localEditsStore, useDropLocalEditsOnUnmount } from '../../state/localEdits.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
+import { Help } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge } from '../../ui/stlike/stlike.tsx'
 import { DRAFT_MOVED_EVENT, SCREEN, send, type ViewData } from './api.ts'
@@ -39,6 +40,7 @@ import {
   type CopyReply,
   type DraftPayload,
   type FlashKind,
+  type LayoutInfo,
   type LoaderPayload,
   type MasterRow,
   type NewDraft,
@@ -84,6 +86,8 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   const [changes, setChanges] = useState<ChangesPayload | null>(null)
   const [summary, setSummary] = useState<Summary | null>(null)
   const [loader, setLoader] = useState<LoaderPayload | null>(null)
+  // 머리 줄 배치 칸 재료(표 고르기 풍선 · 「배치 잠김」 표지) — 열기 · op 답이 싣는다.
+  const [layout, setLayout] = useState<LayoutInfo | null>(null)
   const [rev, setRev] = useState(0)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ kind: FlashKind; text: string } | null>(null)
@@ -117,6 +121,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     setChanges(payload.changes)
     setSummary(payload.summary)
     setLoader(payload.loader)
+    setLayout(payload.layout ?? null)
     setRev(payload.rev)
     if (payload.notice) {
       // 다시 세운 알림은 Space 와 한 벌(지금 discarded_notice) — 알림창은 짧은 글, Alarm 은 전문.
@@ -238,6 +243,9 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       else flash(reply.toast, reply.toastKind)
       if (reply.notices?.length) alertsStore.getState().ingest(reply.notices, { title: TITLE, href: SCREEN })
       if (reply.tableChanged) setTableEpoch((value) => value + 1)
+      if (reply.layout) setLayout(reply.layout)
+      // 배치 칸 판정이 바뀌었다(마지막 배치 편집을 걷어 찍힘이 걷힘 등) — 표의 칸 잠금까지 편집본 전체를 다시 받는다.
+      if (reply.layoutMoved) void reopen(() => true)
       const added = reply.added.at(-1)
       if (added) {
         if (reply.keptDraft) {
@@ -248,7 +256,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
         openDetail(added[0])
       }
     },
-    [openDetail],
+    [openDetail, reopen],
   )
 
   // op 는 한 줄로 차례차례 보낸다(답이 오면 다음 — 서버가 정본, 바뀐 줄만 받아 덮는다).
@@ -543,7 +551,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     <div className="eq-master" data-testid="equipment-master" ref={root}>
       <div className="eq-row eq-master-head">
         <Segmented options={TABLES} value={table} onChange={(value) => setTable(value as TableName)} label={T.table} testId="equipment_master_table_v1" />
-        <span className="eqm-head-help" title={T.headHelp}>
+        <span className="eqm-head-help" title={layout?.headHelp ?? T.headHelp} data-testid="equipment_master_head_help">
           <Icon name="help" />
         </span>
         {/* 설비 시나리오 알약은 두지 않는다 — 사이드바 「설비 시나리오」 줄 · 머리 띠 둘째 줄과 같은 값(지금 UI-TXT-07,
@@ -561,6 +569,15 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
           ) : null}
         </span>
       </div>
+      {/* 배치 편집이 잠긴 회차 — 머리 줄 아래 표지 한 마디, 무엇이 잠기는지와 까닭은 풍선(지금 _render_notices 의
+          LAYOUT_LOCK_MARK · layout_lock_help — Space 현황 표지와 같은 꼴, UI-TXT-01 · UI-INP-07). */}
+      {layout?.mark ? (
+        <p className="capa-caption eqm-layout-lock" data-testid="equipment_master_layout_lock">
+          {layout.mark.icon ? <Icon name={layout.mark.icon} /> : null}
+          <span>{layout.mark.text}</span>
+          <Help text={layout.lock} />
+        </p>
+      ) : null}
       <MasterFrame left={left} sides={sides} side={shownSide} onSide={setSide} folded={folded} onFold={setFolded}>
         {body}
       </MasterFrame>

@@ -1044,11 +1044,20 @@ def _can_edit_layout() -> bool:
 
 
 def _edit_mode(context: SpaceContext, draft: SpaceDraft | None = None) -> Any:
-    """편집 잠금(`space_edit_mode`) — 찍힌 역할은 서버 편집본의 것(없으면 None) · 등급은 서버
-    판정(`equipment.save`)."""
+    """편집 잠금(`space_edit_mode`) — 지금 화면은 한 회차에 한 판정(`space_edit_mode(session,
+    stamped_role=live_layout_role())`)을 도면 상자 토글 · 세션 줄 · 저장 상자가 함께 쓴다. 찍힌
+    역할은 그 탭 설비 편집본(설비 마스터와 한 벌)의 살아 있는 찍힘(`space_draft.live_role`)이고,
+    편집본을 받지 않은 자리(토글 · 세션 줄)는 이 요청이 이미 연 그 탭 편집본을 본다(같은
+    저장본에서 선 것만). 등급은 서버 판정(`equipment.save`)."""
+    from capa_simulation.api import space_draft
+    from capa_simulation.components.equipment_data_workspace import revision_token
     from capa_simulation.equipment_scenario_activation import space_edit_mode
 
-    stamped = draft.role if draft is not None else None
+    if draft is None:
+        held = space_draft.peek(*space_draft.who())
+        if held is not None and held.token == revision_token(context.snapshot):
+            draft = held
+    stamped = space_draft.live_role(draft)
     return space_edit_mode(context.session, stamped_role=stamped, can_edit=_can_edit_layout())
 
 

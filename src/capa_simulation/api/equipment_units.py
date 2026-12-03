@@ -133,9 +133,9 @@ def _layout_notes(item: EquipmentDraft) -> list[Any]:
         NEW_UNIT_OVERLAY_MARK,
         NEW_UNIT_OVERLAY_NOTE,
     )
-    from capa_simulation.equipment_scenario_activation import space_edit_mode
 
-    layout = space_edit_mode(item.session, stamped_role=None).layout
+    # 그 요청의 배치 칸 판정(`follow_today` 가 세션 · 살아 있는 찍힌 역할로 맞춘 것).
+    layout = item.layout.layout
     if layout == "overlay":
         return [[NEW_UNIT_OVERLAY_MARK, NEW_UNIT_OVERLAY_NOTE]]
     if layout == "locked" and item.context.layout_lock:
@@ -161,6 +161,7 @@ def new_unit(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
 
     seq, values = _draft_of(body)
     with item.lock:
+        follow_today(item)
         check = new_unit_check(
             values,
             frames=item.state.frames,

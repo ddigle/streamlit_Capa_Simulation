@@ -264,7 +264,7 @@ def peek(query: Mapping[str, str]) -> dict[str, Any]:
     """편집본 없이 그 쌍의 저장본으로 지은 불러오기 재료(지문 덩이 — 첫 화면)."""
     from capa_simulation.api import equipment_tables, space_editor
     from capa_simulation.api.app import served_meta
-    from capa_simulation.api.equipment_drafts import _context, build_view
+    from capa_simulation.api.equipment_drafts import _context, build_view, layout_mode
     from capa_simulation.services.equipment_grid import GridState
 
     equipment_tables.warm_imports()
@@ -280,7 +280,8 @@ def peek(query: Mapping[str, str]) -> dict[str, Any]:
         return {"blocks": {}, "meta": meta}
     frames = (snapshot.baseline.copy(), snapshot.equipment.copy(), snapshot.downtime.copy())
     saved = (snapshot.baseline.copy(), snapshot.equipment.copy(), snapshot.downtime.copy())
-    context, canvases = _context(database, session, today)
+    # 편집본 없이 — 찍힌 역할 없는 판정(저장본 기준).
+    context, canvases = _context(database, session, today, layout_mode(session, None))
     state = GridState(frames=frames, saved=saved)
     official = confirmation_official(database, session)
     view = build_view(state, context, canvases, today, official=official)
