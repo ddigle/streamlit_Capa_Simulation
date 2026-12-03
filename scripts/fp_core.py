@@ -428,7 +428,10 @@ def printf_cell(value: Any, pattern: str) -> str | None:
 def localized_cell(value: Any) -> str:
     """Streamlit 수 칸 꼴 `localized` — 프런트는 `Intl.NumberFormat(navigator.languages)`
     기본값(소수 0 ~ 3자리 · 반올림은 0 에서 먼 쪽 · 세 자리 끊음)이다. 한국어 · 영어 브라우저의 끊음
-    글자(쉼표)로 흉내 낸다. 빈 값은 빈 글."""
+    글자(쉼표)로 흉내 낸다. 빈 값은 빈 글. 음의 0 은 Intl 처럼 「-0」(꼴 맞춤이 정수 0 으로
+    접기 전에 본다)."""
+    if isinstance(value, float) and value == 0 and math.copysign(1.0, value) < 0:
+        return "-0"
     number = canon(value)
     if number is None:
         return ""

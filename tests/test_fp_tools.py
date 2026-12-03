@@ -933,6 +933,28 @@ def test_plain_markdown_and_the_localized_number_text() -> None:
     assert fp_core.browser_cell_text(12345, config) == "12,345"
 
 
+LOCALIZED_VALUES = [
+    0, -0.0, 1234, -1234, 1234567, 12.5, 1234.5678, -0.0004, 0.0005, 2.0005, -2.0005, 1e21 / 1e6,
+    999.9996, 0.1 + 0.2, -1234.5,
+]  # fmt: skip
+
+
+def test_the_localized_number_text_is_what_intl_gives() -> None:
+    """`localized_cell` 흉내를 Intl 과 견준다 — 지금 앱 수 칸 꼴 `localized` 는 프런트가
+    `Intl.NumberFormat(navigator.languages)` 기본값으로 쓴다(한국어 브라우저 — 끊음은 쉼표). 음의
+    0(-0.0)도 Intl 처럼 「-0」 이다(부호 표시 auto)."""
+    from js_runner import run_js_json
+
+    script = (
+        "const values = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
+        "const f = new Intl.NumberFormat(['ko-KR']);"
+        "process.stdout.write(JSON.stringify(values.map((v) => f.format(v === '-0' ? -0 : v))));"
+    )
+    values = ["-0" if v == 0 and str(v).startswith("-") else v for v in LOCALIZED_VALUES]
+    expected = run_js_json(script, what="localized 수 칸 Intl 견줌", stdin=json.dumps(values))
+    assert [fp_core.localized_cell(v) for v in LOCALIZED_VALUES] == expected
+
+
 def test_the_module_header_must_match_and_the_served_one_comes_from_the_module_routes() -> None:
     """머리 `modules`(모듈 판 정체) — 두 판이 다르면 견주지 않는다(한쪽만 켰어도). 새 서버 쪽은
     모듈 창구가 응답 머리에 실은 값이고, 창구마다 다르면 멈춘다. 안 켠 판(없음)끼리는 같다."""
