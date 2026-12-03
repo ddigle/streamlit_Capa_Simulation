@@ -19,8 +19,9 @@
 색 기준 「필요 단축」 을 고른 요청은 화면 묶음에 그 보기 칸(`screen.layer` — 카드 칸 · FAB 요약 ·
 추가 호기 표 · 목표 팝업 · 못 칠한 자리)과 층 목록 칸 넷을 싣는다(재료는 `api.space_layer`). 조회
 조건 줄(`screen.conditions`)과 상태 알림(`screen.alerts` — 배치 알림 `EQ-13` · `EQ-14` · `EQ-15`,
-일정 없는 호기 `EQ-04`, 캔버스 밖 호기 `EQ-18`, 옛 배포 흔적 `SB-19`, 필요 단축 `RS-02` · `EQ-10`)도
-지금 화면 머리와 같은 함수로 짓는다.
+일정 없는 호기 `EQ-04`, 캔버스 밖 호기 `EQ-18`, 옛 배포 흔적 `SB-19`, 저장 안 한 배치의 겹침
+`EQ-17`, 필요 단축 `RS-02` · `EQ-10`)도 지금 화면 머리와 같은 함수로 짓는다. 편집본에 기대는
+`EQ-17` 표지는 적용 답(`alerts` — `draft_notes`)에도 실린다.
 
 **시험 빌드의 가정**(반환 assumptions): 공정 필터 없음 · 샘플 fleet 화면 없음(설비 저장본이 없으면
 409) — 바닥(`space_editor`)과 같다. 층 사용 편집 초안은 화면이 살아 있어 브라우저가 든다(지금은
@@ -465,6 +466,21 @@ def state_notes(context: SpaceContext, draft: Any = None) -> list[dict[str, Any]
         report_canvas_outside(session, outside, context.floor_canvases)
         report_layout_warnings(session, warnings, doubled)
     # 재지 못한 회차(`warnings` None)는 빈 표지라 싣지 않는다 — 앞 회차의 Alarm 줄이 그대로다.
+    return [dict(note) for note in bucket]
+
+
+def draft_notes(context: SpaceContext, draft: Any) -> list[dict[str, Any]]:
+    """적용 답이 싣는 상태 알림 — 저장 안 한 배치의 겹침(`EQ-17`) 표지 하나(켜짐 · 꺼짐). 지금
+    화면은 적용 회차가 스스로 `report_layout_warnings` 를 불러 그 표지를 남기므로 적용 바로 뒤
+    저장 · 버리기에도 Alarm 줄이 선다. 새 화면은 그 표지를 적용 답에서 받아 화면 묶음 다시 받기
+    (저장 답이 먼저 오면 버려진다)에 기대지 않는다. `state_notes` 와 같은 함수 · 같은 재료라 지문이
+    같고 뒤 묶음 답의 같은 표지는 껍데기가 거른다. 재지 못한 편집본은 빈 목록이다."""
+    from capa_simulation.api import alert_capture
+    from capa_simulation.components.space_floor_layout import report_layout_warnings
+
+    warnings, doubled = draft_warnings(context, draft)
+    with alert_capture.captured(TITLE, SCREEN) as bucket:
+        report_layout_warnings(context.session, warnings, doubled)
     return [dict(note) for note in bucket]
 
 

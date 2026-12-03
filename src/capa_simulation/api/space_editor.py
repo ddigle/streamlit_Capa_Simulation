@@ -82,6 +82,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.api.space_draft",
     "capa_simulation.api.space_editor",
     "capa_simulation.api.space_layer",
+    "capa_simulation.api.space_status",
     "capa_simulation.api.write_gate",
     "capa_simulation.auth.grades",
     "capa_simulation.auth.request_context",
@@ -1054,8 +1055,8 @@ def _edit_mode(context: SpaceContext, draft: SpaceDraft | None = None) -> Any:
     못하면 찍힘을 걷지도 메모를 쓰지도 않고 걷을 찍힘이면 걷은 것으로 읽는다
     (`space_draft.peek_role` — 잡았을 때의 판정과 같은 값). 기다리지 않는 것은 이 판정 한 자리다 —
     읽기 창구는 판정 앞에서 그 탭 편집본을 열 때(`space_draft.open_draft`) 이미 같은 잠금을
-    기다린다. 그래서 막는 것은 「읽기가 편집본을 연 뒤 같은 탭 쓰기가 시작한」 창뿐이다(적용 바로
-    뒤 저장이면 그 읽기 답이 저장 뒤에야 나가 화면이 버려 겹침 알림 `EQ-17` 이 서지 않았다)."""
+    기다린다(같은 탭 쓰기 뒤에 답할 뿐이다 — 적용 뒤 겹침 알림 `EQ-17` 은 읽기 답이 아니라 적용
+    답이 싣는다, `_apply_notes`)."""
     from capa_simulation.api import space_draft
     from capa_simulation.components.equipment_data_workspace import revision_token
     from capa_simulation.equipment_scenario_activation import space_edit_mode
@@ -2008,6 +2009,21 @@ async def floor_print_note_route(request: Request) -> JSONResponse:
     return envelope(answer)
 
 
+def _apply_notes(
+    context: SpaceContext, draft: SpaceDraft | None, answer: Mapping[str, Any]
+) -> dict[str, Any]:
+    """받은 적용 답에 싣는 상태 알림(`alerts` — 얹은 편집본의 겹침 `EQ-17` 표지,
+    `space_status.draft_notes`). 지금 화면은 적용 회차가 그 표지를 남긴다 — 화면이 적용 답에서
+    받아 바로 뒤 저장 · 버리기가 화면 묶음 다시 받기를 앞질러도 Alarm 줄이 선다. 거절한 적용은
+    편집본이 그대로라 싣지 않는다(앞 묶음 답의 표지가 그대로다). 탭 잠금 안에서 부른다(얹은 그
+    편집본을 잰다)."""
+    if draft is None or answer.get("accepted") is not True:
+        return {}
+    from capa_simulation.api.space_status import draft_notes
+
+    return {"alerts": draft_notes(context, draft)}
+
+
 def _checked_floor_apply(request: Request, payload: Mapping[str, Any]) -> dict[str, Any]:
     from capa_simulation.api.space_draft import STORE, who
 
@@ -2018,10 +2034,12 @@ def _checked_floor_apply(request: Request, payload: Mapping[str, Any]) -> dict[s
     with STORE.tab_lock(*who()):
         draft, rebuilt = _opened(context, create=True)
         short = _rebuilt_short(draft, rebuilt)
+        answer = check_floor_apply(context, key, payload, draft)
         return {
-            **check_floor_apply(context, key, payload, draft),
+            **answer,
             "rebuilt": rebuilt,
             "rebuiltShort": short,
+            **_apply_notes(context, draft, answer),
         }
 
 
@@ -2033,10 +2051,12 @@ def _checked_fab_apply(request: Request, payload: Mapping[str, Any]) -> dict[str
     with STORE.tab_lock(*who()):
         draft, rebuilt = _opened(context, create=True)
         short = _rebuilt_short(draft, rebuilt)
+        answer = check_fab_apply(context, payload, draft)
         return {
-            **check_fab_apply(context, payload, draft),
+            **answer,
             "rebuilt": rebuilt,
             "rebuiltShort": short,
+            **_apply_notes(context, draft, answer),
         }
 
 

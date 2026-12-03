@@ -10,6 +10,7 @@
 - 묶음 이름 바꿈 적용 알림 · 저장 뒤 묶음 모든 행(편집기 밖 형제 포함)의 Main 설비.
 - 같은 층을 가리키는 FAB 블록은 상태 알림 `EQ-17` 한 줄(지금 화면과 같은 짧은 글 · 표)이고,
   버리면 걷힌다.
+- 층 · FAB 적용 답은 얹은 편집본의 `EQ-17` 표지를 싣고, 그 표지는 바로 뒤 화면 묶음의 것과 같다.
 """
 
 from __future__ import annotations
@@ -263,6 +264,81 @@ def test_overlaps_in_a_pending_layout_go_to_a_state_alert_not_the_box(tmp_path: 
     assert saved["saved"] is True, saved
     alerts = api.get("/views/space-status")["screen"]["alerts"]
     assert not [item for item in alerts if item.get("code") == "EQ-17" and item.get("active")]
+
+
+# 적용 답의 겹침 표지 — 뒤 화면 묶음과 같은 표지여야 껍데기가 한 줄로 거른다(갈리면 Alarm 줄이 둘).
+NOTE_KEYS = (
+    "code",
+    "kind",
+    "level",
+    "scope",
+    "scope_label",
+    "fp",
+    "active",
+    "short",
+    "full",
+    "tables",
+)
+
+
+def _overlap_note(notes: list[dict[str, Any]]) -> dict[str, Any]:
+    (note,) = [item for item in notes if item.get("code") == "EQ-17"]
+    return {key: note.get(key) for key in (*NOTE_KEYS, "page", "href")}
+
+
+def test_an_apply_answer_carries_the_overlap_state_the_next_screen_bundle_shows(
+    tmp_path: Path,
+) -> None:
+    """적용 답은 얹은 편집본의 겹침 상태 알림 `EQ-17` 표지 하나를 싣는다(지금 화면은 적용 회차가 그
+    표지를 남긴다 — 바로 뒤 저장이 화면 묶음 다시 받기를 앞질러도 Alarm 줄이 선다). 바로 뒤 화면
+    묶음의 표지와 지문 · 범위 · 글 · 표까지 같고, 겹침을 푼 적용은 꺼진 표지, 거절한 적용은 싣지
+    않는다."""
+    database = _equipment_db(tmp_path)
+    api = Api(database)
+    applied = api.apply(
+        changes=[{"id": "EQ-01", "placed": True, "x": 34, "y": 15, "w": 12, "h": 7}]
+    )
+    assert applied["accepted"] is True, applied
+    carried = _overlap_note(applied["alerts"])
+    assert carried["active"] is True and carried["fp"]
+    assert carried["short"] == "겹친 호기 1건(C1 1F) — 목록: Alarm › 이 줄"
+    assert (carried["page"], carried["href"]) == ("Space 현황", "space_status")
+    shown = _overlap_note(api.get("/views/space-status")["screen"]["alerts"])
+    assert carried == shown
+    apart = api.apply(changes=[{"id": "EQ-01", "placed": True, "x": 2, "y": 2, "w": 12, "h": 7}])
+    assert apart["accepted"] is True, apart
+    released = _overlap_note(apart["alerts"])
+    assert released["active"] is False and released["scope"] == carried["scope"]
+    assert released == _overlap_note(api.get("/views/space-status")["screen"]["alerts"])
+    status, refused = api.post(
+        "/space/floors/C1-1F/apply", {"epoch": "옛 epoch", "changes": [], "marks": None}
+    )
+    assert status == 200 and refused["accepted"] is False, refused
+    assert "alerts" not in refused
+
+
+def test_a_fab_apply_answer_carries_the_doubled_block_state(tmp_path: Path) -> None:
+    """FAB 적용 답도 같은 층을 가리키는 FAB 블록의 `EQ-17` 표지를 싣고, 바로 뒤 화면 묶음의 표지와
+    같다."""
+    from datetime import date
+
+    from test_web_space_editor import _saved_fleet
+
+    database = _saved_fleet(
+        tmp_path / "fab_dup.duckdb", sample_equipment_master(anchor_date=date.today())
+    )
+    api = Api(database)
+    fab = api.get("/space/fab/editor")["editor"]["data"]
+    marks = [dict(mark) for mark in fab["marks"]]
+    next(mark for mark in marks if mark["link"] == "C1 2F")["link"] = "C1 1F"
+    status, applied = api.post(
+        "/space/fab/apply", {"epoch": fab["epoch"], "changes": [], "canvas": None, "marks": marks}
+    )
+    assert status == 200 and applied["accepted"] is True, applied
+    carried = _overlap_note(applied["alerts"])
+    assert carried["active"] is True
+    assert carried["tables"][0]["rows"] == [["같은 층을 가리키는 FAB 블록", "C1 1F", "", ""]]
+    assert carried == _overlap_note(api.get("/views/space-status")["screen"]["alerts"])
 
 
 def test_send_to_another_floor_lists_active_floors_and_an_old_send_is_kept_with_a_note(

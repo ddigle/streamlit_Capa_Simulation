@@ -252,11 +252,13 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     const items = rows.flatMap((row) => [row.name, ...(row.status ? [row.status.text] : []), row.value])
     appStore.getState().noteConditions(SCREEN, { ...base, items, rows })
   }, [screen, view.isPlaceholderData, processRow, period])
-  // 상태 알림 — 같은 지문은 껍데기가 거른다.
+  // 상태 알림 — 같은 지문은 껍데기가 거른다. 새 답마다 넣는다(앞 답과 같은 꼴이라 구조 공유로 같은 객체여도) — 적용 답이 세운
+  // 겹침 줄(EQ-17)을 적용 뒤 묶음 답을 거른 채 저장 뒤 꺼진 표지가 닫게(표지는 지문 · id 로 걸러 몇 번 넣어도 같다).
+  const viewAnswered = view.dataUpdatedAt
   useEffect(() => {
-    if (!screen || view.isPlaceholderData) return
+    if (!screen || view.isPlaceholderData || !viewAnswered) return
     if (screen.alerts?.length) alertsStore.getState().ingest(screen.alerts, { title: PAGE_TITLE, href: SCREEN })
-  }, [screen, view.isPlaceholderData])
+  }, [screen, view.isPlaceholderData, viewAnswered])
 
   // 층 칸 — 서버가 칩을 풀었으면(목표를 바꿔 「단축 없음」 · 칩 밖 공정 호기를 누름) 칩 칸을 비우고, 칩을 본 목표를 지금
   // 목표로 적는다(지금 release_process_chip). 누른 호기가 이 층에 없으면 푼다. 「이번에 누름」 표지는 한 번만 싣는다.
@@ -345,6 +347,9 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         const answer = await sendJson<ApplyAnswer>('POST', applyPath(query), payload)
         if (answer.rebuilt) notify('warning', 'EQ-05', answer.rebuilt, answer.rebuiltShort)
         notify(answer.accepted ? 'success' : 'error', answer.accepted ? 'FL-01' : 'FL-04', answer.message)
+        // 얹은 편집본의 겹침 상태 알림(EQ-17)은 적용 답이 싣는다 — 지금 앱 적용 회차가 남기는 표지라 바로 뒤 저장 · 버리기가 화면
+        // 묶음 다시 받기를 앞질러도 Alarm 줄이 선다. 뒤 묶음 답의 같은 표지는 껍데기가 지문으로 거른다.
+        if (answer.alerts?.length) alertsStore.getState().ingest(answer.alerts, { title: PAGE_TITLE, href: SCREEN })
         if (answer.accepted) await refresh()
       } catch (error) {
         notify('error', 'FL-04', refusalText(error))

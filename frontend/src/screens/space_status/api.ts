@@ -269,6 +269,8 @@ export type ApplyAnswer = {
   generation?: number
   rebuilt?: string | null
   rebuiltShort?: string | null
+  /** 받은 적용이 얹은 편집본의 겹침 상태 알림(EQ-17 — 켜짐 · 꺼짐 표지 하나, 화면 묶음 `screen.alerts` 와 같은 지문). */
+  alerts?: AlertNote[]
 }
 
 /** 「배치 저장」 답 — `follow` 는 이 탭이 든 쌍의 시나리오에 새 일정 리비전을 썼을 때 옮길 쌍(가용설비 저장과 같다). */

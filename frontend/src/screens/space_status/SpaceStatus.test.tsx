@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentArgs, EditorModule } from '../../space/bridge.ts'
+import { alertsStore } from '../../state/alerts.ts'
 import { appStore } from '../../state/app.ts'
 import { screenValues } from '../../state/screenValues.ts'
 import type { FloorStateEditor } from './api.ts'
@@ -148,6 +149,12 @@ let floorLocked = false
 let editsUnsaved = false
 // 층 편집기 창구가 그 사이 잠긴 쌍이라 편집기 없이 잠김 까닭을 싣는다.
 let editorLocked = false
+// 적용 답이 싣는 겹침 상태 알림(EQ-17)과, 붙든 화면 묶음 답(적용 뒤 다시 받기가 저장 답보다 늦는 장면)을 풀 함수들.
+let applyNotes: unknown[] | null = null
+let viewOverlap = false
+let overlapNow = false
+let holdViews = false
+let heldViews: (() => void)[] = []
 
 function envelope(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data, alerts: [], versions: {} }), {
@@ -155,6 +162,20 @@ function envelope(data: unknown, status = 200): Response {
     headers: { 'Content-Type': 'application/json', 'X-Capa-Api': '1' },
   })
 }
+
+// 서버 `report_layout_warnings` 가 내는 꼴(겹침이 있으면 켜짐 · 지문, 없으면 꺼짐).
+const OVERLAP_ON = {
+  code: 'EQ-17',
+  kind: 'state',
+  level: 'check',
+  short: '겹친 호기 1건(C3 1F) — 목록: Alarm › 이 줄',
+  full: 'Space 편집본 · 겹친 호기 1건(C3 1F) — 저장은 막지 않습니다.',
+  scope: 'eq:S1|R3',
+  fp: 'fp-overlap-1',
+  active: true,
+  tables: [{ title: '겹침', columns: ['종류', '층', '호기', '상대'], rows: [['겹친 호기', 'C3 1F', 'U-1', 'U-2']] }],
+}
+const OVERLAP_OFF = { ...OVERLAP_ON, short: 'Space — 편집본의 겹친 호기 · 가린 요소 · 중복 층 블록', fp: '', active: false, tables: [] }
 
 const IDLE = {
   pending: false,
@@ -175,6 +196,11 @@ beforeEach(() => {
   floorLocked = false
   editsUnsaved = false
   editorLocked = false
+  applyNotes = null
+  viewOverlap = false
+  overlapNow = false
+  holdViews = false
+  heldViews = []
   requested = []
   bodies = {}
   screenValues.setState({ values: {} })
@@ -205,14 +231,18 @@ beforeEach(() => {
               },
             }
           : SCREEN_VIEW
-        return Promise.resolve(
-          envelope(short ? { ...SCREEN_VIEW, screen: { ...SCREEN_VIEW.screen, card: { ...SCREEN_VIEW.screen.card, value: SHORT, groups: [] }, layer: LAYER, conditions: CONDITIONS, alerts: [] } } : view),
-        )
+        const overlapView = viewOverlap ? { ...view, screen: { ...view.screen, alerts: [overlapNow ? OVERLAP_ON : OVERLAP_OFF] } } : view
+        const answer = () =>
+          envelope(short ? { ...SCREEN_VIEW, screen: { ...SCREEN_VIEW.screen, card: { ...SCREEN_VIEW.screen.card, value: SHORT, groups: [] }, layer: LAYER, conditions: CONDITIONS, alerts: [] } } : overlapView)
+        if (holdViews) return new Promise<Response>((resolve) => heldViews.push(() => resolve(answer())))
+        return Promise.resolve(answer())
       }
-      if (url.includes('/space/draft/save'))
+      if (url.includes('/space/draft/save')) {
+        overlapNow = false
         return Promise.resolve(
           envelope({ saved: true, message: '설비 데이터를 저장했습니다 — 공통 대장 r4.', follow: { scenario_id: 'S1', schedule_revision_id: 'R5' } }),
         )
+      }
       if (url.includes('/space/draft/discard')) {
         const scope = (JSON.parse(String(init?.body)) as { scope: string }).scope
         lockedDraft = false
@@ -273,7 +303,10 @@ beforeEach(() => {
       }
       if (url.includes('/apply')) {
         pending = true
-        return Promise.resolve(envelope({ accepted: true, message: 'C1 2F 배치를 편집본에 적용했습니다.', draft: {}, generation: 2 }))
+        overlapNow = viewOverlap
+        return Promise.resolve(
+          envelope({ accepted: true, message: 'C1 2F 배치를 편집본에 적용했습니다.', draft: {}, generation: 2, ...(applyNotes ? { alerts: applyNotes } : {}) }),
+        )
       }
       if (url.includes('/space/floor-states') && method === 'GET') return Promise.resolve(envelope(EDITOR))
       if (url.includes('/space/floor-states')) return Promise.resolve(envelope({ saved: true, message: '층 사용 설정을 저장했습니다 — 비활성 2개', version: 2 }))
@@ -520,6 +553,71 @@ describe('Space 현황 화면', () => {
     expect(bodies['/api/v1/space/draft/save']).toEqual({ note: '', savedBy: '' })
     // 든 쌍의 시나리오에 새 일정 리비전을 쓴 저장 — 그 리비전으로 옮긴다(제 저장으로 쌍이 낡지 않게).
     await waitFor(() => expect(appStore.getState().equipment).toEqual({ scenario: 'S1', revision: 'R5' }))
+  })
+
+  it('적용 답이 실은 겹침 표지(EQ-17)는 화면 묶음 다시 받기를 기다리지 않고 Alarm 에 선다 — 바로 뒤 저장 답이 묶음 답을 앞질러도', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    const overlapRows = () => alertsStore.getState().rows.filter((row) => row.code === 'EQ-17')
+    const before = overlapRows().length
+    viewOverlap = true
+    applyNotes = [OVERLAP_ON]
+    const { view, calls, notices } = setup('C1-2F')
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    fireEvent.click(view.getByTestId('capa-space-edit'))
+    await waitFor(() => expect(view.getByTestId('capa-space-unsaved')).toBeTruthy())
+    // 편집을 켠 묶음 답까지 받은 뒤(적용 앞 화면이 가라앉음) 적용 뒤 다시 받기를 붙든다 — 그 답은 저장 답보다 늦게 와 버려지는 장면.
+    await waitFor(() => expect(requested.some((line) => line.includes('/views/space-status') && line.includes('editing=1'))).toBe(true))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    holdViews = true
+    const editor = calls.at(-1)
+    await act(async () => {
+      editor?.setTriggerValue('apply', { epoch: 'editor|C1-2F|1', changes: [] })
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(view.getByTestId('capa-space-unsaved-title').textContent).toContain('호기 배치 1건'))
+    expect(heldViews.length).toBeGreaterThan(0)
+    // 묶음 답 없이 이미 섰다 — 적용 글(FL-01) 뒤 · 저장 앞.
+    expect(overlapRows()).toHaveLength(before + 1)
+    expect(overlapRows().at(-1)).toMatchObject({ short: OVERLAP_ON.short, resolvedAt: null, page: 'Space 현황', href: 'space_status' })
+    expect(notices.some((notice) => notice.code === 'FL-01')).toBe(true)
+    fireEvent.click(view.getByTestId('capa-space-save'))
+    await waitFor(() => expect(notices.some((notice) => notice.code === 'SP-SAVE')).toBe(true))
+    // 저장 뒤 다시 받은 묶음은 꺼진 표지 — 그 줄을 해소로 닫고 새 줄은 세우지 않는다.
+    holdViews = false
+    await act(async () => {
+      for (const release of heldViews.splice(0)) release()
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(overlapRows().at(-1)?.resolvedAt).not.toBeNull())
+    expect(overlapRows()).toHaveLength(before + 1)
+  })
+
+  it('적용 답과 뒤 화면 묶음 답이 같은 겹침 표지(같은 지문)를 실으면 Alarm 줄은 하나다', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    const overlapRows = () => alertsStore.getState().rows.filter((row) => row.code === 'EQ-17')
+    const before = overlapRows().length
+    viewOverlap = true
+    applyNotes = [OVERLAP_ON]
+    const { view, calls } = setup('C1-2F')
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    fireEvent.click(view.getByTestId('capa-space-edit'))
+    await waitFor(() => expect(view.getByTestId('capa-space-unsaved')).toBeTruthy())
+    await waitFor(() => expect(requested.some((line) => line.includes('/views/space-status') && line.includes('editing=1'))).toBe(true))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    const editor = calls.at(-1)
+    const asked = requested.filter((line) => line.includes('/views/space-status')).length
+    await act(async () => {
+      editor?.setTriggerValue('apply', { epoch: 'editor|C1-2F|1', changes: [] })
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(requested.filter((line) => line.includes('/views/space-status')).length).toBeGreaterThan(asked))
+    await waitFor(() => expect(view.getByTestId('capa-space-unsaved-title').textContent).toContain('호기 배치 1건'))
+    expect(overlapRows()).toHaveLength(before + 1)
+    expect(overlapRows().at(-1)?.resolvedAt).toBeNull()
   })
 
   it('층 보기 「레이아웃 인쇄」 알림 — 그린 epoch 값만 보내 서버가 지은 글로 알리고, 옛 epoch · 알릴 것 없는 값은 알리지 않는다', async () => {
