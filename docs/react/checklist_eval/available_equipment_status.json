@@ -771,7 +771,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_an_assumption_grid_layout_edit_stamps_overlay_and_saves_only_that_scenario · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 5_discard_layout · 6_overlay_save, 그림 scratchpad react-trial/w6-aeq-role/w/w-6-overlay-save.png) · 지금 앱 다시 읽기(worklog react-trial/w6-aeq-role/out/w-readback.json ops_latest)",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_an_assumption_grid_layout_edit_stamps_overlay_and_saves_only_that_scenario · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 5_discard_layout · 6_overlay_save, 그림 scratchpad react-trial/w6-aeq-role/w/w-6-overlay-save.png) · 지금 앱 다시 읽기(worklog react-trial/w6-aeq-role/out/w-readback.json ops_latest) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/role-h1-w-readback.json · worklog react-trial/w6-integ/aeq/role-h1-w.json",
    "id": "test_equipment_assumption_rawdata::test_an_assumption_grid_layout_edit_stays_its_own_and_stamps_the_role",
    "confidence": "중",
    "verdict": "통과",
@@ -789,7 +789,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_an_official_import_preview_warns_the_official_layout_moves · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 9_import_caution — 알림창 FL-03 「공식 배치 1칸(호기 1대 — DEMO-AVI-006)이 바뀝니다 …」, 그림 scratchpad react-trial/w6-aeq-role/w/w-9-import-caution.png)",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_an_official_import_preview_warns_the_official_layout_moves · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 9_import_caution — 알림창 FL-03 「공식 배치 1칸(호기 1대 — DEMO-AVI-006)이 바뀝니다 …」, 그림 scratchpad react-trial/w6-aeq-role/w/w-9-import-caution.png) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/role-h1-w.json",
    "id": "test_equipment_assumption_rawdata::test_an_official_import_warns_it_moves_the_official_layout",
    "confidence": "중",
    "verdict": "통과",
@@ -807,7 +807,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_removing_a_unit_scheduled_in_another_scenario_saves_and_says_so · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 8_delete_save — 체크 0 · 경고 0 · 「지운 호기 1대(다른 설비 시나리오 2개 일정도 빠짐)」, 그림 scratchpad react-trial/w6-aeq-role/w/w-8-delete-save.png) · 지금 앱 다시 읽기(worklog react-trial/w6-aeq-role/out/w-readback.json has_u3 거짓)",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_removing_a_unit_scheduled_in_another_scenario_saves_and_says_so · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 8_delete_save — 체크 0 · 경고 0 · 「지운 호기 1대(다른 설비 시나리오 2개 일정도 빠짐)」, 그림 scratchpad react-trial/w6-aeq-role/w/w-8-delete-save.png) · 지금 앱 다시 읽기(worklog react-trial/w6-aeq-role/out/w-readback.json has_u3 거짓) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/role-h1-w-readback.json · worklog react-trial/w6-integ/aeq/role-h1-w.json",
    "id": "test_equipment_assumption_rawdata::test_removing_a_unit_scheduled_in_another_scenario_saves_and_says_so",
    "confidence": "중",
    "verdict": "통과",
@@ -816,7 +816,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_the_locked_paste_check_takes_new_units_and_unchanged_layout_cells(거절 글 맨 글 — 역빗금 없음) · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 4b_locked_paste_refusal — 알림창 FL-04 「붙여넣기가 있던 호기 2대(…)의 배치 칸을 바꿉니다 — 배치 편집이 잠겨 있어 미리보지 않았습니다 — … Space 현황 「저장 안 한 배치 변경」 상자의 …」, 그림 scratchpad react-trial/w6-aeq-role/w/w-4b-locked-paste-refusal.png)",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_the_locked_paste_check_takes_new_units_and_unchanged_layout_cells(거절 글 맨 글 — 역빗금 없음) · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 4b_locked_paste_refusal — 알림창 FL-04 「붙여넣기가 있던 호기 2대(…)의 배치 칸을 바꿉니다 — 배치 편집이 잠겨 있어 미리보지 않았습니다 — … Space 현황 「저장 안 한 배치 변경」 상자의 …」, 그림 scratchpad react-trial/w6-aeq-role/w/w-4b-locked-paste-refusal.png) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/role-h1-w.json",
    "id": "test_equipment_assumption_rawdata::test_the_locked_paste_check_takes_new_units_and_unchanged_layout_cells",
    "confidence": "중",
    "verdict": "통과",
@@ -825,7 +825,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_a_stale_assumption_with_another_layout_marks_the_master_head_like_the_page(지금 페이지 AppTest 표지 풍선과 견줌) · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 7_stale_lock, 그림 scratchpad react-trial/w6-aeq-role/w/w-7-stale-lock.png)",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_a_stale_assumption_with_another_layout_marks_the_master_head_like_the_page(지금 페이지 AppTest 표지 풍선과 견줌) · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 7_stale_lock, 그림 scratchpad react-trial/w6-aeq-role/w/w-7-stale-lock.png) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/role-h1-w.json",
    "id": "test_equipment_assumption_rawdata::test_the_page_passes_the_space_judgment_to_the_master_tab",
    "confidence": "상",
    "verdict": "통과",
@@ -834,7 +834,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_the_popup_save_removes_the_unit_and_says_so_like_the_tab · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 10_popup_save — 체크 0 · 팝업 닫힘 · 알림창 FL-01 「… 지운 호기 1대(다른 설비 시나리오 2개 일정도 빠짐) · 공식 v6 지정 …」, 그림 scratchpad react-trial/w6-aeq-role/w/w-10-popup-save-after.png) · 지금 앱 다시 읽기(worklog react-trial/w6-aeq-role/out/w-readback.json has_u5 거짓)",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_the_popup_save_removes_the_unit_and_says_so_like_the_tab · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 10_popup_save — 체크 0 · 팝업 닫힘 · 알림창 FL-01 「… 지운 호기 1대(다른 설비 시나리오 2개 일정도 빠짐) · 공식 v6 지정 …」, 그림 scratchpad react-trial/w6-aeq-role/w/w-10-popup-save-after.png) · 지금 앱 다시 읽기(worklog react-trial/w6-aeq-role/out/w-readback.json has_u5 거짓) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/role-h1-w-readback.json · worklog react-trial/w6-integ/aeq/role-h1-w.json",
    "id": "test_equipment_assumption_rawdata::test_the_popup_save_removes_the_unit_and_says_so_like_the_tab",
    "confidence": "상",
    "verdict": "통과",
@@ -852,7 +852,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_a_role_change_locks_the_master_and_points_at_the_space_box · tests/test_web_equipment_role.py::test_a_reverted_layout_edit_drops_the_stamp_so_a_role_change_does_not_lock · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 3_space_role_lock · 4_master_role_lock · 5_discard_layout, worklog react-trial/w6-aeq-role/out/nd.json, 살려 둔 화면 탭 worklog react-trial/w6-aeq-role/out/ka.json — 새로 고침 없이 화면 탭만 오가도 같음, 그림 scratchpad react-trial/w6-aeq-role/w/w-4-master-role-lock.png · …/nd/nd-4-master-role-lock.png · …/ka/)",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_a_role_change_locks_the_master_and_points_at_the_space_box · tests/test_web_equipment_role.py::test_a_reverted_layout_edit_drops_the_stamp_so_a_role_change_does_not_lock · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 3_space_role_lock · 4_master_role_lock · 5_discard_layout, worklog react-trial/w6-aeq-role/out/nd.json, 살려 둔 화면 탭 worklog react-trial/w6-aeq-role/out/ka.json — 새로 고침 없이 화면 탭만 오가도 같음, 그림 scratchpad react-trial/w6-aeq-role/w/w-4-master-role-lock.png · …/nd/nd-4-master-role-lock.png · …/ka/) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/role-h1-ka.json · worklog react-trial/w6-integ/aeq/role-h2-nd.json · worklog react-trial/w6-integ/aeq/role-h1-w.json",
    "id": "test_equipment_assumption_rawdata::test_the_role_changed_lock_points_the_master_tab_at_the_space_box",
    "confidence": "중",
    "verdict": "통과",
@@ -2094,7 +2094,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(worklog react-trial/w6-aeq-scenes/out/f-unitspace.json · 다시 읽기 worklog react-trial/w6-aeq-scenes/out/f-unitspace-readback.json) · 서버 시험 tests/test_web_equipment_scenes.py::test_an_assumption_space_save_spreads_a_new_unit_to_the_official · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out)",
+   "evidence": "브라우저(worklog react-trial/w6-aeq-scenes/out/f-unitspace.json · 다시 읽기 worklog react-trial/w6-aeq-scenes/out/f-unitspace-readback.json) · 서버 시험 tests/test_web_equipment_scenes.py::test_an_assumption_space_save_spreads_a_new_unit_to_the_official · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/h1-unitspace-readback.json · worklog react-trial/w6-integ/aeq/h1-unitspace.json",
    "id": "test_equipment_master_tab_new_unit::test_an_assumption_space_save_spreads_a_new_unit_to_the_official",
    "confidence": "하",
    "verdict": "통과",
@@ -2184,7 +2184,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(worklog react-trial/w6-aeq-scenes/out/f-unit.json · 다시 읽기 worklog react-trial/w6-aeq-scenes/out/f-unit-readback.json) · 서버 시험 tests/test_web_equipment_scenes.py::test_the_sidebar_popup_save_spreads_a_new_unit_and_counts_it · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out)",
+   "evidence": "브라우저(worklog react-trial/w6-aeq-scenes/out/f-unit.json · 다시 읽기 worklog react-trial/w6-aeq-scenes/out/f-unit-readback.json) · 서버 시험 tests/test_web_equipment_scenes.py::test_the_sidebar_popup_save_spreads_a_new_unit_and_counts_it · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/h1-unit-readback.json · worklog react-trial/w6-integ/aeq/h1-unit.json",
    "id": "test_equipment_master_tab_new_unit::test_the_sidebar_popup_save_counts_a_unit_left_off_before",
    "confidence": "중",
    "verdict": "통과",
@@ -2310,11 +2310,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 tests/test_web_equipment_scenes.py::test_a_stale_layout_locked_session_shows_both_marks_with_the_name_as_typed · 브라우저(worklog react-trial/w6-aeq-scenes/out/f-astr.json · f-astr-nd.json 좁은 창 어둠 · 지금 앱 사본 worklog react-trial/w6-aeq-scenes/out/f-astr-cur.json, 도구 tools/scenes_new.py · scenes_cur.py · scene_db.py astr) · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out)",
+   "evidence": "서버 시험 tests/test_web_equipment_scenes.py::test_a_stale_layout_locked_session_shows_both_marks_with_the_name_as_typed · 브라우저(worklog react-trial/w6-aeq-scenes/out/f-astr.json · f-astr-nd.json 좁은 창 어둠 · 지금 앱 사본 worklog react-trial/w6-aeq-scenes/out/f-astr-cur.json, 도구 tools/scenes_new.py · scenes_cur.py · scene_db.py astr) · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/h1-astr-cur.json · worklog react-trial/w6-integ/aeq/h2-astr.json",
    "id": "test_equipment_master_tab_scenarios::test_an_asterisk_scenario_name_stays_literal_in_every_markdown_spot_of_the_tab",
    "confidence": "중",
    "verdict": "통과",
-   "note": "통과 — 6차 aeq-scenes(고침): 남이 「E2E*가정*A」 에 다른 배치를 저장한 낡은 쌍(r1)을 사이드바 팝업으로 불러오면 설비 마스터 머리 줄 표지 「일정 잠김」(풍선 「「E2E*가정*A」 r2가 더 새롭습니다 — …」) · 그 아래 「배치 잠김」(풍선 「… 「E2E*가정*A」 r2에 다른 배치가 저장됐습니다 — …」) · 비가동 「선택 ▾ › 선택 행 삭제」 잠김 풍선 「… 「E2E*가정*A」 최신이 아니라 지울 수 없습니다 …」 — 새 화면은 평문이라 별표가 글자 그대로다(기울지 않음). 전: 표지 둘이 새 앱에 없었다(head_marks · HeadMarkView). 지금 앱 사본 같은 장면에서 표지 둘의 글 · 자리(배치 잠김 317.5,193.5 ↔ 317.5,193.4)와 「배치 잠김」 풍선 글이 같다 — 「일정 잠김」 풍선 · 비가동 지우기 풍선은 지금 앱 브라우저로 뜨지 못해 같은 함수(_stale_lock_message · stale_delete_lock)를 부르는 것과 지금 앱 원 시험으로 본다. 알림창 EQ-19 짧은 글의 「E2E\\*가정\\*A」 역빗금은 두 앱 같음(지금 alert_center textContent)",
+   "note": "통과 — 6차 aeq-scenes(고침): 남이 「E2E*가정*A」 에 다른 배치를 저장한 낡은 쌍(r1)을 사이드바 팝업으로 불러오면 설비 마스터 머리 줄 표지 「일정 잠김」(풍선 「「E2E*가정*A」 r2가 더 새롭습니다 — …」) · 그 아래 「배치 잠김」(풍선 「… 「E2E*가정*A」 r2에 다른 배치가 저장됐습니다 — …」) · 비가동 「선택 ▾ › 선택 행 삭제」 잠김 풍선 「… 「E2E*가정*A」 최신이 아니라 지울 수 없습니다 …」 — 새 화면은 평문이라 별표가 글자 그대로다(기울지 않음). 전: 표지 둘이 새 앱에 없었다 — 6차 통합에서 「일정 잠김」 은 aeq-scenes 판(head_marks.stale · HeadMarkView), 「배치 잠김」 은 aeq-role 판(머리 줄 재료 layout.mark · lock — equipment_master_layout_lock, ui/controls 풍선) 한 벌로 합쳤다. 합친 트리에서 다시 돌려 글 · 아이콘 · 글꼴 · 자리 · 풍선 글이 갈래 판과 같다(상자 폭만 82.6 → 80.8 · 81.8px — 6차 tokens2 아이콘 1em). 지금 앱 사본 같은 장면에서 표지 둘의 글 · 자리(배치 잠김 317.5,193.5 ↔ 317.5,193.4)와 「배치 잠김」 풍선 글이 같다 — 「일정 잠김」 풍선 · 비가동 지우기 풍선은 지금 앱 브라우저로 뜨지 못해 같은 함수(_stale_lock_message · stale_delete_lock)를 부르는 것과 지금 앱 원 시험으로 본다. 알림창 EQ-19 짧은 글의 「E2E\\*가정\\*A」 역빗금은 두 앱 같음(지금 alert_center textContent)",
    "sentence": "설비 시나리오 이름 「E2E*가정*A」 — 낡은 세션 경고·배치 잠김 표지 풍선·비가동 「선택 행 삭제」 풍선이 별표를 `\\*` 로 막는다. 물결표만 막아 「E2E<em>가정</em>A」 로 기울고 별표가 사라졌다(2026-10-26 E2E r5 — 이 글들은 표(JS)의 평문 잠금 글에도 가서 그리는 자리에서 막는다)."
   },
   {
@@ -2346,7 +2346,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(worklog react-trial/w6-aeq-scenes/out/f-outbox.json · 다시 읽기 worklog react-trial/w6-aeq-scenes/out/f-outbox-readback.json) · 서버 시험 tests/test_web_equipment_scenes.py::test_an_op_sent_right_before_the_save_is_saved_with_it · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out)",
+   "evidence": "브라우저(worklog react-trial/w6-aeq-scenes/out/f-outbox.json · 다시 읽기 worklog react-trial/w6-aeq-scenes/out/f-outbox-readback.json) · 서버 시험 tests/test_web_equipment_scenes.py::test_an_op_sent_right_before_the_save_is_saved_with_it · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/h1-outbox-readback.json · worklog react-trial/w6-integ/aeq/h1-outbox.json",
    "id": "test_equipment_master_tab_scenarios::test_an_outbox_and_the_save_click_in_one_rerun_are_saved_together",
    "confidence": "중",
    "verdict": "통과",
@@ -2391,7 +2391,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 tests/test_web_equipment_scenes.py::test_scenario_cells_edited_before_going_stale_block_the_tab_save_with_a_way_out · test_an_op_after_going_stale_brings_the_marks_and_the_locks_without_a_reopen · 브라우저(worklog react-trial/w6-aeq-scenes/out/f-edits.json · f-edits-nd.json · 다시 읽기 worklog react-trial/w6-aeq-scenes/out/f-edits-readback.json) · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out)",
+   "evidence": "서버 시험 tests/test_web_equipment_scenes.py::test_scenario_cells_edited_before_going_stale_block_the_tab_save_with_a_way_out · test_an_op_after_going_stale_brings_the_marks_and_the_locks_without_a_reopen · 브라우저(worklog react-trial/w6-aeq-scenes/out/f-edits.json · f-edits-nd.json · 다시 읽기 worklog react-trial/w6-aeq-scenes/out/f-edits-readback.json) · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/h1-edits-readback.json · worklog react-trial/w6-integ/aeq/h1-edits.json",
    "id": "test_equipment_master_tab_scenarios::test_scenario_cells_edited_before_the_session_went_stale_block_the_save_with_a_way_out",
    "confidence": "중",
    "verdict": "통과",
@@ -2445,11 +2445,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 tests/test_web_equipment_scenes.py::test_a_stale_layout_locked_session_shows_both_marks_with_the_name_as_typed · 브라우저(worklog react-trial/w6-aeq-scenes/out/f-astr.json · worklog react-trial/w6-aeq-scenes/out/f-astr-cur.json layout_tip) · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out)",
+   "evidence": "서버 시험 tests/test_web_equipment_scenes.py::test_a_stale_layout_locked_session_shows_both_marks_with_the_name_as_typed · 브라우저(worklog react-trial/w6-aeq-scenes/out/f-astr.json · worklog react-trial/w6-aeq-scenes/out/f-astr-cur.json layout_tip) · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/h1-astr-cur.json · worklog react-trial/w6-integ/aeq/h2-astr.json",
    "id": "test_equipment_master_tab_scenarios::test_the_layout_lock_is_a_mark_whose_help_gives_the_reason_as_a_second_sentence",
    "confidence": "중",
    "verdict": "통과",
-   "note": "통과 — 6차 aeq-scenes(고침): 배치가 다른 낡은 가정 쌍의 설비 마스터 탭에 표지 「배치 잠김」 한 마디(아이콘 lock · 캡션 꼴 12.25px 회색)가 하나 서고 자리에 「배치 편집이 잠겨」 문장은 없다. 풍선은 「배치 편집이 잠겨 있어, 원래 있던 호기의 배치 칸은 고칠 수 없고 새 호기는 자리 없이 들어갑니다. 「E2E*가정*A」 r2에 다른 배치가 저장됐습니다 — 배치를 고치려면 최신 r2를 불러오세요.」(둘째 문장이 까닭 · 대시 하나 · 「잠겨 있어 있던」 없음). 지금 앱 사본 같은 장면의 풍선 글과 글자 같음. 까닭은 표 조건(GridContext.layout_lock)을 그대로 읽어 aeq-role 의 역할 따름 고침을 따라간다",
+   "note": "통과 — 6차 aeq-scenes(고침): 배치가 다른 낡은 가정 쌍의 설비 마스터 탭에 표지 「배치 잠김」 한 마디(아이콘 lock · 캡션 꼴 12.25px 회색)가 하나 서고 자리에 「배치 편집이 잠겨」 문장은 없다. 풍선은 「배치 편집이 잠겨 있어, 원래 있던 호기의 배치 칸은 고칠 수 없고 새 호기는 자리 없이 들어갑니다. 「E2E*가정*A」 r2에 다른 배치가 저장됐습니다 — 배치를 고치려면 최신 r2를 불러오세요.」(둘째 문장이 까닭 · 대시 하나 · 「잠겨 있어 있던」 없음). 지금 앱 사본 같은 장면의 풍선 글과 글자 같음. 6차 통합에서 이 표지는 aeq-role 판(머리 줄 재료 layout.mark · lock — 그 회차 배치 칸 판정 SpaceEditMode 의 master_tab_lock_reason, data-testid equipment_master_layout_lock · ui/controls 풍선) 한 벌로 합쳤다(aeq-scenes 의 marks.layout 은 걷음). 합친 트리에서 다시 돌려 글 「배치 잠김」 · 아이콘 lock · 12.25px 회색 · 자리(317.5, 193.4) · 풍선 글이 갈래 판과 같다(상자 81.8×18 ↔ 82.6×18.4 — 6차 tokens2 아이콘 1em)",
    "sentence": "남이 그 가정 시나리오에 다른 배치를 저장한 낡은 세션의 배치 잠금 — 자리에는 표지 「배치 잠김」 한 마디이고(Space 현황 표지와 같은 꼴, 설계 규칙 UI-TXT-01 · UI-INP-07), 무엇이 잠기는지 한 문장과 까닭은 풍선이다. 「잠겨 있어 있던」 이 어색했고, 까닭 글(「… 저장됐습니다 — 배치를 고치려면 …」)을 「— 까닭」 으로 이어 "
   },
   {
@@ -2607,7 +2607,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(worklog react-trial/w6-aeq-scenes/out/f-space.json · 다시 읽기 worklog react-trial/w6-aeq-scenes/out/f-space-readback.json) · 서버 시험 tests/test_web_equipment_scenes.py::test_a_stale_space_save_still_writes_the_pending_fab_layout · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out)",
+   "evidence": "브라우저(worklog react-trial/w6-aeq-scenes/out/f-space.json · 다시 읽기 worklog react-trial/w6-aeq-scenes/out/f-space-readback.json) · 서버 시험 tests/test_web_equipment_scenes.py::test_a_stale_space_save_still_writes_the_pending_fab_layout · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/h1-space-readback.json · worklog react-trial/w6-integ/aeq/h1-space.json",
    "id": "test_equipment_save_preflight::test_a_stale_space_layout_save_still_writes_the_pending_fab_layout",
    "confidence": "하",
    "verdict": "통과",
@@ -2616,7 +2616,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 tests/test_web_equipment_scenes.py::test_scenario_cells_edited_before_going_stale_block_the_tab_save_with_a_way_out · 브라우저(worklog react-trial/w6-aeq-scenes/out/f-edits.json · f-edits-nd.json) · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out)",
+   "evidence": "서버 시험 tests/test_web_equipment_scenes.py::test_scenario_cells_edited_before_going_stale_block_the_tab_save_with_a_way_out · 브라우저(worklog react-trial/w6-aeq-scenes/out/f-edits.json · f-edits-nd.json) · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/h1-edits.json",
    "id": "test_equipment_save_preflight::test_the_master_tab_lists_the_stale_cells_and_saves_nothing",
    "confidence": "하",
    "verdict": "통과",
@@ -2634,7 +2634,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(worklog react-trial/w6-aeq-scenes/out/f-popup.json) · 서버 시험 tests/test_web_equipment_scenes.py::test_the_sidebar_popup_save_refuses_with_the_same_judgement · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out)",
+   "evidence": "브라우저(worklog react-trial/w6-aeq-scenes/out/f-popup.json) · 서버 시험 tests/test_web_equipment_scenes.py::test_the_sidebar_popup_save_refuses_with_the_same_judgement · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/h1-popup.json",
    "id": "test_equipment_save_preflight::test_the_sidebar_popup_save_refuses_with_the_same_judgement",
    "confidence": "상",
    "verdict": "통과",
@@ -3300,7 +3300,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 tests/test_web_equipment_scenes.py::test_a_pinned_pair_that_no_longer_merges_moves_drops_the_edit_and_says_so · test_a_moved_pair_keeps_edits_made_after_the_move · test_an_edit_as_the_first_request_after_the_break_moves_without_rebuilding_the_old_pair · 브라우저(worklog react-trial/w6-aeq-scenes/out/f-move.json · f-movedit.json · f-movedit-nd.json, 장면 DB tools/scene_db.py prestale) · vitest state/pairMove.test.ts · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out)",
+   "evidence": "서버 시험 tests/test_web_equipment_scenes.py::test_a_pinned_pair_that_no_longer_merges_moves_drops_the_edit_and_says_so · test_a_moved_pair_keeps_edits_made_after_the_move · test_an_edit_as_the_first_request_after_the_break_moves_without_rebuilding_the_old_pair · 브라우저(worklog react-trial/w6-aeq-scenes/out/f-move.json · f-movedit.json · f-movedit-nd.json, 장면 DB tools/scene_db.py prestale) · vitest state/pairMove.test.ts · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/h1-move.json",
    "id": "test_equipment_unsaved_mark::test_the_head_drops_an_edit_a_session_move_threw_away_in_the_same_run",
    "confidence": "하",
    "verdict": "통과",
@@ -3444,7 +3444,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(worklog react-trial/w6-aeq-scenes/out/gp-grade-c.json · gp-grade-nd.json, 도구 tools/grade_tab.py · run_preview.sh) · 서버 시험 tests/test_web_equipment_scenes.py::test_the_equipment_scenario_buttons_follow_the_grade · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out)",
+   "evidence": "브라우저(worklog react-trial/w6-aeq-scenes/out/gp-grade-c.json · gp-grade-nd.json, 도구 tools/grade_tab.py · run_preview.sh) · 서버 시험 tests/test_web_equipment_scenes.py::test_the_equipment_scenario_buttons_follow_the_grade · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/gp/compare.txt): worklog react-trial/w6-integ/gp/gp-h2-grade-c.json",
    "id": "test_grade_ui_equip::test_the_equipment_scenario_buttons_follow_the_grade",
    "confidence": "하",
    "verdict": "부분",
@@ -4269,7 +4269,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 7_stale_lock)",
+   "evidence": "서버 시험 · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 7_stale_lock) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/role-h1-w.json",
    "id": "test_web_equipment_role::test_a_stale_assumption_with_another_layout_marks_the_master_head_like_the_page",
    "confidence": "상",
    "verdict": "통과",
@@ -4278,7 +4278,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 6_overlay_save) · 지금 앱 다시 읽기(worklog react-trial/w6-aeq-role/out/w-readback.json)",
+   "evidence": "서버 시험 · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 6_overlay_save) · 지금 앱 다시 읽기(worklog react-trial/w6-aeq-role/out/w-readback.json) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/role-h1-w-readback.json · worklog react-trial/w6-integ/aeq/role-h1-w.json",
    "id": "test_web_equipment_role::test_an_assumption_grid_layout_edit_stamps_overlay_and_saves_only_that_scenario",
    "confidence": "중",
    "verdict": "통과",
