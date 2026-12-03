@@ -136,6 +136,9 @@ class EquipmentDraft:
     # 이 표의 배치 칸 판정(`SpaceEditMode` — 지금 `space_edit_mode(session, stamped_role=
     # live_layout_role())`). 요청마다 `follow_layout` 이 세션 · 살아 있는 찍힌 역할로 다시 맞춘다.
     layout: Any = None
+    # 화면이 마지막으로 받은 판정(전체 답 · op 답이 머리 줄 재료를 실을 때 적는다) — op 답이 이것과
+    # 다르면(그 사이 남의 발행 · 찍힘 걷힘) `layoutMoved` 로 편집본 전체를 다시 받게 한다.
+    sent_layout: Any = None
 
     @property
     def user(self) -> str:
@@ -676,7 +679,7 @@ def full_payload(
 
     result = item.pending_result
     item.pending_result = None
-    return {
+    payload = {
         "draft_id": item.handle.draft_id,
         "rev": item.rev,
         "base": item.context.base,
@@ -694,6 +697,8 @@ def full_payload(
         "saveHelp": _save_help(item),
         "layout": layout_payload(item),
     }
+    item.sent_layout = item.layout
+    return payload
 
 
 def _save_help(item: EquipmentDraft) -> str:
@@ -805,10 +810,10 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
                 texts = draft_texts(last)
                 if texts is not None:
                     kept = {"seq": item.draft_seq, "values": kept_draft(texts)}
-        layout_before = item.layout
         if result.changed:
             if result.frames_changed[1]:
-                _stamp_if_layout_edited(item, stamped, layout_before)
+                # op 앞에 낸 그 요청의 판정으로 찍는다(지금 그 회차의 `layout`).
+                _stamp_if_layout_edited(item, stamped, item.layout)
             # 마지막 배치 편집을 걷은 op(칸 되돌리기 · 지우기)는 찍힘을 걷어 잠금이 풀릴 수 있다 —
             # 지금 앱은 다음 회차가 `live_layout_role` 로 다시 판정한다.
             follow_layout(item)
@@ -854,11 +859,19 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
             # 딸린 비가동 행이 바뀌었다(이름 바꿈 · 호기 지움 · 되돌리기) — 화면이 비가동 일정 작은
             # 편집표를 다시 읽는다(지금 `frames_changed` — 그 표의 편집표만 버린다).
             "tableChanged": bool(result.frames_changed[2]),
-            # 머리 줄 재료(표 고르기 풍선 · 배치 잠김 표지). 판정이 바뀌었으면 표의 칸 잠금도
-            # 바뀌어 화면이 편집본 전체를 다시 받는다(`layoutMoved`).
+            # 머리 줄 재료(표 고르기 풍선 · 배치 잠김 표지). 화면이 마지막으로 받은 판정과
+            # 다르면(이 op 가 남의 발행을 처음 알아챘거나 찍힘이 걷힘) 표의 칸 잠금도 바뀌어 화면이
+            # 편집본 전체를 다시 받는다(`layoutMoved`).
             "layout": layout_payload(item),
-            "layoutMoved": item.layout != layout_before,
+            "layoutMoved": _layout_moved(item),
         }
+
+
+def _layout_moved(item: EquipmentDraft) -> bool:
+    """화면이 마지막으로 받은 판정과 지금 판정이 다른가 — 답에 싣고 나면 받은 것으로 적는다."""
+    moved = item.sent_layout is not None and item.layout != item.sent_layout
+    item.sent_layout = item.layout
+    return moved
 
 
 def _stamp_if_layout_edited(

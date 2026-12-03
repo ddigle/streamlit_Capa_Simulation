@@ -430,6 +430,18 @@ def test_a_role_change_locks_the_master_and_points_at_the_space_box(tmp_path: Pa
     assert _held_role() is None
 
 
+def test_an_op_that_first_meets_a_role_change_tells_the_screen_to_reread(tmp_path: Path) -> None:
+    """남의 발행을 처음 알아챈 요청이 배치에 닿지 않는 칸 고침이어도 답이 잠긴 판정과 `layoutMoved`
+    를 싣는다 — 화면이 표의 칸 잠금까지 편집본 전체를 다시 받는다. 다시 받은 뒤의 op 는 그대로."""
+    _repository, _setup, api, draft = _role_changed(tmp_path)
+    reply = api.ops(draft, {"op": "cell", "id": "s:EQ-02", "col": "설비이력", "text": "메모"})
+
+    assert reply["layout"]["mode"] == "locked" and reply["layoutMoved"] is True
+    assert api.read(draft)["layout"]["mode"] == "locked"
+    again = api.ops(draft, {"op": "cell", "id": "s:EQ-02", "col": "설비이력", "text": "메모 둘"})
+    assert again["layoutMoved"] is False
+
+
 def test_the_locked_paste_check_takes_new_units_and_unchanged_layout_cells(tmp_path: Path) -> None:
     """찍힌 역할이 바뀌어 잠긴 회차(Space 층 캔버스 대기분으로 찍힘 — 표에는 배치 편집 없음)의
     붙여넣기 — 자리 없는 새 호기 · 저장본 값 그대로의 배치 칸은 받고, 새 호기 자리 · 있던 호기 배치

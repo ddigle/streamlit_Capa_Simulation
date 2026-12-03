@@ -1053,11 +1053,15 @@ def _edit_mode(context: SpaceContext, draft: SpaceDraft | None = None) -> Any:
     from capa_simulation.components.equipment_data_workspace import revision_token
     from capa_simulation.equipment_scenario_activation import space_edit_mode
 
-    if draft is None:
-        held = space_draft.peek(*space_draft.who())
-        if held is not None and held.token == revision_token(context.snapshot):
-            draft = held
-    stamped = space_draft.live_role(draft)
+    user, tab = space_draft.who()
+    # 찍힘을 걷는 판정은 그 탭 편집본을 고쳐 쓴다 — 설비 마스터 op 와 같은 탭 잠금 안에서(다시
+    # 들어가도 됨).
+    with space_draft.STORE.tab_lock(user, tab):
+        if draft is None:
+            held = space_draft.peek(user, tab)
+            if held is not None and held.token == revision_token(context.snapshot):
+                draft = held
+        stamped = space_draft.live_role(draft)
     return space_edit_mode(context.session, stamped_role=stamped, can_edit=_can_edit_layout())
 
 
