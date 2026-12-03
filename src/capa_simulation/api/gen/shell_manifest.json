@@ -721,7 +721,15 @@
    "action": 15000,
    "error": 15000
   },
-  "limit": 3
+  "limit": 3,
+  "repeat_ms": 60000,
+  "attention": {
+   "attention_ms": 450,
+   "easing": "cubic-bezier(0.5, 1, 0.89, 1)",
+   "hit_ms": 900,
+   "fade_ms": 160,
+   "still_ms": 1600
+  }
  },
  "texts": {
   "tabs": {

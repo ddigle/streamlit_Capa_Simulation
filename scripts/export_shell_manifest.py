@@ -253,10 +253,13 @@ def build() -> dict[str, Any]:
             "window": page_guide.GUIDE_WINDOW_NAME,
             "width": page_guide.GUIDE_WINDOW_WIDTH,
         },
-        # 알림창(지금 alert_center — 단계마다 떠 있는 시간 · 한꺼번에 서는 칸 수).
+        # 알림창(지금 alert_center — 단계마다 떠 있는 시간 · 한꺼번에 서는 칸 수 · 같은 알림의 반복 창 ·
+        # 반복 때 시선 끌기 값 — 알림 칸 data `limits` 와 같은 원천).
         "popups": {
             "ms": {level: alerts.POPUP_SECONDS[level] * 1000 for level in alerts.LEVELS},
             "limit": alerts.POPUP_LIMIT,
+            "repeat_ms": alerts.REPEAT_WINDOW_SECONDS * 1000,
+            "attention": alerts.attention_payload(),
         },
         "texts": {
             "tabs": {key: page_tabs.TEXT[key] for key in TAB_TEXT_KEYS},

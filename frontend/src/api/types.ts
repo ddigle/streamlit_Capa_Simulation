@@ -138,8 +138,14 @@ export type Manifest = {
   max_tabs: number
   /** 따라하기 가이드 옆 창 — 창 이름 · 폭(지금 page_guide.GUIDE_WINDOW_NAME · GUIDE_WINDOW_WIDTH). */
   howto?: { window: string; width: number }
-  /** 알림창 규칙(지금 alerts.POPUP_SECONDS · POPUP_LIMIT) — 단계마다 떠 있는 시간(ms) · 한꺼번에 서는 칸 수. */
-  popups?: { ms: Record<string, number>; limit: number }
+  /** 알림창 규칙(지금 alerts.POPUP_SECONDS · POPUP_LIMIT · REPEAT_WINDOW_SECONDS · attention_payload) — 단계마다 떠 있는 시간(ms) ·
+   *  한꺼번에 서는 칸 수 · 같은 알림의 반복 창(ms) · 반복 때 시선 끌기 값. */
+  popups?: {
+    ms: Record<string, number>
+    limit: number
+    repeat_ms?: number
+    attention?: { attention_ms: number; easing: string; hit_ms: number; fade_ms: number; still_ms: number }
+  }
   screens: ScreenDecl[]
   texts: {
     tabs: Record<'nav' | 'close' | 'pin' | 'limit' | 'moved' | 'wip' | 'dirty' | 'leave', string>

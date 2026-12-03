@@ -2,6 +2,8 @@
 // 지금 알림 칸 규칙의 바탕만 옮긴다:
 // 상태 알림은 지문(코드 + 범위 + 내용)이 바뀔 때만 띄우고, 조건이 사라지면 그 줄에 「해소」 를 단다. 줄은
 // 이 브라우저 탭(sessionStorage)에 200줄 · 12시간까지 남는다(UI-STA-04 지금 값).
+// 같은 사건 알림(코드 + 짧은 글 — 지금 alert_center `eventKey`)은 Alarm 줄 하나에 묶어 횟수를 올리고, 앞 알림창이 떠 있거나
+// 걷힌 지 반복 창(지금 alerts.REPEAT_WINDOW_SECONDS) 안이면 새 칸을 쌓지 않고 앞 칸을 구석으로 옮겨 「×n」 을 붙인다(UI-NTF-07).
 import { createStore, useStore } from 'zustand'
 import type { AlertNote, GotoTarget } from '../api/types.ts'
 
@@ -10,6 +12,8 @@ export const LOG_HOURS = 12
 const LOG_KEY = 'capa-alarm-log-v1'
 const SEEN_KEY = 'capa-alarm-seen-v1'
 export const TOAST_MS = 8000
+// 반복 창 — 서버 값(껍데기 목록 popups.repeat_ms)이 오기 전 · 없을 때만 쓰는 값(지금 alert_center `|| 60000` 과 같은 뜻).
+export const REPEAT_MS = 60_000
 
 export type AlarmRow = {
   id: string
@@ -27,7 +31,12 @@ export type AlarmRow = {
   target: GotoTarget | null
   tables: NonNullable<AlertNote['tables']>
   key: string
+  /** 마지막 시각(지금 row.last) — 같은 사건이 다시 나면 그 시각으로 오르고 줄은 맨 앞(가장 새 것)으로 간다. */
   at: number
+  /** 처음 시각(지금 row.first). */
+  first: number
+  /** 같은 사건 알림이 난 횟수(지금 row.n) — Alarm 줄의 「×n」. 상태 알림 줄은 늘 1. */
+  n: number
   resolvedAt: number | null
   /** 닫힌 까닭(지금 alert_center `resolvedWhy`) — 조건이 사라짐(gone) · 같은 범위에서 내용이 바뀜(changed) · 범위가 바뀜(scope).
    *  패널이 「해소」 · 「내용 바뀜」 · 「범위 바뀜」 으로 적는다. 옛 줄(칸 없음)은 해소. */
@@ -37,14 +46,26 @@ export type AlarmRow = {
 
 export type ResolvedWhy = 'gone' | 'changed' | 'scope'
 
+/** 알림창 칸 하나의 거동(지금 alert_center `C.live`) — 「×n」(burst), 다시 선 차례(serial — 칸 시계를 다시 세우고 반복이면 시선을
+ *  끈다), 이번에 선 것이 반복인가(repeat), 보인 뒤 걷힌 시각(goneAt — 반복 창의 시작). 칸 id 는 Alarm 줄 id 다. */
+export type ToastLive = { burst: number; serial: number; repeat: boolean; goneAt: number | null }
+
 type AlertsState = {
   rows: readonly AlarmRow[]
   toasts: readonly string[]
   /** 방금 누른 동작의 결과 칸(지금 alert_center `C.resultKey`) — 제 시간 동안 상한 위 한 칸이고 넘침 후보에서 빠진다. */
   result: string | null
   seen: Readonly<Record<string, string>>
+  /** 알림창 칸마다의 거동(`ToastLive`). */
+  live: Readonly<Record<string, ToastLive>>
+  /** 마지막 ingest 가 세운(또는 구석으로 옮긴) 칸 — 넘침이 곧바로 걷으면 보인 적이 없어 반복 창을 열지 않는다(지금 `hidePopup` 의 seen). */
+  placed: string | null
+  /** 반복 창(ms) — 서버 값(`configure`). */
+  repeatMs: number
+  configure: (repeatMs: number | undefined) => void
   ingest: (notes: readonly AlertNote[], page: { title: string; href: string }, now?: number) => void
-  dismiss: (id: string) => void
+  /** 칸을 걷는다 — `seen` 이 거짓이면(방금 세운 칸이 넘침으로 곧바로 걷힘) 반복 창을 이 회로 열지 않는다. */
+  dismiss: (id: string, seen?: boolean, now?: number) => void
   readAll: () => void
 }
 
@@ -65,10 +86,30 @@ function save(key: string, value: unknown): void {
   }
 }
 
-/** 보관 규칙 — 12시간 안 · 새 것부터 200줄. */
+/** 보관 규칙 — 12시간 안 · 새 것부터 200줄(지금 `pruneRows` — 마지막 시각으로 센다). 차례는 마지막 시각이 이른 것부터다. */
 export function kept(rows: readonly AlarmRow[], now: number): AlarmRow[] {
   const floor = now - LOG_HOURS * 3600_000
-  return rows.filter((row) => row.at >= floor).slice(-LOG_LIMIT)
+  return rows
+    .filter((row) => row.at >= floor)
+    .sort((a, b) => a.at - b.at)
+    .slice(-LOG_LIMIT)
+}
+
+/** 같은 사건 알림의 열쇠 — 코드 + 짧은 글(지금 alert_center `eventKey`). */
+export function eventKey(note: { code: string; short: string }): string {
+  return `${note.code}\u0000${note.short}`
+}
+
+/** 같은 사건 알림이 반복 창 안인가(지금 `isRepeat`) — 앞 알림창이 떠 있거나 보인 뒤 걷힌 지 `windowMs` 안. */
+export function isRepeat(live: ToastLive | undefined, visible: boolean, now: number, windowMs: number): boolean {
+  if (!live) return false
+  if (visible) return true
+  return live.goneAt !== null && now - live.goneAt <= windowMs
+}
+
+/** 저장본에서 읽은 줄 — 횟수 · 처음 시각이 없던 옛 줄은 1 · 마지막 시각으로 메운다. */
+function loaded(rows: readonly AlarmRow[]): AlarmRow[] {
+  return rows.map((row) => ({ ...row, n: typeof row.n === 'number' && row.n > 0 ? row.n : 1, first: typeof row.first === 'number' ? row.first : row.at }))
 }
 
 // 지금 alerts.FLASH_CODES — 방금 누른 동작의 결과 알림(flash 칸)의 코드.
@@ -121,16 +162,35 @@ function newId(now: number): string {
 
 export function createAlertsStore(storage = true) {
   return createStore<AlertsState>()((set, get) => ({
-    rows: storage ? kept(load<AlarmRow[]>(LOG_KEY, []), Date.now()) : [],
+    rows: storage ? kept(loaded(load<AlarmRow[]>(LOG_KEY, [])), Date.now()) : [],
     toasts: [],
     result: null,
     seen: storage ? load<Record<string, string>>(SEEN_KEY, {}) : {},
+    live: {},
+    placed: null,
+    repeatMs: REPEAT_MS,
+    configure: (repeatMs) => {
+      if (typeof repeatMs === 'number' && repeatMs > 0 && repeatMs !== get().repeatMs) set({ repeatMs })
+    },
     ingest: (notes, page, now = Date.now()) => {
       let rows = [...get().rows]
       const seen = { ...get().seen }
       const toasts = [...get().toasts]
+      const live = { ...get().live }
+      const repeatMs = get().repeatMs
       let result = get().result
+      let placed = get().placed
       let changed = false
+      // 칸을 세우거나(처음 · 반복 창 밖) 구석으로 옮긴다(반복 창 안 — 「×n」 을 올리고 시계를 다시 세운다). 지금 `showPopup`.
+      const raise = (id: string, repeatable: boolean) => {
+        const before = live[id]
+        const at = toasts.indexOf(id)
+        const repeat = repeatable && isRepeat(before, at >= 0, now, repeatMs)
+        live[id] = { burst: repeat && before ? before.burst + 1 : 1, serial: (before?.serial ?? 0) + 1, repeat, goneAt: before?.goneAt ?? null }
+        if (at >= 0) toasts.splice(at, 1)
+        toasts.push(id)
+        placed = id
+      }
       for (const note of notes) {
         const key = `${note.code}|${note.scope ?? ''}`
         if (note.kind === 'state') {
@@ -167,10 +227,12 @@ export function createAlertsStore(storage = true) {
               tables: note.tables ?? [],
               key,
               at: now,
+              first: now,
+              n: 1,
               resolvedAt: null,
               read: false,
             })
-            toasts.push(id)
+            raise(id, false)
             seen[key] = note.fp
             changed = true
           } else if (!note.active && held) {
@@ -188,40 +250,77 @@ export function createAlertsStore(storage = true) {
           if (seen[told]) continue
           seen[told] = 'told'
         }
-        const id = newId(now)
-        rows.push({
-          id,
-          code: note.code,
-          kind: 'event',
+        // 같은 사건 알림(코드 + 짧은 글)의 줄이 있으면 그 줄에 합친다 — 횟수 · 마지막 시각을 올리고 다시 안 읽음, 글 · 자리 · 단계는
+        // 새 알림의 것, 표 · 「그 화면으로」 대상은 새 알림에 있을 때만 갈고(지금 `writeEventRow` · `freshenEventRow`), 줄은 맨 앞으로.
+        const same = eventKey(note)
+        const at = rows.findIndex((row) => row.kind === 'event' && eventKey(row) === same)
+        const fresh = {
           level: note.level,
-          short: note.short,
           full: note.full,
-          scopeLabel: note.scope_label ?? '',
           page: note.page ?? page.title,
           href: note.href ?? page.href,
           tab: note.tab ?? '',
-          target: note.target ?? null,
-          tables: note.tables ?? [],
-          key,
-          at: now,
-          resolvedAt: null,
-          read: false,
-        })
-        toasts.push(id)
-        // 새 결과가 서면 앞 결과는 보통 칸(넘침 후보)이 된다.
+        }
+        let id: string
+        const before = at >= 0 ? rows[at] : undefined
+        if (before) {
+          id = before.id
+          rows.splice(at, 1)
+          rows.push({
+            ...before,
+            ...fresh,
+            tables: note.tables?.length ? note.tables : before.tables,
+            target: note.target ?? before.target,
+            at: now,
+            n: before.n + 1,
+            read: false,
+          })
+        } else {
+          id = newId(now)
+          rows.push({
+            id,
+            code: note.code,
+            kind: 'event',
+            short: note.short,
+            ...fresh,
+            scopeLabel: note.scope_label ?? '',
+            target: note.target ?? null,
+            tables: note.tables ?? [],
+            key,
+            at: now,
+            first: now,
+            n: 1,
+            resolvedAt: null,
+            read: false,
+          })
+        }
+        raise(id, true)
+        // 새 결과가 서면 앞 결과는 보통 칸(넘침 후보)이 되고, 결과 칸이 결과 아닌 같은 알림으로 다시 서면 보통 칸이다.
         if (isFlash(note)) result = id
+        else if (result === id) result = null
         changed = true
       }
       if (!changed) return
       const trimmed = kept(rows, now)
+      // 보관에서 걷힌 줄의 칸 거동은 버린다(줄 id 가 칸 id 다).
+      const alive = new Set(trimmed.map((row) => row.id))
+      for (const id of Object.keys(live)) if (!alive.has(id)) delete live[id]
       if (storage) {
         save(LOG_KEY, trimmed)
         save(SEEN_KEY, seen)
       }
-      set({ rows: trimmed, seen, toasts, result })
+      set({ rows: trimmed, seen, toasts: toasts.filter((id) => alive.has(id)), result, live, placed })
     },
-    dismiss: (id) =>
-      set({ toasts: get().toasts.filter((item) => item !== id), result: get().result === id ? null : get().result }),
+    dismiss: (id, seen = true, now = Date.now()) => {
+      const { toasts, result, live } = get()
+      if (!toasts.includes(id)) return
+      const held = live[id]
+      set({
+        toasts: toasts.filter((item) => item !== id),
+        result: result === id ? null : result,
+        live: held && seen ? { ...live, [id]: { ...held, goneAt: now } } : live,
+      })
+    },
     readAll: () => {
       const rows = get().rows.map((row) => (row.read ? row : { ...row, read: true }))
       if (storage) save(LOG_KEY, rows)

@@ -1,6 +1,6 @@
-// Purpose: 알림 칸 — 오른쪽 아래 알림창(맨 앞에 단계 글자 — 색만으로 가르지 않음) · 머리 Alarm 패널(쌓인 줄 · 해소 표지 · 딸린 표와 CSV).
+// Purpose: 알림 칸 — 오른쪽 아래 알림창(맨 앞에 단계 글자 — 색만으로 가르지 않음 · 같은 알림은 「×n」) · 머리 Alarm 패널(쌓인 줄 · 해소 표지 · 딸린 표와 CSV).
 // 글은 서버가 지은 그대로(alerts 표지)이고 칸 글은 지금 알림 칸 글 표다.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AlertTable } from '../api/types.ts'
 import { TOAST_MS, keptToasts, useAlerts, alertsStore, type AlarmRow } from '../state/alerts.ts'
 import { fill } from './PageTabs.tsx'
@@ -80,7 +80,10 @@ function Row(props: {
           {props.levels[row.level] ?? row.level}
         </span>
         <span className="capa-alarm-short">{row.short}</span>
-        <span className="capa-alarm-time">{time(row.at)}</span>
+        <span className="capa-alarm-time">
+          {time(row.at)}
+          {row.n > 1 ? ` · ×${row.n}` : ''}
+        </span>
       </div>
       <div className="capa-alarm-meta">
         {page ? <span>{page}</span> : null}
@@ -104,50 +107,136 @@ function Row(props: {
   )
 }
 
-export type PopupRules = { ms: Readonly<Record<string, number>>; limit: number }
+/** 시선 끌기 값(지금 alerts.attention_payload — 알림 칸 data `limits` 와 같은 열쇠, 모두 ms). */
+export type Attention = { attention_ms: number; easing: string; hit_ms: number; fade_ms: number; still_ms: number }
+
+export type PopupRules = {
+  ms: Readonly<Record<string, number>>
+  limit: number
+  /** 반복 창(ms — 지금 alerts.REPEAT_WINDOW_SECONDS). */
+  repeat_ms?: number | undefined
+  attention?: Attention | undefined
+}
+
+let frameNode: HTMLElement | null = null
+
+/** 같은 알림 시선 끌기(지금 alert_center `attract` — D4 A 한 겹) — 창 가장자리(4px 안쪽, 둥글기 14px) 테두리가 알림창 둘레(5px 밖,
+ *  둥글기 9px)로 모이고, 닿으면 걷히며 칸 테두리가 단계 색 + 빛 고리로 잠깐 선다. 움직임 줄이기 · 움직임을 못 그리는 곳에서는 움직이지
+ *  않는 윤곽만 선다. 시간 · 곡선은 서버 값이다(여기에 수를 두지 않는다). 돌던 중 또 나면 처음부터. */
+function attract(node: HTMLElement, level: string, look: Attention): void {
+  if (!node.isConnected) return
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  if (calm || typeof node.animate !== 'function') {
+    node.classList.add('is-still')
+    window.setTimeout(() => node.classList.remove('is-still'), look.still_ms)
+    return
+  }
+  frameNode?.remove()
+  const box = node.getBoundingClientRect()
+  const pad = 5
+  const edge = 4
+  const frame = document.createElement('div')
+  frame.className = 'capa-toast-frame'
+  frame.dataset.level = level
+  frame.setAttribute('aria-hidden', 'true')
+  document.body.append(frame)
+  frameNode = frame
+  const width = window.innerWidth
+  const height = window.innerHeight
+  const motion = frame.animate(
+    [
+      { left: `${edge}px`, top: `${edge}px`, width: `${width - 2 * edge}px`, height: `${height - 2 * edge}px`, borderRadius: '14px', opacity: 0, offset: 0 },
+      { opacity: 1, offset: 0.12 },
+      { left: `${box.left - pad}px`, top: `${box.top - pad}px`, width: `${box.width + 2 * pad}px`, height: `${box.height + 2 * pad}px`, borderRadius: '9px', opacity: 1, offset: 1 },
+    ],
+    { duration: look.attention_ms, easing: look.easing, fill: 'both' },
+  )
+  motion.finished
+    .then(() => {
+      node.classList.add('is-hit')
+      window.setTimeout(() => node.classList.remove('is-hit'), look.hit_ms)
+      return frame.animate([{ opacity: 1 }, { opacity: 0 }], { duration: look.fade_ms, fill: 'forwards' }).finished
+    })
+    .then(() => {
+      frame.remove()
+      if (frameNode === frame) frameNode = null
+    })
+    .catch(() => frame.remove())
+}
 
 /** 알림창 — 지금 alert_center 규칙: 칸마다 제 단계 시간(안내 8초 · 그 밖 15초) 뒤 걷히고, 새 칸이 와도 앞 칸의 시계를 다시
  *  세우지 않는다. 한꺼번에 서는 칸은 상한(3)까지 — 넘치면 단계가 가장 낮은 칸, 같은 단계면 먼저 선 칸부터 걷고(UI-NTF-01), 방금
- *  누른 동작의 결과 칸은 제 시간 동안 넷째 칸으로 남는다(좁은 창에서도 같은 상한). */
+ *  누른 동작의 결과 칸은 제 시간 동안 넷째 칸으로 남는다(좁은 창에서도 같은 상한). 같은 사건 알림이 반복 창 안에 다시 나면 앞 칸이
+ *  구석으로 옮아 「×n」 을 달고 그 칸의 시계만 다시 서며 시선을 한 번 끈다(UI-NTF-07). */
 export function AlertToasts(props: { levels: Record<string, string>; popups?: PopupRules | undefined }) {
   const rows = useAlerts((state) => state.rows)
   const toasts = useAlerts((state) => state.toasts)
   const result = useAlerts((state) => state.result)
+  const live = useAlerts((state) => state.live)
   const limit = props.popups?.limit ?? 3
   const rules = props.popups?.ms
-  const [timers] = useState(() => new Map<string, number>())
+  const repeatMs = props.popups?.repeat_ms
+  const look = props.popups?.attention
+  // 칸마다 걸어 둔 시계와 그 시계를 건 차례(serial) — 칸이 다시 서면(차례가 오르면) 시계를 다시 건다.
+  const [timers] = useState(() => new Map<string, { timer: number; serial: number }>())
+  const nodes = useRef(new Map<string, HTMLElement>())
+  const attracted = useRef(new Map<string, number>())
+  useEffect(() => {
+    alertsStore.getState().configure(repeatMs)
+  }, [repeatMs])
   const kept = useMemo(
     () => keptToasts(toasts, (id) => rows.find((row) => row.id === id)?.level ?? 'info', limit, result),
     [toasts, rows, limit, result],
   )
   useEffect(() => {
     const store = alertsStore.getState()
-    // 넘친 칸 — 지금 showPopup 의 상한(overflowVictim).
+    // 넘친 칸 — 지금 showPopup 의 상한(overflowVictim). 방금 세운 칸이 곧바로 걷히면 보인 적이 없다(반복 창을 열지 않음).
     if (kept.length < toasts.length) {
-      for (const id of toasts) if (!kept.includes(id)) store.dismiss(id)
+      for (const id of toasts) if (!kept.includes(id)) store.dismiss(id, id !== store.placed)
       return
     }
     for (const id of toasts) {
-      if (timers.has(id)) continue
+      const serial = live[id]?.serial ?? 0
+      const held = timers.get(id)
+      if (held && held.serial === serial) continue
+      if (held) window.clearTimeout(held.timer)
       const level = rows.find((row) => row.id === id)?.level ?? 'info'
       const ms = rules?.[level] ?? TOAST_MS
-      timers.set(
-        id,
-        window.setTimeout(() => {
+      timers.set(id, {
+        serial,
+        timer: window.setTimeout(() => {
           timers.delete(id)
           alertsStore.getState().dismiss(id)
         }, ms),
-      )
+      })
     }
-    for (const [id, timer] of timers) {
+    for (const [id, held] of timers) {
       if (toasts.includes(id)) continue
-      window.clearTimeout(timer)
+      window.clearTimeout(held.timer)
       timers.delete(id)
     }
-  }, [toasts, kept, rows, rules, timers])
+  }, [toasts, kept, rows, rules, timers, live])
+  // 반복으로 다시 선 칸만 시선을 끈다 — 칸이 구석으로 옮아 자리를 잡은 뒤(두 그림 뒤).
+  useEffect(() => {
+    if (!look) return
+    for (const id of kept) {
+      const state = live[id]
+      if (!state || attracted.current.get(id) === state.serial) continue
+      attracted.current.set(id, state.serial)
+      if (!state.repeat) continue
+      const level = rows.find((row) => row.id === id)?.level ?? 'info'
+      window.requestAnimationFrame(() =>
+        window.requestAnimationFrame(() => {
+          const node = nodes.current.get(id)
+          if (node) attract(node, level, look)
+        }),
+      )
+    }
+    for (const id of attracted.current.keys()) if (!live[id]) attracted.current.delete(id)
+  }, [kept, live, rows, look])
   useEffect(
     () => () => {
-      for (const timer of timers.values()) window.clearTimeout(timer)
+      for (const held of timers.values()) window.clearTimeout(held.timer)
       timers.clear()
     },
     [timers],
@@ -155,14 +244,27 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
   const shown = kept.map((id) => rows.find((row) => row.id === id)).filter((row): row is AlarmRow => !!row)
   return (
     <div className="capa-toasts" aria-live="polite" data-testid="capa-toasts">
-      {shown.map((row) => (
-        <div key={row.id} className="capa-toast" data-level={row.level} data-code={row.code}>
-          <span className="capa-level" data-level={row.level}>
-            {props.levels[row.level] ?? row.level}
-          </span>
-          <span className="capa-toast-text">{row.short}</span>
-        </div>
-      ))}
+      {shown.map((row) => {
+        const burst = live[row.id]?.burst ?? 1
+        return (
+          <div
+            key={row.id}
+            ref={(node) => {
+              if (node) nodes.current.set(row.id, node)
+              else nodes.current.delete(row.id)
+            }}
+            className="capa-toast"
+            data-level={row.level}
+            data-code={row.code}
+          >
+            <span className="capa-level" data-level={row.level}>
+              {props.levels[row.level] ?? row.level}
+            </span>
+            <span className="capa-toast-text">{row.short}</span>
+            <span className="capa-toast-times">{burst > 1 ? `×${burst}` : ''}</span>
+          </div>
+        )
+      })}
     </div>
   )
 }
