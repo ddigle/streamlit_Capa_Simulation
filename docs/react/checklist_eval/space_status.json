@@ -1676,7 +1676,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(tests/test_web_space_texts.py::test_two_blocks_on_one_floor_go_to_a_state_alert_not_the_box — 지금 화면과 같은 합성 fleet)",
+   "evidence": "서버 시험(tests/test_web_space_texts.py::test_two_blocks_on_one_floor_go_to_a_state_alert_not_the_box — 지금 화면과 같은 합성 fleet) · 적용 답 표지(tests/test_web_space_texts.py::test_a_fab_apply_answer_carries_the_doubled_block_state — 뒤 화면 묶음 표지와 같음)",
    "id": "test_space_fab_edit_page::test_two_blocks_on_one_floor_go_to_a_state_alert_not_the_box",
    "confidence": "중",
    "verdict": "통과",
@@ -2639,7 +2639,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(tests/test_web_space_texts.py::test_overlaps_in_a_pending_layout_go_to_a_state_alert_not_the_box — 지금 화면과 같은 합성 fleet)",
+   "evidence": "서버 시험(tests/test_web_space_texts.py::test_overlaps_in_a_pending_layout_go_to_a_state_alert_not_the_box — 지금 화면과 같은 합성 fleet) · 적용 답 표지(tests/test_web_space_texts.py::test_an_apply_answer_carries_the_overlap_state_the_next_screen_bundle_shows — 뒤 화면 묶음 표지와 같음 · 겹침을 푼 적용은 꺼진 표지) · 브라우저 탐침(worklog react-trial/w7-space-eq17 tools/space_eq17w.py — 합성 표본 · 층 · FAB 적용 뒤 0.2 · 0.5 · 1초 저장과 적용 뒤 화면 묶음 답을 저장 답 뒤까지 붙든 강제 회차 모두 EQ-17 줄 하나 · 저장 뒤 닫힘, 저장 뒤 묶음 답을 붙든 채 다시 적용한 FAB 거울 회차 앞 줄 닫힘 · 새 줄, old/lanes/lane-eq17w-c.json)",
    "id": "test_space_layout_editor_page::test_overlaps_in_a_pending_layout_go_to_a_state_alert_not_the_box",
    "confidence": "중",
    "verdict": "통과",
