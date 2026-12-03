@@ -1,7 +1,7 @@
 // Purpose: 시험 — 읽기 표 — 찾기 · 정렬.
 import { describe, expect, it } from 'vitest'
 import type { Cell } from '../api/types.ts'
-import { autoColumnPx, barFill, cellMatches, matches, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder } from './table.ts'
+import { autoColumnPx, barFill, cellMatches, columnShares, matches, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder } from './table.ts'
 
 const row = (process: string, label: string, rate: number | null): Cell[] => [
   { value: process, text: label },
@@ -81,5 +81,21 @@ describe('읽기 표 — 자동 폭(지금 glide)', () => {
     expect(autoColumnPx([3])).toBe(44)
     expect(autoColumnPx([])).toBe(44)
     expect(autoColumnPx([900])).toBe(438)
+  })
+})
+
+describe('읽기 표 — 칸 폭 나눔(지금 glide grow)', () => {
+  it('남는 폭은 칸마다 같은 몫이다 — 폭 비가 아니다(Static Capa 확보율 표: small 다섯 · large 하나)', () => {
+    const base = [75, 400, 75, 75, 75, 75]
+    const shares = columnShares(base, 1076)
+    const px = shares.map((share) => (share / 100) * 1076)
+    // 지금 앱 실측(머리 없는 Chrome, 표 폭 1076): 126 · 450 · 125 · 125 · 125 · 126 — 칸마다 (1076 − 775) / 6 ≈ 50.2 를 더한 값.
+    expect(px.map((width) => Math.round(width))).toEqual([125, 450, 125, 125, 125, 125])
+    expect(shares.reduce((sum, share) => sum + share, 0)).toBeCloseTo(100, 6)
+  })
+  it('표 칸이 기준 폭 합보다 좁거나 아직 재지 않았으면 기준 폭 비 그대로다(표 안에서 가로로 민다)', () => {
+    expect(columnShares([75, 400], 300).map((share) => share.toFixed(2))).toEqual(['15.79', '84.21'])
+    expect(columnShares([75, 400], 0).map((share) => share.toFixed(2))).toEqual(['15.79', '84.21'])
+    expect(columnShares([], 500)).toEqual([])
   })
 })

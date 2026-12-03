@@ -98,6 +98,17 @@ export function barFill(value: Cell['value'], min: number, max: number): number 
   return Math.min(1, Math.max(0, (value - min) / (max - min)))
 }
 
+/** 칸 폭 나눔(glide — 표 폭을 채우는 st.dataframe): 칸마다 기준 폭에 남는 폭을 칸 수로 똑같이 나눠 더한다(지금 Streamlit 이
+ *  고정하지 않은 칸마다 grow 1 을 준다 — 폭 비가 아니라 같은 몫). 표 칸이 기준 폭 합보다 좁거나 아직 재지 못했으면(0) 기준
+ *  폭 그대로다. 돌려주는 값은 칸 폭의 % — 표(table-layout: fixed · 폭 100%) 안 col 폭이다. */
+export function columnShares(basePx: readonly number[], boxWidth: number): number[] {
+  const total = basePx.reduce((sum, width) => sum + width, 0)
+  if (!total) return basePx.map(() => 0)
+  const extra = basePx.length ? Math.max(0, boxWidth - total) / basePx.length : 0
+  const filled = total + extra * basePx.length
+  return basePx.map((width) => ((width + extra) / filled) * 100)
+}
+
 /** 자동 폭(glide — 칸 설정 없는 st.dataframe 칸): 머리 · 칸 글 폭 가운데 가장 넓은 것 + 칸 안 여백 0.5rem 둘,
  *  최소 3.125rem · 최대 31.25rem(뿌리 14px — 44 · 438px). */
 export const AUTO_PAD_PX = 14

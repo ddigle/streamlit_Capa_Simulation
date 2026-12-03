@@ -7,12 +7,12 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from '
 import type { TableBlock } from '../api/types.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../state/screenValues.ts'
 import { Icon } from './Icon.tsx'
-import { autoColumnPx, barFill, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder, type Sort } from './table.ts'
+import { autoColumnPx, barFill, columnShares, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder, type Sort } from './table.ts'
 
 export const VIRTUAL_FROM = 200
 const ROW_PX = 31 // 지금 Streamlit 표 줄 높이(샘플 관측 약 31px — static_capa 표 높이 시험)
 const HEADER_PX = 35
-// Streamlit 칸 폭 기준(small 75 · medium 200 · large 400px) — 표 폭을 이 비로 나눠 채운다.
+// Streamlit 칸 폭 기준(small 75 · medium 200 · large 400px) — 남는 표 폭은 칸마다 같은 몫으로 더한다(glide grow — columnShares).
 const WIDTH_PX = { small: 75, medium: 200, large: 400 } as const
 /** 칸 기준 폭 — 잰 자동 폭이 있으면 그것, 다음은 수 폭(px), 없으면 Streamlit 칸 갈래 폭. */
 const columnPx = (column: TableBlock['columns'][number], measured?: number): number =>
@@ -63,6 +63,7 @@ export function DataTable(props: {
   const scroller = useRef<HTMLDivElement>(null)
   const tableRef = useRef<HTMLTableElement>(null)
   const [measured, setMeasured] = useState<Record<number, number>>({})
+  const [boxWidth, setBoxWidth] = useState(0)
   const [scrollTop, setScrollTop] = useState(() => readScreenValue(screen, `${name}.scroll`, 0))
   const order = useMemo(() => visibleOrder(table.rows, sort), [table.rows, sort])
   const hits = useMemo(() => searchHits(table.rows, order, query), [table.rows, order, query])
@@ -99,6 +100,18 @@ export function DataTable(props: {
     }
   }, [table])
 
+  // 표 칸 폭(세로 막대를 뺀 안 폭) — 남는 폭을 칸마다 같은 몫으로 나누는 데 쓴다. 숨은 탭(0)에서 다시 보이면 다시 잰다.
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (!element) return
+    const read = () => setBoxWidth(element.clientWidth)
+    read()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(read)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
   // 찾은 칸으로 옮긴다 — 표 안 세로 위치만(줄 높이 고정) 맞춰 그 줄이 보이게 한다.
   const go = (step: 1 | -1) => {
     // 아직 옮기지 않았으면 첫 찾은 칸이 지금 칸이다(밝혀 보인다) — 거기서 한 칸 옮긴다.
@@ -114,7 +127,9 @@ export function DataTable(props: {
   }
 
   // 표 최소 폭 = Streamlit 칸 기준 폭의 합 — 좁은 창에서는 표 안에서 가로로 민다(지금 표와 같다).
-  const minWidth = table.columns.reduce((sum, item, index) => sum + columnPx(item, measured[index]), 0)
+  const basePx = table.columns.map((item, index) => columnPx(item, measured[index]))
+  const minWidth = basePx.reduce((sum, width) => sum + width, 0)
+  const shares = columnShares(basePx, boxWidth)
   const barIndex = table.bar ? table.columns.findIndex((column) => column.name === table.bar?.column) : -1
   // 막대 칸 글 자리 — glide range-cell 처럼 칸에서 가장 긴 글 폭을 모든 줄이 같이 비워 막대 길이가 줄마다 같다.
   const barMeasure = useMemo(
@@ -191,7 +206,7 @@ export function DataTable(props: {
             {table.columns.map((column, index) => (
               <col
                 key={column.name}
-                style={{ width: `${((columnPx(column, measured[index]) / minWidth) * 100).toFixed(3)}%` }}
+                style={{ width: `${(shares[index] ?? 0).toFixed(3)}%` }}
               />
             ))}
           </colgroup>
