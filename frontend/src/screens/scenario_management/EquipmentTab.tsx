@@ -157,7 +157,7 @@ export function EquipmentTab(props: { active: boolean }) {
         <>
           {/* 표 도구 막대 띄움 — 막대가 표 위로 솟아 바로 위 줄 오른쪽 끝 팝오버 단추(「시나리오 이름 바꾸기」)를 덮지 않게(지금
               REVISION_TABLE_TOOLBAR_CLEARANCE — st.space 24px). */}
-          <div className="smg-toolbar-room" aria-hidden="true" />
+          <div className="capa-table-room" aria-hidden="true" />
           <DataTable
             screen={SCREEN}
             name="equipment_revisions"

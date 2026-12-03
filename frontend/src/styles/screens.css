@@ -167,6 +167,12 @@
   border-radius: 6px;
   background: var(--capa-surface);
 }
+/* 표 도구 막대 띄움 — 막대가 표 위로 솟아 바로 위 줄 입력 · 단추를 덮지 않게 표 앞에 둔다(지금
+   table_toolbar.TABLE_TOOLBAR_CLEARANCE — st.space 24px, AGENTS 9장 「표 도구 막대」). */
+.capa-table-room {
+  flex: none;
+  height: 24px;
+}
 /* 전체 화면 — 표를 싼 <dialog>. 닫힌 동안은 제자리 블록(편집 그리드 cg-dialog 와 같은 길), 열면 지금 Streamlit 전체 화면처럼 창을 덮는
    바탕색 판(위 여백 2.875rem 에 도구 막대 · 둘레 0.75rem)에 표가 창 높이를 채운다. */
 .capa-table-dialog:not([open]) {
