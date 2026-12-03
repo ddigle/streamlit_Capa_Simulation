@@ -2541,11 +2541,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "서버 시험(tests/test_web_grade_preview.py) · vitest(state/gradePreview.test.tsx) · worklog react-trial/w5-grade-preview/tools/preview_check.py(운영 + 통합인증 켜짐 합성 개발자 — 시험 도구, 넓은 창 · 390 · 어둠)",
+   "evidence": "서버 시험(tests/test_web_grade_preview.py) · vitest(state/gradePreview.test.tsx) · worklog react-trial/w5-grade-preview/tools/preview_check.py(운영 + 통합인증 켜짐 합성 개발자 — 시험 도구, 넓은 창 · 390 · 어둠) · worklog react-trial/w8-v-c20/tools/scene_c20w8.py(C20 — 운영 + 통합인증 켜짐 합성 개발자, 지금 앱 가짜 IdP 와 같은 손길 · 넓은 창 · 390 · 어둠 · 390 어둠)",
    "id": "test_grade_ui_core::test_the_preview_shows_the_chosen_grade_screen_and_ends_from_the_card",
    "confidence": "중",
    "verdict": "통과",
-   "note": "통과(R4 — 서버 시험 · vitest · 머리 없는 Chrome) — 탭 줄 끝 「이 등급으로 보기」(라디오 열람 · 실무자 · 관리자 · 처음 값 열람) → 「보기」 → Admin Area 가 스스로 잠김(「개발자만 여는 화면입니다」 + 「HOME 으로」) · 카드 셋째 줄 「실무자 화면으로 보는 중」 + 「끝내기」 → 끝내면 표지 없음 · Admin 다시 열림. 운영 + 켜짐 기동은 시험 빌드가 띄우지 않아 시험 도구로 봄",
+   "note": "통과(R4 · C20 — 서버 시험 · vitest · 머리 없는 Chrome) — 탭 줄 끝 「이 등급으로 보기」(라디오 열람 · 실무자 · 관리자 · 처음 값 열람) → 「보기」 → Admin Area 가 스스로 잠김(「개발자만 여는 화면입니다」 + 「HOME 으로」) · 카드 셋째 줄 「실무자 화면으로 보는 중」 + 「끝내기」 → 끝내면 표지 없음 · Admin 다시 열림. 값은 그 탭 메모리에만 있어(지금 세션 칸) 새로고침하면 지금 앱처럼 끝난다 — 카드 표지 · 「끝내기」 없음 · Admin Area 열림 · 팝오버 · 사이드바가 보기 전과 같고 머리 실은 요청 0, 다른 탭 · 복제 탭은 처음부터 실제 등급이고 원래 탭은 이어 본다(두 앱 같음). 운영 + 켜짐 기동은 시험 빌드가 띄우지 않아 시험 도구로 봄",
    "sentence": "(the preview shows the chosen grade screen and ends from the card)"
   },
   {
