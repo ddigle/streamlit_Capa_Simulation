@@ -21,7 +21,7 @@ import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/s
 import { Help } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge, Notice, Help as StlHelp } from '../../ui/stlike/stlike.tsx'
-import { DRAFT_MOVED_EVENT, SCREEN, send, type ViewData } from './api.ts'
+import { DRAFT_MOVED_EVENT, isDraftMoved, SCREEN, send, type ViewData } from './api.ts'
 import { Baseline } from './Baseline.tsx'
 import { Segmented } from './controls.tsx'
 import { DataMenu } from './DataMenu.tsx'
@@ -76,8 +76,14 @@ function failure(error: unknown): string {
   return error instanceof ApiError ? (error.detail ?? MT.failed) : MT.failed
 }
 
-export type Opened = DraftPayload & { saveHelp?: string; result?: { kind: FlashKind; text: string } | null }
+/** 알림창에 올릴 실패 글 — 옛 번호 요청의 답(편집본이 다른 저장본에서 다시 섬)은 알리지 않는다(null — 다시 열기 · 쌍 옮김 알림이 맡는다). */
+function failureNote(error: unknown): string | null {
+  return isDraftMoved(error) ? null : failure(error)
+}
+
 type SaveResult = { kind: FlashKind; text: string }
+// saveResult — 쌍 옮김을 처음 알아챈 「리비전 저장」 거절 뒤 새 쌍으로 다시 선 표가 한 번 이어 받는 저장 구획 결과 줄(알림은 거절 답이 한 번).
+export type Opened = DraftPayload & { saveHelp?: string; result?: { kind: FlashKind; text: string } | null; saveResult?: SaveResult | null }
 // 쌍을 새 리비전으로 옮긴 제 저장 뒤 다시 선 표가 이어 받는 저장 결과 글(저장 구획 단추 아래 한 줄 — 쌍이 바뀌면 이 표를 새 쌍으로
 // 다시 세운다). 다시 선 표가 한 번 읽고 걷는다.
 const CARRIED_RESULT = 'master.carriedResult'
@@ -159,6 +165,14 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   // 「한 단계 되돌리기」 · Ctrl+Z 누름 하나에 한 단계 — 앞 누름의 답이 오기 전에 온 누름은 같은 누름으로 보고 버린다(지금
   // 더블클릭이 옛 화면의 같은 누름 세대를 실어 되돌리지도 알리지도 않는 것과 같다). 답이 온 뒤 누르면 한 단계 더 되돌린다.
   const undoing = useRef(false)
+  // 옛 번호 요청의 답(200 draftMoved — 편집본이 다른 저장본에서 다시 섬)을 받은 편집본 번호. 같은 줄(queue)에 이미 선 뒤 요청은 보내지
+  // 않는다 — 다시 연 표가 이어 받고, 옛 번호로 보내면 닫힌 번호(404)로 오류 줄이 선다.
+  const retired = useRef(new Set<string>())
+  const retire = useCallback((id: string, error: unknown): boolean => {
+    if (!isDraftMoved(error)) return false
+    retired.current.add(id)
+    return true
+  }, [])
 
   const adopt = useCallback((payload: Opened) => {
     setDraft(payload)
@@ -169,6 +183,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     setLayout(payload.layout ?? null)
     setRev(payload.rev)
     setMarks(payload.marks ?? null)
+    if (payload.saveResult) setResult(payload.saveResult)
     if (payload.notice) {
       // 다시 세운 알림은 Space 와 한 벌(지금 discarded_notice) — 알림창은 짧은 글, Alarm 은 전문.
       const short = payload.noticeShort ?? payload.notice
@@ -333,16 +348,19 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     (ops: Record<string, unknown>[]) => {
       if (!draft) return
       const run = queue.current.then(async () => {
+        // 앞 요청이 옛 번호 답을 받은 편집본이면 보내지 않는다 — 서버가 쓰지 않을 편집이다(지금 앱은 그 회차 편집을 버린다).
+        if (retired.current.has(draft.draft_id)) return
         try {
           takeReply(await send<StepReply>('POST', `/equipment/drafts/${draft.draft_id}/ops`, { ops: ops.map((op) => ({ ...op, base: draft.base })) }))
         } catch (error) {
+          if (retire(draft.draft_id, error)) return
           flash(failure(error), 'error')
         }
       })
       queue.current = run
       return run
     },
-    [draft, takeReply],
+    [draft, takeReply, retire],
   )
 
   // 「한 단계 되돌리기」 — 표 단계가 없으면 그 아래 일괄 삭제를 되살리고, 비가동 일정 적용 전 편집은 서버가 필요할 때 먼저
@@ -352,10 +370,12 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     undoing.current = true
     const unapplied = flushTable.current?.() ?? null
     const run = queue.current.then(async () => {
+      if (retired.current.has(draft.draft_id)) return
       try {
         const body = unapplied ? { base: draft.base, ...unapplied } : { base: draft.base }
         takeReply(await send<StepReply>('POST', `/equipment/drafts/${draft.draft_id}/undo`, body))
       } catch (error) {
+        if (retire(draft.draft_id, error)) return
         flash(failure(error), staleTable(error) ? 'warning' : 'error')
         // 적용 전 편집이 나온 표가 그 사이 바뀌었다 — 표를 다시 읽는다.
         if (staleTable(error)) setTableEpoch((value) => value + 1)
@@ -364,7 +384,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       }
     })
     queue.current = run
-  }, [draft, takeReply])
+  }, [draft, takeReply, retire])
 
   // 작은 편집표 · 팝업이 편집본을 바꾼 답의 오른쪽 칸 · 수.
   const onTableSide = useCallback((reply: SideReply) => {
@@ -384,29 +404,33 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     async (body: Record<string, unknown>) => {
       if (!draft) return
       await queue.current
+      if (retired.current.has(draft.draft_id)) return
       try {
         const payload = await send<Opened>('POST', `/equipment/drafts/${draft.draft_id}/load`, body)
         adopt(payload)
         if (payload.result) flash(payload.result.text, payload.result.kind)
       } catch (error) {
+        if (retire(draft.draft_id, error)) return
         flash(failure(error), 'error')
       }
     },
-    [draft, adopt],
+    [draft, adopt, retire],
   )
 
   const discard = useCallback(async () => {
     if (!draft) return
     await queue.current
+    if (retired.current.has(draft.draft_id)) return
     try {
       adopt(await send<Opened>('POST', `/equipment/drafts/${draft.draft_id}/discard`))
       setTableEpoch((value) => value + 1)
       setResult({ kind: 'info', text: T.discarded })
       flash(T.discarded, 'info')
     } catch (error) {
+      if (retire(draft.draft_id, error)) return
       flash(failure(error), 'error')
     }
-  }, [draft, adopt])
+  }, [draft, adopt, retire])
 
   // 「최신 rN 불러오기(변경 버림)」 — 사이드바 팝업과 같은 길(쌍을 그 설비 시나리오 최신으로 옮기고 저장 안 한 설비 편집을 버림 —
   // 지금 render_load_latest_button). 옮기면 쌍이 바뀌어 이 표가 새 쌍으로 다시 선다(실패 글은 알림창 · Alarm).
@@ -428,6 +452,10 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     if (!draft || busy) return
     setBusy(true)
     await queue.current
+    if (retired.current.has(draft.draft_id)) {
+      setBusy(false)
+      return
+    }
     try {
       const answer = await send<{
         saved: boolean
@@ -477,13 +505,15 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
         await settleOwnSave(queryClient, answer.follow, { kind, text: answer.message })
       }
     } catch (error) {
+      // 옛 번호 요청의 답 — 저장 구획 결과 줄도 알림도 두지 않는다(다시 연 표 · 쌍 옮김 알림이 맡는다).
+      if (retire(draft.draft_id, error)) return
       const text = failure(error)
       setResult({ kind: 'error', text })
       flash(text, 'error')
     } finally {
       setBusy(false)
     }
-  }, [draft, busy, note, savedBy, adopt, queryClient])
+  }, [draft, busy, note, savedBy, adopt, queryClient, retire])
 
   const copy = useCallback(
     async (body: Record<string, unknown>) => {
@@ -502,7 +532,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
           else setDetailNote(reply.toast ?? null)
         }
       } catch (error) {
-        flash(failure(error), 'error')
+        flash(failureNote(error), 'error')
       }
     },
     [draft, openSide],

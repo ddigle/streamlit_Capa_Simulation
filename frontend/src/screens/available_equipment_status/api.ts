@@ -94,11 +94,28 @@ export function useCutoff(open: boolean) {
   })
 }
 
-/** 쓰기 창구 — 봉투를 풀고, 거절이면 서버가 지은 글을 실은 ApiError. */
-// 같은 탭의 다른 요청(Space 화면 · 확인한 불러오기)이 설비 편집본을 새 저장본에서 다시 세워 옛 번호의 요청이 거절됐다(409
-// draft_moved) — 설비 마스터가 편집본을 다시 연다(작은 편집표 · 상세 · 가져오기 창구의 거절도 이 한 줄로 모은다).
+// 같은 탭의 다른 요청(Space 화면 · 확인한 불러오기)이나 남의 저장 뒤 쌍 옮김이 설비 편집본을 새 저장본에서 다시 세워, 옛 번호의
+// 요청을 서버가 쓰지 않았다 — 거절 아닌 답(200 `{draftMoved: true}`)이다. 설비 마스터가 편집본을 다시 열고(불러온 목록은 다시 선 표가
+// 잇는다) 부른 자리는 알리지 않는다(작은 편집표 · 상세 · 가져오기 창구의 같은 답도 이 한 줄로 모은다). 지금 앱은 그 회차 편집을 버린
+// 알림(쌍 옮김 SB-14 · 다시 세운 알림) 하나로 끝내고 오류 줄 · 콘솔 409 가 없다(ES6 (가)).
 export const DRAFT_MOVED_EVENT = 'capa-equipment-draft-moved'
 
+/** 옛 번호 요청의 답 — 부른 자리는 이 오류를 받으면 알리지 않고 그친다(`isDraftMoved`). 다시 열기는 DRAFT_MOVED_EVENT 가 맡는다. */
+export class DraftMovedError extends ApiError {
+  constructor() {
+    super(200, 'http', 'draft_moved', null)
+  }
+}
+
+export function isDraftMoved(error: unknown): error is DraftMovedError {
+  return error instanceof DraftMovedError
+}
+
+function movedAnswer(data: unknown): boolean {
+  return typeof data === 'object' && data !== null && (data as { draftMoved?: unknown }).draftMoved === true
+}
+
+/** 쓰기 창구 — 봉투를 풀고, 거절이면 서버가 지은 글을 실은 ApiError, 옛 번호 요청의 답이면 DraftMovedError(다시 열라는 신호를 낸 뒤). */
 export async function send<T>(method: string, path: string, body?: unknown, query = '', extra: Record<string, string> = {}): Promise<T> {
   const response = await fetch(`${API_PREFIX}${path}${query}`, {
     method,
@@ -109,9 +126,10 @@ export async function send<T>(method: string, path: string, body?: unknown, quer
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
   notePairMove(response)
   const payload = (await response.json()) as Envelope<T> & { error?: string; message?: string }
-  if (!response.ok) {
-    if (response.status === 409 && payload.error === 'draft_moved') window.dispatchEvent(new Event(DRAFT_MOVED_EVENT))
-    throw new ApiError(response.status, 'http', payload.error ?? null, payload.message ?? null)
+  if (!response.ok) throw new ApiError(response.status, 'http', payload.error ?? null, payload.message ?? null)
+  if (movedAnswer(payload.data)) {
+    window.dispatchEvent(new Event(DRAFT_MOVED_EVENT))
+    throw new DraftMovedError()
   }
   return payload.data
 }

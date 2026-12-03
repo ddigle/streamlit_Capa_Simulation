@@ -11,7 +11,7 @@ import { ApiError } from '../../api/client.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Popover } from '../../ui/stlike/stlike.tsx'
 import { viewButton, viewRows } from '../../ui/tableView.ts'
-import { send, SCREEN } from './api.ts'
+import { isDraftMoved, send, SCREEN } from './api.ts'
 import { MultiSelect } from './controls.tsx'
 import { flash, MT, type ChangesPayload, type FlashKind, type Summary } from './masterTypes.ts'
 
@@ -104,7 +104,8 @@ export function Baseline(props: {
     try {
       adopt(await send<ApplyReply>('PUT', `/equipment/drafts/${draftId}/tables/baseline`, { rows: next }))
     } catch (error) {
-      flash(error instanceof ApiError ? (error.detail ?? MT.failed) : MT.failed, 'error')
+      // 옛 번호 요청의 답(편집본이 다른 저장본에서 다시 섬)은 알리지 않는다 — 설비 마스터가 다시 연다.
+      if (!isDraftMoved(error)) flash(error instanceof ApiError ? (error.detail ?? MT.failed) : MT.failed, 'error')
     } finally {
       setBusy(false)
     }
@@ -113,7 +114,8 @@ export function Baseline(props: {
     try {
       adopt(await send<ApplyReply>('POST', `/equipment/drafts/${draftId}/tables/baseline/examples`))
     } catch (error) {
-      flash(error instanceof ApiError ? (error.detail ?? MT.failed) : MT.failed, 'error')
+      // 옛 번호 요청의 답(편집본이 다른 저장본에서 다시 섬)은 알리지 않는다 — 설비 마스터가 다시 연다.
+      if (!isDraftMoved(error)) flash(error instanceof ApiError ? (error.detail ?? MT.failed) : MT.failed, 'error')
     }
   }
   const setCell = (index: number, at: number, value: string | number | null) => {

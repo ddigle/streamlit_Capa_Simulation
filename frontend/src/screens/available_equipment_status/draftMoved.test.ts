@@ -1,10 +1,10 @@
-// Purpose: 설비 편집본이 같은 탭의 다른 요청으로 새 저장본에서 다시 섰을 때(409 draft_moved) — 창구 부름이 설비 마스터에 다시 열라는 신호를 낸다.
+// Purpose: 설비 편집본이 새 저장본에서 다시 섰을 때(옛 번호 요청의 답 200 draftMoved) — 창구 부름이 설비 마스터에 다시 열라는 신호를 내고 부른 자리는 알리지 않게 한다.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/client.ts'
-import { DRAFT_MOVED_EVENT, send } from './api.ts'
+import { DRAFT_MOVED_EVENT, isDraftMoved, send } from './api.ts'
 
-function refusal(status: number, error: string): Response {
-  return new Response(JSON.stringify({ data: null, error, message: '설비 편집본이 새 저장본에서 다시 섰습니다' }), {
+function reply(status: number, body: Record<string, unknown>): Response {
+  return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json', 'X-Capa-Api': '1' },
   })
@@ -27,16 +27,28 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('send — draft_moved', () => {
-  it('409 draft_moved 는 다시 열라는 신호를 한 번 내고 거절을 그대로 던진다', async () => {
-    answer = refusal(409, 'draft_moved')
-    await expect(send('POST', '/equipment/drafts/d1/ops', { ops: [] })).rejects.toBeInstanceOf(ApiError)
+describe('send — 옛 번호 요청의 답(draftMoved)', () => {
+  it('200 draftMoved 는 다시 열라는 신호를 한 번 내고 알리지 않을 오류(isDraftMoved)를 던진다', async () => {
+    answer = reply(200, { data: { draftMoved: true }, alerts: [], versions: {} })
+    const caught = await send('POST', '/equipment/drafts/d1/ops', { ops: [] }).catch((error: unknown) => error)
+    expect(isDraftMoved(caught)).toBe(true)
+    expect(caught).toBeInstanceOf(ApiError)
     expect(heard).toHaveBeenCalledTimes(1)
   })
 
-  it('다른 409 거절(unsaved_elsewhere)은 신호를 내지 않는다', async () => {
-    answer = refusal(409, 'unsaved_elsewhere')
-    await expect(send('POST', '/equipment/drafts', {})).rejects.toBeInstanceOf(ApiError)
+  it('op 답의 옮김 지도(moved — 줄 id 사전)는 옛 번호 답으로 읽지 않는다', async () => {
+    const data = { rev: 2, moved: { 'n:1': 's:EQ-1' }, rows: [], gone: [], order: [] }
+    answer = reply(200, { data, alerts: [], versions: {} })
+    await expect(send('POST', '/equipment/drafts/d1/ops', { ops: [] })).resolves.toEqual(data)
+    expect(heard).not.toHaveBeenCalled()
+  })
+
+  it('409 거절(unsaved_elsewhere)은 신호 없이 서버 글을 실은 ApiError 다', async () => {
+    answer = reply(409, { data: null, error: 'unsaved_elsewhere', message: '저장하지 않은 설비 편집이 있습니다' })
+    const caught = await send('POST', '/equipment/drafts', {}).catch((error: unknown) => error)
+    expect(isDraftMoved(caught)).toBe(false)
+    expect(caught).toBeInstanceOf(ApiError)
+    expect((caught as ApiError).detail).toBe('저장하지 않은 설비 편집이 있습니다')
     expect(heard).not.toHaveBeenCalled()
   })
 })

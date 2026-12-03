@@ -13,7 +13,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Popover, StButton } from '../../ui/stlike/stlike.tsx'
 import { filterChoices, viewButton, viewRows } from '../../ui/tableView.ts'
-import { SCREEN } from './api.ts'
+import { isDraftMoved, SCREEN } from './api.ts'
 import { MultiSelect } from './controls.tsx'
 import {
   applyDowntime,
@@ -190,6 +190,8 @@ export function DowntimeTable(props: {
 
   // 거절 — 표가 그 사이 바뀌었으면(stale_table) 알리고 다시 읽는다(적용 전 편집은 버린다), 나머지는 알림만.
   const refused = (error: unknown) => {
+    // 옛 번호 요청의 답(편집본이 다른 저장본에서 다시 섬)은 알리지 않는다 — 설비 마스터가 다시 열고 이 표도 새 번호로 다시 읽는다.
+    if (isDraftMoved(error)) return
     if (staleTable(error)) {
       tellText('check', 'FL-04', failText(error))
       setPending(null)

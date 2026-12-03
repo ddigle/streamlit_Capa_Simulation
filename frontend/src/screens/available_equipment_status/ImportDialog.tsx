@@ -10,7 +10,7 @@ import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Checkbox, Dialog, Metric, Select, StButton, TextArea } from '../../ui/stlike/stlike.tsx'
-import { SCREEN } from './api.ts'
+import { isDraftMoved, SCREEN } from './api.ts'
 import {
   applyImport,
   fileBase64,
@@ -117,7 +117,8 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
       }
     } catch (error) {
       setReview(null)
-      tellError(error instanceof ApiError ? (error.detail ?? T.failed) : T.failed)
+      // 옛 번호 요청의 답(편집본이 다른 저장본에서 다시 섬)은 알리지 않는다 — 설비 마스터가 다시 연다.
+      if (!isDraftMoved(error)) tellError(error instanceof ApiError ? (error.detail ?? T.failed) : T.failed)
     } finally {
       setBusy(false)
     }
