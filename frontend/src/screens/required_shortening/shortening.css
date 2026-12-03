@@ -661,6 +661,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 2rem;
+  height: 2rem;
   margin-left: calc(-1 * var(--capa-bar-outline-width));
   padding: 0.25rem 1rem;
   border: var(--capa-bar-outline-width) solid var(--st-sidebar-border-color);

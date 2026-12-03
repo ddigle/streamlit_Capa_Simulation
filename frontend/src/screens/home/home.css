@@ -383,6 +383,7 @@
   position: relative;
   flex: 1 1 auto;
   min-height: 2rem;
+  height: 2rem;
   line-height: 1.6;
   margin-left: calc(-1 * var(--capa-bar-outline-width));
   padding: 0.25rem 1rem;

@@ -275,10 +275,11 @@
 .cs-segmented {
   display: inline-flex;
 }
-/* st.segmented_control 칸 — 지금 최소 2rem · 안 여백 0.25rem 1rem · 줄 높이 1.6. */
+/* st.segmented_control 칸 — 지금 높이 2rem · 안 여백 0.25rem 1rem · 줄 높이 1.6. */
 .cs-segment {
   position: relative;
   min-height: 2rem;
+  height: 2rem;
   padding: 0.25rem 1rem;
   border: var(--capa-bar-outline-width) solid var(--st-border-color);
   background: var(--capa-segment-background);

@@ -229,9 +229,10 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-/* st.pills 칸 — 지금 최소 2rem(28px) · 안 여백 0.25rem 0.75rem · 줄 높이 1.6. */
+/* st.pills 칸 — 지금 높이 2rem(28px) · 안 여백 0.25rem 0.75rem · 줄 높이 1.6. */
 .pcd-pill {
   min-height: 2rem;
+  height: 2rem;
   padding: 0.25rem 0.75rem;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: 999px;
