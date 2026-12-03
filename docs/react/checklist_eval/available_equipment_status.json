@@ -816,7 +816,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_the_locked_paste_check_takes_new_units_and_unchanged_layout_cells",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_the_locked_paste_check_takes_new_units_and_unchanged_layout_cells(거절 글 맨 글 — 역빗금 없음) · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 4b_locked_paste_refusal — 알림창 FL-04 「붙여넣기가 있던 호기 2대(…)의 배치 칸을 바꿉니다 — 배치 편집이 잠겨 있어 미리보지 않았습니다 — … Space 현황 「저장 안 한 배치 변경」 상자의 …」, 그림 scratchpad react-trial/w6-aeq-role/w/w-4b-locked-paste-refusal.png)",
    "id": "test_equipment_assumption_rawdata::test_the_locked_paste_check_takes_new_units_and_unchanged_layout_cells",
    "confidence": "중",
    "verdict": "통과",
@@ -852,7 +852,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_a_role_change_locks_the_master_and_points_at_the_space_box · tests/test_web_equipment_role.py::test_a_reverted_layout_edit_drops_the_stamp_so_a_role_change_does_not_lock · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 3_space_role_lock · 4_master_role_lock · 5_discard_layout, worklog react-trial/w6-aeq-role/out/nd.json, 그림 scratchpad react-trial/w6-aeq-role/w/w-4-master-role-lock.png · …/nd/nd-4-master-role-lock.png)",
+   "evidence": "서버 시험 tests/test_web_equipment_role.py::test_a_role_change_locks_the_master_and_points_at_the_space_box · tests/test_web_equipment_role.py::test_a_reverted_layout_edit_drops_the_stamp_so_a_role_change_does_not_lock · 브라우저(worklog react-trial/w6-aeq-role/out/w.json 3_space_role_lock · 4_master_role_lock · 5_discard_layout, worklog react-trial/w6-aeq-role/out/nd.json, 살려 둔 화면 탭 worklog react-trial/w6-aeq-role/out/ka.json — 새로 고침 없이 화면 탭만 오가도 같음, 그림 scratchpad react-trial/w6-aeq-role/w/w-4-master-role-lock.png · …/nd/nd-4-master-role-lock.png · …/ka/)",
    "id": "test_equipment_assumption_rawdata::test_the_role_changed_lock_points_the_master_tab_at_the_space_box",
    "confidence": "중",
    "verdict": "통과",
