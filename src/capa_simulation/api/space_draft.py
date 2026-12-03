@@ -590,6 +590,24 @@ def live_role(draft: SpaceDraft | None) -> str | None:
     return None
 
 
+def peek_role(draft: SpaceDraft | None) -> str | None:
+    """`live_role` 의 읽기 전용 판 — 찍힘을 걷지 않고 판정 메모도 쓰지 않는다(그 탭 잠금을 잡지 못한
+    판정 — 같은 탭 쓰기가 그 편집본을 고치는 중). 배치 편집이 사라져 걷을 찍힘이면 None(걷은 것으로
+    읽는다 — 잠금을 잡았을 때와 같은 판정). 메모가 이 세대 것이면 그것을 쓰고, 아니면 다시 잰다."""
+    from capa_simulation.components.equipment_data_workspace import layout_edits
+
+    if draft is None or draft.role is None:
+        return None
+    if draft.floor_values_pending():
+        return draft.role
+    memo = draft.layout_memo
+    if memo is not None and memo[0] == (draft.draft_id, draft.generation):
+        found = memo[1]
+    else:
+        found = bool(layout_edits(draft.frames[1], draft.saved[1], draft.pending_renames().units))
+    return draft.role if found else None
+
+
 def _forget_grid_undo(held: SpaceDraft) -> None:
     """표 밖(Space 적용 · 배치 변경만 버리기)이 세 표를 바꿨다 — 설비 마스터 표의 되돌리기는 조작 뒤
     자리의 역 patch 라 그 위에서 맞지 않으므로 비우고, 비울 것이 있었으면 표가 다음에 열 때 알리게

@@ -546,6 +546,42 @@ def test_the_space_edit_judgement_does_not_wait_for_a_write_holding_the_tab(
         _CURRENT_PAIR.reset(token)
 
 
+def test_a_stale_stamp_judged_while_the_tab_is_held_reads_as_cleared(tmp_path: Path) -> None:
+    """잠금을 못 잡은 판정도 잡았을 때와 같은 값이다 — 층 캔버스를 넓혔다 되돌려(배치 편집 · 층 값
+    대기분 없음) 찍힘만 남은 탭에서 남이 가정 시나리오를 공식으로 지정하면, 쓰기가 탭 잠금을 든
+    동안의 판정은 날 찍힘(공식)으로 잠그지 않고 걷은 것으로 읽어 지금 역할로 연다(찍힘은 걷지 않고 —
+    걷기는 잠금을 잡는 다음 판정 몫). 전에는 그 창의 층 편집기 GET 이 편집기 없이 잠김 표지를 실어
+    화면이 층 편집 토글을 껐다(6차 반박 D2)."""
+    from capa_simulation.api.equipment_scenarios import _CURRENT_PAIR
+
+    repository, setup = _two(tmp_path)
+    api = Api(_db(tmp_path), (OPERATIONS, None))
+    api.open()
+    data = api.editor()
+    width, height = float(data["canvas"]["width"]), float(data["canvas"]["height"])
+    assert api.apply(canvas={"width": width + 10, "height": height})["accepted"] is True
+    assert api.apply(canvas={"width": width, "height": height})["accepted"] is True
+    assert _held_role() == "official"
+    release = _scenario(repository, setup).latest_schedule_revision_id
+    assert release is not None
+    repository.publish_equipment_release(
+        release, released_by=None, note=None, expected_latest_release_no=1
+    )
+    _forget_caches()
+    api._headers()
+    token = _CURRENT_PAIR.set((OPERATIONS, None))
+    try:
+        context = space_editor.open_context(str(_db(tmp_path)), today=None, as_of=None, basis=None)
+        modes, waited = _judge_while_held(context)
+        assert not waited
+        assert [mode.layout for mode in modes] == ["overlay"], modes
+        assert _held_role() == "official"
+        assert space_editor._edit_mode(context).layout == "overlay"
+        assert _held_role() is None
+    finally:
+        _CURRENT_PAIR.reset(token)
+
+
 def test_a_space_view_answers_when_a_write_takes_the_tab_after_it_opened_the_draft(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
