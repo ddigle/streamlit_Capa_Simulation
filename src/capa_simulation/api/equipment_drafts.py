@@ -585,43 +585,6 @@ def _follow_buffer(item: EquipmentDraft) -> bool:
     return True
 
 
-def _session_mark(session: EquipmentSession) -> tuple[Any, ...]:
-    """표 조건이 기대는 세션 값 — 낡음 · 최신 번호 · 배치 역할 · 최신 배치 지문(`space_edit_mode` ·
-    `_stale_lock_message` 의 재료)."""
-    return (
-        session.stale,
-        session.latest_revision_no,
-        session.layout_role,
-        session.latest_layout_digest,
-        session.scenario_name,
-    )
-
-
-def follow_session(item: EquipmentDraft) -> bool:
-    """편집본을 연 뒤 남이 그 설비 시나리오에 저장해 이 쌍이 낡았으면(저장본 토큰은 그대로 —
-    고정한 일정 리비전이 최신이 아니게 됨) 세션과 표 조건(낡은 세션 잠금 · 지우기 잠금 · 배치 잠금 ·
-    행 추가 잠금)을 이 요청의 것으로 바꾸고 참을 돌려준다(부르는 쪽이 표 모양을 다시 짓는다). 지금
-    앱은 회차마다 세션과 표 조건을 다시 세운다 — 낡기 전에 고친 일정 칸이 「저장하기 전에 고칠 것」
-    에 오르고 머리 표지가 선다. 토큰이 바뀐 요청(다시 세움)은 편집본이 따로 다룬다. 부르는 쪽이
-    item.lock 을 든다."""
-    from dataclasses import replace
-
-    from capa_simulation.api import space_editor
-
-    session = space_editor.open_session(item.database)
-    snapshot = session.snapshot
-    if snapshot is None or snapshot.token != item.token:
-        return False
-    if _session_mark(session) == _session_mark(item.session):
-        return False
-    layout = layout_mode(session, item.buffer())
-    context, _canvases = _context(item.database, session, item.today, layout)
-    item.session = session
-    item.layout = layout
-    item.context = replace(context, floor_canvases=item.floor_canvases)
-    return True
-
-
 def follow_today(item: EquipmentDraft) -> None:
     """편집본의 「오늘」 을 이 요청의 업무 오늘(`app.business_today`)로 맞춘다 — 날이 바뀌었으면 표
     조건(`GridContext.today` — 칸 op 판정)과 칸 결과(실적 > 오늘 등)를 새 날로 다시 짓는다. 저장 앞
@@ -636,7 +599,6 @@ def follow_today(item: EquipmentDraft) -> None:
 
     rebuild = _follow_buffer(item)
     rebuild = follow_layout(item) or rebuild
-    rebuild = follow_session(item) or rebuild
     rebuild = follow_official(item) or rebuild
     if not item.today_pinned:
         today = space_editor._business_today()
@@ -757,34 +719,24 @@ def full_payload(
 
 
 def _icon_mark(markup: str, help_text: str) -> dict[str, str]:
-    """`:material/lock: 배치 잠김` 꼴 표지 → {icon, text, help}(풍선은 평문)."""
+    """`:material/…: 한 마디` 꼴 표지 → {icon, text, help}(풍선은 평문)."""
     from capa_simulation.api.shell_status import _icon_text
 
     return {**_icon_text(markup), "help": help_text}
 
 
 def head_marks(item: EquipmentDraft) -> dict[str, Any]:
-    """머리 표지 둘 — 지금 `_render_head` 의 「일정 잠김」(낡은 세션 — 풍선 `_stale_lock_message`)과
-    `_render_notices` 의 「배치 잠김」(배치 편집이 잠긴 회차 — 풍선 `layout_lock_help`: 무엇이
-    잠기나 한 문장 + 까닭). 까닭은 표 조건(`GridContext.layout_lock`)이 든 글이라 표 칸 잠금과 같이
-    산다. 풍선은 평문이다(지금 풍선은 이름을 `literal_markdown` 으로 막아 그 글자 그대로 보인다)."""
-    from capa_simulation.api.space_draft import plain_text
+    """머리 표지 — 지금 `_render_head` 의 「일정 잠김」(낡은 세션 — 풍선 `_stale_lock_message`).
+    「배치 잠김」 표지는 머리 줄 재료(`layout_payload` — mark · lock)가 싣는다. 풍선은 평문이다(지금
+    풍선은 이름을 `literal_markdown` 으로 막아 그 글자 그대로 보인다)."""
     from capa_simulation.components.equipment_data_workspace import _stale_lock_message
-    from capa_simulation.components.equipment_master_tab import (
-        LAYOUT_LOCK_MARK,
-        STALE_LOCK_MARK,
-        layout_lock_help,
-    )
+    from capa_simulation.components.equipment_master_tab import STALE_LOCK_MARK
 
     basis = item.session.save_basis()
-    reason = item.context.layout_lock
     stale = basis is not None and basis.stale
     return {
         "stale": _icon_mark(STALE_LOCK_MARK, _stale_lock_message(basis))
         if stale and basis is not None
-        else None,
-        "layout": _icon_mark(LAYOUT_LOCK_MARK, plain_text(layout_lock_help(reason)))
-        if reason
         else None,
     }
 

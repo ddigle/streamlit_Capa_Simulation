@@ -621,8 +621,6 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
           <Help text={layout.lock} />
         </p>
       ) : null}
-      {/* 배치 편집이 잠긴 회차 — 표지 「배치 잠김」 한 마디, 무엇이 잠기는지와 까닭은 풍선(지금 _render_notices). */}
-      {marks?.layout ? <HeadMarkView mark={marks.layout} testId="equipment_master_layout_mark" /> : null}
       <MasterFrame left={left} sides={sides} side={shownSide} onSide={chooseSide} folded={folded} onFold={setFolded}>
         {body}
       </MasterFrame>

@@ -158,11 +158,13 @@ def test_a_stale_layout_locked_session_shows_both_marks_with_the_name_as_typed(w
     assert (stale["icon"], stale["text"]) == ("lock_clock", "일정 잠김")
     assert "「E2E*가정*A」 r2가 더 새롭습니다" in stale["help"], stale
     assert "「저장 전 변경」 에서 되돌려야" in stale["help"] and "\\" not in stale["help"]
-    layout = marks["layout"]
-    assert (layout["icon"], layout["text"]) == ("lock", "배치 잠김")
-    assert layout["help"].startswith(LAYOUT_LOCK_HELP + " "), layout
-    assert "잠겨 있어 있던" not in layout["help"] and layout["help"].count(" — ") == 1
-    assert "「E2E*가정*A」 r2에 다른 배치가 저장됐습니다 — 배치를 고치려면 최신" in layout["help"]
+    # 「배치 잠김」 표지는 머리 줄 재료(layout — mark · lock 풍선)가 싣는다.
+    layout = opened["layout"]
+    assert layout["mode"] == "locked", layout
+    assert (layout["mark"]["icon"], layout["mark"]["text"]) == ("lock", "배치 잠김")
+    assert layout["lock"].startswith(LAYOUT_LOCK_HELP + " "), layout
+    assert "잠겨 있어 있던" not in layout["lock"] and layout["lock"].count(" — ") == 1
+    assert "「E2E*가정*A」 r2에 다른 배치가 저장됐습니다 — 배치를 고치려면 최신" in layout["lock"]
     assert "가 더 새롭습니다" in opened["grid"]["lockReasons"]["stale"]
     status, table, _ = _call(
         app, "GET", f"/equipment/drafts/{opened['draft_id']}/tables/downtime", eq=pair
@@ -173,7 +175,8 @@ def test_a_stale_layout_locked_session_shows_both_marks_with_the_name_as_typed(w
 
     # 최신을 들면 두 표지가 없다(늘 서 있는 칸 안 — 값이 아니라 조건이 있을 때만).
     latest = _open(app, _pair(repository, setup))
-    assert latest["marks"] == {"stale": None, "layout": None}
+    assert latest["marks"] == {"stale": None}
+    assert latest["layout"]["mark"] is None and latest["layout"]["lock"] is None, latest["layout"]
 
 
 # -------------------- 출납과 저장 누름(같은 회차)
