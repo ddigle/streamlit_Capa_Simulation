@@ -355,8 +355,10 @@ def test_a_default_session_tab_with_edits_goes_stale_on_their_official_schedule_
     assert status == 200 and shell["data"]["drafts"]["equipment_pair"] is None, shell["data"]
     _their_save(repository, OPERATIONS, "시나리오 메모", "남의 메모")
 
-    status, view, _ = _call(app, "GET", f"/equipment/drafts/{draft_id}")
+    status, view, headers = _call(app, "GET", f"/equipment/drafts/{draft_id}")
     assert status == 200, view
+    # 그 쌍으로 읽은 응답이 쌍 옮김 머리(알림 표지 없음)를 실어 화면이 곧 그 쌍을 든다.
+    assert headers.get("x-capa-eq-moved") == old and "x-capa-eq-moved-note" not in headers
     data = view["data"]
     assert data["draft_id"] == draft_id and data["notice"] is None, data["notice"]
     assert data["marks"]["stale"] is not None, data["marks"]
@@ -377,6 +379,32 @@ def test_a_default_session_tab_with_edits_goes_stale_on_their_official_schedule_
     # 화면이 그 쌍을 들면 같은 편집본이다.
     again = _open(app, old)
     assert again["draft_id"] == draft_id and again["marks"]["stale"] is not None
+    # 「모두 버리기」 뒤에도 그 쌍(r1 · 낡음)에 남는다 — 표와 껍데기 상태가 같은 리비전을
+    # 말한다(지금 앱은 최신을 불러오기 전까지 고정한 쌍).
+    status, discarded, _ = _call(app, "POST", f"/equipment/drafts/{draft_id}/discard", {}, eq=old)
+    assert status == 200 and discarded["data"]["summary"]["pending"] == 0, discarded
+    assert discarded["data"]["session"]["revision_no"] == 1, discarded["data"]["session"]
+    assert discarded["data"]["session"]["stale"] is True
+    status, shell, _ = _call(app, "GET", "/shell/status", eq=old)
+    assert status == 200 and "r1" in shell["data"]["equipment_row"]["value"], shell["data"]
+    assert _stale_alert(app, old)
+
+
+def test_a_fab_only_draft_left_by_an_own_save_does_not_pin_the_old_revision(world: Any) -> None:
+    """쌍 없이 고친 탭은 그 편집이 선 쌍을 적는데(`draft_life._default_pin`), 저장 안 한 설비 편집이
+    있을 때만이다 — 제 저장 뒤 FAB 대기분만 남긴 편집본(지금 `_cleared` 꼴 — 옛 저장본을 든 채)은
+    그 탭을 옛 리비전에 붙들지 않는다(붙들면 제 저장 뒤 옛 리비전으로 읽힌다)."""
+    from capa_simulation.api import space_draft
+
+    app, repository = world
+    draft_id = str(_open(app, None)["draft_id"])
+    _ops(app, draft_id, None, _cell("EQ-01", "시나리오 메모", "제 메모"))
+    held = space_draft.peek("", TAB)
+    assert held is not None and held.unsaved()
+    first = _pair(repository, OPERATIONS).split(":")
+    assert draft_life._default_pin("", TAB) == (first[0], first[1])
+    space_draft.STORE.put(("", TAB), space_draft._cleared(held, fab=object()))  # type: ignore[arg-type]
+    assert draft_life._default_pin("", TAB) is None
 
 
 def test_a_save_reopened_by_their_common_save_keeps_the_loaded_units(world: Any) -> None:

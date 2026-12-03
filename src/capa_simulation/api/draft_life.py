@@ -45,7 +45,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 
 from starlette.concurrency import run_in_threadpool
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 # 수명 설정 한 곳 — 시간 단위(소수 가능). 비었거나 꼴이 틀리면 기본값.
 TTL_ENV: Final = "CAPA_WEB_DRAFT_TTL_HOURS"
@@ -399,6 +399,9 @@ class Entered:
 
     before: dict[str, Any] | None
     resume: Pair | None
+    # 이어 쓸 쌍이 쌍 머리 없는 고침에서 적은 것(기본값이 옮은 뒤 — 응답 머리로 화면이 그 쌍을
+    # 든다).
+    pinned: bool = False
 
 
 def _default_selection() -> Pair | None:
@@ -415,33 +418,37 @@ def _default_selection() -> Pair | None:
 
 
 def _default_pin(user: str, tab: str) -> Pair | None:
-    """쌍 머리 없는 고침이 선 쌍 — 그 탭 설비 편집본을 세운 기본값(시나리오, 일정 리비전)."""
+    """쌍 머리 없는 고침이 선 쌍 — 그 탭 설비 편집본을 세운 기본값(시나리오, 일정 리비전). 저장 안
+    한 설비 편집이 있을 때만이다(제 저장 뒤 FAB 대기분만 남긴 편집본은 옛 저장본을 든 채라 그 쌍을
+    적으면 제 저장 뒤 옛 리비전으로 읽힌다)."""
     from capa_simulation.api import space_draft
 
     held = space_draft.peek(user, tab)
     if held is None or held.pair is not None or held.schedule_id is None:
         return None
+    if not held.unsaved():
+        return None
     return held.scenario_id, held.schedule_id
 
 
-def _resume_pair(key: Key) -> Pair | None:
+def _resume_pair(key: Key) -> tuple[Pair | None, bool]:
     """그 탭이 이어 쓸 설비 시나리오 쌍 — 마지막 설비 고침의 쌍이 기본값이 아니고 저장 안 한 설비
     편집이 아직 있을 때만(쌍 머리 없이 고친 쌍은 기본값이 옮았을 때만). 없어졌으면 쌍 기록을
-    지운다(다음 요청이 다시 보지 않게)."""
+    지운다(다음 요청이 다시 보지 않게). 둘째 값은 쌍 머리 없는 고침에서 적은 쌍인가."""
     with BOOK.lock:
         entry = BOOK.tabs.get(key)
         pair = None if entry is None else entry.pair
         from_default = entry is not None and entry.pair_default
     if pair is None:
-        return None
+        return None, False
     if _equipment_work(*key):
         if from_default and pair == _default_selection():
-            return None
-        return pair
+            return None, False
+        return pair, from_default
     with BOOK.lock:
         if entry is not None and entry.pair == pair:
             entry.pair = None
-    return None
+    return None, False
 
 
 def enter(key: Key, *, write: bool, pair_known: bool) -> Entered:
@@ -462,8 +469,8 @@ def enter(key: Key, *, write: bool, pair_known: bool) -> Entered:
         entry.seen = now
         entry.busy += 1
     before = _signature(*key) if write else None
-    resume = None if pair_known else _resume_pair(key)
-    return Entered(before, resume)
+    resume, pinned = (None, False) if pair_known else _resume_pair(key)
+    return Entered(before, resume, pinned)
 
 
 def leave(key: Key, before: dict[str, Any] | None, pair: Pair | None) -> None:
@@ -588,6 +595,21 @@ def rewrite_source(query: bytes, sources: dict[str, str]) -> bytes | None:
     return urlencode(out).encode("latin-1") if changed else None
 
 
+def _pinned_sender(send: Send, pair: Pair) -> Send:
+    """응답 머리에 쌍 옮김 머리(`X-Capa-Eq-Moved` — 알림 표지 없이)를 단다."""
+    from capa_simulation.api.pair_move import MOVED_HEADER
+
+    value = f"{pair[0]}:{pair[1] or ''}".encode("latin-1")
+
+    async def sender(message: Message) -> None:
+        if message["type"] == "http.response.start":
+            headers = [*message.get("headers", []), (MOVED_HEADER, value)]
+            message = {**message, "headers": headers}
+        await send(message)
+
+    return sender
+
+
 class DraftLife:
     """창구 요청마다 그 탭의 편집본 수명을 본다(순수 ASGI — `EquipmentPairGate` 안쪽).
 
@@ -627,6 +649,11 @@ class DraftLife:
         if entered is not None and entered.resume is not None:
             pair_token = equipment_scenarios._CURRENT_PAIR.set(entered.resume)
             resumed_token = _RESUMED.set(entered.resume)
+            if entered.pinned:
+                # 쌍 머리 없이 고친 탭의 기본값이 옮았다 — 그 쌍으로 읽은 이 응답이 쌍 옮김
+                # 머리(알림 표지 없음)를 실어 화면이 곧 그 쌍을 든다(껍데기 상태를 다시 받을
+                # 때까지 기다리지 않게 — 지금 앱 세션은 고정한 쌍에 남는다).
+                send = _pinned_sender(send, entered.resume)
         try:
             await self.app(scope, receive, send)
         finally:
