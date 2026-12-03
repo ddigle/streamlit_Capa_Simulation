@@ -808,3 +808,82 @@ def test_a_stored_half_step_threshold_opens_whole_and_saves_as_it(scene: Scene) 
     assert profile.version == 2
     assert (profile.default_secure, profile.default_warning) == pytest.approx((1.1, 0.99))
     assert profile.rows["확보 기준"].tolist() == pytest.approx([1.2])
+
+
+def test_the_preset_dialog_lists_presets_saved_after_home_last_read(scene: Scene) -> None:
+    """test_home_page::test_the_preset_dialog_lists_presets_saved_after_home_last_ran — 「주요공정
+    히트맵」 팝업 창구는 열 때 공용 프리셋을 다시 읽는다. 화면 값 묶음을 받은 뒤 다른 세션이 「HOME
+    설정」 창구로 이름을 바꾸고 새 프리셋을 만들면, 칸 글은 받은 묶음 그대로이고 팝업 목록 ·
+    미리보기는 새 묶음이다(이름이 바뀐 프리셋이 옛 이름으로 남지 않는다)."""
+    options = list(_view(scene.app)["resolved"]["include"])
+
+    def make(name: str, processes: list[str]) -> None:
+        key = json.loads(http(scene.app, "GET", "/api/v1/home/settings").body)["data"]
+        key = key["key_process"]
+        answer = _post(
+            scene.app,
+            "/profiles/key-process-presets",
+            {
+                "action": "save",
+                "target": None,
+                "name": name,
+                "processes": processes,
+                "seen": {
+                    "version": key["version"],
+                    "default": key["default"] or "",
+                    "target": "＋ 새 프리셋",
+                    "processes": [],
+                },
+            },
+            method="PUT",
+        )
+        assert "refused" not in answer["data"], answer
+
+    make("A 그룹", options[:1])
+    make("B 그룹", options[1:3])
+    data = _view(scene.app)
+    blocks = data["blocks"]
+    presets = blocks["home/key_process.presets"]
+    names = [item["name"] for item in presets["items"]]
+    assert len(names) >= 2, names
+    field = next(r for r in blocks["home/conditions"]["rows"] if r.get("slug") == "key_process")
+    shown_value = field["value"]
+    settings_view = json.loads(http(scene.app, "GET", "/api/v1/home/settings").body)["data"]
+    key = settings_view["key_process"]
+    renamed = names[1]
+    renamed_processes = next(p["processes"] for p in key["presets"] if p["name"] == renamed)
+    new_name = f"{renamed} 새 이름"
+    answer = _post(
+        scene.app,
+        "/profiles/key-process-presets",
+        {
+            "action": "save",
+            "target": renamed,
+            "name": new_name,
+            "processes": renamed_processes,
+            "seen": {
+                "version": key["version"],
+                "default": key["default"] or "",
+                "target": renamed,
+                "processes": renamed_processes,
+            },
+        },
+        method="PUT",
+    )
+    assert "refused" not in answer["data"], answer
+
+    query = _q(preset=data["resolved"]["preset"])
+    response = http(scene.app, "GET", f"/api/v1/views/home/key-process-presets?{query}")
+    assert response.status == 200, response.body[:400]
+    fresh = json.loads(response.body)["data"]["blocks"]["home/key_process.presets"]
+    fresh_names = [item["name"] for item in fresh["items"]]
+    assert renamed not in fresh_names and new_name in fresh_names
+    assert fresh_names.index(new_name) == names.index(renamed)
+    assert fresh["applied"] == presets["applied"]
+    preview = next(item["preview"] for item in fresh["items"] if item["name"] == new_name)
+    assert preview == next(item["preview"] for item in presets["items"] if item["name"] == renamed)
+    # 칸 글은 받은 묶음 그대로 — 다음 화면 값 묶음에 바뀐다.
+    assert field["value"] == shown_value
+    again = _blocks(scene.app, preset=new_name)
+    after = next(r for r in again["home/conditions"]["rows"] if r.get("slug") == "key_process")
+    assert after["value"].startswith(f"{new_name} · ")

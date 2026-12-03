@@ -1,12 +1,13 @@
 // Purpose: HOME 팝업 둘 — 공정 필터(판정 대상 고르기 · 「선택 공정 적용」 을 눌러야 반영 · 닫으면 초안을 버림)와 주요공정 히트맵(프리셋을 고르면 곧바로 적용 · 닫힘).
 // 지금 앱 팝업 호스트처럼 한 번에 하나(homeStore.openDialog). 여는 것만으로 HOME 을 다시 계산하지 않는다(UI-PRF-01).
 // 공정 필터 재료는 여는 동안만 받는다(api/home_view.process_filter — 구역 · 최저 확보율 · 풍선 · 자동 갱신 · 계산 밖 · 그룹 단추).
+// 주요공정 히트맵 프리셋은 열 때마다 다시 받는다(지금 팝업은 열 때 공용 프리셋을 다시 읽는다 — 남이 바꾼 이름이 옛 이름으로 남지 않게).
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Source } from '../../api/queries.ts'
 import { homeStore } from '../../state/home.ts'
 import { sharedProcessStore } from '../../state/sharedProcess.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { useProcessFilter, type HomeView } from './api.ts'
+import { useKeyProcessPresets, useProcessFilter, type HomeView } from './api.ts'
 import { applyDialogSelection, SCREEN, type PickerItem, type Presets, type ProcessFilter } from './types.ts'
 
 function Modal(props: { open: boolean; title: string; icon: string; size: 'large' | 'small'; name: string; children: ReactNode }) {
@@ -163,11 +164,29 @@ export function ProcessFilterDialog(props: { open: boolean; source: Source; view
   )
 }
 
-export function KeyProcessDialog(props: { open: boolean; presets: Presets | undefined }) {
-  const presets = props.presets
+/** 열 때마다 하나씩 느는 수 — 프리셋 질의 키에 실어 여는 순간 새로 받게 한다(앞서 받은 목록을 다시 쓰지 않는다). 앞 그림의
+ *  열림과 견줘 그리는 동안 바로 고친다(효과 안 setState 를 피하는 React 「앞 값 견줌」 꼴). */
+function useOpenCount(open: boolean): number {
+  const [held, setHeld] = useState({ open, count: open ? 1 : 0 })
+  if (held.open !== open) {
+    const next = { open, count: open ? held.count + 1 : held.count }
+    setHeld(next)
+    return next.count
+  }
+  return held.count
+}
+
+export function KeyProcessDialog(props: { open: boolean; source: Source; view: HomeView }) {
+  const opened = useOpenCount(props.open)
+  const query = useKeyProcessPresets(props.source, props.view, opened, props.open)
+  const presets = query.data?.blocks[`${SCREEN}/key_process.presets`] as Presets | undefined
   return (
     <Modal open={props.open} title={presets?.title ?? '주요공정 히트맵'} icon="dataset" size="small" name="home_key_process_dialog">
-      {presets ? (
+      {query.isError ? (
+        <p className="capa-caption">프리셋 목록을 받지 못했습니다.</p>
+      ) : !presets ? (
+        <p className="capa-caption">불러오는 중…</p>
+      ) : (
         <div className="capa-home-radio" role="radiogroup" aria-label="프리셋" data-key="home_key_process_preset_pick">
           {presets.items.map((item) => (
             <label key={item.name} className="capa-home-radio-item">
@@ -189,7 +208,7 @@ export function KeyProcessDialog(props: { open: boolean; presets: Presets | unde
             </label>
           ))}
         </div>
-      ) : null}
+      )}
     </Modal>
   )
 }

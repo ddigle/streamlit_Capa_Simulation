@@ -1,6 +1,7 @@
 # Purpose: HOME 보기 몫 — 화면 값 묶음 · 공정 필터 팝업 재료 · 요약 엑셀을 세션 없이 짓는다.
 
-"""HOME 보기 창구(`GET /api/v1/views/home` · `…/process-filter` · `…/summary.xlsx`).
+"""HOME 보기 창구(`GET /api/v1/views/home` · `…/process-filter` · `…/key-process-presets` ·
+`…/summary.xlsx`).
 
 지금 화면(`app_pages/home.py`)은 계산 조립(과거 합치기 · 확보율 보정 · 선행 B/O · 공정 차례 · 계산
 밖 · 프레임 짓기)을 화면 파일 안에 품고 있어 새 서버가 부를 길이 없다. 화면 파일은 import 하면
@@ -1908,6 +1909,32 @@ def process_filter_route(request: Request) -> JSONResponse:
     )
 
 
+def key_process_route(request: Request) -> JSONResponse:
+    """`GET /api/v1/views/home/key-process-presets` — 「주요공정 히트맵」 팝업 재료(열 때마다).
+
+    지금 팝업은 열 때 공용 프리셋을 다시 읽는다(`dialog_host` 「쓰는 쪽이 지키는 것」 1 — 칸을 그린
+    회차의 목록을 실으면 남이 이름을 바꾼 프리셋이 옛 이름으로 남는다). 화면 값 묶음의 프리셋 덩이는
+    그 묶음을 받은 때의 것이라 팝업은 이 창구로 다시 받는다 — 칸 글(「주요공정 히트맵」 값)은 다음
+    화면 값 묶음에 바뀐다(지금 「다음 앱 전체 회차」)."""
+    from capa_simulation.api.app import _meta, _versions, envelope, refusal
+
+    opened = _open(request)
+    if isinstance(opened, JSONResponse):
+        return opened
+    if opened.source is None:
+        return refusal(409, "no_official", "공식버전이 없어 프리셋 목록이 없습니다.")
+    done = compute(opened.source, opened.selected, opened.q)
+    if done.error is not None:
+        return refusal(409, "stopped", done.error)
+    return envelope(
+        {
+            "blocks": {f"{VIEW}/key_process.presets": key_process_presets(done)},
+            "meta": _meta(request, opened.selected, opened.source),
+        },
+        versions=_versions(opened.source),
+    )
+
+
 def summary_route(request: Request) -> Response:
     """`GET /api/v1/views/home/summary.xlsx` — HOME 요약 엑셀(지금 보는 조건 그대로, 밝은 테마)."""
     from capa_simulation.api.app import refusal
@@ -1942,5 +1969,6 @@ ROUTES: Final[tuple[Route, ...]] = (
     *_chip_routes(),
     Route(VIEW_PATH, view_route, methods=["GET"]),
     Route(f"{VIEW_PATH}/process-filter", process_filter_route, methods=["GET"]),
+    Route(f"{VIEW_PATH}/key-process-presets", key_process_route, methods=["GET"]),
     Route(f"{VIEW_PATH}/summary.xlsx", summary_route, methods=["GET"]),
 )

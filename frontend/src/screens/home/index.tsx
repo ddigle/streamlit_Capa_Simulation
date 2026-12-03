@@ -31,7 +31,6 @@ import {
   type Chip,
   type ErrorBlock,
   type PageField,
-  type Presets,
   type Sections,
   type ViewCard,
 } from './types.ts'
@@ -159,7 +158,6 @@ export default function Home() {
   const sections = block<Sections>(data, 'sections')
   const axis = block<{ month_labels: string[]; leading_past: number }>(data, 'axis')
   const note = block<{ items: string[]; label: string }>(data, 'summary_note')
-  const presets = block<Presets>(data, 'key_process.presets')
   const sheet = block<{ make: string; label: string }>(data, 'summary_sheet')
   const dumbbell = block<FigurePayload>(data, 'dumbbell')
   const dumbbellEmpty = block<{ items: string[] }>(data, 'dumbbell.empty')
@@ -266,7 +264,7 @@ export default function Home() {
         </Expander>
       ) : null}
       <ProcessFilterDialog open={openDialog === 'process_filter'} source={source} view={view} />
-      <KeyProcessDialog open={openDialog === 'key_process'} presets={presets} />
+      <KeyProcessDialog open={openDialog === 'key_process'} source={source} view={view} />
       {/* 「HOME 설정」 상자 · 팝업(설정 갈래) — 상자는 바깥 틀 화면 조작 상자 칸(조회 조건 밑 · 카드 위)에 꽂힌다. */}
       <HomeSettingsBox
         source={source}

@@ -84,6 +84,18 @@ export function useProcessFilter(source: Source, view: HomeView, enabled: boolea
   })
 }
 
+/** 주요공정 히트맵 팝업 프리셋 — 열 때마다(`opened` 가 늘 때마다) 다시 받는다. 지금 팝업이 열 때 공용 프리셋을 다시 읽는 것과
+ *  같다 — 화면 값 묶음의 프리셋 덩이는 그 묶음을 받은 때의 것이라 남이 바꾼 이름이 남는다. 칸 글은 다음 화면 값 묶음에 바뀐다. */
+export function useKeyProcessPresets(source: Source, view: HomeView, opened: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ['home', 'key-process-presets', opened, ...viewKey(source, view)],
+    queryFn: () => getJson<ViewData>(`/views/home/key-process-presets${homeSearch(source, view)}`),
+    staleTime: Infinity,
+    gcTime: 0,
+    enabled: enabled && opened > 0,
+  })
+}
+
 /** 요약 엑셀 주소 — 서버가 누를 때 짓는다(밝은 테마로 못박음). */
 export function summaryHref(source: Source, view: HomeView): string {
   return `${API_PREFIX}/views/home/summary.xlsx${homeSearch(source, { ...view, theme: 'light' })}`
