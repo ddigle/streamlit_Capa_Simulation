@@ -503,6 +503,7 @@ def saved_notes(context: SpaceContext, follow: Mapping[str, str] | None) -> list
     「해소」 다."""
     from capa_simulation.api import alert_capture, equipment_scenarios
     from capa_simulation.components.space_floor_layout import report_layout_warnings
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
     from capa_simulation.services.space_layout_edit import LayoutWarnings
 
     pair = (
@@ -510,7 +511,13 @@ def saved_notes(context: SpaceContext, follow: Mapping[str, str] | None) -> list
         if follow
         else equipment_scenarios.requested_pair()
     )
-    session = equipment_scenarios.open_session(context.database, pair)
+    try:
+        session = equipment_scenarios.open_session(context.database, pair)
+    except BOOTSTRAP_ERRORS:
+        # 저장은 이미 끝났다 — 저장 뒤 세션을 읽지 못하면(다른 프로세스 잠김 등) 답은 그대로 내고
+        # 표지는 싣지 않는다(뒤 화면 묶음이 그 범위의 표지를 낸다 — `draft_notes` 의 재기 실패와
+        # 같은 뜻).
+        return []
     with alert_capture.captured(TITLE, SCREEN) as bucket:
         report_layout_warnings(session, LayoutWarnings(), ())
     return [dict(note) for note in bucket]

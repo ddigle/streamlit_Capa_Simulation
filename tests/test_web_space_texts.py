@@ -342,6 +342,47 @@ def test_save_and_discard_answers_carry_the_overlap_state_of_their_round(tmp_pat
     assert gone == _overlap_note(api.get("/views/space-status")["screen"]["alerts"])
 
 
+def test_a_save_answer_on_a_pinned_pair_reads_the_pair_it_moves_to_or_skips_the_note(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """가정 시나리오 쌍(머리 `x-capa-eq`)을 든 탭이 「배치 저장」 하면(새 일정 리비전 — 옮길 쌍
+    `follow`) 답의 꺼진 겹침 표지는 옮길 쌍의 범위 — 그 쌍으로 받은 화면 묶음 표지와 같다(7차 반박
+    B4). 저장 뒤 세션을 읽지 못하면(다른 프로세스 잠김 등) 저장 답은 그대로 내고 표지는 싣지
+    않는다(저장은 이미 끝났다)."""
+    import inspect
+
+    import duckdb
+    from test_space_layout_overlay_page import _overlay, _scenario
+    from test_web_space_overlay import EQ02_MOVE
+
+    from capa_simulation.api import equipment_scenarios
+
+    repository, setup = _overlay(tmp_path)
+    pinned = _scenario(repository, setup).latest_schedule_revision_id
+    database = tmp_path / "equipment.duckdb"
+    api = Api(database, (setup, pinned))
+    carried = _overlap_note(api.apply(changes=[EQ02_MOVE])["alerts"])
+    _, saved = api.post("/space/draft/save", {"note": ""})
+    assert saved["saved"] is True and saved["follow"], saved
+    follow = saved["follow"]
+    closed = _overlap_note(saved["alerts"])
+    assert closed["active"] is False and closed["scope"] != carried["scope"]
+    api.pair = (follow["scenario_id"], follow["schedule_revision_id"])
+    assert closed == _overlap_note(api.get("/views/space-status")["screen"]["alerts"])
+
+    real = equipment_scenarios.open_session
+
+    def locked_after_save(*args: Any, **kwargs: Any) -> Any:
+        if inspect.stack()[1].function == "saved_notes":
+            raise duckdb.IOException("IO Error: Could not set lock on file: Conflicting lock")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(equipment_scenarios, "open_session", locked_after_save)
+    assert api.apply(changes=[{**EQ02_MOVE, "x": 64}])["accepted"] is True
+    status, again = api.post("/space/draft/save", {"note": ""})
+    assert status == 200 and again["saved"] is True and again["alerts"] == [], again
+
+
 def test_an_apply_or_discard_whose_overlap_cannot_be_measured_keeps_answer_and_row(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
