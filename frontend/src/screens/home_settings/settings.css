@@ -315,15 +315,17 @@
   font-size: var(--st-font-sizes-sm);
   line-height: 1.6;
 }
+/* 칸 — 지금 HOME 설정 팝업 안 st.text_input · st.number_input · st.selectbox 실측(글 sm 12.25px · 높이 33px — 7차 반박 B6,
+   v-browser pop-w2 home_settings fields). */
 .hs-input,
 .hs-select {
   width: 100%;
-  min-height: var(--st-min-element-height);
+  min-height: 33px;
   padding: 6px 12px;
   border: 1px solid var(--st-border-color);
   border-radius: var(--st-base-radius);
   background: var(--st-secondary-background-color);
-  font-size: 14px;
+  font-size: var(--st-font-sizes-sm);
 }
 .hs-input:focus,
 .hs-select:focus {

@@ -254,10 +254,10 @@ export function AutoUpdateTab(props: { active: boolean }) {
       {data.run.can ? (
         <section className="smg-card" data-key="auto_official_update_run">
           <div>
-            <StButton icon="play_arrow" busy={running} name="auto_official_update_run_now" onClick={() => void run()}>
+            {/* 단추 풍선(지금 st.button(help=) — 보이는 「?」 없이 단추에 올리면 뜬다). */}
+            <StButton icon="play_arrow" busy={running} help={data.run.help} name="auto_official_update_run_now" onClick={() => void run()}>
               지금 실행
             </StButton>
-            <Help text={data.run.help} label="지금 실행 도움말" />
           </div>
           {running ? <Spinner text="자동 갱신 회차를 돌리는 중입니다..." /> : null}
           {runLine ? <Place kind={placeKind(runLine.kind)}>{runLine.text}</Place> : null}
