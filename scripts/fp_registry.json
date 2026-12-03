@@ -1347,7 +1347,7 @@
       "source": "alerts",
       "scope": "page"
      },
-     "producer": "PKG PLAN 탭이 열린 첫 화면 — 상태 알림 없음(적용 뒤 ST-04 는 적용 회차만)",
+     "producer": "PKG PLAN 탭이 열린 첫 화면 — 상태 알림 없음(적용 뒤 ST-04 는 적용 회차만). 수율 표를 세우지 못하면 숨은 수율 탭 구역의 멈춤 ST-20(수율 탭)이 선다(셋째 표본 stop)",
      "api": {
       "path": "/api/v1/views/load-conversion/edit",
       "block": "load_conversion@PKG PLAN/alerts"
@@ -1430,7 +1430,7 @@
       "source": "alerts",
       "scope": "page"
      },
-     "producer": "화면 상태 · 사건 알림(ST-20 — 조회기간에 UPEH 기준정보가 없을 때)",
+     "producer": "화면 상태 · 사건 알림(ST-20 — 조회기간에 UPEH 기준정보가 없을 때 · 편집표를 세우지 못할 때 `_template_or_stop` — 셋째 표본 stop)",
      "api": {
       "view": "reference-data",
       "block": "reference_data/alerts"
@@ -2126,7 +2126,7 @@
       "source": "alerts",
       "scope": "page"
      },
-     "producer": "(정상 회차에는 화면 알림 없음 — 표 멈춤이면 ST-20)",
+     "producer": "(정상 회차에는 화면 알림 없음 — 표 멈춤이면 ST-20. 셋째 표본 alerts — 이야기 첫 칸 가용대수 없음 — 에서 선다)",
      "api": {
       "view": "calculation-result/securement",
       "block": "calculation_result@확보율/alerts"
@@ -2657,7 +2657,7 @@
        "process_detail_process": "Shipping Inspection"
       }
      },
-     "producer": "설비 일정이 서지 않는 공정(같은 표본 전용 회차 — Shipping Inspection 은 Cut-off 미기재로 일정 없음)의 그 자리 마크(components.data_error_mark_html — 아이콘 「!」 · 「데이터 Error」 · 「Alarm 확인 필요」, 글은 PD-01 알림) ↔ React absent(아이콘 「!」 은 React ErrorMark 가 박은 글 = 「=!」, mark · next). line · help 는 「일정에 셀 호기 없음」 장면에만 서는 회색 줄 · 풍선(표본에 없음 — 그 장면에서는 지금 앱 마크가 서지 않아 이 등록은 맞지 않는다)",
+     "producer": "설비 일정이 서지 않는 공정(같은 표본 전용 회차 — Shipping Inspection 은 Cut-off 미기재로 일정 없음)의 그 자리 마크(components.data_error_mark_html — 아이콘 「!」 · 「데이터 Error」 · 「Alarm 확인 필요」, 글은 PD-01 알림) ↔ React absent(아이콘 「!」 은 React ErrorMark 가 박은 글 = 「=!」, mark · next). line · help 는 「일정에 셀 호기 없음」 장면에만 서는 회색 줄 · 풍선(표본에 없음 — 그 장면에서는 지금 앱 마크가 서지 않아 이 등록은 맞지 않는다) · 화면이 앞머리(화면 입력)에서 멈춘 회차는 두 앱 모두 그 자리에 같은 마크 한 칸(지금 앱 `_stop_with_error` ↔ React error 덩이 — or_block)",
      "api": {
       "view": "process-capa-detail",
       "block": "process_capa_detail/absent",
@@ -2670,7 +2670,8 @@
         "mark",
         "next"
        ]
-      }
+      },
+      "or_block": "process_capa_detail/error"
      },
      "today": "free"
     },
@@ -3585,7 +3586,7 @@
       "source": "html",
       "contains": "계획 · LOB 요약"
      },
-     "producer": "계획 · LOB 요약 html(required_shortening_panel._lob_markup) ↔ React lob 자료(제목 · 머리 「월」 · 달 · 줄 이름 · 칸 글 — 상태 색 이름 뺌)",
+     "producer": "계획 · LOB 요약 html(required_shortening_panel._lob_markup) ↔ React lob 자료(제목 · 머리 「월」 · 달 · 줄 이름 · 칸 글 — 상태 색 이름 뺌, 빈 칸은 React 가 세우는 「—」, 계획 값을 못 읽은 줄 error)",
      "api": {
       "view": "required-shortening",
       "block": "required_shortening/lob",
@@ -3594,11 +3595,13 @@
         "title",
         "=월",
         "months",
-        "rows"
+        "rows",
+        "error"
        ],
        "skip": [
         "status"
-       ]
+       ],
+       "empty": "—"
       }
      },
      "today": "depends"
@@ -3742,13 +3745,19 @@
       "source": "texts",
       "contains": "역산 가용"
      },
-     "producer": "required_shortening_panel.basis_text(기준 · 오늘)",
+     "producer": "required_shortening_panel.basis_text(기준 · 오늘) · 멈춘 회차는 마크 곁 같은 글(React stop.basis — or_block)",
      "api": {
       "view": "required-shortening",
       "block": "required_shortening/basis",
       "pick": [
        "text"
-      ]
+      ],
+      "or_block": {
+       "block": "required_shortening/stop",
+       "pick": [
+        "basis"
+       ]
+      }
      },
      "today": "depends"
     },
@@ -3914,7 +3923,7 @@
        "upeh_assumption_end_month"
       ]
      },
-     "producer": "조건 카드 고른 값(현재 일정 기준 단추 · 시작 · 끝 월 · UPEH 가정 % · 적용 시작 · 끝 — 이름표 · 보이는 값 · 잠김) ↔ React card.values basis · start · end(monthOptions 이름표) · upeh.percent · upeh.start · end(F7 — 적용 달 두 칸은 React 처럼 percent 100 이면 잠김). 이름표는 React 가 박은 글이라 =글",
+     "producer": "조건 카드 고른 값(현재 일정 기준 단추 · 시작 · 끝 월 · UPEH 가정 % · 적용 시작 · 끝 — 이름표 · 보이는 값 · 잠김) ↔ React card.values basis · start · end(monthOptions 이름표) · upeh.percent · upeh.start · end(F7 — 적용 달 두 칸은 React 처럼 percent 100 이면 잠김). 이름표는 React 가 박은 글이라 =글 · 멈춘 회차는 「현재 일정 기준」 줄만(when — 그 값 자리가 없으면 줄 없음)",
      "api": {
       "view": "required-shortening",
       "block": "required_shortening/card.values",
@@ -3927,13 +3936,15 @@
         "label": "=시작 월",
         "value": "start",
         "options": "monthOptions",
-        "text": "label"
+        "text": "label",
+        "when": "start"
        },
        {
         "label": "=끝 월",
         "value": "end",
         "options": "monthOptions",
-        "text": "label"
+        "text": "label",
+        "when": "end"
        },
        {
         "label": "upeh.label",
@@ -3946,7 +3957,8 @@
         "disabled": {
          "at": "upeh.percent",
          "equals": 100
-        }
+        },
+        "when": "upeh.start"
        },
        {
         "label": "=UPEH 적용 끝",
@@ -3955,7 +3967,8 @@
         "disabled": {
          "at": "upeh.percent",
          "equals": 100
-        }
+        },
+        "when": "upeh.end"
        }
       ]
      },
@@ -5141,6 +5154,7 @@
      "apptest": {
       "source": "dataframe",
       "order": 0,
+      "column": "일정기준확보율",
       "session": {
        "equipment_summary_tab__remembered": ":material/compare_arrows: Static 대비 일정",
        "equipment_gap_result_view_v1": "확보율 교차검증"
@@ -6712,7 +6726,7 @@
       "source": "alerts",
       "scope": "page"
      },
-     "producer": "VOC 화면 알림(VO-01 — 글을 읽지 못함) — 보통은 없음",
+     "producer": "VOC 화면 알림(VO-01 — 글을 읽지 못함) — 보통은 없음(셋째 표본 alerts — 글 표 칸 이름 바꿈 — 에서 선다)",
      "api": {
       "block": "voc/alerts",
       "view": "voc"

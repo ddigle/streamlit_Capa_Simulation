@@ -50,7 +50,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Awaitable, Callable, Mapping, MutableMapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Final, cast
 
@@ -372,9 +372,10 @@ def _cell_value(cell: Any) -> Any:
     return cell.get("value") if isinstance(cell, Mapping) else cell
 
 
-def _flat_texts(value: Any, skip: frozenset[str] = frozenset()) -> list[str]:
+def _flat_texts(value: Any, skip: frozenset[str] = frozenset(), empty: str = "") -> list[str]:
     """글 · 수 · 목록 · 사전(값 차례)을 글 목록으로 편다 — 빈 값과 `skip` 열쇠(꼴 표지 — 상태 색
-    이름 등 화면에 글로 서지 않는 칸)는 뺀다."""
+    이름 등 화면에 글로 서지 않는 칸)는 뺀다. `empty` 는 목록 안 빈 칸(None)에 React 가 세우는 글
+    (계획 · LOB 요약의 「—」 — 비면 뺀다)."""
     if value is None or isinstance(value, bool):
         return []
     if isinstance(value, str):
@@ -386,10 +387,14 @@ def _flat_texts(value: Any, skip: frozenset[str] = frozenset()) -> list[str]:
             text
             for key, item in value.items()
             if str(key) not in skip
-            for text in _flat_texts(item, skip)
+            for text in _flat_texts(item, skip, empty)
         ]
     if isinstance(value, list):
-        return [text for item in value for text in _flat_texts(item, skip)]
+        return [
+            text
+            for item in value
+            for text in ([empty] if item is None and empty else _flat_texts(item, skip, empty))
+        ]
     return [str(value)]
 
 
@@ -402,7 +407,9 @@ def _at(item: Any, path: str) -> Any:
     return value
 
 
-def _joined(item: Any, fields: Sequence[Any], skip: frozenset[str] = frozenset()) -> str:
+def _joined(
+    item: Any, fields: Sequence[Any], skip: frozenset[str] = frozenset(), empty: str = ""
+) -> str:
     """고른 칸을 차례대로 편 글. `=글` 은 그 글 그대로(React 가 박아 둔 머리 글 등), 사전
     `{each: 자리, fields?: […], sep?: 글}` 은 그 목록의 항목마다 편 글을 `sep`(React 가 항목 사이에
     두는 글 — 없으면 빈칸)으로 잇는다."""
@@ -414,9 +421,9 @@ def _joined(item: Any, fields: Sequence[Any], skip: frozenset[str] = frozenset()
                 continue
             inner = field_path.get("fields")
             texts = [
-                _joined(element, list(inner), skip)
+                _joined(element, list(inner), skip, empty)
                 if inner
-                else " ".join(_flat_texts(element, skip))
+                else " ".join(_flat_texts(element, skip, empty))
                 for element in listed
             ]
             parts.append(f" {field_path.get('sep', '')} ".join(texts))
@@ -427,7 +434,7 @@ def _joined(item: Any, fields: Sequence[Any], skip: frozenset[str] = frozenset()
             continue
         value = _at(item, text)
         if value is not _ABSENT:
-            parts.extend(_flat_texts(value, skip))
+            parts.extend(_flat_texts(value, skip, empty))
     return " ".join(part for part in parts if part)
 
 
@@ -534,7 +541,7 @@ def _picks(spec: fp_registry.BlockSpec, payload: Any, entries: Any) -> dict[str,
     `=글` 은 그 글 그대로 — React 가 숨긴 이름표 등) · `value`(자리 — 비면 `fallback` 자리) ·
     `options`(선택지 자리 — 있으면 값을 그 이름표로, 목록 값은 「 | 」 로 이음) · `disabled`(자리 ·
     `=True` · `{at, equals}`). 이름표 자리가 없으면 그 줄은 없다(지금 앱 쪽 없는 key 를 건너뜀과
-    같음)."""
+    같음) — 이름표가 박은 글(`=글`)이면 `when`(자리)이 없을 때 그 줄이 없다(멈춘 회차의 카드)."""
     if not isinstance(entries, list):
         raise ContractError(f"{spec.id}: api picks 는 칸 목록이어야 한다")
     rows: list[list[str]] = []
@@ -542,6 +549,8 @@ def _picks(spec: fp_registry.BlockSpec, payload: Any, entries: Any) -> dict[str,
         label_path = str(entry["label"])
         label = label_path[1:] if label_path.startswith("=") else _at(payload, label_path)
         if label is _ABSENT or label is None:
+            continue
+        if entry.get("when") and _at(payload, str(entry["when"])) is _ABSENT:
             continue
         value = _at(payload, str(entry["value"])) if entry.get("value") else None
         value = None if value is _ABSENT else value
@@ -634,6 +643,9 @@ def shape_payload(
         payload = {"items": texts}
     if "picks" in api:
         payload = _picks(spec, payload, api["picks"])
+        if not payload["items"]:
+            # 고른 값 칸이 하나도 서지 않음(멈춘 회차의 조건 카드) — 지금 앱 쪽 `picks` 의 None 짝.
+            return None
     if "column_texts" in api:
         payload = _column_texts(spec, payload, api["column_texts"], envelope)
     if "item_field" in api:
@@ -667,7 +679,7 @@ def shape_payload(
         listed = listed if isinstance(listed, list) else [listed]
         fields = list(join["fields"])
         skip = frozenset(str(key) for key in join.get("skip") or ())
-        texts = [_joined(item, fields, skip) for item in listed]
+        texts = [_joined(item, fields, skip, str(join.get("empty") or "")) for item in listed]
         payload = {"items": texts if join.get("each") else [" ".join(texts)]}
     return payload
 
@@ -819,8 +831,19 @@ def capture(
                 done.unregistered[str(name)] = payload_class(registry, str(name), payload)
         for spec in specs:
             name = str((spec.api or {}).get("block") or spec.id)
+            shaping = spec
+            spare = (spec.api or {}).get("or_block")
+            if name not in envelope and spare:
+                # 그 덩이가 서지 않은 회차에 같은 자리 · 같은 글을 싣는 덩이(등록표 or_block — 글
+                # 하나면 같은 꼴, {block, pick} 이면 그 덩이 안 자리).
+                other = str(spare["block"]) if isinstance(spare, Mapping) else str(spare)
+                if other in envelope:
+                    name = other
+                    if isinstance(spare, Mapping) and "pick" in spare:
+                        picked = list(spare["pick"])
+                        shaping = replace(spec, api={**(spec.api or {}), "pick": picked})
             if name in envelope:
-                shaped = shape_payload(spec, envelope[name], envelope)
+                shaped = shape_payload(shaping, envelope[name], envelope)
                 if shaped is not None:
                     done.blocks[spec.id] = block_from_payload(spec, shaped, keep=keep)
     return done

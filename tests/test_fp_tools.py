@@ -1085,3 +1085,134 @@ def test_screen_capture_with_the_modules_on_draws_the_module_blocks(
     assert "admin_area/modules.table" in blocks and "admin_area/process_rename.table" in blocks
     report = json.loads(out.with_suffix(".report.json").read_text(encoding="utf-8"))
     assert not [page for page, info in report["pages"].items() if info["error"]]
+
+
+# --------------------------------------------------------------------------- 멈춘 회차 · 변형 표본
+def _broken_seed(seed_copy: tuple[Path, Path], tmp_path: Path, *sql: str) -> tuple[Path, Path]:
+    """내장 시드 사본에 SQL 몇 줄을 얹은 사본(멈춘 회차 장면 — 합성 행만 고친다)."""
+    import shutil
+
+    import duckdb
+
+    sim, eq = seed_copy
+    folder = tmp_path / "broken"
+    folder.mkdir()
+    shutil.copy2(sim, folder / sim.name)
+    shutil.copy2(eq, folder / eq.name)
+    connection = duckdb.connect(str(folder / sim.name))
+    try:
+        for line in sql:
+            connection.execute(line)
+        connection.execute("CHECKPOINT")
+    finally:
+        connection.close()
+    return folder / sim.name, folder / eq.name
+
+
+def test_a_stopped_render_is_captured_as_absent_blocks_not_a_position_mismatch(
+    seed_copy: tuple[Path, Path], tmp_path: Path
+) -> None:
+    """멈춘 회차(「데이터 Error」 마크) — 산출 결과 「확보율」 탭은 그림 셋이 서지 않아도 「위치
+    어긋남」 으로 멈추지 않고 그 덩이 없음, 머리 · 글 덩이도 빈 목록이 아니라 없음(새 서버가
+    키를 두지 않는 것과 같은 꼴). VOC 글 표를 못 읽은 회차도 글 줄 · 수 줄 덩이가 없다."""
+    sim, eq = _broken_seed(
+        seed_copy,
+        tmp_path,
+        "DELETE FROM rev_data.rq_eqp_avbl "
+        "WHERE 공정 = (SELECT min(공정) FROM rev_data.rq_eqp_avbl)",
+        "ALTER TABLE app_meta.voc_post RENAME COLUMN author TO author_retired",
+    )
+    out = tmp_path / "screens.json"
+    argv = ["--sim", str(sim), "--eq", str(eq), "--work", str(tmp_path / "w"), "--out", str(out)]
+    assert fp_screens.main([*argv, "--pages", "calculation_result,voc", "--tabs"]) == 0
+    report = json.loads(out.with_suffix(".report.json").read_text(encoding="utf-8"))
+    stopped = report["pages"]["calculation_result@확보율"]
+    assert stopped["error"] is None and stopped["stopped"] is True
+    assert report["pages"]["voc"]["stopped"] is True
+    assert report["pages"]["calculation_result"]["stopped"] is False, "보통 회차는 그대로"
+    blocks = json.loads(out.read_text(encoding="utf-8"))["blocks"]
+    assert blocks["calculation_result@확보율/alerts"]["codes"] == [["ST-20", 1]]
+    assert blocks["voc/alerts"]["codes"] == [["VO-01", 1]]
+    absent = {"calculation_result@확보율/heading", "calculation_result@확보율/heatmap"}
+    absent |= {"voc/posts", "voc/summary"}
+    assert not absent & set(blocks)
+
+
+def test_or_block_when_picks_and_the_empty_cell_text() -> None:
+    """멈춘 회차의 새 서버 덩이 꼴 — `or_block`(그 덩이가 없으면 같은 자리 표지를 싣는 덩이 ·
+    그 안 자리), 고른 값 줄 `when`(박은 이름표 줄은 그 값 자리가 있을 때만) · 줄이 하나도 없으면
+    덩이 없음, join `empty`(목록 안 빈 칸에 React 가 세우는 글)."""
+    registry = fp_registry.parse(
+        {
+            "schema": fp_registry.SCHEMA,
+            "screens": [
+                {
+                    "id": "s",
+                    "path": "s.py",
+                    "title": "S",
+                    "blocks": [
+                        {"id": "s/mark", "kind": "text", "apptest": {"source": "title"},
+                         "api": {"view": "v", "block": "s/absent", "or_block": "s/error",
+                                 "join": {"fields": ["=!", "mark", "next"]}},
+                         "today": "free"},
+                        {"id": "s/basis", "kind": "text", "apptest": {"source": "title"},
+                         "api": {"view": "v", "block": "s/basis", "pick": ["text"],
+                                 "or_block": {"block": "s/stop", "pick": ["basis"]}},
+                         "today": "free"},
+                    ],
+                }
+            ],
+        }
+    )  # fmt: skip
+    assert fp_registry.problems(registry) == []
+    stopped = {
+        "s/error": {"mark": "데이터 Error", "next": "Alarm 확인 필요"},
+        "s/stop": {"basis": "기준 · 오늘 2026-11-02"},
+    }
+    done = fp_api.capture(
+        registry, lambda _p, _q: {"data": {"blocks": stopped, "meta": {}}}, {"today": "d"}
+    )
+    assert done.blocks["s/mark"] == fp_core.text_block(["! 데이터 Error Alarm 확인 필요"])
+    assert done.blocks["s/basis"] == fp_core.text_block(["기준 · 오늘 2026-11-02"])
+
+    shape = fp_api.shape_payload
+    picks = [
+        {"label": "=현재 일정 기준", "value": "basis"},
+        {"label": "=시작 월", "value": "start", "when": "start"},
+    ]
+    stopped_card = {"basis": "Static", "mark": {"text": "공정 없음"}}
+    assert shape(_spec({"picks": picks}, "items"), stopped_card) == {
+        "items": [["현재 일정 기준", "Static", "False"]]
+    }
+    assert shape(_spec({"picks": picks[1:]}, "items"), stopped_card) is None, "줄이 없으면 없음"
+    lob = {"title": "LOB", "rows": [{"label": "Density", "cells": [None, {"num": "1.00"}]}],
+           "error": "계획 값을 읽지 못했습니다 — 까닭"}  # fmt: skip
+    joined = {"join": {"fields": ["title", "rows", "error"], "empty": "—"}}
+    assert shape(_spec(joined, "text"), lob) == {
+        "items": ["LOB Density — 1.00 계획 값을 읽지 못했습니다 — 까닭"]
+    }
+    no_empty = {"join": {"fields": ["title", "rows"]}}
+    assert shape(_spec(no_empty, "text"), lob) == {"items": ["LOB Density 1.00"]}
+
+
+def test_require_filled_flags_a_block_the_sample_did_not_stand(tmp_path: Path) -> None:
+    """견주기는 두 쪽 모두 없는 덩이를 건너뛴다 — 변형 표본이 세워야 하는 덩이는 `--require-filled`
+    로 두 쪽 모두 있고 비지 않았는지 따로 본다."""
+    filled = fp_core.alerts_block([{"code": "VO-01", "kind": "event", "short": "못 읽음"}])
+    empty = fp_core.alerts_block([])
+    head = {"input": "i", "today": "d"}
+    left = fp_core.manifest(head, {"voc/alerts": filled, "s/a": empty})
+    right = fp_core.manifest(head, {"voc/alerts": filled, "s/a": empty})
+    assert fp_core.unfilled(left, right, ["voc/alerts"]) == []
+    found = fp_core.unfilled(left, right, ["s/a", "s/없음"])
+    assert [(item.block, item.code) for item in found] == [
+        ("s/a", "unfilled"),
+        ("s/없음", "unfilled"),
+    ]
+    paths = []
+    for name, manifest in (("l", left), ("r", right)):
+        path = tmp_path / f"{name}.json"
+        path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+        paths.append(str(path))
+    assert fp_compare.main([*paths, "--require-filled", "voc/alerts"]) == 0
+    assert fp_compare.main([*paths, "--require-filled", "voc/alerts", "s/a"]) == 1

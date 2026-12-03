@@ -91,7 +91,40 @@ POPOVER_BLOCK_KEYS: set[str] = set()
 
 
 class PositionMismatch(AssertionError):
-    """등록표가 적은 자리 수와 화면이 다르다 — 표 하나가 더 서면 뒤 번호가 밀리므로 멈춘다."""
+    """등록표가 적은 자리 수와 화면이 다르다 — 표 하나가 더 서면 뒤 번호가 밀리므로 멈춘다.
+    `found` · `expected` 는 이 회차 화면에서 센 수 · 등록표 수 — 멈춘 회차(`stopped_render`)에서
+    등록표보다 적으면 멈춘 자리 뒤 요소가 서지 않은 것이라 덩이 없음으로 본다."""
+
+    def __init__(self, message: str, found: int | None = None, expected: int | None = None) -> None:
+        super().__init__(message)
+        self.found = found
+        self.expected = expected
+
+    @property
+    def fewer(self) -> bool:
+        return self.found is not None and self.expected is not None and self.found < self.expected
+
+
+# 멈춘 회차의 표지 — 「데이터 Error」 마크 · 빈 상태 회색 한 줄(`components.data_error_mark`
+# 의 MARK_CLASS · EMPTY_CLASS — 같은 글자). 멈춘 자리 뒤 요소는 서지 않는다.
+STOP_MARK_CLASSES = ("capa-data-error-mark", "capa-empty-state")
+# 멈춘 회차에 빈 목록으로 남는 글 덩이 — 새 서버는 서지 않는 덩이의 키를 두지 않는다(봉투 계약).
+STOPPED_EMPTY_KINDS = frozenset({"text", "items"})
+
+
+def stopped_render(found: list[Leaf]) -> bool:
+    """이 회차 본문에 멈춤 표지(마크 · 빈 상태 줄)가 섰나 — 화면 · 탭이 `st.stop()` 으로 멈춘
+    회차."""
+    return any(
+        leaf.kind == "html" and any(name in leaf.element.proto.body for name in STOP_MARK_CLASSES)
+        for leaf in found
+        if leaf.area == "main"
+    )
+
+
+def stopped_absent(block: fp_core.Block | None) -> bool:
+    """멈춘 회차에서 덩이 없음으로 볼 빈 글 덩이인가(머리 · 요약 · 글 줄 — 알림 · 지표는 아님)."""
+    return block is not None and block.get("kind") in STOPPED_EMPTY_KINDS and block.get("n") == 0
 
 
 # 어둡게 회차(`FP_THEME`) — 비면 밝게(기본).
@@ -257,7 +290,11 @@ def resolve(
     if source == "section":
         parts = sections(found)
         if len(parts) != where["count"]:
-            raise PositionMismatch(f"{spec.id}: 구획 {len(parts)}개 — 등록표는 {where['count']}개")
+            raise PositionMismatch(
+                f"{spec.id}: 구획 {len(parts)}개 — 등록표는 {where['count']}개",
+                len(parts),
+                int(where["count"]),
+            )
         part = parts[where["index"]]
         wanted = where["part"]
         if wanted == "heading":
@@ -328,13 +365,25 @@ def resolve(
         hits = [
             leaf for leaf in main if leaf.kind == kind and leaf.popover not in POPOVER_BLOCK_KEYS
         ]
+        if where.get("column"):
+            # 그 열이 있는 표만 센다 — 보기 안 표가 멈춰 서지 않은 회차에 같은 자리의 다른 표를
+            # 잘못 집지 않게(가용설비 「확보율 교차검증」 — 늘 서는 다른 표가 뒤에 있다).
+            hits = [
+                leaf
+                for leaf in hits
+                if kind == "dataframe" and str(where["column"]) in leaf.element.value.columns
+            ]
         if where.get("outside_expander"):
             # 펼침 밖 것만 센다 — 펼침 안 표(접힌 「추가 호기」 · 「비활성 층」)가 표본마다 서고
             # 사라져도
             # 차례가 흔들리지 않게(Space 「필요 단축」 층 목록).
             hits = [leaf for leaf in hits if leaf.expander is None]
         if "count" in where and len(hits) != where["count"]:
-            raise PositionMismatch(f"{spec.id}: {kind} {len(hits)}개 — 등록표는 {where['count']}개")
+            raise PositionMismatch(
+                f"{spec.id}: {kind} {len(hits)}개 — 등록표는 {where['count']}개",
+                len(hits),
+                int(where["count"]),
+            )
         if where.get("order", 0) >= len(hits):
             return None
         element = hits[where.get("order", 0)].element
@@ -578,6 +627,10 @@ def _component_block(spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Block |
             if item["name"] == where["name"] and item["key"] == where["key"]:
                 data = item["data"] if isinstance(item["data"], dict) else {}
                 picked = {name: data.get(name) for name in where.get("pick") or sorted(data)}
+                if "table" in picked and picked["table"] is None:
+                    # 표 없는 껍데기(수율 표를 세우지 못한 탭의 그리드 마운트) — `part` 갈래와 같이
+                    # 덩이 없음.
+                    return None
                 return fp_core.value_block(picked, keep_values=keep)
         return None
     for item in reversed(RECORD.components):
@@ -1309,6 +1362,10 @@ def _capture(
             error = f"{type(exc).__name__}: {str(exc)[:160]}"
         seconds = time.perf_counter() - began
         found = leaves(app) if error is None else []
+        # 멈춘 회차(마크 · 빈 상태 줄) — 등록표보다 적게 선 자리 덩이(멈춘 자리 뒤 요소가 서지
+        # 않음)와 빈 글 덩이는 「덩이 없음」 이다(새 서버도 키를 두지 않는다). 보통 회차의 자리
+        # 어긋남은 그대로 멈춘다.
+        stopped = error is None and stopped_render(found)
         made: dict[str, fp_core.Block] = {}
         if error is None:
             screen = registry.screen(stem) if stem in {s.id for s in registry.screens} else None
@@ -1322,8 +1379,12 @@ def _capture(
                 try:
                     block = resolve(spec, app, found, keep)
                 except PositionMismatch as exc:
+                    if stopped and exc.fewer:
+                        continue
                     error = f"위치 어긋남 — {exc}"
                     break
+                if stopped and stopped_absent(block):
+                    block = None
                 if block is not None:
                     made[spec.id] = block
             if raw:
@@ -1336,6 +1397,7 @@ def _capture(
         report["pages"][label] = {
             "s": round(seconds, 2),
             "error": error,
+            "stopped": stopped,
             "exceptions": [str(item.message)[:200] for item in app.exception],
             "blocks": len(made),
             "kinds": dict(Counter(leaf.kind for leaf in found)),

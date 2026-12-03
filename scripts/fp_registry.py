@@ -76,6 +76,9 @@ API_SHAPES: Final = frozenset(
     | {"fields", "picks", "column_texts"}
     # Vega-Lite 그림 덩이(`spec` · `datasets`)를 지금 앱 그림 칸과 같은 견줄 값으로(`vega_value`).
     | {"vega_spec"}
+    # 그 덩이가 없을 때 같은 자리 · 같은 꼴 표지를 싣는 다른 덩이(멈춘 회차의 화면 마크 — 지금 앱
+    # 쪽은 같은 마크를 같은 찾는 법으로 뜬다).
+    | {"or_block"}
 )
 # 컴포넌트 자료에서 뜨는 몫 — 그리드 껍데기 본문(`body`) · feed 의 편집 범위 글(`scope`).
 COMPONENT_PARTS: Final = frozenset({"body", "scope"})

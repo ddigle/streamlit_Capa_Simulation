@@ -1031,6 +1031,21 @@ def compare(
     return found
 
 
+def unfilled(
+    left: Mapping[str, Any], right: Mapping[str, Any], required: Iterable[str]
+) -> list[Finding]:
+    """두 쪽 모두 있고 비지 않아야(n ≥ 1) 하는 덩이 가운데 그렇지 않은 것 — 견주기는 두 쪽 모두 없는
+    덩이를 건너뛰므로 변형 표본이 그 덩이를 세웠는지는 따로 본다(`fp_compare --require-filled`)."""
+    out: list[Finding] = []
+    for bid in required:
+        sides = [("왼쪽", left["blocks"].get(bid)), ("오른쪽", right["blocks"].get(bid))]
+        empty = [side for side, block in sides if block is None or not block.get("n")]
+        if empty:
+            detail = f"{' · '.join(empty)}에 없거나 빔 — 이 표본이 세워야 하는 덩이"
+            out.append(Finding(bid, "fail", "unfilled", detail))
+    return out
+
+
 def _compare_header(bid: str, x: Block, y: Block, show: bool) -> list[Finding]:
     """머리 꼴(이름표 · 칸 갈래 · 열 풍선 · 고름 선택지). 다르면 꼴 경고 — 엄격 판에서는 실패로
     센다.

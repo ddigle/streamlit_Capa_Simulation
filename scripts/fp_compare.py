@@ -3,7 +3,7 @@
 """지문 대조 견주기.
 
     python scripts/fp_compare.py <왼쪽.json> <오른쪽.json> [--json <보고.json>] [--show-values]
-        [--only-api] [--only <덩이 id 머리>…] [--ignore-header]
+        [--only-api] [--only <덩이 id 머리>…] [--ignore-header] [--require-filled <덩이 id>…]
 
 - 왼쪽은 보통 기준(지금 앱 — `fp_screens.py` · `fp_service.py`), 오른쪽은 새 판(`fp_api.py` 또는
   같은 길을
@@ -15,6 +15,8 @@
 - `--show-values` — 두 목록 모두 값을 실었을 때(합성 표본 판 `--keep-values`)만 다른 값을 보인다.
 - `--ignore-header` — 오늘 · 입력 · 모듈 판이 다른 두 판을 일부러 견줄 때(무엇이 그 값에 기대나
   보기).
+- `--require-filled` — 그 덩이들이 두 쪽 모두 있고 비지 않았어야(n ≥ 1) 한다. 견주기는 두 쪽 모두
+  없는 덩이를 건너뛰므로, 표본이 그 덩이를 세웠는지(변형 표본의 알림 덩이 등)는 이 깃발로 본다.
 - `--strict` — 경고 줄도 실패로 센다. 사람 검수 없이 자동 확인으로 넘기는 웨이브 관문은 이 깃발로
   돈다(그림 꼴 · 지표 색 · 머리 아이콘 · 보이는 글 못 견줌 같은 경고가 조용히 지나가지 않게).
 
@@ -47,6 +49,12 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--only", nargs="*", default=(), help="덩이 id 머리")
     parser.add_argument("--ignore-header", action="store_true")
     parser.add_argument("--strict", action="store_true", help="경고 줄도 실패로 센다(웨이브 관문)")
+    parser.add_argument(
+        "--require-filled",
+        nargs="*",
+        default=(),
+        help="두 쪽 모두 있고 비지 않아야 하는 덩이 id(변형 표본이 세운 덩이)",
+    )
     return parser.parse_args(argv)
 
 
@@ -99,6 +107,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         prefixed = {bid for bid in ids if bid.startswith(tuple(args.only))}
         only = prefixed if only is None else only & prefixed
     findings = fp_core.compare(left, right, show_values=bool(args.show_values), only=only)
+    findings += fp_core.unfilled(left, right, args.require_filled)
     compared = len(ids if only is None else ids & only)
     both = len(set(left["blocks"]) & set(right["blocks"]) & (ids if only is None else only))
     count = Counter(finding.severity for finding in findings)
