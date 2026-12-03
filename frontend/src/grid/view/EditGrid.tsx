@@ -1455,6 +1455,8 @@ export function EditGrid(props: EditGridProps) {
             />
           </div>
         </div>
+        {/* 보이는 줄이 없으면 표 아래 점선 상자 한 줄(지금 그리드 eg-empty — 표가 있고 보기 줄이 0 일 때만, 글은 서버 texts.empty). */}
+        {rows === 0 ? <div className="cg-empty">{tbText(texts, 'empty', '')}</div> : null}
         {drawer ? (
           <ChangesDrawer
             texts={texts}

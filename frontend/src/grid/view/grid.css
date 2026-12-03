@@ -367,7 +367,19 @@
   background: var(--capa-accent);
 }
 
-.cg-frame.has-drawer .cg-scroll {
+/* 빈 표 상자 — 보이는 줄이 없으면 표 아래 점선 상자 한 줄(지금 그리드 .eg-empty 와 같은 꼴, 글 크기는 지금 그리드 바탕 13px). */
+.cg-empty {
+  padding: 24px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--capa-text-muted);
+  text-align: center;
+  border: 1px dashed var(--capa-border);
+  border-radius: 6px;
+}
+
+.cg-frame.has-drawer .cg-scroll,
+.cg-frame.has-drawer .cg-empty {
   margin-right: calc(min(320px, 60%) + 6px);
 }
 

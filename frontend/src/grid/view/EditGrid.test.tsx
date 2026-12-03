@@ -32,6 +32,7 @@ const TEXTS = {
   sortedDesc: '내림차순 정렬',
   sortCleared: '정렬 풂',
   refused: '서버가 고침을 받지 않아 읽기 전용으로 바꿨습니다 — 표를 다시 여세요',
+  empty: '이 기간에 행이 없습니다',
 }
 
 function shell(rows: number, months = 4): GridShell {
@@ -573,6 +574,23 @@ describe('편집 표 부품 — 서버가 고침을 거절하면(편집본을 �
     fireEvent.paste(input, { clipboardData: { getData: () => '1' } })
     await settle()
     expect(server.bodies).toHaveLength(1)
+  })
+})
+
+describe('편집 표 부품 — 빈 표 상자(지금 그리드 eg-empty)', () => {
+  it('보이는 줄이 없으면 표 아래 점선 상자에 서버 글 한 줄 — 줄이 있거나 거른 줄이 남으면 없다', () => {
+    const empty = setup({ rows: 0 })
+    const box = empty.view.container.querySelector('.cg-frame > .cg-empty')
+    expect(box?.textContent).toBe(TEXTS.empty)
+    // 표(머리)는 그대로 서고 상자는 그 아래다(지금 eg-frame 차례 — 스크롤 칸 다음).
+    expect(box?.previousElementSibling?.className).toBe('cg-scroll')
+    cleanup()
+    const full = setup({ rows: 3 })
+    expect(full.view.container.querySelector('.cg-empty')).toBeNull()
+    cleanup()
+    const store = new GridStore(shell(3))
+    const narrowed = render(<EditGrid store={store} sender={null} readOnly label="데모 표" height={300} visibleRows={new Int32Array(0)} />)
+    expect(narrowed.container.querySelector('.cg-empty')?.textContent).toBe(TEXTS.empty)
   })
 })
 

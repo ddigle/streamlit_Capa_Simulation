@@ -7,6 +7,7 @@ const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\
 const repoRoot = here.slice(0, here.lastIndexOf('/frontend/src/grid/view/'))
 const NEW_CSS = fs.readFileSync(`${repoRoot}/frontend/src/grid/view/grid.css`, 'utf8')
 const CUR_CSS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/edit_grid_assets/eg_core.css`, 'utf8')
+const CUR_TOOLBAR_CSS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/edit_grid_assets/eg_toolbar.css`, 'utf8')
 const EQ = `${repoRoot}/frontend/src/screens/available_equipment_status`
 const MASTER_CSS = fs.readFileSync(`${EQ}/master.css`, 'utf8')
 const EQUIPMENT_CSS = fs.readFileSync(`${EQ}/equipment.css`, 'utf8')
@@ -18,6 +19,8 @@ const PALETTE: Readonly<Record<string, string>> = {
   '--eg-changed-mark': '--capa-grid-changed-mark',
   '--eg-lock-fill': '--capa-grid-lock-fill',
   '--emg-lock-fill': '--capa-grid-lock-fill',
+  '--eg-muted': '--capa-text-muted',
+  '--eg-border': '--capa-border',
 }
 
 /** 선택자 하나가 든 규칙들의 선언(뒤 규칙이 앞을 덮음). 주석은 걷는다. */
@@ -66,5 +69,15 @@ describe('편집 표 칸 꼴 — 지금 그리드와 같음', () => {
     expect(rule(MASTER_CSS, '.eqm-grid-table td[data-locked]')['background']).toBe('var(--capa-grid-lock-fill)')
     expect(rule(EQUIPMENT_CSS, '.eq-grid-table td[data-locked]')['background']).toBeUndefined()
     expect(rule(EQUIPMENT_CSS, '.eq-grid-table td[data-locked]')['color']).toBe('var(--capa-text-muted)')
+  })
+
+  it('빈 표 상자는 지금 .eg-empty 선언을 모두 같은 값으로 갖고(점선 · 흐린 글자 · 가운데), 글 크기는 지금 그리드 바탕(13px · 1.45)이다', () => {
+    const empty = rule(NEW_CSS, '.cg-empty')
+    const cur = asNew(rule(CUR_CSS, '.eg-empty'))
+    expect(Object.keys(cur).length).toBeGreaterThan(3)
+    for (const [name, value] of Object.entries(cur)) expect([name, empty[name]]).toEqual([name, value])
+    expect([empty['font-size'], empty['line-height']]).toEqual([rule(CUR_CSS, '.eg')['font-size'], rule(CUR_CSS, '.eg')['line-height']])
+    // 적용 전 서랍이 열리면 표처럼 서랍 폭만큼 비킨다(지금 eg_toolbar.css .eg-frame.has-drawer .eg-empty).
+    expect(rule(NEW_CSS, '.cg-frame.has-drawer .cg-empty')['margin-right']).toBe(rule(CUR_TOOLBAR_CSS, '.eg-frame.has-drawer .eg-empty')['margin-right'])
   })
 })
