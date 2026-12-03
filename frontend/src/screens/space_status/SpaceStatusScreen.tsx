@@ -438,8 +438,10 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       try {
         const answer = await sendJson<SaveAnswer>('POST', '/space/draft/save', { note, savedBy })
         if (answer.saved) {
-          notify('success', 'SP-SAVE', answer.message)
-          // 저장 회차의 꺼진 겹침 표지(EQ-17 — 저장 앞 범위) — 바로 뒤 적용이 묶음 다시 받기를 앞질러도 앞 줄이 닫혀 있다.
+          // 저장 성공 결과 글 — 지금 앱 flash 의 동작 결과 성공 코드(FL-01).
+          notify('success', 'FL-01', answer.message)
+          // 저장 뒤 회차의 꺼진 겹침 표지(EQ-17 — 저장 뒤 범위) — 저장 앞 줄이 「범위 바뀜」 으로 닫히고 그 알림창 칸이 걷힌다(지금
+          // 앱). 바로 뒤 적용이 묶음 다시 받기를 앞질러도 앞 줄이 닫혀 있다.
           if (answer.alerts?.length) alertsStore.getState().ingest(answer.alerts, { title: PAGE_TITLE, href: SCREEN })
           // 저장에 성공하면 메모 칸을 비운다(지금 화면은 메모 칸 key 의 세대를 올린다). 저장자는 남는다.
           setNote('')

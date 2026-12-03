@@ -21,7 +21,8 @@
 조건 줄(`screen.conditions`)과 상태 알림(`screen.alerts` — 배치 알림 `EQ-13` · `EQ-14` · `EQ-15`,
 일정 없는 호기 `EQ-04`, 캔버스 밖 호기 `EQ-18`, 옛 배포 흔적 `SB-19`, 저장 안 한 배치의 겹침
 `EQ-17`, 필요 단축 `RS-02` · `EQ-10`)도 지금 화면 머리와 같은 함수로 짓는다. 편집본에 기대는
-`EQ-17` 표지는 적용 · 「배치 저장」 · 「버리기」 답(`alerts` — `draft_notes`)에도 실린다.
+`EQ-17` 표지는 적용 · 「버리기」 답(`alerts` — `draft_notes`) · 「배치 저장」 답(저장 뒤 범위 —
+`saved_notes`)에도 실린다.
 
 **시험 빌드의 가정**(반환 assumptions): 공정 필터 없음 · 샘플 fleet 화면 없음(설비 저장본이 없으면
 409) — 바닥(`space_editor`)과 같다. 층 사용 편집 초안은 화면이 살아 있어 브라우저가 든다(지금은
@@ -485,6 +486,28 @@ def draft_notes(context: SpaceContext, draft: Any) -> list[dict[str, Any]]:
     return [dict(note) for note in bucket]
 
 
+def saved_notes(context: SpaceContext, follow: Mapping[str, str] | None) -> list[dict[str, Any]]:
+    """「배치 저장」 답이 싣는 꺼진 겹침 표지(`EQ-17`) — 저장 뒤 이 탭이 읽을 쌍(옮길 쌍 `follow`,
+    없으면 요청이 실은 쌍 · 새 세션 기본값)의 범위로 짓는다. 지금 앱은 저장 뒤 회차가 새 리비전
+    쌍의 세션으로 그 표지를 내므로 저장 앞 범위의 열린 줄이 「범위 바뀜」 으로 닫히고 그 알림창
+    칸이 걷힌다(7차 반박 B4 — 저장 앞 범위로 지으면 「해소」 로 닫히고 칸이 남았다). 저장한
+    편집본에는 겹칠 편집이 없어 재지 않는다. 리비전을 만들지 않는 저장(FAB 만)은 범위가 그대로라
+    「해소」 다."""
+    from capa_simulation.api import alert_capture, equipment_scenarios
+    from capa_simulation.components.space_floor_layout import report_layout_warnings
+    from capa_simulation.services.space_layout_edit import LayoutWarnings
+
+    pair = (
+        (str(follow["scenario_id"]), str(follow["schedule_revision_id"]))
+        if follow
+        else equipment_scenarios.requested_pair()
+    )
+    session = equipment_scenarios.open_session(context.database, pair)
+    with alert_capture.captured(TITLE, SCREEN) as bucket:
+        report_layout_warnings(session, LayoutWarnings(), ())
+    return [dict(note) for note in bucket]
+
+
 def layer_view(context: SpaceContext, fab: Mapping[str, Any] | None) -> dict[str, Any] | None:
     """색 기준 「필요 단축」 을 고른 요청의 화면 칸 — 카드 칸(전환 · 흐리게 · 기준 달) · 목표 팝업
     재료 · FAB 요약 · 추가 호기 표 · 못 칠한 자리. 보기가 쉬는 요청(배치 편집 중)은 카드 칸과 잠긴
@@ -918,12 +941,12 @@ def _save_locked(context: SpaceContext, body: Mapping[str, Any]) -> dict[str, An
             "message": plain_text(f"저장하지 못했습니다: {bootstrap_error_message(error)}"),
         }
     # 쌍을 든 탭이 제 저장으로 낡지 않게 새 일정 리비전으로 옮길 쌍(가용설비 저장과 같은 `follow`).
-    # 저장한 편집본에는 겹칠 편집이 없다 — 저장 회차의 꺼진 겹침 표지(저장 앞 범위)를 싣는다.
+    # 저장한 편집본에는 겹칠 편집이 없다 — 저장 뒤 회차의 꺼진 겹침 표지(저장 뒤 범위)를 싣는다.
     return {
         "saved": True,
         "message": plain_text(done.message),
         "follow": done.follow,
-        "alerts": draft_notes(context, None),
+        "alerts": saved_notes(context, done.follow),
     }
 
 

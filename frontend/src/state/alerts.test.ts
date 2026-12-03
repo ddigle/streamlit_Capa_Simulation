@@ -30,6 +30,16 @@ describe('알림 칸 — 상태 알림은 지문이 바뀔 때만', () => {
     expect(store.getState().rows[1]?.resolvedAt).toBe(4000)
     store.getState().ingest([state('', false)], page, 5000)
     expect(store.getState().rows).toHaveLength(2)
+    // 닫힌 까닭 — 내용 바뀜(같은 범위 새 지문) · 해소(조건이 사라짐)(지금 alert_center resolvedWhy).
+    expect(store.getState().rows.map((row) => row.resolvedWhy)).toEqual(['changed', 'gone'])
+  })
+
+  it('범위가 바뀌어 닫힌 줄은 까닭이 범위 바뀜이다(패널 「범위 바뀜」 — 지금 alert_center)', () => {
+    const store = createAlertsStore(false)
+    store.getState().ingest([state('a')], page, 1000)
+    store.getState().ingest([{ ...state('', false), scope: 'scope-b' }], page, 2000)
+    expect(store.getState().rows.map((row) => [row.resolvedAt, row.resolvedWhy])).toEqual([[2000, 'scope']])
+    expect(store.getState().toasts).toEqual([])
   })
 
   it('같은 코드의 다른 범위가 오면 앞 범위의 열린 줄은 닫히고 그 알림창 칸이 걷힌다(지금 alert_center 「범위가 바뀜」)', () => {

@@ -86,3 +86,34 @@ describe('알림창', () => {
     expect(view.container.querySelectorAll('.capa-toasts button')).toHaveLength(0)
   })
 })
+
+describe('Alarm 패널 닫힌 까닭', () => {
+  it('닫힌 상태 줄은 까닭대로 범위 바뀜 · 내용 바뀜 · 해소 글을 단다(지금 alert_center 패널)', async () => {
+    const { AlarmPanel } = await import('./AlertCenter.tsx')
+    const texts = { open: '열림', resolved: '해소 {time}', scope_moved: '범위 바뀜 {time}', content_moved: '내용 바뀜 {time}' }
+    const state = (code: string, scope: string, fp: string, active = true): AlertNote => ({
+      code,
+      kind: 'state',
+      level: 'check',
+      short: `${code} ${fp}`,
+      full: `${code} ${fp}`,
+      scope,
+      fp: active ? fp : '',
+      active,
+    })
+    act(() => {
+      const ingest = alertsStore.getState().ingest
+      ingest([state('ZZ-01', 's1', 'a'), state('ZZ-02', 's1', 'a'), state('ZZ-03', 's1', 'a')], { title: '', href: '' })
+      ingest([state('ZZ-01', 's2', '', false), state('ZZ-02', 's1', 'b'), state('ZZ-03', 's1', '', false)], { title: '', href: '' })
+    })
+    const view = render(<AlarmPanel open onClose={() => undefined} onGo={() => undefined} levels={{}} texts={texts} />)
+    const meta = (code: string, short: string) =>
+      [...view.container.querySelectorAll(`.capa-alarm-row[data-code="${code}"]`)]
+        .filter((row) => row.querySelector('.capa-alarm-short')?.textContent === short)
+        .map((row) => row.querySelector('.capa-alarm-meta')?.textContent ?? '')
+    expect(meta('ZZ-01', 'ZZ-01 a')[0]).toMatch(/범위 바뀜 \d\d:\d\d/)
+    expect(meta('ZZ-02', 'ZZ-02 a')[0]).toMatch(/내용 바뀜 \d\d:\d\d/)
+    expect(meta('ZZ-02', 'ZZ-02 b')[0]).toContain('열림')
+    expect(meta('ZZ-03', 'ZZ-03 a')[0]).toMatch(/해소 \d\d:\d\d/)
+  })
+})

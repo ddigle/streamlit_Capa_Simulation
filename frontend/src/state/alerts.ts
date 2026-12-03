@@ -29,8 +29,13 @@ export type AlarmRow = {
   key: string
   at: number
   resolvedAt: number | null
+  /** 닫힌 까닭(지금 alert_center `resolvedWhy`) — 조건이 사라짐(gone) · 같은 범위에서 내용이 바뀜(changed) · 범위가 바뀜(scope).
+   *  패널이 「해소」 · 「내용 바뀜」 · 「범위 바뀜」 으로 적는다. 옛 줄(칸 없음)은 해소. */
+  resolvedWhy?: ResolvedWhy
   read: boolean
 }
+
+export type ResolvedWhy = 'gone' | 'changed' | 'scope'
 
 type AlertsState = {
   rows: readonly AlarmRow[]
@@ -134,7 +139,7 @@ export function createAlertsStore(storage = true) {
           const moved = rows.filter((row) => row.kind === 'state' && row.code === note.code && row.key !== key && row.resolvedAt === null)
           if (moved.length) {
             const ids = new Set(moved.map((row) => row.id))
-            rows = rows.map((row) => (ids.has(row.id) ? { ...row, resolvedAt: now } : row))
+            rows = rows.map((row) => (ids.has(row.id) ? { ...row, resolvedAt: now, resolvedWhy: 'scope' as const } : row))
             for (const row of moved) seen[row.key] = ''
             const staying = toasts.filter((id) => !ids.has(id))
             toasts.splice(0, toasts.length, ...staying)
@@ -143,7 +148,9 @@ export function createAlertsStore(storage = true) {
           const held = seen[key] ?? ''
           if (note.active && note.fp) {
             if (held === note.fp) continue
-            rows = rows.map((row) => (row.key === key && row.resolvedAt === null ? { ...row, resolvedAt: now } : row))
+            rows = rows.map((row) =>
+              row.key === key && row.resolvedAt === null ? { ...row, resolvedAt: now, resolvedWhy: 'changed' as const } : row,
+            )
             const id = newId(now)
             rows.push({
               id,
@@ -167,7 +174,9 @@ export function createAlertsStore(storage = true) {
             seen[key] = note.fp
             changed = true
           } else if (!note.active && held) {
-            rows = rows.map((row) => (row.key === key && row.resolvedAt === null ? { ...row, resolvedAt: now } : row))
+            rows = rows.map((row) =>
+              row.key === key && row.resolvedAt === null ? { ...row, resolvedAt: now, resolvedWhy: 'gone' as const } : row,
+            )
             seen[key] = ''
             changed = true
           }

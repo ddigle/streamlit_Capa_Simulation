@@ -57,6 +57,13 @@ function Table(props: { table: AlertTable; texts: Record<string, string> }) {
   )
 }
 
+/** 닫힌 줄의 글 — 범위 바뀜 · 내용 바뀜 · 해소(지금 alert_center 패널 `scope_moved` · `content_moved` · `resolved`). */
+function closedText(row: AlarmRow, texts: Record<string, string>): string {
+  if (row.resolvedWhy === 'scope') return texts.scope_moved ?? texts.resolved ?? ''
+  if (row.resolvedWhy === 'changed') return texts.content_moved ?? texts.resolved ?? ''
+  return texts.resolved ?? ''
+}
+
 function Row(props: {
   row: AlarmRow
   levels: Record<string, string>
@@ -80,7 +87,7 @@ function Row(props: {
         {row.scopeLabel ? <span>{row.scopeLabel}</span> : null}
         {row.kind === 'state' ? (
           <span>
-            {row.resolvedAt === null ? props.texts.open : fill(props.texts.resolved ?? '', { time: time(row.resolvedAt) })}
+            {row.resolvedAt === null ? props.texts.open : fill(closedText(row, props.texts), { time: time(row.resolvedAt) })}
           </span>
         ) : null}
       </div>

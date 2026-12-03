@@ -556,7 +556,7 @@ describe('Space 현황 화면', () => {
     await waitFor(() => expect(view.getByTestId('capa-space-unsaved-title').textContent).toContain('호기 배치 1건'))
     expect(notices.some((notice) => notice.code === 'FL-01')).toBe(true)
     fireEvent.click(view.getByTestId('capa-space-save'))
-    await waitFor(() => expect(notices.some((notice) => notice.code === 'SP-SAVE')).toBe(true))
+    await waitFor(() => expect(notices.some((notice) => notice.code === 'FL-01')).toBe(true))
     expect(bodies['/api/v1/space/draft/save']).toEqual({ note: '', savedBy: '' })
     // 든 쌍의 시나리오에 새 일정 리비전을 쓴 저장 — 그 리비전으로 옮긴다(제 저장으로 쌍이 낡지 않게).
     await waitFor(() => expect(appStore.getState().equipment).toEqual({ scenario: 'S1', revision: 'R5' }))
@@ -590,7 +590,7 @@ describe('Space 현황 화면', () => {
     expect(overlapRows().at(-1)).toMatchObject({ short: OVERLAP_ON.short, resolvedAt: null, page: 'Space 현황', href: 'space_status' })
     expect(notices.some((notice) => notice.code === 'FL-01')).toBe(true)
     fireEvent.click(view.getByTestId('capa-space-save'))
-    await waitFor(() => expect(notices.some((notice) => notice.code === 'SP-SAVE')).toBe(true))
+    await waitFor(() => expect(notices.some((notice) => notice.code === 'FL-01')).toBe(true))
     // 저장 뒤 다시 받은 묶음은 꺼진 표지 — 그 줄을 해소로 닫고 새 줄은 세우지 않는다.
     holdViews = false
     await act(async () => {
@@ -627,7 +627,7 @@ describe('Space 현황 화면', () => {
     await waitFor(() => expect(overlapRows()).toHaveLength(1))
     await waitFor(() => expect(view.getByTestId('capa-space-unsaved-title').textContent).toContain('호기 배치 1건'))
     fireEvent.click(view.getByTestId('capa-space-save'))
-    await waitFor(() => expect(notices.some((notice) => notice.code === 'SP-SAVE')).toBe(true))
+    await waitFor(() => expect(notices.some((notice) => notice.code === 'FL-01')).toBe(true))
     // 저장 뒤 묶음 답은 아직 붙들려 있다 — 저장 답의 꺼진 표지가 앞 줄을 닫았다.
     await waitFor(() => expect(overlapRows()[0]?.resolvedAt).not.toBeNull())
     await applyOnce()

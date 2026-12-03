@@ -58,6 +58,9 @@ ALARM_TEXT_KEYS = (
     "none",
     "open",
     "resolved",
+    # 닫힌 상태 줄의 까닭(지금 패널 — 범위 바뀜 · 내용 바뀜, 나머지는 「해소」).
+    "scope_moved",
+    "content_moved",
     "table_open",
     "table_rows",
     "table_rows_clipped",

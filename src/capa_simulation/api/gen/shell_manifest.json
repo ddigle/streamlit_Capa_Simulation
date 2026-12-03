@@ -746,6 +746,8 @@
    "none": "아직 알림이 없습니다.",
    "open": "지금도 있음",
    "resolved": "해소 {time}",
+   "scope_moved": "범위 바뀜 {time}",
+   "content_moved": "내용 바뀜 {time}",
    "table_open": "{title} 보기",
    "table_rows": "{n}행",
    "table_rows_clipped": "앞 {n}건 · 전체 {total}건",
