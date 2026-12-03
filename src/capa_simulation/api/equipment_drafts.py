@@ -366,13 +366,29 @@ def layout_mode(session: EquipmentSession, held: Any) -> Any:
     return space_edit_mode(session, stamped_role=space_draft.live_role(held))
 
 
+def same_pair(item: EquipmentDraft) -> bool:
+    """이 요청이 실은 쌍이 이 표의 쌍인가. 쌍 없이(새 세션 기본값) 연 표에 그때 기본값이던 쌍을 실은
+    요청(남의 발행 뒤 수명 문지기가 그 탭 편집이 선 쌍으로 읽은 요청 — `draft_life`)이면 그 쌍을
+    든다(같은 저장본 — 그 탭 설비 편집본 `open_draft` 와 같은 규칙)."""
+    from capa_simulation.api.equipment_scenarios import requested_pair
+
+    requested = requested_pair()
+    if requested == item.pair:
+        return True
+    held = item.session
+    if item.pair is None and requested == (held.scenario_id, held.schedule_revision_id):
+        item.pair = requested
+        return True
+    return False
+
+
 def _fresh_session(item: EquipmentDraft) -> EquipmentSession:
     """이 요청의 설비 세션 — 지금 앱은 회차마다 세션을 다시 읽는다(남의 발행 · 저장으로 역할 ·
     낡음이 바뀜). 같은 쌍 · 같은 저장본(토큰)일 때만 갈아 끼운다 — 저장본이 옮았으면 편집본 열기 ·
     다시 세움 길이 맡는다. 목록이 그대로면 쥔 세션 그대로."""
-    from capa_simulation.api.equipment_scenarios import open_session, requested_pair
+    from capa_simulation.api.equipment_scenarios import open_session
 
-    if requested_pair() != item.pair:
+    if not same_pair(item):
         return item.session
     session = open_session(item.database, item.pair)
     snapshot = session.snapshot
@@ -1040,7 +1056,10 @@ def _reopened(
         with again.lock:
             keep = set(again.view.index.live) | set(again.view.index.deleted)
             again.loaded = tuple(row for row in loaded if row in keep)
-            reopened = {**full_payload(again), "created": reopened.get("created")}
+            # 다시 연 답의 버림 알림(다시 세운 그 요청만 싣는다)은 그대로 옮긴다.
+            notice = reopened.get("notice")
+            fresh = full_payload(again, notice=notice, notice_short=reopened.get("noticeShort"))
+            reopened = {**fresh, "created": reopened.get("created")}
     return reopened
 
 
@@ -1050,12 +1069,11 @@ def _first_notice(item: EquipmentDraft) -> dict[str, Any] | None:
     충돌로 거절하고 다시 연 화면의 알림을 보인다(`common_conflict_reopened` — Space 「배치 저장」 의
     D1 과 같은 길). 알아챌 것이 없으면 None."""
     from capa_simulation.api import space_draft, space_editor
-    from capa_simulation.api.equipment_scenarios import requested_pair
     from capa_simulation.components.equipment_data_workspace import common_conflict_reopened
 
     session = space_editor.open_session(item.database)
     snapshot = session.snapshot
-    if snapshot is None or snapshot.token == item.token or requested_pair() != item.pair:
+    if snapshot is None or snapshot.token == item.token or not same_pair(item):
         return None
     opened = space_draft.open_draft(space_draft.Basis(session, snapshot), create=True)
     words = (
@@ -1066,7 +1084,13 @@ def _first_notice(item: EquipmentDraft) -> dict[str, Any] | None:
 
         words = _replaced_by_words(item.token, snapshot)
     message = space_draft.plain_text(common_conflict_reopened(words))
-    return {"saved": False, "kind": "error", "message": message, "draft": _reopened(item)}
+    # 불러온 목록은 남긴다(지금 앱은 다시 연 표도 고른 호기를 그대로 보인다 — 없어진 호기만 빠짐).
+    return {
+        "saved": False,
+        "kind": "error",
+        "message": message,
+        "draft": _reopened(item, item.loaded),
+    }
 
 
 def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:

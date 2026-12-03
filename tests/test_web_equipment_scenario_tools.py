@@ -492,13 +492,15 @@ def test_a_pair_switch_over_an_unsaved_draft_is_refused_until_the_edits_are_disc
 def test_someone_elses_save_rebuilds_a_downtime_only_draft_with_the_discard_notice(
     world: Any,
 ) -> None:
-    """D1 — 같은 쌍(새 세션 기본값)에서 남이 저장해 저장본이 옮으면 거절하지 않고 새 저장본으로 다시
-    세우되, 비가동 일정만 고친 편집본을 버린 것도 알린다."""
+    """D1 — 같은 쌍(새 세션 기본값)에서 남이 공통 칸을 저장해 저장본이 옮으면 거절하지 않고 새
+    저장본으로 다시 세우되, 비가동 일정만 고친 편집본을 버린 것도 알린다. 남이 일정 칸만 저장하면
+    (기본값이 새 리비전으로 옮음) 그 탭은 편집이 선 쌍에 남아 낡은 세션이다(지금 앱 — 6차 반박 B1,
+    `test_web_equipment_scenes`)."""
     app, repository = world
     draft_id = _downtime_only_edit(app)
     session = _session(repository)
     repository.save_equipment(
-        _request(session, equipment=_set(session.equipment, "EQ-01", "Qual일정", "2026-09-30"))
+        _request(session, equipment=_set(session.equipment, "EQ-01", "담당자", "남의 담당"))
     )
     clear_equipment_scenario_cache()
     clear_equipment_snapshot_cache()

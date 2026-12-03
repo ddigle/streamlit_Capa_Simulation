@@ -330,6 +330,73 @@ def test_a_pair_picked_after_opening_the_default_goes_stale_on_their_schedule_sa
     assert len(repository.list_revisions()) == before
 
 
+def test_a_default_session_tab_with_edits_goes_stale_on_their_official_schedule_save(
+    world: Any,
+) -> None:
+    """쌍 없이(새 세션 기본값) 표를 연 탭이 칸을 고친 뒤 남이 공식 「운영 일정」 의 시나리오 칸만
+    저장하면(공식 지정 동반 — 기본값이 새 리비전으로 옮음) 지금 앱처럼 그 탭은 편집이 선 쌍에 남아
+    낡은 세션이다(지금 앱은 세션이 처음 고정한 쌍 그대로): 쌍 머리 없는 요청이 그 쌍으로 읽혀
+    「일정 잠김」 · 버려질 칸 줄 · EQ-19 가 서고, 저장은 「오류 1개」 로 막고 편집 · 불러온 줄을
+    남긴다(공통 대장 다시 열기로 버리지 않는다). 껍데기 상태가 그 쌍을 알려 화면이 든다. 남의 저장
+    전에는 쌍 머리 없는 요청이 기본값 그대로다."""
+    app, repository = world
+    old = _pair(repository, OPERATIONS)
+    draft_id = str(_open(app, None)["draft_id"])
+    status, loaded, _ = _call(app, "POST", f"/equipment/drafts/{draft_id}/load", {"kind": "all"})
+    assert status == 200 and len(loaded["data"]["grid"]["rows"]) == 2, loaded
+    _ops(
+        app,
+        draft_id,
+        None,
+        _cell("EQ-01", "시나리오 메모", "낡기 전 메모"),
+        _cell("EQ-01", "담당자", "A 담당"),
+    )
+    status, shell, _ = _call(app, "GET", "/shell/status")
+    assert status == 200 and shell["data"]["drafts"]["equipment_pair"] is None, shell["data"]
+    _their_save(repository, OPERATIONS, "시나리오 메모", "남의 메모")
+
+    status, view, _ = _call(app, "GET", f"/equipment/drafts/{draft_id}")
+    assert status == 200, view
+    data = view["data"]
+    assert data["draft_id"] == draft_id and data["notice"] is None, data["notice"]
+    assert data["marks"]["stale"] is not None, data["marks"]
+    line = STALE_SCENARIO_EDITS_TAB.format(cells=1, units=1, spots=SPOTS)
+    assert any(line in text for text in _errors(data["changes"])), data["changes"]
+    assert _stale_alert(app, None)
+    status, shell, _ = _call(app, "GET", "/shell/status")
+    scenario, revision = old.split(":")
+    assert shell["data"]["drafts"]["equipment_pair"] == {"scenario": scenario, "revision": revision}
+
+    before = len(repository.list_revisions())
+    status, refused, _ = _call(app, "POST", f"/equipment/drafts/{draft_id}/save", {"note": ""})
+    assert status == 200 and refused["data"]["saved"] is False, refused
+    assert "고쳐야 저장됩니다" in refused["data"]["message"], refused
+    kept = refused["data"]["view"]
+    assert kept["summary"]["pending"] == 2 and len(kept["grid"]["rows"]) == 2, kept["summary"]
+    assert len(repository.list_revisions()) == before
+    # 화면이 그 쌍을 들면 같은 편집본이다.
+    again = _open(app, old)
+    assert again["draft_id"] == draft_id and again["marks"]["stale"] is not None
+
+
+def test_a_save_reopened_by_their_common_save_keeps_the_loaded_units(world: Any) -> None:
+    """남이 공통 칸을 저장한 뒤 첫 「리비전 저장」 은 지금처럼 쓰지 않고 새 저장본으로 다시
+    연다(편집 버림 · 알림) — 다시 연 표는 불러온 호기를 그대로 보인다(지금 앱은 고른 호기 목록이
+    세션 칸에 남는다)."""
+    app, repository = world
+    draft_id = str(_open(app, None)["draft_id"])
+    status, loaded, _ = _call(app, "POST", f"/equipment/drafts/{draft_id}/load", {"kind": "all"})
+    assert status == 200 and len(loaded["data"]["grid"]["rows"]) == 2, loaded
+    _ops(app, draft_id, None, _cell("EQ-01", "담당자", "A 담당"))
+    _their_save(repository, OPERATIONS, "담당자", "B 담당")
+    status, answer, _ = _call(app, "POST", f"/equipment/drafts/{draft_id}/save", {"note": ""})
+    assert status == 200 and answer["data"]["saved"] is False, answer
+    assert "다른 사용자가 먼저" in answer["data"]["message"], answer["data"]["message"]
+    reopened = answer["data"]["draft"]
+    assert reopened["summary"]["pending"] == 0, reopened["summary"]
+    assert [row["id"] for row in reopened["grid"]["rows"]] == ["s:EQ-01", "s:EQ-02"]
+
+
 @pytest.mark.parametrize("scenario", ["setup", OPERATIONS])
 def test_an_own_schedule_save_on_a_pinned_pair_reopens_on_the_new_revision(
     world: Any, scenario: str

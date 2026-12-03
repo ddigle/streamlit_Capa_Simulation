@@ -25,7 +25,10 @@
 - **설비 시나리오 쌍 이어 쓰기**: 쌍은 브라우저 값이라 새로고침하면 기본값으로 돌아간다. 그 탭이
   저장 안 한 설비 편집을 쥐었고 마지막 설비 고침의 쌍이 기본값이 아니면, 쌍 머리 없이 온 요청을
   그 쌍으로 읽고(`DraftLife` — `X-Capa-Eq` 가 비었을 때만) 껍데기 상태가
-  `data.drafts.equipment_pair` 로 알려 화면이 쌍을 들게 한다.
+  `data.drafts.equipment_pair` 로 알려 화면이 쌍을 들게 한다. 쌍 머리 없이(새 세션 기본값) 고친
+  탭은 그 편집이 선 쌍(그때 기본값)을 적어 두고, 남의 저장 · 발행으로 기본값이 옮은 뒤에만 그
+  쌍으로 읽는다 — 지금 앱 세션은 첫 회차에 고정한 쌍에 남아 낡은 세션이 되지(「일정 잠김」 ·
+  EQ-19) 편집을 공통 대장 다시 열기로 버리지 않는다.
 - **버린 직후의 계산 대상**: 화면이 아직 든 `source=draft:<버린 번호>` 는 기록이 걷히기 전까지 그
   바탕 리비전으로 읽는다(404 대신 — 그 응답이 버린 기록을 싣는다).
 - 메모리 한 벌(한 프로세스 전제 — 편집본 장부들과 같다). 서버가 다시 서면 비워진다.
@@ -111,6 +114,9 @@ class _Tab:
     seen: float
     pair: Pair | None = None
     busy: int = 0
+    # `pair` 를 쌍 머리 없는 고침(새 세션 기본값)에서 적었나 — 그러면 기본값이 옮은 뒤에만
+    # 이어 쓴다.
+    pair_default: bool = False
 
 
 @dataclass
@@ -395,15 +401,42 @@ class Entered:
     resume: Pair | None
 
 
+def _default_selection() -> Pair | None:
+    """지금 새 세션 기본값(최신 공식 발행 — `_default_selection`). 설비 DB 를 못 열면 None."""
+    from capa_simulation import equipment_scenario_activation as activation
+    from capa_simulation.api import space_editor
+    from capa_simulation.persistence.equipment_cache import load_equipment_scenario_catalog
+
+    try:
+        database = space_editor.equipment_database()
+        return activation._default_selection(load_equipment_scenario_catalog(database))
+    except Exception:  # noqa: BLE001 — 판정 못 하면 이어 쓰지 않는다(기본값 그대로).
+        return None
+
+
+def _default_pin(user: str, tab: str) -> Pair | None:
+    """쌍 머리 없는 고침이 선 쌍 — 그 탭 설비 편집본을 세운 기본값(시나리오, 일정 리비전)."""
+    from capa_simulation.api import space_draft
+
+    held = space_draft.peek(user, tab)
+    if held is None or held.pair is not None or held.schedule_id is None:
+        return None
+    return held.scenario_id, held.schedule_id
+
+
 def _resume_pair(key: Key) -> Pair | None:
     """그 탭이 이어 쓸 설비 시나리오 쌍 — 마지막 설비 고침의 쌍이 기본값이 아니고 저장 안 한 설비
-    편집이 아직 있을 때만. 없어졌으면 쌍 기록을 지운다(다음 요청이 다시 보지 않게)."""
+    편집이 아직 있을 때만(쌍 머리 없이 고친 쌍은 기본값이 옮았을 때만). 없어졌으면 쌍 기록을
+    지운다(다음 요청이 다시 보지 않게)."""
     with BOOK.lock:
         entry = BOOK.tabs.get(key)
         pair = None if entry is None else entry.pair
+        from_default = entry is not None and entry.pair_default
     if pair is None:
         return None
     if _equipment_work(*key):
+        if from_default and pair == _default_selection():
+            return None
         return pair
     with BOOK.lock:
         if entry is not None and entry.pair == pair:
@@ -435,16 +468,19 @@ def enter(key: Key, *, write: bool, pair_known: bool) -> Entered:
 
 def leave(key: Key, before: dict[str, Any] | None, pair: Pair | None) -> None:
     """처리기 뒤(스레드 풀) — 쓰기가 편집본을 바꿨으면 그 탭 시계를 민다(설비 쪽이 바뀌었으면 그때
-    쌍을 적는다). 처리 중 표지를 내린다."""
+    쌍을 적는다 — 쌍 머리 없는 고침이면 그 편집이 선 기본값 쌍). 처리 중 표지를 내린다."""
     now = _now()
     after = _signature(*key) if before is not None else None
+    moved = before is not None and after is not None and after["equipment"] != before["equipment"]
+    pinned = _default_pin(*key) if moved and pair is None else None
     with BOOK.lock:
         entry = BOOK.tabs.setdefault(key, _Tab(edited=now, seen=now))
         entry.busy = max(0, entry.busy - 1)
         if before is not None and after != before:
             entry.edited = now
-            if after is not None and after["equipment"] != before["equipment"]:
-                entry.pair = pair
+            if moved:
+                entry.pair = pair if pair is not None else pinned
+                entry.pair_default = pair is None and pinned is not None
 
 
 def quick(key: Key, *, pair_known: bool) -> bool:
