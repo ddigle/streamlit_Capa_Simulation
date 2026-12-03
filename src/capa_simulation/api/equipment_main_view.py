@@ -231,7 +231,12 @@ def unconfirmed_note(opened: Opened, equipment: pd.DataFrame) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- 표 · 그림
-def read_table(frame: pd.DataFrame, *, labels: Mapping[str, str] | None = None) -> dict[str, Any]:
+def read_table(
+    frame: pd.DataFrame,
+    *,
+    labels: Mapping[str, str] | None = None,
+    hidden: Sequence[str] = (),
+) -> dict[str, Any]:
     """지금 `equipment_explorer._table` 의 읽기 표(보이는 칸 차례 그대로) — 높이는 st.dataframe
     기본(열 줄까지는 내용 높이, 넘으면 열 줄 높이에서 표 안 스크롤 — 지금 앱 머리 없는 Chrome
     실측 350px), 칸 폭은 칸 설정 없는 glide 자동 폭(화면이 그려진 글꼴로 다시 잰다 — px 는 재기
@@ -240,7 +245,7 @@ def read_table(frame: pd.DataFrame, *, labels: Mapping[str, str] | None = None) 
 
     from capa_simulation.api.equipment_scenarios import _AUTO_PX, _CELL_PAD_PX, _text_px
 
-    table = frame_table(frame, labels=labels)
+    table = frame_table(frame, labels=labels, hidden=hidden)
     low, high = _AUTO_PX
     for index, column in enumerate(table["columns"]):
         widest = max(

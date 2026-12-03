@@ -278,6 +278,16 @@ def test_a_table_outside_the_equipment_screens_exports_for_every_grade(
     [
         ({"question": "호기 현황", "view": "호기 목록"}, "unit.list"),
         ({"question": "Qual 일정"}, "qual.counts"),
+        (
+            {
+                "question": "단계 전환",
+                "view": "전환 일정 목록",
+                "start": "2026-07-01",
+                "end": "2026-09-30",
+                "as_of": "2026-08-15",
+            },
+            "transition.list",
+        ),
     ],
 )
 def test_the_main_window_tables_export_from_the_manager(
@@ -287,7 +297,8 @@ def test_the_main_window_tables_export_from_the_manager(
 ) -> None:
     """가용설비 Main 따로 창구(가용대수 밖 볼 내용 넷)의 읽기 표도 설비 화면 표처럼 관리자부터
     막대에 내려받기가 서고(열람은 `csv` 거짓 · 창구 403), 창구는 그 질의 그대로 다시 불러 같은
-    줄 수를 낸다."""
+    줄 수를 낸다. 머리는 보이는 칸만이다 — 모듈 행 없는 표본의 전환 일정 목록은 숨긴 「설비키」 를
+    싣지 않는다(지금 `column_config` None 칸은 내려받기에 없다)."""
     from capa_simulation.auth import grades, request_context
 
     app, _repository = world
@@ -310,7 +321,13 @@ def test_the_main_window_tables_export_from_the_manager(
                 continue
             assert status == 200, body
             assert len(body["data"]["rows"]) == len(block["rows"])
-            heads = [column["name"] for column in block["columns"]]
+            heads = [column["name"] for column in block["columns"] if not column.get("hidden")]
             assert body["data"]["head"] == "﻿" + ",".join(heads) + "\n"
+            if name == "transition.list":
+                assert [column["name"] for column in block["columns"] if column.get("hidden")] == [
+                    "설비키"
+                ]
+                assert "설비키" not in body["data"]["head"]
+                assert body["data"]["rows"][0].count(",") == len(heads) - 1
     finally:
         grades.install_caller_source(held or request_context.api_caller)

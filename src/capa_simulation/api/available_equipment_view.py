@@ -498,10 +498,12 @@ def frame_table(
     labels: Mapping[str, str] | None = None,
     texts: Mapping[str, Callable[[Any], str]] | None = None,
     numeric: Sequence[str] = (),
+    hidden: Sequence[str] = (),
 ) -> dict[str, Any]:
     """읽기 표 덩이(공용 `DataTable` 꼴) — 칸마다 {원래 값, 보일 글}. 칸 이름은 원본 그대로.
     표 도구 막대 CSV 는 이 프레임으로 짓고 설비 화면 내려받기 등급부터다(지금 설비 화면 표는 모두
-    `grade_ui.toolbar_scope("equipment.export")` 안 — `table_csv.offer`)."""
+    `grade_ui.toolbar_scope("equipment.export")` 안 — `table_csv.offer`). `hidden` 칸은 자료에
+    두되 화면이 그리지 않고 CSV 에도 들지 않는다(지금 `column_config={칸: None}`)."""
     from capa_simulation.api.table_csv import offer
 
     names = [str(column) for column in frame.columns]
@@ -522,6 +524,7 @@ def frame_table(
                 "label": (labels or {}).get(name, name),
                 "kind": "number" if name in number_columns else "text",
                 "align": "right" if name in number_columns else "left",
+                **({"hidden": True} if name in hidden else {}),
             }
             for name in names
         ],

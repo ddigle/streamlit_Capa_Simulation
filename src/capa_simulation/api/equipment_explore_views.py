@@ -148,12 +148,10 @@ def _table(
     `column_config={칸: None}`)."""
     from capa_simulation.api.equipment_main_view import read_table
 
-    table = read_table(frame, labels=labels)
+    table = read_table(frame, labels=labels, hidden=hidden)
     for column in table["columns"]:
         if column["name"] in pinned:
             column["pinned"] = True
-        if column["name"] in hidden:
-            column["hidden"] = True
     return table
 
 

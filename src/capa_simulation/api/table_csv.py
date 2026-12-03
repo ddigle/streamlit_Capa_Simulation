@@ -12,7 +12,8 @@ BOM · 줄 끝 LF, 쉼표 · 큰따옴표 · 줄바꿈이 든 칸만 큰따옴�
 받은 파일과 바이트 대조 — 7차 table-csv).
 
 - **원본 프레임 잡기** — 화면 값 창구가 표 덩이를 지을 때 `offer` 로 그 프레임(지금 앱이
-  `st.dataframe` 에 넘기는 것)을 건넨다. 덩이에는 내려받기를 세우나(`csv` — 참 · 거짓, 화면 등급)만
+  `st.dataframe` 에 넘기는 것)을 건넨다. 덩이가 숨긴 칸(`hidden` — 지금 `column_config` 의
+  `None`)은 프레임에서 뺀다 — 지금 내려받기는 보이는 칸만 낸다. 덩이에는 내려받기를 세우나(`csv` — 참 · 거짓, 화면 등급)만
   더하고(칸 · 줄 · 지문은 그대로), 이 창구가 같은 머리(탭 표지 · 설비 쌍 · 「이 등급으로 보기」)로
   화면 값 창구를 다시 부른 요청에서만 프레임을 잡아 그 덩이에 잡은 번호(`__csv`)를 단다. 화면
   창구 요청(`client.getJson`)이 `csv: true` 덩이를 그 응답 주소 · 자리(JSON Pointer)로 바꿔 표가
@@ -80,8 +81,20 @@ def offer(
     held = _CAPTURE.get()
     if held is None:
         return shown
-    held.append(Offered(frame.copy(), hide_index, action))
+    held.append(Offered(_visible(block, frame), hide_index, action))
     return {**shown, TOKEN: len(held) - 1}
+
+
+def _visible(block: Mapping[str, Any], frame: pd.DataFrame) -> pd.DataFrame:
+    """덩이가 숨긴 칸(`hidden` — 지금 `column_config` 의 `None`)을 뺀 프레임 사본 — 지금
+    내려받기는 보이는 칸만 낸다(Streamlit 프런트가 숨긴 칸을 걷은 칸 목록으로 내보냄)."""
+    hidden = {
+        str(column.get("name"))
+        for column in block.get("columns", ())
+        if isinstance(column, Mapping) and column.get("hidden")
+    }
+    dropped = [name for name in frame.columns if str(name) in hidden]
+    return (frame.drop(columns=dropped) if dropped else frame).copy()
 
 
 # --------------------------------------------------------------------------- 값 글
