@@ -846,6 +846,18 @@ def test_fields_picks_and_column_texts_shapes() -> None:
     )  # fmt: skip
     block = fp_api.table_payload(spec, shaped, True)
     assert block["values"]["display"][1:] == [["가 (A)", ""], ["B", "PKG"]]
+    # 숨긴 칸(`hidden`)은 보이는 글에서 빠지고 자료에는 남는다(지금 앱 `browser_display` 와 같은
+    # 꼴 — 7차 반박 F3, 단계 전환 › 전환 일정 목록의 설비키).
+    keyed = {
+        "columns": [
+            {"name": "설비명", "label": "설비명"},
+            {"name": "설비키", "label": "설비", "hidden": True},
+        ],
+        "rows": [[{"value": "EQ-01", "text": "EQ-01"}, {"value": "EQ-01", "text": "EQ-01"}]],
+    }
+    block = fp_api.table_payload(spec, keyed, True)
+    assert block["values"]["display"] == [["설비명"], ["EQ-01"]]
+    assert block["values"]["columns"] == ["설비명", "설비키"]
 
 
 def test_number_column_without_format_and_widget_value_text() -> None:

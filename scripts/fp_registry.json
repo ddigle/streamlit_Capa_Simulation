@@ -5908,7 +5908,7 @@
        "equipment_explorer_transition_view": "전환 일정 목록"
       }
      },
-     "producer": "equipment_explorer._transitions(「전환 일정 목록」 — 전환 일정 st.dataframe(설비명 고정 · 전환일 날짜 · 설비키는 모듈 행이 있을 때만 「설비」)) ← simulation_cache.get_milestone_transition_events · 숨긴 설비키 칸은 두 쪽 자료에 있고 머리 꼴에서 빠진다(보이는 글 견주기 없음 — 서버 칸 hidden)",
+     "producer": "equipment_explorer._transitions(「전환 일정 목록」 — 전환 일정 st.dataframe(설비명 고정 · 전환일 날짜 · 설비키는 모듈 행이 있을 때만 「설비」)) ← simulation_cache.get_milestone_transition_events · 숨긴 설비키 칸은 두 쪽 자료에 있고 머리 꼴 · 보이는 글에서 빠진다(서버 칸 hidden)",
      "api": {
       "path": "/api/v1/views/available-equipment/main",
       "block": "available_equipment_status@Summary/transition.list",
@@ -5924,7 +5924,8 @@
        "전환단계",
        "전환일"
       ],
-      "index": "hidden"
+      "index": "hidden",
+      "display": true
      }
     }
    ]

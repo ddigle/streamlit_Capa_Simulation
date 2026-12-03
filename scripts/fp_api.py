@@ -295,8 +295,18 @@ def table_payload(
     display = None
     missing = None
     if spec.normalize.get("display"):
-        if all(text is not None for row in shown for text in row):
-            display = [labels, *[[str(text) for text in row] for row in shown]]
+        # 보이는 글은 숨긴 칸(`hidden` — 지금 `column_config` None) 빼고다 — 지금 앱 쪽
+        # (`browser_display`)도 숨긴 칸을 걷는다. 자료(값)에는 두 쪽 모두 남는다.
+        visible = [
+            index
+            for index, column in enumerate(columns)
+            if not (isinstance(column, Mapping) and column.get("hidden"))
+        ]
+        if all(row[index] is not None for row in shown for index in visible):
+            display = [
+                [labels[index] for index in visible],
+                *[[str(row[index]) for index in visible] for row in shown],
+            ]
         else:
             missing = "text-null"  # 서버가 보일 글을 비웠다 — 견주기가 실패로 낸다
     return fp_core.table_block(
