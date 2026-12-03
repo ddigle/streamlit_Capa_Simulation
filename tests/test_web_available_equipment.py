@@ -521,6 +521,17 @@ def test_an_unreadable_equipment_db_gives_the_error_place_and_the_locked_setting
     assert note["full"].startswith("설비 현황을 준비하지 못했습니다. "), note
     assert "available_equipment_status/cutoff" not in blocks
     assert not any(key.startswith("available_equipment_status@") for key in blocks), blocks.keys()
+    # 기억한 탭(Preference · 「Static 대비 일정」)이 같이 연 요청도 콘솔 · 둘째 알림 없이 200.
+    status, body = _call(app, "POST", "/equipment/manual-downtime/draft")
+    assert status == 200 and body["data"] == {"unreadable": True}, body
+    from capa_simulation.api import availability_gap_view
+
+    gap = Starlette(
+        routes=[Mount("/api/v1", app=Starlette(routes=list(availability_gap_view.ROUTES)))],
+        middleware=[Middleware(RequestIdentityGate)],
+    )
+    status, body = _call(gap, "GET", availability_gap_view.GAP_PATH)
+    assert status == 200 and body["data"]["blocks"] == {}, body
 
 
 def test_the_cutoff_filter_labels_are_the_screen_option_text(app: Any) -> None:

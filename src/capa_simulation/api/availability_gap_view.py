@@ -1394,13 +1394,22 @@ def gap_file(query: Mapping[str, str], name: str) -> tuple[str, bytes, str]:
 # --------------------------------------------------------------------------- 창구
 async def gap_route(request: Request) -> JSONResponse:
     """GET /views/available-equipment/gap — 「Static 대비 일정」 탭 덩이 · 알림."""
-    from capa_simulation.api.available_equipment_view import _refuse, _reply
+    from capa_simulation.api.available_equipment_view import (
+        EquipmentUnreadable,
+        _refuse,
+        _reply,
+        unreadable_meta,
+    )
 
     query = dict(request.query_params)
     try:
         return _reply(await run_in_threadpool(gap_view, query))
     except ViewError as error:
         return _refuse(error)
+    except EquipmentUnreadable as unreadable:
+        # 설비 DB 를 읽지 못한 회차 — 화면 값 창구가 「데이터 Error」 자리 · EQ-09 로 알리고 탭을
+        # 내린다. 기억한 탭이 이 탭이라 같이 뜬 이 요청은 빈 덩이로(콘솔 · 둘째 알림 없이).
+        return _reply({"blocks": {}, "meta": unreadable_meta(unreadable)})
 
 
 async def gap_file_route(request: Request) -> Response:

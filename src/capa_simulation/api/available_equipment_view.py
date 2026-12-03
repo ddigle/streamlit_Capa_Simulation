@@ -1259,7 +1259,6 @@ def unreadable_view(unreadable: EquipmentUnreadable) -> dict[str, Any]:
     `LOCKED_HELP`). 200 으로 낸다 — 화면 값 창구의 오류 자리 꼴(「Static 대비 일정」 의 EQ-09 와
     같음)."""
     from capa_simulation import settings
-    from capa_simulation.api.app import served_meta
     from capa_simulation.api.availability_gap_view import _error_note
     from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
     from capa_simulation.components.equipment_settings_dialog import LOCKED_HELP
@@ -1276,8 +1275,15 @@ def unreadable_view(unreadable: EquipmentUnreadable) -> dict[str, Any]:
             f"{VIEW}/error": {"code": "EQ-09", "mark": MARK_LABEL, "next": MARK_NEXT},
             f"{VIEW}/settings": {"title": SETTINGS_TITLE, "help": LOCKED_HELP, "locked": True},
         },
-        "meta": {**served_meta(), "period": list(unreadable.selected), "equipment": None},
+        "meta": unreadable_meta(unreadable),
     }
+
+
+def unreadable_meta(unreadable: EquipmentUnreadable) -> dict[str, Any]:
+    """설비 DB 를 읽지 못한 회차의 머리 — 조회기간만(설비 세션 없음)."""
+    from capa_simulation.api.app import served_meta
+
+    return {**served_meta(), "period": list(unreadable.selected), "equipment": None}
 
 
 # --------------------------------------------------------------------------- 창구
@@ -1343,6 +1349,10 @@ async def manual_draft_route(request: Request) -> JSONResponse:
         return _reply(await run_in_threadpool(_open_manual_draft, query))
     except ViewError as error:
         return _refuse(error)
+    except EquipmentUnreadable:
+        # 설비 DB 를 읽지 못한 회차 — 화면이 오류 자리로 바뀌어 Preference 는 곧 내려간다(알림은
+        # 화면 값 창구의 EQ-09 하나). 기억한 탭이 Preference 라 같이 뜬 이 요청은 200 + unreadable.
+        return _reply({"unreadable": True})
 
 
 async def manual_save_route(request: Request) -> JSONResponse:
