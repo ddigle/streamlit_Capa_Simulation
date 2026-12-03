@@ -1,0 +1,87 @@
+/* 풍선 한 부품(Tip.tsx) — 모습은 지금 Streamlit 1.63 풍선 글 상자(stTooltipContent) 그대로다(결정 9 · 지금 앱 잰 값):
+   바탕은 밝은 테마면 그 칸의 바탕색, 어두운 테마면 그 칸의 두 번째 바탕색(본문 · 사이드바가 따로), 글은 그 칸 글자색,
+   둥글기는 그 칸 기본 둥글기, 그림자 0 1px 4px(밝게 16% · 어둡게 40% 검정), 글 sm · 보통 굵기 · 줄 1.6, 안쪽 0.375rem 0.75rem,
+   너비 끝 680px(본문 최대 736 - 2 × 2rem) · 높이 끝 18.75rem, 좁은 창(640px 밑)은 창 - 2rem, 나타남 0.12초. 테두리 · 꼬리는 없다.
+   지연 값은 앱 전체 하나다 — 지금 앱 components/tip_delay.TIP_DELAY_MS 와 같은 값(tests/test_web_tip_delay.py 가 맞댄다). 화면 CSS 의
+   풍선(공정 Capa 상세 · 표준 목표 · HOME 설정 · 제약 시뮬레이션 · HOME 공정 단추)도 이 값과 capa-tip-in 을 읽는다. */
+:root {
+  --capa-tip-delay: 1000ms;
+  --capa-tip-shadow: color-mix(in srgb, black 16%, transparent);
+}
+:root[data-theme='dark'] {
+  --capa-tip-shadow: color-mix(in srgb, black 40%, transparent);
+}
+
+@keyframes capa-tip-in {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
+  to {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+.capa-tip {
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 680px;
+  max-height: 18.75rem;
+  overflow: auto;
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--st-base-radius);
+  background: var(--st-background-color);
+  color: var(--st-text-color);
+  box-shadow: 0 1px 4px var(--capa-tip-shadow);
+  font-family: var(--st-font);
+  font-size: var(--st-font-sizes-sm);
+  font-style: normal;
+  font-weight: var(--st-base-font-weight);
+  line-height: 1.6;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+  overflow-wrap: break-word;
+  cursor: auto;
+  pointer-events: none;
+  animation: capa-tip-in 120ms ease-in both;
+}
+.capa-tip[hidden] {
+  display: none;
+}
+/* 자리를 재는 한 번(그리기 전)은 보이지 않는다. */
+.capa-tip:not([data-placed]) {
+  visibility: hidden;
+  animation: none;
+}
+:root[data-theme='dark'] .capa-tip {
+  background: var(--st-secondary-background-color);
+}
+.capa-sidebar .capa-tip {
+  border-radius: var(--st-sidebar-base-radius);
+  background: var(--st-sidebar-background-color);
+  color: var(--st-sidebar-text-color);
+}
+:root[data-theme='dark'] .capa-sidebar .capa-tip {
+  background: var(--st-sidebar-secondary-background-color);
+}
+.capa-tip * {
+  font-size: var(--st-font-sizes-sm);
+}
+.capa-tip .capa-markdown > :first-child {
+  margin-top: 0;
+}
+.capa-tip .capa-markdown > :last-child {
+  margin-bottom: 0;
+}
+@media (max-width: 640px) {
+  .capa-tip {
+    max-width: calc(100vw - 2rem);
+  }
+}

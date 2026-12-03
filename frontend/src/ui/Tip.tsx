@@ -1,0 +1,230 @@
+// Purpose: 풍선 한 부품 — 물음표 ⓘ(help=) · 단추 까닭 · 칩 풍선이 함께 쓰는 지연 · 자리 · 모습(지금 Streamlit 1.63 풍선과 같은 거동 · 결정 9).
+// 마우스는 앱 전체 지연 하나(--capa-tip-delay — 지금 앱 tip_delay 1초) 뒤에 뜬다(설계 규칙 UI-NAV-04). 초점(키보드 · 누름)은 그보다
+// 0.2초 이르게 뜬다 — 지금 Streamlit 풍선은 초점이면 JS 지연 없이 글 상자를 세우고 CSS 나머지만 기다려 0.8초다(UI-NAV-04 예외 · 6-44 ①).
+// 마우스를 떼면 0.3초 뒤 닫히고(Streamlit closeDelay), 초점을 잃거나 Esc 면 곧바로 닫힌다. 한 번에 하나만 뜬다. 기다리는 동안 풍선은
+// hidden 이다(보이지 않고 화면 확인의 「풍선 0」 셈에도 들지 않는다). 풍선 글은 마우스를 받지 않는다(지금 앱 app_header — 곁 칸을 막지 않게).
+// 자리는 창에 고정 — 표지 위 10px(ⓘ 는 왼쪽 끝 맞춤, 단추 · 칩은 가운데), 위에 자리가 없으면 아래, 창 가장자리 안으로 당긴다.
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { Icon } from './Icon.tsx'
+import { Markdown } from './Markdown.tsx'
+import './tip.css'
+
+/** 앱 전체 풍선 지연을 못 읽을 때의 값 — 지금 앱 `tip_delay.TIP_DELAY_MS` 와 같다(tests/test_web_tip_delay.py 가 맞댄다). */
+export const TIP_DELAY_FALLBACK_MS = 1000
+/** 초점은 이만큼 이르게 뜬다 — 지금 Streamlit 도움말 풍선의 JS 지연(`tip_delay.STREAMLIT_TIP_OPEN_MS`). */
+export const TIP_FOCUS_LEAD_MS = 200
+/** 마우스를 뗀 뒤 닫히기까지 — Streamlit 1.63 풍선 closeDelay(지금 앱 잰 값 0.32 ~ 0.33초). */
+export const TIP_CLOSE_MS = 300
+/** 표지와 풍선 사이 — Streamlit 풍선 offset(지금 앱 잰 틈 10.3 ~ 10.4px). */
+export const TIP_GAP_PX = 10
+/** 창 가장자리에서 당겨 두는 틈. */
+const EDGE_PX = 8
+const TIP_VARIABLE = '--capa-tip-delay'
+
+/** 앱 전체 풍선 지연(ms) — 뿌리의 `--capa-tip-delay` 를 읽고, 못 읽으면 1초. */
+export function tipDelayMs(): number {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(TIP_VARIABLE).trim()
+  const value = parseFloat(raw)
+  if (!Number.isFinite(value) || value < 0) return TIP_DELAY_FALLBACK_MS
+  return raw.endsWith('ms') ? value : raw.endsWith('s') ? value * 1000 : TIP_DELAY_FALLBACK_MS
+}
+
+// 한 번에 하나 — 새 풍선이 뜨면 앞 풍선을 닫는다(Streamlit 풍선과 같다).
+let closeShown: (() => void) | null = null
+
+type Align = 'start' | 'center'
+
+/** 풍선 하나의 시계 · 표지 — 부품마다 한 번 지어 같은 것을 쓴다(회차마다 새로 짓지 않아 「한 번에 하나」 를 가를 수 있다). */
+class TipClock {
+  anchor: HTMLElement | null = null
+  private openTimer: number | null = null
+  private openDue = Number.POSITIVE_INFINITY
+  private closeTimer: number | null = null
+  private shown = false
+  private readonly setOpen: (open: boolean) => void
+
+  constructor(setOpen: (open: boolean) => void) {
+    this.setOpen = setOpen
+  }
+
+  private clearOpen() {
+    if (this.openTimer !== null) window.clearTimeout(this.openTimer)
+    this.openTimer = null
+    this.openDue = Number.POSITIVE_INFINITY
+  }
+
+  private clearClose() {
+    if (this.closeTimer !== null) window.clearTimeout(this.closeTimer)
+    this.closeTimer = null
+  }
+
+  readonly hide = () => {
+    this.clearOpen()
+    this.clearClose()
+    if (closeShown === this.hide) closeShown = null
+    this.shown = false
+    this.setOpen(false)
+  }
+
+  private readonly show = () => {
+    this.openTimer = null
+    this.openDue = Number.POSITIVE_INFINITY
+    if (closeShown && closeShown !== this.hide) closeShown()
+    closeShown = this.hide
+    this.shown = true
+    this.setOpen(true)
+  }
+
+  /** `ms` 뒤에 띄운다 — 늦게 뜨는 쪽이 이미 걸린 이른 쪽을 밀어내지 않는다(마우스 1초를 건 뒤 누른 초점은 0.8초로 당긴다). */
+  schedule(ms: number, target: HTMLElement) {
+    this.anchor = target
+    this.clearClose()
+    if (this.shown) return
+    const due = performance.now() + ms
+    if (due >= this.openDue) return
+    this.clearOpen()
+    this.openDue = due
+    this.openTimer = window.setTimeout(this.show, ms)
+  }
+
+  /** 마우스가 떠남 — 기다리던 것은 걷고, 뜬 것은 0.3초 뒤 닫는다. */
+  leave() {
+    this.clearOpen()
+    if (!this.shown) return
+    this.clearClose()
+    this.closeTimer = window.setTimeout(this.hide, TIP_CLOSE_MS)
+  }
+}
+
+export type Tip = {
+  id: string
+  open: boolean
+  align: Align
+  clock: TipClock
+  /** 표지(또는 표지를 감싼 칸)에 펼쳐 단다 — 마우스 · 초점 · Esc. */
+  handlers: {
+    onPointerEnter: (event: PointerEvent<HTMLElement>) => void
+    onPointerLeave: (event: PointerEvent<HTMLElement>) => void
+    onFocus: (event: FocusEvent<HTMLElement>) => void
+    onBlur: (event: FocusEvent<HTMLElement>) => void
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
+  }
+  hide: () => void
+}
+
+/** 풍선 상태 — 표지에 `handlers` 를 달고 `TipBubble` 을 표지 곁(형제)에 둔다. `align` 은 ⓘ 표지가 'start', 단추 · 칩이 'center'. */
+export function useTip(align: Align = 'center'): Tip {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const [clock] = useState(() => new TipClock(setOpen))
+
+  useEffect(() => clock.hide, [clock])
+  // 뜬 동안 Esc 는 어디서 눌러도 닫는다(Streamlit 풍선 — 문서 keydown).
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') clock.hide()
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [open, clock])
+
+  return {
+    id,
+    open,
+    align,
+    clock,
+    hide: clock.hide,
+    handlers: {
+      onPointerEnter: (event) => {
+        if (event.pointerType !== 'touch') clock.schedule(tipDelayMs(), event.currentTarget)
+      },
+      onPointerLeave: (event) => {
+        if (event.pointerType !== 'touch') clock.leave()
+      },
+      onFocus: (event) => clock.schedule(Math.max(0, tipDelayMs() - TIP_FOCUS_LEAD_MS), event.currentTarget),
+      onBlur: (event) => {
+        // 감싼 칸 안에서 옮긴 초점은 잃은 것이 아니다.
+        if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
+        clock.hide()
+      },
+      onKeyDown: (event) => {
+        if (event.key === 'Escape') clock.hide()
+      },
+    },
+  }
+}
+
+/** 풍선 상자 — 뜬 동안만 보인다. `markdown` 이면 글을 Markdown 으로 그리고(help= 글) 뜬 동안만 짓는다 — 아니면 맨 글을 늘 두고
+ *  숨겨(읽기 도구가 aria-describedby 로 읽는다) 뜰 때 보인다. 자리는 그리기 전(레이아웃 효과)에 재어 상자에 바로 적는다. */
+export function TipBubble(props: { tip: Tip; text: string; markdown?: boolean | undefined }) {
+  const { open, clock, align } = props.tip
+  const box = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const bubble = box.current
+    const target = clock.anchor
+    if (!open || !bubble || !target) return
+    const a = target.getBoundingClientRect()
+    const b = bubble.getBoundingClientRect()
+    const wanted = align === 'start' ? a.left : a.left + a.width / 2 - b.width / 2
+    const left = Math.max(EDGE_PX, Math.min(wanted, window.innerWidth - b.width - EDGE_PX))
+    const above = a.top - TIP_GAP_PX - b.height
+    const top = above >= EDGE_PX || a.bottom + TIP_GAP_PX + b.height > window.innerHeight ? above : a.bottom + TIP_GAP_PX
+    bubble.style.top = `${Math.max(EDGE_PX, top)}px`
+    bubble.style.left = `${left}px`
+    bubble.setAttribute('data-placed', '')
+    return () => bubble.removeAttribute('data-placed')
+  }, [open, clock, align])
+  if (props.markdown && !open) return null
+  return (
+    <span ref={box} className="capa-tip" role="tooltip" id={props.tip.id} hidden={!open}>
+      {props.markdown ? <Markdown text={props.text} /> : props.text}
+    </span>
+  )
+}
+
+/** 풍선(help=) — 물음표 표지. 마우스를 1초 올리거나 초점(0.8초)을 두면 글이 선다. 표지는 초점을 받는 단추다.
+ *  `markdown` 이 거짓이면 글을 맨 글로 싣는다(부르는 쪽이 서버 글을 그대로 넘기는 자리). */
+export function Help(props: { text: string | null | undefined; label?: string | undefined; markdown?: boolean | undefined; className?: string | undefined }) {
+  const tip = useTip('start')
+  if (!props.text) return null
+  const markdown = props.markdown ?? true
+  const button = (
+    <button
+      type="button"
+      className="st-help"
+      aria-label={props.label ?? '도움말'}
+      aria-describedby={markdown && !tip.open ? undefined : tip.id}
+      data-help=""
+      {...tip.handlers}
+    >
+      <Icon name="help" />
+    </button>
+  )
+  const bubble = <TipBubble tip={tip} text={props.text} markdown={markdown} />
+  if (!props.className) {
+    return (
+      <>
+        {button}
+        {bubble}
+      </>
+    )
+  }
+  return (
+    <span className={props.className}>
+      {button}
+      {bubble}
+    </span>
+  )
+}
+
+/** 표지 곁에 풍선을 다는 감싼 칸 — 잠긴 단추처럼 표지가 마우스 · 초점을 받지 못하는 자리에서 칸이 받는다(UI-INP-07). */
+export function Tipped(props: { text: string; className?: string | undefined; stretch?: boolean | undefined; children: ReactNode }) {
+  const tip = useTip('center')
+  return (
+    <span className={props.className} data-stretch={props.stretch || undefined} {...tip.handlers}>
+      {props.children}
+      <TipBubble tip={tip} text={props.text} />
+    </span>
+  )
+}

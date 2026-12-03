@@ -237,7 +237,9 @@ describe('「HOME 설정」 읽기 실패 · 계산 멈춤 · 붙여넣기 칸 �
     )
     const button = within(slot).getByTestId('home-settings-open') as HTMLButtonElement
     await waitFor(() => expect(button.disabled).toBe(true))
-    expect(button.title).toBe('계산이 멈춰 HOME 설정을 열 수 없습니다')
+    // 까닭은 브라우저 title 이 아니라 공용 풍선 부품(지금 st.button(help=) 풍선) — 단추가 그 풍선을 aria-describedby 로 가리킨다.
+    expect(button.title).toBe('')
+    expect(document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent).toBe('계산이 멈춰 HOME 설정을 열 수 없습니다')
     await waitFor(() => expect(homeSettingsStore.getState().open).toBe(false))
     // 멈춤이 풀린 재료를 다시 받으면(잠긴 동안 물음을 살려 둠) 상자가 풀린다.
     data = fixture()

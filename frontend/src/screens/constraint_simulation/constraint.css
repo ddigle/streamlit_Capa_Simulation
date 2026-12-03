@@ -88,6 +88,15 @@
 .cs-segment[data-tip]:focus-visible::after {
   display: block;
 }
+/* 마우스는 앱 전체 풍선 지연(--capa-tip-delay, 1초) 뒤, 초점은 0.2초 이르게 뜬다 — 지금 Streamlit 도움말 풍선(UI-NAV-04 · ui/tip.css). */
+.cs-help:hover::after,
+.cs-segment[data-tip]:hover::after {
+  animation: capa-tip-in 120ms ease-in var(--capa-tip-delay, 1000ms) both;
+}
+.cs-help:focus-visible::after,
+.cs-segment[data-tip]:focus-visible::after {
+  animation: capa-tip-in 120ms ease-in calc(var(--capa-tip-delay, 1000ms) - 200ms) both;
+}
 .cs-help:focus-visible {
   border-radius: 4px;
   outline: 2px solid var(--capa-accent);

@@ -480,6 +480,15 @@
 .hs-tipped:focus-within .hs-tip {
   display: block;
 }
+/* 마우스는 앱 전체 풍선 지연(--capa-tip-delay, 1초) 뒤, 초점은 0.2초 이르게 뜬다 — 지금 Streamlit 도움말 풍선(UI-NAV-04 · ui/tip.css). */
+.hs-help:hover .hs-tip,
+.hs-tipped:hover .hs-tip {
+  animation: capa-tip-in 120ms ease-in var(--capa-tip-delay, 1000ms) both;
+}
+.hs-help:focus-visible .hs-tip,
+.hs-tipped:focus-within .hs-tip {
+  animation: capa-tip-in 120ms ease-in calc(var(--capa-tip-delay, 1000ms) - 200ms) both;
+}
 
 /* 알림 칸(st.success · info · warning · error) */
 .hs-notice {

@@ -90,6 +90,13 @@
 .pcd-help:focus-within .pcd-tip {
   display: block;
 }
+/* 마우스는 앱 전체 풍선 지연(--capa-tip-delay, 1초) 뒤, 초점은 0.2초 이르게 뜬다 — 지금 Streamlit 도움말 풍선(UI-NAV-04 · ui/tip.css). */
+.pcd-help:hover .pcd-tip {
+  animation: capa-tip-in 120ms ease-in var(--capa-tip-delay, 1000ms) both;
+}
+.pcd-help:focus-within .pcd-tip {
+  animation: capa-tip-in 120ms ease-in calc(var(--capa-tip-delay, 1000ms) - 200ms) both;
+}
 .pcd-badge {
   display: inline-block;
   padding: 0 5px;

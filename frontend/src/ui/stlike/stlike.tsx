@@ -3,24 +3,14 @@
 // 잠긴 단추의 까닭 풍선은 잠긴 동안만 단다(설계 규칙 UI-INP-07) — 단추를 감싼 칸이 마우스 · 키보드 초점을 받는다.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../Icon.tsx'
+import { Help as TipHelp, TipBubble, useTip } from '../Tip.tsx'
 import './stlike.css'
 
 export type ButtonKind = 'primary' | 'secondary' | 'tertiary'
 
-/** 풍선 — 물음표 표지(지금 help= 아이콘)에 마우스 · 초점을 두면 글이 선다. 표지는 초점을 받는 단추다. */
+/** 풍선 — 물음표 표지(지금 help= 아이콘). 풍선 한 부품(Tip.tsx)의 맨 글 꼴 — 마우스 1초 · 초점 0.8초 뒤 글이 선다. */
 export function Help(props: { text: string | null | undefined; label?: string | undefined }) {
-  const id = useId()
-  if (!props.text) return null
-  return (
-    <span className="stl-help">
-      <button type="button" className="stl-help-mark" aria-describedby={id} aria-label={props.label ?? '도움말'}>
-        <Icon name="help" />
-      </button>
-      <span className="stl-tip" role="tooltip" id={id}>
-        {props.text}
-      </span>
-    </span>
-  )
+  return <TipHelp text={props.text} label={props.label} markdown={false} className="stl-help" />
 }
 
 export function StButton(props: {
@@ -38,7 +28,7 @@ export function StButton(props: {
 }) {
   const kind = props.kind ?? 'secondary'
   const disabled = Boolean(props.disabled || props.busy)
-  const id = useId()
+  const tip = useTip('center')
   // 까닭 풍선이 있는 잠긴 단추는 초점을 받아야 풍선을 연다 — 진짜 disabled 대신 aria-disabled 로 잠그고 누름을 막는다.
   const softLock = disabled && Boolean(props.help)
   const button = (
@@ -52,7 +42,7 @@ export function StButton(props: {
       data-key={props.name}
       disabled={disabled && !softLock}
       aria-disabled={softLock || undefined}
-      aria-describedby={props.help ? id : undefined}
+      aria-describedby={props.help ? tip.id : undefined}
       onClick={() => {
         if (!disabled) props.onClick?.()
       }}
@@ -62,12 +52,11 @@ export function StButton(props: {
     </button>
   )
   if (!props.help) return button
+  // 감싼 칸이 마우스 · 초점을 받아 풍선(공용 풍선 부품)을 연다 — 잠긴 단추도 까닭을 보인다(UI-INP-07).
   return (
-    <span className="stl-tipwrap" data-stretch={props.stretch || undefined}>
+    <span className="stl-tipwrap" data-stretch={props.stretch || undefined} {...tip.handlers}>
       {button}
-      <span className="stl-tip" role="tooltip" id={id}>
-        {props.help}
-      </span>
+      <TipBubble tip={tip} text={props.help} />
     </span>
   )
 }
@@ -382,6 +371,7 @@ export function Popover(props: {
 }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const tip = useTip('center')
   useEffect(() => {
     if (!open) return
     const onDown = (event: MouseEvent) => {
@@ -404,14 +394,16 @@ export function Popover(props: {
         type="button"
         className="stl-button stl-button-secondary"
         aria-expanded={open}
+        aria-describedby={props.help ? tip.id : undefined}
         disabled={props.disabled}
-        title={props.help ?? undefined}
         onClick={() => setOpen(!open)}
+        {...(props.help ? tip.handlers : {})}
       >
         <Icon name={props.icon} />
         <span>{props.label}</span>
         <Icon name={open ? 'expand_less' : 'expand_more'} />
       </button>
+      {props.help ? <TipBubble tip={tip} text={props.help} /> : null}
       {open ? (
         <section className="stl-popover-panel" aria-label={props.label}>
           {typeof props.children === 'function' ? props.children(close) : props.children}

@@ -1,11 +1,12 @@
 // Purpose: HOME 사이드바 몫 — 조회 조건 패널 안 칸 둘(공정 필터 · 주요공정 히트맵, 지금 page_condition_slot 0 · 1)과 「LOB 표시 조건」 카드(주요 Case 칩 · 라인 그룹 줄 · 토글 일곱 · 제품별 비중 단위).
 // 글 · 잠금 · 칠함은 서버 덩이 그대로이고, 누르면 브라우저 값만
 // 바꾼다(토글 · 판정 대상 · 리비전) — 화면이 그 값으로 다시 받는다. 「HOME 설정」 상자와 팝업은 설정 갈래 몫이다.
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { SidebarCard, SidebarPageCondition } from '../../shell/slots.tsx'
 import { homeStore, useHome } from '../../state/home.ts'
 import { sharedProcessStore } from '../../state/sharedProcess.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { TipBubble, useTip } from '../../ui/Tip.tsx'
 import { applyDialogSelection, SCREEN, type Chip, type ChipField, type LineClass, type PageField, type ViewCard } from './types.ts'
 
 function ConditionField(props: { field: PageField; onOpen?: (() => void) | undefined }) {
@@ -43,6 +44,37 @@ export function HomeConditionFields(props: { fields: PageField[]; locked: boolea
   )
 }
 
+/** 칩 단추 하나 — 풍선은 공용 풍선 부품(지금 st.button(help=) 풍선 — 마우스 1초 · 초점 0.8초, 맨 글). 꺼진 칩도 마우스는 받는다. */
+function Pill(props: {
+  dataKey: string
+  painted: boolean
+  dashed?: boolean | undefined
+  disabled: boolean
+  help: string | null | undefined
+  onClick: () => void
+  children: ReactNode
+}) {
+  const tip = useTip('center')
+  return (
+    <>
+      <button
+        type="button"
+        className="capa-pill"
+        data-key={props.dataKey}
+        data-kind={props.painted ? 'primary' : 'secondary'}
+        data-dashed={props.dashed || undefined}
+        disabled={props.disabled}
+        aria-describedby={props.help ? tip.id : undefined}
+        onClick={props.onClick}
+        {...(props.help ? tip.handlers : {})}
+      >
+        {props.children}
+      </button>
+      {props.help ? <TipBubble tip={tip} text={props.help} /> : null}
+    </>
+  )
+}
+
 function Chips(props: { field: ChipField; onPress: (index: number, chip: Chip) => void }) {
   return (
     <div className="capa-pill-field" data-key="home_main_case_field">
@@ -52,20 +84,18 @@ function Chips(props: { field: ChipField; onPress: (index: number, chip: Chip) =
       </div>
       <div className="capa-pill-row" data-key="home_main_case_chips">
         {props.field.items.map((chip, index) => (
-          <button
+          <Pill
             key={chip.key}
-            type="button"
-            className="capa-pill"
-            data-key={chip.key}
-            data-kind={chip.painted ? 'primary' : 'secondary'}
-            data-dashed={chip.dashed || undefined}
+            dataKey={chip.key}
+            painted={chip.painted}
+            dashed={chip.dashed}
             disabled={chip.disabled}
-            title={chip.help}
+            help={chip.help}
             // 누르면 화면이 서버에 그린 짝을 다시 견주게 한다(지금 칩 콜백 — 낡은 칩 · 보관된 시나리오 · 새 공식버전 · 막힌 리비전).
             onClick={() => props.onPress(index, chip)}
           >
             {chip.text}
-          </button>
+          </Pill>
         ))}
       </div>
     </div>
@@ -112,18 +142,16 @@ function LineClassRow(props: { row: LineClass }) {
       </div>
       <div className="capa-pill-row" data-key="home_line_class_row" data-columns={row.columns ?? undefined}>
         {row.items.map((item, index) => (
-          <button
+          <Pill
             key={item.group}
-            type="button"
-            className="capa-pill"
-            data-key={`home_line_class_group_${index}`}
-            data-kind={item.painted ? 'primary' : 'secondary'}
+            dataKey={`home_line_class_group_${index}`}
+            painted={item.painted}
             disabled={item.disabled}
-            title={item.help ?? undefined}
+            help={item.help}
             onClick={() => press(index)}
           >
             {item.group}
-          </button>
+          </Pill>
         ))}
       </div>
     </div>

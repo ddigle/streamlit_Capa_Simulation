@@ -91,7 +91,7 @@
   font-size: var(--st-font-sizes-md);
 }
 
-/* ---------------------------------------------------------------- 풍선(help=) */
+/* ---------------------------------------------------------------- 풍선(help=) — 표지 · 감싼 칸만, 풍선 상자는 공용 풍선 부품(ui/tip.css) */
 .stl-help,
 .stl-tipwrap {
   position: relative;
@@ -106,50 +106,8 @@
 .stl-help {
   color: var(--capa-text-muted);
 }
-.stl-help-mark {
-  display: inline-flex;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  cursor: help;
-}
-.stl-help-mark:focus-visible {
-  outline: 2px solid var(--st-primary-color);
-  border-radius: 50%;
-}
 .stl-help .capa-icon {
   font-size: var(--st-font-sizes-md);
-}
-.stl-tip {
-  position: absolute;
-  z-index: 40;
-  left: 0;
-  top: calc(100% + 6px);
-  width: max-content;
-  max-width: 320px;
-  padding: 8px 10px;
-  border: 1px solid var(--st-border-color);
-  border-radius: 6px;
-  background: var(--st-secondary-background-color);
-  color: var(--st-text-color);
-  box-shadow: 0 4px 16px var(--capa-nav-shadow);
-  font-size: var(--st-font-sizes-sm);
-  font-weight: 400;
-  line-height: 1.45;
-  white-space: normal;
-  text-align: left;
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.1s;
-}
-.stl-help:hover > .stl-tip,
-.stl-help:focus-within > .stl-tip,
-.stl-tipwrap:hover > .stl-tip,
-.stl-tipwrap:focus-within > .stl-tip {
-  visibility: visible;
-  opacity: 1;
 }
 
 /* ---------------------------------------------------------------- 고르기 줄(segmented_control) */

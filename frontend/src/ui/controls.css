@@ -385,7 +385,7 @@
   color: var(--st-yellow-text-color);
 }
 
-/* 풍선(help=) — 물음표 아이콘에 올리거나 초점을 주면 뜬다. */
+/* 풍선(help=) 표지 — 물음표 아이콘. 풍선 상자는 공용 풍선 부품(tip.css)이 그린다. */
 .st-help {
   position: relative;
   display: inline-flex;
@@ -398,29 +398,6 @@
 }
 .st-help .capa-icon {
   font-size: var(--st-font-sizes-md);
-}
-.st-help-bubble {
-  position: fixed;
-  z-index: 45;
-  width: max-content;
-  max-width: min(400px, calc(100vw - 32px));
-  padding: 10px 12px;
-  border-radius: var(--st-base-radius);
-  background: var(--capa-surface);
-  color: var(--capa-text);
-  border: 1px solid var(--st-border-color);
-  box-shadow: 0 6px 18px var(--capa-nav-shadow);
-  font-size: var(--st-font-sizes-sm);
-  font-weight: 400;
-  text-align: left;
-  white-space: normal;
-  cursor: auto;
-}
-.st-help-bubble .capa-markdown > :first-child {
-  margin-top: 0;
-}
-.st-help-bubble .capa-markdown > :last-child {
-  margin-bottom: 0;
 }
 
 /* 점선 자리(module_slot.slot_html) — 아직 없는 화면 · 칸이 들어올 자리. */

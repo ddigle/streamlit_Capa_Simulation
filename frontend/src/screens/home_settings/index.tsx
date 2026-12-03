@@ -14,6 +14,7 @@ import type { Source } from '../../api/queries.ts'
 import { PageBoxSlotContext } from '../../shell/slots.tsx'
 import { useApp } from '../../state/app.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { TipBubble, useTip } from '../../ui/Tip.tsx'
 import { refusalText, settingsKey, useHomeSettings, useHomeSettingsBox, type SettingsData, type Toggles } from './api.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { CasesTab } from './CasesTab.tsx'
@@ -63,6 +64,8 @@ export function HomeSettingsBox(props: BoxProps) {
     if (stopped && open) closeHomeSettings()
   }, [stopped, open])
   const tip = stopped ? (serverStopped ?? texts?.stopped_help ?? '') : pending ? (texts?.pending_help ?? '') : (texts?.box_help ?? '')
+  // 상자 단추 풍선 — 지금 st.button(help=) 풍선과 같은 공용 풍선 부품(마우스 1초 · 초점 0.8초, 맨 글).
+  const boxTip = useTip('center')
   const box = (
     <div className="hs-settings-box" data-key={`sidebar_dialog_box_home_settings${pending ? '_pending' : ''}`} data-pending={pending || undefined}>
       <button
@@ -70,14 +73,16 @@ export function HomeSettingsBox(props: BoxProps) {
         className="hs-settings-button"
         data-testid="home-settings-open"
         disabled={stopped}
-        title={tip || undefined}
+        aria-describedby={tip ? boxTip.id : undefined}
         aria-haspopup="dialog"
         onClick={() => openHomeSettings()}
+        {...(tip ? boxTip.handlers : {})}
       >
         <Icon name="settings" />
         <span className="hs-settings-label">{texts?.title ?? BOX_TITLE}</span>
         {stopped ? null : <span className="hs-settings-mark" aria-hidden="true">⇕</span>}
       </button>
+      {tip ? <TipBubble tip={boxTip} text={tip} /> : null}
     </div>
   )
   return (
