@@ -473,8 +473,10 @@ def _figure_long(spec: fp_registry.BlockSpec, payload: Any, shape: Mapping[str, 
 
 def _vega_spec(spec: fp_registry.BlockSpec, payload: Any) -> Any:
     """Altair 그림 덩이(`api.vega_charts.altair_payload` — 명세 · 자료 이름 → 행)를
-    지금 앱 그림 칸과 같은 견줄 값으로. 테마 설정 · 표지는 지금 앱 그림 칸 명세에 없어
-    (브라우저가 깐다) 견주지 않는다."""
+    지금 앱 그림 칸과 같은 견줄 값으로. 테마 설정 · 부름 꼴 · 표지는 지금 앱 그림 칸 명세에 없어
+    (브라우저가 깐다) 여기서 견주지 않는다 — `tests/test_web_vega_charts.py` 가 지금 앱
+    브라우저에서 받아 적은 고정 사본(`fixtures/web_figures/streamlit_vega_embed.json`)과 두
+    테마로 견준다."""
     if not isinstance(payload, Mapping) or not isinstance(payload.get("spec"), Mapping):
         raise ContractError(f"{spec.id}: vega_spec 은 그림 덩이(spec · datasets)에만 쓴다")
     return fp_core.vega_value(payload["spec"], payload.get("datasets") or {})

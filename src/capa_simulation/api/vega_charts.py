@@ -158,8 +158,10 @@ def _theme_config(
 # 가용설비 Summary › Main 주차 막대). 색은 색 토큰 모듈(`design/tokens.STREAMLIT_CHART_THEMES` —
 # Plotly 견본과 같은 Streamlit 프런트 값, 색은 그 모듈에만)에서 읽는다: 바탕 · 제목 색 · 범주 색은
 # config.toml 의 backgroundColor · textColor · chartCategoricalColors(시험이 맞댄다), 회색
-# 둘(gray70 = faded · gray30 = grid)과 발산 · 연속 색은 Streamlit 기본값이다. Streamlit 을 올리면
-# 다시 떠서 견준다.
+# 둘(gray70 = faded · gray30 = grid)과 발산 · 연속 색은 Streamlit 기본값이다. 설정 잎 전부 · 아래
+# 여백 · 부름 꼴은 지금 앱 브라우저에서 받아 적은 고정 사본
+# (`tests/fixtures/web_figures/streamlit_vega_embed.json`)과 시험이 견준다 — Streamlit 판이나
+# config.toml 테마 표가 바뀌면 그 시험이 멈추고, 다시 떠서 맞춘다.
 def _streamlit_config(mode: str) -> dict[str, Any]:
     from capa_simulation.design.tokens import STREAMLIT_CHART_THEMES
 

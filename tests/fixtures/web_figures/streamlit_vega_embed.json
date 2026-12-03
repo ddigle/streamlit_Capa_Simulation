@@ -1,0 +1,438 @@
+{
+ "_source": "지금 앱 브라우저가 vega-embed 에 넘긴 Altair 그림 설정 — Streamlit 1.63 프런트(ArrowVegaLiteChart)가 .streamlit/config.toml 두 테마로 깐 명세 설정(spec.config) · 아래 여백(spec.padding) · 부름 꼴(options)을 합성 표본 사본의 가용설비 현황 Summary 주차 막대(그림 명세에 자체 config 없음)에서 머리 없는 Chrome 으로 받아 적었다(조각의 vega-embed 부름 자리를 길목에서 고쳐 넘기는 값을 남김 — 함수 값은 {\"$function\": true}). 손으로 고치지 않는다. Streamlit 판이나 config.toml 테마 표가 바뀌면 지금 앱을 띄워 다시 받아 적는다.",
+ "streamlit": "1.63.0",
+ "theme_settings": {
+  "theme": {
+   "primaryColor": "#0F766E",
+   "backgroundColor": "#F7F8FA",
+   "secondaryBackgroundColor": "#FFFFFF",
+   "textColor": "#18181B",
+   "borderColor": "#DDE0E5",
+   "grayColor": "#646973",
+   "dataframeBorderColor": "#DDE0E5",
+   "dataframeHeaderBackgroundColor": "#E4E7EB",
+   "chartCategoricalColors": [
+    "#3F3F46",
+    "#71717A",
+    "#A1A1AA",
+    "#D4D4D8"
+   ],
+   "baseRadius": "8px",
+   "buttonRadius": "8px",
+   "showWidgetBorder": true,
+   "showSidebarBorder": true,
+   "baseFontSize": 14,
+   "baseFontWeight": 400,
+   "headingFont": "Noto Sans KR, Malgun Gothic, 'Apple SD Gothic Neo', sans-serif",
+   "headingFontSizes": [
+    "30px",
+    "24px",
+    "19px",
+    "16px",
+    "14px",
+    "13px"
+   ],
+   "headingFontWeights": [
+    650,
+    650,
+    600,
+    600,
+    600,
+    600
+   ],
+   "linkUnderline": false,
+   "greenColor": "#0B5A54",
+   "greenBackgroundColor": "#E3EFEE",
+   "blueColor": "#1D4ED8",
+   "blueBackgroundColor": "#E5E9F7",
+   "orangeColor": "#B45309",
+   "orangeBackgroundColor": "#F6EBDC",
+   "yellowColor": "#B45309",
+   "yellowBackgroundColor": "#F6EBDC",
+   "redColor": "#E11D48",
+   "redBackgroundColor": "#FFE4E6"
+  },
+  "theme.dark": {
+   "primaryColor": "#2DD4BF",
+   "backgroundColor": "#131316",
+   "secondaryBackgroundColor": "#1C1C21",
+   "textColor": "#E9E9EC",
+   "borderColor": "#35353E",
+   "grayColor": "#9B9BA6",
+   "dataframeBorderColor": "#35353E",
+   "dataframeHeaderBackgroundColor": "#2B2B33",
+   "chartCategoricalColors": [
+    "#D4D4D8",
+    "#A1A1AA",
+    "#71717A",
+    "#52525B"
+   ],
+   "greenColor": "#7FD8C9",
+   "greenBackgroundColor": "#17322F",
+   "blueColor": "#9DB8FF",
+   "blueBackgroundColor": "#1B2340",
+   "orangeColor": "#F0B37A",
+   "orangeBackgroundColor": "#33271A",
+   "yellowColor": "#F0B37A",
+   "yellowBackgroundColor": "#33271A",
+   "redColor": "#FB7185",
+   "redBackgroundColor": "#3D1A22"
+  }
+ },
+ "light": {
+  "config": {
+   "font": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+   "background": "#F7F8FA",
+   "fieldTitle": "verbal",
+   "autosize": {
+    "type": "fit",
+    "contains": "padding"
+   },
+   "title": {
+    "align": "left",
+    "anchor": "start",
+    "color": "#18181B",
+    "titleFontStyle": "normal",
+    "fontWeight": 600,
+    "fontSize": 14,
+    "orient": "top",
+    "offset": 26
+   },
+   "header": {
+    "titleFontWeight": 400,
+    "titleFontSize": 14,
+    "titleColor": "#808495",
+    "titleFontStyle": "normal",
+    "labelFontSize": 10.5,
+    "labelFontWeight": 400,
+    "labelColor": "#808495",
+    "labelFontStyle": "normal"
+   },
+   "axis": {
+    "labelFontSize": 10.5,
+    "labelFontWeight": 400,
+    "labelColor": "#808495",
+    "labelFontStyle": "normal",
+    "titleFontWeight": 400,
+    "titleFontSize": 12.25,
+    "titleColor": "#808495",
+    "titleFontStyle": "normal",
+    "ticks": false,
+    "gridColor": "#e6eaf1",
+    "domain": false,
+    "domainWidth": 1,
+    "domainColor": "#e6eaf1",
+    "labelFlush": true,
+    "labelFlushOffset": 1,
+    "labelBound": false,
+    "labelLimit": 100,
+    "titlePadding": 14,
+    "labelPadding": 14,
+    "labelSeparation": 3.5,
+    "labelOverlap": true
+   },
+   "legend": {
+    "labelFontSize": 12.25,
+    "labelFontWeight": 400,
+    "labelColor": "#808495",
+    "titleFontSize": 12.25,
+    "titleFontWeight": 400,
+    "titleFontStyle": "normal",
+    "titleColor": "#808495",
+    "titlePadding": 3.5,
+    "labelPadding": 14,
+    "columnPadding": 7,
+    "rowPadding": 3.5,
+    "padding": 7,
+    "symbolStrokeWidth": 3.5
+   },
+   "range": {
+    "category": [
+     "#3F3F46",
+     "#71717A",
+     "#A1A1AA",
+     "#D4D4D8"
+    ],
+    "diverging": [
+     "#7d353b",
+     "#bd4043",
+     "#ff4b4b",
+     "#ff8c8c",
+     "#ffc7c7",
+     "#a6dcff",
+     "#60b4ff",
+     "#1c83e1",
+     "#0054a3",
+     "#004280"
+    ],
+    "ramp": [
+     "#e4f5ff",
+     "#c7ebff",
+     "#a6dcff",
+     "#83c9ff",
+     "#60b4ff",
+     "#3d9df3",
+     "#1c83e1",
+     "#0068c9",
+     "#0054a3",
+     "#004280"
+    ],
+    "heatmap": [
+     "#e4f5ff",
+     "#c7ebff",
+     "#a6dcff",
+     "#83c9ff",
+     "#60b4ff",
+     "#3d9df3",
+     "#1c83e1",
+     "#0068c9",
+     "#0054a3",
+     "#004280"
+    ]
+   },
+   "view": {
+    "columns": 1,
+    "strokeWidth": 0,
+    "stroke": "transparent",
+    "continuousHeight": 306.25,
+    "continuousWidth": 350
+   },
+   "concat": {
+    "columns": 1
+   },
+   "facet": {
+    "columns": 1
+   },
+   "mark": {
+    "tooltip": {
+     "content": "encoding"
+    },
+    "color": "#3F3F46"
+   },
+   "bar": {
+    "binSpacing": 3.5,
+    "discreteBandSize": {
+     "band": 0.85
+    }
+   },
+   "axisDiscrete": {
+    "grid": false
+   },
+   "axisXPoint": {
+    "grid": false
+   },
+   "axisTemporal": {
+    "grid": false
+   },
+   "axisXBand": {
+    "grid": false
+   }
+  },
+  "padding": {
+   "bottom": 20
+  },
+  "options": {
+   "ast": true,
+   "expr": {
+    "operator": {
+     "$function": true
+    },
+    "parameter": {
+     "$function": true
+    },
+    "event": {
+     "$function": true
+    },
+    "handler": {
+     "$function": true
+    },
+    "encode": {
+     "$function": true
+    }
+   },
+   "tooltip": {
+    "disableDefaultStyle": true
+   },
+   "defaultStyle": false,
+   "actions": false
+  }
+ },
+ "dark": {
+  "config": {
+   "font": "\"Source Sans\", sans-serif, \"Source Sans\", sans-serif",
+   "background": "#131316",
+   "fieldTitle": "verbal",
+   "autosize": {
+    "type": "fit",
+    "contains": "padding"
+   },
+   "title": {
+    "align": "left",
+    "anchor": "start",
+    "color": "#E9E9EC",
+    "titleFontStyle": "normal",
+    "fontWeight": 600,
+    "fontSize": 14,
+    "orient": "top",
+    "offset": 26
+   },
+   "header": {
+    "titleFontWeight": 400,
+    "titleFontSize": 14,
+    "titleColor": "#e6eaf1",
+    "titleFontStyle": "normal",
+    "labelFontSize": 10.5,
+    "labelFontWeight": 400,
+    "labelColor": "#e6eaf1",
+    "labelFontStyle": "normal"
+   },
+   "axis": {
+    "labelFontSize": 10.5,
+    "labelFontWeight": 400,
+    "labelColor": "#e6eaf1",
+    "labelFontStyle": "normal",
+    "titleFontWeight": 400,
+    "titleFontSize": 12.25,
+    "titleColor": "#e6eaf1",
+    "titleFontStyle": "normal",
+    "ticks": false,
+    "gridColor": "#31333F",
+    "domain": false,
+    "domainWidth": 1,
+    "domainColor": "#31333F",
+    "labelFlush": true,
+    "labelFlushOffset": 1,
+    "labelBound": false,
+    "labelLimit": 100,
+    "titlePadding": 14,
+    "labelPadding": 14,
+    "labelSeparation": 3.5,
+    "labelOverlap": true
+   },
+   "legend": {
+    "labelFontSize": 12.25,
+    "labelFontWeight": 400,
+    "labelColor": "#e6eaf1",
+    "titleFontSize": 12.25,
+    "titleFontWeight": 400,
+    "titleFontStyle": "normal",
+    "titleColor": "#e6eaf1",
+    "titlePadding": 3.5,
+    "labelPadding": 14,
+    "columnPadding": 7,
+    "rowPadding": 3.5,
+    "padding": 7,
+    "symbolStrokeWidth": 3.5
+   },
+   "range": {
+    "category": [
+     "#D4D4D8",
+     "#A1A1AA",
+     "#71717A",
+     "#52525B"
+    ],
+    "diverging": [
+     "#7d353b",
+     "#bd4043",
+     "#ff4b4b",
+     "#ff8c8c",
+     "#ffc7c7",
+     "#a6dcff",
+     "#60b4ff",
+     "#1c83e1",
+     "#0054a3",
+     "#004280"
+    ],
+    "ramp": [
+     "#004280",
+     "#0054a3",
+     "#0068c9",
+     "#1c83e1",
+     "#3d9df3",
+     "#60b4ff",
+     "#83c9ff",
+     "#a6dcff",
+     "#c7ebff",
+     "#e4f5ff"
+    ],
+    "heatmap": [
+     "#004280",
+     "#0054a3",
+     "#0068c9",
+     "#1c83e1",
+     "#3d9df3",
+     "#60b4ff",
+     "#83c9ff",
+     "#a6dcff",
+     "#c7ebff",
+     "#e4f5ff"
+    ]
+   },
+   "view": {
+    "columns": 1,
+    "strokeWidth": 0,
+    "stroke": "transparent",
+    "continuousHeight": 306.25,
+    "continuousWidth": 350
+   },
+   "concat": {
+    "columns": 1
+   },
+   "facet": {
+    "columns": 1
+   },
+   "mark": {
+    "tooltip": {
+     "content": "encoding"
+    },
+    "color": "#D4D4D8"
+   },
+   "bar": {
+    "binSpacing": 3.5,
+    "discreteBandSize": {
+     "band": 0.85
+    }
+   },
+   "axisDiscrete": {
+    "grid": false
+   },
+   "axisXPoint": {
+    "grid": false
+   },
+   "axisTemporal": {
+    "grid": false
+   },
+   "axisXBand": {
+    "grid": false
+   }
+  },
+  "padding": {
+   "bottom": 20
+  },
+  "options": {
+   "ast": true,
+   "expr": {
+    "operator": {
+     "$function": true
+    },
+    "parameter": {
+     "$function": true
+    },
+    "event": {
+     "$function": true
+    },
+    "handler": {
+     "$function": true
+    },
+    "encode": {
+     "$function": true
+    }
+   },
+   "tooltip": {
+    "disableDefaultStyle": true
+   },
+   "defaultStyle": false,
+   "actions": false
+  }
+ }
+}
