@@ -842,3 +842,10 @@
   font-size: var(--st-font-sizes-sm);
   line-height: 1.5;
 }
+
+/* 머리 줄 아래 비활성 층 경고 — 지금 본문 st.warning 꼴(안 여백 14px · 글 1rem · 줄 1.5). 팝업 안 stlike 알림보다 크다. */
+.eqm-inactive .stl-notice {
+  padding: 14px;
+  font-size: var(--st-font-sizes-md);
+  line-height: 1.5;
+}

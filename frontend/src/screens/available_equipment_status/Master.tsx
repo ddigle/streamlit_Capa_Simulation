@@ -674,7 +674,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       {/* 비활성 층으로 옮긴 호기 — 막지 않는 경고(지금 _render_notices 의 inactive_floor_warnings · st.warning 아이콘 block).
           이름 · 사유는 쓴 글자 그대로(지금 마크다운 막음 뒤 보이는 글). */}
       {(marks?.inactive ?? []).map((text, index) => (
-        <div key={index} data-testid="equipment_master_inactive_warning">
+        <div key={index} className="eqm-inactive" data-testid="equipment_master_inactive_warning">
           <Notice kind="warning" icon="block">
             {text}
           </Notice>
