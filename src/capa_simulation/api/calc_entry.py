@@ -180,16 +180,22 @@ def _ensure_bootstrapped(database: str) -> None:
         _BOOTSTRAPPED.add(database)
 
 
-def latest_official(database: str) -> tuple[str, int] | None:
-    """최신 공식버전(리비전 id, 번호) — 30초에 한 번만 저장소를 본다."""
+def latest_official_release(database: str) -> Any | None:
+    """최신 공식버전 발행 기록 — 30초에 한 번만 저장소를 본다. 머리 띠 · 첫 접속 기본값
+    (`latest_official`)과 HOME 주요 Case 공식 칩이 같은 칸을 읽는다(지금 앱 두 자리가 입장 요약의
+    같은 세션 값 `latest_official_identity` 를 읽는 것과 같다 — 서로 다른 말을 하지 않는다)."""
     from capa_simulation.persistence.cache import get_scenario_repository
 
-    def load() -> tuple[str, int] | None:
-        release = get_scenario_repository(database).latest_official_release()
-        return None if release is None else (release.revision_id, int(release.release_no))
+    def load() -> Any | None:
+        return get_scenario_repository(database).latest_official_release()
 
-    value: tuple[str, int] | None = _RECHECK.get((database, "official"), load)
-    return value
+    return _RECHECK.get((database, "official"), load)
+
+
+def latest_official(database: str) -> tuple[str, int] | None:
+    """최신 공식버전(리비전 id, 번호) — 30초에 한 번만 저장소를 본다(`latest_official_release`)."""
+    release = latest_official_release(database)
+    return None if release is None else (str(release.revision_id), int(release.release_no))
 
 
 def _latest_revision_no(database: str, scenario_id: str) -> int | None:

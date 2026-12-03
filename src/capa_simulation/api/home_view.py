@@ -1022,12 +1022,12 @@ def build_figures(
 
 # --------------------------------------------------------------------------- 사이드바 재료
 def _official_identity(database: str) -> Any:
-    """칩 재료 공식버전 — 지금 앱은 입장 요약이 세션에 둔 값(`latest_official_identity`)을 쓴다.
-    새 서버는 저장소의 최신 공식버전(30초 확인 주기와 같은 값)을 같은 꼴로 짓는다."""
+    """칩 재료 공식버전 — 지금 앱은 입장 요약이 세션에 둔 값(`latest_official_identity` — 머리 띠
+    「공식 vN」 과 같은 값)을 쓴다. 새 서버는 머리 띠가 읽는 같은 30초 확인 칸
+    (`calc_entry.latest_official_release`)을 같은 꼴로 짓는다."""
     from capa_simulation.components.intro_summary import OfficialIdentity
-    from capa_simulation.persistence.cache import get_scenario_repository
 
-    release = get_scenario_repository(database).latest_official_release()
+    release = calc_entry.latest_official_release(database)
     if release is None:
         return None
     return OfficialIdentity(**{name: getattr(release, name) for name in OfficialIdentity._fields})
