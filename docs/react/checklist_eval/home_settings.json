@@ -2,12 +2,11 @@
  "about": "React 판 점검표 처분 기록 — HOME 설정 갈래(rs-home-settings, 2026-12-02). home.json 604 항목 가운데 「HOME 설정」 팝업 · 공용 설정 시험(파일 13개 전부 + home_page · grade_ui_calc · page_tabs · process_field 에서 설정 낱말로 고른 것)만 처분한다. 갈래 뜻: 통과(근거로 확인) · 부분 · 실패 · 장치(Streamlit 장치 — React 에 같은 장치가 없어 해당 없음) · 가정(Q9 등 권장안으로 바꾼 동작) · 다른 화면(HOME 보기 갈래) · 코드(지었으나 따로 확인 안 함). 처분은 손 규칙(이름 조각 · 낱말)으로 짓고 장치 · 통과 · 코드 줄은 한 번 훑어 고쳤다 — 항목마다 따로 재현하지는 않았다.",
  "scope": "HOME 설정 몫 214항목(home.json 604 가운데)",
  "summary": {
-  "통과": 30,
+  "통과": 31,
   "코드": 56,
   "가정": 11,
   "장치": 63,
-  "다른 화면": 53,
-  "부분": 1
+  "다른 화면": 53
  },
  "rows": [
   {
@@ -1237,11 +1236,11 @@
   },
   {
    "owner": "home_settings",
-   "evidence": "지문",
+   "evidence": "서버 시험 근거(브라우저 장면 없음 — 창구 실제 요청) tests/test_web_home_scenes.py::test_a_stored_half_step_threshold_opens_whole_and_saves_as_it",
    "id": "test_threshold_editor::test_a_stored_half_step_threshold_opens_as_its_whole_percent_and_saves_as_it",
    "confidence": "하",
-   "verdict": "부분",
-   "note": "칸 값 = home_preference._cell_percent 그대로(지문 같음) — 반 칸 저장본 장면은 따로 재현 안 함",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 옛 관례 반 칸(1.095 · 0.995 · 26.02 1.195)을 저장소 SQL 로 넣으면 「HOME 설정」 창구가 칸 110 · 100 · 26.02 120 · 캡션 「확보 110% · 경고 100%」, 손대지 않은 저장은 unchanged(버전 1 · 1.095 그대로), 경고 99 로 고친 저장은 버전 2 · 1.1 · 0.99 · 월 1.2(손대지 않은 칸도 T/100 — 지금 앱 저장소로 다시 읽음)",
    "sentence": "옛 관례로 반 칸 낮춰 저장한 1.095·0.995·1.195 는 칸에 110·100·120 으로 서고, 다른 칸을 고쳐 저장하면 손대지 않은 칸도 정수 % 의 T/100 으로 저장된다(2026-11-01 사용자 결정 — 판정은 그대로다). 아무것도 고치지 않은 저장은 같은 기준이라 쓰"
   },
   {

@@ -3,13 +3,13 @@
  "scope": "HOME 604항목 전부",
  "summary": {
   "다른 화면": 438,
-  "부분": 28,
+  "통과": 109,
   "장치": 37,
-  "통과": 86,
   "장면": 11,
   "미확인": 3,
+  "코드": 3,
   "해당 없음": 1,
-  "코드": 3
+  "부분": 5
  },
  "rows": [
   {
@@ -113,11 +113,11 @@
   },
   {
    "owner": "home",
-   "evidence": "코드",
+   "evidence": "브라우저 장면 worklog react-trial/w7-partial-home/out/scene-card.json · worklog react-trial/w7-partial-home/out/scene-card-nd-dk.json(좁은 창 390 · 어둠) R1(도구 worklog react-trial/w7-partial-home/tools/scenes.py --scene card · run_scene.sh(seed.py — 합성 표본 사본을 새 서버 창구로 차림) · 그림 scratchpad react-trial/w7-partial-home/card-folded-back.png · scratchpad react-trial/w7-partial-home/card-open-back.png)",
    "id": "test_app_navigation::test_a_tab_scoped_card_remembers_its_state_across_a_page_round_trip",
    "confidence": "상",
-   "verdict": "부분",
-   "note": "부분 — 카드 펼침은 화면 값 칸(card.home — 처음 펼침) · 탭 왕복 펼침 기억은 눌러 보지 않음",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 「LOB 표시 조건」 카드가 처음 펼친 채 → 접고 시나리오 관리를 다녀오면(그동안 카드는 보이지 않음) 접힌 채 → 다시 펴고 다녀오면 펼친 채(넓은 창 · 좁은 창 390 어둠 같음, 콘솔 오류 0). 펼침은 화면 값 칸 card.home(탭을 옮겨도 남음 — 지금 기억 칸 remembered_box_key 와 같은 뜻). 전: 탭 왕복 펼침 기억은 눌러 보지 않음",
    "sentence": "HOME 에만 서는 `LOB 표시 조건` 카드는 **기억 칸**이 없으면 왕복할 때마다 기본값으로 돌아간다."
   },
   {
@@ -266,11 +266,11 @@
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "브라우저 장면 worklog react-trial/w7-partial-home/out/scene-chips.json R2a · R2b · R2c(도구 worklog react-trial/w7-partial-home/tools/scenes.py --scene chips · run_scene.sh(seed.py — 합성 표본 사본을 새 서버 창구로 차림) · 그림 scratchpad react-trial/w7-partial-home/chips-case1.png · scratchpad react-trial/w7-partial-home/chips-case2-settings.png) · 서버 시험 tests/test_web_home_scenes.py::test_the_official_chip_reads_the_same_checked_official_as_the_header",
    "id": "test_app_navigation::test_the_home_main_case_chips_follow_the_real_official_check",
    "confidence": "하",
-   "verdict": "부분",
-   "note": "부분 — 칩 공식버전은 저장소 최신 공식버전(입장 요약 세션 값 대신) · slot_chips 그대로",
+   "verdict": "통과",
+   "note": "통과 — 7차 고침 046512d6: 공식 칩 재료가 머리 띠 「공식 vN」 과 같은 30초 확인 칸(calc_entry.latest_official_release)이다 — 지금 앱 두 자리가 입장 요약의 같은 세션 값을 읽는 것과 같음(전에는 칩만 저장소 최신 공식버전이라 새 공식버전 뒤 30초 안 칩 v2 ↔ 머리 띠 v1 — 서버 시험이 고침 앞에서 짐). 장면: 새 세션은 공식 칩만 칠함 · Case1 누름 → 그 리비전(사이드바 칸 「DEMO 증설안 W7 · r1」) · Case1 칠함 · 공식 칩 풀림 · 켠 EDP 는 기본값으로 · 미지정 Case2 누름 → 「HOME 설정」 「비교 · 주요 Case」 탭",
    "sentence": "실제 `app.py` 배선 — 입장 화면 요약의 공식버전 확인 → HOME 제목 줄 칩 → 사이드바 불러오기."
   },
   {
@@ -968,11 +968,11 @@
   },
   {
    "owner": "home",
-   "evidence": "브라우저",
+   "evidence": "브라우저 장면 worklog react-trial/w7-partial-home/out/scene-chips.json R3(도구 worklog react-trial/w7-partial-home/tools/scenes.py --scene chips · run_scene.sh(seed.py — 합성 표본 사본을 새 서버 창구로 차림) · 그림 scratchpad react-trial/w7-partial-home/chips-case1.png) · 서버 시험 tests/test_web_home_scenes.py::test_a_loaded_revision_brings_its_preset_conditions_and_keeps_its_legacy_thresholds",
    "id": "test_e2e_scenario_switch::test_the_preset_owned_conditions_come_back_from_the_loaded_revision",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 조회기간 · 공정 선택은 그 리비전 프리셋(서버) · 레거시 판정 기준 두 값은 리비전 저장 몫",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 프리셋이 다른 리비전(조회기간 27.01–27.06 · 공정 셋 · 옛 판정 기준 1.2 · 1.05)을 불러오면(Case1 칩 — 사이드바 「불러오기」 와 같은 activation · activate 길) 첫 요청이 그 프리셋 조회기간 · 포함 목록 비움(서버가 프리셋 값으로 풂)이고 공정 필터 「3 / …」 — 앱 기본 조회기간으로 떨어지지 않음. 화면이 없는 옛 판정 기준 두 값은 그 탭이 새 리비전을 저장해도 불러온 프리셋 값 그대로 실림(지금 앱 세션 칸이 올렸다 다시 싣는 값과 같음 — 서버 시험, 지금 앱 저장소로 다시 읽음)",
    "sentence": "조회기간·판정 기준·공정 선택은 **불러온 리비전의 프리셋**에서 온다."
   },
   {
@@ -1454,11 +1454,11 @@
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험 tests/test_web_home_scenes.py::test_a_vanished_revision_and_a_missing_official_lock_their_chips · 브라우저 장면 worklog react-trial/w7-partial-home/out/scene-stopped.json · worklog react-trial/w7-partial-home/out/scene-stopped-nd-dk.json(좁은 창 390 · 어둠) R4(도구 worklog react-trial/w7-partial-home/tools/scenes.py --scene stopped · run_scene.sh(seed.py — 합성 표본 사본을 새 서버 창구로 차림) · 그림 scratchpad react-trial/w7-partial-home/stopped-stopped.png)",
    "id": "test_home_main_case_chips::test_a_vanished_revision_and_a_missing_official_lock_their_chips",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — slot_chips 잠금 그대로",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: Case2 가 사라진 리비전을 가리키면 칩이 잠기고 풍선 「Case2 · 리비전 없음 — HOME 설정 → 비교 · 주요 Case 탭에서 다시 지정」(점선 아님 — 브라우저 title · disabled), 공식버전 없는 저장소(시나리오 하나)에서 공식 칩 「공식」 잠김 · 풍선 「공식버전 없음」(서버 창구)",
    "sentence": "가리키던 리비전이 없으면 그 칩을 잠그고 다시 지정하라고 한다. 공식버전이 없어도 잠근다."
   },
   {
@@ -1508,11 +1508,11 @@
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험 근거(브라우저 장면 없음 — 창구 실제 요청) tests/test_web_home_scenes.py::test_painting_needs_the_same_revision_and_otherwise_says_outside_the_slots",
    "id": "test_home_main_case_chips::test_painting_needs_the_same_revision_and_otherwise_says_outside_the_slots",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — slot_chips · outside_slots 그대로(칠할 기준 = 연 저장 리비전)",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 「HOME 설정」 창구로 Case1 = 증설안 옛 리비전 → 칩 확인 창구 load → 그 리비전으로 연 화면에서 Case1 칠함 · 「슬롯 밖」 없음 → 다른 세션이 Case1 을 같은 시나리오 새 리비전으로 바꾼 뒤 같은 리비전 요청은 칩 셋 모두 안 칠함 · 이름 줄 「슬롯 밖」(카드 덩이 items 에도 — 지문 home/card.view 가 그 글 차례를 견줌). 칠함 → data-kind 그림은 브라우저 장면 chips R2b 가 봄",
    "sentence": "같은 시나리오라도 리비전이 다르면 칠하지 않고, 칩 줄 끝에 「슬롯 밖」 한 마디가 선다."
   },
   {
@@ -1796,11 +1796,11 @@
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험 근거(브라우저 장면 없음 — 창구 실제 요청) tests/test_web_home_scenes.py::test_a_broken_securement_display_order_shows_an_error_instead_of_a_traceback",
    "id": "test_home_page::test_a_broken_securement_display_order_shows_an_error_instead_of_a_traceback",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 정렬이 같은 try 안(HM-01) · 깨진 규칙 장면은 돌려 보지 않음",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 검사 전에 저장된 대소문자 중복 정렬 규칙을 저장소에 바로 넣고 저장소 캐시를 새로 연 뒤 HOME 창구가 500 · traceback 이 아니라 200 + 멈춤 장면 HM-01(글에 「중복」) — 정렬이 BOOTSTRAP_ERRORS 경계 안",
    "sentence": "공정 옵션 정렬이 HOME 의 `BOOTSTRAP_ERRORS` 경계 안에 있어야 한다."
   },
   {
@@ -1823,38 +1823,38 @@
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험 근거(브라우저 장면 없음 — 창구 실제 요청) tests/test_web_home_scenes.py::test_a_comparison_revision_deleted_after_the_check_draws_without_gap",
    "id": "test_home_page::test_a_comparison_revision_deleted_after_the_check_draws_without_gap",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 같은 확인 · try 흐름(scenario_has_revision → load_scenario_plan)",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 비교 리비전 확인 뒤 계획을 읽는 순간 그 시나리오를 지우면(KeyError — BOOTSTRAP_ERRORS 안) HOME 창구가 멈추지 않고 LOB 그림이 GAP 주석 없이 선다",
    "sentence": "리비전을 확인한 뒤 계획을 읽기 전에 다른 세션이 그 시나리오를 지워도 HOME 은 GAP 없이 선다."
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험 근거(브라우저 장면 없음 — 창구 실제 요청) tests/test_web_home_scenes.py::test_a_comparison_revision_from_another_scenario_is_ignored",
    "id": "test_home_page::test_a_comparison_revision_from_another_scenario_is_ignored",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 같은 scenario_has_revision",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 브라우저가 든 비교 짝의 리비전이 남의 것(사라진 리비전)이면 조용히 비교를 끔 — 오류 없음 · GAP 주석 없음 · 덤벨 없음",
    "sentence": "세션에 남은 리비전이 남의 것이면 조용히 비교를 끈다. 화면이 멈추면 안 된다."
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험 근거(브라우저 장면 없음 — 창구 실제 요청) tests/test_web_home_scenes.py::test_a_comparison_scenario_newer_than_the_cached_list_is_kept",
    "id": "test_home_page::test_a_comparison_scenario_newer_than_the_cached_list_is_kept",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — _comparison_pair 가 캐시 목록 → DB 목록 차례로 봄",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 후보 목록 캐시를 채운 뒤 만든 시나리오(캐시에 없음을 단언)를 브라우저가 들면 DB 로 확인하고 남김(resolved 그 짝) · GAP 모두 감소. 캐시 목록만 믿는 흉내 고장에서 짐",
    "sentence": "비교 후보 목록은 캐시라 새로 만든 시나리오가 늦게 든다 — 그런 세션 값은 DB 로 확인하고 남긴다."
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험 근거(브라우저 장면 없음 — 창구 실제 요청) tests/test_web_home_scenes.py::test_a_comparison_scenario_removed_elsewhere_leaves_the_pair_and_locks_gap(보관 · 영구 삭제 둘)",
    "id": "test_home_page::test_a_comparison_scenario_removed_elsewhere_leaves_the_session_and_locks_gap",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 걷고 다시 심음(브라우저 값은 resolved 로 덮음)",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 비교 시나리오를 시나리오 관리 창구(보관 · 보관 뒤 영구 삭제)로 지우면 다음 HOME 요청이 브라우저가 든 짝을 걷고(resolved 빈 짝 — 화면 homeStore.absorb 가 「없음」 으로 덮음, home.test.ts) GAP 토글 잠김 · 풍선 GAP_LOCKED_HELP · GAP 주석 · 덤벨 없음. 처음 GAP 이 섰는지 먼저 단언",
    "sentence": "다른 곳(시나리오 관리)에서 비교 시나리오를 보관·영구 삭제하면 HOME 의 다음 회차가 세션의 비교 짝을 걷고 「GAP」 을 잠근다 — 「HOME 설정」 팝업을 열지 않아도."
   },
   {
@@ -1931,11 +1931,11 @@
   },
   {
    "owner": "home",
-   "evidence": "단위 시험",
+   "evidence": "화면 시험 frontend/src/screens/home/HomeHidden.test.tsx 「공정 필터 팝업 그룹 단추」(ProcessFilterDialog 를 그려 FRONT · 적용을 누름) · 서버 시험 tests/test_web_home_scenes.py::test_the_popup_group_buttons_carry_only_processes_of_this_period",
    "id": "test_home_page::test_a_process_group_button_leaves_processes_outside_this_period_as_they_were",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — applyDialogSelection(apply_dialog_selection 꼴, home.test.ts) · 공용 공정 보내기 없음",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 지금 시험 차림(숨은 FRONT 공정 · 숨은 PKG 공정 · 선택지 전부 + 숨은 켜진 공정)에서 팝업 창구 그룹 단추는 선택지 안 공정만(서버), 화면은 FRONT 누름 → 초안 「선택 1 / 4」 · 그룹 줄 FRONT · PKG 그대로 → 적용하면 판정 대상 [그 공정, 숨은 켜진 공정] · 공용 공정 값 [그 공정]. 숨은 공정을 버리는 흉내 고장에서 짐. 전: 「공용 공정 보내기 없음」 은 낡은 메모(publishFromHome 이 이미 붙어 있음)",
    "sentence": "그룹 단추는 이번 선택지(조회기간) 안 그 그룹 공정만 남긴다. 이번 기간에 보이지 않는 공정은 그룹에 들었든 아니든 지금 상태 그대로다 — 켜져 있던 것은 켜진 채(리비전 프리셋에 실린다), 꺼져 있던 그룹 공정은 꺼진 채다(`apply_dialog_selection`). 공용 공정 값에는 이번 선택지 안 것만 간다. 그룹 단추를 누른 뒤 다시 그려진 팝"
   },
   {
@@ -1949,11 +1949,11 @@
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험 근거(브라우저 장면 없음 — 창구 실제 요청) tests/test_web_home_scenes.py::test_a_removed_comparison_gives_way_to_the_shared_profile_in_the_same_request",
    "id": "test_home_page::test_a_removed_comparison_gives_way_to_the_shared_profile_in_the_same_run",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 걷은 요청에 공용 프로필을 심음",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 공용 비교 프로필을 「HOME 설정」 창구로 저장(2배 계획)한 뒤 브라우저가 든 비교 시나리오를 시나리오 관리 창구로 보관하면 같은 요청에서 공용 프로필 짝으로 섬(resolved 그 짝 · GAP 모두 감소)",
    "sentence": "걷은 회차에 공용 프로필이 다른 비교 대상을 가리키면 그 회차에 바로 그것으로 선다(새 세션과 같다)."
   },
   {
@@ -1976,11 +1976,11 @@
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "브라우저 장면 worklog react-trial/w7-partial-home/out/scene-stopped.json · worklog react-trial/w7-partial-home/out/scene-stopped-nd-dk.json(좁은 창 390 · 어둠) R13a · R13b(도구 worklog react-trial/w7-partial-home/tools/scenes.py --scene stopped · run_scene.sh(seed.py — 합성 표본 사본을 새 서버 창구로 차림) · 그림 scratchpad react-trial/w7-partial-home/stopped-stopped.png · scratchpad react-trial/w7-partial-home/stopped-stopped-again.png) · 서버 시험 tests/test_web_home_scenes.py::test_a_stopped_home_keeps_the_line_class_row_locked",
    "id": "test_home_page::test_a_stopped_home_keeps_the_line_class_row_locked_in_place",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — line_class(options=None) 모두 잠금 · 까닭 풍선(그룹 대응 있는 멈춤 장면은 돌려 보지 않음)",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 멈춘 회차(빈 제품타입 공식버전 · EDP 끔)에 「라인 그룹」 줄이 칩 줄과 토글 사이 같은 자리(칩 줄에서 44.4px — 멈춤 두 번 같음)에 서고 FRONT · PKG 모두 잠김 · 칠함 없음 · 풍선 「계산이 멈춰 적용할 수 없습니다 — …」 · 공정 필터 칸 잠김. EDP 켬 → FRONT 누름(1 / 24) → EDP 끔(멈춤 — 잠김 · 칠함 없음) → EDP 켬이면 FRONT 다시 칠함 · 다시 누르면 누르기 전 값(22 / 24) — 멈춘 회차가 기준값을 지우지 않음. 전: 그룹 대응 있는 멈춤 장면은 돌려 보지 않음",
    "sentence": "계산이 멈춘 회차에도 「라인 그룹」 줄은 같은 자리에 잠긴 채 선다 — 대응이 있는 그룹 단추 모두 잠기고 풍선이 까닭(「HOME 설정」 상자와 같은 꼴)이다. 줄이 빠지면 아래 토글이 줄 높이만큼 움직인다(UI-PRF-03). 이번 선택지를 모르는 회차라 칠한 단추도 없고, 기준값도 건드리지 않는다 (칠한 단추가 없다고 지우지 않는다 — 계산이 돌아오면 "
   },
   {
@@ -1994,11 +1994,11 @@
   },
   {
    "owner": "home",
-   "evidence": "서버 시험",
+   "evidence": "서버 시험 근거(브라우저 장면 없음 — 창구 실제 요청) tests/test_web_home_scenes.py::test_a_stopped_home_still_offers_the_gap_toggle_when_the_comparison_stops_it",
    "id": "test_home_page::test_a_stopped_home_still_offers_the_gap_toggle_when_the_comparison_stops_it",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 멈춤 장면 카드에 GAP 토글(비교 계획 멈춤 장면은 돌려 보지 않음)",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 비교 계획에 빈 제품타입이 있는 시나리오를 브라우저가 든 비교 짝으로 GAP 을 켜면 HM-01(「제품타입이 비어」) 멈춤 장면 · 카드 GAP 토글은 켜진 채 풀림, GAP 을 끈 요청은 다시 섬(그림 · 오류 없음). 「HOME 설정」 상자 잠금은 화면이 error 덩이로 잠금(HomeSettingsBox stopped)",
    "sentence": "비교 시나리오 계획에 빈 제품타입이 있어 멈춘 회차에도 카드의 `GAP` 을 끌 수 있다."
   },
   {
@@ -2012,11 +2012,11 @@
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험 근거(브라우저 장면 없음 — 창구 실제 요청) tests/test_web_home_scenes.py::test_an_unreadable_process_group_profile_only_leaves_the_group_row_out",
    "id": "test_home_page::test_an_unreadable_process_group_profile_only_leaves_the_group_row_out",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 같은 try(읽기 실패면 줄만 빠짐)",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 대응을 저장해 그룹 줄 · 팝업 그룹 단추가 서는 것을 본 뒤 읽기를 duckdb.IOException 으로 바꾸면(실제로 불렸는지 셈) 카드 「라인 그룹」 줄 · 팝업 그룹 단추만 빠지고 화면 · 팝업은 멈추지 않음 · 오류 표지 없음(알림은 HM-02 · HM-04 그대로)",
    "sentence": "그룹 대응을 읽지 못하면 그룹 줄이 서지 않을 뿐이다 — 팝업은 멈추지 않고 오류 표지도 없다 (계산 밖 보기 보조, DB 를 못 읽으면 HOME 본문이 먼저 알린다). 사이드바 「라인 그룹」 줄도 같다 — 앱 전체 회차의 읽기가 실패하면 줄째 빠지고 HOME 은 그대로 선다."
   },
   {
@@ -2030,11 +2030,11 @@
   },
   {
    "owner": "home",
-   "evidence": "지문",
+   "evidence": "서버 시험 근거(브라우저 장면 없음 — 창구 실제 요청) tests/test_web_home_scenes.py::test_comparison_can_target_another_revision_of_the_same_scenario",
    "id": "test_home_page::test_comparison_can_target_another_revision_of_the_same_scenario",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 지문 GAP 판은 다른 시나리오 짝(같은 시나리오 다른 리비전은 돌려 보지 않음)",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 활성 공식 리비전 그대로 같은 시나리오의 새 리비전(계획 절반)을 비교 짝으로 들면 GAP 이 서고 모두 증가. 전: 지문 GAP 판은 다른 시나리오 짝뿐",
    "sentence": "리비전이 달라지며 계획이 얼마나 바뀌었는지가 비교의 중요한 쓰임이다."
   },
   {
@@ -2084,11 +2084,11 @@
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험 근거(브라우저 장면 없음 — 창구 실제 요청) tests/test_web_home_scenes.py::test_home_names_the_data_range_when_the_selection_is_outside_it",
    "id": "test_home_page::test_home_names_the_data_range_when_the_selection_is_outside_it",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 같은 글 짓기(데이터 범위) · 조회기간 밖 장면은 돌려 보지 않음",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 조회기간 2029-01–2029-03(데이터 밖)을 주면 422 거절이 아니라 고른 값 그대로(meta.period) 멈춤 장면 HM-01 · 글과 알림 전문에 「데이터 범위」",
    "sentence": "\"데이터가 없습니다\" 만으로는 어디로 옮겨야 하는지 알 수 없다. 있는 범위를 같이 말한다."
   },
   {
@@ -2156,11 +2156,11 @@
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "브라우저 장면 worklog react-trial/w7-partial-home/out/scene-grid.json · worklog react-trial/w7-partial-home/out/scene-grid-nd-dk.json(좁은 창 390 · 어둠) R18(도구 worklog react-trial/w7-partial-home/tools/scenes.py --scene grid · run_scene.sh(seed.py — 합성 표본 사본을 새 서버 창구로 차림) · 그림 scratchpad react-trial/w7-partial-home/grid-six.png · scratchpad react-trial/w7-partial-home/grid-five.png · scratchpad react-trial/w7-partial-home/grid-four.png) · 서버 시험 tests/test_web_home_scenes.py::test_more_than_four_line_class_buttons_ask_for_a_three_column_grid",
    "id": "test_home_page::test_more_than_four_line_class_buttons_stand_three_to_a_row_in_equal_widths",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 서버 columns=3(넷 넘으면) · 같은 격자 규칙 CSS — 표본은 그룹 셋",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 그룹 대응을 「HOME 설정」 창구로 바꿔 가며 잼 — 여섯 FRONT · PKG · MI / TEST · FDY · 물류, 다섯 FRONT · PKG · MI / TEST · FDY(마지막 줄도 같은 폭) — 모두 같은 폭(넓은 창 69.1px · 좁은 창 77.1px) · display grid · 가로 넘침 없음, 넷은 한 줄 · 격자 아님. 서버는 넷 넘으면 columns 3",
    "sentence": "단추가 넷을 넘으면 한 줄에 셋씩 같은 폭 격자다 — FRONT · PKG · MI / TEST · FDY · 물류. 마지막 줄이 하나 · 둘이어도 같은 폭이다(빈 칸 자리는 격자가 남긴다). 칸이 가장 긴 글보다 좁아지는 사이드바에서는 칸 수를 줄여 가로로 넘치지 않는다(auto-fill · 칸 바닥 폭). 넷 이하면 지금처럼 한 줄(감싸 내림)이다. 단"
   },
   {
@@ -2345,11 +2345,11 @@
   },
   {
    "owner": "home",
-   "evidence": "브라우저 · 같은 함수",
+   "evidence": "서버 시험 tests/test_web_home_scenes.py::test_the_line_class_paints_by_the_applied_set_and_ignores_processes_outside_this_period · 화면 시험 frontend/src/screens/home/HomeHidden.test.tsx 「라인 그룹 단추」 · 브라우저 장면 worklog react-trial/w7-partial-home/out/scene-stopped.json R13b(도구 worklog react-trial/w7-partial-home/tools/scenes.py --scene stopped · run_scene.sh(seed.py — 합성 표본 사본을 새 서버 창구로 차림))",
    "id": "test_home_page::test_the_line_class_paints_by_the_applied_set_and_keeps_processes_outside_this_period",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 같은 집합 칠함(C07 칠함) · 기간 밖 공정 장면은 돌려 보지 않음",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 판정 대상 [o2, 숨은 공정, o0] 이면 FRONT(o0 · o2) 칠함, 하나 더 켜면 안 칠함(서버 — 칠함이 선택지 밖 공정을 보는 흉내 고장에서 짐). 누름(화면 시험): FRONT → [o0, o2, 숨은 공정] · 공용 공정 값 [o0, o2] · 기준값 [o0, o1, o2], 칠한 FRONT 다시 → [o0, o1, o2, 숨은 공정]. 진짜 누름 · 기준값 복원은 브라우저 R13b",
    "sentence": "칠함은 적용된 판정 대상 가운데 이번 선택지 안 공정이 그 그룹 공정과 **같은 집합**일 때다 — 차례는 보지 않고, 이번 기간에 보이지 않는 공정(세션 값에만 남은 것)도 보지 않는다. 그룹 공정에 하나라도 더 켜져 있으면 칠하지 않는다."
   },
   {
@@ -2363,11 +2363,11 @@
   },
   {
    "owner": "home",
-   "evidence": "브라우저",
+   "evidence": "서버 시험 근거(브라우저 장면 없음 — 창구 실제 요청) tests/test_web_home_scenes.py::test_the_lob_panel_border_closes_on_the_bottom_edge",
    "id": "test_home_page::test_the_lob_panel_border_closes_on_the_bottom_edge",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 스크린샷으로만 봄(테두리 위치를 재지 않음)",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 새 서버가 싣는 home/lob.labels 그림(밝게 · 어둡게)의 맨 아래 가로선이 LOB_TOP_MARGIN_PX + 그림 영역 × (1 − y) = 그림 높이(맨 아랫줄)이고 위 테두리와 같은 굵기 — 원 시험과 같은 그림 꼴 식. 전: 스크린샷으로만 봄",
    "sentence": "아래 테두리는 그림의 맨 아랫줄에 놓여야 한다."
   },
   {
@@ -2399,11 +2399,11 @@
   },
   {
    "owner": "home",
-   "evidence": "",
+   "evidence": "브라우저 장면 worklog react-trial/w7-partial-home/out/scene-preset.json · worklog react-trial/w7-partial-home/out/scene-preset-nd-dk.json(좁은 창 390 · 어둠) R21(도구 worklog react-trial/w7-partial-home/tools/scenes.py --scene preset · run_scene.sh(seed.py — 합성 표본 사본을 새 서버 창구로 차림) · 그림 scratchpad react-trial/w7-partial-home/preset-dialog-before.png · scratchpad react-trial/w7-partial-home/preset-dialog-after.png) · 서버 시험 tests/test_web_home_scenes.py::test_the_preset_dialog_lists_presets_saved_after_home_last_read · 화면 시험 frontend/src/screens/home/HomeDialogs.test.tsx",
    "id": "test_home_page::test_the_preset_dialog_lists_presets_saved_after_home_last_ran",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 프리셋 목록은 마지막 화면 값 응답(30초 확인)에서 온다 — 여는 순간 다시 읽지 않는다",
+   "verdict": "통과",
+   "note": "통과 — 7차 고침 3f957f14: 팝업이 열 때마다 새 창구 GET /views/home/key-process-presets 로 공용 프리셋을 다시 받는다(전에는 마지막 화면 값 응답의 목록 — 남이 바꾼 이름이 남음). 장면: 팝업을 연 뒤 다른 세션이 「HOME 설정」 창구로 「DEMO B 묶음」 → 「… 새 이름」 → 다시 연 팝업은 새 이름(옛 이름 없음) · 칸 글은 그대로 · 고르면 그 이름으로 적용 · 닫힘(넓은 창 · 좁은 창 390 어둠, 콘솔 오류 0)",
    "sentence": "주요공정 히트맵 팝업은 열 때 공용 프리셋을 다시 읽는다(`dialog_host` 「쓰는 쪽이 지키는 것」 1)."
   },
   {
@@ -2660,11 +2660,11 @@
   },
   {
    "owner": "home",
-   "evidence": "같은 함수",
+   "evidence": "서버 시험 근거(브라우저 장면 없음 — 창구 실제 요청) tests/test_web_home_scenes.py::test_the_scenario_tab_and_a_stopped_home_raise_the_same_sc01_row",
    "id": "test_no_revision_pages::test_the_scenario_tab_and_a_stopped_screen_raise_the_same_row",
    "confidence": "상",
-   "verdict": "부분",
-   "note": "부분 — 같은 data_error_note(SC-01) · 시나리오 탭은 다른 갈래",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 공식버전 없는 저장소(시나리오 하나)에서 시나리오 관리 창구의 SC-01 과 HOME 창구의 SC-01 이 code · scope · fp · level · short · full · page · href · tab 모두 같음(같은 줄 — 알림창 한 번)",
    "sentence": "시나리오 관리 「Capa 시나리오」 탭이 내는 `SC-01` 과 멈춘 계산 화면이 내는 `SC-01` 은 같은 줄(범위) · 같은 지문 · 같은 글이다 — 두 화면을 오가도 알림창이 다시 뜨지 않는다."
   },
   {
@@ -3125,11 +3125,11 @@
   },
   {
    "owner": "home",
-   "evidence": "코드",
+   "evidence": "브라우저 장면 worklog react-trial/w7-partial-home/out/scene-tablimit.json R23(도구 worklog react-trial/w7-partial-home/tools/scenes.py --scene tablimit · run_scene.sh(seed.py — 합성 표본 사본을 새 서버 창구로 차림) · 그림 scratchpad react-trial/w7-partial-home/tablimit-refused.png · scratchpad react-trial/w7-partial-home/tablimit-opened.png)",
    "id": "test_process_detail_state::test_a_home_cell_refused_at_the_tab_limit_does_not_come_back_on_a_later_run",
    "confidence": "상",
-   "verdict": "부분",
-   "note": "부분 — 칸 누름은 바깥 틀 뒤로 · 앞으로 길(탭 상한 거름 · TAB-01)을 탄다 · 상한에서 눌러 보지 않음",
+   "verdict": "통과",
+   "note": "통과 — 7차 장면: 탭 열 개(HOME + 아홉)에서 HOME 주요공정 칸 누름 → 공정 Capa 상세 안 열림 · 탭 그대로 · TAB-01 알림(「탭은 10개까지 … 「공정 Capa 상세」 …」) → 탭 하나 닫고 EDP 토글을 두 번(다른 조작) 해도 거절한 칸이 되살아나지 않음(상세 탭 없음 · 주소 그대로) → 칸을 새로 누르면 /process_capa_detail? 로 열림. 새 앱은 칸 누름이 사건이라 값이 남는 그림 선택 위젯(지금 앱 결함 원인)이 없다",
    "sentence": "상한(10개)에서 거절된 HOME 칸 누름은 아무것도 남기지 않는다. 그림 선택은 값이 남는 위젯이고 브라우저는 거절된 뒤에도 그 선택을 들고 있다가 다음 조작마다 되보낸다. 상한을 본문에서 거르면 그 `st.rerun()` 이 그림을 그리기 전에 끊어 서버가 선택 값을 걷고, 탭 하나를 닫은 다음 회차에 되보낸 선택이 「바뀐 값」으로 다시 들어와 거절했던"
   },
   {
@@ -3354,7 +3354,7 @@
    "id": "test_process_field::test_a_display_name_clashing_with_another_process_reads_like_the_field",
    "confidence": "중",
    "verdict": "부분",
-   "note": "HOME 이 보낸 글자(공정 필터 팝업 labels)를 칩이 쓴다 — 겹친 표시명 가르기는 보낸 화면 몫",
+   "note": "HOME 이 보낸 글자(공정 필터 팝업 labels)를 칩이 쓴다 — 겹친 표시명 가르기는 보낸 화면 몫 · 7차 판정: 큼 — 바깥 틀 머리 칩 · 판 · 탭 풍선이 공용 표시명 프로필을 읽어 화면마다 겹친 표시명을 「표시명 (원본)」 으로 가르는 일(shell/shellMarks · state/sharedProcess — 화면 여러 곳 몫, open point)",
    "sentence": "표시명이 그 화면 다른 공정의 원본과 같으면(Shipping Inspection → 「AVI」, AVI 는 따로 있는 공정) 칩 · 판 · 탭 풍선도 값 칸처럼 「AVI (Shipping Inspection)」 으로 가른다 — 맨 「AVI」 는 다른 공정으로 읽힌다(검토 지적). Space 에서 고른 값(보낸 글자 없음)도 같다. 그 화면을 처음 그린 회차",
    "by": "r3/shell(3차 바깥 틀)"
   },
@@ -3364,7 +3364,7 @@
    "id": "test_process_field::test_a_drawn_display_screen_reads_the_renamed_display_name_not_the_old_sent_one",
    "confidence": "중",
    "verdict": "부분",
-   "note": "칩 · 판 · 탭 풍선은 보낸 글자를 쓴다 — 같은 탭에서 Admin Proc Rename 뒤에는 그 화면이 다시 보낼 때까지 옛 이름(공용 표시명 프로필 다시 읽기 없음 — 가정)",
+   "note": "칩 · 판 · 탭 풍선은 보낸 글자를 쓴다 — 같은 탭에서 Admin Proc Rename 뒤에는 그 화면이 다시 보낼 때까지 옛 이름(공용 표시명 프로필 다시 읽기 없음 — 가정) · 7차 판정: 큼 — 같은 탭에서 Admin Proc Rename 뒤 표시명 화면이 다시 보내기 전까지 옛 이름(공용 표시명 프로필 다시 읽기 — 바깥 틀 몫, open point)",
    "sentence": "표시명 화면에서 고른 뒤 같은 세션에 표시명이 바뀌면(Admin Proc Rename) 그 화면의 머리 칩 · 판 · 탭 풍선도 값 칸처럼 새 이름이다 — 보낸 글자(옛 표시명)가 남아 한 화면에 두 이름이 서지 않는다(2차 보드 Q2-18 · 검토 지적).",
    "by": "r3/shell(3차 바깥 틀)"
   },
@@ -3453,7 +3453,7 @@
    "id": "test_process_field::test_the_marks_tab_title_on_a_display_screen_reads_its_display_names",
    "confidence": "중",
    "verdict": "부분",
-   "note": "탭 풍선은 보낸 글자 · Space 에서 고르는 길이 아직 없음",
+   "note": "탭 풍선은 보낸 글자 · Space 에서 고르는 길이 아직 없음 · 7차 판정: Space 현황이 아직 공용 공정 값을 따르지 않음(FOLLOWERS 에 없음 — Space 화면 몫) · 바깥 틀 표시명 프로필 몫(open point)",
    "sentence": "Space 에서 고른 값(표시명 없음)이 걸린 표시명 화면의 회차 표지 탭 풍선도 그 화면 표시명이다 — 값 칸 글자와 같다(2차 보드 Q2-18).",
    "by": "r3/shell(3차 바깥 틀)"
   },
@@ -3463,7 +3463,7 @@
    "id": "test_process_field::test_the_marks_tab_title_reads_this_screens_letters",
    "confidence": "중",
    "verdict": "부분",
-   "note": "탭 풍선은 그 화면이 보낸 글자 — Space 원본 쪽은 Space 가 아직 따르지 않음",
+   "note": "탭 풍선은 그 화면이 보낸 글자 — Space 원본 쪽은 Space 가 아직 따르지 않음 · 7차 판정: Space 현황이 아직 공용 공정 값을 따르지 않음(FOLLOWERS 에 없음 — Space 화면 몫, open point)",
    "sentence": "값 칸을 그린 회차의 탭 표지(`tab` — 회차 끝에 지금 탭 풍선을 바로잡는다)도 그 화면 글자다 (2차 보드 Q2-17) — 다른 화면이 보낸 표시명이 있어도 Space 는 원본으로 적는다.",
    "by": "r3/shell(3차 바깥 틀)"
   },
@@ -4589,7 +4589,7 @@
    "id": "test_table_toolbar::test_the_pair_is_one_download_menu_on_the_callers_row",
    "confidence": "하",
    "verdict": "부분",
-   "note": "부분 — HOME 은 CSV 없이 엑셀 칸 하나(C09) · 메뉴 꼴은 다른 화면",
+   "note": "부분 — HOME 은 CSV 없이 엑셀 칸 하나(C09) · 메뉴 꼴은 다른 화면 · 7차 판정: HOME 몫(CSV 없이 「요약 엑셀」 칸 하나 · 메뉴 없음)은 C09 대로 지금 앱과 같음 — 「내려받기 ▾」 메뉴 꼴은 표 도구 막대 갈래(r7-table-csv) 몫",
    "sentence": "한 쌍의 꼴 — 부르는 쪽 줄에 「내려받기 ▾」 메뉴 하나, 그 안에 CSV 단추 → 「시트 엑셀」 칸 (2026-11-10 답 Q2-7). 시트를 나중에 채워도(공정 Capa 상세 — 제품 행 표를 받은 뒤) 같은 자리 · 꼴이고, CSV 가 없으면 묶을 것이 없어 메뉴 없이 엑셀 칸만 줄에 선다."
   },
   {
