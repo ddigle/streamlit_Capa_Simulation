@@ -14,6 +14,7 @@ import type { Source } from '../../api/queries.ts'
 import { PageBoxSlotContext } from '../../shell/slots.tsx'
 import { useApp } from '../../state/app.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { closeModal, MODAL_PROPS, openModal } from '../../ui/modal.ts'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 import { refusalText, settingsKey, useHomeSettings, useHomeSettingsBox, type SettingsData, type Toggles } from './api.ts'
 import { alertsStore } from '../../state/alerts.ts'
@@ -113,8 +114,9 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
     const element = dialog.current
     if (!element) return
     hiding.current = false
-    if (props.open && !element.open) element.showModal()
-    if (!props.open && element.open) element.close()
+    // 여닫기 · 초점(열면 팝업 칸 · 닫으면 연 자리)은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog).
+    if (props.open) openModal(element)
+    else closeModal(element)
     if (!props.open) clearNotices()
     return () => {
       if (!element.open) return
@@ -140,6 +142,7 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
       aria-labelledby="home-settings-title"
       onClose={dismiss}
       onCancel={dismiss}
+      {...MODAL_PROPS}
     >
       <header className="capa-dialog-head hs-dialog-head">
         <h2 id="home-settings-title">

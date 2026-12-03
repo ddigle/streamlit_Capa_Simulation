@@ -5,9 +5,9 @@
   "다른 화면": 92,
   "통과": 128,
   "장치": 91,
-  "손으로": 43,
+  "손으로": 42,
   "장면": 91,
-  "부분": 20,
+  "부분": 21,
   "코드": 7,
   "해당 없음": 2
  },
@@ -1931,11 +1931,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "브라우저 장면(8차 t-tip — worklog react-trial/w8-t-tip/out/imp-t11b.json)",
    "id": "test_equipment_master_tab::test_the_loader_learns_each_close_of_the_import_dialog",
    "confidence": "중",
-   "verdict": "손으로",
-   "note": "손으로 — 찾을 것이 문장뿐(사람이 볼 몫)",
+   "verdict": "부분",
+   "note": "부분 — 메뉴 길 2/2 장면 통과: 「엑셀·CSV」 메뉴 → 「엑셀·CSV로 한꺼번에」 로 연 팝업을 Esc · 가림막 누름으로 닫으면 초점이 메뉴 단추로 돌아온다(고치기 전 판은 둘 다 BODY — imp-before.json). 첫 화면 단추 길(빈 설비 DB 첫 데이터 상자)은 합성 표본에 서지 않아 장면 없음 — 공용 팝업 거동(ui/modal.ts — 연 단추가 남아 있으면 그 단추로)만.",
    "sentence": "팝업이 닫힐 때마다(넣은 뒤·Esc·바깥 누름 — `_close_dialog`) 표 불러오기 data 의 `dialogClosed` 가 오른다 — 그 회차에 표가 초점을 여는 단추로 돌린다(그림자 DOM 안 단추라 Streamlit 이 돌려주지 못한다, 2026-10-26 E2E)."
   },
   {

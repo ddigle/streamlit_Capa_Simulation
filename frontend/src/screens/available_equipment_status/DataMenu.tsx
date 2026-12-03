@@ -45,7 +45,11 @@ function MenuBody(props: { draftId: string | null; close: () => void; onImport: 
       <StButton
         icon="upload_file"
         onClick={() => {
+          // 팝업을 여는 단추가 판과 함께 걷힌다 — 판 단추(「엑셀·CSV」)로 초점을 옮기고 열어 팝업이 닫히면 그 단추로 돌아온다(지금
+          // grid.js dialogFromMenu — 메뉴로 연 「엑셀·CSV로 한꺼번에」 는 닫힌 뒤 메뉴 단추로).
+          const menuButton = document.activeElement?.closest('.stl-popover')?.querySelector<HTMLButtonElement>(':scope > button')
           props.close()
+          menuButton?.focus()
           props.onImport()
         }}
         name="equipment_import_menu_v1"

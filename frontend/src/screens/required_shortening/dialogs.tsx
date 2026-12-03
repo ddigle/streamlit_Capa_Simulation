@@ -2,10 +2,11 @@
 // 쓰기는 서버 창구로 보내고(결정 1 — 지금 저장소 함수), 결과 글 · 알림은 서버가 지은 것을 그린다(결정 4).
 // 겹친 저장 대조 값(그 주에서 본 일수 · 본 목표 version)은 팝업을 열 때 · 주차를 고를 때 · 쓴 뒤에만 잡는다 —
 // 뒤에서 다시 받은 값으로 바꾸지 않는다(남의 저장을 옛 값으로 덮지 않게 — 지금 `_seen_days` · `_seen_goal_version`).
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ApiError, getJson } from '../../api/client.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
 import { sendJson, VIEW_PATH, WriteError, type Baselines, type Cumulative, type WriteResult } from './api.ts'
 import { Help, Popover } from './parts.tsx'
 
@@ -51,13 +52,8 @@ export function Modal(props: {
   onClose: () => void
   children: ReactNode
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    if (props.open && !element.open) element.showModal()
-    if (!props.open && element.open) element.close()
-  }, [props.open])
+  // 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog).
+  const dialog = useModal(props.open)
   return (
     <dialog
       ref={dialog}
@@ -71,6 +67,7 @@ export function Modal(props: {
             : undefined
       }
       onClose={props.onClose}
+      {...MODAL_PROPS}
     >
       <header className="capa-dialog-head">
         <h2 className="shk-row-inline">

@@ -2,12 +2,13 @@
 // 창 제목 옆 작업 줄(왼쪽 「붙여넣기 적용」 · 오른쪽 「양식 다운로드」) + 글 칸(이름표는
 // 접근성 이름으로만). 창 안에는 글을 두지 않고 연 순간 알릴 말(버려질 편집 · 표시명 안내)과 거부는 알림창 · Alarm 으로 낸다.
 // 표 전체 계약 — 양식은 걸러지지 않은 전체 표이고 서버가 같은 하한 · 상한 · 정수 규칙으로 읽는다.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Source } from '../../api/queries.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
 import { errorText, pasteReference, SCREEN, templateHref, type TableInfo } from './api.ts'
 
 const PAGE = { title: '기준 정보', href: SCREEN }
@@ -26,13 +27,12 @@ export function PasteDialog(props: {
 }) {
   const { table } = props
   const texts = table.texts
-  const dialog = useRef<HTMLDialogElement>(null)
+  // 연 동안만 서는 팝업 — 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 걷히면 연 자리로 초점.
+  const dialog = useModal(true)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    const element = dialog.current
-    if (element && !element.open) element.showModal()
     // 연 순간 한 번 — 버려질 편집 · 표시명 안내(지금 announce_on_open, PA-01).
     const opening = [
       props.pendingCells ? (texts.pasteDrops ?? '').replace('{n}', props.pendingCells.toLocaleString('en-US')) : '',
@@ -60,7 +60,7 @@ export function PasteDialog(props: {
 
   const empty = !text.trim()
   return (
-    <dialog ref={dialog} className="capa-dialog capa-paste-dialog" data-key={`${table.editorKey}_csv`} onClose={props.onClose}>
+    <dialog ref={dialog} className="capa-dialog capa-paste-dialog" data-key={`${table.editorKey}_csv`} onClose={props.onClose} {...MODAL_PROPS}>
       <header className="capa-dialog-head capa-paste-head">
         <h2>{texts['paste.title']}</h2>
         <div className="capa-action-row">

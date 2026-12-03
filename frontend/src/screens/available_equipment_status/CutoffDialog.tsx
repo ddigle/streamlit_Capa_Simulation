@@ -6,9 +6,10 @@
 // (지금 폼 안 보기 — 2026-11-08 X1). 거름이 행을 줄인 동안은 줄 더하기 · 지우기를 잠근다(지금 num_rows fixed) — 보이지 않는 행도 저장에는
 // 그대로 든다. 가정 설비 시나리오는 잠긴 읽기 표(「Cut-off 잠김」 + 풍선), 저장 등급 밖이면 잠김 표지 없이 값만(두 꼴 모두 「표 보기」 없음).
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
 import { Popover } from '../../ui/stlike/stlike.tsx'
 import { narrowed, TABLE_VIEW, viewButton } from '../../ui/tableView.ts'
 import { saveCutoff, SCREEN, useCutoff, type CutoffRow } from './api.ts'
@@ -41,7 +42,8 @@ function parseDays(text: string): number | null {
 }
 
 export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
+  // 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog).
+  const dialog = useModal(props.open)
   // Esc 를 누른 때 「표 보기」 팝오버가 열려 있었나 — 그 Esc 는 팝오버만 닫고 팝업(초안)은 남긴다(지금 st.dialog 안 팝오버의 Esc).
   // 팝오버가 창 Esc 로 먼저 닫히므로 누른 순간(잡는 단계)에 본다.
   const escapingPopover = useRef(false)
@@ -64,13 +66,6 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
     if (next !== null && edited === null && data) setBase(data.fingerprint)
     setEdited(next)
   }
-
-  useEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    if (props.open && !element.open) element.showModal()
-    if (!props.open && element.open) element.close()
-  }, [props.open])
 
   // 닫으면 초안 · 표에 건 보기를 버린다 — 다시 열면 최신 저장본에서 선다(지금 forget_cutoff_draft — 적용 보기도 걷는다). 고른
   // 보기(팝오버 칸 — 지금 persist_state="session" 위젯 값)는 남는다.
@@ -167,6 +162,7 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
       className="capa-dialog capa-dialog-st eq-dialog"
       data-key="equipment_settings_dialog"
       onClose={close}
+      {...MODAL_PROPS}
       onKeyDownCapture={(event) => {
         if (event.key === 'Escape') escapingPopover.current = Boolean(dialog.current?.querySelector('.stl-popover > button[aria-expanded="true"]'))
       }}

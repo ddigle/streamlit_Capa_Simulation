@@ -1,9 +1,10 @@
 // Purpose: Admin Area 의 작은 부품 — 지금 Streamlit 단추 · 팝오버 · 팝업 · 알림 상자 · 풍선 · 알림창(flash) 꼴.
 // 이 화면 안에만 둔다(공용 부품으로 올리는 일은 통합 단계 몫). 꼴은 admin.css 의 토큰 변수만 쓴다.
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { MODAL_PROPS, useModal, usePopoverDismiss } from '../../ui/modal.ts'
 
 export function Button(props: {
   label: string
@@ -65,25 +66,15 @@ export function Popover(props: {
 }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
   const id = useId()
-  useEffect(() => {
-    if (!open) return
-    const close = (event: MouseEvent) => {
-      if (box.current && !box.current.contains(event.target as Node)) setOpen(false)
-    }
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    document.addEventListener('keydown', escape)
-    return () => {
-      document.removeEventListener('mousedown', close)
-      document.removeEventListener('keydown', escape)
-    }
-  }, [open])
+  const close = useCallback(() => setOpen(false), [])
+  // 바깥 누름 · Esc 로 닫고, Esc 면 안에 있던 초점을 이 단추로 돌린다(지금 st.popover — 공용 팝오버 거동 ui/modal.ts).
+  usePopoverDismiss(open, close, box, toggle)
   return (
     <span className="adm-popover" ref={box} data-key={props.name}>
       <button
+        ref={toggle}
         type="button"
         className="adm-button"
         data-kind="secondary"
@@ -106,11 +97,8 @@ export function Popover(props: {
 }
 
 export function Dialog(props: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const dialog = ref.current
-    if (dialog && !dialog.open) dialog.showModal()
-  }, [])
+  // 연 동안만 서는 팝업 — 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 걷히면 연 자리로 초점.
+  const ref = useModal(true)
   return (
     <dialog
       ref={ref}
@@ -121,6 +109,8 @@ export function Dialog(props: { title: string; onClose: () => void; children: Re
         event.preventDefault()
         props.onClose()
       }}
+      onClose={props.onClose}
+      {...MODAL_PROPS}
     >
       <div className="adm-dialog-head">
         <h2>{props.title}</h2>

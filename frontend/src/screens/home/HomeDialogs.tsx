@@ -2,22 +2,18 @@
 // 지금 앱 팝업 호스트처럼 한 번에 하나(homeStore.openDialog). 여는 것만으로 HOME 을 다시 계산하지 않는다(UI-PRF-01).
 // 공정 필터 재료는 여는 동안만 받는다(api/home_view.process_filter — 구역 · 최저 확보율 · 풍선 · 자동 갱신 · 계산 밖 · 그룹 단추).
 // 주요공정 히트맵 프리셋은 열 때마다 다시 받는다(지금 팝업은 열 때 공용 프리셋을 다시 읽는다 — 남이 바꾼 이름이 옛 이름으로 남지 않게).
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Source } from '../../api/queries.ts'
 import { homeStore } from '../../state/home.ts'
 import { sharedProcessStore } from '../../state/sharedProcess.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
 import { useKeyProcessPresets, useProcessFilter, type HomeView } from './api.ts'
 import { applyDialogSelection, SCREEN, type PickerItem, type Presets, type ProcessFilter } from './types.ts'
 
 function Modal(props: { open: boolean; title: string; icon: string; size: 'large' | 'small'; name: string; children: ReactNode }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    if (props.open && !element.open) element.showModal()
-    if (!props.open && element.open) element.close()
-  }, [props.open])
+  // 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog).
+  const dialog = useModal(props.open)
   return (
     <dialog
       ref={dialog}
@@ -25,6 +21,7 @@ function Modal(props: { open: boolean; title: string; icon: string; size: 'large
       data-size={props.size}
       data-key={props.name}
       onClose={() => homeStore.getState().close()}
+      {...MODAL_PROPS}
     >
       <header className="capa-dialog-head">
         <h2>

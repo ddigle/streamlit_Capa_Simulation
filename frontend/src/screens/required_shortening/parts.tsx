@@ -1,8 +1,9 @@
 // Purpose: 필요 단축 일정 그리는 부품 — 지금 화면이 파이썬으로 짓던 HTML 조각(KPI · LOB 요약 · 공정 카드 · 호기 줄 · 누적 진척 띠)을 같은 모습의 부품으로 다시 지은 판(나중 물음 L29 권장 「첫 판부터 부품」).
 // 수 · 글 · 자리 백분율은 모두 서버 값이고(결정 4)
 // 부품은 그리기만 한다. 색은 상태 이름 → 토큰 변수(shortening.css)라 테마를 바꿔도 다시 묻지 않는다.
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
+import { usePopoverDismiss } from '../../ui/modal.ts'
 import type { CardView, Cell, Chip, GridRow, LobCell, Strip, UnitRow, Units } from './api.ts'
 
 const LABEL_PX = 170
@@ -411,24 +412,14 @@ export function Popover(props: {
   const [open, setOpen] = useState(false)
   const panelId = useId()
   const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const outside = (event: MouseEvent) => {
-      if (box.current && !box.current.contains(event.target as Node)) setOpen(false)
-    }
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) setOpen(false)
-    }
-    document.addEventListener('mousedown', outside)
-    document.addEventListener('keydown', escape)
-    return () => {
-      document.removeEventListener('mousedown', outside)
-      document.removeEventListener('keydown', escape)
-    }
-  }, [open])
+  const toggle = useRef<HTMLButtonElement>(null)
+  const close = useCallback(() => setOpen(false), [])
+  // 바깥 누름 · Esc 로 닫고, Esc 면 안에 있던 초점을 이 단추로 돌린다(지금 st.popover — 공용 팝오버 거동 ui/modal.ts).
+  usePopoverDismiss(open, close, box, toggle)
   return (
     <div ref={box} className={props.wide ? 'shk-popover shk-popover-wide' : 'shk-popover'} data-key={props.name}>
       <button
+        ref={toggle}
         type="button"
         className="capa-button"
         aria-expanded={open}

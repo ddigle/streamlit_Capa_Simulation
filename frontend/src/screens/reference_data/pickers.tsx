@@ -2,6 +2,7 @@
 // 값은 원본, 글은 서버가 준 표시명이다.
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
+import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
 import type { Option } from './api.ts'
 
 const SEARCH = '찾기'
@@ -107,19 +108,16 @@ export function MultiPick(props: {
 
 /** 조회 조건 「공정」 판 — 고른 뒤 「적용」 한 번(빈 선택 = 전체). */
 export function ProcessDialog(props: { options: Option[]; selected: readonly string[]; onClose: () => void; onApply: (values: string[]) => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
+  // 연 동안만 서는 팝업 — 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 걷히면 연 자리로 초점.
+  const dialog = useModal(true)
   const [draft, setDraft] = useState<string[]>([...props.selected])
   const [query, setQuery] = useState('')
-  useEffect(() => {
-    const element = dialog.current
-    if (element && !element.open) element.showModal()
-  }, [])
   const chosen = new Set(draft)
   const order = props.options.map((option) => String(option.value))
   const shown = props.options.filter((option) => !query || option.text.toLowerCase().includes(query.toLowerCase()))
   const toggle = (value: string) => setDraft(order.filter((item) => (item === value ? !chosen.has(item) : chosen.has(item))))
   return (
-    <dialog ref={dialog} className="capa-dialog capa-dialog-small" data-key="sidebar_process_dialog" onClose={props.onClose}>
+    <dialog ref={dialog} className="capa-dialog capa-dialog-small" data-key="sidebar_process_dialog" onClose={props.onClose} {...MODAL_PROPS}>
       <header className="capa-dialog-head">
         <h2>공정</h2>
         <button type="button" className="capa-button" aria-label={CLOSE} onClick={props.onClose}>

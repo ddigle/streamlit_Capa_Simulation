@@ -2,6 +2,7 @@
 // 거부 글은 창 안에 그리지 않고 알림창 · Alarm 으로 낸다(지금 refuse_paste). 한 번에 하나 · Esc · 바깥 누름으로 닫힌다.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
+import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
 import {
   pasteTable,
   registerVirtual,
@@ -43,14 +44,10 @@ export function Modal(props: {
   dataKey?: string
   closeLabel?: string
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const element = dialog.current
-    if (element && !element.open) element.showModal()
-  }, [])
+  // 연 동안만 서는 팝업 — 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 걷히면 연 자리로 초점.
+  const dialog = useModal(true)
   return (
-    // 바깥(배경) 누름으로 닫는다(st.dialog 와 같다) — 키보드는 Esc 가 닫는다(dialog 기본).
-    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
+    // 바깥(배경) 누름으로 닫는다(st.dialog 와 같다 — MODAL_PROPS) — 키보드는 Esc 가 닫는다(dialog 기본).
     <dialog
       ref={dialog}
       className="capa-st-dialog"
@@ -58,9 +55,7 @@ export function Modal(props: {
       data-key={props.dataKey}
       aria-label={props.title}
       onClose={props.onClose}
-      onClick={(event) => {
-        if (event.target === dialog.current) dialog.current?.close()
-      }}
+      {...MODAL_PROPS}
     >
       <header className="capa-st-dialog-head">
         <h2>{props.title}</h2>

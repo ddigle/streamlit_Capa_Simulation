@@ -2,6 +2,7 @@
 // 글은 모두 부르는 쪽(서버가 지은 글)이 넘긴다. 풍선(help)은 지금 앱처럼 이름 곁 「?」 표지에 걸고, 꺼진 칸은 칸 자체에 건다.
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
+import { usePopoverDismiss } from '../../ui/modal.ts'
 import { fuzzyFilter } from './fuzzy.ts'
 
 /** 이름 곁 「?」 풍선 — 지금 앱 위젯 help 표지. */
@@ -272,24 +273,13 @@ export function StPopover(props: {
     props.onOpenChange?.(value)
   }
   const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (event: MouseEvent) => {
-      if (box.current && !box.current.contains(event.target as Node)) setOpen(false)
-    }
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    document.addEventListener('keydown', escape)
-    return () => {
-      document.removeEventListener('mousedown', close)
-      document.removeEventListener('keydown', escape)
-    }
-  })
+  const toggle = useRef<HTMLButtonElement>(null)
+  // 바깥 누름 · Esc 로 닫고, Esc 면 안에 있던 초점을 이 단추로 돌린다(지금 st.popover — 공용 팝오버 거동 ui/modal.ts).
+  usePopoverDismiss(open, () => setOpen(false), box, toggle)
   return (
     <div className={`st-popover${props.stretch ? ' st-stretch' : ''}`} ref={box}>
       <button
+        ref={toggle}
         type="button"
         className="st-button st-button-secondary st-popover-button"
         aria-expanded={open}

@@ -4,6 +4,7 @@
 // 머리 칸 · 펼침 꺾쇠 자리 · 토글 · 여러 고르기 없음) 이 화면 안에 둔다.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
+import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
 import type { Option } from './api.ts'
 
 /** 풍선 — 「?」 표지에 마우스를 올리거나 키보드로 닿으면 글이 선다(지금 위젯 help · 잠근 칸 까닭). */
@@ -272,24 +273,8 @@ export function Dialog(props: {
   head?: ReactNode
   testId?: string
 }) {
-  const element = useRef<HTMLDialogElement>(null)
-  const { onClose } = props
-  useEffect(() => {
-    const dialog = element.current
-    if (!dialog) return
-    if (props.open && !dialog.open) dialog.showModal?.()
-    if (!props.open && dialog.open) dialog.close()
-  }, [props.open])
-  // 바깥(가림막)을 누르면 닫는다 — 지금 st.dialog 와 같다. 가림막 누름은 <dialog> 자신이 받는다.
-  useEffect(() => {
-    const dialog = element.current
-    if (!dialog) return
-    const outside = (event: MouseEvent) => {
-      if (event.target === dialog) onClose()
-    }
-    dialog.addEventListener('click', outside)
-    return () => dialog.removeEventListener('click', outside)
-  }, [onClose])
+  // 여닫기 · 초점 · 바깥(가림막) 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog).
+  const element = useModal(props.open)
   return (
     <dialog
       ref={element}
@@ -298,6 +283,7 @@ export function Dialog(props: {
       aria-label={props.title}
       data-testid={props.testId}
       onClose={props.onClose}
+      {...MODAL_PROPS}
     >
       {props.open ? (
         <>

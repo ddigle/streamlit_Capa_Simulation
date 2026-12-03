@@ -1,8 +1,9 @@
 // Purpose: 지금 앱(Streamlit 1.6x) 위젯과 같은 모습의 작은 부품 — 단추 셋(primary · secondary · tertiary) · 고르기 줄 (segmented_control) · 체크 · 글 칸 · 숫자 칸 · 고르기 상자 · 라디오 · 팝업(st.dialog small/medium/large) · 팝오버 · 펼침 상자 · 풍선(help=) · 배지 · 탭 줄(st.tabs).
 // 색 · 둥글기 · 글꼴은 토큰 변수만 쓴다(결정 9 — 모습은 그대로).
 // 잠긴 단추의 까닭 풍선은 잠긴 동안만 단다(설계 규칙 UI-INP-07) — 단추를 감싼 칸이 마우스 · 키보드 초점을 받는다.
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../Icon.tsx'
+import { MODAL_PROPS, useModal, usePopoverDismiss } from '../modal.ts'
 import { Help as TipHelp, TipBubble, useTip } from '../Tip.tsx'
 import './stlike.css'
 
@@ -313,17 +314,12 @@ export function Dialog(props: {
   name?: string | undefined
   children: ReactNode
 }) {
-  const element = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const { open } = props
-  useEffect(() => {
-    const dialog = element.current
-    if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
-    if (!open && dialog.open) dialog.close()
-  }, [open])
+  // 여닫기 · 초점(열면 팝업 칸 · Tab 은 안에서만 · 닫으면 연 자리)은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog 잰 값).
+  const element = useModal(open)
   return (
-    // 바탕 누름으로 닫기(지금 st.dialog 와 같다) — 키보드는 Esc(cancel)가 같은 일을 한다.
+    // 바탕 누름으로 닫기(지금 st.dialog 와 같다 — MODAL_PROPS) — 키보드는 Esc(cancel)가 같은 일을 한다.
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={element}
@@ -336,10 +332,7 @@ export function Dialog(props: {
         event.preventDefault()
         props.onClose()
       }}
-      onClick={(event) => {
-        // 바깥(바탕) 누름 — 모달 dialog 는 바탕 누름도 dialog 요소 자신에 닿는다.
-        if (event.target === event.currentTarget) props.onClose()
-      }}
+      {...MODAL_PROPS}
     >
       {open ? (
         <>
@@ -371,26 +364,15 @@ export function Popover(props: {
 }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
   const tip = useTip('center')
-  useEffect(() => {
-    if (!open) return
-    const onDown = (event: MouseEvent) => {
-      if (box.current && !box.current.contains(event.target as Node)) setOpen(false)
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-  const close = () => setOpen(false)
+  const close = useCallback(() => setOpen(false), [])
+  // 바깥 누름 · Esc 로 닫고, Esc 면 안에 있던 초점을 이 단추로 돌린다(지금 st.popover — ui/modal.ts).
+  usePopoverDismiss(open, close, box, toggle)
   return (
     <div className="stl-popover" ref={box} data-key={props.name}>
       <button
+        ref={toggle}
         type="button"
         className="stl-button stl-button-secondary"
         aria-expanded={open}
