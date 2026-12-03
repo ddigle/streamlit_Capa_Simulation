@@ -13,6 +13,7 @@ import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
+import { staleMark } from '../../ui/stale.ts'
 
 const SCREEN = 'static_capa'
 const TITLE = 'Static Capa'
@@ -90,7 +91,8 @@ export default function StaticCapa() {
   const card = data ? block<{ items: string[]; icon: string }>(data, 'card.threshold') : undefined
   const error = data ? block<{ code: string; mark: string | null; line: string | null }>(data, 'error') : undefined
   return (
-    <div className="capa-static-capa" data-testid="static-capa">
+    // 다시 읽는 동안 앞 결과를 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
+    <div className="capa-static-capa" data-testid="static-capa" aria-busy={view.isFetching || undefined} data-stale={staleMark(view)}>
       <h1 className="capa-sr-only">{block<{ items: string[] }>(data ?? { blocks: {}, meta: {} as ViewData['meta'] }, 'title')?.items[0] ?? TITLE}</h1>
       {card ? (
         <SidebarCard screen={SCREEN} name="threshold" label={card.items[0] ?? ''} icon={card.icon}>

@@ -17,7 +17,7 @@ import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { FOLLOWERS, sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
-import { Icon } from '../../ui/Icon.tsx'
+import { staleMark } from '../../ui/stale.ts'
 import { fileHref, screenBlocks, useProcessDetail, type KpiItem, type Tools } from './api.ts'
 import { Canvas } from './Canvas.tsx'
 import { ConditionCard } from './ConditionCard.tsx'
@@ -292,7 +292,8 @@ export default function ProcessCapaDetail() {
   const onPress = (press: ChartPress) => pressedMonth(press.points, months)
 
   return (
-    <div className="pcd-screen" data-testid="process-capa-detail">
+    // 다시 읽는 동안(공정 · 보기 조건을 바꿔 앞 답을 둔 채 받기) 본문을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
+    <div className="pcd-screen" data-testid="process-capa-detail" aria-busy={result.isFetching || undefined} data-stale={staleMark(result)}>
       <h1 className="capa-sr-only">{blocks.title?.items[0] ?? TITLE}</h1>
       {card ? (
         <ConditionCard
@@ -460,11 +461,6 @@ export default function ProcessCapaDetail() {
             />
           ) : null}
         </div>
-      ) : null}
-      {result.isFetching && !result.isPending ? (
-        <span className="pcd-busy" aria-live="polite">
-          <Icon name="progress_activity" />
-        </span>
       ) : null}
     </div>
   )

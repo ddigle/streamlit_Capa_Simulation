@@ -20,6 +20,7 @@ import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Button } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { staleMark } from '../../ui/stale.ts'
 import {
   askParams,
   block,
@@ -198,7 +199,8 @@ export default function RequiredShortening() {
   const weeklyFigure = weekly.data?.blocks['required_shortening/weekly'] as FigurePayload | undefined
 
   return (
-    <div className="shk-screen" data-testid="required-shortening">
+    // 다시 읽는 동안(조건을 바꿔 앞 판을 둔 채 받기) 앞 판을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
+    <div className="shk-screen" data-testid="required-shortening" aria-busy={view.isFetching || undefined} data-stale={staleMark(view)}>
       <h1 className="capa-sr-only">{title}</h1>
       <SidebarBoxes>
         <SettingsBox title={QUAL_TITLE} icon="calculate" tooltip={QUAL_HELP} name="qual_calculator" onClick={() => setQualOpen(true)} />

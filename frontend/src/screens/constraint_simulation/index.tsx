@@ -15,6 +15,7 @@ import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/s
 import { FOLLOWERS, sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { ProcessPicker } from '../process_capa_detail/ProcessPicker.tsx'
 import { SHELL_TEXT } from '../../text/shell.ts'
+import { staleMark } from '../../ui/stale.ts'
 import {
   EMPTY_CONDITIONS,
   conditionSearch,
@@ -363,7 +364,8 @@ export default function ConstraintSimulation() {
   const scheduleList = block<ScheduleList>(data, 'schedule.list')
 
   return (
-    <div className="capa-constraint-simulation cs-screen" data-testid="constraint-simulation">
+    // 다시 읽는 동안(공정 · 조건을 바꿔 앞 판을 둔 채 받기) 앞 판을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
+    <div className="capa-constraint-simulation cs-screen" data-testid="constraint-simulation" aria-busy={view.isFetching || undefined} data-stale={staleMark(view)}>
       <h1 className="cs-title">{block<{ items: string[] }>(data, 'title')?.items[0] ?? TITLE}</h1>
       {card ? (
         <ConditionCard

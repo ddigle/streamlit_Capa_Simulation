@@ -11,6 +11,7 @@ import { SidebarCard } from '../../shell/slots.tsx'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { staleMark } from '../../ui/stale.ts'
 import { block, SCREEN, type ExploreQuery, type ViewData } from './api.ts'
 import { HeadingValue, MultiSelect, Segmented, Select, headingParts, type Choice } from './controls.tsx'
 import { EXPRESSION_VIEWS, MainResult, mainUses, QUESTION_VIEWS, useQuestionView } from './MainUnits.tsx'
@@ -162,7 +163,12 @@ export function SummaryMain(props: {
           <Icon name="filter_alt" /> {filters.join(' · ')}
         </p>
       ) : null}
-      <section className="eq-result" aria-busy={(isAvailability ? props.loading : props.mainLoading) || undefined}>
+      <section
+        className="eq-result"
+        aria-busy={(isAvailability ? props.loading : props.mainLoading) || undefined}
+        // 앞 결과를 둔 채 다시 받는 동안만 흐린다 — 가용대수는 화면 값 묶음, 밖 볼 내용 넷은 Main 따로 창구(지금 앱 0.3초 뒤 낡음 흐림).
+        data-stale={staleMark(isAvailability ? { isFetching: props.loading, data } : { isFetching: Boolean(props.mainLoading), data: props.main })}
+      >
         {pending.has(question) ? (
           <div className="eq-wait">{TEXT.notYet}</div>
         ) : !isAvailability ? (

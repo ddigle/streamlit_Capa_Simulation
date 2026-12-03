@@ -16,7 +16,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
-import { Icon } from '../../ui/Icon.tsx'
+import { staleMark } from '../../ui/stale.ts'
 import { listFileHref, tabFileHref, useCalculationTab, type TabConditions, type TabSlug } from './api.ts'
 import './calc.css'
 import {
@@ -352,7 +352,8 @@ export default function CalculationResult() {
           {(query.error instanceof ApiError ? query.error.detail : null) ?? SHELL_TEXT.failed}
         </div>
       ) : null}
-      <section className="calc-body" role="tabpanel" aria-label={label} data-busy={query.isFetching || undefined}>
+      {/* 다시 읽는 동안 앞 표를 0.3초 뒤 흐린다(지금 앱 낡음 흐림 — ui/stale.ts). 처음 읽기는 빈 자리다(지금 앱도 스피너 없음). */}
+      <section className="calc-body" role="tabpanel" aria-label={label} aria-busy={query.isFetching || undefined} data-stale={staleMark(query)}>
         {error ? <ErrorMark error={error} /> : null}
         <Lists lists={lists} source={source} csvLabel={texts?.csv} />
         {stepEmpty ? <p className="capa-empty-line">{stepEmpty}</p> : null}
@@ -375,11 +376,6 @@ export default function CalculationResult() {
           </Expander>
         ) : null}
       </section>
-      {query.isPending && resolved ? (
-        <output className="calc-loading" aria-live="polite">
-          <Icon name="progress_activity" />
-        </output>
-      ) : null}
     </div>
   )
 }

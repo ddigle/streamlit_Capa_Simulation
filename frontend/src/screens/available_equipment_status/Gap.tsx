@@ -12,6 +12,7 @@ import { SidebarCard } from '../../shell/slots.tsx'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Help } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { staleMark } from '../../ui/stale.ts'
 import { block, gapFileHref, SCREEN, type ExploreQuery, type GapPicks, type ViewData } from './api.ts'
 import { MultiSelect, Segmented } from './controls.tsx'
 import { TEXT } from './text.ts'
@@ -383,7 +384,7 @@ export function GapMain(props: GapProps & { loading: boolean; search: string }) 
     setPicks({ ...picks, cell: same ? null : chosen })
   }
   return (
-    <div className="eqg" data-testid="equipment-gap-main" aria-busy={props.loading || undefined}>
+    <div className="eqg" data-testid="equipment-gap-main" aria-busy={props.loading || undefined} data-stale={staleMark({ isFetching: props.loading, data })}>
       {mark ? <Caption text={mark.text} help={mark.help} dataKey="equipment_gap_no_units" /> : null}
       {periodError ? (
         <div className="eq-error" role="alert">

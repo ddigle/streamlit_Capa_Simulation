@@ -1,7 +1,7 @@
 // Purpose: 창구 부르기 — 질의 키는 여기 한 곳에서 짓는다(빠뜨리면 낡은 결과가 조용히 보인다 — state 9-3).
 // 화면 값 묶음은 「쓴 조건(리비전 · 조회기간)」 을 키에 싣고, 숨긴 화면이 돌아올 때 다시 묻지 않게
 // staleTime 을 지금 앱의 30초 확인 주기와 같게 둔다(<Activity> 가 effect 를 걷어 돌아오면 다시 구독한다).
-import { useQuery, type QueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, type QueryClient } from '@tanstack/react-query'
 import { getJson } from './client.ts'
 import type { Blocks, ConditionRow, Conditions, Manifest, Meta } from './types.ts'
 import { sourceText } from '../state/draftSource.ts'
@@ -71,6 +71,8 @@ export function useStaticCapa(source: Source, enabled: boolean) {
     queryFn: () => getJson<ViewData>(`/views/static-capa${query(source)}`),
     staleTime: RECHECK_MS,
     enabled,
+    // 조건(리비전 · 조회기간)을 바꿔 받는 동안 앞 결과를 두고 흐린다(지금 앱 낡음 흐림 — ui/stale.ts) — 빈 화면으로 접히지 않게.
+    placeholderData: keepPreviousData,
   })
 }
 

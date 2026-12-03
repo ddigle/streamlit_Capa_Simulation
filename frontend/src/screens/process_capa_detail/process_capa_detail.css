@@ -651,12 +651,6 @@
   justify-items: start;
   gap: 4px;
 }
-.pcd-busy {
-  position: absolute;
-  top: 0;
-  right: 0;
-  color: var(--capa-text-muted);
-}
 
 /* ---------------------------------------------------------------- fieldset · 라디오 · dialog 바탕 걷기 */
 .pcd-pills,

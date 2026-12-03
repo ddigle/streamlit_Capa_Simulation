@@ -11,6 +11,7 @@ import type { Column, TableBlock } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Badge, Button, Expander, Help, TextArea } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { staleMark } from '../../ui/stale.ts'
 import { sendJson } from './api.ts'
 import { Modal } from './dialogs.tsx'
 
@@ -96,7 +97,12 @@ function QualBody() {
         <section className="qcalc-box qcalc-inputs" data-key="equipment_qualcalc_inputs_box">
           <Inputs state={state} texts={texts} isExample={isExample} setState={setHeld} />
         </section>
-        <section className="qcalc-box qcalc-results" data-key="equipment_qualcalc_results_box" aria-busy={result.isFetching || undefined}>
+        <section
+          className="qcalc-box qcalc-results"
+          data-key="equipment_qualcalc_results_box"
+          aria-busy={result.isFetching || undefined}
+          data-stale={staleMark({ isFetching: result.isFetching, data: answer })}
+        >
           <Results blocks={blocks} texts={texts} />
         </section>
       </div>

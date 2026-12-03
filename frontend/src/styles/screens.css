@@ -20,6 +20,23 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------------------------------------------------------------- 다시 읽는 동안 흐림(ui/stale.ts 표지)
+   지금 앱 그대로: Streamlit 낡음 표지의 불투명도 0.33 을 앱 규칙(sidebar_style STALE_DIM_DELAY)이 0.3초 늦춰 곧바로 내리고, 표지가
+   떨어지면 곧바로 돌아온다 — 0.3초 안에 끝나는 읽기는 흐리지 않는다. 시계는 칸마다 제 표지가 선 때부터다(애니메이션 — 지금 앱
+   요소마다의 낡음과 같음). 흐린 칸 안의 칸(예: 탭 본문 안 그림)은 겹쳐 흐리지 않게 !important 로 덮되 시계는 그대로 돌아, 바깥이
+   먼저 풀려도 안쪽이 다시 0.3초를 기다리며 깜빡이지 않는다. */
+@keyframes capa-stale-dim {
+  to {
+    opacity: 0.33;
+  }
+}
+[data-stale='true'] {
+  animation: capa-stale-dim 0s linear 0.3s forwards;
+}
+[data-stale='true'] [data-stale='true'] {
+  opacity: 1 !important;
+}
+
 /* ---------------------------------------------------------------- 결과 상자 · 머리 · 배지 */
 .capa-result-box {
   display: grid;

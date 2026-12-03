@@ -1136,9 +1136,6 @@
 .qcalc-table tr[data-mark='leftover'] td {
   color: var(--capa-text-muted);
 }
-.qcalc-results[aria-busy] {
-  opacity: 0.85;
-}
 
 /* ---------------------------------------------------------------- 진척 비교(지금 shortening_progress_panel.progress_style) */
 /* 칸 폭 — 호기 이름 230 · 과거/현재 표지 34 · 줄 최소 420 · 결과 196, 줄 높이 18 · 줄 사이 4. */

@@ -17,6 +17,7 @@ import { appStore, useApp } from '../../state/app.ts'
 import { homeStore, useHome } from '../../state/home.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { staleMark } from '../../ui/stale.ts'
 import { checkChip, homeViewKey, summaryHref, useHomeView, type ChipCheck, type HomeData, type HomeView } from './api.ts'
 import { HomeBoard } from './HomeBoard.tsx'
 import { KeyProcessDialog, ProcessFilterDialog } from './HomeDialogs.tsx'
@@ -209,7 +210,8 @@ export default function Home() {
   }
 
   return (
-    <div className="capa-home" data-testid="home">
+    // 다시 읽는 동안(토글 · 조건을 바꿔 앞 판을 둔 채 받기) 앞 판을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
+    <div className="capa-home" data-testid="home" aria-busy={query.isFetching || undefined} data-stale={staleMark(query)}>
       <h1 className="capa-sr-only">{block<{ items: string[] }>(data, 'title')?.items[0] ?? 'Capa LOB Summary'}</h1>
       {fields.length ? <HomeConditionFields fields={fields} locked={Boolean(error)} /> : null}
       {card ? <HomeViewCard card={card} onCase={pressCase} /> : null}

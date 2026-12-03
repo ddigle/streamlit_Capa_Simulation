@@ -15,6 +15,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { staleMark } from '../../ui/stale.ts'
 import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
 import {
   clearSaved,
@@ -251,7 +252,8 @@ export default function StandardTarget() {
         </div>
       ) : null}
       {data ? (
-        <section className="stc-result" data-testid="stc-result" aria-busy={view.isFetching || undefined}>
+        // 다시 읽는 동안 앞 결과를 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
+        <section className="stc-result" data-testid="stc-result" aria-busy={view.isFetching || undefined} data-stale={staleMark(view)}>
           {shown?.output ? (
             <div className="stc-output-row">
               <Segmented
