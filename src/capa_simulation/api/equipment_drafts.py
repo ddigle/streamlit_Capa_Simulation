@@ -267,14 +267,16 @@ class EquipmentDraftBook:
             return True
 
     def clear(self) -> None:
-        """표 모양과 그 밑 설비 편집본(`space_draft.STORE` — 한 벌)을 함께 비운다."""
-        from capa_simulation.api import space_draft
+        """표 모양과 그 밑 설비 편집본(`space_draft.STORE` — 한 벌) · 탭의 쌍 옮김 기록을 함께
+        비운다."""
+        from capa_simulation.api import pair_move, space_draft
 
         with self._lock:
             self.handles = DraftHandles()
             self._drafts.clear()
             self._slots.clear()
         space_draft.STORE.clear()
+        pair_move.clear()
 
 
 BOOK: Final = EquipmentDraftBook()

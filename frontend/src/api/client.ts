@@ -4,6 +4,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { draftTicket, forgetDraft, noteDraftHeader } from '../state/draftSource.ts'
 import { forgetPreview, PREVIEW_HEADER, previewGrade, type PreviewGrade } from '../state/gradePreview.ts'
+import { notePairMove } from '../state/pairMove.ts'
 
 export const API_PREFIX = '/api/v1'
 const TAB_KEY = 'capa-tab-id'
@@ -129,6 +130,7 @@ export async function getJson<T>(path: string): Promise<T> {
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
   noteDraftHeader(response, ticket)
+  notePairMove(response)
   if (!response.ok) {
     const { code, detail } = await refusalOf(response)
     // 서버가 그 편집본 번호를 모른다(다시 섬 · 버림) — 표지를 비워 저장된 리비전으로 다시 묻는다.

@@ -29,7 +29,7 @@ from urllib.parse import parse_qs
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 if TYPE_CHECKING:
     from capa_simulation.equipment_scenario_activation import EquipmentSession
@@ -136,9 +136,28 @@ class EquipmentPairGate:
             return
         token = _CURRENT_PAIR.set(pair)
         try:
-            await self.app(scope, receive, send)
+            await self.app(scope, receive, _moved_sender(send, pair))
         finally:
             _CURRENT_PAIR.reset(token)
+
+
+def _moved_sender(send: Send, pair: tuple[str, str | None] | None) -> Send:
+    """응답 머리에 옮긴 쌍을 단다 — 이 요청 탭이 실은 쌍에서 옮겼으면(`pair_move` — 고른 쌍이 지금
+    공통 대장과 합쳐지지 않음) `X-Capa-Eq-Moved` · `X-Capa-Eq-Moved-Note`. 화면이 그 쌍을 든다."""
+    if pair is None:
+        return send
+
+    async def sender(message: Message) -> None:
+        if message["type"] == "http.response.start":
+            from capa_simulation.api import pair_move
+
+            moved = pair_move.moved_from(pair)
+            if moved is not None:
+                headers = [*message.get("headers", []), *moved.header_values()]
+                message = {**message, "headers": headers}
+        await send(message)
+
+    return sender
 
 
 def open_session(database: str, pair: tuple[str, str | None] | None) -> EquipmentSession:
@@ -149,6 +168,7 @@ def open_session(database: str, pair: tuple[str, str | None] | None) -> Equipmen
         load_equipment_scenario_catalog,
         load_merged_equipment_snapshot,
     )
+    from capa_simulation.persistence.equipment_repository import EquipmentScenarioIncompatible
 
     catalog = load_equipment_scenario_catalog(database)
     selection = pair
@@ -163,11 +183,22 @@ def open_session(database: str, pair: tuple[str, str | None] | None) -> Equipmen
     if selection is None:
         return activation.EquipmentSession(catalog=catalog)
     common_id = latest_equipment_revision_id(database)
-    snapshot = (
-        load_merged_equipment_snapshot(database, common_id, selection[1])
-        if common_id is not None
-        else None
-    )
+    snapshot = None
+    if common_id is not None:
+        try:
+            snapshot = load_merged_equipment_snapshot(database, common_id, selection[1])
+        except (EquipmentScenarioIncompatible, KeyError) as error:
+            # 고른 쌍이 남의 저장 뒤 지금 공통 대장과 합쳐지지 않는다 — 지금 앱처럼 그 시나리오
+            # 최신 → 공식으로 옮겨 연다(그 탭 편집본 버림 · 화면에 알림 — `pair_move`). 공식도
+            # 막히면 그대로.
+            if pair is None:
+                raise
+            from capa_simulation.api import pair_move
+
+            moved = pair_move.resolve(database, catalog, common_id, selection, error)
+            if moved is None:
+                raise
+            selection, snapshot = moved
     return activation.EquipmentSession(
         catalog=catalog,
         scenario=catalog.scenario(selection[0]),

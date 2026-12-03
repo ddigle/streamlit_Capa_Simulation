@@ -1,0 +1,201 @@
+# Purpose: 탭이 든 설비 쌍이 공통 대장과 합쳐지지 않으면 옮길 쌍을 정하고 편집본을 버린 뒤 알린다.
+
+"""고정 쌍 「합칠 수 없음」 옮기기(지금 `equipment_scenario_activation._move_after_incompatible`).
+
+지금 앱은 세션이 고정한 (설비 시나리오, 일정 리비전) 쌍을 남의 저장 뒤 지금 공통 대장과 합칠 수
+없게 되면(`EquipmentScenarioIncompatible` — 또는 그 리비전이 없음) 그 시나리오 최신으로, 그것도 안
+되면 공식으로 세션을 옮기고 편집본을 버린 뒤(미저장 FAB 대기분은 남김) 사건 알림 `SB-14` 를 한 번
+낸다(버린 설비 편집이 있었으면 「저장하지 않은 설비 편집은 버렸습니다.」 가 붙는다).
+
+새 판은 쌍을 브라우저가 든다(결정 7 · 가정 C8). 서버가 쌍을 마음대로 옮기지는 않지만, 합쳐지지 않는
+쌍을 실은 요청은 설비 화면 · 팝업이 모두 멈춘다(그 쌍으로 연 세션이 예외). 그래서 그 경우만 지금과
+같은 차례로 옮길 쌍을 정해 **이 요청을 그 쌍으로 읽고**(`_CURRENT_PAIR`), 그 탭 설비 편집본이 옛
+쌍의 것이면 버리고, 응답 머리 `X-Capa-Eq-Moved`(옮긴 쌍) · `X-Capa-Eq-Moved-Note`(SB-14 표지 —
+퍼센트 부호 JSON)로 화면에 알린다(`EquipmentPairGate` 가 단다). 화면은 그 쌍을 들고(지금 앱은 세션
+칸을 고쳐 씀) 쌍을 읽는 질의를 다시 받으며 알림을 한 번 띄운다(표지 id 가 같으면 한 번).
+
+같은 탭의 다른 요청이 같은 옛 쌍으로 먼저 들어와 있으면 같은 옮김(같은 쌍 · 같은 글 · 같은 id)을
+다시 쓴다 — 버리기는 그 탭 편집본이 옛 쌍의 것일 때만이라 옮긴 쌍에서 새로 고친 편집을 버리지
+않는다. 옮김 기록은 탭마다 마지막 하나(메모리 — 한 프로세스 전제)다.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import threading
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Final
+from urllib.parse import quote
+
+if TYPE_CHECKING:
+    from capa_simulation.persistence.equipment_repository import (
+        EquipmentScenarioCatalog,
+        EquipmentSnapshot,
+    )
+
+Pair = tuple[str, str | None]
+
+MOVED_HEADER: Final = b"x-capa-eq-moved"
+MOVED_NOTE_HEADER: Final = b"x-capa-eq-moved-note"
+NOTICE_CODE: Final = "SB-14"
+# 지금 `report_session_notices` 의 SB-14 계기 글.
+NOTICE_CAUSE: Final = "고른 설비 일정이 지금 공통 대장과 합쳐지지 않음"
+DISCARDED_TAIL: Final = " 저장하지 않은 설비 편집은 버렸습니다."
+
+
+@dataclass(frozen=True)
+class Move:
+    """한 탭의 옮김 — 옛 쌍 → 옮긴 쌍과 그 알림 표지."""
+
+    old: Pair
+    new: Pair
+    note: dict[str, Any]
+
+    def header_values(self) -> list[tuple[bytes, bytes]]:
+        pair = f"{self.new[0]}:{self.new[1] or ''}".encode("latin-1")
+        note = quote(json.dumps(self.note, ensure_ascii=False), safe="").encode("latin-1")
+        return [(MOVED_HEADER, pair), (MOVED_NOTE_HEADER, note)]
+
+
+_LOCK: Final = threading.Lock()
+_MOVES: dict[tuple[str, str], Move] = {}
+
+
+def _who() -> tuple[str, str]:
+    from capa_simulation.api import scenario_edits
+
+    return scenario_edits.request_who()
+
+
+def clear() -> None:
+    """시험 — 옮김 기록을 비운다."""
+    with _LOCK:
+        _MOVES.clear()
+
+
+def moved_from(pair: Pair | None) -> Move | None:
+    """이 요청 탭이 `pair`(요청이 실은 쌍)에서 옮겼으면 그 옮김."""
+    if pair is None:
+        return None
+    with _LOCK:
+        found = _MOVES.get(_who())
+    return found if found is not None and found.old == pair else None
+
+
+def effective(pair: Pair | None) -> Pair | None:
+    """요청이 실은 쌍 — 이 요청 탭이 그 쌍에서 옮겼으면 옮긴 쌍."""
+    found = moved_from(pair)
+    return found.new if found is not None else pair
+
+
+def move_message(
+    error: Exception, scenario_name: str, snapshot: EquipmentSnapshot, *, discarded: bool
+) -> str:
+    """알림 글 — 지금 `_move_after_incompatible` 과 같은 말."""
+    from capa_simulation.persistence.equipment_repository import EquipmentScenarioIncompatible
+    from capa_simulation.services.korean_particle import object_particle, with_direction_particle
+
+    if isinstance(error, EquipmentScenarioIncompatible):
+        before = f"「{error.scenario_name}」 r{error.revision_no}"
+        reason = error.reason
+    else:
+        before = "고른 설비 시나리오 리비전"
+        reason = "그 리비전을 찾을 수 없습니다"
+    after = (
+        f"「{scenario_name}」 r{snapshot.schedule.revision_no}"
+        if snapshot.schedule is not None
+        else f"「{scenario_name}」"
+    )
+    message = (
+        f"{before}{object_particle(before)} 지금 공통 대장과 합칠 수 없어 "
+        f"{with_direction_particle(after)} 열었습니다 — {reason}"
+    )
+    return message + (DISCARDED_TAIL if discarded else "")
+
+
+def _discard(user: str, tab: str, old: Pair) -> bool:
+    """그 탭 설비 편집본이 옛 쌍의 것이면 버린다(FAB 대기분은 남김 — 지금
+    `discard_drafts_for_session_move`). 버린 설비 편집(미저장)이 있었으면 참."""
+    from capa_simulation.api import space_draft
+
+    held = space_draft.peek(user, tab)
+    if held is None or held.pair != old:
+        return False
+    unsaved = bool(held.unsaved())
+    space_draft.reset(user, tab, keep_fab=True)
+    return unsaved
+
+
+def _note(old: Pair, new: Pair, message: str, tab: str) -> dict[str, Any]:
+    """SB-14 사건 표지 — id 는 (탭, 옛 쌍, 옮긴 쌍)에서 지어 같은 옮김이면 화면이 한 번만 띄운다."""
+    from capa_simulation import alerts
+
+    seed = f"{tab}|{old[0]}:{old[1] or ''}|{new[0]}:{new[1] or ''}"
+    entry = alerts.spec(NOTICE_CODE)
+    # 세션 칸 없이 짓는다(화면 · 주소 없음 — `draft_life.notice` 와 같은 꼴).
+    return {
+        "id": "move-" + hashlib.sha1(seed.encode("utf-8")).hexdigest()[:16],
+        "code": NOTICE_CODE,
+        "kind": entry.kind,
+        "level": entry.level,
+        "short": alerts.short_text(message),
+        "full": message,
+        "cause": NOTICE_CAUSE,
+    }
+
+
+def resolve(
+    database: str,
+    catalog: EquipmentScenarioCatalog,
+    common_id: str,
+    pair: Pair,
+    error: Exception,
+) -> tuple[Pair, EquipmentSnapshot] | None:
+    """합쳐지지 않은 `pair` 의 옮길 곳 — 그 시나리오 최신 → 공식(지금 차례). 찾으면 (옮긴 쌍,
+    스냅샷)이고, 그 쌍이 이 요청 탭의 쌍(`requested_pair`)이면 그 탭 편집본을 버리고 옮김을 적은
+    뒤 이 요청을 옮긴 쌍으로 읽는다. 공식도 막히면 None(부르는 쪽이 첫 예외를 그대로 낸다)."""
+    from capa_simulation import equipment_scenario_activation as activation
+    from capa_simulation.api import equipment_scenarios
+    from capa_simulation.persistence.equipment_cache import load_merged_equipment_snapshot
+    from capa_simulation.persistence.equipment_repository import EquipmentScenarioIncompatible
+
+    scenario = catalog.scenario(pair[0])
+    candidates: list[Pair] = []
+    if scenario is not None and scenario.latest_schedule_revision_id not in (None, pair[1]):
+        candidates.append((scenario.equipment_scenario_id, scenario.latest_schedule_revision_id))
+    official = activation._default_selection(catalog)
+    if official is not None and official not in candidates and official[1] != pair[1]:
+        candidates.append(official)
+    for candidate in candidates:
+        target = catalog.scenario(candidate[0])
+        if target is None:
+            continue
+        try:
+            snapshot = load_merged_equipment_snapshot(database, common_id, candidate[1])
+        except (EquipmentScenarioIncompatible, KeyError):
+            continue
+        if equipment_scenarios.requested_pair() == pair:
+            _remember(pair, candidate, error, target.scenario_name, snapshot)
+            equipment_scenarios._CURRENT_PAIR.set(candidate)
+        return candidate, snapshot
+    return None
+
+
+def _remember(
+    old: Pair, new: Pair, error: Exception, scenario_name: str, snapshot: EquipmentSnapshot
+) -> None:
+    """그 탭의 옮김을 적는다 — 같은 옮김이 이미 있으면 그대로(글 · id 가 같다). 그 탭 편집본
+    잠금 안에서 버리고 적는다(같은 탭의 다른 요청과 한 줄)."""
+    from capa_simulation.api import space_draft
+
+    user, tab = _who()
+    with space_draft.STORE.tab_lock(user, tab):
+        with _LOCK:
+            known = _MOVES.get((user, tab))
+        if known is not None and known.old == old and known.new == new:
+            return
+        discarded = _discard(user, tab, old)
+        message = move_message(error, scenario_name, snapshot, discarded=discarded)
+        with _LOCK:
+            _MOVES[(user, tab)] = Move(old, new, _note(old, new, message, tab))

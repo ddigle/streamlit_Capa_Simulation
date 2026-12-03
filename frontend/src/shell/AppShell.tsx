@@ -33,7 +33,8 @@ import { topicParticle } from '../text/particle.ts'
 import { headerLines } from './headerLines.ts'
 import { useLatestRecheck } from './latestRecheck.ts'
 import { withEquipmentUnsaved } from './equipmentUnsaved.ts'
-import { useEquipmentUnsaved } from '../api/equipmentScenario.ts'
+import { adoptPair, useEquipmentUnsaved } from '../api/equipmentScenario.ts'
+import { PAIR_MOVED_EVENT, type PairMoved } from '../state/pairMove.ts'
 import { shownConditions } from './shownConditions.ts'
 import { createShellStore, useShell, type ShellStore, type TabKey } from '../state/shell.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
@@ -191,6 +192,19 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     adoptEquipmentPair(drafts)
     forgetExpiredDrafts(queryClient, drafts?.expired)
   }, [status.data, queryClient])
+
+  // 고른 설비 시나리오 쌍이 남의 저장 뒤 지금 공통 대장과 합쳐지지 않아 서버가 그 요청을 옮긴 쌍으로 읽었다(state/pairMove.ts —
+  // 지금 앱 세션 이동 · SB-14). 이 탭의 쌍을 옮기고 쌍을 읽는 질의(미저장 표지 포함)를 다시 받으며 알림을 한 번 띄운다(버린
+  // 설비 편집이 있었으면 그 말이 든다).
+  useEffect(() => {
+    const onMoved = (event: Event) => {
+      const moved = (event as CustomEvent<PairMoved>).detail
+      adoptPair(queryClient, { scenario: moved.scenario, revision: moved.revision })
+      if (moved.note) alertsStore.getState().ingest([moved.note], { title: '', href: '' })
+    }
+    window.addEventListener(PAIR_MOVED_EVENT, onMoved)
+    return () => window.removeEventListener(PAIR_MOVED_EVENT, onMoved)
+  }, [queryClient])
 
   // 첫 상태 응답(최신 공식버전 + 리비전 프리셋)으로 이 탭의 리비전 · 조회기간을 세운다. 같은 답을 새 키에도
   // 심어 두어 다시 묻지 않는다. 공식버전이 없으면(「올라온 리비전 없음」) 리비전은 null 인 채 세운다 —

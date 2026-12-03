@@ -3,6 +3,7 @@
 // 돌려준다 — 쓰기 거절은 화면이 알림 · 곁 한 줄 · 적어 둔 답변으로 그려야 해서 예외로 던지지 않는다. 업무 규칙 거절은
 // 200 답의 `data.refusal`({code, text} — 생산 계획과 같은 꼴), 낡은 판 · 겹침 · 꼴 · 등급은 4xx 봉투 `{error, message}` 다 —
 // 둘 다 ok=false 로 읽는다. 판 머리(X-Capa-Api)가 없거나 JSON 이 아니면 「서버가 바뀌었다」 로 읽고 ApiError 를 던진다.
+import { notePairMove } from '../state/pairMove.ts'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope } from './client.ts'
 
 export type WriteAnswer<T> = {
@@ -57,6 +58,7 @@ export async function sendJson<T>(
     body: body === undefined ? null : JSON.stringify(body),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
+  notePairMove(response)
   let parsed: (Envelope<T> & { error?: unknown; message?: unknown }) | null = null
   try {
     parsed = (await response.json()) as Envelope<T> & { error?: unknown; message?: unknown }

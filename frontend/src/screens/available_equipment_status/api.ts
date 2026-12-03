@@ -6,6 +6,7 @@ import { API_PREFIX, ApiError, capaHeaders, equipmentPairParam, type Envelope, g
 import type { Source } from '../../api/queries.ts'
 import type { Blocks, Meta } from '../../api/types.ts'
 import { sourceText } from '../../state/draftSource.ts'
+import { notePairMove } from '../../state/pairMove.ts'
 
 export const SCREEN = 'available_equipment_status'
 export const RECHECK_MS = 30_000
@@ -92,6 +93,7 @@ export async function send<T>(method: string, path: string, body?: unknown, quer
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
+  notePairMove(response)
   const payload = (await response.json()) as Envelope<T> & { error?: string; message?: string }
   if (!response.ok) {
     if (response.status === 409 && payload.error === 'draft_moved') window.dispatchEvent(new Event(DRAFT_MOVED_EVENT))

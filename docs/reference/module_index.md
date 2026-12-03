@@ -69,6 +69,7 @@
 - `src/capa_simulation/api/internal_modules_view.py`
 - `src/capa_simulation/api/intro_view.py`
 - `src/capa_simulation/api/month_table.py`
+- `src/capa_simulation/api/pair_move.py`
 - `src/capa_simulation/api/pending_view.py`
 - `src/capa_simulation/api/plan_workspace.py`
 - `src/capa_simulation/api/process_detail_view.py`

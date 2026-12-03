@@ -216,6 +216,11 @@ export function followPair(
   follow: { scenario_id: string; schedule_revision_id: string } | null | undefined,
 ): void {
   if (!follow) return
-  appStore.getState().setEquipment({ scenario: follow.scenario_id, revision: follow.schedule_revision_id })
+  adoptPair(queryClient, { scenario: follow.scenario_id, revision: follow.schedule_revision_id })
+}
+
+/** 이 탭의 쌍을 바꾸고 쌍을 읽는 질의를 낡힌다(제 저장 뒤 옮김 · 서버가 합쳐지지 않는 쌍을 옮김 — state/pairMove.ts). */
+export function adoptPair(queryClient: QueryClient, pair: { scenario: string; revision: string | null }): void {
+  appStore.getState().setEquipment(pair)
   void queryClient.invalidateQueries({ predicate: (query) => !PAIR_STABLE_KEYS.has(String(query.queryKey[0])) })
 }

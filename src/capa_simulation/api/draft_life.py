@@ -594,7 +594,10 @@ class DraftLife:
         try:
             await self.app(scope, receive, send)
         finally:
-            pair = equipment_scenarios.requested_pair()
+            from capa_simulation.api import pair_move
+
+            # 쌍이 합쳐지지 않아 이 요청이 옮겼으면 옮긴 쌍을 적는다(`pair_move`).
+            pair = pair_move.effective(equipment_scenarios.requested_pair())
             if resumed_token is not None:
                 _RESUMED.reset(resumed_token)
             if pair_token is not None:
