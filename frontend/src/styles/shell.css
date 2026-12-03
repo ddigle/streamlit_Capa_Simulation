@@ -658,7 +658,9 @@ a.capa-button {
   color: var(--capa-text-muted);
 }
 
-/* Support 는 목록 맨 아래(흐름 안), 앱 정보 카드만 바닥에 고정 — 목록이 길면 카드 밑으로 지나간다(지금 앱). */
+/* Support 는 목록 맨 아래(흐름 안), 앱 정보 카드만 바닥에 고정 — 목록이 길면 카드 밑으로 지나간다(지금 앱). 고른 세그먼트 ·
+   알약(z-index 1 · 초점 2)이 카드 위로 그려져 글 · 「끝내기」 누름을 가로채지 않게 카드를 그 위 층(3)에 둔다(지금 앱은 바닥 줄
+   위에서 잘린다 — 7차 반박 B3). */
 .capa-sidebar-bottom {
   display: contents;
 }
@@ -670,6 +672,7 @@ a.capa-button {
   margin-top: auto;
   position: sticky;
   bottom: 0;
+  z-index: 3;
   background: var(--st-sidebar-background-color);
   padding: 10px 0 12px;
   border-top: var(--capa-bar-outline-width) solid var(--capa-border);
