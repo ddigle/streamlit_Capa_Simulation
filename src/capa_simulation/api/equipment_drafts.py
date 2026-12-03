@@ -155,8 +155,12 @@ class EquipmentDraft:
     def buffer(self) -> SpaceDraft:
         """이 표가 쓰는 그 탭 설비 편집본. 없으면(Space 「모두 버리기」 · 제 저장 뒤) 이 표의
         저장본에서 다시 세우고, 다른 저장본에서 다시 섰으면 409(`draft_moved`)."""
-        from capa_simulation.api import space_draft
+        from capa_simulation.api import pair_move, space_draft
 
+        if self.pair is not None and pair_move.moved_from(self.pair) is not None:
+            # 이 탭이 그 쌍에서 옮겼다(남의 저장 뒤 합쳐지지 않음 — `pair_move` 가 그 탭 편집본을
+            # 버렸다) — 옛 쌍의 편집본을 다시 세우지 않는다(화면이 옮긴 쌍으로 다시 연다).
+            raise DraftError(409, "draft_moved", MOVED_REFUSAL)
         held = space_draft.peek(self.user, self.tab)
         if held is None:
             snapshot = self.session.snapshot

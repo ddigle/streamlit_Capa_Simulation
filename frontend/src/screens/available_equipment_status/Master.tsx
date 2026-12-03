@@ -222,6 +222,26 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     [pending, summary, baselineDirty, downtimeDirty, onDirty],
   )
 
+  // 「저장 전 변경」 을 고르면 편집본 모양을 다시 받는다 — 남의 저장으로 낡은 세션이 됐으면 고칠 것 줄 · 머리 표지가 그때 선다(지금
+  // 앱은 고른 회차가 다시 그린다). 보낸 op 줄 뒤에 묻는다. 그 사이 편집본이 다시 섰으면(409 draft_moved) send 가 다시 열게 한다.
+  const chooseSide = useCallback(
+    (next: SideName) => {
+      setSide(next)
+      if (next !== '저장 전 변경' || !draft) return
+      const id = draft.draft_id
+      void queue.current.then(async () => {
+        try {
+          const payload = await send<Opened>('GET', `/equipment/drafts/${id}`)
+          adopt(payload)
+          if (payload.result) flash(payload.result.text, payload.result.kind)
+        } catch {
+          // 거절은 다시 열기 길(DRAFT_MOVED_EVENT)이 맡는다 — 고른 칸은 그대로.
+        }
+      })
+    },
+    [draft, adopt, setSide],
+  )
+
   const openSide = useCallback(
     (next: SideName) => {
       setSide(next)
@@ -603,7 +623,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       ) : null}
       {/* 배치 편집이 잠긴 회차 — 표지 「배치 잠김」 한 마디, 무엇이 잠기는지와 까닭은 풍선(지금 _render_notices). */}
       {marks?.layout ? <HeadMarkView mark={marks.layout} testId="equipment_master_layout_mark" /> : null}
-      <MasterFrame left={left} sides={sides} side={shownSide} onSide={setSide} folded={folded} onFold={setFolded}>
+      <MasterFrame left={left} sides={sides} side={shownSide} onSide={chooseSide} folded={folded} onFold={setFolded}>
         {body}
       </MasterFrame>
       <ImportDialog open={importOpen} draftId={draft?.draft_id ?? null} onClose={() => setImportOpen(false)} onApplied={onImported} />

@@ -417,6 +417,106 @@ def test_a_moved_pair_keeps_edits_made_after_the_move(world: Any) -> None:
     assert _open(app, new)["summary"]["pending"] == 1
 
 
+@pytest.mark.parametrize("first", ["ops", "downtime", "undo", "save"])
+def test_an_edit_as_the_first_request_after_the_break_moves_without_rebuilding_the_old_pair(
+    world: Any, first: str
+) -> None:
+    """옛 쌍 편집본에 남은 화면의 첫 요청이 쓰기(칸 op · 비가동 작은 편집표 넣기 · 한 단계
+    되돌리기 · 리비전 저장)여도 옮김이 그 탭 편집본을 버린 뒤 옛 쌍 편집본을 다시 세우지 않는다 —
+    그 요청은 409 draft_moved(화면이 옮긴 쌍으로 다시 연다)이고 머리가 옮긴 쌍을 싣는다. 옮긴 쌍으로
+    다시 열면 미저장이 없다(옛 쌍 편집이 남아 409 unsaved_elsewhere 로 막히지 않는다)."""
+    app, repository = world
+    old = _pair(repository, OPERATIONS)
+    opened = _open(app, old)
+    draft_id = str(opened["draft_id"])
+    _ops(app, draft_id, old, _cell("EQ-01", "담당자", "담당Z"))
+    status, table, _ = _call(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime", eq=old)
+    assert status == 200, table
+    _their_unmergeable_saves(repository)
+    new = _pair(repository, OPERATIONS)
+    rows = [{"at": i, "cells": list(row)} for i, row in enumerate(table["data"]["table"]["rows"])]
+    requests = {
+        "ops": (
+            "POST",
+            f"/equipment/drafts/{draft_id}/ops",
+            {"ops": [_cell("EQ-01", "담당자", "옛")]},
+        ),
+        "downtime": (
+            "PUT",
+            f"/equipment/drafts/{draft_id}/tables/downtime",
+            {"rows": rows, "version": table["data"]["table"].get("version")},
+        ),
+        "undo": ("POST", f"/equipment/drafts/{draft_id}/undo", {}),
+        "save": ("POST", f"/equipment/drafts/{draft_id}/save", {"note": ""}),
+    }
+    method, path, body = requests[first]
+    status, answer, headers = _call(app, method, path, body, eq=old)
+    if first == "downtime":
+        # 작은 편집표 넣기는 세션을 다시 열지 않는다 — 옛 쌍 편집본에 얹히고 다음 요청의
+        # 옮김이 버린다.
+        assert status == 200, answer
+    else:
+        assert status == 409 and answer["error"] == "draft_moved", answer
+        assert headers["x-capa-eq-moved"] == new
+    # 화면의 다음 요청(아직 옛 쌍)도 옮긴 쌍을 받는다.
+    status, _view, headers = _call(app, "GET", "/views/available-equipment", eq=old)
+    assert status == 200 and headers["x-capa-eq-moved"] == new
+    note = json.loads(unquote(headers["x-capa-eq-moved-note"]))
+    assert note["full"].endswith(" 저장하지 않은 설비 편집은 버렸습니다."), note
+    reopened = _open(app, new)
+    assert reopened["summary"]["pending"] == 0, reopened["summary"]
+    status, unsaved, _ = _call(app, "GET", "/equipment-scenarios/unsaved", eq=new)
+    assert unsaved["data"]["unsaved"] is False
+    # 쓴 것은 남의 두 저장뿐(공통은 Qual상태 저장 하나 — 처음 r1 에 더해 r2).
+    assert len(repository.list_revisions()) == 2
+
+
+def test_a_pair_that_merges_again_is_not_moved_by_the_old_record(world: Any) -> None:
+    """옮긴 뒤 그 옛 쌍이 다시 합쳐지면(남이 공통을 되돌림) 그 쌍을 다시 골라 연 편집본은 옛 옮김
+    기록에 막히지 않는다(다시 합쳐진 요청이 기록을 걷는다)."""
+    app, repository = world
+    old = _pair(repository, OPERATIONS)
+    status_before = _session(repository).equipment.set_index("설비명").loc["EQ-02", "Qual상태"]
+    _open(app, old)
+    _their_save(repository, OPERATIONS, "Qual일정", None)
+    first = _session(repository)
+    repository.save_equipment(
+        _request(first, equipment=_set(first.equipment, "EQ-02", "Qual상태", None))
+    )
+    _forget()
+    status, _view, headers = _call(app, "GET", "/views/available-equipment", eq=old)
+    assert status == 200 and "x-capa-eq-moved" in headers
+    back = _session(repository)
+    repository.save_equipment(
+        _request(back, equipment=_set(back.equipment, "EQ-02", "Qual상태", status_before))
+    )
+    _forget()
+    status, reopened, headers = _call(app, "POST", "/equipment/drafts", {}, eq=old)
+    assert status == 200 and "x-capa-eq-moved" not in headers, reopened
+    draft_id = reopened["data"]["draft_id"]
+    status, reply, _ = _call(
+        app,
+        "POST",
+        f"/equipment/drafts/{draft_id}/ops",
+        {"ops": [_cell("EQ-01", "담당자", "다시")]},
+        eq=old,
+    )
+    assert status == 200, reply
+
+
+def test_a_long_move_note_is_cut_to_the_header_limit() -> None:
+    """옮김 표지 머리는 상한(앞단 머리 버퍼) 안 — 까닭 글이 길면 전문만 말줄임한다."""
+    from capa_simulation.api import pair_move
+
+    note = {"id": "move-1", "code": "SB-14", "short": "짧은 글", "full": "가" * 2000}
+    move = pair_move.Move(("s", "r1"), ("s", "r2"), note)
+    headers = dict(move.header_values())
+    encoded = headers[pair_move.MOVED_NOTE_HEADER]
+    assert len(encoded) <= pair_move.NOTE_HEADER_LIMIT
+    parsed = json.loads(unquote(encoded.decode("latin-1")))
+    assert parsed["short"] == "짧은 글" and parsed["full"].endswith("…")
+
+
 # -------------------- 새 호기 퍼짐(세 저장 길)
 def _first_unit_draft(app: Any, draft_id: str, eq: str | None, name: str) -> list[str]:
     """첫 호기를 본뜬 새 호기 초안(자리 없이) — 일정 칸까지 같다(`_with_copy_of_first`)."""

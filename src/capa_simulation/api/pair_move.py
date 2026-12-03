@@ -54,8 +54,24 @@ class Move:
 
     def header_values(self) -> list[tuple[bytes, bytes]]:
         pair = f"{self.new[0]}:{self.new[1] or ''}".encode("latin-1")
-        note = quote(json.dumps(self.note, ensure_ascii=False), safe="").encode("latin-1")
-        return [(MOVED_HEADER, pair), (MOVED_NOTE_HEADER, note)]
+        return [(MOVED_HEADER, pair), (MOVED_NOTE_HEADER, _encoded(self.note))]
+
+
+# 응답 머리 하나의 상한(바이트) — 앞단 프록시의 머리 버퍼(흔히 4 ~ 8KB)를 넘지 않게. 까닭 글(합치지
+# 못한 호기 목록)이 길면 전문을 말줄임한다(짧은 글 · id 는 그대로).
+NOTE_HEADER_LIMIT: Final = 3000
+
+
+def _encoded(note: dict[str, Any]) -> bytes:
+    """표지를 퍼센트 부호 JSON 으로 — 상한을 넘으면 전문(`full`)을 뒤에서 줄이고 「…」 를 단다."""
+    full = str(note.get("full") or "")
+    keep = len(full)
+    while True:
+        shown = full if keep == len(full) else full[:keep].rstrip() + "…"
+        text = quote(json.dumps({**note, "full": shown}, ensure_ascii=False), safe="")
+        if len(text) <= NOTE_HEADER_LIMIT or keep == 0:
+            return text.encode("latin-1")
+        keep = max(0, keep - max(1, (len(text) - NOTE_HEADER_LIMIT) // 9 + 1))
 
 
 _LOCK: Final = threading.Lock()
@@ -81,6 +97,18 @@ def moved_from(pair: Pair | None) -> Move | None:
     with _LOCK:
         found = _MOVES.get(_who())
     return found if found is not None and found.old == pair else None
+
+
+def settled(pair: Pair | None) -> None:
+    """`pair` 가 다시 합쳐졌다 — 이 탭이 그 쌍에서 옮긴 기록이 있으면 걷는다(다시 고른 쌍을 옛
+    옮김으로 막지 않게)."""
+    if pair is None:
+        return
+    key = _who()
+    with _LOCK:
+        found = _MOVES.get(key)
+        if found is not None and found.old == pair:
+            del _MOVES[key]
 
 
 def effective(pair: Pair | None) -> Pair | None:

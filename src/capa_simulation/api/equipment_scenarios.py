@@ -199,6 +199,12 @@ def open_session(database: str, pair: tuple[str, str | None] | None) -> Equipmen
             if moved is None:
                 raise
             selection, snapshot = moved
+        else:
+            if pair is not None:
+                from capa_simulation.api import pair_move
+
+                # 다시 합쳐진 쌍 — 이 탭이 그 쌍에서 옮긴 기록을 걷는다.
+                pair_move.settled(selection)
     return activation.EquipmentSession(
         catalog=catalog,
         scenario=catalog.scenario(selection[0]),
