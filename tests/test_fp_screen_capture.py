@@ -48,7 +48,6 @@ from streamlit.testing.v1 import AppTest
 
 from capa_simulation import module_failures, module_registry
 from capa_simulation.alerts import marker_notes
-from capa_simulation.components import module_status
 from capa_simulation.navigation import ALL_SPECS, CONDITIONS_SECTION
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,8 +84,9 @@ TEXT_KINDS = frozenset(
     }
 )
 _ICON = re.compile(r":material/[a-z_]+:\s*")
-# 모듈이 있을 때만 서는 팝오버 key — 본문 표 자리 번호에서 뺀다(`resolve` 의 dataframe).
-MODULE_ONLY_POPOVERS = frozenset({module_status.POPOVER_KEY})
+# 등록표가 팝오버 덩이(`popover` source)로 따로 뜨는 팝오버의 key — 그 안 표는 본문 자리 번호에서
+# 뺀다(`resolve` 의 dataframe). 뜨기 시작 때 등록표에서 채운다(`test_capture_screens`).
+POPOVER_BLOCK_KEYS: set[str] = set()
 
 
 class PositionMismatch(AssertionError):
@@ -117,7 +117,7 @@ RECORD = Recorded()
 @dataclass(frozen=True)
 class Leaf:
     """나무의 잎 하나 — 뿌리(main · sidebar · event · bottom)와 둘러싼 펼침 상자 이름, 둘러싼
-    팝오버의 key(`popover` — 모듈 켬 회차에만 서는 팝오버 안 표는 본문 자리 번호에서 뺀다),
+    팝오버의 key(`popover` — 팝오버 덩이로 따로 뜨는 팝오버 안 표는 본문 자리 번호에서 뺀다),
     둘러싼 칸들의 key(`boxes` — 사이드바 상자 `<slug>_box` 등)."""
 
     area: str
@@ -317,11 +317,11 @@ def resolve(
         return _popover_block(spec, app, found, keep)
     if source in ("dataframe", "figure"):
         kind = "dataframe" if source == "dataframe" else "plotly_chart"
-        # 모듈 켬 회차에만 서는 팝오버(Admin 「모듈 상태」) 안 표는 본문 자리 번호에 들지 않는다 —
-        # 탭 줄 끝에 먼저 서서 뒤 표 번호를 민다(그 덩이는 `popover` source 가 뜬다). 다른 팝오버
-        # 안 표(「보유 공정」 등)는 늘 서므로 자리 번호 그대로다.
+        # 팝오버 덩이로 따로 뜨는 팝오버 안 표는 본문 자리 번호에 들지 않는다 — Admin 「모듈 상태」
+        # 는 모듈 켬 회차에만 탭 줄 끝에 먼저 서서 뒤 표 번호를 민다. 다른 팝오버 안 표(「보유
+        # 공정」 등)는 늘 서므로 자리 번호 그대로다.
         hits = [
-            leaf for leaf in main if leaf.kind == kind and leaf.popover not in MODULE_ONLY_POPOVERS
+            leaf for leaf in main if leaf.kind == kind and leaf.popover not in POPOVER_BLOCK_KEYS
         ]
         if where.get("outside_expander"):
             # 펼침 밖 것만 센다 — 펼침 안 표(접힌 「추가 호기」 · 「비활성 층」)가 표본마다 서고
@@ -1176,6 +1176,12 @@ def test_capture_screens(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
 
     registry = fp_registry.load(Path(os.environ.get("FP_REGISTRY") or fp_registry.REGISTRY_PATH))
     assert not fp_registry.problems(registry)
+    POPOVER_BLOCK_KEYS.clear()
+    POPOVER_BLOCK_KEYS.update(
+        str(spec.apptest["key"])
+        for spec in registry.blocks()
+        if spec.apptest.get("source") == "popover"
+    )
     raw = os.environ.get("FP_RAW") == "1"
     sweep = os.environ.get("FP_TABS") == "1"
     synthetic = fp_service.synthetic_input(sim)
