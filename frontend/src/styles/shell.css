@@ -207,16 +207,18 @@ a.capa-button {
   --st-button-background-color: var(--st-sidebar-button-background-color);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  /* 세로 자리는 지금 사이드바 실측(14px 바탕): 칸 사이 틈 = 세로 블록 틈 0.42rem(5.88px), 브랜드 줄 위 9.3px. */
+  gap: 0.42rem;
   font-size: var(--st-font-sizes-sm);
   overflow: auto;
-  padding: 14px var(--shell-gutter) 0;
+  padding: 9.3px var(--shell-gutter) 0;
   background: var(--st-sidebar-background-color);
   color: var(--st-sidebar-text-color);
   border-right: var(--capa-bar-outline-width) solid var(--st-sidebar-border-color);
 }
+/* 브랜드 줄 아래 — 지금 사이드바 머리(52.5px) + 아래 여백 14px 뒤 HOME 링크가 서는 자리(링크 위 63px). */
 .capa-sidebar-brand {
-  margin: 0 0 4px;
+  margin: 0 0 13.8px;
 }
 /* HOME — 지금 sidebar_style 의 HOME 링크: 그라데이션 테두리(면은 padding-box, 테두리는 border-box 두 겹 바탕) · 위아래
    0.5rem · 모서리 사이드바 10px, 마우스가 스치면 광택 띠가 한 번 지나간다. 지금 화면이면 다른 링크처럼 떠오른다. */
@@ -228,6 +230,8 @@ a.capa-button {
   align-items: center;
   gap: 6px;
   padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+  /* 지금 HOME 상자 아래 여백 6.3px 에서 링크가 상자 밖으로 내민 3.5px 를 뺀 값 — 다음 상자까지 8.7px. */
+  margin-bottom: 2.8px;
   border: 2px solid transparent;
   border-radius: var(--st-sidebar-base-radius);
   background:
@@ -375,10 +379,15 @@ a.capa-button {
 .capa-card-head .capa-icon {
   font-size: var(--st-font-sizes-md);
 }
+/* 펼친 상자 몸 — 지금 확장 패널 몸(위 테두리 1px · 안 여백 14px) 안 세로 블록에서 링크 칸(35.6px · 위아래 -5.25px · 틈 5.88px)이
+   서는 자리: 첫 링크는 머리 아래 11.5px, 링크 사이 간격 30.98px(링크 32.1px 가 1.12px 겹침), 끝 링크 아래 10.5px. */
 .capa-nav-box-body {
   display: grid;
   gap: 0;
-  padding: 2px 10px 10px;
+  padding: 11.5px 10px 10.5px;
+}
+.capa-nav-box-body > .capa-nav-link + .capa-nav-link {
+  margin-top: -1.12px;
 }
 /* 화면 링크 — 지금 sidebar_style 의 페이지 링크: 1px 투명 테두리 · 안 여백 0.2rem 0.5rem 0.2rem 0.75rem(활성 막대 자리) ·
    글 줄 높이 2 · 모서리 사이드바 10px · 칸 사이 틈 없음(칸 높이 32.1px). 지금 화면은 흰 면 · 1px 테두리 · 3px 고리 + 아래
