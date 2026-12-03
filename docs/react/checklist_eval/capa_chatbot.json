@@ -155,13 +155,13 @@
   },
   {
    "owner": "capa_chatbot",
-   "evidence": "부품 시험(state/shell.test.ts · shell/tabLimit.test.ts)",
+   "evidence": "부품 시험(state/shell.test.ts · shell/tabLimit.test.ts) · 브라우저 장면(w8-t-alert alarm_pair t7 — 두 앱 HOME + 9탭 뒤 상한 밖 화면을 두 번 · 1440 · 390 · 어둠: 열리지 않고 지금 탭 그대로 · TAB-01 알림창 한 칸 「×2」 · 걷힌 뒤 「×3」 · Alarm 한 줄 「×3」 — 두 앱 같음)",
    "id": "test_page_tabs::test_an_eleventh_page_is_refused_and_the_previous_page_stays",
    "confidence": "상",
    "verdict": "통과",
    "note": "상한 10 — 열지 않고 TAB-01 알림 · 지금 화면 그대로",
    "sentence": "(an eleventh page is refused and the previous page stays)",
-   "by": "r3/shell(3차 바깥 틀)"
+   "by": "r3/shell(3차 바깥 틀) · r8/t-alert(장면 다시 처분)"
   },
   {
    "owner": "capa_chatbot",
