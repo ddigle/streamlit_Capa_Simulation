@@ -190,9 +190,10 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   }, [draft, rev])
   const reopen = useCallback(
     (alive: () => boolean) =>
-      send<Opened>('POST', '/equipment/drafts')
+      send<Opened & { unreadable?: boolean }>('POST', '/equipment/drafts')
         .then((payload) => {
-          if (!alive()) return
+          // 설비 DB 를 읽지 못한 회차 — 화면이 「데이터 Error」 자리로 바뀌어 이 표는 곧 내려간다(알림은 화면 값 창구의 EQ-09 하나).
+          if (!alive() || payload.unreadable) return
           const before = held.current
           adopt(payload)
           const moved = before.id !== payload.draft_id || before.rev !== payload.rev

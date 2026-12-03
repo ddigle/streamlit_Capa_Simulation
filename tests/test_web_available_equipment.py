@@ -561,3 +561,20 @@ def test_the_preference_table_lists_the_saved_processes_by_the_period_months(app
     baseline, equipment, _ = snapshot.calculation_frames()
     expected = sorted({str(name).strip() for name in processes_in(equipment, baseline)})
     assert [row[0]["value"] for row in table["rows"]] == expected
+
+
+def test_an_unreadable_equipment_db_does_not_fail_the_master_draft_open(
+    master_app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """같은 회차에 먼저 뜬 설비 마스터의 편집본 열기 — 콘솔에 요청 실패 · 둘째 알림을 남기지 않게
+    200 + `unreadable` 만(알림은 화면 값 창구의 EQ-09 하나)."""
+    import duckdb
+
+    from capa_simulation.api import space_editor
+
+    def locked(path: str) -> Any:
+        raise duckdb.IOException(f'IO Error: Could not set lock on file "{path}": Conflicting lock')
+
+    monkeypatch.setattr(space_editor, "open_session", locked)
+    status, body = _call(master_app, "POST", "/equipment/drafts")
+    assert status == 200 and body["data"] == {"unreadable": True}, body

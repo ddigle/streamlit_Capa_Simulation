@@ -81,6 +81,8 @@ BLOCKING_REFUSAL: Final = (
     "오류 {count:,}개를 고쳐야 저장됩니다 — 「저장 전 변경」 의 「저장하기 전에 고칠 것」 을 "
     "봅니다."
 )
+# 설비 DB 를 읽지 못해 편집본을 열지 못함(열기 창구는 200 + `unreadable` — `open_route`).
+UNREADABLE: Final = "unreadable"
 # 표 밖이 편집본을 바꿔 표의 되돌리기를 비웠을 때(지금 `_forget_grid_undo` 의 알림).
 GRID_UNDO_CLEARED: Final = (
     "표 밖에서 편집본을 바꿔 표의 되돌리기를 비웠습니다 — 고친 값은 그대로입니다"
@@ -853,8 +855,12 @@ def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
     except space_editor.SpaceRequestError as error:
         raise DraftError(error.status, error.code, error.message) from error
     from capa_simulation.api.equipment_scenarios import requested_pair
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
 
-    session = space_editor.open_session(database)
+    try:
+        session = space_editor.open_session(database)
+    except BOOTSTRAP_ERRORS as error:
+        raise DraftError(503, UNREADABLE, str(error)) from error
     snapshot = session.snapshot
     if snapshot is None:
         raise DraftError(409, "no_snapshot", NO_SNAPSHOT)
@@ -1274,6 +1280,11 @@ async def open_route(request: Request) -> JSONResponse:
     try:
         return _reply(await run_in_threadpool(open_draft, query))
     except DraftError as error:
+        if error.code == UNREADABLE:
+            # 설비 DB 를 읽지 못한 회차 — 화면 값 창구가 「데이터 Error」 자리 · EQ-09 로 알리고
+            # 탭을 내린다(`available_equipment_view.unreadable_view`). 먼저 뜬 설비 마스터가 연 이
+            # 요청은 콘솔에 요청 실패 · 둘째 알림을 남기지 않게 200 + `unreadable` 만 낸다.
+            return _reply({"unreadable": True})
         return _refuse(error)
 
 
