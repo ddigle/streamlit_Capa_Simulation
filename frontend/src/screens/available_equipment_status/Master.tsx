@@ -20,7 +20,7 @@ import { localEditsStore, useDropLocalEditsOnUnmount } from '../../state/localEd
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { Help } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { Badge } from '../../ui/stlike/stlike.tsx'
+import { Badge, Help as StlHelp } from '../../ui/stlike/stlike.tsx'
 import { DRAFT_MOVED_EVENT, SCREEN, send, type ViewData } from './api.ts'
 import { Baseline } from './Baseline.tsx'
 import { Segmented } from './controls.tsx'
@@ -41,6 +41,8 @@ import {
   type DraftPayload,
   type FlashKind,
   type LayoutInfo,
+  type HeadMark,
+  type HeadMarks,
   type LoaderPayload,
   type MasterRow,
   type NewDraft,
@@ -78,6 +80,18 @@ type Opened = DraftPayload & { saveHelp?: string; result?: { kind: FlashKind; te
 // op 창구 답 — 「한 단계 되돌리기」 창구(…/undo)는 같은 꼴에 알림 줄 · 비가동 표 다시 읽기 표지를 더 싣는다.
 type StepReply = OpsReply & { notices?: AlertNote[]; tableChanged?: boolean }
 
+/** 머리 표지 — 지금 st.caption(":material/…: 한 마디", help=…) 꼴(아이콘 · 한 마디 · 풍선 표지). 무엇이 잠겼고 어떻게 푸는지는
+ *  풍선이다(설계 규칙 UI-TXT-01 · UI-INP-07). */
+function HeadMarkView(props: { mark: HeadMark; testId: string }) {
+  return (
+    <p className="st-caption eqm-mark" data-testid={props.testId}>
+      {props.mark.icon ? <Icon name={props.mark.icon} /> : null}
+      <span>{props.mark.text}</span>
+      <StlHelp text={props.mark.help} />
+    </p>
+  )
+}
+
 export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boolean) => void }) {
   const { onDirty } = props
   const queryClient = useQueryClient()
@@ -85,6 +99,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   const [rows, setRows] = useState<MasterRow[]>([])
   const [changes, setChanges] = useState<ChangesPayload | null>(null)
   const [summary, setSummary] = useState<Summary | null>(null)
+  const [marks, setMarks] = useState<HeadMarks | null>(null)
   const [loader, setLoader] = useState<LoaderPayload | null>(null)
   // 머리 줄 배치 칸 재료(표 고르기 풍선 · 「배치 잠김」 표지) — 열기 · op 답이 싣는다.
   const [layout, setLayout] = useState<LayoutInfo | null>(null)
@@ -123,6 +138,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     setLoader(payload.loader)
     setLayout(payload.layout ?? null)
     setRev(payload.rev)
+    setMarks(payload.marks ?? null)
     if (payload.notice) {
       // 다시 세운 알림은 Space 와 한 벌(지금 discarded_notice) — 알림창은 짧은 글, Alarm 은 전문.
       const short = payload.noticeShort ?? payload.notice
@@ -238,6 +254,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       setChanges(reply.changes)
       setSummary(reply.summary)
       setRev(reply.rev)
+      if (reply.marks) setMarks(reply.marks)
       if (reply.loader) setLoader(reply.loader)
       if (reply.toastAt === 'new') setNewNote(reply.toast)
       else flash(reply.toast, reply.toastKind)
@@ -349,6 +366,8 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
         message: string
         kind?: FlashKind
         draft?: Opened
+        // 막는 오류로 쓰지 않은 답의 같은 편집본 모양(고칠 것 줄 · 머리 표지 · 칸 잠금 — 낡은 세션을 이 누름이 처음 알아챔).
+        view?: Opened
         follow?: { scenario_id: string; schedule_revision_id: string } | null
         equipmentSaved?: boolean
       }>(
@@ -362,6 +381,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       const kind: FlashKind = answer.saved ? 'success' : (answer.kind ?? 'info')
       setResult({ kind, text: answer.message })
       flash(answer.message, kind)
+      if (!answer.saved && answer.view) adopt(answer.view)
       // 저장하지 않은 답이 새 편집본을 싣는 때 — 이 누름이 남의 저장을 처음 알아채 다시 연 표(버림 알림)이거나, FAB 만 썼다. 어느
       // 쪽이든 저장본이 바뀌었다 — 껍데기 설비 줄(공식 vN) · 다른 화면도 다시 받게 한다(지금 앱은 그 회차에 사이드바를 새로 그린다).
       if (!answer.saved && !answer.equipmentSaved && answer.draft) {
@@ -568,6 +588,9 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
             </Badge>
           ) : null}
         </span>
+        {/* 남이 이 시나리오에 일정을 저장해 지금 보는 리비전이 낡았다 — 자리에는 표지 한 마디, 무엇이 잠겼고 어떻게 푸는지는 풍선 ·
+            상태 알림 EQ-19(지금 _render_head — 늘 서 있는 칸 안). */}
+        <span className="eq-head-mark">{marks?.stale ? <HeadMarkView mark={marks.stale} testId="equipment_master_stale_mark" /> : null}</span>
       </div>
       {/* 배치 편집이 잠긴 회차 — 머리 줄 아래 표지 한 마디, 무엇이 잠기는지와 까닭은 풍선(지금 _render_notices 의
           LAYOUT_LOCK_MARK · layout_lock_help — Space 현황 표지와 같은 꼴, UI-TXT-01 · UI-INP-07). */}
@@ -578,6 +601,8 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
           <Help text={layout.lock} />
         </p>
       ) : null}
+      {/* 배치 편집이 잠긴 회차 — 표지 「배치 잠김」 한 마디, 무엇이 잠기는지와 까닭은 풍선(지금 _render_notices). */}
+      {marks?.layout ? <HeadMarkView mark={marks.layout} testId="equipment_master_layout_mark" /> : null}
       <MasterFrame left={left} sides={sides} side={shownSide} onSide={setSide} folded={folded} onFold={setFolded}>
         {body}
       </MasterFrame>

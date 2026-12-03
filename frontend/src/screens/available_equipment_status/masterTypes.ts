@@ -107,7 +107,13 @@ export type DraftPayload = {
   result?: { kind: FlashKind; text: string } | null
   loaded_result?: { added: number; already: number; cut: number }
   layout?: LayoutInfo
+  // 머리 표지 둘(지금 「일정 잠김」 · 「배치 잠김」 — 서버 head_marks). 없으면 서지 않는다.
+  marks?: HeadMarks
 }
+
+/** 머리 표지 하나 — 아이콘 · 한 마디 · 풍선(평문). */
+export type HeadMark = { icon?: string; text: string; help: string }
+export type HeadMarks = { stale: HeadMark | null; layout: HeadMark | null }
 
 export type NewDraft = { seq: number; values: string[] }
 
@@ -132,6 +138,7 @@ export type OpsReply = {
   // 머리 줄 배치 칸 재료 — 판정이 바뀌었으면(layoutMoved — 찍힘이 걷혀 잠금이 풀림 등) 표의 칸 잠금도 바뀌어 편집본을 다시 받는다.
   layout?: LayoutInfo
   layoutMoved?: boolean
+  marks?: HeadMarks
 }
 
 /** 상세 묶음 — [열쇠, 이름, 범위, 설명, 칸 자리들]. */

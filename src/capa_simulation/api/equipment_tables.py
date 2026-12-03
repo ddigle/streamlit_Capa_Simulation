@@ -574,7 +574,11 @@ def _side(item: EquipmentDraft) -> dict[str, Any]:
 # --------------------------------------------------------------------------- 작은 편집표 · 일괄
 # 삭제 · 되돌리기
 def read_table(item: EquipmentDraft) -> dict[str, Any]:
+    from capa_simulation.api.equipment_drafts import follow_today
+
     with item.lock:
+        # 남의 저장으로 낡은 세션이 됐으면 잠금(일정 잠김 · 지우기 잠금)을 이 요청의 세션으로.
+        follow_today(item)
         return {"table": table_payload(item), **_side(item)}
 
 

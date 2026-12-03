@@ -745,3 +745,17 @@
     min-width: 0;
   }
 }
+
+/* 머리 표지 — 지금 st.caption(아이콘 · 한 마디 · 풍선 표지, width="content") 꼴. */
+.eq-head-mark {
+  display: inline-flex;
+}
+.eqm-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  justify-self: start;
+  color: var(--st-gray-color);
+  font-size: var(--st-font-sizes-sm);
+  line-height: 1.5;
+}
