@@ -66,9 +66,10 @@ SHORT: Final = 16  # 덩이 요약값 길이(hex)
 ROW_SHORT: Final = 12  # 열 · 행 요약값 길이
 NAME_SHORT: Final = 8  # 열 이름 · 시트 이름 해시 길이
 
-# 머리에서 두 판이 같아야 견주는 칸 — 입력(DB 사본 바이트) · 「오늘」. 조회기간은 두 판 모두 적었을
-# 때만.
-HEADER_MUST_MATCH: Final = ("input", "today")
+# 머리에서 두 판이 같아야 견주는 칸 — 입력(DB 사본 바이트) · 「오늘」 · 모듈 판(모듈 뿌리 파일 ·
+# 끄는 스위치의 정체 — 모듈 켬 회차. 안 켠 판은 두 쪽 모두 없음이라 같다). 조회기간은 두 판 모두
+# 적었을 때만.
+HEADER_MUST_MATCH: Final = ("input", "today", "modules")
 HEADER_MATCH_WHEN_BOTH: Final = ("period",)
 
 # 알림 표지 가운데 두 판(지금 앱 표지 · 새 서버 응답)이 함께 가져야 할 칸. 매번 다른 칸(`id` ·
@@ -221,6 +222,17 @@ def visible_text(markup: str) -> str:
     text = _DIRECTIVE.sub(r"\1", text)
     text = _HEADING.sub("", text)
     return _WS.sub(" ", unicodedata.normalize("NFC", text)).strip()
+
+
+_ESCAPED_OR_MARK: Final = re.compile(r"(\\.)|\*\*|__|`")
+
+
+def plain_markdown(text: str) -> str:
+    """Streamlit 마크다운 꾸밈을 걷은 글 — 굵게(`**` · `__`) · 코드 표지(백틱)를 걷고 사람 글
+    막음(`literal_markdown` 의 역슬래시)을 푼다. 새 서버는 꾸밈 없는 글을 내리고 화면이 꼴을
+    입힌다(모듈 색인 줄의 굵은 이름 · 「모듈 상태」 환경변수 줄의 코드 칸). 지금 앱 쪽 뜨기가
+    등록표 `apptest.plain` 덩이에 쓴다."""
+    return _ESCAPED_OR_MARK.sub(lambda match: match.group(1)[1:] if match.group(1) else "", text)
 
 
 # --------------------------------------------------------------------------- 표
@@ -413,6 +425,25 @@ def printf_cell(value: Any, pattern: str) -> str | None:
     return f"{head}{body}{tail}"
 
 
+def localized_cell(value: Any) -> str:
+    """Streamlit 수 칸 꼴 `localized` — 프런트는 `Intl.NumberFormat(navigator.languages)`
+    기본값(소수 0 ~ 3자리 · 반올림은 0 에서 먼 쪽 · 세 자리 끊음)이다. 한국어 · 영어 브라우저의 끊음
+    글자(쉼표)로 흉내 낸다. 빈 값은 빈 글."""
+    number = canon(value)
+    if number is None:
+        return ""
+    if isinstance(number, bool) or not isinstance(number, (int, float)):
+        return str(number)
+    if isinstance(number, int):
+        return f"{number:,}"
+    rounded = Decimal(repr(abs(number))).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+    whole, _dot, frac = f"{rounded:f}".partition(".")
+    frac = frac.rstrip("0")
+    # Intl 기본 부호 표시(auto)는 0 으로 반올림된 음수에도 「-」 를 붙인다(-0.0004 → 「-0」).
+    sign = "-" if number < 0 else ""
+    return f"{sign}{int(whole):,}" + (f".{frac}" if frac else "")
+
+
 def moment_cell(value: Any, pattern: str) -> str | None:
     """Streamlit 날짜 · 시각 칸의 moment 꼴 하나(YYYY · MM · DD · HH · mm · ss 만). 모르는 낱말이
     든 꼴이면 None. 빈 값은 빈 글이다."""
@@ -503,6 +534,8 @@ def browser_cell_text(value: Any, config: Mapping[str, Any] | None) -> str | Non
         return "" if label is None else str(label)
     if kind == "number":
         fmt = type_config.get("format")
+        if fmt == "localized":
+            return localized_cell(value)
         if isinstance(fmt, str):
             return printf_cell(value, str(fmt))
         return number_cell_without_format(value, type_config.get("step"))
@@ -934,7 +967,7 @@ def compare(
     show_values: bool = False,
     only: Iterable[str] | None = None,
 ) -> list[Finding]:
-    """두 지문 목록의 다른 곳. 머리(입력 · 오늘)가 다르면 견주지 않고 그 줄만 낸다.
+    """두 지문 목록의 다른 곳. 머리(입력 · 오늘 · 모듈 판)가 다르면 견주지 않고 그 줄만 낸다.
 
     `only` 를 주면 그 덩이 id 들만 견준다(새 서버가 아직 일부 화면만 옮겼을 때 — 등록표의
     「새 서버 경로」 가 찬 덩이). `show_values` 는 두 목록 모두 값을 실었을 때(합성 표본 판)만 값을

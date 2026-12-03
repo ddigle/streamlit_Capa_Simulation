@@ -10,6 +10,12 @@
 - `GET /admin/modules`(J21) — Admin Area 「모듈 상태」 팝오버(지금 `components/module_status.py`)의
   단추 글 · 표 · 환경변수 줄 · 복사 글 · MO-01. Admin Area 와 같은 벽(`admin.area`)이다.
 
+지문 덩이(`scripts/fp_registry.json`)는 응답 `blocks` 에 싣는다 — 색인 본문 · 사이드바 상자
+링크(`internal_modules/menu.box`) · Admin 팝오버 표 · 캡션(`admin_area/modules.*`). 머리 `meta`
+에는 공통 머리(업무 오늘 · 연 DB)에 이 서버가 읽은 모듈 판의 정체(`modules` — `root_identity`)를
+더한다 — 지문 도구가 두 판(지금 앱 · 새 서버)이 같은 모듈 판을 봤나 머리에서 견준다(모듈 켬
+회차).
+
 모듈 화면 자체는 새 앱 안 창(R1)이 그린다 — 새 서버가 `/m` 아래 붙인 Streamlit
 손님(`capa_simulation.module_window`)을 새 화면이 창으로 띄운다. 이 창구들은 목록과 창 뿌리만
 낸다. 찾기 결과는 지금 앱과 같은 함수(`navigation.module_scan` · `module_page_specs`)이고 같은
@@ -18,6 +24,9 @@
 
 from __future__ import annotations
 
+import hashlib
+import os
+from pathlib import Path
 from typing import Any, Final
 
 from starlette.requests import Request
@@ -31,6 +40,69 @@ EMPTY_TEXT: Final = "켜진 모듈이 없습니다."
 OFF_FAILED_HELP: Final = (
     "꺼지거나 실패한 모듈의 까닭은 개발자가 Admin Area 「모듈 상태」 에서 봅니다."
 )
+
+
+# (찾기 결과 객체, 정체) — 찾기 결과는 프로세스 캐시라(`module_registry.discovered`) 같은 객체면
+# 같은 판이다. 결과 객체가 바뀔 때(환경변수 · 캐시 비움)만 다시 읽는다 — 「module.json ·
+# 환경변수를 바꾼 것은 앱을 다시 띄운 뒤 보입니다」 와 같은 주기.
+_IDENTITY: list[tuple[Any, str | None]] = []
+
+
+def root_identity() -> str | None:
+    """이 프로세스가 읽는 모듈 판의 정체 — 모듈 뿌리 아래 파일(상대 경로 · 바이트, `__pycache__`
+    뺌)과 끄는 환경변수 글의 요약값(「파일 수:sha256 앞 16자」). 뿌리가 없으면(`off` · 자리 없음)
+    None. 값 · 모듈 id 는 싣지 않는다 — 지문 머리(`modules`)가 두 판이 같은 판을 봤나만 견준다.
+    지금 앱 쪽 지문 뜨기(`tests/test_fp_screen_capture.py`)도 이 함수를 부른다."""
+    from capa_simulation import module_registry
+    from capa_simulation.navigation import module_scan
+
+    scan = module_scan()
+    if _IDENTITY and _IDENTITY[0][0] is scan:
+        return _IDENTITY[0][1]
+    identity = _identity_of(
+        module_registry.modules_root(), os.environ.get(module_registry.DISABLED_ENV_VAR, "")
+    )
+    _IDENTITY[:] = [(scan, identity)]
+    return identity
+
+
+def _identity_of(root: Path | None, disabled: str) -> str | None:
+    if root is None or not root.exists():
+        return None
+    digest = hashlib.sha256()
+    count = 0
+    try:
+        count = _digest_root(root, digest)
+    except OSError as error:
+        # 읽지 못한 뿌리(뿌리 오류 판) — 그 까닭 종류로만 가른다.
+        digest.update(f"<unreadable {type(error).__name__}>".encode())
+    digest.update(b"\0disabled\0" + disabled.strip().encode("utf-8"))
+    return f"{count}:{digest.hexdigest()[:16]}"
+
+
+def _digest_root(root: Path, digest: Any) -> int:
+    count = 0
+    if root.is_dir():
+        files = sorted(
+            path
+            for path in root.rglob("*")
+            if path.is_file() and "__pycache__" not in path.relative_to(root).parts
+        )
+        for path in files:
+            digest.update(path.relative_to(root).as_posix().encode("utf-8") + b"\0")
+            digest.update(path.read_bytes() + b"\0")
+            count += 1
+    else:
+        # 뿌리가 파일이다(뿌리 오류 MO-01 판) — 그 바이트로.
+        digest.update(b"<file>\0" + root.read_bytes())
+    return count
+
+
+def module_meta() -> dict[str, Any]:
+    """모듈 창구 셋의 머리 — 공통 머리(업무 오늘 · 연 DB) + 모듈 판 정체(`modules`)."""
+    from capa_simulation.api.app import served_meta
+
+    return {**served_meta(), "modules": root_identity()}
 
 
 def _icon(raw: str | None) -> str | None:
@@ -145,8 +217,9 @@ def shell_box() -> dict[str, Any]:
     pages = module_pages()
     window = {"base": PREFIX}
     if not pages:
-        return {"box": None, "window": window, "off": off_texts()}
+        return {"box": None, "window": window, "off": off_texts(), "blocks": {}}
     index = shell_manifest.screens_by_id()[VIEW]
+    label = shell_manifest.declarations()["group_main_label"]
     return {
         # 모듈 화면 창(R1 — 새 앱 안 창): 새 화면이 `<base>/<주소>?embed=true` 를 모듈마다 창
         # 하나로 띄운다.
@@ -157,8 +230,16 @@ def shell_box() -> dict[str, Any]:
             "main": VIEW,
             "title": index["title"],
             "icon": index["icon"],
-            "label": shell_manifest.declarations()["group_main_label"],
+            "label": label,
             "pages": pages,
+        },
+        # 지문 덩이 — 상자 안 링크 [이름표, 주소](`ModuleBox` 가 그리는 차례: 머리 「현황
+        # 요약」 → 켜진 모듈 화면). 지금 앱 사이드바 `internal_modules_box` 상자의 `st.page_link`
+        # 와 견준다.
+        "blocks": {
+            f"{VIEW}/menu.box": {
+                "items": [[label, VIEW], *([page["title"], page["href"]] for page in pages)]
+            }
         },
     }
 
@@ -193,7 +274,20 @@ def admin_status() -> dict[str, Any]:
         for row in table.itertuples(index=False, name=None):
             rows.append([None if _missing(value) else _plain(value) for value in row])
     environment = environment_caption(scan)
+    parts = inline_parts(environment)
+    notice_parts = inline_parts(RESTART_NOTICE)
+    blocks: dict[str, Any] = {}
+    if shown:
+        # 지문 덩이 — 팝오버 표(보일 글 포함)와 팝오버 캡션(뿌리 오류 · 환경변수 줄 · 그 풍선)을
+        # 화면이 그리는 보이는 글로. 닫힌 단추 글은 `/admin/diag` 의 modules.title 이다.
+        if table is not None:
+            blocks["admin_area/modules.table"] = status_table(table)
+        captions = [scan.root_error] if scan.root_error else []
+        captions += ["".join(part["text"] for part in parts)]
+        captions += ["".join(part["text"] for part in notice_parts)]
+        blocks["admin_area/modules.captions"] = {"items": captions}
     return {
+        "blocks": blocks,
         "shown": shown,
         "title": title if shown else None,
         "root_error": scan.root_error or None,
@@ -201,9 +295,9 @@ def admin_status() -> dict[str, Any]:
         "rows": rows,
         "table": None if table is None else status_table(table),
         "environment": environment,
-        "environment_parts": inline_parts(environment),
+        "environment_parts": parts,
         "restart_notice": RESTART_NOTICE,
-        "restart_notice_parts": inline_parts(RESTART_NOTICE),
+        "restart_notice_parts": notice_parts,
         "copy": status_text(title, scan, table) if shown else None,
         "alerts": [dict(note)] if isinstance(note, dict) else [],
     }
@@ -282,15 +376,15 @@ def _plain(value: Any) -> Any:
 
 
 def view_route(request: Request) -> JSONResponse:
-    from capa_simulation.api.app import envelope, served_meta
+    from capa_simulation.api.app import envelope
 
-    return envelope({**payload(), "meta": served_meta()})
+    return envelope({**payload(), "meta": module_meta()})
 
 
 def shell_modules_route(request: Request) -> JSONResponse:
     from capa_simulation.api.app import envelope
 
-    return envelope(shell_box())
+    return envelope({**shell_box(), "meta": module_meta()})
 
 
 def admin_modules_route(request: Request) -> JSONResponse:
@@ -301,7 +395,7 @@ def admin_modules_route(request: Request) -> JSONResponse:
 
     if read_gate.refused("admin.area"):
         return refusal(403, "admin_locked", grades.stop_text("admin.area", place="page"))
-    return envelope(admin_status())
+    return envelope({**admin_status(), "meta": module_meta()})
 
 
 ROUTES: Final = [

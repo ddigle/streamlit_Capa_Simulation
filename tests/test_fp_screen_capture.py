@@ -19,7 +19,9 @@
 `FP_TABS`(1 이면 stateful 탭을 하나씩 열어 본다) · `FP_RAW`(1 이면 등록표 밖 덩이도 자리 번호로 —
 등록표를 채울 다음 웨이브의 재료이자 「오늘」 얼리기 확인용) · `FP_KEEP`(1 이면 합성 표본일 때만
 값도
-싣는다) · `FP_REGISTRY`(등록표 경로 — 비우면 `scripts/fp_registry.json`).
+싣는다) · `FP_REGISTRY`(등록표 경로 — 비우면 `scripts/fp_registry.json`) · `FP_MODULES_ROOT`(모듈 켬
+회차 — `tests/conftest.py` 가 없는 자리로 돌린 모듈 뿌리를 이 시험 안에서만 다시 켠다. 머리
+`modules` 에 그 판의 정체).
 """
 
 from __future__ import annotations
@@ -44,7 +46,9 @@ import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 from streamlit.testing.v1 import AppTest
 
+from capa_simulation import module_failures, module_registry
 from capa_simulation.alerts import marker_notes
+from capa_simulation.components import module_status
 from capa_simulation.navigation import ALL_SPECS, CONDITIONS_SECTION
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -81,6 +85,8 @@ TEXT_KINDS = frozenset(
     }
 )
 _ICON = re.compile(r":material/[a-z_]+:\s*")
+# 모듈이 있을 때만 서는 팝오버 key — 본문 표 자리 번호에서 뺀다(`resolve` 의 dataframe).
+MODULE_ONLY_POPOVERS = frozenset({module_status.POPOVER_KEY})
 
 
 class PositionMismatch(AssertionError):
@@ -110,18 +116,29 @@ RECORD = Recorded()
 
 @dataclass(frozen=True)
 class Leaf:
-    """나무의 잎 하나 — 뿌리(main · sidebar · event · bottom)와 둘러싼 펼침 상자 이름."""
+    """나무의 잎 하나 — 뿌리(main · sidebar · event · bottom)와 둘러싼 펼침 상자 이름, 둘러싼
+    팝오버의 key(`popover` — 모듈 켬 회차에만 서는 팝오버 안 표는 본문 자리 번호에서 뺀다),
+    둘러싼 칸들의 key(`boxes` — 사이드바 상자 `<slug>_box` 등)."""
 
     area: str
     expander: str | None
     element: Any
+    popover: str | None = None
+    boxes: tuple[str, ...] = ()
 
     @property
     def kind(self) -> str:
         return str(getattr(self.element, "type", type(self.element).__name__))
 
 
-def walk(node: Any, area: str, expander: str | None, out: list[Leaf]) -> None:
+def walk(
+    node: Any,
+    area: str,
+    expander: str | None,
+    out: list[Leaf],
+    popover: str | None = None,
+    boxes: tuple[str, ...] = (),
+) -> None:
     children = getattr(node, "children", None)
     if isinstance(children, dict):
         # 펼침 상자 — 아이콘이 있으면 AppTest 가 `status` 블록으로 만든다(조건 카드는 아이콘이
@@ -129,10 +146,15 @@ def walk(node: Any, area: str, expander: str | None, out: list[Leaf]) -> None:
         is_box = getattr(node, "type", "") in ("expander", "status")
         label = getattr(node, "label", None) if is_box else None
         inner = fp_core.visible_text(str(label)) if label else expander
+        key = getattr(node, "key", None)
+        inner_boxes = (*boxes, str(key)) if key else boxes
+        inner_popover = popover
+        if getattr(node, "type", "") == "popover":
+            inner_popover = str(key or "")
         for child in children.values():
-            walk(child, area, inner, out)
+            walk(child, area, inner, out, inner_popover, inner_boxes)
         return
-    out.append(Leaf(area, expander, node))
+    out.append(Leaf(area, expander, node, popover, boxes))
 
 
 def leaves(app: AppTest) -> list[Leaf]:
@@ -277,15 +299,30 @@ def resolve(
         tones = [RECORD.tones.get(str(card.label)) for card in cards]
         return fp_core.metrics_block(rows, tones=tones, keep_values=keep) if rows else None
     if source == "menu":
+        # `box` — 그 key 의 사이드바 상자 안 링크만(모듈 상자 `internal_modules_box` — 모듈 켬
+        # 회차에만 선다, 없으면 덩이 없음), `skip_boxes` — 그 상자들 안 링크는 뺀다(바깥 틀 메뉴).
+        box_key = str(where.get("box") or "")
+        skipped = {str(name) for name in where.get("skip_boxes") or ()}
         links = [
             [str(leaf.element.proto.label), str(leaf.element.proto.page)]
             for leaf in side
             if leaf.kind == "page_link"
+            and (not box_key or box_key in leaf.boxes)
+            and not skipped & set(leaf.boxes)
         ]
+        if box_key and not links:
+            return None
         return fp_core.items_block(links, keep_values=keep)
+    if source == "popover":
+        return _popover_block(spec, app, found, keep)
     if source in ("dataframe", "figure"):
         kind = "dataframe" if source == "dataframe" else "plotly_chart"
-        hits = [leaf for leaf in main if leaf.kind == kind]
+        # 모듈 켬 회차에만 서는 팝오버(Admin 「모듈 상태」) 안 표는 본문 자리 번호에 들지 않는다 —
+        # 탭 줄 끝에 먼저 서서 뒤 표 번호를 민다(그 덩이는 `popover` source 가 뜬다). 다른 팝오버
+        # 안 표(「보유 공정」 등)는 늘 서므로 자리 번호 그대로다.
+        hits = [
+            leaf for leaf in main if leaf.kind == kind and leaf.popover not in MODULE_ONLY_POPOVERS
+        ]
         if where.get("outside_expander"):
             # 펼침 밖 것만 센다 — 펼침 안 표(접힌 「추가 호기」 · 「비활성 층」)가 표본마다 서고
             # 사라져도
@@ -303,6 +340,8 @@ def resolve(
         kinds = where.get("kinds")
         picked = [leaf for leaf in main if kinds is None or leaf.kind in kinds]
         texts = main_texts(picked, help_text=bool(where.get("help")))
+        if where.get("plain"):
+            texts = [fp_core.plain_markdown(text) for text in texts]
         return fp_core.items_block(texts, keep_values=keep)
     if source == "expanders":
         if where.get("labels"):
@@ -428,6 +467,52 @@ def resolve(
                 return fp_core.file_block(item["file_name"], item["data"])
         return None
     raise ValueError(f"모르는 source {source}")
+
+
+def popover_labels(app: AppTest, key: str) -> list[str]:
+    """key 가 `key` 인 팝오버 블록의 단추 글(그린 차례) — 팝오버는 잎이 아니라 블록이라 나무를
+    따로 걷는다."""
+    labels: list[str] = []
+
+    def visit(node: Any) -> None:
+        if getattr(node, "type", "") == "popover" and str(getattr(node, "key", "")) == key:
+            labels.append(str(node.proto.popover.label))
+        children = getattr(node, "children", None)
+        if isinstance(children, dict):
+            for child in children.values():
+                visit(child)
+
+    for node in app._tree.children.values():
+        visit(node)
+    return labels
+
+
+def _popover_block(
+    spec: fp_registry.BlockSpec, app: AppTest, found: list[Leaf], keep: bool
+) -> fp_core.Block | None:
+    """key 가 `apptest.key` 인 팝오버 — `take` 가 label(닫힌 단추 글) · table(안의 첫 표) ·
+    captions(안의 캡션과 그 풍선 — 꾸밈을 걷은 보이는 글). 팝오버가 서지 않은 회차면 None."""
+    where = spec.apptest
+    key = str(where["key"])
+    take = str(where["take"])
+    if take == "label":
+        labels = popover_labels(app, key)
+        return fp_core.text_block(labels[:1], keep_values=keep) if labels else None
+    inside = [leaf for leaf in found if leaf.popover == key]
+    if not inside:
+        return None
+    if take == "table":
+        frames = [leaf for leaf in inside if leaf.kind == "dataframe"]
+        return _table(frames[0].element, spec, keep) if frames else None
+    texts: list[str] = []
+    for leaf in inside:
+        if leaf.kind != "caption":
+            continue
+        texts.append(fp_core.visible_text(fp_core.plain_markdown(element_text(leaf.element))))
+        hint = str(getattr(leaf.element.proto, "help", "") or "")
+        if hint:
+            texts.append(fp_core.plain_markdown(hint))
+    return fp_core.items_block(texts, keep_values=keep) if texts else None
 
 
 def _component_block(spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Block | None:
@@ -1097,6 +1182,8 @@ def test_capture_screens(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     keep = os.environ.get("FP_KEEP") == "1" and synthetic
     today = real_dt.date.fromisoformat(os.environ.get("FP_TODAY") or fp_service.DEFAULT_TODAY)
 
+    modules = use_modules(monkeypatch, tmp_path)
+
     st.cache_data.clear()
     st.cache_resource.clear()
     stub_unregistered_components(monkeypatch)
@@ -1117,6 +1204,7 @@ def test_capture_screens(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
         "raw": raw,
         "tabs": sweep,
         "seconds": report["seconds"],
+        "modules": modules,
     }
     out = Path(os.environ["FP_OUT"])
     out.write_text(
@@ -1128,6 +1216,26 @@ def test_capture_screens(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     )
     errors = {page: info["error"] for page, info in report["pages"].items() if info["error"]}
     assert not errors, errors
+
+
+def use_modules(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> str | None:
+    """모듈 켬 회차(`FP_MODULES_ROOT`) — conftest 가 없는 자리로 돌린 모듈 뿌리를 이 시험
+    안에서만 다시 켜고(데이터 뿌리는 시험 임시 폴더 · 끄는 스위치는 `FP_MODULES_DISABLED`), 찾기
+    캐시 · 실행 기록을 비운다. 그 판의 정체(새 서버가 응답 머리에 싣는
+    `internal_modules_view.root_identity` 와 같은 함수)를 돌려준다 — 안 켠 회차는 conftest 의 없는
+    자리라 None."""
+    from capa_simulation.api import internal_modules_view
+
+    root = os.environ.get("FP_MODULES_ROOT", "")
+    if root:
+        monkeypatch.setenv(module_registry.ROOT_ENV_VAR, root)
+        monkeypatch.setenv(module_registry.DATA_ROOT_ENV_VAR, str(tmp_path / "module-data"))
+        disabled = os.environ.get("FP_MODULES_DISABLED", "")
+        if disabled:
+            monkeypatch.setenv(module_registry.DISABLED_ENV_VAR, disabled)
+    module_registry.clear_discovery_cache()
+    module_failures.clear_records()
+    return internal_modules_view.root_identity()
 
 
 def _capture(

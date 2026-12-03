@@ -61,7 +61,11 @@ APPTEST_SOURCES: Final = frozenset(
     | {"help", "picks", "choices"}
     # Altair 그림 칸의 명세 · 자료 통째(값 덩이 — `fp_core.vega_value`).
     | {"vega_spec"}
+    # key 로 찾는 팝오버(닫힌 단추 글 · 안의 표 · 캡션 — Admin 「모듈 상태」).
+    | {"popover"}
 )
+# 팝오버 덩이가 뜨는 몫.
+POPOVER_TAKES: Final = frozenset({"label", "table", "captions"})
 # 새 서버 응답 덩이 안에서 React 가 그리는 자리를 지금 앱 덩이 꼴로 바꾸는 칸
 # (`fp_api.shape_payload`).
 API_SHAPES: Final = frozenset(
@@ -298,6 +302,12 @@ def _apptest_problems(block: BlockSpec) -> list[str]:
         return ["picks 는 keys(위젯 key 목록)가 있어야 한다"]
     if source == "choices" and not block.apptest.get("key"):
         return ["choices 는 key(라디오 위젯 key)가 있어야 한다"]
+    if source == "popover" and not (
+        block.apptest.get("key") and block.apptest.get("take") in POPOVER_TAKES
+    ):
+        return [f"popover 는 key(팝오버 key)와 take({sorted(POPOVER_TAKES)})가 있어야 한다"]
+    if source == "menu" and not isinstance(block.apptest.get("skip_boxes") or [], list):
+        return ["menu skip_boxes 는 상자 key 목록이어야 한다"]
     if block.api is not None and "picks" in block.api and block.kind != "items":
         return ["api picks 는 items 덩이에만 쓴다"]
     return []

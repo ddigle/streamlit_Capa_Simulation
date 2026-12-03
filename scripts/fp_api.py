@@ -24,6 +24,9 @@
 
 - `meta.input` — 서버가 기동 때 잰 두 DB 바이트 정체(`--input-identity` · `--app` 판). 없거나
   `--sim` · `--eq` 원본 정체(지금 앱 쪽 `fp_screens.py` 와 같은 셈)와 다르면 **멈춘다**.
+- `meta.modules` — 서버가 읽은 모듈 판의 정체(모듈 창구 셋만 싣는다 — `internal_modules_view
+  .root_identity`). 머리 `modules` 로 옮겨 지금 앱 쪽(`fp_screens.py --modules`)과 견준다. 창구마다
+  다르면 멈춘다. 모듈 켬 회차는 `--modules <뿌리>`(손 안 ASGI 판만 — 이 프로세스 환경변수로 켠다).
 - `meta.today` — 서버가 본 업무 오늘. 서버는 아직 질의 `today` 를 쓰지 않는다(R3 ㄷ 전). `--app`
   판은 이 프로세스에서 `fp_today.freeze` 로 얼려 서버가 그 날을 보게 한다. 띄운 서버(`--base-url`)
   는 벽시계라, 서버 오늘이 `--today` 와 다르면 등록표 `today: depends` 덩이를 뜨지 않고(머리
@@ -841,6 +844,13 @@ def served_header(
             "서버가 연 DB 와 --sim · --eq 원본이 다르다 — 다른 DB 를 견주지 않는다(서버 정체"
             f" {served_input} · 원본 정체 {expected_input})"
         )
+    # 모듈 판 정체 — 모듈 창구가 실은 값(없으면 모듈 창구를 부르지 않은 판 · 뿌리 없음 = None).
+    modules = {meta.get("modules") for meta in metas if "modules" in meta}
+    if len(modules) > 1:
+        raise ContractError(
+            "응답 meta.modules 가 창구마다 다르다 — 서버가 읽은 모듈 판을 알 수 없다"
+        )
+    served_modules = next(iter(modules), None)
     seen = {meta.get("today") for meta in metas}
     if None in seen or len(seen) != 1:
         raise ContractError("응답 meta.today 가 없거나 창구마다 다르다 — 서버 오늘을 알 수 없다")
@@ -856,6 +866,7 @@ def served_header(
         "today": today,
         "today_seen": served_today,
         "today_applied": applied,
+        "modules": served_modules,
     }
 
 
@@ -882,7 +893,30 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--to", dest="end", default="", help="YYYYMM")
     parser.add_argument("--keep-values", action="store_true", help="합성 표본일 때만 값도 싣는다")
     parser.add_argument("--registry", type=Path)
+    parser.add_argument(
+        "--modules",
+        type=Path,
+        help="모듈 켬 회차 — 이 모듈 뿌리를 켠다(손 안 ASGI 판만, 모듈 데이터 뿌리는 임시 폴더)",
+    )
+    parser.add_argument(
+        "--modules-disabled", default=None, help="모듈 켬 회차의 끄는 스위치 값(모두 끔 *)"
+    )
     return parser.parse_args(argv)
+
+
+def use_modules(root: Path, disabled: str | None = None) -> None:
+    """손 안 ASGI 판의 모듈 뿌리를 켠다 — 지금 앱 쪽(`fp_screens.py --modules`)과 같은 환경변수.
+    끄는 스위치는 `disabled` 를 주면 그 값, 아니면 이 프로세스가 받은 값 그대로(일부러 어긋내 볼 때
+    바깥에서 준다). 모듈 데이터 뿌리는 임시 폴더(화면이 쓰는 자리 — 손으로 넣지 않는다)."""
+    import tempfile
+
+    from capa_simulation import module_registry
+
+    os.environ[module_registry.ROOT_ENV_VAR] = str(Path(root).resolve())
+    os.environ[module_registry.DATA_ROOT_ENV_VAR] = tempfile.mkdtemp(prefix="fp-module-data-")
+    if disabled is not None:
+        os.environ[module_registry.DISABLED_ENV_VAR] = disabled
+    module_registry.clear_discovery_cache()
 
 
 # 지금 앱 쪽(`fp_screens` — pytest `conftest._with_demo_custom_table`)이 두는 합성 CUSTOM 원천 표
@@ -906,12 +940,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     registry = fp_registry.load(Path(args.registry) if args.registry else fp_registry.REGISTRY_PATH)
     restore: Callable[[], None] = lambda: None  # noqa: E731
+    if args.modules and not args.app:
+        print("멈춤 — --modules 는 손 안 ASGI 판(--app)만 켠다", file=sys.stderr)
+        return 2
     if args.app:
         import datetime as real_dt
 
         import fp_today  # 손 안 ASGI 는 이 프로세스라 서버가 얼린 날을 본다
 
         _demo_custom_table()
+        if args.modules:
+            use_modules(Path(args.modules), args.modules_disabled)
         restore = fp_today.freeze(real_dt.date.fromisoformat(str(args.today)))
         fetch = asgi_fetcher(load_app(str(args.app)))
     elif args.base_url:

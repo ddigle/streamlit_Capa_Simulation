@@ -204,8 +204,12 @@ def test_browser_cell_text_follows_the_column_config() -> None:
     assert fp_core.browser_cell_text("A", choice) == "표시 A"
     bar = {"type_config": {"type": "progress", "format": "percent"}}
     assert fp_core.browser_cell_text(0.96096, bar) == "96.10%"
+    # `localized` 는 Intl 기본 꼴(세 자리 쉼표 — Admin 「모듈 상태」 회차 시간 칸), 모르는 꼴은
+    # 흉내 내지 않는다.
+    localized = {"type_config": {"type": "number", "format": "localized"}}
+    assert fp_core.browser_cell_text(12345, localized) == "12,345"
     assert (
-        fp_core.browser_cell_text(1, {"type_config": {"type": "number", "format": "localized"}})
+        fp_core.browser_cell_text(1, {"type_config": {"type": "number", "format": "compact"}})
         is None
     )
 
@@ -267,7 +271,7 @@ def test_browser_display_builds_header_and_cells_or_gives_up() -> None:
         "가용대수": {"label": "가용", "type_config": {"type": "number", "format": "%.1f대"}},
     }
     assert fp_core.browser_display(frame, config) == [["년월", "가용"], ["26.11", "9.0대"]]
-    config["가용대수"]["type_config"]["format"] = "localized"
+    config["가용대수"]["type_config"]["format"] = "compact"
     assert fp_core.browser_display(frame, config) is None
 
 

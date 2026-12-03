@@ -322,6 +322,7 @@ def test_without_modules_the_box_is_absent_but_the_window_base_stays(
             "box": None,
             "window": {"base": "/m"},
             "off": {},
+            "blocks": {},
         }
     finally:
         module_registry.clear_discovery_cache()

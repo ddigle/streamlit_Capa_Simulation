@@ -265,9 +265,12 @@
      "kind": "items",
      "owner": "shell",
      "apptest": {
-      "source": "menu"
+      "source": "menu",
+      "skip_boxes": [
+       "internal_modules_box"
+      ]
      },
-     "producer": "navigation.SIDEBAR_GROUPS · ALL_SPECS(사이드바 화면 링크 — HOME 판에서 뜬다)",
+     "producer": "navigation.SIDEBAR_GROUPS · ALL_SPECS(사이드바 화면 링크 — HOME 판에서 뜬다) — 모듈 상자(internal_modules_box)는 internal_modules/menu.box 가 따로 뜬다",
      "api": {
       "path": "/api/v1/shell/manifest",
       "block": "shell/menu"
@@ -1175,9 +1178,12 @@
      "kind": "items",
      "owner": "shell",
      "apptest": {
-      "source": "menu"
+      "source": "menu",
+      "skip_boxes": [
+       "internal_modules_box"
+      ]
      },
-     "producer": "navigation.SIDEBAR_GROUPS · ALL_SPECS(사이드바 화면 링크 — 화면과 무관, Static Capa 판에서 뜬다)",
+     "producer": "navigation.SIDEBAR_GROUPS · ALL_SPECS(사이드바 화면 링크 — 화면과 무관, Static Capa 판에서 뜬다) — 모듈 상자(internal_modules_box)는 internal_modules/menu.box 가 따로 뜬다",
      "api": {
       "path": "/api/v1/shell/manifest",
       "block": "shell/menu"
@@ -5754,12 +5760,28 @@
      "kind": "items",
      "apptest": {
       "source": "main_texts",
-      "help": true
+      "help": true,
+      "plain": true
      },
      "producer": "navigation.module_scan · module_page_specs → 모듈 줄 · 설명 · 화면 링크 · 꺼짐/실패 수와 풍선",
      "api": {
       "block": "internal_modules/body",
       "view": "internal-modules"
+     },
+     "today": "free"
+    },
+    {
+     "id": "internal_modules/menu.box",
+     "kind": "items",
+     "owner": "shell",
+     "apptest": {
+      "source": "menu",
+      "box": "internal_modules_box"
+     },
+     "producer": "navigation.build_navigation_pages 모듈 그룹 — 사이드바 「모듈」 상자(internal_modules_box) 안 링크: 「현황 요약」(색인) → 켜진 모듈 화면(모듈 켬 회차에만 선다)",
+     "api": {
+      "path": "/api/v1/shell/modules",
+      "block": "internal_modules/menu.box"
      },
      "today": "free"
     }
@@ -6565,6 +6587,59 @@
       "index": "hidden",
       "display": true
      }
+    },
+    {
+     "id": "admin_area/modules.title",
+     "kind": "text",
+     "apptest": {
+      "source": "popover",
+      "key": "admin_area_module_status_popover",
+      "take": "label"
+     },
+     "producer": "components.module_status.status_title — 탭 줄 끝 「모듈 상태」 팝오버 닫힌 단추 글(켜짐 · 꺼짐 · 실패 수 — 모듈 켬 회차에만 선다)",
+     "api": {
+      "path": "/api/v1/admin/diag",
+      "block": "admin_area/diag",
+      "pick": [
+       "modules",
+       "title"
+      ]
+     },
+     "today": "free"
+    },
+    {
+     "id": "admin_area/modules.table",
+     "kind": "table",
+     "apptest": {
+      "source": "popover",
+      "key": "admin_area_module_status_popover",
+      "take": "table"
+     },
+     "producer": "components.module_status.build_status_table · status_column_config — 팝오버 안 모듈 표(찾기 결과 · 실행 기록)",
+     "api": {
+      "path": "/api/v1/admin/modules",
+      "block": "admin_area/modules.table"
+     },
+     "normalize": {
+      "display": true,
+      "index": "hidden"
+     },
+     "today": "free"
+    },
+    {
+     "id": "admin_area/modules.captions",
+     "kind": "items",
+     "apptest": {
+      "source": "popover",
+      "key": "admin_area_module_status_popover",
+      "take": "captions"
+     },
+     "producer": "components.module_status.environment_caption · RESTART_NOTICE — 팝오버 안 캡션(뿌리 오류 · 환경변수 줄)과 그 풍선",
+     "api": {
+      "path": "/api/v1/admin/modules",
+      "block": "admin_area/modules.captions"
+     },
+     "today": "free"
     }
    ]
   },

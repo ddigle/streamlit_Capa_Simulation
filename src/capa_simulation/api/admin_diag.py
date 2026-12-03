@@ -125,6 +125,8 @@ def diag_view(request: Request) -> JSONResponse:
 
     if read_gate.refused("admin.area"):
         return refusal(403, "admin_locked", admin_area._admin_only_text())
+    from capa_simulation.api.app import served_meta
+
     data = {
         "blocks": {
             f"{VIEW}/diag": {
@@ -133,7 +135,9 @@ def diag_view(request: Request) -> JSONResponse:
                 "sync": sync_section(),
                 "modules": modules_section(),
             }
-        }
+        },
+        # 공통 머리 — 지문 도구가 닫힌 「모듈 상태」 단추 글(modules.title)을 이 창구에서 뜬다.
+        "meta": served_meta(),
     }
     return envelope(data)
 

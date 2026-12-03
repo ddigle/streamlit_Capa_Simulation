@@ -5,7 +5,8 @@
 
     PYTHONPATH=src python scripts/fp_screens.py --sim <사본>/data/capa_simulation.duckdb \\
         --eq <사본>/data/equipment_availability.duckdb --work <임시 폴더> --out <지문.json> \\
-        [--today 2026-11-02] [--pages static_capa,home] [--tabs] [--raw] [--keep-values]
+        [--today 2026-11-02] [--pages static_capa,home] [--tabs] [--raw] [--keep-values] \\
+        [--modules <모듈 뿌리> [--modules-disabled <끌 id 쉼표 | *>]]
 
 - 등록표(`scripts/fp_registry.json`)에 덩이가 있는 화면을 그려 등록표 id 로 적는다. `--raw` 면
   26화면 전부를
@@ -19,6 +20,12 @@
   「오늘」 을 얼린다(`fp_today`).
 - DB 는 `--work` 아래 시험 임시 폴더로 다시 복사한 사본만 연다. 운영 DB 자리 · 저장소 안은 받지
   않는다.
+- `--modules` — 모듈 켬 회차. 시험 묶음(`tests/conftest.py`)은 모듈 뿌리를 늘 없는 자리로
+  돌리는데, 이 뿌리를 다시 켜 사이드바 「모듈」 상자 · 색인 · Admin 「모듈 상태」 가 선 화면을
+  뜬다(모듈 데이터 뿌리는 시험 임시 폴더). 머리 `modules` 에 그 판의 정체를 적는다 — 새 서버
+  쪽(`fp_api.py --modules`)과 같아야 견준다. 사외는 합성 견본(`tests/fixtures/modules` 의
+  demo_*)만 쓴다.
+  `--modules-disabled` 는 끄는 스위치(`CAPA_MODULES_DISABLED`) 값 — 모두 끈 판(`*`) 등.
 
 종료 코드는 pytest 의 것(0 통과 · 1 화면 오류 · 위치 어긋남)이다.
 """
@@ -55,6 +62,8 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--registry", type=Path, help="등록표 경로(비우면 scripts/fp_registry.json)"
     )
+    parser.add_argument("--modules", type=Path, help="모듈 켬 회차 — 켤 모듈 뿌리")
+    parser.add_argument("--modules-disabled", default="", help="모듈 켬 회차의 끄는 스위치 값")
     return parser.parse_args(argv)
 
 
@@ -78,6 +87,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             "FP_RAW": "1" if args.raw else "",
             "FP_KEEP": "1" if args.keep_values else "",
             "FP_REGISTRY": "" if args.registry is None else str(Path(args.registry).resolve()),
+            "FP_MODULES_ROOT": "" if args.modules is None else str(Path(args.modules).resolve()),
+            "FP_MODULES_DISABLED": str(args.modules_disabled),
             "PYTHONIOENCODING": "utf-8",
             "PYTHONPATH": os.pathsep.join(
                 [str(ROOT / "src"), *filter(None, [os.environ.get("PYTHONPATH", "")])]

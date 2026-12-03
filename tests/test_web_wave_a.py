@@ -576,3 +576,83 @@ def test_the_admin_module_popover_body_carries_the_current_column_form(
     notice = "".join(part["text"] for part in data["restart_notice_parts"])
     assert notice == "module.json·환경변수를 바꾼 것은 앱을 다시 띄운 뒤 보입니다."
     assert data["copy"].startswith(data["title"])
+
+
+def _registry_blocks(path: str) -> set[str]:
+    """지문 등록표에서 이 창구가 내는 덩이 이름(`api.block`)."""
+    registry = json.loads((PROJECT_ROOT / "scripts" / "fp_registry.json").read_text("utf-8"))
+    return {
+        block["api"]["block"]
+        for screen in registry["screens"]
+        for block in screen["blocks"]
+        if (block.get("api") or {}).get("path") == path
+    }
+
+
+def test_module_routes_carry_the_fingerprint_blocks_and_the_module_identity(
+    app: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """모듈 켬 회차(F5) — 모듈 창구 셋이 등록표 덩이(사이드바 상자 링크 · Admin 팝오버 표 · 캡션)를
+    싣고 머리에 모듈 판 정체(`modules`)를 단다. 모듈 하나를 뺀 뿌리 · 끄는 스위치는 정체가 바뀌고,
+    안 켠 판은 정체가 없고 덩이도 없다. 닫힌 단추 글(`/admin/diag` modules.title)도 머리를 단다."""
+    import shutil
+
+    status, body = _get(app, "/api/v1/shell/modules")
+    assert body["data"]["blocks"] == {} and body["data"]["meta"]["modules"] is None
+    monkeypatch.setenv(module_registry.ROOT_ENV_VAR, str(FIXTURE_MODULES))
+    monkeypatch.delenv(module_registry.DISABLED_ENV_VAR, raising=False)
+    module_registry.clear_discovery_cache()
+
+    _status, body = _get(app, "/api/v1/shell/modules")
+    data = body["data"]
+    identity = data["meta"]["modules"]
+    assert identity == internal_modules_view.root_identity() and identity is not None
+    assert set(data["blocks"]) == _registry_blocks("/api/v1/shell/modules")
+    links = data["blocks"]["internal_modules/menu.box"]["items"]
+    box = data["box"]
+    assert links == [
+        [box["label"], box["main"]],
+        *([page["title"], page["href"]] for page in box["pages"]),
+    ]
+    _status, body = _get(app, "/api/v1/admin/modules")
+    data = body["data"]
+    assert data["meta"]["modules"] == identity
+    assert set(data["blocks"]) == _registry_blocks("/api/v1/admin/modules")
+    assert data["blocks"]["admin_area/modules.table"] == data["table"]
+    captions = data["blocks"]["admin_area/modules.captions"]["items"]
+    assert captions == [
+        "".join(part["text"] for part in data["environment_parts"]),
+        "".join(part["text"] for part in data["restart_notice_parts"]),
+    ]
+    _status, body = _get(app, "/api/v1/views/internal-modules")
+    assert body["data"]["meta"]["modules"] == identity
+    _status, body = _get(app, "/api/v1/admin/diag")
+    assert {"today", "input"} <= set(body["data"]["meta"])
+    assert body["data"]["blocks"]["admin_area/diag"]["modules"]["title"] == data["title"]
+
+    # 모듈 하나를 뺀 뿌리 — 정체가 바뀌고 상자 링크에서 그 모듈 화면이 빠진다.
+    fewer = tmp_path / "fewer"
+    shutil.copytree(FIXTURE_MODULES, fewer, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.rmtree(fewer / "demo_ok")
+    monkeypatch.setenv(module_registry.ROOT_ENV_VAR, str(fewer))
+    module_registry.clear_discovery_cache()
+    _status, body = _get(app, "/api/v1/shell/modules")
+    assert body["data"]["meta"]["modules"] not in (None, identity)
+    hrefs = [item[1] for item in body["data"]["blocks"]["internal_modules/menu.box"]["items"]]
+    assert not [href for href in hrefs if href.startswith("mod-demo_ok-")]
+
+    # 같은 뿌리에 끄는 스위치 — 정체가 바뀐다(사이드바에서 그 모듈이 빠짐).
+    monkeypatch.setenv(module_registry.ROOT_ENV_VAR, str(FIXTURE_MODULES))
+    monkeypatch.setenv(module_registry.DISABLED_ENV_VAR, "demo_ok")
+    module_registry.clear_discovery_cache()
+    _status, body = _get(app, "/api/v1/shell/modules")
+    assert body["data"]["meta"]["modules"] not in (None, identity)
+
+    # 모두 끈 판 — 상자 · 상자 덩이 없음, Admin 팝오버는 서서 모두 꺼짐을 말한다.
+    monkeypatch.setenv(module_registry.DISABLED_ENV_VAR, "*")
+    module_registry.clear_discovery_cache()
+    _status, body = _get(app, "/api/v1/shell/modules")
+    assert body["data"]["box"] is None and body["data"]["blocks"] == {}
+    _status, body = _get(app, "/api/v1/admin/modules")
+    assert body["data"]["blocks"]["admin_area/modules.table"]["rows"]
+    module_registry.clear_discovery_cache()

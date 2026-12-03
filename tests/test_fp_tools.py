@@ -424,6 +424,7 @@ def test_served_header_drops_today_dependent_blocks_when_the_server_saw_another_
         "today": "2026-11-02",
         "today_seen": "2026-12-02",
         "today_applied": False,
+        "modules": None,
     }
     assert "static_capa/warning.metrics" not in done.blocks
     assert "static_capa/warning.table" in done.blocks
@@ -882,3 +883,183 @@ def test_registry_problems_know_the_new_sources() -> None:
     assert any("static_capa/c" in line and "key" in line for line in found)
     assert any("static_capa/i" in line and "name" in line for line in found)
     assert any("static_capa/k" in line and "items" in line for line in found)
+
+
+# --------------------------------------------------------------------------- 모듈 켬 회차(F5)
+FIXTURE_MODULES = PROJECT_ROOT / "tests" / "fixtures" / "modules"
+
+
+def test_registry_problems_know_the_popover_and_menu_box_lines() -> None:
+    """팝오버 덩이는 key · take(label · table · captions)가 있어야 하고, 메뉴 skip_boxes 는
+    목록이다. 등록표의 모듈 덩이(사이드바 상자 · Admin 「모듈 상태」 셋)는 새 서버 자리가 찼다."""
+    registry = fp_registry.load()
+    module_blocks = {
+        "internal_modules/menu.box",
+        "admin_area/modules.title",
+        "admin_area/modules.table",
+        "admin_area/modules.captions",
+    }
+    assert module_blocks <= set(registry.api_block_ids())
+    for menu in ("home/menu", "static_capa/menu"):
+        assert registry.block(menu).apptest["skip_boxes"] == ["internal_modules_box"]
+
+    data = json.loads(fp_registry.REGISTRY_PATH.read_text(encoding="utf-8"))
+    screen = next(item for item in data["screens"] if item["id"] == "static_capa")
+    for block_id, apptest in (
+        ("static_capa/pop", {"source": "popover", "key": "k"}),
+        ("static_capa/pop2", {"source": "popover", "take": "label"}),
+        ("static_capa/box", {"source": "menu", "skip_boxes": "internal_modules_box"}),
+    ):
+        screen["blocks"].append({"id": block_id, "kind": "text", "apptest": apptest})
+    found = fp_registry.problems(fp_registry.parse(data))
+    assert any("static_capa/pop:" in line and "take" in line for line in found)
+    assert any("static_capa/pop2:" in line and "key" in line for line in found)
+    assert any("static_capa/box:" in line and "skip_boxes" in line for line in found)
+
+
+def test_plain_markdown_and_the_localized_number_text() -> None:
+    """지금 앱 마크다운(굵게 · 코드 · 사람 글 막음)을 새 서버가 내리는 꾸밈 없는 글로, 수 칸 꼴
+    `localized`(Intl 기본 — 세 자리 쉼표 · 소수 셋째 자리)를 흉내 낸다."""
+    assert fp_core.plain_markdown("**데모 모듈** · L0 Lab · 담당 데모\\_담당") == (
+        "데모 모듈 · L0 Lab · 담당 데모_담당"
+    )
+    assert fp_core.plain_markdown("`CAPA_MODULES_ROOT` /a/b · 별표 \\*") == (
+        "CAPA_MODULES_ROOT /a/b · 별표 *"
+    )
+    assert [fp_core.localized_cell(v) for v in (None, 0, 1234, 1234567, 12.5, 1234.5678)] == [
+        "", "0", "1,234", "1,234,567", "12.5", "1,234.568",
+    ]  # fmt: skip
+    config = {"type_config": {"type": "number", "format": "localized"}}
+    assert fp_core.browser_cell_text(12345, config) == "12,345"
+
+
+def test_the_module_header_must_match_and_the_served_one_comes_from_the_module_routes() -> None:
+    """머리 `modules`(모듈 판 정체) — 두 판이 다르면 견주지 않는다(한쪽만 켰어도). 새 서버 쪽은
+    모듈 창구가 응답 머리에 실은 값이고, 창구마다 다르면 멈춘다. 안 켠 판(없음)끼리는 같다."""
+    header = {"input": "i", "today": "2026-11-02"}
+    block = {"a": fp_core.text_block(["1"])}
+    on = fp_core.manifest({**header, "modules": "6:abc"}, block)
+    other = fp_core.manifest({**header, "modules": "5:def"}, block)
+    off = fp_core.manifest({**header, "modules": None}, block)
+    old = fp_core.manifest(header, block)
+
+    assert fp_core.compare(on, on) == []
+    assert fp_core.compare(off, old) == []
+    for left, right in ((on, other), (on, off), (off, on)):
+        found = fp_core.compare(left, right)
+        assert [f.code for f in found] == ["header"] and "modules" in found[0].detail
+
+    done = fp_api.Captured()
+    done.metas = {
+        "/api/v1/views/static-capa": {"input": "i", "today": "2026-11-02"},
+        "/api/v1/shell/modules": {"input": "i", "today": "2026-11-02", "modules": "6:abc"},
+    }
+    registry = fp_registry.load()
+    served = fp_api.served_header(registry, done, expected_input="i", today="2026-11-02")
+    assert served["modules"] == "6:abc"
+    done.metas["/api/v1/admin/modules"] = {"input": "i", "today": "2026-11-02", "modules": "x"}
+    with pytest.raises(fp_api.ContractError, match="modules"):
+        fp_api.served_header(registry, done, expected_input="i", today="2026-11-02")
+
+
+def test_compare_cli_ignore_header_takes_the_module_identity_too(tmp_path: Path) -> None:
+    """일부러 어긋낸 판(새 서버 쪽만 모듈 하나 뺌)은 머리에서 멈추고, `--ignore-header` 면 덩이
+    다름으로 짚는다."""
+    header = {"input": "i", "today": "2026-11-02"}
+    left = tmp_path / "l.json"
+    right = tmp_path / "r.json"
+    left.write_text(
+        json.dumps(
+            fp_core.manifest({**header, "modules": "6:a"}, {"m": fp_core.items_block([["x", "y"]])})
+        ),
+        encoding="utf-8",
+    )
+    right.write_text(
+        json.dumps(fp_core.manifest({**header, "modules": "4:b"}, {"m": fp_core.items_block([])})),
+        encoding="utf-8",
+    )
+    report = tmp_path / "rep.json"
+    assert fp_compare.main([str(left), str(right), "--json", str(report)]) == 1
+    assert list(json.loads(report.read_text(encoding="utf-8"))["blocks"]) == ["(머리)"]
+    assert fp_compare.main([str(left), str(right), "--ignore-header", "--json", str(report)]) == 1
+    assert list(json.loads(report.read_text(encoding="utf-8"))["blocks"]) == ["m"]
+
+
+def test_api_main_refuses_a_module_root_without_the_in_process_app(
+    seed_copy: tuple[Path, Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sim, eq = seed_copy
+    argv = ["--responses", str(tmp_path), "--sim", str(sim), "--eq", str(eq)]
+    out = tmp_path / "api.json"
+    assert fp_api.main([*argv, "--out", str(out), "--modules", str(FIXTURE_MODULES)]) == 2
+    assert "--app" in capsys.readouterr().err and not out.exists()
+
+
+def test_use_modules_switches_the_root_in_this_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    """손 안 ASGI 판의 모듈 켬 — 뿌리 · 데이터 뿌리(임시) · 끄는 스위치(주면)를 이 프로세스
+    환경에."""
+    from capa_simulation import module_registry
+    from capa_simulation.api import internal_modules_view
+
+    for name in (
+        module_registry.ROOT_ENV_VAR,
+        module_registry.DATA_ROOT_ENV_VAR,
+        module_registry.DISABLED_ENV_VAR,
+    ):
+        monkeypatch.setenv(name, "")
+    fp_api.use_modules(FIXTURE_MODULES)
+    first = internal_modules_view.root_identity()
+    assert first is not None and first.split(":")[0] == str(
+        sum(
+            1
+            for path in FIXTURE_MODULES.rglob("*")
+            if path.is_file() and "__pycache__" not in path.parts
+        )
+    )
+    assert module_registry.data_root() != FIXTURE_MODULES
+    fp_api.use_modules(FIXTURE_MODULES, "demo_ok")
+    assert internal_modules_view.root_identity() not in (None, first)
+    module_registry.clear_discovery_cache()
+
+
+def test_screen_capture_with_the_modules_on_draws_the_module_blocks(
+    seed_copy: tuple[Path, Path], tmp_path: Path
+) -> None:
+    """모듈 켬 회차(F5) — conftest 가 없는 자리로 돌린 모듈 뿌리를 뜨기만 다시 켠다. 사이드바
+    「모듈」 상자 · 색인 · Admin 「모듈 상태」 팝오버 덩이가 서고, 팝오버 표가 Admin 본문 표
+    자리 번호를 밀지 않으며(「위치 어긋남」 없음), 바깥 틀 메뉴는 모듈 상자 링크를 싣지 않는다."""
+    sim, eq = seed_copy
+    out = tmp_path / "screens.json"
+    argv = [
+        "--sim", str(sim), "--eq", str(eq), "--work", str(tmp_path / "w"), "--out", str(out),
+        "--pages", "internal_modules,admin_area,static_capa", "--keep-values",
+        "--modules", str(FIXTURE_MODULES),
+    ]  # fmt: skip
+
+    assert fp_screens.main(argv) == 0
+    manifest = fp_core.load_manifest(out.read_text(encoding="utf-8"))
+    identity = manifest["header"]["modules"]
+    assert identity is not None and identity.startswith(
+        str(
+            sum(
+                1
+                for path in FIXTURE_MODULES.rglob("*")
+                if path.is_file() and "__pycache__" not in path.parts
+            )
+        )
+        + ":"
+    )
+    blocks = manifest["blocks"]
+    box = blocks["internal_modules/menu.box"]["values"]
+    assert box[0] == ["현황 요약", "internal_modules"]
+    assert ["데모 화면 (구현중)", "mod-demo_ok-main"] in box
+    assert not any(item[1].startswith("mod-") for item in blocks["static_capa/menu"]["values"])
+    body = blocks["internal_modules/body"]["values"]
+    assert body[0] == "데모 모듈 · L0 Lab · 담당 데모 담당", "굵게 표지는 보이는 글이 아니다"
+    assert blocks["admin_area/modules.title"]["values"] == ["모듈 상태 · 켜짐 3 · 꺼짐 1 · 실패 2"]
+    assert blocks["admin_area/modules.captions"]["values"][0].startswith(
+        f"CAPA_MODULES_ROOT {FIXTURE_MODULES}"
+    )
+    assert "admin_area/modules.table" in blocks and "admin_area/process_rename.table" in blocks
+    report = json.loads(out.with_suffix(".report.json").read_text(encoding="utf-8"))
+    assert not [page for page, info in report["pages"].items() if info["error"]]
