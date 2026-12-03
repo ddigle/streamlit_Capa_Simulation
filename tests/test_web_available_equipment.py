@@ -532,6 +532,21 @@ def test_an_unreadable_equipment_db_gives_the_error_place_and_the_locked_setting
     )
     status, body = _call(gap, "GET", availability_gap_view.GAP_PATH)
     assert status == 200 and body["data"]["blocks"] == {}, body
+    # 기억한 탭이 Summary › Main 이고 볼 내용이 가용대수 밖(호기 현황 등)이면 같이 뜬 Main 따로
+    # 창구 요청도 200 · 빈 덩이(7차 반박 D2 — 고침 앞 EquipmentUnreadable 로 500).
+    from urllib.parse import urlencode
+
+    from capa_simulation.api import equipment_main_view
+
+    main = Starlette(
+        routes=[Mount("/api/v1", app=Starlette(routes=list(equipment_main_view.ROUTES)))],
+        middleware=[Middleware(RequestIdentityGate)],
+    )
+    for question in ("호기 현황", "비가동 호기", "Qual 일정", "단계 전환"):
+        target = f"{equipment_main_view.MAIN_PATH}?{urlencode({'question': question})}"
+        status, body = _call(main, "GET", target)
+        assert status == 200 and body["data"]["blocks"] == {}, (question, body)
+        assert body["data"]["meta"]["equipment"] is None, body
 
 
 def test_the_cutoff_filter_labels_are_the_screen_option_text(app: Any) -> None:
