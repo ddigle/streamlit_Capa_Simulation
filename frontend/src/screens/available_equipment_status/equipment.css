@@ -270,12 +270,16 @@
 }
 
 /* 결과 상자(st.container(border=True)) · 제목 줄 */
-.eq-result,
-.eq-master-body {
+/* Summary › Main 결과 상자 — 지금 st.container(border=True): 바탕을 칠하지 않고(쪽 바탕 그대로 — 그림 바탕과 같은 색) 안 요소
+   사이는 세로 블록 틈 1rem(제목 줄 ↔ 그림 · 표 — 7차 반박 B7). */
+.eq-result {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
   padding: 1rem;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
-  background: var(--capa-surface);
+  background: transparent;
   min-width: 0;
 }
 .eq-heading-row {
