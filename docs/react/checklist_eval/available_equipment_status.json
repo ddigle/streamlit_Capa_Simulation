@@ -3,10 +3,10 @@
  "scope": "가용설비 현황 471항목 전부(_shared 는 다른 갈래 몫)",
  "summary": {
   "다른 화면": 92,
-  "통과": 108,
+  "통과": 109,
   "장치": 91,
   "손으로": 43,
-  "장면": 96,
+  "장면": 95,
   "실패": 15,
   "부분": 19,
   "코드": 7,
@@ -2076,11 +2076,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 글",
+   "evidence": "브라우저 장면 worklog react-trial/w6-fx6/out/aeq-g-base.json 단계 6-unit-added(도구 w6-v-browser/tools/aeq_pair.py --scene base · 그림 scratchpad react-trial/w6-fx6/aeq-g-base/base-new-6-unit-added.png) · 서버 시험 tests/test_web_equipment_units.py::test_the_new_unit_check_blocks_a_blank_name_and_add_keeps_process_and_floor",
    "id": "test_equipment_master_tab_new_unit::test_adding_puts_the_unit_on_top_opens_its_detail_and_keeps_process_and_floor",
-   "confidence": "하",
-   "verdict": "장면",
-   "note": "장면 — 조건(충돌 · 바뀐 것 없음 · 합성 자료)이 서야 서는 글, 새 앱이 낼 수 있음 · 브라우저 판에 안 섬: EQ-09를 표 맨 위에 넣었습니다",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "통과 — 6차 반박 B4 고침 뒤 장면: 「호기 추가」 뒤 표가 넣은 호기 줄로 굴러 보이는 맨 위 줄이 새 호기(「새 호기」 표지 · 열림 줄 — 그린 줄 가운데 차례 4 = 보이는 첫 줄)이고 오른쪽 「호기 상세」 가 그 호기로 열리며 토스트 「…을 표 맨 위에 넣었습니다」. 공정소분류 · 동 · 층을 남긴 다음 초안(keptDraft)은 서버 시험. 전에는 표 자리가 그대로라 그 줄이 그린 줄 밖이었다(처분 「장면」)",
    "sentence": "(adding puts the unit on top opens its detail and keeps process and floor)"
   },
   {
