@@ -745,10 +745,25 @@ def items_block(items: Iterable[Sequence[str] | str], *, keep_values: bool = Fal
     return block
 
 
+# DB 파일 자리(알림 글의 「- 파일:」 줄 등) — 두 쪽은 제 DB 폴더를 적는다(지금 앱은 체크아웃
+# `data/`, 새 서버는 받은 DB 폴더 — 7차 반박 F1). 폴더는 표지로 바꾸고 파일 이름만 견준다.
+_DB_PATH: Final = re.compile(
+    r"(?:[A-Za-z]:)?[^\s\"'`()<>|]*[/\\](capa_simulation|equipment_availability)\.duckdb"
+)
+DB_FOLDER_MARK: Final = "<DB>"
+
+
+def db_paths_marked(value: Any) -> Any:
+    """글 안 DB 파일 자리의 폴더를 표지로(`<DB>/capa_simulation.duckdb`) — 글이 아니면 그대로."""
+    if not isinstance(value, str):
+        return value
+    return _DB_PATH.sub(lambda match: f"{DB_FOLDER_MARK}/{match.group(1)}.duckdb", value)
+
+
 def canon_alert(note: Mapping[str, Any]) -> dict[str, Json]:
     """알림 하나의 견줄 꼴 — `ALERT_FIELDS` 와 딸린 표의 칸 해시. 새 서버의 `text` 는 `short` 와
-    같은 칸이다."""
-    source = dict(note)
+    같은 칸이다. 글의 DB 파일 폴더는 표지로 바꾼다(`db_paths_marked`)."""
+    source = {name: db_paths_marked(value) for name, value in dict(note).items()}
     if "short" not in source and "text" in source:
         source["short"] = source["text"]
     record: dict[str, Json] = {

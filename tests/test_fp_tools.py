@@ -1288,3 +1288,22 @@ def test_the_in_process_server_names_its_own_data_folder_in_db_error_text(tmp_pa
     source = (project / "scripts" / "fp_api.py").read_text(encoding="utf-8")
     body = source[source.index("def main(") :]
     assert body.index("early_data_dir()") < body.index("import fp_service")
+
+
+def test_db_file_folders_in_alert_text_compare_as_one_mark() -> None:
+    """알림 글의 DB 파일 자리(「- 파일:」 줄)는 두 쪽이 제 DB 폴더를 적는다 — 지금 앱은 체크아웃
+    `data/`, 새 서버는 받은 DB 폴더(7차 반박 F1 고침 뒤 손 안 판도 그렇다). 폴더는 표지로 바꿔
+    견주고 파일 이름은 그대로 본다."""
+
+    def note(path: str) -> dict[str, str]:
+        return {"code": "VO-01", "kind": "event", "short": "못 읽음", "full": f"- 파일: `{path}`"}
+
+    left = fp_core.alerts_block([note("/srv/tree/data/capa_simulation.duckdb")])
+    right = fp_core.alerts_block([note("/tmp/w/fp-x/N/capa_simulation.duckdb")])
+    other = fp_core.alerts_block([note("/tmp/w/fp-x/N/equipment_availability.duckdb")])
+    assert left["digest"] == right["digest"]
+    assert left["digest"] != other["digest"]
+    assert fp_core.db_paths_marked("C:\\app\\data\\capa_simulation.duckdb") == (
+        "<DB>/capa_simulation.duckdb"
+    )
+    assert fp_core.db_paths_marked(3) == 3
