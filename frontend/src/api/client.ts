@@ -143,7 +143,7 @@ export async function getJson<T>(path: string): Promise<T> {
 }
 
 /** 응답 안 읽기 표 덩이(칸 머리가 {name, label} 인 표) 가운데 서버가 내려받기를 세운 것(`csv: true` — 원본 프레임을 건넨 표)을
- *  그 응답 주소 · 자리(JSON Pointer)로 바꾼다 — 표 도구 막대가 같은 주소로 서버 CSV 를 다시 짓게(`/tables/csv`). 거짓은 그대로,
+ *  그 응답 주소 · 자리(JSON Pointer) · 화면이 든 표의 지문(`csv_sum`)으로 바꾼다 — 표 도구 막대가 같은 주소로 서버 CSV 를 다시 짓게(`/tables/csv`). 거짓은 그대로,
  *  알림 표(칸 머리가 글 — 제 `csv` 참거짓을 AlertCenter 가 읽음)는 건드리지 않는다. 표 칸(`rows`) 안으로는 내려가지 않는다. */
 export function markTableCsv(data: unknown, path: string): void {
   const visit = (node: unknown, pointer: string): void => {
@@ -157,7 +157,9 @@ export function markTableCsv(data: unknown, path: string): void {
     const record = node as Record<string, unknown>
     if (Array.isArray(record.columns) && Array.isArray(record.rows)) {
       const first: unknown = record.columns[0]
-      if (record.csv === true && first !== null && typeof first === 'object') record.csv = { src: path, ptr: pointer }
+      if (record.csv === true && first !== null && typeof first === 'object') {
+        record.csv = { src: path, ptr: pointer, ...(typeof record.csv_sum === 'string' ? { sum: record.csv_sum } : {}) }
+      }
       return
     }
     for (const [key, value] of Object.entries(record)) {

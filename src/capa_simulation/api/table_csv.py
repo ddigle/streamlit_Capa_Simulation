@@ -25,6 +25,11 @@ date 칸으로 내보내므로 `YYYY-MM-DD` 다(`offer(dates=…)` — 지금 �
   `offer(action=…)` 로 그 동작을 적는다(`csv` 는 화면 등급 판정 `grades.allowed`). 이 창구가 화면
   등급으로 다시 보고(`write_gate.screen_refusal`) 막히면 403 — 실제 등급으로도 막혔으면 감사 한
   줄이다(끝 검토 R6).
+- **화면이 든 표 그대로**(7차 반박 D1) — 지금 내려받기는 화면이 든 프레임을 그대로 낸다. 서버는
+  누른 때 다시 짓기에, 화면 값 창구 응답의 내려받기 표에 프레임 지문(`csv_sum` — 보이는 칸 · 값 ·
+  날 칸 · 색인)을 싣고, 화면이 그 지문을 이 창구에 함께 보낸다(`sum`). 다시 지은 프레임의 지문이
+  다르면(그 사이 남의 저장 등으로 값 · 줄이 바뀜) 409 `table_moved` 로 거절한다 — 옛 화면 정렬
+  차례를 새 줄에 입히지 않는다. 화면은 알림을 띄우고 그 표를 낸 화면 값을 다시 받는다.
 - **정렬** — 지금 내려받기는 화면에서 정렬한 차례를 따른다. 서버는 줄마다 CSV 한 줄을 지어 원래
   차례로 내고(`rows`), 화면이 제 정렬 차례로 이어 붙인다(머리 `head` 앞에 BOM). 줄 글은 모두 서버가
   짓는다.
@@ -33,6 +38,7 @@ date 칸으로 내보내므로 `YYYY-MM-DD` 다(`offer(dates=…)` — 지금 �
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import math
 from collections.abc import Callable, Mapping, Sequence
@@ -51,7 +57,10 @@ if TYPE_CHECKING:
 
 PATH: Final = "/tables/csv"
 TOKEN: Final = "__csv"
+# 화면 값 응답의 내려받기 표가 싣는 프레임 지문 칸 — 화면이 이 창구에 `sum` 으로 돌려보낸다.
+SUM: Final = "csv_sum"
 SRC_LIMIT: Final = 4096
+TABLE_MOVED: Final = "표가 그 사이 바뀌었습니다 — 새 값으로 다시 그린 표에서 다시 내려받으세요."
 # Streamlit 칸 글의 특수 글자(쉼표 · 큰따옴표 · 줄바꿈) — 든 칸만 큰따옴표로 싼다.
 _SPECIAL: Final = (",", '"', "\n")
 BOM: Final = "﻿"
@@ -83,16 +92,48 @@ def offer(
     `dates` 는 지금 앱이 `DateColumn` 을 건 칸 이름이다(그 칸의 시각은 날만 — 모듈 설명)."""
     from capa_simulation.auth import grades
 
-    shown = {**block, "csv": action is None or grades.allowed(action)}
+    allowed = action is None or grades.allowed(action)
+    shown = {**block, "csv": allowed}
     held = _CAPTURE.get()
-    if held is None:
+    if held is None and not allowed:
         return shown
     visible = _visible(block, frame)
     named = {str(name) for name in visible.columns}
-    held.append(
-        Offered(visible, hide_index, action, tuple(name for name in dates if name in named))
-    )
+    offered = Offered(visible, hide_index, action, tuple(name for name in dates if name in named))
+    if held is None:
+        # 화면 값 응답 — 내려받기가 서는 표만 지문을 싣는다(누른 때 다시 지은 표와 견줌).
+        return {**shown, SUM: frame_sum(offered)}
+    held.append(offered)
     return {**shown, TOKEN: len(held) - 1}
+
+
+def frame_sum(offered: Offered) -> str:
+    """잡은 표의 지문 — 보이는 칸 이름 · 형 · 값(색인을 보이면 색인도) · 날 칸. 값은 pandas 칸
+    해시로 잰다(5000줄 × 15칸 4ms 남짓 — CSV 글을 다 짓는 것의 3% 안팎, 샘플 관측). 해시하지 못하는
+    칸이 있으면 CSV 글로 잰다."""
+    import pandas as pd
+
+    frame = offered.frame
+    digest = hashlib.sha256()
+    digest.update(
+        json.dumps(
+            [
+                [str(name) for name in frame.columns],
+                [str(kind) for kind in frame.dtypes],
+                offered.hide_index,
+                list(offered.dates),
+                len(frame),
+            ],
+            ensure_ascii=False,
+        ).encode("utf-8")
+    )
+    try:
+        values = pd.util.hash_pandas_object(frame, index=not offered.hide_index)
+        digest.update(values.to_numpy().tobytes())
+    except (TypeError, ValueError):
+        head, rows = csv_parts(frame, hide_index=offered.hide_index, dates=offered.dates)
+        digest.update((head + "".join(rows)).encode("utf-8"))
+    return digest.hexdigest()[:20]
 
 
 def _visible(block: Mapping[str, Any], frame: pd.DataFrame) -> pd.DataFrame:
@@ -336,10 +377,12 @@ async def table_csv_route(request: Request) -> Response:
         refused = screen_refusal(offered.action)
         if refused is not None:
             return refusal(403, *refused)
+    # 화면이 든 표와 다시 지은 표가 다르면(그 사이 값 · 줄이 바뀜) 내려받지 않는다 — 지금 내려받기는
+    # 화면이 든 프레임 그대로다. 지문 없이 부르면(시험 도구 등) 다시 지은 표를 낸다.
+    wanted = request.query_params.get("sum")
+    if wanted and wanted != frame_sum(offered):
+        return refusal(409, "table_moved", TABLE_MOVED)
     head, rows = csv_parts(offered.frame, hide_index=offered.hide_index, dates=offered.dates)
-    shown = table.get("rows")
-    if isinstance(shown, list) and len(shown) != len(rows):
-        return refusal(409, "rows_moved", "표 줄 수가 바뀌었습니다 — 화면을 다시 보세요.")
     return envelope({"name": export_name(), "head": head, "rows": rows})
 
 

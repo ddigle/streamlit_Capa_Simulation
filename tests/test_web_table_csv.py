@@ -23,7 +23,14 @@ import numpy as np
 import pandas as pd
 import pytest
 from asgi_driver import http
-from test_web_equipment_scenes import TAB, _clone, _forget, world  # noqa: F401 — 합성 설비 DB 앱
+from test_equipment_scenario_repository import OPERATIONS
+from test_web_equipment_scenes import (  # noqa: F401 — 합성 설비 DB 앱
+    TAB,
+    _clone,
+    _forget,
+    _their_save,
+    world,
+)
 
 from capa_simulation.api import table_csv
 from capa_simulation.api.table_csv import csv_bytes, js_number, value_text
@@ -370,5 +377,57 @@ def test_the_main_window_tables_export_from_the_manager(
                 ]
                 assert "설비키" not in body["data"]["head"]
                 assert body["data"]["rows"][0].count(",") == len(heads) - 1
+    finally:
+        grades.install_caller_source(held or request_context.api_caller)
+
+
+def test_a_table_changed_since_the_screen_is_refused_not_recomputed(
+    world: Any,  # noqa: F811 — 들인 픽스처
+) -> None:
+    """지금 내려받기는 화면이 든 프레임 그대로다. 화면 값 응답이 실은 표 지문(`csv_sum`)을 함께
+    보내면 그 사이 남의 저장으로 값이 바뀐 표(같은 줄 수)는 다시 지은 값을 내지 않고 409
+    `table_moved` 로 거절한다 — 화면을 다시 받은 뒤의 지문이면 200. 지문 없이 부르면 다시 지은
+    표다(시험 도구)."""
+    from capa_simulation.auth import grades, request_context
+
+    app, repository = world
+    src = "/views/available-equipment/main?" + urlencode(
+        {"question": "호기 현황", "view": "호기 목록"}
+    )
+    block_id = "available_equipment_status@Summary/unit.list"
+    ptr = "/blocks/" + block_id.replace("~", "~0").replace("/", "~1")
+    assert http(app, "GET", V + src, headers={"x-capa-tab": TAB}).status == 200
+    held = grades.caller_source()
+
+    def screen() -> dict[str, Any]:
+        response = http(app, "GET", V + src, headers={"x-capa-tab": TAB})
+        assert response.status == 200, response.body
+        block: dict[str, Any] = json.loads(response.body)["data"]["blocks"][block_id]
+        return block
+
+    def download(total: str | None) -> tuple[int, dict[str, Any]]:
+        query = {"src": src, "ptr": ptr, **({"sum": total} if total else {})}
+        target = f"{V}/tables/csv?" + urlencode(query, quote_via=quote)
+        response = http(app, "GET", target, headers={"x-capa-tab": TAB})
+        return response.status, json.loads(response.body)
+
+    try:
+        grades.install_caller_source(functools.partial(grades.Caller, grades.MANAGER))
+        shown = screen()
+        assert isinstance(shown["csv_sum"], str) and shown["csv_sum"]
+        assert download(shown["csv_sum"])[0] == 200
+        # 다른 세션이 EQ-02 Qual일정을 바꿔 저장한다(화면은 그대로 — 줄 수는 같다).
+        _their_save(repository, OPERATIONS, "Qual일정", "2026-09-30")
+        status, body = download(shown["csv_sum"])
+        assert status == 409 and body["error"] == "table_moved", body
+        assert body["message"] == table_csv.TABLE_MOVED
+        again = screen()
+        assert len(again["rows"]) == len(shown["rows"]) and again["csv_sum"] != shown["csv_sum"]
+        status, body = download(again["csv_sum"])
+        assert status == 200 and "2026-09-30" in "".join(body["data"]["rows"])
+        assert download(None)[0] == 200
+        # 내려받기가 서지 않는 등급의 응답은 지문을 싣지 않는다.
+        grades.install_caller_source(functools.partial(grades.Caller, grades.VIEWER))
+        assert "csv_sum" not in screen()
     finally:
         grades.install_caller_source(held or request_context.api_caller)

@@ -97,6 +97,40 @@ describe('읽기 표 도구 막대', () => {
     expect(names).toEqual(['2026-12-04T01-02_export.csv'])
   })
 
+  it('화면이 든 표 지문을 함께 보내고, 그 사이 표가 바뀌어 거절(409 table_moved)되면 알림(FL-03)을 띄우고 그 화면 값을 다시 받는다', async () => {
+    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
+    const { alertsStore } = await import('../state/alerts.ts')
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const marked = { src: CSV.src, ptr: CSV.ptr, sum: 'a1b2' }
+    const other = { blocks: { x: 1 } }
+    client.setQueryData(['view', 'held'], { blocks: { t: { ...TABLE, csv: marked } } })
+    client.setQueryData(['view', 'other'], other)
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    const before = alertsStore.getState().rows.length
+    vi.mocked(fetch).mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ data: null, error: 'table_moved', message: '표가 그 사이 바뀌었습니다.' }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json', 'X-Capa-Api': '1' },
+        }),
+    )
+    const view = render(
+      <QueryClientProvider client={client}>
+        <DataTable screen="s" name="moved" table={{ ...TABLE, csv: marked }} />
+      </QueryClientProvider>,
+    )
+    fireEvent.click(view.getByLabelText('CSV 내려받기'))
+    await waitFor(() => expect(invalidate).toHaveBeenCalled())
+    const fetched = vi.mocked(fetch).mock.calls[0]?.[0] as string
+    expect(new URL(fetched, 'http://capa.test').searchParams.get('sum')).toBe('a1b2')
+    expect(saved).toHaveLength(0)
+    const added = alertsStore.getState().rows.slice(before)
+    expect(added.map((row) => [row.code, row.level, row.short])).toEqual([['FL-03', 'check', '표가 그 사이 바뀌었습니다.']])
+    const predicate = invalidate.mock.calls[0]?.[0]?.predicate
+    const queries = client.getQueryCache().getAll()
+    expect(queries.filter((query) => predicate?.(query)).map((query) => query.queryKey)).toEqual([['view', 'held']])
+  })
+
   it('거절(403)이면 내려받지 않는다', async () => {
     vi.mocked(fetch).mockImplementation(async () => envelope(null, 403))
     const view = render(<DataTable screen="s" name="refused" table={TABLE} csv={CSV} />)
@@ -130,6 +164,10 @@ describe('표 CSV 자리 바꿈(markTableCsv)', () => {
     }
     markTableCsv(data, '/views/x?a=1')
     expect(data.blocks['a/table'].csv).toEqual({ src: '/views/x?a=1', ptr: '/blocks/a~1table' })
+    // 서버가 실은 지문(csv_sum)은 자리와 함께 옮긴다.
+    const summed = { blocks: { t: { columns: [{ name: 'x', label: 'x' }], rows: [], csv: true, csv_sum: 'f00d' } } }
+    markTableCsv(summed, '/views/y')
+    expect(summed.blocks.t.csv).toEqual({ src: '/views/y', ptr: '/blocks/t', sum: 'f00d' })
     expect(data.blocks['a/off'].csv).toBe(false)
     expect('csv' in data.blocks['a/plain']).toBe(false)
     expect(data.blocks['a/alerts'].items[0]?.tables[0]?.csv).toBe(true)

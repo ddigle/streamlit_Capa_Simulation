@@ -5,9 +5,11 @@
 // 프레임을 잡는다, 등급도 서버가 본다). 빈 표(줄 0)는 전체 화면만, 팝오버 · 창 안 표는 전체 화면이 없다(지금 Streamlit 과 같다).
 // 줄이 많으면(VIRTUAL_FROM 넘음) 보이는 줄만 그린다 — 다 그리면 탭 바꿈이 느려진다(spike 3-6).
 // 칸 설정 없는 칸(auto)은 지금 glide 처럼 그려진 표 글꼴로 머리 · 칸 글 폭을 재어 폭을 잡는다(웹글꼴이 실린 뒤 다시 잰다).
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { getJson } from '../api/client.ts'
+import { QueryClientContext, type QueryClient } from '@tanstack/react-query'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { ApiError, getJson } from '../api/client.ts'
 import type { TableBlock, TableCsv } from '../api/types.ts'
+import { alertsStore } from '../state/alerts.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../state/screenValues.ts'
 import { Icon } from './Icon.tsx'
 import { autoColumnPx, barFill, columnShares, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder, type Sort } from './table.ts'
@@ -63,14 +65,31 @@ export function blockPointer(key: string): string {
 
 type CsvLines = { name: string; head: string; rows: string[] }
 
-/** 서버가 지은 CSV 줄을 지금 정렬 차례로 이어 파일로 내려받는다(지금 내려받기는 화면 정렬을 따른다). 줄 수가 화면 표와 다르면
- *  (그 사이 값이 바뀜) 서버 차례 그대로 잇는다. 거절 · 실패는 조용히 접는다 — 단추는 등급 안에서만 선다. */
-async function saveCsv(csv: TableCsv, order: readonly number[], shown: number): Promise<void> {
-  const params = new URLSearchParams({ src: csv.src, ptr: csv.ptr })
+/** 그 표 자리를 든 화면 값 질의(응답 안에 이 `csv` 칸이 있는 것) — 표가 바뀌어 내려받지 못했을 때 다시 받는다. */
+function holds(node: unknown, target: object, seen = new Set<object>()): boolean {
+  if (node === target) return true
+  if (node === null || typeof node !== 'object' || seen.has(node)) return false
+  seen.add(node)
+  return Object.values(node as Record<string, unknown>).some((value) => holds(value, target, seen))
+}
+
+/** 서버가 지은 CSV 줄을 지금 정렬 차례로 이어 파일로 내려받는다(지금 내려받기는 화면 정렬을 따른다). 화면이 든 표의 지문을 함께
+ *  보내 그 사이 표가 바뀌었으면 서버가 409 `table_moved` 로 거절한다 — 알림(FL-03)을 띄우고 그 표를 낸 화면 값을 다시 받는다(지금
+ *  내려받기는 화면이 든 프레임 그대로라 옛 정렬 차례를 새 줄에 입히지 않는다). 그 밖의 거절 · 실패는 조용히 접는다 — 단추는 등급
+ *  안에서만 선다. */
+async function saveCsv(csv: TableCsv, order: readonly number[], shown: number, client?: QueryClient): Promise<void> {
+  const params = new URLSearchParams({ src: csv.src, ptr: csv.ptr, ...(csv.sum ? { sum: csv.sum } : {}) })
   let lines: CsvLines
   try {
     lines = await getJson<CsvLines>(`/tables/csv?${params.toString()}`)
-  } catch {
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409 && error.code === 'table_moved') {
+      const text = error.detail ?? ''
+      alertsStore
+        .getState()
+        .ingest([{ id: `csv-moved-${Date.now()}`, code: 'FL-03', kind: 'event', level: 'check', short: text, full: text }], { title: '', href: '' })
+      void client?.invalidateQueries({ predicate: (query) => holds(query.state.data, csv) })
+    }
     return
   }
   const picked = lines.rows.length === shown ? order.map((index) => lines.rows[index] ?? '') : lines.rows
@@ -99,6 +118,8 @@ export function DataTable(props: {
   fullscreen?: boolean
 }) {
   const { screen, name, table } = props
+  // 표가 바뀌어 내려받지 못했을 때 그 화면 값을 다시 받는다(질의 칸 밖 — 시험 판에서는 없음).
+  const queryClient = useContext(QueryClientContext)
   const carried = table.csv
   const csv = props.csv !== undefined ? props.csv : carried && typeof carried === 'object' ? carried : null
   const fullscreenOn = props.fullscreen !== false
@@ -271,7 +292,7 @@ export function DataTable(props: {
             aria-label={CSV_LABEL}
             title={CSV_LABEL}
             data-key={`${screen}_${name}_csv`}
-            onClick={() => void saveCsv(csv, order, table.rows.length)}
+            onClick={() => void saveCsv(csv, order, table.rows.length, queryClient)}
           >
             <Icon name="download" />
           </button>
