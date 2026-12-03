@@ -1031,15 +1031,26 @@ def compare(
     return found
 
 
+def block_size(block: Mapping[str, Any]) -> int:
+    """덩이 크기 — 글 · 알림 · 값 덩이는 `n`, 표는 `n_rows`, 그림은 `n_traces`(없으면 0)."""
+    for key in ("n", "n_rows", "n_traces"):
+        value = block.get(key)
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+    return 0
+
+
 def unfilled(
     left: Mapping[str, Any], right: Mapping[str, Any], required: Iterable[str]
 ) -> list[Finding]:
-    """두 쪽 모두 있고 비지 않아야(n ≥ 1) 하는 덩이 가운데 그렇지 않은 것 — 견주기는 두 쪽 모두 없는
-    덩이를 건너뛰므로 변형 표본이 그 덩이를 세웠는지는 따로 본다(`fp_compare --require-filled`)."""
+    """두 쪽 모두 있고 비지 않아야(크기 ≥ 1) 하는 덩이 가운데 그렇지 않은 것 — 견주기는 두 쪽 모두
+    없는 덩이를 건너뛰므로 변형 표본이 그 덩이를 세웠는지는 따로 본다(`fp_compare
+    --require-filled`). 크기는 덩이 갈래마다 다른 칸이다 — 글 · 알림 · 값 `n`, 표 `n_rows`, 그림
+    `n_traces`(`block_size`)."""
     out: list[Finding] = []
     for bid in required:
         sides = [("왼쪽", left["blocks"].get(bid)), ("오른쪽", right["blocks"].get(bid))]
-        empty = [side for side, block in sides if block is None or not block.get("n")]
+        empty = [side for side, block in sides if block is None or not block_size(block)]
         if empty:
             detail = f"{' · '.join(empty)}에 없거나 빔 — 이 표본이 세워야 하는 덩이"
             out.append(Finding(bid, "fail", "unfilled", detail))

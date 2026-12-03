@@ -1209,6 +1209,16 @@ def test_require_filled_flags_a_block_the_sample_did_not_stand(tmp_path: Path) -
         ("s/a", "unfilled"),
         ("s/없음", "unfilled"),
     ]
+    # 표(n_rows) · 그림(n_traces) 덩이도 크기대로 — 차 있으면 통과, 비면 실패(7차 반박 F2 — 고침
+    # 앞은 n 만 읽어 차 있는 표 · 그림도 늘 「없거나 빔」).
+    table = fp_core.table_block(pd.DataFrame({"a": [1, 2]}))
+    no_rows = fp_core.table_block(pd.DataFrame({"a": []}))
+    figure = fp_core.figure_block({"data": [{"type": "bar", "x": [1], "y": [2]}], "layout": {}})
+    blank = fp_core.figure_block({"data": [], "layout": {}})
+    sized = {"t": table, "t0": no_rows, "f": figure, "f0": blank}
+    both = fp_core.manifest(head, sized), fp_core.manifest(head, sized)
+    assert fp_core.unfilled(*both, ["t", "f"]) == []
+    assert [item.block for item in fp_core.unfilled(*both, ["t0", "f0"])] == ["t0", "f0"]
     paths = []
     for name, manifest in (("l", left), ("r", right)):
         path = tmp_path / f"{name}.json"
