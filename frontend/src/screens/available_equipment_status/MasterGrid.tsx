@@ -82,8 +82,11 @@ export function MasterGrid(props: {
   /** Ctrl+Z — 오른쪽 「한 단계 되돌리기」 와 같은 창구(…/undo: 표 단계가 없으면 일괄 삭제 되살리기 · 적용 전 비가동 편집 먼저
    * 넣기)를 탄다. 단추처럼 단계 수로 막지 않는다 — 일괄 삭제 되살리기는 표 단계가 0 일 때 서는 길이다. */
   onUndo?: () => void
+  /** 이 줄을 보이는 맨 위로 굴린다 — 「호기 추가」 뒤 넣은 호기(지금 grid.js — 표를 그 줄로 굴려 열림 · 새 호기 표지 줄이 맨 위).
+   *  `seq` 가 오를 때마다 한 번. */
+  reveal?: { id: string; seq: number } | null
 }) {
-  const { grid, rows, onOps, readOnly, onRefuse, onSelecting } = props
+  const { grid, rows, onOps, readOnly, onRefuse, onSelecting, reveal } = props
   const columns = grid.columns
   const [colSet, setColSetState] = useState<string>(() => readColSet() ?? '')
   const [sort, setSort] = useState<ColSort | null>(null)
@@ -112,6 +115,17 @@ export function MasterGrid(props: {
     return order.map((index) => rows[index]).filter((row): row is MasterRow => Boolean(row))
   }, [rows, sort, columns, nameCol])
   const live = useMemo(() => ordered.filter((row) => row.tag !== 'deleted'), [ordered])
+  // 굴릴 줄이 차례에 서면(바뀐 줄을 받은 뒤) 한 번 굴린다.
+  const revealed = useRef(0)
+  useLayoutEffect(() => {
+    if (!reveal || reveal.seq === revealed.current) return
+    const at = ordered.findIndex((row) => row.id === reveal.id)
+    const element = body.current
+    if (at < 0 || !element) return
+    revealed.current = reveal.seq
+    element.scrollTop = at * ROW_PX
+    setScroll(element.scrollTop)
+  }, [reveal, ordered])
   const picked = useMemo(() => live.filter((row) => selected.has(row.id)), [live, selected])
   const selecting = picked.length > 0
   // 그리기 전에 알린다 — 띠가 선 첫 그림에 불러오기 줄이 아직 보여 둘이 겹치는 한 장이 없게(지금 html[data-emg-sel] 은 같은 회차).

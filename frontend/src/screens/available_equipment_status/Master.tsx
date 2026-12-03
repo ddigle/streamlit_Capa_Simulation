@@ -133,6 +133,8 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   const [side, setSide] = useScreenValue<SideName>(SCREEN, 'master.side', SIDES[0])
   const [folded, setFolded] = useState(initialFold)
   const [detailId, setDetailId] = useState<string | null>(null)
+  // 「호기 추가」 뒤 표를 굴려 넣은 호기를 맨 위에 보인다(MasterGrid reveal).
+  const [reveal, setReveal] = useState<{ id: string; seq: number } | null>(null)
   const [newDraft, setNewDraft] = useState<NewDraft>({ seq: 0, values: [] })
   const [newNote, setNewNote] = useState<string | null>(null)
   // 서버가 초안을 바꿔 준 회차(「호기 추가」 뒤 남긴 초안 · 가져오기)마다 오른다 — 「새 호기」 칸의 친 글 · 만진 칸을 걷는다.
@@ -312,6 +314,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
         }
         setNewNote(null)
         openDetail(added[0])
+        setReveal((current) => ({ id: added[0], seq: (current?.seq ?? 0) + 1 }))
       }
     },
     [openDetail, reopen],
@@ -518,6 +521,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
             onRefuse={(text) => flash(text, 'warning')}
             onSelecting={setSelecting}
             onUndo={undo}
+            reveal={reveal}
           />
         ) : null}
       </>

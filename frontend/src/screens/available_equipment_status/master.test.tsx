@@ -105,4 +105,20 @@ describe('MasterGrid', () => {
     fireEvent.click(screen.getByRole('button', { name: 'EQ-2 상세 열기' }))
     expect(onOpen).toHaveBeenCalledWith('s:EQ-2')
   })
+
+  it('「호기 추가」 뒤 넣은 줄을 보이는 맨 위로 굴리고(그 차례 × 줄 높이) 같은 차례 번호로는 다시 굴리지 않는다', () => {
+    const many: MasterRow[] = Array.from({ length: 60 }, (_item, k) => ({ id: `s:EQ-${k + 1}`, values: [`EQ-${k + 1}`, 'A', ''] }))
+    const rows = [...many, { id: 'n:EQ-45A', values: ['EQ-45A', 'A', ''], tag: 'new' } as MasterRow]
+    const props = { grid: GRID, rows, onOps: vi.fn<(value: unknown) => void>(), readOnly: false, openId: 'n:EQ-45A', onOpen: vi.fn<(value: unknown) => void>(), onUnload: vi.fn<(value: unknown) => void>(), onRefuse: vi.fn<(value: unknown) => void>() }
+    const { rerender, container } = render(<MasterGrid {...props} reveal={null} />)
+    const scroller = container.querySelector<HTMLDivElement>('.eq-grid-scroll')
+    expect(scroller?.scrollTop).toBe(0)
+    rerender(<MasterGrid {...props} reveal={{ id: 'n:EQ-45A', seq: 1 }} />)
+    // 설비명 자연 차례 — EQ-45 다음(46번째 줄, 차례 45).
+    expect(scroller?.scrollTop).toBe(45 * 30)
+    expect(screen.getByRole('button', { name: 'EQ-45A 상세 열기' })).toBeTruthy()
+    if (scroller) scroller.scrollTop = 0
+    rerender(<MasterGrid {...props} rows={[...rows]} reveal={{ id: 'n:EQ-45A', seq: 1 }} />)
+    expect(scroller?.scrollTop).toBe(0)
+  })
 })
