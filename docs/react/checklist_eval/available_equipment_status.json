@@ -3,11 +3,11 @@
  "scope": "가용설비 현황 471항목 전부(_shared 는 다른 갈래 몫)",
  "summary": {
   "다른 화면": 92,
-  "통과": 129,
+  "통과": 131,
   "장치": 91,
   "손으로": 43,
   "장면": 91,
-  "부분": 19,
+  "부분": 17,
   "코드": 7,
   "해당 없음": 2
  },
@@ -1301,11 +1301,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 두 앱(지금 앱 사본 · 새 앱 — main · wrap 장면, worklog react-trial/w7-aeq-view-b/out/vb-h1-wl.json · vb-h1-nd.json · vb-h1-wd.json · vb-h1-nl.json, 스크립트 worklog react-trial/w7-aeq-view-b/tools/view_b.py · run_pair.sh, 그림 scratchpad react-trial/w7-aeq-view-b/vb-h1-*/) · 서버 시험 tests/test_web_equipment_explore.py::test_the_qual_unit_list_counts_and_chart_are_what_the_current_result_box_draws",
+   "evidence": "합친 트리 브라우저 두 앱(지금 앱 사본 ↔ 새 앱 — 7차 통합 이음매 뒤 Main 따로 창구 하나): 호기 현황 · 비가동 호기 worklog react-trial/w7-integ/aeq/ua-w.json · ua-nd.json(좁은 창 어둠) · ua-d.json(어둠)(도구 worklog react-trial/w7-aeq-view-a/tools/units_pair.py — 갈래 판 up4 · up4-nd · up4-d 와 칸 688 다름 0 · 0 · 1(지금 앱 쪽 토스트 잡힘)), Qual 일정 · 단계 전환 worklog react-trial/w7-integ/aeq/vb-wl.json · vb-nd.json · vb-wd.json(도구 worklog react-trial/w7-integ/tools/view_b7.py — 갈래 판 vb-h1-* 와 다름은 그림 경로뿐) · 그림 scratchpad react-trial/w7-integ/scn-ua-w/ · scratchpad react-trial/w7-integ/scn-vb-wl/ · 화면 시험 frontend/src/screens/available_equipment_status/summaryMore.test.tsx (MainResult 갈래) · 서버 시험 tests/test_web_equipment_main.py · tests/test_web_equipment_explore.py",
    "id": "test_equipment_explorer::test_each_question_and_representation_replaces_the_previous_result",
-   "confidence": "하",
-   "verdict": "부분",
-   "note": "부분 — 「Qual 일정」(호기 목록 → Qual상태 분포 차트 → 표)과 「단계 전환」(단계별 건수 차트 → 표 → 전환 일정 목록)을 차례로 고를 때마다 두 앱 결과 상자가 결과 하나(표 하나 또는 그림 하나)로 바뀌고 제목(「Qual 일정 · 날짜」 꼴 — 영역 이름 「실행 관리」 없음) · 지표 · 표 · 그림 수가 같다(넓은 밝게 · 넓은 어둡게 · 좁은 어둡게). 호기 현황(상태 분포 · 호기 목록 · 생애주기 일정)은 7차 aeq-view-a 몫",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "7차 통합: 볼 내용 넷(호기 현황 — 상태 분포 차트 ↔ 표 · 호기 목록 · 생애주기 Gantt, 비가동 호기 — 기준일 시점 · 그 달 전체, Qual 일정 — 호기 목록 · Qual상태 분포 차트 ↔ 표, 단계 전환 — 단계별 건수 차트 ↔ 표 · 전환 일정 목록)을 한 Main 따로 창구로 모은 합친 트리에서 두 앱 결과 상자가 고를 때마다 결과 하나(표 하나 또는 그림 하나)로 갈아 끼우고 제목 · 지표 · 표 · 그림 수가 같다(넓은 밝게 · 넓은 어둡게 · 좁은 어둡게). 갈래 판 두 반쪽(aeq-view-a 「부분」 · aeq-view-b 「부분」)이 합쳐 통과",
    "sentence": "(each question and representation replaces the previous result)"
   },
   {
@@ -1364,11 +1364,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 새 앱만(names · asof · keep 장면 — worklog react-trial/w7-aeq-view-b/out/vb-h1-wl.json · 좁은 창 vb-h1-nd2.json · vb-h1-nl2.json, 그림 scratchpad react-trial/w7-aeq-view-b/vb-h1-*/) · 서버 시험 tests/test_web_equipment_explore.py::test_the_qual_unit_list_counts_and_chart_are_what_the_current_result_box_draws(표시명 칸)",
+   "evidence": "합친 트리 브라우저 새 앱(names 장면 — worklog react-trial/w7-integ/aeq/vb-wl.json · vb-nl.json(좁은 창), 도구 worklog react-trial/w7-integ/tools/view_b7.py — w7-aeq-view-b view_b.py 에 호기 현황 › 호기 목록 · 비가동 호기 › 기준일 시점 · 그 달 전체를 더함, 그림 scratchpad react-trial/w7-integ/scn-vb-wl/wl-names-pmc-new.png) · 서버 시험 tests/test_web_equipment_main.py::test_process_display_names_label_the_tables_and_the_gantt_but_filters_stay_original(생애주기 그림 풍선) · tests/test_web_equipment_explore.py::test_the_qual_unit_list_counts_and_chart_are_what_the_current_result_box_draws",
    "id": "test_equipment_explorer::test_process_display_names_label_the_main_tab_but_values_stay_original",
-   "confidence": "하",
-   "verdict": "부분",
-   "note": "부분 — 새 앱에서 표시명 공정(원본 Post Mold Cure → 「PMC」)을 카드에서 고르면 질의 값은 원본 [\"Post Mold Cure\"], 선택지는 보이는 글 차례, 걸린 조건 줄 「공정소분류: PMC」, Qual 일정 › 호기 목록 · 단계 전환 › 전환 일정 목록 · 가용대수 › 공정별 내역 표의 공정소분류 칸 글은 PMC 다. 비가동 호기(기준일 시점 · 그 달 전체) · 호기 현황(호기 목록 · 생애주기 그림 풍선)은 7차 aeq-view-a 몫 — 통합 트리에서 그 보기까지 다시 처분",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "7차 통합: 표시명 공정(원본 Post Mold Cure → 「PMC」)을 카드에서 고르면 질의 값은 원본 [\"Post Mold Cure\"](묶음 · Main 따로 창구 둘 다), 선택지는 보이는 글 차례, 걸린 조건 줄 「공정소분류: PMC」, 표 공정소분류 칸 글은 PMC — 가용대수 › 공정별 내역 · 호기 현황 › 호기 목록 · 비가동 호기 › 그 달 전체 · Qual 일정 › 호기 목록 · 단계 전환 › 전환 일정 목록(비가동 호기 › 기준일 시점은 그날 PMC 비가동 호기가 없어 빈 결과). 생애주기 그림 풍선은 서버 시험. 공정 칸이 머리 띠 공용 칸이 아니라 카드 상자인 것은 가정 C5 그대로(이 줄의 단언 — 보이는 글만 표시명 · 값은 원본 — 밖)",
    "sentence": "2026-10-10 사용자 결정 — 보이는 글자만 표시명이다. 선택값(세션)·거르는 값은 원본이다."
   },
   {
