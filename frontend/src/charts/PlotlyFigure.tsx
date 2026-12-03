@@ -4,6 +4,8 @@
 // ③ 숨은 상자(폭 0)에서는 그리지 않고 보일 때 그리거나 한 번 다시 맞추기(숨은 탭에서 글자 폭이 0 으로 재지는 문제 — HOME R1)
 // ④ 누름(plotly_click)을 화면 처리기로 넘기기(HOME 칸이면 이동 정보를 읽어 같이).
 // 테마를 바꾸면 서버가 새 그림을 주고(색이 구워짐) 감싸개는 그것을 다시 그린다.
+// 그림 칸 높이는 그림 값 높이로 늘 잡는다 — 앞 그림을 두고 새 그림을 기다리는 동안(stale)과 그리지 못한 동안(오류 · 바깥이 알린 문제)에도
+// 앞 그림을 흐리게 남기고(지금 앱 낡음 흐림 — ui/stale.ts) 문제 글은 그 위에 얹어 높이를 바꾸지 않는다(UI-PRF-03).
 // 바깥 틀은 떠난 탭을 <Activity hidden> 으로 살려 둔다 — 숨길 때 effect 가 정리되지만 DOM 은 문서에 남는다. 그래서 그린 상태는
 // effect 밖(ref)에 두고, 정리 때는 관찰과 귀 기울이기만 뗀다. 그림을 걷는(purge) 것은 상자가 문서에서 빠졌을 때(진짜 떠남)뿐이고,
 // 다시 보이면 처음부터 그리지 않고 한 번만 다시 맞춘다(설계 frontend 4-2 셋째 · 8-4). 그림 예산(shell/chartRetention — L05)이
@@ -30,6 +32,10 @@ export type PlotlyFigureProps = {
   figure: FigurePayload | null
   /** 그림 이름(읽기 도구가 읽는다). */
   label: string
+  /** 이 그림은 앞 그림이다 — 새 그림을 받는 중이거나 받지 못했다. 그린 그림을 0.3초 뒤 흐린다. */
+  stale?: boolean | undefined
+  /** 바깥(그림 창구)이 알린 문제 한 줄 — 그림 칸 위에 얹는다(높이 그대로). */
+  problem?: string | null | undefined
   onPress?: (press: ChartPress) => void
   onDrawn?: (drawn: ChartDrawn) => void
   /** 시험이 엔진을 바꿔 끼운다. */
@@ -96,7 +102,7 @@ function pointsOf(event: unknown): ChartPoint[] {
 }
 
 export function PlotlyFigure(props: PlotlyFigureProps) {
-  const { figure, label, className } = props
+  const { figure, label, className, stale } = props
   const boxRef = useRef<HTMLElement>(null)
   const rootRef = useRef<PlotlyRoot>(null)
   const runRef = useRef<Run>(null)
@@ -268,6 +274,7 @@ export function PlotlyFigure(props: PlotlyFigureProps) {
   const height = figure ? figureHeight(figure) : undefined
   // 그림이 폭을 정했으면(가로 스크롤 그림) 그림 상자도 그 폭이다 — 바깥이 가로로 스크롤한다(지금 앱 width="content").
   const fixedWidth = typeof figure?.layout.width === 'number' && figure.layout.width > 0 ? figure.layout.width : undefined
+  const notice = problem ?? props.problem ?? null
   return (
     <figure
       ref={boxRef}
@@ -275,14 +282,19 @@ export function PlotlyFigure(props: PlotlyFigureProps) {
       aria-label={label}
       data-state={state}
       data-theme={figure?.chart.theme}
-      style={{ minHeight: state === 'error' ? undefined : height }}
+      style={{ minHeight: height }}
     >
-      {problem ? (
+      {notice ? (
         <div className="capa-chart-problem" role="alert">
-          {problem}
+          {notice}
         </div>
       ) : null}
-      <div ref={rootRef} className="capa-chart-plot" hidden={state === 'error'} style={fixedWidth ? { width: fixedWidth } : undefined} />
+      <div
+        ref={rootRef}
+        className="capa-chart-plot"
+        data-stale={stale || state === 'error' ? 'true' : undefined}
+        style={fixedWidth ? { width: fixedWidth } : undefined}
+      />
     </figure>
   )
 }

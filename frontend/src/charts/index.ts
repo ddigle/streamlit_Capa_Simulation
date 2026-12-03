@@ -3,7 +3,7 @@
 // (엔진은 loader.ts · vegaLoader.ts 의 import() 로만 — 첫 화면 묶음에 싣지 않는다).
 export { PlotlyFigure, CHART_TEXT, type ChartDrawn, type ChartPress, type PlotlyFigureProps } from './PlotlyFigure.tsx'
 export { firstHomeCellLink, homeCellLink, processDetailHref, HOME_CELL_LINK_FIELDS, type HomeCellLink } from './click.ts'
-export { figureBlock, figureKey, figureSearch, useFigureBundle, type FigureBundle, type FigureQuery } from './useFigure.ts'
+export { figureBlock, figureKey, figureSearch, useFigureBundle, useHeldFigure, type FigureBundle, type FigureQuery } from './useFigure.ts'
 export { documentTheme, useDocumentTheme } from './theme.ts'
 export { REGISTERED_TRACES } from './traces.ts'
 export { PLOTLY_JS_VERSION } from './version.ts'

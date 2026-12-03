@@ -289,6 +289,68 @@ describe('그림 감싸개', () => {
     expect(engine.purge).not.toHaveBeenCalled()
   })
 
+  it('그리지 못해도 그림 칸 높이는 그림 값 높이 그대로 — 남은 그림은 흐리고 까닭은 그 위에 얹는다(T12)', async () => {
+    const { engine } = fakeEngine()
+    const draw = engine.react.getMockImplementation()!
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const load = async () => engine
+    const view = render(<PlotlyFigure figure={figure('light')} label="그림" loadEngine={load} />)
+    await resize(800)
+    const box = view.container.querySelector<HTMLElement>('.capa-chart')!
+    const plot = view.container.querySelector<HTMLElement>('.capa-chart-plot')!
+    expect(box.style.minHeight).toBe('320px')
+    engine.react.mockImplementationOnce(async () => {
+      throw new Error('bad figure')
+    })
+    view.rerender(<PlotlyFigure figure={figure('dark')} label="그림" loadEngine={load} />)
+    await resize(800)
+    expect(box.getAttribute('data-state')).toBe('error')
+    expect(box.style.minHeight).toBe('320px')
+    expect(plot.hidden).toBe(false)
+    expect(plot.getAttribute('data-stale')).toBe('true')
+    expect(screen.getByRole('alert').textContent).toBe(CHART_TEXT.drawFailed)
+    engine.react.mockImplementation(draw)
+    view.rerender(<PlotlyFigure figure={figure('light', { layout: { height: 300 } })} label="그림" loadEngine={load} />)
+    await resize(800)
+    expect(plot.getAttribute('data-stale')).toBeNull()
+    expect(box.style.minHeight).toBe('300px')
+    errors.mockRestore()
+  })
+
+  it('엔진을 못 받아도 칸 높이를 지킨다(까닭 한 줄은 얹힘)', async () => {
+    const view = render(
+      <PlotlyFigure
+        figure={figure('light')}
+        label="그림"
+        loadEngine={async () => {
+          throw new Error('offline')
+        }}
+      />,
+    )
+    await resize(800)
+    expect(view.container.querySelector<HTMLElement>('.capa-chart')?.style.minHeight).toBe('320px')
+    expect(screen.getByRole('alert').textContent).toBe(CHART_TEXT.engineFailed)
+  })
+
+  it('앞 그림이면(stale) 그린 그림을 흐리고 다시 그리지 않으며, 바깥이 알린 문제는 칸 위에 얹는다', async () => {
+    const { engine } = fakeEngine()
+    const load = async () => engine
+    const shown = figure('light')
+    const view = render(<PlotlyFigure figure={shown} label="그림" loadEngine={load} />)
+    await resize(800)
+    const plot = view.container.querySelector<HTMLElement>('.capa-chart-plot')!
+    expect(plot.getAttribute('data-stale')).toBeNull()
+    view.rerender(<PlotlyFigure figure={shown} stale problem="그림을 받지 못했습니다" label="그림" loadEngine={load} />)
+    await resize(800)
+    expect(plot.getAttribute('data-stale')).toBe('true')
+    expect(screen.getByRole('alert').textContent).toBe('그림을 받지 못했습니다')
+    expect(view.container.querySelector<HTMLElement>('.capa-chart')?.style.minHeight).toBe('320px')
+    expect(engine.react).toHaveBeenCalledTimes(1)
+    view.rerender(<PlotlyFigure figure={shown} label="그림" loadEngine={load} />)
+    expect(plot.getAttribute('data-stale')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('떠나면 엔진 그림을 걷는다', async () => {
     const { engine } = fakeEngine()
     const view = render(<PlotlyFigure figure={figure('light')} label="그림" loadEngine={async () => engine} />)

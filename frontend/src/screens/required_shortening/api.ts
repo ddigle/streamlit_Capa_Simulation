@@ -1,7 +1,7 @@
 // Purpose: 필요 단축 일정 창구 받기 · 보내기 — 질의 키는 여기 한 곳에서 짓는다(빠뜨리면 낡은 결과가 조용히 보인다 — state 9-3).
 // 화면 값(목표 · 기준 · 달 · 공정 · 진척 비교 · 차례 · 날수 · UPEH 가정)은 브라우저가 들고(결정 7) 요청마다 싣는다.
 // 빈 값은 질의에 싣지 않는다 — 서버가 새 세션 첫 화면 값(공용 조회 조건 심기)으로 채운다.
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, equipmentPairParam, getJson, tabMark } from '../../api/client.ts'
 import { RECHECK_MS, type Source } from '../../api/queries.ts'
 import type { AlertNote, Blocks, Conditions, Meta, TableBlock } from '../../api/types.ts'
@@ -242,6 +242,8 @@ export function useWeeklyFigure(theme: 'light' | 'dark', enabled: boolean, stamp
     queryFn: () => getJson<{ blocks: Blocks }>(`${VIEW_PATH}/weekly?theme=${theme}`),
     enabled,
     staleTime: RECHECK_MS,
+    // 테마 · 기록이 바뀌어 다시 받는 동안 앞 그림을 둔다 — 그림 칸이 높이 0 으로 접혔다 다시 서지 않게(T12, 지금 앱 낡음 흐림).
+    placeholderData: keepPreviousData,
   })
 }
 

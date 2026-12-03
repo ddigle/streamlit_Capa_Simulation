@@ -10,7 +10,13 @@
   width: 100%;
 }
 
+/* 문제 글은 그림 칸 위에 얹는다 — 칸 높이(그림 값 높이)를 바꾸지 않고, 남은 앞 그림은 그 밑에서 흐리다(PlotlyFigure 머리). */
 .capa-chart-problem {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
   border: 1px solid var(--capa-border);
   border-left: 3px solid var(--capa-alert-error);
   border-radius: 8px;

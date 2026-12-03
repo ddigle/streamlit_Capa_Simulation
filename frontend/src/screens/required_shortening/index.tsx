@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom'
 import { ApiError } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions, TableBlock } from '../../api/types.ts'
-import { PlotlyFigure, useDocumentTheme, type FigurePayload } from '../../charts/index.ts'
+import { PlotlyFigure, useDocumentTheme, useHeldFigure, type FigurePayload } from '../../charts/index.ts'
 import { PageBoxSlotContext, SidebarCard } from '../../shell/slots.tsx'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
@@ -132,7 +132,8 @@ export default function RequiredShortening() {
   const notify = (notes: AlertNote[]) => alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
   const cumulative = block<Cumulative>(data, 'cumulative')
   const stamp = JSON.stringify(cumulative?.records ?? null) + JSON.stringify(cumulative?.goal ?? null)
-  const weekly = useWeeklyFigure(theme, weeksOpen && !(cumulative?.strip?.weeksDisabled ?? true), stamp)
+  const weeksOn = weeksOpen && !(cumulative?.strip?.weeksDisabled ?? true)
+  const weekly = useWeeklyFigure(theme, weeksOn, stamp)
 
   // 조회 조건 줄 · 상태 알림을 껍데기에 알린다(숨었다 돌아와도 같은 값 · 같은 지문은 껍데기가 거른다).
   useEffect(() => {
@@ -196,7 +197,13 @@ export default function RequiredShortening() {
   const compareNote = block<string | null>(data, 'progress.compareNote')
   const progressError = block<{ mark: string; text: string }>(data, 'progress.error')
   const listEmpty = progressCards ? progressCards.empty : cards?.empty
-  const weeklyFigure = weekly.data?.blocks['required_shortening/weekly'] as FigurePayload | undefined
+  const weeklyFailure = weekly.error ? ((weekly.error instanceof ApiError ? weekly.error.detail : null) ?? SHELL_TEXT.failed) : null
+  // 다시 받는 동안 · 받지 못했을 때 앞 주차별 그림을 흐리게 남겨 칸 높이를 지킨다(T12 — 지금 앱 낡음 흐림). 질의가 꺼지면(기록이
+  // 없어져 「주차별」 이 잠김) 앞 답 유지(keepPreviousData)가 꺼진 질의에도 앞 그림을 주므로 그림을 넘기지 않는다 — 지금처럼 빈 자리.
+  const weeklyFigure = useHeldFigure(
+    weeksOn ? ((weekly.data?.blocks['required_shortening/weekly'] as FigurePayload | undefined) ?? null) : null,
+    weeksOn && (weekly.isFetching || weeklyFailure !== null),
+  )
 
   return (
     // 다시 읽는 동안(조건을 바꿔 앞 판을 둔 채 받기) 앞 판을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
@@ -236,7 +243,9 @@ export default function RequiredShortening() {
 
       {cumulative?.strip ? (
         <CumulativeStrip strip={cumulative.strip} open={weeksOpen} onToggle={() => setWeeksOpen(!weeksOpen)}>
-          {weeklyFigure ? <PlotlyFigure figure={weeklyFigure} label="주차별 누적 진척" /> : null}
+          {weeklyFigure.figure ? (
+            <PlotlyFigure figure={weeklyFigure.figure} stale={weeklyFigure.stale} problem={weeklyFailure} label="주차별 누적 진척" />
+          ) : null}
         </CumulativeStrip>
       ) : cumulative?.error ? (
         <DataErrorMark code="RS-01" text="데이터 Error" dataKey={null} />

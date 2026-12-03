@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions, TableBlock } from '../../api/types.ts'
-import { FIGURE_ROUTES, PlotlyFigure, figureBlock, useFigureBundle } from '../../charts/index.ts'
+import { FIGURE_ROUTES, PlotlyFigure, figureBlock, useFigureBundle, useHeldFigure, type FigureQuery } from '../../charts/index.ts'
 import { SidebarCard } from '../../shell/slots.tsx'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
@@ -168,30 +168,33 @@ function Lists(props: { lists: ListBlock[] | undefined; source: Source; csvLabel
   )
 }
 
+/** 히트맵 그림 창구 질의 — 펼친 상자와 앞서 받아 두기(CalculationResult)가 같은 키를 쓴다. */
+function heatmapQuery(source: Source, processes: string[]): FigureQuery {
+  return {
+    source: source.revision ? sourceText(source.revision) : undefined,
+    from: source.period ? String(source.period[0]) : undefined,
+    to: source.period ? String(source.period[1]) : undefined,
+    process: processes,
+  }
+}
+
 function Heatmap(props: { source: Source; processes: string[]; label: string; open: boolean }) {
   const route = FIGURE_ROUTES.securementHeatmap
   // 탭 편집본 표지가 바뀌면 다시 그려 계산 대상(draft · revision)을 다시 고른다.
   useDraftMarkText()
-  const bundle = useFigureBundle(
-    route.path,
-    {
-      source: props.source.revision ? sourceText(props.source.revision) : undefined,
-      from: props.source.period ? String(props.source.period[0]) : undefined,
-      to: props.source.period ? String(props.source.period[1]) : undefined,
-      process: props.processes,
-    },
-    { enabled: props.open },
-  )
-  const figure = figureBlock(bundle.data, route.block)
+  const bundle = useFigureBundle(route.path, heatmapQuery(props.source, props.processes), { enabled: props.open })
+  const failure = bundle.error ? ((bundle.error instanceof ApiError ? bundle.error.detail : null) ?? SHELL_TEXT.failed) : null
+  // 새 그림을 받는 동안 · 받지 못했을 때 앞 히트맵을 흐리게 남겨 칸 높이를 지킨다(T12 — 지금 앱 낡음 흐림). 앞 그림이 없으면 지금처럼.
+  const held = useHeldFigure(figureBlock(bundle.data, route.block), bundle.isFetching || failure !== null)
   const empty = (bundle.data?.blocks[route.empty] as { items: string[] } | undefined)?.items[0]
-  if (bundle.error) {
+  if (held.figure) return <PlotlyFigure figure={held.figure} stale={held.stale} problem={failure} label={props.label} />
+  if (failure) {
     return (
       <p className="capa-empty-line" role="alert">
-        {(bundle.error instanceof ApiError ? bundle.error.detail : null) ?? SHELL_TEXT.failed}
+        {failure}
       </p>
     )
   }
-  if (figure) return <PlotlyFigure figure={figure} label={props.label} />
   return empty ? <p className="capa-empty-line">{empty}</p> : null
 }
 
@@ -264,6 +267,11 @@ export default function CalculationResult() {
   const unitCard = tab === 'unit-capacity' ? pick<UnitCard>(blocks, at('card')) : undefined
   const requiredCard = tab === 'required' ? pick<RequiredCard>(blocks, at('card')) : undefined
   const heatmapBox = pick<{ items: string[]; processes: string[] }>(blocks, at('heatmap.box'))
+  // 접힌 히트맵도 받아 둔다 — 지금 앱은 접힌 상자 안에 히트맵을 미리 그려 두어 펴면 곧바로 선다(처음 여는 그림 그대로 — T12).
+  useDraftMarkText()
+  useFigureBundle(FIGURE_ROUTES.securementHeatmap.path, heatmapQuery(source, heatmapBox?.processes ?? []), {
+    enabled: Boolean(heatmapBox) && !heatmapOpen,
+  })
   const card = unitCard ?? requiredCard
   const title = pick<{ items: string[] }>(blocks, 'title')?.items[0] ?? TITLE
 

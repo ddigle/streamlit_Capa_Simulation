@@ -239,14 +239,15 @@ export function VegaFigure(props: VegaFigureProps) {
       aria-label={label}
       data-state={state}
       data-theme={payload?.chart.theme}
-      style={{ minHeight: state === 'error' ? undefined : height }}
+      style={{ minHeight: height }}
     >
+      {/* 그리지 못해도 칸 높이는 그림 값 높이 그대로 — 남은 앞 그림은 흐리고 까닭 한 줄은 그 위에 얹는다(PlotlyFigure 와 같음). */}
       {problem ? (
         <div className="capa-chart-problem" role="alert">
           {problem}
         </div>
       ) : null}
-      <div ref={rootRef} className="capa-vega-plot" hidden={state === 'error'} />
+      <div ref={rootRef} className="capa-vega-plot" data-stale={state === 'error' ? 'true' : undefined} />
     </figure>
   )
 }

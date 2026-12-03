@@ -204,6 +204,10 @@ describe('Altair 그림 감싸개', () => {
     await resize(800)
     expect(view.getByRole('alert').textContent).toBe(CHART_TEXT.drawFailed)
     expect(fake.embed).toHaveBeenCalledTimes(1)
+    // 그리지 못해도 칸 높이는 그림 값 높이 그대로(T12) — 그림 칸은 숨기지 않고 흐린다.
+    expect((view.container.querySelector('.capa-vega') as HTMLElement).style.minHeight).toBe('300px')
+    expect(view.container.querySelector<HTMLElement>('.capa-vega-plot')?.hidden).toBe(false)
+    expect(view.container.querySelector('.capa-vega-plot')?.getAttribute('data-stale')).toBe('true')
     errors.mockRestore()
   })
 
