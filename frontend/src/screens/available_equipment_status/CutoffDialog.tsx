@@ -42,6 +42,9 @@ function parseDays(text: string): number | null {
 
 export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  // Esc 를 누른 때 「표 보기」 팝오버가 열려 있었나 — 그 Esc 는 팝오버만 닫고 팝업(초안)은 남긴다(지금 st.dialog 안 팝오버의 Esc).
+  // 팝오버가 창 Esc 로 먼저 닫히므로 누른 순간(잡는 단계)에 본다.
+  const escapingPopover = useRef(false)
   const queryClient = useQueryClient()
   const cutoff = useCutoff(props.open)
   // 고친 표(null = 손대지 않음 — 저장본 그대로 보인다). 처음 고칠 때 그때 본 지문을 붙든다(저장 대조 재료).
@@ -159,7 +162,20 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
   }
 
   return (
-    <dialog ref={dialog} className="capa-dialog eq-dialog" data-key="equipment_settings_dialog" onClose={close}>
+    <dialog
+      ref={dialog}
+      className="capa-dialog eq-dialog"
+      data-key="equipment_settings_dialog"
+      onClose={close}
+      onKeyDownCapture={(event) => {
+        if (event.key === 'Escape') escapingPopover.current = Boolean(dialog.current?.querySelector('.stl-popover > button[aria-expanded="true"]'))
+      }}
+      onCancel={(event) => {
+        if (!escapingPopover.current) return
+        escapingPopover.current = false
+        event.preventDefault()
+      }}
+    >
       <header className="capa-dialog-head">
         <h2>
           <Icon name="settings" /> {data?.title ?? TEXT.settings}
@@ -197,7 +213,7 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
             </button>
             <Popover label={view.label} icon={view.icon} help={view.help} name="equipment_cutoff_view_v1_view_popover">
               {(closeView) => (
-                <div className="eqm-menu eqm-view" data-testid="equipment_cutoff_view">
+                <div className="eqm-menu eqm-view eq-cutoff-view" data-testid="equipment_cutoff_view">
                   <MultiSelect
                     label={VIEW_TEXT.columns}
                     help={VIEW_TEXT.columnsHelp}

@@ -124,7 +124,7 @@ export function MultiSelect(props: {
   }
   return (
     <div className="eq-multi" ref={box} data-testid={props.testId}>
-      <span className="eq-field-label">
+      <span className="eq-field-label" data-help={props.help ? '' : undefined}>
         {props.label}
         {props.help ? <Help text={props.help} /> : null}
       </span>

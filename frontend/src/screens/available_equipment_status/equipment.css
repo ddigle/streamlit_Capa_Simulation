@@ -597,3 +597,19 @@
   color: var(--capa-text);
   font-weight: 600;
 }
+
+/* Cut-off 「표 보기」 팝오버 — 지금 render_table_view_controls 꼴: 「볼 컬럼」 은 전폭(풍선 표지는 이름 줄 오른쪽 끝), 거름 칸은
+   220px, 「보기 적용」 은 글 폭. */
+.eq-field-label[data-help] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.eq-cutoff-view [data-testid='equipment_cutoff_view_v1_filter_공정'] {
+  width: 220px;
+  max-width: 100%;
+}
+.eq-cutoff-view > .capa-button {
+  justify-self: start;
+}
