@@ -1016,46 +1016,45 @@ a.capa-button {
 }
 
 /* ---------------------------------------------------------------- 알림 칸 */
+/* 알림창 — 지금 alert_center 의 .stack · .pop 꼴: 오른쪽 아래, 칸은 글 폭만큼, 단계 색 옅은 테두리, 닫기 단추 없이 제 시간 뒤
+   걷힌다. 누름을 받지 않는다(밑을 누를 수 있다 — UI-NTF-01 · 규칙 9장 「알림창 층」). */
 .capa-toasts {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  right: 1rem;
+  bottom: 1rem;
   z-index: 30;
-  display: grid;
-  gap: 8px;
-  max-width: min(560px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.375rem;
+  max-width: min(36rem, calc(100vw - 2rem));
+  pointer-events: none;
 }
 .capa-toast {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-left: 4px solid var(--capa-alert-info);
-  border-radius: var(--shell-radius);
-  background: var(--capa-surface);
-  box-shadow: 0 6px 18px var(--capa-nav-shadow);
+  --capa-toast-level: var(--capa-alert-info);
+  max-width: 100%;
+  margin: 0;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid color-mix(in srgb, var(--capa-toast-level) 45%, transparent);
+  border-radius: 0.375rem;
+  background: var(--capa-surface-page);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--capa-text) 14%, transparent);
   font-family: var(--capa-font-family);
   font-size: 0.8125rem;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 .capa-toast[data-level='check'] {
-  border-left-color: var(--capa-alert-check);
+  --capa-toast-level: var(--capa-alert-check);
 }
 .capa-toast[data-level='action'] {
-  border-left-color: var(--capa-alert-action);
+  --capa-toast-level: var(--capa-alert-action);
 }
 .capa-toast[data-level='error'] {
-  border-left-color: var(--capa-alert-error);
+  --capa-toast-level: var(--capa-alert-error);
 }
-.capa-toast-text {
-  flex: 1;
-}
-.capa-toast-close {
-  border: 0;
-  background: transparent;
-  color: var(--capa-text-muted);
-  cursor: pointer;
+.capa-toast .capa-level {
+  margin-right: 0.35rem;
 }
 .capa-level {
   font-weight: 700;

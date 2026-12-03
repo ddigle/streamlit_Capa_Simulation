@@ -1,4 +1,4 @@
-// Purpose: 알림창 규칙 — 칸마다 제 단계 시간 뒤 걷히고(새 칸이 앞 칸 시계를 다시 세우지 않음), 상한 3칸을 넘지 않는다(B9).
+// Purpose: 알림창 규칙 — 칸마다 제 단계 시간 뒤 걷히고(새 칸이 앞 칸 시계를 다시 세우지 않음), 상한 3칸을 넘지 않으며 닫기 단추가 없다(B9).
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AlertNote } from '../api/types.ts'
@@ -76,5 +76,13 @@ describe('알림창', () => {
     expect(codes()).toEqual(['B', 'C', 'D'])
     act(() => alertsStore.getState().ingest([note('E', 'info')], { title: '', href: '' }))
     expect(codes()).toEqual(['B', 'C', 'D'])
+  })
+
+  it('칸은 단계 글자와 짧은 글뿐이고 닫기 단추가 없다 — 제 시간 뒤 걷힌다(지금 alert_center .pop · 누름을 받지 않음)', () => {
+    const view = render(<AlertToasts levels={{ check: '확인 필요' }} popups={RULES} />)
+    act(() => alertsStore.getState().ingest([note('RS-02', 'check')], { title: '', href: '' }))
+    const toast = view.container.querySelector('.capa-toast')
+    expect(toast?.textContent).toBe('확인 필요RS-02')
+    expect(view.container.querySelectorAll('.capa-toasts button')).toHaveLength(0)
   })
 })

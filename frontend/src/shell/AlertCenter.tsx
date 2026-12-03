@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { AlertTable } from '../api/types.ts'
 import { TOAST_MS, keptToasts, useAlerts, alertsStore, type AlarmRow } from '../state/alerts.ts'
-import { Icon } from '../ui/Icon.tsx'
 import { fill } from './PageTabs.tsx'
 
 function csvOf(table: AlertTable): string {
@@ -155,9 +154,6 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
             {props.levels[row.level] ?? row.level}
           </span>
           <span className="capa-toast-text">{row.short}</span>
-          <button type="button" className="capa-toast-close" aria-label="닫기" onClick={() => alertsStore.getState().dismiss(row.id)}>
-            <Icon name="close" />
-          </button>
         </div>
       ))}
     </div>
