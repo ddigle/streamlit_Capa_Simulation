@@ -1,5 +1,5 @@
-/* 조회기간 달 판 — 지금 앱 components/month_range_picker_assets/month_range.css 를 그대로 옮겼다(클래스 · 변수 같음).
-   --st-font 만 이 판의 글꼴 변수로 바꿨다. 지금 판이 바뀌면 같이 고친다(웨이브 끝에 한 벌로 — open point). */
+/* 조회기간 달 판 — 지금 앱 components/month_range_picker_assets/month_range.css 를 그대로 옮겼다(클래스 · 변수 같음 —
+   글꼴도 지금 판처럼 --st-font, 공용 토큰 R1). 지금 판이 바뀌면 같이 고친다(웨이브 끝에 한 벌로 — open point). */
 .capa-month-root {
   --capa-month-line: color-mix(in srgb, var(--st-text-color) 18%, transparent);
   --capa-month-muted: color-mix(in srgb, var(--st-text-color) 62%, transparent);
@@ -11,7 +11,7 @@
   width: 100%;
   box-sizing: border-box;
   color: var(--st-text-color);
-  font-family: var(--capa-font-family);
+  font-family: var(--st-font);
   -webkit-user-select: none;
   user-select: none;
 }

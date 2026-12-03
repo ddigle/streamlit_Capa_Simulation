@@ -33,7 +33,7 @@
   padding: 4px 12px;
   border: 1px solid var(--st-border-color);
   border-radius: var(--st-button-radius);
-  background: var(--st-secondary-background-color);
+  background: var(--st-button-background-color);
   color: var(--st-text-color);
   font: inherit;
   font-size: var(--st-font-sizes-sm);
@@ -413,6 +413,11 @@
   border-radius: var(--st-base-radius);
   background: var(--st-background-color);
   box-shadow: 0 6px 20px var(--capa-nav-shadow);
+  /* 몸은 지금 st.popover 처럼 문서 끝에 따로 서는 칸 — 여는 단추가 든 칸(편집 그리드 한글 13px 등)의 글꼴을 물려받지 않고
+     본문 글꼴 · sm 에서 시작한다(공용 토큰 R1). */
+  font-family: var(--st-font);
+  font-size: var(--st-font-sizes-sm);
+  font-weight: var(--st-base-font-weight);
 }
 .stl-expander {
   border: 1px solid var(--st-border-color);

@@ -1,6 +1,6 @@
 /* 날짜 칸 기간 판 — 지금 앱 date_panel.DATE_PANEL_CSS 를 그대로 옮겼다: 조회기간 달 판(month_range.css)의 규칙을 capa-date-* 로
-   옮긴 앞 몫 + 이 판 몫(date_panel.css). --st-font 만 이 앱의 글꼴 변수로 바꿨고, rem 은 지금 앱 뿌리 글자(baseFontSize 14 — 1rem = 14px)로 px 로 풀었다
-   (새 앱 뿌리는 16px 라 rem 그대로면 값 칸 · 판이 한 단계 커진다). 지금 판이 바뀌면 같이 고친다. */
+   옮긴 앞 몫 + 이 판 몫(date_panel.css). 글꼴도 지금 판처럼 --st-font(공용 토큰 R1)이고, rem 은 지금 앱 뿌리 글자(baseFontSize 14 —
+   1rem = 14px)로 px 로 풀었다. 지금 판이 바뀌면 같이 고친다. */
 
 .capa-date-root {
   --capa-date-line: color-mix(in srgb, var(--st-text-color) 18%, transparent);
@@ -13,7 +13,7 @@
   width: 100%;
   box-sizing: border-box;
   color: var(--st-text-color);
-  font-family: var(--capa-font-family);
+  font-family: var(--st-font);
   -webkit-user-select: none;
   user-select: none;
 }

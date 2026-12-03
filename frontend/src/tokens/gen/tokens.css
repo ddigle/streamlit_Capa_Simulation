@@ -1,4 +1,4 @@
-/* 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 baa5980c71ceb583 */
+/* 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 4aaeabf3b43efb2e */
 :root {
   --capa-bar-corner-radius-medium: 5px;
   --capa-bar-corner-radius-narrow: 3px;
@@ -66,8 +66,11 @@
   --st-font-sizes-lg: 1.25rem;
   --st-font-sizes-xl: 1.5rem;
   --st-font-sizes-three-xl: 2.25rem;
+  --st-icon-sizes-base: 1rem;
   --capa-type-condition-title-size: 0.8rem;
   --capa-type-nav-home-size: 1.38rem;
+  --capa-type-nav-link-marker-size: 16px;
+  --capa-type-nav-summary-marker-size: 18px;
   --capa-type-toolbar-font-size: 13px;
   --capa-type-table-progress-font-size: 11px;
   --capa-type-heading-one-weight: 800;
@@ -303,6 +306,7 @@
   --st-orange-text-color: #6B3105;
   --st-yellow-text-color: #6B3105;
   --st-red-text-color: #9D1432;
+  --st-button-background-color: #FFFFFF;
 }
 :root[data-theme="dark"] {
   --capa-accent: #2DD4BF;
@@ -506,4 +510,5 @@
   --st-orange-text-color: #F8DABF;
   --st-yellow-text-color: #F8DABF;
   --st-red-text-color: #FDBBC5;
+  --st-button-background-color: #1A1A1E;
 }

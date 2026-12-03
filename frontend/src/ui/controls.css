@@ -213,7 +213,7 @@
   padding: 4px 12px;
   border: 1px solid var(--st-border-color);
   border-radius: var(--st-button-radius);
-  background: var(--st-secondary-background-color);
+  background: var(--st-button-background-color);
   color: var(--st-text-color);
   font: inherit;
   font-size: var(--st-font-sizes-sm);

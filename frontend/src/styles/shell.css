@@ -50,11 +50,15 @@ a {
   color: inherit;
 }
 
+/* 아이콘 크기(공용 토큰 R1) — 지금 Streamlit 처럼 글 안 아이콘(마크다운 :material/…: — 문단 · 캡션 · 제목 · 탭 이름)은
+   둘레 글 크기 1em, 위젯 칸 안 아이콘(단추 · 팝오버 단추 · 페이지 링크 · 내려받기 · 펼침 머리)은 --st-icon-sizes-base
+   (1rem — 14px). 화면 CSS 가 칸마다 따로 정하면 그 값이 이긴다(아래 위젯 규칙은 :where 로 특정도를 .capa-icon 하나와
+   같게 둔다). */
 .capa-icon {
   font-family: 'Material Symbols Rounded';
   font-weight: normal;
   font-style: normal;
-  font-size: 1.15em;
+  font-size: 1em;
   line-height: 1;
   letter-spacing: normal;
   text-transform: none;
@@ -64,6 +68,9 @@ a {
   font-feature-settings: 'liga';
   -webkit-font-smoothing: antialiased;
   vertical-align: -0.18em;
+}
+:where(button:not([role='tab']), a:not([role='tab']), summary) .capa-icon {
+  font-size: var(--st-icon-sizes-base);
 }
 .capa-sr-only {
   position: absolute;
@@ -80,7 +87,8 @@ a {
   gap: 6px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-button-radius);
-  background: var(--capa-surface);
+  /* 지금 Streamlit secondary 단추 바탕(어둡게는 바탕색보다 조금 밝은 값 — 공용 토큰 R1). */
+  background: var(--st-button-background-color);
   padding: 5px 12px;
   font-size: var(--st-font-sizes-sm);
   font-weight: 400;
@@ -115,6 +123,12 @@ a.capa-button {
 .capa-button:disabled {
   opacity: 0.55;
   cursor: default;
+}
+/* 잠긴 secondary 단추 — 지금 Streamlit 처럼 바탕 없이 글만 40%(흐림을 겹치지 않는다 — 공용 토큰 R1). */
+.capa-button:not(.capa-button-primary):disabled {
+  opacity: 1;
+  background: transparent;
+  color: color-mix(in srgb, var(--st-text-color) 40%, transparent);
 }
 
 /* ---------------------------------------------------------------- 들어가기(개발 로그인) */
@@ -261,17 +275,19 @@ a.capa-button {
     0 0 0 3px var(--capa-nav-active-ring),
     0 4px 10px var(--capa-nav-shadow);
 }
+/* 화면 묶음 상자 — 지금 사이드바 접히는 상자 · 단독 상자: 1px 사이드바 테두리색 · 모서리 사이드바 10px(공용 토큰 R1). */
 .capa-nav-box {
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: var(--shell-radius);
+  border: var(--capa-bar-outline-width) solid var(--st-sidebar-border-color);
+  border-radius: var(--st-sidebar-base-radius);
   background: var(--capa-surface);
 }
+/* 상자 머리 — 지금 접힌 그룹 상자 35px(테두리 둘 + 요약 줄 33px). */
 .capa-nav-box-head {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 34px;
+  min-height: 33px;
   padding: 6px 12px;
   border: 0;
   background: transparent;
@@ -284,19 +300,71 @@ a.capa-button {
 .capa-nav-box-head > span:not(.capa-icon) {
   flex: 1;
 }
+/* 단독 링크 상자 머리 — 지금 sidebar_style 의 단독 상자 페이지 링크: 다른 화면 링크와 같은 칸(1px 투명 테두리 · 안 여백
+   0.2rem 0.5rem 0.2rem 0.75rem · 줄 높이 2 · 모서리 사이드바 10px · 틈 0.5rem — 높이 35.6px)에 글은 상자 머리처럼 1rem · 700,
+   끝 `→` 는 16px 보조색(읽기 도구에는 숨김 · 지금 화면이면 없음). 마우스 · 지금 화면 꼴은 화면 링크와 같다(공용 토큰 R1). */
+.capa-nav-single .capa-nav-box-head {
+  position: relative;
+  /* 상자는 접힌 그룹 상자와 같은 높이(34.8px) — 링크(35.6px)가 위아래 테두리에 0.4px 씩 걸친다(지금 상자 세로 여백 0.15rem 꼴). */
+  margin: -0.1rem 0;
+  min-height: 0;
+  gap: 0.5rem;
+  padding: 0.2rem 0.5rem 0.2rem 0.75rem;
+  border: var(--capa-bar-outline-width) solid transparent;
+  border-radius: var(--st-sidebar-base-radius);
+  line-height: 2;
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease,
+    background-color 140ms ease;
+}
 .capa-nav-single .capa-nav-box-head::after {
   content: 'arrow_forward';
+  content: 'arrow_forward' / '';
+  margin-left: auto;
+  padding-left: 0.3rem;
   font-family: 'Material Symbols Rounded';
   font-feature-settings: 'liga';
+  font-size: var(--capa-type-nav-link-marker-size);
+  font-weight: 400;
+  line-height: 1;
   color: var(--capa-text-muted);
 }
-.capa-nav-single .capa-nav-box-head[aria-current='page'] {
-  color: var(--capa-accent);
+.capa-nav-single .capa-nav-box-head:hover {
   background: var(--capa-nav-control-tint);
-  border-radius: var(--shell-radius);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px var(--capa-nav-shadow);
+}
+.capa-nav-single .capa-nav-box-head[aria-current='page'],
+.capa-nav-single .capa-nav-box-head[aria-current='page']:hover {
+  color: var(--capa-accent);
+  background: var(--capa-surface);
+  border-color: var(--st-border-color);
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 0 3px var(--capa-nav-active-ring),
+    0 4px 10px var(--capa-nav-shadow);
+}
+.capa-nav-single .capa-nav-box-head[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  left: 0.28rem;
+  top: 0.34rem;
+  bottom: 0.34rem;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--capa-accent);
+}
+.capa-nav-single .capa-nav-box-head[aria-current='page']::after {
+  content: none;
 }
 .capa-nav-chevron {
   color: var(--capa-text-muted);
+}
+/* 펼치는 상자 머리 `⌄` — 지금 sidebar_style 표지 18px(조건 카드도 같은 표지). */
+.capa-nav-box .capa-icon.capa-nav-chevron,
+.capa-card-head .capa-icon.capa-card-chevron {
+  font-size: var(--capa-type-nav-summary-marker-size);
 }
 /* 사이드바 아이콘 — 지금 Material 아이콘 1rem(14px) 그대로(글 크기를 따라가지 않는다). */
 .capa-nav-box .capa-icon,
@@ -517,8 +585,11 @@ a.capa-button {
   color: var(--capa-text-muted);
 }
 
+/* 조건 카드 — 지금 sidebar_style 조건 카드(접히는 상자): 1px 테두리 · 모서리 사이드바 10px · 옅은 면, 접힌 높이 35px(머리 33px ·
+   안 여백 0.25rem 0.75rem — 공용 토큰 R1). */
 .capa-card {
-  border-radius: var(--shell-radius);
+  border: var(--capa-bar-outline-width) solid var(--st-sidebar-border-color);
+  border-radius: var(--st-sidebar-base-radius);
   background: var(--capa-nav-control-tint);
 }
 .capa-card-head {
@@ -526,8 +597,8 @@ a.capa-button {
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 36px;
-  padding: 6px 12px;
+  min-height: 33px;
+  padding: 0.25rem 0.75rem;
   border: 0;
   background: transparent;
   font-size: var(--st-font-sizes-md);
