@@ -173,6 +173,59 @@ def test_views_carry_the_grid_body_and_scope_for_every_kind(app: Any) -> None:
         assert table["name"] == dataset and table["texts"]["apply"] == "변경사항 적용"
 
 
+@pytest.mark.parametrize(
+    ("dataset", "target", "name"),
+    [
+        (
+            "RQ_UPEH",
+            "capa_simulation.services.capacity_reference_editor",
+            "build_reference_edit_table",
+        ),
+        ("STEP", "capa_simulation.services.route_step_editor", "route_step_tables"),
+    ],
+)
+def test_a_table_that_cannot_be_built_stops_like_the_current_page(
+    app: Any, monkeypatch: pytest.MonkeyPatch, dataset: str, target: str, name: str
+) -> None:
+    """편집표 · STEP 표를 세우지 못하면 500 이 아니라 지금 화면처럼 ST-20 멈춤(`_template_or_stop` ·
+    앞머리 `try`) — 마크 한 칸 · 알림 하나 · 조회 조건은 적용 기간까지(「공정」 칸 없음)."""
+    import importlib
+
+    from capa_simulation.components.data_error_mark import MARK_LABEL, data_error_note
+    from capa_simulation.page_bootstrap import bootstrap_error_message
+
+    problem = ValueError("RQ_UPEH의 월별 연결 키가 중복되었습니다: [{'공정': 'DEMO'}]")
+
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise problem
+
+    monkeypatch.setattr(importlib.import_module(target), name, broken)
+    reference_data._TEMPLATES.clear()
+    try:
+        status, body = _call(app, "GET", f"/views/reference-data/{dataset}")
+    finally:
+        reference_data._TEMPLATES.clear()
+    assert status == 200, body
+    blocks = body["data"]["blocks"]
+    message = bootstrap_error_message(problem)
+    assert blocks["reference_data/error"] == {
+        "code": "ST-20",
+        "message": message,
+        "mark": MARK_LABEL,
+        "line": None,
+    }
+    expected = dict(data_error_note(message, code="ST-20"))
+    note = blocks["reference_data/alerts"]["items"][0]
+    assert len(blocks["reference_data/alerts"]["items"]) == 1
+    assert {key: note[key] for key in expected} == json.loads(json.dumps(expected))
+    assert [row["slug"] for row in blocks["reference_data/conditions"]["rows"]] == [
+        "scenario",
+        "period",
+    ]
+    assert not [key for key in blocks if key.endswith((".grid", ".scope", "steps.summary"))]
+    assert body["data"]["table"] is None
+
+
 def test_the_process_field_names_the_first_picked_process(app: Any) -> None:
     status, body = _call(app, "GET", "/views/reference-data/RQ_RUN_DAY")
     options = body["data"]["table"]["process"]

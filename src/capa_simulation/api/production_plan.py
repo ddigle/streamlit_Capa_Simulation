@@ -273,9 +273,13 @@ def _conversion_view(query: Mapping[str, str]) -> tuple[dict[str, Any], Target]:
             error=bootstrap_error_message(error),
         )
         return {"blocks": blocks, "meta": _meta(target, selected)}, target
+    # 수율 표 멈춤은 지금 화면 앞머리가 탭과 상관없이 세워 보는 몫 — 환산 탭 알림에도 선다.
+    yield_error = view.yield_tables(target.base, target.active, period)[3]
     blocks = build_in_mode(
         mode,  # type: ignore[arg-type]
-        lambda: view.conversion_blocks(target.base, target.active, selected, done, mode=mode),
+        lambda: view.conversion_blocks(
+            target.base, target.active, selected, done, mode=mode, yield_error=yield_error
+        ),
     )
     return {"blocks": blocks, "meta": _meta(target, selected)}, target
 

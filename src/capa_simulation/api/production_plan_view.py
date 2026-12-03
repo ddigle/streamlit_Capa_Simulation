@@ -163,41 +163,24 @@ def plan_tables(
 ) -> PlanTables:
     """지금 화면 본문 앞머리와 같은 차례 — 편집 양식은 (기준정보 판 · 내용 토큰 · 기간) + 표시순서
     지문 키 캐시(`get_plan_edit_table` · `get_yield_edit_tables`)."""
-    import pandas as pd
-
     from capa_simulation.components.plan_grid import zero_as_blank
-    from capa_simulation.page_bootstrap import bootstrap_error_message
     from capa_simulation.scenario_state import scenario_month_table
-    from capa_simulation.services.load_calculator import (
-        PLAN_EDITOR_DIMENSIONS,
-        YIELD_KEYS,
-        YIELD_VALUE_COLUMNS,
-    )
+    from capa_simulation.services.load_calculator import PLAN_EDITOR_DIMENSIONS
     from capa_simulation.services.simulation_cache import (
         display_order_digest,
         get_plan_edit_table,
         get_prepared_display_order,
-        get_yield_edit_tables,
         scenario_content_key,
     )
 
     start, end = period
     references = base.reference_tables
     plan_rows = scenario_month_table(active, PLAN_TABLE, start, end)  # type: ignore[arg-type]
-    yield_rows = scenario_month_table(active, YIELD_TABLE, start, end)  # type: ignore[arg-type]
     key = scenario_content_key(base.reference_version, active, start, end)
     order_digest = display_order_digest(references["RQ_DISPLAY_ORDER"])
     prepared = get_prepared_display_order(references["RQ_DISPLAY_ORDER"])
     default_plan = get_plan_edit_table(key, order_digest, _plan=plan_rows, _display_order=prepared)
-    yield_template: pd.DataFrame | None = None
-    locked = pd.DataFrame(columns=[*YIELD_KEYS, *YIELD_VALUE_COLUMNS])
-    yield_error: str | None = None
-    try:
-        yield_template, locked = get_yield_edit_tables(
-            key, order_digest, _yield_data=yield_rows, _display_order=prepared
-        )
-    except ValueError as exc:
-        yield_error = bootstrap_error_message(exc)
+    yield_rows, yield_template, locked, yield_error = yield_tables(base, active, period)
     source = default_plan
     if staged is not None and set(PLAN_EDITOR_DIMENSIONS).issubset(staged.columns):
         source = staged
@@ -214,6 +197,47 @@ def plan_tables(
         yield_error=yield_error,
         order_digest=order_digest,
     )
+
+
+def yield_tables(
+    base: CalcSource, active: Mapping[str, Any], period: tuple[int, int]
+) -> tuple[pd.DataFrame, pd.DataFrame | None, pd.DataFrame, str | None]:
+    """수율 (원천 조각, 양식, 잠근 행, 세우지 못한 까닭) — 지금 화면 본문 앞머리처럼 열린 탭과
+    상관없이 세워 본다(`get_yield_edit_tables` 키 캐시). 못 세우면 양식 None · 까닭 글."""
+    import pandas as pd
+
+    from capa_simulation.page_bootstrap import bootstrap_error_message
+    from capa_simulation.scenario_state import scenario_month_table
+    from capa_simulation.services.load_calculator import YIELD_KEYS, YIELD_VALUE_COLUMNS
+    from capa_simulation.services.simulation_cache import (
+        display_order_digest,
+        get_prepared_display_order,
+        get_yield_edit_tables,
+        scenario_content_key,
+    )
+
+    start, end = period
+    references = base.reference_tables
+    yield_rows = scenario_month_table(active, YIELD_TABLE, start, end)  # type: ignore[arg-type]
+    key = scenario_content_key(base.reference_version, active, start, end)
+    order_digest = display_order_digest(references["RQ_DISPLAY_ORDER"])
+    prepared = get_prepared_display_order(references["RQ_DISPLAY_ORDER"])
+    locked = pd.DataFrame(columns=[*YIELD_KEYS, *YIELD_VALUE_COLUMNS])
+    try:
+        template, locked = get_yield_edit_tables(
+            key, order_digest, _yield_data=yield_rows, _display_order=prepared
+        )
+    except ValueError as exc:
+        return yield_rows, None, locked, bootstrap_error_message(exc)
+    return yield_rows, template, locked, None
+
+
+def yield_stop_note(error: str | None) -> dict[str, Any] | None:
+    """수율 표를 세우지 못한 회차의 ST-20 사건 알림(수율 탭 몫) — 지금 화면은 수율 탭 구역이 숨은
+    탭에서도 그 멈춤 글을 그려(`_render_yield_scope`) 어느 탭을 열든 화면 알림에 선다."""
+    if error is None:
+        return None
+    return data_error_note(yield_stop_text(error), tab=YIELD_TAB_NAME)
 
 
 def grid_spec(table: str, template: pd.DataFrame) -> GridSpec:
@@ -704,8 +728,11 @@ def conversion_blocks(
     *,
     mode: Any,
     error: str | None = None,
+    yield_error: str | None = None,
 ) -> dict[str, Any]:
-    """환산 탭 덩이(등록표 id → 자료). 막힌 날은 오류 덩이 · ST-20 알림만."""
+    """환산 탭 덩이(등록표 id → 자료). 막힌 날은 오류 덩이 · ST-20 알림만. `yield_error` 는
+    수율 표를 세우지 못한 까닭 — 그 멈춤 알림이 ST-05 앞에 선다(지금 화면은 수율 탭 구역이 환산
+    탭 몫보다 먼저 돈다)."""
     from capa_simulation.api.shell_status import conditions
 
     out: dict[str, Any] = {
@@ -721,7 +748,8 @@ def conversion_blocks(
     out[f"{VIEW}/card.conversion"] = conversion_card(done.choice)
     scope = scope_of(base, active, (done.start, done.end))
     note, clipped = excluded_plans_note(done.excluded, scope=scope, file_name=done.excluded_name)
-    out[f"{VIEW}/alerts"] = {"items": [note]}
+    stop = yield_stop_note(yield_error)
+    out[f"{VIEW}/alerts"] = {"items": [note] if stop is None else [stop, note]}
     out[f"{VIEW}/heading"] = {
         "items": [CONVERSION_TAB_NAME, done.caption],
         "help": done.caption_help,
@@ -749,12 +777,11 @@ def grid_blocks(base: CalcSource, active: Mapping[str, Any], tables: PlanTables)
     out: dict[str, Any] = {}
     plan_spec = grid_spec(PLAN_TABLE, tables.plan_template)
     out[f"{VIEW}@{PKG_PLAN_TAB_NAME}/grid"] = grid_body(tables.plan_template, plan_spec)[0]
-    out[f"{VIEW}@{PKG_PLAN_TAB_NAME}/alerts"] = {"items": []}
+    stop = yield_stop_note(tables.yield_error) if tables.yield_template is None else None
+    out[f"{VIEW}@{PKG_PLAN_TAB_NAME}/alerts"] = {"items": [] if stop is None else [stop]}
     scope = scope_of(base, active, (tables.start, tables.end))
     if tables.yield_template is None:
-        out[f"{VIEW}@{YIELD_TAB_NAME}/alerts"] = {
-            "items": [data_error_note(yield_stop_text(tables.yield_error), tab=YIELD_TAB_NAME)]
-        }
+        out[f"{VIEW}@{YIELD_TAB_NAME}/alerts"] = {"items": [] if stop is None else [stop]}
         return out
     yield_spec = grid_spec(YIELD_TABLE, tables.yield_template)
     out[f"{VIEW}@{YIELD_TAB_NAME}/grid"] = grid_body(tables.yield_template, yield_spec)[0]

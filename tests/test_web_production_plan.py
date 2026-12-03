@@ -195,6 +195,42 @@ def test_the_views_serve_registry_blocks(host: Any) -> None:
     assert status == 200 and body["data"]["blocks"]["load_conversion/csv"]["name"].endswith(".csv")
 
 
+def test_a_yield_that_cannot_build_raises_its_stop_on_every_tab(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """수율 표를 세우지 못하면(연결 키 겹침) 지금 화면은 수율 탭 구역이 숨은 탭에서도 멈춤 글을
+    그려(`_render_yield_scope`) 어느 탭이 열렸든 ST-20(수율 탭)이 화면 알림에 선다 — 환산 탭은
+    ST-05 앞, PKG PLAN 탭은 그것 하나. 수율 그리드 덩이는 서지 않는다."""
+    from capa_simulation.api import production_plan_view as view
+    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.page_bootstrap import bootstrap_error_message
+    from capa_simulation.services import simulation_cache
+
+    problem = ValueError("RQ_YLD 연결 키가 중복되었습니다: [{'제품정보': 'DEMO'}]")
+
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise problem
+
+    monkeypatch.setattr(simulation_cache, "get_yield_edit_tables", broken)
+    expected = data_error_note(
+        view.yield_stop_text(bootstrap_error_message(problem)), code="ST-20", tab="수율"
+    )
+    status, body = _get(host, "/api/v1/views/load-conversion")
+    assert status == 200
+    notes = body["data"]["blocks"]["load_conversion/alerts"]["items"]
+    assert [note["code"] for note in notes] == ["ST-20", "ST-05"]
+    for field in ("code", "kind", "level", "short", "full", "tab"):
+        assert notes[0].get(field) == expected.get(field), field
+    status, body = _get(host, "/api/v1/views/load-conversion/edit")
+    assert status == 200
+    blocks = body["data"]["blocks"]
+    plan_notes = blocks["load_conversion@PKG PLAN/alerts"]["items"]
+    assert [note["code"] for note in plan_notes] == ["ST-20"]
+    assert blocks["load_conversion@수율/alerts"] == blocks["load_conversion@PKG PLAN/alerts"]
+    assert "load_conversion@PKG PLAN/grid" in blocks
+    assert "load_conversion@수율/grid" not in blocks
+
+
 def test_a_bad_basis_is_refused(host: Any) -> None:
     status, body = _get(host, "/api/v1/views/load-conversion?basis=Kea")
     assert status == 422 and body["error"] == "bad_basis"

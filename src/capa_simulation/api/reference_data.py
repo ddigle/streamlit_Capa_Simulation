@@ -678,6 +678,30 @@ def _error_note(message: str) -> dict[str, Any]:
     return note
 
 
+def _stop_message(exc: BaseException) -> str:
+    """지금 화면 `render_data_error(bootstrap_error_message(exc), code="ST-20")` 의 글."""
+    from capa_simulation.page_bootstrap import bootstrap_error_message
+
+    return bootstrap_error_message(exc)
+
+
+def _stopped(out: dict[str, Any], message: str) -> dict[str, Any]:
+    """멈춘 회차 — 자리에는 「데이터 Error」 마크(빈 상태 글이면 회색 한 줄)만, 글은 ST-20 알림으로
+    (지금 `data_error_mark.render_data_error` · `place_html`). 표 · 범위 · 공정 칸은 서지 않는다."""
+    from capa_simulation.components.data_error_mark import MARK_LABEL
+    from capa_simulation.page_bootstrap import empty_state
+
+    state = empty_state(message)
+    out[f"{VIEW}/error"] = {
+        "code": "ST-20",
+        "message": message,
+        "mark": None if state is not None else MARK_LABEL,
+        "line": None if state is None else state.line,
+    }
+    out[f"{VIEW}/alerts"] = {"items": [_error_note(message)]}
+    return out
+
+
 def process_row(
     ctx: Context, frame: pd.DataFrame, picked: Sequence[str], origin: str | None = None
 ) -> dict[str, Any]:
@@ -736,22 +760,30 @@ def view_blocks(
 ) -> dict[str, Any]:
     """화면 덩이(등록표 id → 자료). 서지 않는 덩이는 키를 두지 않는다. `process` 는 브라우저가 든
     공용 공정 값(조회 조건 「공정」 칸 글)이다."""
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+
     out: dict[str, Any] = {f"{VIEW}/title": {"items": [TITLE]}}
     out[f"{VIEW}/kinds"] = {"items": [[name, label] for name, label in DATASETS.items()]}
     if ctx.error is not None or ctx.effective is None:
         out[f"{VIEW}/conditions"] = _conditions(ctx, ctx.selected, ("unavailable", *ctx.selected))
-        message = ctx.error or EMPTY_UPEH_MESSAGE
-        out[f"{VIEW}/error"] = {"code": "ST-20", "line": message}
-        out[f"{VIEW}/alerts"] = {"items": [_error_note(message)]}
-        return out
+        return _stopped(out, ctx.error or EMPTY_UPEH_MESSAGE)
     conditions = _conditions(ctx, ctx.selected, ("applied", *ctx.effective))
     out[f"{VIEW}/alerts"] = {"items": []}
     if dataset == STEP_VIEW:
         # STEP 구성은 공용 공정을 잇지 않는다(값 칸을 그리지 않는다 — 지금 화면 머리말).
         out[f"{VIEW}/conditions"] = conditions
-        out.update(step_blocks(ctx))
+        try:
+            out.update(step_blocks(ctx))
+        except BOOTSTRAP_ERRORS as exc:
+            # 지금 화면 앞머리 `try` 의 `get_route_step_tables` 멈춤과 같다.
+            return _stopped(out, _stop_message(exc))
         return out
-    frame = template(ctx, dataset)
+    try:
+        frame = template(ctx, dataset)
+    except BOOTSTRAP_ERRORS as exc:
+        # 지금 `_template_or_stop` — 편집표를 세우지 못하면 조회 조건 「공정」 칸 앞에서 멈춘다.
+        out[f"{VIEW}/conditions"] = conditions
+        return _stopped(out, _stop_message(exc))
     out[f"{VIEW}/conditions"] = _with_process(conditions, process_row(ctx, frame, process, origin))
     spec = grid_spec(dataset, frame)
     out[f"{VIEW}/{dataset}.grid"] = grid_body(ctx, dataset, frame)
@@ -1374,7 +1406,7 @@ def _view(request: Request, dataset: str) -> JSONResponse:
         return _refuse(error.status, error.code, error.message)
     blocks = view_blocks(ctx, dataset, query.getlist("process"), query.get("origin"))
     table = None
-    if dataset != STEP_VIEW and ctx.effective is not None:
+    if dataset != STEP_VIEW and f"{VIEW}/error" not in blocks:
         table = table_info(ctx, dataset, template(ctx, dataset))
     meta = {
         **served_meta(),
