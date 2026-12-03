@@ -12,6 +12,8 @@ export interface DataErrorMarkProps {
   dataKey?: string | null | undefined
   title?: string | undefined
   testId?: string | undefined
+  /** 둘째 칸이 없어도 줄 칸(.capa-data-error-mark-row)으로 감싼다 — 부모가 세로 flex 여도 마크가 글 폭에 머문다(공정 Capa 상세 꼴). */
+  row?: boolean | undefined
 }
 
 export function DataErrorMark(props: DataErrorMarkProps) {
@@ -24,11 +26,11 @@ export function DataErrorMark(props: DataErrorMarkProps) {
       {props.text}
     </span>
   )
-  if (!props.next) return mark
+  if (!props.next && !props.row) return mark
   return (
     <span className="capa-data-error-mark-row">
       {mark}
-      <span className="capa-data-error-mark-next">{props.next}</span>
+      {props.next ? <span className="capa-data-error-mark-next">{props.next}</span> : null}
     </span>
   )
 }

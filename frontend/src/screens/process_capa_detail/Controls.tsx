@@ -203,5 +203,5 @@ export function Expander(props: { label: string; icon?: string; open: boolean; d
 
 /** 「데이터 Error」 마크 — 글은 알림(PD-01)으로만 간다(지금 data_error_mark). `next` 는 마크 곁 「Alarm 확인 필요」(서버 글). */
 export function ErrorMark(props: { text: string; next?: string | null | undefined; dataKey?: string }) {
-  return <DataErrorMark code="PD-01" text={props.text} next={props.next} dataKey={props.dataKey} />
+  return <DataErrorMark code="PD-01" text={props.text} next={props.next} dataKey={props.dataKey} row />
 }
