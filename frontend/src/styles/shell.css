@@ -1258,6 +1258,37 @@ a.capa-button {
   margin: 0;
   font-size: var(--st-heading-font-sizes-2);
 }
+/* 지금 st.dialog 머리 꼴(HOME 설정 팝업과 같은 공용 머리 — Guide · 가용설비 설정) — 창 위 3rem 에 붙고(세로 가운데 아님), 제목
+   1.5rem(21px) 굵게 · 앞 아이콘 틈 8px, 닫기는 테두리 없는 아이콘 단추(7차 반박 B5). */
+.capa-dialog-st {
+  margin-top: 3rem;
+}
+.capa-dialog-st .capa-dialog-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+.capa-dialog-close {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--st-button-radius);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.capa-dialog-close:hover {
+  background: var(--capa-surface-subtle);
+}
+.capa-dialog-close:focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: 1px;
+}
 .capa-dialog-body {
   padding: 4px 18px 18px;
 }

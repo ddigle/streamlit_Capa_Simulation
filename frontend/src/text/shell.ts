@@ -15,4 +15,6 @@ export const SHELL_TEXT = {
   loading: '불러오는 중',
   serverChanged: '서버가 바뀌었습니다 — 새로 읽어 주세요',
   failed: '불러오지 못했습니다',
+  // 팝업 머리 아이콘 닫기 단추의 접근성 이름(지금 st.dialog 머리 단추 — 「Close」 대신 화면 말).
+  close: '닫기',
 } as const

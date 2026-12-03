@@ -164,7 +164,7 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
   return (
     <dialog
       ref={dialog}
-      className="capa-dialog eq-dialog"
+      className="capa-dialog capa-dialog-st eq-dialog"
       data-key="equipment_settings_dialog"
       onClose={close}
       onKeyDownCapture={(event) => {
@@ -180,8 +180,8 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
         <h2>
           <Icon name="settings" /> {data?.title ?? TEXT.settings}
         </h2>
-        <button type="button" className="capa-button" aria-label={TEXT.close} onClick={close}>
-          ×
+        <button type="button" className="capa-dialog-close" aria-label={TEXT.close} title={TEXT.close} onClick={close}>
+          <Icon name="close" />
         </button>
       </header>
       <div className="capa-dialog-body">
