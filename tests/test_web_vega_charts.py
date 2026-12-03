@@ -7,9 +7,9 @@
 1. 명세는 지금 앱 그림 칸이 싣는 명세와 같다 — Streamlit 1.63 의 같은 손질
    (`_convert_altair_to_vega_lite_spec` · `_prepare_vega_lite_spec` · `_marshall_chart_data` ·
    `_stabilize_vega_json_spec`)을 거친 명세와 자료 이름만 빼고 글자째 같다.
-2. 가용설비 주차 막대 · 호기 현황 상태 분포 막대는 지금 화면 함수
-   (`equipment_explorer._availability` · `_count_chart`)가 `st.altair_chart` 에 넘기는 그림과 같은
-   그림이다(밝게 · 어둡게 — 토큰 색은 그 테마로).
+2. 가용설비 주차 막대 · 호기 현황 상태 분포 · Qual상태 분포 · 단계 전환 막대는 지금 화면 함수
+   (`equipment_explorer._availability` · `_count_chart` · `_transitions`)가 `st.altair_chart` 에
+   넘기는 그림과 같은 그림이다(밝게 · 어둡게 — 토큰 색은 그 테마로).
 3. 테마 설정의 바탕 · 제목 색 · 범주 색은 `.streamlit/config.toml` 값이다(지금 앱이 vega-embed 에
    넘긴 값을 뜬 것 — 설정이 바뀌면 다시 떠야 한다).
 4. 그림 덩이(주차 막대 · 호기 현황 상태 분포 · 단계 전환 · Qual상태 분포)의 설정(`config` —
@@ -190,6 +190,78 @@ def test_the_status_bar_is_the_chart_the_current_page_draws(
     (rows,) = payload["datasets"].values()
     assert [row["설비대수"] for row in rows] == _counts()["설비대수"].tolist()
     assert payload["chart"]["theme"] == mode
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_the_qual_bar_is_the_chart_the_current_page_draws(
+    mode: Literal["light", "dark"], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Qual 일정 › Qual상태 분포 — 지금 `_count_chart(counts, "Qual상태",
+    QUAL_CONFIRMATION_COLORS)` 가 `st.altair_chart` 에 넘긴 그림(그 테마의 확정 상태색)과 새 서버
+    `qual_chart` 가 Streamlit 이 그림 칸에 싣는 명세로 같다(7차 반박 F4 — 설정 밖 명세 잎은 지문만
+    지키던 것)."""
+    from capa_simulation.api import equipment_explore_views as more
+    from capa_simulation.api import figures
+    from capa_simulation.components import equipment_explorer
+    from capa_simulation.design import tokens
+
+    drawn: list[Any] = []
+    monkeypatch.setattr(st, "altair_chart", lambda chart, **kwargs: drawn.append((chart, kwargs)))
+    counts = pd.DataFrame(
+        {"Qual상태": ["계획", "확정", "완료", "지연"], "설비대수": [2.0, 1.0, 0.5, 0.0]}
+    )
+    figures.build_in_mode(
+        mode,
+        lambda: equipment_explorer._count_chart(
+            counts, "Qual상태", tokens.QUAL_CONFIRMATION_COLORS
+        ),
+    )
+    ((current, kwargs),) = drawn
+    assert kwargs == {"width": "stretch"}
+    theirs, their_names = _streamlit_marshalled(current)
+    chart = figures.build_in_mode(mode, lambda: more.qual_chart(counts))
+    ours, our_names = _streamlit_marshalled(chart)
+    assert _named(ours, our_names) == _named(theirs, their_names)
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_the_transition_bar_is_the_chart_the_current_page_draws(
+    mode: Literal["light", "dark"], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """단계 전환 › 단계별 건수 — 지금 `_transitions(…, view="단계별 건수", expression="그림")` 이
+    `st.altair_chart` 에 넘긴 그림(합성 데모 fleet 의 전환 · 그 테마의 일정 상태색)과 새 서버
+    `transition_chart` 가 같은 자료로 Streamlit 이 그림 칸에 싣는 명세가 같다(7차 반박 F4 — 축 글자
+    크기 · 막대 크기 같은 설정 밖 잎)."""
+    from capa_simulation.api import equipment_explore_views as more
+    from capa_simulation.api import figures
+    from capa_simulation.components import equipment_explorer
+    from capa_simulation.services.equipment_samples import sample_equipment_master
+
+    drawn: list[Any] = []
+    monkeypatch.setattr(st, "altair_chart", lambda chart, **kwargs: drawn.append((chart, kwargs)))
+    anchor = date(2026, 11, 2)
+    figures.build_in_mode(
+        mode,
+        lambda: equipment_explorer._transitions(
+            sample_equipment_master(anchor_date=anchor),
+            start=date(2026, 1, 1),
+            end=date(2027, 12, 31),
+            as_of=anchor,
+            view="단계별 건수",
+            expression="그림",
+            stages=(),
+            schedule="전체",
+            confirmations=(),
+        ),
+    )
+    ((current, kwargs),) = drawn
+    assert kwargs == {"width": "stretch"}
+    summary = current.data
+    assert isinstance(summary, pd.DataFrame) and len(summary) > 1
+    theirs, their_names = _streamlit_marshalled(current)
+    chart = figures.build_in_mode(mode, lambda: more.transition_chart(summary))
+    ours, our_names = _streamlit_marshalled(chart)
+    assert _named(ours, our_names) == _named(theirs, their_names)
 
 
 def _config_toml() -> dict[str, dict[str, str]]:
