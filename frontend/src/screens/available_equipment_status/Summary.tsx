@@ -14,6 +14,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { block, SCREEN, type ExploreQuery, type ViewData } from './api.ts'
 import { HeadingValue, MultiSelect, Segmented, Select, headingParts, type Choice } from './controls.tsx'
 import { AsOfField, EXPRESSION_VIEWS, MainResult, mainUses, QUESTION_VIEWS, useQuestionView } from './MainUnits.tsx'
+import { AsOfField, isExpressed, MORE_QUESTIONS, MoreResult, TRANSITION, TransitionFields, useMoreView, usesAsOf, usesPeriod } from './SummaryMore.tsx'
 import { TEXT } from './text.ts'
 
 const S = `${SCREEN}@Summary`
@@ -41,6 +42,9 @@ export function SummaryConditions(props: { data: ViewData | undefined } & Explor
   const [view] = useQuestionView(question)
   const uses = mainUses(question, view)
   const card = block<Card>(data, `${S}/card`)
+  // 카드 칸은 볼 내용 · 보기를 따른다(지금 탐색기 — 조회일 · 기준일 · 단계 전환 거름 칸).
+  const [question] = useScreenValue(SCREEN, 'question', TEXT.questions[0] as string)
+  const { view } = useMoreView(question)
   if (!card) return null
   const start = explore.start ?? card.default_period[0]
   const end = explore.end ?? card.default_period[1]
@@ -56,6 +60,7 @@ export function SummaryConditions(props: { data: ViewData | undefined } & Explor
           testId="equipment_dashboard_small_processes"
         />
         {uses.period ? (
+        {usesPeriod(question, view) ? (
           <div className="eq-date-range" data-testid="equipment_dashboard_period">
             <span className="eq-field-label">{TEXT.period}</span>
             <div className="eq-date-pair">
@@ -76,6 +81,8 @@ export function SummaryConditions(props: { data: ViewData | undefined } & Explor
           </div>
         ) : null}
         {uses.asOf ? <AsOfField today={data?.meta.today} explore={explore} setExplore={setExplore} /> : null}
+        {usesAsOf(question, view) ? <AsOfField data={data} explore={explore} setExplore={setExplore} /> : null}
+        {question === TRANSITION ? <TransitionFields data={data} explore={explore} setExplore={setExplore} /> : null}
         {FILTERS.map((column) => {
           const filter = card.filters.find((item) => item.column === column)
           return (
@@ -110,6 +117,13 @@ export function SummaryMain(props: {
   const help = block<Record<string, string>>(data, `${SCREEN}/texts`)?.main_row_help ?? ''
   const views = QUESTION_VIEWS[question]?.options
   const pending = new Set<string>(TEXT.questions.filter((item) => !QUESTION_VIEWS[item]))
+  const [availabilityView, setView] = useScreenValue(SCREEN, 'availabilityView', TEXT.availabilityViews[0] as string)
+  const more = useMoreView(question)
+  const isMore = MORE_QUESTIONS.includes(question)
+  const view = isMore ? more.view : availabilityView
+  const [expression, setExpression] = useScreenValue(SCREEN, `expression.${view}`, TEXT.expressions[0] as string)
+  const help = block<Record<string, string>>(data, `${SCREEN}/texts`)?.main_row_help ?? ''
+  const pending = new Set(TEXT.questions.slice(1).filter((item) => !MORE_QUESTIONS.includes(item)))
   const filters = items(data, 'filters')
   const error = items(data, 'error')[0]
   const empty = items(data, 'empty')[0]
@@ -121,6 +135,8 @@ export function SummaryMain(props: {
   const processTable = block<TableBlock>(data, `${S}/process.table`)
   const isAvailability = question === TEXT.questions[0]
   const expressed = EXPRESSION_VIEWS.has(view)
+  const weeklyShown = isAvailability && view === TEXT.availabilityViews[0]
+  const expressed = weeklyShown || (isMore && isExpressed(view))
   return (
     <div className="eq-summary" data-testid="equipment-summary-main">
       <div className="eq-row" data-key="equipment_explorer_row">
@@ -140,7 +156,9 @@ export function SummaryMain(props: {
             label={TEXT.view}
             testId={QUESTION_VIEWS[question]?.testId ?? 'equipment_explorer_view'}
           />
-        ) : null}
+        ) : (
+          more.select
+        )}
         {expressed ? (
           <Segmented
             options={TEXT.expressions}
@@ -161,6 +179,8 @@ export function SummaryMain(props: {
       ) : null}
       <section className="eq-result" aria-busy={(isAvailability ? props.loading : props.mainLoading) || undefined}>
         {pending.has(question) ? (
+      <section className="eq-result" aria-busy={props.loading || undefined}>
+        {!isAvailability && !isMore ? (
           <div className="eq-wait">{TEXT.notYet}</div>
         ) : !isAvailability ? (
           <MainResult data={props.main} expression={expression} />
@@ -168,9 +188,12 @@ export function SummaryMain(props: {
           <div className="eq-error" role="alert">
             {error}
           </div>
+        ) : isMore ? (
+          <MoreResult data={data} question={question} view={view} expression={expression} />
         ) : empty ? (
           <p className="capa-caption">{empty}</p>
         ) : view === TEXT.availabilityViews[0] ? (
+        ) : weeklyShown ? (
           <>
             {weekly ? <HeadingValue {...headingParts(weekly)} title={headingParts(weekly).text} value={value} push /> : null}
             {expression === TEXT.expressions[0] ? (

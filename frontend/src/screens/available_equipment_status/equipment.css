@@ -48,15 +48,20 @@
   min-width: 0;
 }
 
-/* st.segmented_control — 표준 목표 전환 단추 줄(.stc-segment)과 같은 꼴: 12.25px · 고른 칸은 연한 청록 바탕 · 청록 글. */
+/* st.segmented_control — 표준 목표 전환 단추 줄(.stc-segment)과 같은 꼴: 12.25px · 고른 칸은 연한 청록 바탕 · 청록 글.
+   좁은 창에서는 단추 줄을 접는다(지금 QUESTION_WRAP_STYLE — 390px 에서 「단계 전환」 이 다음 줄). 접힌 줄 사이 3.5px · 단추는
+   오른쪽 여백 -1px 로 선을 겹쳐 다음 줄 첫 단추가 첫 줄과 같은 왼쪽에 선다 · 좌우 안 여백 14px(지금 stButtonGroup 실측). */
 .eq-segmented {
   display: inline-flex;
   flex-wrap: wrap;
+  row-gap: 3.5px;
   min-width: 0;
+  max-width: 100%;
 }
 .eq-segment {
   min-height: 28px;
-  padding: 0 12px;
+  margin-right: -1px;
+  padding: 0 14px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   background: var(--capa-segment-background);
   color: var(--capa-text);
@@ -64,13 +69,11 @@
   font-size: var(--st-font-sizes-sm);
   cursor: pointer;
 }
-.eq-segment + .eq-segment {
-  margin-left: -1px;
-}
 .eq-segment:first-child {
   border-radius: var(--st-button-radius) 0 0 var(--st-button-radius);
 }
 .eq-segment:last-child {
+  margin-right: 0;
   border-radius: 0 var(--st-button-radius) var(--st-button-radius) 0;
 }
 .eq-segment:only-child {

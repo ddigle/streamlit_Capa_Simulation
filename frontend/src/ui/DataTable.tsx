@@ -326,6 +326,7 @@ export function DataTable(props: {
                     key={column.name}
                     scope="col"
                     data-align={column.align}
+                    data-pinned={column.pinned || undefined}
                     aria-sort={active === 'asc' ? 'ascending' : active === 'desc' ? 'descending' : 'none'}
                   >
                     <button type="button" className="capa-th" onClick={() => setSort(nextSort(sort, index))}>
@@ -373,7 +374,7 @@ export function DataTable(props: {
                       )
                     }
                     return (
-                      <td key={column?.name ?? index} data-align={column?.align} {...mark}>
+                      <td key={column?.name ?? index} data-align={column?.align} data-pinned={column?.pinned || undefined} {...mark}>
                         {cell.text}
                       </td>
                     )

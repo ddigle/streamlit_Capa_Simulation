@@ -12,9 +12,10 @@
    그림이다(밝게 · 어둡게 — 토큰 색은 그 테마로).
 3. 테마 설정의 바탕 · 제목 색 · 범주 색은 `.streamlit/config.toml` 값이다(지금 앱이 vega-embed 에
    넘긴 값을 뜬 것 — 설정이 바뀌면 다시 떠야 한다).
-4. 그림 덩이의 설정(`config` — 잎 전부) · 아래 여백(`chart.padding_bottom`) · 부름 꼴
-   (`chart.embed`)은 지금 앱 브라우저가 vega-embed 에 넘긴 값(머리 없는 Chrome 으로 받아 적은 고정
-   사본 `fixtures/web_figures/streamlit_vega_embed.json` — 밝게 · 어둡게)과 같다. 지문 대조는
+4. 그림 덩이(주차 막대 · 단계 전환 · Qual상태 분포)의 설정(`config` — 잎 전부) · 아래 여백
+   (`chart.padding_bottom`) · 부름 꼴(`chart.embed`)은 지금 앱 브라우저가 vega-embed 에 넘긴
+   값(머리 없는 Chrome 으로 받아 적은 고정 사본 `fixtures/web_figures/streamlit_vega_embed.json` —
+   밝게 · 어둡게)과 같다. 지문 대조는
    브라우저가 까는 이 값을 보지 못하고(AppTest 에는 그림 칸 명세뿐) 밝게만 뜨므로 여기가 그물이다.
    사본이 뜬 때의 Streamlit 판 · config.toml 테마 표와 지금이 다르면 다시 받아 적게 멈춘다.
 """
@@ -350,6 +351,51 @@ def test_the_chart_settings_equal_the_browser_capture_of_the_current_app(
     """서버 그림 덩이의 설정 잎 전부 · 아래 여백 · 부름 꼴이 지금 앱 브라우저가 vega-embed 에 넘긴
     값과 같다 — `STREAMLIT_VEGA_CONFIG` 를 두 번 부르는 견줌이 아니다."""
     payload = CHARTS[chart](mode)
+def _transition_figure(mode: Literal["light", "dark"]) -> dict[str, Any]:
+    """단계 전환 단계별 건수 막대 덩이(`equipment_explore_views.transition_chart`)."""
+    from capa_simulation.api import equipment_explore_views as more
+    from capa_simulation.api import figures
+
+    summary = pd.DataFrame(
+        {
+            "전환단계": ["입고", "입고", "Qual"],
+            "일정상태": ["완료", "예정", "예정"],
+            "전환건수": [3, 1, 2],
+        }
+    )
+    chart = figures.build_in_mode(mode, lambda: more.transition_chart(summary))
+    return vega_charts.altair_payload(chart, mode=mode)
+
+
+def _qual_figure(mode: Literal["light", "dark"]) -> dict[str, Any]:
+    """Qual상태 분포 가로 막대 덩이(`equipment_explore_views.qual_chart`)."""
+    from capa_simulation.api import equipment_explore_views as more
+    from capa_simulation.api import figures
+
+    counts = pd.DataFrame(
+        {"Qual상태": ["계획", "확정", "완료", "지연"], "설비대수": [2.0, 1.0, 0.5, 0.0]}
+    )
+    chart = figures.build_in_mode(mode, lambda: more.qual_chart(counts))
+    return vega_charts.altair_payload(chart, mode=mode)
+
+
+# 4절이 보는 그림 덩이 — 단계 전환 · Qual상태 분포도 지금 앱 브라우저 부름이 고정 사본(주차
+# 막대에서 뜬 값)과 잎마다 같았다(머리 없는 Chrome 받아 적기 — 밝게 · 어둡게).
+FIGURES: dict[str, Any] = {
+    "weekly": lambda mode: view.weekly_figure(_trend(), mode),
+    "transition": _transition_figure,
+    "qual": _qual_figure,
+}
+
+
+@pytest.mark.parametrize("figure", sorted(FIGURES))
+@pytest.mark.parametrize("mode", MODES)
+def test_the_chart_settings_equal_the_browser_capture_of_the_current_app(
+    mode: Literal["light", "dark"], figure: str
+) -> None:
+    """서버 그림 덩이의 설정 잎 전부 · 아래 여백 · 부름 꼴이 지금 앱 브라우저가 vega-embed 에 넘긴
+    값과 같다 — `STREAMLIT_VEGA_CONFIG` 를 두 번 부르는 견줌이 아니다."""
+    payload = FIGURES[figure](mode)
     assert payload["chart"]["theme"] == mode
     assert _against_capture(payload, mode) == []
 

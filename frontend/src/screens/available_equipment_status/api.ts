@@ -18,11 +18,15 @@ export type ExploreQuery = {
   filters: Readonly<Record<string, readonly string[]>>
   /** 기준일(지금 AS_OF_KEY) — 비우면 서버 업무 오늘. */
   asOf?: string | null
+  /** 단계 전환 거름(지금 카드 칸 셋 — 전환단계 · 일정상태 · Qual상태). */
+  stages?: readonly string[]
+  schedule?: string
+  confirmations?: readonly string[]
 }
 
 export type ViewData = { blocks: Blocks; meta: Meta & { equipment?: Record<string, unknown> } }
 
-function search(source: Source, explore: ExploreQuery, theme: string): string {
+function search(source: Source, explore: ExploreQuery, theme: string, question: string): string {
   const params = new URLSearchParams()
   if (source.revision) params.set('source', sourceText(source.revision))
   if (source.period) {
@@ -35,18 +39,26 @@ function search(source: Source, explore: ExploreQuery, theme: string): string {
   for (const [column, values] of Object.entries(explore.filters)) {
     if (values.length) params.set(`f.${column}`, JSON.stringify(values))
   }
+  // 볼 내용(첫 「가용대수」 는 싣지 않음 — 기본 응답 그대로) · 기준일 · 단계 전환 거름(지금 탐색기 위젯 값).
+  if (question !== FIRST_QUESTION) params.set('question', question)
+  if (explore.asOf) params.set('as_of', explore.asOf)
+  if (explore.stages?.length) params.set('stages', JSON.stringify(explore.stages))
+  if (explore.schedule && explore.schedule !== '전체') params.set('schedule', explore.schedule)
+  if (explore.confirmations?.length) params.set('confirmations', JSON.stringify(explore.confirmations))
   params.set('theme', theme)
   return `?${params.toString()}`
 }
 
-export function viewKey(source: Source, explore: ExploreQuery, theme: string) {
-  return [SCREEN, 'view', { revision: source.revision, period: source.period, explore, theme }] as const
+const FIRST_QUESTION = '가용대수'
+
+export function viewKey(source: Source, explore: ExploreQuery, theme: string, question: string = FIRST_QUESTION) {
+  return [SCREEN, 'view', { revision: source.revision, period: source.period, explore, theme, question }] as const
 }
 
-export function useEquipmentView(source: Source, explore: ExploreQuery, theme: string, enabled: boolean) {
+export function useEquipmentView(source: Source, explore: ExploreQuery, theme: string, enabled: boolean, question: string = FIRST_QUESTION) {
   return useQuery({
-    queryKey: viewKey(source, explore, theme),
-    queryFn: () => getJson<ViewData>(`/views/available-equipment${search(source, explore, theme)}`),
+    queryKey: viewKey(source, explore, theme, question),
+    queryFn: () => getJson<ViewData>(`/views/available-equipment${search(source, explore, theme, question)}`),
     staleTime: RECHECK_MS,
     placeholderData: (previous) => previous,
     enabled,

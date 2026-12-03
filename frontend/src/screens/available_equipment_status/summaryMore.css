@@ -1,0 +1,14 @@
+/* Summary › Main 「Qual 일정」 · 「단계 전환」 몫 꼴 — 조건 카드의 이름 붙은 고르기(st.selectbox 「일정상태」)와 결과 상자 안 차례. */
+.eq-field {
+  display: grid;
+  gap: 2px;
+}
+.eq-field .eq-select {
+  width: 100%;
+  min-width: 0;
+}
+.eq-more {
+  display: grid;
+  gap: var(--capa-block-gap);
+  min-width: 0;
+}

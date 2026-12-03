@@ -64,7 +64,9 @@ export default function AvailableEquipmentStatus() {
   const [seen, setSeen] = useState<ReadonlySet<TabId>>(() => new Set([tab]))
   const [dialog, setDialog] = useState(false)
   const [dirty, setDirty] = useState<Record<TabId, boolean>>({ master: false, summary: false, preference: false })
-  const view = useEquipmentView(source, explore, theme, resolved)
+  // 볼 내용(Summary › Main 머리 줄 — 화면 값 칸)도 싣는다 — 서버는 고른 볼 내용의 결과만 짓는다.
+  const [question] = useScreenValue<string>(SCREEN, 'question', TEXT.questions[0])
+  const view = useEquipmentView(source, explore, theme, resolved, question)
   const data = view.data
   // 「Static 대비 일정」 은 따로 부른다 — 이 탭만 시뮬레이션 DB(Static · 소요대수)를 읽고 그 실패도 이 탭 안에서만 알린다.
   const [gapPicks, setGapPicks] = useScreenValue<GapPicks>(SCREEN, 'gap', GAP_EMPTY)

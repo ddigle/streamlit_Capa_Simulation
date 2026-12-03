@@ -16,6 +16,10 @@ export type Column = {
   auto?: boolean
   /** 칸 머리 풍선(숨은 데이터 안내 — UI-TXT-04). */
   help?: string
+  /** 가로로 밀어도 왼쪽에 붙는 칸(지금 column_config 의 pinned=True). */
+  pinned?: boolean
+  /** 자료에는 있으나 그리지 않는 칸(지금 column_config 의 None) — 그리는 쪽이 걷는다. */
+  hidden?: boolean
 }
 
 /** 표 CSV 자리 — 그 표를 낸 화면 값 창구(경로 · 질의, `/api/v1` 뒤)와 응답 `data` 안 표 자리(JSON Pointer). */

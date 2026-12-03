@@ -279,6 +279,21 @@
 .capa-table td[data-align='right'] {
   text-align: right;
 }
+/* 고정 칸(지금 column_config pinned=True) — 표를 가로로 밀어도 왼쪽에 붙는다. 밑 글이 비치지 않게 표 바탕을 깔고, 칸 글은 지금
+   glide 고정 칸처럼 흐린 글색이다. */
+.capa-table [data-pinned] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--capa-surface);
+}
+.capa-table td[data-pinned] {
+  color: var(--capa-text-muted);
+}
+.capa-table thead th[data-pinned] {
+  z-index: 2;
+  background: var(--st-dataframe-header-background-color);
+}
 .capa-table tbody td.capa-bar-cell {
   text-overflow: clip;
 }

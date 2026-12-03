@@ -1,0 +1,398 @@
+# Purpose: 가용설비 Main 「Qual 일정」 · 「단계 전환」 새 서버 덩이가 지금 탐색기와 같은지 본다.
+
+"""새 서버 `api.equipment_explore_views` — 지금 `equipment_explorer._render_result` ·
+`_transitions` 와 맞댄다.
+
+지문 대조(합성 표본)는 모듈 행이 없고 「오늘」 하나로만 돈다(전환이 모두 예정). 여기서는 모듈
+행 · 기준일로 완료 · 예정이 갈리는 작은 합성 마스터를 지금 화면 함수에 그대로 넣어(그리는 함수만
+받아 적음) 새 서버 덩이와 견준다 — 표(칸 차례 · 값 · 보이는 글) · 지표 다섯 · 그림 명세. 창구
+갈래(질의 `question` · 기준일 · 기간 거꾸로 · 꼴 틀린 값)는 합성 데모 fleet 사본
+(`test_web_available_equipment` 의 `app`)으로 본다.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+from datetime import date
+from typing import Any, Literal
+from urllib.parse import urlencode
+
+import pandas as pd
+import pytest
+import streamlit as st
+from test_web_available_equipment import _blocks, _call, app  # noqa: F401 — 창구 바탕(합성 fleet)
+from test_web_vega_charts import _named, _streamlit_marshalled
+
+from capa_simulation.api import equipment_explore_views as more
+from capa_simulation.components import equipment_explorer
+from capa_simulation.components.process_labels import ProcessLabels
+from capa_simulation.services.equipment_contract import (
+    empty_downtime_schedule,
+    empty_equipment_master,
+)
+
+PREFIX = "available_equipment_status@Summary"
+LABELS = ProcessLabels(version=1, labels={"Other": "표시-OT"})
+
+
+def _master() -> pd.DataFrame:
+    """모듈 두 행(EQ-MAIN 묶음 — 같은 날 입고, Qual 은 한 행만) · 신규 호기 EQ-QUAL · 기존 호기
+    둘(하나는 「Other」 공정 — 표시명이 있음)."""
+    equipment = empty_equipment_master()
+    rows = [
+        # (설비명, 공정소분류, Main 설비, 기존, 반입, Qual, Qual상태)
+        ("EQ-MOD-A", "Die Attach", "EQ-MAIN", "N", date(2026, 10, 1), date(2026, 10, 10), "계획"),
+        ("EQ-MOD-B", "Die Attach", "EQ-MAIN", "N", date(2026, 10, 1), None, None),
+        ("EQ-QUAL", "Die Attach", None, "N", date(2026, 10, 2), date(2026, 10, 9), "확정"),
+        ("EQ-OTHER", "Other", None, "N", date(2026, 9, 20), date(2026, 10, 3), "완료"),
+        ("EQ-OLD", "Die Attach", None, "Y", None, None, None),
+    ]
+    for index, (unit, process, parent, old, arrival, qual, state) in enumerate(rows):
+        equipment.loc[index] = {column: None for column in equipment.columns}
+        equipment.loc[index, ["설비명", "공정소분류", "공정구분", "투자구분", "공정대분류"]] = [
+            unit,
+            process,
+            "Line-A",
+            "양산",
+            "조립",
+        ]
+        equipment.loc[index, ["사용기준", "보관유무", "기존설비여부", "레이아웃표시"]] = [
+            "HBM",
+            "N",
+            old,
+            "N",
+        ]
+        equipment.loc[index, "Main 설비"] = parent
+        equipment.loc[index, "반입일정"] = arrival
+        equipment.loc[index, "Qual일정"] = qual
+        equipment.loc[index, "Qual상태"] = state
+    return equipment
+
+
+class _Drawn:
+    """지금 화면 함수가 그린 것 — 표(프레임 · 칸 차례 · 칸 설정) · 지표 · 그림 · 글."""
+
+    def __init__(self) -> None:
+        self.tables: list[dict[str, Any]] = []
+        self.metrics: list[dict[str, str]] = []
+        self.charts: list[Any] = []
+        self.texts: list[str] = []
+
+
+@pytest.fixture
+def drawn(monkeypatch: pytest.MonkeyPatch) -> _Drawn:
+    seen = _Drawn()
+
+    def table(data: Any, **kwargs: Any) -> None:
+        seen.tables.append({"frame": data, **kwargs})
+
+    monkeypatch.setattr(st, "dataframe", table)
+    monkeypatch.setattr(
+        st,
+        "metric",
+        lambda label, value, **_: seen.metrics.append({"label": label, "value": value}),
+    )
+    monkeypatch.setattr(st, "altair_chart", lambda chart, **_: seen.charts.append(chart))
+    monkeypatch.setattr(st, "markdown", lambda body, **_: seen.texts.append(str(body)))
+    monkeypatch.setattr(st, "caption", lambda body, **_: seen.texts.append(str(body)))
+    monkeypatch.setattr(equipment_explorer, "metric_row", lambda **_: contextlib.nullcontext())
+    return seen
+
+
+def _current(
+    question: str,
+    view: str,
+    expression: str,
+    *,
+    as_of: date,
+    query: dict[str, str] | None = None,
+    mode: str = "light",
+) -> None:
+    """지금 `_render_result` 를 그 볼 내용 · 보기 · 표현으로 부른다(거름은 질의 꼴 그대로)."""
+    from capa_simulation.api import figures
+
+    stages, schedule, confirmations = more.transition_picks(query or {})
+    shown = equipment_explorer._Shown(
+        question=question,
+        view=view,
+        filtered=_master(),
+        downtime=empty_downtime_schedule(),
+        baseline=pd.DataFrame(),
+        start=date(2026, 9, 1),
+        end=date(2026, 12, 31),
+        as_of=as_of,
+        uses_period=question == more.TRANSITION,
+        transition_stages=stages,
+        transition_schedule=schedule,
+        transition_confirmations=confirmations,
+        labels=LABELS,
+        today=as_of,
+        owner_tab=None,
+    )
+    picked: figures.Mode = "dark" if mode == "dark" else "light"
+    figures.build_in_mode(
+        picked, lambda: equipment_explorer._render_result(shown, expression=expression)
+    )
+
+
+def _ours(
+    question: str,
+    *,
+    as_of: date,
+    query: dict[str, str] | None = None,
+    mode: Literal["light", "dark"] = "light",
+) -> dict[str, Any]:
+    if question == more.QUAL:
+        return more.qual_blocks(
+            PREFIX, _master(), empty_downtime_schedule(), as_of=as_of, labels=LABELS, mode=mode
+        )
+    return more.transition_blocks(
+        PREFIX,
+        _master(),
+        {"question": question, **(query or {})},
+        start=date(2026, 9, 1),
+        end=date(2026, 12, 31),
+        as_of=as_of,
+        labels=LABELS,
+        mode=mode,
+    )
+
+
+def _texts(table: dict[str, Any]) -> list[list[str]]:
+    return [[cell["text"] for cell in row] for row in table["rows"]]
+
+
+def _frame_texts(frame: pd.DataFrame) -> list[list[str]]:
+    """지금 표 칸의 보이는 글 — 날짜는 YYYY-MM-DD(칸 설정), 빈 칸은 빈 글(placeholder), 수는
+    기본 꼴."""
+    from capa_simulation.api.cell_text import dataframe_default_number
+
+    def text(value: Any) -> str:
+        if value is None or (not isinstance(value, str) and pd.isna(value)):
+            return ""
+        if hasattr(value, "strftime"):
+            return value.strftime("%Y-%m-%d")
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return dataframe_default_number(value)
+        return str(value)
+
+    return [[text(value) for value in row] for row in frame.itertuples(index=False, name=None)]
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_the_qual_unit_list_counts_and_chart_are_what_the_current_result_box_draws(
+    drawn: _Drawn, mode: Literal["light", "dark"]
+) -> None:
+    ours = _ours(more.QUAL, as_of=date(2026, 10, 6), mode=mode)
+    assert ours[f"{PREFIX}/qual.heading"] == {"items": ["#### Qual 일정 · 2026-10-06"]}
+
+    _current(more.QUAL, "호기 목록", "표", as_of=date(2026, 10, 6), mode=mode)
+    (listed,) = drawn.tables
+    # 지금 표는 칸 차례(column_order)만 보인다 — 모듈 행이 있어 「Main 설비」 가 설비명 옆에 선다.
+    order = listed["column_order"]
+    assert order == ["설비명", "Main 설비", "공정소분류", "Qual일정", "Qual상태", "상태"]
+    table = ours[f"{PREFIX}/qual.table"]
+    assert [column["name"] for column in table["columns"]] == order
+    assert _texts(table) == _frame_texts(listed["frame"].loc[:, order])
+    # Qual일정이 빈 모듈 형제(EQ-MOD-B) · 기존 호기는 목록에 없다. 공정 칸 글만 표시명이다.
+    assert [row[0]["text"] for row in table["rows"]] == ["EQ-OTHER", "EQ-QUAL", "EQ-MOD-A"]
+    assert {row[2]["text"] for row in table["rows"]} == {"표시-OT", "Die Attach"}
+
+    drawn.tables.clear()
+    _current(more.QUAL, "Qual상태 분포", "표", as_of=date(2026, 10, 6), mode=mode)
+    (counts,) = drawn.tables
+    assert _texts(ours[f"{PREFIX}/qual.counts"]) == _frame_texts(counts["frame"])
+    # 고정 지분은 거르기 전에 매긴다 — Qual 이 한 행뿐인 모듈 묶음은 0.5대.
+    assert _texts(ours[f"{PREFIX}/qual.counts"]) == [
+        ["계획", "0.5"],
+        ["확정", "1"],
+        ["완료", "1"],
+        ["지연", "0"],
+    ]
+
+    _current(more.QUAL, "Qual상태 분포", "차트", as_of=date(2026, 10, 6), mode=mode)
+    (chart,) = drawn.charts
+    theirs, names = _streamlit_marshalled(chart)
+    figure = ours[f"{PREFIX}/qual.figure"]
+    assert _named(figure["spec"], list(figure["datasets"])) == _named(theirs, names)
+    assert figure["chart"]["theme"] == mode
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_transitions_split_done_from_planned_by_the_day_and_fold_module_rows(
+    drawn: _Drawn, mode: Literal["light", "dark"]
+) -> None:
+    for as_of, done, planned in (
+        (date(2026, 10, 6), "4건", "2건"),
+        (date(2026, 10, 11), "6건", "0건"),
+    ):
+        drawn.__init__()  # type: ignore[misc]
+        ours = _ours(more.TRANSITION, as_of=as_of, mode=mode)
+        _current(more.TRANSITION, "단계별 건수", "표", as_of=as_of, mode=mode)
+        assert ours[f"{PREFIX}/transition.metrics"]["items"] == drawn.metrics
+        values = {item["label"]: item["value"] for item in drawn.metrics}
+        # 모듈 두 행이 같은 날 입고 = 설비 한 대의 전환 한 건(입고 셋 · Qual 셋 — 모듈 Qual 은
+        # 한 행).
+        assert values["전환 일정"] == "6건" and values["대상 설비"] == "3대"
+        assert (values["완료"], values["예정"]) == (done, planned)
+        (summary,) = drawn.tables
+        assert _texts(ours[f"{PREFIX}/transition.summary"]) == _frame_texts(summary["frame"])
+        assert ours[f"{PREFIX}/transition.heading"] == {
+            "items": [f"#### 단계 전환 · 2026-09-01 ~ 2026-12-31 · 기준일 {as_of:%Y-%m-%d}"]
+        }
+
+        drawn.__init__()  # type: ignore[misc]
+        _current(more.TRANSITION, "단계별 건수", "차트", as_of=as_of, mode=mode)
+        (chart,) = drawn.charts
+        theirs, names = _streamlit_marshalled(chart)
+        figure = ours[f"{PREFIX}/transition.figure"]
+        assert _named(figure["spec"], list(figure["datasets"])) == _named(theirs, names)
+
+        drawn.__init__()  # type: ignore[misc]
+        _current(more.TRANSITION, "전환 일정 목록", "표", as_of=as_of, mode=mode)
+        (events,) = drawn.tables
+        table = ours[f"{PREFIX}/transition.list"]
+        frame = events["frame"]
+        assert [column["name"] for column in table["columns"]] == [
+            str(name) for name in frame.columns
+        ]
+        assert _texts(table) == _frame_texts(frame)
+        # 모듈 행이 있어 설비키는 「설비」 칸으로 보이고, 설비명은 고정 칸이다(지금 column_config).
+        config = events["column_config"]
+        by_name = {column["name"]: column for column in table["columns"]}
+        assert config["설비키"] is not None and by_name["설비키"]["label"] == "설비"
+        assert not by_name["설비키"].get("hidden")
+        assert by_name["설비명"].get("pinned") is True
+        assert {row[2]["text"] for row in table["rows"]} == {"표시-OT", "Die Attach"}
+
+
+def test_transition_filters_follow_the_current_order_and_hide_the_unit_key_without_modules(
+    drawn: _Drawn,
+) -> None:
+    query = {
+        "schedule": "예정",
+        "stages": json.dumps(["Qual", "입고"]),
+        "confirmations": json.dumps(["계획"]),
+    }
+    ours = _ours(more.TRANSITION, as_of=date(2026, 10, 6), query=query)
+    _current(more.TRANSITION, "전환 일정 목록", "표", as_of=date(2026, 10, 6), query=query)
+    (events,) = drawn.tables
+    table = ours[f"{PREFIX}/transition.list"]
+    assert _texts(table) == _frame_texts(events["frame"])
+    # Qual상태 를 고르면 Qual 전환만 남는다 — 계획인 모듈 행 하나(설비키 = EQ-MAIN).
+    assert [row[0]["text"] for row in table["rows"]] == ["EQ-MOD-A"]
+    assert more.transition_filter_items(query) == [
+        "전환단계: Qual, 입고",
+        "Qual상태: 계획",
+        "일정상태: 예정",
+    ]
+
+    # 모듈 행이 없는 결과는 설비키 칸을 숨긴다(자료에는 남김 — 지금 column_config None).
+    plain = _ours(
+        more.TRANSITION,
+        as_of=date(2026, 10, 6),
+        query={"stages": json.dumps(["Qual"]), "confirmations": json.dumps(["완료"])},
+    )
+    by_name = {column["name"]: column for column in plain[f"{PREFIX}/transition.list"]["columns"]}
+    assert by_name["설비키"].get("hidden") is True
+
+    # 맞는 전환이 없으면 제목 뒤 빈 줄 하나(표 · 지표 · 그림 없음).
+    empty = _ours(more.TRANSITION, as_of=date(2026, 10, 11), query={"schedule": "예정"})
+    assert empty[f"{PREFIX}/transition.empty"] == {"items": [more.TRANSITION_EMPTY_TEXT]}
+    assert not [name for name in empty if name.endswith(("list", "metrics", "summary", "figure"))]
+    drawn.__init__()  # type: ignore[misc]
+    _current(
+        more.TRANSITION, "단계별 건수", "차트", as_of=date(2026, 10, 11), query={"schedule": "예정"}
+    )
+    assert more.TRANSITION_EMPTY_TEXT in drawn.texts and not drawn.metrics
+
+
+def test_bad_filter_values_are_refused_or_dropped() -> None:
+    with pytest.raises(more.ExploreError):
+        more.transition_picks({"schedule": "언젠가"})
+    with pytest.raises(more.ExploreError):
+        more.transition_picks({"stages": "Qual"})
+    with pytest.raises(more.ExploreError):
+        more.as_of_day({"as_of": "2026-13-01"}, date(2026, 10, 6))
+    # 고를 수 없는 값은 버린다(지금 multiselect 는 선택지 밖 값을 두지 않음).
+    assert more.transition_picks({"stages": json.dumps(["Qual", "없는 단계"])})[0] == ("Qual",)
+    assert more.as_of_day({}, date(2026, 10, 6)) == date(2026, 10, 6)
+
+
+# --------------------------------------------------------------------------- 창구 갈래
+@pytest.fixture
+def served(app: Any) -> Any:  # noqa: F811
+    return app
+
+
+def _q(**params: str) -> str:
+    return "?" + urlencode(params)
+
+
+def test_the_view_builds_the_asked_question_only_and_keeps_the_default_answer(served: Any) -> None:
+    view_app = served
+    plain = _blocks(view_app)
+    assert f"{PREFIX}/weekly.heading" in plain
+    assert not [name for name in plain if "/qual." in name or "/transition." in name]
+    card = plain[f"{PREFIX}/card"]
+    # 카드 재료 — 기준일 칸(처음 값 오늘 · 지금 date_field 범위 오늘 앞뒤 십 년) · 단계 전환
+    # 거름 칸 셋.
+    assert card["as_of"]["label"] == "기준일" and card["as_of"]["value"] == card["as_of"]["default"]
+    assert card["as_of"]["min"] < card["as_of"]["value"] < card["as_of"]["max"]
+    assert [field["label"] for field in card["transition"]["fields"]] == [
+        "전환단계",
+        "일정상태",
+        "Qual상태",
+    ]
+
+    qual = _blocks(view_app, _q(question="Qual 일정", as_of="2026-12-31"))
+    assert qual[f"{PREFIX}/qual.heading"] == {"items": ["#### Qual 일정 · 2026-12-31"]}
+    assert f"{PREFIX}/weekly.heading" not in qual
+    # 알림 차례는 가용대수와 같다(지금 화면 — 미확인은 호기 현황에서만).
+    assert qual[f"{PREFIX}/alerts"] == plain[f"{PREFIX}/alerts"]
+
+    # 거꾸로 된 조회기간은 기간을 쓰는 「단계 전환」 만 막는다(「Qual 일정」 은 기준일만 씀).
+    upside = {"start": "2027-02-01", "end": "2027-01-01"}
+    blocked = _blocks(view_app, _q(question="단계 전환", **upside))
+    assert blocked[f"{PREFIX}/error"] == {"items": ["시작일은 종료일보다 늦을 수 없습니다."]}
+    assert f"{PREFIX}/transition.heading" not in blocked
+    assert f"{PREFIX}/error" not in _blocks(view_app, _q(question="Qual 일정", **upside))
+
+    status, body = _call(
+        view_app, "GET", "/views/available-equipment" + _q(question="단계 전환", schedule="언젠가")
+    )
+    assert status == 422 and body["error"] == "bad_filter"
+    status, body = _call(view_app, "GET", "/views/available-equipment" + _q(as_of="2026-02-30"))
+    assert status == 422 and body["error"] == "bad_day"
+
+
+def test_the_filter_line_names_the_picked_process_as_its_box_shows_it(
+    served: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """카드 공정 상자의 보이는 글이 겹치면 「표시명 (원본)」 으로 가르고, 걸린 조건 줄도 그
+    글이다 — 값은 원본."""
+    from capa_simulation.api import static_capa_view
+
+    view_app = served
+    card = _blocks(view_app)[f"{PREFIX}/card"]
+    first, second = (item["value"] for item in card["processes"][:2])
+    # 둘째 공정의 표시명을 첫째 공정의 원본 이름으로 — 같은 글자 둘.
+    monkeypatch.setattr(
+        static_capa_view,
+        "process_labels",
+        lambda _db: ProcessLabels(version=1, labels={second: first}),
+    )
+    card = _blocks(view_app)[f"{PREFIX}/card"]
+    labels = {item["value"]: item["label"] for item in card["processes"]}
+    assert labels[first] == first and labels[second] == f"{first} ({second})"
+    picked = _blocks(
+        view_app, _q(question="단계 전환", processes=json.dumps([second]), schedule="예정")
+    )
+    assert picked[f"{PREFIX}/filters"]["items"] == [
+        f"공정소분류: {first} ({second})",
+        "일정상태: 예정",
+    ]
+    assert _blocks(view_app, _q(processes=json.dumps([first])))[f"{PREFIX}/filters"]["items"] == [
+        f"공정소분류: {first}"
+    ]

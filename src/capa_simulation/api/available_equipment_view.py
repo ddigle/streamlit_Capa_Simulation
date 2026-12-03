@@ -82,6 +82,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.components.equipment_scenario_management",
     "capa_simulation.components.equipment_data_workspace",
     "capa_simulation.components.equipment_explorer",
+    "capa_simulation.api.equipment_explore_views",
     "capa_simulation.components.availability_gap_panel",
     "capa_simulation.components.availability_gap_figure",
     "capa_simulation.components.availability_sheet_canvas",
@@ -617,12 +618,36 @@ def explore_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[
     filtered_baseline = (
         baseline.loc[baseline["공정"].isin(processes)].copy() if processes else baseline
     )
-    active = [f"{name}: {', '.join(values)}" for name, values in picked.items() if values]
+    # 걸린 조건 줄 — 공정은 고른 상자와 같은 글자(겹치면 「표시명 (원본)」). 이 화면 공정 칸은
+    # 카드 안 상자라(머리 띠 공정 칩이 말하지 않음 — 가정 C5) 지금 탐색기의 카드 상자 판처럼 적는다.
+    active = [f"공정소분류: {', '.join(map(process_format, processes))}"] if processes else []
+    active += [f"{name}: {', '.join(values)}" for name, values in picked.items() if values]
     out: dict[str, Any] = {
         f"{SUMMARY}/card": card,
         f"{SUMMARY}/filters": {"items": active},
         f"{SUMMARY}/alerts.units": unit_notes(opened, equipment),
     }
+    # 기준일 · 단계 전환 거름 칸(카드)과 볼 내용 「Qual 일정」 · 「단계 전환」(질의 `question`).
+    from capa_simulation.api import equipment_explore_views as more
+
+    try:
+        asked = more.explore(
+            SUMMARY,
+            query,
+            "dark" if mode == "dark" else "light",
+            today=opened.today,
+            labels=labels,
+            card=card,
+            active=active,
+            filtered=filtered,
+            downtime=filtered_downtime,
+            start=start,
+            end=end,
+        )
+    except more.ExploreError as error:
+        raise ViewError(422, error.code, error.message) from error
+    if asked is not None:
+        return {**out, **asked}
     if start > end:
         out[f"{SUMMARY}/error"] = {"items": [PERIOD_ERROR]}
         return out
