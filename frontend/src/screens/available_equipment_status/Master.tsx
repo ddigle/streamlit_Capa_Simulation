@@ -76,11 +76,18 @@ function failure(error: unknown): string {
   return error instanceof ApiError ? (error.detail ?? MT.failed) : MT.failed
 }
 
-type Opened = DraftPayload & { saveHelp?: string; result?: { kind: FlashKind; text: string } | null }
+export type Opened = DraftPayload & { saveHelp?: string; result?: { kind: FlashKind; text: string } | null }
 type SaveResult = { kind: FlashKind; text: string }
 // 쌍을 새 리비전으로 옮긴 제 저장 뒤 다시 선 표가 이어 받는 저장 결과 글(저장 구획 단추 아래 한 줄 — 쌍이 바뀌면 이 표를 새 쌍으로
 // 다시 세운다). 다시 선 표가 한 번 읽고 걷는다.
 const CARRIED_RESULT = 'master.carriedResult'
+
+/** 편집본 전체 답을 들이고 그 답이 한 번 싣는 결과 글(표 밖이 표의 되돌리기를 비움 — 서버가 꺼내 비운 것)을 알림창에 넣는다.
+ *  알림 줄마다 id 가 달라 같은 회차의 다른 결과 글(저장 거절 등)을 덮지 않는다. */
+export function adoptWithResult(payload: Opened, adopt: (payload: Opened) => void): void {
+  adopt(payload)
+  if (payload.result) flash(payload.result.text, payload.result.kind)
+}
 
 /** 제 저장 뒤 — 쌍을 옮기는 저장(follow)이면 결과 글을 다시 설 표에 넘기고 쌍을 먼저 옮긴다(그 질의 낡힘이 다시 받는 보기 ·
  *  껍데기가 새 쌍으로 간다 — 옛 쌍으로 먼저 받으면 방금 저장한 최신을 낡음으로 세어 EQ-19 가 선다). 아니면 공용 저장본을 읽는
@@ -425,18 +432,18 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       const kind: FlashKind = answer.saved ? 'success' : (answer.kind ?? 'info')
       setResult({ kind, text: answer.message })
       flash(answer.message, kind)
-      if (!answer.saved && answer.view) adopt(answer.view)
+      if (!answer.saved && answer.view) adoptWithResult(answer.view, adopt)
       // 저장하지 않은 답이 새 편집본을 싣는 때 — 이 누름이 남의 저장을 처음 알아채 다시 연 표(버림 알림)이거나, FAB 만 썼다. 어느
       // 쪽이든 저장본이 바뀌었다 — 껍데기 설비 줄(공식 vN) · 다른 화면도 다시 받게 한다(지금 앱은 그 회차에 사이드바를 새로 그린다).
       if (!answer.saved && !answer.equipmentSaved && answer.draft) {
-        adopt(answer.draft)
+        adoptWithResult(answer.draft, adopt)
         setTableEpoch((value) => value + 1)
         void invalidateSharedData(queryClient)
       }
       // FAB 만 거부되고 설비 쪽은 썼다 — 표 · 쌍 · 다른 화면은 저장에 성공한 것과 같다(Space 「배치 저장」 과 같은 길).
       if ((answer.saved || answer.equipmentSaved) && answer.draft) {
         const reopened = answer.draft
-        adopt(reopened)
+        adoptWithResult(reopened, adopt)
         setTableEpoch((value) => value + 1)
         setNote('')
         // 저장 뒤 상세 id 를 새 저장본 id 로(새 호기 n:X → s:X — 지금 save_id_map).
