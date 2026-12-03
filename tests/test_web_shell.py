@@ -205,7 +205,7 @@ def test_guide_opens_the_howto_board_of_the_page_guide(app: Any, tmp_path: Path)
         "width": page_guide.GUIDE_WINDOW_WIDTH,
     }
     called = {
-        path.stem: keyword.value.value
+        path.stem: str(keyword.value.value)
         for path in sorted((PROJECT_ROOT / "app_pages").glob("*.py"))
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "render_page_guide"
