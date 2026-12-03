@@ -1,4 +1,4 @@
-// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 4aaeabf3b43efb2e
+// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 5b869e47c4f24e7a
 export const TOKENS = {
   "palettes": {
     "light": {
@@ -568,8 +568,14 @@ export const TOKENS = {
     }
   },
   "buttonSurface": {
-    "light": "#FFFFFF",
-    "dark": "#1A1A1E"
+    "light": {
+      "main": "#FFFFFF",
+      "sidebar": "#FFFFFF"
+    },
+    "dark": {
+      "main": "#1A1A1E",
+      "sidebar": "#212127"
+    }
   },
   "streamlitType": {
     "font": "\"Source Sans\", sans-serif",

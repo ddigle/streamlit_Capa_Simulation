@@ -1,4 +1,4 @@
-/* 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 4aaeabf3b43efb2e */
+/* 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 5b869e47c4f24e7a */
 :root {
   --capa-bar-corner-radius-medium: 5px;
   --capa-bar-corner-radius-narrow: 3px;
@@ -307,6 +307,7 @@
   --st-yellow-text-color: #6B3105;
   --st-red-text-color: #9D1432;
   --st-button-background-color: #FFFFFF;
+  --st-sidebar-button-background-color: #FFFFFF;
 }
 :root[data-theme="dark"] {
   --capa-accent: #2DD4BF;
@@ -511,4 +512,5 @@
   --st-yellow-text-color: #F8DABF;
   --st-red-text-color: #FDBBC5;
   --st-button-background-color: #1A1A1E;
+  --st-sidebar-button-background-color: #212127;
 }

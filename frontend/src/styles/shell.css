@@ -203,6 +203,8 @@ a.capa-button {
 /* ---------------------------------------------------------------- 사이드바 */
 .capa-sidebar {
   --capa-segment-background: var(--st-sidebar-background-color);
+  /* 사이드바 안 secondary 단추 바탕은 사이드바 값(지금 Streamlit 사이드바 테마 — 공용 토큰 R1). */
+  --st-button-background-color: var(--st-sidebar-button-background-color);
   display: flex;
   flex-direction: column;
   gap: 8px;

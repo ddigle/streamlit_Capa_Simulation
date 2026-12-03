@@ -20,7 +20,7 @@
 밝은 테마는 HSL 명도 15% 어둡게, 어두운 테마는 15% 밝게 해 글자색으로 쓴다(어느 파일에도 값이
 없다 — `tests/test_design_tokens.py` 의 같은 셈). 새 화면은 그 값을 `--st-<슬롯>-text-color`
 로 받는다. 단추 바탕은 바탕색 명도를 올린 값(`BUTTON_SURFACE_SHIFT` — 실측)이고
-`--st-button-background-color` 로 받는다.
+`--st-button-background-color`(본문) · `--st-sidebar-button-background-color`(사이드바)로 받는다.
 
 생성물(`frontend/src/tokens/gen/` — 손대지 않음):
 
@@ -122,11 +122,12 @@ THEME_TABLES: tuple[tuple[tuple[str, ...], str, str], ...] = (
 # 배지 · 알림 색 슬롯(`tests/test_design_tokens.py` `BADGE_COLOR_SLOTS` 와 같은 다섯).
 BADGE_SLOTS: tuple[str, ...] = ("green", "blue", "orange", "yellow", "red")
 BADGE_SHIFT: Mapping[str, float] = {"light": -0.15, "dark": 0.15}
-# 본문 secondary 단추(st.button · 팝오버 단추 · 내려받기 단추) 바탕 — Streamlit 1.63 이 테마
-# 바탕색에서 짓는 값(설정에 없음). 머리 없는 Chrome 실측(R1): 밝게 #FFFFFF · 어둡게
-# rgb(26, 26, 30) — 바탕색(backgroundColor) HSL 명도 +0.03 과 같다(밝게는 1 로 잘려 흰색).
-# → `--st-button-background-color`
-BUTTON_SURFACE_SHIFT: float = 0.03
+# secondary 단추(st.button · 팝오버 단추 · 내려받기 단추) 바탕 — Streamlit 1.63 이 테마
+# 바탕색에서 짓는 값(설정에 없음). 머리 없는 Chrome 실측(R1): 본문은 밝게 #FFFFFF · 어둡게
+# rgb(26, 26, 30) — 바탕색(backgroundColor) HSL 명도 +0.03, 사이드바는 어둡게 rgb(33, 33, 39)
+# — 사이드바 바탕색 명도 +0.02 와 같다(밝게는 1 로 잘려 흰색).
+# → `--st-button-background-color` · `--st-sidebar-button-background-color`
+BUTTON_SURFACE_SHIFT: Mapping[str, float] = {"main": 0.03, "sidebar": 0.02}
 # 단위를 붙이는 설정 키 — Streamlit 이 px 로 읽는 맨 수.
 CONFIG_PX_KEYS = frozenset({"baseFontSize"})
 
@@ -353,8 +354,17 @@ def collect() -> dict[str, Any]:
         }
         for mode in ("light", "dark")
     }
+    sidebar_of = {"light": "sidebar", "dark": "darkSidebar"}
     button_surface = {
-        mode: shift_lightness(str(streamlit[mode]["backgroundColor"]), BUTTON_SURFACE_SHIFT)
+        mode: {
+            "main": shift_lightness(
+                str(streamlit[mode]["backgroundColor"]), BUTTON_SURFACE_SHIFT["main"]
+            ),
+            "sidebar": shift_lightness(
+                str(streamlit[sidebar_of[mode]]["backgroundColor"]),
+                BUTTON_SURFACE_SHIFT["sidebar"],
+            ),
+        }
         for mode in ("light", "dark")
     }
     return {
@@ -450,7 +460,9 @@ def css_sections(payload: Mapping[str, Any]) -> dict[str, list[tuple[str, str]]]
         pairs.extend(_theme_pairs("st-sidebar", payload["streamlit"][sidebar]))
         for slot, ink in payload["badgeInk"][mode].items():
             pairs.append((f"--st-{slot}-text-color", ink))
-        pairs.append(("--st-button-background-color", payload["buttonSurface"][mode]))
+        surface = payload["buttonSurface"][mode]
+        pairs.append(("--st-button-background-color", surface["main"]))
+        pairs.append(("--st-sidebar-button-background-color", surface["sidebar"]))
         modes[mode] = pairs
     return {"constants": constants, "light": modes["light"], "dark": modes["dark"]}
 
