@@ -380,20 +380,48 @@ def test_undo_over_an_import_with_an_unchanged_downtime_table_still_undoes(app: 
     assert kept["rows"][0][5] == "점검", "적용 전 편집은 편집본에 남는다"
 
 
+def _refused(app: Any, path: str, body: dict[str, Any]) -> dict[str, Any]:
+    """사용자가 고칠 거절은 200 + `refused`(넣지 않음) — 브라우저 콘솔에 요청 실패가 남지 않는다."""
+    status, reply = _call(app, "POST", path, body)
+    assert status == 200, reply
+    data: dict[str, Any] = reply["data"]
+    assert data["applied"] is False and "review" not in data, data
+    refused: dict[str, Any] = data["refused"]
+    return refused
+
+
 def test_import_refusals_say_the_screen_words(app: Any) -> None:
+    """사용자가 고칠 거절(둘 다 · 입력 없음 · 미리보기 거부 글)은 200 + `refused`, 꼴이 틀린
+    요청(없는 표)은 그대로 422 — 미리보기 · 넣기 모두."""
     draft = _open(app)
-    path = f"/equipment/drafts/{draft['draft_id']}/import/preview"
-    csv = base64.b64encode(b"a,b\n1,2\n").decode("ascii")
-    status, body = _call(app, "POST", path, {"target": "비가동 일정", "text": "x", "csv": csv})
-    assert status == 422 and body["message"] == equipment_tables.BOTH_INPUTS, body
-    status, body = _call(app, "POST", path, {"target": "비가동 일정", "text": "  "})
-    assert status == 422 and body["message"] == equipment_tables.NO_INPUT, body
-    status, body = _call(app, "POST", path, {"target": "없는 표", "text": "x"})
-    assert status == 422 and body["message"] == equipment_tables.BAD_TARGET, body
-    # 없는 설비명 — 지금 미리보기 거부 글(`read_downtime_clipboard`).
-    text = _paste_text([["NO-SUCH-UNIT", "고장", "2026-12-24", "", "", ""]])
-    status, body = _call(app, "POST", path, {"target": "비가동 일정", "text": text})
-    assert status == 422 and "NO-SUCH-UNIT" in body["message"], body
+    for leaf in ("preview", "apply"):
+        path = f"/equipment/drafts/{draft['draft_id']}/import/{leaf}"
+        csv = base64.b64encode(b"a,b\n1,2\n").decode("ascii")
+        refused = _refused(app, path, {"target": "비가동 일정", "text": "x", "csv": csv})
+        assert refused["message"] == equipment_tables.BOTH_INPUTS, refused
+        refused = _refused(app, path, {"target": "비가동 일정", "text": "  "})
+        assert refused["message"] == equipment_tables.NO_INPUT, refused
+        status, body = _call(app, "POST", path, {"target": "없는 표", "text": "x"})
+        assert status == 422 and body["message"] == equipment_tables.BAD_TARGET, body
+        # 없는 설비명 — 지금 미리보기 거부 글(`read_downtime_clipboard`).
+        text = _paste_text([["NO-SUCH-UNIT", "고장", "2026-12-24", "", "", ""]])
+        refused = _refused(app, path, {"target": "비가동 일정", "text": text, "token": "x"})
+        assert refused["code"] == "invalid" and "NO-SUCH-UNIT" in refused["message"], refused
+
+
+def test_an_out_of_range_location_refusal_keeps_its_tildes_as_plain_text(app: Any) -> None:
+    """범위 밖 동 · 층 거부(지금 `st.error` 마크다운 — 「C1\\~C5」 로 막아 물결표가 그대로 보인다)는
+    알림창이 그대로 그리는 맨 글이다 — 물결표 그대로 · 역빗금 없음."""
+    draft = _open(app)
+    table = _ok(app, "GET", f"/equipment/drafts/{draft['draft_id']}/tables/downtime")["table"]
+    unit = table["rows"][0][0]
+    refused = _refused(
+        app,
+        f"/equipment/drafts/{draft['draft_id']}/import/preview",
+        {"target": "설비 마스터", "text": f"설비명\t동\t층\n{unit}\tC9\t1F\n"},
+    )
+    assert "동은 C1~C5, 층은 1F~6F 범위여야 합니다" in refused["message"], refused
+    assert "\\" not in refused["message"], refused
 
 
 def test_a_changed_input_refreshes_the_review_instead_of_putting_the_old_one(app: Any) -> None:
@@ -776,3 +804,4 @@ def test_a_guard_keeps_the_allowed_change_and_tells_the_refusal_once(
         with pytest.raises(equipment_tables.TableError) as refused:
             equipment_tables._guard_frames(item, (baseline, current[1], current[2]))
     assert refused.value.status == 403
+

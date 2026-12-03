@@ -27,7 +27,8 @@
   세션 · 배치 잠금 · 가정 묶음 거절 · CSV 시나리오 주의(지금 `_review`), 넣기는
   `apply_import_review` 의 차례(통째 되돌리기 단계 하나 · 새로 든 설비명은 불러온 목록 맨 위 · 칸
   초안 비움). 붙여넣기와 CSV 를 함께 보내면 거절한다(지금 글). CSV 는 base64 로 받는다(50MB —
-  `CSV_UPLOAD_LIMIT_MB`).
+  `CSV_UPLOAD_LIMIT_MB`). 사용자가 고칠 거절(미리보기 거부 글 · 입력 없음 · 둘 다)은 200 +
+  `refused` 다(`IMPORT_REFUSALS` — 콘솔에 요청 실패가 남지 않게).
 - **양식 · 현재 데이터**(`GET /equipment/templates/{table}` · `GET /equipment/files`): 메뉴
   「엑셀·CSV」 의 양식 셋과 현재 데이터 셋(편집본이 있으면 편집본, 없으면 그 쌍의 저장본 — 지금
   `_render_current_data_downloads` 의 같은 바이트 · 같은 파일 이름 · 같은 「저장본과 같음 / 저장하지
@@ -119,6 +120,14 @@ STALE_TABLE: Final = (
 
 class TableError(DraftError):
     """이 갈래 창구의 거절(상태 · 코드 · 화면 글) — 편집본 창구와 같은 봉투로 낸다."""
+
+
+# 엑셀·CSV 미리보기 · 넣기에서 사용자가 고칠 수 있는 거절(입력 없음 · 둘 다 · 미리보기 거부
+# 글) — 200 과 함께 `refused` 로 낸다(시나리오 관리 쓰기 창구 `_posting` 과 같은 꼴). 화면이 그
+# 글을 알림창에 그리고 브라우저 콘솔에 「요청 실패」 가 남지 않는다 — 지금 팝업 거부는 콘솔에
+# 아무것도 남기지 않는다. 꼴이 틀린 요청(표 이름 · CSV 바이트 · 너무 큼 · JSON 아님)과 등급 ·
+# 편집본 거절은 그대로 4xx 다.
+IMPORT_REFUSALS: Final = frozenset({"invalid", "no_input", "both_inputs"})
 
 
 @dataclass
@@ -889,6 +898,27 @@ def _review_payload(review: ImportReview, token: str) -> dict[str, Any]:
     }
 
 
+def _refusable(
+    work: Callable[[EquipmentDraft, Mapping[str, Any]], dict[str, Any]],
+) -> Callable[[EquipmentDraft, Mapping[str, Any]], dict[str, Any]]:
+    """미리보기 · 넣기의 사용자가 고칠 수 있는 거절(`IMPORT_REFUSALS`)을 200 + `refused` 로 바꾼다
+    (넣지 않았다 — `applied` 거짓)."""
+
+    def run(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
+        try:
+            return work(item, body)
+        except TableError as error:
+            if error.code not in IMPORT_REFUSALS:
+                raise
+            return {
+                "applied": False,
+                "refused": {"code": error.code, "message": error.message, "status": error.status},
+            }
+
+    run.__name__ = work.__name__
+    return run
+
+
 def preview(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
 
@@ -1318,12 +1348,12 @@ ROUTES: Final[tuple[Route, ...]] = (
     ),
     Route(
         "/equipment/drafts/{draft_id}/import/preview",
-        _route(preview, limit=_import_limit),
+        _route(_refusable(preview), limit=_import_limit),
         methods=["POST"],
     ),
     Route(
         "/equipment/drafts/{draft_id}/import/apply",
-        _route(apply_import, limit=_import_limit),
+        _route(_refusable(apply_import), limit=_import_limit),
         methods=["POST"],
     ),
     Route("/equipment/templates/{table}", template_route, methods=["GET"]),

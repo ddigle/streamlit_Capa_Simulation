@@ -82,7 +82,16 @@ export type ImportReview = {
   notices: AlertNote[]
 }
 
-export type ImportReply = { applied: boolean; review?: ImportReview; message?: string; notices?: AlertNote[]; draft?: unknown }
+/** 미리보기 · 넣기 답 — 사용자가 고칠 거절(미리보기 거부 글 · 입력 없음 · 둘 다)은 200 + `refused`(콘솔에 요청 실패가 남지 않게 —
+ *  지금 팝업 거부처럼). */
+export type ImportReply = {
+  applied: boolean
+  review?: ImportReview
+  message?: string
+  notices?: AlertNote[]
+  draft?: unknown
+  refused?: { code: string; message: string; status: number }
+}
 
 export type ImportInput = { target: string; text: string; csv: string | null; file_name: string | null; paste_layout: boolean }
 

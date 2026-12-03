@@ -452,10 +452,13 @@ def test_the_locked_paste_check_takes_new_units_and_unchanged_layout_cells(tmp_p
     reason = api.read(draft)["grid"]["lockReasons"]["layout"]
 
     def paste(frame: pd.DataFrame) -> tuple[int, dict[str, Any]]:
+        """(상태, 답) — 미리보기 거부는 200 + `refused`(콘솔 없음)라 거부 글을 답 자리로 올린다."""
         status, reply = api.preview(draft, _tsv(frame))
-        if status != 200:
+        refused = reply.get("refused") if status == 200 else None
+        if refused is not None:
             # 알림창이 그대로 그리는 맨 글 — 마크다운 막음 역빗금이 남지 않는다.
-            assert "\\" not in str(reply.get("message")), reply
+            assert "\\" not in str(refused.get("message")), reply
+            return int(refused["status"]), refused
         return status, reply
 
     same = saved.loc[saved["설비명"].eq("EQ-02")]

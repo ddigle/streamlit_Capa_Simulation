@@ -99,6 +99,12 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
     try {
       const body = await input()
       const reply = put && review ? await applyImport(draftId, body, review.token) : await previewImport(draftId, body)
+      if (reply.refused) {
+        // 미리보기 거부 — 미리보기를 걷고 거부 글은 알림창 · Alarm(지금 팝업의 거부 · 콘솔 없음).
+        setReview(null)
+        tellError(reply.refused.message)
+        return
+      }
       if (reply.applied) {
         tell(reply.notices)
         props.onApplied(reply.draft)
