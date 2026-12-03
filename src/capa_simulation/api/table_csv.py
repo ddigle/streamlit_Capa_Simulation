@@ -8,18 +8,19 @@
 BOM · 줄 끝 LF, 쉼표 · 큰따옴표 · 줄바꿈이 든 칸만 큰따옴표로 싸고 안 큰따옴표는 둘로, 파일 이름
 `<UTC 시각 분까지>_export.csv`, 지금 정렬 차례). 값 글은 Streamlit 이 칸 값을 글로 바꾸는 꼴과
 같다 — 빈 값 · NaN · NaT 는 빈칸, 참거짓은 `true` · `false`, 수는 JS 수 글(`1e+21` · `1e-7` ·
-`-0`), 시각은 `YYYY-MM-DDTHH:mm:ss.SSS`(`DatetimeColumn` 꼴 설정과 상관없음), 날은 `YYYY-MM-DD`(견본
-화면에서 받은 파일과 바이트 대조 — 7차 table-csv). 시각 칸에 `DateColumn` 을 건 표(설비 조회
-`_table` 의 날짜 칸 · 전환일)는 Streamlit 이 칸 설정 갈래를 Arrow 형보다 앞세워 date 칸으로 내보내므로
-`YYYY-MM-DD` 다(`offer(dates=…)` — 지금 앱에서 받은 호기 목록 · 전환 일정 목록 파일과 대조).
+`-0`), 시각은 `YYYY-MM-DDTHH:mm:ss.SSS`(`DatetimeColumn` 꼴 설정과 상관없음), 날은
+`YYYY-MM-DD`(견본 화면에서 받은 파일과 바이트 대조 — 7차 table-csv). 시각 칸에 `DateColumn` 을
+건 표(설비 조회 `_table` 의 날짜 칸 · 전환일)는 Streamlit 이 칸 설정 갈래를 Arrow 형보다 앞세워
+date 칸으로 내보내므로 `YYYY-MM-DD` 다(`offer(dates=…)` — 지금 앱에서 받은 호기 목록 · 전환 일정
+목록 파일과 대조).
 
 - **원본 프레임 잡기** — 화면 값 창구가 표 덩이를 지을 때 `offer` 로 그 프레임(지금 앱이
   `st.dataframe` 에 넘기는 것)을 건넨다. 덩이가 숨긴 칸(`hidden` — 지금 `column_config` 의
-  `None`)은 프레임에서 뺀다 — 지금 내려받기는 보이는 칸만 낸다. 덩이에는 내려받기를 세우나(`csv` — 참 · 거짓, 화면 등급)만
-  더하고(칸 · 줄 · 지문은 그대로), 이 창구가 같은 머리(탭 표지 · 설비 쌍 · 「이 등급으로 보기」)로
-  화면 값 창구를 다시 부른 요청에서만 프레임을 잡아 그 덩이에 잡은 번호(`__csv`)를 단다. 화면
-  창구 요청(`client.getJson`)이 `csv: true` 덩이를 그 응답 주소 · 자리(JSON Pointer)로 바꿔 표가
-  막대에 내려받기를 세운다.
+  `None`)은 프레임에서 뺀다 — 지금 내려받기는 보이는 칸만 낸다. 덩이에는 내려받기를
+  세우나(`csv` — 참 · 거짓, 화면 등급)만 더하고(칸 · 줄 · 지문은 그대로), 이 창구가 같은
+  머리(탭 표지 · 설비 쌍 · 「이 등급으로 보기」)로 화면 값 창구를 다시 부른 요청에서만 프레임을
+  잡아 그 덩이에 잡은 번호(`__csv`)를 단다. 화면 창구 요청(`client.getJson`)이 `csv: true`
+  덩이를 그 응답 주소 · 자리(JSON Pointer)로 바꿔 표가 막대에 내려받기를 세운다.
 - **등급** — 설비 화면 표처럼 지금 앱이 등급 밖이면 막대의 내려받기를 감추는 표는
   `offer(action=…)` 로 그 동작을 적는다(`csv` 는 화면 등급 판정 `grades.allowed`). 이 창구가 화면
   등급으로 다시 보고(`write_gate.screen_refusal`) 막히면 403 — 실제 등급으로도 막혔으면 감사 한
@@ -304,11 +305,14 @@ async def table_csv_route(request: Request) -> Response:
 
     src = request.query_params.get("src", "")
     pointer = request.query_params.get("ptr", "")
+    # 창구 자신을 다시 부르지 않는다 — 퍼센트 부호로 쓴 주소(`/%74ables/csv`)도 `_again` 이 푼
+    # 경로로 보므로 푼 경로로 견주고, 이미 잡는 중인 요청(겹친 다시 부름)도 거절한다.
     if (
         not src.startswith("/")
         or src.startswith("//")
         or len(src) > SRC_LIMIT
-        or src.split("?", 1)[0].startswith(PATH)
+        or unquote(src.split("?", 1)[0]).startswith(PATH)
+        or _CAPTURE.get() is not None
         or not pointer.startswith("/")
     ):
         return refusal(422, "bad_table", "표 자리가 아닙니다.")

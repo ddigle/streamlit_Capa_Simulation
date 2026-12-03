@@ -121,8 +121,8 @@ def test_the_file_bytes_match_a_streamlit_download() -> None:
 def test_a_date_column_over_timestamps_reads_as_the_day() -> None:
     """시각 칸에 `DateColumn` 을 건 표(지금 설비 조회 `_table` · 전환 일정 목록)는 Streamlit 이 date
     칸으로 내보내 날만 쓴다 — 지금 앱에서 받은 호기 목록 파일(7차 v-browser `cur-unit_list.csv`
-    「…,가용,2025-08-13,2025-08-27」 · 전환 일정 목록 「…,2026-12-02,…」)과 같은 꼴. 칸 설정 없는 시각
-    칸 · 빈 시각은 그대로다."""
+    「…,가용,2025-08-13,2025-08-27」 · 전환 일정 목록 「…,2026-12-02,…」)과 같은 꼴. 칸 설정
+    없는 시각 칸 · 빈 시각은 그대로다."""
     frame = pd.DataFrame(
         {
             "설비명": ["EQ-01", "EQ-02"],
@@ -131,11 +131,14 @@ def test_a_date_column_over_timestamps_reads_as_the_day() -> None:
             "시각": pd.to_datetime(pd.Series(["2026-12-04 09:30:15", None])),
         }
     )
-    assert csv_bytes(frame, dates=["반입일정", "Qual일정", "없는 칸"]) == (
-        "﻿설비명,반입일정,Qual일정,시각\n"
-        "EQ-01,2025-08-13,2025-08-27,2026-12-04T09:30:15.000\n"
-        "EQ-02,,2026-03-10,\n"
-    ).encode("utf-8")
+    assert (
+        csv_bytes(frame, dates=["반입일정", "Qual일정", "없는 칸"])
+        == (
+            "﻿설비명,반입일정,Qual일정,시각\n"
+            "EQ-01,2025-08-13,2025-08-27,2026-12-04T09:30:15.000\n"
+            "EQ-02,,2026-03-10,\n"
+        ).encode()
+    )
     ranged = pd.DataFrame({"날": pd.to_datetime(pd.Series(["2026-01-02"]))})
     assert csv_bytes(ranged, hide_index=False, dates=["날"]) == "﻿,날\n0,2026-01-02\n".encode()
 
@@ -245,11 +248,15 @@ def test_a_table_that_is_not_offered_or_not_there_is_refused(
     world: Any,  # noqa: F811 — 들인 픽스처
 ) -> None:
     """표 자리가 아니면 422, 없는 표 404, 프레임을 건네지 않은 덩이(알림 덩이) 409, 창구 자신을 다시
-    부르는 주소 422, 안쪽 창구의 거절은 그대로."""
+    부르는 주소 422(퍼센트 부호로 쓴 것도), 안쪽 창구의 거절은 그대로."""
     app, _repository = world
     assert _csv(app, "views/x", SCENARIOS)[0] == 422
     assert _csv(app, VIEW, "blocks")[0] == 422
     assert _csv(app, "/tables/csv?src=/x", SCENARIOS)[0] == 422
+    # 퍼센트 부호로 비켜 쓴 창구 자신도(푼 경로로 견줌 — 겹쳐 다시 부르지 않는다).
+    encoded = "/%74ables/csv?" + urlencode({"src": VIEW, "ptr": "/blocks"})
+    assert _csv(app, encoded, SCENARIOS)[0] == 422
+    assert _csv(app, "/%74ables%2Fcsv?src=/x", SCENARIOS)[0] == 422
     assert _csv(app, VIEW, "/blocks/없는 표")[0] == 404
     status, body = _csv(app, VIEW, "/blocks/scenario_management@설비 시나리오~1alerts")
     assert status == 409 and body["error"] == "no_frame"
@@ -347,8 +354,8 @@ def test_the_main_window_tables_export_from_the_manager(
             assert len(body["data"]["rows"]) == len(block["rows"])
             heads = [column["name"] for column in block["columns"] if not column.get("hidden")]
             assert body["data"]["head"] == "﻿" + ",".join(heads) + "\n"
-            # 날짜 칸(지금 DateColumn — 호기 목록 반입일정 · Qual일정, 전환 일정 목록 전환일)은 날만 —
-            # 화면 칸 글과 같다.
+            # 날짜 칸(지금 DateColumn — 호기 목록 반입일정 · Qual일정, 전환 일정 목록 전환일)은
+            # 날만 — 화면 칸 글과 같다.
             dated = {"unit.list": ("반입일정", "Qual일정"), "transition.list": ("전환일",)}
             parsed = list(csv.reader(io.StringIO("".join(body["data"]["rows"]))))
             shown_names = [column["name"] for column in block["columns"]]
