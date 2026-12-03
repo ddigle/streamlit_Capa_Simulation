@@ -270,12 +270,13 @@
 }
 
 /* 결과 상자(st.container(border=True)) · 제목 줄 */
-/* Summary › Main 결과 상자 — 지금 st.container(border=True): 바탕을 칠하지 않고(쪽 바탕 그대로 — 그림 바탕과 같은 색) 안 요소
-   사이는 세로 블록 틈 1rem(제목 줄 ↔ 그림 · 표 — 7차 반박 B7). */
+/* Summary › Main 결과 상자 — 지금 st.container(border=True): 바탕을 칠하지 않고(쪽 바탕 그대로 — 그림 바탕과 같은 색) 제목 줄 ↔
+   그림 · 표 사이를 띄운다. 틈 9px 는 지금 앱 실측(상자 위 ↔ 그림 · 표 위 56.6px — 제목 줄 높이가 지금 h4 칸보다 작아 블록 틈
+   1rem 에서 그만큼 뺌, 7차 반박 B7 · w7-fx7 b7probe). */
 .eq-result {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 9px;
   padding: 1rem;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
