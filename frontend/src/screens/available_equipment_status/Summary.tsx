@@ -4,6 +4,9 @@
 // 화면 값 칸(탭을 다녀와도 남음)에 둔다. 가용대수(주차별 추이 · 공정별 내역)는 화면 값 묶음 덩이, 호기 현황 · 비가동 호기는 따로 창구
 // 덩이(MainUnits)다. 주차 막대는 지금 앱 Altair 그림 그대로(서버가 Vega-Lite 명세를 짓고 VegaFigure 가 vega-embed 로 그림 — 끝 검토 R7 (가)).
 // 카드의 조회일 · 기준일은 고른 볼 내용 · 보기가 쓰는 칸만 선다(지금 uses_period · uses_as_of).
+// 화면 값 칸(탭을 다녀와도 남음)에 둔다. 옮긴 볼 내용은 가용대수(주차별 추이 · 공정별 내역 — 이 파일)와 Qual 일정 · 단계 전환
+// (SummaryMore.tsx)이고, 카드 칸은 볼 내용을 따른다(조회일 · 기준일 · 단계 전환 거름). 그림은 지금 앱 Altair 그림 그대로(서버가
+// Vega-Lite 명세를 짓고 VegaFigure 가 vega-embed 로 그림 — 끝 검토 R7 (가)).
 import { VegaFigure } from '../../charts/VegaFigure.tsx'
 import type { VegaPayload } from '../../charts/vegaTypes.ts'
 import type { TableBlock } from '../../api/types.ts'

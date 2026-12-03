@@ -6,7 +6,8 @@
   Space 창구와 같은 입구(`space_editor.open_session`). 고른 설비 시나리오 쌍을 브라우저가 들고 싣는
   일은 사이드바 「설비 시나리오」 줄 웨이브 몫이다(가정 — screens-equip 9-6).
 - **덩이**(지문 등록표 id): 탭마다 알림(`<화면>[@탭]/alerts` — 지금 화면이 그 탭을 그린 회차에 내는
-  상태 알림 차례 그대로), Summary › Main 의 주차 추이(제목 · 값 줄 · 자료 · 그림), Preference 의
+  상태 알림 차례 그대로), Summary › Main 의 주차 추이(제목 · 값 줄 · 자료 · 그림 — 볼 내용
+  「Qual 일정」 · 「단계 전환」 은 `equipment_explore_views`), Preference 의
   입력 비가동 표 · 버전 줄 · 저장 이력. 알림 글은 지금 함수의 글을 그대로 쓰고
   (`alerts.state_note`), 표 · 버전 줄도 지금 화면 함수(`manual_editor_frame` · `_history_frame` ·
   `profile_version_caption`)로 짓는다 — 화면 파일(`app_pages/`)은 부르지 않는다.
@@ -576,7 +577,9 @@ def _options(frame: pd.DataFrame, column: str) -> list[str]:
 
 
 def explore_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[str, Any]:
-    """Summary › Main(가용대수 — 주차별 추이 · 공정별 내역) 덩이와 조건 카드 재료."""
+    """Summary › Main(가용대수 — 주차별 추이 · 공정별 내역) 덩이와 조건 카드 재료. 질의
+    `question` 이 「Qual 일정」 · 「단계 전환」 이면 그 결과는 `equipment_explore_views.explore` 가
+    짓는다."""
     from capa_simulation.services.equipment_units import format_unit_count
     from capa_simulation.services.simulation_cache import get_weekly_equipment_availability
 

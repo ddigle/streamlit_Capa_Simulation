@@ -1265,11 +1265,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(두 앱 — worklog react-trial/w7-aeq-view-b/out/vb-h1-wl.json · vb-h1-nd.json · vb-h1-wd.json · vb-h1-nl.json, 좁은 창 표시명 · 탭 다녀옴 vb-h1-nd2.json · vb-h1-nl2.json, 스크립트 worklog react-trial/w7-aeq-view-b/tools/view_b.py · run_pair.sh, 그림 scratchpad react-trial/w7-aeq-view-b/vb-h1-*/) names · 서버 시험 tests/test_web_equipment_explore.py::test_the_filter_line_names_the_picked_process_as_its_box_shows_it",
+   "evidence": "브라우저 새 앱만(names · asof · keep 장면 — worklog react-trial/w7-aeq-view-b/out/vb-h1-wl.json · 좁은 창 vb-h1-nd2.json · vb-h1-nl2.json, 그림 scratchpad react-trial/w7-aeq-view-b/vb-h1-*/) · 서버 시험 tests/test_web_equipment_explore.py::test_the_filter_line_names_the_picked_process_as_its_box_shows_it(지금 unique_format_func 꼴)",
    "id": "test_equipment_explorer::test_a_display_name_equal_to_another_process_name_still_picks_the_right_process",
    "confidence": "하",
    "verdict": "통과",
-   "note": "통과 — 합성 표본의 공정 표시명(원본 Shipping Inspection → 「AVI」)이 다른 원본 공정 「AVI」 와 같은 글자다. 새 앱 조건 카드 공정소분류 선택지가 「AVI」 · 「AVI (Shipping Inspection)」 로 갈리고(서버가 지금 unique_format_func 로 지음), 「AVI (Shipping Inspection)」 를 고르면 질의 값 [\"Shipping Inspection\"] · 알약 · 걸린 조건 줄 「공정소분류: AVI (Shipping Inspection)」 · Qual 호기 목록은 DEMO-SHI 호기 7대, 「AVI」 를 고르면 [\"AVI\"] · DEMO-AVI 호기 18대(넓은 창 · 390px 창 밝게 · 어둡게 같음). 새 앱은 값으로 주고받아 같은 글자 둘이 다른 공정으로 돌아오지 않는다. 걸린 조건 줄의 공정 글은 7차 aeq-view-b 가 더함(카드 상자 판 — 가정 C5 · 이 화면은 공용 공정 칸을 따르지 않음)",
+   "note": "통과 — 합성 표본의 공정 표시명(원본 Shipping Inspection → 「AVI」)이 다른 원본 공정 「AVI」 와 같은 글자다. 새 앱 조건 카드 공정소분류 선택지가 「AVI」 · 「AVI (Shipping Inspection)」 로 갈리고(서버가 지금 unique_format_func 로 지음), 「AVI (Shipping Inspection)」 를 고르면 질의 값 [\"Shipping Inspection\"] · 알약 · 걸린 조건 줄 「공정소분류: AVI (Shipping Inspection)」 · Qual 호기 목록은 DEMO-SHI 호기 7대, 「AVI」 를 고르면 [\"AVI\"] · DEMO-AVI 호기 18대(넓은 창 · 390px 창 밝게 · 어둡게 같음). 새 앱은 값으로 주고받아 같은 글자 둘이 다른 공정으로 돌아오지 않는다(새 앱 장면 — 지금 앱 화면은 공용 공정 칸이라 같은 장면을 세우지 않음). 걸린 조건 줄의 공정 글은 7차 aeq-view-b 가 더함(카드 상자 판 — 가정 C5 의 변형 · 지금 앱 화면은 공정을 머리 띠 칩이 말해 이 줄에 적지 않음)",
    "sentence": "Streamlit 1.63 은 선택값을 **보이는 글자**로 주고받는다. `Other` 의 표시명이 원본 `Die Attach` 와 같으면 같은 글자 둘 중 첫째로 돌아와 엉뚱한 공정으로 걸렀다(병합 전 리뷰 재현). 겹친 선택지는 「표시명 (원본)」 으로 갈라 보인다."
   },
   {
@@ -1301,7 +1301,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(두 앱 — worklog react-trial/w7-aeq-view-b/out/vb-h1-wl.json · vb-h1-nd.json · vb-h1-wd.json · vb-h1-nl.json, 좁은 창 표시명 · 탭 다녀옴 vb-h1-nd2.json · vb-h1-nl2.json, 스크립트 worklog react-trial/w7-aeq-view-b/tools/view_b.py · run_pair.sh, 그림 scratchpad react-trial/w7-aeq-view-b/vb-h1-*/) main · 서버 시험 tests/test_web_equipment_explore.py::test_the_qual_unit_list_counts_and_chart_are_what_the_current_result_box_draws",
+   "evidence": "브라우저 두 앱(지금 앱 사본 · 새 앱 — main · wrap 장면, worklog react-trial/w7-aeq-view-b/out/vb-h1-wl.json · vb-h1-nd.json · vb-h1-wd.json · vb-h1-nl.json, 스크립트 worklog react-trial/w7-aeq-view-b/tools/view_b.py · run_pair.sh, 그림 scratchpad react-trial/w7-aeq-view-b/vb-h1-*/) · 서버 시험 tests/test_web_equipment_explore.py::test_the_qual_unit_list_counts_and_chart_are_what_the_current_result_box_draws",
    "id": "test_equipment_explorer::test_each_question_and_representation_replaces_the_previous_result",
    "confidence": "하",
    "verdict": "부분",
@@ -1364,20 +1364,20 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(두 앱 — worklog react-trial/w7-aeq-view-b/out/vb-h1-wl.json · vb-h1-nd.json · vb-h1-wd.json · vb-h1-nl.json, 좁은 창 표시명 · 탭 다녀옴 vb-h1-nd2.json · vb-h1-nl2.json, 스크립트 worklog react-trial/w7-aeq-view-b/tools/view_b.py · run_pair.sh, 그림 scratchpad react-trial/w7-aeq-view-b/vb-h1-*/) names · 서버 시험 tests/test_web_equipment_explore.py::test_the_qual_unit_list_counts_and_chart_are_what_the_current_result_box_draws(표시명 칸)",
+   "evidence": "브라우저 새 앱만(names · asof · keep 장면 — worklog react-trial/w7-aeq-view-b/out/vb-h1-wl.json · 좁은 창 vb-h1-nd2.json · vb-h1-nl2.json, 그림 scratchpad react-trial/w7-aeq-view-b/vb-h1-*/) · 서버 시험 tests/test_web_equipment_explore.py::test_the_qual_unit_list_counts_and_chart_are_what_the_current_result_box_draws(표시명 칸)",
    "id": "test_equipment_explorer::test_process_display_names_label_the_main_tab_but_values_stay_original",
    "confidence": "하",
    "verdict": "부분",
-   "note": "부분 — 표시명 공정(원본 Post Mold Cure → 「PMC」)을 카드에서 고르면 질의 값은 원본 [\"Post Mold Cure\"], 선택지는 보이는 글 차례, 걸린 조건 줄 「공정소분류: PMC」, Qual 일정 › 호기 목록 · 단계 전환 › 전환 일정 목록 · 가용대수 › 공정별 내역 표의 공정소분류 칸 글은 PMC 다. 비가동 호기(기준일 시점 · 그 달 전체) · 호기 현황(호기 목록 · 생애주기 그림 풍선)은 7차 aeq-view-a 몫 — 통합 트리에서 그 보기까지 다시 처분",
+   "note": "부분 — 새 앱에서 표시명 공정(원본 Post Mold Cure → 「PMC」)을 카드에서 고르면 질의 값은 원본 [\"Post Mold Cure\"], 선택지는 보이는 글 차례, 걸린 조건 줄 「공정소분류: PMC」, Qual 일정 › 호기 목록 · 단계 전환 › 전환 일정 목록 · 가용대수 › 공정별 내역 표의 공정소분류 칸 글은 PMC 다. 비가동 호기(기준일 시점 · 그 달 전체) · 호기 현황(호기 목록 · 생애주기 그림 풍선)은 7차 aeq-view-a 몫 — 통합 트리에서 그 보기까지 다시 처분",
    "sentence": "2026-10-10 사용자 결정 — 보이는 글자만 표시명이다. 선택값(세션)·거르는 값은 원본이다."
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(두 앱 — worklog react-trial/w7-aeq-view-b/out/vb-h1-wl.json · vb-h1-nd.json · vb-h1-wd.json · vb-h1-nl.json, 좁은 창 표시명 · 탭 다녀옴 vb-h1-nd2.json · vb-h1-nl2.json, 스크립트 worklog react-trial/w7-aeq-view-b/tools/view_b.py · run_pair.sh, 그림 scratchpad react-trial/w7-aeq-view-b/vb-h1-*/) main · asof · keep · 서버 시험 tests/test_web_equipment_explore.py::test_transitions_split_done_from_planned_by_the_day_and_fold_module_rows · tests/test_web_equipment_explore.py::test_transition_filters_follow_the_current_order_and_hide_the_unit_key_without_modules · 지문 transition.* 다섯",
+   "evidence": "브라우저 두 앱(지금 앱 사본 · 새 앱 — main · wrap 장면, worklog react-trial/w7-aeq-view-b/out/vb-h1-wl.json · vb-h1-nd.json · vb-h1-wd.json · vb-h1-nl.json, 스크립트 worklog react-trial/w7-aeq-view-b/tools/view_b.py · run_pair.sh, 그림 scratchpad react-trial/w7-aeq-view-b/vb-h1-*/) · 브라우저 새 앱만(names · asof · keep 장면 — worklog react-trial/w7-aeq-view-b/out/vb-h1-wl.json · 좁은 창 vb-h1-nd2.json · vb-h1-nl2.json, 그림 scratchpad react-trial/w7-aeq-view-b/vb-h1-*/) · 카드 · 고정 칸 worklog react-trial/w7-aeq-view-b/tools/card_pin.py(worklog react-trial/w7-aeq-view-b/out/cp-h1-wl2.json · cp-h1-wl.json · cp-h1-nl.json · cp-h1-nd.json — 카드 칸 차례는 두 앱 같음(공정소분류 상자 · 조회일 맨 날짜 칸 둘은 가정 C5 · 앞 판 그대로), 390px 밝게 · 어둡게 전환 일정 목록을 300px 밀어도 설비명 칸이 표 상자 왼쪽에 붙고 그 자리 맨 위 요소 · 바탕 불투명) · 서버 시험 tests/test_web_equipment_explore.py::test_transitions_split_done_from_planned_by_the_day_and_fold_module_rows · tests/test_web_equipment_explore.py::test_transition_filters_follow_the_current_order_and_hide_the_unit_key_without_modules · 지문 transition.* 다섯",
    "id": "test_equipment_explorer::test_stage_transitions_read_the_period_and_split_done_from_planned_by_the_day",
    "confidence": "하",
    "verdict": "통과",
-   "note": "통과 — 새 앱 「단계 전환」 은 조회기간 · 기준일을 함께 쓰는 카드 칸(조회일 · 기준일 날짜 판 · 전환단계 · 일정상태 · Qual상태)과 제목 「단계 전환 · 기간 · 기준일」, 지표 다섯(전환 일정 294건 · 대상 설비 98대 · 완료 18건 · 예정 276건 · Qual 확정·완료 44건 — 두 앱 같음), 단계별 건수 표 · 그림, 전환 일정 목록(설비명 고정 칸)을 선다. 기준일을 날짜 판으로 옮기면(2027-01-15) 질의 as_of 가 실리고 완료 · 예정이 갈린다(18건 · 276건 → 238건 · 56건). 일정상태 「예정」 은 걸린 조건 줄 「일정상태: 예정」 으로 서고 설비 마스터 탭을 다녀와도 볼 내용 · 보기 · 거름이 남는다(넓은 창 · 390px 밝게 · 어둡게). 시험 판 EQ-QUAL 꼴(입고 완료 · Qual 예정 · 기준일 뒤 빈 줄 · Qual상태 거름)은 모듈 행 · 기준일 둘로 지금 _transitions 와 맞댄 서버 시험이 본다",
+   "note": "통과 — 새 앱 「단계 전환」 은 조회기간 · 기준일을 함께 쓰는 카드 칸(조회일 · 기준일 날짜 판 · 전환단계 · 일정상태 · Qual상태)과 제목 「단계 전환 · 기간 · 기준일」, 지표 다섯(전환 일정 294건 · 대상 설비 98대 · 완료 18건 · 예정 276건 · Qual 확정·완료 44건 — 두 앱 같음), 단계별 건수 표 · 그림, 전환 일정 목록(설비명 고정 칸)을 선다(두 앱 장면). 카드 칸 차례 · 기준일 값 글은 두 앱 같다. 새 앱에서 기준일을 날짜 판으로 옮기면(2027-01-15) 질의 as_of 가 실리고 완료 · 예정이 갈린다(18건 · 276건 → 238건 · 56건). 일정상태 「예정」 은 걸린 조건 줄 「일정상태: 예정」 으로 서고 설비 마스터 탭을 다녀와도 볼 내용 · 보기 · 거름이 남는다(새 앱 — 넓은 창 · 390px 밝게 · 어둡게). 390px 에서 목록을 가로로 밀어도 설비명 칸이 붙어 선다. 시험 판 EQ-QUAL 꼴(입고 완료 · Qual 예정 · 기준일 뒤 빈 줄 · Qual상태 거름)은 모듈 행 · 기준일 둘로 지금 _transitions 와 맞댄 서버 시험이 본다",
    "sentence": "EQ-QUAL 은 10월 1일 입고, 10일 Qual. 기간은 일정을 모으고 기준일은 완료·예정을 가른다."
   },
   {
@@ -1409,7 +1409,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(두 앱 — worklog react-trial/w7-aeq-view-b/out/vb-h1-wl.json · vb-h1-nd.json · vb-h1-wd.json · vb-h1-nl.json, 좁은 창 표시명 · 탭 다녀옴 vb-h1-nd2.json · vb-h1-nl2.json, 스크립트 worklog react-trial/w7-aeq-view-b/tools/view_b.py · run_pair.sh, 그림 scratchpad react-trial/w7-aeq-view-b/vb-h1-*/) wrap · 단추 폭 worklog react-trial/w7-aeq-view-b/tools/seg_widths.py(worklog react-trial/w7-aeq-view-b/out/seg-h1.json) · 지금 앱 단추 묶음 꼴 탐침 worklog react-trial/w7-aeq-view-b/tools/cur_seg_style.py(worklog react-trial/w7-aeq-view-b/out/probe-seg.json)",
+   "evidence": "브라우저 두 앱(지금 앱 사본 · 새 앱 — main · wrap 장면, worklog react-trial/w7-aeq-view-b/out/vb-h1-wl.json · vb-h1-nd.json · vb-h1-wd.json · vb-h1-nl.json, 스크립트 worklog react-trial/w7-aeq-view-b/tools/view_b.py · run_pair.sh, 그림 scratchpad react-trial/w7-aeq-view-b/vb-h1-*/) · 단추 폭 worklog react-trial/w7-aeq-view-b/tools/seg_widths.py(worklog react-trial/w7-aeq-view-b/out/seg-h1.json) · 지금 앱 단추 묶음 꼴 탐침 worklog react-trial/w7-aeq-view-b/tools/cur_seg_style.py(worklog react-trial/w7-aeq-view-b/out/probe-seg.json)",
    "id": "test_equipment_explorer::test_the_question_buttons_wrap_instead_of_running_off_a_narrow_window",
    "confidence": "하",
    "verdict": "통과",
