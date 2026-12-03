@@ -228,6 +228,9 @@ export function EditGrid(props: EditGridProps) {
   const resize = useRef<{ id: number; c: number; startX: number; startW: number; width: number } | null>(null)
   // 채우기 손잡이 끌기 — 고른 범위 오른쪽 아래 모서리를 끌어 한 방향으로 되풀이(지금 그리드 eg_fill 손잡이, fillByHandle).
   const fillDrag = useRef<{ id: number; src: Rect } | null>(null)
+  // 마지막 누름이 채우기 손잡이였나 — 손잡이 두 번 누름은 칸 두 번 누름(그 칸만 골라 편집)으로 보내지 않는다(고른 범위를 잃음).
+  // 끌기가 스크롤 칸에 pointer capture 를 걸어 브라우저는 dblclick 을 손잡이가 아니라 스크롤 칸에 쏜다(지금 eg_fill fillOnDoubleClick).
+  const pressedHandle = useRef(false)
   const [fillPreview, setFillPreview] = useState<Rect | null>(null)
 
   const storeVersion = useSyncExternalStore(
@@ -1040,8 +1043,10 @@ export function EditGrid(props: EditGridProps) {
       const node = scroller.current
       if (!node) return null
       const box = node.getBoundingClientRect()
-      const x = clientX - box.left
-      const y = clientY - box.top
+      // 스크롤 칸 테두리 안쪽에서 잰다(지금 cellAtPoint 의 clientLeft · clientTop) — 테두리만큼 밀리면 칸 경계 1px 앞 누름이 다음
+      // 칸으로 간다(손잡이 가운데 누름이 아래 줄을 채움).
+      const x = clientX - box.left - node.clientLeft
+      const y = clientY - box.top - node.clientTop
       const r = Math.floor((y + node.scrollTop - headH) / rowH)
       const absolute = x < frozenWidth ? x : x + node.scrollLeft
       const c = colAtX(lefts, absolute)
@@ -1053,8 +1058,9 @@ export function EditGrid(props: EditGridProps) {
 
   const onPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (event.button !== 0 || rows <= 0) return
       const target = event.target as HTMLElement
+      pressedHandle.current = target.classList.contains('cg-fill-handle')
+      if (event.button !== 0 || rows <= 0) return
       if (target === input.current && editingRef.current) return
       event.preventDefault()
       if (editingRef.current) finishEdit(true, false)
@@ -1159,9 +1165,13 @@ export function EditGrid(props: EditGridProps) {
     [cellAt, store, say, sendFill, setSelection, widthBook, texts],
   )
 
-  // 두 번 누름 = 그 칸 편집(지금 값). 분류 칸 · 머리는 아무것도 하지 않는다(지금 egOnDoubleClick 과 같다).
+  // 두 번 누름 = 그 칸 편집(지금 값). 분류 칸 · 머리 · 채우기 손잡이는 아무것도 하지 않는다(지금 egOnDoubleClick · fillOnDoubleClick 과 같다).
   const onDoubleClick = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>) => {
+      if (pressedHandle.current) {
+        event.preventDefault()
+        return
+      }
       const target = event.target as HTMLElement
       if (target.classList.contains('cg-edge')) {
         // 머리 경계 두 번 누름 = 그 칸만 글에 맞춤(저장).

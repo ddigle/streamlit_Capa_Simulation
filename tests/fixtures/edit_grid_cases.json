@@ -14466,5 +14466,53 @@
    ],
    "want": false
   }
+ ],
+ "gesture": [
+  {
+   "name": "handle-double-click",
+   "note": "채우기 손잡이를 두 번 누르면 아무것도 하지 않는다 — 고른 범위 그대로 · 편집기 닫힘 · 보낸 고침 없음(브라우저는 pointer capture 뒤 dblclick 을 스크롤 칸에 쏜다). select · range 는 fill 사례와 같은 [r0, r1, c0, c1](분류 칸 포함 칸 번호)",
+   "select": [
+    1,
+    3,
+    2,
+    3
+   ],
+   "do": "handleDoubleClick",
+   "want": {
+    "range": [
+     1,
+     3,
+     2,
+     3
+    ],
+    "editing": false,
+    "ops": 0
+   }
+  },
+  {
+   "name": "cell-double-click",
+   "note": "값 칸을 두 번 누르면 그 칸 하나를 골라 편집을 연다(손잡이 두 번 누름과 견줌). at 은 [r, c]",
+   "select": [
+    1,
+    3,
+    2,
+    3
+   ],
+   "do": "cellDoubleClick",
+   "at": [
+    5,
+    2
+   ],
+   "want": {
+    "range": [
+     5,
+     5,
+     2,
+     2
+    ],
+    "editing": true,
+    "ops": 0
+   }
+  }
  ]
 }

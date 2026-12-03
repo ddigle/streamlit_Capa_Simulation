@@ -587,3 +587,83 @@ describe('편집 표 부품 — 입력 칸에 줄바꿈이 들지 않는다', ()
     expect(input.dispatchEvent(text)).toBe(true)
   })
 })
+
+// 공용 사례 파일의 누름 몸짓(gesture) — 지금 그리드는 같은 사례를 가짜 DOM 에서 쏜다(tests/test_edit_grid_fill_js.py
+// test_the_grid_answers_the_shared_gesture_cases). 사례 파일은 frontend/ 밖이라 node fs 로 읽는다(cases.test.ts 와 같음).
+interface GestureCase {
+  name: string
+  select: [number, number, number, number]
+  do: 'handleDoubleClick' | 'cellDoubleClick'
+  at?: [number, number]
+  want: { range: [number, number, number, number]; editing: boolean; ops: number }
+}
+const nodeFs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
+const testFile = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
+const repoRoot = testFile.slice(0, testFile.lastIndexOf('/frontend/src/grid/view/'))
+const GESTURES = (JSON.parse(nodeFs.readFileSync(`${repoRoot}/tests/fixtures/edit_grid_cases.json`, 'utf8')) as { gesture: GestureCase[] }).gesture
+
+describe('편집 표 부품 — 공용 사례 파일의 누름 몸짓(지금 그리드와 같은 답)', () => {
+  /** 칸 (r, c) 가운데 — 줄은 style top · 높이, 칸은 앞 칸 폭의 합(흉내 DOM 은 그리지 않으므로 상자 자리는 0 이다). */
+  function centre(view: ReturnType<typeof render>, r: number, c: number): { clientX: number; clientY: number } {
+    const row = view.container.querySelector(`.cg-row[aria-rowindex="${r + 2}"]`) as HTMLElement
+    const cells = [...row.querySelectorAll('.cg-cell')] as HTMLElement[]
+    const widths = cells.map((cell) => Number.parseFloat(cell.style.width))
+    const left = widths.slice(0, c).reduce((sum, width) => sum + width, 0)
+    return { clientX: left + (widths[c] ?? 0) / 2, clientY: Number.parseFloat(row.style.top) + Number.parseFloat(row.style.height) / 2 }
+  }
+
+  function selectedRange(view: ReturnType<typeof render>): [number, number, number, number] {
+    const picked = [...view.container.querySelectorAll('.cg-row .cg-cell[aria-selected="true"]')].map((cell) => [
+      Number((cell.parentElement as HTMLElement).getAttribute('aria-rowindex')) - 2,
+      Number(cell.getAttribute('aria-colindex')) - 1,
+    ])
+    const rs = picked.map(([r]) => r ?? 0)
+    const cs = picked.map(([, c]) => c ?? 0)
+    return [Math.min(...rs), Math.max(...rs), Math.min(...cs), Math.max(...cs)]
+  }
+
+  it('누른 자리는 스크롤 칸 테두리 안쪽에서 잰다(지금 cellAtPoint 의 clientLeft · clientTop) — 칸 끝 0.5px 앞 누름이 다음 칸으로 가지 않는다', () => {
+    const { view } = setup()
+    const scroller = view.container.querySelector('.cg-scroll') as HTMLElement
+    Object.defineProperty(scroller, 'clientLeft', { configurable: true, value: 1 })
+    Object.defineProperty(scroller, 'clientTop', { configurable: true, value: 1 })
+    const centreOf = centre(view, 3, 3)
+    const row = view.container.querySelector('.cg-row[aria-rowindex="5"]') as HTMLElement
+    const cell = row.querySelectorAll('.cg-cell')[3] as HTMLElement
+    // 칸 (3, 3) 오른쪽 아래 모서리 0.5px 안 — 테두리 1px 를 빼지 않으면 (4, 4) 로 간다.
+    const at = {
+      clientX: 1 + centreOf.clientX + Number.parseFloat(cell.style.width) / 2 - 0.5,
+      clientY: 1 + Number.parseFloat(row.style.top) + Number.parseFloat(row.style.height) - 0.5,
+    }
+    fireEvent.pointerDown(scroller, { ...at, button: 0, pointerId: 1 })
+    fireEvent.pointerUp(scroller, { ...at, button: 0, pointerId: 1 })
+    expect(selectedRange(view)).toEqual([3, 3, 3, 3])
+  })
+
+  it.each(GESTURES.map((c) => [c.name, c] as const))('%s', async (_name, c) => {
+    const { input, server, view } = setup()
+    const scroller = view.container.querySelector('.cg-scroll') as HTMLElement
+    const [r0, r1, c0, c1] = c.select
+    const press = (target: Element, at: { clientX: number; clientY: number }, shiftKey = false) => {
+      fireEvent.pointerDown(target, { ...at, button: 0, pointerId: 1, shiftKey })
+      fireEvent.pointerUp(scroller, { ...at, button: 0, pointerId: 1 })
+    }
+    press(scroller, centre(view, r0, c0))
+    press(scroller, centre(view, r1, c1), true)
+    expect(selectedRange(view)).toEqual(c.select)
+    if (c.do === 'handleDoubleClick') {
+      // 손잡이를 눌러 스크롤 칸에서 놓기 두 번 → 스크롤 칸 dblclick(브라우저는 pointer capture 뒤 스크롤 칸에 쏜다). 자리는 모서리 칸.
+      const at = centre(view, r1, c1)
+      for (let k = 0; k < 2; k += 1) press(view.getByTestId('cg-fill-handle'), at)
+      fireEvent.doubleClick(scroller, at)
+    } else {
+      const [r, col] = c.at ?? [0, 0]
+      const at = centre(view, r, col)
+      press(scroller, at)
+      press(scroller, at)
+      fireEvent.doubleClick(scroller, at)
+    }
+    await settle()
+    expect({ range: selectedRange(view), editing: input.className.includes('is-editing'), ops: server.ops().length }).toEqual(c.want)
+  })
+})
