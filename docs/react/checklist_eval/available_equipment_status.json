@@ -3,12 +3,12 @@
  "scope": "가용설비 현황 471항목 전부(_shared 는 다른 갈래 몫)",
  "summary": {
   "다른 화면": 92,
-  "통과": 118,
+  "통과": 126,
   "장치": 91,
   "손으로": 43,
-  "장면": 95,
-  "부분": 18,
-  "실패": 7,
+  "장면": 91,
+  "부분": 20,
+  "실패": 2,
   "코드": 7,
   "해당 없음": 2
  },
@@ -1293,47 +1293,47 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "브라우저 장면 worklog react-trial/w7-aeq-view-a/out/up4.json · up4-nd.json(좁은 창 어둠) · up4-d.json(어둠) 장면 unit-chart · lifecycle · inactive-day(도구 w7-aeq-view-a/tools/units_pair.py(지금 앱 8702 ↔ 새 앱 8701 · 합성 표본 fp/sample) · 그림 scratchpad react-trial/w7-aeq-view-a/up4/w-unit-chart-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-lifecycle-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-inactive-day-{cur,new}.png) · 지문 unit.alerts · unit.list.alerts · lifecycle.alerts · inactive.alerts(worklog react-trial/w7-aeq-view-a/fp/compare-f{off1,off2,on1,on2,dk1,dk2}.txt) · 서버 시험 tests/test_web_equipment_main.py::test_the_unconfirmed_alert_rides_only_on_the_views_that_name_units",
    "id": "test_equipment_explorer::test_an_unconfirmed_unit_is_a_state_alert_on_the_main_tab",
    "confidence": "하",
-   "verdict": "장면",
-   "note": "장면 — 조건(충돌 · 바뀐 것 없음 · 합성 자료)이 서야 서는 글, 새 앱이 낼 수 있음 · 브라우저 판에 안 섬: 미확인 1대 (반입 1 · Qual 1) — 일정이 지났는데 실적이 빔",
+   "verdict": "통과",
+   "note": "통과 — 7차 aeq-view-a: 호기 현황을 고르면 두 앱 알림창에 같은 상태 알림 「확인 필요 미확인 n대 (반입 · Qual) — 일정이 지났는데 실적이 빔 · 설비 마스터」 가 서고(자리 캡션 없음), 생애주기 일정 · 비가동 호기에서는 새로 서지도 닫히지도 않는다(지문 — 상태 분포 · 호기 목록 회차만 EQ-21 을 끝에 싣는다). 기준일 · 공정을 옮겨도 같은 지문(서버 시험). 이벤트 칸 자리 수는 Streamlit 회차 장치라 새 앱 몫이 없다",
    "sentence": "일정이 지났는데 실적이 비고 상태가 계획·확정인 설비는 상태 알림(`EQ-21`)이다(2026-10-16 사용자 결정 — 오늘 기준 고정, 저장본 기준). 자리 표지 줄은 없고, 설비 마스터 전체를 세어 Main 의 기준일 · 공정 고르기와 상관없이 같은 지문이다."
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 글",
+   "evidence": "브라우저 장면 worklog react-trial/w7-aeq-view-a/out/up4.json · up4-nd.json(좁은 창 어둠) · up4-d.json(어둠) 장면 unit-chart · unit-table · unit-list · lifecycle · inactive-day(도구 w7-aeq-view-a/tools/units_pair.py(지금 앱 8702 ↔ 새 앱 8701 · 합성 표본 fp/sample) · 그림 scratchpad react-trial/w7-aeq-view-a/up4/w-unit-chart-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-unit-table-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-unit-list-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-lifecycle-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-inactive-day-{cur,new}.png)",
    "id": "test_equipment_explorer::test_each_question_and_representation_replaces_the_previous_result",
    "confidence": "하",
-   "verdict": "장면",
-   "note": "장면 — 조건(충돌 · 바뀐 것 없음 · 합성 자료)이 서야 서는 글, 새 앱이 낼 수 있음 · 브라우저 판에 안 섬: EQ-QUAL",
+   "verdict": "부분",
+   "note": "부분 — 7차 aeq-view-a: 호기 현황(상태 분포 차트 ↔ 표 · 호기 목록 · 생애주기 Gantt)과 비가동 호기가 결과 상자에 하나씩 서고 바꾸면 앞 결과를 갈아 낀다 — 두 앱 같은 그림(막대 9 · Gantt 막대 46) · 표 머리 · 첫 줄. 남은 몫: Qual 일정(호기 목록 · Qual상태 분포 — aeq-view-b 갈래)",
    "sentence": "(each question and representation replaces the previous result)"
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "브라우저 장면 worklog react-trial/w7-aeq-view-a/out/up4.json · up4-nd.json(좁은 창 어둠) · up4-d.json(어둠) 장면 inactive-month-2 · roundtrip-inactive · roundtrip-inner(도구 w7-aeq-view-a/tools/units_pair.py(지금 앱 8702 ↔ 새 앱 8701 · 합성 표본 fp/sample) · 그림 scratchpad react-trial/w7-aeq-view-a/up4/w-inactive-month-2-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-roundtrip-inactive-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-roundtrip-inner-{cur,new}.png)",
    "id": "test_equipment_explorer::test_hidden_main_preserves_the_inactive_view_selection",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "실패 — 새 앱에 없음: 그 달 전체, 비가동 시작",
+   "verdict": "통과",
+   "note": "통과 — 7차 aeq-view-a: 「비가동 호기 › 그 달 전체」 를 고른 뒤 바깥 탭(설비 마스터 ↔ Summary) · 안쪽 탭(Static 대비 일정 ↔ Main)을 다녀와도 보기 「그 달 전체」 · 제목 · 표 머리(설비명 · 비가동 시작 · 비가동 종료 …) · 첫 줄이 두 앱 같다(보기는 화면 값 칸 inactiveView — 숨은 탭을 살려 둠). 전: 그 볼 내용이 「다음 판에서 옮깁니다」 자리라 새 앱에 없었다",
    "sentence": "(hidden main preserves the inactive view selection)"
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글",
+   "evidence": "브라우저 장면 worklog react-trial/w7-aeq-view-a/out/up4.json · up4-nd.json(좁은 창 어둠) · up4-d.json(어둠) 장면 unit-asof · roundtrip · roundtrip-inactive · roundtrip-inner(도구 w7-aeq-view-a/tools/units_pair.py(지금 앱 8702 ↔ 새 앱 8701 · 합성 표본 fp/sample) · 그림 scratchpad react-trial/w7-aeq-view-a/up4/w-unit-asof-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-roundtrip-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-roundtrip-inactive-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-roundtrip-inner-{cur,new}.png)",
    "id": "test_equipment_explorer::test_hidden_main_preserves_the_question_date_and_process_selection",
    "confidence": "하",
    "verdict": "부분",
-   "note": "부분 — 1/3 섬 · 없음: Die Attach, EQ-QUAL",
+   "note": "부분 — 7차 aeq-view-a: 볼 내용 · 보기 · 기준일(카드 날짜 판 26.11.15 — 볼 내용 사이에 하나)은 바깥 · 안쪽 탭을 다녀와도 두 앱 같게 남는다(장면). 남은 몫: 공정 고르기(지금 앱 공용 공정 칸 ↔ 새 앱 카드 상자 — 앞 판 차이라 짝 장면 없음)",
    "sentence": "(hidden main preserves the question date and process selection)"
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험 tests/test_web_equipment_main.py::test_inactive_units_follow_the_chosen_day_not_the_week_end(지금 시험과 같은 표 · 같은 날) · tests/test_web_equipment_main.py::test_the_table_and_heading_are_what_the_current_explorer_draws(같은 표 · 기준일을 지금 탐색기 AppTest 와 맞댐) · 브라우저 장면 worklog react-trial/w7-aeq-view-a/out/up4.json · up4-nd.json(좁은 창 어둠) · up4-d.json(어둠) 장면 inactive-day · inactive-asof-day(도구 w7-aeq-view-a/tools/units_pair.py(지금 앱 8702 ↔ 새 앱 8701 · 합성 표본 fp/sample) · 그림 scratchpad react-trial/w7-aeq-view-a/up4/w-inactive-day-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-inactive-asof-day-{cur,new}.png)",
    "id": "test_equipment_explorer::test_inactive_units_follow_the_chosen_day_not_the_week_end",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "실패 — 새 앱에 없음: 2026-10-06, EQ-QUAL",
+   "verdict": "통과",
+   "note": "통과 — 7차 aeq-view-a: 비가동 호기 › 기준일 시점은 기준일마다(같은 주 안이라도) 지금 탐색기와 같은 함수(get_inactive_equipment)로 답한다 — 서버 시험이 10-06 둘(EQ-REPAIR · EQ-QUAL) · 10-08 EQ-QUAL · 10-11 빈 한 줄을, 장면이 카드 기준일 날짜 판으로 26.11.15 를 고른 뒤 두 앱 「비가동 호기 · 2026-11-15 · 9대」 · 표 머리 · 첫 줄이 같음을 본다. 전: 볼 내용 자리 없음",
    "sentence": "10월 6일 고장은 7일까지이고 Qual은 10일이다. 같은 주 안에서도 답이 달라진다."
   },
   {
@@ -1356,20 +1356,20 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 글",
+   "evidence": "브라우저 장면 worklog react-trial/w7-aeq-view-a/out/up4.json · up4-nd.json(좁은 창 어둠) · up4-d.json(어둠) 장면 unit-table · weekly(도구 w7-aeq-view-a/tools/units_pair.py(지금 앱 8702 ↔ 새 앱 8701 · 합성 표본 fp/sample) · 그림 scratchpad react-trial/w7-aeq-view-a/up4/w-unit-table-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-weekly-{cur,new}.png) · 지문 unit.counts · unit.alerts · weekly.value(worklog react-trial/w7-aeq-view-a/fp/compare-f{off1,off2,on1,on2,dk1,dk2}.txt)",
    "id": "test_equipment_explorer::test_non_hbm_units_leave_the_availability_count_but_stay_in_the_unit_status",
    "confidence": "하",
-   "verdict": "장면",
-   "note": "장면 — 조건(충돌 · 바뀐 것 없음 · 합성 자료)이 서야 서는 글, 새 앱이 낼 수 있음 · 브라우저 판에 안 섬: 사용기준 HBM·EDP 밖 1대 제외, EQ-NONHBM",
+   "verdict": "통과",
+   "note": "통과 — 7차 aeq-view-a: 사용기준 밖 호기는 상태 알림 EQ-22 로만 알리고(자리 줄 없음) 가용대수 마지막 주 값에서 빠지며, 호기 현황 상태 분포 표(설비대수)에는 그대로 센다 — 합성 표본(사용기준 밖 9대)에서 두 앱 표 · 알림 · 값 글이 같다(지문 두 표본 · 장면)",
    "sentence": "사용기준이 HBM·EDP 가 아닌 호기는 가용대수에서 빠지고 상태 알림(`EQ-22`)으로 알린다 — 자리 표지 줄은 없다. 호기 현황은 그대로 센다."
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험 근거(브라우저 장면 없음 — 합성 표본에 공정 표시명 없음) tests/test_web_equipment_main.py::test_process_display_names_label_the_tables_and_the_gantt_but_filters_stay_original",
    "id": "test_equipment_explorer::test_process_display_names_label_the_main_tab_but_values_stay_original",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "실패 — 새 앱에 없음: Die Attach, Other",
+   "verdict": "부분",
+   "note": "부분 — 7차 aeq-view-a: 호기 현황(호기 목록 표 · 생애주기 그림 풍선) · 비가동 호기(기준일 시점 · 그 달 전체 표)의 공정 칸이 표시명이고 거르는 값은 원본이다(서버 시험). 남은 몫: 공정소분류 선택지 · 걸린 조건 줄의 표시명(지금 앱은 공용 공정 칸, 새 앱은 앞 판의 카드 상자) · 공정별 내역 · Qual 일정 · 단계 전환(aeq-view-b 갈래)",
    "sentence": "2026-10-10 사용자 결정 — 보이는 글자만 표시명이다. 선택값(세션)·거르는 값은 원본이다."
   },
   {
@@ -1392,20 +1392,20 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "브라우저 장면 worklog react-trial/w7-aeq-view-a/out/up4.json · up4-nd.json(좁은 창 어둠) · up4-d.json(어둠) 장면 weekly · unit-chart(도구 w7-aeq-view-a/tools/units_pair.py(지금 앱 8702 ↔ 새 앱 8701 · 합성 표본 fp/sample) · 그림 scratchpad react-trial/w7-aeq-view-a/up4/w-weekly-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-unit-chart-{cur,new}.png) · 글자 상자 잼 worklog react-trial/w7-aeq-view-a/out/bl-w.json · bl-n.json(도구 w7-aeq-view-a/tools/baseline_pair.py — 넓은 창 · 좁은 창) · 지문 weekly.value · unit.value · unit.value.help(worklog react-trial/w7-aeq-view-a/fp/compare-f{off1,off2,on1,on2,dk1,dk2}.txt)",
    "id": "test_equipment_explorer::test_the_last_week_summary_sits_at_the_right_end_of_the_chart_heading",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "실패 — 새 앱에 없음: #### 주차별 설비 현황, 설비 마스터의 호기만 셉니다 — 집계형 기존 보유대수는 제외됩니다.",
+   "verdict": "통과",
+   "note": "통과 — 7차 aeq-view-a: 「주차별 설비 현황」 · 「호기 생애주기 상태 · 날짜」 제목 줄 오른쪽 끝 값 글(「마지막 주 …」 · 「설비 마스터 호기 행 n · 설비 m대」 + 풍선 STATUS_COUNT_HELP)이 두 앱 같은 자리다 — 넓은 창은 한 줄 오른쪽 끝(값 칸 오른쪽 틈 0), 좁은 창은 통째로 다음 줄 오른쪽 끝(push). 값 글 첫 글자 줄 아래끝 − 제목 글 아래끝이 넓은 창 1 ↔ 1px · 좁은 창 32.2 ↔ 32.6px, 글자 크기 16 · 12.25px 두 앱 같음(밑줄 맞춤). 전: 호기 현황 줄이 없었고, 좁은 창 값 글이 왼쪽에 붙던 것(값 칸 margin-left 0)을 「push」 값 글만 오른쪽 끝(eq-heading-push)으로 고쳤다",
    "sentence": "가용대수의 마지막 주 대수 요약은 「주차별 설비 현황」 제목 줄 오른쪽 끝 값 글이다 — 제목 위에 따로 줄을 세우지 않는다(2026-11-09 사용자 보드 T2). 두 글은 공용 버전 줄과 같은 밑줄 맞춤이고, 값 글은 한 덩이로 줄 끝에 밀려 좁으면 통째로 다음 줄로 내려간다(`\"push\"` — 2026-11-11 보드 D1)."
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "",
+   "evidence": "서버 시험 tests/test_web_equipment_main.py::test_the_month_view_catches_what_the_chosen_day_misses · tests/test_web_equipment_main.py::test_the_table_and_heading_are_what_the_current_explorer_draws · 브라우저 장면 worklog react-trial/w7-aeq-view-a/out/up4.json · up4-nd.json(좁은 창 어둠) · up4-d.json(어둠) 장면 inactive-month · inactive-asof(도구 w7-aeq-view-a/tools/units_pair.py(지금 앱 8702 ↔ 새 앱 8701 · 합성 표본 fp/sample) · 그림 scratchpad react-trial/w7-aeq-view-a/up4/w-inactive-month-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-inactive-asof-{cur,new}.png) · 지문 inactive.month.heading · inactive.month.help · inactive.month.table(worklog react-trial/w7-aeq-view-a/fp/compare-f{off1,off2,on1,on2,dk1,dk2}.txt)",
    "id": "test_equipment_explorer::test_the_month_view_catches_what_the_chosen_day_misses",
    "confidence": "하",
-   "verdict": "실패",
-   "note": "실패 — 새 앱에 없음: 기준일 시점, 비가동 시작",
+   "verdict": "통과",
+   "note": "통과 — 7차 aeq-view-a: 「그 달 전체」 는 기준일이 든 달을 보고(10-11 시점엔 없지만 10월 안에는 둘 — 서버 시험), 설비명 뒤에 비가동 시작 · 종료, 판정 범위는 제목 풍선(ⓘ — 자리 캡션 없음)이다. 장면: 두 앱 「비가동 호기 · 2026-12 달 전체 · 87대」 · 「… 2026-11 달 전체 · 36대」(기준일 26.11.15) 제목 · 풍선 수 · 표 머리 · 첫 줄 같음. 조건에 맞는 호기가 없으면 한 줄(서버 시험)",
    "sentence": "10월 11일에는 비가동 호기가 하나도 없지만, 10월 안에는 둘이 있었다."
   },
   {
@@ -1437,11 +1437,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 글",
+   "evidence": "브라우저 장면 worklog react-trial/w7-aeq-view-a/out/up4.json · up4-nd.json(좁은 창 어둠) · up4-d.json(어둠) 장면 weekly · unit-chart(도구 w7-aeq-view-a/tools/units_pair.py(지금 앱 8702 ↔ 새 앱 8701 · 합성 표본 fp/sample) · 그림 scratchpad react-trial/w7-aeq-view-a/up4/w-weekly-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-unit-chart-{cur,new}.png) · 지문 @Summary/alerts · unit.alerts(worklog react-trial/w7-aeq-view-a/fp/compare-f{off1,off2,on1,on2,dk1,dk2}.txt)",
    "id": "test_equipment_explorer::test_undated_new_unit_is_a_state_alert_not_a_line_under_the_numbers",
    "confidence": "하",
-   "verdict": "장면",
-   "note": "장면 — 조건(충돌 · 바뀐 것 없음 · 합성 자료)이 서야 서는 글, 새 앱이 낼 수 있음 · 브라우저 판에 안 섬: 일정 미정 1대 (반입 미정 1) — 가용대수에 세지 않음, EQ-NODATE",
+   "verdict": "통과",
+   "note": "통과 — 7차 aeq-view-a: 일정 미정 호기는 상태 알림 EQ-20(「일정 미정 2대 (반입 미정 2) — 가용대수에 세지 않음 · 설비 마스터 일정 칸」 — 지문 두 표본 같음)이고 결과 자리 글은 값 줄뿐이다. 볼 내용을 호기 현황으로 바꿔도 같은 지문이라 알림창이 다시 뜨지 않는다(장면 — 두 앱 모두 새로 선 알림은 미확인 하나)",
    "sentence": "반입 · Qual 일정이 빈 신규 호기는 숫자 밑 표지 줄이 아니라 상태 알림(`EQ-20`)이다 — 자리에는 그리지 않는다(2026-11-09 상단 띠 재고, 설계 규칙 UI-TXT-04 · UI-NTF-02). 설비 마스터 전체를 세어 지문이 볼 내용 · 공정 고르기에 기대지 않고, 목록은 Alarm 줄의 표 · 고칠 자리는 설비 마스터 탭이다."
   },
   {
@@ -4284,6 +4284,15 @@
    "verdict": "통과",
    "note": "6차 aeq-role 이 더한 서버 시험 — 가정 표 배치 고침 찍힘 · 저장 자리 · 지금 앱 페이지가 다시 읽어 같은 값",
    "sentence": "가정 세션 — 맨 위 줄 표 고르기 풍선이 배치 칸 저장 자리(공식 자리로 되돌림)를 말하고, 표로 고친 배치 칸은 편집본에 그대로 들어가며 역할 \"overlay\" 를 찍는다. 저장하면 그 시나리오 새 리비전의 배치 차이고 공식은 그대로다 — 지금 앱이 다시 읽어도 같다."
+  },
+  {
+   "owner": "available_equipment_status",
+   "evidence": "서버 시험",
+   "id": "test_web_equipment_main::test_the_table_and_heading_are_what_the_current_explorer_draws",
+   "confidence": "하",
+   "verdict": "통과",
+   "note": "통과(서버 시험) — 7차 aeq-view-a: 새 서버 응답을 지금 탐색기 AppTest(같은 표 · 같은 기준일)의 표 · 제목과 견주는 이 갈래 시험",
+   "sentence": "같은 표 · 같은 기준일로 지금 탐색기가 그린 표(보이는 칸 `column_order` · 칸 글)와 제목 글이 새 서버 덩이와 같다."
   }
  ]
 }

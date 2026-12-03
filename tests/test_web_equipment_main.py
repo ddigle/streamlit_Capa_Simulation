@@ -105,8 +105,10 @@ def _small_frames(*, late: bool = False) -> tuple[pd.DataFrame, pd.DataFrame, pd
             "N",
             "N",
         ]
-        equipment.loc[4, ["반입일정", "반입상태"]] = [date(2026, 9, 1), "확정"]
-        equipment.loc[4, ["Qual일정", "Qual상태"]] = [date(2026, 9, 20), "확정"]
+        equipment.loc[4, "반입일정"] = date(2026, 9, 1)
+        equipment.loc[4, "반입상태"] = "확정"
+        equipment.loc[4, "Qual일정"] = date(2026, 9, 20)
+        equipment.loc[4, "Qual상태"] = "확정"
     downtime = empty_downtime_schedule()
     downtime.loc[0] = {column: None for column in downtime.columns}
     downtime.loc[0, ["설비명", "비가동유형"]] = ["EQ-REPAIR", "고장"]
