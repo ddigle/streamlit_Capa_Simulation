@@ -7534,6 +7534,8 @@
   "available_equipment_status@Summary/gap.units.files": "호기 목록 내려받기 파일 이름",
   "available_equipment_status@Summary/main.ask": "고른 볼 내용 · 보기 · 기준일과 그 보기가 쓰는 조건 칸(되받기 — 화면 꼴)",
   "available_equipment_status@Summary/main.error": "결과 자리 오류 글(조회일 거꾸로 · 설비 조회 결과를 그리지 못함) — 서버 시험 test_web_equipment_main 이 지킴",
+  "available_equipment_status@Summary/main.filters": "걸린 거름 표지의 단계 전환 몫(화면이 묶음 표지 끝에 잇는다) — 첫 화면은 빈 목록 · 서버 시험 test_web_equipment_explore 가 지킴",
+  "available_equipment_status@Summary/transition.empty": "단계 전환 빈 결과 한 줄(고정 글) — 서버 시험 test_web_equipment_explore 가 지킴",
   "available_equipment_status@Summary/lifecycle.empty": "빈 결과 한 줄(고정 글) — 서버 시험 test_web_equipment_main 이 지킴",
   "available_equipment_status@Summary/inactive.empty": "빈 결과 한 줄(고정 글 둘) — 서버 시험 test_web_equipment_main 이 지킴"
  }

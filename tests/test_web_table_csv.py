@@ -268,3 +268,46 @@ def test_a_table_outside_the_equipment_screens_exports_for_every_grade(
         assert body["data"]["head"] == "\ufeff공식버전,시나리오,리비전,지정시각,공식버전명\n"
     finally:
         grades.install_caller_source(held or request_context.api_caller)
+
+
+@pytest.mark.parametrize(
+    ("query", "name"),
+    [
+        ({"question": "호기 현황", "view": "호기 목록"}, "unit.list"),
+        ({"question": "Qual 일정"}, "qual.counts"),
+    ],
+)
+def test_the_main_window_tables_export_from_the_manager(
+    world: Any,  # noqa: F811 — 들인 픽스처
+    query: dict[str, str],
+    name: str,
+) -> None:
+    """가용설비 Main 따로 창구(가용대수 밖 볼 내용 넷)의 읽기 표도 설비 화면 표처럼 관리자부터
+    막대에 내려받기가 서고(열람은 `csv` 거짓 · 창구 403), 창구는 그 질의 그대로 다시 불러 같은
+    줄 수를 낸다."""
+    from capa_simulation.auth import grades, request_context
+
+    app, _repository = world
+    src = "/views/available-equipment/main?" + urlencode(query)
+    block_id = f"available_equipment_status@Summary/{name}"
+    ptr = "/blocks/" + block_id.replace("~", "~0").replace("/", "~1")
+    # 첫 요청(빈 시뮬레이션 DB 의 첫 시나리오 세움)은 처음 등급으로 — 열람은 그것을 못 한다.
+    assert http(app, "GET", V + src, headers={"x-capa-tab": TAB}).status == 200
+    held = grades.caller_source()
+    try:
+        for grade, allowed in ((grades.VIEWER, False), (grades.MANAGER, True)):
+            grades.install_caller_source(lambda grade=grade: grades.Caller(grade))
+            response = http(app, "GET", V + src, headers={"x-capa-tab": TAB})
+            assert response.status == 200, response.body
+            block = json.loads(response.body)["data"]["blocks"][block_id]
+            assert block["csv"] is allowed
+            status, body = _csv(app, src, ptr)
+            if not allowed:
+                assert status == 403, body
+                continue
+            assert status == 200, body
+            assert len(body["data"]["rows"]) == len(block["rows"])
+            heads = [column["name"] for column in block["columns"]]
+            assert body["data"]["head"] == "﻿" + ",".join(heads) + "\n"
+    finally:
+        grades.install_caller_source(held or request_context.api_caller)
