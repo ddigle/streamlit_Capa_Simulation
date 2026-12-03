@@ -965,10 +965,29 @@ def _demo_custom_table() -> None:
     os.environ.pop(adapter.BDQ_CUSTOM_SOURCE_ENV, None)
 
 
+def early_data_dir() -> None:
+    """손 안 ASGI 판(`--app`)의 DB 폴더(`CAPA_WEB_DATA_DIR`)를 화면 쪽 모듈을 들이기 **전에**
+    적용한다 — 운영 입구(`run_web_server` → `create_host`)와 같은 차례. `page_bootstrap` 처럼
+    import 때 `settings.DUCKDB_PATH` 를 붙드는 모듈(`bootstrap_error_message` 의 기본 DB 자리)이
+    먼저 들어오면 서버 DB 오류 글의 「- 파일:」 줄이 서버가 연 폴더 대신 체크아웃 `data/` 를
+    적는다(7차 반박 F1). 폴더가 없으면 아무것도 하지 않는다(`create_host_from_env` 가 멈춘다)."""
+    folder = os.environ.get("CAPA_WEB_DATA_DIR", "").strip()
+    if not folder:
+        return
+    from capa_simulation.api.host import HostStartError, use_data_dir
+
+    try:
+        use_data_dir(Path(folder))
+    except HostStartError:
+        return
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    args = parse_args(argv)
+    if args.app:
+        early_data_dir()
     import fp_service  # 입력 정체 · 합성 표지 — 지금 앱 쪽과 같은 함수
 
-    args = parse_args(argv)
     registry = fp_registry.load(Path(args.registry) if args.registry else fp_registry.REGISTRY_PATH)
     restore: Callable[[], None] = lambda: None  # noqa: E731
     if args.modules and not args.app:

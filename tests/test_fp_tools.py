@@ -1216,3 +1216,53 @@ def test_require_filled_flags_a_block_the_sample_did_not_stand(tmp_path: Path) -
         paths.append(str(path))
     assert fp_compare.main([*paths, "--require-filled", "voc/alerts"]) == 0
     assert fp_compare.main([*paths, "--require-filled", "voc/alerts", "s/a"]) == 1
+
+
+_EARLY = """
+import inspect, sys
+sys.path.insert(0, sys.argv[1])
+import fp_api
+if sys.argv[2] == "early":
+    fp_api.early_data_dir()
+import fp_service  # noqa: F401 — 화면 쪽 모듈(page_bootstrap)을 들인다
+from capa_simulation import page_bootstrap
+default = inspect.signature(page_bootstrap.bootstrap_error_message).parameters["database_paths"]
+print(default.default[0])
+"""
+
+
+def test_the_in_process_server_names_its_own_data_folder_in_db_error_text(tmp_path: Path) -> None:
+    """손 안 ASGI 판(`fp_api.py --app`)은 DB 폴더(`CAPA_WEB_DATA_DIR`)를 화면 쪽 모듈보다 먼저
+    적용한다 — 운영 입구(`run_web_server` → `create_host`)처럼 서버 DB 오류 글(VO-01 등 「- 파일:」
+    줄)의 기본 DB 자리가 서버가 연 폴더다(7차 반박 F1 — 고침 앞은 체크아웃 `data/` 를 적어 두 쪽을
+    다른 체크아웃에서 뜨면 거짓 실패, 엉뚱한 파일을 적는 퇴행은 숨음)."""
+    import subprocess
+
+    from child_env import narrow_child_env
+
+    folder = tmp_path / "served"
+    folder.mkdir()
+    (folder / "capa_simulation.duckdb").write_bytes(b"")
+    project = Path(__file__).resolve().parents[1]
+
+    def default_path(order: str) -> str:
+        result = subprocess.run(
+            [sys.executable, "-c", _EARLY, str(project / "scripts"), order],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            timeout=180,
+            env=narrow_child_env(
+                {"PYTHONPATH": str(project / "src"), "CAPA_WEB_DATA_DIR": str(folder)}
+            ),
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        return result.stdout.strip().splitlines()[-1]
+
+    assert default_path("early") == str(folder.resolve() / "capa_simulation.duckdb")
+    assert default_path("late") != str(folder.resolve() / "capa_simulation.duckdb")
+    source = (project / "scripts" / "fp_api.py").read_text(encoding="utf-8")
+    body = source[source.index("def main(") :]
+    assert body.index("early_data_dir()") < body.index("import fp_service")
