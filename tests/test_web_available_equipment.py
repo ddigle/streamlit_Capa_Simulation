@@ -543,3 +543,21 @@ def test_the_cutoff_filter_labels_are_the_screen_option_text(app: Any) -> None:
         "DA2": "DA (DA2)",
         "Mold": "몰드",
     }
+
+
+def test_the_preference_table_lists_the_saved_processes_by_the_period_months(app: Any) -> None:
+    """지금 test_equipment_pages 의 「Preference 탭은 저장본 공정을 조회기간 달로」 — Preference
+    표의 행은 저장본의 공정(지금 `manual_tab_processes` — 정렬 · 앞뒤 공백 뗌), 열은 사이드바
+    조회기간의 달이다(요청 조회기간 2026-07 ~ 09)."""
+    table = _blocks(app, "?from=2026-07&to=2026-09")[
+        "available_equipment_status@Preference/downtime.table"
+    ]
+    assert [column["name"] for column in table["columns"]] == ["공정", "202607", "202608", "202609"]
+    from capa_simulation.api import space_editor
+    from capa_simulation.services.monthly_equipment_availability import processes_in
+
+    snapshot = space_editor.open_session(str(settings.EQUIPMENT_DUCKDB_PATH)).snapshot
+    assert snapshot is not None
+    baseline, equipment, _ = snapshot.calculation_frames()
+    expected = sorted({str(name).strip() for name in processes_in(equipment, baseline)})
+    assert [row[0]["value"] for row in table["rows"]] == expected

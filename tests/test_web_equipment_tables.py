@@ -861,3 +861,108 @@ def _snapshot_master() -> pd.DataFrame:
     session = space_editor.open_session(str(settings.EQUIPMENT_DUCKDB_PATH))
     assert session.snapshot is not None
     return session.snapshot.equipment
+
+
+def test_a_csv_review_replaces_and_a_future_open_downtime_sets_the_history_period(
+    app: Any,
+) -> None:
+    """지금 test_equipment_data_workspace::test_csv_review_and_future_open_downtime_history — 설비
+    마스터 CSV(그 호기 한 줄)의 미리보기는 그 줄을 「대체」 로 싣고, 열린(종료일 없는) 앞날 비가동만
+    있는 저장본의 「저장 이력」 비가동 일정 기간 기본값은 그 시작일에서 선다(지금 `_render_history`
+    와 같은 셈 — 시작 = 그 시작일, 끝 ≥ 시작)."""
+    from datetime import timedelta
+
+    from capa_simulation.api import equipment_units
+    from capa_simulation.services.equipment_contract import (
+        DOWNTIME_COLUMNS,
+        EQUIPMENT_COLUMNS,
+        empty_equipment_baseline,
+    )
+    from capa_simulation.services.equipment_validation import (
+        prepare_downtime_schedule,
+        prepare_equipment_master,
+    )
+
+    master = prepare_equipment_master(
+        pd.DataFrame(
+            {
+                "설비명": ["EQ-FUTURE"],
+                "공정소분류": ["Die Attach"],
+                "보관유무": ["N"],
+                "기존설비여부": ["Y"],
+                "레이아웃표시": ["N"],
+            }
+        ).reindex(columns=EQUIPMENT_COLUMNS)
+    )
+    future = date.today() + timedelta(days=60)
+    downtime = prepare_downtime_schedule(
+        pd.DataFrame(
+            {"설비명": ["EQ-FUTURE"], "비가동유형": ["고장"], "시작일": [future], "종료일": [None]}
+        ).reindex(columns=DOWNTIME_COLUMNS),
+        equipment=master,
+    )
+    DuckDBEquipmentRepository(settings.EQUIPMENT_DUCKDB_PATH).save_snapshot(
+        empty_equipment_baseline(), master, downtime
+    )
+    clear_equipment_repository()
+    equipment_drafts.BOOK.clear()
+    equipment_tables.clear()
+    routes = [*equipment_drafts.ROUTES, *equipment_tables.ROUTES, *equipment_units.ROUTES]
+    host = Starlette(
+        routes=[Mount("/api/v1", app=Starlette(routes=routes))],
+        middleware=[Middleware(RequestIdentityGate)],
+    )
+    draft = _open(host)
+    csv = base64.b64encode(master.to_csv(index=False).encode("utf-8-sig")).decode("ascii")
+    review = _ok(
+        host,
+        "POST",
+        f"/equipment/drafts/{draft['draft_id']}/import/preview",
+        {"target": "설비 마스터", "text": "", "csv": csv, "file_name": "equipment_master.csv"},
+    )["review"]
+    at = review["changes"]["columns"].index("Import구분")
+    assert [row[at] for row in review["changes"]["rows"]] == ["대체"], review["changes"]
+
+    choices = _ok(host, "GET", "/equipment/revisions")["choices"]
+    period = _ok(host, "GET", f"/equipment/revisions/{choices[0][0]}")["period"]
+    start, end = (date.fromisoformat(day) for day in period["default"])
+    assert start == future and end >= start, period
+    assert (period["start"], period["end"]) == tuple(period["default"])
+
+
+def test_a_paste_that_only_repeats_the_template_process_name_is_still_the_user_s_row(
+    app: Any,
+) -> None:
+    """지금 test_e2e_equipment_import 의 같은 이름 시험 — 기존 보유대수 붙여넣기의 공정명만 양식
+    예시(`SAMPLE_BASELINE_PROCESS`)와 같고 분류 · 대수 · 비고가 다르면 예시 행으로 막지 않는다 —
+    「저장하기 전에 고칠 것」 에 예시 행 줄이 없고 「리비전 저장」 이 새 공통 대장 리비전을 쓴다."""
+    from capa_simulation.services.equipment_contract import BASELINE_COLUMNS
+    from capa_simulation.services.equipment_csv import (
+        SAMPLE_BASELINE_COUNT,
+        SAMPLE_BASELINE_PROCESS,
+    )
+
+    repository = DuckDBEquipmentRepository(settings.EQUIPMENT_DUCKDB_PATH)
+    before = repository.list_revisions(limit=1)[0].revision_no
+    draft = _open(app)
+    path = f"/equipment/drafts/{draft['draft_id']}"
+    row = "\t".join([SAMPLE_BASELINE_PROCESS, "임대", str(SAMPLE_BASELINE_COUNT), "실제 집계"])
+    text = "\t".join(BASELINE_COLUMNS) + "\n" + row
+    review = _ok(app, "POST", f"{path}/import/preview", {"target": "기존 보유대수", "text": text})
+    applied = _ok(
+        app,
+        "POST",
+        f"{path}/import/apply",
+        {"target": "기존 보유대수", "text": text, "token": review["review"]["token"]},
+    )
+    assert applied["applied"] is True, applied
+    errors = [str(item[3]) for item in applied["draft"]["changes"]["errors"]]
+    assert not any("예시 행" in line for line in errors), errors
+    saved = _ok(app, "POST", f"{path}/save", {"note": ""})
+    assert saved["saved"] is True, saved
+    after = repository.list_revisions(limit=1)[0]
+    assert after.revision_no == before + 1
+    assert f"공통 대장 r{after.revision_no}" in saved["message"], saved["message"]
+    rows = repository.load_snapshot(after.revision_id).baseline
+    mine = rows.loc[rows["공정"].eq(SAMPLE_BASELINE_PROCESS), ["분류", "비고"]]
+    assert mine.values.tolist() == [["임대", "실제 집계"]], mine
