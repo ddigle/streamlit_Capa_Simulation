@@ -191,3 +191,45 @@ def test_shell_routes_run_without_streamlit(tmp_path: Path) -> None:
         env=narrow_child_env({"PYTHONPATH": str(PROJECT_ROOT / "src")}),
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_guide_opens_the_howto_board_of_the_page_guide(app: Any, tmp_path: Path) -> None:
+    """따라하기 가이드가 있는 화면(지금 `render_page_guide(…, howto=…)` 여덟)은 Guide 가 옆 창을 연다
+    — 목록이 그 주소(사내판 → 예시판 차례, 지금 `page_guide.find_howto_guide`)와 창 이름 · 폭을
+    싣고, 그 주소는 새 서버가 지금 상대 자리 그대로 내준다. 없는 화면은 None(md 대화상자)."""
+    from capa_simulation.components import page_guide
+
+    data = json.loads(http(app, "GET", "/api/v1/shell/manifest").body)["data"]
+    assert data["howto"] == {
+        "window": page_guide.GUIDE_WINDOW_NAME,
+        "width": page_guide.GUIDE_WINDOW_WIDTH,
+    }
+    called = {
+        path.stem: keyword.value.value
+        for path in sorted((PROJECT_ROOT / "app_pages").glob("*.py"))
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "render_page_guide"
+        for keyword in node.keywords
+        if keyword.arg == "howto" and isinstance(keyword.value, ast.Constant)
+    }
+    assert len(called) == 8, called
+    by_path = {Path(spec.path).stem: spec for spec in navigation.ALL_SPECS}
+    hrefs = {item["id"]: item["howto_href"] for item in data["screens"]}
+    expected = {}
+    for stem, name in called.items():
+        found = page_guide.find_howto_guide(name)
+        assert found is not None, name
+        expected[export_shell_manifest.screen_id(by_path[stem])] = "/" + found.url
+    assert {key: value for key, value in hrefs.items() if value} == expected
+    for href in expected.values():
+        assert http(app, "GET", href).status == 200, href
+    # 사내판이 있으면 그것 · 없으면 예시판 · 둘 다 없으면 None — 지금 고르는 차례와 같다.
+    for folders in ((), ("guides/howto",), ("guides/local", "guides/howto")):
+        root = tmp_path / ("static-" + "-".join(part.split("/")[1] for part in folders))
+        for folder in folders:
+            (root / folder).mkdir(parents=True, exist_ok=True)
+            (root / folder / "lob.html").write_text("<p>x</p>", encoding="utf-8")
+        found = page_guide.find_howto_guide("lob", static_dir=root)
+        assert shell_manifest.howto_href("lob", static_dir=root) == (
+            None if found is None else "/" + found.url
+        )

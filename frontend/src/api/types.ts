@@ -111,6 +111,8 @@ export type ScreenDecl = {
   tab_label: string
   /** 머리 툴바 Guide 가 서나(지금 화면은 가이드가 없는 화면에서 감춘다). */
   has_guide: boolean
+  /** 따라하기 가이드(옆 창) 주소 — 서버가 사내판 → 예시판 차례로 고른 파일(지금 page_guide.find_howto_guide). 없으면 Guide 가 md 대화상자. */
+  howto_href?: string | null
   icon: string | null
   default: boolean
   reads_scenario: boolean
@@ -131,6 +133,8 @@ export type Manifest = {
   support: { label: string; icon: string; pages: string[] }
   conditions_section: { title: string; hint: string }
   max_tabs: number
+  /** 따라하기 가이드 옆 창 — 창 이름 · 폭(지금 page_guide.GUIDE_WINDOW_NAME · GUIDE_WINDOW_WIDTH). */
+  howto?: { window: string; width: number }
   /** 알림창 규칙(지금 alerts.POPUP_SECONDS · POPUP_LIMIT) — 단계마다 떠 있는 시간(ms) · 한꺼번에 서는 칸 수. */
   popups?: { ms: Record<string, number>; limit: number }
   screens: ScreenDecl[]

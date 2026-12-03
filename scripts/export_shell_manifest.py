@@ -33,6 +33,7 @@ from capa_simulation.components import (  # noqa: E402
     alert_center,
     change_summary,
     missing_page,
+    page_guide,
     page_tabs,
     process_field,
 )
@@ -164,6 +165,25 @@ def has_guide(spec: navigation.PageSpec) -> bool:
     return bool(calls and (GUIDES_DIR / f"{screen_id(spec)}.md").is_file())
 
 
+def howto_name(spec: navigation.PageSpec) -> str | None:
+    """따라하기 가이드 이름 — 지금 화면이 `render_page_guide(…, howto="…")` 로 단 것(없으면 None).
+    어느 판(사내판 → 예시판)을 여는지는 서버가 요청 때 파일을 보고 고른다(`shell_manifest`)."""
+    page = PROJECT_ROOT / spec.path
+    if not has_guide(spec):
+        return None
+    for node in ast.walk(ast.parse(page.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "render_page_guide":
+            for keyword in node.keywords:
+                value = keyword.value
+                if (
+                    keyword.arg == "howto"
+                    and isinstance(value, ast.Constant)
+                    and isinstance(value.value, str)
+                ):
+                    return value.value
+    return None
+
+
 def screen(spec: navigation.PageSpec) -> dict[str, Any]:
     return {
         "id": screen_id(spec),
@@ -173,6 +193,8 @@ def screen(spec: navigation.PageSpec) -> dict[str, Any]:
         # 탭 이름 — 사이드바 이름에서 「 (구현중)」 만 뗀 글(`page_tabs_state.tab_label`).
         "tab_label": tab_label(spec),
         "has_guide": has_guide(spec),
+        # 따라하기 가이드(옆 창) 이름 — 있으면 Guide 가 대화상자 대신 옆 창을 연다(지금 page_guide).
+        "howto": howto_name(spec),
         "icon": icon_name(spec.icon),
         "default": spec.default,
         "reads_scenario": spec.reads_scenario,
@@ -220,6 +242,14 @@ def build() -> dict[str, Any]:
             "hint": navigation.CONDITIONS_SECTION.hint,
         },
         "max_tabs": MAX_TABS,
+        # 따라하기 가이드 옆 창(지금 `page_guide` — 고르는 차례 사내판 → 예시판 · 창 이름 · 폭). 주소는
+        # 서버가 요청 때 이 차례로 처음 있는 파일을 고른다(`shell_manifest.howto_href`).
+        "howto": {
+            "folders": [folder for _kind, folder in page_guide.HOWTO_FOLDERS],
+            "prefix": "/" + page_guide.STATIC_URL_PREFIX,
+            "window": page_guide.GUIDE_WINDOW_NAME,
+            "width": page_guide.GUIDE_WINDOW_WIDTH,
+        },
         # 알림창(지금 alert_center — 단계마다 떠 있는 시간 · 한꺼번에 서는 칸 수).
         "popups": {
             "ms": {level: alerts.POPUP_SECONDS[level] * 1000 for level in alerts.LEVELS},

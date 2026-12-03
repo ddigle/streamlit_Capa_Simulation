@@ -41,6 +41,7 @@ import { SHELL_TEXT } from '../text/shell.ts'
 import { AlarmPanel, AlertToasts } from './AlertCenter.tsx'
 import { ConditionPopups, type ConditionSlug } from './ConditionPopups.tsx'
 import { GuideDialog } from './GuideDialog.tsx'
+import { openGuideWindow } from './guideWindow.ts'
 import { AppSignal, IntroIsland } from './intro/IntroIsland.tsx'
 import { HeaderBand } from './HeaderBand.tsx'
 import { ChangesChip, ProcessChip, processChipOf } from './HeaderChips.tsx'
@@ -462,7 +463,10 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
               theme={theme}
               // 가이드가 없는 화면(생산 진도 · 샘플 · 잠긴 Admin Area · 모듈)은 Guide 를 세우지 않는다(지금 page_guide).
               guide={decl?.has_guide ?? false}
-              onGuide={() => setGuide(active)}
+              // 따라하기 가이드가 있는 화면이면 옆 창을 연다 — 열지 못하면(가이드 없음 · 팝업 막힘) 대화상자(지금 page_guide).
+              onGuide={() => {
+                if (!openGuideWindow(decl?.howto_href, manifest.howto)) setGuide(active)
+              }}
               onAlarm={() => setAlarmOpen((open) => !open)}
               onTheme={() => appStore.getState().setTheme(theme === 'dark' ? 'light' : 'dark')}
               onSidebar={() => setSidebar('open')}
@@ -505,6 +509,14 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
           />
           <AlertToasts levels={manifest.texts.levels} popups={manifest.popups} />
           <GuideDialog screen={guide} onClose={() => setGuide(null)} />
+          {/* 따라하기 창의 「설정 사전」 이 앱 창에서 누르는 숨은 단추(지금 page_guide.TRIGGER_SELECTOR) — md 대화상자를 연다. */}
+          {decl?.has_guide ? (
+            <div className="st-key-page_guide_trigger" hidden>
+              <button type="button" tabIndex={-1} onClick={() => setGuide(active)}>
+                {SHELL_TEXT.guide}
+              </button>
+            </div>
+          ) : null}
           </PageConditionSlotContext.Provider>
           <ConditionPopups open={condition} activeScreen={active} onClose={() => setCondition(null)} onGo={go} />
         </PageBoxSlotContext.Provider>
