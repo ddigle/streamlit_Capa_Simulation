@@ -270,7 +270,7 @@
    "id": "test_app_navigation::test_the_home_main_case_chips_follow_the_real_official_check",
    "confidence": "하",
    "verdict": "통과",
-   "note": "통과 — 7차 고침 046512d6: 공식 칩 재료가 머리 띠 「공식 vN」 과 같은 30초 확인 칸(calc_entry.latest_official_release)이다 — 지금 앱 두 자리가 입장 요약의 같은 세션 값을 읽는 것과 같음(전에는 칩만 저장소 최신 공식버전이라 새 공식버전 뒤 30초 안 칩 v2 ↔ 머리 띠 v1 — 서버 시험이 고침 앞에서 짐). 장면: 새 세션은 공식 칩만 칠함 · Case1 누름 → 그 리비전(사이드바 칸 「DEMO 증설안 W7 · r1」) · Case1 칠함 · 공식 칩 풀림 · 켠 EDP 는 기본값으로 · 미지정 Case2 누름 → 「HOME 설정」 「비교 · 주요 Case」 탭",
+   "note": "통과 — 7차 고침(공식 칩 = 머리 띠 30초 확인 칸): 공식 칩 재료가 머리 띠 「공식 vN」 과 같은 30초 확인 칸(calc_entry.latest_official_release)이다 — 지금 앱 두 자리가 입장 요약의 같은 세션 값을 읽는 것과 같음(전에는 칩만 저장소 최신 공식버전이라 새 공식버전 뒤 30초 안 칩 v2 ↔ 머리 띠 v1 — 서버 시험이 고침 앞에서 짐). 장면: 새 세션은 공식 칩만 칠함 · Case1 누름 → 그 리비전(사이드바 칸 「DEMO 증설안 W7 · r1」) · Case1 칠함 · 공식 칩 풀림 · 켠 EDP 는 기본값으로 · 미지정 Case2 누름 → 「HOME 설정」 「비교 · 주요 Case」 탭",
    "sentence": "실제 `app.py` 배선 — 입장 화면 요약의 공식버전 확인 → HOME 제목 줄 칩 → 사이드바 불러오기."
   },
   {
@@ -2160,7 +2160,7 @@
    "id": "test_home_page::test_more_than_four_line_class_buttons_stand_three_to_a_row_in_equal_widths",
    "confidence": "중",
    "verdict": "통과",
-   "note": "통과 — 7차 장면: 그룹 대응을 「HOME 설정」 창구로 바꿔 가며 잼 — 여섯 FRONT · PKG · MI / TEST · FDY · 물류, 다섯 FRONT · PKG · MI / TEST · FDY(마지막 줄도 같은 폭) — 모두 같은 폭(넓은 창 69.1px · 좁은 창 77.1px) · display grid · 가로 넘침 없음, 넷은 한 줄 · 격자 아님. 서버는 넷 넘으면 columns 3",
+   "note": "통과 — 7차 장면: 그룹 대응을 「HOME 설정」 창구로 바꿔 가며 잼 — 여섯 FRONT · PKG · MI / TEST · FDY · 물류, 다섯 FRONT · PKG · MI / TEST · FDY(마지막 줄도 같은 폭) — 모두 같은 폭(넓은 창 69.1px · 좁은 창 77.1px) · display grid · 가로 넘침 없음, 넷은 한 줄 · 격자 아님. 칸 바닥 폭보다 좁은 줄(150px 로 줄여 잼)은 칸 수를 둘로 줄여 같은 폭(±0.1px) · 넘침 없음 — 격자 규칙(repeat(auto-fill, minmax(max(3.6rem, (100% − 2 × 0.35rem) / 3 − 0.1px), 1fr)) · 칸 사이 0.35rem)이 지금 _pill_grid_rules 와 같은 값. 서버는 넷 넘으면 columns 3",
    "sentence": "단추가 넷을 넘으면 한 줄에 셋씩 같은 폭 격자다 — FRONT · PKG · MI / TEST · FDY · 물류. 마지막 줄이 하나 · 둘이어도 같은 폭이다(빈 칸 자리는 격자가 남긴다). 칸이 가장 긴 글보다 좁아지는 사이드바에서는 칸 수를 줄여 가로로 넘치지 않는다(auto-fill · 칸 바닥 폭). 넷 이하면 지금처럼 한 줄(감싸 내림)이다. 단"
   },
   {
@@ -2403,7 +2403,7 @@
    "id": "test_home_page::test_the_preset_dialog_lists_presets_saved_after_home_last_ran",
    "confidence": "중",
    "verdict": "통과",
-   "note": "통과 — 7차 고침 3f957f14: 팝업이 열 때마다 새 창구 GET /views/home/key-process-presets 로 공용 프리셋을 다시 받는다(전에는 마지막 화면 값 응답의 목록 — 남이 바꾼 이름이 남음). 장면: 팝업을 연 뒤 다른 세션이 「HOME 설정」 창구로 「DEMO B 묶음」 → 「… 새 이름」 → 다시 연 팝업은 새 이름(옛 이름 없음) · 칸 글은 그대로 · 고르면 그 이름으로 적용 · 닫힘(넓은 창 · 좁은 창 390 어둠, 콘솔 오류 0)",
+   "note": "통과 — 7차 고침(주요공정 히트맵 팝업 프리셋 다시 받기): 팝업이 열 때마다 새 창구 GET /views/home/key-process-presets 로 공용 프리셋을 다시 받는다(전에는 마지막 화면 값 응답의 목록 — 남이 바꾼 이름이 남음). 장면: 팝업을 연 뒤 다른 세션이 「HOME 설정」 창구로 「DEMO B 묶음」 → 「… 새 이름」 → 다시 연 팝업은 새 이름(옛 이름 없음) · 칸 글은 그대로 · 고르면 그 이름으로 적용 · 닫힘(넓은 창 · 좁은 창 390 어둠, 콘솔 오류 0)",
    "sentence": "주요공정 히트맵 팝업은 열 때 공용 프리셋을 다시 읽는다(`dialog_host` 「쓰는 쪽이 지키는 것」 1)."
   },
   {

@@ -305,6 +305,7 @@ def test_the_home_routes_never_touch_the_streamlit_session(
         "/api/v1/views/home",
         "/api/v1/views/home?theme=dark&advance=1&execution=1&gap=1&customer=1&edp=1&past=0",
         "/api/v1/views/home/process-filter",
+        "/api/v1/views/home/key-process-presets",
         "/api/v1/views/home/summary.xlsx",
     ):
         assert http(host, "GET", target).status == 200, target
