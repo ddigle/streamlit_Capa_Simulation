@@ -579,11 +579,20 @@ def test_heatmap_equals_the_current_app_in_both_themes(
     sys.path.insert(0, str(PROJECT_ROOT / "tests"))
     from test_fp_screen_capture import stub_unregistered_components
 
-    sim, eq = tmp_path / "sim.duckdb", tmp_path / "eq.duckdb"
+    from capa_simulation.api import app as api_app
+    from capa_simulation.api.host import EQUIPMENT_DB_NAME, SIMULATION_DB_NAME
+
+    # 지금 앱(AppTest)과 새 창구가 같은 사본 폴더를 연다 — 창구는 기동 확인이 고른 DB 폴더가
+    # 있어야 답한다(없으면 503 no_data_dir). 앞 시험이 남긴 폴더에 기대지 않게 이 시험이 세우고
+    # 끝에 되돌린다.
+    folder = tmp_path / "data"
+    folder.mkdir()
+    sim, eq = folder / SIMULATION_DB_NAME, folder / EQUIPMENT_DB_NAME
     shutil.copy2(os.environ["FIGURE_PARITY_SIM_DB"], sim)
     shutil.copy2(os.environ["FIGURE_PARITY_EQ_DB"], eq)
     monkeypatch.setattr(settings, "DUCKDB_PATH", sim)
     monkeypatch.setattr(settings, "EQUIPMENT_DUCKDB_PATH", eq)
+    monkeypatch.setitem(api_app._SERVED, "data_dir", str(folder))
     st.cache_data.clear()
     st.cache_resource.clear()
     stub_unregistered_components(monkeypatch)
