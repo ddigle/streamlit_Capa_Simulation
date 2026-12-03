@@ -265,7 +265,10 @@ def _table(
         [{"value": _cell_text(value), "text": _cell_text(value)} for value in row]
         for row in frame.itertuples(index=False)
     ]
-    return {"columns": columns, "rows": rows}
+    from capa_simulation.api.table_csv import offer
+
+    # 표 도구 막대 CSV — 지금 탭이 `st.dataframe` 에 넘기는 프레임.
+    return offer({"columns": columns, "rows": rows}, frame)
 
 
 def history_payload(repository: DuckDBScenarioRepository) -> dict[str, Any]:

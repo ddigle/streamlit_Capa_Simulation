@@ -2330,8 +2330,12 @@ def _plain_table(
     helps: Mapping[str, str],
     cell: Any,
 ) -> dict[str, Any]:
-    """공용 읽기 표(`DataTable`) 꼴 — 칸마다 {원래 값, 보일 글}. 수 칸은 오른쪽."""
+    """공용 읽기 표(`DataTable`) 꼴 — 칸마다 {원래 값, 보일 글}. 수 칸은 오른쪽. 표 도구 막대 CSV
+    는 이 프레임(지금 `_render_route_factors` 가 `st.dataframe` 에 넘기는 경로 · 제외 경로)으로
+    짓는다."""
     import pandas as pd
+
+    from capa_simulation.api.table_csv import offer
 
     numeric = {
         str(name)
@@ -2339,7 +2343,7 @@ def _plain_table(
         if pd.api.types.is_numeric_dtype(frame[name])
         and not pd.api.types.is_bool_dtype(frame[name])
     }
-    return {
+    block = {
         "columns": [
             {
                 "name": str(name),
@@ -2357,6 +2361,7 @@ def _plain_table(
         ],
         "height": "content",
     }
+    return offer(block, frame)
 
 
 def units_csv(done: Done) -> tuple[str, bytes] | None:

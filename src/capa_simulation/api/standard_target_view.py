@@ -527,8 +527,11 @@ def weekly_csv(
 
 
 def _frame_table(frame: pd.DataFrame, formats: Mapping[str, str] | None = None) -> dict[str, Any]:
-    """작은 읽기 표 — 칸마다 {원래 값, 보일 글}. 글은 칸 설정 printf(`%.2f` 등)를 서버가 입힌다."""
+    """작은 읽기 표 — 칸마다 {원래 값, 보일 글}. 글은 칸 설정 printf(`%.2f` 등)를 서버가 입힌다.
+    표 도구 막대 CSV 는 이 프레임(지금 화면이 `st.dataframe` 에 넘기는 것)으로 짓는다."""
     import pandas as pd
+
+    from capa_simulation.api.table_csv import offer
 
     shapes = formats or {}
     rows: list[list[dict[str, Any]]] = []
@@ -551,7 +554,7 @@ def _frame_table(frame: pd.DataFrame, formats: Mapping[str, str] | None = None) 
                     }
                 )
         rows.append(row)
-    return {
+    block = {
         "columns": [
             {
                 "name": str(column),
@@ -562,6 +565,7 @@ def _frame_table(frame: pd.DataFrame, formats: Mapping[str, str] | None = None) 
         ],
         "rows": rows,
     }
+    return offer(block, frame)
 
 
 def _printf(value: float, pattern: str) -> str:
@@ -788,6 +792,9 @@ def _card_caption(opened: Opened) -> tuple[str, bool, dict[str, str], str]:
 
 
 def _exceptions(opened: Opened) -> dict[str, Any]:
+    import pandas as pd
+
+    from capa_simulation.api.table_csv import offer
     from capa_simulation.services.standard_target_capacity import (
         STANDARD_TARGET_DUMMY_EXCLUDED_PROCESSES,
     )
@@ -803,7 +810,7 @@ def _exceptions(opened: Opened) -> dict[str, Any]:
         ]
         for process in STANDARD_TARGET_DUMMY_EXCLUDED_PROCESSES
     ]
-    return {
+    block = {
         "columns": [
             {
                 "name": "공정",
@@ -817,6 +824,13 @@ def _exceptions(opened: Opened) -> dict[str, Any]:
         "rows": rows,
         "height": "content",
     }
+    # 표 도구 막대 CSV — 지금 `_render_standard_target_exceptions` 가 넘기는 프레임(같은 세 칸 ·
+    # 같은 줄).
+    frame = pd.DataFrame(
+        [[cell["value"] for cell in row] for row in rows],
+        columns=["공정", "제외 대상", "적용 내용"],
+    )
+    return offer(block, frame)
 
 
 def _date_note(opened: Opened) -> dict[str, Any] | None:

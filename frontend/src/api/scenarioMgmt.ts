@@ -3,7 +3,7 @@
 // Query, 쓰기는 postJson(거절 본문의 글을 ApiError 에 싣는다). 서버가 지은 글 · 표 칸을 그대로 받는다(결정 4).
 import { useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, getJson } from './client.ts'
-import type { AlertNote, Blocks, Cell, Meta } from './types.ts'
+import type { AlertNote, Blocks, Cell, Meta, TableBlock } from './types.ts'
 import { newIdempotencyKey } from './write.ts'
 
 export type Source = { revision: string | null; period: readonly [number, number] | null }
@@ -53,7 +53,7 @@ export type Notice = {
   tables?: AlertNote['tables']
 }
 
-export type TableData = { columns: { name: string; label: string; px?: number; help?: string }[]; rows: Cell[][] }
+export type TableData = { columns: { name: string; label: string; px?: number; help?: string }[]; rows: Cell[][]; csv?: TableBlock['csv'] }
 
 export type ListBlock = TableData & {
   ids: string[]

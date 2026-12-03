@@ -1,6 +1,7 @@
 // Purpose: 시험 — 읽기 표 도구 막대(지금 st.dataframe 막대 차례 · 빈 표 · 팝오버 안 표 · 서버 CSV 를 정렬 차례로 잇기 · 전체 화면).
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { markTableCsv } from '../api/client.ts'
 import type { TableBlock } from '../api/types.ts'
 import { blockPointer, DataTable } from './DataTable.tsx'
 
@@ -113,5 +114,34 @@ describe('읽기 표 도구 막대', () => {
     fireEvent.click(view.getByLabelText('전체 화면 닫기'))
     expect(view.getByLabelText('전체 화면')).toBeTruthy()
     expect(view.container.querySelector('[data-testid=table-full]')?.hasAttribute('data-full')).toBe(false)
+  })
+})
+
+describe('표 CSV 자리 바꿈(markTableCsv)', () => {
+  it('서버가 내려받기를 세운 읽기 표만 응답 주소 · 자리로 바꾸고, 알림 표 · 거짓은 그대로', () => {
+    const data = {
+      blocks: {
+        'a/table': { columns: [{ name: 'x', label: 'x' }], rows: [], csv: true },
+        'a/off': { columns: [{ name: 'x', label: 'x' }], rows: [], csv: false },
+        'a/plain': { columns: [{ name: 'x', label: 'x' }], rows: [] },
+        'a/alerts': { items: [{ tables: [{ columns: ['공정'], rows: [['A']], csv: true }] }] },
+      },
+      nested: { lists: { items: [{ columns: [{ name: 'y', label: 'y' }], rows: [[{ value: 1, text: '1' }]], csv: true }] } },
+    }
+    markTableCsv(data, '/views/x?a=1')
+    expect(data.blocks['a/table'].csv).toEqual({ src: '/views/x?a=1', ptr: '/blocks/a~1table' })
+    expect(data.blocks['a/off'].csv).toBe(false)
+    expect('csv' in data.blocks['a/plain']).toBe(false)
+    expect(data.blocks['a/alerts'].items[0]?.tables[0]?.csv).toBe(true)
+    expect(data.nested.lists.items[0]?.csv).toEqual({ src: '/views/x?a=1', ptr: '/nested/lists/items/0' })
+  })
+
+  it('표가 들고 온 CSV 자리로 내려받기 단추가 선다(따로 주지 않아도)', () => {
+    const carried: TableBlock = { ...TABLE, csv: CSV }
+    const view = render(<DataTable screen="s" name="carried" table={carried} />)
+    expect(tools(view.container)).toEqual(['CSV 내려받기', '찾기', '전체 화면'])
+    cleanup()
+    const refused = render(<DataTable screen="s" name="carried" table={{ ...TABLE, csv: false }} />)
+    expect(tools(refused.container)).toEqual(['찾기', '전체 화면'])
   })
 })

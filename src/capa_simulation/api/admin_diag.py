@@ -34,13 +34,18 @@ AUDIT_LOCKED: Final = "접속 · 작업 기록은 감사 기록이 켜진 서버
 
 
 def _plain_table(frame: Any) -> dict[str, Any]:
+    """읽기 표 자료 — 표 도구 막대 CSV 는 이 프레임(지금 화면이 `st.dataframe` 에 넘기는 것)으로
+    짓는다(`table_csv.offer`)."""
+    from capa_simulation.api.table_csv import offer
+
     columns = [str(name) for name in frame.columns]
-    return {
+    block = {
         "columns": [{"name": name, "label": name} for name in columns],
         "rows": [
             [admin_area._plain(value) for value in row] for row in frame.itertuples(index=False)
         ],
     }
+    return offer(block, frame)
 
 
 def bdq_section() -> dict[str, Any]:

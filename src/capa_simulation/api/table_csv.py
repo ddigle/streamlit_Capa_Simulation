@@ -12,13 +12,15 @@ BOM · 줄 끝 LF, 쉼표 · 큰따옴표 · 줄바꿈이 든 칸만 큰따옴�
 받은 파일과 바이트 대조 — 7차 table-csv).
 
 - **원본 프레임 잡기** — 화면 값 창구가 표 덩이를 지을 때 `offer` 로 그 프레임(지금 앱이
-  `st.dataframe` 에 넘기는 것)을 건넨다. 보통 요청에서는 아무것도 하지 않고, 이 창구가 같은 머리(탭
-  표지 · 설비 쌍 · 「이 등급으로 보기」)로 화면 값 창구를 다시 부른 요청에서만 프레임을 잡아 그
-  덩이에 잡은 번호(`__csv`)를 단다. 덩이 꼴 · 지문은 그대로다.
+  `st.dataframe` 에 넘기는 것)을 건넨다. 덩이에는 내려받기를 세우나(`csv` — 참 · 거짓, 화면 등급)만
+  더하고(칸 · 줄 · 지문은 그대로), 이 창구가 같은 머리(탭 표지 · 설비 쌍 · 「이 등급으로 보기」)로
+  화면 값 창구를 다시 부른 요청에서만 프레임을 잡아 그 덩이에 잡은 번호(`__csv`)를 단다. 화면
+  창구 요청(`client.getJson`)이 `csv: true` 덩이를 그 응답 주소 · 자리(JSON Pointer)로 바꿔 표가
+  막대에 내려받기를 세운다.
 - **등급** — 설비 화면 표처럼 지금 앱이 등급 밖이면 막대의 내려받기를 감추는 표는
-  `offer(action=…)` 로 그 동작을 적는다. 이 창구가 화면 등급으로 다시 보고
-  (`write_gate.screen_refusal`) 막히면 403 — 실제 등급으로도 막혔으면 감사 한 줄이다(끝 검토 R6).
-  화면은 단추를 그 화면 값의 등급 값으로 감춘다.
+  `offer(action=…)` 로 그 동작을 적는다(`csv` 는 화면 등급 판정 `grades.allowed`). 이 창구가 화면
+  등급으로 다시 보고(`write_gate.screen_refusal`) 막히면 403 — 실제 등급으로도 막혔으면 감사 한
+  줄이다(끝 검토 R6).
 - **정렬** — 지금 내려받기는 화면에서 정렬한 차례를 따른다. 서버는 줄마다 CSV 한 줄을 지어 원래
   차례로 내고(`rows`), 화면이 제 정렬 차례로 이어 붙인다(머리 `head` 앞에 BOM). 줄 글은 모두 서버가
   짓는다.
@@ -70,13 +72,16 @@ def offer(
     hide_index: bool = True,
     action: str | None = None,
 ) -> dict[str, Any]:
-    """표 덩이를 지은 자리에서 그 원본 프레임을 건넨다 — 이 창구가 다시 부른 요청이면 잡은 번호를
-    단 덩이 사본을, 아니면 덩이 그대로 돌려준다(보통 응답 꼴은 바뀌지 않는다)."""
+    """표 덩이를 지은 자리에서 그 원본 프레임을 건넨다 — 내려받기를 세우나(`csv`, 화면 등급)를 단
+    덩이 사본을 돌려준다(칸 · 줄은 그대로). 이 창구가 다시 부른 요청이면 잡은 번호도 단다."""
+    from capa_simulation.auth import grades
+
+    shown = {**block, "csv": action is None or grades.allowed(action)}
     held = _CAPTURE.get()
     if held is None:
-        return block
+        return shown
     held.append(Offered(frame.copy(), hide_index, action))
-    return {**block, TOKEN: len(held) - 1}
+    return {**shown, TOKEN: len(held) - 1}
 
 
 # --------------------------------------------------------------------------- 값 글

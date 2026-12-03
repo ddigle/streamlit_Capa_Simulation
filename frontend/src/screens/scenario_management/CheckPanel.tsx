@@ -246,7 +246,7 @@ export function CheckPanel(props: { view: ScenarioView; revisions: RevisionsBloc
         {wideView.data ? (
           <>
             <Caption>{wideView.data.caption}</Caption>
-            <DataTable screen={SCREEN} name="check_wide" table={asTable(wideView.data.table, 560)} label={texts.check_wide ?? ''} />
+            <DataTable screen={SCREEN} name="check_wide" table={asTable(wideView.data.table, 560)} label={texts.check_wide ?? ''} fullscreen={false} />
           </>
         ) : wideView.isError ? (
           <Place kind="error">{errorText(wideView.error)}</Place>

@@ -49,6 +49,8 @@ export function asTable(data: TableData & { height?: TableBlock['height'] }, hei
     }),
     rows: data.rows,
     height: data.height ?? height,
+    // 표 도구 막대 CSV 자리(서버가 원본 프레임을 건넨 표 — getJson 이 바꾼 것)는 그대로 넘긴다.
+    ...(data.csv !== undefined ? { csv: data.csv } : {}),
   }
 }
 

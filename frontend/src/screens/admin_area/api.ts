@@ -3,7 +3,7 @@
 // 표시명 · 표시순서 · 라인 그룹 · 부하 예외는 모든 계산 화면이 읽는 공용 설정이다(설계 shell 3-6).
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
-import type { AlertNote, Blocks } from '../../api/types.ts'
+import type { AlertNote, Blocks, TableBlock } from '../../api/types.ts'
 import { invalidateSharedData } from '../../api/queries.ts'
 
 export const SCREEN = 'admin_area'
@@ -14,6 +14,8 @@ export type RawTable = {
   /** 머리 풍선(help) · 고름 선택지(options)는 서버가 지금 표 칸 설정과 같은 글로 싣는다(있을 때만). */
   columns: { name: string; label: string; help?: string; options?: string[] }[]
   rows: (string | number | null | { value: string | number | null; text: string })[][]
+  /** 표 도구 막대 CSV 자리 — 서버가 원본 프레임을 건넨 표(getJson 이 바꾼 것). */
+  csv?: TableBlock['csv']
 }
 
 export type AdminView = { blocks: Blocks; meta: { today: string | null } }

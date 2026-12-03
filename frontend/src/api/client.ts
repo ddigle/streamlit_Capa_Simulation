@@ -138,7 +138,33 @@ export async function getJson<T>(path: string): Promise<T> {
     throw new ApiError(response.status, 'http', code, detail)
   }
   const body = (await response.json()) as Envelope<T>
+  markTableCsv(body.data, path)
   return body.data
+}
+
+/** 응답 안 읽기 표 덩이(칸 머리가 {name, label} 인 표) 가운데 서버가 내려받기를 세운 것(`csv: true` — 원본 프레임을 건넨 표)을
+ *  그 응답 주소 · 자리(JSON Pointer)로 바꾼다 — 표 도구 막대가 같은 주소로 서버 CSV 를 다시 짓게(`/tables/csv`). 거짓은 그대로,
+ *  알림 표(칸 머리가 글 — 제 `csv` 참거짓을 AlertCenter 가 읽음)는 건드리지 않는다. 표 칸(`rows`) 안으로는 내려가지 않는다. */
+export function markTableCsv(data: unknown, path: string): void {
+  const visit = (node: unknown, pointer: string): void => {
+    if (Array.isArray(node)) {
+      node.forEach((item, index) => {
+        if (item !== null && typeof item === 'object') visit(item, `${pointer}/${index}`)
+      })
+      return
+    }
+    if (node === null || typeof node !== 'object') return
+    const record = node as Record<string, unknown>
+    if (Array.isArray(record.columns) && Array.isArray(record.rows)) {
+      const first: unknown = record.columns[0]
+      if (record.csv === true && first !== null && typeof first === 'object') record.csv = { src: path, ptr: pointer }
+      return
+    }
+    for (const [key, value] of Object.entries(record)) {
+      if (value !== null && typeof value === 'object') visit(value, `${pointer}/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`)
+    }
+  }
+  visit(data, '')
 }
 
 export type Grade = 'viewer' | 'editor' | 'manager' | 'developer'

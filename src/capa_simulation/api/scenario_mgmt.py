@@ -910,7 +910,25 @@ def history_route(request: Request) -> Response:
         column["px"] = width
     for row, release in zip(table["rows"], releases, strict=True):
         row[3]["value"] = release.published_at.isoformat()
-    return _envelope({"blocks": {f"{VIEW}/history": {**table, "height": "content"}}})
+    import pandas as pd
+
+    from capa_simulation.api.table_csv import offer
+
+    # 표 도구 막대 CSV — 지금 `_render_official_history` 가 넘기는 프레임(지정시각은 시각 값).
+    frame = pd.DataFrame(
+        [
+            {
+                "공식버전": f"v{release.release_no}",
+                "시나리오": release.scenario_name,
+                "리비전": f"r{release.revision_no}",
+                "지정시각": release.published_at,
+                "공식버전명": release.release_name,
+            }
+            for release in releases
+        ],
+        columns=["공식버전", "시나리오", "리비전", "지정시각", "공식버전명"],
+    )
+    return _envelope({"blocks": {f"{VIEW}/history": offer({**table, "height": "content"}, frame)}})
 
 
 @_handled
@@ -1203,17 +1221,20 @@ def _cell_text(value: Any) -> str:
 
 
 def _frame_table(frame: Any) -> dict[str, Any]:
-    """표 하나를 보일 글 칸으로 — 「년월」 머리는 지금 칸 설정(`_COLUMN_LABELS`)과 같다."""
+    """표 하나를 보일 글 칸으로 — 「년월」 머리는 지금 칸 설정(`_COLUMN_LABELS`)과 같다. 표 도구
+    막대 CSV 는 이 프레임(지금 점검 칸이 `st.dataframe` 에 넘기는 `display_frame`)으로 짓는다."""
+    from capa_simulation.api.table_csv import offer
     from capa_simulation.components.scenario_input_check import _COLUMN_LABELS
 
     columns = [str(column) for column in frame.columns]
-    return {
+    block = {
         "columns": [{"name": name, "label": _COLUMN_LABELS.get(name, name)} for name in columns],
         "rows": [
             [{"value": _cell_text(value), "text": _cell_text(value)} for value in row]
             for row in frame.itertuples(index=False, name=None)
         ],
     }
+    return offer(block, frame)
 
 
 def _check(scenario_id: str, revision_id: str) -> Any:
@@ -1568,6 +1589,8 @@ def shift_preview(revision_id: str, years: int) -> dict[str, Any]:
         shifted = shift_scenario_years(original, years)
     except ValueError as error:
         raise Refused(422, "shift_refused", str(error)) from error
+    from capa_simulation.api.table_csv import offer
+
     preview = month_table_summary(original, label="이동 전").merge(
         month_table_summary(shifted, label="이동 후"), on="표", validate="one_to_one"
     )
@@ -1595,10 +1618,11 @@ def shift_preview(revision_id: str, years: int) -> dict[str, Any]:
         "years": years,
         "before": format_month_range(scenario_months(original)),
         "after": format_month_range(scenario_months(shifted)),
-        "table": {
-            "columns": [{"name": name, "label": name} for name in columns],
-            "rows": rows,
-        },
+        # 표 도구 막대 CSV — 지금 「12개 월표 전후 비교」 가 넘기는 `preview` 프레임.
+        "table": offer(
+            {"columns": [{"name": name, "label": name} for name in columns], "rows": rows},
+            preview,
+        ),
         "provenance": provenance,
         "default_name": f"{snapshot.scenario.scenario_name} · {years:+d}년 Shift",
         "virtual_count": len(virtual),

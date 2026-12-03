@@ -192,6 +192,11 @@ def test_the_equipment_scenario_tables_export_from_the_manager(
         data = _view(app)
         assert data["export"] is manager
         assert table_csv.TOKEN not in json.dumps(data, ensure_ascii=False)
+        # 덩이는 칸 · 줄 그대로에 내려받기를 세우나(`csv`)만 더한다 — 화면이 그 응답 주소 · 자리로
+        # 바꾼다.
+        blocks = data["blocks"]
+        assert blocks["scenario_management@설비 시나리오/scenarios"]["csv"] is manager
+        assert blocks["scenario_management@설비 시나리오/revisions"]["csv"] is manager
         scenarios, revisions = _expected(str(repository.database_path))
         for pointer, frame in ((SCENARIOS, scenarios), (REVISIONS, revisions)):
             status, body = _csv(app, VIEW, pointer)
@@ -241,3 +246,25 @@ def test_the_sort_order_is_the_screen_s_and_the_lines_are_the_server_s(
     scenarios, _revisions = _expected(str(repository.database_path))
     joined = body["data"]["head"] + "".join(rows[index] for index in order)
     assert joined.encode("utf-8") == csv_bytes(scenarios, order=order)
+
+
+def test_a_table_outside_the_equipment_screens_exports_for_every_grade(
+    world: Any,  # noqa: F811 — 들인 픽스처
+) -> None:
+    """설비 화면 밖 읽기 표(시나리오 관리 「공식 이력」)는 지금 앱처럼 등급과 상관없이 막대에
+    내려받기가 선다 — 열람으로도 `csv` 참 · 창구 200(머리 줄은 지금 탭 프레임의 열 이름)."""
+    from capa_simulation.auth import grades, request_context
+
+    app, _repository = world
+    held = grades.caller_source()
+    try:
+        grades.install_caller_source(lambda: grades.Caller(grades.VIEWER))
+        response = http(app, "GET", f"{V}/scenario-mgmt/history", headers={"x-capa-tab": TAB})
+        assert response.status == 200, response.body
+        block = json.loads(response.body)["data"]["blocks"]["scenario_management/history"]
+        assert block["csv"] is True
+        status, body = _csv(app, "/scenario-mgmt/history", "/blocks/scenario_management~1history")
+        assert status == 200, body
+        assert body["data"]["head"] == "\ufeff공식버전,시나리오,리비전,지정시각,공식버전명\n"
+    finally:
+        grades.install_caller_source(held or request_context.api_caller)

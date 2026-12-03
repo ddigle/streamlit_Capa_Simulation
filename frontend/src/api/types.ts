@@ -18,11 +18,17 @@ export type Column = {
   help?: string
 }
 
+/** 표 CSV 자리 — 그 표를 낸 화면 값 창구(경로 · 질의, `/api/v1` 뒤)와 응답 `data` 안 표 자리(JSON Pointer). */
+export type TableCsv = { src: string; ptr: string }
+
 export type TableBlock = {
   columns: Column[]
   rows: Cell[][]
   bar?: { column: string; min: number; max: number; tone: 'shortage' | 'warning' }
   height: 'content' | number
+  /** 표 도구 막대 CSV — 서버가 원본 프레임을 건넨 표는 내려받기를 세우나(참 · 거짓, 화면 등급)를 싣고, `getJson` 이 참을 그 응답
+   *  주소 · 자리로 바꾼다(`markTableCsv`). */
+  csv?: boolean | TableCsv | null
 }
 
 export type Metric = { label: string; value: string; tone?: 'critical' | 'attention' | 'neutral' }

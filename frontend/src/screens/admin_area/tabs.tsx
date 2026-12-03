@@ -33,7 +33,8 @@ export function toTable(raw: RawTable, height: TableBlock['height'] = 'content')
       ...(column.help ? { help: column.help } : {}),
     }
   })
-  return { columns, rows, height }
+  // 표 도구 막대 CSV 자리(getJson 이 바꾼 것)는 그대로 넘긴다.
+  return { columns, rows, height, ...(raw.csv !== undefined ? { csv: raw.csv } : {}) }
 }
 
 function rawRows(raw: RawTable | undefined): Row[] {
@@ -169,7 +170,7 @@ export function ProcessRenameTab(props: { blocks: Blocks }) {
           <>
             {heading.available && available ? (
               <Popover label={heading.available} icon="list" name="admin_area_process_rename_available_popover">
-                <DataTable screen={SCREEN} name="process_rename_available" table={toTable(available, 240)} label="보유 공정" />
+                <DataTable screen={SCREEN} name="process_rename_available" table={toTable(available, 240)} label="보유 공정" fullscreen={false} />
               </Popover>
             ) : null}
             <LinkButton href={csv} label="CSV 다운로드" icon="download" name="admin_area_process_rename_download" />

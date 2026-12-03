@@ -824,7 +824,11 @@ def step_summary_table(ctx: Context, summary: pd.DataFrame) -> dict[str, Any]:
         [{"value": _plain(value), "text": _cell_text(value)} for value in row]
         for row in shown.itertuples(index=False, name=None)
     ]
-    return {"columns": columns, "rows": rows, "height": 260}
+    from capa_simulation.api.table_csv import offer
+
+    # 표 도구 막대 CSV — 지금 화면이 넘기는 표시명 프레임(`_compact_step_summary` 는 dtype 만 줄여
+    # 글은 같다).
+    return offer({"columns": columns, "rows": rows, "height": 260}, shown)
 
 
 def _cell_text(value: Any) -> str:

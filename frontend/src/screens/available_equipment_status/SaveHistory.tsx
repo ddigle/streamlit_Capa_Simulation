@@ -6,7 +6,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { TableBlock } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
-import { DataTable } from '../../ui/DataTable.tsx'
+import { blockPointer, DataTable } from '../../ui/DataTable.tsx'
 import { Caption, Expander, Help, Notice, Select } from '../../ui/stlike/stlike.tsx'
 import { send, SCREEN } from './api.ts'
 import { MultiSelect } from './controls.tsx'
@@ -19,6 +19,8 @@ type HistoryPayload = {
   captionHelp?: string
   commonLabel?: string | null
   choices: [string, string][]
+  /** 표 도구 막대 CSV 를 세우나(서버 화면 등급 — 설비 화면 내려받기, 관리자부터). */
+  export?: boolean
 }
 
 type SnapshotPayload = {
@@ -27,6 +29,7 @@ type SnapshotPayload = {
   options: Record<string, string[]>
   period?: { start: string; end: string; default: [string, string] }
   tables: { label: string; table: TableBlock }[]
+  export?: boolean
 }
 
 const FILTERS: [string, string][] = [
@@ -36,6 +39,7 @@ const FILTERS: [string, string][] = [
   ['id', '설비명'],
   ['downtime_type', '비가동유형'],
 ]
+const HISTORY_PATH = '/equipment/revisions'
 const REVISIONS = `${SCREEN}/history.revisions`
 const COMMONS = `${SCREEN}/history.commons`
 
@@ -44,7 +48,7 @@ type Picks = Record<string, string[]>
 export function SaveHistory(props: { draftId: string }) {
   const history = useQuery({
     queryKey: [SCREEN, 'history', props.draftId],
-    queryFn: () => send<HistoryPayload>('GET', '/equipment/revisions'),
+    queryFn: () => send<HistoryPayload>('GET', HISTORY_PATH),
     staleTime: 30_000,
   })
   const [revision, setRevision] = useScreenValue<string>(SCREEN, 'history.revision', '')
@@ -63,9 +67,10 @@ export function SaveHistory(props: { draftId: string }) {
     params.set('end', period.end)
   }
   const search = params.toString()
+  const snapshotPath = `${HISTORY_PATH}/${encodeURIComponent(chosen)}${search ? `?${search}` : ''}`
   const snapshot = useQuery({
     queryKey: [SCREEN, 'history-snapshot', props.draftId, chosen, search],
-    queryFn: () => send<SnapshotPayload>('GET', `/equipment/revisions/${encodeURIComponent(chosen)}`, undefined, search ? `?${search}` : ''),
+    queryFn: () => send<SnapshotPayload>('GET', `${HISTORY_PATH}/${encodeURIComponent(chosen)}`, undefined, search ? `?${search}` : ''),
     enabled: Boolean(chosen),
     placeholderData: (previous) => previous,
     staleTime: 30_000,
@@ -93,10 +98,12 @@ export function SaveHistory(props: { draftId: string }) {
           <Help text={data.captionHelp} />
         </p>
       ) : null}
-      {revisions ? <DataTable screen={SCREEN} name="history.revisions" table={revisions} /> : null}
+      {revisions ? (
+        <DataTable screen={SCREEN} name="history.revisions" table={revisions} csv={data.export ? { src: HISTORY_PATH, ptr: blockPointer(REVISIONS) } : null} />
+      ) : null}
       {commons && data.commonLabel ? (
         <Expander label={data.commonLabel} open={commonOpen} onToggle={setCommonOpen} name="equipment_common_history_v1">
-          <DataTable screen={SCREEN} name="history.commons" table={commons} />
+          <DataTable screen={SCREEN} name="history.commons" table={commons} csv={data.export ? { src: HISTORY_PATH, ptr: blockPointer(COMMONS) } : null} />
         </Expander>
       ) : null}
       <Select label="조회 리비전" options={choices.map(([value, label]) => ({ value, label }))} value={chosen || null} onChange={setRevision} name="equipment_history_revision_id_v4" />
@@ -143,7 +150,12 @@ export function SaveHistory(props: { draftId: string }) {
               onToggle={(open) => setClosed(open ? closed.filter((item) => item !== label) : [...closed, label])}
               name={`equipment_history_view_${index}`}
             >
-              <DataTable screen={SCREEN} name={`history.view.${index}`} table={table} />
+              <DataTable
+                screen={SCREEN}
+                name={`history.view.${index}`}
+                table={table}
+                csv={shot.export && !snapshot.isPlaceholderData ? { src: snapshotPath, ptr: `/tables/${index}/table` } : null}
+              />
             </Expander>
           ))}
         </>

@@ -802,8 +802,21 @@ def _list_block(
     column_help: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """알림에 싣기 큰 제외 목록 하나 — 본문 펼침에 그릴 표(화면은 표시명) · 파일 이름(원본) ·
-    칸 머리 풍선(지금 `render_exclusion_table(column_help=…)` — 그 칸의 값을 어디서 고치는지)."""
+    칸 머리 풍선(지금 `render_exclusion_table(column_help=…)` — 그 칸의 값을 어디서 고치는지).
+    표 도구 막대 CSV 는 지금 그 표가 넘기는 표시명 프레임(공정 칸만 표시명)으로 짓는다."""
+    from capa_simulation.api.table_csv import offer
+
     columns = [str(column) for column in frame.columns]
+    displayed = frame.copy()
+    if PROCESS_COLUMN in displayed.columns:
+        # 지금 `render_exclusion_table` 과 같은 표시명 입히기(`ProcessLabels.series`) — 표시명
+        # 표가 아닌 이름표(시험 대역)는 칸마다 `label`.
+        series = getattr(labels, "series", None)
+        displayed[PROCESS_COLUMN] = (
+            series(displayed[PROCESS_COLUMN])
+            if series is not None
+            else displayed[PROCESS_COLUMN].map(labels.label)
+        )
     helps = dict(column_help or {})
     label_of = labels.label
     rows = []
@@ -816,7 +829,7 @@ def _list_block(
                 text = str(label_of(plain))
             cells.append({"value": plain, "text": text})
         rows.append(cells)
-    return {
+    block = {
         "title": title,
         "file": name,
         "tab": tab,
@@ -834,6 +847,7 @@ def _list_block(
         "rows": rows,
         "height": "content" if len(rows) <= 16 else 560,
     }
+    return offer(block, displayed)
 
 
 def unit_capacity_blocks(

@@ -403,9 +403,15 @@ def _plain_cell(value: Any) -> dict[str, Any]:
 def _table(
     columns: Sequence[str], rows: Sequence[Sequence[Any]], *, times: Sequence[str] = ()
 ) -> dict[str, Any]:
-    """읽기 표 덩이(공용 `DataTable` 꼴). 저장시각 칸만 칸 설정 글을 짓는다."""
+    """읽기 표 덩이(공용 `DataTable` 꼴). 저장시각 칸만 칸 설정 글을 짓는다. 표 도구 막대 CSV 는
+    같은 줄로 지은 프레임(지금 `_render_history` 의 `pd.DataFrame` 과 같은 칸 · 같은 줄)으로 짓고
+    설비 화면 내려받기 등급부터다(`table_csv.offer`)."""
+    import pandas as pd
+
+    from capa_simulation.api.table_csv import offer
+
     numeric = {"호기행", "비가동행"}
-    return {
+    block = {
         "columns": [
             {
                 "name": name,
@@ -424,6 +430,8 @@ def _table(
         ],
         "height": "content",
     }
+    frame = pd.DataFrame([list(row) for row in rows], columns=list(columns))
+    return offer(block, frame, action="equipment.export")
 
 
 def _history_target(database: str) -> tuple[str | None, str | None]:
@@ -528,10 +536,14 @@ def history(query: Mapping[str, str]) -> dict[str, Any]:
         blocks["available_equipment_status/history.commons"] = _table(
             common_columns, common_rows, times=("저장시각",)
         )
+    from capa_simulation.auth import grades
+
     return {
         "blocks": blocks,
         "meta": meta,
         "empty": None,
+        # 표 도구 막대 CSV 를 세우나(화면 등급 — 설비 화면 내려받기, 관리자부터).
+        "export": grades.allowed("equipment.export"),
         "scenario": scenario_name,
         "caption": HISTORY_SCENARIO.format(name=scenario_name) if scenario_name else None,
         "captionHelp": (
@@ -638,10 +650,14 @@ def snapshot(revision_id: str, query: Mapping[str, Any]) -> dict[str, Any]:
             downtime["시작일"].le(pd.Timestamp(end))
             & (downtime["종료일"].isna() | downtime["종료일"].ge(pd.Timestamp(start)))
         ]
+    from capa_simulation.auth import grades
+
     return {
         "empty": None,
         "error": period_error,
         "options": options,
+        # 그때 그대로 세 표 도구 막대 CSV 를 세우나(화면 등급 — 설비 화면 내려받기).
+        "export": grades.allowed("equipment.export"),
         "period": {
             "start": start.isoformat(),
             "end": end.isoformat(),

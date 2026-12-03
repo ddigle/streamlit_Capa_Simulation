@@ -1491,8 +1491,11 @@ def table_payload(
     helps: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """표 덩이 `{columns, rows}` — 칸마다 {value, text}(보일 글은 서버가 — 결정 4). `helps` 는 열
-    머리 풍선(열 이름 → 글 — 지금 표 칸 설정의 help)."""
+    머리 풍선(열 이름 → 글 — 지금 표 칸 설정의 help). 표 도구 막대 CSV 는 이 프레임(지금 보드 ·
+    기한 임박 · 이행 지연이 `st.dataframe` 에 넘기는 것)으로 짓는다."""
     import pandas as pd
+
+    from capa_simulation.api.table_csv import offer
 
     formats = number_formats or {}
     tips = helps or {}
@@ -1522,7 +1525,7 @@ def table_payload(
                 text = str(value)
             cells.append({"value": value, "text": text})
         rows.append(cells)
-    return {"columns": columns, "rows": rows, "height": "content"}
+    return offer({"columns": columns, "rows": rows, "height": "content"}, frame)
 
 
 # --------------------------------------------------------------------------- 내려받기

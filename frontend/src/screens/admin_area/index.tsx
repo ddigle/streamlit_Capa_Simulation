@@ -4,7 +4,7 @@
 // → 탭 일곱(+ 감사 기록이 켜진 서버의 개발자에게 「접속 · 작업 기록」). 열린 탭은 화면 값 칸이라 다녀와도 그대로이고,
 // 탭 몸은 한 번 연 뒤 숨겨 둔다(편집 중 값 · 스크롤이 남는다). 알림은 지금처럼 열린 탭의 것만 껍데기에 알린다.
 import { useEffect, useState } from 'react'
-import { ApiError, useMe } from '../../api/client.ts'
+import { ApiError, useMe, markTableCsv } from '../../api/client.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { previewGrade, useGradePreview } from '../../state/gradePreview.ts'
@@ -177,7 +177,7 @@ function ModulesBody(props: { section: Section }) {
           <span>{data.root_error}</span>
         </p>
       ) : null}
-      {data.table ? <DataTable screen={SCREEN} name="module_status" table={data.table} label="모듈 상태" /> : null}
+      {data.table ? <DataTable screen={SCREEN} name="module_status" table={data.table} label="모듈 상태" fullscreen={false} /> : null}
       <p className="adm-caption" data-key="admin_area_module_status_environment">
         <Parts parts={data.environment_parts} />
         <Help text={data.restart_notice_parts.map((part) => part.text).join('')} />
@@ -202,6 +202,8 @@ function AuditTab() {
     fetch('/api/v1/admin/audit', { credentials: 'same-origin' })
       .then(async (response) => {
         const body = (await response.json()) as { data?: { blocks?: Record<string, RawTable> }; message?: string }
+        // 표 도구 막대 CSV 자리 — getJson 과 같은 바꿈(서버가 원본 프레임을 건넨 표).
+        markTableCsv(body.data, '/admin/audit')
         if (!alive) return
         if (!response.ok) setError(body.message ?? `HTTP ${response.status}`)
         else setRows(body.data?.blocks?.[`${SCREEN}/audit`] ?? null)

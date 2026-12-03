@@ -19,6 +19,8 @@ export function asTable(table: SmallTable): TableBlock {
     })),
     rows: table.rows,
     height: table.height ?? 'content',
+    // 표 도구 막대 CSV 자리(getJson 이 바꾼 것)는 그대로 넘긴다.
+    ...(table.csv !== undefined ? { csv: table.csv } : {}),
   }
 }
 

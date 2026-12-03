@@ -482,7 +482,11 @@ def frame_table(
     texts: Mapping[str, Callable[[Any], str]] | None = None,
     numeric: Sequence[str] = (),
 ) -> dict[str, Any]:
-    """읽기 표 덩이(공용 `DataTable` 꼴) — 칸마다 {원래 값, 보일 글}. 칸 이름은 원본 그대로."""
+    """읽기 표 덩이(공용 `DataTable` 꼴) — 칸마다 {원래 값, 보일 글}. 칸 이름은 원본 그대로.
+    표 도구 막대 CSV 는 이 프레임으로 짓고 설비 화면 내려받기 등급부터다(지금 설비 화면 표는 모두
+    `grade_ui.toolbar_scope("equipment.export")` 안 — `table_csv.offer`)."""
+    from capa_simulation.api.table_csv import offer
+
     names = [str(column) for column in frame.columns]
     number_columns = set(numeric) | {
         name for name, kind in zip(names, frame.dtypes, strict=True) if kind.kind in "iuf"
@@ -494,7 +498,7 @@ def frame_table(
             maker = (texts or {}).get(name)
             row.append(_cell(value, maker(value) if maker is not None else None))
         rows.append(row)
-    return {
+    block = {
         "columns": [
             {
                 "name": name,
@@ -507,6 +511,7 @@ def frame_table(
         "rows": rows,
         "height": "content",
     }
+    return offer(block, frame, action="equipment.export")
 
 
 # --------------------------------------------------------------------------- Summary › Main

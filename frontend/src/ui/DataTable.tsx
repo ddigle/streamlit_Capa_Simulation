@@ -7,7 +7,7 @@
 // 칸 설정 없는 칸(auto)은 지금 glide 처럼 그려진 표 글꼴로 머리 · 칸 글 폭을 재어 폭을 잡는다(웹글꼴이 실린 뒤 다시 잰다).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { getJson } from '../api/client.ts'
-import type { TableBlock } from '../api/types.ts'
+import type { TableBlock, TableCsv } from '../api/types.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../state/screenValues.ts'
 import { Icon } from './Icon.tsx'
 import { autoColumnPx, barFill, columnShares, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder, type Sort } from './table.ts'
@@ -54,8 +54,7 @@ const CSV_LABEL = 'CSV 내려받기'
 const FULL_LABEL = '전체 화면'
 const FULL_EXIT_LABEL = '전체 화면 닫기'
 
-/** 표 CSV 자리 — 그 표를 낸 화면 값 창구(경로 · 질의, `/api/v1` 뒤)와 응답 `data` 안 표 자리(JSON Pointer). */
-export type TableCsv = { src: string; ptr: string }
+export type { TableCsv }
 
 /** 화면 값 덩이 이름 → 표 자리(`/blocks/<이름>` — `/` 는 `~1`). */
 export function blockPointer(key: string): string {
@@ -90,7 +89,8 @@ export function DataTable(props: {
   screen: string
   name: string
   table: TableBlock
-  /** 서버가 짓는 CSV(정렬 차례를 따름) — 없으면 내려받기 단추가 없다(등급 밖 · 지금 막대에 없는 표). */
+  /** 서버가 짓는 CSV(정렬 차례를 따름) — 주지 않으면 표 덩이가 들고 온 자리(`table.csv` — getJson 이 바꾼 것), null 이면
+   *  내려받기 단추가 없다(등급 밖 · 지금 막대에 없는 표). */
   csv?: TableCsv | null
   /** 따로 지은 파일 주소(정렬과 상관없음 — Static Capa 부족 표). */
   csvHref?: string
@@ -99,6 +99,8 @@ export function DataTable(props: {
   fullscreen?: boolean
 }) {
   const { screen, name, table } = props
+  const carried = table.csv
+  const csv = props.csv !== undefined ? props.csv : carried && typeof carried === 'object' ? carried : null
   const fullscreenOn = props.fullscreen !== false
   const [full, setFull] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -262,16 +264,14 @@ export function DataTable(props: {
           </>
         ) : null}
         {/* 지금 st.dataframe 막대 차례 — 내려받기 · 찾기 · 전체 화면. 빈 표는 전체 화면만. */}
-        {!empty && props.csv ? (
+        {!empty && csv ? (
           <button
             type="button"
             className="capa-tool"
             aria-label={CSV_LABEL}
             title={CSV_LABEL}
             data-key={`${screen}_${name}_csv`}
-            onClick={() => {
-              if (props.csv) void saveCsv(props.csv, order, table.rows.length)
-            }}
+            onClick={() => void saveCsv(csv, order, table.rows.length)}
           >
             <Icon name="download" />
           </button>

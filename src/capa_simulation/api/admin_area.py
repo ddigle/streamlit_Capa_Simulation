@@ -129,16 +129,23 @@ def _table(
     rows: Sequence[Sequence[Any]],
     *,
     extra: Mapping[str, Mapping[str, Any]] | None = None,
+    frame: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     """표 자료 — `extra` 는 열 이름 → 더 싣는 칸(머리 풍선 `help` · 고름 선택지 `options` — 지금
-    표 칸 설정과 같은 글)."""
+    표 칸 설정과 같은 글). `frame` 은 지금 화면이 그 읽기 표 `st.dataframe` 에 넘기는 프레임 — 주면
+    표 도구 막대 CSV 를 그것으로 짓는다(`table_csv.offer`)."""
     more = extra or {}
-    return {
+    block = {
         "columns": [
             {"name": name, "label": label, **more.get(name, {})} for name, label in columns
         ],
         "rows": [list(row) for row in rows],
     }
+    if frame is None:
+        return block
+    from capa_simulation.api.table_csv import offer
+
+    return offer(block, frame)
 
 
 def _plain(value: Any) -> Any:
@@ -231,6 +238,8 @@ def shared_alerts() -> list[dict[str, Any]]:
 # --------------------------------------------------------------------------- Proc Rename
 def process_rename_blocks(database: str, available: Sequence[str]) -> dict[str, Any]:
     """Proc Rename 덩이 — 보유 공정 표 · 직접 편집 표 · 제목 줄 · `AD-06`."""
+    import pandas as pd
+
     from capa_simulation import alerts
     from capa_simulation.components import process_rename_management as screen
     from capa_simulation.components.process_labels import process_labels_from_rules
@@ -272,7 +281,9 @@ def process_rename_blocks(database: str, available: Sequence[str]) -> dict[str, 
     )
     return {
         f"{VIEW}/process_rename.available": _table(
-            [("공정", "공정")], [[name] for name in available]
+            [("공정", "공정")],
+            [[name] for name in available],
+            frame=pd.DataFrame({"공정": list(available)}),
         ),
         f"{VIEW}/process_rename.table": _table(
             [("공정", "공정 (원본)"), ("표시명", "표시명 (화면 표기)")],
@@ -688,6 +699,7 @@ def source_quality_blocks(database: str, source: calc_entry.CalcSource | None) -
             ],
             out_rows,
             extra={screen.GRADE_COLUMN: {"help": screen.grade_help()}},
+            frame=table,
         ),
         f"{key}.caption": {
             "items": [lead, SOURCE_QUALITY_ROWS.format(n=f"{rows:,}")],
@@ -897,6 +909,7 @@ def route_exception_blocks(
                 f"{VIEW}/route_exceptions.history": _table(
                     [(name, name) for name in screen.HISTORY_COLUMNS],
                     _frame_rows(history, list(screen.HISTORY_COLUMNS)),
+                    frame=history,
                 )
             }
             if not history.empty
@@ -1007,6 +1020,7 @@ def extra_process_blocks(database: str) -> dict[str, Any]:
         blocks[f"{VIEW}/extra_process.history"] = _table(
             [(name, name) for name in screen.HISTORY_COLUMNS],
             _frame_rows(history, list(screen.HISTORY_COLUMNS)),
+            frame=history,
         )
     return blocks
 

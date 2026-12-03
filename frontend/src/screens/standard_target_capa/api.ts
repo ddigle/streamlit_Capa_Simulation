@@ -4,7 +4,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, getJson } from '../../api/client.ts'
 import { RECHECK_MS, type Source, type ViewData } from '../../api/queries.ts'
-import type { AlertNote, Cell } from '../../api/types.ts'
+import type { AlertNote, Cell, TableBlock } from '../../api/types.ts'
 import { sourceText } from '../../state/draftSource.ts'
 
 export const SCREEN = 'standard_target_capa'
@@ -50,6 +50,7 @@ export type SmallTable = {
   columns: { name: string; label: string; align?: 'left' | 'right'; help?: string; kind?: string }[]
   rows: Cell[][]
   height?: 'content' | number
+  csv?: TableBlock['csv']
 }
 
 export type ChainLink = {
