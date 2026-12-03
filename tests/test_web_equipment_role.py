@@ -441,9 +441,10 @@ def test_the_locked_paste_check_takes_new_units_and_unchanged_layout_cells(tmp_p
 
     def paste(frame: pd.DataFrame) -> tuple[int, dict[str, Any]]:
         status, reply = api.preview(draft, _tsv(frame))
-        return status, (
-            {"message": plain_text(str(reply.get("message")))} if status != 200 else reply
-        )
+        if status != 200:
+            # 알림창이 그대로 그리는 맨 글 — 마크다운 막음 역빗금이 남지 않는다.
+            assert "\\" not in str(reply.get("message")), reply
+        return status, reply
 
     same = saved.loc[saved["설비명"].eq("EQ-02")]
     status, reply = paste(same)

@@ -825,6 +825,10 @@ def _master_has_errors(item: EquipmentDraft) -> bool:
 
 
 def _refusal_text(item: EquipmentDraft, error: BaseException) -> str:
+    """미리보기 거부 글 — 지금 팝업 거부 글(`bootstrap_error_message` · 잠긴 붙여넣기 거절 글은
+    마크다운 자리 글이라 이름 · 까닭의 구두점을 역빗금으로 막았다)을 알림창이 그대로 그리는 맨 글로
+    (`space_draft.plain_text` — 막은 역빗금만 걷는다)."""
+    from capa_simulation.api.space_draft import plain_text
     from capa_simulation.components.equipment_import_dialog import FIX_FIRST_HINT
     from capa_simulation.page_bootstrap import bootstrap_error_message
     from capa_simulation.services.equipment_csv import EquipmentNamesError
@@ -836,7 +840,7 @@ def _refusal_text(item: EquipmentDraft, error: BaseException) -> str:
     )
     if _master_has_errors(item):
         message = f"{message}\n\n{FIX_FIRST_HINT}"
-    return message
+    return plain_text(message)
 
 
 def _review_payload(review: ImportReview, token: str) -> dict[str, Any]:
