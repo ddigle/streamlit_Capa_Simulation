@@ -820,7 +820,7 @@
    "id": "test_equipment_assumption_rawdata::test_the_locked_paste_check_takes_new_units_and_unchanged_layout_cells",
    "confidence": "중",
    "verdict": "통과",
-   "note": "통과 — 남의 발행으로 찍힌 역할(official — Space 층 캔버스 대기분)이 바뀌어 잠긴 회차의 설비 마스터 붙여넣기 미리보기: 저장본 값 그대로 · 자리 없는 새 호기는 받고, 새 호기 자리 · 있던 호기 X 고침은 지금 layout_paste_refusal 글(잠금 까닭 — Space 상자 가리킴 포함)로 422. 표에 배치 편집이 이미 있으면 후보 전체가 그것을 들어 어느 붙여넣기도 막힌다(지금과 같음)",
+   "note": "통과 — 남의 발행으로 찍힌 역할(official — Space 층 캔버스 대기분)이 바뀌어 잠긴 회차의 설비 마스터 붙여넣기 미리보기: 저장본 값 그대로 · 자리 없는 새 호기는 받고, 새 호기 자리 · 있던 호기 X 고침은 지금 layout_paste_refusal 글(잠금 까닭 — Space 상자 가리킴 포함 — 알림창 맨 글)로 422. 표에 배치 편집이 이미 있으면 후보 전체가 그것을 들어 어느 붙여넣기도 막힌다(지금과 같음). 거절이 422 응답이라 브라우저 콘솔에 「Failed to load resource」 한 줄이 남는다(엑셀·CSV 미리보기 거부의 앞 판부터의 꼴)",
    "sentence": "(the locked paste check takes new units and unchanged layout cells)"
   },
   {
@@ -856,7 +856,7 @@
    "id": "test_equipment_assumption_rawdata::test_the_role_changed_lock_points_the_master_tab_at_the_space_box",
    "confidence": "중",
    "verdict": "통과",
-   "note": "통과 — 공식 쌍에서 표로 X 를 고쳐 역할 official 을 찍은 뒤 남이 다른 시나리오를 공식으로 지정: 설비 마스터 「배치 잠김」 표지 풍선 · 표 X좌표 칸 잠금 까닭이 「… Space 현황 「저장 안 한 배치 변경」 상자의 「배치 변경만 버리기」 로 버린 뒤 다시 고치세요 …」, Space 현황은 세션 줄 「배치 잠김」 풍선 · 저장 상자 「배치 저장 잠김」 이 「— 「배치 변경만 버리기」 로 버린 뒤」(그 자리 단추) · 「배치 편집」 토글 꺼짐. Space 「배치 변경만 버리기」 → 찍힘이 걷혀 설비 마스터 표지 사라짐 · 머리 풍선 가정 글. 넓은 창 · 좁은 창 390 어두운 테마 같음, 가로 넘침 0 · 콘솔 오류 0",
+   "note": "통과 — 공식 쌍에서 표로 X 를 고쳐 역할 official 을 찍은 뒤 남이 다른 시나리오를 공식으로 지정: 설비 마스터 「배치 잠김」 표지 풍선 · 표 X좌표 칸 잠금 까닭이 「… Space 현황 「저장 안 한 배치 변경」 상자의 「배치 변경만 버리기」 로 버린 뒤 다시 고치세요 …」, Space 현황은 세션 줄 「배치 잠김」 풍선 · 저장 상자 「배치 저장 잠김」 이 「— 「배치 변경만 버리기」 로 버린 뒤」(그 자리 단추) · 「배치 편집」 토글 꺼짐. Space 「배치 변경만 버리기」 → 찍힘이 걷혀 설비 마스터 표지 사라짐 · 머리 풍선 가정 글. 넓은 창 · 좁은 창 390 어두운 테마 같음 · 가로 넘침 0, 콘솔 오류는 일부러 부른 잠긴 붙여넣기 거절(422 — 아래 줄)뿐 · 살려 둔 화면 탭(새로 고침 없음)도 같음",
    "sentence": "찍힌 역할이 바뀐 잠금 글 — Space 현황은 그 자리의 「배치 변경만 버리기」 를, 설비 마스터 탭은 그 단추가 없으므로 Space 현황 저장 안 한 배치 변경 상자를 가리킨다(S3 리뷰)."
   },
   {
