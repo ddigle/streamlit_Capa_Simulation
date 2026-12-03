@@ -147,6 +147,9 @@ class EquipmentDraft:
     # 화면이 마지막으로 받은 판정(전체 답 · op 답이 머리 줄 재료를 실을 때 적는다) — op 답이 이것과
     # 다르면(그 사이 남의 발행 · 찍힘 걷힘) `layoutMoved` 로 편집본 전체를 다시 받게 한다.
     sent_layout: Any = None
+    # 비활성 층 경고 메모 — (편집본 설비 마스터, 저장본 설비 마스터, 층 상태 줄, 글). 두 표가 같은
+    # 개체이고 층 상태가 같으면 다시 세지 않는다(op 답마다 붙는 머리 재료 — 3천 대 한 번 ~9 ms).
+    inactive_memo: Any = None
 
     @property
     def user(self) -> str:
@@ -807,9 +810,34 @@ def inactive_warnings(item: EquipmentDraft) -> list[str]:
     from capa_simulation.services.floor_state import inactive_floor_warnings
 
     state = item.state
-    return inactive_floor_warnings(
-        state.frames[1], state.saved[1], load_floor_states(item.database)
-    )
+    master, saved = state.frames[1], state.saved[1]
+    states = load_floor_states(item.database)
+    memo = item.inactive_memo
+    if memo is not None and memo[0] is master and memo[1] is saved and memo[2] == states.rows:
+        return list(memo[3])
+    found: list[str] = []
+    inactive = states.inactive
+    if inactive and {"동", "층"} <= set(master.columns):
+        # 비활성 층에 선 줄의 설비명만 같은 함수에 넘긴다 — 그 밖의 줄은 그 함수가 건너뛰는 줄이라
+        # 글이 같다(이름별 마지막 줄 규칙도 같게 그 이름의 줄을 모두 넘김). 3천 대 op 답마다 다 세지
+        # 않게.
+        near = master.loc[
+            master["동"].isin({key[0] for key in inactive})
+            & master["층"].isin({key[1] for key in inactive})
+        ]
+        names = [
+            name
+            for name, building, floor in zip(near["설비명"], near["동"], near["층"], strict=True)
+            if (building, floor) in inactive
+        ]
+        if names:
+            found = inactive_floor_warnings(
+                master.loc[master["설비명"].isin(names)],
+                saved.loc[saved["설비명"].isin(names)] if "설비명" in saved.columns else saved,
+                states,
+            )
+    item.inactive_memo = (master, saved, states.rows, tuple(found))
+    return found
 
 
 def load_latest(item: EquipmentDraft) -> dict[str, str] | None:
