@@ -1210,7 +1210,7 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "tests/test_web_equipment_scenario_tools.py · 9차 p-admin-scen: 서버 시험 test_web_equipment_scenario_tools::test_a_press_that_gets_past_the_turned_off_button_still_says_nothing_was_published — 지금 시험과 같은 판정 바꿈(already_official 거짓)으로 켜진 단추의 누름이 지금 공식 r2 에 닿아 쓰지 않고 성공 알림 「「운영 일정」 r2는 이미 공식 v2입니다 — 새로 지정하지 않았습니다.」 하나(고치기 전 info — 고침 c1edea1ba). 판정을 지나는 누름은 판정 바꿈으로만 서는 길이라 브라우저 장면은 세우지 않음(남이 그 리비전을 먼저 지정한 장면은 지금 앱 _announce_gone_press 와 같은 「그 사이 다른 사용자가 … 지정할 것이 없습니다」) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-admin-scen/out/ admin-broken · admin-empty · admin-empty-nd · admin-clash · clashfix · clashfix-save0 · clashfix-last · notice-after · clear9n · clear9 · clear56 · clear56nd · clear9nd · blocked · blocked-nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
+   "evidence": "tests/test_web_equipment_scenario_tools.py · 9차 p-admin-scen: 서버 시험 test_web_equipment_scenario_tools::test_a_press_that_gets_past_the_turned_off_button_still_says_nothing_was_published — 지금 시험과 같은 판정 바꿈(already_official 거짓)으로 켜진 단추의 누름이 지금 공식 r2 에 닿아 쓰지 않고 성공 알림 「「운영 일정」 r2는 이미 공식 v2입니다 — 새로 지정하지 않았습니다.」 하나(고치기 전 info — 고침 c1edea1ba). 판정을 지나는 누름은 판정 바꿈으로만 서는 길이라 브라우저 장면은 세우지 않음(남이 그 리비전을 먼저 지정한 장면은 지금 앱 _announce_gone_press 와 같은 「그 사이 다른 사용자가 … 지정할 것이 없습니다」) · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out). 이 줄 근거는 서버 시험 · 지금 앱 AppTest 대조다 — 브라우저 장면은 세우지 않음(9차 반박 고침 D3 — 갈래 공통 글 「p-admin-scen admin-broken … blocked-nd -i9」 는 이 줄 장면이 아니라 걷음)",
    "id": "test_equipment_scenario_publish_guard::test_a_press_that_gets_past_the_turned_off_button_still_says_nothing_was_published",
    "confidence": "중",
    "verdict": "통과",

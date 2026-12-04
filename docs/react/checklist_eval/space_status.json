@@ -1478,7 +1478,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_colour_checks_and_legend_counts_match_the_page_on_the_two_unit_floor — 지금 화면 AppTest 와 같은 합성 장면) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-space/out/ s2 · s2nd · c1 -i9 · 서버 시험 worklog react-trial/w9-integ9/pytest-i1-a/b.out(test_web_space_partial9 포함 통과) — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
+   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_colour_checks_and_legend_counts_match_the_page_on_the_two_unit_floor — 지금 화면 AppTest 와 같은 합성 장면) · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄)",
    "id": "test_space_color_basis_page::test_checks_and_the_colour_basis_repaint_without_a_new_epoch",
    "confidence": "중",
    "verdict": "통과",
@@ -1487,7 +1487,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_colour_checks_and_legend_counts_match_the_page_on_the_two_unit_floor) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-space/out/ s2 · s2nd · c1 -i9 · 서버 시험 worklog react-trial/w9-integ9/pytest-i1-a/b.out(test_web_space_partial9 포함 통과) — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
+   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_colour_checks_and_legend_counts_match_the_page_on_the_two_unit_floor) · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄)",
    "id": "test_space_color_basis_page::test_the_floor_legend_counts_the_as_of_meanings",
    "confidence": "중",
    "verdict": "통과",
@@ -1766,7 +1766,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_releasing_the_fader_moves_legend_and_summary_like_the_page) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-space/out/ s2 · s2nd · c1 -i9 · 서버 시험 worklog react-trial/w9-integ9/pytest-i1-a/b.out(test_web_space_partial9 포함 통과) — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
+   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_releasing_the_fader_moves_legend_and_summary_like_the_page) · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄)",
    "id": "test_space_fader_page::test_releasing_the_fader_moves_the_session_date_and_the_legend_but_not_the_epoch",
    "confidence": "중",
    "verdict": "통과",
@@ -2738,7 +2738,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_two_floors_outside_their_canvas_alert_and_widen_one_floor_at_a_time_like_the_page) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-space/out/ s2 · s2nd · c1 -i9 · 서버 시험 worklog react-trial/w9-integ9/pytest-i1-a/b.out(test_web_space_partial9 포함 통과) — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
+   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_two_floors_outside_their_canvas_alert_and_widen_one_floor_at_a_time_like_the_page) · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄)",
    "id": "test_space_layout_editor_page::test_two_floors_outside_their_canvas_are_widened_one_floor_at_a_time",
    "confidence": "중",
    "verdict": "통과",
@@ -2864,7 +2864,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_the_fast_forward_and_new_unit_lines_keep_a_marked_up_name_like_the_page[물결표]) · vitest(SpaceStatus.test.tsx 「낡은 세션의 층 배치 편집 — 편집기 위에 …」) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-space/out/ s2 · s2nd · c1 -i9 · 서버 시험 worklog react-trial/w9-integ9/pytest-i1-a/b.out(test_web_space_partial9 포함 통과) — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
+   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_the_fast_forward_and_new_unit_lines_keep_a_marked_up_name_like_the_page[물결표]) · vitest(SpaceStatus.test.tsx 「낡은 세션의 층 배치 편집 — 편집기 위에 …」) · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄)",
    "id": "test_space_layout_overlay_page::test_a_tilde_scenario_name_keeps_its_tildes_in_the_fast_forward_and_editor_lines",
    "confidence": "중",
    "verdict": "통과",
@@ -2981,7 +2981,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_the_fast_forward_and_new_unit_lines_keep_a_marked_up_name_like_the_page[별표]) · vitest · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-space/out/ s2 · s2nd · c1 -i9 · 서버 시험 worklog react-trial/w9-integ9/pytest-i1-a/b.out(test_web_space_partial9 포함 통과) — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
+   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_the_fast_forward_and_new_unit_lines_keep_a_marked_up_name_like_the_page[별표]) · vitest · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄)",
    "id": "test_space_layout_overlay_page::test_an_asterisk_scenario_name_stays_literal_in_the_fast_forward_and_editor_lines",
    "confidence": "중",
    "verdict": "통과",
@@ -3530,7 +3530,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_an_assumption_raises_the_same_unscheduled_and_layout_alerts_as_the_page) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-space/out/ s2 · s2nd · c1 -i9 · 서버 시험 worklog react-trial/w9-integ9/pytest-i1-a/b.out(test_web_space_partial9 포함 통과) — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
+   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_an_assumption_raises_the_same_unscheduled_and_layout_alerts_as_the_page) · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄)",
    "id": "test_space_sidebar_box::test_an_assumption_raises_the_unscheduled_and_layout_alerts_and_keeps_the_box_to_controls",
    "confidence": "상",
    "verdict": "통과",
@@ -3692,7 +3692,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_the_search_judges_on_the_day_the_opened_floor_draws_while_the_fab_is_edited — 바탕 코드에서 짐) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-space/out/ s2 · s2nd · c1 -i9 · 서버 시험 worklog react-trial/w9-integ9/pytest-i1-a/b.out(test_web_space_partial9 포함 통과) — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
+   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_the_search_judges_on_the_day_the_opened_floor_draws_while_the_fab_is_edited — 바탕 코드에서 짐) · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄)",
    "id": "test_space_unit_search::test_the_search_judges_a_unit_on_the_day_the_opened_floor_draws",
    "confidence": "중",
    "verdict": "통과",
@@ -4214,7 +4214,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(9차 이 갈래 — 지금 화면 AppTest 와 같은 합성 장면을 새 서버 창구와 견줌) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-space/out/ s2 · s2nd · c1 -i9 · 서버 시험 worklog react-trial/w9-integ9/pytest-i1-a/b.out(test_web_space_partial9 포함 통과) — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
+   "evidence": "서버 시험(9차 이 갈래 — 지금 화면 AppTest 와 같은 합성 장면을 새 서버 창구와 견줌) · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄)",
    "id": "test_web_space_partial9::test_colour_checks_and_legend_counts_match_the_page_on_the_two_unit_floor",
    "confidence": "중",
    "verdict": "통과",
@@ -4223,7 +4223,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(9차 이 갈래 — 지금 화면 AppTest 와 같은 합성 장면을 새 서버 창구와 견줌) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-space/out/ s2 · s2nd · c1 -i9 · 서버 시험 worklog react-trial/w9-integ9/pytest-i1-a/b.out(test_web_space_partial9 포함 통과) — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
+   "evidence": "서버 시험(9차 이 갈래 — 지금 화면 AppTest 와 같은 합성 장면을 새 서버 창구와 견줌) · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄)",
    "id": "test_web_space_partial9::test_releasing_the_fader_moves_legend_and_summary_like_the_page",
    "confidence": "중",
    "verdict": "통과",
@@ -4232,7 +4232,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(9차 이 갈래 — 지금 화면 AppTest 와 같은 합성 장면을 새 서버 창구와 견줌) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-space/out/ s2 · s2nd · c1 -i9 · 서버 시험 worklog react-trial/w9-integ9/pytest-i1-a/b.out(test_web_space_partial9 포함 통과) — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
+   "evidence": "서버 시험(9차 이 갈래 — 지금 화면 AppTest 와 같은 합성 장면을 새 서버 창구와 견줌) · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄)",
    "id": "test_web_space_partial9::test_the_popup_opened_on_space_past_the_fifty_revision_limit_says_the_count_like_the_page",
    "confidence": "중",
    "verdict": "통과",
