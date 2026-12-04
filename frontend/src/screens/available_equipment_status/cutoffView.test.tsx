@@ -1,9 +1,9 @@
-// Purpose: 시험 — 「가용설비 설정」 Cut-off 편집표 「표 보기 ▾」(볼 컬럼 · 공정 거름 · 「보기 적용」)와 거름 동안의 잠금.
-// 지금 cutoff_management 의 폼 안 render_table_view_controls 꼴 — 거름은 제출 때 표로 판정하고, 거른 동안 줄 더하기 · 지우기를 잠근다.
+// Purpose: 시험 — 「가용설비 설정」 Cut-off 편집표 「표 보기 ▾」(볼 컬럼 · 공정 거름 · 「보기 적용」)와 거름 동안의 잠금, st.data_editor 꼴 표(줄 표지 · 끝 줄 · 고른 줄 지우기 · 막대 · 저장 줄).
+// 지금 cutoff_management 의 폼 안 render_table_view_controls 꼴 — 거름은 제출 때 표로 판정하고, 거른 동안 줄 표지 · 줄 더하기 · 지우기가 없다(num_rows fixed).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { CutoffPayload } from './api.ts'
+import type { CutoffPayload, CutoffRow } from './api.ts'
 import { CutoffDialog, StrongWord } from './CutoffDialog.tsx'
 
 const PAYLOAD: CutoffPayload = {
@@ -28,9 +28,14 @@ const PAYLOAD: CutoffPayload = {
   csv: { label: 'CSV 다운로드', href: '/api/v1/equipment/cutoff/process_cutoff.csv' },
 }
 
+const saved: { rows: CutoffRow[]; fingerprint: string }[] = []
 vi.mock('./api.ts', async (original) => ({
   ...(await original<typeof import('./api.ts')>()),
   useCutoff: () => ({ data: PAYLOAD, isError: false }),
+  saveCutoff: (sent: CutoffRow[], fingerprint: string) => {
+    saved.push({ rows: sent, fingerprint })
+    return Promise.resolve({ saved: true, message: '저장했습니다.' })
+  },
 }))
 
 beforeAll(() => {
@@ -54,8 +59,22 @@ function viewButton(): HTMLButtonElement {
   return document.querySelector('[data-key="equipment_cutoff_view_v1_view_popover"] > button') as HTMLButtonElement
 }
 
-function rows(): HTMLTableRowElement[] {
-  return [...document.querySelectorAll<HTMLTableRowElement>('[data-testid="equipment_cutoff_table"] tbody tr')]
+function rows(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>('[data-testid="equipment_cutoff_table"] .cg-row:not(.cg-append)')]
+}
+
+function cells(row: HTMLElement | undefined): string[] {
+  return [...(row?.querySelectorAll('[role="gridcell"]') ?? [])].map((cell) => cell.textContent ?? '')
+}
+
+function grid(): HTMLTextAreaElement {
+  return document.querySelector('[data-testid="equipment_cutoff_table"] textarea') as HTMLTextAreaElement
+}
+
+async function settle() {
+  await act(async () => {
+    for (let k = 0; k < 6; k += 1) await Promise.resolve()
+  })
 }
 
 function pick(testId: string, label: string, checked: boolean) {
@@ -93,20 +112,24 @@ describe('Cut-off 「표 보기 ▾」', () => {
     expect(document.getElementById(viewButton().getAttribute('aria-describedby') ?? '')?.textContent).toContain(
       '필터가 걸려 있어 행 추가·삭제를 잠갔습니다',
     )
-    const add = document.querySelector('.eq-add-row') as HTMLButtonElement
-    expect(add.disabled).toBe(true)
-    expect(document.querySelectorAll('[data-testid="equipment_cutoff_table"] .eq-icon-button')).toHaveLength(0)
+    // 거른 동안은 지금 num_rows fixed — 줄 표지 칸 · 끝 줄 · 막대 「줄 더하기」 가 없다.
+    expect(document.querySelectorAll('[data-testid="equipment_cutoff_table"] .cg-marker')).toHaveLength(0)
+    expect(document.querySelector('[data-testid="cg-append"]')).toBeNull()
+    expect(document.querySelector('[data-key="equipment_cutoff_editor_add"]')).toBeNull()
   })
 
-  it('거른 줄의 공정을 고쳐 쳐도 다음 제출 전에는 그 줄이 남는다(지금 폼 안 — 회차가 돌지 않음)', () => {
+  it('거른 줄의 공정을 고쳐 쳐도 다음 제출 전에는 그 줄이 남는다(지금 폼 안 — 회차가 돌지 않음)', async () => {
     view()
     fireEvent.click(viewButton())
     pick('equipment_cutoff_view_v1_filter_공정', 'AVI', true)
     fireEvent.click(screen.getByTestId('equipment_cutoff_view_apply_v1'))
-    const first = () => rows()[0]?.querySelector('input') ?? null
-    fireEvent.change(first() as HTMLInputElement, { target: { value: 'AVI-2' } })
+    const input = grid()
+    act(() => input.focus())
+    fireEvent.input(input, { target: { value: 'AVI-2' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
     expect(rows()).toHaveLength(1)
-    expect(first()?.value).toBe('AVI-2')
+    expect(cells(rows()[0])[0]).toBe('AVI-2')
   })
 
   it('비고를 감추면 그 칸이 빠지고 공정 · Cutoff일수는 남는다', () => {
@@ -114,15 +137,17 @@ describe('Cut-off 「표 보기 ▾」', () => {
     fireEvent.click(viewButton())
     pick('equipment_cutoff_view_v1_columns', '비고', false)
     fireEvent.click(screen.getByTestId('equipment_cutoff_view_apply_v1'))
-    const heads = [...document.querySelectorAll('[data-testid="equipment_cutoff_table"] thead th')].map((node) => node.textContent ?? '')
+    const heads = [...document.querySelectorAll('[data-testid="equipment_cutoff_table"] [role="columnheader"]')].map((node) => node.textContent ?? '')
     expect(heads.some((text) => text.includes('비고'))).toBe(false)
     expect(heads[0]).toBe('공정')
     expect(heads[1]).toContain('Cutoff일수')
+    // 감춘 칸의 값은 그대로 저장된다(보기만 좁힘).
+    expect(cells(rows()[0])).toEqual(['AVI', '20.8'])
   })
 })
 
 describe('폼 꼴(지금 st.form(border=True) · 왕복 양식 CSV · NumberColumn %.1f)', () => {
-  it('제출 줄 · 표 · 줄 더하기가 테두리 폼 안, CSV 단추는 폼 오른쪽 위, 일수는 소수 첫째 자리', () => {
+  it('제출 줄 · 표가 테두리 폼 안, CSV 단추는 폼 오른쪽 위, 일수는 소수 첫째 자리 · 오른쪽 맞춤', () => {
     view()
     const form = document.querySelector('[data-key="equipment_cutoff_actions_v1"]') as HTMLElement
     expect(form.className).toBe('eq-cutoff-form')
@@ -132,11 +157,69 @@ describe('폼 꼴(지금 st.form(border=True) · 왕복 양식 CSV · NumberColu
     expect(csv.getAttribute('href')).toBe('/api/v1/equipment/cutoff/process_cutoff.csv')
     expect(csv.getAttribute('download')).toBe('process_cutoff.csv')
     expect(csv.textContent).toContain('CSV 다운로드')
-    const days = [...document.querySelectorAll<HTMLInputElement>('[data-testid="equipment_cutoff_table"] tbody td.eq-number input')].map((input) => input.value)
-    expect(days).toEqual(['20.8', '12.5', '5.0'])
+    expect(rows().map((row) => cells(row)[1])).toEqual(['20.8', '12.5', '5.0'])
+    expect(rows()[0]?.querySelectorAll('[role="gridcell"]')[1]?.className).toContain('cg-num')
+    expect(rows()[0]?.querySelectorAll('[role="gridcell"]')[0]?.className).toContain('cg-text')
     // 「표 보기 ▾」 는 제출 줄 끝(지금 equipment_cutoff_submit_row_v1 의 마지막 칸).
     const row = form.querySelector('[data-key="equipment_cutoff_submit_row_v1"]') as HTMLElement
     expect(row.lastElementChild?.getAttribute('data-key')).toBe('equipment_cutoff_view_v1_view_popover')
+  })
+})
+
+describe('st.data_editor 꼴 표(지금 num_rows="dynamic" — 로컬 편집 꾸러미)', () => {
+  it('줄 표지 칸 · 머리 편집 표지 · 끝 줄 · 표 위 막대(줄 더하기 · 칸 보이기 · CSV · 찾기)가 선다 — 「행 추가」 단추 · 줄 끝 휴지통은 없다', () => {
+    view()
+    const table = document.querySelector('[data-testid="equipment_cutoff_table"]') as HTMLElement
+    expect(table.querySelectorAll('.cg-row:not(.cg-append) .cg-marker')).toHaveLength(3)
+    expect(table.querySelectorAll('[role="columnheader"] .cg-edit-mark')).toHaveLength(3)
+    expect(table.querySelector('[data-testid="cg-append"]')).not.toBeNull()
+    const bar = table.querySelector('[data-testid="cg-local-bar"]') as HTMLElement
+    expect([...bar.querySelectorAll('button')].map((button) => button.getAttribute('aria-label'))).toEqual(['줄 더하기', '칸 보이기 · 숨기기', 'CSV 내려받기', '찾기'])
+    // 단추 이름은 공용 풍선(title 아님).
+    expect(bar.querySelector('button[title]')).toBeNull()
+    expect(document.querySelector('.eq-add-row')).toBeNull()
+    expect(table.querySelector('.eq-icon-button')).toBeNull()
+  })
+
+  it('끝 줄을 누르면 빈 줄이 붙고 그 줄 첫 칸 편집기가 열린다 — 친 글이 새 줄에 든다', async () => {
+    view()
+    fireEvent.pointerDown(document.querySelector('[data-testid="cg-append"] .cg-append-cell') as HTMLElement, { button: 0 })
+    expect(rows()).toHaveLength(4)
+    const input = grid()
+    expect(input.className).toContain('is-editing')
+    fireEvent.input(input, { target: { value: 'DEMO 새공정' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    expect(cells(rows()[3])).toEqual(['DEMO 새공정', '', ''])
+  })
+
+  it('줄 표지를 눌러 고른 줄은 Delete 글쇠로 지워지고, 막대 첫 단추는 그 동안 「고른 줄 지우기」 다', async () => {
+    view()
+    const marker = rows()[1]?.querySelector('.cg-marker') as HTMLElement
+    fireEvent.pointerDown(marker, { button: 0, clientX: 5, clientY: 70 })
+    const marked = rows().filter((row) => row.classList.contains('is-marked'))
+    expect(marked).toHaveLength(1)
+    expect(document.querySelector('[data-testid="cg-local-bar"] button')?.getAttribute('aria-label')).toBe('고른 줄 지우기')
+    fireEvent.keyDown(grid(), { key: 'Delete' })
+    expect(rows().map((row) => cells(row)[0])).toEqual(['AVI', 'Packing'])
+    expect(document.querySelector('[data-testid="cg-local-bar"] button')?.getAttribute('aria-label')).toBe('줄 더하기')
+  })
+
+  it('「Cut-off 저장」 은 표의 지금 값(고친 칸 · 더한 줄)을 초안을 세운 저장본 지문과 함께 보낸다', async () => {
+    saved.length = 0
+    view()
+    const input = grid()
+    act(() => input.focus())
+    fireEvent.keyDown(input, { key: 'Tab' })
+    fireEvent.input(input, { target: { value: '21.5' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    fireEvent.click(screen.getByTestId('equipment_cutoff_save'))
+    await settle()
+    expect(saved).toHaveLength(1)
+    expect(saved[0]?.fingerprint).toBe('fp')
+    expect(saved[0]?.rows[0]).toEqual({ 공정: 'AVI', Cutoff일수: 21.5, 비고: 'DEMO 기준' })
+    expect(saved[0]?.rows).toHaveLength(3)
   })
 })
 
