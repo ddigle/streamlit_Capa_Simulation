@@ -14,7 +14,6 @@ import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
-import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import '../calculation_result/calc.css'
 import { ProcessPicker, type PickerTexts } from '../calculation_result/ProcessPicker.tsx'
 import {
@@ -35,6 +34,7 @@ import { useMainAsk, useMainView } from './MainUnits.tsx'
 import { Master } from './Master.tsx'
 import { Preference } from './Preference.tsx'
 import { SummaryConditions, SummaryMain } from './Summary.tsx'
+import { Unreadable, type UnreadableBlock } from './Unreadable.tsx'
 import { SUMMARY_TABS, TABS, TEXT, TITLE, type SummaryTabId, type TabId } from './text.ts'
 import './equipment.css'
 
@@ -155,17 +155,11 @@ export default function AvailableEquipmentStatus() {
   const cutoff = block<CutoffPayload>(data, `${SCREEN}/cutoff`)
   // 설비 DB 를 읽지 못한 회차 — 지금 화면 머리처럼 「데이터 Error」 자리만 서고(글은 알림 EQ-09) 탭은 그리지 않으며, 사이드바
   // 「가용설비 설정」 상자는 잠긴 채 같은 자리에 선다(풍선이 까닭).
-  const unreadable = block<{ code: string; mark: string; next: string }>(data, `${SCREEN}/error`)
+  const unreadable = block<UnreadableBlock>(data, `${SCREEN}/error`)
   const settingsLock = block<{ title: string; help: string }>(data, `${SCREEN}/settings`)
 
   if (unreadable) {
-    return (
-      <div className="eq-screen" data-testid="available-equipment-status">
-        <h1 className="capa-sr-only">{block<{ items: string[] }>(data, `${SCREEN}/title`)?.items[0] ?? TITLE}</h1>
-        <SettingsBox label={settingsLock?.title ?? TEXT.settings} help={settingsLock?.help ?? ''} onOpen={() => undefined} disabled />
-        <DataErrorMark code={unreadable.code} text={unreadable.mark} next={unreadable.next} testId="equipment_data_error" />
-      </div>
-    )
+    return <Unreadable title={block<{ items: string[] }>(data, `${SCREEN}/title`)?.items[0]} error={unreadable} settings={settingsLock} />
   }
   // 읽기 실패 — 그 탭 따로 창구(Static 대비 일정 · Main 의 가용대수 밖 볼 내용)가 먼저, 다음 화면 값 묶음.
   const failed = gap && gapView.isError ? gapView.error : mainOn && mainView.isError ? mainView.error : view.isError ? view.error : null
