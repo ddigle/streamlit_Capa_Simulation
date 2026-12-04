@@ -754,3 +754,22 @@ def test_the_locked_panel_is_the_wide_streamlit_warning_with_its_page_link() -> 
     link = _admin_css_rule(".adm-locked > .adm-page-link")
     for part in ("justify-self: start", "padding: 0 0.5rem", "line-height: 1.75rem"):
         assert part in link, part
+
+
+def test_the_heading_captions_are_plain_text_of_the_current_markdown() -> None:
+    """제목 줄 캡션(공용 버전 · 출처 · 저장시각)은 지금 마크다운 캡션이 그리는 글자 그대로의
+    평문이다 — 출처를 막은 역슬래시(`literal_markdown`)가 새 화면에 글자로 보이지 않는다(9차
+    장면: 출처 「검사 전 저장본(합성 장면)」 이 「저장본\\(합성 장면\\)」 로 보였다)."""
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    from capa_simulation.components.literal_markdown import literal_markdown
+    from capa_simulation.components.profile_caption import profile_version_caption
+
+    every = "".join(chr(code) for code in range(33, 127))
+    assert admin_area.caption_text(literal_markdown(every)) == every
+    profile = SimpleNamespace(
+        version=2, source="검사 전 저장본(합성 장면)", updated_at=datetime(2026, 12, 4, 15, 56)
+    )
+    caption = admin_area.caption_text(profile_version_caption(profile, empty="-"))
+    assert caption == "공용 버전 v2 · 검사 전 저장본(합성 장면) · 2026-12-04 15:56"

@@ -79,6 +79,17 @@ class AdminError(Exception):
 
 
 # --------------------------------------------------------------------------- 공용 거들기
+_ESCAPED_PUNCTUATION: Final = re.compile(r"\\([!-/:-@\[-`{-~])")
+
+
+def caption_text(markdown: str) -> str:
+    """지금 제목 줄 캡션(`profile_version_caption` — 출처를 `literal_markdown` 으로 막은
+    마크다운)을 새 화면 평문으로 — 막은 ASCII 구두점의 역슬래시만 걷는다(`literal_markdown` 의
+    거꿀). 지금 화면이 그리는 글자 그대로다(출처 「검사 전 저장본(합성 장면)」 이 「\\(」 로
+    보이지 않게)."""
+    return _ESCAPED_PUNCTUATION.sub(r"\1", markdown)
+
+
 def _database() -> str:
     from capa_simulation.api.app import database
 
@@ -295,7 +306,9 @@ def process_rename_blocks(database: str, available: Sequence[str]) -> dict[str, 
         ),
         f"{VIEW}/process_rename.heading": {
             "title": "직접 편집",
-            "caption": profile_version_caption(profile, empty="아직 지정한 표시명이 없습니다"),
+            "caption": caption_text(
+                profile_version_caption(profile, empty="아직 지정한 표시명이 없습니다")
+            ),
             "version": int(profile.version),
             "mark": (
                 {
@@ -518,7 +531,9 @@ def display_order_blocks(database: str) -> dict[str, Any]:
         },
         f"{VIEW}/display_order.heading": {
             "title": "직접 편집",
-            "caption": profile_version_caption(profile, empty="아직 저장한 표시순서가 없습니다"),
+            "caption": caption_text(
+                profile_version_caption(profile, empty="아직 저장한 표시순서가 없습니다")
+            ),
             "help": screen.SCOPE_HELP,
             "version": int(profile.version),
             "csv": f"RQ_DISPLAY_ORDER_v{profile.version}.csv",
@@ -761,7 +776,7 @@ def process_group_blocks(database: str, processes: Sequence[str]) -> dict[str, A
     profile = load_global_process_group(database)
     heading: dict[str, Any] = {
         "title": "직접 편집",
-        "caption": profile_version_caption(profile, empty=screen.PROCESS_GROUP_EMPTY),
+        "caption": caption_text(profile_version_caption(profile, empty=screen.PROCESS_GROUP_EMPTY)),
         "version": int(profile.version),
         "save": screen.PROCESS_GROUP_SAVE_LABEL,
         "save_help": screen.ADMIN_SAVE_HELP,
