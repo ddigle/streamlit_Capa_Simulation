@@ -281,6 +281,10 @@
   font-size: var(--st-font-sizes-sm);
   color: var(--capa-text-muted);
 }
+/* 부가 설명 글 뒤 help ⓘ — 지금 st.caption(help=) 은 글 끝에서 약 5.7px 뒤(두 앱 장면 w10-scr-a tips-a4b). */
+.capa-plan-heading-text .capa-st-caption > .st-help {
+  margin-left: 0.36rem;
+}
 .capa-st-strong {
   margin: 0.75rem 0 0.25rem;
   font-weight: 600;
