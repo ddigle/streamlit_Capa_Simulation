@@ -702,3 +702,16 @@
 .pcd-menu > .pcd-secondary > .capa-icon:last-child {
   margin-left: 1.8px;
 }
+/* 구획 칩 칸은 지금 줄바꿈 막은 칸(_UNBROKEN_KEYS)에 들지 않는다 — 좁은 창에서 칩 줄은 한 줄로 넘치고(잘림) 뜻 ⓘ 만 다음 줄로 간다
+   (390 창 지금 앱: 칩 514–541 · ⓘ 다음 줄 왼쪽). */
+.pcd-tools [data-key='process_detail_sections_row'] {
+  flex-wrap: wrap;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 100%;
+  row-gap: 7px;
+}
+.pcd-tools [data-key='process_detail_sections_row'] > .pcd-pills {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
