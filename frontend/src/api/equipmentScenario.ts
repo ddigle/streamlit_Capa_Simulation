@@ -250,8 +250,16 @@ export function followPair(
 
 /** 쌍을 옮긴다 — 미저장 편집을 버리라고 했으면 서버 편집본을 먼저 버리고, 설비 화면 · 계산 값을 새 쌍으로 다시 받게 한다
  *  (사이드바 팝업 「불러오기」 · 「최신 rN 불러오기(변경 버림)」 과 설비 마스터 저장 구획의 같은 단추 — 지금 select_equipment_scenario). */
-export async function moveEquipmentPair(queryClient: QueryClient, scenario: string, revision: string | null, discard: boolean): Promise<void> {
+export async function moveEquipmentPair(
+  queryClient: QueryClient,
+  scenario: string,
+  revision: string | null,
+  discard: boolean,
+  /** 서버가 옮길 쌍을 받아 준 뒤 · 쌍을 바꾸기 전에 부른다(옮긴 쌍으로 다시 받는 화면보다 먼저 — 층 사용 초안 버리기). */
+  beforeMove?: () => void,
+): Promise<void> {
   const done = await fetchEquipmentActivation(scenario, revision)
+  beforeMove?.()
   if (discard) {
     await discardEquipmentEdits()
     appStore.getState().bumpEdits()

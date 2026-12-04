@@ -2,7 +2,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { readScreenValue, writeScreenValue } from '../state/screenValues.ts'
+import { appStore } from '../state/app.ts'
+import { readScreenValue, screenValues, writeScreenValue } from '../state/screenValues.ts'
 import { EquipmentPopup } from './EquipmentPopup.tsx'
 
 const OFFICIAL = 'ops'
@@ -125,12 +126,21 @@ describe('설비 시나리오 팝업 — Space 층 사용 초안', () => {
     expect(locked(loadButton())).toBe(true)
     fireEvent.click(document.querySelector('[data-key=sidebar_equipment_discard_unsaved] input') as HTMLInputElement)
     await waitFor(() => expect(locked(loadButton())).toBe(false))
+    // 초안은 쌍을 바꾸기 전에 걷는다 — 옮긴 쌍으로 다시 받은 Space 가 잠그며 버린 층 수를 또 알리지 않게.
+    const pairAtDrop: unknown[] = []
+    const stop = screenValues.subscribe((state) => {
+      if (state.values['space_status::floorState.draft'] === null && pairAtDrop.length === 0) pairAtDrop.push(appStore.getState().equipment)
+    })
+    const before = appStore.getState().equipment
     fireEvent.click(loadButton())
     await waitFor(() => expect(calls.some((url) => url.includes('/equipment-scenarios/activation'))).toBe(true))
     // 물은 뒤 불러오면 초안을 말없이 버린다(지금 팝업 회차의 discard_floor_state_draft).
     await waitFor(() => expect(readScreenValue('space_status', 'floorState.draft', 'x')).toBeNull())
     expect(readScreenValue('space_status', 'floorState.editing', true)).toBe(false)
     expect(readScreenValue('space_status', 'floorState.pending', true)).toBe(false)
+    stop()
+    expect(pairAtDrop).toEqual([before])
+    await waitFor(() => expect(appStore.getState().equipment).toEqual({ scenario: SETUP, revision: `${SETUP}-r1` }))
   })
 
   it('초안이 없으면 가정 시나리오도 묻지 않는다', async () => {

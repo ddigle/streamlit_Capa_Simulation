@@ -47,10 +47,9 @@ function LoadSection(props: { data: EquipmentPopupData; onScenario: (id: string)
     setBusy(true)
     setFailure(null)
     try {
-      await moveEquipmentPair(queryClient, load.picked, chosen, gated)
-      // 가정 시나리오를 불러왔으면 층 사용 편집을 여기서 끄고 초안을 버린다 — Space 가 잠그며 버리면 버린 층 수를 또 알린다
-      // (지금 팝업 회차의 discard_floor_state_draft — 물었으므로 알리지 않음).
-      if (assumption) dropFloorDraft()
+      // 가정 시나리오를 불러오면 층 사용 편집을 끄고 초안을 버린다 — 서버가 쌍을 받아 준 뒤 · 쌍을 바꾸기 전(옮긴 쌍으로 다시 받은
+      // Space 가 잠그며 버리면 버린 층 수를 또 알린다 — 지금 팝업 회차의 discard_floor_state_draft, 물었으므로 알리지 않음).
+      await moveEquipmentPair(queryClient, load.picked, chosen, gated, assumption ? dropFloorDraft : undefined)
       props.onClose()
     } catch (error) {
       setFailure(errorText(error, '불러오지 못했습니다.'))
