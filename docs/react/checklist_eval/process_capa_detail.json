@@ -1325,11 +1325,11 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows4.json shortening — 「← 필요 단축 일정」 뒤 그 카드 강조(「공정 Capa 상세에서 연 공정」) · 머리 공정 칩 없음(공용 공정 값을 심지 않음) 두 앱 같음)",
+   "evidence": "9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows4.json shortening — 「← 필요 단축 일정」 뒤 그 카드 강조(「공정 Capa 상세에서 연 공정」) · 머리 공정 칩 없음(공용 공정 값을 심지 않음) 두 앱 같음) · 9차 p-calc-pcd 다시(worklog react-trial/w9-p-calc-pcd/out/rows5.json shortening · calcdlg — 「← 필요 단축 일정」 뒤 공용 값을 따라가는 산출 결과 공정 칸이 두 앱 모두 「전체 24공정」 그대로. 머리 칩 읽기의 짝 장면: 산출 결과 판에서 둘을 적용하면 두 앱 모두 칩이 서고(새 앱 「공정 2 · Underfill 외 1개」) 「전체」 뒤 걷힘)",
    "id": "test_process_capa_detail_page::test_the_shortening_link_highlights_the_card_without_planting_the_filter",
    "confidence": "중",
    "verdict": "통과",
-   "note": "강조 공정만 적는다(required_shortening::highlight) — 공용 공정 값은 그대로(머리 칩 없음 — 두 앱 장면, 9차)",
+   "note": "강조 공정만 적는다(required_shortening::highlight) — 공용 공정 값은 그대로(산출 결과 공정 칸 「전체 24공정」 · 머리 칩 없음 — 두 앱 장면, 9차)",
    "sentence": "필요 단축 일정 링크는 「강조 공정」 칸 하나만 적는다 — 공정 필터(공용 조회 조건 0019 의 세션 칸)는 심지 않는다. 심은 [공정] 을 사용자가 지우면 빈 선택이 공용 프로필에 저장됐다(2026-10-22 결함). 필요 단축 일정은 별도 화면이라(2026-10-18) 가용설비 현",
    "by": "r9/p-calc-pcd(9차)"
   },
