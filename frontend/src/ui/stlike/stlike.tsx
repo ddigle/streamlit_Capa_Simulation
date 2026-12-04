@@ -303,7 +303,13 @@ export function Radio(props: {
   )
 }
 
-const DIALOG_WIDTH = { small: 500, medium: 750, large: 1280 } as const
+/** st.dialog 폭(지금 잰 값) — large 는 창이 넓어도 1120px(80rem — 뿌리 14px)에서 멈춘다(1280 · 1440 · 1920 창 실측, 지금 앱
+ *  qual_deadline_calculator 주석과 같음). 좁은 창은 양옆 14px. */
+export const DIALOG_WIDTH = { small: 500, medium: 750, large: 1120 } as const
+
+export function dialogWidth(width: keyof typeof DIALOG_WIDTH): string {
+  return `min(${DIALOG_WIDTH[width]}px, calc(100vw - 28px))`
+}
 
 /** st.dialog — 바탕을 덮고 가운데 선다(브라우저 dialog 의 모달). Esc · 바깥 누름 · ✕ 로 닫는다. 한 번에 하나. */
 export function Dialog(props: {
@@ -327,7 +333,7 @@ export function Dialog(props: {
       className="stl-dialog"
       aria-labelledby={titleId}
       data-key={props.name}
-      style={{ width: `min(${DIALOG_WIDTH[props.width ?? 'medium']}px, calc(100vw - 28px))` }}
+      style={{ width: dialogWidth(props.width ?? 'medium') }}
       onClose={props.onClose}
       onCancel={(event) => {
         event.preventDefault()
