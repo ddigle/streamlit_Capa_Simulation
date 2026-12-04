@@ -3,8 +3,7 @@
  "scope": "기준 정보 216항목 전부",
  "summary": {
   "다른 화면": 90,
-  "부분": 4,
-  "통과": 73,
+  "통과": 77,
   "장치": 41,
   "코드": 8
  },
@@ -146,20 +145,20 @@
   },
   {
    "owner": "reference_data",
-   "evidence": "코드",
+   "evidence": "코드 · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/o3-ref_own.json — 보유대수 첫 줄 3 → 설비대수 범위 공정 차례 뒤집음 → 돌아옴: 두 앱 AVI 첫 줄 · WF 입고검사 끝 줄 고친 칸 · 칩 1 · 알림 0)",
    "id": "test_editor_row_order_guard::test_a_display_order_change_keeps_an_equipment_count_draft_too",
    "confidence": "하",
-   "verdict": "부분",
-   "note": "초안 업무 키 유지 · 열린 표 차례는 다시 열 때",
+   "verdict": "통과",
+   "note": "초안 업무 키 유지 · 열린 표 차례는 다시 열 때 · 9차 판정: 설비대수 표도 새 차례 · 초안 제 공정 줄 · 알림 없음(9차 고침)",
    "sentence": "설비대수 세 표도 같은 표시순서로 줄을 세운다 — 차례가 바뀌어도 초안은 제 공정에 남고 알리지 않는다."
   },
   {
    "owner": "reference_data",
-   "evidence": "코드",
+   "evidence": "코드 · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/o6-ref_eff.json — 같은 세션 효율 첫 줄 37% → Admin Area 표시순서 Excel 붙여넣기로 공정 차례 뒤집음 → 돌아와 「변경사항 적용」: 두 앱 AVI 첫 줄 · WF 입고검사 끝 줄 37.00% 고친 칸 · 칩 1 → 적용 뒤 같은 차례 · 칩 「시나리오 미저장」 · FL-01 하나; 고침 앞 worklog react-trial/w9-p-misc/out/o2-base.json 새 앱 옛 차례) · 서버 시험 tests/test_api_reference_data.py::test_a_display_order_change_reorders_the_open_grid_and_keeps_its_draft_on_the_key · vitest reference_data/grids.test.ts",
    "id": "test_editor_row_order_guard::test_a_display_order_change_keeps_the_reference_draft_on_its_business_key",
    "confidence": "하",
-   "verdict": "부분",
-   "note": "같음",
+   "verdict": "통과",
+   "note": "같음 · 9차 판정: 표시순서만 바뀐 다음 화면에서 새 차례 양식 · 고친 칸은 제 업무 키 줄 · 알림 없음 · 적용은 고친 줄에(9차 고침 — 편집본 바탕이 공용 표시순서를 따르고 화면이 표시순서 지문이 바뀌면 열린 표를 다시 엶)",
    "sentence": "효율 표 첫 줄(Process-A)을 고친 채 표시순서가 뒤집힌 회차에 「변경사항 적용」을 누른다."
   },
   {
@@ -758,11 +757,11 @@
   },
   {
    "owner": "reference_data",
-   "evidence": "코드",
+   "evidence": "코드 · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/rs2.json · p4.json — HOME 공정 필터 「Wafer Saw」 하나 적용 → 사이드바 기준 정보: UPEH · 효율 · 여유율 · 일수 · Lot측정률 · WF측정률 · 보유대수 · 대여대수 · 가용대수 아홉 표 모두 두 앱 「공정 · HOME 에서 · Wafer Saw」 · 표 분류 칸 Wafer Saw 뿐)",
    "id": "test_reference_data_page::test_every_edit_table_follows_the_shared_process_from_another_screen",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "공용 공정 저장소(state/sharedProcess)를 따르고 출처를 싣지만 HOME 등 다른 화면이 아직 보내지 않는다(그 화면 웨이브)",
+   "verdict": "통과",
+   "note": "공용 공정 저장소(state/sharedProcess)를 따르고 출처를 싣지만 HOME 등 다른 화면이 아직 보내지 않는다(그 화면 웨이브) · 9차 판정: HOME 공정 필터가 공용 공정을 보낸다(지금) — 편집 표 아홉 모두 그 공정만 · 사이드바 공정 값 칸 「HOME 에서」",
    "sentence": "편집 표 아홉이 모두 다른 화면(HOME)에서 좁힌 공정을 따라간다 — 그리드가 그 공정만 보이고 (feed `filters`), 공정은 카드 칸이 아니라 조회 조건 패널의 값 칸이며 「HOME 에서」 출처가 선다. 값 칸의 선택지는 이 표의 공정이고 출처 이름은 「기준 정보」 다."
   },
   {
@@ -1388,11 +1387,11 @@
   },
   {
    "owner": "reference_data",
-   "evidence": "코드",
+   "evidence": "코드 · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/o3-ref_day.json — 일수 첫 줄 3 → 일수 범위 공정 차례 뒤집음 → 돌아옴: 두 앱 AVI 첫 줄 · WF 입고검사 끝 줄 고친 칸 · 칩 1 · 알림 0)",
    "id": "test_reference_grid_page::test_a_row_order_change_keeps_the_grid_draft_on_its_business_key",
    "confidence": "하",
-   "verdict": "부분",
-   "note": "초안은 업무 키라 남지만 열린 편집 표 양식은 다시 열 때까지 옛 차례",
+   "verdict": "통과",
+   "note": "초안은 업무 키라 남지만 열린 편집 표 양식은 다시 열 때까지 옛 차례 · 9차 판정: 열린 편집 표도 새 차례로 다시 섬(9차 고침) — 초안은 업무 키 줄 · 알림 없음",
    "sentence": "공용 표시순서만 바뀐 회차에 그리드 초안은 남고 같은 업무 키 칸에 붙는다 — 옛 편집표는 줄 위치라 비우고 알렸다(그 알림에 일수가 끼지 않는다)."
   },
   {

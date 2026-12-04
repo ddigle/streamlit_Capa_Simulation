@@ -4,10 +4,10 @@
  "summary": {
   "장치": 11,
   "장면": 15,
-  "통과": 60,
+  "통과": 61,
   "다른 화면": 7,
   "코드": 13,
-  "부분": 2
+  "부분": 1
  },
  "rows": [
   {
@@ -309,11 +309,11 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "서버 시험(tests/test_web_constraint_simulation.py) · 브라우저(browse_cs.py · 새 앱 8713)",
+   "evidence": "서버 시험(tests/test_web_constraint_simulation.py) · 브라우저(browse_cs.py · 새 앱 8713) · 9차 p-misc 진입 멈춤 장면(worklog react-trial/w9-p-misc/out/cs3.json — 데이터 Error 마크 · 사이드바 줄 같음)",
    "id": "test_constraint_simulation_page::test_a_ready_process_missing_from_the_plan_stops_with_a_mark",
    "confidence": "중",
    "verdict": "부분",
-   "note": "같은 갈래(계획에 공정 없음)의 「Cut-off 미기재」 꼴만 합성 표본에 있음 — 마크 · 알림 같음",
+   "note": "같은 갈래(계획에 공정 없음)의 「Cut-off 미기재」 꼴만 합성 표본에 있음 — 마크 · 알림 같음 · 9차: 판정(설비 일정 확인)은 지나고 계획 가용(가용 공정 ∩ 소요 공정)에서만 빠지는 공정은 합성 표본 · 설비 DB 사본으로 세우지 못했다(이 줄 시험도 계획을 바꿔치기해 세움) — 같은 갈래의 「Cut-off 미기재」 꼴과 진입 멈춤 장면은 두 앱 같음",
    "sentence": "(a ready process missing from the plan stops with a mark)"
   },
   {
@@ -336,11 +336,11 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "서버 시험(tests/test_web_constraint_simulation.py)",
+   "evidence": "서버 시험(tests/test_web_constraint_simulation.py) · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/cs3.json · cs3nd.json — 여유율을 비운 리비전 DB 사본으로 공통 진입 멈춤: 줄 넷 같은 차례 · 잠김, 팝업 「설비 시나리오」 1440 창 y 42 · 750 / 390 어둠 y 42 · 362 두 앱 같음; 고침 앞 worklog react-trial/w9-p-misc/out/cs1.json 새 앱 팝업 y 54)",
    "id": "test_constraint_simulation_page::test_a_stopped_entry_keeps_the_equipment_scenario_row_unlocked",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "진입 오류 · 계산 멈춤 장면에서 설비 시나리오 줄이 같은 자리에 섬 — 옮기는 팝업은 껍데기 몫",
+   "verdict": "통과",
+   "note": "진입 오류 · 계산 멈춤 장면에서 설비 시나리오 줄이 같은 자리에 섬 — 옮기는 팝업은 껍데기 몫 · 9차 판정: 진입이 멈춘 회차(계산 멈춤)에도 사이드바 줄 차례 시나리오 → 조회기간 → 설비 시나리오(잠기지 않음) → 공정(잠김) 두 앱 같음 · 「설비 시나리오」 줄이 설비 시나리오 팝업을 엶(껍데기 팝업 — 9차 st.dialog 자리 고침)",
    "sentence": "공통 진입이 멈춘 회차에도 「설비 시나리오」 줄이 정상 회차처럼 잠그지 않은 채 선다(2026-11-11 보드 C1 — 공정 Capa 상세 Q2-29 와 같은 길) — 다른 설비 시나리오로 옮기는 길이고, 빠지면 아래 잠긴 공정 줄 · 조건 카드가 한 줄 올라온다. 줄 차례도 정상 회차와 같다."
   },
   {
