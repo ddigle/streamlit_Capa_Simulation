@@ -2,7 +2,7 @@
 // 주소는 지금 앱 주소 그대로: 탭을 고르면 pushState,
 // 뒤로 · 앞으로는 그 주소의 탭을 다시 고른다(상한 거름 뒤). 껍데기 목록 · 상태 · 화면 값은 서버 창구에서 받는다.
 import { useQueryClient } from '@tanstack/react-query'
-import { lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { useStore } from 'zustand'
 import { useMe } from '../api/client.ts'
 import { useGradePreview } from '../state/gradePreview.ts'
@@ -10,7 +10,7 @@ import { useManifest, useShellStatus } from '../api/queries.ts'
 import type { AlertNote, ConditionRow, Conditions, Manifest } from '../api/types.ts'
 import type { ScreenId } from '../router/links.gen.ts'
 import { cleanSearch, HOME_SCREEN, parseLocation, screenOf, type Route } from '../router/router.ts'
-import { alertsStore, unreadLevel, useAlerts } from '../state/alerts.ts'
+import { alertsStore, currentPage, notePage, unreadLevel, useAlerts, type AlarmPage } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
 import { useChanges } from '../state/changes.ts'
 import { closeAsk, localEditsStore, mergeChanges, useLocalEdits } from '../state/localEdits.ts'
@@ -94,6 +94,12 @@ function isScreen(key: TabKey): key is ScreenId {
 
 function pathOf(key: TabKey): string {
   return isScreen(key) ? screenOf(key).path : `/${key}`
+}
+
+/** 화면 하나의 알림 화면 칸(지금 alerts.note_page — 탭 이름 · 주소). 모듈 화면은 그 탭 이름(`moduleLabel`) · 주소. */
+export function alarmPage(manifest: Pick<Manifest, 'screens'>, key: string, moduleLabel?: string): AlarmPage {
+  const screen = manifest.screens.find((item) => item.id === key)
+  return screen ? { title: screen.tab_label ?? key, href: screen.href } : { title: moduleLabel ?? key, href: key }
 }
 
 function firstTab(): TabKey {
@@ -202,7 +208,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     const onMoved = (event: Event) => {
       const moved = (event as CustomEvent<PairMoved>).detail
       adoptPair(queryClient, { scenario: moved.scenario, revision: moved.revision })
-      if (moved.note) alertsStore.getState().ingest([moved.note], { title: '', href: '' })
+      if (moved.note) alertsStore.getState().ingest([moved.note], currentPage())
     }
     window.addEventListener(PAIR_MOVED_EVENT, onMoved)
     return () => window.removeEventListener(PAIR_MOVED_EVENT, onMoved)
@@ -220,7 +226,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
 
   useEffect(() => {
     const notes = (status.data?.blocks['shell/alerts'] as { items: AlertNote[] } | undefined)?.items ?? []
-    alertsStore.getState().ingest(notes, { title: '', href: '' })
+    alertsStore.getState().ingest(notes, currentPage())
   }, [status.data])
 
   // 탭 상한 — 열지 못한 화면을 알림 칸에 사건 알림 TAB-01(조치 필요)로 낸다. 화면 칸은 지금 탭(지금 탭 줄
@@ -256,7 +262,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             scope: `missing:${route.address}`,
           },
         ],
-        { title: '', href: '' },
+        currentPage(),
       )
     }
     const cleaned = route.kind === 'unknown' ? '/' : `${pathname}${cleanSearch(search)}${hash}`
@@ -338,6 +344,11 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const moduleLabels = useModuleLabels()
   const moduleWip = useModuleWip()
   const moduleBox = useModuleBox().data
+  // 지금 보는 화면을 적는다 — 바깥 틀이 넣는 알림(쌍 옮김 · 껍데기 상태 · 사이드바 팝업 · 표 도구 막대 · 없는 화면)이 그 화면에 달려 Alarm
+  // 화면 거르기에 남는다(지금 앱은 그 회차 화면에 단다). 화면 · 바깥 틀의 알림 효과보다 먼저 적히게 레이아웃 효과로 둔다.
+  const shownTitle = alarmPage(manifest, active, moduleLabels.get(active)).title
+  const shownHref = alarmPage(manifest, active).href
+  useLayoutEffect(() => notePage({ title: shownTitle, href: shownHref }), [shownTitle, shownHref])
 
   // 켜진 모듈 화면이 아닌 모듈 주소(꺼짐 · 실패 · 모르는 화면)로 연 탭 — 지금 앱처럼 HOME 을 열고 사건 알림 한 번(missing_page:
   // 꺼지거나 실패한 모듈은 그 이름 · 담당, 아니면 「없는 화면 주소」). 모듈 창을 띄우지 않는다.
@@ -348,10 +359,10 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
       if (isScreen(key) || live.has(key)) continue
       const route = parseLocation(`/${key}`, '')
       const moduleId = route.kind === 'module' ? route.moduleId : null
-      alertsStore
-        .getState()
-        .ingest([missingModuleNote(key, moduleId, moduleBox.off, manifest.texts.missing)], { title: '', href: '' })
       const wasActive = store.getState().active === key
+      // 그 탭을 보던 회차면 HOME 을 여는 회차의 알림이다(지금 missing_page — HOME 회차가 담는다).
+      const page = wasActive ? alarmPage(manifest, manifest.home) : currentPage()
+      alertsStore.getState().ingest([missingModuleNote(key, moduleId, moduleBox.off, manifest.texts.missing)], page)
       if (wasActive) store.getState().open(manifest.home)
       store.getState().close(key)
       if (wasActive) window.history.replaceState(null, '', pathOf(store.getState().active))

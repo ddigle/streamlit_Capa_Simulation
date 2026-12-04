@@ -367,6 +367,24 @@ export function createAlertsStore(storage = true) {
 
 export const alertsStore = createAlertsStore()
 
+/** 알림 줄의 화면(이름 · 주소). */
+export type AlarmPage = { title: string; href: string }
+
+// 지금 보는 화면 — 지금 앱은 회차마다 그 화면을 적고(alerts.note_page — 탭 이름 · 주소) 화면 없는 꼴(pageless — 공지판 등)이 아니면
+// 모든 표지가 그 화면 · 주소를 단다. 바깥 틀(껍데기 · 사이드바 팝업 · 표 도구 막대 등)이 넣는 알림도 그 회차 화면에 달려 Alarm 화면
+// 거르기 · 「그 화면으로」 가 선다. 껍데기가 지금 탭이 바뀔 때마다 적는다. 서버가 실은 note.page 는 그대로 이긴다.
+let shownPage: AlarmPage = { title: '', href: '' }
+
+/** 지금 보는 화면을 적는다(껍데기 — 지금 alerts.note_page). */
+export function notePage(page: AlarmPage): void {
+  shownPage = page
+}
+
+/** 지금 보는 화면(지금 alerts.current_page) — 바깥 틀이 넣는 알림의 화면 칸. */
+export function currentPage(): AlarmPage {
+  return shownPage
+}
+
 export function useAlerts<T>(pick: (state: AlertsState) => T): T {
   return useStore(alertsStore, pick)
 }

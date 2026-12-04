@@ -16,7 +16,7 @@ import {
   type ScenarioEditsState,
 } from '../api/scenarioEdits.ts'
 import { fetchActivation, noticeAlert, usePeriodBounds, useScenarioPicker } from '../api/scenarioMgmt.ts'
-import { alertsStore } from '../state/alerts.ts'
+import { alertsStore, currentPage } from '../state/alerts.ts'
 import { writeScreenValue } from '../state/screenValues.ts'
 import { appStore, useApp } from '../state/app.ts'
 import { homeStore } from '../state/home.ts'
@@ -70,7 +70,7 @@ function SaveSection(props: { state: ScenarioEditsState; onSaved: () => void }) 
       const notes = [reply.notice, reply.warning].filter((item): item is SaveNotice => Boolean(item))
       alertsStore.getState().ingest(
         notes.map((item) => noticeAlert({ kind: item.kind, text: item.text, goto: item.goto ?? null, target: item.target ?? null })),
-        { title: '', href: '' },
+        currentPage(),
       )
       if (reply.revision_id) {
         // 서버가 저장한 리비전 위에 새로 연 생산 계획 편집본을 그 리비전 키에 심는다(글 표는 앞 편집본 것) — 생산 계획 화면이
@@ -150,7 +150,7 @@ function ScenarioPopup(props: { onClose: () => void; onManagement: (() => void) 
     try {
       await discardScenarioEdits(queryClient)
       if (state.texts.reset_done) {
-        alertsStore.getState().ingest([noticeAlert({ kind: 'success', text: state.texts.reset_done })], { title: '', href: '' })
+        alertsStore.getState().ingest([noticeAlert({ kind: 'success', text: state.texts.reset_done })], currentPage())
       }
       props.onClose()
     } catch (error) {
@@ -169,7 +169,7 @@ function ScenarioPopup(props: { onClose: () => void; onManagement: (() => void) 
       // 확인한 불러오기 — 서버 편집본(두 화면)을 먼저 버린다(지금 load_saved_revision 이 활성 시나리오를 새로 짓는 것).
       if (gated) await discardScenarioEdits(queryClient)
       appStore.getState().activate(done.revision_id, done.period)
-      alertsStore.getState().ingest(done.notices.map(noticeAlert), { title: '', href: '' })
+      alertsStore.getState().ingest(done.notices.map(noticeAlert), currentPage())
       await queryClient.invalidateQueries({ queryKey: ['scenario_management'] })
       props.onClose()
     } catch (error) {

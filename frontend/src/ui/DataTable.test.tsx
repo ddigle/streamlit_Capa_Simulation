@@ -99,7 +99,9 @@ describe('읽기 표 도구 막대', () => {
 
   it('화면이 든 표 지문을 함께 보내고, 그 사이 표가 바뀌어 거절(409 table_moved)되면 알림(FL-03)을 띄우고 그 화면 값을 다시 받는다', async () => {
     const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
-    const { alertsStore } = await import('../state/alerts.ts')
+    const { alertsStore, notePage, visibleRows, NO_FILTER } = await import('../state/alerts.ts')
+    // 바깥 틀(표 도구 막대)이 넣는 알림도 지금 보는 화면에 달린다(지금 alerts.note_page — D3).
+    notePage({ title: '가용설비 현황', href: 'available_equipment_status' })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const marked = { src: CSV.src, ptr: CSV.ptr, sum: 'a1b2' }
     const other = { blocks: { x: 1 } }
@@ -126,6 +128,10 @@ describe('읽기 표 도구 막대', () => {
     expect(saved).toHaveLength(0)
     const added = alertsStore.getState().rows.slice(before)
     expect(added.map((row) => [row.code, row.level, row.short])).toEqual([['FL-03', 'check', '표가 그 사이 바뀌었습니다.']])
+    expect(added.map((row) => [row.page, row.href])).toEqual([['가용설비 현황', 'available_equipment_status']])
+    const shown = visibleRows(alertsStore.getState().rows, { ...NO_FILTER, page: '가용설비 현황' })
+    expect(shown.map((row) => row.id)).toContain(added[0]?.id)
+    notePage({ title: '', href: '' })
     const predicate = invalidate.mock.calls[0]?.[0]?.predicate
     const queries = client.getQueryCache().getAll()
     expect(queries.filter((query) => predicate?.(query)).map((query) => query.queryKey)).toEqual([['view', 'held']])

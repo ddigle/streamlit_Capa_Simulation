@@ -9,7 +9,7 @@ import { QueryClientContext, type QueryClient } from '@tanstack/react-query'
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ApiError, getJson } from '../api/client.ts'
 import type { TableBlock, TableCsv } from '../api/types.ts'
-import { alertsStore } from '../state/alerts.ts'
+import { alertsStore, currentPage } from '../state/alerts.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../state/screenValues.ts'
 import { Icon } from './Icon.tsx'
 import { autoColumnPx, barFill, columnShares, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder, type Sort } from './table.ts'
@@ -88,7 +88,7 @@ async function saveCsv(csv: TableCsv, order: readonly number[], table: TableBloc
       const text = error.detail ?? ''
       alertsStore
         .getState()
-        .ingest([{ id: `csv-moved-${Date.now()}`, code: 'FL-03', kind: 'event', level: 'check', short: text, full: text }], { title: '', href: '' })
+        .ingest([{ id: `csv-moved-${Date.now()}`, code: 'FL-03', kind: 'event', level: 'check', short: text, full: text }], currentPage())
       // 그 표 덩이(또는 그 CSV 자리)를 든 화면 값 질의만 다시 받는다.
       void client?.invalidateQueries({ predicate: (query) => holds(query.state.data, table) || holds(query.state.data, csv) })
     }

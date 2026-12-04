@@ -12,7 +12,7 @@ import { ApiError } from '../api/client.ts'
 import { noticeAlert } from '../api/scenarioMgmt.ts'
 import { invalidateSharedData } from '../api/queries.ts'
 import { newIdempotencyKey } from '../api/write.ts'
-import { alertsStore } from '../state/alerts.ts'
+import { alertsStore, currentPage } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
 import { Badge, Caption, Checkbox, Dialog, Notice, Radio, Segmented, Select, StButton, TextInput } from '../ui/stlike/stlike.tsx'
 
@@ -102,11 +102,11 @@ function SaveSection(props: { data: EquipmentPopupData; onClose: () => void }) {
       const outcome = await sendEquipmentWrite('/equipment-scenarios/save', { note, saved_by: savedBy }, key)
       if (!outcome.ok) {
         // 아무것도 저장하지 않은 거부 — 그 자리에 고칠 입력이 없어 알림창 · Alarm 으로만(지금 queue_flash popup_only).
-        alertsStore.getState().ingest([noticeAlert({ kind: 'error', text: outcome.message })], { title: '', href: '' })
+        alertsStore.getState().ingest([noticeAlert({ kind: 'error', text: outcome.message })], currentPage())
         setKey(newIdempotencyKey())
         return
       }
-      alertsStore.getState().ingest(outcome.reply.notices.map(noticeAlert), { title: '', href: '' })
+      alertsStore.getState().ingest(outcome.reply.notices.map(noticeAlert), currentPage())
       // 쌍을 든 탭은 저장한 새 리비전으로 옮긴다(지금 앱 — 저장한 세션이 새 리비전으로).
       followPair(queryClient, outcome.reply.follow)
       appStore.getState().bumpEdits()
@@ -126,7 +126,7 @@ function SaveSection(props: { data: EquipmentPopupData; onClose: () => void }) {
       await moveEquipmentPair(queryClient, latest.scenario_id, latest.schedule_revision_id, true)
       props.onClose()
     } catch (error) {
-      alertsStore.getState().ingest([noticeAlert({ kind: 'error', text: errorText(error, '불러오지 못했습니다.') })], { title: '', href: '' })
+      alertsStore.getState().ingest([noticeAlert({ kind: 'error', text: errorText(error, '불러오지 못했습니다.') })], currentPage())
     } finally {
       setBusy(false)
     }

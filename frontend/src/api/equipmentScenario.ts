@@ -2,7 +2,7 @@
 // 확인 글 · 값 줄 · 풍선 · 잠금 까닭은 서버가 짓고(결정 4), 쓰기는 그 확인 글을 정한 값(token)을 돌려보낸다 — 그 사이 바뀌면
 // 서버가 쓰지 않고 「확인한 뒤 … 바뀌어」 글로 거절한다. 쓰기마다 누름 하나에 Idempotency-Key 하나(같은 누름 거름).
 import { useQuery, type QueryClient } from '@tanstack/react-query'
-import { alertsStore } from '../state/alerts.ts'
+import { alertsStore, currentPage } from '../state/alerts.ts'
 import { appStore } from '../state/app.ts'
 import { ApiError, getJson } from './client.ts'
 import { discardEquipmentEdits, fetchEquipmentActivation, noticeAlert, type Notice } from './scenarioMgmt.ts'
@@ -230,7 +230,7 @@ export async function moveEquipmentPair(queryClient: QueryClient, scenario: stri
   }
   appStore.getState().setEquipment({ scenario: done.scenario_id, revision: done.schedule_revision_id })
   await queryClient.invalidateQueries({ predicate: (query) => !PAIR_STABLE_KEYS.has(String(query.queryKey[0])) })
-  alertsStore.getState().ingest(done.notices.map(noticeAlert), { title: '', href: '' })
+  alertsStore.getState().ingest(done.notices.map(noticeAlert), currentPage())
 }
 
 /** 이 탭의 쌍을 바꾸고 쌍을 읽는 질의를 낡힌다(제 저장 뒤 옮김 · 서버가 합쳐지지 않는 쌍을 옮김 — state/pairMove.ts). */
