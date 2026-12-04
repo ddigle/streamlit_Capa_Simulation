@@ -20,7 +20,8 @@
   요청이 있으면 다음 차례로 미룬다.
 - **알림**: 버린 것이 있으면 그 탭의 다음 껍데기 상태(`GET /shell/status`)가 `shell/alerts` 덩이에
   `GL-08` 꼴 사건 알림(고정 id — 같은 탭은 한 번만 띄움)을, `data.drafts.expired` 에 화면이 쥔
-  편집본 번호를 버리게 할 표지를 싣는다. 표지는 처음 실은 뒤 `TOLD_GRACE_SECONDS` 동안 다시 실린다
+  편집본 번호를 버리게 할 표지와 버린 번호 목록(`drafts` — 화면 쓰기 문이 그 번호를 실은 쓰기만
+  막는다)을 싣는다. 표지는 처음 실은 뒤 `TOLD_GRACE_SECONDS` 동안 다시 실린다
   (같은 때 나간 다른 상태 응답에 묻히지 않게 — 화면이 id 로 한 번만 받는다).
 - **설비 시나리오 쌍 이어 쓰기**: 쌍은 브라우저 값이라 새로고침하면 기본값으로 돌아간다. 그 탭이
   저장 안 한 설비 편집을 쥐었고 마지막 설비 고침의 쌍이 기본값이 아니면, 쌍 머리 없이 온 요청을
@@ -132,6 +133,11 @@ class Expired:
     # 버린 시나리오 편집본 번호 → 그 바탕 리비전. 버린 직후 화면이 아직 들고 있는 계산 대상
     # `draft:<번호>` 를 그 리비전으로 읽어(`stale_sources`) 404 없이 알림을 받게 한다.
     sources: dict[str, str] = field(default_factory=dict)
+    # 버린 편집본 번호 모두(시나리오 편집본 · 편집 표 초안 · 설비 마스터 · 설비 편집본).
+    # 화면의 오래 둔 탭 첫 쓰기 문(writeWatch)이 이 번호를 주소 · 본문에 실은 쓰기만 망에 내지
+    # 않는다 — 편집본이 아닌 같은 꼴 번호(VOC 글 · 설비 시나리오 · 일정 리비전)를 실은 쓰기는
+    # 그대로 나간다.
+    drafts: tuple[str, ...] = ()
 
 
 @dataclass
@@ -287,6 +293,30 @@ def losses(user: str, tab: str) -> tuple[str, ...]:
     return tuple(lost)
 
 
+def held_ids(user: str, tab: str) -> tuple[str, ...]:
+    """그 탭이 쥔 편집본 번호 모두 — `drop_tab` 이 버릴 것(버리기 **앞에서** 읽는다: 시나리오
+    편집본을 버리는 훅이 그 탭 편집 표 초안을 먼저 닫는다)."""
+    from capa_simulation.api import production_plan
+
+    found: list[str] = []
+    held = _scenario(user, tab)
+    if held is not None:
+        found.append(held.edit_id)
+    found.extend(item.handle.draft_id for item in _grid_drafts(user, tab))
+    found.extend(
+        grid.handle.draft_id
+        for grid in list(production_plan._GRID_SLOTS.values())
+        if grid.handle.key.user == user and grid.handle.key.tab == tab
+    )
+    master = _master(user, tab)
+    if master is not None:
+        found.append(master.handle.draft_id)
+    space = _space_draft(user, tab)
+    if space is not None:
+        found.append(space.draft_id)
+    return tuple(dict.fromkeys(item for item in found if item))
+
+
 def drop_tab(user: str, tab: str) -> None:
     """그 탭의 편집본을 모두 버린다 — 버리기 창구와 같은 길(시나리오 편집본은 `FORGET_HOOKS` 가 두
     화면 표 초안을 닫는다)과 곁 칸(편집 표 연결 · 생산 계획 바닥 칸 · 설비 마스터 곁 칸)."""
@@ -350,6 +380,7 @@ def _expire(key: Key, now: float) -> Expired | None:
             return None
         held = _scenario(user, tab)
         sources = {} if held is None else {held.edit_id: held.revision_id}
+        dropped = held_ids(user, tab)
         drop_tab(user, tab)
         if tab == NO_TAB:
             # 탭 머리 없이 연 편집본(도구 · 시험) — 알릴 탭이 없다.
@@ -357,14 +388,20 @@ def _expire(key: Key, now: float) -> Expired | None:
                 entry.edited = now
             return None
         record = Expired(
-            f"drafts-expired-{uuid.uuid4().hex[:12]}", now, span_text(ttl), lost, sources=sources
+            f"drafts-expired-{uuid.uuid4().hex[:12]}",
+            now,
+            span_text(ttl),
+            lost,
+            sources=sources,
+            drafts=dropped,
         )
         with BOOK.lock:
             before = BOOK.notes.get(key)
             if before is not None and before.told_at is None:
                 merged = tuple(name for name in FAMILIES if name in before.lost or name in lost)
                 kept = {**before.sources, **sources}
-                record = Expired(before.id, now, record.span, merged, sources=kept)
+                ids = tuple(dict.fromkeys((*before.drafts, *dropped)))
+                record = Expired(before.id, now, record.span, merged, sources=kept, drafts=ids)
             BOOK.notes[key] = record
             entry.edited = now
             entry.pair = None
@@ -555,7 +592,12 @@ def shell_parts(key: Key) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     drafts: dict[str, Any] = {
         "expired": None
         if record is None
-        else {"id": record.id, "families": list(record.lost), "span": record.span},
+        else {
+            "id": record.id,
+            "families": list(record.lost),
+            "span": record.span,
+            "drafts": list(record.drafts),
+        },
         "equipment_pair": None
         if resumed is None
         else {"scenario": resumed[0], "revision": resumed[1]},

@@ -227,6 +227,9 @@ def test_a_tab_resumes_before_its_life_ends_and_starts_fresh_after(world: Any) -
     assert "미저장 변경" not in fresh["header"]["top"] + fresh["header"]["bottom"]
     expired = fresh["drafts"]["expired"]
     assert expired["families"] == ["scenario"] and expired["span"] == "24시간"
+    # 버린 편집본 번호(시나리오 편집본 · 그 탭 편집 표 초안) — 화면 쓰기 문이 이 번호를 실은 쓰기만
+    # 막는다(같은 꼴의 다른 번호 — VOC 글 id 등 — 는 그대로 나감).
+    assert held.edit_id in expired["drafts"] and grid_id in expired["drafts"]
     notes = [note for note in fresh["blocks"]["shell/alerts"]["items"] if note["code"] == "GL-08"]
     assert notes == [
         {
@@ -374,7 +377,10 @@ def test_loading_rows_into_the_master_table_does_not_extend_the_life(world: Any)
     _ok(app, "POST", "/equipment/drafts")
     assert draft_life.BOOK.tabs[("", TAB)].edited == edited
     clock.advance(DAY * 0.2)
-    assert _status(app)["drafts"]["expired"]["families"] == ["equipment"]
+    gone = _status(app)["drafts"]["expired"]
+    assert gone["families"] == ["equipment"]
+    # 버린 번호에 설비 마스터 편집본 번호가 든다(화면 쓰기 문이 그 번호를 실은 쓰기만 막는다).
+    assert opened["draft_id"] in gone["drafts"]
 
     again = _master_edit(app, None)
     edited = draft_life.BOOK.tabs[("", TAB)].edited

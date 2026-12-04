@@ -216,7 +216,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   }, [status.data, queryClient])
 
   // 오래 둔 탭의 첫 쓰기 문(api/writeWatch) — 첫 손길이 다시 받는 껍데기 상태가 도는 동안 나간 쓰기는 그 답을 기다려, 그 답에 새로 실린
-  // 버린 기록이 있으면 버린 편집본 번호를 실은 쓰기를 망에 내지 않는다(서버 404 한 번 · 콘솔 오류 대신 — R3 틈).
+  // 버린 기록이 있으면 그 기록의 버린 편집본 번호(drafts)를 실은 쓰기를 망에 내지 않는다(서버 404 한 번 · 콘솔 오류 대신 — R3 틈).
   useEffect(
     () =>
       setWriteGate(async () => {
@@ -225,7 +225,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
         const began = Date.now()
         while (busy() && Date.now() - began < WRITE_GATE_MS) await new Promise((done) => window.setTimeout(done, 30))
         const { revision: held, period: span } = appStore.getState()
-        return queryClient.getQueryData<{ drafts?: { expired?: { id: string } | null } }>(['shell', 'status', held, span])?.drafts?.expired?.id ?? null
+        return queryClient.getQueryData<{ drafts?: { expired?: { id: string; drafts?: string[] } | null } }>(['shell', 'status', held, span])?.drafts?.expired ?? null
       }),
     [queryClient],
   )

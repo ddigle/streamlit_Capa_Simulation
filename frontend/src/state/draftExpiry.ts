@@ -9,7 +9,8 @@ import { forgetEditCopies } from '../api/scenarioEdits.ts'
 import { appStore } from './app.ts'
 import { forgetDraft } from './draftSource.ts'
 
-export type ExpiredDrafts = { id: string; families: string[]; span: string }
+/** 버린 기록 — drafts 는 버린 편집본 번호들(오래 둔 탭 첫 쓰기 문 api/writeWatch 가 그 번호를 실은 쓰기만 막는다). */
+export type ExpiredDrafts = { id: string; families: string[]; span: string; drafts?: string[] }
 export type EquipmentPair = { scenario: string; revision: string | null }
 export type ShellDrafts = { expired: ExpiredDrafts | null; equipment_pair: EquipmentPair | null }
 

@@ -9,6 +9,7 @@ import {
   setWriteGate,
   watchFetch,
   writeStore,
+  type GateExpired,
 } from './writeWatch.ts'
 
 describe('쓰기 지켜보기', () => {
@@ -51,14 +52,15 @@ describe('쓰기 지켜보기', () => {
     expect(writeStore.getState().pending).toBe(0)
   })
 
-  it('오래 둔 탭의 첫 쓰기 — 껍데기 상태 답이 새 버린 기록을 실었으면 편집본 번호를 실은 쓰기는 망에 내지 않고 404 봉투(R3 틈)', async () => {
+  it('오래 둔 탭의 첫 쓰기 — 껍데기 상태 답이 새 버린 기록을 실었으면 그 기록의 버린 편집본 번호를 실은 쓰기는 망에 내지 않고 404 봉투(R3 틈)', async () => {
     const network = vi.fn<typeof fetch>(async () => new Response('{}'))
     const wrapped = watchFetch(network)
     const id = 'f7c4575ba27e4efd9c131a14ec30eaf3'
-    expect(carriesDraftId(`/api/v1/grid-drafts/${id}/ops`, null)).toBe(true)
-    expect(carriesDraftId('/api/v1/plan/save', JSON.stringify({ draft_id: id }))).toBe(true)
-    expect(carriesDraftId('/api/v1/voc/posts', JSON.stringify({ text: '72137feb-8ade-40c4-ab04-03db3f99a2d2' }))).toBe(false)
-    let carried: string | null | undefined = 'drafts-expired-aaa'
+    const dropped = [id]
+    expect(carriesDraftId(`/api/v1/grid-drafts/${id}/ops`, null, dropped)).toBe(true)
+    expect(carriesDraftId('/api/v1/plan/save', JSON.stringify({ draft_id: id }), dropped)).toBe(true)
+    expect(carriesDraftId('/api/v1/voc/posts', JSON.stringify({ text: '72137feb-8ade-40c4-ab04-03db3f99a2d2' }), dropped)).toBe(false)
+    let carried: GateExpired | null | undefined = { id: 'drafts-expired-aaa', drafts: dropped }
     const release = setWriteGate(async () => carried)
     const stale = await wrapped(`/api/v1/grid-drafts/${id}/ops`, { method: 'POST', body: '{}' })
     expect(stale.status).toBe(404)
@@ -69,14 +71,34 @@ describe('쓰기 지켜보기', () => {
     await wrapped(`/api/v1/grid-drafts/${id}/ops`, { method: 'POST', body: '{}' })
     expect(network).toHaveBeenCalledTimes(1)
     // 편집본 번호가 없는 쓰기 · 껍데기가 이미 처리한 기록 · 받는 중이 아님(undefined)은 그냥 보낸다.
-    carried = 'drafts-expired-bbb'
+    carried = { id: 'drafts-expired-bbb', drafts: dropped }
     await wrapped('/api/v1/voc/posts', { method: 'POST', body: '{"text":"글"}' })
     noteExpiredSeen('drafts-expired-ccc')
-    carried = 'drafts-expired-ccc'
+    carried = { id: 'drafts-expired-ccc', drafts: dropped }
     await wrapped(`/api/v1/grid-drafts/${id}/ops`, { method: 'POST', body: '{}' })
     carried = undefined
     await wrapped(`/api/v1/grid-drafts/${id}/ops`, { method: 'POST', body: '{}' })
     expect(network).toHaveBeenCalledTimes(4)
+    release()
+  })
+
+  it('편집본이 아닌 같은 꼴 번호(VOC 글 id — uuid4 16진 32자리)를 실은 첫 쓰기는 새 버린 기록이 있어도 망에 나간다(답글 · 처리 상태)', async () => {
+    const network = vi.fn<typeof fetch>(async () => new Response('{}'))
+    const wrapped = watchFetch(network)
+    const post = '0123456789abcdef0123456789abcdef'
+    expect(carriesDraftId(`/api/v1/voc/posts/${post}/replies`, '{"text":"답"}', ['f7c4575ba27e4efd9c131a14ec30eaf3'])).toBe(false)
+    let carried: GateExpired | null | undefined = { id: 'drafts-expired-voc1', drafts: ['f7c4575ba27e4efd9c131a14ec30eaf3'] }
+    const release = setWriteGate(async () => carried)
+    const reply = await wrapped(`/api/v1/voc/posts/${post}/replies`, { method: 'POST', body: '{"text":"답"}' })
+    expect(reply.status).toBe(200)
+    carried = { id: 'drafts-expired-voc2', drafts: ['f7c4575ba27e4efd9c131a14ec30eaf3'] }
+    const patch = await wrapped(`/api/v1/voc/posts/${post}`, { method: 'PATCH', body: '{"status":"done"}' })
+    expect(patch.status).toBe(200)
+    expect(network).toHaveBeenCalledTimes(2)
+    // 버린 기록에 번호 목록이 없으면(목록 밖) 막지 않는다 — 서버 404 한 번으로 물러선다.
+    carried = { id: 'drafts-expired-voc3' }
+    await wrapped('/api/v1/grid-drafts/f7c4575ba27e4efd9c131a14ec30eaf3/ops', { method: 'POST', body: '{}' })
+    expect(network).toHaveBeenCalledTimes(3)
     release()
   })
 

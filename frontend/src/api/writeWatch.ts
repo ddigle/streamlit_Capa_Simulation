@@ -22,12 +22,16 @@ export function countsAsWrite(method: string, url: string): boolean {
 // ---------------------------------------------------------------- 편집본 수명(R3) — 오래 둔 탭의 첫 쓰기
 // 서버는 오래 고치지 않은 탭의 편집본을 버리고 다음 껍데기 상태에 그 기록을 싣는다(api/draft_life — GL-08). 돌아온 사람의 첫 누름이
 // 그 편집본 번호를 실은 쓰기면(편집 표 칸 고침 · 적용 등) 서버는 404 를 준다(콘솔 오류 한 번). 첫 손길(누름 · 키)은 껍데기 상태를 다시
-// 받으므로(shell/latestRecheck) 그 받기가 도는 동안 나간 쓰기는 그 답 뒤로 미루고, 그 답이 새 버린 기록을 실었으면 편집본 번호(32자리
-// 16진)를 실은 쓰기는 보내지 않고 서버가 줄 답(404 draft_not_found 봉투)을 여기서 돌려준다 — 화면은 지금처럼 새 편집본으로 다시 열고
-// 알림은 GL-08 하나다. 껍데기가 단 문(setWriteGate)이 없으면 그냥 보낸다.
+// 받으므로(shell/latestRecheck) 그 받기가 도는 동안 나간 쓰기는 그 답 뒤로 미루고, 그 답이 새 버린 기록을 실었으면 그 기록의 버린
+// 편집본 번호(서버 draft_life — `drafts`)를 주소나 본문에 실은 쓰기는 보내지 않고 서버가 줄 답(404 draft_not_found 봉투)을 여기서
+// 돌려준다 — 화면은 지금처럼 새 편집본으로 다시 열고 알림은 GL-08 하나다. 같은 꼴(32자리 16진)이지만 편집본이 아닌 번호(VOC 글 ·
+// 설비 시나리오 · 일정 리비전)를 실은 쓰기는 그대로 나간다. 껍데기가 단 문(setWriteGate)이 없으면 그냥 보낸다.
 
-/** 쓰기 문 — 껍데기 상태를 받는 중이면 그 답을 기다려 지금 실린 버린 기록 id 를, 받는 중이 아니면 undefined 를 준다. */
-export type WriteGate = () => Promise<string | null | undefined>
+/** 껍데기 상태에 실린 버린 기록 — id 와 버린 편집본 번호들. */
+export type GateExpired = { id: string; drafts?: readonly string[] | undefined }
+
+/** 쓰기 문 — 껍데기 상태를 받는 중이면 그 답을 기다려 지금 실린 버린 기록을, 받는 중이 아니면 undefined 를 준다. */
+export type WriteGate = () => Promise<GateExpired | null | undefined>
 
 let writeGate: WriteGate | null = null
 const seenExpired = new Set<string>()
@@ -46,11 +50,9 @@ export function noteExpiredSeen(id: string | null | undefined): void {
   if (id) seenExpired.add(id)
 }
 
-const DRAFT_ID = /(^|[^0-9a-f])[0-9a-f]{32}([^0-9a-f]|$)/
-
-/** 이 쓰기가 편집본 번호(uuid4 16진 32자리 — 편집 표 · 설비 · Space 편집본)를 주소나 본문에 실었나. */
-export function carriesDraftId(url: string, body: BodyInit | null | undefined): boolean {
-  return DRAFT_ID.test(url) || (typeof body === 'string' && DRAFT_ID.test(body))
+/** 이 쓰기가 버린 편집본 번호(서버가 버린 기록에 실은 것 — 편집 표 · 설비 · Space · 시나리오 편집본) 가운데 하나를 주소나 본문에 실었나. */
+export function carriesDraftId(url: string, body: BodyInit | null | undefined, dropped: readonly string[]): boolean {
+  return dropped.some((id) => id !== '' && (url.includes(id) || (typeof body === 'string' && body.includes(id))))
 }
 
 /** 서버가 버린 편집본 번호에 줄 답과 같은 봉투(404 draft_not_found) — 망에 나가지 않아 콘솔 오류가 서지 않는다. */
@@ -94,9 +96,9 @@ export function watchFetch(original: typeof fetch): typeof fetch {
           await previous
           const before = new Set(seenExpired)
           const expired = await writeGate()
-          if (expired && !before.has(expired)) {
-            seenExpired.add(expired)
-            if (carriesDraftId(url, init?.body)) return staleDraftAnswer()
+          if (expired && !before.has(expired.id)) {
+            seenExpired.add(expired.id)
+            if (carriesDraftId(url, init?.body, expired.drafts ?? [])) return staleDraftAnswer()
           }
           pending = original(input, init)
         } finally {
