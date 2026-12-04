@@ -12,6 +12,8 @@ export const LOG_HOURS = 12
 const LOG_KEY = 'capa-alarm-log-v1'
 const SEEN_KEY = 'capa-alarm-seen-v1'
 export const TOAST_MS = 8000
+// 한꺼번에 서는 칸 수 — 서버 값(껍데기 목록 popups.limit)이 오기 전 · 없을 때만 쓰는 값(지금 alert_center `limits.popups || 3`).
+export const TOAST_LIMIT = 3
 // 반복 창 — 서버 값(껍데기 목록 popups.repeat_ms)이 오기 전 · 없을 때만 쓰는 값(지금 alert_center `|| 60000` 과 같은 뜻).
 export const REPEAT_MS = 60_000
 
@@ -58,13 +60,15 @@ type AlertsState = {
   seen: Readonly<Record<string, string>>
   /** 알림창 칸마다의 거동(`ToastLive`). */
   live: Readonly<Record<string, ToastLive>>
-  /** 마지막 ingest 가 세운(또는 구석으로 옮긴) 칸 — 넘침이 곧바로 걷으면 보인 적이 없어 반복 창을 열지 않는다(지금 `hidePopup` 의 seen). */
+  /** 마지막 ingest 가 세운(또는 구석으로 옮긴) 칸. */
   placed: string | null
   /** 반복 창(ms) — 서버 값(`configure`). */
   repeatMs: number
+  /** 한꺼번에 서는 칸 수 — 서버 값(`configure` — 껍데기 목록 popups.limit). */
+  limit: number
   /** 줄이 들어온 차례 — ingest 가 줄을 바꿀 때만 오른다(읽음 표시는 올리지 않음). Alarm 판이 열린 동안 「새로 그림」 의 표지다. */
   rev: number
-  configure: (repeatMs: number | undefined) => void
+  configure: (repeatMs: number | undefined, limit?: number | undefined) => void
   ingest: (notes: readonly AlertNote[], page: { title: string; href: string }, now?: number) => void
   /** 칸을 걷는다 — `seen` 이 거짓이면(방금 세운 칸이 넘침으로 곧바로 걷힘) 반복 창을 이 회로 열지 않는다. */
   dismiss: (id: string, seen?: boolean, now?: number) => void
@@ -161,7 +165,7 @@ export function unreadLevel(rows: readonly { read?: boolean; level: string }[]):
 }
 
 /** 알림창에 남길 칸(쌓인 차례 그대로) — 지금 alert_center `overflowVictim`: 상한을 넘으면 단계가 가장 낮은 칸, 같은 단계면 먼저
- *  선 칸부터 걷는다. 방금 누른 동작의 결과 칸(`result`)은 걷지 않고 상한 위 한 칸으로 선다. */
+ *  선 칸부터 걷는다. 방금 누른 동작의 결과 칸(`result`)은 걷지 않고 상한 위 한 칸으로 선다. 칸을 세울 때마다(알림 하나마다) 부른다. */
 export function keptToasts(
   toasts: readonly string[],
   levelOf: (id: string) => string,
@@ -197,9 +201,11 @@ export function createAlertsStore(storage = true) {
     live: {},
     placed: null,
     repeatMs: REPEAT_MS,
+    limit: TOAST_LIMIT,
     rev: 0,
-    configure: (repeatMs) => {
+    configure: (repeatMs, limit) => {
       if (typeof repeatMs === 'number' && repeatMs > 0 && repeatMs !== get().repeatMs) set({ repeatMs })
+      if (typeof limit === 'number' && limit > 0 && limit !== get().limit) set({ limit })
     },
     ingest: (notes, page, now = Date.now()) => {
       let rows = [...get().rows]
@@ -207,11 +213,14 @@ export function createAlertsStore(storage = true) {
       const toasts = [...get().toasts]
       const live = { ...get().live }
       const repeatMs = get().repeatMs
+      const limit = get().limit
       let result = get().result
       let placed = get().placed
       let changed = false
-      // 칸을 세우거나(처음 · 반복 창 밖) 구석으로 옮긴다(반복 창 안 — 「×n」 을 올리고 시계를 다시 세운다). 지금 `showPopup`.
-      const raise = (id: string, repeatable: boolean) => {
+      // 칸을 세우거나(처음 · 반복 창 밖) 구석으로 옮긴다(반복 창 안 — 「×n」 을 올리고 시계를 다시 세운다). 지금 `showPopup` — 결과
+      // 칸 표지를 먼저 정하고, 칸 하나를 세울 때마다 넘침을 걷는다(한 번에 여러 알림이 들어와도 알림마다 — 지금 showPopup 을 알림마다
+      // 부르는 차례). 걷힌 칸이 방금 세운 칸이면 보인 적이 없어 반복 창을 열지 않고, 앞에 선 칸이면 연다(지금 `hidePopup` 의 seen).
+      const raise = (id: string, repeatable: boolean, flash: boolean) => {
         const before = live[id]
         const at = toasts.indexOf(id)
         const repeat = repeatable && isRepeat(before, at >= 0, now, repeatMs)
@@ -219,6 +228,17 @@ export function createAlertsStore(storage = true) {
         if (at >= 0) toasts.splice(at, 1)
         toasts.push(id)
         placed = id
+        // 새 결과가 서면 앞 결과는 보통 칸(넘침 후보)이 되고, 결과 칸이 결과 아닌 같은 알림으로 다시 서면 보통 칸이다.
+        if (flash) result = id
+        else if (result === id) result = null
+        const levelOf = (toast: string) => rows.find((row) => row.id === toast)?.level ?? 'info'
+        const staying = keptToasts(toasts, levelOf, limit, result)
+        for (const gone of toasts) {
+          if (staying.includes(gone)) continue
+          const held = live[gone]
+          if (held && gone !== id) live[gone] = { ...held, goneAt: now }
+        }
+        toasts.splice(0, toasts.length, ...staying)
       }
       for (const note of notes) {
         const key = `${note.code}|${note.scope ?? ''}`
@@ -266,7 +286,7 @@ export function createAlertsStore(storage = true) {
               resolvedAt: null,
               read: false,
             })
-            raise(id, false)
+            raise(id, false, isFlash(note))
             seen[key] = note.fp
             changed = true
           } else if (!note.active && held) {
@@ -328,10 +348,7 @@ export function createAlertsStore(storage = true) {
             read: false,
           })
         }
-        raise(id, true)
-        // 새 결과가 서면 앞 결과는 보통 칸(넘침 후보)이 되고, 결과 칸이 결과 아닌 같은 알림으로 다시 서면 보통 칸이다.
-        if (isFlash(note)) result = id
-        else if (result === id) result = null
+        raise(id, true, isFlash(note))
         changed = true
       }
       if (!changed) return

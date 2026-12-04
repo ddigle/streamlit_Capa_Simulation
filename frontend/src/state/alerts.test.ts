@@ -169,6 +169,31 @@ describe('같은 사건 알림 묶기 — 지금 alert_center eventKey · isRepe
     expect(store.getState().live[fourth]).toMatchObject({ burst: 1, repeat: false })
   })
 
+  it('넘침은 알림마다 걷는다 — 한 번에 들어온 앞 알림이 다음 알림의 넘침으로 걷히면 보였던 칸(반복 창 엶), 들어오며 곧바로 걷힌 칸은 보인 적 없음(지금 showPopup · hidePopup 의 seen)', () => {
+    const store = createAlertsStore(false)
+    const check = (short: string): AlertNote => ({ code: 'CK-01', kind: 'event', level: 'check', short, full: short })
+    const info = (short: string): AlertNote => ({ code: 'IN-01', kind: 'event', level: 'info', short, full: short })
+    store.getState().ingest([check('하나'), check('둘'), check('셋')], page, 0)
+    // 안내 하나는 들어오자마자 가장 낮은 단계라 걷히고(보인 적 없음), 뒤 확인 필요는 가장 먼저 선 확인 필요 칸을 걷는다(보였음).
+    store.getState().ingest([info('안내'), check('넷')], page, 100)
+    const byShort = (short: string) => store.getState().rows.find((row) => row.short === short)?.id ?? ''
+    expect(store.getState().toasts).toEqual([byShort('둘'), byShort('셋'), byShort('넷')])
+    expect(store.getState().live[byShort('안내')]?.goneAt).toBeNull()
+    expect(store.getState().live[byShort('하나')]?.goneAt).toBe(100)
+    // 보인 적 없는 칸의 같은 알림은 새 칸(×1), 보였던 칸의 같은 알림은 반복 창 안이라 「×2」.
+    store.getState().ingest([info('안내')], page, 200)
+    expect(store.getState().live[byShort('안내')]).toMatchObject({ burst: 1, repeat: false })
+    store.getState().ingest([check('하나')], page, 300)
+    expect(store.getState().live[byShort('하나')]).toMatchObject({ burst: 2, repeat: true })
+  })
+
+  it('상한은 서버 값을 따른다(configure)', () => {
+    const store = createAlertsStore(false)
+    store.getState().configure(undefined, 2)
+    store.getState().ingest([event('하나'), event('둘'), event('셋')], page, 0)
+    expect(store.getState().toasts.map((id) => store.getState().rows.find((row) => row.id === id)?.short)).toEqual(['둘', '셋'])
+  })
+
   it('결과 칸(FL-0n)이 결과 아닌 같은 알림으로 다시 서면 보통 칸이다(지금 showPopup 의 resultKey)', () => {
     const store = createAlertsStore(false)
     store.getState().ingest([{ code: 'FL-01', kind: 'event', level: 'info', short: '저장', full: '저장' }], page, 0)

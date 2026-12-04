@@ -7,7 +7,6 @@ import {
   TOAST_MS,
   alarmPages,
   alertsStore,
-  keptToasts,
   useAlerts,
   visibleRows,
   type AlarmFilter,
@@ -181,9 +180,8 @@ function attract(node: HTMLElement, level: string, look: Attention): void {
 export function AlertToasts(props: { levels: Record<string, string>; popups?: PopupRules | undefined }) {
   const rows = useAlerts((state) => state.rows)
   const toasts = useAlerts((state) => state.toasts)
-  const result = useAlerts((state) => state.result)
   const live = useAlerts((state) => state.live)
-  const limit = props.popups?.limit ?? 3
+  const limit = props.popups?.limit
   const rules = props.popups?.ms
   const repeatMs = props.popups?.repeat_ms
   const look = props.popups?.attention
@@ -191,20 +189,11 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
   const [timers] = useState(() => new Map<string, { timer: number; serial: number }>())
   const nodes = useRef(new Map<string, HTMLElement>())
   const attracted = useRef(new Map<string, number>())
+  // 상한 · 반복 창은 서버 값 — 넘침은 칸을 세울 때마다 저장소가 걷는다(지금 showPopup 의 overflowVictim).
   useEffect(() => {
-    alertsStore.getState().configure(repeatMs)
-  }, [repeatMs])
-  const kept = useMemo(
-    () => keptToasts(toasts, (id) => rows.find((row) => row.id === id)?.level ?? 'info', limit, result),
-    [toasts, rows, limit, result],
-  )
+    alertsStore.getState().configure(repeatMs, limit)
+  }, [repeatMs, limit])
   useEffect(() => {
-    const store = alertsStore.getState()
-    // 넘친 칸 — 지금 showPopup 의 상한(overflowVictim). 방금 세운 칸이 곧바로 걷히면 보인 적이 없다(반복 창을 열지 않음).
-    if (kept.length < toasts.length) {
-      for (const id of toasts) if (!kept.includes(id)) store.dismiss(id, id !== store.placed)
-      return
-    }
     for (const id of toasts) {
       const serial = live[id]?.serial ?? 0
       const held = timers.get(id)
@@ -225,11 +214,11 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
       window.clearTimeout(held.timer)
       timers.delete(id)
     }
-  }, [toasts, kept, rows, rules, timers, live])
+  }, [toasts, rows, rules, timers, live])
   // 반복으로 다시 선 칸만 시선을 끈다 — 칸이 구석으로 옮아 자리를 잡은 뒤(두 그림 뒤).
   useEffect(() => {
     if (!look) return
-    for (const id of kept) {
+    for (const id of toasts) {
       const state = live[id]
       if (!state || attracted.current.get(id) === state.serial) continue
       attracted.current.set(id, state.serial)
@@ -243,7 +232,7 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
       )
     }
     for (const id of attracted.current.keys()) if (!live[id]) attracted.current.delete(id)
-  }, [kept, live, rows, look])
+  }, [toasts, live, rows, look])
   useEffect(
     () => () => {
       for (const held of timers.values()) window.clearTimeout(held.timer)
@@ -251,7 +240,7 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
     },
     [timers],
   )
-  const shown = kept.map((id) => rows.find((row) => row.id === id)).filter((row): row is AlarmRow => !!row)
+  const shown = toasts.map((id) => rows.find((row) => row.id === id)).filter((row): row is AlarmRow => !!row)
   return (
     <div className="capa-toasts" aria-live="polite" data-testid="capa-toasts">
       {shown.map((row) => {
