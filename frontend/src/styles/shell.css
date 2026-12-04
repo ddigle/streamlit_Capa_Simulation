@@ -1333,9 +1333,12 @@ a.capa-button {
 }
 
 /* ---------------------------------------------------------------- Guide 대화상자 */
+/* 공용 팝업(지금 st.dialog) — 창 위 3rem 에 붙는다(세로 가운데 아님 — 지금 st.dialog 는 창 위 42px, 8차 반박 B3: HOME 공정 필터 ·
+   기준 정보 · 필요 단축 팝업). */
 .capa-dialog {
   width: min(860px, calc(100vw - 32px));
   max-height: calc(100vh - 64px);
+  margin-top: 3rem;
   padding: 0;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-sidebar-base-radius);
