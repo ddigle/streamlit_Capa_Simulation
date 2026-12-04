@@ -1,7 +1,7 @@
 // Purpose: 편집 표 바닥 — 로컬 편집 꾸러미. 서버 편집본 없이 화면 값만으로 도는 st.data_editor 짝(폼 초안 표)의 보내기 자리 · 줄 더하기 · 지우기.
 // 이 표들은 계산에 쓰는 편집본이 아니라 폼 초안이라(결정 7 의 서버 편집본 밖 — 지금 Streamlit 폼 · st.data_editor 와 같다) 브라우저 안
 // 보내기 자리(LocalTransport)가 고침 · 되돌리기를 받는다. 저장 단추가 표의 지금 값(`LocalTable.values`)을 모아 창구로 보낸다. 바닥 시연
-// 쪽 흉내(demo/localTransport)와 같은 규칙(write · clear · undo · redo)이고, 칸마다 다른 형식(`shell.fmts`)과 glide 꼴 거절(strict —
+// 쪽 흉내(demo/localTransport)와 같은 규칙(write · clear · undo · redo)에 채우기(fill — 서버와 같은 되풀이 차례)를 더했고, 칸마다 다른 형식(`shell.fmts`)과 glide 꼴 거절(strict —
 // 읽지 못한 글은 칸에 남기지 않고 앞 값을 둔다: 지금 NumberColumn 은 「-3」(min 0) · 글자를 받지 않는다)을 더했다.
 // 줄을 더하고 지우는 표(지금 num_rows="dynamic")는 `LocalTable` 이 지금 보이는 값을 새 양식으로 구워 줄 수를 바꾼다 — 줄 열쇠는
 // 합성 고정 번호라 칸 글(공정 이름 등)을 고쳐도 줄이 바뀌지 않는다.
@@ -84,6 +84,39 @@ export class LocalTransport implements Transport {
     return out
   }
 
+  /** 채우기 — 원본 덩어리를 한 방향으로 되풀이(서버 services/edit_grid `_fill_source` 와 같은 차례 — 원본에서 멀어지는 차례로). */
+  private fill(op: GridOp): Step[] {
+    const out: Step[] = []
+    const rows = (op.rows ?? []).map((key) => this.rowOf.get(key))
+    const cols = (op.cols ?? []).map((name) => this.colOf.get(name))
+    const src = op.src as { rows?: readonly string[]; cols?: readonly string[] } | undefined
+    const srcRows = (src?.rows ?? []).map((key) => this.rowOf.get(key))
+    const srcCols = (src?.cols ?? []).map((name) => this.colOf.get(name))
+    if (!srcRows.length || !srcCols.length || srcRows.some((r) => r === undefined) || srcCols.some((c) => c === undefined)) return out
+    const vertical = op.dir === 'down' || op.dir === 'up'
+    const forward = op.dir === 'down' || op.dir === 'right'
+    const pick = (k: number, size: number) => (forward ? k % size : size - 1 - (k % size))
+    rows.forEach((r, i) => {
+      cols.forEach((c, j) => {
+        if (r === undefined || c === undefined) return
+        const sr = vertical ? srcRows[pick(i, srcRows.length)] : srcRows[i]
+        const sc = vertical ? srcCols[j] : srcCols[pick(j, srcCols.length)]
+        if (sr === undefined || sc === undefined) return
+        const source = this.state(sr, sc)
+        const raw = source.bad ? source.bad[0] : source.v
+        const template = this.shell.values[r]?.[c] ?? null
+        const parsed = parseInput(raw, this.fmtOf(c), template)
+        if (parsed.error && this.options.strict) return
+        const after: PatchCell = parsed.error
+          ? { r, c, v: null, dirty: true, bad: [parsed.text ?? String(raw), parsed.error] }
+          : { r, c, v: parsed.value, dirty: parsed.value !== template, bad: null }
+        if (!after.dirty) after.v = template
+        out.push({ r, c, before: this.state(r, c), after })
+      })
+    })
+    return out
+  }
+
   async send(body: OpsBody): Promise<OpsReply> {
     const patch = new Map<string, PatchCell>()
     const last = this.seen.get(body.mount) ?? 0
@@ -95,8 +128,8 @@ export class LocalTransport implements Transport {
       // 구워 바꾼 표 앞의 op(옛 세대)는 받지 않는다 — 줄 자리가 달라졌다.
       if (op.gen !== undefined && op.gen !== this.gen) continue
       let step: Step[] = []
-      if (op.op === 'write' || op.op === 'clear') {
-        step = this.write(op, op.op === 'clear')
+      if (op.op === 'write' || op.op === 'clear' || op.op === 'fill') {
+        step = op.op === 'fill' ? this.fill(op) : this.write(op, op.op === 'clear')
         if (step.length) {
           this.undoStack.push(step)
           this.redoStack = []

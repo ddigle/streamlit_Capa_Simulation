@@ -78,3 +78,21 @@ describe('로컬 편집 꾸러미(st.data_editor 짝)', () => {
     expect(t.csv([0, 1])).toBe('﻿공정,Cutoff일수\n"DEMO, A",20.8\nDEMO-B,\n')
   })
 })
+
+describe('로컬 편집 꾸러미 — 채우기(Ctrl+D · 손잡이)', () => {
+  it('원본 덩어리를 한 방향으로 되풀이한다 — 아래는 원본 위에서부터, 위는 원본 아래에서부터', async () => {
+    const t = new LocalTable({
+      table: 'T',
+      title: 'T',
+      columns: [{ name: 'v', fmt: { kind: 'fixed', digits: 1 } }],
+      rows: [[1], [2], [null], [null], [null]],
+    })
+    const key = (r: number) => t.store.rowKey(r)
+    t.sender.queue({ op: 'fill', rows: [key(2), key(3), key(4)], cols: ['v'], src: { rows: [key(0), key(1)], cols: ['v'] }, dir: 'down' })
+    await t.sender.settled()
+    expect(t.values().map((row) => row[0])).toEqual([1, 2, 1, 2, 1])
+    t.sender.queue({ op: 'fill', rows: [key(1), key(0)], cols: ['v'], src: { rows: [key(2), key(3)], cols: ['v'] }, dir: 'up' })
+    await t.sender.settled()
+    expect(t.values().map((row) => row[0])).toEqual([1, 2, 1, 2, 1])
+  })
+})
