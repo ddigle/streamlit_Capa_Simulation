@@ -17,6 +17,7 @@ import { appliedProcesses, sharedProcess, useSharedProcess } from '../../state/s
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { TipBubble, useTip } from '../../ui/Tip.tsx'
 import { useOneLine } from '../../ui/oneLine.ts'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { applyReferenceGrid, errorText, SCREEN, useReferenceView, type ReferenceView, type TableInfo } from './api.ts'
@@ -394,6 +395,37 @@ export default function ReferenceData() {
   )
 }
 
+
+/** 작업 줄 단추 — 풍선(help=)은 브라우저 title 이 아니라 공용 풍선(지금 st.button(help=) 의 Streamlit 풍선 — 마우스 1초 · 초점 0.8초 · Esc 닫힘). */
+export function TipButton(props: {
+  className: string
+  dataKey: string
+  help: string | null | undefined
+  onClick: () => void
+  disabled?: boolean | undefined
+  icon: string
+  label: string | undefined
+}) {
+  const tip = useTip('center')
+  return (
+    <>
+      <button
+        type="button"
+        className={props.className}
+        data-key={props.dataKey}
+        aria-describedby={props.help ? tip.id : undefined}
+        onClick={props.onClick}
+        disabled={props.disabled}
+        {...(props.help ? tip.handlers : {})}
+      >
+        <Icon name={props.icon} />
+        {props.label}
+      </button>
+      {props.help ? <TipBubble tip={tip} text={props.help} /> : null}
+    </>
+  )
+}
+
 function TableArea(props: {
   stale: 'true' | undefined
   table: TableInfo
@@ -421,26 +453,29 @@ function TableArea(props: {
         </p>
       ) : null}
       <div ref={actionRow} className="capa-action-row" data-key="reference_action_row">
-        <button
-          type="button"
+        <TipButton
           className="capa-button capa-button-primary"
-          data-key={`${table.editorKey}_apply`}
-          title={texts.applyHelp}
+          dataKey={`${table.editorKey}_apply`}
+          help={texts.applyHelp}
           onClick={props.onApply}
           disabled={!grid}
-        >
-          <Icon name="check" />
-          {texts.apply}
-        </button>
+          icon="check"
+          label={texts.apply}
+        />
         <button type="button" className="capa-button" data-key={`${table.editorKey}_open_paste`} onClick={props.onPaste}>
           <Icon name="content_paste" />
           {texts.paste}
         </button>
         {pendingCells ? (
-          <button type="button" className="capa-button" data-key={`${table.editorKey}_discard`} title={texts.discardHelp} onClick={props.onDiscard}>
-            <Icon name="undo" />
-            {texts.discard}
-          </button>
+          /* 편집 취소 아이콘은 지금 edit_grid.DISCARD_ICON(delete_sweep) — 생산 계획 편집 취소와 같은 표지. */
+          <TipButton
+            className="capa-button"
+            dataKey={`${table.editorKey}_discard`}
+            help={texts.discardHelp}
+            onClick={props.onDiscard}
+            icon="delete_sweep"
+            label={texts.discard}
+          />
         ) : null}
         {pendingCells && counts?.errors ? <span className="capa-error-count">{fill(texts.errors, { n: counts.errors })}</span> : null}
       </div>
