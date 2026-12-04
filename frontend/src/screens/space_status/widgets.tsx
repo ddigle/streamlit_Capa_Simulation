@@ -3,16 +3,12 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
+import { Help as TipHelp, TipBubble, useTip } from '../../ui/Tip.tsx'
 import { fuzzyFilter } from './fuzzy.ts'
 
-/** 이름 곁 「?」 풍선 — 지금 앱 위젯 help 표지. */
+/** 이름 곁 「?」 풍선 — 지금 앱 위젯 help 표지(공용 풍선 부품: Streamlit 풍선 모습 · 마우스 1초 · 초점 0.8초 · Esc 닫힘). */
 export function Help(props: { text: string | null | undefined }) {
-  if (!props.text) return null
-  return (
-    <abbr className="st-help" title={props.text}>
-      <Icon name="help" />
-    </abbr>
-  )
+  return <TipHelp text={props.text} markdown={false} />
 }
 
 export function StButton(props: {
@@ -274,6 +270,8 @@ export function StPopover(props: {
   }
   const box = useRef<HTMLDivElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
+  // 단추 풍선(지금 st.popover(help=)) — 공용 풍선 부품(Streamlit 풍선 모습 · 마우스 1초 · Esc 닫힘).
+  const tip = useTip('center')
   // 바깥 누름 · Esc 로 닫고, Esc 면 안에 있던 초점을 이 단추로 돌린다(지금 st.popover — 공용 팝오버 거동 ui/modal.ts).
   usePopoverDismiss(open, () => setOpen(false), box, toggle)
   return (
@@ -284,14 +282,16 @@ export function StPopover(props: {
         className="st-button st-button-secondary st-popover-button"
         aria-expanded={open}
         disabled={props.disabled}
-        title={props.help ?? undefined}
+        aria-describedby={props.help ? tip.id : undefined}
         data-testid={props.testId}
         onClick={() => setOpen(!open)}
+        {...(props.help ? tip.handlers : {})}
       >
         {props.icon ? <Icon name={props.icon} /> : null}
         <span>{props.label}</span>
         <Icon name={open ? 'expand_less' : 'expand_more'} />
       </button>
+      {props.help ? <TipBubble tip={tip} text={props.help} /> : null}
       {open ? (
         <div className="st-popover-body" style={props.width ? { width: `min(${props.width}px, 92vw)` } : undefined}>
           {props.children}

@@ -130,7 +130,9 @@ describe('Admin Area 「이 등급으로 보기」 팝오버', () => {
     const invalidate = vi.spyOn(client, 'invalidateQueries')
     const view = render(withClient(client, <GradePreviewPopover preview={PREVIEW} />))
     const opener = view.getByRole('button', { name: /이 등급으로 보기/ })
-    expect(opener.getAttribute('title')).toBe(PREVIEW.texts.help)
+    // 단추 풍선은 공용 풍선 부품(지금 st.popover(help=) — 브라우저 title 이 아니다).
+    expect(opener.hasAttribute('title')).toBe(false)
+    expect(document.getElementById(opener.getAttribute('aria-describedby') ?? '')?.textContent).toBe(PREVIEW.texts.help)
     expect(opener.textContent).toContain('visibility')
     fireEvent.click(opener)
 

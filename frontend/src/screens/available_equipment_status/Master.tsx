@@ -21,6 +21,7 @@ import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/s
 import { Help } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge, Notice, Help as StlHelp } from '../../ui/stlike/stlike.tsx'
+import { Help as TipHelp } from '../../ui/Tip.tsx'
 import { DRAFT_MOVED_EVENT, isDraftMoved, SCREEN, send, type ViewData } from './api.ts'
 import { Baseline } from './Baseline.tsx'
 import { Segmented } from './controls.tsx'
@@ -673,8 +674,9 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     <div className="eq-master" data-testid="equipment-master" ref={root}>
       <div className="eq-row eq-master-head">
         <Segmented options={TABLES} value={table} onChange={(value) => setTable(value as TableName)} label={T.table} testId="equipment_master_table_v1" />
-        <span className="eqm-head-help" title={layout?.headHelp ?? T.headHelp} data-testid="equipment_master_head_help">
-          <Icon name="help" />
+        {/* 표 고르기 곁 ⓘ — 지금 위젯 help 풍선(공용 풍선 부품: Streamlit 풍선 모습 · 마우스 1초 · 초점 0.8초 · Esc 닫힘). */}
+        <span data-testid="equipment_master_head_help">
+          <TipHelp text={layout?.headHelp ?? T.headHelp} markdown={false} buttonClassName="eqm-head-help" />
         </span>
         {/* 설비 시나리오 알약은 두지 않는다 — 사이드바 「설비 시나리오」 줄 · 머리 띠 둘째 줄과 같은 값(지금 UI-TXT-07,
             11-09 상단 띠 재고). 일정 없이 연 회차의 표지와 저장 전 변경 수(1건 이상일 때만 주황 배지)만 선다. */}

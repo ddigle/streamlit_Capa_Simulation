@@ -5,6 +5,7 @@ import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { MODAL_PROPS, useModal, usePopoverDismiss } from '../../ui/modal.ts'
+import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 
 export function Button(props: {
   label: string
@@ -16,42 +17,43 @@ export function Button(props: {
   name?: string
   type?: 'button' | 'submit'
 }) {
+  const button = (
+    <button
+      type={props.type ?? 'button'}
+      className="adm-button"
+      data-kind={props.kind ?? 'secondary'}
+      data-key={props.name}
+      disabled={props.disabled}
+      aria-label={props.label}
+      onClick={props.onClick}
+    >
+      {props.icon ? <Icon name={props.icon} /> : null}
+      <span>{props.label}</span>
+    </button>
+  )
+  // 단추 풍선(지금 st.button(help=)) — 공용 풍선 부품. 꺼진 단추는 감싼 칸이 마우스 · Tab 을 받아 까닭을 연다(UI-INP-07).
+  if (!props.help) return <span className="adm-help-wrap">{button}</span>
   return (
-    <span className="adm-help-wrap" data-help={props.help ?? undefined}>
-      <button
-        type={props.type ?? 'button'}
-        className="adm-button"
-        data-kind={props.kind ?? 'secondary'}
-        data-key={props.name}
-        disabled={props.disabled}
-        title={props.help ?? undefined}
-        aria-label={props.label}
-        onClick={props.onClick}
-      >
-        {props.icon ? <Icon name={props.icon} /> : null}
-        <span>{props.label}</span>
-      </button>
-    </span>
+    <Tipped text={props.help} className="adm-help-wrap" focusable={props.disabled}>
+      {button}
+    </Tipped>
   )
 }
 
 export function LinkButton(props: { label: string; icon?: string; href: string; help?: string; name?: string }) {
-  return (
-    <a className="adm-button" data-kind="secondary" data-key={props.name} href={props.href} title={props.help} download>
+  const link = (
+    <a className="adm-button" data-kind="secondary" data-key={props.name} href={props.href} download>
       {props.icon ? <Icon name={props.icon} /> : null}
       <span>{props.label}</span>
     </a>
   )
+  // 내려받기 단추 풍선(지금 st.download_button(help=)) — 공용 풍선 부품.
+  return props.help ? <Tipped text={props.help}>{link}</Tipped> : link
 }
 
-/** 물음표 풍선(Streamlit help) — 마우스 · 키보드로 연다. */
+/** 물음표 풍선(Streamlit help) — 마우스 1초 · 초점 0.8초에 연다(공용 풍선 부품: Streamlit 풍선 모습 · Esc 닫힘). 표지 꼴은 이 화면 것. */
 export function Help(props: { text: string | null | undefined }) {
-  if (!props.text) return null
-  return (
-    <button type="button" className="adm-help" aria-label={props.text} title={props.text}>
-      <Icon name="help" />
-    </button>
-  )
+  return <TipHelp text={props.text} markdown={false} buttonClassName="adm-help" />
 }
 
 /** 표 위 작은 표 도구 단추(지금 table_toolbar 의 CSV 내려받기 아이콘 단추). */
@@ -68,6 +70,8 @@ export function Popover(props: {
   const box = useRef<HTMLSpanElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const id = useId()
+  // 단추 풍선(지금 st.popover(help=)) — 공용 풍선 부품(Streamlit 풍선 모습 · 마우스 1초 · Esc 닫힘).
+  const tip = useTip('center')
   const close = useCallback(() => setOpen(false), [])
   // 바깥 누름 · Esc 로 닫고, Esc 면 안에 있던 초점을 이 단추로 돌린다(지금 st.popover — 공용 팝오버 거동 ui/modal.ts).
   usePopoverDismiss(open, close, box, toggle)
@@ -80,13 +84,15 @@ export function Popover(props: {
         data-kind="secondary"
         aria-expanded={open}
         aria-controls={id}
-        title={props.help}
+        aria-describedby={props.help ? tip.id : undefined}
         onClick={() => setOpen(!open)}
+        {...(props.help ? tip.handlers : {})}
       >
         {props.icon ? <Icon name={props.icon} /> : null}
         <span>{props.label}</span>
         <Icon name={open ? 'expand_less' : 'expand_more'} />
       </button>
+      {props.help ? <TipBubble tip={tip} text={props.help} /> : null}
       {open ? (
         <section className="adm-popover-body" id={id} aria-label={props.label} data-wide={props.wide || undefined}>
           {props.children}

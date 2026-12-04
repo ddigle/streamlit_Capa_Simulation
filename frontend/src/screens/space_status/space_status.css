@@ -327,9 +327,6 @@
   border: 0;
   min-width: 0;
 }
-.st-widgets abbr.st-help {
-  text-decoration: none;
-}
 
 /* ------------------------------------------------------------------ 글 칸 · 팝오버 · 펼침 · 테두리 상자 · 알림 */
 .st-widgets .st-text-input {

@@ -2,6 +2,7 @@
 // 글은 모두 서버 덩이에서 받는다(결정 4) — 여기는 꼴과 키보드 동작만.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
+import { Help as TipHelp } from '../../ui/Tip.tsx'
 
 /** 안쪽 탭 줄(st.tabs — 아이콘 + 글, 열린 탭은 강조색 밑줄). 화살표 키로 옮긴다. */
 export function InnerTabs(props: {
@@ -41,14 +42,9 @@ export function InnerTabs(props: {
   )
 }
 
-/** 풍선 ⓘ — 칸 이름 곁 물음표(st 위젯 help). 글은 title 과 읽기 도구 글로 싣는다. */
+/** 풍선 ⓘ — 칸 이름 곁 물음표(st 위젯 help — 공용 풍선 부품: Streamlit 풍선 모습 · 마우스 1초 · 초점 0.8초 · Esc 닫힘). 표지 꼴은 이 화면 것. */
 export function HelpTip(props: { text: string | null | undefined }) {
-  if (!props.text) return null
-  return (
-    <button type="button" className="calc-help" title={props.text} aria-label={props.text}>
-      <Icon name="help" />
-    </button>
-  )
+  return <TipHelp text={props.text} markdown={false} buttonClassName="calc-help" />
 }
 
 function Label(props: { id?: string; text: string; help?: string | null | undefined; hidden?: boolean | undefined }) {

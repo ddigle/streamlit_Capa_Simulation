@@ -21,6 +21,7 @@ import { DataTable } from '../../ui/DataTable.tsx'
 import { Button } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { staleMark } from '../../ui/stale.ts'
+import { TipBubble, useTip } from '../../ui/Tip.tsx'
 import {
   askParams,
   block,
@@ -69,13 +70,22 @@ type EmptyBlock = { line: string; help: string | null; basis: string | null }
 
 /** 사이드바 상자(지금 settings_box — 상자 = 전폭 단추, 오른쪽 끝 ⇕). 조건 패널 밑 · 카드 위. */
 function SettingsBox(props: { title: string; icon: string; tooltip: string; name: string; onClick: () => void }) {
+  // 상자 단추 풍선 — 지금 settings_box 의 st.button(help=) 풍선과 같은 공용 풍선 부품(마우스 1초 · 초점 0.8초 · Esc 닫힘, 맨 글).
+  const tip = useTip('center')
   return (
     <section className="capa-card" data-key={`sidebar_dialog_box_${props.name}`}>
-      <button type="button" className="capa-card-head" title={props.tooltip} onClick={props.onClick}>
+      <button
+        type="button"
+        className="capa-card-head"
+        aria-describedby={props.tooltip ? tip.id : undefined}
+        onClick={props.onClick}
+        {...(props.tooltip ? tip.handlers : {})}
+      >
         <Icon name={props.icon} />
         <span className="capa-card-label">{props.title}</span>
         <Icon name="unfold_more" className="capa-card-chevron" />
       </button>
+      {props.tooltip ? <TipBubble tip={tip} text={props.tooltip} /> : null}
     </section>
   )
 }

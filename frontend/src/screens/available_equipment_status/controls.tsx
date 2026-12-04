@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { PageBoxSlotContext } from '../../shell/slots.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Help } from '../../ui/controls.tsx'
+import { TipBubble, useTip } from '../../ui/Tip.tsx'
 
 export type TabItem<T extends string> = { id: T; label: string; icon: string }
 
@@ -177,22 +178,28 @@ export function MultiSelect(props: {
 /** 사이드바 「… 설정」 상자 — 상자 자체가 전폭 단추라 누르면 팝업(지금 settings_box). 조회 조건 패널 밑 · 카드 위. */
 export function SettingsBox(props: { label: string; help: string; onOpen: () => void; disabled?: boolean; children?: ReactNode }) {
   const slot = useContext(PageBoxSlotContext)
+  // 상자 단추 풍선 — 지금 settings_box 의 st.button(help=) 풍선과 같은 공용 풍선 부품(마우스 1초 · 초점 0.8초 · Esc 닫힘, 맨 글).
+  const tip = useTip('center')
   if (!slot) return null
   return createPortal(
-    <button
-      type="button"
-      className="eq-settings-box"
-      data-key="equipment_settings_open_v1"
-      title={props.help}
-      disabled={props.disabled}
-      onClick={props.onOpen}
-    >
-      <Icon name="settings" />
-      <span className="eq-settings-label">{props.label}</span>
-      <span className="eq-settings-mark" aria-hidden="true">
-        ⇕
-      </span>
-    </button>,
+    <>
+      <button
+        type="button"
+        className="eq-settings-box"
+        data-key="equipment_settings_open_v1"
+        aria-describedby={props.help ? tip.id : undefined}
+        disabled={props.disabled}
+        onClick={props.onOpen}
+        {...(props.help ? tip.handlers : {})}
+      >
+        <Icon name="settings" />
+        <span className="eq-settings-label">{props.label}</span>
+        <span className="eq-settings-mark" aria-hidden="true">
+          ⇕
+        </span>
+      </button>
+      {props.help ? <TipBubble tip={tip} text={props.help} /> : null}
+    </>,
     slot,
   )
 }

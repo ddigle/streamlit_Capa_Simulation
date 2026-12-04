@@ -116,3 +116,44 @@ def test_the_home_process_tile_tooltip_waits_the_app_delay() -> None:
     # 지금 process_picker 의 제 풍선 — 나타남 0.12초 ease-out.
     fade = f"{tip_delay.TIP_KEYFRAMES} {tip_delay.TIP_FADE_MS}ms ease-out"
     assert f"animation: {fade} var({tip_delay.TIP_DELAY_VARIABLE}, {DELAY}ms) both;" in rule
+
+
+# 브라우저 title 로 뜨던 풍선 자리 — 지금 앱은 Streamlit 풍선(위젯 · 단추 · 팝오버 help=)이라 공용
+# 풍선 부품으로 옮겼다(파일, 부품 함수). 그 함수 몸에 title 속성이 없고 공용 부품(TipHelp · useTip ·
+# Tipped)을 부른다.
+_TITLE_TIP_PARTS = (
+    ("calculation_result/controls.tsx", "HelpTip"),
+    ("admin_area/parts.tsx", "Button"),
+    ("admin_area/parts.tsx", "LinkButton"),
+    ("admin_area/parts.tsx", "Help"),
+    ("admin_area/parts.tsx", "Popover"),
+    ("space_status/widgets.tsx", "Help"),
+    ("space_status/widgets.tsx", "StPopover"),
+    ("required_shortening/parts.tsx", "Help"),
+    ("required_shortening/parts.tsx", "WeeksToggle"),
+    ("required_shortening/parts.tsx", "Popover"),
+    ("required_shortening/index.tsx", "SettingsBox"),
+    ("available_equipment_status/controls.tsx", "SettingsBox"),
+    ("home/HomeSidebar.tsx", "Toggle"),
+)
+
+
+def _function_body(code: str, name: str) -> str:
+    match = re.search(rf"^(?:export )?function {name}\(", code, re.M)
+    assert match is not None, name
+    end = code.index("\n}\n", match.start())
+    return code[match.start() : end]
+
+
+@pytest.mark.parametrize(("source", "part"), _TITLE_TIP_PARTS)
+def test_title_tooltips_are_the_shared_tip_part(source: str, part: str) -> None:
+    body = _function_body(_read(SCREENS / source), part)
+    assert not re.search(r"\stitle=\{", body), f"{source} {part}"
+    assert re.search(r"\b(TipHelp|useTip|Tipped|TipBubble)\b", body), f"{source} {part}"
+
+
+def test_the_equipment_master_head_help_is_the_shared_tip_part() -> None:
+    code = _read(SCREENS / "available_equipment_status" / "Master.tsx")
+    head = code[code.index('data-testid="equipment_master_head_help"') - 200 :]
+    head = head[: head.index("</span>") + 7]
+    assert "title=" not in head and "<TipHelp " in head

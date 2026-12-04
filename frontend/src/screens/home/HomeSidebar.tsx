@@ -6,7 +6,7 @@ import { SidebarCard, SidebarPageCondition } from '../../shell/slots.tsx'
 import { homeStore, useHome } from '../../state/home.ts'
 import { sharedProcessStore } from '../../state/sharedProcess.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { TipBubble, useTip } from '../../ui/Tip.tsx'
+import { Help as TipHelp, TipBubble, useTip } from '../../ui/Tip.tsx'
 import { applyDialogSelection, SCREEN, type Chip, type ChipField, type LineClass, type PageField, type ViewCard } from './types.ts'
 
 function ConditionField(props: { field: PageField; onOpen?: (() => void) | undefined }) {
@@ -160,7 +160,8 @@ function LineClassRow(props: { row: LineClass }) {
 
 function Toggle(props: { label: string; checked: boolean; disabled: boolean; help: string | null; name: string; onChange: (value: boolean) => void }) {
   return (
-    <label className="capa-toggle" data-key={props.name} data-disabled={props.disabled || undefined} title={props.help ?? undefined}>
+    // 풍선은 이름 곁 ⓘ(지금 st.toggle(help=) — 잠긴 비교 토글의 까닭)의 공용 풍선 부품이다. 라벨 안 단추라 눌러도 토글이 바뀌지 않는다.
+    <label className="capa-toggle" data-key={props.name} data-disabled={props.disabled || undefined}>
       <input
         type="checkbox"
         role="switch"
@@ -173,6 +174,7 @@ function Toggle(props: { label: string; checked: boolean; disabled: boolean; hel
         <span className="capa-toggle-thumb" />
       </span>
       <span className="capa-toggle-label">{props.label}</span>
+      {props.help ? <TipHelp text={props.help} markdown={false} /> : null}
     </label>
   )
 }

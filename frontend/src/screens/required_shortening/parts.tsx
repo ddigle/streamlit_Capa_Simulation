@@ -4,6 +4,7 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
+import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import type { CardView, Cell, Chip, GridRow, LobCell, Strip, UnitRow, Units } from './api.ts'
 
 const LABEL_PX = 170
@@ -19,15 +20,10 @@ export function gridStyle(count: number) {
   }
 }
 
-/** 풍선 ⓘ — 지금 Streamlit help 꼴(마우스를 올리면 글). 글의 **굵게** 표지는 걷는다. */
+/** 풍선 ⓘ — 지금 Streamlit help(공용 풍선 부품: Streamlit 풍선 모습 · 마우스 1초 · 초점 0.8초 · Esc 닫힘). 글은 지금 help= 처럼 마크다운
+ *  으로 그린다(**굵게** 가 굵은 글로). 표지 꼴은 이 화면 것. */
 export function Help(props: { text: string | null | undefined }) {
-  if (!props.text) return null
-  const plain = props.text.replaceAll('**', '')
-  return (
-    <span className="shk-help" title={plain} aria-label={plain}>
-      <Icon name="help" />
-    </span>
-  )
+  return <TipHelp text={props.text} buttonClassName="shk-help" />
 }
 
 function ChipView(props: { chip: Chip | null | undefined }) {
@@ -362,20 +358,26 @@ export function CumulativeStrip(props: { strip: Strip; open: boolean; onToggle: 
             </span>
           )}
         </section>
-        <button
-          type="button"
-          className="capa-button"
-          data-key="shortening_cumulative_weeks_toggle"
-          disabled={strip.weeksDisabled}
-          title={strip.weeksHelp ?? undefined}
-          onClick={props.onToggle}
-        >
-          <Icon name={props.open ? 'expand_less' : 'expand_more'} />
-          주차별
-        </button>
+        <WeeksToggle disabled={strip.weeksDisabled} help={strip.weeksHelp ?? null} open={props.open} onToggle={props.onToggle} />
       </div>
       {props.open ? props.children : null}
     </div>
+  )
+}
+
+/** 「주차별」 단추 — 풍선(지금 st.button(help=))은 공용 풍선 부품, 잠긴 동안은 감싼 칸이 마우스 · Tab 을 받아 까닭을 연다(UI-INP-07). */
+function WeeksToggle(props: { disabled: boolean; help: string | null; open: boolean; onToggle: () => void }) {
+  const button = (
+    <button type="button" className="capa-button" data-key="shortening_cumulative_weeks_toggle" disabled={props.disabled} onClick={props.onToggle}>
+      <Icon name={props.open ? 'expand_less' : 'expand_more'} />
+      주차별
+    </button>
+  )
+  if (!props.help) return button
+  return (
+    <Tipped text={props.help} className="shk-weeks-tip" focusable={props.disabled}>
+      {button}
+    </Tipped>
   )
 }
 
@@ -413,6 +415,8 @@ export function Popover(props: {
   const panelId = useId()
   const box = useRef<HTMLDivElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
+  // 단추 풍선(지금 st.popover(help=)) — 공용 풍선 부품(Streamlit 풍선 모습 · 마우스 1초 · Esc 닫힘).
+  const tip = useTip('center')
   const close = useCallback(() => setOpen(false), [])
   // 바깥 누름 · Esc 로 닫고, Esc 면 안에 있던 초점을 이 단추로 돌린다(지금 st.popover — 공용 팝오버 거동 ui/modal.ts).
   usePopoverDismiss(open, close, box, toggle)
@@ -424,13 +428,15 @@ export function Popover(props: {
         className="capa-button"
         aria-expanded={open}
         aria-controls={panelId}
-        title={props.title}
+        aria-describedby={props.title ? tip.id : undefined}
         onClick={() => setOpen(!open)}
+        {...(props.title ? tip.handlers : {})}
       >
         <Icon name={props.icon} />
         <span>{props.label}</span>
         <Icon name={open ? 'expand_less' : 'expand_more'} />
       </button>
+      {props.title ? <TipBubble tip={tip} text={props.title} /> : null}
       {open ? (
         <div className="shk-popover-panel" id={panelId}>
           {props.children(() => setOpen(false))}
