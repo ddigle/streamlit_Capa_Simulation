@@ -2,9 +2,12 @@
 // 범용 편집 표 바닥(frontend/src/grid — 서버 편집본 · 달 칸 꼴)은 줄이 늘고 주는 두 칸 글 표에 맞지 않아 쓰지
 // 않는다(웨이브 C 가 편집 표 바닥을 이 꼴로 넓히면 갈아 끼운다 — open point). 고친 값은 화면 값 칸에 두어
 // 탭 · 화면을 다녀와도 남고, 판(version)이 바뀌면 새 저장본으로 다시 선다.
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
+import { EditMark } from '../../grid/view/LocalBar.tsx'
+import { useGlideWidths, type GlideColumn } from '../../grid/view/glideWidth.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import './rowEditor.css'
 
 export type EditColumn = {
   name: string
@@ -19,6 +22,9 @@ export type EditColumn = {
 }
 
 export type Row = (string | number | null)[]
+
+// 「고르기」 칸 폭(이 화면 몫 — 지금 glide 줄 표지 칸 자리).
+const PICK_W = 33
 
 function same(a: readonly Row[], b: readonly Row[]): boolean {
   if (a.length !== b.length) return false
@@ -57,13 +63,28 @@ export function RowEditor(props: {
     const value = raw === '' ? null : column.kind === 'number' ? (Number.isFinite(Number(raw)) ? Number(raw) : raw) : raw
     onChange(rows.map((row, at) => (at === r ? row.map((cell, index) => (index === c ? value : cell)) : row)))
   }
+  // 칸 폭 — 지금 glide 자동 폭(머리 글 + 편집 표지 · 보이는 줄 글) + 남는 폭 고루(width="stretch"). 「고르기」 칸(이 화면 몫)은 고정 폭.
+  const picking = Boolean(props.dynamic && !props.readOnly)
+  const scroll = useRef<HTMLDivElement>(null)
+  const glideColumns = useMemo((): GlideColumn[] => {
+    const out: GlideColumn[] = picking ? [{ label: '', texts: [], icon: false, fixed: PICK_W }] : []
+    columns.forEach((column, c) =>
+      out.push({
+        label: column.label,
+        texts: rows.map((row, r) => column.texts?.[r] ?? (row[c] === null || row[c] === undefined ? '' : String(row[c]))),
+        icon: !column.readOnly && !props.readOnly,
+      }),
+    )
+    return out
+  }, [columns, rows, picking, props.readOnly])
+  const widths = useGlideWidths(scroll, glideColumns)
   const add = () => onChange([...rows, columns.map(() => null)])
   const remove = () => {
     onChange(rows.filter((_row, at) => !pickedSet.has(at)))
     setPicked([])
   }
   return (
-    <div className="adm-editor" data-key={props.name} data-readonly={props.readOnly || undefined}>
+    <div className="adm-editor adm-glide" data-key={props.name} data-readonly={props.readOnly || undefined}>
       {props.dynamic && !props.readOnly ? (
         <div className="adm-editor-tools">
           <button type="button" className="adm-tool" aria-label="줄 더하기" title="줄 더하기" onClick={add}>
@@ -81,8 +102,13 @@ export function RowEditor(props: {
           </button>
         </div>
       ) : null}
-      <div className="adm-editor-scroll" style={props.height ? { maxHeight: props.height } : undefined}>
-        <table aria-label={props.label}>
+      <div className="adm-editor-scroll" ref={scroll} style={props.height ? { maxHeight: props.height } : undefined}>
+        <table aria-label={props.label} style={{ width: widths.reduce((sum, width) => sum + width, 0) || undefined }}>
+          <colgroup>
+            {widths.map((width, index) => (
+              <col key={index} style={{ width }} />
+            ))}
+          </colgroup>
           <thead>
             <tr>
               {props.dynamic && !props.readOnly ? <th className="adm-editor-pick">
@@ -90,8 +116,8 @@ export function RowEditor(props: {
                 </th> : null}
               {columns.map((column) => (
                 <th key={column.name} scope="col" title={column.help ?? undefined}>
-                  {/* 고칠 수 있는 칸 머리의 연필 표지(지금 st.data_editor 머리). */}
-                  {column.readOnly || props.readOnly ? null : <Icon name="edit" className="adm-editor-pen" />}
+                  {/* 고칠 수 있는 칸 머리의 편집 표지(지금 glide editable 머리 그림). */}
+                  {column.readOnly || props.readOnly ? null : <EditMark />}
                   {column.label}
                   {column.help ? <Icon name="help" className="adm-editor-help" /> : null}
                 </th>

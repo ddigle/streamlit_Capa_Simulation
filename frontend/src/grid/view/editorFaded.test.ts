@@ -1,5 +1,6 @@
-// Purpose: st.data_editor 짝 작은 편집표의 고칠 수 없는 칸 글이 glide 꼴인지 본다 — 칸만 잠긴 갈래(disabled=[칸])는 「faded」(글자색 60%), 표 전체가 잠긴 갈래(disabled=True)는 보통 글.
-// 지금 앱 화소: Preference 분류 칸(칸만 잠김) 114,115,117 = 글자색 60% · 페이지 바탕 40%, 열람 등급 기존 보유대수(표 전체 잠김) 칸 글 24,24,27.
+// Purpose: st.data_editor 짝 작은 편집표의 고칠 수 없는 칸 글이 glide 꼴인지 본다 — 칸만 잠긴 갈래(disabled=[칸])는 「faded」(글자색 60%), 표 전체가 잠긴 갈래(disabled=True) · 칸 설정으로 잠근 칸(column_config disabled=True)은 보통 글.
+// 지금 앱 화소: Preference 분류 칸(칸만 잠김) 114,115,117 = 글자색 60% · 페이지 바탕 40%, 열람 등급 기존 보유대수(표 전체 잠김) 칸 글 24,24,27,
+// Admin 라인 그룹 「공정」 칸(SelectboxColumn disabled=True) 글 24,24,27(10차 w10-grid-local small_pair).
 import { describe, expect, it } from 'vitest'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
@@ -24,7 +25,6 @@ const FADED = /^color-mix\(in srgb, var\(--(capa-text|st-text-color)\) 60%, tran
 
 describe('st.data_editor 짝 작은 편집표 — 칸만 잠긴 갈래는 glide faded(60%), 표 전체 잠김은 보통 글', () => {
   it.each([
-    ['frontend/src/screens/admin_area/admin.css', '.adm-editor tbody td[data-locked]', 'src/capa_simulation/components/process_group_editor.py'],
     ['frontend/src/screens/space_status/space_status.css', '.st-widgets .st-data-editor td[data-locked]', 'src/capa_simulation/components/space_floor_list.py'],
     ['frontend/src/grid/view/grid.css', '.cg-root.is-editor-partial .cg-cell.cg-key', 'src/capa_simulation/components/manual_downtime_tab.py'],
   ])('칸만 잠김 — %s %s', (css, selector, current) => {
@@ -34,10 +34,15 @@ describe('st.data_editor 짝 작은 편집표 — 칸만 잠긴 갈래는 glide 
 
   it.each([
     ['frontend/src/screens/admin_area/admin.css', '.adm-editor[data-readonly] tbody td[data-locked]'],
+    ['frontend/src/screens/admin_area/rowEditor.css', '.adm-editor.adm-glide tbody td[data-locked]'],
     ['frontend/src/screens/available_equipment_status/tables.css', '.eq-dt-table td[data-locked]'],
     ['frontend/src/screens/available_equipment_status/master.css', '.eqm-small-table .eq-grid-table td[data-locked]'],
   ])('표 전체 잠김 — %s %s', (css, selector) => {
     expect(decl(read(css), selector, 'color')).toBe('var(--capa-text)')
+  })
+
+  it('Admin 라인 그룹의 잠긴 「공정」 칸은 지금 칸 설정 disabled=True 다 — 흐리지 않는 갈래', () => {
+    expect(read('src/capa_simulation/components/process_group_editor.py')).toMatch(/SelectboxColumn\(\s*"공정",[\s\S]*?disabled=True,/)
   })
 
   it('Space 층 목록의 잠긴 칸은 지금 disabled 목록(동 · 층 · 대수 셋)이다 — 칸만 잠긴 갈래', () => {
