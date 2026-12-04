@@ -36,6 +36,37 @@
 [data-stale='true'] [data-stale='true'] {
   opacity: 1 !important;
 }
+/* 묶음 머리(탭 줄 · 펼침 머리) — 지금 앱은 이 머리에 낡음 표지 속성(data-stale)을 달지 않고 Streamlit 기본 낡음 흐림(0.5초 뒤 1초
+   ease-in 으로 0.33 — 앱 규칙 STALE_DIM_DELAY 가 닿지 않음)으로 천천히 흐린다. 머리만 따로 서는 자리는 data-stale-slow, 흐린 칸 안에
+   머리가 든 자리는 뿌리에 data-stale='parts' — 뿌리 대신 맏칸마다 0.3초 뒤 흐리고, 머리를 품은 맏칸(.capa-stale-split)은 그 안
+   머리(.capa-stale-head)만 천천히 · 나머지는 0.3초 뒤(머리를 품은 칸 안에 한 겹 더 든 칸까지). 지금 앱이 계산 앞에 다시 그려 진한
+   맏칸은 .capa-stale-keep(흐리지 않음 — 그 안 제 표지 칸은 제대로 흐림). 맏칸 팝업(<dialog> — 맨 위 층)은 뿌리 흐림 때처럼 흐리지
+   않는다. */
+@keyframes capa-stale-dim-slow {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.33;
+  }
+}
+[data-stale-slow='true'] {
+  animation: capa-stale-dim-slow 1s ease-in 0.5s forwards;
+}
+[data-stale='parts'] > :not(.capa-stale-split):not(.capa-stale-keep):not(dialog) {
+  animation: capa-stale-dim 0s linear 0.3s forwards;
+}
+[data-stale='parts'] > .capa-stale-split > :not(.capa-stale-head):not(.capa-stale-split),
+[data-stale='parts'] > .capa-stale-split > .capa-stale-split > :not(.capa-stale-head) {
+  animation: capa-stale-dim 0s linear 0.3s forwards;
+}
+[data-stale='parts'] > .capa-stale-split > .capa-stale-head,
+[data-stale='parts'] > .capa-stale-split > .capa-stale-split > .capa-stale-head {
+  animation: capa-stale-dim-slow 1s ease-in 0.5s forwards;
+}
+[data-stale='parts'] > :not(.capa-stale-keep) [data-stale='true'] {
+  opacity: 1 !important;
+}
 
 /* ---------------------------------------------------------------- 결과 상자 · 머리 · 배지 */
 .capa-result-box {

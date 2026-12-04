@@ -14,7 +14,7 @@ import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { csvHref, SCREEN, useConversion, type Choice, type Period, type ScreenTexts, type WsSummary } from './api.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
-import { staleMark } from '../../ui/stale.ts'
+import { staleMark, useReadingNote } from '../../ui/stale.ts'
 
 const MONTH_PX = TOKENS.constants.MONTH_COLUMN_WIDTH_PX
 const VISIBLE_MONTHS = TOKENS.constants.TABLE_MONTH_SCROLL_THRESHOLD
@@ -64,6 +64,8 @@ export function ConversionTab(props: { ws: WsSummary; period: Period; texts: Scr
   const empty = block<{ items: string[] }>(blocks, 'table.empty')?.items[0]
   const error = block<{ code: string; message: string; mark: string | null; next: string | null; line: string | null }>(blocks, 'error')
   const excluded = block<{ label: string; name: string }>(blocks, 'excluded.csv')
+  // 화면 탭 줄(부모)이 「환산」 을 다시 읽는 동안 천천히 흐리게 알린다 — 지금 앱은 환산 계산 동안 st.tabs 줄이 낡음(기본 흐림)이다.
+  useReadingNote(SCREEN, visible ? staleMark(view) : undefined)
   const labelWidth = layout ? Math.max(layout.widths.reduce((sum, width) => sum + width, 0), layout.floor_px) : 0
   const visibleMonths = layout ? Math.min(Math.max(layout.month_count, 1), VISIBLE_MONTHS) : 0
 

@@ -50,7 +50,7 @@ export function Evidence(props: {
   const { data } = props
   const next = data.next_screens
   return (
-    <div className="pcd-evidence" data-key="process_detail_evidence">
+    <div className="pcd-evidence capa-stale-split" data-key="process_detail_evidence">
       <Expander label={data.heading} icon="calculate" open={props.open} dataKey="process_detail_evidence_box" onToggle={props.setOpen}>
         <div className="pcd-row pcd-row-right">
           <TertiaryButton label={data.previous} dataKey="process_detail_previous_month" onClick={() => props.onStep(-1)} />

@@ -219,7 +219,8 @@ export default function RequiredShortening() {
   useReadingNote(SCREEN, staleMark(view), 'keep')
   return (
     // 다시 읽는 동안(조건을 바꿔 앞 판을 둔 채 받기) 앞 판을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
-    <div className="shk-screen" data-testid="required-shortening" aria-busy={view.isFetching || undefined} data-stale={staleMark(view)}>
+    // 다시 읽는 동안 맏칸마다 0.3초 뒤 흐리고 펼침 머리는 천천히(parts — screens.css · ui/stale.ts).
+    <div className="shk-screen" data-testid="required-shortening" aria-busy={view.isFetching || undefined} data-stale={staleMark(view) && 'parts'}>
       <h1 className="capa-sr-only">{title}</h1>
       <SidebarBoxes>
         <SettingsBox title={QUAL_TITLE} icon="calculate" tooltip={QUAL_HELP} name="qual_calculator" onClick={() => setQualOpen(true)} />
@@ -256,7 +257,14 @@ export default function RequiredShortening() {
       {cumulative?.strip ? (
         <CumulativeStrip strip={cumulative.strip} open={weeksOpen} onToggle={() => setWeeksOpen(!weeksOpen)}>
           {weeklyFigure.figure ? (
-            <PlotlyFigure figure={weeklyFigure.figure} stale={weeklyFigure.stale} problem={weeklyFailure} label="주차별 누적 진척" />
+            // 누적 진척 띠는 진한 채(keep) 그 안 주차별 그림은 화면을 다시 읽는 동안에도 흐린다 — 지금 앱은 띠를 계산 앞에, 그림을 계산
+            // 뒤에 다시 그린다(띠 진함 · 그림 낡음).
+            <PlotlyFigure
+              figure={weeklyFigure.figure}
+              stale={weeklyFigure.stale || Boolean(staleMark(view))}
+              problem={weeklyFailure}
+              label="주차별 누적 진척"
+            />
           ) : null}
         </CumulativeStrip>
       ) : cumulative?.error ? (
@@ -290,7 +298,8 @@ export default function RequiredShortening() {
       {progressSummary ? <ProgressSummaryView summary={progressSummary} /> : null}
       {kpis ? <Kpis items={kpis.items} /> : null}
       {downloads ? (
-        <div className="shk-toolbar" data-key="shk-toolbar">
+        // 내려받기 · 기준선 저장 줄 — 지금 앱은 계산 앞에 다시 그려 다시 읽는 동안에도 진하다(.capa-stale-keep).
+        <div className="shk-toolbar capa-stale-keep" data-key="shk-toolbar">
           <Downloads
             label={downloads.label}
             items={downloads.items.map((item) => ({ ...item, href: fileHref(source, ask, item.key) }))}

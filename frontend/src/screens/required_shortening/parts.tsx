@@ -330,7 +330,8 @@ export function CumulativeStrip(props: { strip: Strip; open: boolean; onToggle: 
   const { strip } = props
   const goal = strip.goal
   return (
-    <div className="shk-cum-box" data-key="shortening_cumulative_strip_box">
+    // 지금 앱은 이 띠를 계산 앞에 다시 그려 화면이 다시 읽는 동안에도 진하다(.capa-stale-keep — screens.css parts).
+    <div className="shk-cum-box capa-stale-keep" data-key="shortening_cumulative_strip_box">
       <div className="shk-cum-line">
         <section className="shk-cum" aria-label={strip.label}>
           <span className="shk-cum-label">{strip.label}</span>
@@ -403,8 +404,14 @@ export function Expander(props: {
   name: string
 }) {
   return (
-    <details className="shk-expander" open={props.open} data-key={props.name} onToggle={(event) => props.onToggle(event.currentTarget.open)}>
-      <summary>
+    // 머리를 품은 칸(.capa-stale-split) — 화면이 다시 읽는 동안 펼침 머리만 천천히 흐린다(지금 st.expander 머리 기본 낡음 흐림, screens.css).
+    <details
+      className="shk-expander capa-stale-split"
+      open={props.open}
+      data-key={props.name}
+      onToggle={(event) => props.onToggle(event.currentTarget.open)}
+    >
+      <summary className="capa-stale-head">
         <Icon name={props.icon} />
         <span>{props.title}</span>
         <Icon name={props.open ? 'expand_less' : 'expand_more'} className="shk-chevron" />

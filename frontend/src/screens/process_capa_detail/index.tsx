@@ -295,7 +295,7 @@ export default function ProcessCapaDetail() {
   useReadingNote(SCREEN, staleMark(result), 'dim')
   return (
     // 다시 읽는 동안(공정 · 보기 조건을 바꿔 앞 답을 둔 채 받기) 본문을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
-    <div className="pcd-screen" data-testid="process-capa-detail" aria-busy={result.isFetching || undefined} data-stale={staleMark(result)}>
+    <div className="pcd-screen" data-testid="process-capa-detail" aria-busy={result.isFetching || undefined} data-stale={staleMark(result) && 'parts'}>
       <h1 className="capa-sr-only">{blocks.title?.items[0] ?? TITLE}</h1>
       {card ? (
         <ConditionCard

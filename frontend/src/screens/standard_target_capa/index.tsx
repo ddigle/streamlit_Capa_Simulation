@@ -308,7 +308,13 @@ export default function StandardTarget() {
         </section>
       ) : null}
       {exceptions && shown?.exceptions ? (
-        <Expander label={shown.exceptions.label} open={exceptionsOpen} onToggle={setExceptionsOpen} testId="stc-exceptions">
+        <Expander
+          label={shown.exceptions.label}
+          open={exceptionsOpen}
+          onToggle={setExceptionsOpen}
+          testId="stc-exceptions"
+          staleSlow={staleMark(view)}
+        >
           <DataTable screen={SCREEN} name="exceptions" table={asTable(exceptions)} label={shown.exceptions.label} />
         </Expander>
       ) : null}

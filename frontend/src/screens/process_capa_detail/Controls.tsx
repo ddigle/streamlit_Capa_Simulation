@@ -177,8 +177,15 @@ export function Download(props: { label: string; href: string; fileName: string;
 export function Expander(props: { label: string; icon?: string; open: boolean; dataKey: string; onToggle: (open: boolean) => void; children: ReactNode }) {
   const body = useId()
   return (
-    <section className="pcd-expander" data-key={props.dataKey} data-open={props.open || undefined}>
-      <button type="button" className="pcd-expander-head" aria-expanded={props.open} aria-controls={body} onClick={() => props.onToggle(!props.open)}>
+    // 머리를 품은 칸 — 화면이 다시 읽는 동안 머리만 천천히 흐린다(지금 st.expander 머리 기본 낡음 흐림, screens.css parts).
+    <section className="pcd-expander capa-stale-split" data-key={props.dataKey} data-open={props.open || undefined}>
+      <button
+        type="button"
+        className="pcd-expander-head capa-stale-head"
+        aria-expanded={props.open}
+        aria-controls={body}
+        onClick={() => props.onToggle(!props.open)}
+      >
         {props.icon ? <Icon name={props.icon} /> : null}
         <span className="pcd-expander-label">{props.label}</span>
         <Icon name={props.open ? 'expand_less' : 'expand_more'} className="pcd-expander-chevron" />

@@ -231,12 +231,15 @@ export function Expander(props: {
   onToggle: (open: boolean) => void
   children: ReactNode
   testId?: string
+  /** 화면이 다시 읽는 동안 머리를 천천히 흐린다(지금 st.expander 머리 기본 낡음 흐림 — screens.css data-stale-slow). */
+  staleSlow?: 'true' | undefined
 }) {
   const bodyId = useId()
   return (
     <section className="stc-expander" data-testid={props.testId} data-open={props.open || undefined}>
       <button
         type="button"
+        data-stale-slow={props.staleSlow}
         className="stc-expander-head"
         aria-expanded={props.open}
         aria-controls={bodyId}

@@ -7,6 +7,7 @@ import { useCallback, useState } from 'react'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { useApp } from '../../state/app.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { useScreenReading } from '../../ui/stale.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { PLAN, SCREEN, YIELD, useWorkspace, type ScreenTexts, type WsSummary } from './api.ts'
 import { ConversionTab } from './ConversionTab.tsx'
@@ -54,6 +55,8 @@ export default function LoadConversion() {
   }
 
   const title = texts?.title ?? ''
+  // 「환산」 을 다시 읽는 동안 탭 줄을 천천히 흐린다(지금 앱 st.tabs 기본 낡음 흐림 — PKG PLAN · 수율 편집 표를 다시 여는 동안은 진함).
+  const reading = useScreenReading(SCREEN)
   return (
     <div className="capa-plan" data-testid="load-conversion">
       <h1 className="capa-sr-only">{title}</h1>
@@ -63,7 +66,13 @@ export default function LoadConversion() {
         </div>
       ) : null}
       {texts ? (
-        <div className="capa-st-tabs" role="tablist" aria-label={title} data-key="load_conversion_active_tab">
+        <div
+          className="capa-st-tabs"
+          role="tablist"
+          aria-label={title}
+          data-key="load_conversion_active_tab"
+          data-stale-slow={reading ? 'true' : undefined}
+        >
           {TAB_IDS.map((id, index) => {
             const [icon, name] = texts.tabs[index] ?? ['', id]
             return (

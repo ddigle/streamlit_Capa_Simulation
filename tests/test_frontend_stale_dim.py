@@ -28,7 +28,7 @@ SCREENS_CSS = SRC / "styles" / "screens.css"
 def _rule(selector: str) -> str:
     text = re.sub(r"/\*.*?\*/", "", SCREENS_CSS.read_text(encoding="utf-8"), flags=re.S)
     for head, body in re.findall(r"([^{}]+)\{([^{}]*)\}", text):
-        if head.strip() == selector:
+        if " ".join(head.split()) == selector:
             return " ".join(body.split())
     return ""
 
@@ -65,6 +65,41 @@ def test_the_dim_is_the_streamlit_stale_opacity() -> None:
         pytest.skip("설치된 Streamlit 묶음에서 낡음 불투명도를 찾지 못함 — 판올림 뒤 다시 본다")
     assert float(stale) == pytest.approx(0.33)
     assert "to { opacity: 0.33;" in _keyframes("capa-stale-dim")
+
+
+def _streamlit_block_stale_timing() -> str | None:
+    """설치된 Streamlit 묶음에서 묶음 머리(탭 줄 · 펼침 머리)의 낡음 흐림 시간(`1s ease-in 0.5s` 꼴) — 못 찾으면 None."""
+    static = Path(streamlit.__file__).parent / "static" / "static" / "js"
+    for path in sorted(static.glob("*.js")):
+        matched = re.search(
+            r"=`([^`]+)`,\w+=\{opacity:\w+\.stale,transition:`opacity \$\{\w+\}`\}",
+            path.read_text(encoding="utf-8", errors="ignore"),
+        )
+        if matched:
+            return matched.group(1)
+    return None
+
+
+def test_group_heads_dim_slowly_like_the_streamlit_default() -> None:
+    # 지금 앱 탭 줄 · 펼침 머리는 data-stale 속성 없이 Streamlit 기본 흐림(앱 규칙 STALE_DIM_DELAY 밖)
+    # 으로 천천히 흐린다 — 새 앱 머리 표지(data-stale-slow · parts 머리)는 그 시간 그대로다.
+    timing = _streamlit_block_stale_timing()
+    if timing is None:
+        pytest.skip("설치된 Streamlit 묶음에서 묶음 머리 흐림 시간을 찾지 못함 — 판올림 뒤 다시 본다")
+    assert timing == "1s ease-in 0.5s"
+    slow = f"animation: capa-stale-dim-slow {timing} forwards;"
+    assert _rule("[data-stale-slow='true']") == slow
+    assert "to { opacity: 0.33;" in _keyframes("capa-stale-dim-slow")
+    heads = (
+        "[data-stale='parts'] > .capa-stale-split > .capa-stale-head,"
+        " [data-stale='parts'] > .capa-stale-split > .capa-stale-split > .capa-stale-head"
+    )
+    assert _rule(heads) == slow
+    # 머리 밖 맏칸은 지금 앱 낡음 흐림 그대로(0.3초 뒤 곧바로), 겹친 표지는 한 번만.
+    assert _rule("[data-stale='parts'] > :not(.capa-stale-split):not(.capa-stale-keep):not(dialog)") == (
+        f"animation: capa-stale-dim 0s linear {STALE_DIM_DELAY} forwards;"
+    )
+    assert _rule("[data-stale='parts'] > :not(.capa-stale-keep) [data-stale='true']") == "opacity: 1 !important;"
 
 
 def test_a_dim_inside_a_dim_is_not_dimmed_twice() -> None:
