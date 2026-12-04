@@ -94,6 +94,21 @@ describe('편집 표 칸 꼴 — 지금 그리드와 같음', () => {
     expect(rule(NEW_CSS, '.cg-num')['text-align']).toBe(rule(CUR_CSS, '.eg-c.is-num')['text-align'])
   })
 
+  it('표 둘레 · 칸 · 입력 칸 · 적용 전 서랍 · 전체 화면 판 바탕은 페이지 바탕(지금 --eg-surface = SURFACE_PAGE)이다', () => {
+    expect(CUR_GRID_PY).toMatch(/"surface": tokens\.SURFACE_PAGE,/)
+    const pairs: [string, string, string][] = [
+      ['.cg-scroll', CUR_CSS, '.eg-scroll'],
+      ['.cg-cell', CUR_CSS, '.eg-c'],
+      ['.cg-input', CUR_CSS, '.eg-ed'],
+      ['.cg-drawer', CUR_TOOLBAR_CSS, '.eg-drawer'],
+      ['.cg-dialog[open]', CUR_TOOLBAR_CSS, '.eg-dialog'],
+    ]
+    for (const [mine, css, theirs] of pairs) {
+      expect([mine, rule(NEW_CSS, mine)['background']]).toEqual([mine, asNew(rule(css, theirs))['background']])
+      expect([mine, rule(NEW_CSS, mine)['background']]).toEqual([mine, 'var(--capa-surface-page)'])
+    }
+  })
+
   it('분류 칸(본문) 바탕은 앱 전체 잠긴 칸 한 토큰이다(지금 .eg-c.is-key — GRID_LOCK_FILL)', () => {
     const key = rule(NEW_CSS, '.cg-cell.cg-key')
     expect(key).toEqual(asNew(rule(CUR_CSS, '.eg-c.is-key')))
