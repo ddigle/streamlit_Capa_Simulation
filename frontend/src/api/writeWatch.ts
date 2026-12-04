@@ -1,4 +1,4 @@
-// Purpose: 쓰기 지켜보기 — 이 문서가 보낸 창구 쓰기(GET · HEAD 밖 /api/v1/ 요청)가 답을 받을 때마다 수를 올리고, 도는 쓰기 수를 든다.
+// Purpose: 쓰기 지켜보기 — 이 문서가 보낸 창구 쓰기(GET · HEAD 밖 /api/v1/ 요청)가 답을 받을 때마다 수를 올리고, 도는 쓰기 수를 들며, 오래 둔 탭의 첫 쓰기를 껍데기 상태 확인 뒤로 미룬다.
 // 머리 변경 칩 · 화면 탭
 // 점 · 떠나기 확인(state/changes.ts)이 그 수가 오를 때 「이 탭의 변경」 을 다시 묻는다 — 편집본은 쓰기로만 바뀐다(편집 표 op ·
 // 적용 · 저장 · 버리기 · Space 적용). 화면마다 쓰기 함수가 따로라(편집 표 · Space 섬 · 화면 api) 한 곳(fetch)에서 본다.
@@ -19,6 +19,51 @@ export function countsAsWrite(method: string, url: string): boolean {
   return url.includes('/api/v1/') && !url.includes('/api/v1/shell/changes')
 }
 
+// ---------------------------------------------------------------- 편집본 수명(R3) — 오래 둔 탭의 첫 쓰기
+// 서버는 오래 고치지 않은 탭의 편집본을 버리고 다음 껍데기 상태에 그 기록을 싣는다(api/draft_life — GL-08). 돌아온 사람의 첫 누름이
+// 그 편집본 번호를 실은 쓰기면(편집 표 칸 고침 · 적용 등) 서버는 404 를 준다(콘솔 오류 한 번). 첫 손길(누름 · 키)은 껍데기 상태를 다시
+// 받으므로(shell/latestRecheck) 그 받기가 도는 동안 나간 쓰기는 그 답 뒤로 미루고, 그 답이 새 버린 기록을 실었으면 편집본 번호(32자리
+// 16진)를 실은 쓰기는 보내지 않고 서버가 줄 답(404 draft_not_found 봉투)을 여기서 돌려준다 — 화면은 지금처럼 새 편집본으로 다시 열고
+// 알림은 GL-08 하나다. 껍데기가 단 문(setWriteGate)이 없으면 그냥 보낸다.
+
+/** 쓰기 문 — 껍데기 상태를 받는 중이면 그 답을 기다려 지금 실린 버린 기록 id 를, 받는 중이 아니면 undefined 를 준다. */
+export type WriteGate = () => Promise<string | null | undefined>
+
+let writeGate: WriteGate | null = null
+const seenExpired = new Set<string>()
+
+export function setWriteGate(gate: WriteGate): () => void {
+  writeGate = gate
+  return () => {
+    if (writeGate === gate) writeGate = null
+  }
+}
+
+/** 껍데기가 받아 처리한 버린 기록 — 그 뒤의 쓰기는 새 편집본 번호를 싣는다. */
+export function noteExpiredSeen(id: string | null | undefined): void {
+  if (id) seenExpired.add(id)
+}
+
+const DRAFT_ID = /(^|[^0-9a-f])[0-9a-f]{32}([^0-9a-f]|$)/
+
+/** 이 쓰기가 편집본 번호(uuid4 16진 32자리 — 편집 표 · 설비 · Space 편집본)를 주소나 본문에 실었나. */
+export function carriesDraftId(url: string, body: BodyInit | null | undefined): boolean {
+  return DRAFT_ID.test(url) || (typeof body === 'string' && DRAFT_ID.test(body))
+}
+
+/** 서버가 버린 편집본 번호에 줄 답과 같은 봉투(404 draft_not_found) — 망에 나가지 않아 콘솔 오류가 서지 않는다. */
+export function staleDraftAnswer(): Response {
+  return new Response(
+    JSON.stringify({ data: null, alerts: [], versions: {}, error: 'draft_not_found', message: '그 편집본을 찾지 못했습니다.' }),
+    { status: 404, headers: { 'Content-Type': 'application/json', 'X-Capa-Api': '1' } },
+  )
+}
+
+/** 미룰 쓰기인가 — 창구 쓰기이고 껍데기 창구(/shell/ — 변경 목록 · 멈춤 판)가 아님. */
+function gated(method: string, url: string): boolean {
+  return countsAsWrite(method, url) && !url.includes('/api/v1/shell/')
+}
+
 let installed = false
 
 export function installWriteWatch(target: Window = window): void {
@@ -35,6 +80,14 @@ export function watchFetch(original: typeof fetch): typeof fetch {
     const lights = lightsRun(method, url)
     if (lights) writeStore.setState({ pending: writeStore.getState().pending + 1 })
     try {
+      if (writeGate && gated(method, url)) {
+        const before = new Set(seenExpired)
+        const expired = await writeGate()
+        if (expired && !before.has(expired)) {
+          seenExpired.add(expired)
+          if (carriesDraftId(url, init?.body)) return staleDraftAnswer()
+        }
+      }
       const response = await original(input, init)
       if (countsAsWrite(method, url)) writeStore.setState({ count: writeStore.getState().count + 1 })
       return response

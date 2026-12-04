@@ -13,6 +13,7 @@ import { cleanSearch, HOME_SCREEN, parseLocation, screenOf, type Route } from '.
 import { alertsStore, currentPage, notePage, unreadLevel, useAlerts, type AlarmPage } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
 import { useChanges } from '../state/changes.ts'
+import { noteExpiredSeen, setWriteGate } from '../api/writeWatch.ts'
 import { closeAsk, localEditsStore, mergeChanges, useLocalEdits } from '../state/localEdits.ts'
 import { conditionClaimed } from '../state/conditionClaims.ts'
 import { adoptEquipmentPair, forgetExpiredDrafts } from '../state/draftExpiry.ts'
@@ -84,6 +85,8 @@ const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
   admin_area: lazy(() => import('../screens/admin_area/index.tsx')),
 }
 const NARROW = '(max-width: 767.98px)'
+// 첫 쓰기가 껍데기 상태 답을 기다리는 상한(ms) — 넘으면 그냥 보낸다.
+const WRITE_GATE_MS = 10_000
 
 
 function tabOf(route: Route): TabKey {
@@ -209,7 +212,23 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     const drafts = status.data?.drafts
     adoptEquipmentPair(drafts)
     forgetExpiredDrafts(queryClient, drafts?.expired)
+    noteExpiredSeen(drafts?.expired?.id)
   }, [status.data, queryClient])
+
+  // 오래 둔 탭의 첫 쓰기 문(api/writeWatch) — 첫 손길이 다시 받는 껍데기 상태가 도는 동안 나간 쓰기는 그 답을 기다려, 그 답에 새로 실린
+  // 버린 기록이 있으면 버린 편집본 번호를 실은 쓰기를 망에 내지 않는다(서버 404 한 번 · 콘솔 오류 대신 — R3 틈).
+  useEffect(
+    () =>
+      setWriteGate(async () => {
+        const busy = () => queryClient.isFetching({ queryKey: ['shell', 'status'] }) > 0
+        if (!busy()) return undefined
+        const began = Date.now()
+        while (busy() && Date.now() - began < WRITE_GATE_MS) await new Promise((done) => window.setTimeout(done, 30))
+        const { revision: held, period: span } = appStore.getState()
+        return queryClient.getQueryData<{ drafts?: { expired?: { id: string } | null } }>(['shell', 'status', held, span])?.drafts?.expired?.id ?? null
+      }),
+    [queryClient],
+  )
 
   // 고른 설비 시나리오 쌍이 남의 저장 뒤 지금 공통 대장과 합쳐지지 않아 서버가 그 요청을 옮긴 쌍으로 읽었다(state/pairMove.ts —
   // 지금 앱 세션 이동 · SB-14). 이 탭의 쌍을 옮기고 쌍을 읽는 질의(미저장 표지 포함)를 다시 받으며 알림을 한 번 띄운다(버린
