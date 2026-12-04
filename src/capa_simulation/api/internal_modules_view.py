@@ -115,16 +115,19 @@ def _icon(raw: str | None) -> str | None:
 
 
 def module_pages() -> list[dict[str, Any]]:
-    """켜진 모듈 화면 — (모듈 id, 주소, 이름, 아이콘, 탭 「구현중」 표지 풍선). 지금
-    `module_page_specs` · `page_tabs.wip_title` 그대로."""
+    """켜진 모듈 화면 — (모듈 id, 주소, 이름, 탭 이름, 아이콘, 탭 「구현중」 표지 풍선). 지금
+    `module_page_specs` · `page_tabs_state.tab_label` · `page_tabs.wip_title` 그대로."""
     from capa_simulation.components.page_tabs import wip_title
     from capa_simulation.navigation import module_page_specs
+    from capa_simulation.page_tabs_state import tab_label
 
     return [
         {
             "module": spec.module or "",
             "href": spec.href,
             "title": spec.title,
+            # 탭 이름 — 사이드바 이름에서 「 (구현중)」 만 뗀 글(구현 중은 탭 곁 표지가 말한다).
+            "tab_label": tab_label(spec),
             "icon": _icon(spec.icon),
             "implementing": spec.implementing,
             "wip_title": wip_title(spec),

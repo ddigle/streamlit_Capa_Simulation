@@ -277,6 +277,17 @@ def test_the_module_box_carries_the_window_base_and_the_off_module_texts(_fixtur
     assert box["window"] == {"base": "/m"}
     assert [page["href"] for page in box["box"]["pages"]] == list(PAGES)
     assert {page["wip_title"] for page in box["box"]["pages"]} == {"구현 중"}
+    # 탭 이름 · 아이콘은 지금 탭 줄과 같다 — 「 (구현중)」 을 뗀 이름(구현 중은 곁 표지가
+    # 말함) · extension(지금 page_tabs.tab_label · tab_icon — test_page_tabs 의 모듈 탭 단언, B1).
+    from capa_simulation.components.page_tabs import tab_icon
+    from capa_simulation.navigation import module_page_specs
+    from capa_simulation.page_tabs_state import tab_label
+
+    specs = {spec.href: spec for spec in module_page_specs()}
+    for page in box["box"]["pages"]:
+        spec = specs[page["href"]]
+        assert (page["tab_label"], page["icon"]) == (tab_label(spec), tab_icon(spec))
+        assert "(구현중)" not in page["tab_label"]
     off = box["off"]
     assert set(off) == {"demo_off", "demo_future_api"}
     for module_id, texts in off.items():

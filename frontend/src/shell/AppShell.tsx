@@ -50,7 +50,7 @@ import { fill, PageTabs, shortText } from './PageTabs.tsx'
 import { Placeholder } from './Placeholder.tsx'
 import { ScreenHost } from './ScreenHost.tsx'
 import { Sidebar } from './Sidebar.tsx'
-import { ModuleWindow, useModuleLabels, useModuleWip } from '../screens/internal_modules/ModuleBox.tsx'
+import { ModuleWindow, useModuleTabs, useModuleWip } from '../screens/internal_modules/ModuleBox.tsx'
 import { missingModuleNote, ModuleWindows } from '../screens/internal_modules/ModuleWindows.tsx'
 import { useModuleBox } from '../screens/internal_modules/api.ts'
 import { PENDING_SCREENS } from '../screens/pending/screens.ts'
@@ -341,7 +341,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   )
 
   const byId = new Map(manifest.screens.map((screen) => [screen.id, screen]))
-  const moduleLabels = useModuleLabels()
+  const { labels: moduleLabels, icons: moduleIcons, titles: moduleTitles } = useModuleTabs()
   const moduleWip = useModuleWip()
   const moduleBox = useModuleBox().data
   // 지금 보는 화면을 적는다 — 바깥 틀이 넣는 알림(쌍 옮김 · 껍데기 상태 · 사이드바 팝업 · 표 도구 막대 · 없는 화면)이 그 화면에 달려 Alarm
@@ -397,13 +397,13 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     key,
     // 탭 이름은 「 (구현중)」 을 뗀 글 — 구현 중이라는 것은 곁 표지가 말한다(지금 탭 줄).
     label: byId.get(key)?.tab_label ?? moduleLabels.get(key) ?? key,
-    // HOME 은 사이드바에는 아이콘이 없고 탭에는 집 아이콘이 선다(지금 탭 줄).
-    icon: byId.get(key)?.icon ?? (key === manifest.home ? 'home' : null),
+    // HOME 은 사이드바에는 아이콘이 없고 탭에는 집 아이콘이 선다(지금 탭 줄). 모듈 화면은 그 선언 아이콘(지금 tab_icon).
+    icon: byId.get(key)?.icon ?? moduleIcons.get(key) ?? (key === manifest.home ? 'home' : null),
     pinned: pinned.includes(key),
     // 모듈 화면 탭도 성숙도 L0 · L1 이면 「구현중」 표지(지금 page_tabs — 모듈 상자 답의 implementing · wip_title).
     implementing: byId.get(key)?.implementing ?? moduleWip.has(key),
     wipTitle: byId.get(key)?.wip_title ?? moduleWip.get(key),
-    title: byId.get(key)?.title,
+    title: byId.get(key)?.title ?? moduleTitles.get(key),
     dirty: changes?.marks[key],
     proc: tabProc(key),
   }))

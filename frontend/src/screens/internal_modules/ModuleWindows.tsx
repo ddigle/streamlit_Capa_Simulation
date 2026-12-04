@@ -119,7 +119,8 @@ export class FrameDriver {
     const notes = freshNotes(doc, this.seen)
     if (!notes.length) return
     const here = this.pages.get(this.current ?? this.want)
-    alertsStore.getState().ingest(notes, { title: here?.title ?? '', href: here?.href ?? this.want })
+    // 알림 줄의 화면 칸은 탭 이름(지금 alerts.note_page(tab_label) — 「 (구현중)」 을 뗀 글).
+    alertsStore.getState().ingest(notes, { title: here?.tab_label ?? here?.title ?? '', href: here?.href ?? this.want })
   }
 
   ask(target: string): void {

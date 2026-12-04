@@ -24,10 +24,26 @@ export function ModuleLink(props: { page: ModulePage }) {
   )
 }
 
-/** 모듈 탭 이름 — 주소(mod-…) → 화면 이름. 모듈 상자 답을 함께 쓴다(바깥 틀 탭 줄이 부른다). */
-export function useModuleLabels(): ReadonlyMap<string, string> {
-  const box = useModuleBox().data?.box
-  return new Map((box?.pages ?? []).map((page) => [page.href, page.title]))
+/** 모듈 화면 탭 이름 · 아이콘 · 풍선 제목 — 주소(mod-…)마다(`moduleTabs`). 모듈 상자 답을 함께 쓴다(바깥 틀 탭 줄이 부른다). */
+export function useModuleTabs(): ModuleTabs {
+  return moduleTabs(useModuleBox().data?.box?.pages)
+}
+
+export type ModuleTabs = {
+  labels: ReadonlyMap<string, string>
+  icons: ReadonlyMap<string, string | null>
+  titles: ReadonlyMap<string, string>
+}
+
+/** 모듈 화면 탭 — 주소마다 이름(지금 page_tabs_state.tab_label — 「 (구현중)」 을 뗀 글, 구현 중이라는 것은 곁 「구현중」 표지가
+ *  말한다) · 아이콘(지금 page_tabs.tab_icon — 그 선언 아이콘) · 풍선 제목(지금 _tooltip 의 spec.title — 사이드바 이름 그대로). */
+export function moduleTabs(pages: readonly ModulePage[] | undefined): ModuleTabs {
+  const list = pages ?? []
+  return {
+    labels: new Map(list.map((page) => [page.href, page.tab_label ?? page.title])),
+    icons: new Map(list.map((page) => [page.href, page.icon])),
+    titles: new Map(list.map((page) => [page.href, page.title])),
+  }
 }
 
 /** 모듈 탭 「구현중」 표지 — 주소 → 풍선 글(성숙도 L0 · L1 모듈 화면만, 지금 page_tabs.wip_title). */

@@ -9,6 +9,8 @@ export type ModulePage = {
   module: string
   href: string
   title: string
+  /** 탭 이름 — 사이드바 이름에서 「 (구현중)」 만 뗀 글(지금 page_tabs_state.tab_label — 구현 중은 탭 곁 표지가 말한다). */
+  tab_label?: string
   icon: string | null
   implementing: boolean
   /** 탭 「구현중」 표지 풍선(지금 page_tabs.wip_title — 구현 중이 아니면 빈 글). */
