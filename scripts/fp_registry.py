@@ -63,6 +63,9 @@ APPTEST_SOURCES: Final = frozenset(
     | {"vega_spec"}
     # key 로 찾는 팝오버(닫힌 단추 글 · 안의 표 · 캡션 — Admin 「모듈 상태」).
     | {"popover"}
+    # 멈춘 자리 「데이터 Error」 마크 두 칸 글 · 빈 상태 회색 한 줄
+    # (`data_error_mark.place_html` — F1).
+    | {"mark"}
 )
 # 팝오버 덩이가 뜨는 몫.
 POPOVER_TAKES: Final = frozenset({"label", "table", "captions"})

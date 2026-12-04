@@ -28,6 +28,7 @@
 from __future__ import annotations
 
 import datetime as real_dt
+import html
 import json
 import os
 import re
@@ -429,6 +430,17 @@ def resolve(
             and wanted in element_text(leaf.element)
         ]  # fmt: skip
         return fp_core.text_block(texts, keep_values=keep) if texts else None
+    if source == "mark":
+        # 멈춘 자리 한 칸(`components.data_error_mark.place_html`) — 「데이터 Error」 마크의
+        # 보이는 칸 글 차례(칠한 칸 · 둘째 칸, 읽지 않는 아이콘 「!」 빼고) 또는 빈 상태 회색 한 줄.
+        # 새 서버 오류 덩이의 `mark` · `next` · `line` 과 맞댄다(F1 — 멈춘 회차 `*/error` 덩이).
+        # 첫 자리 하나다 — 화면째 멈춘 산출 결과는 같은 마크를 세 탭에 세우고 보이는 것은 연 탭
+        # 하나다. `single` 이면 자리가 하나일 때만(탭 하나만 멈춘 회차의 탭 덩이 — 세 탭 모두에 선
+        # 마크는 화면 덩이 몫).
+        places = [texts for leaf in main if leaf.kind == "html" and (texts := mark_texts(leaf))]
+        if not places or (where.get("single") and len(places) > 1):
+            return None
+        return fp_core.items_block(places[0], keep_values=keep)
     if source == "html":
         head = str(where.get("expander", ""))
         # `contains` — 보이는 글에 그 조각이 든 html 만(한 화면에 여러 html 이 설 때 — 필요 단축
@@ -651,6 +663,21 @@ def _component_block(spec: fp_registry.BlockSpec, keep: bool) -> fp_core.Block |
 _HTML_STYLE = re.compile(r"<style[^>]*>.*?</style>", re.S)
 _HTML_TEXT = re.compile(r">([^<>]+)<")
 _MD_ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
+
+
+# 마크 칸에서 걷는 것 — 읽지 않는 아이콘(aria-hidden)과 같은 st.html 에 실린 숨은 알림 표지.
+_MARK_HIDDEN = re.compile(r'<span[^>]*\baria-hidden="true"[^>]*>[^<]*</span>')
+_ALERT_MARKER = re.compile(r"<span hidden [^>]*></span>")
+
+
+def mark_texts(leaf: Leaf) -> list[str]:
+    """html 칸이 멈춤 표지(마크 · 빈 상태 줄)면 그 보이는 글 마디 — 서식 · 아이콘 · 숨은 알림 표지를
+    걷고 차례대로(`html_texts` 는 알림 표지가 든 칸을 통째로 건너뛴다). 표지 칸이 아니면 빈 목록."""
+    body = str(leaf.element.proto.body)
+    if not any(name in body for name in STOP_MARK_CLASSES):
+        return []
+    bare = _ALERT_MARKER.sub("", _MARK_HIDDEN.sub("", _HTML_STYLE.sub("", body)))
+    return [html.unescape(part.strip()) for part in _HTML_TEXT.findall(f">{bare}<") if part.strip()]
 
 
 def html_texts(body: str) -> list[str]:
@@ -1219,6 +1246,28 @@ def wanted_screens(registry: fp_registry.Registry, raw: bool) -> list[str]:
 
 def tab_label(text: str) -> str:
     return _ICON.sub("", text).replace("/", "·").strip()
+
+
+def test_the_mark_source_reads_the_two_cells_or_the_grey_line_without_the_alert_marker() -> None:
+    """`mark` 덩이(F1)는 지금 `render_data_error` 가 그리는 st.html 한 칸(서식 · 마크 · 숨은 알림
+    표지)에서 보이는 칸 글만 — 칠한 칸 · 둘째 칸(아이콘 「!」 빼고), 빈 상태면 회색 한 줄. 다른 html
+    칸은 빈 목록."""
+    from capa_simulation import alerts
+    from capa_simulation.components import data_error_mark as mark
+    from capa_simulation.page_bootstrap import empty_state, no_revision_message
+
+    note = alerts.event_note("ST-20", text="시험 <짧은 글>", full="시험 & 전문", level="error")
+    body = mark.place_html("시험 오류") + alerts.hidden_marker([note])
+
+    def leaf(text: str) -> Leaf:
+        return Leaf("main", None, SimpleNamespace(type="html", proto=SimpleNamespace(body=text)))
+
+    assert mark_texts(leaf(body)) == [mark.MARK_LABEL, mark.MARK_NEXT]
+    blank = no_revision_message()
+    state = empty_state(blank)
+    assert state is not None
+    assert mark_texts(leaf(mark.place_html(blank) + alerts.hidden_marker([note]))) == [state.line]
+    assert mark_texts(leaf("<p>다른 칸</p>")) == []
 
 
 @pytest.mark.skipif(
