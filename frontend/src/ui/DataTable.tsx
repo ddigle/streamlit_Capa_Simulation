@@ -56,6 +56,46 @@ const FULL_EXIT_LABEL = '전체 화면 닫기'
 /** 지금 st.dataframe 막대 맨 앞 「Show/hide columns」 · 그 판 맨 위 「Select all」. */
 const COLUMNS_LABEL = '칸 보이기 · 숨기기'
 const ALL_COLUMNS_LABEL = '모두 고르기'
+/** 칸 판과 막대 단추 사이 — 지금 판(BaseWeb 팝오버) 잰 틈(아래로 5.1 · 위로 4.8px). */
+const PICK_GAP_PX = 5
+
+/** 칸 판 한 줄 — 지금 판처럼 체크 상자(고르면 주 색 바탕에 흰 표지, 일부만 고른 「모두 고르기」 는 가로줄)와 글. 실제 입력은 보이지
+ *  않게 두고 키보드 · 읽기 도구가 쓴다. */
+function PickRow(props: {
+  label: string
+  checked: boolean
+  mixed?: boolean
+  onChange: (checked: boolean) => void
+  onKeyDown: (event: ReactKeyboardEvent) => void
+}) {
+  const mixed = Boolean(props.mixed)
+  return (
+    <label className="capa-table-pick-row">
+      <input
+        type="checkbox"
+        className="capa-table-pick-input"
+        checked={props.checked}
+        ref={(box) => {
+          if (box) box.indeterminate = mixed
+        }}
+        onChange={(event) => props.onChange(event.target.checked)}
+        onKeyDown={props.onKeyDown}
+      />
+      <span className="capa-table-pick-box" data-on={props.checked || mixed || undefined} aria-hidden="true">
+        {mixed ? (
+          <svg viewBox="0 0 8 8">
+            <line x1="0.9" y1="4" x2="7.1" y2="4" />
+          </svg>
+        ) : props.checked ? (
+          <svg viewBox="0 0 8 8">
+            <polyline points="0.9 4.5 3.1 6.5 7.1 1.6" />
+          </svg>
+        ) : null}
+      </span>
+      <span className="capa-table-pick-text">{props.label}</span>
+    </label>
+  )
+}
 
 export type { TableCsv }
 
@@ -143,8 +183,34 @@ export function DataTable(props: {
   const [picking, setPicking] = useState(false)
   const pickBox = useRef<HTMLSpanElement>(null)
   const pickToggle = useRef<HTMLButtonElement>(null)
+  const pickMenu = useRef<HTMLFieldSetElement>(null)
   const closePick = useMemo(() => () => setPicking(false), [])
   usePopoverDismiss(picking, closePick, pickBox, pickToggle)
+  // 칸 판 자리 — 창에 고정해(펼침 · 창 · 굴림 상자에 잘리지 않게) 단추 오른쪽 끝에 맞춰 아래에 두고, 아래에 판 높이만큼 자리가
+  // 없고 위가 더 넓으면 단추 위로 뒤집는다(지금 판 — 표가 창 아래 끝 가까우면 위로 선다). 굴림 · 창 크기가 바뀌면 다시 잰다.
+  useLayoutEffect(() => {
+    if (!picking) return
+    const place = () => {
+      const menu = pickMenu.current
+      const toggle = pickToggle.current
+      if (!menu || !toggle) return
+      const anchor = toggle.getBoundingClientRect()
+      const box = menu.getBoundingClientRect()
+      const below = window.innerHeight - anchor.bottom - PICK_GAP_PX
+      const above = anchor.top - PICK_GAP_PX
+      const up = box.height > below && above > below
+      menu.style.top = `${up ? anchor.top - PICK_GAP_PX - box.height : anchor.bottom + PICK_GAP_PX}px`
+      menu.style.left = `${Math.max(0, anchor.right - box.width)}px`
+      menu.toggleAttribute('data-up', up)
+    }
+    place()
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [picking])
   // 판 안 · 칸 단추의 Esc 는 판만 닫는다 — 기본 동작을 막아 전체 화면(대화 상자 cancel)으로 번지지 않는다(찾기 칸 Esc 와 같은 길).
   const pickEscape = (event: ReactKeyboardEvent) => {
     if (event.key !== 'Escape' || !picking) return
@@ -340,33 +406,26 @@ export function DataTable(props: {
               <Icon name="visibility" />
             </button>
             {picking ? (
-              <fieldset className="capa-table-pick-menu" aria-label={COLUMNS_LABEL} data-key={`${screen}_${name}_columns_menu`}>
-                <label className="capa-table-pick-row">
-                  <input
-                    type="checkbox"
+              <fieldset ref={pickMenu} className="capa-table-pick-menu" aria-label={COLUMNS_LABEL} data-key={`${screen}_${name}_columns_menu`}>
+                <div className="capa-table-pick-list">
+                  <PickRow
+                    label={ALL_COLUMNS_LABEL}
                     checked={off.size === 0}
-                    ref={(box) => {
-                      if (box) box.indeterminate = off.size > 0 && off.size < table.columns.length
-                    }}
-                    onChange={(event) => setHiddenNames(event.target.checked ? [] : table.columns.map((column) => column.name))}
+                    mixed={off.size > 0 && off.size < table.columns.length}
+                    onChange={(checked) => setHiddenNames(checked ? [] : table.columns.map((column) => column.name))}
                     onKeyDown={pickEscape}
                   />
-                  <span>{ALL_COLUMNS_LABEL}</span>
-                </label>
-                <hr className="capa-table-pick-rule" />
-                {table.columns.map((column, index) => (
-                  <label key={column.name} className="capa-table-pick-row">
-                    <input
-                      type="checkbox"
+                  <hr className="capa-table-pick-rule" />
+                  {table.columns.map((column, index) => (
+                    <PickRow
+                      key={column.name}
+                      label={column.label}
                       checked={!off.has(index)}
-                      onChange={(event) =>
-                        setHiddenNames(event.target.checked ? hiddenNames.filter((item) => item !== column.name) : [...hiddenNames, column.name])
-                      }
+                      onChange={(checked) => setHiddenNames(checked ? hiddenNames.filter((item) => item !== column.name) : [...hiddenNames, column.name])}
                       onKeyDown={pickEscape}
                     />
-                    <span>{column.label}</span>
-                  </label>
-                ))}
+                  ))}
+                </div>
               </fieldset>
             ) : null}
           </span>

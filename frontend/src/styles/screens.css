@@ -313,41 +313,102 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
   color: var(--capa-accent);
   outline: none;
 }
-/* 칸 보이기 · 숨기기 판(지금 stDataFrameColumnVisibilityMenu — 막대 단추 밑 떠 있는 판: 「모두 고르기」 · 가름줄 · 칸마다 체크). */
+/* 칸 보이기 · 숨기기 판(지금 stDataFrameColumnVisibilityMenu — 막대 단추 밑 떠 있는 판: 「모두 고르기」 · 가름줄 · 칸마다 체크).
+   지금 판 잰 값(밝게 · 어둡게): 바탕은 앱 바탕, 테두리 1px(밝게 바탕과 같은 색 · 어둡게 테두리 색), 그림자(밝게 0 4px 16px 검정 16%
+   · 어둡게 없음), 둥글기 8px, 폭은 글만큼, 글 sm · 줄 1.6. 안쪽 목록 위아래 0.25rem · 높이 끝 18.75rem(넘치면 굴림), 줄 0.25rem
+   0.75rem · 사이 0.5rem · 글 줄 1.5, 체크 상자 1rem · 둥글기 4px · 위 0.15625rem(고르면 주 색 바탕 · 흰 표지 2.5px, 아니면 단추 바탕 ·
+   테두리 색), 가름줄 1px · 둘레 0.375rem. 자리는 DataTable 이 창에 고정해 잰다(단추 오른쪽 끝 · 아래 5px, 자리가 없으면 위). */
+:root {
+  --capa-pick-border: var(--st-background-color);
+  --capa-pick-shadow: 0 4px 16px color-mix(in srgb, black 16%, transparent);
+  --capa-pick-mark: white;
+}
+:root[data-theme='dark'] {
+  --capa-pick-border: var(--capa-border);
+  --capa-pick-shadow: none;
+}
 .capa-table-pick {
   position: relative;
   display: inline-flex;
 }
 .capa-table-pick-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  min-width: 200px;
-  max-height: 360px;
-  overflow: auto;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 61;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 0;
   margin: 0;
-  padding: 6px 0;
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--capa-pick-border);
   border-radius: var(--st-base-radius);
-  background: var(--capa-surface);
-  box-shadow: 0 8px 24px var(--capa-nav-shadow);
+  background: var(--st-background-color);
+  color: var(--st-text-color);
+  box-shadow: var(--capa-pick-shadow);
+  font-size: var(--st-font-sizes-sm);
+  font-weight: var(--st-base-font-weight);
+  line-height: 1.6;
+}
+.capa-table-pick-list {
+  max-height: 18.75rem;
+  overflow: auto;
+  padding: 0.25rem 0;
 }
 .capa-table-pick-row {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 12px;
-  font-size: var(--st-font-sizes-sm);
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem;
   white-space: nowrap;
   cursor: pointer;
 }
+.capa-table-pick-input {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: 0;
+  opacity: 0;
+}
+.capa-table-pick-box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.15625rem;
+  border: 1px solid var(--st-border-color);
+  border-radius: 4px;
+  background: var(--st-button-background-color);
+}
+.capa-table-pick-box[data-on] {
+  border-color: var(--st-primary-color);
+  background: var(--st-primary-color);
+}
+.capa-table-pick-input:focus-visible + .capa-table-pick-box {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: 1px;
+}
+.capa-table-pick-box svg {
+  width: 0.5625rem;
+  height: 0.5625rem;
+  overflow: visible;
+  fill: none;
+  stroke: var(--capa-pick-mark);
+  stroke-width: 2.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.capa-table-pick-text {
+  line-height: 1.5;
+}
 .capa-table-pick-rule {
-  margin: 4px 0;
+  height: 1px;
+  margin: 0.375rem;
   border: 0;
-  border-top: var(--capa-bar-outline-width) solid var(--capa-border);
+  background: var(--st-border-color);
 }
 /* 찾은 칸 — 줄을 거르지 않고 밝힌다(지금 표 도구 막대 찾기). 지금 칸은 더 짙게. */
 .capa-table td[data-match] {

@@ -107,6 +107,24 @@ describe('읽기 표 도구 막대', () => {
     expect(url.searchParams.getAll('hide')).toEqual(['수'])
   })
 
+  it('칸 판은 창에 고정해 단추 오른쪽 끝 아래 5px 에 서고, 아래 자리가 판보다 좁고 위가 더 넓으면 단추 위로 뒤집힌다(지금 판)', () => {
+    const rect = (top: number, right: number, width: number, height: number) =>
+      ({ top, bottom: top + height, left: right - width, right, width, height, x: right - width, y: top, toJSON: () => ({}) }) as DOMRect
+    vi.stubGlobal('innerHeight', 900)
+    vi.spyOn(HTMLButtonElement.prototype, 'getBoundingClientRect').mockImplementation(() => rect(240, 1316, 28, 26))
+    vi.spyOn(HTMLFieldSetElement.prototype, 'getBoundingClientRect').mockImplementation(() => rect(0, 114, 114, 264))
+    const view = render(<DataTable screen="s" name="flip" table={TABLE} csv={CSV} />)
+    fireEvent.click(view.getByLabelText('칸 보이기 · 숨기기'))
+    const menu = view.container.querySelector('.capa-table-pick-menu') as HTMLElement
+    expect([menu.style.top, menu.style.left, menu.hasAttribute('data-up')]).toEqual(['271px', '1202px', false])
+    const toggle = view.container.querySelector('[data-key="s_flip_columns"]') as HTMLElement
+    fireEvent.click(toggle)
+    vi.stubGlobal('innerHeight', 415)
+    fireEvent.click(toggle)
+    const up = view.container.querySelector('.capa-table-pick-menu') as HTMLElement
+    expect([up.style.top, up.hasAttribute('data-up')]).toEqual(['-29px', true])
+  })
+
   it('CSV 는 서버 줄을 지금 정렬 차례로 잇고 서버가 준 이름으로 내려받는다', async () => {
     const view = render(<DataTable screen="s" name="sorted" table={TABLE} csv={CSV} />)
     // 「수」 머리를 한 번 — 오름차순(1 · 2 · 3).
