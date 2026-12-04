@@ -230,6 +230,8 @@ export const MT = {
   failed: '서버에 닿지 않았습니다 — 잠시 뒤 다시 합니다.',
   noUnit: '고른 호기가 없습니다',
   noUnitTip: '표에서 설비명을 누르면 그 호기의 모든 칸이 여기 한 장에 펼쳐집니다',
+  keys: '⌨ 키보드 조작',
+  keysHelp: '칸을 누르면 바로 고칩니다 · Enter 확정 · Esc 취소 · Tab ↑ ↓ 옆·위아래 칸 · 엑셀 여러 칸을 칸 위에서 Ctrl+V · 칸 위 Space = 줄 고르기 · 체크 Shift+클릭 = 범위 · 줄 끝 − 는 목록에서 빼기',
   unitDowntime: '그 호기의 비가동 일정',
   none: '없음',
   fixDowntime: '비가동 일정 표에서 고치기',

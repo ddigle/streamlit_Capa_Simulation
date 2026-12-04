@@ -1,6 +1,7 @@
 // Purpose: 설비 마스터 표 꼴(칸 폭 · 줄 · 머리 높이 · 바뀐 칸 세모 · 커서)을 지금 그리드 CSS · JS(equipment_master_grid_assets · grid_shared cells.css)와 맞댄다(결정 9).
 import { describe, expect, it } from 'vitest'
 import { CHECK_W, HEAD_PX, NARROW_MEDIA, NARROW_NAME_W, REMOVE_W, ROW_PX, WIDTHS } from './MasterGrid.tsx'
+import { MT } from './masterTypes.ts'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
@@ -176,5 +177,37 @@ describe('설비 마스터 줄 · 칸 칠 — 지금 cells.css · grid.css', () 
     expect(rule(CUR_CELLS_CSS, '.emg :focus-visible')['outline']).toBe('2px solid var(--emg-accent)')
     expect(rule(MASTER_CSS, ".eq-grid-table.eqm-grid-table td[aria-selected='true']")['outline']).toBe('none')
     expect(rule(MASTER_CSS, ".eq-grid:focus-visible .eqm-grid-table td[aria-selected='true']")['outline']).toBe('2px solid var(--capa-accent)')
+  })
+})
+
+describe('설비 마스터 표 상자 — 지금 grid.js .emg-grid · .emg-bar · .emg-foot', () => {
+  it('표 위 줄 · 표 · 표 아래 줄이 테두리 상자 하나 안에 서고(표 자체 테두리 없음) 안 여백 · 선 · 글꼴이 지금 값이다', () => {
+    const box = rule(base(MASTER_CSS), '.eqm-gridbox')
+    expect(px(box['border-radius'])).toBe(px(rule(CUR_GRID_CSS, '.emg-grid')['border-radius']))
+    expect(box['background']).toBe('var(--capa-surface)')
+    expect(rule(base(MASTER_CSS), '.eqm-gridbox > .eq-grid')['border']).toBe('0')
+    expect(rule(base(MASTER_CSS), '.eqm-bar')['padding']).toBe(rule(CUR_GRID_CSS, '.emg-bar')['padding'])
+    expect(rule(base(MASTER_CSS), '.eqm-bar')['gap']).toBe(rule(CUR_GRID_CSS, '.emg-bar')['gap'])
+    expect(rule(base(MASTER_CSS), '.eqm-bar')['justify-content']).toBeUndefined()
+    const foot = rule(CUR_CELLS_CSS, '.emg-foot')
+    const mine = rule(base(MASTER_CSS), '.eqm-foot')
+    for (const name of ['padding', 'gap', 'justify-content', 'font-size']) expect([name, mine[name]]).toEqual([name, foot[name]])
+    expect(box['font-size']).toBe(rule(CUR_CELLS_CSS, '.emg')['font-size'])
+    expect(box['line-height']).toBe(rule(CUR_CELLS_CSS, '.emg')['line-height'])
+  })
+
+  it('표 아래 줄 — 「⌨ 키보드 조작」 풍선 글은 지금 KEYS_HELP, 범례는 고친 칸 · 오류 · 잠긴 칸 견본(12px)', () => {
+    expect(CUR_GRID_JS).toContain(`const KEYS_HELP = '${MT.keysHelp}'`)
+    expect(CUR_GRID_JS).toContain(`el('span', 'emg-muted emg-keys', '${MT.keys}')`)
+    const swatch = rule(CUR_CELLS_CSS, '.emg-swatch')
+    const mine = rule(base(MASTER_CSS), '.eqm-swatch')
+    for (const name of ['width', 'height', 'border-radius', 'margin-right', 'vertical-align']) expect([name, mine[name]]).toEqual([name, swatch[name]])
+  })
+
+  it('왼쪽 칸 안 여백은 영역 안 여백(13px), 불러오기 줄 ↔ 표 상자 틈은 1rem(14px)', () => {
+    expect(CUR_SIDE_PY).toMatch(/SIDE_FRAME_PAD_PX: Final = 13\n/)
+    expect(rule(base(MASTER_CSS), '.eqm-left')['padding']).toBe('13px')
+    expect(rule(base(MASTER_CSS), '.eqm-left')['gap']).toBe('14px')
+    expect(rule(base(MASTER_CSS), '.eqm-band')['top']).toBe('13px')
   })
 })

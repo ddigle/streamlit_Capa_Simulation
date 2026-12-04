@@ -21,7 +21,7 @@ import { nextSort, sortOrder, type ColSort } from '../../grid/core/equip/sort.ts
 import { appStore } from '../../state/app.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { keepGridView, takeGridView, type GridView } from './gridCarry.ts'
-import { COLSET_KEY, DATE_PLACEHOLDER, DELETE_TIP, SCOPE_LABELS, type GridPayload, type MasterColumn, type MasterRow } from './masterTypes.ts'
+import { COLSET_KEY, DATE_PLACEHOLDER, DELETE_TIP, MT, SCOPE_LABELS, type GridPayload, type MasterColumn, type MasterRow } from './masterTypes.ts'
 
 // 줄 높이 34px · 머리 42px — 지금 grid.js ROW_H 34 · ensureVisible headH 42(cells.css .emg-row 34px · .emg-head 42px, 아래 선 포함).
 // 표 상자 높이 끝은 지금 .emg-box max-height min(70vh, 640px)(master.css) — 그 안에 많아야 VIEW_ROWS 줄이 보인다.
@@ -550,9 +550,30 @@ export function MasterGrid(props: {
           </table>
         </div>
       </div>
+      {/* 표 아래 줄 — 키보드 조작 표지(풍선은 title — 지금 grid.js emg-keys) · 칸 칠 범례(지금 emg-foot · emg-legend · emg-swatch). */}
+      <div className="eqm-foot" data-testid="equipment_grid_foot">
+        <span className="eqm-muted eqm-keys" title={MT.keysHelp}>
+          {MT.keys}
+        </span>
+        <span className="eqm-foot-legend">
+          {FOOT_LEGEND.map(([kind, label]) => (
+            <span key={kind}>
+              <span className="eqm-swatch" data-kind={kind} />
+              <span>{label}</span>
+            </span>
+          ))}
+        </span>
+      </div>
     </div>
   )
 }
+
+/** 표 아래 범례 — 지금 grid.js buildGridSkeleton(고친 칸 · 오류 · 잠긴 칸). */
+const FOOT_LEGEND: readonly (readonly [string, string])[] = [
+  ['changed', '고친 칸'],
+  ['error', '오류'],
+  ['locked', '잠긴 칸(모듈 좌표 등)'],
+]
 
 /** 고른 줄 띠 — 「선택 n대 · 값 넣기 ▾ · 일정 밀기 ▾ · 선택 n대 지우기 · 선택 풀기」. 열람 등급은 편집 도구 없이 수 · 풀기만. */
 function SelectionBand(props: {
