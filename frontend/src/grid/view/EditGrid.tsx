@@ -208,7 +208,6 @@ export function EditGrid(props: EditGridProps) {
   const { store, sender = null, label } = props
   const texts: GridTexts | null = props.texts ?? store.shell.texts ?? null
   const rowH = props.rowHeight ?? ROW_H
-  const headH = HEAD_H
   const overscan = props.overscan ?? 8
   const gridId = useId().replace(/:/g, '')
   const scroller = useRef<HTMLDivElement>(null)
@@ -388,7 +387,7 @@ export function EditGrid(props: EditGridProps) {
     (cell: Cell) => {
       const node = scroller.current
       if (!node) return
-      const bodyH = Math.max(view.height - headH, rowH)
+      const bodyH = Math.max(view.height - HEAD_H, rowH)
       const top = cell.r * rowH
       if (top < node.scrollTop) node.scrollTop = top
       else if (top + rowH > node.scrollTop + bodyH) node.scrollTop = top + rowH - bodyH
@@ -399,7 +398,7 @@ export function EditGrid(props: EditGridProps) {
         else if (right > node.scrollLeft + view.width) node.scrollLeft = right - view.width
       }
     },
-    [view, headH, rowH, frozen, lefts, widths, frozenWidth],
+    [view, rowH, frozen, lefts, widths, frozenWidth],
   )
 
   const moveTo = useCallback(
@@ -946,7 +945,7 @@ export function EditGrid(props: EditGridProps) {
         setSelection({ anchor: selRef.current.anchor, focus: selRef.current.anchor })
         return
       }
-      const page = Math.max(Math.floor((view.height - headH) / rowH), 1)
+      const page = Math.max(Math.floor((view.height - HEAD_H) / rowH), 1)
       const from = event.shiftKey ? selRef.current.focus : selRef.current.anchor
       const next = moveCell(from, key, { ctrl, alt: event.altKey }, rows, cols, page, 4, (r, c) => store.isBlank(src(r), c))
       if (next) {
@@ -954,7 +953,7 @@ export function EditGrid(props: EditGridProps) {
         moveTo(next, event.shiftKey)
       }
     },
-    [finishEdit, step, rows, cols, moveTo, setSelection, fill, startEdit, clearSelection, view.height, headH, rowH, store, say, history, src, toolbarOn, focusFind, needle, findStep, full],
+    [finishEdit, step, rows, cols, moveTo, setSelection, fill, startEdit, clearSelection, view.height, rowH, store, say, history, src, toolbarOn, focusFind, needle, findStep, full],
   )
 
   const onInput = useCallback(() => {
@@ -1050,13 +1049,13 @@ export function EditGrid(props: EditGridProps) {
       // 칸으로 간다(손잡이 가운데 누름이 아래 줄을 채움).
       const x = clientX - box.left - node.clientLeft
       const y = clientY - box.top - node.clientTop
-      const r = Math.floor((y + node.scrollTop - headH) / rowH)
+      const r = Math.floor((y + node.scrollTop - HEAD_H) / rowH)
       const absolute = x < frozenWidth ? x : x + node.scrollLeft
       const c = colAtX(lefts, absolute)
-      if (y < headH) return { r: -1, c: Math.min(Math.max(c, 0), cols - 1) }
+      if (y < HEAD_H) return { r: -1, c: Math.min(Math.max(c, 0), cols - 1) }
       return { r: Math.min(Math.max(r, 0), rows - 1), c: Math.min(Math.max(c, 0), cols - 1) }
     },
-    [headH, rowH, frozenWidth, lefts, cols, rows],
+    [rowH, frozenWidth, lefts, cols, rows],
   )
 
   const onPointerDown = useCallback(
@@ -1214,7 +1213,7 @@ export function EditGrid(props: EditGridProps) {
         r={r}
         src={src(r)}
         rowH={rowH}
-        headH={headH}
+        headH={HEAD_H}
         widths={widths}
         lefts={lefts}
         frozen={frozen}
@@ -1308,18 +1307,18 @@ export function EditGrid(props: EditGridProps) {
   // 채우기 손잡이 — 고른 범위에 값 칸이 있고 고칠 수 있을 때만, 범위 오른쪽 아래 모서리.
   const showHandle = !readOnly && !editing && rows > 0 && selC1 >= store.keyCount
   const edgeLeft = (c: number) => (c < frozen ? scroll.left : 0) + (lefts[c] ?? 0) + (widths[c] ?? 0)
-  const handleStyle = { left: edgeLeft(selC1) - 4, top: headH + (selR1 + 1) * rowH - 4 }
+  const handleStyle = { left: edgeLeft(selC1) - 4, top: HEAD_H + (selR1 + 1) * rowH - 4 }
   const previewStyle = fillPreview
     ? {
         left: (fillPreview.c0 < frozen ? scroll.left : 0) + (lefts[fillPreview.c0] ?? 0),
-        top: headH + fillPreview.r0 * rowH,
+        top: HEAD_H + fillPreview.r0 * rowH,
         width: edgeLeft(fillPreview.c1) - ((fillPreview.c0 < frozen ? scroll.left : 0) + (lefts[fillPreview.c0] ?? 0)),
         height: (fillPreview.r1 - fillPreview.r0 + 1) * rowH,
       }
     : null
   const editorStyle = {
     left: editLeft,
-    top: headH + anchor.r * rowH,
+    top: HEAD_H + anchor.r * rowH,
     // 편집기 폭 = 그 칸 폭(지금 egPlaceEditor — 편집 중에도 넓히지 않음).
     width: widths[anchor.c] ?? VALUE_W,
     height: rowH,
@@ -1428,10 +1427,10 @@ export function EditGrid(props: EditGridProps) {
             aria-colcount={cols}
             aria-readonly={readOnly}
             aria-multiselectable
-            style={{ width: total, height: headH + rows * rowH }}
+            style={{ width: total, height: HEAD_H + rows * rowH }}
           >
             {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role */}
-            <div role="row" aria-rowindex={1} className="cg-head" style={{ height: headH, width: total, '--cg-head-h': `${headH}px` } as CSSProperties} onPointerOver={onHeadOver} onPointerOut={onHeadOut}>
+            <div role="row" aria-rowindex={1} className="cg-head" style={{ height: HEAD_H, width: total, '--cg-head-h': `${HEAD_H}px` } as CSSProperties} onPointerOver={onHeadOver} onPointerOut={onHeadOut}>
               {heads}
             </div>
             {rowElements}

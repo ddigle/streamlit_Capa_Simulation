@@ -78,7 +78,8 @@ describe('편집 표 칸 꼴 — 지금 그리드와 같음', () => {
     expect(CUR_CORE_JS).toMatch(/S\.headH = Number\(data\.headHeight\) \|\| 32/)
     expect(CUR_GRID_PY).not.toMatch(/head_?[hH]eight/)
     expect(EDIT_GRID_TSX).toMatch(/export const HEAD_H = 32\n/)
-    expect(EDIT_GRID_TSX).toMatch(/const headH = HEAD_H\n/)
+    // 머리 높이는 줄 높이(rowHeight)를 따르지 않는다 — 모든 자리가 HEAD_H 를 쓴다.
+    expect(EDIT_GRID_TSX).not.toMatch(/headH = rowH/)
     expect(rule(CUR_CSS, '.eg-head')['height']).toBe('var(--eg-head-h, 32px)')
     expect(rule(NEW_CSS, '.cg-head-cell')['line-height']).toBe('var(--cg-head-h, 32px)')
     expect(rule(CUR_CSS, '.eg-hc')['line-height']).toBe('var(--eg-head-h, 32px)')
