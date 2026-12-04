@@ -1,4 +1,4 @@
-// Purpose: VOC — 거르기를 바꿔 앞 목록을 둔 채 다시 받는 동안 새 글 상자 · 요약 줄에 흐림 표지가 서고(지금 앱 낡음), 글 펼침 머리는 진하다.
+// Purpose: VOC — 거르기를 바꿔 앞 목록을 둔 채 다시 받는 동안 새 글 상자 · 요약 줄에 흐림 표지가 서고(지금 앱 낡음), 글 펼침 머리는 천천히 흐린다(st.expander 기본 낡음).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -45,7 +45,7 @@ afterEach(() => {
 })
 
 describe('VOC 다시 읽는 동안', () => {
-  it('거르기를 바꿔 받는 동안 새 글 상자 · 요약 줄만 흐리고, 다 받으면 걷는다', async () => {
+  it('거르기를 바꿔 받는 동안 새 글 상자 · 요약 줄은 흐리고 글 펼침 머리는 천천히 흐리며, 다 받으면 걷는다', async () => {
     screenValues.setState({ values: {} })
     let release: (response: Response) => void = () => {}
     vi.stubGlobal(
@@ -68,10 +68,13 @@ describe('VOC 다시 읽는 동안', () => {
     act(() => writeScreenValue('voc', 'filter', { category: [], openOnly: true, q: '' }))
     await waitFor(() => expect(mark('voc_summary')).toBe('true'))
     expect(mark('voc_new_post')).toBe('true')
-    // 글 펼침 머리는 흐리지 않는다(지금 앱도 진함).
+    // 글 펼침 상자 자체는 0.3초 흐림 표지가 없고, 머리만 천천히 흐린다(지금 앱 글 머리 0.93초부터 1.58초에 0.33 — 두 앱 장면 wait-s8late).
     expect(mark('voc_post_expander_p1')).toBeNull()
+    const head = () => screen.container.querySelector('[data-key=voc_post_expander_p1] .capa-exp-head')?.getAttribute('data-stale-slow') ?? null
+    expect(head()).toBe('true')
     await act(async () => release(envelope(view())))
     await waitFor(() => expect(mark('voc_summary')).toBeNull())
     expect(mark('voc_new_post')).toBeNull()
+    expect(head()).toBeNull()
   })
 })

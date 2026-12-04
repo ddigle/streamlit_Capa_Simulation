@@ -230,6 +230,8 @@ function PostBox(props: {
   author: string
   filter: VocFilter
   once: ReturnType<typeof useOnce>
+  /** 다시 읽는 동안 글 펼침 머리 천천히 흐림(staleMark). */
+  stale?: 'true' | undefined
 }) {
   const { post, view, author, filter, once } = props
   const texts = view.texts
@@ -308,7 +310,7 @@ function PostBox(props: {
     })
 
   return (
-    <Expander label={post.summary} open={open} onToggle={setOpen} dataKey={`voc_post_expander_${post.id}`}>
+    <Expander label={post.summary} open={open} onToggle={setOpen} dataKey={`voc_post_expander_${post.id}`} staleSlow={props.stale}>
       <Badge color={post.badge.color}>{post.badge.text}</Badge>
       <pre className="st-text capa-voc-body">{post.body}</pre>
       <div className="capa-voc-replies">
@@ -409,7 +411,8 @@ export default function Voc() {
   const view = query.data
   const once = useOnce()
   // 다시 읽는 동안(거르기를 바꿔 앞 목록을 둔 채 받기) 새 글 상자 · 요약 줄 · 「VOC 필터」 카드 안 칸을 0.3초 뒤 흐린다 — 지금 앱은 그
-  // 회차에 글 목록을 읽은 뒤에야 그 칸들을 다시 그려 낡음으로 흐리고, 글 펼침 머리 · 카드 머리는 진하다(ui/stale.ts).
+  // 회차에 글 목록을 읽은 뒤에야 그 칸들을 다시 그려 낡음으로 흐린다. 글 펼침 머리는 st.expander 기본 낡음으로 천천히 흐린다(0.5초 뒤
+  // 1초 — 두 앱 장면 wait-s8late: 지금 앱 글 머리 0.93초부터 1.58초에 0.33), 카드 머리는 진하다(ui/stale.ts).
   const reading = staleMark(query)
 
   useEffect(() => {
@@ -444,7 +447,7 @@ export default function Voc() {
           ) : null}
           <div className="capa-voc-posts">
             {view.posts.map((post) => (
-              <PostBox key={post.id} post={post} view={view} author={author} filter={filter} once={once} />
+              <PostBox key={post.id} post={post} view={view} author={author} filter={filter} once={once} stale={reading} />
             ))}
           </div>
         </>
