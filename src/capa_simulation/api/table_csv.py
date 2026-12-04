@@ -382,7 +382,13 @@ async def table_csv_route(request: Request) -> Response:
     wanted = request.query_params.get("sum")
     if wanted and wanted != frame_sum(offered):
         return refusal(409, "table_moved", TABLE_MOVED)
-    head, rows = csv_parts(offered.frame, hide_index=offered.hide_index, dates=offered.dates)
+    # 막대 「칸 보이기 · 숨기기」 로 숨긴 칸(`hide` — 칸 이름 여럿)은 내려받기에도 없다
+    # (지금 내려받기는 보이는 칸만 — Streamlit 이 숨긴 칸을 거른 칸 차례로 낸다).
+    hide = set(request.query_params.getlist("hide"))
+    frame = offered.frame
+    if hide:
+        frame = frame.drop(columns=[name for name in frame.columns if str(name) in hide])
+    head, rows = csv_parts(frame, hide_index=offered.hide_index, dates=offered.dates)
     return envelope({"name": export_name(), "head": head, "rows": rows})
 
 

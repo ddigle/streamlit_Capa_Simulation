@@ -431,3 +431,27 @@ def test_a_table_changed_since_the_screen_is_refused_not_recomputed(
         assert "csv_sum" not in screen()
     finally:
         grades.install_caller_source(held or request_context.api_caller)
+
+
+def test_columns_hidden_on_the_toolbar_are_left_out_of_the_file(
+    world: Any,  # noqa: F811 — 들인 픽스처
+) -> None:
+    """막대 「칸 보이기 · 숨기기」 로 숨긴 칸(`hide`)은 내려받기에도 없다 — 지금 Streamlit
+    내려받기는 숨긴 칸을 거른 칸 차례로 낸다(columns 가 isHidden 을 거름). 숨기지 않은 칸 ·
+    차례는 그대로다."""
+    app, repository = world
+    _forget()
+    status, whole = _csv(app, VIEW, SCENARIOS)
+    assert status == 200, whole
+    scenarios, _revisions = _expected(str(repository.database_path))
+    dropped = [str(scenarios.columns[0]), str(scenarios.columns[-1])]
+    query = {"src": VIEW, "ptr": SCENARIOS}
+    hides = "".join(f"&hide={quote(name)}" for name in dropped)
+    target = f"{V}/tables/csv?" + urlencode(query, quote_via=quote) + hides
+    response = http(app, "GET", target, headers={"x-capa-tab": TAB})
+    assert response.status == 200, response.body
+    body = json.loads(response.body)["data"]
+    kept = scenarios.drop(columns=dropped)
+    joined = body["head"] + "".join(body["rows"])
+    assert joined.encode("utf-8") == csv_bytes(kept)
+    assert body["head"] != whole["data"]["head"]

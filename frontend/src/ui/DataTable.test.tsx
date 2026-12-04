@@ -65,12 +65,12 @@ function tools(container: HTMLElement): string[] {
 }
 
 describe('읽기 표 도구 막대', () => {
-  it('지금 막대 차례 — CSV 내려받기 · 찾기 · 전체 화면, CSV 자리가 없으면 내려받기가 없다', () => {
+  it('지금 막대 차례 — 칸 보이기 · 숨기기 · CSV 내려받기 · 찾기 · 전체 화면, CSV 자리가 없으면 내려받기가 없다', () => {
     const view = render(<DataTable screen="s" name="t" table={TABLE} csv={CSV} />)
-    expect(tools(view.container)).toEqual(['CSV 내려받기', '찾기', '전체 화면'])
+    expect(tools(view.container)).toEqual(['칸 보이기 · 숨기기', 'CSV 내려받기', '찾기', '전체 화면'])
     cleanup()
     const plain = render(<DataTable screen="s" name="t" table={TABLE} csv={null} />)
-    expect(tools(plain.container)).toEqual(['찾기', '전체 화면'])
+    expect(tools(plain.container)).toEqual(['칸 보이기 · 숨기기', '찾기', '전체 화면'])
   })
 
   it('빈 표는 전체 화면만, 팝오버 · 창 안 표는 전체 화면이 없다', () => {
@@ -78,8 +78,24 @@ describe('읽기 표 도구 막대', () => {
     expect(tools(view.container)).toEqual(['전체 화면'])
     cleanup()
     const inside = render(<DataTable screen="s" name="t" table={TABLE} csv={CSV} fullscreen={false} />)
-    expect(tools(inside.container)).toEqual(['CSV 내려받기', '찾기'])
+    expect(tools(inside.container)).toEqual(['칸 보이기 · 숨기기', 'CSV 내려받기', '찾기'])
     expect(inside.container.querySelector('dialog')).toBeNull()
+  })
+
+  it('칸 보이기 · 숨기기 — 「모두 고르기」 · 칸마다 체크, 끈 칸은 표 · 찾기에서 빠지고 내려받기에 hide 로 실린다(지금 Show/hide columns)', async () => {
+    const view = render(<DataTable screen="s" name="pick" table={TABLE} csv={CSV} />)
+    fireEvent.click(view.getByLabelText('칸 보이기 · 숨기기'))
+    const menu = view.container.querySelector('.capa-table-pick-menu') as HTMLElement
+    expect([...menu.querySelectorAll('label')].map((row) => row.textContent)).toEqual(['모두 고르기', '이름', '수'])
+    fireEvent.click(view.getByRole('checkbox', { name: '수', hidden: true }))
+    expect([...view.container.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual(['이름'])
+    expect((view.getByRole('checkbox', { name: '모두 고르기', hidden: true }) as HTMLInputElement).indeterminate).toBe(true)
+    fireEvent.mouseDown(document.body)
+    expect(view.container.querySelector('.capa-table-pick-menu')).toBeNull()
+    fireEvent.click(view.getByLabelText('CSV 내려받기'))
+    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled())
+    const url = new URL(vi.mocked(fetch).mock.calls[0]?.[0] as string, 'http://capa.test')
+    expect(url.searchParams.getAll('hide')).toEqual(['수'])
   })
 
   it('CSV 는 서버 줄을 지금 정렬 차례로 잇고 서버가 준 이름으로 내려받는다', async () => {
@@ -214,9 +230,9 @@ describe('표 CSV 자리 바꿈(markTableCsv)', () => {
   it('표가 들고 온 CSV 자리로 내려받기 단추가 선다(따로 주지 않아도)', () => {
     const carried: TableBlock = { ...TABLE, csv: CSV }
     const view = render(<DataTable screen="s" name="carried" table={carried} />)
-    expect(tools(view.container)).toEqual(['CSV 내려받기', '찾기', '전체 화면'])
+    expect(tools(view.container)).toEqual(['칸 보이기 · 숨기기', 'CSV 내려받기', '찾기', '전체 화면'])
     cleanup()
     const refused = render(<DataTable screen="s" name="carried" table={{ ...TABLE, csv: false }} />)
-    expect(tools(refused.container)).toEqual(['찾기', '전체 화면'])
+    expect(tools(refused.container)).toEqual(['칸 보이기 · 숨기기', '찾기', '전체 화면'])
   })
 })

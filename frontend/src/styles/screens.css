@@ -175,6 +175,42 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
   color: var(--capa-accent);
   outline: none;
 }
+/* 칸 보이기 · 숨기기 판(지금 stDataFrameColumnVisibilityMenu — 막대 단추 밑 떠 있는 판: 「모두 고르기」 · 가름줄 · 칸마다 체크). */
+.capa-table-pick {
+  position: relative;
+  display: inline-flex;
+}
+.capa-table-pick-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  max-height: 360px;
+  overflow: auto;
+  margin: 0;
+  padding: 6px 0;
+  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+}
+.capa-table-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  font-size: var(--st-font-sizes-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.capa-table-pick-rule {
+  margin: 4px 0;
+  border: 0;
+  border-top: var(--capa-bar-outline-width) solid var(--capa-border);
+}
 /* 찾은 칸 — 줄을 거르지 않고 밝힌다(지금 표 도구 막대 찾기). 지금 칸은 더 짙게. */
 .capa-table td[data-match] {
   background: color-mix(in srgb, var(--capa-status-warning) 18%, transparent);
