@@ -704,6 +704,8 @@ st.stop()
   - 보임 「공식버전 없음」 (조건부) — body · html
 - [ ] (streamlit session activates seed on first start) — `tests/test_application_bootstrap.py::test_streamlit_session_activates_seed_on_first_start`
   - 같음 「`True`」 — value · markdown
+- [ ] (capture screens) — `tests/test_fp_screen_capture.py::test_capture_screens`
+  - 손으로 봄(위 문장으로)
 
 ## 공용 바탕 · literal_markdown
 
@@ -985,8 +987,6 @@ st.stop()
 
 ## 공용 바탕 · tab_state
 
-- [ ] (capture screens) — `tests/test_fp_screen_capture.py::test_capture_screens`
-  - 손으로 봄(위 문장으로)
 - [ ] `persist_state="session"` 이 시나리오 전환의 기본값 쓰기를 무력화하지 않는다. — `tests/test_view_state_survives_reload.py::test_a_toggle_is_released_even_though_it_persists`
   - 손으로 봄(위 문장으로)
 - [ ] 기억이 첫 선택에 박히면 그 뒤로 어느 탭을 골라도 불러오기가 그리로 되돌린다. — `tests/test_view_state_survives_reload.py::test_switching_tabs_updates_the_memory`
