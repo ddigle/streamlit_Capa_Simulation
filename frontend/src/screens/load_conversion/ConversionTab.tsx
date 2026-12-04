@@ -14,6 +14,7 @@ import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { csvHref, SCREEN, useConversion, type Choice, type Period, type ScreenTexts, type WsSummary } from './api.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
+import { staleMark } from '../../ui/stale.ts'
 
 const MONTH_PX = TOKENS.constants.MONTH_COLUMN_WIDTH_PX
 const VISIBLE_MONTHS = TOKENS.constants.TABLE_MONTH_SCROLL_THRESHOLD
@@ -67,7 +68,9 @@ export function ConversionTab(props: { ws: WsSummary; period: Period; texts: Scr
   const visibleMonths = layout ? Math.min(Math.max(layout.month_count, 1), VISIBLE_MONTHS) : 0
 
   return (
-    <div className="capa-plan-conversion">
+    // 다시 읽는 동안(조회기간 · 환산 조건 · 편집본 판을 바꿔 앞 표를 둔 채 받기) 앞 표를 0.3초 뒤 흐린다 — 지금 앱 낡음(ui/stale.ts).
+    // 사이드바 「환산 조건」 카드는 포털이라 흐리지 않는다(지금 앱도 카드는 진함).
+    <div className="capa-plan-conversion" aria-busy={view.isFetching || undefined} data-stale={staleMark(view)}>
       {card && visible ? (
         <SidebarCard screen={SCREEN} name="load_conversion" label={card.items[0] ?? texts.card} icon={card.icon}>
           <label className="capa-st-field">

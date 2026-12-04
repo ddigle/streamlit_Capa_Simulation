@@ -29,6 +29,7 @@ import {
 } from './api.ts'
 import { PasteDialog, useForgetOnHide, VirtualProductDialog } from './dialogs.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
+import { staleMark } from '../../ui/stale.ts'
 
 type Loaded = { store: GridStore; sender: OpSender; draftId: string; stamp: string }
 type GridStop = NonNullable<GridReply['stopMark']> | { failed: string }
@@ -92,6 +93,8 @@ export function GridTab(props: {
   const [busy, setBusy] = useState(false)
   const [counting, setCounting] = useState(false)
   const seen = useRef<string | null>(null)
+  // 마지막으로 다 받은 편집본 판 · 기간(stamp) — 그 뒤 판 · 기간이 바뀌어 다시 여는 동안 앞 표를 흐린다(아래 staleMark).
+  const [readStamp, setReadStamp] = useState<string | null>(null)
 
   const take = useCallback(
     (reply: GridReply) => {
@@ -118,11 +121,15 @@ export function GridTab(props: {
     seen.current = stamp
     openGrid(ws.ws, table, period)
       .then((reply) => {
-        if (alive) take(reply)
+        if (!alive) return
+        take(reply)
+        setReadStamp(stamp)
       })
       .catch((error: unknown) => {
         seen.current = null
-        if (alive) setStopped({ failed: error instanceof Error ? error.message : String(error) })
+        if (!alive) return
+        setStopped({ failed: error instanceof Error ? error.message : String(error) })
+        setReadStamp(stamp)
       })
     return () => {
       alive = false
@@ -220,8 +227,16 @@ export function GridTab(props: {
   const prefix = table === PLAN ? 'pkg_plan' : 'yield'
   // 작업 줄이 작업 칸의 끝 칸일 때만 한 줄(알림 칸 · 셈 표지가 그 뒤에 서면 풀린다). 작업 칸과 그리드 칸 사이는 0.
   const [actionRow, oneLine] = useOneLine(texts.oneLine?.[table], !stopped && !notice && !counting, 0)
+  // 다시 여는 동안(조회기간 · 편집본 판이 바뀜) 작업 줄 · 표를 0.3초 뒤 흐린다 — 지금 앱은 회차 동안 PKG PLAN · 수율 작업 줄 · 편집 표가
+  // 낡음으로 흐린 채 같은 자리에 선다(ui/stale.ts). 처음 열기는 흐릴 앞 표가 없다.
+  const reopening = loaded !== null && readStamp !== stamp
   return (
-    <div className="capa-plan-grid" data-key={`${prefix}_scope`}>
+    <div
+      className="capa-plan-grid"
+      data-key={`${prefix}_scope`}
+      aria-busy={reopening || undefined}
+      data-stale={staleMark({ isFetching: reopening, data: loaded ?? undefined })}
+    >
       <div className="capa-plan-actions" data-key={`${prefix}_actions`}>
         {stopped ? (
           'failed' in stopped ? (
