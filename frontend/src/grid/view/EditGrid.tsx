@@ -1320,7 +1320,8 @@ export function EditGrid(props: EditGridProps) {
   const editorStyle = {
     left: editLeft,
     top: headH + anchor.r * rowH,
-    width: Math.max(widths[anchor.c] ?? VALUE_W, editing ? 120 : 0),
+    // 편집기 폭 = 그 칸 폭(지금 egPlaceEditor — 편집 중에도 넓히지 않음).
+    width: widths[anchor.c] ?? VALUE_W,
     height: rowH,
   }
   const activeName = anchor.c < store.keyCount ? (store.shell.keyCols[anchor.c]?.label ?? store.shell.keyCols[anchor.c]?.name ?? '') : store.colName(anchor.c - store.keyCount)

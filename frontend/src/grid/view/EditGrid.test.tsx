@@ -130,6 +130,15 @@ describe('편집 표 부품', () => {
     expect((view.container.querySelector('.cg-sizer') as HTMLElement).style.height).toBe(`${32 + 5 * 30}px`)
   })
 
+  it('편집기 폭은 편집 중에도 그 칸 폭이다(지금 egPlaceEditor — 넓히지 않음)', () => {
+    const { view, input } = setup()
+    const cell = view.container.querySelector('.cg-row[aria-rowindex="2"] .cg-cell[aria-colindex="3"]') as HTMLElement
+    fireEvent.input(input, { target: { value: '12345678' } })
+    expect(input.className).toContain('is-editing')
+    expect(input.style.width).toBe(cell.style.width)
+    expect(input.style.height).toBe('30px')
+  })
+
   it('수천 줄이어도 보이는 줄만 그린다(줄 가상 스크롤)', () => {
     const { view } = setup({ rows: 5000 })
     const grid = view.getByRole('grid')
