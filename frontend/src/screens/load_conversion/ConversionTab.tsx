@@ -130,9 +130,10 @@ export function ConversionTab(props: { ws: WsSummary; period: Period; texts: Scr
           <div className="capa-plan-heading">
             <div className="capa-plan-heading-text">
               <h3 className="capa-plan-heading-title">{heading.items[0]}</h3>
-              <span className="capa-st-caption" title={heading.help ?? undefined}>
+              {/* 부가 설명 글의 help ⓘ — 지금 st.caption(help=) 의 Streamlit 풍선(HOME 집계 기준)을 공용 풍선 부품으로. */}
+              <span className="capa-st-caption">
                 {heading.items[1]}
-                {heading.help ? <Icon name="help" className="capa-st-help" /> : null}
+                <Help text={heading.help} label={`${heading.items[1] ?? ''} 도움말`} />
               </span>
             </div>
             <a className="capa-button" href={csvHref('conversion.csv', ws.ws, period, choice)} download={heading.csv} data-key="download_conversion_csv">
