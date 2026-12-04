@@ -190,11 +190,16 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     setMarks(payload.marks ?? null)
     if (payload.saveResult) setResult(payload.saveResult)
     if (payload.notice) {
-      // 다시 세운 알림은 Space 와 한 벌(지금 discarded_notice) — 알림창은 짧은 글, Alarm 은 전문.
+      // 다시 세운 알림은 Space 와 한 벌(지금 discarded_notice) — 알림창은 짧은 글, Alarm 은 전문. id 는 Space 와 같은 「EQ-05:<편집본
+      // 번호>」(space_status rebuiltNoticeId) — 같은 편집본을 Space 와 설비 마스터가 함께 받아도 이 탭에서 한 번만 선다(지금 앱은 다시
+      // 세운 회차에 한 번).
       const short = payload.noticeShort ?? payload.notice
       alertsStore
         .getState()
-        .ingest([{ code: 'EQ-05', kind: 'event', level: 'check', short, full: payload.notice }], { title: TITLE, href: SCREEN })
+        .ingest([{ id: `EQ-05:${payload.draft_id}`, code: 'EQ-05', kind: 'event', level: 'check', short, full: payload.notice }], {
+          title: TITLE,
+          href: SCREEN,
+        })
     }
   }, [])
 
