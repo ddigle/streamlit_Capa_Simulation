@@ -244,6 +244,12 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   // 묻지 않는다.
   const stamp = meta?.stamp ?? null
   const stampAsked = useRef(0)
+  // 편집본 · 세션을 바꾼 때(이 탭의 적용 · 저장 · 버리기, 남의 저장 · 발행을 알아챈 때) — 그 앞에 받은 화면 묶음 답의 상태 표지는 싣지
+  // 않는다(아래 상태 알림 효과).
+  const writtenAt = useRef(0)
+  const noteWrite = useCallback(() => {
+    writtenAt.current = Date.now()
+  }, [])
   const recheckStamp = useCallback(() => {
     if (!stamp) return
     const now = Date.now()
@@ -251,11 +257,15 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     stampAsked.current = now
     fetchSessionStamp().then(
       (answer) => {
-        if (answer.stamp !== stamp) void queries.invalidateQueries({ queryKey: ['space'], refetchType: 'active' })
+        if (answer.stamp === stamp) return
+        // 남의 저장 · 발행 — 그 앞에 받은 답(옛 범위 · 옛 편집본 표지)은 캐시로 다시 서도 싣지 않는다(반박 B6 — 두 앱 장면
+        // w10-space b6-a: 가정 세션 · 적용 · 남의 공통 저장 뒤 층 줄로 다시 열면 옛 범위 표지가 새 범위 줄을 닫고 또 세웠다).
+        noteWrite()
+        void queries.invalidateQueries({ queryKey: ['space'], refetchType: 'active' })
       },
       () => undefined,
     )
-  }, [stamp, queries])
+  }, [stamp, queries, noteWrite])
   const call = drawing.data?.editor
   const epoch = typeof call?.data['epoch'] === 'string' ? call.data['epoch'] : null
   const canEdit = meta?.toggles.edit.visible !== false
@@ -285,15 +295,11 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   }, [screen, view.isPlaceholderData, processRow, period])
   // 상태 알림 — 같은 지문은 껍데기가 거른다. 새 답마다 넣는다(앞 답과 같은 꼴이라 구조 공유로 같은 객체여도) — 적용 답이 세운
   // 겹침 줄(EQ-17)을 적용 뒤 묶음 답을 거른 채 저장 뒤 꺼진 표지가 닫게(표지는 지문 · id 로 걸러 몇 번 넣어도 같다).
-  // 이 탭의 쓰기(적용 · 저장 · 버리기 — 편집본을 바꾼 답) 앞에 받은 묶음 답은 싣지 않는다 — 질의 열쇠가 바뀌어(배치 편집을 끄고 FAB 으로
+  // 편집본 · 세션을 바꾼 때(이 탭의 적용 · 저장 · 버리기 답, 남의 저장 · 발행을 알아챈 표지 · 다시 세운 편집본) 앞에 받은 묶음 답은 싣지 않는다 — 질의 열쇠가 바뀌어(배치 편집을 끄고 FAB 으로
   // 옮김 등) 캐시의 그 앞 회차 답이 먼저 서면 옛 편집본의 표지(편집 앞 꺼진 EQ-17)가 열린 줄을 「해소」 로 닫고, 곧 온 새 답이 같은
   // 줄을 또 세웠다(반박 B6 — 두 앱 장면 w10-space eq05-c: 지금 앱은 회차마다 그 회차 표지만 내 EQ-17 줄 하나). 쓰기 뒤에 받은
   // 답은 열쇠를 바꿨다 돌아와 캐시로 서도(30초 문턱 안) 그 화면 표지라 싣는다(지금 앱 회차마다 그 화면 표지).
   const viewAnswered = view.dataUpdatedAt
-  const writtenAt = useRef(0)
-  const noteWrite = useCallback(() => {
-    writtenAt.current = Date.now()
-  }, [])
   useEffect(() => {
     if (!screen || view.isPlaceholderData || !viewAnswered) return
     if (viewAnswered < writtenAt.current) return
@@ -368,10 +374,16 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const rebuiltNote = meta?.rebuilt ?? null
   const rebuiltShort = meta?.rebuiltShort ?? null
   const rebuiltDraft = meta?.draftId ?? null
+  const rebuiltSeen = useRef<string | null>(null)
   useEffect(() => {
     if (!rebuiltNote || !rebuiltDraft) return
+    // 다시 세운 편집본을 처음 받은 때 — 그 앞 묶음 답은 옛 편집본 표지다(표지 확인 없이 도면 답이 먼저 알린 길).
+    if (rebuiltSeen.current !== rebuiltDraft) {
+      rebuiltSeen.current = rebuiltDraft
+      noteWrite()
+    }
     notify('warning', 'EQ-05', rebuiltNote, rebuiltShort, rebuiltNoticeId(rebuiltDraft))
-  }, [notify, rebuiltNote, rebuiltShort, rebuiltDraft])
+  }, [notify, noteWrite, rebuiltNote, rebuiltShort, rebuiltDraft])
   const refresh = useCallback(() => queries.invalidateQueries({ queryKey: ['space'], refetchType: 'active' }), [queries])
 
   const forgetFloorDraft = useCallback(() => {

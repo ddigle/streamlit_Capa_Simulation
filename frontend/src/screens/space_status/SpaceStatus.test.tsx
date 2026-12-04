@@ -168,6 +168,8 @@ let viewOverlap = false
 let overlapNow = false
 // 필요 단축 묶음 답의 상태 알림(없으면 빈 목록).
 let shortAlerts: unknown[] = []
+// 묶음 답이 싣는 켜진 겹침 표지(남의 저장 뒤 범위가 바뀐 표지로 갈아 끼운다).
+let overlapAlert: unknown = null
 let holdViews = false
 let heldViews: (() => void)[] = []
 
@@ -220,6 +222,7 @@ beforeEach(() => {
   viewOverlap = false
   overlapNow = false
   shortAlerts = []
+  overlapAlert = null
   holdViews = false
   heldViews = []
   requested = []
@@ -253,7 +256,7 @@ beforeEach(() => {
               },
             }
           : SCREEN_VIEW
-        const overlapView = viewOverlap ? { ...view, screen: { ...view.screen, alerts: [overlapNow ? OVERLAP_ON : OVERLAP_OFF] } } : view
+        const overlapView = viewOverlap ? { ...view, screen: { ...view.screen, alerts: [overlapNow ? (overlapAlert ?? OVERLAP_ON) : OVERLAP_OFF] } } : view
         const answer = () =>
           envelope(short ? { ...SCREEN_VIEW, screen: { ...SCREEN_VIEW.screen, card: { ...SCREEN_VIEW.screen.card, value: SHORT, groups: [] }, layer: LAYER, conditions: CONDITIONS, alerts: shortAlerts } } : overlapView)
         if (holdViews) return new Promise<Response>((resolve) => heldViews.push(() => resolve(answer())))
@@ -744,6 +747,44 @@ describe('Space 현황 화면', () => {
     expect(overlapRows().at(-1)?.resolvedAt).toBeNull()
     // 캐시 답으로 섰다(30초 문턱 안 — 다시 묻지 않음).
     expect(plain()).toBe(before)
+  })
+
+  it('남의 저장으로 표지가 바뀐 뒤에는 그 앞에 받은 다른 열쇠의 캐시 답(옛 범위 표지)을 싣지 않는다 — 새 범위 줄을 닫고 또 세우지 않는다(반박 B6 · 두 앱 장면 b6-a)', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    const overlapRows = () => alertsStore.getState().rows.filter((row) => row.code === 'EQ-17')
+    viewOverlap = true
+    overlapNow = true
+    shortAlerts = [OVERLAP_ON]
+    const { view } = setup()
+    await waitFor(() => expect(overlapRows()).toHaveLength(1))
+    // 필요 단축 열쇠의 답(옛 범위)을 캐시에 남기고 처음 색 기준으로 돌아온다.
+    fireEvent.click(view.getByLabelText(SHORT))
+    await waitFor(() => expect(requested.some((line) => line.includes('/views/space-status') && line.includes('basis='))).toBe(true))
+    fireEvent.click(view.getByLabelText('공정구분'))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+    expect(overlapRows()).toHaveLength(1)
+    // 남이 공통을 저장 — 세션 표지 · 겹침 표지의 범위가 바뀐다. 화면 안 누름이 표지를 물어 Space 를 다시 받는다.
+    const moved = { ...OVERLAP_ON, scope: 'eq:S1|R4', fp: 'fp-overlap-2' }
+    overlapAlert = moved
+    shortAlerts = [moved]
+    liveStamp = 'S-2'
+    drawnStamp = 'S-2'
+    fireEvent.pointerDown(view.getByTestId('capa-space-screen'))
+    await waitFor(() => expect(overlapRows()).toHaveLength(2))
+    expect(overlapRows()[0]?.resolvedWhy).toBe('scope')
+    // 필요 단축으로 옮김 — 캐시의 옛 범위 답이 먼저 서도 싣지 않고, 새로 받은 답은 같은 지문이라 줄은 그대로다.
+    fireEvent.click(view.getByLabelText(SHORT))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60))
+    })
+    await waitFor(() => expect(requested.filter((line) => line.includes('/views/space-status') && line.includes('basis=')).length).toBeGreaterThan(1))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+    expect(overlapRows()).toHaveLength(2)
+    expect(overlapRows().at(-1)?.resolvedAt).toBeNull()
   })
 
   it('저장 답이 실은 꺼진 겹침 표지가 앞 줄을 닫아, 묶음 답보다 먼저 온 바로 뒤 적용의 같은 지문 표지도 새 줄로 선다', async () => {
