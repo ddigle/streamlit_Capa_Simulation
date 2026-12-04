@@ -639,9 +639,11 @@
 /* ---------------------------------------------------------------- 표 도구 줄 — 지금 잰 치수(1440 창, B4 내려받기 자리)
    지금 줄은 가로 칸 gap medium(28px) — 구획 글 · 구획 칩 칸 · 비가동 기준 · ④ 보기 · 제품별 소요대수 · 내려받기 칸(남는 폭 · 오른쪽).
    넘치면 내려받기 칸째 다음 줄 오른쪽 끝(1440 창은 넘침 — 표 위 383 ↔ 새 앱 328 이던 것). 칩 사이 3.5px(st.pills gap 0.25rem),
-   고르기 단추 안 여백 3.5px 14px · 줄 높이 1.6, 고르기 · 칩 → 뜻 ⓘ 19.2px(칸 gap small 7px + 빈 캡션 ⓘ 자리 12.2px), 스위치 → 글 3px,
-   글 → ⓘ 5.3px, 내려받기 단추는 아이콘 → 글 7px · 글 → 꺾쇠 1.8px · 오른쪽 7.1px(지금 st.popover 단추 100.5px). 넘친 줄 사이도
-   28px(지금 넘친 내려받기 줄 330.8 = 줄 274.8 + 28 + 28). */
+   고르기 단추 안 여백 3.5px 14px · 줄 높이 1.6, 고르기 · 칩 → 뜻 ⓘ 19.2px(칸 gap small 7px + 빈 캡션 ⓘ 자리 12.2px), 스위치 → 글 7px
+   (st.toggle 라벨 gap 0.5rem — 스위치 1162.2–1190.2 · 글 1197.2, 10차 w10-scr-b rowprobe), 글 → ⓘ 5.3px, 내려받기 단추는 아이콘 → 글 7px ·
+   글 → 꺾쇠 1.8px · 오른쪽 7.1px(지금 st.popover 단추 100.5px). 넘친 줄 사이도 28px(지금 넘친 내려받기 줄 330.8 = 줄 274.8 + 28 + 28).
+   내려받기 칸은 지금 가로 칸의 stretch 칸(flex 1 0 112px · 최소 max-content — Streamlit 가로 칸 stretch 자식은 8rem 바탕)이라 남은 폭이
+   112px 아래면 칸째 다음 줄로 가고, 서면 남은 폭을 채워 단추를 오른쪽 끝에 둔다(문턱 — 지금 1456 · rowsweep). */
 .pcd-tools {
   column-gap: 28px;
   row-gap: 28px;
@@ -660,7 +662,18 @@
   line-height: 1.6;
 }
 .pcd-tools .pcd-toggle {
-  gap: 3px;
+  gap: 7px;
+}
+/* 「분류」 캡션 → 고르기 — 지금 _picker_pair 가로 칸 gap small(1rem 14px — 분류 354 = 캡션 317.5 + 22.5 + 14). ⓘ 를 둔 칸은 gap 7px + ⓘ 왼쪽
+   12.2px 가 지금 gap 14px + 빈 캡션 안 ⓘ 자리 5.3px 와 같은 19.2px. */
+.pcd-tools [data-key='process_detail_split_row'] {
+  gap: 14px;
+}
+.pcd-tools .pcd-downloads {
+  flex: 1 0 112px;
+  justify-content: flex-end;
+  min-width: max-content;
+  margin-left: 0;
 }
 .pcd-tools .pcd-toggle-wrap {
   gap: 5.3px;
