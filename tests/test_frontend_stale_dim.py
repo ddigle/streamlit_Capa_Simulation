@@ -102,6 +102,7 @@ STALE_SCREENS = (
     "screens/required_shortening/qual.tsx",
     "screens/required_shortening/index.tsx",
     "screens/constraint_simulation/index.tsx",
+    "screens/reference_data/index.tsx",
 )
 
 

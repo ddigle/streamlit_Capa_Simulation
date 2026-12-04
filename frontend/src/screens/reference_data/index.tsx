@@ -18,6 +18,7 @@ import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { useOneLine } from '../../ui/oneLine.ts'
+import { staleMark } from '../../ui/stale.ts'
 import { applyReferenceGrid, errorText, SCREEN, useReferenceView, type ReferenceView, type TableInfo } from './api.ts'
 import { GridBook, type LoadedGrid } from './grids.ts'
 import { MultiPick, ProcessDialog } from './pickers.tsx'
@@ -181,6 +182,10 @@ export default function ReferenceData() {
 
   const grid = isTable ? book.get(dataset) : undefined
   const loadError = isTable ? book.error(dataset) : undefined
+  // 다시 읽는 동안(조회기간 · 리비전을 바꿔 그리드를 다시 열거나 화면 값을 다시 받는 동안) 작업 줄 · 그리드를 0.3초 뒤 흐린다 — 지금 앱은
+  // 종류 단추 줄을 새로 그린 뒤 표 계산 동안 작업 줄 · 표 · 상태 줄이 낡음으로 흐린 채 같은 자리에 선다(ui/stale.ts).
+  const heldShown = isTable && !grid && book.isHeld(dataset)
+  const reading = staleMark(view, { isFetching: heldShown, data: heldShown || undefined })
   const processOptions = useMemo(() => (table?.process ?? []).map((option) => String(option.value)), [table])
   const process = useMemo(() => appliedProcesses(shared, processOptions), [shared, processOptions])
   // 바깥 틀 표지(머리 공정 칩 · 탭 깔때기)가 읽는 이 화면 선택지 — 표 정의가 선 때 적는다(지금 note_drawn).
@@ -281,6 +286,7 @@ export default function ReferenceData() {
       {isTable && table && !error ? (
         <TableArea
           key={dataset}
+          stale={reading}
           table={table}
           grid={grid}
           loadError={loadError}
@@ -298,12 +304,19 @@ export default function ReferenceData() {
       {!error
         ? book.all().map((item) => (
             <Activity key={`${item.table}:${item.mount}`} mode={isTable && item.table === dataset ? 'visible' : 'hidden'}>
-              <GridHost item={item} table={book.info(item.table)} shared={shared} oneLine={item.table === dataset ? oneLine : undefined} />
+              <GridHost
+                item={item}
+                table={book.info(item.table)}
+                shared={shared}
+                oneLine={item.table === dataset ? oneLine : undefined}
+                stale={item.table === dataset ? reading : undefined}
+                held={book.stale(item)}
+              />
             </Activity>
           ))
         : null}
       {!isTable && !error && stepData ? (
-        <div className="capa-reference-steps" data-key="reference_view">
+        <div className="capa-reference-steps" data-key="reference_view" data-stale={staleMark(view)}>
           {stepsEmpty ? (
             <p className="capa-caption capa-caption-help" title={stepsEmpty.help}>
               {stepsEmpty.items[0]}
@@ -377,6 +390,7 @@ export default function ReferenceData() {
 }
 
 function TableArea(props: {
+  stale: 'true' | undefined
   table: TableInfo
   grid: LoadedGrid | undefined
   loadError: string | undefined
@@ -394,7 +408,7 @@ function TableArea(props: {
   const pendingCells = counts?.cells ?? 0
   const outside = grid && pendingCells ? outsideCount(grid, props.process) : 0
   return (
-    <div className="capa-reference-actions" data-key="reference_actions">
+    <div className="capa-reference-actions" data-key="reference_actions" data-stale={props.stale} aria-busy={props.stale ? true : undefined}>
       {props.ratioEmpty ? (
         <p className="capa-caption capa-caption-help" title={props.ratioEmpty.help}>
           {props.ratioEmpty.items[0]}
@@ -455,7 +469,16 @@ function TableArea(props: {
   )
 }
 
-function GridHost(props: { item: LoadedGrid; table: TableInfo | null; shared: readonly string[]; oneLine: CSSProperties | undefined }) {
+function GridHost(props: {
+  item: LoadedGrid
+  table: TableInfo | null
+  shared: readonly string[]
+  oneLine: CSSProperties | undefined
+  /** 다시 읽는 동안 흐림 표지(보이는 표만). */
+  stale: 'true' | undefined
+  /** 다시 여는 동안 남긴 앞 그리드 — 흐린 채 두고 누름 · 입력은 받지 않는다(그 보내기 장치는 앞 기간 편집본을 겨눈다). */
+  held: boolean
+}) {
   const { item, table } = props
   const process = useMemo(
     () => appliedProcesses(props.shared, (table?.process ?? []).map((option) => String(option.value))),
@@ -475,7 +498,14 @@ function GridHost(props: { item: LoadedGrid; table: TableInfo | null; shared: re
   const filtered = visible !== null && visible.length !== item.store.rows
   const scope = table?.scope ? `${table.scope}${filtered && visible ? fill(table.texts.scopeFiltered, { n: visible.length }) : ''}` : null
   return (
-    <div className="capa-reference-grid" data-key="reference_grid_box" data-one-line={props.oneLine ? true : undefined} style={props.oneLine}>
+    <div
+      className="capa-reference-grid"
+      data-key="reference_grid_box"
+      data-one-line={props.oneLine ? true : undefined}
+      style={props.oneLine}
+      data-stale={props.stale}
+      inert={props.held || undefined}
+    >
       <EditGrid
         store={item.store}
         sender={item.sender}

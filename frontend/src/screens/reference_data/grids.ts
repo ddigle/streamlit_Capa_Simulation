@@ -1,6 +1,8 @@
 // Purpose: 기준 정보 편집 표 책 — 표마다 서버 편집본(번호) · 표 저장소 · 보내기 장치를 하나씩 든다(표마다 그리드를 따로 살려 둔다 — screens-edit 4장 ⑨.
 // 지금은 한 마운트에 표를 바꿔 실었지만 React 에서는 표마다 보기 상태가 남는다). 고른 리비전 · 조회기간이
-// 바뀌면 모두 버리고 다시 연다(서버도 그 기간 편집본을 따로 든다). 종류 단추 점(적용하지 않은 편집)은 보내기 장치의 고친 칸 수다.
+// 바뀌면 모두 버리고 다시 연다(서버도 그 기간 편집본을 따로 든다). 다시 여는 동안 보이던 그리드는 「앞 그리드」 로 남겨 화면이 흐리게
+// 둔다(지금 앱 낡음 — 회차 동안 앞 표가 흐린 채 같은 자리에 선다) — 그 표의 새 그리드가 서거나 못 열면 걷는다. 종류 단추 점(적용하지 않은
+// 편집)은 보내기 장치의 고친 칸 수다.
 import { OpSender, type Counts } from '../../grid/history/sender.ts'
 import { draftTransport } from '../../grid/model/server.ts'
 import { GridStore, type GridShell } from '../../grid/model/store.ts'
@@ -36,6 +38,8 @@ function sameShape(a: GridShell, b: GridShell): boolean {
 
 export class GridBook {
   private grids = new Map<string, LoadedGrid>()
+  /** 다시 여는 동안 흐리게 남기는 앞 그리드(표마다) — 편집 · 적용은 받지 않는다(보내기 장치는 앞 기간 편집본을 겨눈다). */
+  private held = new Map<string, LoadedGrid>()
   private loading = new Map<string, Promise<LoadedGrid | null>>()
   private errors = new Map<string, string>()
   private listeners = new Set<Listener>()
@@ -73,6 +77,7 @@ export class GridBook {
     this.sourceKey = key
     for (const off of this.senderOff.values()) off()
     this.senderOff.clear()
+    for (const [table, grid] of this.grids) this.held.set(table, grid)
     this.grids.clear()
     this.loading.clear()
     this.errors.clear()
@@ -87,8 +92,19 @@ export class GridBook {
     return this.errors.get(table)
   }
 
+  /** 세운 그리드 — 새로 연 것과, 아직 새 그리드가 서지 않은 표의 앞 그리드. */
   all(): LoadedGrid[] {
-    return [...this.grids.values()]
+    return [...this.grids.values(), ...[...this.held.values()].filter((grid) => !this.grids.has(grid.table))]
+  }
+
+  /** 그 표가 다시 여는 동안 앞 그리드를 흐리게 남겼나. */
+  isHeld(table: string): boolean {
+    return !this.grids.has(table) && this.held.has(table)
+  }
+
+  /** 그 그리드가 남긴 앞 그리드인가(새로 연 것이 아님). */
+  stale(grid: LoadedGrid): boolean {
+    return this.held.get(grid.table) === grid && this.grids.get(grid.table) !== grid
   }
 
   /** 적용하지 않은 편집이 있는 표(종류 단추 점). */
@@ -110,6 +126,8 @@ export class GridBook {
     this.senderOff.set(grid.table, grid.sender.subscribe(() => this.touch()))
     this.grids.set(grid.table, grid)
     this.errors.delete(grid.table)
+    // 새 그리드가 섰으면 앞 그리드는 모두 걷는다 — 숨은 표의 앞 그리드도(다시 고르면 그 표를 새로 연다).
+    this.held.clear()
     this.touch()
   }
 
@@ -126,11 +144,13 @@ export class GridBook {
         if (state.notes?.length) onNotes?.(state.notes)
         const grid = loadedFrom(table, state)
         if (grid) this.hold(grid)
+        else if (this.held.delete(table)) this.touch()
         return grid
       })
       .catch((error: unknown) => {
         if (key === this.sourceKey) {
           this.errors.set(table, error instanceof Error && 'detail' in error && typeof error.detail === 'string' ? error.detail : failed)
+          this.held.delete(table)
           this.touch()
         }
         return null
@@ -161,6 +181,7 @@ export class GridBook {
     this.senderOff.get(table)?.()
     this.senderOff.delete(table)
     this.grids.delete(table)
+    this.held.delete(table)
     this.loading.delete(table)
     this.touch()
   }
