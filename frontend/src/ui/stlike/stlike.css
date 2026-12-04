@@ -379,29 +379,15 @@
   font-size: var(--st-font-sizes-sm);
   font-weight: var(--st-base-font-weight);
 }
-.stl-expander {
-  border: 1px solid var(--st-border-color);
-  border-radius: var(--st-base-radius);
-}
-.stl-expander-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 10px 14px;
-  border: 0;
-  background: transparent;
-  color: var(--st-text-color);
-  font: inherit;
-  font-size: var(--st-font-sizes-sm);
-  text-align: left;
-  cursor: pointer;
-}
-.stl-expander-head:hover {
-  color: var(--st-primary-color);
-}
+/* 펼침 상자(st.expander) — 상자 · 머리는 공용 .capa-exp · .capa-exp-head(styles/screens.css), 본문은 지금 stExpanderDetails 안쪽 1rem. */
 .stl-expander-body {
-  padding: 4px 14px 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--capa-block-gap);
+  padding: 1rem;
+}
+.stl-expander-body[hidden] {
+  display: none;
 }
 
 /* ---------------------------------------------------------------- 배지 · 지표 · 탭 줄 · 자리 알림 · 진행 */

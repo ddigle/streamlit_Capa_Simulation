@@ -2,6 +2,7 @@
 // 색 · 둥글기 · 글꼴은 토큰 변수만 쓴다(결정 9 — 모습은 그대로).
 // 잠긴 단추의 까닭 풍선은 잠긴 동안만 단다(설계 규칙 UI-INP-07) — 단추를 감싼 칸이 마우스 · 키보드 초점을 받는다.
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
+import { ExpanderHeadParts } from '../ExpanderHead.tsx'
 import { Icon } from '../Icon.tsx'
 import { MODAL_PROPS, useModal, usePopoverDismiss } from '../modal.ts'
 import { Help as TipHelp, TipBubble, useTip } from '../Tip.tsx'
@@ -411,16 +412,17 @@ export function Expander(props: {
 }) {
   const bodyId = useId()
   return (
-    <section className="stl-expander" data-key={props.name} data-open={props.open || undefined}>
+    // 지금 st.expander 와 같은 한 벌 — 상자 · 머리(왼쪽 세모 · 33px · 마우스 올림 바탕 · 펼치면 아래 모서리 각짐)는 공용 .capa-exp ·
+    // .capa-exp-head(styles/screens.css), 본문은 안쪽 1rem.
+    <section className="stl-expander capa-exp" data-key={props.name} data-open={props.open || undefined}>
       <button
         type="button"
-        className="stl-expander-head"
+        className="stl-expander-head capa-exp-head"
         aria-expanded={props.open}
         aria-controls={bodyId}
         onClick={() => props.onToggle(!props.open)}
       >
-        <span>{props.label}</span>
-        <Icon name={props.open ? 'expand_less' : 'expand_more'} />
+        <ExpanderHeadParts open={props.open} label={props.label} />
       </button>
       <div className="stl-expander-body" id={bodyId} hidden={!props.open}>
         {props.children}
