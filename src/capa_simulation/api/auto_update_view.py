@@ -240,9 +240,10 @@ def settings_payload(settings: Any) -> dict[str, Any]:
         },
         "helps": {
             **SETTINGS_HELPS,
+            # 지금 st.toggle(help=) 글 그대로(Markdown — 환경변수는 `코드`).
             "enabled": (
                 "켜 두면 매일 확인 시각에 새 코드를 받아 등록·판정하고 공식버전으로 지정합니다. "
-                f"실행 줄에 {ENV_VAR}=1 이 있는 앱에서만 돕니다."
+                f"실행 줄에 `{ENV_VAR}=1` 이 있는 앱에서만 돕니다."
             ),
         },
     }

@@ -85,6 +85,31 @@ def test_the_tab_serves_status_settings_history_and_the_scheduler_alerts(host: A
     assert data["history"]["runs_caption"] == "최근 30회차까지 · 최근 것이 위"
 
 
+def test_the_enabled_help_is_the_tab_toggle_help(host: Any) -> None:
+    """「자동 갱신 켜기」 ⓘ 풍선 글은 지금 탭 st.toggle(help=) 글 그대로다(Markdown — 환경변수는
+    `코드` 로 보인다 — 두 앱 풍선 장면 w10-scr-a tips-a1 의 <code> 하나)."""
+    import ast
+    import inspect
+
+    from capa_simulation.components import auto_official_update_tab as tab
+
+    calls = [
+        node
+        for node in ast.walk(ast.parse(inspect.getsource(tab)))
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "toggle"
+        and node.args
+        and isinstance(node.args[0], ast.Constant)
+        and node.args[0].value == "자동 갱신 켜기"
+    ]
+    assert len(calls) == 1
+    shown = next(item.value for item in calls[0].keywords if item.arg == "help")
+    expected = eval(compile(ast.Expression(shown), "help", "eval"), vars(tab))  # noqa: S307
+    served = _get(host, TAB)[1]["data"]["settings"]["helps"]["enabled"]
+    assert served == expected and "`" in served
+
+
 def test_the_settings_save_follows_the_seen_version_and_refuses_a_stale_one(host: Any) -> None:
     data = _get(host, TAB)[1]["data"]["settings"]
     version = data["version"]
