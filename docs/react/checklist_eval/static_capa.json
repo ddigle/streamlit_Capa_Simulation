@@ -173,11 +173,11 @@
   },
   {
    "owner": "static_capa",
-   "evidence": "같은 함수",
+   "evidence": "같은 함수 · w10-tables c1-static",
    "id": "test_static_capa_layout::test_the_tables_hand_the_original_process_and_the_raw_rate_to_the_toolbar_csv",
    "confidence": "중",
    "verdict": "통과",
-   "note": "통과(동등) — 칸 값은 원본 공정 · 원값 확보율, 글만 표시명(지문 strict · display 같음), CSV 「Pre B/D」 · 0.96… 원값",
+   "note": "통과(동등) — 칸 값은 원본 공정 · 원값 확보율, 글만 표시명(지문 strict · display 같음), CSV 「Pre B/D」 · 0.96… 원값 · 10차 tables: 막대 CSV 가 표 CSV 창구로 화면 정렬 차례를 따른다 — 정렬 없음 · 「공정」 · 「확보율」 오름 · 내림 다섯 파일이 지금 앱과 바이트 같음(w10-tables c1-static · c9-scan, 앞 판은 정렬 넷 다름)",
    "sentence": "화면은 표시명, 파일은 원본이다(UI-DAT-10 · 2026-11-06 사용자 답). 프레임은 원본 공정을 들고 칸이 글자만 표시명으로 그린다 — 칸은 읽기 전용이다. 막대 끝은 표마다 정해져 그 표의 어느 값도 "
   },
   {

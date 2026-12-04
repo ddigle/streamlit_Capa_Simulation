@@ -2218,11 +2218,11 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "머리 없는 브라우저(worklog/react-trial/rs-scenario-mgmt/browse_scenario.py)",
+   "evidence": "머리 없는 브라우저(worklog/react-trial/rs-scenario-mgmt/browse_scenario.py) · w10-tables c5-check",
    "id": "test_scenario_input_check::test_rows_open_in_place_and_the_wide_view_opens_on_the_page_host",
    "confidence": "하",
    "verdict": "통과",
-   "note": "행 보기 → 앞 행 · 「앞 n행 · 전체 m행」 · 넓게 보기(large 팝업) · CSV",
+   "note": "행 보기 → 앞 행 · 「앞 n행 · 전체 m행」 · 넓게 보기(large 팝업) · CSV · 10차 tables: 앞 행 표가 공용 읽기 표(막대 칸 보이기 · CSV · 찾기 · 전체 화면, 칸 자동 폭) — 막대 단추 · 첫 묶음 CSV 바이트 같음, 부제 아래 → 표 위 28.0 ↔ 28.1px(w10-tables c5-check)",
    "sentence": "「행 보기」 는 앞 칸 · 앞 행과 「앞 n행 · 전체 m행」 · 넓게 보기 · CSV 를 펼친다. 「넓게 보기」 는 화면 팝업 호스트 하나로 열리고, 그 칸이 그 단추를 그리는 동안 남는다."
   },
   {

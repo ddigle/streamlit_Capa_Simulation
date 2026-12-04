@@ -240,7 +240,7 @@
    "id": "test_qual_deadline_calculator::test_the_month_editor_keeps_room_for_its_toolbar_below_the_today_field",
    "confidence": "중",
    "verdict": "장치",
-   "note": "새 판 편집표에는 표 도구 막대가 없다(띄움 8px 만 둠) — 덮을 막대가 없다",
+   "note": "새 판 편집표에는 표 도구 막대가 없다(띄움 8px 만 둠) — 덮을 막대가 없다 · 10차 tables: 「장치」 그대로(편집표 막대는 편집 그리드 몫) — 띄움을 28px 로 고쳐 「오늘」 줄 아래 → 월 편집표 위가 지금과 같은 52px(두 앱 잰 값 — w10-tables d2 · c10-bq, 앞 판 32)",
    "sentence": "월 편집표 바로 앞에 띄움이 있다 — 표 위로 솟는 도구 막대가 「오늘」 칸을 덮지 않게."
   },
   {
@@ -294,7 +294,7 @@
    "id": "test_qual_deadline_calculator::test_the_unit_table_gives_the_memo_room_and_fits_the_side_by_side_results_box",
    "confidence": "중",
    "verdict": "통과",
-   "note": "칸마다 폭(메모 250) · 나란히 설 때 결과 칸 914 ≥ 표 716",
+   "note": "칸마다 폭(메모 250) · 나란히 설 때 결과 칸 914 ≥ 표 716 · 10차 tables: 결과 두 표가 공용 읽기 표(막대 칸 보이기 · CSV · 찾기, 팝업이라 전체 화면 없음) — 칸 선이 지금과 2px 안(붙박이 「호기」 80 그대로, 나머지 다섯 칸이 남는 폭을 고루 — c7-qual), 두 표 CSV 바이트 같음(c6-qual)",
    "sentence": "호기별 표 칸마다 폭이 있고 `메모` 칸이 원본 메모 한 가지를 다 담는다(폭을 주지 않으면 머리 글 폭에 고른 몫만 붙어 1600px 창에서 90px 안팎으로 잘렸다). 결과 칸이 옆에 설 때의 가장 좁은 폭은 이 표를 가로 넘김 없이 담는 폭이다."
   },
   {
