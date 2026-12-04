@@ -3,6 +3,7 @@
 // 모든 달 몫이 한 응답에 오고, 지금 보는 달 표지는 그림 밖 덧칠이다(지금 앱 selected_month_style 과 같은 까닭).
 import type { Theme } from '../../charts/types.ts'
 import { sourceText } from '../../state/draftSource.ts'
+import type { HomeToggles } from '../../state/home.ts'
 
 export const SCREEN = 'process_capa_detail'
 export const TITLE = '공정 Capa 상세'
@@ -81,13 +82,62 @@ export function askFromSearch(search: string): Ask | null {
   return ask
 }
 
+/** HOME 토글 → 질의 이름(서버 _home_flags · h_past — 지금 home_view_flags 가 읽는 HOME 세션 칸). */
+export const HOME_FLAG_PARAMS = {
+  h_exec: 'home_show_execution',
+  h_adv: 'home_show_advance',
+  h_edp: 'home_preference_include_edp',
+  h_past: 'home_preference_include_past',
+} as const satisfies Record<string, keyof HomeToggles>
+
+function numberText(value: unknown): string | null {
+  return typeof value === 'number' && Number.isFinite(value) ? String(value) : null
+}
+
+/** HOME 칸으로 온 길의 라우터 상태(HomeBoard — homeCell · homeToggles · homeSection) → 질의 h_*(지금 ProcessDetailRequest 칸 —
+ *  구획 · 표시 확보율 · 원 확보율 · 가용 · 소요 · 확보율 보정 · 누른 그때의 토글). HOME 칸 길이 아니면 undefined. */
+export function homeAsk(state: unknown): Record<string, string> | undefined {
+  if (!state || typeof state !== 'object') return undefined
+  const { homeCell, homeToggles, homeSection } = state as { homeCell?: unknown; homeToggles?: unknown; homeSection?: unknown }
+  if (!homeCell || typeof homeCell !== 'object') return undefined
+  const cell = homeCell as Record<string, unknown>
+  const out: Record<string, string> = {}
+  if (typeof homeSection === 'string' && homeSection) out.h_section = homeSection
+  const fields: [string, unknown][] = [
+    ['h_rate', cell.displayedRate],
+    ['h_raw', cell.rawRate],
+    ['h_avail', cell.available],
+    ['h_req', cell.required],
+    ['h_delta', cell.executionDelta],
+  ]
+  for (const [name, value] of fields) {
+    const text = numberText(value)
+    if (text !== null) out[name] = text
+  }
+  if (homeToggles && typeof homeToggles === 'object') {
+    const toggles = homeToggles as Record<string, unknown>
+    for (const [name, key] of Object.entries(HOME_FLAG_PARAMS)) {
+      if (typeof toggles[key] === 'boolean') out[name] = toggles[key] ? '1' : '0'
+    }
+  }
+  return out
+}
+
 export function clampPercent(value: number): number {
   if (!Number.isFinite(value)) return 100
   return Math.max(UPEH_MIN, Math.min(UPEH_MAX, Math.trunc(value)))
 }
 
-/** 창구 질의 — 조회기간(`from` · `to`) · 리비전 · 테마 · 무엇을 열지 · 보기 조건 · UPEH 가정. */
-export function viewSearch(source: Source, ask: Ask | null, view: ViewState, upeh: Upeh, theme: Theme): URLSearchParams {
+/** 창구 질의 — 조회기간(`from` · `to`) · 리비전 · 테마 · 무엇을 열지 · 보기 조건 · UPEH 가정 · HOME 토글(HOME 칸으로 왔으면 누른
+ *  그때의 값, 아니면 지금 HOME 토글 — 지금 home_view_flags · HOME 표시 확보율 줄). */
+export function viewSearch(
+  source: Source,
+  ask: Ask | null,
+  view: ViewState,
+  upeh: Upeh,
+  theme: Theme,
+  home?: Readonly<Partial<HomeToggles>>,
+): URLSearchParams {
   const params = new URLSearchParams()
   if (source.revision) params.set('source', sourceText(source.revision))
   if (source.period) {
@@ -101,6 +151,12 @@ export function viewSearch(source: Source, ask: Ask | null, view: ViewState, upe
   if (ask?.entry) params.set('entry', ask.entry)
   for (const [name, value] of Object.entries(ask?.card ?? {})) params.set(name, value)
   for (const [name, value] of Object.entries(ask?.home ?? {})) params.set(name, value)
+  if (home) {
+    for (const [name, key] of Object.entries(HOME_FLAG_PARAMS)) {
+      const value = home[key]
+      if (!params.has(name) && typeof value === 'boolean') params.set(name, value ? '1' : '0')
+    }
+  }
   const collapsed = SECTION_IDS.filter((section) => !view.opened.includes(section))
   if (collapsed.length) params.set('collapsed', collapsed.join(','))
   if (view.basis !== DEFAULT_VIEW.basis) params.set('basis', view.basis)

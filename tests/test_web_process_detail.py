@@ -403,6 +403,27 @@ def test_an_entry_road_reopens_its_section_and_draws_its_band(
         assert bands == {"origin": None, "card": None}
 
 
+@pytest.mark.parametrize(
+    ("slug", "name"),
+    [("lob", "Capa LOB 현황"), ("key_process", "주요공정 확보율"), ("bottleneck", "상세 B/N 공정")],
+)
+def test_the_home_figure_name_reads_as_the_page_section(host: Any, slug: str, name: str) -> None:
+    """HOME 칸 길은 누른 그림 이름(h_section — lob · key_process · bottleneck)을 싣고, 출처
+    띠는 지금 open_clicked_home_cell 이 그림마다 넘기는 구획 이름(HOME_*_SECTION)으로 선다 —
+    「HOME <구획> · YY.MM 칸에서 열었습니다」."""
+    from capa_simulation.process_detail_state import (
+        HOME_BOTTLENECK_SECTION,
+        HOME_KEY_PROCESS_SECTION,
+        HOME_LOB_SECTION,
+    )
+
+    assert name in (HOME_LOB_SECTION, HOME_KEY_PROCESS_SECTION, HOME_BOTTLENECK_SECTION)
+    process = _blocks(host)["entry"]["process"]
+    home = f"&h_rate=1.05&h_raw=1.0&h_section={slug}"
+    blocks = _blocks(host, f"?process={process}&month=&entry=home{home}")
+    assert blocks["bands"]["origin"]["text"].startswith(f"HOME {name} · ")
+
+
 def test_plain_drops_only_the_markdown_escapes() -> None:
     from capa_simulation.components.literal_markdown import literal_markdown, quoted
 

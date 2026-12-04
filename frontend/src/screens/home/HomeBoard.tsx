@@ -49,12 +49,15 @@ export function StatusLegend() {
 
 /** 공정 Capa 상세로 옮긴다 — 주소를 바꾸고 바깥 틀의 뒤로 · 앞으로 처리기를 그대로 탄다. 탭 상한은 옮기기 **전에** 본다(지금
  *  page_tabs — 상한이면 TAB-01 만 내고 주소를 쌓지 않는다, 브라우저 기록이 그 화면에 갇히지 않게). 누른 칸의 나머지 값(확보율 · 가용 ·
- *  소요 · 보정)과 그때 토글 셋은 라우터 상태로 넘긴다. */
-function openProcessDetail(press: ChartPress, toggles: Record<string, boolean>): void {
+ *  소요 · 보정) · 그때 토글 셋 · 누른 그림(구획 — 지금 open_clicked_home_cell 의 section)은 라우터 상태로 넘긴다. */
+/** 누른 그림 — 공정 Capa 상세 서버가 출처 띠 구획 이름(HOME_LOB_SECTION 등)으로 읽는다(h_section). */
+export type HomeSection = 'lob' | 'key_process' | 'bottleneck'
+
+function openProcessDetail(press: ChartPress, toggles: Record<string, boolean>, section: HomeSection): void {
   if (!press.link) return
   if (!mayOpen('process_capa_detail')) return
   const href = processDetailHref(press.link)
-  window.history.pushState({ homeCell: press.link, homeToggles: toggles, from: 'home' }, '', href)
+  window.history.pushState({ homeCell: press.link, homeToggles: toggles, homeSection: section, from: 'home' }, '', href)
   window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
 }
 
@@ -172,7 +175,7 @@ export function HomeBoard(props: {
   const { layout, sections, figures } = props
   const width = props.monthLabels.length * layout.month_width
   const band: CSSProperties = { height: layout.title_band }
-  const press = (event: ChartPress) => openProcessDetail(event, props.toggles)
+  const press = (section: HomeSection) => (event: ChartPress) => openProcessDetail(event, props.toggles, section)
   // 라벨 칸은 px 로 못박고 월 칸이 나머지를 가진다(scroll_shell.split_scroll_columns_style) — 좁은 창에서도 월 칸이 가로로 스크롤한다.
   const grid: CSSProperties = {
     gridTemplateColumns: `${layout.label_width}px minmax(0, 1fr)`,
@@ -198,13 +201,13 @@ export function HomeBoard(props: {
           <PlotlyFigure figure={figures.bnLabels ?? null} label={`${sections.bottleneck} 라벨`} />
         </div>
         <MonthScroller layout={layout} width={width} leading={props.leadingPast}>
-          <PlotlyFigure figure={figures.lobMonths ?? null} label={`${sections.lob} 월`} onPress={press} />
+          <PlotlyFigure figure={figures.lobMonths ?? null} label={`${sections.lob} 월`} onPress={press('lob')} />
           <div className="capa-home-spacer" data-key="plan_detail_title_spacer" style={band} />
           <PlotlyFigure figure={figures.planMonths ?? null} label={`${sections.plan_detail} 월`} />
           <div className="capa-home-spacer" data-key="key_process_title_spacer" style={band} />
-          <PlotlyFigure figure={figures.keyMonths ?? null} label={`${sections.key_process} 월`} onPress={press} />
+          <PlotlyFigure figure={figures.keyMonths ?? null} label={`${sections.key_process} 월`} onPress={press('key_process')} />
           <div className="capa-home-spacer" data-key="bottleneck_title_spacer" style={band} />
-          <PlotlyFigure figure={figures.bnMonths ?? null} label={`${sections.bottleneck} 월`} onPress={press} />
+          <PlotlyFigure figure={figures.bnMonths ?? null} label={`${sections.bottleneck} 월`} onPress={press('bottleneck')} />
         </MonthScroller>
       </div>
     </section>

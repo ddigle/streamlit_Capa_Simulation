@@ -93,6 +93,10 @@ ERROR_CODE: Final = "PD-01"
 ERROR_TEXT: Final = "공정 Capa 상세를 준비하지 못했습니다"
 # 질의 값 꼴.
 _FLAGS: Final = frozenset({"1", "true", "on", "yes"})
+# HOME 칸 출처의 구획(`h_section`) — HOME 은 누른 그림 이름(lob · key_process · bottleneck)을
+# 싣고 이 화면이 지금 구획 이름(process_detail_state.HOME_*_SECTION — 지금 open_clicked_home_cell
+# 이 그림마다 넘기는 이름)으로 읽는다. 모르는 값은 그대로.
+_HOME_SECTION_SLUGS: Final = ("lob", "key_process", "bottleneck")
 
 
 _ESCAPED = re.compile(r"\\([!-/:-@\[-`{-~])")
@@ -152,6 +156,26 @@ def _int_month(raw: str | None, name: str) -> int | None:
 
 def _flag(raw: str | None) -> bool:
     return (raw or "").strip().lower() in _FLAGS
+
+
+def _home_section(raw: str | None) -> str:
+    """HOME 그림 이름 → 출처 띠의 구획 이름(지금 HOME_LOB_SECTION · HOME_KEY_PROCESS_SECTION ·
+    HOME_BOTTLENECK_SECTION)."""
+    from capa_simulation.process_detail_state import (
+        HOME_BOTTLENECK_SECTION,
+        HOME_KEY_PROCESS_SECTION,
+        HOME_LOB_SECTION,
+    )
+
+    text = (raw or "").strip()
+    names = dict(
+        zip(
+            _HOME_SECTION_SLUGS,
+            (HOME_LOB_SECTION, HOME_KEY_PROCESS_SECTION, HOME_BOTTLENECK_SECTION),
+            strict=True,
+        )
+    )
+    return names.get(text, text)
 
 
 def parse_ask(query: Mapping[str, str]) -> Ask:
@@ -504,7 +528,7 @@ def _entry(done: Done, securement_rate: pd.DataFrame, picker: Sequence[Any]) -> 
             process=process,
             month=ask.month,
             source=FROM_HOME,
-            section=str(home.get("h_section", "")),
+            section=_home_section(home.get("h_section")),
             displayed_rate=number("h_rate"),
             raw_rate=number("h_raw"),
             available=number("h_avail"),

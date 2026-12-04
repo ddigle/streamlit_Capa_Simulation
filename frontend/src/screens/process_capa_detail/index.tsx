@@ -15,6 +15,7 @@ import { hrefFor, HOME_SCREEN } from '../../router/router.ts'
 import { mayOpen } from '../../shell/navigate.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
+import { useHome } from '../../state/home.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { FOLLOWERS, sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
@@ -30,6 +31,7 @@ import {
   askFromSearch,
   DEFAULT_UPEH,
   DEFAULT_VIEW,
+  homeAsk,
   initialScroll,
   pressedMonth,
   reopened,
@@ -61,6 +63,13 @@ function currentAddress(): string {
 
 /** 공용 공정 출처 이름(하나 따라감 — 지금 shared_process.FOLLOWERS 의 「공정 Capa 상세」). */
 const FOLLOW_NAME = FOLLOWERS.process_capa_detail?.name ?? TITLE
+
+/** HOME 칸으로 온 길이면 그 칸 값(라우터 상태)을 싣는다 — 지금 전달 칸(ProcessDetailRequest)처럼 출처 띠 · 표시 확보율 식이 선다. */
+function withHome(ask: Ask | null): Ask | null {
+  if (!ask || ask.entry !== 'home') return ask
+  const home = homeAsk(window.history.state)
+  return home ? { ...ask, home } : ask
+}
 
 /** 다른 화면으로 — 탭 상한을 먼저 보고(상한이면 TAB-01 만 · 주소를 쌓지 않음) 주소를 바꾼 뒤 껍데기 뒤로 · 앞으로 귀(popstate)가 그
  *  탭을 연다. */
@@ -183,7 +192,7 @@ export default function ProcessCapaDetail() {
   const resolved = useApp((state) => state.resolved)
   const theme = useDocumentTheme()
   // 방문 값 — 이 화면이 살아 있는 동안(열린 탭)만. 주소 인자로 들어왔으면 그 길.
-  const [ask, setAsk] = useState<Ask | null>(() => askFromSearch(window.location.search))
+  const [ask, setAsk] = useState<Ask | null>(() => withHome(askFromSearch(window.location.search)))
   // 들어온 길(주소 · HOME 칸 · 카드 링크)로 공정이 온 때 — 공용 공정 따라가기보다 들어온 길이 이긴다(지금 follow_single entered).
   // 길마다 한 번만 「들어옴」 으로 센다(handledRoad).
   const [roadKey, setRoadKey] = useState<string | null>(() => (ask?.process ? JSON.stringify(ask) : null))
@@ -195,7 +204,7 @@ export default function ProcessCapaDetail() {
   if (address !== seenAddress) {
     setSeenAddress(address)
     const [path, query = ''] = address.split('?')
-    const road = path?.replace(/\/+$/, '') === `/${SCREEN}` ? askFromSearch(query ? `?${query}` : '') : null
+    const road = path?.replace(/\/+$/, '') === `/${SCREEN}` ? withHome(askFromSearch(query ? `?${query}` : '')) : null
     if (road && JSON.stringify(road) !== JSON.stringify(ask)) {
       if (road.process) setRoadKey(JSON.stringify(road))
       setAsk(road)
@@ -218,13 +227,15 @@ export default function ProcessCapaDetail() {
   const [evidenceOpen, setEvidenceOpen] = useScreenValue(SCREEN, 'evidence.open', false)
   const [upeh, setUpeh] = useScreenValue<Upeh>(UPEH_SCREEN, UPEH_NAME, DEFAULT_UPEH)
 
+  // 지금 HOME 토글 — HOME 표시 확보율 줄(확보율 보정 · 선행 B/O)을 HOME 과 같은 조건으로 짓는다(지금 home_view_flags).
+  const homeToggles = useHome((state) => state.toggles)
   const askKey = JSON.stringify(ask)
   // 탭 편집본 표지(저장 전 적용 편집)가 바뀌면 계산 대상(draft · revision)을 다시 고른다.
   const draft = useDraftMarkText()
   const search = useMemo(
-    () => viewSearch({ revision, period }, ask, view, upeh, theme).toString(),
+    () => viewSearch({ revision, period }, ask, view, upeh, theme, homeToggles).toString(),
     // oxlint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies -- draft 는 viewSearch 가 읽는 표지(계산 대상)다.
-    [revision, period, ask, view, upeh, theme, draft],
+    [revision, period, ask, view, upeh, theme, draft, homeToggles],
   )
   const result = useProcessDetail(search, resolved)
   const blocks = useMemo(() => screenBlocks(result.data), [result.data])

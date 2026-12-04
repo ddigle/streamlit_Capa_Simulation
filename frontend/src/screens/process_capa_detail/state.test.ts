@@ -5,6 +5,7 @@ import {
   clampPercent,
   DEFAULT_UPEH,
   DEFAULT_VIEW,
+  homeAsk,
   initialScroll,
   pressedMonth,
   reopened,
@@ -87,5 +88,36 @@ describe('sections and months', () => {
     expect(clampPercent(79)).toBe(80)
     expect(clampPercent(151)).toBe(150)
     expect(clampPercent(Number.NaN)).toBe(100)
+  })
+})
+
+describe('HOME 칸 길(라우터 상태 → h_*)', () => {
+  const cell = { process: 'Mold', month: 202611, displayedRate: 1.03, rawRate: 0.98, available: 12, required: 11.5, executionDelta: 5 }
+  const toggles = { home_show_execution: true, home_show_advance: false, home_preference_include_edp: false, home_preference_include_past: true }
+
+  it('누른 칸 값 · 그때 토글 · 누른 그림을 지금 ProcessDetailRequest 칸으로 싣는다', () => {
+    expect(homeAsk({ homeCell: cell, homeToggles: toggles, homeSection: 'key_process', from: 'home' })).toEqual({
+      h_section: 'key_process',
+      h_rate: '1.03',
+      h_raw: '0.98',
+      h_avail: '12',
+      h_req: '11.5',
+      h_delta: '5',
+      h_exec: '1',
+      h_adv: '0',
+      h_edp: '0',
+      h_past: '1',
+    })
+    expect(homeAsk(null)).toBeUndefined()
+    expect(homeAsk({ from: 'home' })).toBeUndefined()
+  })
+
+  it('HOME 칸 길이 아니면 지금 HOME 토글을 싣고, 칸 길이면 누른 그때의 값이 이긴다(지금 home_view_flags)', () => {
+    const now = { ...toggles, home_show_execution: false, home_show_advance: true }
+    const plain = viewSearch({ revision: null, period: null }, { process: 'Mold' }, DEFAULT_VIEW, DEFAULT_UPEH, 'light', now)
+    expect([plain.get('h_exec'), plain.get('h_adv'), plain.get('h_edp'), plain.get('h_past')]).toEqual(['0', '1', '0', '1'])
+    const home = homeAsk({ homeCell: cell, homeToggles: toggles, homeSection: 'lob' }) ?? {}
+    const entered = viewSearch({ revision: null, period: null }, { process: 'Mold', month: 202611, entry: 'home', home }, DEFAULT_VIEW, DEFAULT_UPEH, 'light', now)
+    expect([entered.get('h_exec'), entered.get('h_adv'), entered.get('h_section'), entered.get('entry')]).toEqual(['1', '0', 'lob', 'home'])
   })
 })
