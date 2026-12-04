@@ -29,9 +29,11 @@ const PAYLOAD: CutoffPayload = {
 }
 
 const saved: { rows: CutoffRow[]; fingerprint: string }[] = []
+// 장면마다 바꿔 끼우는 창구 답(잠김 장면 — 가정 설비 시나리오).
+let payload: CutoffPayload = PAYLOAD
 vi.mock('./api.ts', async (original) => ({
   ...(await original<typeof import('./api.ts')>()),
-  useCutoff: () => ({ data: PAYLOAD, isError: false }),
+  useCutoff: () => ({ data: payload, isError: false }),
   saveCutoff: (sent: CutoffRow[], fingerprint: string) => {
     saved.push({ rows: sent, fingerprint })
     return Promise.resolve({ saved: true, message: '저장했습니다.' })
@@ -220,6 +222,27 @@ describe('st.data_editor 꼴 표(지금 num_rows="dynamic" — 로컬 편집 꾸
     expect(saved[0]?.fingerprint).toBe('fp')
     expect(saved[0]?.rows[0]).toEqual({ 공정: 'AVI', Cutoff일수: 21.5, 비고: 'DEMO 기준' })
     expect(saved[0]?.rows).toHaveLength(3)
+  })
+})
+
+describe('잠긴 Cut-off 창 맨 표(지금 st.dataframe — 가정 설비 시나리오)', () => {
+  it('읽기 꼴 — 줄 표지 · 끝 줄 · 편집 표지 없이 막대는 칸 보이기 · CSV · 찾기, 잠김 까닭은 ⓘ 공용 풍선', () => {
+    payload = { ...PAYLOAD, locked: '가정 설비 시나리오에서는 Cut-off 를 고치지 않습니다.' }
+    try {
+      view()
+      const table = document.querySelector('[data-testid="equipment_cutoff_table"]') as HTMLElement
+      expect(table.querySelector('.cg-marker')).toBeNull()
+      expect(table.querySelector('[data-testid="cg-append"]')).toBeNull()
+      expect(table.querySelector('.cg-edit-mark')).toBeNull()
+      const bar = table.querySelector('[data-testid="cg-local-bar"]') as HTMLElement
+      expect([...bar.querySelectorAll('button')].map((button) => button.getAttribute('aria-label'))).toEqual(['칸 보이기 · 숨기기', 'CSV 내려받기', '찾기'])
+      const caption = document.querySelector('.capa-caption') as HTMLElement
+      expect(caption.getAttribute('title')).toBeNull()
+      expect(caption.querySelector('button[data-help]')).not.toBeNull()
+      expect(document.querySelector('[data-key="equipment_cutoff_submit_row_v1"]')).toBeNull()
+    } finally {
+      payload = PAYLOAD
+    }
   })
 })
 
