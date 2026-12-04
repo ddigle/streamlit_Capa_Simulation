@@ -1769,9 +1769,9 @@ def no_revision_blocks(database: str, selected: tuple[int, int]) -> dict[str, An
     줄의 `SB-20` 상태 알림이 실린다(`compute` 의 멈춤 갈래와 같은 꼴 — 반박 F1 (4))."""
     from capa_simulation.api.space_editor import open_session
     from capa_simulation.api.static_capa_view import process_labels
-    from capa_simulation.components.equipment_scenario_status import legacy_trace_message
     from capa_simulation.io.reference_cache import NO_OFFICIAL_MESSAGE, NoActiveRevision
     from capa_simulation.page_bootstrap import bootstrap_error_message, stopped_field_value
+    from capa_simulation.persistence.equipment_repository import legacy_trace_message
     from capa_simulation.sidebar_status import NO_PROCESS_MARK
 
     labels = process_labels(database)
