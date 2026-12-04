@@ -1423,7 +1423,7 @@ def stopped_blocks(
 ) -> dict[str, Any]:
     """계산이 멈춘 화면(`home.py:844-889`) — 잠긴 칸 둘 · HM-01 · 카드(칩 · 잠긴 라인 그룹 ·
     토글)."""
-    from capa_simulation.components.data_error_mark import MARK_LABEL
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
     from capa_simulation.components.home_preference import (
         KEY_PROCESS_FIELD_KEY,
         KEY_PROCESS_FIELD_LABEL,
@@ -1467,6 +1467,7 @@ def stopped_blocks(
             "code": "HM-01",
             "message": message,
             "mark": None if state is not None else MARK_LABEL,
+            "next": None if state is not None else MARK_NEXT,
             "line": None if state is None else state.line,
         },
         f"{VIEW}/alerts": {"items": [note]},

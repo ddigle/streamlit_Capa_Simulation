@@ -349,6 +349,8 @@ def stop_message(stop: ShorteningStop) -> str:
 
 def stop_view(loaded: Loaded) -> dict[str, Any] | None:
     """못 칠한 회차의 자리 — 빈 상태(`info`)는 회색 평문 한 줄, 그 밖은 「데이터 Error」 마크."""
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
+
     stop = loaded.stop
     if stop is None:
         return None
@@ -356,7 +358,8 @@ def stop_view(loaded: Loaded) -> dict[str, Any] | None:
         return {"kind": "info", "text": stop.message or ""}
     return {
         "kind": "error",
-        "text": "데이터 Error",
+        "text": MARK_LABEL,
+        "next": MARK_NEXT,
         "goto": None if stop.goto is None else {"title": stop.goto[0], "href": stop.goto[1]},
     }
 

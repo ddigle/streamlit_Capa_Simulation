@@ -508,6 +508,7 @@ def test_a_calculation_stop_marks_all_three_tabs_and_sends_one_st20(
         blocks = body["data"]["blocks"]
         assert blocks["calculation_result/error"]["message"] == message
         assert blocks["calculation_result/error"]["mark"] == "데이터 Error"
+        assert blocks["calculation_result/error"]["next"] == "Alarm 확인 필요"
         [note] = blocks[f"calculation_result@{label}/alerts"]["items"]
         for field in ("code", "kind", "level", "short", "full"):
             assert note.get(field) == expected.get(field), field
@@ -534,6 +535,7 @@ def test_a_required_table_stop_stays_in_its_own_tab(
     _status, body = _json(host, f"{BASE}/required")
     blocks = body["data"]["blocks"]
     assert blocks["calculation_result@소요대수/error"]["mark"] == "데이터 Error"
+    assert blocks["calculation_result@소요대수/error"]["next"] == "Alarm 확인 필요"
     assert "calculation_result/error" not in blocks
     [note] = blocks["calculation_result@소요대수/alerts"]["items"]
     assert note["code"] == "ST-20" and note.get("tab") == "소요대수"
@@ -597,6 +599,7 @@ def test_a_securement_table_stop_keeps_the_process_row_locked(
     _status, body = _json(host, f"{BASE}/securement")
     blocks = body["data"]["blocks"]
     assert blocks["calculation_result@확보율/error"]["mark"] == "데이터 Error"
+    assert blocks["calculation_result@확보율/error"]["next"] == "Alarm 확인 필요"
     [note] = blocks["calculation_result@확보율/alerts"]["items"]
     assert note["code"] == "ST-20" and note.get("tab") == "확보율"
     row = blocks["calculation_result/conditions"]["rows"][2]

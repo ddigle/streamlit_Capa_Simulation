@@ -600,6 +600,7 @@ def grid_open_sync(item: pw.PlanWorkspace, table: str, body: Mapping[str, Any]) 
             stop = view.data_error_note(text, tab=view.YIELD_TAB_NAME)
             return {
                 "stopped": text,
+                "stopMark": view.error_place(text),
                 "alerts": [stop] if dropped is None else [dropped, stop],
                 "ws": _summary(item),
             }
@@ -758,6 +759,7 @@ def _after_change(
     out: dict[str, Any] = {"notice": notice, "ws": _summary(item), "period": list(period)}
     if table == view.YIELD_TABLE and tables.yield_template is None:
         out["stopped"] = view.yield_stop_text(tables.yield_error)
+        out["stopMark"] = view.error_place(out["stopped"])
         return out
     out["grid"] = _grid_state(item, table, tables)
     out.update(_tab_extras(item, table, tables))

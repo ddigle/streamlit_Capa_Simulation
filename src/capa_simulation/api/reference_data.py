@@ -688,7 +688,7 @@ def _stop_message(exc: BaseException) -> str:
 def _stopped(out: dict[str, Any], message: str) -> dict[str, Any]:
     """멈춘 회차 — 자리에는 「데이터 Error」 마크(빈 상태 글이면 회색 한 줄)만, 글은 ST-20 알림으로
     (지금 `data_error_mark.render_data_error` · `place_html`). 표 · 범위 · 공정 칸은 서지 않는다."""
-    from capa_simulation.components.data_error_mark import MARK_LABEL
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
     from capa_simulation.page_bootstrap import empty_state
 
     state = empty_state(message)
@@ -696,6 +696,7 @@ def _stopped(out: dict[str, Any], message: str) -> dict[str, Any]:
         "code": "ST-20",
         "message": message,
         "mark": None if state is not None else MARK_LABEL,
+        "next": None if state is not None else MARK_NEXT,
         "line": None if state is None else state.line,
     }
     out[f"{VIEW}/alerts"] = {"items": [_error_note(message)]}

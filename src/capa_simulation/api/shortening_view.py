@@ -1658,6 +1658,7 @@ def _progress_built(opened: Opened, ask: Ask | None) -> Any:
 def cumulative(opened: Opened, *, total: dict[str, Any] | None) -> dict[str, Any]:
     """머리 띠 · 「누적 진척 설정」 팝업의 값 — 기록 기준(화면 조건과 상관없음)."""
     from capa_simulation.auth import grades
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
     from capa_simulation.components.shortening_cumulative import CUMULATIVE_HELP, CUMULATIVE_TITLE
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
     from capa_simulation.persistence.equipment_cache import load_shortening_progress_log
@@ -1682,6 +1683,8 @@ def cumulative(opened: Opened, *, total: dict[str, Any] | None) -> dict[str, Any
         return {
             **base,
             "error": "누적 진척 기록을 읽지 못했습니다. " + bootstrap_error_message(exc),
+            "mark": MARK_LABEL,
+            "next": MARK_NEXT,
         }
     today = opened.today
     headline = summarize_log(log, today)
@@ -2181,6 +2184,7 @@ def level_field(opened: Opened) -> dict[str, Any]:
 # --------------------------------------------------------------------------- 덩이
 def blocks(opened: Opened, ask: Ask) -> dict[str, Any]:
     """화면 값 묶음 — 지문 등록표 덩이 + 그릴 값."""
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
     from capa_simulation.components.required_shortening_panel import (
         _empty_plan_line,
         _short_processes,
@@ -2200,7 +2204,8 @@ def blocks(opened: Opened, ask: Ask) -> dict[str, Any]:
     if opened.equipment_error is not None:
         out[f"{VIEW}/stop"] = {
             "kind": "error",
-            "mark": "데이터 Error",
+            "mark": MARK_LABEL,
+            "next": MARK_NEXT,
             "line": None,
             "basis": None,
         }
@@ -2243,7 +2248,8 @@ def blocks(opened: Opened, ask: Ask) -> dict[str, Any]:
 
             out[f"{VIEW}/stop"] = {
                 "kind": stop.kind,
-                "mark": "데이터 Error",
+                "mark": MARK_LABEL,
+                "next": MARK_NEXT,
                 "line": None,
                 "basis": basis_line,
                 "goto": None
@@ -2336,6 +2342,7 @@ def progress_branch(
     읽었으면 데이터 Error 마크와 알림만 싣고 거짓(일반 보기로 이어 그린다 — 지금
     `load_selected_baseline`)."""
     from capa_simulation.api import shortening_progress_view as progress
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
     from capa_simulation.components.equipment_scenario_status import shortening_equipment_basis
     from capa_simulation.components.required_shortening_panel import (
         MISSING_BASELINE_LEVEL_HELP,
@@ -2346,7 +2353,7 @@ def progress_branch(
     if chosen is None:
         return False
     if chosen.error is not None:
-        out[f"{VIEW}/progress.error"] = {"mark": "데이터 Error", "text": chosen.error}
+        out[f"{VIEW}/progress.error"] = {"mark": MARK_LABEL, "next": MARK_NEXT}
         notes.append(
             stop_note(opened, chosen.error, "기준선을 읽지 못해 진척 비교를 하지 않았습니다", None)
         )
@@ -2367,7 +2374,8 @@ def progress_branch(
     if chosen.stop is not None:
         out[f"{VIEW}/stop"] = {
             "kind": "error",
-            "mark": "데이터 Error",
+            "mark": MARK_LABEL,
+            "next": MARK_NEXT,
             "line": None,
             "basis": basis_text(opened.today),
             "goto": None,

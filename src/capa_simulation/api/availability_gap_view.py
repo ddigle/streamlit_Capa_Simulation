@@ -315,10 +315,10 @@ def _error_note(message: str, *, text: str | None = None, tab: str = "") -> dict
 
 
 def _error_block(gap: Gap, message: str, *, text: str | None = None, tab: str = "") -> None:
-    from capa_simulation.components.data_error_mark import MARK_LABEL
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
 
     gap.notes.append(_error_note(message, text=text, tab=tab))
-    gap.blocks[f"{GAP}.error"] = {"code": "EQ-09", "mark": MARK_LABEL}
+    gap.blocks[f"{GAP}.error"] = {"code": "EQ-09", "mark": MARK_LABEL, "next": MARK_NEXT}
 
 
 def _line(gap: Gap, text: str, help_text: str | None = None) -> None:

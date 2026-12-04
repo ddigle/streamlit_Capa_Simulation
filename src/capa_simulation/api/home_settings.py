@@ -1163,12 +1163,20 @@ READ_FAILED_TEXT = "HOME 설정을 읽지 못했습니다"
 def read_failure(message: str) -> dict[str, Any]:
     """공용 프로필을 읽지 못한 팝업 — 500 대신 지금 화면 꼴(「데이터 Error」 마크 + `HM-01` 알림 —
     `render_data_error(code="HM-01")`)."""
-    from capa_simulation.components.data_error_mark import MARK_LABEL, data_error_note
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT, data_error_note
 
     note = dict(data_error_note(message, code="HM-01", text=READ_FAILED_TEXT))
     if not note.get("page"):
         note["page"], note["href"] = "HOME", ""
-    return {"error": {"code": "HM-01", "mark": MARK_LABEL, "message": message, "note": note}}
+    return {
+        "error": {
+            "code": "HM-01",
+            "mark": MARK_LABEL,
+            "next": MARK_NEXT,
+            "message": message,
+            "note": note,
+        }
+    }
 
 
 def settings_route(request: Request) -> JSONResponse:

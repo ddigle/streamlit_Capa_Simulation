@@ -200,7 +200,7 @@ def _repository() -> Any:
 def board(query: Mapping[str, Any]) -> dict[str, Any]:
     """화면 값 묶음 한 벌 — 덩이 · 글 줄 · 글 · 할 수 있는 동작."""
     from capa_simulation.auth import grades
-    from capa_simulation.components.data_error_mark import MARK_LABEL, data_error_note
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT, data_error_note
     from capa_simulation.components.voc_draft_keeper import (
         DRAFT_STORAGE_KEY,
         RESTORED_ALERT_CODE,
@@ -244,7 +244,7 @@ def board(query: Mapping[str, Any]) -> dict[str, Any]:
         message = bootstrap_error_message(exc, markdown=False)
         note = data_error_note(message, code=ERROR_CODE, text=ERROR_TEXT)
         blocks[f"{VIEW}/alerts"] = {"items": [dict(note)]}
-        data["error"] = {"code": ERROR_CODE, "mark": MARK_LABEL}
+        data["error"] = {"code": ERROR_CODE, "mark": MARK_LABEL, "next": MARK_NEXT}
         data["blocks"] = blocks
         return data
     visible = filtered_posts(posts, categories, open_only, keyword)

@@ -527,7 +527,7 @@ def test_a_tab_read_failure_carries_ad07_for_that_tab_only(
     """라인 그룹을 못 읽으면 그 탭 표지(AD-07 — 「데이터 Error」 마크 + 「라인 그룹」 탭으로 가는
     알림)만 실리고 다른
     탭 덩이 · 공지는 그대로다(지금 test_a_process_group_read_failure_marks_only_the_opened_tab)."""
-    from capa_simulation.components.data_error_mark import MARK_LABEL
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
     from capa_simulation.persistence import cache
 
     def broken(_path: str) -> Any:
@@ -540,7 +540,7 @@ def test_a_tab_read_failure_carries_ad07_for_that_tab_only(
     failures = blocks["admin_area/tab_errors"]
     assert list(failures) == ["라인 그룹"]
     failure = failures["라인 그룹"]
-    assert (failure["code"], failure["mark"]) == ("AD-07", MARK_LABEL)
+    assert (failure["code"], failure["mark"], failure["next"]) == ("AD-07", MARK_LABEL, MARK_NEXT)
     assert failure["note"]["code"] == "AD-07" and failure["note"]["tab"] == "라인 그룹"
     assert "admin_area/process_group.heading" not in blocks
     assert "admin_area/process_rename" in blocks or any(

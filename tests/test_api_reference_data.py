@@ -191,7 +191,7 @@ def test_a_table_that_cannot_be_built_stops_like_the_current_page(
     앞머리 `try`) — 마크 한 칸 · 알림 하나 · 조회 조건은 적용 기간까지(「공정」 칸 없음)."""
     import importlib
 
-    from capa_simulation.components.data_error_mark import MARK_LABEL, data_error_note
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT, data_error_note
     from capa_simulation.page_bootstrap import bootstrap_error_message
 
     problem = ValueError("RQ_UPEH의 월별 연결 키가 중복되었습니다: [{'공정': 'DEMO'}]")
@@ -212,6 +212,7 @@ def test_a_table_that_cannot_be_built_stops_like_the_current_page(
         "code": "ST-20",
         "message": message,
         "mark": MARK_LABEL,
+        "next": MARK_NEXT,
         "line": None,
     }
     expected = dict(data_error_note(message, code="ST-20"))

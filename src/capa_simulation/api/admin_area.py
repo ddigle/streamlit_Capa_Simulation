@@ -1308,12 +1308,18 @@ def tab_failure(label: str, message: str, *, text: str, with_tab: bool) -> dict[
     `render_data_error(code="AD-07")`). 화면은 열린 탭의 것만 마크를 세우고 알린다(닫힌 탭은 그
     회차에 알리지
     않는다 — UI-NTF-08)."""
-    from capa_simulation.components.data_error_mark import MARK_LABEL, data_error_note
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT, data_error_note
     from capa_simulation.components.state_alerts import tab_name
 
     name = tab_name(label) if with_tab else ""
     note = _note(data_error_note(message, code="AD-07", tab=name, text=text), tab=name)
-    return {"code": "AD-07", "mark": MARK_LABEL, "message": message, "note": note}
+    return {
+        "code": "AD-07",
+        "mark": MARK_LABEL,
+        "next": MARK_NEXT,
+        "message": message,
+        "note": note,
+    }
 
 
 def blocks(database: str) -> dict[str, Any]:

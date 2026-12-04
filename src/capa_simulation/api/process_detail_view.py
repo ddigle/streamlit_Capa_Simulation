@@ -2235,6 +2235,7 @@ def route_factors(done: Done, month: int) -> dict[str, Any]:
     """「경로별 인자」 — `_render_route_factors` 와 같은 표 · 공통 인자 · 제외 경로."""
     import math
 
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
     from capa_simulation.components.process_capa_view import (
         ROUTE_FACTORS_UPEH_HELP,
         ROUTE_FACTORS_UPEH_MARK,
@@ -2272,7 +2273,14 @@ def route_factors(done: Done, month: int) -> dict[str, Any]:
     except (KeyError, ValueError):
         trace = None
     if trace is None:
-        out["error"] = "경로 인자를 읽지 못했습니다."
+        # 지금 `render_data_error("경로 인자를 읽지 못했습니다.", code="PD-01")` — 마크 두 칸만.
+        out.update(
+            {
+                "error": "경로 인자를 읽지 못했습니다.",
+                "mark": MARK_LABEL,
+                "next": MARK_NEXT,
+            }
+        )
         return out
     routes = with_route_load_basis(
         trace.routes.reindex(columns=ROUTE_COLUMNS),

@@ -528,6 +528,7 @@ def test_a_stop_before_the_dates_draws_no_card(host: Any, monkeypatch: pytest.Mo
     assert status == 200
     blocks = body["data"]["blocks"]
     assert blocks["standard_target_capa/error"]["mark"] == "데이터 Error"
+    assert blocks["standard_target_capa/error"]["next"] == "Alarm 확인 필요"
     assert [note["code"] for note in blocks["standard_target_capa/alerts"]["items"]] == ["ST-20"]
     assert "standard_target_capa/card" not in blocks
     assert "card" not in body["data"]["view"] and "dates" not in body["data"]["view"]

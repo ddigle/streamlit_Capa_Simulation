@@ -457,6 +457,20 @@ def data_error_note(message: str, *, tab: str = "") -> dict[str, Any]:
     return dict(note)
 
 
+def error_place(message: str) -> dict[str, Any]:
+    """오류 자리 한 칸(`data_error_mark.place_html` 과 같은 갈래) — 빈 상태 글이면 회색 한
+    줄(`line`), 아니면 「데이터 Error」 마크 두 칸(`mark` · `next`). 오류 글은 알림으로만 간다."""
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
+    from capa_simulation.page_bootstrap import empty_state
+
+    state = empty_state(message)
+    return {
+        "mark": None if state is not None else MARK_LABEL,
+        "next": None if state is not None else MARK_NEXT,
+        "line": None if state is None else state.line,
+    }
+
+
 def locked_yield_csv(locked: pd.DataFrame) -> bytes:
     from capa_simulation.services.load_calculator import (
         YIELD_KEYS,
@@ -741,7 +755,7 @@ def conversion_blocks(
     }
     if done is None:
         out[f"{VIEW}/conditions"] = conditions(base, selected, period=("unavailable", *selected))
-        out[f"{VIEW}/error"] = {"code": ERROR_CODE, "message": error}
+        out[f"{VIEW}/error"] = {"code": ERROR_CODE, "message": error, **error_place(error or "")}
         out[f"{VIEW}/alerts"] = {"items": [data_error_note(error or "", tab="")]}
         return out
     out[f"{VIEW}/conditions"] = conditions(base, selected, period=("applied", done.start, done.end))

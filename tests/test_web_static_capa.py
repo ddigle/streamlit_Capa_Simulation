@@ -494,6 +494,7 @@ def test_a_stop_follows_the_page_flow_and_sends_st20(
     )
     assert blocks["static_capa/error"]["message"] == message
     assert blocks["static_capa/error"]["mark"] == "데이터 Error"
+    assert blocks["static_capa/error"]["next"] == "Alarm 확인 필요"
     assert blocks["static_capa/error"]["line"] is None
     [note] = blocks["static_capa/alerts"]["items"]
     expected = data_error_note(message, code="ST-20")
@@ -523,6 +524,7 @@ def test_a_threshold_read_failure_stops_like_the_page_with_st20(
     message = bootstrap_error_message(ValueError("시험용 판정 기준 오류"))
     assert blocks["static_capa/error"]["message"] == message
     assert blocks["static_capa/error"]["mark"] == "데이터 Error"
+    assert blocks["static_capa/error"]["next"] == "Alarm 확인 필요"
     assert "static_capa/card.threshold" not in blocks
     [note] = blocks["static_capa/alerts"]["items"]
     expected = data_error_note(message, code="ST-20")

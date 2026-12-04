@@ -412,7 +412,7 @@ def plain_text(markdown: str) -> str:
 
 def _error_block(message: str, *, code: str = CODE) -> dict[str, Any]:
     """자리에는 「데이터 Error」 마크(빈 상태 글이면 회색 한 줄)만 — 글은 알림으로만 간다."""
-    from capa_simulation.components.data_error_mark import MARK_LABEL
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
     from capa_simulation.page_bootstrap import empty_state
 
     state = empty_state(message)
@@ -420,6 +420,7 @@ def _error_block(message: str, *, code: str = CODE) -> dict[str, Any]:
         "code": code,
         "message": message,
         "mark": None if state is not None else MARK_LABEL,
+        "next": None if state is not None else MARK_NEXT,
         "line": None if state is None else state.line,
     }
 

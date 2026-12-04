@@ -513,7 +513,7 @@ def no_revision_blocks(database: str, selected: tuple[int, int]) -> dict[str, An
 def _error_block(done: Computed) -> dict[str, Any]:
     """자리에는 「데이터 Error」 마크(빈 상태 글이면 회색 한 줄)만 서고 글은 ST-20 알림으로만
     간다(`data_error_mark.place_html` 과 같다)."""
-    from capa_simulation.components.data_error_mark import MARK_LABEL
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
     from capa_simulation.page_bootstrap import empty_state
 
     state = empty_state(done.error or "")
@@ -522,6 +522,7 @@ def _error_block(done: Computed) -> dict[str, Any]:
         "message": done.error,
         "stage": done.stage,
         "mark": None if state is not None else MARK_LABEL,
+        "next": None if state is not None else MARK_NEXT,
         "line": None if state is None else state.line,
     }
 

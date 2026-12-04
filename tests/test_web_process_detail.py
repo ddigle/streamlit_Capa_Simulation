@@ -128,6 +128,7 @@ def test_the_view_serves_the_screen_blocks_without_a_schedule(host: Any) -> None
     assert blocks["kpis"]["items"][3]["value"] == "일정 없음"
     assert blocks["absent"]["mark"] == "데이터 Error"
     assert blocks["absent"]["next"] == "Alarm 확인 필요"
+    assert blocks["absent"]["next"] == "Alarm 확인 필요"
     codes = [note["code"] for note in blocks["alerts"]["items"]]
     assert codes[0] == "PD-01" and codes[-1] == "PD-04"
     assert "closing" not in blocks
