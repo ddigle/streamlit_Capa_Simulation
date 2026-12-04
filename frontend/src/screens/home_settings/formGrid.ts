@@ -8,6 +8,7 @@ import { parseInput, type Fmt } from '../../grid/core/format.ts'
 import type { GridOp } from '../../grid/core/outbox.ts'
 import { OpSender, type OpsBody, type OpsReply, type Transport } from '../../grid/history/sender.ts'
 import { GridStore, type GridShell, type PatchCell } from '../../grid/model/store.ts'
+import { HEAD_H } from '../../grid/view/EditGrid.tsx'
 
 type Step = { r: number; c: number; before: PatchCell; after: PatchCell }
 
@@ -168,7 +169,7 @@ export function readRows(grid: FormGrid): { rows: (number | null)[][]; bad: numb
   return { rows, bad }
 }
 
-/** 표 높이 — 머리 줄 + 행(30px) + 가로 막대 자리. */
+/** 표 높이 — 머리 줄(HEAD_H — 지금 그리드 32px) + 행(30px) + 가로 막대 자리. */
 export function gridHeight(rows: number): number {
-  return 30 * (rows + 1) + 14
+  return HEAD_H + 30 * rows + 14
 }

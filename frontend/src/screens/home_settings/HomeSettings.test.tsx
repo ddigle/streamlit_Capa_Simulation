@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SettingsData } from './api.ts'
 import { HomeSettingsDialog } from './index.tsx'
+import { gridHeight } from './formGrid.ts'
 import { pastDraft } from './pending.ts'
 import { homeSettingsStore } from './state.ts'
 
@@ -108,6 +109,13 @@ function mount() {
     </QueryClientProvider>,
   )
 }
+
+describe('「HOME 설정」 월별 표 높이', () => {
+  it('머리 줄 32px(편집 표 HEAD_H) + 줄 30px × n + 가로 막대 자리 14px 이다 — 머리를 30 으로 셈하면 2px 모자라 세로로 넘친다', () => {
+    expect(gridHeight(1)).toBe(32 + 30 + 14)
+    expect(gridHeight(2)).toBe(32 + 60 + 14)
+  })
+})
 
 describe('「HOME 설정」 팝업', () => {
   it('다섯 탭을 서버 글로 세우고 고른 탭만 보인다', async () => {
