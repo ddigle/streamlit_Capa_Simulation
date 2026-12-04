@@ -3,6 +3,8 @@
 // 저장 · 다른 화면에서 불러오기)은 다시 알리지 않으므로 옛 리비전 줄이 남는다. 시나리오 줄은 앱 전체 값이라 지금 앱처럼
 // 껍데기 줄(사이드바가 활성 시나리오로 그리는 줄)을 늘 앞세운다. 화면이 다시 읽는 동안(ui/stale.ts 「다시 읽는 중」)은 지금 앱처럼
 // 시나리오 · 조회기간은 껍데기 줄(새 값)로, 화면 줄(공정 · 설비 시나리오 등)은 알린 앞 줄을 그 자리에 남기고, 화면이 흐리라 하면 흐린다.
+// 껍데기 조회기간 줄의 표지는 중립 「선택 · …」 이지만, 지금 앱이 계산 앞에 「✓ 적용 · …」 을 먼저 적는 화면(서버 period_early —
+// resolve_effective_months 를 계산 앞에서 부르는 페이지)은 그 표지로 바꿔 둔다(지금 회차 중 글).
 import type { ConditionRow, Conditions } from '../api/types.ts'
 import type { ReadingRows } from '../ui/stale.ts'
 
@@ -40,6 +42,7 @@ export function shownConditions(
   equipment?: ConditionRow | null,
   common?: CommonRows,
   reading?: ReadingRows | null,
+  early?: ConditionRow['status'],
 ): Conditions | undefined {
   const fresh = noted && noted.revision === revision && samePeriod(noted.period, period) ? noted.conditions : undefined
   const shared = (slug: ConditionRow['slug']): boolean => slug === 'scenario' || slug === 'period'
@@ -52,7 +55,9 @@ export function shownConditions(
   }
   if (!fresh) {
     if (!base || !decl) return undefined
-    const own = base.rows.filter((row) => reads(row.slug))
+    const own = base.rows
+      .filter((row) => reads(row.slug))
+      .map((row) => (row.slug === 'period' && early ? { ...row, status: early } : row))
     // 다시 읽는 동안: 화면이 앞서 알린 화면 줄을 껍데기 줄 뒤 그 자리에 남긴다(앞 회차 줄 — 다 읽으면 화면이 새로 알린다).
     const kept = reading && noted ? noted.conditions.rows.filter((row) => !shared(row.slug) && (!common || reads(row.slug))) : []
     return withEquipment({ ...base, rows: [...own, ...dimmed(kept)] }, equipment, decl)

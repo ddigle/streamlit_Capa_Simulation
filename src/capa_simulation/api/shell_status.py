@@ -55,6 +55,52 @@ def period_status(state: PeriodState, start: int, end: int) -> dict[str, str]:
     return {"text": f"선택 · {month_label(start)}–{month_label(end)}"}
 
 
+# 지금 앱이 계산 앞에 조회기간 ∩ 원천 범위를 정해 「✓ 적용 · …」 을 먼저 적는 화면
+# (`page_bootstrap.resolve_effective_months` 를 계산 앞에서 부르는 페이지) — 화면 id → (표가 든 곳,
+# 원천 표). 활성 시나리오 표(`active["tables"]`) · 유효 기준정보 표(`reference_tables`). 그 화면이
+# 다시 읽는 동안 사이드바 조회기간 줄은 이 글이다(지금 회차 중 글 — 「선택 · …」 이 아님). HOME ·
+# 필요 단축 일정처럼 계산 뒤에 적는 화면은 넣지 않는다(지금 회차 중 「선택 · …」).
+EARLY_PERIOD: Final[dict[str, tuple[Literal["active", "reference"], str]]] = {
+    "calculation_result": ("active", "RQ_REQB"),
+    "static_capa": ("active", "RQ_REQB"),
+    "process_capa_detail": ("active", "RQ_REQB"),
+    "constraint_simulation": ("active", "RQ_REQB"),
+    "standard_target_capa": ("active", "RQ_UPEH"),
+    "reference_data": ("reference", "RQ_UPEH"),
+    "load_conversion": ("reference", "RQ_PKG_PLAN"),
+}
+
+
+def period_early(source: CalcSource | None, selected: tuple[int, int]) -> dict[str, dict[str, str]]:
+    """화면마다 계산 앞 조회기간 줄 표지(`EARLY_PERIOD`) — 고른 조회기간 ∩ 그 원천 표 범위가 있으면
+    「✓ 적용 · 시작–끝」, 없으면 「데이터 없음」(지금 `resolve_effective_months` 의 `show_*`). 계산
+    대상이 없거나 표를 못 읽으면 그 화면은 빼 둔다(중립 꼴 그대로)."""
+    from capa_simulation.services.month_filter import available_month_range
+
+    if source is None:
+        return {}
+    early: dict[str, dict[str, str]] = {}
+    ranges: dict[tuple[str, str], tuple[int, int] | None] = {}
+    for screen, (place, table) in EARLY_PERIOD.items():
+        key = (place, table)
+        if key not in ranges:
+            try:
+                tables = source.active["tables"] if place == "active" else source.reference_tables
+                ranges[key] = available_month_range(tables[table], table)
+            except (KeyError, ValueError, TypeError):
+                ranges[key] = None
+        found = ranges[key]
+        if found is None:
+            continue
+        start, end = max(selected[0], found[0]), min(selected[1], found[1])
+        early[screen] = (
+            period_status("unavailable", start, end)
+            if start > end
+            else period_status("applied", start, end)
+        )
+    return early
+
+
 def conditions(
     source: CalcSource | None,
     selected: tuple[int, int],

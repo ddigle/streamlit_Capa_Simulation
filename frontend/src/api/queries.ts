@@ -50,6 +50,8 @@ export type ShellStatus = ViewData & {
   canon?: string | null
   /** 공용 표시명 프로필(Admin Proc Rename — 정리한 원본 → 표시명). 머리 칩 · 판 · 탭 풍선이 표시명 화면 글자로 적는다. */
   process_labels?: Record<string, string>
+  /** 계산 앞에 조회기간을 정하는 화면(화면 id → 조회기간 줄 표지 「✓ 적용 · …」 · 「데이터 없음」) — 그 화면이 다시 읽는 동안 쓴다. */
+  period_early?: Record<string, ConditionRow['status']>
 }
 
 export type CreditLine = {

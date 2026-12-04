@@ -253,6 +253,8 @@ def shell_status_view(request: Request) -> JSONResponse:
         "equipment": shell_status.equipment_suffix(equipment),
         "equipment_row": shell_status.equipment_row(equipment),
         "conditions": shell_status.conditions(source, selected),
+        # 계산 앞에 조회기간을 정하는 화면이 다시 읽는 동안의 조회기간 줄 표지(「✓ 적용 · …」).
+        "period_early": shell_status.period_early(source, selected),
         "credits": shell_status.credits(),
         # 「정본 아님」 표지의 알림 코드(정본이 아닌 데이터로 뜬 서버만 — 아니면 None).
         "canon": shell_status.canon_code(),

@@ -121,4 +121,17 @@ describe('사이드바 조회 조건 줄', () => {
     ])
     expect(shownConditions(noted, block('검토 · r3', '선택'), decl, 'r3', P, null, undefined, null)?.rows.some((item) => item.stale)).toBe(false)
   })
+
+  it('계산 앞에 조회기간을 정하는 화면은 다시 읽는 동안 껍데기 조회기간 줄 표지를 「✓ 적용 · …」 으로(지금 회차 중 글 — 10차)', () => {
+    const noted: NotedConditions = { conditions: block('검토 · r3', '✓ 적용 · 옛'), revision: 'r3', period: P }
+    const early = { icon: 'check_circle', text: '적용 · 26.12–28.11' }
+    const base = block('검토 · r3', '선택 · 새')
+    const next: readonly [number, number] = [202612, 202811]
+    const shown = shownConditions(noted, base, decl, 'r3', next, null, undefined, 'keep', early)
+    expect(shown?.rows.find((item) => item.slug === 'period')?.status).toEqual(early)
+    // 알린 줄이 맞으면(다 읽음) 화면 줄 그대로 — 계산 앞 표지는 쓰지 않는다.
+    const settled = shownConditions(noted, base, decl, 'r3', P, null, undefined, null, early)
+    expect(settled?.rows[1]?.status).toBeNull()
+    expect(settled?.rows[1]?.value).toBe('✓ 적용 · 옛')
+  })
 })
