@@ -1778,11 +1778,15 @@ a.capa-button {
   }
 }
 
-/* 공정 칩 판 안 단추는 Streamlit 단추가 아니라 지금 알림 칸(그림자 DOM)의 제 단추다 — 공용 단추 치수(R1)를 받지 않는다. */
+/* 공정 칩 판 안 단추는 Streamlit 단추가 아니라 지금 알림 칸(그림자 DOM)의 제 단추다(지금 alert_center.css .pbtn — 0.8125rem · 보통 굵기 ·
+   줄 높이 1.2 · 안쪽 0.35rem 0.75rem · 모서리 8px) — 공용 단추 치수(R1)를 받지 않는다. */
 .capa-chip-pacts .capa-button {
   min-height: auto;
-  padding: 5px 12px;
-  line-height: normal;
+  padding: 0.35rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.2;
 }
 /* ---------------------------------------------------------------- 조회 조건 값 칸 — 공용 공정이 이 화면에 걸림(지금 condition_field accent) */
 /* 테두리를 강조색으로 세우고 두께는 안쪽 1px 그림자로 낸다(테두리 폭을 바꾸면 글이 밀린다). 마우스를 올려도 그대로다. */
@@ -2022,7 +2026,7 @@ a.capa-button {
 .capa-chip-pacts {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 0.5rem;
 }
 /* 좁은 폭 — 맨 위 글 · 없는 공정 글은 점으로, 더 좁으면 낱말도 걷고, 폰 폭에서는 칩을 걷고 Alarm 단추에 주황 점만(지금 칩 규칙). */
 @media (max-width: 1399.98px) {
