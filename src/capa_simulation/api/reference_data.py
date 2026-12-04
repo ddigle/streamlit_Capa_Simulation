@@ -384,14 +384,20 @@ def open_context(
     return _context_of(base, edit, selected)
 
 
-def _context_of(base: CalcSource, edit: ScenarioEdit, selected: tuple[int, int]) -> Context:
+def _context_of(
+    base: CalcSource,
+    edit: ScenarioEdit,
+    selected: tuple[int, int],
+    order_frame: pd.DataFrame | None = None,
+) -> Context:
     from capa_simulation.services.simulation_cache import (
         display_order_digest,
         get_prepared_display_order,
     )
 
     effective, error = _effective(base, selected)
-    order_frame = base.reference_tables["RQ_DISPLAY_ORDER"]
+    if order_frame is None:
+        order_frame = base.reference_tables["RQ_DISPLAY_ORDER"]
     return Context(
         base=base,
         edit=edit,
@@ -958,6 +964,7 @@ def _draft_for(ctx: Context, table: str) -> tuple[grid_drafts.GridDraft, bool]:
             revision_id=ctx.base.revision_id,
             period=ctx.effective,  # type: ignore[arg-type]
             content_token=ctx.edit.content_token,
+            order_digest=ctx.order_digest,
         )
 
     item, made = grid_drafts.BOOK.open(key, f"reference:{table}", build, time.time())
@@ -992,17 +999,36 @@ def _template_stamp(frame: pd.DataFrame) -> str:
 def _resync(ctx: Context, item: grid_drafts.GridDraft, table: str) -> int:
     """편집본이 이 편집 표를 지은 뒤 바뀌었으면(다른 화면 — 생산 계획 가상 제품 등록 — 의 적용)
     지금 `_grid_survivors` 처럼 가른다: 양식 내용이 같으면 초안을 그대로 두고, 다르면 새 양식으로
-    다시 짓고 버린 적용 전 칸 수를 돌려준다. 부르는 쪽이 `item.lock` 을 쥔다."""
-    if item.content_token == ctx.edit.content_token:
+    다시 짓고 버린 적용 전 칸 수를 돌려준다. 공용 표시순서만 바뀌었으면 양식 줄 차례만 새 차례로
+    다시 세운다 — 초안 · 이력은 업무 키라 제 줄에 남고 알리지 않는다(지금 화면은 다음 회차에 새 차례
+    양식 위에 초안을 얹는다 — `test_editor_row_order_guard`). 부르는 쪽이 `item.lock` 을 쥔다."""
+    if item.content_token == ctx.edit.content_token and item.order_digest == ctx.order_digest:
         return 0
     frame = template(ctx, table)
     frame.columns = [str(column) for column in frame.columns]
-    if _template_stamp(frame.reset_index(drop=True)) == _template_stamp(item.template):
+    frame = frame.reset_index(drop=True)
+    if _template_stamp(frame) == _template_stamp(item.template):
         item.content_token = ctx.edit.content_token
+        item.order_digest = ctx.order_digest
+        _reorder(item, table, frame)
         return 0
     cells = int(eg.change_counts(item.draft)[0])
     _refresh(ctx, item, table)
     return cells
+
+
+def _reorder(item: grid_drafts.GridDraft, table: str, frame: pd.DataFrame) -> None:
+    """같은 내용 양식의 줄 차례가 바뀌었으면 양식 · 색인만 새 차례로 바꾼다(차례가 같으면
+    그대로 — 판 번호를 올리지 않는다). 초안 · 이력은 업무 키라 그대로 둔다. 부르는 쪽이
+    `item.lock` 을 쥔다."""
+    spec = grid_spec(table, frame)
+    index = eg.build_index(frame, spec)
+    if index.keys == item.index.keys:
+        return
+    item.spec = spec
+    item.template = frame
+    item.index = index
+    item.rev += 1
 
 
 def other_apply_note(table: str, cells: int) -> dict[str, Any]:
@@ -1045,8 +1071,24 @@ def _linked(draft_id: str) -> tuple[Context, grid_drafts.GridDraft, str]:
     edit = scenario_edits.EDITS.get(edit_id, user=user)
     if edit is None:
         raise ReferenceError(404, "edit_not_found", "그 시나리오 편집본을 찾지 못했습니다.")
-    ctx = _context_of(edit.base, edit, selected)
+    ctx = _context_of(edit.base, edit, selected, _fresh_order(edit.base))
     return ctx, item, table
+
+
+def _fresh_order(base: CalcSource) -> pd.DataFrame:
+    """편집본을 연 뒤 공용 표시순서가 바뀌었을 수 있다 — 편집본 바탕(`edit.base`)은 연 때의
+    표시순서를 든다. 지금 화면은 회차마다 그때 표시순서로 양식을 지으므로 같은 리비전을 다시
+    열어 지금 표시순서를 쓴다(화면 값 묶음 · 다시 열기 — `open_context` — 와 같은 차례). 못
+    열면 바탕 것."""
+    from capa_simulation.api import calc_entry
+
+    try:
+        fresh = calc_entry.open_source(
+            base.database, calc_entry.SourceRef("revision", base.revision_id)
+        )
+    except calc_entry.SourceError:
+        return base.reference_tables["RQ_DISPLAY_ORDER"]
+    return fresh.reference_tables["RQ_DISPLAY_ORDER"]
 
 
 def _error_places(ctx: Context, item: grid_drafts.GridDraft) -> str | None:
@@ -1159,6 +1201,7 @@ def _refresh(ctx: Context, item: grid_drafts.GridDraft, table: str) -> None:
     item.template = frame
     item.index = eg.build_index(frame, item.spec)
     item.content_token = ctx.edit.content_token
+    item.order_digest = ctx.order_digest
     item.draft = None
     item.history = eg.new_history()
     item.rev += 1
@@ -1424,6 +1467,8 @@ def _view(request: Request, dataset: str) -> JSONResponse:
         "edit": {
             "edit_id": ctx.edit.edit_id,
             "content_token": ctx.edit.content_token,
+            # 공용 표시순서 지문 — 바뀌면 화면이 열린 편집 표를 다시 열어 새 차례로 세운다.
+            "order_digest": ctx.order_digest,
             "epoch": ctx.edit.epoch,
             "changed": sorted(ctx.edit.changed),
         },

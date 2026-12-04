@@ -36,7 +36,7 @@ export type RouteChoice = { id: string; text: string; variants: number }
 export type ReferenceView = ViewData & {
   table: TableInfo | null
   step: { texts: Record<string, string> } | null
-  edit: { edit_id: string; content_token: string; epoch: number; changed: string[] } | null
+  edit: { edit_id: string; content_token: string; order_digest?: string; epoch: number; changed: string[] } | null
 }
 
 function sourceParams(source: Source): URLSearchParams {

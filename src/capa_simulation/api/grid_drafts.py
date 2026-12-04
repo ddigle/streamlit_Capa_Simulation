@@ -115,6 +115,9 @@ class GridDraft:
     period: tuple[int, int]
     content_token: str
     draft: eg.DraftState | None = None
+    # 양식을 지은 공용 표시순서 지문 — 차례만 바뀌면 양식 줄 차례만 다시 세운다(초안 · 이력은
+    # 업무 키).
+    order_digest: str = ""
     history: eg.HistoryState = field(default_factory=eg.new_history)
     seen: dict[str, int] = field(default_factory=dict)
     rev: int = 0

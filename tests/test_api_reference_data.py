@@ -471,3 +471,84 @@ def test_applying_one_table_keeps_another_tables_draft_and_a_rule_refusal_keeps_
     assert status == 409 and body["error"] == "refused" and "일수" in body["message"]
     _status, body = _call(app, "GET", f"/grid-drafts/{day['draft_id']}")
     assert body["data"]["counts"]["cells"] == 1, "거부된 초안은 남는다"
+
+
+def _flip_run_rate_order(descending: bool) -> None:
+    """공용 표시순서의 기준 정보 › 효율 범위를 공정 오름차순 · 내림차순 한 줄로 바꾼다(Admin
+    직접 편집 저장 길 — 지금 `_render_direct_editor`)."""
+    from capa_simulation.api import admin_area
+    from capa_simulation.persistence.cache import load_global_display_order
+    from capa_simulation.services.display_order_scopes import PAGE_REFERENCE, TAB_RUN_RATE
+
+    database = reference_data._database()
+    version = int(load_global_display_order(database).version)
+    mode = "내림차순" if descending else "오름차순"
+    answer = admin_area.save_display_order(
+        database,
+        {
+            "expected_version": version,
+            "page": PAGE_REFERENCE,
+            "tab": TAB_RUN_RATE,
+            "rows": [[1, "공정", mode, "", None, "Y"]],
+        },
+    )
+    assert answer["saved"] is True, answer
+
+
+def test_a_display_order_change_reorders_the_open_grid_and_keeps_its_draft_on_the_key(
+    app: Any,
+) -> None:
+    """표시순서만 바뀐 뒤 다시 연 편집 표는 새 차례로 서고, 고친 칸은 같은 업무 키 줄에 남으며
+    알리지 않는다 — 지금 화면은 다음 회차에 새 차례 양식을 그리고 초안(업무 키)을 그 위에
+    얹는다(`test_editor_row_order_guard` 의 효율 · 설비대수 · 그리드 초안 줄). 화면 값 묶음은
+    표시순서 지문을 실어 화면이 다시 열 때를 안다. 적용 뒤 다시 지은 양식도 지금 차례다."""
+    tab = "tabOrder"
+    _flip_run_rate_order(descending=False)
+    status, body = _call(app, "GET", "/views/reference-data/RQ_RUN_RATE", tab=tab)
+    assert status == 200, body
+    digest_before = body["data"]["edit"]["order_digest"]
+    _status, body = _call(app, "POST", "/reference-data/grids", {"table": "RQ_RUN_RATE"}, tab=tab)
+    first = body["data"]
+    keys_before = list(first["shell"]["keys"])
+    assert len(keys_before) > 1
+    edited = keys_before[0]
+    op = _write(first["gen"], 1, edited, first["shell"]["valueCols"][0], 0.37)
+    _status, body = _call(
+        app,
+        "POST",
+        f"/grid-drafts/{first['draft_id']}/ops",
+        {"mount": "m-order", "known_rev": first["rev"], "ops": [op]},
+        tab=tab,
+    )
+    assert body["data"]["counts"]["cells"] == 1
+    try:
+        _flip_run_rate_order(descending=True)
+        status, body = _call(app, "GET", "/views/reference-data/RQ_RUN_RATE", tab=tab)
+        assert body["data"]["edit"]["order_digest"] != digest_before
+        status, body = _call(
+            app, "POST", "/reference-data/grids", {"table": "RQ_RUN_RATE"}, tab=tab
+        )
+        assert status == 200, body
+        again = body["data"]
+        assert again["draft_id"] == first["draft_id"] and "notes" not in again
+        keys_after = list(again["shell"]["keys"])
+        assert keys_after != keys_before and sorted(keys_after) == sorted(keys_before)
+        assert again["counts"]["cells"] == 1
+        # 초안 칸은 새 차례의 줄 자리로 실린다 — 고친 업무 키 줄 그대로.
+        assert again["draft"]["cells"] == [[keys_after.index(edited), 0, 0.37]]
+        assert keys_after.index(edited) != 0
+        status, body = _call(
+            app,
+            "POST",
+            f"/reference-data/grids/{again['draft_id']}/apply",
+            {"expected_rev": again["rev"]},
+            tab=tab,
+        )
+        assert status == 200 and body["data"]["applied_now"] is True, body
+        applied = body["data"]["shell"]
+        # 적용 뒤 다시 지은 양식도 지금 표시순서 차례다(편집본을 연 때의 차례로 돌아가지 않는다).
+        assert list(applied["keys"]) == keys_after
+        row = list(applied["keys"]).index(edited)
+        assert applied["values"][row][0] == 0.37
+    finally:
+        _flip_run_rate_order(descending=False)

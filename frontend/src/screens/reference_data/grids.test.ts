@@ -1,4 +1,4 @@
-// Purpose: 기준 정보 편집 표 책 — 조회기간 · 리비전을 바꿔 다시 여는 동안 앞 그리드를 흐리게 남기고(지금 앱 낡음), 새 그리드가 서거나 못 열면 걷는다.
+// Purpose: 시험 — 기준 정보 편집 표 책(다시 여는 동안 앞 그리드를 흐리게 남기고 새 그리드가 서거나 못 열면 걷음)과 다시 열 표지(내용 토큰 · 공용 표시순서 지문).
 import { describe, expect, it, vi } from 'vitest'
 import type { ReferenceDraft } from './api.ts'
 
@@ -11,7 +11,7 @@ vi.mock('./api.ts', () => ({
     }),
 }))
 
-const { GridBook } = await import('./grids.ts')
+const { GridBook, editMarkMoved } = await import('./grids.ts')
 
 const SHELL = {
   table: 'RQ_UPEH',
@@ -99,5 +99,24 @@ describe('기준 정보 편집 표 책', () => {
     book.drop('RQ_UPEH')
     expect(book.isHeld('RQ_UPEH')).toBe(false)
     expect(book.all()).toEqual([])
+  })
+})
+
+describe('editMarkMoved', () => {
+  const mark = { token: 't1', order: 'o1' }
+
+  it('처음 받은 표지는 견줄 앞 값이 없다', () => {
+    expect(editMarkMoved(null, mark, false)).toBe(false)
+  })
+
+  it('표시순서만 바뀌면 다시 연다 — 제 쓰기 회차여도(지금 화면은 다음 회차에 새 차례 양식을 그린다)', () => {
+    expect(editMarkMoved(mark, { token: 't1', order: 'o2' }, false)).toBe(true)
+    expect(editMarkMoved(mark, { token: 't2', order: 'o2' }, true)).toBe(true)
+  })
+
+  it('내용 토큰은 제 쓰기 없이 바뀐 때만(다른 화면의 적용)', () => {
+    expect(editMarkMoved(mark, { token: 't2', order: 'o1' }, false)).toBe(true)
+    expect(editMarkMoved(mark, { token: 't2', order: 'o1' }, true)).toBe(false)
+    expect(editMarkMoved(mark, mark, false)).toBe(false)
   })
 })

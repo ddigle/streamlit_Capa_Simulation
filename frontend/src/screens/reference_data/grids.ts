@@ -32,6 +32,17 @@ export function loadedFrom(table: string, state: ReferenceDraft): LoadedGrid | n
   return { table, draftId: state.draft_id, store, sender, mount: mounts }
 }
 
+/** 화면 값 묶음이 실은 편집본 표지 — 내용 토큰(편집본이 바뀜) · 공용 표시순서 지문(줄 차례가 바뀜). */
+export type EditMark = { token: string; order: string }
+
+/** 열린 편집 표를 다시 열까 — 표시순서가 바뀌었거나(지금 화면은 다음 회차에 새 차례 양식 위에 초안을 얹는다 — 초안은 업무 키라
+ *  서버가 제 줄에 남긴다), 제 쓰기(적용 · 붙여넣기 · STEP) 없이 내용 토큰이 바뀌었으면(다른 화면의 적용). 처음 받은 표지는 견줄 앞 값이 없다. */
+export function editMarkMoved(known: EditMark | null, next: EditMark, ownWrite: boolean): boolean {
+  if (known === null) return false
+  if (known.order !== next.order) return true
+  return known.token !== next.token && !ownWrite
+}
+
 function sameShape(a: GridShell, b: GridShell): boolean {
   return a.rows === b.rows && a.valueCols.join() === b.valueCols.join() && a.keys.join('\u001e') === b.keys.join('\u001e')
 }

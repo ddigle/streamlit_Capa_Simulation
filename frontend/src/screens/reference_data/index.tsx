@@ -20,7 +20,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { useOneLine } from '../../ui/oneLine.ts'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { applyReferenceGrid, errorText, SCREEN, useReferenceView, type ReferenceView, type TableInfo } from './api.ts'
-import { GridBook, type LoadedGrid } from './grids.ts'
+import { editMarkMoved, GridBook, type EditMark, type LoadedGrid } from './grids.ts'
 import { MultiPick, ProcessDialog } from './pickers.tsx'
 import { PasteDialog } from './PasteDialog.tsx'
 import { StepDialog } from './StepDialog.tsx'
@@ -117,7 +117,7 @@ export default function ReferenceData() {
   // 다른 화면(생산 계획)의 적용이 이 탭 편집본을 바꾼 횟수 — 열린 편집 표를 다시 연다(서버가 양식이 바뀐 표의 초안만 버리고 알린다 —
   // 지금 _grid_survivors). 제 쓰기(적용 · 붙여넣기 · STEP)로 바뀐 것은 세지 않는다.
   const [otherGen, setOtherGen] = useState(0)
-  const knownToken = useRef<string | null>(null)
+  const knownMark = useRef<EditMark | null>(null)
   const ownWrite = useRef(false)
   book.follow(source, `${editsGen}.${otherGen}`)
   useBook(book)
@@ -141,15 +141,18 @@ export default function ReferenceData() {
     alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
   }, [data])
 
-  // 편집본 내용 토큰이 제 쓰기 없이 바뀌었으면 다른 화면의 적용이다.
+  // 편집본 내용 토큰이 제 쓰기 없이 바뀌었으면 다른 화면의 적용이고, 공용 표시순서 지문이 바뀌었으면 줄 차례가 바뀐 것이다 — 둘 다
+  // 열린 편집 표를 다시 연다(차례만 바뀐 표는 서버가 새 차례로 세우고 초안을 제 업무 키 줄에 남긴다 · 알리지 않음).
   const token = view.isPlaceholderData ? null : (data?.edit?.content_token ?? null)
+  const order = view.isPlaceholderData ? null : (data?.edit?.order_digest ?? '')
   useEffect(() => {
-    if (token === null) return
+    if (token === null || order === null) return
+    const next = { token, order }
     // oxlint-disable-next-line react/set-state-in-effect
-    if (knownToken.current !== null && knownToken.current !== token && !ownWrite.current) setOtherGen((value) => value + 1)
-    knownToken.current = token
+    if (editMarkMoved(knownMark.current, next, ownWrite.current)) setOtherGen((value) => value + 1)
+    knownMark.current = next
     ownWrite.current = false
-  }, [token])
+  }, [token, order])
 
   // 고른 표를 연다(이미 열렸으면 그것) — 서버 편집본 번호 뒤 초안 · 이력은 서버가 든다.
   const isTable = dataset !== STEP
