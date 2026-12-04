@@ -621,7 +621,8 @@
   outline-offset: 1px;
 }
 /* 「주차별」 단추를 감싼 풍선 칸 — 단추 자리 그대로(잠긴 동안 Tab 이 닿는 칸). */
-.shk-weeks-tip {
+.shk-weeks-tip,
+.shk-button-tip {
   display: inline-flex;
 }
 .shk-select,

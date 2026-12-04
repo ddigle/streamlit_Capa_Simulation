@@ -7,6 +7,7 @@ import { ApiError, getJson } from '../../api/client.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
+import { Tipped } from '../../ui/Tip.tsx'
 import { sendJson, VIEW_PATH, WriteError, type Baselines, type Cumulative, type WriteResult } from './api.ts'
 import { Help, Popover } from './parts.tsx'
 
@@ -29,6 +30,18 @@ export async function write(
     }
     return { ok: false, flash: { kind: 'error', text: '서버에 닿지 못했습니다.' }, code: null }
   }
+}
+
+
+/** 단추 풍선(지금 st.button(help=) — Streamlit 풍선) — 공용 풍선 부품을 감싼 칸에 단다. 잠긴 단추는 마우스 · 초점을 받지 못해
+ *  감싼 칸이 받고 Tab 차례에 든다(UI-INP-07 — 지금 앱도 꺼진 단추 위에서 까닭 풍선이 선다). 글이 없으면 단추 그대로. */
+function ButtonTip(props: { text: string | null | undefined; locked: boolean; children: ReactNode }) {
+  if (!props.text) return <>{props.children}</>
+  return (
+    <Tipped text={props.text} className="shk-button-tip" focusable={props.locked}>
+      {props.children}
+    </Tipped>
+  )
 }
 
 export function FlashLine(props: { flash: Flash }) {
@@ -333,44 +346,50 @@ function CumulativeBody(props: CumulativeProps & { data: Cumulative }) {
                   </label>
                 </div>
                 <div className="shk-form-row">
-                  <button
-                    type="button"
-                    className="capa-button capa-button-primary"
-                    data-key="shortening_cumulative_record_save"
-                    disabled={busy}
-                    title="고른 주차의 단축 필요일수를 모두가 보는 누적 진척 기록에 남깁니다(있으면 고칩니다)."
-                    onClick={() => void saveRecord()}
+                  <ButtonTip text="고른 주차의 단축 필요일수를 모두가 보는 누적 진척 기록에 남깁니다(있으면 고칩니다)." locked={busy}>
+                    <button
+                      type="button"
+                      className="capa-button capa-button-primary"
+                      data-key="shortening_cumulative_record_save"
+                      disabled={busy}
+                      onClick={() => void saveRecord()}
+                    >
+                      <Icon name="save" />
+                      기록 저장
+                    </button>
+                  </ButtonTip>
+                  <ButtonTip text={fill?.help} locked={busy || !fill || fill.locked}>
+                    <button
+                      type="button"
+                      className="capa-button"
+                      data-key="shortening_cumulative_fill_this_week"
+                      disabled={busy || !fill || fill.locked}
+                      onClick={() => {
+                        if (!fill || fill.days === null || !data.thisWeek) return
+                        settle(data.thisWeek, data)
+                        setDays(String(fill.days))
+                        setFilled(fill.token)
+                      }}
+                    >
+                      <Icon name="input" />
+                      이번 주 값 넣기
+                    </button>
+                  </ButtonTip>
+                  <ButtonTip
+                    text={stored !== null ? `${week} 기록을 지웁니다 — 모든 사용자의 누적 진척에서 사라집니다.` : '이 주에는 기록이 없습니다.'}
+                    locked={busy || stored === null}
                   >
-                    <Icon name="save" />
-                    기록 저장
-                  </button>
-                  <button
-                    type="button"
-                    className="capa-button"
-                    data-key="shortening_cumulative_fill_this_week"
-                    disabled={busy || !fill || fill.locked}
-                    title={fill?.help}
-                    onClick={() => {
-                      if (!fill || fill.days === null || !data.thisWeek) return
-                      settle(data.thisWeek, data)
-                      setDays(String(fill.days))
-                      setFilled(fill.token)
-                    }}
-                  >
-                    <Icon name="input" />
-                    이번 주 값 넣기
-                  </button>
-                  <button
-                    type="button"
-                    className="capa-button"
-                    data-key="shortening_cumulative_record_delete"
-                    disabled={busy || stored === null}
-                    title={stored !== null ? `${week} 기록을 지웁니다 — 모든 사용자의 누적 진척에서 사라집니다.` : '이 주에는 기록이 없습니다.'}
-                    onClick={() => void deleteRecord()}
-                  >
-                    <Icon name="delete" />
-                    기록 지우기
-                  </button>
+                    <button
+                      type="button"
+                      className="capa-button"
+                      data-key="shortening_cumulative_record_delete"
+                      disabled={busy || stored === null}
+                      onClick={() => void deleteRecord()}
+                    >
+                      <Icon name="delete" />
+                      기록 지우기
+                    </button>
+                  </ButtonTip>
                 </div>
                 <FlashLine flash={recordFlash} />
               </>
@@ -412,28 +431,30 @@ function CumulativeBody(props: CumulativeProps & { data: Cumulative }) {
                   </label>
                 </div>
                 <div className="shk-form-row">
-                  <button
-                    type="button"
-                    className="capa-button capa-button-primary"
-                    data-key="shortening_cumulative_goal_save"
-                    disabled={busy}
-                    title="모두가 보는 최종 목표(일수 · 주차)로 저장합니다 — 머리 띠 · 주차별 그림의 목표선이 바뀝니다."
-                    onClick={() => void saveGoal(false)}
-                  >
-                    <Icon name="flag" />
-                    목표 저장
-                  </button>
-                  <button
-                    type="button"
-                    className="capa-button"
-                    data-key="shortening_cumulative_goal_clear"
-                    disabled={busy || !data.goal}
-                    title={data.goal ? '최종 목표를 지웁니다 — 모든 사용자의 목표선이 사라집니다.' : '지울 목표가 없습니다.'}
-                    onClick={() => void saveGoal(true)}
-                  >
-                    <Icon name="delete" />
-                    목표 지우기
-                  </button>
+                  <ButtonTip text="모두가 보는 최종 목표(일수 · 주차)로 저장합니다 — 머리 띠 · 주차별 그림의 목표선이 바뀝니다." locked={busy}>
+                    <button
+                      type="button"
+                      className="capa-button capa-button-primary"
+                      data-key="shortening_cumulative_goal_save"
+                      disabled={busy}
+                      onClick={() => void saveGoal(false)}
+                    >
+                      <Icon name="flag" />
+                      목표 저장
+                    </button>
+                  </ButtonTip>
+                  <ButtonTip text={data.goal ? '최종 목표를 지웁니다 — 모든 사용자의 목표선이 사라집니다.' : '지울 목표가 없습니다.'} locked={busy || !data.goal}>
+                    <button
+                      type="button"
+                      className="capa-button"
+                      data-key="shortening_cumulative_goal_clear"
+                      disabled={busy || !data.goal}
+                      onClick={() => void saveGoal(true)}
+                    >
+                      <Icon name="delete" />
+                      목표 지우기
+                    </button>
+                  </ButtonTip>
                 </div>
                 <FlashLine flash={goalFlash} />
               </>
