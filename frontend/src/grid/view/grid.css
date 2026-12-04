@@ -103,9 +103,10 @@
 
 /* st.data_editor 짝 표(EditGrid editorLook — Preference · HOME 설정 월별 표): 지금 glide 칸은 분류 칸(disabled 칸)도 페이지 바탕이다.
    disabled=[분류 칸] 갈래(partial)면 glide 가 그 칸 글을 60% 로 흐리고(「faded」 — 화소 114,115,117 = 글자색 60% · 페이지 바탕 40%),
-   disabled=True 갈래(whole — 표 전체 잠김)면 흐리지 않는다(열람 장면 — 기존 보유대수 칸 글 24,24,27). */
+   disabled=True 갈래(whole — 표 전체 잠김)면 흐리지 않는다(열람 장면 — 기존 보유대수 칸 글 24,24,27). 바탕은 background-color 만 —
+   줄임꼴은 고른 칸 칠(.cg-cell.is-sel 의 background-image)을 지운다. */
 .cg-root.is-editor-look .cg-cell.cg-key {
-  background: var(--capa-surface-page);
+  background-color: var(--capa-surface-page);
 }
 .cg-root.is-editor-partial .cg-cell.cg-key {
   color: color-mix(in srgb, var(--capa-text) 60%, transparent);

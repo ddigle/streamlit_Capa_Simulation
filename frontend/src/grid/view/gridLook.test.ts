@@ -125,7 +125,10 @@ describe('편집 표 칸 꼴 — 지금 그리드와 같음', () => {
     expect(CUR_HOME_PREF_PY.match(/disabled=True if read_only else \[DIMENSION_COLUMN\]/g)?.length).toBe(2)
     expect(PREFERENCE_TSX).toMatch(/<EditGrid [^>]*editorLook=\{locked \? 'whole' : 'partial'\}/)
     expect(MONTHLY_TSX.match(/<EditGrid [^>]*editorLook=\{readOnly \? 'whole' : 'partial'\}/g)?.length).toBe(2)
-    expect(rule(NEW_CSS, '.cg-root.is-editor-look .cg-cell.cg-key')['background']).toBe('var(--capa-surface-page)')
+    expect(rule(NEW_CSS, '.cg-root.is-editor-look .cg-cell.cg-key')['background-color']).toBe('var(--capa-surface-page)')
+    // 줄임꼴(background)을 쓰지 않는다 — 특이성이 높아 고른 칸 칠(.cg-cell.is-sel background-image)을 지운다.
+    expect(rule(NEW_CSS, '.cg-root.is-editor-look .cg-cell.cg-key')['background']).toBeUndefined()
+    expect(rule(NEW_CSS, '.cg-cell.is-sel')['background-image']).toMatch(/^linear-gradient/)
     expect(rule(NEW_CSS, '.cg-root.is-editor-partial .cg-cell.cg-key')['color']).toBe('color-mix(in srgb, var(--capa-text) 60%, transparent)')
     expect(rule(NEW_CSS, '.cg-root.is-editor-look .cg-cell.cg-key')['color']).toBeUndefined()
   })
