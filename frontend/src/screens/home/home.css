@@ -192,7 +192,14 @@
 .capa-home-expander-body {
   padding: 0 14px 14px;
 }
-/* 「Capa 요약」 제목은 다른 구획 제목과 같은 꼴(20px · 700 · 강조 막대) · 꺾쇠 없음 — summary_notice_style. */
+/* 「Capa 요약」 제목은 다른 구획 제목과 같은 꼴(20px · 700 · 강조 막대) · 꺾쇠 없음 — summary_notice_style. 줄은 지금
+   st.expander 제목 줄 그대로(위아래 0.25rem · 왼쪽 1rem · 오른쪽 0.75rem, 숨긴 꺾쇠 칸 28px 높이 — 줄 35px, 제목은 위에 붙음). */
+.capa-home-summary > summary {
+  box-sizing: border-box;
+  min-height: 35px;
+  align-items: flex-start;
+  padding: 3.5px 10.5px 3.5px 14px;
+}
 .capa-home-summary > summary::after {
   content: none;
 }
