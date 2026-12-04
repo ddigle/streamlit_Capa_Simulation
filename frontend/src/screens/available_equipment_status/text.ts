@@ -9,6 +9,9 @@ export const TABS = [
 ] as const
 export type TabId = (typeof TABS)[number]['id']
 
+/** 사이드바 「설비 조회 조건」 카드 아이콘(지금 condition_card 기본 :material/tune:). */
+export const CARD_ICON = 'tune'
+
 export const SUMMARY_TABS = [
   { id: 'main', label: 'Main', icon: 'dashboard' },
   { id: 'gap', label: 'Static 대비 일정', icon: 'compare_arrows' },

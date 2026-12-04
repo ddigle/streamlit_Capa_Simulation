@@ -16,7 +16,7 @@ import { block, SCREEN, type ExploreQuery, type ViewData } from './api.ts'
 import { HeadingValue, MultiSelect, Segmented, Select, headingParts, type Choice } from './controls.tsx'
 import { EXPRESSION_VIEWS, MainResult, mainUses, QUESTION_VIEWS, useQuestionView } from './MainUnits.tsx'
 import { AsOfField, PeriodField, TRANSITION, TransitionFields } from './SummaryMore.tsx'
-import { TEXT } from './text.ts'
+import { CARD_ICON, TEXT } from './text.ts'
 
 const S = `${SCREEN}@Summary`
 const FILTERS = ['공정구분', '투자구분', '공정대분류'] as const
@@ -46,7 +46,7 @@ export function SummaryConditions(props: { data: ViewData | undefined } & Explor
   const card = block<Card>(data, `${S}/card`)
   if (!card) return null
   return (
-    <SidebarCard screen={SCREEN} name="equipment" label={TEXT.card} icon="filter_alt">
+    <SidebarCard screen={SCREEN} name="equipment" label={TEXT.card} icon={CARD_ICON}>
       <div className="eq-card-fields">
         <MultiSelect
           label={TEXT.process}

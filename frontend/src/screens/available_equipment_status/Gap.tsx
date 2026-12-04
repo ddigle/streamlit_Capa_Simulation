@@ -16,7 +16,7 @@ import { staleMark } from '../../ui/stale.ts'
 import { block, gapFileHref, SCREEN, type ExploreQuery, type GapPicks, type ViewData } from './api.ts'
 import { MultiSelect, Segmented } from './controls.tsx'
 import { PeriodField } from './SummaryMore.tsx'
-import { TEXT } from './text.ts'
+import { CARD_ICON, TEXT } from './text.ts'
 import './gap.css'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 
@@ -78,7 +78,7 @@ export function GapConditions(props: GapProps & { explore: ExploreQuery; setExpl
   const units = card.units
   const categories = card.categories
   return (
-    <SidebarCard screen={SCREEN} name="equipment" label={TEXT.card} icon="filter_alt">
+    <SidebarCard screen={SCREEN} name="equipment" label={TEXT.card} icon={CARD_ICON}>
       <div className="eq-card-fields">
         <PeriodField card={card} today={data?.meta.today} explore={explore} setExplore={setExplore} testId="equipment_gap_period" />
         {card.process ? (

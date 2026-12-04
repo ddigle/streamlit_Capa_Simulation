@@ -126,6 +126,8 @@ describe('SummaryMain', () => {
       </CardSlotContext.Provider>,
     )
     fireEvent.click(screen.getByRole('button', { name: /설비 조회 조건/ }))
+    // 카드 아이콘은 지금 condition_card 기본(:material/tune:).
+    expect(screen.getByRole('button', { name: /설비 조회 조건/ }).querySelector('.capa-icon')?.textContent).toBe('tune')
     expect(screen.queryByTestId('equipment_dashboard_period')).not.toBeNull()
     expect(screen.queryByTestId('equipment_explorer_as_of')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '비가동 호기' }))
