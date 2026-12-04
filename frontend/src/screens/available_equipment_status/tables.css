@@ -217,3 +217,50 @@
 .eqm-small-table td[data-align='right'] input {
   text-align: right;
 }
+
+/* 「가용설비 설정」 팝업 머리 — 지금 st.dialog 잰 값(w10-grid-local cut_probe, 1440 창): 제목 글자 윗끝은 팝업 위에서 25px(공용 머리 21),
+   앞 아이콘 글자 13px(공용은 글자 윗끝이 제목과 같아 3px 위), 머리 아래 가름선 없음, 소제목 「공정별 Cut-off」 글자는 팝업 위에서 82px(공용 66). 공용 팝업
+   머리(styles/shell.css)는 다른 팝업이 함께 쓰므로 이 팝업만 맞춘다. 아이콘 글자(183–195 · 71–84)는 글꼴 17px 을 2px 오른쪽 · 3px 아래로. */
+.eq-dialog .capa-dialog-head {
+  padding-top: 16px;
+  border-bottom: 0;
+}
+.eq-dialog .capa-dialog-head h2 .capa-icon {
+  position: relative;
+  top: 3px;
+  margin-left: 2px;
+  font-size: 17px;
+}
+.eq-dialog.capa-dialog .capa-dialog-body {
+  gap: 14px;
+  padding: 17px 20px 20px;
+}
+/* 소제목 아래 — 몸 줄 사이(14)만(지금 소제목 상자 바로 아래 알림 · 폼). */
+.eq-dialog.capa-dialog .eq-heading {
+  margin-bottom: 0;
+}
+
+/* 팝업 안 알림 · 폼 줄 사이 — 지금 st.warning · st.success(안 여백 14 · 글 14px · 줄 21 — 한 줄 49px)와 st.form 안 줄 사이 1rem(14). 공용
+   팝업 몸 여백 20(테두리 1 더해 지금 21). */
+.eq-dialog .eq-flash {
+  padding: 14px;
+  line-height: 21px;
+}
+.eq-dialog .eq-cutoff-form,
+.eq-dialog .eq-cutoff-plain {
+  gap: 14px;
+}
+/* 폼 아래 안 여백 — 지금 표 아래 끝 ↔ 폼 아랫선 21.4px(선 포함 — 폼 안 여백 13 + 끝 빈 칸). */
+.eq-dialog .eq-cutoff-form {
+  padding-bottom: 20.4px;
+}
+/* 제출 줄 단추 사이 — 지금 잰 값 14px(Cut-off 저장 ↔ 설비 공정으로 채우기 ↔ 표 보기). */
+.eq-dialog .eq-save-row {
+  gap: 14px;
+}
+
+/* Cut-off 편집 표 자리 — 막대 띄움(24px)과 표(EditGrid local)를 한 칸에(지금 toolbar_clearance + st.data_editor 를 간격 없는 칸 하나에). */
+.eq-cutoff-grid {
+  display: grid;
+  min-width: 0;
+}
