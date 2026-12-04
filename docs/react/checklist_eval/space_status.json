@@ -4241,11 +4241,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(10차 이 갈래 — tests/test_web_space_partial10.py — 가장자리 합성 표본, 지금 화면 AppTest 두 프레임 csv_bytes ↔ /tables/csv) · 두 앱 브라우저 장면 (worklog react-trial/w10-space/out/bar-b1-a.json · bar-b1-i.json — 지금 앱 「Download as CSV」 파일과 새 앱 「CSV 내려받기」 파일 바이트 같음: 886 · 181 바이트, sha256 앞 16자 427506417b7c4ca5 · fa37571ba4c8804d)",
+   "evidence": "서버 시험(10차 이 갈래 — tests/test_web_space_partial10.py — 가장자리 합성 표본, 지금 화면 AppTest 두 프레임 csv_bytes ↔ /tables/csv) · 두 앱 브라우저 장면 (worklog react-trial/w10-space/out/bar-b1-a.json · bar-b1-i.json — 지금 앱 「Download as CSV」 파일과 새 앱 「CSV 내려받기」 파일 바이트 같음: 886 · 181 바이트, sha256 앞 16자 427506417b7c4ca5 · fa37571ba4c8804d) · 등급 몫(10차 반박 고침 — 위 장면 · 시험은 통합인증 꺼진 개발자로만 돎): 새 서버 시험 tests/test_web_space_partial10.py::test_floor_list_tables_download_only_from_the_equipment_export_grade(viewer · editor 는 두 덩이 csv 거짓 · 지문 없음 · /tables/csv 403 grade, manager · developer 는 200 — 지금 app_pages/space_status.py `grade_ui.toolbar_scope(\"equipment.export\", \"space_floor_list_tools_v1\")`)",
    "id": "test_web_space_partial10::test_floor_list_tables_download_the_page_frames",
    "confidence": "하",
    "verdict": "통과",
-   "note": "이 갈래 서버 시험(새 서버 창구를 지금 화면 AppTest 와 견줌 — 층 목록 표 도구 막대 CSV)",
+   "note": "이 갈래 서버 시험(새 서버 창구를 지금 화면 AppTest 와 견줌 — 층 목록 표 도구 막대 CSV) · 내려받기는 관리자부터(설비 화면 내려받기 등급 — 등급 밖이면 막대에 CSV 단추 없음 · 창구 403)",
    "sentence": "사용 층 · 비활성 층 두 표 덩이가 내려받기를 세우고(`csv` · 지문), `/tables/csv` 가 지은 머리 · 줄이 지금 화면 두 프레임(AppTest `st.dataframe` 값)의 CSV 와 바이트로 같다."
   }
  ]

@@ -124,3 +124,38 @@ def test_floor_list_csv_drops_the_columns_hidden_on_the_toolbar(
     assert response.status == 200, response.body
     head = json.loads(response.body)["data"]["head"]
     assert head == "﻿동,층,사용,배치대수,미배치대수,캔버스\n"
+
+
+@pytest.mark.parametrize("grade", ["viewer", "editor", "manager", "developer"])
+def test_floor_list_tables_download_only_from_the_equipment_export_grade(
+    edge_fleet: Path, grade: str
+) -> None:
+    """층 목록 두 표 막대의 내려받기는 설비 화면 내려받기 등급(관리자부터)에만 선다(지금
+    `grade_ui.toolbar_scope("equipment.export", "space_floor_list_tools_v1")`). 등급 밖이면 덩이
+    `csv` 가 거짓이고 지문(`SUM`)을 싣지 않으며, `/tables/csv` 는 403 · 거절 글이다(벽은 서버가
+    진다 — 주소를 손으로 불러도 막힌다). 관리자부터는 200."""
+    from capa_simulation.auth import grades, request_context
+
+    app = _api(edge_fleet)
+    src = "/views/space-status"
+    allowed = grade in ("manager", "developer")
+    held = grades.caller_source()
+    try:
+        grades.install_caller_source(lambda: grades.Caller(grade))
+        answer = http(app, "GET", V + src)
+        assert answer.status == 200, answer.body
+        floor_list = json.loads(answer.body)["data"]["screen"]["floorList"]
+        for name in ("active", "inactive"):
+            block = floor_list[name]
+            assert block["csv"] is allowed
+            assert (table_csv.SUM in block) is allowed
+            status, body = _csv(app, src, f"/screen/floorList/{name}")
+            if not allowed:
+                assert status == 403, body
+                assert body["error"] == "grade"
+                assert body["message"] == grades.refusal_text("equipment.export")
+                continue
+            assert status == 200, body
+            assert body["data"]["name"].endswith("_export.csv")
+    finally:
+        grades.install_caller_source(held or request_context.api_caller)
