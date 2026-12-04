@@ -9,7 +9,7 @@
  "rows": [
   {
    "owner": "internal_modules",
-   "evidence": "브라우저(worklog w5-module-window walk_modules — 견본 모듈 창) · 코드 · 8차 v-c21 모듈 창 걷기 다시(마지막 탭을 닫아도 창을 숨겨 둠 — worklog react-trial/w8-v-c21/walk/mod-wide.json · mod-narrow-dark.json 40/40 · 콘솔 0, C21 두 앱 장면 worklog react-trial/w8-v-c21/out/after.json · after-narrow-dark.json)",
+   "evidence": "브라우저(worklog w5-module-window walk_modules — 견본 모듈 창) · 코드 · 8차 v-c21 모듈 창 걷기 다시(마지막 탭을 닫아도 창을 숨겨 둠 — worklog react-trial/w8-v-c21/walk/mod-wide.json · mod-narrow-dark.json 40/40 · 콘솔 0, C21 두 앱 장면 worklog react-trial/w8-v-c21/out/after.json · after-narrow-dark.json) · 8차 통합 합친 트리 다시 돎(C21 두 앱 장면 worklog react-trial/w8-integ8/out-v-c21/c21-w8.json · c21-w8-nd.json — 판정 모두 참 · 새 앱 콘솔 0, 모듈 창 걷기 worklog react-trial/w8-integ8/walk/mod-h1a.json · mod-h1nd.json 40/40 · 콘솔 0 — 7차 판과 다른 칸은 시각 · 표지 번호뿐)",
    "id": "test_grade_ui_modules::test_a_low_grade_uploads_and_queries_from_a_module_and_the_work_log_names_them",
    "confidence": "중",
    "verdict": "부분",
@@ -18,7 +18,7 @@
   },
   {
    "owner": "internal_modules",
-   "evidence": "서버 시험(tests/test_web_module_window.py — 손님 화면 본문 = 지금 app.py) · 브라우저(worklog w5-module-window walk_modules — 견본 모듈 창) · 코드(손님에 등급 벽 없음) · 8차 v-c21 모듈 창 걷기 다시(마지막 탭을 닫아도 창을 숨겨 둠 — worklog react-trial/w8-v-c21/walk/mod-wide.json · mod-narrow-dark.json 40/40 · 콘솔 0, C21 두 앱 장면 worklog react-trial/w8-v-c21/out/after.json · after-narrow-dark.json)",
+   "evidence": "서버 시험(tests/test_web_module_window.py — 손님 화면 본문 = 지금 app.py) · 브라우저(worklog w5-module-window walk_modules — 견본 모듈 창) · 코드(손님에 등급 벽 없음) · 8차 v-c21 모듈 창 걷기 다시(마지막 탭을 닫아도 창을 숨겨 둠 — worklog react-trial/w8-v-c21/walk/mod-wide.json · mod-narrow-dark.json 40/40 · 콘솔 0, C21 두 앱 장면 worklog react-trial/w8-v-c21/out/after.json · after-narrow-dark.json) · 8차 통합 합친 트리 다시 돎(C21 두 앱 장면 worklog react-trial/w8-integ8/out-v-c21/c21-w8.json · c21-w8-nd.json — 판정 모두 참 · 새 앱 콘솔 0, 모듈 창 걷기 worklog react-trial/w8-integ8/walk/mod-h1a.json · mod-h1nd.json 40/40 · 콘솔 0 — 7차 판과 다른 칸은 시각 · 표지 번호뿐)",
    "id": "test_grade_ui_modules::test_every_grade_opens_the_module_index_and_the_module_page_alike",
    "confidence": "중",
    "verdict": "코드",
@@ -54,7 +54,7 @@
   },
   {
    "owner": "internal_modules",
-   "evidence": "서버 시험(tests/test_web_module_window.py — 손님 화면 본문 = 지금 app.py) · 브라우저(worklog w5-module-window walk_modules — 견본 모듈 창) · 8차 v-c21 모듈 창 걷기 다시(마지막 탭을 닫아도 창을 숨겨 둠 — worklog react-trial/w8-v-c21/walk/mod-wide.json · mod-narrow-dark.json 40/40 · 콘솔 0, C21 두 앱 장면 worklog react-trial/w8-v-c21/out/after.json · after-narrow-dark.json)",
+   "evidence": "서버 시험(tests/test_web_module_window.py — 손님 화면 본문 = 지금 app.py) · 브라우저(worklog w5-module-window walk_modules — 견본 모듈 창) · 8차 v-c21 모듈 창 걷기 다시(마지막 탭을 닫아도 창을 숨겨 둠 — worklog react-trial/w8-v-c21/walk/mod-wide.json · mod-narrow-dark.json 40/40 · 콘솔 0, C21 두 앱 장면 worklog react-trial/w8-v-c21/out/after.json · after-narrow-dark.json) · 8차 통합 합친 트리 다시 돎(C21 두 앱 장면 worklog react-trial/w8-integ8/out-v-c21/c21-w8.json · c21-w8-nd.json — 판정 모두 참 · 새 앱 콘솔 0, 모듈 창 걷기 worklog react-trial/w8-integ8/walk/mod-h1a.json · mod-h1nd.json 40/40 · 콘솔 0 — 7차 판과 다른 칸은 시각 · 표지 번호뿐)",
    "id": "test_web_module_window::test_every_demo_page_draws_the_same_body_in_the_window_as_in_the_current_app",
    "confidence": "중",
    "verdict": "통과",
@@ -63,7 +63,7 @@
   },
   {
    "owner": "internal_modules",
-   "evidence": "서버 시험 · 브라우저(worklog w5-module-window walk_modules — 견본 모듈 창) · 8차 v-c21 모듈 창 걷기 다시(마지막 탭을 닫아도 창을 숨겨 둠 — worklog react-trial/w8-v-c21/walk/mod-wide.json · mod-narrow-dark.json 40/40 · 콘솔 0, C21 두 앱 장면 worklog react-trial/w8-v-c21/out/after.json · after-narrow-dark.json)",
+   "evidence": "서버 시험 · 브라우저(worklog w5-module-window walk_modules — 견본 모듈 창) · 8차 v-c21 모듈 창 걷기 다시(마지막 탭을 닫아도 창을 숨겨 둠 — worklog react-trial/w8-v-c21/walk/mod-wide.json · mod-narrow-dark.json 40/40 · 콘솔 0, C21 두 앱 장면 worklog react-trial/w8-v-c21/out/after.json · after-narrow-dark.json) · 8차 통합 합친 트리 다시 돎(C21 두 앱 장면 worklog react-trial/w8-integ8/out-v-c21/c21-w8.json · c21-w8-nd.json — 판정 모두 참 · 새 앱 콘솔 0, 모듈 창 걷기 worklog react-trial/w8-integ8/walk/mod-h1a.json · mod-h1nd.json 40/40 · 콘솔 0 — 7차 판과 다른 칸은 시각 · 표지 번호뿐)",
    "id": "test_web_module_window::test_the_copy_button_declared_before_the_guest_runtime_still_stands_in_the_window",
    "confidence": "중",
    "verdict": "통과",
@@ -72,7 +72,7 @@
   },
   {
    "owner": "internal_modules",
-   "evidence": "서버 시험 · 브라우저(worklog w5-module-window walk_modules — 견본 모듈 창) · 8차 v-c21 모듈 창 걷기 다시(마지막 탭을 닫아도 창을 숨겨 둠 — worklog react-trial/w8-v-c21/walk/mod-wide.json · mod-narrow-dark.json 40/40 · 콘솔 0, C21 두 앱 장면 worklog react-trial/w8-v-c21/out/after.json · after-narrow-dark.json)",
+   "evidence": "서버 시험 · 브라우저(worklog w5-module-window walk_modules — 견본 모듈 창) · 8차 v-c21 모듈 창 걷기 다시(마지막 탭을 닫아도 창을 숨겨 둠 — worklog react-trial/w8-v-c21/walk/mod-wide.json · mod-narrow-dark.json 40/40 · 콘솔 0, C21 두 앱 장면 worklog react-trial/w8-v-c21/out/after.json · after-narrow-dark.json) · 8차 통합 합친 트리 다시 돎(C21 두 앱 장면 worklog react-trial/w8-integ8/out-v-c21/c21-w8.json · c21-w8-nd.json — 판정 모두 참 · 새 앱 콘솔 0, 모듈 창 걷기 worklog react-trial/w8-integ8/walk/mod-h1a.json · mod-h1nd.json 40/40 · 콘솔 0 — 7차 판과 다른 칸은 시각 · 표지 번호뿐)",
    "id": "test_web_module_window::test_the_failure_card_and_the_key_alert_stand_in_the_window",
    "confidence": "중",
    "verdict": "통과",

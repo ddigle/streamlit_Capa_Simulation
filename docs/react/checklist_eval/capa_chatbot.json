@@ -155,7 +155,7 @@
   },
   {
    "owner": "capa_chatbot",
-   "evidence": "부품 시험(state/shell.test.ts · shell/tabLimit.test.ts) · 브라우저 장면(w8-t-alert alarm_pair t7 — 두 앱 HOME + 9탭 뒤 상한 밖 화면을 두 번 · 1440 · 390 · 어둠: 열리지 않고 지금 탭 그대로 · TAB-01 알림창 한 칸 「×2」 · 걷힌 뒤 「×3」 · Alarm 한 줄 「×3」 — 두 앱 같음)",
+   "evidence": "부품 시험(state/shell.test.ts · shell/tabLimit.test.ts) · 브라우저 장면(w8-t-alert alarm_pair t7 — 두 앱 HOME + 9탭 뒤 상한 밖 화면을 두 번 · 1440 · 390 · 어둠: 열리지 않고 지금 탭 그대로 · TAB-01 알림창 한 칸 「×2」 · 걷힌 뒤 「×3」 · Alarm 한 줄 「×3」 — 두 앱 같음) · 8차 통합 합친 트리 다시 돎(worklog react-trial/w8-integ8/out/alarm-w.json · alarm-nd.json — 두 앱 상한 밖 화면 두 번 · 「×2」 · 걷힌 뒤 「×3」 · Alarm 한 줄 「×3」 같음, 갈래 판과 다른 칸은 Alarm 판 폭 480 → 420 · 거르기 줄 41 → 65px(7차 tokens3 의 지금 앱 판 폭 — 지금 앱 420 · 64px 에 다가감)뿐)",
    "id": "test_page_tabs::test_an_eleventh_page_is_refused_and_the_previous_page_stays",
    "confidence": "상",
    "verdict": "통과",

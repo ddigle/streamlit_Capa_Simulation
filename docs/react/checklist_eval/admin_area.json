@@ -2541,7 +2541,7 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "서버 시험(tests/test_web_grade_preview.py) · vitest(state/gradePreview.test.tsx) · worklog react-trial/w5-grade-preview/tools/preview_check.py(운영 + 통합인증 켜짐 합성 개발자 — 시험 도구, 넓은 창 · 390 · 어둠) · worklog react-trial/w8-v-c20/tools/scene_c20w8.py(C20 — 운영 + 통합인증 켜짐 합성 개발자. 새로고침 · 다른 탭은 두 앱 같은 손길(지금 앱은 가짜 IdP · 넓은 창 · 밝음), 탭 복제(저장소를 베낀 새 탭)와 390 · 어둠 · 390 어둠은 새 앱만)",
+   "evidence": "서버 시험(tests/test_web_grade_preview.py) · vitest(state/gradePreview.test.tsx) · worklog react-trial/w5-grade-preview/tools/preview_check.py(운영 + 통합인증 켜짐 합성 개발자 — 시험 도구, 넓은 창 · 390 · 어둠) · worklog react-trial/w8-v-c20/tools/scene_c20w8.py(C20 — 운영 + 통합인증 켜짐 합성 개발자. 새로고침 · 다른 탭은 두 앱 같은 손길(지금 앱은 가짜 IdP · 넓은 창 · 밝음), 탭 복제(저장소를 베낀 새 탭)와 390 · 어둠 · 390 어둠은 새 앱만) · 8차 통합 합친 트리 다시 돎(worklog react-trial/w8-integ8/out-v-c20/c20-w8.json — 지금 앱 · 새 앱 넓은 창 · 390 · 어둠 · 390 어둠, 갈래 판 after.json 과 다른 칸은 탭 표지 · 포트뿐, 줄임 worklog react-trial/w8-integ8/out-v-c20/c20-w8-summary.txt)",
    "id": "test_grade_ui_core::test_the_preview_shows_the_chosen_grade_screen_and_ends_from_the_card",
    "confidence": "중",
    "verdict": "통과",

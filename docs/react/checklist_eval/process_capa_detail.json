@@ -1251,7 +1251,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "머리 없는 브라우저(browse_pd.py 31 확인) · T10 뒤 장면 worklog react-trial/w8-t-guide/out/c2-wide.json 장면 process_capa_detail_press · dict_process_capa_detail(두 앱 같음 — 도구 worklog react-trial/w8-t-guide/tools/guide_pair.py · guide_compare.py)",
+   "evidence": "머리 없는 브라우저(browse_pd.py 31 확인) · T10 뒤 장면 worklog react-trial/w8-t-guide/out/c2-wide.json 장면 process_capa_detail_press · dict_process_capa_detail(두 앱 같음 — 도구 worklog react-trial/w8-t-guide/tools/guide_pair.py · guide_compare.py) · 8차 통합 합친 트리 다시 돎(worklog react-trial/w8-integ8/out/guide-w.json 넓은 창 밝게 12/12 · guide-nd.json 390 어둡게 4/4 두 앱 같음 — 맞댐 worklog react-trial/w8-integ8/out/guide-w-compare.txt · guide-nd-compare.txt, 7차 guide8 두 앱 worklog react-trial/w8-integ8/out/guide8-w.json 여덟 화면 같은 옆 창 · VOC 대화상자, 새 앱 콘솔 오류 0)",
    "id": "test_process_capa_detail_page::test_the_page_identity_lives_in_the_guide_not_in_the_header",
    "confidence": "중",
    "verdict": "통과",

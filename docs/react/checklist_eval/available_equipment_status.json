@@ -1931,7 +1931,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 장면(8차 t-tip — worklog react-trial/w8-t-tip/out/imp-t11b.json)",
+   "evidence": "브라우저 장면(8차 t-tip — worklog react-trial/w8-t-tip/out/imp-t11b.json) · 8차 통합 합친 트리 다시 돎(worklog react-trial/w8-integ8/out/imp-w.json — 갈래 판 imp-t11b 와 다름 0, 메뉴 길 Esc · 가림막 둘 모두 메뉴 단추로)",
    "id": "test_equipment_master_tab::test_the_loader_learns_each_close_of_the_import_dialog",
    "confidence": "중",
    "verdict": "부분",
@@ -3236,7 +3236,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험(tests/test_web_equipment_scenario_tools.py::test_a_master_save_that_first_meets_someone_elses_save_is_refused_and_reopens · tests/test_web_available_equipment.py::test_a_stale_draft_save_is_refused_after_someone_elses_save) · 브라우저(worklog w5-edit-merge/out/conflict2.json — 두 탭 머리 없는 Chrome) · 8차 v-es6 장면 worklog react-trial/w8-v-es6/out/after-save0.json(지금 앱 맞댐 before-save0.json) · 서버 시험 tests/test_web_equipment_scenes.py::test_an_edit_as_the_first_request_after_the_break_moves_without_rebuilding_the_old_pair[save]",
+   "evidence": "서버 시험(tests/test_web_equipment_scenario_tools.py::test_a_master_save_that_first_meets_someone_elses_save_is_refused_and_reopens · tests/test_web_available_equipment.py::test_a_stale_draft_save_is_refused_after_someone_elses_save) · 브라우저(worklog w5-edit-merge/out/conflict2.json — 두 탭 머리 없는 Chrome) · 8차 v-es6 장면 worklog react-trial/w8-v-es6/out/after-save0.json(지금 앱 맞댐 before-save0.json) · 서버 시험 tests/test_web_equipment_scenes.py::test_an_edit_as_the_first_request_after_the_break_moves_without_rebuilding_the_old_pair[save] · 8차 통합 합친 트리 다시 돎(worklog react-trial/w8-integ8/out-v-es6/es6-op · es6-undo · es6-save0 · es6-home.json 두 앱, es6-op-nd · es6-undo-nd · es6-save0-nd.json 새 앱 390 어둡게 — 갈래 판과 다른 칸은 알림 줄 횟수 칸 n(8차 t-alert T7)과 옮김 알림창이 3초 뒤에도 서 있음(t-alert 가 껍데기 목록에 지금 앱 POPUP_SECONDS 를 실어 그 단계 15초 — 전에는 기본 8초), 옮김 알림 하나 · 오류 줄 · 4xx 없음 · 불러온 목록 그대로는 같음)",
    "id": "test_equipment_unsaved_mark::test_a_save_refused_by_another_users_common_save_keeps_its_refusal_after_the_head_run",
    "confidence": "하",
    "verdict": "통과",
@@ -3299,7 +3299,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "서버 시험 tests/test_web_equipment_scenes.py::test_a_pinned_pair_that_no_longer_merges_moves_drops_the_edit_and_says_so · test_a_moved_pair_keeps_edits_made_after_the_move · test_an_edit_as_the_first_request_after_the_break_moves_without_rebuilding_the_old_pair · 브라우저(worklog react-trial/w6-aeq-scenes/out/f-move.json · f-movedit.json · f-movedit-nd.json, 장면 DB tools/scene_db.py prestale) · vitest state/pairMove.test.ts · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/h1-move.json · 8차 v-es6 장면(worklog react-trial/w8-v-es6/out — 두 앱 after-op · after-undo · after-save0 · after-home, 새 앱만 좁은 창 어둡게 after-op-nd · after-undo-nd · after-save0-nd · 잇단 고침 after-op2-new · 같은 쌍 Space 먼저 after-spacefirst-new, 고침 앞 before-*.json, 7차 변형 보드 장면 다시 돎 w7es6-after.json, 도구 w8-v-es6/tools/scene_es6v.py) · 서버 시험 test_a_move_seen_first_by_another_request_keeps_the_loaded_list · vitest draftMoved.test.ts",
+   "evidence": "서버 시험 tests/test_web_equipment_scenes.py::test_a_pinned_pair_that_no_longer_merges_moves_drops_the_edit_and_says_so · test_a_moved_pair_keeps_edits_made_after_the_move · test_an_edit_as_the_first_request_after_the_break_moves_without_rebuilding_the_old_pair · 브라우저(worklog react-trial/w6-aeq-scenes/out/f-move.json · f-movedit.json · f-movedit-nd.json, 장면 DB tools/scene_db.py prestale) · vitest state/pairMove.test.ts · 지금 앱 원 시험 통과(worklog react-trial/w6-aeq-scenes/pytest-current-rows.out) · 6차 통합 다시 돎(합친 트리 사본 — 갈래 판과 같음, 맞댐 worklog react-trial/w6-integ/aeq/compare.txt): worklog react-trial/w6-integ/aeq/h1-move.json · 8차 v-es6 장면(worklog react-trial/w8-v-es6/out — 두 앱 after-op · after-undo · after-save0 · after-home, 새 앱만 좁은 창 어둡게 after-op-nd · after-undo-nd · after-save0-nd · 잇단 고침 after-op2-new · 같은 쌍 Space 먼저 after-spacefirst-new, 고침 앞 before-*.json, 7차 변형 보드 장면 다시 돎 w7es6-after.json, 도구 w8-v-es6/tools/scene_es6v.py) · 서버 시험 test_a_move_seen_first_by_another_request_keeps_the_loaded_list · vitest draftMoved.test.ts · 8차 통합 합친 트리 다시 돎(worklog react-trial/w8-integ8/out-v-es6/es6-op · es6-undo · es6-save0 · es6-home.json 두 앱, es6-op-nd · es6-undo-nd · es6-save0-nd.json 새 앱 390 어둡게 — 갈래 판과 다른 칸은 알림 줄 횟수 칸 n(8차 t-alert T7)과 옮김 알림창이 3초 뒤에도 서 있음(t-alert 가 껍데기 목록에 지금 앱 POPUP_SECONDS 를 실어 그 단계 15초 — 전에는 기본 8초), 옮김 알림 하나 · 오류 줄 · 4xx 없음 · 불러온 목록 그대로는 같음)",
    "id": "test_equipment_unsaved_mark::test_the_head_drops_an_edit_a_session_move_threw_away_in_the_same_run",
    "confidence": "하",
    "verdict": "통과",

@@ -444,7 +444,7 @@
   },
   {
    "owner": "_shared",
-   "evidence": "머리 없는 브라우저(worklog/react-trial/w8-t-grid/tools/mark_probe.py — VOC 창구 답에 error 덩이를 얹은 가로채기 장면) · 부품 시험(ui/DataErrorMark.test.tsx)",
+   "evidence": "머리 없는 브라우저(worklog/react-trial/w8-t-grid/tools/mark_probe.py — VOC 창구 답에 error 덩이를 얹은 가로채기 장면) · 부품 시험(ui/DataErrorMark.test.tsx) · 8차 통합 합친 트리 다시 돎(worklog react-trial/w8-integ8/out/mark-w.json — 새 앱 마크 칸 값이 갈래 판 mark-after 와 같음, 그림 scratchpad react-trial/w8-integ8/scn-mark-w/w8-w-new-mark.png). 통합 이음매에서 7차가 더한 손 마크 둘(가용설비 「설비 DB 못 읽음」 · 기준 정보 멈춘 회차)도 공용 부품으로 옮김 — vitest 그물(손 마크 0)",
    "id": "test_data_error_mark::test_the_mark_stands_alone_and_the_text_goes_only_to_the_alert",
    "confidence": null,
    "verdict": "부분",
@@ -480,7 +480,7 @@
   },
   {
    "owner": "_shared",
-   "evidence": "브라우저(그림) · T10 뒤 좁은 창 390 어둡게 장면 worklog react-trial/w8-t-guide/out/c2-narrow.json 장면 dict_aeq(두 앱 — 대화상자 폭 362 · 넓은 표가 제 칸 안에서 가로로 굴러감 · 문서 가로 넘침 0, 그림 scratchpad react-trial/w8-t-guide/c2-narrow/c2-narrow-dark-new-6-aeq-dict-app.png)",
+   "evidence": "브라우저(그림) · T10 뒤 좁은 창 390 어둡게 장면 worklog react-trial/w8-t-guide/out/c2-narrow.json 장면 dict_aeq(두 앱 — 대화상자 폭 362 · 넓은 표가 제 칸 안에서 가로로 굴러감 · 문서 가로 넘침 0, 그림 scratchpad react-trial/w8-t-guide/c2-narrow/c2-narrow-dark-new-6-aeq-dict-app.png) · 8차 통합 합친 트리 다시 돎(worklog react-trial/w8-integ8/out/guide-w.json 넓은 창 밝게 12/12 · guide-nd.json 390 어둡게 4/4 두 앱 같음 — 맞댐 worklog react-trial/w8-integ8/out/guide-w-compare.txt · guide-nd-compare.txt, 7차 guide8 두 앱 worklog react-trial/w8-integ8/out/guide8-w.json 여덟 화면 같은 옆 창 · VOC 대화상자, 새 앱 콘솔 오류 0)",
    "id": "test_page_guide::test_a_wide_guide_table_scrolls_inside_its_own_box",
    "confidence": null,
    "verdict": "통과",
