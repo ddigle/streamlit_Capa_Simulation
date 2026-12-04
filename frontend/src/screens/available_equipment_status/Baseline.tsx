@@ -6,8 +6,10 @@
 // 떠나기 확인은 onDirty), 「편집본에 적용」 이 서버 편집본에 넣는다(PUT …/tables/baseline — 결정 7). 열람 등급은 같은 표를 잠근
 // 꼴(작업 줄 단추 · 예시 행 줄 · 고르기 칸 없이 「표 보기 ▾」 와 잠긴 표).
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
+import { EditMark } from '../../grid/view/LocalBar.tsx'
+import { useGlideWidths, type GlideColumn } from '../../grid/view/glideWidth.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Popover } from '../../ui/stlike/stlike.tsx'
 import { viewButton, viewRows } from '../../ui/tableView.ts'
@@ -37,6 +39,8 @@ type ApplyReply = {
 }
 
 type View = { 공정: string[]; 분류: string[] }
+
+const BASELINE_COLUMNS = ['공정', '분류', '기존 보유대수', '비고'] as const
 
 const EMPTY_VIEW: View = { 공정: [], 분류: [] }
 const DELETE_CONFIRM_HELP =
@@ -88,6 +92,20 @@ export function Baseline(props: {
     return viewRows(entries, read, keeps)
   }, [shown, applied, data])
   const view = viewButton(filtered)
+  // 칸 폭 — 지금 glide 자동 폭(머리 글 + 편집 표지 · 보이는 줄 글) + 남는 폭 고루(width="stretch"). 「선택」 은 불 칸(글 없음).
+  const scroll = useRef<HTMLDivElement>(null)
+  const glideColumns = useMemo((): GlideColumn[] => {
+    if (!data) return []
+    const editable = !data.readOnly
+    // 「선택」 은 고정 칸(지금 CheckboxColumn pinned).
+    const out: GlideColumn[] = editable ? [{ label: '선택', texts: [], icon: true, pinned: true }] : []
+    BASELINE_COLUMNS.forEach((name, at) =>
+      // 공정은 고정 칸(지금 TextColumn pinned) — 남는 폭을 받지 않는다.
+      out.push({ label: name, texts: visible.map(({ row }) => (at === 2 ? countText(row[2] as number | null) : String(row[at] ?? ''))), icon: editable, pinned: at === 0 }),
+    )
+    return out
+  }, [data, visible])
+  const widths = useGlideWidths(scroll, glideColumns)
   const options = (at: 0 | 1) => [...new Set(shown.map((row) => row[at]).filter(Boolean))].map((value) => ({ value, label: value }))
   if (!data) return <p className="eqm-side-empty">…</p>
   const readOnly = data.readOnly
@@ -216,14 +234,24 @@ export function Baseline(props: {
           </button>
         </div>
       ) : null}
-      <div className="eqm-small-table">
-        <table className="eq-grid-table">
+      <div className="eqm-small-table" ref={scroll}>
+        <table className="eq-grid-table eq-glide-table" style={{ width: widths.reduce((sum, width) => sum + width, 0) || undefined }}>
+          <colgroup>
+            {widths.map((width, index) => (
+              <col key={index} style={{ width }} />
+            ))}
+          </colgroup>
           <thead>
             <tr>
-              {!readOnly ? <th className="eqm-check-cell">선택</th> : null}
-              {(['공정', '분류', '기존 보유대수', '비고'] as const).map((name) => (
+              {!readOnly ? (
+                <th className="eqm-check-cell">
+                  <EditMark />
+                  선택
+                </th>
+              ) : null}
+              {BASELINE_COLUMNS.map((name) => (
                 <th key={name}>
-                  {readOnly ? null : <Icon name="edit" className="eq-dt-pen" />}
+                  {readOnly ? null : <EditMark />}
                   {name}
                 </th>
               ))}

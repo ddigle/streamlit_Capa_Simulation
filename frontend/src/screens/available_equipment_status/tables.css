@@ -264,3 +264,126 @@
   display: grid;
   min-width: 0;
 }
+
+/* 작은 편집표(기존 보유대수 · 비가동 일정 — 지금 st.data_editor) 치수 · 칠 — 지금 glide 잰 값(w9-g-grid · w10-grid-local gg_probe):
+   머리 32 · 줄 31(아래 선 1px 포함), 칸 · 머리 선 1px(표 선 색 · 세로 선 포함), 머리 글 400 sm · 글자색 60% · 편집 표지(glide
+   editable 그림 16px + 4px), 칸 안 여백 7px, 칸 폭은 glide 자동 폭 + 남는 폭 고루(colgroup — useGlideWidths), 「선택」 은 glide 불 칸
+   (지름 14px 동그라미 · 1px 선, 고르면 강조색 칠 + 흰 표), 「선택」 · 고정 칸(pinned — 설비명 · 공정)은 남는 폭을 받지 않고 자동 폭 합이
+   그릇보다 넓으면 끝 칸이 줄어든다. 구조(「행 추가」 · 줄 끝 휴지통 · 줄 표지 칸 없음 · 도구 막대 없음)는 그대로
+   (B13 — 아침 물음). */
+.eq-dt-table.eq-glide-table,
+.eqm-small-table .eq-grid-table.eq-glide-table {
+  table-layout: fixed;
+  font-family: var(--st-font);
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.eq-dt-table.eq-glide-table th,
+.eqm-small-table .eq-grid-table.eq-glide-table th {
+  height: 32px;
+  box-sizing: border-box;
+  max-width: none;
+  padding: 0 7px;
+  border-right: 1px solid var(--capa-border);
+  border-bottom: 1px solid var(--capa-border);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--capa-text) 60%, transparent);
+  font-size: var(--st-font-sizes-sm);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: middle;
+}
+.eq-dt-table.eq-glide-table td,
+.eqm-small-table .eq-grid-table.eq-glide-table td {
+  height: 31px;
+  box-sizing: border-box;
+  max-width: none;
+  padding: 0 7px;
+  border-right: 1px solid var(--capa-border);
+  border-bottom: 1px solid var(--capa-border);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--st-font-sizes-sm);
+  vertical-align: middle;
+}
+.eq-glide-table th .cg-edit-mark {
+  margin-right: 4px;
+  vertical-align: -3px;
+}
+/* 입력 칸은 칸을 꽉 채우고 글은 칸 안 여백 자리(7px)에 — 폭은 칸 폭을 따른다(자동 폭은 colgroup). */
+.eq-dt-table.eq-glide-table td:has(> input:not([type='checkbox']), > select),
+.eqm-small-table .eq-grid-table.eq-glide-table td:has(> input:not([type='checkbox'])) {
+  padding: 0;
+}
+.eq-dt-table.eq-glide-table td > input:not([type='checkbox']),
+.eq-dt-table.eq-glide-table td > select,
+.eqm-small-table .eq-grid-table.eq-glide-table td > input:not([type='checkbox']) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  min-height: 0;
+  /* glide 는 글을 칸 왼쪽 7px 에서 그리고 오른쪽 여백까지 쓴다 — 오른쪽 여백을 두지 않아 자동 폭 칸에서 글이 잘리지 않게. */
+  padding: 0 0 0 7px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--capa-text);
+  font: inherit;
+}
+.eq-dt-table.eq-glide-table td > input:focus-visible,
+.eq-dt-table.eq-glide-table td > select:focus-visible,
+.eqm-small-table .eq-grid-table.eq-glide-table td > input:focus {
+  box-shadow: inset 0 0 0 1px var(--capa-accent);
+  outline: none;
+}
+.eq-glide-table .eq-dt-pick,
+.eq-glide-table .eqm-check-cell {
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  text-align: center;
+}
+.eq-glide-table th.eq-dt-pick,
+.eq-glide-table th.eqm-check-cell {
+  text-align: left;
+}
+/* 「선택」 — glide 불 칸(동그라미). */
+.eq-glide-table td input[type='checkbox'] {
+  appearance: none;
+  position: relative;
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  vertical-align: middle;
+  /* 선 색 — 잰 값 131,132,134(글자색 52% · 칸 바탕). */
+  border: 1px solid color-mix(in srgb, var(--capa-text) 52%, transparent);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.eq-glide-table td input[type='checkbox']:checked {
+  border-color: var(--capa-accent);
+  background: var(--capa-accent);
+}
+.eq-glide-table td input[type='checkbox']:checked::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 1.5px;
+  width: 3.5px;
+  height: 7px;
+  border: solid var(--capa-surface);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.eq-glide-table td input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: 1px;
+}

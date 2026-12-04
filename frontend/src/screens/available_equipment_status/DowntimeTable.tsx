@@ -8,6 +8,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { ApiError } from '../../api/client.ts'
 import type { AlertNote } from '../../api/types.ts'
+import { EditMark } from '../../grid/view/LocalBar.tsx'
+import { useGlideWidths, type GlideColumn } from '../../grid/view/glideWidth.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
@@ -50,6 +52,8 @@ const T = {
   datePlaceholder: 'YYYY-MM-DD',
 } as const
 const FILTER_COLUMNS = ['설비명', '비가동유형'] as const
+// 줄 끝 휴지통 칸 폭(지금 glide 밖 칸 — 행 지우기 단추 자리).
+const TRASH_W = 38
 const KEY_COLUMNS = [0, 1, 2] as const
 
 let nextId = 1
@@ -182,6 +186,20 @@ export function DowntimeTable(props: {
     [rows, applied, columns],
   )
   const view = viewButton(filtered)
+  // 칸 폭 — 지금 glide 자동 폭(머리 글 + 편집 표지 · 보이는 줄 글) + 남는 폭 고루(width="stretch"). 「선택」 은 불 칸(글 없음), 줄 끝
+  // 휴지통 칸(glide 밖)은 고정 폭.
+  const scroll = useRef<HTMLDivElement>(null)
+  const glideColumns = useMemo((): GlideColumn[] => {
+    if (!payload) return []
+    const shut = payload.readOnly !== null || payload.stale
+    const out: GlideColumn[] = []
+    // 「선택」 은 고정 칸(지금 CheckboxColumn pinned) — 남는 폭을 받지 않는다.
+    if (payload.readOnly === null) out.push({ label: T.selection, texts: [], icon: !shut, pinned: true })
+    payload.columns.forEach((column, index) => out.push({ label: column.name, texts: visible.map((row) => row.cells[index] ?? ''), icon: !shut, pinned: Boolean(column.pinned) }))
+    if (!shut && !filtered) out.push({ label: '', texts: [], icon: false, fixed: TRASH_W })
+    return out
+  }, [payload, visible, filtered])
+  const widths = useGlideWidths(scroll, glideColumns)
 
   if (!payload) return <div className="eq-dt" data-testid="equipment_small_downtime" />
   const readOnly = payload.readOnly !== null
@@ -327,18 +345,24 @@ export function DowntimeTable(props: {
           </StButton>
         </div>
       ) : null}
-      <div className="eq-dt-scroll">
-        <table className="eq-dt-table" data-testid="equipment_downtime_table" aria-label="비가동 일정">
+      <div className="eq-dt-scroll" ref={scroll}>
+        <table className="eq-dt-table eq-glide-table" data-testid="equipment_downtime_table" aria-label="비가동 일정" style={{ width: widths.reduce((sum, width) => sum + width, 0) || undefined }}>
+          <colgroup>
+            {widths.map((width, index) => (
+              <col key={index} style={{ width }} />
+            ))}
+          </colgroup>
           <thead>
             <tr>
               {!readOnly ? (
                 <th scope="col" className="eq-dt-pick" title={texts.selectHelp}>
+                  {locked ? null : <EditMark />}
                   {T.selection}
                 </th>
               ) : null}
               {payload.columns.map((column) => (
                 <th key={column.name} scope="col" data-pinned={column.pinned || undefined} data-required={column.required || undefined}>
-                  {locked ? null : <Icon name="edit" className="eq-dt-pen" />}
+                  {locked ? null : <EditMark />}
                   {column.name}
                 </th>
               ))}
