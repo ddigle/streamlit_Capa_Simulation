@@ -640,15 +640,16 @@ def _load_all(app: Any, draft_id: str, eq: str | None) -> list[str]:
     return [str(row["id"]) for row in loaded["data"]["grid"]["rows"]]
 
 
-@pytest.mark.parametrize("first", ["ops", "downtime", "undo", "save"])
+@pytest.mark.parametrize("first", ["ops", "downtime", "undo", "save", "downtime_get", "import_get"])
 def test_an_edit_as_the_first_request_after_the_break_moves_without_rebuilding_the_old_pair(
     world: Any, first: str
 ) -> None:
     """옛 쌍 편집본에 남은 화면의 첫 요청이 쓰기(칸 op · 비가동 작은 편집표 넣기 · 한 단계
-    되돌리기 · 리비전 저장)여도 옮김이 그 탭 편집본을 버린 뒤 옛 쌍 편집본을 다시 세우지 않는다.
-    칸 op · 되돌리기는 거절 아닌 답(200 `draftMoved` — 화면이 옮긴 쌍으로 다시 열 뿐 알리지
-    않는다, ES6 (가) — 지금 앱은 SB-14 하나로 끝내고 오류 줄 · 콘솔 409 가 없다)이고, 「리비전
-    저장」 은 지금 앱 곧바로 누른 회차처럼 쓰지 않는 거절 글(「다른 사용자가 먼저 … 다시
+    되돌리기 · 리비전 저장)나 읽기(비가동 작은 편집표 고르기 · 「엑셀·CSV로 한꺼번에」 열기)여도
+    옮김이 그 탭 편집본을 버린 뒤 옛 쌍 편집본을 다시 세우지 않는다.
+    칸 op · 되돌리기 · 두 읽기는 거절 아닌 답(200 `draftMoved` — 화면이 옮긴 쌍으로 다시 열
+    뿐 알리지 않는다, ES6 (가) — 지금 앱은 SB-14 하나로 끝내고 오류 줄 · 콘솔 409 가 없다)이고,
+    「리비전 저장」 은 지금 앱 곧바로 누른 회차처럼 쓰지 않는 거절 글(「다른 사용자가 먼저 … 다시
     열었습니다(위 알림)」) + 옮긴 쌍으로 다시 연 표다. 머리가 옮긴 쌍을 싣는다. 옮긴 쌍으로 다시
     연 표는 미저장이 없고(옛 쌍 편집이 남아 409 unsaved_elsewhere 로 막히지 않는다) 불러온 목록을
     잇는다(지금 `GRID_LOADED_KEY`)."""
@@ -677,6 +678,8 @@ def test_an_edit_as_the_first_request_after_the_break_moves_without_rebuilding_t
         ),
         "undo": ("POST", f"/equipment/drafts/{draft_id}/undo", {}),
         "save": ("POST", f"/equipment/drafts/{draft_id}/save", {"note": ""}),
+        "downtime_get": ("GET", f"/equipment/drafts/{draft_id}/tables/downtime", None),
+        "import_get": ("GET", f"/equipment/drafts/{draft_id}/import", None),
     }
     method, path, body = requests[first]
     status, answer, headers = _call(app, method, path, body, eq=old)
@@ -723,9 +726,8 @@ def test_an_edit_as_the_first_request_after_the_break_moves_without_rebuilding_t
 def test_a_move_seen_first_by_another_request_keeps_the_loaded_list(world: Any) -> None:
     """남의 저장 뒤 쌍 옮김을 다른 요청(화면 값 · HOME 다녀오기)이 먼저 알아채도, 옮긴 쌍으로 새로
     여는 표는 앞 표의 불러온 목록을 잇는다(지금 앱 — 세션을 옮겨도 `GRID_LOADED_KEY` 가 남는다).
-    그 사이 옛 번호로 온 화면 쓰기 부름(작은 편집표 넣기 · 새 호기 확인)은 거절 아닌 답(200
-    `draftMoved`)이고, 공용 `getJson` 으로 읽는 비가동 표는 409 그대로다. 사람이 고른 다른
-    쌍(팝업 불러오기)은 잇지 않는다."""
+    그 사이 옛 번호로 온 화면 부름(작은 편집표 넣기 · 새 호기 확인 · 비가동 표 읽기)은 거절 아닌
+    답(200 `draftMoved`)이다. 사람이 고른 다른 쌍(팝업 불러오기)은 잇지 않는다."""
     app, repository = world
     old = _pair(repository, OPERATIONS)
     opened = _open(app, old)
@@ -752,13 +754,41 @@ def test_a_move_seen_first_by_another_request_keeps_the_loaded_list(world: Any) 
         assert status == 200 and answer["data"] == {equipment_drafts.MOVED_ANSWER: True}, answer
     path = f"/equipment/drafts/{draft_id}/tables/downtime"
     status, read, _ = _call(app, "GET", path, eq=new)
-    assert status == 409 and read["error"] == equipment_drafts.MOVED, read
+    assert status == 200 and read["data"] == {equipment_drafts.MOVED_ANSWER: True}, read
     moved = _open(app, new)
     assert [row["id"] for row in moved["grid"]["rows"]] == loaded
     # 다른 설비 시나리오를 고르면(팝업 불러오기 — 미저장 없음) 불러온 목록을 잇지 않는다.
     other = _clone(repository, "가정 고르기")
     chosen = _open(app, _pair(repository, other))
     assert chosen["grid"]["rows"] == []
+
+
+@pytest.mark.parametrize("first", ["downtime_get", "import_get", "files_get"])
+def test_a_read_after_space_rebuilt_the_same_pair_answers_moved_not_refused(
+    world: Any, first: str
+) -> None:
+    """같은 쌍에 남의 (합쳐지는) 저장이 온 뒤 Space 요청이 그 탭 설비 편집본을 먼저 다시 세우면,
+    옛 번호로 온 설비 마스터의 첫 요청이 읽기(비가동 작은 편집표 고르기 · 「엑셀·CSV로 한꺼번에」
+    열기 · 메뉴 「엑셀·CSV」 열기)여도 거절 아닌 답(200 `draftMoved` — 쌍은 그대로라 옮김 머리는
+    없다)이다. 화면은 다시 열 뿐 알리지 않는다(ES6 (가) — 지금 앱은 오류 줄 · 콘솔 409 가 없다).
+    다시 연 표는 새 번호다."""
+    app, repository = world
+    opened = _open(app, None)
+    draft_id = str(opened["draft_id"])
+    assert _load_all(app, draft_id, None)
+    _ops(app, draft_id, None, _cell("EQ-01", "담당자", "A 담당"))
+    _their_save(repository, OPERATIONS, "담당자", "B 담당")
+    status, space, _ = _call(app, "GET", "/space/draft", None, eq=None)
+    assert status == 200, space
+    paths = {
+        "downtime_get": f"/equipment/drafts/{draft_id}/tables/downtime",
+        "import_get": f"/equipment/drafts/{draft_id}/import",
+        "files_get": f"/equipment/files?draft={draft_id}",
+    }
+    status, answer, headers = _call(app, "GET", paths[first], None, eq=None)
+    assert status == 200 and answer["data"] == {equipment_drafts.MOVED_ANSWER: True}, answer
+    assert "x-capa-eq-moved" not in headers
+    assert _open(app, None)["draft_id"] != draft_id
 
 
 def test_a_pair_that_merges_again_is_not_moved_by_the_old_record(world: Any) -> None:

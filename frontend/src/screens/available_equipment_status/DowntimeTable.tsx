@@ -148,7 +148,8 @@ export function DowntimeTable(props: {
         setPending(null)
       })
       .catch((error: unknown) => {
-        if (alive.current) tellText('error', 'FL-04', failText(error))
+        // 옛 번호 답(편집본이 다른 저장본에서 다시 섬)은 알리지 않는다 — 설비 마스터가 다시 열고 이 표도 새 번호로 다시 읽는다.
+        if (alive.current && !isDraftMoved(error)) tellText('error', 'FL-04', failText(error))
       })
     return () => {
       alive.current = false

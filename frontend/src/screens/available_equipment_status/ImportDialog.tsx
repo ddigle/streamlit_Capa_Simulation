@@ -69,7 +69,8 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
         if (value.opening) tell([value.opening])
       })
       .catch((error: unknown) => {
-        if (alive) tellError(error instanceof ApiError ? (error.detail ?? T.failed) : T.failed)
+        // 옛 번호 답(편집본이 다른 저장본에서 다시 섬)은 알리지 않는다 — 설비 마스터가 다시 열고 새 번호로 다시 묻는다.
+        if (alive && !isDraftMoved(error)) tellError(error instanceof ApiError ? (error.detail ?? T.failed) : T.failed)
       })
     return () => {
       alive = false

@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { Popover, StButton } from '../../ui/stlike/stlike.tsx'
-import { SCREEN } from './api.ts'
+import { isDraftMoved, SCREEN } from './api.ts'
 import { readFiles, saveBase64, templateHref, type FilesPayload } from './tables.ts'
 import { TITLE } from './text.ts'
 
@@ -26,7 +26,8 @@ function MenuBody(props: { draftId: string | null; close: () => void; onImport: 
         if (alive) setFiles(value)
       })
       .catch((error: unknown) => {
-        if (!alive) return
+        // 옛 번호 답(편집본이 다른 저장본에서 다시 섬)은 알리지 않는다 — 설비 마스터가 다시 열고 메뉴는 새 번호로 다시 묻는다.
+        if (!alive || isDraftMoved(error)) return
         const text = error instanceof ApiError ? (error.detail ?? FAILED) : FAILED
         alertsStore
           .getState()

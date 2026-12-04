@@ -1268,12 +1268,10 @@ def _route(
     *,
     body: bool = True,
     limit: int | Callable[[], int] = TABLE_BODY_LIMIT,
-    moved: bool = True,
 ) -> Callable[[Request], Any]:
-    """표 번호 창구 — 옛 번호 요청(편집본이 다른 저장본에서 다시 섬)은 거절 아닌 답(200
-    `draftMoved` — `equipment_drafts.answer_refusal`, 화면의 쓰기 부름 `send` 가 받아 다시 연다).
-    `moved` 가 거짓인 창구(화면이 공용 `getJson` 으로 읽는 비가동 표 · 가져오기 재료)는 그 거절을
-    409 그대로 낸다."""
+    """표 번호 창구 — 옛 번호 요청(편집본이 다른 저장본에서 다시 섬)은 쓰기든 읽기(비가동 표 ·
+    가져오기 재료)든 거절 아닌 답(200 `draftMoved` — `equipment_drafts.answer_refusal`, 화면의 부름
+    `send` 가 받아 다시 연다 — ES6 (가), 지금 앱은 오류 줄 · 콘솔 409 가 없다)."""
     from capa_simulation.api.equipment_drafts import answer_refusal
 
     async def handler(request: Request) -> JSONResponse:
@@ -1285,7 +1283,7 @@ def _route(
             payload = await _body(request, limit() if callable(limit) else limit)
             return _reply(await run_in_threadpool(work, item, payload))
         except DraftError as error:
-            return answer_refusal(error) if moved else _refuse(error)
+            return answer_refusal(error)
 
     return handler
 
@@ -1332,17 +1330,19 @@ def _files(query: Mapping[str, str]) -> dict[str, Any]:
 
 async def files_route(request: Request) -> JSONResponse:
     """GET /equipment/files[?draft=] — 메뉴 「엑셀·CSV」 의 양식 · 현재 데이터(바이트는 base64
-    덩이)."""
+    덩이). 옛 번호(편집본이 다른 저장본에서 다시 섬)는 거절 아닌 답(200 `draftMoved`)."""
+    from capa_simulation.api.equipment_drafts import answer_refusal
+
     try:
         return _reply(await run_in_threadpool(_files, dict(request.query_params)))
     except DraftError as error:
-        return _refuse(error)
+        return answer_refusal(error)
 
 
 ROUTES: Final[tuple[Route, ...]] = (
     Route(
         "/equipment/drafts/{draft_id}/tables/downtime",
-        _route(read_table, body=False, moved=False),
+        _route(read_table, body=False),
         methods=["GET"],
     ),
     Route("/equipment/drafts/{draft_id}/tables/downtime", _route(put_table), methods=["PUT"]),
@@ -1352,7 +1352,7 @@ ROUTES: Final[tuple[Route, ...]] = (
     Route("/equipment/drafts/{draft_id}/undo", _route(undo), methods=["POST"]),
     Route(
         "/equipment/drafts/{draft_id}/import",
-        _route(import_context, body=False, moved=False),
+        _route(import_context, body=False),
         methods=["GET"],
     ),
     Route(

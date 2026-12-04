@@ -1,7 +1,7 @@
 // Purpose: 설비 마스터 ② 창구 — 비가동 일정 작은 편집표(읽기 · 「편집본에 적용」 · 「삭제 확정」) · 한 단계 되돌리기 · 「엑셀·CSV로 한꺼번에」 (미리보기 · 편집본에 넣기) · 메뉴 「엑셀·CSV」(양식 · 현재 데이터).
 // 편집본은 서버가 번호 뒤에 든다(결정 7) — 적용 전 편집만
 // 브라우저가 쥔다(지금 st.data_editor 의 적용 전 편집과 같은 자리). 글은 서버가 짓는다(결정 4).
-import { API_PREFIX, ApiError, getJson } from '../../api/client.ts'
+import { API_PREFIX, ApiError } from '../../api/client.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { send } from './api.ts'
 
@@ -47,8 +47,11 @@ export function staleTable(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'stale_table'
 }
 
+// 읽기 셋(비가동 표 · 가져오기 재료 · 메뉴 「엑셀·CSV」)도 편집본 번호를 들고 가므로 쓰기와 같은 `send` 로 부른다 — 남의 저장 뒤 첫
+// 요청이 읽기여도 옛 번호 답(200 draftMoved)을 받아 설비 마스터가 다시 열고 부른 자리는 알리지 않는다(ES6 (가) — 지금 앱은 오류 줄 ·
+// 콘솔 409 가 없다).
 export function readDowntime(draftId: string): Promise<TableReply> {
-  return getJson<TableReply>(`/equipment/drafts/${draftId}/tables/downtime`)
+  return send<TableReply>('GET', `/equipment/drafts/${draftId}/tables/downtime`)
 }
 
 export function applyDowntime(draftId: string, unapplied: Unapplied): Promise<TableReply> {
@@ -96,7 +99,7 @@ export type ImportReply = {
 export type ImportInput = { target: string; text: string; csv: string | null; file_name: string | null; paste_layout: boolean }
 
 export function importContext(draftId: string): Promise<ImportContext> {
-  return getJson<ImportContext>(`/equipment/drafts/${draftId}/import`)
+  return send<ImportContext>('GET', `/equipment/drafts/${draftId}/import`)
 }
 
 export function previewImport(draftId: string, input: ImportInput): Promise<ImportReply> {
@@ -115,7 +118,7 @@ export type FilesPayload = {
 }
 
 export function readFiles(draftId: string | null): Promise<FilesPayload> {
-  return getJson<FilesPayload>(`/equipment/files${draftId ? `?draft=${encodeURIComponent(draftId)}` : ''}`)
+  return send<FilesPayload>('GET', '/equipment/files', undefined, draftId ? `?draft=${encodeURIComponent(draftId)}` : '')
 }
 
 const TEMPLATE_SLUGS: Record<string, string> = { '설비 마스터': 'master', '기존 보유대수': 'baseline', '비가동 일정': 'downtime' }
