@@ -20,9 +20,10 @@
 밝은 테마는 HSL 명도 15% 어둡게, 어두운 테마는 15% 밝게 해 글자색으로 쓴다(어느 파일에도 값이
 없다 — `tests/test_design_tokens.py` 의 같은 셈). 새 화면은 그 값을 `--st-<슬롯>-text-color`
 로 받는다. 단추 바탕은 바탕색 명도를 올린 값(`BUTTON_SURFACE_SHIFT` — 실측)이고
-`--st-button-background-color`(본문) · `--st-sidebar-button-background-color`(사이드바)로 받는다. 펼침 상자 머리 마우스 올림
-바탕(`EXPANDER_HOVER` — 실측)은 `--st-expander-hover-background-color`, 지표 카드 회색 줄 알약(`METRIC_DELTA` — 실측)은
-`--st-metric-delta-background-color` · `--st-metric-delta-color`, 팝업 그림자(`DIALOG_SHADOW` — 실측)는 `--st-dialog-shadow` 다.
+`--st-button-background-color`(본문) · `--st-sidebar-button-background-color`(사이드바)로 받는다.
+펼침 상자 머리 마우스 올림 바탕(`EXPANDER_HOVER` — 실측)은 `--st-expander-hover-background-color`,
+지표 카드 회색 줄 알약(`METRIC_DELTA` — 실측)은 `--st-metric-delta-background-color` ·
+`--st-metric-delta-color`, 팝업 그림자(`DIALOG_SHADOW` — 실측)는 `--st-dialog-shadow` 다.
 
 생성물(`frontend/src/tokens/gen/` — 손대지 않음):
 
@@ -133,23 +134,26 @@ BADGE_SHIFT: Mapping[str, float] = {"light": -0.15, "dark": 0.15}
 # — 사이드바 바탕색 명도 +0.02 와 같다(밝게는 1 로 잘려 흰색).
 # → `--st-button-background-color` · `--st-sidebar-button-background-color`
 BUTTON_SURFACE_SHIFT: Mapping[str, float] = {"main": 0.03, "sidebar": 0.02}
-# 펼침 상자(st.expander) 머리 마우스 올림 바탕 — Streamlit 1.63 이 테마에서 짓는 값(설정에 없음). 머리 없는 Chrome 실측
-# (10차 type-ui exprobe — 공정 Capa 상세 「산출 근거」 · 필요 단축 「공정 진척 보드」 · VOC 글 머리, 올린 뒤 0.9초): 밝게
-# rgba(150, 176, 202, 0.15) · 어둡게 rgba(172, 172, 185, 0.15), 바탕 바뀜 0.15초. 바탕색이 바뀌면 다시 잰다.
+# 펼침 상자(st.expander) 머리 마우스 올림 바탕 — Streamlit 1.63 이 테마에서 짓는 값(설정에 없음).
+# 머리 없는 Chrome 실측 (10차 type-ui exprobe — 공정 Capa 상세 「산출 근거」 · 필요 단축 「공정 진척
+# 보드」 · VOC 글 머리, 올린 뒤 0.9초): 밝게 rgba(150, 176, 202, 0.15) · 어둡게 rgba(172, 172, 185,
+# 0.15), 바탕 바뀜 0.15초. 바탕색이 바뀌면 다시 잰다.
 # → `--st-expander-hover-background-color`
 EXPANDER_HOVER: Mapping[str, str] = {
     "light": "rgba(150, 176, 202, 0.15)",
     "dark": "rgba(172, 172, 185, 0.15)",
 }
-# 팝업(st.dialog) 그림자 — Streamlit 1.63 이 테마에서 짓는 값(설정에 없음). 실측(10차 type-ui dlghead — 가용설비 「엑셀·CSV로
-# 한꺼번에」 · 조회기간 · 시나리오 팝업): 밝게 0 4px 16px 검정 16% · 어둡게 70%. → `--st-dialog-shadow`
+# 팝업(st.dialog) 그림자 — Streamlit 1.63 이 테마에서 짓는 값(설정에 없음). 실측(10차 type-ui
+# dlghead — 가용설비 「엑셀·CSV로 한꺼번에」 · 조회기간 · 시나리오 팝업): 밝게 0 4px 16px 검정 16% ·
+# 어둡게 70%. → `--st-dialog-shadow`
 DIALOG_SHADOW: Mapping[str, str] = {
     "light": "0 4px 16px rgba(0, 0, 0, 0.16)",
     "dark": "0 4px 16px rgba(0, 0, 0, 0.7)",
 }
-# 지표 카드 값 아래 회색 줄(st.metric delta — 색 · 화살표 끔) 알약 — Streamlit 1.63 이 회색 슬롯(grayColor)에서 짓는 값(설정에
-# 없음). 실측(10차 type-ui noteprobe — 제약 시뮬레이션 · 공정 Capa 상세 지표 카드): 바탕은 회색의 10%(밝게) · 20%(어둡게),
-# 글자는 회색을 명도 15% 어둡게 · 밝게 한 색(배지 글자색 셈과 같은 꼴 — color2k 반올림까지 실측 값으로 둔다).
+# 지표 카드 값 아래 회색 줄(st.metric delta — 색 · 화살표 끔) 알약 — Streamlit 1.63 이 회색
+# 슬롯(grayColor)에서 짓는 값(설정에 없음). 실측(10차 type-ui noteprobe — 제약 시뮬레이션 · 공정
+# Capa 상세 지표 카드): 바탕은 회색의 10%(밝게) · 20%(어둡게), 글자는 회색을 명도 15% 어둡게 · 밝게
+# 한 색(배지 글자색 셈과 같은 꼴 — color2k 반올림까지 실측 값으로 둔다).
 # → `--st-metric-delta-background-color` · `--st-metric-delta-color`
 METRIC_DELTA: Mapping[str, Mapping[str, str]] = {
     "light": {"fill": "rgba(100, 105, 115, 0.1)", "ink": "rgb(64, 67, 74)"},

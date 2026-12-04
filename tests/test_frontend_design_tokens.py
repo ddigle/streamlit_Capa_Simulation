@@ -104,7 +104,8 @@ def test_both_palettes_reach_the_css_with_the_same_names() -> None:
 
 
 def test_the_expander_hover_is_the_measured_value_in_both_themes() -> None:
-    # 펼침 상자 머리 마우스 올림 바탕은 Streamlit 이 테마에서 짓는 값(설정에 없음) — 잰 값 두 벌이 밝게 · 어둡게 칸에 같은 이름으로 선다.
+    # 펼침 상자 머리 마우스 올림 바탕은 Streamlit 이 테마에서 짓는 값(설정에 없음) — 잰 값 두 벌이
+    # 밝게 · 어둡게 칸에 같은 이름으로 선다.
     css = export.render()["tokens.css"]
     light = css.split(':root[data-theme="dark"]')[0]
     dark = css.split(':root[data-theme="dark"]')[1]
@@ -118,7 +119,8 @@ def test_the_expander_hover_is_the_measured_value_in_both_themes() -> None:
 
 
 def test_the_metric_delta_pill_is_the_measured_gray_slot_in_both_themes() -> None:
-    # 지표 카드 회색 줄 알약은 회색 슬롯(grayColor)의 10% · 20% 바탕과 명도 ∓15% 글자 — 잰 값이 그 셈과 1 안쪽(color2k 반올림)이다.
+    # 지표 카드 회색 줄 알약은 회색 슬롯(grayColor)의 10% · 20% 바탕과 명도 ∓15% 글자 — 잰 값이 그
+    # 셈과 1 안쪽(color2k 반올림)이다.
     css = export.render()["tokens.css"]
     light, dark = css.split(':root[data-theme="dark"]')
     theme = export.collect()["streamlit"]
@@ -133,11 +135,13 @@ def test_the_metric_delta_pill_is_the_measured_gray_slot_in_both_themes() -> Non
         assert values["fill"] == f"rgba({red}, {green}, {blue}, {alpha})"
         shifted = export.shift_lightness(gray[mode], export.BADGE_SHIFT[mode])
         measured = [int(part) for part in values["ink"][4:-1].split(",")]
-        assert all(abs(a - int(shifted[i : i + 2], 16)) <= 1 for a, i in zip(measured, (1, 3, 5), strict=True))
+        expected = [int(shifted[i : i + 2], 16) for i in (1, 3, 5)]
+        assert all(abs(a - b) <= 1 for a, b in zip(measured, expected, strict=True))
 
 
 def test_the_dialog_shadow_is_the_measured_value_in_both_themes() -> None:
-    # st.dialog 그림자는 Streamlit 이 테마에서 짓는 값(설정에 없음) — 잰 값 두 벌(밝게 검정 16% · 어둡게 70%)이 같은 이름으로 선다.
+    # st.dialog 그림자는 Streamlit 이 테마에서 짓는 값(설정에 없음) — 잰 값 두 벌(밝게 검정 16% ·
+    # 어둡게 70%)이 같은 이름으로 선다.
     light, dark = export.render()["tokens.css"].split(':root[data-theme="dark"]')
 
     assert "--st-dialog-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);" in light

@@ -140,7 +140,8 @@ def test_the_browser_title_and_theme_key_match_the_current_app() -> None:
 
 
 def test_the_document_language_is_the_current_app_document_language() -> None:
-    # 글꼴 줄에 없는 글자(한글 · 「—」 · 「×」 · 숫자)를 브라우저가 문서 언어별 대체 글꼴로 그리므로, 새 앱 문서 언어는 지금 앱
+    # 글꼴 줄에 없는 글자(한글 · 「—」 · 「×」 · 숫자)를 브라우저가 문서 언어별 대체 글꼴로
+    # 그리므로, 새 앱 문서 언어는 지금 앱
     # (Streamlit 이 싣는 index.html)의 언어와 같아야 칸 폭 · 줄 높이가 갈라지지 않는다.
     import streamlit
 
@@ -149,14 +150,16 @@ def test_the_document_language_is_the_current_app_document_language() -> None:
         found = re.search(r'\blang="([^"]*)"', head.group(0)) if head else None
         return found.group(1) if found else None
 
-    current = (Path(streamlit.__file__).parent / "static" / "index.html").read_text(encoding="utf-8")
+    streamlit_page = Path(streamlit.__file__).parent / "static" / "index.html"
+    current = streamlit_page.read_text(encoding="utf-8")
     page = (FRONTEND / "index.html").read_text(encoding="utf-8")
 
     assert html_lang(current) is not None
     assert html_lang(page) == html_lang(current)
 
 
-# 지금 앱 부품 뿌리 가운데 문서와 다른 언어(lang="ko")를 다는 것 → 새 앱 짝 뿌리가 든 파일. Space 편집기(space_layout_editor
+# 지금 앱 부품 뿌리 가운데 문서와 다른 언어(lang="ko")를 다는 것 → 새 앱 짝 뿌리가 든 파일. Space
+# 편집기(space_layout_editor
 # editor.html)는 새 앱이 지금 html 을 그대로 받아 싣는다(/space/editor/assets).
 _KO_ROOTS = {
     "page_tabs_assets/page_tabs.html": ("shell/PageTabs.tsx", 1),
