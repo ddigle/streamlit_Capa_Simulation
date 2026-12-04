@@ -74,10 +74,11 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   margin-bottom: 16px;
-  padding: 16px;
+  /* 지금 st.container(border=True) — 안쪽 calc(1rem - 1px) · 바탕 없음(페이지 바탕이 비친다). */
+  padding: calc(1rem - var(--capa-bar-outline-width));
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
-  background: var(--capa-surface);
+  background: transparent;
 }
 .capa-result-heading {
   display: flex;
@@ -116,37 +117,65 @@
 }
 
 /* ---------------------------------------------------------------- 지표 카드(status_metric — 왼쪽 상태색 띠) */
+/* 지금 st.metric(border=True) + status_metric.metric_row_style 잰 값: 바탕 없음(페이지 바탕), 테두리 안쪽 calc(1rem - 1px)(border-box),
+   라벨 줄 1.5rem · 줄 높이 1.6, 값 줄 높이 1.45 · 아래 0.25rem, 회색 줄(delta 자리)은 줄 높이 1.5 · 위아래 0.125rem · 아래 0.25rem 띔 —
+   넓은 창 Static 98 · 공정 상세 109 · 제약 124px. 좁은 창에서 카드 최소 폭이 내용 폭이라 Static 넷이 3 + 1 로 접힌다(지금 앱 그대로). */
 .capa-metric-row {
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
 }
 .capa-metric {
+  box-sizing: border-box;
   flex: 1 1 0;
   min-width: min-content;
-  padding: 14px 16px 12px;
+  padding: calc(1rem - var(--capa-bar-outline-width));
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
-  background: var(--capa-surface);
+  background: transparent;
 }
+/* 상태색 띠 4px(지금 status_metric_style border-left 4px) — 테두리 1px + 안 그림자 3px 로 그리고 안 칸을 3px 민다. 지금 카드는 띠가
+   있어도 같은 폭(감싼 칸이 flex 를 받음)이라, 띠를 테두리 폭으로 두면 flex 1 1 0 의 바탕 크기가 3px 커져 카드가 3px 넓어진다. */
 .capa-metric[data-tone='critical'] {
-  border-left: 4px solid var(--capa-status-shortage);
+  --capa-metric-stripe: var(--capa-status-shortage);
 }
 .capa-metric[data-tone='attention'] {
-  border-left: 4px solid var(--capa-status-warning);
+  --capa-metric-stripe: var(--capa-status-warning);
+}
+.capa-metric[data-tone='critical'],
+.capa-metric[data-tone='attention'] {
+  border-left-color: var(--capa-metric-stripe);
+  box-shadow: inset 3px 0 0 var(--capa-metric-stripe);
+}
+.capa-metric[data-tone='critical'] > *,
+.capa-metric[data-tone='attention'] > * {
+  margin-left: 3px;
 }
 .capa-metric-label {
+  min-height: 1.5rem;
   font-size: var(--st-font-sizes-sm);
+  line-height: 1.6;
   white-space: nowrap;
 }
 .capa-metric-value {
-  margin-top: 4px;
+  padding-bottom: 0.25rem;
   font-family: var(--capa-font-family-display);
   font-size: var(--st-font-sizes-three-xl);
   font-weight: var(--capa-type-heading-weight);
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
+  line-height: 1.45;
   white-space: nowrap;
+}
+/* 값 아래 회색 한 줄(지금 st.metric delta — 색 · 화살표 끔) 자리 — 화면마다 칩 꼴은 제 것, 줄 높이 · 위아래 · 아래 띔은 여기. */
+.capa-metric-value ~ .capa-metric-note {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 0;
+  margin-bottom: 0.25rem;
+  padding-top: 0.125rem;
+  padding-bottom: 0.125rem;
+  line-height: 1.5;
 }
 
 /* ---------------------------------------------------------------- 팝오버 여는 단추(지금 st.popover) */

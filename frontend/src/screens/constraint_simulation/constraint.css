@@ -419,17 +419,19 @@
   font-size: 14px;
 }
 .cs-kpis .capa-metric[data-tone='good'] {
-  border-left: 4px solid var(--capa-accent);
+  border-left-color: var(--capa-accent);
+  box-shadow: inset 3px 0 0 var(--capa-accent);
+}
+.cs-kpis .capa-metric[data-tone='good'] > * {
+  margin-left: 3px;
 }
 .cs-metric-label {
   display: flex;
   align-items: center;
 }
 .cs-metric-note {
-  display: inline-block;
-  max-width: 100%;
-  margin-top: 6px;
-  padding: 1px 8px;
+  padding-right: 8px;
+  padding-left: 8px;
   border-radius: 999px;
   background: var(--capa-surface-classification);
   color: var(--capa-text-muted);

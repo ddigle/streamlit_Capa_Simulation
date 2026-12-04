@@ -178,7 +178,7 @@ function Metric(props: { item: Kpi }) {
         <Help text={item.help} />
       </div>
       <div className="capa-metric-value">{item.value}</div>
-      {item.note ? <div className="cs-metric-note">{item.note}</div> : null}
+      {item.note ? <div className="capa-metric-note cs-metric-note">{item.note}</div> : null}
     </div>
   )
 }

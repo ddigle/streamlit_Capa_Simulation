@@ -89,7 +89,7 @@ function Kpi(props: { item: KpiItem; index: number }) {
         <Help text={item.help} />
       </div>
       <div className="capa-metric-value pcd-kpi-value">{item.value}</div>
-      {item.note ? <div className="pcd-kpi-note">{item.note}</div> : null}
+      {item.note ? <div className="capa-metric-note pcd-kpi-note">{item.note}</div> : null}
     </div>
   )
 }

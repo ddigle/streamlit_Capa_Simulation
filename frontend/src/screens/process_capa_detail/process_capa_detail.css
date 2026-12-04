@@ -364,15 +364,12 @@
 }
 /* 값 아래 회색 한 줄 — 지금 st.metric delta(색 · 화살표 끔) 자리의 둥근 회색 칩. */
 .pcd-kpi-note {
-  display: inline-block;
-  max-width: 100%;
-  margin-top: 6px;
-  padding: 0 6px;
+  padding-right: 6px;
+  padding-left: 6px;
   border-radius: 6px;
   background: color-mix(in srgb, var(--st-gray-color) 14%, transparent);
   color: var(--capa-text);
   font-size: 12.25px;
-  line-height: 1.7;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
