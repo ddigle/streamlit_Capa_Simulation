@@ -845,8 +845,14 @@ def capture(
             spare = (spec.api or {}).get("or_block")
             if name not in envelope and spare:
                 # 그 덩이가 서지 않은 회차에 같은 자리 · 같은 글을 싣는 덩이(등록표 or_block — 글
-                # 하나면 같은 꼴, {block, pick} 이면 그 덩이 안 자리).
+                # 하나면 같은 꼴, {block, pick} 이면 그 덩이 안 자리, `when` 이면 그 칸이 찬
+                # 회차에만 — 멈춘 회차가 마크 대신 빈 상태 회색 줄이면 마크 덩이는 서지 않는다).
                 other = str(spare["block"]) if isinstance(spare, Mapping) else str(spare)
+                when = str(spare.get("when") or "") if isinstance(spare, Mapping) else ""
+                if other in envelope and when:
+                    stand = _at(envelope[other], when)
+                    if stand is _ABSENT or not stand:
+                        other = ""
                 if other in envelope:
                     name = other
                     if isinstance(spare, Mapping) and "pick" in spare:

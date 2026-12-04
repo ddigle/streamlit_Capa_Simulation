@@ -1186,6 +1186,37 @@ def test_or_block_when_picks_and_the_empty_cell_text() -> None:
     )
     assert done.blocks["s/mark"] == fp_core.text_block(["! 데이터 Error Alarm 확인 필요"])
     assert done.blocks["s/basis"] == fp_core.text_block(["기준 · 오늘 2026-11-02"])
+    # `when` — 멈춘 회차가 마크 대신 빈 상태 회색 줄(공식버전 없음)이면 마크 덩이는 서지
+    # 않는다(지금 앱 place_html 도 마크를 그리지 않음 — 박은 「!」 만으로 덩이를 세우지 않는다).
+    gated = fp_registry.parse(
+        {
+            "schema": fp_registry.SCHEMA,
+            "screens": [
+                {
+                    "id": "s",
+                    "path": "s.py",
+                    "title": "S",
+                    "blocks": [
+                        {"id": "s/mark", "kind": "text", "apptest": {"source": "title"},
+                         "api": {"view": "v", "block": "s/absent",
+                                 "or_block": {"block": "s/error", "when": "mark"},
+                                 "join": {"fields": ["=!", "mark", "next"]}},
+                         "today": "free"},
+                    ],
+                }
+            ],
+        }
+    )  # fmt: skip
+    assert fp_registry.problems(gated) == []
+    empty = {"s/error": {"mark": None, "next": None, "line": "공식버전 없음"}}
+    done = fp_api.capture(
+        gated, lambda _p, _q: {"data": {"blocks": empty, "meta": {}}}, {"today": "d"}
+    )
+    assert "s/mark" not in done.blocks
+    done = fp_api.capture(
+        gated, lambda _p, _q: {"data": {"blocks": stopped, "meta": {}}}, {"today": "d"}
+    )
+    assert done.blocks["s/mark"] == fp_core.text_block(["! 데이터 Error Alarm 확인 필요"])
 
     shape = fp_api.shape_payload
     picks = [

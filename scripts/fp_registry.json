@@ -2786,7 +2786,7 @@
        "process_detail_process": "Shipping Inspection"
       }
      },
-     "producer": "설비 일정이 서지 않는 공정(같은 표본 전용 회차 — Shipping Inspection 은 Cut-off 미기재로 일정 없음)의 그 자리 마크(components.data_error_mark_html — 아이콘 「!」 · 「데이터 Error」 · 「Alarm 확인 필요」, 글은 PD-01 알림) ↔ React absent(아이콘 「!」 은 React ErrorMark 가 박은 글 = 「=!」, mark · next). line · help 는 「일정에 셀 호기 없음」 장면에만 서는 회색 줄 · 풍선(표본에 없음 — 그 장면에서는 지금 앱 마크가 서지 않아 이 등록은 맞지 않는다) · 화면이 앞머리(화면 입력)에서 멈춘 회차는 두 앱 모두 그 자리에 같은 마크 한 칸(지금 앱 `_stop_with_error` ↔ React error 덩이 — or_block)",
+     "producer": "설비 일정이 서지 않는 공정(같은 표본 전용 회차 — Shipping Inspection 은 Cut-off 미기재로 일정 없음)의 그 자리 마크(components.data_error_mark_html — 아이콘 「!」 · 「데이터 Error」 · 「Alarm 확인 필요」, 글은 PD-01 알림) ↔ React absent(아이콘 「!」 은 React ErrorMark 가 박은 글 = 「=!」, mark · next). line · help 는 「일정에 셀 호기 없음」 장면에만 서는 회색 줄 · 풍선(표본에 없음 — 그 장면에서는 지금 앱 마크가 서지 않아 이 등록은 맞지 않는다) · 화면이 앞머리(화면 입력)에서 멈춘 회차는 두 앱 모두 그 자리에 같은 마크 한 칸(지금 앱 `_stop_with_error` ↔ React error 덩이 — or_block). 멈춘 글이 빈 상태(공식버전 없음 — data_error_mark.place_html 회색 한 줄)면 두 앱 모두 마크가 없다(or_block when mark — React error.mark 가 빈 회차는 서지 않음)",
      "api": {
       "view": "process-capa-detail",
       "block": "process_capa_detail/absent",
@@ -2800,7 +2800,10 @@
         "next"
        ]
       },
-      "or_block": "process_capa_detail/error"
+      "or_block": {
+       "block": "process_capa_detail/error",
+       "when": "mark"
+      }
      },
      "today": "free"
     },
