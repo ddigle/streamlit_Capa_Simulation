@@ -12,6 +12,7 @@ import { Help } from '../ui/controls.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { ModuleBox } from '../screens/internal_modules/ModuleBox.tsx'
 import { BrandLabel } from './intro/BrandLabel.tsx'
+import { watchPageBox } from './pageBoxReveal.ts'
 
 function NavLink(props: {
   screen: ScreenDecl
@@ -177,8 +178,12 @@ export function Sidebar(props: {
   const toggle = (slug: string) => setOpen((before) => ({ ...before, [slug]: !before[slug] }))
   const home = byId.get(manifest.home)
 
+  // 화면 조작 상자가 바닥 앱 정보 카드에 걸린 채 서면 사이드바가 그만큼 굴린다(지금 page_box_reveal — pageBoxReveal.ts).
+  const side = useRef<HTMLElement>(null)
+  useEffect(() => (side.current ? watchPageBox(side.current) : undefined), [])
+
   return (
-    <nav className="capa-sidebar" data-testid="capa-shell-sidebar" aria-label="화면">
+    <nav className="capa-sidebar" data-testid="capa-shell-sidebar" aria-label="화면" ref={side}>
       <div className="capa-brand capa-sidebar-brand">
         {/* 앱 이름 라벨 + Summary 단추(입장 화면 섬 — 서버 조각이 오기 전에는 이름만). */}
         <BrandLabel
