@@ -464,6 +464,22 @@ describe('「정본 아님」 표지 — 지금 openAlarmAt', () => {
     }
   })
 
+  it('판이 거른 채 열려 있어도 표지가 거르기를 풀면 새로 보인 줄을 읽음으로 바꾼다(지금 openAlarmAt 의 paintList 뒤 markRead)', () => {
+    act(() => {
+      const ingest = alertsStore.getState().ingest
+      ingest([event('DEMO-04', 'error', 'HOME')], { title: '', href: '' }, 1_000_000)
+    })
+    const view = render(<AlarmPanel open onClose={() => {}} onGo={() => {}} levels={LEVELS} texts={TEXTS} />)
+    fireEvent.click(view.getByText('오류', { selector: '.capa-alarm-seg button' }))
+    act(() => alertsStore.getState().ingest([{ ...state('SY-01', ''), level: 'action', fp: 'a' }], { title: '', href: '' }, 1_060_000))
+    // 거른 동안 들어온 줄은 보이지 않아 안 읽음으로 남는다.
+    expect(unread()).toEqual(['SY-01'])
+    view.rerender(<AlarmPanel open onClose={() => {}} onGo={() => {}} levels={LEVELS} texts={TEXTS} focus={{ code: 'SY-01', serial: 1 }} />)
+    expect(unread()).toEqual([])
+    // 띠는 그린 때 안 읽던 줄 — 표지가 풀어 새로 보인 줄에 선다.
+    expect([...view.container.querySelectorAll('.capa-alarm-row[data-unread]')].map((row) => row.getAttribute('data-code'))).toEqual(['SY-01'])
+  })
+
   it('표지는 공정 칩 다음 · 변경 칩 앞 툴바 자리, 오류 색 네모 · 구름 끊김 아이콘 · 글 「정본 아님」 · 풍선 · 이름, 누르면 openAlarmAt', async () => {
     const { HeaderBand } = await import('./HeaderBand.tsx')
     const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')

@@ -589,12 +589,6 @@ export function AlarmPanel(props: {
   useEffect(() => {
     shownRef.current = shown
   })
-  // 판을 연 때 · 열린 동안 줄이 들어온 때(rev)만 — 거르기만 바꾼 때는 읽음으로 바꾸지 않는다.
-  const readKey = props.open ? `open|${rev}` : ''
-  useEffect(() => {
-    if (readKey) alertsStore.getState().markRead(shownRef.current.map((row) => row.id))
-  }, [readKey])
-  const panel = useRef<HTMLDialogElement>(null)
   // 「정본 아님」 표지가 연 판 — 거르기를 풀고(그린 뒤) 그 코드의 가장 새 줄로 굴려 빛낸다(지금 openAlarmAt · .item.flash).
   const focusSerial = props.focus?.serial ?? 0
   const [focusing, setFocusing] = useState<{ code: string; serial: number } | null>(null)
@@ -604,6 +598,13 @@ export function AlarmPanel(props: {
     setFilter(NO_FILTER)
     setFocusing(props.focus)
   }
+  // 판을 연 때 · 열린 동안 줄이 들어온 때(rev) · 「정본 아님」 표지가 거르기를 푼 때(지금 openAlarmAt 의 paintList 뒤 markRead)만 —
+  // 손으로 거르기만 바꾼 때는 읽음으로 바꾸지 않는다.
+  const readKey = props.open ? `open|${rev}|${focusSeen}` : ''
+  useEffect(() => {
+    if (readKey) alertsStore.getState().markRead(shownRef.current.map((row) => row.id))
+  }, [readKey])
+  const panel = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     if (!focusing) return
     const item = panel.current?.querySelector<HTMLElement>(`.capa-alarm-row[data-code="${CSS.escape(focusing.code)}"]`)
