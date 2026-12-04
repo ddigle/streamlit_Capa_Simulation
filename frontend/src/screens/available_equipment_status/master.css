@@ -218,6 +218,23 @@
 .eqm-grid-table td[data-locked] {
   background: var(--capa-grid-lock-fill);
 }
+/* 바뀐 칸 = 바뀐 칸 칠 + 오른쪽 위 8px 세모(지금 cells.css .emg-c.is-changed · ::after — 범용 편집 표는 왼쪽 위 6px). 고정 칸이
+   아닌 칸만 제 자리를 잡는다(설비명 고정 칸은 sticky 가 이미 잡음). */
+.eqm-grid-table td[data-changed] {
+  background: var(--capa-grid-changed-fill);
+}
+.eqm-grid-table td[data-changed]:not([data-sticky]) {
+  position: relative;
+}
+.eqm-grid-table td[data-changed]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-style: solid;
+  border-width: 0 8px 8px 0;
+  border-color: transparent var(--capa-grid-changed-mark) transparent transparent;
+}
 /* 머리 42px · 줄 34px(아래 선 포함 — 지금 cells.css .emg-head · .emg-row), 표 상자 높이 끝은 지금 .emg-box. MasterGrid ROW_PX · HEAD_PX 와 같은 값. */
 .eqm-grid-scroll {
   max-height: min(70vh, 640px);
