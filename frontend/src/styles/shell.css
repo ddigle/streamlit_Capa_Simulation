@@ -1554,15 +1554,10 @@ a.capa-button {
     padding: 0 8px;
   }
 }
+/* 좁은 창은 Print 만 숨는다 — 단추 크기 · 사이는 넓은 창 그대로(지금 툴바 .tb 는 좁은 창 규칙이 없다 — 390 창 Guide 59×27 잼). */
 @media (max-width: 600px) {
   .capa-print-button {
     display: none;
-  }
-  .capa-toolbar {
-    gap: 4px;
-  }
-  .capa-toolbar .capa-button {
-    padding: 4px 8px;
   }
   .capa-screen {
     padding: 12px 16px 32px;

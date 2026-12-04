@@ -2,9 +2,15 @@
 // 탭 줄 · 알림 칸 글은 서버 껍데기 목록(texts)이 준다. 나중에 text/gen/ 생성물로 옮긴다(L07).
 export const SHELL_TEXT = {
   guide: 'Guide',
+  // 툴바 단추 풍선(브라우저 title) · 접근성 이름 — 지금 page_guide · print_button · theme_toggle 스크립트 글 그대로.
+  guideTitle: '이 화면의 설정과 쓰는 법',
   print: 'Print',
+  printTitle: '이 화면을 인쇄합니다',
+  printLabel: '인쇄',
   dark: 'Dark',
   light: 'Light',
+  darkTitle: '어두운 테마로 바꿉니다',
+  lightTitle: '밝은 테마로 바꿉니다',
   appName: 'S.PKG CAPA',
   appSub: 'AX Management',
   enter: '들어가기',

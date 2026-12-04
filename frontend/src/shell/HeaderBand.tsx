@@ -49,7 +49,14 @@ export function HeaderBand(props: {
         {props.processChip}
         {props.changesChip}
         {props.guide ? (
-          <button type="button" className="capa-button" data-key="page_guide_trigger" onClick={props.onGuide}>
+          <button
+            type="button"
+            className="capa-button"
+            data-key="page_guide_trigger"
+            title={SHELL_TEXT.guideTitle}
+            aria-label={SHELL_TEXT.guideTitle}
+            onClick={props.onGuide}
+          >
             {SHELL_TEXT.guide}
           </button>
         ) : null}
@@ -68,7 +75,14 @@ export function HeaderBand(props: {
             </span>
           ) : null}
         </button>
-        <button type="button" className="capa-button capa-print-button" data-key="print_button" onClick={() => window.print()}>
+        <button
+          type="button"
+          className="capa-button capa-print-button"
+          data-key="print_button"
+          title={SHELL_TEXT.printTitle}
+          aria-label={SHELL_TEXT.printLabel}
+          onClick={() => window.print()}
+        >
           {SHELL_TEXT.print}
         </button>
         <button
@@ -76,6 +90,8 @@ export function HeaderBand(props: {
           className="capa-button capa-theme-button"
           data-key="theme_toggle"
           aria-pressed={props.theme === 'dark'}
+          title={props.theme === 'dark' ? SHELL_TEXT.lightTitle : SHELL_TEXT.darkTitle}
+          aria-label={props.theme === 'dark' ? SHELL_TEXT.lightTitle : SHELL_TEXT.darkTitle}
           onClick={props.onTheme}
         >
           {props.theme === 'dark' ? SHELL_TEXT.light : SHELL_TEXT.dark}
