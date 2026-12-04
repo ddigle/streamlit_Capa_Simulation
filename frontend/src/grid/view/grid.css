@@ -16,6 +16,7 @@
   position: relative;
   overflow: auto;
   border: var(--capa-grid-line-width) solid var(--capa-border-strong);
+  border-radius: 6px;
   background: var(--capa-surface-page);
   overscroll-behavior: contain;
   user-select: none;

@@ -109,6 +109,10 @@ describe('편집 표 칸 꼴 — 지금 그리드와 같음', () => {
     }
   })
 
+  it('스크롤 칸 모서리는 지금 .eg-scroll 처럼 6px 둥글다', () => {
+    expect(rule(NEW_CSS, '.cg-scroll')['border-radius']).toBe(rule(CUR_CSS, '.eg-scroll')['border-radius'])
+  })
+
   it('분류 칸(본문) 바탕은 앱 전체 잠긴 칸 한 토큰이다(지금 .eg-c.is-key — GRID_LOCK_FILL)', () => {
     const key = rule(NEW_CSS, '.cg-cell.cg-key')
     expect(key).toEqual(asNew(rule(CUR_CSS, '.eg-c.is-key')))
