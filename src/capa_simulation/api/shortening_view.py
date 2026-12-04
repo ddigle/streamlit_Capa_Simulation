@@ -437,7 +437,20 @@ def open_view(query: Mapping[str, str], ask: Ask | None = None) -> Opened:
         opened.no_units = True
         return opened
     if source is None:
-        opened.stop = ShorteningStop("scenario", "공식버전이 없습니다.")
+        # 지금 화면은 활성 시나리오를 못 열어 그 예외의 글(`bootstrap_error_message` — 공식버전
+        # 없음 전문)로 멈추고, 그 글이 빈 상태라 마크 대신 회색 「공식버전 없음」 한 줄 · SC-01
+        # 이다(`render_data_error`).
+        from capa_simulation import settings
+        from capa_simulation.io.reference_cache import NO_OFFICIAL_MESSAGE, NoActiveRevision
+
+        opened.stop = ShorteningStop(
+            "scenario",
+            bootstrap_error_message(
+                NoActiveRevision(NO_OFFICIAL_MESSAGE),
+                database_paths=(settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH),
+                labels=opened.labels,
+            ),
+        )
         return opened
     context = page_context(source, selected_period)
     opened.context = context
@@ -2245,12 +2258,16 @@ def blocks(opened: Opened, ask: Ask) -> dict[str, Any]:
             out[f"{VIEW}/empty"] = {"line": stop.message or "", "help": None, "basis": basis_line}
         else:
             from capa_simulation.components.required_shortening_panel import _stop_text
+            from capa_simulation.page_bootstrap import empty_state
 
+            # 빈 상태 글(공식버전 없음 등)이면 마크 대신 회색 한 줄(지금 render_data_error ·
+            # place_html).
+            state = empty_state(_stop_text(stop))
             out[f"{VIEW}/stop"] = {
                 "kind": stop.kind,
-                "mark": MARK_LABEL,
-                "next": MARK_NEXT,
-                "line": None,
+                "mark": MARK_LABEL if state is None else None,
+                "next": MARK_NEXT if state is None else None,
+                "line": None if state is None else state.line,
                 "basis": basis_line,
                 "goto": None
                 if stop.goto is None

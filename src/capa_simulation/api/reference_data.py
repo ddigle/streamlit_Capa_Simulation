@@ -1417,13 +1417,16 @@ def _view(request: Request, dataset: str) -> JSONResponse:
         from capa_simulation.io.reference_cache import NO_OFFICIAL_MESSAGE, NoActiveRevision
 
         message = _message(NoActiveRevision(NO_OFFICIAL_MESSAGE))
-        blocks = {
-            f"{VIEW}/title": {"items": [TITLE]},
-            f"{VIEW}/kinds": {"items": [[name, label] for name, label in DATASETS.items()]},
-            f"{VIEW}/conditions": _conditions(None, selected, ("selected", *selected)),
-            f"{VIEW}/error": {"code": "SC-01", "line": message},
-            f"{VIEW}/alerts": {"items": [_error_note(message)]},
-        }
+        # 멈춘 회차와 같은 자리 꼴 — 빈 상태 글이라 마크 대신 회색 한 줄 「공식버전 없음」
+        # (지금 place_html · empty_state_html) · 알림은 SC-01 하나(data_error_note 빈 상태 갈래).
+        blocks = _stopped(
+            {
+                f"{VIEW}/title": {"items": [TITLE]},
+                f"{VIEW}/kinds": {"items": [[name, label] for name, label in DATASETS.items()]},
+                f"{VIEW}/conditions": _conditions(None, selected, ("selected", *selected)),
+            },
+            message,
+        )
         meta = {**served_meta(), "period": list(selected), "revision": None, "source": None}
         return _reply({"blocks": blocks, "meta": meta, "table": None})
     except calc_entry.SourceError as error:

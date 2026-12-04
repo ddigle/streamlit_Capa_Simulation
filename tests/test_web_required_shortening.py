@@ -559,3 +559,28 @@ def test_a_calculation_stop_keeps_the_basis_switch_and_raises_the_mark_first(
     codes = [note["code"] for note in blocks["required_shortening/alerts"]["items"]]
     assert codes[0] == "RS-01" and codes.count("RS-01") == 1
     assert " · 오늘 " in blocks["required_shortening/stop"]["basis"]
+
+
+def test_a_missing_official_release_is_one_grey_line_and_sc01_like_the_page(host: Any) -> None:
+    """공식버전 표지가 없는 저장소(시나리오는 있음) — 지금 화면은 활성 시나리오를 못 열어 그 예외
+    글로 `_render_stop` → `render_data_error` 를 부르고, 그 글이 빈 상태라 마크 대신 회색
+    「공식버전 없음」 한 줄 · 상태 알림 SC-01 이다(RS-01 사건 아님). 새 서버도 같은 자리 · 같은
+    알림(반박 F1 (2))."""
+    import duckdb
+
+    from capa_simulation.page_bootstrap import MISSING_OFFICIAL_CODE
+
+    _blocks(host)
+    connection = duckdb.connect(str(settings.DUCKDB_PATH))
+    connection.execute("DELETE FROM app_meta.official_release")
+    connection.execute("CHECKPOINT")
+    connection.close()
+    # 30초 칸만 비운다 — 부트스트랩 표지까지 비우면 하나뿐인 내장 시드를 다시 발행한다.
+    calc_entry._RECHECK.forget()
+    blocks = _blocks(host)
+    stop = blocks["required_shortening/stop"]
+    assert stop["mark"] is None and stop["next"] is None
+    assert stop["line"] == "공식버전 없음"
+    assert " · 오늘 " in stop["basis"]
+    codes = [note["code"] for note in blocks["required_shortening/alerts"]["items"]]
+    assert MISSING_OFFICIAL_CODE in codes and "RS-01" not in codes

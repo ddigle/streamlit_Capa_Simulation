@@ -65,7 +65,7 @@ const QUAL_TITLE = 'Qual 마감 계산기'
 const QUAL_HELP = 'Cut-off · 월별 목표 가용대수 · 신규 호기로 호기마다 Qual 완료 마감을 내는 계산기입니다. 설비 데이터와 잇지 않습니다.'
 
 type DownloadsBlock = { label: string; items: { key: string; label: string; fileName: string }[] }
-type StopBlock = { kind: string; mark: string; next: string | null; basis: string | null; goto?: { title: string; href: string } | null }
+type StopBlock = { kind: string; mark: string | null; next: string | null; line?: string | null; basis: string | null; goto?: { title: string; href: string } | null }
 type EmptyBlock = { line: string; help: string | null; basis: string | null }
 
 /** 사이드바 상자(지금 settings_box — 상자 = 전폭 단추, 오른쪽 끝 ⇕). 조건 패널 밑 · 카드 위. */
@@ -273,7 +273,8 @@ export default function RequiredShortening() {
 
       {stop ? (
         <div className="shk-toolbar">
-          <DataErrorMark code="RS-01" text={stop.mark} next={stop.next} />
+          {/* 빈 상태(공식버전 없음 등)는 마크 대신 회색 한 줄(지금 render_data_error · place_html — 서버가 mark 를 비우고 line 을 싣는다). */}
+          {stop.mark ? <DataErrorMark code="RS-01" text={stop.mark} next={stop.next} /> : <p className="capa-empty-line">{stop.line}</p>}
           {stop.basis ? <span className="shk-basis">{stop.basis}</span> : null}
         </div>
       ) : null}
