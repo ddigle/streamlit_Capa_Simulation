@@ -229,6 +229,30 @@ def test_the_period_field_carries_the_range_panel_limits(app: Any) -> None:
     assert far["period_limits"][0] == "1999-01-01"
 
 
+def test_the_cutoff_form_offers_the_roundtrip_csv_like_the_page(app: Any) -> None:
+    # 지금 cutoff_management._render_roundtrip_csv — 폼 오른쪽 위 「CSV 다운로드」(process_cutoff.csv ·
+    # 저장된 표 그대로 · 감춘 칸 포함 · BOM 붙은 UTF-8, 내려받기 등급만).
+    from capa_simulation.components.table_toolbar import CSV_DOWNLOAD_LABEL
+    from capa_simulation.persistence.equipment_cache import load_process_cutoff
+    from capa_simulation.services.process_cutoff import PROCESS_CUTOFF_COLUMNS
+
+    status, body = _call(app, "GET", "/equipment/cutoff")
+    assert status == 200, body
+    assert body["data"]["csv"] == {
+        "label": CSV_DOWNLOAD_LABEL,
+        "href": "/api/v1/equipment/cutoff/process_cutoff.csv",
+    }
+    response = http(
+        app, "GET", "/api/v1/equipment/cutoff/process_cutoff.csv", headers={"x-capa-tab": "tabA"}
+    )
+    assert response.status == 200
+    stored = load_process_cutoff(settings.EQUIPMENT_DUCKDB_PATH)
+    missing = [column for column in PROCESS_CUTOFF_COLUMNS if column not in stored.columns]
+    frame = stored.reindex(columns=[*stored.columns, *missing]) if missing else stored
+    assert response.body == frame.to_csv(index=False).encode("utf-8-sig")
+    assert response.body.startswith("\ufeff공정".encode())
+
+
 def test_cutoff_saves_against_the_fingerprint_and_refuses_a_stale_one(app: Any) -> None:
     status, body = _call(app, "GET", "/equipment/cutoff")
     assert status == 200, body

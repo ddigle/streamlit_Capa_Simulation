@@ -41,7 +41,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from capa_simulation.api.write_gate import refusal_parts
@@ -57,6 +57,8 @@ VIEW: Final = "available_equipment_status"
 TITLE: Final = "가용설비 현황"
 VIEW_PATH: Final = "/views/available-equipment"
 CUTOFF_PATH: Final = "/equipment/cutoff"
+# 「가용설비 설정」 팝업의 왕복 양식 CSV(지금 cutoff_management._render_roundtrip_csv — process_cutoff.csv).
+CUTOFF_CSV_PATH: Final = "/equipment/cutoff/process_cutoff.csv"
 MANUAL_PATH: Final = "/equipment/manual-downtime"
 MANUAL_DRAFT_PATH: Final = "/equipment/manual-downtime/draft"
 # 탭 덩이 머리(등록표 `<화면>@<탭>/…` — 탭 이름은 아이콘을 뗀 글).
@@ -1021,6 +1023,7 @@ def cutoff_payload(opened: Opened) -> dict[str, Any]:
     """「가용설비 설정」 팝업 재료 — 저장된 표 · 지문 · 빠진 공정 · 잠금 · 등급."""
     from capa_simulation.auth import grades
     from capa_simulation.components.cutoff_management import CUTOFF_DAYS_HELP, CUTOFF_SAVE_HELP
+    from capa_simulation.components.table_toolbar import CSV_DOWNLOAD_LABEL
     from capa_simulation.components.equipment_scenario_status import PREFERENCE_LOCK_MESSAGE
     from capa_simulation.components.equipment_settings_dialog import SETTINGS_HELP
     from capa_simulation.persistence.equipment_cache import load_process_cutoff
@@ -1069,7 +1072,34 @@ def cutoff_payload(opened: Opened) -> dict[str, Any]:
         # (겹친 표시명은 「표시명 (원본)」). 값은 원본이다.
         "filter_labels": _filter_labels(opened, [str(row["공정"]) for row in rows]),
         "missing_text": _missing_text(missing_cutoff_processes(processes, stored)),
+        # 폼 오른쪽 위 왕복 양식 CSV 단추(지금 toolbar_scope("equipment.export") 안 — 등급 밖이면 없음).
+        "csv": (
+            {"label": CSV_DOWNLOAD_LABEL, "href": f"/api/v1{CUTOFF_CSV_PATH}"}
+            if grades.allowed("equipment.export")
+            else None
+        ),
     }
+
+
+def cutoff_csv() -> bytes:
+    """왕복 양식 `process_cutoff.csv` — 지금 `_render_roundtrip_csv`: 저장된 표 그대로(감춘 칸 포함),
+    비었으면 머리 줄만 든 빈 양식, BOM 붙은 UTF-8. 내려받기 등급 밖이면 403."""
+    from capa_simulation.api import space_editor
+    from capa_simulation.persistence.equipment_cache import load_process_cutoff
+    from capa_simulation.api.write_gate import screen_refusal
+    from capa_simulation.services.process_cutoff import PROCESS_CUTOFF_COLUMNS
+
+    refused = screen_refusal("equipment.export")
+    if refused is not None:
+        raise ViewError(403, *refused)
+    try:
+        database = space_editor.equipment_database()
+    except space_editor.SpaceRequestError as error:
+        raise ViewError(error.status, error.code, error.message) from error
+    stored = load_process_cutoff(database)
+    missing = [column for column in PROCESS_CUTOFF_COLUMNS if column not in stored.columns]
+    frame = stored.reindex(columns=[*stored.columns, *missing]) if missing else stored
+    return bytes(frame.to_csv(index=False).encode("utf-8-sig"))
 
 
 def _filter_labels(opened: Opened, values: Sequence[str]) -> dict[str, str]:
@@ -1496,6 +1526,19 @@ async def cutoff_route(request: Request) -> JSONResponse:
         return _refuse(error)
 
 
+async def cutoff_csv_route(request: Request) -> Response:
+    """GET /equipment/cutoff/process_cutoff.csv — 왕복 양식 CSV."""
+    try:
+        body = await run_in_threadpool(cutoff_csv)
+    except ViewError as error:
+        return _refuse(error)
+    return Response(
+        body,
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="process_cutoff.csv"'},
+    )
+
+
 async def cutoff_save_route(request: Request) -> JSONResponse:
     """PUT /equipment/cutoff {rows, fingerprint} — 지문 대조 저장(감사 `data_cutoff_save`)."""
     try:
@@ -1533,6 +1576,7 @@ ROUTES: Final[tuple[Route, ...]] = (
     Route(VIEW_PATH, view_route, methods=["GET"]),
     Route(CUTOFF_PATH, cutoff_route, methods=["GET"]),
     Route(CUTOFF_PATH, cutoff_save_route, methods=["PUT"]),
+    Route(CUTOFF_CSV_PATH, cutoff_csv_route, methods=["GET"]),
     Route(MANUAL_DRAFT_PATH, manual_draft_route, methods=["POST"]),
     Route(MANUAL_PATH, manual_save_route, methods=["PUT"]),
 )

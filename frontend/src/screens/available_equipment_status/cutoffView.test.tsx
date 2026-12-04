@@ -25,6 +25,7 @@ const PAYLOAD: CutoffPayload = {
   labels: {},
   filter_labels: { Mold: '몰드' },
   missing_text: null,
+  csv: { label: 'CSV 다운로드', href: '/api/v1/equipment/cutoff/process_cutoff.csv' },
 }
 
 vi.mock('./api.ts', async (original) => ({
@@ -117,5 +118,24 @@ describe('Cut-off 「표 보기 ▾」', () => {
     expect(heads.some((text) => text.includes('비고'))).toBe(false)
     expect(heads[0]).toBe('공정')
     expect(heads[1]).toContain('Cutoff일수')
+  })
+})
+
+describe('폼 꼴(지금 st.form(border=True) · 왕복 양식 CSV · NumberColumn %.1f)', () => {
+  it('제출 줄 · 표 · 줄 더하기가 테두리 폼 안, CSV 단추는 폼 오른쪽 위, 일수는 소수 첫째 자리', () => {
+    view()
+    const form = document.querySelector('[data-key="equipment_cutoff_actions_v1"]') as HTMLElement
+    expect(form.className).toBe('eq-cutoff-form')
+    expect(form.querySelector('[data-key="equipment_cutoff_submit_row_v1"]')).not.toBeNull()
+    expect(form.querySelector('[data-testid="equipment_cutoff_table"]')).not.toBeNull()
+    const csv = form.querySelector('[data-key="equipment_cutoff_csv_v1"]') as HTMLAnchorElement
+    expect(csv.getAttribute('href')).toBe('/api/v1/equipment/cutoff/process_cutoff.csv')
+    expect(csv.getAttribute('download')).toBe('process_cutoff.csv')
+    expect(csv.textContent).toContain('CSV 다운로드')
+    const days = [...document.querySelectorAll<HTMLInputElement>('[data-testid="equipment_cutoff_table"] tbody td.eq-number input')].map((input) => input.value)
+    expect(days).toEqual(['20.8', '12.5', '5.0'])
+    // 「표 보기 ▾」 는 제출 줄 끝(지금 equipment_cutoff_submit_row_v1 의 마지막 칸).
+    const row = form.querySelector('[data-key="equipment_cutoff_submit_row_v1"]') as HTMLElement
+    expect(row.lastElementChild?.getAttribute('data-key')).toBe('equipment_cutoff_view_v1_view_popover')
   })
 })

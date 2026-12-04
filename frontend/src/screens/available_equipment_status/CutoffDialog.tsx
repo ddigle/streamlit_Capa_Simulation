@@ -34,6 +34,11 @@ const VIEW_TEXT = {
   apply: '보기 적용',
 } as const
 
+/** 일수 칸 글 — 지금 편집 표 NumberColumn(format="%.1f")처럼 소수 첫째 자리(고치는 동안 친 글은 그대로). */
+function daysText(value: number | null): string {
+  return value === null || Number.isNaN(value) ? '' : value.toFixed(1)
+}
+
 function parseDays(text: string): number | null {
   const value = text.trim().replace(/,/g, '')
   if (!value) return null
@@ -192,8 +197,14 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
           </p>
         ) : null}
         {editable && data?.missing_text ? <div className="eq-flash" data-kind="warning">{data.missing_text}</div> : null}
+        <div className={editable ? 'eq-cutoff-form' : 'eq-cutoff-plain'} data-key="equipment_cutoff_actions_v1">
+        {data?.csv ? (
+          <a className="capa-button eq-cutoff-csv" href={data.csv.href} download="process_cutoff.csv" data-key="equipment_cutoff_csv_v1">
+            <Icon name="download" /> {data.csv.label}
+          </a>
+        ) : null}
         {editable ? (
-          <div className="eq-save-row">
+          <div className="eq-save-row" data-key="equipment_cutoff_submit_row_v1">
             <button
               type="button"
               className="capa-button capa-button-primary"
@@ -282,13 +293,11 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
                       <input
                         aria-label={`${TEXT.cutoffColumns[1]} ${index + 1}`}
                         inputMode="decimal"
-                        value={row.text ?? (row.Cutoff일수 === null || Number.isNaN(row.Cutoff일수) ? '' : String(row.Cutoff일수))}
+                        value={row.text ?? daysText(row.Cutoff일수)}
                         onChange={(event) => update(index, { text: event.currentTarget.value, Cutoff일수: parseDays(event.currentTarget.value) })}
                       />
-                    ) : row.Cutoff일수 === null ? (
-                      ''
                     ) : (
-                      String(row.Cutoff일수)
+                      daysText(row.Cutoff일수)
                     )}
                   </td>
                   {hidden.has(TEXT.cutoffColumns[2]) ? null : (
@@ -328,6 +337,7 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
             <Icon name="add" /> {TEXT.cutoffAdd}
           </button>
         ) : null}
+        </div>
       </div>
     </dialog>
   )
