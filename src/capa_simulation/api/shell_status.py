@@ -262,3 +262,12 @@ def credits() -> list[str]:
     from capa_simulation.components.app_credits import credit_lines
 
     return list(credit_lines())
+
+
+def process_labels(database: str) -> dict[str, str]:
+    """공용 표시명 프로필(Admin `Proc Rename` — 정리한 원본 → 표시명). 바깥 틀 머리 칩 · 판 ·
+    탭 풍선이 표시명 화면 글자로 적을 때 읽는다(지금 `process_field._shared_display_names`).
+    프로필이 없거나 읽지 못하면 빈 매핑 — 바깥 틀은 보낸 화면이 실은 글자를 쓴다."""
+    from capa_simulation.api import static_capa_view
+
+    return dict(static_capa_view.process_labels(database).labels)

@@ -259,6 +259,8 @@ def shell_status_view(request: Request) -> JSONResponse:
         "drafts": drafts,
         # 앱 정보 카드 셋째 줄(통합인증 켜짐 — 「이 등급으로 보기」 표지 · 끝내기 포함).
         "credits_sso": grade_preview.card_line(),
+        # 공용 표시명 프로필 — 머리 칩 · 판 · 탭 풍선을 그 화면 글자로(지금 _label_of).
+        "process_labels": shell_status.process_labels(database()),
         "blocks": blocks,
         "meta": _meta(request, selected, source),
     }

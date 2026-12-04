@@ -511,3 +511,41 @@ def test_picker_options_split_a_display_name_clashing_with_another_process(
     finally:
         settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
         calc_entry.forget_rechecks()
+
+
+def test_the_shell_status_carries_the_shared_display_names(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """껍데기 상태가 공용 표시명 프로필(Admin `Proc Rename`)을 싣는다 — 바깥 틀 머리 칩 · 판 ·
+    탭 풍선이 보낸 글자보다 먼저 읽는다(지금 `process_field._shared_display_names`). 프로필이
+    없으면 빈 매핑이고, 같은 탭에서 표시명을 바꾼 뒤 다시 받은 상태는 새 이름이다(옛 표시명이
+    남지 않음)."""
+    import pandas as pd
+
+    from capa_simulation.persistence.cache import (
+        clear_global_process_rename_cache,
+        get_scenario_repository,
+    )
+
+    folder = tmp_path_factory.mktemp("webdb_shell_labels")
+    database = str((folder / "capa_simulation.duckdb").resolve())
+    get_scenario_repository(database)
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
+    calc_entry.forget_rechecks()
+    app = create_host(tmp_path_factory.mktemp("www_shell_labels"), data_dir=folder)
+    try:
+        status, body = _json(app, "/api/v1/shell/status")
+        assert status == 200, body
+        assert body["data"]["process_labels"] == {}
+        process = _blocks(app)["entry"]["options"][0][0]
+        for shown in ("이름 하나", "이름 둘"):
+            get_scenario_repository(database).replace_global_process_rename(
+                pd.DataFrame({"공정": [process], "표시명": [f" {shown} "]}), source="시험"
+            )
+            clear_global_process_rename_cache()
+            status, body = _json(app, "/api/v1/shell/status")
+            assert status == 200, body
+            assert body["data"]["process_labels"] == {process: shown}
+    finally:
+        settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH = before
+        calc_entry.forget_rechecks()

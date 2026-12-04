@@ -48,6 +48,8 @@ export type ShellStatus = ViewData & {
   credits_sso?: CreditLine | null
   /** 「정본 아님」 표지의 알림 코드(정본이 아닌 데이터로 뜬 서버만 — 지금 object_sync_status.not_canonical_code). */
   canon?: string | null
+  /** 공용 표시명 프로필(Admin Proc Rename — 정리한 원본 → 표시명). 머리 칩 · 판 · 탭 풍선이 표시명 화면 글자로 적는다. */
+  process_labels?: Record<string, string>
 }
 
 export type CreditLine = {

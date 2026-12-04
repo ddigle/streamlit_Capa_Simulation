@@ -282,6 +282,8 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     const rows = [...base.rows.filter((row) => row.slug !== LEVEL_SLUG), ...(processRow ? [processRow] : []), ...levelRows]
     const items = rows.flatMap((row) => [row.name, ...(row.status ? [row.status.text] : []), row.value])
     appStore.getState().noteConditions(SCREEN, { ...base, items, rows })
+    // 그린 선택지를 적어 둔다 — 바깥 틀 탭 표지 · 머리 칩이 이 화면에 걸린 · 없는 공정을 가른다(지금 render_process_filter 의 note_drawn).
+    if (processRow?.options.length) sharedProcessStore.getState().noteDrawn(processRow.screen, 'multi', processRow.options)
   }, [screen, view.isPlaceholderData, processRow, period])
   // 상태 알림 — 같은 지문은 껍데기가 거른다. 새 답마다 넣는다(앞 답과 같은 꼴이라 구조 공유로 같은 객체여도) — 적용 답이 세운
   // 겹침 줄(EQ-17)을 적용 뒤 묶음 답을 거른 채 저장 뒤 꺼진 표지가 닫게(표지는 지문 · id 로 걸러 몇 번 넣어도 같다).

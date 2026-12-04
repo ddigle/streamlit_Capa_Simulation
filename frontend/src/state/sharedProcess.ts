@@ -27,12 +27,12 @@ export type ScreenMark = {
 }
 
 /** 공용 값을 따라가는 화면 — 화면 id → (출처 이름, 갈래)(지금 shared_process.FOLLOWERS). 출처 이름은 그 화면이 값을 보낼 때 쓰는
- *  이름과 같다. Space 현황은 새 앱 화면이 공용 값을 따르게 될 때 여기 한 줄을 더한다(가정 — 따르지 않는 화면에 표지를 달지
- *  않는다). */
+ *  이름과 같다(Space 는 서버 space_editor.SHARED_PROCESS_SCREEN 「Space」). */
 export const FOLLOWERS: Readonly<Record<string, { name: string; mode: Mode }>> = {
   reference_data: { name: '기준 정보', mode: 'multi' },
   calculation_result: { name: '산출 결과', mode: 'multi' },
   available_equipment_status: { name: '가용설비', mode: 'multi' },
+  space_status: { name: 'Space', mode: 'multi' },
   process_capa_detail: { name: '공정 Capa 상세', mode: 'single' },
   constraint_simulation: { name: '제약 시뮬레이션', mode: 'single' },
 }

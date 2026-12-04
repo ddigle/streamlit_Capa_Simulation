@@ -46,6 +46,7 @@ import { openGuideWindow } from './guideWindow.ts'
 import { AppSignal, IntroIsland } from './intro/IntroIsland.tsx'
 import { HeaderBand } from './HeaderBand.tsx'
 import { ChangesChip, ProcessChip, processChipOf } from './HeaderChips.tsx'
+import { screenLabelOf } from '../state/processLabels.ts'
 import { LoginGate } from './LoginGate.tsx'
 import { fill, PageTabs, shortText } from './PageTabs.tsx'
 import { Placeholder } from './Placeholder.tsx'
@@ -118,10 +119,12 @@ export function tabProcOf(
   mark: ScreenMark | null,
   state: Pick<SharedProcessState, 'values' | 'origin' | 'labels'>,
   texts: ProcessTabTexts | undefined,
+  labelOf?: (value: string) => string,
 ): { miss: boolean; title: string } | null {
   if (!mark || !mark.follows || !texts) return null
   if (mark.drawn && !mark.on && !mark.missing.length) return null
-  const label = (value: string) => state.labels[value] ?? value
+  // 글자는 그 탭 화면의 글자다(지금 tab_title — 머리 칩 · 판과 같은 _label_of). 주지 않으면 보낸 화면이 실은 글자.
+  const label = labelOf ?? ((value: string) => state.labels[value] ?? value)
   const names = mark.inside.map(label).join(' · ') || `${state.values.length}개`
   let head = fill(texts.title, { names })
   if (state.origin) head = `${head} — ${fill(texts.from, { origin: state.origin })}`
@@ -413,7 +416,9 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   } = withEquipmentUnsaved(shown, status.data?.equipment ?? null, unsaved.data)
   const fromText = manifest.texts.process_tab?.from ?? '{origin} 에서'
   const conditions = decorateProcessRow(rawConditions, active, shared, fromText)
-  const tabProc = (key: string) => tabProcOf(markOf(shared, key), shared, manifest.texts.process_tab)
+  // 머리 칩 · 판 · 탭 풍선의 공정 글자 — 그 화면 글자(공용 표시명 프로필 · Space 는 원본 — state/processLabels).
+  const profile = status.data?.process_labels
+  const tabProc = (key: string) => tabProcOf(markOf(shared, key), shared, manifest.texts.process_tab, screenLabelOf(key, shared, profile))
   const views = tabs.map((key) => ({
     key,
     // 탭 이름은 「 (구현중)」 을 뗀 글 — 구현 중이라는 것은 곁 표지가 말한다(지금 탭 줄).
@@ -434,7 +439,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
   const activeMark = markOf(shared, active)
   const processChip = processChipOf({
     ordered: screenOrder(shared.values, activeMark),
-    labelOf: (value) => shared.labels[value] ?? value,
+    labelOf: screenLabelOf(active, shared, profile),
     origin: shared.origin,
     on: activeMark?.on ?? false,
     follows: activeMark?.follows ?? false,
