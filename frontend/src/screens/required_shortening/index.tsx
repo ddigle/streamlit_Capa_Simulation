@@ -374,8 +374,9 @@ export default function RequiredShortening() {
               {board.orderFallback.text} <Help text={board.orderFallback.help} />
             </p>
           ) : null}
-          {/* 표 도구 막대 띄움 — 막대가 바로 위 「기한 임박(일)」 칸을 덮지 않게(지금 보드 앞 toolbar_clearance). */}
-          <div className="capa-table-room" aria-hidden="true" />
+          {/* 표 도구 막대 띄움 — 막대가 바로 위 「기한 임박(일)」 칸을 덮지 않게(지금 보드 앞 toolbar_clearance). 두 앱 잰 값: 칸 아래 → 표 위
+              52px = 칸 사이 14 + st.space 24 + 칸 사이 14, 새 펼침 안은 칸 사이가 10 이라 띄움 32. */}
+          <div className="capa-table-room" aria-hidden="true" style={{ height: 32 }} />
           {/* 줄을 누르면 그 공정을 강조한다(지금 보드 표 줄 고르기 — 공정 필터는 건드리지 않는다). */}
           {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
           <div

@@ -1002,9 +1002,10 @@
   color: var(--capa-text-muted);
   cursor: pointer;
 }
-/* 표 도구 막대 띄움(지금 TABLE_TOOLBAR_CLEARANCE) — 표 위로 솟는 막대가 「오늘」 칸 지우기를 덮지 않게. */
+/* 표 도구 막대 띄움(지금 TABLE_TOOLBAR_CLEARANCE) — 표 위로 솟는 막대가 「오늘」 칸 지우기를 덮지 않게. 두 앱 잰 값: 「오늘」 줄 아래 →
+   월 편집표 위 52px = 칸 사이 14 + st.space 24 + 칸 사이 14, 새 입력 상자는 칸 사이가 12 라 띄움 28(상자 칸 사이 12 ↔ 14 는 따로 남음). */
 .qcalc-clearance {
-  height: 8px;
+  height: 28px;
 }
 .qcalc-editor,
 .qcalc-table {
