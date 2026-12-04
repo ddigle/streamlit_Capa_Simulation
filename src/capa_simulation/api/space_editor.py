@@ -83,6 +83,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.api.space_editor",
     "capa_simulation.api.space_layer",
     "capa_simulation.api.space_status",
+    "capa_simulation.api.table_csv",
     "capa_simulation.api.write_gate",
     "capa_simulation.auth.grades",
     "capa_simulation.auth.request_context",
