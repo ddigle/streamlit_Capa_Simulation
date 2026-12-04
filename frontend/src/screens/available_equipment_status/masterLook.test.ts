@@ -135,3 +135,46 @@ describe('설비 마스터 탭 틀 · 오른쪽 칸 — 지금 side_panel · gri
     expect(mine['border']).toMatch(/solid var\(--capa-border\)/)
   })
 })
+
+describe('설비 마스터 줄 · 칸 칠 — 지금 cells.css · grid.css', () => {
+  const NOT_OWN = ':not([data-changed]):not([data-error]):not([data-locked])'
+  const token = (value: string | undefined) =>
+    (value ?? '')
+      .replace('--emg-subtle', '--capa-surface-subtle')
+      .replace('--emg-selected-fill', '--capa-grid-selected-fill')
+      .replace('--emg-new-fill', '--capa-grid-new-fill')
+      .replace('--emg-lock-fill', '--capa-grid-lock-fill')
+      .replace('--emg-error-fill', '--capa-grid-error-fill')
+      .replace('--emg-error-line', '--capa-grid-error-line')
+      .replace('--emg-warn-line', '--capa-grid-warn-line')
+      .replace('--emg-muted', '--capa-text-muted')
+
+  it('마우스 올림 · 고른 줄 · 새 호기 줄 · 지운 줄 바탕은 지금 줄 바탕이고, 제 칠이 있는 칸(바뀜 · 오류 · 잠김)은 덮지 않는다', () => {
+    expect(rule(MASTER_CSS, `.eq-grid-table.eqm-grid-table tbody tr:hover td${NOT_OWN}`)['background']).toBe(token(rule(CUR_CELLS_CSS, '.emg-row:hover')['background']))
+    expect(rule(MASTER_CSS, `.eq-grid-table.eqm-grid-table tbody tr[data-selected] td${NOT_OWN}`)['background']).toBe(token(rule(CUR_GRID_CSS, '.emg-row.is-selected')['background']))
+    expect(rule(MASTER_CSS, `.eq-grid-table.eqm-grid-table tbody tr[data-tag='new'] td${NOT_OWN}`)['background']).toBe(token(rule(CUR_GRID_CSS, '.emg-row.is-new')['background']))
+    expect(rule(MASTER_CSS, `.eq-grid-table.eqm-grid-table tbody tr[data-tag='deleted'] td${NOT_OWN}`)['background']).toBe(token(rule(CUR_GRID_CSS, '.emg-row.is-deleted')['background']))
+    expect(rule(MASTER_CSS, ".eq-grid-table.eqm-grid-table tr[data-tag='deleted'] td")['color']).toBe(token(rule(CUR_GRID_CSS, '.emg-row.is-deleted')['color']))
+    expect(rule(MASTER_CSS, ".eq-grid-table.eqm-grid-table tr[data-tag='deleted'] .eqm-name-text")['text-decoration']).toBe(rule(CUR_GRID_CSS, '.emg-row.is-deleted .emg-name-text')['text-decoration'])
+    // 지금 grid.css 차례(고른 줄 → 새 호기 → 지운 줄 — 같은 무게라 뒤가 앞섬)와 같은 차례.
+    const order = ['tr:hover', 'tr[data-selected]', "tr[data-tag='new']", "tr[data-tag='deleted']"].map((head) => MASTER_CSS.indexOf(`.eq-grid-table.eqm-grid-table tbody ${head} td${NOT_OWN}`))
+    expect(order.every((at, index) => at > 0 && (index === 0 || at > (order[index - 1] ?? 0)))).toBe(true)
+    expect(CUR_GRID_CSS.indexOf('.emg-row.is-selected')).toBeLessThan(CUR_GRID_CSS.indexOf('.emg-row.is-new'))
+  })
+
+  it('오류 칸은 오류 칠 + 안쪽 1.5px 오류 선, 확인 칸은 글 물결 밑줄(3px 띄움)이다', () => {
+    const error = rule(CUR_CELLS_CSS, '.emg-c.is-error')
+    expect(rule(MASTER_CSS, '.eq-grid-table.eqm-grid-table td[data-error]')).toEqual({ background: token(error['background']), 'box-shadow': token(error['box-shadow']) })
+    const warn = rule(CUR_CELLS_CSS, '.emg-c.is-warn .emg-cb')
+    const mine = rule(MASTER_CSS, '.eq-grid-table.eqm-grid-table td[data-warn]')
+    expect(mine['text-decoration']).toBe(token(warn['text-decoration']))
+    expect(mine['text-underline-offset']).toBe(warn['text-underline-offset'])
+    expect(mine['box-shadow']).toBe('none')
+  })
+
+  it('칸 커서 테두리는 키보드 초점일 때만(지금 .emg :focus-visible)', () => {
+    expect(rule(CUR_CELLS_CSS, '.emg :focus-visible')['outline']).toBe('2px solid var(--emg-accent)')
+    expect(rule(MASTER_CSS, ".eq-grid-table.eqm-grid-table td[aria-selected='true']")['outline']).toBe('none')
+    expect(rule(MASTER_CSS, ".eq-grid:focus-visible .eqm-grid-table td[aria-selected='true']")['outline']).toBe('2px solid var(--capa-accent)')
+  })
+})

@@ -321,6 +321,52 @@
 .eq-grid-table tr[data-selected] td {
   background: var(--st-blue-background-color);
 }
+/* 설비 마스터 줄 칠 — 지금 grid_shared cells.css .emg-row:hover(바탕 subtle) 뒤 grid.css .emg-row.is-selected(고른 줄) · .is-new(새 호기 줄)
+   · .is-deleted(지운 줄 — 흐린 글, 설비명만 취소선) 차례(같은 무게라 뒤가 앞섬 — 고른 새 호기 줄은 새 호기 칠). 칸은 줄 바탕을 따르고(.emg-c background: inherit) 제 칠이 있는 칸(바뀜 · 오류 ·
+   잠김)은 제 칠을 지킨다. 공용 작은 편집표 규칙(equipment.css 새 줄 굵게 · 지운 줄 전체 취소선)은 설비 마스터에 쓰지 않는다. */
+.eq-grid-table.eqm-grid-table tbody tr:hover td:not([data-changed]):not([data-error]):not([data-locked]) {
+  background: var(--capa-surface-subtle);
+}
+.eq-grid-table.eqm-grid-table tbody tr[data-selected] td:not([data-changed]):not([data-error]):not([data-locked]) {
+  background: var(--capa-grid-selected-fill);
+}
+.eq-grid-table.eqm-grid-table tbody tr[data-tag='new'] td:not([data-changed]):not([data-error]):not([data-locked]) {
+  background: var(--capa-grid-new-fill);
+}
+.eq-grid-table.eqm-grid-table tbody tr[data-tag='deleted'] td:not([data-changed]):not([data-error]):not([data-locked]) {
+  background: var(--capa-grid-lock-fill);
+}
+.eq-grid-table.eqm-grid-table tr[data-tag='new'] td {
+  font-weight: inherit;
+}
+.eq-grid-table.eqm-grid-table tr[data-tag='deleted'] td {
+  color: var(--capa-text-muted);
+  text-decoration: none;
+}
+.eq-grid-table.eqm-grid-table tr[data-tag='deleted'] .eqm-name-text {
+  text-decoration: line-through;
+}
+/* 칸 커서 테두리는 키보드 초점일 때만(지금 cells.css .emg :focus-visible — 마우스로 고른 칸 · 처음 그린 표에는 테두리가 없다). */
+.eq-grid-table.eqm-grid-table td[aria-selected='true'] {
+  outline: none;
+}
+.eq-grid:focus-visible .eqm-grid-table td[aria-selected='true'] {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: -2px;
+}
+/* 오류 칸 · 확인 칸 — 지금 cells.css .emg-c.is-error(오류 칠 + 안쪽 1.5px 오류 선) · .emg-c.is-warn .emg-cb(물결 밑줄 · 3px 띄움). */
+.eq-grid-table.eqm-grid-table td[data-error] {
+  background: var(--capa-grid-error-fill);
+  box-shadow: inset 0 0 0 1.5px var(--capa-grid-error-line);
+}
+.eq-grid-table.eqm-grid-table td[data-warn] {
+  box-shadow: none;
+  text-decoration: underline wavy var(--capa-grid-warn-line);
+  text-underline-offset: 3px;
+}
+.eq-grid-table.eqm-grid-table td[data-warn][data-error] {
+  box-shadow: inset 0 0 0 1.5px var(--capa-grid-error-line);
+}
 .eq-grid-table tr[data-open] td[data-sticky='name'] {
   box-shadow: inset 3px 0 0 var(--capa-accent);
 }
