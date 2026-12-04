@@ -16,6 +16,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { LABEL_SCROLL_LABEL, labelColumnCss } from '../calculation_result/MonthTable.tsx'
 import { csvHref, SCREEN, useConversion, type Choice, type Period, type ScreenTexts, type WsSummary } from './api.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
+import { Help } from '../../ui/Tip.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 
 const MONTH_PX = TOKENS.constants.MONTH_COLUMN_WIDTH_PX
@@ -87,12 +88,11 @@ export function ConversionTab(props: { ws: WsSummary; period: Period; texts: Scr
               ))}
             </select>
           </label>
-          <div className="capa-st-field" title={card.aggregation.help}>
+          <div className="capa-st-field">
+            {/* 알약 help ⓘ — 지금 st.segmented_control(help=) 의 Streamlit 풍선을 공용 풍선 부품으로(글 뒤 ⓘ · 잠긴 동안도 ⓘ 는 연다). */}
             <span className="capa-st-label">
               {card.aggregation.label}
-              <span className="capa-st-help" aria-label={card.aggregation.help} title={card.aggregation.help}>
-                <Icon name="help" />
-              </span>
+              <Help text={card.aggregation.help} label={`${card.aggregation.label} 도움말`} />
             </span>
             <fieldset className="capa-st-segmented" aria-label={card.aggregation.label} data-key="monthly_volume_aggregation">
               {card.aggregation.options.map((option) => (

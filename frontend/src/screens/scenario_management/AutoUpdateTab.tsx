@@ -13,6 +13,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Toggle } from '../../ui/controls.tsx'
+import { Help as TipHelp } from '../../ui/Tip.tsx'
 import { Caption, Expander, Help, Notice as Place, Spinner, StButton, TextInput } from '../../ui/stlike/stlike.tsx'
 import { announce, asTable, errorText, SCREEN, TITLE } from './common.ts'
 
@@ -198,8 +199,12 @@ export function AutoUpdateTab(props: { active: boolean }) {
       </Card>
       <Card icon="tune" title="설정" side={settings.version_line} name="auto_official_update_settings">
         <div className="smg-au-form" data-readonly={readOnly || undefined}>
-          <span title={settings.helps.enabled} className={readOnly ? 'smg-au-locked' : undefined}>
-            <Toggle label="자동 갱신 켜기" checked={held.enabled} onChange={(value) => !readOnly && setConfig({ ...held, enabled: value })} dataKey="auto_official_update_enabled" />
+          {/* 토글 help ⓘ — 지금 st.toggle(help=) 의 Streamlit 풍선(글 뒤 ⓘ · Markdown 글 — `코드`)을 공용 풍선 부품으로. 잠긴 토글이어도 ⓘ 는 풍선을 연다. */}
+          <span className="smg-au-toggle">
+            <span className={readOnly ? 'smg-au-locked' : undefined}>
+              <Toggle label="자동 갱신 켜기" checked={held.enabled} onChange={(value) => !readOnly && setConfig({ ...held, enabled: value })} dataKey="auto_official_update_enabled" />
+            </span>
+            <TipHelp text={settings.helps.enabled} label="자동 갱신 켜기 도움말" className="stl-help" />
           </span>
           <div className="smg-au-row">
             <div className="stl-field smg-au-time">
