@@ -1,17 +1,21 @@
 /* 공용 공정 팝업(ProcessPicker) — 지금 st.dialog(width large) 껍데기 + 공용 판(components/process_field_assets/process_field.css) 그대로.
-   팝업 자리 · 테두리 · 가림막은 공용 .capa-dialog(창 위 3rem), 폭 · 머리는 HOME 공정 필터 팝업과 같은 st.dialog large 값. */
+   팝업 자리 · 테두리 · 가림막은 공용 .capa-dialog(창 위 3rem). 잰 값(1440 창): x 160 · y 42 · 폭 1120, 머리 63px(제목 · × 가운데),
+   안 여백 좌우 21px, 머리 밑에서 판 머리 줄까지 11px, 아래 21px. 글 크기는 px 로 적는다 — 지금 판의 rem 은 16px 바탕(Streamlit
+   문서 글자)이라 이 앱 rem(14px)으로 옮기면 작아진다(타일 · 찾기 · 단추 14px, 제목 24px). */
 .calc-picker {
   width: min(1120px, calc(100vw - 32px));
 }
 .calc-picker .capa-dialog-head {
+  box-sizing: border-box;
+  height: 63px;
   border-bottom: 0;
-  padding: 18px 24px 4px;
+  padding: 0 21px;
 }
 .calc-picker .capa-dialog-head h2 {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 1.5rem;
+  font-size: 24px;
   font-weight: 600;
 }
 .calc-picker-close {
@@ -33,7 +37,7 @@
 .calc-picker-body {
   --calc-proc-line: color-mix(in srgb, var(--st-text-color) 18%, transparent);
   --calc-proc-muted: color-mix(in srgb, var(--st-text-color) 62%, transparent);
-  padding: 0 24px 24px;
+  padding: 11px 21px 21px;
   color: var(--st-text-color);
 }
 .calc-picker-body button,
@@ -62,7 +66,7 @@
   border: 1px solid var(--calc-proc-line);
   border-radius: 8px;
   background: transparent;
-  font-size: 0.875rem;
+  font-size: 14px;
 }
 .calc-picker-search:focus-visible {
   outline: 2px solid var(--st-primary-color);
@@ -87,7 +91,7 @@
   border: 1px solid var(--calc-proc-line);
   border-radius: 8px;
   background: transparent;
-  font-size: 0.875rem;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -137,7 +141,7 @@
   border: 1px solid var(--calc-proc-line);
   border-radius: 8px;
   background: transparent;
-  font-size: 0.875rem;
+  font-size: 14px;
   text-align: left;
   cursor: pointer;
 }
@@ -175,5 +179,5 @@
 .calc-picker-empty {
   margin: 8px 0 0;
   color: var(--calc-proc-muted);
-  font-size: 0.875rem;
+  font-size: 14px;
 }
