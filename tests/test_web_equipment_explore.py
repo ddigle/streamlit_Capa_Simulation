@@ -25,6 +25,7 @@ from test_web_available_equipment import _blocks, _call, app  # noqa: F401 — �
 from test_web_vega_charts import _named, _streamlit_marshalled
 
 from capa_simulation.api import equipment_explore_views as more
+from capa_simulation.api import table_csv
 from capa_simulation.components import equipment_explorer
 from capa_simulation.components.process_labels import ProcessLabels
 from capa_simulation.services.equipment_contract import (
@@ -195,6 +196,9 @@ def test_the_qual_unit_list_counts_and_chart_are_what_the_current_result_box_dra
     table = ours[f"{PREFIX}/qual.table"]
     assert [column["name"] for column in table["columns"]] == order
     assert _texts(table) == _frame_texts(listed["frame"].loc[:, order])
+    # 표 색인(막대 「(index)」 · CSV index=1 — 지문이 견주지 않는 칸)이 지금 st.dataframe 프레임
+    # 색인과 같다. 거르고 정렬한 프레임이라 기본 색인이 아니다.
+    assert table[table_csv.INDEX] == table_csv.index_cells(listed["frame"])
     # Qual일정이 빈 모듈 형제(EQ-MOD-B) · 기존 호기는 목록에 없다. 공정 칸 글만 표시명이다.
     assert [row[0]["text"] for row in table["rows"]] == ["EQ-OTHER", "EQ-QUAL", "EQ-MOD-A"]
     assert {row[2]["text"] for row in table["rows"]} == {"표시-OT", "Die Attach"}
@@ -258,6 +262,8 @@ def test_transitions_split_done_from_planned_by_the_day_and_fold_module_rows(
             str(name) for name in frame.columns
         ]
         assert _texts(table) == _frame_texts(frame)
+        # 표 색인(막대 「(index)」 · CSV index=1 — 지문이 견주지 않는 칸)이 지금 프레임 색인과 같다.
+        assert table.get(table_csv.INDEX) == table_csv.index_cells(frame)
         # 모듈 행이 있어 설비키는 「설비」 칸으로 보이고, 설비명은 고정 칸이다(지금 column_config).
         config = events["column_config"]
         by_name = {column["name"]: column for column in table["columns"]}
