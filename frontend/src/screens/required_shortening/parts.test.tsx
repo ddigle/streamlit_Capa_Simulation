@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { askParams, FIRST_ASK, readHighlight, type CardView, type Strip } from './api.ts'
-import { CumulativeStrip, Kpis, linkHref, Popover, ProcessCard } from './parts.tsx'
+import { CumulativeStrip, Help, Kpis, linkHref, Popover, ProcessCard } from './parts.tsx'
 
 afterEach(cleanup)
 
@@ -102,6 +102,27 @@ describe('필요 단축 일정 부품', () => {
     expect(view.getByRole('img', { name: '주차별 기록 2개' })).toBeTruthy()
     expect(view.container.querySelector('.shk-cum-change')?.getAttribute('data-tone')).toBe('down')
     expect((view.container.querySelector('.shk-cum-fill') as HTMLElement).style.width).toBe('7.1%')
+  })
+
+  it('라벨 안 ⓘ 는 단추가 아닌 칸이라 라벨이 그 뒤 고르기를 가리키고, 풍선은 공용 부품(맨 글 — 「**」 걷음 · 초점을 받음)', () => {
+    render(
+      <label>
+        <span>
+          카드 차례 <Help text="**강조** 공정은 늘 맨 위 · DA*31*R" />
+        </span>
+        <select>
+          <option>표시순서</option>
+        </select>
+      </label>,
+    )
+    expect(screen.getByLabelText(/카드 차례/).tagName).toBe('SELECT')
+    const mark = document.querySelector('.shk-help') as HTMLElement
+    expect(mark.tagName).toBe('SPAN')
+    expect(mark.tabIndex).toBe(0)
+    expect(mark.hasAttribute('title')).toBe(false)
+    const tip = document.getElementById(mark.getAttribute('aria-describedby') ?? '')
+    expect(tip?.className).toBe('capa-tip')
+    expect(tip?.textContent).toBe('강조 공정은 늘 맨 위 · DA*31*R')
   })
 
   it('팝오버는 누르면 펴지고 Esc 로 닫힌다', () => {
