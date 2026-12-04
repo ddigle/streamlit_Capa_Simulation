@@ -331,7 +331,8 @@ export function MasterGrid(props: {
   }
 
   return (
-    <div className="eqm-gridbox">
+    // 글자 언어 ko — 지금 설비 마스터 표 부품 뿌리(grid.html <div class="emg" lang="ko">)와 같다(문서는 en).
+    <div className="eqm-gridbox" lang="ko">
       {picked.length ? (
         <SelectionBand
           grid={grid}

@@ -106,7 +106,8 @@ export function ListGrid(props: {
 
   const opened = props.selected !== null && ids.includes(props.selected) ? props.selected : null
   return (
-    <div className="smg-grid" data-key={props.name} data-readonly={props.readonly || undefined}>
+    // 글자 언어 ko — 지금 시나리오 목록 표 부품 뿌리(scenario_list_grid grid.html <div class="emg sgl" lang="ko">)와 같다(문서는 en).
+    <div className="smg-grid" lang="ko" data-key={props.name} data-readonly={props.readonly || undefined}>
       {props.tools ? (
         <div className="smg-tools" data-key={`${props.name}_tools`}>
           {movable

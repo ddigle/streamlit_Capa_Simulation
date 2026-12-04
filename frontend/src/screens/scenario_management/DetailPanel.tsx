@@ -184,7 +184,8 @@ function RevisionHead(props: { title: string; sub: string; picked: Record<string
     ['부모', picked?.parent?.text],
   ]
   return (
-    <div className="smg-rev-head" data-key="scenario_revision_head">
+    // 글자 언어 ko — 지금 리비전 머리(sgl-title · sgl-sub · 값 줄)는 시나리오 목록 표 부품 안(뿌리 lang="ko")이다(문서는 en).
+    <div className="smg-rev-head" lang="ko" data-key="scenario_revision_head">
       <h4 className="smg-rev-title">{props.title}</h4>
       <p className="smg-rev-sub">{props.sub}</p>
       <dl className="smg-rev-values">

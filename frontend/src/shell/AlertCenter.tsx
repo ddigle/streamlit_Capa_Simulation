@@ -490,9 +490,8 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
   )
   const shown = toasts.map((id) => rows.find((row) => row.id === id)).filter((row): row is AlarmRow => !!row)
   return (
-    // 글자 언어는 지금 앱 문서와 같은 en(Streamlit <html lang="en">) — 글꼴 줄에 없는 글자(「—」 · 「×」 · 빈칸 · 숫자)를 시스템이
-    // 언어별 대체 글꼴로 그려, ko 면 칸 폭 · 높이가 지금 알림창과 갈린다(ALERT_LANG).
-    <div className="capa-toasts" lang={ALERT_LANG} aria-live="polite" data-testid="capa-toasts">
+    // 글자 언어는 문서(index.html — 지금 앱 Streamlit 문서와 같은 en)를 따른다.
+    <div className="capa-toasts" aria-live="polite" data-testid="capa-toasts">
       {shown.map((row) => {
         const burst = live[row.id]?.burst ?? 1
         return (
@@ -517,12 +516,6 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
     </div>
   )
 }
-
-/** 알림창 · Alarm 판의 글자 언어 — 지금 알림 칸은 Streamlit 문서(<html lang="en">) 안에 그려진다. 글꼴 줄(Noto Sans KR ·
- *  맑은 고딕 …)이 없는 PC 에서 브라우저는 줄 끝 sans-serif 를 문서 언어별 시스템 글꼴로 고르고(en — 라틴 글꼴 · ko — 한글 CJK
- *  글꼴), 「—」 · 「×n」 · 빈칸 · 숫자의 폭과 줄 높이(select 등 normal)가 그 글꼴을 따른다. 새 앱 문서는 ko 라 이 두 칸만 지금
- *  앱 언어로 둔다(문서 전체 언어는 껍데기 몫). */
-export const ALERT_LANG = 'en'
 
 /** 판 안 탭 자리(지금 alert_center PANEL_TABBABLE). */
 const PANEL_TABBABLE = 'button:enabled, input:enabled, textarea:enabled, a[href], [tabindex="0"], select:enabled'
@@ -659,7 +652,6 @@ export function AlarmPanel(props: {
       open
       ref={panel}
       className="capa-alarm-panel"
-      lang={ALERT_LANG}
       tabIndex={-1}
       aria-label={props.texts.panel}
       data-testid="capa-alarm-panel"

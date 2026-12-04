@@ -162,8 +162,8 @@ describe('알림창', () => {
     act(() => alertsStore.getState().ingest([note('RS-02', 'check')], { title: '', href: '' }))
     const toast = view.container.querySelector('.capa-toast')
     expect(toast?.textContent).toBe('확인 필요RS-02')
-    // 글자 언어는 지금 알림 칸 문서와 같은 en(대체 글꼴 — 「—」 · 「×n」 폭).
-    expect(view.getByTestId('capa-toasts').getAttribute('lang')).toBe('en')
+    // 글자 언어는 칸이 따로 달지 않고 문서(index.html en — 지금 알림 칸 문서와 같음)를 따른다.
+    expect(view.getByTestId('capa-toasts').hasAttribute('lang')).toBe(false)
     expect(view.container.querySelectorAll('.capa-toasts button')).toHaveLength(0)
   })
 })

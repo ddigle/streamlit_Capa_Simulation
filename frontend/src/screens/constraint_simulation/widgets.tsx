@@ -400,7 +400,8 @@ export function DateField(props: {
 }) {
   const id = useId()
   return (
-    <div className="cs-field" data-key={props.name}>
+    // 글자 언어 ko — 지금 날짜 칸 부품 뿌리(date_panel.html <div class="capa-date-root" lang="ko">)와 같다(문서는 en).
+    <div className="cs-field" lang="ko" data-key={props.name}>
       <FieldLabel id={id} label={props.label} help={props.help} />
       <div className="cs-date" data-disabled={props.disabled || undefined}>
         <input

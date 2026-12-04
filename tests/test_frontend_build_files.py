@@ -139,6 +139,62 @@ def test_the_browser_title_and_theme_key_match_the_current_app() -> None:
     assert "=== 'Dark'" in page
 
 
+def test_the_document_language_is_the_current_app_document_language() -> None:
+    # 글꼴 줄에 없는 글자(한글 · 「—」 · 「×」 · 숫자)를 브라우저가 문서 언어별 대체 글꼴로 그리므로, 새 앱 문서 언어는 지금 앱
+    # (Streamlit 이 싣는 index.html)의 언어와 같아야 칸 폭 · 줄 높이가 갈라지지 않는다.
+    import streamlit
+
+    def html_lang(text: str) -> str | None:
+        head = re.search(r"<html\b[^>]*>", text)
+        found = re.search(r'\blang="([^"]*)"', head.group(0)) if head else None
+        return found.group(1) if found else None
+
+    current = (Path(streamlit.__file__).parent / "static" / "index.html").read_text(encoding="utf-8")
+    page = (FRONTEND / "index.html").read_text(encoding="utf-8")
+
+    assert html_lang(current) is not None
+    assert html_lang(page) == html_lang(current)
+
+
+# 지금 앱 부품 뿌리 가운데 문서와 다른 언어(lang="ko")를 다는 것 → 새 앱 짝 뿌리가 든 파일. Space 편집기(space_layout_editor
+# editor.html)는 새 앱이 지금 html 을 그대로 받아 싣는다(/space/editor/assets).
+_KO_ROOTS = {
+    "page_tabs_assets/page_tabs.html": ("shell/PageTabs.tsx", 1),
+    "equipment_master_grid_assets/grid.html": (
+        "screens/available_equipment_status/Loader.tsx",
+        1,
+    ),
+    "scenario_list_grid_assets/grid.html": ("screens/scenario_management/ListGrid.tsx", 1),
+    "process_field_assets/process_field.html": ("screens/calculation_result/ProcessPicker.tsx", 1),
+    "date_panel_assets/date_panel.html": ("ui/stlike/DateRangeField.tsx", 1),
+    "month_range_picker_assets/month_range.html": ("ui/stlike/MonthRangePicker.tsx", 1),
+}
+# 같은 지금 부품의 나머지 짝 뿌리(설비 마스터 표 · 오른쪽 칸, 리비전 머리, 제약 날짜 칸).
+_KO_MORE = (
+    "screens/available_equipment_status/MasterGrid.tsx",
+    "screens/available_equipment_status/MasterSide.tsx",
+    "screens/scenario_management/DetailPanel.tsx",
+    "screens/constraint_simulation/widgets.tsx",
+)
+
+
+def test_component_roots_keep_the_current_component_language() -> None:
+    components = PROJECT_ROOT / "src/capa_simulation/components"
+    found = {
+        str(path.relative_to(components))
+        for path in components.glob("*_assets/*.html")
+        if re.search(r'^<[a-z]+\b[^>]*\blang="ko"', path.read_text(encoding="utf-8"))
+    }
+    found.discard("space_layout_editor_assets/editor.html")
+
+    assert found == set(_KO_ROOTS)
+    for _asset, (file, count) in _KO_ROOTS.items():
+        assert (FRONTEND / "src" / file).read_text(encoding="utf-8").count('lang="ko"') >= count
+    for file in _KO_MORE:
+        source = (FRONTEND / "src" / file).read_text(encoding="utf-8")
+        assert 'lang="ko"' in source or "'ko'" in source
+
+
 def test_the_font_copies_are_byte_identical_to_the_app_fonts() -> None:
     for name in ("archivo-700.woff2", "archivo-800.woff2", "OFL.txt"):
         copy = FRONTEND / "src" / "assets" / "fonts" / name

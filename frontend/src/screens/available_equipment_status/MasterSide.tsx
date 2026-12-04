@@ -114,7 +114,9 @@ export function MasterFrame(props: {
           </button>
         </div>
         {!props.folded ? (
-          <div className="eqm-side-body" data-key="equipment_master_side_body">
+          // 글자 언어 — 호기 상세 · 새 호기 · 저장 전 변경은 지금 표 부품 오른쪽 칸(grid.js emg-side — 뿌리 lang="ko"), 저장 이력은 Streamlit
+          // 위젯(문서 언어 en)이다.
+          <div className="eqm-side-body" lang={props.side === '저장 이력' ? undefined : 'ko'} data-key="equipment_master_side_body">
             {props.children}
           </div>
         ) : null}

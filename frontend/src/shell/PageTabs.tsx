@@ -82,7 +82,8 @@ export function PageTabs(props: {
   }
 
   return (
-    <div className="capa-page-tabs" data-testid="capa-shell-tabs">
+    // 글자 언어 ko — 지금 탭 줄 부품 뿌리(page_tabs.html <nav class="capa-tabs" lang="ko">)와 같다(문서는 en).
+    <div className="capa-page-tabs" lang="ko" data-testid="capa-shell-tabs">
       <div role="tablist" aria-label={props.texts.nav} className="capa-page-tab-list" ref={list}>
         {props.tabs.map((tab, index) => (
           <div

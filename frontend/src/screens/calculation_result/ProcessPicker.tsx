@@ -176,7 +176,8 @@ export function ProcessPicker(props: {
           <Icon name="close" />
         </button>
       </header>
-      <div className="calc-picker-body">
+      {/* 글자 언어 ko — 지금 공정 판 부품 뿌리(process_field.html <div class="capa-proc-root" lang="ko">)와 같다(머리는 st.dialog — 문서 en). */}
+      <div className="calc-picker-body" lang="ko">
         <div className="calc-picker-head">
           <span className="calc-picker-count" aria-live="polite">
             {single ? countText(texts.count, 0, options.length) : countText(texts.count, draft.length, options.length)}

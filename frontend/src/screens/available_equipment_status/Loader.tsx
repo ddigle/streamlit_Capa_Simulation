@@ -491,7 +491,9 @@ export function Loader(props: {
   }
 
   return (
-    <div className="eql" ref={root} data-lb={fit || undefined} data-selecting={props.selecting || undefined} data-testid="equipment_grid_loader">
+    // 글자 언어 ko — 지금 설비 마스터 표 부품 뿌리(equipment_master_grid grid.html <div class="emg" lang="ko">)와 같다(문서는 en). 줄 끝
+    // 메뉴 「엑셀·CSV」 는 지금 표 부품 밖 st.popover 라 문서 언어(en)로 둔다.
+    <div className="eql" lang="ko" ref={root} data-lb={fit || undefined} data-selecting={props.selecting || undefined} data-testid="equipment_grid_loader">
       <div className="eql-bar">
         <SearchBox model={model} loaded={loaded} onLoad={load} disabled={off} />
         {/* 단추 셋은 한 덩이로 줄을 바꾼다 — 낱개로 바뀌면 찾기 칸 곁에 하나둘 남아 입력 칸을 누른다. */}
@@ -512,7 +514,11 @@ export function Loader(props: {
           </button>
         </div>
       </div>
-      {props.menu ? <div className="eql-tools">{props.menu}</div> : null}
+      {props.menu ? (
+        <div className="eql-tools" lang="en">
+          {props.menu}
+        </div>
+      ) : null}
       <div className="eql-info" data-testid="equipment_loader_info">
         <span>
           <span>{LT.loadedHead}</span>
