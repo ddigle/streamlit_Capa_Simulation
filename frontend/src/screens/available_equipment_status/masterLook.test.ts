@@ -211,3 +211,22 @@ describe('설비 마스터 표 상자 — 지금 grid.js .emg-grid · .emg-bar �
     expect(rule(base(MASTER_CSS), '.eqm-band')['top']).toBe('13px')
   })
 })
+
+describe('고른 줄 띠 — 지금 grid.css .emg-sel', () => {
+  it('바탕 · 선 · 둥글기 · 안 여백 · 최소 높이 · 틈과 수 글 · 단추 꼴이 지금 값이다', () => {
+    const cur = rule(CUR_GRID_CSS, '.emg-sel')
+    const mine = rule(base(MASTER_CSS), '.eqm-band')
+    expect(cur['background']).toBe('var(--emg-selected-fill)')
+    expect(mine['background']).toBe('var(--capa-grid-selected-fill)')
+    expect(cur['border']).toBe('2px solid var(--emg-accent)')
+    expect(mine['border']).toBe('2px solid var(--capa-accent)')
+    for (const name of ['border-radius', 'padding', 'min-height', 'gap']) expect([name, mine[name]]).toEqual([name, cur[name]])
+    const count = rule(CUR_GRID_CSS, '.emg-sel-count')
+    expect(rule(base(MASTER_CSS), '.eqm-band-count')['font-weight']).toBe(count['font-weight'])
+    const button = rule(CUR_GRID_CSS, '.emg-sel > .emg-btn')
+    const mineButton = rule(base(MASTER_CSS), '.eqm-band .capa-button')
+    for (const name of ['height', 'padding', 'font-size']) expect([name, mineButton[name]]).toEqual([name, button[name]])
+    expect(rule(CUR_GRID_CSS, '.emg-btn.is-danger')['border-color']).toBe('var(--emg-error-line)')
+    expect(rule(base(MASTER_CSS), '.eqm-band .capa-button[data-danger]')['border-color']).toBe('var(--capa-grid-error-line)')
+  })
+})
