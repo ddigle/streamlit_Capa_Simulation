@@ -73,6 +73,8 @@ export type WsSummary = {
   unsaved: boolean
   staged: boolean
   virtual_products: number
+  /** 공용 표시순서 지문 — 바뀌면 열린 편집 표를 다시 열어 새 차례로 세운다(초안은 업무 키라 제 줄에 남는다). */
+  order_digest?: string
   pending: string[]
   pending_cells: Record<string, number>
   texts?: ScreenTexts | undefined
@@ -126,6 +128,11 @@ async function call<T>(method: 'POST' | 'GET', path: string, body?: unknown): Pr
 }
 
 export type Period = readonly [number, number] | null
+
+/** 편집 표를 다시 열 표지 — 편집본 · 그 판 · 기간 · 공용 표시순서 지문(바뀌면 표를 다시 연다). */
+export function gridStamp(ws: Pick<WsSummary, 'ws' | 'epoch' | 'order_digest'>, period: Period): string {
+  return `${ws.ws}:${ws.epoch}:${period?.[0] ?? ''}-${period?.[1] ?? ''}:${ws.order_digest ?? ''}`
+}
 
 function periodBody(period: Period): { from?: string; to?: string } {
   return period ? { from: String(period[0]), to: String(period[1]) } : {}

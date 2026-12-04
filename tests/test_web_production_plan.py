@@ -653,3 +653,76 @@ def test_a_write_without_the_seen_epoch_is_refused(host: Any) -> None:
     ):
         status, refused = _post(host, path, payload, tab=tab)
         assert status == 422 and refused["error"] == "epoch_missing", (path, refused)
+
+
+def _flip_plan_products(descending: bool) -> None:
+    """공용 표시순서의 생산 계획 › PKG PLAN 범위를 제품정보 오름차순 · 내림차순 한 줄로 바꾼다
+    (Admin 직접 편집 저장 길)."""
+    from capa_simulation.api import admin_area
+    from capa_simulation.persistence.cache import load_global_display_order
+    from capa_simulation.services.display_order_scopes import PAGE_PLAN, TAB_PKG_PLAN
+
+    database = str(settings.DUCKDB_PATH)
+    version = int(load_global_display_order(database).version)
+    mode = "내림차순" if descending else "오름차순"
+    answer = admin_area.save_display_order(
+        database,
+        {
+            "expected_version": version,
+            "page": PAGE_PLAN,
+            "tab": TAB_PKG_PLAN,
+            "rows": [[1, "제품정보", mode, "", None, "Y"]],
+        },
+    )
+    assert answer["saved"] is True, answer
+
+
+def test_a_display_order_change_reaches_the_open_workspace_and_its_grid(host: Any) -> None:
+    """표시순서만 바뀌면 같은 탭 편집본을 다시 연 요약이 새 표시순서 지문을 싣고, 다시 연 PKG
+    PLAN 표는 새 차례로 서며 고친 칸은 제 업무 키 줄에 남는다 — 지금 화면은 다음 회차에 새 차례
+    양식을 그린다(`test_editor_row_order_guard` 생산 계획 줄). 편집본은 연 때의 표시순서에 묶이지
+    않는다."""
+    tab = "tabPlanOrder"
+    _flip_plan_products(descending=False)
+    status, body = _post(host, "/api/v1/plan/workspaces", {}, tab=tab)
+    assert status == 200, body
+    ws = body["data"]
+    base = f"/api/v1/plan/workspaces/{ws['ws']}"
+    status, body = _post(host, f"{base}/grids/pkg", {}, tab=tab)
+    grid = body["data"]["grid"]
+    keys_before = list(grid["shell"]["keys"])
+    products = {key.split("\x1f")[1] for key in keys_before if "\x1f" in key}
+    assert len(products) > 1, keys_before[:4]
+    r, c, _old = _first_value(grid)
+    edited = keys_before[r]
+    op = {
+        "seq": 1,
+        "at": 1.0,
+        "gen": grid["gen"],
+        "op": "write",
+        "rows": [edited],
+        "cols": [grid["shell"]["valueCols"][c]],
+        "values": [["555"]],
+    }
+    status, body = _post(
+        host,
+        f"/api/v1/grid-drafts/{grid['draft_id']}/ops",
+        {"mount": "m-order", "known_rev": grid["rev"], "ops": [op]},
+        tab=tab,
+    )
+    assert status == 200 and body["data"]["counts"]["cells"] == 1, body
+    try:
+        _flip_plan_products(descending=True)
+        status, body = _post(host, "/api/v1/plan/workspaces", {}, tab=tab)
+        again_ws = body["data"]
+        assert again_ws["ws"] == ws["ws"] and again_ws["epoch"] == ws["epoch"]
+        assert again_ws["order_digest"] != ws["order_digest"]
+        status, body = _post(host, f"{base}/grids/pkg", {}, tab=tab)
+        assert status == 200, body
+        again = body["data"]["grid"]
+        keys_after = list(again["shell"]["keys"])
+        assert keys_after != keys_before and sorted(keys_after) == sorted(keys_before)
+        assert again["draft_id"] == grid["draft_id"] and again["counts"]["cells"] == 1
+        assert again["draft"]["cells"] == [[keys_after.index(edited), c, 555.0]]
+    finally:
+        _flip_plan_products(descending=False)

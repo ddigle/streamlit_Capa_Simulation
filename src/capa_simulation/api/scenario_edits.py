@@ -141,6 +141,8 @@ class ScenarioEdit:
             "unsaved": self.unsaved,
             "staged": self.staged is not None,
             "virtual_products": len(self.virtual),
+            # 공용 표시순서 지문 — 바뀌면 화면이 열린 편집 표를 다시 열어 새 차례로 세운다.
+            "order_digest": order_digest(self.base),
         }
 
     def other_change(self, screen: str) -> bool:
@@ -156,6 +158,27 @@ class ScenarioEdit:
 
 # 편집본을 버릴 때 함께 부르는 뒷정리(화면 모듈이 단다 — 그 편집본의 편집 표 초안 닫기).
 FORGET_HOOKS: list[Callable[[ScenarioEdit], None]] = []
+
+
+def order_digest(base: CalcSource) -> str:
+    """그 바탕의 공용 표시순서 지문(`simulation_cache.display_order_digest`)."""
+    from capa_simulation.services.simulation_cache import display_order_digest
+
+    return str(display_order_digest(base.reference_tables["RQ_DISPLAY_ORDER"]))
+
+
+def _follow_display_order(held: ScenarioEdit, base: CalcSource) -> None:
+    """같은 리비전 편집본을 다시 열 때 공용 표시순서(리비전 표가 아니라 모두가 쓰는 설정)만 지금
+    것으로 바꾼다 — 지금 화면은 회차마다 그때 표시순서로 양식을 짓는다. 편집본을 연 때의 바탕에
+    묶이면 표시순서만 바뀐 뒤에도 옛 차례 양식을 짓는다. 내용(리비전 표 · 편집)은 그대로다."""
+    fresh = base.reference_tables.get("RQ_DISPLAY_ORDER")
+    if fresh is None or fresh is held.base.reference_tables.get("RQ_DISPLAY_ORDER"):
+        return
+    if order_digest(base) == order_digest(held.base):
+        return
+    held.base = dataclasses.replace(
+        held.base, reference_tables={**held.base.reference_tables, "RQ_DISPLAY_ORDER": fresh}
+    )
 
 
 class ScenarioEdits:
@@ -186,6 +209,7 @@ class ScenarioEdits:
             held = self._edits.get(held_id) if held_id is not None else None
             if held is not None and held.revision_id == base.revision_id:
                 self.handles.open(key, base=base.revision_id, now=time.time())
+                _follow_display_order(held, base)
                 return held
             if held is not None:
                 if held.dirty and not discard:

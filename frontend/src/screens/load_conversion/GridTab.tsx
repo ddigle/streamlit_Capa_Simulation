@@ -14,6 +14,7 @@ import { useOneLine } from '../../ui/oneLine.ts'
 import {
   applyGrid,
   discardGrid,
+  gridStamp,
   openGrid,
   PLAN,
   PlanApiError,
@@ -113,8 +114,9 @@ export function GridTab(props: {
     [onWs, texts.title],
   )
 
-  // 보일 때 · 편집본 판이나 기간이 바뀌었을 때 그 표 편집본을 다시 연다(같은 양식이면 서버가 같은 초안을 돌려준다).
-  const stamp = `${ws.ws}:${ws.epoch}:${period?.[0] ?? ''}-${period?.[1] ?? ''}`
+  // 보일 때 · 편집본 판이나 기간 · 공용 표시순서가 바뀌었을 때 그 표 편집본을 다시 연다(같은 양식이면 서버가 같은 초안을 돌려주고,
+  // 줄 차례만 바뀐 양식이면 초안을 제 업무 키 줄에 둔 채 새 차례로 — 지금 화면은 다음 회차에 새 차례 양식을 그린다).
+  const stamp = gridStamp(ws, period)
   useEffect(() => {
     if (!visible || seen.current === stamp) return
     let alive = true

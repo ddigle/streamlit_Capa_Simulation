@@ -384,20 +384,14 @@ def open_context(
     return _context_of(base, edit, selected)
 
 
-def _context_of(
-    base: CalcSource,
-    edit: ScenarioEdit,
-    selected: tuple[int, int],
-    order_frame: pd.DataFrame | None = None,
-) -> Context:
+def _context_of(base: CalcSource, edit: ScenarioEdit, selected: tuple[int, int]) -> Context:
     from capa_simulation.services.simulation_cache import (
         display_order_digest,
         get_prepared_display_order,
     )
 
     effective, error = _effective(base, selected)
-    if order_frame is None:
-        order_frame = base.reference_tables["RQ_DISPLAY_ORDER"]
+    order_frame = base.reference_tables["RQ_DISPLAY_ORDER"]
     return Context(
         base=base,
         edit=edit,
@@ -1071,24 +1065,10 @@ def _linked(draft_id: str) -> tuple[Context, grid_drafts.GridDraft, str]:
     edit = scenario_edits.EDITS.get(edit_id, user=user)
     if edit is None:
         raise ReferenceError(404, "edit_not_found", "그 시나리오 편집본을 찾지 못했습니다.")
-    ctx = _context_of(edit.base, edit, selected, _fresh_order(edit.base))
+    # 편집본 바탕은 그 탭이 화면 값 묶음 · 다시 열기로 편집본을 열 때마다 지금 공용 표시순서를
+    # 따른다(`scenario_edits._follow_display_order`).
+    ctx = _context_of(edit.base, edit, selected)
     return ctx, item, table
-
-
-def _fresh_order(base: CalcSource) -> pd.DataFrame:
-    """편집본을 연 뒤 공용 표시순서가 바뀌었을 수 있다 — 편집본 바탕(`edit.base`)은 연 때의
-    표시순서를 든다. 지금 화면은 회차마다 그때 표시순서로 양식을 지으므로 같은 리비전을 다시
-    열어 지금 표시순서를 쓴다(화면 값 묶음 · 다시 열기 — `open_context` — 와 같은 차례). 못
-    열면 바탕 것."""
-    from capa_simulation.api import calc_entry
-
-    try:
-        fresh = calc_entry.open_source(
-            base.database, calc_entry.SourceRef("revision", base.revision_id)
-        )
-    except calc_entry.SourceError:
-        return base.reference_tables["RQ_DISPLAY_ORDER"]
-    return fresh.reference_tables["RQ_DISPLAY_ORDER"]
 
 
 def _error_places(ctx: Context, item: grid_drafts.GridDraft) -> str | None:
