@@ -1352,7 +1352,7 @@
   },
   {
    "owner": "_shared",
-   "evidence": "브라우저(앞 판)",
+   "evidence": "브라우저(앞 판) · 10차 w10-scr-a 두 앱 풍선 장면: 제출 「기준선 저장」 지금 Streamlit 풍선 ↔ 새 title(worklog react-trial/w10-scr-a/out/tips-r3) → 공용 풍선 · 같은 글 · 위 10px · 가운데(tips-a2), 저장 안 한 편집 회차의 꺼진 단추 까닭도(tips-r4c → tips-a2)",
    "id": "test_shortening_progress_tab::test_the_save_popover_has_no_head_note_and_the_button_says_what_it_freezes",
    "confidence": null,
    "verdict": "통과",

@@ -198,7 +198,7 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "브라우저",
+   "evidence": "브라우저 · 10차 w10-scr-a 두 앱 풍선 장면: 잠긴 집계 기준 ⓘ 지금 Streamlit 풍선 ↔ 새 칸째 title(out/tips-r2) → 공용 Help(ⓘ 글 뒤 4.5 ↔ 5px · 14px · 같은 글, out/tips-a4 — 풍선 가로 맞춤은 열린 물음)",
    "id": "test_load_conversion_aggregation::test_the_switch_stands_under_the_demand_basis_and_starts_locked_on_pkg",
    "confidence": "중",
    "verdict": "통과",
@@ -207,7 +207,7 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "브라우저",
+   "evidence": "브라우저 · 10차 w10-scr-a 두 앱 풍선 장면(Chip · HOME 집계): 「단위 · HOME 집계 기준」 부가 설명 ⓘ 지금 Streamlit 풍선 ↔ 새 칸째 title(out/tips-r6c) → 공용 Help(글 뒤 5 ↔ 5.7px · 같은 글, out/tips-a4b · a4c)",
    "id": "test_load_conversion_aggregation::test_wafer_opens_the_switch_and_home_retitles_and_renames_the_csv",
    "confidence": "중",
    "verdict": "통과",

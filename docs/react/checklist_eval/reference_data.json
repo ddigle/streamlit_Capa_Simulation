@@ -1045,7 +1045,7 @@
   },
   {
    "owner": "reference_data",
-   "evidence": "서버 시험",
+   "evidence": "서버 시험 · 10차 w10-scr-a 두 앱 풍선 장면(UPEH 첫 칸만 고친 채 STEP 팝업): 제출 단추 까닭 「편집을 남기려면 …」 지금 Streamlit 풍선 ↔ 새 title(out/tips-r5) → 공용 풍선 · 같은 글 · 같은 자리(tips-a3)",
    "id": "test_reference_data_page::test_the_step_popup_warns_before_it_drops_unapplied_upeh_edits",
    "confidence": "중",
    "verdict": "통과",
