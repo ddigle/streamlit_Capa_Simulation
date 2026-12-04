@@ -159,7 +159,7 @@ describe('MainResult', () => {
     )
     const mark = screen.getByTestId('equipment_main_data_error')
     expect(mark.getAttribute('data-code')).toBe('EQ-09')
-    expect(mark.parentElement?.querySelector('.capa-data-error-mark-next')?.textContent).toBe('Alarm 확인 필요')
+    expect(mark.querySelector('.capa-data-error-mark__next')?.textContent).toBe('Alarm 확인 필요')
     expect(container.querySelector('.eq-error')).toBeNull()
     cleanup()
     render(

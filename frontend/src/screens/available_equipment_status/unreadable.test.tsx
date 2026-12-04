@@ -1,4 +1,4 @@
-// Purpose: 시험 — 설비 DB 를 읽지 못한 회차의 가용설비 자리: 「데이터 Error」 마크 곁 둘째 칸이 공용 꼴(.capa-data-error-mark-row · -next)이고 탭이 없으며 「가용설비 설정」 상자는 잠긴 채 선다.
+// Purpose: 시험 — 설비 DB 를 읽지 못한 회차의 가용설비 자리: 「데이터 Error」 마크가 공용 두 칸 상자(둘째 칸 .capa-data-error-mark__next)이고 탭이 없으며 「가용설비 설정」 상자는 잠긴 채 선다.
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { PageBoxSlotContext } from '../../shell/slots.tsx'
@@ -22,13 +22,14 @@ describe('설비 DB 를 읽지 못한 회차', () => {
     const mark = screen.getByTestId('equipment_data_error')
     expect(mark.className).toBe('capa-data-error-mark')
     expect(mark.getAttribute('data-code')).toBe('EQ-09')
-    const row = mark.parentElement as HTMLElement
-    expect(row.className).toBe('capa-data-error-mark-row')
-    expect(row.querySelector('.capa-data-error-mark-next')?.textContent).toBe('Alarm 확인 필요')
+    // 둘째 칸은 공용 마크 상자 안 칸이다(지금 data_error_mark_html 짜임 — 감싸개 줄 없음).
+    expect(mark.querySelector('.capa-data-error-mark__next')?.textContent).toBe('Alarm 확인 필요')
     expect(document.querySelector('.eq-error-mark-row, .eq-error-mark-next')).toBeNull()
     expect(screen.queryByRole('tablist')).toBeNull()
     const box = slot.querySelector('button.eq-settings-box') as HTMLButtonElement
     expect(box.disabled).toBe(true)
-    expect(box.title).toContain('설비 DB 를 읽지 못해')
+    // 까닭은 공용 풍선(지금 settings_box 의 st.button help= 풍선 — 9차 g-mark-tip)으로 단다.
+    const tipId = box.getAttribute('aria-describedby') as string
+    expect(document.getElementById(tipId)?.textContent).toContain('설비 DB 를 읽지 못해')
   })
 })
