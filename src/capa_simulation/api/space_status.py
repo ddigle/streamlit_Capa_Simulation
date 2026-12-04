@@ -186,10 +186,14 @@ def _table_payload(frame: pd.DataFrame) -> dict[str, Any]:
 # --------------------------------------------------------------------------- 설비 찾기
 def search_targets(context: SpaceContext) -> dict[str, Any]:
     """「설비 찾기」 후보(`_search_targets` 와 같은 표) → 설비명마다 열 층 · 자리 · 맞출 호기 ·
-    도면에 서지 않은 까닭 한 마디(`_search_miss`)."""
+    도면에 서지 않은 까닭 한 마디(`_search_miss`). 후보의 자리 · 알림 날은 연 층이 그릴 날이다 —
+    연 층은 늘 보기라 색 기준 「필요 단축」 이면 오늘이고, 이 요청과 날이 다른 것은 FAB 배치 편집
+    중(필요 단축이 쉬어 세션 기준일)뿐이라 그때만 그날 표를 한 번 더 낸다(지금 화면
+    `search_as_of`)."""
     import pandas as pd
 
     from capa_simulation.api.space_draft import plain_text
+    from capa_simulation.api.space_editor import _space_rows
     from capa_simulation.components.literal_markdown import quoted
     from capa_simulation.components.space_layout import (
         SEARCH_EXCLUDED,
@@ -199,8 +203,17 @@ def search_targets(context: SpaceContext) -> dict[str, Any]:
         unit_search_targets,
     )
     from capa_simulation.services.fab_layout import floor_label, floor_param
+    from capa_simulation.services.simulation_cache import get_space_equipment_status
 
-    rows = context.rows
+    search_day = context.today if context.layer_requested else context.as_of
+    rows = (
+        context.rows
+        if search_day == context.as_of
+        else _space_rows(
+            get_space_equipment_status(context.equipment, context.downtime, as_of=search_day),
+            context.processes,
+        )
+    )
     counted, located, exited = rows["counted"], rows["located"], rows["exited"]
     hidden_modules = counted.loc[~counted.index.isin(located.index) & ~exited.loc[counted.index]]
     hidden_wanted = hidden_modules["레이아웃표시"].eq("Y").fillna(False).astype(bool)
@@ -210,7 +223,7 @@ def search_targets(context: SpaceContext) -> dict[str, Any]:
         excluded=pd.concat([rows["excluded"], hidden_modules.loc[~hidden_wanted]]),
         exited=rows["space"].loc[exited],
     )
-    day = context.as_of.isoformat()
+    day = search_day.isoformat()
     out: dict[str, Any] = {}
     for name, target in found.items():
         message = None

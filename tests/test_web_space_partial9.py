@@ -357,3 +357,176 @@ def test_the_fast_forward_and_new_unit_lines_keep_a_marked_up_name_like_the_page
     assert f"「{name}」" in lock and "새 호기를 넣지 않습니다" in lock
     assert editor["editor"]["data"]["newUnit"]["disabled"] == lock
     clear_equipment_repository()
+
+
+# ---------------------------------------------------------------- 가정 세션의 EQ-04 · EQ-13
+def test_an_assumption_raises_the_same_unscheduled_and_layout_alerts_as_the_page(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """함께 넣기를 끄고 공식에 넣은 새 호기는 가정 설비 시나리오에 일정이 없다 — 상태 알림
+    `EQ-04`(짧은 글 · 전문 · 「그 화면으로」 가용설비 현황 › 설비 마스터)와 `EQ-13`(「가정 배치 ·
+    공식과 같음」 · info)이 지금 화면과 같고, 공식으로 돌아오면 둘 다 꺼진 표지다."""
+    from alert_marks import active_state, states
+    from space_editor_js import install_fake_editor
+    from test_equipment_scenario_repository import (
+        OPERATIONS,
+        _clone,
+        _request,
+        _seeded,
+        _session,
+        _with_unit,
+    )
+    from test_web_space_overlay import FAKE_APPLY_KEY, Api, _forget_caches, _ok, _space
+
+    install_fake_editor(monkeypatch, FAKE_APPLY_KEY)
+
+    def world(directory: Path) -> tuple[str, str | None]:
+        directory.mkdir()
+        repository = _seeded(directory)
+        clone = _clone(repository)
+        session = _session(repository)
+        repository.save_equipment(
+            _request(
+                session,
+                equipment=_with_unit(session.equipment, "EQ-NEW", 70),
+                propagate_new_units=False,
+            )
+        )
+        _forget_caches()
+        return clone.equipment_scenario_id, clone.latest_schedule_revision_id
+
+    page_pair = world(tmp_path / "page")
+    app = _ok(_space(tmp_path / "page", *page_pair, floor=False).run())
+    page = {code: active_state(app, code) for code in ("EQ-04", "EQ-13")}
+    assert all(page.values()), page
+
+    _forget_caches()
+    api_pair = world(tmp_path / "api")
+    api = Api(tmp_path / "api" / "equipment.duckdb", api_pair)
+    alerts = api.get("/views/space-status")["screen"]["alerts"]
+    for code, want in page.items():
+        assert want is not None
+        (mine,) = [note for note in alerts if note["code"] == code and note.get("active")]
+        for name in ("short", "full", "level"):
+            assert mine[name] == want[name], (code, name)
+        if code == "EQ-04":
+            assert (mine.get("page"), mine.get("href"), mine.get("tab")) == (
+                want["page"],
+                want["href"],
+                want["tab"],
+            )
+    assert page["EQ-04"]["short"] == (
+        "이 설비 시나리오에 일정이 없는 호기 1대 — 도면 · 계산에서 빠짐 · 설비 마스터 일정 칸에 "
+        "적어 저장"
+    )
+    assert page["EQ-13"]["short"] == "가정 배치 · 공식과 같음"
+
+    official = Api(tmp_path / "api" / "equipment.duckdb", (OPERATIONS, None))
+    back = official.get("/views/space-status")["screen"]["alerts"]
+    for code in ("EQ-04", "EQ-13"):
+        assert not [note for note in back if note["code"] == code and note.get("active")]
+    del states
+    clear_equipment_repository()
+
+
+# ---------------------------------------------------------------- 두 층의 캔버스 밖 호기
+def test_two_floors_outside_their_canvas_alert_and_widen_one_floor_at_a_time_like_the_page(
+    tmp_path: Path,
+) -> None:
+    """두 층(C1 1F · 2F)에 캔버스 밖 호기 — 상태 알림 `EQ-18` 「캔버스 밖 호기 2대(C1 1F 외
+    1개 층)」, 그 층만 본 적용 거절(「적용하지 못했습니다」 · 「C1 1F 캔버스 105 × 60」), 넓힌
+    적용은 받고 「배치 저장」 은 남은 층 글(「C1 2F 캔버스 100 × 60」)로 막고, 2F 도 넓혀
+    적용하면 저장한다 — 지금 화면 시험(`test_two_floors_outside_their_canvas_are_widened_one_
+    floor_at_a_time`)과 같은 글 · 결과."""
+    from test_equipment_availability import _baseline, _downtime, _equipment
+    from test_web_space_overlay import Api
+
+    from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
+
+    database = tmp_path / "space_two_floors.duckdb"
+    repository = DuckDBEquipmentRepository(database)
+    repository.initialize()
+    for floor in ("1F", "2F"):
+        repository.save_floor_layout_canvas("C1", floor, 120.0, 60.0)
+    fleet = _equipment()
+    fleet.loc[0, "X좌표"] = 100
+    fleet.loc[1, "층"] = "2F"
+    fleet.loc[1, "X좌표"] = 100
+    repository.save_snapshot(_baseline(), fleet, _downtime(), note="r1")
+    for floor in ("1F", "2F"):
+        repository.save_floor_layout_canvas("C1", floor, 100.0, 60.0)
+    clear_equipment_repository()
+    api = Api(database)
+
+    alerts = api.get("/views/space-status")["screen"]["alerts"]
+    (canvas,) = [note for note in alerts if note["code"] == "EQ-18" and note.get("active")]
+    assert canvas["short"] == "캔버스 밖 호기 2대(C1 1F 외 1개 층)"
+
+    refused = api.apply("C1-1F", canvas={"width": 105, "height": 60})
+    assert refused["accepted"] is False
+    assert "적용하지 못했습니다" in refused["message"]
+    assert "C1 1F 캔버스 105 × 60" in refused["message"]
+    taken = api.apply("C1-1F", canvas={"width": 120, "height": 60})
+    assert taken["accepted"] is True, taken
+    _, saved = api.post("/space/draft/save", {"note": ""})
+    assert saved["saved"] is False and "C1 2F 캔버스 100 × 60" in saved["message"], saved
+    assert repository.load_floor_layout_canvases()[("C1", "1F")] == (100.0, 60.0)
+
+    second = api.apply("C1-2F", canvas={"width": 120, "height": 60})
+    assert second["accepted"] is True, second
+    _, saved = api.post("/space/draft/save", {"note": ""})
+    assert saved["saved"] is True, saved
+    clear_equipment_repository()
+    canvases = DuckDBEquipmentRepository(database).load_floor_layout_canvases()
+    assert canvases[("C1", "1F")] == canvases[("C1", "2F")] == (120.0, 60.0)
+
+
+# ---------------------------------------------------------------- 설비 찾기 — 연 층이 그릴 날
+@pytest.mark.parametrize(("shift", "name"), [(60, "SOON-OUT"), (-60, "PAST-OUT")])
+def test_the_search_judges_on_the_day_the_opened_floor_draws_while_the_fab_is_edited(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shift: int, name: str
+) -> None:
+    """색 기준 「필요 단축」 · FAB 배치 편집 중(필요 단축이 쉬어 FAB 은 세션 기준일)에 찾아도 후보의
+    자리 · 알림 날은 연 층이 그릴 날(오늘)이다 — 지금 화면 `search_as_of`. 그 날 그리는 호기
+    (SOON-OUT)는 맞춤만, 그 날 빠진 호기(PAST-OUT)는 「오늘에 반출/이설 마침」 알림이 지금 화면과
+    같은 글이고, 연 층 도면은 오늘로 선다."""
+    from alert_marks import flashed
+    from space_editor_js import install_fake_editor
+    from test_space_shortening_layer_page import _turn_on
+    from test_space_unit_search import AS_OF_KEY as SEARCH_AS_OF_KEY
+    from test_space_unit_search import SEARCH_KEY, _exiting_fleet
+    from test_space_unit_search import _open as _search_floor
+    from test_web_space_overlay import FAKE_APPLY_KEY, Api
+
+    from capa_simulation.api.space_draft import plain_text
+
+    install_fake_editor(monkeypatch, FAKE_APPLY_KEY)
+    today = date.today()
+    later = (today + timedelta(days=shift)).isoformat()
+    page = _search_floor(tmp_path, fleet=_exiting_fleet(today))
+    page.session_state[SEARCH_AS_OF_KEY] = today + timedelta(days=shift)
+    _turn_on(page.run())
+    page.toggle(key="space_fab_edit_mode").set_value(True).run()
+    assert not page.exception
+    page.selectbox(key=SEARCH_KEY).set_value(name).run()
+    assert not page.exception
+    page_notes = [plain_text(str(item.value)) for item in flashed(page, "info")]
+
+    api = Api(Path(settings.EQUIPMENT_DUCKDB_PATH))
+    view = api.get(
+        "/views/space-status?" + urlencode({"basis": "필요 단축", "editing": "1", "asOf": later})
+    )
+    target = view["screen"]["search"]["targets"][name]
+    assert target["floor"] == "C1-1F"
+    if name == "SOON-OUT":
+        assert target["place"] == "placed" and target["focus"] == name
+        assert target["message"] is None and not page_notes
+    else:
+        assert target["message"] is not None
+        assert f"{today.isoformat()}에 반출/이설 마침" in target["message"]
+        assert target["message"] in page_notes, (target["message"], page_notes)
+    floor = api.get(
+        f"/space/floors/{FLOOR}/view?" + urlencode({"basis": "필요 단축", "asOf": later})
+    )
+    assert floor["editor"]["data"]["asOf"] == today.isoformat()
+    clear_equipment_repository()
