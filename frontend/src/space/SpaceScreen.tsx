@@ -23,6 +23,7 @@ import {
 } from './api.ts'
 import type { IslandEvent, ModuleLoader } from './bridge.ts'
 import { SpaceIsland } from './SpaceIsland.tsx'
+import { TipBubble, useTip } from '../ui/Tip.tsx'
 
 export type SpaceNotice = { kind: 'info' | 'warning' | 'error'; code: string; text: string }
 
@@ -50,8 +51,8 @@ function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 }
 
-/** 잠길 수 있는 토글 — 잠기면 끈 채 꺼진 칸이고 풍선(title)이 까닭이다. 켜 둔 값은 그대로 쥐어 잠김이 풀리면 돌아온다
- *  (지금 화면: 잠긴 회차에는 다른 key 의 꺼진 토글을 세우고 세션 값은 그대로 둔다). */
+/** 잠길 수 있는 토글 — 잠기면 끈 채 꺼진 칸이고 풍선이 까닭이다(브라우저 title 이 아니라 공용 풍선 — 지금 st.toggle(help=) 의 Streamlit
+ *  풍선). 켜 둔 값은 그대로 쥐어 잠김이 풀리면 돌아온다(지금 화면: 잠긴 회차에는 다른 key 의 꺼진 토글을 세우고 세션 값은 그대로 둔다). */
 function LockableToggle(props: {
   item: ToggleMeta
   checked: boolean
@@ -60,17 +61,22 @@ function LockableToggle(props: {
 }) {
   const { item } = props
   const locked = item.lock !== null
+  const why = item.lock ?? item.help
+  const tip = useTip('center')
   return (
-    <label title={item.lock ?? item.help}>
-      <input
-        type="checkbox"
-        data-testid={props.testId}
-        checked={locked ? false : props.checked}
-        disabled={locked}
-        onChange={(change) => props.onChange(change.currentTarget.checked)}
-      />
-      <span>{item.label}</span>
-    </label>
+    <>
+      <label aria-describedby={why ? tip.id : undefined} {...(why ? tip.handlers : {})}>
+        <input
+          type="checkbox"
+          data-testid={props.testId}
+          checked={locked ? false : props.checked}
+          disabled={locked}
+          onChange={(change) => props.onChange(change.currentTarget.checked)}
+        />
+        <span>{item.label}</span>
+      </label>
+      {why ? <TipBubble tip={tip} text={why} /> : null}
+    </>
   )
 }
 

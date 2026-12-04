@@ -132,9 +132,11 @@ describe('SpaceScreen', () => {
     const arrival = screen.getByTestId('capa-space-arrival') as HTMLInputElement
     expect(compare.disabled).toBe(true)
     expect(compare.checked).toBe(false)
-    expect(compare.closest('label')?.getAttribute('title')).toBe(COMPARE_LOCK)
+    const why = (input: HTMLInputElement) => document.getElementById(input.closest('label')?.getAttribute('aria-describedby') ?? '')?.textContent
+    expect(compare.closest('label')?.getAttribute('title')).toBeNull()
+    expect(why(compare)).toBe(COMPARE_LOCK)
     expect(arrival.disabled).toBe(false)
-    expect(arrival.closest('label')?.getAttribute('title')).toBe(ARRIVAL_HELP)
+    expect(why(arrival)).toBe(ARRIVAL_HELP)
   })
 
   it('배치 편집은 층 · FAB 이 따로다 — FAB 편집 중 블록으로 연 층은 층 보기로 열린다', async () => {
@@ -169,7 +171,7 @@ describe('SpaceScreen', () => {
     await waitFor(() => expect(locked.calls.at(-1)?.key).toBe('space_layout_viewer_C1_1F'))
     const edit = locked.screen.getByTestId('capa-space-edit') as HTMLInputElement
     expect(edit.disabled).toBe(true)
-    expect(edit.closest('label')?.getAttribute('title')).toBe('최신 r3 을 불러온 뒤 고칩니다.')
+    expect(document.getElementById(edit.closest('label')?.getAttribute('aria-describedby') ?? '')?.textContent).toBe('최신 r3 을 불러온 뒤 고칩니다.')
   })
 
   it('placeControls 가 있으면 조건 칸을 그 자리에 놓고 맨 위 한 줄을 세우지 않는다', async () => {
