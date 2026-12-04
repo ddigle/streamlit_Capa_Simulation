@@ -4,6 +4,7 @@ import { ApiError } from '../../api/client.ts'
 import { fetchActivation, noticeAlert, type Notice, type TableData } from '../../api/scenarioMgmt.ts'
 import { discardScenarioEdits } from '../../api/scenarioEdits.ts'
 import type { Blocks, TableBlock } from '../../api/types.ts'
+import { mayOpen, openAddress, targetOf } from '../../shell/navigate.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore } from '../../state/app.ts'
 import { writeScreenValue } from '../../state/screenValues.ts'
@@ -58,9 +59,9 @@ export function asTable(data: TableData & { height?: TableBlock['height'] }, hei
  *  화면 값 칸(`open_tab` · `<key>`)에 적어 둔다(그 화면이 옮겨지면 읽는다 — 지금은 자리 상자). */
 export function goToScreen(path: string, href: string, pick?: { key: string; value: string | null; tab: boolean }): void {
   const screen = path.replace(/^app_pages\//, '').replace(/\.py$/, '')
+  if (!mayOpen(targetOf(`/${href}`))) return
   if (pick?.value) writeScreenValue(screen, pick.tab ? 'open_tab' : pick.key, pick.value)
-  window.history.pushState(null, '', `/${href}`)
-  window.dispatchEvent(new PopStateEvent('popstate'))
+  openAddress(`/${href}`)
 }
 
 /** 미저장 편집이 있는데 확인 없이 누른 불러오기(지금 `_load_picked_revision` 의 거부 글). */

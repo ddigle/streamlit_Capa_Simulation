@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError, useMe, markTableCsv } from '../../api/client.ts'
 import type { AlertNote } from '../../api/types.ts'
+import { openAddress } from '../../shell/navigate.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { previewGrade, useGradePreview } from '../../state/gradePreview.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
@@ -45,8 +46,7 @@ function alertBlockFor(tab: string): string {
 
 function goHome(event: React.MouseEvent<HTMLAnchorElement>) {
   event.preventDefault()
-  window.history.pushState(null, '', '/')
-  window.dispatchEvent(new PopStateEvent('popstate'))
+  openAddress('/')
 }
 
 function Locked(props: { text: string }) {

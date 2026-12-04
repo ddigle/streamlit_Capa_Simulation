@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import './space_status.css'
 import { hrefFor } from '../../router/router.ts'
 import { shortText } from '../../shell/PageTabs.tsx'
+import { openAddress } from '../../shell/navigate.ts'
 import { SidebarCard, SidebarPageBox } from '../../shell/slots.tsx'
 import { alertsStore } from '../../state/alerts.ts'
 import { SpaceStatusScreen, type LayerLink, type SpaceNotice } from './SpaceStatusScreen.tsx'
@@ -41,8 +42,7 @@ function readLink(nonce: number): LayerLink | null {
 
 function openScreen(path: string, params: Record<string, string>): void {
   const query = new URLSearchParams(params).toString()
-  window.history.pushState(null, '', query ? `${path}?${query}` : path)
-  window.dispatchEvent(new PopStateEvent('popstate'))
+  openAddress(query ? `${path}?${query}` : path)
 }
 
 function notify(notice: SpaceNotice): void {

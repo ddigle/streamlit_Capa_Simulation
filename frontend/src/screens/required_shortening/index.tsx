@@ -13,6 +13,7 @@ import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions, TableBlock } from '../../api/types.ts'
 import { PlotlyFigure, useDocumentTheme, useHeldFigure, type FigurePayload } from '../../charts/index.ts'
 import { PageBoxSlotContext, SidebarCard } from '../../shell/slots.tsx'
+import { openAddress } from '../../shell/navigate.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
@@ -103,8 +104,7 @@ function useAsk(): [Ask, (patch: Partial<Ask>) => void] {
 
 function openScreen(path: string, params: Record<string, string>) {
   const query = new URLSearchParams(params).toString()
-  window.history.pushState(null, '', query ? `${path}?${query}` : path)
-  window.dispatchEvent(new PopStateEvent('popstate'))
+  openAddress(query ? `${path}?${query}` : path)
 }
 
 export default function RequiredShortening() {

@@ -3,6 +3,7 @@
 // 뒤로 · 앞으로 손잡이(popstate)를 한 번 불러 탭 길(상한 거름 · 차례)을 그대로 탄다 — 바깥 틀에 새 손잡이를 꽂지 않는다.
 import { useCallback } from 'react'
 import { MODULE_ADDRESS, SCREENS } from '../router/links.gen.ts'
+import { HOME_SCREEN, parseLocation } from '../router/router.ts'
 
 /** 화면 id(또는 모듈 주소 mod-…) → 주소. 모르는 이름이면 null. */
 export function pathFor(target: string): string | null {
@@ -33,6 +34,24 @@ export function navigateTo(target: string): void {
   if (!mayOpen(target)) return
   if (window.location.pathname !== path || window.location.search) window.history.pushState(null, '', path)
   window.dispatchEvent(new PopStateEvent('popstate'))
+}
+
+/** 주소(경로 · 질의)가 여는 탭 열쇠 — 바깥 틀 탭 길(AppShell tabOf)과 같은 판정: 화면 id · 모듈 주소, 모르는 주소는 HOME. */
+export function targetOf(href: string): string {
+  const at = href.indexOf('?')
+  const route = parseLocation(at < 0 ? href : href.slice(0, at), at < 0 ? '' : href.slice(at))
+  if (route.kind === 'screen') return route.screen
+  if (route.kind === 'module') return route.address
+  return HOME_SCREEN
+}
+
+/** 화면 안 링크가 질의를 실은 주소로 옮긴다 — navigateTo 와 같은 길: 탭 상한을 **먼저** 보고 상한이면 TAB-01 만 내고 주소를
+ *  쌓지 않는다(되돌림 없음). 옮겼으면 참. */
+export function openAddress(href: string): boolean {
+  if (!mayOpen(targetOf(href))) return false
+  window.history.pushState(null, '', href)
+  window.dispatchEvent(new PopStateEvent('popstate'))
+  return true
 }
 
 export function useShellNavigate(): (target: string) => void {

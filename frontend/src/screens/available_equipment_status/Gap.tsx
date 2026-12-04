@@ -9,6 +9,7 @@ import type { ChartPress } from '../../charts/index.ts'
 import { PlotlyFigure } from '../../charts/PlotlyFigure.tsx'
 import type { FigurePayload } from '../../charts/types.ts'
 import { SidebarCard } from '../../shell/slots.tsx'
+import { openAddress } from '../../shell/navigate.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Help } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
@@ -278,8 +279,7 @@ function linkHref(process: string, month: number): string {
 }
 
 function openLink(href: string) {
-  window.history.pushState(null, '', href)
-  window.dispatchEvent(new PopStateEvent('popstate'))
+  openAddress(href)
 }
 
 /** 근거 카드(테두리 상자) — 빈 자리 · 머리 · 식 줄 · 표 · 참고 줄 · 공정 Capa 상세 링크. */
