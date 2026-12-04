@@ -18,6 +18,7 @@ import { freeLimits } from '../../ui/stlike/dateRange.ts'
 import { Badge, Caption, Notice as Place, Segmented, Spinner, StButton, TextArea, TextInput } from '../../ui/stlike/stlike.tsx'
 import { announce, errorText, SCREEN, TITLE } from './common.ts'
 import { inspectCsv, useRegisterTab, type Inspected, type Prefill, type RegisterTexts, type Saved } from './registerApi.ts'
+import { useRevealNotice } from './revealNotice.ts'
 
 type Form = { code?: string; source_name: string; scenario_name: string; revision_name: string; registered_at: string; note: string }
 
@@ -284,6 +285,9 @@ export function RegisterTab(props: { active: boolean }) {
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<string | null>(null)
+  // 저장하지 못한 까닭이 선 누름마다 그 칸이 화면 밖이면 본문을 옮긴다(지금 REVEAL_NOTICE_SCRIPT — 같은 글이어도 누름마다).
+  const [resultStamp, setResultStamp] = useState(0)
+  const resultSlot = useRevealNotice<HTMLDivElement>(result, resultStamp)
   // DB 길 — 조회일 · 조회 결과 글 · 실패 · 상세 조회 기간 · 등록 칸(이 판은 저장이 잠긴다).
   const [catalogWindow, setCatalogWindow] = useState<[string, string] | null>(null)
   const [catalog, setCatalog] = useState<string | null>(null)
@@ -392,6 +396,7 @@ export function RegisterTab(props: { active: boolean }) {
       await queryClient.invalidateQueries({ queryKey: ['scenario_management'] })
     } catch (error) {
       setResult(error instanceof ApiError ? (error.detail ?? '저장하지 못했습니다.') : '저장하지 못했습니다.')
+      setResultStamp((before) => before + 1)
     } finally {
       setBusy(false)
     }
@@ -471,7 +476,10 @@ export function RegisterTab(props: { active: boolean }) {
             name="source_csv_registration_form"
           />
           {busy && inspected && applied ? <Spinner text={csv.spinner.replace('{rows}', (inspected.rows?.[applied] ?? 0).toLocaleString())} /> : null}
-          {result ? <Place kind="error">{result}</Place> : null}
+          {/* 저장 결과 칸 — 저장 단추 바로 아래, 까닭이 서면 칸이 화면 밖일 때만 보이게 옮긴다. */}
+          <div ref={resultSlot} data-key="source_csv_registration_result">
+            {result ? <Place kind="error">{result}</Place> : null}
+          </div>
         </>
       ) : (
         <>
