@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 465(확신 상 40 · 중 216 · 하 209) · 화면에서 찾을 것이 있는 항목 327 · 손으로 볼 항목 84 · 찾을 것 1154(화면 글 · 요소 856)
+- 항목 467(확신 상 40 · 중 218 · 하 209) · 화면에서 찾을 것이 있는 항목 329 · 손으로 볼 항목 84 · 찾을 것 1163(화면 글 · 요소 863)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -1162,6 +1162,20 @@
   - 보임 「의 새 리비전(가정 배치)으로 저장합니다」
   - 안 보임 「더 새롭지만 배치는 같습니다」
   - 보임 「더 새롭지만 배치는 같습니다」 — help · mark · session · meta
+
+### tests/test_web_space_partial9.py
+
+- [ ] PKG(322K) · MI(180K, 60일 뒤 반출/이설) 두 호기 층 — 공정구분 기준 처음 · MI 끔 · PKG 끔 · 투자Capa 기준에서 층 도면 data(면 · 범례 「PKG 1대 · MI 1대 · 반출/이설 예정 1대 · 미확인 2대 · 기준 …」 · 「그 밖 1대」)가 지금 화면과 통째로 같고, 카드의 그룹 체크 이름이 지금 사이드바 체크와 같다(투자Capa `180K` · `322K`). — `tests/test_web_space_partial9.py::test_colour_checks_and_legend_counts_match_the_page_on_the_two_unit_floor` · 확신 중
+  - 안 보임 「PKG」 (소스 조각) — data · editor
+  - 보임 「그 밖 1대」 — data · editor
+  - 같음 「180K · 322K」 차례 — label · checkbox · sidebar
+- [ ] 놓은 날(61일 뒤)의 층 도면 — 범례 「기준 …」 · 「PKG 1대」(MI 는 반출/이설이 지나 빠짐) · 요약 「배치 1대」 · 같은 epoch · 같은 호기 목록이 지금 화면과 통째로 같다. — `tests/test_web_space_partial9.py::test_releasing_the_fader_moves_legend_and_summary_like_the_page` · 확신 중
+  - 보임 「배치 2대」 — summary · data · editor
+  - 보임 「MI 1대」 — data · editor
+  - 보임 「기준 …」 (틀) — data · editor
+  - 보임 「PKG 1대」 — data · editor
+  - 안 보임 「MI」 (소스 조각) — data · editor
+  - 보임 「배치 1대」 — summary · data · editor
 
 ### tests/test_web_space_status.py
 
