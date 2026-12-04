@@ -816,6 +816,12 @@
   display: inline-flex;
 }
 
+/* 로컬 편집 표 막대는 표 안 쌓임(머리 sticky 3 · 고정 칸 4 · 서랍 7 · 풍선 8) 위에 선다 — 막대 칸 판(창에 고정한 .capa-table-pick-menu)은
+   막대 쌓임 안에 갇혀, 막대가 머리보다 낮으면 판 위에 머리 칸이 그려진다(지금 glide 판은 문서 끝에 따로 서 덮이지 않는다). */
+.cg-root.is-local > .capa-table-tools {
+  z-index: 9;
+}
+
 /* 로컬 편집 표 고른 칸 — 지금 glide: 고른 칸은 accentLight(강조색 10%) 덧칠, 지금 칸은 둘레 1px 강조색 선(칸 선 자리), 고른 칸 머리는
    bgHeaderHasFocus(잰 값 220,226,232 · 어둡게는 아래). */
 .cg-root.is-editor-look.is-focused .cg-cell.is-sel {
