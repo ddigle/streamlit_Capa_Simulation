@@ -183,12 +183,14 @@
   overflow-y: hidden;
   background: var(--capa-surface);
 }
-/* 바깥 테두리 — 분류 칸이 위 · 왼 · 아래, 달 칸이 위 · 오른 · 아래(둘 사이는 분류 끝 칸 오른쪽 굵은 선). */
-.calc-mt-lscroll {
+/* 바깥 테두리 — 분류 칸 표가 위 · 왼 · 아래, 달 칸 표가 위 · 오른 · 아래(둘 사이는 분류 끝 칸 오른쪽 굵은 선). 테두리는 표에 단다 —
+   지금 그림은 테두리를 그림 안에 그려 바닥 폭(분류 칸 최소 폭)에 테두리가 든다. 상자에 달면 바닥에 닿은 좁은 창에서 테두리만큼
+   넘쳐 분류 칸 막대가 선다(지금은 서지 않음 — 390 창 소요대수 표). */
+.calc-mt .calc-mt-ltable {
   border: var(--capa-outer-border-width) solid var(--capa-border-strong);
   border-right: 0;
 }
-.calc-mt-scroll {
+.calc-mt .calc-mt-mtable {
   border: var(--capa-outer-border-width) solid var(--capa-border-strong);
   border-left: 0;
 }
