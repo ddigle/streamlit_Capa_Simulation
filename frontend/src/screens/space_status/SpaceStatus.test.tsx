@@ -34,12 +34,16 @@ function drawing(key: string, epoch: string) {
       floorJump: '층 바로 가기',
       toggles: TOGGLES,
       pending: pending,
-      draftId: null,
+      draftId: rebuilt ? 'D-rebuilt' : null,
       generation: 1,
-      rebuilt: null,
+      rebuilt: rebuilt ? REBUILT_NOTE : null,
+      rebuiltShort: rebuilt ? REBUILT_SHORT : null,
     },
   }
 }
+
+const REBUILT_NOTE = '다른 사용자가 공통 대장 r2를 저장해 저장하지 않은 설비 편집을 버렸습니다 — 가정 배치 편집 1대(호기 위치)는 그 위에 다시 얹었습니다.'
+const REBUILT_SHORT = '다른 사용자가 공통 대장 r2를 저장해 내 설비 편집을 버렸습니다'
 
 const COLUMNS = [
   { name: '동', kind: 'text', help: null },
@@ -139,6 +143,8 @@ const PANEL = {
 const PRINT_WHERE = 'C1 2F 레이아웃 인쇄'
 let pending = false
 let stale = false
+// 남의 저장으로 다시 세운 편집본(도면 답 meta.rebuilt — 다음 적용 · 저장 · 버리기까지 모든 답이 싣는다).
+let rebuilt = false
 let requested: string[] = []
 let bodies: Record<string, unknown> = {}
 // 남이 그 시나리오에 다른 배치를 저장해 잠긴 쌍 위에 저장 안 한 배치 변경을 든 편집본(한 단계 불러오기 장면).
@@ -193,6 +199,7 @@ const IDLE = {
 beforeEach(() => {
   pending = false
   stale = false
+  rebuilt = false
   lockedDraft = false
   floorLocked = false
   editsUnsaved = false
@@ -447,6 +454,20 @@ describe('Space 현황 화면', () => {
     expect(requested.some((line) => line.includes('/equipment-scenarios/activation?scenario=S1&revision=R3'))).toBe(true)
     expect(requested.some((line) => line.includes('/equipment-scenarios/edits/discard'))).toBe(false)
     expect(appStore.getState().equipment).toEqual({ scenario: 'S1', revision: 'R3' })
+  })
+
+  it('도면 답이 다시 세운 편집본을 실으면 알림창 · Alarm 에 EQ-05 를 편집본마다 한 번 낸다(지금 앱 — 다시 세운 회차의 사건 알림)', async () => {
+    rebuilt = true
+    const { view, notices } = setup('C1-2F')
+    await waitFor(() => expect(view.getByTestId('capa-space-rebuilt')).toBeTruthy())
+    await waitFor(() => expect(notices.filter((notice) => notice.code === 'EQ-05')).toHaveLength(1))
+    const told = notices.find((notice) => notice.code === 'EQ-05')
+    expect(told).toEqual({ kind: 'warning', code: 'EQ-05', text: REBUILT_NOTE, short: REBUILT_SHORT, id: 'EQ-05:D-rebuilt' })
+    // 다른 층 · FAB 답도 같은 편집본의 알림을 싣는다 — 같은 id 라 알림 칸이 한 번만 띄운다.
+    fireEvent.click(view.getByTestId('capa-space-fab'))
+    await waitFor(() => expect(requested.some((line) => line.includes('/space/fab/view'))).toBe(true))
+    const ids = new Set(notices.filter((notice) => notice.code === 'EQ-05').map((notice) => notice.id))
+    expect([...ids]).toEqual(['EQ-05:D-rebuilt'])
   })
 
   it('층 사용을 고칠 수 없게 되면 편집을 끄고 남은 초안을 버린 뒤 버린 층 수를 알린다', async () => {

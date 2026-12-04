@@ -47,7 +47,16 @@ function openScreen(path: string, params: Record<string, string>): void {
 
 function notify(notice: SpaceNotice): void {
   alertsStore.getState().ingest(
-    [{ code: notice.code, kind: 'event', level: LEVELS[notice.kind], short: notice.short ?? shortText(notice.text, SHORT_LIMIT), full: notice.text }],
+    [
+      {
+        ...(notice.id ? { id: notice.id } : {}),
+        code: notice.code,
+        kind: 'event',
+        level: LEVELS[notice.kind],
+        short: notice.short ?? shortText(notice.text, SHORT_LIMIT),
+        full: notice.text,
+      },
+    ],
     { title: PAGE_TITLE, href: SCREEN },
   )
 }

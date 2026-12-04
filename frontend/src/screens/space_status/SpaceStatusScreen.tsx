@@ -65,8 +65,13 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/
 // 설비 시나리오를 옮긴 뒤 다시 받지 않는 질의(세션 줄 「최신 rM 불러오기」 와 같다).
 const STABLE_QUERY_KEYS = new Set(['me', 'guide'])
 
-/** 알림 하나 — `short` 는 알림창 짧은 글(없으면 `text`), `text` 는 Alarm 전문. */
-export type SpaceNotice = { kind: 'info' | 'warning' | 'error' | 'success'; code: string; text: string; short?: string }
+/** 알림 하나 — `short` 는 알림창 짧은 글(없으면 `text`), `text` 는 Alarm 전문. `id` 가 있으면 이 탭에서 한 번만 띄운다. */
+export type SpaceNotice = { kind: 'info' | 'warning' | 'error' | 'success'; code: string; text: string; short?: string; id?: string }
+
+/** 남의 저장으로 다시 세운 편집본의 버림 알림(EQ-05) id — 다시 세운 편집본 번호마다 한 번(지금 앱은 다시 세운 회차에 한 번 낸다). */
+export function rebuiltNoticeId(draftId: string): string {
+  return `EQ-05:${draftId}`
+}
 
 /** 필요 단축 일정 「도면에서 보기」 로 온 주소 하나(`nonce` 가 바뀔 때마다 한 번 받는다). */
 export type LayerLink = { nonce: number; floor: string | null; process: string | null; target: number | null }
@@ -323,10 +328,20 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   }, [draftPending, queries])
 
   const notify = useCallback(
-    (kind: SpaceNotice['kind'], code: string, text: string, short?: string | null) =>
-      onNotice?.(short ? { kind, code, text, short } : { kind, code, text }),
+    (kind: SpaceNotice['kind'], code: string, text: string, short?: string | null, id?: string | null) =>
+      onNotice?.({ kind, code, text, ...(short ? { short } : {}), ...(id ? { id } : {}) }),
     [onNotice],
   )
+  // 도면 답이 남의 저장으로 다시 세운 편집본을 실으면(`rebuilt` — 다음 적용 · 버리기 · 저장까지 모든 답이 싣는다) 알림창 ·
+  // Alarm 에 사건 알림 EQ-05 를 한 번 낸다(지금 앱은 편집본을 다시 세운 회차에 낸다 — ensure_equipment_drafts). 다시 세운
+  // 편집본 번호를 id 로 실어 같은 편집본의 다른 답 · 적용 답이 또 띄우지 않는다.
+  const rebuiltNote = meta?.rebuilt ?? null
+  const rebuiltShort = meta?.rebuiltShort ?? null
+  const rebuiltDraft = meta?.draftId ?? null
+  useEffect(() => {
+    if (!rebuiltNote || !rebuiltDraft) return
+    notify('warning', 'EQ-05', rebuiltNote, rebuiltShort, rebuiltNoticeId(rebuiltDraft))
+  }, [notify, rebuiltNote, rebuiltShort, rebuiltDraft])
   const refresh = useCallback(() => queries.invalidateQueries({ queryKey: ['space'], refetchType: 'active' }), [queries])
 
   const forgetFloorDraft = useCallback(() => {
@@ -350,7 +365,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     async (payload: unknown) => {
       try {
         const answer = await sendJson<ApplyAnswer>('POST', applyPath(query), payload)
-        if (answer.rebuilt) notify('warning', 'EQ-05', answer.rebuilt, answer.rebuiltShort)
+        if (answer.rebuilt) notify('warning', 'EQ-05', answer.rebuilt, answer.rebuiltShort, answer.draftId ? rebuiltNoticeId(answer.draftId) : null)
         notify(answer.accepted ? 'success' : 'error', answer.accepted ? 'FL-01' : 'FL-04', answer.message)
         // 얹은 편집본의 겹침 상태 알림(EQ-17)은 적용 답이 싣는다 — 지금 앱 적용 회차가 남기는 표지라 바로 뒤 저장 · 버리기가 화면
         // 묶음 다시 받기를 앞질러도 Alarm 줄이 선다. 뒤 묶음 답의 같은 표지는 껍데기가 지문으로 거른다.
