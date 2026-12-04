@@ -1,7 +1,10 @@
 // Purpose: 풍선 한 부품 — 물음표 ⓘ(help=) · 단추 까닭 · 칩 풍선이 함께 쓰는 지연 · 자리 · 모습(지금 Streamlit 1.63 풍선과 같은 거동 · 결정 9).
 // 마우스는 앱 전체 지연 하나(--capa-tip-delay — 지금 앱 tip_delay 1초) 뒤에 뜬다(설계 규칙 UI-NAV-04). 초점(키보드 · 누름)은 그보다
 // 0.2초 이르게 뜬다 — 지금 Streamlit 풍선은 초점이면 JS 지연 없이 글 상자를 세우고 CSS 나머지만 기다려 0.8초다(UI-NAV-04 예외 · 6-44 ①).
-// 마우스를 떼면 0.3초 뒤 닫히고(Streamlit closeDelay), 초점을 잃거나 Esc 면 곧바로 닫힌다. 한 번에 하나만 뜬다. 기다리는 동안 풍선은
+// 마우스를 떼면 0.3초 뒤 닫히고(Streamlit closeDelay), 초점을 잃거나 Esc 면 곧바로 닫힌다. 한 번에 하나만 뜬다 — 다른 표지에 마우스가
+// 들어오면 닫힘을 기다리던 앞 풍선은 곧바로 걷힌다. 따뜻한 풍선: 뜬 풍선을 떠나거나(마우스) 닫은(Esc · 초점 잃음) 지 0.5초 안에, 또는 앞
+// 풍선이 떠 있는 채 다른 표지에 마우스를 올리면 0.2초 이르게(0.8초) 뜬다(지금 Streamlit 풍선이 그 동안 JS 지연을 건너뛴다 — 잰 값:
+// 뗀 뒤 0.45초 안 0.86초 · 0.6초 뒤 1.06초 · Esc 뒤 0.3초 안 0.86초). 기다리는 동안 풍선은
 // hidden 이다(보이지 않고 화면 확인의 「풍선 0」 셈에도 들지 않는다). 풍선 글은 마우스를 받지 않는다(지금 앱 app_header — 곁 칸을 막지 않게).
 // 자리는 창에 고정 — 표지 위 10px(ⓘ 는 왼쪽 끝 맞춤, 단추 · 칩은 가운데), 위에 자리가 없으면 아래, 창 가장자리 안으로 당긴다.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
@@ -17,6 +20,9 @@ export const TIP_FOCUS_LEAD_MS = 200
 export const TIP_CLOSE_MS = 300
 /** 표지와 풍선 사이 — Streamlit 풍선 offset(지금 앱 잰 틈 10.3 ~ 10.4px). */
 export const TIP_GAP_PX = 10
+/** 따뜻한 풍선 창 — 뜬 풍선을 떠나거나 닫은 뒤 이 안에 다른 풍선에 마우스를 올리면 초점과 같이 0.2초 이르게 뜬다(지금 Streamlit
+ *  풍선 — tip_delay 대가 넷 가운데 첫째 「닫히고 0.5초 안에 다른 풍선으로 가면 0.8초」). */
+export const TIP_WARM_MS = 500
 /** 창 가장자리에서 당겨 두는 틈. */
 const EDGE_PX = 8
 const TIP_VARIABLE = '--capa-tip-delay'
@@ -31,6 +37,16 @@ export function tipDelayMs(): number {
 
 // 한 번에 하나 — 새 풍선이 뜨면 앞 풍선을 닫는다(Streamlit 풍선과 같다).
 let closeShown: (() => void) | null = null
+// 뜬 풍선을 마지막으로 떠난(마우스) · 닫은(Esc · 초점 잃음) 시각 — 따뜻한 풍선 창을 잰다(Date — 시험의 가짜 시계가 함께 간다).
+let lastLeftAt = Number.NEGATIVE_INFINITY
+
+/** 다른 표지에 마우스가 들어옴 — 따뜻한가(앞 풍선이 떠 있거나, 떠나고 닫은 지 TIP_WARM_MS 안)를 가리고, 닫힘을 기다리던 앞 풍선은
+ *  곧바로 걷는다(지금 Streamlit — 다른 표지에 올리면 앞 풍선이 곧바로 사라진다). */
+function enterOther(own: () => void): boolean {
+  const lingering = closeShown !== null && closeShown !== own
+  if (lingering) closeShown?.()
+  return lingering || Date.now() - lastLeftAt <= TIP_WARM_MS
+}
 
 type Align = 'start' | 'center'
 
@@ -58,7 +74,12 @@ class TipClock {
     this.closeTimer = null
   }
 
-  readonly hide = () => {
+  readonly hide = () => this.close(false)
+
+  /** 닫는다 — 떠 있던 풍선을 곧바로 닫으면(Esc · 초점 잃음 · 다른 풍선) 그때가 따뜻한 창의 시작이다. 마우스를 뗀 뒤 지연으로 닫는 몫은
+   *  뗀 때(leave)가 시작이라 다시 적지 않는다. */
+  private close(fromTimer: boolean) {
+    if (this.shown && !fromTimer && this.closeTimer === null) lastLeftAt = Date.now()
     this.clearOpen()
     this.clearClose()
     if (closeShown === this.hide) closeShown = null
@@ -87,12 +108,13 @@ class TipClock {
     this.openTimer = window.setTimeout(this.show, ms)
   }
 
-  /** 마우스가 떠남 — 기다리던 것은 걷고, 뜬 것은 0.3초 뒤 닫는다. */
+  /** 마우스가 떠남 — 기다리던 것은 걷고, 뜬 것은 0.3초 뒤 닫는다(떠난 때가 따뜻한 창의 시작). */
   leave() {
     this.clearOpen()
     if (!this.shown) return
+    lastLeftAt = Date.now()
     this.clearClose()
-    this.closeTimer = window.setTimeout(this.hide, TIP_CLOSE_MS)
+    this.closeTimer = window.setTimeout(() => this.close(true), TIP_CLOSE_MS)
   }
 }
 
@@ -137,7 +159,9 @@ export function useTip(align: Align = 'center'): Tip {
     hide: clock.hide,
     handlers: {
       onPointerEnter: (event) => {
-        if (event.pointerType !== 'touch') clock.schedule(tipDelayMs(), event.currentTarget)
+        if (event.pointerType === 'touch') return
+        const warm = enterOther(clock.hide)
+        clock.schedule(warm ? Math.max(0, tipDelayMs() - TIP_FOCUS_LEAD_MS) : tipDelayMs(), event.currentTarget)
       },
       onPointerLeave: (event) => {
         if (event.pointerType !== 'touch') clock.leave()
@@ -184,15 +208,22 @@ export function TipBubble(props: { tip: Tip; text: string; markdown?: boolean | 
 }
 
 /** 풍선(help=) — 물음표 표지. 마우스를 1초 올리거나 초점(0.8초)을 두면 글이 선다. 표지는 초점을 받는 단추다.
- *  `markdown` 이 거짓이면 글을 맨 글로 싣는다(부르는 쪽이 서버 글을 그대로 넘기는 자리). */
-export function Help(props: { text: string | null | undefined; label?: string | undefined; markdown?: boolean | undefined; className?: string | undefined }) {
+ *  `markdown` 이 거짓이면 글을 맨 글로 싣는다(부르는 쪽이 서버 글을 그대로 넘기는 자리). `buttonClassName` 은 표지 단추 꼴
+ *  (기본 st-help — 화면이 제 ⓘ 자리 · 크기를 지키며 풍선만 이 부품으로 쓸 때). */
+export function Help(props: {
+  text: string | null | undefined
+  label?: string | undefined
+  markdown?: boolean | undefined
+  className?: string | undefined
+  buttonClassName?: string | undefined
+}) {
   const tip = useTip('start')
   if (!props.text) return null
   const markdown = props.markdown ?? true
   const button = (
     <button
       type="button"
-      className="st-help"
+      className={props.buttonClassName ?? 'st-help'}
       aria-label={props.label ?? '도움말'}
       aria-describedby={markdown && !tip.open ? undefined : tip.id}
       data-help=""
@@ -218,13 +249,30 @@ export function Help(props: { text: string | null | undefined; label?: string | 
   )
 }
 
-/** 표지 곁에 풍선을 다는 감싼 칸 — 잠긴 단추처럼 표지가 마우스 · 초점을 받지 못하는 자리에서 칸이 받는다(UI-INP-07). */
-export function Tipped(props: { text: string; className?: string | undefined; stretch?: boolean | undefined; children: ReactNode }) {
+/** 표지 곁에 풍선을 다는 감싼 칸 — 잠긴 단추처럼 표지가 마우스 · 초점을 받지 못하는 자리에서 칸이 받는다(UI-INP-07).
+ *  `focusable` 이면 칸이 Tab 차례에 들어 키보드로도 까닭 풍선을 연다(안의 단추가 진짜 disabled 라 초점을 받지 못하는 자리). */
+export function Tipped(props: {
+  text: string
+  className?: string | undefined
+  stretch?: boolean | undefined
+  focusable?: boolean | undefined
+  markdown?: boolean | undefined
+  dataKey?: string | undefined
+  children: ReactNode
+}) {
   const tip = useTip('center')
   return (
-    <span className={props.className} data-stretch={props.stretch || undefined} {...tip.handlers}>
+    <span
+      className={props.className}
+      data-stretch={props.stretch || undefined}
+      data-key={props.dataKey}
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 꺼진 단추는 초점을 받지 못해 감싼 칸이 키보드 자리를 갖는다(UI-INP-07)
+      tabIndex={props.focusable ? 0 : undefined}
+      aria-describedby={props.focusable && (!props.markdown || tip.open) ? tip.id : undefined}
+      {...tip.handlers}
+    >
       {props.children}
-      <TipBubble tip={tip} text={props.text} />
+      <TipBubble tip={tip} text={props.text} markdown={props.markdown} />
     </span>
   )
 }

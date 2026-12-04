@@ -4,10 +4,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { vi } from 'vitest'
 import { Help as ControlsHelp } from './controls.tsx'
 import { Help as StlHelp, Popover, StButton } from './stlike/stlike.tsx'
-import { TIP_CLOSE_MS, TIP_DELAY_FALLBACK_MS, TIP_FOCUS_LEAD_MS, TipBubble, useTip } from './Tip.tsx'
+import { TIP_CLOSE_MS, TIP_DELAY_FALLBACK_MS, TIP_FOCUS_LEAD_MS, TIP_WARM_MS, TipBubble, useTip } from './Tip.tsx'
 
+// 따뜻한 풍선 창(앞 시험에서 떠난 시각)이 다음 시험에 새지 않게 시험마다 가짜 시계를 한 시간씩 앞으로 둔다.
+let systemTime = Date.now()
 beforeEach(() => {
   vi.useFakeTimers()
+  systemTime += 3_600_000
+  vi.setSystemTime(systemTime)
 })
 afterEach(() => {
   cleanup()
@@ -82,6 +86,64 @@ describe('풍선 한 부품', () => {
     fireEvent.focus(mark)
     advance(800)
     expect(visibleTip()).toHaveLength(1)
+  })
+
+  it('따뜻한 풍선 — 뜬 풍선을 떠난 지 0.5초 안에 다른 ⓘ 에 올리면 0.8초, 그 뒤면 1초(지금 Streamlit 잰 값)', () => {
+    const view = render(
+      <div>
+        <ControlsHelp text="첫째" label="첫째 도움말" />
+        <StlHelp text="둘째" label="둘째 도움말" />
+      </div>,
+    )
+    const first = view.getByRole('button', { name: '첫째 도움말' })
+    const second = view.getByRole('button', { name: '둘째 도움말' })
+    const warmAt = TIP_DELAY_FALLBACK_MS - TIP_FOCUS_LEAD_MS
+    // 떠난 지 0.45초(닫힘 지연 0.3초가 지나 앞 풍선은 이미 닫힘) — 따뜻하다.
+    fireEvent.pointerEnter(first, { pointerType: 'mouse' })
+    advance(TIP_DELAY_FALLBACK_MS)
+    fireEvent.pointerLeave(first, { pointerType: 'mouse' })
+    advance(450)
+    expect(visibleTip()).toHaveLength(0)
+    fireEvent.pointerEnter(second, { pointerType: 'mouse' })
+    advance(warmAt - 1)
+    expect(visibleTip()).toHaveLength(0)
+    advance(1)
+    expect(visibleTip().map((node) => node.textContent)).toEqual(['둘째'])
+    // 떠난 지 0.6초 — 식었다(1초).
+    fireEvent.pointerLeave(second, { pointerType: 'mouse' })
+    advance(TIP_WARM_MS + 100)
+    fireEvent.pointerEnter(first, { pointerType: 'mouse' })
+    advance(warmAt)
+    expect(visibleTip()).toHaveLength(0)
+    advance(TIP_FOCUS_LEAD_MS)
+    expect(visibleTip()).toHaveLength(1)
+  })
+
+  it('앞 풍선이 떠 있는 채 다른 ⓘ 로 곧바로 옮기면 앞 풍선은 곧바로 걷히고 새 풍선은 0.8초 · Esc 로 닫은 뒤 0.3초 안도 0.8초', () => {
+    const view = render(
+      <div>
+        <ControlsHelp text="첫째" label="첫째 도움말" />
+        <StlHelp text="둘째" label="둘째 도움말" />
+      </div>,
+    )
+    const first = view.getByRole('button', { name: '첫째 도움말' })
+    const second = view.getByRole('button', { name: '둘째 도움말' })
+    const warmAt = TIP_DELAY_FALLBACK_MS - TIP_FOCUS_LEAD_MS
+    fireEvent.pointerEnter(first, { pointerType: 'mouse' })
+    advance(TIP_DELAY_FALLBACK_MS)
+    fireEvent.pointerLeave(first, { pointerType: 'mouse' })
+    fireEvent.pointerEnter(second, { pointerType: 'mouse' })
+    expect(visibleTip()).toHaveLength(0)
+    advance(warmAt)
+    expect(visibleTip().map((node) => node.textContent)).toEqual(['둘째'])
+    // Esc 로 닫고 0.3초 뒤 — 따뜻하다.
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(visibleTip()).toHaveLength(0)
+    fireEvent.pointerLeave(second, { pointerType: 'mouse' })
+    advance(300)
+    fireEvent.pointerEnter(first, { pointerType: 'mouse' })
+    advance(warmAt)
+    expect(visibleTip().map((node) => node.textContent)).toEqual(['첫째'])
   })
 
   it('한 번에 하나 — 새 풍선이 뜨면 앞 풍선은 닫힌다', () => {
