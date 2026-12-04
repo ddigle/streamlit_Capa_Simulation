@@ -800,6 +800,13 @@
   font-size: inherit;
   font-weight: 400;
 }
+/* 기존 보유대수 작은 편집표(지금 st.data_editor) 칸 바탕은 페이지 바탕(glide 칸 247,248,250), 고칠 수 없는 칸 글은 60%(glide faded). */
+.eqm-small-table .eq-grid-table td {
+  background: var(--capa-surface-page);
+}
+.eqm-small-table .eq-grid-table td[data-locked] {
+  color: color-mix(in srgb, var(--capa-text) 60%, transparent);
+}
 .eqm-small-table tr[data-changed] td {
   background: var(--st-yellow-background-color);
 }

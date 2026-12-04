@@ -30,11 +30,13 @@
 .eq-data-caption {
   margin: 0.25rem 0 0;
 }
+/* 칸 바탕은 페이지 바탕 — 지금 비가동 일정 표(st.data_editor)의 glide 칸 바탕(247,248,250). 칠 없는 칸은 이 바탕을 비춘다. */
 .eq-dt-scroll {
   max-height: 32rem;
   overflow: auto;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
+  background: var(--st-background-color, var(--capa-surface-page));
 }
 .eq-dt-table {
   width: 100%;
@@ -94,8 +96,9 @@
   border-color: var(--capa-accent);
   outline: none;
 }
+/* 고칠 수 없는 칸 글은 60% — 지금 glide disabled 칸(「faded」 — 글자색 60%). */
 .eq-dt-table td[data-locked] {
-  color: var(--capa-text-muted);
+  color: color-mix(in srgb, var(--capa-text) 60%, transparent);
 }
 .eq-dt-table tr[data-new] td {
   background: var(--st-secondary-background-color, var(--capa-surface));

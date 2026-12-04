@@ -11,6 +11,8 @@ const SERVICE_PY = fs.readFileSync(`${repoRoot}/src/capa_simulation/services/equ
 const CUR_GRID_JS = fs.readFileSync(`${CUR}/equipment_master_grid_assets/grid.js`, 'utf8')
 const CUR_CELLS_CSS = fs.readFileSync(`${CUR}/grid_shared_assets/cells.css`, 'utf8')
 const EQUIPMENT_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/equipment.css`, 'utf8')
+const TABLES_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/tables.css`, 'utf8')
+const CUR_WORKSPACE_PY = fs.readFileSync(`${CUR}/equipment_data_workspace.py`, 'utf8')
 const MASTER_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/master.css`, 'utf8')
 
 /** 선택자 하나가 든 규칙들의 선언(뒤 규칙이 앞을 덮음). 주석은 걷는다. */
@@ -84,6 +86,19 @@ describe('설비 마스터 표 꼴 — 지금 그리드와 같음', () => {
     // 잠긴 칸 규칙은 값 칸 글 커서 규칙과 같은 거름(:not 둘)에 data-locked 를 더해 그보다 앞선다.
     expect(rule(MASTER_CSS, '.eqm-grid-table tbody td[data-locked]:not([data-sticky]):not(.eqm-rm-cell)')['cursor']).toBe(rule(CUR_CELLS_CSS, '.emg-c.is-locked .emg-cb')['cursor'])
     expect(rule(CUR_CELLS_CSS, '.emg-c.is-locked .emg-cb')['cursor']).toBe('not-allowed')
+  })
+
+  it('st.data_editor 짝 작은 편집표(기존 보유대수 · 비가동 일정)는 glide 칸처럼 페이지 바탕이고 고칠 수 없는 칸 글은 60% 다', () => {
+    // 지금 두 표는 st.data_editor(_selectable_editor · 고칠 수 없는 등급은 locked_editor disabled=True).
+    expect(CUR_WORKSPACE_PY).toMatch(/def _selectable_editor\(/)
+    expect(CUR_WORKSPACE_PY).toMatch(/disabled=True,/)
+    const faded = 'color-mix(in srgb, var(--capa-text) 60%, transparent)'
+    expect(rule(MASTER_CSS, '.eqm-small-table .eq-grid-table td')['background']).toBe('var(--capa-surface-page)')
+    expect(rule(MASTER_CSS, '.eqm-small-table .eq-grid-table td[data-locked]')['color']).toBe(faded)
+    expect(rule(TABLES_CSS, '.eq-dt-scroll')['background']).toBe('var(--st-background-color, var(--capa-surface-page))')
+    expect(rule(TABLES_CSS, '.eq-dt-table td[data-locked]')['color']).toBe(faded)
+    // 바뀐 줄 칠은 페이지 바탕 규칙보다 앞선다(tr 이 하나 더).
+    expect(rule(MASTER_CSS, '.eqm-small-table tr[data-changed] td')['background']).toBe('var(--st-yellow-background-color)')
   })
 
   it('설비명 고정 칸은 고르기 칸 폭 뒤에 서고(지금 .emg-c-name left) 표는 고정 칸 폭이다', () => {
