@@ -228,3 +228,21 @@ export function valueText(mode: DateMode, start: string | null, end: string | nu
   if (mode === 'single') return shortDay(start)
   return `${start ? shortDay(start) : '—'} → ${end ? shortDay(end) : '—'}`
 }
+
+/** 주지 않은 끝의 폭(지금 date_panel._FREE_YEARS). */
+const FREE_YEARS = 10
+
+/** 날 글을 해만큼 옮긴다 — 2월 29일이 없는 해면 28일(지금 date_panel._shift_years). */
+export function shiftYears(text: string, years: number): string {
+  const year = Number(text.slice(0, 4)) + years
+  const moved = `${String(year).padStart(4, '0')}${text.slice(4)}`
+  return dayIndex(moved) === null ? `${String(year).padStart(4, '0')}${text.slice(4, 8)}28` : moved
+}
+
+/** 고를 수 있는 범위(지금 date_panel._limits) — 준 끝은 그대로, 주지 않은 끝은 오늘 앞뒤 십 년(값이 그 밖이면 값까지). */
+export function freeLimits(values: readonly (string | null)[], min: string | null, max: string | null, today: string): [string, string] {
+  const held = values.filter((value): value is string => value !== null && dayIndex(value) !== null)
+  const low = min ?? [shiftYears(today, -FREE_YEARS), ...held].reduce((a, b) => (b < a ? b : a))
+  const high = max ?? [shiftYears(today, FREE_YEARS), ...held].reduce((a, b) => (b > a ? b : a))
+  return [low, high > low ? high : low]
+}

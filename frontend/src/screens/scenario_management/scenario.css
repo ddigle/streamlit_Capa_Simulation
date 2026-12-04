@@ -627,73 +627,9 @@
 .smg-reg-value {
   margin-bottom: -8px;
 }
+/* 날짜 칸 폭 — 지금 bigdataquery_registration.DATE_FIELD_WIDTH_PX 300(칸과 판은 공용 기간 판 ui/stlike/DateRangeField). */
 .smg-date {
   width: min(300px, 100%);
-}
-.smg-date-field {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 35px;
-  padding: 0 10px;
-  border: 1px solid var(--st-border-color);
-  border-radius: var(--st-base-radius);
-  background: var(--st-background-color);
-  color: var(--st-text-color);
-  font: inherit;
-  font-size: 12.25px;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-.smg-date-field[data-empty] {
-  color: var(--capa-text-muted);
-  font-weight: 400;
-}
-.smg-date-field .capa-icon {
-  font-size: 16px;
-}
-.smg-date-text {
-  flex: 1 1 auto;
-}
-.smg-date-chevron {
-  color: var(--capa-text-muted);
-}
-.smg-date-panel {
-  padding: 16px;
-  border: 1px solid var(--st-border-color);
-  border-radius: var(--st-base-radius);
-  background: var(--st-background-color);
-  color: var(--st-text-color);
-}
-.smg-date-panel::backdrop {
-  background: color-mix(in srgb, var(--st-text-color) 18%, transparent);
-}
-.smg-date-head {
-  margin-bottom: 10px;
-  font-weight: 700;
-}
-.smg-date-inputs {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px 10px;
-  align-items: center;
-}
-.smg-date-inputs input {
-  min-height: 34px;
-  padding: 0 8px;
-  border: 1px solid var(--st-border-color);
-  border-radius: var(--st-base-radius);
-  background: var(--st-secondary-background-color);
-  color: var(--st-text-color);
-  font: inherit;
-}
-.smg-date-foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 14px;
 }
 /* 올림 칸(st.file_uploader 칸 폭 360 · 높이 60 — 지금 앱 사본에서 잰 값). */
 .smg-upload {

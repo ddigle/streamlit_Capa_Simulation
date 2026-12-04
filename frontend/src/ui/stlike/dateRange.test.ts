@@ -6,11 +6,13 @@ import {
   daySpan,
   dayText,
   enterApplies,
+  freeLimits,
   monthCells,
   pickRange,
   pickSingle,
   quickDay,
   quickRange,
+  shiftYears,
   shortDay,
   shownRange,
   stepDay,
@@ -179,5 +181,15 @@ describe('date panel core', () => {
     expect(valueText('single', '2026-11-02', '2026-11-02')).toBe('26.11.02')
     expect(valueText('range', null, null)).toBe('')
     expect(valueText('range', '2026-11-02', null)).toBe('26.11.02 → —')
+  })
+})
+
+describe('고를 수 있는 범위(지금 date_panel._limits · _shift_years)', () => {
+  it('주지 않은 끝은 오늘 앞뒤 십 년 · 값이 그 밖이면 값까지 · 2월 29일은 없는 해에 28일', () => {
+    expect(shiftYears('2024-02-29', 10)).toBe('2034-02-28')
+    expect(shiftYears('2026-11-05', -10)).toBe('2016-11-05')
+    expect(freeLimits([null, null], null, null, '2026-11-05')).toEqual(['2016-11-05', '2036-11-05'])
+    expect(freeLimits(['2010-01-01', null], null, '2026-11-05', '2026-11-05')).toEqual(['2010-01-01', '2026-11-05'])
+    expect(freeLimits([null, null], '2026-01-01', '2025-01-01', '2026-11-05')).toEqual(['2026-01-01', '2026-01-01'])
   })
 })

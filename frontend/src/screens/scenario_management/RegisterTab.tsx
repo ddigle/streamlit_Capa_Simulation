@@ -5,7 +5,7 @@
 // 값 줄 · 코드 목록(한 행 고르기) → 등록 칸 · 저장 단추 → 저장 결과 칸. BigDataQuery 설정 상태 알림 AD-04 는 이 탭이 열린
 // 때만 낸다(두 길 모두). 저장하면 새 시나리오의 초기 리비전을 불러온다(지금 finish_registration 의 활성화).
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { forgetEditCopies } from '../../api/scenarioEdits.ts'
 import { postJson } from '../../api/scenarioMgmt.ts'
@@ -13,7 +13,9 @@ import { alertsStore } from '../../state/alerts.ts'
 import { appStore } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { Badge, Caption, Help, Notice as Place, Segmented, Spinner, StButton, TextArea, TextInput } from '../../ui/stlike/stlike.tsx'
+import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
+import { freeLimits } from '../../ui/stlike/dateRange.ts'
+import { Badge, Caption, Notice as Place, Segmented, Spinner, StButton, TextArea, TextInput } from '../../ui/stlike/stlike.tsx'
 import { announce, errorText, SCREEN, TITLE } from './common.ts'
 import { inspectCsv, useRegisterTab, type Inspected, type Prefill, type RegisterTexts, type Saved } from './registerApi.ts'
 
@@ -29,77 +31,39 @@ function sizeText(bytes: number): string {
   return `${(bytes / 1_000_000).toFixed(1)}MB`
 }
 
-/** 날짜 범위 칸(지금 date_panel.date_range_field · optional_date_range_field) — 값 칸을 누르면 판이 서고 「적용」 때만 바뀐다. */
-function DateField(props: {
+/** 날짜 범위 칸(지금 date_panel.date_range_field · optional_date_range_field — 폭 DATE_FIELD_WIDTH_PX 300) — 공용 기간 판(ui/stlike/DateRangeField,
+ *  지금 date_panel 을 옮긴 것)이다. 판은 「적용」 때만 바뀌고, 고를 수 있는 범위는 지금 _limits 그대로(준 끝 · 주지 않은 끝은 오늘 앞뒤 십 년).
+ *  `empty` 를 주면 비울 수 있는 칸(지금 optional_date_range_field — 「비움」 칩). */
+export function RegisterDateField(props: {
   label: string
   start: string
   end: string
+  today: string
   empty?: string
   help?: string
   max?: string
   name: string
   onApply: (start: string, end: string) => void
 }) {
-  const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState({ start: props.start, end: props.end })
-  const panel = useRef<HTMLDialogElement>(null)
-  const startId = useId()
-  const endId = useId()
-  const valid = (draft.start === '' && draft.end === '' && props.empty !== undefined) || (draft.start !== '' && draft.end !== '' && draft.start <= draft.end)
-  useEffect(() => {
-    const element = panel.current
-    if (!element) return
-    if (open && !element.open) element.showModal?.()
-    if (!open && element.open) element.close()
-  }, [open])
-  const shown = props.start && props.end ? `${shortDay(props.start)} → ${shortDay(props.end)}` : (props.empty ?? '')
+  const start = props.start || null
+  const end = props.end || null
+  const [low, high] = freeLimits([start, end], null, props.max ?? null, props.today)
   return (
-    <div className="stl-field smg-date" data-key={props.name}>
-      <div className="stl-label">
-        <span>{props.label}</span>
-        <Help text={props.help} />
-      </div>
-      <button
-        type="button"
-        className="smg-date-field"
-        data-empty={!(props.start && props.end) || undefined}
-        aria-haspopup="dialog"
-        onClick={() => {
-          setDraft({ start: props.start, end: props.end })
-          setOpen(true)
-        }}
-      >
-        <Icon name="calendar_month" />
-        <span className="smg-date-text">{shown}</span>
-        <Icon name="unfold_more" className="smg-date-chevron" />
-      </button>
-      <dialog ref={panel} className="smg-date-panel" aria-label={props.label} onClose={() => setOpen(false)}>
-        <div className="smg-date-head">{props.label}</div>
-        <div className="smg-date-inputs">
-          <label htmlFor={startId}>시작</label>
-          <input id={startId} type="date" max={props.max} value={draft.start} onChange={(event) => setDraft({ ...draft, start: event.target.value })} />
-          <label htmlFor={endId}>끝</label>
-          <input id={endId} type="date" max={props.max} value={draft.end} onChange={(event) => setDraft({ ...draft, end: event.target.value })} />
-        </div>
-        <div className="smg-date-foot">
-          {props.empty !== undefined ? (
-            <StButton kind="tertiary" onClick={() => setDraft({ start: '', end: '' })}>
-              비우기
-            </StButton>
-          ) : null}
-          <StButton onClick={() => setOpen(false)}>닫기</StButton>
-          <StButton
-            kind="primary"
-            disabled={!valid}
-            onClick={() => {
-              props.onApply(draft.start, draft.end)
-              setOpen(false)
-            }}
-          >
-            적용
-          </StButton>
-        </div>
-      </dialog>
+    <div className="smg-date" data-key={props.name}>
+      <DateRangeField
+        label={props.label}
+        start={start}
+        end={end}
+        min={low}
+        max={high}
+        today={props.today}
+        clearable={props.empty !== undefined}
+        bounded={false}
+        help={props.help ?? null}
+        {...(props.empty !== undefined ? { emptyText: props.empty } : {})}
+        name={`${props.name}_date_panel`}
+        onApply={(range) => props.onApply(range.start ?? '', range.end ?? '')}
+      />
     </div>
   )
 }
@@ -464,7 +428,14 @@ export function RegisterTab(props: { active: boolean }) {
           <UploadBox texts={csv} file={file} busy={reading} onPick={(chosen) => void pick(chosen)} onClear={forget} />
         ) : (
           <>
-            <DateField label={db.date_label} start={dbWindow[0]} end={dbWindow[1]} name="bigdataquery_catalog_dates" onApply={(start, end) => setCatalogWindow([start, end])} />
+            <RegisterDateField
+              label={db.date_label}
+              start={dbWindow[0]}
+              end={dbWindow[1]}
+              today={db.default_window[1]}
+              name="bigdataquery_catalog_dates"
+              onApply={(start, end) => setCatalogWindow([start, end])}
+            />
             <StButton kind="primary" icon="search" busy={querying} disabled={db.query_locked !== null} help={db.query_locked} name="bigdataquery_catalog_query" onClick={() => void runCatalog()}>
               {db.query}
             </StButton>
@@ -507,12 +478,13 @@ export function RegisterTab(props: { active: boolean }) {
           {catalogError ? <Place kind="error">{catalogError}</Place> : null}
           {querying ? <Spinner text={`DB에서 ${shortDay(dbWindow[0])} → ${shortDay(dbWindow[1])} 구간의 시뮬레이션 코드를 조회하는 중입니다...`} /> : null}
           <Caption>{catalog ?? db.empty}</Caption>
-          <DateField
+          <RegisterDateField
             label={db.detail_label}
             start={detail[0]}
             end={detail[1]}
             empty={db.detail_empty}
             help={db.detail_help}
+            today={db.default_window[1]}
             max={db.default_window[1]}
             name="bigdataquery_form_detail"
             onApply={(start, end) => setDetail([start, end])}
