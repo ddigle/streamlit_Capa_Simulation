@@ -414,10 +414,11 @@
   position: relative;
   display: inline-flex;
 }
+/* 몸은 단추 왼쪽 끝에 맞춰 서고(지금 st.popover), 창 오른쪽을 넘으면 parts.tsx placePopoverBody 가 왼쪽으로 민다. */
 .adm-popover-body {
   position: absolute;
   top: calc(100% + 6px);
-  right: 0;
+  left: 0;
   z-index: 30;
   width: min(420px, 90vw);
   padding: 12px;
