@@ -64,13 +64,24 @@ function compare(left: Cell['value'], right: Cell['value']): number {
   return String(left).localeCompare(String(right), 'ko')
 }
 
-/** 정렬한 줄의 원래 차례 번호(안정 정렬 — 같은 값은 처음 차례). 찾기는 줄을 거르지 않는다. */
-export function visibleOrder(rows: readonly (readonly Cell[])[], sort: Sort): number[] {
+/** 색인 칸 자리 — 정렬 칸 번호가 이것이면 줄 칸이 아니라 색인 값으로 정렬한다(막대 「(index)」 를 켠 표). */
+export const INDEX_COLUMN = -1
+
+/** 색인 칸 값 — 덩이가 실은 색인(서버 — 기본 0 ~ n-1 이 아닌 프레임)이 있으면 그것, 없으면 줄 차례(지금 앱 표 대부분의 기본 색인). */
+export function indexCells(count: number, given?: readonly Cell[]): Cell[] {
+  if (given && given.length === count) return [...given]
+  return Array.from({ length: count }, (_, index) => ({ value: index, text: String(index) }))
+}
+
+/** 정렬한 줄의 원래 차례 번호(안정 정렬 — 같은 값은 처음 차례). 찾기는 줄을 거르지 않는다. 정렬 칸이 `INDEX_COLUMN` 이면
+ *  `indexValues`(색인 칸 값)로 정렬한다. */
+export function visibleOrder(rows: readonly (readonly Cell[])[], sort: Sort, indexValues?: readonly Cell[]): number[] {
   const kept = rows.map((_row, index) => index)
   if (!sort) return kept
   const sign = sort.dir === 'asc' ? 1 : -1
+  const valueAt = (row: number) => (sort.column === INDEX_COLUMN ? (indexValues?.[row]?.value ?? row) : (rows[row]?.[sort.column]?.value ?? null))
   return kept
-    .map((index) => ({ index, value: rows[index]?.[sort.column]?.value ?? null }))
+    .map((index) => ({ index, value: valueAt(index) }))
     .sort((a, b) => {
       if (a.value === null || b.value === null) return compare(a.value, b.value) || a.index - b.index
       return sign * compare(a.value, b.value) || a.index - b.index

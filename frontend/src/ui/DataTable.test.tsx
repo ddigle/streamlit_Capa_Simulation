@@ -88,7 +88,7 @@ describe('읽기 표 도구 막대', () => {
     // 판이 열린 동안 막대는 마우스가 떠나도 선다(찾기 · 전체 화면처럼).
     expect(view.container.querySelector('.capa-table-tools')?.hasAttribute('data-open')).toBe(true)
     const menu = view.container.querySelector('.capa-table-pick-menu') as HTMLElement
-    expect([...menu.querySelectorAll('label')].map((row) => row.textContent)).toEqual(['모두 고르기', '이름', '수'])
+    expect([...menu.querySelectorAll('label')].map((row) => row.textContent)).toEqual(['모두 고르기', '(index)', '이름', '수'])
     fireEvent.click(view.getByRole('checkbox', { name: '수', hidden: true }))
     expect([...view.container.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual(['이름'])
     expect((view.getByRole('checkbox', { name: '모두 고르기', hidden: true }) as HTMLInputElement).indeterminate).toBe(true)
@@ -105,6 +105,32 @@ describe('읽기 표 도구 막대', () => {
     await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled())
     const url = new URL(vi.mocked(fetch).mock.calls[0]?.[0] as string, 'http://capa.test')
     expect(url.searchParams.getAll('hide')).toEqual(['수'])
+  })
+
+  it('「(index)」 — 처음은 꺼져 「모두 고르기」 가 일부, 켜면 앞에 색인 칸(줄 차례 · 덩이가 실은 색인)이 서고 정렬 · 내려받기(index=1)에 든다(지금 판)', async () => {
+    const view = render(<DataTable screen="s" name="idx" table={TABLE} csv={CSV} />)
+    fireEvent.click(view.getByLabelText('칸 보이기 · 숨기기'))
+    const all = view.getByRole('checkbox', { name: '모두 고르기', hidden: true }) as HTMLInputElement
+    const index = view.getByRole('checkbox', { name: '(index)', hidden: true }) as HTMLInputElement
+    expect([all.checked, all.indeterminate, index.checked]).toEqual([false, true, false])
+    fireEvent.click(index)
+    expect([...view.container.querySelectorAll('tbody tr')].map((row) => row.textContent)).toEqual(['0나3', '1가1', '2다2'])
+    expect([all.checked, all.indeterminate]).toEqual([true, false])
+    // 색인 머리를 두 번 누르면 색인 내림차순.
+    const head = view.container.querySelector('thead th[data-index] button') as HTMLElement
+    fireEvent.click(head)
+    fireEvent.click(head)
+    expect([...view.container.querySelectorAll('tbody td[data-index]')].map((cell) => cell.textContent)).toEqual(['2', '1', '0'])
+    fireEvent.click(view.getByLabelText('CSV 내려받기'))
+    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled())
+    const url = new URL(vi.mocked(fetch).mock.calls[0]?.[0] as string, 'http://capa.test')
+    expect(url.searchParams.get('index')).toBe('1')
+    cleanup()
+    const given: TableBlock = { ...TABLE, index: [{ value: 7, text: '7' }, { value: 3, text: '3' }, { value: 11, text: '11' }] }
+    const named = render(<DataTable screen="s" name="idx2" table={given} />)
+    fireEvent.click(named.getByLabelText('칸 보이기 · 숨기기'))
+    fireEvent.click(named.getByRole('checkbox', { name: '(index)', hidden: true }))
+    expect([...named.container.querySelectorAll('tbody td[data-index]')].map((cell) => cell.textContent)).toEqual(['7', '3', '11'])
   })
 
   it('칸 판은 창에 고정해 단추 오른쪽 끝 아래 5px 에 서고, 아래 자리가 판보다 좁고 위가 더 넓으면 단추 위로 뒤집힌다(지금 판)', () => {

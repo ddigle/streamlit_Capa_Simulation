@@ -553,6 +553,10 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
 .capa-table td[data-pinned] {
   color: var(--capa-text-muted);
 }
+/* 색인 칸(막대 「(index)」 를 켠 표) — 지금 glide 색인 칸 글은 글자색 반(잰 값 밝게 rgb(135 136 138) = #18181B 50% · #F7F8FA 위). */
+.capa-table td[data-index] {
+  color: color-mix(in srgb, var(--st-text-color) 50%, transparent);
+}
 .capa-table thead th[data-pinned] {
   z-index: 2;
   background: var(--st-dataframe-header-background-color);

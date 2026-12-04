@@ -30,6 +30,8 @@ date 칸으로 내보내므로 `YYYY-MM-DD` 다(`offer(dates=…)` — 지금 �
   날 칸 · 색인)을 싣고, 화면이 그 지문을 이 창구에 함께 보낸다(`sum`). 다시 지은 프레임의 지문이
   다르면(그 사이 남의 저장 등으로 값 · 줄이 바뀜) 409 `table_moved` 로 거절한다 — 옛 화면 정렬
   차례를 새 줄에 입히지 않는다. 화면은 알림을 띄우고 그 표를 낸 화면 값을 다시 받는다.
+- **색인** — 지금 앱 표는 모두 색인을 감춘 채 서지만 막대 칸 판 「(index)」 로 켤 수 있고, 켜면 내려받기도 색인을
+  앞 칸으로 낸다. 기본 0 ~ n-1 이 아닌 색인은 덩이에 `index`(줄마다 칸)로 싣고, 화면이 켠 채 부르면 `index=1` 이다.
 - **정렬** — 지금 내려받기는 화면에서 정렬한 차례를 따른다. 서버는 줄마다 CSV 한 줄을 지어 원래
   차례로 내고(`rows`), 화면이 제 정렬 차례로 이어 붙인다(머리 `head` 앞에 BOM). 줄 글은 모두 서버가
   짓는다.
@@ -94,6 +96,9 @@ def offer(
 
     allowed = action is None or grades.allowed(action)
     shown = {**block, "csv": allowed}
+    index = index_cells(frame)
+    if index is not None:
+        shown["index"] = index
     held = _CAPTURE.get()
     if held is None and not allowed:
         return shown
@@ -105,6 +110,33 @@ def offer(
         return {**shown, SUM: frame_sum(offered)}
     held.append(offered)
     return {**shown, TOKEN: len(held) - 1}
+
+
+def index_cells(frame: pd.DataFrame) -> list[dict[str, Any]] | None:
+    """프레임 색인을 줄마다 {원래 값, 보일 글}로 — 기본 0 ~ n-1 색인(RangeIndex)이면 싣지 않는다(화면이 줄 차례로
+    세운다). 막대 「(index)」 를 켜면 화면이 이 칸을 앞에 세운다(지금 앱 표는 모두 색인을 감춘 채 서고 칸 판에서 켤
+    수 있다). 보일 글은 CSV 칸 글과 같은 꼴이다(여러 단 색인은 쉼표로 잇는다)."""
+    import numpy as np
+    import pandas as pd
+
+    index = frame.index
+    if isinstance(index, pd.RangeIndex) and index.start == 0 and index.step == 1:
+        return None
+    cells: list[dict[str, Any]] = []
+    for key in index:
+        parts = key if isinstance(key, tuple) else (key,)
+        text = ",".join(value_text(part) for part in parts)
+        value: Any = text
+        if len(parts) == 1:
+            plain = parts[0]
+            if isinstance(plain, (bool, np.bool_)):
+                value = text
+            elif isinstance(plain, (int, np.integer)):
+                value = int(plain)
+            elif isinstance(plain, (float, np.floating)):
+                value = None if math.isnan(plain) or math.isinf(plain) else float(plain)
+        cells.append({"value": value, "text": text})
+    return cells
 
 
 def frame_sum(offered: Offered) -> str:
@@ -388,7 +420,9 @@ async def table_csv_route(request: Request) -> Response:
     frame = offered.frame
     if hide:
         frame = frame.drop(columns=[name for name in frame.columns if str(name) in hide])
-    head, rows = csv_parts(frame, hide_index=offered.hide_index, dates=offered.dates)
+    # 막대 「(index)」 를 켠 표는 색인 칸이 앞에 선다(지금 내려받기 — 머리는 색인 이름 · 없으면 빈칸).
+    hide_index = offered.hide_index and request.query_params.get("index") != "1"
+    head, rows = csv_parts(frame, hide_index=hide_index, dates=offered.dates)
     return envelope({"name": export_name(), "head": head, "rows": rows})
 
 

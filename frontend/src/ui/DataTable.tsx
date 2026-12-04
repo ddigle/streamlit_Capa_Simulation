@@ -8,12 +8,12 @@
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query'
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { ApiError, getJson } from '../api/client.ts'
-import type { TableBlock, TableCsv } from '../api/types.ts'
+import type { Cell, TableBlock, TableCsv } from '../api/types.ts'
 import { alertsStore, currentPage } from '../state/alerts.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../state/screenValues.ts'
 import { Icon } from './Icon.tsx'
 import { usePopoverDismiss } from './modal.ts'
-import { barFill, columnShares, glideAutoPx, glideSampleRows, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder, type Sort } from './table.ts'
+import { barFill, columnShares, glideAutoPx, glideSampleRows, INDEX_COLUMN, indexCells, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder, type Sort } from './table.ts'
 
 export const VIRTUAL_FROM = 200
 const ROW_PX = 31 // 지금 Streamlit 표 줄 높이(샘플 관측 약 31px — static_capa 표 높이 시험)
@@ -47,6 +47,21 @@ function measureAutoWidths(table: TableBlock, element: HTMLTableElement): Record
   })
   return out
 }
+/** 색인 칸 폭 — glide 자동 폭(머리 글 없음 · 칸 글 표본)과 같은 길로 잰다. 잴 수 없으면 최소 폭. */
+function measureIndexWidth(cells: readonly Cell[], element: HTMLTableElement | null): number {
+  if (measureContext === undefined) {
+    try {
+      measureContext = document.createElement('canvas').getContext('2d')
+    } catch {
+      measureContext = null
+    }
+  }
+  const context = measureContext
+  if (!context || !element) return glideAutoPx(0, [])
+  const style = getComputedStyle(element)
+  context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+  return glideAutoPx(0, glideSampleRows(cells).map((cell) => context.measureText(cell.text).width))
+}
 const SEARCH_LABEL = '찾기'
 const PREV_LABEL = '앞 찾은 칸'
 const NEXT_LABEL = '다음 찾은 칸'
@@ -56,6 +71,8 @@ const FULL_EXIT_LABEL = '전체 화면 닫기'
 /** 지금 st.dataframe 막대 맨 앞 「Show/hide columns」 · 그 판 맨 위 「Select all」. */
 const COLUMNS_LABEL = '칸 보이기 · 숨기기'
 const ALL_COLUMNS_LABEL = '모두 고르기'
+/** 지금 칸 판의 색인 줄 글(Streamlit 「(index)」 — 그대로 둔다). 지금 앱 표는 모두 색인을 감춘 채(hide_index) 서서 처음은 꺼져 있다. */
+const INDEX_LABEL = '(index)'
 /** 칸 판과 막대 단추 사이 — 지금 판(BaseWeb 팝오버) 잰 틈(아래로 5.1 · 위로 4.8px). */
 const PICK_GAP_PX = 5
 
@@ -118,11 +135,20 @@ function holds(node: unknown, target: object, seen = new Set<object>()): boolean
  *  보내 그 사이 표가 바뀌었으면 서버가 409 `table_moved` 로 거절한다 — 알림(FL-03)을 띄우고 그 표를 낸 화면 값을 다시 받는다(지금
  *  내려받기는 화면이 든 프레임 그대로라 옛 정렬 차례를 새 줄에 입히지 않는다). 그 밖의 거절 · 실패는 조용히 접는다 — 단추는 등급
  *  안에서만 선다. */
-async function saveCsv(csv: TableCsv, order: readonly number[], table: TableBlock, client?: QueryClient, hide: readonly string[] = []): Promise<void> {
+async function saveCsv(
+  csv: TableCsv,
+  order: readonly number[],
+  table: TableBlock,
+  client?: QueryClient,
+  hide: readonly string[] = [],
+  withIndex = false,
+): Promise<void> {
   const shown = table.rows.length
   const params = new URLSearchParams({ src: csv.src, ptr: csv.ptr, ...(csv.sum ? { sum: csv.sum } : {}) })
   // 막대에서 숨긴 칸은 내려받기에도 없다(지금 내려받기는 보이는 칸만 — Streamlit columns 가 숨긴 칸을 거른 차례).
   for (const column of hide) params.append('hide', column)
+  // 막대 「(index)」 를 켠 표는 색인 칸이 앞에 선다(지금 내려받기 — 머리 빈칸 · 색인 값).
+  if (withIndex) params.set('index', '1')
   let lines: CsvLines
   try {
     lines = await getJson<CsvLines>(`/tables/csv?${params.toString()}`)
@@ -180,6 +206,11 @@ export function DataTable(props: {
     table.columns.filter((column) => column.hidden).map((column) => column.name),
   )
   const off = useMemo(() => new Set(table.columns.flatMap((column, index) => (hiddenNames.includes(column.name) ? [index] : []))), [table.columns, hiddenNames])
+  // 막대 「(index)」 — 켜면 표 앞에 색인 칸(머리 빈칸 · 오른쪽 맞춤 · 반 흐린 글)이 서고 내려받기에도 앞 칸으로 실린다.
+  const [indexShown, setIndexShown] = useScreenValue<boolean>(screen, `${name}.index`, false)
+  const indexValues = useMemo(() => indexCells(table.rows.length, table.index), [table.rows.length, table.index])
+  const allShown = off.size === 0 && indexShown
+  const noneShown = off.size === table.columns.length && !indexShown
   const [picking, setPicking] = useState(false)
   const pickBox = useRef<HTMLSpanElement>(null)
   const pickToggle = useRef<HTMLButtonElement>(null)
@@ -222,9 +253,10 @@ export function DataTable(props: {
   const scroller = useRef<HTMLDivElement>(null)
   const tableRef = useRef<HTMLTableElement>(null)
   const [measured, setMeasured] = useState<Record<number, number>>({})
+  const [indexWidth, setIndexWidth] = useState(() => glideAutoPx(0, []))
   const [boxWidth, setBoxWidth] = useState(0)
   const [scrollTop, setScrollTop] = useState(() => readScreenValue(screen, `${name}.scroll`, 0))
-  const order = useMemo(() => visibleOrder(table.rows, sort), [table.rows, sort])
+  const order = useMemo(() => visibleOrder(table.rows, sort, indexValues), [table.rows, sort, indexValues])
   // 숨긴 칸은 찾지 않는다(보이는 칸만 밝힌다).
   const searchRows = useMemo(
     () => (off.size ? table.rows.map((row) => row.map((cell, index) => (off.has(index) ? { ...cell, text: '' } : cell))) : table.rows),
@@ -258,13 +290,14 @@ export function DataTable(props: {
       if (!live || !tableRef.current) return
       const next = measureAutoWidths(table, tableRef.current)
       setMeasured((held) => (JSON.stringify(held) === JSON.stringify(next) ? held : next))
+      if (indexShown) setIndexWidth(measureIndexWidth(indexValues, tableRef.current))
     }
     apply()
     document.fonts?.ready.then(apply, () => undefined)
     return () => {
       live = false
     }
-  }, [table])
+  }, [table, indexValues, indexShown])
 
   // 표 칸 폭(세로 막대를 뺀 안 폭) — 남는 폭을 칸마다 같은 몫으로 나누는 데 쓴다. 숨은 탭(0)에서 다시 보이면 다시 잰다.
   useLayoutEffect(() => {
@@ -326,14 +359,18 @@ export function DataTable(props: {
 
   // 표 최소 폭 = Streamlit 칸 기준 폭의 합 — 좁은 창에서는 표 안에서 가로로 민다(지금 표와 같다).
   // 숨긴 칸은 폭 셈에서 빠진다.
+  // 색인 칸(켠 동안)은 맨 앞에 잰 폭 그대로 서고 남는 폭을 받지 않는다(glide 색인 칸은 붙박이라 늘지 않는다 — 지금 잰 폭 약 45px).
   const shownIndex = table.columns.flatMap((_, index) => (off.has(index) ? [] : [index]))
   const basePx = table.columns.map((item, index) => (off.has(index) ? 0 : columnPx(item, measured[index])))
-  const minWidth = basePx.reduce((sum, width) => sum + width, 0)
-  const shownShares = columnShares(
+  const indexPx = indexShown ? indexWidth : 0
+  const minWidth = basePx.reduce((sum, width) => sum + width, 0) + indexPx
+  const dataShares = columnShares(
     shownIndex.map((index) => basePx[index] ?? 0),
-    boxWidth,
+    Math.max(0, boxWidth - indexPx),
   )
-  const shares = table.columns.map((_, index) => (off.has(index) ? 0 : (shownShares[shownIndex.indexOf(index)] ?? 0)))
+  const roomWidth = Math.max(boxWidth, minWidth)
+  const indexShare = indexShown && roomWidth ? (indexPx / roomWidth) * 100 : 0
+  const shares = table.columns.map((_, index) => (off.has(index) ? 0 : (dataShares[shownIndex.indexOf(index)] ?? 0) * (1 - indexShare / 100)))
   const barIndex = table.bar ? table.columns.findIndex((column) => column.name === table.bar?.column) : -1
   // 막대 칸 글 자리 — glide range-cell 처럼 칸에서 가장 긴 글 폭을 모든 줄이 같이 비워 막대 길이가 줄마다 같다.
   const barMeasure = useMemo(
@@ -410,12 +447,16 @@ export function DataTable(props: {
                 <div className="capa-table-pick-list">
                   <PickRow
                     label={ALL_COLUMNS_LABEL}
-                    checked={off.size === 0}
-                    mixed={off.size > 0 && off.size < table.columns.length}
-                    onChange={(checked) => setHiddenNames(checked ? [] : table.columns.map((column) => column.name))}
+                    checked={allShown}
+                    mixed={!allShown && !noneShown}
+                    onChange={(checked) => {
+                      setHiddenNames(checked ? [] : table.columns.map((column) => column.name))
+                      setIndexShown(checked)
+                    }}
                     onKeyDown={pickEscape}
                   />
                   <hr className="capa-table-pick-rule" />
+                  <PickRow label={INDEX_LABEL} checked={indexShown} onChange={setIndexShown} onKeyDown={pickEscape} />
                   {table.columns.map((column, index) => (
                     <PickRow
                       key={column.name}
@@ -437,7 +478,7 @@ export function DataTable(props: {
             aria-label={CSV_LABEL}
             title={CSV_LABEL}
             data-key={`${screen}_${name}_csv`}
-            onClick={() => void saveCsv(csv, order, table, queryClient, hiddenNames)}
+            onClick={() => void saveCsv(csv, order, table, queryClient, hiddenNames, indexShown)}
           >
             <Icon name="download" />
           </button>
@@ -472,6 +513,7 @@ export function DataTable(props: {
       >
         <table ref={tableRef} aria-label={props.label} style={{ minWidth }}>
           <colgroup>
+            {indexShown ? <col style={{ width: `${indexShare.toFixed(3)}%` }} /> : null}
             {table.columns.map((column, index) => off.has(index) ? null : (
               <col
                 key={column.name}
@@ -481,6 +523,20 @@ export function DataTable(props: {
           </colgroup>
           <thead>
             <tr>
+              {indexShown ? (
+                <th
+                  scope="col"
+                  data-index=""
+                  data-align="right"
+                  aria-label={INDEX_LABEL}
+                  aria-sort={sort?.column === INDEX_COLUMN ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                >
+                  <button type="button" className="capa-th" onClick={() => setSort(nextSort(sort, INDEX_COLUMN))}>
+                    <span />
+                    {sort?.column === INDEX_COLUMN ? <Icon name={sort.dir === 'asc' ? 'arrow_upward' : 'arrow_downward'} /> : null}
+                  </button>
+                </th>
+              ) : null}
               {table.columns.map((column, index) => {
                 if (off.has(index)) return null
                 const active = sort?.column === index ? sort.dir : undefined
@@ -515,6 +571,11 @@ export function DataTable(props: {
               const position = slice.start + offset
               return (
                 <tr key={rowIndex}>
+                  {indexShown ? (
+                    <td data-index="" data-align="right">
+                      {indexValues[rowIndex]?.text ?? String(rowIndex)}
+                    </td>
+                  ) : null}
                   {row.map((cell, index) => {
                     if (off.has(index)) return null
                     const column = table.columns[index]

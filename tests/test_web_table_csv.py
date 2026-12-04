@@ -455,3 +455,41 @@ def test_columns_hidden_on_the_toolbar_are_left_out_of_the_file(
     joined = body["head"] + "".join(body["rows"])
     assert joined.encode("utf-8") == csv_bytes(kept)
     assert body["head"] != whole["data"]["head"]
+
+
+def test_the_index_turned_on_from_the_toolbar_leads_the_file(
+    world: Any,  # noqa: F811 — 들인 픽스처
+) -> None:
+    """막대 칸 판 「(index)」 를 켜고 내려받으면(`index=1`) 색인 칸이 앞에 선다 — 지금 내려받기(Static Capa
+    경고 표에서 켜고 받은 파일 — 머리 빈칸 · 0, 1, …, w10-tables cm1). 켜지 않으면 색인 없이 그대로."""
+    app, repository = world
+    _forget()
+    status, whole = _csv(app, VIEW, SCENARIOS)
+    assert status == 200, whole
+    scenarios, _revisions = _expected(str(repository.database_path))
+    query = {"src": VIEW, "ptr": SCENARIOS, "index": "1"}
+    response = http(
+        app, "GET", f"{V}/tables/csv?" + urlencode(query, quote_via=quote), headers={"x-capa-tab": TAB}
+    )
+    assert response.status == 200, response.body
+    body = json.loads(response.body)["data"]
+    joined = body["head"] + "".join(body["rows"])
+    assert joined.encode("utf-8") == csv_bytes(scenarios, hide_index=False)
+    assert body["head"].startswith("﻿,") and not whole["data"]["head"].startswith("﻿,")
+
+
+def test_a_non_default_index_rides_the_table_block_and_a_default_one_does_not() -> None:
+    """기본 0 ~ n-1 색인은 덩이에 싣지 않고(화면이 줄 차례로 세운다), 거른 프레임 · 이름 있는 색인은 줄마다
+    {원래 값, 보일 글}로 싣는다 — 보일 글은 CSV 칸 글과 같은 꼴."""
+    block = {"columns": [{"name": "a", "label": "a"}], "rows": [[{"value": 1, "text": "1"}]]}
+    assert "index" not in table_csv.offer(block, pd.DataFrame({"a": [1]}))
+    picked = pd.DataFrame({"a": [3, 1, 2]}, index=[7, 3, 11])
+    assert table_csv.offer(block, picked)["index"] == [
+        {"value": 7, "text": "7"},
+        {"value": 3, "text": "3"},
+        {"value": 11, "text": "11"},
+    ]
+    named = pd.DataFrame({"a": [3, 1]}, index=pd.Index(["r1", "r2"], name="열쇠"))
+    assert table_csv.index_cells(named) == [{"value": "r1", "text": "r1"}, {"value": "r2", "text": "r2"}]
+    floats = pd.DataFrame({"a": [1, 2]}, index=pd.Index([0.5, float("nan")]))
+    assert table_csv.index_cells(floats) == [{"value": 0.5, "text": "0.5"}, {"value": None, "text": ""}]
