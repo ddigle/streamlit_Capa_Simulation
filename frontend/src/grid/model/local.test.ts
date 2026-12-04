@@ -1,0 +1,80 @@
+// Purpose: 로컬 편집 꾸러미 — 칸마다 형식 · glide 꼴 거절(strict) · 줄 더하기 · 지우기(지금 값을 구워 갈아 끼움) · 옛 세대 op 버림 · CSV 를 본다.
+import { describe, expect, it } from 'vitest'
+import { LocalTable, LocalTransport } from './local.ts'
+
+const COLUMNS = [
+  { name: '공정', fmt: { kind: 'text' } },
+  { name: 'Cutoff일수', fmt: { kind: 'fixed', digits: 1, min: 0 }, help: '표준 납기 일수' },
+  { name: '비고', fmt: { kind: 'text' } },
+] as const
+
+function table(rows: (string | number | null)[][] = [['DEMO-A', 20.8, 'DEMO 기준'], ['DEMO-B', 9, '']]): LocalTable {
+  return new LocalTable({ table: 'DEMO_CUTOFF', title: '공정별 Cut-off', columns: COLUMNS, rows })
+}
+
+async function write(t: LocalTable, r: number, c: number, text: string): Promise<void> {
+  const { store, sender } = t
+  sender.queue({ op: 'write', rows: [store.rowKey(r)], cols: [store.colName(c)], values: [[text]] })
+  await sender.settled()
+}
+
+describe('로컬 편집 꾸러미(st.data_editor 짝)', () => {
+  it('칸마다 형식 — 글 칸은 글, 수 칸은 소수 첫째 자리', () => {
+    const t = table()
+    expect(t.store.displayText(0, 0)).toBe('DEMO-A')
+    expect(t.store.displayText(1, 1)).toBe('9.0')
+    expect(t.store.shell.valueLabels).toEqual(['공정', 'Cutoff일수', '비고'])
+    expect(t.store.shell.valueHelps).toEqual([null, '표준 납기 일수', null])
+  })
+
+  it('고친 값이 지금 값으로 읽히고, 읽지 못한 글 · 범위 밖은 칸에 남기지 않는다(지금 NumberColumn 은 받지 않음)', async () => {
+    const t = table()
+    await write(t, 0, 1, '21.5')
+    expect(t.values()[0]).toEqual(['DEMO-A', 21.5, 'DEMO 기준'])
+    await write(t, 0, 1, '-3')
+    await write(t, 1, 1, 'abc')
+    expect(t.values().map((row) => row[1])).toEqual([21.5, 9])
+    expect(t.store.badOf(0, 1)).toBeNull()
+    await write(t, 1, 0, '  DEMO-C ')
+    expect(t.values()[1]?.[0]).toBe('DEMO-C')
+  })
+
+  it('줄 더하기는 고친 값을 구워 끝에 빈 줄을 붙이고, 지우기는 고른 줄만 뺀다 — 같은 저장소 객체', async () => {
+    const t = table()
+    const store = t.store
+    await write(t, 0, 2, '고친 비고')
+    expect(t.addRow()).toBe(2)
+    expect(t.store).toBe(store)
+    expect(t.store.rows).toBe(3)
+    expect(t.values()).toEqual([
+      ['DEMO-A', 20.8, '고친 비고'],
+      ['DEMO-B', 9, ''],
+      [null, null, null],
+    ])
+    await write(t, 2, 0, 'DEMO-NEW')
+    t.deleteRows([0])
+    expect(t.values()).toEqual([
+      ['DEMO-B', 9, ''],
+      ['DEMO-NEW', null, null],
+    ])
+    // 줄 열쇠는 합성 고정 번호 — 지운 뒤에도 남은 줄의 열쇠는 그대로다.
+    expect(t.store.shell.keys).toEqual(['L2', 'L3'])
+  })
+
+  it('구워 바꾸기 전 세대의 op 는 받지 않는다(줄 자리가 달라졌다)', async () => {
+    const transport = new LocalTransport(
+      { table: 'T', title: 'T', keyCols: [], valueCols: ['a'], fmt: { kind: 'text' }, rows: 1, keys: ['k'], keyText: [], values: [['x']] },
+      { gen: 'g1', strict: true },
+    )
+    transport.rebase({ table: 'T', title: 'T', keyCols: [], valueCols: ['a'], fmt: { kind: 'text' }, rows: 1, keys: ['k'], keyText: [], values: [['y']] }, 'g2')
+    const reply = await transport.send({ mount: 'm', known_rev: 0, ops: [{ op: 'write', seq: 1, at: 0, gen: 'g1', rows: ['k'], cols: ['a'], values: [['z']] }] })
+    expect(reply.patch).toEqual([])
+    expect(reply.acks).toEqual({ m: 1 })
+  })
+
+  it('CSV — 앞에 BOM, 머리 줄은 칸 이름, 쉼표 · 따옴표가 든 칸은 따옴표로 싼다, 빈칸은 빈 글', () => {
+    const t = table([['DEMO, A', 20.8, 'say "hi"'], ['DEMO-B', null, '']])
+    expect(t.csv()).toBe('﻿공정,Cutoff일수,비고\n"DEMO, A",20.8,"say ""hi"""\nDEMO-B,,\n')
+    expect(t.csv([0, 1])).toBe('﻿공정,Cutoff일수\n"DEMO, A",20.8\nDEMO-B,\n')
+  })
+})

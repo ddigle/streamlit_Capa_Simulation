@@ -18,6 +18,10 @@ export interface GridShell {
   /** 값 칸 머리에 보일 이름(없으면 칸 이름 — 예 입력 비가동 「26.01」). */
   valueLabels?: string[]
   fmt: Fmt
+  /** 값 칸마다 다른 형식(로컬 편집 꾸러미 — 글 · 수 칸이 섞인 st.data_editor 짝 표). 없으면 모든 값 칸이 `fmt`. */
+  fmts?: Fmt[]
+  /** 값 칸 머리 풍선(칸마다 — 지금 column_config help). 없거나 빈 글이면 그 칸 풍선 없음. */
+  valueHelps?: (string | null)[]
   rows: number
   keys: string[]
   keyText: (string | null)[][]
@@ -93,8 +97,8 @@ export class GridStore {
     this.touchAll()
   }
 
-  fmtOf(_vc: number): Fmt {
-    return this.shell.fmt
+  fmtOf(vc: number): Fmt {
+    return this.shell.fmts?.[vc] ?? this.shell.fmt
   }
 
   cellIndex(r: number, vc: number): number {

@@ -1,0 +1,281 @@
+// Purpose: 편집 표 바닥 — 로컬 편집 꾸러미. 서버 편집본 없이 화면 값만으로 도는 st.data_editor 짝(폼 초안 표)의 보내기 자리 · 줄 더하기 · 지우기.
+// 이 표들은 계산에 쓰는 편집본이 아니라 폼 초안이라(결정 7 의 서버 편집본 밖 — 지금 Streamlit 폼 · st.data_editor 와 같다) 브라우저 안
+// 보내기 자리(LocalTransport)가 고침 · 되돌리기를 받는다. 저장 단추가 표의 지금 값(`LocalTable.values`)을 모아 창구로 보낸다. 바닥 시연
+// 쪽 흉내(demo/localTransport)와 같은 규칙(write · clear · undo · redo)이고, 칸마다 다른 형식(`shell.fmts`)과 glide 꼴 거절(strict —
+// 읽지 못한 글은 칸에 남기지 않고 앞 값을 둔다: 지금 NumberColumn 은 「-3」(min 0) · 글자를 받지 않는다)을 더했다.
+// 줄을 더하고 지우는 표(지금 num_rows="dynamic")는 `LocalTable` 이 지금 보이는 값을 새 양식으로 구워 줄 수를 바꾼다 — 줄 열쇠는
+// 합성 고정 번호라 칸 글(공정 이름 등)을 고쳐도 줄이 바뀌지 않는다.
+import '../core/kinds.ts'
+import { parseInput, type CellValue, type Fmt } from '../core/format.ts'
+import type { GridOp } from '../core/outbox.ts'
+import { OpSender, type Counts, type OpsBody, type OpsReply, type Transport } from '../history/sender.ts'
+import { GridStore, type GridShell, type GridTexts, type PatchCell } from './store.ts'
+
+type Step = { r: number; c: number; before: PatchCell; after: PatchCell }
+
+const NO_COUNTS: Counts = { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0 }
+
+export class LocalTransport implements Transport {
+  private draft = new Map<string, PatchCell>()
+  private undoStack: Step[][] = []
+  private redoStack: Step[][] = []
+  private seen = new Map<string, number>()
+  private rev = 0
+  private rowOf: Map<string, number>
+  private colOf: Map<string, number>
+  /** 이력 세대 — 구워 바꿀 때마다 새로(옛 세대 op 는 받지 않는다). */
+  gen: string
+
+  constructor(
+    private shell: GridShell,
+    private readonly options: { gen?: string; strict?: boolean } = {},
+  ) {
+    this.rowOf = new Map(shell.keys.map((key, r) => [key, r]))
+    this.colOf = new Map(shell.valueCols.map((name, c) => [name, c]))
+    this.gen = options.gen ?? 'form'
+  }
+
+  /** 새 양식(줄 더하기 · 지우기로 구운 표)으로 갈아 끼운다 — 초안 · 이력을 비우고 세대를 바꾼다(옛 세대 op 는 받지 않는다). */
+  rebase(shell: GridShell, gen: string): void {
+    this.shell = shell
+    this.rowOf = new Map(shell.keys.map((key, r) => [key, r]))
+    this.colOf = new Map(shell.valueCols.map((name, c) => [name, c]))
+    this.draft.clear()
+    this.undoStack = []
+    this.redoStack = []
+    this.gen = gen
+  }
+
+  private fmtOf(c: number): Fmt {
+    return this.shell.fmts?.[c] ?? this.shell.fmt
+  }
+
+  private state(r: number, c: number): PatchCell {
+    return this.draft.get(`${r},${c}`) ?? { r, c, v: this.shell.values[r]?.[c] ?? null, dirty: false, bad: null }
+  }
+
+  private put(cell: PatchCell): void {
+    if (cell.dirty) this.draft.set(`${cell.r},${cell.c}`, cell)
+    else this.draft.delete(`${cell.r},${cell.c}`)
+  }
+
+  private write(op: GridOp, clear: boolean): Step[] {
+    const out: Step[] = []
+    const values = op.values ?? [['']]
+    ;(op.rows ?? []).forEach((key, i) => {
+      const r = this.rowOf.get(key)
+      ;(op.cols ?? []).forEach((name, j) => {
+        const c = this.colOf.get(name)
+        if (r === undefined || c === undefined) return
+        const line = values[i % values.length] ?? []
+        const raw = clear ? '' : line[j % Math.max(line.length, 1)]
+        if (raw === null || raw === undefined) return
+        const template = this.shell.values[r]?.[c] ?? null
+        const parsed = parseInput(raw, this.fmtOf(c), template)
+        // glide 꼴 — 읽지 못한 글은 칸에 남기지 않는다(앞 값 그대로).
+        if (parsed.error && this.options.strict) return
+        const after: PatchCell = parsed.error
+          ? { r, c, v: null, dirty: true, bad: [parsed.text ?? String(raw), parsed.error] }
+          : { r, c, v: parsed.value, dirty: parsed.value !== template, bad: null }
+        if (!after.dirty) after.v = template
+        out.push({ r, c, before: this.state(r, c), after })
+      })
+    })
+    return out
+  }
+
+  async send(body: OpsBody): Promise<OpsReply> {
+    const patch = new Map<string, PatchCell>()
+    const last = this.seen.get(body.mount) ?? 0
+    let changed = false
+    for (const op of body.ops) {
+      const seq = Number(op.seq)
+      if (seq <= last) continue
+      this.seen.set(body.mount, Math.max(this.seen.get(body.mount) ?? 0, seq))
+      // 구워 바꾼 표 앞의 op(옛 세대)는 받지 않는다 — 줄 자리가 달라졌다.
+      if (op.gen !== undefined && op.gen !== this.gen) continue
+      let step: Step[] = []
+      if (op.op === 'write' || op.op === 'clear') {
+        step = this.write(op, op.op === 'clear')
+        if (step.length) {
+          this.undoStack.push(step)
+          this.redoStack = []
+        }
+        for (const cell of step) this.put(cell.after)
+      } else if (op.op === 'undo' || op.op === 'redo') {
+        const from = op.op === 'undo' ? this.undoStack : this.redoStack
+        const to = op.op === 'undo' ? this.redoStack : this.undoStack
+        const picked = from.pop()
+        if (picked) {
+          to.push(picked)
+          for (const cell of picked) this.put(op.op === 'undo' ? cell.before : cell.after)
+          step = picked.map((cell) => ({ ...cell, after: op.op === 'undo' ? cell.before : cell.after }))
+        }
+      }
+      for (const cell of step) {
+        patch.set(`${cell.r},${cell.c}`, cell.after)
+        changed = true
+      }
+    }
+    if (changed) this.rev += 1
+    let errors = 0
+    for (const cell of this.draft.values()) if (cell.bad) errors += 1
+    await Promise.resolve()
+    return {
+      acks: { [body.mount]: this.seen.get(body.mount) ?? 0 },
+      rev: this.rev,
+      gen: this.gen,
+      patch: Array.from(patch.values()),
+      full: null,
+      counts: { cells: this.draft.size, rows: 0, errors, undo: this.undoStack.length, redo: this.redoStack.length },
+      toasts: [],
+    }
+  }
+}
+
+/** 로컬 편집 표의 칸 하나 — 이름(값 칸 열쇠 · CSV 머리) · 머리 글 · 형식 · 머리 풍선(지금 column_config help). */
+export interface LocalColumn {
+  name: string
+  label?: string
+  fmt: Fmt
+  help?: string | null
+}
+
+export interface LocalTableSpec {
+  table: string
+  title: string
+  columns: readonly LocalColumn[]
+  rows: readonly (readonly CellValue[])[]
+  texts?: GridTexts
+  /** glide 꼴 거절 — 읽지 못한 글은 칸에 두지 않는다(기본 켬). */
+  strict?: boolean
+}
+
+/**
+ * 줄 수가 바뀌는 로컬 편집 표(지금 st.data_editor num_rows="dynamic" 짝). 저장소 · 보내기 장치는 한 번 짓고 줄을 더하고 지울 때
+ * 지금 보이는 값을 새 양식으로 구워 갈아 끼운다(같은 객체라 표 부품의 고른 칸 · 굴림이 남는다). 지운 줄 · 더한 줄은 되돌리기 이력에
+ * 들지 않는다(지금 data_editor 도 줄 지우기를 되돌리지 않는다).
+ */
+export class LocalTable {
+  readonly store: GridStore
+  readonly sender: OpSender
+  private readonly transport: LocalTransport
+  private readonly spec: LocalTableSpec
+  private serial = 0
+  private generation = 0
+
+  constructor(spec: LocalTableSpec) {
+    this.spec = spec
+    const shell = this.shellOf(spec.rows.map(() => this.nextKey()), spec.rows)
+    this.store = new GridStore(shell)
+    this.transport = new LocalTransport(shell, { gen: this.genName(), strict: spec.strict ?? true })
+    this.sender = new OpSender(this.store, this.transport, { rev: 0, gen: this.transport.gen, counts: NO_COUNTS })
+  }
+
+  private nextKey(): string {
+    this.serial += 1
+    return `L${this.serial}`
+  }
+
+  private genName(): string {
+    return `local-${this.generation}`
+  }
+
+  private shellOf(keys: readonly string[], rows: readonly (readonly CellValue[])[]): GridShell {
+    const { columns } = this.spec
+    return {
+      table: this.spec.table,
+      title: this.spec.title,
+      keyCols: [],
+      valueCols: columns.map((column) => column.name),
+      valueLabels: columns.map((column) => column.label ?? column.name),
+      fmt: columns[0]?.fmt ?? { kind: 'text' },
+      fmts: columns.map((column) => column.fmt),
+      valueHelps: columns.map((column) => column.help ?? null),
+      rows: rows.length,
+      keys: [...keys],
+      keyText: [],
+      values: rows.map((row) => columns.map((_column, c) => row[c] ?? null)),
+      ...(this.spec.texts ? { texts: this.spec.texts } : {}),
+    }
+  }
+
+  /** 칸 이름 차례. */
+  columns(): readonly LocalColumn[] {
+    return this.spec.columns
+  }
+
+  /** 지금 보이는 값(미리보기 · 초안 · 양식) — 줄 × 칸. 읽지 못한 칸(strict 를 끈 표만)은 적은 글. */
+  values(): CellValue[][] {
+    const { store } = this
+    const out: CellValue[][] = []
+    for (let r = 0; r < store.rows; r += 1) {
+      const line: CellValue[] = []
+      for (let vc = 0; vc < store.valueCount; vc += 1) {
+        const bad = store.badOf(r, vc)
+        line.push(bad ? bad.text : store.value(r, vc))
+      }
+      out.push(line)
+    }
+    return out
+  }
+
+  private rebuild(keys: readonly string[], rows: readonly (readonly CellValue[])[]): void {
+    this.generation += 1
+    const shell = this.shellOf(keys, rows)
+    this.store.replaceShell(shell)
+    this.transport.rebase(shell, this.genName())
+    this.sender.reset({ rev: 0, gen: this.transport.gen, counts: NO_COUNTS })
+  }
+
+  /** 표 끝에 빈 줄 하나 — 더한 줄의 자리(원본 줄 번호). */
+  addRow(): number {
+    const keys = [...this.store.shell.keys]
+    const rows = this.values()
+    keys.push(this.nextKey())
+    rows.push(this.spec.columns.map(() => null))
+    this.rebuild(keys, rows)
+    return rows.length - 1
+  }
+
+  /** 고른 줄(원본 줄 번호)을 지운다. */
+  deleteRows(picked: Iterable<number>): void {
+    const drop = new Set(picked)
+    if (!drop.size) return
+    const keys: string[] = []
+    const rows: CellValue[][] = []
+    this.values().forEach((row, r) => {
+      if (drop.has(r)) return
+      keys.push(this.store.shell.keys[r] ?? this.nextKey())
+      rows.push(row)
+    })
+    this.rebuild(keys, rows)
+  }
+
+  /** 줄을 통째로 갈아 끼운다(채우기 · 저장 뒤 다시 세우기). */
+  replace(rows: readonly (readonly CellValue[])[]): void {
+    this.rebuild(
+      rows.map(() => this.nextKey()),
+      rows,
+    )
+  }
+
+  /** CSV 글(지금 st.data_editor 막대 내려받기 — 머리 줄은 칸 이름, 쉼표 · 따옴표 · 줄바꿈이 든 칸은 따옴표로 싼다, 앞에 BOM). */
+  csv(shown?: readonly number[]): string {
+    const columns = this.spec.columns
+    const picked = shown ?? columns.map((_column, c) => c)
+    const cell = (value: CellValue): string => {
+      if (value === null || value === undefined) return ''
+      const text = String(value)
+      return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+    }
+    const head = picked.map((c) => cell(columns[c]?.name ?? '')).join(',')
+    const body = this.values().map((row) => picked.map((c) => cell(row[c] ?? null)).join(','))
+    return '﻿' + [head, ...body].map((line) => line + '\n').join('')
+  }
+}
+
+/** 폼 초안 보내기 자리를 단 저장소 · 보내기 장치(줄 수가 고정인 표 — HOME 설정 월별 표). */
+export function formSender(store: GridStore, shell: GridShell): OpSender {
+  return new OpSender(store, new LocalTransport(shell), { rev: 0, gen: 'form', counts: NO_COUNTS })
+}
