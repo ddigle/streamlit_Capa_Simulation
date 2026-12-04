@@ -388,6 +388,10 @@
   gap: 7px;
   align-items: center;
   width: 100%;
+  /* 공용 .st-expander-head 규칙(반박 B2 로 걷음)이 주던 값 — 이 판에서 재지 않은 Space 펼침은 앞 모습 그대로 둔다. */
+  min-height: 44px;
+  border-radius: var(--st-base-radius);
+  text-align: left;
   padding: 10.5px 14px;
   font-size: var(--st-widget-font);
   border: 0;
