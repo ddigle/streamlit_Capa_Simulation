@@ -31,6 +31,8 @@ export type WriteGate = () => Promise<string | null | undefined>
 
 let writeGate: WriteGate | null = null
 const seenExpired = new Set<string>()
+// 문을 지나는 쓰기의 차례 사슬 — 앞 쓰기가 망에 나간(또는 여기서 답한) 뒤 풀린다.
+let gateChain: Promise<void> = Promise.resolve()
 
 export function setWriteGate(gate: WriteGate): () => void {
   writeGate = gate
@@ -80,15 +82,30 @@ export function watchFetch(original: typeof fetch): typeof fetch {
     const lights = lightsRun(method, url)
     if (lights) writeStore.setState({ pending: writeStore.getState().pending + 1 })
     try {
+      let release: (() => void) | null = null
+      let pending: Promise<Response>
       if (writeGate && gated(method, url)) {
-        const before = new Set(seenExpired)
-        const expired = await writeGate()
-        if (expired && !before.has(expired)) {
-          seenExpired.add(expired)
-          if (carriesDraftId(url, init?.body)) return staleDraftAnswer()
+        // 문을 지나는 쓰기는 들어온 차례대로 내보낸다(앞 쓰기가 망에 나간 뒤 다음 쓰기) — 기다림마다 따로 깨어 차례가 뒤집히지 않게.
+        const previous = gateChain
+        gateChain = new Promise<void>((done) => {
+          release = done
+        })
+        try {
+          await previous
+          const before = new Set(seenExpired)
+          const expired = await writeGate()
+          if (expired && !before.has(expired)) {
+            seenExpired.add(expired)
+            if (carriesDraftId(url, init?.body)) return staleDraftAnswer()
+          }
+          pending = original(input, init)
+        } finally {
+          ;(release as (() => void) | null)?.()
         }
+      } else {
+        pending = original(input, init)
       }
-      const response = await original(input, init)
+      const response = await pending
       if (countsAsWrite(method, url)) writeStore.setState({ count: writeStore.getState().count + 1 })
       return response
     } finally {

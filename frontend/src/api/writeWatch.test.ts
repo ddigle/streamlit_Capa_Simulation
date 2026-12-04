@@ -79,4 +79,26 @@ describe('쓰기 지켜보기', () => {
     expect(network).toHaveBeenCalledTimes(4)
     release()
   })
+
+  it('문을 지나는 쓰기는 들어온 차례대로 망에 나간다(앞 기다림이 길어도 뒤 쓰기가 앞지르지 않음)', async () => {
+    const order: string[] = []
+    const network = vi.fn<typeof fetch>(async (input) => {
+      order.push(String(input))
+      return new Response('{}')
+    })
+    const wrapped = watchFetch(network)
+    const waits = [60, 0]
+    const release = setWriteGate(
+      () =>
+        new Promise((done) => {
+          window.setTimeout(() => done(undefined), waits.shift() ?? 0)
+        }),
+    )
+    await Promise.all([
+      wrapped('/api/v1/voc/posts/1', { method: 'POST', body: '{}' }),
+      wrapped('/api/v1/voc/posts/2', { method: 'POST', body: '{}' }),
+    ])
+    expect(order).toEqual(['/api/v1/voc/posts/1', '/api/v1/voc/posts/2'])
+    release()
+  })
 })
