@@ -2,7 +2,7 @@
 // 글은 부르는 화면이
 // 서버에서 받아 넘긴다(결정 4) — 이 파일은 글을 짓지 않는다. 조합(한글 입력기) 중인 칸에는 값을 다시 쓰지
 // 않는다(frontend 12-2).
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icon } from './Icon.tsx'
 import { Help as TipHelp } from './Tip.tsx'
 import './controls.css'
@@ -411,12 +411,20 @@ export function Heading(props: { icon?: string | null | undefined; text: string;
   )
 }
 
-/** 점선 자리 — 제목 한 줄과 표지 한 줄(지금 module_slot.slot_html). */
-export function Slot(props: { title: string; text?: string | undefined; minHeight: string; dataKey?: string | undefined }) {
+/** 점선 자리 — 제목 한 줄과 표지 한 줄(지금 module_slot.slot_html). 표지가 빈 글이어도 빈 줄 칸을 둔다(지금 자리는 늘
+ *  <span> 을 그려 제목 아래 칸 사이 8px 가 선다 — 「연결 대기」 자리 84px). 인쇄 높이는 자리마다(지금 print_min_height). */
+export function Slot(props: {
+  title: string
+  text?: string | undefined
+  minHeight: string
+  printMinHeight?: string | undefined
+  dataKey?: string | undefined
+}) {
+  const style = { minHeight: props.minHeight, '--st-slot-print-min-height': props.printMinHeight ?? '240px' } as CSSProperties
   return (
-    <section className="st-slot" aria-label={props.title} data-key={props.dataKey} style={{ minHeight: props.minHeight }}>
+    <section className="st-slot" aria-label={props.title} data-key={props.dataKey} style={style}>
       <strong>{props.title}</strong>
-      {props.text ? <span>{props.text}</span> : null}
+      <span>{props.text ?? ''}</span>
     </section>
   )
 }

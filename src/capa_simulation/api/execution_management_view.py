@@ -58,6 +58,9 @@ DASHBOARD_SLOT: Final = {
     "title": "이행 현황판 자리",
     "text": "부서별 Gap · A/Item 숫자 · 다음 판",
     "min_height": "140px",
+    # 인쇄 높이 — 지금 화면은 같은 140px 을 인쇄에도 준다
+    # (`print_min_height=DASHBOARD_SLOT_MIN_HEIGHT`).
+    "print_min_height": "140px",
 }
 
 

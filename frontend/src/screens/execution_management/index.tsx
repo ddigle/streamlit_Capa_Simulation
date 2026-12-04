@@ -21,7 +21,7 @@ type View = {
   subpages_heading: { icon: string; text: string; help: string }
   subpages: { screen: string; label: string; icon: string | null }[]
   columns: number
-  slot: { title: string; text: string; min_height: string } | null
+  slot: { title: string; text: string; min_height: string; print_min_height?: string } | null
   blocks: Blocks
   meta: Meta
 }
@@ -92,7 +92,7 @@ export default function ExecutionManagement() {
               ))}
             </div>
           </Box>
-          {view.slot ? <Slot title={view.slot.title} text={view.slot.text} minHeight={view.slot.min_height} dataKey="em-dashboard-slot" /> : null}
+          {view.slot ? <Slot title={view.slot.title} text={view.slot.text} minHeight={view.slot.min_height} printMinHeight={view.slot.print_min_height} dataKey="em-dashboard-slot" /> : null}
         </>
       ) : null}
     </div>

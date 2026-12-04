@@ -33,6 +33,8 @@ MODULE_SLOT: Final = {
     "title": "모듈 화면 자리",
     "text": "모듈 연결 대기",
     "min_height": "max(360px, calc(100vh - 270px))",
+    # 인쇄 높이 — 지금 `module_slot_html` 은 `slot_html` 의 처음 값(240px)을 쓴다.
+    "print_min_height": "240px",
 }
 HOME_LINK_LABEL: Final = "HOME 으로"
 
@@ -169,7 +171,12 @@ def payload(screen: str) -> dict[str, Any]:
         _PAGE_SOURCES[screen] if screen in _PAGE_SOURCES else _metric_source(screen)
     )
     tooltip = pending_tooltip(source, expects, more_help)
-    slot = {"title": f"{source} 연결 대기", "text": "", "min_height": PENDING_SLOT_MIN_HEIGHT}
+    slot = {
+        "title": f"{source} 연결 대기",
+        "text": "",
+        "min_height": PENDING_SLOT_MIN_HEIGHT,
+        "print_min_height": PENDING_SLOT_MIN_HEIGHT,
+    }
     return {
         "screen": screen,
         "title": title,

@@ -416,6 +416,8 @@
   color: var(--capa-text-muted);
   text-align: center;
   font-size: var(--st-font-sizes-md);
+  /* 지금 자리 글 줄 높이(Streamlit 본문 1.6) — 제목 23.5px · 표지 22.4px. */
+  line-height: 1.6;
 }
 .st-slot strong {
   color: var(--capa-text);
@@ -434,7 +436,7 @@
 }
 @media print {
   .st-slot {
-    min-height: 240px !important;
+    min-height: var(--st-slot-print-min-height, 240px) !important;
   }
 }
 

@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import ast
+import inspect
 import json
 import threading
 from pathlib import Path
@@ -193,6 +194,7 @@ def test_execution_management_texts_are_the_page_constants() -> None:
         "title": constants["DASHBOARD_SLOT_TITLE"],
         "text": constants["DASHBOARD_SLOT_TEXT"],
         "min_height": constants["DASHBOARD_SLOT_MIN_HEIGHT"],
+        "print_min_height": constants["DASHBOARD_SLOT_MIN_HEIGHT"],
     }
     assert execution_management_view.COLUMNS_PER_ROW == constants["COLUMNS_PER_ROW"]
     literals = _strings(tree)
@@ -211,6 +213,9 @@ def test_module_texts_are_the_page_constants() -> None:
         "title": module_slot.MODULE_SLOT_TITLE,
         "text": module_slot.MODULE_SLOT_TEXT,
         "min_height": module_slot.MODULE_SLOT_MIN_HEIGHT,
+        "print_min_height": inspect.signature(module_slot.slot_html)
+        .parameters["print_min_height"]
+        .default,
     }
 
 
@@ -301,6 +306,10 @@ def test_pending_payload_matches_the_current_placeholder(
     assert seen["heading"] == f"#### :material/pending: {data['heading']['text']}"
     assert seen["help"] == data["heading"]["help"]
     assert f"<strong>{data['slot']['title']}</strong>" in seen["html"]
+    # 점선 자리 높이 · 인쇄 높이도 지금 자리 그대로(`render_pending_source` 의 `slot_html` 인자).
+    assert f"min-height:{data['slot']['min_height']};" in seen["html"]
+    printed = data["slot"]["print_min_height"]
+    assert f"@media print{{.pending-source-slot{{min-height:{printed}}}}}" in seen["html"]
 
 
 # --------------------------------------------------------------------------- 창구

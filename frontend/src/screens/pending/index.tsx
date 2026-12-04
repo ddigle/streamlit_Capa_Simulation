@@ -8,7 +8,7 @@ import { SHELL_TEXT } from '../../text/shell.ts'
 import { Alert, Heading, Slot } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 
-type Slotted = { title: string; text: string; min_height: string }
+type Slotted = { title: string; text: string; min_height: string; print_min_height?: string }
 type PendingView = {
   screen: string
   title: string
@@ -67,6 +67,7 @@ export function PendingScreen(props: { screen: string }) {
           title={view.slot.title}
           text={view.slot.text}
           minHeight={view.slot.min_height}
+          printMinHeight={view.slot.print_min_height}
           dataKey={view.kind === 'module_slot' ? 'pp-module-slot' : 'pending-source-slot'}
         />
       ) : null}
