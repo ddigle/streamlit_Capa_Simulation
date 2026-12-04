@@ -3,15 +3,11 @@
 // 글(라벨 · 풍선)은 모두 서버 덩이에서 온다(결정 4).
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
+import { Help as TipHelp } from '../../ui/Tip.tsx'
 
-/** 라벨 끝 ⓘ — 마우스 · 키보드로 연다(지금 위젯 help 풍선). */
+/** 라벨 끝 ⓘ — 마우스 1초 · 초점 0.8초에 연다(지금 위젯 help 풍선 — 공용 풍선 부품: Streamlit 풍선 모습 · Esc 닫힘). 표지 자리 · 크기는 이 화면 꼴. */
 export function Help(props: { text: string | null | undefined; label?: string }) {
-  if (!props.text) return null
-  return (
-    <button type="button" className="cs-help" aria-label={props.text} data-tip={props.text}>
-      <Icon name="help" />
-    </button>
-  )
+  return <TipHelp text={props.text} label={props.label} markdown={false} buttonClassName="cs-help" />
 }
 
 /** 캡션 한 줄 — `**굵게**` · `:material/이름:` · 마크다운 막음(`\(`)만 푼다(지금 st.caption 의 그 몫). */
@@ -108,26 +104,23 @@ export function Segmented(props: {
   help?: string | null | undefined
   options: readonly Option<string>[]
   value: string
-  locked?: Readonly<Record<string, string>> | undefined
+  /** 잠긴 줄(지금 st.segmented_control(disabled=True) — 단추마다 풍선 없이 잠김, 뜻은 이름 곁 ⓘ). */
+  disabled?: boolean | undefined
   onChange: (value: string) => void
 }) {
   return (
     <div className="cs-segmented-row" data-key={props.name}>
-      <fieldset className="cs-segmented">
+      <fieldset className="cs-segmented" disabled={props.disabled}>
         <legend className="capa-sr-only">{props.label}</legend>
         {props.options.map((option) => {
-          const reason = props.locked?.[option.value]
           return (
             <button
               key={option.value}
               type="button"
               aria-pressed={props.value === option.value}
-              aria-disabled={reason ? true : undefined}
-              data-tip={reason}
-              title={reason}
               className="cs-segment"
               onClick={() => {
-                if (!reason && option.value !== props.value) props.onChange(option.value)
+                if (!props.disabled && option.value !== props.value) props.onChange(option.value)
               }}
             >
               {option.text}

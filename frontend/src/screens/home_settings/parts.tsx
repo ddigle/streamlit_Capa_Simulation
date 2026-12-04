@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useId, useState, type ReactNode } from 'react'
 import { createStore, useStore } from 'zustand'
 import { Icon } from '../../ui/Icon.tsx'
+import { Tipped as SharedTipped, Help as TipHelp } from '../../ui/Tip.tsx'
 import { afterSave, refusalText, send, type SaveAnswer } from './api.ts'
 
 export type Notice = { kind: 'success' | 'info' | 'error' | 'warning'; text: string } | null
@@ -38,33 +39,19 @@ export function Heading(props: { icon: string; title: string; caption?: string |
   )
 }
 
-/** 풍선 — 마우스를 올리거나 키보드로 닿으면 글이 선다(UI-INP-07 — 꺼진 단추의 까닭도 이 꼴). 지금 Streamlit help 의 「?」 자리. */
+/** 풍선 — 「?」 에 마우스 1초 · 초점 0.8초에 글이 선다(지금 Streamlit help — 공용 풍선 부품: Streamlit 풍선 모습 · Esc 닫힘). 표지 꼴은 이 화면 것. */
 export function HelpTip(props: { text: string; label?: string | undefined }) {
-  const id = useId()
-  return (
-    <button type="button" className="hs-help" aria-label={props.label ?? '도움말'} aria-describedby={id}>
-      <Icon name="help" />
-      <span role="tooltip" id={id} className="hs-tip">
-        {props.text}
-      </span>
-    </button>
-  )
+  return <TipHelp text={props.text} label={props.label} markdown={false} buttonClassName="hs-help" />
 }
 
 /** 풍선을 단 단추 감싸개 — 꺼진 단추는 마우스 사건도 키보드 초점도 받지 않으므로 바깥 칸이 풍선을 든다. 꺼진 단추면 감싸개가
- *  Tab 차례에 들어 키보드로도 까닭 풍선이 선다(설계 규칙 UI-INP-07 — 지금 Streamlit 꺼진 단추 help 풍선의 키보드 몫). */
+ *  Tab 차례에 들어 키보드로도 까닭 풍선이 선다(설계 규칙 UI-INP-07 — 지금 Streamlit 꺼진 단추 help 풍선의 키보드 몫 · 공용 풍선 부품). */
 export function Tipped(props: { tip: string | null | undefined; disabled?: boolean | undefined; children: ReactNode }) {
-  const id = useId()
   if (!props.tip) return <>{props.children}</>
   return (
-    // 꺼진 단추는 초점을 받지 않아 감싸개가 Tab 차례에 든다 — 까닭 풍선을 키보드로 여는 자리(단추 자체는 disabled 그대로).
-    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-    <span className="hs-tipped" tabIndex={props.disabled ? 0 : -1} aria-describedby={id} data-disabled={props.disabled || undefined}>
+    <SharedTipped text={props.tip} className="hs-tipped" focusable={props.disabled}>
       {props.children}
-      <span role="tooltip" id={id} className="hs-tip">
-        {props.tip}
-      </span>
-    </span>
+    </SharedTipped>
   )
 }
 

@@ -65,38 +65,6 @@
   cursor: help;
   line-height: 1;
 }
-.pcd-tip {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 50%;
-  z-index: 40;
-  display: none;
-  width: max-content;
-  max-width: 320px;
-  padding: 8px 10px;
-  transform: translateX(-50%);
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: 6px;
-  background: var(--capa-surface);
-  color: var(--capa-text);
-  font-size: 12.5px;
-  font-weight: 400;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  box-shadow: 0 4px 16px var(--capa-nav-shadow);
-  pointer-events: none;
-}
-.pcd-help:hover .pcd-tip,
-.pcd-help:focus-within .pcd-tip {
-  display: block;
-}
-/* 마우스는 앱 전체 풍선 지연(--capa-tip-delay, 1초) 뒤, 초점은 0.2초 이르게 뜬다 — 지금 Streamlit 도움말 풍선(UI-NAV-04 · ui/tip.css). */
-.pcd-help:hover .pcd-tip {
-  animation: capa-tip-in 120ms ease-in var(--capa-tip-delay, 1000ms) both;
-}
-.pcd-help:focus-within .pcd-tip {
-  animation: capa-tip-in 120ms ease-in calc(var(--capa-tip-delay, 1000ms) - 200ms) both;
-}
 .pcd-badge {
   display: inline-block;
   padding: 0 5px;

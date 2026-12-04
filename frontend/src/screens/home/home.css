@@ -533,8 +533,9 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
   pointer-events: none;
-  /* 마우스를 1초 올린 뒤 뜬다(앱 전체 풍선 지연 — UI-NAV-04 · ui/tip.css · 지금 process_picker). */
-  animation: capa-tip-in 120ms ease-in var(--capa-tip-delay, 1000ms) both;
+  /* 마우스를 1초 올린 뒤 뜬다(앱 전체 풍선 지연 — UI-NAV-04). 지금 process_picker 의 제 풍선 그대로(Streamlit 풍선이 아니다 — 다시 그려져도
+     남지 않는 :hover, 초점 · Esc 와 무관, 나타남 0.12초 ease-out). */
+  animation: capa-tip-in 120ms ease-out var(--capa-tip-delay, 1000ms) both;
 }
 .capa-home-radio {
   display: grid;

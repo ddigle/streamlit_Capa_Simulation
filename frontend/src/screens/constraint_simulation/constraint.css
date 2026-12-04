@@ -56,47 +56,6 @@
 .cs-help .capa-icon {
   font-size: 16px;
 }
-.cs-help::after,
-.cs-segment[data-tip]::after {
-  content: attr(data-tip);
-  position: absolute;
-  z-index: 30;
-  top: calc(100% + 6px);
-  left: -8px;
-  display: none;
-  width: max-content;
-  max-width: min(320px, 70vw);
-  padding: 8px 10px;
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: 6px;
-  background: var(--capa-surface);
-  box-shadow: 0 6px 18px var(--capa-nav-shadow);
-  color: var(--capa-text);
-  font-size: 12.5px;
-  font-weight: 400;
-  line-height: 1.5;
-  text-align: left;
-  white-space: pre-line;
-}
-.capa-card .cs-help::after {
-  right: -8px;
-  left: auto;
-}
-.cs-help:hover::after,
-.cs-help:focus-visible::after,
-.cs-segment[data-tip]:hover::after,
-.cs-segment[data-tip]:focus-visible::after {
-  display: block;
-}
-/* 마우스는 앱 전체 풍선 지연(--capa-tip-delay, 1초) 뒤, 초점은 0.2초 이르게 뜬다 — 지금 Streamlit 도움말 풍선(UI-NAV-04 · ui/tip.css). */
-.cs-help:hover::after,
-.cs-segment[data-tip]:hover::after {
-  animation: capa-tip-in 120ms ease-in var(--capa-tip-delay, 1000ms) both;
-}
-.cs-help:focus-visible::after,
-.cs-segment[data-tip]:focus-visible::after {
-  animation: capa-tip-in 120ms ease-in calc(var(--capa-tip-delay, 1000ms) - 200ms) both;
-}
 .cs-help:focus-visible {
   border-radius: 4px;
   outline: 2px solid var(--capa-accent);
@@ -313,7 +272,8 @@
   background: var(--capa-segment-checked-background);
   color: var(--capa-accent);
 }
-.cs-segment[aria-disabled='true'] {
+/* 잠긴 줄(st.segmented_control(disabled=True)) — 단추마다 풍선 없이 흐린 글 · 막힌 커서. */
+.cs-segment:disabled {
   color: var(--capa-text-muted);
   cursor: not-allowed;
 }

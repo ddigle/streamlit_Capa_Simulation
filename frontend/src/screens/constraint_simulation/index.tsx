@@ -734,11 +734,7 @@ function ScheduleCard(props: { card: Card; update: (patch: Patch) => void }) {
             label={card.s_objective.label}
             options={card.s_objective.options}
             value={card.s_objective.value}
-            locked={
-              card.s_objective.disabled
-                ? Object.fromEntries(card.s_objective.options.map((option) => [option.value, '기한을 고르면 씁니다.']))
-                : undefined
-            }
+            disabled={card.s_objective.disabled}
             onChange={(value) => update({ sObjective: value === 'even' ? 'even' : 'earliest' })}
           />
         </div>

@@ -76,55 +76,43 @@ def test_the_two_old_tooltip_parts_are_callers_of_the_one_part() -> None:
         )
 
 
-_SCREEN_TIPS = (
+# 화면 CSS 에 손으로 지은 풍선이 있던 자리 — 모두 공용 풍선 부품(ui/Tip.tsx — Streamlit 풍선 모습 ·
+# Esc 닫힘 · 한 번에 하나 · 따뜻한 풍선)을 부른다. HOME 공정 단추는 지금 앱도 제 :hover 풍선
+# (process_picker)이라 그 꼴로 남는다.
+_SCREEN_TIP_SOURCES = (
+    ("process_capa_detail/Controls.tsx", "process_capa_detail/process_capa_detail.css", "pcd-tip"),
     (
-        "process_capa_detail/process_capa_detail.css",
-        ".pcd-help:hover .pcd-tip {",
-        ".pcd-help:focus-within .pcd-tip {",
-    ),
-    (
+        "standard_target_capa/widgets.tsx",
         "standard_target_capa/standard_target.css",
-        ".stc-reason:hover .stc-help-bubble {",
-        ".stc-reason:focus-within .stc-help-bubble {",
+        "stc-help-bubble",
     ),
-    (
-        "home_settings/settings.css",
-        ".hs-tipped:hover .hs-tip {",
-        ".hs-tipped:focus-within .hs-tip {",
-    ),
-    (
-        "constraint_simulation/constraint.css",
-        ".cs-segment[data-tip]:hover::after {",
-        ".cs-segment[data-tip]:focus-visible::after {",
-    ),
+    ("home_settings/parts.tsx", "home_settings/settings.css", "hs-tip"),
+    ("constraint_simulation/widgets.tsx", "constraint_simulation/constraint.css", "data-tip"),
 )
 
 
+@pytest.mark.parametrize(("source", "css", "old"), _SCREEN_TIP_SOURCES)
+def test_screen_tooltips_are_the_shared_tip_part_not_hand_css(
+    source: str, css: str, old: str
+) -> None:
+    name = re.compile(rf"(?<![\w-]){re.escape(old)}(?![\w-])")
+    code = _read(SCREENS / source)
+    assert "from '../../ui/Tip.tsx'" in code
+    assert 'role="tooltip"' not in code and not name.search(code)
+    sheet = _read(SCREENS / css)
+    assert not name.search(sheet)
+    assert tip_delay.TIP_KEYFRAMES not in sheet and tip_delay.TIP_DELAY_VARIABLE not in sheet
+
+
 def _rule(css: str, head: str) -> str:
-    """머리 줄이 `head` 인 마지막 규칙의 몸 — 같은 고르개가 앞의 「보임」 규칙 묶음에도
-    끼어 있다."""
+    """머리 줄이 `head` 인 마지막 규칙의 몸."""
     start = css.rindex("\n" + head) + 1
     return css[start : css.index("}", start)]
-
-
-@pytest.mark.parametrize(("name", "mouse_head", "focus_head"), _SCREEN_TIPS)
-def test_screen_tooltips_wait_the_app_delay_for_the_mouse_and_less_the_lead_for_focus(
-    name: str, mouse_head: str, focus_head: str
-) -> None:
-    css = _read(SCREENS / name)
-    fade = f"{tip_delay.TIP_KEYFRAMES} {tip_delay.TIP_FADE_MS}ms ease-in"
-    assert f"animation: {fade} var({tip_delay.TIP_DELAY_VARIABLE}, {DELAY}ms) both;" in _rule(
-        css, mouse_head
-    )
-    lead = tip_delay.STREAMLIT_TIP_OPEN_MS
-    focus_delay = f"calc(var({tip_delay.TIP_DELAY_VARIABLE}, {DELAY}ms) - {lead}ms)"
-    assert f"animation: {fade} {focus_delay} both;" in _rule(css, focus_head)
-    # 마우스 규칙이 초점 규칙보다 앞 — 둘 다 걸리면(올린 채 초점) 초점 시각이 이긴다.
-    assert css.rindex("\n" + mouse_head) < css.rindex("\n" + focus_head)
 
 
 def test_the_home_process_tile_tooltip_waits_the_app_delay() -> None:
     css = _read(SCREENS / "home" / "home.css")
     rule = _rule(css, ".capa-home-tile:hover::after {")
-    fade = f"{tip_delay.TIP_KEYFRAMES} {tip_delay.TIP_FADE_MS}ms ease-in"
+    # 지금 process_picker 의 제 풍선 — 나타남 0.12초 ease-out.
+    fade = f"{tip_delay.TIP_KEYFRAMES} {tip_delay.TIP_FADE_MS}ms ease-out"
     assert f"animation: {fade} var({tip_delay.TIP_DELAY_VARIABLE}, {DELAY}ms) both;" in rule

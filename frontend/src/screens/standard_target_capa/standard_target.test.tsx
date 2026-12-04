@@ -78,7 +78,10 @@ describe('부품', () => {
         onChange={() => undefined}
       />,
     )
-    expect(screen.getByRole('tooltip').textContent).toBe('Weeknum 칸을 먼저 고릅니다.')
+    // 공용 풍선 부품 — 기다리는 동안 숨은 풍선(hidden)에 글이 있고 감싼 칸이 그 풍선을 가리킨다.
+    const tooltip = screen.getByRole('tooltip', { hidden: true })
+    expect(tooltip.textContent).toBe('Weeknum 칸을 먼저 고릅니다.')
+    expect(document.querySelector(`[aria-describedby="${tooltip.id}"]`)).not.toBeNull()
     expect((screen.getByLabelText('공정') as HTMLSelectElement).disabled).toBe(true)
   })
 

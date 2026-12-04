@@ -158,45 +158,6 @@
 .stc-help-mark .capa-icon {
   font-size: 16px;
 }
-.stc-help-bubble {
-  position: absolute;
-  z-index: 30;
-  top: calc(100% + 6px);
-  left: 50%;
-  width: max-content;
-  max-width: min(320px, 70vw);
-  padding: 8px 10px;
-  border-radius: 6px;
-  background: var(--capa-text);
-  color: var(--capa-surface);
-  font-size: 13px;
-  line-height: 1.5;
-  white-space: normal;
-  transform: translateX(-50%);
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity 120ms;
-  pointer-events: none;
-}
-.stc-help:hover .stc-help-bubble,
-.stc-help:focus-within .stc-help-bubble,
-.stc-reason:hover .stc-help-bubble,
-.stc-reason:focus .stc-help-bubble,
-.stc-reason:focus-within .stc-help-bubble {
-  visibility: visible;
-  opacity: 1;
-}
-/* 마우스는 앱 전체 풍선 지연(--capa-tip-delay, 1초) 뒤, 초점은 0.2초 이르게 뜬다 — 지금 Streamlit 도움말 풍선(UI-NAV-04 · ui/tip.css). */
-.stc-help:hover .stc-help-bubble,
-.stc-reason:hover .stc-help-bubble {
-  animation: capa-tip-in 120ms ease-in var(--capa-tip-delay, 1000ms) both;
-}
-.stc-help:focus-within .stc-help-bubble,
-.stc-reason:focus .stc-help-bubble,
-.stc-reason:focus-within .stc-help-bubble {
-  animation: capa-tip-in 120ms ease-in calc(var(--capa-tip-delay, 1000ms) - 200ms) both;
-}
-
 /* ---------------------------------------------------------------- 카드 안 칸(조건 카드) */
 .stc-card {
   display: grid;

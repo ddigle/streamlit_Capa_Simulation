@@ -5,36 +5,25 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
+import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 import type { Option } from './api.ts'
 
-/** 풍선 — 「?」 표지에 마우스를 올리거나 키보드로 닿으면 글이 선다(지금 위젯 help · 잠근 칸 까닭). */
+/** 풍선 — 「?」 표지에 마우스 1초 · 초점 0.8초에 글이 선다(지금 위젯 help — 공용 풍선 부품: Streamlit 풍선 모습 · Esc 닫힘). 표지 꼴은 이 화면 것. */
 export function HelpTip(props: { text: string; testId?: string }) {
-  const id = useId()
   return (
     <span className="stc-help" data-testid={props.testId}>
-      <button type="button" className="stc-help-mark" aria-describedby={id} aria-label={props.text}>
-        <Icon name="help" />
-      </button>
-      <span role="tooltip" id={id} className="stc-help-bubble">
-        {props.text}
-      </span>
+      <TipHelp text={props.text} markdown={false} buttonClassName="stc-help-mark" />
     </span>
   )
 }
 
-/** 꺼진 단추 · 칸에 까닭 풍선 — 꺼진 요소는 포커스를 받지 않으므로 감싼 칸이 키보드 자리를 갖는다(UI-INP-07). */
+/** 꺼진 단추 · 칸에 까닭 풍선 — 꺼진 요소는 포커스를 받지 않으므로 감싼 칸이 키보드 자리를 갖는다(UI-INP-07 — 공용 풍선 부품). */
 export function WithReason(props: { reason: string | null | undefined; children: ReactNode }) {
-  const id = useId()
   if (!props.reason) return <>{props.children}</>
   return (
-    // 꺼진 단추는 포커스를 받지 않아 감싼 칸이 키보드 자리를 갖고 그 까닭을 읽힌다(풍선 — UI-INP-07).
-    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-    <span className="stc-reason" tabIndex={0} aria-describedby={id}>
+    <Tipped text={props.reason} className="stc-reason" focusable>
       {props.children}
-      <span role="tooltip" id={id} className="stc-help-bubble">
-        {props.reason}
-      </span>
-    </span>
+    </Tipped>
   )
 }
 
