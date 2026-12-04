@@ -318,7 +318,7 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "같은 함수 · 9차 p-admin-scen: 두 앱 장면(검사 전 저장본 — 「산출 결과 › 확보율」 사용자지정 공정 값이 대소문자만 다른 두 줄, 도구 prep_order_db.py broken · worklog react-trial/w9-p-admin-scen/out/admin-broken-s6.json): 「라인 그룹」 줄이 원본 이름 차례(AVI · Acoustic … · Wafer Sorter · X-Ray — 새 앱은 같은 차례의 표시명) · 「데이터 Error」 마크 0 · AD-07 없음 두 앱 같음. 지원하지 않는 정렬방식 갈래는 저장소 초기화 검증에 걸려 두 앱 모두 기동 실패 판(지금 「데이터를 열 수 없습니다」 · 새 서버 500 — 장면 밖)",
+   "evidence": "같은 함수 · 9차 p-admin-scen: 두 앱 장면(검사 전 저장본 — 「산출 결과 › 확보율」 사용자지정 공정 값이 대소문자만 다른 두 줄, 도구 prep_order_db.py broken · worklog react-trial/w9-p-admin-scen/out/admin-broken-clean.json): 「라인 그룹」 줄이 원본 이름 차례(AVI · Acoustic … · Wafer Sorter · X-Ray — 새 앱은 같은 차례의 표시명) · 「데이터 Error」 마크 0 · AD-07 없음 두 앱 같음. 지원하지 않는 정렬방식 갈래는 저장소 초기화 검증에 걸려 두 앱 모두 기동 실패 판(지금 「데이터를 열 수 없습니다」 · 새 서버 500 — 장면 밖)",
    "id": "test_admin_area_page::test_a_broken_display_order_leaves_the_process_group_rows_in_name_order",
    "confidence": "중",
    "verdict": "통과",
@@ -1650,7 +1650,7 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "지문 · 9차 p-admin-scen: 두 앱 장면(검사 전 저장본 — 「부하량 › 계획」 · 「부하량 › 환산」 에 WF 구분 사용자지정 Top · TOP, 도구 prep_order_db.py clash · worklog react-trial/w9-p-admin-scen/out/admin-clash-s2.json · clashfix-save0-s6.json · 390 어둠 admin-clash-nd-s5.json): 탭이 열리고 내려받기 서고 자리에는 경고 없음 · AD-05 알림창 짧은 글 「표시순서 분류값 2건이 대소문자 · 공백만 달라 겹칩니다 — …」 · Alarm 전문 「고칠 범위: 부하량 › 계획, 부하량 › 환산. 범위마다 따로 고칠 수 있습니다 …」 두 앱 같음, 고치지 않고 저장하면 막히고 그 자리에 「… 부하량 › 환산 › WF 구분: Top · TOP」(아이콘 없는 경고 상자 · 겹친 값 줄 안 코드) 두 앱 같음(고치기 전 새 앱은 error 아이콘 · 백틱 글자 — 고침 ff50a6b37)",
+   "evidence": "지문 · 9차 p-admin-scen: 두 앱 장면(검사 전 저장본 — 「부하량 › 계획」 · 「부하량 › 환산」 에 WF 구분 사용자지정 Top · TOP, 도구 prep_order_db.py clash · worklog react-trial/w9-p-admin-scen/out/admin-clash-s2.json · clashfix-save0-clean.json · 390 어둠 admin-clash-nd-s5.json): 탭이 열리고 내려받기 서고 자리에는 경고 없음 · AD-05 알림창 짧은 글 「표시순서 분류값 2건이 대소문자 · 공백만 달라 겹칩니다 — …」 · Alarm 전문 「고칠 범위: 부하량 › 계획, 부하량 › 환산. 범위마다 따로 고칠 수 있습니다 …」 두 앱 같음, 고치지 않고 저장하면 막히고 그 자리에 「… 부하량 › 환산 › WF 구분: Top · TOP」(아이콘 없는 경고 상자 · 겹친 값 줄 안 코드) 두 앱 같음(고치기 전 새 앱은 error 아이콘 · 백틱 글자 — 고침 ff50a6b37)",
    "id": "test_display_order_management::test_a_stored_case_clash_opens_the_tab_with_a_warning",
    "confidence": "상",
    "verdict": "통과",
@@ -1704,11 +1704,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "지문 · 9차 p-admin-scen: 새 앱 장면(worklog react-trial/w9-p-admin-scen/out/clashfix-fix-new.json): 두 범위를 차례로 고쳐 마지막 겹침까지 저장 → AD-05 해소 표지(active 거짓) · 저장 단추(318,214) · 편집표(318,263) 자리가 고치기 전과 같음. 지금 앱 장면(clashfix-fix-s6c.json · clashfix-fix-cur.json): 범위를 고쳐 저장해도 AD-05 는 자리에 칸을 두지 않아 저장 단추(332,215) · 편집표(332,264) 그대로 — 마지막 겹침 저장은 도구의 glide 칸 고침이 두 번째 범위에서 들지 않아 세우지 못함(지금 앱 AppTest 시험이 지킴)",
+   "evidence": "지문 · 9차 p-admin-scen: 두 앱 장면(한 범위 겹침 저장본 — 「부하량 › 계획」 WF 구분 Top · TOP, 도구 prep_order_db.py clash1 · worklog react-trial/w9-p-admin-scen/out/clashfix-last.json): 직접 편집으로 마지막 겹침을 고쳐 저장 → 저장됨(지금 앱 공용 버전 v3 · 알림창 「표시순서를 모든 시나리오의 공용 설정으로 저장했습니다.」, 새 앱 AD-05 해소 표지) · 저장 단추(지금 332,215 · 새 앱 318,214) · 편집표(332,264 · 318,263) 자리가 고치기 전과 같음 두 앱 같음(두 범위 겹침에서 차례로 고친 새 앱 장면 clashfix-fix-new.json 도 같음)",
    "id": "test_display_order_management::test_fixing_the_last_clash_moves_no_editor",
-   "confidence": "중",
+   "confidence": "상",
    "verdict": "통과",
-   "note": "겹침 알림은 자리 밖(Alarm)이라 마지막 겹침을 고쳐도 저장 줄 · 편집표 자리가 그대로 — 새 앱 끝까지 · 지금 앱 한 범위까지 장면",
+   "note": "겹침 알림은 자리 밖(Alarm)이라 마지막 겹침을 고쳐 알림이 해소돼도 저장 줄 · 편집표 자리가 그대로 — 두 앱 같음",
    "sentence": "겹침은 상태 알림(`AD-05`)이라 본문에 칸을 두지 않는다 — 직접 편집으로 마지막 겹침을 고쳐 저장하면 다음 회차에 알림이 해소돼도 아래 저장 단추·편집표의 자리가 그대로다."
   },
   {
