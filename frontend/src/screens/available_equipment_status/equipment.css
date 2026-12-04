@@ -603,3 +603,17 @@
 .eq-cutoff-view > .capa-button {
   justify-self: start;
 }
+
+/* 첫 데이터 안내(지금 first_action — 탭 줄 위: primary 단추, 줄마다 가로 칸 vertical_alignment center · gap medium) */
+.eq-first-data {
+  display: grid;
+  justify-items: start;
+  gap: var(--st-gap, 1rem);
+  margin-bottom: var(--st-gap, 1rem);
+}
+.eq-first-data-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}

@@ -645,6 +645,47 @@ def picker_texts() -> dict[str, str]:
     return {"title": FIELD_LABEL, "icon": "filter_alt", **PICKER_TEXTS}
 
 
+# 첫 데이터 안내 단추의 풍선 — 지금 app_pages/available_equipment_status.FIRST_DATA_HELP(같은 글 — 시험이
+# 페이지 상수와 맞댄다).
+FIRST_DATA_HELP: Final = (
+    "처음 쓰는 화면입니다 — 설비 마스터를 「엑셀·CSV로 한꺼번에」 팝업에 붙여넣어 편집본에 "
+    "넣고, 설비 마스터 탭 「저장 전 변경」 에서 리비전을 저장하면 첫 데이터가 섭니다."
+)
+FIRST_DATA_LABEL: Final = "설비 데이터 입력"
+FIRST_DATA_ROW_ACTION: Final = "설비 마스터 탭에서 붙여넣기"
+
+
+def first_data_block(opened: Opened) -> dict[str, Any] | None:
+    """저장된 설비 데이터가 없는 회차의 Main 머리 안내 — 지금 페이지 first_action(「설비 데이터 입력」
+    primary 단추 + 풍선, 설비 · Space 저장 등급만)과 `_render_first_data_checklist`(설비 마스터 ·
+    비가동 일정 · 공정별 Cut-off 건수 줄 — 앞 둘에 「설비 마스터 탭에서 붙여넣기」 단추, 저장 등급만).
+    저장본이 있으면 None."""
+    if opened.session.snapshot is not None:
+        return None
+    from capa_simulation.auth import grades
+    from capa_simulation.persistence.equipment_cache import load_process_cutoff
+
+    can_import = grades.allowed("equipment.save")
+    counts = (0, 0, len(load_process_cutoff(opened.equipment_db)))
+    titles = ("설비 마스터", "비가동 일정", "공정별 Cut-off")
+    return {
+        "button": (
+            {"label": FIRST_DATA_LABEL, "icon": "add", "help": FIRST_DATA_HELP}
+            if can_import
+            else None
+        ),
+        "rows": [
+            {
+                "mark": "✓" if count else "✗",
+                "title": title,
+                "count": f"{count:,}건",
+                "action": FIRST_DATA_ROW_ACTION if can_import and index < 2 else None,
+            }
+            for index, (title, count) in enumerate(zip(titles, counts, strict=True))
+        ],
+    }
+
+
 def period_limits(start: date, end: date, today: date) -> list[str]:
     """조회일 범위 칸(지금 `date_range_field` — min · max 없음)이 고를 수 있는 범위 — 오늘 앞뒤 십 년,
     값이 그 밖이면 값까지(지금 `date_panel._limits`)."""
@@ -738,6 +779,9 @@ def explore_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[
     from capa_simulation.api import equipment_explore_views as more
 
     card.update(more.card_parts(opened.today))
+    first_data = first_data_block(opened)
+    if first_data is not None:
+        out[f"{SUMMARY}/first_data"] = first_data
     if start > end:
         out[f"{SUMMARY}/error"] = {"items": [PERIOD_ERROR]}
         return out

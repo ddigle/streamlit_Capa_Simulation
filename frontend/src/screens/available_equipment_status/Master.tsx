@@ -27,6 +27,7 @@ import { Baseline } from './Baseline.tsx'
 import { Segmented } from './controls.tsx'
 import { DataMenu } from './DataMenu.tsx'
 import { DowntimeTable } from './DowntimeTable.tsx'
+import { IMPORT_ASK } from './FirstData.tsx'
 import { ImportDialog } from './ImportDialog.tsx'
 import { Loader, type LoadBody } from './Loader.tsx'
 import { MasterChanges } from './MasterChanges.tsx'
@@ -159,6 +160,8 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   const [tableDirty, setTableDirty] = useState(false)
   const [tableEpoch, setTableEpoch] = useState(0)
   const [importOpen, setImportOpen] = useState(false)
+  // Main 첫 데이터 안내 단추가 청한 「엑셀·CSV로 한꺼번에」 팝업(지금 _open_master_import — 탭 ① 로 가 같은 팝업). 닫으면 걷는다.
+  const [importAsk, setImportAsk] = useScreenValue(SCREEN, IMPORT_ASK, false)
   // 표에서 줄을 고른 동안 — 불러오기 줄 · 메뉴를 숨기고 고른 줄 띠가 그 자리에 선다(지금 html[data-emg-sel]).
   const [selecting, setSelecting] = useState(false)
   const flushTable = useRef<(() => Unapplied | null) | null>(null)
@@ -717,7 +720,15 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
       <MasterFrame left={left} sides={sides} side={shownSide} onSide={chooseSide} folded={folded} onFold={setFolded}>
         {body}
       </MasterFrame>
-      <ImportDialog open={importOpen} draftId={draft?.draft_id ?? null} onClose={() => setImportOpen(false)} onApplied={onImported} />
+      <ImportDialog
+        open={importOpen || importAsk}
+        draftId={draft?.draft_id ?? null}
+        onClose={() => {
+          setImportOpen(false)
+          setImportAsk(false)
+        }}
+        onApplied={onImported}
+      />
     </div>
   )
 }

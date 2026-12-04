@@ -76,7 +76,46 @@ UNSAVED_SWITCH_REFUSAL: Final = (
 MOVED: Final = "draft_moved"
 MOVED_ANSWER: Final = "draftMoved"
 MOVED_REFUSAL: Final = "설비 편집본이 새 저장본에서 다시 섰습니다 — 설비 마스터를 다시 엽니다."
-NO_SNAPSHOT: Final = "저장된 설비 데이터가 없어 설비 마스터 편집본을 세우지 않았습니다."
+
+
+def session_snapshot(session: Any) -> Any:
+    """편집본을 세울 저장본 — 저장된 설비 데이터가 없으면(빈 설비 DB · 첫 데이터) 빈 세 표 저장본이다.
+    지금 `ensure_equipment_drafts` 가 저장본이 없을 때 빈 세 표(empty_equipment_baseline · _master ·
+    empty_downtime_schedule)로 편집본을 세우고 그 출발점을 `EMPTY_REVISION_TOKEN` 으로 드는 것과 같다 —
+    첫 「리비전 저장」 은 저장소가 공통 리비전 없음(EMPTY_REVISION_TOKEN)과 맞대 쓴다."""
+    if session.snapshot is not None:
+        return session.snapshot
+    return _empty_snapshot()
+
+
+def _empty_snapshot() -> Any:
+    from datetime import datetime
+
+    from capa_simulation.persistence.equipment_repository import (
+        EMPTY_REVISION_TOKEN,
+        EquipmentRevisionSummary,
+        EquipmentSnapshot,
+    )
+    from capa_simulation.services.equipment_contract import (
+        empty_downtime_schedule,
+        empty_equipment_baseline,
+        empty_equipment_master,
+    )
+
+    return EquipmentSnapshot(
+        revision=EquipmentRevisionSummary(
+            revision_id=EMPTY_REVISION_TOKEN,
+            revision_no=0,
+            note=None,
+            baseline_row_count=0,
+            equipment_row_count=0,
+            downtime_row_count=0,
+            created_at=datetime(1970, 1, 1),
+        ),
+        baseline=empty_equipment_baseline(),
+        equipment=empty_equipment_master(),
+        downtime=empty_downtime_schedule(),
+    )
 OVERLAY_REFUSAL: Final = (
     "설비 마스터 표에 못 읽은 값 {count:,}칸이 남아 있어 저장하지 않았습니다 — 고치거나 되돌리세요."
 )
@@ -185,9 +224,7 @@ class EquipmentDraft:
             raise DraftError(409, MOVED, MOVED_REFUSAL)
         held = space_draft.peek(self.user, self.tab)
         if held is None:
-            snapshot = self.session.snapshot
-            if snapshot is None:
-                raise DraftError(409, "no_snapshot", NO_SNAPSHOT)
+            snapshot = session_snapshot(self.session)
             held = space_draft._fresh(
                 space_draft.Basis(self.session, snapshot), self.user, self.tab
             )
@@ -328,8 +365,7 @@ def _session_fields(database: str, session: EquipmentSession, layout: Any) -> di
     from capa_simulation.equipment_scenario_activation import UNMERGED_LOCK_REASON
     from capa_simulation.persistence.equipment_cache import load_official_equipment_snapshot
 
-    snapshot = session.snapshot
-    assert snapshot is not None
+    snapshot = session_snapshot(session)
     basis = session.save_basis()
     stale = basis is not None and basis.stale
     stale_lock: str | None = None
@@ -363,8 +399,7 @@ def _context(
     from capa_simulation.services.equipment_grid import GridContext
     from capa_simulation.services.floor_state import floors_by_building, master_location_options
 
-    snapshot = session.snapshot
-    assert snapshot is not None
+    snapshot = session_snapshot(session)
     floor_states = load_floor_states(database)
     floor_canvases = dict(load_floor_layout_canvases(database))
     location = master_location_options(floor_states, snapshot.equipment)
@@ -413,8 +448,8 @@ def _fresh_session(item: EquipmentDraft) -> EquipmentSession:
     if not same_pair(item):
         return item.session
     session = open_session(item.database, item.pair)
-    snapshot = session.snapshot
-    if snapshot is None or snapshot.token != item.token:
+    snapshot = session_snapshot(session)
+    if snapshot.token != item.token:
         return item.session
     held = item.session
     if (
@@ -695,8 +730,6 @@ def _fresh(
     from capa_simulation.api import space_draft
     from capa_simulation.api.equipment_loader import confirmation_official
 
-    if session.snapshot is None:
-        raise DraftError(409, "no_snapshot", NO_SNAPSHOT)
     layout = layout_mode(session, space_draft.peek(handle.key.user, handle.key.tab))
     context, canvases = _context(database, session, today, layout)
     item = EquipmentDraft(
@@ -928,9 +961,7 @@ def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
         session = space_editor.open_session(database)
     except BOOTSTRAP_ERRORS as error:
         raise DraftError(503, UNREADABLE, str(error)) from error
-    snapshot = session.snapshot
-    if snapshot is None:
-        raise DraftError(409, "no_snapshot", NO_SNAPSHOT)
+    snapshot = session_snapshot(session)
     pinned = space_editor._requested_today(query.get("today")) is not None
     user, tab = _who()
     pair = requested_pair()
@@ -1196,8 +1227,8 @@ def _first_notice(item: EquipmentDraft) -> dict[str, Any] | None:
     from capa_simulation.components.equipment_data_workspace import common_conflict_reopened
 
     session = space_editor.open_session(item.database)
-    snapshot = session.snapshot
-    if snapshot is None or snapshot.token == item.token:
+    snapshot = session_snapshot(session)
+    if snapshot.token == item.token:
         return None
     moved = pair_move.moved_from(item.pair) is not None
     if not moved and not same_pair(item):
@@ -1244,7 +1275,7 @@ def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
         frames = state.frames
         session = item.session
         basis = session.save_basis()
-        if basis is None or session.snapshot is None:
+        if basis is None:
             raise DraftError(
                 409, "no_scenario", "설비 시나리오가 없어 설비 마스터를 저장하지 않았습니다."
             )

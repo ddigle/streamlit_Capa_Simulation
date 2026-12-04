@@ -29,6 +29,7 @@ import {
 } from './api.ts'
 import { ScreenTabs, SettingsBox } from './controls.tsx'
 import { CutoffDialog } from './CutoffDialog.tsx'
+import { FirstData, IMPORT_ASK, type FirstDataBlock } from './FirstData.tsx'
 import { GapConditions, GapMain } from './Gap.tsx'
 import { useMainAsk, useMainView } from './MainUnits.tsx'
 import { Master } from './Master.tsx'
@@ -71,6 +72,8 @@ export default function AvailableEquipmentStatus() {
   const sharedOrigin = useSharedProcess((state) => state.origin)
   const asked = useMemo<ExploreQuery>(() => ({ ...explore, processes: shared, origin: sharedOrigin }), [explore, shared, sharedOrigin])
   const [picking, setPicking] = useState(false)
+  // 첫 데이터 안내 단추 — 설비 마스터 탭으로 가 「엑셀·CSV로 한꺼번에」 팝업을 연다(지금 _open_master_import).
+  const [, setImportAsk] = useScreenValue(SCREEN, IMPORT_ASK, false)
   const [seen, setSeen] = useState<ReadonlySet<TabId>>(() => new Set([tab]))
   const [dialog, setDialog] = useState(false)
   const [dirty, setDirty] = useState<Record<TabId, boolean>>({ master: false, summary: false, preference: false })
@@ -112,6 +115,7 @@ export default function AvailableEquipmentStatus() {
     `${SCREEN}@Summary/process`,
   )
   const picker = block<PickerTexts>(data, `${SCREEN}@Summary/picker`)
+  const firstData = block<FirstDataBlock>(data, `${SCREEN}@Summary/first_data`)
   const appRevision = revision
   const appPeriod = period
   useEffect(() => {
@@ -194,6 +198,15 @@ export default function AvailableEquipmentStatus() {
         <div className="capa-data-error" role="alert">
           {(failed instanceof ApiError ? failed.detail : null) ?? TEXT.failed}
         </div>
+      ) : null}
+      {mainVisible && firstData ? (
+        <FirstData
+          block={firstData}
+          onImport={() => {
+            setTab('master')
+            setImportAsk(true)
+          }}
+        />
       ) : null}
       <ScreenTabs items={TABS} value={tab} onChange={setTab} label={TITLE} dots={dots} testId="equipment_active_tab" />
       <div className="eq-tab-body">
