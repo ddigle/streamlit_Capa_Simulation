@@ -238,6 +238,12 @@
    -5.25px 는 칸 사이 7px 를 1.75px 로 줄인 몫. */
 button.capa-popover-toggle[aria-expanded] {
   gap: 7px;
+  padding-right: 0.75rem;
+}
+/* 자리는 이 규칙 하나가 정한다 — 화면 규칙이 앞 아이콘 바깥 여백 · 오른쪽 안 여백을 따로 주면(공용 규칙 앞 판의 흉내) 칸 사이가
+   겹쳐 「내려받기 ▾」 가 103.1px 로 넓어졌다(두 앱 잼 btninside — 산출 결과 · 공정 Capa 상세, 글 x 39.5 ↔ 지금 32.5). */
+button.capa-popover-toggle[aria-expanded] > .capa-icon:first-child:not(:last-child) {
+  margin-right: 0;
 }
 button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-child) {
   margin: 1.75px -4.375px 0 -5.25px;

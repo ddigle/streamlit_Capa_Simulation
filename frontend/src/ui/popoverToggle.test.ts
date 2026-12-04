@@ -1,4 +1,4 @@
-// Purpose: 팝오버 여는 단추 자리(지금 st.popover — 앞 아이콘 ↔ 글 7px · 글 ↔ 펼침 아이콘 1.75px · 펼침 아이콘 오른쪽 -4.375px)가 공용 꼴 하나로 있고 손으로 지은 팝오버 단추 셋이 그 꼴을 쓰는지 본다.
+// Purpose: 팝오버 여는 단추 자리(지금 st.popover — 앞 아이콘 ↔ 글 7px · 글 ↔ 펼침 아이콘 1.75px · 펼침 아이콘 오른쪽 -4.375px · 오른쪽 안 여백 0.75rem)가 공용 꼴 하나로 있고 손으로 지은 팝오버 단추 셋이 그 꼴을 쓰는지 본다.
 import { describe, expect, it } from 'vitest'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
@@ -15,8 +15,10 @@ function rule(selector: string): string {
 
 describe('팝오버 여는 단추 자리(지금 st.popover 잰 값)', () => {
   it('앞 아이콘 ↔ 글 7px, 끝 펼침 아이콘은 1.75px 떨어져 오른쪽으로 -4.375px', () => {
-    expect(rule('button.capa-popover-toggle[aria-expanded]')).toBe('gap: 7px;')
+    expect(rule('button.capa-popover-toggle[aria-expanded]')).toBe('gap: 7px; padding-right: 0.75rem;')
     expect(rule('button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-child)')).toBe('margin: 1.75px -4.375px 0 -5.25px;')
+    // 자리는 이 규칙 하나 — 앞 아이콘 바깥 여백은 0(화면 규칙의 margin-right 7px 를 덮음, 사이는 gap 7px 하나).
+    expect(rule('button.capa-popover-toggle[aria-expanded] > .capa-icon:first-child:not(:last-child)')).toBe('margin-right: 0;')
   })
 
   it('산출 결과 · 공정 Capa 상세 「내려받기 ▾」 · Admin 팝오버 단추가 그 꼴을 쓴다', () => {
