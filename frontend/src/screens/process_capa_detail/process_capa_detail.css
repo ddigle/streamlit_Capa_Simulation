@@ -1,9 +1,11 @@
 /* 공정 Capa 상세 — 지금 Streamlit 위젯 꼴(tertiary 단추 · pills · segmented_control · toggle · 팝오버 · expander ·
    캡션 풍선)과 HOME 틀 캔버스 · 근거 카드(evidence_cards_html 서식 그대로). 토큰 변수만 쓴다. */
+/* 칸 사이는 지금 Streamlit 세로 블록 틈 1rem(14px — 두 앱 잰 값: 머리 줄 → 카드 · 카드 → 도구 줄 14.0, 16 이면 아래 칸이 2px 씩 밀려
+   표가 8px 아래에 섰다 — 10차 반박 B3). */
 .pcd-screen {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 1rem;
   min-width: 0;
   position: relative;
 }
