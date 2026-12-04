@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { PlotlyFigure, processDetailHref, type ChartPress, type FigurePayload } from '../../charts/index.ts'
 import { mayOpen } from '../../shell/navigate.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
-import { Icon } from '../../ui/Icon.tsx'
+import { Help as TipHelp } from '../../ui/Tip.tsx'
 import { SCREEN, type BoardLayout, type Sections } from './types.ts'
 
 const LEGEND: readonly [string, string][] = [
@@ -23,9 +23,10 @@ export function SectionTitle(props: { text: string; mark?: { caption: string; he
         <span className="capa-home-title-text">{props.text}</span>
       </h2>
       {props.mark ? (
-        <span className="capa-home-title-mark" title={props.mark.help}>
+        // 제목 줄 끝 회색 표지 — 지금 st.caption(mark, help=mark_help): 글 뒤 물음표 ⓘ 에 Streamlit 풍선(공용 풍선 부품).
+        <span className="capa-home-title-mark">
           {props.mark.caption}
-          <Icon name="info" className="capa-home-title-mark-icon" />
+          <TipHelp text={props.mark.help} markdown={false} buttonClassName="capa-home-tip-mark capa-home-title-mark-icon" />
         </span>
       ) : null}
       {props.children}

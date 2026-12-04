@@ -130,7 +130,8 @@
 }
 
 /* ---------------------------------------------------------------- 단추 · 링크(Streamlit tertiary · page_link · secondary) */
-.pcd-tertiary-wrap {
+.pcd-tertiary-wrap,
+.pcd-page-link-wrap {
   display: inline-flex;
 }
 .pcd-tertiary,

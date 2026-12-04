@@ -6,29 +6,35 @@ import { SidebarCard, SidebarPageCondition } from '../../shell/slots.tsx'
 import { homeStore, useHome } from '../../state/home.ts'
 import { sharedProcessStore } from '../../state/sharedProcess.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { Help as TipHelp, TipBubble, useTip } from '../../ui/Tip.tsx'
+import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import { applyDialogSelection, SCREEN, type Chip, type ChipField, type LineClass, type PageField, type ViewCard } from './types.ts'
 
 function ConditionField(props: { field: PageField; onOpen?: (() => void) | undefined; stale?: 'true' | undefined }) {
   const { field } = props
+  // 값 칸 글은 말줄임 한 줄 — 전체 글은 값 글자의 브라우저 title(지금 st.button 라벨 칸의 title 과 같은 자리 · 같은 글).
+  const button = (
+    <button type="button" className="capa-condition-field" data-key={field.key} disabled={field.disabled || !props.onOpen} onClick={props.onOpen}>
+      <Icon name={field.icon} />
+      <span className="capa-condition-value" title={field.value}>
+        {field.value}
+      </span>
+      <Icon name="unfold_more" className="capa-condition-chevron" />
+    </button>
+  )
   return (
     <div className="capa-condition" data-slug={field.slug} data-stale={props.stale}>
       <div className="capa-condition-name">
         <span>{field.name}</span>
         {field.status ? <span className="capa-condition-status">{field.status.text}</span> : null}
       </div>
-      <button
-        type="button"
-        className="capa-condition-field"
-        data-key={field.key}
-        disabled={field.disabled || !props.onOpen}
-        title={field.help ?? field.value}
-        onClick={props.onOpen}
-      >
-        <Icon name={field.icon} />
-        <span className="capa-condition-value">{field.value}</span>
-        <Icon name="unfold_more" className="capa-condition-chevron" />
-      </button>
+      {props.field.help ? (
+        // 잠긴 칸의 까닭(지금 condition_field help= — st.button 풍선)은 공용 풍선 부품 — 꺼진 단추는 감싼 칸이 마우스 · Tab 을 받는다.
+        <Tipped text={props.field.help} className="capa-condition-tip" stretch focusable={field.disabled || !props.onOpen}>
+          {button}
+        </Tipped>
+      ) : (
+        button
+      )}
     </div>
   )
 }

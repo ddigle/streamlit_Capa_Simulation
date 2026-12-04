@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
-import { Help as TipHelp } from '../../ui/Tip.tsx'
+import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 
 /** 캡션 · 위젯 곁 풍선(지금 st.caption(help=) · 위젯 help — 물음표 원 하나, 마우스 1초 · 초점 0.8초에 글). 풍선은 공용 부품(Streamlit
  *  풍선 모습 · Esc 닫힘 · 한 번에 하나), 표지 자리 · 크기는 이 화면 꼴. */
@@ -44,32 +44,35 @@ export function TertiaryButton(props: {
   srOnlyLabel?: boolean
   onClick?: () => void
 }) {
+  const button = (
+    <button
+      type="button"
+      className={`pcd-tertiary ${props.className ?? ''}`}
+      data-key={props.dataKey}
+      disabled={props.disabled}
+      aria-label={props.srOnlyLabel ? props.label : undefined}
+      onClick={props.onClick}
+    >
+      {props.icon ? <Icon name={props.icon} /> : null}
+      {props.srOnlyLabel ? null : <span>{props.label}</span>}
+    </button>
+  )
+  // 단추 풍선(지금 st.button(help=) — Streamlit 풍선)은 공용 풍선 부품 — 꺼진 단추는 감싼 칸이 마우스 · Tab 을 받아 까닭을 연다(UI-INP-07).
+  if (!props.help) return <span className="pcd-tertiary-wrap">{button}</span>
   return (
-    <span className="pcd-tertiary-wrap">
-      <button
-        type="button"
-        className={`pcd-tertiary ${props.className ?? ''}`}
-        data-key={props.dataKey}
-        disabled={props.disabled}
-        title={props.help ?? undefined}
-        aria-label={props.srOnlyLabel ? props.label : undefined}
-        onClick={props.onClick}
-      >
-        {props.icon ? <Icon name={props.icon} /> : null}
-        {props.srOnlyLabel ? null : <span>{props.label}</span>}
-      </button>
-    </span>
+    <Tipped text={props.help} className="pcd-tertiary-wrap" focusable={props.disabled}>
+      {button}
+    </Tipped>
   )
 }
 
 /** st.page_link 꼴 — 아이콘 + 글, 꺼지면 흐리게 · 누르지 못함(풍선이 까닭). */
 export function PageLink(props: { label: string; icon?: string; href: string; disabled?: boolean; help?: string | null; onGo: (href: string) => void }) {
-  return (
+  const link = (
     <a
       className="pcd-page-link"
       href={props.disabled ? undefined : props.href}
       aria-disabled={props.disabled || undefined}
-      title={props.help ?? undefined}
       onClick={(event) => {
         event.preventDefault()
         if (!props.disabled) props.onGo(props.href)
@@ -78,6 +81,14 @@ export function PageLink(props: { label: string; icon?: string; href: string; di
       {props.icon ? <Icon name={props.icon} /> : null}
       <span>{props.label}</span>
     </a>
+  )
+  // 링크 풍선(지금 st.page_link(help=) — Streamlit 풍선)은 공용 풍선 부품 — 꺼진 링크는 감싼 칸이 Tab 을 받아 까닭을 연다.
+  return props.help ? (
+    <Tipped text={props.help} className="pcd-page-link-wrap" focusable={props.disabled}>
+      {link}
+    </Tipped>
+  ) : (
+    link
   )
 }
 

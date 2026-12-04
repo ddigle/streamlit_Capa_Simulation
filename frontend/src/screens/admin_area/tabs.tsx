@@ -565,7 +565,9 @@ export function RouteExceptionsTab(props: { blocks: Blocks }) {
     <div className="adm-tab-body" data-key="admin_area_route_exceptions">
       <p className="adm-caption">{route.status}</p>
       {route.formulas.map((formula) => (
-        <fieldset key={formula.id} className="adm-multi" disabled={locked} title={route.lock ?? route.pick_help}>
+        // 까닭 · 뜻은 라벨 곁 ⓘ 풍선 하나(지금 st.multiselect(help=lock or PICK_HELP)) — 칸 전체에 브라우저 title 을 두지 않는다.
+        // 첫 legend 안의 ⓘ 단추는 칸이 잠겨도(fieldset disabled) 살아 있다.
+        <fieldset key={formula.id} className="adm-multi" disabled={locked}>
           <legend>
             {formula.label}
             <Help text={route.lock ?? route.pick_help} />

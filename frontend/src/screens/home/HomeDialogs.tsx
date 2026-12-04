@@ -7,6 +7,7 @@ import type { Source } from '../../api/queries.ts'
 import { homeStore } from '../../state/home.ts'
 import { sharedProcessStore } from '../../state/sharedProcess.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
 import { useKeyProcessPresets, useProcessFilter, type HomeView } from './api.ts'
 import { applyDialogSelection, SCREEN, type PickerItem, type Presets, type ProcessFilter } from './types.ts'
@@ -52,18 +53,20 @@ function ProcessPicker(props: { data: ProcessFilter; onApplied: () => void }) {
   const marked = data.items.filter((item) => item.mark && !selected.has(item.process))
   return (
     <div className="capa-home-picker" data-key="home_process_filter_body">
-      <p className="capa-home-picker-head" title={data.help}>
+      {/* 지금 st.markdown(「**선택 n / m**」, help=…) — 글 뒤 물음표 ⓘ 에 Streamlit 풍선(공용 풍선 부품). */}
+      <p className="capa-home-picker-head">
         <strong>
           선택 {selected.size} / {data.options.length}
         </strong>
-        <Icon name="help" className="capa-home-help" />
+        <TipHelp text={data.help} markdown={false} buttonClassName="capa-home-tip-mark capa-home-help" />
       </p>
       <div className="capa-home-picker-actions">
+        {/* 지금 st.button(help=…) — 단추 풍선은 공용 풍선 부품. */}
+        <Tipped text={data.apply_help} className="capa-home-tipped">
         <button
           type="button"
           className="capa-button capa-button-primary"
           data-key="dashboard_bottleneck_process_apply"
-          title={data.apply_help}
           onClick={() => {
             const next = applyDialogSelection(selected, data.options, data.applied)
             homeStore.getState().applyProcesses(next)
@@ -74,6 +77,7 @@ function ProcessPicker(props: { data: ProcessFilter; onApplied: () => void }) {
         >
           <Icon name="check" /> 선택 공정 적용
         </button>
+        </Tipped>
         <button type="button" className="capa-button" data-key="dashboard_bottleneck_process_all_on" onClick={() => setDraft([...data.options])}>
           <Icon name="select_all" /> 전체 ON
         </button>
@@ -86,19 +90,28 @@ function ProcessPicker(props: { data: ProcessFilter; onApplied: () => void }) {
       </div>
       {data.group_buttons.length ? (
         <div className="capa-home-picker-actions">
-          {data.group_buttons.map((group, index) => (
-            <button
-              key={group.group}
-              type="button"
-              className="capa-button"
-              data-key={`dashboard_bottleneck_process_group_${index}`}
-              disabled={group.disabled}
-              title={group.help ?? undefined}
-              onClick={() => setDraft([...group.members])}
-            >
-              {group.group}
-            </button>
-          ))}
+          {data.group_buttons.map((group, index) => {
+            const button = (
+              <button
+                key={group.group}
+                type="button"
+                className="capa-button"
+                data-key={`dashboard_bottleneck_process_group_${index}`}
+                disabled={group.disabled}
+                onClick={() => setDraft([...group.members])}
+              >
+                {group.group}
+              </button>
+            )
+            // 잠긴 그룹 단추의 까닭(지금 st.button(disabled, help=…)) — 꺼진 단추는 감싼 칸이 마우스 · Tab 을 받는다(UI-INP-07).
+            return group.help ? (
+              <Tipped key={group.group} text={group.help} className="capa-home-tipped" focusable={group.disabled}>
+                {button}
+              </Tipped>
+            ) : (
+              button
+            )
+          })}
         </div>
       ) : null}
       {marked.length ? (
