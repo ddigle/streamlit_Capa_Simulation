@@ -1,6 +1,7 @@
 // Purpose: 「점검」 칸 — 연 시나리오의 리비전 표(r · 리비전명 · 계산 — 이 탭에서 센 리비전만 글, 나머지는 「—」)와 고른 리비전의 입력 점검.
 // 칸 머리 「rN · 전체 기간 …」 · 묶음 줄(단계 · 이름 · 수 · 부제 · 「행 보기 / 행 접기」 · 「그 화면으로」 ·
 // 펼친 앞 행 · 「넓게 보기」 · CSV) · 맨 아래 접힌 「규칙대로 셈에서 뺀 것」. 셈 · 글은 서버(지금 판정 함수 그대로)다.
+// 펼친 앞 행 표는 지금 st.dataframe 짝인 공용 읽기 표(도구 막대 · 칸 자동 폭)이고, 표 앞 띄움은 지금 toolbar_clearance 자리다.
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import {
@@ -13,7 +14,7 @@ import {
   type RevisionsBlock,
   type ScenarioView,
 } from '../../api/scenarioMgmt.ts'
-import type { Cell } from '../../api/types.ts'
+import type { TableBlock } from '../../api/types.ts'
 import { useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
@@ -25,26 +26,20 @@ import { rowsOf } from './ListManagement.tsx'
 
 type Calcs = Readonly<Record<string, { text: string; tone: string }>>
 
-function PreviewTable(props: { table: CheckTable }) {
+/** 표 앞 띄움 — 지금 점검 칸은 st.dataframe 앞에 toolbar_clearance(st.space 24px)를 두어 위 글(부제 · 규칙 묶음은 표 소제목) 아래와
+ *  표 위 사이가 28.1px 다(두 앱 잰 값 — w10-tables d2). 새 칸은 그 사이에 이미 칸 사이가 있어(부제 → 묶음 줄 사이 2 · 표 칸 위 6 · 표 칸 안
+ *  사이 4, 소제목 → 표 칸 안 사이 4 · 4) 띄움을 그만큼 줄여 같은 거리에 둔다. */
+const PREVIEW_CLEARANCE_PX = { group: 16, rules: 20 } as const
+
+/** 펼친 앞 행 — 지금 st.dataframe(hide_index · 칸 설정은 보일 이름만)과 같은 공용 읽기 표. 칸 폭은 지금 glide 자동 폭(머리 · 칸 글을 잼). */
+function PreviewTable(props: { table: CheckTable; name: string; clearance: number }) {
+  const base = asTable(props.table)
+  const table: TableBlock = { ...base, columns: base.columns.map(({ width: _width, ...column }) => ({ ...column, auto: true })) }
   return (
-    <table className="smg-mini-table" aria-label={props.table.title}>
-      <thead>
-        <tr>
-          {props.table.columns.map((column) => (
-            <th key={column.name}>{column.label}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {props.table.rows.map((row, index) => (
-          <tr key={index}>
-            {row.map((cell: Cell, at) => (
-              <td key={at}>{cell.text}</td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+      <div className="capa-table-room" aria-hidden="true" style={{ height: props.clearance }} />
+      <DataTable screen={SCREEN} name={props.name} table={table} label={props.table.title} />
+    </>
   )
 }
 
@@ -182,7 +177,7 @@ export function CheckPanel(props: { view: ScenarioView; revisions: RevisionsBloc
                     {expanded && group.has_rows
                       ? group.tables.map((table) => (
                           <div key={table.index} className="smg-check-table">
-                            <PreviewTable table={table} />
+                            <PreviewTable table={table} name={`check_${group.key}_${table.index}`} clearance={PREVIEW_CLEARANCE_PX.group} />
                             <div className="smg-check-foot">
                               <Caption>
                                 앞 {table.shown.toLocaleString()}행 · 전체 {table.total.toLocaleString()}행
@@ -222,7 +217,7 @@ export function CheckPanel(props: { view: ScenarioView; revisions: RevisionsBloc
                       <Caption>
                         <strong>{table.title}</strong>
                       </Caption>
-                      <PreviewTable table={table} />
+                      <PreviewTable table={table} name={`check_${rules.key}_${table.index}`} clearance={PREVIEW_CLEARANCE_PX.rules} />
                       <div className="smg-check-foot">
                         <Caption>
                           앞 {table.shown.toLocaleString()}행 · 전체 {table.total.toLocaleString()}행
