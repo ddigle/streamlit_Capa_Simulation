@@ -142,6 +142,10 @@ function countText(n: number): string {
 }
 const NO_SUBSCRIBE = () => () => {}
 
+/** 고른 칸 칠 갈래 — 'all' 은 고른 칸 모두(st.data_editor 짝 표 — 지금 glide), 'range' 는 두 칸 이상 범위의 지금 칸 밖 칸만 칠하고 범위
+ *  둘레에 2px 선(지금 범용 편집 그리드 eg_select — 한 칸만 고르면 칠 없음), 'none' 은 칠하지 않는다. */
+type SelPaint = 'all' | 'range' | 'none'
+
 interface RowProps {
   store: GridStore
   /** 보기 줄(자리 · 접근성 번호). */
@@ -157,10 +161,9 @@ interface RowProps {
   selC0: number
   selC1: number
   activeC: number
-  /** 고른 칸 칠 — 'all' 은 고른 칸 모두(st.data_editor 짝 표 — 지금 glide), 'range' 는 두 칸 이상 범위의 지금 칸 밖 칸만 칠하고
-   *  범위 둘레에 2px 선(지금 범용 편집 그리드 eg_select — 한 칸만 고르면 칠 없음), 'none' 은 칠하지 않는다. */
-  fill: 'all' | 'range' | 'none'
-  /** 이 줄이 범위 위 끝(1) · 아래 끝(2)인지 — fill 'range' 일 때만 쓴다. */
+  /** 고른 칸 칠 갈래(SelPaint). */
+  paint: SelPaint
+  /** 이 줄이 범위 위 끝(1) · 아래 끝(2)인지 — paint 'range' 일 때만 쓴다. */
   edge: number
   gridId: string
   /** 찾기 일치 칸(보기 좌표 r × cols + c, 오름차순) · 지금 일치 칸 — 도구 막대가 없으면 빈 목록. */
@@ -169,7 +172,7 @@ interface RowProps {
 }
 
 const GridRow = memo(function GridRow(props: RowProps) {
-  const { store, r, src, rowH, headH, widths, lefts, frozen, total, selC0, selC1, activeC, fill, edge, gridId, found, nowCell } = props
+  const { store, r, src, rowH, headH, widths, lefts, frozen, total, selC0, selC1, activeC, paint, edge, gridId, found, nowCell } = props
   const subscribe = useCallback((listener: () => void) => store.subscribeRow(src, listener), [store, src])
   useSyncExternalStore(subscribe, () => store.rowVersion(src))
   const cells = []
@@ -183,8 +186,8 @@ const GridRow = memo(function GridRow(props: RowProps) {
     if (c < frozen) className += c === frozen - 1 ? ' cg-frozen cg-frozen-last' : ' cg-frozen'
     if (dirty) className += ' is-dirty'
     if (bad) className += ' is-bad'
-    if (selected && fill === 'all') className += ' is-sel'
-    else if (selected && fill === 'range') {
+    if (selected && paint === 'all') className += ' is-sel'
+    else if (selected && paint === 'range') {
       // 지금 eg_select selPaintCell — 범위 안 칸은 둘레 선(in-rng · sel-t/b/l/r), 지금 칸(앵커)은 칠하지 않는다.
       className += c === activeC ? ' in-rng' : ' in-rng is-sel'
       if (edge & 1) className += ' sel-t'
@@ -1223,7 +1226,7 @@ export function EditGrid(props: EditGridProps) {
   const last = Math.min(Math.ceil((scroll.top + view.height) / rowH) + overscan, rows - 1)
   const anchor = sel.anchor
   // 범용 편집 표는 두 칸 이상 범위만 칠한다(지금 eg_select marks.multi) — st.data_editor 짝 표는 지금 glide 처럼 고른 칸 모두.
-  const paint: RowProps['fill'] = props.editorLook ? 'all' : rectSize(rect).cells > 1 ? 'range' : 'none'
+  const selPaint: SelPaint = props.editorLook ? 'all' : selR1 > selR0 || selC1 > selC0 ? 'range' : 'none'
   const rowElements = []
   for (let r = first; r <= last; r += 1) {
     const inRange = r >= rect.r0 && r <= rect.r1
@@ -1242,8 +1245,8 @@ export function EditGrid(props: EditGridProps) {
         selC0={inRange ? rect.c0 : -1}
         selC1={inRange ? rect.c1 : -2}
         activeC={r === anchor.r ? anchor.c : -1}
-        fill={paint}
-        edge={paint === 'range' && inRange ? (r === rect.r0 ? 1 : 0) | (r === rect.r1 ? 2 : 0) : 0}
+        paint={selPaint}
+        edge={selPaint === 'range' && inRange ? (r === rect.r0 ? 1 : 0) | (r === rect.r1 ? 2 : 0) : 0}
         gridId={gridId}
         found={found}
         nowCell={nowCell}

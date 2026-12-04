@@ -31,7 +31,7 @@ describe('기준 정보 종류 단추 — 지금 st.segmented_control 꼴', () =
         .filter((pair) => pair.length === 2 && pair[0] !== 'content' && pair[0] !== 'background-color'),
     ) as Record<string, string>
     expect(Object.keys(cur).sort()).toEqual(['border-radius', 'display', 'flex', 'height', 'margin-left', 'vertical-align', 'width'])
-    for (const [name, value] of Object.entries(cur)) expect(dot[name], name).toBe(value)
+    for (const [name, value] of Object.entries(cur)) expect({ [name]: dot[name] }).toEqual({ [name]: value })
     expect(dot.position).toBeUndefined()
     expect(dot.background).toBe('var(--capa-pending-mark)')
   })
