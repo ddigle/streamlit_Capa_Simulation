@@ -365,17 +365,18 @@ describe('읽기 표 풍선(지금 막대 단추 · glide 머리 풍선)', () =>
     expect(view.container.querySelectorAll('[title]')).toHaveLength(0)
   })
 
-  it('칸 머리 풍선은 아이콘 없이 머리 칸에 마우스를 0.6초 올리면 서고(글은 Markdown), 떠나면 곧바로 걷힌다', () => {
+  it('칸 머리 풍선은 아이콘 없이 머리 칸에 마우스를 0.53초 올리면 서고(글은 Markdown · 줄 높이 1rem 꼴), 떠나면 곧바로 걷힌다', () => {
     const view = render(<DataTable screen="s" name="head" table={{ ...TABLE, columns: [{ ...TABLE.columns[0]!, help: '**뜻** 글' }, TABLE.columns[1]!] }} />)
     const head = view.container.querySelector('thead th[data-help]') as HTMLElement
     expect(head.querySelector('.capa-icon')).toBeNull()
     expect(head.textContent).toBe('이름')
     fireEvent.pointerEnter(head, { pointerType: 'mouse' })
-    wait(599)
+    wait(529)
     expect(view.container.querySelector('[data-key="s_head_head_tip"]')).toBeNull()
     wait(1)
     const tip = view.container.querySelector('[data-key="s_head_head_tip"]') as HTMLElement
     expect([tip.textContent, tip.querySelector('strong')?.textContent]).toEqual(['뜻 글', '뜻'])
+    expect(tip.classList.contains('capa-table-head-tip')).toBe(true)
     fireEvent.pointerLeave(head, { pointerType: 'mouse' })
     expect(view.container.querySelector('[data-key="s_head_head_tip"]')).toBeNull()
     // 읽기 도구는 머리 단추 설명으로 글을 읽는다.

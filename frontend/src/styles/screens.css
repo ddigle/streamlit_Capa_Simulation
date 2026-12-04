@@ -410,6 +410,11 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
   border: 0;
   background: var(--st-border-color);
 }
+/* 칸 머리 풍선(DataTable — 지금 glide 머리 풍선): 공용 풍선 꼴에 글 줄 높이만 1rem(잰 값 14px). */
+.capa-tip.capa-table-head-tip,
+.capa-tip.capa-table-head-tip .capa-markdown {
+  line-height: 1rem;
+}
 /* 찾은 칸 — 줄을 거르지 않고 밝힌다(지금 표 도구 막대 찾기). 지금 칸은 더 짙게. */
 .capa-table td[data-match] {
   background: color-mix(in srgb, var(--capa-status-warning) 18%, transparent);

@@ -77,10 +77,11 @@ const ALL_COLUMNS_LABEL = '모두 고르기'
 const INDEX_LABEL = '(index)'
 /** 칸 판과 막대 단추 사이 — 지금 판(BaseWeb 팝오버) 잰 틈(아래로 5.1 · 위로 4.8px). */
 const PICK_GAP_PX = 5
-/** 칸 머리 풍선(칸 설정 help) — 지금 glide 머리 풍선은 아이콘 없이 머리 칸에 마우스를 올리면 0.6초 뒤(잰 값 0.67초 남짓) 그 칸 위
- *  가운데 4px 위에 선다(꼴은 Streamlit 풍선 글 상자 — 공용 풍선 .capa-tip 과 같은 바탕 · 둘레 · 그림자 · 글). */
-const HEAD_TIP_DELAY_MS = 600
-const HEAD_TIP_GAP_PX = 4
+/** 칸 머리 풍선(칸 설정 help) — 지금 glide 머리 풍선은 아이콘 없이 머리 칸에 마우스를 올리면 서고(같은 잣대로 잰 값 0.67초 — 새 풍선은
+ *  나타남 0.12초가 더해져 지연을 그만큼 앞당긴다) 그 칸 위 가운데 4.8px 위에 선다. 꼴은 Streamlit 풍선 글 상자(공용 풍선 .capa-tip 과
+ *  같은 바탕 · 둘레 · 그림자 · 글)이되 글 줄 높이가 1rem(잰 값 14px — 상자 높이 24.5)이다. */
+const HEAD_TIP_DELAY_MS = 530
+const HEAD_TIP_GAP_PX = 4.8
 const HEAD_TIP_EDGE_PX = 8
 
 /** 막대 단추 — 지금 막대 단추처럼 마우스를 올리면(공용 풍선 지연 — 잰 값 1.03 ~ 1.09초) 단추 위 가운데 10px 에 이름 풍선이 선다. */
@@ -747,7 +748,7 @@ export function DataTable(props: {
         ) : null,
       )}
       {headTip ? (
-        <span ref={headBubble} className="capa-tip" role="tooltip" data-key={`${screen}_${name}_head_tip`}>
+        <span ref={headBubble} className="capa-tip capa-table-head-tip" role="tooltip" data-key={`${screen}_${name}_head_tip`}>
           <Markdown text={headTip.text} />
         </span>
       ) : null}
