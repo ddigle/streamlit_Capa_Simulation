@@ -40,6 +40,7 @@ import { dragWidth } from '../core/width.ts'
 import type { OpSender, SenderStatus } from '../history/sender.ts'
 import type { GridStore, GridTexts, LocalCell } from '../model/store.ts'
 import { ChangesDrawer, CHANGES_LIMIT, DRAG_HIGH, DRAG_LOW, FIND_MS, findKeyAction, GridToolbar, tbFill, tbNumber, tbText, useColumnWidths, type DrawerEntry } from './GridToolbar.tsx'
+import { glideAutoWidth, growWidths } from './glideWidth.ts'
 import { LocalBar, LocalHeadCell, saveCsvText } from './LocalBar.tsx'
 import './grid.css'
 
@@ -122,11 +123,6 @@ export const EDITOR_ROW_H = 31
 const MARKER_W = 33
 // 로컬 편집 표 높이 상한 — 지금 glide defaultTableHeight round(25rem) = 350px.
 const LOCAL_MAX_H = 350
-// glide 자동 칸 폭 — 칸 안 여백 0.5rem 둘(14) · 머리 편집 표지 자리 28 · 최소 3.125rem · 최대 31.25rem(뿌리 14px).
-const AUTO_PAD = 14
-const AUTO_ICON = 28
-const AUTO_MIN = 44
-const AUTO_MAX = 438
 const KEY_W = 104
 const VALUE_W = 80
 const FROZEN_SHARE = 0.45
@@ -174,63 +170,16 @@ function identityOrder(rows: number): Int32Array {
 const NO_STATUS = (): SenderStatus | null => null
 const NO_MARKS: ReadonlySet<number> = new Set()
 
-let localMeasure: ((text: string) => number) | null | undefined
-/** 로컬 편집 표 글 폭 재기 — 지금 glide 처럼 표 글꼴 400 sm(12.25px). 캔버스를 못 쓰는 자리(흉내 환경)는 글자 수로 어림한다. */
-function measureLocal(text: string): number {
-  if (localMeasure === undefined) {
-    localMeasure = null
-    try {
-      const context = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null
-      if (context) {
-        const root = getComputedStyle(document.documentElement)
-        const family = root.getPropertyValue('--capa-font-family').trim() || 'sans-serif'
-        const size = root.getPropertyValue('--st-font-sizes-sm').trim() || '12.25px'
-        context.font = `400 ${size} ${family}`
-        localMeasure = (value) => context.measureText(value).width
-      }
-    } catch {
-      localMeasure = null
-    }
-  }
-  return localMeasure ? localMeasure(text) : text.length * 7
-}
-
-/** glide 자동 폭(measureColumn) — 표본 줄(열 줄 이하면 모두, 넘으면 첫 아홉 + 끝 줄) 글 폭에서 평균 두 배 넘는 튀는 값을 빼고
- *  머리 글 폭(+ 편집 표지 자리)과 견줘 가장 넓은 것 + 여백, 최소 · 최대 사이. */
+/** 로컬 편집 표 칸 자동 폭 — 지금 glide measureColumn(grid/view/glideWidth). 편집 표지 자리는 고칠 수 있는 값 칸만. */
 function localAutoWidths(store: GridStore, editable: boolean): number[] {
-  const sample: number[] = []
-  if (store.rows <= 10) for (let r = 0; r < store.rows; r += 1) sample.push(r)
-  else sample.push(0, 1, 2, 3, 4, 5, 6, 7, 8, store.rows - 1)
   const out: number[] = []
   for (let c = 0; c < store.colCount; c += 1) {
     const isKey = c < store.keyCount
     const label = isKey ? (store.shell.keyCols[c]?.label ?? store.shell.keyCols[c]?.name ?? '') : (store.shell.valueLabels?.[c - store.keyCount] ?? store.colName(c - store.keyCount))
-    const cells = sample.map((r) => measureLocal(store.displayText(r, c)) + AUTO_PAD)
-    let kept = cells
-    if (cells.length > 5) {
-      const mean = cells.reduce((sum, width) => sum + width, 0) / cells.length
-      kept = cells.filter((width) => width < mean * 2)
-    }
-    const head = measureLocal(label) + AUTO_PAD + (editable && !isKey ? AUTO_ICON : 0)
-    const widest = kept.reduce((most, width) => Math.max(most, width), head)
-    out.push(Math.max(AUTO_MIN, Math.min(AUTO_MAX, Math.ceil(widest))))
+    const texts: string[] = []
+    for (let r = 0; r < store.rows; r += 1) texts.push(store.displayText(r, c))
+    out.push(glideAutoWidth(label, texts, editable && !isKey))
   }
-  return out
-}
-
-/** 남는 폭을 보이는 칸마다 고루 더한다(glide grow — 칸마다 내림, 끝 칸이 나머지). */
-function growWidths(widths: readonly number[], room: number): number[] {
-  const shown = widths.map((width, c) => (width > 0 ? c : -1)).filter((c) => c >= 0)
-  const used = widths.reduce((sum, width) => sum + width, 0)
-  if (!shown.length || used >= room) return widths.slice()
-  const extra = room - used
-  let left = extra
-  const out = widths.slice()
-  shown.forEach((c, k) => {
-    const add = k === shown.length - 1 ? left : Math.min(left, Math.floor(extra / shown.length))
-    out[c] = (out[c] ?? 0) + add
-    left -= add
-  })
   return out
 }
 

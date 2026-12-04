@@ -649,9 +649,13 @@
 }
 
 /* ---------------------------------------------------------------- 로컬 편집 꾸러미(st.data_editor 짝 — EditGrid local)
-   지금 glide 표 꼴(잰 값 — Cut-off 편집 표): 둘레 1px 표 선 · 모서리 st 둥글기, 칸 · 머리 선 1px(--capa-border), 칸 글 400 sm · 안 여백 7px,
+   지금 glide 표 꼴(잰 값 — Cut-off 편집 표): 본문 글꼴(--st-font — glide 표 글꼴), 둘레 1px 표 선 · 모서리 st 둥글기, 칸 · 머리 선 1px(--capa-border), 칸 글 400 sm · 안 여백 7px,
    머리 32(선 포함) · 줄 31(선 포함), 머리는 편집 표지 16px + 4px + 흐린 글(글자색 60%) · 왼쪽 맞춤, 줄 표지 칸 33px(머리 바탕), 올린 줄은
    bgRowHovered(페이지 바탕 70% · 칸 바탕 30%), 고른 줄은 accentLight(강조색 10%) 덧칠, 끝 줄은 머리 바탕(올리면 「+」). */
+.cg-root.is-local {
+  font-family: var(--st-font);
+}
+
 .cg-root.is-local .cg-scroll {
   border: 1px solid var(--st-dataframe-border-color);
   border-radius: var(--st-base-radius);
