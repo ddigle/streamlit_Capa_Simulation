@@ -290,21 +290,25 @@
   min-width: 0;
 }
 .capa-plan-heading {
-  /* 지금 table_heading_row — 제목 · 부가 설명 · CSV 단추가 왼쪽부터 한 줄(가로 칸 gap small). */
+  /* 지금 table_heading_row — 제목 · 부가 설명 · CSV 단추가 왼쪽부터 한 줄, 칸 사이 14px(1440 창 제목 331.5 · 단위 글 387.3 · 단추 448.4). */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-start;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
+  gap: 14px;
+  /* 제목 줄 → 표 위 막대 1rem(지금 세로 칸 간격 — 제목 줄 밑 201 · 막대 215, 1440 창). */
+  margin-bottom: 1rem;
 }
 .capa-plan-heading-text {
   display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 14px;
   min-width: 0;
 }
+/* 지금 st.subheader — 19px · 줄 높이 1.2 · 머리 글 칸은 글보다 7px 넓다. */
 .capa-plan-heading-title {
+  line-height: 1.2;
+  padding-right: 7px;
   margin: 0;
   font-size: var(--st-heading-font-sizes-2, 1.25rem);
   font-weight: var(--st-heading-font-weights-2, 600);
