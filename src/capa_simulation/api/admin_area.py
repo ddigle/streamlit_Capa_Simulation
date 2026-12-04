@@ -87,6 +87,27 @@ class AdminError(Exception):
 
 
 # --------------------------------------------------------------------------- 공용 거들기
+def _paste_common() -> dict[str, Any]:
+    """붙여넣기 창 공용 글 — 지금 `paste_form.render_paste_form` 꼴: 창 제목 줄 「CSV 양식
+    다운로드」 · 글 칸이 비거나 확인 체크가 꺼진 동안 잠긴 「적용」 의 까닭 풍선 · 창을 연 회차
+    알림(`PA-01` — 창 안에 글을 두지 않고 알림창 · Alarm 으로)."""
+    from capa_simulation import alerts
+    from capa_simulation.components.paste_form import (
+        PASTE_CONFIRM_WHY,
+        PASTE_EMPTY_WHY,
+        PASTE_OPENING_ALERT,
+    )
+    from capa_simulation.components.table_toolbar import CSV_TEMPLATE_LABEL
+
+    return {
+        "template": CSV_TEMPLATE_LABEL,
+        "empty_why": PASTE_EMPTY_WHY,
+        "confirm_why": PASTE_CONFIRM_WHY,
+        "opening_code": PASTE_OPENING_ALERT,
+        "opening_level": alerts.spec(PASTE_OPENING_ALERT).level,
+    }
+
+
 _ESCAPED_PUNCTUATION: Final = re.compile(r"\\([!-/:-@\[-`{-~])")
 
 
@@ -336,6 +357,7 @@ def process_rename_blocks(database: str, available: Sequence[str]) -> dict[str, 
                 "apply": "붙여넣기 표시명 적용",
                 "opening": "적용하면 현재 공용 표시명 전체가 교체됩니다.",
                 "confirm": "현재 공용 공정 표시명 전체 교체를 확인했습니다.",
+                **_paste_common(),
             },
         },
         "_ad06": _note(ad06, tab="Proc Rename"),
@@ -553,6 +575,7 @@ def display_order_blocks(database: str) -> dict[str, Any]:
                 "apply": "붙여넣기 표시순서 적용",
                 "opening": screen_paste_opening(),
                 "confirm": "현재 공용 표시순서 전체 교체를 확인했습니다.",
+                **_paste_common(),
             },
         },
         "_ad05": _note(ad05, tab="표시순서 관리"),

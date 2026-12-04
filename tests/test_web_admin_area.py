@@ -347,6 +347,27 @@ def test_a_store_that_cannot_write_is_not_a_fixable_refusal(
     assert status == 422 and got["error"] == "invalid", got
 
 
+def test_the_paste_windows_carry_the_paste_form_texts(host: Any) -> None:
+    """붙여넣기 창 두 벌(표시명 · 표시순서)은 지금 paste_form 의 글을 싣는다 — 제목 줄 「CSV 양식
+    다운로드」 · 잠긴 「적용」 까닭 둘 · 연 회차 알림 PA-01(확인 필요). 창 안에 글을 두지 않는다."""
+    from capa_simulation import alerts
+    from capa_simulation.components.paste_form import (
+        PASTE_CONFIRM_WHY,
+        PASTE_EMPTY_WHY,
+        PASTE_OPENING_ALERT,
+    )
+    from capa_simulation.components.table_toolbar import CSV_TEMPLATE_LABEL
+
+    _status, body = _get(host, "/views/admin-area")
+    blocks = body["data"]["blocks"]
+    for name in ("process_rename", "display_order"):
+        paste = blocks[f"admin_area/{name}.heading"]["paste"]
+        assert paste["template"] == CSV_TEMPLATE_LABEL
+        assert (paste["empty_why"], paste["confirm_why"]) == (PASTE_EMPTY_WHY, PASTE_CONFIRM_WHY)
+        assert paste["opening_code"] == PASTE_OPENING_ALERT == "PA-01"
+        assert paste["opening_level"] == alerts.spec(PASTE_OPENING_ALERT).level
+
+
 def test_locked_writes_never_reach_the_store(host: Any) -> None:
     status, body = _send(host, "POST", "/admin/route-exceptions", {"expected_seq": 0, "picks": {}})
     assert status == 403 and body["error"] == "locked"

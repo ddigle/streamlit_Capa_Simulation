@@ -3,11 +3,11 @@
 // (거부 · 바뀐 것 없음)에 낸다. 고친 값 · 고른 범위 · 쓰다 만 글은 화면 값 칸이라 탭을 다녀와도 남는다.
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import type { Blocks, Cell, TableBlock } from '../../api/types.ts'
+import type { AlertNote, Blocks, Cell, TableBlock } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { ADMIN_KEY, block, fileHref, invalidateAfterWrite, send, SCREEN, type RawTable, type WriteAnswer } from './api.ts'
-import { Button, Dialog, flash, HeadingRow, Help, InlineMarkdown, LinkButton, Notice, Popover } from './parts.tsx'
+import { Button, Dialog, flash, flashNote, HeadingRow, Help, InlineMarkdown, LinkButton, Notice, Popover } from './parts.tsx'
 import { seedOf, staleSeed, type SeedValue } from './noticeSeed.ts'
 import { RowEditor, useEditorRows, type EditColumn, type Row } from './RowEditor.tsx'
 
@@ -64,54 +64,78 @@ function useSaver() {
   return { busy, run }
 }
 
-type Paste = { title: string; text_label: string; apply: string; opening: string; confirm: string }
+type Paste = {
+  title: string
+  text_label: string
+  apply: string
+  opening: string
+  confirm: string
+  /** 창 제목 줄 양식 단추 글 · 잠긴 「적용」 의 까닭 · 연 회차 알림 코드 · 등급(지금 paste_form — 서버가 같은 상수로 싣는다). */
+  template?: string
+  empty_why?: string
+  confirm_why?: string
+  opening_code?: string
+  opening_level?: AlertNote['level']
+}
 
+/** 「Excel 붙여넣기」 팝업 — 지금 paste_form.render_paste_form 꼴: 창 제목 줄에 「적용」 · 「CSV 양식 다운로드」, 글 칸, 전체 교체 확인 체크.
+ *  창 안에는 글을 두지 않는다 — 연 회차 알림(PA-01) · 거절(FL-04) · 바뀐 것 없음(FL-02)은 알림창 · Alarm 으로만(지금 announce_on_open ·
+ *  refuse_paste · tell_paste). 글 칸이 비거나 확인 체크가 꺼진 동안 「적용」 은 잠기고 감싼 칸이 까닭 풍선을 연다(지금 paste_window lockReason). */
 function PasteDialog(props: { paste: Paste; template: string; templateName: string; path: string; name: string; onClose: () => void }) {
+  const { paste } = props
   const [text, setText] = useScreenValue(SCREEN, `${props.name}.paste.text`, '')
   const [confirmed, setConfirmed] = useState(false)
-  const [refusal, setRefusal] = useState<string | null>(null)
   const saver = useSaver()
+  useEffect(() => {
+    // 연 순간 한 번(다시 그려도 알리지 않는다) — 지금 announce_on_open(PA-01 · 확인 필요).
+    flashNote(paste.opening_code ?? 'PA-01', paste.opening_level ?? 'check', paste.opening)
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const why = !text.trim() ? (paste.empty_why ?? '') : !confirmed ? (paste.confirm_why ?? '') : ''
   const apply = async () => {
+    if (why) return
     const answer = await saver.run('POST', props.path, { text, confirmed })
     if (!answer) return
     if (!answer.ok) {
-      setRefusal(answer.message)
+      flash(answer.message, 'error')
       return
     }
     if (answer.data?.saved) {
       flash(answer.message)
       setText('')
       props.onClose()
-    } else setRefusal(answer.message)
+    } else flash(answer.message, 'info')
   }
   return (
-    <Dialog title={props.paste.title} onClose={props.onClose} wide>
-      <Notice kind="info" icon="info">
-        {props.paste.opening}
-      </Notice>
-      <div className="adm-row">
-        <LinkButton label="양식 CSV" icon="download" href={props.template} name={`${props.name}_template`} />
-      </div>
+    <Dialog
+      title={paste.title}
+      onClose={props.onClose}
+      size="paste"
+      actions={
+        <>
+          <Button
+            label={paste.apply}
+            icon="content_paste"
+            kind="primary"
+            disabled={Boolean(why) || saver.busy}
+            help={why || null}
+            onClick={apply}
+            name={`capa_paste_apply_${props.name}`}
+          />
+          <LinkButton label={paste.template ?? 'CSV 양식 다운로드'} icon="download" href={props.template} name={`${props.name}_template`} />
+        </>
+      }
+    >
       <textarea
-        className="adm-textarea"
-        aria-label={props.paste.text_label}
-        placeholder={props.paste.text_label}
-        rows={8}
+        className="adm-textarea adm-paste-text"
+        aria-label={paste.text_label}
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
-      <label className="adm-check">
+      <label className="adm-check adm-paste-confirm">
         <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
-        <span>{props.paste.confirm}</span>
+        <span>{paste.confirm}</span>
       </label>
-      {refusal ? (
-        <Notice kind="error" icon="error">
-          {refusal}
-        </Notice>
-      ) : null}
-      <div className="adm-row">
-        <Button label={props.paste.apply} icon="content_paste" kind="primary" disabled={saver.busy} onClick={apply} />
-      </div>
     </Dialog>
   )
 }

@@ -102,7 +102,16 @@ export function Popover(props: {
   )
 }
 
-export function Dialog(props: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Dialog(props: {
+  title: string
+  onClose: () => void
+  children: ReactNode
+  wide?: boolean
+  /** 'paste' — 지금 붙여넣기 창(paste_window 기본 크기 1120px · 제목 줄 작업 단추). */
+  size?: 'paste'
+  /** 창 제목 옆 작업 줄(지금 paste_form 이 창 제목 줄로 옮기는 「적용」 · 「CSV 양식 다운로드」). */
+  actions?: ReactNode
+}) {
   // 연 동안만 서는 팝업 — 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 걷히면 연 자리로 초점.
   const ref = useModal(true)
   return (
@@ -110,6 +119,7 @@ export function Dialog(props: { title: string; onClose: () => void; children: Re
       ref={ref}
       className="adm-dialog"
       data-wide={props.wide || undefined}
+      data-size={props.size}
       aria-label={props.title}
       onCancel={(event) => {
         event.preventDefault()
@@ -120,6 +130,7 @@ export function Dialog(props: { title: string; onClose: () => void; children: Re
     >
       <div className="adm-dialog-head">
         <h2>{props.title}</h2>
+        {props.actions ? <div className="adm-dialog-actions">{props.actions}</div> : null}
         <button type="button" className="adm-dialog-close" aria-label="닫기" onClick={props.onClose}>
           <Icon name="close" />
         </button>
@@ -263,6 +274,12 @@ export function useFlashCodes(given: FlashCodes | undefined): void {
   useEffect(() => {
     if (given) codes = given
   }, [given])
+}
+
+/** 코드 · 등급을 정해 낸 알림창 · Alarm 한 줄(붙여넣기 창을 연 회차 PA-01 등 — 지금 queue_flash(alert=…)). */
+export function flashNote(code: string, level: AlertNote['level'], text: string): void {
+  if (!text) return
+  alertsStore.getState().ingest([{ code, kind: 'event', level, short: text, full: text }], { title: 'Admin Area', href: 'admin_area' })
 }
 
 export function flash(text: string, kind: FlashKind = 'success'): void {
