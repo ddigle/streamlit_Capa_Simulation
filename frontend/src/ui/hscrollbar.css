@@ -1,0 +1,50 @@
+/* 표 위 손수 가로 막대(ui/HScrollbar.tsx) — 지금 horizontal_scrollbar.py 의 _SCROLLBAR_CSS 그대로(색은 토큰). */
+.capa-hscroll {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+.capa-hscroll-track {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--capa-scrollbar-track);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+.capa-hscroll-track[hidden] {
+  display: none;
+}
+.capa-hscroll-thumb {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  border: 2px solid var(--capa-scrollbar-track);
+  border-radius: 999px;
+  background: var(--capa-scrollbar-thumb);
+  cursor: grab;
+  will-change: transform;
+}
+.capa-hscroll-thumb:hover {
+  background: var(--capa-scrollbar-thumb-hover);
+}
+.capa-hscroll-track[data-dragging] .capa-hscroll-thumb {
+  background: var(--capa-scrollbar-thumb-active);
+  cursor: grabbing;
+}
+.capa-hscroll-track:focus-visible {
+  outline: 2px solid var(--capa-accent);
+  outline-offset: 2px;
+}
+/* 막대가 잡는 상자는 자체 막대를 숨긴다(지금 hide_native_scrollbar). */
+.capa-hscroll-target {
+  scrollbar-width: none;
+}
+.capa-hscroll-target::-webkit-scrollbar {
+  display: none;
+}
