@@ -69,7 +69,8 @@ describe('Cut-off 「표 보기 ▾」', () => {
   it('제출 줄 끝에 서고 볼 컬럼(비고) · 공정 거름(표시명 글자 — 보이는 글자순) · 「보기 적용」 을 싣는다', () => {
     view()
     expect(viewButton().textContent).toContain('표 보기')
-    expect(viewButton().title).toBe('')
+    // 잠김 풍선은 브라우저 title 이 아니라 공용 풍선 부품(지금 st.popover(help=) 풍선 — aria-describedby 로 가리킴) — 거름 전에는 없다.
+    expect(viewButton().getAttribute('aria-describedby')).toBeNull()
     fireEvent.click(viewButton())
     const columns = screen.getByTestId('equipment_cutoff_view_v1_columns')
     expect(columns.textContent).toContain('볼 컬럼')
@@ -88,7 +89,9 @@ describe('Cut-off 「표 보기 ▾」', () => {
     fireEvent.click(screen.getByTestId('equipment_cutoff_view_apply_v1'))
     expect(rows()).toHaveLength(1)
     expect(viewButton().textContent).toContain('표 보기 · 필터')
-    expect(viewButton().title).toContain('필터가 걸려 있어 행 추가·삭제를 잠갔습니다')
+    expect(document.getElementById(viewButton().getAttribute('aria-describedby') ?? '')?.textContent).toContain(
+      '필터가 걸려 있어 행 추가·삭제를 잠갔습니다',
+    )
     const add = document.querySelector('.eq-add-row') as HTMLButtonElement
     expect(add.disabled).toBe(true)
     expect(document.querySelectorAll('[data-testid="equipment_cutoff_table"] .eq-icon-button')).toHaveLength(0)
