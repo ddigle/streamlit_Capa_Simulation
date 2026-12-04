@@ -7,7 +7,7 @@ import type { Blocks, Cell, TableBlock } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { ADMIN_KEY, block, fileHref, invalidateAfterWrite, send, SCREEN, type RawTable, type WriteAnswer } from './api.ts'
-import { Button, Dialog, flash, HeadingRow, Help, LinkButton, Notice, Popover } from './parts.tsx'
+import { Button, Dialog, flash, HeadingRow, Help, InlineMarkdown, LinkButton, Notice, Popover } from './parts.tsx'
 import { seedOf, staleSeed, type SeedValue } from './noticeSeed.ts'
 import { RowEditor, useEditorRows, type EditColumn, type Row } from './RowEditor.tsx'
 
@@ -180,8 +180,9 @@ export function ProcessRenameTab(props: { blocks: Blocks }) {
         }
       />
       {status?.kind === 'error' ? (
-        <Notice kind="error" icon="error">
-          {status.text}
+        // 지금 save_status.error(refused) — 아이콘 없는 st.error 마크다운(겹친 값은 줄 안 코드).
+        <Notice kind="error">
+          <InlineMarkdown text={status.text} />
         </Notice>
       ) : null}
       <SaveRow label={heading.save} busy={saver.busy} note={note} setNote={setNote} placeholder={heading.placeholder} onSave={save} name="admin_area_process_rename_save_row" />
@@ -323,8 +324,9 @@ export function DisplayOrderTab(props: { blocks: Blocks }) {
         </div>
       </div>
       {status?.kind === 'error' ? (
-        <Notice kind="error" icon="error">
-          {status.text}
+        // 지금 save_status.error(refused) — 아이콘 없는 st.error 마크다운(겹친 값은 줄 안 코드).
+        <Notice kind="error">
+          <InlineMarkdown text={status.text} />
         </Notice>
       ) : null}
       <SaveRow
@@ -491,8 +493,8 @@ export function ProcessGroupTab(props: { blocks: Blocks }) {
             />
           )}
           {status ? (
-            <Notice kind={status.kind === 'error' ? 'error' : 'info'} icon={status.kind === 'error' ? 'error' : 'info'}>
-              {status.text}
+            <Notice kind={status.kind === 'error' ? 'error' : 'info'} {...(status.kind === 'error' ? {} : { icon: 'info' })}>
+              <InlineMarkdown text={status.text} />
             </Notice>
           ) : null}
           <RowEditor

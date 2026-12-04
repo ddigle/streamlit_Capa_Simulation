@@ -623,3 +623,9 @@
     gap: 4px 14px;
   }
 }
+
+/* 저장 거부 글 안 줄 코드(지금 st.error 마크다운의 `값` — 고정폭 · 작게, 글 색 그대로). */
+.adm-inline-code {
+  font-family: 'Source Code Pro', ui-monospace, Consolas, monospace;
+  font-size: 0.75em;
+}
