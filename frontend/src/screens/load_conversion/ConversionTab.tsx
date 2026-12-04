@@ -1,7 +1,7 @@
 // Purpose: 환산 탭 — 사이드바 「환산 조건」 카드(소요기준 · 집계 기준 · 상세 · EDP)와 표 머리(「환산」 · 단위 글 · CSV) · 월 표 그림 쌍 (분류 칸 고정 + 월 칸 가로 스크롤 — 지금 render_split_scroll_table 꼴).
 // 그림 · 글은 서버가 짓는다(결정 4). 상태 알림 ST-05 는
 // 알림창으로 간다(자리에는 그리지 않음 — D2 (나)). 카드는 이 탭이 열렸을 때만 선다(지금 「환산 탭이 열렸을 때만」).
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import type { AlertNote, Conditions } from '../../api/types.ts'
 import { PlotlyFigure } from '../../charts/PlotlyFigure.tsx'
 import { useDocumentTheme } from '../../charts/theme.ts'
@@ -11,13 +11,14 @@ import { alertsStore } from '../../state/alerts.ts'
 import { appStore } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
+import { HScrollbar } from '../../ui/HScrollbar.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { LABEL_SCROLL_LABEL, labelColumnCss } from '../calculation_result/MonthTable.tsx'
 import { csvHref, SCREEN, useConversion, type Choice, type Period, type ScreenTexts, type WsSummary } from './api.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 
 const MONTH_PX = TOKENS.constants.MONTH_COLUMN_WIDTH_PX
-const VISIBLE_MONTHS = TOKENS.constants.TABLE_MONTH_SCROLL_THRESHOLD
 
 type Card = {
   items: string[]
@@ -66,8 +67,9 @@ export function ConversionTab(props: { ws: WsSummary; period: Period; texts: Scr
   const excluded = block<{ label: string; name: string }>(blocks, 'excluded.csv')
   // 화면 탭 줄(부모)이 「환산」 을 다시 읽는 동안 천천히 흐리게 알린다 — 지금 앱은 환산 계산 동안 st.tabs 줄이 낡음(기본 흐림)이다.
   useReadingNote(SCREEN, visible ? staleMark(view) : undefined)
-  const labelWidth = layout ? Math.max(layout.widths.reduce((sum, width) => sum + width, 0), layout.floor_px) : 0
-  const visibleMonths = layout ? Math.min(Math.max(layout.month_count, 1), VISIBLE_MONTHS) : 0
+  // 분류 칸 · 달 칸 상자 — 칸마다 위 손수 가로 막대(지금 render_split_scroll_table 의 horizontal_scrollbar 둘).
+  const labelBox = useRef<HTMLDivElement>(null)
+  const monthBox = useRef<HTMLDivElement>(null)
 
   return (
     // 다시 읽는 동안(조회기간 · 환산 조건 · 편집본 판을 바꿔 앞 표를 둔 채 받기) 앞 표를 0.3초 뒤 흐린다 — 지금 앱 낡음(ui/stale.ts).
@@ -140,13 +142,23 @@ export function ConversionTab(props: { ws: WsSummary; period: Period; texts: Scr
           </div>
           {empty ? <p className="capa-st-caption">{empty}</p> : null}
           {labels && months && layout ? (
-            <div className="capa-split-table" data-key="conversion_volume_table">
-              <div className="capa-split-labels" style={{ flex: `0 0 ${labelWidth}px`, minWidth: layout.floor_px }}>
-                <PlotlyFigure figure={labels} label={`${heading.items[0]} · labels`} />
+            // 분류 칸 폭은 px 로 못박되 본문이 좁으면 같은 비율로 · 바닥 아래로는 달 칸 80px 를 남기고 분류 칸이 제 막대로 스크롤한다
+            // (지금 split_scroll_columns_style · min_width_scroll_rules). 달 칸은 남는 폭 전부.
+            <div className="capa-split-table" data-key="conversion_volume_table" style={{ ['--capa-split-label' as string]: labelColumnCss(layout.widths) }}>
+              <div className="capa-split-labels" data-key="conversion_volume_table_label_canvas">
+                <HScrollbar target={labelBox} label={LABEL_SCROLL_LABEL} dataKey="conversion_volume_table_label_scrollbar" />
+                <div className="capa-split-lscroll capa-hscroll-target" ref={labelBox} data-key="conversion_volume_table_label_scroll">
+                  <div style={{ minWidth: layout.floor_px }}>
+                    <PlotlyFigure figure={labels} label={`${heading.items[0]} · labels`} />
+                  </div>
+                </div>
               </div>
-              <div className="capa-split-months" style={{ maxWidth: visibleMonths * MONTH_PX }}>
-                <div style={{ width: layout.month_count * MONTH_PX }}>
-                  <PlotlyFigure figure={months} label={`${heading.items[0]} · months`} />
+              <div className="capa-split-months" data-key="conversion_volume_table_month_region">
+                <HScrollbar target={monthBox} dataKey="conversion_volume_table_scrollbar" />
+                <div className="capa-split-mscroll capa-hscroll-target" ref={monthBox} data-key="conversion_volume_table_month_scroll">
+                  <div style={{ width: layout.month_count * MONTH_PX }}>
+                    <PlotlyFigure figure={months} label={`${heading.items[0]} · months`} />
+                  </div>
                 </div>
               </div>
             </div>

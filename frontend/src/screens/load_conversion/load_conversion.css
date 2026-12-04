@@ -290,10 +290,11 @@
   min-width: 0;
 }
 .capa-plan-heading {
+  /* 지금 table_heading_row — 제목 · 부가 설명 · CSV 단추가 왼쪽부터 한 줄(가로 칸 gap small). */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 0.5rem;
   margin-bottom: 0.75rem;
 }
@@ -309,18 +310,19 @@
   font-weight: var(--st-heading-font-weights-2, 600);
 }
 .capa-split-table {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: var(--capa-split-label) minmax(0, 1fr);
+  align-items: start;
   min-width: 0;
 }
-.capa-split-labels {
-  overflow-x: auto;
-  min-width: 0;
-}
+.capa-split-labels,
 .capa-split-months {
-  flex: 1 1 0;
-  min-width: 80px;
+  min-width: 0;
+}
+.capa-split-lscroll,
+.capa-split-mscroll {
   overflow-x: auto;
+  overflow-y: hidden;
 }
 
 /* ---------------------------------------------------------------- st.dialog */
@@ -400,11 +402,6 @@
   background: var(--capa-header-background);
 }
 
-@media (max-width: 767.98px) {
-  .capa-split-labels {
-    flex-basis: 45% !important;
-  }
-}
 
 /* st.spinner — 적용 뒤 소요대수 셈 동안 알림 칸에 */
 .capa-st-spinner {
