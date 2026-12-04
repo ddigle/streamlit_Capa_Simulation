@@ -1,5 +1,6 @@
-// Purpose: 시험 — Space 현황 입력 부품(단추 풍선 · 잠긴 단추 까닭 풍선 — 지금 st.button(help=) 의 Streamlit 풍선, 펼침 머리 공용 한 벌).
+// Purpose: 시험 — Space 현황 입력 부품(단추 풍선 · 잠긴 단추 까닭 풍선 — 지금 st.button(help=) 의 Streamlit 풍선, 펼침 머리 공용 한 벌 · 펼침 열림이 걷히거나 숨으면 접힘).
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TIP_DELAY_FALLBACK_MS } from '../../ui/Tip.tsx'
 import { StButton, StExpander } from './widgets.tsx'
@@ -75,5 +76,50 @@ describe('Space 펼침 머리', () => {
       'keyboard_arrow_down',
       '비활성 층 2개',
     ])
+  })
+})
+
+describe('Space 펼침 열림', () => {
+  const head = (testId: string) => document.querySelector(`[data-testid=${testId}] button.capa-exp-head`) as HTMLButtonElement
+
+  it('열림은 펼침이 쥐고, 화면이 숨었다(다른 화면 — Activity hidden) 돌아오면 접혀 있다(지금 키 단 st.expander — HOME 다녀옴)', () => {
+    const tree = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <StExpander label="비활성 층 2개" testId="exp">
+          <p>안</p>
+        </StExpander>
+      </Activity>
+    )
+    const view = render(tree('visible'))
+    expect(head('exp').getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(head('exp'))
+    expect(head('exp').getAttribute('aria-expanded')).toBe('true')
+    expect(view.getByText('안')).toBeTruthy()
+    act(() => view.rerender(tree('hidden')))
+    act(() => view.rerender(tree('visible')))
+    expect(head('exp').getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('걷혔다 다시 서면 접혀 있다(지금 — 층을 열거나 「사용 편집」 · 색 기준을 바꿔 그리지 않은 회차 뒤)', () => {
+    const tree = (shown: boolean) => (shown ? <StExpander label="도면에 자리가 없는 추가 호기 6대" testId="exp">
+        <p>안</p>
+      </StExpander> : <p>다른 것</p>)
+    const view = render(tree(true))
+    fireEvent.click(head('exp'))
+    expect(head('exp').getAttribute('aria-expanded')).toBe('true')
+    view.rerender(tree(false))
+    view.rerender(tree(true))
+    expect(head('exp').getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('같은 자리에 선 채 라벨만 바뀌면 연 채 남는다(지금 키 단 st.expander — 「비활성 층 1개」 → 「2개」)', () => {
+    const view = render(<StExpander label="비활성 층 1개" testId="exp">
+        <p>안</p>
+      </StExpander>)
+    fireEvent.click(head('exp'))
+    view.rerender(<StExpander label="비활성 층 2개" testId="exp">
+        <p>안</p>
+      </StExpander>)
+    expect(head('exp').getAttribute('aria-expanded')).toBe('true')
   })
 })

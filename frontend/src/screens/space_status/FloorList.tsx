@@ -2,12 +2,10 @@
 // 지금 화면 `components/space_floor_list.py` 와 같은 칸 · 같은 규칙이고 글은 서버가 짓는다.
 // 편집 초안(층 → 사유)은 화면 값 칸에 둔다 — 화면이 살아 있어 다른 탭에 다녀와도 그대로다(지금은 위젯 밖 세션 칸).
 import { useMemo, useState, type KeyboardEvent } from 'react'
-import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import type { FloorStateAnswer, FloorStateEditor, FloorTable, ScreenData, TableColumn } from './api.ts'
 import { StButton, StCaption, StExpander, StNotice, StToggle } from './widgets.tsx'
 
-const SCREEN = 'space_status'
 export type FloorDraft = Readonly<Record<string, string>>
 
 /** 표 칸 글 — 지금 화면 꼴(대수 localized · % 소수 둘째 자리 고정 · 체크 칸은 표지). */
@@ -250,7 +248,6 @@ export function FloorList(props: {
   saving: boolean
 }) {
   const { data, editor } = props
-  const [inactiveOpen, setInactiveOpen] = useScreenValue(SCREEN, 'floorList.inactiveOpen', false)
   const saved = useMemo(() => (editor ? savedDraft(editor) : {}), [editor])
   const draft = props.draft ?? saved
   const toggle = data.toggle
@@ -314,7 +311,8 @@ export function FloorList(props: {
           {props.notice ? <StNotice kind={props.notice.kind} text={props.notice.text} testId="capa-space-floor-notice" /> : null}
           <FloorTableView table={data.active} onOpen={props.onOpen} testId="capa-space-floor-table" />
           {data.inactive && data.inactiveLabel ? (
-            <StExpander label={data.inactiveLabel} open={inactiveOpen} onToggle={setInactiveOpen} testId="capa-space-floor-inactive">
+            // 열림은 펼침이 쥔다 — 층을 열거나 「사용 편집」 을 켜 이 표가 걷히면 · 다른 화면에 다녀오면 접힌다(지금 키 단 st.expander).
+            <StExpander label={data.inactiveLabel} testId="capa-space-floor-inactive">
               <FloorTableView table={data.inactive} onOpen={props.onOpen} testId="capa-space-floor-table-inactive" />
             </StExpander>
           ) : null}

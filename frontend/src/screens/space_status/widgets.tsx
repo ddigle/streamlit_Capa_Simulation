@@ -309,29 +309,33 @@ export function StPopover(props: {
   )
 }
 
-/** 펼침 상자(지금 st.expander) — 머리는 공용 한 벌(ui/ExpanderHead — 왼쪽 세모 · 33px · 안쪽 3.5 10.5). 펼침은 부르는 쪽이 쥐어 탭을
- *  다녀와도 남는다. */
+/** 펼침 상자(지금 st.expander) — 머리는 공용 한 벌(ui/ExpanderHead — 왼쪽 세모 · 33px). 열림은 이 상자가 쥐고, 상자가 걷히거나(그리지
+ *  않는 회차 — 층을 엶 · 「사용 편집」 · 색 기준을 바꿈) 화면이 숨으면(다른 화면 — <Activity hidden>) 접힌다: 지금 Space 의 키 단
+ *  st.expander 는 그리지 않은 회차가 한 번이라도 있으면 접힌 채 다시 선다(두 앱 장면 w10-space probe — 「비활성 층 n개」 · 「도면에 자리가
+ *  없는 추가 호기 n대」 모두 층 다녀옴 · 사용 편집 껐다 켬 · 색 기준 다녀옴 · HOME 다녀옴 뒤 접힘). `open` 을 주면 부르는 쪽이 쥔다. */
 export function StExpander(props: {
   label: string
-  open: boolean
-  onToggle: (open: boolean) => void
+  open?: boolean | undefined
+  onToggle?: ((open: boolean) => void) | undefined
   children: ReactNode
   testId?: string | undefined
 }) {
   const bodyId = useId()
+  const [held, setHeld] = useState(false)
+  // 숨은 화면(<Activity hidden>)은 효과를 걷는다 — 그때 접어 둔다(걷힐 때도 같은 길).
+  useEffect(() => () => setHeld(false), [])
+  const open = props.open ?? held
+  const toggle = () => {
+    if (props.open === undefined) setHeld(!open)
+    props.onToggle?.(!open)
+  }
   return (
-    <section className="st-expander capa-exp" data-open={props.open || undefined} data-testid={props.testId}>
-      <button
-        type="button"
-        className="st-expander-head capa-exp-head"
-        aria-expanded={props.open}
-        aria-controls={bodyId}
-        onClick={() => props.onToggle(!props.open)}
-      >
-        <ExpanderHeadParts open={props.open} label={props.label} />
+    <section className="st-expander capa-exp" data-open={open || undefined} data-testid={props.testId}>
+      <button type="button" className="st-expander-head capa-exp-head" aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
+        <ExpanderHeadParts open={open} label={props.label} />
       </button>
-      <div className="st-expander-body" id={bodyId} hidden={!props.open}>
-        {props.open ? props.children : null}
+      <div className="st-expander-body" id={bodyId} hidden={!open}>
+        {open ? props.children : null}
       </div>
     </section>
   )

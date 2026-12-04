@@ -1,7 +1,7 @@
 // Purpose: 저장 안 한 배치 상자 — 머리 줄 하나(건수 · 「변경 내용」 팝오버(메모 · 저장자 · 바뀐 호기 · 이름 바꿈) · 「배치 저장」 · 「버리기」 팝오버).
 // 배치 편집 중에 저장할 변경이 없으면 같은 줄을 잠근 채 세운다(첫 적용에 도면이 밀리지 않게 — UI-PRF-03).
 // 글은 모두 서버(`api.space_draft.summary`)가 짓는다. 지금 화면 `_render_unsaved_layout_panel` · `_render_idle_save_row`.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import type { DraftSummary, TableRows } from './api.ts'
@@ -45,8 +45,22 @@ export function UnsavedPanel(props: {
   const [note, setNote] = useScreenValue(SCREEN, 'unsaved.note', '')
   // 저장자는 다음 저장에 그대로 선다(같은 사람이 이어 저장한다 — 지금 저장자 칸).
   const [savedBy, setSavedBy] = useScreenValue(SCREEN, 'unsaved.savedBy', '')
+  // 「바뀐 호기 n건」 · 「이름 바꿈」 펼침 열림 — 지금 키 단 st.expander 는 팝오버를 닫아도(팝오버 안은 회차마다 그려진다) 연 채 남고,
+  // 그 표가 걷히는 회차(바뀐 것이 없음 · 상자 걷힘)나 다른 화면에 다녀오면 접힌 채 다시 선다(같은 화면 「비활성 층」 펼침 장면과 같은 결).
+  // 그래서 팝오버 밖(이 상자)이 쥐고, 표가 걷히면 · 화면이 숨으면 접는다.
   const [changesOpen, setChangesOpen] = useState(false)
   const [namesOpen, setNamesOpen] = useState(false)
+  const hasChanges = Boolean(summary.pending && summary.changes && summary.changesLabel)
+  const hasNames = Boolean(summary.pending && summary.names && summary.namesLabel)
+  if (!hasChanges && changesOpen) setChangesOpen(false)
+  if (!hasNames && namesOpen) setNamesOpen(false)
+  useEffect(
+    () => () => {
+      setChangesOpen(false)
+      setNamesOpen(false)
+    },
+    [],
+  )
   if (!summary.pending) {
     if (!props.reserve) return null
     return (

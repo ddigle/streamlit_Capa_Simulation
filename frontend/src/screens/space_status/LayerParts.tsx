@@ -2,12 +2,9 @@
 // 카드의 현재 일정 기준 전환 · 「단축 없는 호기 흐리게」 · 기준 달 한 줄, 도면 위 못 칠함 자리 · 쉼 표지, FAB 아래 요약 한 줄 ·
 // 「도면에 자리가 없는 추가 호기」 펼침, 층 아래 칸(머리 줄 · 「이 층 공정」 칩 · 누른 호기 상세 · 목록 둘 · 빈 글).
 import { Icon } from '../../ui/Icon.tsx'
-import { useScreenValue } from '../../state/screenValues.ts'
 import type { FloorPanel, LayerStop, PickedView, ScreenLayer, TableData } from './api.ts'
 import { Help, StButton, StCaption, StCheckbox, StExpander } from './widgets.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
-
-const SCREEN = 'space_status'
 
 /** 두 칸 전환(지금 st.segmented_control · 라벨 숨김) — 같은 줄 끝 「?」 하나가 뜻이다. */
 export function StSegmented(props: {
@@ -163,13 +160,13 @@ export function LayerStopMark(props: { stop: LayerStop }) {
 /** FAB 도면 아래 — 요약 한 줄(+ 풍선)과 「도면에 자리가 없는 추가 호기 n대」 펼침(처음 접힘). */
 export function FabLayerSummary(props: { layer: ScreenLayer }) {
   const { summary, virtuals } = props.layer
-  const [open, setOpen] = useScreenValue(SCREEN, 'layer.virtualsOpen', false)
   if (!summary) return null
   return (
     <div className="capa-space-layer-fab" data-testid="capa-space-layer-fab">
       <StCaption icon={summary.icon} text={summary.text} help={summary.help} testId="capa-space-layer-summary" />
       {virtuals ? (
-        <StExpander label={virtuals.label} open={open} onToggle={setOpen} testId="capa-space-layer-virtuals">
+        // 열림은 펼침이 쥔다 — 색 기준을 바꾸거나 층을 열어 이 줄이 걷히면 · 다른 화면에 다녀오면 접힌다(지금 키 단 st.expander).
+        <StExpander label={virtuals.label} testId="capa-space-layer-virtuals">
           <LayerTable table={virtuals.table} label={virtuals.label} />
         </StExpander>
       ) : null}
