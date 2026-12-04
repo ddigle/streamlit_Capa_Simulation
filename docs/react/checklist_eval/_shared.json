@@ -1930,7 +1930,7 @@
   },
   {
    "owner": "_shared",
-   "evidence": "브라우저(worklog w4-shared-rest/out/cum3.json) · 읽어 보기(worklog w4-shared-rest/out/readback-cum3.json) · 9차 p-misc 「이번 주 값 넣기」 화면 합계 두 앱 같음(worklog react-trial/w9-p-misc/out/cum6.json — 1403) · 10차 verify 두 앱 장면 — 끝 트리 c4(worklog react-trial/w10-verify/out/c4-fill.json · c4-weeks.json · c4-delete.json · 단계 사이 DB 읽기 worklog react-trial/w10-verify/out/c4.out, 도구 worklog react-trial/w10-verify/tools/run_cum.sh · p10_cum.py · cum_db.py, 그림 scratchpad react-trial/w10-verify/scn-c4) · 고치기 앞 판 c2 같은 값",
+   "evidence": "브라우저(worklog w4-shared-rest/out/cum3.json) · 읽어 보기(worklog w4-shared-rest/out/readback-cum3.json) · 9차 p-misc 「이번 주 값 넣기」 화면 합계 두 앱 같음(worklog react-trial/w9-p-misc/out/cum6.json — 1403) · 10차 verify 두 앱 장면 — 끝 트리 c4(worklog react-trial/w10-verify/out/c4-fill.json · c4-weeks.json · c4-delete.json · 단계 사이 DB 읽기 worklog react-trial/w10-verify/out/c4.out, 도구 worklog react-trial/w10-verify/tools/run_cum.sh · p10_cum.py · cum_db.py, 그림 scratchpad react-trial/w10-verify/scn-c4) · 고치기 앞 판 c2 같은 값 · 근거 한계(10차 반박 D6): 앞 주(26-W48) 기록 · 넣기 스냅숏은 화면이 아니라 도구(worklog react-trial/w10-verify/tools/cum_db.py seed-prev — save_shortening_progress_entry)가 저장소로 두 DB 에 심음 — 「넣기 → 다음 주 꼬리표」 를 두 주 모두 화면으로 끝까지 세운 장면은 없음",
    "id": "test_shortening_cumulative_page::test_a_filled_save_keeps_the_screen_table_and_the_weeks_chart_tags_the_change",
    "confidence": null,
    "verdict": "통과",
