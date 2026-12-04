@@ -178,8 +178,10 @@ def test_the_tool_reads_no_database() -> None:
 
 
 def test_the_result_tables_carry_the_toolbar_csv_cells_of_the_current_frames() -> None:
-    """결과 두 표는 표 도구 막대 CSV 칸 글(`csv_cells`)을 싣는다 — 이어 붙이면 지금 화면이 st.dataframe 에 넘기는
-    프레임(같은 줄 · 같은 칸 이름 — Styler 의 자료)의 막대 내려받기 바이트(table_csv.csv_bytes)와 같다(두 앱 받은 파일 대조는
+    """결과 두 표는 표 도구 막대 CSV 칸 글(`csv_cells`)을 싣는다.
+
+    이어 붙이면 지금 화면이 st.dataframe 에 넘기는 프레임(같은 줄 · 같은 칸 이름 — Styler
+    의 자료)의 막대 내려받기 바이트(table_csv.csv_bytes)와 같다(두 앱 받은 파일 대조는
     w10-tables qual 장면)."""
     import pandas as pd
 

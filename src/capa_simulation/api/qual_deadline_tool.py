@@ -169,9 +169,11 @@ def state_of(inputs: Any) -> dict[str, Any]:
 def _table(
     columns: Sequence[str], rows: list[tuple[str, ...]], helps: Mapping[str, str]
 ) -> dict[str, Any]:
-    """표 덩이 — 칸마다 {원래 값, 보일 글}, 칸 머리 풍선, 표 도구 막대 CSV 칸 글(`csv_cells`). 지금 화면은 이 줄로 지은
-    프레임(Styler)을 st.dataframe 에 넘겨 막대 내려받기가 그 프레임을 낸다 — 이 결과는 POST 로 받아 표 CSV 창구가 다시
-    부를 수 없으므로 칸 글(그 창구와 같은 꼴 — 싸기까지)을 덩이에 싣고 화면이 보이는 칸 · 정렬 차례로 잇는다."""
+    """표 덩이 — 칸마다 {원래 값, 보일 글}, 칸 머리 풍선, 표 도구 막대 CSV 칸 글(`csv_cells`).
+
+    지금 화면은 이 줄로 지은 프레임(Styler)을 st.dataframe 에 넘겨 막대 내려받기가 그
+    프레임을 낸다. 이 결과는 POST 로 받아 표 CSV 창구가 다시 부를 수 없으므로 칸 글(그
+    창구와 같은 꼴 — 싸기까지)을 덩이에 싣고 화면이 보이는 칸 · 정렬 차례로 잇는다."""
     from capa_simulation.api.table_csv import cell_text
 
     return {

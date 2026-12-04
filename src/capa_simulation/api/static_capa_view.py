@@ -463,8 +463,9 @@ def blocks(source: CalcSource, done: Computed, selected: tuple[int, int]) -> dic
         if frame.empty:
             out[f"{VIEW}/{section}.empty"] = {"items": [empty]}
         else:
-            # 표 도구 막대 CSV — 지금 앱이 `st.dataframe` 에 넘기는 칸 고른 프레임(원본 공정 · 원값)을
-            # 표 CSV 창구에 건넨다. 화면 정렬 차례를 따르는 내려받기는 그 창구가 짓는다(B21).
+            # 표 도구 막대 CSV — 지금 앱이 `st.dataframe` 에 넘기는 칸 고른 프레임(원본
+            # 공정 · 원값)을 표 CSV 창구에 건넨다. 화면 정렬 차례를 따르는 내려받기는
+            # 그 창구가 짓는다(B21).
             out[f"{VIEW}/{section}.table"] = offer(
                 shortfall_table(
                     frame,
