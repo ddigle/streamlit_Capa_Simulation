@@ -3,8 +3,8 @@
  "scope": "Admin Area 501항목 전부",
  "summary": {
   "장면": 306,
-  "통과": 75,
-  "부분": 12,
+  "통과": 84,
+  "부분": 3,
   "다른 화면": 79,
   "장치": 18,
   "코드": 11
@@ -318,11 +318,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "같은 함수",
+   "evidence": "같은 함수 · 9차 p-admin-scen: 두 앱 장면(검사 전 저장본 — 「산출 결과 › 확보율」 사용자지정 공정 값이 대소문자만 다른 두 줄, 도구 prep_order_db.py broken · worklog react-trial/w9-p-admin-scen/out/admin-broken-s6.json): 「라인 그룹」 줄이 원본 이름 차례(AVI · Acoustic … · Wafer Sorter · X-Ray — 새 앱은 같은 차례의 표시명) · 「데이터 Error」 마크 0 · AD-07 없음 두 앱 같음. 지원하지 않는 정렬방식 갈래는 저장소 초기화 검증에 걸려 두 앱 모두 기동 실패 판(지금 「데이터를 열 수 없습니다」 · 새 서버 500 — 장면 밖)",
    "id": "test_admin_area_page::test_a_broken_display_order_leaves_the_process_group_rows_in_name_order",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 규칙이 깨지면 이름 차례로 물러서는 같은 길(group_processes), 장면은 못 봄",
+   "verdict": "통과",
+   "note": "잘못 저장된 표시순서(case 갈래)에서 라인 그룹 줄은 이름 차례 · 마크 · 알림 없음 두 앱 같음 — mode 갈래는 저장본으로 닿지 않는다(기동 실패)",
    "sentence": "표시순서 규칙이 잘못 저장돼 정렬이 ValueError 를 내면(준비에서 — 지원하지 않는 정렬방식, 적용에서 — 대소문자만 다른 사용자지정 분류값) 「라인 그룹」 탭은 멈추지 않고 원본 이름 차례로 선다. 탭 안 「데이터 Error」 마크 · 알림을 새로 내지 않는다 — 겹친 분류값은 「표시순서 관리」 탭의 `AD-05` 몫이다."
   },
   {
@@ -498,11 +498,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "같은 함수",
+   "evidence": "같은 함수 · 9차 p-admin-scen: 두 앱 장면(공식버전 없는 저장소 — 시드가 아닌 합성 시나리오 하나 · 발행 없음 = 지금 ensure_initial_scenario existing_without_official, 도구 prep_nopub_db.py · worklog react-trial/w9-p-admin-scen/out/admin-empty-s5.json · 390 어둠 admin-empty-nd-s5.json): 멈추지 않고 탭 일곱(Proc Rename … 공지) 같음 · Proc Rename 「공용 버전 없음 · 아직 지정한 표시명이 없습니다」 · 보유 공정 팝오버 없음 · 「활성 시나리오가 없습니다」 안내 없음 · 콘솔 0",
    "id": "test_admin_area_page::test_admin_area_renders_without_an_active_scenario",
-   "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 공식버전 없음은 빈 공정 목록 장면으로 짓지만(창구) 브라우저로 그 장면은 못 봄",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "공식버전 없는 저장소(활성 시나리오 없음)에서 두 앱 같은 화면",
    "sentence": "활성 시나리오도 저장된 표시명도 없는 상태가 정상이다. 화면이 멈추면 안 된다."
   },
   {
@@ -660,11 +660,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "같은 함수",
+   "evidence": "같은 함수 · 9차 p-admin-scen: 두 앱 장면(worklog react-trial/w9-p-admin-scen/out/admin-empty-s5.json group): 「라인 그룹」 탭은 제목 줄 캡션과 「활성 시나리오의 보유 공정이 없어 입력할 칸이 없습니다.」 뿐 — 표 · 「라인 그룹 저장」 없음 두 앱 같음(390 어둠 admin-empty-nd-s5.json 같음)",
    "id": "test_admin_area_page::test_the_process_group_tab_without_an_active_scenario_has_only_its_caption",
-   "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 공식버전 없음은 빈 공정 목록 장면으로 짓지만(창구) 브라우저로 그 장면은 못 봄",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "활성 시나리오 없는 회차 라인 그룹 탭 두 앱 같음",
    "sentence": "활성 시나리오가 없으면 그 탭은 제목 줄과 Admin 낱말의 빈 결과 한 줄이다(표 · 저장 줄 없음)."
   },
   {
@@ -1650,11 +1650,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "지문",
+   "evidence": "지문 · 9차 p-admin-scen: 두 앱 장면(검사 전 저장본 — 「부하량 › 계획」 · 「부하량 › 환산」 에 WF 구분 사용자지정 Top · TOP, 도구 prep_order_db.py clash · worklog react-trial/w9-p-admin-scen/out/admin-clash-s2.json · clashfix-save0-s6.json · 390 어둠 admin-clash-nd-s5.json): 탭이 열리고 내려받기 서고 자리에는 경고 없음 · AD-05 알림창 짧은 글 「표시순서 분류값 2건이 대소문자 · 공백만 달라 겹칩니다 — …」 · Alarm 전문 「고칠 범위: 부하량 › 계획, 부하량 › 환산. 범위마다 따로 고칠 수 있습니다 …」 두 앱 같음, 고치지 않고 저장하면 막히고 그 자리에 「… 부하량 › 환산 › WF 구분: Top · TOP」(아이콘 없는 경고 상자 · 겹친 값 줄 안 코드) 두 앱 같음(고치기 전 새 앱은 error 아이콘 · 백틱 글자 — 고침 ff50a6b37)",
    "id": "test_display_order_management::test_a_stored_case_clash_opens_the_tab_with_a_warning",
-   "confidence": "하",
-   "verdict": "부분",
-   "note": "부분 — AD-05 같은 몸(지문 같음 · 표본에 겹침 없음), 겹친 범위 고치기 장면은 못 봄",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "AD-05 는 상태 알림(자리에 그리지 않음) · 그대로 저장은 그 자리 거부 — 두 앱 같음",
    "sentence": "검사 전에 저장된 `Top`·`TOP` 이 있어도 탭이 열리고, 겹친 값을 상태 알림(`AD-05` — 알림창 · Alarm, 자리에 그리지 않는다)으로 알린다."
   },
   {
@@ -1704,11 +1704,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "지문",
+   "evidence": "지문 · 9차 p-admin-scen: 새 앱 장면(worklog react-trial/w9-p-admin-scen/out/clashfix-fix-new.json): 두 범위를 차례로 고쳐 마지막 겹침까지 저장 → AD-05 해소 표지(active 거짓) · 저장 단추(318,214) · 편집표(318,263) 자리가 고치기 전과 같음. 지금 앱 장면(clashfix-fix-s6c.json · clashfix-fix-cur.json): 범위를 고쳐 저장해도 AD-05 는 자리에 칸을 두지 않아 저장 단추(332,215) · 편집표(332,264) 그대로 — 마지막 겹침 저장은 도구의 glide 칸 고침이 두 번째 범위에서 들지 않아 세우지 못함(지금 앱 AppTest 시험이 지킴)",
    "id": "test_display_order_management::test_fixing_the_last_clash_moves_no_editor",
-   "confidence": "하",
-   "verdict": "부분",
-   "note": "부분 — AD-05 같은 몸(지문 같음 · 표본에 겹침 없음), 겹친 범위 고치기 장면은 못 봄",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "겹침 알림은 자리 밖(Alarm)이라 마지막 겹침을 고쳐도 저장 줄 · 편집표 자리가 그대로 — 새 앱 끝까지 · 지금 앱 한 범위까지 장면",
    "sentence": "겹침은 상태 알림(`AD-05`)이라 본문에 칸을 두지 않는다 — 직접 편집으로 마지막 겹침을 고쳐 저장하면 다음 회차에 알림이 해소돼도 아래 저장 단추·편집표의 자리가 그대로다."
   },
   {
@@ -1722,11 +1722,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "지문",
+   "evidence": "지문 · 9차 p-admin-scen: 두 앱 장면(db-clash · 직접 편집으로 한 범위의 둘째 줄 분류값 TOP → Mid 를 고쳐 저장, worklog react-trial/w9-p-admin-scen/out/clashfix-fix-s6c.json(지금 앱 — 계획을 고침) · clashfix-fix-cur.json(지금 앱 — 환산을 고침) · clashfix-fix-new.json(새 앱)): 다른 범위의 겹침이 남아도 저장되고 AD-05 전문의 고칠 범위가 남은 범위 하나(「고칠 범위: 부하량 › 계획」)로 줄어듦 두 앱 같음",
    "id": "test_display_order_management::test_the_direct_editor_fixes_one_clashing_scope_while_another_remains",
-   "confidence": "하",
-   "verdict": "부분",
-   "note": "부분 — AD-05 같은 몸(지문 같음 · 표본에 겹침 없음), 겹친 범위 고치기 장면은 못 봄",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "한 범위만 고친 저장은 남은 범위 겹침에 막히지 않는다 — 두 앱 같음",
    "sentence": "두 범위에 예전 겹침이 있을 때 직접 편집으로 한 범위를 고쳐 저장하면 저장된다(리뷰 재현)."
   },
   {
@@ -2829,11 +2829,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "브라우저",
+   "evidence": "브라우저 · 9차 p-admin-scen: 두 앱 같은 시계 장면(worklog react-trial/w9-p-admin-scen/out/notice-after.json c): 10:00 에 연 칸 11:00 → 14:00 회차(지금 앱 안쪽 탭 오가기 · 새 앱 묶음을 다시 받는 때 — 30초 뒤 화면 다녀옴) 뒤 15:00 → 12:30 을 고르고 14:20 회차 뒤 12:30 그대로 → 확인 「끝 내일 12:30」 · 카드 「… 12-05 12:30 까지」 두 앱 같음. 서버 시험 test_a_chosen_end_is_kept_even_when_it_has_passed · vitest noticeSeed.test.ts · 고침 d50b52e83",
    "id": "test_notice_admin::test_a_passed_default_is_renewed_before_the_tab_draws_but_a_chosen_end_is_kept",
-   "confidence": "하",
-   "verdict": "부분",
-   "note": "부분 — 기본 끝 시각은 서버가 묶음마다 새로 짓고 고른 값은 화면 값 칸이 쥔다(지난 기본값 갱신은 묶음을 다시 받을 때)",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "새 앱의 회차 = 묶음을 다시 받는 때 — 칸이 손대지 않은 기본값 그대로이고 그 끝이 묶음의 지금보다 앞이면 그 묶음의 기본값을 다시 심는다(noticeSeed.staleSeed), 고른 시각은 지켜 「내일 그 시각」",
    "sentence": "회차가 도는 길도 같다 — 손대지 않은 기본값이 지났으면 위젯이 서기 전에 새 기본값이다. 사람이 고른 시각(심은 값과 다름)은 지났어도 그대로라 「내일 그 시각」 이고 확인 팝업 · 보냄 알림창이 다음 날을 말한다(보냄 알림창 · 판은 날짜 — 다음 날 읽혀도 맞게)."
   },
   {
@@ -2856,11 +2856,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "브라우저",
+   "evidence": "브라우저 · 9차 p-admin-scen: 두 앱 같은 시계 장면(worklog react-trial/w9-p-admin-scen/out/notice-after.json b): 14:00 에 칸 16:30 · 글 · 보내기 → 14:05 에 확인 보내기 → 카드 「… 16:30 까지」 · 글 상자 빔 · 칸 15:10 두 앱 같음. 서버 시험 test_web_admin_area::test_after_a_send_the_end_goes_back_to_a_fresh_default(보냄 답 fresh) · 고침 d50b52e83",
    "id": "test_notice_admin::test_after_a_send_the_end_goes_back_to_a_fresh_default",
-   "confidence": "하",
-   "verdict": "부분",
-   "note": "부분 — 기본 끝 시각은 서버가 묶음마다 새로 짓고 고른 값은 화면 값 칸이 쥔다(지난 기본값 갱신은 묶음을 다시 받을 때)",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "보낸 뒤 칸은 그때의 새 기본값(보냄 답 fresh — 지금 CLEAR_KEY → _seed_until)",
    "sentence": "보낸 뒤 첫 앱 전체 회차는 글 상자를 비우고 끝 시각을 **그때의** 새 기본값으로 둔다 — 사람이 고른 16:30 이 남지 않고, 탭을 연 때의 기본값도 아니다."
   },
   {
@@ -2874,11 +2874,11 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "브라우저",
+   "evidence": "브라우저 · 9차 p-admin-scen: 두 앱 같은 시계 장면(worklog react-trial/w9-p-admin-scen/out/notice-after.json · notice-after-new.json — 도구 clock_shim 이 두 앱 notice_board.now_kst 를 파일 시각으로): 10:00 에 연 칸 11:00 → 14:00 에 글만 적고 보내기 → 확인 줄 「끝 15:00」 · 칸 15:00 → 카드 「… 15:00 까지」 두 앱 같음(고치기 전 새 앱 「12-05 11:00 까지」 — notice-before.json). 서버 시험 test_web_admin_area::test_an_untouched_default_end_that_has_passed_moves_to_a_new_default_on_check · 고침 d50b52e83",
    "id": "test_notice_admin::test_an_untouched_default_end_that_has_passed_moves_to_a_new_default_on_send",
-   "confidence": "하",
-   "verdict": "부분",
-   "note": "부분 — 기본 끝 시각은 서버가 묶음마다 새로 짓고 고른 값은 화면 값 칸이 쥔다(지난 기본값 갱신은 묶음을 다시 받을 때)",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "손대지 않은 기본값(심은 끝 — 덩이 default_seed)이 지났으면 /admin/notice/check 가 지금 기준 새 기본값으로 보고 칸도 옮긴다(admin_walls.stale_seed = 지금 notice_admin.stale_seed)",
    "sentence": "10:00 에 Admin Area 를 열면 끝 시각 칸에 11:00 이 심긴다. 다른 화면에 가지 않고 14:00 에 글만 써서 「보내기」 를 누르면 — 그 사이 회차가 없었어도 — 콜백이 지난 기본값을 지금 기준 새 기본값 (15:00)으로 바꾼다. 그대로 두면 「내일 11:00」(21시간짜리 공지)이 된다."
   },
   {

@@ -5,8 +5,8 @@
   "다른 화면": 65,
   "다음 웨이브": 67,
   "코드": 22,
-  "부분": 12,
-  "통과": 84,
+  "부분": 8,
+  "통과": 88,
   "장면": 93,
   "장치": 74
  },
@@ -544,11 +544,11 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "RegisterTab 결과 칸(저장 단추 바로 아래 거부)",
+   "evidence": "RegisterTab 결과 칸(저장 단추 바로 아래 거부) · 9차 p-admin-scen: CSV 길 두 앱 장면(같은 결과 칸 · 같은 스크립트 — 지금 render_flash 두 길 공유, worklog react-trial/w9-p-admin-scen/out/reveal-s6.json · 고치기 전 reveal-base.json · 390 어둠 reveal-nd-s5.json): 저장 단추를 화면 맨 아래에 두고 빈 필수 칸으로 누르면 까닭이 단추 바로 아래 칸에 서고 화면 안으로 옮겨짐(지금 851–900 · 새 앱 861–900, 고치기 전 새 앱 933–972 화면 밖) · 고침 f1be7f8e2",
    "id": "test_bigdataquery_registration::test_a_refused_save_stands_in_the_same_slot_and_is_revealed",
    "confidence": "하",
    "verdict": "부분",
-   "note": "거부는 저장 단추 바로 아래 같은 칸 — 칸을 화면 안으로 옮기는 스크립트(REVEAL_NOTICE_SCRIPT)는 옮기지 않았다",
+   "note": "거부는 저장 단추 바로 아래 같은 칸 — 칸을 화면 안으로 옮기는 스크립트(REVEAL_NOTICE_SCRIPT)는 옮기지 않았다 · 9차 p-admin-scen: 까닭 보이기(REVEAL_NOTICE_SCRIPT)는 지었다 — 이 줄의 DB 조회 길 저장은 BigDataQuery 밖이라 시험 빌드에 서지 않음(처분 부분 그대로)",
    "sentence": "저장하지 못한 까닭도 같은 칸(저장 단추 바로 아래)에 서고 그 칸을 화면 안으로 옮기는 스크립트가 뒤따른다 — 성공과 실패가 같은 자리에서 답한다(`flash`)."
   },
   {
@@ -1048,11 +1048,11 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "탐침 p1 clear-again 거절 글",
+   "evidence": "탐침 p1 clear-again 거절 글 · 9차 p-admin-scen: 두 앱 장면(astr 장면 DB · 체크를 켠 사이 남이 배치 차이를 지움, worklog react-trial/w9-p-admin-scen/out/clear9n-s5.json(지금 앱) · clear9n-s5new.json(새 앱) — 누르지 않고 다른 리비전을 고른 다음 회차, clear9-s5.json — 옛 화면 누름, 390 어둠 clear9nd-s5.json): 팝오버 · 단추가 말없이 사라지지 않고 고르기 줄 아래 「… 최신 r3에는 지울 배치 차이가 없어 단추를 거뒀습니다.」 한 줄 · 다음 조작에서 걷힘 두 앱 같음(고치기 전 새 앱은 다음 회차 말 없음 · 누름은 탭 맨 위 빨간 거절 — clear9n-base.json · clear9-base.json). 서버 시험 test_web_equipment_scenario_tools::test_a_clear_by_someone_else_says_why_the_button_went_away · 고침 1104323cf",
    "id": "test_equipment_scenario_layout_management::test_a_clear_by_someone_else_says_why_the_button_went_away",
-   "confidence": "하",
-   "verdict": "부분",
-   "note": "3차 eq-scenario — 누른 회차에 「최신이 바뀌어 … 단추를 거뒀습니다」 거절(같은 글) — 누르기 전 다음 회차에 말없이 적는 길은 없음(새 판은 회차가 없다)",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "새 앱의 다음 회차 = 확인 글을 다시 받는 때(쥔 체크 값을 clear_seen 으로 실음) · 누름은 unchecked_gone",
    "sentence": "E2E #9 — 체크를 켠 사이 남이 먼저 배치 차이를 지웠다. 다음 회차에 팝오버와 단추가 말없이 사라지지 않고, 최신이 바뀌어 체크를 풀었고 새 최신에는 지울 것이 없다는 한 줄이 선다."
   },
   {
@@ -1075,11 +1075,11 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "equipment_scenario_tools.clear_layout(clear_layout_unchecked_notice)",
+   "evidence": "equipment_scenario_tools.clear_layout(clear_layout_unchecked_notice) · 9차 p-admin-scen: 두 앱 장면(astr 장면 DB 「E2E*가정*A」 r2 배치 차이 · 체크를 켠 사이 남이 r3 저장 — 지금 앱은 사본 DB 에 다른 프로세스, 새 앱은 다른 탭 표지로 창구, worklog react-trial/w9-p-admin-scen/out/clear56-s5.json(지금 앱) · clear56-s5new.json(새 앱) · 390 어둠 clear56nd-s5.json): 옛 화면에서 누름 → 지우지 않고 팝오버 연 채 체크 칸 바로 위 「확인한 뒤 「E2E*가정*A」 의 최신이 바뀌어(r2 → 지금 r3) … 바뀐 확인 글을 다시 보고 체크하세요.」(경고 · sync_problem) · 체크 풀림 · 단추 꺼짐 · 알림창 없음 두 앱 같음(고치기 전 새 앱은 탭 맨 위 빨간 거절 + 알림창 · 팝오버 닫힘 — clear56-base.json). 서버 시험 test_web_equipment_scenario_tools::test_a_save_by_someone_else_unchecks_the_clear_box_out_loud · 고침 1104323cf",
    "id": "test_equipment_scenario_layout_management::test_a_save_by_someone_else_unchecks_the_clear_box_out_loud",
-   "confidence": "하",
-   "verdict": "부분",
-   "note": "3차 eq-scenario — 옛 확인으로 누르면 지우지 않고 까닭을 알린다 — 글은 팝오버 안 체크 위가 아니라 탭 맨 위 거절 칸 · 알림창",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "체크가 풀린 까닭은 팝오버 안 체크 칸 위 한 회차(clear-layout 거절 code unchecked · 확인 글 clear_unchecked)",
    "sentence": "E2E #56 — 체크를 켠 사이 남이 그 시나리오에 새 리비전(배치 차이는 그대로)을 저장했다. 옛 화면에서 단추를 누르면 지우지 않고, 체크가 풀린 까닭을 팝오버 안 체크 칸 위에 한 번 적는다."
   },
   {
@@ -1147,11 +1147,11 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "worklog w3-eq-scenario/fp/compare-mut1(쓴 사본 190/190)",
+   "evidence": "worklog w3-eq-scenario/fp/compare-mut1(쓴 사본 190/190) · 9차 p-admin-scen: 두 앱 장면(astr 장면 DB 「E2E*가정*A」 r2, worklog react-trial/w9-p-admin-scen/out/blocked-s2.json · 390 어둠 blocked-nd-s5.json): 시나리오 표 「저장된 배치 차이」 호기 1행 (실효 호기 1대) · 리비전 표 첫 줄 「배치」 같은 글 · 리비전 고르기 기본값 최신 r2 · 「공식으로 지정」 꺼짐 · 풍선 「「E2E*가정*A」 r2에는 공식과 다른 배치(실효 호기 1대 — 저장된 차이 1행)가 있어 … 지정은 append-only 입니다.」(까닭 앞 · 공식 뜻 뒤) · 자리에는 「배치 차이로 지정 막힘」 표지뿐(문장 없음) 두 앱 같음",
    "id": "test_equipment_scenario_layout_management::test_the_section_shows_the_layout_columns_and_blocks_publishing",
-   "confidence": "하",
-   "verdict": "부분",
-   "note": "3차 eq-scenario — 배치 칸은 지문 같음 — 배치 차이로 막힌 발행 장면은 브라우저로 보지 않음",
+   "confidence": "상",
+   "verdict": "통과",
+   "note": "배치 차이로 막힌 발행 두 앱 같음",
    "sentence": "(the section shows the layout columns and blocks publishing)"
   },
   {
@@ -1210,11 +1210,11 @@
   },
   {
    "owner": "scenario_management",
-   "evidence": "tests/test_web_equipment_scenario_tools.py",
+   "evidence": "tests/test_web_equipment_scenario_tools.py · 9차 p-admin-scen: 서버 시험 test_web_equipment_scenario_tools::test_a_press_that_gets_past_the_turned_off_button_still_says_nothing_was_published — 지금 시험과 같은 판정 바꿈(already_official 거짓)으로 켜진 단추의 누름이 지금 공식 r2 에 닿아 쓰지 않고 성공 알림 「「운영 일정」 r2는 이미 공식 v2입니다 — 새로 지정하지 않았습니다.」 하나(고치기 전 info — 고침 c1edea1ba). 판정을 지나는 누름은 판정 바꿈으로만 서는 길이라 브라우저 장면은 세우지 않음(남이 그 리비전을 먼저 지정한 장면은 지금 앱 _announce_gone_press 와 같은 「그 사이 다른 사용자가 … 지정할 것이 없습니다」)",
    "id": "test_equipment_scenario_publish_guard::test_a_press_that_gets_past_the_turned_off_button_still_says_nothing_was_published",
-   "confidence": "하",
-   "verdict": "부분",
-   "note": "3차 eq-scenario — 쓰지 않는 것은 같다 — 글은 「이미 공식 vN입니다 — 새로 지정하지 않았습니다」 대신 「그 사이 다른 사용자가 … 지정할 것이 없습니다」(꺼진 단추 판정이 서버 앞에서 먼저 걸림)",
+   "confidence": "중",
+   "verdict": "통과",
+   "note": "꺼진 단추를 지난 누름은 쓰지 않고 지금 _written 과 같은 성공 알림(already_released_message)",
    "sentence": "단추를 끄는 판정(`already_official`)을 지나 켜진 단추로 들어온 누름이 지금 공식인 리비전에 닿아도 저장소는 쓰지 않는다 — 「공식 v1로 발행했습니다」 로 새 발행처럼 알리지 않고 이미 공식이라 새로 발행하지 않았다고 알린다(2026-10-27 E2E). 단추를 끈 뒤"
   },
   {
