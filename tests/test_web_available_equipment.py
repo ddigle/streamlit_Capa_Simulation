@@ -202,6 +202,17 @@ def test_the_process_is_the_shared_condition_field(app: Any) -> None:
     assert mine["available_equipment_status@Summary/process"]["status"] is None
 
 
+def test_the_availability_tables_are_plain_dataframes(app: Any) -> None:
+    # 가용대수 「표」 보기 · 「공정별 내역」 표는 칸 설정 없는 st.dataframe(지금 _availability) — 칸마다
+    # 자동 폭(화면이 glide 처럼 잰다), 열 줄을 넘으면 350px 표 안 스크롤(지금 기본 높이), 그 밑은 내용 높이.
+    blocks = _blocks(app)
+    for name in ("weekly.trend", "process.table"):
+        table = blocks[f"available_equipment_status@Summary/{name}"]
+        assert all(column.get("auto") is True for column in table["columns"]), name
+        expected = view.AUTO_TABLE_HEIGHT_PX if len(table["rows"]) > view.AUTO_TABLE_ROWS else "content"
+        assert table["height"] == expected, name
+
+
 def test_the_period_field_carries_the_range_panel_limits(app: Any) -> None:
     # 「조회일」 은 지금 render_equipment_period(date_range_field — min · max 없음) 범위 날짜 판이다:
     # 고를 수 있는 끝은 지금 date_panel._limits(오늘 앞뒤 십 년, 값이 그 밖이면 값까지)와 같다.

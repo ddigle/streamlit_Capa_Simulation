@@ -118,3 +118,23 @@ export function autoColumnPx(textWidths: readonly number[]): number {
   const widest = textWidths.reduce((most, width) => Math.max(most, width), 0)
   return Math.max(AUTO_MIN_PX, Math.min(AUTO_MAX_PX, Math.ceil(widest + AUTO_PAD_PX)))
 }
+
+/** glide 자동 폭이 재는 줄(지금 Streamlit 번들 glide-data-grid 칸 폭 재기 — 표본 열 줄): 열 줄 이하면 모두, 넘으면 첫 아홉
+ *  줄과 끝 줄이다(긴 표의 뒤쪽 긴 글은 재지 않는다). */
+export const GLIDE_SAMPLE_ROWS = 10
+export function glideSampleRows<T>(rows: readonly T[]): T[] {
+  if (rows.length <= GLIDE_SAMPLE_ROWS) return [...rows]
+  return [...rows.slice(0, GLIDE_SAMPLE_ROWS - 1), rows[rows.length - 1] as T]
+}
+
+/** glide 칸 폭 재기(measureColumn) 그대로 — 표본 칸 폭(글 + 여백)이 다섯을 넘으면 평균의 두 배 이상인 칸(튀는 값)을 빼고,
+ *  머리 글 폭과 견줘 가장 넓은 것(최소 · 최대 사이). */
+export function glideAutoPx(headerWidth: number, cellWidths: readonly number[]): number {
+  let kept = cellWidths
+  if (cellWidths.length > 5) {
+    const padded = cellWidths.map((width) => width + AUTO_PAD_PX)
+    const mean = padded.reduce((sum, width) => sum + width, 0) / padded.length
+    kept = cellWidths.filter((_, index) => (padded[index] as number) < mean * 2)
+  }
+  return autoColumnPx([headerWidth, ...kept])
+}

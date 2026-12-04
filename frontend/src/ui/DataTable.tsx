@@ -4,7 +4,7 @@
 // CSV 는 서버가 지은 줄을 지금 정렬 차례로 잇는다(`csv` — 서버 창구 /tables/csv 가 그 화면 값 창구를 같은 머리로 다시 불러 원본
 // 프레임을 잡는다, 등급도 서버가 본다). 빈 표(줄 0)는 전체 화면만, 팝오버 · 창 안 표는 전체 화면이 없다(지금 Streamlit 과 같다).
 // 줄이 많으면(VIRTUAL_FROM 넘음) 보이는 줄만 그린다 — 다 그리면 탭 바꿈이 느려진다(spike 3-6).
-// 칸 설정 없는 칸(auto)은 지금 glide 처럼 그려진 표 글꼴로 머리 · 칸 글 폭을 재어 폭을 잡는다(웹글꼴이 실린 뒤 다시 잰다).
+// 칸 설정 없는 칸(auto)은 지금 glide 처럼 그려진 표 글꼴로 머리 · 표본 줄(첫 아홉 + 끝 — 튀는 값 뺌) 칸 글 폭을 재어 폭을 잡는다(웹글꼴이 실린 뒤 다시 잰다).
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query'
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { ApiError, getJson } from '../api/client.ts'
@@ -13,7 +13,7 @@ import { alertsStore, currentPage } from '../state/alerts.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../state/screenValues.ts'
 import { Icon } from './Icon.tsx'
 import { usePopoverDismiss } from './modal.ts'
-import { autoColumnPx, barFill, columnShares, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder, type Sort } from './table.ts'
+import { barFill, columnShares, glideAutoPx, glideSampleRows, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder, type Sort } from './table.ts'
 
 export const VIRTUAL_FROM = 200
 const ROW_PX = 31 // 지금 Streamlit 표 줄 높이(샘플 관측 약 31px — static_capa 표 높이 시험)
@@ -23,8 +23,6 @@ const WIDTH_PX = { small: 75, medium: 200, large: 400 } as const
 /** 칸 기준 폭 — 잰 자동 폭이 있으면 그것, 다음은 수 폭(px), 없으면 Streamlit 칸 갈래 폭. */
 const columnPx = (column: TableBlock['columns'][number], measured?: number): number =>
   measured ?? column.px ?? WIDTH_PX[column.width ?? 'small']
-// 자동 폭은 첫 줄들만 잰다(긴 표에서 탭을 열 때 무겁지 않게 — 글 길이가 비슷한 표 칸이라 넉넉하다).
-const MEASURE_ROWS = 2000
 let measureContext: CanvasRenderingContext2D | null | undefined
 
 /** 그려진 표 글꼴로 자동 칸(auto) 폭을 잰다 — 캔버스를 쓸 수 없으면(시험 판 등) 빈 값(서버 어림 px 를 쓴다). */
@@ -44,9 +42,8 @@ function measureAutoWidths(table: TableBlock, element: HTMLTableElement): Record
   const out: Record<number, number> = {}
   table.columns.forEach((column, index) => {
     if (!column.auto) return
-    const widths = [context.measureText(column.label).width]
-    for (const row of table.rows.slice(0, MEASURE_ROWS)) widths.push(context.measureText(row[index]?.text ?? '').width)
-    out[index] = autoColumnPx(widths)
+    const cells = glideSampleRows(table.rows).map((row) => context.measureText(row[index]?.text ?? '').width)
+    out[index] = glideAutoPx(context.measureText(column.label).width, cells)
   })
   return out
 }

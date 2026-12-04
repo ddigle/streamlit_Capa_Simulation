@@ -1,7 +1,21 @@
 // Purpose: 시험 — 읽기 표 — 찾기 · 정렬.
 import { describe, expect, it } from 'vitest'
 import type { Cell } from '../api/types.ts'
-import { autoColumnPx, barFill, cellMatches, columnShares, matches, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder } from './table.ts'
+import {
+  autoColumnPx,
+  barFill,
+  cellMatches,
+  columnShares,
+  glideAutoPx,
+  glideSampleRows,
+  matches,
+  nextSort,
+  resultLabel,
+  rowWindow,
+  searchHits,
+  stepHit,
+  visibleOrder,
+} from './table.ts'
 
 const row = (process: string, label: string, rate: number | null): Cell[] => [
   { value: process, text: label },
@@ -97,5 +111,24 @@ describe('읽기 표 — 칸 폭 나눔(지금 glide grow)', () => {
     expect(columnShares([75, 400], 300).map((share) => share.toFixed(2))).toEqual(['15.79', '84.21'])
     expect(columnShares([75, 400], 0).map((share) => share.toFixed(2))).toEqual(['15.79', '84.21'])
     expect(columnShares([], 500)).toEqual([])
+  })
+})
+
+describe('glide 자동 폭 표본 · 튀는 값(지금 Streamlit 번들 glide measureColumn)', () => {
+  it('열 줄까지는 모두, 넘으면 첫 아홉 줄과 끝 줄만 잰다', () => {
+    const ten = Array.from({ length: 10 }, (_, index) => index)
+    expect(glideSampleRows(ten)).toEqual(ten)
+    const many = Array.from({ length: 28 }, (_, index) => index)
+    expect(glideSampleRows(many)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 27])
+  })
+
+  it('표본이 다섯을 넘으면 평균(글 + 여백)의 두 배 이상인 칸은 빼고 머리 폭과 견준다', () => {
+    // 빈 칸 다섯 + 긴 글 하나(평균 (14×5 + 114)/6 ≈ 30.7 — 114 ≥ 61 → 뺌): 머리 「Main 설비」 51px → 65px(지금 앱 390 창 칸 폭).
+    expect(glideAutoPx(51, [0, 0, 0, 0, 0, 100])).toBe(65)
+    // 다섯 이하는 빼지 않는다.
+    expect(glideAutoPx(51, [0, 0, 0, 0, 100])).toBe(114)
+    // 머리만 · 최소 · 최대는 autoColumnPx 그대로.
+    expect(glideAutoPx(3, [])).toBe(autoColumnPx([3]))
+    expect(glideAutoPx(900, [])).toBe(438)
   })
 })

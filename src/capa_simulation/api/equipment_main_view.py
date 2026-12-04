@@ -44,6 +44,8 @@ from starlette.routing import Route
 
 from capa_simulation.api import equipment_explore_views as more
 from capa_simulation.api.available_equipment_view import (
+    AUTO_TABLE_HEIGHT_PX,
+    AUTO_TABLE_ROWS,
     FILTER_COLUMNS,
     PERIOD_ERROR,
     SUMMARY,
@@ -96,10 +98,6 @@ INACTIVE_MONTH_EMPTY: Final = "기준일이 든 달과 조건에 비가동 호�
 DATA_ERROR_TEXT: Final = "설비 조회 결과를 그리지 못했습니다"
 # 지금 페이지 `OFFICIAL_CONFIRMATION_BASIS`(app_pages 는 부르지 않는다 — 같은 글).
 OFFICIAL_CONFIRMATION_BASIS: Final = "공식 일정 기준"
-# 읽기 표 높이 — 지금 st.dataframe 기본(`height="auto"` — 열 줄까지, 넘으면 표 안 스크롤 · 350px 은
-# 지금 앱 머리 없는 Chrome 실측 — 샘플 관측).
-AUTO_TABLE_ROWS: Final = 10
-AUTO_TABLE_HEIGHT_PX: Final = 350
 
 
 @dataclass(frozen=True)

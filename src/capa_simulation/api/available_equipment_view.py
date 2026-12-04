@@ -545,6 +545,22 @@ PROCESS_HEADING: Final = "#### 공정소분류별 현황"
 NO_UNITS_TEXT: Final = "조건에 맞는 설비가 없습니다."
 FILTER_COLUMNS: Final = ("공정구분", "투자구분", "공정대분류")
 PERIOD_ERROR: Final = "시작일은 종료일보다 늦을 수 없습니다."
+# 읽기 표 높이 — 지금 st.dataframe 기본(`height="auto"` — 열 줄까지, 넘으면 표 안 스크롤 · 350px 은
+# 지금 앱 머리 없는 Chrome 실측 — 샘플 관측).
+AUTO_TABLE_ROWS: Final = 10
+AUTO_TABLE_HEIGHT_PX: Final = 350
+
+
+def glide_sized(table: dict[str, Any], rows: int) -> dict[str, Any]:
+    """칸 설정 없는 st.dataframe 꼴 — 칸마다 자동 폭(화면이 glide 처럼 표본 줄 글 폭을 잰다), 열 줄을 넘으면
+    350px 표 안 스크롤(지금 기본 높이)."""
+    for column in table["columns"]:
+        column["auto"] = True
+    if rows > AUTO_TABLE_ROWS:
+        table["height"] = AUTO_TABLE_HEIGHT_PX
+    return table
+
+
 # 지금 Altair 막대 높이(`equipment_explorer._availability` 의 `.properties(height=300)`).
 WEEKLY_HEIGHT_PX: Final = 300
 
@@ -754,7 +770,10 @@ def explore_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[
     out[f"{SUMMARY}/weekly.heading"] = {"items": [WEEKLY_HEADING]}
     out[f"{SUMMARY}/weekly.value"] = {"items": [summary]}
     out[f"{SUMMARY}/weekly.table"] = _weekly_table(long)
-    out[f"{SUMMARY}/weekly.trend"] = frame_table(trend.assign(주차시작일=_iso(trend["주차시작일"])))
+    # 「표」 보기 · 공정별 내역 표는 칸 설정 없는 st.dataframe(지금 _availability) — 자동 폭 · 열 줄 넘으면 350px.
+    out[f"{SUMMARY}/weekly.trend"] = glide_sized(
+        frame_table(trend.assign(주차시작일=_iso(trend["주차시작일"]))), len(trend)
+    )
     out[f"{SUMMARY}/weekly.figure"] = weekly_figure(trend, mode)
     from capa_simulation.services.equipment_contract import STATUS_COUNT_COLUMNS
 
@@ -772,7 +791,9 @@ def explore_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[
     ].sort_values(["비가동대수", "공정소분류"], ascending=[False, True])
     out[f"{SUMMARY}/process.heading"] = {"items": [PROCESS_HEADING]}
     # 지금 `_table` 처럼 공정 칸은 값부터 표시명이다(차례는 원본 공정명으로 위에서 정했다).
-    out[f"{SUMMARY}/process.table"] = frame_table(labels.frame(process_rows, "공정소분류"))
+    out[f"{SUMMARY}/process.table"] = glide_sized(
+        frame_table(labels.frame(process_rows, "공정소분류")), len(process_rows)
+    )
     return out
 
 
