@@ -364,8 +364,9 @@ export default function CalculationResult() {
           {(query.error instanceof ApiError ? query.error.detail : null) ?? SHELL_TEXT.failed}
         </div>
       ) : null}
-      {/* 다시 읽는 동안 앞 표를 0.3초 뒤 흐린다(지금 앱 낡음 흐림 — ui/stale.ts). 처음 읽기는 빈 자리다(지금 앱도 스피너 없음). */}
-      <section className="calc-body" role="tabpanel" aria-label={label} aria-busy={query.isFetching || undefined} data-stale={staleMark(query)}>
+      {/* 다시 읽는 동안 앞 표를 0.3초 뒤 흐린다(지금 앱 낡음 흐림 — ui/stale.ts). 처음 읽기는 빈 자리다(지금 앱도 스피너 없음). 맏칸마다
+          흐리고(data-stale='parts') 히트맵 상자는 머리만 천천히(지금 st.expander 머리 기본 낡음 흐림 — 두 앱 장면 w10-scr-b heat). */}
+      <section className="calc-body" role="tabpanel" aria-label={label} aria-busy={query.isFetching || undefined} data-stale={staleMark(query) && 'parts'}>
         {error ? <ErrorMark error={error} /> : null}
         <Lists lists={lists} source={source} csvLabel={texts?.csv} />
         {stepEmpty ? <p className="capa-empty-line">{stepEmpty}</p> : null}

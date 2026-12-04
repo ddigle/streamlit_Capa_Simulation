@@ -273,8 +273,9 @@ export function DownloadButton(props: { label: string; href: string; file: strin
 export function Expander(props: { label: string; open: boolean; onToggle: (open: boolean) => void; name: string; children: ReactNode }) {
   const body = useId()
   return (
-    <section className="calc-expander" data-key={props.name} data-open={props.open || undefined}>
-      <button type="button" className="calc-expander-head" aria-expanded={props.open} aria-controls={body} onClick={() => props.onToggle(!props.open)}>
+    // 머리를 품은 칸(.capa-stale-split) — 화면이 다시 읽는 동안 펼침 머리만 천천히 흐린다(지금 st.expander 머리 기본 낡음 흐림, screens.css).
+    <section className="calc-expander capa-stale-split" data-key={props.name} data-open={props.open || undefined}>
+      <button type="button" className="calc-expander-head capa-stale-head" aria-expanded={props.open} aria-controls={body} onClick={() => props.onToggle(!props.open)}>
         <Icon name={props.open ? 'expand_more' : 'chevron_right'} />
         <span>{props.label}</span>
       </button>
