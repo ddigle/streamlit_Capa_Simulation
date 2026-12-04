@@ -36,7 +36,8 @@ import { withEquipmentUnsaved } from './equipmentUnsaved.ts'
 import { adoptPair, useEquipmentUnsaved } from '../api/equipmentScenario.ts'
 import { PAIR_MOVED_EVENT, type PairMoved } from '../state/pairMove.ts'
 import { shownConditions } from './shownConditions.ts'
-import { createShellStore, useShell, type ShellStore, type TabKey } from '../state/shell.ts'
+import { createShellStore, MAX_TABS, useShell, type ShellStore, type TabKey } from '../state/shell.ts'
+import { setTabGate } from './navigate.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { ALARM_BUTTON, AlarmPanel, AlertToasts } from './AlertCenter.tsx'
 import { ConditionPopups, type ConditionSlug } from './ConditionPopups.tsx'
@@ -279,6 +280,18 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [store, manifest])
+
+  // 화면 링크(HOME 칸 · 화면 안 링크)가 주소를 쌓기 전에 상한을 묻는 문(shell/navigate mayOpen) — 열린 탭이거나 자리가 있으면 참, 상한이면
+  // 그 화면을 refused 로 적어 TAB-01 을 내고 거짓(지금 page_tabs 「상한 10 은 옮기기 전에 막는다」).
+  useEffect(
+    () =>
+      setTabGate((key) => {
+        const state = store.getState()
+        if (state.tabs.includes(key) || state.tabs.length < MAX_TABS) return true
+        return state.open(key)
+      }),
+    [store],
+  )
 
   // 문서를 떠날 때의 브라우저 확인 창(지금 page_tabs <tabs-unload>) — 이 탭에 저장 · 적용하지 않은 것(가정 묶음 밖 변경 줄)이 있을
   // 때만 묻는다. 창의 글은 브라우저가 정한다. 탭을 옮길 때는 묻지 않는다(살려 두어 잃을 것이 없다 — UI-STA-02).

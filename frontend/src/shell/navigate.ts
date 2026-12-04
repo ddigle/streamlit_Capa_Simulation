@@ -11,9 +11,26 @@ export function pathFor(target: string): string | null {
   return MODULE_ADDRESS.test(target) ? `/${target}` : null
 }
 
+/** 바깥 틀이 꽂는 탭 상한 문 — 열 수 있으면 참, 상한이면 TAB-01 을 내고 거짓(AppShell 이 단다). */
+let tabGate: ((key: string) => boolean) | null = null
+
+export function setTabGate(gate: (key: string) => boolean): () => void {
+  tabGate = gate
+  return () => {
+    if (tabGate === gate) tabGate = null
+  }
+}
+
+/** 옮기기 **전에** 탭 상한을 본다(지금 page_tabs — 상한이면 옮기지 않고 TAB-01 만). 주소를 쌓은 뒤 되돌리면 브라우저 기록에 지금
+ *  화면이 한 칸 더 남는다 — 화면 링크는 pushState 앞에 이것을 부른다. 문이 없으면(시험 · 바깥 틀 밖) 참. */
+export function mayOpen(target: string): boolean {
+  return tabGate ? tabGate(target) : true
+}
+
 export function navigateTo(target: string): void {
   const path = pathFor(target)
   if (path === null) return
+  if (!mayOpen(target)) return
   if (window.location.pathname !== path || window.location.search) window.history.pushState(null, '', path)
   window.dispatchEvent(new PopStateEvent('popstate'))
 }

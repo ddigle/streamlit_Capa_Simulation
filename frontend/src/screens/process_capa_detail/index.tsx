@@ -12,6 +12,7 @@ import { ApiError } from '../../api/client.ts'
 import type { AlertNote, Conditions } from '../../api/types.ts'
 import { useDocumentTheme, type ChartPress } from '../../charts/index.ts'
 import { hrefFor, HOME_SCREEN } from '../../router/router.ts'
+import { mayOpen } from '../../shell/navigate.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
@@ -61,8 +62,11 @@ function currentAddress(): string {
 /** 공용 공정 출처 이름(하나 따라감 — 지금 shared_process.FOLLOWERS 의 「공정 Capa 상세」). */
 const FOLLOW_NAME = FOLLOWERS.process_capa_detail?.name ?? TITLE
 
-/** 다른 화면으로 — 주소를 바꾸고 껍데기 뒤로 · 앞으로 귀(popstate)가 그 탭을 연다(탭 상한 거름도 껍데기가 한다). */
+/** 다른 화면으로 — 탭 상한을 먼저 보고(상한이면 TAB-01 만 · 주소를 쌓지 않음) 주소를 바꾼 뒤 껍데기 뒤로 · 앞으로 귀(popstate)가 그
+ *  탭을 연다. */
 function go(href: string): void {
+  const target = href.split('?')[0]?.replace(/^\/+|\/+$/g, '') || HOME_SCREEN
+  if (!mayOpen(target)) return
   window.history.pushState(null, '', href)
   window.dispatchEvent(new PopStateEvent('popstate'))
 }

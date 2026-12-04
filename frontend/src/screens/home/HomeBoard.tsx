@@ -3,6 +3,7 @@
 // 월 칸 그림 셋(LOB B/N · Top5 막대 · 주요공정 칸 · 상세 B/N 막대)을 누르면 그 공정 · 그 달로 공정 Capa 상세가 열린다.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { PlotlyFigure, processDetailHref, type ChartPress, type FigurePayload } from '../../charts/index.ts'
+import { mayOpen } from '../../shell/navigate.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { SCREEN, type BoardLayout, type Sections } from './types.ts'
@@ -46,10 +47,12 @@ export function StatusLegend() {
   )
 }
 
-/** 공정 Capa 상세로 옮긴다 — 주소를 바꾸고 바깥 틀의 뒤로 · 앞으로 처리기를 그대로 탄다(탭 상한 거름 포함).
- *  누른 칸의 나머지 값(확보율 · 가용 · 소요 · 보정)과 그때 토글 셋은 라우터 상태로 넘긴다. */
+/** 공정 Capa 상세로 옮긴다 — 주소를 바꾸고 바깥 틀의 뒤로 · 앞으로 처리기를 그대로 탄다. 탭 상한은 옮기기 **전에** 본다(지금
+ *  page_tabs — 상한이면 TAB-01 만 내고 주소를 쌓지 않는다, 브라우저 기록이 그 화면에 갇히지 않게). 누른 칸의 나머지 값(확보율 · 가용 ·
+ *  소요 · 보정)과 그때 토글 셋은 라우터 상태로 넘긴다. */
 function openProcessDetail(press: ChartPress, toggles: Record<string, boolean>): void {
   if (!press.link) return
+  if (!mayOpen('process_capa_detail')) return
   const href = processDetailHref(press.link)
   window.history.pushState({ homeCell: press.link, homeToggles: toggles, from: 'home' }, '', href)
   window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
