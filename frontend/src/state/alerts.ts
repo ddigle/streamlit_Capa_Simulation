@@ -240,6 +240,11 @@ export function createAlertsStore(storage = true) {
             rows = rows.map((row) =>
               row.key === key && row.resolvedAt === null ? { ...row, resolvedAt: now, resolvedWhy: 'changed' as const } : row,
             )
+            // 한 상태 코드는 알림창 한 칸 — 같은 코드 + 범위의 앞 칸(내용이 바뀌기 전 · 해소 뒤 다시)이 떠 있으면 걷고 새 칸을 구석에
+            // 세운다(지금 showPopup 이 같은 열쇠 `state:<코드|범위>` 의 앞 칸을 지움 — 적용마다 내용이 바뀌는 상태 알림이 같은 글 칸을
+            // 쌓아 다른 알림을 밀어내지 않게).
+            const sameKey = new Set(rows.filter((row) => row.kind === 'state' && row.key === key).map((row) => row.id))
+            if (sameKey.size) toasts.splice(0, toasts.length, ...toasts.filter((id) => !sameKey.has(id)))
             const id = newId(now)
             rows.push({
               id,

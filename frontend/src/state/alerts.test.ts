@@ -82,6 +82,21 @@ describe('알림 칸 — 상태 알림은 지문이 바뀔 때만', () => {
     ])
   })
 
+  it('한 상태 코드는 알림창 한 칸 — 같은 코드 + 범위가 새 지문으로 오면 앞 칸을 걷고 새 칸이 구석에 선다(지금 showPopup 의 같은 열쇠)', () => {
+    const store = createAlertsStore(false)
+    const other: AlertNote = { code: 'ST-02', kind: 'state', level: 'check', short: '다른 코드', full: 'f', scope: 'scope-a', fp: 'z', active: true }
+    store.getState().ingest([state('a'), other], page, 1000)
+    const [first, second] = store.getState().rows.map((row) => row.id)
+    expect(store.getState().toasts).toEqual([first, second])
+    store.getState().ingest([state('b')], page, 2000)
+    const fresh = store.getState().rows.at(-1)?.id
+    expect(store.getState().toasts).toEqual([second, fresh])
+    // 해소 뒤 다시 서도(새 지문) 떠 있던 앞 칸은 걷힌다 — 범위 열쇠 하나에 칸 하나.
+    store.getState().ingest([state('', false)], page, 3000)
+    store.getState().ingest([state('c')], page, 4000)
+    expect(store.getState().toasts).toEqual([second, store.getState().rows.at(-1)?.id])
+  })
+
   it('보관은 12시간 · 200줄', () => {
     const now = 100 * 3600_000
     const rows = Array.from({ length: 250 }, (_v, index) => ({ id: String(index), at: now - index * 1000 }) as AlarmRow)
