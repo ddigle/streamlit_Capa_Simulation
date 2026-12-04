@@ -336,9 +336,16 @@ export function Button(props: {
   )
 }
 
-export function Box(props: { children: ReactNode; dataKey?: string | undefined; className?: string | undefined; label?: string | undefined }) {
+export function Box(props: {
+  children: ReactNode
+  dataKey?: string | undefined
+  className?: string | undefined
+  label?: string | undefined
+  /** 다시 읽는 동안 흐림 표지(ui/stale.ts staleMark). */
+  stale?: 'true' | undefined
+}) {
   return (
-    <section className={props.className ? `st-box ${props.className}` : 'st-box'} data-key={props.dataKey} aria-label={props.label}>
+    <section className={props.className ? `st-box ${props.className}` : 'st-box'} data-key={props.dataKey} aria-label={props.label} data-stale={props.stale}>
       {props.children}
     </section>
   )

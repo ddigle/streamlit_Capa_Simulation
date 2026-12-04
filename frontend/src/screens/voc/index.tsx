@@ -45,6 +45,7 @@ import {
 import { keptStore, useKept } from './kept.ts'
 import './voc.css'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
+import { staleMark } from '../../ui/stale.ts'
 
 const SCREEN = 'voc'
 const PAGE = { title: 'VOC', href: 'voc' }
@@ -91,7 +92,13 @@ function KeptReplies(props: { texts: Record<string, string> }) {
   )
 }
 
-function NewPost(props: { view: VocView; author: string; setAuthor: (value: string) => void; once: ReturnType<typeof useOnce> }) {
+function NewPost(props: {
+  view: VocView
+  author: string
+  setAuthor: (value: string) => void
+  once: ReturnType<typeof useOnce>
+  stale: 'true' | undefined
+}) {
   const { view, author, setAuthor, once } = props
   const texts = view.texts
   const queryClient = useQueryClient()
@@ -169,7 +176,7 @@ function NewPost(props: { view: VocView; author: string; setAuthor: (value: stri
     })
 
   return (
-    <Box dataKey="voc_new_post">
+    <Box dataKey="voc_new_post" stale={props.stale}>
       <Heading icon="edit_note" text={texts.new_post ?? ''} />
       <TextInput
         label={texts.author ?? ''}
@@ -364,12 +371,12 @@ function PostBox(props: {
   )
 }
 
-function FilterCard(props: { view: VocView; filter: VocFilter; setFilter: (next: VocFilter) => void }) {
+function FilterCard(props: { view: VocView; filter: VocFilter; setFilter: (next: VocFilter) => void; stale: 'true' | undefined }) {
   const { view, filter, setFilter } = props
   const texts = view.texts
   return (
     <SidebarCard screen={SCREEN} name="voc" label={texts.filter_card ?? ''} icon="filter_alt">
-      <div className="capa-voc-filter">
+      <div className="capa-voc-filter" data-stale={props.stale}>
         <MultiSelect
           label={texts.category ?? ''}
           options={view.categories}
@@ -401,6 +408,9 @@ export default function Voc() {
   const query = useVocView(filter)
   const view = query.data
   const once = useOnce()
+  // 다시 읽는 동안(거르기를 바꿔 앞 목록을 둔 채 받기) 새 글 상자 · 요약 줄 · 「VOC 필터」 카드 안 칸을 0.3초 뒤 흐린다 — 지금 앱은 그
+  // 회차에 글 목록을 읽은 뒤에야 그 칸들을 다시 그려 낡음으로 흐리고, 글 펼침 머리 · 카드 머리는 진하다(ui/stale.ts).
+  const reading = staleMark(query)
 
   useEffect(() => {
     const notes = (view?.blocks[`${SCREEN}/alerts`] as { items: AlertNote[] } | undefined)?.items ?? []
@@ -421,13 +431,17 @@ export default function Voc() {
       ) : null}
       {view && !view.error ? (
         <>
-          <NewPost view={view} author={author} setAuthor={setAuthor} once={once} />
+          <NewPost view={view} author={author} setAuthor={setAuthor} once={once} stale={reading} />
           <Divider />
-          <FilterCard view={view} filter={filter} setFilter={setFilter} />
-          <p className="st-caption" data-key="voc_summary">
+          <FilterCard view={view} filter={filter} setFilter={setFilter} stale={reading} />
+          <p className="st-caption" data-key="voc_summary" data-stale={staleMark(query)}>
             {block(view, 'summary')}
           </p>
-          {block(view, 'empty') ? <p className="st-caption">{block(view, 'empty')}</p> : null}
+          {block(view, 'empty') ? (
+            <p className="st-caption" data-stale={reading}>
+              {block(view, 'empty')}
+            </p>
+          ) : null}
           <div className="capa-voc-posts">
             {view.posts.map((post) => (
               <PostBox key={post.id} post={post} view={view} author={author} filter={filter} once={once} />

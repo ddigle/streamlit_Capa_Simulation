@@ -105,6 +105,7 @@ STALE_SCREENS = (
     "screens/reference_data/index.tsx",
     "screens/load_conversion/ConversionTab.tsx",
     "screens/load_conversion/GridTab.tsx",
+    "screens/voc/index.tsx",
 )
 
 
