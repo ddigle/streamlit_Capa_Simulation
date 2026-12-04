@@ -4,9 +4,9 @@
  "summary": {
   "다른 화면": 83,
   "장치": 14,
-  "통과": 73,
+  "통과": 79,
   "장면": 11,
-  "부분": 7,
+  "부분": 1,
   "코드": 1
  },
  "rows": [
@@ -741,13 +741,13 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "코드(shell/navigate · AppShell onPop) · 부품 시험(state/shell.test.ts · shell/tabLimit.test.ts)",
+   "evidence": "코드(shell/navigate · AppShell onPop) · 부품 시험(state/shell.test.ts · shell/tabLimit.test.ts) · 9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows3.json tablimit · rows-base.json — 탭 10개에서 HOME 칸(Wafer Saw · 26.11) 누름: 지금 앱 history 12 → 12 · 주소 / 그대로, 새 앱 고침 뒤 12 → 12 · 주소 / · TAB-01 알림창 · 뒤로가기 /execution_management. 고침 앞 새 앱 12 → 13 · 뒤로가기가 / 에 갇힘)",
    "id": "test_page_tabs::test_a_home_cell_at_the_limit_is_refused_before_moving",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "상한에서는 탭을 열지 않고 주소를 지금 탭으로 되돌린다(TAB-01). 다만 화면 링크가 주소를 먼저 쌓아(pushState) 기록 한 칸이 지금 화면으로 남는다 — 뒤로가기가 갇히지는 않음",
+   "verdict": "통과",
+   "note": "상한은 옮기기 전에 본다 — HOME 칸 · 화면 안 링크가 pushState 앞에 바깥 틀 탭 문(shell/navigate mayOpen)을 묻고 상한이면 TAB-01 만(주소 · 기록 그대로, 9차)",
    "sentence": "HOME 칸은 옮기기 **전에** 상한을 본다 — 공정 Capa 상세로 옮겼다가 `app.py` 가 되돌리면 브라우저 기록에 두 화면이 쌓여 뒤로가기가 그 화면에 갇힌다. 전달 칸도 적지 않는다.",
-   "by": "r3/shell(3차 바깥 틀)"
+   "by": "r9/p-calc-pcd(9차)"
   },
   {
    "owner": "process_capa_detail",
@@ -1016,12 +1016,13 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음) · 머리 없는 브라우저(browse_pd.py 31 확인) · 서버 시험(tests/test_web_process_detail.py)",
+   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음) · 머리 없는 브라우저(browse_pd.py 31 확인) · 서버 시험(tests/test_web_process_detail.py) · 9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows4.json shortening — 필요 단축 일정 첫 카드 「근거 보기」 → 공정 상세 출처 띠 「필요 단축 일정 카드(목표 110%(1.10) · 기간 26.11–27.12)에서 열었습니다 · 그 카드: 단축 0대 · 신규 0대」 두 앱 같음 · ④ 단축 구획 폄 · 「← 필요 단축 일정」 → 필요 단축 일정 「공정 Capa 상세에서 연 공정」 강조 · 「강조 끄기」 두 앱 같음)",
    "id": "test_process_capa_detail_page::test_a_shortening_card_link_shows_its_band_from_the_address_only",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "카드 주소 → 출처 띠 · ④ 다시 폄 · 「← 필요 단축 일정」(강조는 required_shortening::highlight 화면 값 — 그 화면이 읽어야 끝남)",
-   "sentence": "필요 단축 일정 카드의 「공정 Capa 상세에서 근거 보기」 — 주소 인자로 받은 그 카드의 목표·기간·대수로 출처 띠를 내고, 접어 둔 ③ 을 다시 편다. 「← 필요 단축 일정」 은 그 공정을 강조해 돌아간다."
+   "verdict": "통과",
+   "note": "카드 주소 → 출처 띠 · ④ 다시 폄 · 「← 필요 단축 일정」 이 그 공정을 강조해 돌아간다(필요 단축 일정이 강조 칸 required_shortening::highlight 를 읽음 — 두 앱 장면, 9차)",
+   "sentence": "필요 단축 일정 카드의 「공정 Capa 상세에서 근거 보기」 — 주소 인자로 받은 그 카드의 목표·기간·대수로 출처 띠를 내고, 접어 둔 ③ 을 다시 편다. 「← 필요 단축 일정」 은 그 공정을 강조해 돌아간다.",
+   "by": "r9/p-calc-pcd(9차)"
   },
   {
    "owner": "process_capa_detail",
@@ -1215,21 +1216,23 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "",
+   "evidence": "9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows4.json homecell — HOME 「확보율 보정」 켬 → 증감 있는 칸(Pre B/D · 26.12, 보정 +6) → 「확보율 (HOME 표시)」 줄 두 앱 같음, 공정 칸 팝업으로 다른 공정 → 다시 Pre B/D(HOME 칸 길 아님)도 두 앱 모두 그 줄 · 출처 띠 없음. 토글 끈 칸(Wafer Saw)은 두 앱 모두 줄 없음)",
    "id": "test_process_capa_detail_page::test_the_home_display_row_appears_only_when_home_adds_an_execution_delta",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "HOME 표시 확보율 — 서버는 h_exec · h_adv · h_edp 로 같은 계산, 새 앱 HOME 토글 값을 이 화면이 받는 길이 아직 없음",
-   "sentence": "HOME 「확보율 보정」 토글이 켜져 있고 이 공정·달에 증감이 있으면 「확보율 (HOME 표시)」 회색 줄이 선다(HOME 과 같은 계산). 토글이 꺼져 있거나 얹을 것이 없으면 줄이 없다 — 원 확보율과 같은 줄을 두지 않는다."
+   "verdict": "통과",
+   "note": "HOME 칸 길은 누른 그때의 토글, 그 밖의 길은 지금 HOME 토글(state/home)을 질의 h_exec · h_adv · h_edp · h_past 로 싣는다(지금 home_view_flags, 9차)",
+   "sentence": "HOME 「확보율 보정」 토글이 켜져 있고 이 공정·달에 증감이 있으면 「확보율 (HOME 표시)」 회색 줄이 선다(HOME 과 같은 계산). 토글이 꺼져 있거나 얹을 것이 없으면 줄이 없다 — 원 확보율과 같은 줄을 두지 않는다.",
+   "by": "r9/p-calc-pcd(9차)"
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "worklog react-trial/w4-small-gaps/tools/check_cs03.py(사이드바 팝업으로 공식 아닌 설비 쌍 → HOME 그림 칸 실제 누름 → 상세 → 머리 링크 — 머리 없는 Chrome)",
+   "evidence": "worklog react-trial/w4-small-gaps/tools/check_cs03.py(사이드바 팝업으로 공식 아닌 설비 쌍 → HOME 그림 칸 실제 누름 → 상세 → 머리 링크 — 머리 없는 Chrome) · 9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows4.json homecell — HOME 칸 실제 누름: 띠 「HOME Capa LOB 현황 · 26.11 칸에서 열었습니다 · 표시 113% = 원 확보율(아래 표와 같은 값) · 설비는 공식 v3 기준」 · 보정 칸 「… 26.12 … 표시 102% = 원 확보율 96% + 확보율 보정 +6.0% · 아래는 원 확보율 …」 두 앱 같음. 고침 앞 새 앱 「HOME 26.11 칸에서 열었습니다 · 설비는 …」 — rows-base.json)",
    "id": "test_process_capa_detail_page::test_the_home_transfer_slot_opens_the_cell_and_shows_the_origin_band",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "HOME 그림 칸 실제 누름 → 그 공정 · 그 달(process · month · from=home)과 출처 띠는 선다 — 다만 띠가 「HOME 26.11 칸에서 열었습니다 · 설비는 공식 v3 기준」 로 구획 이름 · 「표시 n% = 원 확보율 + 보정」 이 없다: HOME 이 라우터 상태(homeCell — 확보율 · 보정, 구획 이름은 싣지 않음)만 넘기고 상세가 그것을 h_* 질의로 옮기지 않는다(서버는 h_* 를 받으면 같은 띠)",
-   "sentence": "(the home transfer slot opens the cell and shows the origin band)"
+   "verdict": "통과",
+   "note": "HOME 칸 → 그 공정 · 그 달 + 출처 띠(구획 · 표시 = 원 확보율 + 보정) — HOME 이 누른 그림 · 칸 값 · 그때 토글을 라우터 상태로 넘기고 상세가 질의 h_* 로 싣는다(9차)",
+   "sentence": "(the home transfer slot opens the cell and shows the origin band)",
+   "by": "r9/p-calc-pcd(9차)"
   },
   {
    "owner": "process_capa_detail",
@@ -1323,12 +1326,13 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "",
+   "evidence": "9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows4.json shortening — 「← 필요 단축 일정」 뒤 그 카드 강조(「공정 Capa 상세에서 연 공정」) · 머리 공정 칩 없음(공용 공정 값을 심지 않음) 두 앱 같음)",
    "id": "test_process_capa_detail_page::test_the_shortening_link_highlights_the_card_without_planting_the_filter",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "강조 공정만 적음(required_shortening::highlight) — 필요 단축 일정 화면이 읽어야 끝남",
-   "sentence": "필요 단축 일정 링크는 「강조 공정」 칸 하나만 적는다 — 공정 필터(공용 조회 조건 0019 의 세션 칸)는 심지 않는다. 심은 [공정] 을 사용자가 지우면 빈 선택이 공용 프로필에 저장됐다(2026-10-22 결함). 필요 단축 일정은 별도 화면이라(2026-10-18) 가용설비 현"
+   "verdict": "통과",
+   "note": "강조 공정만 적는다(required_shortening::highlight) — 공용 공정 값은 그대로(머리 칩 없음 — 두 앱 장면, 9차)",
+   "sentence": "필요 단축 일정 링크는 「강조 공정」 칸 하나만 적는다 — 공정 필터(공용 조회 조건 0019 의 세션 칸)는 심지 않는다. 심은 [공정] 을 사용자가 지우면 빈 선택이 공용 프로필에 저장됐다(2026-10-22 결함). 필요 단축 일정은 별도 화면이라(2026-10-18) 가용설비 현",
+   "by": "r9/p-calc-pcd(9차)"
   },
   {
    "owner": "process_capa_detail",
@@ -1719,12 +1723,13 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "",
+   "evidence": "9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows3.json upeh — 공정 상세 「공정 상세 조건」 UPEH 120 → 필요 단축 일정 처음 열기 UPEH 칸 120, 상세 효과 줄 「UPEH 가정 120% · 26.12–28.12」 두 앱 같음)",
    "id": "test_upeh_assumption_controls::test_the_percent_set_on_the_detail_page_holds_on_the_first_shortening_run",
    "confidence": "상",
-   "verdict": "부분",
-   "note": "UPEH 가정은 앱 값 shared::upeh_assumption — 필요 단축 일정 화면이 같은 칸을 읽어야 끝남",
-   "sentence": "(the percent set on the detail page holds on the first shortening run)"
+   "verdict": "통과",
+   "note": "두 화면이 같은 앱 값(shared/upeh_assumption) — 상세에서 둔 % 가 필요 단축 일정 첫 회차에 그대로(두 앱 장면, 9차)",
+   "sentence": "(the percent set on the detail page holds on the first shortening run)",
+   "by": "r9/p-calc-pcd(9차)"
   }
  ]
 }

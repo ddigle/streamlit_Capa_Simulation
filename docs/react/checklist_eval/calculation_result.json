@@ -2,11 +2,11 @@
  "about": "React 판 점검표 처분 기록 — 산출 결과(calculation_result) 웨이브(2026-12-02). 처분 갈래: 통과(근거 칸) · 부분 · 장면(합성 표본에 그 장면이 없음) · 장치(Streamlit 회차 · 세션 장치라 React 에 해당 없음) · 다른 화면(그 화면 웨이브 몫) · 껍데기(공용 공정 머리 칩 · 탭 표지 — 바깥 틀 몫, 아직 없음).",
  "scope": "산출 결과 점검표 131항목 전부",
  "summary": {
-  "통과": 35,
+  "통과": 37,
   "장치": 9,
   "장면": 2,
   "다른 화면": 78,
-  "부분": 7
+  "부분": 5
  },
  "rows": [
   {
@@ -302,12 +302,13 @@
   },
   {
    "owner": "calculation_result",
-   "evidence": "",
+   "evidence": "9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows3.json otherpage — 산출 결과를 연 탭에서 공정 Capa 상세 「공정」 칸을 누르면 두 앱 모두 그 화면 판 하나만: 「24개 공정」 · 타일 24 · 「적용」 줄 없음(하나 고름). 산출 결과 선택지 판은 서지 않음 — 판은 보이는 화면이 받은 덩이 선택지만)",
    "id": "test_process_field::test_a_dialog_on_another_page_has_nothing_to_pick",
    "confidence": "하",
-   "verdict": "부분",
-   "note": "구조상 — 판 선택지는 이 화면 덩이(조회 조건 공정 줄 options)에서만 오고 숨은 화면은 귀를 떼어 판을 띄우지 않는다. 다른 화면에서 열어 보는 시험은 없다(다른 화면에 공정 칸이 아직 없음)",
-   "sentence": "팝업은 지금 페이지가 적은 선택지만 쓴다 — 다른 페이지의 선택지로 판을 세우지 않는다."
+   "verdict": "통과",
+   "note": "팝업 판 선택지는 지금 보이는 화면 덩이(조회 조건 공정 줄 options · 하나 고름은 entry.options)에서만 오고, 숨은 화면은 귀를 떼어 판을 띄우지 않는다 — 다른 화면(공정 상세)에서 연 판은 그 화면 판(지금 st.dialog 꼴, 9차)",
+   "sentence": "팝업은 지금 페이지가 적은 선택지만 쓴다 — 다른 페이지의 선택지로 판을 세우지 않는다.",
+   "by": "r9/p-calc-pcd(9차)"
   },
   {
    "owner": "calculation_result",
@@ -991,13 +992,13 @@
   },
   {
    "owner": "calculation_result",
-   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch)",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch) · 9차 p-calc-pcd 장면(worklog react-trial/w9-p-calc-pcd/out/rows2.json goto — 산출 결과 탭에서 Alarm 줄 대상(시나리오 · 최신 아닌 리비전 r1)의 「그 화면으로」 → 시나리오 관리 Capa 시나리오 탭 · 목록 관리 「점검」 칸이 r1 을 고름. 줄은 세션 기록에 심음 — w3-scen-mgmt browse_r3 장면을 이 트리로)",
    "id": "test_scenario_input_check::test_a_pressed_target_is_picked_when_the_check_side_shows",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "알림 줄 대상(target)은 탭 길 끝에서 받는 화면이 꺼내도록 남긴다(state/goto takeGotoTarget) — 시나리오 관리 「점검」 칸이 아직 꺼내지 않는다(시나리오 관리 갈래 몫)",
+   "verdict": "통과",
+   "note": "알림 줄이 대상(시나리오 · 리비전)을 들고 다니고 「그 화면으로」 가 시나리오 관리 「점검」 칸을 열어 그 리비전을 고른다(시나리오 관리 처분 통과와 같은 길 — 9차 장면 다시)",
    "sentence": "누른 줄의 리비전 — 목록이 다른 시나리오를 「상세」 칸에 연 채여도 누른 회차에 「점검」 칸을 열고(탭 길 마지막 칸은 콜백이 연다) 그 시나리오 · 리비전을 고른다(최신도 올라와 있는 것도 아닌 리비전이어도 고름 씨앗이 덮지 않는다). 「점검」 칸이 서지 않는 회차에 남은 대상은 꺼내지 않고(다음 앱 전체 회차 앞에서 알림 칸이 버린다 — `test_a",
-   "by": "r3/shell(3차 바깥 틀)"
+   "by": "r9/p-calc-pcd(9차)"
   },
   {
    "owner": "calculation_result",
