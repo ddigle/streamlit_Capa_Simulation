@@ -15,6 +15,7 @@ const MONTHLY_TSX = fs.readFileSync(`${repoRoot}/frontend/src/screens/home_setti
 const CUR_MANUAL_PY = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/manual_downtime_tab.py`, 'utf8')
 const CUR_HOME_PREF_PY = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/home_preference.py`, 'utf8')
 const CUR_TOOLBAR_CSS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/edit_grid_assets/eg_toolbar.css`, 'utf8')
+const CUR_SELECT_CSS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/edit_grid_assets/eg_select.css`, 'utf8')
 const EQ = `${repoRoot}/frontend/src/screens/available_equipment_status`
 const MASTER_CSS = fs.readFileSync(`${EQ}/master.css`, 'utf8')
 const EQUIPMENT_CSS = fs.readFileSync(`${EQ}/equipment.css`, 'utf8')
@@ -131,6 +132,23 @@ describe('편집 표 칸 꼴 — 지금 그리드와 같음', () => {
     expect(rule(NEW_CSS, '.cg-cell.is-sel')['background-image']).toMatch(/^linear-gradient/)
     expect(rule(NEW_CSS, '.cg-root.is-editor-partial .cg-cell.cg-key')['color']).toBe('color-mix(in srgb, var(--capa-text) 60%, transparent)')
     expect(rule(NEW_CSS, '.cg-root.is-editor-look .cg-cell.cg-key')['color']).toBeUndefined()
+  })
+
+  it('범용 편집 표 고른 칸 머리는 칠 없이 아래 2px 밑줄이고(지금 .eg-hc.is-sel-col), 범위 둘레 선 · 변 표지도 지금 .eg-c.in-rng::after · .sel-* 와 같다', () => {
+    const accent = (value: string | undefined) => (value ?? '').replace('var(--eg-accent)', 'var(--capa-accent)')
+    expect(rule(NEW_CSS, '.cg-root:not(.is-editor-look) .cg-head-cell.is-sel')['box-shadow']).toBe(accent(rule(CUR_SELECT_CSS, '.eg-hc.is-sel-col')['box-shadow']))
+    expect(rule(NEW_CSS, '.cg-root:not(.is-editor-look) .cg-head-cell.is-sel')['background-image']).toBeUndefined()
+    const after = rule(NEW_CSS, '.cg-cell.in-rng::after')
+    const curAfter = rule(CUR_SELECT_CSS, '.eg-c.in-rng::after')
+    expect(accent(after.border)).toBe(accent(curAfter.border))
+    expect(after.inset).toBe(curAfter.inset)
+    for (const side of ['t', 'b', 'l', 'r']) {
+      const name = { t: 'top', b: 'bottom', l: 'left', r: 'right' }[side] ?? ''
+      expect(rule(NEW_CSS, `.cg-cell.sel-${side}::after`)[`border-${name}-width`]).toBe(rule(CUR_SELECT_CSS, `.eg-c.sel-${side}::after`)[`border-${name}-width`])
+    }
+    // 고른 칸 칠은 st.data_editor 짝 표 머리에만(지금 glide) — 범용 표 머리 칠 규칙은 없다.
+    expect(rule(NEW_CSS, '.cg-head-cell.is-sel')['background-image']).toBeUndefined()
+    expect(rule(NEW_CSS, '.cg-root.is-editor-look .cg-head-cell.is-sel')['background-image']).toMatch(/^linear-gradient/)
   })
 
   it('분류 칸(본문) 바탕은 앱 전체 잠긴 칸 한 토큰이다(지금 .eg-c.is-key — GRID_LOCK_FILL)', () => {

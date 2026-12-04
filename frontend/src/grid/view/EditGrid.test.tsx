@@ -143,6 +143,38 @@ describe('편집 표 부품', () => {
     expect(part.container.querySelector('.cg-root')?.className).toBe('cg-root is-readonly is-editor-look is-editor-partial')
   })
 
+  it('한 칸만 고르면 칸은 칠하지 않고(지금 칸 2px 선만) 그 칸 머리에 밑줄 표지 — 두 칸 이상 범위면 지금 칸 밖 칸만 칠하고 둘레 선(지금 eg_select)', () => {
+    const { view, input } = setup({ rows: 5 })
+    const cell = (r: number, c: number) =>
+      view.container.querySelector(`.cg-row[aria-rowindex="${r + 2}"]`)?.querySelectorAll('.cg-cell')[c] as HTMLElement
+    const head = (c: number) => view.container.querySelectorAll('.cg-head-cell')[c] as HTMLElement
+    // 처음 지금 칸 = (0, 첫 값 칸 2).
+    expect(cell(0, 2).className).toContain('is-active')
+    expect(cell(0, 2).className).not.toContain('is-sel')
+    expect(cell(0, 2).className).not.toContain('in-rng')
+    expect(cell(0, 2).getAttribute('aria-selected')).toBe('true')
+    expect(head(2).className).toContain('is-sel')
+    expect(head(3).className).not.toContain('is-sel')
+    fireEvent.keyDown(input, { key: 'ArrowRight', shiftKey: true })
+    fireEvent.keyDown(input, { key: 'ArrowDown', shiftKey: true })
+    // 앵커는 범위 표지(둘레 선)만, 나머지 셋은 칠 — 위 · 아래 · 왼 · 오른 끝에 그 변 표지.
+    expect(cell(0, 2).className.split(' ')).toEqual(expect.arrayContaining(['in-rng', 'sel-t', 'sel-l', 'is-active']))
+    expect(cell(0, 2).className).not.toContain('is-sel')
+    expect(cell(0, 3).className.split(' ')).toEqual(expect.arrayContaining(['in-rng', 'is-sel', 'sel-t', 'sel-r']))
+    expect(cell(1, 2).className.split(' ')).toEqual(expect.arrayContaining(['in-rng', 'is-sel', 'sel-b', 'sel-l']))
+    expect(cell(1, 3).className.split(' ')).toEqual(expect.arrayContaining(['in-rng', 'is-sel', 'sel-b', 'sel-r']))
+    expect(cell(2, 2).className).not.toContain('in-rng')
+    expect([head(2), head(3)].every((el) => el.className.includes('is-sel'))).toBe(true)
+  })
+
+  it('st.data_editor 짝 표(editorLook)는 지금 glide 처럼 한 칸만 골라도 그 칸을 칠한다', () => {
+    const store = new GridStore(shell(3))
+    const look = render(<EditGrid store={store} readOnly label="데모 표" height={200} editorLook="whole" />)
+    const first = look.container.querySelector('.cg-row[aria-rowindex="2"]')?.querySelectorAll('.cg-cell')[2] as HTMLElement
+    expect(first.className.split(' ')).toEqual(expect.arrayContaining(['is-sel', 'is-active']))
+    expect(first.className).not.toContain('in-rng')
+  })
+
   it('마지막 고정 칸(머리 · 본문)에 고정 칸 끝 표지를 단다 — 지금 eg-fz-last', () => {
     const { view } = setup({ rows: 3 })
     const frozen = [...view.container.querySelectorAll('.cg-row[aria-rowindex="2"] .cg-frozen')]
