@@ -35,10 +35,10 @@ export async function write(
 
 /** 단추 풍선(지금 st.button(help=) — Streamlit 풍선) — 공용 풍선 부품을 감싼 칸에 단다. 잠긴 단추는 마우스 · 초점을 받지 못해
  *  감싼 칸이 받고 Tab 차례에 든다(UI-INP-07 — 지금 앱도 꺼진 단추 위에서 까닭 풍선이 선다). 글이 없으면 단추 그대로. */
-function ButtonTip(props: { text: string | null | undefined; locked: boolean; children: ReactNode }) {
+function ButtonTip(props: { text: string | null | undefined; locked: boolean; stretch?: boolean | undefined; children: ReactNode }) {
   if (!props.text) return <>{props.children}</>
   return (
-    <Tipped text={props.text} className="shk-button-tip" focusable={props.locked}>
+    <Tipped text={props.text} className="shk-button-tip" stretch={props.stretch} focusable={props.locked}>
       {props.children}
     </Tipped>
   )
@@ -493,10 +493,13 @@ export function BaselineSave(props: {
               <Icon name="block" />
               기준선 저장 막힘
             </p>
-            <button type="button" className="capa-button" disabled title={props.refusal} style={{ width: '100%' }}>
-              <Icon name="bookmark_add" />
-              기준선 저장
-            </button>
+            {/* 꺼진 단추 까닭 풍선 — 지금 st.button(disabled, help=) 의 Streamlit 풍선(공용 풍선 부품 · 감싼 칸이 받음). */}
+            <ButtonTip text={props.refusal} locked stretch>
+              <button type="button" className="capa-button" disabled style={{ width: '100%' }}>
+                <Icon name="bookmark_add" />
+                기준선 저장
+              </button>
+            </ButtonTip>
           </>
         ) : (
           <form
@@ -549,10 +552,13 @@ export function BaselineSave(props: {
                 onChange={(event) => setSavedBy(event.target.value)}
               />
             </label>
-            <button type="submit" className="capa-button" disabled={busy} title={baselines.saveHelp} data-key="equipment_shortening_baseline_submit">
-              <Icon name="bookmark_add" />
-              기준선 저장
-            </button>
+            {/* 제출 단추 풍선 — 지금 st.form_submit_button(help=) 의 Streamlit 풍선. */}
+            <ButtonTip text={baselines.saveHelp} locked={busy} stretch>
+              <button type="submit" className="capa-button" disabled={busy} data-key="equipment_shortening_baseline_submit">
+                <Icon name="bookmark_add" />
+                기준선 저장
+              </button>
+            </ButtonTip>
           </form>
         )
       }

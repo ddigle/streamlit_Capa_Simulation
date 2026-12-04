@@ -625,6 +625,13 @@
 .shk-button-tip {
   display: inline-flex;
 }
+/* 전폭 단추(지금 width="stretch")를 감싼 풍선 칸 — 칸이 줄을 채우고 단추가 칸을 채운다. */
+.shk-button-tip[data-stretch] {
+  display: flex;
+}
+.shk-button-tip[data-stretch] > .capa-button {
+  flex: 1 1 auto;
+}
 .shk-select,
 .shk-input {
   height: var(--st-min-element-height);
