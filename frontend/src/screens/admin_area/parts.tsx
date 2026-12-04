@@ -76,7 +76,7 @@ export function Popover(props: {
       <button
         ref={toggle}
         type="button"
-        className="adm-button"
+        className="adm-button capa-popover-toggle"
         data-kind="secondary"
         aria-expanded={open}
         aria-controls={id}

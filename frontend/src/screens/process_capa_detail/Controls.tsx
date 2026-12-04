@@ -160,7 +160,7 @@ export function Menu(props: { label: string; icon?: string; dataKey: string; chi
   }, [open])
   return (
     <span className="pcd-menu" ref={box} data-key={props.dataKey}>
-      <button type="button" className="pcd-secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="pcd-secondary capa-popover-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         {props.icon ? <Icon name={props.icon} /> : null}
         <span>{props.label}</span>
         <Icon name={open ? 'expand_less' : 'expand_more'} />

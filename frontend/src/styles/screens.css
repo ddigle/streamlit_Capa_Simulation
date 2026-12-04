@@ -118,6 +118,17 @@
   white-space: nowrap;
 }
 
+/* ---------------------------------------------------------------- 팝오버 여는 단추(지금 st.popover) */
+/* 지금 st.popover 단추 안 자리(두 앱 잰 값): 앞 아이콘 ↔ 글 0.5rem(7px), 글 ↔ 끝 펼침 아이콘 0.125rem(1.75px), 펼침 아이콘은 위로
+   0.125rem 내리고 오른쪽을 -0.3125rem(-4.375px) 당긴다 — 「내려받기 ▾」 100.5px · 「보유 공정 24개 ▾」 128.8px. 끝 아이콘 왼쪽
+   -5.25px 는 칸 사이 7px 를 1.75px 로 줄인 몫. */
+button.capa-popover-toggle[aria-expanded] {
+  gap: 7px;
+}
+button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-child) {
+  margin: 1.75px -4.375px 0 -5.25px;
+}
+
 /* ---------------------------------------------------------------- 읽기 표(DataTable) */
 .capa-table {
   position: relative;

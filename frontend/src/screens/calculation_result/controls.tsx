@@ -244,7 +244,7 @@ export function DownloadMenu(props: { label: string; items: { label: string; hre
   }, [open])
   return (
     <div className="calc-download" ref={box} data-key={props.name}>
-      <button type="button" className="calc-button calc-button-small" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="calc-button calc-button-small capa-popover-toggle" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="download" />
         <span>{props.label}</span>
         <Icon name="expand_more" />
