@@ -53,7 +53,7 @@ type Texts = {
 }
 type TabsBlock = { items: string[]; icons: string[]; slugs: TabSlug[]; open: string }
 type Heading = { title: string; caption?: string; help?: string; files: { csv: string; xlsx?: string } }
-type ErrorBlock = { code: string; mark: string | null; line: string | null }
+type ErrorBlock = { code: string; mark: string | null; next: string | null; line: string | null }
 type ProcessRow = Conditions['rows'][number] & {
   screen?: string
   disabled?: boolean
@@ -85,7 +85,7 @@ function ErrorMark(props: { error: ErrorBlock }) {
     <>
       {props.error.mark ? (
         // 자리에는 마크만 — 글은 ST-20 알림(알림창 · Alarm)으로만 간다(지금 data_error_mark).
-        <DataErrorMark code={props.error.code} text={props.error.mark} />
+        <DataErrorMark code={props.error.code} text={props.error.mark} next={props.error.next} />
       ) : null}
       {props.error.line ? <p className="capa-empty-line">{props.error.line}</p> : null}
     </>

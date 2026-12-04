@@ -603,19 +603,6 @@
   }
 }
 
-/* 설비 DB 를 읽지 못한 회차의 자리 — 「데이터 Error」 마크 곁 「Alarm 확인 필요」(지금 data_error_mark place_html). */
-.eq-error-mark-row {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-}
-.eq-error-mark-next {
-  color: var(--capa-text);
-  font-weight: 600;
-}
-
 /* Cut-off 「표 보기」 팝오버 — 지금 render_table_view_controls 꼴: 「볼 컬럼」 은 전폭(풍선 표지는 이름 줄 오른쪽 끝), 거름 칸은
    220px, 「보기 적용」 은 글 폭. */
 .eq-field-label[data-help] {

@@ -33,7 +33,7 @@ export type VocView = {
   draft: { storage_key: string; restored: AlertNote }
   filter: { category: string[]; open_only: boolean; q: string }
   posts: VocPost[]
-  error: { code: string; mark: string } | null
+  error: { code: string; mark: string; next: string | null } | null
   blocks: Blocks
   meta: Meta
 }

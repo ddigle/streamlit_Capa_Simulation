@@ -417,7 +417,7 @@ export default function Voc() {
         </div>
       ) : null}
       {view?.error ? (
-        <DataErrorMark code={view.error.code} text={view.error.mark} />
+        <DataErrorMark code={view.error.code} text={view.error.mark} next={view.error.next} />
       ) : null}
       {view && !view.error ? (
         <>

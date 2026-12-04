@@ -29,7 +29,7 @@ export function ErrorMark(props: { error: ErrorBlock }) {
   if (props.error.line) return <p className="capa-empty-line">{props.error.line}</p>
   return (
     // 자리에는 마크만 — 글은 ST-20 알림(알림창 · Alarm)으로만 간다(지금 data_error_mark).
-    <DataErrorMark code={props.error.code} text={props.error.mark} />
+    <DataErrorMark code={props.error.code} text={props.error.mark} next={props.error.next} />
   )
 }
 

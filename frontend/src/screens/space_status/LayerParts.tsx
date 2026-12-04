@@ -156,7 +156,7 @@ export function LayerStopMark(props: { stop: LayerStop }) {
   const { stop } = props
   if (stop.kind === 'info') return <StCaption text={stop.text} testId="capa-space-layer-empty" />
   return (
-    <DataErrorMark code="EQ-10" text={stop.text} testId="capa-space-layer-stop" />
+    <DataErrorMark code="EQ-10" text={stop.text} next={stop.next} testId="capa-space-layer-stop" />
   )
 }
 

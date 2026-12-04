@@ -92,7 +92,7 @@ export type Body =
       }
     }
 
-export type ErrorBlock = { code: string; message: string; mark: string | null; line: string | null }
+export type ErrorBlock = { code: string; message: string; mark: string | null; next: string | null; line: string | null }
 
 export type PresetFields = {
   start: string | null

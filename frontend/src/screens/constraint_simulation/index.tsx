@@ -357,7 +357,7 @@ export default function ConstraintSimulation() {
   const sheetFrame = block<SheetFrame>(data, 'sheet.frame')
   const short = block<Short>(data, 'short')
   const header = block<{ items: string[] }>(data, 'header')
-  const error = block<{ code: string; mark: string | null; line: string | null }>(data, 'error')
+  const error = block<{ code: string; mark: string | null; next: string | null; line: string | null }>(data, 'error')
   const empty = block<{ items: string[]; help?: string }>(data, 'empty')
   const note = block<{ items: string[] }>(data, 'note')
   const shortfall = block<Shortfall>(data, 'schedule.shortfall')
@@ -400,7 +400,7 @@ export default function ConstraintSimulation() {
         </p>
       ) : null}
       {error?.mark ? (
-        <DataErrorMark code={error.code} text={error.mark} />
+        <DataErrorMark code={error.code} text={error.mark} next={error.next} />
       ) : null}
       {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
       {empty ? <Caption text={empty.items[0] ?? ''} help={empty.help ?? null} className="cs-empty" /> : null}

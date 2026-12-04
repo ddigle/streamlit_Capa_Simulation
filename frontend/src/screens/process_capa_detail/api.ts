@@ -84,7 +84,7 @@ export type Blocks = {
   title?: { items: string[] }
   conditions?: Conditions
   alerts?: { items: AlertNote[] }
-  error?: { code: string; message: string | null; mark: string | null; next?: string | null; line: string | null }
+  error?: { code: string; message: string | null; mark: string | null; next: string | null; line: string | null }
   empty?: { items: string[] }
   'card.condition'?: CardBlock
   header?: { items: string[]; label: string; badges: Badge[] }
@@ -103,7 +103,7 @@ export type Blocks = {
   'canvas.labels'?: FigurePayload
   'canvas.months'?: FigurePayload
   'canvas.frame'?: Frame
-  absent?: { mark: string | null; next?: string | null; line: string | null; help: string | null }
+  absent?: { mark: string | null; next: string | null; line: string | null; help: string | null }
   'evidence.months'?: Record<string, EvidenceMonth>
   entry?: Entry
   closing?: {
@@ -139,6 +139,9 @@ export type RouteFactors = {
     month: number
     upeh: { text: string; help: string } | null
     error?: string
+    /** 「데이터 Error」 마크 두 칸 글(서버 MARK_LABEL · MARK_NEXT). */
+    mark?: string
+    next?: string
     empty?: string
     common: string | null
     excluded?: { caption: string; table: TableBlock }

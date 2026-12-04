@@ -154,6 +154,9 @@ export type Cumulative = {
   canGoal: boolean
   daysMax: number
   error: string | null
+  /** 기록을 못 읽은 회차의 「데이터 Error」 마크 두 칸 글(서버 MARK_LABEL · MARK_NEXT). */
+  mark?: string
+  next?: string
   strip?: Strip
   records?: { week: string; days: number; daysText: string; change: string | null; savedBy: string | null }[]
   thisWeek?: string

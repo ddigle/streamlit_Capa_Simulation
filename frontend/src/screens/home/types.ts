@@ -78,7 +78,7 @@ export type Sections = {
 
 export type Presets = { title: string; applied: string | null; items: { name: string; preview: string }[] }
 
-export type ErrorBlock = { code: string; message: string; mark: string | null; line: string | null }
+export type ErrorBlock = { code: string; message: string; mark: string | null; next: string | null; line: string | null }
 
 export type PickerItem = {
   process: string

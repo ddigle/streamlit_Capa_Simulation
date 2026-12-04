@@ -119,10 +119,7 @@ export default function AvailableEquipmentStatus() {
       <div className="eq-screen" data-testid="available-equipment-status">
         <h1 className="capa-sr-only">{block<{ items: string[] }>(data, `${SCREEN}/title`)?.items[0] ?? TITLE}</h1>
         <SettingsBox label={settingsLock?.title ?? TEXT.settings} help={settingsLock?.help ?? ''} onOpen={() => undefined} disabled />
-        <span className="eq-error-mark-row" data-testid="equipment_data_error">
-          <DataErrorMark code={unreadable.code} text={unreadable.mark} />
-          <span className="eq-error-mark-next">{unreadable.next}</span>
-        </span>
+        <DataErrorMark code={unreadable.code} text={unreadable.mark} next={unreadable.next} testId="equipment_data_error" />
       </div>
     )
   }

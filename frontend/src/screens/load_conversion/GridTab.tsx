@@ -31,6 +31,7 @@ import { PasteDialog, useForgetOnHide, VirtualProductDialog } from './dialogs.ts
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 
 type Loaded = { store: GridStore; sender: OpSender; draftId: string; stamp: string }
+type GridStop = NonNullable<GridReply['stopMark']> | { failed: string }
 
 const GRID_HEIGHT = 500
 // 표 도구 막대 칸 폭 저장 열쇠의 호스트(지금 plan_grid_keys.HOSTS).
@@ -82,7 +83,8 @@ export function GridTab(props: {
 }) {
   const { table, ws, period, texts, visible, onWs, onCells } = props
   const [loaded, setLoaded] = useState<Loaded | null>(null)
-  const [stopped, setStopped] = useState<string | null>(null)
+  // 멈춘 자리 — 서버 멈춤은 마크 두 칸(글은 ST-20 알림으로만 — 지금 render_data_error), 창구를 못 부른 실패는 곁 오류 글.
+  const [stopped, setStopped] = useState<GridStop | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [lockedCsv, setLockedCsv] = useState<string | null>(null)
   const [dialog, setDialog] = useState<'paste' | 'virtual' | null>(null)
@@ -94,7 +96,7 @@ export function GridTab(props: {
   const take = useCallback(
     (reply: GridReply) => {
       if (reply.stopped) {
-        setStopped(reply.stopped)
+        setStopped(reply.stopMark ?? { failed: reply.stopped })
         setLoaded(null)
       } else if (reply.grid) {
         const grid = reply.grid
@@ -120,7 +122,7 @@ export function GridTab(props: {
       })
       .catch((error: unknown) => {
         seen.current = null
-        if (alive) setStopped(error instanceof Error ? error.message : String(error))
+        if (alive) setStopped({ failed: error instanceof Error ? error.message : String(error) })
       })
     return () => {
       alive = false
@@ -222,7 +224,15 @@ export function GridTab(props: {
     <div className="capa-plan-grid" data-key={`${prefix}_scope`}>
       <div className="capa-plan-actions" data-key={`${prefix}_actions`}>
         {stopped ? (
-          <DataErrorMark code="ST-20" text={stopped} dataKey={null} />
+          'failed' in stopped ? (
+            <div className="capa-data-error" role="alert">
+              {stopped.failed}
+            </div>
+          ) : stopped.mark ? (
+            <DataErrorMark code="ST-20" text={stopped.mark} next={stopped.next} dataKey={null} />
+          ) : (
+            <p className="capa-empty-line">{stopped.line}</p>
+          )
         ) : (
           <div ref={actionRow} className="capa-plan-action-row" data-key={`${prefix}_action_row`}>
             <button

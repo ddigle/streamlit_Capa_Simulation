@@ -236,7 +236,7 @@ export default function ReferenceData() {
   }, [grid])
 
   const counts = grid ? grid.sender.snapshot().counts : null
-  const error = block<{ code: string; mark: string | null; line: string | null }>(data, 'error')
+  const error = block<{ code: string; mark: string | null; next: string | null; line: string | null }>(data, 'error')
   const ratioEmpty = block<{ items: string[]; help: string }>(data, `${dataset}.ratio_empty`)
   const steps = block<TableBlock>(data, 'steps.summary')
   const stepsEmpty = block<{ items: string[]; help: string }>(data, 'steps.empty')
@@ -274,11 +274,8 @@ export default function ReferenceData() {
         </div>
       ) : null}
       {error?.mark ? (
-        // 자리에는 마크만 — 글은 ST-20 알림(알림창 · Alarm)으로만 간다(지금 data_error_mark). 세로 줄 칸 안이라
-        // 한 겹 감싸 마크가 글 폭으로 선다(늘어나지 않게).
-        <div>
-          <DataErrorMark code={error.code} text={error.mark} />
-        </div>
+        // 자리에는 마크만 — 글은 ST-20 알림(알림창 · Alarm)으로만 간다(지금 data_error_mark).
+        <DataErrorMark code={error.code} text={error.mark} next={error.next} />
       ) : null}
       {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
       {isTable && table && !error ? (

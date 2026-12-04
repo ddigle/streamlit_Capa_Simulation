@@ -89,7 +89,7 @@ export default function StaticCapa() {
   }, [data])
 
   const card = data ? block<{ items: string[]; icon: string }>(data, 'card.threshold') : undefined
-  const error = data ? block<{ code: string; mark: string | null; line: string | null }>(data, 'error') : undefined
+  const error = data ? block<{ code: string; mark: string | null; next: string | null; line: string | null }>(data, 'error') : undefined
   return (
     // 다시 읽는 동안 앞 결과를 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
     <div className="capa-static-capa" data-testid="static-capa" aria-busy={view.isFetching || undefined} data-stale={staleMark(view)}>
@@ -106,7 +106,7 @@ export default function StaticCapa() {
       ) : null}
       {error?.mark ? (
         // 자리에는 마크만 — 글은 ST-20 알림(알림창 · Alarm)으로만 간다(지금 data_error_mark).
-        <DataErrorMark code={error.code} text={error.mark} />
+        <DataErrorMark code={error.code} text={error.mark} next={error.next} />
       ) : null}
       {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
       {data && !error ? SECTIONS.map((section) => <ResultBox key={section} data={data} section={section} source={source} />) : null}

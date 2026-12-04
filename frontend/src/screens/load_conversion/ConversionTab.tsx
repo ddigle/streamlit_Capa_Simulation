@@ -61,7 +61,7 @@ export function ConversionTab(props: { ws: WsSummary; period: Period; texts: Scr
   const months = block<FigurePayload>(blocks, 'table.months')
   const layout = block<Layout>(blocks, 'table.layout')
   const empty = block<{ items: string[] }>(blocks, 'table.empty')?.items[0]
-  const error = block<{ code: string; message: string }>(blocks, 'error')
+  const error = block<{ code: string; message: string; mark: string | null; next: string | null; line: string | null }>(blocks, 'error')
   const excluded = block<{ label: string; name: string }>(blocks, 'excluded.csv')
   const labelWidth = layout ? Math.max(layout.widths.reduce((sum, width) => sum + width, 0), layout.floor_px) : 0
   const visibleMonths = layout ? Math.min(Math.max(layout.month_count, 1), VISIBLE_MONTHS) : 0
@@ -113,9 +113,11 @@ export function ConversionTab(props: { ws: WsSummary; period: Period; texts: Scr
           {view.error instanceof Error ? view.error.message : ''}
         </div>
       ) : null}
-      {error ? (
-        <DataErrorMark code={error.code} text={error.message} dataKey={null} />
+      {error?.mark ? (
+        // 자리에는 마크만 — 오류 글은 ST-20 알림으로만 간다(지금 render_data_error · place_html).
+        <DataErrorMark code={error.code} text={error.mark} next={error.next} dataKey={null} />
       ) : null}
+      {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
       {heading ? (
         <div className="capa-st-container capa-plan-table-box" data-key="conversion_table_box">
           <div className="capa-plan-heading">

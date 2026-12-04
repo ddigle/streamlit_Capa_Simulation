@@ -64,7 +64,7 @@ const QUAL_TITLE = 'Qual 마감 계산기'
 const QUAL_HELP = 'Cut-off · 월별 목표 가용대수 · 신규 호기로 호기마다 Qual 완료 마감을 내는 계산기입니다. 설비 데이터와 잇지 않습니다.'
 
 type DownloadsBlock = { label: string; items: { key: string; label: string; fileName: string }[] }
-type StopBlock = { kind: string; mark: string; basis: string | null; goto?: { title: string; href: string } | null }
+type StopBlock = { kind: string; mark: string; next: string | null; basis: string | null; goto?: { title: string; href: string } | null }
 type EmptyBlock = { line: string; help: string | null; basis: string | null }
 
 /** 사이드바 상자(지금 settings_box — 상자 = 전폭 단추, 오른쪽 끝 ⇕). 조건 패널 밑 · 카드 위. */
@@ -195,7 +195,7 @@ export default function RequiredShortening() {
   const progressNote = block<ProgressNote>(data, 'progress.note')
   const progressCards = block<ProgressCards>(data, 'progress.cards')
   const compareNote = block<string | null>(data, 'progress.compareNote')
-  const progressError = block<{ mark: string; text: string }>(data, 'progress.error')
+  const progressError = block<{ mark: string; next: string | null }>(data, 'progress.error')
   const listEmpty = progressCards ? progressCards.empty : cards?.empty
   const weeklyFailure = weekly.error ? ((weekly.error instanceof ApiError ? weekly.error.detail : null) ?? SHELL_TEXT.failed) : null
   // 다시 받는 동안 · 받지 못했을 때 앞 주차별 그림을 흐리게 남겨 칸 높이를 지킨다(T12 — 지금 앱 낡음 흐림). 질의가 꺼지면(기록이
@@ -248,12 +248,12 @@ export default function RequiredShortening() {
           ) : null}
         </CumulativeStrip>
       ) : cumulative?.error ? (
-        <DataErrorMark code="RS-01" text="데이터 Error" dataKey={null} />
+        <DataErrorMark code="RS-01" text={cumulative.mark} next={cumulative.next} dataKey={null} />
       ) : null}
 
       {stop ? (
         <div className="shk-toolbar">
-          <DataErrorMark code="RS-01" text={stop.mark} />
+          <DataErrorMark code="RS-01" text={stop.mark} next={stop.next} />
           {stop.basis ? <span className="shk-basis">{stop.basis}</span> : null}
         </div>
       ) : null}
@@ -273,7 +273,7 @@ export default function RequiredShortening() {
         </p>
       ) : null}
       {progressError ? (
-        <DataErrorMark code="RS-01" text={progressError.mark} dataKey={null} title={progressError.text} />
+        <DataErrorMark code="RS-01" text={progressError.mark} next={progressError.next} dataKey={null} />
       ) : null}
       {progressSummary ? <ProgressSummaryView summary={progressSummary} /> : null}
       {kpis ? <Kpis items={kpis.items} /> : null}

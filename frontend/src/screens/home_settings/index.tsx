@@ -189,7 +189,7 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
             </TabPanel>
           </>
         ) : props.open && failed ? (
-          <DataErrorMark code={failed.code} text={failed.mark} />
+          <DataErrorMark code={failed.code} text={failed.mark} next={failed.next} />
         ) : props.open && settings.isError ? (
           <p className="hs-notice hs-notice-error" role="alert">
             <Icon name="error" />

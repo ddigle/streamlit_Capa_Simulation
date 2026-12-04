@@ -34,7 +34,7 @@ const LOG_TAB = '접속 · 작업 기록'
 
 type TabItem = { label: string; icon: string }
 /** 그 탭을 읽지 못한 표지(서버 tab_errors — AD-07): 탭 안 「데이터 Error」 마크 · 열린 탭에서만 내는 알림. */
-type TabFailure = { code: string; mark: string; message: string; note: AlertNote }
+type TabFailure = { code: string; mark: string; next: string | null; message: string; note: AlertNote }
 
 function alertBlockFor(tab: string): string {
   if (tab === 'Proc Rename') return `${SCREEN}/alerts`
@@ -254,7 +254,7 @@ export default function AdminArea() {
   const body = (label: string) => {
     if (!blocks) return null
     const failure = failures[label]
-    if (failure) return <DataErrorMark code={failure.code} text={failure.mark} />
+    if (failure) return <DataErrorMark code={failure.code} text={failure.mark} next={failure.next} />
     switch (label) {
       case 'Proc Rename':
         return <ProcessRenameTab blocks={blocks} />

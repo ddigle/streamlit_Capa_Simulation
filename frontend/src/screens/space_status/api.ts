@@ -73,7 +73,7 @@ export type FloorPanel = {
   loose: { title: string; help: string; table: TableData } | null
 }
 
-export type LayerStop = { kind: 'info'; text: string } | { kind: 'error'; text: string; goto: { title: string; href: string } | null }
+export type LayerStop = { kind: 'info'; text: string } | { kind: 'error'; text: string; next: string | null; goto: { title: string; href: string } | null }
 
 export type FloorLayerMeta = { panel: FloorPanel | null; released: boolean; picked: string | null; stop: LayerStop | null }
 

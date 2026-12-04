@@ -221,7 +221,7 @@ export default function Home() {
         </div>
       ) : null}
       {error?.mark ? (
-        <DataErrorMark code={error.code} text={error.mark} />
+        <DataErrorMark code={error.code} text={error.mark} next={error.next} />
       ) : null}
       {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
       {!error && note ? (

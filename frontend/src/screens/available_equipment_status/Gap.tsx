@@ -364,7 +364,7 @@ export function GapMain(props: GapProps & { loading: boolean; search: string }) 
   const { data, picks, setPicks } = props
   const mark = block<Mark>(data, `${G}.mark`)
   const lines = block<{ items: Line[] }>(data, `${G}.lines`)?.items ?? []
-  const error = block<{ code: string; mark: string }>(data, `${G}.error`)
+  const error = block<{ code: string; mark: string; next: string | null }>(data, `${G}.error`)
   const periodError = block<{ items: string[] }>(data, `${G}.period_error`)?.items[0]
   const row = block<Row>(data, `${G}.row`)
   const figure = block<FigurePayload>(data, `${G}.figure`) ?? null
@@ -438,7 +438,7 @@ export function GapMain(props: GapProps & { loading: boolean; search: string }) 
         <Caption key={index} text={line.text} help={line.help} />
       ))}
       {error ? (
-        <DataErrorMark code={error.code} text={error.mark} />
+        <DataErrorMark code={error.code} text={error.mark} next={error.next} />
       ) : null}
       {figure ? <PlotlyFigure figure={figure} label="Static · 설비 일정 기준 가용대수 비교" /> : null}
       {frame ? <SheetCanvas frame={frame} labels={labels} months={months} onCell={onCell} /> : null}

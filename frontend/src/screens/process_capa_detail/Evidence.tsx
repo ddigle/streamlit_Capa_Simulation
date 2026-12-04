@@ -16,7 +16,7 @@ function RouteFactors(props: { search: string; month: number }) {
     <Expander label={ROUTES_LABEL} icon="table_rows" open={open} dataKey="process_detail_route_factors" onToggle={setOpen}>
       {routes.isPending ? <p className="pcd-caption">불러오는 중…</p> : null}
       {meta?.upeh ? <Caption icon="science" text={meta.upeh.text.replace(/^:material\/science:\s*/, '')} help={meta.upeh.help} /> : null}
-      {meta?.error ? <ErrorMark text="데이터 Error" /> : null}
+      {meta?.mark ? <ErrorMark text={meta.mark} next={meta.next} /> : null}
       {meta?.empty ? <Caption text={meta.empty} /> : null}
       {routes.data?.table ? (
         <div className="pcd-routes">

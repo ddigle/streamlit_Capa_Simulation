@@ -107,7 +107,7 @@ export type SettingsData = {
   read_only: boolean
   stopped: string | null
   /** 공용 프로필을 읽지 못한 팝업(HM-01 — 마크 · 알림). 있으면 다른 칸은 없다. */
-  error?: { code: string; mark: string; message: string; note: AlertNote }
+  error?: { code: string; mark: string; next: string | null; message: string; note: AlertNote }
   texts: Texts
   inputs: { months: number[]; month_labels: string[]; processes: Option[]; notices: Notice[] }
   threshold: Threshold

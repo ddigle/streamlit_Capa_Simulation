@@ -87,6 +87,8 @@ export type GridReply = {
   refusal?: Refusal
   grid?: DraftState & { table: TableId; stamp?: string }
   stopped?: string
+  /** 멈춘 자리 마크 두 칸 글(서버 MARK_LABEL · MARK_NEXT — 멈춤 글은 ST-20 알림으로만). */
+  stopMark?: { mark: string | null; next: string | null; line: string | null }
   alerts?: AlertNote[]
   staged?: boolean
   locked_csv?: { label: string }
