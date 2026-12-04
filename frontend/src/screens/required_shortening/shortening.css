@@ -1116,23 +1116,29 @@
   color: var(--capa-text-muted);
 }
 /* 판정 · 마감 칸 — 상태색을 표 면에 섞은 옅은 면(지금 _tint: 충족 0.16 · 목표 없음 0.28 · 부족 0.26). */
-.qcalc-table td[data-tone='ok'] {
+.qcalc-table td[data-tone='ok'],
+.qcalc-result td[data-tone='ok'] {
   background: color-mix(in srgb, var(--capa-accent) 16%, var(--capa-surface));
   color: var(--capa-text);
 }
-.qcalc-table td[data-tone='warn'] {
+.qcalc-table td[data-tone='warn'],
+.qcalc-result td[data-tone='warn'] {
   background: color-mix(in srgb, var(--capa-status-warning) 28%, var(--capa-surface));
   color: var(--capa-text);
 }
 .qcalc-table td[data-tone='bad'],
-.qcalc-table td[data-deadline='past'] {
+.qcalc-table td[data-deadline='past'],
+.qcalc-result td[data-tone='bad'],
+.qcalc-result td[data-deadline='past'] {
   background: color-mix(in srgb, var(--capa-status-shortage) 26%, var(--capa-surface));
   color: var(--capa-text);
 }
-.qcalc-table td[data-deadline='due'] {
+.qcalc-table td[data-deadline='due'],
+.qcalc-result td[data-deadline='due'] {
   color: var(--capa-accent);
 }
-.qcalc-table tr[data-mark='leftover'] td {
+.qcalc-table tr[data-mark='leftover'] td,
+.qcalc-result tr[data-mark='leftover'] td {
   color: var(--capa-text-muted);
 }
 

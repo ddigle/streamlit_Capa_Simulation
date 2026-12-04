@@ -5,11 +5,12 @@
 // 계산 · 보일 글(지표 · 두 표 · 예시 표지 · 붙여넣기 알림)은 서버 창구가 같은 서비스 함수로 짓는다(결정 4).
 // 질의는 팝업이 열렸을 때만 돈다 — 닫힌 채 탭을 오가도 창구를 부르지 않는다(필요 단축 일정 계산과 잇지 않는다).
 import { useQuery } from '@tanstack/react-query'
-import { useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import { ApiError, getJson } from '../../api/client.ts'
-import type { Column, TableBlock } from '../../api/types.ts'
+import type { TableBlock } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Badge, Button, Expander, Help, TextArea } from '../../ui/controls.tsx'
+import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { sendJson } from './api.ts'
@@ -24,6 +25,8 @@ const INPUTS_BOX_PX = 420
 const EDITOR_COLUMN_PX = { month: 46, target: 114, units: 106 }
 const UNIT_COLUMN_PX: Record<string, number> = { 호기: 80, '쓰이는 달': 72, '그 달 기여': 80, 'Qual 완료 마감': 108, '기여 시작': 96, 메모: 250 }
 const MAX_VISIBLE_UNIT_ROWS = 15
+/** 결과 표 줄 높이 — 지금 row_height(tokens.MONTH_GRID_ROW_HEIGHT_PX 30). */
+const RESULT_ROW_PX = 30
 const DIALOG_WIDTH = 'min(1400px, calc(100vw - 48px))'
 
 export type QualMonth = { target: number | null; units: string }
@@ -432,55 +435,41 @@ function Kpis(props: { items: Kpi[] }) {
   )
 }
 
-function columnStyle(column: Column, widths: Record<string, number> | null): CSSProperties | undefined {
-  const width = widths?.[column.name]
-  return width ? { width, minWidth: width } : undefined
-}
-
+/** 결과 표 — 지금 st.dataframe(Styler · 팝업 안이라 전체 화면 없음 · 줄 높이 30)과 같은 공용 읽기 표(도구 막대 칸 보이기 · CSV · 찾기).
+ *  호기별 표는 칸 폭 고정(UNIT_COLUMN_PX — 남는 폭은 칸마다 고루) · 「호기」 붙박이 · 15줄 넘으면 표 안 굴림, 월 점검 표는 칸 자동 폭.
+ *  칠은 지금 Styler 갈래 그대로 줄 · 칸 표지로 싣는다 — 마감 칸(강조 글 · 지난 마감 부족 면) · 남은 호기 줄(흐린 글) · 판정 칸 면. CSV 는
+ *  서버가 지은 칸 글(csv_cells)을 보이는 칸 · 정렬 차례로 잇는다(결과를 POST 로 받아 표 CSV 창구가 다시 부를 수 없다). */
 function ResultTable(props: { table: QualTable; label: string; widths: Record<string, number> | null; dataKey: string; scrollRows?: number }) {
-  const { table } = props
+  const { table, widths } = props
   const scroll = props.scrollRows !== undefined && table.rows.length > props.scrollRows
+  const block: TableBlock = {
+    ...table,
+    columns: table.columns.map((column, index) => {
+      const px = widths?.[column.name]
+      const { width: _width, ...rest } = column
+      return px ? { ...rest, px, ...(index === 0 ? { pinned: true } : {}) } : { ...rest, auto: true }
+    }),
+    height: scroll ? (MAX_VISIBLE_UNIT_ROWS + 1) * RESULT_ROW_PX : 'content',
+  }
+  const deadline = table.columns.findIndex((column) => column.name === 'Qual 완료 마감')
+  const verdict = table.columns.findIndex((column) => column.name === '판정')
   return (
-    <div className="qcalc-table" data-key={props.dataKey} style={scroll ? { maxHeight: (MAX_VISIBLE_UNIT_ROWS + 1) * 35 } : undefined}>
-      <table aria-label={props.label}>
-        <thead>
-          <tr>
-            {table.columns.map((column, index) => (
-              <th key={column.name} scope="col" data-align={column.align} data-pinned={index === 0 && props.widths ? '' : undefined} style={columnStyle(column, props.widths)}>
-                <span className="qcalc-th">
-                  {column.label} <Help text={column.help ?? null} />
-                </span>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {table.rows.map((row, rowIndex) => {
-            const mark = table.marks?.[rowIndex] ?? null
-            const tone = table.tones?.[rowIndex] ?? null
-            return (
-              <tr key={rowIndex} data-mark={mark ?? undefined}>
-                {row.map((cell, index) => {
-                  const column = table.columns[index]
-                  const deadline = column?.name === 'Qual 완료 마감'
-                  const verdict = column?.name === '판정'
-                  return (
-                    <td
-                      key={column?.name ?? index}
-                      data-align={column?.align}
-                      data-pinned={index === 0 && props.widths ? '' : undefined}
-                      data-deadline={deadline && mark !== 'leftover' ? (mark === 'past' ? 'past' : 'due') : undefined}
-                      data-tone={verdict ? (tone ?? undefined) : undefined}
-                    >
-                      {cell.text}
-                    </td>
-                  )
-                })}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+    <div className="qcalc-result" data-key={props.dataKey}>
+      <DataTable
+        screen={SCREEN}
+        name={props.dataKey}
+        table={block}
+        label={props.label}
+        fullscreen={false}
+        rowPx={RESULT_ROW_PX}
+        rowMarks={(row) => ({ 'data-mark': table.marks?.[row] ?? undefined })}
+        cellMarks={(row, column) => {
+          const mark = table.marks?.[row] ?? null
+          if (column === deadline && mark !== 'leftover') return { 'data-deadline': mark === 'past' ? 'past' : 'due' }
+          if (column === verdict) return { 'data-tone': table.tones?.[row] ?? undefined }
+          return {}
+        }}
+      />
     </div>
   )
 }

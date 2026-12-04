@@ -257,6 +257,45 @@ describe('읽기 표 도구 막대', () => {
   })
 })
 
+describe('서버 칸 글 CSV · 줄 표지(Qual 계산기 결과처럼 POST 로 받는 표)', () => {
+  it('csv_cells 표는 보이는 칸 · 정렬 차례로 이어 Streamlit 이름으로 내려받고, 색인을 켜면 앞 칸이 색인이다', async () => {
+    const cells = { head: ['이름', '수'], rows: [['나', '3'], ['가', '1'], ['"다,라"', '2']] }
+    const view = render(<DataTable screen="s" name="cells" table={{ ...TABLE, csv_cells: cells }} />)
+    expect(tools(view.container)).toEqual(['칸 보이기 · 숨기기', 'CSV 내려받기', '찾기', '전체 화면'])
+    fireEvent.click(view.getByText('수'))
+    fireEvent.click(view.getByLabelText('CSV 내려받기'))
+    expect(await saved[0]?.text()).toBe('\uFEFF이름,수\n가,1\n"다,라",2\n나,3\n')
+    expect(names[0]).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}_export\.csv$/)
+    fireEvent.click(view.getByLabelText('칸 보이기 · 숨기기'))
+    fireEvent.click(view.getByRole('checkbox', { name: '이름', hidden: true }))
+    fireEvent.click(view.getByRole('checkbox', { name: '(index)', hidden: true }))
+    fireEvent.click(view.getByLabelText('CSV 내려받기'))
+    expect(await saved[1]?.text()).toBe('\uFEFF,수\n1,1\n2,2\n0,3\n')
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled()
+  })
+
+  it('줄 · 칸 표지는 원래 줄 차례로 묻고 정렬해도 그 줄을 따른다 · 줄 높이를 준 표는 --capa-table-row 를 싣는다', () => {
+    const view = render(
+      <DataTable
+        screen="s"
+        name="marks"
+        table={TABLE}
+        rowPx={30}
+        rowMarks={(row) => ({ 'data-mark': row === 1 ? 'leftover' : undefined })}
+        cellMarks={(row, column) => (column === 1 && row === 0 ? { 'data-tone': 'bad' } : {})}
+      />,
+    )
+    expect((view.container.querySelector('.capa-table') as HTMLElement).style.getPropertyValue('--capa-table-row')).toBe('30px')
+    fireEvent.click(view.getByText('수'))
+    const rows = [...view.container.querySelectorAll('tbody tr')]
+    expect(rows.map((row) => [row.textContent, row.getAttribute('data-mark'), row.querySelector('[data-tone]')?.textContent ?? null])).toEqual([
+      ['가1', 'leftover', null],
+      ['다2', null, null],
+      ['나3', null, '3'],
+    ])
+  })
+})
+
 describe('표 CSV 자리 바꿈(markTableCsv)', () => {
   it('서버가 내려받기를 세운 읽기 표만 응답 주소 · 자리로 바꾸고, 알림 표 · 거짓은 그대로', () => {
     const data = {

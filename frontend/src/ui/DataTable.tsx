@@ -179,6 +179,32 @@ export function blockPointer(key: string): string {
 
 type CsvLines = { name: string; head: string; rows: string[] }
 
+/** Streamlit 내려받기 파일 이름 — `<UTC YYYY-MM-DDTHH-MM>_export.csv`(누른 때). */
+export function exportName(now: Date = new Date()): string {
+  return `${now.toISOString().slice(0, 16).replace(':', '-')}_export.csv`
+}
+
+/** 서버가 칸마다 지은 CSV 칸 글(`csv_cells` — 싸기까지 마친 글)을 보이는 칸 · 지금 정렬 차례로 이어 파일 글로(머리 앞 BOM). 색인을 켠
+ *  표는 앞 칸이 색인이다(머리 빈칸 · 기본 색인 줄 차례). 화면 값을 POST 로 받는 표(Qual 계산기 결과)처럼 표 CSV 창구가 다시 부를 수
+ *  없는 표의 내려받기다 — 글은 서버가, 차례 · 칸 고르기는 화면이 맡는 B21 과 같은 몫. */
+export function cellsCsv(cells: NonNullable<TableBlock['csv_cells']>, order: readonly number[], shown: readonly number[], index: readonly Cell[] | null): string {
+  const lead = (texts: readonly string[], row: number | null) =>
+    [...(index ? [row === null ? '' : (index[row]?.text ?? String(row))] : []), ...shown.map((column) => texts[column] ?? '')].join(',')
+  return `\uFEFF${lead(cells.head, null)}\n${order.map((row) => `${lead(cells.rows[row] ?? [], row)}\n`).join('')}`
+}
+
+function saveText(text: string, name: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8;' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.style.display = 'none'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 /** 그 표 자리를 든 화면 값 질의(응답 안에 이 `csv` 칸이 있는 것) — 표가 바뀌어 내려받지 못했을 때 다시 받는다. */
 function holds(node: unknown, target: object, seen = new Set<object>()): boolean {
   if (node === target) return true
@@ -220,15 +246,7 @@ async function saveCsv(
     return
   }
   const picked = lines.rows.length === shown ? order.map((index) => lines.rows[index] ?? '') : lines.rows
-  const url = URL.createObjectURL(new Blob([lines.head + picked.join('')], { type: 'text/csv;charset=utf-8;' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = lines.name
-  link.style.display = 'none'
-  document.body.append(link)
-  link.click()
-  link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  saveText(lines.head + picked.join(''), lines.name)
 }
 
 export function DataTable(props: {
@@ -241,8 +259,14 @@ export function DataTable(props: {
   label?: string
   /** 전체 화면 단추 — 팝오버 · 창 안 표는 false(지금 Streamlit 이 그 자리에서 끈다). */
   fullscreen?: boolean
+  /** 줄 높이(px) — 지금 칸 설정 row_height 를 준 표(Qual 계산기 결과 30px). 없으면 지금 기본 31px. */
+  rowPx?: number
+  /** 줄 · 칸 표지(data-* — 원래 줄 차례로 묻는다, 정렬해도 그 줄을 따른다) — 지금 Styler 로 칠한 표의 칠 갈래(화면 CSS 가 그린다). */
+  rowMarks?: (row: number) => Record<string, string | undefined>
+  cellMarks?: (row: number, column: number) => Record<string, string | undefined>
 }) {
   const { screen, name, table } = props
+  const rowPx = props.rowPx ?? ROW_PX
   // 표가 바뀌어 내려받지 못했을 때 그 화면 값을 다시 받는다(질의 칸 밖 — 시험 판에서는 없음).
   const queryClient = useContext(QueryClientContext)
   const carried = table.csv
@@ -361,7 +385,7 @@ export function DataTable(props: {
   const maxHeight = table.height === 'content' ? undefined : table.height
   // 전체 화면이면 보이는 높이가 창 높이다 — 잰 표 칸 높이로 그릴 줄 창을 잡는다.
   const slice = virtual
-    ? rowWindow(order.length, scrollTop, (full && viewport ? viewport : (maxHeight ?? 560)) - HEADER_PX, ROW_PX)
+    ? rowWindow(order.length, scrollTop, (full && viewport ? viewport : (maxHeight ?? 560)) - HEADER_PX, rowPx)
     : { start: 0, end: order.length }
   const empty = table.rows.length === 0
 
@@ -443,10 +467,10 @@ export function DataTable(props: {
     const target = hits[next]
     const element = scroller.current
     if (!target || !element) return
-    const top = target.position * ROW_PX
+    const top = target.position * rowPx
     const room = element.clientHeight - HEADER_PX
     if (top < element.scrollTop) element.scrollTop = top
-    else if (top + ROW_PX > element.scrollTop + room) element.scrollTop = top + ROW_PX - room
+    else if (top + rowPx > element.scrollTop + room) element.scrollTop = top + rowPx - room
   }
 
   // 표 최소 폭 = Streamlit 칸 기준 폭의 합 — 좁은 창에서는 표 안에서 가로로 민다(지금 표와 같다).
@@ -473,7 +497,13 @@ export function DataTable(props: {
   const style: CSSProperties = maxHeight && !full ? { maxHeight } : {}
 
   const body = (
-    <div className="capa-table" data-key={`${screen}_${name}`} data-testid={`table-${name}`} data-full={full || undefined}>
+    <div
+      className="capa-table"
+      data-key={`${screen}_${name}`}
+      data-testid={`table-${name}`}
+      data-full={full || undefined}
+      style={props.rowPx ? ({ '--capa-table-row': `${props.rowPx}px` } as CSSProperties) : undefined}
+    >
       <div className="capa-table-tools" data-open={searching || full || picking || undefined}>
         {searching ? (
           <input
@@ -567,6 +597,13 @@ export function DataTable(props: {
             dataKey={`${screen}_${name}_csv`}
             onClick={() => void saveCsv(csv, order, table, queryClient, hiddenNames, indexShown)}
           />
+        ) : !empty && table.csv_cells ? (
+          <ToolButton
+            label={CSV_LABEL}
+            icon="download"
+            dataKey={`${screen}_${name}_csv`}
+            onClick={() => table.csv_cells && saveText(cellsCsv(table.csv_cells, order, shownIndex, indexShown ? indexValues : null), exportName())}
+          />
         ) : null}
         {empty ? null : (
           <ToolButton label={SEARCH_LABEL} icon="search" onClick={() => setSearching(true)} />
@@ -649,13 +686,13 @@ export function DataTable(props: {
           </thead>
           <tbody>
             {virtual && slice.start > 0 ? (
-              <tr aria-hidden="true" style={{ height: slice.start * ROW_PX }} />
+              <tr aria-hidden="true" style={{ height: slice.start * rowPx }} />
             ) : null}
             {order.slice(slice.start, slice.end).map((rowIndex, offset) => {
               const row = table.rows[rowIndex] ?? []
               const position = slice.start + offset
               return (
-                <tr key={rowIndex}>
+                <tr key={rowIndex} {...props.rowMarks?.(rowIndex)}>
                   {indexShown ? (
                     <td data-index="" data-align="right">
                       {indexValues[rowIndex]?.text ?? String(rowIndex)}
@@ -665,9 +702,10 @@ export function DataTable(props: {
                     if (off.has(index)) return null
                     const column = table.columns[index]
                     const found = hits.some((item) => item.position === position && item.column === index)
-                    const mark = found
-                      ? { 'data-match': true, 'data-current': (current?.position === position && current.column === index) || undefined }
-                      : {}
+                    const mark = {
+                      ...props.cellMarks?.(rowIndex, index),
+                      ...(found ? { 'data-match': true, 'data-current': (current?.position === position && current.column === index) || undefined } : {}),
+                    }
                     if (index === barIndex && table.bar) {
                       const fill = barFill(cell.value, table.bar.min, table.bar.max)
                       return (
@@ -693,7 +731,7 @@ export function DataTable(props: {
               )
             })}
             {virtual && slice.end < order.length ? (
-              <tr aria-hidden="true" style={{ height: (order.length - slice.end) * ROW_PX }} />
+              <tr aria-hidden="true" style={{ height: (order.length - slice.end) * rowPx }} />
             ) : null}
           </tbody>
         </table>

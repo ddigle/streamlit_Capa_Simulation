@@ -38,6 +38,9 @@ export type TableBlock = {
   csv_sum?: string
   /** 프레임 색인(줄마다 {원래 값, 보일 글}) — 서버가 기본 0 ~ n-1 이 아닌 색인만 싣는다. 막대 「(index)」 를 켜면 앞 칸으로 선다. */
   frame_index?: Cell[]
+  /** 표 CSV 칸 글(서버가 싸기까지 마친 칸마다 글 — 머리 · 줄) — 표 CSV 창구가 다시 부를 수 없는 표(POST 로 받는 Qual 계산기 결과)의
+   *  내려받기. 화면이 보이는 칸 · 정렬 차례로 잇는다. */
+  csv_cells?: { head: string[]; rows: string[][] }
 }
 
 export type Metric = { label: string; value: string; tone?: 'critical' | 'attention' | 'neutral' }

@@ -524,7 +524,8 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
   justify-content: flex-start;
 }
 .capa-table tbody td {
-  height: 31px;
+  /* 줄 높이 — 지금 기본 31px, 칸 설정 row_height 를 준 표는 DataTable 이 --capa-table-row 로 싣는다. */
+  height: var(--capa-table-row, 31px);
   padding: 0 calc(0.5rem - var(--capa-bar-outline-width)) 0 0.5rem;
   overflow: hidden;
   text-overflow: clip;

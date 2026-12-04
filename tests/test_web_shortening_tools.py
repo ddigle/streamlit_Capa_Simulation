@@ -177,6 +177,35 @@ def test_the_tool_reads_no_database() -> None:
     assert answer["blocks"]["required_shortening/qual.example"] is True
 
 
+def test_the_result_tables_carry_the_toolbar_csv_cells_of_the_current_frames() -> None:
+    """결과 두 표는 표 도구 막대 CSV 칸 글(`csv_cells`)을 싣는다 — 이어 붙이면 지금 화면이 st.dataframe 에 넘기는
+    프레임(같은 줄 · 같은 칸 이름 — Styler 의 자료)의 막대 내려받기 바이트(table_csv.csv_bytes)와 같다(두 앱 받은 파일 대조는
+    w10-tables qual 장면)."""
+    import pandas as pd
+
+    from capa_simulation.api.table_csv import csv_bytes
+    from capa_simulation.services.qual_deadline import (
+        CHECK_TABLE_COLUMNS,
+        UNIT_TABLE_COLUMNS,
+        check_table_rows,
+        compute_qual_deadlines,
+        example_input,
+        unit_table_rows,
+    )
+
+    today = date(2026, 11, 2)
+    blocks = qual_deadline_tool.run({"action": "reset"}, today)["blocks"]
+    result = compute_qual_deadlines(example_input(today))
+    for name, columns, rows in (
+        ("units", UNIT_TABLE_COLUMNS, [row.cells for row in unit_table_rows(result)]),
+        ("checks", CHECK_TABLE_COLUMNS, [row.cells for row in check_table_rows(result)]),
+    ):
+        cells = blocks[f"required_shortening/qual.{name}"]["csv_cells"]
+        joined = "\ufeff" + ",".join(cells["head"]) + "\n"
+        joined += "".join(",".join(row) + "\n" for row in cells["rows"])
+        assert joined.encode("utf-8") == csv_bytes(pd.DataFrame(rows, columns=list(columns))), name
+
+
 # --------------------------------------------------------------------------- UPEH 가정
 def test_the_upeh_assumption_marks_the_card_and_refuses_a_baseline_but_keeps_the_plan(
     host: Any,
