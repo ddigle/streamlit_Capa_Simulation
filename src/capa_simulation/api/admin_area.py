@@ -65,13 +65,17 @@ EXPECTED_MISSING: Final = "편집을 시작한 판을 모릅니다 — 화면을
 
 
 class AdminError(Exception):
-    """창구 거절(상태 코드 · 코드 · 글)."""
+    """창구 거절(상태 코드 · 코드 · 글). `data` 는 거절 봉투에 함께 싣는 값(공지 끝 시각 칸 새
+    기본값 — 글 거부 회차에도 칸이 움직인다)."""
 
-    def __init__(self, status: int, code: str, message: str) -> None:
+    def __init__(
+        self, status: int, code: str, message: str, data: dict[str, Any] | None = None
+    ) -> None:
         super().__init__(message)
         self.status = status
         self.code = code
         self.message = message
+        self.data = data
 
 
 # --------------------------------------------------------------------------- 공용 거들기
@@ -1235,6 +1239,7 @@ def notice_block() -> dict[str, Any]:
 
     moment = notice_board.now_kst()
     standing = notice_board.current(moment)
+    seed = admin_walls.seed_value(notice_board.default_until(moment))
     return {
         f"{VIEW}/notice": {
             "standing": (
@@ -1246,7 +1251,12 @@ def notice_block() -> dict[str, Any]:
                     "stamp": notice_board.stamp_line(standing),
                 }
             ),
-            "default_until": notice_board.default_until(moment).strftime("%H:%M"),
+            "default_until": seed["until"],
+            # 끝 시각 칸 심기 — 심은 끝(날짜까지)과 이 묶음의 지금. 칸이 손대지 않은
+            # 기본값 그대로이고 그 기본값이 지났으면 화면이 새 기본값으로 다시 심는다(지금
+            # `render_notice_admin` 앞머리).
+            "default_seed": seed["seed"],
+            "now": moment.isoformat(),
             "limit": notice_board.TEXT_LIMIT,
             "step_minutes": notice_board.ROUND_MINUTES,
             "text_label": "공지 글",
@@ -1426,7 +1436,18 @@ def _head_blocks() -> dict[str, Any]:
 def _refuse(error: AdminError) -> JSONResponse:
     from capa_simulation.api.app import refusal
 
-    return refusal(error.status, error.code, error.message)
+    if error.data is None:
+        return refusal(error.status, error.code, error.message)
+    return JSONResponse(
+        {
+            "data": error.data,
+            "alerts": [],
+            "versions": {},
+            "error": error.code,
+            "message": error.message,
+        },
+        status_code=error.status,
+    )
 
 
 def _reply(data: Any, *, status: int = 200) -> JSONResponse:
@@ -1509,7 +1530,7 @@ def _file_route(work: Callable[[str], tuple[str, bytes]], media: str) -> Callabl
 
 def _outcome(outcome: admin_walls.Outcome) -> dict[str, Any]:
     if not outcome.ok and outcome.status != 200:
-        raise AdminError(outcome.status, outcome.level, outcome.message)
+        raise AdminError(outcome.status, outcome.level, outcome.message, outcome.data)
     return {
         "saved": outcome.ok,
         "message": outcome.message,
@@ -1531,7 +1552,8 @@ def _notice_check(_database: str, body: Mapping[str, Any]) -> dict[str, Any]:
         clock = dt.time.fromisoformat(str(body.get("until") or ""))
     except ValueError as error:
         raise AdminError(422, "bad_until", "끝 시각을 읽지 못했습니다") from error
-    return _walled(lambda: admin_walls.check_notice(raw, clock))
+    seeded = str(body.get("seed") or "")
+    return _walled(lambda: admin_walls.check_notice(raw, clock, seeded))
 
 
 def _notice_send(_database: str, body: Mapping[str, Any]) -> dict[str, Any]:

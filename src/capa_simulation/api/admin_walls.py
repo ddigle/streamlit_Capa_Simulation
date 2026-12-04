@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, time
 from typing import Any, Final
 
 from capa_simulation import notice_board
@@ -110,17 +110,49 @@ def confirm_line(until: datetime, *, replaces: bool, now: datetime | None = None
     return line + (REPLACES_SUFFIX if replaces else "")
 
 
-def check_notice(raw: str, clock: Any) -> Outcome:
+def stale_seed(chosen: Any, seeded: object, moment: datetime) -> bool:
+    """끝 시각 칸이 손대지 않은 기본값 그대로이고 그 기본값이 지났나 — `notice_admin.stale_seed` 와
+    같은 판정(시험이 묶는다). 사람이 고른 값(심은 시각과 다름)은 지났어도 거짓이다."""
+    if not isinstance(chosen, time) or not isinstance(seeded, str):
+        return False
+    try:
+        target = datetime.fromisoformat(seeded)
+    except ValueError:
+        return False
+    if target.utcoffset() is None:
+        return False
+    return chosen == target.time() and target <= moment
+
+
+def seed_value(target: datetime) -> dict[str, str]:
+    """끝 시각 칸에 심을 값 — 칸 글(`HH:MM`)과 심은 끝(날짜 · 시각대까지 — 다음 판정의 `seeded`)."""
+    return {"until": target.strftime("%H:%M"), "seed": target.isoformat()}
+
+
+def check_notice(raw: str, clock: Any, seeded: str = "") -> Outcome:
     """「보내기」 첫 누름 — 벽 · 글 · 끝 시각을 보고 확인 팝업에 쥘 값을 돌려준다(아직 쓰지
-    않음)."""
+    않음). 손대지 않은 기본값(`seeded` 를 심은 그대로)이 지났으면 지금 기준 새 기본값으로 바꿔 보고
+    그 값을 `renewed` 로 돌려준다 — 칸도 그 값으로 간다(지금 `_open_confirm` 의 `_seed_until`, 글
+    거부 때도)."""
     if notice_wall_locked():
         raise WallRefused(NOTICE_NOT_ADMIN)
     moment = notice_board.now_kst()
+    renewed: dict[str, str] | None = None
+    if stale_seed(clock, seeded, moment):
+        target = notice_board.default_until(moment)
+        clock = target.time()
+        renewed = seed_value(target)
     until = notice_board.until_from_time(clock, moment)
     try:
         text = notice_board.check(raw, until, now=moment)
     except notice_board.NoticeInvalid as exc:
-        return Outcome(False, exc.message, status=422, level="error")
+        return Outcome(
+            False,
+            exc.message,
+            status=422,
+            level="error",
+            data=None if renewed is None else {"renewed": renewed},
+        )
     standing = notice_board.current(moment)
     expected = "" if standing is None else standing.id
     return Outcome(
@@ -131,6 +163,7 @@ def check_notice(raw: str, clock: Any) -> Outcome:
             "until": until.isoformat(),
             "expected": expected,
             "confirm": confirm_line(until, replaces=bool(expected), now=moment),
+            "renewed": renewed,
         },
     )
 
@@ -161,7 +194,11 @@ def send_notice(text: str, until_iso: str, expected: str) -> Outcome:
             tgt=_target(notice.id),
             det={"result": "sent", "until": notice.until.isoformat(timespec="minutes")},
         )
-    return Outcome(True, NOTICE_SENT.format(until=notice_board.until_text(notice)))
+    # 보낸 뒤 첫 회차처럼 끝 시각 칸은 그때의 새 기본값으로 간다(지금 `CLEAR_KEY` → `_seed_until`).
+    fresh = seed_value(notice_board.default_until(notice_board.now_kst()))
+    return Outcome(
+        True, NOTICE_SENT.format(until=notice_board.until_text(notice)), data={"fresh": fresh}
+    )
 
 
 def withdraw_notice(notice_id: str) -> Outcome:

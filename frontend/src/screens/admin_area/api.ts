@@ -63,7 +63,8 @@ export async function send(method: 'POST' | 'PUT' | 'DELETE', path: string, body
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
   const parsed = (await response.json()) as Envelope<Record<string, unknown> | null> & { message?: string }
   if (!response.ok) {
-    return { ok: false, status: response.status, message: parsed.message ?? `HTTP ${response.status}`, data: null }
+    // 거절 봉투도 data 를 실을 수 있다(공지 끝 시각 칸 새 기본값 — 글 거부 회차에도 칸이 움직인다).
+    return { ok: false, status: response.status, message: parsed.message ?? `HTTP ${response.status}`, data: parsed.data ?? null }
   }
   const data = parsed.data ?? {}
   return { ok: true, status: response.status, message: String(data.message ?? ''), data }

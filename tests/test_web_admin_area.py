@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 import types
-from datetime import time
+from datetime import time, timedelta
 from typing import Any
 
 import pytest
@@ -347,6 +347,157 @@ def test_notice_send_and_withdraw_off_the_production_server(
     ]
     status, empty = _send(host, "POST", "/admin/notice/check", {"text": " ", "until": clock})
     assert status == 422
+
+
+class _Clock:
+    """`notice_board.now_kst` 자리 — 시험이 한국 시각을 손으로 옮긴다(묶음 · 확인 · 보냄이 같은
+    시계 — 지금 test_notice_admin 의 _Clock 과 같은 꼴)."""
+
+    def __init__(self, hour: int, minute: int = 0) -> None:
+        from datetime import datetime
+
+        self.moment = datetime(2026, 11, 17, hour, minute, tzinfo=notice_board.KST)
+
+    def __call__(self) -> Any:
+        return self.moment
+
+    def at(self, hour: int, minute: int = 0) -> None:
+        self.moment = self.moment.replace(hour=hour, minute=minute)
+
+
+def _notice_view(app: Any) -> dict[str, Any]:
+    _status, body = _get(app, "/views/admin-area")
+    notice: dict[str, Any] = body["data"]["blocks"]["admin_area/notice"]
+    return notice
+
+
+def test_an_untouched_default_end_that_has_passed_moves_to_a_new_default_on_check(
+    host: Any, monkeypatch: pytest.MonkeyPatch, audit_lines: list[tuple[str, dict[str, Any]]]
+) -> None:
+    """지금 test_notice_admin 「손대지 않은 기본값이 지났으면 보내기에서 새 기본값」 과 같은 장면 —
+    10:00 에 연 묶음의 기본값 11:00(심은 끝)을 14:00 에 그대로 보내면 서버가 지금 기준 새 기본값
+    15:00 으로 보고 칸도 그 값으로 옮기게 돌려준다(그대로 두면 「내일 11:00」)."""
+    notice_board.reset()
+    clock = _Clock(10)
+    monkeypatch.setattr(notice_board, "now_kst", clock)
+    seeded = _notice_view(host)
+    assert seeded["default_until"] == "11:00"
+    assert seeded["default_seed"] == clock.moment.replace(hour=11).isoformat()
+    assert seeded["now"] == clock.moment.isoformat()
+    clock.at(14)
+
+    body = {"text": "점검 공지", "until": "11:00", "seed": seeded["default_seed"]}
+    status, checked = _send(host, "POST", "/admin/notice/check", body)
+
+    assert status == 200, checked
+    held = checked["data"]
+    assert held["renewed"] == {"until": "15:00", "seed": clock.moment.replace(hour=15).isoformat()}
+    assert held["until"] == clock.moment.replace(hour=15).isoformat()
+    assert held["confirm"] == "끝 15:00"
+    status, sent = _send(
+        host,
+        "POST",
+        "/admin/notice",
+        {"text": held["text"], "until": held["until"], "expected": held["expected"]},
+    )
+    assert status == 200 and sent["data"]["saved"] is True
+    standing = notice_board.current()
+    assert standing is not None and standing.until - clock.moment == timedelta(hours=1)
+    notice_board.reset()
+
+
+def test_a_chosen_end_is_kept_even_when_it_has_passed(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """사람이 고른 시각(심은 시각과 다름)은 지났어도 그대로라 「내일 그 시각」 이다 — 확인 줄이
+    다음 날을 말하고 칸을 옮기지 않는다(지금 같은 시험의 둘째 반쪽)."""
+    notice_board.reset()
+    clock = _Clock(14)
+    monkeypatch.setattr(notice_board, "now_kst", clock)
+    seeded = _notice_view(host)
+    assert seeded["default_until"] == "15:00"
+    clock.at(14, 20)
+
+    body = {"text": "내일 낮까지", "until": "12:30", "seed": seeded["default_seed"]}
+    status, checked = _send(host, "POST", "/admin/notice/check", body)
+
+    assert status == 200, checked
+    assert checked["data"]["renewed"] is None
+    assert checked["data"]["confirm"] == "끝 내일 12:30"
+
+
+def test_after_a_send_the_end_goes_back_to_a_fresh_default(
+    host: Any, monkeypatch: pytest.MonkeyPatch, audit_lines: list[tuple[str, dict[str, Any]]]
+) -> None:
+    """보낸 뒤 칸은 **그때의** 새 기본값이다 — 사람이 고른 16:30 도, 탭을 연 때의 기본값도 아니다
+    (지금 「보낸 뒤 첫 앱 전체 회차」 와 같은 값)."""
+    notice_board.reset()
+    clock = _Clock(14)
+    monkeypatch.setattr(notice_board, "now_kst", clock)
+    seeded = _notice_view(host)
+    body = {"text": "16시 반까지 공지", "until": "16:30", "seed": seeded["default_seed"]}
+    _status, checked = _send(host, "POST", "/admin/notice/check", body)
+    held = checked["data"]
+    clock.at(14, 5)
+
+    status, sent = _send(
+        host,
+        "POST",
+        "/admin/notice",
+        {"text": held["text"], "until": held["until"], "expected": held["expected"]},
+    )
+
+    assert status == 200 and sent["data"]["saved"] is True
+    standing = notice_board.current()
+    assert standing is not None and standing.until == clock.moment.replace(hour=16, minute=30)
+    fresh = notice_board.default_until(clock.moment)
+    assert sent["data"]["fresh"] == {"until": "15:10", "seed": fresh.isoformat()}
+    notice_board.reset()
+
+
+def test_a_refused_blank_notice_still_moves_a_passed_default(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """빈 글 거부(422)에도 지난 기본값은 새 기본값으로 간다 — 지금 콜백은 글을 보기 전에 칸을 다시
+    심는다(`_open_confirm`). 거절 봉투가 그 값을 싣는다."""
+    notice_board.reset()
+    clock = _Clock(10)
+    monkeypatch.setattr(notice_board, "now_kst", clock)
+    seeded = _notice_view(host)
+    clock.at(14)
+
+    body = {"text": " ", "until": "11:00", "seed": seeded["default_seed"]}
+    status, refused = _send(host, "POST", "/admin/notice/check", body)
+
+    assert status == 422
+    assert refused["data"] == {
+        "renewed": {"until": "15:00", "seed": clock.moment.replace(hour=15).isoformat()}
+    }
+
+
+def test_the_stale_seed_rule_matches_the_screen_component() -> None:
+    """`admin_walls.stale_seed` 는 지금 `notice_admin.stale_seed` 와 같은 판정이다."""
+    from datetime import datetime
+
+    from capa_simulation.components import notice_admin
+
+    moment = datetime(2026, 11, 17, 14, tzinfo=notice_board.KST)
+    seed = moment.replace(hour=11).isoformat()
+    naive = moment.replace(hour=11, tzinfo=None).isoformat()
+    cases = [
+        (time(11, 0), seed),
+        (time(12, 30), seed),
+        (time(11, 0), moment.replace(hour=15).isoformat()),
+        (time(11, 0), naive),
+        (time(11, 0), "x"),
+        (time(11, 0), None),
+        ("11:00", seed),
+        (time(14, 0), moment.isoformat()),
+    ]
+    for chosen, seeded in cases:
+        assert admin_walls.stale_seed(chosen, seeded, moment) == notice_admin.stale_seed(
+            chosen, seeded, moment
+        ), (chosen, seeded)
 
 
 @pytest.mark.parametrize(

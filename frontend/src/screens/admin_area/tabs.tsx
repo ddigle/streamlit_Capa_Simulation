@@ -2,12 +2,13 @@
 // 그리는 값 · 글은 서버 덩이 그대로다(결정 4). 쓰기는 창구로 보내고, 결과는 알림창(성공) · 저장 줄 아래 칸
 // (거부 · 바뀐 것 없음)에 낸다. 고친 값 · 고른 범위 · 쓰다 만 글은 화면 값 칸이라 탭을 다녀와도 남는다.
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Blocks, Cell, TableBlock } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { ADMIN_KEY, block, fileHref, invalidateAfterWrite, send, SCREEN, type RawTable, type WriteAnswer } from './api.ts'
 import { Button, Dialog, flash, HeadingRow, Help, LinkButton, Notice, Popover } from './parts.tsx'
+import { seedOf, staleSeed, type SeedValue } from './noticeSeed.ts'
 import { RowEditor, useEditorRows, type EditColumn, type Row } from './RowEditor.tsx'
 
 const B = (name: string) => `${SCREEN}/${name}`
@@ -575,6 +576,9 @@ export function RouteExceptionsTab(props: { blocks: Blocks }) {
 type NoticeBlock = {
   standing: { id: string; text: string; stamp: string } | null
   default_until: string
+  /** 심은 끝(날짜 · 시각대까지)과 이 묶음의 서버 지금 — 칸 심기 판정(noticeSeed.staleSeed). */
+  default_seed: string
+  now: string
   limit: number
   step_minutes: number
   text_label: string
@@ -589,17 +593,34 @@ type Pending = { text: string; until: string; expected: string; confirm: string 
 export function NoticeTab(props: { blocks: Blocks }) {
   const notice = block<NoticeBlock>(props.blocks, B('notice'))
   const [text, setText] = useScreenValue(SCREEN, 'notice.text', '')
+  // 끝 시각 칸 값과 심은 끝(지금 UNTIL_KEY · SEEDED_KEY) — 칸이 비었거나(처음) 손대지 않은 기본값이 지났으면 그 묶음의 기본값을
+  // 다시 심는다(지금 render_notice_admin 앞머리 — 묶음을 다시 받는 때가 지금 앱의 회차다). 사람이 고른 시각은 지났어도 그대로다.
   const [until, setUntil] = useScreenValue<string | null>(SCREEN, 'notice.until', null)
+  const [seed, setSeed] = useScreenValue<string | null>(SCREEN, 'notice.seed', null)
   const [typing, setTyping] = useState(false)
   const [pending, setPending] = useState<Pending | null>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
   const saver = useSaver()
   const client = useQueryClient()
+  const plant = (value: SeedValue | null) => {
+    if (!value) return
+    setUntil(value.until)
+    setSeed(value.seed)
+  }
+  useEffect(() => {
+    if (!notice) return
+    if (until === null || seed === null || staleSeed(until, seed, notice.now)) {
+      setUntil(notice.default_until)
+      setSeed(notice.default_seed)
+    }
+  }, [notice, until, seed, setUntil, setSeed])
   if (!notice) return null
   const clock = until ?? notice.default_until
   const open = async () => {
-    const answer = await saver.run('POST', '/admin/notice/check', { text, until: clock })
+    // 「보내기」 콜백과 같게 — 손대지 않은 기본값이 그 사이 지났으면 서버가 지금 기준 새 기본값으로 바꿔 보고 그 값을 돌려준다.
+    const answer = await saver.run('POST', '/admin/notice/check', { text, until: clock, seed: seed ?? notice.default_seed })
     if (!answer) return
+    plant(seedOf(answer.data?.renewed))
     if (!answer.ok) {
       if (answer.status === 422) setRefusal(answer.message)
       else flash(answer.message, 'error')
@@ -615,8 +636,11 @@ export function NoticeTab(props: { blocks: Blocks }) {
     if (!answer) return
     flash(answer.message, answer.ok ? 'success' : 'warning')
     if (answer.ok) {
+      // 보낸 뒤 첫 회차 — 글 상자를 비우고 끝 시각을 그때의 새 기본값으로(지금 CLEAR_KEY → _seed_until).
       setText('')
-      setUntil(null)
+      const fresh = seedOf(answer.data?.fresh)
+      if (fresh) plant(fresh)
+      else setUntil(null)
     }
     invalidateAfterWrite(client)
   }
