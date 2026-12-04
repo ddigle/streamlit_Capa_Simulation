@@ -7,7 +7,7 @@ import { capaHeaders, type MePreview } from '../api/client.ts'
 import { GradePreviewPopover } from '../screens/admin_area/GradePreview.tsx'
 import { CreditSsoLine } from '../shell/Sidebar.tsx'
 import AdminArea from '../screens/admin_area/index.tsx'
-import { endPreview, gradePreviewStore, PREVIEW_HEADER, previewGrade, startPreview } from './gradePreview.ts'
+import { endPreview, endPreviewOnTheme, gradePreviewStore, PREVIEW_HEADER, previewGrade, startPreview } from './gradePreview.ts'
 
 // 탭 저장소의 이 열쇠 — 미리 보기 값은 여기에 적지도 읽지도 않는다(그 자리에 값이 있어도 — C20 (가)).
 const STORED_KEY = 'capa-grade-preview'
@@ -75,6 +75,19 @@ describe('이 탭의 미리 보기 값', () => {
     endPreview(client)
     expect(previewGrade()).toBeNull()
     expect(window.sessionStorage.getItem(STORED_KEY)).toBeNull()
+    expect(capaHeaders()[PREVIEW_HEADER]).toBeUndefined()
+    expect(invalidate).toHaveBeenCalledTimes(2)
+  })
+
+  it('테마 단추가 미리 보기를 끝낸다 — 지금 앱 테마 단추는 새로고침(새 세션)이다(D4 · C20 (가)) · 보지 않는 동안은 아무 일 없다', () => {
+    const client = new QueryClient()
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    endPreviewOnTheme(client)
+    expect(invalidate).not.toHaveBeenCalled()
+    startPreview(client, 'viewer')
+    expect(previewGrade()).toBe('viewer')
+    endPreviewOnTheme(client)
+    expect(previewGrade()).toBeNull()
     expect(capaHeaders()[PREVIEW_HEADER]).toBeUndefined()
     expect(invalidate).toHaveBeenCalledTimes(2)
   })

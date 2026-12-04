@@ -43,3 +43,9 @@ export function endPreview(client: QueryClient): void {
   set(null)
   void client.invalidateQueries()
 }
+
+/** 테마 단추 — 지금 앱 테마 단추는 새로고침(새 세션)이라 미리 보기가 끝난다(C20 (가) 「새로고침하면 끝남」). 새 앱 테마는 새로고침
+ *  없이 바뀌므로(가정 C2) 그 몫만 따로 끝낸다. 미리 보기가 없으면 아무 일 없다. */
+export function endPreviewOnTheme(client: QueryClient): void {
+  if (previewGrade()) endPreview(client)
+}

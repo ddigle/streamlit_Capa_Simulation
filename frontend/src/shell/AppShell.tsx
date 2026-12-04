@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { useStore } from 'zustand'
 import { useMe } from '../api/client.ts'
-import { useGradePreview } from '../state/gradePreview.ts'
+import { endPreviewOnTheme, useGradePreview } from '../state/gradePreview.ts'
 import { useManifest, useShellStatus } from '../api/queries.ts'
 import type { AlertNote, ConditionRow, Conditions, Manifest } from '../api/types.ts'
 import type { ScreenId } from '../router/links.gen.ts'
@@ -479,7 +479,11 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
                 if (!openGuideWindow(decl?.howto_href, manifest.howto)) setGuide(active)
               }}
               onAlarm={() => setAlarmOpen((open) => !open)}
-              onTheme={() => appStore.getState().setTheme(theme === 'dark' ? 'light' : 'dark')}
+              onTheme={() => {
+                // 지금 앱 테마 단추는 새로고침이라 「이 등급으로 보기」 가 함께 끝난다(C20 (가)).
+                endPreviewOnTheme(queryClient)
+                appStore.getState().setTheme(theme === 'dark' ? 'light' : 'dark')
+              }}
               onSidebar={() => setSidebar('open')}
             />
             <PageTabs
