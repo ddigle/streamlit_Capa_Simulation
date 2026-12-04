@@ -331,28 +331,31 @@
 .capa-toggle-track {
   position: relative;
   flex: none;
-  width: 2rem;
-  height: 1rem;
-  border-radius: 999px;
-  background: var(--capa-border);
-  transition: background 120ms ease-out;
+  box-sizing: border-box;
+  width: var(--capa-toggle-width);
+  height: var(--capa-toggle-height);
+  border: 0;
+  border-radius: 9999px;
+  background: var(--capa-toggle-off);
+  transition: background 120ms ease;
 }
 .capa-toggle-thumb {
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: calc(1rem - 4px);
-  height: calc(1rem - 4px);
+  top: var(--capa-toggle-knob-top);
+  left: var(--capa-toggle-knob-left);
+  width: var(--capa-toggle-knob-size);
+  height: var(--capa-toggle-knob-size);
   border-radius: 50%;
-  background: var(--capa-surface);
-  box-shadow: 0 1px 2px var(--capa-nav-shadow);
-  transition: transform 120ms ease-out;
+  background: var(--capa-toggle-knob);
+  transition: transform 120ms ease;
 }
 .capa-toggle input:checked + .capa-toggle-track {
-  background: var(--capa-accent);
+  border-color: transparent;
+  background: var(--st-primary-color);
 }
 .capa-toggle input:checked + .capa-toggle-track .capa-toggle-thumb {
-  transform: translateX(1rem);
+  background: var(--capa-toggle-knob);
+  transform: translateX(var(--capa-toggle-knob-shift));
 }
 .capa-toggle input:focus-visible + .capa-toggle-track {
   outline: 2px solid var(--capa-accent);

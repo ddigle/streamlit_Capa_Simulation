@@ -15,6 +15,19 @@
      바탕색), 고른 칸은 주 색 10% 겹침(공용 토큰 R1). */
   --capa-segment-background: var(--st-background-color);
   --capa-segment-checked-background: color-mix(in srgb, var(--st-primary-color) 10%, transparent);
+  /* 토글(st.toggle) 한 벌 — 지금 앱 잰 값(공정 Capa 상세 「제품별 소요대수」): 길 28 × 14px · 꺼진 길 테두리 색, 손잡이 11px(위 1.5 · 왼쪽
+     1.75px — 켜면 13.5px 옮김) · 밝게 페이지 바탕 · 어둡게 글자색. 화면마다 짓는 토글이 모두 이 값을 쓴다. */
+  --capa-toggle-width: 28px;
+  --capa-toggle-height: 14px;
+  --capa-toggle-knob-size: 11px;
+  --capa-toggle-knob-top: 1.5px;
+  --capa-toggle-knob-left: 1.75px;
+  --capa-toggle-knob-shift: 13.5px;
+  --capa-toggle-off: var(--capa-border);
+  --capa-toggle-knob: var(--st-background-color);
+}
+:root[data-theme='dark'] {
+  --capa-toggle-knob: var(--st-text-color);
 }
 
 * {

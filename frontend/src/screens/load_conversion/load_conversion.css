@@ -237,28 +237,33 @@
 }
 .capa-st-toggle-track {
   position: relative;
-  width: 2rem;
-  height: 1.1rem;
-  border-radius: 999px;
-  background: var(--capa-border-strong);
-  transition: background 0.15s;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--capa-toggle-width);
+  height: var(--capa-toggle-height);
+  border: 0;
+  border-radius: 9999px;
+  background: var(--capa-toggle-off);
+  transition: background 120ms ease;
 }
 .capa-st-toggle-track::after {
   content: '';
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: calc(1.1rem - 4px);
-  height: calc(1.1rem - 4px);
-  border-radius: 999px;
-  background: var(--capa-surface);
-  transition: transform 0.15s;
+  top: var(--capa-toggle-knob-top);
+  left: var(--capa-toggle-knob-left);
+  width: var(--capa-toggle-knob-size);
+  height: var(--capa-toggle-knob-size);
+  border-radius: 50%;
+  background: var(--capa-toggle-knob);
+  transition: transform 120ms ease;
 }
 .capa-st-toggle input:checked + .capa-st-toggle-track {
+  border-color: transparent;
   background: var(--st-primary-color);
 }
 .capa-st-toggle input:checked + .capa-st-toggle-track::after {
-  transform: translateX(0.9rem);
+  background: var(--capa-toggle-knob);
+  transform: translateX(var(--capa-toggle-knob-shift));
 }
 .capa-st-toggle input:focus-visible + .capa-st-toggle-track {
   outline: 2px solid var(--capa-accent);
