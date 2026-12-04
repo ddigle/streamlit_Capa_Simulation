@@ -693,6 +693,37 @@ describe('Space 현황 화면', () => {
     expect(overlapRows()).toHaveLength(before + 1)
   })
 
+  it('적용 뒤 FAB 으로 옮기면 캐시의 옛 묶음 답(편집 앞 꺼진 겹침 표지)은 싣지 않는다 — EQ-17 줄은 하나로 남는다(반박 B6 · 지금 앱 회차마다 그 회차 표지)', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    const overlapRows = () => alertsStore.getState().rows.filter((row) => row.code === 'EQ-17')
+    viewOverlap = true
+    applyNotes = [OVERLAP_ON]
+    const { view, calls } = setup('C1-2F')
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    // 편집 앞 묶음 답(꺼진 표지 — 편집 없음)이 캐시에 남는다(편집을 켜지 않은 열쇠).
+    await waitFor(() => expect(requested.some((line) => line.includes('/views/space-status') && !line.includes('editing=1'))).toBe(true))
+    fireEvent.click(view.getByTestId('capa-space-edit'))
+    await waitFor(() => expect(requested.some((line) => line.includes('/views/space-status') && line.includes('editing=1'))).toBe(true))
+    const editor = calls.at(-1)
+    await act(async () => {
+      editor?.setTriggerValue('apply', { epoch: 'editor|C1-2F|1', changes: [] })
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(view.getByTestId('capa-space-unsaved-title').textContent).toContain('호기 배치 1건'))
+    await waitFor(() => expect(overlapRows()).toHaveLength(1))
+    // FAB 전체 — 배치 편집이 꺼진 열쇠로 돌아가 캐시의 옛 답이 먼저 서고, 새 답이 뒤따른다.
+    fireEvent.click(view.getByTestId('capa-space-fab'))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60))
+    })
+    await waitFor(() => expect(requested.filter((line) => line.includes('/views/space-status') && !line.includes('editing=1')).length).toBeGreaterThan(1))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60))
+    })
+    expect(overlapRows()).toHaveLength(1)
+    expect(overlapRows()[0]?.resolvedAt).toBeNull()
+  })
+
   it('저장 답이 실은 꺼진 겹침 표지가 앞 줄을 닫아, 묶음 답보다 먼저 온 바로 뒤 적용의 같은 지문 표지도 새 줄로 선다', async () => {
     alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
     const overlapRows = () => alertsStore.getState().rows.filter((row) => row.code === 'EQ-17')
