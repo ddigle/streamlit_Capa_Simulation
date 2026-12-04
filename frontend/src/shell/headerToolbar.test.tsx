@@ -60,15 +60,10 @@ describe('머리 띠 툴바 단추', () => {
     expect(body).not.toContain('.capa-toolbar')
   })
 
-  it('툴바 단추 사이 6px · 띠 가운데보다 1.5px 위 · 좁은 창도 끝 단추가 창 오른쪽 20px(지금 .tb 바깥 여백 6px — 두 앱 잼 tbprobe)', () => {
+  it('툴바 단추 사이 6px · 띠 가운데보다 1.5px 위(지금 .tb 바깥 여백 6px — 두 앱 잼 tbprobe)', () => {
     const css = fs.readFileSync(`${src}/styles/shell.css`, 'utf8')
-    const block = (from: number) => css.slice(css.indexOf('.capa-toolbar {', from), css.indexOf('}', css.indexOf('.capa-toolbar {', from)))
-    const wide = block(0)
+    const wide = css.slice(css.indexOf('.capa-toolbar {'), css.indexOf('}', css.indexOf('.capa-toolbar {')))
     expect(wide).toContain('gap: 6px;')
     expect(wide).toContain('margin-top: -3px;')
-    const narrowAt = css.indexOf('@media (max-width: 767.98px) {')
-    const narrow = block(narrowAt)
-    expect(css.indexOf('.capa-toolbar {', narrowAt)).toBeLessThan(css.indexOf('\n}\n', narrowAt))
-    expect(narrow).toContain('margin-right: 10px;')
   })
 })

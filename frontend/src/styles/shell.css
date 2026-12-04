@@ -1758,10 +1758,6 @@ a.capa-button {
     padding: 0 10px;
     gap: 8px;
   }
-  /* 좁은 창도 지금 툴바 끝 단추는 창 오른쪽에서 20px(넓은 창과 같음 — 띠 안쪽 10px + 10px). */
-  .capa-toolbar {
-    margin-right: 10px;
-  }
   .capa-page-tabs {
     padding: 0 8px;
   }
