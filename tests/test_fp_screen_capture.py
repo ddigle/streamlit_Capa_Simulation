@@ -1312,6 +1312,24 @@ def use_modules(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> str | None:
     return internal_modules_view.root_identity()
 
 
+# 등록표 세션 값의 날짜 표지 — JSON 에 날짜를 둘 수 없어 「@date:YYYY-MM-DD」 글로 적는다
+# (가용설비 Main 「볼 내용」 기준일 · 조회일 같은 날짜 칸 위젯 — 기본값 밖 질의 덩이, 8차 반박
+# F3). 표지 글 하나는 날짜로, 모두 표지인 목록은 날짜 튜플로 바꾸고 나머지 값은 그대로 둔다.
+DATE_MARK = "@date:"
+
+
+def _session_value(value: Any) -> Any:
+    if isinstance(value, str) and value.startswith(DATE_MARK):
+        return real_dt.date.fromisoformat(value.removeprefix(DATE_MARK))
+    if (
+        isinstance(value, list)
+        and value
+        and all(isinstance(item, str) and item.startswith(DATE_MARK) for item in value)
+    ):
+        return tuple(real_dt.date.fromisoformat(item.removeprefix(DATE_MARK)) for item in value)
+    return value
+
+
 def _capture(
     registry: fp_registry.Registry,
     raw: bool,
@@ -1345,7 +1363,7 @@ def _capture(
         opened: dict[str, Any] = json.loads(preset or "{}")
         if not dialog:
             for name, value in opened.items():
-                app.session_state[name] = value
+                app.session_state[name] = _session_value(value)
         label = stem if tab is None else f"{stem}@{tab_label(tab[1])}"
         if dialog:
             label = f"{label}#dialog{preset}"

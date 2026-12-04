@@ -5,7 +5,8 @@
   "덩이 id 꼴 <화면>[@<탭>]/<이름>. 지문 목록에는 위젯 key 대신 이 id 를 적는다.",
   "apptest = 지금 앱(AppTest)에서 찾는 법(tests/test_fp_screen_capture.py), api = 새 서버 응답 안 자리(scripts/fp_api.py), producer = 만드는 함수(1단과 잇는 곳 — 글).",
   "이번 판(웨이브 바닥)은 Static Capa 와 바깥 틀(알림 · 조건 · 메뉴) 몫만 채웠다. 다른 화면은 탭 목록만 두고 blocks 를 비워 둔다 — 그 화면을 옮기는 웨이브가 채운다.",
-  "탭 목록은 합성 검수 표본 · 오늘 2026-11-02 로 뜬 첫 화면에서 관측한 stateful_tabs 의 (키, 이름표들)이다."
+  "탭 목록은 합성 검수 표본 · 오늘 2026-11-02 로 뜬 첫 화면에서 관측한 stateful_tabs 의 (키, 이름표들)이다.",
+  "덩이 이름 앞 vN.(v1 · v2 · v3)은 같은 덩이를 기본값 밖 질의로 한 벌 더 뜬 것이다 — apptest.session 의 날짜 칸은 「@date:YYYY-MM-DD」 표지(tests/test_fp_screen_capture 가 날짜로 바꿈), api.query 는 새 서버 질의, api.block 은 원래 덩이 이름 그대로(가용설비 Main 「볼 내용」 기준일 · 조회일 · 단계 전환 거름 — 8차 반박 F3)."
  ],
  "contract": {
   "about": "새 서버 창구 응답에서 덩이를 찾는 약속 — 서버 갈래(react-trial 바깥 틀)가 정한 꼴. 바꾸면 이 칸과 scripts/fp_api.py 를 함께 고친다.",
@@ -5927,6 +5928,648 @@
       "index": "hidden",
       "display": true
      }
+    },
+    {
+     "id": "available_equipment_status@Summary/v1.unit.heading",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "heading",
+      "session": {
+       "equipment_explorer_question": "호기 현황",
+       "equipment_explorer_as_of": "@date:2027-03-15"
+      }
+     },
+     "producer": "equipment_explorer._render_result(호기 현황 제목 줄 — render_heading_value 제목)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/unit.heading",
+      "query": {
+       "as_of": "2027-03-15",
+       "question": "호기 현황"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/v1.unit.value",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "empty",
+      "session": {
+       "equipment_explorer_question": "호기 현황",
+       "equipment_explorer_as_of": "@date:2027-03-15"
+      }
+     },
+     "producer": "equipment_explorer._render_result(센 호기 수 값 글 — _rows_label) ← simulation_cache.get_equipment_status_as_of",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/unit.value",
+      "query": {
+       "as_of": "2027-03-15",
+       "question": "호기 현황"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/v1.unit.counts",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "호기 현황",
+       "equipment_explorer_expression_상태 분포": "표",
+       "equipment_explorer_as_of": "@date:2027-03-15"
+      }
+     },
+     "producer": "equipment_explorer._render_result(상태 분포 「표」 표현 — _table(counts))",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/unit.counts",
+      "query": {
+       "as_of": "2027-03-15",
+       "question": "호기 현황"
+      }
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "상태"
+      ],
+      "index": "hidden",
+      "display": true
+     }
+    },
+    {
+     "id": "available_equipment_status@Summary/v1.unit.figure",
+     "kind": "value",
+     "tab": "Summary",
+     "apptest": {
+      "source": "vega_spec",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "호기 현황",
+       "equipment_explorer_as_of": "@date:2027-03-15"
+      }
+     },
+     "producer": "지금 Altair 상태 분포 가로 막대(equipment_explorer._count_chart → st.altair_chart) ↔ equipment_main_view.status_figure(count_chart → vega_charts.altair_payload)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/unit.figure",
+      "query": {
+       "as_of": "2027-03-15",
+       "question": "호기 현황"
+      },
+      "vega_spec": true
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/v1.unit.list",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "호기 현황",
+       "equipment_explorer_unit_view": "호기 목록",
+       "equipment_explorer_as_of": "@date:2027-03-15"
+      }
+     },
+     "producer": "equipment_explorer._render_result(호기 목록 — _table(status, column_order) 보이는 칸만)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/unit.list",
+      "query": {
+       "as_of": "2027-03-15",
+       "question": "호기 현황",
+       "view": "호기 목록"
+      }
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "설비명"
+      ],
+      "index": "hidden",
+      "display": true,
+      "column_order": true
+     }
+    },
+    {
+     "id": "available_equipment_status@Summary/v1.inactive.heading",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "heading",
+      "session": {
+       "equipment_explorer_question": "비가동 호기",
+       "equipment_explorer_as_of": "@date:2027-03-15"
+      }
+     },
+     "producer": "equipment_explorer._render_result(「#### 비가동 호기 · 기준일 · n대」) ← simulation_cache.get_inactive_equipment",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/inactive.heading",
+      "query": {
+       "as_of": "2027-03-15",
+       "question": "비가동 호기"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/v1.inactive.table",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "비가동 호기",
+       "equipment_explorer_as_of": "@date:2027-03-15"
+      }
+     },
+     "producer": "equipment_explorer._render_result(기준일 시점 — _table(inactive, _INACTIVE_COLUMNS) 보이는 칸만)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/inactive.table",
+      "query": {
+       "as_of": "2027-03-15",
+       "question": "비가동 호기"
+      }
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "설비명"
+      ],
+      "index": "hidden",
+      "display": true,
+      "column_order": true
+     }
+    },
+    {
+     "id": "available_equipment_status@Summary/v1.inactive.month.heading",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "heading",
+      "session": {
+       "equipment_explorer_question": "비가동 호기",
+       "equipment_explorer_inactive_view": "그 달 전체",
+       "equipment_explorer_as_of": "@date:2027-03-15"
+      }
+     },
+     "producer": "equipment_explorer._render_result(「#### 비가동 호기 · YYYY-MM 달 전체 · n대」) ← simulation_cache.get_inactive_equipment_month",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/inactive.heading",
+      "query": {
+       "as_of": "2027-03-15",
+       "question": "비가동 호기",
+       "view": "그 달 전체"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/v1.inactive.month.table",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "비가동 호기",
+       "equipment_explorer_inactive_view": "그 달 전체",
+       "equipment_explorer_as_of": "@date:2027-03-15"
+      }
+     },
+     "producer": "equipment_explorer._render_result(그 달 전체 — _table(inactive, _INACTIVE_MONTH_COLUMNS) 보이는 칸만)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/inactive.table",
+      "query": {
+       "as_of": "2027-03-15",
+       "question": "비가동 호기",
+       "view": "그 달 전체"
+      }
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "설비명"
+      ],
+      "index": "hidden",
+      "display": true,
+      "column_order": true
+     }
+    },
+    {
+     "id": "available_equipment_status@Summary/v1.qual.heading",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "markdown",
+      "contains": "#### Qual 일정 ·",
+      "session": {
+       "equipment_explorer_question": "Qual 일정",
+       "equipment_explorer_as_of": "@date:2027-03-15"
+      }
+     },
+     "producer": "equipment_explorer._render_result(「Qual 일정」 제목 — 「질문 · 기준일」 꼴)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/qual.heading",
+      "query": {
+       "as_of": "2027-03-15",
+       "question": "Qual 일정"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/v1.qual.table",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "Qual 일정",
+       "equipment_explorer_as_of": "@date:2027-03-15"
+      }
+     },
+     "producer": "equipment_explorer._render_result(「Qual 일정」 › 호기 목록 — Qual일정이 든 호기 st.dataframe(_table(status, _with_parent([...])))) ← simulation_cache.get_equipment_status_as_of",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/qual.table",
+      "query": {
+       "as_of": "2027-03-15",
+       "question": "Qual 일정"
+      }
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "설비명"
+      ],
+      "index": "hidden",
+      "display": true,
+      "column_order": true
+     }
+    },
+    {
+     "id": "available_equipment_status@Summary/v1.qual.counts",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "Qual 일정",
+       "equipment_explorer_qual_view": "Qual상태 분포",
+       "equipment_explorer_expression_Qual상태 분포": "표",
+       "equipment_explorer_as_of": "@date:2027-03-15"
+      }
+     },
+     "producer": "equipment_explorer._render_result(「Qual 일정」 › Qual상태 분포 「표」 — 고정 지분 합 Qual상태별 st.dataframe(_table(counts))) ← equipment_units.static_unit_shares",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/qual.counts",
+      "query": {
+       "as_of": "2027-03-15",
+       "question": "Qual 일정"
+      }
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "Qual상태"
+      ],
+      "index": "hidden",
+      "display": true
+     }
+    },
+    {
+     "id": "available_equipment_status@Summary/v1.qual.figure",
+     "kind": "value",
+     "tab": "Summary",
+     "apptest": {
+      "source": "vega_spec",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "Qual 일정",
+       "equipment_explorer_qual_view": "Qual상태 분포",
+       "equipment_explorer_as_of": "@date:2027-03-15"
+      }
+     },
+     "producer": "지금 Altair 가로 막대 그림 칸(equipment_explorer._count_chart(counts, \"Qual상태\", QUAL_CONFIRMATION_COLORS) → st.altair_chart) ↔ React Qual상태 분포 막대(api/equipment_explore_views qual_chart → vega_charts.altair_payload)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/qual.figure",
+      "query": {
+       "as_of": "2027-03-15",
+       "question": "Qual 일정"
+      },
+      "vega_spec": true
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/v2.transition.heading",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "markdown",
+      "contains": "#### 단계 전환 ·",
+      "session": {
+       "equipment_explorer_question": "단계 전환",
+       "equipment_explorer_as_of": "@date:2026-12-20",
+       "equipment_dashboard_start_date": "@date:2026-11-01",
+       "equipment_dashboard_end_date": "@date:2027-06-30",
+       "equipment_transition_stage_filter": [
+        "Qual"
+       ],
+       "equipment_transition_schedule_filter": "예정"
+      }
+     },
+     "producer": "equipment_explorer._transitions(제목 — 조회기간 · 기준일)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/transition.heading",
+      "query": {
+       "as_of": "2026-12-20",
+       "end": "2027-06-30",
+       "question": "단계 전환",
+       "schedule": "예정",
+       "stages": "[\"Qual\"]",
+       "start": "2026-11-01"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/v2.transition.metrics",
+     "kind": "metrics",
+     "tab": "Summary",
+     "apptest": {
+      "source": "metrics",
+      "session": {
+       "equipment_explorer_question": "단계 전환",
+       "equipment_explorer_as_of": "@date:2026-12-20",
+       "equipment_dashboard_start_date": "@date:2026-11-01",
+       "equipment_dashboard_end_date": "@date:2027-06-30",
+       "equipment_transition_stage_filter": [
+        "Qual"
+       ],
+       "equipment_transition_schedule_filter": "예정"
+      }
+     },
+     "producer": "equipment_explorer._transitions(metric_row 지표 다섯 — 전환 일정 · 대상 설비 · 완료 · 예정 · Qual 확정·완료) ← equipment_units.unit_transitions",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/transition.metrics",
+      "query": {
+       "as_of": "2026-12-20",
+       "end": "2027-06-30",
+       "question": "단계 전환",
+       "schedule": "예정",
+       "stages": "[\"Qual\"]",
+       "start": "2026-11-01"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/v2.transition.summary",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "단계 전환",
+       "equipment_explorer_expression_단계별 건수": "표",
+       "equipment_explorer_as_of": "@date:2026-12-20",
+       "equipment_dashboard_start_date": "@date:2026-11-01",
+       "equipment_dashboard_end_date": "@date:2027-06-30",
+       "equipment_transition_stage_filter": [
+        "Qual"
+       ],
+       "equipment_transition_schedule_filter": "예정"
+      }
+     },
+     "producer": "equipment_explorer._transitions(「단계별 건수」 「표」 — 전환단계 × 일정상태 건수 st.dataframe(_table(summary)))",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/transition.summary",
+      "query": {
+       "as_of": "2026-12-20",
+       "end": "2027-06-30",
+       "question": "단계 전환",
+       "schedule": "예정",
+       "stages": "[\"Qual\"]",
+       "start": "2026-11-01"
+      }
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "전환단계",
+       "일정상태"
+      ],
+      "index": "hidden",
+      "display": true
+     }
+    },
+    {
+     "id": "available_equipment_status@Summary/v2.transition.figure",
+     "kind": "value",
+     "tab": "Summary",
+     "apptest": {
+      "source": "vega_spec",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "단계 전환",
+       "equipment_explorer_as_of": "@date:2026-12-20",
+       "equipment_dashboard_start_date": "@date:2026-11-01",
+       "equipment_dashboard_end_date": "@date:2027-06-30",
+       "equipment_transition_stage_filter": [
+        "Qual"
+       ],
+       "equipment_transition_schedule_filter": "예정"
+      }
+     },
+     "producer": "지금 Altair 쌓은 막대 그림 칸(equipment_explorer._transitions → st.altair_chart) ↔ React 단계별 건수 막대(api/equipment_explore_views transition_chart → vega_charts.altair_payload)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/transition.figure",
+      "query": {
+       "as_of": "2026-12-20",
+       "end": "2027-06-30",
+       "question": "단계 전환",
+       "schedule": "예정",
+       "stages": "[\"Qual\"]",
+       "start": "2026-11-01"
+      },
+      "vega_spec": true
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/v2.transition.list",
+     "kind": "table",
+     "tab": "Summary",
+     "apptest": {
+      "source": "dataframe",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "단계 전환",
+       "equipment_explorer_transition_view": "전환 일정 목록",
+       "equipment_explorer_as_of": "@date:2026-12-20",
+       "equipment_dashboard_start_date": "@date:2026-11-01",
+       "equipment_dashboard_end_date": "@date:2027-06-30",
+       "equipment_transition_stage_filter": [
+        "Qual"
+       ],
+       "equipment_transition_schedule_filter": "예정"
+      }
+     },
+     "producer": "equipment_explorer._transitions(「전환 일정 목록」 — 전환 일정 st.dataframe(설비명 고정 · 전환일 날짜 · 설비키는 모듈 행이 있을 때만 「설비」)) ← simulation_cache.get_milestone_transition_events · 숨긴 설비키 칸은 두 쪽 자료에 있고 머리 꼴 · 보이는 글에서 빠진다(서버 칸 hidden)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/transition.list",
+      "query": {
+       "as_of": "2026-12-20",
+       "end": "2027-06-30",
+       "question": "단계 전환",
+       "schedule": "예정",
+       "stages": "[\"Qual\"]",
+       "start": "2026-11-01"
+      }
+     },
+     "today": "depends",
+     "normalize": {
+      "ordered": true,
+      "key_columns": [
+       "설비명",
+       "전환단계",
+       "전환일"
+      ],
+      "index": "hidden",
+      "display": true
+     }
+    },
+    {
+     "id": "available_equipment_status@Summary/v3.lifecycle.heading",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "heading",
+      "session": {
+       "equipment_explorer_question": "호기 현황",
+       "equipment_explorer_unit_view": "생애주기 일정",
+       "equipment_dashboard_start_date": "@date:2026-12-01",
+       "equipment_dashboard_end_date": "@date:2027-03-31"
+      }
+     },
+     "producer": "equipment_explorer._render_result(「#### 호기별 생애주기 일정」)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/lifecycle.heading",
+      "query": {
+       "end": "2027-03-31",
+       "question": "호기 현황",
+       "start": "2026-12-01",
+       "view": "생애주기 일정"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/v3.lifecycle.figure",
+     "kind": "figure",
+     "tab": "Summary",
+     "apptest": {
+      "source": "figure",
+      "order": 0,
+      "session": {
+       "equipment_explorer_question": "호기 현황",
+       "equipment_explorer_unit_view": "생애주기 일정",
+       "equipment_dashboard_start_date": "@date:2026-12-01",
+       "equipment_dashboard_end_date": "@date:2027-03-31"
+      }
+     },
+     "producer": "equipment_lifecycle_gantt.build_equipment_lifecycle_gantt(get_lifecycle_gantt_spans — 40행 · 오늘 선)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/lifecycle.figure",
+      "query": {
+       "end": "2027-03-31",
+       "question": "호기 현황",
+       "start": "2026-12-01",
+       "view": "생애주기 일정"
+      }
+     },
+     "today": "depends"
+    },
+    {
+     "id": "available_equipment_status@Summary/v3.lifecycle.more",
+     "kind": "text",
+     "tab": "Summary",
+     "apptest": {
+      "source": "section",
+      "index": 0,
+      "count": 2,
+      "part": "empty",
+      "session": {
+       "equipment_explorer_question": "호기 현황",
+       "equipment_explorer_unit_view": "생애주기 일정",
+       "equipment_dashboard_start_date": "@date:2026-12-01",
+       "equipment_dashboard_end_date": "@date:2027-03-31"
+      }
+     },
+     "producer": "equipment_lifecycle_gantt.render_equipment_lifecycle_gantt(자른 줄 「40행까지 · n행 더 있음」)",
+     "api": {
+      "path": "/api/v1/views/available-equipment/main",
+      "block": "available_equipment_status@Summary/lifecycle.more",
+      "query": {
+       "end": "2027-03-31",
+       "question": "호기 현황",
+       "start": "2026-12-01",
+       "view": "생애주기 일정"
+      }
+     },
+     "today": "depends"
     }
    ]
   },
