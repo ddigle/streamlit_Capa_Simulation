@@ -50,7 +50,7 @@ export function InlineMarkdown(props: { text: string }) {
 
 function FieldLabel(props: { id: string; label: string; help?: string | null | undefined; hidden?: boolean | undefined }) {
   return (
-    <div className={`cs-label${props.hidden ? ' capa-sr-only' : ''}`}>
+    <div className={`cs-label cs-label-end${props.hidden ? ' capa-sr-only' : ''}`}>
       <label htmlFor={props.id}>{props.label}</label>
       <Help text={props.help} />
     </div>

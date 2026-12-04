@@ -14,6 +14,10 @@
   font-size: var(--st-font-sizes-sm);
   color: var(--st-text-color);
 }
+/* 입력형 위젯(글 칸 · 글 상자 · 고르기 · 여럿 고르기 · 숫자 칸)의 help ⓘ 는 라벨 줄 오른쪽 끝(지금 stWidgetLabel — 줄 오른쪽에서 0px). */
+.st-label > .st-help {
+  margin-left: auto;
+}
 .st-input,
 .st-textarea,
 .st-select-button {
@@ -377,7 +381,7 @@
   line-height: 1;
 }
 .st-help .capa-icon {
-  font-size: var(--st-font-sizes-md);
+  font-size: 14px;
 }
 
 /* 점선 자리(module_slot.slot_html) — 아직 없는 화면 · 칸이 들어올 자리. */

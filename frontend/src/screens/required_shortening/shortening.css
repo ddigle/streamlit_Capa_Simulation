@@ -609,7 +609,11 @@
   display: inline-flex;
   color: var(--capa-text-muted);
   cursor: help;
-  font-size: 16px;
+  font-size: 14px;
+}
+/* 고르기 · 숫자 칸 라벨 줄의 ⓘ 는 줄 오른쪽 끝(지금 stWidgetLabel — 「진척 비교」 · 「UPEH 가정 (%)」 · 「카드 차례」 · 「기한 임박(일)」). */
+.shk-field-label > .shk-help {
+  margin-left: auto;
 }
 .shk-help:focus-visible {
   border-radius: 50%;

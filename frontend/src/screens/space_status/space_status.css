@@ -64,6 +64,10 @@
   font-size: 12.25px;
   cursor: help;
 }
+/* 토글 라벨 뒤 ⓘ 는 글 뒤 5px(지금 st.toggle help — 토글 칸 틈 7px 가 이미 있어 -2px). */
+.st-widgets .st-toggle > .st-help {
+  margin-left: -2px;
+}
 .st-widgets .st-widget-label {
   display: flex;
   align-items: center;

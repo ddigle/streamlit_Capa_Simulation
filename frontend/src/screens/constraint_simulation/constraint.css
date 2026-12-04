@@ -44,7 +44,7 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  margin-left: 4px;
+  margin-left: 5px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -54,7 +54,11 @@
   vertical-align: middle;
 }
 .cs-help .capa-icon {
-  font-size: 16px;
+  font-size: 14px;
+}
+/* 입력형 위젯(고르기 · 여럿 고르기 · 숫자 칸 · 날짜 칸 — FieldLabel)의 ⓘ 는 라벨 줄 오른쪽 끝(지금 stWidgetLabel). 토글 · 알약 · 전환 단추는 글 뒤 5px. */
+.cs-label-end > .cs-help {
+  margin-left: auto;
 }
 .cs-help:focus-visible {
   border-radius: 4px;
