@@ -130,8 +130,37 @@ describe('로컬 편집 꾸러미 꼴(EditGrid local)', () => {
     fireEvent.click(view.container.querySelector('[data-key="demo_columns"]') as HTMLElement)
     const menu = view.container.querySelector('[data-key="demo_columns_menu"]') as HTMLElement
     // 부르는 쪽이 감춘 칸(표 보기)은 판에 없다 — 막대 판은 남은 칸만.
-    expect([...menu.querySelectorAll('.capa-table-pick-row span')].map((node) => node.textContent)).toEqual(['모두 고르기', '공정', 'Cutoff일수'])
+    expect([...menu.querySelectorAll('.capa-table-pick-text')].map((node) => node.textContent)).toEqual(['모두 고르기', '공정', 'Cutoff일수'])
     fireEvent.click(menu.querySelectorAll('input')[2] as HTMLInputElement)
     expect([...view.container.querySelectorAll('[role="columnheader"]')].map((head) => head.textContent)).toEqual(['공정'])
+  })
+
+  it('막대 칸 판은 공용 읽기 표 칸 판 — 창에 고정한 자리(top · left)를 받고 줄은 공용 줄(숨은 입력 + 체크 상자, 일부만 고르면 「모두 고르기」 가로줄), Esc 는 판만 닫는다', () => {
+    const { view } = setup(2)
+    const toggle = view.container.querySelector('[data-key="demo_columns"]') as HTMLButtonElement
+    fireEvent.click(toggle)
+    const menu = view.container.querySelector('[data-key="demo_columns_menu"]') as HTMLElement
+    // 판 꼴(.capa-table-pick-menu)은 창에 고정(position fixed)이라 자리를 받지 않으면 창 왼쪽 위(팝업 밖)에 선다.
+    expect(menu.style.top).not.toBe('')
+    expect(menu.style.left).not.toBe('')
+    expect(menu.querySelectorAll('.capa-table-pick-list .capa-table-pick-input')).toHaveLength(4)
+    expect(menu.querySelectorAll('.capa-table-pick-box[data-on]')).toHaveLength(4)
+    fireEvent.click(menu.querySelectorAll('input')[3] as HTMLInputElement)
+    const all = menu.querySelectorAll('input')[0] as HTMLInputElement
+    expect(all.indeterminate).toBe(true)
+    expect(menu.querySelector('.capa-table-pick-box svg line')).not.toBeNull()
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    const outer = { reached: false }
+    const listen = () => {
+      outer.reached = true
+    }
+    document.addEventListener('keydown', listen)
+    act(() => {
+      all.dispatchEvent(escape)
+    })
+    document.removeEventListener('keydown', listen)
+    expect(view.container.querySelector('[data-key="demo_columns_menu"]')).toBeNull()
+    expect(outer.reached).toBe(false)
+    expect(document.activeElement).toBe(toggle)
   })
 })

@@ -3,6 +3,7 @@
 // 찾기(팝업 안 표라 전체 화면은 없다 — 지금 Streamlit 과 같다). 막대는 표에 올리거나 표 안에 초점이 있을 때 표 오른쪽 위에 선다(읽기 표
 // DataTable 과 같은 막대 꼴 `.capa-table-tools`). 단추 이름은 지금 Streamlit 풍선(공용 풍선 — title 아님)으로 보인다.
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
+import { PickRow, usePickMenu } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 
@@ -94,7 +95,9 @@ export function LocalBar(props: LocalBarProps) {
   const { findInput, query, findCount, onQuery, onFindKey, onFindStep, onFindClose, searching } = props
   const [picking, setPicking] = useState(false)
   const pickBox = useRef<HTMLSpanElement>(null)
-  const pickToggle = useRef<HTMLButtonElement | null>(null)
+  // 칸 판 자리 — 판 꼴(.capa-table-pick-menu)은 창에 고정이라 공용 읽기 표와 같은 자리 셈(단추 오른쪽 끝 · 아래, 자리가 없으면 위)을
+  // 받는다(주지 않으면 창 왼쪽 위 — 팝업 밖).
+  const { pickToggle, pickMenu } = usePickMenu(picking)
   // 칸 보이기 판 — 판 밖 누름이면 닫는다(지금 Streamlit 판과 같다).
   useEffect(() => {
     if (!picking) return
@@ -104,7 +107,7 @@ export function LocalBar(props: LocalBarProps) {
     document.addEventListener('pointerdown', onDown, true)
     return () => document.removeEventListener('pointerdown', onDown, true)
   }, [picking])
-  const pickEscape = (event: ReactKeyboardEvent<HTMLElement>) => {
+  const pickEscape = (event: ReactKeyboardEvent) => {
     if (event.key !== 'Escape') return
     // 판만 닫는다 — 팝업(대화 상자 cancel)으로 번지지 않는다.
     event.preventDefault()
@@ -163,31 +166,27 @@ export function LocalBar(props: LocalBarProps) {
             ref={pickToggle}
           />
           {picking ? (
-            <fieldset className="capa-table-pick-menu" aria-label={LOCAL_TEXT.columns} data-key={`${props.name}_columns_menu`}>
-              <label className="capa-table-pick-row">
-                <input
-                  type="checkbox"
+            <fieldset ref={pickMenu} className="capa-table-pick-menu" aria-label={LOCAL_TEXT.columns} data-key={`${props.name}_columns_menu`}>
+              {/* 판 줄은 공용 읽기 표 칸 판과 같은 줄(지금 판 체크 상자 — 고르면 주 색 바탕 흰 표지, 일부만 고른 「모두 고르기」 는 가로줄). */}
+              <div className="capa-table-pick-list">
+                <PickRow
+                  label={LOCAL_TEXT.allColumns}
                   checked={hiddenNow.length === 0}
-                  ref={(box) => {
-                    if (box) box.indeterminate = hiddenNow.length > 0 && hiddenNow.length < props.columns.length
-                  }}
-                  onChange={(event) => props.onColumns(event.target.checked ? [] : props.columns.map((column) => column.c))}
+                  mixed={hiddenNow.length > 0 && hiddenNow.length < props.columns.length}
+                  onChange={(checked) => props.onColumns(checked ? [] : props.columns.map((column) => column.c))}
                   onKeyDown={pickEscape}
                 />
-                <span>{LOCAL_TEXT.allColumns}</span>
-              </label>
-              <hr className="capa-table-pick-rule" />
-              {props.columns.map((column) => (
-                <label key={column.c} className="capa-table-pick-row">
-                  <input
-                    type="checkbox"
+                <hr className="capa-table-pick-rule" />
+                {props.columns.map((column) => (
+                  <PickRow
+                    key={column.c}
+                    label={column.label}
                     checked={!column.hidden}
-                    onChange={(event) => props.onColumns(event.target.checked ? hiddenNow.filter((c) => c !== column.c) : [...hiddenNow, column.c])}
+                    onChange={(checked) => props.onColumns(checked ? hiddenNow.filter((c) => c !== column.c) : [...hiddenNow, column.c])}
                     onKeyDown={pickEscape}
                   />
-                  <span>{column.label}</span>
-                </label>
-              ))}
+                ))}
+              </div>
             </fieldset>
           ) : null}
         </span>
