@@ -769,9 +769,12 @@ a.capa-button {
     display: inline;
   }
 }
+/* 툴바 — 지금 툴바 .tb 는 단추마다 오른쪽 바깥 여백 6px(마지막 단추 포함)이라 단추 사이가 6px, 세로는 띠 가운데보다 1.5px 위
+   (두 앱 잼 tbprobe — 넓은 창 · 390 창 Guide · Alarm · Print · 테마 y 12.3 · 사이 6). 바깥 여백 -3px 로 가운데 맞춤 상자를 1.5px 올린다. */
 .capa-toolbar {
   display: flex;
-  gap: 8px;
+  gap: 6px;
+  margin-top: -3px;
 }
 /* 툴바 단추 — 지금 툴바 .tb(13px · 600 · 줄 높이 1 · 패딩 6px 12px — Streamlit 단추가 아니라 최소 높이 없음). */
 .capa-toolbar .capa-button {
@@ -1754,6 +1757,10 @@ a.capa-button {
   .capa-header-band {
     padding: 0 10px;
     gap: 8px;
+  }
+  /* 좁은 창도 지금 툴바 끝 단추는 창 오른쪽에서 20px(넓은 창과 같음 — 띠 안쪽 10px + 10px). */
+  .capa-toolbar {
+    margin-right: 10px;
   }
   .capa-page-tabs {
     padding: 0 8px;
