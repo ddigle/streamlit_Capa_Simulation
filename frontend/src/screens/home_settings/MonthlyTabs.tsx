@@ -1,6 +1,6 @@
 // Purpose: `판정 기준` 탭(기본 두 칸 + 월별 표)과 `선행 · 보정` 탭(선행 B/O · 선행 입고 실적 · 확보율 보정).
 // 월별 표는 편집 표 바닥(EditGrid —
-// 폼 표)이고 저장은 표에 보이는 달만 보낸다(조회기간 밖 저장분은 서버가 그대로 둔다 — 지금 규칙). 확보율 보정은 줄을 더하고 빼는 표다.
+// 폼 표, glide 꼴 — 구분 칸은 지금 TextColumn width="small"(75px) · 흐리지 않음(잰 값 24,24,33 — editorLook "whole"))이고 저장은 표에 보이는 달만 보낸다(조회기간 밖 저장분은 서버가 그대로 둔다 — 지금 규칙). 확보율 보정은 줄을 더하고 빼는 표다.
 import { useState } from 'react'
 import { EditGrid } from '../../grid/index.ts'
 import { Icon } from '../../ui/Icon.tsx'
@@ -74,7 +74,7 @@ function ThresholdEditor(props: { data: SettingsData; profile: Threshold }) {
       </div>
       {months.length ? (
         <div className="hs-grid" data-key="home_threshold_table" title={String(t.month_help)}>
-          <EditGrid store={grid.store} sender={readOnly ? null : grid.sender} readOnly={readOnly} label={String(t.title)} height={gridHeight(2)} keyWidth={120} valueWidth={64} editorLook={readOnly ? 'whole' : 'partial'} />
+          <EditGrid store={grid.store} sender={readOnly ? null : grid.sender} readOnly={readOnly} label={String(t.title)} height={gridHeight(2)} keyWidth={75} valueWidth={64} editorLook="whole" />
         </div>
       ) : (
         <Caption>{String(t.no_months)}</Caption>
@@ -148,7 +148,7 @@ function MonthlyEditor(props: { data: SettingsData; profile: Monthly; kind: 'adv
           )}
           <NoticeLine notice={saver.notice} />
           <div className="hs-grid" data-key={`home_${kind}_table`}>
-            <EditGrid store={grid.store} sender={readOnly ? null : grid.sender} readOnly={readOnly} label={String(t.title)} height={gridHeight(1)} keyWidth={120} valueWidth={64} editorLook={readOnly ? 'whole' : 'partial'} />
+            <EditGrid store={grid.store} sender={readOnly ? null : grid.sender} readOnly={readOnly} label={String(t.title)} height={gridHeight(1)} keyWidth={75} valueWidth={64} editorLook="whole" />
           </div>
         </>
       )}

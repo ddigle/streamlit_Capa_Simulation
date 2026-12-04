@@ -111,9 +111,9 @@ function mount() {
 }
 
 describe('「HOME 설정」 월별 표 높이', () => {
-  it('머리 줄 32px(편집 표 HEAD_H) + 줄 30px × n + 가로 막대 자리 14px 이다 — 머리를 30 으로 셈하면 2px 모자라 세로로 넘친다', () => {
-    expect(gridHeight(1)).toBe(32 + 30 + 14)
-    expect(gridHeight(2)).toBe(32 + 60 + 14)
+  it('머리 줄 32px(편집 표 HEAD_H) + 줄 31px × n + 둘레 2px 이다 — 지금 glide 월별 표(잰 상자 95 ~ 96px)', () => {
+    expect(gridHeight(1)).toBe(32 + 31 + 2)
+    expect(gridHeight(2)).toBe(32 + 62 + 2)
   })
 })
 
