@@ -344,6 +344,8 @@ export default function CalculationResult() {
           options={processRow.options ?? []}
           labels={processRow.texts ?? []}
           selected={processRow.selected ?? []}
+          hasShared={shared.length > 0}
+          onClear={() => sharedProcessStore.getState().clear()}
           onApply={(chosen) =>
             sharedProcessStore
               .getState()

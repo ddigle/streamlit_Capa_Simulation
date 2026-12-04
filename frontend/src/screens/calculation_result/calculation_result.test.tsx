@@ -1,10 +1,10 @@
 // Purpose: 시험 — 탭 창구 질의.
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { nextValues, sharedProcessStore } from '../../state/sharedProcess.ts'
 import { tabFileHref, tabKey, tabParams, type TabConditions } from './api.ts'
 import { boundaryWidth, classificationFloorPx, LABEL_SCROLL_LABEL, labelColumnCss, MonthTable, quarterKey, type MonthTableBlock } from './MonthTable.tsx'
-import { countText, ProcessPicker } from './ProcessPicker.tsx'
+import { applyState, countText, ProcessPicker, stepIndex } from './ProcessPicker.tsx'
 
 afterEach(() => cleanup())
 
@@ -45,6 +45,17 @@ describe('탭 창구 질의', () => {
     expect(params.get('source')).toBe('revision:r1')
   })
 })
+
+const TEXTS = {
+  title: '공정',
+  icon: 'filter_alt',
+  search: '찾기',
+  search_label: '공정 찾기',
+  all: '전체',
+  apply: '적용',
+  none: '찾는 공정이 없습니다',
+  count: '선택 {n} / {total}',
+}
 
 const TABLE: MonthTableBlock = {
   columns: [
@@ -156,21 +167,11 @@ describe('공용 공정', () => {
     expect(sharedProcessStore.getState().values).toEqual([])
   })
 
-  it('판은 초안만 바꾸고 「적용」 이 고른 것을 선택지 차례로 보낸다', () => {
+  it('판은 초안만 바꾸고 「적용」 이 고른 것을 선택지 차례로 보낸다 · 초안이 지금 값 그대로면 「적용」 잠김(지금 applyState)', () => {
     let applied: string[] | null = null
-    const texts = {
-      title: '공정',
-      icon: 'filter_alt',
-      search: '찾기',
-      search_label: '공정 찾기',
-      all: '전체',
-      apply: '적용',
-      none: '찾는 공정이 없습니다',
-      count: '선택 {n} / {total}',
-    }
     const view = render(
       <ProcessPicker
-        texts={texts}
+        texts={TEXTS}
         options={['P-A', 'P-B', 'P-C']}
         labels={['표시 A', 'P-B', 'P-C']}
         selected={['P-C']}
@@ -180,19 +181,85 @@ describe('공용 공정', () => {
         onClose={() => {}}
       />,
     )
-    expect(view.container.querySelector('.calc-picker-count')?.textContent).toBe(countText(texts.count, 1, 3))
+    expect(view.container.querySelector('.calc-picker-count')?.textContent).toBe(countText(TEXTS.count, 1, 3))
+    const apply = view.container.querySelector('.calc-button-primary') as HTMLButtonElement
+    expect(apply.disabled).toBe(true)
     const tiles = [...view.container.querySelectorAll('.calc-picker-tile')]
+    // 표식 아이콘이 앞 · 표시명이 원본과 다르면 풍선에 원본(지금 판 타일).
+    expect(tiles[0]?.textContent).toBe('remove표시 A')
+    expect(tiles[0]?.getAttribute('title')).toBe('표시 A\n원본 공정: P-A')
     fireEvent.click(tiles[0] as Element)
     expect(view.container.querySelector('.calc-picker-count')?.textContent).toBe('선택 2 / 3')
+    expect(tiles.map((tile) => tile.getAttribute('aria-selected'))).toEqual(['true', 'false', 'true'])
     fireEvent.change(view.container.querySelector('.calc-picker-search') as Element, { target: { value: '표시' } })
     expect(tiles.map((tile) => (tile as HTMLElement).hidden)).toEqual([false, true, true])
-    fireEvent.click(view.container.querySelector('.calc-button-primary') as Element)
+    fireEvent.click(apply)
     expect(applied).toEqual(['P-A', 'P-C'])
   })
 
-  it('판을 열면 찾기 칸에 초점이 선다(지금 공용 공정 판 process_field.js)', () => {
+  it('판을 열면 찾기 칸에 초점이 선다(지금 공용 공정 판 process_field.js — 그림 한 장 뒤)', async () => {
     const texts = { title: '공정', icon: 'filter_alt', search: '찾기', search_label: '공정 찾기', all: '전체', apply: '적용', none: '없음', count: '선택 {n} / {total}' }
     const view = render(<ProcessPicker texts={texts} options={['P-A']} labels={['P-A']} selected={[]} onApply={() => {}} onClose={() => {}} />)
-    expect(document.activeElement).toBe(view.container.querySelector('.calc-picker-search'))
+    await waitFor(() => expect(document.activeElement).toBe(view.container.querySelector('.calc-picker-search')))
+  })
+
+  it('「전체」 는 공용 값을 지우고 닫는다 — 지울 값이 없으면 잠김(지금 shared_process.clear)', () => {
+    let cleared = 0
+    let closed = 0
+    const view = render(
+      <ProcessPicker
+        texts={TEXTS}
+        options={['P-A', 'P-B']}
+        labels={['P-A', 'P-B']}
+        selected={['P-A']}
+        hasShared
+        onClear={() => (cleared += 1)}
+        onApply={() => {}}
+        onClose={() => (closed += 1)}
+      />,
+    )
+    const all = view.container.querySelector('.calc-picker-all') as HTMLButtonElement
+    expect(all.disabled).toBe(false)
+    fireEvent.click(all)
+    expect([cleared, closed]).toEqual([1, 1])
+    cleanup()
+    const empty = render(
+      <ProcessPicker texts={TEXTS} options={['P-A']} labels={['P-A']} selected={[]} hasShared={false} onClear={() => {}} onApply={() => {}} onClose={() => {}} />,
+    )
+    expect((empty.container.querySelector('.calc-picker-all') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('하나 고름 — 「N개 공정」 · 「전체」 · 「적용」 줄 없음 · 다른 타일 누름이 곧 적용 · 지금 공정 누름은 보내지 않음(지금 single 갈래)', () => {
+    const sent: string[][] = []
+    let closed = 0
+    const view = render(
+      <ProcessPicker
+        mode="single"
+        texts={{ ...TEXTS, count: '{total}개 공정' }}
+        options={['P-A', 'P-B', 'P-C']}
+        labels={['P-A', 'P-B', 'P-C']}
+        selected={['P-B']}
+        onApply={(chosen) => sent.push(chosen)}
+        onClose={() => (closed += 1)}
+      />,
+    )
+    expect(view.container.querySelector('.calc-picker-count')?.textContent).toBe('3개 공정')
+    expect((view.container.querySelector('.calc-picker-actions') as HTMLElement).hidden).toBe(true)
+    const tiles = [...view.container.querySelectorAll('.calc-picker-tile')]
+    fireEvent.click(tiles[1] as Element)
+    expect([sent, closed]).toEqual([[], 0])
+    fireEvent.click(tiles[2] as Element)
+    expect([sent, closed]).toEqual([[['P-C']], 1])
+  })
+
+  it('판 키 — 방향 한 칸 · 줄 단위 · 끝에서 멈춤(지금 stepIndex) · 「적용」 상태(모두 켬 = 고르지 않음)', () => {
+    expect(stepIndex(0, 'ArrowRight', 5, 3)).toBe(1)
+    expect(stepIndex(1, 'ArrowDown', 5, 3)).toBe(4)
+    expect(stepIndex(4, 'ArrowDown', 5, 3)).toBe(4)
+    expect(stepIndex(2, 'End', 5, 3)).toBe(4)
+    expect(stepIndex(2, 'a', 5, 3)).toBeNull()
+    expect(applyState(false, ['A', 'B'], [], 2)).toBe('same')
+    expect(applyState(false, ['A'], [], 2)).toBe('ready')
+    expect(applyState(true, ['A'], [], 2)).toBe('none')
   })
 })
