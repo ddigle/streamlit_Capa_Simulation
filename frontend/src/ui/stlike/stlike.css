@@ -355,9 +355,16 @@
   color: var(--st-text-color);
   cursor: pointer;
 }
+/* 지금 닫기 ×(10px 상자를 꽉 채운 굵은 획) — 아이콘 글꼴 「close」 는 글자 칸의 약 6할만 그려, 상자는 10px 로 두고 글자는 17px 로 그린다. */
 .stl-dialog-close .capa-icon {
-  font-size: 10px;
+  display: grid;
+  place-items: center;
+  width: 10px;
+  height: 10px;
+  overflow: visible;
+  font-size: 17px;
   font-weight: 700;
+  line-height: 10px;
 }
 .stl-dialog-body {
   display: flex;
