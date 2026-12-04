@@ -17,6 +17,9 @@ describe('알림 줄의 화면 칸 — 바깥 틀 알림(D3)', () => {
     expect(alarmPage(MANIFEST, 'available_equipment_status')).toEqual({ title: '가용설비 현황', href: 'available_equipment_status' })
     expect(alarmPage(MANIFEST, 'home')).toEqual({ title: 'HOME', href: '' })
     expect(alarmPage(MANIFEST, 'mod-demo_ok-main', '데모 화면')).toEqual({ title: '데모 화면', href: 'mod-demo_ok-main' })
+    // 껍데기 목록의 첫 화면(href 'home' · default)도 알림 주소는 빈 글 — 지금 HOME 의 url_path.
+    const real = { screens: [{ id: 'home', href: 'home', default: true, tab_label: 'HOME' }] } as unknown as Parameters<typeof alarmPage>[0]
+    expect(alarmPage(real, 'home')).toEqual({ title: 'HOME', href: '' })
   })
 
   it('지금 화면을 적은 뒤 바깥 틀이 넣은 알림은 그 화면에 달려 화면 거르기에 남고, 서버가 실은 화면 칸은 그대로 이긴다', () => {

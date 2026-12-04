@@ -96,10 +96,12 @@ function pathOf(key: TabKey): string {
   return isScreen(key) ? screenOf(key).path : `/${key}`
 }
 
-/** 화면 하나의 알림 화면 칸(지금 alerts.note_page — 탭 이름 · 주소). 모듈 화면은 그 탭 이름(`moduleLabel`) · 주소. */
+/** 화면 하나의 알림 화면 칸(지금 alerts.note_page — 탭 이름 · 주소). 모듈 화면은 그 탭 이름(`moduleLabel`) · 주소. 첫 화면(HOME)의
+ *  주소는 빈 글이다(지금 navigation.url_path — HOME 화면이 싣는 알림 줄 · Alarm 판의 「지금 화면」 과 같은 값이어야 HOME 에서 HOME
+ *  줄의 「그 화면으로」 가 서지 않는다). */
 export function alarmPage(manifest: Pick<Manifest, 'screens'>, key: string, moduleLabel?: string): AlarmPage {
   const screen = manifest.screens.find((item) => item.id === key)
-  return screen ? { title: screen.tab_label ?? key, href: screen.href } : { title: moduleLabel ?? key, href: key }
+  return screen ? { title: screen.tab_label ?? key, href: screen.default ? '' : screen.href } : { title: moduleLabel ?? key, href: key }
 }
 
 function firstTab(): TabKey {
