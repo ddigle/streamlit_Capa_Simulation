@@ -4,7 +4,7 @@
 //   ✓ / – 「이 화면에 없음」, 「공정 고르기」(이 화면에 사이드바 공정 칸이 있을 때만), 「모든 화면에서 해제」.
 // - 변경 칩: 이 탭에 바꾼 것이 있을 때만 Guide 왼쪽 — 「● 변경 n · 맨 위 한 줄」. 누르면 묶음별 줄 판(「그 화면으로」 는 그 화면 안 탭까지).
 // 판은 브라우저 안에서만 열고 닫는다. 판에는 설명 글을 두지 않는다(alarm-02 · alarm-11).
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { chipOf, type ChangeItem } from '../state/changes.ts'
 import { fill } from './PageTabs.tsx'
 
@@ -22,28 +22,68 @@ export function Funnel(props: { className: string }) {
   )
 }
 
-/** 칩 아래 판 — 바깥 누름 · Esc · × 로 닫는다. */
-function Panel(props: { open: boolean; label: string; onClose: () => void; className: string; children: ReactNode }) {
+/** 판 안 Tab 자리(지금 alert_center PANEL_TABBABLE 의 :enabled 를 [disabled] 아님으로 — 보이는 것만). */
+const PANEL_TABBABLE = 'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href], [tabindex="0"], select:not([disabled])'
+
+/** 판 안 Tab 이 판 끝을 넘는가(지금 alert_center panelTabExit) — `at` 은 초점 칸 차례(-1 = 판 자체 · 탭 자리 아닌 칸).
+ *  'next' = 마지막 칸 다음 Tab(판을 닫고 칩 다음 차례로), 'back' = 첫 칸 · 판 자체 앞 Shift+Tab(판을 닫고 칩으로), null = 판 안. */
+export function panelTabExit(count: number, at: number, shift: boolean): 'next' | 'back' | null {
+  if (shift) return at <= 0 ? 'back' : null
+  if (count === 0) return 'next'
+  return at === count - 1 ? 'next' : null
+}
+
+/** 칩 아래 판 — 모달이 아니다(지금 alert_center 머리 띠 판). 바깥 누름은 닫기만, Esc · × 는 닫고 칩으로 초점, 판 끝을 넘는 Tab 은
+ *  판을 닫고 칩 차례로 돌아간다(마지막 칸 다음 Tab 은 브라우저 기본이 칩 다음 차례로 넘기고, 첫 칸 · 판 자체 앞 Shift+Tab 은 칩에 선다). */
+function Panel(props: {
+  open: boolean
+  label: string
+  onClose: () => void
+  chip: RefObject<HTMLButtonElement | null>
+  className: string
+  children: ReactNode
+}) {
   const panel = useRef<HTMLDialogElement>(null)
-  const { open, onClose } = props
+  const { open, chip } = props
+  // 닫기 손잡이는 회차마다 새 함수다 — 판 초점은 여는 때 한 번만 두므로(지금 togglePanel) 효과는 열림에만 매고 손잡이는 ref 로 읽는다.
+  const onClose = useRef(props.onClose)
+  useLayoutEffect(() => {
+    onClose.current = props.onClose
+  })
   useEffect(() => {
     if (!open) return
+    const shut = (refocus: boolean) => {
+      onClose.current()
+      if (refocus) chip.current?.focus({ preventScroll: true })
+    }
     const onDown = (event: PointerEvent) => {
       const target = event.target as Node | null
       const host = panel.current?.parentElement
-      if (target && host && !host.contains(target)) onClose()
+      if (target && host && !host.contains(target)) shut(false)
     }
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        shut(true)
+        return
+      }
+      if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return
+      const box = panel.current
+      if (!box || !event.composedPath().includes(box)) return
+      const stops = [...box.querySelectorAll<HTMLElement>(PANEL_TABBABLE)].filter((stop) => stop.getClientRects().length > 0)
+      const exit = panelTabExit(stops.length, stops.indexOf(event.target as HTMLElement), event.shiftKey)
+      if (!exit) return
+      shut(true)
+      if (exit === 'back') event.preventDefault()
     }
     document.addEventListener('pointerdown', onDown)
-    document.addEventListener('keydown', onKey)
+    document.addEventListener('keydown', onKey, true)
     panel.current?.focus()
     return () => {
       document.removeEventListener('pointerdown', onDown)
-      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('keydown', onKey, true)
     }
-  }, [open, onClose])
+  }, [open, chip])
   if (!open) return null
   return (
     <dialog open ref={panel} className={`capa-chip-panel ${props.className}`} aria-label={props.label} tabIndex={-1}>
@@ -101,6 +141,7 @@ export function processChipTitle(chip: ProcessChipView, texts: Record<string, st
 export function ProcessChip(props: { chip: ProcessChipView | null; texts: Record<string, string>; onClear: () => void }) {
   const [open, setOpen] = useState(false)
   const [canPick, setCanPick] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
   const { chip, texts } = props
   // 값이 걷히면 판도 닫는다(다음에 칩이 다시 서도 닫힌 채).
   if (!chip && open) setOpen(false)
@@ -114,6 +155,7 @@ export function ProcessChip(props: { chip: ProcessChipView | null; texts: Record
   return (
     <span className="capa-chip-host" data-key="capa-process-chip">
       <button
+        ref={button}
         type="button"
         className="capa-chip capa-chip-proc"
         data-on={chip.on || undefined}
@@ -137,12 +179,20 @@ export function ProcessChip(props: { chip: ProcessChipView | null; texts: Record
           </>
         ) : null}
       </button>
-      <Panel open={open} label={fill(texts.process_panel ?? '', { n: chip.count })} onClose={() => setOpen(false)} className="capa-chip-panel-proc">
+      <Panel open={open} label={fill(texts.process_panel ?? '', { n: chip.count })} onClose={() => setOpen(false)} chip={button} className="capa-chip-panel-proc">
         <div className="capa-chip-panel-head">
           <h2>{fill(texts.process_panel ?? '', { n: chip.count })}</h2>
           <span className="capa-chip-panel-grow" />
           <span className="capa-chip-panel-sum">{chip.origin ? fill(texts.process_from ?? '', { origin: chip.origin }) : ''}</span>
-          <button type="button" className="capa-chip-panel-x" aria-label={texts.close ?? ''} onClick={() => setOpen(false)}>
+          <button
+            type="button"
+            className="capa-chip-panel-x"
+            aria-label={texts.close ?? ''}
+            onClick={() => {
+              setOpen(false)
+              button.current?.focus({ preventScroll: true })
+            }}
+          >
             ×
           </button>
         </div>
@@ -242,6 +292,7 @@ export function ChangesChip(props: {
   onGo: (href: string, tab: string) => void
 }) {
   const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
   const chip = chipOf(props.items)
   const { texts } = props
   if (!chip.count && open) setOpen(false)
@@ -249,6 +300,7 @@ export function ChangesChip(props: {
   return (
     <span className="capa-chip-host" data-key="capa-changes-chip">
       <button
+        ref={button}
         type="button"
         className="capa-chip capa-chip-changes"
         data-only-assume={chip.onlyAssume || undefined}
@@ -264,12 +316,20 @@ export function ChangesChip(props: {
         <span className="capa-chip-sep">·</span>
         <span className="capa-chip-top">{chip.top}</span>
       </button>
-      <Panel open={open} label={texts.changes ?? ''} onClose={() => setOpen(false)} className="capa-chip-panel-changes">
+      <Panel open={open} label={texts.changes ?? ''} onClose={() => setOpen(false)} chip={button} className="capa-chip-panel-changes">
         <div className="capa-chip-panel-head">
           <h2>{texts.changes}</h2>
           <span className="capa-chip-panel-sum">{fill(texts.changes_sum ?? '', { n: chip.count })}</span>
           <span className="capa-chip-panel-grow" />
-          <button type="button" className="capa-chip-panel-x" aria-label={texts.close ?? ''} onClick={() => setOpen(false)}>
+          <button
+            type="button"
+            className="capa-chip-panel-x"
+            aria-label={texts.close ?? ''}
+            onClick={() => {
+              setOpen(false)
+              button.current?.focus({ preventScroll: true })
+            }}
+          >
             ×
           </button>
         </div>
