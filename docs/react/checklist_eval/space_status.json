@@ -1,12 +1,12 @@
 {
- "about": "React 판 점검표 처분 기록 — Space 현황 웨이브(2026-12-02). 처분 기준은 Static Capa 기록과 같다. 「확인 안 함」 은 판정 문장만 있는 항목 가운데 이 판에서 손으로 보지 않은 것이다. 3차 갈래(2026-12-02 r3/space): 필요 단축 보기 · 상태 알림 · 가정 설비 시나리오 장면 처분을 다시 적었다 — 근거 칸이 탐침 · 브라우저 · 지문이다. 4차 갈래(2026-12-02 r4/space-rest): 남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 거절 · 알림 글 처분을 다시 적었다 — 근거 칸이 서버 시험(지금 화면 AppTest 와 견줌) · vitest · 브라우저다. 9차 갈래(2026-12-04 r9/p-space): 「부분」 14 줄을 합성 장면(지금 화면 AppTest 와 같은 합성 저장소 · 두 앱 브라우저)으로 다시 처분했다 — 통과 10, 「부분」 넷은 샘플 fleet 없음(AE11 · R12) · 「호기 정보」 창 칸 고치기 없음(SP3) 까닭과 함께 그대로.",
+ "about": "React 판 점검표 처분 기록 — Space 현황 웨이브(2026-12-02). 처분 기준은 Static Capa 기록과 같다. 「확인 안 함」 은 판정 문장만 있는 항목 가운데 이 판에서 손으로 보지 않은 것이다. 3차 갈래(2026-12-02 r3/space): 필요 단축 보기 · 상태 알림 · 가정 설비 시나리오 장면 처분을 다시 적었다 — 근거 칸이 탐침 · 브라우저 · 지문이다. 4차 갈래(2026-12-02 r4/space-rest): 남의 공통 저장 뒤 가정 배치 다시 얹기 · 한 단계 「배치 변경 버리고 최신 rN 불러오기」 · 거절 · 알림 글 처분을 다시 적었다 — 근거 칸이 서버 시험(지금 화면 AppTest 와 견줌) · vitest · 브라우저다. 9차 갈래(2026-12-04 r9/p-space): 「부분」 14 줄을 합성 장면(지금 화면 AppTest 와 같은 합성 저장소 · 두 앱 브라우저)으로 다시 처분했다 — 통과 10, 「부분」 넷은 샘플 fleet 없음(AE11 · R12) · 「호기 정보」 창 칸 고치기 없음(SP3) 까닭과 함께 그대로. 10차 갈래(2026-12-05 r10/space): 9차가 vitest · 서버 시험 근거뿐이던 줄(남의 저장 · 발행 뒤 표지 · EQ-05 · 새 호기 잠김 줄 · 「필요 단축」 찾기 누른 호기 · 겹침 줄)을 두 앱 브라우저 장면으로 다시 처분했다 — 낡은 가정 세션 빨리 감기 장면은 통과, 층 목록 표 도구 막대 CSV 서버 시험 줄을 더했다. 「부분」 넷(SP3 · AE11)은 그대로.",
  "scope": "Space 현황 464항목 전부(점검표 space_status.json)",
  "summary": {
   "다른 화면": 199,
-  "통과": 149,
+  "통과": 151,
   "코드": 60,
   "장치": 17,
-  "장면": 25,
+  "장면": 24,
   "부분": 4,
   "확인 안 함": 9,
   "해당 없음": 5
@@ -2639,7 +2639,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(tests/test_web_space_texts.py::test_overlaps_in_a_pending_layout_go_to_a_state_alert_not_the_box — 지금 화면과 같은 합성 fleet) · 적용 답 표지(tests/test_web_space_texts.py::test_an_apply_answer_carries_the_overlap_state_the_next_screen_bundle_shows — 뒤 화면 묶음 표지와 같음 · 겹침을 푼 적용은 꺼진 표지) · 브라우저 탐침(worklog react-trial/w7-space-eq17 tools/space_eq17w.py — 합성 표본 · 층 · FAB 적용 뒤 0.2 · 0.5 · 1초 저장과 적용 뒤 화면 묶음 답을 저장 답 뒤까지 붙든 강제 회차 모두 EQ-17 줄 하나 · 저장 뒤 닫힘, 저장 뒤 묶음 답을 붙든 채 다시 적용한 FAB 거울 회차 앞 줄 닫힘 · 새 줄, old/lanes/lane-eq17w-c.json)",
+   "evidence": "서버 시험(tests/test_web_space_texts.py::test_overlaps_in_a_pending_layout_go_to_a_state_alert_not_the_box — 지금 화면과 같은 합성 fleet) · 적용 답 표지(tests/test_web_space_texts.py::test_an_apply_answer_carries_the_overlap_state_the_next_screen_bundle_shows — 뒤 화면 묶음 표지와 같음 · 겹침을 푼 적용은 꺼진 표지) · 브라우저 탐침(worklog react-trial/w7-space-eq17 tools/space_eq17w.py — 합성 표본 · 층 · FAB 적용 뒤 0.2 · 0.5 · 1초 저장과 적용 뒤 화면 묶음 답을 저장 답 뒤까지 붙든 강제 회차 모두 EQ-17 줄 하나 · 저장 뒤 닫힘, 저장 뒤 묶음 답을 붙든 채 다시 적용한 FAB 거울 회차 앞 줄 닫힘 · 새 줄, old/lanes/lane-eq17w-c.json) · 두 앱 브라우저 장면(10차 — worklog react-trial/w10-space/out/eq05-f.json · eq05-e.json: C1 1F 첫 호기 → 두 번 · 적용 뒤 겹침 EQ-17 「겹친 호기 1건(C3 1F)」 상태 줄 하나 — 「FAB 전체」 · 층 목록으로 옮겨도 줄 하나(반박 B6 고침 082f5bdb6 뒤), 남의 공통 저장 뒤 「범위 바뀜」 으로 닫힘 — 두 앱 같음)",
    "id": "test_space_layout_editor_page::test_overlaps_in_a_pending_layout_go_to_a_state_alert_not_the_box",
    "confidence": "중",
    "verdict": "통과",
@@ -2837,11 +2837,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "",
+   "evidence": "두 앱 브라우저 장면 (10차 두 앱 브라우저 장면 — 지금 앱 사본 ↔ 새 앱, 같은 합성 표본 fp/sample 사본 · 같은 조작, 같은 세션 안 길만): worklog react-trial/w10-space/out/stale-b.json — 가정 「셋업 가속안」 r3 을 불러온 탭에 남이 그 시나리오 일정만 r4 로 저장(배치 같음) · 다음 누름에 상자 「▸▸ 최신 일정에 저장」 · 배치 편집 이어짐(편집기 위 「새 호기를 넣지 않습니다」 줄) · 옮겨 적용 · 「배치 저장」 → DB 「셋업 가속안」 r5(배치 5대) · 저장 글 「설비 데이터를 저장했습니다 — 「셋업 가속안」 r5 …」 · 사이드바 r5 — 두 앱 같음",
    "id": "test_space_layout_overlay_page::test_a_stale_assumption_with_the_same_layout_fast_forwards",
    "confidence": "중",
-   "verdict": "장면",
-   "note": "시험의 합성 장면(등급 · 샘플 fleet · 남의 저장 등) — 기본 표본 화면에 서지 않음",
+   "verdict": "통과",
+   "note": "10차 장면: 낡은 가정 세션(빨리 감기)에서 배치 편집이 이어지고 저장은 최신 일정(r4) 위 새 리비전 r5 — 상자 표지 · 알림 줄 · 저장 뒤 리비전이 두 앱 같다(앞 처분: 장면 — 기본 표본에 서지 않음) · 앞 처분: 시험의 합성 장면(등급 · 샘플 fleet · 남의 저장 등) — 기본 표본 화면에 서지 않음",
    "sentence": "남이 그 시나리오에 일정만 저장했다(배치 지문 같음) — 배치 편집은 이어지고 저장은 최신의 일정 위 새 리비전이다(설계 6-1 빨리 감기)."
   },
   {
@@ -2864,7 +2864,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_the_fast_forward_and_new_unit_lines_keep_a_marked_up_name_like_the_page[물결표]) · vitest(SpaceStatus.test.tsx 「낡은 세션의 층 배치 편집 — 편집기 위에 …」) · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄)",
+   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_the_fast_forward_and_new_unit_lines_keep_a_marked_up_name_like_the_page[물결표]) · vitest(SpaceStatus.test.tsx 「낡은 세션의 층 배치 편집 — 편집기 위에 …」) · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄) · 두 앱 브라우저 장면(10차 — worklog react-trial/w10-space/out/stale-b.json · stale-a.json: 평 이름 「셋업 가속안」 의 빨리 감기 세션에서 편집기 위 lock_clock 줄 「「셋업 가속안」 r4가 이 리비전보다 더 새로워 새 호기를 넣지 않습니다 — …」 가 두 앱 같은 글 · 같은 자리(층 배치 편집 중만), 물결표 이름 자체는 서버 대조 근거)",
    "id": "test_space_layout_overlay_page::test_a_tilde_scenario_name_keeps_its_tildes_in_the_fast_forward_and_editor_lines",
    "confidence": "중",
    "verdict": "통과",
@@ -2981,7 +2981,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_the_fast_forward_and_new_unit_lines_keep_a_marked_up_name_like_the_page[별표]) · vitest · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄)",
+   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_the_fast_forward_and_new_unit_lines_keep_a_marked_up_name_like_the_page[별표]) · vitest · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄) · 두 앱 브라우저 장면(10차 — worklog react-trial/w10-space/out/stale-b.json: 빨리 감기 세션 편집기 위 「새 호기를 넣지 않습니다」 줄 두 앱 같은 글 — 별표 이름 자체는 서버 대조 근거)",
    "id": "test_space_layout_overlay_page::test_an_asterisk_scenario_name_stays_literal_in_the_fast_forward_and_editor_lines",
    "confidence": "중",
    "verdict": "통과",
@@ -3089,7 +3089,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(tests/test_web_space_overlay.py::test_the_fast_forward_line_is_written_once_beside_an_unsaved_layout — 지금 화면 AppTest 와 같은 합성 저장소 두 벌에서 견줌)",
+   "evidence": "서버 시험(tests/test_web_space_overlay.py::test_the_fast_forward_line_is_written_once_beside_an_unsaved_layout — 지금 화면 AppTest 와 같은 합성 저장소 두 벌에서 견줌) · 두 앱 브라우저 장면(10차 — worklog react-trial/w10-space/out/stale-b.json s5: 적용해 둔 배치 변경이 있는 빨리 감기 세션의 상자에 「▸▸ 최신 일정에 저장」 한 번 — 두 앱 같음)",
    "id": "test_space_layout_overlay_page::test_the_fast_forward_line_is_written_once_beside_an_unsaved_layout",
    "confidence": "중",
    "verdict": "통과",
@@ -3692,7 +3692,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_the_search_judges_on_the_day_the_opened_floor_draws_while_the_fab_is_edited — 바탕 코드에서 짐) · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄)",
+   "evidence": "서버 시험(9차 — tests/test_web_space_partial9.py::test_the_search_judges_on_the_day_the_opened_floor_draws_while_the_fab_is_edited — 바탕 코드에서 짐) · 9차 통합 합친 트리 서버 시험 다시 돎(worklog react-trial/w9-integ9/pytest-i1-a/b.out — test_web_space_partial9 포함 통과). 이 줄 근거는 브라우저 장면이 아니라 서버 창구 ↔ 지금 화면 AppTest 같은 합성 장면 대조다(9차 반박 고침 D3 — 갈래 공통 글 「p-space s2 · s2nd · c1 -i9」 는 이 줄 장면이 아니라 걷음, 서버 대조를 장면으로 치는 앞 판 관행 — 바탕 서버 시험만으로 선 통과 307줄) · 두 앱 브라우저 장면(10차 — worklog react-trial/w10-space/out/search-a.json: 색 기준 「필요 단축」 · FAB 에서 「설비 찾기」 DEMO-WSO-021 Enter → C1 1F 가 열리고 층 칸 누른 호기 상세 「DEMO-WSO-021 · Wafer Sorter · DEMO-MDL-15 · C1 1F −22일 여유 Qual 일정 2027-09-20 → 2027-08-29 …」 가 두 앱 같은 글 — 지금 _pick_unit)",
    "id": "test_space_unit_search::test_the_search_judges_a_unit_on_the_day_the_opened_floor_draws",
    "confidence": "중",
    "verdict": "통과",
@@ -4178,7 +4178,7 @@
   },
   {
    "owner": "space_status",
-   "evidence": "서버 시험",
+   "evidence": "서버 시험 · 두 앱 브라우저 장면(10차 — worklog react-trial/w10-space/out/stale-b.json s5)",
    "id": "test_web_space_overlay::test_the_fast_forward_line_is_written_once_beside_an_unsaved_layout",
    "confidence": "중",
    "verdict": "통과",
@@ -4238,6 +4238,15 @@
    "verdict": "통과",
    "note": "이 갈래 서버 시험(새 서버 창구를 지금 화면 AppTest 와 견줌 — 합성 표본 밖 장면: 한도 50 밖 리비전의 팝업 끝 줄)",
    "sentence": "리비전 60개(한도 50 밖 — 합성 변형 DB) — Space 에서 연 사이드바 설비 시나리오 팝업 「불러오기」 구획의 라디오는 최근 50개이고 끝 한 줄(「최근 50개 · 전체 60개 — 더 옛 10개는 시나리오 관리 › 설비 시나리오에서 고릅니다.」 꼴)이 지금 팝업 캡션과 같다."
+  },
+  {
+   "owner": "space_status",
+   "evidence": "서버 시험(10차 이 갈래 — tests/test_web_space_partial10.py — 가장자리 합성 표본, 지금 화면 AppTest 두 프레임 csv_bytes ↔ /tables/csv) · 두 앱 브라우저 장면 (worklog react-trial/w10-space/out/bar-b1-a.json · bar-b1-i.json — 지금 앱 「Download as CSV」 파일과 새 앱 「CSV 내려받기」 파일 바이트 같음: 886 · 181 바이트, sha256 앞 16자 427506417b7c4ca5 · fa37571ba4c8804d)",
+   "id": "test_web_space_partial10::test_floor_list_tables_download_the_page_frames",
+   "confidence": "하",
+   "verdict": "통과",
+   "note": "이 갈래 서버 시험(새 서버 창구를 지금 화면 AppTest 와 견줌 — 층 목록 표 도구 막대 CSV)",
+   "sentence": "사용 층 · 비활성 층 두 표 덩이가 내려받기를 세우고(`csv` · 지문), `/tables/csv` 가 지은 머리 · 줄이 지금 화면 두 프레임(AppTest `st.dataframe` 값)의 CSV 와 바이트로 같다."
   }
  ]
 }

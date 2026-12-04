@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/space_status.py` · 주소 `space_status`
-- 항목 468(확신 상 40 · 중 219 · 하 209) · 화면에서 찾을 것이 있는 항목 329 · 손으로 볼 항목 84 · 찾을 것 1164(화면 글 · 요소 863)
+- 항목 469(확신 상 40 · 중 219 · 하 210) · 화면에서 찾을 것이 있는 항목 330 · 손으로 볼 항목 84 · 찾을 것 1167(화면 글 · 요소 866)
 - 기계용: [`space_status.json`](space_status.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -1927,3 +1927,7 @@
 - [ ] 판을 올려 Streamlit 내부가 바뀌면 막이는 말없이 꺼진다(못 읽으면 막지 않는다) — 실제 실행에서 요청이 실은 위젯 id 와 회차에 등록한 위젯 id 를 읽는지 본다. — `tests/test_stale_page_guard.py::test_the_real_streamlit_internals_still_show_the_request_and_body_widgets` · 확신 하
   - 끝이 같음 「guard_probe_text」 — probe_incoming · session_state
   - 끝이 같음 「guard_probe_text」 — probe_before · probe_after · session_state
+- [ ] 사용 층 · 비활성 층 두 표 덩이가 내려받기를 세우고(`csv` · 지문), `/tables/csv` 가 지은 머리 · 줄이 지금 화면 두 프레임(AppTest `st.dataframe` 값)의 CSV 와 바이트로 같다. — `tests/test_web_space_partial10.py::test_floor_list_tables_download_the_page_frames` · 확신 하
+  - 수 dataframe = `2` — value · dataframe
+  - 끝이 같음 「_export.csv」 — name · data · screen · body
+  - 같음 「﻿동,층,사용,배치대수,미배치대수,점유율,캔버스」 — value · dataframe

@@ -6,8 +6,8 @@
   "확인 안 함": 15,
   "장치": 99,
   "코드": 61,
-  "통과": 49,
-  "부분": 5,
+  "통과": 50,
+  "부분": 4,
   "미구현": 24
  },
  "rows": [
@@ -481,11 +481,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "tests/test_web_equipment_scenario_tools.py::test_someone_elses_save_names_the_common_revision_in_the_master_notice · test_a_master_save_that_first_meets_someone_elses_save_is_refused_and_reopens; tests/test_web_space_status.py::test_foreign_save_rebuilds_the_draft; tests/test_web_space_overlay.py::test_a_common_save_by_someone_else_reapplies_like_the_page · 9차 p-misc 장면 없음(Space 갈래)",
+   "evidence": "tests/test_web_equipment_scenario_tools.py::test_someone_elses_save_names_the_common_revision_in_the_master_notice · test_a_master_save_that_first_meets_someone_elses_save_is_refused_and_reopens; tests/test_web_space_status.py::test_foreign_save_rebuilds_the_draft; tests/test_web_space_overlay.py::test_a_common_save_by_someone_else_reapplies_like_the_page · 9차 p-misc 장면 없음(Space 갈래) · 두 앱 브라우저 장면 (10차 두 앱 브라우저 장면 — 지금 앱 사본 ↔ 새 앱, 같은 합성 표본 fp/sample 사본 · 같은 조작, 같은 세션 안 길만): worklog react-trial/w10-space/out/eq05-e.json — C1 1F 배치 편집을 적용해 둔 탭에 남의 공통 저장(운영 일정 담당자 칸 — 공통 대장 r4) 뒤 「FAB 전체」(다음 누름 — 새 앱은 Space 도면 GET 이 편집본을 다시 세움) · 층 목록 첫 줄: 알림창 · Alarm EQ-05 한 줄 「다른 사용자가 공통 대장 r4를 저장해 내 설비 편집을 버렸습니다」(전문 같음) · 자리 알림(sync_problem) 같은 글 · 둘째 누름에 새 줄 없음(편집본마다 한 번) — 두 앱 같음",
    "id": "test_equipment_shared_drafts::test_someone_elses_save_discards_pending_layouts_and_says_so",
    "confidence": null,
-   "verdict": "부분",
-   "note": "부분 — 5차 R2 (가) 편집본 합치기 뒤 다시 처분: 남의 저장(같은 쌍의 저장본 토큰 바뀜)은 그 탭 설비 편집본 하나를 한 번 다시 세워 설비 마스터 칸 고침 · 못 읽은 칸 · Space 배치 · 층 값 대기(도면 요소 · 겹친 순서)를 함께 버리고 지금 버림 알림(discarded_notice — 「다른 사용자가 공통 대장 rN을 저장해 …」)과 알림창 짧은 글(EQ-05)을 싣는다 — 설비 마스터 표는 열 때 답(notice · noticeShort)에, Space 는 적용 · 상자 답에. 「리비전 저장」 · 「배치 저장」 · 팝업 저장이 그 누름에서 처음 알아채면 쓰지 않고 거절한다(설비 마스터 · Space 는 common_conflict_reopened, 팝업은 저장소 충돌 글). 버린 뒤의 저장은 쓴 것이 없다(설비 마스터 「고친 것이 없습니다」 · Space 「저장할 배치 변경이 없습니다.」). 남은 몫: Space 도면 GET 이 다시 세운 회차는 알림창 EQ-05 를 내지 않는다(자리 알림만 — meta.rebuiltShort 를 아직 안 씀). · 9차: 「부분」 그대로 — 남은 몫(Space 도면 GET 이 다시 세운 회차의 EQ-05)은 Space 화면 몫(9차 p-space 갈래) — 이 갈래는 고치지 않음",
+   "verdict": "통과",
+   "note": "10차: 남은 몫(Space 도면 GET 이 다시 세운 회차의 EQ-05 — 9차 p-space afddce8cb meta.rebuiltShort)을 두 앱 장면으로 다시 처분 — 지금 앱과 같은 줄 하나 · 같은 글 · 앞 처분: 부분 — 5차 R2 (가) 편집본 합치기 뒤 다시 처분: 남의 저장(같은 쌍의 저장본 토큰 바뀜)은 그 탭 설비 편집본 하나를 한 번 다시 세워 설비 마스터 칸 고침 · 못 읽은 칸 · Space 배치 · 층 값 대기(도면 요소 · 겹친 순서)를 함께 버리고 지금 버림 알림(discarded_notice — 「다른 사용자가 공통 대장 rN을 저장해 …」)과 알림창 짧은 글(EQ-05)을 싣는다 — 설비 마스터 표는 열 때 답(notice · noticeShort)에, Space 는 적용 · 상자 답에. 「리비전 저장」 · 「배치 저장」 · 팝업 저장이 그 누름에서 처음 알아채면 쓰지 않고 거절한다(설비 마스터 · Space 는 common_conflict_reopened, 팝업은 저장소 충돌 글). 버린 뒤의 저장은 쓴 것이 없다(설비 마스터 「고친 것이 없습니다」 · Space 「저장할 배치 변경이 없습니다.」). 남은 몫: Space 도면 GET 이 다시 세운 회차는 알림창 EQ-05 를 내지 않는다(자리 알림만 — meta.rebuiltShort 를 아직 안 씀). · 9차: 「부분」 그대로 — 남은 몫(Space 도면 GET 이 다시 세운 회차의 EQ-05)은 Space 화면 몫(9차 p-space 갈래) — 이 갈래는 고치지 않음",
    "sentence": "(someone elses save discards pending layouts and says so)"
   },
   {
