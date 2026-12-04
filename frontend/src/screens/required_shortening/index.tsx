@@ -20,7 +20,7 @@ import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Button } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { staleMark } from '../../ui/stale.ts'
+import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 import {
   askParams,
@@ -215,6 +215,8 @@ export default function RequiredShortening() {
     weeksOn && (weekly.isFetching || weeklyFailure !== null),
   )
 
+  // 다시 읽는 동안 사이드바 화면 줄 — 지금 앱은 사이드바 화면 줄(설비 시나리오 · 단축 수준)을 계산 앞에 그려 회차 동안 진하다 — 앞 줄만 남긴다(ui/stale.ts 「다시 읽는 중」).
+  useReadingNote(SCREEN, staleMark(view), 'keep')
   return (
     // 다시 읽는 동안(조건을 바꿔 앞 판을 둔 채 받기) 앞 판을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
     <div className="shk-screen" data-testid="required-shortening" aria-busy={view.isFetching || undefined} data-stale={staleMark(view)}>

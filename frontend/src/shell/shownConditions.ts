@@ -1,8 +1,10 @@
 // Purpose: 사이드바 조회 조건 줄을 고른다 — 화면이 알린 줄(그 화면 계산에 쓴 조건)과 껍데기 상태 줄(지금 리비전 · 조회기간) 가운데.
 // 화면이 알린 줄은 알린 때의 리비전 · 조회기간이 지금과 같을 때만 쓴다 — 숨은 탭(생산 계획 PKG PLAN 탭에서 신규 리비전
 // 저장 · 다른 화면에서 불러오기)은 다시 알리지 않으므로 옛 리비전 줄이 남는다. 시나리오 줄은 앱 전체 값이라 지금 앱처럼
-// 껍데기 줄(사이드바가 활성 시나리오로 그리는 줄)을 늘 앞세운다.
+// 껍데기 줄(사이드바가 활성 시나리오로 그리는 줄)을 늘 앞세운다. 화면이 다시 읽는 동안(ui/stale.ts 「다시 읽는 중」)은 지금 앱처럼
+// 시나리오 · 조회기간은 껍데기 줄(새 값)로, 화면 줄(공정 · 설비 시나리오 등)은 알린 앞 줄을 그 자리에 남기고, 화면이 흐리라 하면 흐린다.
 import type { ConditionRow, Conditions } from '../api/types.ts'
+import type { ReadingRows } from '../ui/stale.ts'
 
 export type NotedConditions = {
   conditions: Conditions
@@ -37,8 +39,12 @@ export function shownConditions(
   period: readonly [number, number] | null,
   equipment?: ConditionRow | null,
   common?: CommonRows,
+  reading?: ReadingRows | null,
 ): Conditions | undefined {
   const fresh = noted && noted.revision === revision && samePeriod(noted.period, period) ? noted.conditions : undefined
+  const shared = (slug: ConditionRow['slug']): boolean => slug === 'scenario' || slug === 'period'
+  const dimmed = (rows: ConditionRow[]): ConditionRow[] =>
+    reading === 'dim' ? rows.map((row) => (shared(row.slug) ? row : { ...row, stale: true })) : rows
   const reads = (slug: ConditionRow['slug']): boolean => {
     if (slug === 'scenario') return common ? common.scenario : (decl?.reads_scenario ?? false)
     if (slug === 'period') return common ? common.period : (decl?.reads_period ?? false)
@@ -46,11 +52,14 @@ export function shownConditions(
   }
   if (!fresh) {
     if (!base || !decl) return undefined
-    return withEquipment({ ...base, rows: base.rows.filter((row) => reads(row.slug)) }, equipment, decl)
+    const own = base.rows.filter((row) => reads(row.slug))
+    // 다시 읽는 동안: 화면이 앞서 알린 화면 줄을 껍데기 줄 뒤 그 자리에 남긴다(앞 회차 줄 — 다 읽으면 화면이 새로 알린다).
+    const kept = reading && noted ? noted.conditions.rows.filter((row) => !shared(row.slug) && (!common || reads(row.slug))) : []
+    return withEquipment({ ...base, rows: [...own, ...dimmed(kept)] }, equipment, decl)
   }
   const shellScenario: ConditionRow | undefined = base?.rows.find((row) => row.slug === 'scenario')
   const rows = fresh.rows
     .map((row) => (row.slug === 'scenario' && shellScenario ? shellScenario : row))
     .filter((row) => !common || reads(row.slug))
-  return withEquipment({ ...fresh, rows }, equipment, decl)
+  return withEquipment({ ...fresh, rows: dimmed(rows) }, equipment, decl)
 }

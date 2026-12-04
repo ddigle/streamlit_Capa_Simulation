@@ -15,7 +15,7 @@ import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/s
 import { FOLLOWERS, sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { ProcessPicker } from '../process_capa_detail/ProcessPicker.tsx'
 import { SHELL_TEXT } from '../../text/shell.ts'
-import { staleMark } from '../../ui/stale.ts'
+import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import {
   EMPTY_CONDITIONS,
   conditionSearch,
@@ -363,6 +363,8 @@ export default function ConstraintSimulation() {
   const shortfall = block<Shortfall>(data, 'schedule.shortfall')
   const scheduleList = block<ScheduleList>(data, 'schedule.list')
 
+  // 다시 읽는 동안 사이드바 화면 줄 — 지금 앱은 사이드바 화면 줄을 계산 앞에 그려 회차 동안 진하다 — 앞 줄만 남긴다(ui/stale.ts 「다시 읽는 중」).
+  useReadingNote(SCREEN, staleMark(view), 'keep')
   return (
     // 다시 읽는 동안(공정 · 조건을 바꿔 앞 판을 둔 채 받기) 앞 판을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
     <div className="capa-constraint-simulation cs-screen" data-testid="constraint-simulation" aria-busy={view.isFetching || undefined} data-stale={staleMark(view)}>

@@ -17,7 +17,7 @@ import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { FOLLOWERS, sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
-import { staleMark } from '../../ui/stale.ts'
+import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { fileHref, screenBlocks, useProcessDetail, type KpiItem, type Tools } from './api.ts'
 import { Canvas } from './Canvas.tsx'
 import { ConditionCard } from './ConditionCard.tsx'
@@ -291,6 +291,8 @@ export default function ProcessCapaDetail() {
   }
   const onPress = (press: ChartPress) => pressedMonth(press.points, months)
 
+  // 다시 읽는 동안 사이드바 화면 줄 — 지금 앱은 공정 Capa 상세 계산 뒤에 사이드바 「설비 시나리오」 · 「공정」 칸을 그려 회차 동안 그 칸도 흐린다(ui/stale.ts 「다시 읽는 중」).
+  useReadingNote(SCREEN, staleMark(result), 'dim')
   return (
     // 다시 읽는 동안(공정 · 보기 조건을 바꿔 앞 답을 둔 채 받기) 본문을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
     <div className="pcd-screen" data-testid="process-capa-detail" aria-busy={result.isFetching || undefined} data-stale={staleMark(result)}>

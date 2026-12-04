@@ -13,7 +13,7 @@ import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
-import { staleMark } from '../../ui/stale.ts'
+import { staleMark, useReadingNote } from '../../ui/stale.ts'
 
 const SCREEN = 'static_capa'
 const TITLE = 'Static Capa'
@@ -90,6 +90,8 @@ export default function StaticCapa() {
 
   const card = data ? block<{ items: string[]; icon: string }>(data, 'card.threshold') : undefined
   const error = data ? block<{ code: string; mark: string | null; next: string | null; line: string | null }>(data, 'error') : undefined
+  // 다시 읽는 동안 사이드바 화면 줄 — 사이드바 화면 줄이 있으면 다시 읽는 동안 앞 줄을 남긴다(ui/stale.ts 「다시 읽는 중」).
+  useReadingNote(SCREEN, staleMark(view), 'keep')
   return (
     // 다시 읽는 동안 앞 결과를 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
     <div className="capa-static-capa" data-testid="static-capa" aria-busy={view.isFetching || undefined} data-stale={staleMark(view)}>

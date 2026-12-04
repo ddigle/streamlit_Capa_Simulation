@@ -85,4 +85,40 @@ describe('사이드바 조회 조건 줄', () => {
     const periodOnly = shownConditions(undefined, block('검토 · r3', '선택'), space, 'r3', P, equipment, { scenario: false, period: true })
     expect(periodOnly?.rows.map((item) => item.slug)).toEqual(['period', 'equipment'])
   })
+
+  it('다시 읽는 동안(조회기간을 바꿔 받는 중)은 화면 줄을 앞 줄 그대로 남긴다 — 시나리오 · 조회기간은 껍데기 줄(새 값)', () => {
+    const noted: NotedConditions = {
+      conditions: { items: [], rows: [row('scenario', 's · 화면'), row('period', '✓ 적용 · 옛'), row('process', '전체 24공정')], selected: [202611, 202710] },
+      revision: 'r3',
+      period: P,
+    }
+    const next: readonly [number, number] = [202612, 202711]
+    // 다 읽은 뒤(알림 없음)에는 앞 줄을 쓰지 않는다 — 숨은 탭이 남긴 옛 줄이 서지 않게(B1 그대로).
+    expect(shownConditions(noted, block('검토 · r3', '선택 · 새'), decl, 'r3', next)?.rows.map((item) => item.slug)).toEqual(['scenario', 'period'])
+    const keep = shownConditions(noted, block('검토 · r3', '선택 · 새'), decl, 'r3', next, null, undefined, 'keep')
+    expect(keep?.rows.map((item) => [item.value, item.stale ?? false])).toEqual([
+      ['검토 · r3', false],
+      ['선택 · 새', false],
+      ['전체 24공정', false],
+    ])
+    // 화면이 흐리라 하면(지금 앱이 계산 뒤에 그리는 칸) 화면 줄만 흐린다.
+    const dim = shownConditions(noted, block('검토 · r3', '선택 · 새'), decl, 'r3', next, null, undefined, 'dim')
+    expect(dim?.rows.map((item) => item.stale ?? false)).toEqual([false, false, true])
+  })
+
+  it('같은 조건으로 다시 읽는 동안(흐리라 할 때)도 화면 줄만 흐린다', () => {
+    const noted: NotedConditions = {
+      conditions: { items: [], rows: [row('scenario', 's'), row('period', '✓ 적용'), row('process', '공정'), row('equipment_scenario', '운영 일정')], selected: [202611, 202710] },
+      revision: 'r3',
+      period: P,
+    }
+    const dim = shownConditions(noted, block('검토 · r3', '선택'), decl, 'r3', P, null, undefined, 'dim')
+    expect(dim?.rows.map((item) => [item.slug, item.stale ?? false])).toEqual([
+      ['scenario', false],
+      ['period', false],
+      ['process', true],
+      ['equipment_scenario', true],
+    ])
+    expect(shownConditions(noted, block('검토 · r3', '선택'), decl, 'r3', P, null, undefined, null)?.rows.some((item) => item.stale)).toBe(false)
+  })
 })

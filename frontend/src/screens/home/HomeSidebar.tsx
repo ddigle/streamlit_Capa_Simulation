@@ -9,10 +9,10 @@ import { Icon } from '../../ui/Icon.tsx'
 import { Help as TipHelp, TipBubble, useTip } from '../../ui/Tip.tsx'
 import { applyDialogSelection, SCREEN, type Chip, type ChipField, type LineClass, type PageField, type ViewCard } from './types.ts'
 
-function ConditionField(props: { field: PageField; onOpen?: (() => void) | undefined }) {
+function ConditionField(props: { field: PageField; onOpen?: (() => void) | undefined; stale?: 'true' | undefined }) {
   const { field } = props
   return (
-    <div className="capa-condition" data-slug={field.slug}>
+    <div className="capa-condition" data-slug={field.slug} data-stale={props.stale}>
       <div className="capa-condition-name">
         <span>{field.name}</span>
         {field.status ? <span className="capa-condition-status">{field.status.text}</span> : null}
@@ -33,12 +33,13 @@ function ConditionField(props: { field: PageField; onOpen?: (() => void) | undef
   )
 }
 
-export function HomeConditionFields(props: { fields: PageField[]; locked: boolean }) {
+/** HOME 화면 칸 — 다시 읽는 동안(stale) 흐린다: 지금 앱은 HOME 계산 뒤에 이 칸을 채워 회차 동안 앞 칸이 낡음으로 흐린다. */
+export function HomeConditionFields(props: { fields: PageField[]; locked: boolean; stale?: 'true' | undefined }) {
   const open = (slug: PageField['slug']) => homeStore.getState().open(slug === 'process_filter' ? 'process_filter' : 'key_process')
   return (
     <SidebarPageCondition>
       {props.fields.map((field) => (
-        <ConditionField key={field.slug} field={field} onOpen={props.locked ? undefined : () => open(field.slug)} />
+        <ConditionField key={field.slug} field={field} stale={props.stale} onOpen={props.locked ? undefined : () => open(field.slug)} />
       ))}
     </SidebarPageCondition>
   )

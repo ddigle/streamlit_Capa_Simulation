@@ -69,7 +69,7 @@ export function ConditionPanel(props: {
   return (
     <div className="capa-conditions" data-key="sidebar_conditions_box">
       {rows.map((row) => (
-        <div key={row.slug} className="capa-condition" data-slug={row.slug}>
+        <div key={row.slug} className="capa-condition" data-slug={row.slug} data-stale={row.stale ? 'true' : undefined}>
           <div className="capa-condition-name">
             <span>{row.name}</span>
             {row.status ? (

@@ -15,7 +15,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { staleMark } from '../../ui/stale.ts'
+import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
 import {
   clearSaved,
@@ -153,6 +153,8 @@ export default function StandardTarget() {
     }
   }
 
+  // 다시 읽는 동안 사이드바 화면 줄 — 사이드바 화면 줄이 있으면 다시 읽는 동안 앞 줄을 남긴다(ui/stale.ts 「다시 읽는 중」).
+  useReadingNote(SCREEN, staleMark(view), 'keep')
   return (
     <div className="stc-screen" data-testid="standard-target">
       <h1 className="capa-sr-only">{block<{ items: string[] }>(data, 'title')?.items[0] ?? TITLE}</h1>

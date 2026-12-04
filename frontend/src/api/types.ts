@@ -95,6 +95,8 @@ export type ConditionRow = {
   disabled?: boolean
   /** 줄 아래 표지 한 마디 + 풍선(공정 Capa 상세 HOME 칸 방문 「공식 고정」 — 지금 LOCK_REASON_MARK). */
   mark?: { text: string; help: string } | null
+  /** 화면이 다시 읽는 동안 남긴 앞 줄을 흐린다(껍데기가 다는 표지 — 지금 앱 낡음, ui/stale.ts 「다시 읽는 중」). */
+  stale?: boolean
 }
 
 export type Conditions = { items: string[]; rows: ConditionRow[]; selected: [number, number] }

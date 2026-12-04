@@ -55,6 +55,7 @@ import { missingModuleNote, ModuleWindows } from '../screens/internal_modules/Mo
 import { useModuleBox } from '../screens/internal_modules/api.ts'
 import { PENDING_SCREENS } from '../screens/pending/screens.ts'
 import { CardSlotContext, PageBoxSlotContext, PageConditionSlotContext, useCardSlot } from './slots.tsx'
+import { useScreenReading } from '../ui/stale.ts'
 
 // 옮긴 화면(화면 하나 = 폴더 하나 · 늦게 받음). 나머지는 자리 상자다. Space 현황은 화면 폴더가 편집기 섬(지금 editor.js 그대로)을 얹는다.
 const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
@@ -373,6 +374,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     }
   }, [moduleBox, tabs, store, manifest])
   const decl = byId.get(active)
+  // 지금 화면이 다시 읽는 중인가 — 사이드바 화면 줄을 남기고 · 흐린다(ui/stale.ts 「다시 읽는 중」).
+  const reading = useScreenReading(active)
   // 숨긴 구현 중 화면을 주소 · 탭 · 알림으로 연 회차는 화면 파일이 돌지 않는 멈춤이라 사이드바 조회 조건 구역이 서지 않는다
   // (지금 test_an_unfinished_screen_opened_by_address_stops_like_the_admin_area — 서버 창구도 403).
   const stopped = Boolean(manifest.hide_unfinished && decl?.unfinished)
@@ -385,6 +388,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     period,
     status.data?.equipment_row,
     screenCommon[active],
+    reading,
   )
   // 설비 편집 미저장 표지 — 설비 시나리오 줄 배지 「미저장 변경」 · 머리 띠 꼬리(지금 render_equipment_scenario_row).
   const equipmentPair = useApp((state) => state.equipment)

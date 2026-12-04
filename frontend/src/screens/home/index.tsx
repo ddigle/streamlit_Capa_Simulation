@@ -17,7 +17,7 @@ import { appStore, useApp } from '../../state/app.ts'
 import { homeStore, useHome } from '../../state/home.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { staleMark } from '../../ui/stale.ts'
+import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { checkChip, homeViewKey, summaryHref, useHomeView, type ChipCheck, type HomeData, type HomeView } from './api.ts'
 import { HomeBoard } from './HomeBoard.tsx'
 import { KeyProcessDialog, ProcessFilterDialog } from './HomeDialogs.tsx'
@@ -209,11 +209,13 @@ export default function Home() {
     }
   }
 
+  // 다시 읽는 동안 사이드바 화면 줄 — HOME 화면 칸(공정 필터 · 주요공정 히트맵)은 HomeConditionFields 가 제 흐림 표지를 단다 — 알린 줄은 앞 줄만 남긴다(ui/stale.ts 「다시 읽는 중」).
+  useReadingNote(SCREEN, staleMark(query), 'keep')
   return (
     // 다시 읽는 동안(토글 · 조건을 바꿔 앞 판을 둔 채 받기) 앞 판을 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
     <div className="capa-home" data-testid="home" aria-busy={query.isFetching || undefined} data-stale={staleMark(query)}>
       <h1 className="capa-sr-only">{block<{ items: string[] }>(data, 'title')?.items[0] ?? 'Capa LOB Summary'}</h1>
-      {fields.length ? <HomeConditionFields fields={fields} locked={Boolean(error)} /> : null}
+      {fields.length ? <HomeConditionFields fields={fields} locked={Boolean(error)} stale={staleMark(query)} /> : null}
       {card ? <HomeViewCard card={card} onCase={pressCase} /> : null}
       {query.isError ? (
         <div className="capa-data-error" role="alert">

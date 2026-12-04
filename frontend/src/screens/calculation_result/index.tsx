@@ -16,7 +16,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
-import { staleMark } from '../../ui/stale.ts'
+import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { listFileHref, tabFileHref, useCalculationTab, type TabConditions, type TabSlug } from './api.ts'
 import './calc.css'
 import {
@@ -275,6 +275,8 @@ export default function CalculationResult() {
   const card = unitCard ?? requiredCard
   const title = pick<{ items: string[] }>(blocks, 'title')?.items[0] ?? TITLE
 
+  // 다시 읽는 동안 사이드바 화면 줄 — 지금 앱은 산출 결과 계산 뒤에 사이드바 「공정」 칸을 그려 회차 동안 그 칸도 흐린다(ui/stale.ts 「다시 읽는 중」).
+  useReadingNote(SCREEN, staleMark(query), 'dim')
   return (
     <div className="calc-screen" data-testid="calculation-result" data-tab={tab}>
       <h1 className="capa-sr-only">{title}</h1>

@@ -18,7 +18,7 @@ import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { useOneLine } from '../../ui/oneLine.ts'
-import { staleMark } from '../../ui/stale.ts'
+import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { applyReferenceGrid, errorText, SCREEN, useReferenceView, type ReferenceView, type TableInfo } from './api.ts'
 import { GridBook, type LoadedGrid } from './grids.ts'
 import { MultiPick, ProcessDialog } from './pickers.tsx'
@@ -186,6 +186,8 @@ export default function ReferenceData() {
   // 종류 단추 줄을 새로 그린 뒤 표 계산 동안 작업 줄 · 표 · 상태 줄이 낡음으로 흐린 채 같은 자리에 선다(ui/stale.ts).
   const heldShown = isTable && !grid && book.isHeld(dataset)
   const reading = staleMark(view, { isFetching: heldShown, data: heldShown || undefined })
+  // 사이드바 「공정」 칸도 — 지금 앱은 표 계산 뒤에 그 칸을 그려 회차 동안 흐린다(ui/stale.ts 「다시 읽는 중」).
+  useReadingNote(SCREEN, reading, 'dim')
   const processOptions = useMemo(() => (table?.process ?? []).map((option) => String(option.value)), [table])
   const process = useMemo(() => appliedProcesses(shared, processOptions), [shared, processOptions])
   // 바깥 틀 표지(머리 공정 칩 · 탭 깔때기)가 읽는 이 화면 선택지 — 표 정의가 선 때 적는다(지금 note_drawn).
