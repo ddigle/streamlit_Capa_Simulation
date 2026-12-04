@@ -164,7 +164,8 @@ export function MasterChanges(props: {
               </button>
             </span>
           </div>
-          {props.result ? (
+          {/* 저장 결과는 알림창 몫이고 경고 · 오류만 단추 아래 칸에도 그린다(지금 flash.render_flash — 성공 · 안내는 알림창으로만, D3). */}
+          {props.result && (props.result.kind === 'warning' || props.result.kind === 'error') ? (
             <output className="eq-flash" data-kind={props.result.kind} data-testid="equipment_master_flash">
               {props.result.text}
             </output>
