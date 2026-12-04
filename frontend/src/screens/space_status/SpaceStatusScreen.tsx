@@ -30,6 +30,7 @@ import { FabLayerSummary, FloorLayerPanel, LayerCard, LayerStopMark, RestNote } 
 import { SessionLineView } from './SessionLine.tsx'
 import {
   applyPath,
+  fetchSessionStamp,
   refusalText,
   sendJson,
   useDraftSummary,
@@ -64,6 +65,8 @@ const LEVEL_SLUG = 'space_target'
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 // 설비 시나리오를 옮긴 뒤 다시 받지 않는 질의(세션 줄 「최신 rM 불러오기」 와 같다).
 const STABLE_QUERY_KEYS = new Set(['me', 'guide'])
+// 누름 · 키 입력이 설비 세션 표지를 묻는 가장 짧은 사이 — 한 번 누름의 눌림 · 키 여럿을 한 번으로 묶는다.
+const STAMP_GAP_MS = 1_000
 
 /** 알림 하나 — `short` 는 알림창 짧은 글(없으면 `text`), `text` 는 Alarm 전문. `id` 가 있으면 이 탭에서 한 번만 띄운다. */
 export type SpaceNotice = { kind: 'info' | 'warning' | 'error' | 'success'; code: string; text: string; short?: string; id?: string }
@@ -237,6 +240,24 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     if (target.scope === 'floor') setFloorEdit(false)
   }, [drawingError, editLocked, target.scope])
   const meta = drawing.data?.meta
+  // 남의 저장 · 발행 뒤 Space 표지(「배치 잠김」 · 세션 줄 · 편집 잠금)는 다음 누름에 선다 — 지금 앱은 회차(누름)마다 설비
+  // 시나리오 목록을 다시 읽는다(DB stat). 새 앱은 이 화면 안(사이드바 상자 · 카드 포함) 누름 · 키 입력 때 설비 세션 표지만 묻고,
+  // 받아 둔 도면의 표지와 다르면 Space 를 다시 받는다(살린 질의 30초 문턱을 기다리지 않음). 화면을 옮기는 누름은 이 화면 밖이라
+  // 묻지 않는다.
+  const stamp = meta?.stamp ?? null
+  const stampAsked = useRef(0)
+  const recheckStamp = useCallback(() => {
+    if (!stamp) return
+    const now = Date.now()
+    if (now - stampAsked.current < STAMP_GAP_MS) return
+    stampAsked.current = now
+    fetchSessionStamp().then(
+      (answer) => {
+        if (answer.stamp !== stamp) void queries.invalidateQueries({ queryKey: ['space'], refetchType: 'active' })
+      },
+      () => undefined,
+    )
+  }, [stamp, queries])
   const call = drawing.data?.editor
   const epoch = typeof call?.data['epoch'] === 'string' ? call.data['epoch'] : null
   const canEdit = meta?.toggles.edit.visible !== false
@@ -720,7 +741,13 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     ) : null
 
   return (
-    <div className="capa-space-screen" data-testid="capa-space-screen" data-scope={target.scope}>
+    <div
+      className="capa-space-screen"
+      data-testid="capa-space-screen"
+      data-scope={target.scope}
+      onPointerDownCapture={recheckStamp}
+      onKeyDownCapture={recheckStamp}
+    >
       {props.placeControls ? (
         props.placeControls({ box, conditions })
       ) : (

@@ -78,6 +78,8 @@ export type LayerStop = { kind: 'info'; text: string } | { kind: 'error'; text: 
 export type FloorLayerMeta = { panel: FloorPanel | null; released: boolean; picked: string | null; stop: LayerStop | null }
 
 export type DrawingMeta = {
+  /** 설비 세션 표지 — 남이 저장 · 발행하면 바뀐다(누름 · 키 입력 때 `/space/stamp` 와 견준다). */
+  stamp?: string
   today: string
   asOf: string
   asOfRange: [string, string]
@@ -431,4 +433,9 @@ export function applyPath(query: DrawingQuery): string {
 export function refusalText(error: unknown): string {
   if (error instanceof ApiError) return error.detail ?? error.message
   return error instanceof Error ? error.message : String(error)
+}
+
+/** 설비 세션 표지만 묻는다(도면 묶음보다 가볍다). */
+export function fetchSessionStamp(): Promise<{ stamp: string }> {
+  return getJson<{ stamp: string }>('/space/stamp')
 }

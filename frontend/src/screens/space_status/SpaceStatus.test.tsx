@@ -38,6 +38,7 @@ function drawing(key: string, epoch: string) {
       generation: 1,
       rebuilt: rebuilt ? REBUILT_NOTE : null,
       rebuiltShort: rebuilt ? REBUILT_SHORT : null,
+      stamp: drawnStamp,
     },
   }
 }
@@ -147,6 +148,9 @@ let stale = false
 let rebuilt = false
 // 낡은 세션 — 층 편집기 답이 새 호기 폼을 끈 까닭을 싣는다(지금 편집기 위 lock_clock 캡션).
 let newUnitLock: string | null = null
+// 설비 세션 표지 — 도면 답이 싣는 것과 /space/stamp 가 지금 답하는 것(남이 발행하면 바뀐다).
+let drawnStamp = 'S-1'
+let liveStamp = 'S-1'
 let requested: string[] = []
 let bodies: Record<string, unknown> = {}
 // 남이 그 시나리오에 다른 배치를 저장해 잠긴 쌍 위에 저장 안 한 배치 변경을 든 편집본(한 단계 불러오기 장면).
@@ -203,6 +207,8 @@ beforeEach(() => {
   stale = false
   rebuilt = false
   newUnitLock = null
+  drawnStamp = 'S-1'
+  liveStamp = 'S-1'
   lockedDraft = false
   floorLocked = false
   editsUnsaved = false
@@ -227,6 +233,7 @@ beforeEach(() => {
         return Promise.resolve(envelope({ scenario_id: 'S1', schedule_revision_id: 'R3', label: '셋업 가속안 · r3', notices: [] }))
       if (url.includes('/equipment-scenarios/edits/discard')) return Promise.resolve(envelope({ discarded: true }))
       if (url.includes('/equipment-scenarios/edits')) return Promise.resolve(envelope({ unsaved: editsUnsaved, discard: 'd', discard_help: 'h' }))
+      if (url.includes('/space/stamp')) return Promise.resolve(envelope({ stamp: liveStamp }))
       if (url.endsWith('/space/editor/assets'))
         return Promise.resolve(envelope({ html: '<div></div>', css: '', digest: 'd', module: '/m.js' }))
       if (url.includes('/views/space-status')) {
@@ -527,6 +534,28 @@ describe('Space 현황 화면', () => {
     expect(view.getByTestId('capa-space-new-unit-lock').textContent).toContain('「가정~R3~X」 r3보다')
     fireEvent.click(view.getByTestId('capa-space-edit'))
     await waitFor(() => expect(view.queryByTestId('capa-space-new-unit-lock')).toBeNull())
+  })
+
+  it('남의 발행 뒤 다음 누름 — 화면 안 누름이 설비 세션 표지를 묻고, 다르면 Space 를 다시 받는다(지금 앱 — 회차마다 목록을 다시 읽음)', async () => {
+    const { view } = setup('C1-2F')
+    await waitFor(() => expect(view.getByTestId('capa-space-edit')).toBeTruthy())
+    const drawings = () => requested.filter((line) => line.includes('/space/floors/C1-2F/view')).length
+    const stamps = () => requested.filter((line) => line.includes('/space/stamp')).length
+    const before = drawings()
+    // 표지가 같으면 묻기만 하고 다시 받지 않는다.
+    fireEvent.pointerDown(view.getByTestId('capa-space-screen'))
+    await waitFor(() => expect(stamps()).toBe(1))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(drawings()).toBe(before)
+    // 남이 발행해 표지가 바뀜 — 1초 안 누름은 묶고, 그 뒤 누름이 물어 다시 받는다.
+    liveStamp = 'S-2'
+    drawnStamp = 'S-2'
+    fireEvent.pointerDown(view.getByTestId('capa-space-screen'))
+    expect(stamps()).toBe(1)
+    await new Promise((resolve) => setTimeout(resolve, 1_050))
+    fireEvent.keyDown(view.getByTestId('capa-space-screen'), { key: 'a' })
+    await waitFor(() => expect(stamps()).toBe(2))
+    await waitFor(() => expect(drawings()).toBeGreaterThan(before))
   })
 
   it('FAB 블록 누름 — 도면이 다시 서기 전 옛 epoch 의 누름은 열지 않고, 지금 epoch 누름만 그 층을 연다', async () => {

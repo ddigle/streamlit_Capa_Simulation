@@ -530,3 +530,48 @@ def test_the_search_judges_on_the_day_the_opened_floor_draws_while_the_fab_is_ed
     )
     assert floor["editor"]["data"]["asOf"] == today.isoformat()
     clear_equipment_repository()
+
+
+# ---------------------------------------------------------------- 남의 발행 뒤 다음 누름
+def test_the_session_stamp_changes_when_someone_publishes_and_matches_the_drawing(
+    tmp_path: Path,
+) -> None:
+    """설비 세션 표지(`/space/stamp`)는 도면 답 meta.stamp 와 같고, 남이 그 시나리오에 새 리비전을
+    저장해 공식으로 발행하면 바뀐다 — 화면이 다음 누름에 물어 Space 를 다시 받는다(지금 화면은
+    회차마다 목록을 다시 읽어 다음 누름에 세션 라벨이 바뀐다). 다시 받은 도면은 낡은 세션이다."""
+    from test_equipment_scenario_repository import OPERATIONS, _request, _seeded, _session, _set
+    from test_web_space_overlay import Api, _forget_caches
+
+    repository = _seeded(tmp_path)
+    release = repository.latest_equipment_release()
+    assert release is not None
+    api = Api(Path(repository.database_path), (OPERATIONS, release.schedule_revision_id))
+    first = api.get(f"/space/floors/{FLOOR}/view")["meta"]
+    stamp = api.get("/space/stamp")["stamp"]
+    assert first["stamp"] == stamp
+    assert api.get("/space/stamp")["stamp"] == stamp
+
+    theirs = _session(repository)
+    draft = repository.save_equipment(
+        _request(
+            theirs,
+            equipment=_set(theirs.equipment, "EQ-02", "Qual일정", "2026-08-24"),
+            publish_official=False,
+        )
+    )
+    assert draft.schedule is not None
+    repository.publish_equipment_release(
+        draft.schedule.schedule_revision_id,
+        released_by=None,
+        note=None,
+        expected_latest_release_no=release.release_no,
+    )
+    _forget_caches()
+    moved = api.get("/space/stamp")["stamp"]
+    assert moved != stamp
+    again = api.get(f"/space/floors/{FLOOR}/view")["meta"]
+    assert again["stamp"] == moved
+    # 다시 받은 도면은 낡은 세션(최신 r2 있음 — 지금 화면 다음 회차의 세션 라벨)이다.
+    assert first["scenario"]["stale"] is False
+    assert again["scenario"]["stale"] is True and again["scenario"]["latest_revision_no"] == 2
+    clear_equipment_repository()

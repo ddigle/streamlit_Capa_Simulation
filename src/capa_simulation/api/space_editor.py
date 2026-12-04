@@ -1696,10 +1696,33 @@ def session_line(context: SpaceContext, *, scope: str) -> dict[str, Any]:
     return line
 
 
+def session_stamp(session: EquipmentSession) -> str:
+    """설비 세션 표지(짧은 해시) — 그 쌍의 저장본 토큰 · 최신 공식 발행 · 시나리오마다 최신
+    일정 리비전 · 배치 지문. 남이 저장 · 발행하면 바뀐다(지금 화면은 회차마다 목록을 다시 읽어
+    다음 누름에 「배치 잠김」 · 세션 줄이 선다 — `load_equipment_scenario_catalog` 의 DB stat
+    확인). 화면이 누름 · 키 입력 때 이 표지만 물어 바뀌었으면 Space 를 다시 받는다."""
+    from capa_simulation.components.equipment_data_workspace import revision_token
+
+    catalog = session.catalog
+    release = catalog.latest_release
+    parts: list[str] = [
+        str(session.scenario_id),
+        str(session.schedule_revision_id),
+        revision_token(session.snapshot) if session.snapshot is not None else "",
+        f"{release.schedule_revision_id}:{release.release_no}" if release is not None else "",
+    ]
+    parts.extend(
+        f"{item.equipment_scenario_id}:{item.latest_schedule_revision_id}:{item.latest_layout_hash}"
+        for item in catalog.scenarios
+    )
+    return hashlib.sha1("|".join(parts).encode()).hexdigest()[:16]
+
+
 def _meta(
     context: SpaceContext, *, scope: str, editing: bool, floor: FloorKey | None = None
 ) -> dict[str, Any]:
     return {
+        "stamp": session_stamp(context.session),
         "today": context.today.isoformat(),
         "asOf": context.as_of.isoformat(),
         "asOfRange": [day.isoformat() for day in context.as_of_bounds],
@@ -1727,6 +1750,16 @@ def _answer(handler: Callable[[Request], dict[str, Any]], request: Request) -> J
             return envelope(handler(request))
     except SpaceRequestError as error:
         return refusal(error.status, error.code, error.message)
+
+
+def stamp_route(request: Request) -> JSONResponse:
+    """설비 세션 표지만 — 화면이 누름 · 키 입력 때 물어 남의 저장 · 발행을 다음 누름에 알아챈다
+    (도면 묶음보다 가볍다 — 저장본 · 목록 읽기는 캐시가 DB stat 으로 지킨다)."""
+
+    def handle(_request: Request) -> dict[str, Any]:
+        return {"stamp": session_stamp(open_session(equipment_database()))}
+
+    return _answer(handle, request)
 
 
 def assets_route(request: Request) -> JSONResponse:
@@ -2102,6 +2135,7 @@ def routes() -> list[Route]:
 
     return [
         Route("/space/editor/assets", assets_route, methods=["GET"]),
+        Route("/space/stamp", stamp_route, methods=["GET"]),
         Route("/space/editor/module/{digest}.js", module_route, methods=["GET"]),
         Route("/space/fab/view", fab_view_route, methods=["GET"]),
         Route("/space/floors/{floor}/view", floor_view_route, methods=["GET"]),
