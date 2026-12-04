@@ -33,7 +33,7 @@ describe('조회일 — 지금 render_equipment_period(date_range_field 「조�
   })
 
   it('판에서 두 날을 골라 「적용」 하면 시작 · 끝을 함께 싣는다(먼저 누른 날이 늦으면 바꿔 잇는다)', () => {
-    const setExplore = vi.fn()
+    const setExplore = vi.fn<(next: ExploreQuery) => void>()
     render(
       <PeriodField
         card={{ default_period: ['2026-12-01', '2027-02-26'], period_limits: ['2016-12-04', '2036-12-04'] }}
