@@ -88,6 +88,12 @@ describe('편집 표 칸 꼴 — 지금 그리드와 같음', () => {
     expect(rule(CUR_CSS, '.eg-head')['border-bottom']).toBeUndefined()
   })
 
+  it('값 칸 머리 글은 가운데이고(지금 .eg-hc[data-kind="value"]) 본문 값 칸은 오른쪽이다', () => {
+    expect(rule(NEW_CSS, '.cg-head-cell.cg-num')['text-align']).toBe(rule(CUR_CSS, '.eg-hc[data-kind="value"]')['text-align'])
+    expect(rule(NEW_CSS, '.cg-head-cell.cg-num')['text-align']).toBe('center')
+    expect(rule(NEW_CSS, '.cg-num')['text-align']).toBe(rule(CUR_CSS, '.eg-c.is-num')['text-align'])
+  })
+
   it('분류 칸(본문) 바탕은 앱 전체 잠긴 칸 한 토큰이다(지금 .eg-c.is-key — GRID_LOCK_FILL)', () => {
     const key = rule(NEW_CSS, '.cg-cell.cg-key')
     expect(key).toEqual(asNew(rule(CUR_CSS, '.eg-c.is-key')))

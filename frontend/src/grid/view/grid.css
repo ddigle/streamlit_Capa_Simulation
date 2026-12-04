@@ -85,6 +85,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 값 칸 머리 글은 가운데(지금 .eg-hc[data-kind="value"]) — 본문 값 칸만 오른쪽. */
+.cg-head-cell.cg-num {
+  text-align: center;
+}
+
 .cg-key {
   text-align: left;
 }
