@@ -485,7 +485,11 @@ def test_a_static_failure_stays_in_the_tab_and_draws_the_schedule_only(
         "Static 을 읽지 못해 「DEMO_Chip_Attach」 공정의 GAP 을 내지 않습니다."
     )
     check = _get(app, {"result": "확보율 교차검증"})
-    assert check[f"{G}.error"] == {"code": "EQ-09", "mark": "데이터 Error", "next": "Alarm 확인 필요"}
+    assert check[f"{G}.error"] == {
+        "code": "EQ-09",
+        "mark": "데이터 Error",
+        "next": "Alarm 확인 필요",
+    }
     errors = [note for note in check[f"{G}.alerts"]["items"] if note["code"] == "EQ-09"]
     assert errors and "소요대수를 읽지 못해 확보율을 맞댈 수 없습니다." in errors[0]["full"]
 

@@ -1,4 +1,4 @@
-# Purpose: 새 서버 창구가 「데이터 Error」 마크 두 칸 글(MARK_LABEL · MARK_NEXT)을 지금 data_error_mark 와 같은 갈래로 싣는지 지킨다.
+# Purpose: 새 서버 창구가 「데이터 Error」 마크 두 칸 글을 지금 앱 갈래로 싣는지 지킨다.
 
 """지금 앱의 오류 자리는 `components.data_error_mark.place_html` 하나다 — 빈 상태 글이면 회색 한
 줄, 아니면 칠한 「! 데이터 Error」 칸 + 「Alarm 확인 필요」 칸 두 칸 상자다(글은 상수 둘). 새 화면은
@@ -27,7 +27,8 @@ def test_every_mark_field_the_server_sends_carries_the_second_cell_text() -> Non
         for match in _MARK_FIELD.finditer(text):
             sites += 1
             follow = text[match.end() :].split("\n", 1)[0]
-            assert _NEXT_FIELD.match(follow), f"{path.name}: {match.group(0).strip()} 뒤에 next 칸 없음"
+            where = f"{path.name}: {match.group(0).strip()}"
+            assert _NEXT_FIELD.match(follow), f"{where} 뒤에 next 칸 없음"
     # 마크를 싣는 창구 자리(화면 열다섯 남짓) — 줄어들면 그물이 비었다.
     assert sites >= 15
 
