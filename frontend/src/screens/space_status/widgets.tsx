@@ -11,6 +11,8 @@ export function Help(props: { text: string | null | undefined }) {
   return <TipHelp text={props.text} markdown={false} />
 }
 
+/** 단추(지금 st.button) — 풍선(help=)은 브라우저 title 이 아니라 공용 풍선이다(지금 Streamlit 풍선 — 마우스 1초 · 초점 0.8초 · Esc 닫힘).
+ *  잠긴 단추에도 마우스를 올리면 까닭 풍선이 선다(지금 st.button(disabled=True, help=) — 두 앱 장면 w10-space probe 잠긴 「배치 저장」). */
 export function StButton(props: {
   label: string
   onClick?: () => void | undefined
@@ -21,18 +23,23 @@ export function StButton(props: {
   testId?: string | undefined
   stretch?: boolean | undefined
 }) {
+  const tip = useTip('center')
   return (
-    <button
-      type="button"
-      className={`st-button st-button-${props.kind ?? 'secondary'}${props.stretch ? ' st-stretch' : ''}`}
-      onClick={props.onClick}
-      disabled={props.disabled}
-      title={props.help ?? undefined}
-      data-testid={props.testId}
-    >
-      {props.icon ? <Icon name={props.icon} /> : null}
-      <span>{props.label}</span>
-    </button>
+    <>
+      <button
+        type="button"
+        className={`st-button st-button-${props.kind ?? 'secondary'}${props.stretch ? ' st-stretch' : ''}`}
+        onClick={props.onClick}
+        disabled={props.disabled}
+        aria-describedby={props.help ? tip.id : undefined}
+        data-testid={props.testId}
+        {...(props.help ? tip.handlers : {})}
+      >
+        {props.icon ? <Icon name={props.icon} /> : null}
+        <span>{props.label}</span>
+      </button>
+      {props.help ? <TipBubble tip={tip} text={props.help} /> : null}
+    </>
   )
 }
 
