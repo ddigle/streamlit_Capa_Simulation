@@ -459,3 +459,74 @@ def test_another_screens_apply_keeps_untouched_plan_drafts_and_drops_only_the_ch
     data = body["data"]
     assert data["grid"]["draft_id"] == drafts["yield"] and data["grid"]["counts"]["cells"] == 1
     _discard(host, tab)
+
+
+UNIT_VIEW = "/views/calculation-result/unit-capacity"
+
+
+def _unit_processes(app: Any, source: str, tab: str) -> list[str]:
+    """산출 결과 대당 Capa 표의 공정 차례(첫 칸 원본 이름 — 같은 공정 줄은 하나로)."""
+    table = _blocks(app, UNIT_VIEW, source, tab)["calculation_result@대당 Capa/table"]
+    return list(dict.fromkeys(str(row[0]["value"]) for row in table["rows"]))
+
+
+def _scope_rows(page: str, tab: str) -> list[list[Any]]:
+    """공용 표시순서의 그 범위 줄(직접 편집 저장 본문 꼴 — 규칙 칸 차례)."""
+    import pandas as pd
+
+    from capa_simulation.persistence.cache import load_global_display_order
+    from capa_simulation.services.display_order_editor import DISPLAY_ORDER_RULE_COLUMNS
+
+    rules = load_global_display_order(str(settings.DUCKDB_PATH)).rules
+    picked = rules[(rules["페이지 구분"] == page) & (rules["탭 구분"] == tab)]
+    return [
+        [None if pd.isna(value) else value for value in row]
+        for row in picked[list(DISPLAY_ORDER_RULE_COLUMNS)].itertuples(index=False)
+    ]
+
+
+def _save_scope(page: str, tab: str, rows: list[list[Any]]) -> None:
+    """Admin 직접 편집 저장 길(`admin_area.save_display_order`)로 그 범위를 바꾼다."""
+    from capa_simulation.api import admin_area
+    from capa_simulation.persistence.cache import load_global_display_order
+
+    database = str(settings.DUCKDB_PATH)
+    version = int(load_global_display_order(database).version)
+    answer = admin_area.save_display_order(
+        database, {"expected_version": version, "page": page, "tab": tab, "rows": rows}
+    )
+    assert answer["saved"] is True, answer
+
+
+def test_a_display_order_change_reaches_the_tabs_applied_draft_on_a_calc_view(host: Any) -> None:
+    """같은 탭에 편집을 적용한 채(계산 대상 `draft:<번호>`) 공용 표시순서가 바뀌면, 편집본을 다시
+    열지 않고 곧장 연 계산 화면도 새 차례다 — 지금 앱은 저장한 세션의 표시순서를 곧바로 갈아
+    끼워(`reference_cache.apply_global_display_order` — 편집은 그대로) 다음 회차의 산출 결과가 새
+    차례로 선다(두 앱 장면 w10-scr-a ord-b: 지금 앱 뒤집힌 차례 ↔ 고치기 전 새 앱 옛 차례)."""
+    from capa_simulation.services.display_order_scopes import PAGE_CALCULATION, TAB_UNIT_CAPACITY
+
+    tab = "ordertab"
+    revision = _revision(host, tab)
+    _ref_apply(host, revision, "RQ_RUN_RATE", 0.33, tab)
+    held = scenario_edits.EDITS.slot("", tab)
+    assert held is not None and held.unsaved
+    draft = f"draft:{held.edit_id}"
+    epoch = held.epoch
+    opened = held.base
+    before = _unit_processes(host, draft, tab)
+    assert len(before) > 1, before
+    # 표시순서가 그대로면 바탕을 갈지 않는다(같은 지문 — 요약 order_digest 가 헛되이 바뀌지 않게).
+    assert held.base is opened
+    original = _scope_rows(PAGE_CALCULATION, TAB_UNIT_CAPACITY)
+    try:
+        _save_scope(PAGE_CALCULATION, TAB_UNIT_CAPACITY, [[1, "공정", "내림차순", "", None, "Y"]])
+        flipped = _unit_processes(host, f"revision:{revision}", tab)
+        assert flipped != before and sorted(flipped) == sorted(before), flipped
+        assert _unit_processes(host, draft, tab) == flipped
+        # 편집은 그대로 — 같은 편집본 · 같은 판, 저장 안 함 그대로.
+        again = scenario_edits.EDITS.slot("", tab)
+        assert again is held and again.epoch == epoch and again.unsaved
+    finally:
+        _save_scope(PAGE_CALCULATION, TAB_UNIT_CAPACITY, original)
+    assert _unit_processes(host, draft, tab) == before
+    _discard(host, tab)

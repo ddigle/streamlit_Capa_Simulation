@@ -171,14 +171,32 @@ def _follow_display_order(held: ScenarioEdit, base: CalcSource) -> None:
     """같은 리비전 편집본을 다시 열 때 공용 표시순서(리비전 표가 아니라 모두가 쓰는 설정)만 지금
     것으로 바꾼다 — 지금 화면은 회차마다 그때 표시순서로 양식을 짓는다. 편집본을 연 때의 바탕에
     묶이면 표시순서만 바뀐 뒤에도 옛 차례 양식을 짓는다. 내용(리비전 표 · 편집)은 그대로다."""
-    fresh = base.reference_tables.get("RQ_DISPLAY_ORDER")
+    _adopt_order(held, base.reference_tables.get("RQ_DISPLAY_ORDER"))
+
+
+def _adopt_order(held: ScenarioEdit, fresh: pd.DataFrame | None) -> None:
+    """편집본 바탕의 공용 표시순서 표만 `fresh` 로 — 같은 내용(지문)이면 그대로 둔다(편집본 요약의
+    `order_digest` 가 헛되이 바뀌어 편집 표를 다시 열지 않게)."""
+    from capa_simulation.services.simulation_cache import display_order_digest
+
     if fresh is None or fresh is held.base.reference_tables.get("RQ_DISPLAY_ORDER"):
         return
-    if order_digest(base) == order_digest(held.base):
+    if str(display_order_digest(fresh)) == order_digest(held.base):
         return
     held.base = dataclasses.replace(
         held.base, reference_tables={**held.base.reference_tables, "RQ_DISPLAY_ORDER": fresh}
     )
+
+
+def _saved_display_order(database: str) -> pd.DataFrame | None:
+    """지금 저장된 공용 표시순서 표(리비전을 열 때 얹는 표와 같은 길 — 프로세스 캐시). 공용 프로필이
+    없으면(리비전 표 그대로 쓰는 저장소) None."""
+    from capa_simulation.persistence.cache import load_global_display_order
+
+    try:
+        return load_global_display_order(database).rules
+    except RuntimeError:
+        return None
 
 
 class ScenarioEdits:
@@ -223,6 +241,15 @@ class ScenarioEdits:
         if dropped is not None:
             _forgotten(dropped)
         return made
+
+    def follow_saved_order(self, edit: ScenarioEdit) -> None:
+        """계산 대상으로 꺼낸 편집본(`resolve`)의 공용 표시순서를 지금 저장된 것으로 — 지금 앱은
+        표시순서를 저장하면 그 세션 표를 곧바로 갈아 끼워(`reference_cache.
+        apply_global_display_order` — 편집은 그대로) 다음 회차 계산 화면이 새 차례로 선다. 다시 열
+        때(`open`)만 따르면 같은 탭에 적용한 편집이 있는 채 곧장 연 계산 화면이 옛 차례였다."""
+        fresh = _saved_display_order(edit.base.database)
+        with self._lock:
+            _adopt_order(edit, fresh)
 
     def _pop(self, edit: ScenarioEdit) -> ScenarioEdit:
         """잠금을 쥔 채 장부에서만 뺀다(뒷정리는 잠금 밖에서 `_forgotten`)."""
@@ -322,6 +349,7 @@ def resolve(edit_id: str) -> ScenarioEdit:
     found = EDITS.get(edit_id, user=user, tab=tab)
     if found is None:
         raise DraftError(404, "draft_not_found", NOT_FOUND_TEXT)
+    EDITS.follow_saved_order(found)
     return found
 
 
