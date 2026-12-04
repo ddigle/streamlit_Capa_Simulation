@@ -225,6 +225,31 @@ describe('st.data_editor 꼴 표(지금 num_rows="dynamic" — 로컬 편집 꾸
   })
 })
 
+describe('거른 채 저장(지금 폼 안 보기 — 보이지 않는 행도 저장에 든다)', () => {
+  it('공정 거름을 건 채 거른 줄만 고쳐 저장해도 세 줄을 모두 보낸다', async () => {
+    saved.length = 0
+    view()
+    fireEvent.click(viewButton())
+    pick('equipment_cutoff_view_v1_filter_공정', 'AVI', true)
+    fireEvent.click(screen.getByTestId('equipment_cutoff_view_apply_v1'))
+    expect(rows()).toHaveLength(1)
+    const input = grid()
+    act(() => input.focus())
+    fireEvent.keyDown(input, { key: 'Tab' })
+    fireEvent.input(input, { target: { value: '30' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await settle()
+    fireEvent.click(screen.getByTestId('equipment_cutoff_save'))
+    await settle()
+    expect(saved).toHaveLength(1)
+    expect(saved[0]?.rows.map((row) => [row.공정, row.Cutoff일수])).toEqual([
+      ['AVI', 30],
+      ['Mold', 12.5],
+      ['Packing', 5],
+    ])
+  })
+})
+
 describe('잠긴 Cut-off 창 맨 표(지금 st.dataframe — 가정 설비 시나리오)', () => {
   it('읽기 꼴 — 줄 표지 · 끝 줄 · 편집 표지 없이 막대는 칸 보이기 · CSV · 찾기, 잠김 까닭은 ⓘ 공용 풍선', () => {
     payload = { ...PAYLOAD, locked: '가정 설비 시나리오에서는 Cut-off 를 고치지 않습니다.' }
