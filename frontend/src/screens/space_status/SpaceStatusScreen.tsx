@@ -285,18 +285,18 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   }, [screen, view.isPlaceholderData, processRow, period])
   // 상태 알림 — 같은 지문은 껍데기가 거른다. 새 답마다 넣는다(앞 답과 같은 꼴이라 구조 공유로 같은 객체여도) — 적용 답이 세운
   // 겹침 줄(EQ-17)을 적용 뒤 묶음 답을 거른 채 저장 뒤 꺼진 표지가 닫게(표지는 지문 · id 로 걸러 몇 번 넣어도 같다).
-  // 받은 때가 이미 실은 표지(앞 묶음 답 · 적용 · 저장 · 버리기 답)보다 앞선 답은 싣지 않는다 — 질의 열쇠가 바뀌어(배치 편집을 끄고
-  // FAB 으로 옮김 등) 캐시의 옛 답이 먼저 서면 그 옛 회차 표지(편집 앞 꺼진 EQ-17)가 열린 줄을 「해소」 로 닫고, 곧 온 새 답이 같은
-  // 줄을 또 세웠다(반박 B6 — 두 앱 장면 w10-space eq05-c: 지금 앱은 회차마다 그 회차 표지만 내 EQ-17 줄 하나).
+  // 이 탭의 쓰기(적용 · 저장 · 버리기 — 편집본을 바꾼 답) 앞에 받은 묶음 답은 싣지 않는다 — 질의 열쇠가 바뀌어(배치 편집을 끄고 FAB 으로
+  // 옮김 등) 캐시의 그 앞 회차 답이 먼저 서면 옛 편집본의 표지(편집 앞 꺼진 EQ-17)가 열린 줄을 「해소」 로 닫고, 곧 온 새 답이 같은
+  // 줄을 또 세웠다(반박 B6 — 두 앱 장면 w10-space eq05-c: 지금 앱은 회차마다 그 회차 표지만 내 EQ-17 줄 하나). 쓰기 뒤에 받은
+  // 답은 열쇠를 바꿨다 돌아와 캐시로 서도(30초 문턱 안) 그 화면 표지라 싣는다(지금 앱 회차마다 그 화면 표지).
   const viewAnswered = view.dataUpdatedAt
-  const notesAt = useRef(0)
-  const noteFresh = useCallback(() => {
-    notesAt.current = Math.max(notesAt.current, Date.now())
+  const writtenAt = useRef(0)
+  const noteWrite = useCallback(() => {
+    writtenAt.current = Date.now()
   }, [])
   useEffect(() => {
     if (!screen || view.isPlaceholderData || !viewAnswered) return
-    if (viewAnswered <= notesAt.current) return
-    notesAt.current = viewAnswered
+    if (viewAnswered < writtenAt.current) return
     if (screen.alerts?.length) alertsStore.getState().ingest(screen.alerts, { title: PAGE_TITLE, href: SCREEN })
   }, [screen, view.isPlaceholderData, viewAnswered])
 
@@ -399,16 +399,14 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         notify(answer.accepted ? 'success' : 'error', answer.accepted ? 'FL-01' : 'FL-04', answer.message)
         // 얹은 편집본의 겹침 상태 알림(EQ-17)은 적용 답이 싣는다 — 지금 앱 적용 회차가 남기는 표지라 바로 뒤 저장 · 버리기가 화면
         // 묶음 다시 받기를 앞질러도 Alarm 줄이 선다. 뒤 묶음 답의 같은 표지는 껍데기가 지문으로 거른다.
-        if (answer.alerts?.length) {
-          noteFresh()
-          alertsStore.getState().ingest(answer.alerts, { title: PAGE_TITLE, href: SCREEN })
-        }
+        if (answer.accepted || answer.rebuilt) noteWrite()
+        if (answer.alerts?.length) alertsStore.getState().ingest(answer.alerts, { title: PAGE_TITLE, href: SCREEN })
         if (answer.accepted) await refresh()
       } catch (error) {
         notify('error', 'FL-04', refusalText(error))
       }
     },
-    [notify, noteFresh, query, refresh],
+    [notify, noteWrite, query, refresh],
   )
 
   const onEvent = useCallback(
@@ -490,15 +488,13 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       setSaveError(null)
       try {
         const answer = await sendJson<SaveAnswer>('POST', '/space/draft/save', { note, savedBy })
+        if (answer.saved || answer.equipmentSaved || answer.rebuilt) noteWrite()
         if (answer.saved) {
           // 저장 성공 결과 글 — 지금 앱 flash 의 동작 결과 성공 코드(FL-01).
           notify('success', 'FL-01', answer.message)
           // 저장 뒤 회차의 꺼진 겹침 표지(EQ-17 — 저장 뒤 범위) — 저장 앞 줄이 「범위 바뀜」 으로 닫히고 그 알림창 칸이 걷힌다(지금
           // 앱). 바로 뒤 적용이 묶음 다시 받기를 앞질러도 앞 줄이 닫혀 있다.
-          if (answer.alerts?.length) {
-            noteFresh()
-            alertsStore.getState().ingest(answer.alerts, { title: PAGE_TITLE, href: SCREEN })
-          }
+          if (answer.alerts?.length) alertsStore.getState().ingest(answer.alerts, { title: PAGE_TITLE, href: SCREEN })
           // 저장에 성공하면 메모 칸을 비운다(지금 화면은 메모 칸 key 의 세대를 올린다). 저장자는 남는다.
           setNote('')
           // 가정 배치처럼 든 쌍의 시나리오에 새 일정 리비전을 썼으면 그 리비전으로 옮긴다(지금 앱 — 저장한 세션이 새
@@ -525,7 +521,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         setBusy(false)
       }
     },
-    [notify, noteFresh, queries, refresh, setNote],
+    [notify, noteWrite, queries, refresh, setNote],
   )
 
   const discard = useCallback(
@@ -533,12 +529,10 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       setSaveError(null)
       try {
         const answer = await sendJson<DiscardAnswer>('POST', '/space/draft/discard', { scope })
+        noteWrite()
         if (answer.message) notify('success', 'SP-DISCARD', answer.message)
         // 버린 회차의 겹침 표지(남은 편집본 — 다 버렸으면 꺼짐).
-        if (answer.alerts?.length) {
-          noteFresh()
-          alertsStore.getState().ingest(answer.alerts, { title: PAGE_TITLE, href: SCREEN })
-        }
+        if (answer.alerts?.length) alertsStore.getState().ingest(answer.alerts, { title: PAGE_TITLE, href: SCREEN })
         const load = answer.load
         if (load) {
           // 「배치 변경 버리고 최신 rM 불러오기」 — 버린 뒤 남은 설비 편집이 없을 때만 서버가 쌍을 준다. 옮기기는 세션 줄과 같은
@@ -560,7 +554,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         notify('error', 'SP-DISCARD', refusalText(error))
       }
     },
-    [notify, noteFresh, queries, refresh],
+    [notify, noteWrite, queries, refresh],
   )
 
   const saveFloorStates = useCallback(

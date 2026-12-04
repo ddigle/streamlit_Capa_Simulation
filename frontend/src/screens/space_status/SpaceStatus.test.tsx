@@ -166,6 +166,8 @@ let applyNotes: unknown[] | null = null
 let saveNotes: unknown[] | null = null
 let viewOverlap = false
 let overlapNow = false
+// 필요 단축 묶음 답의 상태 알림(없으면 빈 목록).
+let shortAlerts: unknown[] = []
 let holdViews = false
 let heldViews: (() => void)[] = []
 
@@ -217,6 +219,7 @@ beforeEach(() => {
   saveNotes = null
   viewOverlap = false
   overlapNow = false
+  shortAlerts = []
   holdViews = false
   heldViews = []
   requested = []
@@ -252,7 +255,7 @@ beforeEach(() => {
           : SCREEN_VIEW
         const overlapView = viewOverlap ? { ...view, screen: { ...view.screen, alerts: [overlapNow ? OVERLAP_ON : OVERLAP_OFF] } } : view
         const answer = () =>
-          envelope(short ? { ...SCREEN_VIEW, screen: { ...SCREEN_VIEW.screen, card: { ...SCREEN_VIEW.screen.card, value: SHORT, groups: [] }, layer: LAYER, conditions: CONDITIONS, alerts: [] } } : overlapView)
+          envelope(short ? { ...SCREEN_VIEW, screen: { ...SCREEN_VIEW.screen, card: { ...SCREEN_VIEW.screen.card, value: SHORT, groups: [] }, layer: LAYER, conditions: CONDITIONS, alerts: shortAlerts } } : overlapView)
         if (holdViews) return new Promise<Response>((resolve) => heldViews.push(() => resolve(answer())))
         return Promise.resolve(answer())
       }
@@ -722,6 +725,25 @@ describe('Space 현황 화면', () => {
     })
     expect(overlapRows()).toHaveLength(1)
     expect(overlapRows()[0]?.resolvedAt).toBeNull()
+  })
+
+  it('색 기준을 바꿨다 30초 안에 돌아오면(캐시 답 — 다시 받지 않음) 그 화면 답의 상태 표지를 다시 싣는다 — 쓰기 앞 답만 거른다(지금 앱 회차마다 그 화면 표지)', async () => {
+    alertsStore.setState({ rows: [], toasts: [], result: null, seen: {} })
+    const overlapRows = () => alertsStore.getState().rows.filter((row) => row.code === 'EQ-17')
+    viewOverlap = true
+    overlapNow = true
+    shortAlerts = [OVERLAP_OFF]
+    const { view } = setup()
+    await waitFor(() => expect(overlapRows()).toHaveLength(1))
+    fireEvent.click(view.getByLabelText(SHORT))
+    await waitFor(() => expect(overlapRows()[0]?.resolvedAt).not.toBeNull())
+    const plain = () => requested.filter((line) => line.includes('/views/space-status') && !line.includes('basis=')).length
+    const before = plain()
+    fireEvent.click(view.getByLabelText('공정구분'))
+    await waitFor(() => expect(overlapRows()).toHaveLength(2))
+    expect(overlapRows().at(-1)?.resolvedAt).toBeNull()
+    // 캐시 답으로 섰다(30초 문턱 안 — 다시 묻지 않음).
+    expect(plain()).toBe(before)
   })
 
   it('저장 답이 실은 꺼진 겹침 표지가 앞 줄을 닫아, 묶음 답보다 먼저 온 바로 뒤 적용의 같은 지문 표지도 새 줄로 선다', async () => {
