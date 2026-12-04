@@ -1,7 +1,7 @@
 // Purpose: 머리 칩 판의 Esc · × · 판 끝을 넘는 Tab · 바깥 누름 거동이 지금 alert_center 머리 띠 판과 같은지 본다(모달 아님 — 칩으로 초점).
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ProcessChip, panelTabExit, processChipOf } from './HeaderChips.tsx'
+import { ProcessChip, panelTabExit, processChipOf, underChipLeft } from './HeaderChips.tsx'
 
 afterEach(cleanup)
 
@@ -107,5 +107,26 @@ describe('머리 칩 판 초점(지금 alert_center togglePanel · closePanel ·
     })
     expect(panel()).toBeNull()
     expect(document.activeElement).not.toBe(button)
+  })
+})
+
+describe('공정 판 자리(지금 placeUnderChip — 10차)', () => {
+  it('칩 왼쪽 끝에 맞추되 화면 양 끝 12px 안으로 당긴다(폭을 모르면 336)', () => {
+    expect(underChipLeft(789, 294, 1440)).toBe(789)
+    expect(underChipLeft(1300.4, 294, 1440)).toBe(1134)
+    expect(underChipLeft(4, 294, 1440)).toBe(12)
+    expect(underChipLeft(900, 0, 1000)).toBe(652)
+  })
+
+  it('열면 판 왼쪽을 칩 자리(그 집 왼쪽)로 달고 오른쪽은 풀어 둔다', () => {
+    const { button, panel } = setup()
+    const host = button.parentElement as HTMLElement
+    vi.spyOn(host, 'getBoundingClientRect').mockReturnValue({ left: 300.6 } as DOMRect)
+    act(() => {
+      fireEvent.click(button)
+    })
+    const box = panel() as HTMLElement
+    expect(box.style.left).toBe('301px')
+    expect(box.style.right).toBe('auto')
   })
 })

@@ -769,8 +769,9 @@ a.capa-button {
     display: inline;
   }
 }
-/* 툴바 — 지금 툴바 .tb 는 단추마다 오른쪽 바깥 여백 6px(마지막 단추 포함)이라 단추 사이가 6px, 세로는 띠 가운데보다 1.5px 위
-   (두 앱 잼 tbprobe — 넓은 창 · 390 창 Guide · Alarm · Print · 테마 y 12.3 · 사이 6). 바깥 여백 -3px 로 가운데 맞춤 상자를 1.5px 올린다. */
+/* 툴바 줄 — 지금 툴바 단추 .tb 는 오른쪽 6px 바깥 여백(마지막 단추 포함 — 사이 6px)이고 칩만 8px(칩 집 오른쪽 2px 더함). 세로는 지금처럼 띠 전체(위 강조선
+   3px 포함 — 지금 선은 가상요소라 자리를 먹지 않음)의 가운데: 위 테두리 3px 아래 가운데보다 1.5px 위(위 바깥 여백 −3px — 두 앱 잼 tbprobe 넓은 창 · 390 창
+   Guide · Alarm · Print · 테마 y 12.3 · 사이 6). */
 .capa-toolbar {
   display: flex;
   gap: 6px;
@@ -1754,8 +1755,9 @@ a.capa-button {
   .capa-header-band .capa-sidebar-toggle {
     display: inline-flex;
   }
+  /* 오른쪽 끝은 넓은 창과 같은 20px(지금 툴바 — 390 창 테마 단추 오른쪽 끝 370 잼), 왼쪽만 좁힌다. */
   .capa-header-band {
-    padding: 0 10px;
+    padding: 0 20px 0 10px;
     gap: 8px;
   }
   .capa-page-tabs {
@@ -1846,9 +1848,14 @@ a.capa-button {
 }
 
 /* ---------------------------------------------------------------- 머리 칩 — 변경 칩 · 공용 공정 칩(지금 alert_center 칩) */
+/* 칩 자리 — 지금 칩은 툴바 줄 안 제 그림자 뿌리(:host inline-flex · 가운데)라 툴바 단추 높이로 늘지 않는다(제 높이 24.5 · 25px). 오른쪽
+   틈은 지금 .chip 바깥 여백 8px(툴바 사이 6px + 2px). 글꼴은 알림 칸 글꼴(--capa-font-family — 지금 :host --ac-font, 한글 글꼴)이다. */
 .capa-chip-host {
   position: relative;
   display: inline-flex;
+  align-items: center;
+  margin-right: 2px;
+  font-family: var(--capa-font-family);
 }
 .capa-chip {
   display: inline-flex;
@@ -1860,11 +1867,16 @@ a.capa-button {
   border-radius: 999px;
   background: color-mix(in srgb, var(--capa-pending-mark) 8%, var(--capa-surface));
   color: var(--capa-text);
+  font-family: var(--capa-font-family);
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
+}
+/* 칩 수 — 지금 칩 b(굵기 600 위 bolder = 900). */
+.capa-chip-count {
+  font-weight: 900;
 }
 .capa-chip:focus-visible {
   outline: 2px solid var(--capa-accent);
@@ -1919,9 +1931,12 @@ a.capa-button {
   border-radius: 50%;
   background: var(--capa-pending-mark);
 }
+/* 칩 판 — 지금 alert_center.css .panel: 머리 띠 바로 아래(화면 위 3.75rem + 4px 고정) 오른쪽 0.75rem, 높이 상한 min(72vh, 44rem) · 모서리
+   10px · 그림자 글자색 18%, 글은 알림 칸 글꼴 14px · 줄 높이 1.4. 공정 판은 칩 왼쪽 끝에 맞춰 화면 안으로 당긴 왼쪽(HeaderChips 가 단다 —
+   지금 placeUnderChip), 변경 판은 오른쪽 그대로. */
 .capa-chip-panel {
-  position: absolute;
-  inset: calc(100% + 6px) auto auto 0;
+  position: fixed;
+  inset: calc(var(--capa-header-band) + 4px) 0.75rem auto auto;
   margin: 0;
   z-index: 26;
   display: grid;
@@ -1929,14 +1944,17 @@ a.capa-button {
   width: max-content;
   min-width: 260px;
   max-width: min(420px, calc(100vw - 32px));
-  max-height: calc(100vh - var(--capa-header-band) - 24px);
+  max-height: min(72vh, 44rem);
   overflow: auto;
   padding: 10px 12px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: var(--shell-radius);
+  border-radius: 10px;
   background: var(--capa-surface);
   color: var(--capa-text);
-  box-shadow: 0 10px 28px var(--capa-nav-shadow);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--capa-text) 18%, transparent);
+  font-family: var(--capa-font-family);
+  font-size: var(--st-base-font-size);
+  line-height: 1.4;
   white-space: normal;
 }
 .capa-chip-panel:focus {
@@ -2090,6 +2108,65 @@ a.capa-button {
 .capa-chip-panel-proc .capa-chip-pacts {
   padding: 0.55rem 0.85rem 0.75rem;
   border-top: var(--capa-bar-outline-width) solid var(--capa-border);
+}
+/* 변경 판 상자(지금 alert_center.css .panel.changes — 폭 min(27rem, 100vw − 1.5rem) · 칸 사이 없음, 머리는 공정 판과 같은 .head(0.65rem
+   0.85rem 0.5rem · 아래 테두리 · 제목 0.95rem · 수 0.8rem · × 1.1rem), 묶음 머리 .cg 0.45rem 0.85rem 0.2rem · 0.75rem · 700, 줄 .cline
+   0.3rem 0.85rem · 0.8125rem · 글자 기준선 맞춤 · 사이 0.5rem, 줄 글은 본문 글자색 · 「그 화면으로」 는 0.8rem · 600 오른쪽 끝). */
+.capa-chip-panel.capa-chip-panel-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: min(27rem, calc(100vw - 1.5rem));
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+}
+.capa-chip-panel-changes .capa-chip-panel-head {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem 0.5rem;
+  border-bottom: var(--capa-bar-outline-width) solid var(--capa-border);
+}
+.capa-chip-panel-changes .capa-chip-panel-head h2 {
+  font-size: 0.95rem;
+}
+.capa-chip-panel-changes .capa-chip-panel-sum {
+  font-size: 0.8rem;
+}
+.capa-chip-panel-changes .capa-chip-panel-x {
+  padding: 0.2rem 0.35rem;
+  border-radius: 6px;
+  font-size: 1.1rem;
+}
+.capa-chip-panel-changes .capa-chip-cbody,
+.capa-chip-panel-changes .capa-chip-cgroup {
+  display: block;
+}
+.capa-chip-panel-changes .capa-chip-cg {
+  padding: 0.45rem 0.85rem 0.2rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.capa-chip-panel-changes .capa-chip-cline {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.3rem 0.85rem;
+  font-size: 0.8125rem;
+}
+.capa-chip-panel-changes .capa-chip-d {
+  flex: none;
+  align-self: center;
+}
+.capa-chip-panel-changes .capa-chip-what {
+  min-width: 0;
+  color: inherit;
+}
+.capa-chip-panel-changes .capa-chip-go {
+  margin-left: auto;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 /* 좁은 폭 — 맨 위 글 · 없는 공정 글은 점으로, 더 좁으면 낱말도 걷고, 폰 폭에서는 칩을 걷고 Alarm 단추에 주황 점만(지금 칩 규칙). */
 @media (max-width: 1399.98px) {

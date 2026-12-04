@@ -6,6 +6,7 @@
 // 판은 브라우저 안에서만 열고 닫는다. 판에는 설명 글을 두지 않는다(alarm-02 · alarm-11).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { chipOf, type ChangeItem } from '../state/changes.ts'
+import { ALERT_LANG } from './AlertCenter.tsx'
 import { fill } from './PageTabs.tsx'
 
 export const FUNNEL_PATH =
@@ -33,18 +34,34 @@ export function panelTabExit(count: number, at: number, shift: boolean): 'next' 
   return at === count - 1 ? 'next' : null
 }
 
+/** 공정 판 왼쪽(지금 alert_center placeUnderChip) — 칩 왼쪽 끝에 맞추되 화면 양 끝 12px 안으로 당긴다. 폭을 모르면 336. */
+export function underChipLeft(chipLeft: number, panelWidth: number, viewport: number): number {
+  const width = panelWidth || 336
+  return Math.round(Math.max(12, Math.min(chipLeft, viewport - width - 12)))
+}
+
 /** 칩 아래 판 — 모달이 아니다(지금 alert_center 머리 띠 판). 바깥 누름은 닫기만, Esc · × 는 닫고 칩으로 초점, 판 끝을 넘는 Tab 은
- *  판을 닫고 칩 차례로 돌아간다(마지막 칸 다음 Tab 은 브라우저 기본이 칩 다음 차례로 넘기고, 첫 칸 · 판 자체 앞 Shift+Tab 은 칩에 선다). */
+ *  판을 닫고 칩 차례로 돌아간다(마지막 칸 다음 Tab 은 브라우저 기본이 칩 다음 차례로 넘기고, 첫 칸 · 판 자체 앞 Shift+Tab 은 칩에 선다).
+ *  자리는 지금 .panel — 머리 띠 바로 아래 고정(CSS), `underChip` 이면 여는 때 칩 왼쪽 끝으로(지금 togglePanel → placeUnderChip), 아니면
+ *  오른쪽 0.75rem(변경 판). */
 function Panel(props: {
   open: boolean
   label: string
   onClose: () => void
   chip: RefObject<HTMLButtonElement | null>
   className: string
+  underChip?: boolean
   children: ReactNode
 }) {
   const panel = useRef<HTMLDialogElement>(null)
-  const { open, chip } = props
+  const { open, chip, underChip } = props
+  useLayoutEffect(() => {
+    const box = panel.current
+    const host = box?.parentElement
+    if (!open || !underChip || !box || !host) return
+    box.style.left = `${underChipLeft(host.getBoundingClientRect().left, box.offsetWidth, window.innerWidth)}px`
+    box.style.right = 'auto'
+  }, [open, underChip])
   // 닫기 손잡이는 회차마다 새 함수다 — 판 초점은 여는 때 한 번만 두므로(지금 togglePanel) 효과는 열림에만 매고 손잡이는 ref 로 읽는다.
   const onClose = useRef(props.onClose)
   useLayoutEffect(() => {
@@ -153,7 +170,8 @@ export function ProcessChip(props: { chip: ProcessChipView | null; texts: Record
     setOpen((before) => !before)
   }
   return (
-    <span className="capa-chip-host" data-key="capa-process-chip">
+    // 글자 언어 en — 지금 칩 · 판은 알림 칸(Streamlit 문서 <html lang="en">) 안이다(AlertCenter ALERT_LANG 과 같은 까닭).
+    <span className="capa-chip-host" data-key="capa-process-chip" lang={ALERT_LANG}>
       <button
         ref={button}
         type="button"
@@ -179,7 +197,14 @@ export function ProcessChip(props: { chip: ProcessChipView | null; texts: Record
           </>
         ) : null}
       </button>
-      <Panel open={open} label={fill(texts.process_panel ?? '', { n: chip.count })} onClose={() => setOpen(false)} chip={button} className="capa-chip-panel-proc">
+      <Panel
+        open={open}
+        label={fill(texts.process_panel ?? '', { n: chip.count })}
+        onClose={() => setOpen(false)}
+        chip={button}
+        className="capa-chip-panel-proc"
+        underChip
+      >
         <div className="capa-chip-panel-head">
           <h2>{fill(texts.process_panel ?? '', { n: chip.count })}</h2>
           <span className="capa-chip-panel-grow" />
@@ -298,7 +323,7 @@ export function ChangesChip(props: {
   if (!chip.count && open) setOpen(false)
   if (!chip.count) return null
   return (
-    <span className="capa-chip-host" data-key="capa-changes-chip">
+    <span className="capa-chip-host" data-key="capa-changes-chip" lang={ALERT_LANG}>
       <button
         ref={button}
         type="button"
