@@ -1139,11 +1139,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글 · 브라우저(worklog react-trial/w9-p-aes/out/hist2.json 새 앱 · worklog react-trial/w9-p-aes/out/hist3.json 지금 앱 펼침 접힘, 그림 scratchpad react-trial/w9-p-aes/scn-hist2/history-{before,after}-new.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene history) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-aes/out/ cut · proc · rows · impf · empty · brk0 · brk-pref · brk-gap · latest · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
+   "evidence": "브라우저 글 · 브라우저(worklog react-trial/w9-p-aes/out/hist2.json 새 앱 · worklog react-trial/w9-p-aes/out/hist3.json 지금 앱 펼침 접힘, 그림 scratchpad react-trial/w9-p-aes/scn-hist2/history-{before,after}-new.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene history) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-aes/out/ cut · proc · rows · impf · empty · brk0 · brk-pref · brk-gap · latest · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐) · 9차 반박 고침 지금 앱 펼침 다녀오기(worklog react-trial/w9-fx9/out/trip-a.json · trip-c.json — 도구 worklog react-trial/w9-fx9/tools/exp_trip.py)",
    "id": "test_equipment_data_workspace::test_history_filters_survive_a_trip_to_summary",
    "confidence": "중",
    "verdict": "통과",
-   "note": "9차 p-aes 장면 — 새 앱: 저장 이력 「조회 조건」 공정소분류에 「Wafer Incoming Inspection」 을 고르고 바깥 탭 Summary 에 갔다 와도 그 값이 남음(화면 값 칸 — 지금 persist_state=\"session\"). 지금 앱 같은 조작 장면은 고르기(BaseWeb 다중 고르기) 값을 도구가 넣지 못해 시험 근거(이 줄의 AppTest). 관찰: 지금 앱은 ① 을 다시 그리며 「조회 조건」 펼침이 접혀 서고 새 앱은 펼친 채(화면 값) — 숨은 화면 값을 남기는 결정(2026-12-03 아침 보드 Q1 (가))과 같은 결이라 고치지 않음 · 앞 판 메모: 부분 — 1/2 섬 · 없음: Die Attach",
+   "note": "9차 반박 고침(D2 · D6): 통과 — 새 앱 장면: 저장 이력 「조회 조건」 공정소분류에 「Wafer Incoming Inspection」 을 고르고 바깥 탭 Summary 에 다녀와도 그 값이 남음(화면 값 칸 — 지금 persist_state=\"session\"). 지금 앱 쪽 같은 조작은 고르기(BaseWeb 다중 고르기) 값을 도구가 넣지 못해 한쪽 장면 + 지금 앱 AppTest(이 줄 시험) 근거다. 펼침은 지금 앱이 접어 세운다 — 바깥 탭 Summary(p-aes hist3) · 다른 화면(w9-fx9 trip-c: 사이드바로 HOME 에 다녀오면 접힘) 두 길 모두 — 새 앱도 통합 4289ced95 로 숨으면 접힘(두 앱 같음). 다른 펼침의 다녀온 뒤 거동은 지금 앱이 자리마다 다르다(키 단 VOC 글 · 필요 단축 · 공정 상세 펼침은 남음, 키 없는 표준 목표 「예외 처리 공정」 은 접힘 — trip-a). · 앞 처분: 9차 p-aes 장면 — 새 앱: 저장 이력 「조회 조건」 공정소분류에 「Wafer Incoming Inspection」 을 고르고 바깥 탭 Summary 에 갔다 와도 그 값이 남음(화면 값 칸 — 지금 persist_state=\"session\"). 지금 앱 같은 조작 장면은 고르기(BaseWeb 다중 고르기) 값을 도구가 넣지 못해 시험 근거(이 줄의 AppTest). 관찰: 지금 앱은 ① 을 다시 그리며 「조회 조건」 펼침이 접혀 서고 새 앱은 펼친 채(화면 값) — 숨은 화면 값을 남기는 결정(2026-12-03 아침 보드 Q1 (가))과 같은 결이라 고치지 않음 · 앞 판 메모: 부분 — 1/2 섬 · 없음: Die Attach",
    "sentence": "저장 이력의 조회 조건(공정소분류·비가동유형·기간)과 조회 리비전은 보기 조건이다 — 탭 ① 은 숨은 회차에 그리지 않으므로(개편 명세 2-3) Summary 에 갔다 와도 남는 것은 `persist_state=\"session\"` 덕이다."
   },
   {
@@ -3807,7 +3807,7 @@
    "id": "test_manual_downtime_tab::test_the_month_columns_are_numbers_with_two_decimals",
    "confidence": "중",
    "verdict": "통과",
-   "note": "9차 p-aes 장면 — 새 앱 Preference 표 AVI · 26.01 칸에 1.5 를 치면 「1.50」(소수 둘째 자리 — 지금 NumberColumn format \"%.2f\", 이 줄의 AppTest). 지금 앱 같은 칸 치기는 glide 캔버스라 도구가 값을 넣지 못함(시험 근거). 달 칸 머리 「26.01」 … 두 앱 같음 · 앞 판 메모: 부분 — 1/2 섬 · 없음: %.2f",
+   "note": "9차 반박 고침(D6): 통과 — 한쪽 장면 + 지금 앱 AppTest: 새 앱 Preference 표 AVI · 26.01 칸에 1.5 를 치면 「1.50」(소수 둘째 자리 — 지금 NumberColumn format \"%.2f\" — 이 줄의 AppTest). 지금 앱 칸 치기는 glide 캔버스라 도구가 값을 넣지 못해 지금 앱 쪽은 AppTest 근거뿐이다. 달 칸 머리 「26.01」 … 는 두 앱 장면 같음. · 앞 처분: 9차 p-aes 장면 — 새 앱 Preference 표 AVI · 26.01 칸에 1.5 를 치면 「1.50」(소수 둘째 자리 — 지금 NumberColumn format \"%.2f\", 이 줄의 AppTest). 지금 앱 같은 칸 치기는 glide 캔버스라 도구가 값을 넣지 못함(시험 근거). 달 칸 머리 「26.01」 … 두 앱 같음 · 앞 판 메모: 부분 — 1/2 섬 · 없음: %.2f",
    "sentence": "(the month columns are numbers with two decimals)"
   },
   {
