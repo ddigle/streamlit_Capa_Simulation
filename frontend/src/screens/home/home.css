@@ -611,14 +611,3 @@
 [data-key^='condition_card_'] .capa-toggle input:not(:checked) + .capa-toggle-track {
   box-shadow: inset 0 0 0 1px var(--capa-text-muted);
 }
-
-/* 잠긴 조건 칸 까닭 풍선 감싼 칸 — 값 칸처럼 줄을 채운다(꺼진 단추면 Tab 을 받는다). */
-.capa-condition-tip {
-  display: flex;
-  width: 100%;
-}
-.capa-condition-tip[tabindex='0']:focus-visible {
-  outline: 2px solid var(--st-primary-color);
-  outline-offset: 2px;
-  border-radius: var(--st-button-radius);
-}

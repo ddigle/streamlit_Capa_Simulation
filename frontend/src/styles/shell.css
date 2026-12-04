@@ -614,10 +614,16 @@ a.capa-button {
   text-align: left;
   cursor: default;
 }
-/* 까닭 풍선(help)을 단 값 칸 — 지금 Streamlit 풍선 감싼 칸이 값 칸 폭 그대로(ui/Tip Tipped). */
+/* 까닭 풍선(help)을 단 값 칸 — 지금 Streamlit 풍선 감싼 칸이 값 칸 폭 그대로(ui/Tip Tipped — 사이드바 조건 패널 · HOME 화면 칸 둘이
+   함께 씀). 잠긴(꺼진) 값 칸은 감싼 칸이 Tab 을 받아(tabindex 0) 초점 윤곽을 그린다. */
 .capa-condition-tip {
   display: block;
   width: 100%;
+}
+.capa-condition-tip[tabindex='0']:focus-visible {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: 2px;
+  border-radius: var(--st-button-radius);
 }
 .capa-condition-field[data-pending] {
   box-shadow: inset 3px 0 0 var(--capa-pending-mark);
