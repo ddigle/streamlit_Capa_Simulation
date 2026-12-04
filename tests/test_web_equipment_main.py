@@ -358,6 +358,34 @@ def test_the_lifecycle_view_reads_the_period_and_cuts_at_forty_units(demo: Starl
     assert f"{S}/main.error" not in status and f"{S}/unit.counts" in status
 
 
+def test_a_value_error_while_drawing_is_the_data_error_mark_and_an_eq09_alert(
+    demo: Starlette, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 지금 equipment_explorer: 볼 내용을 그리다 난 ValueError 는 render_data_error(markdown_safe_tildes(exc),
+    # code="EQ-09", text="설비 조회 결과를 그리지 못했습니다") — 자리에는 「데이터 Error」 마크 + 둘째 칸만, 글은
+    # 사건 알림(그 회차 알림 끝 · 짧은 글 · 전문은 오류 글).
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT, data_error_note
+
+    def broken(*_args: Any, **_kwargs: Any) -> Any:
+        raise ValueError("설비 마스터 칸이 비었습니다 ~ 확인")
+
+    monkeypatch.setattr(main, "_unit_blocks", broken)
+    blocks = _blocks(demo, question="호기 현황")
+    assert blocks[f"{S}/main.data_error"] == {
+        "code": "EQ-09",
+        "mark": MARK_LABEL,
+        "next": MARK_NEXT,
+        "line": None,
+    }
+    assert f"{S}/main.error" not in blocks and f"{S}/unit.counts" not in blocks
+    last = blocks[f"{S}/main.alerts"]["items"][-1]
+    expected = data_error_note(
+        "설비 마스터 칸이 비었습니다 \\~ 확인", code="EQ-09", text=main.DATA_ERROR_TEXT
+    )
+    assert last["code"] == "EQ-09" and last["short"] == expected["short"]
+    assert last["full"] == expected["full"] and last["page"] == "가용설비 현황"
+
+
 def test_no_unit_left_says_so_instead_of_drawing(small: Starlette) -> None:
     # 남는 호기가 없는 거름(카드 칸 값이 설비 마스터에 없음). 공정은 공용 공정 값이라 이 화면에
     # 없는 공정은 걸리지 않는다(shared_process.applied — 전체 그대로).

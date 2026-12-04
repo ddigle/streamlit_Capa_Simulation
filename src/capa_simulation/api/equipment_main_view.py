@@ -50,6 +50,7 @@ from capa_simulation.api.available_equipment_view import (
     PERIOD_ERROR,
     SUMMARY,
     TITLE,
+    VIEW,
     EquipmentUnreadable,
     Opened,
     ViewError,
@@ -88,6 +89,8 @@ LIFECYCLE: Final = f"{SUMMARY}/lifecycle"
 INACTIVE: Final = f"{SUMMARY}/inactive"
 ALERTS: Final = f"{SUMMARY}/main.alerts"
 ERROR: Final = f"{SUMMARY}/main.error"
+# 「볼 내용」 을 그리다 난 ValueError 자리(지금 render_data_error — 「데이터 Error」 마크 + EQ-09 사건 알림).
+DATA_ERROR: Final = f"{SUMMARY}/main.data_error"
 ASKED: Final = f"{SUMMARY}/main.ask"
 FILTERS: Final = f"{SUMMARY}/main.filters"
 # 지금 `_render_result` 의 빈 결과 · 오류 글.
@@ -531,10 +534,32 @@ def main_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[str
         else:
             out.update(_unit_blocks(opened, ask, rows, mode))
     except ValueError as error:
-        # 지금 `render_data_error(..., code="EQ-09")` — 결과 자리에 글, 알림창에 같은 글(가정 —
-        # 표지 꼴은 화면 갈래 공용 오류 자리).
-        out[ERROR] = {"items": [f"{DATA_ERROR_TEXT} — {markdown_safe_tildes(error)}"]}
+        # 지금 `render_data_error(markdown_safe_tildes(exc), code="EQ-09", text=…)` — 결과 자리에는
+        # 「데이터 Error」 마크(글이 빈 상태 글이면 회색 한 줄 — place_html)만, 오류 글은 사건 알림 EQ-09
+        # (data_error_note — 짧은 글 「설비 조회 결과를 그리지 못했습니다」)로 그 회차 알림 끝에.
+        out.update(data_error_blocks(markdown_safe_tildes(error), notes))
     return out
+
+
+def data_error_blocks(message: str, notes: list[dict[str, Any]]) -> dict[str, Any]:
+    """`data_error_mark.render_data_error(message, code="EQ-09", text=DATA_ERROR_TEXT)` 의 새 앱 꼴 —
+    자리 덩이 `main.data_error`(마크 · 둘째 칸 글, 빈 상태 글이면 회색 한 줄)와 사건 알림 한 칸(`notes` 끝)."""
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT, data_error_note
+    from capa_simulation.page_bootstrap import empty_state
+
+    note = dict(data_error_note(message, code="EQ-09", text=DATA_ERROR_TEXT))
+    if not note.get("page"):
+        note["page"], note["href"] = TITLE, VIEW
+    notes.append(note)
+    state = empty_state(message)
+    return {
+        DATA_ERROR: {
+            "code": "EQ-09",
+            "mark": None if state is not None else MARK_LABEL,
+            "next": None if state is not None else MARK_NEXT,
+            "line": None if state is None else state.line,
+        }
+    }
 
 
 # 화면 값 묶음이 들이지 않는 무거운 모듈(Gantt 의 plotly.express 등) — 같은 잠금 안에서 한 번.

@@ -148,6 +148,32 @@ describe('SummaryMain', () => {
 })
 
 describe('MainResult', () => {
+  it('그리다 난 오류는 지금 render_data_error — 자리에는 「데이터 Error」 마크 + 둘째 칸만(글은 알림 EQ-09), 빈 상태 글이면 회색 한 줄', () => {
+    const { container } = render(
+      <MainResult
+        data={data({ [`${S}/main.data_error`]: { code: 'EQ-09', mark: '데이터 Error', next: 'Alarm 확인 필요', line: null } })}
+        question="호기 현황"
+        view="상태 분포"
+        expression="차트"
+      />,
+    )
+    const mark = screen.getByTestId('equipment_main_data_error')
+    expect(mark.getAttribute('data-code')).toBe('EQ-09')
+    expect(mark.parentElement?.querySelector('.capa-data-error-mark-next')?.textContent).toBe('Alarm 확인 필요')
+    expect(container.querySelector('.eq-error')).toBeNull()
+    cleanup()
+    render(
+      <MainResult
+        data={data({ [`${S}/main.data_error`]: { code: 'EQ-09', mark: null, next: null, line: '불러온 리비전이 없습니다' } })}
+        question="호기 현황"
+        view="상태 분포"
+        expression="차트"
+      />,
+    )
+    expect(screen.queryByTestId('equipment_main_data_error')).toBeNull()
+    expect(screen.getByText('불러온 리비전이 없습니다').className).toBe('capa-caption')
+  })
+
   it('상태 분포 — 제목 줄(제목 · 센 호기 수 + 풍선) 아래 표현이 차트면 그림, 표면 표', () => {
     const blocks = data({
       [`${S}/unit.heading`]: { items: ['#### 호기 생애주기 상태 · 2026-11-02'] },

@@ -15,6 +15,7 @@ import type { VegaPayload } from '../../charts/vegaTypes.ts'
 import { sourceText } from '../../state/draftSource.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Help } from '../../ui/controls.tsx'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { block, RECHECK_MS, SCREEN, type ExploreQuery, type ViewData } from './api.ts'
 import { headingParts } from './controls.tsx'
@@ -156,6 +157,16 @@ export function MainResult(props: { data: ViewData | undefined; question: string
       <div className="eq-error" role="alert">
         {error}
       </div>
+    )
+  }
+  // 「볼 내용」 을 그리다 난 오류 — 지금 render_data_error: 자리에는 「데이터 Error」 마크(빈 상태 글이면 회색 한 줄)만, 글은 사건
+  // 알림 EQ-09(그 회차 알림 끝 — 화면 index 가 껍데기에 넘김).
+  const dataError = block<{ code: string; mark: string | null; next: string | null; line: string | null }>(data, `${S}/main.data_error`)
+  if (dataError) {
+    return dataError.line ? (
+      <p className="capa-caption">{dataError.line}</p>
+    ) : (
+      <DataErrorMark code={dataError.code} text={dataError.mark} next={dataError.next} testId="equipment_main_data_error" />
     )
   }
   const shown = text(data, 'qual.heading') ? QUAL : text(data, 'transition.heading') ? TRANSITION : null
