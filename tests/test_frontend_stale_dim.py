@@ -68,7 +68,8 @@ def test_the_dim_is_the_streamlit_stale_opacity() -> None:
 
 
 def _streamlit_block_stale_timing() -> str | None:
-    """설치된 Streamlit 묶음에서 묶음 머리(탭 줄 · 펼침 머리)의 낡음 흐림 시간(`1s ease-in 0.5s` 꼴) — 못 찾으면 None."""
+    """설치된 Streamlit 묶음에서 묶음 머리(탭 줄 · 펼침 머리)의 낡음 흐림 시간(`1s ease-in 0.5s`
+    꼴) — 못 찾으면 None."""
     static = Path(streamlit.__file__).parent / "static" / "static" / "js"
     for path in sorted(static.glob("*.js")):
         matched = re.search(
@@ -81,11 +82,12 @@ def _streamlit_block_stale_timing() -> str | None:
 
 
 def test_group_heads_dim_slowly_like_the_streamlit_default() -> None:
-    # 지금 앱 탭 줄 · 펼침 머리는 data-stale 속성 없이 Streamlit 기본 흐림(앱 규칙 STALE_DIM_DELAY 밖)
-    # 으로 천천히 흐린다 — 새 앱 머리 표지(data-stale-slow · parts 머리)는 그 시간 그대로다.
+    # 지금 앱 탭 줄 · 펼침 머리는 data-stale 속성 없이 Streamlit 기본 흐림(앱 규칙
+    # STALE_DIM_DELAY 밖)으로 천천히 흐린다 — 새 앱 머리 표지(data-stale-slow · parts 머리)는
+    # 그 시간 그대로다.
     timing = _streamlit_block_stale_timing()
     if timing is None:
-        pytest.skip("설치된 Streamlit 묶음에서 묶음 머리 흐림 시간을 찾지 못함 — 판올림 뒤 다시 본다")
+        pytest.skip("설치된 Streamlit 묶음에서 묶음 머리 흐림 시간을 찾지 못함 — 판올림 뒤 다시")
     assert timing == "1s ease-in 0.5s"
     slow = f"animation: capa-stale-dim-slow {timing} forwards;"
     assert _rule("[data-stale-slow='true']") == slow
@@ -96,10 +98,10 @@ def test_group_heads_dim_slowly_like_the_streamlit_default() -> None:
     )
     assert _rule(heads) == slow
     # 머리 밖 맏칸은 지금 앱 낡음 흐림 그대로(0.3초 뒤 곧바로), 겹친 표지는 한 번만.
-    assert _rule("[data-stale='parts'] > :not(.capa-stale-split):not(.capa-stale-keep):not(dialog)") == (
-        f"animation: capa-stale-dim 0s linear {STALE_DIM_DELAY} forwards;"
-    )
-    assert _rule("[data-stale='parts'] > :not(.capa-stale-keep) [data-stale='true']") == "opacity: 1 !important;"
+    eldest = "[data-stale='parts'] > :not(.capa-stale-split):not(.capa-stale-keep):not(dialog)"
+    assert _rule(eldest) == f"animation: capa-stale-dim 0s linear {STALE_DIM_DELAY} forwards;"
+    nested = "[data-stale='parts'] > :not(.capa-stale-keep) [data-stale='true']"
+    assert _rule(nested) == "opacity: 1 !important;"
 
 
 def test_a_dim_inside_a_dim_is_not_dimmed_twice() -> None:
