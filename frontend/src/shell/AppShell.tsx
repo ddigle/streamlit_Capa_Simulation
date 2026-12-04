@@ -50,6 +50,7 @@ import { screenLabelOf } from '../state/processLabels.ts'
 import { LoginGate } from './LoginGate.tsx'
 import { fill, PageTabs, shortText } from './PageTabs.tsx'
 import { Placeholder } from './Placeholder.tsx'
+import { RunStatus } from './RunStatus.tsx'
 import { ScreenHost } from './ScreenHost.tsx'
 import { Sidebar } from './Sidebar.tsx'
 import { ModuleWindow, useModuleTabs, useModuleWip } from '../screens/internal_modules/ModuleBox.tsx'
@@ -486,6 +487,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
                 unread,
                 level: badgeLevel,
               }}
+              runStatus={<RunStatus active={active} />}
               processChip={<ProcessChip chip={processChip} texts={alarmTexts} onClear={() => sharedProcessStore.getState().clear()} />}
               changesChip={
                 <ChangesChip

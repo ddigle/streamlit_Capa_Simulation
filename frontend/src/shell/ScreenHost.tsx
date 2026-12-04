@@ -56,6 +56,12 @@ const SCROLL = '__scroll'
 // 질의 키 첫 칸이 화면 id 와 다른 화면 — 「다시 시도」 가 비울 뿌리(모듈 색인 ['modules', …] · Space ['space', …]).
 const QUERY_ROOTS: Readonly<Record<string, readonly string[]>> = { internal_modules: ['modules'], space_status: ['space'] }
 
+/** 그 화면 몫 질의인가 — 키에 화면 id 가 들거나(['voc', 'view', …] · 자리 상자 ['pending', 'view', <화면>]) 첫 칸이 그 화면 뿌리
+ *  (QUERY_ROOTS). 껍데기 질의(['shell', …])는 아니다. 「다시 시도」 · 회차 표지(RunStatus)가 함께 쓴다. */
+export function screenOwns(queryKey: readonly unknown[], tabKey: string): boolean {
+  return queryKey.includes(tabKey) || (QUERY_ROOTS[tabKey] ?? []).includes(String(queryKey[0]))
+}
+
 export function ScreenHost(props: { tabKey: string; label: string; active: boolean; children: ReactNode }) {
   const section = useRef<HTMLElement>(null)
   // 숨기면 <Activity> 가 ref 를 뗀다 — 그림 예산은 숨은 동안에도 칸을 봐야 해서 마지막으로 붙은 칸을 따로 쥔다(칸은 문서에 남는다).
@@ -63,11 +69,7 @@ export function ScreenHost(props: { tabKey: string; label: string; active: boole
   const client = useQueryClient()
   // 그 화면 몫 질의만 처음 꼴로 되돌린다 — 키 첫 칸이 화면 id(['voc', 'view', …])이거나 키에 화면 id 가 든 것(자리 상자
   // ['pending', 'view', <화면>]), 첫 칸이 화면 id 와 다른 화면은 그 뿌리(QUERY_ROOTS). 껍데기 질의(['shell', …])는 두다.
-  const roots = QUERY_ROOTS[props.tabKey] ?? []
-  const resetScreen = () =>
-    void client.resetQueries({
-      predicate: (query) => query.queryKey.includes(props.tabKey) || roots.includes(String(query.queryKey[0])),
-    })
+  const resetScreen = () => void client.resetQueries({ predicate: (query) => screenOwns(query.queryKey, props.tabKey) })
 
   useLayoutEffect(() => {
     if (!props.active || !section.current) return

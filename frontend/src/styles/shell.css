@@ -1848,6 +1848,79 @@ a.capa-button {
 }
 
 /* ---------------------------------------------------------------- 머리 칩 — 변경 칩 · 공용 공정 칩(지금 alert_center 칩) */
+/* 회차 표지(shell/RunStatus — 지금 Streamlit stStatusWidget 잰 값): 툴바 맨 앞 81.1 × 22.4 · 다음 칸과 틈 없음(안 상자 오른쪽 0.5rem 이 그
+   몫 — 툴바 사이 6px 를 걷음), 안 상자 왼쪽 0.5rem · 높이 1.6rem · 모서리 4px, 아이콘 1.6rem(오른쪽 −0.5rem · 글자색 60% · 기다림 손),
+   「Stop」 은 머리 단추(0.875rem · 보통 굵기 · 안쪽 0 0.5rem · 바깥 0 0.125rem · 높이 1.75rem · 모서리 8px, 앞 0.75rem). 0.2초에 서고
+   0.2초에 걷힌다. */
+.capa-run-status {
+  display: flex;
+  align-self: center;
+  margin-right: -6px;
+  color: var(--capa-text);
+  font-size: 0.875rem;
+  animation: capa-run-in 200ms ease-out;
+}
+.capa-run-status[data-phase='leaving'] {
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+@keyframes capa-run-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.capa-run-status-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.6rem;
+  margin: 0 0.5rem 0 0;
+  padding-left: 0.5rem;
+  border-radius: 4px;
+}
+.capa-run-status-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-right: -0.5rem;
+  cursor: wait;
+}
+.capa-run-status-icon svg {
+  width: 1.6rem;
+  height: 1.6rem;
+  fill: color-mix(in srgb, var(--capa-text) 60%, transparent);
+}
+.capa-run-status-stop {
+  margin-left: 0.75rem;
+  white-space: nowrap;
+}
+.capa-run-status-button {
+  height: 1.75rem;
+  margin: 0 0.125rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--capa-text);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1;
+  cursor: pointer;
+}
+.capa-run-status-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+@media print {
+  .capa-run-status {
+    display: none;
+  }
+}
 /* 칩 자리 — 지금 칩은 툴바 줄 안 제 그림자 뿌리(:host inline-flex · 가운데)라 툴바 단추 높이로 늘지 않는다(제 높이 24.5 · 25px). 오른쪽
    틈은 지금 .chip 바깥 여백 8px(툴바 사이 6px + 2px). 글꼴은 알림 칸 글꼴(--capa-font-family — 지금 :host --ac-font, 한글 글꼴)이다. */
 .capa-chip-host {

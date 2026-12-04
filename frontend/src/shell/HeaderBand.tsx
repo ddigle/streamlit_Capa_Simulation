@@ -17,6 +17,8 @@ export function HeaderBand(props: {
   lines: HeaderLines | undefined
   /** 안 읽은 수와 그 가운데 가장 무거운 단계(배지 색 — 지금 badgeOf · data-level). */
   alarm: { label: string; aria: string; unread: number; level?: string | null }
+  /** 회차 표지(맨 앞 — 지금 Streamlit 상태 표지 자리, shell/RunStatus). */
+  runStatus?: ReactNode
   /** 공용 공정 칩(맨 왼쪽) · 변경 칩(Guide 왼쪽). */
   processChip?: ReactNode
   changesChip?: ReactNode
@@ -53,6 +55,7 @@ export function HeaderBand(props: {
         </div>
       </div>
       <div className="capa-toolbar" role="toolbar">
+        {props.runStatus}
         {props.processChip}
         {props.canon ? (
           // 지금 툴바 차례 — 공정 칩 · (합성 샘플 표지) · 「정본 아님」 · 변경 칩(theme_toggle.TOOLBAR_BUTTON_ORDER).
