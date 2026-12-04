@@ -740,4 +740,7 @@
     padding-left: 0 !important;
   }
 }
-
+/* 사이드바 조건 카드 안 꺼진 토글 길 1px 윤곽(지금 sidebar_style condition_switch_off — TEXT_MUTED). */
+[data-key^='condition_card_'] .stc-toggle input:not(:checked) + .stc-toggle-track {
+  box-shadow: inset 0 0 0 1px var(--capa-text-muted);
+}

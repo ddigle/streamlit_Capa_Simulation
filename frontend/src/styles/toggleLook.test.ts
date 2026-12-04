@@ -42,8 +42,21 @@ describe('토글 한 벌 — 지금 st.toggle 잰 값', () => {
     expect(rule(shell, ":root[data-theme='dark']")['--capa-toggle-knob']).toBe('var(--st-text-color)')
   })
 
-  it.each(TOGGLES)('%s 의 토글이 한 벌 값을 쓴다', (file, track, knob, on) => {
+  it('사이드바 토글은 밝게 꺼진 길 사이드바 테두리 색 · 손잡이 사이드바 바탕, 어둡게 손잡이 글자색(지금 HOME 사이드바 잰 값)', () => {
+    const shell = read('styles/shell.css')
+    const side = rule(shell, '.capa-sidebar')
+    expect([side['--capa-toggle-off'], side['--capa-toggle-knob']]).toEqual(['var(--st-sidebar-border-color)', 'var(--st-sidebar-background-color)'])
+    expect(rule(shell, ":root[data-theme='dark'] .capa-sidebar")['--capa-toggle-knob']).toBe('var(--st-text-color)')
+  })
+
+  it.each(TOGGLES)('%s 의 토글이 한 벌 값을 쓰고, 사이드바 조건 카드 안 꺼진 길에 1px 윤곽(지금 condition_switch_off)', (file, track, knob, on) => {
     const css = read(file)
+    const tail = track.split(' ').pop() ?? ''
+    const ringRule = css
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split('}')
+      .find((chunk) => chunk.includes("[data-key^='condition_card_']") && chunk.includes(tail))
+    expect(ringRule).toContain('box-shadow: inset 0 0 0 1px var(--capa-text-muted)')
     const t = rule(css, track)
     expect([t.width, t.height, t.background]).toEqual(['var(--capa-toggle-width)', 'var(--capa-toggle-height)', 'var(--capa-toggle-off)'])
     const k = rule(css, knob)

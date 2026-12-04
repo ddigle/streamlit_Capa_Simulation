@@ -579,3 +579,7 @@
     flex: 1 0 100%;
   }
 }
+/* 사이드바 조건 카드 안 꺼진 토글 길 1px 윤곽(지금 sidebar_style condition_switch_off — TEXT_MUTED). */
+[data-key^='condition_card_'] .capa-toggle input:not(:checked) + .capa-toggle-track {
+  box-shadow: inset 0 0 0 1px var(--capa-text-muted);
+}
