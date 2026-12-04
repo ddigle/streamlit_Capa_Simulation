@@ -1580,8 +1580,8 @@ def file_names(opened: Opened) -> dict[str, str]:
 
 
 def _log_readable(opened: Opened) -> bool:
-    """누적 진척 기록을 읽을 수 있는가 — 못 읽으면 「진척 보고」 는 메뉴에 없다(지금 `_report_file` 이
-    None — 띠 자리 마크 · RS-01 이 알린다)."""
+    """누적 진척 기록을 읽을 수 있는가 — 못 읽으면 「진척 보고」 는 메뉴에 없다(지금
+    `_report_file` 이 None — 띠 자리 마크 · RS-01 이 알린다)."""
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
     from capa_simulation.persistence.equipment_cache import load_shortening_progress_log
 

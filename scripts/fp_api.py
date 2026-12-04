@@ -360,8 +360,9 @@ def file_payload(spec: fp_registry.BlockSpec, payload: Any) -> fp_core.Block:
 # 그대로 맞대려고(F1 · F3). 차례: pick → fields · picks · column_texts → item_field → records →
 # filter · drop → figure_long → join.
 _ABSENT: Final = object()
-# 봉투 `blocks` 밖 멈춘 자리 마크(`data.error` — VOC 는 글을 못 읽으면 덩이 대신 이 칸만 싣는다)를
-# 등록표가 읽는 덩이 이름. 등록 덩이만 이 이름으로 받고, 등록표 밖 자료 셈(unregistered)에는 넣지 않는다.
+# 봉투 `blocks` 밖 멈춘 자리 마크(`data.error` — VOC 는 글을 못 읽으면 덩이 대신 이 칸만
+# 싣는다)를 등록표가 읽는 덩이 이름. 등록 덩이만 이 이름으로 받고, 등록표 밖 자료
+# 셈(unregistered)에는 넣지 않는다.
 ENVELOPE_ERROR: Final = "@error"
 
 
