@@ -531,9 +531,10 @@
 .adm-editor tbody tr:last-child td {
   border-bottom: 0;
 }
+/* 고칠 수 없는 칸 글은 60% — 지금 st.data_editor disabled 칸(glide 「faded」 — 글자색 60%). */
 .adm-editor tbody td[data-locked] {
   padding: 0 8px;
-  color: var(--capa-text-muted);
+  color: color-mix(in srgb, var(--capa-text) 60%, transparent);
   white-space: nowrap;
 }
 .adm-editor tbody tr[data-picked] td {

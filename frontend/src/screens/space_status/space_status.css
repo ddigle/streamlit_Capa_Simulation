@@ -501,8 +501,9 @@
 .st-widgets .st-data-editor {
   max-height: none;
 }
+/* 고칠 수 없는 칸(동 · 층 · 대수 셋 — 지금 disabled 칸) 글은 60% — glide 「faded」(글자색 60%). */
 .st-widgets .st-data-editor td[data-locked] {
-  color: var(--st-gray-color);
+  color: color-mix(in srgb, var(--st-text-color) 60%, transparent);
 }
 .st-widgets .st-df-input {
   box-sizing: border-box;
