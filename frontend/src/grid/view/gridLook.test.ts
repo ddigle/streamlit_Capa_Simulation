@@ -130,6 +130,12 @@ describe('편집 표 칸 꼴 — 지금 그리드와 같음', () => {
     expect(rule(NEW_CSS, '.cg-root.is-editor-look.is-readonly .cg-cell')['color']).toBe(faded)
   })
 
+  it('마지막 고정 칸 오른쪽은 진한 선이다(지금 .eg-fz-last — 머리 · 본문 모두 그 칸에 붙음)', () => {
+    expect(asNew(rule(CUR_CSS, '.eg-fz-last'))['border-right']).toBe('1px solid var(--capa-border-strong)')
+    expect(rule(NEW_CSS, '.cg-frozen-last')['border-right']).toBe('var(--capa-grid-line-width) solid var(--capa-border-strong)')
+    expect(CUR_CORE_JS.match(/if \(c === S\.frozen - 1\) cell\.classList\.add\('eg-fz-last'\)/g)?.length).toBe(2)
+  })
+
   it('분류 칸(본문) 바탕은 앱 전체 잠긴 칸 한 토큰이다(지금 .eg-c.is-key — GRID_LOCK_FILL)', () => {
     const key = rule(NEW_CSS, '.cg-cell.cg-key')
     expect(key).toEqual(asNew(rule(CUR_CSS, '.eg-c.is-key')))

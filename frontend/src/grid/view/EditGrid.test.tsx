@@ -140,6 +140,16 @@ describe('편집 표 부품', () => {
     expect(look.container.querySelector('.cg-root')?.className).toBe('cg-root is-readonly is-editor-look')
   })
 
+  it('마지막 고정 칸(머리 · 본문)에 고정 칸 끝 표지를 단다 — 지금 eg-fz-last', () => {
+    const { view } = setup({ rows: 3 })
+    const frozen = [...view.container.querySelectorAll('.cg-row[aria-rowindex="2"] .cg-frozen')]
+    expect(frozen.length).toBeGreaterThan(0)
+    const last = frozen.at(-1)
+    expect(view.container.querySelectorAll('.cg-row[aria-rowindex="2"] .cg-frozen-last')).toHaveLength(1)
+    expect(last?.classList.contains('cg-frozen-last')).toBe(true)
+    expect(view.container.querySelectorAll('.cg-head .cg-frozen-last')).toHaveLength(1)
+  })
+
   it('편집기 폭은 편집 중에도 그 칸 폭이다(지금 egPlaceEditor — 넓히지 않음)', () => {
     const { view, input } = setup()
     const cell = view.container.querySelector('.cg-row[aria-rowindex="2"] .cg-cell[aria-colindex="3"]') as HTMLElement

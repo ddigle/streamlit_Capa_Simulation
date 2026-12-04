@@ -174,7 +174,7 @@ const GridRow = memo(function GridRow(props: RowProps) {
     const dirty = !isKey && store.isDirty(src, vc)
     const selected = c >= selC0 && c <= selC1
     let className = isKey ? 'cg-cell cg-key' : 'cg-cell cg-num'
-    if (c < frozen) className += ' cg-frozen'
+    if (c < frozen) className += c === frozen - 1 ? ' cg-frozen cg-frozen-last' : ' cg-frozen'
     if (dirty) className += ' is-dirty'
     if (bad) className += ' is-bad'
     if (selected) className += ' is-sel'
@@ -1242,7 +1242,7 @@ export function EditGrid(props: EditGridProps) {
     for (let c = 0; c < cols; c += 1) {
       const name = c < store.keyCount ? (store.shell.keyCols[c]?.label ?? store.shell.keyCols[c]?.name ?? '') : (store.shell.valueLabels?.[c - store.keyCount] ?? store.colName(c - store.keyCount))
       let className = c < store.keyCount ? 'cg-head-cell cg-key' : 'cg-head-cell cg-num'
-      if (c < frozen) className += ' cg-frozen'
+      if (c < frozen) className += c === frozen - 1 ? ' cg-frozen cg-frozen-last' : ' cg-frozen'
       if (c >= selC0 && c <= selC1) className += ' is-sel'
       const sorted = sort && sort.col === c ? sort.dir : null
       out.push(

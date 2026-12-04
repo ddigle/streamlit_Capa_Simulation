@@ -121,6 +121,11 @@
   z-index: 4;
 }
 
+/* 고정 칸 끝 — 마지막 고정 칸 오른쪽은 진한 선(지금 .eg-fz-last). */
+.cg-frozen-last {
+  border-right: var(--capa-grid-line-width) solid var(--capa-border-strong);
+}
+
 /* 바뀐 칸 = 칠 + 왼쪽 위 6px 세모(색만으로 말하지 않음) — 지금 그리드 .eg-c.is-changed 와 같은 꼴. 세모가 줄 모서리가 아니라 칸
    모서리에 서게 고정 칸이 아닌 칸은 제 자리를 잡는다(고정 칸은 sticky 가 이미 잡음). */
 .cg-cell.is-dirty {
