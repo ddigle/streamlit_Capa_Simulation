@@ -223,7 +223,7 @@
 .eqm-grid-table tbody td:not([data-sticky]):not(.eqm-rm-cell) {
   cursor: text;
 }
-.eqm-grid-table tbody td[data-locked] {
+.eqm-grid-table tbody td[data-locked]:not([data-sticky]):not(.eqm-rm-cell) {
   cursor: not-allowed;
 }
 /* 바뀐 칸 = 바뀐 칸 칠 + 오른쪽 위 8px 세모(지금 cells.css .emg-c.is-changed · ::after — 범용 편집 표는 왼쪽 위 6px). 고정 칸이

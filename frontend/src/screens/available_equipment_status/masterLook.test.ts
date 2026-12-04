@@ -80,7 +80,8 @@ describe('설비 마스터 표 꼴 — 지금 그리드와 같음', () => {
 
   it('고칠 수 있는 값 칸은 글 커서, 잠긴 칸은 not-allowed 다(지금 .emg-cb · .emg-c.is-locked .emg-cb)', () => {
     expect(rule(MASTER_CSS, '.eqm-grid-table tbody td:not([data-sticky]):not(.eqm-rm-cell)')['cursor']).toBe(rule(CUR_CELLS_CSS, '.emg-cb')['cursor'])
-    expect(rule(MASTER_CSS, '.eqm-grid-table tbody td[data-locked]')['cursor']).toBe(rule(CUR_CELLS_CSS, '.emg-c.is-locked .emg-cb')['cursor'])
+    // 잠긴 칸 규칙은 값 칸 글 커서 규칙과 같은 거름(:not 둘)에 data-locked 를 더해 그보다 앞선다.
+    expect(rule(MASTER_CSS, '.eqm-grid-table tbody td[data-locked]:not([data-sticky]):not(.eqm-rm-cell)')['cursor']).toBe(rule(CUR_CELLS_CSS, '.emg-c.is-locked .emg-cb')['cursor'])
     expect(rule(CUR_CELLS_CSS, '.emg-c.is-locked .emg-cb')['cursor']).toBe('not-allowed')
   })
 
