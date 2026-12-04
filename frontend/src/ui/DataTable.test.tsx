@@ -1,5 +1,5 @@
 // Purpose: 시험 — 읽기 표 도구 막대(지금 st.dataframe 막대 차례 · 빈 표 · 팝오버 안 표 · 서버 CSV 를 정렬 차례로 잇기 · 전체 화면).
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markTableCsv } from '../api/client.ts'
 import type { TableBlock } from '../api/types.ts'
@@ -287,5 +287,60 @@ describe('표 CSV 자리 바꿈(markTableCsv)', () => {
     cleanup()
     const refused = render(<DataTable screen="s" name="carried" table={{ ...TABLE, csv: false }} />)
     expect(tools(refused.container)).toEqual(['칸 보이기 · 숨기기', '찾기', '전체 화면'])
+  })
+})
+
+describe('읽기 표 풍선(지금 막대 단추 · glide 머리 풍선)', () => {
+  let clock = Date.now()
+  beforeEach(() => {
+    vi.useFakeTimers()
+    clock += 3_600_000
+    vi.setSystemTime(clock)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+  const shown = () => [...document.querySelectorAll<HTMLElement>('[role="tooltip"]')].filter((node) => !node.hidden).map((node) => node.textContent)
+  const wait = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms)
+    })
+
+  it('막대 단추는 브라우저 title 없이 공용 풍선(마우스 1초)으로 이름을 보이고, 찾기 위아래 단추는 풍선이 없다', () => {
+    const view = render(<DataTable screen="s" name="tip" table={{ ...TABLE, columns: [{ ...TABLE.columns[0]!, help: '**뜻** 글' }, TABLE.columns[1]!] }} csv={CSV} />)
+    expect(view.container.querySelectorAll('[title]')).toHaveLength(0)
+    const csv = view.getByLabelText('CSV 내려받기')
+    fireEvent.pointerEnter(csv, { pointerType: 'mouse' })
+    wait(999)
+    expect(shown()).toEqual([])
+    wait(1)
+    expect(shown()).toEqual(['CSV 내려받기'])
+    fireEvent.pointerLeave(csv, { pointerType: 'mouse' })
+    wait(400)
+    fireEvent.click(view.getByLabelText('찾기'))
+    fireEvent.change(view.container.querySelector('input.capa-table-search') as HTMLElement, { target: { value: '가' } })
+    const next = view.getByLabelText('다음 찾은 칸')
+    fireEvent.pointerEnter(next, { pointerType: 'mouse' })
+    wait(2000)
+    expect(shown()).toEqual([])
+    expect(view.container.querySelectorAll('[title]')).toHaveLength(0)
+  })
+
+  it('칸 머리 풍선은 아이콘 없이 머리 칸에 마우스를 0.6초 올리면 서고(글은 Markdown), 떠나면 곧바로 걷힌다', () => {
+    const view = render(<DataTable screen="s" name="head" table={{ ...TABLE, columns: [{ ...TABLE.columns[0]!, help: '**뜻** 글' }, TABLE.columns[1]!] }} />)
+    const head = view.container.querySelector('thead th[data-help]') as HTMLElement
+    expect(head.querySelector('.capa-icon')).toBeNull()
+    expect(head.textContent).toBe('이름')
+    fireEvent.pointerEnter(head, { pointerType: 'mouse' })
+    wait(599)
+    expect(view.container.querySelector('[data-key="s_head_head_tip"]')).toBeNull()
+    wait(1)
+    const tip = view.container.querySelector('[data-key="s_head_head_tip"]') as HTMLElement
+    expect([tip.textContent, tip.querySelector('strong')?.textContent]).toEqual(['뜻 글', '뜻'])
+    fireEvent.pointerLeave(head, { pointerType: 'mouse' })
+    expect(view.container.querySelector('[data-key="s_head_head_tip"]')).toBeNull()
+    // 읽기 도구는 머리 단추 설명으로 글을 읽는다.
+    const described = head.querySelector('button')?.getAttribute('aria-describedby') ?? ''
+    expect(document.getElementById(described)?.textContent).toBe('**뜻** 글')
   })
 })

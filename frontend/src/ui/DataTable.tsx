@@ -6,13 +6,15 @@
 // 줄이 많으면(VIRTUAL_FROM 넘음) 보이는 줄만 그린다 — 다 그리면 탭 바꿈이 느려진다(spike 3-6).
 // 칸 설정 없는 칸(auto)은 지금 glide 처럼 그려진 표 글꼴로 머리 · 표본 줄(첫 아홉 + 끝 — 튀는 값 뺌) 칸 글 폭을 재어 폭을 잡는다(웹글꼴이 실린 뒤 다시 잰다).
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query'
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type Ref } from 'react'
 import { ApiError, getJson } from '../api/client.ts'
 import type { Cell, TableBlock, TableCsv } from '../api/types.ts'
 import { alertsStore, currentPage } from '../state/alerts.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../state/screenValues.ts'
 import { Icon } from './Icon.tsx'
+import { Markdown } from './Markdown.tsx'
 import { usePopoverDismiss } from './modal.ts'
+import { TipBubble, useTip } from './Tip.tsx'
 import { barFill, columnShares, glideAutoPx, glideSampleRows, INDEX_COLUMN, indexCells, nextSort, resultLabel, rowWindow, searchHits, stepHit, visibleOrder, type Sort } from './table.ts'
 
 export const VIRTUAL_FROM = 200
@@ -75,6 +77,60 @@ const ALL_COLUMNS_LABEL = '모두 고르기'
 const INDEX_LABEL = '(index)'
 /** 칸 판과 막대 단추 사이 — 지금 판(BaseWeb 팝오버) 잰 틈(아래로 5.1 · 위로 4.8px). */
 const PICK_GAP_PX = 5
+/** 칸 머리 풍선(칸 설정 help) — 지금 glide 머리 풍선은 아이콘 없이 머리 칸에 마우스를 올리면 0.6초 뒤(잰 값 0.67초 남짓) 그 칸 위
+ *  가운데 4px 위에 선다(꼴은 Streamlit 풍선 글 상자 — 공용 풍선 .capa-tip 과 같은 바탕 · 둘레 · 그림자 · 글). */
+const HEAD_TIP_DELAY_MS = 600
+const HEAD_TIP_GAP_PX = 4
+const HEAD_TIP_EDGE_PX = 8
+
+/** 막대 단추 — 지금 막대 단추처럼 마우스를 올리면(공용 풍선 지연 — 잰 값 1.03 ~ 1.09초) 단추 위 가운데 10px 에 이름 풍선이 선다. */
+function ToolButton({
+  ref,
+  label,
+  icon,
+  dataKey,
+  expanded,
+  onClick,
+  onKeyDown,
+}: {
+  ref?: Ref<HTMLButtonElement>
+  label: string
+  icon: string
+  dataKey?: string
+  expanded?: boolean
+  onClick: () => void
+  onKeyDown?: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
+}) {
+  const tip = useTip('center')
+  const { onPointerEnter, onPointerLeave, onFocus, onBlur, onKeyDown: tipKeyDown } = tip.handlers
+  return (
+    <>
+      <button
+        ref={ref}
+        type="button"
+        className="capa-tool"
+        aria-label={label}
+        aria-expanded={expanded}
+        data-key={dataKey}
+        onPointerEnter={onPointerEnter}
+        onPointerLeave={onPointerLeave}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onClick={() => {
+          tip.hide()
+          onClick()
+        }}
+        onKeyDown={(event) => {
+          tipKeyDown(event)
+          onKeyDown?.(event)
+        }}
+      >
+        <Icon name={icon} />
+      </button>
+      <TipBubble tip={tip} text={label} />
+    </>
+  )
+}
 
 /** 칸 판 한 줄 — 지금 판처럼 체크 상자(고르면 주 색 바탕에 흰 표지, 일부만 고른 「모두 고르기」 는 가로줄)와 글. 실제 입력은 보이지
  *  않게 두고 키보드 · 읽기 도구가 쓴다. */
@@ -249,6 +305,42 @@ export function DataTable(props: {
     setPicking(false)
     pickToggle.current?.focus()
   }
+  // 칸 머리 풍선 — 지금 glide 처럼 머리 칸(아이콘 없음)에 마우스를 올리면 0.6초 뒤 그 칸 위 가운데에 선다. 떠나면 곧바로 걷힌다.
+  const [headTip, setHeadTip] = useState<{ text: string; anchor: HTMLElement } | null>(null)
+  const headTimer = useRef<number | null>(null)
+  const headBubble = useRef<HTMLSpanElement>(null)
+  const clearHeadTimer = () => {
+    if (headTimer.current !== null) window.clearTimeout(headTimer.current)
+    headTimer.current = null
+  }
+  const enterHead = (event: ReactPointerEvent<HTMLElement>, text: string) => {
+    if (event.pointerType === 'touch') return
+    clearHeadTimer()
+    const anchor = event.currentTarget
+    headTimer.current = window.setTimeout(() => setHeadTip({ text, anchor }), HEAD_TIP_DELAY_MS)
+  }
+  const leaveHead = () => {
+    clearHeadTimer()
+    setHeadTip(null)
+  }
+  useEffect(() => {
+    const timer = headTimer
+    return () => {
+      if (timer.current !== null) window.clearTimeout(timer.current)
+    }
+  }, [headTimer])
+  useLayoutEffect(() => {
+    const bubble = headBubble.current
+    if (!headTip || !bubble) return
+    const a = headTip.anchor.getBoundingClientRect()
+    const b = bubble.getBoundingClientRect()
+    const left = Math.max(HEAD_TIP_EDGE_PX, Math.min(a.left + a.width / 2 - b.width / 2, window.innerWidth - b.width - HEAD_TIP_EDGE_PX))
+    const above = a.top - HEAD_TIP_GAP_PX - b.height
+    const top = above >= HEAD_TIP_EDGE_PX ? above : a.bottom + HEAD_TIP_GAP_PX
+    bubble.style.top = `${top}px`
+    bubble.style.left = `${left}px`
+    bubble.setAttribute('data-placed', '')
+  }, [headTip])
   const [searching, setSearching] = useState(query !== '')
   const scroller = useRef<HTMLDivElement>(null)
   const tableRef = useRef<HTMLTableElement>(null)
@@ -418,10 +510,11 @@ export function DataTable(props: {
             <output className="capa-table-results" data-key={`${screen}_${name}_results`}>
               {resultLabel(hits.length)}
             </output>
-            <button type="button" className="capa-tool" aria-label={PREV_LABEL} title={PREV_LABEL} disabled={!hits.length} onClick={() => go(-1)}>
+            {/* 위아래 단추에는 풍선이 없다(지금 찾기 상자의 Previous · Next Result 도 없음 — 두 앱 잰 값). */}
+            <button type="button" className="capa-tool" aria-label={PREV_LABEL} disabled={!hits.length} onClick={() => go(-1)}>
               <Icon name="arrow_upward" />
             </button>
-            <button type="button" className="capa-tool" aria-label={NEXT_LABEL} title={NEXT_LABEL} disabled={!hits.length} onClick={() => go(1)}>
+            <button type="button" className="capa-tool" aria-label={NEXT_LABEL} disabled={!hits.length} onClick={() => go(1)}>
               <Icon name="arrow_downward" />
             </button>
           </>
@@ -429,19 +522,15 @@ export function DataTable(props: {
         {/* 지금 st.dataframe 막대 차례 — 칸 보이기 · 숨기기 · 내려받기 · 찾기 · 전체 화면. 빈 표는 전체 화면만. */}
         {!empty && table.columns.length ? (
           <span className="capa-table-pick" ref={pickBox}>
-            <button
+            <ToolButton
               ref={pickToggle}
-              type="button"
-              className="capa-tool"
-              aria-label={COLUMNS_LABEL}
-              title={COLUMNS_LABEL}
-              aria-expanded={picking}
-              data-key={`${screen}_${name}_columns`}
+              label={COLUMNS_LABEL}
+              icon="visibility"
+              expanded={picking}
+              dataKey={`${screen}_${name}_columns`}
               onClick={() => setPicking((on) => !on)}
               onKeyDown={pickEscape}
-            >
-              <Icon name="visibility" />
-            </button>
+            />
             {picking ? (
               <fieldset ref={pickMenu} className="capa-table-pick-menu" aria-label={COLUMNS_LABEL} data-key={`${screen}_${name}_columns_menu`}>
                 <div className="capa-table-pick-list">
@@ -472,33 +561,23 @@ export function DataTable(props: {
           </span>
         ) : null}
         {!empty && csv ? (
-          <button
-            type="button"
-            className="capa-tool"
-            aria-label={CSV_LABEL}
-            title={CSV_LABEL}
-            data-key={`${screen}_${name}_csv`}
+          <ToolButton
+            label={CSV_LABEL}
+            icon="download"
+            dataKey={`${screen}_${name}_csv`}
             onClick={() => void saveCsv(csv, order, table, queryClient, hiddenNames, indexShown)}
-          >
-            <Icon name="download" />
-          </button>
+          />
         ) : null}
         {empty ? null : (
-          <button type="button" className="capa-tool" aria-label={SEARCH_LABEL} title={SEARCH_LABEL} onClick={() => setSearching(true)}>
-            <Icon name="search" />
-          </button>
+          <ToolButton label={SEARCH_LABEL} icon="search" onClick={() => setSearching(true)} />
         )}
         {fullscreenOn ? (
-          <button
-            type="button"
-            className="capa-tool"
-            aria-label={full ? FULL_EXIT_LABEL : FULL_LABEL}
-            title={full ? FULL_EXIT_LABEL : FULL_LABEL}
-            data-key={`${screen}_${name}_full`}
+          <ToolButton
+            label={full ? FULL_EXIT_LABEL : FULL_LABEL}
+            icon={full ? 'fullscreen_exit' : 'fullscreen'}
+            dataKey={`${screen}_${name}_full`}
             onClick={() => setFull((on) => !on)}
-          >
-            <Icon name={full ? 'fullscreen_exit' : 'fullscreen'} />
-          </button>
+          />
         ) : null}
       </div>
       <div
@@ -546,15 +625,21 @@ export function DataTable(props: {
                     scope="col"
                     data-align={column.align}
                     data-pinned={column.pinned || undefined}
+                    data-help={column.help || undefined}
                     aria-sort={active === 'asc' ? 'ascending' : active === 'desc' ? 'descending' : 'none'}
+                    onPointerEnter={column.help ? (event) => enterHead(event, column.help ?? '') : undefined}
+                    onPointerLeave={column.help ? leaveHead : undefined}
                   >
-                    <button type="button" className="capa-th" onClick={() => setSort(nextSort(sort, index))}>
+                    <button
+                      type="button"
+                      className="capa-th"
+                      aria-describedby={column.help ? `${screen}_${name}_help_${index}` : undefined}
+                      onClick={() => {
+                        leaveHead()
+                        setSort(nextSort(sort, index))
+                      }}
+                    >
                       <span>{column.label}</span>
-                      {column.help ? (
-                        <span className="capa-th-help" title={column.help} data-help={column.help}>
-                          <Icon name="help" />
-                        </span>
-                      ) : null}
                       {active ? <Icon name={active === 'asc' ? 'arrow_upward' : 'arrow_downward'} /> : null}
                     </button>
                   </th>
@@ -613,6 +698,19 @@ export function DataTable(props: {
           </tbody>
         </table>
       </div>
+      {/* 칸 머리 풍선 글 — 읽기 도구가 머리 단추 설명으로 읽는다(보이는 풍선은 마우스를 올린 동안만). */}
+      {table.columns.map((column, index) =>
+        column.help ? (
+          <span key={column.name} id={`${screen}_${name}_help_${index}`} hidden>
+            {column.help}
+          </span>
+        ) : null,
+      )}
+      {headTip ? (
+        <span ref={headBubble} className="capa-tip" role="tooltip" data-key={`${screen}_${name}_head_tip`}>
+          <Markdown text={headTip.text} />
+        </span>
+      ) : null}
     </div>
   )
   if (!fullscreenOn) return body
