@@ -269,7 +269,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   )
 
   // 「저장 전 변경」 을 고르면 편집본 모양을 다시 받는다 — 남의 저장으로 낡은 세션이 됐으면 고칠 것 줄 · 머리 표지가 그때 선다(지금
-  // 앱은 고른 회차가 다시 그린다). 보낸 op 줄 뒤에 묻는다. 그 사이 편집본이 다시 섰으면(409 draft_moved) send 가 다시 열게 한다.
+  // 앱은 고른 회차가 다시 그린다). 보낸 op 줄 뒤에 묻는다. 그 사이 편집본이 다시 섰으면(200 draftMoved) send 가 다시 열게 한다.
   const chooseSide = useCallback(
     (next: SideName) => {
       setSide(next)
