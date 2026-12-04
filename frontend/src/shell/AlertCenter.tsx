@@ -268,12 +268,29 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
   )
 }
 
-/** Alarm 판 — 지금 alert_center 판: 머리(제목 · 안 읽음 수 · 「모두 읽음」 · 닫기), 거르기 줄(단계 · 화면 · 「닫힌 것 숨김」), 줄 목록.
+/** 판 안 탭 자리(지금 alert_center PANEL_TABBABLE). */
+const PANEL_TABBABLE = 'button:enabled, input:enabled, textarea:enabled, a[href], [tabindex="0"], select:enabled'
+
+/** 판 안 Tab 이 판 끝을 넘는가(지금 `panelTabExit`) — `count` 는 판 안 탭 자리 수, `at` 은 초점 칸 차례(-1 = 판 자체). 'next' = 마지막
+ *  칸 다음 Tab(판을 닫고 연 단추 다음 차례로), 'back' = 첫 칸 · 판 자체 앞 Shift+Tab(판을 닫고 연 단추로), null = 판 안에서 옮긴다. */
+export function panelTabExit(count: number, at: number, shift: boolean): 'next' | 'back' | null {
+  if (shift) return at <= 0 ? 'back' : null
+  if (count === 0) return 'next'
+  return at === count - 1 ? 'next' : null
+}
+
+/** Alarm 단추 — 판 밖 누름에서 빼고(누름이 판을 닫았다 다시 열지 않게) 닫을 때 초점을 돌릴 자리. */
+export const ALARM_BUTTON = '[data-key="alert_center_alarm"]'
+
+/** Alarm 판 — 지금 alert_center 판(.panel.alarms — 모달이 아닌 떠 있는 판, role dialog): 머리(제목 · 안 읽음 수 · 「모두 읽음」 글 단추 ·
+ *  「×」), 거르기 줄(단계 · 화면 · 「닫힌 것 숨김」), 줄 목록. 열면 판에 초점이 가고, 「×」 · Esc · 판 끝을 넘는 Tab 은 닫고 Alarm 단추로
+ *  초점을 돌리며, 판 밖 누름은 닫기만 한다(지금 closePanel(C, refocus)).
  *  거르기는 이 문서 동안 남는다(판을 닫았다 열어도). 판을 열 때와 열린 동안 줄이 들어올 때 거르기에 보이는 줄만 읽음으로 바꾸고
  *  (`markRead` — 거르기만 바꾼 때는 바꾸지 않는다), 머리 안 읽음 수는 판을 그린 때의 수다(지금 paintList 뒤 markRead). */
 export function AlarmPanel(props: {
   open: boolean
-  onClose: () => void
+  /** 닫기 — `refocus` 면 Alarm 단추로 초점을 돌린다(「×」 · Esc · Tab), 판 밖 누름은 거짓. */
+  onClose: (refocus: boolean) => void
   onGo: (href: string, row?: AlarmRow) => void
   levels: Record<string, string>
   texts: Record<string, string>
@@ -298,16 +315,64 @@ export function AlarmPanel(props: {
   useEffect(() => {
     if (readKey) alertsStore.getState().markRead(shownRef.current.map((row) => row.id))
   }, [readKey])
+  const panel = useRef<HTMLDialogElement>(null)
+  const closeRef = useRef(props.onClose)
+  useEffect(() => {
+    closeRef.current = props.onClose
+  })
+  const { open } = props
+  // 판 밖 누름(Alarm 단추 빼고) · Esc · 판 끝을 넘는 Tab 으로 닫는다 — 문서에 잡는다(모달이 아니다). 열면 판에 초점.
+  useEffect(() => {
+    if (!open) return
+    const onClose = (refocus: boolean) => closeRef.current(refocus)
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Element | null
+      if (!target || panel.current?.contains(target) || target.closest?.(ALARM_BUTTON)) return
+      onClose(false)
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        onClose(true)
+        return
+      }
+      if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return
+      const node = panel.current
+      if (!node || !node.contains(document.activeElement)) return
+      const stops = [...node.querySelectorAll<HTMLElement>(PANEL_TABBABLE)].filter((stop) => stop.getClientRects().length > 0)
+      const exit = panelTabExit(stops.length, stops.indexOf(document.activeElement as HTMLElement), event.shiftKey)
+      if (!exit) return
+      onClose(true)
+      // 'next' 는 막지 않아 브라우저 기본 Tab 이 Alarm 단추 다음 차례로 넘긴다.
+      if (exit === 'back') event.preventDefault()
+    }
+    document.addEventListener('pointerdown', onDown, true)
+    document.addEventListener('keydown', onKey, true)
+    panel.current?.focus({ preventScroll: true })
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true)
+      document.removeEventListener('keydown', onKey, true)
+    }
+  }, [open])
   if (!props.open) return null
   const levels = ['all', ...Object.keys(props.levels)]
   return (
-    <aside className="capa-alarm-panel" aria-label={props.texts.alarm_title} data-testid="capa-alarm-panel">
-      <header className="capa-alarm-head">
-        <strong>{props.texts.panel}</strong>
-        <span>{fill(props.texts.summary ?? '', { unread: painted.unread, total: rows.length })}</span>
+    // 모달이 아닌 대화상자(지금 .panel.alarms role dialog) — <dialog open> 은 가두지 않는다.
+    <dialog
+      open
+      ref={panel}
+      className="capa-alarm-panel"
+      tabIndex={-1}
+      aria-label={props.texts.panel}
+      data-testid="capa-alarm-panel"
+    >
+      <div className="capa-alarm-head">
+        <h2>{props.texts.panel}</h2>
+        <span className="capa-alarm-sum">{fill(props.texts.summary ?? '', { unread: painted.unread, total: rows.length })}</span>
+        <span className="capa-alarm-grow" />
         <button
           type="button"
-          className="capa-alarm-readall"
+          className="capa-alarm-link capa-alarm-readall"
           onClick={() => {
             alertsStore.getState().readAll()
             setReadTick((tick) => tick + 1)
@@ -315,10 +380,10 @@ export function AlarmPanel(props: {
         >
           {props.texts.read_all}
         </button>
-        <button type="button" className="capa-button" onClick={props.onClose}>
-          {props.texts.close}
+        <button type="button" className="capa-alarm-x" aria-label={props.texts.close} onClick={() => props.onClose(true)}>
+          ×
         </button>
-      </header>
+      </div>
       <div className="capa-alarm-filters">
         <fieldset className="capa-alarm-seg" aria-label={props.texts.level_filter}>
           {levels.map((level) => (
@@ -355,6 +420,6 @@ export function AlarmPanel(props: {
       ) : (
         <p className="capa-alarm-empty">{rows.length ? props.texts.empty : props.texts.none}</p>
       )}
-    </aside>
+    </dialog>
   )
 }

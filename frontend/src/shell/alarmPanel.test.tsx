@@ -50,8 +50,8 @@ function seed(): void {
   alertsStore.getState().ingest([event('DEMO-01', 'action', 'HOME')], { title: '', href: '' }, at(4) + 1000)
 }
 
-function panel(open = true) {
-  return <AlarmPanel open={open} onClose={() => {}} onGo={() => {}} levels={LEVELS} texts={TEXTS} />
+function panel(open = true, onClose: (refocus: boolean) => void = () => {}) {
+  return <AlarmPanel open={open} onClose={onClose} onGo={() => {}} levels={LEVELS} texts={TEXTS} />
 }
 
 const codes = (root: HTMLElement) => [...root.querySelectorAll('.capa-alarm-row')].map((row) => row.getAttribute('data-code'))
@@ -65,11 +65,21 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 describe('Alarm 판 거르기 줄 — 지금 alert_center buildAlarmPanel 과 같은 자리 · 글', () => {
-  it('머리는 제목 · 안 읽음 수 · 모두 읽음 · 닫기, 그 아래 단계 조각(전체 + 단계 넷) · 화면 고르기(모든 화면 + 줄의 화면, 새 줄 차례) · 닫힌 것 숨김', () => {
+  it('머리는 제목 · 안 읽음 수 · 빈 칸 · 모두 읽음 · 「×」(이름 「닫기」), 그 아래 단계 조각(전체 + 단계 넷) · 화면 고르기(모든 화면 + 줄의 화면, 새 줄 차례) · 닫힌 것 숨김', () => {
     seed()
     const view = render(panel())
     const head = view.container.querySelector('.capa-alarm-head')
-    expect([...(head?.children ?? [])].map((node) => node.textContent)).toEqual(['알림', '안 읽음 5 · 전체 5', '모두 읽음', '닫기'])
+    expect([...(head?.children ?? [])].map((node) => [node.tagName, node.textContent])).toEqual([
+      ['H2', '알림'],
+      ['SPAN', '안 읽음 5 · 전체 5'],
+      ['SPAN', ''],
+      ['BUTTON', '모두 읽음'],
+      ['BUTTON', '×'],
+    ])
+    expect(head?.querySelector('.capa-alarm-x')?.getAttribute('aria-label')).toBe('닫기')
+    // 판은 모달이 아닌 대화상자 — 이름은 판 제목(지금 .panel.alarms role dialog · aria-label 「알림」).
+    const section = view.getByTestId('capa-alarm-panel')
+    expect([section.tagName, section.hasAttribute('open'), section.getAttribute('aria-label'), section.tabIndex]).toEqual(['DIALOG', true, '알림', -1])
     const seg = view.container.querySelector('.capa-alarm-seg')
     expect(seg?.getAttribute('aria-label')).toBe('단계 거르기')
     expect([...(seg?.querySelectorAll('button') ?? [])].map((button) => [button.textContent, button.getAttribute('aria-pressed')])).toEqual([
@@ -170,5 +180,33 @@ describe('거르기 순수 함수 — 지금 visibleRows · paintList 의 화면
 
   it('화면 목록은 새 줄의 화면부터, 빈 화면은 뺀다', () => {
     expect(alarmPages([row('a', 1, { page: 'X' }), row('b', 2, { page: '' }), row('c', 3, { page: 'Y' }), row('d', 4, { page: 'X' })])).toEqual(['X', 'Y'])
+  })
+})
+
+describe('Alarm 판 닫기 — 지금 alert_center closePanel(C, refocus)', () => {
+  it('열면 판에 초점, 「×」 · Esc 는 초점을 돌리며 닫고 판 밖 누름은 닫기만 한다(Alarm 단추 누름은 판 밖이 아님)', () => {
+    seed()
+    const closed: boolean[] = []
+    const button = document.createElement('button')
+    button.dataset.key = 'alert_center_alarm'
+    document.body.append(button)
+    try {
+      const view = render(panel(true, (refocus) => closed.push(refocus)))
+      expect(document.activeElement).toBe(view.getByTestId('capa-alarm-panel'))
+      fireEvent.click(view.container.querySelector('.capa-alarm-x') as HTMLElement)
+      fireEvent.keyDown(document, { key: 'Escape' })
+      fireEvent.pointerDown(button)
+      fireEvent.pointerDown(view.getByTestId('capa-alarm-panel'))
+      fireEvent.pointerDown(document.body)
+      expect(closed).toEqual([true, true, false])
+    } finally {
+      button.remove()
+    }
+  })
+
+  it('판 끝을 넘는 Tab — 마지막 칸 다음 Tab · 첫 칸 앞 Shift+Tab 은 닫고 초점을 돌린다(지금 panelTabExit)', async () => {
+    const { panelTabExit } = await import('./AlertCenter.tsx')
+    expect([panelTabExit(3, 2, false), panelTabExit(3, 1, false), panelTabExit(0, -1, false)]).toEqual(['next', null, 'next'])
+    expect([panelTabExit(3, 0, true), panelTabExit(3, -1, true), panelTabExit(3, 2, true)]).toEqual(['back', 'back', null])
   })
 })

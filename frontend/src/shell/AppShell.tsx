@@ -38,7 +38,7 @@ import { PAIR_MOVED_EVENT, type PairMoved } from '../state/pairMove.ts'
 import { shownConditions } from './shownConditions.ts'
 import { createShellStore, useShell, type ShellStore, type TabKey } from '../state/shell.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
-import { AlarmPanel, AlertToasts } from './AlertCenter.tsx'
+import { ALARM_BUTTON, AlarmPanel, AlertToasts } from './AlertCenter.tsx'
 import { ConditionPopups, type ConditionSlug } from './ConditionPopups.tsx'
 import { GuideDialog, GuideSettingsTrigger } from './GuideDialog.tsx'
 import { openGuideWindow } from './guideWindow.ts'
@@ -512,7 +512,11 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
           </div>
           <AlarmPanel
             open={alarmOpen}
-            onClose={() => setAlarmOpen(false)}
+            onClose={(refocus) => {
+              setAlarmOpen(false)
+              // 「×」 · Esc · 판 끝 Tab 은 Alarm 단추로 초점을 돌린다(지금 closePanel(C, true)).
+              if (refocus) document.querySelector<HTMLElement>(ALARM_BUTTON)?.focus({ preventScroll: true })
+            }}
             // 「그 화면으로」 — 줄의 화면 주소(href)를 지금 앱 주소 그대로 탭 길로 열고, 줄이 든 안쪽 탭 · 대상까지 잇는다(대상은
             // 길 끝에서 그 화면 값 칸 goto_target 에 — 받는 화면이 한 번 쓰고 비운다, 지금 alert_center `_on_goto`).
             onGo={(href, row) => {
