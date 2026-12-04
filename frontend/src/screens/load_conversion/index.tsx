@@ -46,9 +46,11 @@ export default function LoadConversion() {
   const period = useApp((state) => state.period)
   const resolved = useApp((state) => state.resolved)
   const queryClient = useQueryClient()
-  const opened = useWorkspace(revision, resolved)
-  // 공식버전이 없어 편집본을 못 열면(404 no_official) 거절 상자가 아니라 그 장면 덩이를 받아 지금처럼 그린다(결정 9).
-  const noOfficial = opened.isError && isNoOfficial(opened.error)
+  // 껍데기 상태가 리비전 없이 섰으면(공식버전 없음) 편집본을 열지 않고 그 장면 덩이를 받아 지금처럼 그린다(결정 9 — 열기 404 가
+  // 콘솔 리소스 오류로 남지 않게). 그 사이 공식버전이 지워져 편집본 열기가 no_official 로 거절돼도 같은 장면이다.
+  const noRevision = resolved && revision === null
+  const opened = useWorkspace(revision, resolved && !noRevision)
+  const noOfficial = noRevision || (opened.isError && isNoOfficial(opened.error))
   const stopped = useNoRevisionView(period, noOfficial)
   const stoppedBlocks = noOfficial ? stopped.data?.blocks : undefined
   const [tab, setTab] = useScreenValue<TabId>(SCREEN, 'tab', 'conversion')

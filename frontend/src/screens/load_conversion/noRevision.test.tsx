@@ -1,6 +1,6 @@
 // Purpose: 생산 계획 — 공식버전이 없어 편집본을 못 열면(404 no_official) 거절 상자 대신 지금 화면처럼 탭 없이 회색 한 줄 · 조건 줄 · SC-01 알림을 세운다.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore } from '../../state/app.ts'
@@ -39,10 +39,25 @@ vi.mock('../../api/client.ts', async (load) => ({
 const { default: LoadConversion } = await import('./index.tsx')
 
 afterEach(() => {
+  cleanup()
   asked.views = []
+  vi.mocked(fetch).mockClear()
 })
 
 describe('생산 계획 공식버전 없음', () => {
+  it('falls back to the same scene when the workspace open is refused as no_official', async () => {
+    appStore.setState({ revision: 'r-gone', period: [202501, 203012], resolved: true })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <LoadConversion />
+      </QueryClientProvider>,
+    )
+    await waitFor(() => expect(container.querySelector('.capa-empty-line')?.textContent).toBe('공식버전 없음'))
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('.capa-data-error')).toBeNull()
+  })
+
   it('is the reason the workspace did not open', async () => {
     const { isNoOfficial } = await import('./api.ts')
     expect(isNoOfficial(new PlanApiError(404, 'no_official', 'x'))).toBe(true)
@@ -60,11 +75,13 @@ describe('생산 계획 공식버전 없음', () => {
         <LoadConversion />
       </QueryClientProvider>,
     )
-    await waitFor(() => expect(screen.getByText('공식버전 없음')).toBeTruthy())
+    await waitFor(() => expect(container.querySelector('.capa-empty-line')).not.toBeNull())
     expect(container.querySelector('.capa-empty-line')?.textContent).toBe('공식버전 없음')
     expect(container.querySelector('.capa-data-error')).toBeNull()
     expect(container.querySelector('[role=tablist]')).toBeNull()
     expect(asked.views).toEqual(['/views/load-conversion?from=202501&to=203012'])
+    // 껍데기 상태가 리비전 없이 섰으면 편집본을 열지 않는다(404 콘솔 리소스 오류 없음).
+    expect(fetch).not.toHaveBeenCalled()
     expect(noteConditions).toHaveBeenCalledWith('load_conversion', expect.objectContaining({ items: ['올라온 리비전 없음', '선택 · 25.01–30.12'] }))
     expect(ingest).toHaveBeenCalledWith([expect.objectContaining({ code: 'SC-01' })], { title: '생산 계획', href: 'load_conversion' })
     expect(container.querySelector('h1')?.textContent).toBe('생산 계획')

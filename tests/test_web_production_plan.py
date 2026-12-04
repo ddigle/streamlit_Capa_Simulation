@@ -73,8 +73,8 @@ def test_the_tab_labels_match_the_screen_tabs() -> None:
 
 
 def test_the_context_stop_prefix_is_the_screen_file_text() -> None:
-    """머리 문맥을 못 연 회차의 글 머리(`CONTEXT_STOP_PREFIX`)는 화면 파일의 `load_page_context` 멈춤
-    `render_data_error(f"…{bootstrap_error_message(exc)}", code="ST-20")` 의 앞 글과 같다."""
+    """머리 문맥을 못 연 회차의 글 머리(`CONTEXT_STOP_PREFIX`)는 화면 파일의 `load_page_context`
+    멈춤 `render_data_error(f"…{bootstrap_error_message(exc)}", code="ST-20")` 의 앞 글과 같다."""
     tree = ast.parse(PAGE.read_text(encoding="utf-8"))
     heads = [
         node.values[0].value

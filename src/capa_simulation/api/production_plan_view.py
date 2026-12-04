@@ -793,10 +793,10 @@ def no_revision_blocks(selected: tuple[int, int]) -> dict[str, Any]:
     """불러온 리비전이 없는 장면(공식버전 없음) — 지금 화면과 같은 차례 · 같은 글(결정 9).
 
     화면 파일은 머리 · 가이드 뒤 `load_page_context` 가 `NoActiveRevision` 으로 멈추면 그 글에
-    `CONTEXT_STOP_PREFIX` 를 붙여 `render_data_error(..., code="ST-20")` 로 그리고 멈춘다 — 탭 · 카드
-    없이 자리에는 빈 상태 회색 한 줄(「공식버전 없음」 등 — `empty_state`), 알림은 `data_error_note`
-    가 고른 상태 알림 `SC-01` 이다. 조건 줄은 「올라온 리비전 없음」 · 조회기간은 고른 값
-    그대로(「선택 · …」)."""
+    `CONTEXT_STOP_PREFIX` 를 붙여 `render_data_error(..., code="ST-20")` 로 그리고 멈춘다 — 탭 ·
+    카드 없이 자리에는 빈 상태 회색 한 줄(「공식버전 없음」 등 — `empty_state`), 알림은
+    `data_error_note` 가 고른 상태 알림 `SC-01` 이다. 조건 줄은 「올라온 리비전 없음」 · 조회기간은
+    고른 값 그대로(「선택 · …」)."""
     from capa_simulation.api.shell_status import conditions
     from capa_simulation.io.reference_cache import NO_OFFICIAL_MESSAGE, NoActiveRevision
     from capa_simulation.page_bootstrap import bootstrap_error_message

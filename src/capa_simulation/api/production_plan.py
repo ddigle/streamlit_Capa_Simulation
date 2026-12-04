@@ -297,7 +297,8 @@ def _no_revision_view(query: Mapping[str, str]) -> dict[str, Any]:
 
 def conversion_route(request: Request) -> JSONResponse:
     """GET /views/load-conversion — 환산 탭 덩이(제목 · 조건 · 카드 · 월 표 그림 쌍 · ST-05).
-    공식버전이 없으면 200 과 함께 「불러온 리비전 없음」 장면 덩이(제목 · 조건 · 회색 줄 · SC-01)."""
+    공식버전이 없으면 200 과 함께 「불러온 리비전 없음」 장면 덩이(제목 · 조건 · 회색 줄 ·
+    SC-01)."""
     from capa_simulation.api import calc_entry
 
     try:
