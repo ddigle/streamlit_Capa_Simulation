@@ -287,6 +287,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  /* 막대 ↔ 표 6px(뿌리 칸 사이 4 + 2 — 지금 범용 그리드 작업 줄 아래 끝 ↔ 표 윗선, 10차 잰 값: 생산 계획 186.5 → 192.5). */
+  margin-bottom: 2px;
   min-height: 32px;
   justify-content: var(--cg-toolbar-justify, flex-start);
   padding-left: var(--cg-toolbar-reserve, 0);
