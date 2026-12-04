@@ -318,7 +318,7 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "같은 함수 · 9차 p-admin-scen: 두 앱 장면(검사 전 저장본 — 「산출 결과 › 확보율」 사용자지정 공정 값이 대소문자만 다른 두 줄, 도구 prep_order_db.py broken · worklog react-trial/w9-p-admin-scen/out/admin-broken-clean.json): 「라인 그룹」 줄이 원본 이름 차례(AVI · Acoustic … · Wafer Sorter · X-Ray — 새 앱은 같은 차례의 표시명) · 「데이터 Error」 마크 0 · AD-07 없음 두 앱 같음. 지원하지 않는 정렬방식 갈래는 저장소 초기화 검증에 걸려 두 앱 모두 기동 실패 판(지금 「데이터를 열 수 없습니다」 · 새 서버 500 — 장면 밖)",
+   "evidence": "같은 함수 · 9차 p-admin-scen: 두 앱 장면(검사 전 저장본 — 「산출 결과 › 확보율」 사용자지정 공정 값이 대소문자만 다른 두 줄, 도구 prep_order_db.py broken · worklog react-trial/w9-p-admin-scen/out/admin-broken-clean.json): 「라인 그룹」 줄이 원본 이름 차례(AVI · Acoustic … · Wafer Sorter · X-Ray — 새 앱은 같은 차례의 표시명) · 「데이터 Error」 마크 0 · AD-07 없음 두 앱 같음. 지원하지 않는 정렬방식 갈래는 저장소 초기화 검증에 걸려 두 앱 모두 기동 실패 판(지금 「데이터를 열 수 없습니다」 · 새 서버 500 — 장면 밖) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-admin-scen/out/ admin-broken · admin-empty · admin-empty-nd · admin-clash · clashfix · clashfix-save0 · clashfix-last · notice-after · clear9n · clear9 · clear56 · clear56nd · clear9nd · blocked · blocked-nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_admin_area_page::test_a_broken_display_order_leaves_the_process_group_rows_in_name_order",
    "confidence": "중",
    "verdict": "통과",
@@ -498,7 +498,7 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "같은 함수 · 9차 p-admin-scen: 두 앱 장면(공식버전 없는 저장소 — 시드가 아닌 합성 시나리오 하나 · 발행 없음 = 지금 ensure_initial_scenario existing_without_official, 도구 prep_nopub_db.py · worklog react-trial/w9-p-admin-scen/out/admin-empty-s5.json · 390 어둠 admin-empty-nd-s5.json): 멈추지 않고 탭 일곱(Proc Rename … 공지) 같음 · Proc Rename 「공용 버전 없음 · 아직 지정한 표시명이 없습니다」 · 보유 공정 팝오버 없음 · 「활성 시나리오가 없습니다」 안내 없음 · 콘솔 0",
+   "evidence": "같은 함수 · 9차 p-admin-scen: 두 앱 장면(공식버전 없는 저장소 — 시드가 아닌 합성 시나리오 하나 · 발행 없음 = 지금 ensure_initial_scenario existing_without_official, 도구 prep_nopub_db.py · worklog react-trial/w9-p-admin-scen/out/admin-empty-s5.json · 390 어둠 admin-empty-nd-s5.json): 멈추지 않고 탭 일곱(Proc Rename … 공지) 같음 · Proc Rename 「공용 버전 없음 · 아직 지정한 표시명이 없습니다」 · 보유 공정 팝오버 없음 · 「활성 시나리오가 없습니다」 안내 없음 · 콘솔 0 · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-admin-scen/out/ admin-broken · admin-empty · admin-empty-nd · admin-clash · clashfix · clashfix-save0 · clashfix-last · notice-after · clear9n · clear9 · clear56 · clear56nd · clear9nd · blocked · blocked-nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_admin_area_page::test_admin_area_renders_without_an_active_scenario",
    "confidence": "상",
    "verdict": "통과",
@@ -660,7 +660,7 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "같은 함수 · 9차 p-admin-scen: 두 앱 장면(worklog react-trial/w9-p-admin-scen/out/admin-empty-s5.json group): 「라인 그룹」 탭은 제목 줄 캡션과 「활성 시나리오의 보유 공정이 없어 입력할 칸이 없습니다.」 뿐 — 표 · 「라인 그룹 저장」 없음 두 앱 같음(390 어둠 admin-empty-nd-s5.json 같음)",
+   "evidence": "같은 함수 · 9차 p-admin-scen: 두 앱 장면(worklog react-trial/w9-p-admin-scen/out/admin-empty-s5.json group): 「라인 그룹」 탭은 제목 줄 캡션과 「활성 시나리오의 보유 공정이 없어 입력할 칸이 없습니다.」 뿐 — 표 · 「라인 그룹 저장」 없음 두 앱 같음(390 어둠 admin-empty-nd-s5.json 같음) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-admin-scen/out/ admin-broken · admin-empty · admin-empty-nd · admin-clash · clashfix · clashfix-save0 · clashfix-last · notice-after · clear9n · clear9 · clear56 · clear56nd · clear9nd · blocked · blocked-nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_admin_area_page::test_the_process_group_tab_without_an_active_scenario_has_only_its_caption",
    "confidence": "상",
    "verdict": "통과",
@@ -1650,7 +1650,7 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "지문 · 9차 p-admin-scen: 두 앱 장면(검사 전 저장본 — 「부하량 › 계획」 · 「부하량 › 환산」 에 WF 구분 사용자지정 Top · TOP, 도구 prep_order_db.py clash · worklog react-trial/w9-p-admin-scen/out/admin-clash-s2.json · clashfix-save0-clean.json · 390 어둠 admin-clash-nd-s5.json): 탭이 열리고 내려받기 서고 자리에는 경고 없음 · AD-05 알림창 짧은 글 「표시순서 분류값 2건이 대소문자 · 공백만 달라 겹칩니다 — …」 · Alarm 전문 「고칠 범위: 부하량 › 계획, 부하량 › 환산. 범위마다 따로 고칠 수 있습니다 …」 두 앱 같음, 고치지 않고 저장하면 막히고 그 자리에 「… 부하량 › 환산 › WF 구분: Top · TOP」(아이콘 없는 경고 상자 · 겹친 값 줄 안 코드) 두 앱 같음(고치기 전 새 앱은 error 아이콘 · 백틱 글자 — 고침 ff50a6b37)",
+   "evidence": "지문 · 9차 p-admin-scen: 두 앱 장면(검사 전 저장본 — 「부하량 › 계획」 · 「부하량 › 환산」 에 WF 구분 사용자지정 Top · TOP, 도구 prep_order_db.py clash · worklog react-trial/w9-p-admin-scen/out/admin-clash-s2.json · clashfix-save0-clean.json · 390 어둠 admin-clash-nd-s5.json): 탭이 열리고 내려받기 서고 자리에는 경고 없음 · AD-05 알림창 짧은 글 「표시순서 분류값 2건이 대소문자 · 공백만 달라 겹칩니다 — …」 · Alarm 전문 「고칠 범위: 부하량 › 계획, 부하량 › 환산. 범위마다 따로 고칠 수 있습니다 …」 두 앱 같음, 고치지 않고 저장하면 막히고 그 자리에 「… 부하량 › 환산 › WF 구분: Top · TOP」(아이콘 없는 경고 상자 · 겹친 값 줄 안 코드) 두 앱 같음(고치기 전 새 앱은 error 아이콘 · 백틱 글자 — 고침 ff50a6b37) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-admin-scen/out/ admin-broken · admin-empty · admin-empty-nd · admin-clash · clashfix · clashfix-save0 · clashfix-last · notice-after · clear9n · clear9 · clear56 · clear56nd · clear9nd · blocked · blocked-nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_display_order_management::test_a_stored_case_clash_opens_the_tab_with_a_warning",
    "confidence": "상",
    "verdict": "통과",
@@ -1704,7 +1704,7 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "지문 · 9차 p-admin-scen: 두 앱 장면(한 범위 겹침 저장본 — 「부하량 › 계획」 WF 구분 Top · TOP, 도구 prep_order_db.py clash1 · worklog react-trial/w9-p-admin-scen/out/clashfix-last.json): 직접 편집으로 마지막 겹침을 고쳐 저장 → 저장됨(지금 앱 공용 버전 v3 · 알림창 「표시순서를 모든 시나리오의 공용 설정으로 저장했습니다.」, 새 앱 AD-05 해소 표지) · 저장 단추(지금 332,215 · 새 앱 318,214) · 편집표(332,264 · 318,263) 자리가 고치기 전과 같음 두 앱 같음(두 범위 겹침에서 차례로 고친 새 앱 장면 clashfix-fix-new.json 도 같음)",
+   "evidence": "지문 · 9차 p-admin-scen: 두 앱 장면(한 범위 겹침 저장본 — 「부하량 › 계획」 WF 구분 Top · TOP, 도구 prep_order_db.py clash1 · worklog react-trial/w9-p-admin-scen/out/clashfix-last.json): 직접 편집으로 마지막 겹침을 고쳐 저장 → 저장됨(지금 앱 공용 버전 v3 · 알림창 「표시순서를 모든 시나리오의 공용 설정으로 저장했습니다.」, 새 앱 AD-05 해소 표지) · 저장 단추(지금 332,215 · 새 앱 318,214) · 편집표(332,264 · 318,263) 자리가 고치기 전과 같음 두 앱 같음(두 범위 겹침에서 차례로 고친 새 앱 장면 clashfix-fix-new.json 도 같음) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-admin-scen/out/ admin-broken · admin-empty · admin-empty-nd · admin-clash · clashfix · clashfix-save0 · clashfix-last · notice-after · clear9n · clear9 · clear56 · clear56nd · clear9nd · blocked · blocked-nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_display_order_management::test_fixing_the_last_clash_moves_no_editor",
    "confidence": "상",
    "verdict": "통과",
@@ -1722,7 +1722,7 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "지문 · 9차 p-admin-scen: 두 앱 장면(db-clash · 직접 편집으로 한 범위의 둘째 줄 분류값 TOP → Mid 를 고쳐 저장, worklog react-trial/w9-p-admin-scen/out/clashfix-fix-s6c.json(지금 앱 — 계획을 고침) · clashfix-fix-cur.json(지금 앱 — 환산을 고침) · clashfix-fix-new.json(새 앱)): 다른 범위의 겹침이 남아도 저장되고 AD-05 전문의 고칠 범위가 남은 범위 하나(「고칠 범위: 부하량 › 계획」)로 줄어듦 두 앱 같음",
+   "evidence": "지문 · 9차 p-admin-scen: 두 앱 장면(db-clash · 직접 편집으로 한 범위의 둘째 줄 분류값 TOP → Mid 를 고쳐 저장, worklog react-trial/w9-p-admin-scen/out/clashfix-fix-s6c.json(지금 앱 — 계획을 고침) · clashfix-fix-cur.json(지금 앱 — 환산을 고침) · clashfix-fix-new.json(새 앱)): 다른 범위의 겹침이 남아도 저장되고 AD-05 전문의 고칠 범위가 남은 범위 하나(「고칠 범위: 부하량 › 계획」)로 줄어듦 두 앱 같음 · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-admin-scen/out/ admin-broken · admin-empty · admin-empty-nd · admin-clash · clashfix · clashfix-save0 · clashfix-last · notice-after · clear9n · clear9 · clear56 · clear56nd · clear9nd · blocked · blocked-nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_display_order_management::test_the_direct_editor_fixes_one_clashing_scope_while_another_remains",
    "confidence": "상",
    "verdict": "통과",
@@ -2829,7 +2829,7 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "브라우저 · 9차 p-admin-scen: 두 앱 같은 시계 장면(worklog react-trial/w9-p-admin-scen/out/notice-after.json c): 10:00 에 연 칸 11:00 → 14:00 회차(지금 앱 안쪽 탭 오가기 · 새 앱 묶음을 다시 받는 때 — 30초 뒤 화면 다녀옴) 뒤 15:00 → 12:30 을 고르고 14:20 회차 뒤 12:30 그대로 → 확인 「끝 내일 12:30」 · 카드 「… 12-05 12:30 까지」 두 앱 같음. 서버 시험 test_a_chosen_end_is_kept_even_when_it_has_passed · vitest noticeSeed.test.ts · 고침 d50b52e83",
+   "evidence": "브라우저 · 9차 p-admin-scen: 두 앱 같은 시계 장면(worklog react-trial/w9-p-admin-scen/out/notice-after.json c): 10:00 에 연 칸 11:00 → 14:00 회차(지금 앱 안쪽 탭 오가기 · 새 앱 묶음을 다시 받는 때 — 30초 뒤 화면 다녀옴) 뒤 15:00 → 12:30 을 고르고 14:20 회차 뒤 12:30 그대로 → 확인 「끝 내일 12:30」 · 카드 「… 12-05 12:30 까지」 두 앱 같음. 서버 시험 test_a_chosen_end_is_kept_even_when_it_has_passed · vitest noticeSeed.test.ts · 고침 d50b52e83 · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-admin-scen/out/ admin-broken · admin-empty · admin-empty-nd · admin-clash · clashfix · clashfix-save0 · clashfix-last · notice-after · clear9n · clear9 · clear56 · clear56nd · clear9nd · blocked · blocked-nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_notice_admin::test_a_passed_default_is_renewed_before_the_tab_draws_but_a_chosen_end_is_kept",
    "confidence": "상",
    "verdict": "통과",
@@ -2856,7 +2856,7 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "브라우저 · 9차 p-admin-scen: 두 앱 같은 시계 장면(worklog react-trial/w9-p-admin-scen/out/notice-after.json b): 14:00 에 칸 16:30 · 글 · 보내기 → 14:05 에 확인 보내기 → 카드 「… 16:30 까지」 · 글 상자 빔 · 칸 15:10 두 앱 같음. 서버 시험 test_web_admin_area::test_after_a_send_the_end_goes_back_to_a_fresh_default(보냄 답 fresh) · 고침 d50b52e83",
+   "evidence": "브라우저 · 9차 p-admin-scen: 두 앱 같은 시계 장면(worklog react-trial/w9-p-admin-scen/out/notice-after.json b): 14:00 에 칸 16:30 · 글 · 보내기 → 14:05 에 확인 보내기 → 카드 「… 16:30 까지」 · 글 상자 빔 · 칸 15:10 두 앱 같음. 서버 시험 test_web_admin_area::test_after_a_send_the_end_goes_back_to_a_fresh_default(보냄 답 fresh) · 고침 d50b52e83 · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-admin-scen/out/ admin-broken · admin-empty · admin-empty-nd · admin-clash · clashfix · clashfix-save0 · clashfix-last · notice-after · clear9n · clear9 · clear56 · clear56nd · clear9nd · blocked · blocked-nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_notice_admin::test_after_a_send_the_end_goes_back_to_a_fresh_default",
    "confidence": "상",
    "verdict": "통과",
@@ -2874,7 +2874,7 @@
   },
   {
    "owner": "admin_area",
-   "evidence": "브라우저 · 9차 p-admin-scen: 두 앱 같은 시계 장면(worklog react-trial/w9-p-admin-scen/out/notice-after.json · notice-after-new.json — 도구 clock_shim 이 두 앱 notice_board.now_kst 를 파일 시각으로): 10:00 에 연 칸 11:00 → 14:00 에 글만 적고 보내기 → 확인 줄 「끝 15:00」 · 칸 15:00 → 카드 「… 15:00 까지」 두 앱 같음(고치기 전 새 앱 「12-05 11:00 까지」 — notice-before.json). 서버 시험 test_web_admin_area::test_an_untouched_default_end_that_has_passed_moves_to_a_new_default_on_check · 고침 d50b52e83",
+   "evidence": "브라우저 · 9차 p-admin-scen: 두 앱 같은 시계 장면(worklog react-trial/w9-p-admin-scen/out/notice-after.json · notice-after-new.json — 도구 clock_shim 이 두 앱 notice_board.now_kst 를 파일 시각으로): 10:00 에 연 칸 11:00 → 14:00 에 글만 적고 보내기 → 확인 줄 「끝 15:00」 · 칸 15:00 → 카드 「… 15:00 까지」 두 앱 같음(고치기 전 새 앱 「12-05 11:00 까지」 — notice-before.json). 서버 시험 test_web_admin_area::test_an_untouched_default_end_that_has_passed_moves_to_a_new_default_on_check · 고침 d50b52e83 · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-admin-scen/out/ admin-broken · admin-empty · admin-empty-nd · admin-clash · clashfix · clashfix-save0 · clashfix-last · notice-after · clear9n · clear9 · clear56 · clear56nd · clear9nd · blocked · blocked-nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_notice_admin::test_an_untouched_default_end_that_has_passed_moves_to_a_new_default_on_send",
    "confidence": "상",
    "verdict": "통과",

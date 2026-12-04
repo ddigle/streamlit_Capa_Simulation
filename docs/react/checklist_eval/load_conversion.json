@@ -45,7 +45,7 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "서버 시험 · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/o5-plan.json 고침 앞 새 앱 DEMO-H8A 첫 줄 ↔ 지금 앱 DEMO-E4 · worklog react-trial/w9-p-misc/out/o6-plan.json 고침 뒤 두 앱 DEMO-E4 첫 줄 · DEMO-H8A 고친 칸)",
+   "evidence": "서버 시험 · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/o5-plan.json 고침 앞 새 앱 DEMO-H8A 첫 줄 ↔ 지금 앱 DEMO-E4 · worklog react-trial/w9-p-misc/out/o6-plan.json 고침 뒤 두 앱 DEMO-E4 첫 줄 · DEMO-H8A 고친 칸) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-misc/out/ cum6 · cs3 · cs3nd · hx6 · hx6nd · o3-ref_own · o3-ref_day · o6-plan · o6-ref_eff · goto1 · rs2 · rs2s · rs5 · sc2 -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_editor_row_order_guard::test_a_plan_grid_draft_lands_on_its_product_whether_or_not_the_order_changes",
    "confidence": "하",
    "verdict": "통과",
@@ -117,7 +117,7 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "서버 시험 · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/o6-plan.json — PKG PLAN 첫 값 555 → 제품정보 차례 뒤집음 → 돌아옴: 두 앱 칩 「변경 1 · 생산 계획 적용 전」 그대로 · DEMO-E4 첫 줄 · DEMO-H8A 줄 고친 칸 · 알림 0; 고침 앞 worklog react-trial/w9-p-misc/out/o5-plan.json 칩 같음 · 새 앱 표만 옛 차례) · 서버 시험 tests/test_web_production_plan.py::test_a_display_order_change_reaches_the_open_workspace_and_its_grid",
+   "evidence": "서버 시험 · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/o6-plan.json — PKG PLAN 첫 값 555 → 제품정보 차례 뒤집음 → 돌아옴: 두 앱 칩 「변경 1 · 생산 계획 적용 전」 그대로 · DEMO-E4 첫 줄 · DEMO-H8A 줄 고친 칸 · 알림 0; 고침 앞 worklog react-trial/w9-p-misc/out/o5-plan.json 칩 같음 · 새 앱 표만 옛 차례) · 서버 시험 tests/test_web_production_plan.py::test_a_display_order_change_reaches_the_open_workspace_and_its_grid · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-misc/out/ cum6 · cs3 · cs3nd · hx6 · hx6nd · o3-ref_own · o3-ref_day · o6-plan · o6-ref_eff · goto1 · rs2 · rs2s · rs5 · sc2 -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_editor_row_order_guard::test_the_head_keeps_counting_a_plan_draft_across_an_order_change",
    "confidence": "하",
    "verdict": "통과",
@@ -1324,7 +1324,7 @@
   },
   {
    "owner": "load_conversion",
-   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch) · 9차 p-misc 새 앱 장면(worklog react-trial/w9-p-misc/out/goto1.json — Alarm 판에 소요대수 경고 꼴 대상 줄(시나리오 · r1)을 싣고 「그 화면으로」: 「점검」 · 「Capa 시나리오」 · r1 고름 · 손으로 r2 → 같은 줄 다시 r1, 콘솔 0). 지금 앱은 대상 줄을 세션 밖에서 싣는 길이 없어 그 AppTest(이 줄 시험) 그대로 · 시나리오 관리 처분 기록 같은 줄 통과(3차 r3d)",
+   "evidence": "부품 시험(vitest — shell/shellMarks · state/sharedProcess · state/goto · api/writeWatch) · 9차 p-misc 새 앱 장면(worklog react-trial/w9-p-misc/out/goto1.json — Alarm 판에 소요대수 경고 꼴 대상 줄(시나리오 · r1)을 싣고 「그 화면으로」: 「점검」 · 「Capa 시나리오」 · r1 고름 · 손으로 r2 → 같은 줄 다시 r1, 콘솔 0). 지금 앱은 대상 줄을 세션 밖에서 싣는 길이 없어 그 AppTest(이 줄 시험) 그대로 · 시나리오 관리 처분 기록 같은 줄 통과(3차 r3d) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-misc/out/ cum6 · cs3 · cs3nd · hx6 · hx6nd · o3-ref_own · o3-ref_day · o6-plan · o6-ref_eff · goto1 · rs2 · rs2s · rs5 · sc2 -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐 · goto1-i9: 「그 화면으로」 가 그 리비전 · 손으로 고른 뒤 r2 두 판정 같음, 셋째(같은 화면에서 같은 줄 다시 누름)는 지금 앱처럼 「그 화면으로」 가 서지 않아(지금 alert_center.js showsGo = AlertCenter.tsx showsGo — href ≠ 지금 화면 또는 탭) 도구가 멈춤 — 9차 g-alert 가 지금 규칙으로 맞춘 몫)",
    "id": "test_scenario_input_check::test_a_pressed_target_is_picked_when_the_check_side_shows",
    "confidence": "중",
    "verdict": "통과",

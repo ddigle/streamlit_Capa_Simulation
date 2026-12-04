@@ -1984,7 +1984,7 @@
   },
   {
    "owner": "_shared",
-   "evidence": "서버 시험(tests/test_web_required_shortening.py) · 브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes) · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/cum6.json · cum3.json · cum5.json — 고침 앞 cum2.json 새 앱만 팝오버 닫힘)",
+   "evidence": "서버 시험(tests/test_web_required_shortening.py) · 브라우저(rs-shortening browse_check · browse_check2 — w3-quality lanes) · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/cum6.json · cum3.json · cum5.json — 고침 앞 cum2.json 새 앱만 팝오버 닫힘) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-misc/out/ cum6 · cs3 · cs3nd · hx6 · hx6nd · o3-ref_own · o3-ref_day · o6-plan · o6-ref_eff · goto1 · rs2 · rs2s · rs5 · sc2 -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_shortening_cumulative_page::test_applying_processes_keeps_the_basis_the_comparison_and_the_strip",
    "confidence": null,
    "verdict": "통과",

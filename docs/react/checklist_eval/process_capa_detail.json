@@ -740,7 +740,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "코드(shell/navigate · AppShell onPop) · 부품 시험(state/shell.test.ts · shell/tabLimit.test.ts) · 9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows3.json tablimit · rows-base.json — 탭 10개에서 HOME 칸(Wafer Saw · 26.11) 누름: 지금 앱 history 12 → 12 · 주소 / 그대로, 새 앱 고침 뒤 12 → 12 · 주소 / · TAB-01 알림창 · 뒤로가기 /execution_management. 고침 앞 새 앱 12 → 13 · 뒤로가기가 / 에 갇힘)",
+   "evidence": "코드(shell/navigate · AppShell onPop) · 부품 시험(state/shell.test.ts · shell/tabLimit.test.ts) · 9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows3.json tablimit · rows-base.json — 탭 10개에서 HOME 칸(Wafer Saw · 26.11) 누름: 지금 앱 history 12 → 12 · 주소 / 그대로, 새 앱 고침 뒤 12 → 12 · 주소 / · TAB-01 알림창 · 뒤로가기 /execution_management. 고침 앞 새 앱 12 → 13 · 뒤로가기가 / 에 갇힘) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-calc-pcd/out/ rows2goto · rows3 · rows4 · rows5 · bars · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_page_tabs::test_a_home_cell_at_the_limit_is_refused_before_moving",
    "confidence": "중",
    "verdict": "통과",
@@ -1015,7 +1015,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음) · 머리 없는 브라우저(browse_pd.py 31 확인) · 서버 시험(tests/test_web_process_detail.py) · 9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows4.json shortening — 필요 단축 일정 첫 카드 「근거 보기」 → 공정 상세 출처 띠 「필요 단축 일정 카드(목표 110%(1.10) · 기간 26.11–27.12)에서 열었습니다 · 그 카드: 단축 0대 · 신규 0대」 두 앱 같음 · ④ 단축 구획 폄 · 「← 필요 단축 일정」 → 필요 단축 일정 「공정 Capa 상세에서 연 공정」 강조 · 「강조 끄기」 두 앱 같음)",
+   "evidence": "상태 견줌(지금 앱 AppTest 세션 값 · 주소 인자 ↔ 새 서버 질의 — 기본 포함 열둘 상태, 덩이 지문 같음) · 머리 없는 브라우저(browse_pd.py 31 확인) · 서버 시험(tests/test_web_process_detail.py) · 9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows4.json shortening — 필요 단축 일정 첫 카드 「근거 보기」 → 공정 상세 출처 띠 「필요 단축 일정 카드(목표 110%(1.10) · 기간 26.11–27.12)에서 열었습니다 · 그 카드: 단축 0대 · 신규 0대」 두 앱 같음 · ④ 단축 구획 폄 · 「← 필요 단축 일정」 → 필요 단축 일정 「공정 Capa 상세에서 연 공정」 강조 · 「강조 끄기」 두 앱 같음) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-calc-pcd/out/ rows2goto · rows3 · rows4 · rows5 · bars · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_process_capa_detail_page::test_a_shortening_card_link_shows_its_band_from_the_address_only",
    "confidence": "중",
    "verdict": "통과",
@@ -1215,7 +1215,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows4.json homecell — HOME 「확보율 보정」 켬 → 증감 있는 칸(Pre B/D · 26.12, 보정 +6) → 「확보율 (HOME 표시)」 줄 두 앱 같음, 공정 칸 팝업으로 다른 공정 → 다시 Pre B/D(HOME 칸 길 아님)도 두 앱 모두 그 줄 · 출처 띠 없음. 토글 끈 칸(Wafer Saw)은 두 앱 모두 줄 없음)",
+   "evidence": "9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows4.json homecell — HOME 「확보율 보정」 켬 → 증감 있는 칸(Pre B/D · 26.12, 보정 +6) → 「확보율 (HOME 표시)」 줄 두 앱 같음, 공정 칸 팝업으로 다른 공정 → 다시 Pre B/D(HOME 칸 길 아님)도 두 앱 모두 그 줄 · 출처 띠 없음. 토글 끈 칸(Wafer Saw)은 두 앱 모두 줄 없음) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-calc-pcd/out/ rows2goto · rows3 · rows4 · rows5 · bars · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_process_capa_detail_page::test_the_home_display_row_appears_only_when_home_adds_an_execution_delta",
    "confidence": "중",
    "verdict": "통과",
@@ -1225,7 +1225,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "worklog react-trial/w4-small-gaps/tools/check_cs03.py(사이드바 팝업으로 공식 아닌 설비 쌍 → HOME 그림 칸 실제 누름 → 상세 → 머리 링크 — 머리 없는 Chrome) · 9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows4.json homecell — HOME 칸 실제 누름: 띠 「HOME Capa LOB 현황 · 26.11 칸에서 열었습니다 · 표시 113% = 원 확보율(아래 표와 같은 값) · 설비는 공식 v3 기준」 · 보정 칸 「… 26.12 … 표시 102% = 원 확보율 96% + 확보율 보정 +6.0% · 아래는 원 확보율 …」 두 앱 같음. 고침 앞 새 앱 「HOME 26.11 칸에서 열었습니다 · 설비는 …」 — rows-base.json)",
+   "evidence": "worklog react-trial/w4-small-gaps/tools/check_cs03.py(사이드바 팝업으로 공식 아닌 설비 쌍 → HOME 그림 칸 실제 누름 → 상세 → 머리 링크 — 머리 없는 Chrome) · 9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows4.json homecell — HOME 칸 실제 누름: 띠 「HOME Capa LOB 현황 · 26.11 칸에서 열었습니다 · 표시 113% = 원 확보율(아래 표와 같은 값) · 설비는 공식 v3 기준」 · 보정 칸 「… 26.12 … 표시 102% = 원 확보율 96% + 확보율 보정 +6.0% · 아래는 원 확보율 …」 두 앱 같음. 고침 앞 새 앱 「HOME 26.11 칸에서 열었습니다 · 설비는 …」 — rows-base.json) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-calc-pcd/out/ rows2goto · rows3 · rows4 · rows5 · bars · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_process_capa_detail_page::test_the_home_transfer_slot_opens_the_cell_and_shows_the_origin_band",
    "confidence": "중",
    "verdict": "통과",
@@ -1325,7 +1325,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows4.json shortening — 「← 필요 단축 일정」 뒤 그 카드 강조(「공정 Capa 상세에서 연 공정」) · 머리 공정 칩 없음(공용 공정 값을 심지 않음) 두 앱 같음) · 9차 p-calc-pcd 다시(worklog react-trial/w9-p-calc-pcd/out/rows5.json shortening · calcdlg — 「← 필요 단축 일정」 뒤 공용 값을 따라가는 산출 결과 공정 칸이 두 앱 모두 「전체 24공정」 그대로. 머리 칩 읽기의 짝 장면: 산출 결과 판에서 둘을 적용하면 두 앱 모두 칩이 서고(새 앱 「공정 2 · Underfill 외 1개」) 「전체」 뒤 걷힘)",
+   "evidence": "9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows4.json shortening — 「← 필요 단축 일정」 뒤 그 카드 강조(「공정 Capa 상세에서 연 공정」) · 머리 공정 칩 없음(공용 공정 값을 심지 않음) 두 앱 같음) · 9차 p-calc-pcd 다시(worklog react-trial/w9-p-calc-pcd/out/rows5.json shortening · calcdlg — 「← 필요 단축 일정」 뒤 공용 값을 따라가는 산출 결과 공정 칸이 두 앱 모두 「전체 24공정」 그대로. 머리 칩 읽기의 짝 장면: 산출 결과 판에서 둘을 적용하면 두 앱 모두 칩이 서고(새 앱 「공정 2 · Underfill 외 1개」) 「전체」 뒤 걷힘) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-calc-pcd/out/ rows2goto · rows3 · rows4 · rows5 · bars · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_process_capa_detail_page::test_the_shortening_link_highlights_the_card_without_planting_the_filter",
    "confidence": "중",
    "verdict": "통과",
@@ -1704,7 +1704,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "머리 없는 브라우저(browse_pd.py 31 확인) · 9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/after3-nd.json — 390 창 · 어둡게, 생산 계획 환산 표(render_split_scroll_table): 분류 칸 247 ↔ 248px 가 바닥 363px 를 지키고 제 위쪽 막대(「분류 칸 가로 스크롤」 · 손잡이 168 ↔ 169)로 스크롤, 달 칸 80px · 막대 손잡이 40 — 두 막대 높이 10px 같아 두 표 첫 행이 맞음, 상자 자체 막대 숨김(scrollbar-width none) 두 앱 같음. 산출 결과 소요대수 표도 같은 부품(calculation_result MonthTable))",
+   "evidence": "머리 없는 브라우저(browse_pd.py 31 확인) · 9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/after3-nd.json — 390 창 · 어둡게, 생산 계획 환산 표(render_split_scroll_table): 분류 칸 247 ↔ 248px 가 바닥 363px 를 지키고 제 위쪽 막대(「분류 칸 가로 스크롤」 · 손잡이 168 ↔ 169)로 스크롤, 달 칸 80px · 막대 손잡이 40 — 두 막대 높이 10px 같아 두 표 첫 행이 맞음, 상자 자체 막대 숨김(scrollbar-width none) 두 앱 같음. 산출 결과 소요대수 표도 같은 부품(calculation_result MonthTable)) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-calc-pcd/out/ rows2goto · rows3 · rows4 · rows5 · bars · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_split_column_width::test_the_label_canvas_scrolls_under_its_own_bar_at_the_floor",
    "confidence": "하",
    "verdict": "통과",
@@ -1723,7 +1723,7 @@
   },
   {
    "owner": "process_capa_detail",
-   "evidence": "9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows3.json upeh — 공정 상세 「공정 상세 조건」 UPEH 120 → 필요 단축 일정 처음 열기 UPEH 칸 120, 상세 효과 줄 「UPEH 가정 120% · 26.12–28.12」 두 앱 같음)",
+   "evidence": "9차 p-calc-pcd 두 앱 장면(worklog react-trial/w9-p-calc-pcd/out/rows3.json upeh — 공정 상세 「공정 상세 조건」 UPEH 120 → 필요 단축 일정 처음 열기 UPEH 칸 120, 상세 효과 줄 「UPEH 가정 120% · 26.12–28.12」 두 앱 같음) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-calc-pcd/out/ rows2goto · rows3 · rows4 · rows5 · bars · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_upeh_assumption_controls::test_the_percent_set_on_the_detail_page_holds_on_the_first_shortening_run",
    "confidence": "상",
    "verdict": "통과",

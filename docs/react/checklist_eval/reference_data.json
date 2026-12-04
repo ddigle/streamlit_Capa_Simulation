@@ -145,7 +145,7 @@
   },
   {
    "owner": "reference_data",
-   "evidence": "코드 · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/o3-ref_own.json — 보유대수 첫 줄 3 → 설비대수 범위 공정 차례 뒤집음 → 돌아옴: 두 앱 AVI 첫 줄 · WF 입고검사 끝 줄 고친 칸 · 칩 1 · 알림 0)",
+   "evidence": "코드 · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/o3-ref_own.json — 보유대수 첫 줄 3 → 설비대수 범위 공정 차례 뒤집음 → 돌아옴: 두 앱 AVI 첫 줄 · WF 입고검사 끝 줄 고친 칸 · 칩 1 · 알림 0) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-misc/out/ cum6 · cs3 · cs3nd · hx6 · hx6nd · o3-ref_own · o3-ref_day · o6-plan · o6-ref_eff · goto1 · rs2 · rs2s · rs5 · sc2 -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_editor_row_order_guard::test_a_display_order_change_keeps_an_equipment_count_draft_too",
    "confidence": "하",
    "verdict": "통과",
@@ -154,7 +154,7 @@
   },
   {
    "owner": "reference_data",
-   "evidence": "코드 · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/o6-ref_eff.json — 같은 세션 효율 첫 줄 37% → Admin Area 표시순서 Excel 붙여넣기로 공정 차례 뒤집음 → 돌아와 「변경사항 적용」: 두 앱 AVI 첫 줄 · WF 입고검사 끝 줄 37.00% 고친 칸 · 칩 1 → 적용 뒤 같은 차례 · 칩 「시나리오 미저장」 · FL-01 하나; 고침 앞 worklog react-trial/w9-p-misc/out/o2-base.json 새 앱 옛 차례) · 서버 시험 tests/test_api_reference_data.py::test_a_display_order_change_reorders_the_open_grid_and_keeps_its_draft_on_the_key · vitest reference_data/grids.test.ts",
+   "evidence": "코드 · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/o6-ref_eff.json — 같은 세션 효율 첫 줄 37% → Admin Area 표시순서 Excel 붙여넣기로 공정 차례 뒤집음 → 돌아와 「변경사항 적용」: 두 앱 AVI 첫 줄 · WF 입고검사 끝 줄 37.00% 고친 칸 · 칩 1 → 적용 뒤 같은 차례 · 칩 「시나리오 미저장」 · FL-01 하나; 고침 앞 worklog react-trial/w9-p-misc/out/o2-base.json 새 앱 옛 차례) · 서버 시험 tests/test_api_reference_data.py::test_a_display_order_change_reorders_the_open_grid_and_keeps_its_draft_on_the_key · vitest reference_data/grids.test.ts · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-misc/out/ cum6 · cs3 · cs3nd · hx6 · hx6nd · o3-ref_own · o3-ref_day · o6-plan · o6-ref_eff · goto1 · rs2 · rs2s · rs5 · sc2 -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_editor_row_order_guard::test_a_display_order_change_keeps_the_reference_draft_on_its_business_key",
    "confidence": "하",
    "verdict": "통과",
@@ -757,7 +757,7 @@
   },
   {
    "owner": "reference_data",
-   "evidence": "코드 · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/rs2.json · p4.json — HOME 공정 필터 「Wafer Saw」 하나 적용 → 사이드바 기준 정보: UPEH · 효율 · 여유율 · 일수 · Lot측정률 · WF측정률 · 보유대수 · 대여대수 · 가용대수 아홉 표 모두 두 앱 「공정 · HOME 에서 · Wafer Saw」 · 표 분류 칸 Wafer Saw 뿐)",
+   "evidence": "코드 · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/rs2.json · p4.json — HOME 공정 필터 「Wafer Saw」 하나 적용 → 사이드바 기준 정보: UPEH · 효율 · 여유율 · 일수 · Lot측정률 · WF측정률 · 보유대수 · 대여대수 · 가용대수 아홉 표 모두 두 앱 「공정 · HOME 에서 · Wafer Saw」 · 표 분류 칸 Wafer Saw 뿐) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-misc/out/ cum6 · cs3 · cs3nd · hx6 · hx6nd · o3-ref_own · o3-ref_day · o6-plan · o6-ref_eff · goto1 · rs2 · rs2s · rs5 · sc2 -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_reference_data_page::test_every_edit_table_follows_the_shared_process_from_another_screen",
    "confidence": "중",
    "verdict": "통과",
@@ -1387,7 +1387,7 @@
   },
   {
    "owner": "reference_data",
-   "evidence": "코드 · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/o3-ref_day.json — 일수 첫 줄 3 → 일수 범위 공정 차례 뒤집음 → 돌아옴: 두 앱 AVI 첫 줄 · WF 입고검사 끝 줄 고친 칸 · 칩 1 · 알림 0)",
+   "evidence": "코드 · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/o3-ref_day.json — 일수 첫 줄 3 → 일수 범위 공정 차례 뒤집음 → 돌아옴: 두 앱 AVI 첫 줄 · WF 입고검사 끝 줄 고친 칸 · 칩 1 · 알림 0) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-misc/out/ cum6 · cs3 · cs3nd · hx6 · hx6nd · o3-ref_own · o3-ref_day · o6-plan · o6-ref_eff · goto1 · rs2 · rs2s · rs5 · sc2 -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_reference_grid_page::test_a_row_order_change_keeps_the_grid_draft_on_its_business_key",
    "confidence": "하",
    "verdict": "통과",

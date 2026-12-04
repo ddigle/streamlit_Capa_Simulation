@@ -336,7 +336,7 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "서버 시험(tests/test_web_constraint_simulation.py) · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/cs3.json · cs3nd.json — 여유율을 비운 리비전 DB 사본으로 공통 진입 멈춤: 줄 넷 같은 차례 · 잠김, 팝업 「설비 시나리오」 1440 창 y 42 · 750 / 390 어둠 y 42 · 362 두 앱 같음; 고침 앞 worklog react-trial/w9-p-misc/out/cs1.json 새 앱 팝업 y 54)",
+   "evidence": "서버 시험(tests/test_web_constraint_simulation.py) · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/cs3.json · cs3nd.json — 여유율을 비운 리비전 DB 사본으로 공통 진입 멈춤: 줄 넷 같은 차례 · 잠김, 팝업 「설비 시나리오」 1440 창 y 42 · 750 / 390 어둠 y 42 · 362 두 앱 같음; 고침 앞 worklog react-trial/w9-p-misc/out/cs1.json 새 앱 팝업 y 54) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-misc/out/ cum6 · cs3 · cs3nd · hx6 · hx6nd · o3-ref_own · o3-ref_day · o6-plan · o6-ref_eff · goto1 · rs2 · rs2s · rs5 · sc2 -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_constraint_simulation_page::test_a_stopped_entry_keeps_the_equipment_scenario_row_unlocked",
    "confidence": "중",
    "verdict": "통과",

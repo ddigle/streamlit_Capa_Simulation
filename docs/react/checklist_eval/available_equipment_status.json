@@ -662,7 +662,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글 · 브라우저 두 앱(1440 — worklog react-trial/w9-p-aes/out/cut0.json 지금 · 전, worklog react-trial/w9-p-aes/out/cut1.json 9차 뒤, 그림 scratchpad react-trial/w9-p-aes/scn-cut0/cutoff-cur.png · scratchpad react-trial/w9-p-aes/scn-cut1/cutoff-new.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene cutoff) · vitest cutoffView.test(제출 줄 끝 「표 보기」 · 폼 · CSV)",
+   "evidence": "브라우저 글 · 브라우저 두 앱(1440 — worklog react-trial/w9-p-aes/out/cut0.json 지금 · 전, worklog react-trial/w9-p-aes/out/cut1.json 9차 뒤, 그림 scratchpad react-trial/w9-p-aes/scn-cut0/cutoff-cur.png · scratchpad react-trial/w9-p-aes/scn-cut1/cutoff-new.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene cutoff) · vitest cutoffView.test(제출 줄 끝 「표 보기」 · 폼 · CSV) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-aes/out/ cut · proc · rows · impf · empty · brk0 · brk-pref · brk-gap · latest · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_cutoff_tabs::test_the_view_settings_row_carries_no_empty_gaps",
    "confidence": "중",
    "verdict": "통과",
@@ -1112,7 +1112,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글 · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/rows1.json scene menu, 그림 scratchpad react-trial/w9-p-aes/scn-rows1/menu-{cur,new}.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene menu)",
+   "evidence": "브라우저 글 · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/rows1.json scene menu, 그림 scratchpad react-trial/w9-p-aes/scn-rows1/menu-{cur,new}.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene menu) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-aes/out/ cut · proc · rows · impf · empty · brk0 · brk-pref · brk-gap · latest · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_equipment_data_workspace::test_current_data_downloads_stand_beside_the_templates_and_name_their_basis",
    "confidence": "중",
    "verdict": "통과",
@@ -1139,7 +1139,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글 · 브라우저(worklog react-trial/w9-p-aes/out/hist2.json 새 앱 · worklog react-trial/w9-p-aes/out/hist3.json 지금 앱 펼침 접힘, 그림 scratchpad react-trial/w9-p-aes/scn-hist2/history-{before,after}-new.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene history)",
+   "evidence": "브라우저 글 · 브라우저(worklog react-trial/w9-p-aes/out/hist2.json 새 앱 · worklog react-trial/w9-p-aes/out/hist3.json 지금 앱 펼침 접힘, 그림 scratchpad react-trial/w9-p-aes/scn-hist2/history-{before,after}-new.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene history) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-aes/out/ cut · proc · rows · impf · empty · brk0 · brk-pref · brk-gap · latest · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_equipment_data_workspace::test_history_filters_survive_a_trip_to_summary",
    "confidence": "중",
    "verdict": "통과",
@@ -1319,7 +1319,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 장면 worklog react-trial/w7-aeq-view-a/out/up4.json · up4-nd.json(좁은 창 어둠) · up4-d.json(어둠) 장면 unit-asof · roundtrip · roundtrip-inactive · roundtrip-inner(도구 w7-aeq-view-a/tools/units_pair.py(지금 앱 8702 ↔ 새 앱 8701 · 합성 표본 fp/sample) · 그림 scratchpad react-trial/w7-aeq-view-a/up4/w-unit-asof-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-roundtrip-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-roundtrip-inactive-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-roundtrip-inner-{cur,new}.png) · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/proc0.json, 그림 scratchpad react-trial/w9-p-aes/scn-proc0/proc-after-{cur,new}.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene proc) · 서버 tests/test_web_available_equipment.py::test_the_process_is_the_shared_condition_field · vitest sharedProcess.test",
+   "evidence": "브라우저 장면 worklog react-trial/w7-aeq-view-a/out/up4.json · up4-nd.json(좁은 창 어둠) · up4-d.json(어둠) 장면 unit-asof · roundtrip · roundtrip-inactive · roundtrip-inner(도구 w7-aeq-view-a/tools/units_pair.py(지금 앱 8702 ↔ 새 앱 8701 · 합성 표본 fp/sample) · 그림 scratchpad react-trial/w7-aeq-view-a/up4/w-unit-asof-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-roundtrip-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-roundtrip-inactive-{cur,new}.png · scratchpad react-trial/w7-aeq-view-a/up4/w-roundtrip-inner-{cur,new}.png) · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/proc0.json, 그림 scratchpad react-trial/w9-p-aes/scn-proc0/proc-after-{cur,new}.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene proc) · 서버 tests/test_web_available_equipment.py::test_the_process_is_the_shared_condition_field · vitest sharedProcess.test · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-aes/out/ cut · proc · rows · impf · empty · brk0 · brk-pref · brk-gap · latest · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_equipment_explorer::test_hidden_main_preserves_the_question_date_and_process_selection",
    "confidence": "하",
    "verdict": "통과",
@@ -1877,7 +1877,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글 · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/rows1.json scene menu — dialog_open · menu_left 0 · after_active, 그림 scratchpad react-trial/w9-p-aes/scn-rows1/menu-import-{cur,new}.png)",
+   "evidence": "브라우저 글 · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/rows1.json scene menu — dialog_open · menu_left 0 · after_active, 그림 scratchpad react-trial/w9-p-aes/scn-rows1/menu-import-{cur,new}.png) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-aes/out/ cut · proc · rows · impf · empty · brk0 · brk-pref · brk-gap · latest · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_equipment_master_tab::test_the_data_menu_opens_the_import_dialog_and_closes_itself",
    "confidence": "중",
    "verdict": "통과",
@@ -1931,7 +1931,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 장면(8차 t-tip — worklog react-trial/w8-t-tip/out/imp-t11b.json) · 8차 통합 합친 트리 다시 돎(worklog react-trial/w8-integ8/out/imp-w.json — 갈래 판 imp-t11b 와 다름 0, 메뉴 길 Esc · 가림막 둘 모두 메뉴 단추로) · 브라우저 두 앱(빈 합성 DB — 합성 표본의 시뮬레이션 DB 만, worklog react-trial/w9-p-aes/out/impf2.json, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene impfocus) · 8차 worklog react-trial/w8-integ8/out/imp-w.json",
+   "evidence": "브라우저 장면(8차 t-tip — worklog react-trial/w8-t-tip/out/imp-t11b.json) · 8차 통합 합친 트리 다시 돎(worklog react-trial/w8-integ8/out/imp-w.json — 갈래 판 imp-t11b 와 다름 0, 메뉴 길 Esc · 가림막 둘 모두 메뉴 단추로) · 브라우저 두 앱(빈 합성 DB — 합성 표본의 시뮬레이션 DB 만, worklog react-trial/w9-p-aes/out/impf2.json, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene impfocus) · 8차 worklog react-trial/w8-integ8/out/imp-w.json · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-aes/out/ cut · proc · rows · impf · empty · brk0 · brk-pref · brk-gap · latest · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_equipment_master_tab::test_the_loader_learns_each_close_of_the_import_dialog",
    "confidence": "중",
    "verdict": "통과",
@@ -2480,7 +2480,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글 · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/empty0.json 지금 · 전, worklog react-trial/w9-p-aes/out/impf0.json · worklog react-trial/w9-p-aes/out/empty1.json 9차 뒤, 그림 scratchpad react-trial/w9-p-aes/scn-empty0/empty-{master,main}-cur.png · scratchpad react-trial/w9-p-aes/scn-impf0/empty-main-new.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene empty) · 서버 tests/test_web_equipment_first_data.py",
+   "evidence": "브라우저 글 · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/empty0.json 지금 · 전, worklog react-trial/w9-p-aes/out/impf0.json · worklog react-trial/w9-p-aes/out/empty1.json 9차 뒤, 그림 scratchpad react-trial/w9-p-aes/scn-empty0/empty-{master,main}-cur.png · scratchpad react-trial/w9-p-aes/scn-impf0/empty-main-new.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene empty) · 서버 tests/test_web_equipment_first_data.py · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-aes/out/ cut · proc · rows · impf · empty · brk0 · brk-pref · brk-gap · latest · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_equipment_pages::test_available_equipment_page_opens_with_empty_database",
    "confidence": "상",
    "verdict": "통과",
@@ -2561,7 +2561,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(worklog react-trial/w7-aeq-rest/out/a4-broken.json · 좁은 창 어둠 worklog react-trial/w7-aeq-rest/out/a5-broken-nd.json · 전 worklog react-trial/w7-aeq-rest/out/base-broken.json 두 앱, 도구 worklog react-trial/w7-aeq-rest/tools/aeq7.py broken --lock-*) · 서버 시험 tests/test_web_available_equipment.py::test_an_unreadable_equipment_db_gives_the_error_place_and_the_locked_settings_box · test_an_unreadable_equipment_db_does_not_fail_the_master_draft_open · 7차 반박 D2 고침: 같은 회차의 Main 따로 창구 브라우저(새 앱 — 호기 현황을 본 뒤 설비 DB 를 쥐고 캐시 한도 15초 뒤 볼 내용을 바꿈, worklog react-trial/w7-fx7/out/d2-a.json · 고침 앞 worklog react-trial/w7-fx7/out/d2-base.json, 도구 worklog react-trial/w7-fx7/tools/d2main.py) · 서버 시험 test_an_unreadable_equipment_db_gives_the_error_place_and_the_locked_settings_box(Main 창구 볼 내용 넷 200 · 빈 덩이) · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/brk-gap.json 새 앱 · worklog react-trial/w9-p-aes/out/brk-gap-c.json 지금 앱 · worklog react-trial/w9-p-aes/out/brk-pref.json · worklog react-trial/w9-p-aes/out/brk-pref-c.json · 첫 탭 worklog react-trial/w9-p-aes/out/brk0.json, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene broken --remember …) · vitest unreadable.test",
+   "evidence": "브라우저(worklog react-trial/w7-aeq-rest/out/a4-broken.json · 좁은 창 어둠 worklog react-trial/w7-aeq-rest/out/a5-broken-nd.json · 전 worklog react-trial/w7-aeq-rest/out/base-broken.json 두 앱, 도구 worklog react-trial/w7-aeq-rest/tools/aeq7.py broken --lock-*) · 서버 시험 tests/test_web_available_equipment.py::test_an_unreadable_equipment_db_gives_the_error_place_and_the_locked_settings_box · test_an_unreadable_equipment_db_does_not_fail_the_master_draft_open · 7차 반박 D2 고침: 같은 회차의 Main 따로 창구 브라우저(새 앱 — 호기 현황을 본 뒤 설비 DB 를 쥐고 캐시 한도 15초 뒤 볼 내용을 바꿈, worklog react-trial/w7-fx7/out/d2-a.json · 고침 앞 worklog react-trial/w7-fx7/out/d2-base.json, 도구 worklog react-trial/w7-fx7/tools/d2main.py) · 서버 시험 test_an_unreadable_equipment_db_gives_the_error_place_and_the_locked_settings_box(Main 창구 볼 내용 넷 200 · 빈 덩이) · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/brk-gap.json 새 앱 · worklog react-trial/w9-p-aes/out/brk-gap-c.json 지금 앱 · worklog react-trial/w9-p-aes/out/brk-pref.json · worklog react-trial/w9-p-aes/out/brk-pref-c.json · 첫 탭 worklog react-trial/w9-p-aes/out/brk0.json, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene broken --remember …) · vitest unreadable.test · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-aes/out/ cut · proc · rows · impf · empty · brk0 · brk-pref · brk-gap · latest · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐) · 잠긴 상자 풍선: 합친 트리 worklog react-trial/w9-integ9/lanes/p-aes/out/brk0tip-i9.json(도구 w9-integ9/tools/aeq9i.py — 설비 DB 를 쥔 채 꺼진 「가용설비 설정」 상자에 마우스를 올림)에서 두 앱 모두 1.6초 안에 풍선 「설비 DB 를 읽지 못해 열 수 없습니다 — Alarm 의 오류를 먼저 고칩니다.」 (새 앱은 9차 g-mark-tip 공용 풍선 — 꺼진 단추도 마우스 사건을 받음)",
    "id": "test_equipment_pages::test_the_settings_box_is_locked_in_place_when_the_equipment_db_cannot_open",
    "confidence": "중",
    "verdict": "통과",
@@ -3056,7 +3056,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "tests/test_web_equipment_scenario_tools.py(쌍 r1 → 배지 「최신 r2 있음」) · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/latest9.json, 도구 worklog react-trial/w8-integ8/tools/fork7/aeq7.py --scene latest)",
+   "evidence": "tests/test_web_equipment_scenario_tools.py(쌍 r1 → 배지 「최신 r2 있음」) · 브라우저 두 앱(worklog react-trial/w9-p-aes/out/latest9.json, 도구 worklog react-trial/w8-integ8/tools/fork7/aeq7.py --scene latest) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-aes/out/ cut · proc · rows · impf · empty · brk0 · brk-pref · brk-gap · latest · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_equipment_scenario_session::test_someone_elses_save_into_my_scenario_keeps_my_pin_and_marks_it_stale",
    "confidence": "중",
    "verdict": "통과",
@@ -3803,7 +3803,7 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글 · 브라우저(worklog react-trial/w9-p-aes/out/pref1.json — typed_rows, 그림 scratchpad react-trial/w9-p-aes/scn-pref1/pref-typed-new.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene pref)",
+   "evidence": "브라우저 글 · 브라우저(worklog react-trial/w9-p-aes/out/pref1.json — typed_rows, 그림 scratchpad react-trial/w9-p-aes/scn-pref1/pref-typed-new.png, 도구 worklog react-trial/w9-p-aes/tools/aeq9.py --scene pref) · 9차 통합 합친 트리 다시 돎(worklog react-trial/w9-integ9/lanes/p-aes/out/ cut · proc · rows · impf · empty · brk0 · brk-pref · brk-gap · latest · nd -i9 — 맞댐 worklog react-trial/w9-integ9/lanes/summary.txt — 같은 앱 쪽 값이 갈래 판과 같거나 지금 앱에 더 가까워짐)",
    "id": "test_manual_downtime_tab::test_the_month_columns_are_numbers_with_two_decimals",
    "confidence": "중",
    "verdict": "통과",
