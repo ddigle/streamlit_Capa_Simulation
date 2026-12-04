@@ -1,4 +1,4 @@
-// Purpose: 시험 — 설비 마스터가 남의 저장으로 다시 세운 편집본(EQ-05)을 받으면 Space 와 같은 알림 id(「EQ-05:<편집본 번호>」)로 한 번만 세운다.
+// Purpose: 시험 — 설비 마스터가 남의 저장으로 다시 세운 편집본(EQ-05)을 받으면 Space 와 같은 알림 id(「EQ-05:<그 탭 설비 편집본 번호>」)로 한 번만 세운다.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -49,6 +49,8 @@ const OPENED = {
   summary: { cells: 0, new: 0, deleted: 0, errors: 0, total: 0, undo: 0, overlay: 0 },
   notice: '다른 사용자가 저장해 설비 편집본을 새 저장본에서 다시 세웠습니다 — 적용 전 편집은 버렸습니다.',
   noticeShort: '설비 편집본을 다시 세움',
+  // 표 손잡이(draft_id 'd9')와 다른 그 탭 설비 편집본 번호 — Space 도면 답 meta.draftId 가 싣는 값.
+  noticeId: 'space-draft-7',
 }
 
 beforeEach(() => {
@@ -77,11 +79,12 @@ describe('다시 세운 편집본 알림(EQ-05)', () => {
       </QueryClientProvider>,
     )
     await waitFor(() => expect(alertsStore.getState().rows.some((row) => row.code === 'EQ-05')).toBe(true))
-    expect(alertsStore.getState().seen[`id:${rebuiltNoticeId('d9')}`]).toBe('told')
-    // Space 가 같은 편집본의 알림을 같은 id 로 다시 실어도 줄이 늘지 않는다.
+    expect(alertsStore.getState().seen[`id:${rebuiltNoticeId('space-draft-7')}`]).toBe('told')
+    expect(alertsStore.getState().seen[`id:${rebuiltNoticeId('d9')}`]).toBeUndefined()
+    // Space 가 같은 편집본의 알림을 그 탭 설비 편집본 번호(meta.draftId)로 다시 실어도 줄이 늘지 않는다.
     alertsStore
       .getState()
-      .ingest([{ id: rebuiltNoticeId('d9'), code: 'EQ-05', kind: 'event', level: 'check', short: OPENED.noticeShort, full: OPENED.notice }], {
+      .ingest([{ id: rebuiltNoticeId('space-draft-7'), code: 'EQ-05', kind: 'event', level: 'check', short: OPENED.noticeShort, full: OPENED.notice }], {
         title: 'Space 현황',
         href: 'space_status',
       })

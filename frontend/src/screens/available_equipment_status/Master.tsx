@@ -17,6 +17,7 @@ import { newIdempotencyKey } from '../../api/write.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { localEditsStore, useDropLocalEditsOnUnmount } from '../../state/localEdits.ts'
+import { rebuiltNoticeId } from '../../state/rebuiltNotice.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { Help } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
@@ -191,12 +192,13 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
     if (payload.saveResult) setResult(payload.saveResult)
     if (payload.notice) {
       // 다시 세운 알림은 Space 와 한 벌(지금 discarded_notice) — 알림창은 짧은 글, Alarm 은 전문. id 는 Space 와 같은 「EQ-05:<편집본
-      // 번호>」(space_status rebuiltNoticeId) — 같은 편집본을 Space 와 설비 마스터가 함께 받아도 이 탭에서 한 번만 선다(지금 앱은 다시
-      // 세운 회차에 한 번).
+      // 번호>」(space_status rebuiltNoticeId) — 번호는 표 손잡이(draft_id)가 아니라 다시 세운 그 탭 설비 편집본 번호(noticeId — Space
+      // meta.draftId 와 같은 값)라, 같은 편집본을 Space 와 설비 마스터가 함께 받아도 이 탭에서 한 번만 선다(지금 앱은 다시 세운 회차에 한 번).
       const short = payload.noticeShort ?? payload.notice
+      const id = rebuiltNoticeId(payload.noticeId ?? payload.draft_id)
       alertsStore
         .getState()
-        .ingest([{ id: `EQ-05:${payload.draft_id}`, code: 'EQ-05', kind: 'event', level: 'check', short, full: payload.notice }], {
+        .ingest([{ id, code: 'EQ-05', kind: 'event', level: 'check', short, full: payload.notice }], {
           title: TITLE,
           href: SCREEN,
         })

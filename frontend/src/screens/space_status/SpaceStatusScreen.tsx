@@ -54,6 +54,7 @@ import { invalidateSharedData } from '../../api/queries.ts'
 import { followPair, noteEquipmentEdits } from '../../api/equipmentScenario.ts'
 import { fetchEquipmentActivation } from '../../api/scenarioMgmt.ts'
 import { ApiError } from '../../api/client.ts'
+import { rebuiltNoticeId } from '../../state/rebuiltNotice.ts'
 
 const SCREEN = 'space_status'
 const SHORTENING_SCREEN = 'required_shortening'
@@ -71,10 +72,7 @@ const STAMP_GAP_MS = 1_000
 /** 알림 하나 — `short` 는 알림창 짧은 글(없으면 `text`), `text` 는 Alarm 전문. `id` 가 있으면 이 탭에서 한 번만 띄운다. */
 export type SpaceNotice = { kind: 'info' | 'warning' | 'error' | 'success'; code: string; text: string; short?: string; id?: string }
 
-/** 남의 저장으로 다시 세운 편집본의 버림 알림(EQ-05) id — 다시 세운 편집본 번호마다 한 번(지금 앱은 다시 세운 회차에 한 번 낸다). */
-export function rebuiltNoticeId(draftId: string): string {
-  return `EQ-05:${draftId}`
-}
+export { rebuiltNoticeId }
 
 /** 필요 단축 일정 「도면에서 보기」 로 온 주소 하나(`nonce` 가 바뀔 때마다 한 번 받는다). */
 export type LayerLink = { nonce: number; floor: string | null; process: string | null; target: number | null }

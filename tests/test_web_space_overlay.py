@@ -305,6 +305,35 @@ def test_a_save_that_first_meets_a_common_save_is_refused_like_the_page(
     assert _scenario(api_repo, api_setup).latest_layout_unit_count == 2
 
 
+@pytest.mark.parametrize("first", ["space", "master"])
+def test_space_and_the_master_name_one_rebuild_with_one_notice_id(
+    tmp_path: Path, editor_calls: list[dict[str, Any]], first: str
+) -> None:
+    """같은 탭에서 남의 공통 저장으로 다시 세운 그 탭 설비 편집본을 Space 도면 답과 설비 마스터
+    편집본 답이 함께 받아도 버림 알림(EQ-05) id 의 편집본 번호가 같다 — Space meta.draftId 와
+    설비 마스터 noticeId 가 같은 `SpaceDraft` 번호라 새 앱 알림창 · Alarm 에 한 번만 선다(지금
+    앱은 다시 세운 회차에 한 번). 어느 화면이 먼저 받아도 같다. 표 손잡이 번호(draft_id)는 다른
+    값이다."""
+    del editor_calls
+    _, api_dir = _two_overlays(tmp_path)
+    api_repo, api_setup = _overlay(api_dir)
+    api = Api(api_dir / "equipment.duckdb", (api_setup, None))
+    assert api.apply(changes=[EQ02_MOVE])["accepted"] is True
+    status, opened = api.post("/equipment/drafts", {})
+    assert status == 200 and not opened.get("notice") and opened.get("noticeId") is None, opened
+    _common_save(api_repo, EQ_02=("설비이력", "남의 공통 편집"))
+    if first == "space":
+        floor = api.get(f"/space/floors/{FLOOR}/view")["meta"]
+        status, master = api.post("/equipment/drafts", {})
+    else:
+        status, master = api.post("/equipment/drafts", {})
+        floor = api.get(f"/space/floors/{FLOOR}/view")["meta"]
+    assert status == 200, master
+    assert floor["rebuilt"] and master.get("notice"), (floor, master.get("notice"))
+    assert master["noticeId"] == floor["draftId"]
+    assert master["draft_id"] != floor["draftId"]
+
+
 def test_a_unit_someone_else_deleted_is_named_like_the_page(
     tmp_path: Path, editor_calls: list[dict[str, Any]]
 ) -> None:

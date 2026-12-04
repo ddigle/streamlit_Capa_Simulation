@@ -789,9 +789,14 @@ def unsaved_count(item: EquipmentDraft) -> int:
 
 
 def full_payload(
-    item: EquipmentDraft, *, notice: str | None = None, notice_short: str | None = None
+    item: EquipmentDraft,
+    *,
+    notice: str | None = None,
+    notice_short: str | None = None,
+    notice_id: str | None = None,
 ) -> dict[str, Any]:
-    """편집본 전체 — 열 때 · 버린 뒤 · 저장 뒤."""
+    """편집본 전체 — 열 때 · 버린 뒤 · 저장 뒤. `notice_id` 는 다시 세운 그 탭 설비 편집본
+    (Space 와 같은 `SpaceDraft`)의 번호 — 두 화면이 같은 다시 세움 알림을 같은 id 로 싣게 한다."""
     from capa_simulation.api.equipment_loader import loader_payload
     from capa_simulation.services.equipment_grid import changes_data, grid_data
 
@@ -817,6 +822,8 @@ def full_payload(
         "summary": _summary(item),
         "notice": notice,
         "noticeShort": notice_short if notice else None,
+        # 다시 세운 알림 id 의 편집본 번호 — Space 도면 답 meta.draftId 와 같은 값(알림 있을 때만).
+        "noticeId": notice_id if notice else None,
         "result": {"kind": "info", "text": result} if result else None,
         "saveResult": carried_save,
         "saveHelp": _save_help(item),
@@ -996,7 +1003,12 @@ def open_draft(query: Mapping[str, str]) -> dict[str, Any]:
                 # 규칙). 옛 꼴을 들면 다음 요청마다 요청 쌍과 달라 세션을 다시 읽지 않아
                 # (`_fresh_session`) 남의 일정 저장 뒤에도 낡은 세션이 서지 않는다.
                 item.pair = pair
-            payload = full_payload(item, notice=notice, notice_short=opened.short)
+            payload = full_payload(
+                item,
+                notice=notice,
+                notice_short=opened.short,
+                notice_id=opened.draft.draft_id if opened.draft is not None else None,
+            )
     payload["created"] = made
     return payload
 
@@ -1212,7 +1224,12 @@ def _reopened(
             _keep_loaded(again, loaded)
             # 다시 연 답의 버림 알림(다시 세운 그 요청만 싣는다)은 그대로 옮긴다.
             notice = reopened.get("notice")
-            fresh = full_payload(again, notice=notice, notice_short=reopened.get("noticeShort"))
+            fresh = full_payload(
+                again,
+                notice=notice,
+                notice_short=reopened.get("noticeShort"),
+                notice_id=reopened.get("noticeId"),
+            )
             reopened = {**fresh, "created": reopened.get("created")}
     return reopened
 
