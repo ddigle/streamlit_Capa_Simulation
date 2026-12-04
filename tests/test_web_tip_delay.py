@@ -30,10 +30,19 @@ def _read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def test_the_root_value_and_the_keyframes_are_the_app_values() -> None:
+def test_the_root_value_is_the_generated_token_and_the_keyframes_are_the_app_values() -> None:
+    # 지연 값은 토큰 생성물 한 곳(`scripts/export_design_tokens.py` 가 tip_delay 에서 뽑음)에만
+    # 선다 — 손으로 적은 값(tip.css · 화면 CSS)은 없다.
+    tokens = _read(PROJECT_ROOT / "frontend" / "src" / "tokens" / "gen" / "tokens.css")
+    assert f"  {tip_delay.TIP_DELAY_VARIABLE}: {DELAY}ms;\n" in tokens
+    assert tokens.count(f"{tip_delay.TIP_DELAY_VARIABLE}:") == 1
+    hand = [
+        path.name
+        for path in (PROJECT_ROOT / "frontend" / "src").rglob("*.css")
+        if "gen" not in path.parts and f"{tip_delay.TIP_DELAY_VARIABLE}:" in _read(path)
+    ]
+    assert hand == []
     css = _read(UI / "tip.css")
-    assert f"  {tip_delay.TIP_DELAY_VARIABLE}: {DELAY}ms;\n" in css
-    assert css.count(f"{tip_delay.TIP_DELAY_VARIABLE}:") == 1
     keyframes = re.search(r"@keyframes (\S+) \{(.*?)\n\}", css, re.S)
     assert keyframes is not None
     assert keyframes.group(1) == tip_delay.TIP_KEYFRAMES

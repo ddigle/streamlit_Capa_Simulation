@@ -1,4 +1,4 @@
-// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 1f4d5d941756f892
+// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 a052b7cc04543ae0
 export const TOKENS = {
   "palettes": {
     "light": {
@@ -602,6 +602,9 @@ export const TOKENS = {
     "tableProgressFontSize": "11px",
     "headingOneWeight": "800",
     "headingWeight": "700"
+  },
+  "tip": {
+    "tipDelay": "1000ms"
   }
 } as const
 

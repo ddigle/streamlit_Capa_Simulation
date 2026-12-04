@@ -24,6 +24,9 @@
 
 생성물(`frontend/src/tokens/gen/` — 손대지 않음):
 
+- 풍선 지연(`tip`) — 지금 앱 `components/tip_delay.TIP_DELAY_MS` 를 단위 붙은 값 하나로
+  (`--capa-tip-delay: 1000ms` — 공용 풍선 · 편집 그리드 머리 풍선이 읽는 앱 전체 지연, 설계 규칙
+  UI-NAV-04). 지금 앱 껍데기 스타일 `:root` 의 같은 이름 · 같은 값이다.
 - `tokens.css` — `:root` 에 테마 무관 상수, `:root` · `[data-theme="light"]` 에 밝은 값,
   `:root[data-theme="dark"]` 에 어두운 값. 이름은 `SURFACE_PAGE` → `--capa-surface-page`, 설정
   키는 `primaryColor` → `--st-primary-color`(사이드바는 `--st-sidebar-…`). 튜플 · 배열은 `-0 … -n`,
@@ -345,6 +348,14 @@ def _plain(value: Any, where: str) -> Any:
     raise TypeError(f"{where}: 뽑을 수 없는 값 꼴 {type(value).__name__}")
 
 
+def tip_values() -> dict[str, str]:
+    """풍선 값 — 지금 앱 `tip_delay` 의 앱 전체 지연(밀리초 글). CSS 이름은 지금 앱
+    `TIP_DELAY_VARIABLE` 과 같다(`--capa-tip-delay` — `tests/test_web_tip_delay.py` 가 맞댄다)."""
+    from capa_simulation.components import tip_delay
+
+    return {"tipDelay": f"{tip_delay.TIP_DELAY_MS}ms"}
+
+
 def collect() -> dict[str, Any]:
     """두 원천에서 뽑은 원값 한 벌(`tokens.json` 의 몸통)."""
     from capa_simulation.design import tokens
@@ -387,6 +398,7 @@ def collect() -> dict[str, Any]:
         "streamlitType": dict(STREAMLIT_TYPE),
         "streamlitSizes": dict(STREAMLIT_SIZES),
         "appType": dict(APP_TYPE),
+        "tip": tip_values(),
     }
 
 
@@ -465,6 +477,8 @@ def css_sections(payload: Mapping[str, Any]) -> dict[str, list[tuple[str, str]]]
         constants.extend(css_pairs("st", name, value))
     for name, value in payload["appType"].items():
         constants.extend(css_pairs("capa-type", name, value))
+    for name, value in payload["tip"].items():
+        constants.extend(css_pairs("capa", name, value))
     modes: dict[str, list[tuple[str, str]]] = {}
     for mode, sidebar in (("light", "sidebar"), ("dark", "darkSidebar")):
         pairs: list[tuple[str, str]] = []
