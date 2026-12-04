@@ -3,7 +3,10 @@
    안 여백 좌우 21px, 머리 밑에서 판 머리 줄까지 11px, 아래 21px. 글 크기는 px 로 적는다 — 지금 판의 rem 은 16px 바탕(Streamlit
    문서 글자)이라 이 앱 rem(14px)으로 옮기면 작아진다(타일 · 찾기 · 단추 14px, 제목 24px). */
 .calc-picker {
-  width: min(1120px, calc(100vw - 32px));
+  /* 좁은 창은 창 폭 − 28px(390 창 지금 x 14 · 폭 362 — Guide 팝업 st.dialog large 와 같은 값). 지금 팝업은 창보다 길면 문서째 굴리고
+     이 판은 팝업 안에서 굴린다(가정 — 공용 .capa-dialog 높이 상한). */
+  width: min(1120px, calc(100vw - 28px));
+  max-width: calc(100vw - 28px);
 }
 .calc-picker .capa-dialog-head {
   box-sizing: border-box;
