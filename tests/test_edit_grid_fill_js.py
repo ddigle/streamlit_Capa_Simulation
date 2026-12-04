@@ -840,9 +840,10 @@ def test_double_clicking_the_handle_keeps_the_range_and_opens_no_editor() -> Non
 
 @pytest.mark.parametrize("case", CASES["gesture"], ids=lambda case: case["name"])
 def test_the_grid_answers_the_shared_gesture_cases(case: dict[str, Any]) -> None:
-    """공용 사례 파일 `gesture`(누름 몸짓)를 지금 그리드 가짜 DOM 에서 쏜다 — React 편집 표는 같은 사례를
-    `frontend/src/grid/view/EditGrid.test.tsx` 에서 돌린다. 손잡이 두 번 누름은 위 시험과 같은 차례(손잡이를 누르고
-    스크롤 칸에서 놓기 두 번 → 스크롤 칸 dblclick)이고 칸 두 번 누름은 그 칸을 누르고 놓은 뒤 dblclick 이다."""
+    """공용 사례 파일 `gesture`(누름 몸짓)를 지금 그리드 가짜 DOM 에서 쏜다 — React 편집 표는
+    같은 사례를 `frontend/src/grid/view/EditGrid.test.tsx` 에서 돌린다. 손잡이 두 번 누름은 위
+    시험과 같은 차례(손잡이를 누르고 스크롤 칸에서 놓기 두 번 → 스크롤 칸 dblclick)이고 칸 두 번
+    누름은 그 칸을 누르고 놓은 뒤 dblclick 이다."""
     body = (
         "  const C = "
         + json.dumps(case, ensure_ascii=False)
@@ -853,12 +854,17 @@ def test_the_grid_answers_the_shared_gesture_cases(case: dict[str, Any]) -> None
   const x = xOf(at[1])
   const y = yOf(at[0])
   for (let k = 0; k < 2; k += 1) {
-    fire(C.do === 'handleDoubleClick' ? handle() : scroller, 'pointerdown', { clientX: x, clientY: y, pointerId: 1 })
+    const down = C.do === 'handleDoubleClick' ? handle() : scroller
+    fire(down, 'pointerdown', { clientX: x, clientY: y, pointerId: 1 })
     fire(scroller, 'pointerup', { clientX: x, clientY: y, pointerId: 1 })
   }
   fire(scroller, 'dblclick', { clientX: x, clientY: y })
   const got = range()
-  R.got = { range: [got.r0, got.r1, got.c0, got.c1], editing: Boolean(S.edit), ops: S.box.ops.length }
+  R.got = {
+    range: [got.r0, got.r1, got.c0, got.c1],
+    editing: Boolean(S.edit),
+    ops: S.box.ops.length,
+  }
   process.stdout.write(JSON.stringify(R))
 """
     )

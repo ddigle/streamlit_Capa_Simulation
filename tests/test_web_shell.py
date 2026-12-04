@@ -107,7 +107,8 @@ def test_manifest_route_carries_the_menu_block(app: Any) -> None:
     assert data["blocks"]["shell/menu"]["items"][0] == ["HOME", ""]
     assert data["max_tabs"] == 10
     assert {item["id"] for item in data["screens"]} >= {"home", "static_capa", "voc"}
-    # 알림창 규칙은 지금 alert_center data `limits` 와 같은 원천이다(단계 시간 · 칸 수 · 반복 창 · 시선 끌기).
+    # 알림창 규칙은 지금 alert_center data `limits` 와 같은 원천이다(단계 시간 · 칸 수 · 반복 창 ·
+    # 시선 끌기).
     from capa_simulation import alerts
 
     assert data["popups"] == {

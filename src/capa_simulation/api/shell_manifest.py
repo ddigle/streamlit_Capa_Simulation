@@ -103,7 +103,8 @@ def manifest() -> dict[str, Any]:
         "conditions_section": base["conditions_section"],
         "max_tabs": base["max_tabs"],
         "howto": {"window": base["howto"]["window"], "width": base["howto"]["width"]},
-        # 알림창 규칙(단계 시간 · 칸 수 · 같은 알림 반복 창 · 시선 끌기 값) — 화면이 이 값으로 칸을 세우고 걷는다.
+        # 알림창 규칙(단계 시간 · 칸 수 · 같은 알림 반복 창 · 시선 끌기 값) — 화면이 이 값으로 칸을
+        # 세우고 걷는다.
         "popups": base["popups"],
         "texts": base["texts"],
         "screens": screens,
