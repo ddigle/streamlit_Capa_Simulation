@@ -6,7 +6,6 @@
 // 판은 브라우저 안에서만 열고 닫는다. 판에는 설명 글을 두지 않는다(alarm-02 · alarm-11).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { chipOf, type ChangeItem } from '../state/changes.ts'
-import { ALERT_LANG } from './AlertCenter.tsx'
 import { fill } from './PageTabs.tsx'
 
 export const FUNNEL_PATH =
@@ -170,8 +169,8 @@ export function ProcessChip(props: { chip: ProcessChipView | null; texts: Record
     setOpen((before) => !before)
   }
   return (
-    // 글자 언어 en — 지금 칩 · 판은 알림 칸(Streamlit 문서 <html lang="en">) 안이다(AlertCenter ALERT_LANG 과 같은 까닭).
-    <span className="capa-chip-host" data-key="capa-process-chip" lang={ALERT_LANG}>
+    // 글자 언어는 문서(en)를 따른다 — 지금 칩 · 판은 알림 칸(Streamlit 문서 <html lang="en">) 안이다.
+    <span className="capa-chip-host" data-key="capa-process-chip">
       <button
         ref={button}
         type="button"
@@ -323,7 +322,7 @@ export function ChangesChip(props: {
   if (!chip.count && open) setOpen(false)
   if (!chip.count) return null
   return (
-    <span className="capa-chip-host" data-key="capa-changes-chip" lang={ALERT_LANG}>
+    <span className="capa-chip-host" data-key="capa-changes-chip">
       <button
         ref={button}
         type="button"

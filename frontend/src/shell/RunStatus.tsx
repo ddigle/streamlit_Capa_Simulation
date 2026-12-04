@@ -9,7 +9,6 @@ import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 import { writeStore } from '../api/writeWatch.ts'
 import { HOME_SCREEN } from '../router/router.ts'
-import { ALERT_LANG } from './AlertCenter.tsx'
 import { screenOwns } from './ScreenHost.tsx'
 
 /** 표지가 서기까지(지금 StatusWidget — 회차 시작 뒤 500ms). */
@@ -116,8 +115,8 @@ export function RunStatus(props: { active: string }) {
   if (!busy && stopping) setStopping(false)
   if (phase === 'hidden') return null
   return (
-    // 글자 언어 en — 지금 표지는 Streamlit 문서(<html lang="en">) 안이다(머리 칩 · AlertCenter ALERT_LANG 과 같은 까닭).
-    <div className="capa-run-status" data-testid="capa-run-status" data-phase={phase} lang={ALERT_LANG}>
+    // 글자 언어는 문서(en)를 따른다 — 지금 표지는 Streamlit 문서(<html lang="en">) 안이다.
+    <div className="capa-run-status" data-testid="capa-run-status" data-phase={phase}>
       <div className="capa-run-status-box">
         <RunningIcon />
         <span className="capa-run-status-stop">
