@@ -326,7 +326,7 @@ export function Dialog(props: {
       className="stl-dialog"
       aria-labelledby={titleId}
       data-key={props.name}
-      style={{ width: `min(${DIALOG_WIDTH[props.width ?? 'medium']}px, calc(100vw - 32px))` }}
+      style={{ width: `min(${DIALOG_WIDTH[props.width ?? 'medium']}px, calc(100vw - 28px))` }}
       onClose={props.onClose}
       onCancel={(event) => {
         event.preventDefault()

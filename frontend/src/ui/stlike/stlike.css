@@ -306,10 +306,12 @@
 .stl-dialog::backdrop {
   background: var(--capa-nav-shadow);
 }
+/* 지금 st.dialog 는 창 위 3rem(42px)에 붙고 좁은 창에서 양옆 14px 를 남긴다(390 창 362px) — 공용 팝업(.capa-dialog · 8차 B3)과 같은
+   자리(장면: 제약 시뮬레이션 「설비 시나리오」 팝업 42px · 362px ↔ 전 6vh 54px · 358px). */
 .stl-dialog {
-  max-width: calc(100vw - 32px);
-  max-height: calc(100vh - 8vh);
-  margin: 6vh auto auto;
+  max-width: calc(100vw - 28px);
+  max-height: calc(100vh - 64px);
+  margin: 3rem auto auto;
   padding: 0;
   border: 0;
   overflow: auto;
