@@ -379,11 +379,11 @@
   },
   {
    "owner": "reference_integrity",
-   "evidence": "지문 대조(같은 합성 DB · 같은 오늘)",
+   "evidence": "지문 대조(같은 합성 DB · 같은 오늘) · 9차 p-misc 시험 빌드 밖 — 장면 없음",
    "id": "test_sample_switch_default::test_the_operational_server_starts_with_the_sample_off",
    "confidence": "상",
    "verdict": "부분",
-   "note": "새 앱은 늘 끈 모습(연결 대기)이다 — 스위치는 옮기지 않음(D7)",
+   "note": "새 앱은 늘 끈 모습(연결 대기)이다 — 스위치는 옮기지 않음(D7) · 9차: 「부분」 그대로 — 운영 서버(통합인증 켜짐) 판 · 「샘플 데이터」 스위치 — 시험 빌드 밖 · D7(자리 상자는 늘 끈 모습)",
    "sentence": "운영 서버(통합인증 켜짐)의 새 세션은 「샘플 데이터」 가 꺼진 채 선다 — 개발자가 처음 연 구현 중 화면의 사이드바 패널 줄은 끔이고 본문은 「… 연결 대기」 점선 자리다. 스위치를 그리기 전에 처음 값을 읽는 "
   }
  ]

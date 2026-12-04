@@ -20,11 +20,11 @@
   },
   {
    "owner": "voc",
-   "evidence": "부품 시험(vitest)",
+   "evidence": "부품 시험(vitest) · 9차 p-misc 시험 빌드 밖 — 장면 없음",
    "id": "test_grade_ui_calc::test_with_sign_in_off_the_operational_server_stops_only_the_developers_part",
    "confidence": "상",
    "verdict": "부분",
-   "note": "VOC 몫(답변 완료 숨김 · 글 올리기 남음)만 — 운영 · 통합인증 꺼짐 서버 판은 새 서버가 아직 띄우지 않음",
+   "note": "VOC 몫(답변 완료 숨김 · 글 올리기 남음)만 — 운영 · 통합인증 꺼짐 서버 판은 새 서버가 아직 띄우지 않음 · 9차: 「부분」 그대로 — 운영 설정(APP_ENV)은 새 서버 시험 빌드가 띄우지 않는다(host._check_startable — 통합인증 꺼짐 + 운영이면 모두 관리자 · 문지기 없음, D12) — 시험 빌드 밖",
    "sentence": "(with sign in off the operational server stops only the developers part)"
   },
   {

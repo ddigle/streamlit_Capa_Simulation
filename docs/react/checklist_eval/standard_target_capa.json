@@ -74,11 +74,11 @@
   },
   {
    "owner": "standard_target_capa",
-   "evidence": "",
+   "evidence": "9차 p-misc 장면 없음(바꿔치기 상태)",
    "id": "test_standard_target_capa_page::test_a_saved_availability_the_dialog_cannot_read_refuses_instead_of_an_old_template",
    "confidence": "중",
    "verdict": "부분",
-   "note": "창 열기 창구가 저장값을 다시 읽고 못 읽으면 창을 세우지 않고 FL-04(코드 — paste_form). 설비 DB 잠김 장면은 시험 · 브라우저로 안 봄",
+   "note": "창 열기 창구가 저장값을 다시 읽고 못 읽으면 창을 세우지 않고 FL-04(코드 — paste_form). 설비 DB 잠김 장면은 시험 · 브라우저로 안 봄 · 9차: 「부분」 그대로 — 설비 DB 잠김은 이 줄 시험도 저장소를 바꿔치기해 세움 — 두 앱이 설비 DB 연결을 쥐어 바깥 잠금으로 같은 상태를 세우지 못함",
    "sentence": "팝업 본문이 저장값을 다시 읽지 못하면(설비 DB 잠김 등) 옛 값으로 양식을 만들지 않는다 — 알림창으로 거절하고 글 칸 · 양식을 세우지 않는다."
   },
   {

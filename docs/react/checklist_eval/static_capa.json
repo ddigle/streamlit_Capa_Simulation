@@ -444,11 +444,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "머리 없는 브라우저(worklog/react-trial/w8-t-grid/tools/mark_probe.py — VOC 창구 답에 error 덩이를 얹은 가로채기 장면) · 부품 시험(ui/DataErrorMark.test.tsx) · 8차 통합 합친 트리 다시 돎(worklog react-trial/w8-integ8/out/mark-w.json — 새 앱 마크 칸 값이 갈래 판 mark-after 와 같음, 그림 scratchpad react-trial/w8-integ8/scn-mark-w/w8-w-new-mark.png). 통합 이음매에서 7차가 더한 손 마크 둘(가용설비 「설비 DB 못 읽음」 · 기준 정보 멈춘 회차)도 공용 부품으로 옮김 — vitest 그물(손 마크 0) · 9차 g-mark-tip 두 앱 장면(가로채기 없이 멈춘 셋째 표본 s3-stop 으로 두 앱을 띄움 — worklog react-trial/w9-g-mark-tip/out/mark-before.json · mark-after.json · mark-dark.json · mark-nd.json, 도구 tools/mark_pair.py): 여덟 화면(Static · HOME · 기준 정보 · 표준 목표 · 공정 상세 · 제약 · 산출 결과 · 필요 단축)에서 지금 앱 마크와 새 앱 마크가 같은 두 칸 상자(폭 219.6 · 높이 32 · 칠한 칸 「! 데이터 Error」 · 둘째 칸 「Alarm 확인 필요」 · 바탕 칠 화소 253,237,240 / 어둡게 46,35,41) · 세로 줄 칸에서 늘어나지 않음(전 1105 · 1071px) · 390 어둡게 같음 · 가로 넘침 0 · 새 앱 콘솔 0. 자리에는 마크만 · 글은 알림으로만 — 지문 셋째 표본(a3 · b3)에서 멈춘 자리 덩이 */error 아홉(source mark · 서버 mark · next · line) · 그 화면 */alerts 덩이가 두 쪽 같음(worklog react-trial/w9-g-mark-tip/fp/compare-f1a3 · f1b3 · compare-fina3 · finb3). 부품 시험 ui/DataErrorMark.test.tsx(두 칸 짜임 · 그물 — 부를 때마다 서버 next) · 서버 시험 tests/test_web_data_error_mark.py",
+   "evidence": "머리 없는 브라우저(worklog/react-trial/w8-t-grid/tools/mark_probe.py — VOC 창구 답에 error 덩이를 얹은 가로채기 장면) · 부품 시험(ui/DataErrorMark.test.tsx) · 8차 통합 합친 트리 다시 돎(worklog react-trial/w8-integ8/out/mark-w.json — 새 앱 마크 칸 값이 갈래 판 mark-after 와 같음, 그림 scratchpad react-trial/w8-integ8/scn-mark-w/w8-w-new-mark.png). 통합 이음매에서 7차가 더한 손 마크 둘(가용설비 「설비 DB 못 읽음」 · 기준 정보 멈춘 회차)도 공용 부품으로 옮김 — vitest 그물(손 마크 0) · 9차 p-misc 제약 시뮬레이션 진입 멈춤 장면(worklog react-trial/w9-p-misc/out/cs3.json — 본문 지금 앱 「! · 데이터 Error · Alarm 확인 필요」 ↔ 새 앱 「! · 데이터 Error」, 둘째 칸 없음)",
    "id": "test_data_error_mark::test_the_mark_stands_alone_and_the_text_goes_only_to_the_alert",
    "confidence": null,
-   "verdict": "통과",
-   "note": "9차 g-mark-tip: 통과 — 마크가 지금 두 칸 상자(칠한 「! 데이터 Error」 칸 + 「Alarm 확인 필요」 칸, 둘째 칸 글은 서버 MARK_NEXT)로 모든 자리에 서고(전: 알약 테두리 · 빨간 글, 둘째 칸은 공정 상세만), 오류 글은 알림으로만 간다(두 앱 멈춘 표본 장면 · 지문). 앞 처분: 부분 — 장면(8차 t-grid · 공용 마크 ui/DataErrorMark — 모든 화면이 같은 부품): 자리에는 마크만 서고 오류 글은 알림으로만 간다(맞음). 「Alarm 확인 필요」 둘째 칸은 공정 Capa 상세(absent.next)만 싣고 다른 화면은 없음, 마크 모습(알약 테두리 · 빨간 글)이 지금 두 칸 상자(칠한 「! 데이터 Error」 칸 + 「Alarm 확인 필요」 칸)와 다름 — 열린 점(모습 · 둘째 칸 글은 서버 MARK_NEXT 로)",
+   "verdict": "부분",
+   "note": "부분 — 장면(8차 t-grid · 공용 마크 ui/DataErrorMark — 모든 화면이 같은 부품): 자리에는 마크만 서고 오류 글은 알림으로만 간다(맞음). 「Alarm 확인 필요」 둘째 칸은 공정 Capa 상세(absent.next)만 싣고 다른 화면은 없음, 마크 모습(알약 테두리 · 빨간 글)이 지금 두 칸 상자(칠한 「! 데이터 Error」 칸 + 「Alarm 확인 필요」 칸)와 다름 — 열린 점(모습 · 둘째 칸 글은 서버 MARK_NEXT 로) · 9차: 「부분」 그대로 — 마크 모습 · 둘째 칸 「Alarm 확인 필요」 는 공용 마크 부품 몫(9차 g-mark-tip 갈래) — 이 갈래는 고치지 않음",
    "sentence": "자리에는 마크 · 「Alarm 확인 필요」 뿐이고(상자 · 글 없음) 오류 글은 오류 단계 사건 알림으로 간다 — 같은 글이면 같은 id(회차마다 다시 그려도 알림창 한 번), `keep` 은 Alarm 줄을 지키라"
   },
   {
@@ -714,11 +714,11 @@
   },
   {
    "owner": "_shared",
-   "evidence": "같은 함수",
+   "evidence": "같은 함수 · 9차 p-misc 두 앱 장면(worklog react-trial/w9-p-misc/out/sc2.json — 같은 탭 Alarm 기록(sessionStorage) 코드 · 범위 줄: Static Capa · 제약 · 필요 단축 → 기준 정보 효율 적용 → Static Capa, 여덟 줄 두 앱 같음) · 지문(worklog react-trial/w9-p-misc/fp/compare-h1 · h2 — HOME · 제약 알림 덩이 같음)",
    "id": "test_state_alerts::test_the_simulation_scope_is_the_content_token_and_the_period_it_looks_at",
    "confidence": null,
-   "verdict": "부분",
-   "note": "부분 — 조회기간 범위 줄은 같은 꼴(Static Capa 지문 같음), 전체 기간 · 날짜 범위 꼴은 다른 화면 몫",
+   "verdict": "통과",
+   "note": "부분 — 조회기간 범위 줄은 같은 꼴(Static Capa 지문 같음), 전체 기간 · 날짜 범위 꼴은 다른 화면 몫 · 9차 판정: 범위 줄 꼴 — 조회기간(… · 26.11–28.12) · 날짜 범위(필요 단축 … · 26.11–27.12 · 설비 r3) · 미저장 편집(… · 미저장 편집 · 26.11–28.12) 두 앱 같음, 전체 기간(… · 시나리오 전체 기간 — CS-06 · HM-02)은 지문 알림 덩이(scope_label 포함) 같음",
    "sentence": "범위 = 활성 리비전 내용 토큰(+ 조회기간 · 조회일). 범위 줄은 기간 말을 붙이고, 저장하지 않은 편집이 든 토큰이면 그 말을 붙인다."
   },
   {

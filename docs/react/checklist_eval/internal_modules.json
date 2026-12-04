@@ -9,11 +9,11 @@
  "rows": [
   {
    "owner": "internal_modules",
-   "evidence": "브라우저(worklog w5-module-window walk_modules — 견본 모듈 창) · 코드 · 8차 v-c21 모듈 창 걷기 다시(마지막 탭을 닫아도 창을 숨겨 둠 — worklog react-trial/w8-v-c21/walk/mod-wide.json · mod-narrow-dark.json 40/40 · 콘솔 0, C21 두 앱 장면 worklog react-trial/w8-v-c21/out/after.json · after-narrow-dark.json) · 8차 통합 합친 트리 다시 돎(C21 두 앱 장면 worklog react-trial/w8-integ8/out-v-c21/c21-w8.json · c21-w8-nd.json — 판정 모두 참 · 새 앱 콘솔 0, 모듈 창 걷기 worklog react-trial/w8-integ8/walk/mod-h1a.json · mod-h1nd.json 40/40 · 콘솔 0 — 7차 판과 다른 칸은 시각 · 표지 번호뿐)",
+   "evidence": "브라우저(worklog w5-module-window walk_modules — 견본 모듈 창) · 코드 · 8차 v-c21 모듈 창 걷기 다시(마지막 탭을 닫아도 창을 숨겨 둠 — worklog react-trial/w8-v-c21/walk/mod-wide.json · mod-narrow-dark.json 40/40 · 콘솔 0, C21 두 앱 장면 worklog react-trial/w8-v-c21/out/after.json · after-narrow-dark.json) · 8차 통합 합친 트리 다시 돎(C21 두 앱 장면 worklog react-trial/w8-integ8/out-v-c21/c21-w8.json · c21-w8-nd.json — 판정 모두 참 · 새 앱 콘솔 0, 모듈 창 걷기 worklog react-trial/w8-integ8/walk/mod-h1a.json · mod-h1nd.json 40/40 · 콘솔 0 — 7차 판과 다른 칸은 시각 · 표지 번호뿐) · 9차 p-misc 시험 빌드 밖 — 장면 없음",
    "id": "test_grade_ui_modules::test_a_low_grade_uploads_and_queries_from_a_module_and_the_work_log_names_them",
    "confidence": "중",
    "verdict": "부분",
-   "note": "모듈 화면 창이 서서 견본 「올리기」 · 「조회」 가 까닭을 적고 등급 판정은 서지 않는다(손님은 등급을 보지 않음 — 모듈은 열람부터). 작업 기록의 사람 · 등급 이름은 통합인증 · 감사 기록기 몫(시험 빌드 밖)",
+   "note": "모듈 화면 창이 서서 견본 「올리기」 · 「조회」 가 까닭을 적고 등급 판정은 서지 않는다(손님은 등급을 보지 않음 — 모듈은 열람부터). 작업 기록의 사람 · 등급 이름은 통합인증 · 감사 기록기 몫(시험 빌드 밖) · 9차: 「부분」 그대로 — 작업 기록의 사람 · 등급 이름은 통합인증 · 감사 기록기 몫 — 시험 빌드 밖",
    "sentence": "열람 · 실무자도 모듈 안에서 올리고 조회한다 — 등급 판정(`grades.require`)이 한 번도 서지 않고, 작업 기록에는 그 사람 · 그 등급 · 대상 모듈 · 결과 낱말과 크기만 남는다(파일 이름 · 값 "
   },
   {

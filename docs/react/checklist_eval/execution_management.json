@@ -74,11 +74,11 @@
   },
   {
    "owner": "execution_management",
-   "evidence": "서버 시험(tests/test_web_wave_a.py)",
+   "evidence": "서버 시험(tests/test_web_wave_a.py) · 9차 p-misc 시험 빌드 밖 — 장면 없음",
    "id": "test_grade_ui_core::test_the_production_server_with_sso_off_hides_them_from_everyone",
    "confidence": "중",
    "verdict": "부분",
-   "note": "판정은 같은 동작 이름(screen.unfinished) — 운영 · 통합인증 꺼짐 서버 판은 새 서버가 아직 띄우지 않음",
+   "note": "판정은 같은 동작 이름(screen.unfinished) — 운영 · 통합인증 꺼짐 서버 판은 새 서버가 아직 띄우지 않음 · 9차: 「부분」 그대로 — 운영 설정(APP_ENV)은 새 서버 시험 빌드가 띄우지 않는다(host._check_startable, D12) — 시험 빌드 밖",
    "sentence": "운영(`APP_ENV`)인데 통합인증이 꺼진 서버는 관리자 몫까지라 구현 중 화면이 아무에게도 서지 않는다 — Admin Area 가 모두에게 잠긴 것과 같다(그 상태 자체가 `AD-02`)."
   },
   {
