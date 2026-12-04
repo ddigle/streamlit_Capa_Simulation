@@ -458,7 +458,12 @@ def test_no_official_is_a_scene_not_a_refusal(
     error = blocks["process_capa_detail/error"]
     assert error["mark"] is None and error["line"]
     notes = blocks["process_capa_detail/alerts"]["items"]
-    assert [(note["code"], note["kind"]) for note in notes] == [("SC-01", "state")]
+    # 화면 코드 사건 알림 없이 SC-01 하나 — 뒤는 지금 화면이 멈춘 회차에도 세우는 설비 시나리오
+    # 줄의 상태 알림 SB-20(넷째 표본 지문 — 반박 F1 (4)).
+    assert [(note["code"], note["kind"]) for note in notes] == [
+        ("SC-01", "state"),
+        ("SB-20", "state"),
+    ]
     # 다른 화면(Static Capa)이 같은 저장소에서 내는 줄과 같은 범위 · 지문 · 글이다(어느 화면을
     # 돌아도 Alarm 줄 하나).
     static_note = next(

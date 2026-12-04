@@ -87,3 +87,29 @@ def test_reference_data_without_an_official_release_is_one_grey_line(no_official
     assert error["mark"] is None and error["next"] is None
     assert error["line"] == "공식버전 없음"
     assert _codes(data["blocks"]["reference_data/alerts"]["items"]) == [MISSING_OFFICIAL_CODE]
+
+
+@pytest.mark.parametrize(
+    ("path", "screen"),
+    [
+        ("constraint-simulation", "constraint_simulation"),
+        ("process-capa-detail", "process_capa_detail"),
+    ],
+)
+def test_a_stopped_screen_without_an_official_release_still_opens_the_equipment_row(
+    no_official: Any, path: str, screen: str
+) -> None:
+    """제약 시뮬레이션 · 공정 Capa 상세 — 지금 화면은 공식버전이 없어 멈춘 회차에도 설비 줄을 열어
+    조회 조건 패널에 「설비 시나리오」 칸이 서고(공정 칸 앞) 그 줄의 SB-20 상태 알림이 실린다(반박
+    F1 (4)). 자리는 회색 「공식버전 없음」 한 줄 · SC-01."""
+    data = _view(no_official, path)
+    blocks = data["blocks"]
+    rows = blocks[f"{screen}/conditions"]["rows"]
+    slugs = [row["slug"] for row in rows]
+    assert "equipment_scenario" in slugs and slugs.index("equipment_scenario") < slugs.index(
+        "process"
+    ), slugs
+    assert "설비 시나리오" in blocks[f"{screen}/conditions"]["items"]
+    codes = _codes(blocks[f"{screen}/alerts"]["items"])
+    assert MISSING_OFFICIAL_CODE in codes and "SB-20" in codes, codes
+    assert blocks[f"{screen}/error"]["line"] == "공식버전 없음"

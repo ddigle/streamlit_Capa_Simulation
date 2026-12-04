@@ -1763,32 +1763,33 @@ def compute_view(
 
 
 def no_revision_blocks(database: str, selected: tuple[int, int]) -> dict[str, Any]:
-    """공식버전이 없는 장면 — 공통 진입이 멈춘 갈래(카드 표지 · 잠긴 공정 줄 · 빈 상태 회색 줄)."""
-    from capa_simulation.api.shell_status import conditions
+    """공식버전이 없는 장면 — 공통 진입이 멈춘 갈래(카드 표지 · 잠긴 공정 줄 · 빈 상태 회색 줄).
+
+    지금 화면은 멈춘 회차에도 설비 줄을 연다 — 조회 조건 패널에 「설비 시나리오」 칸이 서고 설비
+    줄의 `SB-20` 상태 알림이 실린다(`compute` 의 멈춤 갈래와 같은 꼴 — 반박 F1 (4))."""
+    from capa_simulation.api.space_editor import open_session
     from capa_simulation.api.static_capa_view import process_labels
+    from capa_simulation.components.equipment_scenario_status import legacy_trace_message
     from capa_simulation.io.reference_cache import NO_OFFICIAL_MESSAGE, NoActiveRevision
     from capa_simulation.page_bootstrap import bootstrap_error_message, stopped_field_value
     from capa_simulation.sidebar_status import NO_PROCESS_MARK
 
     labels = process_labels(database)
     message = bootstrap_error_message(NoActiveRevision(NO_OFFICIAL_MESSAGE), labels=labels)
-    shell = conditions(None, selected, period=("selected", *selected))
-    rows = [
-        *shell["rows"],
-        {
-            "slug": "process",
-            "name": "공정",
-            "status": None,
-            "value": stopped_field_value(message),
-            "icon": "filter_alt",
-            "pending": False,
-            "disabled": True,
-        },
-    ]
-    items = [*shell["items"], "공정", stopped_field_value(message)]
+    session = _try_session(open_session)
+    notes = [_error_note(message, text="제약 시뮬레이션을 준비하지 못했습니다")]
+    if session is not None:
+        notes.append(_equipment_notes(session, legacy_trace_message)[1])
     return {
         f"{VIEW}/title": {"items": [TITLE]},
-        f"{VIEW}/conditions": {"items": items, "rows": rows, "selected": list(selected)},
+        f"{VIEW}/conditions": _conditions(
+            None,  # type: ignore[arg-type]
+            selected,
+            period=("selected", *selected),
+            session=session,
+            process_value=stopped_field_value(message),
+            process_disabled=True,
+        ),
         f"{VIEW}/card": {
             "items": [CARD_LABEL, NO_PROCESS_MARK],
             "label": CARD_LABEL,
@@ -1796,9 +1797,7 @@ def no_revision_blocks(database: str, selected: tuple[int, int]) -> dict[str, An
             "stopped": NO_PROCESS_MARK,
         },
         f"{VIEW}/error": _error_block(message),
-        f"{VIEW}/alerts": {
-            "items": [_error_note(message, text="제약 시뮬레이션을 준비하지 못했습니다")]
-        },
+        f"{VIEW}/alerts": {"items": notes},
     }
 
 

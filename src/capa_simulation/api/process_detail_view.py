@@ -2482,6 +2482,18 @@ class _NoRevision:
         self.selected = selected
 
 
+def _stopped_session() -> Any:
+    """멈춘 회차의 설비 세션(새 세션 기본값) — 못 읽으면 None(지금 화면도 그 줄을 건너뜀)."""
+    from capa_simulation import settings
+    from capa_simulation.api.space_editor import open_session
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+
+    try:
+        return open_session(str(settings.EQUIPMENT_DUCKDB_PATH.resolve()))
+    except BOOTSTRAP_ERRORS:
+        return None
+
+
 def no_revision_blocks(database: str, selected: tuple[int, int]) -> dict[str, Any]:
     """공식버전이 없는 장면 — 지금 화면이 공통 진입에서 멈춘 갈래(빈 상태 회색 줄 · 상태 알림
     `SC-01`
@@ -2501,8 +2513,36 @@ def no_revision_blocks(database: str, selected: tuple[int, int]) -> dict[str, An
     )
     shell = conditions(None, selected, period=("selected", *selected))
     value = stopped_field_value(message)
-    rows = [
-        *shell["rows"],
+    rows = list(shell["rows"])
+    items = list(shell["items"])
+    notes = [_page_error(message, text=ERROR_TEXT)]
+    # 지금 화면은 공통 진입에서 멈춘 회차에도 설비 시나리오 줄을 세우고 그 줄의 SB-20 을 낸다
+    # (`render_stopped_equipment_scenario_row` — `_stopped_equipment` 와 같은 꼴, 반박 F1 (4)).
+    session = _stopped_session()
+    if session is not None:
+        from capa_simulation.components.equipment_scenario_status import (
+            equipment_field_label,
+            equipment_status_badge,
+        )
+
+        label = equipment_field_label(session)
+        status = _status(equipment_status_badge(session, unsaved=False))
+        rows.append(
+            {
+                "slug": "equipment_scenario",
+                "name": "설비 시나리오",
+                "status": status,
+                "value": plain(label),
+                "icon": "precision_manufacturing",
+                "pending": False,
+            }
+        )
+        items.append("설비 시나리오")
+        if status:
+            items.append(status["text"])
+        items.append(label)
+        notes.append(_unmerged_note(session))
+    rows.append(
         {
             "slug": "process",
             "name": "공정",
@@ -2510,13 +2550,13 @@ def no_revision_blocks(database: str, selected: tuple[int, int]) -> dict[str, An
             "value": value,
             "icon": "account_tree",
             "pending": False,
-        },
-    ]
+        }
+    )
     state = empty_state(message)
     return {
         f"{VIEW}/title": {"items": [TITLE]},
-        f"{VIEW}/conditions": {**shell, "rows": rows, "items": [*shell["items"], "공정", value]},
-        f"{VIEW}/alerts": {"items": [_page_error(message, text=ERROR_TEXT)]},
+        f"{VIEW}/conditions": {**shell, "rows": rows, "items": [*items, "공정", value]},
+        f"{VIEW}/alerts": {"items": notes},
         f"{VIEW}/error": {
             "code": ERROR_CODE,
             "message": message,
