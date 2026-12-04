@@ -1574,9 +1574,22 @@ def file_names(opened: Opened) -> dict[str, str]:
         ALL_LEVELS_CSV: f"required_shortening_units_all_levels_{span}.csv",
         MONTHS_CSV: f"required_shortening_process_months_{percent}pct_{span}.csv",
     }
-    if opened.plan is not None:
+    if opened.plan is not None and _log_readable(opened):
         names[REPORT_XLSX] = report_file_name(ProgressWeek.of(opened.plan.today))
     return {key: edited_name(opened, name) for key, name in names.items()}
+
+
+def _log_readable(opened: Opened) -> bool:
+    """누적 진척 기록을 읽을 수 있는가 — 못 읽으면 「진척 보고」 는 메뉴에 없다(지금 `_report_file` 이
+    None — 띠 자리 마크 · RS-01 이 알린다)."""
+    from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
+    from capa_simulation.persistence.equipment_cache import load_shortening_progress_log
+
+    try:
+        load_shortening_progress_log(opened.equipment_db)
+    except BOOTSTRAP_ERRORS:
+        return False
+    return True
 
 
 FILE_LABELS: Final[Mapping[str, str]] = {
@@ -1668,6 +1681,24 @@ def _progress_built(opened: Opened, ask: Ask | None) -> Any:
 
 
 # --------------------------------------------------------------------------- 누적 진척
+CUMULATIVE_UNREAD_BRIEF: Final = "누적 진척 기록을 읽지 못했습니다(설비 DB)"
+
+
+def put_cumulative(
+    out: dict[str, Any],
+    notes: list[dict[str, Any]],
+    opened: Opened,
+    *,
+    total: dict[str, Any] | None,
+) -> None:
+    """머리 띠 덩이를 싣는다. 기록을 못 읽은 회차는 띠 자리 마크의 `RS-01` 사건을 알림 맨 앞에 둔다
+    (지금 `_strip_body` 의 render_data_error — 띠가 본문 맨 위라 다른 알림보다 앞)."""
+    block = cumulative(opened, total=total)
+    out[f"{VIEW}/cumulative"] = block
+    if block.get("error"):
+        notes.insert(0, stop_note(opened, str(block["error"]), CUMULATIVE_UNREAD_BRIEF, None))
+
+
 def cumulative(opened: Opened, *, total: dict[str, Any] | None) -> dict[str, Any]:
     """머리 띠 · 「누적 진척 설정」 팝업의 값 — 기록 기준(화면 조건과 상관없음)."""
     from capa_simulation.auth import grades
@@ -2236,7 +2267,7 @@ def blocks(opened: Opened, ask: Ask) -> dict[str, Any]:
     if opened.no_units:
         out[f"{VIEW}/card.values"] = {"mark": {"text": NO_UNITS_MARK, "help": NO_UNITS_HELP}}
         out[f"{VIEW}/empty"] = {"line": NO_UNITS_LINE, "help": None, "basis": None}
-        out[f"{VIEW}/cumulative"] = cumulative(opened, total=None)
+        put_cumulative(out, notes, opened, total=None)
         out[f"{VIEW}/alerts"] = {"items": notes}
         return out
     notes.extend(plan_notes(opened))
@@ -2284,7 +2315,7 @@ def blocks(opened: Opened, ask: Ask) -> dict[str, Any]:
                     stop.goto,
                 ),
             )
-        out[f"{VIEW}/cumulative"] = cumulative(opened, total=None)
+        put_cumulative(out, notes, opened, total=None)
         out[f"{VIEW}/alerts"] = {"items": notes}
         return out
     plan = opened.plan
@@ -2299,7 +2330,7 @@ def blocks(opened: Opened, ask: Ask) -> dict[str, Any]:
             "help": help_text,
             "basis": basis_text(opened.today, plan.basis),
         }
-        out[f"{VIEW}/cumulative"] = cumulative(opened, total=None)
+        put_cumulative(out, notes, opened, total=None)
         out[f"{VIEW}/alerts"] = {"items": notes}
         return out
     level_plan = plan.at(opened.level)
@@ -2342,7 +2373,7 @@ def blocks(opened: Opened, ask: Ask) -> dict[str, Any]:
         if shown
         else f"목표 {round(opened.level * 100)}% 에서 모자란 달이 있는 공정이 없습니다.",
     }
-    out[f"{VIEW}/cumulative"] = cumulative(opened, total=total)
+    put_cumulative(out, notes, opened, total=total)
     out[f"{VIEW}/alerts"] = {"items": notes}
     return out
 
@@ -2379,7 +2410,7 @@ def progress_branch(
     out[f"{VIEW}/progress.compareNote"] = (
         None if basis_info is None or basis_info.compare_note is None else basis_info.compare_note
     )
-    out[f"{VIEW}/cumulative"] = cumulative(opened, total=total)
+    put_cumulative(out, notes, opened, total=total)
     out[f"{VIEW}/alerts"] = {"items": notes}
     if chosen.missing_level:
         out[f"{VIEW}/empty"] = {

@@ -584,3 +584,34 @@ def test_a_missing_official_release_is_one_grey_line_and_sc01_like_the_page(host
     assert " · 오늘 " in stop["basis"]
     codes = [note["code"] for note in blocks["required_shortening/alerts"]["items"]]
     assert MISSING_OFFICIAL_CODE in codes and "RS-01" not in codes
+
+
+def test_an_unreadable_progress_log_drops_the_report_and_raises_rs01_first(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """누적 진척 기록부터 못 읽으면 — 지금 화면은 띠 자리에 데이터 Error 마크 + 사건 `RS-01`(띠가
+    본문 맨 위라 다른 알림보다 앞)이고 「내려받기 ▾」 에 「진척 보고」 가 없다(`_report_file` 이
+    None — CSV 셋은 그대로). 새 서버도 같은 메뉴 · 같은 알림(10차 _shared 224 두 앱 장면 nolog)."""
+    import duckdb
+
+    from capa_simulation.persistence import equipment_cache
+
+    assert shortening_view.REPORT_XLSX in [
+        item["key"] for item in _blocks(host)["required_shortening/downloads"]["items"]
+    ]
+
+    def broken(_path: str) -> object:
+        raise duckdb.Error("DEMO 기록 읽기 실패")
+
+    monkeypatch.setattr(equipment_cache, "load_shortening_progress_log", broken)
+    blocks = _blocks(host)
+    assert blocks["required_shortening/cumulative"]["error"].startswith(
+        "누적 진척 기록을 읽지 못했습니다."
+    )
+    keys = [item["key"] for item in blocks["required_shortening/downloads"]["items"]]
+    assert shortening_view.REPORT_XLSX not in keys and len(keys) == 3
+    notes = blocks["required_shortening/alerts"]["items"]
+    assert notes[0]["code"] == "RS-01"
+    assert notes[0]["short"].startswith(shortening_view.CUMULATIVE_UNREAD_BRIEF)
+    assert "DEMO 기록 읽기 실패" in notes[0]["full"]
+    assert [note["code"] for note in notes].count("RS-01") == 1
