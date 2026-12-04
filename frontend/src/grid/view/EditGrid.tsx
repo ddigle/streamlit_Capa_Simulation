@@ -526,8 +526,11 @@ export function EditGrid(props: EditGridProps) {
     const node = input.current
     if (!node) return
     node.value = IDLE_TEXT
+    // 로컬 편집 표(팝업 안 st.data_editor 짝)는 그리는 것만으로 초점을 가져가지 않는다 — select() 가 입력 칸에 초점을 주면 팝업을 연 채
+    // 친 글이 첫 칸을 고치고 Esc 가 팝업을 닫지 못한다(지금 st.dialog 는 팝업 칸에 초점). 초점이 들 때 고른다(onFocus).
+    if (localOn && node.ownerDocument.activeElement !== node) return
     node.select()
-  }, [])
+  }, [localOn])
 
   // 처음 · 다시 보일 때(Activity) 입력 칸을 쉬는 꼴로 — 열린 칸 편집이 있으면 그 글을 건드리지 않는다.
   useEffect(() => {
@@ -677,8 +680,15 @@ export function EditGrid(props: EditGridProps) {
       }
       const next = moveCell(at, shift ? 'ArrowUp' : 'ArrowDown', {}, rows, cols, 1, 1)
       if (next) moveTo(next, false)
+      // 줄을 더할 수 있는 로컬 편집 표의 끝 줄에서 Enter — 끝 줄(줄 더하기)이 보이게 맨 아래로 굴린다(지금 glide 는 고른 칸이 끝 줄로 간다).
+      if (!shift && dynamic && at.r === rows - 1 && typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          const node = scroller.current
+          if (node) node.scrollTop = node.scrollHeight
+        })
+      }
     },
-    [cols, rows, moveTo],
+    [cols, rows, moveTo, dynamic],
   )
 
   const copyText = useCallback(() => {
@@ -1073,6 +1083,7 @@ export function EditGrid(props: EditGridProps) {
 
   const onKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+      setEngaged(true)
       const native = event.nativeEvent
       if (composingKey(native)) {
         if (editingRef.current && remembersEnter(native)) enterAfterComposition.current = true
@@ -1304,6 +1315,7 @@ export function EditGrid(props: EditGridProps) {
     (event: ReactPointerEvent<HTMLDivElement>) => {
       const target = event.target as HTMLElement
       pressedHandle.current = target.classList.contains('cg-fill-handle')
+      if (event.button === 0) setEngaged(true)
       // 빈 표에서도 끝 줄은 눌린다(줄 0 — 첫 줄 더하기).
       if (event.button === 0 && target.closest('.cg-append')) {
         event.preventDefault()
@@ -1811,8 +1823,8 @@ export function EditGrid(props: EditGridProps) {
                 onBlur()
               }}
               onFocus={() => {
-                setEngaged(true)
                 setFocused(true)
+                if (localOn && !editingRef.current) idle()
               }}
             />
           </div>
