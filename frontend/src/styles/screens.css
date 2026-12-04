@@ -195,7 +195,7 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
   background: var(--capa-surface);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+  box-shadow: 0 8px 24px var(--capa-nav-shadow);
 }
 .capa-table-pick-row {
   display: flex;
