@@ -1,4 +1,4 @@
-// Purpose: 알림 칸 — 오른쪽 아래 알림창(맨 앞에 단계 글자 — 색만으로 가르지 않음 · 같은 알림은 「×n」) · 머리 Alarm 패널(쌓인 줄 · 해소 표지 · 딸린 표와 CSV · 단계 · 화면 거르기 · 닫힌 것 숨김 · 모두 읽음).
+// Purpose: 알림 칸 — 오른쪽 아래 알림창(맨 앞에 단계 글자 — 색만으로 가르지 않음 · 같은 알림은 「×n」 · 상태 열쇠 하나에 한 칸) · 머리 Alarm 패널(지금 alert_center 판 꼴 — 줄 · 안 읽음 띠 · 로그 펼침과 복사 · 딸린 표와 CSV · 단계 · 화면 거르기 · 닫힌 것 숨김 · 모두 읽음 · 「정본 아님」 표지의 줄 찾기).
 // 글은 서버가 지은 그대로(alerts 표지)이고 칸 글은 지금 알림 칸 글 표다.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { AlertTable } from '../api/types.ts'
