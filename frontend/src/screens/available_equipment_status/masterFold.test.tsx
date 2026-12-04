@@ -1,9 +1,9 @@
 // Purpose: 시험 — 설비 마스터 오른쪽 칸 접기 · 펴기 단추가 지금 side_panel splitter.js 꼴(「›」 접기 · 접힌 동안 「<칸 이름>」 펴기 단추)과 같다.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { rule } from './masterLook.test.ts'
-import { MasterFrame } from './MasterSide.tsx'
+import { MasterFrame, STACK_MEDIA } from './MasterSide.tsx'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
@@ -16,10 +16,11 @@ const CUR_SIDE = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/sid
 afterEach(() => {
   cleanup()
   window.localStorage.clear()
+  vi.unstubAllGlobals()
 })
 
-function Frame() {
-  const [folded, setFolded] = useState(false)
+function Frame(props: { folded?: boolean }) {
+  const [folded, setFolded] = useState(props.folded ?? false)
   return (
     <MasterFrame left={<p>표</p>} sides={['호기 상세', '새 호기']} side="새 호기" onSide={() => {}} folded={folded} onFold={setFolded}>
       <p>본문</p>
@@ -64,5 +65,14 @@ describe('오른쪽 칸 접기 · 펴기 — 지금 splitter.js', () => {
     expect(CUR_SIDE).toMatch(/f"\{splitter\} \{\{ display: none; \}\} ",/)
     const narrow = /@media \(max-width: 767\.98px\) \{([\s\S]*?)\n\}/.exec(MASTER_CSS)?.[1] ?? ''
     expect(rule(narrow, '.eqm-fold')['display']).toBe('none')
+  })
+
+  it('넓은 창에서 접어 둔 채(기억한 값) 쌓인 좁은 창이면 펼친 꼴로 그린다 — 좁은 창에는 펴기 단추가 없어 칸이 막히지 않게', () => {
+    const media = (query: string) => ({ matches: query === STACK_MEDIA, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })
+    vi.stubGlobal('matchMedia', media)
+    const { container } = render(<Frame folded />)
+    expect(container.querySelector('.eqm-frame')?.hasAttribute('data-folded')).toBe(false)
+    expect(screen.getByText('본문')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /오른쪽 칸 펼치기/ })).toBeNull()
   })
 })
