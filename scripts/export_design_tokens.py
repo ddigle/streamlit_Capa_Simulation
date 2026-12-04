@@ -21,7 +21,8 @@
 없다 — `tests/test_design_tokens.py` 의 같은 셈). 새 화면은 그 값을 `--st-<슬롯>-text-color`
 로 받는다. 단추 바탕은 바탕색 명도를 올린 값(`BUTTON_SURFACE_SHIFT` — 실측)이고
 `--st-button-background-color`(본문) · `--st-sidebar-button-background-color`(사이드바)로 받는다. 펼침 상자 머리 마우스 올림
-바탕(`EXPANDER_HOVER` — 실측)은 `--st-expander-hover-background-color` 다.
+바탕(`EXPANDER_HOVER` — 실측)은 `--st-expander-hover-background-color`, 지표 카드 회색 줄 알약(`METRIC_DELTA` — 실측)은
+`--st-metric-delta-background-color` · `--st-metric-delta-color` 다.
 
 생성물(`frontend/src/tokens/gen/` — 손대지 않음):
 
@@ -139,6 +140,14 @@ BUTTON_SURFACE_SHIFT: Mapping[str, float] = {"main": 0.03, "sidebar": 0.02}
 EXPANDER_HOVER: Mapping[str, str] = {
     "light": "rgba(150, 176, 202, 0.15)",
     "dark": "rgba(172, 172, 185, 0.15)",
+}
+# 지표 카드 값 아래 회색 줄(st.metric delta — 색 · 화살표 끔) 알약 — Streamlit 1.63 이 회색 슬롯(grayColor)에서 짓는 값(설정에
+# 없음). 실측(10차 type-ui noteprobe — 제약 시뮬레이션 · 공정 Capa 상세 지표 카드): 바탕은 회색의 10%(밝게) · 20%(어둡게),
+# 글자는 회색을 명도 15% 어둡게 · 밝게 한 색(배지 글자색 셈과 같은 꼴 — color2k 반올림까지 실측 값으로 둔다).
+# → `--st-metric-delta-background-color` · `--st-metric-delta-color`
+METRIC_DELTA: Mapping[str, Mapping[str, str]] = {
+    "light": {"fill": "rgba(100, 105, 115, 0.1)", "ink": "rgb(64, 67, 74)"},
+    "dark": {"fill": "rgba(155, 155, 166, 0.2)", "ink": "rgb(196, 196, 202)"},
 }
 # 단위를 붙이는 설정 키 — Streamlit 이 px 로 읽는 맨 수.
 CONFIG_PX_KEYS = frozenset({"baseFontSize"})
@@ -405,6 +414,7 @@ def collect() -> dict[str, Any]:
         "badgeInk": badge_ink,
         "buttonSurface": button_surface,
         "expanderHover": dict(EXPANDER_HOVER),
+        "metricDelta": {mode: dict(values) for mode, values in METRIC_DELTA.items()},
         "streamlitType": dict(STREAMLIT_TYPE),
         "streamlitSizes": dict(STREAMLIT_SIZES),
         "appType": dict(APP_TYPE),
@@ -502,6 +512,8 @@ def css_sections(payload: Mapping[str, Any]) -> dict[str, list[tuple[str, str]]]
         pairs.append(("--st-button-background-color", surface["main"]))
         pairs.append(("--st-sidebar-button-background-color", surface["sidebar"]))
         pairs.append(("--st-expander-hover-background-color", payload["expanderHover"][mode]))
+        pairs.append(("--st-metric-delta-background-color", payload["metricDelta"][mode]["fill"]))
+        pairs.append(("--st-metric-delta-color", payload["metricDelta"][mode]["ink"]))
         modes[mode] = pairs
     return {"constants": constants, "light": modes["light"], "dark": modes["dark"]}
 

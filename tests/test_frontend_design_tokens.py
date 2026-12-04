@@ -117,6 +117,25 @@ def test_the_expander_hover_is_the_measured_value_in_both_themes() -> None:
     assert "--st-expander-hover-background-color: rgba(172, 172, 185, 0.15);" in dark
 
 
+def test_the_metric_delta_pill_is_the_measured_gray_slot_in_both_themes() -> None:
+    # 지표 카드 회색 줄 알약은 회색 슬롯(grayColor)의 10% · 20% 바탕과 명도 ∓15% 글자 — 잰 값이 그 셈과 1 안쪽(color2k 반올림)이다.
+    css = export.render()["tokens.css"]
+    light, dark = css.split(':root[data-theme="dark"]')
+    theme = export.collect()["streamlit"]
+    gray = {mode: str(theme[mode]["grayColor"]) for mode in ("light", "dark")}
+
+    for mode, block in (("light", light), ("dark", dark)):
+        values = export.METRIC_DELTA[mode]
+        assert f"--st-metric-delta-background-color: {values['fill']};" in block
+        assert f"--st-metric-delta-color: {values['ink']};" in block
+        red, green, blue = (int(gray[mode][i : i + 2], 16) for i in (1, 3, 5))
+        alpha = {"light": 0.1, "dark": 0.2}[mode]
+        assert values["fill"] == f"rgba({red}, {green}, {blue}, {alpha})"
+        shifted = export.shift_lightness(gray[mode], export.BADGE_SHIFT[mode])
+        measured = [int(part) for part in values["ink"][4:-1].split(",")]
+        assert all(abs(a - int(shifted[i : i + 2], 16)) <= 1 for a, i in zip(measured, (1, 3, 5), strict=True))
+
+
 def test_every_theme_value_in_the_four_tables_is_declared() -> None:
     """설정의 테마 네 표 값(참 거짓 · 배열 포함)이 하나도 빠지지 않고 CSS 변수가 된다."""
     config = export.read_theme_config(export.CONFIG_FILE.read_text(encoding="utf-8"))

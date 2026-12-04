@@ -166,15 +166,20 @@
   line-height: 1.45;
   white-space: nowrap;
 }
-/* 값 아래 회색 한 줄(지금 st.metric delta — 색 · 화살표 끔) 자리 — 화면마다 칩 꼴은 제 것, 줄 높이 · 위아래 · 아래 띔은 여기. */
+/* 값 아래 회색 한 줄(지금 st.metric delta — 색 · 화살표 끔) — 줄 높이 · 위아래 · 아래 띔과 알약 꼴(안 여백 0.125rem 0.375rem · 둥근
+   끝 · 회색 슬롯 바탕 · 글자색 — 생성기 METRIC_DELTA)은 여기 한 벌이다. 지금 앱은 화면마다 같은 st.metric 알약이라 화면 규칙의 칩 꼴
+   (제약 좌우 8px · 공정 상세 6px · 둥글기 6px)을 덮는다 — 좌우 여백이 카드 최소 폭(내용 폭)을 정해, 제약 카드 넷이 255 · 255 · 291.7 ·
+   261.3 ↔ 249.5 · 249.5 · 297.2 · 266.8 로 갈렸다(두 앱 잼 noteprobe · geo). */
 .capa-metric-value ~ .capa-metric-note {
   display: block;
   width: fit-content;
   max-width: 100%;
   margin-top: 0;
   margin-bottom: 0.25rem;
-  padding-top: 0.125rem;
-  padding-bottom: 0.125rem;
+  padding: 0.125rem 0.375rem;
+  border-radius: 9999px;
+  background: var(--st-metric-delta-background-color);
+  color: var(--st-metric-delta-color);
   line-height: 1.5;
 }
 
