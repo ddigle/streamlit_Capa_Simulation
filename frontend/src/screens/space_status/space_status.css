@@ -377,32 +377,8 @@
   left: 0;
   right: auto;
 }
-.st-widgets .st-expander {
-  border: 1px solid var(--st-border-color);
-  border-radius: var(--st-base-radius);
-}
-.st-widgets .st-expander-head {
-  display: flex;
-  flex-direction: row-reverse;
-  justify-content: flex-end;
-  gap: 7px;
-  align-items: center;
-  width: 100%;
-  /* 공용 .st-expander-head 규칙(반박 B2 로 걷음)이 주던 값 — 이 판에서 재지 않은 Space 펼침은 앞 모습 그대로 둔다. */
-  min-height: 44px;
-  border-radius: var(--st-base-radius);
-  text-align: left;
-  padding: 10.5px 14px;
-  font-size: var(--st-widget-font);
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.st-widgets .st-expander-head:hover {
-  color: var(--st-primary-color);
-}
+/* 펼침 상자 테두리 · 머리 꼴은 공용 .capa-exp · .capa-exp-head(styles/screens.css — 지금 st.expander 잰 값: 머리 33px · 안쪽 3.5 10.5 · 왼쪽
+   14px 세모 · 라벨 31.5px 자리 · sm 글, 두 앱 장면 w10-space probe 「비활성 층 n개」 · 「도면에 자리가 없는 추가 호기 n대」). */
 .st-widgets .st-expander-body {
   padding: 0 10.5px 10.5px;
 }

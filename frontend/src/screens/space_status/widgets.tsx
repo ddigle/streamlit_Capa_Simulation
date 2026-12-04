@@ -1,6 +1,7 @@
 // Purpose: Space 현황 화면의 입력 부품 — 지금 앱의 Streamlit 단추 · 고르기 · 토글 · 라디오 · 체크 · 팝오버 · 펼침 · 캡션 꼴(결정 9).
 // 글은 모두 부르는 쪽(서버가 지은 글)이 넘긴다. 풍선(help)은 지금 앱처럼 이름 곁 「?」 표지에 걸고, 꺼진 칸은 칸 자체에 건다.
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { Help as TipHelp, TipBubble, useTip } from '../../ui/Tip.tsx'
@@ -308,7 +309,8 @@ export function StPopover(props: {
   )
 }
 
-/** 펼침 상자(지금 st.expander). 펼침은 부르는 쪽이 쥐어 탭을 다녀와도 남는다. */
+/** 펼침 상자(지금 st.expander) — 머리는 공용 한 벌(ui/ExpanderHead — 왼쪽 세모 · 33px · 안쪽 3.5 10.5). 펼침은 부르는 쪽이 쥐어 탭을
+ *  다녀와도 남는다. */
 export function StExpander(props: {
   label: string
   open: boolean
@@ -318,16 +320,15 @@ export function StExpander(props: {
 }) {
   const bodyId = useId()
   return (
-    <section className="st-expander" data-open={props.open || undefined} data-testid={props.testId}>
+    <section className="st-expander capa-exp" data-open={props.open || undefined} data-testid={props.testId}>
       <button
         type="button"
-        className="st-expander-head"
+        className="st-expander-head capa-exp-head"
         aria-expanded={props.open}
         aria-controls={bodyId}
         onClick={() => props.onToggle(!props.open)}
       >
-        <span>{props.label}</span>
-        <Icon name={props.open ? 'expand_more' : 'chevron_right'} />
+        <ExpanderHeadParts open={props.open} label={props.label} />
       </button>
       <div className="st-expander-body" id={bodyId} hidden={!props.open}>
         {props.open ? props.children : null}
