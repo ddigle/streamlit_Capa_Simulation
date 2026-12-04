@@ -7,6 +7,7 @@ import { EditMark } from '../../grid/view/LocalBar.tsx'
 import { useGlideWidths, type GlideColumn } from '../../grid/view/glideWidth.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import './rowEditor.css'
 
 export type EditColumn = {
@@ -42,6 +43,20 @@ export function useEditorRows(screen: string, name: string, version: number, ini
     set: (next: Row[]) => setHeld({ version, rows: next }),
     reset: () => setHeld(null),
   }
+}
+
+/** 머리 칸 — 고칠 수 있는 칸은 glide 편집 표지, 칸 help 는 지금 column_config help 의 glide 머리 풍선(공용 풍선 — 머리에 올리면 선다). */
+function HeadCell(props: { column: EditColumn; editable: boolean }) {
+  const tip = useTip('start')
+  const help = props.column.help || null
+  return (
+    <th scope="col" aria-describedby={help && tip.open ? tip.id : undefined} {...(help ? { onPointerEnter: tip.handlers.onPointerEnter, onPointerLeave: tip.handlers.onPointerLeave } : {})}>
+      {props.editable ? <EditMark /> : null}
+      {props.column.label}
+      {help ? <Icon name="help" className="adm-editor-help" /> : null}
+      {help ? <TipBubble tip={tip} text={help} markdown /> : null}
+    </th>
+  )
 }
 
 export function RowEditor(props: {
@@ -87,19 +102,17 @@ export function RowEditor(props: {
     <div className="adm-editor adm-glide" data-key={props.name} data-readonly={props.readOnly || undefined}>
       {props.dynamic && !props.readOnly ? (
         <div className="adm-editor-tools">
-          <button type="button" className="adm-tool" aria-label="줄 더하기" title="줄 더하기" onClick={add}>
-            <Icon name="add" />
-          </button>
-          <button
-            type="button"
-            className="adm-tool"
-            aria-label="고른 줄 지우기"
-            title="고른 줄 지우기"
-            disabled={!picked.length}
-            onClick={remove}
-          >
-            <Icon name="delete" />
-          </button>
+          {/* 단추 이름은 지금 glide 막대 단추의 Streamlit 풍선 — 공용 풍선(title 아님). */}
+          <Tipped text="줄 더하기">
+            <button type="button" className="adm-tool" aria-label="줄 더하기" onClick={add}>
+              <Icon name="add" />
+            </button>
+          </Tipped>
+          <Tipped text="고른 줄 지우기" focusable={!picked.length}>
+            <button type="button" className="adm-tool" aria-label="고른 줄 지우기" disabled={!picked.length} onClick={remove}>
+              <Icon name="delete" />
+            </button>
+          </Tipped>
         </div>
       ) : null}
       <div className="adm-editor-scroll" ref={scroll} style={props.height ? { maxHeight: props.height } : undefined}>
@@ -115,12 +128,7 @@ export function RowEditor(props: {
                   <span className="capa-sr-only">고르기</span>
                 </th> : null}
               {columns.map((column) => (
-                <th key={column.name} scope="col" title={column.help ?? undefined}>
-                  {/* 고칠 수 있는 칸 머리의 편집 표지(지금 glide editable 머리 그림). */}
-                  {column.readOnly || props.readOnly ? null : <EditMark />}
-                  {column.label}
-                  {column.help ? <Icon name="help" className="adm-editor-help" /> : null}
-                </th>
+                <HeadCell key={column.name} column={column} editable={!column.readOnly && !props.readOnly} />
               ))}
             </tr>
           </thead>

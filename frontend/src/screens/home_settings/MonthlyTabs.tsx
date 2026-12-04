@@ -72,9 +72,10 @@ function ThresholdEditor(props: { data: SettingsData; profile: Threshold }) {
         <NumberField name="home_threshold_secure" label={String(t.secure_label)} value={secure} onChange={setSecure} help={String(t.secure_help)} disabled={readOnly} />
         <NumberField name="home_threshold_warning" label={String(t.warning_label)} value={warning} onChange={setWarning} help={String(t.warning_help)} disabled={readOnly} />
       </div>
+      {/* 달 칸 머리 풍선은 지금 NumberColumn(help=) — glide 머리 풍선(공용 풍선, 표를 감싼 title 아님). */}
       {months.length ? (
-        <div className="hs-grid" data-key="home_threshold_table" title={String(t.month_help)}>
-          <EditGrid store={grid.store} sender={readOnly ? null : grid.sender} readOnly={readOnly} label={String(t.title)} height={gridHeight(2)} keyWidth={75} valueWidth={64} editorLook="whole" />
+        <div className="hs-grid" data-key="home_threshold_table">
+          <EditGrid store={grid.store} sender={readOnly ? null : grid.sender} readOnly={readOnly} label={String(t.title)} height={gridHeight(2)} keyWidth={75} valueWidth={64} editorLook="whole" valueHelp={String(t.month_help)} />
         </div>
       ) : (
         <Caption>{String(t.no_months)}</Caption>

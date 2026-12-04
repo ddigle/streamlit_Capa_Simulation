@@ -10,7 +10,7 @@ import type { AlertNote } from '../../api/types.ts'
 import { draftTransport, EditGrid, GridStore, OpSender, type DraftState } from '../../grid/index.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { TipBubble, useTip } from '../../ui/Tip.tsx'
+import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import { useOneLine } from '../../ui/oneLine.ts'
 import {
   applyGrid,
@@ -260,16 +260,18 @@ export function GridTab(props: {
           )
         ) : (
           <div ref={actionRow} className="capa-plan-action-row" data-key={`${prefix}_action_row`}>
-            <button
-              type="button"
-              className="capa-button capa-button-primary"
-              title={texts.applyHelp[table]}
-              data-key={table === PLAN ? 'apply_pkg_plan_changes' : 'apply_yield_changes'}
-              onClick={() => void apply()}
-            >
-              <Icon name={texts.apply.icon} />
-              {texts.apply.label}
-            </button>
+            {/* 단추 풍선은 지금 st.button(help=) 의 Streamlit 풍선 — 공용 풍선(title 아님). */}
+            <Tipped text={texts.applyHelp[table] ?? ''}>
+              <button
+                type="button"
+                className="capa-button capa-button-primary"
+                data-key={table === PLAN ? 'apply_pkg_plan_changes' : 'apply_yield_changes'}
+                onClick={() => void apply()}
+              >
+                <Icon name={texts.apply.icon} />
+                {texts.apply.label}
+              </button>
+            </Tipped>
             <button
               type="button"
               className="capa-button"
@@ -316,16 +318,17 @@ export function GridTab(props: {
               </div>
             ) : null}
             {pending ? (
-              <button
-                type="button"
-                className="capa-button"
-                title={texts.discardHelp[table]}
-                data-key={table === PLAN ? 'discard_pkg_plan_edits' : 'discard_yield_edits'}
-                onClick={() => void discard()}
-              >
-                <Icon name={texts.discard.icon} />
-                {texts.discard.label}
-              </button>
+              <Tipped text={texts.discardHelp[table] ?? ''}>
+                <button
+                  type="button"
+                  className="capa-button"
+                  data-key={table === PLAN ? 'discard_pkg_plan_edits' : 'discard_yield_edits'}
+                  onClick={() => void discard()}
+                >
+                  <Icon name={texts.discard.icon} />
+                  {texts.discard.label}
+                </button>
+              </Tipped>
             ) : null}
             {pending && errors ? <span className="capa-st-red">{texts.errors.replace('{n}', errors.toLocaleString('ko-KR'))}</span> : null}
           </div>

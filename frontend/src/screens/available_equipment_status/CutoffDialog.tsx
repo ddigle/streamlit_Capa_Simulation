@@ -18,6 +18,7 @@ import { EditGrid } from '../../grid/view/EditGrid.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
 import { Popover } from '../../ui/stlike/stlike.tsx'
+import { Help, Tipped } from '../../ui/Tip.tsx'
 import { narrowed, viewButton } from '../../ui/tableView.ts'
 import { saveCutoff, SCREEN, useCutoff, type CutoffPayload, type CutoffRow } from './api.ts'
 import { headingParts, MultiSelect } from './controls.tsx'
@@ -257,8 +258,10 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
         </h4>
         {cutoff.isError ? <p className="eq-error">{TEXT.failed}</p> : null}
         {data?.locked ? (
-          <p className="capa-caption" title={data.locked}>
+          // 자리에는 표지 한 마디, 까닭은 풍선 — 지금 st.caption(help=locked_reason)의 ⓘ 풍선(공용 풍선).
+          <p className="capa-caption">
             <Icon name="lock" /> {TEXT.cutoffLocked}
+            <Help text={data.locked} markdown={false} />
           </p>
         ) : null}
         {editable && data?.missing_text ? (
@@ -274,19 +277,23 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
           ) : null}
           {editable ? (
             <div className="eq-save-row" data-key="equipment_cutoff_submit_row_v1">
-              <button
-                type="button"
-                className="capa-button capa-button-primary"
-                title={data?.save_help}
-                disabled={busy || !table}
-                onClick={() => void save()}
-                data-testid="equipment_cutoff_save"
-              >
-                <Icon name="save" /> {TEXT.cutoffSave}
-              </button>
-              <button type="button" className="capa-button" title={data?.fill_help} onClick={() => void fill()} data-testid="equipment_cutoff_fill">
-                <Icon name="playlist_add" /> {TEXT.cutoffFill}
-              </button>
+              {/* 단추 풍선은 지금 form_submit_button(help=) 의 Streamlit 풍선 — 공용 풍선(title 아님). */}
+              <Tipped text={data?.save_help ?? ''} focusable={busy || !table}>
+                <button
+                  type="button"
+                  className="capa-button capa-button-primary"
+                  disabled={busy || !table}
+                  onClick={() => void save()}
+                  data-testid="equipment_cutoff_save"
+                >
+                  <Icon name="save" /> {TEXT.cutoffSave}
+                </button>
+              </Tipped>
+              <Tipped text={data?.fill_help ?? ''}>
+                <button type="button" className="capa-button" onClick={() => void fill()} data-testid="equipment_cutoff_fill">
+                  <Icon name="playlist_add" /> {TEXT.cutoffFill}
+                </button>
+              </Tipped>
               <Popover label={view.label} icon={view.icon} help={view.help} name="equipment_cutoff_view_v1_view_popover">
                 {(closeView) => (
                   <div className="eqm-menu eqm-view eq-cutoff-view" data-testid="equipment_cutoff_view">

@@ -12,6 +12,7 @@ import { EditMark } from '../../grid/view/LocalBar.tsx'
 import { useGlideWidths, type GlideColumn } from '../../grid/view/glideWidth.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Popover } from '../../ui/stlike/stlike.tsx'
+import { Tipped } from '../../ui/Tip.tsx'
 import { viewButton, viewRows } from '../../ui/tableView.ts'
 import { isDraftMoved, send, SCREEN } from './api.ts'
 import { MultiSelect } from './controls.tsx'
@@ -159,19 +160,17 @@ export function Baseline(props: {
       <div className="eqm-action-row" data-key="equipment_small_baseline_action_row_v1">
         {!readOnly ? (
           <>
-            <span className="eqm-tipwrap" title={data.applyHelp}>
+            {/* 단추 풍선은 지금 st.button(help=) 의 Streamlit 풍선 — 공용 풍선(title 아님). */}
+            <Tipped text={data.applyHelp} className="eqm-tipwrap" focusable={busy}>
               <button type="button" className="capa-button capa-button-primary" disabled={busy} onClick={() => void apply(shown)} data-testid="equipment_baseline_apply">
                 <Icon name="check" /> 편집본에 적용
               </button>
-            </span>
-            <button
-              type="button"
-              className="capa-button"
-              title="「표 보기」 의 필터에 맞는 행을 모두 고릅니다."
-              onClick={() => setChecked(new Set(visible.map(({ index }) => index)))}
-            >
-              <Icon name="checklist" /> 모두 선택
-            </button>
+            </Tipped>
+            <Tipped text="「표 보기」 의 필터에 맞는 행을 모두 고릅니다.">
+              <button type="button" className="capa-button" onClick={() => setChecked(new Set(visible.map(({ index }) => index)))}>
+                <Icon name="checklist" /> 모두 선택
+              </button>
+            </Tipped>
             <Popover label="선택" icon="check_box" name="equipment_baseline_selection_menu_v1">
               {(close) => (
                 <div className="eqm-menu">
@@ -216,7 +215,7 @@ export function Baseline(props: {
       {pendingDelete && pendingDelete.length ? (
         <div className="eqm-delete-row">
           <span className="capa-caption">기존 보유대수 {pendingDelete.length.toLocaleString()}행 지움</span>
-          <span className="eqm-tipwrap" title={DELETE_CONFIRM_HELP}>
+          <Tipped text={DELETE_CONFIRM_HELP} className="eqm-tipwrap">
             <button
               type="button"
               className="capa-button capa-button-primary"
@@ -228,7 +227,7 @@ export function Baseline(props: {
             >
               <Icon name="delete_forever" /> 삭제 확정
             </button>
-          </span>
+          </Tipped>
           <button type="button" className="capa-button" onClick={() => setPendingDelete(null)}>
             <Icon name="close" /> 취소
           </button>
