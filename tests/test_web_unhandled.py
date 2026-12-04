@@ -45,7 +45,11 @@ def _app() -> Any:
 
         return StreamingResponse(chunks())
 
+    def crash_write(request: Request) -> JSONResponse:
+        raise ZeroDivisionError("쓰기 중 오류")
+
     routes = [
+        Route("/crash-write", crash_write, methods=["POST"]),
         Route("/crash", crash),
         Route("/odd", odd),
         Route("/fine", fine),
@@ -70,6 +74,14 @@ def test_an_unhandled_error_becomes_an_api_envelope_500_with_its_kind() -> None:
     assert http(_app(), "GET", "/fine").status == 200
     # 창구가 스스로 낸 500 봉투(오류 아님)는 그대로 지나간다.
     assert json.loads(http(_app(), "GET", "/own500").body) == {"data": None, "error": "own"}
+
+
+def test_a_write_error_is_left_as_before() -> None:
+    """쓰기(POST 등)는 바꾸지 않는다 — 화면마다 쓰기 실패를 제 자리에 그린다(앞과 같은 평문 500)."""
+    import pytest
+
+    with pytest.raises(ZeroDivisionError):
+        http(_app(), "POST", "/crash-write")
 
 
 def test_an_error_after_the_response_opened_is_left_to_the_server() -> None:

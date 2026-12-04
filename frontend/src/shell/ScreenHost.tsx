@@ -15,6 +15,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
   type ErrorInfo,
   type ReactNode,
@@ -79,17 +80,23 @@ export function unhandledIn(cache: QueryCache, tabKey: string): { hash: string; 
   return null
 }
 
-/** 그 화면 몫 창구가 처리 못 한 오류로 끝났으면 판에 보낼 꼴(같은 실패면 같은 값 — 판이 한 번만 적게). */
-function useEndpointFailure(tabKey: string): { key: string; failure: ScreenFailure } | null {
+type EndpointFailure = { key: string; failure: ScreenFailure }
+
+/** 그 화면 몫 창구가 처리 못 한 오류로 끝났으면 판에 보낼 꼴 — 한 번 서면 「다시 시도」 까지 붙든다(화면이 내려가 그 질의를 보는 이가
+ *  없어 캐시에서 걷혀도(gcTime) 판이 저절로 걷혀 다시 받고 새 참고 번호를 적지 않게 — 지금 카드는 누를 때만 다시 돈다). */
+function useEndpointFailure(tabKey: string): [EndpointFailure | null, () => void] {
   const cache = useQueryClient().getQueryCache()
   const subscribe = useCallback((listener: () => void) => cache.subscribe(listener), [cache])
   const hash = useSyncExternalStore(subscribe, () => unhandledIn(cache, tabKey)?.hash ?? null)
-  return useMemo(() => {
+  const live = useMemo((): EndpointFailure | null => {
     if (hash === null) return null
     const found = unhandledIn(cache, tabKey)
     if (!found) return null
     return { key: hash, failure: { screen: tabKey, kind: found.failure.kind, message: found.failure.line, frames: [] } }
   }, [hash, cache, tabKey])
+  const [held, setHeld] = useState<EndpointFailure | null>(null)
+  if (live && held?.key !== live.key) setHeld(live)
+  return [held ?? live, () => setHeld(null)]
 }
 
 export function ScreenHost(props: { tabKey: string; label: string; active: boolean; children: ReactNode }) {
@@ -100,7 +107,7 @@ export function ScreenHost(props: { tabKey: string; label: string; active: boole
   // 그 화면 몫 질의만 처음 꼴로 되돌린다 — 키 첫 칸이 화면 id(['voc', 'view', …])이거나 키에 화면 id 가 든 것(자리 상자
   // ['pending', 'view', <화면>]), 첫 칸이 화면 id 와 다른 화면은 그 뿌리(QUERY_ROOTS). 껍데기 질의(['shell', …])는 두다.
   const resetScreen = () => void client.resetQueries({ predicate: (query) => screenOwns(query.queryKey, props.tabKey) })
-  const endpoint = useEndpointFailure(props.tabKey)
+  const [endpoint, releaseEndpoint] = useEndpointFailure(props.tabKey)
 
   useLayoutEffect(() => {
     if (!props.active || !section.current) return
@@ -135,7 +142,14 @@ export function ScreenHost(props: { tabKey: string; label: string; active: boole
       >
         <ScreenBoundary screen={props.tabKey} onRetry={resetScreen}>
           {endpoint ? (
-            <StopPanel key={endpoint.key} failure={endpoint.failure} onRetry={resetScreen} />
+            <StopPanel
+              key={endpoint.key}
+              failure={endpoint.failure}
+              onRetry={() => {
+                releaseEndpoint()
+                resetScreen()
+              }}
+            />
           ) : (
             <Suspense fallback={null}>{props.children}</Suspense>
           )}

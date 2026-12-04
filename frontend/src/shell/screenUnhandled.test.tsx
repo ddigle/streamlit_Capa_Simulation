@@ -97,4 +97,34 @@ describe('창구가 처리 못 한 오류 → 화면 멈춤 판(T12)', () => {
     await waitFor(() => expect(view.getByText('곁 거절')).toBeTruthy())
     expect(view.queryByTestId('capa-screen-error')).toBeNull()
   })
+
+  it('판은 「다시 시도」 까지 붙든다 — 화면이 내려가 그 질의가 캐시에서 걷혀도(gcTime) 저절로 다시 받지 않는다', async () => {
+    const calls = stubServer()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 30 } } })
+    let fetches = 0
+    function Counted() {
+      const query = useQuery({
+        queryKey: ['voc', 'view', 'gc'],
+        queryFn: async (): Promise<string> => {
+          fetches += 1
+          throw new ApiError(500, 'http', UNHANDLED_CODE, PANEL.headline, { kind: 'ZeroDivisionError', line: '' })
+        },
+      })
+      return <div>{query.data ?? '받는 중'}</div>
+    }
+    const view = render(
+      wrap(
+        client,
+        <ScreenHost tabKey="voc" label="VOC" active>
+          <Counted />
+        </ScreenHost>,
+      ),
+    )
+    await waitFor(() => expect(view.getByText(PANEL.reference)).toBeTruthy())
+    await new Promise((done) => setTimeout(done, 200))
+    expect(unhandledIn(client.getQueryCache(), 'voc')).toBeNull()
+    expect(view.getByText(PANEL.reference)).toBeTruthy()
+    expect(fetches).toBe(1)
+    expect(calls).toHaveLength(1)
+  })
 })
