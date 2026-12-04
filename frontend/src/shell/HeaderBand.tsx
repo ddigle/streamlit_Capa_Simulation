@@ -16,7 +16,7 @@ const CLOUD_OFF_PATH =
 export function HeaderBand(props: {
   lines: HeaderLines | undefined
   /** 안 읽은 수와 그 가운데 가장 무거운 단계(배지 색 — 지금 badgeOf · data-level). */
-  alarm: { label: string; aria: string; unread: number; level?: string | null }
+  alarm: { label: string; aria: string; title?: string | undefined; unread: number; level?: string | null }
   /** 회차 표지(맨 앞 — 지금 Streamlit 상태 표지 자리, shell/RunStatus). */
   runStatus?: ReactNode
   /** 공용 공정 칩(맨 왼쪽) · 변경 칩(Guide 왼쪽). */
@@ -93,6 +93,7 @@ export function HeaderBand(props: {
           data-key="alert_center_alarm"
           data-changes={props.changes || undefined}
           aria-label={props.alarm.aria}
+          title={props.alarm.title || undefined}
           onClick={props.onAlarm}
         >
           {props.alarm.label}

@@ -15,7 +15,7 @@ export function GuideDialog(props: { screen: string | null; onClose: () => void 
     <dialog ref={dialog} className="capa-dialog capa-dialog-st capa-guide-dialog" data-key="page_guide_body" onClose={props.onClose} {...MODAL_PROPS}>
       <header className="capa-dialog-head">
         <h2>{guide.data?.heading ?? SHELL_TEXT.guide}</h2>
-        <button type="button" className="capa-dialog-close" aria-label={SHELL_TEXT.close} title={SHELL_TEXT.close} onClick={props.onClose}>
+        <button type="button" className="capa-dialog-close" aria-label={SHELL_TEXT.close} onClick={props.onClose}>
           <Icon name="close" />
         </button>
       </header>

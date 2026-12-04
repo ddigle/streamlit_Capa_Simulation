@@ -151,6 +151,7 @@ export function PageTabs(props: {
               type="button"
               className="capa-page-tab-pin"
               aria-label={fill(props.texts.pin, { label: tab.label })}
+              title={fill(props.texts.pin, { label: tab.label })}
               aria-pressed={tab.pinned}
               onClick={() => props.onPin(tab.key)}
             >
@@ -161,6 +162,7 @@ export function PageTabs(props: {
                 type="button"
                 className="capa-page-tab-close"
                 aria-label={fill(props.texts.close, { label: tab.label })}
+                title={fill(props.texts.close, { label: tab.label })}
                 onClick={() => props.onClose(tab.key)}
               >
                 <Icon name="close" />

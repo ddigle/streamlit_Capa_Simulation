@@ -507,6 +507,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
               alarm={{
                 label: alarmTexts.alarm ?? 'Alarm',
                 aria: fill(alarmTexts.alarm_aria ?? '', { n: unread }),
+                // 지금 Alarm 단추 브라우저 풍선(alert_center.js button.title — alarm_title).
+                title: alarmTexts.alarm_title,
                 unread,
                 level: badgeLevel,
               }}

@@ -10,6 +10,7 @@ import { StButton } from '../ui/stlike/stlike.tsx'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { Help } from '../ui/controls.tsx'
 import { Icon } from '../ui/Icon.tsx'
+import { Tipped } from '../ui/Tip.tsx'
 import { ModuleBox } from '../screens/internal_modules/ModuleBox.tsx'
 import { BrandLabel } from './intro/BrandLabel.tsx'
 import { watchPageBox } from './pageBoxReveal.ts'
@@ -58,6 +59,41 @@ function Box(props: {
   )
 }
 
+/** 값 칸이 말줄임됐을 때만 전체 글을 브라우저 풍선(title)으로 — 지금 help 없는 한 줄 단추(st.button wrap=False — Streamlit
+ *  addTitleTooltip: 말줄임이면 title). 마우스가 들어올 때 잰다. */
+export function overflowTitle(button: HTMLElement, value: string): void {
+  const text = button.querySelector<HTMLElement>('.capa-condition-value')
+  if (text && text.scrollWidth > text.clientWidth + 1) button.setAttribute('title', value)
+  else button.removeAttribute('title')
+}
+
+/** 조회 조건 값 칸 — 지금 condition_field 의 st.button(help 가 있으면 Streamlit 풍선, 없으면 말줄임 때만 title). */
+function ConditionField(props: { row: ConditionRow; onOpen?: ((slug: ConditionRow['slug']) => void) | undefined }) {
+  const { row } = props
+  const button = (
+    <button
+      type="button"
+      className="capa-condition-field"
+      data-key={`sidebar_${row.slug}_field`}
+      data-pending={row.pending || undefined}
+      data-accent={row.accent || undefined}
+      disabled={row.disabled ?? false}
+      onPointerEnter={row.help ? undefined : (event) => overflowTitle(event.currentTarget, row.value)}
+      onClick={() => props.onOpen?.(row.slug)}
+    >
+      <Icon name={row.icon} />
+      <span className="capa-condition-value">{row.value}</span>
+      <Icon name="unfold_more" className="capa-condition-chevron" />
+    </button>
+  )
+  if (!row.help) return button
+  return (
+    <Tipped text={row.help} className="capa-condition-tip" stretch markdown={false}>
+      {button}
+    </Tipped>
+  )
+}
+
 export function ConditionPanel(props: {
   conditions: Conditions | undefined
   setPageConditionSlot?: ((element: HTMLElement | null) => void) | undefined
@@ -79,20 +115,7 @@ export function ConditionPanel(props: {
               </span>
             ) : null}
           </div>
-          <button
-            type="button"
-            className="capa-condition-field"
-            data-key={`sidebar_${row.slug}_field`}
-            data-pending={row.pending || undefined}
-            data-accent={row.accent || undefined}
-            disabled={row.disabled ?? false}
-            title={row.help ?? row.value}
-            onClick={() => props.onOpen?.(row.slug)}
-          >
-            <Icon name={row.icon} />
-            <span className="capa-condition-value">{row.value}</span>
-            <Icon name="unfold_more" className="capa-condition-chevron" />
-          </button>
+          <ConditionField row={row} onOpen={props.onOpen} />
           {row.mark ? (
             <span className="capa-condition-mark" data-key={`sidebar_${row.slug}_lock_mark`}>
               {row.mark.text}

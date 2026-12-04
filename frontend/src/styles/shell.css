@@ -614,6 +614,11 @@ a.capa-button {
   text-align: left;
   cursor: default;
 }
+/* 까닭 풍선(help)을 단 값 칸 — 지금 Streamlit 풍선 감싼 칸이 값 칸 폭 그대로(ui/Tip Tipped). */
+.capa-condition-tip {
+  display: block;
+  width: 100%;
+}
 .capa-condition-field[data-pending] {
   box-shadow: inset 3px 0 0 var(--capa-pending-mark);
 }
