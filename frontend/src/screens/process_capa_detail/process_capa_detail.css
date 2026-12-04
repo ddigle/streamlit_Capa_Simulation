@@ -397,12 +397,6 @@
 .pcd-canvas-months {
   min-width: 0;
 }
-.pcd-scrollbar {
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: var(--capa-scrollbar-thumb) var(--capa-scrollbar-track);
-}
 .pcd-month-scroll {
   overflow-x: auto;
   overflow-y: hidden;

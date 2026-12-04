@@ -1,12 +1,13 @@
 // Purpose: 결합 월 캔버스 — 지금 HOME 틀 그대로.
 // 라벨 칸(260px · 좁은 창 150px)에 라벨 그림, 월 칸(가로 스크롤 상자 하나, 위에
-// 가로 스크롤 막대)에 월 그림. 그림은 서버가 지은 것을 그리기만 한다(결정 4). 지금 보는 달 표지(머리 밑줄 · 열 테두리 ·
+// 손수 가로 막대 — 지금 horizontal_scrollbar 와 같은 ui/HScrollbar, 상자 자체 막대는 숨김)에 월 그림. 그림은 서버가 지은 것을 그리기만 한다(결정 4). 지금 보는 달 표지(머리 밑줄 · 열 테두리 ·
 // 그 위 바깥 테두리)는 그림에 굽지 않고 겹쳐 그린다(지금 selected_month_style 과 같은 모양 · 같은 값 — 서버 frame).
 // 가로 위치는 화면 값 칸에 둔다 — 탭을 다녀와도 보던 자리(지금 「열린 탭은 이어 봄」).
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import { PlotlyFigure, type ChartPress } from '../../charts/index.ts'
 import type { FigurePayload } from '../../charts/types.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
+import { HScrollbar } from '../../ui/HScrollbar.tsx'
 import type { Frame } from './api.ts'
 import { SCREEN } from './state.ts'
 
@@ -46,7 +47,6 @@ export function Canvas(props: {
 }) {
   const { frame } = props
   const scroller = useRef<HTMLDivElement>(null)
-  const bar = useRef<HTMLDivElement>(null)
   const contentWidth = frame.months.length * frame.column_px
   const index = props.month === null ? -1 : frame.months.indexOf(props.month)
 
@@ -57,20 +57,13 @@ export function Canvas(props: {
     const held = readScreenValue<{ anchor: string; left: number } | null>(SCREEN, 'canvas.scroll', null)
     const left = held && held.anchor === props.anchor ? held.left : props.anchorPx
     element.scrollLeft = left
-    if (bar.current) bar.current.scrollLeft = left
     if (!held || held.anchor !== props.anchor) writeScreenValue(SCREEN, 'canvas.scroll', { anchor: props.anchor, left })
   }, [props.anchor, props.anchorPx])
 
-  const sync = useCallback(
-    (from: 'bar' | 'canvas') => {
-      const source = from === 'bar' ? bar.current : scroller.current
-      const target = from === 'bar' ? scroller.current : bar.current
-      if (!source || !target) return
-      if (target.scrollLeft !== source.scrollLeft) target.scrollLeft = source.scrollLeft
-      writeScreenValue(SCREEN, 'canvas.scroll', { anchor: props.anchor, left: source.scrollLeft })
-    },
-    [props.anchor],
-  )
+  const remember = useCallback(() => {
+    const element = scroller.current
+    if (element) writeScreenValue(SCREEN, 'canvas.scroll', { anchor: props.anchor, left: element.scrollLeft })
+  }, [props.anchor])
 
   const onPress = (press: ChartPress) => {
     const month = props.pressedMonth(press)
@@ -83,17 +76,8 @@ export function Canvas(props: {
         <PlotlyFigure figure={props.labels} label="공정 Capa 상세 줄 이름" className="pcd-label-figure" />
       </div>
       <div className="pcd-canvas-months" data-key="process_detail_month_region">
-        <div
-          className="pcd-scrollbar"
-          ref={bar}
-          style={{ height: frame.scrollbar_px }}
-          onScroll={() => sync('bar')}
-          data-key="process_detail_scrollbar"
-          aria-hidden="true"
-        >
-          <div style={{ width: contentWidth, height: 1 }} />
-        </div>
-        <div className="pcd-month-scroll" ref={scroller} onScroll={() => sync('canvas')} data-key="process_detail_canvas_scroll">
+        <HScrollbar target={scroller} height={frame.scrollbar_px} dataKey="process_detail_scrollbar" />
+        <div className="pcd-month-scroll capa-hscroll-target" ref={scroller} onScroll={remember} data-key="process_detail_canvas_scroll">
           <div className="pcd-month-content" style={{ width: contentWidth, height: frame.height }}>
             <PlotlyFigure figure={props.months} label="공정 Capa 상세 월 시트" onPress={onPress} className="pcd-month-figure" />
             {index >= 0 ? <SelectedMark frame={frame} index={index} /> : null}
