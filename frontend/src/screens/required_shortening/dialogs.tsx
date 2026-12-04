@@ -592,7 +592,8 @@ export function Downloads(props: { label: string; items: { key: string; label: s
   )
 }
 
-/** 공정 고르기 판 — 여럿 고른 뒤 「적용」 한 번(고른 차례대로). 「선택 해제」 는 판 안의 고름만 비운다. */
+/** 공정 고르기 판 — 여럿 고른 뒤 「적용」 한 번(고른 차례대로). 「선택 해제」 는 판 안의 고름만 비운다. 「적용」 뒤에도 팝오버는
+ *  열린 채다(지금 st.popover 는 판 콜백이 부른 회차 뒤에도 열려 있다 — 적용한 고름 · 잠긴 「적용」 이 보인다). */
 export function ProcessPicker(props: {
   name: string
   empty: string
@@ -608,7 +609,7 @@ export function ProcessPicker(props: {
     <div className="shk-field">
       <span className="shk-field-label">{props.name}</span>
       <Popover label={shown} name="equipment_shortening_process_popover" wide title={names.length >= 2 ? names.join(' · ') : undefined}>
-        {(close) => <PickerBoard {...props} close={close} />}
+        {() => <PickerBoard {...props} />}
       </Popover>
     </div>
   )
@@ -619,7 +620,6 @@ function PickerBoard(props: {
   options: { value: string; label: string }[]
   selected: readonly string[]
   onApply: (values: string[]) => void
-  close: () => void
 }) {
   const [draft, setDraft] = useState<string[]>([...props.selected])
   const [query, setQuery] = useState('')
@@ -663,10 +663,7 @@ function PickerBoard(props: {
           type="button"
           className="capa-button capa-button-primary"
           disabled={same}
-          onClick={() => {
-            props.onApply(draft)
-            props.close()
-          }}
+          onClick={() => props.onApply(draft)}
         >
           적용
         </button>
