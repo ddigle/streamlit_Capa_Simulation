@@ -1,6 +1,6 @@
 # Purpose: 공식버전 없는 저장소에서 새 서버 기준 정보가 회색 「공식버전 없음」 · SC-01 인지 본다.
 
-"""새 서버 「공식버전 없음」 갈래 — 반박 F1 (1).
+"""새 서버 「공식버전 없음」 갈래 — 반박 F1 (1) · (3) · (4).
 
 필요 단축 일정 (2)는 `test_web_required_shortening` 의 설비 호기 든 저장소에서 본다.
 
@@ -113,3 +113,26 @@ def test_a_stopped_screen_without_an_official_release_still_opens_the_equipment_
     codes = _codes(blocks[f"{screen}/alerts"]["items"])
     assert MISSING_OFFICIAL_CODE in codes and "SB-20" in codes, codes
     assert blocks[f"{screen}/error"]["line"] == "공식버전 없음"
+
+
+def test_load_conversion_without_an_official_release_is_the_stopped_header_scene(
+    no_official: Any,
+) -> None:
+    """생산 계획 — 지금 화면은 머리 문맥(`load_page_context`)이 멈춰 탭 · 카드 없이 제목 · 조회 조건
+    (「올라온 리비전 없음」 · 고른 조회기간) · 회색 한 줄 「공식버전 없음」 · 알림 SC-01 하나다(반박
+    F1 (3) — 넷째 표본 지문 title · conditions · alerts 「오른쪽에 없음」, 고치기 전 404)."""
+    data = _view(no_official, "load-conversion")
+    blocks = data["blocks"]
+    assert sorted(blocks) == [
+        "load_conversion/alerts",
+        "load_conversion/conditions",
+        "load_conversion/error",
+        "load_conversion/title",
+    ]
+    assert blocks["load_conversion/title"]["items"] == ["생산 계획"]
+    error = blocks["load_conversion/error"]
+    assert error["mark"] is None and error["next"] is None
+    assert error["line"] == "공식버전 없음"
+    assert error["message"].startswith("기준정보를 불러오지 못했습니다: ")
+    assert _codes(blocks["load_conversion/alerts"]["items"]) == [MISSING_OFFICIAL_CODE]
+    assert data["meta"]["revision"] is None

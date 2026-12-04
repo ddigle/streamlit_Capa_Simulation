@@ -1344,6 +1344,24 @@
      "today": "free"
     },
     {
+     "id": "load_conversion/error",
+     "kind": "items",
+     "apptest": {
+      "source": "mark"
+     },
+     "producer": "components.data_error_mark.place_html(render_data_error) — 머리 문맥 · 편집 기간 멈춤 자리 「데이터 Error」 마크 두 칸 글(MARK_LABEL · MARK_NEXT) 또는 빈 상태 회색 한 줄(넷째 표본 — 공식버전 없음, 반박 F1 (3))",
+     "api": {
+      "view": "load-conversion",
+      "block": "load_conversion/error",
+      "fields": [
+       "mark",
+       "next",
+       "line"
+      ]
+     },
+     "today": "free"
+    },
+    {
      "id": "load_conversion@PKG PLAN/grid",
      "kind": "value",
      "tab": "PKG PLAN",

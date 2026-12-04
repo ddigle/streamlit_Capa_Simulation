@@ -49,6 +49,9 @@ TABLE_TITLES: Final[Mapping[str, str]] = {
 }
 EMPTY_PLAN_MESSAGE: Final = "선택 범위에 PKG PLAN 데이터가 없습니다."
 ERROR_CODE: Final = "ST-20"
+# 화면 머리 문맥(`load_page_context`)을 못 열었을 때 그 예외 글 앞 머리 — 화면 파일
+# `render_data_error(f"기준정보를 불러오지 못했습니다: …", code="ST-20")` 와 같은 글(시험이 묶는다).
+CONTEXT_STOP_PREFIX: Final = "기준정보를 불러오지 못했습니다: "
 # 화면 글 — 화면 파일과 같은 값(시험이 묶는다).
 EXCLUDED_PLAN_TITLE: Final = "제외한 계획"
 EXCLUDED_PLAN_CSV_LABEL: Final = "제외한 계획 전체 CSV 다운로드"
@@ -784,6 +787,27 @@ def conversion_blocks(
     if clipped:
         out[f"{VIEW}/excluded.csv"] = {"label": EXCLUDED_PLAN_CSV_LABEL, "name": done.excluded_name}
     return out
+
+
+def no_revision_blocks(selected: tuple[int, int]) -> dict[str, Any]:
+    """불러온 리비전이 없는 장면(공식버전 없음) — 지금 화면과 같은 차례 · 같은 글(결정 9).
+
+    화면 파일은 머리 · 가이드 뒤 `load_page_context` 가 `NoActiveRevision` 으로 멈추면 그 글에
+    `CONTEXT_STOP_PREFIX` 를 붙여 `render_data_error(..., code="ST-20")` 로 그리고 멈춘다 — 탭 · 카드
+    없이 자리에는 빈 상태 회색 한 줄(「공식버전 없음」 등 — `empty_state`), 알림은 `data_error_note`
+    가 고른 상태 알림 `SC-01` 이다. 조건 줄은 「올라온 리비전 없음」 · 조회기간은 고른 값
+    그대로(「선택 · …」)."""
+    from capa_simulation.api.shell_status import conditions
+    from capa_simulation.io.reference_cache import NO_OFFICIAL_MESSAGE, NoActiveRevision
+    from capa_simulation.page_bootstrap import bootstrap_error_message
+
+    message = CONTEXT_STOP_PREFIX + bootstrap_error_message(NoActiveRevision(NO_OFFICIAL_MESSAGE))
+    return {
+        f"{VIEW}/title": {"items": [TITLE]},
+        f"{VIEW}/conditions": conditions(None, selected, period=("selected", *selected)),
+        f"{VIEW}/error": {"code": ERROR_CODE, "message": message, **error_place(message)},
+        f"{VIEW}/alerts": {"items": [data_error_note(message)]},
+    }
 
 
 def grid_blocks(base: CalcSource, active: Mapping[str, Any], tables: PlanTables) -> dict[str, Any]:

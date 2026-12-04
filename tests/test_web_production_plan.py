@@ -72,6 +72,22 @@ def test_the_tab_labels_match_the_screen_tabs() -> None:
     assert shown == [constants["TAB_CONVERSION"], constants["TAB_PKG_PLAN"], constants["TAB_YIELD"]]
 
 
+def test_the_context_stop_prefix_is_the_screen_file_text() -> None:
+    """머리 문맥을 못 연 회차의 글 머리(`CONTEXT_STOP_PREFIX`)는 화면 파일의 `load_page_context` 멈춤
+    `render_data_error(f"…{bootstrap_error_message(exc)}", code="ST-20")` 의 앞 글과 같다."""
+    tree = ast.parse(PAGE.read_text(encoding="utf-8"))
+    heads = [
+        node.values[0].value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.JoinedStr)
+        and len(node.values) == 2
+        and isinstance(node.values[0], ast.Constant)
+        and isinstance(node.values[1], ast.FormattedValue)
+        and ast.unparse(node.values[1].value) == "bootstrap_error_message(exc)"
+    ]
+    assert heads == [view.CONTEXT_STOP_PREFIX]
+
+
 def test_the_units_and_aggregated_bases_match_the_screen() -> None:
     source = PAGE.read_text(encoding="utf-8")
     for basis, unit in view.UNITS.items():

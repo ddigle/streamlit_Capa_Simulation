@@ -175,6 +175,27 @@ export function useConversion(ws: string | null, epoch: number, period: Period, 
   })
 }
 
+/** 편집본을 못 연 까닭이 「공식버전 없음」 인가 — 서버 calc_entry.NoRevision(404 no_official). */
+export function isNoOfficial(error: unknown): boolean {
+  return error instanceof PlanApiError && error.code === 'no_official'
+}
+
+/** 공식버전이 없어 편집본을 못 연 회차의 장면 덩이(제목 · 조건 · 회색 줄 · SC-01) — 계산 대상 없이(최신 공식버전) 환산 창구에 묻는다
+ *  (지금 화면은 머리 문맥 load_page_context 가 멈춰 탭 · 카드 없이 그 자리만 그린다). */
+export function useNoRevisionView(period: Period, enabled: boolean) {
+  const params = new URLSearchParams()
+  if (period) {
+    params.set('from', String(period[0]))
+    params.set('to', String(period[1]))
+  }
+  return useQuery({
+    queryKey: [SCREEN, 'no-revision', period],
+    queryFn: () => getJson<ViewData>(`/views/load-conversion?${params.toString()}`),
+    enabled,
+    staleTime: 30_000,
+  })
+}
+
 export function csvHref(path: string, ws: string, period: Period, choice: Choice): string {
   return `${API_PREFIX}/views/load-conversion/${path}?${conversionQuery(ws, period, choice)}`
 }

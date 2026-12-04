@@ -3,13 +3,16 @@
 // 팝업(껍데기 — 이 탭의 두 화면 편집본을 함께 싣는다, api/scenario_save.py)이 맡는다.
 // 연 적 없는 탭은 세우지 않고, 연 탭은 닫혀도 같은 자리에 남긴다(지금 plan_grid.mounted). 글은 서버 글 표(texts) 그대로다(결정 4).
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import type { AlertNote, Blocks, Conditions } from '../../api/types.ts'
+import { alertsStore } from '../../state/alerts.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
-import { useApp } from '../../state/app.ts'
+import { appStore, useApp } from '../../state/app.ts'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { useScreenReading } from '../../ui/stale.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
-import { PLAN, SCREEN, YIELD, useWorkspace, type ScreenTexts, type WsSummary } from './api.ts'
+import { PLAN, SCREEN, YIELD, isNoOfficial, useNoRevisionView, useWorkspace, type ScreenTexts, type WsSummary } from './api.ts'
 import { ConversionTab } from './ConversionTab.tsx'
 import { GridTab } from './GridTab.tsx'
 import './load_conversion.css'
@@ -17,12 +20,37 @@ import './load_conversion.css'
 const TAB_IDS = ['conversion', 'plan', 'yield'] as const
 type TabId = (typeof TAB_IDS)[number]
 
+type ErrorPlace = { code: string; mark: string | null; next: string | null; line: string | null }
+
+/** 공식버전이 없어 편집본을 못 연 회차 — 지금 화면은 머리 문맥(load_page_context)이 멈춰 탭 · 카드 없이 자리에 빈 상태 회색 한 줄
+ *  (「공식버전 없음」 — render_data_error · place_html)만 세운다. 조회 조건 줄 · 상태 알림 SC-01 은 껍데기로 알린다. */
+function NoRevisionPlace(props: { blocks: Blocks; title: string }) {
+  const { blocks, title } = props
+  useEffect(() => {
+    const conditions = blocks[`${SCREEN}/conditions`] as Conditions | undefined
+    if (conditions) appStore.getState().noteConditions(SCREEN, conditions)
+    const notes = (blocks[`${SCREEN}/alerts`] as { items: AlertNote[] } | undefined)?.items ?? []
+    alertsStore.getState().ingest(notes, { title, href: SCREEN })
+  }, [blocks, title])
+  const error = blocks[`${SCREEN}/error`] as ErrorPlace | undefined
+  if (!error) return null
+  return error.mark ? (
+    <DataErrorMark code={error.code} text={error.mark} next={error.next} dataKey={null} />
+  ) : error.line ? (
+    <p className="capa-empty-line">{error.line}</p>
+  ) : null
+}
+
 export default function LoadConversion() {
   const revision = useApp((state) => state.revision)
   const period = useApp((state) => state.period)
   const resolved = useApp((state) => state.resolved)
   const queryClient = useQueryClient()
   const opened = useWorkspace(revision, resolved)
+  // 공식버전이 없어 편집본을 못 열면(404 no_official) 거절 상자가 아니라 그 장면 덩이를 받아 지금처럼 그린다(결정 9).
+  const noOfficial = opened.isError && isNoOfficial(opened.error)
+  const stopped = useNoRevisionView(period, noOfficial)
+  const stoppedBlocks = noOfficial ? stopped.data?.blocks : undefined
   const [tab, setTab] = useScreenValue<TabId>(SCREEN, 'tab', 'conversion')
   const [mounted, setMounted] = useScreenValue<readonly TabId[]>(SCREEN, 'mounted', ['conversion'])
   const ws = opened.data ?? null
@@ -54,15 +82,21 @@ export default function LoadConversion() {
     return false
   }
 
-  const title = texts?.title ?? ''
+  const title = texts?.title ?? (stoppedBlocks?.[`${SCREEN}/title`] as { items: string[] } | undefined)?.items[0] ?? ''
   // 「환산」 을 다시 읽는 동안 탭 줄을 천천히 흐린다(지금 앱 st.tabs 기본 낡음 흐림 — PKG PLAN · 수율 편집 표를 다시 여는 동안은 진함).
   const reading = useScreenReading(SCREEN)
   return (
     <div className="capa-plan" data-testid="load-conversion">
       <h1 className="capa-sr-only">{title}</h1>
-      {opened.isError ? (
+      {opened.isError && !noOfficial ? (
         <div className="capa-data-error" role="alert">
           {opened.error instanceof Error ? opened.error.message : SHELL_TEXT.failed}
+        </div>
+      ) : null}
+      {stoppedBlocks ? <NoRevisionPlace blocks={stoppedBlocks} title={title} /> : null}
+      {noOfficial && stopped.isError ? (
+        <div className="capa-data-error" role="alert">
+          {stopped.error instanceof Error ? stopped.error.message : SHELL_TEXT.failed}
         </div>
       ) : null}
       {texts ? (

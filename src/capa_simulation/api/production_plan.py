@@ -284,10 +284,26 @@ def _conversion_view(query: Mapping[str, str]) -> tuple[dict[str, Any], Target]:
     return {"blocks": blocks, "meta": _meta(target, selected)}, target
 
 
+def _no_revision_view(query: Mapping[str, str]) -> dict[str, Any]:
+    """공식버전이 없어 계산 대상(빈 값 = 최신 공식버전)을 못 연 회차 — 거절이 아니라 그 장면
+    덩이(`view.no_revision_blocks` — 지금 화면 머리 문맥 멈춤과 같은 꼴, 결정 9)."""
+    from capa_simulation.api import calc_entry
+    from capa_simulation.api.app import served_meta
+
+    selected = calc_entry.default_period(query.get("from"), query.get("to"))
+    meta = {**served_meta(), "period": list(selected), "revision": None, "source": ""}
+    return {"blocks": view.no_revision_blocks(selected), "meta": meta}
+
+
 def conversion_route(request: Request) -> JSONResponse:
-    """GET /views/load-conversion — 환산 탭 덩이(제목 · 조건 · 카드 · 월 표 그림 쌍 · ST-05)."""
+    """GET /views/load-conversion — 환산 탭 덩이(제목 · 조건 · 카드 · 월 표 그림 쌍 · ST-05).
+    공식버전이 없으면 200 과 함께 「불러온 리비전 없음」 장면 덩이(제목 · 조건 · 회색 줄 · SC-01)."""
+    from capa_simulation.api import calc_entry
+
     try:
         data, target = _conversion_view(request.query_params)
+    except calc_entry.NoRevision:
+        return _reply(_no_revision_view(request.query_params))
     except Exception as error:  # noqa: BLE001 — 거절 꼴만 걸러 내고 나머지는 다시 올린다
         return _guarded(error)
     return _reply(data, versions=_versions(target))
