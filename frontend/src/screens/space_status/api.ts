@@ -2,7 +2,7 @@
 // 키 꼴은 ['space', 무엇, 인자](frontend 5-2).
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
-import type { AlertNote, ConditionRow, Conditions } from '../../api/types.ts'
+import type { AlertNote, ConditionRow, Conditions, TableCsv } from '../../api/types.ts'
 import { sourceText, useDraftMarkText } from '../../state/draftSource.ts'
 import type { EditorAssets, EditorCall } from '../../space/bridge.ts'
 import type { FloorEntry, ToggleMeta } from '../../space/api.ts'
@@ -142,7 +142,8 @@ export type ScreenLayer = {
 export type Drawing = { editor: EditorCall | null; meta: DrawingMeta }
 
 export type TableColumn = { name: string; kind: 'text' | 'number' | 'percent' | 'checkbox'; help: string | null }
-export type FloorTable = { columns: TableColumn[]; rows: unknown[][]; floors: string[] }
+/** 층 목록 표 — 서버가 원본 프레임을 건넨 표는 표 도구 막대 CSV 자리(`csv` — getJson 이 응답 주소 · 자리로 바꾼다)를 싣는다. */
+export type FloorTable = { columns: TableColumn[]; rows: unknown[][]; floors: string[]; csv?: boolean | TableCsv | null; csv_sum?: string }
 
 export type SearchTarget = { floor: string; place: string; focus: string | null; message: string | null }
 

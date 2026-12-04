@@ -574,6 +574,7 @@ def screen_view(
 ) -> dict[str, Any]:
     """화면 묶음 — 지문 덩이 + 화면 재료(+ 필요 단축 보기 칸 · 조회 조건 줄 · 상태 알림)."""
     from capa_simulation.api import space_layer
+    from capa_simulation.api.table_csv import offer
     from capa_simulation.components import space_floor_list as sfl
 
     loaded = space_layer.load(context)
@@ -603,8 +604,10 @@ def screen_view(
                 "label": FLOOR_LIST_LABEL,
                 "help": f"{sfl._LIST_HELP} {sfl._INACTIVE_HELP}",
                 "toggle": floor_state_lock(context),
-                "active": _table_payload(tables["active"]),
-                "inactive": _table_payload(inactive) if not inactive.empty else None,
+                # 표 도구 막대 CSV — 지금 st.dataframe 에 넘기는 프레임(`_table_rows` — 칸 원래 값)을 건넨다
+                # (`table_csv.offer` — 화면은 그 응답 자리로 서버 CSV 를 받는다).
+                "active": offer(_table_payload(tables["active"]), tables["active"]),
+                "inactive": offer(_table_payload(inactive), inactive) if not inactive.empty else None,
                 "inactiveLabel": f"비활성 층 {len(inactive)}개" if not inactive.empty else None,
             },
             "search": {"label": UNIT_SEARCH_LABEL, "targets": targets},

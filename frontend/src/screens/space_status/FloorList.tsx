@@ -1,87 +1,14 @@
 // Purpose: FAB 전체 아래 층 목록 — 보기(사용 층 표 · 접힌 「비활성 층 n개」, 행을 누르면 그 층을 연다)와 「사용 편집」(저장 줄 · 끄기 확인 · 알림 · 동 머리 · 30줄 편집표).
 // 지금 화면 `components/space_floor_list.py` 와 같은 칸 · 같은 규칙이고 글은 서버가 짓는다.
 // 편집 초안(층 → 사유)은 화면 값 칸에 둔다 — 화면이 살아 있어 다른 탭에 다녀와도 그대로다(지금은 위젯 밖 세션 칸).
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Icon } from '../../ui/Icon.tsx'
-import { TipBubble, useTip } from '../../ui/Tip.tsx'
-import type { FloorStateAnswer, FloorStateEditor, FloorTable, ScreenData, TableColumn } from './api.ts'
+import { useMemo, useState } from 'react'
+import type { FloorStateAnswer, FloorStateEditor, ScreenData } from './api.ts'
+import { FloorTableView, HeadCell } from './FloorTable.tsx'
 import { StButton, StCaption, StExpander, StNotice, StToggle } from './widgets.tsx'
 
 export type FloorDraft = Readonly<Record<string, string>>
 
-/** 표 칸 글 — 지금 화면 꼴(대수 localized · % 소수 둘째 자리 고정 · 체크 칸은 표지). */
-export function cellText(column: TableColumn, value: unknown): string {
-  if (value === null || value === undefined) return ''
-  if (column.kind === 'percent' && typeof value === 'number') return `${(value * 100).toFixed(2)}%`
-  if (column.kind === 'number' && typeof value === 'number') return value.toLocaleString('en-US', { maximumFractionDigits: 4 })
-  return String(value)
-}
-
-/** 표 머리 칸(지금 st.dataframe · st.data_editor 칸 help — 머리에 마우스를 올리면 그 칸 가운데 위에 Streamlit 풍선). 브라우저 title 이
- *  아니라 공용 풍선이고(두 앱 장면 w10-space probe-d 「배치대수」), 풍선 글은 뜬 동안만 칸 안에 선다. */
-function HeadCell(props: { help: string | null | undefined; kind?: string | undefined; children: ReactNode }) {
-  const tip = useTip('center')
-  return (
-    <th data-kind={props.kind} aria-describedby={props.help && tip.open ? tip.id : undefined} {...(props.help ? tip.handlers : {})}>
-      {props.children}
-      {props.help && tip.open ? <TipBubble tip={tip} text={props.help} /> : null}
-    </th>
-  )
-}
-
-function FloorTableView(props: { table: FloorTable; onOpen: (floor: string) => void; testId: string }) {
-  const { table } = props
-  const open = (index: number) => {
-    const floor = table.floors[index]
-    if (floor) props.onOpen(floor)
-  }
-  const onKey = (event: KeyboardEvent<HTMLTableRowElement>, index: number) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      open(index)
-    }
-  }
-  return (
-    <div className="st-dataframe" data-testid={props.testId}>
-      <table>
-        <thead>
-          <tr>
-            <th className="st-df-select" aria-hidden="true" />
-            {table.columns.map((column) => (
-              <HeadCell key={column.name} kind={column.kind} help={column.help}>
-                {column.name}
-              </HeadCell>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {table.rows.map((row, index) => (
-            <tr
-              key={table.floors[index] ?? index}
-              tabIndex={0}
-              data-floor={table.floors[index]}
-              onClick={() => open(index)}
-              onKeyDown={(event) => onKey(event, index)}
-            >
-              <td className="st-df-select" aria-hidden="true">
-                <span className="st-df-select-box" />
-              </td>
-              {table.columns.map((column, at) => (
-                <td key={column.name} data-kind={column.kind}>
-                  {column.kind === 'checkbox' ? (
-                    <Icon name={row[at] ? 'check_box' : 'check_box_outline_blank'} className="st-df-check" />
-                  ) : (
-                    cellText(column, row[at])
-                  )}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
+export { cellText } from './FloorTable.tsx'
 
 /** 편집표 사유 칸의 글 → 저장할 사유(동 머리 글이면 그 코드) — 서버도 같은 규칙으로 다시 읽는다. */
 function reasonCode(text: string, editor: FloorStateEditor): string | null {

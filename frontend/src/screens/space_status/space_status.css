@@ -412,6 +412,34 @@
 }
 
 /* ------------------------------------------------------------------ 표(지금 st.dataframe 꼴 — 머리 바탕 · 칸 줄 · 31px 줄) */
+/* 층 목록 표 도구 막대(지금 st.dataframe 막대 — 칸 보이기 · 숨기기 · CSV 내려받기 · 찾기 · 전체 화면). 막대 꼴은 공용 .capa-table-tools ·
+   .capa-tool(styles/screens.css) — 표에 올리거나 막대 안에 초점이 있으면 오른쪽 위에 선다. 찾은 칸은 공용 읽기 표와 같은 칠. */
+.capa-space-tablebox {
+  position: relative;
+  min-width: 0;
+}
+.capa-space-tablebox:hover .capa-table-tools,
+.capa-space-tablebox:focus-within .capa-table-tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+.st-widgets .st-dataframe td[data-match] {
+  background: color-mix(in srgb, var(--capa-status-warning) 18%, transparent);
+}
+.st-widgets .st-dataframe td[data-current] {
+  background: color-mix(in srgb, var(--capa-status-warning) 38%, transparent);
+}
+/* 전체 화면 — 표가 창 높이를 채운다(닫힌 동안 상자 꼴은 공용 .capa-table-dialog:not([open])). */
+.capa-table-dialog[open] .capa-space-tablebox {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.capa-table-dialog[open] .capa-space-tablebox .st-dataframe {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
 .st-widgets .st-dataframe {
   max-width: 100%;
   max-height: 350px;
