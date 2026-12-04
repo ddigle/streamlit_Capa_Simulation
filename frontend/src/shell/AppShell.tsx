@@ -525,6 +525,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             }}
             levels={manifest.texts.levels}
             texts={alarmTexts}
+            // 지금 보는 화면 주소(지금 alerts.note_page 의 href — HOME 은 빈 글).
+            here={decl?.default ? '' : here}
           />
           <AlertToasts levels={manifest.texts.levels} popups={manifest.popups} />
           <GuideDialog screen={guide} onClose={() => setGuide(null)} />

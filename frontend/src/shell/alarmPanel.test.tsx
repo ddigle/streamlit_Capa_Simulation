@@ -210,3 +210,69 @@ describe('Alarm 판 닫기 — 지금 alert_center closePanel(C, refocus)', () =
     expect([panelTabExit(3, 0, true), panelTabExit(3, -1, true), panelTabExit(3, 2, true)]).toEqual(['back', 'back', null])
   })
 })
+
+describe('Alarm 줄 꼴 — 지금 alert_center paintList 의 li.item', () => {
+  const TABLE = {
+    title: 'DEMO 제외 목록',
+    columns: ['공정', '값'],
+    rows: [
+      ['DEMO-A', 1.234567],
+      ['DEMO-B', 2],
+      ['DEMO-C', null],
+    ],
+    total: 3,
+    file: 'demo.csv',
+    shown: {},
+    help: { 값: '대당 값' },
+  }
+  const texts = { ...TEXTS, table_open: '{title} 보기', table_rows: '{n}행', table_rows_clipped: '앞 {n}건 · 전체 {total}건', table_csv: 'CSV 내려받기' }
+
+  it('윗줄은 단계 글자 · 전문(풍선에 전문), 아랫줄은 화면 · 시각 · 상태 표지 · 글 단추 — 지금 화면을 가리키는 줄은 탭이 있을 때만 「그 화면으로」', () => {
+    const long = '전문 '.repeat(40).trim()
+    act(() => {
+      alertsStore.getState().ingest([{ code: 'DEMO-01', kind: 'event', level: 'action', short: '짧은 글', full: long, page: 'HOME', href: '' }], { title: '', href: '' }, 1_000_000)
+      alertsStore.getState().ingest([{ ...state('DEMO-02', '필요 단축 일정'), href: 'required_shortening', tab: '진척' }], { title: '', href: '' }, 1_060_000)
+      alertsStore.getState().ingest([{ ...event('DEMO-04', 'error', '필요 단축 일정'), href: 'required_shortening', tables: [TABLE] }], { title: '', href: '' }, 1_120_000)
+    })
+    const view = render(<AlarmPanel open onClose={() => {}} onGo={() => {}} levels={LEVELS} texts={texts} here="required_shortening" />)
+    const row = (code: string) => view.container.querySelector(`.capa-alarm-row[data-code="${code}"]`) as HTMLElement
+    const line = row('DEMO-01').querySelector('.capa-alarm-line')
+    expect([...(line?.children ?? [])].map((node) => node.className)).toEqual(['capa-level', 'capa-alarm-tx'])
+    expect(line?.querySelector('.capa-alarm-tx')?.textContent).toBe(long)
+    expect(line?.querySelector('.capa-alarm-tx')?.getAttribute('title')).toBe(long)
+    const meta = (code: string) => [...(row(code).querySelector('.capa-alarm-meta')?.children ?? [])].map((node) => node.textContent)
+    // HOME 줄(주소 빈 글)은 지금 화면이 아니어서 「그 화면으로」 가 선다 · 탭 있는 같은 화면 줄도 선다 · 같은 화면 · 탭 없음은 서지 않는다.
+    expect(meta('DEMO-01')).toEqual(['HOME', expect.stringMatching(/^\d\d:\d\d$/), '그 화면으로'])
+    expect(meta('DEMO-02')).toEqual(['필요 단축 일정 › 진척', expect.stringMatching(/^\d\d:\d\d$/), '지금도 있음', '그 화면으로'])
+    expect(meta('DEMO-04')).toEqual(['필요 단축 일정', expect.stringMatching(/^\d\d:\d\d$/), 'DEMO 제외 목록 보기'])
+    expect(row('DEMO-02').querySelector('.capa-alarm-state')?.hasAttribute('data-open')).toBe(true)
+    // 글 단추는 모두 .capa-alarm-link(테두리 없는 강조색 글) — 판 안에 공용 단추(capa-button)는 없다.
+    expect(view.container.querySelectorAll('.capa-alarm-panel .capa-button')).toHaveLength(0)
+    // 표 보기 — 머리(이름 · 행 수 · CSV 글 단추)와 표(수는 넷째 자리까지, 풀이 있는 열 머리는 풍선).
+    const toggle = [...row('DEMO-04').querySelectorAll('button')].find((button) => button.textContent === 'DEMO 제외 목록 보기') as HTMLElement
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    const box = row('DEMO-04').querySelector('.capa-alarm-tablebox')
+    expect([...(box?.querySelector('.capa-alarm-thead')?.children ?? [])].map((node) => node.textContent)).toEqual(['DEMO 제외 목록', '3행', '', 'CSV 내려받기'])
+    expect([...(box?.querySelectorAll('th') ?? [])].map((node) => [node.textContent, node.getAttribute('title')])).toEqual([
+      ['공정', null],
+      ['값', '대당 값'],
+    ])
+    expect([...(box?.querySelectorAll('tbody tr') ?? [])].map((tr) => [...tr.children].map((td) => td.textContent))).toEqual([
+      ['DEMO-A', '1.2346'],
+      ['DEMO-B', '2'],
+      ['DEMO-C', ''],
+    ])
+  })
+
+  it('표 CSV 는 지금 tableCsv 꼴(머리 줄 + 행, 줄 끝 CRLF, 쉼표 · 따옴표 · 줄바꿈 칸은 따옴표)', async () => {
+    const { tableCsv } = await import('./AlertCenter.tsx')
+    expect(tableCsv({ ...TABLE, rows: [['a,b', 'x"y'], ['줄\n바꿈', null]] })).toBe('공정,값\r\n"a,b","x""y"\r\n"줄\n바꿈",')
+  })
+
+  it('줄이 없으면 목록 안 한 줄로 빈 글이 선다', () => {
+    const view = render(panel())
+    expect(view.container.querySelector('.capa-alarm-list > li.capa-alarm-empty')?.textContent).toBe('아직 알림이 없습니다.')
+  })
+})

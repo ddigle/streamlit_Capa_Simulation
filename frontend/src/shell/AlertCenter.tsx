@@ -14,55 +14,106 @@ import {
 } from '../state/alerts.ts'
 import { fill } from './PageTabs.tsx'
 
-function csvOf(table: AlertTable): string {
-  const quote = (value: unknown) => {
-    const text = value === null || value === undefined ? '' : String(value)
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+/** 알림에 딸린 표의 CSV — 머리 줄 + 행(원본 값). 쉼표 · 따옴표 · 줄바꿈이 든 칸은 따옴표로 감싼다(지금 alert_center `tableCsv` — BOM 은
+ *  내려받을 때 붙인다). */
+export function tableCsv(table: AlertTable): string {
+  const cell = (value: unknown) => {
+    if (value === null || value === undefined) return ''
+    const text = String(value)
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
   }
-  return `﻿${[table.columns, ...table.rows].map((row) => row.map(quote).join(',')).join('\n')}\n`
+  return [table.columns, ...table.rows].map((row) => row.map(cell).join(',')).join('\r\n')
+}
+
+/** 표 칸에 보일 글 — 화면 표시명(`shown`)이 있으면 그것, 수는 끝자리를 넷까지만(지금 `tableCell`). */
+export function tableCell(table: AlertTable, column: string, value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return ''
+  const shown = table.shown?.[column]
+  if (shown && Object.prototype.hasOwnProperty.call(shown, String(value))) return String(shown[String(value)])
+  if (typeof value === 'number' && !Number.isInteger(value)) return String(Number(value.toFixed(4)))
+  return String(value)
+}
+
+/** 앞부분만 실은 표인가(`alert_table(clip=True)`) — CSV 는 그 화면 단추 몫이고 표 머리는 「앞 n건 · 전체 m건」 이다. */
+function tableClipped(table: AlertTable): boolean {
+  return Number(table.total || 0) > table.rows.length
+}
+
+function downloadTable(table: AlertTable): void {
+  const blob = new Blob([`\ufeff${tableCsv(table)}`], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = String(table.file || 'table.csv')
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 0)
+}
+
+function two(value: number): string {
+  return String(value).padStart(2, '0')
 }
 
 function time(at: number): string {
   const date = new Date(at)
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+  return `${two(date.getHours())}:${two(date.getMinutes())}`
 }
 
-function Table(props: { table: AlertTable; texts: Record<string, string> }) {
-  const { table } = props
-  const href = `data:text/csv;charset=utf-8,${encodeURIComponent(csvOf(table))}`
+/** 딸린 표 상자(지금 `tableBox`) — 머리(이름 · 행 수 · 빈 칸 · 「CSV 내려받기」 글 단추)와 판 폭 안에서 굴리는 표. 앞부분만 실은 표 ·
+ *  CSV 를 막은 표(`csv: false`)는 내려받기를 세우지 않는다. 풀이가 있는 열 머리는 점선 밑줄 · 풍선. */
+function TableBox(props: { table: AlertTable; texts: Record<string, string> }) {
+  const { table, texts } = props
+  const total = Number(table.total || table.rows.length).toLocaleString()
+  const clipped = tableClipped(table)
+  const helps = table.help && typeof table.help === 'object' ? table.help : {}
   return (
-    <details className="capa-alarm-table">
-      <summary>{fill(props.texts.table_open ?? '', { title: table.title })}</summary>
-      <div className="capa-alarm-table-scroll">
+    <div className="capa-alarm-tablebox">
+      <div className="capa-alarm-thead">
+        <b>{table.title}</b>
+        <span className="capa-alarm-count">
+          {clipped ? fill(texts.table_rows_clipped ?? '', { n: table.rows.length.toLocaleString(), total }) : fill(texts.table_rows ?? '', { n: total })}
+        </span>
+        <span className="capa-alarm-grow" />
+        {!clipped && table.csv !== false ? (
+          <button type="button" className="capa-alarm-link" onClick={() => downloadTable(table)}>
+            {texts.table_csv}
+          </button>
+        ) : null}
+      </div>
+      {/* 표 칸 굴림 상자는 키보드로도 굴린다(지금 tscroll tabIndex 0). */}
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+      <div className="capa-alarm-tscroll" tabIndex={0}>
         <table>
           <thead>
             <tr>
-              {table.columns.map((column) => (
-                <th key={column} scope="col">
-                  {column}
-                </th>
-              ))}
+              {table.columns.map((column) => {
+                const help = Object.prototype.hasOwnProperty.call(helps, column) ? String(helps[column]) : ''
+                return (
+                  <th key={column} className={help ? 'is-hint' : undefined} title={help || undefined}>
+                    {column}
+                  </th>
+                )
+              })}
             </tr>
           </thead>
           <tbody>
-            {table.rows.map((row, index) => (
+            {table.rows.map((values, index) => (
               <tr key={index}>
-                {row.map((cell, cellIndex) => {
-                  const column = table.columns[cellIndex] ?? ''
-                  const shown = table.shown[column]?.[String(cell)]
-                  return <td key={cellIndex}>{shown ?? (cell === null ? '' : String(cell))}</td>
+                {table.columns.map((column, cellIndex) => {
+                  const value = Array.isArray(values) ? values[cellIndex] : null
+                  return (
+                    <td key={column} className={typeof value === 'number' ? 'is-num' : undefined}>
+                      {tableCell(table, column, value)}
+                    </td>
+                  )
                 })}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {table.csv === false ? null : (
-        <a className="capa-button" href={href} download={table.file}>
-          {props.texts.table_csv}
-        </a>
-      )}
-    </details>
+    </div>
   )
 }
 
@@ -73,45 +124,69 @@ function closedText(row: AlarmRow, texts: Record<string, string>): string {
   return texts.resolved ?? ''
 }
 
+/** 줄에 「그 화면으로」 를 세우는가(지금 `showsGo`) — 지금 화면을 가리키는 줄은 열 탭이 있을 때만 할 일이 있다. */
+export function showsGo(href: string, tab: string, here: string): boolean {
+  return typeof href === 'string' && (href !== here || Boolean(tab))
+}
+
+/** Alarm 줄 하나(지금 paintList 의 li.item) — 윗줄: 단계 글자 · 전문(두 줄에서 자름, 풍선에 전문). 아랫줄(흐린 작은 글): 화면 · 시각
+ *  (「· ×n」) · 상태 줄 표지 · 오른쪽 끝 글 단추(「그 화면으로」 · 「<표> 보기」). 펼친 표는 줄 아래. */
 function Row(props: {
   row: AlarmRow
   levels: Record<string, string>
   texts: Record<string, string>
+  here: string
+  openTables: ReadonlySet<string>
+  onTable: (key: string) => void
   onGo: (href: string, row?: AlarmRow) => void
 }) {
-  const { row } = props
+  const { row, texts } = props
   // 줄의 화면 칸 — 화면 안 탭이 있으면 「화면 › 탭」(지금 pageLabel).
   const page = row.page && row.tab ? `${row.page} › ${row.tab}` : row.page
+  const tables = row.tables.filter((table) => table && Array.isArray(table.rows))
   return (
-    <li className="capa-alarm-row" data-level={row.level} data-code={row.code} data-resolved={row.resolvedAt !== null || undefined}>
-      <div className="capa-alarm-row-head">
+    <li className="capa-alarm-row" data-level={row.level} data-code={row.code}>
+      <div className="capa-alarm-line">
         <span className="capa-level" data-level={row.level}>
           {props.levels[row.level] ?? row.level}
         </span>
-        <span className="capa-alarm-short">{row.short}</span>
-        <span className="capa-alarm-time">
-          {time(row.at)}
-          {row.n > 1 ? ` · ×${row.n}` : ''}
+        <span className="capa-alarm-tx" title={row.full}>
+          {row.full}
         </span>
       </div>
       <div className="capa-alarm-meta">
         {page ? <span>{page}</span> : null}
-        {row.scopeLabel ? <span>{row.scopeLabel}</span> : null}
+        <span className="capa-alarm-time">{`${time(row.at)}${row.n > 1 ? ` · ×${row.n}` : ''}`}</span>
         {row.kind === 'state' ? (
-          <span>
-            {row.resolvedAt === null ? props.texts.open : fill(closedText(row, props.texts), { time: time(row.resolvedAt) })}
+          <span className="capa-alarm-state" data-open={row.resolvedAt === null || undefined}>
+            {row.resolvedAt === null ? texts.open : fill(closedText(row, texts), { time: time(row.resolvedAt) })}
           </span>
         ) : null}
+        <span className="capa-alarm-acts">
+          {showsGo(row.href, row.tab, props.here) ? (
+            <button type="button" className="capa-alarm-link" data-key="alert_center_go" onClick={() => props.onGo(row.href, row)}>
+              {texts.go}
+            </button>
+          ) : null}
+          {tables.map((table, index) => {
+            const key = `${row.id}:${index}`
+            return (
+              <button
+                key={key}
+                type="button"
+                className="capa-alarm-link"
+                aria-expanded={props.openTables.has(key)}
+                onClick={() => props.onTable(key)}
+              >
+                {fill(texts.table_open ?? '', { title: table.title || '' })}
+              </button>
+            )
+          })}
+        </span>
       </div>
-      {row.full !== row.short ? <p className="capa-alarm-full">{row.full}</p> : null}
-      {row.href ? (
-        <button type="button" className="capa-button capa-alarm-go" data-key="alert_center_go" onClick={() => props.onGo(row.href, row)}>
-          {props.texts.go}
-        </button>
-      ) : null}
-      {row.tables.map((table) => (
-        <Table key={table.title} table={table} texts={props.texts} />
-      ))}
+      {tables.map((table, index) =>
+        props.openTables.has(`${row.id}:${index}`) ? <TableBox key={`${row.id}:${index}`} table={table} texts={texts} /> : null,
+      )}
     </li>
   )
 }
@@ -294,10 +369,20 @@ export function AlarmPanel(props: {
   onGo: (href: string, row?: AlarmRow) => void
   levels: Record<string, string>
   texts: Record<string, string>
+  /** 지금 보는 화면 주소(지금 data `here` — HOME 은 빈 글) — 그 화면을 가리키는 줄은 탭이 있을 때만 「그 화면으로」. */
+  here?: string
 }) {
   const rows = useAlerts((state) => state.rows)
   const rev = useAlerts((state) => state.rev)
   const [filter, setFilter] = useState<AlarmFilter>(NO_FILTER)
+  // 펼친 딸린 표(줄 id:차례) — 판을 닫았다 열어도 이 문서 동안 남는다(지금 C.openTables).
+  const [openTables, setOpenTables] = useState<ReadonlySet<string>>(() => new Set())
+  const toggleTable = (key: string) =>
+    setOpenTables((held) => {
+      const next = new Set(held)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
   const [readTick, setReadTick] = useState(0)
   const pages = useMemo(() => alarmPages(rows), [rows])
   // 고른 화면의 줄이 모두 보관에서 걷히면 「모든 화면」 으로 돌아간다(지금 paintList).
@@ -411,15 +496,24 @@ export function AlarmPanel(props: {
           {` ${props.texts.hide_resolved ?? ''}`}
         </label>
       </div>
-      {shown.length ? (
-        <ol className="capa-alarm-list">
-          {shown.map((row) => (
-            <Row key={row.id} row={row} levels={props.levels} texts={props.texts} onGo={props.onGo} />
-          ))}
-        </ol>
-      ) : (
-        <p className="capa-alarm-empty">{rows.length ? props.texts.empty : props.texts.none}</p>
-      )}
+      <ul className="capa-alarm-list">
+        {shown.length ? (
+          shown.map((row) => (
+            <Row
+              key={row.id}
+              row={row}
+              levels={props.levels}
+              texts={props.texts}
+              here={props.here ?? ''}
+              openTables={openTables}
+              onTable={toggleTable}
+              onGo={props.onGo}
+            />
+          ))
+        ) : (
+          <li className="capa-alarm-empty">{rows.length ? props.texts.empty : props.texts.none}</li>
+        )}
+      </ul>
     </dialog>
   )
 }

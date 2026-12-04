@@ -168,7 +168,7 @@ describe('Alarm 패널 닫힌 까닭', () => {
     const view = render(<AlarmPanel open onClose={() => undefined} onGo={() => undefined} levels={{}} texts={texts} />)
     const meta = (code: string, short: string) =>
       [...view.container.querySelectorAll(`.capa-alarm-row[data-code="${code}"]`)]
-        .filter((row) => row.querySelector('.capa-alarm-short')?.textContent === short)
+        .filter((row) => row.querySelector('.capa-alarm-tx')?.textContent === short)
         .map((row) => row.querySelector('.capa-alarm-meta')?.textContent ?? '')
     expect(meta('ZZ-01', 'ZZ-01 a')[0]).toMatch(/범위 바뀜 \d\d:\d\d/)
     expect(meta('ZZ-02', 'ZZ-02 a')[0]).toMatch(/내용 바뀜 \d\d:\d\d/)
