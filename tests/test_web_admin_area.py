@@ -725,3 +725,32 @@ def test_a_database_that_cannot_open_marks_every_database_tab(
     assert failures["부하 예외"]["note"]["tab"] == "부하 예외"
     assert any("notice" in name for name in blocks)
     assert blocks["admin_area/tabs"]["items"]
+
+
+# --------------------------------------------------------------------------- 잠김 판 꼴
+def _admin_css_rule(selector: str) -> str:
+    import re
+    from pathlib import Path
+
+    css = Path(__file__).resolve().parents[1] / "frontend/src/screens/admin_area/admin.css"
+    text = re.sub(r"/\*.*?\*/", "", css.read_text(encoding="utf-8"), flags=re.S)
+    for head, body in re.findall(r"([^{}]+)\{([^{}]*)\}", text):
+        if head.strip() == selector:
+            return " ".join(body.split())
+    return ""
+
+
+def test_the_locked_panel_is_the_wide_streamlit_warning_with_its_page_link() -> None:
+    """잠김 판(「이 등급으로 보기」 · 개발자 아님)은 지금 st.warning(icon=:material/lock:) +
+    st.page_link 와 같은 계산값이다 — 상자는 본문 폭 그대로(작은 알약이 아님 · 두 앱 잰 값
+    945px), 글 md 14px/21px · 자물쇠 1.25rem · 아이콘 곁 0.5rem · 안 여백 14px(아래 16px), 링크는
+    상자 아래 0.75rem · 높이 1.75rem(worklog w9-p-admin-scen/out/lock-*.json)."""
+    assert "justify-items" not in _admin_css_rule(".adm-locked")
+    assert "gap: 0.75rem" in _admin_css_rule(".adm-locked")
+    notice = _admin_css_rule(".adm-locked > .adm-notice")
+    for part in ("padding: 14px 14px 16px", "font-size: var(--st-font-sizes-md)", "gap: 0.5rem"):
+        assert part in notice, part
+    assert "font-size: 1.25rem" in _admin_css_rule(".adm-locked > .adm-notice > .capa-icon")
+    link = _admin_css_rule(".adm-locked > .adm-page-link")
+    for part in ("justify-self: start", "padding: 0 0.5rem", "line-height: 1.75rem"):
+        assert part in link, part

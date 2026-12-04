@@ -270,11 +270,6 @@
   background: var(--st-green-background-color);
   color: var(--st-green-text-color);
 }
-.adm-locked {
-  display: grid;
-  gap: 12px;
-  justify-items: start;
-}
 .adm-page-link {
   display: inline-flex;
   align-items: center;
@@ -285,6 +280,29 @@
 }
 .adm-page-link:hover {
   background: var(--capa-surface-subtle);
+}
+/* 잠김 판 — 지금 st.warning(icon=:material/lock:) + st.page_link 「HOME 으로」 의 계산값(두 앱 잼): 경고 상자는 본문 폭 그대로 ·
+   안 여백 14px(아래는 Streamlit 알림 몸 높이 23px 몫 16px) · 글 md 14px/21px · 자물쇠 1.25rem(첫 줄 가운데 — 위 1.75px) · 아이콘 곁
+   0.5rem, 링크는 상자 아래 0.75rem · 높이 1.75rem · 곁 여백 0.5rem · 아이콘 14px 와 글 사이 0.5rem. */
+.adm-locked {
+  display: grid;
+  gap: 0.75rem;
+}
+.adm-locked > .adm-notice {
+  gap: 0.5rem;
+  padding: 14px 14px 16px;
+  font-size: var(--st-font-sizes-md);
+  line-height: 1.5;
+}
+.adm-locked > .adm-notice > .capa-icon {
+  margin-top: 1.75px;
+  font-size: 1.25rem;
+}
+.adm-locked > .adm-page-link {
+  justify-self: start;
+  gap: 0.5rem;
+  padding: 0 0.5rem;
+  line-height: 1.75rem;
 }
 
 /* ---------------------------------------------------------------- 안쪽 탭(st.tabs) */
