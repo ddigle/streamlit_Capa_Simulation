@@ -56,7 +56,15 @@ export type ResolvedWhy = 'gone' | 'changed' | 'scope'
 
 /** 알림창 칸 하나의 거동(지금 alert_center `C.live`) — 「×n」(burst), 다시 선 차례(serial — 칸 시계를 다시 세우고 반복이면 시선을
  *  끈다), 이번에 선 것이 반복인가(repeat), 보인 뒤 걷힌 시각(goneAt — 반복 창의 시작). 칸 id 는 Alarm 줄 id 다. */
-export type ToastLive = { burst: number; serial: number; repeat: boolean; goneAt: number | null }
+export type ToastLive = {
+  burst: number
+  serial: number
+  repeat: boolean
+  goneAt: number | null
+  /** 이 칸이 걷고 들어선 같은 상태 열쇠의 떠 있던 앞 칸 — 새 칸은 그 앞 칸의 걷힐 때를 잇는다(지금 showPopup 이 앞 칸 시계를 끄지
+   *  않아 앞 칸 시계가 새 칸을 걷음). */
+  inherit?: string | null
+}
 
 type AlertsState = {
   rows: readonly AlarmRow[]
@@ -271,6 +279,7 @@ export function createAlertsStore(storage = true) {
             // 세운다(지금 showPopup 이 같은 열쇠 `state:<코드|범위>` 의 앞 칸을 지움 — 적용마다 내용이 바뀌는 상태 알림이 같은 글 칸을
             // 쌓아 다른 알림을 밀어내지 않게).
             const sameKey = new Set(rows.filter((row) => row.kind === 'state' && row.key === key).map((row) => row.id))
+            const shownBefore = toasts.find((id) => sameKey.has(id)) ?? null
             if (sameKey.size) toasts.splice(0, toasts.length, ...toasts.filter((id) => !sameKey.has(id)))
             const id = newId(now)
             rows.push({
@@ -297,6 +306,8 @@ export function createAlertsStore(storage = true) {
               read: false,
             })
             raise(id, false, isFlash(note))
+            // 앞 칸이 떠 있었으면 새 칸은 그 앞 칸이 걷힐 때 함께 걷힌다(지금 앱 거동 그대로 — 알림창 부품이 시계를 잇는다).
+            if (shownBefore && live[id]) live[id] = { ...live[id], inherit: shownBefore }
             seen[key] = note.fp
             changed = true
           } else if (!note.active && held) {

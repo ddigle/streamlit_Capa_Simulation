@@ -424,7 +424,7 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
   const repeatMs = props.popups?.repeat_ms
   const look = props.popups?.attention
   // 칸마다 걸어 둔 시계와 그 시계를 건 차례(serial) — 칸이 다시 서면(차례가 오르면) 시계를 다시 건다.
-  const [timers] = useState(() => new Map<string, { timer: number; serial: number }>())
+  const [timers] = useState(() => new Map<string, { timer: number; serial: number; due: number }>())
   const nodes = useRef(new Map<string, HTMLElement>())
   const attracted = useRef(new Map<string, number>())
   // 상한 · 반복 창은 서버 값 — 넘침은 칸을 세울 때마다 저장소가 걷는다(지금 showPopup 의 overflowVictim).
@@ -439,12 +439,19 @@ export function AlertToasts(props: { levels: Record<string, string>; popups?: Po
       if (held) window.clearTimeout(held.timer)
       const level = rows.find((row) => row.id === id)?.level ?? 'info'
       const ms = rules?.[level] ?? TOAST_MS
+      // 같은 상태 열쇠의 떠 있던 앞 칸을 걷고 선 칸은 그 앞 칸이 걷힐 때를 잇는다(지금 showPopup — 앞 칸 시계가 새 칸을 걷음).
+      const inherited = live[id]?.inherit ? timers.get(live[id]?.inherit ?? '') : undefined
+      const due = inherited ? inherited.due : Date.now() + ms
       timers.set(id, {
         serial,
-        timer: window.setTimeout(() => {
-          timers.delete(id)
-          alertsStore.getState().dismiss(id)
-        }, ms),
+        due,
+        timer: window.setTimeout(
+          () => {
+            timers.delete(id)
+            alertsStore.getState().dismiss(id)
+          },
+          Math.max(0, due - Date.now()),
+        ),
       })
     }
     for (const [id, held] of timers) {

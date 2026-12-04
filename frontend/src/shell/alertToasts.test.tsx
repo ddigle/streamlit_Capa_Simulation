@@ -137,6 +137,26 @@ describe('알림창', () => {
     expect(toasts()).toEqual(['X'])
   })
 
+  it('같은 상태 열쇠의 떠 있던 칸을 걷고 선 새 칸은 앞 칸이 걷힐 때 함께 걷힌다 — 앞 칸이 이미 걷혔으면 제 시간(지금 showPopup 의 앞 칸 시계)', () => {
+    const view = render(<AlertToasts levels={{}} popups={RULES} />)
+    const state = (fp: string): AlertNote => ({ code: 'ST-09', kind: 'state', level: 'check', short: `상태 ${fp}`, full: fp, scope: 's', fp, active: true })
+    const shown = () => [...view.container.querySelectorAll('.capa-toast-text')].map((node) => node.textContent)
+    act(() => alertsStore.getState().ingest([state('a')], { title: '', href: '' }))
+    act(() => vi.advanceTimersByTime(5000))
+    act(() => alertsStore.getState().ingest([state('b')], { title: '', href: '' }))
+    expect(shown()).toEqual(['상태 b'])
+    act(() => vi.advanceTimersByTime(9900))
+    expect(shown()).toEqual(['상태 b'])
+    act(() => vi.advanceTimersByTime(200))
+    expect(shown()).toEqual([])
+    // 앞 칸이 걷힌 뒤 새 지문 — 제 시간(15초)을 다 선다.
+    act(() => alertsStore.getState().ingest([state('c')], { title: '', href: '' }))
+    act(() => vi.advanceTimersByTime(14_900))
+    expect(shown()).toEqual(['상태 c'])
+    act(() => vi.advanceTimersByTime(200))
+    expect(shown()).toEqual([])
+  })
+
   it('칸은 단계 글자와 짧은 글뿐이고 닫기 단추가 없다 — 제 시간 뒤 걷힌다(지금 alert_center .pop · 누름을 받지 않음)', () => {
     const view = render(<AlertToasts levels={{ check: '확인 필요' }} popups={RULES} />)
     act(() => alertsStore.getState().ingest([note('RS-02', 'check')], { title: '', href: '' }))
