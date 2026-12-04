@@ -136,6 +136,14 @@ def test_the_metric_delta_pill_is_the_measured_gray_slot_in_both_themes() -> Non
         assert all(abs(a - int(shifted[i : i + 2], 16)) <= 1 for a, i in zip(measured, (1, 3, 5), strict=True))
 
 
+def test_the_dialog_shadow_is_the_measured_value_in_both_themes() -> None:
+    # st.dialog 그림자는 Streamlit 이 테마에서 짓는 값(설정에 없음) — 잰 값 두 벌(밝게 검정 16% · 어둡게 70%)이 같은 이름으로 선다.
+    light, dark = export.render()["tokens.css"].split(':root[data-theme="dark"]')
+
+    assert "--st-dialog-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);" in light
+    assert "--st-dialog-shadow: 0 4px 16px rgba(0, 0, 0, 0.7);" in dark
+
+
 def test_every_theme_value_in_the_four_tables_is_declared() -> None:
     """설정의 테마 네 표 값(참 거짓 · 배열 포함)이 하나도 빠지지 않고 CSS 변수가 된다."""
     config = export.read_theme_config(export.CONFIG_FILE.read_text(encoding="utf-8"))

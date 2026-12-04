@@ -304,9 +304,9 @@ export function Radio(props: {
   )
 }
 
-/** st.dialog 폭(지금 잰 값) — large 는 창이 넓어도 1120px(80rem — 뿌리 14px)에서 멈춘다(1280 · 1440 · 1920 창 실측, 지금 앱
- *  qual_deadline_calculator 주석과 같음). 좁은 창은 양옆 14px. */
-export const DIALOG_WIDTH = { small: 500, medium: 750, large: 1120 } as const
+/** st.dialog 폭(지금 잰 값) — small 437.5px(조회기간 팝업) · medium 750px(시나리오 팝업) · large 는 창이 넓어도 1120px(80rem — 뿌리
+ *  14px)에서 멈춘다(1280 · 1440 · 1920 창 실측, 지금 앱 qual_deadline_calculator 주석과 같음). 좁은 창은 양옆 14px. */
+export const DIALOG_WIDTH = { small: 437.5, medium: 750, large: 1120 } as const
 
 export function dialogWidth(width: keyof typeof DIALOG_WIDTH): string {
   return `min(${DIALOG_WIDTH[width]}px, calc(100vw - 28px))`

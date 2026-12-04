@@ -308,6 +308,9 @@
 }
 /* 지금 st.dialog 는 창 위 3rem(42px)에 붙고 좁은 창에서 양옆 14px 를 남긴다(390 창 362px) — 공용 팝업(.capa-dialog · 8차 B3)과 같은
    자리(장면: 제약 시뮬레이션 「설비 시나리오」 팝업 42px · 362px ↔ 전 6vh 54px · 358px). */
+/* 머리 · 본문 자리는 지금 st.dialog 잰 값(두 앱 잼 dlghead — 엑셀·CSV(large) · 시나리오(medium) · 조회기간(small) 모두 같음): 상자
+   둥글기 16px · 그림자(토큰 — 생성기 DIALOG_SHADOW), 안쪽 1.5rem, 제목 아이콘 1.25rem(왼 21 · 위 28) · 제목 글 왼 45.5 · 위 22, 닫기
+   17px 단추(안쪽 0.25rem · 둥글기 4px · 오른 21 · 위 22.8 · 굵은 10px ×), 본문 첫 칸은 제목 줄 아래 20px. */
 .stl-dialog {
   max-width: calc(100vw - 28px);
   max-height: calc(100vh - 64px);
@@ -315,10 +318,10 @@
   padding: 0;
   border: 0;
   overflow: auto;
-  border-radius: 10px;
+  border-radius: 16px;
   background: var(--st-background-color);
   color: var(--st-text-color);
-  box-shadow: 0 12px 40px var(--capa-nav-shadow);
+  box-shadow: var(--st-dialog-shadow);
   outline: none;
 }
 .stl-dialog-head {
@@ -326,31 +329,41 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 20px 24px 8px;
+  padding: 1.5rem 1.5rem 0;
 }
 .stl-dialog-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
   margin: 0;
   font-size: var(--st-font-sizes-xl);
   font-weight: 600;
   line-height: 1.5;
 }
+.stl-dialog-title .capa-icon {
+  font-size: 1.25rem;
+}
 .stl-dialog-close {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  margin-top: 0.125rem;
+  padding: 0.25rem;
   border: 0;
+  border-radius: 4px;
   background: transparent;
-  color: var(--capa-text-muted);
+  color: var(--st-text-color);
   cursor: pointer;
 }
-.stl-dialog-close:hover {
-  color: var(--st-text-color);
+.stl-dialog-close .capa-icon {
+  font-size: 10px;
+  font-weight: 700;
 }
 .stl-dialog-body {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 8px 24px 24px;
+  padding: 20px 1.5rem 1.5rem;
 }
 
 /* ---------------------------------------------------------------- 팝오버 · 펼침 상자 */

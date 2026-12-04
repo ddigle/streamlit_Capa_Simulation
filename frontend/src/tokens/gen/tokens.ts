@@ -1,4 +1,4 @@
-// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 5149aaaf1cdc9401
+// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 3fc9fe8641ba0101
 export const TOKENS = {
   "palettes": {
     "light": {
@@ -590,6 +590,10 @@ export const TOKENS = {
       "fill": "rgba(155, 155, 166, 0.2)",
       "ink": "rgb(196, 196, 202)"
     }
+  },
+  "dialogShadow": {
+    "light": "0 4px 16px rgba(0, 0, 0, 0.16)",
+    "dark": "0 4px 16px rgba(0, 0, 0, 0.7)"
   },
   "streamlitType": {
     "font": "\"Source Sans\", sans-serif",
