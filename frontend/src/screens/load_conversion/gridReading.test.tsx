@@ -1,5 +1,5 @@
 // Purpose: 생산 계획 PKG PLAN · 수율 — 조회기간을 바꿔 편집 표를 다시 여는 동안 앞 표를 흐림 표지로 남기고(지금 앱 낡음), 다 받으면 걷는다. 처음 열기는 흐리지 않는다.
-import { act, render } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { GridReply, ScreenTexts, WsSummary } from './api.ts'
 
@@ -112,5 +112,18 @@ describe('생산 계획 편집 표 다시 열기', () => {
     expect(opened.calls).toHaveLength(3)
     await act(async () => opened.calls[2]?.resolve(reply('d2')))
     expect(root()?.getAttribute('data-stale')).toBeNull()
+  })
+  it('PKG PLAN 「···」 은 지금 st.popover 꼴 — 아이콘 뒤 펼침 세모(열면 expand_less)가 붙고, 풍선은 title 이 아닌 공용 풍선', async () => {
+    opened.calls.length = 0
+    const texts = { ...TEXTS, more: { help: 'PKG PLAN 보조 작업', icon: 'more_horiz' } }
+    const view = render(<GridTab table="RQ_PKG_PLAN" ws={WS} texts={texts} visible onWs={() => {}} onCells={() => {}} period={[202611, 202710]} />)
+    await act(async () => opened.calls[0]?.resolve(reply('d1')))
+    const more = view.container.querySelector('[data-key=pkg_plan_more]') as HTMLButtonElement
+    expect(more.getAttribute('title')).toBeNull()
+    expect(more.className).toContain('capa-popover-toggle')
+    const icons = () => [...more.querySelectorAll('.capa-icon')].map((icon) => icon.textContent)
+    expect(icons()).toEqual(['more_horiz', 'expand_more'])
+    fireEvent.click(more)
+    expect(icons()).toEqual(['more_horiz', 'expand_less'])
   })
 })

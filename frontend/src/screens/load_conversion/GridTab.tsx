@@ -10,6 +10,7 @@ import type { AlertNote } from '../../api/types.ts'
 import { draftTransport, EditGrid, GridStore, OpSender, type DraftState } from '../../grid/index.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { TipBubble, useTip } from '../../ui/Tip.tsx'
 import { useOneLine } from '../../ui/oneLine.ts'
 import {
   applyGrid,
@@ -91,6 +92,8 @@ export function GridTab(props: {
   const [lockedCsv, setLockedCsv] = useState<string | null>(null)
   const [dialog, setDialog] = useState<'paste' | 'virtual' | null>(null)
   const [menu, setMenu] = useState(false)
+  // 「···」 단추 풍선(지금 st.popover(help=MORE_HELP)) — 공용 풍선 부품(마우스 1초 · 초점 0.8초 · Esc 닫힘).
+  const moreTip = useTip('center')
   const [busy, setBusy] = useState(false)
   const [counting, setCounting] = useState(false)
   const seen = useRef<string | null>(null)
@@ -278,17 +281,21 @@ export function GridTab(props: {
             </button>
             {table === PLAN ? (
               <div className="capa-st-popover">
+                {/* 지금 st.popover("", icon=more_horiz) — 아이콘 뒤 펼침 세모(열면 expand_less)가 붙는 팝오버 단추(공용 .capa-popover-toggle 자리). */}
                 <button
                   type="button"
-                  className="capa-button capa-button-icon"
-                  title={texts.more.help}
+                  className="capa-button capa-popover-toggle"
                   aria-label={texts.more.help}
+                  aria-describedby={texts.more.help ? moreTip.id : undefined}
                   aria-expanded={menu}
                   data-key="pkg_plan_more"
                   onClick={() => setMenu(!menu)}
+                  {...(texts.more.help ? moreTip.handlers : {})}
                 >
                   <Icon name={texts.more.icon} />
+                  <Icon name={menu ? 'expand_less' : 'expand_more'} />
                 </button>
+                {texts.more.help ? <TipBubble tip={moreTip} text={texts.more.help} /> : null}
                 {menu ? (
                   <div className="capa-st-popover-body" role="menu">
                     <button
