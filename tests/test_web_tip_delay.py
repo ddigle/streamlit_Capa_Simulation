@@ -65,7 +65,7 @@ def test_the_part_falls_back_to_the_same_delay_and_opens_focus_earlier_by_the_st
 def test_the_two_old_tooltip_parts_are_callers_of_the_one_part() -> None:
     controls = _read(UI / "controls.tsx")
     stlike = _read(UI / "stlike" / "stlike.tsx")
-    assert "import { Help as TipHelp } from './Tip.tsx'" in controls
+    assert re.search(r"import \{ Help as TipHelp(, [A-Za-z, ]+)? \} from './Tip\.tsx'", controls)
     assert "<TipHelp " in controls and "st-help-bubble" not in controls
     assert "from '../Tip.tsx'" in stlike and "<TipHelp " in stlike
     # 옛 CSS :hover 풍선 상자(곧바로 뜨던 것)는 없다.
