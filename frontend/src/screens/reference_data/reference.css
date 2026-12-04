@@ -314,3 +314,7 @@
   position: relative;
   z-index: 1;
 }
+/* STEP 추가·삭제 제출 단추를 감싼 풍선 칸(줄 차례 그대로). */
+.capa-step-submit-tip {
+  display: inline-flex;
+}

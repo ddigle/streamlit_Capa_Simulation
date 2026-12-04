@@ -2,12 +2,24 @@
 // 버려질 편집 값 줄 → 작업 고르기(STEP 추가 · STEP 삭제) → 경로 고르기 →
 // 수요 변형 수 값 줄 → (추가: 신규 MCP_SEQ · 신규 STEP_SEQ / 삭제: 확인 체크) → 일괄 단추. 거부는 창 안 오류 상자(지금 st.error).
 // 값은 경로 키이고 글자만 표시명이다(서버가 지은 고를 목록 그대로).
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Source } from '../../api/queries.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
+import { Tipped } from '../../ui/Tip.tsx'
 import { changeStep, errorText, type RouteChoice, type WriteReply } from './api.ts'
+
+
+/** 제출 단추 풍선 — 적용 안 한 편집을 버리는 회차의 까닭(지금 st.form_submit_button(help=) 의 Streamlit 풍선)을 공용 풍선 부품으로. 글이 없으면 단추 그대로. */
+function SubmitTip(props: { text: string | undefined; children: ReactNode }) {
+  if (!props.text) return <>{props.children}</>
+  return (
+    <Tipped text={props.text} className="capa-step-submit-tip">
+      {props.children}
+    </Tipped>
+  )
+}
 
 export function StepDialog(props: {
   texts: Record<string, string>
@@ -110,10 +122,12 @@ export function StepDialog(props: {
           </label>
         )}
         <div className="capa-action-row">
-          <button type="button" className="capa-button capa-button-primary" data-key="capacity_step_submit" title={dropHelp} disabled={busy} onClick={() => void submit()}>
-            <Icon name={mode === 'add' ? 'add' : 'delete'} />
-            {mode === 'add' ? texts.submitAdd : texts.submitDelete}
-          </button>
+          <SubmitTip text={dropHelp}>
+            <button type="button" className="capa-button capa-button-primary" data-key="capacity_step_submit" disabled={busy} onClick={() => void submit()}>
+              <Icon name={mode === 'add' ? 'add' : 'delete'} />
+              {mode === 'add' ? texts.submitAdd : texts.submitDelete}
+            </button>
+          </SubmitTip>
         </div>
         {refusal ? (
           <div className="capa-notice" data-kind="error" role="alert">
