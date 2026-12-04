@@ -101,6 +101,17 @@
   background: var(--capa-grid-lock-fill);
 }
 
+/* st.data_editor 짝 표(EditGrid editorLook — Preference · HOME 설정 월별 표): 지금 glide 칸은 분류 칸(disabled 칸)도 페이지 바탕이고
+   고칠 수 없는 칸의 글은 60% 로 흐리다(glide 「faded」 칸 — 화소 113,114,116 = 글자색 60% · 페이지 바탕 40%). 읽기 전용 표(지금
+   disabled=True)는 모든 칸이 그렇다. */
+.cg-root.is-editor-look .cg-cell.cg-key {
+  background: var(--capa-surface-page);
+}
+.cg-root.is-editor-look .cg-cell.cg-key,
+.cg-root.is-editor-look.is-readonly .cg-cell {
+  color: color-mix(in srgb, var(--capa-text) 60%, transparent);
+}
+
 .cg-frozen {
   position: sticky;
   z-index: 1;

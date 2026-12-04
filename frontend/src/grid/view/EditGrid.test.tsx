@@ -130,6 +130,16 @@ describe('편집 표 부품', () => {
     expect((view.container.querySelector('.cg-sizer') as HTMLElement).style.height).toBe(`${32 + 5 * 30}px`)
   })
 
+  it('editorLook 이면 뿌리에 st.data_editor 짝 꼴 표지(is-editor-look)를 단다 — 없으면 범용 편집 그리드 꼴', () => {
+    const store = new GridStore(shell(3))
+    const plain = render(<EditGrid store={store} label="데모 표" height={200} />)
+    // 보내기 장치가 없으면 읽기 전용과 같다 — 표지는 editorLook 일 때만.
+    expect(plain.container.querySelector('.cg-root')?.className).toBe('cg-root is-readonly')
+    plain.unmount()
+    const look = render(<EditGrid store={store} readOnly label="데모 표" height={200} editorLook />)
+    expect(look.container.querySelector('.cg-root')?.className).toBe('cg-root is-readonly is-editor-look')
+  })
+
   it('편집기 폭은 편집 중에도 그 칸 폭이다(지금 egPlaceEditor — 넓히지 않음)', () => {
     const { view, input } = setup()
     const cell = view.container.querySelector('.cg-row[aria-rowindex="2"] .cg-cell[aria-colindex="3"]') as HTMLElement

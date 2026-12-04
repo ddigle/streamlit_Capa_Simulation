@@ -10,6 +10,10 @@ const CUR_CSS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/edit
 const CUR_CORE_JS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/edit_grid_assets/eg_core.js`, 'utf8')
 const CUR_GRID_PY = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/edit_grid.py`, 'utf8')
 const EDIT_GRID_TSX = fs.readFileSync(`${repoRoot}/frontend/src/grid/view/EditGrid.tsx`, 'utf8')
+const PREFERENCE_TSX = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/Preference.tsx`, 'utf8')
+const MONTHLY_TSX = fs.readFileSync(`${repoRoot}/frontend/src/screens/home_settings/MonthlyTabs.tsx`, 'utf8')
+const CUR_MANUAL_PY = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/manual_downtime_tab.py`, 'utf8')
+const CUR_HOME_PREF_PY = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/home_preference.py`, 'utf8')
 const CUR_TOOLBAR_CSS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/edit_grid_assets/eg_toolbar.css`, 'utf8')
 const EQ = `${repoRoot}/frontend/src/screens/available_equipment_status`
 const MASTER_CSS = fs.readFileSync(`${EQ}/master.css`, 'utf8')
@@ -112,6 +116,18 @@ describe('편집 표 칸 꼴 — 지금 그리드와 같음', () => {
 
   it('스크롤 칸 모서리는 지금 .eg-scroll 처럼 6px 둥글다', () => {
     expect(rule(NEW_CSS, '.cg-scroll')['border-radius']).toBe(rule(CUR_CSS, '.eg-scroll')['border-radius'])
+  })
+
+  it('st.data_editor 짝 표(Preference · HOME 설정 월별 표)는 glide 칸처럼 분류 칸도 페이지 바탕이고, 고칠 수 없는 칸 글은 60% 로 흐리다', () => {
+    // 지금 두 표는 분류 칸만 disabled(읽기 전용이면 모두) — glide 는 그 칸을 「faded」(글 60%)로 그리고 칸 바탕은 늘 페이지 바탕이다.
+    expect(CUR_MANUAL_PY).toMatch(/disabled=True if locked else \[MANUAL_PROCESS_COLUMN\]/)
+    expect(CUR_HOME_PREF_PY.match(/disabled=True if read_only else \[DIMENSION_COLUMN\]/g)?.length).toBe(2)
+    expect(PREFERENCE_TSX.match(/<EditGrid [^>]*editorLook/g)?.length).toBe(1)
+    expect(MONTHLY_TSX.match(/<EditGrid [^>]*editorLook/g)?.length).toBe(2)
+    expect(rule(NEW_CSS, '.cg-root.is-editor-look .cg-cell.cg-key')['background']).toBe('var(--capa-surface-page)')
+    const faded = 'color-mix(in srgb, var(--capa-text) 60%, transparent)'
+    expect(rule(NEW_CSS, '.cg-root.is-editor-look .cg-cell.cg-key')['color']).toBe(faded)
+    expect(rule(NEW_CSS, '.cg-root.is-editor-look.is-readonly .cg-cell')['color']).toBe(faded)
   })
 
   it('분류 칸(본문) 바탕은 앱 전체 잠긴 칸 한 토큰이다(지금 .eg-c.is-key — GRID_LOCK_FILL)', () => {

@@ -74,7 +74,7 @@ function ThresholdEditor(props: { data: SettingsData; profile: Threshold }) {
       </div>
       {months.length ? (
         <div className="hs-grid" data-key="home_threshold_table" title={String(t.month_help)}>
-          <EditGrid store={grid.store} sender={readOnly ? null : grid.sender} readOnly={readOnly} label={String(t.title)} height={gridHeight(2)} keyWidth={120} valueWidth={64} />
+          <EditGrid store={grid.store} sender={readOnly ? null : grid.sender} readOnly={readOnly} label={String(t.title)} height={gridHeight(2)} keyWidth={120} valueWidth={64} editorLook />
         </div>
       ) : (
         <Caption>{String(t.no_months)}</Caption>
@@ -148,7 +148,7 @@ function MonthlyEditor(props: { data: SettingsData; profile: Monthly; kind: 'adv
           )}
           <NoticeLine notice={saver.notice} />
           <div className="hs-grid" data-key={`home_${kind}_table`}>
-            <EditGrid store={grid.store} sender={readOnly ? null : grid.sender} readOnly={readOnly} label={String(t.title)} height={gridHeight(1)} keyWidth={120} valueWidth={64} />
+            <EditGrid store={grid.store} sender={readOnly ? null : grid.sender} readOnly={readOnly} label={String(t.title)} height={gridHeight(1)} keyWidth={120} valueWidth={64} editorLook />
           </div>
         </>
       )}
