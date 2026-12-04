@@ -12,11 +12,11 @@
   설비 마스터 편집본(`equipment_drafts`), Space 편집본(`space_draft` — 설비 버퍼 · 층 값 대기 · FAB
   배치 대기), 요청이 실은 설비 시나리오 쌍(`X-Capa-Eq` — 공식이 아닌 가정).
 - **브라우저가 싣는 것**(질의) — `kept`(VOC 적어 둔 답변 수 — 탭 저장소), `upeh`(UPEH 가정 % — 화면
-  값 칸).
+  값 칸), `floor`(Space 층 사용 편집 초안이 있나 — 화면 값 칸, 있나 없나만).
 - **넣지 않는 것** — 「화면을 떠나면 사라짐」 묶음은 새 판에 없다(탭을 살려 두어 화면을 떠나도
   편집이 남는다 — 편집 표 적용 전 칸도 서버 편집본이라 「저장 안 함」 이다). 새 앱에 아직 없는
-  초안(입력 비가동 · 부대공정 작성 · Past Data · 시나리오 목록 표 · Space 층 사용 편집)은 그 화면을
-  옮길 때 여기 한 줄을 더한다.
+  초안(입력 비가동 · 부대공정 작성 · Past Data · 시나리오 목록 표)은 그 화면을 옮길 때 여기 한 줄을
+  더한다.
 
 글 · 차례는 `change_summary` · `page_tabs` 와 같다 — 같은지는 `tests/test_web_shell_changes.py` 가
 지금 앱 함수를 대역 세션으로 돌려 견준다.
@@ -74,6 +74,8 @@ class Facts:
     fab_pending: bool = False
     pages: tuple[PageDrafts, ...] = ()
     kept: int = 0
+    # Space 층 사용 편집 초안이 있나(브라우저 화면 값 — 지금 `floor_state_draft_pending`).
+    floor_draft: bool = False
     # 공식이 아닌 설비 시나리오(라벨 dict — `scenario_name` · `revision_no`). 공식이면 None.
     equipment_label: Mapping[str, Any] | None = None
     upeh_percent: float | None = None
@@ -121,6 +123,11 @@ def change_items(facts: Facts) -> list[dict[str, Any]]:
         )
     if facts.fab_pending:
         keep.append(item(KEEP, SPACE, title(SPACE, SPACE), "FAB 배치 저장 안 함", "설비 미저장"))
+    # 층 사용 편집 초안은 층 수를 싣지 않는다 — 있나 없나만(지금 change_summary 와 같은 자리 · 글).
+    if facts.floor_draft:
+        keep.append(
+            item(KEEP, SPACE, title(SPACE, SPACE), "층 사용 편집 저장 안 함", "층 사용 미저장")
+        )
     for page in facts.pages:
         name = title(page.screen, page.title)
         if page.drafts:
@@ -178,6 +185,8 @@ def tab_marks(facts: Facts) -> dict[str, str]:
             mark(screen, "저장하지 않은 설비 편집")
     if facts.kept:
         mark(VOC, f"적어 둔 답변 {facts.kept:,}건")
+    if facts.floor_draft:
+        mark(SPACE, "저장하지 않은 층 사용 편집")
     return {screen: " · ".join(notes) for screen, notes in marks.items()}
 
 
@@ -299,6 +308,7 @@ def gather(query: Mapping[str, str]) -> Facts:
         fab_pending=fab,
         pages=tuple(page for page in (reference_page, plan_page) if page is not None),
         kept=max(0, int(kept_raw)) if kept_raw is not None else 0,
+        floor_draft=query.get("floor") == "1",
         equipment_label=_equipment_assumption(),
         upeh_percent=_number(query, "upeh"),
         titles={screen_id: str(item["title"]) for screen_id, item in screens.items()},
@@ -307,7 +317,7 @@ def gather(query: Mapping[str, str]) -> Facts:
 
 
 async def changes_route(request: Request) -> JSONResponse:
-    """GET /shell/changes?kept=<n>&upeh=<%>."""
+    """GET /shell/changes?kept=<n>&upeh=<%>&floor=1."""
     from starlette.concurrency import run_in_threadpool
 
     from capa_simulation.api.app import envelope

@@ -109,6 +109,8 @@ describe('변경 칩', () => {
     expect(chipOf(ITEMS.slice(1)).onlyAssume).toBe(true)
     expect(changesPath(0, 100)).toBe('/shell/changes')
     expect(changesPath(2, 92.5)).toBe('/shell/changes?kept=2&upeh=92.5')
+    // Space 층 사용 초안이 있으면 있나만 싣는다(지금 change_summary 「층 사용 미저장」 · 탭 점).
+    expect(changesPath(0, 100, true)).toBe('/shell/changes?floor=1')
   })
 
   it('판은 묶음 머리 · 줄 · 「그 화면으로」(지금 화면이고 탭이 없으면 세우지 않음)', () => {

@@ -75,7 +75,7 @@ def _patch_current(monkeypatch: pytest.MonkeyPatch, facts: shell_changes.Facts) 
         monkeypatch.setattr(module, "past_data_has_pending", lambda: False)
         monkeypatch.setattr(module, "list_has_edits", lambda: False)
         monkeypatch.setattr(module, "kept_reply_count", lambda: facts.kept)
-        monkeypatch.setattr(module, "floor_state_draft_pending", lambda: False)
+        monkeypatch.setattr(module, "floor_state_draft_pending", lambda: facts.floor_draft)
         monkeypatch.setattr(module, "editor_has_edits", lambda: False)
         monkeypatch.setattr(module, "small_editor_edits", lambda: [])
     monkeypatch.setattr(
@@ -99,6 +99,8 @@ CASES: dict[str, dict[str, Any]] = {
         "upeh_percent": 92.5,
     },
     "fab_only": {"fab_pending": True, "upeh_percent": 100.0},
+    "floor_draft": {"floor_draft": True},
+    "floor_draft_with_fab_and_voc": {"fab_pending": True, "floor_draft": True, "kept": 1},
     "unknown_revision": {"scenario_revision": 0, "upeh_percent": 120.0},
 }
 
@@ -135,6 +137,12 @@ def test_the_route_lists_browser_facts_without_server_drafts(app: Any) -> None:
     response = http(app, "GET", "/api/v1/shell/changes")
     assert response.status == 200
     assert json.loads(response.body)["data"] == {"items": [], "marks": {}, "leave": False}
+
+    response = http(app, "GET", "/api/v1/shell/changes?floor=1")
+    data = json.loads(response.body)["data"]
+    assert [item["text"] for item in data["items"]] == ["층 사용 편집 저장 안 함"]
+    assert data["marks"] == {"space_status": "저장하지 않은 층 사용 편집"}
+    assert data["leave"] is True
 
     response = http(app, "GET", "/api/v1/shell/changes?kept=3&upeh=110")
     data = json.loads(response.body)["data"]
