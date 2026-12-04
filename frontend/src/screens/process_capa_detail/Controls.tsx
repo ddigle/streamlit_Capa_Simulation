@@ -1,6 +1,7 @@
 // Purpose: 공정 Capa 상세가 쓰는 작은 조작 부품 — 지금 Streamlit 위젯 꼴(tertiary 단추 · pills · segmented_control · toggle · 팝오버 메뉴 · 접는 상자 · 캡션 풍선 ⓘ · 배지)을 이 화면 안에서 같은 모습으로 짓는다(결정 9).
 // 글은 서버가 준다.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { Help as TipHelp } from '../../ui/Tip.tsx'
@@ -178,17 +179,16 @@ export function Expander(props: { label: string; icon?: string; open: boolean; d
   const body = useId()
   return (
     // 머리를 품은 칸 — 화면이 다시 읽는 동안 머리만 천천히 흐린다(지금 st.expander 머리 기본 낡음 흐림, screens.css parts).
-    <section className="pcd-expander capa-stale-split" data-key={props.dataKey} data-open={props.open || undefined}>
+    <section className="pcd-expander capa-exp capa-stale-split" data-key={props.dataKey} data-open={props.open || undefined}>
       <button
         type="button"
-        className="pcd-expander-head capa-stale-head"
+        className="pcd-expander-head capa-exp-head capa-stale-head"
+        data-icon={props.icon ? '' : undefined}
         aria-expanded={props.open}
         aria-controls={body}
         onClick={() => props.onToggle(!props.open)}
       >
-        {props.icon ? <Icon name={props.icon} /> : null}
-        <span className="pcd-expander-label">{props.label}</span>
-        <Icon name={props.open ? 'expand_less' : 'expand_more'} className="pcd-expander-chevron" />
+        <ExpanderHeadParts icon={props.icon} open={props.open} label={props.label} />
       </button>
       {props.open ? (
         <div className="pcd-expander-body" id={body}>

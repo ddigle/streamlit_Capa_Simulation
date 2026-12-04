@@ -3,6 +3,7 @@
 // 서버에서 받아 넘긴다(결정 4) — 이 파일은 글을 짓지 않는다. 조합(한글 입력기) 중인 칸에는 값을 다시 쓰지
 // 않는다(frontend 12-2).
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { ExpanderHeadParts } from './ExpanderHead.tsx'
 import { Icon } from './Icon.tsx'
 import { Help as TipHelp } from './Tip.tsx'
 import './controls.css'
@@ -357,19 +358,23 @@ export function Expander(props: {
   onToggle: (open: boolean) => void
   children: ReactNode
   dataKey?: string | undefined
+  icon?: string | null | undefined
+  /** 다시 읽는 동안 머리만 천천히 흐림(지금 st.expander 머리 기본 낡음 흐림 — ui/stale.ts staleMark). */
+  staleSlow?: 'true' | undefined
 }) {
   const bodyId = useId()
   return (
-    <section className="st-expander" data-key={props.dataKey} data-open={props.open || undefined}>
+    <section className="st-expander capa-exp" data-key={props.dataKey} data-open={props.open || undefined}>
       <button
         type="button"
-        className="st-expander-head"
+        className="st-expander-head capa-exp-head"
+        data-icon={props.icon ? '' : undefined}
+        data-stale-slow={props.staleSlow}
         aria-expanded={props.open}
         aria-controls={bodyId}
         onClick={() => props.onToggle(!props.open)}
       >
-        <span className="st-expander-label">{props.label}</span>
-        <Icon name={props.open ? 'expand_less' : 'expand_more'} />
+        <ExpanderHeadParts icon={props.icon} open={props.open} label={props.label} />
       </button>
       {/* 접어도 안의 글 칸 값은 지킨다(지금 st.expander 는 접어도 위젯이 산다). */}
       <div className="st-expander-body" id={bodyId} hidden={!props.open}>
