@@ -309,11 +309,11 @@
   },
   {
    "owner": "constraint_simulation",
-   "evidence": "서버 시험(tests/test_web_constraint_simulation.py) · 브라우저(browse_cs.py · 새 앱 8713) · 9차 p-misc 진입 멈춤 장면(worklog react-trial/w9-p-misc/out/cs3.json — 데이터 Error 마크 · 사이드바 줄 같음)",
+   "evidence": "서버 시험(tests/test_web_constraint_simulation.py) · 브라우저(browse_cs.py · 새 앱 8713) · 9차 p-misc 진입 멈춤 장면(worklog react-trial/w9-p-misc/out/cs3.json — 데이터 Error 마크 · 사이드바 줄 같음) · 10차 verify 두 앱 장면(worklog react-trial/w10-verify/out/cs33-w.json · cs33-nd.json — 표본 worklog react-trial/w10-verify/tools/cs33_sample.py: 공유 합성 표본 사본에서 Mold 경로(rev_data.rq_reqb) 줄만 지움, 그림 scratchpad react-trial/w10-verify/scn-cs33-w · scn-cs33-nd) · 「제약 영향」 모드로 세우려던 둘째 표본(tools/cs33b_sample.py — Underfill 호기 입고를 계획 뒤로)은 계산까지 섬",
    "id": "test_constraint_simulation_page::test_a_ready_process_missing_from_the_plan_stops_with_a_mark",
    "confidence": "중",
    "verdict": "부분",
-   "note": "같은 갈래(계획에 공정 없음)의 「Cut-off 미기재」 꼴만 합성 표본에 있음 — 마크 · 알림 같음 · 9차: 판정(설비 일정 확인)은 지나고 계획 가용(가용 공정 ∩ 소요 공정)에서만 빠지는 공정은 합성 표본 · 설비 DB 사본으로 세우지 못했다(이 줄 시험도 계획을 바꿔치기해 세움) — 같은 갈래의 「Cut-off 미기재」 꼴과 진입 멈춤 장면은 두 앱 같음",
+   "note": "10차 verify: 「부분」 그대로 — 같은 갈래를 두 앱 장면으로 세움: 한 공정(Mold)의 소요(경로)만 지운 표본에서 「개조 일정」 모드는 설비 일정 확인을 지나 계획에서만 빠져 두 앱 모두 머리 「설비 일정 없음: 계획에 공정 없음」 · 「데이터 Error」 마크 · 지표 0 · Alarm CS-01(「개조 일정 · Mold — 설비 일정 기준 가용에 이 공정이 없습니다. … 완전히 같아야 맞댑니다.」 · 화면 칸 「가용설비 현황」 · 「그 화면으로」)이 같다(넓은 창, 390 어둠은 본문 같음 · 새 앱 가로 넘침 0 · 콘솔 0 — 지금 앱 쪽 Alarm 은 390 에서 도구가 누르지 못함). 이 줄 시험의 「제약 영향」 모드는 같은 표본에서 제품 칸이 먼저 멈춘다(두 앱 「이 공정은 조회기간에 소요가 있는 제품이 없어 …」 — 소요를 빼면 제품 갈래가 같은 소요를 읽음). 소요는 두고 가용에서만 빼는 둘째 표본(호기 입고를 계획 끝 뒤로)은 가용 표가 그 공정을 0 으로 남겨 계산까지 섰다 — 「제약 영향」 모드 장면은 계획을 바꿔치기하지 않고는 세우지 못함. · 앞 처분: 같은 갈래(계획에 공정 없음)의 「Cut-off 미기재」 꼴만 합성 표본에 있음 — 마크 · 알림 같음 · 9차: 판정(설비 일정 확인)은 지나고 계획 가용(가용 공정 ∩ 소요 공정)에서만 빠지는 공정은 합성 표본 · 설비 DB 사본으로 세우지 못했다(이 줄 시험도 계획을 바꿔치기해 세움) — 같은 갈래의 「Cut-off 미기재」 꼴과 진입 멈춤 장면은 두 앱 같음",
    "sentence": "(a ready process missing from the plan stops with a mark)"
   },
   {

@@ -74,11 +74,11 @@
   },
   {
    "owner": "standard_target_capa",
-   "evidence": "9차 p-misc 장면 없음(바꿔치기 상태)",
+   "evidence": "9차 p-misc 장면 없음(바꿔치기 상태) · 10차 verify 두 앱 장면(worklog react-trial/w10-verify/out/std7-w.json — 화면을 연 뒤 장면 도구가 설비 DB 를 쥐고 읽기 캐시 15초가 지나게 17초 기다린 뒤 「가용설비 붙여넣기」, 놓은 뒤 다시 누름, 그림 scratchpad react-trial/w10-verify/scn-std7-w/std7-w-held-*.png)",
    "id": "test_standard_target_capa_page::test_a_saved_availability_the_dialog_cannot_read_refuses_instead_of_an_old_template",
    "confidence": "중",
    "verdict": "부분",
-   "note": "창 열기 창구가 저장값을 다시 읽고 못 읽으면 창을 세우지 않고 FL-04(코드 — paste_form). 설비 DB 잠김 장면은 시험 · 브라우저로 안 봄 · 9차: 「부분」 그대로 — 설비 DB 잠김은 이 줄 시험도 저장소를 바꿔치기해 세움 — 두 앱이 설비 DB 연결을 쥐어 바깥 잠금으로 같은 상태를 세우지 못함",
+   "note": "10차 verify: 「부분」 그대로 — 장면은 섬(바깥 잠금 — 두 앱 모두 설비 DB 연결을 늘 쥐지 않아 장면 도구가 쥘 수 있음). 같은 몫: 쥔 동안 누르면 두 앱 모두 FL-04 거절(「데이터베이스를 열지 못했습니다 — 다른 프로그램이 파일을 열어 두었습니다 …」) · 글 칸 · 양식 내려받기 없음, 놓은 뒤 다시 누르면 팝업 · 글 칸 · 양식 · PA-01. 다른 몫(통합 · 표준 목표 갈래로 넘김): (1) 지금 앱은 제목만 선 빈 팝업 틀(st.dialog 「가용설비 붙여넣기」 — 본문이 거절하고 돌아감)이 서고 새 앱은 팝업이 없다, (2) 새 서버는 창 열기 물음(GET availability/form)이 409 stopped 로 답해 콘솔 리소스 오류 1 — `_opened_for_write` → `open_view` 가 저장값을 먼저 읽다 멈춰 `paste_form` 의 거절 길(200 · FL-04)에 닿지 않음, (3) 그래서 거절 글이 두 DB 파일(시뮬레이션 · 설비 — open_view 의 database_paths)을 적는다 ↔ 지금은 설비 DB 하나. · 앞 처분: 창 열기 창구가 저장값을 다시 읽고 못 읽으면 창을 세우지 않고 FL-04(코드 — paste_form). 설비 DB 잠김 장면은 시험 · 브라우저로 안 봄 · 9차: 「부분」 그대로 — 설비 DB 잠김은 이 줄 시험도 저장소를 바꿔치기해 세움 — 두 앱이 설비 DB 연결을 쥐어 바깥 잠금으로 같은 상태를 세우지 못함",
    "sentence": "팝업 본문이 저장값을 다시 읽지 못하면(설비 DB 잠김 등) 옛 값으로 양식을 만들지 않는다 — 알림창으로 거절하고 글 칸 · 양식을 세우지 않는다."
   },
   {
