@@ -5,7 +5,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ExpanderHeadParts } from './ExpanderHead.tsx'
 import { Icon } from './Icon.tsx'
-import { Help as TipHelp } from './Tip.tsx'
+import { Help as TipHelp, TipBubble, useTip } from './Tip.tsx'
 import './controls.css'
 
 /** 풍선(help=) — 물음표 아이콘. 풍선 한 부품(Tip.tsx)의 Markdown 꼴 — 마우스 1초 · 초점 0.8초 뒤 뜨고 창에 고정한 자리로
@@ -324,7 +324,8 @@ export function Button(props: {
   help?: string | null | undefined
   dataKey?: string | undefined
 }) {
-  return (
+  const tip = useTip('center')
+  const button = (
     <button
       type={props.type ?? 'button'}
       className="st-button"
@@ -333,13 +334,22 @@ export function Button(props: {
       data-key={props.dataKey}
       data-busy={props.busy || undefined}
       aria-busy={props.busy || undefined}
+      aria-describedby={props.help && tip.open ? tip.id : undefined}
       disabled={props.disabled}
-      title={props.help ?? undefined}
       onClick={props.onClick}
     >
       <Icon name={props.icon} />
       <span>{props.label}</span>
     </button>
+  )
+  if (!props.help) return button
+  // st.button(help=) 풍선 — 브라우저 title 이 아니라 공용 풍선(지금 Streamlit 풍선 · 마우스 1초 · 초점 0.8초 · 마크다운). 감싼 칸이 마우스 ·
+  // 초점을 받아 잠긴 단추도 까닭을 보인다(UI-INP-07).
+  return (
+    <span className="st-tipwrap" data-width={props.width ?? 'content'} {...tip.handlers}>
+      {button}
+      <TipBubble tip={tip} text={props.help} markdown />
+    </span>
   )
 }
 

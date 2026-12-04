@@ -9,9 +9,10 @@ import './stlike.css'
 
 export type ButtonKind = 'primary' | 'secondary' | 'tertiary'
 
-/** 풍선 — 물음표 표지(지금 help= 아이콘). 풍선 한 부품(Tip.tsx)의 맨 글 꼴 — 마우스 1초 · 초점 0.8초 뒤 글이 선다. */
+/** 풍선 — 물음표 표지(지금 help= 아이콘). 풍선 한 부품(Tip.tsx) — 마우스 1초 · 초점 0.8초 뒤 글이 선다. 글은 지금 help= 처럼
+ *  마크다운(굵게 · 코드 · 서버가 이름을 막은 역빗금은 걷힘 — ui/markdown). */
 export function Help(props: { text: string | null | undefined; label?: string | undefined }) {
-  return <TipHelp text={props.text} label={props.label} markdown={false} className="stl-help" />
+  return <TipHelp text={props.text} label={props.label} className="stl-help" />
 }
 
 export function StButton(props: {

@@ -18,6 +18,16 @@
 .st-label > .st-help {
   margin-left: auto;
 }
+/* 풍선(help=) 단추를 감싼 칸 — 마우스 · 초점을 칸이 받아 잠긴 단추도 까닭 풍선을 연다(stlike .stl-tipwrap 과 같은 꼴). */
+.st-tipwrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.st-tipwrap[data-width='stretch'] {
+  display: flex;
+  width: 100%;
+}
 .st-input,
 .st-textarea,
 .st-select-button {

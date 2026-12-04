@@ -2,9 +2,9 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { vi } from 'vitest'
-import { Help as ControlsHelp } from './controls.tsx'
+import { Button as ControlsButton, Help as ControlsHelp } from './controls.tsx'
 import { Help as StlHelp, Popover, StButton } from './stlike/stlike.tsx'
-import { TIP_CLOSE_MS, TIP_DELAY_FALLBACK_MS, TIP_FOCUS_LEAD_MS, TIP_WARM_MS, TipBubble, useTip } from './Tip.tsx'
+import { Help as TipHelp, TIP_CLOSE_MS, TIP_DELAY_FALLBACK_MS, TIP_FOCUS_LEAD_MS, TIP_WARM_MS, TipBubble, useTip } from './Tip.tsx'
 
 // 따뜻한 풍선 창(앞 시험에서 떠난 시각)이 다음 시험에 새지 않게 시험마다 가짜 시계를 한 시간씩 앞으로 둔다.
 let systemTime = Date.now()
@@ -47,6 +47,32 @@ describe('풍선 한 부품', () => {
     expect(visibleTip()).toHaveLength(0)
   })
 
+  it('st 꼴 풍선(stlike Help · controls 단추 help=)은 지금 help= 처럼 마크다운 — 굵게 · 막은 이름 역빗금 걷음, 닫힌 동안 풍선 칸 없음', () => {
+    const view = render(
+      <>
+        <StlHelp text={'**Static**: 기준정보 · 공정 Die\\-Attach'} label="첫째 도움말" />
+        <ControlsButton label="저장" help="**잠김** — 까닭" />
+      </>,
+    )
+    const mark = view.getByRole('button', { name: '첫째 도움말' })
+    expect(mark.hasAttribute('aria-describedby')).toBe(false)
+    expect(document.querySelectorAll('[role="tooltip"]')).toHaveLength(0)
+    fireEvent.focus(mark)
+    advance(TIP_DELAY_FALLBACK_MS)
+    const shown = visibleTip()
+    expect(shown).toHaveLength(1)
+    expect(shown[0]?.querySelector('strong')?.textContent).toBe('Static')
+    expect(shown[0]?.textContent).toBe('Static: 기준정보 · 공정 Die-Attach')
+    fireEvent.blur(mark)
+    // 단추 help= 는 브라우저 title 이 아니라 감싼 칸이 여는 공용 풍선.
+    const save = view.getByRole('button', { name: '저장' })
+    expect(save.hasAttribute('title')).toBe(false)
+    fireEvent.focus(save.parentElement as HTMLElement)
+    advance(TIP_DELAY_FALLBACK_MS)
+    expect(visibleTip()[0]?.querySelector('strong')?.textContent).toBe('잠김')
+    expect(save.getAttribute('aria-describedby')).toBe(visibleTip()[0]?.id)
+  })
+
   it('지나가기만 한 마우스에는 뜨지 않는다', () => {
     const view = render(<ControlsHelp text="설명" />)
     const mark = view.getByRole('button', { name: '도움말' })
@@ -58,9 +84,9 @@ describe('풍선 한 부품', () => {
   })
 
   it('초점은 0.2초 이르게(0.8초) 뜨고 Esc · 초점 잃음이면 곧바로 닫힌다', () => {
-    const view = render(<StlHelp text="맨 글 설명" />)
+    const view = render(<TipHelp text="맨 글 설명" markdown={false} />)
     const mark = view.getByRole('button', { name: '도움말' })
-    // 맨 글 꼴은 숨긴 채 늘 있어 읽기 도구가 aria-describedby 로 읽는다.
+    // 맨 글 꼴(화면이 서버 글을 그대로 넘기는 자리)은 숨긴 채 늘 있어 읽기 도구가 aria-describedby 로 읽는다.
     const bubble = document.getElementById(mark.getAttribute('aria-describedby') ?? '')
     expect(bubble?.hidden).toBe(true)
     expect(bubble?.textContent).toBe('맨 글 설명')

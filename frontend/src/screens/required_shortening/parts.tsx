@@ -21,20 +21,20 @@ export function gridStyle(count: number) {
   }
 }
 
-/** 풍선 ⓘ — 지금 Streamlit help(공용 풍선 부품: Streamlit 풍선 모습 · 마우스 1초 · 초점 0.8초 · Esc 닫힘). 글은 맨 글이다 — 서버 글에
- *  호기 · 공정 이름(별표 등 마크다운 글자)이 막음 없이 들어오므로 마크다운으로 그리지 않고 **굵게** 표지만 걷는다(앞 판과 같은 글 꼴).
- *  이 화면은 ⓘ 를 고르기 · 칸을 감싼 <label> 안 칸 앞에 두므로 표지는 단추가 아닌 칸이다 — 단추면 라벨이 칸 대신 그 단추를 가리킨다.
- *  초점은 받는다(Tab — 키보드로 풍선). 표지 꼴은 이 화면 것. */
+/** 풍선 ⓘ — 지금 Streamlit help(공용 풍선 부품: Streamlit 풍선 모습 · 마우스 1초 · 초점 0.8초 · Esc 닫힘). 글은 지금 help= 처럼
+ *  마크다운이다 — 앱 글의 **굵게**(「현재 일정」 풍선의 **Static** · **설비 마스터**)는 굵게 서고, 서버가 이름을 막아 보낸 역빗금
+ *  (literal_names — 「Die\-Attach」)은 걷힌다(ui/markdown). 이 화면은 ⓘ 를 고르기 · 칸을 감싼 <label> 안 칸 앞에 두므로 표지는 단추가
+ *  아닌 칸이다 — 단추면 라벨이 칸 대신 그 단추를 가리킨다. 초점은 받는다(Tab — 키보드로 풍선). 표지 꼴은 이 화면 것. */
 export function Help(props: { text: string | null | undefined }) {
   const tip = useTip('start')
   if (!props.text) return null
   return (
     <>
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 라벨 안 ⓘ 는 단추가 될 수 없어(라벨이 가리킬 칸을 빼앗음) 칸이 초점을 받는다 */}
-      <span className="shk-help" tabIndex={0} aria-label="도움말" aria-describedby={tip.id} data-help="" {...tip.handlers}>
+      <span className="shk-help" tabIndex={0} aria-label="도움말" aria-describedby={tip.open ? tip.id : undefined} data-help="" {...tip.handlers}>
         <Icon name="help" />
       </span>
-      <TipBubble tip={tip} text={props.text.replaceAll('**', '')} />
+      <TipBubble tip={tip} text={props.text} markdown />
     </>
   )
 }
