@@ -80,6 +80,8 @@ describe('Alarm 판 거르기 줄 — 지금 alert_center buildAlarmPanel 과 �
     // 판은 모달이 아닌 대화상자 — 이름은 판 제목(지금 .panel.alarms role dialog · aria-label 「알림」).
     const section = view.getByTestId('capa-alarm-panel')
     expect([section.tagName, section.hasAttribute('open'), section.getAttribute('aria-label'), section.tabIndex]).toEqual(['DIALOG', true, '알림', -1])
+    // 글자 언어는 지금 알림 칸 문서와 같은 en(대체 글꼴 — 「—」 · 「×」 폭).
+    expect(section.getAttribute('lang')).toBe('en')
     const seg = view.container.querySelector('.capa-alarm-seg')
     expect(seg?.getAttribute('aria-label')).toBe('단계 거르기')
     expect([...(seg?.querySelectorAll('button') ?? [])].map((button) => [button.textContent, button.getAttribute('aria-pressed')])).toEqual([
