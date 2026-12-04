@@ -1318,6 +1318,17 @@ a.capa-button {
 .capa-alarm-row[data-level='error'] {
   --capa-alarm-lv: var(--capa-alert-error);
 }
+/* 판을 그린 때 안 읽던 줄 — 왼쪽 단계 색 띠(지금 .item.unread::before). */
+.capa-alarm-row[data-unread]::before {
+  content: '';
+  position: absolute;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--capa-alarm-lv);
+}
 /* 윗줄 — 단계 글자 + 전문(두 줄에서 자르고 풍선에 전문, 지금 .item .line · .tx). */
 .capa-alarm-line {
   display: flex;

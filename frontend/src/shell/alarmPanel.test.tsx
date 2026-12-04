@@ -333,11 +333,11 @@ describe('Alarm 줄 「로그」 — 지금 alert_center logPairs · copyLog', (
       ['DEMO-01', true],
     ])
     const pairs = (row: HTMLElement) => [...row.querySelectorAll('.capa-alarm-logbox dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent])
-    const event = rows[3] as HTMLElement
-    fireEvent.click(logButton(event) as HTMLElement)
-    expect(event.hasAttribute('data-logopen')).toBe(true)
-    expect(logButton(event)?.getAttribute('aria-expanded')).toBe('true')
-    expect(pairs(event)).toEqual([
+    const eventRow = rows[3] as HTMLElement
+    fireEvent.click(logButton(eventRow) as HTMLElement)
+    expect(eventRow.hasAttribute('data-logopen')).toBe(true)
+    expect(logButton(eventRow)?.getAttribute('aria-expanded')).toBe('true')
+    expect(pairs(eventRow)).toEqual([
       ['코드', 'DEMO-01 · 조치 필요 · 사건 알림'],
       ['처음', '09:05:07'],
       ['마지막', '09:05:09 (2번)'],
@@ -359,8 +359,8 @@ describe('Alarm 줄 「로그」 — 지금 alert_center logPairs · copyLog', (
       ['내용 바뀜', '09:05'],
     ])
     // 다시 누르면 접힌다.
-    fireEvent.click(logButton(event) as HTMLElement)
-    expect(event.querySelector('.capa-alarm-logbox')).toBeNull()
+    fireEvent.click(logButton(eventRow) as HTMLElement)
+    expect(eventRow.querySelector('.capa-alarm-logbox')).toBeNull()
   })
 
   it('「복사」 는 클립보드에 날짜 붙은 시각 · 전문을 넣고 「복사했습니다」, 막히면 고른 글 칸을 세우고 Ctrl+C 를 청한다', async () => {
@@ -371,9 +371,9 @@ describe('Alarm 줄 「로그」 — 지금 alert_center logPairs · copyLog', (
     Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
     try {
       const view = render(<AlarmPanel open onClose={() => {}} onGo={() => {}} levels={LEVELS} texts={LOG_TEXTS} />)
-      const event = view.container.querySelector('.capa-alarm-row[data-code="DEMO-01"]') as HTMLElement
-      fireEvent.click([...event.querySelectorAll('button')].find((button) => button.textContent === '로그') as HTMLElement)
-      const copy = [...event.querySelectorAll('.capa-alarm-logbox button')].find((button) => button.textContent === '복사') as HTMLElement
+      const eventRow = view.container.querySelector('.capa-alarm-row[data-code="DEMO-01"]') as HTMLElement
+      fireEvent.click([...eventRow.querySelectorAll('button')].find((button) => button.textContent === '로그') as HTMLElement)
+      const copy = [...eventRow.querySelectorAll('.capa-alarm-logbox button')].find((button) => button.textContent === '복사') as HTMLElement
       expect(copy.getAttribute('title')).toBe('이 줄의 로그를 글로 복사')
       await act(async () => {
         fireEvent.click(copy)
@@ -390,11 +390,11 @@ describe('Alarm 줄 「로그」 — 지금 alert_center logPairs · copyLog', (
           '전문: 전문 글',
         ].join('\n'),
       )
-      expect(event.querySelector('.capa-alarm-copystate')?.textContent).toBe('복사했습니다')
+      expect(eventRow.querySelector('.capa-alarm-copystate')?.textContent).toBe('복사했습니다')
       Object.defineProperty(window.navigator, 'clipboard', { value: undefined, configurable: true })
       fireEvent.click(copy)
-      expect(event.querySelector('.capa-alarm-copystate')?.textContent).toBe('Ctrl+C 로 복사하세요')
-      const area = event.querySelector('textarea.capa-alarm-copyarea') as HTMLTextAreaElement
+      expect(eventRow.querySelector('.capa-alarm-copystate')?.textContent).toBe('Ctrl+C 로 복사하세요')
+      const area = eventRow.querySelector('textarea.capa-alarm-copyarea') as HTMLTextAreaElement
       expect([area.readOnly, area.value.split('\n')[0]]).toEqual([true, '코드: DEMO-01 · 조치 필요 · 사건 알림'])
     } finally {
       Object.defineProperty(window.navigator, 'clipboard', { value: undefined, configurable: true })
@@ -404,5 +404,25 @@ describe('Alarm 줄 「로그」 — 지금 alert_center logPairs · copyLog', (
   it('복사 글은 빈 값을 빼고 여러 줄 값은 두 칸 들여 잇는다(지금 copyText)', async () => {
     const { copyText } = await import('./AlertCenter.tsx')
     expect(copyText([['코드', 'X'], ['빈 칸', ''], ['원본 오류', '첫 줄\r\n둘째 줄']])).toBe('코드: X\n원본 오류:\n  첫 줄\n  둘째 줄')
+  })
+})
+
+describe('안 읽음 띠 — 지금 alert_center .item.unread(판을 그린 때 안 읽던 줄)', () => {
+  it('열면 안 읽던 줄에 띠가 서고 판이 열린 동안 남으며, 모두 읽음 · 닫았다 다시 열기에 걷히고 새로 들어온 줄만 다시 선다', () => {
+    seed()
+    act(() => alertsStore.getState().markRead([alertsStore.getState().rows[0]?.id ?? '']))
+    const view = render(panel())
+    const banded = () => [...view.container.querySelectorAll('.capa-alarm-row[data-unread]')].map((row) => row.getAttribute('data-code'))
+    expect(banded()).toEqual(['DEMO-01', 'DEMO-02', 'DEMO-03', 'DEMO-04'])
+    // 판을 연 효과가 보인 줄을 읽음으로 바꿔도 띠는 남는다(무엇이 새것이었는지 보인다).
+    expect(unread()).toEqual([])
+    expect(banded()).toEqual(['DEMO-01', 'DEMO-02', 'DEMO-03', 'DEMO-04'])
+    view.rerender(panel(false))
+    view.rerender(panel())
+    expect(banded()).toEqual([])
+    act(() => alertsStore.getState().ingest([event('DEMO-06', 'error', 'HOME')], { title: '', href: '' }, 2_000_000))
+    expect(banded()).toEqual(['DEMO-06'])
+    fireEvent.click(view.getByText('모두 읽음'))
+    expect(banded()).toEqual([])
   })
 })

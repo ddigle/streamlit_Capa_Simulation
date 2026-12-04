@@ -277,6 +277,8 @@ function Row(props: {
   levels: Record<string, string>
   texts: Record<string, string>
   here: string
+  /** 판을 그린 때 안 읽던 줄인가 — 왼쪽 단계 색 띠(지금 .item.unread). */
+  unread: boolean
   openTables: ReadonlySet<string>
   onTable: (key: string) => void
   logOpen: boolean
@@ -292,7 +294,13 @@ function Row(props: {
   const page = row.page && row.tab ? `${row.page} › ${row.tab}` : row.page
   const tables = row.tables.filter((table) => table && Array.isArray(table.rows))
   return (
-    <li className="capa-alarm-row" data-level={row.level} data-code={row.code} data-logopen={(hasLog && props.logOpen) || undefined}>
+    <li
+      className="capa-alarm-row"
+      data-level={row.level}
+      data-code={row.code}
+      data-unread={props.unread || undefined}
+      data-logopen={(hasLog && props.logOpen) || undefined}
+    >
       <div className="capa-alarm-line">
         <span className="capa-level" data-level={row.level}>
           {props.levels[row.level] ?? row.level}
@@ -553,8 +561,10 @@ export function AlarmPanel(props: {
   if (filter.page && !pages.includes(filter.page)) setFilter({ ...filter, page: '' })
   const shown = useMemo(() => visibleRows(rows, filter), [rows, filter])
   const paintKey = props.open ? `${rev}|${filter.level}|${filter.page}|${filter.hideResolved}|${readTick}` : ''
-  const [painted, setPainted] = useState({ key: '', unread: 0 })
-  if (painted.key !== paintKey) setPainted({ key: paintKey, unread: rows.filter((row) => !row.read).length })
+  // 판을 그린 때의 안 읽은 줄 — 머리 수와 줄 왼쪽 안 읽음 띠가 이 값이다(지금 paintList 가 markRead 앞에 그림). 띠는 다음에 그릴
+  // 때까지(줄이 들어옴 · 거르기 · 모두 읽음 · 다시 열기) 남고 판을 닫으면 걷힌다(지금 closePanel).
+  const [painted, setPainted] = useState<{ key: string; unread: ReadonlySet<string> }>({ key: '', unread: new Set() })
+  if (painted.key !== paintKey) setPainted({ key: paintKey, unread: new Set(rows.filter((row) => !row.read).map((row) => row.id)) })
   const shownRef = useRef(shown)
   useEffect(() => {
     shownRef.current = shown
@@ -617,7 +627,7 @@ export function AlarmPanel(props: {
     >
       <div className="capa-alarm-head">
         <h2>{props.texts.panel}</h2>
-        <span className="capa-alarm-sum">{fill(props.texts.summary ?? '', { unread: painted.unread, total: rows.length })}</span>
+        <span className="capa-alarm-sum">{fill(props.texts.summary ?? '', { unread: painted.unread.size, total: rows.length })}</span>
         <span className="capa-alarm-grow" />
         <button
           type="button"
@@ -669,6 +679,7 @@ export function AlarmPanel(props: {
               levels={props.levels}
               texts={props.texts}
               here={props.here ?? ''}
+              unread={painted.unread.has(row.id)}
               openTables={openTables}
               onTable={toggleTable}
               logOpen={openLogs.has(row.id)}
