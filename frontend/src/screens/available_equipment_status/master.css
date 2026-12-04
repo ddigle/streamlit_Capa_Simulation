@@ -243,11 +243,12 @@
   border-width: 0 8px 8px 0;
   border-color: transparent var(--capa-grid-changed-mark) transparent transparent;
 }
-/* 머리 42px · 줄 34px(아래 선 포함 — 지금 cells.css .emg-head · .emg-row), 표 상자 높이 끝은 지금 .emg-box. MasterGrid ROW_PX · HEAD_PX 와 같은 값. */
+/* 머리 42px · 줄 34px(아래 선 포함 — 지금 cells.css .emg-head · .emg-row), 표 상자 높이 끝은 지금 .emg-box. MasterGrid ROW_PX · HEAD_PX 와 같은 값.
+   칸 높이는 작은 편집표 공용 규칙(equipment.css .eq-grid-table td 30px)보다 앞서게 두 갈래 이름으로 고른다. */
 .eqm-grid-scroll {
   max-height: min(70vh, 640px);
 }
-.eqm-grid-table td {
+.eq-grid-table.eqm-grid-table td {
   height: 34px;
 }
 .eqm-grid-table thead th {

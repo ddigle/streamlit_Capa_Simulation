@@ -10,6 +10,7 @@ const CUR_GRID_CSS = fs.readFileSync(`${CUR}/equipment_master_grid_assets/grid.c
 const SERVICE_PY = fs.readFileSync(`${repoRoot}/src/capa_simulation/services/equipment_grid.py`, 'utf8')
 const CUR_GRID_JS = fs.readFileSync(`${CUR}/equipment_master_grid_assets/grid.js`, 'utf8')
 const CUR_CELLS_CSS = fs.readFileSync(`${CUR}/grid_shared_assets/cells.css`, 'utf8')
+const EQUIPMENT_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/equipment.css`, 'utf8')
 const MASTER_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/master.css`, 'utf8')
 
 /** 선택자 하나가 든 규칙들의 선언(뒤 규칙이 앞을 덮음). 주석은 걷는다. */
@@ -60,7 +61,9 @@ describe('설비 마스터 표 꼴 — 지금 그리드와 같음', () => {
     expect(CUR_GRID_JS).toMatch(new RegExp(`const headH = ${HEAD_PX}\\n`))
     expect(px(rule(CUR_CELLS_CSS, '.emg-row')['height'])).toBe(ROW_PX)
     expect(px(rule(CUR_CELLS_CSS, '.emg-head')['height'])).toBe(HEAD_PX)
-    expect(px(rule(MASTER_CSS, '.eqm-grid-table td')['height'])).toBe(ROW_PX)
+    expect(px(rule(MASTER_CSS, '.eq-grid-table.eqm-grid-table td')['height'])).toBe(ROW_PX)
+    // 공용 작은 편집표 칸 높이(.eq-grid-table td — 30px)보다 앞서는 선택자다(빌드 차례와 상관없이).
+    expect(rule(EQUIPMENT_CSS, '.eq-grid-table td')['height']).toBe('30px')
     expect(px(rule(MASTER_CSS, '.eqm-grid-table thead th')['height'])).toBe(HEAD_PX)
     expect(rule(MASTER_CSS, '.eqm-grid-scroll')['max-height']).toBe(rule(CUR_GRID_CSS, '.emg-box')['max-height'])
   })
