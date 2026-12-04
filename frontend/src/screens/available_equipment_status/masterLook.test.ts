@@ -75,6 +75,12 @@ describe('설비 마스터 표 꼴 — 지금 그리드와 같음', () => {
     expect(rule(CUR_CELLS_CSS, '.emg-c')['position']).toBe('relative')
   })
 
+  it('고칠 수 있는 값 칸은 글 커서, 잠긴 칸은 not-allowed 다(지금 .emg-cb · .emg-c.is-locked .emg-cb)', () => {
+    expect(rule(MASTER_CSS, '.eqm-grid-table tbody td:not([data-sticky]):not(.eqm-rm-cell)')['cursor']).toBe(rule(CUR_CELLS_CSS, '.emg-cb')['cursor'])
+    expect(rule(MASTER_CSS, '.eqm-grid-table tbody td[data-locked]')['cursor']).toBe(rule(CUR_CELLS_CSS, '.emg-c.is-locked .emg-cb')['cursor'])
+    expect(rule(CUR_CELLS_CSS, '.emg-c.is-locked .emg-cb')['cursor']).toBe('not-allowed')
+  })
+
   it('설비명 고정 칸은 고르기 칸 폭 뒤에 서고(지금 .emg-c-name left) 표는 고정 칸 폭이다', () => {
     expect(px(rule(MASTER_CSS, ".eq-grid-table [data-sticky='name']")['left'])).toBe(px(rule(CUR_GRID_CSS, '.emg-c-name')['left']))
     expect(rule(MASTER_CSS, '.eqm-grid-table')['table-layout']).toBe('fixed')

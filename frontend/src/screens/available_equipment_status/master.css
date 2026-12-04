@@ -218,6 +218,14 @@
 .eqm-grid-table td[data-locked] {
   background: var(--capa-grid-lock-fill);
 }
+/* 값 칸 커서 — 고칠 수 있는 칸은 글 커서, 잠긴 칸은 not-allowed(지금 cells.css .emg-cb · .emg-c.is-locked .emg-cb — 칸을 덮는
+   안쪽 단추의 커서). 고르기 · 설비명 · 목록에서 빼기 칸은 제 단추 커서. */
+.eqm-grid-table tbody td:not([data-sticky]):not(.eqm-rm-cell) {
+  cursor: text;
+}
+.eqm-grid-table tbody td[data-locked] {
+  cursor: not-allowed;
+}
 /* 바뀐 칸 = 바뀐 칸 칠 + 오른쪽 위 8px 세모(지금 cells.css .emg-c.is-changed · ::after — 범용 편집 표는 왼쪽 위 6px). 고정 칸이
    아닌 칸만 제 자리를 잡는다(설비명 고정 칸은 sticky 가 이미 잡음). */
 .eqm-grid-table td[data-changed] {
