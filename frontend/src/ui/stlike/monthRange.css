@@ -109,14 +109,15 @@
   background: var(--capa-month-band-preview);
 }
 
-/* 띠는 줄 끝에서 둥글게 끊는다(다음 줄로 이어진다는 것은 다음 줄 첫 칸이 말한다). */
-.capa-month-cell.is-band:nth-child(3n + 1),
+/* 띠는 줄 끝에서 둥글게 끊는다(다음 줄로 이어진다는 것은 다음 줄 첫 칸이 말한다). 새 판 달 판은 <fieldset> 맨 앞에 읽기 도구용
+   <legend> 가 있어 nth-child 가 한 칸 밀린다(2월 · 3월 사이가 둥글게 끊겼다 — 두 앱 잼 monthprobe) — 칸 단추끼리 세는 nth-of-type. */
+.capa-month-cell.is-band:nth-of-type(3n + 1),
 .capa-month-cell.is-start {
   border-top-left-radius: 12px;
   border-bottom-left-radius: 12px;
 }
 
-.capa-month-cell.is-band:nth-child(3n),
+.capa-month-cell.is-band:nth-of-type(3n),
 .capa-month-cell.is-end {
   border-top-right-radius: 12px;
   border-bottom-right-radius: 12px;
