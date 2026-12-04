@@ -253,8 +253,9 @@ export default function StandardTarget() {
           {(view.error instanceof ApiError ? view.error.detail : null) ?? SHELL_TEXT.failed}
         </div>
       ) : null}
-      {data ? (
-        // 다시 읽는 동안 앞 결과를 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts).
+      {data && !(body?.kind === 'error' && !shown?.output) ? (
+        // 다시 읽는 동안 앞 결과를 0.3초 뒤 흐린다 — 지금 앱 낡음 흐림(ui/stale.ts). 결과 상자는 표시 항목 줄이 설 때만 — 그 앞에서
+        // 멈춘 회차(공정 선택지 전 ST-20)는 지금 앱이 결과 상자(st.container(border=True))를 짓기 전에 멈춘다.
         <section className="stc-result" data-testid="stc-result" aria-busy={view.isFetching || undefined} data-stale={staleMark(view)}>
           {shown?.output ? (
             <div className="stc-output-row">
@@ -287,7 +288,6 @@ export default function StandardTarget() {
               ) : null}
             </div>
           ) : null}
-          {error && body?.kind === 'error' ? <ErrorMark error={error} /> : null}
           {body?.kind === 'empty' ? (
             <>
               <h3 className="stc-subheader">{body.heading}</h3>
@@ -307,6 +307,8 @@ export default function StandardTarget() {
           {body?.kind === 'logic' ? <LogicBody body={body} /> : null}
         </section>
       ) : null}
+      {/* 「데이터 Error」 마크는 결과 상자 밖 — 지금 render_data_error 는 상자(weekly_output_container) 밖 본문 흐름에 선다(상자가 있으면 그 아래). */}
+      {error && body?.kind === 'error' ? <ErrorMark error={error} /> : null}
       {exceptions && shown?.exceptions ? (
         <Expander
           label={shown.exceptions.label}
