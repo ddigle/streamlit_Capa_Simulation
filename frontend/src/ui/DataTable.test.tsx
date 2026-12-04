@@ -126,7 +126,7 @@ describe('읽기 표 도구 막대', () => {
     const url = new URL(vi.mocked(fetch).mock.calls[0]?.[0] as string, 'http://capa.test')
     expect(url.searchParams.get('index')).toBe('1')
     cleanup()
-    const given: TableBlock = { ...TABLE, index: [{ value: 7, text: '7' }, { value: 3, text: '3' }, { value: 11, text: '11' }] }
+    const given: TableBlock = { ...TABLE, frame_index: [{ value: 7, text: '7' }, { value: 3, text: '3' }, { value: 11, text: '11' }] }
     const named = render(<DataTable screen="s" name="idx2" table={given} />)
     fireEvent.click(named.getByLabelText('칸 보이기 · 숨기기'))
     fireEvent.click(named.getByRole('checkbox', { name: '(index)', hidden: true }))

@@ -482,9 +482,11 @@ def test_a_non_default_index_rides_the_table_block_and_a_default_one_does_not() 
     """기본 0 ~ n-1 색인은 덩이에 싣지 않고(화면이 줄 차례로 세운다), 거른 프레임 · 이름 있는 색인은 줄마다
     {원래 값, 보일 글}로 싣는다 — 보일 글은 CSV 칸 글과 같은 꼴."""
     block = {"columns": [{"name": "a", "label": "a"}], "rows": [[{"value": 1, "text": "1"}]]}
-    assert "index" not in table_csv.offer(block, pd.DataFrame({"a": [1]}))
+    assert "frame_index" not in table_csv.offer(block, pd.DataFrame({"a": [1]}))
     picked = pd.DataFrame({"a": [3, 1, 2]}, index=[7, 3, 11])
-    assert table_csv.offer(block, picked)["index"] == [
+    # 덩이가 이미 든 `index`(표 차례 — 점검 미리보기 · 산출 결과 목록)는 그대로 둔다.
+    assert table_csv.offer({**block, "index": 2}, picked)["index"] == 2
+    assert table_csv.offer(block, picked)["frame_index"] == [
         {"value": 7, "text": "7"},
         {"value": 3, "text": "3"},
         {"value": 11, "text": "11"},

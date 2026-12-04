@@ -208,7 +208,7 @@ export function DataTable(props: {
   const off = useMemo(() => new Set(table.columns.flatMap((column, index) => (hiddenNames.includes(column.name) ? [index] : []))), [table.columns, hiddenNames])
   // 막대 「(index)」 — 켜면 표 앞에 색인 칸(머리 빈칸 · 오른쪽 맞춤 · 반 흐린 글)이 서고 내려받기에도 앞 칸으로 실린다.
   const [indexShown, setIndexShown] = useScreenValue<boolean>(screen, `${name}.index`, false)
-  const indexValues = useMemo(() => indexCells(table.rows.length, table.index), [table.rows.length, table.index])
+  const indexValues = useMemo(() => indexCells(table.rows.length, table.frame_index), [table.rows.length, table.frame_index])
   const allShown = off.size === 0 && indexShown
   const noneShown = off.size === table.columns.length && !indexShown
   const [picking, setPicking] = useState(false)

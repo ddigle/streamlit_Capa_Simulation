@@ -37,7 +37,7 @@ export type TableBlock = {
   /** 화면 값 응답의 내려받기 표 지문(서버 table_csv.SUM) — `markTableCsv` 가 `csv.sum` 으로 옮긴다. */
   csv_sum?: string
   /** 프레임 색인(줄마다 {원래 값, 보일 글}) — 서버가 기본 0 ~ n-1 이 아닌 색인만 싣는다. 막대 「(index)」 를 켜면 앞 칸으로 선다. */
-  index?: Cell[]
+  frame_index?: Cell[]
 }
 
 export type Metric = { label: string; value: string; tone?: 'critical' | 'attention' | 'neutral' }

@@ -31,7 +31,7 @@ date 칸으로 내보내므로 `YYYY-MM-DD` 다(`offer(dates=…)` — 지금 �
   다르면(그 사이 남의 저장 등으로 값 · 줄이 바뀜) 409 `table_moved` 로 거절한다 — 옛 화면 정렬
   차례를 새 줄에 입히지 않는다. 화면은 알림을 띄우고 그 표를 낸 화면 값을 다시 받는다.
 - **색인** — 지금 앱 표는 모두 색인을 감춘 채 서지만 막대 칸 판 「(index)」 로 켤 수 있고, 켜면 내려받기도 색인을
-  앞 칸으로 낸다. 기본 0 ~ n-1 이 아닌 색인은 덩이에 `index`(줄마다 칸)로 싣고, 화면이 켠 채 부르면 `index=1` 이다.
+  앞 칸으로 낸다. 기본 0 ~ n-1 이 아닌 색인은 덩이에 `frame_index`(줄마다 칸)로 싣고, 화면이 켠 채 부르면 `index=1` 이다.
 - **정렬** — 지금 내려받기는 화면에서 정렬한 차례를 따른다. 서버는 줄마다 CSV 한 줄을 지어 원래
   차례로 내고(`rows`), 화면이 제 정렬 차례로 이어 붙인다(머리 `head` 앞에 BOM). 줄 글은 모두 서버가
   짓는다.
@@ -62,6 +62,8 @@ TOKEN: Final = "__csv"
 # 화면 값 응답의 내려받기 표가 싣는 프레임 지문 칸 — 화면이 이 창구에 `sum` 으로 돌려보낸다.
 SUM: Final = "csv_sum"
 SRC_LIMIT: Final = 4096
+# 기본 0 ~ n-1 이 아닌 프레임 색인을 싣는 덩이 칸 — 덩이 몇은 이미 `index`(표 차례)를 쓰므로 따로 이름을 둔다.
+INDEX: Final = "frame_index"
 TABLE_MOVED: Final = "표가 그 사이 바뀌었습니다 — 새 값으로 다시 그린 표에서 다시 내려받으세요."
 # Streamlit 칸 글의 특수 글자(쉼표 · 큰따옴표 · 줄바꿈) — 든 칸만 큰따옴표로 싼다.
 _SPECIAL: Final = (",", '"', "\n")
@@ -98,7 +100,7 @@ def offer(
     shown = {**block, "csv": allowed}
     index = index_cells(frame)
     if index is not None:
-        shown["index"] = index
+        shown[INDEX] = index
     held = _CAPTURE.get()
     if held is None and not allowed:
         return shown
