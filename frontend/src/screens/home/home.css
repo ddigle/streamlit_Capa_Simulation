@@ -16,10 +16,11 @@
   border-radius: var(--st-base-radius);
   background: var(--st-background-color);
 }
+/* 칸 사이는 지금 가로 컨테이너 gap="medium"(28px — 줄이 감기면 위아래도 같은 틈). */
 .capa-home-title-row {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 28px;
   height: var(--home-title-line, 24px);
   min-height: var(--home-title-line, 24px);
   min-width: 0;
@@ -565,20 +566,13 @@
 }
 
 /* 좁은 창(폰 폭 — Streamlit 이 가로 줄을 감싸 내리는 640px 이하): 「Capa LOB 현황」 제목이 한 줄을 차지하고 범례 · 요약 엑셀이
-   다음 줄(범례 왼쪽 · 단추 오른쪽 끝)로 내려간다(지금 앱 좁은 창 모습). */
+   28px 아래 다음 줄로 내려간다 — 범례의 margin-left:auto 가 남는 폭을 먹어 단추는 오른쪽 끝, 범례는 단추 28px 앞(지금 앱 좁은 창 모습). */
 @media (max-width: 640px) {
   .capa-home-title-row:not([data-band]) {
     flex-wrap: wrap;
     height: auto;
-    row-gap: 0.75rem;
   }
   .capa-home-title-row:not([data-band]) .capa-home-title {
     flex: 1 0 100%;
-  }
-  .capa-home-title-row:not([data-band]) .capa-status-legend {
-    margin-left: 0;
-  }
-  .capa-home-title-row:not([data-band]) .capa-home-sheet {
-    margin-left: auto;
   }
 }
