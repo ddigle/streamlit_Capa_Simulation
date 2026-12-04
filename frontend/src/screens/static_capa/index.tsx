@@ -1,10 +1,10 @@
 // Purpose: Static Capa — 지금 앱 app_pages/static_capa.py 와 같은 두 결과 상자(경고 기준 미달 · 확보 기준 추가 확보).
-// 머리(아이콘 · 글 · 배지) · 지표 · 부족 표(공용 읽기 표 — 정렬 · 찾기 · CSV) · 빈 상자 평문 한 줄. 사이드바에
+// 머리(아이콘 · 글 · 배지) · 지표 · 부족 표(공용 읽기 표 — 정렬 · 찾기 · 화면 정렬 차례를 따르는 CSV) · 빈 상자 평문 한 줄. 사이드바에
 // 「판정 기준」 카드를 꽂고, 조회기간 「✓ 적용」 표지와 ST-01 상태 알림을 껍데기에 알린다. 그리는 값은 모두
 // 서버 덩이(지문 등록표 id) 그대로다(결정 4) — 화면은 수 · 글을 짓지 않는다.
 import { useEffect } from 'react'
 import { ApiError } from '../../api/client.ts'
-import { staticCapaCsvHref, useStaticCapa, type Source, type ViewData } from '../../api/queries.ts'
+import { useStaticCapa, type Source, type ViewData } from '../../api/queries.ts'
 import type { AlertNote, Conditions, Metric, TableBlock } from '../../api/types.ts'
 import { SidebarCard } from '../../shell/slots.tsx'
 import { alertsStore } from '../../state/alerts.ts'
@@ -34,7 +34,7 @@ function MetricCard(props: { metric: Metric; name: string }) {
   )
 }
 
-function ResultBox(props: { data: ViewData; section: (typeof SECTIONS)[number]; source: Source }) {
+function ResultBox(props: { data: ViewData; section: (typeof SECTIONS)[number] }) {
   const { data, section } = props
   const heading = block<Heading>(data, `${section}.heading`)
   const metrics = block<{ items: Metric[] }>(data, `${section}.metrics`)?.items ?? []
@@ -57,13 +57,8 @@ function ResultBox(props: { data: ViewData; section: (typeof SECTIONS)[number]; 
         ))}
       </div>
       {table ? (
-        <DataTable
-          screen={SCREEN}
-          name={`${section}_shortfalls`}
-          table={table}
-          csvHref={staticCapaCsvHref(props.source, section)}
-          label={heading?.text ?? section}
-        />
+        // 내려받기는 표 덩이가 실은 CSV 자리다 — 서버가 칸 고른 프레임을 표 CSV 창구에 건네 지금 막대 내려받기처럼 화면 정렬 차례를 따른다.
+        <DataTable screen={SCREEN} name={`${section}_shortfalls`} table={table} label={heading?.text ?? section} />
       ) : null}
       {empty ? <p className="capa-empty-line">{empty}</p> : null}
     </section>
@@ -111,7 +106,7 @@ export default function StaticCapa() {
         <DataErrorMark code={error.code} text={error.mark} next={error.next} />
       ) : null}
       {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
-      {data && !error ? SECTIONS.map((section) => <ResultBox key={section} data={data} section={section} source={source} />) : null}
+      {data && !error ? SECTIONS.map((section) => <ResultBox key={section} data={data} section={section} />) : null}
     </div>
   )
 }

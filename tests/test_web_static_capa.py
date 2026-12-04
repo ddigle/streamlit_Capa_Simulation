@@ -420,6 +420,48 @@ def test_the_csv_matches_the_current_toolbar_download(host: Any) -> None:
     ]
 
 
+def test_the_toolbar_csv_follows_the_screen_order_through_the_table_channel(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """부족 표 덩이는 표 CSV 창구 자리(`csv` · `csv_sum`)를 싣고, 그 창구가 짓는 줄은 지금 막대
+    내려받기 파일(`shortfalls.csv` 와 같은 바이트)을 줄마다 낸다 — 화면은 제 정렬 차례로 잇는다.
+    시드 저장소에는 부족 줄이 없어 계산 결과에 합성 부족 표를 끼운다(두 창구가 같은 계산을 부른다)."""
+    import dataclasses
+    from urllib.parse import quote, urlencode
+
+    original = static_capa_view.compute
+
+    def with_shortfalls(source: Any, selected: Any) -> Any:
+        done = original(source, selected)
+        return dataclasses.replace(done, warning=_shortfalls(), secure=_shortfalls())
+
+    monkeypatch.setattr(static_capa_view, "compute", with_shortfalls)
+    status, body = _json(host, "/api/v1/views/static-capa")
+    assert status == 200
+    block = body["data"]["blocks"]["static_capa/warning.table"]
+    assert block["csv"] is True and isinstance(block["csv_sum"], str)
+    query = urlencode(
+        {
+            "src": "/views/static-capa",
+            "ptr": "/blocks/static_capa~1warning.table",
+            "sum": block["csv_sum"],
+        },
+        quote_via=quote,
+    )
+    got, lines = _json(host, f"/api/v1/tables/csv?{query}")
+    assert got == 200
+    joined = lines["data"]["head"] + "".join(lines["data"]["rows"])
+    old = http(host, "GET", "/api/v1/views/static-capa/shortfalls.csv?section=warning")
+    assert joined.encode("utf-8") == old.body
+    assert len(lines["data"]["rows"]) == len(block["rows"]) == 3
+    # 줄은 덩이 줄과 같은 차례다 — 화면이 「가용대수」 내림으로 정렬해 이으면 첫 줄이 가장 큰 가용대수다.
+    order = sorted(
+        range(len(block["rows"])), key=lambda index: -float(block["rows"][index][3]["value"])
+    )
+    first = next(csv.reader(io.StringIO(lines["data"]["rows"][order[0]])))
+    assert float(first[3]) == 32.25
+
+
 def test_shell_status_draws_the_header_and_neutral_conditions(host: Any) -> None:
     status, body = _json(host, "/api/v1/shell/status")
     assert status == 200

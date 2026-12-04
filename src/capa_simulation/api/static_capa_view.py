@@ -418,6 +418,7 @@ def compute(source: CalcSource, selected: tuple[int, int]) -> Computed:
 def blocks(source: CalcSource, done: Computed, selected: tuple[int, int]) -> dict[str, Any]:
     """화면 덩이(등록표 id → 자료). 서지 않는 덩이는 키를 두지 않는다(등록표 `contract.absent`)."""
     from capa_simulation.api.shell_status import conditions
+    from capa_simulation.api.table_csv import offer
     from capa_simulation.services.securement_threshold import securement_threshold_caption
 
     out: dict[str, Any] = {f"{VIEW}/title": {"items": [TITLE]}}
@@ -462,11 +463,16 @@ def blocks(source: CalcSource, done: Computed, selected: tuple[int, int]) -> dic
         if frame.empty:
             out[f"{VIEW}/{section}.empty"] = {"items": [empty]}
         else:
-            out[f"{VIEW}/{section}.table"] = shortfall_table(
-                frame,
-                warning_section=section == "warning",
-                label_of=label_of,
-                secure_threshold=secure_threshold,
+            # 표 도구 막대 CSV — 지금 앱이 `st.dataframe` 에 넘기는 칸 고른 프레임(원본 공정 · 원값)을
+            # 표 CSV 창구에 건넨다. 화면 정렬 차례를 따르는 내려받기는 그 창구가 짓는다(B21).
+            out[f"{VIEW}/{section}.table"] = offer(
+                shortfall_table(
+                    frame,
+                    warning_section=section == "warning",
+                    label_of=label_of,
+                    secure_threshold=secure_threshold,
+                ),
+                display_shortfalls(frame, warning_section=section == "warning"),
             )
     return out
 

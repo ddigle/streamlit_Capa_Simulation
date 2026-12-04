@@ -116,8 +116,6 @@ export function DataTable(props: {
   /** 서버가 짓는 CSV(정렬 차례를 따름) — 주지 않으면 표 덩이가 들고 온 자리(`table.csv` — getJson 이 바꾼 것), null 이면
    *  내려받기 단추가 없다(등급 밖 · 지금 막대에 없는 표). */
   csv?: TableCsv | null
-  /** 따로 지은 파일 주소(정렬과 상관없음 — Static Capa 부족 표). */
-  csvHref?: string
   label?: string
   /** 전체 화면 단추 — 팝오버 · 창 안 표는 false(지금 Streamlit 이 그 자리에서 끈다). */
   fullscreen?: boolean
@@ -384,10 +382,6 @@ export function DataTable(props: {
           >
             <Icon name="download" />
           </button>
-        ) : !empty && props.csvHref ? (
-          <a className="capa-tool" href={props.csvHref} download aria-label={CSV_LABEL} title={CSV_LABEL}>
-            <Icon name="download" />
-          </a>
         ) : null}
         {empty ? null : (
           <button type="button" className="capa-tool" aria-label={SEARCH_LABEL} title={SEARCH_LABEL} onClick={() => setSearching(true)}>
