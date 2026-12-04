@@ -7,6 +7,9 @@ const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\
 const repoRoot = here.slice(0, here.lastIndexOf('/frontend/src/grid/view/'))
 const NEW_CSS = fs.readFileSync(`${repoRoot}/frontend/src/grid/view/grid.css`, 'utf8')
 const CUR_CSS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/edit_grid_assets/eg_core.css`, 'utf8')
+const CUR_CORE_JS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/edit_grid_assets/eg_core.js`, 'utf8')
+const CUR_GRID_PY = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/edit_grid.py`, 'utf8')
+const EDIT_GRID_TSX = fs.readFileSync(`${repoRoot}/frontend/src/grid/view/EditGrid.tsx`, 'utf8')
 const CUR_TOOLBAR_CSS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/edit_grid_assets/eg_toolbar.css`, 'utf8')
 const EQ = `${repoRoot}/frontend/src/screens/available_equipment_status`
 const MASTER_CSS = fs.readFileSync(`${EQ}/master.css`, 'utf8')
@@ -68,6 +71,21 @@ describe('편집 표 칸 꼴 — 지금 그리드와 같음', () => {
     expect(rule(NEW_CSS, '.cg-head-cell')['background']).toBe('var(--capa-header-background)')
     // 분류 칸 머리(.cg-head-cell.cg-key)를 덮는 바탕이 없다 — .cg-key 는 맞춤만.
     expect(rule(NEW_CSS, '.cg-key')['background']).toBeUndefined()
+  })
+
+  it('머리 줄은 32px(지금 eg_core.js headH 기본값 — 부르는 쪽이 headHeight 를 넘기지 않음)이고 머리 칸 줄 높이도 같으며, 머리 아래 선은 진한 선 하나다', () => {
+    expect(CUR_CORE_JS).toMatch(/headH: 32,/)
+    expect(CUR_CORE_JS).toMatch(/S\.headH = Number\(data\.headHeight\) \|\| 32/)
+    expect(CUR_GRID_PY).not.toMatch(/head_?[hH]eight/)
+    expect(EDIT_GRID_TSX).toMatch(/export const HEAD_H = 32\n/)
+    expect(EDIT_GRID_TSX).toMatch(/const headH = HEAD_H\n/)
+    expect(rule(CUR_CSS, '.eg-head')['height']).toBe('var(--eg-head-h, 32px)')
+    expect(rule(NEW_CSS, '.cg-head-cell')['line-height']).toBe('var(--cg-head-h, 32px)')
+    expect(rule(CUR_CSS, '.eg-hc')['line-height']).toBe('var(--eg-head-h, 32px)')
+    expect(rule(NEW_CSS, '.cg-head-cell')['border-bottom']).toBe('var(--capa-grid-line-width) solid var(--capa-border-strong)')
+    expect(asNew(rule(CUR_CSS, '.eg-hc'))['border-bottom']).toBe('1px solid var(--capa-border-strong)')
+    expect(rule(NEW_CSS, '.cg-head')['border-bottom']).toBeUndefined()
+    expect(rule(CUR_CSS, '.eg-head')['border-bottom']).toBeUndefined()
   })
 
   it('분류 칸(본문) 바탕은 앱 전체 잠긴 칸 한 토큰이다(지금 .eg-c.is-key — GRID_LOCK_FILL)', () => {

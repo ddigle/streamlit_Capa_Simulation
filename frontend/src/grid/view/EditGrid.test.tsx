@@ -120,6 +120,16 @@ const active = (input: HTMLTextAreaElement) => /-r(\d+)-c(\d+)$/.exec(input.getA
 afterEach(() => cleanup())
 
 describe('편집 표 부품', () => {
+  it('머리 줄은 32px(지금 그리드 headH)이고 본문 첫 줄은 그 아래(32px)에서, 줄마다 30px 간격으로 선다', () => {
+    const { view } = setup({ rows: 5 })
+    const head = view.container.querySelector('.cg-head') as HTMLElement
+    expect(head.style.height).toBe('32px')
+    expect(head.style.getPropertyValue('--cg-head-h')).toBe('32px')
+    const rows = [...view.container.querySelectorAll('.cg-row')] as HTMLElement[]
+    expect(rows.slice(0, 3).map((row) => row.style.top)).toEqual(['32px', '62px', '92px'])
+    expect((view.container.querySelector('.cg-sizer') as HTMLElement).style.height).toBe(`${32 + 5 * 30}px`)
+  })
+
   it('수천 줄이어도 보이는 줄만 그린다(줄 가상 스크롤)', () => {
     const { view } = setup({ rows: 5000 })
     const grid = view.getByRole('grid')

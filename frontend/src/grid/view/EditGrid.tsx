@@ -19,6 +19,7 @@ import {
   useState,
   useSyncExternalStore,
   type ClipboardEvent as ReactClipboardEvent,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -80,8 +81,10 @@ export interface EditGridProps {
 const FIT_BOTTOM_GAP = 24
 const FIT_MIN_HEIGHT = 360
 
-// 줄 높이 — 범용 편집 그리드 30px(tokens MONTH_GRID_ROW_HEIGHT_PX). 머리 줄도 같은 높이.
+// 줄 높이 — 범용 편집 그리드 30px(tokens MONTH_GRID_ROW_HEIGHT_PX). 머리 줄은 32px — 지금 eg_core.js 의 headH 기본값(부르는 쪽
+// edit_grid 가 headHeight 를 넘기지 않아 늘 32, 머리 칸 줄 높이 --eg-head-h 도 같은 값).
 const ROW_H = TOKENS.constants.MONTH_GRID_ROW_HEIGHT_PX
+export const HEAD_H = 32
 const KEY_W = 104
 const VALUE_W = 80
 const FROZEN_SHARE = 0.45
@@ -205,7 +208,7 @@ export function EditGrid(props: EditGridProps) {
   const { store, sender = null, label } = props
   const texts: GridTexts | null = props.texts ?? store.shell.texts ?? null
   const rowH = props.rowHeight ?? ROW_H
-  const headH = rowH
+  const headH = HEAD_H
   const overscan = props.overscan ?? 8
   const gridId = useId().replace(/:/g, '')
   const scroller = useRef<HTMLDivElement>(null)
@@ -1427,7 +1430,7 @@ export function EditGrid(props: EditGridProps) {
             style={{ width: total, height: headH + rows * rowH }}
           >
             {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role */}
-            <div role="row" aria-rowindex={1} className="cg-head" style={{ height: headH, width: total }} onPointerOver={onHeadOver} onPointerOut={onHeadOut}>
+            <div role="row" aria-rowindex={1} className="cg-head" style={{ height: headH, width: total, '--cg-head-h': `${headH}px` } as CSSProperties} onPointerOver={onHeadOver} onPointerOut={onHeadOut}>
               {heads}
             </div>
             {rowElements}

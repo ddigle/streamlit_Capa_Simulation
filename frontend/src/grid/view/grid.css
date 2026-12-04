@@ -32,7 +32,6 @@
   z-index: 3;
   display: flex;
   background: var(--capa-header-background);
-  border-bottom: var(--capa-grid-line-width) solid var(--capa-border-strong);
 }
 
 .cg-row {
@@ -58,10 +57,14 @@
   background: var(--capa-surface);
 }
 
+/* 머리 칸 높이 · 줄 높이 = 머리 줄 32px(EditGrid HEAD_H — 지금 --eg-head-h), 머리 아래 선은 진한 선 하나(지금 .eg-hc — 머리 줄에는
+   따로 선이 없다). */
 .cg-head-cell {
   position: relative;
   font-size: 12px;
   font-weight: 700;
+  line-height: var(--cg-head-h, 32px);
+  border-bottom: var(--capa-grid-line-width) solid var(--capa-border-strong);
   background: var(--capa-header-background);
   cursor: pointer;
 }
