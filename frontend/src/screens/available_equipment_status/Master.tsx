@@ -28,6 +28,7 @@ import { Segmented } from './controls.tsx'
 import { DataMenu } from './DataMenu.tsx'
 import { DowntimeTable } from './DowntimeTable.tsx'
 import { IMPORT_ASK } from './FirstData.tsx'
+import { noteTableSwitch } from './gridCarry.ts'
 import { ImportDialog } from './ImportDialog.tsx'
 import { Loader, type LoadBody } from './Loader.tsx'
 import { MasterChanges } from './MasterChanges.tsx'
@@ -623,6 +624,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
           onGoto={(unit) => {
             // 「비가동 일정 표에서 고치기」 — 표 고르기를 그 표로, 그 표 설비명 거르기를 그 이름으로(그 표는 다른 갈래 몫).
             writeScreenValue(SCREEN, 'master.downtimeFilter', unit ? [unit] : [])
+            if (table === TABLES[0]) noteTableSwitch()
             setTable(TABLES[2])
           }}
         />
@@ -676,7 +678,16 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
   return (
     <div className="eq-master" data-testid="equipment-master" ref={root}>
       <div className="eq-row eq-master-head">
-        <Segmented options={TABLES} value={table} onChange={(value) => setTable(value as TableName)} label={T.table} testId="equipment_master_table_v1" />
+        <Segmented
+          options={TABLES}
+          value={table}
+          onChange={(value) => {
+            if (value !== table && table === TABLES[0]) noteTableSwitch()
+            setTable(value as TableName)
+          }}
+          label={T.table}
+          testId="equipment_master_table_v1"
+        />
         {/* 표 고르기 곁 ⓘ — 지금 위젯 help 풍선(공용 풍선 부품: Streamlit 풍선 모습 · 마우스 1초 · 초점 0.8초 · Esc 닫힘). */}
         <span data-testid="equipment_master_head_help">
           <TipHelp text={layout?.headHelp ?? T.headHelp} markdown={false} buttonClassName="eqm-head-help" />

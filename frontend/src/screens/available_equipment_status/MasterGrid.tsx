@@ -18,7 +18,9 @@ import {
   shiftLockText,
 } from '../../grid/core/equip/plan.ts'
 import { nextSort, sortOrder, type ColSort } from '../../grid/core/equip/sort.ts'
+import { appStore } from '../../state/app.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { keepGridView, takeGridView, type GridView } from './gridCarry.ts'
 import { COLSET_KEY, DATE_PLACEHOLDER, DELETE_TIP, SCOPE_LABELS, type GridPayload, type MasterColumn, type MasterRow } from './masterTypes.ts'
 
 // 줄 높이 34px · 머리 42px — 지금 grid.js ROW_H 34 · ensureVisible headH 42(cells.css .emg-row 34px · .emg-head 42px, 아래 선 포함).
@@ -116,6 +118,13 @@ export function MasterGrid(props: {
   const [editing, setEditing] = useState<string | null>(null)
   const [scroll, setScroll] = useState(0)
   const body = useRef<HTMLDivElement>(null)
+  // 쌍 옮김으로 다시 선 표 — 앞 표의 굴림 · 고른 칸을 잇는다(gridCarry). 이 표가 선 쌍은 처음 그릴 때의 쌍이다.
+  const [origin] = useState<{ pair: string; carried: GridView | null }>(() => {
+    const now = appStore.getState().equipment
+    const pair = now ? `${now.scenario}:${now.revision ?? ''}` : ''
+    return { pair, carried: takeGridView(pair) }
+  })
+  const [cursorCarried, setCursorCarried] = useState(false)
 
   const nameCol = columns.findIndex((column) => column.kind === 'name')
   const set = grid.colSets.find((item) => item[0] === colSet) ?? grid.colSets[0]
@@ -135,6 +144,34 @@ export function MasterGrid(props: {
     return order.map((index) => rows[index]).filter((row): row is MasterRow => Boolean(row))
   }, [rows, sort, columns, nameCol])
   const live = useMemo(() => ordered.filter((row) => row.tag !== 'deleted'), [ordered])
+  // 이은 자리 — 줄이 서면(다시 연 편집본의 불러온 목록) 한 번 그 줄 · 칸으로(그리는 동안 고침 — 앞 값으로 다시 맞춤), 굴림은 그린 뒤.
+  const carried = origin.carried
+  if (carried && !cursorCarried && ordered.length) {
+    setCursorCarried(true)
+    const at = carried.rowId ? ordered.findIndex((row) => row.id === carried.rowId) : -1
+    if (at >= 0) setCursor({ r: at, c: carried.col })
+  }
+  const scrolled = useRef(false)
+  useLayoutEffect(() => {
+    const element = body.current
+    if (!carried || scrolled.current || !element || !ordered.length) return
+    scrolled.current = true
+    // 굴리면 onScroll 이 화면 값(scroll)을 맞춘다.
+    element.scrollLeft = carried.left
+    element.scrollTop = carried.top
+  }, [carried, ordered])
+  // 내려갈 때 지금 자리를 적어 둔다(다음 표가 다른 쌍이면 잇는다).
+  const view = useRef<{ rowId: string | null; col: number }>({ rowId: null, col: -1 })
+  useEffect(() => {
+    view.current = { rowId: ordered[cursor.r]?.id ?? null, col: cursor.c }
+  }, [ordered, cursor])
+  useLayoutEffect(() => {
+    const element = body.current
+    const pair = origin.pair
+    return () => {
+      keepGridView({ pair, ...view.current, left: element?.scrollLeft ?? 0, top: element?.scrollTop ?? 0 })
+    }
+  }, [origin.pair])
   // 굴릴 줄이 차례에 서면(바뀐 줄을 받은 뒤) 한 번 굴린다.
   const revealed = useRef(0)
   useLayoutEffect(() => {
