@@ -1,8 +1,9 @@
 // Purpose: FAB 전체 아래 층 목록 — 보기(사용 층 표 · 접힌 「비활성 층 n개」, 행을 누르면 그 층을 연다)와 「사용 편집」(저장 줄 · 끄기 확인 · 알림 · 동 머리 · 30줄 편집표).
 // 지금 화면 `components/space_floor_list.py` 와 같은 칸 · 같은 규칙이고 글은 서버가 짓는다.
 // 편집 초안(층 → 사유)은 화면 값 칸에 둔다 — 화면이 살아 있어 다른 탭에 다녀와도 그대로다(지금은 위젯 밖 세션 칸).
-import { useMemo, useState, type KeyboardEvent } from 'react'
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
+import { TipBubble, useTip } from '../../ui/Tip.tsx'
 import type { FloorStateAnswer, FloorStateEditor, FloorTable, ScreenData, TableColumn } from './api.ts'
 import { StButton, StCaption, StExpander, StNotice, StToggle } from './widgets.tsx'
 
@@ -14,6 +15,18 @@ export function cellText(column: TableColumn, value: unknown): string {
   if (column.kind === 'percent' && typeof value === 'number') return `${(value * 100).toFixed(2)}%`
   if (column.kind === 'number' && typeof value === 'number') return value.toLocaleString('en-US', { maximumFractionDigits: 4 })
   return String(value)
+}
+
+/** 표 머리 칸(지금 st.dataframe · st.data_editor 칸 help — 머리에 마우스를 올리면 그 칸 가운데 위에 Streamlit 풍선). 브라우저 title 이
+ *  아니라 공용 풍선이고(두 앱 장면 w10-space probe-d 「배치대수」), 풍선 글은 뜬 동안만 칸 안에 선다. */
+function HeadCell(props: { help: string | null | undefined; kind?: string | undefined; children: ReactNode }) {
+  const tip = useTip('center')
+  return (
+    <th data-kind={props.kind} aria-describedby={props.help && tip.open ? tip.id : undefined} {...(props.help ? tip.handlers : {})}>
+      {props.children}
+      {props.help && tip.open ? <TipBubble tip={tip} text={props.help} /> : null}
+    </th>
+  )
 }
 
 function FloorTableView(props: { table: FloorTable; onOpen: (floor: string) => void; testId: string }) {
@@ -35,9 +48,9 @@ function FloorTableView(props: { table: FloorTable; onOpen: (floor: string) => v
           <tr>
             <th className="st-df-select" aria-hidden="true" />
             {table.columns.map((column) => (
-              <th key={column.name} data-kind={column.kind} title={column.help ?? undefined}>
+              <HeadCell key={column.name} kind={column.kind} help={column.help}>
                 {column.name}
-              </th>
+              </HeadCell>
             ))}
           </tr>
         </thead>
@@ -144,11 +157,19 @@ function FloorStateEditTable(props: {
           <tr>
             <th>동</th>
             <th>층</th>
-            <th data-kind="checkbox" title={editor.help.use}>사용</th>
-            <th title={editor.help.reason}>사유</th>
-            <th data-kind="number" title={editor.help.units}>호기</th>
-            <th data-kind="number" title={editor.help.placed}>배치대수</th>
-            <th data-kind="number" title={editor.help.unplaced}>미배치대수</th>
+            <HeadCell kind="checkbox" help={editor.help.use}>
+              사용
+            </HeadCell>
+            <HeadCell help={editor.help.reason}>사유</HeadCell>
+            <HeadCell kind="number" help={editor.help.units}>
+              호기
+            </HeadCell>
+            <HeadCell kind="number" help={editor.help.placed}>
+              배치대수
+            </HeadCell>
+            <HeadCell kind="number" help={editor.help.unplaced}>
+              미배치대수
+            </HeadCell>
           </tr>
         </thead>
         <tbody>

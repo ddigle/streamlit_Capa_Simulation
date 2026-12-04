@@ -411,6 +411,16 @@ describe('Space 현황 화면', () => {
     expect(view.getByTestId('capa-space-fab').className).toContain('st-button-primary')
   })
 
+  it('층 목록 머리 칸 풍선은 브라우저 title 이 아니라 공용 풍선이다 — 마우스를 올리면 그 칸 help 글이 선다(지금 st.dataframe 칸 help)', async () => {
+    const { view } = setup()
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-table')).toBeTruthy())
+    const head = [...view.getByTestId('capa-space-floor-table').querySelectorAll('th')].find((cell) => cell.textContent === '사용') as HTMLElement
+    expect(head.getAttribute('title')).toBeNull()
+    fireEvent.pointerEnter(head, { pointerType: 'mouse' })
+    await waitFor(() => expect(head.querySelector('[role=tooltip]')?.textContent).toBe('끈 층'), { timeout: 2500 })
+    expect(head.getAttribute('aria-describedby')).toBe(head.querySelector('[role=tooltip]')?.id)
+  })
+
   it('「필요 단축」 을 고르면 카드에 현재 일정 기준 · 흐리게 · 기준 달 줄, FAB 아래 요약 · 추가 호기가 서고 그 값을 실어 다시 받는다', async () => {
     const { view } = setup()
     await waitFor(() => expect(view.getByTestId('capa-space-basis')).toBeTruthy())
