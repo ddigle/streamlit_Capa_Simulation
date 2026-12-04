@@ -272,18 +272,30 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
   position: relative;
   min-width: 0;
 }
+/* 표 도구 막대 — 지금 stElementToolbar 잰 값(밝게 · 어둡게, w10-tables/out/c10-bar): 단추 상자는 표 오른쪽 끝에 맞춰 표 위 3.5px(높이 26.6 =
+   단추 1.4rem + 안쪽 0.25rem 둘), 바탕 단추 바탕(--st-button-background-color — 밝게 흰 · 어둡게 짙은 회색), 테두리 없음, 둥글기 8px, 그림자 1px 2px 8px(밝게 검정 8% · 어둡게
+   20%). 단추는 1.4rem(19.6px) · 안쪽 0.25rem · 둥글기 8px · 아이콘 0.9rem(12.6px), 글색 밝게 글자색 60% · 어둡게 글자색 그대로. */
+:root {
+  --capa-table-tools-shadow: color-mix(in srgb, black 8%, transparent);
+  --capa-table-tool-ink: color-mix(in srgb, var(--st-text-color) 60%, transparent);
+}
+:root[data-theme='dark'] {
+  --capa-table-tools-shadow: color-mix(in srgb, black 20%, transparent);
+  --capa-table-tool-ink: var(--st-text-color);
+}
 .capa-table-tools {
   position: absolute;
-  top: -34px;
+  top: calc(-1.9rem - 0.25rem);
   right: 0;
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
+  gap: 0;
+  padding: 0.25rem;
+  border: 0;
   border-radius: var(--st-base-radius);
-  background: var(--capa-surface);
+  background: var(--st-button-background-color);
+  box-shadow: 1px 2px 8px var(--capa-table-tools-shadow);
   opacity: 0;
   /* 숨은 막대는 누름을 받지 않는다 — 표 위로 솟은 자리의 위 줄 단추(팝오버 등)를 가로채지 않게. 표에 올리면 선다. */
   pointer-events: none;
@@ -298,14 +310,19 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
 .capa-tool {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 26px;
+  box-sizing: border-box;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0.25rem;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--st-base-radius);
   background: transparent;
-  color: var(--capa-text-muted);
+  color: var(--capa-table-tool-ink);
   cursor: pointer;
   text-decoration: none;
+}
+.capa-tool .capa-icon {
+  font-size: 0.9rem;
 }
 .capa-tool:hover,
 .capa-tool:focus-visible {
@@ -560,7 +577,7 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
 .capa-table td[data-pinned] {
   color: var(--capa-text-muted);
 }
-/* 색인 칸(막대 「(index)」 를 켠 표) — 지금 glide 색인 칸 글은 글자색 반(잰 값 밝게 rgb(135 136 138) = #18181B 50% · #F7F8FA 위). */
+/* 색인 칸(막대 「(index)」 를 켠 표) — 지금 glide 색인 칸 글은 글자색 반(잰 값 밝게 135 · 136 · 138 = 글자색 50% 를 앱 바탕 위에). */
 .capa-table td[data-index] {
   color: color-mix(in srgb, var(--st-text-color) 50%, transparent);
 }
