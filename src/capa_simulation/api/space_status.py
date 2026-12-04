@@ -604,10 +604,12 @@ def screen_view(
                 "label": FLOOR_LIST_LABEL,
                 "help": f"{sfl._LIST_HELP} {sfl._INACTIVE_HELP}",
                 "toggle": floor_state_lock(context),
-                # 표 도구 막대 CSV — 지금 st.dataframe 에 넘기는 프레임(`_table_rows` — 칸 원래 값)을 건넨다
-                # (`table_csv.offer` — 화면은 그 응답 자리로 서버 CSV 를 받는다).
+                # 표 도구 막대 CSV — 지금 st.dataframe 에 넘기는 프레임(`_table_rows` — 칸 원래
+                # 값)을 건넨다(`table_csv.offer` — 화면은 그 응답 자리로 서버 CSV 를 받는다).
                 "active": offer(_table_payload(tables["active"]), tables["active"]),
-                "inactive": offer(_table_payload(inactive), inactive) if not inactive.empty else None,
+                "inactive": (
+                    offer(_table_payload(inactive), inactive) if not inactive.empty else None
+                ),
                 "inactiveLabel": f"비활성 층 {len(inactive)}개" if not inactive.empty else None,
             },
             "search": {"label": UNIT_SEARCH_LABEL, "targets": targets},

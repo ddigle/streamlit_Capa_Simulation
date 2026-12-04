@@ -1,11 +1,13 @@
-# Purpose: Space 10차 — 층 목록 두 표의 표 도구 막대 CSV 가 지금 화면이 st.dataframe 에 넘기는 프레임과 같은 바이트인지 본다.
+# Purpose: Space 10차 — 층 목록 두 표의 도구 막대 CSV 가 지금 화면 프레임과 같은 바이트인지 본다.
 
 """새 서버 Space 창구 — 10차(층 목록 표 도구 막대).
 
-지금 화면 층 목록은 `st.dataframe`(표 도구 막대: 칸 보이기 · 숨기기 · CSV 내려받기 · 찾기 · 전체 화면)이다. 새 서버는
-화면 묶음(`/views/space-status`)의 두 표 덩이에 원본 프레임을 건네고(`table_csv.offer`), 화면이 `/tables/csv` 로 그 표 CSV 를
-받는다. 가장자리 합성 표본(비활성 층 하나)에서 지금 화면 AppTest 의 두 프레임으로 지은 CSV 바이트와 견준다 — 두 앱 브라우저
-장면(w10-space bar)의 지금 앱 내려받기 파일과 같은 꼴(머리 = 프레임 칸 이름, `사용` true/false, 점유율 원래 값).
+지금 화면 층 목록은 `st.dataframe`(표 도구 막대: 칸 보이기 · 숨기기 · CSV 내려받기 · 찾기 ·
+전체 화면)이다. 새 서버는 화면 묶음(`/views/space-status`)의 두 표 덩이에 원본 프레임을
+건네고(`table_csv.offer`), 화면이 `/tables/csv` 로 그 표 CSV 를 받는다. 가장자리 합성 표본(비활성
+층 하나)에서 지금 화면 AppTest 의 두 프레임으로 지은 CSV 바이트와 견준다 — 두 앱 브라우저
+장면(w10-space bar)의 지금 앱 내려받기 파일과 같은 꼴(머리 = 프레임 칸 이름, `사용` true/false,
+점유율 원래 값).
 """
 
 from __future__ import annotations
@@ -53,14 +55,14 @@ def captured(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 
 @pytest.fixture
 def edge_fleet(tmp_path: Path) -> Any:
-    """가장자리 합성 표본(비활성 층 하나)을 DB 폴더 하나에 세운다 — 새 서버는 그 폴더를 받은 앱(`create_host`)이다
-    (`/tables/csv` 가 화면 값 창구를 같은 앱으로 다시 부른다)."""
+    """가장자리 합성 표본(비활성 층 하나)을 DB 폴더 하나에 세운다 — 새 서버는 그 폴더를 받은
+    앱(`create_host`)이다(`/tables/csv` 가 화면 값 창구를 같은 앱으로 다시 부른다)."""
     from capa_simulation.persistence.cache import get_scenario_repository
 
     folder = tmp_path / "data"
     folder.mkdir()
     before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH)
-    # 빈 시뮬레이션 DB(새 서버는 DB 폴더에 두 파일이 있어야 선다 — 표준 목표 · 시나리오는 이 장면 밖).
+    # 빈 시뮬레이션 DB(새 서버는 DB 폴더에 두 파일이 있어야 선다 — 시나리오는 이 장면 밖).
     get_scenario_repository(str((folder / SIMULATION_DB_NAME).resolve()))
     database = _saved_fleet(
         folder / EQUIPMENT_DB_NAME, _edge_master(), inactive={EDGE_INACTIVE_FLOOR: "UNUSED"}
@@ -83,8 +85,8 @@ def _csv(app: Any, src: str, ptr: str, *, total: str | None = None) -> tuple[int
 def test_floor_list_tables_download_the_page_frames(
     edge_fleet: Path, captured: list[dict[str, Any]]
 ) -> None:
-    """사용 층 · 비활성 층 두 표 덩이가 내려받기를 세우고(`csv` · 지문), `/tables/csv` 가 지은 머리 · 줄이 지금 화면 두
-    프레임(AppTest `st.dataframe` 값)의 CSV 와 바이트로 같다."""
+    """사용 층 · 비활성 층 두 표 덩이가 내려받기를 세우고(`csv` · 지문), `/tables/csv` 가 지은
+    머리 · 줄이 지금 화면 두 프레임(AppTest `st.dataframe` 값)의 CSV 와 바이트로 같다."""
     page, _ = _page_run(edge_fleet, captured, floor=None)
     frames = [frame.value for frame in page.dataframe]
     assert len(frames) == 2
@@ -109,7 +111,8 @@ def test_floor_list_tables_download_the_page_frames(
 def test_floor_list_csv_drops_the_columns_hidden_on_the_toolbar(
     edge_fleet: Path, captured: list[dict[str, Any]]
 ) -> None:
-    """막대 「칸 보이기 · 숨기기」 로 숨긴 칸(`hide`)은 내려받기에도 없다(지금 내려받기는 보이는 칸만)."""
+    """막대 「칸 보이기 · 숨기기」 로 숨긴 칸(`hide`)은 내려받기에도 없다(지금 내려받기는 보이는
+    칸만)."""
     app = _api(edge_fleet)
     src = "/views/space-status"
     query = {"src": src, "ptr": "/screen/floorList/active"}
