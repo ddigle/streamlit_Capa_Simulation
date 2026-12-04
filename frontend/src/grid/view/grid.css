@@ -674,6 +674,8 @@
   padding: 0 7px;
   font-size: var(--st-font-sizes-sm);
   line-height: 30px;
+  /* 넘친 글은 glide 처럼 말줄임표 없이 칸 끝에서 자른다. */
+  text-overflow: clip;
 }
 
 /* glide 는 고친 칸을 칠하지 않는다(지금 st.data_editor — 바뀐 칸 표지 없음). */
@@ -835,14 +837,14 @@
   background: var(--cg-head-focus);
 }
 
+/* 토큰 섞음으로 가깝게(색 글자 리터럴을 두지 않는다 — 결정 9): 밝게 221,225,229(잰 220,226,232), 어둡게 54,54,62(잰 56,56,64). */
 :root,
 :root[data-theme='light'] {
-  --cg-head-focus: color-mix(in srgb, var(--capa-header-background) 90%, #94b5cd);
+  --cg-head-focus: color-mix(in srgb, var(--capa-header-background) 90%, var(--capa-border-strong));
 }
 
-/* 어둡게 — 잰 값 56,56,64(머리 바탕 43,43,51). */
 :root[data-theme='dark'] {
-  --cg-head-focus: color-mix(in srgb, var(--capa-header-background) 90%, #adadb5);
+  --cg-head-focus: color-mix(in srgb, var(--capa-header-background) 90%, var(--capa-text-muted));
 }
 
 /* glide 꼴 표의 고정 칸 끝 — 지금 glide pinned 칸 오른쪽 선은 다른 칸 선과 같다(범용 편집 그리드만 진한 선). */
