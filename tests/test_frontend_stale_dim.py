@@ -78,8 +78,6 @@ def test_screens_do_not_spin_an_icon_while_they_read() -> None:
     # 둔다.
     allowed = {
         "screens/home_settings/parts.tsx",  # 저장 단추 누르는 중
-        # 「HOME 설정」 팝업 처음 열기 — 흐릴 앞 내용이 없는 첫 읽기(남은 것)
-        "screens/home_settings/index.tsx",
     }
     found = {
         path.relative_to(SRC).as_posix()

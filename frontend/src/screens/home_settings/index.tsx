@@ -196,9 +196,9 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
             <span>{refusalText(settings.error, 'HOME 설정을 읽지 못했습니다')}</span>
           </p>
         ) : props.open ? (
-          <p className="hs-caption" aria-busy="true">
-            <Icon name="progress_activity" className="hs-spin" />
-          </p>
+          // 처음 열기(받을 앞 내용이 없음)는 스피너 없이 빈 본문이다 — 지금 앱 st.dialog 도 회차가 닿기 전까지 빈 자리이고 스피너를
+          // 세우지 않는다(ui/stale.ts 머리말 — 처음 읽기는 빈 자리).
+          <div className="hs-loading" aria-busy="true" />
         ) : null}
       </div>
     </dialog>
