@@ -14,6 +14,7 @@ const EQUIPMENT_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/availabl
 const TABLES_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/tables.css`, 'utf8')
 const CUR_WORKSPACE_PY = fs.readFileSync(`${CUR}/equipment_data_workspace.py`, 'utf8')
 const MASTER_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/master.css`, 'utf8')
+const CUR_SIDE_PY = fs.readFileSync(`${CUR}/side_panel.py`, 'utf8')
 
 /** 선택자 하나가 든 규칙들의 선언(뒤 규칙이 앞을 덮음). 주석은 걷는다. */
 export function rule(css: string, selector: string): Record<string, string> {
@@ -104,5 +105,33 @@ describe('설비 마스터 표 꼴 — 지금 그리드와 같음', () => {
   it('설비명 고정 칸은 고르기 칸 폭 뒤에 서고(지금 .emg-c-name left) 표는 고정 칸 폭이다', () => {
     expect(px(rule(MASTER_CSS, ".eq-grid-table [data-sticky='name']")['left'])).toBe(px(rule(CUR_GRID_CSS, '.emg-c-name')['left']))
     expect(rule(MASTER_CSS, '.eqm-grid-table')['table-layout']).toBe('fixed')
+  })
+})
+
+describe('설비 마스터 탭 틀 · 오른쪽 칸 — 지금 side_panel · grid.js drawDetail', () => {
+  it('영역(st.container(border=True))은 테두리만이고 바탕은 페이지 바탕이다', () => {
+    expect(CUR_SIDE_PY).toMatch(/st\.container\(key=spec\.frame_key, border=True\)/)
+    expect(rule(base(MASTER_CSS), '.eqm-frame')['background']).toBe('transparent')
+  })
+
+  it('오른쪽 칸 높이 아래 끝은 지금 칸 높이 셈(max(360px, 100vh − 97 − 200) + 42 + 영역 안 여백 26)이고 고르기 줄 ↔ 본문 틈은 1rem', () => {
+    expect(CUR_SIDE_PY).toMatch(/SIDE_BODY_MIN_PX: Final = 360\n/)
+    expect(CUR_SIDE_PY).toMatch(/SIDE_BODY_RESERVE_PX: Final = 200\n/)
+    expect(CUR_SIDE_PY).toMatch(/SIDE_TOP_FALLBACK_PX: Final = 97\n/)
+    expect(CUR_SIDE_PY).toMatch(/SIDE_HEAD_PX: Final = 42\n/)
+    expect(CUR_SIDE_PY).toMatch(/SIDE_FRAME_PAD_PX: Final = 13\n/)
+    const right = rule(base(MASTER_CSS), '.eqm-right')
+    expect(right['min-height']).toBe('calc(max(360px, calc(100vh - 297px)) + 42px + 26px)')
+    expect(right['gap']).toBe('14px')
+    expect(rule(base(MASTER_CSS), '.eqm-frame[data-folded] .eqm-right')['min-height']).toBe('0')
+  })
+
+  it('「고른 호기가 없습니다」 는 지금 .emg-side 카드(테두리 · 둥글기 8px · surface 바탕) 안에 선다', () => {
+    const card = rule(CUR_GRID_CSS, '.emg-side')
+    const mine = rule(base(MASTER_CSS), '.eqm-side-card')
+    expect(px(mine['border-radius'])).toBe(px(card['border-radius']))
+    expect(card['background']).toBe('var(--emg-surface)')
+    expect(mine['background']).toBe('var(--capa-surface)')
+    expect(mine['border']).toMatch(/solid var\(--capa-border\)/)
   })
 })

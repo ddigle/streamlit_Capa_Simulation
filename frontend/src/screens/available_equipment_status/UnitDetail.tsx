@@ -32,9 +32,11 @@ export function UnitDetail(props: {
   const unit = rowId && data?.unit && data.unit.id === rowId ? data.unit : rowId ? (data?.unit ?? null) : null
   if (!rowId || (data && !data.unit)) {
     return (
-      <p className="eqm-side-empty" title={MT.noUnitTip} data-testid="equipment_detail_empty">
-        {MT.noUnit}
-      </p>
+      <div className="eqm-side-card" data-testid="equipment_detail_empty_card">
+        <p className="eqm-side-empty" title={MT.noUnitTip} data-testid="equipment_detail_empty">
+          {MT.noUnit}
+        </p>
+      </div>
     )
   }
   if (!data || !unit) return <p className="eqm-side-empty">…</p>
