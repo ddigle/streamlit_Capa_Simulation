@@ -276,3 +276,133 @@ describe('Alarm 줄 꼴 — 지금 alert_center paintList 의 li.item', () => {
     expect(view.container.querySelector('.capa-alarm-list > li.capa-alarm-empty')?.textContent).toBe('아직 알림이 없습니다.')
   })
 })
+
+describe('Alarm 줄 「로그」 — 지금 alert_center logPairs · copyLog', () => {
+  const LOG_TEXTS = {
+    ...TEXTS,
+    log: '로그',
+    kind_event: '사건 알림',
+    kind_state: '상태 알림(바뀔 때만)',
+    log_code: '코드',
+    log_first: '처음',
+    log_last: '마지막',
+    log_times: '{n}번',
+    log_page: '화면',
+    log_cause: '계기',
+    log_scope: '범위',
+    log_resolved: '해소',
+    log_scope_moved: '범위 바뀜',
+    log_content_moved: '내용 바뀜',
+    log_detail: '원본 오류',
+    log_full: '전문',
+    log_table: '딸린 표',
+    log_table_value: '{title} {n}행 — 복사에 넣지 않음(「CSV 내려받기」)',
+    log_table_value_clipped: '{title} 앞 {n}건 · 전체 {total}건 — 복사에 넣지 않음(CSV 단추)',
+    log_copy: '복사',
+    log_copy_title: '이 줄의 로그를 글로 복사',
+    log_copied: '복사했습니다',
+    log_copy_manual: 'Ctrl+C 로 복사하세요',
+    resolved_gone: '조건이 사라짐',
+    not_yet: '아직',
+    cause_new: '조건이 처음 보임',
+    cause_change: '내용이 바뀜',
+    cause_event: '동작 결과',
+  }
+  const at = new Date(2026, 11, 4, 9, 5, 7).getTime()
+
+  function seedLog(): void {
+    act(() => {
+      const ingest = alertsStore.getState().ingest
+      ingest([{ code: 'DEMO-01', kind: 'event', level: 'action', short: '짧은 글', full: '전문 글', page: 'HOME', href: '', cause: '「저장」 누름', detail: 'ValueError: 원본' }], { title: '', href: '' }, at)
+      ingest([{ code: 'DEMO-01', kind: 'event', level: 'action', short: '짧은 글', full: '전문 글', page: 'HOME', href: '', cause: '「저장」 누름', detail: 'ValueError: 원본' }], { title: '', href: '' }, at + 2000)
+      ingest([{ ...state('DEMO-02', '필요 단축 일정'), scope_label: 'S1 · 26.01 ~ 26.06' }], { title: '', href: '' }, at + 3000)
+      ingest([{ ...state('DEMO-02', '필요 단축 일정'), scope_label: 'S1 · 26.01 ~ 26.06', fp: 'fp2' }], { title: '', href: '' }, at + 4000)
+      ingest([event('DEMO-05', 'info', 'HOME')], { title: '', href: '' }, at + 5000)
+    })
+  }
+
+  it('안내 줄 말고는 「로그」 글 단추가 서고, 펼치면 전문을 끝까지 보이며 짝 목록(코드 · 처음 · 마지막 · 화면 · 계기 · 범위 · 해소 · 원본 오류)이 선다', () => {
+    seedLog()
+    const view = render(<AlarmPanel open onClose={() => {}} onGo={() => {}} levels={LEVELS} texts={LOG_TEXTS} />)
+    const rows = [...view.container.querySelectorAll('.capa-alarm-row')] as HTMLElement[]
+    const logButton = (row: HTMLElement) => [...row.querySelectorAll('button')].find((button) => button.textContent === '로그')
+    expect(rows.map((row) => [row.dataset.code, Boolean(logButton(row))])).toEqual([
+      ['DEMO-05', false],
+      ['DEMO-02', true],
+      ['DEMO-02', true],
+      ['DEMO-01', true],
+    ])
+    const pairs = (row: HTMLElement) => [...row.querySelectorAll('.capa-alarm-logbox dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent])
+    const event = rows[3] as HTMLElement
+    fireEvent.click(logButton(event) as HTMLElement)
+    expect(event.hasAttribute('data-logopen')).toBe(true)
+    expect(logButton(event)?.getAttribute('aria-expanded')).toBe('true')
+    expect(pairs(event)).toEqual([
+      ['코드', 'DEMO-01 · 조치 필요 · 사건 알림'],
+      ['처음', '09:05:07'],
+      ['마지막', '09:05:09 (2번)'],
+      ['화면', 'HOME'],
+      ['계기', '「저장」 누름'],
+      ['원본 오류', 'ValueError: 원본'],
+    ])
+    // 상태 줄 — 새 지문으로 선 줄의 계기는 「내용이 바뀜」, 앞 줄은 「내용 바뀜」 시각, 열린 줄은 해소 「아직」.
+    fireEvent.click(logButton(rows[1] as HTMLElement) as HTMLElement)
+    fireEvent.click(logButton(rows[2] as HTMLElement) as HTMLElement)
+    expect(pairs(rows[1] as HTMLElement).slice(4)).toEqual([
+      ['계기', '내용이 바뀜'],
+      ['범위', 'S1 · 26.01 ~ 26.06'],
+      ['해소', '아직'],
+    ])
+    expect(pairs(rows[2] as HTMLElement).slice(4)).toEqual([
+      ['계기', '조건이 처음 보임'],
+      ['범위', 'S1 · 26.01 ~ 26.06'],
+      ['내용 바뀜', '09:05'],
+    ])
+    // 다시 누르면 접힌다.
+    fireEvent.click(logButton(event) as HTMLElement)
+    expect(event.querySelector('.capa-alarm-logbox')).toBeNull()
+  })
+
+  it('「복사」 는 클립보드에 날짜 붙은 시각 · 전문을 넣고 「복사했습니다」, 막히면 고른 글 칸을 세우고 Ctrl+C 를 청한다', async () => {
+    seedLog()
+    const written: string[] = []
+    const clip = { writeText: (text: string) => (written.push(text), Promise.resolve()) }
+    Object.defineProperty(window.navigator, 'clipboard', { value: clip, configurable: true })
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true })
+    try {
+      const view = render(<AlarmPanel open onClose={() => {}} onGo={() => {}} levels={LEVELS} texts={LOG_TEXTS} />)
+      const event = view.container.querySelector('.capa-alarm-row[data-code="DEMO-01"]') as HTMLElement
+      fireEvent.click([...event.querySelectorAll('button')].find((button) => button.textContent === '로그') as HTMLElement)
+      const copy = [...event.querySelectorAll('.capa-alarm-logbox button')].find((button) => button.textContent === '복사') as HTMLElement
+      expect(copy.getAttribute('title')).toBe('이 줄의 로그를 글로 복사')
+      await act(async () => {
+        fireEvent.click(copy)
+        await Promise.resolve()
+      })
+      expect(written[0]).toBe(
+        [
+          '코드: DEMO-01 · 조치 필요 · 사건 알림',
+          '처음: 2026-12-04 09:05:07',
+          '마지막: 2026-12-04 09:05:09 (2번)',
+          '화면: HOME',
+          '계기: 「저장」 누름',
+          '원본 오류: ValueError: 원본',
+          '전문: 전문 글',
+        ].join('\n'),
+      )
+      expect(event.querySelector('.capa-alarm-copystate')?.textContent).toBe('복사했습니다')
+      Object.defineProperty(window.navigator, 'clipboard', { value: undefined, configurable: true })
+      fireEvent.click(copy)
+      expect(event.querySelector('.capa-alarm-copystate')?.textContent).toBe('Ctrl+C 로 복사하세요')
+      const area = event.querySelector('textarea.capa-alarm-copyarea') as HTMLTextAreaElement
+      expect([area.readOnly, area.value.split('\n')[0]]).toEqual([true, '코드: DEMO-01 · 조치 필요 · 사건 알림'])
+    } finally {
+      Object.defineProperty(window.navigator, 'clipboard', { value: undefined, configurable: true })
+    }
+  })
+
+  it('복사 글은 빈 값을 빼고 여러 줄 값은 두 칸 들여 잇는다(지금 copyText)', async () => {
+    const { copyText } = await import('./AlertCenter.tsx')
+    expect(copyText([['코드', 'X'], ['빈 칸', ''], ['원본 오류', '첫 줄\r\n둘째 줄']])).toBe('코드: X\n원본 오류:\n  첫 줄\n  둘째 줄')
+  })
+})

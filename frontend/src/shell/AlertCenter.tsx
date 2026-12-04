@@ -1,6 +1,6 @@
 // Purpose: 알림 칸 — 오른쪽 아래 알림창(맨 앞에 단계 글자 — 색만으로 가르지 않음 · 같은 알림은 「×n」) · 머리 Alarm 패널(쌓인 줄 · 해소 표지 · 딸린 표와 CSV · 단계 · 화면 거르기 · 닫힌 것 숨김 · 모두 읽음).
 // 글은 서버가 지은 그대로(alerts 표지)이고 칸 글은 지금 알림 칸 글 표다.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { AlertTable } from '../api/types.ts'
 import {
   NO_FILTER,
@@ -58,6 +58,147 @@ function two(value: number): string {
 function time(at: number): string {
   const date = new Date(at)
   return `${two(date.getHours())}:${two(date.getMinutes())}`
+}
+
+function seconds(at: number): string {
+  return `${time(at)}:${two(new Date(at).getSeconds())}`
+}
+
+/** 복사 글의 시각 — 다른 곳에 붙여 넣으므로 날짜까지 적는다(지금 `stamp`). */
+function stamp(at: number): string {
+  const date = new Date(at)
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${seconds(at)}`
+}
+
+/** 「복사했습니다」 가 서 있는 시간(지금 COPIED_MS). */
+const COPIED_MS = 1800
+
+/** 상태 알림 줄의 표지(지금 `stateMark`) — open · scope · changed · resolved, 사건 알림 줄은 null. */
+function stateMark(row: AlarmRow): 'open' | 'scope' | 'changed' | 'resolved' | null {
+  if (row.kind !== 'state') return null
+  if (row.resolvedAt === null) return 'open'
+  if (row.resolvedWhy === 'scope') return 'scope'
+  return row.resolvedWhy === 'changed' ? 'changed' : 'resolved'
+}
+
+/** 로그 칸 짝(지금 `logPairs`) — 코드 · 처음 · 마지막 · 화면 · 계기 · 범위 · 닫힘 · 원본 오류. 복사(`forCopy`)는 시각에 날짜를 붙이고 끝에
+ *  전문 · 딸린 표(이름 · 행 수만)를 더한다. */
+export function logPairs(row: AlarmRow, levels: Record<string, string>, t: Record<string, string>, forCopy: boolean): [string, string][] {
+  const at = forCopy ? stamp : seconds
+  const closedAt = forCopy ? stamp : time
+  const page = row.page && row.tab ? `${row.page} › ${row.tab}` : row.page
+  const fallback = row.kind === 'state' ? (row.opened === 'change' ? t.cause_change : t.cause_new) : t.cause_event
+  const pairs: [string, string][] = [
+    [t.log_code ?? '', `${row.code} · ${levels[row.level] ?? row.level} · ${row.kind === 'state' ? t.kind_state : t.kind_event}`],
+    [t.log_first ?? '', at(row.first)],
+    [t.log_last ?? '', at(row.at) + (row.n > 1 ? ` (${fill(t.log_times ?? '', { n: row.n })})` : '')],
+    [t.log_page ?? '', page || '—'],
+    [t.log_cause ?? '', row.cause || fallback || '—'],
+  ]
+  if (row.scopeLabel) pairs.push([t.log_scope ?? '', row.scopeLabel])
+  const mark = stateMark(row)
+  if (mark === 'scope' && row.resolvedAt !== null) pairs.push([t.log_scope_moved ?? '', closedAt(row.resolvedAt)])
+  else if (mark === 'changed' && row.resolvedAt !== null) pairs.push([t.log_content_moved ?? '', closedAt(row.resolvedAt)])
+  else if (mark) {
+    const why = row.resolvedWhy === 'gone' ? (t.resolved_gone ?? '') : ''
+    pairs.push([t.log_resolved ?? '', mark === 'resolved' && row.resolvedAt !== null ? `${closedAt(row.resolvedAt)} — ${why}` : (t.not_yet ?? '')])
+  }
+  if (row.detail) pairs.push([t.log_detail ?? '', row.detail])
+  if (forCopy) {
+    pairs.push([t.log_full ?? '', row.full])
+    for (const table of row.tables.filter((item) => item && Array.isArray(item.rows))) {
+      const count = Number(table.total || table.rows.length)
+      const value = tableClipped(table)
+        ? fill(t.log_table_value_clipped ?? '', { title: table.title || '', n: table.rows.length.toLocaleString(), total: count.toLocaleString() })
+        : fill(t.log_table_value ?? '', { title: table.title || '', n: count.toLocaleString() })
+      pairs.push([t.log_table ?? '', value])
+    }
+  }
+  return pairs
+}
+
+/** 로그 복사 글(지금 `copyText`) — (이름, 값) 짝을 「이름: 값」 줄로. 빈 값은 빼고, 여러 줄 값은 다음 줄부터 두 칸 들여 잇는다. */
+export function copyText(pairs: readonly [string, string][]): string {
+  const lines: string[] = []
+  for (const [name, raw] of pairs) {
+    const value = String(raw ?? '').replace(/\r\n?/g, '\n').trim()
+    if (!name || !value) continue
+    lines.push(value.includes('\n') ? `${name}:\n  ${value.split('\n').join('\n  ')}` : `${name}: ${value}`)
+  }
+  return lines.join('\n')
+}
+
+/** 줄의 로그 상자(지금 `logRows`) — 짝 목록과 「복사」(클립보드에 넣으면 「복사했습니다」 를 잠깐, 막히면 고른 글을 든 읽기 전용 칸을
+ *  세우고 Ctrl+C 를 청한다 — 지금 `copyLog` · `showManualCopy`). 손 복사 칸은 판을 다시 그려도 그 줄에 남는다(지금 C.manualCopy). */
+function LogBox(props: {
+  row: AlarmRow
+  levels: Record<string, string>
+  texts: Record<string, string>
+  manual: boolean
+  onManual: (on: boolean) => void
+}) {
+  const { row, levels, texts } = props
+  const [status, setStatus] = useState(props.manual ? (texts.log_copy_manual ?? '') : '')
+  const area = useRef<HTMLTextAreaElement>(null)
+  const timer = useRef<number | null>(null)
+  useEffect(() => () => {
+    if (timer.current !== null) window.clearTimeout(timer.current)
+  }, [])
+  const content = () => copyText(logPairs(row, levels, texts, true))
+  const manual = () => {
+    props.onManual(true)
+    setStatus(texts.log_copy_manual ?? '')
+    window.requestAnimationFrame(() => {
+      area.current?.focus({ preventScroll: true })
+      area.current?.select()
+    })
+  }
+  const copy = () => {
+    let clip: Clipboard | null = null
+    try {
+      clip = window.isSecureContext && typeof navigator.clipboard?.writeText === 'function' ? navigator.clipboard : null
+    } catch {
+      clip = null
+    }
+    if (!clip) {
+      manual()
+      return
+    }
+    try {
+      clip.writeText(content()).then(() => {
+        props.onManual(false)
+        setStatus(texts.log_copied ?? '')
+        if (timer.current !== null) window.clearTimeout(timer.current)
+        timer.current = window.setTimeout(() => setStatus((held) => (held === (texts.log_copied ?? '') ? '' : held)), COPIED_MS)
+      }, manual)
+    } catch {
+      manual()
+    }
+  }
+  return (
+    <div className="capa-alarm-logbox">
+      <dl>
+        {logPairs(row, levels, texts, false).map(([name, value], index) => (
+          <Fragment key={index}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
+      <div className="capa-alarm-logacts">
+        <button type="button" className="capa-alarm-link" title={texts.log_copy_title} onClick={copy}>
+          {texts.log_copy}
+        </button>
+        {/* 결과 글 칸(지금 span role status · aria-live polite). */}
+        <output className="capa-alarm-copystate" aria-live="polite">
+          {status}
+        </output>
+      </div>
+      {props.manual ? (
+        <textarea ref={area} className="capa-alarm-copyarea" readOnly rows={6} aria-label={texts.log_copy_title} value={content()} />
+      ) : null}
+    </div>
+  )
 }
 
 /** 딸린 표 상자(지금 `tableBox`) — 머리(이름 · 행 수 · 빈 칸 · 「CSV 내려받기」 글 단추)와 판 폭 안에서 굴리는 표. 앞부분만 실은 표 ·
@@ -130,7 +271,7 @@ export function showsGo(href: string, tab: string, here: string): boolean {
 }
 
 /** Alarm 줄 하나(지금 paintList 의 li.item) — 윗줄: 단계 글자 · 전문(두 줄에서 자름, 풍선에 전문). 아랫줄(흐린 작은 글): 화면 · 시각
- *  (「· ×n」) · 상태 줄 표지 · 오른쪽 끝 글 단추(「그 화면으로」 · 「<표> 보기」). 펼친 표는 줄 아래. */
+ *  (「· ×n」) · 상태 줄 표지 · 오른쪽 끝 글 단추(「그 화면으로」 · 「<표> 보기」 · 「로그」). 펼친 로그 · 표는 줄 아래. */
 function Row(props: {
   row: AlarmRow
   levels: Record<string, string>
@@ -138,14 +279,20 @@ function Row(props: {
   here: string
   openTables: ReadonlySet<string>
   onTable: (key: string) => void
+  logOpen: boolean
+  onLog: () => void
+  manual: boolean
+  onManual: (on: boolean) => void
   onGo: (href: string, row?: AlarmRow) => void
 }) {
   const { row, texts } = props
+  // 안내 줄은 로그가 없다(지금 row.level !== 'info'). 펼치면 윗줄 전문을 끝까지 보인다(자리에 마크만 남은 오류는 여기가 글을 읽는 자리).
+  const hasLog = row.level !== 'info'
   // 줄의 화면 칸 — 화면 안 탭이 있으면 「화면 › 탭」(지금 pageLabel).
   const page = row.page && row.tab ? `${row.page} › ${row.tab}` : row.page
   const tables = row.tables.filter((table) => table && Array.isArray(table.rows))
   return (
-    <li className="capa-alarm-row" data-level={row.level} data-code={row.code}>
+    <li className="capa-alarm-row" data-level={row.level} data-code={row.code} data-logopen={(hasLog && props.logOpen) || undefined}>
       <div className="capa-alarm-line">
         <span className="capa-level" data-level={row.level}>
           {props.levels[row.level] ?? row.level}
@@ -182,8 +329,16 @@ function Row(props: {
               </button>
             )
           })}
+          {hasLog ? (
+            <button type="button" className="capa-alarm-link" aria-expanded={props.logOpen} onClick={props.onLog}>
+              {texts.log}
+            </button>
+          ) : null}
         </span>
       </div>
+      {hasLog && props.logOpen ? (
+        <LogBox row={row} levels={props.levels} texts={texts} manual={props.manual} onManual={props.onManual} />
+      ) : null}
       {tables.map((table, index) =>
         props.openTables.has(`${row.id}:${index}`) ? <TableBox key={`${row.id}:${index}`} table={table} texts={texts} /> : null,
       )}
@@ -383,6 +538,15 @@ export function AlarmPanel(props: {
       if (!next.delete(key)) next.add(key)
       return next
     })
+  // 펼친 로그(줄 id) · 손 복사 칸이 선 줄 — 이 문서 동안 남는다(지금 C.openLogs · C.manualCopy).
+  const [openLogs, setOpenLogs] = useState<ReadonlySet<string>>(() => new Set())
+  const [manualCopy, setManualCopy] = useState<string | null>(null)
+  const toggleLog = (id: string) =>
+    setOpenLogs((held) => {
+      const next = new Set(held)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
   const [readTick, setReadTick] = useState(0)
   const pages = useMemo(() => alarmPages(rows), [rows])
   // 고른 화면의 줄이 모두 보관에서 걷히면 「모든 화면」 으로 돌아간다(지금 paintList).
@@ -507,6 +671,10 @@ export function AlarmPanel(props: {
               here={props.here ?? ''}
               openTables={openTables}
               onTable={toggleTable}
+              logOpen={openLogs.has(row.id)}
+              onLog={() => toggleLog(row.id)}
+              manual={manualCopy === row.id}
+              onManual={(on) => setManualCopy((held) => (on ? row.id : held === row.id ? null : held))}
               onGo={props.onGo}
             />
           ))

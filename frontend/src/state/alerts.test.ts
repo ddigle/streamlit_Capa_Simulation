@@ -95,6 +95,8 @@ describe('알림 칸 — 상태 알림은 지문이 바뀔 때만', () => {
     store.getState().ingest([state('', false)], page, 3000)
     store.getState().ingest([state('c')], page, 4000)
     expect(store.getState().toasts).toEqual([second, store.getState().rows.at(-1)?.id])
+    // 줄이 선 까닭(로그 계기 기본 글) — 처음 · 해소 뒤 다시는 new, 같은 범위 새 지문은 change.
+    expect(store.getState().rows.filter((row) => row.code === 'ST-01').map((row) => row.opened)).toEqual(['new', 'change', 'new'])
   })
 
   it('보관은 12시간 · 200줄', () => {

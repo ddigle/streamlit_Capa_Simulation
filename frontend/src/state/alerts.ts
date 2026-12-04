@@ -39,6 +39,12 @@ export type AlarmRow = {
   first: number
   /** 같은 사건 알림이 난 횟수(지금 row.n) — Alarm 줄의 「×n」. 상태 알림 줄은 늘 1. */
   n: number
+  /** 로그의 계기(지금 row.cause — 「「저장」 누름」 등). 빈 글이면 판이 기본 글(조건이 처음 보임 · 내용이 바뀜 · 동작 결과)을 단다. */
+  cause?: string
+  /** 로그의 원본 오류(지금 row.detail). */
+  detail?: string
+  /** 상태 알림 줄이 선 까닭(지금 handleState 의 verdict — 처음 · 해소 뒤 다시는 new, 같은 범위 새 지문은 change). 계기 기본 글을 가른다. */
+  opened?: 'new' | 'change'
   resolvedAt: number | null
   /** 닫힌 까닭(지금 alert_center `resolvedWhy`) — 조건이 사라짐(gone) · 같은 범위에서 내용이 바뀜(changed) · 범위가 바뀜(scope).
    *  패널이 「해소」 · 「내용 바뀜」 · 「범위 바뀜」 으로 적는다. 옛 줄(칸 없음)은 해소. */
@@ -257,6 +263,7 @@ export function createAlertsStore(storage = true) {
           const held = seen[key] ?? ''
           if (note.active && note.fp) {
             if (held === note.fp) continue
+            const opened = held ? 'change' : 'new'
             rows = rows.map((row) =>
               row.key === key && row.resolvedAt === null ? { ...row, resolvedAt: now, resolvedWhy: 'changed' as const } : row,
             )
@@ -279,6 +286,9 @@ export function createAlertsStore(storage = true) {
               tab: note.tab ?? '',
               target: note.target ?? null,
               tables: note.tables ?? [],
+              cause: note.cause ?? '',
+              detail: note.detail ?? '',
+              opened,
               key,
               at: now,
               first: now,
@@ -314,6 +324,9 @@ export function createAlertsStore(storage = true) {
           page: note.page ?? page.title,
           href: note.href ?? page.href,
           tab: note.tab ?? '',
+          // 계기 · 원본 오류도 새 알림의 것(지금 freshenEventRow).
+          cause: note.cause ?? '',
+          detail: note.detail ?? '',
         }
         let id: string
         const before = at >= 0 ? rows[at] : undefined

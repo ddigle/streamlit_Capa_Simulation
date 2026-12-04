@@ -1288,6 +1288,7 @@ a.capa-button {
 }
 .capa-alarm-link:focus-visible,
 .capa-alarm-x:focus-visible,
+.capa-alarm-copyarea:focus-visible,
 .capa-alarm-seg button:focus-visible {
   outline: 2px solid var(--capa-accent);
   outline-offset: 2px;
@@ -1353,6 +1354,58 @@ a.capa-button {
   justify-content: flex-end;
   gap: 0.15rem 0.7rem;
   margin-left: auto;
+}
+/* 로그를 펼친 줄은 윗줄 전문을 끝까지(지금 .item.logopen .tx). */
+.capa-alarm-row[data-logopen] .capa-alarm-tx {
+  display: block;
+}
+/* 줄의 로그 상자(지금 .logbox) — 이름 칸 · 값 칸 두 열. */
+.capa-alarm-logbox {
+  margin: 0.45rem 0 0;
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+  background: var(--capa-surface-classification);
+  font-size: 0.75rem;
+}
+.capa-alarm-logbox dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.15rem 0.7rem;
+  margin: 0;
+}
+.capa-alarm-logbox dt {
+  color: var(--capa-text-muted);
+}
+.capa-alarm-logbox dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* 「복사」 — 결과 글은 단추 곁에 잠깐, 클립보드가 막히면 고른 글을 든 읽기 전용 칸(지금 .logacts · .copystate · .copyarea). */
+.capa-alarm-logacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+  margin-top: 0.4rem;
+}
+.capa-alarm-copystate {
+  color: var(--capa-text-muted);
+}
+.capa-alarm-copyarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0.35rem 0 0;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--capa-border);
+  border-radius: 6px;
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  resize: vertical;
 }
 .capa-alarm-empty {
   padding: 1rem 0.85rem;

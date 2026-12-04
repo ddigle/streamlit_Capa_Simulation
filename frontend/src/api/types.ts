@@ -75,6 +75,9 @@ export type AlertNote = {
   target?: GotoTarget
   /** 방금 누른 동작의 결과인가(지금 flash 칸 알림 — 알림창 넷째 칸). 없으면 사건 알림의 FL-01 ~ FL-04 코드로 가른다. */
   flash?: boolean
+  /** Alarm 「로그」 의 계기 · 원본 오류(지금 note.cause · note.detail — 서버 알림 함수가 실은 그대로). */
+  cause?: string
+  detail?: string
 }
 
 export type ConditionRow = {
