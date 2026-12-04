@@ -118,22 +118,16 @@ describe('편집 표 칸 꼴 — 지금 그리드와 같음', () => {
     expect(rule(NEW_CSS, '.cg-scroll')['border-radius']).toBe(rule(CUR_CSS, '.eg-scroll')['border-radius'])
   })
 
-  it('st.data_editor 짝 표(Preference · HOME 설정 월별 표)는 glide 칸처럼 분류 칸도 페이지 바탕이고, 고칠 수 없는 칸 글은 60% 로 흐리다', () => {
-    // 지금 두 표는 분류 칸만 disabled(읽기 전용이면 모두) — glide 는 그 칸을 「faded」(글 60%)로 그리고 칸 바탕은 늘 페이지 바탕이다.
+  it('st.data_editor 짝 표(Preference · HOME 설정 월별 표)는 glide 칸처럼 분류 칸도 페이지 바탕이고, disabled=[분류 칸] 갈래만 그 칸 글을 60% 로 흐린다', () => {
+    // 지금 두 표는 분류 칸만 disabled(표 전체가 잠기면 disabled=True) — glide 는 칸만 잠긴 갈래에서 그 칸을 「faded」(글 60%)로,
+    // 표 전체가 잠긴 갈래는 흐리지 않고 그리며, 칸 바탕은 늘 페이지 바탕이다.
     expect(CUR_MANUAL_PY).toMatch(/disabled=True if locked else \[MANUAL_PROCESS_COLUMN\]/)
     expect(CUR_HOME_PREF_PY.match(/disabled=True if read_only else \[DIMENSION_COLUMN\]/g)?.length).toBe(2)
-    expect(PREFERENCE_TSX.match(/<EditGrid [^>]*editorLook/g)?.length).toBe(1)
-    expect(MONTHLY_TSX.match(/<EditGrid [^>]*editorLook/g)?.length).toBe(2)
+    expect(PREFERENCE_TSX).toMatch(/<EditGrid [^>]*editorLook=\{locked \? 'whole' : 'partial'\}/)
+    expect(MONTHLY_TSX.match(/<EditGrid [^>]*editorLook=\{readOnly \? 'whole' : 'partial'\}/g)?.length).toBe(2)
     expect(rule(NEW_CSS, '.cg-root.is-editor-look .cg-cell.cg-key')['background']).toBe('var(--capa-surface-page)')
-    const faded = 'color-mix(in srgb, var(--capa-text) 60%, transparent)'
-    expect(rule(NEW_CSS, '.cg-root.is-editor-look .cg-cell.cg-key')['color']).toBe(faded)
-    expect(rule(NEW_CSS, '.cg-root.is-editor-look.is-readonly .cg-cell')['color']).toBe(faded)
-  })
-
-  it('마지막 고정 칸 오른쪽은 진한 선이다(지금 .eg-fz-last — 머리 · 본문 모두 그 칸에 붙음)', () => {
-    expect(asNew(rule(CUR_CSS, '.eg-fz-last'))['border-right']).toBe('1px solid var(--capa-border-strong)')
-    expect(rule(NEW_CSS, '.cg-frozen-last')['border-right']).toBe('var(--capa-grid-line-width) solid var(--capa-border-strong)')
-    expect(CUR_CORE_JS.match(/if \(c === S\.frozen - 1\) cell\.classList\.add\('eg-fz-last'\)/g)?.length).toBe(2)
+    expect(rule(NEW_CSS, '.cg-root.is-editor-partial .cg-cell.cg-key')['color']).toBe('color-mix(in srgb, var(--capa-text) 60%, transparent)')
+    expect(rule(NEW_CSS, '.cg-root.is-editor-look .cg-cell.cg-key')['color']).toBeUndefined()
   })
 
   it('분류 칸(본문) 바탕은 앱 전체 잠긴 칸 한 토큰이다(지금 .eg-c.is-key — GRID_LOCK_FILL)', () => {

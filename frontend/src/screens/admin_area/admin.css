@@ -531,11 +531,15 @@
 .adm-editor tbody tr:last-child td {
   border-bottom: 0;
 }
-/* 고칠 수 없는 칸 글은 60% — 지금 st.data_editor disabled 칸(glide 「faded」 — 글자색 60%). */
+/* 고칠 수 없는 칸 — 칸만 잠긴 갈래(지금 column_config disabled 칸)는 glide 처럼 글 60%(「faded」), 표 전체가 잠긴 갈래(지금
+   disabled=True — 열람 등급)는 흐리지 않는다. */
 .adm-editor tbody td[data-locked] {
   padding: 0 8px;
   color: color-mix(in srgb, var(--capa-text) 60%, transparent);
   white-space: nowrap;
+}
+.adm-editor[data-readonly] tbody td[data-locked] {
+  color: var(--capa-text);
 }
 .adm-editor tbody tr[data-picked] td {
   background: var(--capa-surface-subtle);

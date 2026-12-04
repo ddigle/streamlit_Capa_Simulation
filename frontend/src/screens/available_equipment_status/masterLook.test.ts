@@ -88,15 +88,15 @@ describe('설비 마스터 표 꼴 — 지금 그리드와 같음', () => {
     expect(rule(CUR_CELLS_CSS, '.emg-c.is-locked .emg-cb')['cursor']).toBe('not-allowed')
   })
 
-  it('st.data_editor 짝 작은 편집표(기존 보유대수 · 비가동 일정)는 glide 칸처럼 페이지 바탕이고 고칠 수 없는 칸 글은 60% 다', () => {
-    // 지금 두 표는 st.data_editor(_selectable_editor · 고칠 수 없는 등급은 locked_editor disabled=True).
+  it('st.data_editor 짝 작은 편집표(기존 보유대수 · 비가동 일정)는 glide 칸처럼 페이지 바탕이고, 잠긴 칸(표 전체 잠김)은 흐리지 않는다', () => {
+    // 지금 두 표는 st.data_editor(_selectable_editor · 고칠 수 없는 등급은 locked_editor disabled=True — glide 는 표 전체가 잠기면
+    // 칸을 흐리지 않는다: 열람 장면 기존 보유대수 칸 글 24,24,27).
     expect(CUR_WORKSPACE_PY).toMatch(/def _selectable_editor\(/)
-    expect(CUR_WORKSPACE_PY).toMatch(/disabled=True,/)
-    const faded = 'color-mix(in srgb, var(--capa-text) 60%, transparent)'
+    expect(CUR_WORKSPACE_PY).toMatch(/def locked_editor\([\s\S]*?disabled=True,/)
     expect(rule(MASTER_CSS, '.eqm-small-table .eq-grid-table td')['background']).toBe('var(--capa-surface-page)')
-    expect(rule(MASTER_CSS, '.eqm-small-table .eq-grid-table td[data-locked]')['color']).toBe(faded)
+    expect(rule(MASTER_CSS, '.eqm-small-table .eq-grid-table td[data-locked]')['color']).toBe('var(--capa-text)')
     expect(rule(TABLES_CSS, '.eq-dt-scroll')['background']).toBe('var(--st-background-color, var(--capa-surface-page))')
-    expect(rule(TABLES_CSS, '.eq-dt-table td[data-locked]')['color']).toBe(faded)
+    expect(rule(TABLES_CSS, '.eq-dt-table td[data-locked]')['color']).toBe('var(--capa-text)')
     // 바뀐 줄 칠은 페이지 바탕 규칙보다 앞선다(tr 이 하나 더).
     expect(rule(MASTER_CSS, '.eqm-small-table tr[data-changed] td')['background']).toBe('var(--st-yellow-background-color)')
   })

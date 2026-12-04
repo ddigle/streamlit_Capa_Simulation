@@ -800,12 +800,13 @@
   font-size: inherit;
   font-weight: 400;
 }
-/* 기존 보유대수 작은 편집표(지금 st.data_editor) 칸 바탕은 페이지 바탕(glide 칸 247,248,250), 고칠 수 없는 칸 글은 60%(glide faded). */
+/* 기존 보유대수 작은 편집표(지금 st.data_editor) 칸 바탕은 페이지 바탕(glide 칸 247,248,250). 잠긴 칸은 표 전체가 잠긴 때(열람 등급 —
+   지금 locked_editor disabled=True)뿐이라 glide 처럼 흐리지 않는다(열람 장면 칸 글 24,24,27). */
 .eqm-small-table .eq-grid-table td {
   background: var(--capa-surface-page);
 }
 .eqm-small-table .eq-grid-table td[data-locked] {
-  color: color-mix(in srgb, var(--capa-text) 60%, transparent);
+  color: var(--capa-text);
 }
 .eqm-small-table tr[data-changed] td {
   background: var(--st-yellow-background-color);

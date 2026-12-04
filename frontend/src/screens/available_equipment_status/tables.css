@@ -96,9 +96,9 @@
   border-color: var(--capa-accent);
   outline: none;
 }
-/* 고칠 수 없는 칸 글은 60% — 지금 glide disabled 칸(「faded」 — 글자색 60%). */
+/* 잠긴 칸은 표 전체가 잠긴 때(열람 등급 · 낡은 세션 — 지금 disabled=True)뿐이라 glide 처럼 흐리지 않는다(열람 장면 칸 글 24,24,27). */
 .eq-dt-table td[data-locked] {
-  color: color-mix(in srgb, var(--capa-text) 60%, transparent);
+  color: var(--capa-text);
 }
 .eq-dt-table tr[data-new] td {
   background: var(--st-secondary-background-color, var(--capa-surface));

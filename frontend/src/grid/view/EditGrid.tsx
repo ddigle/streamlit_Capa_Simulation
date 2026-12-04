@@ -77,9 +77,10 @@ export interface EditGridProps {
   widthHost?: string
   /**
    * 지금 앱에서 st.data_editor 인 표(Preference 입력 비가동 · HOME 설정 월별 표)의 칸 칠 — glide 칸처럼 분류 칸도 페이지 바탕(칠
-   * 없음)이고, 고칠 수 없는 칸(분류 칸 · 읽기 전용 표의 모든 칸)은 글을 60% 로 흐린다(glide faded). 없으면 범용 편집 그리드 꼴.
+   * 없음)이다. 'partial' 은 지금 disabled=[분류 칸] 갈래 — glide 는 그 칸 글을 60% 로 흐린다(faded). 'whole' 은 disabled=True 갈래 —
+   * 표 전체가 잠기면 glide 는 흐리지 않는다(열람 장면 화소). 없으면 범용 편집 그리드 꼴.
    */
-  editorLook?: boolean
+  editorLook?: 'partial' | 'whole'
 }
 
 // 화면 끝까지 맞춘 높이의 아래 여백 · 최소 높이 — 지금 그리드 EG_BOTTOM_GAP · EG_MIN_HEIGHT.
@@ -1373,7 +1374,7 @@ export function EditGrid(props: EditGridProps) {
   const undoOn = !readOnly && (Boolean(status?.counts.undo) || Boolean(sender?.hasPendingEdits()))
   const redoOn = !readOnly && Boolean(status?.counts.redo)
   const body = (
-    <div className={`cg-root${readOnly ? ' is-readonly' : ''}${props.editorLook ? ' is-editor-look' : ''}`}>
+    <div className={`cg-root${readOnly ? ' is-readonly' : ''}${props.editorLook ? ` is-editor-look is-editor-${props.editorLook}` : ''}`}>
       {toolbarOn ? (
         <GridToolbar
           texts={texts}

@@ -194,7 +194,7 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
         </output>
       ) : null}
       {loaded ? (
-        <EditGrid store={loaded.store} sender={loaded.sender} readOnly={Boolean(locked) || !editable} label={parts.text} height={420} keyWidth={200} valueWidth={76} editorLook />
+        <EditGrid store={loaded.store} sender={loaded.sender} readOnly={Boolean(locked) || !editable} label={parts.text} height={420} keyWidth={200} valueWidth={76} editorLook={locked ? 'whole' : 'partial'} />
       ) : null}
       <details className="eq-history" data-key="equipment_manual_downtime_history">
         <summary>{historyLabel}</summary>

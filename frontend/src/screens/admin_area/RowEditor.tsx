@@ -63,7 +63,7 @@ export function RowEditor(props: {
     setPicked([])
   }
   return (
-    <div className="adm-editor" data-key={props.name}>
+    <div className="adm-editor" data-key={props.name} data-readonly={props.readOnly || undefined}>
       {props.dynamic && !props.readOnly ? (
         <div className="adm-editor-tools">
           <button type="button" className="adm-tool" aria-label="줄 더하기" title="줄 더하기" onClick={add}>

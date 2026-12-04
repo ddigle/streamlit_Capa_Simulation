@@ -136,8 +136,11 @@ describe('편집 표 부품', () => {
     // 보내기 장치가 없으면 읽기 전용과 같다 — 표지는 editorLook 일 때만.
     expect(plain.container.querySelector('.cg-root')?.className).toBe('cg-root is-readonly')
     plain.unmount()
-    const look = render(<EditGrid store={store} readOnly label="데모 표" height={200} editorLook />)
-    expect(look.container.querySelector('.cg-root')?.className).toBe('cg-root is-readonly is-editor-look')
+    const look = render(<EditGrid store={store} readOnly label="데모 표" height={200} editorLook="whole" />)
+    expect(look.container.querySelector('.cg-root')?.className).toBe('cg-root is-readonly is-editor-look is-editor-whole')
+    look.unmount()
+    const part = render(<EditGrid store={store} label="데모 표" height={200} editorLook="partial" />)
+    expect(part.container.querySelector('.cg-root')?.className).toBe('cg-root is-readonly is-editor-look is-editor-partial')
   })
 
   it('마지막 고정 칸(머리 · 본문)에 고정 칸 끝 표지를 단다 — 지금 eg-fz-last', () => {
