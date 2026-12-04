@@ -8297,7 +8297,8 @@
   }
  ],
  "covered": {
-  "available_equipment_status@Summary/card": "Summary 사이드바 카드 자료(공정 선택지 · 필터 · 기간). 지금 앱 공정 고르기는 공용 공정 팝업(components.process_field.render_process_filter — 위젯이 아니라 팝업 문맥 글)이라 AppTest 지문 뜨기 밖이다. 공정 표시명은 같은 표시명 규칙으로 짓는 process.table(공정별 내역 — 보이는 글 견줌)이, 공정으로 좁히기는 서버 시험 test_web_available_equipment::test_a_filter_narrows_the_weekly_count 가 본다",
+  "available_equipment_status@Summary/card": "Summary 사이드바 카드 자료(필터 · 기간 · 기간 범위 끝). 지금 앱 공정 고르기는 조회 조건 패널 공용 공정 칸(components.process_field.render_process_filter — 위젯이 아니라 팝업 문맥 글)이라 AppTest 지문 뜨기 밖이다(새 서버 @Summary/process 줄). 공정 표시명은 같은 표시명 규칙으로 짓는 process.table(공정별 내역 — 보이는 글 견줌)이, 공정으로 좁히기는 서버 시험 test_web_available_equipment::test_a_filter_narrows_the_weekly_count 가 본다",
+  "available_equipment_status@Summary/process": "조회 조건 공용 공정 줄(지금 render_process_filter — 위젯이 아니라 공용 값 칸 · 팝업 문맥 글이라 AppTest 지문 뜨기 밖). 글 · 강조 · 출처 · 없는 공정 아이콘은 서버 시험 test_web_available_equipment::test_the_process_is_the_shared_condition_field 가, 두 앱 칸 글은 9차 브라우저 장면(w9-p-aes proc0)이 본다",
   "required_shortening/cumulative": "누적 진척 띠 · 설정 팝업 자료. 합성 표본은 기록이 없어 띠는 React 가 박은 글(기록 없음 · 최종 목표 미지정 — parts.test.tsx)뿐이고, 기록 · 목표 쓰기와 다시 읽기는 서버 시험(test_web_required_shortening::test_records_and_the_goal_check_what_was_seen)과 브라우저 점검(browse_check — 654일 · 26-W26 목표 저장 뒤 띠)이 지킨다",
   "required_shortening/board.table": "보드 안 table · imminent.table 과 같은 객체를 따로 실은 덩이(shortening_view board_view). 등록표는 React 가 그리는 board 안 자리(required_shortening/board.table · board.imminent 의 pick)를 견준다(F9). 보드의 남은 칸 — 보드 제목 · 카드 차례 고르기 글 · 기한 임박 문턱(30 · 365)과 상자 이름(「기한 임박 n대 — …」 — 지금 앱은 펼침 이름표라 지문 뜨기 밖)이고 브라우저 점검(rs-shortening browse_check imminent)이 본다",
   "required_shortening/board.imminent": "board.table 과 같은 까닭 — React 는 board 안 imminent.table 을 그린다(F9)",
@@ -8345,6 +8346,8 @@
   "available_equipment_status@Summary/main.filters": "걸린 거름 표지의 단계 전환 몫(화면이 묶음 표지 끝에 잇는다) — 첫 화면은 빈 목록 · 서버 시험 test_web_equipment_explore 가 지킴",
   "available_equipment_status@Summary/transition.empty": "단계 전환 빈 결과 한 줄(고정 글) — 서버 시험 test_web_equipment_explore 가 지킴",
   "available_equipment_status@Summary/lifecycle.empty": "빈 결과 한 줄(고정 글) — 서버 시험 test_web_equipment_main 이 지킴",
-  "available_equipment_status@Summary/inactive.empty": "빈 결과 한 줄(고정 글 둘) — 서버 시험 test_web_equipment_main 이 지킴"
+  "available_equipment_status@Summary/inactive.empty": "빈 결과 한 줄(고정 글 둘) — 서버 시험 test_web_equipment_main 이 지킴",
+  "available_equipment_status@Summary/picker": "공용 공정 판 글(고정 — 지금 process_field 판 글, 산출 결과 판과 같은 글)",
+  "available_equipment_status@Summary/first_data": "첫 데이터 안내(저장본 없는 빈 설비 DB 에서만 — 합성 표본에는 서지 않음, 단추 · 건수 줄 글은 서버 시험 test_web_equipment_first_data 가 페이지 상수와 맞댐)"
  }
 }
