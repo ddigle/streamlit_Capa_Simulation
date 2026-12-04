@@ -3,11 +3,11 @@
  "scope": "가용설비 현황 471항목 전부(_shared 는 다른 갈래 몫)",
  "summary": {
   "다른 화면": 92,
-  "통과": 138,
+  "통과": 144,
   "장치": 91,
   "손으로": 42,
   "장면": 91,
-  "부분": 11,
+  "부분": 5,
   "코드": 7,
   "해당 없음": 2
  },
@@ -743,11 +743,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글",
+   "evidence": "브라우저 글 · 브라우저 두 앱(worklog react-trial/w10-aes/out/imp81a.json 새 앱 · worklog react-trial/w10-aes/out/imp81d.json 지금 앱, 그림 scratchpad react-trial/w10-aes/scn-imp81a/imp81-saved-new.png · scratchpad react-trial/w10-aes/scn-imp81d/imp81-saved-cur.png, 도구 worklog react-trial/w10-aes/tools/aeq10.py --scene imp81, 빈 DB = w9-p-aes emptydb) · vitest loadLatest.test(성공 · 안내는 칸 없음)",
    "id": "test_e2e_equipment_import::test_an_edited_count_turns_the_template_row_into_a_saved_revision",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 1/2 섬 · 없음: 공통 대장 r1 · 9차 p-aes: 빈 설비 DB 첫 저장 길은 9차가 지금처럼 세움(서버 test_the_first_save_from_the_empty_draft_writes_the_first_revision — 빈 편집본에서 첫 리비전) · 양식 줄 고침 → 「공통 대장 r1」 결과 글 두 앱 장면은 이 판에서 세우지 못함",
+   "verdict": "통과",
+   "note": "10차 aes 두 앱 장면(빈 합성 설비 DB) — 설비 마스터 첫 데이터 상자 「엑셀·CSV로 한꺼번에」 → 등록할 표 「기존 보유대수」 에 양식 줄(Wafer_Sorter_P878 · 전체 · 집계 근거 기록)의 대수만 12 → 17 로 고쳐 붙여 「변경 미리보기」(두 앱 「기존 보유대수 · 바뀔 행 1행 · 신규 1건 · 기존 대체 0건」) → 「편집본에 넣기」 → 오른쪽 칸 「저장 전 변경」 리비전 저장 → 두 앱 「설비 데이터를 저장했습니다 — 공통 대장 r1.」. 10차가 성공 결과 줄을 지금 render_flash(D3)처럼 알림창으로만 옮김(전 새 앱은 저장 구획 단추 아래에도 섰음) · 앞 판 메모: 부분 — 1/2 섬 · 없음: 공통 대장 r1 · 9차 p-aes: 빈 설비 DB 첫 저장 길은 9차가 지금처럼 세움(서버 test_the_first_save_from_the_empty_draft_writes_the_first_revision — 빈 편집본에서 첫 리비전) · 양식 줄 고침 → 「공통 대장 r1」 결과 글 두 앱 장면은 이 판에서 세우지 못함",
    "sentence": "한 칸만 고치면 그 행은 사용자의 것이 되어 저장이 끝까지 간다."
   },
   {
@@ -918,7 +918,7 @@
    "id": "test_equipment_bulk_delete_page::test_one_step_undo_takes_table_steps_first_and_the_bulk_delete_under_them",
    "confidence": "중",
    "verdict": "부분",
-   "note": "부분 — 3/6 섬 · 없음: 삭제 뒤, 되돌림: 메모1 고침 · 9차 p-aes: 표 조작 → 일괄 삭제 → 표 조작 → 되돌리기 차례 두 앱 장면은 이 판에서 세우지 못함(서버 · vitest 근거 그대로)",
+   "note": "부분 — 3/6 섬 · 없음: 삭제 뒤, 되돌림: 메모1 고침 · 9차 p-aes: 표 조작 → 일괄 삭제 → 표 조작 → 되돌리기 차례 두 앱 장면은 이 판에서 세우지 못함(서버 · vitest 근거 그대로) · 10차 aes: 지금 앱 비가동 일정 표가 st.data_editor(glide 캔버스)라 줄 고르기 · 일괄 삭제 손짓을 이 판에서 짓지 못해 장면 없음(새 앱 비가동 표는 grid-local DowntimeTable 몫 — 서버 · vitest 근거 그대로)",
    "sentence": "표 조작 → 일괄 삭제 → 표 조작 뒤 — 일괄 삭제가 그 앞 표 단계를 비워 삭제가 맨 위이고, 그 뒤 쌓인 표 조작부터 되돌린 다음 삭제를 되살린다. 그 앞 고침은 값이 남고 되돌리지 않는다."
   },
   {
@@ -1085,11 +1085,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(worklog react-trial/w7-aeq-rest/out/a6-replace.json 두 앱, 도구 worklog react-trial/w7-aeq-rest/tools/aeq7.py replace) · 서버 시험 tests/test_web_equipment_tables.py::test_a_csv_review_replaces_and_a_future_open_downtime_sets_the_history_period",
+   "evidence": "브라우저(worklog react-trial/w7-aeq-rest/out/a6-replace.json 두 앱, 도구 worklog react-trial/w7-aeq-rest/tools/aeq7.py replace) · 서버 시험 tests/test_web_equipment_tables.py::test_a_csv_review_replaces_and_a_future_open_downtime_sets_the_history_period · 브라우저 두 앱(worklog react-trial/w10-aes/out/hist119a.json 새 앱 · worklog react-trial/w10-aes/out/hist119b.json 지금 앱, 그림 scratchpad react-trial/w10-aes/scn-hist119a/hist119-new.png, 도구 worklog react-trial/w10-aes/tools/aeq10.py --scene hist119, 변형 worklog react-trial/w10-aes/tools/variant10.py futureopen)",
    "id": "test_equipment_data_workspace::test_csv_review_and_future_open_downtime_history",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 이력 기간 몫은 서버 시험뿐(7차 반박 D8 — 장면을 세운 결과로만 처분: 남은 몫은 열린 앞날 비가동만 있는 저장본 장면). 설비 마스터 CSV(그 호기 한 줄) 미리보기가 그 줄을 Import구분 「대체」 로 싣고, 열린(종료일 없는) 앞날 비가동만 있는 저장본의 「저장 이력」 비가동 일정 기간 기본값이 그 시작일에서 선다(끝 ≥ 시작 — 지금 _render_history 와 같은 셈, equipment_units 리비전 창구 period.default). 「대체」 몫은 두 앱 장면(있는 호기 한 줄을 설비 마스터로 붙여 미리보기 — 두 앱 「신규 0건 · 기존 대체 1건」, 새 앱 표 Import구분 「대체」). 이력 기간 몫은 합성 표본에 앞선 비가동이 많아 기본 기간 시작이 그 날이 되지 않아 서버 시험 근거(브라우저 장면 없음) · 9차 p-aes: 「비가동 일정 기간」 칸은 9차에 지금 범위 날짜 판으로 옮김(앞날 열린 비가동만 있는 저장본 장면은 합성 변형 표본이 없어 이 판에서 세우지 못함)",
+   "verdict": "통과",
+   "note": "10차 aes 남은 몫(이력 기간)을 두 앱 장면으로 — 합성 변형 사본(「운영 일정」 비가동 일정을 앞날 열린 한 줄 — 오늘 + 60일 시작 · 종료일 없음 — 만 남겨 r4 저장)에서 오른쪽 칸 「저장 이력」 → 「조회 조건」 의 「비가동 일정 기간」 기본값이 두 앱 모두 「27.02.03 → 27.02.03」(그 시작일 · 끝 ≥ 시작). 「대체」 몫은 7차 장면 그대로 · 앞 판 메모: 부분 — 이력 기간 몫은 서버 시험뿐(7차 반박 D8 — 장면을 세운 결과로만 처분: 남은 몫은 열린 앞날 비가동만 있는 저장본 장면). 설비 마스터 CSV(그 호기 한 줄) 미리보기가 그 줄을 Import구분 「대체」 로 싣고, 열린(종료일 없는) 앞날 비가동만 있는 저장본의 「저장 이력」 비가동 일정 기간 기본값이 그 시작일에서 선다(끝 ≥ 시작 — 지금 _render_history 와 같은 셈, equipment_units 리비전 창구 period.default). 「대체」 몫은 두 앱 장면(있는 호기 한 줄을 설비 마스터로 붙여 미리보기 — 두 앱 「신규 0건 · 기존 대체 1건」, 새 앱 표 Import구분 「대체」). 이력 기간 몫은 합성 표본에 앞선 비가동이 많아 기본 기간 시작이 그 날이 되지 않아 서버 시험 근거(브라우저 장면 없음) · 9차 p-aes: 「비가동 일정 기간」 칸은 9차에 지금 범위 날짜 판으로 옮김(앞날 열린 비가동만 있는 저장본 장면은 합성 변형 표본이 없어 이 판에서 세우지 못함)",
    "sentence": "(csv review and future open downtime history)"
   },
   {
@@ -1220,11 +1220,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저(worklog react-trial/w7-aeq-rest/out/a4-inactive.json 두 앱 · 상자 꼴 worklog react-trial/w7-aeq-rest/out/a6-inactive.json · 좁은 창 어둠 worklog react-trial/w7-aeq-rest/out/a5-inactive-nd.json · 전 worklog react-trial/w7-aeq-rest/out/base-inactive.json, 도구 worklog react-trial/w7-aeq-rest/tools/aeq7.py inactive · scene_prep.py inactive) · 서버 시험 tests/test_web_equipment_tables.py::test_a_unit_put_on_an_inactive_floor_is_warned_with_its_name_as_typed · tests/test_web_space_overlay.py::test_a_unit_someone_else_deleted_is_named_like_the_page · test_an_edit_only_of_a_unit_someone_else_deleted_names_it_like_the_page",
+   "evidence": "브라우저(worklog react-trial/w7-aeq-rest/out/a4-inactive.json 두 앱 · 상자 꼴 worklog react-trial/w7-aeq-rest/out/a6-inactive.json · 좁은 창 어둠 worklog react-trial/w7-aeq-rest/out/a5-inactive-nd.json · 전 worklog react-trial/w7-aeq-rest/out/base-inactive.json, 도구 worklog react-trial/w7-aeq-rest/tools/aeq7.py inactive · scene_prep.py inactive) · 서버 시험 tests/test_web_equipment_tables.py::test_a_unit_put_on_an_inactive_floor_is_warned_with_its_name_as_typed · tests/test_web_space_overlay.py::test_a_unit_someone_else_deleted_is_named_like_the_page · test_an_edit_only_of_a_unit_someone_else_deleted_names_it_like_the_page · 브라우저 두 앱(worklog react-trial/w10-aes/out/star1.json 지금 앱 · worklog react-trial/w10-aes/out/star4.json 새 앱(곧바로 다시 열기) · worklog react-trial/w10-aes/out/star3.json 새 앱(칸 고침 · 불러오기 뒤 알림 없음), 그림 scratchpad react-trial/w10-aes/scn-star1 · scratchpad react-trial/w10-aes/scn-star4, 도구 worklog react-trial/w10-aes/tools/aeq10.py --scene star134 --assume, 변형 worklog react-trial/w10-aes/tools/variant10.py starassume)",
    "id": "test_equipment_data_workspace::test_the_inactive_floor_warning_and_dropped_notice_keep_the_stars_of_unit_names",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 버림 알림 몫은 서버 시험뿐(7차 반박 D8 — 남은 몫은 남의 저장이 지운 별표 호기를 다시 세움 버림 알림 장면). 비활성 층(C5 6F NOT_LINE)에 새 호기 「DA*31*R」 을 넣으면 두 앱 모두 머리 줄 아래 경고(아이콘 block) 「비활성 층으로 옮긴 호기 1대 — 저장은 되지만 Space 목록·도면에서 숨습니다(C5 6F 생산라인 아님): DA*31*R」(별표 그대로 — 지금 앱은 마크다운 막음 뒤 보이는 글, 새 앱은 맨 글). 전: 새 앱에 그 경고가 없었다 — 7차에서 머리 재료 marks.inactive 로 지음. 남의 저장으로 다시 세운 버림 알림의 빠진 호기 이름은 서버 시험 근거(브라우저 장면 없음 — 다시 세움 길이 「빠진 호기 1대(EQ-01)의 편집은 뺐습니다」 를 싣는 test_web_space_overlay 두 시험 + 그 길이 쓰는 plain_text(discarded_notice) 가 「DA*31*R」 별표를 그대로 두는 시험) · 9차 p-aes: 남의 저장이 지운 별표 호기를 다시 세움 버림 알림 장면은 이 판에서 세우지 못함",
+   "verdict": "통과",
+   "note": "10차 aes 남은 몫(버림 알림)을 두 앱 두 세션 장면으로 — 합성 변형 사본(「운영 일정」 호기 하나를 「DA*31*R」 로 · 「E2E가정B」 복제): 탭 A(가정 「E2E가정B」)가 DA*31*R X좌표를 고친 채(가정 배치 편집, 저장 안 함) 탭 B(「운영 일정」)가 그 호기를 지우고 리비전 저장 → A 의 다시 세움 알림 「다른 사용자가 공통 대장 r5를 저장해, 이 화면에서 저장하지 않은 설비 편집(설비 마스터·Space 배치)을 버리고 최신 저장본으로 다시 열었습니다. 저장하지 않은 가정 배치 편집 가운데 그 사이 공통 대장에서 빠진 호기 1대(DA*31*R)의 편집은 뺐습니다.」 글이 두 앱 같음(별표 그대로 · 기울임 요소 0). 다른 점(물음 거리 — 판정 밖): 지금 앱은 A 의 다음 회차(오른쪽 칸 누름)에 다시 세우고, 새 앱은 A 가 화면을 다시 열 때(HOME → 화면 탭) EQ-05 로 세움 — 칸 고침 · 불러오기로는 다시 세우지 않음 · 앞 판 메모: 부분 — 버림 알림 몫은 서버 시험뿐(7차 반박 D8 — 남은 몫은 남의 저장이 지운 별표 호기를 다시 세움 버림 알림 장면). 비활성 층(C5 6F NOT_LINE)에 새 호기 「DA*31*R」 을 넣으면 두 앱 모두 머리 줄 아래 경고(아이콘 block) 「비활성 층으로 옮긴 호기 1대 — 저장은 되지만 Space 목록·도면에서 숨습니다(C5 6F 생산라인 아님): DA*31*R」(별표 그대로 — 지금 앱은 마크다운 막음 뒤 보이는 글, 새 앱은 맨 글). 전: 새 앱에 그 경고가 없었다 — 7차에서 머리 재료 marks.inactive 로 지음. 남의 저장으로 다시 세운 버림 알림의 빠진 호기 이름은 서버 시험 근거(브라우저 장면 없음 — 다시 세움 길이 「빠진 호기 1대(EQ-01)의 편집은 뺐습니다」 를 싣는 test_web_space_overlay 두 시험 + 그 길이 쓰는 plain_text(discarded_notice) 가 「DA*31*R」 별표를 그대로 두는 시험) · 9차 p-aes: 남의 저장이 지운 별표 호기를 다시 세움 버림 알림 장면은 이 판에서 세우지 못함",
    "sentence": "설비명 「DA*31*R」 의 별표 짝이 비활성 층 경고·다시 세움 알림(마크다운)에서 기울임이 되어 「DA31R」 로 보였다 — 물결표만 막았다(2026-10-27 E2E). 서비스가 지은 경고는 글 통째로, 이름 목록은 이름마다 구두점을 막는다."
   },
   {
@@ -1998,7 +1998,7 @@
    "id": "test_equipment_master_tab::test_undo_that_changes_the_downtime_table_keeps_its_unapplied_edits",
    "confidence": "중",
    "verdict": "부분",
-   "note": "부분 — 1/2 섬 · 없음: 점검 · 9차 p-aes: 되살린 비가동 줄 · 적용 전 편집 두 앱 장면은 이 판에서 세우지 못함",
+   "note": "부분 — 1/2 섬 · 없음: 점검 · 9차 p-aes: 되살린 비가동 줄 · 적용 전 편집 두 앱 장면은 이 판에서 세우지 못함 · 10차 aes: 지금 앱 비가동 일정 표(glide 캔버스) 적용 전 칸 고침을 이 판에서 짓지 못해 장면 없음(새 앱 비가동 표는 grid-local 몫)",
    "sentence": "「한 단계 되돌리기」 가 비가동 일정 표를 바꾸면(지운 새 호기의 비가동을 되살림) 그 표의 적용 전 편집이 말없이 사라졌다(X1 — 바탕부터, 편집표를 새로 세우며 버림). 적용 전 편집을 먼저 편집본에 넣고 되돌린다 — 되살린 줄과 고친 칸이 함께 남는다."
   },
   {
@@ -2102,11 +2102,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글",
+   "evidence": "브라우저 글 · 브라우저 두 앱(worklog react-trial/w10-aes/out/assume0.json 새 앱 · worklog react-trial/w10-aes/out/assume2.json 지금 앱 Alarm 판, 그림 scratchpad react-trial/w10-aes/scn-assume0 · scratchpad react-trial/w10-aes/scn-assume2, 도구 worklog react-trial/w10-aes/tools/aeq10.py --scene assume, 변형 worklog react-trial/w10-aes/tools/variant10.py assume)",
    "id": "test_equipment_master_tab_new_unit::test_an_assumption_tab_save_publishes_what_it_spreads_to_the_official",
    "confidence": "하",
-   "verdict": "부분",
-   "note": "부분 — 1/2 섬 · 없음: EQ-09 · 9차 p-aes: 가정 설비 시나리오 탭 저장 → 공식 새 리비전 · vN 장면은 이 판에서 세우지 못함",
+   "verdict": "통과",
+   "note": "10차 aes 두 앱 장면 — 합성 변형 사본(공식 발행 일정에서 「E2E가정B」 복제, 낡지 않음)을 사이드바 팝업으로 불러와 오른쪽 칸 「새 호기」 에 설비명 DEMO-W10-NEW1 · 공정소분류 AVI → 「호기 추가」(두 앱 「DEMO-W10-NEW1을 표 맨 위에 넣었습니다 …」) → 리비전 저장 → 결과 알림 「설비 데이터를 저장했습니다 — 공식 v4 지정 · 다른 설비 시나리오 3개에 호기 1대. 공통 대장 r4 · 「E2E가정B」 r2. 함께 넣음: 「운영 일정」 r4(호기 1대), 「셋업 가속안」 r4(호기 1대), 「반입 지연 대비안」 r6(호기 1대).」 두 앱 같음(체크 없이 공식 새 리비전 · vN) · 앞 판 메모: 부분 — 1/2 섬 · 없음: EQ-09 · 9차 p-aes: 가정 설비 시나리오 탭 저장 → 공식 새 리비전 · vN 장면은 이 판에서 세우지 못함",
    "sentence": "가정 설비 시나리오 세션의 탭 저장 — 「새 호기」 칸에서 넣은 호기는 공식 설비 시나리오에 새 리비전을 만들고 체크 없이 공식 vN 을 내며 결과 알림이 그것을 적는다(저장소 기본값 그대로 — 검수표 11/02 equip-13)."
   },
   {
@@ -2255,11 +2255,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저",
+   "evidence": "브라우저 · 브라우저 두 앱(worklog react-trial/w10-aes/out/tilde0.json 새 앱 · worklog react-trial/w10-aes/out/tilde2.json · worklog react-trial/w10-aes/out/tilde4.json 지금 앱, 그림 scratchpad react-trial/w10-aes/scn-tilde0 · scratchpad react-trial/w10-aes/scn-tilde2, 도구 worklog react-trial/w10-aes/tools/aeq10.py --scene tilde, 변형 worklog react-trial/w10-aes/tools/variant10.py tilde)",
    "id": "test_equipment_master_tab_scenarios::test_a_tilde_scenario_name_keeps_its_tildes_in_every_markdown_spot_of_the_tab",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "4차 반박 고침 B1 — 탭 맨 위 설비 시나리오 알약이 없고 「저장 전 변경」 은 0건이면 서지 않음을 두 앱 머리 없는 Chrome 으로 확인(worklog w4-fx4/out/b1b2.json — 새 앱 머리 줄 「설비 마스터 · 기존 보유대수 · 비가동 일정」 만). 물결표 이름(E2E~가정~A) 장면은 합성 표본에 없어 서지 않음(새 서버 글은 맨 글이라 막기 글자 없음) · 9차 p-aes: 물결표 이름 시나리오 장면은 합성 표본에 없어 이 판에서 세우지 못함",
+   "verdict": "통과",
+   "note": "10차 aes 두 앱 장면 — 합성 변형 사본(「E2E~가정~A」 r1 복제 · 남이 r2 저장)에서 r1 을 불러오면 「일정 잠김」 풍선 「「E2E~가정~A」 r2가 더 새롭습니다 — …」 · 「배치 잠김」 풍선 · 비가동 일정 「선택 ▾」 의 잠긴 「선택 행 삭제」 풍선 「지금 보는 r1은 「E2E~가정~A」 최신이 아니라 지울 수 없습니다 — …」 · 오른쪽 칸 저장 이력 머리 「「E2E~가정~A」 의 일정 리비전」 이 두 앱 같고 물결표 그대로(취소선 요소 0). 탭 맨 위 알약 없음은 4차 그대로. 관찰: 두 앱 모두 알림 「「E2E\\~가정\\~A」 최신 r2 있음」 에 역빗금이 보임(지금 앱 그대로) · 앞 판 메모: 4차 반박 고침 B1 — 탭 맨 위 설비 시나리오 알약이 없고 「저장 전 변경」 은 0건이면 서지 않음을 두 앱 머리 없는 Chrome 으로 확인(worklog w4-fx4/out/b1b2.json — 새 앱 머리 줄 「설비 마스터 · 기존 보유대수 · 비가동 일정」 만). 물결표 이름(E2E~가정~A) 장면은 합성 표본에 없어 서지 않음(새 서버 글은 맨 글이라 막기 글자 없음) · 9차 p-aes: 물결표 이름 시나리오 장면은 합성 표본에 없어 이 판에서 세우지 못함",
    "sentence": "설비 시나리오 이름 「E2E~가정~A」 — 낡은 세션 경고·비가동 「선택 행 삭제」 풍선·저장 이력 머리가 물결표를 `\\~` 로 막아 취소선(「E2E<del>가정</del>A」)이 되지 않는다. 탭 맨 위 설비 시나리오 알약은 사이드바 줄 · 머리 띠와 같은 값이라 두지 않는다(2026-11-09 상단 띠 재고)."
   },
   {
@@ -3173,11 +3173,11 @@
   },
   {
    "owner": "available_equipment_status",
-   "evidence": "브라우저 글",
+   "evidence": "브라우저 글 · 브라우저 두 앱(worklog react-trial/w10-aes/out/fold0.json 전 · worklog react-trial/w10-aes/out/fold1.json 새 앱 뒤 · 빈 DB worklog react-trial/w10-aes/out/imp81a.json(지금 앱 fold) · worklog react-trial/w10-aes/out/fold2e.json(새 앱), 그림 scratchpad react-trial/w10-aes/scn-fold0 · scratchpad react-trial/w10-aes/scn-imp81a/fold-after-new-cur.png, 도구 worklog react-trial/w10-aes/tools/aeq10.py --scene fold [--empty]) · vitest masterFold.test",
    "id": "test_equipment_side_panel::test_the_splitter_names_the_open_panel_and_unfolds_when_the_table_opens_one",
    "confidence": "중",
-   "verdict": "부분",
-   "note": "부분 — 3/4 섬 · 없음: .st-key-page_tabs_strip · 9차 p-aes: 접힌 오른쪽 칸 · 설비명 누름으로 펴짐 두 앱 장면은 이 판에서 세우지 못함",
+   "verdict": "통과",
+   "note": "10차 aes 두 앱 장면 — 오른쪽 칸을 접으면 지금 칸 이름(「호기 상세」)을 단 펴기 단추가 서고, 불러오기 · 칸 묶음 바꿈(다시 그리기)은 펴지 않으며 표에서 설비명을 누르면 펴지고 그 호기 상세가 섬(두 앱), 빈 설비 DB 첫 화면 「+ 새 호기」 도 펴고 「새 호기」 칸(두 앱). 10차가 접기 · 펴기 단추 꼴을 지금 splitter(「›」 · 펴기 단추 73.5×27)로 맞춤. 「.st-key-page_tabs_strip」 은 Streamlit 화면 탭 줄 선택자라 새 앱에 없음(뜻은 같은 거동) · 앞 판 메모: 부분 — 3/4 섬 · 없음: .st-key-page_tabs_strip · 9차 p-aes: 접힌 오른쪽 칸 · 설비명 누름으로 펴짐 두 앱 장면은 이 판에서 세우지 못함",
    "sentence": "칸막이 data — 떠 있는 단추에 쓸 지금 칸 이름, 한계(CSS 와 같은 수), 줄·오른쪽 칸 key, 화면 탭 줄 선택자. 표에서 설비명을 누르거나(`open`) 첫 화면 「+ 새 호기」(`new`)로 오른쪽 칸을 연 회차에만 `reveal` 이 오른다 — 접혀 있으면 편다(누른 것이 보이게). 다시 그리기·고르기 바꿈은 올리지 않는다."
   },
   {
