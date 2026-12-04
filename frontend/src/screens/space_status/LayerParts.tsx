@@ -167,6 +167,8 @@ export function FabLayerSummary(props: { layer: ScreenLayer }) {
       {virtuals ? (
         // 열림은 펼침이 쥔다 — 색 기준을 바꾸거나 층을 열어 이 줄이 걷히면 · 다른 화면에 다녀오면 접힌다(지금 키 단 st.expander).
         <StExpander label={virtuals.label} testId="capa-space-layer-virtuals">
+          {/* 지금 펼침 안 표 앞 띄움(toolbar_clearance 24px) — 자리 높이를 지금과 같게. */}
+          <div className="capa-table-room" aria-hidden="true" />
           <LayerTable table={virtuals.table} label={virtuals.label} />
         </StExpander>
       ) : null}

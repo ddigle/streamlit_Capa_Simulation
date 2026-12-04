@@ -116,11 +116,14 @@ export function UnsavedPanel(props: {
           )}
           {summary.changes && summary.changesLabel ? (
             <StExpander label={summary.changesLabel} open={changesOpen} onToggle={setChangesOpen}>
+              {/* 지금 펼침 안 표 앞 띄움(toolbar_clearance 24px). */}
+              <div className="capa-table-room" aria-hidden="true" />
               <RowsTable rows={summary.changes} />
             </StExpander>
           ) : null}
           {summary.names && summary.namesLabel ? (
             <StExpander label={summary.namesLabel} open={namesOpen} onToggle={setNamesOpen}>
+              <div className="capa-table-room" aria-hidden="true" />
               <RowsTable rows={summary.names} />
             </StExpander>
           ) : null}

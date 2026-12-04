@@ -379,8 +379,15 @@
 }
 /* 펼침 상자 테두리 · 머리 꼴은 공용 .capa-exp · .capa-exp-head(styles/screens.css — 지금 st.expander 잰 값: 머리 33px · 안쪽 3.5 10.5 · 왼쪽
    14px 세모 · 라벨 31.5px 자리 · sm 글, 두 앱 장면 w10-space probe 「비활성 층 n개」 · 「도면에 자리가 없는 추가 호기 n대」). */
+/* 펼친 상자(지금 st.expander 열림 — 두 앱 장면 w10-space expcss): 머리 바탕 = 둘째 바탕색 50%(밝게 rgb(251, 252, 253) — #FFFFFF 반을
+   #F7F8FA 위에) · 위 두 모서리만 둥긂, 몸통은 위 1px 가름줄 · 안쪽 1rem 사방. 첫 칸은 가름줄 + 1rem 아래다. */
+.st-widgets .capa-exp[data-open] > .capa-exp-head {
+  border-radius: var(--st-base-radius) var(--st-base-radius) 0 0;
+  background: color-mix(in srgb, var(--st-secondary-background-color) 50%, transparent);
+}
 .st-widgets .st-expander-body {
-  padding: 0 10.5px 10.5px;
+  padding: 1rem;
+  border-top: 1px solid var(--st-border-color);
 }
 .st-widgets .st-bordered {
   display: flex;

@@ -261,6 +261,8 @@ export function FloorList(props: {
           {data.inactive && data.inactiveLabel ? (
             // 열림은 펼침이 쥔다 — 층을 열거나 「사용 편집」 을 켜 이 표가 걷히면 · 다른 화면에 다녀오면 접힌다(지금 키 단 st.expander).
             <StExpander label={data.inactiveLabel} testId="capa-space-floor-inactive">
+              {/* 표 도구 막대 띄움 — 막대가 바로 위 펼침 머리를 덮지 않게(지금 toolbar_clearance 24px). */}
+              <div className="capa-table-room" aria-hidden="true" />
               <FloorTableView table={data.inactive} onOpen={props.onOpen} testId="capa-space-floor-table-inactive" />
             </StExpander>
           ) : null}
