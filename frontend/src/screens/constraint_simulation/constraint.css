@@ -485,14 +485,6 @@
 .cs-sheet-months {
   min-width: 0;
 }
-.cs-sheet-bar {
-  height: var(--capa-scrollbar-height);
-  overflow-x: auto;
-  overflow-y: hidden;
-}
-.cs-sheet-bar > div {
-  height: 1px;
-}
 .cs-sheet-scroll {
   overflow-x: auto;
   overflow-y: hidden;

@@ -46,6 +46,7 @@ import {
 } from './widgets.tsx'
 import { useDraftMarkText } from '../../state/draftSource.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
+import { HScrollbar } from '../../ui/HScrollbar.tsx'
 
 const SCREEN = 'constraint_simulation'
 const TITLE = '제약 시뮬레이션'
@@ -190,12 +191,7 @@ function SheetCanvas(props: {
 }) {
   const { frame } = props
   const scroll = useRef<HTMLDivElement>(null)
-  const bar = useRef<HTMLDivElement>(null)
   const width = frame.months.length * frame.month_width
-  // 위 가로 스크롤바와 달 칸 상자를 맞물린다(지금 horizontal_scrollbar — 상자 자체 막대는 숨김).
-  const sync = (from: HTMLDivElement | null, to: HTMLDivElement | null) => {
-    if (from && to && to.scrollLeft !== from.scrollLeft) to.scrollLeft = from.scrollLeft
-  }
   return (
     <div
       className="cs-sheet"
@@ -211,10 +207,9 @@ function SheetCanvas(props: {
         <PlotlyFigure figure={props.labels} label={`${frame.title} 라벨`} />
       </div>
       <div className="cs-sheet-months">
-        <div className="cs-sheet-bar" ref={bar} onScroll={() => sync(bar.current, scroll.current)}>
-          <div style={{ width }} />
-        </div>
-        <div className="cs-sheet-scroll" ref={scroll} onScroll={() => sync(scroll.current, bar.current)}>
+        {/* 위 손수 가로 막대(지금 horizontal_scrollbar — ui/HScrollbar), 달 칸 상자 자체 막대는 숨김. */}
+        <HScrollbar target={scroll} dataKey="constraint_sheet_scrollbar" />
+        <div className="cs-sheet-scroll" ref={scroll}>
           <div style={{ width }}>
             <PlotlyFigure figure={props.months} label={frame.title} onPress={props.onPress} />
           </div>
