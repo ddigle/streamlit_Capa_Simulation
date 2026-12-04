@@ -122,7 +122,7 @@ export function ProcessPicker(props: {
     const top = tiles[0]?.offsetTop
     return top === undefined ? 1 : Math.max(tiles.filter((tile) => tile.offsetTop === top).length, 1)
   }
-  const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onKey = (event: KeyboardEvent<HTMLDialogElement>) => {
     if (event.nativeEvent.isComposing) return
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault()
@@ -162,6 +162,10 @@ export function ProcessPicker(props: {
       }}
       onClose={props.onClose}
       {...MODAL_PROPS}
+      onKeyDown={(event) => {
+        onKey(event)
+        MODAL_PROPS.onKeyDown(event)
+      }}
     >
       <header className="capa-dialog-head calc-picker-title">
         <h2>
@@ -172,7 +176,7 @@ export function ProcessPicker(props: {
           <Icon name="close" />
         </button>
       </header>
-      <div className="calc-picker-body" onKeyDown={onKey}>
+      <div className="calc-picker-body">
         <div className="calc-picker-head">
           <span className="calc-picker-count" aria-live="polite">
             {single ? countText(texts.count, 0, options.length) : countText(texts.count, draft.length, options.length)}
@@ -209,14 +213,15 @@ export function ProcessPicker(props: {
             {texts.apply}
           </button>
         </div>
+        {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 지금 판(process_field.js)의 타일 판 listbox — 방향키로 옮기는 단추 타일 */}
         <div ref={grid} className="calc-picker-grid" role="listbox" aria-label={texts.title} aria-multiselectable={!single}>
           {shown.map((item) => {
             const on = draft.includes(item.option)
             return (
-              <button
+              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 지금 판 타일(button role=option · aria-selected)
+              <button role="option"
                 key={item.option}
                 type="button"
-                role="option"
                 className="calc-picker-tile"
                 data-index={item.index}
                 aria-selected={on}
