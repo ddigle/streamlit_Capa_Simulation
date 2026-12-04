@@ -662,3 +662,41 @@
   color: inherit;
 }
 
+
+/* ---------------------------------------------------------------- 표 도구 줄 — 지금 잰 치수(1440 창, B4 내려받기 자리)
+   지금 줄은 가로 칸 gap medium(28px) — 구획 글 · 구획 칩 칸 · 비가동 기준 · ④ 보기 · 제품별 소요대수 · 내려받기 칸(남는 폭 · 오른쪽).
+   넘치면 내려받기 칸째 다음 줄 오른쪽 끝(1440 창은 넘침 — 표 위 383 ↔ 새 앱 328 이던 것). 칩 사이 3.5px(st.pills gap 0.25rem),
+   고르기 단추 안 여백 3.5px 14px · 줄 높이 1.6, 고르기 · 칩 → 뜻 ⓘ 19.2px(칸 gap small 7px + 빈 캡션 ⓘ 자리 12.2px), 스위치 → 글 3px,
+   글 → ⓘ 5.3px, 내려받기 단추는 아이콘 → 글 7px · 글 → 꺾쇠 1.8px · 오른쪽 7.1px(지금 st.popover 단추 100.5px). */
+.pcd-tools {
+  column-gap: 28px;
+}
+.pcd-tools .pcd-pills {
+  gap: 3.5px;
+}
+.pcd-tools .pcd-cell {
+  gap: 7px;
+}
+.pcd-tools .pcd-cell > .pcd-help {
+  margin-left: 12.2px;
+}
+.pcd-tools .pcd-segment {
+  padding: 3.5px 14px;
+  line-height: 1.6;
+}
+.pcd-tools .pcd-toggle {
+  gap: 3px;
+}
+.pcd-tools .pcd-toggle-wrap {
+  gap: 5.3px;
+}
+.pcd-menu > .pcd-secondary {
+  gap: 0;
+  padding-right: 6.1px;
+}
+.pcd-menu > .pcd-secondary > .capa-icon:first-child {
+  margin-right: 7px;
+}
+.pcd-menu > .pcd-secondary > .capa-icon:last-child {
+  margin-left: 1.8px;
+}
