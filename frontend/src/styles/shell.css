@@ -1568,9 +1568,9 @@ a.capa-button {
 .capa-dialog::backdrop {
   background: var(--capa-nav-shadow);
 }
+/* 머리는 몸과 함께 굴러간다(지금 st.dialog — 두 앱 잰 값: Qual 마감 계산기 팝업을 굴리면 지금 머리는 창 위로 올라가고, 붙은 머리면 굴려
+   머리 밑으로 들어간 표의 도구 막대가 머리 위에 그려졌다 — 10차 반박 B4. stlike 팝업 머리도 붙지 않는다). */
 .capa-dialog-head {
-  position: sticky;
-  top: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
