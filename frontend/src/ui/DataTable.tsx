@@ -19,7 +19,7 @@ import { barFill, columnShares, glideAutoPx, glideSampleRows, INDEX_COLUMN, inde
 
 export const VIRTUAL_FROM = 200
 const ROW_PX = 31 // 지금 Streamlit 표 줄 높이(샘플 관측 약 31px — static_capa 표 높이 시험)
-const HEADER_PX = 35
+const HEADER_PX = 32 // 지금 glide 머리 줄(칸 선 포함 — 두 앱 그림 잰 값)
 // Streamlit 칸 폭 기준(small 75 · medium 200 · large 400px) — 남는 표 폭은 칸마다 같은 몫으로 더한다(glide grow — columnShares).
 const WIDTH_PX = { small: 75, medium: 200, large: 400 } as const
 /** 칸 기준 폭 — 잰 자동 폭이 있으면 그것, 다음은 수 폭(px), 없으면 Streamlit 칸 갈래 폭. */

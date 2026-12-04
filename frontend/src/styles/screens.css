@@ -504,7 +504,8 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
   position: sticky;
   top: 0;
   z-index: 1;
-  height: 35px;
+  /* 머리 줄 — 지금 glide 머리 32px(칸 선 포함 — 두 앱 그림 잰 값: Static Capa 경고 표 머리 선 269 → 301, 줄 31). */
+  height: 32px;
   padding: 0;
   background: var(--st-dataframe-header-background-color);
   border-bottom: var(--capa-bar-outline-width) solid var(--st-dataframe-border-color);
