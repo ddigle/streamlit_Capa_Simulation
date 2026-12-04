@@ -62,6 +62,9 @@ export default function StandardTarget() {
   const data = view.data
   const queryClient = useQueryClient()
   const [exceptionsOpen, setExceptionsOpen] = useScreenValue(SCREEN, 'exceptions.open', false)
+  // 「예외 처리 공정」 펼침은 이 화면이 숨거나(다른 화면 — <Activity hidden>) 걷히면 접힌다 — 지금 앱은 키 없는 st.expander 라 다른
+  // 화면에 다녀오면 새로 서 접힌 채다(두 앱 장면 w9-fx9 trip-a — 키를 단 VOC 글 · 필요 단축 · 공정 상세 펼침은 지금 앱도 남음).
+  useEffect(() => () => setExceptionsOpen(false), [setExceptionsOpen])
   const [dialog, setDialog] = useState<'paste' | 'clear' | null>(null)
   const [templateName, setTemplateName] = useState('')
   const [busy, setBusy] = useState(false)
