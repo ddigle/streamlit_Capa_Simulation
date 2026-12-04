@@ -1,14 +1,17 @@
 // Purpose: Preference — 입력 비가동(공정 × 생산월 대수).
-// 지금 manual_downtime_tab 과 같은 꼴: 제목 줄(제목 · 공용 버전 줄 · 풍선) → 저장 줄
-// (저장자 · 메모 · 「입력 비가동 저장」 · 「되돌리기」) → 편집 표 → 저장 이력(펼침). 칸 고침은 편집 표 바닥(EditGrid)이 서버
-// 편집본(결정 7 — 번호 뒤 초안)으로 보내고, 저장은 그 편집본의 보이는 칸을 버전 대조로 쓴다. 가정 설비 시나리오면 잠근다.
+// 지금 manual_downtime_tab 과 같은 꼴: 제목 줄(제목 · 곁 ⓘ 풍선 · 바로 뒤 공용 버전 줄) → (잠김이면 자물쇠 표지) → 테두리 상자[저장 줄
+// (「입력 비가동 저장」 · 「되돌리기」 · 저장자 · 변경 메모 — 라벨 없이 칸 안 자리 글) → 알림 칸 → 편집 표] → 저장 이력(테두리 펼침).
+// 칸 고침은 편집 표 바닥(EditGrid)이 서버 편집본(결정 7 — 번호 뒤 초안)으로 보내고, 저장은 그 편집본의 보이는 칸을 버전 대조로 쓴다.
+// 가정 설비 시나리오면 잠근다(지금처럼 상자는 남고 단추 · 칸이 잠김). 「되돌리기」 는 초안이 있을 때만 선다(가정 AE8 — 초안 수명).
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { ApiError } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 import type { TableBlock } from '../../api/types.ts'
 import { EditGrid, GridServerError, GridStore, OpSender, discardDraft, draftTransport, type DraftState } from '../../grid/index.ts'
-import { Help } from '../../ui/controls.tsx'
+import { Box, Expander, Help } from '../../ui/controls.tsx'
+import { Icon } from '../../ui/Icon.tsx'
+import { StButton, TextInput } from '../../ui/stlike/stlike.tsx'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { block, periodQuery, saveManual, SCREEN, send, type ViewData } from './api.ts'
 import { HeadingValue, headingParts } from './controls.tsx'
@@ -37,13 +40,17 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
   const caption = block<{ items: string[] }>(data, `${P}/downtime.caption`)?.items[0] ?? null
   const history = block<TableBlock>(data, `${P}/history.table`)
   const historyLabel = block<{ items: string[] }>(data, `${P}/history.label`)?.items[0] ?? TEXT.history
-  const placeholder = block<Record<string, string>>(data, `${SCREEN}/texts`)?.note_placeholder ?? ''
+  const texts = block<Record<string, string>>(data, `${SCREEN}/texts`)
+  const placeholder = texts?.note_placeholder ?? ''
+  const savedByPlaceholder = texts?.saved_by_placeholder ?? TEXT.savedBy
+  const lockedMark = texts?.manual_locked_mark ?? ''
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [flash, setFlash] = useState<Flash | null>(null)
   const [savedBy, setSavedBy] = useState('')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [opening, setOpening] = useState(0)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const period = source.period ? `${source.period[0]}-${source.period[1]}` : ''
 
   // 편집본 열기 — 처음 · 조회기간이 바뀔 때 · 저장 뒤(새 버전). 같은 사람 · 탭이면 서버가 같은 번호 · 같은 초안을 준다.
@@ -121,25 +128,29 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
   const editable = block<Record<string, boolean>>(data, `${SCREEN}/grades`)?.manual_downtime ?? true
   const parts = headingParts(heading)
   const noCells = meta?.no_cells ?? null
+  // 잠김 표지 — 자리에는 자물쇠 한 마디, 까닭은 풍선(지금 st.caption(":material/lock: 입력 비가동 잠김", help=까닭)).
+  const lockMark = locked ? (
+    <p className="capa-caption eq-lock-mark" data-key="equipment_manual_downtime_locked">
+      <Icon name="lock" />
+      <span>{lockedMark}</span>
+      <Help text={locked} />
+    </p>
+  ) : null
   if (noCells) {
     // 지금 화면 갈래 — 제목 · 잠금 표지 뒤 평문 한 줄이고, 남은 초안이 있으면 버릴 「되돌리기」 만 선다(점 · 칩이 말하는 칸을 이
     // 화면에서 지울 길).
     return (
       <div className="eq-preference" data-testid="equipment-preference">
         <HeadingValue title={parts.text} icon={parts.icon} value={caption} help={meta?.help ?? null} />
-        {locked ? (
-          <p className="capa-caption" title={locked}>
-            {locked}
-          </p>
-        ) : null}
+        {lockMark}
         <p className="capa-caption eqg-caption" data-key="equipment_manual_downtime_no_cells">
           <span>{noCells.text}</span>
           <Help text={noCells.help} />
         </p>
         {dirty && editable ? (
-          <button type="button" className="capa-button" title={meta?.revert_help} onClick={() => void revert()} data-testid="equipment_manual_downtime_revert">
+          <StButton icon="undo" help={meta?.revert_help} testId="equipment_manual_downtime_revert" onClick={() => void revert()}>
             {TEXT.manualRevert}
-          </button>
+          </StButton>
         ) : null}
         {flash ? (
           <output className="eq-flash" data-kind={flash.kind}>
@@ -149,61 +160,59 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
       </div>
     )
   }
+  const table = loaded ? (
+    <EditGrid store={loaded.store} sender={loaded.sender} readOnly={Boolean(locked) || !editable} label={parts.text} height={420} keyWidth={200} valueWidth={76} editorLook={locked ? 'whole' : 'partial'} />
+  ) : null
+  const notice = flash ? (
+    <output className="eq-flash" data-kind={flash.kind}>
+      {flash.text}
+    </output>
+  ) : null
   return (
     <div className="eq-preference" data-testid="equipment-preference">
       <HeadingValue title={parts.text} icon={parts.icon} value={caption} help={meta?.help ?? null} />
-      {!editable ? null : locked ? (
-        <p className="capa-caption" title={locked}>
-          {locked}
-        </p>
+      {lockMark}
+      {editable ? (
+        // 지금 폼이 두르던 테두리 상자 — 저장 줄 · 알림 칸 · 표가 한 상자다(st.container(border=True)).
+        <Box className="eq-pref-box" dataKey="equipment_manual_downtime_box">
+          <div className="eq-pref-row" data-key="equipment_manual_downtime_save_row">
+            <StButton kind="primary" icon="save" help={locked ?? meta?.save_help} disabled={!loaded || busy || Boolean(locked)} testId="equipment_manual_downtime_save" onClick={() => void save()}>
+              {TEXT.manualSave}
+            </StButton>
+            {dirty ? (
+              <StButton icon="undo" help={meta?.revert_help} testId="equipment_manual_downtime_revert" onClick={() => void revert()}>
+                {TEXT.manualRevert}
+              </StButton>
+            ) : null}
+            <span className="eq-pref-field" data-testid="equipment_manual_downtime_saved_by">
+              <TextInput label={TEXT.savedBy} labelHidden placeholder={savedByPlaceholder} value={savedBy} onChange={setSavedBy} disabled={Boolean(locked)} />
+            </span>
+            <span className="eq-pref-field" data-testid="equipment_manual_downtime_note">
+              <TextInput label={TEXT.note} labelHidden placeholder={placeholder} value={note} onChange={setNote} disabled={Boolean(locked)} />
+            </span>
+          </div>
+          {notice}
+          {table}
+        </Box>
       ) : (
-        <div className="eq-save-row" data-key="equipment_manual_downtime_save_row">
-          <label className="eq-input">
-            <span className="eq-field-label">{TEXT.savedBy}</span>
-            <input value={savedBy} onChange={(event) => setSavedBy(event.currentTarget.value)} data-testid="equipment_manual_downtime_saved_by" />
-          </label>
-          <label className="eq-input eq-input-wide">
-            <span className="eq-field-label">{TEXT.note}</span>
-            <input
-              value={note}
-              placeholder={placeholder}
-              onChange={(event) => setNote(event.currentTarget.value)}
-              data-testid="equipment_manual_downtime_note"
-            />
-          </label>
-          <button
-            type="button"
-            className="capa-button capa-button-primary"
-            title={meta?.save_help}
-            disabled={!loaded || busy}
-            onClick={() => void save()}
-            data-testid="equipment_manual_downtime_save"
-          >
-            {TEXT.manualSave}
-          </button>
-          {dirty ? (
-            <button type="button" className="capa-button" title={meta?.revert_help} onClick={() => void revert()} data-testid="equipment_manual_downtime_revert">
-              {TEXT.manualRevert}
-            </button>
-          ) : null}
-        </div>
+        <>
+          {notice}
+          {table}
+        </>
       )}
-      {flash ? (
-        <output className="eq-flash" data-kind={flash.kind}>
-          {flash.text}
-        </output>
-      ) : null}
-      {loaded ? (
-        <EditGrid store={loaded.store} sender={loaded.sender} readOnly={Boolean(locked) || !editable} label={parts.text} height={420} keyWidth={200} valueWidth={76} editorLook={locked ? 'whole' : 'partial'} />
-      ) : null}
-      <details className="eq-history" data-key="equipment_manual_downtime_history">
-        <summary>{historyLabel}</summary>
+      <Expander
+        label={historyLabel}
+        icon="history"
+        open={historyOpen}
+        onToggle={setHistoryOpen}
+        dataKey="equipment_manual_downtime_history"
+      >
         {history && history.rows.length ? (
           <DataTable screen={SCREEN} name="manual_history" table={history} label={historyLabel} />
         ) : (
           <p className="capa-caption">{TEXT.noHistory}</p>
         )}
-      </details>
+      </Expander>
     </div>
   )
 }

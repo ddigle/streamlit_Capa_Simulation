@@ -1148,9 +1148,19 @@ def screen_grades() -> dict[str, bool]:
 def screen_texts() -> dict[str, str]:
     """화면 글 가운데 지금 앱 상수인 긴 글(풍선 · 안내) — 글은 서버가 낸다(결정 4)."""
     from capa_simulation.components.equipment_explorer import MAIN_ROW_HELP
+    from capa_simulation.components.equipment_save_fields import SAVED_BY_PLACEHOLDER
     from capa_simulation.components.manual_downtime_tab import NOTE_PLACEHOLDER
 
-    return {"main_row_help": MAIN_ROW_HELP, "note_placeholder": NOTE_PLACEHOLDER}
+    return {
+        "main_row_help": MAIN_ROW_HELP,
+        "note_placeholder": NOTE_PLACEHOLDER,
+        "saved_by_placeholder": SAVED_BY_PLACEHOLDER,
+        # Preference 잠김 표지 — 지금 `render_manual_downtime_tab` 의 st.caption(「:material/lock: 입력 비가동 잠김」, help=까닭).
+        "manual_locked_mark": MANUAL_LOCKED_MARK,
+    }
+
+
+MANUAL_LOCKED_MARK: Final = "입력 비가동 잠김"
 
 
 def _blank(value: Any) -> bool:

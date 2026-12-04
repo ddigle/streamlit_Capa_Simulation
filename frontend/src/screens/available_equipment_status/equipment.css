@@ -283,14 +283,19 @@
   font-size: var(--st-heading-font-sizes-3);
   font-weight: 600;
 }
+/* 값 글은 제목 바로 뒤(지금 render_profile_heading — render_row_value place="after"), push 만 줄 오른쪽 끝. */
 .eq-heading-value {
-  margin-left: auto;
+  margin-left: 0;
   font-size: var(--st-font-sizes-sm);
   color: var(--capa-text-muted);
 }
 /* 「push」 값 글(지금 render_heading_value — VALUE_END_STYLE margin-left:auto)은 좁은 창에서도 줄 오른쪽 끝(아래 좁은 창 규칙보다 앞섬). */
 .eq-heading-value.eq-heading-push {
   margin-left: auto;
+}
+/* 제목 곁 ⓘ 뒤 틈 — 지금 st.markdown(help=) 제목은 ⓘ 뒤 7px 를 두고 값 글이 그 뒤 1rem 에 선다(Preference 잰 값 527 ↔ 521). */
+.eq-heading > .st-help {
+  margin-right: 7px;
 }
 .eq-filters {
   display: flex;
@@ -346,10 +351,31 @@
   gap: 0.75rem;
   min-width: 0;
 }
-/* 펼침 이름 — 지금 st.expander 이름(sm · 400). */
-.eq-history summary {
-  cursor: pointer;
-  font-weight: 400;
+/* Preference 테두리 상자 안 저장 줄 — 지금 st.container(horizontal, vertical_alignment="bottom", gap="small" = 1rem)이고 오른쪽 끝은 표
+   도구 막대 자리(table_toolbar.toolbar_room_css — TABLE_TOOLBAR_ROOM 120px)로 비운다. 두 글 칸은 라벨 줄 없이(접근성 이름만) 남은 폭을
+   나눠 쓴다(st.text_input 기본 stretch). */
+.eq-pref-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  padding-right: 120px;
+}
+.eq-pref-field {
+  flex: 1 1 0;
+  min-width: 8rem;
+}
+/* 지금 st.text_input 상자는 35px(두 앱 잰 값 — 저장 줄 높이 35). */
+.eq-pref-field .stl-input {
+  min-height: 35px;
+  height: 35px;
+}
+/* 잠김 표지 — 지금 st.caption(":material/lock: …", help=까닭): 아이콘 · 글 · ⓘ 한 줄. */
+.eq-lock-mark {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
 }
 
 /* Cut-off 팝업 — 지금 st.dialog(width="large") 폭 80rem · 창 위에서 3rem, 상자 제목(#### 꼴)은 한글 글꼴 0.75rem · 600 · 줄 높이 1.2(실측). */
