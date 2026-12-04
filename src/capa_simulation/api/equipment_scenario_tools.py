@@ -884,10 +884,13 @@ def publish(body: Mapping[str, Any]) -> dict[str, Any]:
     except BOOTSTRAP_ERRORS as error:
         raise _failed("지정하지 못했습니다", error) from error
     if expected_no and published.release_no == expected_no:
+        # 고른 리비전이 이미 지금 공식이라 저장소가 쓰지 않았다 — 새 발행처럼 알리지 않되
+        # 지금 `_written` 과 같은 성공 알림이다(꺼진 단추 판정을 지나 들어온 누름 — 지금
+        # test_equipment_scenario_publish_guard).
         return _written(
             [
                 _notice(
-                    "info",
+                    "success",
                     em.already_released_message(
                         scenario.scenario_name, revision, published.release_no
                     ),

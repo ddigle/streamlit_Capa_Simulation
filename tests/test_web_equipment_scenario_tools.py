@@ -325,6 +325,34 @@ def test_a_publish_after_someone_elses_release_is_refused_with_the_moved_words(w
     assert repository.latest_equipment_release().release_no == 3
 
 
+def test_a_press_that_gets_past_the_turned_off_button_still_says_nothing_was_published(
+    world: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """지금 test_equipment_scenario_publish_guard 같은 이름 시험의 장면 — 단추를 끄는 판정
+    (`already_official`)을 지나 켜진 단추로 들어온 누름이 지금 공식인 리비전에 닿아도 저장소는 쓰지
+    않고, 새 발행처럼 알리지 않고 이미 공식이라 새로 지정하지 않았다고 성공 알림 하나로 알린다."""
+    from capa_simulation.components import equipment_scenario_management as management
+
+    monkeypatch.setattr(management, "already_official", lambda *_args: False)
+    app, repository = world
+    official = _revision_id(repository, 2)
+    tools = _get(app, f"/equipment-scenarios/tools?scenario={OPERATIONS}&revision={official}")
+    publish = tools["revision"]["publish"]
+    assert publish["disabled"] is False
+    status, answer = _post(
+        app,
+        "/equipment-scenarios/publish",
+        {"scenario_id": OPERATIONS, "revision_id": official, "token": publish["token"]},
+    )
+    assert status == 200, answer
+    assert [(note["kind"], note["text"]) for note in answer["data"]["notices"]] == [
+        ("success", "「운영 일정」 r2는 이미 공식 v2입니다 — 새로 지정하지 않았습니다.")
+    ]
+    assert "refused" not in answer["data"] and not answer["data"].get("gone")
+    release = repository.latest_equipment_release()
+    assert release is not None and release.release_no == 2
+
+
 def test_writes_below_the_grade_are_refused_with_a_403_and_write_nothing(world: Any) -> None:
     from capa_simulation.auth import grades, request_context
 
