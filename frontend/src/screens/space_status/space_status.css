@@ -430,6 +430,16 @@
   opacity: 1;
   pointer-events: auto;
 }
+/* 좁은 창(390) — 찾기를 연 막대가 표 상자보다 넓어 왼쪽 창 밖으로 잘리지 않게 막대는 표 폭 안, 찾기 칸이 줄어든다. */
+.capa-space-tablebox .capa-table-tools {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.capa-space-tablebox .capa-table-search {
+  flex: 0 1 180px;
+  min-width: 64px;
+  width: auto;
+}
 .st-widgets .st-dataframe td[data-match] {
   background: color-mix(in srgb, var(--capa-status-warning) 18%, transparent);
 }
