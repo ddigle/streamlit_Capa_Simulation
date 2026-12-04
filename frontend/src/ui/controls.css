@@ -76,10 +76,21 @@
   border-color: var(--st-primary-color);
   outline: none;
 }
+/* 글자 수 — 지금 st.text_area 입력 안내 자리(두 앱 잼 expscene — VOC 답변 칸: 테두리 칸 안 오른 7.9 · 아래 3.5, 0.75rem, 글자색
+   6할). 칸 위에 겹쳐 줄 자리를 차지하지 않는다(앞 판은 칸 아래 한 줄을 늘 비워 VOC 글이 지금보다 18.7px 길었다). */
+.st-textarea-frame {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
 .st-count {
-  justify-self: end;
-  font-size: 12px;
-  color: var(--capa-text-muted);
+  position: absolute;
+  right: calc(0.5rem + 1px);
+  bottom: 0.25rem;
+  font-size: var(--st-font-sizes-two-sm);
+  line-height: normal;
+  color: color-mix(in srgb, var(--st-text-color) 60%, transparent);
+  pointer-events: none;
 }
 
 /* 고르기(st.selectbox) · 여럿 고르기(st.multiselect) — 단추 + 목록 칸. */

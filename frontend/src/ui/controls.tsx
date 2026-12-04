@@ -121,25 +121,27 @@ export function TextArea(props: {
   return (
     <div className="st-widget" data-key={props.dataKey}>
       <Label label={props.label} help={props.help} htmlFor={id} />
-      <textarea
-        id={id}
-        className="st-textarea"
-        value={props.value}
-        placeholder={props.placeholder}
-        maxLength={props.maxLength}
-        // 지금 st.text_area(height=N)는 N 이 위젯 칸 전체(라벨 줄 1.5rem · 그 아래 0.5rem · 테두리 칸) 높이라 테두리 칸은 N − 28px 로 선다
-        // (VOC 「내용」 height 140 → 테두리 칸 112 · 글 칸 110 — 두 앱 잼 w10 fieldprobe).
-        style={props.height ? { height: Math.max(props.height - TEXT_AREA_FRAME_PX, TEXT_AREA_MIN_PX) } : undefined}
-        onChange={(event) => props.onChange(event.currentTarget.value)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-      />
-      {/* 자리는 늘 두고 보이기만 바꾼다 — 초점이 빠질 때(옆 단추 누름) 줄이 움직여 누름이 빗나가지 않게. */}
-      {props.maxLength ? (
-        <span className="st-count" aria-hidden="true" style={focused ? undefined : { visibility: 'hidden' }}>
-          {props.value.length}/{props.maxLength}
-        </span>
-      ) : null}
+      {/* 글자 수는 글 상자 안 오른쪽 아래에 겹쳐 선다(지금 st.text_area 입력 안내 — 줄 자리를 차지하지 않음). */}
+      <div className="st-textarea-frame">
+        <textarea
+          id={id}
+          className="st-textarea"
+          value={props.value}
+          placeholder={props.placeholder}
+          maxLength={props.maxLength}
+          // 지금 st.text_area(height=N)는 N 이 위젯 칸 전체(라벨 줄 1.5rem · 그 아래 0.5rem · 테두리 칸) 높이라 테두리 칸은 N − 28px 로 선다
+          // (VOC 「내용」 height 140 → 테두리 칸 112 · 글 칸 110 — 두 앱 잼 w10 fieldprobe).
+          style={props.height ? { height: Math.max(props.height - TEXT_AREA_FRAME_PX, TEXT_AREA_MIN_PX) } : undefined}
+          onChange={(event) => props.onChange(event.currentTarget.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+        />
+        {props.maxLength ? (
+          <span className="st-count" aria-hidden="true" style={focused ? undefined : { visibility: 'hidden' }}>
+            {props.value.length}/{props.maxLength}
+          </span>
+        ) : null}
+      </div>
     </div>
   )
 }

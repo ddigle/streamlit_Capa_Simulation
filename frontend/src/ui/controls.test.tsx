@@ -74,7 +74,9 @@ describe('입력 부품', () => {
   it('글 칸 글자 수 — 초점이 있을 때만 보인다(지금 st.text_area)', () => {
     const view = render(<TextArea label="내용" value="가나" onChange={() => {}} maxLength={4000} dataKey="voc_body" />)
     const count = () => view.container.querySelector<HTMLElement>('.st-count')
-    // 자리는 늘 있고(초점이 빠질 때 줄이 움직이지 않게) 보이기만 바뀐다.
+    // 글 상자 안에 겹쳐 선다(지금 st.text_area 입력 안내 — 줄 자리 없음), 보이기만 바뀐다.
+    expect(count()?.parentElement?.className).toBe('st-textarea-frame')
+    expect(count()?.parentElement?.querySelector('textarea')).not.toBeNull()
     expect(count()?.style.visibility).toBe('hidden')
     fireEvent.focus(view.container.querySelector('textarea')!)
     expect(count()?.style.visibility).toBe('')
