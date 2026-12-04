@@ -1,0 +1,61 @@
+// Purpose: 시험 — 설비 마스터 오른쪽 칸 접기 · 펴기 단추가 지금 side_panel splitter.js 꼴(「›」 접기 · 접힌 동안 「<칸 이름>」 펴기 단추)과 같다.
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { rule } from './masterLook.test.ts'
+import { MasterFrame } from './MasterSide.tsx'
+
+const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
+const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
+const repoRoot = here.slice(0, here.lastIndexOf('/frontend/src/screens/available_equipment_status/'))
+const CUR_JS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/side_panel_assets/splitter.js`, 'utf8')
+const CUR_CSS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/side_panel_assets/splitter.css`, 'utf8')
+const MASTER_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/master.css`, 'utf8')
+
+afterEach(() => {
+  cleanup()
+  window.localStorage.clear()
+})
+
+function Frame() {
+  const [folded, setFolded] = useState(false)
+  return (
+    <MasterFrame left={<p>표</p>} sides={['호기 상세', '새 호기']} side="새 호기" onSide={() => {}} folded={folded} onFold={setFolded}>
+      <p>본문</p>
+    </MasterFrame>
+  )
+}
+
+describe('오른쪽 칸 접기 · 펴기 — 지금 splitter.js', () => {
+  it('편 동안 「›」 접기 단추, 누르면 접히고 지금 칸 이름을 단 펴기 단추가 선다(접힌 동안 본문 없음)', () => {
+    expect(CUR_JS).toContain("const toggle = el('button', 'ess-toggle', '›')")
+    expect(CUR_JS).toContain("S.rail.setAttribute('aria-label', '오른쪽 칸 펼치기 — ' + S.label)")
+    render(<Frame />)
+    const fold = screen.getByRole('button', { name: '오른쪽 칸 접기' })
+    expect(fold.textContent).toBe('›')
+    expect(fold.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(fold)
+    const rail = screen.getByRole('button', { name: '오른쪽 칸 펼치기 — 새 호기' })
+    expect(rail.textContent).toBe('새 호기')
+    expect(rail.getAttribute('title')).toBe('오른쪽 칸 펼치기')
+    expect(rail.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByText('본문')).toBeNull()
+    fireEvent.click(rail)
+    expect(screen.getByText('본문')).toBeTruthy()
+  })
+
+  it('단추 꼴은 지금 .ess-toggle · .ess-rail 값이다', () => {
+    const toggle = rule(CUR_CSS, '.ess-toggle')
+    const mine = rule(MASTER_CSS, '.eqm-fold')
+    for (const name of ['width', 'height', 'border-radius']) expect([name, mine[name]]).toEqual([name, toggle[name]])
+    expect(toggle['font']).toBe('700 16px/1 var(--ess-font)')
+    expect(mine['font']).toBe('700 16px/1 var(--capa-font-family)')
+    const rail = rule(CUR_CSS, '.ess-rail')
+    const mineRail = rule(MASTER_CSS, '.eqm-frame[data-folded] .eqm-rail')
+    for (const name of ['height', 'padding', 'white-space']) expect([name, mineRail[name]]).toEqual([name, rail[name]])
+    expect(rail['font']).toBe('600 13px/1 var(--ess-font)')
+    expect(mineRail['font']).toBe('600 13px/1 var(--capa-font-family)')
+    expect(rail['top']).toBe('-5px')
+    expect(mineRail['top']).toBe('8px')
+  })
+})

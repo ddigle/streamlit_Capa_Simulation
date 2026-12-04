@@ -4,7 +4,6 @@
 // 호기 · 저장 전 변경 · 저장 이력」 고르기, 그 뒤 본문(창 높이 안에서 스크롤 · 붙어 있음). 처음 폭은 옛 7:3 의 오른쪽(30% −
 // 28px)이고 360px · 40% 와 760px · 60% 사이로 잡는다(지금 SIDE_MIN · SIDE_MAX).
 import { useRef, useState, type ReactNode } from 'react'
-import { Icon } from '../../ui/Icon.tsx'
 import { Segmented } from '../../ui/stlike/stlike.tsx'
 import type { SideName } from './masterTypes.ts'
 
@@ -99,18 +98,19 @@ export function MasterFrame(props: {
           {!props.folded ? (
             <Segmented label="오른쪽 칸" labelHidden options={props.sides} value={props.side} onChange={props.onSide} name="equipment_master_side_v1" compact />
           ) : null}
+          {/* 지금 side_panel splitter.js — 편 동안 「›」 접기 단추(28×28), 접힌 동안 영역 오른쪽 위에 뜬 「<지금 칸 이름>」 펴기 단추(ess-rail). */}
           <button
             type="button"
-            className="eqm-fold"
-            title={props.folded ? `${props.side} 펴기` : '오른쪽 칸 접기'}
-            aria-label={props.folded ? `${props.side} 펴기` : '오른쪽 칸 접기'}
+            className={props.folded ? 'eqm-fold eqm-rail' : 'eqm-fold'}
+            title={props.folded ? '오른쪽 칸 펼치기' : '오른쪽 칸 접기'}
+            aria-label={props.folded ? `오른쪽 칸 펼치기 — ${props.side}` : '오른쪽 칸 접기'}
+            aria-expanded={!props.folded}
             onClick={() => {
               props.onFold(!props.folded)
               writeHeld({ width: widthRef.current, folded: !props.folded })
             }}
           >
-            <Icon name={props.folded ? 'left_panel_open' : 'right_panel_close'} />
-            {props.folded ? <span>{props.side}</span> : null}
+            {props.folded ? <span className="eqm-rail-label">{props.side}</span> : '›'}
           </button>
         </div>
         {!props.folded ? (

@@ -37,10 +37,13 @@
   padding: 14px 14px 14px 15.4px;
   border-left: var(--capa-bar-outline-width) solid var(--capa-border);
 }
+/* 접힘 — 지금 side_panel(접힌 칸 자리 0 · 경계선 걷음 · 왼쪽이 줄을 다 씀). 펴기 단추는 영역 오른쪽 위에 뜬다(아래 .eqm-rail). */
 .eqm-frame[data-folded] .eqm-right {
-  flex: 0 0 auto;
+  flex: 0 0 0;
+  width: 0;
   min-height: 0;
-  padding: 0.6rem;
+  padding: 0;
+  border-left: 0;
 }
 .eqm-splitter {
   position: absolute;
@@ -83,28 +86,50 @@
   min-height: 28px;
   font-size: calc(var(--st-base-font-size) * 0.875);
 }
+/* 접기 단추 — 지금 splitter.css .ess-toggle(28×28 · 「›」 700 16px/1 · 흐린 글 · 마우스 올림 강조색 선 · 글). */
 .eqm-fold {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 4px;
-  min-width: 28px;
+  justify-content: center;
+  width: 28px;
   height: 28px;
-  padding: 0 4px;
+  padding: 0;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: 8px;
   background: var(--capa-surface);
   color: var(--capa-text-muted);
-  font: inherit;
+  font: 700 16px/1 var(--capa-font-family);
   cursor: pointer;
 }
-.eqm-frame[data-folded] .eqm-side-top {
-  flex-direction: column;
+.eqm-fold:hover {
+  border-color: var(--capa-accent);
+  color: var(--capa-accent);
 }
-.eqm-frame[data-folded] .eqm-fold {
-  writing-mode: vertical-rl;
-  height: auto;
-  padding: 6px 0;
+/* 펴기 단추 — 지금 .ess-rail(높이 27 · 안 여백 0 10px · 600 13px/1 · 글색 · 칸 위 −5 · 오른쪽 −5 — 영역 안 여백 13 에서 8px). */
+.eqm-frame[data-folded] .eqm-rail {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 7;
+  width: auto;
+  height: 27px;
+  gap: 4px;
+  padding: 0 10px;
+  color: var(--capa-text);
+  font: 600 13px/1 var(--capa-font-family);
+  white-space: nowrap;
+}
+.eqm-frame[data-folded] .eqm-rail:hover {
+  color: var(--capa-text);
+}
+/* 접힌 동안 불러오기 줄 오른쪽 끝은 펴기 단추 자리(SIDE_REOPEN_RESERVE_PX 112)만큼 더 비우고 메뉴 「엑셀·CSV」 도 그만큼 왼쪽에 선다
+   (지금 --emd-tools-reserve · tools padding-right). */
+.eqm-frame[data-folded] .eql:not([data-lb='stack']):not([data-lb='tight']) .eql-bar {
+  padding-right: 221px;
+}
+.eqm-frame[data-folded] .eql-tools {
+  right: 112px;
 }
 .eqm-side-body {
   position: sticky;
