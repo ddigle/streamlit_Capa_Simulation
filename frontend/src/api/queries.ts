@@ -64,6 +64,9 @@ export function useShellStatus(source: Source) {
     // 리비전을 세우기 전 첫 상태는 이어 쓰기를 청한다 — 그 탭이 쥔 편집본의 리비전으로 선다(state/resume.ts).
     queryFn: () => getJson<ShellStatus>(`/shell/status${query(source, source.revision ? undefined : resumeQuery())}`),
     staleTime: RECHECK_MS,
+    // 리비전 · 조회기간을 바꿔 새 상태를 받는 동안 앞 상태를 둔다 — 사이드바 조회 조건 패널 · 머리 띠가 그 사이 사라졌다 서지 않게
+    // (지금 앱은 회차가 그 칸을 다시 그릴 때까지 앞 칸이 그 자리에 선다 — UI-PRF-03).
+    placeholderData: keepPreviousData,
   })
 }
 
