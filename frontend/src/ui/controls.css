@@ -285,11 +285,13 @@
   border-radius: var(--st-base-radius);
 }
 /* 펼침 상자 테두리 · 머리 꼴은 공용 .capa-exp · .capa-exp-head(styles/screens.css — 지금 st.expander 잰 값). */
+/* 본문 — 지금 st.expander 본문(stExpanderDetails) 안쪽 1rem 네 변(두 앱 잼 exprobe --open — VOC 글 · 공정 상세 「산출 근거」 · 필요 단축
+   「공정 진척 보드」 모두 14px, 머리 바로 아래 y 34). */
 .st-expander-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--capa-block-gap);
-  padding: 0 16px 16px;
+  padding: 1rem;
 }
 /* 접힌 상자 — 위 display 가 hidden 의 기본 꼴을 덮지 않게(지금 st.expander 는 접힌 채 본문을 보이지 않는다). */
 .st-expander-body[hidden] {

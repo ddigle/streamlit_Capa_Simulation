@@ -103,6 +103,20 @@ def test_both_palettes_reach_the_css_with_the_same_names() -> None:
             assert any(item.startswith(f"--capa-{export.kebab(name)}") for item in light), name
 
 
+def test_the_expander_hover_is_the_measured_value_in_both_themes() -> None:
+    # 펼침 상자 머리 마우스 올림 바탕은 Streamlit 이 테마에서 짓는 값(설정에 없음) — 잰 값 두 벌이 밝게 · 어둡게 칸에 같은 이름으로 선다.
+    css = export.render()["tokens.css"]
+    light = css.split(':root[data-theme="dark"]')[0]
+    dark = css.split(':root[data-theme="dark"]')[1]
+
+    assert export.EXPANDER_HOVER == {
+        "light": "rgba(150, 176, 202, 0.15)",
+        "dark": "rgba(172, 172, 185, 0.15)",
+    }
+    assert "--st-expander-hover-background-color: rgba(150, 176, 202, 0.15);" in light
+    assert "--st-expander-hover-background-color: rgba(172, 172, 185, 0.15);" in dark
+
+
 def test_every_theme_value_in_the_four_tables_is_declared() -> None:
     """설정의 테마 네 표 값(참 거짓 · 배열 포함)이 하나도 빠지지 않고 CSS 변수가 된다."""
     config = export.read_theme_config(export.CONFIG_FILE.read_text(encoding="utf-8"))

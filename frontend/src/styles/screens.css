@@ -205,6 +205,19 @@
   text-align: left;
   cursor: pointer;
   list-style: none;
+  transition:
+    border-radius 0.2s cubic-bezier(0.23, 1, 0.32, 1) 0.3s,
+    background-color 0.15s;
+}
+/* 마우스 올림 바탕 — 지금 st.expander 머리 잰 값(밝게 · 어둡게 두 벌, 0.15초 — 생성기 EXPANDER_HOVER). 펼친 머리는 아래 두 모서리가
+   각진다(지금 summary 8px 8px 0 0 — 0.3초 뒤 0.2초). */
+.capa-exp-head:hover {
+  background: var(--st-expander-hover-background-color);
+}
+.capa-exp-head[aria-expanded='true'],
+details[open] > .capa-exp-head {
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
 }
 .capa-exp-head::-webkit-details-marker {
   display: none;

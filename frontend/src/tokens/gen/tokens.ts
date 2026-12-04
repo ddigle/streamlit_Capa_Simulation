@@ -1,4 +1,4 @@
-// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 a052b7cc04543ae0
+// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_design_tokens.py · 값 지문 c77667efd46b1fc6
 export const TOKENS = {
   "palettes": {
     "light": {
@@ -576,6 +576,10 @@ export const TOKENS = {
       "main": "#1A1A1E",
       "sidebar": "#212127"
     }
+  },
+  "expanderHover": {
+    "light": "rgba(150, 176, 202, 0.15)",
+    "dark": "rgba(172, 172, 185, 0.15)"
   },
   "streamlitType": {
     "font": "\"Source Sans\", sans-serif",

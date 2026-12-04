@@ -20,7 +20,8 @@
 밝은 테마는 HSL 명도 15% 어둡게, 어두운 테마는 15% 밝게 해 글자색으로 쓴다(어느 파일에도 값이
 없다 — `tests/test_design_tokens.py` 의 같은 셈). 새 화면은 그 값을 `--st-<슬롯>-text-color`
 로 받는다. 단추 바탕은 바탕색 명도를 올린 값(`BUTTON_SURFACE_SHIFT` — 실측)이고
-`--st-button-background-color`(본문) · `--st-sidebar-button-background-color`(사이드바)로 받는다.
+`--st-button-background-color`(본문) · `--st-sidebar-button-background-color`(사이드바)로 받는다. 펼침 상자 머리 마우스 올림
+바탕(`EXPANDER_HOVER` — 실측)은 `--st-expander-hover-background-color` 다.
 
 생성물(`frontend/src/tokens/gen/` — 손대지 않음):
 
@@ -131,6 +132,14 @@ BADGE_SHIFT: Mapping[str, float] = {"light": -0.15, "dark": 0.15}
 # — 사이드바 바탕색 명도 +0.02 와 같다(밝게는 1 로 잘려 흰색).
 # → `--st-button-background-color` · `--st-sidebar-button-background-color`
 BUTTON_SURFACE_SHIFT: Mapping[str, float] = {"main": 0.03, "sidebar": 0.02}
+# 펼침 상자(st.expander) 머리 마우스 올림 바탕 — Streamlit 1.63 이 테마에서 짓는 값(설정에 없음). 머리 없는 Chrome 실측
+# (10차 type-ui exprobe — 공정 Capa 상세 「산출 근거」 · 필요 단축 「공정 진척 보드」 · VOC 글 머리, 올린 뒤 0.9초): 밝게
+# rgba(150, 176, 202, 0.15) · 어둡게 rgba(172, 172, 185, 0.15), 바탕 바뀜 0.15초. 바탕색이 바뀌면 다시 잰다.
+# → `--st-expander-hover-background-color`
+EXPANDER_HOVER: Mapping[str, str] = {
+    "light": "rgba(150, 176, 202, 0.15)",
+    "dark": "rgba(172, 172, 185, 0.15)",
+}
 # 단위를 붙이는 설정 키 — Streamlit 이 px 로 읽는 맨 수.
 CONFIG_PX_KEYS = frozenset({"baseFontSize"})
 
@@ -395,6 +404,7 @@ def collect() -> dict[str, Any]:
         "streamlit": {slot: streamlit[slot] for _path, slot, _prefix in THEME_TABLES},
         "badgeInk": badge_ink,
         "buttonSurface": button_surface,
+        "expanderHover": dict(EXPANDER_HOVER),
         "streamlitType": dict(STREAMLIT_TYPE),
         "streamlitSizes": dict(STREAMLIT_SIZES),
         "appType": dict(APP_TYPE),
@@ -491,6 +501,7 @@ def css_sections(payload: Mapping[str, Any]) -> dict[str, list[tuple[str, str]]]
         surface = payload["buttonSurface"][mode]
         pairs.append(("--st-button-background-color", surface["main"]))
         pairs.append(("--st-sidebar-button-background-color", surface["sidebar"]))
+        pairs.append(("--st-expander-hover-background-color", payload["expanderHover"][mode]))
         modes[mode] = pairs
     return {"constants": constants, "light": modes["light"], "dark": modes["dark"]}
 
