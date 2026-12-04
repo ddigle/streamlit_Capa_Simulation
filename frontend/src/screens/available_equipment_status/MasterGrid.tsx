@@ -21,8 +21,11 @@ import { nextSort, sortOrder, type ColSort } from '../../grid/core/equip/sort.ts
 import { Icon } from '../../ui/Icon.tsx'
 import { COLSET_KEY, DATE_PLACEHOLDER, DELETE_TIP, SCOPE_LABELS, type GridPayload, type MasterColumn, type MasterRow } from './masterTypes.ts'
 
-const ROW_PX = 30
-const VIEW_ROWS = 16
+// 줄 높이 34px · 머리 42px — 지금 grid.js ROW_H 34 · ensureVisible headH 42(cells.css .emg-row 34px · .emg-head 42px, 아래 선 포함).
+// 표 상자 높이 끝은 지금 .emg-box max-height min(70vh, 640px)(master.css) — 그 안에 많아야 VIEW_ROWS 줄이 보인다.
+export const ROW_PX = 34
+export const HEAD_PX = 42
+const VIEW_ROWS = Math.ceil(640 / ROW_PX)
 // 칸 폭 — 지금 equipment_master_grid_assets/grid.css 의 .emg-w-<칸 꼴>(서버 GridColumn.width 낱말 그대로) · 고르기 칸 .emg-w-chk ·
 // 목록에서 빼기 칸 .emg-w-rm. 표는 고정 칸 폭(table-layout fixed + colgroup)이라 글이 길어도 칸이 늘지 않는다(지금 flex: none).
 export const WIDTHS: Readonly<Record<string, number>> = { name: 150, short: 84, status: 84, date: 108, num: 76, text: 118, memo: 180 }
@@ -212,9 +215,10 @@ export function MasterGrid(props: {
       setCursor({ r, c: next < 0 ? -1 : (visible[next] ?? cursor.c) })
       const element = body.current
       if (element) {
+        // 지금 ensureVisible — 위로 벗어나면 그 줄이 맨 위, 아래로 벗어나면 머리 줄 아래 끝에 그 줄이 닿게.
         const top = r * ROW_PX
         if (top < element.scrollTop) element.scrollTop = top
-        if (top + ROW_PX > element.scrollTop + VIEW_ROWS * ROW_PX) element.scrollTop = top - (VIEW_ROWS - 1) * ROW_PX
+        else if (top + ROW_PX + HEAD_PX > element.scrollTop + element.clientHeight) element.scrollTop = top + ROW_PX + HEAD_PX - element.clientHeight
       }
       return
     }
@@ -340,7 +344,7 @@ export function MasterGrid(props: {
         onPaste={onPaste}
         data-testid="equipment_grid_table"
       >
-        <div className="eq-grid-scroll" ref={body} style={{ maxHeight: VIEW_ROWS * ROW_PX + 40 }} onScroll={(event: UIEvent<HTMLDivElement>) => setScroll(event.currentTarget.scrollTop)}>
+        <div className="eq-grid-scroll eqm-grid-scroll" ref={body} onScroll={(event: UIEvent<HTMLDivElement>) => setScroll(event.currentTarget.scrollTop)}>
           <table className="eq-grid-table eqm-grid-table" style={{ width: CHECK_W + (nameCol >= 0 ? width(nameCol) : 0) + visible.reduce((sum, k) => sum + width(k), 0) + REMOVE_W }}>
             <colgroup>
               <col style={{ width: CHECK_W }} />

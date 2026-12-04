@@ -124,7 +124,7 @@ describe('MasterGrid', () => {
     expect(scroller?.scrollTop).toBe(0)
     rerender(<MasterGrid {...props} reveal={{ id: 'n:EQ-45A', seq: 1 }} />)
     // 설비명 자연 차례 — EQ-45 다음(46번째 줄, 차례 45).
-    expect(scroller?.scrollTop).toBe(45 * 30)
+    expect(scroller?.scrollTop).toBe(45 * 34)
     expect(screen.getByRole('button', { name: 'EQ-45A 상세 열기' })).toBeTruthy()
     if (scroller) scroller.scrollTop = 0
     rerender(<MasterGrid {...props} rows={[...rows]} reveal={{ id: 'n:EQ-45A', seq: 1 }} />)

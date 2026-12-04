@@ -1,6 +1,6 @@
 // Purpose: 설비 마스터 표 꼴(칸 폭 · 줄 · 머리 높이 · 바뀐 칸 세모 · 커서)을 지금 그리드 CSS · JS(equipment_master_grid_assets · grid_shared cells.css)와 맞댄다(결정 9).
 import { describe, expect, it } from 'vitest'
-import { CHECK_W, NARROW_MEDIA, NARROW_NAME_W, REMOVE_W, WIDTHS } from './MasterGrid.tsx'
+import { CHECK_W, HEAD_PX, NARROW_MEDIA, NARROW_NAME_W, REMOVE_W, ROW_PX, WIDTHS } from './MasterGrid.tsx'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
@@ -8,6 +8,8 @@ const repoRoot = here.slice(0, here.lastIndexOf('/frontend/src/screens/available
 const CUR = `${repoRoot}/src/capa_simulation/components`
 const CUR_GRID_CSS = fs.readFileSync(`${CUR}/equipment_master_grid_assets/grid.css`, 'utf8')
 const SERVICE_PY = fs.readFileSync(`${repoRoot}/src/capa_simulation/services/equipment_grid.py`, 'utf8')
+const CUR_GRID_JS = fs.readFileSync(`${CUR}/equipment_master_grid_assets/grid.js`, 'utf8')
+const CUR_CELLS_CSS = fs.readFileSync(`${CUR}/grid_shared_assets/cells.css`, 'utf8')
 const MASTER_CSS = fs.readFileSync(`${repoRoot}/frontend/src/screens/available_equipment_status/master.css`, 'utf8')
 
 /** 선택자 하나가 든 규칙들의 선언(뒤 규칙이 앞을 덮음). 주석은 걷는다. */
@@ -51,6 +53,16 @@ describe('설비 마스터 표 꼴 — 지금 그리드와 같음', () => {
     expect(NARROW_NAME_W).toBe(px(rule(narrow, '.emg-w-name')['width']))
     // 다른 칸 폭은 좁은 창에서도 그대로다.
     for (const kind of Object.keys(WIDTHS).filter((name) => name !== 'name')) expect(rule(narrow, `.emg-w-${kind}`)['width']).toBeUndefined()
+  })
+
+  it('줄 높이 34 · 머리 42(지금 grid.js ROW_H · ensureVisible headH · cells.css .emg-row · .emg-head)이고 표 상자 높이 끝은 지금 .emg-box 다', () => {
+    expect(CUR_GRID_JS).toMatch(new RegExp(`const ROW_H = ${ROW_PX}\\n`))
+    expect(CUR_GRID_JS).toMatch(new RegExp(`const headH = ${HEAD_PX}\\n`))
+    expect(px(rule(CUR_CELLS_CSS, '.emg-row')['height'])).toBe(ROW_PX)
+    expect(px(rule(CUR_CELLS_CSS, '.emg-head')['height'])).toBe(HEAD_PX)
+    expect(px(rule(MASTER_CSS, '.eqm-grid-table td')['height'])).toBe(ROW_PX)
+    expect(px(rule(MASTER_CSS, '.eqm-grid-table thead th')['height'])).toBe(HEAD_PX)
+    expect(rule(MASTER_CSS, '.eqm-grid-scroll')['max-height']).toBe(rule(CUR_GRID_CSS, '.emg-box')['max-height'])
   })
 
   it('설비명 고정 칸은 고르기 칸 폭 뒤에 서고(지금 .emg-c-name left) 표는 고정 칸 폭이다', () => {

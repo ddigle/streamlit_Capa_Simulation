@@ -218,8 +218,15 @@
 .eqm-grid-table td[data-locked] {
   background: var(--capa-grid-lock-fill);
 }
+/* 머리 42px · 줄 34px(아래 선 포함 — 지금 cells.css .emg-head · .emg-row), 표 상자 높이 끝은 지금 .emg-box. MasterGrid ROW_PX · HEAD_PX 와 같은 값. */
+.eqm-grid-scroll {
+  max-height: min(70vh, 640px);
+}
+.eqm-grid-table td {
+  height: 34px;
+}
 .eqm-grid-table thead th {
-  height: 41px;
+  height: 42px;
   border-bottom-color: var(--capa-border-strong);
   background: var(--capa-header-background);
 }
