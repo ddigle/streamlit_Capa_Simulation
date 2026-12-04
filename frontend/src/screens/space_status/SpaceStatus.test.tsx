@@ -580,6 +580,20 @@ describe('Space 현황 화면', () => {
     await waitFor(() => expect(requested.some((line) => line.includes('focus=DEMO-LGR-002'))).toBe(true))
   })
 
+  it('색 기준 「필요 단축」 에서 설비 찾기 — 맞춘 호기를 그 층 칸의 누른 호기(이번 누름)로도 쥔다(지금 _pick_unit)', async () => {
+    screenValues.getState().set('space_status::basis', SHORT)
+    const { view, floors } = setup()
+    await waitFor(() => expect(view.getByTestId('capa-space-search')).toBeTruthy())
+    const search = view.getByTestId('capa-space-search')
+    fireEvent.mouseDown(search)
+    fireEvent.change(search, { target: { value: 'lgr2' } })
+    fireEvent.keyDown(search, { key: 'Enter' })
+    await waitFor(() => expect(floors.at(-1)).toBe('C1-2F'))
+    await waitFor(() =>
+      expect(requested.some((line) => line.includes('/space/floors/C1-2F/view') && line.includes('picked=DEMO-LGR-002') && line.includes('pickedNow=1'))).toBe(true),
+    )
+  })
+
   it('적용하면 서버 편집본에 얹고 다시 받아 저장 안 한 배치 상자가 서며, 「배치 저장」 이 저장 글을 알린다', async () => {
     const { view, calls, notices } = setup('C1-2F')
     await waitFor(() => expect(calls.length).toBeGreaterThan(0))

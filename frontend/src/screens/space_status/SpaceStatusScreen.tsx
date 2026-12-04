@@ -625,6 +625,8 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
                 if (!found) return
                 if (found.message) notify('info', 'SP-SEARCH', found.message)
                 openTarget({ scope: 'floor', floor: found.floor }, { discard: floorPending, focus: found.focus ? { id: found.focus } : null })
+                // 색 기준 「필요 단축」 이면 맞춘 호기를 그 층 칸의 누른 호기로도 쥔다(지금 `_pick_unit` — 이번 누름).
+                if (readsCommon && found.focus) setPicked({ floor: found.floor, unit: found.focus, now: true })
               }}
               testId="capa-space-search"
             />
