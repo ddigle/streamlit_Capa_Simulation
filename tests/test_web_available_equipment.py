@@ -186,7 +186,8 @@ def test_the_process_is_the_shared_condition_field(app: Any) -> None:
     assert gone["available_equipment_status@Summary/weekly.table"]["rows"] == whole
     assert gone["available_equipment_status@Summary/process"]["icon"] == "filter_alt_off"
     assert gone["available_equipment_status@Summary/process"]["missing"] == ["없는 공정"]
-    # 둘이 걸리면 「<첫 공정> 외 1개」 · 강조 · 풍선 전체 목록, 다른 화면이 보낸 값이면 「HOME 에서」.
+    # 둘이 걸리면 「<첫 공정> 외 1개」 · 강조 · 풍선 전체 목록, 다른 화면이 보낸 값이면 「HOME
+    # 에서」.
     picked = [options[1], options[0], "없는 공정"]
     two = _blocks(app, "?" + urlencode({"processes": json.dumps(picked), "porigin": "HOME"}))
     shown = two["available_equipment_status@Summary/process"]
@@ -195,7 +196,8 @@ def test_the_process_is_the_shared_condition_field(app: Any) -> None:
     assert shown["accent"] is True and shown["status"] == {"text": "HOME 에서"}
     assert shown["help"] == f"{shown['texts'][0]} · {shown['texts'][1]}"
     assert not any(
-        item.startswith("공정소분류") for item in two["available_equipment_status@Summary/filters"]["items"]
+        item.startswith("공정소분류")
+        for item in two["available_equipment_status@Summary/filters"]["items"]
     )
     # 제 화면이 보낸 값이면 출처 표지 없음.
     mine = _blocks(app, "?" + urlencode({"processes": json.dumps(picked), "porigin": "가용설비"}))
@@ -203,19 +205,23 @@ def test_the_process_is_the_shared_condition_field(app: Any) -> None:
 
 
 def test_the_availability_tables_are_plain_dataframes(app: Any) -> None:
-    # 가용대수 「표」 보기 · 「공정별 내역」 표는 칸 설정 없는 st.dataframe(지금 _availability) — 칸마다
-    # 자동 폭(화면이 glide 처럼 잰다), 열 줄을 넘으면 350px 표 안 스크롤(지금 기본 높이), 그 밑은 내용 높이.
+    # 가용대수 「표」 보기 · 「공정별 내역」 표는 칸 설정 없는 st.dataframe(지금 _availability) —
+    # 칸마다 자동 폭(화면이 glide 처럼 잰다), 열 줄을 넘으면 350px 표 안 스크롤(지금 기본 높이), 그
+    # 밑은 내용 높이.
     blocks = _blocks(app)
     for name in ("weekly.trend", "process.table"):
         table = blocks[f"available_equipment_status@Summary/{name}"]
         assert all(column.get("auto") is True for column in table["columns"]), name
-        expected = view.AUTO_TABLE_HEIGHT_PX if len(table["rows"]) > view.AUTO_TABLE_ROWS else "content"
+        expected = (
+            view.AUTO_TABLE_HEIGHT_PX if len(table["rows"]) > view.AUTO_TABLE_ROWS else "content"
+        )
         assert table["height"] == expected, name
 
 
 def test_the_period_field_carries_the_range_panel_limits(app: Any) -> None:
-    # 「조회일」 은 지금 render_equipment_period(date_range_field — min · max 없음) 범위 날짜 판이다:
-    # 고를 수 있는 끝은 지금 date_panel._limits(오늘 앞뒤 십 년, 값이 그 밖이면 값까지)와 같다.
+    # 「조회일」 은 지금 render_equipment_period(date_range_field — min · max 없음) 범위 날짜
+    # 판이다: 고를 수 있는 끝은 지금 date_panel._limits(오늘 앞뒤 십 년, 값이 그 밖이면 값까지)와
+    # 같다.
     from capa_simulation.components.date_panel import _limits
 
     status, body = _call(app, "GET", "/views/available-equipment")
@@ -225,13 +231,16 @@ def test_the_period_field_carries_the_range_panel_limits(app: Any) -> None:
     today = date.fromisoformat(body["data"]["meta"]["today"])
     low, high = _limits((start, end), None, None, today)
     assert card["period_limits"] == [low.isoformat(), high.isoformat()]
-    far = _blocks(app, "?start=1999-01-01&end=1999-02-01")["available_equipment_status@Summary/card"]
+    far = _blocks(app, "?start=1999-01-01&end=1999-02-01")[
+        "available_equipment_status@Summary/card"
+    ]
     assert far["period_limits"][0] == "1999-01-01"
 
 
 def test_the_cutoff_form_offers_the_roundtrip_csv_like_the_page(app: Any) -> None:
-    # 지금 cutoff_management._render_roundtrip_csv — 폼 오른쪽 위 「CSV 다운로드」(process_cutoff.csv ·
-    # 저장된 표 그대로 · 감춘 칸 포함 · BOM 붙은 UTF-8, 내려받기 등급만).
+    # 지금 cutoff_management._render_roundtrip_csv — 폼 오른쪽 위 「CSV
+    # 다운로드」(process_cutoff.csv · 저장된 표 그대로 · 감춘 칸 포함 · BOM 붙은 UTF-8, 내려받기
+    # 등급만).
     from capa_simulation.components.table_toolbar import CSV_DOWNLOAD_LABEL
     from capa_simulation.persistence.equipment_cache import load_process_cutoff
     from capa_simulation.services.process_cutoff import PROCESS_CUTOFF_COLUMNS

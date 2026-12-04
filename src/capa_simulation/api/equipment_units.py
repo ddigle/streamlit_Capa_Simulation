@@ -670,7 +670,8 @@ def snapshot(revision_id: str, query: Mapping[str, Any]) -> dict[str, Any]:
             "start": start.isoformat(),
             "end": end.isoformat(),
             "default": [default[0].isoformat(), default[1].isoformat()],
-            # 범위 날짜 판이 고를 수 있는 끝(지금 date_range_field — min · max 없음 · `date_panel._limits`).
+            # 범위 날짜 판이 고를 수 있는 끝(지금 date_range_field — min · max 없음 ·
+            # `date_panel._limits`).
             "limits": _history_limits(start, end, today),
             "today": today.isoformat(),
         },

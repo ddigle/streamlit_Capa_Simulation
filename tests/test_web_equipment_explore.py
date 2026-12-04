@@ -502,4 +502,6 @@ def test_the_filter_line_names_the_picked_process_as_its_box_shows_it(
     assert narrowed[f"{PREFIX}/process"]["value"] == f"{first} ({second})"
     transition = _main(view_app, _q(question="단계 전환", **picked))
     assert transition[f"{PREFIX}/main.filters"]["items"] == ["일정상태: 예정"]
-    assert _blocks(view_app, _q(processes=json.dumps([first])))[f"{PREFIX}/process"]["value"] == first
+    assert (
+        _blocks(view_app, _q(processes=json.dumps([first])))[f"{PREFIX}/process"]["value"] == first
+    )

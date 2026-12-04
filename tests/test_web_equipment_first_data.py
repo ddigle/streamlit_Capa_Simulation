@@ -1,9 +1,10 @@
-# Purpose: 새 서버 — 저장된 설비 데이터가 없는 빈 설비 DB 에서 가용설비 화면이 지금처럼 첫 데이터 길(빈 편집본 · 첫 데이터 상자 · Main 안내 · 첫 저장)을 세우는지 본다.
+# Purpose: 빈 설비 DB 에서 가용설비가 지금처럼 첫 데이터 길을 세우는지 본다.
 
-"""지금 `app_pages/available_equipment_status.py` 는 저장본이 없으면 빈 세 표 편집본(`ensure_equipment_drafts` —
-`EMPTY_REVISION_TOKEN`)을 세워 설비 마스터 표에 첫 데이터 상자(「엑셀·CSV로 한꺼번에」 · 「+ 새 호기」)를 보이고,
-Summary › Main 머리에 「설비 데이터 입력」 단추와 건수 줄(`_render_first_data_checklist`)을 둔다. 새 서버는 전에
-409 `no_snapshot` 으로 편집본을 세우지 않았다."""
+"""지금 `app_pages/available_equipment_status.py` 는 저장본이 없으면 빈 세 표
+편집본(`ensure_equipment_drafts` — `EMPTY_REVISION_TOKEN`)을 세워 설비 마스터 표에 첫 데이터
+상자(「엑셀·CSV로 한꺼번에」 · 「+ 새 호기」)를 보이고, Summary › Main 머리에 「설비 데이터 입력」
+단추와 건수 줄(`_render_first_data_checklist`)을 둔다. 새 서버는 전에 409 `no_snapshot` 으로
+편집본을 세우지 않았다."""
 
 from __future__ import annotations
 
@@ -125,7 +126,8 @@ def test_a_saved_fleet_has_no_first_data_guide(empty: Starlette) -> None:
 
 
 def test_the_first_save_from_the_empty_draft_writes_the_first_revision(empty: Starlette) -> None:
-    # 지금 첫 저장: 빈 편집본의 출발점은 EMPTY_REVISION_TOKEN — 저장소가 공통 리비전 없음과 맞대 첫 리비전을 쓴다.
+    # 지금 첫 저장: 빈 편집본의 출발점은 EMPTY_REVISION_TOKEN — 저장소가 공통 리비전 없음과 맞대 첫
+    # 리비전을 쓴다.
     from capa_simulation.api import space_editor
     from capa_simulation.services.equipment_grid import COLUMN_INDEX, blank_draft
 

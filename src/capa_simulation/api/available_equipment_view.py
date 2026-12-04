@@ -57,7 +57,8 @@ VIEW: Final = "available_equipment_status"
 TITLE: Final = "가용설비 현황"
 VIEW_PATH: Final = "/views/available-equipment"
 CUTOFF_PATH: Final = "/equipment/cutoff"
-# 「가용설비 설정」 팝업의 왕복 양식 CSV(지금 cutoff_management._render_roundtrip_csv — process_cutoff.csv).
+# 「가용설비 설정」 팝업의 왕복 양식 CSV(지금 cutoff_management._render_roundtrip_csv —
+# process_cutoff.csv).
 CUTOFF_CSV_PATH: Final = "/equipment/cutoff/process_cutoff.csv"
 MANUAL_PATH: Final = "/equipment/manual-downtime"
 MANUAL_DRAFT_PATH: Final = "/equipment/manual-downtime/draft"
@@ -554,8 +555,8 @@ AUTO_TABLE_HEIGHT_PX: Final = 350
 
 
 def glide_sized(table: dict[str, Any], rows: int) -> dict[str, Any]:
-    """칸 설정 없는 st.dataframe 꼴 — 칸마다 자동 폭(화면이 glide 처럼 표본 줄 글 폭을 잰다), 열 줄을 넘으면
-    350px 표 안 스크롤(지금 기본 높이)."""
+    """칸 설정 없는 st.dataframe 꼴 — 칸마다 자동 폭(화면이 glide 처럼 표본 줄 글 폭을 잰다), 열
+    줄을 넘으면 350px 표 안 스크롤(지금 기본 높이)."""
     for column in table["columns"]:
         column["auto"] = True
     if rows > AUTO_TABLE_ROWS:
@@ -647,8 +648,8 @@ def picker_texts() -> dict[str, str]:
     return {"title": FIELD_LABEL, "icon": "filter_alt", **PICKER_TEXTS}
 
 
-# 첫 데이터 안내 단추의 풍선 — 지금 app_pages/available_equipment_status.FIRST_DATA_HELP(같은 글 — 시험이
-# 페이지 상수와 맞댄다).
+# 첫 데이터 안내 단추의 풍선 — 지금 app_pages/available_equipment_status.FIRST_DATA_HELP(같은 글 —
+# 시험이 페이지 상수와 맞댄다).
 FIRST_DATA_HELP: Final = (
     "처음 쓰는 화면입니다 — 설비 마스터를 「엑셀·CSV로 한꺼번에」 팝업에 붙여넣어 편집본에 "
     "넣고, 설비 마스터 탭 「저장 전 변경」 에서 리비전을 저장하면 첫 데이터가 섭니다."
@@ -658,10 +659,10 @@ FIRST_DATA_ROW_ACTION: Final = "설비 마스터 탭에서 붙여넣기"
 
 
 def first_data_block(opened: Opened) -> dict[str, Any] | None:
-    """저장된 설비 데이터가 없는 회차의 Main 머리 안내 — 지금 페이지 first_action(「설비 데이터 입력」
-    primary 단추 + 풍선, 설비 · Space 저장 등급만)과 `_render_first_data_checklist`(설비 마스터 ·
-    비가동 일정 · 공정별 Cut-off 건수 줄 — 앞 둘에 「설비 마스터 탭에서 붙여넣기」 단추, 저장 등급만).
-    저장본이 있으면 None."""
+    """저장된 설비 데이터가 없는 회차의 Main 머리 안내 — 지금 페이지 first_action(「설비 데이터
+    입력」 primary 단추 + 풍선, 설비 · Space 저장 등급만)과 `_render_first_data_checklist`(설비
+    마스터 · 비가동 일정 · 공정별 Cut-off 건수 줄 — 앞 둘에 「설비 마스터 탭에서 붙여넣기」 단추,
+    저장 등급만). 저장본이 있으면 None."""
     if opened.session.snapshot is not None:
         return None
     from capa_simulation.auth import grades
@@ -689,8 +690,8 @@ def first_data_block(opened: Opened) -> dict[str, Any] | None:
 
 
 def period_limits(start: date, end: date, today: date) -> list[str]:
-    """조회일 범위 칸(지금 `date_range_field` — min · max 없음)이 고를 수 있는 범위 — 오늘 앞뒤 십 년,
-    값이 그 밖이면 값까지(지금 `date_panel._limits`)."""
+    """조회일 범위 칸(지금 `date_range_field` — min · max 없음)이 고를 수 있는 범위 — 오늘 앞뒤 십
+    년, 값이 그 밖이면 값까지(지금 `date_panel._limits`)."""
     from capa_simulation.components.date_panel import _limits
 
     low, high = _limits((start, end), None, None, today)
@@ -816,7 +817,8 @@ def explore_blocks(opened: Opened, query: Mapping[str, str], mode: str) -> dict[
     out[f"{SUMMARY}/weekly.heading"] = {"items": [WEEKLY_HEADING]}
     out[f"{SUMMARY}/weekly.value"] = {"items": [summary]}
     out[f"{SUMMARY}/weekly.table"] = _weekly_table(long)
-    # 「표」 보기 · 공정별 내역 표는 칸 설정 없는 st.dataframe(지금 _availability) — 자동 폭 · 열 줄 넘으면 350px.
+    # 「표」 보기 · 공정별 내역 표는 칸 설정 없는 st.dataframe(지금 _availability) — 자동 폭 · 열 줄
+    # 넘으면 350px.
     out[f"{SUMMARY}/weekly.trend"] = glide_sized(
         frame_table(trend.assign(주차시작일=_iso(trend["주차시작일"]))), len(trend)
     )
@@ -1023,9 +1025,9 @@ def cutoff_payload(opened: Opened) -> dict[str, Any]:
     """「가용설비 설정」 팝업 재료 — 저장된 표 · 지문 · 빠진 공정 · 잠금 · 등급."""
     from capa_simulation.auth import grades
     from capa_simulation.components.cutoff_management import CUTOFF_DAYS_HELP, CUTOFF_SAVE_HELP
-    from capa_simulation.components.table_toolbar import CSV_DOWNLOAD_LABEL
     from capa_simulation.components.equipment_scenario_status import PREFERENCE_LOCK_MESSAGE
     from capa_simulation.components.equipment_settings_dialog import SETTINGS_HELP
+    from capa_simulation.components.table_toolbar import CSV_DOWNLOAD_LABEL
     from capa_simulation.persistence.equipment_cache import load_process_cutoff
     from capa_simulation.services.process_cutoff import (
         PROCESS_CUTOFF_EDIT_COLUMNS,
@@ -1072,7 +1074,8 @@ def cutoff_payload(opened: Opened) -> dict[str, Any]:
         # (겹친 표시명은 「표시명 (원본)」). 값은 원본이다.
         "filter_labels": _filter_labels(opened, [str(row["공정"]) for row in rows]),
         "missing_text": _missing_text(missing_cutoff_processes(processes, stored)),
-        # 폼 오른쪽 위 왕복 양식 CSV 단추(지금 toolbar_scope("equipment.export") 안 — 등급 밖이면 없음).
+        # 폼 오른쪽 위 왕복 양식 CSV 단추(지금 toolbar_scope("equipment.export") 안 — 등급 밖이면
+        # 없음).
         "csv": (
             {"label": CSV_DOWNLOAD_LABEL, "href": f"/api/v1{CUTOFF_CSV_PATH}"}
             if grades.allowed("equipment.export")
@@ -1082,11 +1085,11 @@ def cutoff_payload(opened: Opened) -> dict[str, Any]:
 
 
 def cutoff_csv() -> bytes:
-    """왕복 양식 `process_cutoff.csv` — 지금 `_render_roundtrip_csv`: 저장된 표 그대로(감춘 칸 포함),
-    비었으면 머리 줄만 든 빈 양식, BOM 붙은 UTF-8. 내려받기 등급 밖이면 403."""
+    """왕복 양식 `process_cutoff.csv` — 지금 `_render_roundtrip_csv`: 저장된 표 그대로(감춘 칸
+    포함), 비었으면 머리 줄만 든 빈 양식, BOM 붙은 UTF-8. 내려받기 등급 밖이면 403."""
     from capa_simulation.api import space_editor
-    from capa_simulation.persistence.equipment_cache import load_process_cutoff
     from capa_simulation.api.write_gate import screen_refusal
+    from capa_simulation.persistence.equipment_cache import load_process_cutoff
     from capa_simulation.services.process_cutoff import PROCESS_CUTOFF_COLUMNS
 
     refused = screen_refusal("equipment.export")

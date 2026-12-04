@@ -361,9 +361,10 @@ def test_the_lifecycle_view_reads_the_period_and_cuts_at_forty_units(demo: Starl
 def test_a_value_error_while_drawing_is_the_data_error_mark_and_an_eq09_alert(
     demo: Starlette, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # 지금 equipment_explorer: 볼 내용을 그리다 난 ValueError 는 render_data_error(markdown_safe_tildes(exc),
-    # code="EQ-09", text="설비 조회 결과를 그리지 못했습니다") — 자리에는 「데이터 Error」 마크 + 둘째 칸만, 글은
-    # 사건 알림(그 회차 알림 끝 · 짧은 글 · 전문은 오류 글).
+    # 지금 equipment_explorer: 볼 내용을 그리다 난 ValueError 는
+    # render_data_error(markdown_safe_tildes(exc), code="EQ-09", text="설비 조회 결과를 그리지
+    # 못했습니다") — 자리에는 「데이터 Error」 마크 + 둘째 칸만, 글은 사건 알림(그 회차 알림 끝 ·
+    # 짧은 글 · 전문은 오류 글).
     from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT, data_error_note
 
     def broken(*_args: Any, **_kwargs: Any) -> Any:

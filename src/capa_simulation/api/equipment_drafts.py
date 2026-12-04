@@ -79,10 +79,11 @@ MOVED_REFUSAL: Final = "설비 편집본이 새 저장본에서 다시 섰습니
 
 
 def session_snapshot(session: Any) -> Any:
-    """편집본을 세울 저장본 — 저장된 설비 데이터가 없으면(빈 설비 DB · 첫 데이터) 빈 세 표 저장본이다.
-    지금 `ensure_equipment_drafts` 가 저장본이 없을 때 빈 세 표(empty_equipment_baseline · _master ·
-    empty_downtime_schedule)로 편집본을 세우고 그 출발점을 `EMPTY_REVISION_TOKEN` 으로 드는 것과 같다 —
-    첫 「리비전 저장」 은 저장소가 공통 리비전 없음(EMPTY_REVISION_TOKEN)과 맞대 쓴다."""
+    """편집본을 세울 저장본 — 저장된 설비 데이터가 없으면(빈 설비 DB · 첫 데이터) 빈 세 표
+    저장본이다. 지금 `ensure_equipment_drafts` 가 저장본이 없을 때 빈 세 표(empty_equipment_baseline
+    · _master · empty_downtime_schedule)로 편집본을 세우고 그 출발점을 `EMPTY_REVISION_TOKEN` 으로
+    드는 것과 같다 — 첫 「리비전 저장」 은 저장소가 공통 리비전 없음(EMPTY_REVISION_TOKEN)과 맞대
+    쓴다."""
     if session.snapshot is not None:
         return session.snapshot
     return _empty_snapshot()
@@ -116,6 +117,8 @@ def _empty_snapshot() -> Any:
         equipment=empty_equipment_master(),
         downtime=empty_downtime_schedule(),
     )
+
+
 OVERLAY_REFUSAL: Final = (
     "설비 마스터 표에 못 읽은 값 {count:,}칸이 남아 있어 저장하지 않았습니다 — 고치거나 되돌리세요."
 )
