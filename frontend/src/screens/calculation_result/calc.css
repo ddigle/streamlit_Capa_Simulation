@@ -148,32 +148,45 @@
   min-height: 34px;
 }
 
-/* ---------------------------------------------------------------- 계층 월 표(go.Table 쌍 → HTML) */
+/* ---------------------------------------------------------------- 계층 월 표(go.Table 쌍 → HTML 표 둘) */
+/* 분류 칸 · 달 칸 두 칸(지금 st.columns 쌍 — 분류 칸 폭은 --calc-mt-label, split_scroll_columns_style). 칸마다 위 막대(10px) 뒤 표. */
 .calc-mt {
+  display: grid;
+  grid-template-columns: var(--calc-mt-label) minmax(0, 1fr);
+  align-items: start;
   min-width: 0;
   margin-bottom: 16px;
   font-family: var(--capa-font-family);
 }
-.calc-mt-top {
-  height: 12px;
-  margin-bottom: 4px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
+.calc-mt-labels,
+.calc-mt-months {
+  min-width: 0;
 }
+.calc-mt-lscroll,
 .calc-mt-scroll {
   overflow-x: auto;
-  border: var(--capa-outer-border-width) solid var(--capa-border-strong);
+  overflow-y: hidden;
   background: var(--capa-surface);
 }
+/* 바깥 테두리 — 분류 칸이 위 · 왼 · 아래, 달 칸이 위 · 오른 · 아래(둘 사이는 분류 끝 칸 오른쪽 굵은 선). */
+.calc-mt-lscroll {
+  border: var(--capa-outer-border-width) solid var(--capa-border-strong);
+  border-right: 0;
+}
+.calc-mt-scroll {
+  border: var(--capa-outer-border-width) solid var(--capa-border-strong);
+  border-left: 0;
+}
 .calc-mt table {
-  width: 100%;
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
   color: var(--capa-text);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+.calc-mt .calc-mt-ltable {
+  width: 100%;
 }
 .calc-mt th {
   box-sizing: border-box;
@@ -196,16 +209,10 @@
   white-space: nowrap;
 }
 .calc-mt .calc-mt-c {
-  position: sticky;
-  z-index: 1;
   background: var(--capa-surface-classification);
   border-right: var(--capa-grid-line-width) solid var(--capa-border);
 }
-.calc-mt[data-unstick] .calc-mt-c {
-  position: static;
-}
 .calc-mt th.calc-mt-c {
-  z-index: 2;
   background: var(--capa-header-background);
 }
 .calc-mt tr[data-odd] td.calc-mt-c {
@@ -217,14 +224,14 @@
 .calc-mt .calc-mt-m {
   border-left: var(--capa-grid-line-width) solid var(--capa-border);
 }
+.calc-mt .calc-mt-m:first-child {
+  border-left: 0;
+}
 .calc-mt td.calc-mt-m {
   background: var(--capa-surface);
 }
 .calc-mt tr[data-odd] td.calc-mt-m {
   background: var(--capa-surface-subtle);
-}
-.calc-mt .calc-mt-c[data-last] + .calc-mt-m {
-  border-left: 0;
 }
 .calc-mt .calc-mt-m[data-quarter] {
   border-left: var(--capa-outer-border-width) solid var(--capa-border-strong);
@@ -463,6 +470,8 @@
 }
 
 /* ---------------------------------------------------------------- 공용 공정 판(process_field 팝업) */
+
+
 .calc-picker {
   width: min(760px, calc(100vw - 32px));
   max-height: calc(100vh - 64px);

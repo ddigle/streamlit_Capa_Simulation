@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { nextValues, sharedProcessStore } from '../../state/sharedProcess.ts'
 import { tabFileHref, tabKey, tabParams, type TabConditions } from './api.ts'
-import { boundaryWidth, MonthTable, quarterKey, type MonthTableBlock } from './MonthTable.tsx'
+import { boundaryWidth, classificationFloorPx, LABEL_SCROLL_LABEL, labelColumnCss, MonthTable, quarterKey, type MonthTableBlock } from './MonthTable.tsx'
 import { countText, ProcessPicker } from './ProcessPicker.tsx'
 
 afterEach(() => cleanup())
@@ -89,32 +89,50 @@ const TABLE: MonthTableBlock = {
 }
 
 describe('계층 월 표', () => {
-  it('서버 글 그대로 · 분류 칸은 붙박고 · 줄무늬 · 묶음 경계 · 분기 경계를 지금 표처럼 긋는다', () => {
+  it('서버 글 그대로 · 분류 칸 표와 달 칸 표가 나란하고 · 줄무늬 · 묶음 경계 · 분기 경계를 지금 표처럼 긋는다', () => {
     const view = render(<MonthTable screen="t" name="m" table={TABLE} />)
     const heads = [...view.container.querySelectorAll('thead th')].map((cell) => cell.textContent)
     expect(heads).toEqual(['Area', '공정', '26.03', '26.04', '26.05'])
-    const rows = [...view.container.querySelectorAll('tbody tr')]
-    expect(rows.map((row) => [...row.querySelectorAll('td')].map((cell) => cell.textContent))).toEqual([
+    const labelRows = [...view.container.querySelectorAll('.calc-mt-ltable tbody tr')]
+    const monthRows = [...view.container.querySelectorAll('.calc-mt-mtable tbody tr')]
+    const texts = labelRows.map((row, index) =>
+      [...row.querySelectorAll('td'), ...(monthRows[index]?.querySelectorAll('td') ?? [])].map((cell) => cell.textContent),
+    )
+    expect(texts).toEqual([
       ['MI', '표시 A', '1.50', '', '2.00'],
       ['', 'P-B', '3.00', '4.00', '5.00'],
       ['Main', '표시 A', '6.00', '7.00', '8.00'],
     ])
-    const classCells = rows[0]?.querySelectorAll('td.calc-mt-c') ?? []
-    expect([...classCells].map((cell) => (cell as HTMLElement).style.left)).toEqual(['0px', '84px'])
-    expect(rows.map((row) => row.hasAttribute('data-odd'))).toEqual([false, false, true])
-    // 둘째 줄은 둘째 분류 칸부터, 셋째 줄은 맨 앞 칸부터 경계선(깊을수록 가늘다).
-    expect([...(rows[1]?.querySelectorAll('td') ?? [])].map((cell) => cell.hasAttribute('data-bound'))).toEqual([
-      false,
-      true,
-      true,
-      true,
-      true,
-    ])
-    expect((rows[1] as HTMLElement).style.getPropertyValue('--calc-bw')).toBe(`${boundaryWidth(1)}px`)
-    expect((rows[2] as HTMLElement).style.getPropertyValue('--calc-bw')).toBe('1.8px')
+    expect(labelRows.map((row) => row.hasAttribute('data-odd'))).toEqual([false, false, true])
+    expect(monthRows.map((row) => row.hasAttribute('data-odd'))).toEqual([false, false, true])
+    // 둘째 줄은 둘째 분류 칸부터(달 칸은 모두), 셋째 줄은 맨 앞 칸부터 경계선(깊을수록 가늘다).
+    expect([...(labelRows[1]?.querySelectorAll('td') ?? [])].map((cell) => cell.hasAttribute('data-bound'))).toEqual([false, true])
+    expect([...(monthRows[1]?.querySelectorAll('td') ?? [])].map((cell) => cell.hasAttribute('data-bound'))).toEqual([true, true, true])
+    expect((labelRows[1] as HTMLElement).style.getPropertyValue('--calc-bw')).toBe(`${boundaryWidth(1)}px`)
+    expect((monthRows[2] as HTMLElement).style.getPropertyValue('--calc-bw')).toBe('1.8px')
     // 26.03 | 26.04 는 1분기 → 2분기 경계라 굵다.
     const monthHeads = [...view.container.querySelectorAll('thead th.calc-mt-m')]
     expect(monthHeads.map((cell) => cell.hasAttribute('data-quarter'))).toEqual([false, true, false])
+  })
+
+  it('칸마다 위 손수 가로 막대(지금 horizontal_scrollbar — 분류 칸 · 달 칸 둘, 높이 10px)를 얹고 상자 자체 막대는 숨긴다', () => {
+    const view = render(<MonthTable screen="t" name="m" table={TABLE} />)
+    const bars = [...view.container.querySelectorAll('.capa-hscroll')]
+    expect(bars.map((bar) => bar.getAttribute('data-key'))).toEqual(['m_label_scrollbar', 'm_scrollbar'])
+    expect(bars.map((bar) => (bar as HTMLElement).style.height)).toEqual(['10px', '10px'])
+    expect([...view.container.querySelectorAll('[role=scrollbar]')].map((bar) => bar.getAttribute('aria-label'))).toEqual([
+      LABEL_SCROLL_LABEL,
+      '월별 데이터 가로 스크롤',
+    ])
+    expect(view.container.querySelectorAll('.capa-hscroll-target')).toHaveLength(2)
+    // 달 칸 표는 달 수 × 100px(넓은 칸이어도 늘이지 않는다 — 지금 그림 폭).
+    expect((view.container.querySelector('.calc-mt-mtable') as HTMLElement).style.width).toBe('300px')
+  })
+
+  it('분류 칸 폭은 px 로 못박되 본문이 좁으면 같은 비율로 · 바닥 아래로는 달 칸 80px 를 남긴다(split_scroll_columns_style)', () => {
+    // 가장 넓은 칸 120 이 좌우 여백 36 을 다 내준 비율 84/120 × 합 204 = 142.8 → 143.
+    expect(classificationFloorPx([84, 120])).toBe(143)
+    expect(labelColumnCss([84, 120])).toBe('min(clamp(143px, 50.495%, 204px), calc(100% - 80px))')
   })
 
   it('분기 열쇠 · 경계 굵기는 지금 표의 셈과 같다', () => {
