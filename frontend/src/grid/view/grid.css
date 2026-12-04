@@ -25,12 +25,13 @@
   position: relative;
 }
 
+/* 머리 줄 · 머리 칸 바탕 = 표 머리 토큰(HEADER_BACKGROUND — 지금 그리드 .eg-head · .eg-hc 의 --eg-header). 분류 칸 머리도 같다. */
 .cg-head {
   position: sticky;
   top: 0;
   z-index: 3;
   display: flex;
-  background: var(--capa-surface-classification);
+  background: var(--capa-header-background);
   border-bottom: var(--capa-grid-line-width) solid var(--capa-border-strong);
 }
 
@@ -61,7 +62,7 @@
   position: relative;
   font-size: 12px;
   font-weight: 700;
-  background: var(--capa-surface-classification);
+  background: var(--capa-header-background);
   cursor: pointer;
 }
 
@@ -83,7 +84,6 @@
 
 .cg-key {
   text-align: left;
-  background: var(--capa-surface-subtle);
 }
 
 /* 분류 칸(본문) 바탕 = 앱 전체 잠긴 칸 한 토큰 — 지금 그리드 .eg-c.is-key(GRID_LOCK_FILL)와 같다. 머리 칸은 따로(머리 꼴). */

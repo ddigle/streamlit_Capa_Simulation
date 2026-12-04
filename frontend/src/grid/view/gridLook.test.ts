@@ -21,6 +21,10 @@ const PALETTE: Readonly<Record<string, string>> = {
   '--emg-lock-fill': '--capa-grid-lock-fill',
   '--eg-muted': '--capa-text-muted',
   '--eg-border': '--capa-border',
+  '--eg-border-strong': '--capa-border-strong',
+  // edit_grid.palette: header = HEADER_BACKGROUND, surface = SURFACE_PAGE(그리드 둘레 · 칸 · 입력 칸 · 서랍 · 전체 화면 판).
+  '--eg-header': '--capa-header-background',
+  '--eg-surface': '--capa-surface-page',
 }
 
 /** 선택자 하나가 든 규칙들의 선언(뒤 규칙이 앞을 덮음). 주석은 걷는다. */
@@ -56,6 +60,14 @@ describe('편집 표 칸 꼴 — 지금 그리드와 같음', () => {
     // 세모가 칸 모서리에 서도록 고정 칸이 아닌 바뀐 칸은 제 자리를 잡는다(지금 .eg-c 는 늘 relative).
     expect(rule(NEW_CSS, '.cg-cell.is-dirty:not(.cg-frozen)')['position']).toBe('relative')
     expect(rule(CUR_CSS, '.eg-c')['position']).toBe('relative')
+  })
+
+  it('머리 줄 · 머리 칸 바탕은 표 머리 토큰이고(지금 .eg-head · .eg-hc — HEADER_BACKGROUND) 분류 칸 머리도 같은 바탕이다', () => {
+    expect(rule(NEW_CSS, '.cg-head')['background']).toBe(asNew(rule(CUR_CSS, '.eg-head'))['background'])
+    expect(rule(NEW_CSS, '.cg-head-cell')['background']).toBe(asNew(rule(CUR_CSS, '.eg-hc'))['background'])
+    expect(rule(NEW_CSS, '.cg-head-cell')['background']).toBe('var(--capa-header-background)')
+    // 분류 칸 머리(.cg-head-cell.cg-key)를 덮는 바탕이 없다 — .cg-key 는 맞춤만.
+    expect(rule(NEW_CSS, '.cg-key')['background']).toBeUndefined()
   })
 
   it('분류 칸(본문) 바탕은 앱 전체 잠긴 칸 한 토큰이다(지금 .eg-c.is-key — GRID_LOCK_FILL)', () => {
