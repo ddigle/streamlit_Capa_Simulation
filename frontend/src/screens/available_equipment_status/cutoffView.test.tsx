@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { CutoffPayload } from './api.ts'
-import { CutoffDialog } from './CutoffDialog.tsx'
+import { CutoffDialog, StrongWord } from './CutoffDialog.tsx'
 
 const PAYLOAD: CutoffPayload = {
   title: '가용설비 설정',
@@ -137,5 +137,15 @@ describe('폼 꼴(지금 st.form(border=True) · 왕복 양식 CSV · NumberColu
     // 「표 보기 ▾」 는 제출 줄 끝(지금 equipment_cutoff_submit_row_v1 의 마지막 칸).
     const row = form.querySelector('[data-key="equipment_cutoff_submit_row_v1"]') as HTMLElement
     expect(row.lastElementChild?.getAttribute('data-key')).toBe('equipment_cutoff_view_v1_view_popover')
+  })
+})
+
+describe('Cut-off 를 적지 않은 공정 글', () => {
+  it('「빠집니다」 만 굵게 — 이름 목록의 물결표 · 별표는 글자 그대로(지금 st.warning 「**빠집니다**」 · literal_names)', () => {
+    const drawn = render(<StrongWord text="공정 1개는 산출에서 빠집니다 — A~B*C" word="빠집니다" />)
+    expect(drawn.container.querySelector('strong')?.textContent).toBe('빠집니다')
+    expect(drawn.container.textContent).toBe('공정 1개는 산출에서 빠집니다 — A~B*C')
+    cleanup()
+    expect(render(<StrongWord text="그대로" word={null} />).container.innerHTML).toBe('그대로')
   })
 })

@@ -88,6 +88,8 @@ export type CutoffPayload = {
   /** 「표 보기」 공정 거름 선택지 글자(원본 → 보이는 글자 — 겹친 표시명은 「표시명 (원본)」). 표시명이 없으면 빈 사전. */
   filter_labels?: Record<string, string>
   missing_text: string | null
+  /** missing_text 에서 굵게 그릴 말(지금 「**빠집니다**」 — 이름은 평문). */
+  missing_strong?: string | null
   /** 폼 오른쪽 위 왕복 양식 CSV 단추(지금 _render_roundtrip_csv — 내려받기 등급 밖이면 null). */
   csv?: { label: string; href: string } | null
 }

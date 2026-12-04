@@ -262,6 +262,18 @@ def test_the_cutoff_form_offers_the_roundtrip_csv_like_the_page(app: Any) -> Non
     assert response.body.startswith("\ufeff공정".encode())
 
 
+def test_the_missing_cutoff_line_bolds_the_same_word_as_the_page(app: Any) -> None:
+    # 지금 cutoff_management._render_missing_cutoffs — st.warning 「… **빠집니다** — 이름」.
+    # 새 창구는 표지 없는 글과 굵게 그릴 말을 따로 싣는다(이름은 막은 평문 그대로).
+    status, body = _call(app, "GET", "/equipment/cutoff")
+    assert status == 200, body
+    data = body["data"]
+    assert data["missing_strong"] == "빠집니다"
+    if data["missing_text"]:
+        assert "산출에서 빠집니다 — " in data["missing_text"]
+        assert "**" not in data["missing_text"]
+
+
 def test_cutoff_saves_against_the_fingerprint_and_refuses_a_stale_one(app: Any) -> None:
     status, body = _call(app, "GET", "/equipment/cutoff")
     assert status == 200, body

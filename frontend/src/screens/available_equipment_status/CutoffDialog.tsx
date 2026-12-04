@@ -196,7 +196,11 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
             <Icon name="lock" /> {TEXT.cutoffLocked}
           </p>
         ) : null}
-        {editable && data?.missing_text ? <div className="eq-flash" data-kind="warning">{data.missing_text}</div> : null}
+        {editable && data?.missing_text ? (
+          <div className="eq-flash" data-kind="warning">
+            <StrongWord text={data.missing_text} word={data.missing_strong ?? null} />
+          </div>
+        ) : null}
         <div className={editable ? 'eq-cutoff-form' : 'eq-cutoff-plain'} data-key="equipment_cutoff_actions_v1">
         {data?.csv ? (
           <a className="capa-button eq-cutoff-csv" href={data.csv.href} download="process_cutoff.csv" data-key="equipment_cutoff_csv_v1">
@@ -340,5 +344,18 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
         </div>
       </div>
     </dialog>
+  )
+}
+
+/** 글 안 첫 `word` 하나만 굵게(지금 st.warning 의 「**빠집니다**」 — 이름 목록은 막은 평문이라 다른 표지는 그리지 않는다). */
+export function StrongWord(props: { text: string; word: string | null }) {
+  const at = props.word ? props.text.indexOf(props.word) : -1
+  if (!props.word || at < 0) return <>{props.text}</>
+  return (
+    <>
+      {props.text.slice(0, at)}
+      <strong>{props.word}</strong>
+      {props.text.slice(at + props.word.length)}
+    </>
   )
 }

@@ -1074,6 +1074,8 @@ def cutoff_payload(opened: Opened) -> dict[str, Any]:
         # (겹친 표시명은 「표시명 (원본)」). 값은 원본이다.
         "filter_labels": _filter_labels(opened, [str(row["공정"]) for row in rows]),
         "missing_text": _missing_text(missing_cutoff_processes(processes, stored)),
+        # 그 글에서 굵게 그릴 말(지금 `_render_missing_cutoffs` 의 「**빠집니다**」).
+        "missing_strong": MISSING_STRONG,
         # 폼 오른쪽 위 왕복 양식 CSV 단추(지금 toolbar_scope("equipment.export") 안 — 등급 밖이면
         # 없음).
         "csv": (
@@ -1115,14 +1117,18 @@ def _filter_labels(opened: Opened, values: Sequence[str]) -> dict[str, str]:
     return {value: str(text(value)) for value in options}
 
 
+# 「Cut-off 를 적지 않은 공정」 글에서 굵게 그리는 말(지금 `_render_missing_cutoffs`).
+MISSING_STRONG: Final = "빠집니다"
+
+
 def _missing_text(missing: Sequence[str]) -> str | None:
     """팝업 안 「Cut-off 를 적지 않은 공정」 자리 글(`cutoff_management._render_missing_cutoffs` 의
-    글 — 굵게 표지 없이 평문)."""
+    글 — 표지 없는 평문, 굵게 그릴 말은 `missing_strong` 으로 따로 싣는다)."""
     if not missing:
         return None
     return (
         f"설비는 있는데 Cut-off 를 적지 않은 공정 {len(missing)}개는 월별 가용대수 산출에서 "
-        f"빠집니다 — {', '.join(missing[:10])}" + (" …" if len(missing) > 10 else "")
+        f"{MISSING_STRONG} — {', '.join(missing[:10])}" + (" …" if len(missing) > 10 else "")
     )
 
 
