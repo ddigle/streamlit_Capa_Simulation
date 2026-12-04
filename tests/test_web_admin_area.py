@@ -244,6 +244,109 @@ def test_process_group_and_display_order_saves_reach_the_store(host: Any) -> Non
     assert body["data"]["blocks"]["admin_area/display_order.heading"]["version"] == version + 1
 
 
+def test_fixable_save_refusals_are_200_with_the_refusal_and_write_nothing(host: Any) -> None:
+    """고칠 수 있는 저장 거절(겹친 이름 · 검사 실패 · 빈 붙여넣기 · 확인 안 함)은 200 +
+    `refused` 다 — 쓰지 않았고(`saved` 거짓 · 판 그대로) 글은 지금 화면 거절 글
+    (`save_status.error(refused)`)이다. 콘솔에 요청 실패 줄이 남지 않게(가정 A10). 판 모름 ·
+    표 줄 꼴(422)은 4xx 그대로다."""
+    from capa_simulation.persistence.cache import (
+        load_global_display_order,
+        load_global_process_group,
+        load_global_process_rename,
+    )
+    from capa_simulation.services.process_rename import process_rename_duplicate_message
+
+    database = str(settings.DUCKDB_PATH.resolve())
+    _status, body = _get(host, "/views/admin-area")
+    blocks = body["data"]["blocks"]
+    rename = load_global_process_rename(database)
+    version = blocks["admin_area/process_rename.heading"]["version"]
+    rows = blocks["admin_area/process_rename.table"]["rows"]
+    # 두 공정에 같은 표시명(1:1 검사) — 지금 화면도 저장하지 않고 거절 상자.
+    clash = [*rows, ["DEMO-겹침-A", "DEMO 같은 이름"], ["DEMO-겹침-B", "DEMO 같은 이름"]]
+    status, got = _send(
+        host, "PUT", "/admin/process-rename", {"rows": clash, "expected_version": version}
+    )
+    assert status == 200, got
+    refused = got["data"]["refused"]
+    assert refused["code"] == "invalid" and refused["status"] == 422
+    assert got["data"]["saved"] is False and got["data"]["message"] == refused["message"]
+    assert refused["message"] == process_rename_duplicate_message("표시명", ["DEMO 같은 이름"])
+    assert load_global_process_rename(database).version == rename.version
+    status, empty = _send(host, "POST", "/admin/process-rename/paste", {"text": "  "})
+    assert status == 200 and empty["data"]["refused"]["code"] == "empty"
+    assert empty["data"]["message"] == admin_area.PASTE_EMPTY_RENAME
+    status, empty = _send(host, "POST", "/admin/display-order/paste", {"text": ""})
+    assert status == 200 and empty["data"]["refused"]["code"] == "empty"
+    # 라인 그룹 — 한 공정을 두 그룹에(겹친 공정).
+    group_rows = blocks["admin_area/process_group.table"]["rows"]
+    options = blocks["admin_area/process_group.heading"]["options"]
+    group_version = blocks["admin_area/process_group.heading"]["version"]
+    before_group = load_global_process_group(database).version
+    if group_rows and len(options) >= 2:
+        twice = [[group_rows[0][0], options[0]], [group_rows[0][0], options[1]]]
+        status, got = _send(
+            host,
+            "PUT",
+            "/admin/process-group",
+            {"rows": twice, "expected_version": group_version},
+        )
+        assert status == 200 and got["data"]["refused"]["code"] == "invalid", got
+        assert load_global_process_group(database).version == before_group
+    # 표시순서 — 범위 안 규칙 검사 실패.
+    rules = blocks["admin_area/display_order.rules"]
+    scope = rules["scopes"][0]
+    page, tab = scope["page"], scope["tabs"][0]
+    first = [row[2:] for row in rules["rows"] if row[0] == page and row[1] == tab]
+    order_version = blocks["admin_area/display_order.heading"]["version"]
+    before_order = load_global_display_order(database).version
+    assert first, "첫 범위에 규칙이 있어야 한다"
+    bad = [[0, *first[0][1:]], *first[1:]]  # 정렬우선순위 0 — 「1 이상의 정수」 검사
+    status, got = _send(
+        host,
+        "PUT",
+        "/admin/display-order",
+        {"page": page, "tab": tab, "rows": bad, "expected_version": order_version},
+    )
+    assert status == 200 and got["data"]["refused"]["code"] == "invalid", got
+    assert got["data"]["saved"] is False
+    assert load_global_display_order(database).version == before_order
+    # 요청 꼴 · 낡은 판은 4xx 그대로.
+    status, missing = _send(host, "PUT", "/admin/process-rename", {"rows": clash})
+    assert status == 422 and missing["error"] == "expected_missing"
+    status, shape = _send(
+        host, "PUT", "/admin/process-group", {"rows": "x", "expected_version": group_version}
+    )
+    assert status == 422 and shape["error"] == "bad_rows"
+
+
+def test_a_store_that_cannot_write_is_not_a_fixable_refusal(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """저장소가 쓰지 못한 회차(DB 잠김 · 읽기 실패)는 고칠 입력이 없다 — 200 + refused 로
+    바꾸지 않고 4xx 그대로(지금 화면은 같은 거절 상자)."""
+    import duckdb
+
+    from capa_simulation.persistence import cache
+
+    _status, body = _get(host, "/views/admin-area")
+    blocks = body["data"]["blocks"]
+    version = blocks["admin_area/process_group.heading"]["version"]
+    rows = blocks["admin_area/process_group.table"]["rows"]
+    options = blocks["admin_area/process_group.heading"]["options"]
+    changed = [[rows[0][0], options[-1]], *rows[1:]] if rows and options else rows
+
+    class _Locked:
+        def replace_global_process_group(self, *_args: Any, **_kwargs: Any) -> Any:
+            raise duckdb.IOException("DEMO 잠김")
+
+    monkeypatch.setattr(cache, "get_scenario_repository", lambda _database: _Locked())
+    status, got = _send(
+        host, "PUT", "/admin/process-group", {"rows": changed, "expected_version": version}
+    )
+    assert status == 422 and got["error"] == "invalid", got
+
+
 def test_locked_writes_never_reach_the_store(host: Any) -> None:
     status, body = _send(host, "POST", "/admin/route-exceptions", {"expected_seq": 0, "picks": {}})
     assert status == 403 and body["error"] == "locked"
@@ -592,7 +695,8 @@ def test_process_rename_paste_replaces_the_whole_profile_once_confirmed(host: An
     before = load_global_process_rename(database)
     text = "공정\t표시명\nDEMO-PASTE-공정\tDEMO 붙임\n"
     status, refused = _send(host, "POST", "/admin/process-rename/paste", {"text": text})
-    assert status == 422 and refused["error"] == "unconfirmed"
+    assert status == 200 and refused["data"]["refused"]["code"] == "unconfirmed"
+    assert refused["data"]["saved"] is False
     status, saved = _send(
         host, "POST", "/admin/process-rename/paste", {"text": text, "confirmed": True}
     )
@@ -613,7 +717,7 @@ def test_display_order_paste_replaces_the_whole_profile_once_confirmed(host: Any
     csv_text = http(host, "GET", V + "/admin/display-order.csv").body.decode("utf-8-sig")
     tsv = "\n".join(line.replace(",", "\t") for line in csv_text.splitlines())
     status, refused = _send(host, "POST", "/admin/display-order/paste", {"text": tsv})
-    assert status == 422 and refused["error"] == "unconfirmed"
+    assert status == 200 and refused["data"]["refused"]["code"] == "unconfirmed"
     before = load_global_display_order(database).version
     status, same = _send(
         host, "POST", "/admin/display-order/paste", {"text": tsv, "confirmed": True}

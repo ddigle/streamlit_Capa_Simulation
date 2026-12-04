@@ -17,6 +17,11 @@
   지금 판으로 메우지 않는다(`write_guard` 와 같은 뜻 — 없으면 422). 바뀐 것 없는 저장은 새 판을
   만들지 않고 200 + 「바뀐 것이 없습니다」 다. 붙여넣기는 「전체 교체 확인」 을 받고 판 대조 없이
   쓴다(지금 팝업과 같다).
+- **고칠 수 있는 저장 거절**(표시명 · 표시순서 · 라인 그룹의 저장 · 붙여넣기 — 겹친 이름 ·
+  검사 실패 · 빈 붙여넣기 · 확인 안 함, `FIXABLE_REFUSALS`)은 200 + `refused` 다 — 쓰지
+  않았고(`saved` 거짓) 화면은 지금 거절 자리(저장 줄 위 상자 · 붙여넣기는 알림창)에 글을 세운다.
+  콘솔에 요청 실패 줄이 남지 않는다(가정 A10 — 업무 거절은 200 + 거절 글). 낡은 판(409) ·
+  요청 꼴(판 모름 · 표 줄 꼴 · 범위) · 등급(403) · 저장소가 쓰지 못한 회차는 4xx 그대로다.
 - **부대공정 · 부하 예외**의 쓰기는 C-DEP 운영 자리의 실제 개발자에게만 열린다(지금
   `production_write_lock_reason`) — 이 판정을 서버가 다시 보고, 잠겼으면 저장소를 부르지 않는다.
 - **공지**는 프로세스 메모리(`notice_board`)다 — 벽 · 감사 줄은 `admin_walls` 가 진다.
@@ -62,6 +67,9 @@ CONFIRM_REQUIRED: Final = "전체 교체 확인을 선택하세요."
 PASTE_EMPTY_RENAME: Final = "적용할 공정 표시명 표를 Excel에서 복사해 붙여넣으세요."
 PASTE_EMPTY_ORDER: Final = "적용할 표시순서 표를 Excel에서 복사해 붙여넣으세요."
 EXPECTED_MISSING: Final = "편집을 시작한 판을 모릅니다 — 화면을 다시 불러온 뒤 다시 저장하세요."
+# 사용자가 고칠 수 있는 저장 거절 — 200 + `refused` 로 낸다(`_refusable`). 그 밖(판 모름 ·
+# 표 줄 꼴 · 범위 · 낡은 판 · 등급)은 4xx 그대로.
+FIXABLE_REFUSALS: Final = frozenset({"invalid", "empty", "unconfirmed"})
 
 
 class AdminError(Exception):
@@ -1525,6 +1533,40 @@ def _write_route(work: Callable[[str, Mapping[str, Any]], dict[str, Any]]) -> Ca
     return route
 
 
+def _fixable(error: AdminError) -> bool:
+    """사용자가 고칠 수 있는 거절인가 — 거절 코드가 `FIXABLE_REFUSALS` 이고, 검사 실패
+    (`invalid`)는 입력 검사가 낸 것(ValueError · KeyError · TypeError)일 때만. 저장소가 쓰지 못한
+    회차(DB 잠김 · 읽기 실패 — OSError · duckdb.Error · RuntimeError)는 고칠 입력이 없어 4xx
+    그대로다(지금 화면은 둘 다 같은 거절 상자)."""
+    if error.code not in FIXABLE_REFUSALS:
+        return False
+    cause = error.__cause__
+    return cause is None or isinstance(cause, (ValueError, KeyError, TypeError))
+
+
+def _refusable(
+    work: Callable[[str, Mapping[str, Any]], dict[str, Any]],
+) -> Callable[[str, Mapping[str, Any]], dict[str, Any]]:
+    """저장 · 붙여넣기의 고칠 수 있는 거절(`_fixable`)을 200 + `refused` 로 바꾼다 — 쓰지
+    않았다(`saved` 거짓). 글은 거절 글 그대로(`message` · `refused.message`), 본디 상태 코드는
+    `refused.status`."""
+
+    def run(database: str, body: Mapping[str, Any]) -> dict[str, Any]:
+        try:
+            return work(database, body)
+        except AdminError as error:
+            if not _fixable(error):
+                raise
+            return {
+                "saved": False,
+                "message": error.message,
+                "refused": {"code": error.code, "message": error.message, "status": error.status},
+            }
+
+    run.__name__ = getattr(work, "__name__", "refusable")
+    return run
+
+
 def _file_route(work: Callable[[str], tuple[str, bytes]], media: str) -> Callable[..., Any]:
     def route(request: Request) -> Response:
         try:
@@ -1589,21 +1631,35 @@ def routes() -> list[Route]:
     """`api/app.py` 가 꽂는 Admin Area 창구들."""
     return [
         Route("/views/admin-area", view_route, methods=["GET"]),
-        Route("/admin/process-rename", _write_route(save_process_rename), methods=["PUT"]),
-        Route("/admin/process-rename/paste", _write_route(paste_process_rename), methods=["POST"]),
+        Route(
+            "/admin/process-rename", _write_route(_refusable(save_process_rename)), methods=["PUT"]
+        ),
+        Route(
+            "/admin/process-rename/paste",
+            _write_route(_refusable(paste_process_rename)),
+            methods=["POST"],
+        ),
         Route(
             "/admin/process-rename.csv",
             _file_route(process_rename_csv, "text/csv; charset=utf-8"),
             methods=["GET"],
         ),
-        Route("/admin/display-order", _write_route(save_display_order), methods=["PUT"]),
-        Route("/admin/display-order/paste", _write_route(paste_display_order), methods=["POST"]),
+        Route(
+            "/admin/display-order", _write_route(_refusable(save_display_order)), methods=["PUT"]
+        ),
+        Route(
+            "/admin/display-order/paste",
+            _write_route(_refusable(paste_display_order)),
+            methods=["POST"],
+        ),
         Route(
             "/admin/display-order.csv",
             _file_route(display_order_csv, "text/csv; charset=utf-8"),
             methods=["GET"],
         ),
-        Route("/admin/process-group", _write_route(save_process_group), methods=["PUT"]),
+        Route(
+            "/admin/process-group", _write_route(_refusable(save_process_group)), methods=["PUT"]
+        ),
         Route("/admin/route-exceptions", _write_route(save_route_exceptions), methods=["POST"]),
         Route(
             "/admin/extra-process/template.zip",

@@ -67,6 +67,13 @@ export async function send(method: 'POST' | 'PUT' | 'DELETE', path: string, body
     return { ok: false, status: response.status, message: parsed.message ?? `HTTP ${response.status}`, data: parsed.data ?? null }
   }
   const data = parsed.data ?? {}
+  // 고칠 수 있는 저장 거절(표시명 · 표시순서 · 라인 그룹 — 겹친 이름 · 검사 실패 · 빈 붙여넣기 · 확인 안 함)은 200 + refused 로 온다
+  // (콘솔에 요청 실패 줄이 남지 않게 — 가정 A10). 부르는 쪽은 4xx 거절과 같은 갈래(거절 글 상자)로 받는다 — 본디 상태 코드를 싣는다.
+  const refused = data.refused as { message?: unknown; status?: unknown } | null | undefined
+  if (refused && typeof refused === 'object') {
+    const status = typeof refused.status === 'number' ? refused.status : response.status
+    return { ok: false, status, message: String(refused.message ?? data.message ?? ''), data }
+  }
   return { ok: true, status: response.status, message: String(data.message ?? ''), data }
 }
 
