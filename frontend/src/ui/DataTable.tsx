@@ -475,18 +475,20 @@ export function DataTable(props: {
 
   // 표 최소 폭 = Streamlit 칸 기준 폭의 합 — 좁은 창에서는 표 안에서 가로로 민다(지금 표와 같다).
   // 숨긴 칸은 폭 셈에서 빠진다.
-  // 색인 칸(켠 동안)은 맨 앞에 잰 폭 그대로 서고 남는 폭을 받지 않는다(glide 색인 칸은 붙박이라 늘지 않는다 — 지금 잰 폭 약 45px).
+  // 색인 칸(켠 동안)은 맨 앞에 잰 폭 그대로 서고, 붙박이 칸처럼 남는 폭을 받지 않는다(glide 색인 · 붙박이 칸은 늘지 않는다 — 지금 잰
+  // 색인 폭 약 45px · Qual 「호기」 80px).
   const shownIndex = table.columns.flatMap((_, index) => (off.has(index) ? [] : [index]))
   const basePx = table.columns.map((item, index) => (off.has(index) ? 0 : columnPx(item, measured[index])))
   const indexPx = indexShown ? indexWidth : 0
   const minWidth = basePx.reduce((sum, width) => sum + width, 0) + indexPx
-  const dataShares = columnShares(
-    shownIndex.map((index) => basePx[index] ?? 0),
-    Math.max(0, boxWidth - indexPx),
+  const allShares = columnShares(
+    [...(indexShown ? [indexPx] : []), ...shownIndex.map((index) => basePx[index] ?? 0)],
+    boxWidth,
+    [...(indexShown ? [false] : []), ...shownIndex.map((index) => !table.columns[index]?.pinned)],
   )
-  const roomWidth = Math.max(boxWidth, minWidth)
-  const indexShare = indexShown && roomWidth ? (indexPx / roomWidth) * 100 : 0
-  const shares = table.columns.map((_, index) => (off.has(index) ? 0 : (dataShares[shownIndex.indexOf(index)] ?? 0) * (1 - indexShare / 100)))
+  const lead = indexShown ? 1 : 0
+  const indexShare = indexShown ? (allShares[0] ?? 0) : 0
+  const shares = table.columns.map((_, index) => (off.has(index) ? 0 : (allShares[shownIndex.indexOf(index) + lead] ?? 0)))
   const barIndex = table.bar ? table.columns.findIndex((column) => column.name === table.bar?.column) : -1
   // 막대 칸 글 자리 — glide range-cell 처럼 칸에서 가장 긴 글 폭을 모든 줄이 같이 비워 막대 길이가 줄마다 같다.
   const barMeasure = useMemo(

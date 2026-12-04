@@ -111,6 +111,9 @@ describe('읽기 표 — 칸 폭 나눔(지금 glide grow)', () => {
     expect(columnShares([75, 400], 300).map((share) => share.toFixed(2))).toEqual(['15.79', '84.21'])
     expect(columnShares([75, 400], 0).map((share) => share.toFixed(2))).toEqual(['15.79', '84.21'])
     expect(columnShares([], 500)).toEqual([])
+    // 붙박이 칸은 늘지 않는다 — 지금 Qual 「호기별」 표(874px 칸: 붙박이 80 + 다섯 칸이 187px 를 고루 → 109.4 · 117.4 · 145.4 · 133.4 · 287.4).
+    const pinned = columnShares([80, 72, 80, 108, 96, 250], 873, [false, true, true, true, true, true]).map((share) => ((share * 873) / 100).toFixed(1))
+    expect(pinned).toEqual(['80.0', '109.4', '117.4', '145.4', '133.4', '287.4'])
   })
 })
 
