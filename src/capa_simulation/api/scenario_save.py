@@ -87,6 +87,11 @@ def _reference_counts(edit: ScenarioEdit) -> dict[str, int]:
     return counts
 
 
+def reference_counts(edit: ScenarioEdit) -> dict[str, int]:
+    """기준 정보 편집 표마다 적용 전 칸 수 — 바깥 틀 변경 목록(`shell_changes`)이 읽는 공개 이름."""
+    return _reference_counts(edit)
+
+
 def reference_pending(edit: ScenarioEdit | None) -> list[str]:
     """기준 정보의 적용 전 편집 이름 — 「기준 정보 · UPEH 2칸」(지금 `pending_edit_labels` 꼴)."""
     if edit is None:

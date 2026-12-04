@@ -161,6 +161,13 @@ class GridDraftBook:
             self._drafts[handle.draft_id] = made
             return made, True
 
+    def held(self, user: str, tab: str, table: str) -> GridDraft | None:
+        """그 사람 · 탭 · 표가 지금 쥔 편집본(없으면 None) — 바깥 틀 변경 목록이 읽는다(여닫지
+        않음)."""
+        with self._lock:
+            draft_id = self._slots.get((user, tab, table))
+            return None if draft_id is None else self._drafts.get(draft_id)
+
     def close(self, draft_id: str, user: str) -> bool:
         with self._lock:
             if not self.handles.close(draft_id, user=user):

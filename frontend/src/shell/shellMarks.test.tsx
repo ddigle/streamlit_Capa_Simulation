@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Conditions } from '../api/types.ts'
-import { changesPath, chipOf, type ChangeItem } from '../state/changes.ts'
+import { EMPTY_DRAFT } from '../api/scenarioMgmt.ts'
+import { changesPath, chipOf, listHasEdits, type ChangeItem } from '../state/changes.ts'
 import type { ScreenMark } from '../state/sharedProcess.ts'
 import { decorateProcessRow, tabProcOf } from './AppShell.tsx'
 import { ChangesChip, ProcessChip, processChipOf, processChipTitle, showsGo } from './HeaderChips.tsx'
@@ -111,6 +112,17 @@ describe('변경 칩', () => {
     expect(changesPath(2, 92.5)).toBe('/shell/changes?kept=2&upeh=92.5')
     // Space 층 사용 초안이 있으면 있나만 싣는다(지금 change_summary 「층 사용 미저장」 · 탭 점).
     expect(changesPath(0, 100, true)).toBe('/shell/changes?floor=1')
+    // HOME 설정 Past Data 대기 · 시나리오 관리 목록 고침도 있나만(지금 「Past Data 미저장」 · 「목록 미저장」 — 10차).
+    expect(changesPath(0, 100, false, true, true)).toBe('/shell/changes?past=1&list=1')
+  })
+
+  it('목록 초안은 이름 · 차례 고침이 있을 때만 고침이다(연 줄 · 고른 리비전은 아님 — 지금 has_edits)', () => {
+    expect(listHasEdits(EMPTY_DRAFT)).toBe(false)
+    expect(listHasEdits({ ...EMPTY_DRAFT, opened: 'S1', picked: 'R1' })).toBe(false)
+    expect(listHasEdits({ ...EMPTY_DRAFT, scenarios: { S1: { seen: '옛 이름', text: '새 이름' } } })).toBe(true)
+    expect(listHasEdits({ ...EMPTY_DRAFT, revisions: { R1: { seen: '옛 판', text: '새 판' } } })).toBe(true)
+    expect(listHasEdits({ ...EMPTY_DRAFT, order: ['S2', 'S1'] })).toBe(true)
+    expect(listHasEdits(null)).toBe(false)
   })
 
   it('판은 묶음 머리 · 줄 · 「그 화면으로」(지금 화면이고 탭이 없으면 세우지 않음)', () => {

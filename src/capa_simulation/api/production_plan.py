@@ -410,6 +410,11 @@ def _pending_counts(item: pw.PlanWorkspace) -> dict[str, int]:
     return counts
 
 
+def pending_counts(item: pw.PlanWorkspace) -> dict[str, int]:
+    """그 편집본 표마다 적용 전 칸 수 — 바깥 틀 변경 목록(`shell_changes`)이 읽는 공개 이름."""
+    return _pending_counts(item)
+
+
 def _slot(table: str) -> str:
     return f"plan:{table}"
 

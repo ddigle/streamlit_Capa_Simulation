@@ -10,13 +10,16 @@
 - **서버가 든 것** — 생산 계획 편집본(`plan_workspace` — 적용 후 저장 안 함 · 바닥 편집 표 적용 전
   칸 · 붙여넣기 대기), 기준 정보 편집본(`scenario_edits` — 적용 후 저장 안 함 · 편집 표 적용 전 칸),
   설비 마스터 편집본(`equipment_drafts`), Space 편집본(`space_draft` — 설비 버퍼 · 층 값 대기 · FAB
-  배치 대기), 요청이 실은 설비 시나리오 쌍(`X-Capa-Eq` — 공식이 아닌 가정).
+  배치 대기), 가용설비 Preference 입력 비가동 초안(`grid_drafts` 바닥의 그 탭 입력 비가동 표 — 고친
+  칸이 있을 때만, 지금 `manual_downtime_draft_pending`), 요청이 실은 설비 시나리오 쌍(`X-Capa-Eq` —
+  공식이 아닌 가정).
 - **브라우저가 싣는 것**(질의) — `kept`(VOC 적어 둔 답변 수 — 탭 저장소), `upeh`(UPEH 가정 % — 화면
-  값 칸), `floor`(Space 층 사용 편집 초안이 있나 — 화면 값 칸, 있나 없나만).
+  값 칸), `floor`(Space 층 사용 편집 초안이 있나 — 화면 값 칸, 있나 없나만), `past`(HOME 설정 Past
+  Data 붙여넣기 대기가 있나 — 탭 저장소), `list`(시나리오 관리 목록 이름 · 차례 고침이 있나 — 화면
+  값 칸).
 - **넣지 않는 것** — 「화면을 떠나면 사라짐」 묶음은 새 판에 없다(탭을 살려 두어 화면을 떠나도
-  편집이 남는다 — 편집 표 적용 전 칸도 서버 편집본이라 「저장 안 함」 이다). 새 앱에 아직 없는
-  초안(입력 비가동 · 부대공정 작성 · Past Data · 시나리오 목록 표)은 그 화면을 옮길 때 여기 한 줄을
-  더한다.
+  편집이 남는다 — 편집 표 적용 전 칸도 서버 편집본이라 「저장 안 함」 이다). Admin 「부대공정」 앱
+  작성 초안은 새 앱에 편집기가 없어(진입 단추가 잠김 — 쓰기는 C-DEP 운영 자리 몫) 서지 않는다.
 
 글 · 차례는 `change_summary` · `page_tabs` 와 같다 — 같은지는 `tests/test_web_shell_changes.py` 가
 지금 앱 함수를 대역 세션으로 돌려 견준다.
@@ -44,9 +47,14 @@ UPEH_DEFAULT_PERCENT: Final = 100.0
 LOAD_CONVERSION: Final = "load_conversion"
 REFERENCE_DATA: Final = "reference_data"
 EQUIPMENT: Final = "available_equipment_status"
+HOME: Final = "home"
+SCENARIO_MANAGEMENT: Final = "scenario_management"
 SPACE: Final = "space_status"
 VOC: Final = "voc"
 PROCESS_DETAIL: Final = "process_capa_detail"
+# 줄이 가리키는 그 화면 안 탭 이름(지금 `state_alerts.tab_name` 꼴 — 아이콘을 뗀 탭 단추 글).
+EQUIPMENT_PREFERENCE_TAB: Final = "Preference"
+CAPA_SCENARIO_TAB: Final = "Capa 시나리오"
 
 
 @dataclass(frozen=True)
@@ -76,6 +84,12 @@ class Facts:
     kept: int = 0
     # Space 층 사용 편집 초안이 있나(브라우저 화면 값 — 지금 `floor_state_draft_pending`).
     floor_draft: bool = False
+    # 가용설비 Preference 입력 비가동 초안에 고친 칸이 있나(지금 `manual_downtime_draft_pending`).
+    manual_downtime: bool = False
+    # HOME 설정 Past Data 붙여넣기 대기가 있나(브라우저 탭 저장소 — 지금 `past_data_has_pending`).
+    past_data: bool = False
+    # 시나리오 관리 목록 이름 · 차례 고침이 있나(브라우저 화면 값 — 지금 `list_has_edits`).
+    list_edits: bool = False
     # 공식이 아닌 설비 시나리오(라벨 dict — `scenario_name` · `revision_no`). 공식이면 None.
     equipment_label: Mapping[str, Any] | None = None
     upeh_percent: float | None = None
@@ -128,6 +142,17 @@ def change_items(facts: Facts) -> list[dict[str, Any]]:
         keep.append(
             item(KEEP, SPACE, title(SPACE, SPACE), "층 사용 편집 저장 안 함", "층 사용 미저장")
         )
+    if facts.manual_downtime:
+        keep.append(
+            item(
+                KEEP,
+                EQUIPMENT,
+                title(EQUIPMENT, EQUIPMENT),
+                "입력 비가동 저장 안 함",
+                "입력 비가동 미저장",
+                tab=EQUIPMENT_PREFERENCE_TAB,
+            )
+        )
     for page in facts.pages:
         name = title(page.screen, page.title)
         if page.drafts:
@@ -138,6 +163,19 @@ def change_items(facts: Facts) -> list[dict[str, Any]]:
             )
         if page.staged:
             keep.append(item(KEEP, page.screen, name, "올린 붙여넣기 적용 대기", "붙여넣기 대기"))
+    if facts.past_data:
+        keep.append(item(KEEP, HOME, title(HOME, HOME), "Past Data 저장 안 함", "Past Data 미저장"))
+    if facts.list_edits:
+        keep.append(
+            item(
+                KEEP,
+                SCENARIO_MANAGEMENT,
+                title(SCENARIO_MANAGEMENT, SCENARIO_MANAGEMENT),
+                "목록 편집 저장 안 함",
+                "목록 미저장",
+                tab=CAPA_SCENARIO_TAB,
+            )
+        )
     if facts.kept:
         keep.append(item(KEEP, VOC, "VOC", f"적어 둔 답변 {facts.kept:,}건", "VOC 적어 둔 답변"))
 
@@ -183,6 +221,12 @@ def tab_marks(facts: Facts) -> dict[str, str]:
     if facts.equipment_unsaved or facts.fab_pending:
         for screen in (EQUIPMENT, SPACE):
             mark(screen, "저장하지 않은 설비 편집")
+    if facts.manual_downtime:
+        mark(EQUIPMENT, "저장하지 않은 입력 비가동")
+    if facts.past_data:
+        mark(HOME, "저장하지 않은 Past Data")
+    if facts.list_edits:
+        mark(SCENARIO_MANAGEMENT, "저장하지 않은 목록 편집")
     if facts.kept:
         mark(VOC, f"적어 둔 답변 {facts.kept:,}건")
     if facts.floor_draft:
@@ -219,7 +263,7 @@ def _plan_facts(user: str, tab: str) -> tuple[int | None, PageDrafts | None]:
     if plan is None:
         return None, None
     revision = int(plan.base.revision_no or 0) if plan.unsaved else None
-    counts = production_plan._pending_counts(plan)
+    counts = production_plan.pending_counts(plan)
     drafts = tuple(
         f"{view.TITLE} · {view.TABLE_TITLES[table]}" for table, cells in counts.items() if cells
     )
@@ -231,7 +275,7 @@ def _plan_facts(user: str, tab: str) -> tuple[int | None, PageDrafts | None]:
 def _reference_facts(user: str, tab: str) -> tuple[int | None, PageDrafts | None]:
     """기준 정보 편집본 — (적용 후 저장 안 함이면 리비전 번호, 적용 전 편집)."""
     from capa_simulation.api import reference_data, scenario_edits
-    from capa_simulation.api.scenario_save import REFERENCE_PAGE, _reference_counts
+    from capa_simulation.api.scenario_save import REFERENCE_PAGE, reference_counts
 
     revision: int | None = None
     names: list[str] = []
@@ -239,7 +283,7 @@ def _reference_facts(user: str, tab: str) -> tuple[int | None, PageDrafts | None
     for edit in scenario_edits.EDITS.held(user=user, tab=tab):
         if edit.changed and revision is None:
             revision = int(edit.base.revision_no or 0)
-        for table, cells in _reference_counts(edit).items():
+        for table, cells in reference_counts(edit).items():
             if cells and table in rules:
                 label = f"{REFERENCE_PAGE} · {rules[table].title}"
                 if label not in names:
@@ -262,6 +306,20 @@ def _equipment_facts(user: str, tab: str) -> tuple[bool, bool]:
         session = None
     count, fab = space_draft.unsaved_state(user, tab, session)
     return count > 0, fab
+
+
+def _manual_downtime_facts(user: str, tab: str) -> bool:
+    """그 탭 입력 비가동 초안에 고친 칸이 있나 — 지금 `manual_downtime_draft_pending`(초안 칸 수
+    > 0). Preference 를 열기만 한 초안(고친 칸 0)은 세지 않는다."""
+    from capa_simulation.api import grid_drafts
+    from capa_simulation.api.available_equipment_view import MANUAL_TABLE
+    from capa_simulation.services.edit_grid import change_counts
+
+    item = grid_drafts.BOOK.held(user, tab, MANUAL_TABLE)
+    if item is None:
+        return False
+    with item.lock:
+        return int(change_counts(item.draft)[0]) > 0
 
 
 def _equipment_assumption() -> Mapping[str, Any] | None:
@@ -309,6 +367,9 @@ def gather(query: Mapping[str, str]) -> Facts:
         pages=tuple(page for page in (reference_page, plan_page) if page is not None),
         kept=max(0, int(kept_raw)) if kept_raw is not None else 0,
         floor_draft=query.get("floor") == "1",
+        manual_downtime=_manual_downtime_facts(user, tab),
+        past_data=query.get("past") == "1",
+        list_edits=query.get("list") == "1",
         equipment_label=_equipment_assumption(),
         upeh_percent=_number(query, "upeh"),
         titles={screen_id: str(item["title"]) for screen_id, item in screens.items()},
@@ -317,7 +378,7 @@ def gather(query: Mapping[str, str]) -> Facts:
 
 
 async def changes_route(request: Request) -> JSONResponse:
-    """GET /shell/changes?kept=<n>&upeh=<%>&floor=1."""
+    """GET /shell/changes?kept=<n>&upeh=<%>&floor=1&past=1&list=1."""
     from starlette.concurrency import run_in_threadpool
 
     from capa_simulation.api.app import envelope

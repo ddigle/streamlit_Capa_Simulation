@@ -5,7 +5,8 @@
 - 같은 재료면 판 줄(`change_summary.session_changes`)과 탭 점(`page_tabs.page_unsaved_marks`)이 지금
   앱과 같다 — 지금 앱 함수가 읽는 세션 판정 함수를 대역으로 바꿔 같은 재료를 먹이고 견준다.
 - 창구는 사람 · 탭이 쥔 서버 편집본이 없으면 빈 목록이고, 브라우저가 실은 값(적어 둔 답변 · UPEH
-  가정)만으로도 줄을 세운다.
+  가정 · Past Data 대기 · 목록 고침)만으로도 줄을 세운다.
+- 가용설비 Preference 입력 비가동 초안은 칸을 고친 뒤에만 줄 · 점이 선다(열기만 한 초안은 아님).
 """
 
 from __future__ import annotations
@@ -71,9 +72,9 @@ def _patch_current(monkeypatch: pytest.MonkeyPatch, facts: shell_changes.Facts) 
         monkeypatch.setattr(
             module, "pending_fab_layout", lambda: object() if facts.fab_pending else None
         )
-        monkeypatch.setattr(module, "manual_downtime_draft_pending", lambda: False)
-        monkeypatch.setattr(module, "past_data_has_pending", lambda: False)
-        monkeypatch.setattr(module, "list_has_edits", lambda: False)
+        monkeypatch.setattr(module, "manual_downtime_draft_pending", lambda: facts.manual_downtime)
+        monkeypatch.setattr(module, "past_data_has_pending", lambda: facts.past_data)
+        monkeypatch.setattr(module, "list_has_edits", lambda: facts.list_edits)
         monkeypatch.setattr(module, "kept_reply_count", lambda: facts.kept)
         monkeypatch.setattr(module, "floor_state_draft_pending", lambda: facts.floor_draft)
         monkeypatch.setattr(module, "editor_has_edits", lambda: False)
@@ -102,6 +103,20 @@ CASES: dict[str, dict[str, Any]] = {
     "floor_draft": {"floor_draft": True},
     "floor_draft_with_fab_and_voc": {"fab_pending": True, "floor_draft": True, "kept": 1},
     "unknown_revision": {"scenario_revision": 0, "upeh_percent": 120.0},
+    "manual_downtime": {"manual_downtime": True},
+    "past_data_and_list": {"past_data": True, "list_edits": True, "upeh_percent": 95.0},
+    "all_keep_lines": {
+        "scenario_revision": 3,
+        "equipment_unsaved": True,
+        "fab_pending": True,
+        "floor_draft": True,
+        "manual_downtime": True,
+        "pages": (REFERENCE, PLAN),
+        "past_data": True,
+        "list_edits": True,
+        "kept": 4,
+        "equipment_label": EQUIPMENT_LABEL,
+    },
 }
 
 
@@ -150,6 +165,87 @@ def test_the_route_lists_browser_facts_without_server_drafts(app: Any) -> None:
     assert data["marks"] == {"voc": "적어 둔 답변 3건"}
     assert data["leave"] is True
     assert data["items"][0]["href"] == shell_manifest.screens_by_id()["voc"]["href"]
+
+
+def test_past_data_and_list_edits_are_browser_flags(app: Any) -> None:
+    response = http(app, "GET", "/api/v1/shell/changes?past=1&list=1")
+    data = json.loads(response.body)["data"]
+    assert [(item["page"], item["text"], item["tab"]) for item in data["items"]] == [
+        ("HOME", "Past Data 저장 안 함", ""),
+        ("시나리오 관리", "목록 편집 저장 안 함", "Capa 시나리오"),
+    ]
+    assert data["marks"] == {
+        "home": "저장하지 않은 Past Data",
+        "scenario_management": "저장하지 않은 목록 편집",
+    }
+    assert data["leave"] is True
+
+
+@pytest.fixture
+def manual_app(tmp_path: Path) -> Any:
+    """가용설비 창구 · 편집 표 바닥 · 변경 목록을 한 앱에(합성 데모 fleet 저장본 — 가용설비 창구
+    시험과 같은 꼴)."""
+    from datetime import date
+
+    from starlette.applications import Starlette
+    from starlette.middleware import Middleware
+    from starlette.routing import Mount
+    from test_web_space_editor import _saved_fleet
+
+    from capa_simulation import settings
+    from capa_simulation.api import app as api_app
+    from capa_simulation.api import available_equipment_view as view
+    from capa_simulation.api import grid_drafts
+    from capa_simulation.api.identity_gate import RequestIdentityGate
+    from capa_simulation.persistence.equipment_cache import (
+        clear_equipment_repository,
+        clear_manual_downtime_cache,
+    )
+    from capa_simulation.services.equipment_samples import sample_equipment_master
+
+    before = (settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH, api_app._SERVED["data_dir"])
+    _saved_fleet(tmp_path / "equipment.duckdb", sample_equipment_master(anchor_date=date.today()))
+    api_app.remember_data_dir(tmp_path)
+    clear_manual_downtime_cache()
+    grid_drafts.BOOK.clear()
+    routes = [*view.ROUTES, *grid_drafts.routes(), *shell_changes.ROUTES]
+    yield Starlette(
+        routes=[Mount("/api/v1", app=Starlette(routes=routes))],
+        middleware=[Middleware(RequestIdentityGate)],
+    )
+    settings.DUCKDB_PATH, settings.EQUIPMENT_DUCKDB_PATH, api_app._SERVED["data_dir"] = before
+    clear_equipment_repository()
+    clear_manual_downtime_cache()
+    grid_drafts.BOOK.clear()
+
+
+def _changes(app: Any, tab: str) -> dict[str, Any]:
+    response = http(app, "GET", "/api/v1/shell/changes", headers={"x-capa-tab": tab})
+    assert response.status == 200
+    data: dict[str, Any] = json.loads(response.body)["data"]
+    return data
+
+
+def test_a_manual_downtime_draft_lines_up_only_after_a_cell_edit(manual_app: Any) -> None:
+    from test_web_available_equipment import _open_manual, _write
+
+    draft = _open_manual(manual_app)
+    # 열기만 한 초안은 세지 않는다(지금 manual_downtime_draft_pending — 칸 수 0).
+    assert _changes(manual_app, "tabA") == {"items": [], "marks": {}, "leave": False}
+    key, month = draft["shell"]["keys"][0], draft["shell"]["valueCols"][0]
+    _write(manual_app, draft, key, month, 1.5)
+    data = _changes(manual_app, "tabA")
+    assert [(item["page"], item["text"], item["top"], item["tab"]) for item in data["items"]] == [
+        ("가용설비 현황", "입력 비가동 저장 안 함", "입력 비가동 미저장", "Preference")
+    ]
+    assert (
+        data["items"][0]["href"]
+        == shell_manifest.screens_by_id()["available_equipment_status"]["href"]
+    )
+    assert data["marks"] == {"available_equipment_status": "저장하지 않은 입력 비가동"}
+    assert data["leave"] is True
+    # 다른 브라우저 탭은 그 탭의 초안이 아니다.
+    assert _changes(manual_app, "tabB")["items"] == []
 
 
 def test_bad_browser_numbers_are_ignored(app: Any) -> None:
