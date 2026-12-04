@@ -1930,9 +1930,17 @@ def floor_editor_route(request: Request) -> JSONResponse:
             }
         call = floor_editor(context, key, draft)
         meta = _meta(context, scope="floor", editing=True, floor=key)
+        # 낡은 세션(공식 시나리오 · 배치 빨리 감기)은 새 호기 폼만 끈다 — 편집기 위 한 줄(지금 화면
+        # `:material/lock_clock:` 캡션 — 이름은 맨 글)이 그 까닭이다.
+        new_unit_lock = None if mode.new_units else mode.new_unit_reason
         return {
             "editor": call.payload(),
-            "meta": {**meta, **_draft_meta(draft, rebuilt), **_floor_notes(context, key)},
+            "meta": {
+                **meta,
+                **_draft_meta(draft, rebuilt),
+                **_floor_notes(context, key),
+                "newUnitLock": new_unit_lock or None,
+            },
         }
 
     return _answer(handle, request)

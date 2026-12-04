@@ -758,6 +758,9 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           {refusalText(drawing.error)}
         </div>
       ) : null}
+      {target.scope === 'floor' && editing && meta?.newUnitLock ? (
+        <StCaption icon="lock_clock" text={meta.newUnitLock} testId="capa-space-new-unit-lock" />
+      ) : null}
       {assets.data && call ? (
         <SpaceIsland
           key={call.key}

@@ -292,3 +292,68 @@ def test_the_drawing_answer_that_rebuilt_carries_the_page_eq05_event(
         floor["draftId"],
     )
     clear_equipment_repository()
+
+
+# ---------------------------------------------------------------- 빨리 감기 · 새 호기 잠김 줄
+@pytest.mark.parametrize("name", ["가정~R3~X", "가정*R6*B"], ids=["물결표", "별표"])
+def test_the_fast_forward_and_new_unit_lines_keep_a_marked_up_name_like_the_page(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """낡은 가정 세션(배치 같음 — 빨리 감기) — 세션 줄 ▸▸ 표지 풍선(「「이름」 r3 … 더 새롭지만
+    배치는 같습니다」)과 층 배치 편집기 위 한 줄(새 호기를 넣지 않는 까닭 — 지금 lock_clock
+    캡션)이 지금 화면과 같은 글이고 이름의 물결표 · 별표가 맨 글 그대로다."""
+    from space_editor_js import install_fake_editor
+    from test_equipment_scenario_repository import _request, _session, _set
+    from test_space_layout_overlay_page import FAST_FORWARD_MARK, _mark_help
+    from test_web_space_overlay import (
+        FAKE_APPLY_KEY,
+        Api,
+        _forget_caches,
+        _ok,
+        _overlay,
+        _scenario,
+        _space,
+    )
+
+    from capa_simulation.api.space_draft import plain_text
+
+    install_fake_editor(monkeypatch, FAKE_APPLY_KEY)
+    page_dir, api_dir = tmp_path / "page", tmp_path / "api"
+    page_dir.mkdir()
+    api_dir.mkdir()
+
+    def stale(directory: Path) -> tuple[Any, str, str]:
+        repository, setup = _overlay(directory, name)
+        pinned = _scenario(repository, setup).latest_schedule_revision_id
+        theirs = _session(repository, setup)
+        repository.save_equipment(
+            _request(
+                theirs, setup, equipment=_set(theirs.equipment, "EQ-02", "Qual일정", "2026-09-01")
+            )
+        )
+        return repository, setup, pinned
+
+    _repo, page_setup, page_pinned = stale(page_dir)
+    app = _ok(_space(page_dir, page_setup, page_pinned).run())
+    page_mark = _mark_help(app, FAST_FORWARD_MARK)
+    app.toggle(key="space_layout_edit_mode").set_value(True).run()
+    _ok(app)
+    (page_line,) = [
+        str(item.value) for item in app.caption if "새 호기를 넣지 않습니다" in str(item.value)
+    ]
+    assert page_line.startswith(":material/lock_clock: ")
+
+    _forget_caches()
+    _repo2, api_setup, api_pinned = stale(api_dir)
+    _forget_caches()
+    api = Api(api_dir / "equipment.duckdb", (api_setup, api_pinned))
+    line = api.get(f"/space/floors/{FLOOR}/view")["meta"]["session"]
+    assert line["mark"]["help"] == plain_text(page_mark)
+    assert f"「{name}」 r3" in line["mark"]["help"]
+    assert "더 새롭지만 배치는 같습니다" in line["mark"]["help"]
+    editor = api.get(f"/space/floors/{FLOOR}/editor")
+    lock = editor["meta"]["newUnitLock"]
+    assert lock == plain_text(page_line.removeprefix(":material/lock_clock: "))
+    assert f"「{name}」" in lock and "새 호기를 넣지 않습니다" in lock
+    assert editor["editor"]["data"]["newUnit"]["disabled"] == lock
+    clear_equipment_repository()

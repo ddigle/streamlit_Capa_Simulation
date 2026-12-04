@@ -91,6 +91,8 @@ export type DrawingMeta = {
   rebuilt: string | null
   rebuiltShort?: string | null
   editLocked?: string | null
+  /** 층 배치 편집기 — 낡은 세션이라 새 호기 폼이 꺼진 까닭(편집기 위 한 줄 — 지금 화면 lock_clock 캡션). */
+  newUnitLock?: string | null
   inactive?: { mark: string; reason: string; help: string } | null
   focusHidden?: { where: string; covered: string; hidden: string }
   layer?: FloorLayerMeta | null
