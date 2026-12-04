@@ -1,7 +1,7 @@
 // Purpose: 편집 표 바닥 — 지금 glide(st.data_editor · st.dataframe) 칸 폭 셈 한 벌: 자동 폭(머리 글 + 편집 표지 자리 · 표본 줄 글, 튀는 값 뺌)과 남는 폭 고루 나눔(width="stretch").
 // 로컬 편집 표(EditGrid local)와 표 꼴 작은 편집표(기존 보유대수 · 비가동 일정)가 함께 쓴다. 글 폭은 지금 glide 처럼 본문 글꼴(--st-font) 400 sm(12.25px)로
 // 잰다(캔버스를 못 쓰는 흉내 환경은 글자 수로 어림).
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
 // glide 자동 칸 폭 — 칸 안 여백 0.5rem 둘(14) · 머리 편집 표지 자리 28 · 최소 3.125rem · 최대 31.25rem(뿌리 14px).
 export const GLIDE_PAD = 14
@@ -32,6 +32,22 @@ export function glideTextWidth(text: string): number {
   return measureText ? measureText(text) : text.length * 7
 }
 
+/** 웹글꼴이 다 실렸나 — 처음 그림은 대체 글꼴로 재므로 글꼴이 실린 뒤 한 번 더 재게(읽기 표 DataTable 과 같은 몫). */
+export function useFontsReady(): boolean {
+  const [ready, setReady] = useState(() => typeof document === 'undefined' || !document.fonts || document.fonts.status === 'loaded')
+  useEffect(() => {
+    if (ready || typeof document === 'undefined' || !document.fonts) return
+    let alive = true
+    void document.fonts.ready.then(() => {
+      if (alive) setReady(true)
+    })
+    return () => {
+      alive = false
+    }
+  }, [ready])
+  return ready
+}
+
 /** glide 가 재는 줄 — 열 줄 이하면 모두, 넘으면 첫 아홉 + 끝 줄. */
 export function glideSample<T>(rows: readonly T[]): T[] {
   return rows.length <= 10 ? [...rows] : [...rows.slice(0, 9), rows[rows.length - 1] as T]
@@ -52,13 +68,14 @@ export function glideAutoWidth(label: string, texts: readonly string[], icon: bo
 }
 
 /** 남는 폭을 칸마다 고루 더한다(glide grow — 칸마다 내림, 끝 칸이 나머지). 폭 0 칸(감춘 칸) · grow 가 거짓인 칸(고정 칸 · pinned)은 더하지
- *  않는다. 자동 폭 합이 그릇보다 넓으면 끝 늘림 칸을 그릇에 맞게 줄인다(지금 비가동 일정 표 — 비고 칸 109 = 그릇 − 앞 칸 합, 최소
- *  3.125rem). */
-export function growWidths(widths: readonly number[], room: number, grow?: readonly boolean[]): number[] {
+ *  않는다. `shrink` 면 자동 폭 합이 그릇보다 넓을 때 끝 늘림 칸을 그릇에 맞게 줄인다(잰 근거는 비가동 일정 표 하나 — 비고 칸 109 = 그릇 −
+ *  앞 칸 합, 최소 3.125rem — 표 꼴 작은 편집표만 켠다. 달 칸이 넘치는 편집 표(Preference · HOME 월별)는 넘친 채 굴린다). */
+export function growWidths(widths: readonly number[], room: number, grow?: readonly boolean[], shrink = false): number[] {
   const shown = widths.map((width, c) => (width > 0 && (grow?.[c] ?? true) ? c : -1)).filter((c) => c >= 0)
   const used = widths.reduce((sum, width) => sum + width, 0)
   if (!shown.length || used === room || room <= 0) return widths.slice()
   if (used > room) {
+    if (!shrink) return widths.slice()
     const last = shown[shown.length - 1] as number
     const out = widths.slice()
     out[last] = Math.max(GLIDE_MIN, (out[last] ?? 0) - (used - room))
@@ -112,10 +129,13 @@ export function useGlideWidths(box: RefObject<HTMLElement | null>, columns: read
     },
     [],
   )
+  // 웹글꼴이 실린 뒤 다시 잰다(그림마다 재므로 실림 상태만 읽어 다시 그리게 한다).
+  useFontsReady()
   const base = columns.map((column) => column.fixed ?? glideAutoWidth(column.label, column.texts, column.icon))
   return growWidths(
     base,
     room,
     columns.map((column) => column.fixed === undefined && !column.pinned),
+    true,
   )
 }

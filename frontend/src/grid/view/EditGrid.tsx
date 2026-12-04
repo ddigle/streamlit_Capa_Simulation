@@ -40,7 +40,7 @@ import { dragWidth } from '../core/width.ts'
 import type { OpSender, SenderStatus } from '../history/sender.ts'
 import type { GridStore, GridTexts, LocalCell } from '../model/store.ts'
 import { ChangesDrawer, CHANGES_LIMIT, DRAG_HIGH, DRAG_LOW, FIND_MS, findKeyAction, GridToolbar, tbFill, tbNumber, tbText, useColumnWidths, type DrawerEntry } from './GridToolbar.tsx'
-import { glideAutoWidth, growWidths } from './glideWidth.ts'
+import { glideAutoWidth, growWidths, useFontsReady } from './glideWidth.ts'
 import { LocalBar, LocalHeadCell, saveCsvText } from './LocalBar.tsx'
 import './grid.css'
 
@@ -352,11 +352,14 @@ export function EditGrid(props: EditGridProps) {
   // 표 꼴(양식 — 줄 더하기 · 지우기로 구움)이 바뀔 때만 다시 잰다 — 칸을 고칠 때마다 폭이 튀지 않게(지금 glide 도 칸 고침으로 폭을
   // 다시 재지 않는다).
   const shellNow = store.shell
+  // 웹글꼴이 실린 뒤 한 번 더 잰다(처음 그림은 대체 글꼴 폭).
+  const fontsReady = useFontsReady()
   const localBase = useMemo(() => {
     void shellNow
+    void fontsReady
     return glideLook ? localAutoWidths(store, !readOnly, props.keyWidth) : null
     // oxlint-disable-next-line react/memo-dependencies
-  }, [glideLook, store, shellNow, readOnly, props.keyWidth])
+  }, [glideLook, store, shellNow, readOnly, props.keyWidth, fontsReady])
   const widths = useMemo(() => {
     const base = localBase ?? widthBook.widths
     const shown = base.map((width, c) => (hidden?.has(c) ? 0 : width))
@@ -389,6 +392,20 @@ export function EditGrid(props: EditGridProps) {
   const sort = viewState.order && viewState.order.length === rows ? viewState.sort : null
   // 보기 줄 → 원본 줄.
   const src = useCallback((r: number) => order[r] ?? r, [order])
+  // glide 꼴 표의 가로 막대 두께(넘치지 않으면 0) — 그린 뒤 재어 높이에 더한다.
+  const [hbar, setHbar] = useState(0)
+  useLayoutEffect(() => {
+    const node = scroller.current
+    if (!node || !glideLook || typeof getComputedStyle !== 'function') return
+    const style = getComputedStyle(node)
+    const borders = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0)
+    const next = node.scrollWidth > node.clientWidth ? Math.max(0, Math.round(node.offsetHeight - node.clientHeight - borders)) : 0
+    // 넘침이 바뀐(칸 폭 합 · 창 폭) 때만 다시 잰다 — 같은 값이면 상태를 건드리지 않는다.
+    // oxlint-disable-next-line react/set-state-in-effect
+    setHbar((held) => (held === next ? held : next))
+    // 칸 폭 합(total) · 창 폭이 넘침을 바꾼다 — 그때 다시 잰다(값은 DOM 에서 읽는다).
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
+  }, [glideLook, total, view.width])
   // 로컬 편집 표는 누르거나 표에 초점이 들기 전에는 고른 칸을 그리지 않는다(지금 glide — 처음엔 고른 칸 없음).
   const [engaged, setEngaged] = useState(!glideLook)
   // 표에 초점이 있나 — 로컬 편집 표는 초점을 잃으면 고른 칸 칠이 걷히고 지금 칸 선 · 머리 칠만 남는다(지금 glide 고른 칸 흐림).
@@ -1620,9 +1637,10 @@ export function EditGrid(props: EditGridProps) {
 
   const undoOn = !readOnly && (Boolean(status?.counts.undo) || Boolean(sender?.hasPendingEdits()))
   const redoOn = !readOnly && Boolean(status?.counts.redo)
-  // 로컬 편집 표 — 높이는 내용(머리 + 줄 + 끝 줄 + 둘레)과 상한(350) 가운데 작은 쪽(지금 glide 표 높이).
+  // glide 꼴 표 — 높이는 내용(머리 + 줄 + 끝 줄 + 둘레)과 상한(350) 가운데 작은 쪽(지금 glide 표 높이). glide 는 막대가 자리를 차지하지
+  // 않지만 브라우저 가로 막대는 자리를 차지하므로, 가로로 넘친 표는 막대 두께만큼 더해 마지막 줄을 덮지 않는다(상한 안에서).
   const appendOn = dynamic && Boolean(local?.onAddRow)
-  const localHeight = glideLook ? Math.min(local?.maxHeight ?? LOCAL_MAX_H, HEAD_H + (rows + (appendOn ? 1 : 0)) * rowH + 2) : null
+  const localHeight = glideLook ? Math.min(local?.maxHeight ?? LOCAL_MAX_H, HEAD_H + (rows + (appendOn ? 1 : 0)) * rowH + 2 + hbar) : null
   const localColumns = useMemo(() => {
     if (!localOn) return []
     const out: { c: number; label: string; hidden: boolean }[] = []
